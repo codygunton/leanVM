@@ -459,7 +459,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Pre
   have hfp : c.fp < 2 ^ 32 := H.locals.fpLt
   have hsz : size < 2 ^ 32 := by simpa using wordAt_lt hh.2
   have h61 : PutKit.gE (X c ptr size) 61 = BitVec.ofNat 64 size := ho.field 1 (by simp [fs])
-  have hlt := tLt_eval (env := E0 k c ptr size) ho.fp h61 (by omega) hsz
+  have hlt := tLt_eval (j := 61) (env := E0 k c ptr size) ho.fp h61 (by omega) hsz
   have hge : (SBool.cmp .ult .W64 (.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var 61)))
       (.lit 268435456)).not.eval (E0 k c ptr size) = !decide (c.fp + size < 268435456) := by
     show (!(SBool.cmp .ult .W64 _ _).eval _) = _
@@ -476,7 +476,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Pre
       by_cases hj : j = 33
       · subst hj
         show (rg wEntry.S1 .r12).eval _ = PutKit.gE (X c ptr size) 33
-        rw [ok_entryOwn.2.2, t_eval ho.fp h61 hsz]
+        rw [ok_entryOwn.2.2, t_eval (j := 61) ho.fp h61 hsz]
         exact hg.t.symm
       · have hj' : (j == 33) = false := by simpa using hj
         have e : sv (σT wEntry.S1) j = .var j := by simp [sv, σT, List.lookup, hj']

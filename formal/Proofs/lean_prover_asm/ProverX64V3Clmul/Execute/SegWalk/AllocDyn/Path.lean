@@ -225,20 +225,24 @@ theorem end_dw (H : HFrame c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty = dirty
 
 /-! ## The miss: `NotAGPower` -/
 
-/-- **The miss cut at a context's machine** (`ObsKit`'s ghosts at `z`): the frame's words from the
-loop's locals and the other copies of the program and the pc. -/
-theorem miss_at (H : HFrame z)
+/-- **A cut over the frame and the segment at a context's machine** (`ObsKit`'s ghosts at `z`):
+RSP the frame, R15 kept, the frame's words (`frameWords`) from the loop's locals and the other
+copies of the program and the pc; nothing else stated. -/
+theorem rs_at (H : HFrame z)
     (L : HintLocals z.m0.dmem z.R z.sa z.fp z.prog z.pc)
-    (L2 : HintLocals2 z.m0.dmem z.R z.prog z.pc) :
-    At2 k z.m0 8 (Out z) NoH miss (fun g _ ↦ QE z g) (gE (X z ptr size))
-      ⟨z.m0, Host.addrOf (k + 4225)⟩ := by
+    (L2 : HintLocals2 z.m0.dmem z.R z.prog z.pc) {B : Cut2} (hrs : B.rs = rs)
+    (hregs : B.regs = [(.rsp, .ptr 0 8), (.r15, .var 15)]) (hwords : B.words = frameWords)
+    (hal : B.aliases = []) (hlab : B.labels = []) (hvr : B.vregs = []) (hbd : B.bounds = [])
+    (hborn : B.born = []) :
+    At2 k z.m0 8 (Out z) NoH B (fun g _ ↦ QE z g) (gE (X z ptr size))
+      ⟨z.m0, Host.addrOf (k + B.i)⟩ := by
   have hg : Gh (X z ptr size) (gE (X z ptr size)) := PutKit.gE_gh H ObsKit.X_exOk
   have ho := ObsKit.ogh hg
-  have hreg := regions_rs (k := k) (B := miss) (rest := []) rfl (g := gE (X z ptr size))
+  have hreg := regions_rs (k := k) (B := B) (rest := []) (by rw [hrs]; rfl) (g := gE (X z ptr size))
     (d := z.m0)
   rw [hg.base, hg.sa] at hreg
   simp only [List.map_nil] at hreg
-  obtain ⟨b0, b1⟩ := PutKit.base_rs (k := k) (B := miss) (rest := []) rfl
+  obtain ⟨b0, b1⟩ := PutKit.base_rs (k := k) (B := B) (rest := []) (by rw [hrs]; rfl)
     (g := gE (X z ptr size)) (d := z.m0)
   rw [hg.base] at b0
   rw [hg.sa] at b1
@@ -261,21 +265,21 @@ theorem miss_at (H : HFrame z)
           Prod.mk.injEq] at h1 h2 <;> obtain ⟨rfl, rfl⟩ := h1 <;> obtain ⟨rfl, rfl⟩ := h2
       all_goals first | exact absurd rfl hne | exact A01 | exact A01.symm
     m := by
-      refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
-        (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-      · simp only [miss, mkCut, List.cons_append, List.nil_append, List.mem_cons,
-          List.not_mem_nil, or_false] at hp
+      refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_)
+        (fun p hp ↦ by rw [hlab] at hp; cases hp) (fun p hp ↦ by rw [hal] at hp; cases hp)
+        (fun p hp ↦ by rw [hvr] at hp; cases hp) (fun p hp ↦ by rw [hbd] at hp; cases hp)
+      · simp only [hregs, List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl
-        · show rspOf z.m0 = (miss.envAt k _ z.m0).base 0 + BitVec.ofInt 64 8
+        · show rspOf z.m0 = (B.envAt k _ z.m0).base 0 + BitVec.ofInt 64 8
           rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
         · exact ((PutKit.gE_fixed (X := X z ptr size)).regs .r15).symm
-      · simp only [miss, mkCut, frameWords, List.mem_cons, List.not_mem_nil, or_false] at hw
-        change z.m0.dmem.get? ((miss.envAt k _ z.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
-          some (Sym.byteOf (w.v.eval (miss.envAt k _ z.m0)) i)
+      · simp only [hwords, frameWords, List.mem_cons, List.not_mem_nil, or_false] at hw
+        change z.m0.dmem.get? ((B.envAt k _ z.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
+          some (Sym.byteOf (w.v.eval (B.envAt k _ z.m0)) i)
         rcases hw with rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at hi ⊢ <;> rw [b0]
         · refine known_of_wordAt (FrameAddress.frameW (o := 0) (by
             rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact L.seg)) ?_ i hi
-          show ((miss.envAt k _ z.m0).base 1 + BitVec.ofInt 64 0).toNat = _
+          show ((B.envAt k _ z.m0).base 1 + BitVec.ofInt 64 0).toNat = _
           rw [b1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
           rfl
         · exact known_of_wordAt (FrameAddress.frameW L.fpW)
@@ -296,7 +300,7 @@ theorem miss_at (H : HFrame z)
     kept := fun _ h ↦ h
     frame := fun _ _ ↦ rfl
     outer := fun r b n hr _ ↦ by
-      have hr' : (miss.envAt k (gE (X z ptr size)) z.m0).regions[r]? = some (b, n) := hr
+      have hr' : (B.envAt k (gE (X z ptr size)) z.m0).regions[r]? = some (b, n) := hr
       rw [hreg] at hr'
       have hr2 : r < 2 := (List.getElem?_eq_some_iff.mp hr').1
       interval_cases r <;>
@@ -304,8 +308,16 @@ theorem miss_at (H : HFrame z)
           Prod.mk.injEq] at hr' <;> obtain ⟨rfl, rfl⟩ := hr'
       · exact out_frame H
       · exact out_seg H
-    born := fun r hr ↦ by cases hr
+    born := fun r hr ↦ by rw [hborn] at hr; cases hr
     p := ⟨hg.base, hg.sa⟩ }
+
+/-- **The miss cut at a context's machine** (`rs_at`). -/
+theorem miss_at (H : HFrame z)
+    (L : HintLocals z.m0.dmem z.R z.sa z.fp z.prog z.pc)
+    (L2 : HintLocals2 z.m0.dmem z.R z.prog z.pc) :
+    At2 k z.m0 8 (Out z) NoH miss (fun g _ ↦ QE z g) (gE (X z ptr size))
+      ⟨z.m0, Host.addrOf (k + 4225)⟩ :=
+  rs_at H L L2 rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- **No logarithm below `MAX_CELLS`**: from the miss (4225) at a context `z` (its piece's core,
 the other copies of the program and the pc), `ExecError::new` of `NotAGPower`, then the error exit
@@ -376,43 +388,56 @@ public section
 variable [Host] {k : Nat} {c z : HCtx} {ptr size nf : Nat}
 
 /-- **After the copy, at a context of the handler**: the handler's step to `d2` (from the
-observe's `d`, then the copy's), the piece's core at `d2`, the handler's registers and frame. -/
+observe's `d`, then the copy's), the piece's core at `d2`, the handler's registers and frame. The
+frame at `d` is the entry's outside `D` (`E1`), bytes the handlers write (`hD`) and none of the loop's
+locals (`hDl`). -/
 theorem after_copy (H : Pre c nf) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
     {tb1 : Option GPowHdr} {d : MachineData}
     (hs1 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1 s1 tb1
-      c.m0 d) (hown1 : s1.seg.own = c.s.seg.own) (E1 : HandlerEnd c (DW c) [.r15] d)
+      c.m0 d) (hown1 : s1.seg.own = c.s.seg.own) {D : BitVec 64 → Prop}
+    (hD : ∀ p, D p → fw c p)
+    (hDl : ∀ j, (j < 8 ∨ (12 ≤ j ∧ j < 16) ∨ (64 ≤ j ∧ j < 72) ∨ (88 ≤ j ∧ j < 112) ∨
+      (128 ≤ j ∧ j < 140) ∨ (496 ≤ j ∧ j < 504)) → ¬ D (c.R + BitVec.ofNat 64 j))
+    (E1 : HandlerEnd c D [.r15] d)
     {s2 : SegMem GPow} {d2 : MachineData}
-    (hend : GLog.GLogEnd (c.at σ1 h1 s1 tb1 d) GLog.allocDyn s2 d2)
+    {cp : GLog.Copy} (hdst : ∀ z p, ¬ cp.dst.Bytes z p) (h15 : Reg64.r15 ∈ cp.kept)
+    (hend : GLog.GLogEnd (c.at σ1 h1 s1 tb1 d) cp s2 d2)
     (hown2 : s2.seg.own = c.s.seg.own) :
     ∃ σ2 h2 tb2, SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ2 h2 s2
         tb2 c.m0 d2 ∧ PieceCore (c.at σ2 h2 s2 tb2 d2) ∧ HintLocals2 d2.dmem c.R c.prog c.pc ∧
       rspOf d2 = c.R ∧ (∀ r ∈ kept, reg d2 r = reg c.m0 r) ∧
       (∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ fw c p →
         d2.dmem.get? p = c.m0.dmem.get? p) ∧
-      (∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ (DW c p ∨ InRange (c.R - 8#64) 8 p) →
+      (∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ (D p ∨ InRange (c.R - 8#64) 8 p) →
         d2.dmem.get? p = c.m0.dmem.get? p) := by
   have HF := H.toHFrame
   have hr1 : rspOf d = c.R := E1.rsp
   obtain ⟨σ2, h2, tb2, hs2⟩ := hend.step
-  have hW2 : ∀ p, (scratchRet d (c.S + 8) p ∨ GLog.allocDyn.dst.Bytes (c.at σ1 h1 s1 tb1 d) p) →
+  have hW2 : ∀ p, (scratchRet d (c.S + 8) p ∨ cp.dst.Bytes (c.at σ1 h1 s1 tb1 d) p) →
       c.W p := fun p hp ↦ hp.elim
     (fun h ↦ (congrFun (W_at (c := c) (σ1 := σ1) (h1 := h1) (s1 := s1) (tb1 := tb1) (m1 := d)
-      (hr1.trans HF.rsp.symm)) p).mp (.inl h)) fun h ↦ False.elim h
+      (hr1.trans HF.rsp.symm)) p).mp (.inl h)) fun h ↦ absurd h (hdst _ p)
   have hs12 := SegStep.after HF hs1 hr1 hown1 hW2 hs2
   have hk2 : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p →
-      ¬ (DW c p ∨ InRange (c.R - 8#64) 8 p) → d2.dmem.get? p = c.m0.dmem.get? p :=
-    fun p hp hn ↦ (hend.keep p hp (fun h ↦ hn (.inr h)) fun h ↦ h).trans
+      ¬ (D p ∨ InRange (c.R - 8#64) 8 p) → d2.dmem.get? p = c.m0.dmem.get? p :=
+    fun p hp hn ↦ (hend.keep p hp (fun h ↦ hn (.inr h)) (hdst _ p)).trans
       (E1.keep p hp fun h ↦ hn (.inl h))
-  have hloc := locals_keep HF (B := fun p ↦ DW c p ∨ InRange (c.R - 8#64) 8 p) hk2
-    (fun j hj h ↦ h.elim (dw_none HF (by omega) (by omega)) (slot_off HF (by omega))) H.locals
-  have L2 := locals2_keep HF (B := fun p ↦ DW c p ∨ InRange (c.R - 8#64) 8 p) hk2
-    (fun j hj h ↦ h.elim (dw_none HF (by omega) (by omega)) (slot_off HF (by omega))) H.locals2
+  have hloc := locals_keep HF (B := fun p ↦ D p ∨ InRange (c.R - 8#64) 8 p) hk2
+    (fun j hj h ↦ h.elim (hDl j (by omega)) (slot_off HF (by omega))) H.locals
+  have L2 := locals2_keep HF (B := fun p ↦ D p ∨ InRange (c.R - 8#64) 8 p) hk2
+    (fun j hj h ↦ h.elim (hDl j (by omega)) (slot_off HF (by omega))) H.locals2
   refine ⟨σ2, h2, tb2, hs12, PieceCore.at H.toPieceCore hs12 hend.rsp hend.df hown2 hloc, L2,
-    hend.rsp, fun r hr ↦ ?_, fun p hp hn ↦ hk2 p hp fun h ↦ hn (h.elim (dw_fw HF)
+    hend.rsp, fun r hr ↦ ?_, fun p hp hn ↦ hk2 p hp fun h ↦ hn (h.elim (hD p)
       fun h ↦ .inl (.inl h)), hk2⟩
   simp only [kept, List.mem_singleton] at hr
   subst hr
-  exact (hend.saved .r15 (by simp [GLog.allocDyn])).trans (E1.saved .r15 List.mem_cons_self)
+  exact (hend.saved .r15 h15).trans (E1.saved .r15 List.mem_cons_self)
+
+/-- **`DW`'s facts for `after_copy`**: bytes the handlers write, none of the loop's locals. -/
+theorem dw_copy (H : HFrame c) : (∀ p, DW c p → fw c p) ∧
+    ∀ j, (j < 8 ∨ (12 ≤ j ∧ j < 16) ∨ (64 ≤ j ∧ j < 72) ∨ (88 ≤ j ∧ j < 112) ∨
+      (128 ≤ j ∧ j < 140) ∨ (496 ≤ j ∧ j < 504)) → ¬ DW c (c.R + BitVec.ofNat 64 j) :=
+  ⟨fun _ h ↦ dw_fw H h, fun _ hj ↦ dw_none H (by omega) (by omega)⟩
 
 /-- **From `g_log_below`'s copy** (`glog`, the observe done, the word in `K`): the logarithm `e`
 below `MAX_CELLS`, the allocation path (`Alloc.path_spec`) to the next hint or its error exits;
@@ -493,7 +518,9 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     have hdyn2 : AllocKit.dynE c.s c.fp nf ptr size = AllocKit.allocE s' c.fp nf ptr e :=
       hdyn.trans (AllocKit.logThen_some hgl)
     obtain ⟨σ2, h2, tb2, hs12, PC, L2, hr2, hsaved, hkeep, hk⟩ :=
-      after_copy H hs1 hown1 E1 hend hown2
+      after_copy H hs1 hown1 (dw_copy H.toHFrame).1 (dw_copy H.toHFrame).2 E1
+        (cp := GLog.allocDyn) (fun _ _ h ↦ h) (by simp [GLog.allocDyn])
+        hend hown2
     have hr12 : reg d2 .r12 = BitVec.ofNat 64 e := hres
     have he' : e < 268435456 := he
     have PP : Alloc.PathPre (c.at σ2 h2 s' tb2 d2) ptr e nf :=
@@ -549,7 +576,9 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
       rw [hq] at this
       exact this.trans hrows1
     obtain ⟨σ2, h2, tb2, hs12, PC, L2, hr2, hsaved, hkeep, -⟩ :=
-      after_copy H hs1 hown1 E1 hend hown2
+      after_copy H hs1 hown1 (dw_copy H.toHFrame).1 (dw_copy H.toHFrame).2 E1
+        (cp := GLog.allocDyn) (fun _ _ h ↦ h) (by simp [GLog.allocDyn])
+        hend hown2
     obtain rfl : pc2 = _ := hpc2
     refine (err3_at (z := c.at σ2 h2 _ tb2 d2) hp hE PC L2).mono fun st3 h3 ↦ ?_
     rcases h3 with ⟨hpc3, tag, hEO⟩ | h3

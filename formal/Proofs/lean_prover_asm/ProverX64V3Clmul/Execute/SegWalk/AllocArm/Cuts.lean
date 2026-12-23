@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `AllocArm` handler (x86-64): the cuts
@@ -40,11 +41,11 @@ Directives of `ProverX64V3Clmul.Execute.SegmentsSegment.code`:
 | `pick` | 2394 | the size `sizes[e]` (region 2, ghost 65, 4 bytes) |
 
 The bounds panic is `.LBB520_898` (9665). `GetKit`'s convention as `AllocDyn.Cuts`'; the
-handler's own ghosts (from `50`): the hint `q` (`50`), `sel` (`51`), `ptr` (`52`), `fp` (`55`), the
-program (`56`), the pc (`57`), the next segment's first frame (`58`, `59`), the page's pointer on
-the first range's path (`48`), the logarithm
-(`62`), the sizes' length (`63`) and pointer (`64`), the size's place (`65`), `e` (`66`); after an `ExecError::new`, its result's words (`40`, `42`,
-`ErrStep.errRes`).
+handler's own ghosts (`ObsKit`'s, from `50`): the hint `q` (`50`), `fp` (`55`), the program (`56`),
+the pc (`57`), the next segment's first frame (`58`, `59`), the hint's fields `ptr` (`60`) and `sel`
+(`61`); the page's pointer on the first range's path (`48`), the logarithm (`62`), the sizes'
+length (`63`) and pointer (`64`), the size's place (`65`), `e` (`66`); after an `ExecError::new`,
+its result's words (`40`, `42`, `ErrStep.errRes`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.AllocArm
@@ -56,8 +57,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- The frame (ghost 17) and the segment (ghost 20): `PutKit.rs`. -/
 def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
 
-/-- With the hint's first 16 bytes (ghost 50) as region 2. -/
-def rsH : List (Nat × Nat) := rs ++ [(50, 16)]
+/-- The hint's fields (`ObsKit.hintWords`): `ptr` (`4`, ghost 60), `sel` (`8`, ghost 61). -/
+def fs (ptr sel : Nat) : List (Nat × Nat × Nat) := [(4, 4, ptr), (8, 4, sel)]
 
 /-- The loop's locals: the segment (`0(%rsp)`), `fp` (`64`), the program (`128`, `88`), the pc
 (`136`, `12`). -/
@@ -66,10 +67,7 @@ def frameWords : List Write :=
     ⟨0, 96, 8, .var 56⟩, ⟨0, 20, 4, .var 57⟩]
 
 /-- `ptr` at `48(%rsp)`, from the entry on. -/
-def ptrW : Write := ⟨0, 56, 4, .un (.bytes 0 4) .W64 (.var 52)⟩
-
-/-- The hint's fields: `ptr` (`4`), `sel` (`8`). -/
-def hintWords : List Write := [⟨2, 4, 4, .var 52⟩, ⟨2, 8, 4, .var 51⟩]
+def ptrW : Write := ⟨0, 56, 4, .un (.bytes 0 4) .W64 (.var 60)⟩
 
 /-- The hint's slice of sizes: its pointer (`24`), its length (`32`). -/
 def sliceWords : List Write := [⟨2, 24, 8, .var 64⟩, ⟨2, 32, 8, .var 63⟩]
@@ -110,11 +108,16 @@ def wordsF : List Write := frameWords ++ [ptrW]
 /-- The word read, in RBX, R14, R13. -/
 def wordR : List (Reg64 × Sym) := [(.rbx, .var 24), (.r14, .var 25), (.r13, .var 26)]
 
-/-- `.LBB520_52`, the handler's entry: RDI the hint, R10 the segment; `ExecError::new` of
-`OutOfMemory` returns at 398. -/
-def entry : Cut2 :=
-  mkCut 384 (rs ++ [(50, 16)]) [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)]
-    (frameWords ++ segWords ++ hintWords) (ro := [2]) (ret := 398)
+/-- `.LBB520_52`, the handler's entry (`ObsKit.EntryShape`): RDI the hint, R10 the segment;
+`ExecError::new` of `OutOfMemory` returns at 398. -/
+def entry : Cut2 where
+  i := 384
+  rs := ObsKit.rsH 16
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0), (.r15, .var 15)]
+  words := ObsKit.frameWords ++ ObsKit.segWords ++ ObsKit.hintWords (fs 0 0)
+  dirty := dirtyRs
+  ro := [2]
+  ret := 398
 
 /-- `ExecError::new`'s result at `192(%rsp)` (`ErrStep.errRes`): its word (ghost 40), the next
 (ghost 42). -/
@@ -141,7 +144,7 @@ def pgO : Cut2 :=
 def offS : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)
 
 /-- The first range's own cell's address, the page's pointer (ghost 48) and its offset. -/
-def cellOSym : Sym := mkAdd64 (mkAdd64 (.var 48) (mkBin .mul .W64 offS (.lit 1))) (.lit 0)
+def cellOSym : Sym := .bin .add .W64 (.var 48) offS
 
 /-- Directive 417, the first range's own cell (region 2, ghost 22, born): RAX the page's pointer,
 RCX the cell's offset in its page (`offS`). -/
@@ -165,7 +168,7 @@ def overR : Cut2 :=
 /-- `.LBB520_284`, the slot's cell (region 2, ghost 22, at RAX, born); BPL the not-own flag. -/
 def cell : Cut2 :=
   mkCut 1665 (rs ++ [(22, 32)]) [(.rsp, .ptr 0 8), (.r12, .var 33), (.rbp, .var 34), (.rax, .ptr 2 0)]
-    words (born := [2])
+    wordsF (born := [2])
 
 /-- `.LBB520_391`, the event `Unwritten(t)`; `grow_one<Event>` returns to 2269. -/
 def ev : Cut2 := mkCut 2261 rs ([(.rsp, .ptr 0 8), (.r12, .var 33)] ++ wordR) wordsF (ret := 2269)
@@ -178,13 +181,13 @@ def evR : Cut2 :=
 (`PutKit.evSlot_leaf`'s). -/
 def evSym : Sym := mkAdd64 (.var 39) (.bin .shl .W64 (.var 38) (.lit 5))
 
-/-- Directive 2274, the new event's 32 bytes (region 2, ghost 23, born): RAX the events' pointer,
+/-- Directive 2274, the new event's 32 bytes (region 2, ghost 23, born, not yet written): RAX the events' pointer,
 RCX `32 len`, RDX the segment. -/
 def evS : Cut2 :=
-  mkCut 2274 (rs ++ [(23, 32)])
-    ([(.rsp, .ptr 0 8), (.r12, .var 33), (.rbp, .var 38), (.rax, .var 39),
-      (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)] ++ wordR) wordsF
-    [(evSym, 2, 0)] (born := [2])
+  { mkCut 2274 (rs ++ [(23, 32)])
+      ([(.rsp, .ptr 0 8), (.r12, .var 33), (.rbp, .var 38), (.rax, .var 39),
+        (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)] ++ wordR) wordsF
+      [(evSym, 2, 0)] (born := [2]) with dirty := dirtyRs }
 
 /-- `.LBB520_394`, the observe done: the word in RBX, R14, R13. -/
 def obs : Cut2 := mkCut 2278 rs ([(.rsp, .ptr 0 8), (.r12, .var 33)] ++ wordR) wordsF
@@ -198,8 +201,9 @@ def inK : Cut2 := mkCut 9780 rs ([(.rsp, .ptr 0 8)] ++ wordR) frameWords (ret :=
 /-- After `ExecError::new` of `NotInK`. -/
 def afterErr2 : Cut2 := mkCut 9794 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
 
-/-- `.LBB520_1561`, the copy's miss: RBX the key; `ExecError::new` returns at 9693. -/
-def miss : Cut2 := mkCut 9681 rs [(.rsp, .ptr 0 8), (.rbx, .var 24)] frameWords (ret := 9693)
+/-- `.LBB520_1561`, the copy's miss (the key in RBX, which the fault takes, not stated: the cut is
+entered from `g_log_below`'s contract); `ExecError::new` returns at 9693. -/
+def miss : Cut2 := mkCut 9681 rs [(.rsp, .ptr 0 8)] frameWords (ret := 9693)
 
 /-- After `ExecError::new` of `NotAGPower` at the miss. -/
 def afterErr3 : Cut2 := mkCut 9693 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
@@ -209,12 +213,12 @@ def hintW : Write := ⟨0, 40, 8, .ptr 2 0⟩
 
 /-- `.LBB520_414`, the copy's join: EBP the logarithm (ghost 62), the hint's slice (region 2). -/
 def join : Cut2 :=
-  mkCut 2388 (rs ++ [(50, 40)]) [(.rsp, .ptr 0 8), (.rbx, .var 24), (.rbp, .var 62)]
+  mkCut 2388 (rs ++ [(50, 40)]) [(.rsp, .ptr 0 8), (.rbp, .var 62)]
     (wordsF ++ hintW :: sliceWords) (ro := [2])
 
-/-- `.LBB520_1581`, `NotAGPower` past the sizes: RBX the key; `ExecError::new` returns at
-9874. -/
-def oob : Cut2 := mkCut 9862 rs [(.rsp, .ptr 0 8), (.rbx, .var 24)] frameWords (ret := 9874)
+/-- `.LBB520_1581`, `NotAGPower` past the sizes (the key in RBX not stated, as at `miss`);
+`ExecError::new` returns at 9874. -/
+def oob : Cut2 := mkCut 9862 rs [(.rsp, .ptr 0 8)] frameWords (ret := 9874)
 
 /-- After it, the exit cut: the error at `192(%rsp)`. -/
 def exitOob : Cut2 := mkCut 9874 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
@@ -235,9 +239,6 @@ def exit9660 : Cut2 :=
     (frameWords ++ errAt)
 def exit10190 : Cut2 := mkCut 10190 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
 def exit9580 : Cut2 := mkCut 9580 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
-
-/-- The allocation path's entry (4242): R12D the size, from the leaf. -/
-def exitPath : Cut2 := mkCut 4242 rs [(.rsp, .ptr 0 8)] wordsF
 
 /-- The bounds panic. -/
 def panicI : Nat := 9665
