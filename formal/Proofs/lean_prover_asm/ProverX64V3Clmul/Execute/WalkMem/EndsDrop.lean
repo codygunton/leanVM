@@ -604,7 +604,7 @@ theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
     (hds : ∀ x ∈ ds, x ∈ s.blocks) {mf : MachineData} (hd : mf.dmem = m.dmem) {i : Nat}
     (hi : i < 8) :
     mf.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i) = c.m0.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i) := by
-  obtain ⟨hN, hT, hmap⟩ := acc.start.2.2
+  obtain ⟨hN, hT, hmap⟩ := acc.start.2.2.1
   have hs : c.slot 2680 = rspOf c.m0 := by
     unfold Ctx.slot Ctx.R
     exact BitVec.sub_add_cancel _ _
@@ -645,7 +645,7 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
   have F1 := frame_absorb (G := InRegions a.bl0) (G' := InBlocks ds) F0
     fun p ⟨x, hx, hp⟩ ↦ acc.byte (hheld (hds x hx)) hp
   have F2 := F1.congr hd
-  obtain ⟨hN, hT, -⟩ := acc.start.2.2
+  obtain ⟨hN, hT, -⟩ := acc.start.2.2.1
   have hw : walkFrame = 2688 := rfl
   have hR : c.R.toNat = (rspOf c.m0).toNat - 2680 :=
     toNat_sub_of_le (S := 2680) (by rw [hw] at hN; omega)
