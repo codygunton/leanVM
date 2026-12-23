@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsK.SsUU.Cuts
+public import ProverAsm.Bus.X64.Sort.QsK.SsUU.Picks
 public import ProverAsm.Bus.X64.Sort.QsK.Edges
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Std.UsizeUsizeLt6
@@ -287,6 +287,68 @@ theorem wZero : writesWithin wLz.S0 [frW, (1, 0, 16)] ∧ writesWithin wRz.S0 [f
     writesWithin wRz.S1 [frW, (1, 0, 16)] := by decide +kernel
 
 theorem wS2w : writesWithin wS2.S0 [frW, (3, 0, 16), (4, 0, 16)] := by decide +kernel
+
+
+/-! ## From `8` elements: the inlined `sort4_stable`s -/
+
+sym_walk wS4 := run code uuJt cutsS s8.i s8.S
+
+sym_walk wQ1 := run code uuJt cutsS q1.i q1.S
+
+sym_walk wQ2 := run code uuJt cutsS q2.i q2.S
+
+theorem okSs357 : edgeOk2 (σOf t357 wSs.S1) (ss uu) t357 1 wSs.S1 (limOf (ss uu)) = true := by decide +kernel
+
+theorem σSs357 : σOf t357 wSs.S1 = [(20, .var 20), (21, .var 21), (31, hS)] := by decide +kernel
+
+theorem shr357 : Qs.ShrinkOk t357 uu.F dF = true := by decide +kernel
+
+theorem okTS4 : edgeOk2 (σOf s8 top357.S) top357 s8 1 top357.S [] = true := by decide +kernel
+
+/-- The ghosts of `s8`'s regions: `v + 16 h`, the scratch, its `[h]`. -/
+abbrev gB4 : List (Nat × Sym) :=
+  [(25, vHs), (26, .ptr 0 (-776)), (27, .bin .add .W64 (.bin .add .W64 rspS (sh4 (.var 31))) (.lit 16))]
+
+theorem gTS4 : gsOk (σOf s8 top357.S) (idG [20, 21, 31] ++ gB4) := by decide +kernel
+
+theorem okS4Q1 : edgeOk2 (σOf q1 wS4.S0) s8 q1 1 wS4.S0 (limOf s8) = true := by decide +kernel
+
+theorem okQ1Q2 : edgeOk2 (σOf q2 wQ1.S0) q1 q2 1 wQ1.S0 (limOf q1) = true := by decide +kernel
+
+theorem okQ2Lp : edgeOk2 (σOf lp wQ2.S0) q2 lp 1 wQ2.S0 (limOf q2) = true := by decide +kernel
+
+theorem okQ2Rp : edgeOk2 (σOf rp wQ2.S0) q2 rp 1 wQ2.S0 (limOf q2) = true := by decide +kernel
+
+/-- The first group's picks. -/
+theorem gS4Q1 : gsOk (σOf q1 wS4.S0) (idG [20, 21, 31] ++ gB4 ++ [(22, minU 1 pA1 pC1),
+    (23, ulU 1 pA1 pB1 pC1), (24, urU 1 pB1 pC1 pD1), (28, maxU 1 pB1 pD1)]) := by decide +kernel
+
+/-- The second group's. -/
+theorem gQ1Q2 : gsOk (σOf q2 wQ1.S0) (idG [20, 21, 28, 31] ++ gB4 ++ [(22, minU 2 pA2 pC2),
+    (23, ulU 2 pA2 pB2 pC2), (24, urU 2 pB2 pC2 pD2), (29, maxU 2 pB2 pD2)]) := by decide +kernel
+
+theorem gQ2 : gsOk (σOf lp wQ2.S0) (idG [20, 21, 31] ++ [(30, .lit 4), (32, .bin .sub .W64 (.var 21) (.var 31))]) ∧
+    gsOk (σOf rp wQ2.S0) (idG [20, 21, 31] ++ [(30, .lit 4), (32, .bin .sub .W64 (.var 21) (.var 31))]) := by
+  decide +kernel
+
+/-- Word `w` of the pair at region `x`'s base if `c`, else at `y`'s. -/
+abbrev selW (c : SBool) (x y w : Nat) : Sym := .ite c (ldw x 0 w) (ldw y 0 w)
+
+/-- The first group's three below its maximum stored: the minimum, then the fifth comparison's choices. -/
+theorem cQ1 : cpB wQ1.S0 3 0 16 (ldw 5 0) ∧ cpB wQ1.S0 3 16 16 (selW (c5 7 6) 7 6) ∧
+    cpB wQ1.S0 3 32 16 (selW (c5 7 6) 6 7) := by decide +kernel
+
+/-- The first group's maximum and the second group stored. -/
+theorem cQ2 : ∀ S ∈ [wQ2.S0, wQ2.S0], cpB S 3 48 16 (ldw 5 0) ∧ cpB S 4 0 16 (ldw 6 0) ∧
+    cpB S 4 16 16 (selW (c5 8 7) 8 7) ∧ cpB S 4 32 16 (selW (c5 8 7) 7 8) ∧ cpB S 4 48 16 (ldw 9 0) := by
+  decide +kernel
+
+theorem wS4w : writesWithin wS4.S0 [] := by decide +kernel
+
+theorem wQ1w : writesWithin wQ1.S0 [(3, 0, 48)] := by decide +kernel
+
+theorem wQ2w : writesWithin wQ2.S0 [(3, 48, 64), (4, 0, 64)] ∧ writesWithin wQ2.S0 [(3, 48, 64), (4, 0, 64)] := by
+  decide +kernel
 
 end
 
