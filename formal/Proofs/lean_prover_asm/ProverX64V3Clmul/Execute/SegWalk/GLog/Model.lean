@@ -21,6 +21,10 @@ statement.
 - `gLogThen`, `gLogRes_bind`, `gLogOrS_bind`: a bind after `gLogOrS`, through the one matcher on
   a result;
 - `get_seg`, `written_seg`: a hint's reads on a segment's machine, through the instance's equation;
+- `read_seg`, `put_seg`, `bump_seg`, `row_seg`, `gNote_seg`, `gPow_seg`, `derefCell_seg`: the
+  machine's other fields on a segment's machine, through the instance's equation. To prove a step
+  of the model on `SegMem GPow`, prove it over any `[Machine M]`, then instantiate it and rewrite
+  only the instance's fields by these lemmas (`Deref.deref_apply`, `Deref.deref_step`);
 - `gLogBelow_lookup`, `gLogBelow_cache`, `gLogBelow_find_none`, `gLogBelow_find_some`: the model's
   `g_log_below` by the code's paths: the shared index, the segment's cache, `GPow::find`.
 -/
@@ -55,6 +59,32 @@ equation. -/
 theorem gLogBelow_seg (s : SegMem GPow) (x : K) (b : Nat) :
     Machine.gLogBelow s x b = s.gLogBelow x b :=
   congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.gLogBelow _ i s x b)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+
+/-! The machine's other fields on a segment's machine, through the instance's equation, so that no
+check unfolds a `SegMem` operation. -/
+
+theorem read_seg (s : SegMem GPow) (c : Nat) : Machine.read s c = s.read c :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.read _ i s c)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+theorem derefCell_seg (s : SegMem GPow) (a b : Nat) :
+    Machine.derefCell s a b = .ok (s.derefCell a b) :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.derefCell _ i s a b)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+theorem put_seg (s : SegMem GPow) (c : Nat) (v : E) : Machine.put s c v = .ok (s.put c v) :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.put _ i s c v)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+theorem bump_seg (s : SegMem GPow) (c : Nat) : Machine.bump s c = s.bump c :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.bump _ i s c)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+theorem row_seg (s : SegMem GPow) (k : Nat) : Machine.row s k = s.row k :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.row _ i s k)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+theorem gNote_seg (s : SegMem GPow) (k : Nat) : Machine.gNote s k = s.gNote k :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.gNote _ i s k)
+    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
+theorem gPow_seg (s : SegMem GPow) (k : Nat) : Machine.gPow s k = s.gPow k :=
+  congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.gPow _ i s k)
     (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))
 
 /-- **`gLogBelowS` on any machine.** -/
@@ -98,7 +128,8 @@ theorem gLogOrS_bind {β : Type} (x : K) (b : Nat) (f : Fault) (s : SegMem GPow)
     (Machine.gLogOrS x b f s).bind (fun p ↦ g p.1 p.2) = gLogThen (s.gLogBelow x b) f g := by
   rw [gLogOrS_seg, gLogE, gLogRes_bind]
 
-/-- **A hint's read on a segment's machine** is `observe`'s word, through the instance's equation. -/
+/-- **A hint's read on a segment's machine** is `observe`'s word, through the instance's
+equation. -/
 theorem get_seg (s : SegMem GPow) (c : Nat) :
     Machine.get s c = ((s.observe c).1.word, (s.observe c).2) :=
   (congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.get _ i s c)
