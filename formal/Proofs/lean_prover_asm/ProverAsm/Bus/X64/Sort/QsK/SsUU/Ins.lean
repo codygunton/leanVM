@@ -53,11 +53,6 @@ variable [Host] {k : Nat} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
   {Sy : SState} {pre : List T}
 
-/-- An edge's ghost `17`, the frame's base, kept. -/
-theorem e17_of {B : Cut2} (hok : edgeOk2 (σOf B Sy) A B 1 Sy (limOf A) = true) :
-    gOf (σOf B Sy) (A.envAt k g st.data) 17 = g 17 := by
-  show (sv _ 17).eval _ = _; rw [sv_low2 hok (by decide)]; rfl
-
 /-- **Into the right half's insertion.** -/
 theorem into_rp (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16 F' k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
