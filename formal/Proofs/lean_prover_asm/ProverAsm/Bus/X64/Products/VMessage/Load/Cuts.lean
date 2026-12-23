@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.Products.VMessage.Search.Cuts
 - `bt` (directive 439, `.LBB396_19`): the group's slots, slot 0 in YMM4 and the others' copies; the
   `SplitEq`'s header (region 8, ghost 23) at the local word 2280;
 - `fr` (directive 451): `flush`'s return, slot 0's copy at 160, R14 the new block (ghost 46), RBX
-  the shift (ghost 32);
+  the shift (ghost 32), R9 not kept;
 - `bk` (directive 455, `.LBB396_21`): the block current, RAX the `SplitEq`'s header.
 -/
 
@@ -56,7 +56,9 @@ def eqAl : List (Sym × Nat × Int) := [(.var 23, 8, 0)]
 def bt : Cut2 := { mk8 439 [] [vg .mm4 100] copyW eqR eqAl with ret := 451 }
 
 /-- `flush`'s return. -/
-def fr : Cut2 := mk8 451 [(.r14, .var 46), (.rbx, .var 32)] [] (copyW ++ wg 160 100) eqR eqAl
+def fr : Cut2 :=
+  { mk8 451 [] [] (copyW ++ wg 160 100) eqR eqAl with
+    regs := head.regs.filter (·.1 != .r9) ++ [(.r14, .var 46), (.rbx, .var 32)] }
 
 /-- The block current, its call `panic_bounds_check`'s returning to 2255. -/
 def bk : Cut2 := { mk8 455 [(.rax, .var 23), (.rbx, .var 32)] [vg .mm4 100] copyW eqR eqAl with ret := 2255 }
