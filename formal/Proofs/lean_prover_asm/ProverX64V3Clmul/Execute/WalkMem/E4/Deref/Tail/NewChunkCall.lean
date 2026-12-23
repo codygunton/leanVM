@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.NewChunk
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.ChunkCall
-public import ProverAsm.Runtime.X64.GrowOneDrowVec
+public import ProverAsm.Runtime.X64.GrowOneCopies
 import ProverAsm.Heavy
 
 /-!
@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3
 open ProverAsm.Model.Execute (emitOf)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor GrowOnePostFor RawVecAt)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 open LeanVM.Semantics (DerefMode)
 
 @[expose] public section

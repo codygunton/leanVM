@@ -50,7 +50,7 @@ open ProverX64V3Clmul.Hints (ExtendSpec LogMissSpec DlogSpec extendFrame logMiss
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase (MemHeapBaseSpec)
 open ProverX64V3Clmul.Execute.HeapBase (budget)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 
 @[expose] public section
 
