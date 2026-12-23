@@ -17,7 +17,7 @@ import ProverAsm.Heavy
   row pushed into the last chunk (`set_push`) or a new one (`set_newChunk`), at the back edge.
 
 The model's step is `runOp_set_ok`/`runOp_set_error`/`runOp_set_oom` with `put` by its store
-(`store_ok`, `store_conflict`, `put_of_store`); the counts stay in range (`CountsOk`) as `put` keeps
+(`store_ok`, `store_conflict`, `put_of_store`); the counts stay in range (`CountsIn`) as `put` keeps
 them (`sameCounts_put`) and the bump adds one.
 -/
 

@@ -7,8 +7,9 @@ public import ProverAsm.Model.Execute.EmitCount
 /-!
 # `walk::<Mem>`'s dispatch: the model
 
-The hints of a pc touch neither the access counts nor the bytecode counts (`fold_counts`), so the
-counts in range at the loop's head (`CountsOk`) are in range at the dispatch. The dispatch then
+The hints of a pc touch neither the access counts nor the bytecode counts (`fold_counts`) and
+keep nothing past `used` (`fold_clean`), so the counts in range at the loop's head (`CountsOk`)
+are in range at the dispatch. The dispatch then
 covers `max(pc + 2, fp)` in the g-power table (`gGrow`, which `GPow::extend` does when the stride
 is not covered, `gGrow_of_covered` when it is) and counts the pc (`opFrom`).
 -/
@@ -140,13 +141,30 @@ theorem fold_counts : ∀ {hs : List (RHint × Nat)} {m m' : Mem T} {r r' : Run}
       have h2 := fold_counts (hs := hs) h
       exact ⟨h2.1.trans h1', h2.2.1.trans h1.1, h2.2.2.trans h1.2⟩
 
+/-- **The hints of a pc keep nothing past `used`.** -/
+theorem fold_clean : ∀ {hs : List (RHint × Nat)} {m m' : Mem T} {r r' : Run}, m.Clean →
+    hs.foldlM hintStep (m, r) = .ok (m', r') → m'.Clean
+  | [], m, m', r, r', hm, h => by
+    simp only [List.foldlM_nil] at h
+    cases h
+    exact hm
+  | x :: hs, m, m', r, r', hm, h => by
+    simp only [List.foldlM_cons] at h
+    cases hx : hintStep (m, r) x with
+    | error e => rw [hx] at h; cases h
+    | ok y =>
+      rw [hx] at h
+      obtain ⟨m1, r1⟩ := y
+      exact fold_clean (ProverAsm.Model.Segments.runHint_clean hm hx) h
+
 /-- **The counts in range after the hints**, from the loop's head. -/
 theorem CountsOk.fold {hs : List (RHint × Nat)} {m m' : Mem ProverAsm.Model.Hints.GPow} {r r' : Run}
     (h : CountsOk m r) (hf : hs.foldlM hintStep (m, r) = .ok (m', r')) : CountsOk m' r' := by
   obtain ⟨hc, hcc, hcr⟩ := fold_counts hf
   obtain ⟨-, -, hst⟩ := fold_regs hf
-  obtain ⟨hle, hn, hb⟩ := h
-  refine ⟨fun k ↦ ?_, by rw [hcc, hst]; exact hn, fun i ↦ by rw [hcr, hst]; exact hb i⟩
+  obtain ⟨⟨hle, hn, hb⟩, hcl⟩ := h
+  refine ⟨⟨fun k ↦ ?_, by rw [hcc, hst]; exact hn, fun i ↦ by rw [hcr, hst]; exact hb i⟩,
+    fold_clean hcl hf⟩
   have := congrFun hc k
   simp only [Mem.cnt] at this
   rw [this, hcc]; exact hle k

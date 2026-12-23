@@ -303,8 +303,14 @@ def EmptyGroupOk [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (
 /-- **The access counts in range**: no cell's count passes `counts`, which is at most `30` a step
 (a step counts at most 30 accesses), and no pc ran more often than the steps: with
 `steps ≤ MAX_STEPS` every count fits the code's `u32`. -/
-def CountsOk (x : Mem GPow) (r : Run) : Prop :=
+def CountsIn (x : Mem GPow) (r : Run) : Prop :=
   x.CountsLe ∧ x.counts ≤ 30 * r.steps ∧ ∀ i, r.bytecodeCount i ≤ r.steps
+
+/-- **What the loop carries of the model's `Mem`**: the access counts in range (`CountsIn`), and
+nothing past `used` (`Mem.Clean`: every cell at or past `used` unwritten, so its word `0`, as
+`KECCAK`'s row reads it). An op handler proves `CountsIn`; `Clean` follows from the model's op
+(`runOp_clean`). -/
+def CountsOk (x : Mem GPow) (r : Run) : Prop := CountsIn x r ∧ x.Clean
 
 /-- An op against the program's instruction: the same kind (which picks the step's table and its
 row's shape, `tableOf`, `countsOf`, `rowFields`). -/
