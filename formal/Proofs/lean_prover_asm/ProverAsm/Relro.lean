@@ -67,12 +67,12 @@ theorem RelroWordIn.tail {t : Label × List RelroItem} {ts : List (Label × List
 /-- Proves `RelroWord l s off` for literal `l`, `s` and `off`: the first table of `proverRelro` whose
 label and word match. -/
 macro "relro_word" : tactic => `(tactic| (
-  unfold RelroWord proverRelro
+  unfold RelroWord
   repeat (first | exact ⟨_, List.mem_cons_self .., rfl, rfl⟩ | refine RelroWordIn.tail ?_)))
 
 /-- Proves `RelroRel32 l s off` for literal `l`, `s` and `off`, as `relro_word` does. -/
 macro "relro_rel32" : tactic => `(tactic| (
-  unfold RelroRel32 proverRelro
+  unfold RelroRel32
   repeat (first | exact ⟨_, List.mem_cons_self .., rfl, rfl⟩ | refine RelroRel32In.tail ?_)))
 
 /-- Proves `∀ v ∈ vs, RelroWord v.1 v.2 off` for a vtable list `vs` named by its definitions. -/
