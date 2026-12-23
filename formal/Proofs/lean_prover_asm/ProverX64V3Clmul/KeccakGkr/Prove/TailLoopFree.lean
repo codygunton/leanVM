@@ -20,9 +20,6 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
-/-- The return address's 8 bytes below the frame's pieces: a walk to a call writes only them. -/
-@[expose] public def limRet : List (Nat × Nat × Nat) := [(0, 8, 16)]
-
 public section
 
 variable [Kraken.Labels] {c : Call}

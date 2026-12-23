@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailOpenStep
-public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 
 /-!
 # `Witness::prove`'s moves before `open` (x86-64)
@@ -11,8 +10,9 @@ After the scratch's drops (`c2020`) the code moves `eq`'s `Vec` (code offset `49
 the `AtInstance` (`344` to `576`) and sets the span's tag, reaching `c2032` with `open`'s stack
 arguments' region born: `move_step`, from `LoopX` with no block left to `P2032`.
 
-`movedOk`: the walk wrote, from region `0`'s byte `od`, the `n` bytes the cut knew from `os`, which
-`moved_of_ok` turns into the bytes' equality.
+`movedOk` (`WalksLoop`, beside `w2020`, whose leaf its checks read): the walk wrote, from region
+`0`'s byte `od`, the `n` bytes the cut knew from `os`, which `moved_of_ok` turns into the bytes'
+equality.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -22,26 +22,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (VecEAt at')
 
-@[expose] public section
-
-/-- The walk's writes `ws` give region `0`'s `n` bytes from `od` the cut's known words' bytes from
-`os`. -/
-def movedOk (ws known : List Write) (od os n : Nat) : Bool :=
-  (List.range n).all fun i ↦ match findWrite 0 (od + i) ws with
-    | some (v, t) => known.any fun w ↦ w.r == 0 && Nat.ble w.off (os + i) &&
-        Nat.blt (os + i) (w.off + w.n) && w.v == v && os + i - w.off == t
-    | none => false
-
-/-- The ranges the moves write: the `AtInstance`'s and `eq`'s new places, the span's fields. -/
-def limMove : List (Nat × Nat × Nat) := [(0, 592, 664), (0, 208, 232), (0, 136, 144), (0, 104, 112)]
-
-end
-
 public section
-
-theorem mv_eq : movedOk w2020.S0.mem c2020.S.known 208 512 24 = true := by heavy_decide
-theorem mv_ai : movedOk w2020.S0.mem c2020.S.known 592 360 72 = true := by heavy_decide
-theorem ww2020 : writesWithin w2020.S0 limMove = true := by heavy_decide
 
 variable [Host] {k : Nat} {c : Call}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →

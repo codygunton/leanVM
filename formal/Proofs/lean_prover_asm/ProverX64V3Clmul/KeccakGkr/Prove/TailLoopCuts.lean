@@ -69,6 +69,9 @@ def c2017 : Cut2 := tbase 2017 loopRegs loopWords 2020
 /-- **After the pads' `free`** (directive `2020`). -/
 def c2020 : Cut2 := tbase 2020 [(.rbp, .ptr 0 592), (.rbx, .ptr 0 1048)] loopWords
 
+/-- The return address's 8 bytes below the frame's pieces: a walk to a call writes only them. -/
+def limRet : List (Nat × Nat × Nat) := [(0, 8, 16)]
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Prove
