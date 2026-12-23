@@ -71,7 +71,7 @@ variable {T : Type} {K : WalkKit T} {rt : Runtime} {S : Nat} {σ : RtState} {pla
 
 /-- A region of the read-only data the walk's callees read (`walkConsts`). -/
 theorem mem_walkConsts_pools {r : Region} (hr : r ∈ segPoolRegions) : r ∈ walkConsts := by
-  simp only [walkConsts, List.mem_append]; exact .inl (.inr hr)
+  simp only [walkConsts, List.mem_append]; exact .inl (.inl (.inr hr))
 
 omit [Kraken.Labels] in
 /-- **The machine's regions, by kind**: each byte what the walk writes, the page pointers or the
@@ -109,7 +109,7 @@ theorem segOn_of_segWalkPre (H : SegWalkPre K rt S σ plan x stop pg pgt ga n bl
   have hoff := H.roOff.2 tb ht
   have hsz : ∀ z ∈ (walkConsts : List Region).map Prod.snd, 0 < z := by
     rw [show (walkConsts : List Region).map Prod.snd =
-      [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16] from rfl]
+      [16, 16, 16, 16, 16, 16, 16, 6144, 8, 16, 16, 32, 16, 16, 16, 16, 12, 13] from rfl]
     decide
   -- a region of the read-only data the walk's callees read is apart from the machine's regions
   have ro : ∀ c ∈ walkConsts, ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart c.1 c.2 r.1 r.2 :=
@@ -133,7 +133,7 @@ theorem segOn_of_segWalkPre (H : SegWalkPre K rt S σ plan x stop pg pgt ga n bl
     rcases hl with rfl | rfl <;> simp [poolRegions]
   have hun32 : ((addrOf unwrittenLabel, 32) : Region) ∈ poolRegions := by simp [poolRegions]
   have hlk : ∀ l ∈ lookupLabels, ((addrOf l, 16) : Region) ∈ walkConsts := fun l hl ↦ by
-    simp only [walkConsts, List.mem_append, List.mem_map]; exact .inl (.inl (.inl ⟨l, hl, rfl⟩))
+    simp only [walkConsts, List.mem_append, List.mem_map]; exact .inl (.inl (.inl (.inl ⟨l, hl, rfl⟩)))
   have hfr : ((addrOf Field.Inv.frobLabel, 6144) : Region) ∈ walkConsts := by
     simp [walkConsts]
   have hvt : ((addrOf vtableLabel + 32#64, 8) : Region) ∈ walkConsts := by simp [walkConsts]

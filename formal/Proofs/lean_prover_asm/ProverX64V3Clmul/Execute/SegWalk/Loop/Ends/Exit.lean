@@ -644,7 +644,7 @@ theorem exit_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.
       counts := hon.held.rows.counts
       prof := w240
       lanes := hlanes3 }
-  have hheap := hlaws.heap_close _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hrunAt hseg.seg hparts
+  have hheap := hlaws.heap_close _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hrunAt hseg.seg hparts acc.empty
   have hent3 : ∀ i (hi : i < s.r.streams.size), c.K.Entries st3.data.dmem (s.ent i) s.r.streams[i] :=
     fun i hi ↦ c.K.entries_frame _ _ _ _ (hT.2.2.1 i hi).2 hreads3
   -- **The result.**

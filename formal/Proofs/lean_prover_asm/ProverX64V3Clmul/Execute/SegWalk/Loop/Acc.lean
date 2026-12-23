@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Loop.State
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Heap
 
 /-!
 # `walk::<Segment>`'s run since its entry
@@ -70,6 +70,9 @@ structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) 
   table : TableStep a.tb0 s.tb
   live : LiveSwap a.σ0 s.σ a.bl0 (heldBlocks a s eb)
   src : ∀ b ∈ heldBlocks a s eb, b ∈ a.bl0 ∨ ∀ i < b.2, Origin c a (b.1 + BitVec.ofNat 64 i)
+  /-- The segment's empty tables' control pointers are the static empty group (`EmptyStatic`), as
+  at the entry: a step's tables' empty ones are among the last's (`Step.empty`). -/
+  empty : EmptyStatic s.h
 
 end
 

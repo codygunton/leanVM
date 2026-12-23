@@ -725,7 +725,7 @@ theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.L
       counts := fun _ _ ↦ rfl
       prof := hraw (o := 240) (by decide) hp240
       lanes := hlanes5 }
-  have hheap := hlaws.heap_close _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hrunAt hsegAt hparts
+  have hheap := hlaws.heap_close _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hrunAt hsegAt hparts acc.empty
   -- **The blocks after**: the segment's and the steps', the error's, `TABLE`'s new ones.
   have hnd1 : (s.h.blocks ++ s.lb).Nodup := by
     have hd := hon.held.heap_disjoint hon.on.held.pos
