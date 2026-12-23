@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Witness.X64.Transpose.Stage
-public import ProverAsm.Heavy
 public meta import Lean.Elab.Command
 public meta import ProverAsm.Witness.X64.Transpose.Stage
 
@@ -9,10 +8,12 @@ public meta import ProverAsm.Witness.X64.Transpose.Stage
 # Source tables of a transpose's stages, and their chunked checks
 
 - `src_table name := t`: the definition `name : SrcTab`, the value of `t` (computed by compiled
-  code, an untrusted oracle) as a literal. Nothing trusts it: the chunks' checks compare it with
-  the leaf's sources.
+  code, an untrusted oracle) as a literal. The command only produces data: it adds, by `addDecl`,
+  one safe `def` of a literal number (no theorem, no axiom, no compiled override), which the kernel
+  checks as any definition. Nothing trusts its value: every fact about the table is a theorem the
+  kernel checks (the chunks' checks compare it with the leaf's sources).
 - `src_chunks name := t`: the theorems `name_0`, ..., `name_7`, `t k = true` for each chunk `k`
-  (`t` a partial application of `ChunkOk`), each its own kernel check (`heavy_decide`), and
+  (`t` a partial application of `ChunkOk`), each its own kernel check (`decide +kernel`), and
   `name : ∀ k < 8, t k = true`.
 -/
 
@@ -36,7 +37,7 @@ macro_rules
         ProverAsm.Witness.X64.Transpose.addSrcTab $(quote n.getId) ($t))
 
 /-- `src_chunks name := t`, `t : Nat → Bool`: `name_k : t k = true` for `k < 8`, each by
-`heavy_decide`, and `name : ∀ k < 8, t k = true`. -/
+`decide +kernel`, and `name : ∀ k < 8, t k = true`. -/
 syntax (name := srcChunks) "src_chunks " ident " := " term : command
 
 macro_rules
@@ -45,7 +46,7 @@ macro_rules
     let ids := ks.map fun k ↦ mkIdentFrom n (n.getId.appendAfter s!"_{k}")
     let mut cmds : Array (TSyntax `command) := #[]
     for (k, id) in ks.zip ids do
-      cmds := cmds.push (← `(public theorem $id : $t $(quote k) = true := by heavy_decide))
+      cmds := cmds.push (← `(public theorem $id : $t $(quote k) = true := by decide +kernel))
     cmds := cmds.push (← `(public theorem $n : ∀ k < 8, $t k = true :=
       ProverAsm.Witness.X64.Transpose.chunks8 (P := fun k ↦ $t k = true)
         $(ids[0]!) $(ids[1]!) $(ids[2]!) $(ids[3]!) $(ids[4]!) $(ids[5]!) $(ids[6]!) $(ids[7]!)))

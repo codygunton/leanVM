@@ -4,7 +4,6 @@ public import ProverAsm.Witness.X64.Transpose.Stage
 public meta import ProverAsm.Witness.X64.Transpose.Stage
 public import ProverAsm.Witness.X64.Lanes.LoopWalks
 public meta import ProverAsm.Witness.X64.Lanes.LoopWalks
-public import ProverAsm.Heavy
 public import ProverAsm.Witness.X64.Transpose.Table
 public meta import ProverAsm.Witness.X64.Transpose.Table
 public import Elf.X64.Sym.WalkCmd
@@ -295,11 +294,11 @@ def TransposeOkT : Bool :=
 end
 
 public theorem wG_next : Transpose.NextOk blT wG.S0 (stageRegs 384) vregs8 32 640 = true := by
-  heavy_decide
-public theorem w8_next : Transpose.NextOk blT w8.S0 (stageRegs 256) [] 128 640 = true := by heavy_decide
-public theorem w4_next : Transpose.NextOk blT w4.S0 (stageRegs 192) [] 128 640 = true := by heavy_decide
-public theorem w2_next : Transpose.NextOk blT w2.S0 (stageRegs 160) [] 128 640 = true := by heavy_decide
-public theorem w1_end : Transpose.EndOk blT w1.S0 128 640 = true := by heavy_decide
+  decide +kernel
+public theorem w8_next : Transpose.NextOk blT w8.S0 (stageRegs 256) [] 128 640 = true := by decide +kernel
+public theorem w4_next : Transpose.NextOk blT w4.S0 (stageRegs 192) [] 128 640 = true := by decide +kernel
+public theorem w2_next : Transpose.NextOk blT w2.S0 (stageRegs 160) [] 128 640 = true := by decide +kernel
+public theorem w1_end : Transpose.EndOk blT w1.S0 128 640 = true := by decide +kernel
 
 src_chunks wG_chunks := ChunkOk (gOk wG.S0) (gatherSrc wG.S0) wGTab
 src_chunks w8_chunks := ChunkOk (srcOk w8.S0 128 128) (srcW w8.S0) w8Tab
@@ -329,7 +328,7 @@ public theorem transposeOk_eq : TransposeOk = TransposeOkT := by
   simp only [TransposeOkT, chainSrcT_eq, Transpose.look_of_chunks wG_chunks]
   rfl
 
-public theorem transposeT_ok : TransposeOkT = true := by heavy_decide
+public theorem transposeT_ok : TransposeOkT = true := by decide +kernel
 
 public theorem transpose_ok : TransposeOk = true := by
   rw [transposeOk_eq]

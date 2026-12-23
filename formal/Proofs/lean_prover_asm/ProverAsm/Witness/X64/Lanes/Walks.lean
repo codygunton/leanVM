@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Witness.X64.Lanes.Stage
 public meta import ProverAsm.Witness.X64.Lanes.Stage
-public import ProverAsm.Heavy
 public import ProverAsm.Witness.X64.Transpose.Table
 public meta import ProverAsm.Witness.X64.Transpose.Table
 public import Elf.X64.Sym.WalkCmd
@@ -145,12 +144,12 @@ def keepRegs : List Reg64 := [.rax, .rbx, .rsi, .rbp, .r12, .r13, .r14, .r15]
 
 end
 
-public theorem wG_next : NextOk wG.S0 960 0 96 1216 = true := by heavy_decide
-public theorem w8_next : NextOk w8.S0 832 0 704 1216 = true := by heavy_decide
-public theorem w4_next : NextOk w4.S0 768 0 704 1216 = true := by heavy_decide
-public theorem w2_next : NextOk w2.S0 736 0 704 1216 = true := by heavy_decide
-public theorem w1_next : NextOk w1.S0 1248 16 704 1216 = true := by heavy_decide
-public theorem wFix_end : EndOk wFix.S0 88 1216 = true := by heavy_decide
+public theorem wG_next : NextOk wG.S0 960 0 96 1216 = true := by decide +kernel
+public theorem w8_next : NextOk w8.S0 832 0 704 1216 = true := by decide +kernel
+public theorem w4_next : NextOk w4.S0 768 0 704 1216 = true := by decide +kernel
+public theorem w2_next : NextOk w2.S0 736 0 704 1216 = true := by decide +kernel
+public theorem w1_next : NextOk w1.S0 1248 16 704 1216 = true := by decide +kernel
+public theorem wFix_end : EndOk wFix.S0 88 1216 = true := by decide +kernel
 
 src_chunks wG_chunks := ChunkOk (gOk wG.S0) (gatherSrc wG.S0) wGTab
 src_chunks w8_chunks := ChunkOk (srcOk w8.S0 704 704) (srcW w8.S0 704) w8Tab
@@ -179,7 +178,7 @@ public theorem transposeOk_eq : TransposeOk = TransposeOkT := by
   simp only [TransposeOkT, chainSrcT_eq, Transpose.look_of_chunks wG_chunks]
   rfl
 
-public theorem transposeT_ok : TransposeOkT = true := by heavy_decide
+public theorem transposeT_ok : TransposeOkT = true := by decide +kernel
 
 public theorem transpose_ok : TransposeOk = true := by
   rw [transposeOk_eq]
@@ -188,16 +187,16 @@ public theorem transpose_ok : TransposeOk = true := by
 /-- The gather's leaf: RAX and R14 the ghosts, RSI `RAX + 1`, the callee-saved rest kept. -/
 public theorem wG_regs : wG.S0.reg .rax = some (.var 18) ∧ wG.S0.reg .r14 = some (.var 19) ∧
     wG.S0.reg .rsi = some (.bin .add .W64 (.var 18) (.lit 1)) ∧
-    Transpose.Keeps wG.S0 [.rbx, .rbp, .r12, .r13, .r15] = true := by heavy_decide
+    Transpose.Keeps wG.S0 [.rbx, .rbp, .r12, .r13, .r15] = true := by decide +kernel
 
-public theorem w8_keeps : Transpose.Keeps w8.S0 keepRegs = true := by heavy_decide
-public theorem w4_keeps : Transpose.Keeps w4.S0 keepRegs = true := by heavy_decide
-public theorem w2_keeps : Transpose.Keeps w2.S0 keepRegs = true := by heavy_decide
-public theorem w1_keeps : Transpose.Keeps w1.S0 keepRegs = true := by heavy_decide
+public theorem w8_keeps : Transpose.Keeps w8.S0 keepRegs = true := by decide +kernel
+public theorem w4_keeps : Transpose.Keeps w4.S0 keepRegs = true := by decide +kernel
+public theorem w2_keeps : Transpose.Keeps w2.S0 keepRegs = true := by decide +kernel
+public theorem w1_keeps : Transpose.Keeps w1.S0 keepRegs = true := by decide +kernel
 
 /-- The fix's leaf: the registers kept, RCX the frame word at `48` (the column's address), RSI
 stored at the frame word `88`. -/
 public theorem wFix_regs : Transpose.Keeps wFix.S0 keepRegs = true ∧ wFix.S0.reg .rcx = some (.load 0 48 8) ∧
-    loadSym wFix.S0.mem 0 88 8 = .reg .rsi := by heavy_decide
+    loadSym wFix.S0.mem 0 88 8 = .reg .rsi := by decide +kernel
 
 end ProverAsm.Witness.X64.Lanes
