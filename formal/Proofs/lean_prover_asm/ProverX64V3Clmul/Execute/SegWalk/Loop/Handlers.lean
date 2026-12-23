@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Print
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.Streams
+public import ProverX64V3Clmul.Execute.Pop
 import ProverAsm.Heavy
 
 /-!
@@ -41,8 +43,9 @@ variable [Host]
 stack below a call from the loop: `Xor`/`Mul`'s row (`Arith.Row.Callees`: `over`, the pending
 counts', fixups' and chunks' `grow_one`, `malloc`), `F64::inv`, `spread`, the events'
 `grow_one`; `FrameAddress`'s cache insert; the loop's `drop_glue::<RowSet>` and `free`;
-`ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and `format_inner` with `144`
-bytes fewer. -/
+`Stream::pop`, its success path (`Pop.pop_spec`) with its frame and return slot, and its failing
+call (`PopFailOk`); `ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and
+`format_inner` with `144` bytes fewer. -/
 structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Callees rt S where
   inv : NativeRustcX64.Spec (Kraken.Labels.label! Arith.Back.Inv.invLabel) Field.Inv.InvPre
     Field.Inv.InvPost
@@ -52,6 +55,10 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
   cacheInsert : CacheInsertSpec rt S
   rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
   free : FreeSpec rt S
+  pop : NativeRustcX64.Spec (Kraken.Labels.label! Execute.StreamPop.entryLabel) Pop.PopPre
+    Pop.PopPost
+  popStack : Pop.popFrame + 8 ≤ S
+  popFail : PopFailOk rt S
   errNewCode : ∃ kE, Placed ExecErrorNew.code kE
   errNewStack : 144 ≤ S
   errNewMalloc : MallocSpec rt (S - 144)
