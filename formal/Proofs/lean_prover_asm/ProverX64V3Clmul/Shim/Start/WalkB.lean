@@ -372,10 +372,10 @@ theorem NamesJ.frame {d d' : DataMem} {g : Nat → BitVec 64} {j : Nat} (hN : Na
 /-- Into `l44`: byte count `j`'s address, region 6. -/
 def σL : List (Nat × Sym) := [(128, .bin .add .W64 (.var 109) (.bin .mul .W64 (.var 120) (.lit 8)))]
 
-/-- Byte count `j`'s address, from the ghosts. -/
-theorem nl_addr {g : Nat → BitVec 64} {j : Nat} (hn0 : c.A.names.length ≠ 0)
-    (hg : GA c 8 8 g) (h120 : g 120 = BitVec.ofNat 64 j) :
-    BinOp.apply .add .W64 (g 109) (BinOp.apply .mul .W64 (g 120) (BitVec.ofNat 64 8)) =
+/-- Byte count `j`'s address, from the ghosts, `x` the index `j`. -/
+theorem nl_addr {g : Nat → BitVec 64} {j : Nat} {x : BitVec 64} (hn0 : c.A.names.length ≠ 0)
+    (hg : GA c 8 8 g) (h120 : x = BitVec.ofNat 64 j) :
+    BinOp.apply .add .W64 (g 109) (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8)) =
       BitVec.ofNat 64 (c.pNL + 8 * j) := by
   have h109 : g 109 = BitVec.ofNat 64 c.pNL := by
     rw [show g 109 = g (101 + 2 * 4) from rfl, hg.2 4 (by decide)]
@@ -799,6 +799,20 @@ theorem buf_mem {g : Nat → BitVec 64} (hn0 : c.A.names.length ≠ 0) :
     (g 31, 16 * c.A.names.length) ∈ vecBlock 16 c.A.names.length (g 31).toNat := by
   simp [vecBlock, hn0]
 
+/-- The buffer, a block `start` owns, does not wrap. -/
+theorem buf_nw {g : Nat → BitVec 64} {d : MachineData} (hn0 : c.A.names.length ≠ 0)
+    (hb : SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d) :
+    NoWrap (g 31) (16 * c.A.names.length) := by
+  obtain ⟨-, ⟨σ, hn, ht, -⟩, -⟩ := hb
+  exact (hn.2.1.2.2 _ (ht.2 _ (buf_mem hn0)).1).2.1
+
+/-- The buffer's bytes are fresh. -/
+theorem buf_fresh {g : Nat → BitVec 64} {d : MachineData} (hn0 : c.A.names.length ≠ 0)
+    (hb : SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d) {i : Nat}
+    (hi : i < 16 * c.A.names.length) : c.rc.Fresh (g 31 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, ⟨σ, -, ht, -⟩, -⟩ := hb
+  exact (ht.2 _ (buf_mem hn0)).2.1 i hi
+
 /-- **Slot `j` of the buffer**: in `start`'s block, not wrapping. -/
 theorem slot_facts {g : Nat → BitVec 64} {d : MachineData} {j : Nat} (hj : j < c.A.names.length)
     (hb : SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d) :
@@ -806,9 +820,7 @@ theorem slot_facts {g : Nat → BitVec 64} {d : MachineData} {j : Nat} (hj : j <
       InTodo (vecBlock 16 c.A.names.length (g 31).toNat)
         (g 31 + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 i) := by
   have hn0 : c.A.names.length ≠ 0 := by omega
-  obtain ⟨-, ⟨σ, hn, ht, -⟩, -⟩ := hb
-  have hl := (ht.2 _ (buf_mem hn0)).1
-  have hnw : NoWrap (g 31) (16 * c.A.names.length) := (hn.2.1.2.2 _ hl).2.1
+  have hnw := buf_nw hn0 hb
   unfold NoWrap at hnw
   have e : (g 31 + BitVec.ofNat 64 (16 * j)).toNat = (g 31).toNat + 16 * j :=
     toNat_add_ofNat _ _ (by omega)
@@ -895,6 +907,201 @@ def σN : List (Nat × Sym) :=
 
 /-- Past the last name: the length. -/
 def σC : List (Nat × Sym) := [(32, .bin .add .W64 (.var 120) (.lit 1))]
+
+/-- `8 (n - j)` less `8`, as `s48` computes it: `8 (n - j - 1)`. -/
+theorem s48_left (h : SHyp c) {g : Nat → BitVec 64} {env : Env} (henv : env.vars = g) {j : Nat}
+    (hj : j < c.A.names.length)
+    (h122 : g 122 = BitVec.ofNat 64 (8 * (c.A.names.length - j))) :
+    (Sym.bin .add .W64 (.lit 18446744073709551608) (.var 122)).eval env =
+      BitVec.ofNat 64 (8 * (c.A.names.length - (j + 1))) := by
+  have hlt : c.A.names.length < 2 ^ 32 := (area_ok h (j := 4) (by decide)).1
+  have h35 : 8 * (c.A.names.length - j) < 2 ^ 35 := by omega
+  show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608) (env.vars 122) = _
+  rw [henv, h122, addNeg8 (by omega) (Nat.lt_of_lt_of_le h35 (Nat.pow_le_pow_right (by decide)
+    (by decide))), Nat.sub_sub]
+
+/-- The names left past name `j`: none exactly when `j + 1 = n`. -/
+theorem s48_last (h : SHyp c) {env : Env} {j : Nat} (hj : j < c.A.names.length) {b : Bool}
+    (he : (Sym.bin .add .W64 (.lit 18446744073709551608) (.var 122)).eval env =
+      BitVec.ofNat 64 (8 * (c.A.names.length - (j + 1))))
+    (hc : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551608) (.var 122)) (.lit 0)).eval
+      env = b) : j + 1 = c.A.names.length ↔ b = true := by
+  have hlt : c.A.names.length < 2 ^ 32 := (area_ok h (j := 4) (by decide)).1
+  have h35 : 8 * (c.A.names.length - (j + 1)) < 2 ^ 35 := by omega
+  rw [ev_eqlit0, he] at hc
+  rw [← hc, decide_eq_true_iff, ofNat_eq0_iff (Nat.lt_of_lt_of_le h35 (Nat.pow_le_pow_right
+    (by decide) (by decide)))]
+  omega
+
+/-- Slot `j`'s address, region 6 of `s48`. -/
+theorem s48_base {g : Nat → BitVec 64} {s : MachineState} {j : Nat}
+    (hA : AtS c s48 (PU8R c j) g s) : g 127 = g 31 + BitVec.ofNat 64 (16 * j) := by
+  have hal := hA.m.aliases (.bin .add .W64 (.var 31) (.var 121)) 6 0 (by decide)
+  have e6 : (s48.envAt c.k g s.data).regions[6]? = some (g 127, 16) := rfl
+  rw [Env.base_eq e6, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
+  rw [← hal]
+  show BinOp.apply .add .W64 (g 31) (g 121) = _
+  rw [hA.p.2.2.1.2.2.2.1]
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+/-- **`s48`'s writes**: region 6, slot `j` of the buffer, in the block `start` owns. -/
+theorem s48_lim {g : Nat → BitVec 64} {s : MachineState} {j : Nat}
+    (hA : AtS c s48 (PU8R c j) g s) {a : BitVec 64}
+    (ha : InLim (s48.envAt c.k g s.data) [(6, 0, 16)] a) :
+    InTodo (vecBlock 16 c.A.names.length (g 31).toNat) a := by
+  obtain ⟨hnw, hin⟩ := slot_facts hA.p.1 hA.p.2.1
+  have e6 : (s48.envAt c.k g s.data).regions[6]? = some (g 127, 16) := rfl
+  have h127 := s48_base hA
+  rw [← h127] at hnw hin
+  obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists hnw (inLim_single e6 hnw ha)
+  exact hin i hi
+
+/-- **Name `j`'s `&str` stored** by a leaf of `s48`'s walk (its pointer, ghost 131, and its byte
+count, 132, at slot `j`, region 6): the buffer's first `16 j` bytes as before, slot `j`'s two
+words. -/
+theorem s48_store (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} {j : Nat}
+    (hA : AtS c s48 (PU8R c j) g s) {S : SState} {s1 : MachineState}
+    (hm : Match (s48.envAt c.k g s.data) S s1.data)
+    (hw0 : ∀ i < 8, findWrite 6 (0 + i) S.mem = some (.var 131, i))
+    (hw8 : ∀ i < 8, findWrite 6 (8 + i) S.mem = some (.var 132, i))
+    (hsame : ∀ a, ¬ InLim (s48.envAt c.k g s.data) (dirty0 ++ [(6, 0, 16)]) a →
+      s1.data.dmem.get? a = s.data.dmem.get? a) :
+    AgreeAt s.data.dmem s1.data.dmem (g 31) (16 * j) ∧
+      BitVec.ofNat 64 (fieldOf s1.data.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0) =
+        BitVec.ofNat 64 (c.aptr 3 + c.off j) ∧
+      fieldOf s1.data.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 1 = c.sz j := by
+  obtain ⟨hj, hb, -, -, -, -, h131, h132, -⟩ := hA.p
+  have hn0 : c.A.names.length ≠ 0 := by omega
+  have e6 : (s48.envAt c.k g s.data).regions[6]? = some (g 127, 16) := rfl
+  have h127 := s48_base hA
+  have hnwB := buf_nw hn0 hb
+  unfold NoWrap at hnwB
+  have hnw6 : NoWrap (g 127) 16 := by
+    unfold NoWrap
+    rw [h127, toNat_add_ofNat _ _ (by omega)]
+    omega
+  have w0 := written_word hm e6 (o := 0) (v := .var 131) (by decide) hw0
+  have w8 := written_word hm e6 (o := 8) (v := .var 132) (by decide) hw8
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
+  have hsz : c.sz j < 2 ^ 64 := by
+    have := c.off_sz_le hj
+    have := tot_lt h
+    omega
+  refine ⟨fun i hi ↦ hsame _ fun hl ↦ ?_, ?_, ?_⟩
+  · rcases inLim_append.mp hl with hl | hl
+    · exact (writable_lim h h.got rfl hA.fixed (by decide +kernel) hl).1.not_fresh
+        (buf_fresh hn0 hb (by omega))
+    · have hr := inLim_single e6 hnw6 hl
+      rw [h127, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+        toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at hr
+      omega
+  · rw [← h127, w0]
+    show BitVec.ofNat 64 (g 131).toNat = _
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, h131]
+  · have e1 : fieldOf s1.data.dmem (g 127) 1 = fieldOf s1.data.dmem (g 127 + BitVec.ofNat 64 8) 0 := by
+      unfold fieldOf
+      rw [Nat.mul_one, Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    rw [← h127, e1, w8]
+    show (g 132).toNat = _
+    rw [h132, toNat_ofNat_lt hsz]
+
+/-- **`s48`'s walk**: name `j`'s `&str` stored at slot `j`; to `l44` at `j + 1`, or past the last
+name, every byte used (the other side dead), to `c56`. -/
+theorem stepS48 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
+    (kL : ∀ g s, AtS c l44 (PL44 c (j + 1)) g s → Eventually (step1 Host.exe) Q s)
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c s48 (PU8R c j) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  obtain ⟨hj, hb, hN, h129, h133, -, -, -, hg⟩ := hA.p
+  obtain ⟨h30, h2, h120, h121, h122, h124, hat, hin⟩ := hN
+  have henv : (s48.envAt c.k g s.data).vars = g := rfl
+  have hn0 : c.A.names.length ≠ 0 := by omega
+  have hleft := s48_left h henv hj h122
+  have hsz : c.sz j < 2 ^ 64 := by
+    have := c.off_sz_le hj
+    have := tot_lt h
+    omega
+  have hlt : c.A.names.length < 2 ^ 32 := (area_ok h (j := 4) (by decide)).1
+  have h120' : BinOp.apply .add .W64 (g 120) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (j + 1) := by
+    rw [h120]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [← BitVec.ofNat_add]
+  refine At2.walk hp hA wS48 ⟨trivial, trivial, trivial, trivial⟩
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- Past the last name, every byte used: to `c56`.
+    have hjn : j + 1 = c.A.names.length := (s48_last h hj hleft hc.2.1).mpr rfl
+    refine kC _ s1 (edge_heap h rfl hA hb hm hpc (B := c56) (σs := σC) (p := 6) (limF := dirty0)
+      (limH := [(6, 0, 16)]) (by decide +kernel) (by decide +kernel) (fun a ha ↦ s48_lim hA ha)
+      (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
+      (fun q hq ↦ by cases hq) fun hb1 hsame ↦ ?_)
+    obtain ⟨hag, hf0, hf1⟩ := s48_store h hA hm (by decide +kernel) (by decide +kernel) hsame
+    obtain ⟨hat1, hin1⟩ := names_snoc h hj hat hin hag hb.2.2.1 hb1.2.2.1 hf0 hf1
+    have ht : c.A.names.take (j + 1) = c.A.names := List.take_of_length_le (by omega)
+    rw [ht] at hat1 hin1
+    have e30 : (gOf σC (s48.envAt c.k g s.data) 30).toNat = c.A.names.length := h30
+    have e32 : (gOf σC (s48.envAt c.k g s.data) 32).toNat = c.A.names.length := by
+      show (BinOp.apply .add .W64 (g 120) (BitVec.ofNat 64 1)).toNat = _
+      rw [h120', toNat_ofNat_lt (by omega), hjn]
+    refine ⟨by rw [e30]; exact hb1, ⟨e32, e30, le_of_eq e30.symm, by rw [e30]; omega, hat1, hin1⟩,
+      ga_keep henv (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩
+  · -- Past the last name, a byte left: dead.
+    exfalso
+    have hjn : j + 1 = c.A.names.length := (s48_last h hj hleft hc.2.1).mpr rfl
+    have h0 : g 133 = 0#64 := by
+      rw [h133, Nat.sub_sub, ← c.off_succ hj, hjn, c.off_len, Nat.sub_self]
+    exact absurd ((cnd0 hc.1).mp h0) (by decide)
+  · -- On to name `j + 1`.
+    have hj1 : j + 1 < c.A.names.length := by
+      have := (s48_last h hj hleft hc.1).not.mpr (by decide)
+      omega
+    have h128 : gOf σN (s48.envAt c.k g s.data) 128 = BitVec.ofNat 64 (c.pNL + 8 * (j + 1)) :=
+      nl_addr hn0 hg h120'
+    refine kL _ s1 (into_l44 h rfl hA hm hpc (σs := σN) (limH := [(6, 0, 16)]) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) hb (fun a ha ↦ s48_lim hA ha) hj1 h128 rfl
+      fun hb1 hsame ↦ ?_)
+    obtain ⟨hag, hf0, hf1⟩ := s48_store h hA hm (by decide +kernel) (by decide +kernel) hsame
+    have h121' : gOf σN (s48.envAt c.k g s.data) 121 = BitVec.ofNat 64 (16 * (j + 1)) := by
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 121) = _
+      rw [h121]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [← BitVec.ofNat_add, show 16 + 16 * j = 16 * (j + 1) by omega]
+    have h124' : gOf σN (s48.envAt c.k g s.data) 124 = BitVec.ofNat 64 (c.aptr 3 + c.off (j + 1)) := by
+      show BinOp.apply .add .W64 (g 124) (g 129) = _
+      rw [h124, h129]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [← BitVec.ofNat_add, c.off_succ hj, Nat.add_assoc]
+    have h123' : gOf σN (s48.envAt c.k g s.data) 123 = BitVec.ofNat 64 (c.tot - c.off (j + 1)) := by
+      show g 133 = _
+      rw [h133, c.off_succ hj, Nat.sub_sub]
+    exact ⟨hj1, hb1, NamesJ.snoc h hj ⟨h30, h2, h120, h121, h122, h124, hat, hin⟩ hag hb.2.2.1
+      hb1.2.2.1 hf0 hf1 rfl rfl h120' h121' hleft h124', h123',
+      ga_keep henv (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩
+
+
+/-! ## Phase B -/
+
+/-- **The names' loop from name `j`**, `k` names left: each name's walk (`l44`, `u8R`, `s48`), to
+`c56` past the last. -/
+theorem loopB (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S)
+    {Q : MachineState → Prop} (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ k j, c.A.names.length - j = k → ∀ g s, AtS c l44 (PL44 c j) g s →
+      Eventually (step1 Host.exe) Q s := by
+  intro k
+  induction k with
+  | zero => exact fun j hk g s hA ↦ absurd hA.p.1 (by omega)
+  | succ k ih =>
+    exact fun j hk ↦ stepL44 h hp hu8 hS24 (stepU8R h hp (stepS48 h hp
+      (fun g s hA ↦ ih (j + 1) (by omega) g s hA) kC))
+
+/-- **Phase B**: from `a39`, the names' `Vec` made and filled, to `c56`; its allocation refused,
+to `retS` (`ALLOC_FAILED`). -/
+theorem phaseB (h : SHyp c) (hp : Placed code c.k)
+    (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym c.rt c.S 16)
+    (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S) {Q : MachineState → Prop}
+    (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s)
+    (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (step1 Host.exe) Q s :=
+  stepB39 h hp kC (stepFgR h hp (stepX43 h hp (loopB h hp hu8 hS24 kC _ 0 rfl)) kR) hfg
 
 end
 
