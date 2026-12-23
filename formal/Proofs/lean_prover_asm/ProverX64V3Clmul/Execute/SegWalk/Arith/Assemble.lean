@@ -10,6 +10,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsC.Second
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Spec
 import ProverAsm.Heavy
 
 /-!
@@ -24,10 +25,11 @@ bumps (`CountsFit 3`).
 `arith_spec`: the handler's contract from the proved pieces: `cells` (`cells_spec`), `back`
 (`back_xor` for `XOR`; for `MUL`, `back_mul_of_pieces` with `written(c)`'s `obsC_spec`,
 `written(a)`, `written(b)`'s `obs_ab_spec`, the quotient's `inv_spec`, the zero's `zero_spec`
-and `back`'s `put`'s `put_bspec`), `put` (`put_spec`). Its hypotheses are the callees' contracts
-(`ExecError::new`, `F64::inv`, `Segment::over`, `grow_one<Event>`, `Segment::spread`), `F64::inv`'s
-stack within the handler's callees' (`invStack ≤ c.S`), and the contracts of the pieces not yet
-proved: `get(k)`, `get(c)` (`GetSpec`), `reads` (`ReadsSpec`), `row` (`RowSpec`).
+and `back`'s `put`'s `put_bspec`), `reads` (`reads_spec`), `put` (`put_spec`). Its hypotheses
+are the callees' contracts (`ExecError::new`, `F64::inv`, `Segment::over`, `grow_one` of `Event`
+and of the pending counts' `(u8, u32)`, `Segment::spread`), `F64::inv`'s stack within the
+handler's callees' (`invStack ≤ c.S`), and the contracts of the pieces not yet proved: `get(k)`,
+`get(c)` (`GetSpec`), `row` (`RowSpec`).
 
 `arithRun_eq` splits the model's `arithRun` at `backRun`.
 -/
@@ -152,7 +154,7 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
   · exact .done _ (.inr (.inr hs))
 
 /-- **The handler's contract**, its code placed at `k`, from the pieces proved and the contracts
-of those not yet proved (`GetSpec`, `ReadsSpec`, `RowSpec`).
+of those not yet proved (`GetSpec`, `RowSpec`).
 `F64::inv` (`MUL`'s quotient) runs on the handler's callees' stack (`hS`). -/
 theorem arith_spec (hp : Placed SegmentsSegment.code k) (hE : ExecErrorNewSpec c.rt c.S)
     (hInv : NativeRustcX64.Spec (Kraken.Labels.label! Back.Inv.invLabel) Field.Inv.InvPre
@@ -160,7 +162,8 @@ theorem arith_spec (hp : Placed SegmentsSegment.code k) (hE : ExecErrorNewSpec c
     (hS : Field.Inv.invStack ≤ c.S) (hOv : OverSpec c.rt c.S)
     (hGr : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S)
-    (hSp : SpreadSpec c.rt c.S) (hG : Back.GetSpec k c) (hR : ReadsSpec k c isXor) (hW : RowSpec k c isXor) (hpre : OpPre c)
+    (hGp : ProverAsm.Statement.RawVec.GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 c.rt c.S)
+    (hSp : SpreadSpec c.rt c.S) (hG : Back.GetSpec k c) (hW : RowSpec k c isXor) (hpre : OpPre c)
     (hA0 : ArithAt c isXor a b c') (hfr : ArithFrame c) (hpcLt : c.pc + 1 < 2 ^ 32)
     (hrows : c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
@@ -171,7 +174,8 @@ theorem arith_spec (hp : Placed SegmentsSegment.code k) (hE : ExecErrorNewSpec c
         (Back.ObsAB.obs_ab_spec hp hOv hGr) hG (Back.Inv.inv_spec hp hInv hS)
         (Back.Put.put_bspec hp hOv hGr hSp) (Back.zero_spec hp hE)
     · exact Back.back_xor hp
-  exact arith_of_pieces (Cells.cells_spec hp hE hpre hA0) hB hR (Put.put_spec hp hOv hGr hSp) hW
+  exact arith_of_pieces (Cells.cells_spec hp hE hpre hA0) hB (Reads.reads_spec hp hOv hGp)
+    (Put.put_spec hp hOv hGr hSp) hW
     hpre hfr hpcLt hrows hfit hpc hfp
 
 end
