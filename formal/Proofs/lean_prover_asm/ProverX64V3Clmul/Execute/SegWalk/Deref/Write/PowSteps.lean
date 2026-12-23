@@ -86,7 +86,7 @@ theorem σCov_eq (kHi kLo gt : Sym) : σCov kHi kLo gt =
       (60, .bin .add .W64 (.bin .add .W64 gt (.bin .mul .W64 kLo (.lit 8))) (.lit 136))] := rfl
 
 omit [Host] in
-theorem σCov_ge (kHi kLo gt : Sym) : ∀ q ∈ σCov kHi kLo gt, 59 ≤ q.1 := by
+theorem σCov_ge (kHi kLo gt : Sym) : ∀ q ∈ σCov kHi kLo gt, 59 ≤ q.1 ∧ q.1 ≤ 62 := by
   rw [σCov_eq]; simp
 
 /-- The stride's and the first power's ghosts at a cover edge. -/
@@ -156,7 +156,7 @@ theorem cov_step (H : WPre W) {j : Nat} {kHi kLo : Sym} (hK : KSyms W j kHi kLo)
     show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 omit [Host] in
-theorem σOut_ge (v : Sym) : ∀ q ∈ σOut v, 59 ≤ q.1 := by simp [σOut]
+theorem σOut_ge (v : Sym) : ∀ q ∈ σOut v, 59 ≤ q.1 ∧ q.1 ≤ 62 := by simp [σOut]
 
 /-- The write's frame range lies in the frame. -/
 theorem frIn (H : WPre W) : PutKit.FrIn (px W) frW :=

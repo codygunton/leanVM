@@ -38,7 +38,8 @@ variable [Host] {k : Nat} {c : OpCtx} {plan : Plan} {ks : Array KeccakState} {r 
 /-- **The handler's contract from its pieces'.** -/
 theorem deref_of_pieces (hR : ReadSpec k c o1 o2 o3 mode) (hA : A2Spec k c) (h3 : A3Spec k c)
     (hW : WriteSpec k c) (hB : BumpsSpec k c) (hpre : OpPre c) (hfr : DerefFrame c)
-    (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s) (hpcLt : c.pc + 1 < 2 ^ 32)
+    (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s)
+    (hpcLt2 : c.pc + 2 < 2 ^ 32)
     (hrows : c.s.seg.rows 3 < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c plan ks r o1 o2 o3 mode := by
   have hstep := deref_read plan ks r o1 o2 o3 mode c.s
@@ -70,12 +71,12 @@ theorem deref_of_pieces (hR : ReadSpec k c o1 o2 o3 mode) (hA : A2Spec k c) (h3 
       · -- `a3` below `MAX_CELLS`: the write, then the bumps
         dsimp only at hpc3 hWP
         subst hpc3
-        refine Eventually.bind (hW _ _ _ _ d3 hWP) fun st h ↦ ?_
+        refine Eventually.bind (hW hpcLt2 _ _ _ _ d3 hWP) fun st h ↦ ?_
         rcases h with ⟨hpc4, hBP⟩ | hs
         · obtain ⟨d4, pc4⟩ := st
           dsimp only at hpc4 hBP
           subst hpc4
-          refine (hB hpre hpcLt hrows _ _ _ d4 hBP).mono fun st h ↦ ?_
+          refine (hB hpre (Nat.lt_of_succ_lt hpcLt2) hrows _ _ _ d4 hBP).mono fun st h ↦ ?_
           rcases h with ⟨hpc5, hN⟩ | hs
           · refine .inl ⟨hpc5, { r with pc := r.pc + 1 },
               bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3, by rw [hrun2, ha3, ok_bind'], ?_⟩

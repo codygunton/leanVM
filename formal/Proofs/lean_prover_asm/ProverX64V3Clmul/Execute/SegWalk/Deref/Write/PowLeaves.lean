@@ -36,14 +36,13 @@ variable [Host] {k : Nat} {W : WCtx}
 
 /-- **The kit's ghosts across new ghosts** none of the kit's nor the write's own (`50` to `58`). -/
 theorem gh_keep {g g' : Nat → BitVec 64} (hg : Gh (px W) g)
-    (he : ∀ j, (j ∈ keptGh ∨ (50 ≤ j ∧ j ≤ 58)) → g' j = g j) : Gh (px W) g' := by
+    (he : ∀ j, (j ∈ keptGh ∨ (50 ≤ j ∧ j ≤ 58) ∨ j = 63) → g' j = g j) : Gh (px W) g' := by
   have hk : ∀ j ∈ keptGh, g' j = g j := fun j hj ↦ he j (.inl hj)
   have hx : ∀ p ∈ (px W).ex, g' p.1 = p.2 := fun p hp ↦ by
-    have := wEx_ok (W := W) p hp
-    rw [he p.1 (.inr ⟨this.1, ?_⟩)]
+    rw [he p.1 (.inr ?_)]
     · exact hg.ex p hp
     · simp only [px, wEx, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   exact ⟨(hk 17 (by decide)).trans hg.base, (hk 20 (by decide)).trans hg.sa,
     (hk 30 (by decide)).trans hg.v0, (hk 31 (by decide)).trans hg.v1,
     (hk 32 (by decide)).trans hg.v2, (hk 33 (by decide)).trans hg.t,
@@ -60,8 +59,8 @@ theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
   rfl
 
 /-- **The kit's ghosts across an edge** whose new ghosts are from `59` on. -/
-theorem gh_over {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 59 ≤ q.1) {B : Cut2} {g : Nat → BitVec 64}
-    (hg : Gh (px W) g) {d : MachineData} : Gh (px W) (gOf σ (B.envAt k g d)) := by
+theorem gh_over {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 59 ≤ q.1 ∧ q.1 ≤ 62) {B : Cut2}
+    {g : Nat → BitVec 64} (hg : Gh (px W) g) {d : MachineData} : Gh (px W) (gOf σ (B.envAt k g d)) := by
   refine gh_keep hg fun j hj ↦ gOf_none ?_
   rw [List.lookup_eq_none_iff]
   intro q hq

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Deref.Write.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Write.Model
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Glue
 import Mathlib.Tactic.IntervalCases
+import ProverX64V3Clmul.Pool.GPowers.Seed
 
 /-!
 # `walk::<Segment>`'s `Deref` handler (x86-64), the write: the cuts' frame
@@ -45,6 +46,8 @@ structure WCtx where
   σ1 : RtState
   h1 : SegHdrs
   tb1 : Option GPowHdr
+  /-- The 8 bytes at `32(%rsp)`, `a2` their low 32 bits. -/
+  v32 : Nat
 
 /-- The write's handler context: `c`'s, the machine `s` at `m`. -/
 def pctx (W : WCtx) : HCtx :=
@@ -56,7 +59,7 @@ def wEx [Kraken.Labels] (W : WCtx) : List (Nat × BitVec 64) :=
   [(50, W.c.ga), (51, addrOf spillLabel), (52, BitVec.ofNat 64 (W.c.pc + 2)),
     (53, BitVec.ofNat 64 W.c.fp), (55, BitVec.ofNat 64 (modeByte W.mode)),
     (56, BitVec.ofNat 64 W.a3), (57, BitVec.ofNat 64 W.s.mem.g.strides.size),
-    (58, W.c.gh.strides)]
+    (58, W.c.gh.strides), (63, BitVec.ofNat 64 W.v32)]
 
 /-- **The write as a `PutKit` piece**: the context `pctx W`, the cell `a2`, no word yet. -/
 def px [Kraken.Labels] (W : WCtx) : PCtx := ⟨pctx W, W.a2, 0, wEx W⟩
@@ -71,6 +74,8 @@ structure WPre [Kraken.Labels] (W : WCtx) : Prop where
   frame : FrameOk W.σ1 W.m.dmem W.c.R W.c.sa W.h1 W.s W.c.pg W.c.pgt W.c.ga W.c.n W.c.gh W.tb1
   lk : ∀ l ∈ lookupLabels, OffTable W.tb1 [(addrOf l, 16)]
   rowsOff : Arith.RowsOff W.c W.h1 W.s W.tb1
+  a2W8 : WordAt W.m.dmem (W.c.R + 32#64) 8 W.v32
+  v32a : W.v32 % 2 ^ 32 = W.a2
 
 /-- The frame range the write writes before the put: `a3`'s copy at `24(%rsp)`. -/
 def frW : List (Nat × Nat) := [(24, 8)]
@@ -93,9 +98,21 @@ variable [Host] {k : Nat} {W : WCtx}
 /-- **The write's entry facts** from `WritePre`. -/
 theorem exists_wpre {c : OpCtx} {mode : DerefMode} {a2 a3 : Nat} {s : SegMem GPow}
     {m : MachineData} (hM : WritePre c mode a2 a3 s m) :
-    ∃ σ1 h1 tb1, WPre ⟨c, mode, a2, a3, s, m, σ1, h1, tb1⟩ := by
+    ∃ σ1 h1 tb1 v32, WPre ⟨c, mode, a2, a3, s, m, σ1, h1, tb1, v32⟩ := by
   obtain ⟨σ1, h1, tb1, hs, hr, hon, hf, hlk, hro⟩ := hM.step
-  exact ⟨σ1, h1, tb1, hM, hs, hr, hon, hf, hlk, hro⟩
+  have hmap : Mapped m.dmem (c.R + 32#64) 8 := fun i hi ↦ by
+    have := hf.mapped (40 + i) (by simp only [frameReg, frameRegBytes]; omega)
+    rwa [show (frameReg c.R).1 + BitVec.ofNat 64 (40 + i) = c.R + 32#64 + BitVec.ofNat 64 i by
+      simp only [frameReg]
+      rw [show 40 + i = 8 + 32 + i by omega, BitVec.ofNat_add, BitVec.ofNat_add]
+      ring] at this
+  have h4 : a2 < 2 ^ 32 := by
+    have := hM.a2Lt; unfold ProverAsm.Model.Execute.maxCells at this; omega
+  refine ⟨σ1, h1, tb1, wordOf m.dmem (c.R + 32#64) 8, hM, hs, hr, hon, hf, hlk, hro, ⟨hmap, rfl⟩,
+    ?_⟩
+  show wordOf m.dmem (c.R + 32#64) (4 + 4) % 2 ^ 32 = a2
+  rw [ProverX64V3Clmul.Pool.GPowers.wordOf_add, hM.a2W.2, show (256 : Nat) ^ 4 = 2 ^ 32 from rfl,
+    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h4]
 
 /-- **The entry is a handler's frame.** -/
 theorem hframe (H : WPre W) : HFrame (pctx W) where
@@ -109,7 +126,7 @@ omit [Host] in
 theorem wEx_ok [Kraken.Labels] : ExOk (px W) := by
   intro p hp
   simp only [px, wEx, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp, rfl⟩
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp, rfl⟩
 
 /-- The write's own ghosts among a cut's. -/
 structure WGh [Kraken.Labels] (W : WCtx) (g : Nat → BitVec 64) : Prop where
@@ -121,13 +138,14 @@ structure WGh [Kraken.Labels] (W : WCtx) (g : Nat → BitVec 64) : Prop where
   a3 : g 56 = BitVec.ofNat 64 W.a3
   ns : g 57 = BitVec.ofNat 64 W.s.mem.g.strides.size
   sp : g 58 = W.c.gh.strides
+  v32 : g 63 = BitVec.ofNat 64 W.v32
 
 omit [Host] in
 theorem wgh [Kraken.Labels] {g : Nat → BitVec 64} (hg : Gh (px W) g) : WGh W g := by
   have e : ∀ p ∈ wEx W, g p.1 = p.2 := hg.ex
   simp only [wEx, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
   exact ⟨e.1, e.2.1, e.2.2.1, e.2.2.2.1, e.2.2.2.2.1, e.2.2.2.2.2.1, e.2.2.2.2.2.2.1,
-    e.2.2.2.2.2.2.2⟩
+    e.2.2.2.2.2.2.2.1, e.2.2.2.2.2.2.2.2⟩
 
 /-- The regions of a cut over `rsW`. -/
 theorem regions_rsW {B : Cut2} (hrs : B.rs = rsW) {g : Nat → BitVec 64} {d : MachineData} :
@@ -278,9 +296,9 @@ theorem ent_match (H : WPre W) : Match (ent.envAt k (gE (px W)) W.m) ent.S W.m :
         (by show (gE (px W) 56).toNat = _; rw [hw.a3]
             exact toNat_ofNat_of_wordAt P.a3W le_rfl) i hi
     · rw [b0]
-      exact known_of_wordAt (FrameAddress.frameW P.a2W)
-        (by show (gE (px W) 33).toNat = _; rw [hg.t]
-            exact toNat_ofNat_of_wordAt P.a2W (by decide)) i hi
+      exact known_of_wordAt (FrameAddress.frameW H.a2W8)
+        (by show (gE (px W) 63).toNat = _; rw [hw.v32]
+            exact toNat_ofNat_of_wordAt H.a2W8 le_rfl) i hi
     · rw [b0]; exact known_of_wordAt (FrameAddress.frameW P.c27.1) rfl i hi
     · rw [b0]; exact known_of_wordAt (FrameAddress.frameW P.c27.2) rfl i hi
     · rw [b0]

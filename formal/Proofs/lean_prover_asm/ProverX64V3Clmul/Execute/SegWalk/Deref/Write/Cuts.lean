@@ -28,7 +28,7 @@ never taken, its conditions contradicting.
 Region 0 is the frame below the loop's RSP `R` (ghost 17), region 1 the segment (ghost 20), region
 2 the g-power table (`184` of the segment, ghost 50), region 3 the product's lookup `.LCPI520_0`
 (ghost 51); at the products region 4 the stride `strides[k / 64]` (ghost 59) and region 5
-`first[k % 64]` (ghost 60). Ghosts: `a2` (`33`, the `u32` at `32(%rsp)`), `pc + 2` (`52`, RBP),
+`first[k % 64]` (ghost 60). Ghosts: `a2`'s 8 bytes at `32(%rsp)` (`63`, the cell its low 32 bits), `pc + 2` (`52`, RBP),
 `fp` (`53`, `64(%rsp)` and the `u32` at `124`), the mode byte (`55`), `a3` (`56`, `48(%rsp)`), the
 strides' count and pointer (`57`, `58`), `g^k`'s lane (`61`, R13 at `pcOut`, `fpOut`).
 -/
@@ -49,10 +49,10 @@ def rsW : List (Nat × Nat) := [(17, 2808), (20, 272), (50, 648), (51, 16)]
 def rsCov : List (Nat × Nat) := rsW ++ [(59, 8), (60, 8)]
 
 /-- The frame's words the write reads: the segment (`0(%rsp)`), the mode byte (`144`), `a3`
-(`48`), `a2` (`32`, a `u32`), the field's reduction constant (`96`, `104`), the cache's address
+(`48`), `a2`'s 8 bytes (`32`), the field's reduction constant (`96`, `104`), the cache's address
 (`496`), `fp` (`64`, and the `u32` at `124`). -/
 def frameWords : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 152, 1, .var 55⟩, ⟨0, 56, 8, .var 56⟩, ⟨0, 40, 4, .var 33⟩,
+  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 152, 1, .var 55⟩, ⟨0, 56, 8, .var 56⟩, ⟨0, 40, 8, .var 63⟩,
     ⟨0, 104, 8, .lit 27⟩, ⟨0, 112, 8, .lit 0⟩, ⟨0, 504, 8, .ptr 1 192⟩, ⟨0, 72, 8, .var 53⟩,
     ⟨0, 132, 4, .var 53⟩]
 
@@ -155,14 +155,18 @@ def fpCov : Cut2 :=
 def fpIns : Cut2 :=
   mkCut 6565 rsW [(.rsp, .ptr 0 8), (.r14, kHiFp)] insWords insAlias (bd := [])
 
-/-- `.LBB520_1084`, `Fp`'s product after the insert: RAX the table (ghost 62). -/
+/-- `.LBB520_1084`, `Fp`'s product after the insert: RAX the table (ghost 62), RSI `a2`'s 8
+bytes. -/
 def fpPow : Cut2 :=
-  mkCut 6685 rsCov [(.rsp, .ptr 0 8), (.r14, kHiFp), (.rax, .var 62), (.rdi, .ptr 1 0)]
+  mkCut 6685 rsCov [(.rsp, .ptr 0 8), (.r14, kHiFp), (.rax, .var 62), (.rdi, .ptr 1 0),
+    (.rsi, .var 63)]
     (a3Word :: frameWords ++ roWords') (covAliases kHiFp kLoFp (.var 62) ++ insAlias)
 
-/-- `.LBB520_1085`, `put`'s entry: R13 `g^k`'s lane (ghost 61), RDI the segment. -/
+/-- `.LBB520_1085`, `put`'s entry: R13 `g^k`'s lane (ghost 61), RDI the segment, RSI `a2`'s 8
+bytes. -/
 def fpOut : Cut2 :=
-  mkCut 6699 rsW [(.rsp, .ptr 0 8), (.r13, .var 61), (.rdi, .ptr 1 0)] (a3Word :: frameWords)
+  mkCut 6699 rsW [(.rsp, .ptr 0 8), (.r13, .var 61), (.rdi, .ptr 1 0), (.rsi, .var 63)]
+    (a3Word :: frameWords)
     (bd := [])
 
 /-- `.LBB520_1063`, `Cell`'s entry. -/
