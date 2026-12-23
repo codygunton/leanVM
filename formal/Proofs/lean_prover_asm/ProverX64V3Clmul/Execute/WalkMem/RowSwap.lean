@@ -367,14 +367,14 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
       (fun hop ↦ hop.2.2 (hp.elim .inl (fun h ↦ .inr h))) hrw).1
   -- **The objects.**
   obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
-  have hlanes : LanesPushed m.dmem m'.dmem c.la s.hk s.hk s.ks s.ks :=
-    .inl ⟨rfl, rfl, fun p hp ↦ by
+  have hlanes : ∀ p, InRange c.la 24 p ∨ InRegions (s.hk.block lanesBytes) p →
+      m'.dmem.get? p = m.dmem.get? p := fun p hp ↦ by
       rcases hp with hp | ⟨y, hy, hpy⟩
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inl hp)))))) fun hw ↦ (off hw).2.2.2.1 hp
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           ⟨y, LS.mem_blocks.2.2.2.2 hy, hpy⟩))))))) fun hw ↦
-          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩⟩
-  have hheld := c.K.held_push _ _ _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
+          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩
+  have hheld := c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
   have hMemR : ∀ p, InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p →
       m'.dmem.get? p = m.dmem.get? p := by
     rintro p ⟨r, hr, hp⟩

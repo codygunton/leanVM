@@ -233,7 +233,8 @@ def wKit : MemWalkKit where
   entries_vec _ _ _ _ := entriesVec
   Held _ _ _ _ _ _ := True
   held_move _ _ _ _ _ _ _ _ _ _ _ := trivial
-  held_push _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
+  held_lanes _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
+  held_rows _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
 
 /-- The witness's plan is shared. -/
 theorem wKit_shared : wKit.Shared wmem (A planA) wPlan wProg wPh :=

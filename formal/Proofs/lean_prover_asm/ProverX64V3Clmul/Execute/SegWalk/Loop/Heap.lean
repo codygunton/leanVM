@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Loop.State
 links' `Vec`s (`SegFullAt`'s), the run's `RowSet` (each table at `ra + 48 + 32 t`, its count the
 segment's `rows t`) and its profile `None`, the steps' lanes (`LoopKit.Lanes`).
 
-`HeapLaws K LK`, `walk::<Mem>`'s `held_move`/`held_push` pattern, says the abstract and the
+`HeapLaws K LK`, `walk::<Mem>`'s `held_move`/`held_rows` pattern, says the abstract and the
 concrete agree:
 
 - `heap_open`: from `Heap`, the run and the segment in memory (`RunAt`, `SegAt`), the parts, the

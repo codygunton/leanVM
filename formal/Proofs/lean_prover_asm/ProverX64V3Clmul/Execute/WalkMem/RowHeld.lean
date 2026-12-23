@@ -233,14 +233,14 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
   have off := fun {p : BitVec 64} (h : RowW c s p) ↦ H.rowW_off h
   -- The rows' new shape, from the push.
   obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
-  have hlanes : LanesPushed d d' c.la s.hk s.hk s.ks s.ks :=
-    .inl ⟨rfl, rfl, fun p hp ↦ by
+  have hlanes : ∀ p, InRange c.la 24 p ∨ InRegions (s.hk.block lanesBytes) p →
+      d'.get? p = d.get? p := fun p hp ↦ by
       rcases hp with hp | ⟨y, hy, hpy⟩
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inl hp)))))) fun hw ↦ (off hw).2.2.2.1 hp
       · exact agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inl
           ⟨y, LS.mem_blocks.2.2.2.2 hy, hpy⟩))))))) fun hw ↦
-          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩⟩
-  have hheld := c.K.held_push _ _ _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
+          (off hw).2.2.2.2.1 ⟨y, by simp [hy], hpy⟩
+  have hheld := c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes
   have hMemR : ∀ p, InRegions ((c.ma, memBytes) :: s.hm.blocks s.mem) p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (fun hw ↦ (off hw).1 hp) (.inr (memF p hp))
   have hM : MemFullAt d' c.ma s.hm s.mem := by
