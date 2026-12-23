@@ -70,6 +70,19 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
     exact ((List.Perm.refl pre).append hp).trans hperm
   · exact .inr h
 
+/-- **A return**, the slice `pre ++ cur'`, `cur'` a sorted permutation of `cur` after the done prefix `pre`: the
+function's end. -/
+theorem ret_done (hA : AtQ sz F k S σ xs m0 A P g st) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
+    {lim : List (Nat × Nat × Nat)} (hok : exitOk F A.toCut Sy (.var 16) lim = true)
+    {σc : RtState} {pre cur cur' : List α} (hrt : RtNow sz rt S σ xs m0 σc st'.data)
+    (hv : ElemsAt At sz st'.data.dmem (reg m0 .rdi) (pre ++ cur')) (hperm : (pre ++ cur).Perm xs)
+    (hdone : Model.Sort.Done Le pre cur) (hp : cur'.Perm cur) (hs : cur'.Pairwise Le)
+    (hdf : st'.data.df = false) : DoneP At sz Le rt S σ xs m0 st' := by
+  obtain ⟨h1, h2, hsv, -⟩ := hA.exit hm hpc hok
+  exact .inl ⟨h1, h2, σc, pre ++ cur', hrt.post hsv, hrt.2.2.2.2.2.1, hrt.2.2.2.2.2.2, hv,
+    ((List.Perm.refl pre).append hp).trans hperm, done_fin hdone hp hs, hdf⟩
+
 end
 
 end

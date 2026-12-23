@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Std.UsizeLt4
 public import ProverAsm.Bus.X64.Sort.Qs.Base
+public import Bridge.ProverAsm.Statement.Runtime.Libc
 
 /-!
 # `quicksort<usize>`'s cuts
@@ -239,9 +240,9 @@ def PSm [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) 
     g 20 = off (reg m0 .rdi) (8 * pre.length) ∧ g 21 = BitVec.ofNat 64 cur.length
 
 /-- **The inlined `small_sort_network`'s contract**: from `sm`, the function's end (its return with `SortPost`) or a
-stop. -/
-def SmallNetSpec [Host] (k : Nat) (rt : Runtime) (S L : Nat) : Prop :=
-  ∀ σ xs m0, Qs.Pre UsizeAt 8 (· ≤ ·) rt S L σ xs m0 → ∀ g st,
+stop, the code placed at `k`, given `memcpy`'s contract with `Sc` bytes of stack below the frame. -/
+def SmallNetSpec [Host] (k : Nat) (rt : Runtime) (S L Sc : Nat) : Prop :=
+  Placed ProverX64V3Clmul.Std.UsizeLt4.code k → MemcpySpec Sc → Sc + F ≤ S → ∀ σ xs m0, Qs.Pre UsizeAt 8 (· ≤ ·) rt S L σ xs m0 → ∀ g st,
     Qs.AtQ 8 F k S σ xs m0 sm (PSm rt S σ xs m0) g st →
       Eventually (step1 Host.exe) (Qs.DoneP UsizeAt 8 (· ≤ ·) rt S σ xs m0) st
 

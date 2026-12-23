@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 open ProverAsm.Bus.X64.Sort.Qs
+open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 
 set_option Elab.async false
 
@@ -543,10 +544,11 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     have hv20 : reg st1.data .rdi = off (reg m0 .rdi) (16 * pre.length) := (hm.regs .rdi _ rdi).trans e20
     have t20 : (g 20).toNat = (reg m0 .rdi).toNat + 16 * pre.length := by rw [e20, tv]
     refine call_at (B := rq s) (P' := PRq C.Le rt S L σ xs m0 (g 21).toNat) hpre hS hS' hA hA0 hAd hregs hP.now rfl
-      rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lft) hPc rfl hok hl (G := G) hG (fun r b n hr hb i hi hGi => ?_)
-      (fun a ha => ?_) (fun d2 hq2 => ?_) (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)
+      rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lft) hPc rfl hok hl (G := G) (fun a h => .inl (hG a h))
+      (fun r b n hr hb i hi hGi => ?_) (fun a ha => .inl ?_) (fun d2 hq2 => ?_) (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)
     · -- a region the call writes: `v[0]`, in its written ranges
       have hb' : E.regions[r]? = some (b, n) := hr
+      have hGs := hG _ hGi
       rw [hGd, inRange_iff (by rw [tv]; omega), tv] at hGi
       have hk0 : kk ≠ 0 := fun h0 => by rw [hLl, h0] at hGi; omega
       have hz' : zero = false := by cases zero; rfl; exact absurd (hz.mp rfl) hk0
@@ -562,10 +564,19 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
           hLl, t20] at hGi
         omega
-      | 0, _ =>
-        have : (0 : Nat) ∉ A.born := by
-          rw [hAdef, show (fnC s false zero).born = if zero then [1] else [1, 2] from rfl]; cases zero <;> simp
-        exact absurd hb this
+      | 0, hb' =>
+        -- the frame: off the slice
+        exfalso
+        have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+        have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+        rw [show E.regions = A.regions g from rfl, Cut.regions_get, hA0, Option.map_some, Option.some.injEq,
+          Prod.mk.injEq, base_fr hA] at hb'
+        obtain ⟨rfl, rfl⟩ := hb'
+        have hF := rsp_sub (x := rspOf m0) (n := s.F) (by omega)
+        refine (sl_byte hpre hGs).2.2 ?_
+        unfold scratchRet
+        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by rw [hF]; omega), hF]
+        omega
       | r + 3, hb' =>
         rw [show E.regions = A.regions g from rfl, Cut.regions_get, fnC_rs] at hb'
         cases zero <;> simp [rs0] at hb'

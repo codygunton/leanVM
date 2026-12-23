@@ -29,14 +29,16 @@ variable [Host] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz F :
   {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
 
 /-- A byte of a region of a cut whose regions beyond the frame are `RegOk`: none of the runtime's now, data memory,
-above the stack below the frame; and when the region is not born, outside the slice. -/
+above the stack below the frame; and when the region is not born, outside the slice, and off the stack but for the
+frame. -/
 theorem reg_byte (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, F + 8)) (hregs : ∀ r, 1 ≤ r → ∀ b n, (A.regions g)[r]? = some (b, n) → RegOk sz F S σ xs m0 A r b n)
     (hrt : RtNow sz rt S σ xs m0 σc st.data) {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : (A.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬σc.own (b + BitVec.ofNat 64 i) ∧ (st.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
       ((rspOf m0).toNat - F ≤ (b + BitVec.ofNat 64 i).toNat ∨ ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) ∧
-      (r ∉ A.born → ¬Sl sz xs m0 (b + BitVec.ofNat 64 i)) := by
+      (r ∉ A.born → ¬Sl sz xs m0 (b + BitVec.ofNat 64 i)) ∧
+      (r ≠ 0 → r ∉ A.born → ¬scratchRet m0 S (b + BitVec.ofNat 64 i)) := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   have hmap := hA.wf.mapped r b n hr i hi
@@ -55,14 +57,15 @@ theorem reg_byte (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ 
     have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i) := by
       unfold scratchRet; rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, ht]; omega
     obtain ⟨h1, h2⟩ := stack_byte hpre hsr
-    exact ⟨hown _ h1 h2, hmap, .inl (by rw [ht]; omega), fun _ hs => (sl_byte hpre hs).2.2 hsr⟩
+    exact ⟨hown _ h1 h2, hmap, .inl (by rw [ht]; omega), fun _ hs => (sl_byte hpre hs).2.2 hsr,
+      fun h => absurd rfl h⟩
   · obtain ⟨-, -, hin, hout⟩ := hregs r (by omega) b n hr
     by_cases hb : r ∈ A.born
     · have hs := (hin hb).byte hpre hi
       obtain ⟨h1, h2, h3⟩ := sl_byte hpre hs
-      exact ⟨hown _ h1 h2, hmap, .inr h3, fun h => absurd hb h⟩
+      exact ⟨hown _ h1 h2, hmap, .inr h3, fun h => absurd hb h, fun _ h => absurd hb h⟩
     · obtain ⟨h1, h2, h3⟩ := hout hb i hi
-      exact ⟨hown _ (fun h => h1 (.inl h)) h2, hmap, .inr h3, fun _ h => h1 (.inr (.inr h))⟩
+      exact ⟨hown _ (fun h => h1 (.inl h)) h2, hmap, .inr h3, fun _ h => h1 (.inr (.inr h)), fun _ _ => h3⟩
 
 
 omit [Host] in
@@ -81,8 +84,9 @@ theorem gC_low [Kraken.Labels] {σ' : List (Nat × Sym)} {res : List (Reg64 × N
   rfl
 
 /-- **A call leaf** to `B`, whose regions are the frame and `R`, kept from `A`: the callee, entered at the frame's base
-with `S' + F ≤ S` bytes of stack, returns with `RtPost` over `G`, a part of the slice it leaves none of the runtime's, or
-stops. Where `G` meets a born region of `A`, its bytes are in the call's written ranges `clim`, bytes of the slice. -/
+with `S' + F ≤ S` bytes of stack, returns with `RtPost` over `G`, bytes of the slice or the frame it leaves none of the
+runtime's, or stops. Where `G` meets the frame or a born region of `A`, its bytes are in the call's written ranges `clim`,
+bytes of the slice or the frame. -/
 theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' + F ≤ S) (hA : AtQ sz F k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F))
     (hregs : ∀ r, 1 ≤ r → ∀ b n, (A.regions g)[r]? = some (b, n) → RegOk sz F S σ xs m0 A r b n)
@@ -98,10 +102,10 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
     (hPc : Pc st1.data) (hi : B.i = i)
     {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)}
     {p : Nat} (hok : callOk2 σ' res [] A B p Sy lim clim [] = true) (hl : LimOk sz F xs m0 A g lim)
-    {G : BitVec 64 → Prop} (hG : ∀ a, G a → Sl sz xs m0 a)
-    (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born → ∀ i < n,
+    {G : BitVec 64 → Prop} (hG : ∀ a, G a → Sl sz xs m0 a ∨ Fr F m0 a)
+    (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born ∨ r = 0 → ∀ i < n,
       G (b + BitVec.ofNat 64 i) → InLim (A.envAt k g st.data) clim (b + BitVec.ofNat 64 i))
-    (hclv : ∀ a, InLim (A.envAt k g st.data) clim a → Sl sz xs m0 a)
+    (hclv : ∀ a, InLim (A.envAt k g st.data) clim a → Sl sz xs m0 a ∨ Fr F m0 a)
     (hQc : ∀ d2, Qc st1.data d2 → ∃ σc', RtPost rt S' σc σc' G st1.data d2 ∧ σc'.live = σc.live ∧
       (∀ a, G a → ¬σc'.own a) ∧ d2.df = false)
     (hP' : ∀ d2 σc', Qc st1.data d2 → RtNow sz rt S σ xs m0 σc' d2 → RtPost rt S' σc σc' G st1.data d2 →
@@ -143,19 +147,23 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
     · exact ha (.inr (.inl ⟨h, hin⟩))
     · simp only [not_forall, Classical.not_not] at hin
       obtain ⟨r, b, n, hr, i, hi, rfl⟩ := hin
-      obtain ⟨h1, h2, h3, h4⟩ := reg_byte hpre hS hA hA0 hregs hrt hr hi
+      obtain ⟨h1, h2, h3, h4, h5⟩ := reg_byte hpre hS hA hA0 hregs hrt hr hi
       rcases h with h | h | h | h
       · exact h1 h
       · obtain ⟨hlt, hsc⟩ := hscr _ h
         rcases h3 with h3 | h3
         · omega
         · exact h3 (scratch_scratchRet' hsc)
-      · by_cases hb : r ∈ A.born
+      · by_cases hb : r ∈ A.born ∨ r = 0
         · exact ha (.inl (hcl r b n hr hb i hi h))
-        · exact h4 hb (hG _ h)
+        · rw [not_or] at hb
+          rcases hG _ h with hs | hf
+          · exact h4 hb.1 hs
+          · exact h5 hb.2 hb.1 (scratch_scratchRet' (fr_scratch hpre hS hf))
       · have := hk1 _ h2
         revert h this; cases st1.data.dmem.get? (b + BitVec.ofNat 64 i) <;> simp
-  · rcases h.1 with h | h | h | h
+  · have hnr := h.2
+    rcases h.1 with h | h | h | h
     · rcases hrt1.2.2.2.1 a h with h | h
       · exact .inl (.inl h)
       · exact .inr h
@@ -166,7 +174,12 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hsc
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
-    · exact .inl (.inr (.inr (hG a h)))
+    · rcases hG a h with hs | hf
+      · exact .inl (.inr (.inr hs))
+      · exfalso
+        unfold Fr at hf
+        obtain ⟨j, hj, rfl⟩ := inRange_elim' hf
+        exact hnr 0 _ _ (by rw [Cut.regions_get, hA0, Option.map_some, base_fr hA]) j (by omega) rfl
     · exact .inr (unm a h)
   · refine hbdB _ ?_ q hq
     show (B.regions _)[0]? = _
@@ -175,10 +188,13 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
     rw [e17]
   · rcases h with h | h
     · rcases inLim_append.mp h with h | h
-      · rcases lim_cov hpre hS hA hA0 hAd hl h with h | h
+      · rcases lim_cov hpre hS hA hA0 hAd (hl.s S) h with h | h | h
         · exact .inl (fr_inLim hpre hS (by rw [hB]; rfl) hBd (e17 _) h)
         · exact .inr (.inl h)
-      · exact .inr (.inl (hclv a h))
+        · exact .inr (.inr (.inl (.inr (.inl h))))
+      · rcases hclv a h with h | h
+        · exact .inr (.inl h)
+        · exact .inl (fr_inLim hpre hS (by rw [hB]; rfl) hBd (e17 _) h)
     · exact .inr (.inl h)
 end
 

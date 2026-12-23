@@ -258,7 +258,7 @@ def rq : Cut2 where
   dirty := frD s
   bounds := bd0 s
 
-/-- The small sort. -/
+/-- The small sort; its first `sort8_stable` call returns to `26`. -/
 def ss : Cut2 where
   i := s.iSs
   rs := rs0 s
@@ -266,6 +266,7 @@ def ss : Cut2 where
   words := pushW s
   dirty := frD s
   bounds := bd0 s
+  ret := 26
 
 /-- The cuts' directives. -/
 def cuts : List Nat :=

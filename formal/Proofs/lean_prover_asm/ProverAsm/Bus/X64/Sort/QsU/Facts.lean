@@ -160,9 +160,9 @@ theorem got_byte (hpre : Pre rt S L σ xs m0) {i : Nat} (hi : i < 8) :
 theorem got_noWrap (hpre : Pre rt S L σ xs m0) : NoWrap (gotAddr "memcpy") 8 :=
   (hpre.1.1.1.2.2.2.2.1.1 "memcpy" gotAddr_mem).2.1
 
-/-- **The GOT slot is `RegOk`**: not born, outside the outer memory and the stack, data memory. -/
-theorem got_regOk (hpre : Pre rt S L σ xs m0) {B : Cut2} {r : Nat} (h1 : r ∉ B.born) :
-    RegOk 8 F S σ xs m0 B r (gotAddr "memcpy") 8 := by
+/-- **The GOT slot is `RegOk`**, for any frame: not born, outside the outer memory and the stack, data memory. -/
+theorem got_regOk (hpre : Pre rt S L σ xs m0) {F0 : Nat} {B : Cut2} {r : Nat} (h1 : r ∉ B.born) :
+    RegOk 8 F0 S σ xs m0 B r (gotAddr "memcpy") 8 := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   refine ⟨by decide, got_noWrap hpre, fun h => absurd h h1, fun _ i hi => ?_⟩
@@ -185,6 +185,14 @@ theorem got_apart_sl (hpre : Pre rt S L σ xs m0) {b : BitVec 64} {n : Nat} (hn 
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
   exact (got_byte hpre hi).2.2.2 (h.sl hpre h3 h4)
 
+/-- **The GOT slot is apart** from `n` bytes in the stack below a frame. -/
+theorem got_apart_stk (hpre : Pre rt S L σ xs m0) {F0 : Nat} {b : BitVec 64} {n : Nat} (hn : 0 < n)
+    (h : InStk F0 S m0 b n) : Apart (gotAddr "memcpy") 8 b n := by
+  by_contra hna
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (by decide) hn hna
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
+  exact (got_byte hpre hi).2.2.1 (scratch_scratchRet' (stk_scratch hpre (h.mem hpre h3 h4)))
+
 /-- **The GOT slot is apart** from the entry's ancestor pivot. -/
 theorem got_apart_anc (hpre : Pre rt S L σ xs m0) (h0 : reg m0 .rdx ≠ 0) : Apart (gotAddr "memcpy") 8 (reg m0 .rdx) 8 := by
   obtain ⟨hnw, -, -, hgot, -⟩ := anc_facts hpre h0
@@ -198,9 +206,9 @@ theorem got_apart_anc (hpre : Pre rt S L σ xs m0) (h0 : reg m0 .rdx ≠ 0) : Ap
   rw [toNat_add_ofNat _ _ (by omega)] at h3 h4 ⊢
   omega
 
-/-- At a cut, ghost 18 is the GOT slot's address. -/
-theorem base_got {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ 8 F k S σ xs m0 A P g st) (h1 : A.rs[1]? = some (18, 8)) (hl : A.labels = labels0) :
+/-- At a cut, for any frame, ghost 18 is the GOT slot's address. -/
+theorem base_got {F0 : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : AtQ 8 F0 k S σ xs m0 A P g st) (h1 : A.rs[1]? = some (18, 8)) (hl : A.labels = labels0) :
     g 18 = gotAddr "memcpy" := by
   have := hA.m.labels (gotLabel "memcpy") 1 (by
     show (A.S.labels).lookup _ = _
