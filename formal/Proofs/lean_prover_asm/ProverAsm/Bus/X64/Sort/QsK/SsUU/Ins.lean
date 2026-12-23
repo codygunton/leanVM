@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.QsK.SsUU.Leaf
+public import ProverAsm.Bus.X64.Sort.QsK.SsIns
 
 /-!
 # `quicksort<(usize, usize)>`'s small sort: the left half's insertion
@@ -25,122 +26,15 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-! ## Runs of pairs -/
-
-/-- A byte no range of `lim` covers. -/
-theorem not_lim [Kraken.Labels] {E : Env} {lim : List (Nat × Nat × Nat)} {p : BitVec 64}
-    (h : ∀ q ∈ lim, ∀ b n, E.regions[q.1]? = some (b, n) → p.toNat < b.toNat + q.2.1 ∨ b.toNat + q.2.2 ≤ p.toNat) :
-    ¬InLim E lim p := fun ⟨q, hq, b, n, hb, h1, h2⟩ => by rcases h q hq b n hb with h | h <;> omega
-
-/-- A run of pairs, one more at its end. -/
-theorem run_snoc {d : DataMem} {a : BitVec 64} {M : List T} {x : T} (hv : ElemsAt PairAt 16 d a M)
-    (hx : PairAt d (el a M.length) x) : ElemsAt PairAt 16 d a (M ++ [x]) :=
-  ElemsAt.append.mpr ⟨hv, fun j hj => by
-    obtain rfl : j = 0 := by simp at hj; omega
-    simpa [off] using hx⟩
-
-/-- A run's element `j` set. -/
-theorem run_set {d d' : DataMem} {a : BitVec 64} {M : List T} {j : Nat} {x : T} (hv : ElemsAt PairAt 16 d a M)
-    (hx : PairAt d' (el a j) x) (hnw : a.toNat + 16 * M.length < 2 ^ 64)
-    (he : ∀ p : BitVec 64, a.toNat ≤ p.toNat → p.toNat < a.toNat + 16 * M.length →
-      (p.toNat < a.toNat + 16 * j ∨ a.toNat + 16 * j + 16 ≤ p.toNat) → d'.get? p = d.get? p) :
-    ElemsAt PairAt 16 d' a (M.set j x) :=
-  ElemsAt.set pairAt_local hv hx fun t ht hout => he _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
-    (by rw [toNat_add_ofNat _ _ (by omega)]; omega) (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
-
-/-- A run's element, by `getD`. -/
-theorem run_get {d : DataMem} {a : BitVec 64} {M : List T} (hv : ElemsAt PairAt 16 d a M) {j : Nat}
-    (hj : j < M.length) : PairAt d (el a j) (M.getD j default) := by
-  rw [getD_eq hj]; exact hv j hj
-
 /-! ## The cuts of the frame's top -/
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
-/-- `Parts` of a cut from its regions past the frame. -/
-theorem parts_of {pre : List T} {c : Cut2} {g : Nat → BitVec 64} {rest : List (Nat × Nat)}
-    (hrs : c.rs = fr48 :: rest)
-    (h : ∀ q ∈ rest, 0 < q.2 ∧ (InCur xs m0 pre (g q.1) q.2 ∨ InScr 840 m0 (g q.1) q.2)) : Parts 840 xs m0 pre c g := by
-  intro r hr b n hb
-  obtain ⟨p, hp, rfl, rfl⟩ := regions_of hb
-  rw [hrs] at hp
-  obtain ⟨r, rfl⟩ : ∃ r', r = r' + 1 := ⟨r - 1, by omega⟩
-  rw [List.getElem?_cons_succ] at hp
-  exact h p (List.mem_of_getElem? hp)
-
 /-- `cur`'s element `i`, at `SsUU.vC`. -/
 theorem elv_nat (hpre : Pre LexLe rt S L σ xs m0) {pre cur : List T} (hp : (pre ++ cur).Perm xs) {i : Nat}
     (hi : i ≤ cur.length) : (el (vC m0 pre) i).toNat = (reg m0 .rdi).toNat + 16 * (pre.length + i) :=
   el_v_nat hpre hp hi
-
-/-- A part of `cur` and one of the scratch's area are apart. -/
-theorem apart_cs (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) {pre : List T} {b b2 : BitVec 64} {n n2 : Nat}
-    (h1 : InCur xs m0 pre b n) (h2 : InScr 840 m0 b2 n2) : Apart b n b2 n2 ∧ Apart b2 n2 b n := by
-  obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
-  unfold InCur at h1
-  unfold InScr at h2
-  unfold Apart
-  omega
-
-omit [Host] in
-/-- The regions of a cut with one past the frame are apart. -/
-theorem hap_one {c : Cut2} {q : Nat × Nat} (hrs : c.rs = [fr48, q]) (g : Nat → BitVec 64) :
-    ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (c.regions g)[r]? = some (b, n) →
-      (c.regions g)[r2]? = some (b2, n2) → (r ∉ c.ro ∨ r2 ∉ c.ro) → Apart b n b2 n2 := by
-  intro r r2 b n b2 n2 h1 h2 hne hb hb2 _
-  have l1 := regions_lt (B := c.toCut) hb
-  have l2 := regions_lt (B := c.toCut) hb2
-  rw [show c.toCut.rs = c.rs from rfl, hrs] at l1 l2
-  simp only [List.length_cons, List.length_nil] at l1 l2
-  omega
-
-/-- The regions of a cut with two past the frame, one in `cur` and one in the scratch's area, are apart. -/
-theorem hap_two (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) {pre : List T} {c : Cut2} {q1 q2 : Nat × Nat}
-    (hrs : c.rs = [fr48, q1, q2]) {g : Nat → BitVec 64} (h1 : InCur xs m0 pre (g q1.1) q1.2)
-    (h2 : InScr 840 m0 (g q2.1) q2.2) :
-    ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (c.regions g)[r]? = some (b, n) →
-      (c.regions g)[r2]? = some (b2, n2) → (r ∉ c.ro ∨ r2 ∉ c.ro) → Apart b n b2 n2 := by
-  intro r r2 b n b2 n2 hr1 hr2 hne hb hb2 _
-  have ap := apart_cs hpre hS h1 h2
-  have l1 := regions_lt (B := c.toCut) hb
-  have l2 := regions_lt (B := c.toCut) hb2
-  rw [show c.toCut.rs = c.rs from rfl, hrs] at l1 l2
-  simp only [List.length_cons, List.length_nil] at l1 l2
-  rw [Cut.regions_get, hrs] at hb hb2
-  rcases (show r = 1 ∨ r = 2 by omega) with rfl | rfl <;> rcases (show r2 = 1 ∨ r2 = 2 by omega) with rfl | rfl
-  · exact absurd rfl hne
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-      Prod.mk.injEq] at hb hb2
-    obtain ⟨rfl, rfl⟩ := hb
-    obtain ⟨rfl, rfl⟩ := hb2
-    exact ap.1
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-      Prod.mk.injEq] at hb hb2
-    obtain ⟨rfl, rfl⟩ := hb
-    obtain ⟨rfl, rfl⟩ := hb2
-    exact ap.2
-  · exact absurd rfl hne
-
-omit [Host] in
-/-- The regions of a cut with none past the frame. -/
-theorem hap_zero {c : Cut2} (hrs : c.rs = [fr48]) (g : Nat → BitVec 64) :
-    ∀ r r2 b n b2 n2, 1 ≤ r → 1 ≤ r2 → r ≠ r2 → (c.regions g)[r]? = some (b, n) →
-      (c.regions g)[r2]? = some (b2, n2) → (r ∉ c.ro ∨ r2 ∉ c.ro) → Apart b n b2 n2 := by
-  intro r r2 b n b2 n2 h1 _ _ hb _ _
-  have l1 := regions_lt (B := c.toCut) hb
-  rw [show c.toCut.rs = c.rs from rfl, hrs] at l1
-  simp only [List.length_cons, List.length_nil] at l1
-  omega
-
-/-- `Parts` of a cut with none past the frame. -/
-theorem parts_zero {pre : List T} {c : Cut2} (hrs : c.rs = [fr48]) (g : Nat → BitVec 64) : Parts 840 xs m0 pre c g :=
-  parts_of hrs (fun q hq => by cases hq)
-
-/-- The ghosts an edge sets, from its check. -/
-theorem gOf_of {σ' l : List (Nat × Sym)} (h : gsOk σ' l = true) {j : Nat} {x : Sym} (hj : (j, x) ∈ l) (E : Env) :
-    gOf σ' E j = x.eval E := by
-  unfold gOf; rw [sv_of_gsOk h hj]
 
 omit [Host] in
 /-- The right half presorted, its ghosts and its run kept. -/
@@ -152,27 +46,12 @@ theorem RPres.mv {cur : List T} {g g' : Nat → BitVec 64} {d d' : MachineData} 
 
 end
 
-/-- `16 + (x + (-16 + y)) = x + y`. -/
-theorem add16m (x y : BitVec 64) :
-    BitVec.ofNat 64 16 + (x + (BitVec.ofNat 64 m16 + y)) = x + y := by
-  rw [← BitVec.add_assoc x, BitVec.add_comm x, BitVec.add_assoc (BitVec.ofNat 64 m16),
-    ← BitVec.add_assoc (BitVec.ofNat 64 16), show BitVec.ofNat 64 16 + BitVec.ofNat 64 m16 = 0#64 by decide,
-    BitVec.zero_add]
-
-theorem ofInt16 : BitVec.ofInt 64 16 = BitVec.ofNat 64 16 := rfl
-theorem ofInt0 (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := BitVec.add_zero x
-
 /-! ## Into the cuts of the left half -/
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
   {Sy : SState} {pre : List T}
-
-/-- An edge's ghost `17`, the frame's base, kept. -/
-theorem e17_of {B : Cut2} (hok : edgeOk2 (σOf B Sy) A B 1 Sy (limOf A) = true) :
-    gOf (σOf B Sy) (A.envAt k g st.data) 17 = g 17 := by
-  show (sv _ 17).eval _ = _; rw [sv_low2 hok (by decide)]; rfl
 
 /-- **Into the right half's insertion.** -/
 theorem into_rp (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16 F' k S σ xs m0 A P g st)
@@ -189,12 +68,12 @@ theorem into_la (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + la.i))
     (hok : edgeOk2 (σOf la Sy) A la 1 Sy (limOf A) = true) {σc : RtState} {cur : List T}
-    (hP : PLa rt S σ xs m0 σc pre cur (gOf (σOf la Sy) (A.envAt k g st.data)) st'.data) :
+    (hP : SsF.PLa LexLe keyUU rt S σ xs m0 σc pre cur (gOf (σOf la Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 2) (fact rt S σ xs m0 2) (gOf (σOf la Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf la Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
   have hP' := hP
-  obtain ⟨⟨hb, ⟨g20, -, h33⟩, -, -, -⟩, -, ⟨i, Lh, hi1, hil, -, -, g22, g29, g23, g24⟩, -⟩ := hP'
+  obtain ⟨⟨hb, ⟨g20, -, h33⟩, -, -, -, -⟩, ⟨i, Lh, hi1, hil, -, -, g22, g29, g23, g24⟩, -⟩ := hP'
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
   have hh : hl cur = cur.length / 2 := rfl
@@ -236,12 +115,12 @@ theorem into_lb (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + lb.i))
     (hok : edgeOk2 (σOf lb Sy) A lb 1 Sy (limOf A) = true) {σc : RtState} {cur : List T}
-    (hP : PLb rt S σ xs m0 σc pre cur (gOf (σOf lb Sy) (A.envAt k g st.data)) st'.data) :
+    (hP : SsF.PLb LexLe keyUU rt S σ xs m0 σc pre cur (gOf (σOf lb Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 3) (fact rt S σ xs m0 3) (gOf (σOf lb Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf lb Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
   have hP' := hP
-  obtain ⟨⟨hb, ⟨-, -, h33⟩, -, -, -⟩, -, ⟨p, hp1, ⟨i, Lh, hi1, hil, -, hpi, -⟩, g25, g24⟩, -⟩ := hP'
+  obtain ⟨⟨hb, ⟨-, -, h33⟩, -, -, -, -⟩, ⟨p, hp1, ⟨i, Lh, hi1, hil, -, hpi, -⟩, g25, g24⟩, -⟩ := hP'
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
   have hh : hl cur = cur.length / 2 := rfl
@@ -275,11 +154,11 @@ theorem into_lz (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts 840 xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + lz.i))
     (hok : edgeOk2 (σOf lz Sy) A lz 1 Sy (limOf A) = true) {σc : RtState} {cur : List T}
-    (hP : PLz rt S σ xs m0 σc pre cur (gOf (σOf lz Sy) (A.envAt k g st.data)) st'.data) :
+    (hP : SsF.PLz LexLe keyUU rt S σ xs m0 σc pre cur (gOf (σOf lz Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 4) (fact rt S σ xs m0 4) (gOf (σOf lz Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf lz Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
-  have g24 : g' 24 = sp m0 := hP.2.2.2.1
+  have g24 : g' 24 = sp m0 := hP.2.2.1
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hR0 := el_sp_nat hpre hS (j := 0) (by omega)
   rw [el_zero] at hR0
@@ -313,7 +192,7 @@ element or the right half's insertion; else the inner loop, the hole at `i`. -/
 theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ 16 F' k S σ xs m0 la (fact rt S σ xs m0 2) g st) :
     Eventually (step1 Host.exe) (Next k S rt σ xs m0 2 g st.data) st := by
-  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv, ⟨i, Lh, hi1, hil, hI, hsc, g22, g29, g23, g24⟩,
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32, hv⟩, ⟨i, Lh, hi1, hil, hI, hsc, g22, g29, g23, g24⟩,
     ⟨p0, R, hR⟩⟩ := hA.p
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
@@ -417,7 +296,7 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     refine .done _ (Next.to 5 (to_topc hpre hS hA rfl rfl hpA hm hpc okLaRp rfl rfl (fun r h1 h2 => by
         have : (node 5).rs.length = 1 := rfl; omega) rfl (parts_zero rfl _) (hap_zero rfl _)
         (fun q hq => by cases hq) ⟨σc, pre, cur, hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21,
-          h33⟩, h2, hv', p0, R, Lh, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR', hperm,
+          h33⟩, h2, hv', p0, R, Lh, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR', hperm,
           hsort, hsc'⟩) (μ_rank (by decide) _ _ _ _))
   · -- not below: the next element
     have v1 : decide (i + 1 = hl cur) = false := e1.symm.trans hc.1
@@ -442,9 +321,9 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact rs_el m0 i
     have hA' := into_la hpre hS hA rfl rfl hpA hm hpc okLaLa (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i + 1, Lh, by omega, by rw [hsrc]; omega, hIn v2, hsc', f22, f29, f23, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf la wLa.S0) E 22).toNat = i + 1 := by
       rw [f22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     have hg22 : (g 22).toNat = i := by rw [g22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -471,12 +350,12 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact rs_el m0 (i - 1)
     have hA' := into_lb hpre hS hA rfl rfl hpA hm hpc okLaLb (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i, hi1, ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, le_rfl, by rw [holeAt_self (by omega)]; exact hsc',
           (gk 22 (by decide)).trans g22, (gk 29 (by decide)).trans g29, f26, f27, fun r h1 h2 => by
             obtain rfl : r = i - 1 := by omega
             exact v2⟩, f25, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf lb wLa.S1) E 22).toNat = i := by
       rw [gk 22 (by decide), ev_var, show E.vars 22 = g 22 from rfl, g22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     have h25' : (gOf (σOf lb wLa.S1) E 25).toNat = 16 * i := by
@@ -486,27 +365,8 @@ theorem la_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       show (64 - min 64 (gOf (σOf lb wLa.S1) E 22).toNat) * 2048 + min 999 (gOf (σOf lb wLa.S1) E 25).toNat <
         (64 - min 64 (g 22).toNat) * 2048 + 1000
       rw [h22', h25', hg22]; omega) _ _))
-/-! ## The left half's step done -/
 
-omit [Host] in
-/-- A run of pairs, two elements set. -/
-theorem run_set2 {d d' : DataMem} {a : BitVec 64} {M : List T} {j : Nat} {x y : T} (hv : ElemsAt PairAt 16 d a M)
-    (hx : PairAt d' (el a j) x) (hy : PairAt d' (el a (j + 1)) y) (hnw : a.toNat + 16 * M.length < 2 ^ 64)
-    (he : ∀ p : BitVec 64, a.toNat ≤ p.toNat → p.toNat < a.toNat + 16 * M.length →
-      (p.toNat < a.toNat + 16 * j ∨ a.toNat + 16 * j + 32 ≤ p.toNat) → d'.get? p = d.get? p) :
-    ElemsAt PairAt 16 d' a ((M.set (j + 1) y).set j x) := by
-  intro t ht
-  simp only [List.length_set] at ht
-  by_cases h1 : t = j
-  · subst h1; rw [List.getElem_set_self]; exact hx
-  rw [List.getElem_set_ne (Ne.symm h1)]
-  by_cases h2 : t = j + 1
-  · subst h2; rw [List.getElem_set_self]; exact hy
-  rw [List.getElem_set_ne (Ne.symm h2)]
-  have hjl : 16 * t + 16 ≤ 16 * M.length := by omega
-  refine pairAt_local _ _ _ _ (hv t ht) fun u hu => ?_
-  rw [off, addr_add]
-  apply he <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+/-! ## The left half's step done -/
 
 variable {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
   {Sy : SState} {pre : List T}
@@ -540,7 +400,7 @@ theorem left_next (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 
     rw [el_zero, List.take_of_length_le (by rw [hI'.1]; omega)] at hsc'
     have gk := fun j (hj : (j, Sym.var j) ∈ idG [20, 21, 30, 31, 32]) => gOf_of hg hj E
     exact .done _ (Next.to 5 (into_rp hpre hS hA hA0 hAd hAp hm hpc hok ⟨hb', ⟨(gk 20 (by decide)).trans g20,
-      (gk 21 (by decide)).trans g21, h33⟩, h2, hv', p0, R, L', hR.mv (gk 30 (by decide)) (gk 31 (by decide))
+      (gk 21 (by decide)).trans g21, h33⟩, h2, hv', p0, R, L', RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide))
       (gk 32 (by decide)) hR', hperm, hsort, hsc'⟩) (μ_rank (by rw [hn]; decide) _ _ _ _))
   · have gk := fun j (hj : (j, Sym.var j) ∈ gLaN) => gOf_of hg hj E
     have f22 : gOf (σOf la Sy) E 22 = BitVec.ofNat 64 (i + 1) :=
@@ -561,9 +421,9 @@ theorem left_next (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 
       exact rs_el m0 i
     have hA' := into_la hpre hS hA hA0 hAd hAp hm hpc hok (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i + 1, L', by omega, by rw [hsrc]; omega, hI', hsc', f22, f29, f23, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf la Sy) E 22).toNat = i + 1 := by
       rw [f22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     exact .done _ (Next.to 2 hA' (μ_inner (n := n) (n' := 2) (by rw [hn]; rfl) (by
@@ -576,7 +436,7 @@ theorem left_next (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 
 theorem lz_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
     (hA : AtQ 16 F' k S σ xs m0 lz (fact rt S σ xs m0 4) g st) :
     Eventually (step1 Host.exe) (Next k S rt σ xs m0 4 g st.data) st := by
-  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv,
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32, hv⟩,
     ⟨i, Lh, hi1, hil, hI, -, hsc, g22, g29, g26, g27, hlt⟩, g24, ⟨p0, R, hR⟩⟩ := hA.p
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
@@ -666,18 +526,12 @@ theorem lz_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     exact left_next hpre hS hA rfl rfl hpA rfl hm hin h33 h2 hil g20 g21 g22 g29 g31 g32 hR hb' hv' hR' hI' hsc'
       (.inr ⟨hpc, by omega, okLzLa, gLz.2⟩)
 
-omit [Host] in
-/-- `16 p - 16`. -/
-theorem m16_sh {p : Nat} (hp : 1 ≤ p) : BitVec.ofNat 64 m16 + BitVec.ofNat 64 (16 * p) = BitVec.ofNat 64 (16 * (p - 1)) := by
-  rw [show 16 * p = 16 * (p - 1) + 16 by omega, BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 (16 * (p - 1))),
-    ← BitVec.add_assoc, show BitVec.ofNat 64 m16 + BitVec.ofNat 64 16 = 0#64 by decide, BitVec.zero_add]
-
 /-- **From the left half's inner loop**, the hole at `p`: `[p - 1]` to `[p]`; at `p = 1` the hole at `0`; while `tmp`
 is below `[p - 2]` the hole at `p - 1`; else `tmp` into it, then the next element or the right half's insertion. -/
 theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
     (hA : AtQ 16 F' k S σ xs m0 lb (fact rt S σ xs m0 3) g st) :
     Eventually (step1 Host.exe) (Next k S rt σ xs m0 3 g st.data) st := by
-  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32⟩, hv,
+  obtain ⟨σc, pre, cur, ⟨hb, ⟨g20, g21, h33⟩, h2, g31, g32, hv⟩,
     ⟨p, hp1, ⟨i, Lh, hi1, hil, hI, hpi, hsc, g22, g29, g26, g27, hlt⟩, g25, g24⟩, ⟨p0, R, hR⟩⟩ := hA.p
   obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
   have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
@@ -837,10 +691,10 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact sp_eq m0
     have hA' := into_lz hpre hS hA rfl rfl hpA hm hpc okLbLz (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, Nat.zero_le _, hsc', (gk 22 (by decide)).trans g22,
           (gk 29 (by decide)).trans g29, (gk 26 (by decide)).trans g26, (gk 27 (by decide)).trans g27, hlt⟩, f24,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf lz wLb.S0) E 22).toNat = i := by rw [gk 22 (by decide), ev_var]; exact hg22
     exact .done _ (Next.to 4 hA' (μ_inner (n := 3) (n' := 4) rfl (by
       show (64 - min 64 (gOf (σOf lz wLb.S0) E 22).toNat) * 2048 <
@@ -867,14 +721,14 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       exact rs_el m0 (p - 1 - 1)
     have hA' := into_lb hpre hS hA rfl rfl hpA hm hpc okLbLb (σc := σc) (cur := cur)
       ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+        (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
         ⟨p - 1, by omega, ⟨i, Lh, hi1, by rw [hsrc]; omega, hI, by omega, hsc', (gk 22 (by decide)).trans g22,
           (gk 29 (by decide)).trans g29, (gk 26 (by decide)).trans g26, (gk 27 (by decide)).trans g27,
           fun r h1 h2 => by
             by_cases hr : r = p - 2
             · subst hr; exact v2
             · exact hlt r (by omega) h2⟩, f25, f24⟩,
-        ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+        ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
     have h22' : (gOf (σOf lb wLb.S1) E 22).toNat = i := by rw [gk 22 (by decide), ev_var]; exact hg22
     have h25' : (gOf (σOf lb wLb.S1) E 25).toNat = 16 * (p - 1) := by
       rw [f25, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -908,17 +762,6 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
       (by omega) v2
     exact left_next hpre hS hA rfl rfl hpA rfl hm (by simp only [inner, hg22]; omega) h33 h2 hil g20 g21 g22 g29
       g31 g32 hR hb' hv' hR' hI' hsc' (.inr ⟨hpc, by omega, okLbLa, gLb.2.2.2⟩)
-
-omit [Host] in
-/-- `16 x` of `x`'s low `32` bits. -/
-theorem ev_sh4w [Kraken.Labels] {E : Env} {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 28) :
-    (sh4w x).eval E = BitVec.ofNat 64 (16 * v) := by
-  show BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (x.eval E)) (BitVec.ofNat 64 4) = _
-  rw [hx]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_shiftLeft,
-    BitVec.toNat_ofNat, Nat.shiftLeft_eq, show shiftCount .W32 (BitVec.ofNat 64 4) = 4 from rfl]
-  omega
 
 /-- **From the left half's insertion's start**, the halves presorted to `p0 < h`: the head of step `p0`. -/
 theorem lp_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
@@ -975,9 +818,9 @@ theorem lp_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     exact rs_el m0 (p0 - 1)
   have hA' := into_la hpre hS hA rfl rfl hpA hm hpc okLpLa (σc := σc) (cur := cur)
     ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
-      (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+      (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32, hv'⟩,
       ⟨p0, Lh, h1p, by rw [hsrc]; omega, hI, by rw [el_zero]; exact hsL', f22, f29, f23, f24⟩,
-      ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+      ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
   exact .done _ (Next.to 2 hA' (μ_rank (by decide) _ _ _ _))
 
 end
