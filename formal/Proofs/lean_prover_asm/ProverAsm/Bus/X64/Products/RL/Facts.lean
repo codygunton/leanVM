@@ -79,7 +79,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
     ¬scratchRet m0 S (sc.tbs 0 + dtpoff) := by
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + dtpoff, 1)
-    (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+    (by simp)
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
@@ -96,6 +96,18 @@ omit [Host] in
 theorem VecLive.kept {σ : RtState} {d d' : MachineData} {sz : Nat} {cap ptr : BitVec 64}
     (h : VecLive σ0 m0 a σ d sz cap ptr) (hk : Kept d.dmem d'.dmem) : VecLive σ0 m0 a σ d' sz cap ptr :=
   h.imp_right fun ⟨hl, hb⟩ => ⟨hl, hb.imp_left fun hb => hb.kept hk⟩
+
+omit [Host] in
+/-- The `SplitEq`'s tables across a change of ghosts that keeps 1000 to 1012 and of memory that
+keeps mapped memory mapped. -/
+theorem SplitEqLive.carry {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (h : SplitEqLive σ0 m0 a σ g d) (hg : ∀ j, 1000 ≤ j → j < 1013 → g' j = g j)
+    (hk : Kept d.dmem d'.dmem) : SplitEqLive σ0 m0 a σ g' d' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  unfold SplitEqLive
+  rw [hg 1012 (by omega) (by omega), hg 1002 (by omega) (by omega), hg 1009 (by omega) (by omega),
+    hg 1010 (by omega) (by omega), hg 1000 (by omega) (by omega), hg 1004 (by omega) (by omega)]
+  exact ⟨h1.kept hk, h2.kept hk, h3.kept hk⟩
 
 /-- **`PR` across a leaf that writes only the stack** (`R`, the entry's scratch stack): the runtime
 at the same `σ`, the ghosts `PR` reads kept, `Base` at the new cut, `X` carried by `hX`. -/
