@@ -68,9 +68,9 @@ theorem AtP.r10 {B : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} (h
 theorem exitK (hA : AtP k r XK (QX r) g st) (hne : hasA r.s r.aa ≠ hasB r.s r.aa r.ab) :
     TX k r st := by
   obtain ⟨hg, M, hx⟩ := hA.p
-  have h10 : XK.S.reg .r10 = some (.ptr 1 0) := by heavy_decide
-  have hdx : XK.S.reg .rdx = some (.un .trunc .W32 (.var 64)) := by heavy_decide
-  have hw : ⟨0, 72, 4, .un .trunc .W32 (.var 64)⟩ ∈ XK.S.known := by heavy_decide
+  have h10 : XK.S.reg .r10 = some (.ptr 1 0) := by decide +kernel
+  have hdx : XK.S.reg .rdx = some (.un .trunc .W32 (.var 64)) := by decide +kernel
+  have hw : ⟨0, 72, 4, .un .trunc .W32 (.var 64)⟩ ∈ XK.S.known := by decide +kernel
   have hb := hA.m.known _ hw 0 (by decide)
   rw [PC.base0 XK_ok.rs hg] at hb
   rw [show r.c.R - 8#64 + BitVec.ofNat 64 (72 + 0) = r.c.R + 64#64 from
@@ -96,7 +96,7 @@ theorem exitK (hA : AtP k r XK (QX r) g st) (hne : hasA r.s r.aa ≠ hasB r.s r.
 theorem exitR (hA : AtP k r XR (QX r) g st) (heq : hasA r.s r.aa = hasB r.s r.aa r.ab) :
     TX k r st := by
   obtain ⟨hg, M, -⟩ := hA.p
-  have h10 : XR.S.reg .r10 = some (.ptr 1 0) := by heavy_decide
+  have h10 : XR.S.reg .r10 = some (.ptr 1 0) := by decide +kernel
   exact .inl ⟨hA.pc, heq, { M.toMid with
     aaW := M.aaW
     abW := M.abW

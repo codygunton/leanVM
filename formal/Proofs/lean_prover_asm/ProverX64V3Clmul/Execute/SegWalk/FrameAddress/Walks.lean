@@ -57,33 +57,33 @@ end
 public section
 
 theorem ok_entryNext : edgeOk2 [] entry exitNext 5 wEntry.S0 limAbandon = true ∧
-    (entry.dirty ++ limAbandon).all (covered [] [] entry exitNext) = true := by heavy_decide
+    (entry.dirty ++ limAbandon).all (covered [] [] entry exitNext) = true := by decide +kernel
 
 /-- The leaf to the next hint: RSP, the callee-saved registers, its one write (`abandoned`). -/
 theorem ok_entryNext_leaf : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
     (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], wEntry.S0.reg r = some (.var r.idx)) ∧
     writesWithin wEntry.S0 limAbandon = true ∧ findWrite 1 264 wEntry.S0.mem = some (.lit 1, 0) := by
-  heavy_decide
+  decide +kernel
 
 /-- The leaf to the product writes nothing. -/
-theorem ok_entryCov_mem : wEntry.S1.mem = [] := by heavy_decide
+theorem ok_entryCov_mem : wEntry.S1.mem = [] := by decide +kernel
 
 theorem ok_entryCov : edgeOk2 σCov entry cov 5 wEntry.S1 [] = true ∧
-    entry.dirty.all (covered σCov [] entry cov) = true := by heavy_decide
+    entry.dirty.all (covered σCov [] entry cov) = true := by decide +kernel
 
 theorem ok_entryErr : callOk2 [] [] resErr entry afterErr 5 wEntry.S2 limErr climErr [] = true ∧
     writesWithin wEntry.S2 limErr = true ∧
     (entry.dirty ++ limErr ++ climErr).all (covered [] (exOf [] resErr) entry afterErr) = true ∧
     wEntry.S2.reg .rsp = some (.ptr 0 0) ∧ wEntry.S2.reg .rdi = some (.ptr 0 200) ∧
     wEntry.S2.reg .rcx = some (.ptr 0 536) ∧ wEntry.S2.reg .rsi = some (.var 31) ∧
-    wEntry.S2.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by heavy_decide
+    wEntry.S2.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 32)) := by decide +kernel
 
 /-- The leaf to `ExecError::new` stores `Fault::OutOfMemory`'s tag `6` at `528(%rsp)`. -/
 theorem ok_entryErr_tag : ∀ i < 4, findWrite 0 (536 + i) wEntry.S2.mem = some (.lit 6, i) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 5 wAfterErr.S0 [] = true ∧
-    afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by heavy_decide
+    afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
 theorem ok_cov : callOk2 [] [] [] cov afterIns 5 wCov.S0 limIns climIns [] = true ∧
     writesWithin wCov.S0 limIns = true ∧
@@ -91,10 +91,10 @@ theorem ok_cov : callOk2 [] [] [] cov afterIns 5 wCov.S0 limIns climIns [] = tru
     wCov.S0.reg .rsp = some (.ptr 0 0) ∧ wCov.S0.reg .rdi = some (.ptr 1 192) ∧
     wCov.S0.reg .rdx = some kSym ∧
     wCov.S0.reg .rsi = some (ProverX64V3Clmul.Field.Inv.mulT (.load 5 0 8) (.load 6 0 8)) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_insNext : edgeOk2 [] afterIns exitNext 5 wAfterIns.S0 [] = true ∧
-    afterIns.dirty.all (covered [] [] afterIns exitNext) = true := by heavy_decide
+    afterIns.dirty.all (covered [] [] afterIns exitNext) = true := by decide +kernel
 
 end
 
