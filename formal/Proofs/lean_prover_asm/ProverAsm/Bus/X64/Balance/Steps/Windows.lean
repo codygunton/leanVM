@@ -126,16 +126,27 @@ def DeltaT (Ld : List (BitVec 64 × Nat)) (d : DataMem) (tp : BitVec 64) (tc : N
     (0 < tc ∧ Ld = [(tp, 48 * tc)] ∧ tp ≠ 0 ∧ tp.toNat % 8 = 0)) ∧
     ∀ t (h : t < ts.size), TermAt d (off tp (48 * t)) ts[t]
 
+/-- The delta's terms where memory agrees on `Ld`'s bytes. -/
+theorem DeltaT.keep {Ld : List (BitVec 64 × Nat)} {d d' : DataMem} {tp : BitVec 64} {tc : Nat}
+    {ts : Array Model.Bus.Leaves.Term} (h : DeltaT Ld d tp tc ts) (hnw : ∀ x ∈ Ld, NoWrap x.1 x.2)
+    (hk : ∀ q, InBlk Ld q → d'.get? q = d.get? q) : DeltaT Ld d' tp tc ts := by
+  obtain ⟨hs, h48, hb, ht⟩ := h
+  refine ⟨hs, h48, hb, termbuf_move ht fun o ho => hk _ ?_⟩
+  rcases hb with ⟨h0, -⟩ | ⟨-, rfl, -⟩
+  · omega
+  · exact InL.byte ⟨_, List.mem_singleton_self _, Nat.le_refl _, by dsimp only; omega⟩
+      (hnw _ (List.mem_singleton_self _)) (by omega)
+
 /-- **Window `j`'s delta started** (2023): as at 1995, `group[j]`'s address at `240(%rsp)` (1029); region 7 (116) at
 `group[j + 1]`; the delta's terms `group[j]`'s, a `Vec` at `280(%rsp)` (capacity 1034, buffer 1035), its length in
-ghost 32. -/
+ghost 32, also its capacity; its buffer also in RBX (31). -/
 def Q2023 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j, L = Ld ++ Lf ++ L1 ∧ GS' L1 g d w i Ln ns p ks cap xs bs tq ∧
     g 1012 = BitVec.ofNat 64 cap ∧ FilledIn Lf d.dmem (g 1261) (g 1260).toNat ((filledOf bs).take (j + 1)) ∧
     g 1262 = BitVec.ofNat 64 (j + 1) ∧ j + 1 < bs.length ∧ g 1013 = off (g 1020) (8 * j) ∧
     g 1076 = BitVec.ofNat 64 (bs.length - j) ∧ g 1029 = BitVec.ofNat 64 (xs.getD j 0) ∧
     g 116 = BitVec.ofNat 64 (xs.getD (j + 1) 0) ∧ DeltaT Ld d.dmem (g 1035) (g 1034).toNat (bs.getD j default).terms ∧
-    g 32 = BitVec.ofNat 64 (bs.getD j default).terms.size
+    g 32 = BitVec.ofNat 64 (bs.getD j default).terms.size ∧ g 31 = g 1035 ∧ g 1034 = g 32
 
 /-- **`group[j]`'s terms' copy, `__rust_alloc(48 n, 8)`** (2007): as at 1995 but region 7 and 8, `group[j]`'s
 address at `240(%rsp)` (1029); the alignment in RSI (31), the size in RDI (32); the terms' buffer in R12 (33), `n` in
@@ -163,8 +174,8 @@ def Q2008 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
     g 34 = BitVec.ofNat 64 (48 * (bs.getD j default).terms.size) ∧ g 35 = BitVec.ofNat 64 (xs.getD (j + 1) 0)
 
 /-- **`memcpy(new, terms, 48 n)`** (2016): the new buffer in RDI (34), the newest block, also the delta's terms'
-buffer at `288(%rsp)` (1035) of capacity `n` (1034); `48 n` in RDX (32), the terms' buffer in RSI (33), `n` in R13
-(35), `group[j + 1]`'s address in R15 (36). -/
+buffer at `288(%rsp)` (1035) of capacity `n` (1034) and in RBX (31); `48 n` in RDX (32), the terms' buffer in RSI
+(33), `n` in R13 (35), `group[j + 1]`'s address in R15 (36). -/
 def Q2016 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ w i Ln ns p ks cap xs bs tq Lf L1 j, L = (g 34, 48 * (bs.getD j default).terms.size) :: Lf ++ L1 ∧
     GS' L1 g d w i Ln ns p ks cap xs bs tq ∧
@@ -174,17 +185,18 @@ def Q2016 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
     0 < (bs.getD j default).terms.size ∧ g 34 ≠ 0 ∧ (g 34).toNat % 8 = 0 ∧ g 1035 = g 34 ∧
     g 1034 = BitVec.ofNat 64 (bs.getD j default).terms.size ∧ g 33 = tq j ∧
     g 32 = BitVec.ofNat 64 (48 * (bs.getD j default).terms.size) ∧
-    g 35 = BitVec.ofNat 64 (bs.getD j default).terms.size ∧ g 36 = BitVec.ofNat 64 (xs.getD (j + 1) 0)
+    g 35 = BitVec.ofNat 64 (bs.getD j default).terms.size ∧ g 36 = BitVec.ofNat 64 (xs.getD (j + 1) 0) ∧ g 31 = g 34
 
-/-- **`group[j]`'s terms copied** (2017): the delta's terms `group[j]`'s, in the newest block; `n` in R13 (32),
-`group[j + 1]`'s address in R15 (33). -/
+/-- **`group[j]`'s terms copied** (2017): the delta's terms `group[j]`'s, in the newest block, its buffer also in
+RBX (31); `n` in R13 (32), also the capacity, `group[j + 1]`'s address in R15 (33). -/
 def Q2017 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ w i Ln ns p ks cap xs bs tq Ld Lf L1 j, L = Ld ++ Lf ++ L1 ∧ GS' L1 g d w i Ln ns p ks cap xs bs tq ∧
     g 1012 = BitVec.ofNat 64 cap ∧ FilledIn Lf d.dmem (g 1261) (g 1260).toNat ((filledOf bs).take (j + 1)) ∧
     g 1262 = BitVec.ofNat 64 (j + 1) ∧ j + 1 < bs.length ∧ g 1013 = off (g 1020) (8 * j) ∧
     g 1076 = BitVec.ofNat 64 (bs.length - j) ∧ g 1029 = BitVec.ofNat 64 (xs.getD j 0) ∧
     DeltaT Ld d.dmem (g 1035) (g 1034).toNat (bs.getD j default).terms ∧
-    g 32 = BitVec.ofNat 64 (bs.getD j default).terms.size ∧ g 33 = BitVec.ofNat 64 (xs.getD (j + 1) 0)
+    g 32 = BitVec.ofNat 64 (bs.getD j default).terms.size ∧ g 33 = BitVec.ofNat 64 (xs.getD (j + 1) 0) ∧
+    g 31 = g 1035 ∧ g 1034 = g 32
 
 /-- `memcpy(new, terms, 48 n)` at 2016, back at 2017. -/
 def copyCallD : CallB :=
@@ -545,7 +557,9 @@ theorem e1995_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [hkp 1013 (by simp [winG]), hkp 1020 (by simp [winG, gsG']), h13], (hkp 1076 (by simp [winG])).trans h76,
     by rw [hg', hσ]; show (c1995.envAt k g st.data).base 7 + BitVec.ofInt 64 0 = _; rw [hb7]; exact BitVec.add_zero _,
     g116, ?_,
-    by rw [hg', hσ, getD_lt default (by omega : j < bs.length)]; show (c1995.envAt k g st.data).load 7 16 8 = _; rw [l16]⟩
+    by rw [hg', hσ, getD_lt default (by omega : j < bs.length)]; show (c1995.envAt k g st.data).load 7 16 8 = _; rw [l16],
+    by rw [hg', hσ]; rfl,
+    by rw [hg', hσ]; show (0 : BitVec 64) = (c1995.envAt k g st.data).load 7 16 8; rw [l16, hn0]; rfl⟩
   · obtain rfl := only7 rfl h7 hb'
     rw [region7 hrs, g116, Option.some.injEq, Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
@@ -745,7 +759,7 @@ theorem e2008_2016 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [hkp 1013 (by decide) (by decide) (by decide), hkp 1020 (by decide) (by decide) (by decide), h13],
     (hkp 1076 (by decide) (by decide) (by decide)).trans h76, (hkp 1029 (by decide) (by decide) (by decide)).trans h29,
     hn0, by rw [g34]; exact hnz, by rw [g34]; exact h8, (gv 1035).trans g34.symm, (gv 1034).trans h33,
-    (gv 33).trans h32, (gv 32).trans h34, (gv 35).trans h33, (gv 36).trans h35⟩
+    (gv 33).trans h32, (gv 32).trans h34, (gv 35).trans h33, (gv 36).trans h35, (gv 31).trans g34.symm⟩
 
 /-- **`memcpy(new, terms, 48 n)`** (2016 to 2017): the delta's terms `group[j]`'s. -/
 theorem e2016_2017 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
@@ -774,7 +788,7 @@ theorem e2016_2017 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     obtain ⟨x, hx, h1, h2⟩ := hin (by rw [getD_lt default hjb] at hn0 ⊢; exact hn0)
     exact ⟨x, by simp [hx], by rw [h33]; exact h1, by rw [h33, e32]; exact h2⟩
   · rintro st2 σ σ' L L' ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, j, hL, hG, h12, hF, h62, hj, h13, h76, h29,
-      hn0, hnz, h8, h35, h34, h33, h32, h35', h36⟩ hL' hs2 hmov hk'
+      hn0, hnz, h8, h35, h34, h33, h32, h35', h36, h31⟩ hL' hs2 hmov hk'
     have hjb : j < bs.length := by omega
     obtain ⟨hlb, -, -, -, htw⟩ := hG.2.2 j hjb
     rw [← getD_lt default hjb] at hlb htw
@@ -809,7 +823,8 @@ theorem e2016_2017 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       GS'.keep hG (fun j hj => hkp j (by simp [gsG', gctxG] at hj; omega)) (fun q hq => hk' q (hup1 q hq)),
       (hkp 1012 (by decide)).trans h12, hF', (hkp 1262 (by decide)).trans h62, hj, h13',
       (hkp 1076 (by decide)).trans h76, (hkp 1029 (by decide)).trans h29, hD, (gv 32).trans h35',
-      (gv 33).trans h36⟩
+      (gv 33).trans h36, (gv 31).trans (h31.trans (h35.symm.trans (hkp 1035 (by decide)).symm)),
+      (hkp 1034 (by decide)).trans (h34.trans ((gv 32).trans h35').symm)⟩
 
 /-- **`group[j + 1]`, region 7** (2017 to 2023). -/
 theorem e2017_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
@@ -827,7 +842,7 @@ theorem e2017_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs hpos hborn hbd hok hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
   obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, hL, hG, h12, hF, h62, hj, h13, h76, h29, hD, h32,
-    h33⟩ := hq
+    h33, h31, h1034⟩ := hq
   set g' := gOf (sigmaOf c2017 c2023 lf.S) (c2017.envAt k g st.data) with hg'
   have hkp : ∀ j, j ≠ 116 → g' j = g j := fun j hj => by
     rw [hg', gOf_sv hσ]
@@ -839,16 +854,9 @@ theorem e2017_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have g116 : g' 116 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by rw [hg', hσ]; exact h33
   have hxl : bs.length = xs.length := hG.2.1
   obtain ⟨-, hin1, -, -, -⟩ := hG.2.2 (j + 1) (by omega)
-  obtain ⟨hDs, hD48, hDb, hDt⟩ := hD
   have hD' : DeltaT Ld st'.data.dmem (g' 1035) (g' 1034).toNat (bs.getD j default).terms := by
     rw [hkp 1035 (by decide), hkp 1034 (by decide)]
-    refine ⟨hDs, hD48, hDb, termbuf_move hDt fun o ho => hk _ (hupd _ ?_)⟩
-    rcases hDb with ⟨h0, -⟩ | ⟨-, hLd, -⟩
-    · omega
-    · have hmem : (g 1035, 48 * (g 1034).toNat) ∈ L := by rw [hL, hLd]; simp
-      have hnw := (hs'.2.2.1.2 _ hmem).2.1.2.1
-      exact InL.byte ⟨_, by rw [hLd]; exact List.mem_singleton_self _, Nat.le_refl _, by dsimp only; omega⟩ hnw
-        (by omega)
+    exact hD.keep (fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1) fun q hq => hk q (hupd q hq)
   refine ⟨fun r b n h7 hb' => ?_, fun r r2 _ _ _ _ h7 h72 hne hb1 hb2 _ =>
       absurd ((only7 rfl h7 hb1).trans (only7 rfl h72 hb2).symm) hne, (fun _ hq => by cases hq),
     (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, hL,
@@ -856,7 +864,9 @@ theorem e2017_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     (hkp 1012 (by decide)).trans h12,
     by rw [hkp 1261 (by decide), hkp 1260 (by decide)]; exact hF.keep hnwf fun q hq => hk q (hupf q hq),
     (hkp 1262 (by decide)).trans h62, hj, by rw [hkp 1013 (by decide), hkp 1020 (by decide), h13],
-    (hkp 1076 (by decide)).trans h76, (hkp 1029 (by decide)).trans h29, g116, hD', (hkp 32 (by decide)).trans h32⟩
+    (hkp 1076 (by decide)).trans h76, (hkp 1029 (by decide)).trans h29, g116, hD', (hkp 32 (by decide)).trans h32,
+    (hkp 31 (by decide)).trans (h31.trans (hkp 1035 (by decide)).symm),
+    (hkp 1034 (by decide)).trans (h1034.trans (hkp 32 (by decide)).symm)⟩
   obtain rfl := only7 rfl h7 hb'
   rw [region7 hrs, g116, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
