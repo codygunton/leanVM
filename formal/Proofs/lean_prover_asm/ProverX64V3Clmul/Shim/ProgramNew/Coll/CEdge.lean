@@ -105,10 +105,10 @@ theorem e_c_zd : edgeOk2 σLd coll zd 11 wColl.S4 [(0, 0, fsz)] = true := by dec
 theorem e_pa_al : callOk2 [] [(.rax, 73)] [] pa al 11 wPa.S0 [(0, 0, 8)] [] [] = true := by decide +kernel
 theorem e_al_hd0 : edgeOk2 [(78, .var 71)] al hd0 11 wAl.S4 [(0, 0, fsz)] = true := by decide +kernel
 abbrev σH0 : List (Nat × Sym) := [(78, .bin .sub .W64 (.var 78) (.lit 1))]
-theorem e_h0_rt : edgeOk2 ((75, .var 69) :: σH0) hd0 rt 11 wHd0.S1 [(0, 0, fsz)] = true := by decide +kernel
-theorem e_h0_rx : edgeOk2 ((75, .var 69) :: (82, .var 70) :: σH0) hd0 (rx 0) 11 wHd0.S2 [(0, 0, fsz)] = true := by
+theorem e_h0_rt : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: σH0) hd0 rt 11 wHd0.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem e_h0_rx : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: (82, .var 70) :: σH0) hd0 (rx 0) 11 wHd0.S2 [(0, 0, fsz)] = true := by
   decide +kernel
-theorem e_h0_rd : edgeOk2 ((75, .var 69) :: (83, .lit 0) :: (82, .bin .and .W64 (.var 70) (.lit 7)) :: σH0) hd0 rd 11
+theorem e_h0_rd : edgeOk2 ((74, .lit 0) :: (75, .var 69) :: (83, .lit 0) :: (82, .bin .and .W64 (.var 70) (.lit 7)) :: σH0) hd0 rd 11
     wHd0.S3 [(0, 0, fsz)] = true := by decide +kernel
 theorem e_h_cl : edgeOk2 ((81, .lit 0) :: σH0) hd cl 11 wHd.S4 [(0, 0, fsz)] = true := by decide +kernel
 theorem e_h_st : edgeOk2 ((76, inc (.var 76)) :: (84, .ptr 11 0) :: (79, .var 76) :: σH0) hd st 11 wHd.S5
@@ -264,6 +264,17 @@ theorem ww_rd0 : writesWithin wRd.S0 [] = true := by decide +kernel
 theorem ww_rd1 : writesWithin wRd.S1 [] = true := by decide +kernel
 theorem ww_rx7 : writesWithin wRx7.S0 [] = true := by decide +kernel
 
+
+theorem cov_h0_rt : (hd0.dirty ++ [(0, 0, fsz)]).all (covered ((74, .lit 0) :: (75, .var 69) :: σH0) [] hd0 rt) =
+    true := by decide +kernel
+theorem cov_h0_rx : (hd0.dirty ++ [(0, 0, fsz)]).all
+    (covered ((74, .lit 0) :: (75, .var 69) :: (82, .var 70) :: σH0) [] hd0 (rx 0)) = true := by decide +kernel
+theorem cov_h0_rd : (hd0.dirty ++ [(0, 0, fsz)]).all
+    (covered ((74, .lit 0) :: (75, .var 69) :: (83, .lit 0) :: (82, .bin .and .W64 (.var 70) (.lit 7)) :: σH0) []
+      hd0 rd) = true := by decide +kernel
+theorem ww_h0_1 : writesWithin wHd0.S1 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_h0_2 : writesWithin wHd0.S2 [(0, 0, fsz)] = true := by decide +kernel
+theorem ww_h0_3 : writesWithin wHd0.S3 [(0, 0, fsz)] = true := by decide +kernel
 
 end
 
