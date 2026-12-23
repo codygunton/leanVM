@@ -38,11 +38,15 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 
 @[expose] public section
 
-/-- **`jumpD`'s contract** at any machine `m` of `c`'s context (`GLog.Spec`), the program's length
-`b` its bound. -/
-def DLog [Host] (k : Nat) (c : OpCtx) (b : Nat) : Prop :=
-  ∀ σ' h' s tb' m x, HFrame (pctx c σ' h' s tb' m) → GLog.GWords (pctx c σ' h' s tb' m) m.dmem →
+/-- **`jumpD`'s contract** at any machine `m` of `c`'s context (`GLog.Spec`), its bound `b` the
+word at the program's `16` (`lenAddr`), which its entry loads: not wrapping, apart from the walks'
+regions, at most `MAX_INDEX`. -/
+def DLog [Host] (k : Nat) (c : OpCtx) : Prop :=
+  ∀ σ' h' s tb' m x b, HFrame (pctx c σ' h' s tb' m) → GLog.GWords (pctx c σ' h' s tb' m) m.dmem →
     GLog.jumpD.key.Key (pctx c σ' h' s tb' m) m x →
+    WordAt m.dmem (c.R + 88#64) 8 c.prog → WordAt m.dmem (lenAddr c) 8 b → NoWrap (lenAddr c) 8 →
+    (∀ r ∈ GLog.gRegs (pctx c σ' h' s tb' m), Apart (lenAddr c) 8 r.1 r.2) →
+    b ≤ ProverAsm.Model.Hints.maxIndex →
     GLog.Spec k GLog.jumpD (pctx c σ' h' s tb' m) x b
 
 /-- **`jumpF`'s contract** at any machine `m` of `c`'s context, below `MAX_CELLS`. -/
@@ -202,6 +206,41 @@ theorem After.opNext (A : After c s m) {pc' fp' : Nat} (hpc : (reg m .rbp).toNat
   obtain ⟨σ', h', tb', rs', hs, hra, -⟩ := A.step
   exact { A.toOpEnd with pc := hpc, fp := hfp, step := ⟨σ', h', tb', rs', hs, hra⟩ }
 
+/-- **The program's length after the handler's step**: none of its bytes the step writes. -/
+theorem After.lenW {plan : Plan} (H : OpPre c) (A : After c s m) (hP : PlanLen c plan) :
+    WordAt m.dmem (lenAddr c) 8 plan.prog.size := by
+  obtain ⟨σ', h', tb', rs', hs, -⟩ := A.step
+  refine hP.word.of_agree fun i hi ↦ ?_
+  obtain ⟨ho, hsc, hseg, htb, hrb⟩ := hP.off i hi
+  have hm : (c.m0.dmem.get? (lenAddr c + BitVec.ofNat 64 i)).isSome := hP.word.1 i hi
+  -- Not the frame: the length is apart from it.
+  have hfr : ¬ InRange (frameReg c.R).1 (frameReg c.R).2 (lenAddr c + BitVec.ofNat 64 i) :=
+    fun h ↦ not_inRange_of_apart' hP.noWrap H.frame.noWrap hP.apart.1 (inRange_of_lt _ hi) h
+  have hW : ¬ c.W (lenAddr c + BitVec.ofNat 64 i) := fun h ↦ h.elim hsc hfr
+  refine hs.frame.2.2.2.1 _ fun h ↦ ?_
+  rcases h with ho' | (hw | ht | hw | hb) | (hb | hb) | hn
+  · exact ho ho'
+  · exact hseg hw
+  · rcases ht with ht | ⟨x, hx, hin⟩
+    · exact htb (.inl ht)
+    · cases htb' : c.tb with
+      | some y =>
+        rw [hs.table (by rw [htb']; rfl), htb'] at hx
+        exact htb (.inr ⟨x, by rw [htb', hx], hin⟩)
+      | none =>
+        obtain ⟨b, hb, hpb⟩ := hin
+        have hnew : b ∈ tableNew c.tb tb' := by rw [htb', hx]; exact hb
+        rcases (handed_byte (hs.tableHanded b hnew) hpb).1 with ho' | hn | hb' | hb'
+        · exact ho ho'
+        · exact absurd hm (by simpa using hn)
+        · exact hseg (segW_of_blocks hb')
+        · exact hrb hb'
+  · exact hW hw
+  · exact hrb hb
+  · exact hseg (segW_of_blocks hb)
+  · exact hrb hb
+  · exact absurd hm (by simpa using hn)
+
 /-- **A copy's context at `After`'s machine** is a handler's frame. -/
 theorem After.hframe (A : After c s m) {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
     (hOn : SegOn c.rt (c.S + 8) σ' c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' m)
@@ -256,12 +295,16 @@ theorem gLogE_none {s : SegMem GPow} {x : K} {b : Nat} {f : ProverAsm.Model.Exec
 variable {plan : Plan} {ks : Array KeccakState} {r : Run}
 
 /-- **The jump taken**: `TakenSpec` from the two copies' contracts and the misses' paths. -/
-theorem taken_spec (hD : DLog k c plan.prog.size) (hF : FLog k c) (hMD : MissSpec k c 10066)
+theorem taken_spec (hD : DLog k c) (hF : FLog k c) (hMD : MissSpec k c 10066)
     (hMF : MissSpec k c 10111) : TakenSpec k c plan ks r := by
-  intro cv d f s m H hplan hsize hcv T
+  intro cv d f s m H hplan hcv T
   obtain ⟨σ', h', tb', rs', hs, hra, hOn, hFr, hlk, hro⟩ := T.step
   have hx1 : GLog.jumpD.key.Key (pctx c σ' h' s tb' m) m d := T.dW
-  refine (hD σ' h' s tb' m d (T.hframe hOn hFr hlk) (T.gWords hOn) hx1).bind fun st h ↦ ?_
+  refine (hD σ' h' s tb' m d plan.prog.size (T.hframe hOn hFr hlk) (T.gWords hOn) hx1 T.progW
+    (T.lenW H hplan) hplan.noWrap (by
+      simp only [GLog.gRegs, pctx, List.mem_cons, List.not_mem_nil, or_false]
+      rintro r (rfl | rfl | rfl)
+      exacts [hplan.apart.1, hplan.apart.2.1, hplan.apart.2.2]) hplan.le).bind fun st h ↦ ?_
   obtain ⟨m2, pc2⟩ := st
   rcases h with ⟨hpc2, e1, s1, hg1, hres1, E1⟩ | ⟨hpc2, hnone1, E1⟩ | hst
   · -- `d`'s logarithm `e1` in EBP: `jumpF` from 6860
@@ -292,7 +335,8 @@ theorem taken_spec (hD : DLog k c plan.prog.size) (hF : FLog k c) (hMD : MissSpe
       have A2 : After c s2 m3 := A1.glog H hs2 hra2 hOn2 hFr2 hlk2 hro2 E2 (fun p h ↦ h)
         (by simp [GLog.jumpF]) (by rw [← hs2']; exact gLogBelow_rows s1 f _)
         (by rw [← hs2']; exact gLogBelow_own s1 f _)
-      have he1 : e1 < 2 ^ 32 := lt_of_lt_of_le (gLogBelow_lt hg1) hsize.le
+      have he1 : e1 < 2 ^ 32 := lt_of_lt_of_le (gLogBelow_lt hg1)
+        (hplan.le.trans (by unfold ProverAsm.Model.Hints.maxIndex; decide))
       refine .done _ (.inl ⟨hpc3, { r with pc := e1, fp := e2 }, s2, ?_, ?_⟩)
       · rw [takenE, hD1]
         simp only [ProverAsm.Model.Execute.Except.ok_bind']
@@ -333,6 +377,7 @@ end
 
 #guard_axioms After.glog
 #guard_axioms After.opNext
+#guard_axioms After.lenW
 #guard_axioms taken_spec
 
 end ProverX64V3Clmul.Execute.SegWalk.Jump
