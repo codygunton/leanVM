@@ -41,6 +41,123 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
 
+/-! ## A runtime call that regrows a block -/
+
+omit [Host] in
+/-- A byte in a block's range, the block one of `L`, is in a block of `L`. -/
+theorem inBlk_of_range {L : List (BitVec 64 × Nat)} {x : BitVec 64 × Nat} (hx : x ∈ L) (hnw : NoWrap x.1 x.2)
+    {q : BitVec 64} (hq : InRange x.1 x.2 q) : InBlk L q := by
+  unfold NoWrap at hnw
+  rw [NativeRustcX64.Sym.inRange_iff (by omega)] at hq
+  exact ⟨x, hx, hq.1, hq.2⟩
+
+/-- **The state's facts across a runtime call that regrows a block** `old` of `L` into `new`: the call, entered at
+the frame's base with `Sr` bytes of stack, returns as `RtPost` with a gift `G` within `old` or bytes of the entry's
+data memory that are none of the runtime's and no inputs; the runtime takes of `G` only `old`'s bytes, keeps the
+other blocks of `L` live, and hands out `new` from its memory, unmapped memory or `old`. The blocks become `new`
+and `L` without `old`. -/
+theorem StateB.regrow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
+    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) {σ : RtState} {L : List (BitVec 64 × Nat)}
+    (hs : StateB rt σ0 m0 a σ L d1) {σ' : RtState} {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2)
+    {old : BitVec 64 × Nat} (hold : old ∈ L)
+    (hG : ∀ q, G q → InRange old.1 old.2 q ∨ ((m0.dmem.get? q).isSome ∧ ¬σ0.own q ∧ ¬a.inputs q))
+    (hGo : ∀ q, σ'.own q → G q → InRange old.1 old.2 q) (hlive : ∀ x ∈ L, x ≠ old → x ∈ σ'.live)
+    {new : BitVec 64 × Nat} (hnew : Handed Sr σ σ' (InRange old.1 old.2) d1 d2 new.1 new.2)
+    (hnl : new ∈ σ'.live) (hn : 0 < new.2) :
+    StateB rt σ0 m0 a σ' (new :: L.filter (· ≠ old)) d2 := by
+  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+  have hk : Kept d1.dmem d2.dmem := hpost.1.2
+  have hfr := hpost.2.2.2.1
+  have hla := hpost.2.2.1
+  have honw : NoWrap old.1 old.2 := (hB.2 old hold).2.1.2.1
+  have hold_src : ∀ q, InRange old.1 old.2 q → σ0.own q ∨ Unm m0 q := fun q hq =>
+    (blk_byte hB (inBlk_of_range hold honw hq)).1
+  have hsrc : ∀ q, σ.own q ∨ (d1.dmem.get? q).isNone ∨ InRange old.1 old.2 q → σ0.own q ∨ Unm m0 q := by
+    rintro q (hq | hq | hq)
+    · exact hrt.2.2 q hq
+    · exact .inr (unm_of_kept hk0 hq)
+    · exact hold_src q hq
+  have hrt2 : RtAt rt σ0 m0 σ' d2 := by
+    refine ⟨hpost.2.1, ⟨hla, hpost.2.2.2.2.2⟩, fun q hq => ?_⟩
+    rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1
+    · exact hsrc q (.inl h1)
+    · exact hsrc q (.inr (.inl h1))
+    · exact hold_src q (hGo q hq h1)
+  have hLk : ∀ x ∈ L.filter (· ≠ old), x ∈ L ∧ x ≠ old := fun x hx => by
+    rw [List.mem_filter] at hx
+    exact ⟨hx.1, by simpa using hx.2⟩
+  have hBk : Blocks σ0 m0 σ' d2 (L.filter (· ≠ old)) := by
+    refine ⟨hB.1.sublist List.filter_sublist, fun x hx => ?_⟩
+    obtain ⟨hxL, hxo⟩ := hLk x hx
+    obtain ⟨hpos, ⟨hmap, hnw, hby⟩, -⟩ := hB.2 x hxL
+    have hxl := hlive x hxL hxo
+    exact ⟨hpos, ⟨fun i hi => hk _ (hmap i hi), hnw, fun i hi => ⟨(hby i hi).1, hla.1 x hxl i hi⟩⟩, hxl⟩
+  refine ⟨hrt2, hk0.trans hk, ⟨List.Pairwise.cons (fun x hx => ?_) hBk.1, fun x hx => ?_⟩, fun q hq => ?_⟩
+  · obtain ⟨hxL, hxo⟩ := hLk x hx
+    refine pw_apart hla.2.1 hnl (hlive x hxL hxo) fun he => ?_
+    obtain ⟨hpos, ⟨hmap, -, hby⟩, -⟩ := hB.2 x hxL
+    have h0 := (hnew.2.2 0 (by omega)).1
+    rw [he] at h0
+    rcases h0 with h0 | h0 | h0
+    · exact (blk_byte hB (inBlk_of hxL (hB.2 x hxL).2.1.2.1 hpos)).2.1 h0
+    · have := hmap 0 hpos
+      rw [Option.isNone_iff_eq_none.mp h0] at this
+      cases this
+    · have hap := pw_apart hB.1 hxL hold hxo
+      have hnwx := (hB.2 x hxL).2.1.2.1
+      unfold NoWrap at hnwx honw
+      rw [NativeRustcX64.Sym.inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at h0
+      unfold Apart at hap
+      omega
+  · rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨hn, ⟨hnew.1, hnew.2.1, fun i hi => ⟨hsrc _ (hnew.2.2 i hi).1, (hnew.2.2 i hi).2.1⟩⟩, hnl⟩
+    · exact hBk.2 x hx
+  · obtain ⟨hmq, hnq, hsq⟩ := input_byte h hq
+    refine (hfr q fun hc => ?_).trans (hin q hq)
+    rcases hc with hc | hc | hc | hc
+    · exact entry_not_own hrt hmq hnq hc
+    · exact hsq (scratch_byte h hSr hd hc).2
+    · rcases hG q hc with hc | ⟨-, -, hc⟩
+      · exact not_src hmq hnq (hold_src q hc)
+      · exact hc hq
+    · have := hk0 q hmq
+      rw [Option.isNone_iff_eq_none.mp hc] at this
+      cases this
+
+/-- **The state's facts across a runtime call that keeps the blocks**: as `StateB.regrow`, the gift `G` within the
+blocks of `L` or bytes of the entry's data memory that are none of the runtime's and no inputs, every block of `L`
+live after it. -/
+theorem StateB.rtcall (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
+    (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) {σ : RtState} {L : List (BitVec 64 × Nat)}
+    (hs : StateB rt σ0 m0 a σ L d1) {σ' : RtState} {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2)
+    (hG : ∀ q, G q → InBlk L q ∨ ((m0.dmem.get? q).isSome ∧ ¬σ0.own q ∧ ¬a.inputs q))
+    (hGo : ∀ q, σ'.own q → G q → InBlk L q) (hlive : ∀ x ∈ L, x ∈ σ'.live) :
+    StateB rt σ0 m0 a σ' L d2 := by
+  obtain ⟨hrt, hk0, hB, hin⟩ := hs
+  have hk : Kept d1.dmem d2.dmem := hpost.1.2
+  have hfr := hpost.2.2.2.1
+  have hla := hpost.2.2.1
+  refine ⟨⟨hpost.2.1, ⟨hla, hpost.2.2.2.2.2⟩, fun q hq => ?_⟩, hk0.trans hk,
+    ⟨hB.1, fun x hx => ?_⟩, fun q hq => ?_⟩
+  · rcases hpost.2.2.2.2.1 q hq with h1 | h1 | h1
+    · exact hrt.2.2 q h1
+    · exact .inr (unm_of_kept hk0 h1)
+    · exact (blk_byte hB (hGo q hq h1)).1
+  · obtain ⟨hpos, ⟨hmap, hnw, hby⟩, -⟩ := hB.2 x hx
+    exact ⟨hpos, ⟨fun i hi => hk _ (hmap i hi), hnw, fun i hi => ⟨(hby i hi).1, hla.1 x (hlive x hx) i hi⟩⟩,
+      hlive x hx⟩
+  · obtain ⟨hmq, hnq, hsq⟩ := input_byte h hq
+    refine (hfr q fun hc => ?_).trans (hin q hq)
+    rcases hc with hc | hc | hc | hc
+    · exact entry_not_own hrt hmq hnq hc
+    · exact hsq (scratch_byte h hSr hd hc).2
+    · rcases hG q hc with hc | ⟨-, -, hc⟩
+      · exact not_src hmq hnq (blk_byte hB hc).1
+      · exact hc hq
+    · have := hk0 q hmq
+      rw [Option.isNone_iff_eq_none.mp hc] at this
+      cases this
+
 /-! ## Ghosts -/
 
 omit [Host] in
