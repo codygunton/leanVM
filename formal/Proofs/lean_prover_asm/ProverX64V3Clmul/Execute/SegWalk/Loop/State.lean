@@ -62,6 +62,10 @@ structure LoopKit where
   /-- An op's fields lie in its 48 bytes. -/
   opAt_frame : ∀ d d' a op, OpAt d a op →
     (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
+  /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
+  the word at `8`. -/
+  opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
+    WordAt d (q + 4#64) 4 a ∧ WordAt d (q + 8#64) 4 b ∧ WordAt d (q + 12#64) 4 c
 
 /-! ## The call -/
 

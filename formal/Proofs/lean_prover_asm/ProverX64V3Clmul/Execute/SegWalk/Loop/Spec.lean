@@ -62,8 +62,8 @@ theorem walk_spec (hpl : Placed SegmentsSegment.code k) (hS : walkFrame + 8 ≤ 
     (HL : HeapLaws K LK) (SL : SharedLaws K LK)
     (hdrop : WalkMem.Glue.RowSetDropSpec rt (S - (walkFrame + 8)))
     (hfree : FreeSpec rt (S - (walkFrame + 8))) (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
-    (hok : ∀ h, HandlerOk K LK rt S h) : SegWalkSpec K rt S :=
-  walk_spec_of_pieces hpl hS (pieces_of hpl HL SL hdrop hfree hE) hok
+    (hok : ∀ h, HandlerOk K LK rt S h) (hB : ∀ c a, OpBounds c a) : SegWalkSpec K rt S :=
+  walk_spec_of_pieces hpl hS (pieces_of hpl HL SL hdrop hfree hE) hok hB
 
 end
 

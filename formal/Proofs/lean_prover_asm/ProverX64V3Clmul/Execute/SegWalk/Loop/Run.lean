@@ -398,9 +398,18 @@ theorem hints_run (hP : Pieces K LK rt S k) (hok : ∀ t : Fin 16, HintOk K LK r
       · exact .done _ (.inr (.inr h1))
     · exact .done _ (.inr (.inr h0))
 
+/-- **The bounds an op's model needs beyond a pass's** (`OpModel.fit`, `OpModel.pcNext`): the
+cells' counts with room for the op's three bumps, the next pc a `u32`, at the state an op runs
+from (its pc in the program, the steps the pass's). A hypothesis of the loop's proof until a
+pass's invariant gives it. -/
+def OpBounds (c : Ctx) (a : Start) : Prop :=
+  ∀ s0 s : LS, Pass c a s0 → s.r.steps = s0.r.steps → s.r.pc < c.plan.prog.size →
+    CountsFit 3 s.mem ∧ s.r.pc + 1 < 2 ^ 32
+
 /-- **An op handler**: from its entry, the back edge or the error exit. -/
 theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSegment.code k)
-    (hc : c.Is K LK rt S) {s0 : LS} {st : MachineState} (hO : OpSt k c a s0 st) :
+    (hc : c.Is K LK rt S) (hB : OpBounds c a) {s0 : LS} {st : MachineState}
+    (hO : OpSt k c a s0 st) :
     Eventually (step1 Host.exe) (fun st ↦ BackSt k c a s0 st ∨ ErrSt k c a st ∨ AtStop st) st := by
   obtain ⟨s, m1, r1, op, pass, hf, hr1, hp1, hn1, hop, hfrom, hks, pre, acc, hpc⟩ := hO
   rw [state_eta hpc]
@@ -421,7 +430,8 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     rw [hm, gGrow_rows, hr1, hsteps]; exact pass.rows t
   have hmodel : OpModel s :=
     ⟨hsteps ▸ pass.lim, hrows, by
-      rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained⟩
+      rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained,
+      (hB s0 s pass hsteps pre.pcLt).1, (hB s0 s pass hsteps pre.pcLt).2⟩
   have hrun_eq : ∀ x, runOpS c.plan s.ks s.r op s.mem = x →
       runOpS c.plan s0.ks (opFrom m1 r1).2 c.plan.prog[r1.pc]! (opFrom m1 r1).1 = x := by
     intro x hx
@@ -452,7 +462,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
 /-- **The loop**, by induction on the steps left: from the head, the return. -/
 theorem head_run (hP : Pieces K LK rt S k) (hh : ∀ t : Fin 16, HintOk K LK rt S t)
     (ho : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSegment.code k)
-    (hc : c.Is K LK rt S) :
+    (hc : c.Is K LK rt S) (hB : OpBounds c a) :
     ∀ f n st, maxSteps ≤ n + f → HeadSt k c a n st →
       Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
   intro f
@@ -477,7 +487,7 @@ theorem head_run (hP : Pieces K LK rt S k) (hh : ∀ t : Fin 16, HintOk K LK rt 
       intro s0 hn st2 h2
       refine (hP.disp c a s0 st2 hc h2).bind fun st3 h3 ↦ ?_
       rcases h3 with h3 | h3
-      · refine (op_step ho hpl hc h3).bind fun st4 h4 ↦ ?_
+      · refine (op_step ho hpl hc hB h3).bind fun st4 h4 ↦ ?_
         rcases h4 with h4 | h4 | h4
         · refine (hP.back c a s0 st4 hc h4).bind fun st5 h5 ↦ ?_
           rcases h5 with h5 | h5
@@ -503,10 +513,12 @@ end
 /-! ## The contract -/
 
 /-- **`walk::<Segment>` meets its contract**, its code at `k` and its stack holding the frame and
-a callee's return slot, given its loop's own code (`Pieces`) and its handlers (`HandlerOk`). -/
+a callee's return slot, given its loop's own code (`Pieces`), its handlers (`HandlerOk`) and the
+ops' bounds (`OpBounds`). -/
 theorem walk_spec_of_pieces [Host] {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime}
     {S : Nat} (hpl : Placed SegmentsSegment.code k) (hS : walkFrame + 8 ≤ S)
-    (hP : Pieces K LK rt S k) (hok : ∀ h, HandlerOk K LK rt S h) : SegWalkSpec K rt S := by
+    (hP : Pieces K LK rt S k) (hok : ∀ h, HandlerOk K LK rt S h)
+    (hB : ∀ c a, OpBounds c a) : SegWalkSpec K rt S := by
   have hh : ∀ t : Fin 16, HintOk K LK rt S t := fun t ↦ hok (.hint t)
   have ho : ∀ t : Fin 6, OpOk K LK rt S t := fun t ↦ hok (.op t)
   intro σ plan x stop pg pgt ga n bl m hpre
@@ -515,7 +527,8 @@ theorem walk_spec_of_pieces [Host] {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {
   refine (hP.entry hS σ plan x stop pg pgt ga n bl m hpre).bind fun st h ↦ ?_
   rcases h with h | ⟨c, tb, hc, hm, hplan, hstop, hpg, hpgt, hga, hn, hH⟩
   · exact .done _ (.inr h)
-  refine (head_run hP hh ho hpl hc maxSteps x.2.1.steps st (by omega) hH).mono fun st' h' ↦ ?_
+  refine (head_run hP hh ho hpl hc (hB _ _) maxSteps x.2.1.steps st (by omega) hH).mono
+    fun st' h' ↦ ?_
   rcases h' with ⟨hpc, hrsp, hpost⟩ | h'
   · obtain ⟨hK, -, hrt, hSS⟩ := hc
     subst hK hrt hSS hm hplan hstop hpg hpgt hga hn

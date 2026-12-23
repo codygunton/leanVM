@@ -131,6 +131,10 @@ structure OpModel (s : LS) : Prop where
   lim : s.r.steps < maxSteps
   rows : ∀ t, s.mem.seg.rows t ≤ s.r.steps
   drained : Drained s
+  /-- Every cell's count has room for an op's three bumps (the code's counts are `u32`s). -/
+  fit : CountsFit 3 s.mem
+  /-- The next pc a `u32`, as the handlers store it. -/
+  pcNext : s.r.pc + 1 < 2 ^ 32
 
 /-! ## The handlers' obligations -/
 

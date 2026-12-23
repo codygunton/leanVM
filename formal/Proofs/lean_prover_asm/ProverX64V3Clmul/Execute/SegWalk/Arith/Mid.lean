@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64): the state between its pieces
@@ -87,10 +88,6 @@ def ArithFrame (c : OpCtx) : Prop :=
   WordAt c.m0.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat ∧
     WordAt c.m0.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat ∧
     WordAt c.m0.dmem (c.R + 88#64) 8 c.prog
-
-/-- **The counts fit**: every cell's count (`(s.slot k).1`, its own or its overlay cell) is at
-least `j` below `2^32`, so `j` more bumps do not wrap the code's `u32`. -/
-def CountsFit (j : Nat) (s : SegMem GPow) : Prop := ∀ k, (s.slot k).1.count + j < 2 ^ 32
 
 /-- `read a`, then `read b`: the two words and the machine after. -/
 def readsOut (s : SegMem GPow) (aa ab : Nat) : E × E × SegMem GPow :=
