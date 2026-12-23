@@ -128,7 +128,8 @@ theorem gLogOrS_bind {β : Type} (x : K) (b : Nat) (f : Fault) (s : SegMem GPow)
     (Machine.gLogOrS x b f s).bind (fun p ↦ g p.1 p.2) = gLogThen (s.gLogBelow x b) f g := by
   rw [gLogOrS_seg, gLogE, gLogRes_bind]
 
-/-- **A hint's read on a segment's machine** is `observe`'s word, through the instance's equation. -/
+/-- **A hint's read on a segment's machine** is `observe`'s word, through the instance's
+equation. -/
 theorem get_seg (s : SegMem GPow) (c : Nat) :
     Machine.get s c = ((s.observe c).1.word, (s.observe c).2) :=
   (congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.get _ i s c)

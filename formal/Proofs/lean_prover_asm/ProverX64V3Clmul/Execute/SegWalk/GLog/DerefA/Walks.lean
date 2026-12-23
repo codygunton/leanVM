@@ -39,14 +39,8 @@ def jt : List (Nat × Nat) :=
     (5494, 5537), (5513, 5527), (5522, 5552), (5526, 5514), (5532, 5537), (5536, 5507),
     (5544, 6312), (5550, 6305), (5551, 6312), (5555, 6305), (5556, 6312), (6304, 6312)]
 
-/-- No slots (RDX the slot count). -/
-def zeroD : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rdx) (.reg .rdx)) (.lit 0)
-
 /-- The slot's exponent (region `3`'s `8`) not below `MAX_CELLS`. -/
 def bigE : SBool := (SBool.cmp .ult .W32 (.load 3 8 4) (.lit 268435456)).not
-
-/-- The probe's next slot: `(i + 1) & (n - 1)`, RDI `i`, RCX `n - 1`. -/
-def nextD : Sym := .bin .and .W64 (.bin .add .W64 (.reg .rdi) (.lit 1)) (.reg .rcx)
 
 /-- The cache has no items (the segment's `216`). -/
 def emptyC : SBool := .cmp .eq .W64 (.load 1 216 8) (.lit 0)
@@ -106,8 +100,8 @@ the slots (5480) with RDX the slots' pointer; RAX, RCX, RDI kept. -/
 public theorem tag_leaves :
     run code jt cuts 5472 (sTag .r8 .rdi) = some
       [⟨[(clearAt 3 .rsi, true)], wT.S0, .at 5491⟩,
-       ⟨[(zeroD, true), (clearAt 3 .rsi, false)], wT.S1, .at 10649⟩,
-       ⟨[(zeroD, false), (clearAt 3 .rsi, false)], wT.S2, .at 5480⟩] ∧
+       ⟨[(zeroAt .rdx, true), (clearAt 3 .rsi, false)], wT.S1, .at 10649⟩,
+       ⟨[(zeroAt .rdx, false), (clearAt 3 .rsi, false)], wT.S2, .at 5480⟩] ∧
     Quiet wT.S0 (.r12 :: kept) ∧ wT.S0.reg .rax = some (.ptr 2 0) ∧
     Quiet wT.S2 (.rcx :: .rdi :: .r12 :: kept) ∧ wT.S2.reg .rax = some (.ptr 2 0) ∧
     wT.S2.reg .rdx = some (.load 2 32 8) := by
@@ -115,7 +109,7 @@ public theorem tag_leaves :
 
 /-- **The slots** (5480): an empty slot to the cache (5491); the key's slot, its exponent in R12,
 to the miss (6312) at or past `MAX_CELLS`, else to the join (6305) (one state); else the next
-slot (RDI `nextD`). -/
+slot (RDI `nextAt .rdi .rcx`). -/
 public theorem slot_leaves :
     run code jt cuts 5480 (sSlot .rdx .rdi) = some
       [⟨[(emptyAt 3, true)], wL.S0, .at 5491⟩,
@@ -123,10 +117,10 @@ public theorem slot_leaves :
        ⟨[(bigE, false), (keyAt 3 (.reg .rbx), true), (emptyAt 3, false)], wL.S1, .at 6305⟩,
        ⟨[(keyAt 3 (.reg .rbx), false), (emptyAt 3, false)], wL.S2, .at 5480⟩] ∧
     Quiet wL.S0 (.r12 :: kept) ∧ wL.S0.reg .rax = some (.ptr 2 0) ∧
-    Quiet wL.S1 kept ∧ wL.S1.reg .r12 = some (.load 3 8 4) ∧
+    Quiet wL.S1 kept ∧ wL.S1.reg .rax = some (.ptr 2 0) ∧ wL.S1.reg .r12 = some (.load 3 8 4) ∧
     Quiet wL.S2 (.rcx :: .rdx :: .r12 :: kept) ∧ wL.S2.reg .rax = some (.ptr 2 0) ∧
-    wL.S2.reg .rdi = some nextD := by
-  refine ⟨wL, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+    wL.S2.reg .rdi = some (nextAt .rdi .rcx) := by
+  refine ⟨wL, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **The cache** (5491): no items to `GPow::find` (5537), else its probe (5507) with RCX the
 key's hash, RDX the control bytes, RSI the mask, RDI `0`. -/
