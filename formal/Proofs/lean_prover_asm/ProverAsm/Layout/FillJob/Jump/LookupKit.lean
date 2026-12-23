@@ -356,7 +356,7 @@ theorem built_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
   exact built_agree hb fun p hp => leaf_off hJ hc hA hm hw fun hf => (frame_byte hpre hJ.s8 hf).2.2.1 hp
 
 /-- **`TABLES`' table `kk` at a cut**, built: its buffer as region 5's word `24 kk + 8` loads it, mapped, not
-wrapping, its words, apart from the frame region and `TABLES`, outer memory. -/
+wrapping, its words, apart from the frame region and `TABLES`, outer memory, off the start's stack. -/
 theorem tables_at (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 64} {st : MachineState} (hC : Common J g st.data)
     (hb : Built st.data.dmem) {kk : Nat} (hk : kk < 2) :
     ∃ buf : BitVec 64, (c.envAt k g st.data).load 5 (24 * kk + 8) 8 = buf ∧ Mapped st.data.dmem buf (8 * 2 ^ 16) ∧
@@ -364,15 +364,16 @@ theorem tables_at (hJ : Start J) {c : Cut2} (hc : RowCut c) {g : Nat → BitVec 
       (∀ i < 2 ^ 16, BytesAt st.data.dmem (off buf (8 * i))
         (LeanVM.Protocol.KeccakHash.wordBytes (LeanVM.Parameters.g ^ (2 ^ (16 * kk) * i)).lane)) ∧
       Apart buf (8 * 2 ^ 16) (Fragment.fragBase J.m0) (frameSize + 8) ∧
-      Apart buf (8 * 2 ^ 16) (addrOf gPowTablesLabel) 56 ∧ ∀ i < 8 * 2 ^ 16, J.Out (buf + BitVec.ofNat 64 i) := by
+      Apart buf (8 * 2 ^ 16) (addrOf gPowTablesLabel) 56 ∧ (∀ i < 8 * 2 ^ 16, J.Out (buf + BitVec.ofNat 64 i)) ∧
+      ∀ i < 8 * 2 ^ 16, ¬ scratch J.m0 J.S (buf + BitVec.ofNat 64 i) := by
   obtain ⟨d0, hpre⟩ := hJ.pre
   obtain ⟨σ, hrt⟩ := hC.1
-  obtain ⟨buf, hu, hmap, hnw, hby, haf, hat, hout⟩ := tables_buf hpre hJ.s8 hrt hb hk
+  obtain ⟨buf, hu, hmap, hnw, hby, haf, hat, hout, hns⟩ := tables_buf hpre hJ.s8 hrt hb hk
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
   have hr5 : (c.envAt k g st.data).regions[5]? = some (g 22, 56) := by
     show (c.regions g)[5]? = _
     rw [Cut.regions_get, hc.r5, Option.map_some]
-  refine ⟨buf, ?_, hmap, hnw, hby, haf, hat, hout⟩
+  refine ⟨buf, ?_, hmap, hnw, hby, haf, hat, hout, hns⟩
   rw [ProverAsm.Bus.X64.Coarsen.load_usize hr5 (by rw [h22]; exact hu), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **A word of `TABLES`' table `kk`** after a leaf writing only the frame: a new region of 8 bytes, mapped, not
@@ -478,26 +479,27 @@ theorem to_Z (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (lkCut i .Z).i))
-    (hok : edgeOk2 (mkσ [] A (lkCut i .Z) S) A (lkCut i .Z) 13 S dirtyAll = true) {R : List (Nat × Nat)}
-    (hR : svIs (mkσ [] A (lkCut i .Z) S) (ren R) = true) {X : List (Nat × Sym)}
-    (hX : svIs (mkσ [] A (lkCut i .Z) S) X = true) {ix : Sym} (h35 : (35, zKey ix) ∈ X)
-    (hal : alNew (mkσ [] A (lkCut i .Z) S) (lkCut i .Z) = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
+    (hok : edgeOk2 (mkσ edgeCap [] A (lkCut i .Z) S) A (lkCut i .Z) 13 S dirtyAll = true) {R : List (Nat × Nat)}
+    (hR : svIs (mkσ edgeCap [] A (lkCut i .Z) S) (ren R) = true) {X : List (Nat × Sym)}
+    (hX : svIs (mkσ edgeCap [] A (lkCut i .Z) S) X = true) {ix : Sym} (h35 : (35, zKey ix) ∈ X)
+    (hal : alNew (mkσ edgeCap [] A (lkCut i .Z) S) (lkCut i .Z) = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hb : Built st.data.dmem) (hix : ix.eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.idx j i))
     (hle : J.a.gpow.size ≤ J.idx j i) (h16 : J.idx j i < 2 ^ 16)
-    (hD : Done J j i (gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data)))
-    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data)))
-    (hPd : Pend J j (pendOf i .Z) (gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data))) :
-    At2 k J.m0 8 J.Out H0 (lkCut i .Z) (LkAt J i .Z) (gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data)) st' := by
+    (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data)))
+    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data)))
+    (hPd : Pend J j (pendOf i .Z) (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data))) :
+    At2 k J.m0 8 J.Out H0 (lkCut i .Z) (LkAt J i .Z) (gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data)) st' := by
   have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
-  have ek : ∀ x ∈ lkKeep, gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data) x = g x := fun x hx =>
+  have ek : ∀ x ∈ lkKeep, gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data) x = g x := fun x hx =>
     gOf_ren_at hR (of_decide_eq_true (List.all_eq_true.mp hkR x hx))
   have hkp := keepOk_ren hR hkR
   have hC := hRI.1.1
   have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
-  obtain ⟨buf, hl, hmap, hnw, hby, haf, hat, hout⟩ := tables_at hJ hcA.toRowCut (k := k) hC hb (kk := 0) (by decide)
-  have e35 : gOf (mkσ [] A (lkCut i .Z) S) (A.envAt k g st.data) 35 = buf + BitVec.ofNat 64 (8 * J.idx j i) :=
+  obtain ⟨buf, hl, hmap, hnw, hby, haf, hat, hout, hns⟩ :=
+    tables_at hJ hcA.toRowCut (k := k) hC hb (kk := 0) (by decide)
+  have e35 : gOf (mkσ edgeCap [] A (lkCut i .Z) S) (A.envAt k g st.data) 35 = buf + BitVec.ofNat 64 (8 * J.idx j i) :=
     (gOf_svIs hX h35).trans (eval_key hl hix)
   obtain ⟨hmp, hnw', ha0, ha5, hout', hbytes⟩ := tword_leaf hJ hcA.toRowCut hA hm hwf hmap hnw hby haf hat hout h16
   refine row_next hcA.toRowCut hcB.toRowCut hA hm hpc hok hkp ?_ (aliases_lk hcA hcB.toLoopCut hA hal
@@ -514,29 +516,31 @@ theorem to_Z (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : ZCut (
     rw [e35, ek 17 (by decide), ek 22 (by decide), h17, h22]
     exact ⟨hcB.ro13, hmp, hnw', ha0, ha5, fun h => absurd hcB.born13 h, fun _ i hi => .inl (hout' i hi)⟩
   · refine ⟨j, rowIn_leaf hJ hcA.toRowCut hA hm hwb hkp (rowG_ren hR hkR) hRI, hD, hCl, hPd, fun u hu => ?_,
-      built_leaf hJ hcA.toRowCut hA hm hwf hb⟩
-    rw [e35, hbytes u hu, gw_pow hle]
-    simp only [Nat.mul_zero, Nat.pow_zero, Nat.one_mul]
+      built_leaf hJ hcA.toRowCut hA hm hwf hb, fun u hu => ?_⟩
+    · rw [e35, hbytes u hu, gw_pow hle]
+      simp only [Nat.mul_zero, Nat.pow_zero, Nat.one_mul]
+    · rw [e35, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hns _ (by omega)
 
 /-- **A leaf at a lookup's two tables' load cut** (`TABLES` built, the index `ix` past `gpow`). -/
 theorem to_T (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : TCut (lkCut i .T))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (lkCut i .T).i))
-    (hok : edgeOk2 (mkσ [] A (lkCut i .T) S) A (lkCut i .T) 13 S dirtyAll = true) {R : List (Nat × Nat)}
-    (hR : svIs (mkσ [] A (lkCut i .T) S) (ren R) = true) {X : List (Nat × Sym)}
-    (hX : svIs (mkσ [] A (lkCut i .T) S) X = true) {ix hi : Sym} (h35 : (35, zKey (lo16 ix)) ∈ X)
+    (hok : edgeOk2 (mkσ edgeCap [] A (lkCut i .T) S) A (lkCut i .T) 13 S dirtyAll = true) {R : List (Nat × Nat)}
+    (hR : svIs (mkσ edgeCap [] A (lkCut i .T) S) (ren R) = true) {X : List (Nat × Sym)}
+    (hX : svIs (mkσ edgeCap [] A (lkCut i .T) S) X = true) {ix hi : Sym} (h35 : (35, zKey (lo16 ix)) ∈ X)
     (h36 : (36, tKey hi) ∈ X)
-    (hal : alNew (mkσ [] A (lkCut i .T) S) (lkCut i .T) = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
+    (hal : alNew (mkσ edgeCap [] A (lkCut i .T) S) (lkCut i .T) = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hb : Built st.data.dmem) (hix : ix.eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.idx j i))
     (hhi : hi.eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.idx j i / 2 ^ 16)) (hle : J.a.gpow.size ≤ J.idx j i)
-    (hD : Done J j i (gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data)))
-    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data)))
-    (hPd : Pend J j (pendOf i .T) (gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data))) :
-    At2 k J.m0 8 J.Out H0 (lkCut i .T) (LkAt J i .T) (gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data)) st' := by
+    (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data)))
+    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data)))
+    (hPd : Pend J j (pendOf i .T) (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data))) :
+    At2 k J.m0 8 J.Out H0 (lkCut i .T) (LkAt J i .T) (gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data)) st' := by
   have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
-  have ek : ∀ x ∈ lkKeep, gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data) x = g x := fun x hx =>
+  have ek : ∀ x ∈ lkKeep, gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) x = g x := fun x hx =>
     gOf_ren_at hR (of_decide_eq_true (List.all_eq_true.mp hkR x hx))
   have hkp := keepOk_ren hR hkR
   have hC := hRI.1.1
@@ -545,13 +549,13 @@ theorem to_T (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : TCut (
   have h32 := idx_lt hRI i
   have hlo : J.idx j i % 2 ^ 16 < 2 ^ 16 := Nat.mod_lt _ (by decide)
   have hhi' : J.idx j i / 2 ^ 16 < 2 ^ 16 := by omega
-  obtain ⟨b0, hl0, hmap0, hnw0, hby0, haf0, hat0, hout0⟩ :=
+  obtain ⟨b0, hl0, hmap0, hnw0, hby0, haf0, hat0, hout0, hns0⟩ :=
     tables_at hJ hcA.toRowCut (k := k) hC hb (kk := 0) (by decide)
-  obtain ⟨b1, hl1, hmap1, hnw1, hby1, haf1, hat1, hout1⟩ :=
+  obtain ⟨b1, hl1, hmap1, hnw1, hby1, haf1, hat1, hout1, hns1⟩ :=
     tables_at hJ hcA.toRowCut (k := k) hC hb (kk := 1) (by decide)
-  have e35 : gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data) 35 = b0 + BitVec.ofNat 64 (8 * (J.idx j i % 2 ^ 16)) :=
+  have e35 : gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) 35 = b0 + BitVec.ofNat 64 (8 * (J.idx j i % 2 ^ 16)) :=
     (gOf_svIs hX h35).trans (eval_key hl0 (eval_lo16 hix))
-  have e36 : gOf (mkσ [] A (lkCut i .T) S) (A.envAt k g st.data) 36 = b1 + BitVec.ofNat 64 (8 * (J.idx j i / 2 ^ 16)) :=
+  have e36 : gOf (mkσ edgeCap [] A (lkCut i .T) S) (A.envAt k g st.data) 36 = b1 + BitVec.ofNat 64 (8 * (J.idx j i / 2 ^ 16)) :=
     (gOf_svIs hX h36).trans
       (eval_key hl1 hhi)
   obtain ⟨hmp0, hnw0', ha00, ha50, hout0', hbytes0⟩ :=
@@ -576,36 +580,40 @@ theorem to_T (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : TCut (
       rw [e36, ek 17 (by decide), ek 22 (by decide), h17, h22]
       exact ⟨hcB.ro14, hmp1, hnw1', ha01, ha51, fun h => absurd hcB.born14 h, fun _ i hi => .inl (hout1' i hi)⟩
   · refine ⟨j, rowIn_leaf hJ hcA.toRowCut hA hm hwb hkp (rowG_ren hR hkR) hRI, hD, hCl, hPd, _, _,
-      fun u hu => by rw [e35, hbytes0 u hu], fun u hu => by rw [e36, hbytes1 u hu], ?_⟩
-    rw [gw_pow hle, kWord_gPow_split (J.idx j i)]
-    simp only [Nat.mul_zero, Nat.pow_zero, Nat.one_mul, Nat.mul_one]
+      fun u hu => by rw [e35, hbytes0 u hu], fun u hu => by rw [e36, hbytes1 u hu], ?_, fun u hu => ⟨?_, ?_⟩⟩
+    · rw [gw_pow hle, kWord_gPow_split (J.idx j i)]
+      simp only [Nat.mul_zero, Nat.pow_zero, Nat.one_mul, Nat.mul_one]
+    · rw [e35, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hns0 _ (by omega)
+    · rw [e36, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hns1 _ (by omega)
 
 /-- **A leaf at a lookup's `gpow` load cut** (the index `ix` below `gpow`'s length, `gpow`'s buffer `gb`). -/
 theorem to_G (hJ : Start J) {A : Cut2} (hcA : LoopCut A) {i : Nat} (hcB : GCut (lkCut i .G))
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (lkCut i .G).i))
-    (hok : edgeOk2 (mkσ [] A (lkCut i .G) S) A (lkCut i .G) 13 S dirtyAll = true) {R : List (Nat × Nat)}
-    (hR : svIs (mkσ [] A (lkCut i .G) S) (ren R) = true) {X : List (Nat × Sym)}
-    (hX : svIs (mkσ [] A (lkCut i .G) S) X = true) {ix : Sym} (h35 : (35, gKey ix) ∈ X)
-    (hal : alNew (mkσ [] A (lkCut i .G) S) (lkCut i .G) = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
+    (hok : edgeOk2 (mkσ edgeCap [] A (lkCut i .G) S) A (lkCut i .G) 13 S dirtyAll = true) {R : List (Nat × Nat)}
+    (hR : svIs (mkσ edgeCap [] A (lkCut i .G) S) (ren R) = true) {X : List (Nat × Sym)}
+    (hX : svIs (mkσ edgeCap [] A (lkCut i .G) S) X = true) {ix : Sym} (h35 : (35, gKey ix) ∈ X)
+    (hal : alNew (mkσ edgeCap [] A (lkCut i .G) S) (lkCut i .G) = true) (hwb : writesWithin S [(0, 8, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hix : ix.eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.idx j i)) (hlt : J.idx j i < J.a.gpow.size)
     {gb : BitVec 64} (hgb : (A.envAt k g st.data).load 7 40 8 = gb) (hks : KsAt J.m0.dmem gb J.a.gpow.toList)
     (hksR : ∀ u < 8 * J.a.gpow.size, J.a.reads (gb + BitVec.ofNat 64 u))
-    (hD : Done J j i (gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data)))
-    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data)))
-    (hPd : Pend J j (pendOf i .G) (gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data)))
-    (h100 : i ≠ 4 ∧ i < 8 → gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data) 100 = BitVec.ofNat 64 J.a.gpow.size) :
-    At2 k J.m0 8 J.Out H0 (lkCut i .G) (LkAt J i .G) (gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data)) st' := by
+    (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)))
+    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)))
+    (hPd : Pend J j (pendOf i .G) (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)))
+    (h100 : i ≠ 4 ∧ i < 8 → gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data) 100 = BitVec.ofNat 64 J.a.gpow.size) :
+    At2 k J.m0 8 J.Out H0 (lkCut i .G) (LkAt J i .G) (gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data)) st' := by
   have hwf := writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
-  have ek : ∀ x ∈ lkKeep, gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data) x = g x := fun x hx =>
+  have ek : ∀ x ∈ lkKeep, gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data) x = g x := fun x hx =>
     gOf_ren_at hR (of_decide_eq_true (List.all_eq_true.mp hkR x hx))
   have hkp := keepOk_ren hR hkR
   have hC := hRI.1.1
   have h17 : g 17 = Fragment.fragBase J.m0 := Fragment.base17 hA
   have h22 : g 22 = addrOf gPowTablesLabel := hC.2.2 22 (by decide)
-  have e35 : gOf (mkσ [] A (lkCut i .G) S) (A.envAt k g st.data) 35 = gb + BitVec.ofNat 64 (8 * J.idx j i) :=
+  have e35 : gOf (mkσ edgeCap [] A (lkCut i .G) S) (A.envAt k g st.data) 35 = gb + BitVec.ofNat 64 (8 * J.idx j i) :=
     (gOf_svIs hX h35).trans (eval_key hgb hix)
   have hsz : 8 * J.a.gpow.toList.length = 8 * J.a.gpow.size := by simp
   have hgnw : NoWrap gb (8 * J.a.gpow.size) := by have := hks.1; rwa [hsz] at this
@@ -684,19 +692,19 @@ theorem to_I {Sc : Nat} (hgi : GPowInitSpec J.rt Sc) (hSc : Sc + 8 ≤ J.S) (hJ 
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k J.m0 8 J.Out H0 A P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call gPowInitializeLabel (lkCut i .I).i))
-    (hok : callOk2 (mkσ [] A (lkCut i .I) S) [] [] A (lkCut i .I) 13 S dirtyAll [(5, 0, 56)] [] = true)
-    {R : List (Nat × Nat)} (hR : svIs (mkσ [] A (lkCut i .I) S) (ren R) = true)
+    (hok : callOk2 (mkσ edgeCap [] A (lkCut i .I) S) [] [] A (lkCut i .I) 13 S dirtyAll [(5, 0, 56)] [] = true)
+    {R : List (Nat × Nat)} (hR : svIs (mkσ edgeCap [] A (lkCut i .I) S) (ren R) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hwb : writesWithin S [(0, 0, bufOff + 8)] = true)
     (hkR : lkKeep.all (fun x => (x, x) ∈ R) = true) {j : Nat} (hRI : RowIn J j g st.data)
     (hun : Unbuilt st1.data.dmem) (hle : J.a.gpow.size ≤ J.idx j i)
-    (hD : Done J j i (gOf (mkσ [] A (lkCut i .I) S) (A.envAt k g st.data)))
-    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ [] A (lkCut i .I) S) (A.envAt k g st.data)))
-    (hPd : Pend J j (pendOf i .I) (gOf (mkσ [] A (lkCut i .I) S) (A.envAt k g st.data))) :
+    (hD : Done J j i (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data)))
+    (hCl : Cells J j (if i < 5 then 1 else 3) (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data)))
+    (hPd : Pend J j (pendOf i .I) (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data))) :
     Eventually (step1 Host.exe) (fun st2 =>
-      At2 k J.m0 8 J.Out H0 (lkCut i .I) (LkAt J i .I) (gOf (mkσ [] A (lkCut i .I) S) (A.envAt k g st.data)) st2 ∨
+      At2 k J.m0 8 J.Out H0 (lkCut i .I) (LkAt J i .I) (gOf (mkσ edgeCap [] A (lkCut i .I) S) (A.envAt k g st.data)) st2 ∨
         AtStop st2) st1 := by
   obtain ⟨d0, hpre⟩ := hJ.pre
-  set σ := mkσ [] A (lkCut i .I) S with hσ
+  set σ := mkσ edgeCap [] A (lkCut i .I) S with hσ
   set E := A.envAt k g st.data with hE
   have hwf : writesWithin S [(0, 0, frameSize + 8)] = true :=
     writesWithin_widen hwb le_rfl (show bufOff + 8 ≤ frameSize + 8 by decide)
