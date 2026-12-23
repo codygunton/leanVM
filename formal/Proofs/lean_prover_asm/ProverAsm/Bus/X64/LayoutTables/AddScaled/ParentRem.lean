@@ -41,12 +41,12 @@ theorem rem_arith : ∀ a < 16, ∀ b < 4, ∀ c < 4,
       (BitVec.ofNat 64 b))) = BitVec.ofNat 64 (a + b) := by
   decide +kernel
 
-/-- **A child's link words a leaf wrote**: the parent (100) at 0, the index `J` at 536. -/
+/-- **A child's link words a leaf wrote**: the parent (the ghost `v`) at 0, the index `J` at 536. -/
 theorem relink_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
     {cA : BitVec 64} (hb : env.regions[r]? = some (cA, 544)) {x : Sym} {J : Nat} (hJ : J < 2 ^ 16)
-    (hx : x.eval env = BitVec.ofNat 64 J) (w0 : ∀ t < 8, findWrite r (0 + t) Sy.mem = some (.var 100, t))
+    (hx : x.eval env = BitVec.ofNat 64 J) {v : Nat} (w0 : ∀ t < 8, findWrite r (0 + t) Sy.mem = some (.var v, t))
     (w536 : ∀ t < 2, findWrite r (536 + t) Sy.mem = some (x, t)) :
-    UsizeAt m.dmem cA (env.vars 100).toNat ∧ WordAt m.dmem (off cA 536) 2 J := by
+    UsizeAt m.dmem cA (env.vars v).toNat ∧ WordAt m.dmem (off cA 536) 2 J := by
   refine ⟨?_, word16_wrote_sym hm hb (by omega) hJ hx w536⟩
   have := usize_wrote hm hb (o := 0) (by omega) w0
   rw [off, BitVec.add_zero] at this

@@ -157,10 +157,11 @@ theorem new_relink (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     {d' : MachineData} (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ q, R q → scratchRet m0 S q ∨ InW cA [(0, 8), (536, 2)] q)
     (hp : UsizeAt d'.dmem cA (g' 130).toNat) (hj : WordAt d'.dmem (off cA 536) 2 J) {g'' : Nat → BitVec 64}
-    (hg : ∀ j, NewG j → g'' j = g' j) (hE : ∀ p i l, E p i l g' → E' p i l g'') :
+    (hg : ∀ j, NewG j → g'' j = g' j) (hE : ∀ p i cx l kup r, CNew J E p i cx l kup r g' d.dmem → E' p i l g'') :
     PSp rt S σ0 m0 f g tf tg false (CNew (J + 1) E') g'' d' := by
-  obtain ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk1, hdf1, hs1, hL, hLk,
-    ⟨hm, e137, e134, e140⟩, ⟨hm', hv⟩, g141, hEp⟩ := hP
+  obtain ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk1, hdf1, hs1, hCC⟩ := hP
+  have hE' := hE _ i cx l kup r hCC
+  obtain ⟨hL, hLk, ⟨hm, e137, e134, e140⟩, ⟨hm', hv⟩, g141, hRl, hEp⟩ := hCC
   obtain ⟨hJl, hcA⟩ := hC _ i l hEp
   have hso : BlocksOk (Node.mk a ks (es.set i l)).blocks := setEdge_ok hpre hU
   have hbo := hR0_ok hpre hU hlen
@@ -213,7 +214,8 @@ theorem new_relink (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
       ⟨hm', by
         rw [hg 143 (by unfold NewG SpG UpG; omega), hg 144 (by unfold NewG SpG UpG; omega),
           hg 145 (by unfold NewG SpG UpG; omega)]
-        exact hv⟩, by rw [hg 141 (by unfold NewG SpG UpG; omega)]; exact g141, hE _ i l hEp⟩
+        exact hv⟩, by rw [hg 141 (by unfold NewG SpG UpG; omega)]; exact g141,
+      by rw [hg 130 (.inl (.inr (.inr (.inl rfl))))]; exact hRl, hE'⟩
   rcases hq with h | h
   · exact h
   · rcases hR q h with h' | h'

@@ -311,15 +311,18 @@ def un0 : Cut2 :=
   mkA 591 [memRo 149 32, memRo 167 2, memRo 168 2] ([(.r9, .var 147), (.rax, .var 148)] ++ unR) unW 0
     ((at8 (.var 130) (.var 146), 6, -544) :: lensAl 7)
 
-/-- After edge `j`'s load (`j < 3`): the child (166, region 9). -/
+/-- ESI the child's index, set once the first child is relinked. -/
+def siR : Reg64 × Sym := (.rsi, .un .trunc .W32 (.var 146))
+
+/-- After edge `j`'s load (`j < 3`): the child (166, region 9); from `j = 1` ESI the index. -/
 def un (j : Nat) : Cut2 :=
   mkA ([593, 597, 601][j]!) [memRo 149 32, memRo 167 2, memRo 168 2, mem 166 544]
-    ([(.rdx, .ptr 9 0), (.r9, .var 147), (.rax, .var 148)] ++ unR) unW 0
+    ([(.rdx, .ptr 9 0), (.r9, .var 147), (.rax, .var 148)] ++ (if j = 0 then [] else [siR]) ++ unR) unW 0
     ((at8 (.var 130) (.var 146), 6, -544) :: lensAl 7)
 
 /-- After the last edge's load: the child (166, region 8). -/
 def un4 : Cut2 :=
-  mkA 605 [memRo 167 2, memRo 168 2, mem 166 544] ([(.rdx, .ptr 8 0), (.r9, .var 147), (.rax, .var 148)] ++ unR)
+  mkA 605 [memRo 167 2, memRo 168 2, mem 166 544] ([(.rdx, .ptr 8 0), (.r9, .var 147), (.rax, .var 148), siR] ++ unR)
     unW 654 (lensAl 6)
 
 /-- The remainder's head: the edge (149, region 6); R9 the new node, RAX the steps left (148). -/

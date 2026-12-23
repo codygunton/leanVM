@@ -136,15 +136,18 @@ theorem psp_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
     (hs : SameOutside d1.dmem d.dmem (fun q => scratchRet m0 S q ∨ InRange b 640 q ∨
       InRegions (p.setEdge i l).blocks q ∨ (half = true ∧ InRegions r.blocks q))) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧ (p.addr, 640) ∈ bl ∧ (b, 640) ∈ bl ∧
-      Apart p.addr 640 b 640 ∧ NoWrap p.addr 640 ∧ NoWrap b 640 := by
+      Apart p.addr 640 b 640 ∧ NoWrap p.addr 640 ∧ NoWrap b 640 ∧ (∀ x ∈ (insP p i l kup r).blocks, x ∈ bl) ∧
+      Clone.BlocksOk ((insP p i l kup r).blocks ++ [(b, 640)]) := by
   obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, hbl⟩ := split_pb hpre hU
+  obtain ⟨_, _, -, -, hbo, -, -⟩ := up_insP_ws hpre hU
   obtain ⟨hie, hel, -⟩ := up_head hU
   have hP := insP_parts hel hie l kup r
   have hin : ∀ q, InRegions (p.setEdge i l).blocks q ∨ InRegions r.blocks q → InRegions bl q := by
     rintro q (⟨x, hx, hr⟩ | ⟨x, hx, hr⟩)
     · exact ⟨x, hbl x (hP.mem_iff.mpr (List.mem_append_left _ hx)), hr⟩
     · exact ⟨x, hbl x (hP.mem_iff.mpr (List.mem_append_right _ (List.mem_append_right _ hx))), hr⟩
-  refine ⟨σ, bl, worldM_frame hpre hS hk0 hWM hk hdf hs fun q hq => ?_, hk0.trans hk, hpb, hbb, hap, hnwp, hnwb⟩
+  refine ⟨σ, bl, worldM_frame hpre hS hk0 hWM hk hdf hs fun q hq => ?_, hk0.trans hk, hpb, hbb, hap, hnwp, hnwb, hbl,
+    hbo⟩
   rcases hq with h | h | h | ⟨-, h⟩
   · exact .inr (.inl h)
   · exact .inl ⟨_, hbb, h⟩
@@ -224,7 +227,7 @@ theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
   have hc : Std0 us3 = true := by decide +kernel
   obtain ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk, hdf, hs, hn, hu0,
     hw538, g135, g136, hmk, g137, g134⟩ := hA.p
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb⟩ := psp_world hpre hS hU hk hdf hs
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, -, -⟩ := psp_world hpre hS hU hk hdf hs
   set mid := midOld i with hmid
   have hmb := midOld_bounds i
   have g133 : (g' 133).toNat = mid := hSI.1
@@ -328,7 +331,7 @@ theorem us4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
   have hc : Std0 us4 = true := by decide +kernel
   obtain ⟨h130, p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk, hdf, hs, hn, hu0, hw538, hcp8,
     -, g138, g139, hmk⟩ := hA.p
-  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb⟩ := psp_world hpre hS hU hk hdf hs
+  obtain ⟨σ, bl, hWM, hk0, hpb, hbb, hap, hnwp, hnwb, -, -⟩ := psp_world hpre hS hU hk hdf hs
   set mid := midOld i with hmid
   have hmb := midOld_bounds i
   set env := us4.envAt k g' st.data with henv
