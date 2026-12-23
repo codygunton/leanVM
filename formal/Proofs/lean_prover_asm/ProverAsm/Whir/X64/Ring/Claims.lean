@@ -11,9 +11,9 @@ public meta import ProverAsm.Whir.X64.Ring.Walks
 /-!
 # The ring switch's claims phase, step by step
 
-The fragment runs from `m0` (`RingPre`, `Ring.Start`) with the outer memory `OutR`: what code that dispatches
-may write from `m0` but the start's regions (`ringRegions`) and the claim's slices and point (`ringOut`), which
-the `memcpy`s read. At `c0` the state is the start (`P0`); the walk
+The fragment runs from `m0` (`RingPre`, `Ring.Start`) with the outer memory `OutR`: the runtime's memory and the
+stack below the frame at `m0`, but the start's regions (`ringRegions`) and the claim's slices and point (`ringOut`),
+which the `memcpy`s read. At `c0` the state is the start (`P0`); the walk
 `w0` reaches `malloc`'s call for the states' buffer, and `malloc` returns at `cM` with `PM` (`c0_call`): the
 runtime along the fragment, the block in RAX (ghost 26) null or handed out along the fragment, and the regions'
 ghosts the start's (`BaseR`). From `cM` a null block ends at `handle_error`, a block is region 5 of `cN`
@@ -44,10 +44,9 @@ point of `n` coordinates, and the read-only data (`ringRodata`: the tables and `
 def ringOut (b : RingBufs) (n : Nat) (m0 : MachineData) : List (BitVec 64 × Nat) :=
   ringRegions m0 ++ [(b.slices, 1536), (b.point, 24 * n)] ++ ringRodata
 
-/-- The fragment's outer memory: what code that dispatches may write from `m0`, but `ringOut`. -/
-abbrev OutR (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (b : RingBufs) (n : Nat)
-    (m0 : MachineData) : BitVec 64 → Prop :=
-  OutF S σ0 pool wp T sc m0 (ringOut b n m0)
+/-- The fragment's outer memory: the runtime's memory and the stack below the frame at `m0`, but `ringOut`. -/
+abbrev OutR (S : Nat) (σ0 : RtState) (b : RingBufs) (n : Nat) (m0 : MachineData) : BitVec 64 → Prop :=
+  OutO S σ0 m0 (ringOut b n m0)
 
 theorem inRegions_out {m0 : MachineData} {b : RingBufs} {n : Nat} {p : BitVec 64}
     (h : InRegions (ringRegions m0) p) : InRegions (ringOut b n m0) p :=
@@ -270,7 +269,7 @@ theorem arg_walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
     (hb : BytesAt m0.dmem a (xs.flatMap E.toBytes))
     (hO : ∀ i < 24 * xs.length, InRegions (ringOut b point.length m0) (a + BitVec.ofNat 64 i))
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) A P g st)
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) A P g st)
     (hdirty : DirtyFrag 18008 A = true) {S' : SState} {d : MachineData} (hm : Match (A.envAt k g st.data) S' d)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 18008 + 8)) = true)
     (hw : writesWithin S' lim = true) : BytesAt d.dmem a (xs.flatMap E.toBytes) := fun i hi => by
@@ -331,8 +330,8 @@ theorem slot_call {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp
 theorem c0_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cM
       (PM rt σ0 T sc m0) g' st2) st := by
   obtain ⟨d, pc⟩ := st
@@ -368,7 +367,7 @@ theorem c0_call (hp : Placed code k)
     fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
-  refine ⟨call_eff hoff hstk hSr hA hm hrsp (fun _ h => .inl h)
+  refine ⟨call_effOf (outO_own hoff) (outO_below hoff) hstk hSr hA hm hrsp (fun _ h => .inl h)
       (fun r a n hr i hi => callee_off hoff hstk hSr (fun _ h => .inl h) hrsp (hreg r a n hr i hi))
       (fun _ h => h.elim) hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cM] at hq,
@@ -400,8 +399,8 @@ theorem c0_call (hp : Placed code k)
 theorem cM_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cM (PM rt σ0 T sc m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cM (PM rt σ0 T sc m0) g st) :
+    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cN
       (PB rt σ0 T sc m0 fun _ => []) g' st') ∨ AtStop st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
@@ -446,7 +445,7 @@ theorem cM_step (hp : Placed code k)
       rw [Option.isNone_iff_eq_none.mp hw] at this
       cases this
   · rcases hfresh.2.2.2.2 i hi with hw | hw
-    · exact .inl (outF_own hoff hw)
+    · exact .inl (outO_own hoff hw)
     · exact .inr (Option.isNone_iff_eq_none.mp hw)
 
 
@@ -599,9 +598,9 @@ theorem cN_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cN
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cN
       (PB rt σ0 T sc m0 fun _ => []) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cT
       (PB rt σ0 T sc m0 fun _ => []) g' st2) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -, -, htm, htnw⟩ := h
@@ -631,7 +630,7 @@ theorem cN_call (hp : Placed code k)
   have hkl : KeepsLive σ1 σ2 := fun b hb => hlive ▸ hb
   have hng : NoGift σ1 σ2 st1.data := fun a ha =>
     (hpost.2.2.2.2.1 a ha).elim .inl fun h => h.elim .inr False.elim
-  refine ⟨call_eff hoff hstk hSr hA hm hrsp hrt1.2.2.2.1 (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh hrsp)
+  refine ⟨call_effOf (outO_own hoff) (outO_below hoff) hstk hSr hA hm hrsp hrt1.2.2.2.1 (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh hrsp)
       (fun _ h => h.elim) hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cT] at hq,
     fun q hq => by simp [cT] at hq,
@@ -645,9 +644,9 @@ theorem cT_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cT
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cT
       (PB rt σ0 T sc m0 fun _ => []) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cS (PS rt σ0 T sc m0 sHat fun _ => []) g' st') ∨ AtStop st') st := by
   have hcl := claimOf_eq h
   have hS8 : 8 ≤ S := by omega
@@ -749,7 +748,7 @@ theorem cT_call (hp : Placed code k)
     ⟨hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt1.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) (hdst a ha),
       fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hdst a ha)⟩
-  refine ⟨upTo_eff hoff hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
+  refine ⟨upTo_effOf (outO_below hoff) hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
       hrsp r a n hr i hi).2⟩) (W := InRange (off (rspOf m0) 10280) 1536) (fun a ha => ?_) (fun _ h => h.elim)
       (hsoS.mono fun a h => h.elim .inl fun h => .inr (.inr h)) hk2 hsvd.1,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cS] at hq,
@@ -774,12 +773,12 @@ theorem cS_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cS
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cS
       (PS rt σ0 T sc m0 sHat fun _ => []) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cP
+      (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
         (PP rt σ0 T sc m0 sHat point.length) g' st') ∨
-      ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cJ
+      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
         (PJ rt σ0 T sc m0 sHat point) g' st') st := by
   obtain ⟨hg22, hg23, h24n⟩ := point_ghosts h hA.p.1.2.1
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
@@ -845,7 +844,7 @@ theorem cS_call (hp : Placed code k)
   have hng : NoGift σ1 σ2 st1.data := fun a ha =>
     (hpost.2.2.2.2.1 a ha).elim .inl fun h => h.elim .inr False.elim
   have hrt2 := hrt1.post hk1 hpost hng hkl
-  refine ⟨call_eff hoff hstk hSr hA hm hrsp hrt1.2.2.2.1 (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh hrsp)
+  refine ⟨call_effOf (outO_own hoff) (outO_below hoff) hstk hSr hA hm hrsp hrt1.2.2.2.1 (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh hrsp)
       (fun _ h => h.elim) hpost,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cP, cS] at hq,
     fun q hq => by simp [cP, cS] at hq, fun a ha => ?_,
@@ -896,9 +895,9 @@ theorem cP_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cP
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
       (PP rt σ0 T sc m0 sHat point.length) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cQ (PJ rt σ0 T sc m0 sHat point) g' st') ∨ AtStop st') st := by
   have hS8 : 8 ≤ S := by omega
   have harg := arg_walk (k := k) h hS8 (a := b.point) (xs := point) (by simp [RingLoc.args])
@@ -979,11 +978,11 @@ theorem cP_call (hp : Placed code k)
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hfc.2.2.2.1 ha
       exact hrt1.2.1.1 _ hfc.1 i hi ho,
     fun l hl j hj he => hrt1.2.2.1.2.1 _ hfc.1 l hl j hj (he ▸ ha)⟩
-  refine ⟨upTo_eff hoff hstk hSr hrsp (fun r a n hr i hi => ⟨copy_region hoff hA rfl hbase hfc hapc hr hi, (rsB_off hRt hSr hoff hA rfl
+  refine ⟨upTo_effOf (outO_below hoff) hstk hSr hrsp (fun r a n hr i hi => ⟨copy_region hoff hA rfl hbase hfc hapc hr hi, (rsB_off hRt hSr hoff hA rfl
       hbase hrt1 hfresh hrsp r a n hr i hi).2⟩) (W := fun _ => False) (fun _ h => h.elim)
       (fun a ha => by
         obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hfc.2.2.2.1 ha
-        exact (hfc.2.2.2.2 i hi).imp_left (outF_own hoff))
+        exact (hfc.2.2.2.2 i hi).imp_left (outO_own hoff))
       (hsoS.mono fun a h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr h)) hk2 hsvd.1,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cQ, cS] at hq,
     fun q hq => by simp [cQ, cS] at hq, fun a ha => ?_,
@@ -1002,9 +1001,9 @@ theorem cP_call (hp : Placed code k)
 theorem cQ_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cQ
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cQ
       (PJ rt σ0 T sc m0 sHat point) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cJ (PJ rt σ0 T sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -1028,9 +1027,9 @@ theorem cJ_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cJ
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
       (PJ rt σ0 T sc m0 sHat point) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cK (PK rt σ0 T sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -1101,7 +1100,7 @@ theorem cJ_call (hp : Placed code k)
     ⟨hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt1.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) (hdst a ha),
       fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hdst a ha)⟩
-  refine ⟨upTo_eff hoff hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
+  refine ⟨upTo_effOf (outO_below hoff) hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
       hrsp r a n hr i hi).2⟩) (W := InRange (off (rspOf m0) 5248) 1536) (fun a ha => ?_) (fun _ h => h.elim)
       (hsoS.mono fun a h => h.elim .inl fun h => .inr (.inr h)) hk2 hsvd.1,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cK, cQ, cS] at hq,
@@ -1130,9 +1129,9 @@ theorem cK_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cK
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cK
       (PK rt σ0 T sc m0 sHat point) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cB (PC rt σ0 T sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -1239,7 +1238,7 @@ theorem cK_call (hp : Placed code k)
     fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
   have hrt2 : RtF rt σ0 T sc m0 σ1 st2.data :=
     hrt1.upTo hPc hk2 hsoS fun a ha => ⟨(hS5 a (hdst a ha)).1, (hS5 a (hdst a ha)).2.1⟩
-  refine ⟨upTo_eff hoff hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
+  refine ⟨upTo_effOf (outO_below hoff) hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
       hrsp r a n hr i hi).2⟩) (W := InRange (g 26 + BitVec.ofNat 64 24) 1536) (fun a ha => ?_)
       (fun _ h => h.elim) (hsoS.mono fun a h => h.elim .inl fun h => .inr (.inr h)) hk2 hsvd.1,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cB, cQ, cS] at hq,
@@ -1299,9 +1298,9 @@ theorem alignS_ok {env : Env} (h16 : (rspOf m0).toNat % 16 = 0) (hR8 : 8 ≤ (rs
 theorem cB_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cB
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cB
       (PC rt σ0 T sc m0 sHat point) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cE (PC rt σ0 T sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF

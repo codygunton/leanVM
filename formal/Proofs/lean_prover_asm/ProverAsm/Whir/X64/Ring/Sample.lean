@@ -345,9 +345,9 @@ theorem dC_call (hp : Placed code k)
     (hw : run code jtS cutsS (dC j).i (dC j).S =
       some [⟨cs, S', .call Statement.TranscriptTier.duplexSym (rIdx j)⟩])
     (hok : dOk j S' = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC j)
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC j)
       (PD rt σ0 T sc m0 sHat point sponge j) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) (rC j) (PR rt σ0 T sc m0 sHat point sponge j) g' st') st := by
   have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
   have hpsA := ps_apart h hS8
@@ -475,7 +475,7 @@ theorem dC_call (hp : Placed code k)
   have hfs2' : FsAt st2.data.dmem (openRingLoc.ps m0) (sampledN sponge (j + 1)).2 := by
     rw [sampledN_duplex hgr]
     exact hfs2
-  refine ⟨⟨hso2'.mono fun a ha => ?_, fun a ha => .inl (outF_below hoff (callee_scratch hstk hDS hrsp ha).1),
+  refine ⟨⟨hso2'.mono fun a ha => ?_, fun a ha => .inl (outO_below hoff (callee_scratch hstk hDS hrsp ha).1),
       fun r a n hr i hi hsc => (rsB_off hRt hDS hoff hA rfl hbase hrt1 hfresh hrsp r a n hr i hi).2 hsc,
       hsv2.2, hsv2.1⟩,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _), fun q hq => by simp [rC, dC] at hq,
@@ -560,9 +560,9 @@ theorem rC_step (hp : Placed code k)
     (hw : run code jtS cutsS (rC j).i (rC j).S =
       some [⟨cs0, S0, .at (dIdx (j + 1))⟩, ⟨[(.not (.cmp .eq .W64 (.var (90 + j)) (.lit 1)), false)], S1, .at i1⟩])
     (hok : rOk j S0 = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (rC j)
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC j)
       (PR rt σ0 T sc m0 sHat point sponge j) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) (dC (j + 1)) (PD rt σ0 T sc m0 sHat point sponge (j + 1)) g' st') st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
@@ -633,7 +633,7 @@ theorem rC_step (hp : Placed code k)
 neither. -/
 theorem entry_mem (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS8 : 8 ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cE P g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE P g st) :
     FsAt st.data.dmem (openRingLoc.ps m0) sponge ∧ RcAt st.data.dmem := by
   have hps_nf := ps_not_frag h hS8
   have hpsA := ps_apart h hS8
@@ -669,12 +669,12 @@ theorem cE_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS8 : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cE
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE
       (PC rt σ0 T sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC 0)
+      (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC 0)
         (PD rt σ0 T sc m0 sHat point sponge 0) g' st') ∨
-      ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC 1)
+      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC 1)
         (PD rt σ0 T sc m0 sHat point sponge 1) g' st') st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hfs, hrc⟩ := entry_mem h hS8 hA
@@ -848,9 +848,9 @@ theorem draws_from (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hDS : duplexStack + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hDup : DuplexSpec) :
     ∀ n ≤ 15, ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (dC (15 - n))
+      At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC (15 - n))
         (PD rt σ0 T sc m0 sHat point sponge (15 - n)) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
         (fun _ _ => False) (rC 15) (PR rt σ0 T sc m0 sHat point sponge 15) g' st') st
   | 0, _, _, _, hA => by
     obtain ⟨cs, S', hw, hok⟩ := wD_all 15 (by decide)
@@ -871,9 +871,9 @@ theorem draws (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hDS : duplexStack + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hDup : DuplexSpec)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) cE
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE
       (PC rt σ0 T sc m0 sHat point) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) (rC 15) (PR rt σ0 T sc m0 sHat point sponge 15) g' st') st := by
   have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
   refine Eventually.bind (cE_step (sponge := sponge) hp h hS8 hoff hA) fun st1 h1 => ?_
@@ -900,9 +900,9 @@ theorem rC15_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0) (fun _ _ => False) (rC 15)
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC 15)
       (PR rt σ0 T sc m0 sHat point sponge 15) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 pool wp T sc b point.length m0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cA (PA rt σ0 T sc m0 sHat point sponge) g' st') st := by
   have hS8 : 8 ≤ S := by omega
   have hpsA := ps_apart h hS8
@@ -1050,7 +1050,7 @@ theorem rC15_call (hp : Placed code k)
             omega)
       hsoS fun i hi hw => hw.elim (fun h' => hps_nf i hi (hdst _ h').1)
         fun h' => hps_ns i hi (callee_scratch hstk hSr hrsp h').1
-  refine ⟨upTo_eff hoff hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
+  refine ⟨upTo_effOf (outO_below hoff) hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
       hrsp r a n hr i hi).2⟩) (W := InRange (off (rspOf m0) 9888) 384) (fun a ha => ?_) (fun _ h => h.elim)
       (hsoS.mono fun a h => h.elim .inl fun h => .inr (.inr h)) hk2 hsvd.1,
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (Nat.le_refl _), fun q hq => by simp [cA, dC] at hq,

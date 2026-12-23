@@ -21,7 +21,7 @@ indexed loads at `10080 + R9(%rsp)` and `v`'s the head's ghosts, XORed into the 
 
 `Φ`'s stage (`hF` to `hS` to `eF` to `pF` and back to `hF`): the stage's value saved, squared eight times by the
 scalar code (`sqS0` to `sqS2`, `wH_ok`), then `f_p` times the saved value (`netD0`, `netD1`, `netC2`, reduced by
-`net_d0`, `net_d1`, `net_c2`) added to the sum (`accF`, `accF2`, `wQ_ok`).
+`net_d0`, `net_d1`, `net_c2`) added to the sum (`accF`, `accF2`, `wFQ_ok`).
 -/
 
 namespace ProverAsm.Whir.X64.Ring
@@ -78,7 +78,7 @@ theorem wO_ok : edgeOk2 σV hO hG 9 wO.S0 limO = true ∧ (hO.dirty ++ limO).all
 
 sym_walk wG := run code jtL cutsL hG.i hG.S
 
-sym_walk wP := run code jtL cutsL pG.i pG.S
+sym_walk wGP := run code jtL cutsL pG.i pG.S
 
 /-! ## `Ψ`'s sum and `v`'s spread limbs -/
 
@@ -105,11 +105,11 @@ def σP : List (Nat × Sym) :=
     (152, spLo (.var 119)), (153, spHi (.var 119))]
 
 /-- **`Ψ`'s sum and `v`'s spread limbs**: no write. -/
-theorem wP_ok : edgeOk2 σP pG sG 9 wP.S0 [] = true ∧ pG.dirty.all (covered σP [] pG sG) = true ∧
-    writesWithin wP.S0 [] = true := by
+theorem wGP_ok : edgeOk2 σP pG sG 9 wGP.S0 [] = true ∧ pG.dirty.all (covered σP [] pG sG) = true ∧
+    writesWithin wGP.S0 [] = true := by
   decide +kernel
 
-sym_walk wS := run code jtL cutsL sG.i sG.S
+sym_walk wGS := run code jtL cutsL sG.i sG.S
 
 /-! ## `v`'s square -/
 
@@ -152,9 +152,9 @@ def σF : List (Nat × Sym) :=
 
 
 /-- **`v`'s square**, to `Ψ`'s next step (`S0`) or, after the last, to `Φ` (`S1`): no write. -/
-theorem wS_ok : edgeOk2 σS sG hG 9 wS.S0 [] = true ∧ sG.dirty.all (covered σS [] sG hG) = true ∧
-    writesWithin wS.S0 [] = true ∧ edgeOk2 σF sG hF 9 wS.S1 [] = true ∧
-    sG.dirty.all (covered σF [] sG hF) = true ∧ writesWithin wS.S1 [] = true := by
+theorem wGS_ok : edgeOk2 σS sG hG 9 wGS.S0 [] = true ∧ sG.dirty.all (covered σS [] sG hG) = true ∧
+    writesWithin wGS.S0 [] = true ∧ edgeOk2 σF sG hF 9 wGS.S1 [] = true ∧
+    sG.dirty.all (covered σF [] sG hF) = true ∧ writesWithin wGS.S1 [] = true := by
   decide +kernel
 
 /-! ## `Ψ`'s product -/
@@ -231,8 +231,8 @@ theorem wF_ok : edgeOk2 σT hF hS 9 wF.S0 limF = true ∧ (hF.dirty ++ limF).all
   decide +kernel
 
 sym_walk wH := run code jtL cutsL hS.i hS.S
-sym_walk wE := run code jtL cutsL eF.i eF.S
-sym_walk wQ := run code jtL cutsL pF.i pF.S
+sym_walk wFE := run code jtL cutsL eF.i eF.S
+sym_walk wFQ := run code jtL cutsL pF.i pF.S
 
 /-! ## `Φ`'s squarings and product -/
 
@@ -276,8 +276,8 @@ def σE : List (Nat × Sym) :=
     (128, n netD1 ch), (129, n netC2 cl), (130, n netC2 ch)]
 
 /-- **`Φ`'s product**: no write. -/
-theorem wE_ok : edgeOk2 σE eF pF 9 wE.S0 [] = true ∧ eF.dirty.all (covered σE [] eF pF) = true ∧
-    writesWithin wE.S0 [] = true := by
+theorem wFE_ok : edgeOk2 σE eF pF 9 wFE.S0 [] = true ∧ eF.dirty.all (covered σE [] eF pF) = true ∧
+    writesWithin wFE.S0 [] = true := by
   decide +kernel
 
 /-- `.LCPI648_0`'s lanes as `Φ`'s code loads them. -/
@@ -306,9 +306,9 @@ def σW : List (Nat × Sym) :=
   [(119, accF2), (120, accF 0), (121, accF 1), (143, w3S), (144, .bin .add .W64 (.ptr 0 5256) (.bin .mul .W64 w3S (.lit 8)))]
 
 /-- **`Φ`'s sum**, back to its head (`S0`) or, after the last stage, to the weight's store (`S1`): no write. -/
-theorem wQ_ok : edgeOk2 σQ pF hF 9 wQ.S0 [] = true ∧ pF.dirty.all (covered σQ [] pF hF) = true ∧
-    writesWithin wQ.S0 [] = true ∧ edgeOk2 σW pF cW 9 wQ.S1 [] = true ∧
-    pF.dirty.all (covered σW [] pF cW) = true ∧ writesWithin wQ.S1 [] = true := by
+theorem wFQ_ok : edgeOk2 σQ pF hF 9 wFQ.S0 [] = true ∧ pF.dirty.all (covered σQ [] pF hF) = true ∧
+    writesWithin wFQ.S0 [] = true ∧ edgeOk2 σW pF cW 9 wFQ.S1 [] = true ∧
+    pF.dirty.all (covered σW [] pF cW) = true ∧ writesWithin wFQ.S1 [] = true := by
   decide +kernel
 
 sym_walk wW := run code jtL cutsL cW.i cW.S

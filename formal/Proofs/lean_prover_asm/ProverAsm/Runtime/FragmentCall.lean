@@ -118,6 +118,11 @@ def OutF (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratch
     (R : List (BitVec 64 × Nat)) (a : BitVec 64) : Prop :=
   DispatchMem S σ0 pool wp T sc m0 a ∧ ¬ InRegions R a
 
+/-- The outer memory of a fragment that does not dispatch: the runtime's memory at `m0` and the stack below the
+frame, but the cuts' ranges `R`. -/
+def OutO (S : Nat) (σ0 : RtState) (m0 : MachineData) (R : List (BitVec 64 × Nat)) (a : BitVec 64) : Prop :=
+  (σ0.own a ∨ scratch m0 S a) ∧ ¬ InRegions R a
+
 /-- **The runtime along the fragment** at `σ` in `d`: its invariant, its live blocks apart and mapped, its GOT
 slots; it owns only what it owned at `m0` or what was not data memory then, and keeps every live block of `m0`
 but the `T` workers' scratches' lines. -/
@@ -249,6 +254,17 @@ theorem outF_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutF S σ0 pool wp T sc m0 R p :=
   ⟨.inl (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (hoff p hk).2.2 hp⟩
 
+omit [Kraken.Labels] in
+/-- The runtime's memory at the start is the outer memory of a fragment that does not dispatch. -/
+theorem outO_own (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64} (hp : σ0.own p) : OutO S σ0 m0 R p :=
+  ⟨.inl hp, fun hk => (hoff p hk).1 hp⟩
+
+omit [Kraken.Labels] in
+/-- The stack below the frame is the outer memory of a fragment that does not dispatch. -/
+theorem outO_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
+    (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutO S σ0 m0 R p :=
+  ⟨.inr (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (hoff p hk).2.2 hp⟩
+
 /-- **A block handed out along the fragment is off a callee's footprint**: live at `σ` (whose live blocks are
 apart from its memory), and not the callee's stack, which was data memory and none of the runtime's at the
 start (entered at the frame's base with `Sr + 8 ≤ S`). -/
@@ -305,8 +321,25 @@ theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs : List (BitVec 64 × Nat
 omit [Host] in
 /-- **A call that writes `W`, `X` and its own stack** (`UpToScratch`, as `memcpy`'s), entered at the frame's base
 with `Sr + 8 ≤ S` bytes: `W` in the callee's ranges `clim`, `X` outer memory or not data memory at the start and
-apart from the cut's regions, which are off the callee's stack. Its effect is a `CallEff` with the fragment's
-outer memory. -/
+apart from the cut's regions, which are off the callee's stack. Its effect is a `CallEff` with an outer memory
+`Out` that holds the stack below the frame. -/
+theorem upTo_effOf (hbel : ∀ {p}, InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p → Out p) (hstk : StackOk m0 S)
+    (hSr : Sr + 8 ≤ S) {d1 d2 : MachineData}
+    (hrsp : rspOf d1 = fragBase m0) {E : Env} {W X : BitVec 64 → Prop}
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
+      ¬ X (b + BitVec.ofNat 64 i) ∧ ¬ scratch d1 Sr (b + BitVec.ofNat 64 i))
+    {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim E clim a)
+    (hX : ∀ a, X a → Out a ∨ Unm m0 a)
+    (hs : SameOutside d1.dmem d2.dmem fun a => W a ∨ X a ∨ scratch d1 Sr a) (hk : Kept d1.dmem d2.dmem)
+    (hsv : ∀ r, calleeSaved r = true → d2.regs.get64 r = d1.regs.get64 r) {B : Cut2} {g' : Nat → BitVec 64}
+    {p : Nat} :
+    CallEff E Out m0 B g' p clim (fun a => X a ∨ scratch d1 Sr a) d1 d2 :=
+  ⟨hs.mono fun a h => h.elim (fun h => .inl (hW a h)) fun h => .inr (.inl h),
+    fun a ha => ha.elim (hX a) fun ha => .inl (hbel (callee_scratch hstk hSr hrsp ha).1),
+    fun r b n hr i hi h => h.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2, hk, hsv⟩
+
+omit [Host] in
+/-- `upTo_effOf` with the outer memory of a fragment that dispatches (`OutF`). -/
 theorem upTo_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S) {d1 d2 : MachineData}
     (hrsp : rspOf d1 = fragBase m0) {E : Env} {W X : BitVec 64 → Prop}
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
@@ -317,15 +350,31 @@ theorem upTo_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr 
     (hsv : ∀ r, calleeSaved r = true → d2.regs.get64 r = d1.regs.get64 r) {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} :
     CallEff E (OutF S σ0 pool wp T sc m0 R) m0 B g' p clim (fun a => X a ∨ scratch d1 Sr a) d1 d2 :=
-  ⟨hs.mono fun a h => h.elim (fun h => .inl (hW a h)) fun h => .inr (.inl h),
-    fun a ha => ha.elim (hX a) fun ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1),
-    fun r b n hr i hi h => h.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2, hk, hsv⟩
+  upTo_effOf (outF_below hoff) hstk hSr hrsp hap hW hX hs hk hsv
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
 runtime at `σ` owning only what the start's owned or what was not data memory then, the cut's regions none of
 its memory nor the callee's stack (`callee_off` for regions in `R`, `FreshF.callee_off` for blocks handed out
-along the fragment), its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with the
-fragment's outer memory. -/
+along the fragment), its gift `G` in the callee's ranges `clim`: its `RtPost` is a `CallEff` with an outer memory
+`Out` that holds the runtime's memory at the start and the stack below the frame. -/
+theorem call_effOf (hown : ∀ {p}, σ0.own p → Out p)
+    (hbel : ∀ {p}, InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p → Out p) (hstk : StackOk m0 S)
+    (hSr : Sr + 8 ≤ S) (hA : At2 k m0 8 Out H A P g st)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = fragBase m0)
+    {σ σ' : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
+    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ scratch st1.data Sr (b + BitVec.ofNat 64 i))
+    {G : BitVec 64 → Prop} {clim : List (Nat × Nat × Nat)} (hG : ∀ a, G a → InLim (A.envAt k g st.data) clim a)
+    {d2 : MachineData} (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt k g st.data) Out m0 B g' p clim
+      (fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) st1.data d2 :=
+  CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
+    (fun a ha => (hσ a ha).imp_left hown)
+    (fun _ ha => .inl (hbel (callee_scratch hstk hSr hrsp ha).1)) hG
+    (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
+    fun r b n hr i hi hh => hh.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2
+
+/-- `call_effOf` with the outer memory of a fragment that dispatches (`OutF`). -/
 theorem call_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S)
     (hA : At2 k m0 8 (OutF S σ0 pool wp T sc m0 R) H A P g st)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = fragBase m0)
@@ -336,11 +385,7 @@ theorem call_eff (hoff : RegionsOff σ0 S m0 R) (hstk : StackOk m0 S) (hSr : Sr 
     {d2 : MachineData} (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) (OutF S σ0 pool wp T sc m0 R) m0 B g' p clim
       (fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) st1.data d2 :=
-  CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
-    (fun a ha => (hσ a ha).imp_left (outF_own hoff))
-    (fun _ ha => .inl (outF_below hoff (callee_scratch hstk hSr hrsp ha).1)) hG
-    (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
-    fun r b n hr i hi hh => hh.elim (hap r b n hr i hi).1 (hap r b n hr i hi).2
+  call_effOf (outF_own hoff) (outF_below hoff) hstk hSr hA hm hrsp hσ hap hG hpost
 
 end
 
