@@ -173,7 +173,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem uf4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf4 (PUf4 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.uf 5) g'' < μ (.uf 4) g') st := by
   have hc : Std0 uf4 = true := by decide +kernel
   obtain ⟨⟨p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, g110, g111, hroom, hk, hdf, hs0, hgap, hegap, hlen,
     hpar, hkw⟩, hFG⟩ := hA.p
@@ -181,7 +182,7 @@ theorem uf4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   obtain ⟨σ, bl, hWM, hk0, hpb, -, -⟩ := up_pmem hpre hS hU
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUf4 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σUf5 (uf4.envAt k g' st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σUf5 (uf4.envAt k g' st.data), ?_, mu_cl (x := 0) (y := 0) rfl rfl rfl rfl rfl (by decide) (by simp only [QB]; omega)⟩, trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   set g'' := gOf σUf5 (uf4.envAt k g' st.data) with hg''
   have hg : ∀ j, j ≠ 117 → j ≠ 118 → g'' j = g' j := fun j h1 h2 => by
@@ -254,8 +255,10 @@ theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf3 (PUf2 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf4 (PUf4 rt S σ0 m0 f g tf tg) g'' st'))
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.uf 5) g'' < μ (.uf 3) g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf4 (PUf4 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.uf 4) g'' < μ (.uf 3) g'))
       st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -433,7 +436,7 @@ theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
         ⟨(hg 18 (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide)).trans h19,
           (hg 20 (by decide) (by decide)).trans h20, (hg 21 (by decide) (by decide)).trans h21⟩ (i := i) (by omega)
         (by rw [← hg'', h117, h100, h110]) (by rw [← hg'', h118, h100])) (hk.trans hk1))
-      (al_uf5 h117 h118) (fun q hq => by cases hq) ?_ ⟨?_, ?_, h117, h118⟩⟩)
+      (al_uf5 h117 h118) (fun q hq => by cases hq) ?_ ⟨?_, ?_, h117, h118⟩, mu_cl (x := 0) (y := 0) rfl rfl rfl rfl rfl (by decide) (by simp only [QB]; omega)⟩)
     · rintro q (⟨qq, hq, b', sz, hb', h1, h2⟩ | h')
       · rcases hsplit qq hq with hq' | hq'
         · exact hdirty q qq b' sz hq' hb' h1 h2
@@ -503,7 +506,7 @@ theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := uf4) (σ := []) (res := []) (resM := []) (p := 6)
       (lim := (0, 0, 8) :: limK) (clim := []) (cp := [])
       (Rc := fun q => scratch st1.data Sr q ∨ InRange (off p.addr (552 + 8 * (i + 1))) (8 * (E.length - (i + 1))) q)
-      (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
+      (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h, mu_cl (x := 0) (y := 0) rfl rfl rfl rfl rfl (by decide) (by simp only [QB]; omega)⟩
     intro st2 ⟨hq, hdf2⟩
     obtain ⟨hby, hs12, hk12, hsv⟩ :=
       memmove_post hpre hS hSr hrsp (fun x hx => (hwb1 x hx).2) (by omega) hrdi hrsi hrdx hq

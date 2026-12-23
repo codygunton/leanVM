@@ -155,9 +155,12 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) vac (PVac rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lw (PLw rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf1 (PLf1 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls0 (PLs0 rt σ0 m0 f g tf tg) g'' st'))
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lw (PLw rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .lw g'' < μ .vac g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf1 (PLf1 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .lf1 g'' < μ .vac g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls0 (PLs0 rt σ0 m0 f g tf tg) g'' st' ∧
+        μ (.ls 0) g'' < μ .vac g'))
       st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -242,7 +245,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     refine .done _ (.inl ⟨gB, next_as hA hm hpc (B := lw) (σ := σVacLw) (p := 6) (lim := [])
       (by decide +kernel) (by decide +kernel)
       (lw_fresh hpre hS hF h17 h5 ⟨h18, h19, h20, h21⟩ h59o h60) ?_ (fun q hq => by cases hq)
-      ⟨hF, hsl, h50, h60⟩⟩)
+      ⟨hF, hsl, h50, h60⟩, mu_rank (hgL 22 (by unfold LeafG; omega)) (by simp [Pos.Ok]) (by decide)⟩)
     intro q hq
     simp only [lw, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -321,7 +324,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := lf1) (σ := σVacLf1) (res := []) (resM := [])
       (p := 6) (lim := [(0, 0, 8), (0, 16, 24), (0, 24, 32), (0, 32, 40)]) (clim := []) (cp := [])
       (Rc := fun p => scratch st1.data Sr p ∨ InRange (off a (32 + 24 * i)) (24 * (ks.length - i)) p)
-      (by decide +kernel) ?_) fun st2 h => .inr (.inl ⟨_, h⟩)
+      (by decide +kernel) ?_) fun st2 h => .inr (.inl ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
     intro st2 ⟨hq, hdf2⟩
     obtain ⟨hby, hs12, hk12, hsv⟩ :=
       memmove_post hpre hS hSr hrsp (fun x hx => (hwb1 x hx).2) (by omega) hrdi hrsi hrdx hq
@@ -378,7 +381,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hgL : ∀ j, LeafG j → gOf σLs5 (vac.envAt k g' st.data) j = g' j := hLG σLs5 (by simp [LeafG]) _
     refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs5) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
-      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_)⟩))
+      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (g' 49).toNat = midOld _ ∧ BitVec.ofNat 64 0 = _ ∧ (g' 49).toNat = _
     rw [hgL 49 (by unfold LeafG; omega), e1]
     decide
@@ -394,7 +397,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hgL : ∀ j, LeafG j → gOf σLs7 (vac.envAt k g' st.data) j = g' j := hLG σLs7 (by simp [LeafG]) _
     refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs7) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
-      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_)⟩))
+      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (BitVec.ofNat 64 6).toNat = midOld _ ∧ BitVec.ofNat 64 1 = _ ∧
       (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551609) (g' 49)).toNat = _
     rw [hgL 49 (by unfold LeafG; omega), h49, sub7_val i (by omega) hi7]
@@ -412,7 +415,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hgL : ∀ j, LeafG j → gOf σLs6 (vac.envAt k g' st.data) j = g' j := hLG σLs6 (by simp [LeafG]) _
     refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs6) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
-      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_)⟩))
+      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (BitVec.ofNat 64 5).toNat = midOld _ ∧ BitVec.ofNat 64 1 = _ ∧ (BitVec.ofNat 64 0).toNat = _
     rw [hgL 49 (by unfold LeafG; omega), e1]
     decide
@@ -424,7 +427,7 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hgL : ∀ j, LeafG j → gOf σLs4 (vac.envAt k g' st.data) j = g' j := hLG σLs4 (by simp [LeafG]) _
     refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs4) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
-      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_)⟩))
+      (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (BitVec.ofNat 64 4).toNat = midOld _ ∧ BitVec.ofNat 64 0 = _ ∧ (g' 49).toNat = _
     rw [hgL 49 (by unfold LeafG; omega)]
     have : ∀ i < 5, (BitVec.ofNat 64 4).toNat = midOld i ∧ BitVec.ofNat 64 0 = (if i ≤ 5 then 0#64 else 1#64) ∧

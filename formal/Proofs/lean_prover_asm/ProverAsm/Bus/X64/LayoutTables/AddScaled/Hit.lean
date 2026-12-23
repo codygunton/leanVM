@@ -98,11 +98,13 @@ theorem pv_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {A 
 theorem ff_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ff (PV rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ .ff g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wFf ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, next_as hA hm hpc (B := v) (σ := []) (p := 6) (lim := [])
     (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
-    (fun q hq => by cases hq) (pv_leaf hpre hS hA (by decide +kernel) hm (lim := []) (by decide +kernel) rfl hA.p)⟩, trivial⟩
+    (fun q hq => by cases hq) (pv_leaf hpre hS hA (by decide +kernel) hm (lim := []) (by decide +kernel) rfl hA.p),
+    mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩, trivial⟩
 
 /-- The frame's RSP at a leaf that leaves it at `RSP + 0` of the frame region. -/
 theorem rsp_leaf {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -121,8 +123,10 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) fd (PFd rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st') ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ff (PV rt σ0 m0 f g tf tg) g'' st') st := by
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ .fd g') ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ff (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .ff g'' < μ .fd g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 fd = true := by decide +kernel
@@ -138,7 +142,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
     have hW' := world_leaf hpre hS hA hc hm (lim := []) (by decide +kernel) rfl hW
     exact .done _ (.inl ⟨_, next_as hA hm hpc (B := v) (σ := []) (p := 6) (lim := []) (by decide +kernel)
       (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-      ⟨t, h, kk, c, T, ctx, nd, hitAt_of hG hW' hAr hPS hn h30 hf⟩⟩)
+      ⟨t, h, kk, c, T, ctx, nd, hitAt_of hG hW' hAr hPS hn h30 hf⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
   · -- the clone's `free`
     have hz : g' 29 ≠ 0 := fun h0 => by have := (zero_test (.var 29) hcd.1).mpr h0; cases this
     have hm0 : m.length ≠ 0 := fun h0 => hz (by apply BitVec.eq_of_toNat_eq; rw [h29, h0]; rfl)
@@ -163,7 +167,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
     refine Eventually.mono (At2.call hA hm hpc (hfree σ (8 * m.length)) hPc rfl (B := ff) (σ := [])
       (res := []) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange x.1 x.2 a ∨ (st1.data.dmem.get? a).isNone)
-      (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
+      (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
     intro st2 ⟨⟨σ', hcase⟩, hdf2⟩
     rw [hrdi] at hcase
     obtain ⟨-, hpost, hlive⟩ := hcase.resolve_left fun h0 => hx0 h0.1

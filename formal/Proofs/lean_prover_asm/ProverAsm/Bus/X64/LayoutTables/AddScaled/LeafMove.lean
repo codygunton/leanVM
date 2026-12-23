@@ -179,7 +179,8 @@ theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf1 (PLf1 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf2 (PLf2 rt S σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf2 (PLf2 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .lf2 g'' < μ .lf1 g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 lf1 = true := by decide +kernel
@@ -239,7 +240,7 @@ theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := lf2) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun p => scratch st1.data Sr p ∨ InRange (off a (296 + 24 * i)) (24 * (ks.length - i)) p)
-    (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
+    (by decide +kernel) ?_) fun st2 h => ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
   intro st2 ⟨hq, hdf2⟩
   obtain ⟨hby, hs12, hk12, hsv⟩ :=
     memmove_post hpre hS hSr hrsp (fun x hx => (hwb1 x hx).2) (by omega) hrdi hrsi hrdx hq

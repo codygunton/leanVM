@@ -144,9 +144,10 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
     (hrdiS : Sy.reg .rdi = some (.lit 544))
     (hok : callOk2 σ28 [(.rax, 39)] [] A er 6 Sy [(0, 0, 8)] [] [] = true)
     (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered σ28 (exOf [(.rax, 39)] []) A er) = true)
-    (hcd : cRoot.eval (A.envAt k g' st.data) = true) :
+    (hcd : cRoot.eval (A.envAt k g' st.data) = true) {p : Pos} (hr : rank .er < rank p) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st2) st' := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st2 ∧
+        μ .er g'' < μ p g') st' := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   obtain ⟨t, h, kk, kb, m, c, σ, n, xs, hG, hW, hCl, hSp⟩ := hP
@@ -171,11 +172,15 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
   have hrsp : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 368 := rsp_leaf hA hc hm hrspS
   have hrdi : reg st'.data .rdi = BitVec.ofNat 64 544 := hm.regs .rdi _ hrdiS
   have hPc := callee_rtPre hC hSr hrsp hk01 hW1.1
+  have h22 : ∀ st2 : MachineState, gC σ28 [(.rax, 39)] [] (A.envAt k g' st.data) st2.data 22 = g' 22 := fun st2 => by
+    rw [gC_gok σ28 [(.rax, 39)] [] _ st2.data 22 (by simp [exOf]),
+      sv_of_not_mem σ28 fun q hq e => absurd (e.symm.trans (h28 q hq)) (by decide)]
+    rfl
   refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, hW1.2.1⟩ rfl (σ := σ28) (res := [(.rax, 39)])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := []) (H' := Hp σ0 m0)
     (P' := PEr rt σ0 m0 f g tf tg false)
     (Rc := fun a => σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) hok ?_)
-    fun st2 h => ⟨_, h⟩
+    fun st2 h => ⟨_, h, mu_rank (h22 st2) trivial hr⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   have hpost := hal.1
   have hk12 : Kept st'.data.dmem st2.data.dmem := hpost.1.2
@@ -259,8 +264,10 @@ theorem kc3_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc3 (PCl rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st') ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st') st := by
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st' ∧
+        μ .er g'' < μ .kc3 g') ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .sn g'' < μ .kc3 g') st := by
   have hS : 368 ≤ S := by omega
   have hc : Std0 kc3 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKc3 ⟨trivial, rfl, trivial, trivial⟩ ?_
@@ -276,10 +283,10 @@ theorem kc3_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
     rw [hlen] at hlt
     exact absurd hlt (by decide)
   · exact (to_er hmal hSr hpre hA hc rfl hA.p (σ28 := []) (fun q hq => by cases hq) rfl hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) hcd.2.1).mono
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hcd.2.1 (p := .kc3) (by decide)).mono
       fun _ h => .inl h
   · exact .done _ (.inr ⟨_, to_sn hpre hS hA hc hA.p (σ28 := []) (fun q hq => by cases hq) rfl hm hpc
-      (by heavy_decide) (by heavy_decide) (by heavy_decide) hcd.1⟩)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) hcd.1, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
 
 /-- **An empty key**: the clone the dangling `8` (28); `self`'s root starts the search, or an empty
 `self` asks `malloc(544)` for one. -/
@@ -287,8 +294,10 @@ theorem k0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) k0 (PK0 rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st') ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st') st := by
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g'' st' ∧
+        μ .er g'' < μ .k0 g') ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .sn g'' < μ .k0 g') st := by
   have hS : 368 ≤ S := by omega
   have hc : Std0 k0 = true := by decide +kernel
   obtain ⟨hP, h29⟩ := hA.p
@@ -300,10 +309,10 @@ theorem k0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wK0 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · exact (to_er hmal hSr hpre hA hc rfl hP (σ28 := [(28, .lit 8)]) (fun q hq => by rw [List.mem_singleton.mp hq])
-      ((show gOf _ _ 28 = 8#64 from rfl).trans h8.symm) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)
-      hcd.1).mono fun _ h => .inl h
+      ((show gOf _ _ 28 = 8#64 from rfl).trans h8.symm) hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      hcd.1 (p := .k0) (by decide)).mono fun _ h => .inl h
   · exact .done _ (.inr ⟨_, to_sn hpre hS hA hc hP (σ28 := [(28, .lit 8)]) (fun q hq => by rw [List.mem_singleton.mp hq])
-      ((show gOf _ _ 28 = 8#64 from rfl).trans h8.symm) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hcd.1⟩)
+      ((show gOf _ _ 28 = 8#64 from rfl).trans h8.symm) hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hcd.1, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
 
 end
 

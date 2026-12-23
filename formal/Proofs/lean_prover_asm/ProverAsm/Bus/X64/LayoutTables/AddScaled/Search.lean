@@ -75,12 +75,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem sn_step (hp : Placed code k)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 0) (PSk rt σ0 m0 f g tf tg 0) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 0) (PSk rt σ0 m0 f g tf tg 0) g'' st' ∧
+        μ (.sk 0) g'' < μ .sn g') st := by
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wSn ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, next_as hA hm hpc (B := sk 544 0) (σ := [(40, lenS), (41, endS)])
     (p := 7) (lim := []) (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl))
-    (fun q hq => by cases hq) (fun q hq => by cases hq) ?_⟩, trivial⟩
+    (fun q hq => by cases hq) (fun q hq => by cases hq) ?_, mu_loc rfl rfl (by simp only [loc, CB]; rw [show gOf [(40, lenS), (41, endS)] ((sn 544).envAt k g' st.data) 31 = g' 31 from rfl]; omega)⟩, trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   obtain ⟨a, ks, es⟩ := nd
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hn, h30⟩ := id hs
@@ -109,7 +110,8 @@ down. -/
 theorem sd_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) sd (PSd rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sn 544) (PSn rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .sn g'' < μ .sd g') st := by
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hl, ⟨σ, xs, hG, hW, hCl, hSp, hH, hAr, hlen, hPS, hn, h30⟩,
     hl0, h31, hf⟩ := hA.p
   have hc : Std0 sd = true := by decide +kernel
@@ -131,7 +133,9 @@ theorem sd_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
       intro j hj e; subst e; exact hAr'
     exact this _ hi (by rw [hf])
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wSd ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σsd (sd.envAt k g' st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σsd (sd.envAt k g' st.data), ?_,
+    mu_loc rfl rfl (by simp only [loc, CB]; rw [show gOf σsd (sd.envAt k g' st.data) 31 = g' 31 from rfl]; omega)⟩,
+    trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   -- the child's address, ghost 30 after the edge
   have h30' : gOf σsd (sd.envAt k g' st.data) 30 =

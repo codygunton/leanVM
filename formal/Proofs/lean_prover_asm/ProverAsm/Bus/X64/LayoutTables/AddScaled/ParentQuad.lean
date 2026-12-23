@@ -139,7 +139,8 @@ theorem uq4_fresh (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
 theorem uq0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 0) (PUq rt S σ0 m0 f g tf tg 0) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 0) (PUq rt S σ0 m0 f g tf tg 0) g'' st' ∧
+        μ (.uq 0) g'' < μ .uq0 g') st := by
   have hc : Std0 uq0 = true := by decide +kernel
   obtain ⟨hP, hQ⟩ := hA.p
   set a := (g' 113).toNat
@@ -155,7 +156,7 @@ theorem uq0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       rw [load_usize hu, ← bv_nat]
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUq0 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σUq00 env, ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σUq00 env, ?_, mu_clx (x := 5 * upC (g' 113) + 4) (y := 5 * upC (g' 113) + (3 - 0)) rfl rfl rfl rfl rfl rfl (by omega)⟩, trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   set g'' := gOf σUq00 env with hg''
   have hg : ∀ j, j ≠ 124 → j ≠ 126 → g'' j = g' j := fun j j1 j2 => by
@@ -206,9 +207,12 @@ theorem uq_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
       gB D → QuadG gB → gB 17 = rspOf m0 - BitVec.ofNat 64 368 → gB 5 = reg m0 .rdi →
       (gB 18 = gotAddr "malloc" ∧ gB 19 = gotAddr "memcpy" ∧ gB 20 = gotAddr "free" ∧ gB 21 = gotAddr "memmove") →
       Fresh2 m0 D (Out 368 (xs0 m0 tf) σ0 S m0) B gB 6)
-    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq j) (PUq rt S σ0 m0 f g tf tg j) g' st) :
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq j) (PUq rt S σ0 m0 f g tf tg j) g' st)
+    {q : Pos} (hq : ∀ g'', loc q g'' = climbM q g'' (5 * upC (g'' 113) + (2 - j))) (hcq : climbAt q = 22)
+    (hrq : rank q = rank (.uq j)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B (PUq rt S σ0 m0 f g tf tg (j + 1)) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B (PUq rt S σ0 m0 f g tf tg (j + 1)) g'' st' ∧
+        μ q g'' < μ (.uq j) g') st := by
   have hc : Std0 (uq j) = true := by
     rcases (show j = 0 ∨ j = 1 ∨ j = 2 by omega) with rfl | rfl | rfl <;> decide +kernel
   obtain ⟨hP, hQ⟩ := hA.p
@@ -233,7 +237,10 @@ theorem uq_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
       exact hE.2.2.2 _ h
     rw [load_usize hu, ← bv_nat]
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σ env, ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σ env, ?_,
+    mu_clx (x := 5 * upC (g' 113) + (3 - j)) (y := 5 * upC (gOf σ env 113) + (2 - j)) (gOf_cut (hσ 22 (by decide) (by decide)))
+      (gOf_cut (hσ 103 (by decide) (by decide))) hrq (hq _) rfl (by rw [hcq]; rfl)
+      (by rw [gOf_cut (hσ 113 (by decide) (by decide))]; omega)⟩, trivial⟩
   have hs := hm.sameOutside_within hA.wf hww
   obtain ⟨hpw, hjw⟩ := relink_leaf hm r7 (J := a + j) (by omega) (hx env a (by omega) (bv_nat _)) w0 w536
   set g'' := gOf σ env with hg''
@@ -272,7 +279,8 @@ theorem uq_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
 theorem uq0'_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 0) (PUq rt S σ0 m0 f g tf tg 0) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 1) (PUq rt S σ0 m0 f g tf tg 1) g'' st') st :=
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 1) (PUq rt S σ0 m0 f g tf tg 1) g'' st' ∧
+        μ (.uq 1) g'' < μ (.uq 0) g') st :=
   uq_mid hp hpre hS (j := 0) (by decide) (σ := σUqm 0) (x := .un .trunc .W16 (.var 113)) wUq0'
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
@@ -280,12 +288,13 @@ theorem uq0'_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m
       show UnOp.apply .trunc .W16 (e.vars 113) = _
       rw [he, Nat.add_zero]; exact (quad_arith a ha 0 (by decide)).2)
     rfl (fun i h1 h2 => by simp [σUqm]; omega) (.inr rfl) (by decide +kernel) rfl (fun _ _ hQ => uq_al 1 hQ)
-    (fun _ _ hP hQ h17 h5 hgot => uq_fresh hpre hS (by decide) hP hQ h17 h5 hgot) hA
+    (fun _ _ hP hQ h17 h5 hgot => uq_fresh hpre hS (by decide) hP hQ h17 h5 hgot) hA (fun _ => rfl) rfl rfl
 
 theorem uq1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 1) (PUq rt S σ0 m0 f g tf tg 1) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 2) (PUq rt S σ0 m0 f g tf tg 2) g'' st') st :=
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 2) (PUq rt S σ0 m0 f g tf tg 2) g'' st' ∧
+        μ (.uq 2) g'' < μ (.uq 1) g') st :=
   uq_mid hp hpre hS (j := 1) (by decide) (σ := σUqm 1)
     (x := .un .trunc .W16 (.un .trunc .W32 (.bin .add .W64 (.var 113) (.lit 1)))) wUq1
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -295,12 +304,13 @@ theorem uq1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         (BitVec.ofNat 64 1))) = _
       rw [he]; exact (rem_arith a ha 1 (by decide) 0 (by decide)).2)
     rfl (fun i h1 h2 => by simp [σUqm]; omega) (.inr rfl) (by decide +kernel) rfl (fun _ _ hQ => uq_al 2 hQ)
-    (fun _ _ hP hQ h17 h5 hgot => uq_fresh hpre hS (by decide) hP hQ h17 h5 hgot) hA
+    (fun _ _ hP hQ h17 h5 hgot => uq_fresh hpre hS (by decide) hP hQ h17 h5 hgot) hA (fun _ => rfl) rfl rfl
 
 theorem uq2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (uq 2) (PUq rt S σ0 m0 f g tf tg 2) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq4 (PUq rt S σ0 m0 f g tf tg 3) g'' st') st :=
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq4 (PUq rt S σ0 m0 f g tf tg 3) g'' st' ∧
+        μ .uq4 g'' < μ (.uq 2) g') st :=
   uq_mid hp hpre hS (j := 2) (by decide) (σ := σUq4)
     (x := .un .trunc .W16 (.un .trunc .W32 (.bin .add .W64 (.var 113) (.lit 2)))) wUq2
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -311,7 +321,7 @@ theorem uq2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       rw [he]; exact (rem_arith a ha 2 (by decide) 0 (by decide)).2)
     rfl (fun i h1 h2 => by simp [σUq4]; omega) (.inl (by decide)) (by decide +kernel) rfl
     (fun _ _ _ q hq => by simp [uq4, mkA, mk] at hq)
-    (fun _ _ hP _ h17 h5 hgot => uq4_fresh hpre hS hP h17 h5 hgot) hA
+    (fun _ _ hP _ h17 h5 hgot => uq4_fresh hpre hS hP h17 h5 hgot) hA (fun _ => rfl) rfl rfl
 
 
 /-- **Child `113 + 3` relinked** (`uq4`): on to the next four (`uq0`) or, the last relinked, to the value's
@@ -319,8 +329,10 @@ update (`v`). -/
 theorem uq4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq4 (PUq rt S σ0 m0 f g tf tg 3) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st')) st := by
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .uq0 g'' < μ .uq4 g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ .uq4 g')) st := by
   have hc : Std0 uq4 = true := by decide +kernel
   obtain ⟨hP, hQ⟩ := hA.p
   set a := (g' 113).toNat
@@ -387,7 +399,7 @@ theorem uq4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       (lim := [(6, 536, 538), (6, 0, 8)]) (by decide +kernel) ?_ ?_
       (fun q hq => alignB_bd hpre hS (c := uq0) (by decide +kernel) ((hg 17 (by decide) (by decide)).trans h17) q hq)
       (child_cov r6 hnw (fun q hq => hout q hq _) (hsplit _ (by simp)) (by decide +kernel) fun _ h => h)
-      ⟨hPL, ?_⟩⟩)
+      ⟨hPL, ?_⟩, mu_clx (x := 5 * upC (g' 113)) (y := 5 * upC (g'' 113) + 4) rfl rfl rfl rfl rfl rfl (by simp only [upC]; rw [t113]; have := (g' 113).isLt; omega)⟩)
     · refine plink_fresh hpre hS hPL (by decide +kernel) ((hg 17 (by decide) (by decide)).trans h17)
         ((hg 5 (by decide) (by decide)).trans h5)
         ⟨(hg 18 (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide)).trans h19,
@@ -420,7 +432,7 @@ theorem uq4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     refine .done _ (.inr ⟨g'', At2.nextOut hA hm hpc (B := v) (σ := σV) (p := 6)
       (lim := [(5, 16, 24), (6, 536, 538), (6, 0, 8)]) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (child_cov r6 hnw (fun q hq => hout q hq _) (hsplit _ (by simp)) (by decide +kernel) fun _ h => h) ?_⟩)
+      (child_cov r6 hnw (fun q hq => hout q hq _) (hsplit _ (by simp)) (by decide +kernel) fun _ h => h) ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
     refine plink_done hpre hS hP (by omega) (fun P h => h) (hm.kept_ro hA.wf) ((df_leaf hm).trans hdf) hs
       (fun q hq => ?_) hpw hjw (fun w hw hw1 => ?_) (fun j h1 h2 => hg j (by omega) (by omega)) rfl rfl
     · obtain ⟨qq, hq, b', sz, hb', h1, h2⟩ := hq

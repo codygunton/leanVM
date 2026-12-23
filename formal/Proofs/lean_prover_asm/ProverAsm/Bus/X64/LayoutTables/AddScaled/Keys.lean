@@ -504,16 +504,71 @@ theorem out_sww (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {i 
     · rw [g44n, hg 45 (by decide) (by decide) (by decide)]; exact hj1
     · rw [g44n]; exact htake
 
-/-- Where the scan goes from a key or a word: the leaf edge, down an edge, found, the next key, or key
-`i`'s words. -/
+/-- Where the scan goes from a key or a word (`p`): the leaf edge, down an edge, found, the next key, or key
+`i`'s words, each of smaller measure. -/
 def ScanNext (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node) (m0 : MachineData)
-    (i : Nat) (st' : MachineState) : Prop :=
-  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) vac (PVac rt σ0 m0 f g tf tg) g'' st') ∨
-  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) sd (PSd rt σ0 m0 f g tf tg) g'' st') ∨
-  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) fd (PFd rt σ0 m0 f g tf tg) g'' st') ∨
+    (i : Nat) (p : Pos) (g' : Nat → BitVec 64) (st' : MachineState) : Prop :=
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) vac (PVac rt σ0 m0 f g tf tg) g'' st' ∧
+    μ .vac g'' < μ p g') ∨
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) sd (PSd rt σ0 m0 f g tf tg) g'' st' ∧
+    μ .sd g'' < μ p g') ∨
+  (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) fd (PFd rt σ0 m0 f g tf tg) g'' st' ∧
+    μ .fd g'' < μ p g') ∨
   (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 (i + 1))
-    (PSk rt σ0 m0 f g tf tg (i + 1)) g'' st') ∨
-  ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sw 544 i) (PSw rt σ0 m0 f g tf tg i) g'' st'
+    (PSk rt σ0 m0 f g tf tg (i + 1)) g'' st' ∧ μ (.sk (i + 1)) g'' < μ p g') ∨
+  ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sw 544 i) (PSw rt σ0 m0 f g tf tg i) g'' st' ∧
+    μ (.sw i) g'' < μ p g'
+
+omit [Host] in
+/-- **Down an edge** from key `i` or its words: the child's height (31) one less, below the node's keys. -/
+theorem mu_sdn [Kraken.Labels] {env : Env} {g' : Nat → BitVec 64} (he : env.vars = g') {e : Sym} {i : Nat}
+    {p : Pos} (hp : p = .sk i ∨ p = .sw i) (h0 : 0 < (g' 31).toNat) :
+    μ .sd (gOf (σsdn e) env) < μ p g' := by
+  have e31 : (gOf (σsdn e) env 31).toNat + 1 = (g' 31).toNat := by
+    show (BinOp.apply .sub .W64 (env.vars 31) (BitVec.ofNat 64 1)).toNat + 1 = _
+    rw [he, ProverAsm.Bus.X64.LayoutOf.DyingNext.sub_toNat (by show 1 % 2 ^ 64 ≤ _; omega)]
+    show (g' 31).toNat - 1 % 2 ^ 64 + 1 = _
+    omega
+  have h22 : gOf (σsdn e) env 22 = g' 22 := by show env.vars 22 = _; rw [he]
+  have h44 := (g' 44).isLt
+  rcases hp with rfl | rfl <;> refine mu_loc h22 rfl ?_ <;> simp only [loc, upC] <;> rw [e31] <;>
+    simp only [CB] <;> omega
+
+omit [Host] in
+/-- **The next key** from key `i` or its words. -/
+theorem mu_sk1 [Kraken.Labels] {env : Env} {g' : Nat → BitVec 64} (he : env.vars = g') {i : Nat} {p : Pos}
+    (hp : p = .sk i ∨ p = .sw i) (hi : i ≤ 11) : μ (.sk (i + 1)) (gOf [] env) < μ p g' := by
+  have hg : gOf [] env = g' := funext fun j => by show env.vars j = _; rw [he]
+  rw [hg]
+  have h44 := (g' 44).isLt
+  rcases hp with rfl | rfl <;> refine mu_loc rfl rfl ?_ <;> simp only [loc, upC] <;> simp only [CB] <;> omega
+
+omit [Host] in
+/-- **Key `i`'s first word** from key `i`. -/
+theorem mu_sw0 [Kraken.Labels] {env : Env} {g' : Nat → BitVec 64} (he : env.vars = g') {i : Nat} :
+    μ (.sw i) (gOf (σsw i) env) < μ (.sk i) g' := by
+  have h31 : gOf (σsw i) env 31 = g' 31 := by show env.vars 31 = _; rw [he]
+  have h22 : gOf (σsw i) env 22 = g' 22 := by show env.vars 22 = _; rw [he]
+  have h44 := (gOf (σsw i) env 44).isLt
+  refine mu_loc h22 rfl ?_
+  simp only [loc, upC]
+  rw [h31]
+  omega
+
+omit [Host] in
+/-- **Key `i`'s next word.** -/
+theorem mu_sww [Kraken.Labels] {env : Env} {g' : Nat → BitVec 64} (he : env.vars = g') {i : Nat}
+    (hj : (g' 44).toNat + 1 < 2 ^ 64) : μ (.sw i) (gOf σsww env) < μ (.sw i) g' := by
+  have h31 : gOf σsww env 31 = g' 31 := by show env.vars 31 = _; rw [he]
+  have h22 : gOf σsww env 22 = g' 22 := by show env.vars 22 = _; rw [he]
+  have h44 : (gOf σsww env 44).toNat = (g' 44).toNat + 1 := by
+    show (BinOp.apply .add .W64 (env.vars 44) (BitVec.ofNat 64 1)).toNat = _
+    rw [he]
+    exact ProverAsm.Bus.X64.LayoutOf.DyingNext.add_one hj
+  refine mu_loc h22 rfl ?_
+  simp only [loc, upC]
+  rw [h31, h44]
+  omega
 
 omit [Host] in
 /-- A ghost's value from its `toNat`. -/
@@ -553,7 +608,7 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     (ok7 : edgeOk2 (σsw i) (sk 544 i) (sw 544 i) 7 S7 [] = true)
     (cv7 : ((sk 544 i).dirty ++ []).all (covered (σsw i) [] (sk 544 i) (sw 544 i)) = true)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 i) (PSk rt σ0 m0 f g tf tg i) g' st) :
-    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i) st := by
+    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i (.sk i) g') st := by
   have hc : Std0 (sk 544 i) = true := rfl
   have hAc : ScanCut (sk 544 i) := ⟨hc, rfl⟩
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs, hsc⟩ := hA.p
@@ -593,13 +648,13 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
   · -- the end, at a leaf: the leaf edge after the last key
     have he : i = ks.length := by have : (cEnd i).eval env = true := hcd.2.1; rw [eEnd] at this; simpa using this
     have h31 : (g' 31).toNat = 0 := by have : cLeaf.eval env = true := hcd.1; rw [eLeaf] at this; simpa using this
-    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w1 ok1 cv1 ?_ h40⟩)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w1 ok1 cv1 ?_ h40, mu_rank rfl (by simp [Pos.Ok]) (by simp [rank])⟩)
     show findKey m ks = ((g' 40).toNat, false)
     rw [h40]; exact hfk_end he
   · -- the end, above a leaf: down the last edge
     have he : i = ks.length := by have : (cEnd i).eval env = true := hcd.2.1; rw [eEnd] at this; simpa using this
     have h31 : (g' 31).toNat ≠ 0 := by have : cLeaf.eval env = false := hcd.1; rw [eLeaf] at this; simpa using this
-    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w2 ok2 cv2 ?_⟩))
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w2 ok2 cv2 ?_, mu_sdn (g' := g') rfl (.inl rfl) (by omega)⟩))
     show findKey m ks = ((g' 40).toNat, false)
     rw [h40]; exact hfk_end he
   · -- found by length
@@ -611,7 +666,7 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
       have : (selEq (klS i) (.var 29) (klS i)).eval env = true := hcd.1; rw [(hsel hi).1] at this; simpa using this
     have heq : monoCmp m ks[i].2.1 = .eq := by rw [hlen hi h0, hq]; exact Nat.compare_eq_eq.mpr rfl
     exact .done _ (.inr (.inr (.inl ⟨_, out_fd hAc hA hs hm hpc w3 (by omega) ok3 cv3
-      (by rw [hks, findKey_at hi (fun j hj hj' => hlt j hj hj') heq (by decide)]; rfl)⟩)))
+      (by rw [hks, findKey_at hi (fun j hj hj' => hlt j hj hj') heq (by decide)]; rfl), mu_rank rfl (by simp [Pos.Ok]) (by simp [rank])⟩)))
   · -- below key `i` by length, above a leaf: down edge `i`
     have hi : i < ks.length := by
       have : (cEnd i).eval env = false := hcd.2.2.2.2.1; rw [eEnd] at this; simp at this; omega
@@ -625,7 +680,7 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have hle : m.length ≤ ks[i].2.1.length := by
       have : (selLe (klS i) (.var 29) (klS i)).eval env = true := hcd.2.2.1; rw [(hsel hi).2] at this; simpa using this
     have hltc : monoCmp m ks[i].2.1 = .lt := by rw [hlen hi h0]; exact Nat.compare_eq_lt.mpr (by omega)
-    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w4 ok4 cv4 ?_⟩))
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w4 ok4 cv4 ?_, mu_sdn (g' := g') rfl (.inl rfl) (by omega)⟩))
     show findKey m ks = ((BitVec.ofNat 64 i).toNat, false)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), findKey_at hi (fun j hj hj' => hlt j hj hj') hltc (by decide)]
     rfl
@@ -642,7 +697,7 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have hle : m.length ≤ ks[i].2.1.length := by
       have : (selLe (klS i) (.var 29) (klS i)).eval env = true := hcd.2.2.1; rw [(hsel hi).2] at this; simpa using this
     have hltc : monoCmp m ks[i].2.1 = .lt := by rw [hlen hi h0]; exact Nat.compare_eq_lt.mpr (by omega)
-    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w5 ok5 cv5 ?_ h40⟩)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w5 ok5 cv5 ?_ h40, mu_rank rfl (by simp [Pos.Ok]) (by simp [rank])⟩)
     show findKey m ks = ((BitVec.ofNat 64 i).toNat, false)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), findKey_at hi (fun j hj hj' => hlt j hj hj') hltc (by decide)]
     rfl
@@ -654,13 +709,13 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have hgt : ¬m.length ≤ ks[i].2.1.length := by
       have : (selLe (klS i) (.var 29) (klS i)).eval env = false := hcd.1; rw [(hsel hi).2] at this; simpa using this
     have hgtc : monoCmp m ks[i].2.1 = .gt := by rw [hlen hi h0]; exact Nat.compare_eq_gt.mpr (by omega)
-    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w6 ok6 cv6 hi hgtc⟩))))
+    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w6 ok6 cv6 hi hgtc, mu_sk1 (g' := g') rfl (.inl rfl) hi11⟩))))
   · -- both keys with words: key `i`'s words
     have hi : i < ks.length := by
       have : (cEnd i).eval env = false := hcd.2.1; rw [eEnd] at this; simp at this; omega
     have h0 : min ks[i].2.1.length m.length ≠ 0 := by
       have : (cMin0 i).eval env = false := hcd.1; rw [hmin hi] at this; simpa using this
-    exact .done _ (.inr (.inr (.inr (.inr ⟨_, out_sw hpre hS hA hs hsc hm hpc w7 ok7 cv7 hi (by omega)⟩))))
+    exact .done _ (.inr (.inr (.inr (.inr ⟨_, out_sw hpre hS hA hs hsc hm hpc w7 ok7 cv7 hi (by omega), mu_sw0 (g' := g') rfl⟩))))
 
 omit [Host] in
 /-- `cmpq` of two words, negated: they differ. -/
@@ -728,7 +783,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     (ok8 : edgeOk2 [] (sw 544 i) (sk 544 (i + 1)) 7 S8 [] = true)
     (cv8 : ((sw 544 i).dirty ++ []).all (covered [] [] (sw 544 i) (sk 544 (i + 1))) = true)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sw 544 i) (PSw rt σ0 m0 f g tf tg i) g' st) :
-    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i) st := by
+    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i (.sw i) g') st := by
   have hc : Std0 (sw 544 i) = true := rfl
   have hAc : ScanCut (sw 544 i) := ⟨hc, rfl⟩
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs, hsc, hi, h43, h46, h45, hj, htake⟩ := hA.p
@@ -738,6 +793,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
   have hks : Node.keys (.mk a ks es) = ks := rfl
   rw [hks] at hi
   simp only [hks] at h43 h46 h45 htake
+  have hi11 : i ≤ 11 := by rw [NodeAt.eq_def] at hn; have := hn.1; omega
   obtain ⟨-, -, hle, h63, -, hkw⟩ := node_key hn hb rfl hi
   set env := (sw 544 i).envAt k g' st.data with henv
   set j := (g' 44).toNat with hjdef
@@ -800,7 +856,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have h31 : (g' 31).toNat ≠ 0 := by
       have : (SBool.not cLeaf).eval env = true := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .lt := by rw [hword hne]; exact Nat.compare_eq_lt.mpr (by omega)
-    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w1 ok1 cv1 ?_⟩))
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w1 ok1 cv1 ?_, mu_sdn (g' := g') rfl (.inr rfl) (by omega)⟩))
     show _ = ((BitVec.ofNat 64 i).toNat, false)
     rw [hlit, hfk _ ho (by decide)]; rfl
   · -- below at word `j`, at a leaf: the leaf edge `i`
@@ -811,7 +867,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have h31 : (g' 31).toNat = 0 := by
       have : (SBool.not cLeaf).eval env = false := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .lt := by rw [hword hne]; exact Nat.compare_eq_lt.mpr (by omega)
-    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w2 ok2 cv2 ?_ hsc.2.1⟩)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w2 ok2 cv2 ?_ hsc.2.1, mu_rank rfl (by simp [Pos.Ok]) (by simp [rank])⟩)
     show _ = ((BitVec.ofNat 64 i).toNat, false)
     rw [hlit, hfk _ ho (by decide)]; rfl
   · -- above at word `j`: the next key
@@ -820,14 +876,14 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have hgt : ¬m[j] ≤ ks[i].2.1[j] := by
       have : (selLe wS (.load 8 0 8) (.load 7 0 8)).eval env = false := hcd.1; rw [selw.2] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .gt := by rw [hword hne]; exact Nat.compare_eq_gt.mpr (by omega)
-    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w3 ok3 cv3 hi ho⟩))))
+    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w3 ok3 cv3 hi ho, mu_sk1 (g' := g') rfl (.inr rfl) hi11⟩))))
   · -- equal, words left: the next word
     have he : m[j] = ks[i].2.1[j] := by
       have : cWne.eval env = false := hcd.2.1; rw [eWne] at this; simpa using this
     have hmore : min m.length ks[i].2.1.length ≠ j + 1 := by
       have : cMore.eval env = true := hcd.1; rw [eMore] at this; simpa using this
     exact .done _ (.inr (.inr (.inr (.inr ⟨_, out_sww hpre hS hA hs hsc hi h43 h46 h45
-      (take_succ_of_eq htake hjm hjk he) (by omega) hm hpc w4 ok4 cv4⟩))))
+      (take_succ_of_eq htake hjm hjk he) (by omega) hm hpc w4 ok4 cv4, mu_sww (g' := g') rfl (by have := (g' 45).isLt; omega)⟩))))
   · -- equal to the shorter length, equal lengths: found
     have he : m[j] = ks[i].2.1[j] := by
       have : cWne.eval env = false := hcd.2.2.2.1; rw [eWne] at this; simpa using this
@@ -837,7 +893,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
       have : (selEq wS (.var 29) wS).eval env = true := hcd.1; rw [sell.1] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .eq := by rw [hlens he hmin, hq]; exact Nat.compare_eq_eq.mpr rfl
     exact .done _ (.inr (.inr (.inl ⟨_, out_fd hAc hA hs hm hpc w5 (by omega) ok5 cv5
-      (by rw [hfk _ ho (by decide)]; rfl)⟩)))
+      (by rw [hfk _ ho (by decide)]; rfl), mu_rank rfl (by simp [Pos.Ok]) (by simp [rank])⟩)))
   · -- equal to the shorter length, the key shorter, above a leaf: down edge `i`
     have he : m[j] = ks[i].2.1[j] := by
       have : cWne.eval env = false := hcd.2.2.2.2.1; rw [eWne] at this; simpa using this
@@ -850,7 +906,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have h31 : (g' 31).toNat ≠ 0 := by
       have : (SBool.not cLeaf).eval env = true := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .lt := by rw [hlens he hmin]; exact Nat.compare_eq_lt.mpr (by omega)
-    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w6 ok6 cv6 ?_⟩))
+    refine .done _ (.inr (.inl ⟨_, out_sd hpre hS hAc hA hs (by omega) hm hpc w6 ok6 cv6 ?_, mu_sdn (g' := g') rfl (.inr rfl) (by omega)⟩))
     show _ = ((BitVec.ofNat 64 i).toNat, false)
     rw [hlit, hfk _ ho (by decide)]; rfl
   · -- the key shorter, at a leaf: the leaf edge `i`
@@ -865,7 +921,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have h31 : (g' 31).toNat = 0 := by
       have : (SBool.not cLeaf).eval env = false := hcd.1; simp only [SBool.eval, eLeaf] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .lt := by rw [hlens he hmin]; exact Nat.compare_eq_lt.mpr (by omega)
-    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w7 ok7 cv7 ?_ hsc.2.1⟩)
+    refine .done _ (.inl ⟨_, out_vac (nd := .mk a ks es) hAc hA (h31 ▸ hs) hm hpc w7 ok7 cv7 ?_ hsc.2.1, mu_rank rfl (by simp [Pos.Ok]) (by simp [rank])⟩)
     show _ = ((BitVec.ofNat 64 i).toNat, false)
     rw [hlit, hfk _ ho (by decide)]; rfl
   · -- the key longer: the next key
@@ -876,7 +932,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     have hgt : ¬m.length ≤ ks[i].2.1.length := by
       have : (selLe wS (.var 29) wS).eval env = false := hcd.1; rw [sell.2] at this; simpa using this
     have ho : monoCmp m ks[i].2.1 = .gt := by rw [hlens he hmin]; exact Nat.compare_eq_gt.mpr (by omega)
-    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w8 ok8 cv8 hi ho⟩))))
+    exact .done _ (.inr (.inr (.inr (.inl ⟨_, out_sk hA hs hsc hm hpc w8 ok8 cv8 hi ho, mu_sk1 (g' := g') rfl (.inr rfl) hi11⟩))))
 
 end
 

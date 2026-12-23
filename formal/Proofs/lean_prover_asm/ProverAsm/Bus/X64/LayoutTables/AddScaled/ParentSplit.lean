@@ -52,18 +52,6 @@ def PSp (half : Bool) (C : SpC) (g' : Nat → BitVec 64) (d : MachineData) : Pro
 
 end
 
-/-- **A climb step within its level** to a later place, the height (103) and the entries left (22) kept. -/
-theorem mu_cl {p q : Pos} {g g' : Nat → BitVec 64} {x y : Nat} (h22 : g' 22 = g 22) (h103 : g' 103 = g 103)
-    (hr : rank q = rank p) (hq : loc q g' = climbM q g' y) (hp : loc p g = climbM p g x)
-    (hc : climbAt q < climbAt p) (hy : y < QB) : μ q g' < μ p g := by
-  refine mu_loc h22 hr ?_
-  rw [hq, hp]
-  unfold climbM
-  rw [h103]
-  have : (climbAt q + 1) * QB ≤ climbAt p * QB := Nat.mul_le_mul_right _ hc
-  rw [Nat.add_mul] at this
-  omega
-
 /-- The ghosts `PSp` reads but the side's (131, read by its low byte): `Up`'s, the parent's and the halves'
 (100 to 111), the new node (130), the index in the half (132), the middle (133). -/
 def SpG (j : Nat) : Prop := UpG j ∨ (100 ≤ j ∧ j ≤ 111) ∨ j = 130 ∨ j = 132 ∨ j = 133

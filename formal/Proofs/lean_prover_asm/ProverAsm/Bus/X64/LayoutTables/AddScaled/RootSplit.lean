@@ -81,7 +81,8 @@ theorem up_df {hl : Nat} {ctx : Path} {l r : Node} {kup : KV} {ws : List (BitVec
 theorem rp0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp0 (PR rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp1 (PRt rt S σ0 m0 f g tf tg []) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp1 (PRt rt S σ0 m0 f g tf tg []) g'' st' ∧
+        μ (.rp 1) g'' < μ (.rp 0) g') st := by
   have hC := ctx hpre hS
   have hc : Std0 rp0 = true := by decide +kernel
   obtain ⟨l, kup, r, hU, hK⟩ := hA.p
@@ -107,7 +108,7 @@ theorem rp0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   refine .done _ (.inr ⟨g'', next_as hA hm hpc (B := rp1) (σ := [(175, .load 5 0 8)]) (p := 6)
     (lim := [(0, 40, 48), (0, 48, 56), (0, 88, 96), (0, 176, 184)]) (by decide +kernel) (by decide +kernel)
     (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-    ⟨l, kup, r, by rw [← hg'', hg 170 (by decide)]; exact hU', ?_, g175⟩⟩)
+    ⟨l, kup, r, by rw [← hg'', hg 170 (by decide)]; exact hU', ?_, g175⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
   rw [← hg'']
   obtain ⟨k1, k2, k3, k4, k5⟩ := hK
   exact ⟨(hg 174 (by decide)).trans k1, (hg 171 (by decide)).trans k2, (hg 172 (by decide)).trans k3,
@@ -118,7 +119,8 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp1 (PRt rt S σ0 m0 f g tf tg []) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp2 (PRp2 rt S σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp2 (PRp2 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.rp 2) g'' < μ (.rp 1) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 rp1 = true := by decide +kernel
@@ -139,7 +141,7 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
     (σ := [(177, .load 5 8 8)]) (res := [(.rax, 176)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := [])
     (cp := []) (H' := Hp σ0 m0) (P' := PRp2 rt S σ0 m0 f g tf tg)
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
-    (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
+    (by decide +kernel) ?_) fun st2 h => ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   have hpost := hal.1
   set env := rp1.envAt k g' st.data
@@ -182,7 +184,8 @@ region. -/
 theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp2 (PRp2 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.rp 3) g'' < μ (.rp 2) g') st := by
   have hc : Std0 rp2 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
@@ -196,7 +199,7 @@ theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hg : gOf [] (rp2.envAt k g' st.data) = g' := funext fun _ => rfl
   have e6 : (rp3.regions g')[6]? = some (g' 176, 640) := rfl
   refine .done _ (.inr ⟨_, next_as hA hm hpc (B := rp3) (σ := []) (p := 6) (lim := []) (by decide +kernel)
-    (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq) ?_⟩)
+    (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq) ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
   · rw [hg]
     refine fresh2_kept (fresh_worldM_rw hpre hS hk0 hWM (by decide +kernel) h17 h5 ⟨h18, h19, h20, h21⟩
       (fun r hr b sz hb => ?_) (fun r r2 hr hr2 hne b sz b2 sz2 hb hb2 => ?_)) (hm.kept_ro hA.wf)
@@ -217,7 +220,8 @@ height plus one (178) zero stops at `unwrap_failed`; else `rp4`, the halves regi
 theorem rp3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp4 (PRp4 rt S σ0 m0 f g tf tg) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp4 (PRp4 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.rp 4) g'' < μ (.rp 3) g') st := by
   have hC := ctx hpre hS
   have hc : Std0 rp3 = true := by decide +kernel
   obtain ⟨h176, h177, l, kup, r, hU, hK, h175⟩ := hA.p
@@ -311,7 +315,7 @@ theorem rp3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     (p := 7) (lim := [(6, 544, 552), (6, 538, 540), (6, 0, 8)]) (by decide +kernel) (by decide +kernel) hfr
     (fun q hq => by cases hq)
     (fun q hq => alignB_bd (g' := g'') hpre hS (c := rp4) (by decide +kernel) ((hg 17 (by decide)).trans h17) q
-      (by rwa [show rp4.bounds = alignB from rfl] at hq)) hP⟩)
+      (by rwa [show rp4.bounds = alignB from rfl] at hq)) hP, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
 
 end
 

@@ -282,8 +282,10 @@ theorem kv_of_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
 theorem lt_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) lt (PLt rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' ∨
-      At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st') st := by
+      (At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .kv g'' < μ .lt g') ∨
+      (At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .ac g'' < μ .lt g')) st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
   obtain ⟨t, h, hB, hfe⟩ := hA.p
   have hc : Std0 lt = true := by decide
@@ -298,23 +300,25 @@ theorem lt_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
   · -- its first entry
     have hlt : (frontEdge t 0).2 < (stepAt t 0 0).len := by
       have a := hcd.1; dsimp only at a; rw [hult] at a; simpa using a
-    refine .done _ ⟨_, .inl (kv_of_leaf (σ := [(32, .ptr 6 0), (33, .lit 0), (34, .lit 0), (23, .ptr 6 0),
-      (24, .lit 1)]) hpre hS' hA hc hB hsp hlt hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide)
+    refine .done _ ⟨_, .inl ⟨kv_of_leaf (σ := [(32, .ptr 6 0), (33, .lit 0), (34, .lit 0), (23, .ptr 6 0),
+      (24, .lit 1)]) hpre hS' hA hc hB hsp hlt hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel)
       rfl rfl rfl (by rw [gOf_some rfl]; exact hp6) (by rw [gOf_some rfl, hfe]; rfl)
-      (by rw [gOf_some rfl, hfe]; rfl) (by rw [gOf_some rfl]; exact hp6) (by rw [gOf_some rfl, hfe]; rfl))⟩
+      (by rw [gOf_some rfl, hfe]; rfl) (by rw [gOf_some rfl]; exact hp6) (by rw [gOf_some rfl, hfe]; rfl), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩⟩
   · -- the climb
     have hle : (stepAt t 0 0).len ≤ (frontEdge t 0).2 := by
       have a := hcd.1; dsimp only at a; rw [hult] at a; simpa using a
-    exact .done _ ⟨_, .inr (ac_of_leaf hpre hS' hA hc hB hsp hr6 hle hm hpc (by heavy_decide) (by heavy_decide)
-      (by heavy_decide))⟩
+    exact .done _ ⟨_, .inr ⟨ac_of_leaf hpre hS' hA hc hB hsp hr6 hle hm hpc (by decide +kernel) (by decide +kernel)
+      (by decide +kernel), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩⟩
 
 /-- **The next entry**: at the front edge's leaf, its entry after the edge, or the climb; the leaf is
 not null. -/
 theorem o1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) o1 (PO1 rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' ∨
-      At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st') st := by
+      (At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .kv g'' < μ .o1 g') ∨
+      (At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .ac g'' < μ .o1 g')) st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
   obtain ⟨t, h, kk, hB, -, hfe⟩ := hA.p
   have hc : Std0 o1 = true := by decide
@@ -343,20 +347,20 @@ theorem o1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
   · -- the climb
     have hle : (stepAt t kk 0).len ≤ (frontEdge t kk).2 := by
       have a := hcd.1; dsimp only at a; rw [sb_not, hult] at a; simpa using a
-    exact .done _ ⟨_, .inr (ac_of_leaf hpre hS' hA hc hB hsp hr6 hle hm hpc (by heavy_decide) (by heavy_decide)
-      (by heavy_decide))⟩
+    exact .done _ ⟨_, .inr ⟨ac_of_leaf hpre hS' hA hc hB hsp hr6 hle hm hpc (by decide +kernel) (by decide +kernel)
+      (by decide +kernel), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩⟩
   · -- the leaf's entry
     have hlt : (frontEdge t kk).2 < (stepAt t kk 0).len := by
       have a := hcd.1; dsimp only at a; rw [sb_not, hult] at a; simpa using a
     have e24 : (g' 24).toNat = (frontEdge t kk).2 := h24
-    refine .done _ ⟨_, .inl (kv_of_leaf (σ := [(32, .ptr 6 0), (33, .var 24),
+    refine .done _ ⟨_, .inl ⟨kv_of_leaf (σ := [(32, .ptr 6 0), (33, .var 24),
       (34, .bin .add .W64 (.var 24) (.bin .mul .W64 (.var 24) (.lit 2))), (23, .ptr 6 0),
-      (24, .bin .add .W64 (.var 24) (.lit 1))]) hpre hS' hA hc hB hsp hlt hm hpc (by heavy_decide)
-      (by heavy_decide) (by heavy_decide) rfl rfl rfl (by rw [gOf_some rfl]; exact hp6)
+      (24, .bin .add .W64 (.var 24) (.lit 1))]) hpre hS' hA hc hB hsp hlt hm hpc (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) rfl rfl rfl (by rw [gOf_some rfl]; exact hp6)
       (by rw [gOf_some rfl]; exact h24)
       (by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [triple_toNat (by omega), e24])
       (by rw [gOf_some rfl]; exact hp6)
-      (by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [add_one (by omega), e24]))⟩
+      (by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [add_one (by omega), e24]), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩⟩
 
 /-- **The climb** at the path's node `j`: its parent's edge has no entry after it, climb on; else the
 parent is the entry's node, and the descent to the next leaf edge starts at the edge after the entry, by
@@ -364,9 +368,12 @@ parent is the entry's node, and the descent to the next leaf edge starts at the 
 theorem ac_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' ∨
-      At2 k m0 368 Out0 (Hp σ0 m0) (ex 0) (PEx rt σ0 m0 f g tf tg 0) g'' st' ∨
-      At2 k m0 368 Out0 (Hp σ0 m0) ed (PEd rt σ0 m0 f g tf tg) g'' st') st := by
+      (At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .ac g'' < μ .ac g') ∨
+      (At2 k m0 368 Out0 (Hp σ0 m0) (ex 0) (PEx rt σ0 m0 f g tf tg 0) g'' st' ∧
+        μ (.ex 0) g'' < μ .ac g') ∨
+      (At2 k m0 368 Out0 (Hp σ0 m0) ed (PEd rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .ed g'' < μ .ac g')) st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
   obtain ⟨t, h, kk, pre, s, post, j, hB, hsp, hj, h32, h36, h35⟩ := hA.p
   have hc : Std0 ac = true := by decide
@@ -437,12 +444,12 @@ theorem ac_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
         (ac.envAt k g' st.data) 32 = (stepAt t kk (j + 1)).addr := by rw [gOf_some rfl]; exact hp7
     have g36 : gOf [(32, .ptr 7 0), (36, .load 7 0 8), (35, .bin .add .W64 (.var 35) (.lit 1))]
         (ac.envAt k g' st.data) 36 = (stepAt t kk (j + 1 + 1)).addr := by rw [gOf_some rfl]; exact l0
-    refine .done _ ⟨_, .inl (next_oth (B := ac) (P' := PAc rt σ0 m0 f g tf tg)
+    refine .done _ ⟨_, .inl ⟨next_oth (B := ac) (P' := PAc rt σ0 m0 f g tf tg)
       (σ := [(32, .ptr 7 0), (36, .load 7 0 8), (35, .bin .add .W64 (.var 35) (.lit 1))])
-      hpre hS' hA hc hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by decide) (by decide)
+      hpre hS' hA hc hm hpc rfl rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide)
       (fun r hr b n hb => ?_) rfl (fun q hq => by simp [ac, mk] at hq)
-      ⟨t, h, kk, pre, s, post, j + 1, base_leaf hpre hS' hA hc hm (by heavy_decide) hB (gOf_cut rfl), hsp,
-        hlt2, g32, g36, by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; exact e1⟩)⟩
+      ⟨t, h, kk, pre, s, post, j + 1, base_leaf hpre hS' hA hc hm (by decide +kernel) hB (gOf_cut rfl), hsp,
+        hlt2, g32, g36, by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; exact e1⟩, mu_loc rfl rfl (by simp only [loc, upC]; rw [gOf_some (j := 35) rfl]; simp only [Sym.eval, envAt_vars]; rw [e1, h35]; have := (g' 35).isLt; omega)⟩⟩
     rcases reg_two (B := ac) (x := 32) (n0 := 544) (y := 36) (n1 := 544) rfl hr hb with
       ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hbj1, 0, by simp only [Step.blk]; omega,
@@ -460,19 +467,19 @@ theorem ac_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
     obtain ⟨hsb, -, hslt, hs11, hs640⟩ := s_info hF hsp
     have hsd := slot_of_split hsp hne hsb (hs640 hne) hslt hs11
-    refine .done _ ⟨_, .inr (.inl (next_oth (B := ex 0) (P' := PEx rt σ0 m0 f g tf tg 0)
+    refine .done _ ⟨_, .inr (.inl ⟨next_oth (B := ex 0) (P' := PEx rt σ0 m0 f g tf tg 0)
       (σ := [(32, .ptr 7 0), (33, .un (.zext .W16) .W32 (.load 6 536 2)), (36, .bin .add .W64 (.lit 552)
         (.bin .add .W64 (.ptr 7 0) (.bin .mul .W64 (.un (.zext .W16) .W32 (.load 6 536 2)) (.lit 8)))),
         (35, .bin .add .W64 (.var 35) (.lit 1)), (31, .bin .add .W64 (.var 35) (.lit 1))])
-      hpre hS' hA hc hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by decide) (by decide)
+      hpre hS' hA hc hm hpc rfl rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide)
       (fun r hr b n hb => ?_) rfl (fun q hq => by simp [ex, mk] at hq)
-      ⟨t, h, kk, pre, s, post, ⟨base_leaf hpre hS' hA hc hm (by heavy_decide) hB (gOf_cut rfl), hsp, hne,
+      ⟨t, h, kk, pre, s, post, ⟨base_leaf hpre hS' hA hc hm (by decide +kernel) hB (gOf_cut rfl), hsp, hne,
           by rw [gOf_some rfl, hp7, hys], by rw [gOf_some rfl]; exact hidx a4,
           by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1, hpj]⟩,
         by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1]; omega,
         by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1]; omega,
         by simp only [↓reduceIte]; rw [gOf_some (j := 36) rfl, hslot a4, gOf_some (j := 35) rfl]; simp only [Sym.eval, envAt_vars]
-           rw [e1, ← hpj]; exact hsd⟩))⟩
+           rw [e1, ← hpj]; exact hsd⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)⟩
     obtain ⟨rfl, rfl, rfl⟩ := reg_one (B := ex 0) (x := 36) (n0 := 8) rfl hr hb
     exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hsb, 544 + 8 * (s.idx + 1),
       by simp only [Step.blk, hs640 hne]; omega, by rw [gOf_some rfl, hslot a4]; rfl⟩
@@ -491,21 +498,21 @@ theorem ac_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
     obtain ⟨hsb, -, hslt, hs11, hs640⟩ := s_info hF hsp
     have hsd := slot_of_split hsp hne hsb (hs640 hne) hslt hs11
-    refine .done _ ⟨_, .inr (.inr (next_oth (B := ed) (P' := PEd rt σ0 m0 f g tf tg)
+    refine .done _ ⟨_, .inr (.inr ⟨next_oth (B := ed) (P' := PEd rt σ0 m0 f g tf tg)
       (σ := [(32, .ptr 7 0), (33, .un (.zext .W16) .W32 (.load 6 536 2)), (36, .bin .add .W64 (.lit 552)
         (.bin .add .W64 (.ptr 7 0) (.bin .mul .W64 (.un (.zext .W16) .W32 (.load 6 536 2)) (.lit 8)))),
         (35, .lit 0), (34, .bin .and .W64 (.bin .add .W64 (.var 35) (.lit 1)) (.lit 7)),
         (31, .bin .add .W64 (.var 35) (.lit 1))])
-      hpre hS' hA hc hm hpc rfl rfl (by heavy_decide) (by heavy_decide) (by decide) (by decide)
+      hpre hS' hA hc hm hpc rfl rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide)
       (fun r hr b n hb => ?_) rfl (fun q hq => by simp [ed, mk] at hq)
-      ⟨t, h, kk, pre, s, post, ⟨base_leaf hpre hS' hA hc hm (by heavy_decide) hB (gOf_cut rfl), hsp, hne,
+      ⟨t, h, kk, pre, s, post, ⟨base_leaf hpre hS' hA hc hm (by decide +kernel) hB (gOf_cut rfl), hsp, hne,
           by rw [gOf_some rfl, hp7, hys], by rw [gOf_some rfl]; exact hidx a3,
           by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [e1, hpj]⟩,
         by rw [gOf_some rfl, gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [and7_toNat, e1]
            show 0 % 2 ^ 64 < _; omega,
         by rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [and7_toNat, e1, hpj],
         by rw [gOf_some (j := 36) rfl, hslot a3, gOf_some (j := 35) rfl]; show SlotD _ _ _ _ (pre.length - 0 % 2 ^ 64) _
-           rw [Nat.zero_mod, Nat.sub_zero]; exact hsd⟩))⟩
+           rw [Nat.zero_mod, Nat.sub_zero]; exact hsd⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)⟩
     obtain ⟨rfl, rfl, rfl⟩ := reg_one (B := ed) (x := 36) (n0 := 8) rfl hr hb
     exact ⟨by decide, by decide, by decide, _, node_blk hB.1.1 hsb, 544 + 8 * (s.idx + 1),
       by simp only [Step.blk, hs640 hne]; omega, by rw [gOf_some rfl, hslot a3]; rfl⟩

@@ -100,7 +100,8 @@ theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 Out0 (Hp σ0 m0) v2 (PV2 rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 Out0 (Hp σ0 m0) v2 (PV2 rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v2 g'' < μ .v g') st := by
   unfold addScaledStack at hSr
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -221,7 +222,7 @@ theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack S
   let resM : List (Nat × Nat × Nat) := [(0, 184, 52), (0, 192, 53), (0, 200, 54)]
   refine Eventually.mono (At2.call hA hm1 hpc (hmul (eNew 1 0 0) c) hPc rfl (B := v2) (σ := σv) (res := [])
     (resM := resM) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 184, 208)]) (cp := [])
-    (Rc := scratch st1.data Sr) (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
+    (Rc := scratch st1.data Sr) (by decide +kernel) ?_) fun st2 h => ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
   intro st2 ⟨hsv, hes, hso, hdf2⟩
   -- the ghosts after the call
   have hx49 : (g' 49).toNat < 12 := by omega

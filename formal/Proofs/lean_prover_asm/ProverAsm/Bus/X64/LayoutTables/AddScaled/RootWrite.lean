@@ -73,7 +73,8 @@ over the halves, on to the value's update (`v`). -/
 theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp4 (PRp4 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ (.rp 4) g') st := by
   have hC := ctx hpre hS
   have hc : Std0 rp4 = true := by decide +kernel
   obtain ⟨⟨h176, h177, l, kup, r, hU, hK, h175⟩, h178a, h178, hn0, hn544⟩ := hA.p
@@ -413,7 +414,7 @@ theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       (nks[(g' 62).toNat].1, m, nks[(g' 62).toNat].2.2 + 1 * c))).entries = _
     rw [hhit, hTe, fk_succ f g hG.2.2.1]
   refine .done _ (.inr ⟨g'', At2.nextOut hA hm hpc (B := v) (σ := σV4) (p := 6) (lim := limR4)
-    (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ hP⟩)
+    (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_ hP, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
   -- the bytes written: `self`'s and the frame's, or the nodes', outer memory or the heap part
   have hsplit : ∀ q ∈ rp4.dirty ++ limR4, (q.1 = 6 ∧ q.2.2 ≤ 640) ∨ (q.1 = 7 ∧ q.2.2 ≤ 544) ∨
       (q.1 = 8 ∧ q.2.2 ≤ 544) ∨

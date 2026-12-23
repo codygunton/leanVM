@@ -38,7 +38,8 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc2 (PKc rt σ0 m0 f g tf tg true) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc3 (PCl rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc3 (PCl rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .kc3 g'' < μ .kc2 g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 kc2 = true := by decide +kernel
@@ -62,21 +63,21 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hW1 := world_leaf hpre hS hA hc hm (lim := [(0, 0, 8)]) (by heavy_decide) rfl hW
+  have hW1 := world_leaf hpre hS hA hc hm (lim := [(0, 0, 8)]) (by decide +kernel) rfl hW
   have hSp1 : Spare σ0 m0 σ [x] st1.data := fun b hb => (hSp b hb).kept hk1
   have hnb : NewBlk σ0 m0 σ st1.data x.1 x.2 := hSp1 x List.mem_cons_self
   have hxl : x ∈ σ.live := by
     obtain ⟨r, hr⟩ := swapLive_spare hW1.2.2.2.2.1
     exact hr.mem_iff.mpr List.mem_cons_self
-  have hrsp := rsp_leaf hA hc hm (by heavy_decide)
-  have hrdi : reg st1.data .rdi = g' 39 := hm.regs .rdi (.var 39) (by heavy_decide)
-  have hrsi : reg st1.data .rsi = kb.ptr := (hm.regs .rsi (.var 38) (by heavy_decide)).trans h38
+  have hrsp := rsp_leaf hA hc hm (by decide +kernel)
+  have hrdi : reg st1.data .rdi = g' 39 := hm.regs .rdi (.var 39) (by decide +kernel)
+  have hrsi : reg st1.data .rsi = kb.ptr := (hm.regs .rsi (.var 38) (by decide +kernel)).trans h38
   have hrdx : (reg st1.data .rdx).toNat = 8 * L := by
-    rw [show reg st1.data .rdx = g' 37 from hm.regs .rdx (.var 37) (by heavy_decide)]; exact h37
+    rw [show reg st1.data .rdx = g' 37 from hm.regs .rdx (.var 37) (by decide +kernel)]; exact h37
   -- the key's bytes at the call: the entry's
   have hsrc1 : ∀ j < 8 * L, st1.data.dmem.get? (kb.ptr + BitVec.ofNat 64 j) =
       m0.dmem.get? (kb.ptr + BitVec.ofNat 64 j) := fun j hj =>
-    mine_leaf hC hA (std0_dirty hc) hm (lim := [(0, 0, 8)]) (by heavy_decide) (by heavy_decide) (hsb j hj)
+    mine_leaf hC hA (std0_dirty hc) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) (hsb j hj)
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
     refine ⟨?_, callee_stackOk hC hSr hrsp hk01, hW1.2.1⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
@@ -100,7 +101,7 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     exact ⟨fun ho => (hW1.1.2 a ho).elim hn' hu, hn', hu⟩
   refine Eventually.mono (At2.call hA hm hpc hcpy hPc rfl (σ := [(28, .var 39)]) (res := []) (resM := [])
     (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
-    (Rc := fun a => scratch st1.data Sr a ∨ InRange x.1 x.2 a) (by heavy_decide) ?_) fun st2 h => ⟨_, h⟩
+    (Rc := fun a => scratch st1.data Sr a ∨ InRange x.1 x.2 a) (by decide +kernel) ?_) fun st2 h => ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
   intro st2 ⟨⟨⟨dd, ⟨_, hby, hsa, hsv⟩, hsd⟩, hkept⟩, hdf2⟩
   dsimp only at hby hsa
   rw [hrdi, hrsi, hrdx] at hby
@@ -133,7 +134,7 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
       fun r b sz hr j hj hrc => ?_, hkept, hsv.1⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
-    fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide) h))
+    fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h)), ?_⟩
   · -- the cut's regions: none of the scratch stack's nor the new block's
     have := call_apart0 hpre hS hA hc hSr hW1.1 hrsp (G := fun a => InRange x.1 x.2 a)
