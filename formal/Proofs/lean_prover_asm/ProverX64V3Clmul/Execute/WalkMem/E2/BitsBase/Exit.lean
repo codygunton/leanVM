@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.ErrPath
+public import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `bits_base` failures (x86-64): to the error exit
