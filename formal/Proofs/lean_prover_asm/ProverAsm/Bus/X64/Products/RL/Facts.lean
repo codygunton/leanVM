@@ -256,8 +256,8 @@ def vblk (sz : Nat) (cap ptr : BitVec 64) : List (BitVec 64 × Nat) :=
 
 /-- The blocks of the trees' states (`TreesLive`'s) and of the `SplitEq`'s tables (`SplitEqLive`'s). -/
 def liveBlocks (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
-  ((List.finRange 3).flatMap fun t => vblk 24 (stG g t 0) (stG g t 1) ++ vblk 16 (stG g t 3) (stG g t 4) ++
-    vblk 1536 (stG g t 7) (stG g t 8)) ++
+  ((List.finRange 3).flatMap fun t : Fin 3 => vblk 24 (stG g t.val 0) (stG g t.val 1) ++
+    vblk 16 (stG g t.val 3) (stG g t.val 4) ++ vblk 1536 (stG g t.val 7) (stG g t.val 8)) ++
   (vblk 24 (g 1012) (g 1002) ++ vblk 24 (g 1009) (g 1010) ++ vblk 192 (g 1000 >>> 3) (g 1004))
 
 /-- **The trees' and the `SplitEq`'s blocks pairwise different** (no two of their `Vec`s share a
@@ -309,27 +309,160 @@ theorem NoLine.ne [Kraken.Labels] {T : Nat} {sc : Scratches} {bs : List (BitVec 
   rw [e] at h0 ⊢
   exact fun he => h i hi h0 (he ▸ hb)
 
+/-- The scratches' cells kept from `d` to `d'`. -/
+def CellsKept (T : Nat) (sc : Scratches) (d d' : DataMem) : Prop :=
+  ∀ i < T, ∀ x, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes x → d'.get? x = d.get? x
+
+theorem CellsKept.line {T : Nat} {sc : Scratches} {d d' : DataMem} (hc : CellsKept T sc d d') {i : Nat}
+    (hi : i < T) : lineAt d' (scratchCell (sc.tbs i) sc.off) = lineAt d (scratchCell (sc.tbs i) sc.off) := by
+  unfold lineAt
+  rw [wordOf_congr (d := d') (d' := d) (a := scratchCell (sc.tbs i) sc.off + 16#64) fun j hj =>
+      hc i hi _ (ProverAsm.Commit.X64.inRange_off _ (by unfold scratchCellBytes; omega)),
+    wordOf_congr (d := d') (d' := d) (a := scratchCell (sc.tbs i) sc.off + 8#64) fun j hj =>
+      hc i hi _ (ProverAsm.Commit.X64.inRange_off _ (by unfold scratchCellBytes; omega))]
+
+/-- Writes that miss `PoolReady`'s bytes keep the scratches' cells. -/
+theorem CellsKept.of_pool [Kraken.Labels] {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {d d' : DataMem} (h : ∀ x, PoolFoot T pool wp cell sc x → d'.get? x = d.get? x) : CellsKept T sc d d' :=
+  fun i hi x hx => h x (.inr (.inr (.inr (.inr ⟨i, hi, hx⟩))))
+
 /-- `NoLine` across a change of memory that keeps the scratches' cells, of fewer blocks. -/
 theorem NoLine.keep {T : Nat} {sc : Scratches} {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem}
-    (h : NoLine T sc bs d)
-    (hc : ∀ i < T, ∀ x, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes x → d'.get? x = d.get? x)
-    (hbs : ∀ b ∈ bs', b ∈ bs) : NoLine T sc bs' d' := by
+    (h : NoLine T sc bs d) (hc : CellsKept T sc d d') (hbs : ∀ b ∈ bs', b ∈ bs) : NoLine T sc bs' d' := by
   intro i hi
-  have e : lineAt d' (scratchCell (sc.tbs i) sc.off) = lineAt d (scratchCell (sc.tbs i) sc.off) := by
-    unfold lineAt
-    rw [wordOf_congr (d := d') (d' := d) (a := scratchCell (sc.tbs i) sc.off + 16#64) fun j hj =>
-        hc i hi _ (ProverAsm.Commit.X64.inRange_off _ (by unfold scratchCellBytes; omega)),
-      wordOf_congr (d := d') (d' := d) (a := scratchCell (sc.tbs i) sc.off + 8#64) fun j hj =>
-        hc i hi _ (ProverAsm.Commit.X64.inRange_off _ (by unfold scratchCellBytes; omega))]
-  rw [e]
+  rw [hc.line hi]
   exact fun h0 hm => h i hi h0 (hbs _ hm)
 
-/-- `NoLine` across writes that miss `PoolReady`'s bytes (the scratches' cells among them). -/
-theorem NoLine.frame [Kraken.Labels] {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-    {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem} (h : NoLine T sc bs d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hR : ∀ x, R x → ¬PoolFoot T pool wp cell sc x)
-    (hbs : ∀ b ∈ bs', b ∈ bs) : NoLine T sc bs' d' :=
-  h.keep (fun i hi x hx => hs x fun hr => hR x hr (.inr (.inr (.inr (.inr ⟨i, hi, hx⟩))))) hbs
+/-- **The scratches' lines live**: the line each of the `T` scratches' cells names in `d`, when it has
+one, is live at `σ` (as `PoolReady` has it). -/
+def LinesLive (T : Nat) (sc : Scratches) (σ : RtState) (d : DataMem) : Prop :=
+  ∀ i < T, 0 < (lineAt d (scratchCell (sc.tbs i) sc.off)).2 →
+    lineBlock (lineAt d (scratchCell (sc.tbs i) sc.off)) ∈ σ.live
+
+/-- The pool ready, its lines live. -/
+theorem PoolReady.linesLive [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+    (hp : PoolReady σ T pool wp cell { sc with lines := lines } d) : LinesLive T sc σ d := fun i hi => by
+  have e : lines i = lineAt d (scratchCell (sc.tbs i) sc.off) := ScratchAt.line_eq (hp.2.2.2 i hi).1
+  rw [← e]
+  exact (hp.2.2.2 i hi).2.1
+
+/-- `b` is the line of one of the `T` scratches' cells in `d`. -/
+def LinesHas (T : Nat) (sc : Scratches) (d : DataMem) (b : BitVec 64 × Nat) : Prop :=
+  ∃ i < T, 0 < (lineAt d (scratchCell (sc.tbs i) sc.off)).2 ∧
+    lineBlock (lineAt d (scratchCell (sc.tbs i) sc.off)) = b
+
+/-- A nonempty block is none of the blocks apart from it. -/
+theorem ne_of_apart {b c : BitVec 64 × Nat} (h : Apart b.1 b.2 c.1 c.2) (hb : 0 < b.2) : b ≠ c := by
+  rintro rfl
+  unfold Apart at h
+  omega
+
+/-- **Blocks a part holds** (`bs`): live at `σ` and allowed by `bk` (`Blk`), pairwise different, none a
+scratch's line (`NoLine`), the scratches' lines live (`LinesLive`). A `free` of one of them keeps the
+others and the pool's lines live (`Owns.free`), a block handed out joins them (`Owns.alloc`). -/
+structure Owns (bk : BitVec 64 × Nat → Prop) (T : Nat) (sc : Scratches) (bs : List (BitVec 64 × Nat))
+    (σ : RtState) (d : DataMem) : Prop where
+  live : ∀ b ∈ bs, b ∈ σ.live ∧ bk b
+  nodup : bs.Nodup
+  noLine : NoLine T sc bs d
+  lines : LinesLive T sc σ d
+
+variable {bk : BitVec 64 × Nat → Prop} {T : Nat} {sc : Scratches} {bs : List (BitVec 64 × Nat)}
+  {σ σ' : RtState} {d d' : DataMem}
+
+/-- `Owns` of some of the blocks. -/
+theorem Owns.mono (h : Owns bk T sc bs σ d) {bs' : List (BitVec 64 × Nat)} (hbs : ∀ b ∈ bs', b ∈ bs)
+    (hnd : bs'.Nodup) : Owns bk T sc bs' σ d :=
+  ⟨fun b hb => h.live b (hbs b hb), hnd, h.noLine.keep (fun _ _ _ _ => rfl) hbs, h.lines⟩
+
+/-- `Owns` across a change of memory that keeps the scratches' cells and of the runtime that keeps the
+live blocks live (writes off the pool, a `KeepsLive` runtime call). -/
+theorem Owns.keep (h : Owns bk T sc bs σ d) (hc : CellsKept T sc d d') (hkl : KeepsLive σ σ') :
+    Owns bk T sc bs σ' d' :=
+  ⟨fun b hb => ⟨hkl _ (h.live b hb).1, (h.live b hb).2⟩, h.nodup, h.noLine.keep hc fun _ h => h,
+    fun i hi h0 => by rw [hc.line hi] at h0 ⊢; exact hkl _ (h.lines i hi h0)⟩
+
+/-- **`Owns` across a `free`** of one of the blocks, `b` (the live blocks `σ`'s but `b`). -/
+theorem Owns.free (h : Owns bk T sc bs σ d) {b : BitVec 64 × Nat} (hb : b ∈ bs) (hc : CellsKept T sc d d')
+    (hl : σ'.live = σ.live.erase b) : Owns bk T sc (bs.erase b) σ' d' := by
+  have hm : ∀ c ∈ bs.erase b, c ∈ bs ∧ c ≠ b := fun c hc' =>
+    ⟨List.mem_of_mem_erase hc', fun he => List.Nodup.not_mem_erase h.nodup (he ▸ hc')⟩
+  refine ⟨fun c hc' => ?_, h.nodup.erase b, h.noLine.keep hc fun c hc' => (hm c hc').1, fun i hi h0 => ?_⟩
+  · rw [hl]
+    exact ⟨(List.mem_erase_of_ne (hm c hc').2).mpr (h.live c (hm c hc').1).1, (h.live c (hm c hc').1).2⟩
+  · rw [hc.line hi] at h0 ⊢
+    rw [hl]
+    exact (List.mem_erase_of_ne fun he => h.noLine i hi h0 (by rw [he]; exact hb)).mpr (h.lines i hi h0)
+
+/-- **`Owns` across an allocation** of the nonempty block `q`, allowed by `bk`, new among the live
+blocks (`(q :: L)`, apart from them, `LiveApart`), `L` holding the blocks and the pool's lines
+(`hL`). -/
+theorem Owns.alloc (h : Owns bk T sc bs σ d) {q : BitVec 64 × Nat} (hq : 0 < q.2) (hbq : bk q)
+    (hc : CellsKept T sc d d') {L : List (BitVec 64 × Nat)} (hl : σ'.live = q :: L)
+    (hla : LiveDisjoint σ') (hL : ∀ b ∈ σ.live, b ∈ bs ∨ LinesHas T sc d b → b ∈ L) :
+    Owns bk T sc (q :: bs) σ' d' := by
+  unfold LiveDisjoint at hla
+  rw [hl] at hla
+  have hne : ∀ b ∈ L, q ≠ b := fun b hb => ne_of_apart (List.rel_of_pairwise_cons hla hb) hq
+  refine ⟨fun b hb => ?_, List.nodup_cons.mpr ⟨fun hm => hne _ (hL _ (h.live q hm).1 (.inl hm)) rfl,
+    h.nodup⟩, fun i hi h0 hm => ?_, fun i hi h0 => ?_⟩
+  · rw [hl]
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact ⟨List.mem_cons_self .., hbq⟩
+    · exact ⟨List.mem_cons_of_mem _ (hL _ (h.live b hb).1 (.inl hb)), (h.live b hb).2⟩
+  · rw [hc.line hi] at h0 hm
+    rcases List.mem_cons.mp hm with he | hm
+    · exact hne _ (hL _ (h.lines i hi h0) (.inr ⟨i, hi, h0, rfl⟩)) he.symm
+    · exact h.noLine i hi h0 hm
+  · rw [hc.line hi] at h0 ⊢
+    rw [hl]
+    exact List.mem_cons_of_mem _ (hL _ (h.lines i hi h0) (.inr ⟨i, hi, h0, rfl⟩))
+
+theorem vecLive_iff {sz : Nat} {cap ptr : BitVec 64} :
+    VecLive bk σ sz cap ptr ↔ ∀ b ∈ vblk sz cap ptr, b ∈ σ.live ∧ bk b := by
+  unfold VecLive vblk
+  by_cases h0 : cap = 0
+  · subst h0
+    simp
+  · simp only [h0, ↓reduceIte, List.mem_singleton, forall_eq, false_or]
+
+/-- The blocks of the trees' states and of the `SplitEq`'s tables live and allowed. -/
+theorem liveBlocks_iff {g : Nat → BitVec 64} :
+    (∀ b ∈ liveBlocks g, b ∈ σ.live ∧ bk b) ↔ TreesLive bk σ g ∧ SplitEqLive bk σ g := by
+  unfold TreesLive SplitEqLive
+  simp only [vecLive_iff]
+  constructor
+  · intro h
+    have ht : ∀ t : Fin 3, ∀ b, b ∈ vblk 24 (stG g t 0) (stG g t 1) ++ vblk 16 (stG g t 3) (stG g t 4) ++
+        vblk 1536 (stG g t 7) (stG g t 8) → b ∈ σ.live ∧ bk b := fun t b hb =>
+      h b (List.mem_append_left _ (List.mem_flatMap.mpr ⟨t, List.mem_finRange t, hb⟩))
+    have hs : ∀ b, b ∈ vblk 24 (g 1012) (g 1002) ++ vblk 24 (g 1009) (g 1010) ++
+        vblk 192 (g 1000 >>> 3) (g 1004) → b ∈ σ.live ∧ bk b := fun b hb => h b (List.mem_append_right _ hb)
+    exact ⟨fun t => ⟨fun b hb => ht t b (by simp [hb]), fun b hb => ht t b (by simp [hb]),
+        fun b hb => ht t b (by simp [hb])⟩,
+      fun b hb => hs b (by simp [hb]), fun b hb => hs b (by simp [hb]), fun b hb => hs b (by simp [hb])⟩
+  · rintro ⟨hT, h1, h2, h3⟩ b hb
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨t, -, hb⟩ := List.mem_flatMap.mp hb
+      rcases List.mem_append.mp hb with hb | hb
+      · rcases List.mem_append.mp hb with hb | hb
+        · exact (hT t).1 b hb
+        · exact (hT t).2.1 b hb
+      · exact (hT t).2.2 b hb
+    · rcases List.mem_append.mp hb with hb | hb
+      · rcases List.mem_append.mp hb with hb | hb
+        · exact h1 b hb
+        · exact h2 b hb
+      · exact h3 b hb
+
+/-- **The trees' and the `SplitEq`'s blocks held** (`Owns` of `liveBlocks`): `TreesLive`,
+`SplitEqLive`, `TreesApart`, none a scratch's line, the scratches' lines live. -/
+theorem owns_liveBlocks {g : Nat → BitVec 64} :
+    Owns bk T sc (liveBlocks g) σ d ↔ (TreesLive bk σ g ∧ SplitEqLive bk σ g) ∧ TreesApart g ∧
+      NoLine T sc (liveBlocks g) d ∧ LinesLive T sc σ d :=
+  ⟨fun h => ⟨liveBlocks_iff.mp h.live, h.nodup, h.noLine, h.lines⟩,
+    fun ⟨h1, h2, h3, h4⟩ => ⟨liveBlocks_iff.mpr h1, h2, h3, h4⟩⟩
 
 end
 
