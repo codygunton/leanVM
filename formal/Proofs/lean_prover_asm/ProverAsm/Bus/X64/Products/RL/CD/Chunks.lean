@@ -9,8 +9,8 @@ public import ProverAsm.Bus.X64.Products.RL.E.Tags
 The chunks' `Vec` (`.LBB384_902`, 7502–7599): from `__rust_alloc`'s result (`chA`) through its first
 slot (`chB`) to the loop's head (`chL`), each slot (`chW`), and the growth by `__rust_realloc` (`chG`,
 `chN`) when the length reaches the capacity; out to tree 0's `coarsen` (`cc0`) or the failed growth
-(`e80`, a stop: it writes the error through the word at 640, `w640`, the local area's 672, then
-calls `handle_error`).
+(`e80`, a stop: it writes the error through the word at 640, the local area's 672, then calls
+`handle_error`).
 
 A slot's cut (`chB`, `chW`) has a region of its own (26), the 16 bytes of the slot: a window in the
 chunks' block that part d holds (`dChunk`), new at the edge (`fresh2_win`), its bytes the block's
@@ -173,15 +173,30 @@ theorem cutL_born {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {t
 /-- The edges of the chunks' loop by directive (`chSpec`'s). -/
 def chPairs : List (Nat × Nat) := [(7500, 7502), (7502, 7526), (7526, 7520), (7520, 7526), (7597, 7509), (7509, 7520)]
 
+/-- **The chunks' loop's measure** at part d's cut `i`: four times the slots left (`capMax + 1` less
+the length at the head `chL`, one fewer from a slot's cut on: `chW`, `chN`, `chG`), plus the cut's
+rank (`chL` 0, `chW` 1, `chN` 2, `chG` 3); `chA` and `chB` above the loop, its exits `0`. Each edge
+of the loop lowers it (`chStep`, `chL_step`). -/
+def chMu (i : Nat) (g : Nat → BitVec 64) : Nat :=
+  match i with
+  | 7500 => 4 * capMax + 6
+  | 7502 => 4 * capMax + 5
+  | 7526 => 4 * (capMax + 1 - (g 1325).toNat)
+  | 7520 => 4 * (capMax - (g 1325).toNat) + 1
+  | 7509 => 4 * (capMax - (g 1325).toNat) + 2
+  | 7597 => 4 * (capMax - (g 1325).toNat) + 3
+  | _ => 0
+
 section
 variable [Host]
 
 /-- **The chunks' bounds and block along an edge** of `chPairs` from `i` to `j`: from `i`'s bounds at
 the ghosts `env.vars`, the edge's conditions (`chSpec`'s) and the ghosts `g'` it sets, `j`'s, the
-chunks' block the same. -/
+chunks' block the same, the measure lower. -/
 theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) ∈ chPairs)
     (hc : ∀ c ∈ (chSpec i j).1, c.1.eval env = c.2) (hs : ∀ q ∈ (chSpec i j).2, g' q.1 = q.2.eval env)
-    (hinv : chInv i env.vars) : chInv j g' ∧ dChunk j g' = dChunk i env.vars := by
+    (hinv : chInv i env.vars) :
+    chInv j g' ∧ dChunk j g' = dChunk i env.vars ∧ chMu j g' < chMu i env.vars := by
   simp only [chPairs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hij
   rcases hij with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · /- `chA → chB`: the block not null, the window its first slot -/
@@ -190,7 +205,8 @@ theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) �
     have e27 : g' 1327 = env.vars 1327 := hs (1327, v 1327) (by decide)
     have h0 := nzC_ne (hc (nzC 1320, false) (by decide))
     obtain ⟨h4, hM⟩ := hinv
-    refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [e30, e20]⟩, ?_⟩
+    refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [e30, e20]⟩, ?_,
+      show 4 * capMax + 5 < 4 * capMax + 6 by omega⟩
     show chunkB (g' 1327) (g' 1320) = chunkB (env.vars 1327) (env.vars 1320)
     rw [e27, e20]
   · /- `chB → chL`: the first slot written -/
@@ -201,7 +217,7 @@ theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) �
     obtain ⟨h0, h4, hM, -⟩ := hinv
     have h1 : (g' 1325).toNat = 1 := by rw [e25]; rfl
     refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [h1, e27]; omega,
-      by rw [e26, h1]⟩, ?_⟩
+      by rw [e26, h1]⟩, ?_, show 4 * (capMax + 1 - (g' 1325).toNat) < 4 * capMax + 5 by omega⟩
     show chunkB (g' 1327) (g' 1320) = chunkB (env.vars 1327) (env.vars 1320)
     rw [e27, e20]
   · /- `chL → chW`: the length below the capacity -/
@@ -216,12 +232,15 @@ theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) �
     have hl' : (env.vars 1325).toNat < (env.vars 1327).toNat :=
       lt_of_le_of_ne hl fun h => hne (BitVec.eq_of_toNat_eq h)
     refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [e25, e27]; exact hl',
-      by rw [e26, e25]; exact h26, ?_⟩, ?_⟩
+      by rw [e26, e25]; exact h26, ?_⟩, ?_, ?_⟩
     · rw [e30, e20, e25]
       simp only [slotS, Sym.eval, BinOp.apply, low_W64, ext_W64, v]
       rw [h26, slot_eq]
     · show chunkB (g' 1327) (g' 1320) = chunkB (env.vars 1327) (env.vars 1320)
       rw [e27, e20]
+    · show 4 * (capMax - (g' 1325).toNat) + 1 < 4 * (capMax + 1 - (env.vars 1325).toNat)
+      rw [e25]
+      omega
   · /- `chW → chL`: the next slot -/
     have e25 : g' 1325 = env.vars 1325 + BitVec.ofNat 64 1 := by
       rw [hs (1325, .bin .add .W64 (v 1325) (.lit 1)) (by decide)]
@@ -234,7 +253,8 @@ theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) �
     obtain ⟨h0, h4, hM, hl, h26, -⟩ := hinv
     have h1 : (g' 1325).toNat = (env.vars 1325).toNat + 1 := by
       rw [e25, toNat_add_ofNat _ _ (by omega)]
-    refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [h1, e27]; omega, ?_⟩, ?_⟩
+    refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [h1, e27]; omega, ?_⟩, ?_,
+      show 4 * (capMax + 1 - (g' 1325).toNat) < 4 * (capMax - (env.vars 1325).toNat) + 1 by omega⟩
     · rw [e26, h26, h1, ← BitVec.ofNat_add]
       congr 1
       omega
@@ -250,7 +270,8 @@ theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) �
     have h0 := nzC_ne hnz
     obtain ⟨h4, hM, hl, h26⟩ := hinv h0
     refine ⟨⟨by rw [e28]; exact h0, by rw [e29]; exact h4, by rw [e29]; exact hM, by rw [e25, e29]; exact hl,
-      by rw [e26, e25]; exact h26⟩, ?_⟩
+      by rw [e26, e25]; exact h26⟩, ?_,
+      show 4 * (capMax - (g' 1325).toNat) + 2 < 4 * (capMax - (env.vars 1325).toNat) + 3 by rw [e25]; omega⟩
     show chunkB (g' 1329) (g' 1328) = chunkB (env.vars 1329) (env.vars 1328)
     rw [e29, e28]
   · /- `chN → chW`: the slot in the grown block -/
@@ -261,7 +282,8 @@ theorem chStep {i j : Nat} {env : Env} {g' : Nat → BitVec 64} (hij : (i, j) �
     have e26 : g' 1326 = env.vars 1326 := hs (1326, v 1326) (by decide)
     obtain ⟨h0, h4, hM, hl, h26⟩ := hinv
     refine ⟨⟨by rw [e20]; exact h0, by rw [e27]; exact h4, by rw [e27]; exact hM, by rw [e25, e27]; exact hl,
-      by rw [e26, e25]; exact h26, ?_⟩, ?_⟩
+      by rw [e26, e25]; exact h26, ?_⟩, ?_,
+      show 4 * (capMax - (g' 1325).toNat) + 1 < 4 * (capMax - (env.vars 1325).toNat) + 2 by rw [e25]; omega⟩
     · rw [e30, e20, e25]
       simp only [slotS, Sym.eval, BinOp.apply, low_W64, ext_W64, v]
       rw [h26, slot_eq]
@@ -280,6 +302,30 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 abbrev PD (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) i) g d
+
+/-- **The next cuts of a step of the chunks' loop** from measure `n`: at a cut of `Bs` with part d's
+facts and a lower measure (`chMu`), or at a stop. -/
+abbrev XNextL (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+    (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (n : Nat) (Bs : List Cut2) (s : MachineState) : Prop :=
+  (∃ B ∈ Bs, ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+    (PD rt σ0 m0 T pool wp cell dtpoff sc a B.i) g s ∧ chMu B.i g < n) ∨ AtStop s
+
+/-- Part d's facts and `c` of the ghosts: part d's facts, and `c`. -/
+theorem pd_split {B : Cut2} {c : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    (h : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (fun σ g d => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i σ g d ∧ c g) g d) g s) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (PD rt σ0 m0 T pool wp cell dtpoff sc a B.i) g s ∧
+      c g := by
+  obtain ⟨σ, h1, h2, h3, hx, hc⟩ := h.p.2.rt
+  exact ⟨{ h with p := ⟨h.p.1, { h.p.2 with rt := ⟨σ, h1, h2, h3, hx⟩ }⟩ }, hc⟩
+
+/-- The chunks' bounds at a cut of part d with its facts. -/
+theorem pd_chInv {A : Cut2} {g : Nat → BitVec 64} {s : MachineState}
+    (h : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PD rt σ0 m0 T pool wp cell dtpoff sc a A.i) g s) :
+    chInv A.i g :=
+  let ⟨_, _, _, _, hx⟩ := h.p.2.rt
+  hx.2.2.2.2
 
 /-- A byte of a chunks' cut's region 26 below its size: in the slot's window, so in the chunks'
 block (`chWin`). A `Plain` cut has no region 26. -/
@@ -403,41 +449,42 @@ theorem ch_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     rw [eBlocks_carry hrlg hglg, hdc hch]
     exact ho.keep (CellsKept.of_pool hc) fun _ h => h
 
-/-- The chunks' bounds and block at an edge's target from its source's, by `chLk` and the leaf's
-conditions. -/
+/-- The chunks' bounds and block at an edge's target from its source's, the measure lower, by `chLk`
+and the leaf's conditions. -/
 theorem chStep_leaf {A B : Cut2} {Bs : List Cut2} {lv : List Leaf} (hlk : chLk A Bs (some lv) = true)
     {l : Leaf} (hl : l ∈ lv) (hB : B ∈ Bs) (hs : l.stop = .at B.i) (hij : (A.i, B.i) ∈ chPairs)
     {g : Nat → BitVec 64} {d : MachineData} (hc : CondsOk (A.envAt k g d) l.conds) :
     (chInv A.i g → chInv B.i (gOf (σOf [] A B l.S) (A.envAt k g d))) ∧
-      (chInv A.i g → dChunk B.i (gOf (σOf [] A B l.S) (A.envAt k g d)) = dChunk A.i g) := by
+      (chInv A.i g → dChunk B.i (gOf (σOf [] A B l.S) (A.envAt k g d)) = dChunk A.i g) ∧
+      (chInv A.i g → chMu B.i (gOf (σOf [] A B l.S) (A.envAt k g d)) < chMu A.i g) := by
   obtain ⟨hcs, hls⟩ := chLk_leaf hlk hl hB hs
   have h := fun hinv => chStep (env := A.envAt k g d) (g' := gOf (σOf [] A B l.S) (A.envAt k g d)) hij
     (fun c hc' => mem_of_allOf hc (hcs c hc')) (fun q hq => by unfold gOf; rw [hls q hq]) hinv
-  exact ⟨fun hinv => (h hinv).1, fun hinv => (h hinv).2⟩
+  exact ⟨fun hinv => (h hinv).1, fun hinv => (h hinv).2.1, fun hinv => (h hinv).2.2⟩
 
 /-! ## The walks -/
 
 /-- **A walk from a slot's cut** (`chOk`): each leaf at a cut of `Bs` (a chunks' cut, the edge in
-`chPairs`) by `ch_edge`. -/
+`chPairs`) by `ch_edge`, the measure lower. -/
 theorem ch_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAw : ChW A) {Bs : List Cut2} (hBs : ∀ B ∈ Bs, ChC B ∧ B.i ≠ 7628 ∧ (A.i, B.i) ∈ chPairs)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PD rt σ0 m0 T pool wp cell dtpoff sc a A.i) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hok : chOk A Bs (some lv) = true) (hlk : chLk A Bs (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 Bs) st := by
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu A.i g) Bs) st := by
   refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf st' ⟨hm, hc, hpc⟩ => ?_)
   · obtain ⟨B, -, hst, -⟩ := chOk_leaf hok hlf
     rw [hst]; trivial
   · obtain ⟨B, hB, hst, he⟩ := chOk_leaf hok hlf
     rw [hst] at hpc
     obtain ⟨hBc, hBi, hij⟩ := hBs B hB
-    obtain ⟨hinv, hdc⟩ := chStep_leaf hlk hlf hB hst hij hc
+    obtain ⟨hinv, hdc, hmu⟩ := chStep_leaf hlk hlf hB hst hij hc
     exact .done _ (.inl ⟨B, hB, _, ch_edge hpre hS (.inr hAw) hBc
-      (by rw [hAw.born]; decide) hBi hA hm hpc he hinv hdc⟩)
+      (by rw [hAw.born]; decide) hBi hA hm hpc he hinv hdc, hmu (pd_chInv hA)⟩)
 
 /-- A leaf of a walk from a `Plain` chunks' cut at a slot's cut of `Bs` (`chOut`): at it with part d's
-facts (`ch_edge`). -/
+facts (`ch_edge`), the measure lower. -/
 theorem ch_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAp : Plain A) (hAb : A.born = [8, 9]) {Bs : List Cut2}
     (hBs : ∀ B ∈ Bs, ChC B ∧ B.i ≠ 7628 ∧ (A.i, B.i) ∈ chPairs) {g : Nat → BitVec 64} {st : MachineState}
@@ -445,14 +492,14 @@ theorem ch_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     {lv : List Leaf} (hco : chOut A Bs (some lv) = true) (hlk : chLk A Bs (some lv) = true) {lf : Leaf}
     (hlf : lf ∈ lv) {n : Nat} (hn : Bs.any (·.i == n) = true) (hst : lf.stop = .at n) {st' : MachineState}
     (hh : lf.Holds (A.envAt k g st.data) k st') :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 Bs) st' := by
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu A.i g) Bs) st' := by
   obtain ⟨hm, hc, hpc⟩ := hh
   obtain ⟨B, hB, hi, he⟩ := chOut_leaf hco hlf hn hst
   rw [hst, ← hi] at hpc
   obtain ⟨hBc, hBi, hij⟩ := hBs B hB
-  obtain ⟨hinv, hdc⟩ := chStep_leaf hlk hlf hB (by rw [hst, hi]) hij hc
+  obtain ⟨hinv, hdc, hmu⟩ := chStep_leaf hlk hlf hB (by rw [hst, hi]) hij hc
   exact .done _ (.inl ⟨B, hB, _, ch_edge hpre hS (.inl hAp) hBc
-    (by rw [hAb]; decide) hBi hA hm hpc he hinv hdc⟩)
+    (by rw [hAb]; decide) hBi hA hm hpc he hinv hdc, hmu (pd_chInv hA)⟩)
 
 omit [Host] in
 /-- The slots' cuts `chW k'` of the loop's head's walk. -/
@@ -469,7 +516,7 @@ theorem chA_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     {lv : List Leaf} (hw : run code jumpTargets stopsCD (chA kk).i (chA kk).S = some lv)
     (hok : walkR (chA kk) [] [] cdCallee [7502] cdPanics (some lv) = true)
     (hco : chOut (chA kk) [chB kk] (some lv) = true) (hlk : chLk (chA kk) [chB kk] (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chB kk]) st :=
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chA kk).i g) [chB kk]) st :=
   rl_walkR hp hpre hS (chA_plain kk) (Bs := []) (fun _ h => absurd h List.not_mem_nil) hA hw hok cdPanics_sites
     (X' := fun _ _ _ _ => True) (fun _ _ _ h => absurd h List.not_mem_nil) (fun _ _ h => .inr h)
     (fun _ h => absurd h List.not_mem_nil) (fun _ _ _ _ hC => absurd hC List.not_mem_nil)
@@ -487,7 +534,7 @@ theorem chB_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
       (PD rt σ0 m0 T pool wp cell dtpoff sc a (chB kk).i) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD (chB kk).i (chB kk).S = some lv)
     (hok : chOk (chB kk) [chL kk] (some lv) = true) (hlk : chLk (chB kk) [chL kk] (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chL kk]) st :=
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chB kk).i g) [chL kk]) st :=
   ch_walk hp hpre hS ⟨kk, .inl rfl⟩ (fun B hB => by
       rw [List.mem_singleton.mp hB]
       exact ⟨.inl (chL_plain kk), by show (7526 : Nat) ≠ 7628; decide,
@@ -500,7 +547,7 @@ theorem chW_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
       (PD rt σ0 m0 T pool wp cell dtpoff sc a (chW kk).i) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD (chW kk).i (chW kk).S = some lv)
     (hok : chOk (chW kk) [chL kk] (some lv) = true) (hlk : chLk (chW kk) [chL kk] (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chL kk]) st :=
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chW kk).i g) [chL kk]) st :=
   ch_walk hp hpre hS ⟨kk, .inr rfl⟩ (fun B hB => by
       rw [List.mem_singleton.mp hB]
       exact ⟨.inl (chL_plain kk), by show (7526 : Nat) ≠ 7628; decide,
@@ -514,7 +561,7 @@ theorem chN_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     {lv : List Leaf} (hw : run code jumpTargets stopsCD (chN kk).i (chN kk).S = some lv)
     (hok : walkR (chN kk) [] [] cdCallee [7520] cdPanics (some lv) = true)
     (hco : chOut (chN kk) [chW kk] (some lv) = true) (hlk : chLk (chN kk) [chW kk] (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chW kk]) st :=
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chN kk).i g) [chW kk]) st :=
   rl_walkR hp hpre hS (chN_plain kk) (Bs := []) (fun _ h => absurd h List.not_mem_nil) hA hw hok cdPanics_sites
     (X' := fun _ _ _ _ => True) (fun _ _ _ h => absurd h List.not_mem_nil) (fun _ _ h => .inr h)
     (fun _ h => absurd h List.not_mem_nil) (fun _ _ _ _ hC => absurd hC List.not_mem_nil)
@@ -534,25 +581,26 @@ theorem chG_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     (hok : walkR (chG kk) [chN kk] [] cdCallee [] cdPanics (some lv) = true)
     (hlk : chLk (chG kk) [chN kk] (some lv) = true)
     (hgl : E.glOk cdKeep (chG kk) [chN kk] [] (fun _ => {}) (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chN kk]) st :=
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chG kk).i g) [chN kk]) st :=
   rl_walkR hp hpre hS (chG_plain kk) (fun B hB => by rw [List.mem_singleton.mp hB]; exact chN_plain kk) hA hw hok
-    cdPanics_sites (X' := fun B => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
+    cdPanics_sites
+    (X' := fun B σ g' d => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i σ g' d ∧ chMu B.i g' < chMu (chG kk).i g)
     (fun lf hlf B hB hst hc σr d' _ hg _ hcl hx => by
       obtain rfl := List.mem_singleton.mp hB
       have hk : ∀ j, cdKeep j = true → gOf (σOf [] (chG kk) (chN kk) lf.S) ((chG kk).envAt k g st.data) j = g j :=
         fun j hj => gOf_keep (glOk_at hgl hlf (List.mem_singleton_self _) hst hj)
-      obtain ⟨hinv, hdc⟩ := chStep_leaf hlk hlf (List.mem_singleton_self _) hst
+      obtain ⟨hinv, hdc, hmu⟩ := chStep_leaf hlk hlf (List.mem_singleton_self _) hst
         (by show ((7597 : Nat), (7509 : Nat)) ∈ chPairs; decide) hc
       obtain ⟨⟨cap, hcp, ho⟩, hds, hrf, -, hch⟩ := hx
-      refine ⟨⟨cap, caps_carry (fun j hj => hk j (cdKeep_gl hj)) hcp, ?_⟩, hds.carry hg (fun j hj => hk j (cdKeep_d hj)),
-        RunsFit.carryR hrf hg, fun h => absurd h (by show (7509 : Nat) ≠ 7628; decide), hinv hch⟩
+      refine ⟨⟨⟨cap, caps_carry (fun j hj => hk j (cdKeep_gl hj)) hcp, ?_⟩, hds.carry hg (fun j hj => hk j (cdKeep_d hj)),
+        RunsFit.carryR hrf hg, fun h => absurd h (by show (7509 : Nat) ≠ 7628; decide), hinv hch⟩, hmu hch⟩
       rw [eBlocks_carry hg (fun j hj => hk j (cdKeep_gl hj)), hdc hch]
       exact ho.keep hcl fun _ h => h)
-    (fun _ _ h => .inr h) (fun B hB _ g' h => .done _ (.inl ⟨B, hB, g', h⟩))
+    (fun _ _ h => .inr h) (fun B hB _ g' h => .done _ (.inl ⟨B, hB, g', pd_split h⟩))
     (fun _ _ _ _ hC => absurd hC List.not_mem_nil) (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
-/-- **The chunks' failed growth** (`e80`): it writes the error through the word at 640 (`w640`: the
-local area's 672) and calls `handle_error`, a stop. -/
+/-- **The chunks' failed growth** (`e80`): it writes the error through the word at 640 (the local
+area's 672) and calls `handle_error`, a stop. -/
 theorem e80_stop (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) e80
@@ -582,16 +630,20 @@ theorem chL_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     (hcc : ccOk (chL kk) (some lv) = true)
     (hdc : dCallOk (chL kk) gs cdCallee rustReallocLabel
       [(.rdi, .var 1320), (.rsi, .bin .shl .W64 (.var 1327) (.lit 4)), (.rdx, .lit 8)] reallocSz (some lv) = true) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 ([cc0, e80] ++ ws ++ gs)) st := by
+    Eventually (step1 Host.exe)
+      (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chL kk).i g) ([cc0, e80] ++ ws ++ gs)) st := by
   have hBs : ∀ B ∈ [cc0, e80], Plain B := fun B hB => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
     rcases hB with rfl | rfl
     · exact cc0_plain
     · exact e80_plain
+  /- the length within the capacity, at most `capMax` -/
+  obtain ⟨-, -, hM0, hl0, -⟩ : chInv 7526 g := pd_chInv hA
+  have hmu0 : 0 < chMu (chL kk).i g := show 0 < 4 * (capMax + 1 - (g 1325).toNat) by omega
   refine rl_walkR hp hpre hS (chL_plain kk) hBs hA hw hok cdPanics_sites
-    (X' := fun B => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
+    (X' := fun B σ g' d => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i σ g' d ∧ chMu B.i g' < chMu (chL kk).i g)
     (fun lf hlf B hB hst _ σr d' _ hg _ hcl hx => ?_) (fun _ _ h => .inr h)
-    (fun B hB _ g' h => .done _ (.inl ⟨B, List.mem_append_left _ (List.mem_append_left _ hB), g', h⟩)) ?_
+    (fun B hB _ g' h => .done _ (.inl ⟨B, List.mem_append_left _ (List.mem_append_left _ hB), g', pd_split h⟩)) ?_
     (fun lf hlf n hn hst st' hh => (ch_out hpre hS (chL_plain kk) rfl hws hA hco hlk hlf
       (by rw [List.mem_singleton.mp hn]; exact hws0) hst hh).mono fun _ h =>
         h.imp_left fun ⟨B, hB, h⟩ => ⟨B, List.mem_append_left _ (List.mem_append_right _ hB), h⟩)
@@ -601,12 +653,12 @@ theorem chL_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
     rcases hB with rfl | rfl
     · have h16 := ccOk_at hcc hlf hst (g := g) (d := st.data) (k := k)
-      exact xdAt_of_XE (xe_carry hg (fun j hj => hk j (cdKeep_gl hj)) hcl (fun _ h => h) (XE_of_xdAt hx)) rfl
+      exact ⟨xdAt_of_XE (xe_carry hg (fun j hj => hk j (cdKeep_gl hj)) hcl (fun _ h => h) (XE_of_xdAt hx)) rfl
         (hx.2.1.carry hg fun j hj => hk j (cdKeep_d hj)) (RunsFit.carryR hx.2.2.1 hg)
-        (fun _ => ⟨h16.1.trans (hk 1203 (by decide)).symm, h16.2.trans (hk 1204 (by decide)).symm⟩) trivial
-    · exact xdAt_of_XE (xe_carry hg (fun j hj => hk j (cdKeep_gl hj)) hcl (fun _ h => h) (XE_of_xdAt hx)) rfl
+        (fun _ => ⟨h16.1.trans (hk 1203 (by decide)).symm, h16.2.trans (hk 1204 (by decide)).symm⟩) trivial, hmu0⟩
+    · exact ⟨xdAt_of_XE (xe_carry hg (fun j hj => hk j (cdKeep_gl hj)) hcl (fun _ h => h) (XE_of_xdAt hx)) rfl
         (hx.2.1.carry hg fun j hj => hk j (cdKeep_d hj)) (RunsFit.carryR hx.2.2.1 hg)
-        (fun h => absurd h (by show (8898 : Nat) ≠ 7628; decide)) trivial
+        (fun h => absurd h (by show (8898 : Nat) ≠ 7628; decide)) trivial, hmu0⟩
   /- the growth's `__rust_realloc` -/
   intro lf hlf lb C hC hs he st1 ⟨hm, hcd, hpc⟩
   obtain ⟨hCp, hCi⟩ := hgs C hC
@@ -664,8 +716,9 @@ theorem chL_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     (fun r hr => by rw [show (chL kk).born = [8, 9] from rfl] at hr; simpa using hr) hCp hA hm hrsp hlb hpc hok'
     hp26 hkeys hres (fun j hj => hkr j (rlKeep_PRG hj)) (fun j hj => hexr j (rlKeep_PRG hj))
     (fun q hq => .inl (by simpa using hlim q (by simpa using hq))) hn hpw
-    (X' := xdAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i) (fun σ _ hx => ?_) fun σ σ' st2 _ hx hc hout => ?_)
-    fun s h => .inl ⟨C, List.mem_append_right _ hC, _, h⟩
+    (X' := fun σ g' d => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i σ g' d ∧ chMu C.i g' < chMu (chL kk).i g)
+    (fun σ _ hx => ?_) fun σ σ' st2 _ hx hc hout => ?_)
+    fun s h => .inl ⟨C, List.mem_append_right _ hC, _, pd_split h⟩
   · /- the block: part d's -/
     obtain ⟨cap, -, ho⟩ := hown hx
     rw [hrdi, hrsi]
@@ -693,9 +746,9 @@ theorem chL_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
       chunkB ((mxS (sv (σOf (exOf [(.rax, 1328)] []) (chL kk) C lf.S) 1321) (.var 1327)).eval
         ((chL kk).envAt k g st.data)) (reg st2.data .rax) := by
     rw [hCi]; show chunkB _ _ = _; rw [g29, g28]
-  refine ⟨⟨cap, caps_carry (fun j hj => hgc j (cdKeep_gl hj)) hcp, ?_⟩,
+  refine ⟨⟨⟨cap, caps_carry (fun j hj => hgc j (cdKeep_gl hj)) hcp, ?_⟩,
     hds.carry hg (fun j hj => hgc j (cdKeep_d hj)), RunsFit.carryR hrf hg,
-    fun h => absurd (hCi.symm.trans h) (by decide), ?_⟩
+    fun h => absurd (hCi.symm.trans h) (by decide), ?_⟩, ?_⟩
   · rw [eBlocks_carry hg (fun j hj => hgc j (cdKeep_gl hj)), hdC]
     rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
     · simp only [chunkB, h0, ↓reduceIte, List.append_nil]
@@ -714,15 +767,20 @@ theorem chL_step (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     rw [g29, g25, g26, heq']
     rw [heq'] at h26
     exact ⟨by omega, hM', by omega, h26⟩
+  · /- the measure: the length kept, one fewer slot left from `chG` on -/
+    rw [hCi]
+    show 4 * (capMax - (gC _ _ _ _ _ 1325).toNat) + 3 < 4 * (capMax + 1 - (g 1325).toNat)
+    rw [g25]
+    omega
 
 /-! ## The chunks' steps, by tree -/
 
 /-- **From `chA k`** (`chA_step`). -/
 theorem chA_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {kk : Nat} (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {st : MachineState}
-    (hA : CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 (chA kk) (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) (chA kk).i) st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chB kk]) st := by
-  obtain ⟨g, hA⟩ := hA
+    {g : Nat → BitVec 64} (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chA kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chA kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chA kk).i g) [chB kk]) st := by
   rcases hk with rfl | rfl | rfl
   · exact chA_step hp hpre hS hA wchA1 (wchA1 ▸ okchA1) (wchA1 ▸ coChA1) (wchA1 ▸ lkChA1)
   · exact chA_step hp hpre hS hA wchA2 (wchA2 ▸ okchA2) (wchA2 ▸ coChA2) (wchA2 ▸ lkChA2)
@@ -731,9 +789,9 @@ theorem chA_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
 /-- **From `chB k`** (`chB_step`). -/
 theorem chB_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {kk : Nat} (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {st : MachineState}
-    (hA : CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 (chB kk) (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) (chB kk).i) st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chL kk]) st := by
-  obtain ⟨g, hA⟩ := hA
+    {g : Nat → BitVec 64} (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chB kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chB kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chB kk).i g) [chL kk]) st := by
   rcases hk with rfl | rfl | rfl
   · exact chB_step hp hpre hS hA wchB1 (wchB1 ▸ okchB1) (wchB1 ▸ lkChB1)
   · exact chB_step hp hpre hS hA wchB2 (wchB2 ▸ okchB2) (wchB2 ▸ lkChB2)
@@ -742,9 +800,9 @@ theorem chB_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
 /-- **From `chW k`** (`chW_step`). -/
 theorem chW_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {kk : Nat} (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {st : MachineState}
-    (hA : CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 (chW kk) (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) (chW kk).i) st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chL kk]) st := by
-  obtain ⟨g, hA⟩ := hA
+    {g : Nat → BitVec 64} (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chW kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chW kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chW kk).i g) [chL kk]) st := by
   rcases hk with rfl | rfl | rfl
   · exact chW_step hp hpre hS hA wchW1 (wchW1 ▸ okchW1) (wchW1 ▸ lkChW1)
   · exact chW_step hp hpre hS hA wchW2 (wchW2 ▸ okchW2) (wchW2 ▸ lkChW2)
@@ -753,9 +811,9 @@ theorem chW_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
 /-- **From `chN k`** (`chN_step`). -/
 theorem chN_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {kk : Nat} (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {st : MachineState}
-    (hA : CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 (chN kk) (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) (chN kk).i) st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chW kk]) st := by
-  obtain ⟨g, hA⟩ := hA
+    {g : Nat → BitVec 64} (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chN kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chN kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chN kk).i g) [chW kk]) st := by
   rcases hk with rfl | rfl | rfl
   · exact chN_step hp hpre hS hA wchN1 (wchN1 ▸ okchN1) (wchN1 ▸ coChN1) (wchN1 ▸ lkChN1)
   · exact chN_step hp hpre hS hA wchN2 (wchN2 ▸ okchN2) (wchN2 ▸ coChN2) (wchN2 ▸ lkChN2)
@@ -764,9 +822,9 @@ theorem chN_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
 /-- **From `chG k`** (`chG_step`). -/
 theorem chG_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {kk : Nat} (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {st : MachineState}
-    (hA : CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 (chG kk) (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) (chG kk).i) st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [chN kk]) st := by
-  obtain ⟨g, hA⟩ := hA
+    {g : Nat → BitVec 64} (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chG kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chG kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chG kk).i g) [chN kk]) st := by
   rcases hk with rfl | rfl | rfl
   · exact chG_step hp hpre hS hA wchG1 (wchG1 ▸ okchG1) (wchG1 ▸ lkChG1) (wchG1 ▸ glChG1)
   · exact chG_step hp hpre hS hA wchG2 (wchG2 ▸ okchG2) (wchG2 ▸ lkChG2) (wchG2 ▸ glChG2)
@@ -777,9 +835,10 @@ return `chG k'` (`k ≤ k'`), or a stop. -/
 theorem chL_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S)
     (hral : RustReallocSpec rt Sr) {kk : Nat} (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {st : MachineState}
-    (hA : CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 (chL kk) (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) (chL kk).i) st) :
-    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 ([cc0, e80] ++ [1, 2, 3].map chW ++ [1, 2, 3].map chG)) st := by
-  obtain ⟨g, hA⟩ := hA
+    {g : Nat → BitVec 64} (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chL kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chL kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu (chL kk).i g)
+      ([cc0, e80] ++ [1, 2, 3].map chW ++ [1, 2, 3].map chG)) st := by
   rcases hk with rfl | rfl | rfl
   · exact (chL_step hp hpre hS hSr hral (ws := [chW 1, chW 2, chW 3]) (gs := [chG 1, chG 2, chG 3]) (chW_tgts [1, 2, 3]) rfl
       (fun C hC => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hC
@@ -799,6 +858,76 @@ theorem chL_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
       hA wchL3 (wchL3 ▸ okchL3) (wchL3 ▸ coChL3) (wchL3 ▸ lkChL3) (wchL3 ▸ glChL3)
       (wchL3 ▸ ccChL3) (wchL3 ▸ dcChL3)).mono fun _ h => h.imp_left fun ⟨B, hB, h⟩ =>
         ⟨B, by simp only [List.mem_append, List.mem_cons, List.map_cons, List.map_nil, List.not_mem_nil, or_false] at hB ⊢; tauto, h⟩
+
+/-! ## The chunks' loop to tree 0's `coarsen` -/
+
+/-- **The chunks' loop's cuts**: for a next tree `kk` from 1 to 3, `chA`, `chB`, `chL`, `chW`, `chG`,
+`chN`. -/
+def ChLoop (A : Cut2) : Prop :=
+  ∃ kk, (kk = 1 ∨ kk = 2 ∨ kk = 3) ∧
+    (A = chA kk ∨ A = chB kk ∨ A = chL kk ∨ A = chW kk ∨ A = chG kk ∨ A = chN kk)
+
+/-- **The chunks' loop ends**: from a cut of the loop (`ChLoop`) with part d's facts, at tree 0's
+`coarsen` (`cc0`) or the failed growth (`e80`) with part d's facts, or at a stop. Each step lowers
+the measure `chMu` (`loop`). -/
+theorem ch_loop (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hral : RustReallocSpec rt Sr) {A : Cut2} (hAl : ChLoop A)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PD rt σ0 m0 T pool wp cell dtpoff sc a A.i) g st) :
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [cc0, e80]) st := by
+  refine loop (fun n s => ∃ A, ChLoop A ∧ ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a A.i) g s ∧ chMu A.i g = n)
+    (fun n s ⟨A, hAl, g, hA, hn⟩ => ?_) ⟨A, hAl, g, hA, rfl⟩
+  subst hn
+  have go : ∀ {Bs : List Cut2}, (∀ B ∈ Bs, B = cc0 ∨ B = e80 ∨ ChLoop B) →
+      Eventually (step1 Host.exe) (XNextL k rt S σ0 T pool wp cell dtpoff sc a m0 (chMu A.i g) Bs) s →
+      Eventually (step1 Host.exe) (fun s' => XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [cc0, e80] s' ∨
+        ∃ n' < chMu A.i g, ∃ B, ChLoop B ∧ ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+          (PD rt σ0 m0 T pool wp cell dtpoff sc a B.i) g' s' ∧ chMu B.i g' = n') s :=
+    fun hBs h => h.mono fun _ h' => by
+      rcases h' with ⟨B, hB, g', hB', hlt⟩ | hs
+      · rcases hBs B hB with rfl | rfl | hBl
+        · exact .inl (.inl ⟨cc0, List.mem_cons_self .., g', hB'⟩)
+        · exact .inl (.inl ⟨e80, List.mem_cons_of_mem _ (List.mem_cons_self ..), g', hB'⟩)
+        · exact .inr ⟨_, hlt, B, hBl, g', hB', rfl⟩
+      · exact .inl (.inr hs)
+  obtain ⟨kk, hk, rfl | rfl | rfl | rfl | rfl | rfl⟩ := hAl
+  · exact go (fun B hB => .inr (.inr ⟨kk, hk, .inr (.inl (List.mem_singleton.mp hB))⟩)) (chA_next hp hpre hS hk hA)
+  · exact go (fun B hB => .inr (.inr ⟨kk, hk, .inr (.inr (.inl (List.mem_singleton.mp hB)))⟩))
+      (chB_next hp hpre hS hk hA)
+  · refine go (fun B hB => ?_) (chL_next hp hpre hS hSr hral hk hA)
+    simp only [List.mem_append, List.mem_cons, List.map_cons, List.map_nil, List.not_mem_nil, or_false] at hB
+    rcases hB with ((rfl | rfl) | (rfl | rfl | rfl)) | (rfl | rfl | rfl)
+    · exact .inl rfl
+    · exact .inr (.inl rfl)
+    · exact .inr (.inr ⟨1, .inl rfl, .inr (.inr (.inr (.inl rfl)))⟩)
+    · exact .inr (.inr ⟨2, .inr (.inl rfl), .inr (.inr (.inr (.inl rfl)))⟩)
+    · exact .inr (.inr ⟨3, .inr (.inr rfl), .inr (.inr (.inr (.inl rfl)))⟩)
+    · exact .inr (.inr ⟨1, .inl rfl, .inr (.inr (.inr (.inr (.inl rfl))))⟩)
+    · exact .inr (.inr ⟨2, .inr (.inl rfl), .inr (.inr (.inr (.inr (.inl rfl))))⟩)
+    · exact .inr (.inr ⟨3, .inr (.inr rfl), .inr (.inr (.inr (.inr (.inl rfl))))⟩)
+  · exact go (fun B hB => .inr (.inr ⟨kk, hk, .inr (.inr (.inl (List.mem_singleton.mp hB)))⟩))
+      (chW_next hp hpre hS hk hA)
+  · exact go (fun B hB => .inr (.inr ⟨kk, hk, .inr (.inr (.inr (.inr (.inr (List.mem_singleton.mp hB)))))⟩))
+      (chG_next hp hpre hS hk hA)
+  · exact go (fun B hB => .inr (.inr ⟨kk, hk, .inr (.inr (.inr (.inl (List.mem_singleton.mp hB))))⟩))
+      (chN_next hp hpre hS hk hA)
+
+/-- **From the chunks' `__rust_alloc` to tree 0's `coarsen`** (`chA k → cc0`): the chunks' loop ends
+(`ch_loop`), the failed growth a stop (`e80_stop`). -/
+theorem chA_cc0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hral : RustReallocSpec rt Sr) {kk : Nat}
+    (hk : kk = 1 ∨ kk = 2 ∨ kk = 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (chA kk)
+      (PD rt σ0 m0 T pool wp cell dtpoff sc a (chA kk).i) g st) :
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [cc0]) st :=
+  (ch_loop hp hpre hS hSr hral ⟨kk, hk, .inl rfl⟩ hA).bind fun _ h => by
+    rcases h with ⟨B, hB, g', hB'⟩ | hs
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
+      rcases hB with rfl | rfl
+      · exact .done _ (.inl ⟨cc0, List.mem_singleton_self _, g', hB'⟩)
+      · exact (e80_stop hp hpre hS hB').mono fun _ h => .inr h
+    · exact .done _ (.inr hs)
 
 end
 

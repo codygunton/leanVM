@@ -28,8 +28,8 @@ next tree `k` (1 to 3), a literal, so that its read of the next count (`1416 + 8
 slot (16 bytes in the chunks' block) is a region of its own only at the cuts that write it (`chB`,
 `chW`): the loop's head `chL` is `RL.Plain`, so its `__rust_realloc` leaves from a `Plain` cut.
 
-From part c's entry to the chunks' loop the word at 640 is the local area's 672 (`w640`, stored at
-1427): the chunks' failed growth (`e80`, 8898) writes the error through it.
+The word at 640, the local area's 672 (`BIN.wLoop`'s), is every cut's: the chunks' failed growth
+(`e80`, 8898) writes the error through it.
 
 Ghosts: tree `t`'s `1200 + 10 t + k`: `k = 0` to `4` its descriptor's words, `5` its halved
 count, `7` its groups' block's pointer (`6` unused), `8` its count before halving; 1230 to 1232
@@ -68,11 +68,8 @@ def wH : List Write := (List.range 3).map fun t => ⟨8, 1416 + 8 * t, 8, g t 5�
 /-- The words of part c: the `SplitEq`, the descriptors, the halved counts. -/
 def wC : List Write := wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ wH
 
-/-- The word at 640: the local area's 672, where the chunks' failed growth writes the error. -/
-def w640 : Write := ⟨8, 640, 8, .ptr 8 672⟩
-
-/-- Before the chunks: tree 0's runs at 160 and 224 too, and the word at 640. -/
-def wC0 : List Write := wC ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩, w640]
+/-- Before the chunks: tree 0's runs at 160 and 224 too. -/
+def wC0 : List Write := wC ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩]
 
 /-- Tree `t`'s groups' block's length (its capacity and pointer are written only when it is
 allocated anew: the pointer is carried in a register or at 2312, the capacity is not). -/
@@ -96,13 +93,13 @@ def wSt (k : Nat) : List Write :=
 
 /-- **Part c's entry** (`.LBB384_719`'s body, 6253), from part a's `eqA`: the trees' states too
 (`wTrees 0`), which the `free`s read. -/
-def c0 : Cut2 := cutL 6253 [] (wSE ++ wTrees 0 ++ [w640])
+def c0 : Cut2 := cutL 6253 [] (wSE ++ wTrees 0)
 
 /-- The counts before halving (`.LBB384_721`, 6312; ghosts `1200 + 10 t + 8`), RSI `2^63`, the
 descriptors written, the trees' states. -/
 def h721 : Cut2 :=
   cutL 6312 [(.r14, g 0 8), (.r13, g 1 8), (.rbx, g 2 8), (.rsi, .lit 9223372036854775808)]
-    (wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩, w640] ++ wTrees 0)
+    (wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩] ++ wTrees 0)
 
 /-- Tree 0: after the old block's `free` (`.LBB384_724`, 6335). -/
 def fr0 : Cut2 := withRet (cutL 6335 hR (wC0 ++ wSt 1)) 6352
@@ -147,11 +144,10 @@ def d0 : Cut2 := withRet (
   cutL 7429 (hR ++ [(.r12, g 0 7), (.rcx, g 1 7), (.rax, g 2 7), (.rsi, .lit 9223372036854775808)])
     (wC0 ++ wG ++ wSt 3)) 7500
 
-/-- The chunks' words: the blocks at 2312, the bounds at 160 (`2^60 - 1`) and 224 (`2^63 - 8`), the
-word at 640. -/
+/-- The chunks' words: the blocks at 2312, the bounds at 160 (`2^60 - 1`) and 224 (`2^63 - 8`). -/
 def wD : List Write :=
   wC ++ wG ++ [⟨8, 2312, 8, g 0 7⟩, ⟨8, 2320, 8, g 1 7⟩, ⟨8, 2328, 8, g 2 7⟩,
-    ⟨8, 160, 8, .lit 1152921504606846975⟩, ⟨8, 224, 8, .lit 9223372036854775800⟩, w640]
+    ⟨8, 160, 8, .lit 1152921504606846975⟩, ⟨8, 224, 8, .lit 9223372036854775800⟩]
 
 /-- The chunks' registers after `__rust_alloc`: RAX the block (1320), RBX the groups left, R12 the
 next tree `k` (1 to 3), R13 the tree `k - 1`, R14 the capacity. -/
@@ -194,8 +190,8 @@ def chN (k : Nat) : Cut2 :=
   cutL 7509 [(.rax, v 1328), (.rbx, v 1329), (.r12, v 1325), (.r13, v 1326)] (wGr k)
 
 /-- **The chunks' failed growth** (`.LBB384_1080`, 8898): it writes the error through the word at 640
-(`w640`) before `handle_error`'s call. -/
-def e80 : Cut2 := cutL 8898 [(.r13, v 1331)] [w640]
+(`BIN.wLoop`'s) before `handle_error`'s call. -/
+def e80 : Cut2 := cutL 8898 [(.r13, v 1331)]
 
 /-- The challenge broadcast at 1472 (`1472 + 32 j + 8 l`, and again from 1568). -/
 def wB : List Write :=
