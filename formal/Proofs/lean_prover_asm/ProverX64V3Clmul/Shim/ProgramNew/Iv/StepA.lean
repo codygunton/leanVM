@@ -44,9 +44,9 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 
 /-- `PIv`'s common facts. -/
 theorem ivG_of_pIv {g : Nat → BitVec 64} {d : MachineData} (h : PIv rt r g d) : IvG r g d := by
-  obtain ⟨hok, ⟨hn0, hn57, h30, -, h36, hmul, -⟩, -, hw⟩ := h
+  obtain ⟨hok, ⟨hn0, hn57, hal, h30, -, h36, hmul, -⟩, -, hw⟩ := h
   exact ⟨hok, hn0, hn57, h30, h36, hmul 0 (by decide) (by decide),
-    hmul 15 (by decide) (by decide), hw⟩
+    hmul 15 (by decide) (by decide), hw, hal⟩
 
 /-- **From `iv`, the first allocation**: at `a1`, the block null or held. -/
 theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : RustAllocSpec rt Sc)

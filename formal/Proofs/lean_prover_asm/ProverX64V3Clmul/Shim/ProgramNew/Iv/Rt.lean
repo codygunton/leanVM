@@ -33,7 +33,8 @@ set_option Elab.async false
 def RtB [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (σ : RtState) (d : MachineData) : Prop :=
   ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧ KeepsLive σ0 σ ∧
-    NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧ ∀ b ∈ nb, b ∉ gPowBlocks d.dmem
+    NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧ (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧
+    TabFrom σ0 m0 d.dmem
 
 theorem rtIn_iff [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {nb : List HeapBlock} {d : MachineData} :
@@ -182,7 +183,7 @@ theorem RtB.null (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (hk0 : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hpost : RtPost rt Sc σ1 σ2 (fun _ ↦ False) d1 d2) (hl : σ2.live = σ1.live) :
     RtB rt σ0 m0 nb σ2 d2 := by
-  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt⟩ := h
+  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
   have hown : ∀ a, σ2.own a → Fresh σ0 m0 a := fun a ho => by
     rcases hpost.2.2.2.2.1 a ho with h | h | h
     · exact hrt.2.2 a h
@@ -192,7 +193,7 @@ theorem RtB.null (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (fun _ _ h => h) (fun _ _ _ _ h => h) (fun b hb => hl ▸ gPowBlocks_live htab hb)
   refine ⟨hrt2, htab2, fun b hb => hl ▸ hkl b hb, fun b hb hb0 => ?_,
     ⟨how.1, fun b hb => ⟨(how.2 b hb).1, hl ▸ (how.2 b hb).2.1, (how.2 b hb).2.2⟩⟩,
-    fun b hb => hnf b (hl ▸ hb), fun b hb => by rw [hgb]; exact hnt b hb⟩
+    fun b hb => hnf b (hl ▸ hb), fun b hb => by rw [hgb]; exact hnt b hb, by unfold TabFrom; rw [hgb]; exact htf⟩
   rw [hgb]
   exact hnl b (hl ▸ hb) hb0
 
@@ -205,7 +206,7 @@ theorem RtB.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc
     (hH : Handed Sc σ1 σ2 (fun _ ↦ False) d1 d2 p n) (hn : 0 < n)
     (hl : σ2.live = (p, n) :: σ1.live) :
     RtB rt σ0 m0 (nb ++ [(p, n)]) σ2 d2 ∧ gPowBlocks d2.dmem = gPowBlocks d1.dmem := by
-  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt⟩ := h
+  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
   have hown : ∀ a, σ2.own a → Fresh σ0 m0 a := fun a ho => by
     rcases hpost.2.2.2.2.1 a ho with h | h | h
     · exact hrt.2.2 a h
@@ -228,7 +229,7 @@ theorem RtB.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc
     simp only [Apart] at this
     omega
   refine ⟨⟨hrt2, htab2, fun b hb => hsub b (hkl b hb), fun b hb hb0 => ?_, ⟨?_, fun b hb => ?_⟩,
-    fun b hb hb0 i hi => ?_, fun b hb => ?_⟩, hgb⟩
+    fun b hb hb0 i hi => ?_, fun b hb => ?_, by unfold TabFrom; rw [hgb]; exact htf⟩, hgb⟩
   · rw [hl] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · exact .inl (List.mem_append_right _ (List.mem_singleton_self _))
@@ -266,7 +267,7 @@ theorem RtB.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (hpost : RtPost rt Sc σ1 σ2 (InRange blk.1 blk.2) d1 d2)
     (hl : σ2.live = σ1.live.erase blk) :
     RtB rt σ0 m0 nb σ2 d2 := by
-  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt⟩ := h
+  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
   have hbl : blk ∈ σ1.live := (how.2 blk (List.mem_append_right _ (List.mem_singleton_self _))).2.1
   have hbt : ∀ t ∈ gPowBlocks d1.dmem, Apart t.1 t.2 blk.1 blk.2 := fun t ht =>
     pairwise_apart hrt.2.1.1.2.1 (gPowBlocks_live htab ht) hbl fun he =>
@@ -316,7 +317,7 @@ theorem RtB.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (List.mem_singleton_self _) rfl
   refine ⟨hrt2, htab2, fun b hb => hne b (hkl b hb) fun he => h0 (he ▸ hb), fun b hb hb0 => ?_,
     ⟨hnbd, fun b hb => ?_⟩, fun b hb hb0 => hnf b (hsub b hb).1 hb0,
-    fun b hb => by rw [hgb]; exact hnt b (List.mem_append_left _ hb)⟩
+    fun b hb => by rw [hgb]; exact hnt b (List.mem_append_left _ hb), by unfold TabFrom; rw [hgb]; exact htf⟩
   · obtain ⟨hb1, hbne⟩ := hsub b hb
     rcases hnl b hb1 hb0 with h | h
     · rcases List.mem_append.mp h with h | h
@@ -336,7 +337,7 @@ theorem RtB.write (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb ws :
     (hR : ∀ a, R a → scratchRet m0 S a ∨ ∃ b ∈ ws, InRange b.1 b.2 a)
     (hws : ∀ b ∈ ws, b ∈ nb) :
     RtB rt σ0 m0 nb σ d' := by
-  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt⟩ := h
+  obtain ⟨hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
   have hwl : ∀ b ∈ ws, b ∈ σ.live := fun b hb => (how.2 b (hws b hb)).2.1
   have hwt : ∀ b ∈ ws, ∀ t ∈ gPowBlocks d.dmem, Apart t.1 t.2 b.1 b.2 := fun b hb t ht =>
     pairwise_apart hrt.2.1.1.2.1 (gPowBlocks_live htab ht) (hwl b hb) fun he =>
@@ -367,7 +368,7 @@ theorem RtB.write (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb ws :
           (hwt b hb t ht) hi ha
   refine ⟨hrt.frame hs hk hno fun l hl i hi hr => hnm _ hr (got_mine hpre hl hi),
     gPowTablesAt_frame htab hk ht56 hbuf, hkl, fun b hb hb0 => ?_, how, hnf,
-    fun b hb => by rw [gPowBlocks_frame ht56]; exact hnt b hb⟩
+    fun b hb => by rw [gPowBlocks_frame ht56]; exact hnt b hb, by unfold TabFrom; rw [gPowBlocks_frame ht56]; exact htf⟩
   rw [gPowBlocks_frame ht56]
   exact hnl b hb hb0
 

@@ -199,7 +199,7 @@ theorem bk_mc (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hmc : Memc
     · exact live_off_stack hpre hnf hib (i := i) (by show i < 9 + 128 * r.prog.length; omega)
         (scratch_m0 hpre hS hrsp h)
   have hwords : BytesAt st1.data.dmem (g 31) (stackedBytes r.prog) := by
-    have := bytesAt_of_wordsAt hG1.2.2.2.2.2.2.2
+    have := bytesAt_of_wordsAt hG1.2.2.2.2.2.2.2.1
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
   have hcopy : BytesAt st2.data.dmem (g 73 + BitVec.ofNat 64 9) (stackedBytes r.prog) := by
     intro i hi

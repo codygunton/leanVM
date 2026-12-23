@@ -56,12 +56,13 @@ abbrev sb (g : Nat → BitVec 64) : HeapBlock := (g 31, 128 * r.prog.length)
 abbrev ib (g : Nat → BitVec 64) : HeapBlock := (g 73, 9 + 128 * r.prog.length)
 
 /-- **The phase's common facts**: the check passed; `n` (ghost `30`) positive, below `2^57`; the
-stacked bytecode's capacity and length `16 n` (`36`, `40`); `128 n` (`55`); the stacked words. -/
+stacked bytecode's capacity and length `16 n` (`36`, `40`); `128 n` (`55`); the stacked words,
+their buffer 8-byte aligned. -/
 def IvG (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   programNewE r.prog = .ok (stackedOf r.prog) ∧ 0 < r.prog.length ∧ r.prog.length < 2 ^ 57 ∧
     g 30 = BitVec.ofNat 64 r.prog.length ∧ g 36 = BitVec.ofNat 64 (16 * r.prog.length) ∧
     g 40 = BitVec.ofNat 64 (16 * r.prog.length) ∧ g 55 = BitVec.ofNat 64 (128 * r.prog.length) ∧
-    WordsAt d.dmem (g 31).toNat (stackedOf r.prog).toList
+    WordsAt d.dmem (g 31).toNat (stackedOf r.prog).toList ∧ (g 31).toNat % 8 = 0
 
 /-- The IV's words, ghosts `60` to `63`. -/
 def IvW (g : Nat → BitVec 64) : Prop :=
@@ -122,8 +123,8 @@ theorem IvG.frame [Kraken.Labels] {r : Run} {g : Nat → BitVec 64} {d d' : Mach
     (he : ∀ i < 128 * r.prog.length,
       d'.dmem.get? (g 31 + BitVec.ofNat 64 i) = d.dmem.get? (g 31 + BitVec.ofNat 64 i)) :
     IvG r g d' := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hw⟩ := h
-  refine ⟨h1, h2, h3, h4, h5, h6, h7, WordsAt.frame hw fun i hi => ?_⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hw, hal⟩ := h
+  refine ⟨h1, h2, h3, h4, h5, h6, h7, WordsAt.frame hw fun i hi => ?_, hal⟩
   rw [Array.length_toList, stackedOf_size] at hi
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   exact he i (by omega)
@@ -131,11 +132,11 @@ theorem IvG.frame [Kraken.Labels] {r : Run} {g : Nat → BitVec 64} {d d' : Mach
 /-- `IvG`'s facts hold for ghosts that agree on them. -/
 theorem IvG.ghosts [Kraken.Labels] {r : Run} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : IvG r g d) (he : ∀ j ∈ [30, 31, 36, 40, 55], g' j = g j) : IvG r g' d := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hw⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hw, hal⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at he
   obtain ⟨e30, e31, e36, e40, e55⟩ := he
   exact ⟨h1, h2, h3, by rw [e30]; exact h4, by rw [e36]; exact h5, by rw [e40]; exact h6,
-    by rw [e55]; exact h7, by rw [e31]; exact hw⟩
+    by rw [e55]; exact h7, by rw [e31]; exact hw, by rw [e31]; exact hal⟩
 
 /-- `IvW` for ghosts that agree on `60` to `63`. -/
 theorem IvW.ghosts {r : Run} {g g' : Nat → BitVec 64} (h : IvW r g)

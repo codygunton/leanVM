@@ -208,7 +208,7 @@ theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fs
       fun a ha => lim_stack hpre (by omega) hA (by decide) (by decide) ha
     have hB' := RtB.write hpre hB hso hk (ws := []) (fun a ha => .inl (hstk a ha)) (by simp)
     have hG' : IvG r g st'.data := hG.frame (live_kept_write hpre hB.2.2.2.2.2.1 hsb hso hstk)
-    obtain ⟨hok, -, -, -, h36, h40, -, hw⟩ := hG'
+    obtain ⟨hok, -, -, -, h36, h40, -, hw, hal⟩ := hG'
     have hnb := nBlk_pos hn0
     have hblocks : (g 31, 128 * r.prog.length) :: bytecodeBlocks st'.data.dmem (nBlk r.prog.length)
         (g 65).toNat 0 ++ [] = [sb r g, (g 65, 24 * nBlk r.prog.length)] := by
@@ -218,7 +218,7 @@ theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fs
       (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl)
         (by decide +kernel) h)) .inr) ?_⟩)
-    refine ⟨⟨hok, hn0, hn57, h40, h36, h64, rfl, hiv.ghosts fun j hj => by interval_cases j <;> rfl, hw, ⟨Nat.zero_le _, by rw [nBlk_eq]; omega,
+    refine ⟨⟨hok, hn0, hn57, hal, h40, h36, h64, rfl, hiv.ghosts fun j hj => by interval_cases j <;> rfl, hw, ⟨Nat.zero_le _, by rw [nBlk_eq]; omega,
       fun j hj => absurd hj (Nat.not_lt_zero _)⟩, ?_⟩, hnb, ?_, ?_⟩
     · show RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) :: bytecodeBlocks st'.data.dmem
         (nBlk r.prog.length) (g 65).toNat 0 ++ []) st'.data
