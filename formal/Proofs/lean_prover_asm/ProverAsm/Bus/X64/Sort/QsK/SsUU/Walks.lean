@@ -178,6 +178,24 @@ theorem regs2634 : w26.S0.reg .rsp = some (.ptr 0 0) ∧ w26.S0.reg .rdi = some 
     w26.S0.reg .rdx = some (.bin .add .W64 (.lit 144) (.bin .add .W64 (.ptr 0 8) (sh4 (.var 21)))) := by
   decide +kernel
 
+
+/-- The calls' leaves write the return address only; the others nothing. -/
+theorem wwSs26 : writesWithin wSs.S2 [(0, 0, 8)] = true := by decide +kernel
+
+theorem ww2634 : writesWithin w26.S0 [(0, 0, 8)] = true := by decide +kernel
+
+theorem ww34 : writesWithin w34.S0 [] = true := by decide +kernel
+
+theorem wwSsT : writesWithin wSs.S1 [] = true := by decide +kernel
+
+theorem rspSs26 : wSs.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
+
+theorem shrLp : Qs.ShrinkOk tLp uu.F dF = true := by decide +kernel
+
+theorem shrRp : Qs.ShrinkOk tRp uu.F dF = true := by decide +kernel
+
+theorem shrT : Qs.ShrinkOk t530 uu.F dF = true := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsK.SsUU
