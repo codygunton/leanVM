@@ -161,8 +161,8 @@ theorem got_noWrap (hpre : Pre rt S L σ xs m0) : NoWrap (gotAddr "memcpy") 8 :=
   (hpre.1.1.1.2.2.2.2.1.1 "memcpy" gotAddr_mem).2.1
 
 /-- **The GOT slot is `RegOk`**: not born, outside the outer memory and the stack, data memory. -/
-theorem got_regOk (hpre : Pre rt S L σ xs m0) {B : Cut2} (h1 : 1 ∉ B.born) :
-    RegOk 8 F S σ xs m0 B 1 (gotAddr "memcpy") 8 := by
+theorem got_regOk (hpre : Pre rt S L σ xs m0) {B : Cut2} {r : Nat} (h1 : r ∉ B.born) :
+    RegOk 8 F S σ xs m0 B r (gotAddr "memcpy") 8 := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   refine ⟨by decide, got_noWrap hpre, fun h => absurd h h1, fun _ i hi => ?_⟩
