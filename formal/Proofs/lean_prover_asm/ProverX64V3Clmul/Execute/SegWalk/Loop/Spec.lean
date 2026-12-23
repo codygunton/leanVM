@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Next
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Back
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Disp
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.Err
+public import ProverX64V3Clmul.Execute.ErrNew.Spec
 public import ProverAsm.Heavy
 
 /-!
@@ -25,7 +26,9 @@ public import ProverAsm.Heavy
 | `err` | `err_piece` (`Ends/Err.lean`) | `HeapLaws`, `FreeSpec` |
 
 The handlers stay `HandlerOk`. The callees run on the stack below the walk's frame and its return
-slot, `S - (walkFrame + 8)` bytes (`Ctx.hS`).
+slot, `S - (walkFrame + 8)` bytes (`Ctx.hS`). `walk_spec` proves `ExecErrorNewSpec` there by
+`ErrNew.execErrorNew_spec`, from the contracts of `malloc`, `memcpy` and `format_inner`
+(`SiteFormatSpec`) with `144` bytes fewer, `ExecError::new`'s frame.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -54,16 +57,23 @@ theorem pieces_of (hpl : Placed SegmentsSegment.code k) (HL : HeapLaws K LK)
     exact exit_main hpl HL hdrop h
   err := err_piece hpl HL hfree
 
-/-- **`walk::<Segment>` meets its contract**, its code at `k` and its stack holding the frame and a
-callee's return slot, given the handlers (`HandlerOk`), the heap's and the shared objects' laws
-(`HeapLaws`, `SharedLaws`), and the contracts of `drop_glue::<RowSet>`, `free` and
-`ExecError::new`. -/
-theorem walk_spec (hpl : Placed SegmentsSegment.code k) (hS : walkFrame + 8 ≤ S)
+/-- **`walk::<Segment>` meets its contract**, its code at `k` and `ExecError::new`'s at `kE`, its
+stack holding the frame, a callee's return slot and `ExecError::new`'s frame, given the handlers
+(`HandlerOk`), the heap's and the shared objects' laws (`HeapLaws`, `SharedLaws`), and the
+contracts of `drop_glue::<RowSet>` and `free`, and of `malloc`, `memcpy` and `format_inner`
+(`SiteFormatSpec`) for `ExecError::new`. -/
+theorem walk_spec {kE : Nat} (hpl : Placed SegmentsSegment.code k)
+    (hpE : Placed ExecErrorNew.code kE) (hS : walkFrame + 8 + 144 ≤ S)
     (HL : HeapLaws K LK) (SL : SharedLaws K LK)
     (hdrop : WalkMem.Glue.RowSetDropSpec rt (S - (walkFrame + 8)))
-    (hfree : FreeSpec rt (S - (walkFrame + 8))) (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
-    (hok : ∀ h, HandlerOk K LK rt S h) : SegWalkSpec K rt S :=
-  walk_spec_of_pieces hpl hS (pieces_of hpl HL SL hdrop hfree hE) hok
+    (hfree : FreeSpec rt (S - (walkFrame + 8)))
+    (hmal : MallocSpec rt (S - (walkFrame + 8) - 144)) (hmcp : MemcpySpec (S - (walkFrame + 8) - 144))
+    (hfmt : SegWalk.SiteFormatSpec rt (S - (walkFrame + 8) - 144))
+    (hok : ∀ h, HandlerOk K LK rt S h) : SegWalkSpec K rt S := by
+  have hE : ExecErrorNewSpec rt (S - (walkFrame + 8)) := by
+    have := ErrNew.execErrorNew_spec hpE hmal hmcp hfmt
+    rwa [Nat.sub_add_cancel (by omega)] at this
+  exact walk_spec_of_pieces hpl (by omega) (pieces_of hpl HL SL hdrop hfree hE) hok
 
 end
 
