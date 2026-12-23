@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Products.Q.Cuts
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import ProverAsm.Bus.X64.Products.Ghosts
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Div
@@ -397,872 +396,872 @@ public section
 theorem okCSc1_0_0 :
     callOk2 (srcσ wkSc1_0.S0 []) [] [] (sc 1 3283) (sc 1 4890) 26 wkSc1_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d2_0_0 :
     edgeOk2 (srcσ wkSc1_0_d2_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (sp 1) 26 wkSc1_0_d2_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d2_0_1 :
     edgeOk2 (srcσ wkSc1_0_d2_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (ss 1) 26 wkSc1_0_d2_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d2_1_0 :
     edgeOk2 (srcσ wkSc1_0_d2_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (ss 1) 26 wkSc1_0_d2_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d2_1_1 :
     edgeOk2 (srcσ wkSc1_0_d2_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (sp 1) 26 wkSc1_0_d2_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d3_0_0 :
     edgeOk2 (srcσ wkSc1_0_d3_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (sp 1) 26 wkSc1_0_d3_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d3_0_1 :
     edgeOk2 (srcσ wkSc1_0_d3_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (ss 1) 26 wkSc1_0_d3_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d3_1_0 :
     edgeOk2 (srcσ wkSc1_0_d3_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (ss 1) 26 wkSc1_0_d3_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_0_d3_1_1 :
     edgeOk2 (srcσ wkSc1_0_d3_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 3283) (sp 1) 26 wkSc1_0_d3_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d1_0_0 :
     edgeOk2 (srcσ wkSc1_1_d1_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (sp 1) 26 wkSc1_1_d1_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d1_0_1 :
     edgeOk2 (srcσ wkSc1_1_d1_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (ss 1) 26 wkSc1_1_d1_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d1_1_0 :
     edgeOk2 (srcσ wkSc1_1_d1_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (ss 1) 26 wkSc1_1_d1_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d1_1_1 :
     edgeOk2 (srcσ wkSc1_1_d1_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (sp 1) 26 wkSc1_1_d1_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d2_0_0 :
     edgeOk2 (srcσ wkSc1_1_d2_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (sp 1) 26 wkSc1_1_d2_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d2_0_1 :
     edgeOk2 (srcσ wkSc1_1_d2_0.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (ss 1) 26 wkSc1_1_d2_0.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d2_1_0 :
     edgeOk2 (srcσ wkSc1_1_d2_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (ss 1) 26 wkSc1_1_d2_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_1_d2_1_1 :
     edgeOk2 (srcσ wkSc1_1_d2_1.S0 [(255, (.reg .rcx)), (253, (.reg .r12)), (254, (.word 128))]) (sc 1 4890) (sp 1) 26 wkSc1_1_d2_1.S0
       [(8, 128, 1768)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_2_0 :
     edgeOk2 (snapσ (sp 1) wkSc1_2.S0) (sp 1) snSc1_2_0 26 wkSc1_2.S0 [(8, 40, 1696)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_2_0_0 :
     callOk2 (srcσ wkSc1_2_0.S0 []) [] [] snSc1_2_0 (sp' 1) 26 wkSc1_2_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_2_2 :
     edgeOk2 (srcσ wkSc1_2.S2 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (229, (.lit (.var 229)))]) (sp 1) (sd 1).zC 26 wkSc1_2.S2
       [(8, 40, 1696)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_2_3 :
     edgeOk2 (snapσ (sp 1) wkSc1_2.S3) (sp 1) snSc1_2_3 26 wkSc1_2.S3 [(8, 40, 1696)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_2_3_0 :
     callOk2 (srcσ wkSc1_2_3.S0 [(259, (.reg .r14)), (260, (.lit (.var 907))), (258, (.lit (.bin .add .W64 (.var 906) (.var 907))))]) [(.rax, 251)] [(8, 1472, 645)] snSc1_2_3 (spm 1) 26 wkSc1_2_3.S0
       [(9, 0, 8)] [(8, 1472, 1480)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_3_1 :
     edgeOk2 (srcσ wkSc1_3.S1 [(645, (.reg .r8)), (258, (.reg .rax)), (259, (.reg .r14)), (260, (.word 48)), (690, (.word 56)), (229, (.lit (.var 229)))]) (sp' 1) (sd 1).zC 26 wkSc1_3.S1
       [(8, 48, 168)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_3_2 :
     callOk2 (srcσ wkSc1_3.S2 [(259, (.reg .r14)), (260, (.lit (.load 21 0 8))), (258, (.lit (.bin .add .W64 (.load 21 8 8) (.load 21 0 8))))]) [(.rax, 251)] [(8, 1472, 645)] (sp' 1) (spm 1) 26 wkSc1_3.S2
       [(9, 0, 8), (8, 48, 1480)] [(8, 1472, 1480)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_4_0 :
     edgeOk2 (srcσ wkSc1_4.S0 []) (ss 1) (ta 1) 26 wkSc1_4.S0
       [(8, 1088, 2376)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_4_1 :
     edgeOk2 (srcσ wkSc1_4.S1 [(256, (.reg .r15))]) (ss 1) (sl 1 3438) 26 wkSc1_4.S1
       [(8, 1088, 2376)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_5_0 :
     callOk2 (srcσ wkSc1_5.S0 []) [] [] (sl 1 3438) (sl 1 3444) 26 wkSc1_5.S0
       [(9, 0, 8)] [(8, 1472, 1568)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_6_0 :
     edgeOk2 (srcσ wkSc1_6.S0 [(256, (.reg .r15))]) (sl 1 3444) (sl 1 3438) 26 wkSc1_6.S0
       [(8, 1088, 1184)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_6_1 :
     edgeOk2 (srcσ wkSc1_6.S0 []) (sl 1 3444) (ta 1) 26 wkSc1_6.S0
       [(8, 1088, 1184)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_7_2 :
     edgeOk2 (srcσ wkSc1_7.S1 [(690, (.word 56)), (229, (.lit (.var 229)))]) (spm 1) (sd 1).zC 26 wkSc1_7.S1
       [(8, 56, 64)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_8_0 :
     edgeOk2 (srcσ wkSc1_8.S0 []) (sd 1).zC (sd 1).zjC 27 wkSc1_8.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_8_1 :
     edgeOk2 (srcσ wkSc1_8.S1 [(646, (.reg .rcx)), (647, (.reg .rdx)), (648, (.reg .rax)), (649, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 645) (.lit 384)) (.lit 384))))]) (sd 1).zC (sd 1).z4C 27 wkSc1_8.S1
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_8_2 :
     edgeOk2 (srcσ wkSc1_8.S2 [(650, (.reg .rcx)), (651, (.reg .rdx)), (648, (.reg .rax)), (649, (.lit (.bin .add .W64 (.var 645) (.lit 0))))]) (sd 1).zC (sd 1).z1C 27 wkSc1_8.S2
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_9_0 :
     edgeOk2 (srcσ wkSc1_9.S0 [(646, (.reg .rcx)), (649, (.lit (.bin .sub .W64 (.ptr 27 896) (.lit 384))))]) (sd 1).z4C (sd 1).z4C 27 wkSc1_9.S0
       [(27, 0, 392)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_9_1 :
     edgeOk2 (srcσ wkSc1_9.S1 []) (sd 1).z4C (sd 1).zjC 27 wkSc1_9.S1
       [(27, 0, 392)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_9_2 :
     edgeOk2 (srcσ wkSc1_9.S2 [(650, (.reg .rcx)), (651, (.reg .rdx)), (648, (.reg .rax))]) (sd 1).z4C (sd 1).z1C 28 wkSc1_9.S2
       [(27, 0, 392)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_10_0 :
     edgeOk2 (srcσ wkSc1_10.S0 [(651, (.reg .rdx))]) (sd 1).z1C (sd 1).z1C 28 wkSc1_10.S0
       [(27, 0, 8)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_10_1 :
     edgeOk2 (srcσ wkSc1_10.S0 []) (sd 1).z1C (sd 1).zjC 27 wkSc1_10.S0
       [(27, 0, 8)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_11_0 :
     callOk2 (srcσ wkSc1_11.S0 []) [] [] (sd 1).zjC ((sdCs 1).getD 1 qs) 27 wkSc1_11.S0
       [(9, 0, 8), (24, 0, 1), (8, 224, 2144)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_11_1 :
     edgeOk2 (srcσ wkSc1_11.S1 []) (sd 1).zjC ((sdCs 1).getD 0 qs) 27 wkSc1_11.S1
       [(24, 0, 1), (8, 224, 2144)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_12_0 :
     edgeOk2 (srcσ wkSc1_12.S0 [(268, (.lit (.var 255)))]) ((sdCs 1).getD 0 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_12.S0
       [(8, 216, 224)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_12_1 :
     edgeOk2 (snapσ ((sdCs 1).getD 0 qs) wkSc1_12.S1) ((sdCs 1).getD 0 qs) snSc1_12_1 27 wkSc1_12.S1 [(8, 216, 224)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_12_1_0 :
     callOk2 (srcσ wkSc1_12_1.S0 [(268, (.lit (.var 255)))]) [] [] snSc1_12_1 ((sdCs 1).getD 17 qs) 27 wkSc1_12_1.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_12_2 :
     edgeOk2 (srcσ wkSc1_12.S2 [(268, (.lit (.var 255)))]) ((sdCs 1).getD 0 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_12.S2
       [(8, 216, 224)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_12_3 :
     edgeOk2 (snapσ ((sdCs 1).getD 0 qs) wkSc1_12.S3) ((sdCs 1).getD 0 qs) snSc1_12_3 27 wkSc1_12.S3 [(8, 216, 224)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_12_3_0 :
     callOk2 (srcσ wkSc1_12_3.S0 [(268, (.lit (.var 255)))]) [] [] snSc1_12_3 ((sdCs 1).getD 17 qs) 27 wkSc1_12_3.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_12_4 :
     edgeOk2 (snapσ ((sdCs 1).getD 0 qs) wkSc1_12.S4) ((sdCs 1).getD 0 qs) snSc1_12_4 27 wkSc1_12.S4 [(8, 216, 224)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_12_4_0 :
     callOk2 (srcσ wkSc1_12_4.S0 []) [] [] snSc1_12_4 ((sdCs 1).getD 2 qs) 27 wkSc1_12_4.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_12_5 :
     edgeOk2 (srcσ wkSc1_12.S5 [(229, (.reg .r15)), (229, (.lit (.load 22 0 8)))]) ((sdCs 1).getD 0 qs) ((sdCs 1).getD 20 qs) 26 wkSc1_12.S5
       [(8, 216, 224)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_13_0 :
     edgeOk2 (srcσ wkSc1_13.S0 []) ((sdCs 1).getD 1 qs) ((sdCs 1).getD 0 qs) 27 wkSc1_13.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_14_0 :
     edgeOk2 (srcσ wkSc1_14.S0 [(229, (.reg .r15)), (229, (.lit (.load 22 0 8)))]) ((sdCs 1).getD 2 qs) ((sdCs 1).getD 20 qs) 26 wkSc1_14.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_15_2 :
     edgeOk2 (srcσ wkSc1_15.S2 [(269, (.reg .r14)), (270, (.reg .rbx)), (271, (.reg .r12)), (268, (.lit (.lit 0))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) ((sdCs 1).getD 3 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_15.S2
       [(26, 0, 536), (8, 40, 1448)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_15_3 :
     edgeOk2 (srcσ wkSc1_15.S3 [(268, (.lit (.lit 0)))]) ((sdCs 1).getD 3 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_15.S3
       [(26, 0, 536), (8, 40, 1448)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_15_4 :
     callOk2 (srcσ wkSc1_15.S4 []) [] [] ((sdCs 1).getD 3 qs) ((sdCs 1).getD 4 qs) 27 wkSc1_15.S4
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_16_1 :
     edgeOk2 (srcσ wkSc1_16.S1 [(269, (.reg .r14)), (270, (.reg .rbx)), (271, (.reg .r12)), (268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1)))))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) ((sdCs 1).getD 4 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_16.S1
       [(26, 0, 536), (8, 40, 1448)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_16_2 :
     edgeOk2 (srcσ wkSc1_16.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) ((sdCs 1).getD 4 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_16.S2
       [(26, 0, 536), (8, 40, 1448)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_17_0 :
     callOk2 (srcσ wkSc1_17.S0 []) [] [] ((sdCs 1).getD 5 qs) ((sdCs 1).getD 8 qs) 27 wkSc1_17.S0
       [(9, 0, 8)] [(26, 0, 640)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_18_0 :
     edgeOk2 (srcσ wkSc1_18.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_18.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_18_1 :
     edgeOk2 (srcσ wkSc1_18.S0 [(270, (.reg .rbx)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 6 qs) 29 wkSc1_18.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_18_2 :
     edgeOk2 (srcσ wkSc1_18.S1 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_18.S1
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_18_3 :
     edgeOk2 (srcσ wkSc1_18.S1 [(270, (.reg .rbx)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 6 qs) 29 wkSc1_18.S1
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_18_4 :
     edgeOk2 (srcσ wkSc1_18.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_18.S2
       [(28, 40, 44)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_18_5 :
     edgeOk2 (srcσ wkSc1_18.S2 [(270, (.reg .rbx)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 6 qs) ((sdCs 1).getD 6 qs) 29 wkSc1_18.S2
       [(28, 40, 44)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_18_6 :
     callOk2 (srcσ wkSc1_18.S3 []) [] [] ((sdCs 1).getD 6 qs) ((sdCs 1).getD 7 qs) 27 wkSc1_18.S3
       [(9, 0, 8), (28, 40, 44)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_19_0 :
     edgeOk2 (srcσ wkSc1_19.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 7 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_19.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_19_1 :
     edgeOk2 (srcσ wkSc1_19.S0 [(270, (.reg .rbx)), (268, (.lit (.var 268))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.var 269) (.bin .add .W64 (.lit 24) (.var 270))) (.lit 24))))]) ((sdCs 1).getD 7 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_19.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_20_0 :
     edgeOk2 (srcσ wkSc1_20.S0 [(274, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 8 qs) ((sdCs 1).getD 9 qs) 27 wkSc1_20.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_0 :
     edgeOk2 (snapσ ((sdCs 1).getD 9 qs) wkSc1_21.S0) ((sdCs 1).getD 9 qs) snSc1_21_0 27 wkSc1_21.S0 [(26, 256, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_21_0_0 :
     callOk2 (srcσ wkSc1_21_0.S0 []) [] [] snSc1_21_0 ((sdCs 1).getD 12 qs) 27 wkSc1_21_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_2 :
     edgeOk2 (snapσ ((sdCs 1).getD 9 qs) wkSc1_21.S2) ((sdCs 1).getD 9 qs) snSc1_21_2 27 wkSc1_21.S2 [(8, 128, 344), (26, 256, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_21_2_0 :
     callOk2 (srcσ wkSc1_21_2.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snSc1_21_2 ((sdCs 1).getD 13 qs) 27 wkSc1_21_2.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_3 :
     edgeOk2 (snapσ ((sdCs 1).getD 9 qs) wkSc1_21.S3) ((sdCs 1).getD 9 qs) snSc1_21_3 27 wkSc1_21.S3 [(26, 256, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_21_3_0 :
     callOk2 (srcσ wkSc1_21_3.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_21_3 ((sdCs 1).getD 16 qs) 27 wkSc1_21_3.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_4 :
     edgeOk2 (srcσ wkSc1_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_21.S4
       [(26, 256, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_6 :
     edgeOk2 (snapσ ((sdCs 1).getD 9 qs) wkSc1_21.S5) ((sdCs 1).getD 9 qs) snSc1_21_6 27 wkSc1_21.S5 [(8, 128, 136), (26, 256, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_21_6_0 :
     callOk2 (srcσ wkSc1_21_6.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snSc1_21_6 ((sdCs 1).getD 15 qs) 27 wkSc1_21_6.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_7 :
     edgeOk2 (snapσ ((sdCs 1).getD 9 qs) wkSc1_21.S3) ((sdCs 1).getD 9 qs) snSc1_21_7 27 wkSc1_21.S3 [(26, 256, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_21_7_0 :
     callOk2 (srcσ wkSc1_21_7.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_21_7 ((sdCs 1).getD 16 qs) 27 wkSc1_21_7.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_8 :
     edgeOk2 (srcσ wkSc1_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_21.S4
       [(26, 256, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_10 :
     edgeOk2 (snapσ ((sdCs 1).getD 9 qs) wkSc1_21.S6) ((sdCs 1).getD 9 qs) snSc1_21_10 27 wkSc1_21.S6 [(26, 256, 264)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_21_10_0 :
     callOk2 (srcσ wkSc1_21_10.S0 []) [] [] snSc1_21_10 ((sdCs 1).getD 11 qs) 27 wkSc1_21_10.S0
       [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_11 :
     edgeOk2 (srcσ wkSc1_21.S7 [(275, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 10 qs) 27 wkSc1_21.S7
       [(26, 256, 264)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_21_12 :
     edgeOk2 (srcσ wkSc1_21.S8 [(274, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 9 qs) ((sdCs 1).getD 9 qs) 27 wkSc1_21.S8
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_0 :
     edgeOk2 (srcσ wkSc1_22.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 10 qs) ((sdCs 1).getD 10 qs) 27 wkSc1_22.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_1 :
     edgeOk2 (snapσ ((sdCs 1).getD 10 qs) wkSc1_22.S1) ((sdCs 1).getD 10 qs) snSc1_22_1 27 wkSc1_22.S1 [(26, 544, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_22_1_0 :
     callOk2 (srcσ wkSc1_22_1.S0 []) [] [] snSc1_22_1 ((sdCs 1).getD 12 qs) 27 wkSc1_22_1.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_3 :
     edgeOk2 (snapσ ((sdCs 1).getD 10 qs) wkSc1_22.S3) ((sdCs 1).getD 10 qs) snSc1_22_3 27 wkSc1_22.S3 [(8, 128, 344), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_22_3_0 :
     callOk2 (srcσ wkSc1_22_3.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snSc1_22_3 ((sdCs 1).getD 13 qs) 27 wkSc1_22_3.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_4 :
     edgeOk2 (snapσ ((sdCs 1).getD 10 qs) wkSc1_22.S4) ((sdCs 1).getD 10 qs) snSc1_22_4 27 wkSc1_22.S4 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_22_4_0 :
     callOk2 (srcσ wkSc1_22_4.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_22_4 ((sdCs 1).getD 16 qs) 27 wkSc1_22_4.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_5 :
     edgeOk2 (srcσ wkSc1_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 10 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_22.S5
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_7 :
     edgeOk2 (snapσ ((sdCs 1).getD 10 qs) wkSc1_22.S6) ((sdCs 1).getD 10 qs) snSc1_22_7 27 wkSc1_22.S6 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_22_7_0 :
     callOk2 (srcσ wkSc1_22_7.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snSc1_22_7 ((sdCs 1).getD 15 qs) 27 wkSc1_22_7.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_8 :
     edgeOk2 (snapσ ((sdCs 1).getD 10 qs) wkSc1_22.S4) ((sdCs 1).getD 10 qs) snSc1_22_8 27 wkSc1_22.S4 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_22_8_0 :
     callOk2 (srcσ wkSc1_22_8.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_22_8 ((sdCs 1).getD 16 qs) 27 wkSc1_22_8.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_9 :
     edgeOk2 (srcσ wkSc1_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 10 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_22.S5
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_22_11 :
     edgeOk2 (snapσ ((sdCs 1).getD 10 qs) wkSc1_22.S7) ((sdCs 1).getD 10 qs) snSc1_22_11 27 wkSc1_22.S7 [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_22_11_0 :
     callOk2 (srcσ wkSc1_22_11.S0 []) [] [] snSc1_22_11 ((sdCs 1).getD 11 qs) 27 wkSc1_22_11.S0
       [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_1 :
     edgeOk2 (snapσ ((sdCs 1).getD 11 qs) wkSc1_23.S1) ((sdCs 1).getD 11 qs) snSc1_23_1 27 wkSc1_23.S1 [(8, 128, 344), (26, 552, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_23_1_0 :
     callOk2 (srcσ wkSc1_23_1.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snSc1_23_1 ((sdCs 1).getD 13 qs) 27 wkSc1_23_1.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_2 :
     edgeOk2 (snapσ ((sdCs 1).getD 11 qs) wkSc1_23.S2) ((sdCs 1).getD 11 qs) snSc1_23_2 27 wkSc1_23.S2 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_23_2_0 :
     callOk2 (srcσ wkSc1_23_2.S0 [(276, (.reg .r12)), (277, (.lit (.var 906)))]) [] [] snSc1_23_2 ((sdCs 1).getD 14 qs) 27 wkSc1_23_2.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_3 :
     edgeOk2 (snapσ ((sdCs 1).getD 11 qs) wkSc1_23.S3) ((sdCs 1).getD 11 qs) snSc1_23_3 27 wkSc1_23.S3 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_23_3_0 :
     callOk2 (srcσ wkSc1_23_3.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_23_3 ((sdCs 1).getD 16 qs) 27 wkSc1_23_3.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_4 :
     edgeOk2 (srcσ wkSc1_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 11 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_23.S4
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_6 :
     edgeOk2 (snapσ ((sdCs 1).getD 11 qs) wkSc1_23.S5) ((sdCs 1).getD 11 qs) snSc1_23_6 27 wkSc1_23.S5 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_23_6_0 :
     callOk2 (srcσ wkSc1_23_6.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snSc1_23_6 ((sdCs 1).getD 15 qs) 27 wkSc1_23_6.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_7 :
     edgeOk2 (snapσ ((sdCs 1).getD 11 qs) wkSc1_23.S3) ((sdCs 1).getD 11 qs) snSc1_23_7 27 wkSc1_23.S3 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_23_7_0 :
     callOk2 (srcσ wkSc1_23_7.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_23_7 ((sdCs 1).getD 16 qs) 27 wkSc1_23_7.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_8 :
     edgeOk2 (srcσ wkSc1_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 11 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_23.S4
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_23_10 :
     edgeOk2 (snapσ ((sdCs 1).getD 11 qs) wkSc1_23.S6) ((sdCs 1).getD 11 qs) snSc1_23_10 27 wkSc1_23.S6 [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_23_10_0 :
     callOk2 (srcσ wkSc1_23_10.S0 []) [] [] snSc1_23_10 ((sdCs 1).getD 12 qs) 27 wkSc1_23_10.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_0 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S0) ((sdCs 1).getD 12 qs) snSc1_24_0 27 wkSc1_24.S0 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_0_0 :
     callOk2 (srcσ wkSc1_24_0.S0 [(276, (.reg .r12)), (277, (.lit (.var 906)))]) [] [] snSc1_24_0 ((sdCs 1).getD 14 qs) 27 wkSc1_24_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_1 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S1) ((sdCs 1).getD 12 qs) snSc1_24_1 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_1_0 :
     callOk2 (srcσ wkSc1_24_1.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_24_1 ((sdCs 1).getD 16 qs) 27 wkSc1_24_1.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_2 :
     edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_4 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S3) ((sdCs 1).getD 12 qs) snSc1_24_4 27 wkSc1_24.S3 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_4_0 :
     callOk2 (srcσ wkSc1_24_4.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snSc1_24_4 ((sdCs 1).getD 15 qs) 27 wkSc1_24_4.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_5 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S1) ((sdCs 1).getD 12 qs) snSc1_24_5 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_5_0 :
     callOk2 (srcσ wkSc1_24_5.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_24_5 ((sdCs 1).getD 16 qs) 27 wkSc1_24_5.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_6 :
     edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_8 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S4) ((sdCs 1).getD 12 qs) snSc1_24_8 27 wkSc1_24.S4 [(8, 128, 344), (26, 552, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_8_0 :
     callOk2 (srcσ wkSc1_24_8.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snSc1_24_8 ((sdCs 1).getD 13 qs) 27 wkSc1_24_8.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_9 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S0) ((sdCs 1).getD 12 qs) snSc1_24_9 27 wkSc1_24.S0 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_9_0 :
     callOk2 (srcσ wkSc1_24_9.S0 [(276, (.reg .r12)), (277, (.lit (.var 906)))]) [] [] snSc1_24_9 ((sdCs 1).getD 14 qs) 27 wkSc1_24_9.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_10 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S1) ((sdCs 1).getD 12 qs) snSc1_24_10 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_10_0 :
     callOk2 (srcσ wkSc1_24_10.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_24_10 ((sdCs 1).getD 16 qs) 27 wkSc1_24_10.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_11 :
     edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_13 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S3) ((sdCs 1).getD 12 qs) snSc1_24_13 27 wkSc1_24.S3 [(8, 128, 136), (26, 544, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_13_0 :
     callOk2 (srcσ wkSc1_24_13.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snSc1_24_13 ((sdCs 1).getD 15 qs) 27 wkSc1_24_13.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_14 :
     edgeOk2 (snapσ ((sdCs 1).getD 12 qs) wkSc1_24.S1) ((sdCs 1).getD 12 qs) snSc1_24_14 27 wkSc1_24.S1 [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_24_14_0 :
     callOk2 (srcσ wkSc1_24_14.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snSc1_24_14 ((sdCs 1).getD 16 qs) 27 wkSc1_24_14.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_24_15 :
     edgeOk2 (srcσ wkSc1_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 12 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_24.S2
       [(26, 536, 560)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_0 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S0) ((sdCs 1).getD 13 qs) snSc1_25_0 27 wkSc1_25.S0 [(8, 128, 136), (26, 544, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_0_0 :
     callOk2 (srcσ wkSc1_25_0.S0 []) [] [] snSc1_25_0 ((sdCs 1).getD 14 qs) 27 wkSc1_25_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_1 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S1) ((sdCs 1).getD 13 qs) snSc1_25_1 27 wkSc1_25.S1 [(26, 536, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_1_0 :
     callOk2 (srcσ wkSc1_25_1.S0 [(254, (.reg .r15))]) [] [] snSc1_25_1 ((sdCs 1).getD 16 qs) 27 wkSc1_25_1.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_2 :
     edgeOk2 (srcσ wkSc1_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S2
       [(26, 536, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_4 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S3) ((sdCs 1).getD 13 qs) snSc1_25_4 27 wkSc1_25.S3 [(8, 128, 136), (26, 544, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_4_0 :
     callOk2 (srcσ wkSc1_25_4.S0 []) [] [] snSc1_25_4 ((sdCs 1).getD 15 qs) 27 wkSc1_25_4.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_5 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S1) ((sdCs 1).getD 13 qs) snSc1_25_5 27 wkSc1_25.S1 [(26, 536, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_5_0 :
     callOk2 (srcσ wkSc1_25_5.S0 [(254, (.reg .r15))]) [] [] snSc1_25_5 ((sdCs 1).getD 16 qs) 27 wkSc1_25_5.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_6 :
     edgeOk2 (srcσ wkSc1_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S2
       [(26, 536, 548)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_8 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S4) ((sdCs 1).getD 13 qs) snSc1_25_8 27 wkSc1_25.S4 [(8, 128, 136), (26, 544, 549)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_8_0 :
     callOk2 (srcσ wkSc1_25_8.S0 []) [] [] snSc1_25_8 ((sdCs 1).getD 14 qs) 27 wkSc1_25_8.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_9 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S5) ((sdCs 1).getD 13 qs) snSc1_25_9 27 wkSc1_25.S5 [(26, 536, 549)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_9_0 :
     callOk2 (srcσ wkSc1_25_9.S0 [(254, (.reg .r15))]) [] [] snSc1_25_9 ((sdCs 1).getD 16 qs) 27 wkSc1_25_9.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_10 :
     edgeOk2 (srcσ wkSc1_25.S6 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S6
       [(26, 536, 549)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_12 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S7) ((sdCs 1).getD 13 qs) snSc1_25_12 27 wkSc1_25.S7 [(8, 128, 136), (26, 544, 549)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_12_0 :
     callOk2 (srcσ wkSc1_25_12.S0 []) [] [] snSc1_25_12 ((sdCs 1).getD 15 qs) 27 wkSc1_25_12.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_13 :
     edgeOk2 (snapσ ((sdCs 1).getD 13 qs) wkSc1_25.S5) ((sdCs 1).getD 13 qs) snSc1_25_13 27 wkSc1_25.S5 [(26, 536, 549)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_25_13_0 :
     callOk2 (srcσ wkSc1_25_13.S0 [(254, (.reg .r15))]) [] [] snSc1_25_13 ((sdCs 1).getD 16 qs) 27 wkSc1_25_13.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_25_14 :
     edgeOk2 (srcσ wkSc1_25.S6 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 13 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_25.S6
       [(26, 536, 549)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_26_0 :
     edgeOk2 (snapσ ((sdCs 1).getD 14 qs) wkSc1_26.S0) ((sdCs 1).getD 14 qs) snSc1_26_0 27 wkSc1_26.S0 [(8, 128, 136)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_26_0_0 :
     callOk2 (srcσ wkSc1_26_0.S0 []) [] [] snSc1_26_0 ((sdCs 1).getD 15 qs) 27 wkSc1_26_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_26_1 :
     edgeOk2 (snapσ ((sdCs 1).getD 14 qs) wkSc1_26.S1) ((sdCs 1).getD 14 qs) snSc1_26_1 27 wkSc1_26.S1 [(26, 536, 540)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_26_1_0 :
     callOk2 (srcσ wkSc1_26_1.S0 [(254, (.reg .r15))]) [] [] snSc1_26_1 ((sdCs 1).getD 16 qs) 27 wkSc1_26_1.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_26_2 :
     edgeOk2 (srcσ wkSc1_26.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 14 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_26.S2
       [(26, 536, 540)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_26_4 :
     edgeOk2 (snapσ ((sdCs 1).getD 14 qs) wkSc1_26.S1) ((sdCs 1).getD 14 qs) snSc1_26_4 27 wkSc1_26.S1 [(26, 536, 540)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_26_4_0 :
     callOk2 (srcσ wkSc1_26_4.S0 [(254, (.reg .r15))]) [] [] snSc1_26_4 ((sdCs 1).getD 16 qs) 27 wkSc1_26_4.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_26_5 :
     edgeOk2 (srcσ wkSc1_26.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 14 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_26.S2
       [(26, 536, 540)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_27_0 :
     callOk2 (srcσ wkSc1_27.S0 [(254, (.reg .r15))]) [] [] ((sdCs 1).getD 15 qs) ((sdCs 1).getD 16 qs) 27 wkSc1_27.S0
       [(9, 0, 8), (26, 536, 540)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_27_1 :
     edgeOk2 (srcσ wkSc1_27.S1 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 15 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_27.S1
       [(26, 536, 540)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_27_3 :
     callOk2 (srcσ wkSc1_27.S2 [(254, (.reg .r15))]) [] [] ((sdCs 1).getD 15 qs) ((sdCs 1).getD 16 qs) 27 wkSc1_27.S2
       [(9, 0, 8), (26, 536, 541)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_27_4 :
     edgeOk2 (srcσ wkSc1_27.S3 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 15 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_27.S3
       [(26, 536, 541)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_28_0 :
     edgeOk2 (srcσ wkSc1_28.S0 [(268, (.lit (.var 268)))]) ((sdCs 1).getD 16 qs) ((sdCs 1).getD 17 qs) 27 wkSc1_28.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_29_0 :
     edgeOk2 (srcσ wkSc1_29.S0 [(254, (.word 128)), (268, (.lit (.var 268))), (209, (.word 160))]) ((sdCs 1).getD 17 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_29.S0
       [(8, 128, 1184), (24, 0, 1)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_29_1 :
     callOk2 (srcσ wkSc1_29.S1 [(254, (.reg .rbx)), (209, (.reg .rbx))]) [] [] ((sdCs 1).getD 17 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_29.S1
       [(9, 0, 8), (8, 128, 1184), (24, 0, 1)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_29_2 :
     edgeOk2 (srcσ wkSc1_29.S2 [(239, (.reg .r15)), (240, (.reg .rcx)), (206, (.reg .r11)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r12)), (211, (.reg .r8)), (212, (.reg .rdx)), (214, (.reg .r9)), (215, (.reg .rbx)), (216, (.reg .r14)), (217, (.reg .rsi)), (268, (.lit (.var 268))), (209, (.word 160)), (213, (.word 128)), (241, (.lit (.bin .add .W64 (.var 645) (.lit 0))))]) ((sdCs 1).getD 17 qs) ((sdCs 1).getD 18 qs) 27 wkSc1_29.S2
       [(8, 128, 168), (24, 0, 1)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_30_0 :
     edgeOk2 (srcσ wkSc1_30.S0 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_30.S0
       [(8, 1088, 1184)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_30_1 :
     callOk2 (srcσ wkSc1_30.S1 [(254, (.lit (.var 213)))]) [] [] ((sdCs 1).getD 18 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_30.S1
       [(9, 0, 8), (8, 1088, 1184)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_30_2 :
     edgeOk2 (srcσ wkSc1_30.S2 [(239, (.reg .r15)), (268, (.lit (.var 268)))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 18 qs) 28 wkSc1_30.S2
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_30_3 :
     edgeOk2 (srcσ wkSc1_30.S3 [(254, (.word 128)), (268, (.lit (.var 268))), (209, (.word 160))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_30.S3
       [(8, 128, 1184)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_30_4 :
     callOk2 (srcσ wkSc1_30.S4 [(254, (.lit (.bin .xor .W64 (.load 27 16 8) (.var 213)))), (209, (.lit (.bin .xor .W64 (.bin .or .W64 (.un .trunc .W32 (.load 27 40 8)) (.bin .shl .W64 (.bin .shr .W64 (.load 27 40 8) (.lit 32)) (.lit 32))) (.var 209))))]) [] [] ((sdCs 1).getD 18 qs) ((sdCs 1).getD 19 qs) 27 wkSc1_30.S4
       [(9, 0, 8), (8, 128, 1184)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_30_5 :
     edgeOk2 (srcσ wkSc1_30.S5 [(239, (.reg .r15)), (206, (.reg .r11)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r12)), (211, (.reg .r8)), (212, (.reg .rdx)), (214, (.reg .r9)), (215, (.reg .rbx)), (216, (.reg .r14)), (217, (.reg .rsi)), (268, (.lit (.var 268))), (209, (.word 160)), (213, (.word 128))]) ((sdCs 1).getD 18 qs) ((sdCs 1).getD 18 qs) 28 wkSc1_30.S5
       [(8, 128, 168)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_31_0 :
     edgeOk2 (srcσ wkSc1_31.S0 []) ((sdCs 1).getD 19 qs) (ta 1) 26 wkSc1_31.S0
       [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_32_0 :
     edgeOk2 (snapσ ((sdCs 1).getD 20 qs) wkSc1_32.S0) ((sdCs 1).getD 20 qs) snSc1_32_0 27 wkSc1_32.S0 [(26, 536, 540)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_32_0_0 :
     callOk2 (srcσ wkSc1_32_0.S0 []) [] [] snSc1_32_0 ((sdCs 1).getD 4 qs) 27 wkSc1_32_0.S0
       [(9, 0, 8)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_32_3 :
     edgeOk2 (srcσ wkSc1_32.S3 [(269, (.reg .r14)), (270, (.reg .rbx)), (271, (.reg .r12)), (268, (.lit (.lit 0))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) ((sdCs 1).getD 20 qs) ((sdCs 1).getD 6 qs) 27 wkSc1_32.S3
       [(26, 0, 540), (8, 40, 1448)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_32_4 :
     edgeOk2 (srcσ wkSc1_32.S4 [(268, (.lit (.lit 0)))]) ((sdCs 1).getD 20 qs) ((sdCs 1).getD 5 qs) 27 wkSc1_32.S4
       [(26, 0, 540), (8, 40, 1448)] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okSc1_32_5 :
     edgeOk2 (snapσ ((sdCs 1).getD 20 qs) wkSc1_32.S5) ((sdCs 1).getD 20 qs) snSc1_32_5 27 wkSc1_32.S5 [] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem okCSc1_32_5_0 :
     callOk2 (srcσ wkSc1_32_5.S0 []) [] [] snSc1_32_5 ((sdCs 1).getD 3 qs) 27 wkSc1_32_5.S0
       [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
