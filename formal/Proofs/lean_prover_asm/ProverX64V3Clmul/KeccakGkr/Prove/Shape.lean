@@ -5,8 +5,6 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.WalksShape
 public import ProverX64V3Clmul.KeccakGkr.Prove.Stops
 public import ProverX64V3Clmul.Pool.Basic
 public import Elf.X64.Sym.Div
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 import Mathlib.Tactic.IntervalCases
 
@@ -140,8 +138,8 @@ theorem infix_one [Host] {code' : List Directive} {k' i : Nat} {d : Directive}
   rw [Nat.add_zero, hc i hi, hd]
   rfl
 
-theorem code_32 : WitnessProve.code[32]? = some (divbDir .r14) := by heavy_decide
-theorem code_54 : WitnessProve.code[54]? = some (divbDir .r14) := by heavy_decide
+theorem code_32 : WitnessProve.code[32]? = some (divbDir .r14) := by decide +kernel
+theorem code_54 : WitnessProve.code[54]? = some (divbDir .r14) := by decide +kernel
 
 theorem match_setReg [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (r : Reg64) {v : Sym} (hv : m.regs.get64 r = v.eval env) :
