@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Print
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
 import ProverAsm.Heavy
@@ -17,10 +18,11 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   stack `S`). `ExecError::new` enters through its proof (`ErrNew.execErrorNew_spec`): its own
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
 - `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
-  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `14` and the ops `DEREF` (`3`),
-  `JUMP` (`4`), `KECCAK` (`5`).
+  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `14` but `CellAddress` (`5`),
+  and the ops `DEREF` (`3`), `JUMP` (`4`), `KECCAK` (`5`).
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
-  `FrameAddress.hintOk`) and `Print` (`15`, never entered: `Print.hintOk_print`); `XOR` and `MUL`
+  `FrameAddress.hintOk`), `CellAddress` (`5`, `CellAddress.hintOk`) and `Print` (`15`, never
+  entered: `Print.hintOk_print`); `XOR` and `MUL`
   (`0`, `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`).
 - `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list, the kits' laws
   and what is open. Once `OpenHandlers` is empty it is the end theorem.
@@ -99,7 +101,6 @@ structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat
   alloc : HintOk K LK rt S 2
   allocDyn : HintOk K LK rt S 3
   allocArm : HintOk K LK rt S 4
-  cellAddress : HintOk K LK rt S 5
   witnessStack : HintOk K LK rt S 6
   witnessHeap : HintOk K LK rt S 7
   log2Ceil : HintOk K LK rt S 8
@@ -119,11 +120,12 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     ∀ h, HandlerOk K LK rt S h := by
   have hXM := Arith.arith_ok (K := K) (LK := LK) C.arith
   have hFA : HintOk K LK rt S 0 := FrameAddress.hintOk C.cacheInsert C.execErrorNew
+  have hCA : HintOk K LK rt S 5 := CellAddress.hintOk C.execErrorNew C.over C.event C.spread
   rintro (⟨t, ht⟩ | ⟨t, ht⟩)
   · show HintOk K LK rt S t
     match t, ht with
     | 0, _ => exact hFA | 1, _ => exact U.allocFrames | 2, _ => exact U.alloc
-    | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact U.cellAddress
+    | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact hCA
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact U.log2Ceil
     | 9, _ => exact U.bitDecompose | 10, _ => exact U.bitDecomposeExp
     | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp

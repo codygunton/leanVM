@@ -374,6 +374,7 @@ theorem Opened.held_leaf {d : DataMem} (hk : Kept m.dmem d)
     plan := hplan
     lists := E.lists_of_plan hplan
     planReads := E.planReads (cE) rfl rfl rfl rfl
+    refs := refsOk_agree (c := cE) (E.planReads (cE) rfl rfl rfl rfl) agR E.refs
     sites := ⟨SegWalk.SitesAt.of_foot hsitesM agFoot, fun q hq ↦ by
       have hq' := sitesFoot_of_agree agFoot hq
       obtain ⟨hown, hwT, hg, htab, hsc⟩ := hsitesF q hq'

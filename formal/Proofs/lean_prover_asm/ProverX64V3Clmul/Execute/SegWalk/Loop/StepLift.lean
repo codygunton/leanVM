@@ -813,6 +813,7 @@ theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
       plan := H.plan_agree hrd
       lists := listsAt_agree H.plan H.lists H.planReads hrd
       planReads := H.planReads
+      refs := refsOk_agree H.planReads hrd H.refs
       sites := ⟨SitesAt.of_foot H.sites.1 hsites, fun q hq ↦ by
         have hq' : sitesFoot m.dmem (BitVec.ofNat 64 c.ph.program.toNat) q :=
           sitesFoot_of_agree hsites hq
