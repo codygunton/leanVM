@@ -21,7 +21,8 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProveProductsWith
 open ProverAsm.Bus.X64.Products.RL.E (eBlocks XE glKeep glOk_at lookup_none_of_all xe_carry eBlocks_carry
-  caps_carry)
+  caps_carry vrB treeE vblk_ne)
+open ProverAsm.Contract.Bus.Balance (CoarsenSpec coarsenLabel)
 
 set_option Elab.async false
 
@@ -94,23 +95,62 @@ def dChunk (i : Nat) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
   | _ => []
 
 /-- **Part d's facts at its cut `i`**: it holds (`Owns`) part e's blocks (`eBlocks`, each tree's groups'
-capacity `cap t` no less than its halved count) and the chunks' (`dChunk`). -/
+capacity `cap t` no less than its halved count) and the chunks' (`dChunk`); the descriptors' runs
+their states' (`DescRuns`) within their capacity (`RunsFit`); at tree 0's `coarsen` (`cc0`) its
+runs (ghosts 1316, 1317) its descriptor's. -/
 def xdAt (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (i : Nat) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cap : Nat → Nat, (∀ t < 3, (g (1205 + 10 * t)).toNat ≤ cap t) ∧
-    Owns bk T sc (eBlocks g cap ++ dChunk i g) σ d.dmem
-
-theorem xdAt_of_XE {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} {σ : RtState}
-    {g : Nat → BitVec 64} {d : MachineData} (h : XE T sc bk σ g d) (hi : dChunk i g = []) :
-    xdAt T sc bk i σ g d := by
-  obtain ⟨cap, hc, ho⟩ := h
-  exact ⟨cap, hc, by rw [hi, List.append_nil]; exact ho⟩
+  (∃ cap : Nat → Nat, (∀ t < 3, (g (1205 + 10 * t)).toNat ≤ cap t) ∧
+    Owns bk T sc (eBlocks g cap ++ dChunk i g) σ d.dmem) ∧
+  DescRuns g ∧ RunsFit g ∧ (i = 7628 → g 1316 = g 1203 ∧ g 1317 = g 1204)
 
 /-- Part d's facts hold part e's (`XE`). -/
 theorem XE_of_xdAt {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} (h : xdAt T sc bk i σ g d) : XE T sc bk σ g d := by
-  obtain ⟨cap, hc, ho⟩ := h
+  obtain ⟨⟨cap, hc, ho⟩, -⟩ := h
   exact ⟨cap, hc, ho.sub (List.sublist_append_left _ _)⟩
+
+/-- A leaf of a walk `ccOk` checks at tree 0's `coarsen` gives its runs its descriptor's. -/
+theorem ccOk_at [Host] {k : Nat} {A : Cut2} {lv : List Leaf} (h : ccOk A (some lv) = true) {l : Leaf}
+    (hl : l ∈ lv) (hs : l.stop = .at cc0.i) {g : Nat → BitVec 64} {d : MachineData} :
+    gOf (σOf [] A cc0 l.S) (A.envAt k g d) 1316 = g 1203 ∧ gOf (σOf [] A cc0 l.S) (A.envAt k g d) 1317 = g 1204 := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hs, show cc0.i = 7628 from rfl, bne_self_eq_false, Bool.false_or, ccEq, Bool.and_eq_true,
+    beq_iff_eq] at h'
+  constructor
+  · unfold gOf sv; rw [h'.1]; rfl
+  · unfold gOf sv; rw [h'.2]; rfl
+
+/-! ## The runs in memory -/
+
+/-- A word of 8 bytes is below `2^64`. -/
+theorem wordOf8_lt (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := by
+  have h : ∀ n, ((List.range n).map fun i => ((d.get? (a + BitVec.ofNat 64 i)).getD 0).toNat * 256 ^ i).sum <
+      256 ^ n := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [List.range_succ, List.map_append, List.sum_append]
+      simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero, Nat.pow_succ]
+      have hb := ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat_lt
+      generalize ((d.get? (a + BitVec.ofNat 64 n)).getD 0).toNat = b at hb ⊢
+      generalize 256 ^ n = P at ih ⊢
+      have : b * P ≤ 255 * P := Nat.mul_le_mul_right _ (by omega)
+      omega
+  exact h 8
+
+/-- **The runs at `a`**: `16 n` mapped bytes not wrapping hold `n` runs, whatever their words. -/
+theorem runs_read {d : DataMem} {a : BitVec 64} {n : Nat}
+    (hm : ∀ i < 16 * n, (d.get? (a + BitVec.ofNat 64 i)).isSome) (hnw : NoWrap a (16 * n)) :
+    ∃ ones : List (Nat × Nat), ones.length = n ∧ RangesAt d a ones := by
+  have hw : ∀ o, o + 8 ≤ 16 * n → UsizeAt d (off a o) (wordOf d (off a o) 8) := fun o ho =>
+    usizeAt_of_wordAt ⟨fun j hj => by rw [off, addr_add]; exact hm _ (by omega), rfl⟩ (wordOf8_lt _ _)
+  refine ⟨(List.range n).map fun j => (wordOf d (off a (16 * j)) 8, wordOf d (off a (16 * j + 8)) 8),
+    by simp, by simpa using hnw, fun i hi => ?_⟩
+  simp only [List.length_map, List.length_range] at hi
+  simp only [List.getElem_map, List.getElem_range]
+  exact ⟨hw _ (by omega), hw _ (by omega)⟩
 
 /-- The parts of `dCallOk` at a call of its walk returning to `C` whose check the leaf passes. -/
 theorem dCallOk_leaf {A : Cut2} {Cs : List Cut2} {callee : Cut2 → Callee} {lb : Label}
@@ -120,8 +160,8 @@ theorem dCallOk_leaf {A : Cut2} {Cs : List Cut2} {callee : Cut2 → Callee} {lb 
     let ex := exOf (callee C).res (callee C).resM
     let σ := σOf ex A C l.S
     lb' = lb ∧ KeepsBase σ = true ∧ ex.all keyOk = true ∧ 26 ≤ pOf σ ex A C ∧
-      (∀ j, rlKeep j = true → σ.lookup j = none) ∧ (∀ j, glKeep j = true → σ.lookup j = none) ∧
-      (∀ j, rlKeep j = true → ex.contains j = false) ∧ (∀ j, glKeep j = true → ex.contains j = false) ∧
+      (∀ j, rlKeep j = true → σ.lookup j = none) ∧ (∀ j, cdKeep j = true → σ.lookup j = none) ∧
+      (∀ j, rlKeep j = true → ex.contains j = false) ∧ (∀ j, cdKeep j = true → ex.contains j = false) ∧
       (∀ q ∈ limOf l.S ++ (callee C).clim, StackLim q = true) ∧ l.S.reg .rsp = some (.ptr 8 (-8)) ∧
       (∀ q ∈ regs, l.S.reg q.1 = some q.2) ∧ sz l σ = true := by
   have h0 := List.all_eq_true.mp h l hl
@@ -129,7 +169,7 @@ theorem dCallOk_leaf {A : Cut2} {Cs : List Cut2} {callee : Cut2 → Callee} {lb 
   have h1 := List.all_eq_true.mp h0 C hC
   simp only [bne_self_eq_false, he, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h1
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h1
-  have hall : ∀ (p : Nat → Bool), (∀ q : Nat × Sym, (!rlKeep q.1 && !glKeep q.1) = true → !p q.1 = true) →
+  have hall : ∀ (p : Nat → Bool), (∀ q : Nat × Sym, (!rlKeep q.1 && !cdKeep q.1) = true → !p q.1 = true) →
       (σOf (exOf (callee C).res (callee C).resM) A C l.S).all (fun q => !p q.1) = true := fun p hp =>
     List.all_eq_true.mpr fun q hq => hp q (List.all_eq_true.mp h5 q hq)
   have hex : ∀ (p : Nat → Bool), (!(exOf (callee C).res (callee C).resM).any p) = true → ∀ j, p j = true →
@@ -141,9 +181,9 @@ theorem dCallOk_leaf {A : Cut2} {Cs : List Cut2} {callee : Cut2 → Callee} {lb 
   refine ⟨beq_iff_eq.mp h1, h2, h3, of_decide_eq_true h4,
     fun j hj => lookup_none_of_all (hall rlKeep fun q hq => by
       simp only [Bool.and_eq_true] at hq; exact hq.1) hj,
-    fun j hj => lookup_none_of_all (hall glKeep fun q hq => by
+    fun j hj => lookup_none_of_all (hall cdKeep fun q hq => by
       simp only [Bool.and_eq_true] at hq; exact hq.2) hj,
-    hex rlKeep h6, hex glKeep h7, List.all_eq_true.mp h8, beq_iff_eq.mp h9,
+    hex rlKeep h6, hex cdKeep h7, List.all_eq_true.mp h8, beq_iff_eq.mp h9,
     fun q hq => beq_iff_eq.mp (List.all_eq_true.mp h10 q hq), h11⟩
 
 section
@@ -156,15 +196,24 @@ abbrev XNextD (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool
   (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i) s) ∨
     AtStop s
 
-/-- **From part d's entry `d0`** with part e's blocks (`XE`, part c's `xcAt_d0`): tree 0's
-`coarsen` (`cc0`) when no tree has groups, else the chunks' `__rust_alloc` of `capS n << 4` bytes
-(`rl_rustAlloc`), at `chA k` (the first tree `k - 1` with groups) holding its block on success. -/
+omit [Host] in
+/-- Part d's facts at a cut with no chunks' block, from part e's (`XE`) and the runs'. -/
+theorem xdAt_of_XE {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} {σ : RtState}
+    {g : Nat → BitVec 64} {d : MachineData} (h : XE T sc bk σ g d) (hi : dChunk i g = []) (hd : DescRuns g)
+    (hr : RunsFit g) (hc : i = 7628 → g 1316 = g 1203 ∧ g 1317 = g 1204) : xdAt T sc bk i σ g d := by
+  obtain ⟨cap, hcap, ho⟩ := h
+  exact ⟨⟨cap, hcap, by rw [hi, List.append_nil]; exact ho⟩, hd, hr, hc⟩
+
+/-- **From part d's entry `d0`** with part c's facts (`xcAt`, part e's blocks by `xcAt_d0`): tree 0's
+`coarsen` (`cc0`, its runs its descriptor's: `ccOk`) when no tree has groups, else the chunks'
+`__rust_alloc` of `capS n << 4` bytes (`rl_rustAlloc`), at `chA k` (the first tree `k - 1` with
+groups) holding its block on success. -/
 theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hal : RustAllocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) d0
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
-        (XE T sc (Blk σ0 m0 T pool wp cell sc a)) g d) g st) :
+        (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) d0.i) g d) g st) :
     Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [cc0, chA 1, chA 2, chA 3]) st := by
   cases hw : run code jumpTargets stopsCD d0.i d0.S with
   | none => have h := okd0; rw [hw] at h; cases h
@@ -172,14 +221,20 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
   have hok := okd0
   have hgl := gld0
   have hdc := dcd0
-  rw [hw] at hok hgl hdc
+  have hcc := ccd0
+  rw [hw] at hok hgl hdc hcc
   refine rl_walkR hp hpre hS d0_plain (fun B hB => by rw [List.mem_singleton.mp hB]; exact cc0_plain) hA hw hok cdPanics_sites
     (X' := fun B => xdAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
-    (fun _ hlf B hB hst _ σr d' _ hg _ hcl hx => ?_) (fun _ _ h => .inr h)
+    (fun lf hlf B hB hst _ σr d' _ hg _ hcl hx => ?_) (fun _ _ h => .inr h)
     (fun B hB _ g' h => .done _ (.inl ⟨B, by rw [List.mem_singleton.mp hB]; simp, g', h⟩)) ?_
     (fun _ _ _ hn => absurd hn List.not_mem_nil)
   · obtain rfl := List.mem_singleton.mp hB
-    exact xdAt_of_XE (xe_carry hg (fun j hj => gOf_keep (glOk_at hgl hlf hB hst hj)) hcl (fun _ h => h) hx) rfl
+    have hk : ∀ j, cdKeep j = true → gOf (σOf [] d0 cc0 lf.S) (d0.envAt k g st.data) j = g j :=
+      fun j hj => gOf_keep (glOk_at hgl hlf hB hst hj)
+    have h16 := ccOk_at hcc hlf hst (g := g) (d := st.data) (k := k)
+    exact xdAt_of_XE (xe_carry hg (fun j hj => hk j (cdKeep_gl hj)) hcl (fun _ h => h) (xcAt_d0 hx)) rfl
+      ((hx.2.2.2 (by decide)).carry hg fun j hj => hk j (cdKeep_d hj)) (RunsFit.carryR hx.2.2.1 hg)
+      fun _ => ⟨h16.1.trans (hk 1203 (by decide)).symm, h16.2.trans (hk 1204 (by decide)).symm⟩
   intro lf hlf lb C hC hs he st1 ⟨hm, hcd, hpc⟩
   rw [hs] at hpc
   have hCi : C.i = 7500 ∧ Plain C ∧ C ∈ [cc0, chA 1, chA 2, chA 3] := by
@@ -206,16 +261,19 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     hp26 hkeys hres (fun j hj => hkr j (rlKeep_PRG hj)) (fun j hj => hexr j (rlKeep_PRG hj))
     (fun q hq => .inl (by simpa using hlim q (by simpa using hq))) hn0 hpw (X' := xdAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i)
     fun σ σ' st2 _ hx hc hout => ?_) fun s h => .inl ⟨C, hCi.2.2, _, h⟩
-  obtain ⟨cap, hcp, ho⟩ := hx
+  obtain ⟨cap, hcp, ho⟩ := xcAt_d0 hx
   have hg : ∀ j, rlKeep j = true → gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] []
       (d0.envAt k g st.data) st2.data j = g j := fun j hj => gC_keep (hkr j hj) (hexr j hj)
-  have hg' : ∀ j, glKeep j = true → gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] []
+  have hgc : ∀ j, cdKeep j = true → gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] []
       (d0.envAt k g st.data) st2.data j = g j := fun j hj => gC_keep (hkg j hj) (hexg j hj)
+  have hg' : ∀ j, glKeep j = true → gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] []
+      (d0.envAt k g st.data) st2.data j = g j := fun j hj => hgc j (cdKeep_gl hj)
   have hchunk : dChunk C.i (gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] []
       (d0.envAt k g st.data) st2.data) =
       chunkB ((sv (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) 1327).eval (d0.envAt k g st.data)) (reg st2.data .rax) := by
     rw [hCi.1]; rfl
-  refine ⟨cap, caps_carry hg' hcp, ?_⟩
+  refine ⟨⟨cap, caps_carry hg' hcp, ?_⟩, (hx.2.2.2 (by decide)).carry hg (fun j hj => hgc j (cdKeep_d hj)),
+    RunsFit.carryR hx.2.2.1 hg, fun h => absurd (hCi.1.symm.trans h) (by decide)⟩
   rw [eBlocks_carry hg hg', hchunk]
   rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
   · simp only [chunkB, h0, ↓reduceIte, List.append_nil]
@@ -223,6 +281,137 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
   · simp only [chunkB, h0, ↓reduceIte]
     rw [← hrdi']
     exact (ho.alloc hn0 hblk hc hlv hla fun _ hb _ => hb).perm (List.perm_append_singleton _ _).symm
+
+omit [Host] in
+/-- Tree `t`'s runs' block among part e's: its state's runs' `Vec`, capacity not `0`. -/
+theorem runs_mem {g : Nat → BitVec 64} {cap : Nat → Nat} {t : Nat} (ht : t < 3) (h0 : stG g t 3 ≠ 0) :
+    (stG g t 4, 16 * (stG g t 3).toNat) ∈ eBlocks g cap := by
+  have hv : (stG g t 4, 16 * (stG g t 3).toNat) ∈ vrB g t := by
+    unfold vrB; rw [vblk_ne h0]; simp
+  interval_cases t <;> simp [eBlocks, treeE, hv]
+
+/-- **A `coarsen` of part d** (`rl_coarsen`): from `A`, its call (`dCallOk`: RDI the local area's
+1344, RSI and RDX ghosts `ra`, `rl`, tree `t`'s runs' pointer and length by `A`'s facts, `hreg`) returning to
+`C`, part d's facts carried (no chunks' block at either), or a stop. The runs are read off their
+block (`runs_read`), part e's when there is one (`RunsFit`). -/
+theorem co_call (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {A C : Cut2} (hAp : Plain A)
+    (hCp : Plain C) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) {t ra rl : Nat} (ht : t < 3)
+    (hdA : ∀ g, dChunk A.i g = []) (hdC : ∀ g, dChunk C.i g = []) (hCi : C.i ≠ 7628)
+    (hcal : (cdCallee C).clim = [(8, 1344, 1368)]) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    (hreg : ∀ σ d, xdAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i σ g d → g ra = stG g t 4 ∧ g rl = stG g t 5)
+    {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
+    (hok : walkR A [] [C] cdCallee [] cdPanics (some lv) = true)
+    (hdc : dCallOk A [C] cdCallee coarsenLabel [(.rdi, .ptr 8 1344), (.rsi, .var ra), (.rdx, .var rl)]
+      (fun _ _ => true) (some lv) = true) :
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [C]) st := by
+  refine rl_walkR hp hpre hS hAp (fun _ h => absurd h List.not_mem_nil) hA hw hok cdPanics_sites
+    (X' := fun _ _ _ _ => True) (fun _ _ _ h => absurd h List.not_mem_nil) (fun _ _ h => .inr h)
+    (fun _ h => absurd h List.not_mem_nil) ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
+  rintro lf hlf lb C' hC' hs he st1 ⟨hm, -, hpc⟩
+  have hCC := List.mem_singleton.mp hC'
+  subst C'
+  rw [hs] at hpc
+  obtain ⟨hlb, hkeys, hres, hp26, hkr, hkg, hexr, hexg, hlim, hrsp, hregs, -⟩ :=
+    dCallOk_leaf hdc hlf (List.mem_singleton_self _) hs he
+  rw [hcal] at hlim
+  have he' : callOk2 (σOf (exOf (cdCallee C).res (cdCallee C).resM) A C lf.S) (cdCallee C).res (cdCallee C).resM
+      A C (pOf (σOf (exOf (cdCallee C).res (cdCallee C).resM) A C lf.S) (exOf (cdCallee C).res (cdCallee C).resM) A C)
+      lf.S (limOf lf.S) [(8, 1344, 1344 + 24)] [] = true := by
+    rw [show (1344 + 24 : Nat) = 1368 from rfl, ← hcal]; exact he
+  have hrsi : reg st1.data .rsi = g ra := hm.regs .rsi _ (hregs (.rsi, .var ra) (by simp))
+  have hrdx : reg st1.data .rdx = g rl := hm.regs .rdx _ (hregs (.rdx, .var rl) (by simp))
+  refine Eventually.mono (rl_coarsen hpre hS hSr hco hAp hAb hCp hA hm hrsp hlb hpc (o := 1344) (by decide) he'
+    hp26 hkeys hres (fun j hj => hkr j (rlKeep_PRG hj)) (fun j hj => hexr j (rlKeep_PRG hj)) hlim
+    (by rw [hregs (.rdi, .ptr 8 1344) (by simp)]; rfl) (fun σ hrt hx => ?_)
+    (X' := xdAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i) fun σ σ' st2 _ _ hx _ hc hkl _ => ?_)
+    fun s h => h.imp_left fun h => ⟨C, List.mem_singleton_self _, _, h⟩
+  · /- the runs: tree `t`'s state's, within its capacity, in its block when there is one -/
+    obtain ⟨h4, h5⟩ := hreg σ st.data hx
+    obtain ⟨⟨cap, -, ho⟩, -, hrf, -⟩ := hx
+    rw [hrsi, h4]
+    rw [h5] at hrdx
+    have hle := hrf t ht
+    by_cases h0 : (stG g t 5).toNat = 0
+    · refine ⟨[], by rw [hrdx, h0]; rfl, ⟨by
+          unfold NoWrap; have := (stG g t 4).isLt; simp only [List.length_nil, Nat.mul_zero, Nat.add_zero]; omega,
+        fun i hi => absurd hi (by simp)⟩, fun h => absurd rfl h⟩
+    have hc0 : stG g t 3 ≠ 0 := fun h => by
+      have : (stG g t 3).toNat = 0 := by rw [h]; rfl
+      omega
+    obtain ⟨hlv, hB⟩ := ho.live _ (List.mem_append_left _ (runs_mem ht hc0))
+    have hbm := hrt.2.1.1.2.2 _ hlv
+    obtain ⟨ones, hl, hr⟩ := runs_read (d := st1.data.dmem) (a := stG g t 4) (n := (stG g t 5).toNat)
+      (fun i hi => hbm.1 i (by dsimp only; omega)) (by have := hbm.2.1; unfold NoWrap at this ⊢; dsimp only at this; omega)
+    refine ⟨ones, by rw [hrdx, hl], hr, fun _ => ⟨_, hlv, hB, by dsimp only; omega, le_rfl, ?_⟩⟩
+    dsimp only
+    rw [hl]
+    omega
+  · obtain ⟨⟨cap, hcp, ho⟩, hds, hrf, -⟩ := hx
+    have hg : ∀ j, rlKeep j = true → gC (σOf (exOf (cdCallee C).res (cdCallee C).resM) A C lf.S) (cdCallee C).res
+        (cdCallee C).resM (A.envAt k g st.data) st2.data j = g j := fun j hj => gC_keep (hkr j hj) (hexr j hj)
+    have hgc : ∀ j, cdKeep j = true → gC (σOf (exOf (cdCallee C).res (cdCallee C).resM) A C lf.S) (cdCallee C).res
+        (cdCallee C).resM (A.envAt k g st.data) st2.data j = g j := fun j hj => gC_keep (hkg j hj) (hexg j hj)
+    refine ⟨⟨cap, caps_carry (fun j hj => hgc j (cdKeep_gl hj)) hcp, ?_⟩,
+      hds.carry hg (fun j hj => hgc j (cdKeep_d hj)), RunsFit.carryR hrf hg, fun h => absurd h hCi⟩
+    rw [eBlocks_carry hg (fun j hj => hgc j (cdKeep_gl hj)), hdC, List.append_nil]
+    rw [hdA, List.append_nil] at ho
+    exact ho.keep hc hkl
+
+/-- **Tree 0's `coarsen`** (`cc0 → co0`): its runs (RSI, RDX ghosts 1316, 1317) its descriptor's. -/
+theorem cc0_co0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cc0
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) cc0.i) g d) g st) :
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co0]) st :=
+  co_call hp hpre hS hSr hco cc0_plain co0_plain (by decide) (t := 0) (by decide) (fun _ => rfl) (fun _ => rfl)
+    (by decide) rfl hA (fun _ _ hx => by
+      obtain ⟨-, hd, -, hc⟩ := hx
+      exact ⟨(hc rfl).1.trans (hd 0 (by decide)).1, (hc rfl).2.trans (hd 0 (by decide)).2⟩)
+    wcc0 (wcc0 ▸ okcc0) (wcc0 ▸ dccc0)
+
+/-- **Tree 1's `coarsen`** (`co0 → co1`). -/
+theorem co0_co1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) co0
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co0.i) g d) g st) :
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co1]) st :=
+  co_call hp hpre hS hSr hco co0_plain co1_plain (by decide) (t := 1) (by decide) (fun _ => rfl) (fun _ => rfl)
+    (by decide) rfl hA (fun _ _ hx => hx.2.1 1 (by decide)) wco0 (wco0 ▸ okco0) (wco0 ▸ dcco0)
+
+/-- **Tree 2's `coarsen`** (`co1 → co2`). -/
+theorem co1_co2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) co1
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co1.i) g d) g st) :
+    Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co2]) st :=
+  co_call hp hpre hS hSr hco co1_plain co2_plain (by decide) (t := 2) (by decide) (fun _ => rfl) (fun _ => rfl)
+    (by decide) rfl hA (fun _ _ hx => hx.2.1 2 (by decide)) wco1 (wco1 ▸ okco1) (wco1 ▸ dcco1)
+
+/-- **To part e's entry** (`co2 → ve`, `ve` a `Plain` cut): part e's facts (`XE`, `XE_of_xdAt`), the
+groups' ghosts kept (`glOk cdKeep`). -/
+theorem co2_ve (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) co2
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co2.i) g d) g st) :
+    Eventually (step1 Host.exe) (fun s => (∃ B ∈ [ve], CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B
+      (XE T sc (Blk σ0 m0 T pool wp cell sc a)) s) ∨ AtStop s) st :=
+  rl_walkR hp hpre hS co2_plain (fun B hB => by rw [List.mem_singleton.mp hB]; exact ve_plain) hA wco2
+    (wco2 ▸ okco2) cdPanics_sites (X' := fun _ => XE T sc (Blk σ0 m0 T pool wp cell sc a))
+    (fun _ hlf _ hB hst _ _ _ _ hg _ hcl hx => xe_carry hg
+      (fun j hj => gOf_keep (glOk_at (wco2 ▸ glco2) hlf hB hst (cdKeep_gl hj))) hcl (fun _ h => h) (XE_of_xdAt hx))
+    (fun _ _ h => .inr h) (fun B hB _ g' h => .done _ (.inl ⟨B, hB, g', h⟩))
+    (fun _ _ _ _ hC => absurd hC List.not_mem_nil) (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
 end
 

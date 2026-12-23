@@ -112,6 +112,47 @@ def szS (c : Sym) : Sym :=
 /-- The count past the bound (`szBnd`): the overflow's branch. -/
 def bndS (c : Sym) : SBool := .and (.not (.cmp .ult .W64 c (.lit szBnd))) (.not (.cmp .eq .W64 c (.lit szBnd)))
 
+/-- The descriptors' runs' ghosts (tree `t`'s pointer `1203 + 10 t` and length `1204 + 10 t`), set
+at part c's entry's edge (`dsOk`) and kept from then on. -/
+def dKeep (j : Nat) : Bool := j == 1203 || j == 1204 || j == 1213 || j == 1214 || j == 1223 || j == 1224
+
+/-- The ghosts parts c's and d's calls and part d's edges keep: the groups' (`glKeep`) and the
+descriptors' runs' (`dKeep`). -/
+def cdKeep (j : Nat) : Bool := E.glKeep j || dKeep j
+
+omit [Host] in
+theorem cdKeep_gl {j : Nat} (h : E.glKeep j = true) : cdKeep j = true := by simp [cdKeep, h]
+
+omit [Host] in
+theorem cdKeep_d {j : Nat} (h : dKeep j = true) : cdKeep j = true := by simp [cdKeep, h]
+
+/-- **Each tree's descriptor's runs are its state's** (`stG`'s pointer `4` and length `5`). -/
+def DescRuns (g : Nat → BitVec 64) : Prop :=
+  ∀ t < 3, g (1203 + 10 * t) = stG g t 4 ∧ g (1204 + 10 * t) = stG g t 5
+
+omit [Host] in
+theorem DescRuns.carry {g g' : Nat → BitVec 64} (h : DescRuns g) (hg : ∀ j, rlKeep j = true → g' j = g j)
+    (hd : ∀ j, dKeep j = true → g' j = g j) : DescRuns g' := fun t ht => by
+  have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi => hg _ (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)
+  rw [e 4 (by omega), e 5 (by omega), hd _ (by simp only [dKeep, Bool.or_eq_true, beq_iff_eq]; omega),
+    hd _ (by simp only [dKeep, Bool.or_eq_true, beq_iff_eq]; omega)]
+  exact h t ht
+
+omit [Host] in
+/-- `RunsFit` across a change of ghosts that keeps `rlKeep`'s. -/
+theorem RunsFit.carryR {g g' : Nat → BitVec 64} (h : RunsFit g) (hg : ∀ j, rlKeep j = true → g' j = g j) :
+    RunsFit g' :=
+  h.carry fun j h1 h2 => hg j (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)
+
+/-- An edge from `A` sets the descriptors' runs: from part c's entry (`c0`), each to its state's
+(`1704 + 10 t`, `1705 + 10 t`); from another cut, none of them. -/
+def dsOk (A : Cut2) (σ : List (Nat × Sym)) : Bool :=
+  if A.i = 6253 then (List.range 3).all fun t =>
+    σ.lookup (1203 + 10 * t) == some (.var (1704 + 10 * t)) && σ.lookup (1204 + 10 * t) == some (.var (1705 + 10 * t))
+  else σ.all fun q => !dKeep q.1
+
 /-- The value `s` is `0` (`test`, `je`). -/
 def zS (s : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 s s) (.lit 0)
 
@@ -144,16 +185,17 @@ def pmOk (t : Nat) (l : Leaf) : Bool :=
 
 /-- **A walk of part c from `A`**: each leaf at a cut `B` of `Bs` keeps the trees' groups (`tOk`) and
 goes to a `free` of tree `t`'s groups' old block only when its capacity (ghost `1700 + 10 t + 7`) is
-not `0`; each call returning to a cut of `Cs` (`callee`) sets none of `glKeep`'s ghosts, and a
-`posix_memalign`'s is tree `doneIdx A.i`'s (`pmOk`). -/
+not `0`; each call returning to a cut of `Cs` (`callee`) sets none of `cdKeep`'s ghosts, and a
+`posix_memalign`'s is tree `doneIdx A.i`'s (`pmOk`); each edge sets the descriptors' runs as `dsOk`
+has it. -/
 def cOk (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Callee) : Option (List Leaf) → Bool
   | some lv => lv.all fun l => match l.stop with
     | .at n => Bs.all fun B => B.i != n ||
         ((List.range 3).all fun t => tOk A B (σOf [] A B l.S) l.conds t) &&
-          (!cfCut n || l.conds.contains (nzC (1700 + 10 * doneIdx n + 7), false))
+          (!cfCut n || l.conds.contains (nzC (1700 + 10 * doneIdx n + 7), false)) && dsOk A (σOf [] A B l.S)
     | .call _ n => Cs.all fun C => C.i != n ||
         let ex := exOf (callee C).res (callee C).resM
-        (σOf ex A C l.S).all (fun q => !E.glKeep q.1) && !ex.any E.glKeep && (!pmCut n || pmOk (doneIdx A.i) l)
+        (σOf ex A C l.S).all (fun q => !cdKeep q.1) && !ex.any cdKeep && (!pmCut n || pmOk (doneIdx A.i) l)
     | _ => true
   | none => false
 
@@ -184,7 +226,7 @@ def allocSz (l : Leaf) (σ : List (Nat × Sym)) : Bool :=
 
 /-- **The calls of a walk of part d from `A`** to `lb`, returning to a cut `C` of `Cs` whose check
 the leaf passes (`callE`, the callee `callee C`): `callR`'s conditions (the ghosts keep the base ones
-and miss `rlKeep`'s and `glKeep`'s, the results' none of them, the ranges the stack's, RSP the return
+and miss `rlKeep`'s and `cdKeep`'s, the results' none of them, the ranges the stack's, RSP the return
 address's, the registers `regs`) and `sz`'s. -/
 def dCallOk (A : Cut2) (Cs : List Cut2) (callee : Cut2 → Callee) (lb : Label) (regs : List (Reg64 × Sym))
     (sz : Leaf → List (Nat × Sym) → Bool) : Option (List Leaf) → Bool
@@ -193,9 +235,19 @@ def dCallOk (A : Cut2) (Cs : List Cut2) (callee : Cut2 → Callee) (lb : Label) 
         let ex := exOf (callee C).res (callee C).resM
         let σ := σOf ex A C l.S
         lb' == lb && KeepsBase σ && ex.all keyOk && decide (26 ≤ pOf σ ex A C) &&
-          σ.all (fun q => !rlKeep q.1 && !E.glKeep q.1) && !ex.any rlKeep && !ex.any E.glKeep &&
+          σ.all (fun q => !rlKeep q.1 && !cdKeep q.1) && !ex.any rlKeep && !ex.any cdKeep &&
           (limOf l.S ++ (callee C).clim).all StackLim && l.S.reg .rsp == some (.ptr 8 (-8)) &&
           regs.all (fun q => l.S.reg q.1 == some q.2) && sz l σ)
+    | _ => true
+  | none => false
+
+/-- Tree 0's runs at its `coarsen` (`cc0`: RSI ghost 1316, RDX 1317) its descriptor's. -/
+def ccEq (σ : List (Nat × Sym)) : Bool := σ.lookup 1316 == some (.var 1203) && σ.lookup 1317 == some (.var 1204)
+
+/-- Each leaf of a walk from `A` at tree 0's `coarsen` (`cc0`) passes `ccEq`. -/
+def ccOk (A : Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => n != 7628 || ccEq (σOf [] A cc0 l.S)
     | _ => true
   | none => false
 
@@ -247,6 +299,7 @@ theorem cc0_plain : Plain cc0 := cutL_plain.withRet _
 theorem co0_plain : Plain co0 := cutL_plain.withRet _
 theorem co1_plain : Plain co1 := cutL_plain.withRet _
 theorem co2_plain : Plain co2 := cutL_plain
+theorem ve_plain : Plain ve := cutL_plain.withRet _
 
 end
 

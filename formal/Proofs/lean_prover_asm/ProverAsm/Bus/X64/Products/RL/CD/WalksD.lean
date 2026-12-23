@@ -35,7 +35,10 @@ theorem okd0 : walkR d0 [cc0] [(chA 1), (chA 2), (chA 3)] cdCallee [] cdPanics
     (run code jumpTargets stopsCD d0.i d0.S) = true := by
   rw [wd0]; decide +kernel
 
-theorem gld0 : E.glOk E.glKeep d0 [cc0] [] (fun _ => {}) (run code jumpTargets stopsCD d0.i d0.S) = true := by
+theorem gld0 : E.glOk cdKeep d0 [cc0] [] (fun _ => {}) (run code jumpTargets stopsCD d0.i d0.S) = true := by
+  rw [wd0]; decide +kernel
+
+theorem ccd0 : ccOk d0 (run code jumpTargets stopsCD d0.i d0.S) = true := by
   rw [wd0]; decide +kernel
 
 theorem dcd0 : dCallOk d0 [(chA 1), (chA 2), (chA 3)] cdCallee ProverAsm.Runtime.rustAllocLabel [(.rsi, .lit 8)] allocSz
@@ -266,6 +269,11 @@ theorem okcc0 : walkR cc0 [] [co0] cdCallee [] cdPanics
     (run code jumpTargets stopsCD cc0.i cc0.S) = true := by
   rw [wcc0]; decide +kernel
 
+theorem dccc0 : dCallOk cc0 [co0] cdCallee ProverAsm.Contract.Bus.Balance.coarsenLabel
+    [(.rdi, .ptr 8 1344), (.rsi, .var 1316), (.rdx, .var 1317)] (fun _ _ => true)
+    (run code jumpTargets stopsCD cc0.i cc0.S) = true := by
+  rw [wcc0]; decide +kernel
+
 end
 
 @[expose] public section
@@ -277,6 +285,11 @@ end
 public section
 
 theorem okco0 : walkR co0 [] [co1] cdCallee [] cdPanics
+    (run code jumpTargets stopsCD co0.i co0.S) = true := by
+  rw [wco0]; decide +kernel
+
+theorem dcco0 : dCallOk co0 [co1] cdCallee ProverAsm.Contract.Bus.Balance.coarsenLabel
+    [(.rdi, .ptr 8 1344), (.rsi, .var 1213), (.rdx, .var 1214)] (fun _ _ => true)
     (run code jumpTargets stopsCD co0.i co0.S) = true := by
   rw [wco0]; decide +kernel
 
@@ -294,6 +307,11 @@ theorem okco1 : walkR co1 [] [co2] cdCallee [] cdPanics
     (run code jumpTargets stopsCD co1.i co1.S) = true := by
   rw [wco1]; decide +kernel
 
+theorem dcco1 : dCallOk co1 [co2] cdCallee ProverAsm.Contract.Bus.Balance.coarsenLabel
+    [(.rdi, .ptr 8 1344), (.rsi, .var 1223), (.rdx, .var 1224)] (fun _ _ => true)
+    (run code jumpTargets stopsCD co1.i co1.S) = true := by
+  rw [wco1]; decide +kernel
+
 end
 
 @[expose] public section
@@ -306,6 +324,9 @@ public section
 
 theorem okco2 : walkR co2 [ve] [] cdCallee [] cdPanics
     (run code jumpTargets stopsCD co2.i co2.S) = true := by
+  rw [wco2]; decide +kernel
+
+theorem glco2 : E.glOk cdKeep co2 [ve] [] (fun _ => {}) (run code jumpTargets stopsCD co2.i co2.S) = true := by
   rw [wco2]; decide +kernel
 
 end
