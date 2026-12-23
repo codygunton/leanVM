@@ -9,6 +9,9 @@ public import ProverAsm.Bus.X64.Products.Stops
 A leaf of a `walkOk` walk at no cut is at a panic (`panics`, calls of stop entries or the heads of
 their blocks, all `Products.panicSites`), RSP the local area's base (`walkOk_stop`); the run reaches
 a stop (`leaf_panic`). A leaf at a cut is `e_step`'s (`b_edge`), a call's `e_call`'s (`b_call`).
+Part b's facts (`XB`: `Owns` of the `Vec`s the cut holds, `bsS`) go along a leaf at a cut
+(`xb_edge`) and a `free` (`b_free`); at the cuts holding `LS` they are `TreesLive` and the rest
+(`xb_LS`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.B
@@ -260,6 +263,72 @@ theorem b_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   exact e_call hpre hS hAs hBs hA hm hpc hspec hPc (σ := σB t n A B l.S) (res := (callee t n).res)
     (resM := (callee t n).resM) (p := pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B)
     (lim := limOf l.S) (clim := (callee t n).clim) hok hk hr hL hH hC
+
+/-! ### Part b's own facts: the `Vec`s it holds -/
+
+/-- **Part b's facts at tree `t`'s cut at directive `i`**: it holds (`Owns`) the `Vec`s `bsS t i`'s
+blocks. -/
+def XB (t : Nat) (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (i : Nat) (σ : RtState)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Owns bk T sc (blks g (bsS t i)) σ d.dmem
+
+/-- **Part b's facts along a leaf at a cut** (`walkOk`'s `edgeBlk`), to memory that keeps the
+scratches' cells (writes off `PoolReady`'s bytes: `CellsKept.of_pool`). -/
+theorem xb_edge {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true)
+    {l : Leaf} (hl : l ∈ lv) {n : Nat} (hs : l.stop = .at n) {B : Cut2} (hB : Bs.find? (·.i == n) = some B)
+    {g : Nat → BitVec 64} {d d' : MachineData} (hc : CondsOk (A.envAt k g d) l.conds)
+    {bk : BitVec 64 × Nat → Prop} {σr : RtState} (hkc : CellsKept T sc d.dmem d'.dmem)
+    (hx : XB t T sc bk A.i σr g d) : XB t T sc bk B.i σr (gOf (σOf [] A B l.S) (A.envAt k g d)) d' :=
+  (edgeBlk_owns basesOf_envAt hc (walkOk_edgeBlk hw hl hs hB) hx).keep hkc fun _ h => h
+
+/-- **A leaf's `free`** of the block RDI points to, between two `Plain` cuts (`rl_free`), part b's
+facts carried (`callBlk_free`); the call's leaf's other facts given (`hp`, `hrsp`, `hkeep`, `hex`,
+`hlim`). -/
+theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A B : Cut2} (hAp : Plain A)
+    (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {lb : Label} {n : Nat} (hs : l.stop = .call lb n) (hB : Bs.find? (·.i == n) = some B)
+    (hlb : lb = "free") (hn0 : nNew n = 0) (hcl : (callee t n).clim = []) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) l.S st1.data) (hc : CondsOk (A.envAt k g st.data) l.conds)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lb n))
+    (hp : 26 ≤ pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B)
+    (hrsp : l.S.reg .rsp = some (.ptr 8 (-8))) (hkeep : ∀ j, PRG j → (σB t n A B l.S).lookup j = none)
+    (hex : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false)
+    (hlim : ∀ q ∈ limOf l.S, StackLim q = true) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
+      (gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hp' := walkOk_parts hw
+  obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
+  have hok := Products.walkOk_call hp'.1 hl hs hB
+  simp only [callE, hcl] at hok
+  have hi : B.i = n := by have h := List.find?_some hB; simpa using h
+  have hcb := walkOk_callBlk hw hl hs hB
+  rw [hlb, show frees "free" = true from rfl, hn0, List.drop_zero] at hcb
+  obtain ⟨nb, hmem, hrest⟩ := callBlk_free basesOf_envAt hc hm hcb
+  refine rl_free hpre hS hSr hfree hAp hAb hBp hA hm hrsp hlb (by rw [hi]; exact hpc) hok hp hk hr hkeep hex
+    (by simpa using hlim) (n := nb) (fun σ _ hx _ => ⟨(hx.live _ hmem).1, (hx.live _ hmem).2,
+      hx.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by rw [List.mem_singleton.mp hb]; exact hmem⟩)
+    fun σ σ' st2 _ hx hlv hkc => hrest st2.data ?_
+  rcases hlv with hlv | hlv
+  · exact (hx.keep hkc fun b hb => by rw [hlv]; exact hb).subperm (List.erase_sublist ..).subperm
+  · exact hx.free hmem hkc hlv
+
+omit [Host] in
+/-- **Part b's facts at a cut holding the trees' and the `SplitEq`'s `Vec`s** (`LS`: the turn's
+head, after the second runs' `free`, part f's head): `TreesLive`, `SplitEqLive`, `TreesApart`, none
+a scratch's line, the scratches' lines live (`owns_liveBlocks`). -/
+theorem xb_LS {i : Nat} (hi : bsS t i = LS) {bk : BitVec 64 × Nat → Prop} {σ : RtState}
+    {g : Nat → BitVec 64} {d : MachineData} :
+    XB t T sc bk i σ g d ↔ (TreesLive bk σ g ∧ SplitEqLive bk σ g) ∧ TreesApart g ∧
+      NoLine T sc (liveBlocks g) d.dmem ∧ LinesLive T sc σ d.dmem := by
+  rw [XB, hi, blks_LS]
+  exact owns_liveBlocks
 
 end
 
