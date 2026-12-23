@@ -207,7 +207,7 @@ theorem lane_ens (hp : Placed code k) (H : BPre X) (L : LoopAt X nbits bb w j)
         beq_eq_false_iff_ne.2 (show i ≠ 31 by omega), beq_eq_false_iff_ne.2 (show i ≠ 32 by omega),
         beq_eq_false_iff_ne.2 (show i ≠ 33 by omega), beq_eq_false_iff_ne.2 h47', Option.getD_none]
       rfl
-  exact .done _ (ens_leaf H.toLPre (A := lane) (B := ens) (limF := [(0, 536, 560)]) rfl rfl
+  exact .done _ (ens_leaf H.toLPre (A := lane) (B := ens) (rest := []) (limF := [(0, 536, 560)]) rfl rfl
     ⟨rfl, rfl, rfl⟩ rfl
     (by simp [ens, mkCut, usedW]) hA (fun h ↦ h.1) ok_LE.1 ok_LE.2 (by decide) hg' h47 hm hpc)
 

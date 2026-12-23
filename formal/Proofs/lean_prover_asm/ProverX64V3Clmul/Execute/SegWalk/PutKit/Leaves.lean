@@ -214,11 +214,11 @@ theorem Shape.rsp_at {A : Cut2} {rest : List (Nat × Nat)} (SA : Shape A rest os
 
 /-! ## After `ensure` -/
 
-/-- **`ensure(t)` done**: a leaf from `A` (any cut over the frame and the segment, RSP `R`,
-stepped to the handler's machine) at `B`, the cut after `ensure` (`used`, ghost 47, at `248` of
+/-- **`ensure(t)` done**: a leaf from `A` (any cut over the frame, the segment and regions `rest`
+it only reads, RSP `R`, stepped to the handler's machine) at `B`, the cut after `ensure` (`used`, ghost 47, at `248` of
 the segment). The walk wrote `used` and frame ranges
 `limF` of the copy's `fr`; its new ghosts keep the kit's (`hg'`), `used` the new one. -/
-theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (hArs : A.rs = rs)
+theorem ens_leaf (H : LPre X fr os) {A B : Cut2} {rest : List (Nat × Nat)} (hArs : A.rs = rs ++ rest)
     (hArsp : A.S.reg .rsp = some (.ptr 0 8)) (SB : Shape B [] os)
     (hBa : B.aliases = []) (hBu : (⟨1, 248, 8, .var 47⟩ : Write) ∈ B.words)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -233,8 +233,7 @@ theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (hArs : A.rs = rs)
     (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PN X fr) st' := by
   obtain ⟨hg, hdf, hst⟩ := hP hA.p
   have hc : X.t < 2 ^ 28 := H.tlt
-  have hreg := regions_eq (k := k) (B := A) (rest := []) (by rw [hArs, List.append_nil]) hg
-    (d := st.data)
+  have hreg := regions_eq (k := k) (B := A) (rest := rest) hArs hg (d := st.data)
   have hu : X.d.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt H.on.held.full.seg.used
   have hcv : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ (limF ++ [(1, 248, 256)])) a ∨
       NoH g a → InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
@@ -262,15 +261,14 @@ theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (hArs : A.rs = rs)
     · obtain ⟨hq0, hlo, hhi, hfq⟩ := hlimF _ hq
       dsimp only at hq0 hlo hhi hfq h1 h2 hb
       subst hq0
-      simp only [List.map_nil, List.getElem?_cons_zero, Option.some.injEq,
-        Prod.mk.injEq] at hb
+      simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       obtain ⟨hr, hf⟩ := lim0_in H.toHFrame hlo hhi h1 h2
       exact ⟨.inr hf, fun _ ↦ .inr (.inr ⟨_, hfq, hr⟩)⟩
     · simp only [List.mem_singleton, Prod.mk.injEq] at hq
       obtain ⟨rfl, rfl, rfl⟩ := hq
-      simp only [List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq, Prod.mk.injEq] at hb
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       dsimp only at h1 h2
       obtain ⟨hr, hs⟩ := lim1_in H.toHFrame (lo := 248) (hi := 256) (by decide) h1 h2
@@ -279,7 +277,7 @@ theorem ens_leaf (H : LPre X fr os) {A B : Cut2} (hArs : A.rs = rs)
         (H.on.held.disj.1 _ List.mem_cons_self) (H.frame.seg _ List.mem_cons_self) hf
   have hstep : Stepped X fr (s0 X) (fun _ ↦ True) st'.data := by
     refine stepped_write H.toHFrame hst
-      (cut_rsp (B := A) (rest := []) (by rw [hArs, List.append_nil]) hArsp hA hg)
+      (cut_rsp (B := A) (rest := rest) hArs hArsp hA hg)
       (hm.kept_ro hA.wf) hW
       (fun p hp ↦ ?_) (fun σ2 h2 tb2 hs _ ↦ ⟨?_, trivial⟩) rfl rfl
     · obtain ⟨h1, h2⟩ := hY p hp

@@ -172,7 +172,7 @@ theorem start_ens (hp : Placed code k) (H : LPre X fr []) (S : StartAt X) {g : N
         beq_eq_false_iff_ne.2 (show i ≠ 32 by omega), beq_eq_false_iff_ne.2 h47',
         Option.getD_none]
       rfl
-  exact .done _ (ens_leaf H (A := start) (B := ens) (limF := [(0, 200, 224)]) rfl rfl
+  exact .done _ (ens_leaf H (A := start) (B := ens) (rest := []) (limF := [(0, 200, 224)]) rfl rfl
     ⟨rfl, rfl, rfl⟩ rfl (by simp [ens, mkCut, usedW]) hA id ok_SE.1 ok_SE.2 (by decide) hg' h47
     hm hpc)
 
