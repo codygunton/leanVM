@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Keys
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafHalf
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentKey
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentLoop
-public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentHalfIn
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentHalfLoop
 
 /-!
 # `Form::add_scaled`'s cuts as a table
@@ -36,7 +36,8 @@ def posL : List Pos :=
   [.kv, .kc1, .kc2, .kc3, .k0, .er, .er2, .sn] ++ (List.range 13).map .sk ++ (List.range 12).map .sw ++
   [.sd, .fd, .ff, .vac, .lf1, .lf2, .lw] ++ (List.range 9).map .ls ++ [.u] ++ (List.range 6).map .uf ++
   [.uh0, .uh1, .uq0] ++ (List.range 3).map .uq ++ [.uq4] ++ (List.range 8).map (fun j => .us (j + 1)) ++
-  [.un0] ++ (List.range 3).map .un ++ [.un4, .un5, .un6, .ui 0, .ui 3] ++ (List.range 5).map .rp ++ [.v, .v2]
+  [.un0] ++ (List.range 3).map .un ++ [.un4, .un5, .un6] ++ (List.range 5).map .ui ++ [.uj0, .uj1, .uk0] ++
+  (List.range 3).map .uk ++ [.uk4] ++ (List.range 5).map .rp ++ [.v, .v2]
 
 /-- A cut by its place. -/
 def nodeP : Pos → Cut2
@@ -103,7 +104,15 @@ def factP : Pos → (Nat → BitVec 64) → MachineData → Prop
   | .un5 => fun g' d => ∃ J, PSp rt S σ0 m0 f g tf tg false (CNew J (ER J false)) g' d
   | .un6 => fun g' d => ∃ J, PSp rt S σ0 m0 f g tf tg false (CNew J (ER J true)) g' d
   | .ui 0 => PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true false false false false EU0)
+  | .ui 1 => PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true false true false EU1)
+  | .ui 2 => PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU2)
   | .ui 3 => PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true false false EU3)
+  | .ui 4 => PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU4)
+  | .uj0 => fun g' d => PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + (g' 121).toNat) EJ0) g' d
+  | .uj1 => fun g' d => PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + (g' 121).toNat) EJ1) g' d
+  | .uk0 => fun g' d => PSp rt S σ0 m0 f g tf tg true (CHLink (g' 150).toNat EQd) g' d
+  | .uk j => fun g' d => PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + j) (EQm j)) g' d
+  | .uk4 => fun g' d => PSp rt S σ0 m0 f g tf tg true (CHLink ((g' 150).toNat + 3) (EQm 3)) g' d
   | .rp j => [PR rt S σ0 m0 f g tf tg, PRt rt S σ0 m0 f g tf tg [], PRp2 rt S σ0 m0 f g tf tg,
       PRn rt S σ0 m0 f g tf tg, PRp4 rt S σ0 m0 f g tf tg].getD j (fun _ _ => False)
   | .v => PV rt σ0 m0 f g tf tg | .v2 => PV2 rt σ0 m0 f g tf tg
@@ -139,6 +148,17 @@ theorem at_facts {c : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop
     (hp : P' g' st.data) : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P' g' st :=
   { h with p := hp }
 
+/-- **The cut at place `j`** is the cut at its place `q`, with its facts, without unfolding the table to `j`. -/
+theorem at_pos {j : Nat} {q : Pos} (hj : j < posL.length) (h : pos j = q) {g' : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st) :
+    At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (nodeP q) (factP rt S σ0 m0 f g tf tg q) g' st := by
+  have e1 : node j = nodeP q := by rw [node, h]
+  have e2 : fact rt S σ0 m0 f g tf tg j = factP rt S σ0 m0 f g tf tg q := by
+    rw [fact, ite_eq_left hj, h]
+  rw [e1, e2] at hA
+  exact hA
+
 /-- **From cut `j`**, the run ends or reaches a cut of smaller measure. -/
 def Next (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node)
     (m0 : MachineData) (j : Nat) (g' : Nat → BitVec 64) (st : MachineState) : Prop :=
@@ -150,14 +170,14 @@ def Next (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf t
 place of cut `j`. -/
 theorem to_next {j : Nat} {p q : Pos} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g' g'' : Nat → BitVec 64} {st st' : MachineState} (hμ : μ q g'' < μ p g') (hj : pos j = p)
-    (hq : q ∈ posL) (hc : nodeP q = c) (hf : ∀ g₁ d, P g₁ d → factP rt S σ0 m0 f g tf tg q g₁ d)
+    (hq : q ∈ posL) (hc : nodeP q = c) (hf : P g'' st'.data → factP rt S σ0 m0 f g tf tg q g'' st'.data)
     (h : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) c P g'' st') :
     Done rt S σ0 f g tf m0 st' ∨ ∃ j' g2,
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j') (fact rt S σ0 m0 f g tf tg j') g2 st' ∧
         μT j' g2 st'.data < μT j g' st.data := by
   refine .inr ⟨posL.idxOf q, g'', ?_, ?_⟩
   · rw [node, fact, ite_eq_left (List.idxOf_lt_length_of_mem hq), pos_idxOf hq, hc]
-    exact at_facts h (hf _ _ h.p)
+    exact at_facts h (hf h.p)
   · rw [μT, μT, pos_idxOf hq, hj]
     exact hμ
 
