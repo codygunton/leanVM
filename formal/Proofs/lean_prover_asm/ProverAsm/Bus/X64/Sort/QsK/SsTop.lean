@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsK.Facts
+public import ProverAsm.Bus.X64.Sort.QsK.Head
 public import ProverAsm.Bus.X64.Sort.Qs.Shrink
 public import ProverAsm.Bus.X64.Sort.Rev16
 
