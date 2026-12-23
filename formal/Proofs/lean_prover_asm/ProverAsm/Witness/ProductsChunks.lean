@@ -149,10 +149,10 @@ theorem usize_w {d : DataMem} {a : BitVec 64} {n : Nat} {rest : List UInt8} (h :
 theorem inv_of {y : ChunksView} (hsub : ∀ e ∈ wordEnts y, e ∈ entsC)
     (hw : ∀ x ∈ y.words, x.2 < 2 ^ 64 ∧ x.1.toNat + 8 ≤ 2 ^ 64 ∧ ∀ i < 8, ¬ y.Dst (x.1 + BitVec.ofNat 64 i))
     (hdst : (y.dst, 24 * y.len, z (24 * y.len)) ∈ entsC) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
-    (hpos : 0 < y.width) : y.Inv dmC :=
+    (hpos : 0 < y.width) (hw0 : NoWrap y.w0 16) (hv : NoWrap y.v 24) : y.Inv dmC :=
   ⟨fun x hx ↦ ⟨ProverAsm.Bus.X64.wordAt_of_usizeAt
       (usizeAt_of (hold (hsub _ (List.mem_map.mpr ⟨x, hx, rfl⟩))) (hw x hx).1), (hw x hx).2⟩,
-    mapped_of (hold hdst) _ (by simp), hnw, hpos⟩
+    mapped_of (hold hdst) _ (by simp), hnw, hpos, hw0, hv⟩
 
 /-- **The constants in place**: `BusEntry`'s, apart from the jobs' regions. -/
 theorem rodataIn : RodataIn dmC := by
@@ -218,7 +218,8 @@ theorem foldScalar_inv :
       ∀ p, inputsOf inF p ∨ RodataBytes p → ¬ fsY.Dst p) := by
   refine ⟨rfl, rfl, rfl, by decide, ⟨by simp [identityF], by simp [identityF]⟩, by decide, by decide,
     by decide, ⟨inv_of (by decide +kernel) (by unfold ChunksView.Dst InRange; decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide), rodataIn,
+      (by decide +kernel) (by decide +kernel) (by decide) (by unfold NoWrap; decide)
+      (by unfold NoWrap; decide), rodataIn,
       fun d hd ↦ envF fun e he ↦ hold_of inF_sub hd he, dst_apart (regionsApart_of _ _ (by decide +kernel))⟩⟩
 
 /-! ## `next_level`'s invariant -/
@@ -235,7 +236,8 @@ theorem nextLevel_inv :
       ∀ p, inputsOf inN p ∨ RodataBytes p → ¬ nlY.Dst p) := by
   refine ⟨rfl, rfl, by decide, by decide, by decide, by decide,
     ⟨inv_of (by decide +kernel) (by unfold ChunksView.Dst InRange; decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide), rodataIn,
+      (by decide +kernel) (by decide +kernel) (by decide) (by unfold NoWrap; decide)
+      (by unfold NoWrap; decide), rodataIn,
       fun d hd ↦ ⟨by unfold NoWrap; decide, hold_of inN_sub hd (e := (cpN, 96, es curN)) (by decide)⟩,
       dst_apart (regionsApart_of _ _ (by decide +kernel))⟩⟩
 
