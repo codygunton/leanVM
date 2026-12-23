@@ -214,7 +214,8 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
       df := hO.df
       keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (dirty_fw H hd)).trans
         (M.keep p hpF hfw)
-      err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2⟩ }
+      err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2⟩
+      regs := trivial }
   · exact .done _ (.inr hs)
 
 end

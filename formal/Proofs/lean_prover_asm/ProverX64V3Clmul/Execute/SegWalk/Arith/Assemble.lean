@@ -118,7 +118,7 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
   rw [hfp] at hstep
   refine Eventually.bind hC fun st h ↦ ?_
   obtain ⟨d, pc⟩ := st
-  rcases h with ⟨hpc1, hok, hBP⟩ | ⟨⟨e, he, hpc1⟩, hno, hE⟩ | hs
+  rcases h with ⟨hpc1, hok, hBP⟩ | ⟨e, he, hpc1, hno, hE⟩ | hs
   · -- the cells below `MAX_CELLS`: `back`
     dsimp only at hpc1 hBP
     subst hpc1
@@ -155,14 +155,14 @@ theorem arith_of_pieces (hC : CellsSpec k c isXor a b c') (hB : BackSpec k c isX
         · exact .done _ (.inr (.inr hs))
       · exact .done _ (.inr (.inr hs))
     · -- the back-solve through zero
-      exact .done _ (.inr (.inl ⟨⟨9807, by decide, hpc2⟩, f,
+      exact .done _ (.inr (.inl ⟨9807, by decide, hpc2, f,
         by rw [hrun, arithRun_eq, hb], hE⟩))
     · exact .done _ (.inr (.inr hs))
   · -- a cell past `MAX_CELLS`
     have he' : e ∈ errExits := by
       simp only [cellsErrExits, List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl | rfl <;> decide
-    exact .done _ (.inr (.inl ⟨⟨e, he', hpc1⟩, .outOfMemory, by
+    exact .done _ (.inr (.inl ⟨e, he', hpc1, .outOfMemory, by
       have hno' : ¬ (c.fp + a < maxCells ∧ c.fp + b < maxCells ∧ c.fp + c' < maxCells) := hno
       rw [hstep]
       simp only [hno', ↓reduceIte], hE⟩))

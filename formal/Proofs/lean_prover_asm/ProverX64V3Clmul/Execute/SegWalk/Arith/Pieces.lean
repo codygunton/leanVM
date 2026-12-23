@@ -44,7 +44,7 @@ def BackSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
         (st.pc = Host.addrOf (k + 8895) ∧ ∃ s1, backRun isXor aa ab ac c.s = .ok ((), s1) ∧
           ReadsPre c isXor aa ab ac s1 st.data) ∨
         (st.pc = Host.addrOf (k + 9807) ∧ ∃ f, backRun isXor aa ab ac c.s = .error f ∧
-          OpErrOut c (fw c) (faultTag f) st.data) ∨ AtStop st)
+          OpErrOut c (fw c) (faultTag f) 9807 st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 4567)⟩
 
 /-- **`reads`' contract**: from 8895 under `ReadsPre`, `put`'s entry (9167) with `read a`,
