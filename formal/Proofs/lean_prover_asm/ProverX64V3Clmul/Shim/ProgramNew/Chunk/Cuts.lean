@@ -15,7 +15,8 @@ word, a nonzero one is a key whose `Vec<u16>` gets the word's index. The loop's 
 - `W` (`.LBB188_139 + 3`): a word left; the word is region `11` (8 bytes at ghost `74`, born:
   the stacked buffer was allocated since the entry, read-only), RAX the end, RCX the counter (`76`).
 - `K` (`.LBB188_139 + 9`): the word, nonzero, in R14 (`78`), RBP past it, RCX and RDX the counter
-  after and before (`76`, `77`): the insert's start.
+  after and before (`76`, `77`): the insert's start; the empty map's `malloc(368)` returns to
+  `.LBB188_150 + 4`.
 
 The exit is `coll` (`Iface.lean`).
 -/
@@ -84,7 +85,7 @@ def W : Cut2 :=
 /-- **A key** (`.LBB188_139 + 9`): the nonzero word in R14. -/
 def K : Cut2 :=
   mk (label_139Offset + 9) [(.rcx, .var 76), (.rdx, .var 77), (.r14, .var 78), (.rbx, .var 69),
-    (.r13, .var 67), (.rbp, .var 74), (.r15, .var 73)] loopW
+    (.r13, .var 67), (.rbp, .var 74), (.r15, .var 73)] loopW (ret := label_150Offset + 4)
 
 /-- The loop's cuts' directives. -/
 def cuts : List Nat := [label_138Offset, label_139Offset + 3, label_139Offset + 9, label_227Offset]

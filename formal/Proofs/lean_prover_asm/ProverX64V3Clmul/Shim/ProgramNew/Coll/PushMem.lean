@@ -71,9 +71,9 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
 
 theorem RtIn.perm {nb nb' : List HeapBlock} {d : MachineData} (h : RtIn rt σ0 m0 nb d)
     (hp : nb.Perm nb') : RtIn rt σ0 m0 nb' d := by
-  obtain ⟨hdf, σ, hrt, htab, hkl, hnl, ⟨hnd, how⟩, hnf, hnt⟩ := h
+  obtain ⟨hdf, σ, hrt, htab, hkl, hnl, ⟨hnd, how⟩, hnf, hnt, htf⟩ := h
   refine ⟨hdf, σ, hrt, htab, hkl, fun b hb hb0 => ?_, ⟨hp.nodup_iff.mp hnd, fun b hb => how b
-    (hp.mem_iff.mpr hb)⟩, hnf, fun b hb => hnt b (hp.mem_iff.mpr hb)⟩
+    (hp.mem_iff.mpr hb)⟩, hnf, fun b hb => hnt b (hp.mem_iff.mpr hb), htf⟩
   rcases hnl b hb hb0 with h | h
   · exact .inl (hp.mem_iff.mp h)
   · exact .inr h
@@ -96,7 +96,7 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
     (hg : ∀ j ∈ [31, 36, 40, 60, 61, 62, 63, 64, 65], g' j = g j)
     (h66 : g' 66 = BitVec.ofNat 64 (cj + 1)) :
     BlkG rt r (cj + 1) [] g' d' := by
-  obtain ⟨⟨⟨h1, h2, h3, h4, h5, h6, -, hiv, hw, hbs, hrt⟩, hcj, -, -⟩, he, -, hL, hm, hnw⟩ := hv
+  obtain ⟨⟨⟨h1, h2, h3, h31, h4, h5, h6, -, hiv, hw, hbs, hrt⟩, hcj, -, -⟩, he, -, hL, hm, hnw⟩ := hv
   set n := r.prog.length
   set nb := (g 31, 128 * n) :: bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj ++
     (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat) with hnb
@@ -229,7 +229,8 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
     have hb1 := hbb
     unfold bytecodeBlocks at hb1 ⊢
     rw [arrayBlocks_succ, ← List.append_cancel_right hb1, hw0, hw8, hw16, elems_blocks es _ he']
-  refine ⟨h1, h2, h3, by rw [hg 40 (by decide)]; exact h4, by rw [hg 36 (by decide)]; exact h5,
+  refine ⟨h1, h2, h3, by rw [hg 31 (by decide)]; exact h31, by rw [hg 40 (by decide)]; exact h4,
+    by rw [hg 36 (by decide)]; exact h5,
     by rw [hg 64 (by decide)]; exact h6, h66, fun j hj => ?_, ?_, ?_, ?_⟩
   · rw [hg (60 + j) (by interval_cases j <;> decide)]; exact hiv j hj
   · rw [hg 31 (by decide)]
