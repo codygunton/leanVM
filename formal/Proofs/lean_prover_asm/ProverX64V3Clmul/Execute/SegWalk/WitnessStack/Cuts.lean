@@ -11,9 +11,10 @@ cells and its check, `Stream::pop` of the hint's stream, then `put(b + j, vs[j])
 `Segment::put` inlined (a `PutKit` copy). Directives of
 `ProverX64V3Clmul.Execute.SegmentsSegment.code`:
 
-- `886` (`entry`, `.LBB520_146`): `b + len ≤ MAX_CELLS`, else `ExecError::new` (back at `900`,
-  `afterErr`), the error exit `9593` (`exitErr`); the stream's bounds check (`.LBB520_1701`, a
-  bounds panic); the call of `Stream::pop` (back at `915`, `popRet`);
+- `886` (`entry`, `.LBB520_146`): `b + len ≤ MAX_CELLS` (to `chk`, 904), else `ExecError::new`
+  (back at `900`, `afterErr`), the error exit `9593` (`exitErr`);
+- `904` (`chk`, `.LBB520_149`): the stream's bounds check (`.LBB520_1701`, 10663, a bounds panic);
+  the call of `Stream::pop` (back at `915`, `popRet`);
 - `915` (`popRet`): the pop's result at `2312(%rsp)`: an `Err`, `ExecError::new` of its fault
   (`.LBB520_1569`, back at `9734`, `afterErrP`), the error exit `9849` (`exitPop`, `.LBB520_1580`);
   no values, the hint loop's next hint (250); else the values' loop's head (`head`, 950), the
@@ -74,10 +75,18 @@ def mkCutH (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat :
   ret := ret
 
 /-- `.LBB520_146`, the handler's entry: RDI the hint, R10 the segment, R14 the stream (ghost 43);
-`ExecError::new` returns at `900`, `Stream::pop` at `915`. -/
+`ExecError::new` returns at `900`. -/
 def entry : Cut2 :=
   mkCutH 886 [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0), (.r14, .var 43)] wordsH
     (ret := 900)
+
+/-- `.LBB520_149`, the run within `MAX_CELLS`: RBX `b`, R14 the stream; the stream's bounds
+check (its panic at `panicI`), then `Stream::pop`, which returns at `915`. -/
+def chk : Cut2 :=
+  mkCutH 904 [(.rsp, .ptr 0 8), (.rbx, bSym), (.r14, .var 43)] wordsH (ret := 915)
+
+/-- The stream's bounds panic (`.LBB520_1701`). -/
+def panicI : Nat := 10663
 
 /-- The error's first 16 bytes at `192(%rsp)` (ghosts 40, 42). -/
 def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩]
