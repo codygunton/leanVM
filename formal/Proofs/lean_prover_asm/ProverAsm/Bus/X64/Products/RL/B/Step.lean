@@ -137,7 +137,7 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
-    (hnew : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st.data → X σr g st.data → ∀ q ∈ limOf l.S,
+    (hnew : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st.data → X σr g st.data → ∀ q ∈ limOf l.S,
       StackLim q = false → ∀ x, InLim (A.envAt k g st.data) [q] x →
         x = sc.tbs 0 + dtpoff ∨ (InRegions σr.live x ∧ ¬PoolFoot T pool wp cell sc x))
     (hkeep : ∀ j, PRG j → (σOf [] A B l.S).lookup j = none)
@@ -150,7 +150,7 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data →
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st'.data → X σr g st.data →
       (∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x) →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
@@ -162,7 +162,7 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hb := hA.p.1
   have hb' : Base m0 (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data :=
     hb.next (fun j hj => gOf_base hkb hj) (hm.df.trans hb.df)
-  have hR : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st.data → X σr g st.data → ∀ x,
+  have hR : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st.data → X σr g st.data → ∀ x,
       InLim (A.envAt k g st.data) (limOf l.S) x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff ∨
         (InRegions σr.live x ∧ ¬PoolFoot T pool wp cell sc x) := fun σr hrt hx x hR => by
     obtain ⟨q, hq, hx1⟩ := inLim_one hR
@@ -203,7 +203,7 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data →
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st'.data → X σr g st.data →
       (∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x) →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
