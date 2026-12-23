@@ -31,7 +31,7 @@ section
 variable [Kraken.Labels] {m0 : MachineData}
 
 /-- The challenge's slot at `o` of region 0. -/
-abbrev outA (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
+def outA (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
 
 /-- A 16-aligned frame slot meets `alignFactAt`. -/
 theorem alignAt_ok {env : Env} {o : Nat} (h : (env.base 0 + BitVec.ofInt 64 (o : Int)).toNat % 16 = 0) :

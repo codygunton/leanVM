@@ -34,6 +34,15 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- The regions of the samples' cuts after `malloc`: the frame's, the `FiatShamirState`, `w`'s block. -/
 abbrev rsW : List (Nat × Nat) := rsS ++ [(79, 384)]
 
+omit [Host] in
+/-- The samples' regions, the frame's spelt out (`rsF_eq`): the kernel then never unfolds `c0`. -/
+theorem rsS_eq : rsS = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8), (30, 240)] := by
+  rw [rsS, rsF_eq]; rfl
+
+omit [Host] in
+theorem rsW_eq : rsW = [(17, fsz + 72), (5, 120), (18, 8), (19, 8), (20, 8), (21, 8), (22, 8), (30, 240), (79, 384)] := by
+  rw [rsW, rsS_eq]; rfl
+
 /-- The `FiatShamirState`'s ghost (30, the eighth stack argument) is the `ProverState`'s address. -/
 theorem g30_eq (h : BalancePre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64} (hargs : ArgsG g m0) :
     g 30 = psOf m0 := by
@@ -51,26 +60,26 @@ theorem lim_cases (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     {p : BitVec 64} (hp : InLim (A.envAt k g d) lim p) :
     scratchRet m0 S p ∨ InRange (psOf m0) 8 p ∨ InRange (g 79) 384 p := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
-  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs, List.getElem?_append_left (by decide)]; rfl
+  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs, rsS_eq]; rfl
   rcases hlim q hq with rfl | rfl | ⟨hq8, hle⟩
   · exact .inl (frame_lim h hS hA h0 ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩).1
   · have e : (A.envAt k g d).regions[7]? = some (psOf m0, 240) := by
       show (A.regions g)[7]? = _
-      rw [Cut.regions_get, hrs, List.getElem?_append_left (by decide), ← h30]
+      rw [Cut.regions_get, hrs, rsS_eq, ← h30]
       rfl
     rw [e, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    have hnw' := (ps_region h).1.1
-    unfold NoWrap at hnw'
-    simp only at h1 h2
-    exact .inr (.inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩))
+    have hnw8 : (psOf m0).toNat + 8 ≤ 2 ^ 64 :=
+      Nat.le_trans (Nat.add_le_add_left (by decide) _) (ps_region h).1.1
+    exact .inr (.inl ((inRange_iff hnw8).mpr ⟨Nat.le_trans (Nat.le_add_right _ _) h1, h2⟩))
   · have hb' : (A.regions g)[8]? = some (b, sz) := by rw [← hq8]; exact hb
-    rw [Cut.regions_get, hrs, List.getElem?_append_right (by decide)] at hb'
+    rw [Cut.regions_get, hrs, rsS_eq, List.getElem?_append_right (by simp)] at hb'
     obtain ⟨x, hx, hxe⟩ := Option.map_eq_some_iff.mp hb'
     rw [h8 x hx] at hxe
     simp only [Prod.mk.injEq] at hxe
     obtain ⟨rfl, rfl⟩ := hxe
-    exact .inr (.inr ((inRange_iff hnw).mpr ⟨by omega, by omega⟩))
+    exact .inr (.inr ((inRange_iff hnw).mpr
+      ⟨Nat.le_trans (Nat.le_add_right _ _) h1, Nat.lt_of_lt_of_le h2 (Nat.add_le_add_left hle _)⟩))
 
 /-- **A sample's call of `duplex`**: from a leaf of a walk from a cut `A` of the samples after `j` draws, the
 challenge's slot at `o` (`272(%rsp)` or `1216(%rsp)`), to `B` after `j + 1` draws, the challenge in ghosts
@@ -103,11 +112,11 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
   have hdf := hL.1
   have hgr : (sampledN a.ps.sponge j).2.ground = none := sampledN_ground (.inl (pre_ps h).2.1)
   have h30 := g30_eq h hargs
-  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, List.getElem?_append_left (by decide)]; rfl
+  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, rsS_eq]; rfl
   have hb0 := region0 hA h0 (d := st.data)
   have hr7 : (A.envAt k g st.data).regions[7]? = some (psOf m0, 240) := by
     show (A.regions g)[7]? = _
-    rw [Cut.regions_get, hrsA, List.getElem?_append_left (by decide), ← h30]
+    rw [Cut.regions_get, hrsA, rsS_eq, ← h30]
     rfl
   have h8 : ∀ x, rest[0]? = some x → x = (79, 384) := fun x hx => by
     rcases hrest with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> simp at hx
@@ -269,7 +278,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
       · unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm'; cases hm'
   · -- `w`'s region: inherited, or new at the first call
     rcases hrest with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact fresh2_none (by rw [hrsB]; decide)
+    · exact fresh2_none (by rw [hrsB, rsW_eq]; decide)
     have hnb2 := hb2.2.2.2.1
     have e79 : g' 79 = g 79 := gC_resD_lt _ _ (by omega)
     have hreg : ∀ r < 8, (B.regions g')[r]? = (A.regions g)[r]? := fun r hr => by
@@ -277,13 +286,13 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
       interval_cases r <;> simp only [rsW, rsS, rsF_eq, List.cons_append, List.nil_append,
         List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, hg'] <;>
         rw [gC_resD_lt _ _ (by omega)] <;> rfl
-    refine fresh2_new (by rw [hrsB]; rfl) (by rw [hbnB]; decide)
-      (show (B.regions g')[8]? = some (g 79, 384) by rw [Cut.regions_get, hrsB, ← e79]; rfl) hnb2.1 hnb2.2.1
+    refine fresh2_new (by rw [hrsB, rsW_eq]; rfl) (by rw [hbnB]; decide)
+      (show (B.regions g')[8]? = some (g 79, 384) by rw [Cut.regions_get, hrsB, rsW_eq, ← e79]; rfl) hnb2.1 hnb2.2.1
       (fun r2 b2 n2 hne hb2' _ => ?_) fun i hi => ?_
     · have hr8 : r2 < 8 := by
         rcases Nat.lt_or_ge r2 9 with h | h
         · omega
-        · rw [Cut.regions_get, hrsB, List.getElem?_eq_none (by rw [show rsW.length = 9 from rfl]; omega)] at hb2'
+        · rw [Cut.regions_get, hrsB, List.getElem?_eq_none (by rw [rsW_eq]; simp; omega)] at hb2'
           cases hb2'
       rw [hreg r2 hr8] at hb2'
       rcases Nat.lt_or_ge r2 7 with h7 | h7
@@ -305,15 +314,15 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · show g' 30 = (B.envAt k g' st2.data).base 7 + BitVec.ofInt 64 0
-      rw [Env.base_eq (show (B.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get, hrsB]; rfl)]
+      rw [Env.base_eq (show (B.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get, hrsB, rsW_eq]; rfl)]
       simp
     · show g' 79 = (B.envAt k g' st2.data).base 8 + BitVec.ofInt 64 0
-      rw [Env.base_eq (show (B.regions g')[8]? = some (g' 79, 384) by rw [Cut.regions_get, hrsB]; rfl)]
+      rw [Env.base_eq (show (B.regions g')[8]? = some (g' 79, 384) by rw [Cut.regions_get, hrsB, rsW_eq]; rfl)]
       simp
   · -- the aligned slots
     rw [hbdB]
     refine alignS_ok (m0 := m0) (Env.base_eq (show (B.regions g')[0]? = some (g' 17, fsz + 72) by
-      rw [Cut.regions_get, hrsB]; rfl) |>.trans ?_) h.2.1 (by omega)
+      rw [Cut.regions_get, hrsB, rsW_eq]; rfl) |>.trans ?_) h.2.1 (by omega)
     rw [hg', gC_resD_lt _ _ (by omega)]
     exact base17 hA
   · -- the sponge after `j + 1` draws

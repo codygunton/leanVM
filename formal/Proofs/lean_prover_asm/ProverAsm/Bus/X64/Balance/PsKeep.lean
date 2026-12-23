@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 @[expose] public section
 
 /-- The `ProverState`'s address, the eighth stack word. -/
-abbrev psOf (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
+def psOf (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
 
 /-- The `ProverState`'s regions: its 288 bytes and its heap blocks. -/
 abbrev psRegs (m0 : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) := a.ps.regions (psOf m0)

@@ -48,7 +48,7 @@ theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 
     ⟨fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm w437_rsp (by decide) hpc).mono fun _ h => .inl h,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have h79 : g 79 ≠ 0 := nz_cond hc.1
-  exact (sample_call hD h hS hDS hQ (o := 280) (.inl rfl) (A := c437) (B := cS 1) (rest := []) rfl
+  exact (sample_call hD h hS hDS hQ (o := 280) (.inl rfl) (A := c437) (B := cS 1) (rest := []) (List.append_nil rsS).symm
     (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl rfl hA (hA.p.resolve_left h79) (by decide) hm hpc e437.1 e437.2.1 e437.2.2.1
     e437.2.2.2).mono fun _ h => .inr h
 
@@ -312,16 +312,16 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     · exact List.mem_cons_of_mem _ hb
   have hpk2 := (hpk.leaf h hS hA h0 hm hw).rtCall h hSr hrt1 hrsp hpost (fun _ _ h => h) hlive hk0
   refine ⟨rt_call_eff h hSr hA h0 hrsp hk1 hrt1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h) hreg,
-    (fun c hc => by cases hc), fresh2_none (by decide), fun q hq => ?_, ?_,
+    (fun c hc => by cases hc), fresh2_none (by rw [show c437.rs = rsS from rfl, rsS_eq]; decide), fun q hq => ?_, ?_,
     fun x hx => hx.elim (fun hx => .inl (covered_all (ex := exOf [(.rax, 79)] []) (gC_gok _ _ _ _ _)
       (by rw [List.append_nil]; exact e432.2.1) hx)) (fun hx => .inr (.inl hx)), ?_⟩
   · simp only [c437, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq
     show g' 30 = (c437.envAt k g' st2.data).base 7 + BitVec.ofInt 64 0
-    rw [Env.base_eq (show (c437.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get]; rfl)]
+    rw [Env.base_eq (show (c437.regions g')[7]? = some (g' 30, 240) by rw [Cut.regions_get, show c437.rs = rsS from rfl, rsS_eq]; rfl)]
     simp
   · refine alignS_ok (m0 := m0) (Env.base_eq (show (c437.regions g')[0]? = some (g' 17, fsz + 72) by
-      rw [Cut.regions_get]; rfl) |>.trans ?_) h.2.1 (by omega)
+      rw [Cut.regions_get, show c437.rs = rsS from rfl, rsS_eq]; rfl) |>.trans ?_) h.2.1 (by omega)
     rw [e' 17 (by decide)]
     exact base17 hA
   rcases hal.2 with ⟨h0', -⟩ | ⟨h0', hH, -, hl⟩
