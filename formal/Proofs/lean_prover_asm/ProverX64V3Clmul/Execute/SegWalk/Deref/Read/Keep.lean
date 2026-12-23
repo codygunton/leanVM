@@ -156,8 +156,8 @@ variable {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr
 counts as the handler's entry's), `nbump = 1`, `CountsFit 2`, RSP `R`, the direction flag clear,
 R15 kept, the frame outside `fw` kept, and `Mid`'s words. -/
 theorem mid_of_seg (P : r.Pre) (hfw : r.fw = fw r.c) {d : MachineData}
-    (hS : r.Seg σc hc sc tbc d) (hrows : sc.seg.rows = r.c.s.seg.rows) (hs : r.s = r.c.s)
-    (hnb : sc.seg.nbump = 1) (hfit : CountsFit 2 sc)
+    (hS : r.Seg σc hc sc tbc d) (hrows : sc.seg.rows = r.c.s.seg.rows)
+    (hrows' : sc.seg.rows = r.s.seg.rows) (hnb : sc.seg.nbump = 1) (hfit : CountsFit 2 sc)
     (hrsp : rspOf d = r.c.R) (hdf : d.df = false) (hr15 : reg d .r15 = reg r.m .r15)
     (hkeep : ∀ p, InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p → ¬ fw r.c p →
       d.dmem.get? p = r.m.dmem.get? p)
@@ -185,7 +185,6 @@ theorem mid_of_seg (P : r.Pre) (hfw : r.fw = fw r.c) {d : MachineData}
           rw [hrm, ← P.entry.1] at hp
           exact hp
         · exact .inr hp
-  have hrows' : sc.seg.rows = r.s.seg.rows := by rw [hs]; exact hrows
   obtain ⟨hra, hro⟩ := RowKit.RC.Seg.rows P hS hrows'
   obtain ⟨hF, hlk⟩ := RowKit.RC.Seg.frameOk P hS
   have hmk := P.mid.keep
@@ -210,13 +209,13 @@ theorem mid_of_seg (P : r.Pre) (hfw : r.fw = fw r.c) {d : MachineData}
     fpW := hfpW }
 
 /-- **`Mid` at a cut of the piece** without born regions, its machine on its segment as `sc`. -/
-theorem mid_at (P : r.Pre) (hfw : r.fw = fw r.c) (hs : r.s = r.c.s) {B : Cut2}
+theorem mid_at (P : r.Pre) (hfw : r.fw = fw r.c) {B : Cut2}
     (hrs : B.rs = rs0 ++ []) (hd : B.dirty = kitDirty ++ readDirty ++ [])
     (hrsp : B.S.reg .rsp = some (.ptr 0 8)) (hr15 : B.S.reg .r15 = some (.var 15))
     {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k B Q g st)
     (hS : r.Seg σc hc sc tbc st.data) (hrows : sc.seg.rows = r.c.s.seg.rows)
-    (hnb : sc.seg.nbump = 1) (hfit : CountsFit 2 sc)
+    (hrows' : sc.seg.rows = r.s.seg.rows) (hnb : sc.seg.nbump = 1) (hfit : CountsFit 2 sc)
     (hprogW : WordAt r.m.dmem (r.c.R + 88#64) 8 r.c.prog)
     (hcacheW : WordAt r.m.dmem (r.c.R + 496#64) 8 (r.c.sa + 192#64).toNat)
     (hfpW : WordAt r.m.dmem (r.c.R + 124#64) 4 r.c.fp) : Mid r.c sc st.data := by
@@ -224,7 +223,7 @@ theorem mid_at (P : r.Pre) (hfw : r.fw = fw r.c) (hs : r.s = r.c.s) {B : Cut2}
     have h := keep_word P hrs hA (o := 0) (n := 8) (v := r.c.sa.toNat) (by decide)
       (by rw [hd]; decide) (by rw [BitVec.add_zero]; exact P.segW)
     rwa [BitVec.add_zero] at h
-  exact mid_of_seg P hfw hS hrows hs hnb hfit (RowKit.RC.rsp_at hrs hrsp hA) hA.p.2.1
+  exact mid_of_seg P hfw hS hrows hrows' hnb hfit (RowKit.RC.rsp_at hrs hrsp hA) hA.p.2.1
     ((hA.m.regs .r15 _ hr15).trans (hA.fixed.regs .r15))
     (fun p hp hf ↦ keep_fw P hrs hd hA hp hf) hseg
     (keep_word P hrs hA (o := 176) (by decide) (by rw [hd]; decide) P.pendW)
