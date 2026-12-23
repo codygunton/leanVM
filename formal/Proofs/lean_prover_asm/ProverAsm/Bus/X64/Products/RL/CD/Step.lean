@@ -15,7 +15,7 @@ slot cuts have their own region 1, born. A walk's leaves are checked by `walkCD`
 it reaches (`Tgt`: a cut and the ghosts its edges set, `srcσ`) and the cuts its calls return to
 (`CTgt`, with the callee's results and ranges), its panics at `panicSites`. `cd_walk` is a whole
 walk from a `Plain` cut: a leaf at a `Plain` cut is `RL.rl_leaf` (`PR` carried, the leaves write
-only the stack, the ghosts the edges set none of `keepB`'s), one at a panic reaches a stop, one at a
+only the stack, the ghosts the edges set none of `rlKeep`'s), one at a panic reaches a stop, one at a
 call is left to the caller.
 -/
 
@@ -81,12 +81,6 @@ def walkCD (A : Cut2) (Ts : List Tgt) (Cs : List CTgt) (outs : List Nat) : Optio
   | some lv => lv.all (leafCD A Ts Cs outs)
   | none => false
 
-/-- The ghosts the facts of parts c and d read and no edge of theirs sets: `PR`'s (`D`, `IN_TASK`'s
-address and byte, the `Leaves`', the trees' states) and the `SplitEq`'s (`loBits`, 1000 to 1012). -/
-def keepB (j : Nat) : Bool :=
-  j == 26 || j == 40 || j == 41 || j == 295 || (420 ≤ j && j < 427) || (1000 ≤ j && j < 1013) ||
-    (1700 ≤ j && j < 1730)
-
 omit [Host] in
 theorem srcσ_lookup {S : SState} {gs : List (Nat × Src)} {j : Nat} (h : gs.lookup j = none) :
     (srcσ S gs).lookup j = none := by
@@ -101,8 +95,8 @@ theorem srcσ_lookup {S : SState} {gs : List (Nat × Src)} {j : Nat} (h : gs.loo
       exact ih h
 
 omit [Host] in
-theorem lookup_of_all {gs : List (Nat × Src)} (hgs : gs.all (fun q => !keepB q.1) = true) {j : Nat}
-    (hj : keepB j = true) : gs.lookup j = none := by
+theorem lookup_of_all {gs : List (Nat × Src)} (hgs : gs.all (fun q => !rlKeep q.1) = true) {j : Nat}
+    (hj : rlKeep j = true) : gs.lookup j = none := by
   induction gs with
   | nil => rfl
   | cons q gs ih =>
@@ -136,8 +130,8 @@ theorem plain_lims_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
       rw [Cut.regions_get, List.getElem?_eq_none (by rw [h.length])]; rfl
     exact absurd hrb (by show (c.regions g)[26]? ≠ _; rw [this]; simp)
 
-/-- The ghosts a target's edges set: none a base ghost nor one of `keepB`'s. -/
-def gsOk (gs : List (Nat × Src)) : Bool := gs.all fun q => keyOk q.1 && !keepB q.1
+/-- The ghosts a target's edges set: none a base ghost nor one of `rlKeep`'s. -/
+def gsOk (gs : List (Nat × Src)) : Bool := gs.all fun q => keyOk q.1 && !rlKeep q.1
 
 /-- At a cut of parts c and d with `PR`, `X` its part's facts. -/
 abbrev CDAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
@@ -159,7 +153,7 @@ theorem cd_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     {outs : List Nat} (hall : walkCD A Ts Cs outs (some lv) = true)
-    (hX : ∀ U ∈ Ts, ∀ σ (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, keepB j = true → g' j = g j) →
+    (hX : ∀ U ∈ Ts, ∀ σ (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
       Kept st.data.dmem d'.dmem → X σ g st.data → X' U.c σ g' d')
     {R : MachineState → Prop} (hstop : ∀ s, AtStop s → R s)
     (hnext : ∀ U ∈ Ts, ∀ s, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (X' U.c) s →
@@ -196,15 +190,13 @@ theorem cd_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     have hgo := List.all_eq_true.mp hgs U hU
     simp only [gsOk, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at hgo
     have hgk : U.gs.all (fun q => keyOk q.1) = true := List.all_eq_true.mpr fun q hq => (hgo q hq).1
-    have hgs' : U.gs.all (fun q => !keepB q.1) = true :=
+    have hgs' : U.gs.all (fun q => !rlKeep q.1) = true :=
       List.all_eq_true.mpr fun q hq => by rw [(hgo q hq).2]; rfl
-    have hkeep : ∀ j, keepB j = true → (srcσ lf.S U.gs).lookup j = none :=
+    have hkeep : ∀ j, rlKeep j = true → (srcσ lf.S U.gs).lookup j = none :=
       fun j hj => srcσ_lookup (lookup_of_all hgs' hj)
-    exact hnext U hU _ ⟨_, rl_leaf hpre hS hAp (hTp U hU) hA hm hpc hok (keepsBase_srcσ hgk)
-      (fun j hj => hkeep j (by
-        unfold PRG at hj
-        simp only [keepB, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega))
-      (hkeep _ rfl) (plain_lims hAp g st.data) (fun x hx => plain_lims_stack hpre hS hAp hA.fixed hA.p.1 hx)
+    exact hnext U hU _ ⟨_, rl_leaf hpre hS hAp (hTp U hU) hA hm hpc hok le_rfl (keepsBase_srcσ hgk)
+      (fun j hj => hkeep j (rlKeep_PRG hj)) (plain_lims hAp g st.data)
+      (fun x hx => plain_lims_stack hpre hS hAp hA.fixed hA.p.1 hx)
       (fun σr _ hx => hX U hU σr _ _ (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hx)⟩
   next l n hs =>
     rw [hs] at hpc
@@ -224,7 +216,7 @@ theorem cd_walk_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hall : walkCD A Ts [] [] (some lv) = true)
-    (hX : ∀ U ∈ Ts, ∀ σ (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, keepB j = true → g' j = g j) →
+    (hX : ∀ U ∈ Ts, ∀ σ (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
       Kept st.data.dmem d'.dmem → X σ g st.data → X' U.c σ g' d') :
     Eventually (step1 Host.exe)
       (fun s => (∃ U ∈ Ts, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (X' U.c) s) ∨ AtStop s) st :=

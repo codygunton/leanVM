@@ -27,10 +27,10 @@ def XC (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g :
   SplitEqLive σ0 m0 a σ g d
 
 theorem xc_carry {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs} {σ : RtState} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (hg : ∀ j, keepB j = true → g' j = g j) (hk : Kept d.dmem d'.dmem)
+    {d d' : MachineData} (hg : ∀ j, rlKeep j = true → g' j = g j) (hk : Kept d.dmem d'.dmem)
     (h : XC σ0 m0 a σ g d) : XC σ0 m0 a σ g' d' :=
   SplitEqLive.carry h (fun j h1 h2 => hg j (by
-    simp only [keepB, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -56,7 +56,10 @@ theorem h721_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tsh721, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
   cd_walk_to hp hpre hS h721_plain (X' := fun _ => XC σ0 m0 a)
-    (by simp only [tsh721, List.forall_mem_cons]; exact ⟨cf0_plain, fr0_plain, cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
+    (by
+      simp only [tsh721, List.forall_mem_cons]
+      exact ⟨cf0_plain, fr0_plain, cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain,
+        fun _ h => absurd h List.not_mem_nil⟩)
     (by decide) hA wh721 (wh721 ▸ okh721) (fun _ _ _ _ _ hg hk hx => xc_carry hg hk hx)
 
 /-- **From `pm0`**: tree 1's old block's `free` or its allocation, tree 2's, or part d. -/
@@ -67,7 +70,9 @@ theorem pm0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tspm0, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
   cd_walk_to hp hpre hS pm0_plain (X' := fun _ => XC σ0 m0 a)
-    (by simp only [tspm0, List.forall_mem_cons]; exact ⟨cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
+    (by
+      simp only [tspm0, List.forall_mem_cons]
+      exact ⟨cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
     (by decide) hA wpm0 (wpm0 ▸ okpm0) (fun _ _ _ _ _ hg hk hx => xc_carry hg hk hx)
 
 /-- **From `pm1`**: tree 2's old block's `free` or its allocation, or part d. -/
@@ -78,7 +83,9 @@ theorem pm1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tspm1, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
   cd_walk_to hp hpre hS pm1_plain (X' := fun _ => XC σ0 m0 a)
-    (by simp only [tspm1, List.forall_mem_cons]; exact ⟨cf2_plain, fr2_plain, d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
+    (by
+      simp only [tspm1, List.forall_mem_cons]
+      exact ⟨cf2_plain, fr2_plain, d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
     (by decide) hA wpm1 (wpm1 ▸ okpm1) (fun _ _ _ _ _ hg hk hx => xc_carry hg hk hx)
 
 /-- **From `pm2`**: part d. -/
@@ -89,7 +96,9 @@ theorem pm2_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tspm2, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
   cd_walk_to hp hpre hS pm2_plain (X' := fun _ => XC σ0 m0 a)
-    (by simp only [tspm2, List.forall_mem_cons]; exact ⟨d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
+    (by
+      simp only [tspm2, List.forall_mem_cons]
+      exact ⟨d0_plain, fun _ h => absurd h List.not_mem_nil⟩)
     (by decide) hA wpm2 (wpm2 ▸ okpm2) (fun _ _ _ _ _ hg hk hx => xc_carry hg hk hx)
 
 end
