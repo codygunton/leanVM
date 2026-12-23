@@ -395,7 +395,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Pre
   have hfp : c.fp < 2 ^ 32 := H.locals.fpLt
   have hsel : sel < 2 ^ 32 := by simpa using wordAt_lt hh.1.2.1
   have h61 : PutKit.gE (X c ptr sel) 61 = BitVec.ofNat 64 sel := ho.field 1 (by simp [fs])
-  have hlt := AllocDyn.tLt_eval (env := E0 k c ptr sel) ho.fp h61 (by omega) hsel
+  have hlt := AllocDyn.tLt_eval (j := 61) (env := E0 k c ptr sel) ho.fp h61 (by omega) hsel
   refine hA.walk hp wEntry ⟨trivial, rfl, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩ <;> obtain ⟨hm, hcd, hpc⟩ := hl <;>
     simp only [CondsOk, AllOf, hlt, decide_eq_true_eq, decide_eq_false_iff_not, and_true] at hcd
@@ -405,7 +405,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Pre
       by_cases hj : j = 33
       · subst hj
         show (rg wEntry.S0 .r12).eval _ = PutKit.gE (X c ptr sel) 33
-        rw [ok_entryOwn.2.2, AllocDyn.t_eval ho.fp h61 hsel]
+        rw [ok_entryOwn.2.2, AllocDyn.t_eval (j := 61) ho.fp h61 hsel]
         exact hg.t.symm
       · have hj' : (j == 33) = false := by simpa using hj
         have e : sv (σT wEntry.S0) j = .var j := by simp [sv, σT, List.lookup, hj']

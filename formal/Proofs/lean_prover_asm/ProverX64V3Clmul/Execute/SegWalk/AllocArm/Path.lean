@@ -432,35 +432,39 @@ theorem step_same (H : HFrame z) {m : MachineData} (he : ∀ p, m.dmem.get? p = 
       (PutKit.stepped_refl (X := AllocDyn.X z 0 0) (fr := AllocDyn.fr) H)
   exact ⟨σ0, h0, tb0, hs0.of_same he⟩
 
-/-- **`ExecError::new` of `NotAGPower` from a cut over `rs` at memory reading as the context's**
-(RSP the frame, the frame and the segment at ghosts `17`, `20`), then the cut after it `B`, or a
-stop entry. -/
+/-- **`ExecError::new` of a fault (tag `tag`, `n` bytes from `528(%rsp)`) from a cut over `rs` at
+memory reading as the context's** (RSP the frame, the frame and the segment at ghosts `17`, `20`),
+then the cut after it `B`, or a stop entry. -/
 theorem err_from (hE : ExecErrorNewSpec z.rt z.S) (H : PieceCore z) {A B : Cut2} (hArs : A.rs = rs)
     (hAb : A.born = []) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k z.m0 8 (Out z) NoH A P g st) (hq : QE z g)
     (he : ∀ p, st.data.dmem.get? p = z.m0.dmem.get? p) (hrsp0 : rspOf st.data = z.R)
     (hdf : st.data.df = false) (h56 : g 56 = BitVec.ofNat 64 z.prog)
-    {ret : Nat} {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
+    {ret tag n : Nat} {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call execErrorNewLabel ret)) (hBi : B.i = ret)
-    (hok : callOk2 [] [] errRes A B 2 S (limFault 32) errClim [] = true)
-    (hlim : writesWithin S (limFault 32) = true)
-    (hcov : (A.dirty ++ limFault 32 ++ errClim).all (covered [] (exOf [] errRes) A B) = true)
+    (hok : callOk2 [] [] errRes A B 2 S (limFault n) errClim [] = true)
+    (hlim : writesWithin S (limFault n) = true)
+    (hcov : (A.dirty ++ limFault n ++ errClim).all (covered [] (exOf [] errRes) A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 200))
     (hrcx : S.reg .rcx = some (.ptr 0 536)) (hrsi : S.reg .rsi = some (.var 56))
-    (htag : ∀ i < 4, findWrite 0 (536 + i) S.mem = some (.lit 3, i)) (hBrs : B.rs = rs)
-    (hBal : B.aliases = []) (hBbd : B.bounds = []) :
+    (htag : ∀ i < 4, findWrite 0 (536 + i) S.mem = some (.lit tag, i)) (hBrs : B.rs = rs)
+    (hBal : B.aliases = []) (hBbd : B.bounds = []) (hn : n ≤ 104 := by decide)
+    (htagLt : tag < 2 ^ 32 := by decide) (htag5 : tag ≠ 5 := by decide) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k z.m0 8 (Out z) NoH B (PErr z z.s 3 (QE z))
+      At2 k z.m0 8 (Out z) NoH B (PErr z z.s tag (QE z))
         (gC [] [] errRes (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have h0 : (A.envAt k g st.data).regions[0]? = some (z.R - 8#64, 2808) := by
     rw [regions_rs (k := k) (B := A) (rest := []) (by rw [hArs]; rfl), hq.1]; rfl
   obtain ⟨σ0, h0', tb0, hs0⟩ := step_same H.toHFrame he
-  exact err_callAt (eo := 192) (fo := 528) (gc := 40) (gp := 42) (tag := 3) (Q := QE z)
+  exact err_callAt (eo := 192) (fo := 528) (gc := 40) (gp := 42) (tag := tag) (Q := QE z)
     (A := A) (B := B) hE H (by decide) (by decide) (.inl (by decide)) hA hAb h0
     (AllocDyn.rs_mapped H.toHFrame (B := A) hArs hq.1 hq.2) hs0 rfl hrsp0 hdf hm hpc hBi hok hlim
-    (AllocDyn.lim_frame H.toHFrame h0 (by decide)) hcov hrsp (by rw [hrdi]; rfl)
-    (by rw [hrcx]; rfl) ((hm.regs .rsi _ hrsi).trans h56) (fun i hi ↦ htag i hi) rfl (by decide)
-    (by decide) (by rw [hBrs]; decide) hBal (fun _ q hq ↦ by rw [hBbd] at hq; cases hq)
+    (AllocDyn.lim_frame H.toHFrame h0 fun q hq ↦ by
+      simp only [limFault, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl <;> exact ⟨rfl, by dsimp only; omega⟩) hcov hrsp (by rw [hrdi]; rfl)
+    (by rw [hrcx]; rfl) ((hm.regs .rsi _ hrsi).trans h56) (fun i hi ↦ htag i hi)
+    (by show (BitVec.ofNat 64 tag).toNat % 2 ^ 32 = tag; rw [BitVec.toNat_ofNat]; omega) htagLt
+    htag5 (by rw [hBrs]; decide) hBal (fun _ q hq ↦ by rw [hBbd] at hq; cases hq)
     (fun _ ↦ ⟨(AllocDyn.gC_other (by decide) (by decide)).trans hq.1,
       (AllocDyn.gC_other (by decide) (by decide)).trans hq.2⟩)
 
@@ -548,7 +552,8 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
       exact this.trans hrows1
     have harm2 := harm.trans (AllocKit.logThen_some hgl)
     obtain ⟨σ2, h2, tb2, hs12, PC, L2, hr2, hsaved, hkeep, hk⟩ :=
-      AllocDyn.after_copy H hs1 hown1 E1 (cp := GLog.allocArm) (fun _ _ h ↦ h)
+      AllocDyn.after_copy H hs1 hown1 (AllocDyn.dw_copy HF).1 (AllocDyn.dw_copy HF).2 E1
+        (cp := GLog.allocArm) (fun _ _ h ↦ h)
         (by simp [GLog.allocArm]) hend hown2
     obtain rfl : pc2 = _ := hpc2
     have hrbp : reg d2 .rbp = BitVec.ofNat 64 e := hres
@@ -780,7 +785,8 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
       rw [hq] at this
       exact this.trans hrows1
     obtain ⟨σ2, h2, tb2, hs12, PC, L2, hr2, hsaved, hkeep, -⟩ :=
-      AllocDyn.after_copy H hs1 hown1 E1 (cp := GLog.allocArm) (fun _ _ h ↦ h)
+      AllocDyn.after_copy H hs1 hown1 (AllocDyn.dw_copy HF).1 (AllocDyn.dw_copy HF).2 E1
+        (cp := GLog.allocArm) (fun _ _ h ↦ h)
         (by simp [GLog.allocArm]) hend hown2
     obtain rfl : pc2 = _ := hpc2
     have hM := AllocDyn.rs_at (k := k) (ptr := 0) (size := 0) PC.toHFrame PC.locals L2 (B := miss)

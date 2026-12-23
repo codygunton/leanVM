@@ -100,11 +100,12 @@ theorem fwRs_fw (H : HFrame c) {p : BitVec 64} (h : PutEach.frameW c fwRs p) : f
   · exact .inl (.inr (.inr (.inl h)))
   · exact .inr (.inl h)
 
-/-- **`ObsKit.err_exit`'s end as the handler's**: the frame written in `fwRs`, R15 kept, the error
-`Res` from the stored one. -/
-theorem errOut_lift {fw' : BitVec 64 → Prop} (hfw : ∀ p, PutEach.frameW c fwRs p → fw' p)
+/-- **`ObsKit.err_exit`'s end as the handler's**: the frame written in ranges `rs'` that are the
+handler's (`fwRs` here), R15 kept, the error `Res` from the stored one. -/
+theorem errOut_lift {fw' : BitVec 64 → Prop} {rs' : List (Nat × Nat)}
+    (hfw : ∀ p, PutEach.frameW c rs' p → fw' p)
     {s1 : SegMem GPow} {tag : Nat} {Res : List Region → MachineData → Prop} {m : MachineData}
-    (h : ErrOut c (PutEach.frameW c fwRs) PutEach.kept s1 (ErrStored c tag) m)
+    (h : ErrOut c (PutEach.frameW c rs') PutEach.kept s1 (ErrStored c tag) m)
     (hres : ∀ eb, ErrStored c tag eb m → Res eb m) : ErrOut c fw' kept s1 Res m where
   rsp := h.rsp
   saved := h.saved

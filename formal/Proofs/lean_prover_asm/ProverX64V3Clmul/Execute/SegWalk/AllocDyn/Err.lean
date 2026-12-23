@@ -66,19 +66,20 @@ theorem gC_cap [Kraken.Labels] (eo gc gp : Nat) (env : Env) (d : MachineData) :
       word d.dmem (env.base 0 + BitVec.ofNat 64 (eo + 8)) := by
   simp only [gC, errResAt, List.find?_nil, List.find?_cons, beq_self_eq_true]
 
-/-- **The cell `fp + size`** as the code forms it from `fp` (ghost 55) and `size` (ghost 61). -/
-theorem t_eval [Kraken.Labels] {env : Env} {fp sz : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
-    (h61 : env.vars 61 = BitVec.ofNat 64 sz) (hsz : sz < 2 ^ 32) :
-    (Sym.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var 61))).eval env =
+/-- **The cell `fp + size`** as the code forms it from `fp` (ghost 55) and a `u32` field (ghost
+`j`, `size` at 61). -/
+theorem t_eval [Kraken.Labels] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
+    (h61 : env.vars j = BitVec.ofNat 64 sz) (hsz : sz < 2 ^ 32) :
+    (Sym.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var j))).eval env =
       BitVec.ofNat 64 (fp + sz) := by
-  show BinOp.apply .add .W64 (env.vars 55) ((Sym.un (.bytes 0 4) .W64 (.var 61)).eval env) = _
+  show BinOp.apply .add .W64 (env.vars 55) ((Sym.un (.bytes 0 4) .W64 (.var j)).eval env) = _
   rw [Arith.Put.u32v_eval h61 hsz, h55]
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.ofNat_add]
 
 /-- **The test `fp + size < MAX_CELLS`.** -/
-theorem tLt_eval [Kraken.Labels] {env : Env} {fp sz : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
-    (h61 : env.vars 61 = BitVec.ofNat 64 sz) (hfp : fp < 2 ^ 32) (hsz : sz < 2 ^ 32) :
-    (SBool.cmp .ult .W64 (.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var 61)))
+theorem tLt_eval [Kraken.Labels] {env : Env} {fp sz j : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
+    (h61 : env.vars j = BitVec.ofNat 64 sz) (hfp : fp < 2 ^ 32) (hsz : sz < 2 ^ 32) :
+    (SBool.cmp .ult .W64 (.bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var j)))
       (.lit 268435456)).eval env = decide (fp + sz < 268435456) := by
   show CmpOp.apply .ult .W64 (Sym.eval env _) (BitVec.ofNat 64 268435456) = _
   rw [t_eval h55 h61 hsz, FrameAddress.ult_ofNat (by omega) (by decide)]
