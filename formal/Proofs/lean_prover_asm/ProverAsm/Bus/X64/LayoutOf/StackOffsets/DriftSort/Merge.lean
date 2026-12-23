@@ -95,11 +95,17 @@ def PQb [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ eager = false ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
     X.Pairwise (KeyLe sizes) ∧ Y.length ≤ (reg m0 .rcx).toNat ∧ StartAt m0 g W
 
-/-- **The facts at `qr` and `cp`**, both runs sorted. -/
-def PCp [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+/-- **The facts at `qr`**, both runs sorted. -/
+def PQr [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
     X.Pairwise (KeyLe sizes) ∧ Y.Pairwise (KeyLe sizes) ∧ StartAt m0 g W
+
+/-- **The facts at `cp`**, both runs sorted, the right one not empty. -/
+def PCp [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
+    X.Pairwise (KeyLe sizes) ∧ Y.Pairwise (KeyLe sizes) ∧ 0 < Y.length ∧ StartAt m0 g W
 
 /-- **A merge with one run empty** is done. -/
 theorem Mrg.done {m0 : MachineData} {sizes xs : List Nat} {eager : Bool} {g : Nat → BitVec 64}
@@ -684,11 +690,13 @@ theorem m51_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
       hc.2.1
     have h3 : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 51) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = false :=
       hc.2.2.1
+    have h0 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0))) = true := hc.1
     rw [and1_eq, decide_eq_false_iff_not] at h2 h3
+    rw [and_self_eq0, Bool.not_eq_true', decide_eq_false_iff_not] at h0
     obtain ⟨hreg, hba⟩ := rs0_regsOk hpre (B := cp) (g := gOf σStart E) rfl (by decide) rfl e17 hclo
     exact ScratchSort.next_at hb hS hA frameCut_m51 frameCut_cp (by decide) hm hpc okM51Cp hreg hba
       (fun q hq => hal rfl hm okM51Cp hclo (hA.fixed.regs .r9) q hq) (fun q hq => by cases hq)
-      ⟨hclo, hmg, h49, hmrg hm okM51Cp s2 ⟨hsorted hX h3, hsorted hY h2, e55⟩⟩
+      ⟨hclo, hmg, h49, hmrg hm okM51Cp s2 ⟨hsorted hX h3, hsorted hY h2, by omega, e55⟩⟩
   all_goals
     have h0 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0))) = false :=
       hc.2.1
