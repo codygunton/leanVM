@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.Products.RL.CD.Step
 public import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.RL.CD.Step
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
@@ -34,14 +33,14 @@ public section
 
 theorem okd0 : walkR d0 [cc0] [(chA 1), (chA 2), (chA 3)] cdCallee [] cdPanics
     (run code jumpTargets stopsCD d0.i d0.S) = true := by
-  heavy_decide
+  rw [wd0]; decide +kernel
 
 theorem gld0 : E.glOk E.glKeep d0 [cc0] [] (fun _ => {}) (run code jumpTargets stopsCD d0.i d0.S) = true := by
-  heavy_decide
+  rw [wd0]; decide +kernel
 
 theorem dcd0 : dCallOk d0 [(chA 1), (chA 2), (chA 3)] cdCallee ProverAsm.Runtime.rustAllocLabel [(.rsi, .lit 8)] allocSz
     (run code jumpTargets stopsCD d0.i d0.S) = true := by
-  heavy_decide
+  rw [wd0]; decide +kernel
 
 end
 
@@ -55,7 +54,7 @@ public section
 
 theorem okchA1 : walkR (chA 1) [] [] cdCallee [7502] cdPanics
     (run code jumpTargets stopsCD (chA 1).i (chA 1).S) = true := by
-  heavy_decide
+  rw [wchA1]; decide +kernel
 
 end
 
@@ -69,7 +68,7 @@ public section
 
 theorem okchB1 : walkR (chB 1) [] [] cdCallee [7526] cdPanics
     (run code jumpTargets stopsCD (chB 1).i (chB 1).S) = true := by
-  heavy_decide
+  rw [wchB1]; decide +kernel
 
 end
 
@@ -83,7 +82,7 @@ public section
 
 theorem okchL1 : walkR (chL 1) [cc0] [(chG 1), (chG 2), (chG 3)] cdCallee [7526, 8898] cdPanics
     (run code jumpTargets stopsCD (chL 1).i (chL 1).S) = true := by
-  heavy_decide
+  rw [wchL1]; decide +kernel
 
 end
 
@@ -97,7 +96,7 @@ public section
 
 theorem okchG1 : walkR (chG 1) [] [] cdCallee [7509] cdPanics
     (run code jumpTargets stopsCD (chG 1).i (chG 1).S) = true := by
-  heavy_decide
+  rw [wchG1]; decide +kernel
 
 end
 
@@ -111,7 +110,7 @@ public section
 
 theorem okchN1 : walkR (chN 1) [] [] cdCallee [7526] cdPanics
     (run code jumpTargets stopsCD (chN 1).i (chN 1).S) = true := by
-  heavy_decide
+  rw [wchN1]; decide +kernel
 
 end
 
@@ -125,7 +124,7 @@ public section
 
 theorem okchA2 : walkR (chA 2) [] [] cdCallee [7502] cdPanics
     (run code jumpTargets stopsCD (chA 2).i (chA 2).S) = true := by
-  heavy_decide
+  rw [wchA2]; decide +kernel
 
 end
 
@@ -139,7 +138,7 @@ public section
 
 theorem okchB2 : walkR (chB 2) [] [] cdCallee [7526] cdPanics
     (run code jumpTargets stopsCD (chB 2).i (chB 2).S) = true := by
-  heavy_decide
+  rw [wchB2]; decide +kernel
 
 end
 
@@ -153,7 +152,7 @@ public section
 
 theorem okchL2 : walkR (chL 2) [cc0] [(chG 2), (chG 3)] cdCallee [7526, 8898] cdPanics
     (run code jumpTargets stopsCD (chL 2).i (chL 2).S) = true := by
-  heavy_decide
+  rw [wchL2]; decide +kernel
 
 end
 
@@ -167,7 +166,7 @@ public section
 
 theorem okchG2 : walkR (chG 2) [] [] cdCallee [7509] cdPanics
     (run code jumpTargets stopsCD (chG 2).i (chG 2).S) = true := by
-  heavy_decide
+  rw [wchG2]; decide +kernel
 
 end
 
@@ -181,7 +180,7 @@ public section
 
 theorem okchN2 : walkR (chN 2) [] [] cdCallee [7526] cdPanics
     (run code jumpTargets stopsCD (chN 2).i (chN 2).S) = true := by
-  heavy_decide
+  rw [wchN2]; decide +kernel
 
 end
 
@@ -195,7 +194,7 @@ public section
 
 theorem okchA3 : walkR (chA 3) [] [] cdCallee [7502] cdPanics
     (run code jumpTargets stopsCD (chA 3).i (chA 3).S) = true := by
-  heavy_decide
+  rw [wchA3]; decide +kernel
 
 end
 
@@ -209,7 +208,7 @@ public section
 
 theorem okchB3 : walkR (chB 3) [] [] cdCallee [7526] cdPanics
     (run code jumpTargets stopsCD (chB 3).i (chB 3).S) = true := by
-  heavy_decide
+  rw [wchB3]; decide +kernel
 
 end
 
@@ -223,7 +222,7 @@ public section
 
 theorem okchL3 : walkR (chL 3) [cc0] [(chG 3)] cdCallee [7526, 8898] cdPanics
     (run code jumpTargets stopsCD (chL 3).i (chL 3).S) = true := by
-  heavy_decide
+  rw [wchL3]; decide +kernel
 
 end
 
@@ -237,7 +236,7 @@ public section
 
 theorem okchG3 : walkR (chG 3) [] [] cdCallee [7509] cdPanics
     (run code jumpTargets stopsCD (chG 3).i (chG 3).S) = true := by
-  heavy_decide
+  rw [wchG3]; decide +kernel
 
 end
 
@@ -251,7 +250,7 @@ public section
 
 theorem okchN3 : walkR (chN 3) [] [] cdCallee [7526] cdPanics
     (run code jumpTargets stopsCD (chN 3).i (chN 3).S) = true := by
-  heavy_decide
+  rw [wchN3]; decide +kernel
 
 end
 
@@ -265,7 +264,7 @@ public section
 
 theorem okcc0 : walkR cc0 [] [co0] cdCallee [] cdPanics
     (run code jumpTargets stopsCD cc0.i cc0.S) = true := by
-  heavy_decide
+  rw [wcc0]; decide +kernel
 
 end
 
@@ -279,7 +278,7 @@ public section
 
 theorem okco0 : walkR co0 [] [co1] cdCallee [] cdPanics
     (run code jumpTargets stopsCD co0.i co0.S) = true := by
-  heavy_decide
+  rw [wco0]; decide +kernel
 
 end
 
@@ -293,7 +292,7 @@ public section
 
 theorem okco1 : walkR co1 [] [co2] cdCallee [] cdPanics
     (run code jumpTargets stopsCD co1.i co1.S) = true := by
-  heavy_decide
+  rw [wco1]; decide +kernel
 
 end
 
@@ -307,7 +306,7 @@ public section
 
 theorem okco2 : walkR co2 [ve] [] cdCallee [] cdPanics
     (run code jumpTargets stopsCD co2.i co2.S) = true := by
-  heavy_decide
+  rw [wco2]; decide +kernel
 
 end
 
