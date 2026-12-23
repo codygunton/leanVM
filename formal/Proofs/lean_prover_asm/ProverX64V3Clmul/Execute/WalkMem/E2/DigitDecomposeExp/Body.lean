@@ -27,7 +27,8 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt trunc_eval sHint sN
 open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (pow_run)
 open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps powAcc_lane)
 open ProverX64V3Clmul.Pool.GPowers (powAcc)
-open ProverX64V3Clmul.Execute.DigitArith (shr128_lo shr128_hi notMask_apply and_mask_apply)
+open ProverX64V3Clmul.Execute.DigitArith (shr128_lo shr128_hi notMask_apply and_mask_apply eq0_apply
+  bit6_apply)
 
 @[expose] public section
 
@@ -96,28 +97,7 @@ theorem growD_eval {used a : Nat} (hu : env.load 2 736 8 = BitVec.ofNat 64 used)
     rw [hne, Bool.or_false]
     exact decide_eq_decide.mpr (by omega)
 
-omit [Kraken.Labels] in
-/-- A word is `0`. -/
-theorem eq0_apply {v : Nat} (hv : v < 2 ^ 64) :
-    CmpOp.apply .eq .W64 (BitVec.ofNat 64 v) (BitVec.ofNat 64 0) = decide (v = 0) := by
-  simp only [CmpOp.apply, low_W64]
-  by_cases h0 : v = 0
-  · subst h0; decide
-  · rw [decide_eq_false h0, beq_eq_false_iff_ne]
-    intro e
-    have := congrArg BitVec.toNat e
-    simp only [BitVec.toNat_ofNat] at this
-    omega
-
 end
-
-/-- `from`'s bit `6`, `from < 128`. -/
-theorem bit6_apply {fr : Nat} (hf : fr < 128) :
-    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 fr) (BitVec.ofNat 64 64))
-      (BitVec.ofNat 64 0) = decide (fr < 64) :=
-  (by decide +kernel : ∀ x : Fin 128, CmpOp.apply .eq .W8 (BinOp.apply .and .W8
-    (BitVec.ofNat 64 x.val) (BitVec.ofNat 64 64)) (BitVec.ofNat 64 0) = decide (x.val < 64))
-    ⟨fr, hf⟩
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
