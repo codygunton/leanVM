@@ -116,10 +116,61 @@ theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hk := limsOk_edge hp.2 hl hs hB
   e_step hpre hS hAs hBs hA hm hpc (Products.walkOk_edge hp.1 hl hs hB) hk.1 hk.2 hH hfr hal hbd hQ
 
-/-- **A leaf at a cut that writes only the stack, `PR` carried**: `b_edge` with the leaf's ranges
-the stack's (`hstk`) and `PR`'s ghosts kept (`hkeep`); `A`'s own dirty ranges on the heap regions
-in the heap part (`hH`); `B`'s new regions, extra aliases and bounds and the part's own facts
-(`hX`) given. -/
+omit [Host] in
+/-- **A range's bytes**: those of a range of `lim`, one at a time. -/
+theorem inLim_one {e : Env} {lim : List (Nat × Nat × Nat)} {x : BitVec 64} (h : InLim e lim x) :
+    ∃ q ∈ lim, InLim e [q] x := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  exact ⟨q, hq, q, List.mem_singleton_self q, b, sz, hb, h1, h2⟩
+
+/-- **A leaf at a cut that writes the stack, `IN_TASK`'s byte and new memory, `PR` carried**:
+`b_edge` with each of the leaf's ranges the stack's or, at `PR`'s `σ` with the part's facts `X`,
+`IN_TASK`'s byte or bytes the runtime owned or that were not data memory at the entry and that it
+does not own now (`hnew`: a block it handed out during the call), and `PR`'s ghosts kept
+(`hkeep`); the dirty ranges on the heap regions in the heap part (`hH`); `B`'s new regions, extra
+aliases and bounds and the part's own facts (`hX`) given. -/
+theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
+    (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hnew : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st.data → X σr g st.data → ∀ q ∈ limOf l.S,
+      StackLim q = false → ∀ x, InLim (A.envAt k g st.data) [q] x →
+        x = sc.tbs 0 + dtpoff ∨ ((σ0.own x ∨ Unm m0 x) ∧ ¬σr.own x))
+    (hkeep : ∀ j, PRG j → (σOf [] A B l.S).lookup j = none)
+    (hH : ∀ q ∈ A.dirty.tail ++ limOf l.S, q.1 ∈ heap → ∀ x, InLim (A.envAt k g st.data) [q] x →
+      Hp S σ0 T pool wp sc a m0 g x)
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf (σOf [] A B l.S) (A.envAt k g st.data))
+      (pOf (σOf [] A B l.S) [] A B))
+    (hal : ∀ q ∈ B.aliases.tail,
+      q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds.drop 17,
+      (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data →
+      X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' := by
+  have hp := walkOk_parts hw
+  have hkb := (limsOk_edge hp.2 hl hs hB).1
+  have hok := Products.walkOk_edge hp.1 hl hs hB
+  have hb := hA.p.1
+  have hb' : Base m0 (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data :=
+    hb.next (fun j hj => gOf_base hkb hj) (hm.df.trans hb.df)
+  refine b_edge hpre hS hAs hBs hA hw hl hs hB hm hpc hH hfr hal hbd
+    (PR.fresh hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
+      (hm.sameOutside_within hA.wf (E.writes_of_edge hok)) (fun σr hrt hx x hR => ?_) hX)
+  obtain ⟨q, hq, hx1⟩ := inLim_one hR
+  cases hst : StackLim q
+  · exact .inr (hnew σr hrt hx q hq hst x hx1)
+  · exact .inl (E.stackLim_scratch hpre hS hAs hA.fixed hb (by simpa using hst) hx1)
+
+/-- **A leaf at a cut that writes only the stack, `PR` carried**: `b_fresh` with the leaf's ranges
+the stack's (`hstk`); `A`'s own dirty ranges on the heap regions in the heap part (`hH`). -/
 theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -144,17 +195,8 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' := by
-  have hp := walkOk_parts hw
-  have hkb := (limsOk_edge hp.2 hl hs hB).1
-  have hok := Products.walkOk_edge hp.1 hl hs hB
-  have hb := hA.p.1
-  have hb' : Base m0 (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data :=
-    hb.next (fun j hj => gOf_base hkb hj) (hm.df.trans hb.df)
-  have hR : ∀ x, InLim (A.envAt k g st.data) (limOf l.S) x → scratchRet m0 S x :=
-    fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hstk h
-  refine b_edge hpre hS hAs hBs hA hw hl hs hB hm hpc (fun q hq hh => ?_) hfr hal hbd
-    (PR.stack hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
-      (hm.sameOutside_within hA.wf (E.writes_of_edge hok)) hR hX)
+  refine b_fresh hpre hS hAs hBs hA hw hl hs hB hm hpc
+    (fun _ _ _ q hq hf => absurd (hstk q hq) (by rw [hf]; decide)) hkeep (fun q hq hh => ?_) hfr hal hbd hX
   rcases List.mem_append.mp hq with hq | hq
   · exact hH q hq hh
   · exact absurd hh (stackLim_not_heap (hstk q hq))

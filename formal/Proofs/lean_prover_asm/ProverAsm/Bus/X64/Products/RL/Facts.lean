@@ -195,9 +195,60 @@ theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Pro
   exact h.at hb hg hrt' hlive ⟨lines, PoolReady.keep hpr hk hs (fun q hr hf => (hRo q hr).2 hf)
     (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0) (fun _ _ _ _ h => h), hli⟩ (hX σ hrt' hx)
 
-/-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.frame`, the
-stack's bytes none of the runtime's memory at the entry (`rtMem_not_stack`), of the pool's
-(`PoolFoot.not_stack`) or of its GOT slots, `IN_TASK`'s byte neither (`task_off`). -/
+/-- **A byte the runtime owned or that was not data memory at the entry** is none `PoolReady`
+reads: the dispatch's bytes were none of the runtime's then, the scratches' cells data memory. -/
+theorem new_not_poolFoot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {x : BitVec 64} (hx : σ0.own x ∨ Unm m0 x) : ¬PoolFoot T pool wp cell sc x := by
+  intro hf
+  rcases hx with h | h
+  · rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
+    · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x hD).2.1 h
+    · exact (hpre.2.2.2.1.2.2.2 i hi).2.2.2 x hc h
+  · have := poolFoot_mapped hpre.2.2.2.1 hf
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- **A byte the runtime owned or that was not data memory at the entry** is no GOT slot's. -/
+theorem new_not_got (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8)
+    (hx : σ0.own (gotAddr l + BitVec.ofNat 64 i) ∨ Unm m0 (gotAddr l + BitVec.ofNat 64 i)) : False := by
+  obtain ⟨hw, -, hno⟩ := (pre_rt hpre).2.2.2.2.1.1 l hl
+  rcases hx with h | h
+  · exact hno i hi h
+  · have := hw.1 i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- **`PR` across a leaf that writes the stack, `IN_TASK`'s byte and new memory** (`R`):
+`PR.frame`, each written byte the entry's scratch stack, `IN_TASK`'s byte, or one the runtime
+owned or that was not data memory at the entry and that it does not own at `PR`'s `σ` (`hR`, with
+the part's facts `X`: a block the runtime handed out during the call, `NewBlk`). The stack's bytes
+are none of the runtime's memory (`rtMemT_not_stack`), of the pool's (`PoolFoot.not_stack`) or of
+its GOT slots, `IN_TASK`'s byte neither (`task_off`), the new ones none of the pool's
+(`new_not_poolFoot`) or of the GOT slots (`new_not_got`). -/
+theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
+    {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
+    (hg : ∀ j, PRG j → g' j = g j) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d → X σ g d → ∀ x, R x →
+      scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff ∨ ((σ0.own x ∨ Unm m0 x) ∧ ¬σ.own x))
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d' → X σ g d → X' σ g' d') :
+    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
+  obtain ⟨tm, tp, tg⟩ := task_off hpre
+  refine h.frame hb hg hk hs (fun σ hrt hx => ⟨fun x hr => ?_, fun l hl i hi hr => ?_⟩) hX
+  · rcases hR σ hrt hx x hr with hs | rfl | ⟨hn, ho⟩
+    · exact ⟨fun ho => rtMemT_not_stack hpre (hrt.2.2 x ho) hs, PoolFoot.not_stack hpre hs⟩
+    · exact ⟨fun ho => tm (hrt.2.2 _ ho), tp⟩
+    · exact ⟨ho, new_not_poolFoot hpre hn⟩
+  · rcases hR σ hrt hx _ hr with hs | ht | ⟨hn, -⟩
+    · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hs
+    · exact tg l hl i hi ht
+    · exact new_not_got hpre hl hi hn
+
+/-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.fresh`. -/
 theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
@@ -205,15 +256,8 @@ theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ x, R x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d' → X σ g d → X' σ g' d') :
-    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
-  obtain ⟨tm, tp, tg⟩ := task_off hpre
-  refine h.frame hb hg hk hs (fun _ hrt _ => ⟨fun x hx => ?_, fun l hl i hi hr => ?_⟩) hX
-  · rcases hR x hx with hx | rfl
-    · exact ⟨fun ho => rtMemT_not_stack hpre (hrt.2.2 x ho) hx, PoolFoot.not_stack hpre hx⟩
-    · exact ⟨fun ho => tm (hrt.2.2 _ ho), tp⟩
-  · rcases hR _ hr with hx | hx
-    · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hx
-    · exact tg l hl i hi hx
+    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' :=
+  h.fresh hpre hb hg hk hs (fun _ _ _ x hx => (hR x hx).imp_right .inl) hX
 
 /-- **`PR` across a leaf that writes only the stack** (`R`, the entry's scratch stack). -/
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
