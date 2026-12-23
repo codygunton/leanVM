@@ -92,6 +92,8 @@ structure Between [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
       (∃ c', c.lo ≤ c' ∧ c' < cc ∧ SegW c c' q) ∨ c.TabW q
   done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
   table : TabNow c σ' bl d
+  /-- The outputs' blocks apart from the table's: the walks write the table's. -/
+  tabApart : ∀ q, InRegions (segBlocks bl c.lo cc) q → ¬InRegions (bl tabIdx) q
 
 end
 
@@ -295,6 +297,9 @@ theorem Between.start (he : c.Entry) : Between c c.lo c.σ (fun _ ↦ []) c.m0 w
   kept := Kept.refl _
   frame := SameOutside.refl _ _
   done _ h1 h2 := absurd h2 (by omega)
+  tabApart _ h := by
+    obtain ⟨b, hb, -⟩ := h
+    simp [segBlocks] at hb
   table := by
     obtain ⟨tb0, h0, -⟩ := he.table
     exact ⟨tb0, tb0, h0, h0, fun _ ↦ rfl, by cases tb0 <;> rfl⟩
@@ -445,6 +450,7 @@ theorem Between.keep {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d'
       · exact .inr (.inl h)
   done := hb.keep_done hs hfoot
   table := hb.table.keep (xb := []) (hb.rt.keep hs hk hsafe) hk hs hfoot
+  tabApart := hb.tabApart
 
 end
 

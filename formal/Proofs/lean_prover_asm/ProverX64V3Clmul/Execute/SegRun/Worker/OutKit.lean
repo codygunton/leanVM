@@ -272,13 +272,13 @@ variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
 /-- A byte of the segment's blocks is not written by the output path's frame writes. -/
 theorem FrameW.not_xb (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
     {b : Region} (hb : b ∈ xb) {i : Nat} (hi : i < b.2) : ¬FrameW c d' (b.1 + BitVec.ofNat 64 i) :=
   fun hw ↦ ((h.rt.handed b (List.mem_append_left _ hb)).2.2 i hi).2.2 (hw.scratchRet he)
 
 /-- **The segment's facts across frame writes** (`FrameW`), the ghosts of `keepIdx` kept. -/
 theorem InSeg.frame (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : List Region}
-    {F : Nat → Cell} {d d' d1 : MachineData} (h : InSeg c g cc xb F d)
+    {F : Option (Nat → Cell)} {d d' d1 : MachineData} (h : InSeg c g cc xb F d)
     (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ q, W q → FrameW c d1 q)
     (hdf : d'.df = false) (hg : ∀ j ∈ keepIdx, g' j = g j) : InSeg c g' cc xb F d' := by
@@ -289,7 +289,7 @@ theorem InSeg.frame (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : L
 
 /-- **The segment's facts across a leaf that writes nothing.** -/
 theorem InSeg.same (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {xb : List Region}
-    {F : Nat → Cell} {d d' : MachineData} (h : InSeg c g cc xb F d) (hd : d'.dmem = d.dmem)
+    {F : Option (Nat → Cell)} {d d' : MachineData} (h : InSeg c g cc xb F d) (hd : d'.dmem = d.dmem)
     (hdf : d'.df = false) (hg : ∀ j ∈ keepIdx, g' j = g j) : InSeg c g' cc xb F d' :=
   h.frame he (d1 := d) (W := fun _ ↦ False) (fun p hp ↦ by rw [hd]; exact hp)
     (fun p _ ↦ by rw [hd]) (fun _ h ↦ h.elim) hdf hg
@@ -406,7 +406,7 @@ theorem copy_call (he : c.Entry) (hcpy : MemcpySpec c.S) {A B : Cut2} {j j' : Na
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 (t : Int)))
     (hrsi : S.reg .rsi = some (.ptr 0 (s : Int))) (hrdx : S.reg .rdx = some (.lit n))
     (ht8 : 8 ≤ t) (ht : t + n ≤ frameSize) (hs8 : 8 ≤ s) (hs : s + n ≤ frameSize)
-    (hap : t + n ≤ s ∨ s + n ≤ t) {cc : Nat} {xb : List Region} {F : Nat → Cell}
+    (hap : t + n ≤ s ∨ s + n ≤ t) {cc : Nat} {xb : List Region} {F : Option (Nat → Cell)}
     (hseg : InSeg c g cc xb F st.data)
     (hgh : Ghosts c (gC σ [] [] (A.envAt k g st.data) st.data) cc)
     (hn : gC σ [] [] (A.envAt k g st.data) st.data 39 = BitVec.ofNat 64 c.nn)

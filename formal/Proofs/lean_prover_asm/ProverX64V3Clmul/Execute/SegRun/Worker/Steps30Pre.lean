@@ -145,7 +145,7 @@ end
 section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
   (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {σ' : RtState} {bl0 : Nat → List Region} {xb : List Region}
-  {F : Nat → Cell} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d)
+  {F : Option (Nat → Cell)} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d)
 include hhi hmid
 
 /-- **A `SafeRo` byte is as at the entry**, inside a segment. -/
@@ -626,7 +626,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
   · -- cells
     intro k hk hr
     by_cases ho : segOwn (c.x0 cc).2.2.1 k = true
-    · exact hmid.cells k hk ho
+    · exact hmid.cells _ rfl k hk ho
     · have hof : segOwn (seg0 c.s c.p c.bs cc) k = false := Bool.eq_false_iff.mpr ho
       rw [x0_cells_off he (cc_len he hhi) hof]
       exact cellAt_of_same (he.cells cc hlo hhi k hk hr) fun i hi ↦

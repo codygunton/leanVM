@@ -251,7 +251,7 @@ theorem mcE2_step (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) (hp : Placed
   obtain ⟨hout1, himg1⟩ := out_full he hA h0 hm hW (by decide) (by decide) hl2 hout
     (fun b hb ↦ List.mem_append_left _ hb) himg
   obtain ⟨hob, hheap⟩ := out_objs hout1 himg1
-  have hseg : InSeg c g cc (bo ++ (eb ++ cb)) y.1.1.cells st.data := by
+  have hseg : InSeg c g cc (bo ++ (eb ++ cb)) (cellsOf r y) st.data := by
     rw [← List.append_assoc]; exact hout.seg
   refine (drop_call (B := dropE) he hdrop hA rfl rfl rfl rfl rfl hm hpc ok13
     (fun a h ↦ inLim_frame he h0 (by decide) h) r0 r1 hseg hout.seg.gh hpost.n hpost.nlt

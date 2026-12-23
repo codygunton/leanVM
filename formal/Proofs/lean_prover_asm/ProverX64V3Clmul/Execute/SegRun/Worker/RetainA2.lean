@@ -212,20 +212,21 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       exact hfoot i hi
   have hrt := h.rt.keep hs hk hsafe
   refine ⟨hrt, h.kept.trans hk, (h.frame.trans hs).mono fun a ha ↦ ?_,
-    done_keep h.done hs hfoot', h.table.keep hrt hk hs hfoot', fun k' hk' ho' ↦ ?_, h.xbFoot,
+    done_keep h.done hs hfoot', h.table.keep hrt hk hs hfoot', h.tabApart, fun F' hF k' hk' ho' ↦ ?_, h.xbFoot,
     h.xbDisj⟩
   · rcases ha with ha | ha
     · exact ha
     · rcases ha with ha | ha
       · exact .inr (.inl (frame_write he h0 ha).1)
       · exact .inr (.inr (.inl ⟨cc, h1, le_refl _, .inr ⟨k, hkn, ho, ha⟩⟩))
-  · by_cases hkk : k' = k
+  · cases hF
+    by_cases hkk : k' = k
     · subst hkk
       rw [Function.update_self]
       exact hx
     · rw [Function.update_of_ne hkk]
       have hap := cellsApart_of_pages he.pageNoWrap he.pagesApart hk' hkn hkk
-      refine cellAt_of_same (h.cells k' hk' ho') fun i hi ↦ hs _ fun hr ↦ ?_
+      refine cellAt_of_same (h.cells F rfl k' hk' ho') fun i hi ↦ hs _ fun hr ↦ ?_
       rcases hr with hr | hr
       · exact (own_facts he h1 h2 hk' ho' hi).2.2 (scratch_ret (frame_write he h0 hr).1)
       · exact apart_bytes hap (cell_noWrap he hk') (cell_noWrap he hkn) hi hr

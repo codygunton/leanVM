@@ -101,7 +101,7 @@ section
 variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 
 /-- A block of the segment's is not at address `0`. -/
-theorem InSeg.ne_zero {g : Nat → BitVec 64} {cc : Nat} {xb : List Region} {F : Nat → Cell}
+theorem InSeg.ne_zero {g : Nat → BitVec 64} {cc : Nat} {xb : List Region} {F : Option (Nat → Cell)}
     {d : MachineData} (h : InSeg c g cc xb F d) {b : Region} (hb : b ∈ xb) : b.1 ≠ 0 := by
   obtain ⟨-, -, -, -, σ', bl, hmid⟩ := h
   exact (hmid.rt.at'.2.1.2.2 b ((hmid.rt.live b).mpr (.inl (List.mem_append_left _ hb)))).2.2.1
@@ -126,7 +126,7 @@ theorem none_dec (he : c.Entry) {A B : Cut2} {j j' : Nat}
     (hok : edgeL [(165, noneTag)] A B 16 S [] = true) (hBrs : B.rs = segRs)
     (hal : B.aliases = segAl) (hbd : B.bounds = segBd) {cc : Nat} {cb : List Region}
     {r : Except ExecError (Bool × (WalkState T × SegOut))}
-    {y : WalkState T × SegOut} {eb : List Region} (hseg : InSeg c g cc cb y.1.1.cells st.data)
+    {y : WalkState T × SegOut} {eb : List Region} (hseg : InSeg c g cc cb (cellsOf r y) st.data)
     (hpost : PostG c g cb) (hgone : Gone c g cc r y eb)
     (hcb : cbOf c.nn (g 41) cb = cb) :
     At2 k c.m0 frameSize c.Out (heap c j') B (Pdec cbOf c)

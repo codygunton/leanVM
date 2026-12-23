@@ -91,7 +91,7 @@ RSP, the writes of segments `lo` to `cc` and `TABLE`'s memory at the entry;
 segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint,
 pairwise apart and not empty. -/
 structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
-    (σ' : RtState) (bl : Nat → List Region) (xb : List Region) (F : Nat → Cell)
+    (σ' : RtState) (bl : Nat → List Region) (xb : List Region) (F : Option (Nat → Cell))
     (d : MachineData) : Prop where
   rt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d
   kept : Kept c.m0.dmem d.dmem
@@ -100,15 +100,17 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
       (∃ c', c.lo ≤ c' ∧ c' ≤ cc ∧ SegW c c' q) ∨ c.TabW q
   done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
   table : TabNow c σ' bl d
-  cells : ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
-    CellAt d.dmem (cellAddr c.pg k) (F k)
+  tabApart : ∀ q, InRegions (segBlocks bl c.lo cc) q → ¬InRegions (bl tabIdx) q
+  cells : ∀ F', F = some F' → ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
+    CellAt d.dmem (cellAddr c.pg k) (F' k)
   xbFoot : ∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)
   xbDisj : ProverAsm.Statement.TranscriptTier.Disjoint xb ∧ ∀ b ∈ xb, 0 < b.2
 
 /-- **At a cut of segment `cc`**: `lo ≤ cc < hi`, the closures' ghosts, the direction flag clear,
 `Mid` with the segment's blocks `xb` and its own cells `F`. -/
 structure InSeg [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T)
-    (g : Nat → BitVec 64) (cc : Nat) (xb : List Region) (F : Nat → Cell) (d : MachineData) :
+    (g : Nat → BitVec 64) (cc : Nat) (xb : List Region) (F : Option (Nat → Cell))
+    (d : MachineData) :
     Prop where
   lo : c.lo ≤ cc
   hi : cc < c.hi
@@ -566,6 +568,14 @@ def ResG (g : Nat → BitVec 64)
       (g 151).toNat % 256 = (if b then 1 else 0)
   | .error _ => (g 150).toNat < 2 ^ 63 ∧ eb = errSite g ++ errMsg g
 
+/-- **The own cells after the walk** `r`, ending in `y`: `y`'s if it returned (`SegWalkPost` gives
+them then), none after an error. -/
+def cellsOf (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
+    (y : WalkState T × SegOut) : Option (Nat → Cell) :=
+  match r with
+  | .ok _ => some y.1.1.cells
+  | .error _ => none
+
 /-- **The walk of segment `cc` ended** in `r`, in memory `dw` (the walk's return): its objects at
 the frame holding `y` and owning `bo`, the error's blocks `eb`; the result's ghosts (`ResG`). -/
 structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
@@ -580,7 +590,7 @@ structure Walked (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
 /-- After `walk::<Segment>`: the prediction's ghosts, the cursors' blocks, the walk's end in the
 frame's objects. -/
 def PpW (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y bo eb, InSeg c g cc (bo ++ eb ++ cb) y.1.1.cells d ∧ PredG c g ∧
+  ∃ cc cb r y bo eb, InSeg c g cc (bo ++ eb ++ cb) (cellsOf r y) d ∧ PredG c g ∧
     Curs c g cc cb d.dmem ∧ Walked c g cc r y bo eb d.dmem
 
 /-! ## The output -/
@@ -616,7 +626,7 @@ structure OutAt' (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
     (r : Except ProverAsm.Model.Execute.ExecError (Bool × (WalkState T × SegOut)))
     (y : WalkState T × SegOut) (bo eb xb : List Region) (dw : DataMem) (d : MachineData) :
     Prop where
-  seg : InSeg c g cc xb y.1.1.cells d
+  seg : InSeg c g cc xb (cellsOf r y) d
   walked : Walked c g cc r y bo eb dw
   keep : ∀ p, InRegions (bo ++ eb) p ∨ c.K.reads p → d.dmem.get? p = dw.get? p
   src : ∀ i < outBytes, d.dmem.get? (c.src i) = dw.get? (c.src i)
@@ -659,11 +669,11 @@ structure Gone (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
 /-- **The out dropped** (`dropOk`: an abandoned `Ok(true)`; `dropE`: an error or `Ok(false)`), its
 blocks taken back: the error's blocks `eb` and the cursors' left. -/
 def Pdrop (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y eb, InSeg c g cc (eb ++ cb) y.1.1.cells d ∧ PostG c g cb ∧ Gone c g cc r y eb
+  ∃ cc cb r y eb, InSeg c g cc (eb ++ cb) (cellsOf r y) d ∧ PostG c g cb ∧ Gone c g cc r y eb
 
 /-- **An abandoned `Ok(true)`'s out dropped** (`dropOk`): no error's blocks. -/
 def PdropOk (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y, InSeg c g cc cb y.1.1.cells d ∧ PostG c g cb ∧ Gone c g cc r y []
+  ∃ cc cb r y, InSeg c g cc cb (cellsOf r y) d ∧ PostG c g cb ∧ Gone c g cc r y []
 
 /-- An error or `Ok(false)`, before its copies (`errO`); after the run's (`mcE1`); after the
 segment's (`mcE2`). -/
@@ -680,10 +690,10 @@ def PmcE2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **An error's blocks freed** from the site's (`fE1`, after the site's `String`'s, the message's
 left), then the message's (`fE2`). -/
 def PfE1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y, InSeg c g cc (errMsg g ++ cb) y.1.1.cells d ∧ PostG c g cb ∧
+  ∃ cc cb r y, InSeg c g cc (errMsg g ++ cb) (cellsOf r y) d ∧ PostG c g cb ∧
     Gone c g cc r y (errSite g ++ errMsg g) ∧ ∃ e, r = .error e
 def PfE2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y, InSeg c g cc cb y.1.1.cells d ∧ PostG c g cb ∧
+  ∃ cc cb r y, InSeg c g cc cb (cellsOf r y) d ∧ PostG c g cb ∧
     Gone c g cc r y (errSite g ++ errMsg g) ∧ ∃ e, r = .error e
 
 /-- **The output decided** (`fr1`, `free1`, `free2`, `slot`): the tag (ghost 165), the segment's
@@ -705,7 +715,7 @@ structure Decided (c : Call T) (g : Nat → BitVec 64) (cc : Nat)
 /-- At `fr1` (both cursors' blocks to free), `free1` (`start(a)`'s), `free2` (none), `slot`. -/
 def Pdec (cbOf : Nat → BitVec 64 → List Region → List Region) (c : Call T)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) y.1.1.cells d ∧
+  ∃ cc cb r y bo dw, InSeg c g cc (bo ++ cbOf c.nn (g 41) cb) (cellsOf r y) d ∧
     PostG c g cb ∧ Decided c g cc r y bo dw d
 
 /-- At `fr1` and `free1`, reached only when `n ≠ 0`: `Pdec`, and `n` not `0`. -/

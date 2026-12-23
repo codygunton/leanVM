@@ -195,7 +195,7 @@ theorem Mid.walk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb bl' eb 
 /-- **A cursors' block keeps its bytes** across the walk: none of what the walk writes, the
 runtime's or the callees' stack. -/
 theorem Mid.walk_blk {σ' σ'' : RtState} {bl0 : Nat → List Region} {bw cb : List Region}
-    {F : Nat → Cell} {d1 d2 : MachineData} (hmid : Mid c cc σ' bl0 (bw ++ cb) F d1)
+    {F : Option (Nat → Cell)} {d1 d2 : MachineData} (hmid : Mid c cc σ' bl0 (bw ++ cb) F d1)
     (hrsp : rspOf d1 = c.fr.base) {W : BitVec 64 → Prop}
     (hwc : ∀ q, W q → InRange c.fr.base frameSize q ∨ InRegions bw q ∨
       OwnCells (seg0 c.s c.p c.bs cc) c.pg c.n q)

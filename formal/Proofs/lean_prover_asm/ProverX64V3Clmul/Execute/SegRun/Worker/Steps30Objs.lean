@@ -220,7 +220,7 @@ theorem runAt_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell} (hO : Own1
 
 /-- **The segment** at frame 224: segment `cc`'s start's (`Segment { .. }`), its tables
 `segTabs`. -/
-theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Nat → Cell}
+theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Option (Nat → Cell)}
     {cb sb : List Region} {t0 : RawTable Nat Cell}
     (hmid : Mid c cc σ' bl xb F d) (hO : Own1 c g cc cb sb t0 d) :
     SegAt d.dmem (c.fw 224) (segTabs (g 61) (t0.retain keepSeed)) (c.x0 cc).2.2.1 := by
@@ -500,7 +500,7 @@ theorem objBlocks_eq {cb sb sx xc : List Region} {t0 : RawTable Nat Cell}
 
 /-- **The walk's objects** at the call (`ObjsAt`): the run at frame 496, the segment at 224, the
 Keccak steps at 96, owning the streams' copy, the counts and the seeds' table. -/
-theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Nat → Cell}
+theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Option (Nat → Cell)}
     {cb sb sx xc : List Region} {t0 : RawTable Nat Cell} (hg : Ghosts c g cc)
     (hmid : Mid c cc σ' bl xb F d) (hO : Own1 c g cc cb sb t0 d)
     (hSD : StreamsDone c g cc sx d.dmem) (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc) :

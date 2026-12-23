@@ -313,7 +313,9 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
     · exact .inr (.inr (.inr h))
   done := hb.done
   table := hb.table
-  cells k hk ho := by
+  tabApart := hb.tabApart
+  cells F' hF k hk ho := by
+    cases hF
     have h0 := he.cells cc h1 h2 k hk (by simp [SegRun.segReads, ho])
     refine cellAt_of_same h0 fun i hi ↦ hb.frame _ fun hf ↦ ?_
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk ho hi
@@ -331,7 +333,7 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
 /-- **`Mid` after writes**: into what the runtime may hand out or the stack below the entry's RSP,
 off the done segments' footprint, the runtime then at `σ''` with the segment's blocks `xb'`. -/
 theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q)
@@ -350,7 +352,8 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       · exact .inr (.inl h)
   done := done_keep h.done hs hfoot
   table := h.table.keep hrt hk hs hfoot
-  cells k hk' ho := cellAt_of_same (h.cells k hk' ho) fun i hi ↦ hs _ fun hr ↦ by
+  tabApart := h.tabApart
+  cells F' hF k hk' ho := cellAt_of_same (h.cells F' hF k hk' ho) fun i hi ↦ hs _ fun hr ↦ by
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk' ho hi
     rcases hR _ hr with hH | hS
     · exact hh hH
@@ -360,7 +363,7 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
 
 /-- **`Mid` after a leaf** that writes only the frame below the entry's RSP. -/
 theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {env : Env}
     (h0 : env.regions[0]? = some (c.fr.base, frameSize + 8))
     (hs : SameOutside d.dmem d'.dmem (InLim env lim0)) : Mid c cc σ' bl xb F d' :=
@@ -374,7 +377,7 @@ theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
 (heapish or on the stack, off the done segments' footprint), the runtime then at `σ''` with the
 segment's blocks `xb'`. -/
 theorem Mid.call (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region}
-    {xb xb' : List Region} {F : Nat → Cell} {d1 d2 : MachineData} (h : Mid c cc σ' bl xb F d1)
+    {xb xb' : List Region} {F : Option (Nat → Cell)} {d1 d2 : MachineData} (h : Mid c cc σ' bl xb F d1)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hd : rspOf d1 = c.fr.base) {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → c.fr.Heapish a ∨ scratch c.m0 (c.S + workerFrame) a)
     (hGf : ∀ a, G a → ¬DoneFoot c cc bl a) (hpost : RtPost c.rt c.S σ' σ'' G d1 d2)
@@ -406,7 +409,7 @@ theorem Mid.call (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → Li
 
 /-- **What the worker reads is as at the entry**, inside a segment. -/
 theorem Mid.read (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d)
     (h2 : cc < c.hi) {q : BitVec 64}
     (hq : WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q) :
     d.dmem.get? q = c.m0.dmem.get? q := by
@@ -423,7 +426,7 @@ theorem Mid.read (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
 
 /-- **A word the worker reads is as at the entry**, inside a segment. -/
 theorem Mid.word (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d)
     (h2 : cc < c.hi) {R : Region} (hR : R ∈ c.reads) {o n v : Nat} (ho : o + n ≤ R.2)
     (hw : WordAt c.m0.dmem (R.1 + BitVec.ofNat 64 o) n v) :
     WordAt d.dmem (R.1 + BitVec.ofNat 64 o) n v :=
