@@ -27,7 +27,7 @@ its `n` elements (ghost 21), `h = n / 2` (ghost 31). The runtime stays at `σc`:
   `h` steps.
 -/
 
-namespace ProverAsm.Bus.X64.Sort.QsK.Ss
+namespace ProverAsm.Bus.X64.Sort.QsK.SsF
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -189,4 +189,4 @@ end
 
 end
 
-end ProverAsm.Bus.X64.Sort.QsK.Ss
+end ProverAsm.Bus.X64.Sort.QsK.SsF
