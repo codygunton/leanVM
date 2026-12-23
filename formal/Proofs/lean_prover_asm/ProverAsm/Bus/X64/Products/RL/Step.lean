@@ -351,6 +351,26 @@ theorem rlKeep_lookup {σ : List (Nat × Sym)} (h : σ.all (fun q => !rlKeep q.1
     simp only [List.lookup_cons, this]
     exact ih h.2
 
+/-- A ghost an edge of `RL` may give: none of `rlKeep`'s, or one of the `SplitEq`'s and the trees'
+(from 1000 on) copied through memory, a load of `A`'s word holding it (`knownLoad`). -/
+def rlKeepOk (A : Cut2) (q : Nat × Sym) : Bool := !rlKeep q.1 || (decide (1000 ≤ q.1) && knownLoad A q.1 q.2)
+
+omit [Host] in
+theorem rlKeepOk_lookup {A : Cut2} {σ : List (Nat × Sym)} (h : σ.all (rlKeepOk A) = true) {j : Nat}
+    (hj : rlKeep j = true) : σ.lookup j = none ∨ 1000 ≤ j ∧ ∃ s, σ.lookup j = some s ∧ knownLoad A j s = true := by
+  induction σ with
+  | nil => exact .inl rfl
+  | cons q σ ih =>
+    obtain ⟨u, s⟩ := q
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    by_cases hju : j = u
+    · subst hju
+      simp only [rlKeepOk, hj, Bool.not_true, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at h
+      exact .inr ⟨h.1.1, s, by simp, h.1.2⟩
+    · have : (j == u) = false := beq_eq_false_iff_ne.mpr hju
+      simp only [List.lookup_cons, this]
+      exact ih h.2
+
 omit [Host] in
 theorem rlKeep_PRG {j : Nat} (h : PRG j) : rlKeep j = true := by
   simp only [PRG] at h
@@ -560,10 +580,10 @@ theorem onceOff_dead {A : Cut2} (hAs : Std A)
     cases this
 
 /-- A leaf at a cut `B` of `Bs` that writes only the stack and `IN_TASK`'s byte: its edge's check
-(`edgeE`), its ghosts keep the base ones and `rlKeep`'s, it inherits every region of `A`'s up to
-the `ProverState`. -/
+(`edgeE`), its ghosts keep the base ones and `rlKeep`'s (`rlKeepOk`: or copy one through memory), it
+inherits every region of `A`'s up to the `ProverState`. -/
 def stackEdge (A B : Cut2) (S : SState) : Bool :=
-  edgeE A B S && KeepsBase (σOf [] A B S) && (σOf [] A B S).all (fun q => !rlKeep q.1) &&
+  edgeE A B S && KeepsBase (σOf [] A B S) && (σOf [] A B S).all (rlKeepOk A) &&
     decide (26 ≤ pOf (σOf [] A B S) [] A B) && (limOf S).all (fun q => StackLim q || q == (24, 0, 1))
 
 /-- Every leaf of a walk from `A`: at a panic's call of `ps` (RSP the local area's base); at a stop of
@@ -695,7 +715,10 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
   simp only [stackEdge, Bool.and_eq_true, decide_eq_true_eq] at he
   obtain ⟨⟨⟨⟨he, hkeys⟩, hkp⟩, hp26⟩, hstk⟩ := he
   have hok' : edgeOk2 (σOf [] A B lf.S) A B (pOf (σOf [] A B lf.S) [] A B) lf.S (limOf lf.S) = true := he
-  have hkeep : ∀ j, rlKeep j = true → (σOf [] A B lf.S).lookup j = none := fun j hj => rlKeep_lookup hkp hj
+  have hkeep : ∀ j, PRG j → (σOf [] A B lf.S).lookup j = none := fun j hj =>
+    (rlKeepOk_lookup hkp (rlKeep_PRG hj)).resolve_right fun ⟨h, _⟩ => by simp only [PRG] at hj; omega
+  have hg : ∀ j, rlKeep j = true → gOf (σOf [] A B lf.S) (A.envAt k g st.data) j = g j := fun j hj =>
+    (rlKeepOk_lookup hkp hj).elim gOf_keep fun ⟨_, _, hl, hk⟩ => gOf_knownLoad hl hk hA.m
   have hstk' : ∀ q ∈ limOf lf.S, StackLim q = true ∨ q = (24, 0, 1) := fun q hq => by
     simpa using List.all_eq_true.mp hstk q hq
   have hR : ∀ x, InLim (A.envAt k g st.data) (limOf lf.S) x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff :=
@@ -710,8 +733,8 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
     hm.sameOutside_within hA.wf (E.writes_of_edge hok') x fun hx => (hR x hx).elim
       (fun hs => PoolFoot.not_stack hpre hs hf) fun ht => (task_off hpre).2.1 (ht ▸ hf)
   refine hnext B hB st' _ (rl_leafT hpre hS hAp (hBs B hB) hA hm hpc hok' hp26 hkeys
-    (fun j hj => hkeep j (rlKeep_PRG hj)) (fun q hq => (hstk' q hq).imp_right .inl) hR
-    (fun σr _ hx => hX lf hlf B hB hst hc σr _ hm (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
+    hkeep (fun q hq => (hstk' q hq).imp_right .inl) hR
+    (fun σr _ hx => hX lf hlf B hB hst hc σr _ hm hg (hm.kept_ro hA.wf)
       hcells hx))
 
 /-- **A walk between `Plain` cuts that writes only the stack and `IN_TASK`'s byte** (`stackOk`):
@@ -1492,8 +1515,8 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
 
 /-- **`coarsen(out, runs, len)` between two `Plain` cuts** (`CoarsenSpec`, the call's label
 `coarsenLabel`), `PR` carried (`rl_callGS`), or a stop: `out` the 24 bytes at offset `o` of the local
-area (RDI, the callee's range `[(8, o, o + 24)]`); the runs `ones` at RSI, RDX their count, inside a
-nonempty live `Blk` (`hruns`). After it the part's facts `X'` at `σ'` given its outcome: the live
+area (RDI, the callee's range `[(8, o, o + 24)]`); the runs `ones` at RSI, RDX their count, when
+there is one inside a nonempty live `Blk` (`hruns`). After it the part's facts `X'` at `σ'` given its outcome: the live
 blocks kept, at `out` a `Vec` of `coarsen ones 1` in a fresh block (`Owned`). -/
 theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {A B : Cut2}
@@ -1512,10 +1535,10 @@ theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     (hlim : ∀ q ∈ lim ++ [(8, o, o + 24)], StackLim q = true)
     (hrdi : Sy.reg .rdi = some (.ptr 8 (o : Int)))
     (hruns : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
-      ∃ (ones : List (Nat × Nat)) (b : BitVec 64 × Nat), (reg st1.data .rdx).toNat = ones.length ∧
-        RangesAt st1.data.dmem (reg st1.data .rsi) ones ∧ b ∈ σ.live ∧ Blk σ0 m0 T pool wp cell sc a b ∧
-        0 < b.2 ∧ b.1.toNat ≤ (reg st1.data .rsi).toNat ∧
-        (reg st1.data .rsi).toNat + 16 * ones.length ≤ b.1.toNat + b.2)
+      ∃ ones : List (Nat × Nat), (reg st1.data .rdx).toNat = ones.length ∧
+        RangesAt st1.data.dmem (reg st1.data .rsi) ones ∧ (ones.length ≠ 0 → ∃ b : BitVec 64 × Nat,
+          b ∈ σ.live ∧ Blk σ0 m0 T pool wp cell sc a b ∧ 0 < b.2 ∧ b.1.toNat ≤ (reg st1.data .rsi).toNat ∧
+          (reg st1.data .rsi).toNat + 16 * ones.length ≤ b.1.toNat + b.2))
     (hX : ∀ σ σ' (st2 : MachineState) (ones : List (Nat × Nat)),
       RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
       RangesAt st1.data.dmem (reg st1.data .rsi) ones → CellsKept T sc st.data.dmem st2.data.dmem →
@@ -1548,36 +1571,39 @@ theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       ⟨_, List.mem_singleton_self _, g 24, 3072, he8,
         by dsimp only; rw [toNat_add_ofNat _ _ (by omega), hbo]; omega,
         by dsimp only; rw [toNat_add_ofNat _ _ (by omega), hbo]; omega⟩
-  refine rl_callGS hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex
-    (fun q hq => .inl (hlim q hq))
+  refine rl_callGS hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex (fun q hq => .inl (hlim q hq))
     fun σ hrt hlive hpool _ hx => ?_
-  obtain ⟨ones, b, hlen, hrg, hb, hB, hb0, hb1, hb2⟩ := hruns σ hrt hx
+  obtain ⟨ones, hlen, hrg, hblk⟩ := hruns σ hrt hx
   obtain ⟨hmap, hnw, hown, hgot⟩ := stack_out hpre hS hSr hAp.std hA hk1 hr hrt (n := 24) ho
-  have hbm := hrt.2.1.1.2.2 b hb
-  have hbnw : b.1.toNat + b.2 ≤ 2 ^ 64 := hbm.2.1
-  /- the runs' bytes are bytes of `b`, none of the entry's stack -/
-  have hin : ∀ i < 16 * ones.length, reg st1.data .rsi + BitVec.ofNat 64 i =
-      b.1 + BitVec.ofNat 64 ((reg st1.data .rsi).toNat - b.1.toNat + i) := fun i hi =>
-    BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega)
-  have hbs : ∀ j < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 j) := fun j hj =>
-    rtMemT_not_stack hpre (hB.1 _ (ProverAsm.Commit.X64.inRange_add _ hj)).2
-  have hap : Apart b.1 b.2 (g 24 + BitVec.ofNat 64 o) 24 :=
-    LayoutTables.apart_of_sep (Q := fun y => ¬scratchRet m0 S y) hb0 (by decide) hbs
-      fun i hi h => h (hstk i hi)
   /- the callee's stack is the entry's stack -/
   have hcal : ∀ i < Sr + 8, scratchRet m0 S (rspOf st1.data - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i) :=
     fun i hi => (callee_stack hpre hSr hA.p.1.loc hr (ProverAsm.Commit.X64.inRange_add _ hi)).1
-  have hapc : Apart b.1 b.2 (rspOf st1.data - BitVec.ofNat 64 Sr) (Sr + 8) :=
-    LayoutTables.apart_of_sep (Q := fun y => ¬scratchRet m0 S y) hb0 (by omega) hbs fun i hi h => h (hcal i hi)
   have hapw : Apart (g 24 + BitVec.ofNat 64 o) 24 (rspOf st1.data - BitVec.ofNat 64 Sr) (Sr + 8) :=
     LayoutTables.apart_of_sep (Q := fun y => ¬scratchRet st1.data Sr y) (by decide) (by omega)
       (fun i hi => (hown i hi).2) fun i hi h => h (ProverAsm.Commit.X64.inRange_add _ hi)
-  refine ⟨CoarsenPre rt Sr σ ones, CoarsenPost rt Sr σ ones, fun m h => hco σ ones m h, ?_, fun st2 hq => ?_⟩
-  · show CoarsenPre rt Sr σ ones st1.data
-    unfold CoarsenPre
-    rw [hrdi']
-    refine ⟨hm.df.trans hA.p.1.df, callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hmap, hlen, hrg,
-      ⟨fun r hr' => ?_, List.pairwise_pair.mpr ?_⟩⟩
+  have hreg : Regions σ st1.data Sr ((g 24 + BitVec.ofNat 64 o, 24) ::
+      if ones.length = 0 then [] else [(reg st1.data .rsi, 16 * ones.length)]) := by
+    by_cases h0 : ones.length = 0
+    · simp only [h0, ↓reduceIte]
+      exact ⟨fun r hr' => by
+        rw [List.mem_singleton.mp hr']; exact ⟨⟨hnw, hapw⟩, fun i hi => (hown i hi).1, hgot⟩,
+        List.pairwise_singleton _ _⟩
+    obtain ⟨b, hb, hB, hb0, hb1, hb2⟩ := hblk h0
+    simp only [h0, ↓reduceIte]
+    have hbm := hrt.2.1.1.2.2 b hb
+    have hbnw : b.1.toNat + b.2 ≤ 2 ^ 64 := hbm.2.1
+    /- the runs' bytes are bytes of `b`, none of the entry's stack -/
+    have hin : ∀ i < 16 * ones.length, reg st1.data .rsi + BitVec.ofNat 64 i =
+        b.1 + BitVec.ofNat 64 ((reg st1.data .rsi).toNat - b.1.toNat + i) := fun i hi =>
+      BitVec.eq_of_toNat_eq (by rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega)
+    have hbs : ∀ j < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 j) := fun j hj =>
+      rtMemT_not_stack hpre (hB.1 _ (ProverAsm.Commit.X64.inRange_add _ hj)).2
+    have hap : Apart b.1 b.2 (g 24 + BitVec.ofNat 64 o) 24 :=
+      LayoutTables.apart_of_sep (Q := fun y => ¬scratchRet m0 S y) hb0 (by decide) hbs
+        fun i hi h => h (hstk i hi)
+    have hapc : Apart b.1 b.2 (rspOf st1.data - BitVec.ofNat 64 Sr) (Sr + 8) :=
+      LayoutTables.apart_of_sep (Q := fun y => ¬scratchRet m0 S y) hb0 (by omega) hbs fun i hi h => h (hcal i hi)
+    refine ⟨fun r hr' => ?_, List.pairwise_pair.mpr ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
       rcases hr' with rfl | rfl
       · exact ⟨⟨hnw, hapw⟩, fun i hi => (hown i hi).1, hgot⟩
@@ -1590,8 +1616,12 @@ theorem rl_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
           exact hrt.2.1.2.2.1 b hb l hl i hi ((inRange_iff hbnw).mpr (by omega))
     · dsimp only
       unfold Apart at hap ⊢; omega
-  obtain ⟨σ', q, cap, hdf, hpost, hng, hkl, hvec, hrq, hcap, hown'⟩ := hq
-  rw [← hrdi'] at hap
+  refine ⟨CoarsenPre rt Sr σ ones, CoarsenPost rt Sr σ ones, fun m h => hco σ ones m h, ?_, fun st2 hq => ?_⟩
+  · show CoarsenPre rt Sr σ ones st1.data
+    unfold CoarsenPre
+    rw [hrdi']
+    exact ⟨hm.df.trans hA.p.1.df, callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hmap, hlen, hrg, hreg⟩
+  obtain ⟨σ', q, cap, hdf, hpost, hng, hkl, hvec, hrq, hcap, hown', -⟩ := hq
   refine ⟨σ', InRange (reg st1.data .rdi) 24, fun _ => True, hpost, fun x hx => .inl ?_,
     fun x _ ho' => noGift_own hk0 hrt hng ho', fun b' hb' _ => hkl b' hb', fun _ _ _ _ => trivial,
     fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 ones hrt hx hrg hc hkl ⟨q, cap, hvec, hrq, hcap, hown'⟩⟩
@@ -1616,7 +1646,7 @@ theorem rl_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res resM A B p Sy lim [] [] = true) (hp : 26 ≤ p)
     (hkeys : KeepsBase σs = true) (hres : (exOf res resM).all keyOk = true)
     (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
-    (hlim : ∀ q ∈ lim, StackLim q = true) (hn : 0 < (reg st1.data .rdi).toNat)
+    (hlim : ∀ q ∈ lim, StackLim q = true ∨ q = (24, 0, 1)) (hn : 0 < (reg st1.data .rdi).toNat)
     (hpw : PowTwo (reg st1.data .rsi).toNat)
     (hX : ∀ σ σ' (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
       CellsKept T sc st.data.dmem st2.data.dmem →
@@ -1631,7 +1661,7 @@ theorem rl_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAp.std hm hrsp
   refine rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex
-    (by rw [List.append_nil]; exact fun q hq => .inl (hlim q hq)) fun σ hrt hlive hpool _ hx => ?_
+    (by rw [List.append_nil]; exact hlim) fun σ hrt hlive hpool _ hx => ?_
   refine ⟨_, _, hal σ, ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hn, hpw, hm.df.trans hA.p.1.df⟩,
     fun st2 hq => ?_⟩
   obtain ⟨⟨σ', hpost, hσ⟩, hdf⟩ := hq
@@ -1663,7 +1693,7 @@ theorem rl_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
     {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res resM A B p Sy lim [] [] = true) (hp : 26 ≤ p)
     (hkeys : KeepsBase σs = true) (hres : (exOf res resM).all keyOk = true)
     (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
-    (hlim : ∀ q ∈ lim, StackLim q = true) (hn : 0 < (reg st1.data .rcx).toNat)
+    (hlim : ∀ q ∈ lim, StackLim q = true ∨ q = (24, 0, 1)) (hn : 0 < (reg st1.data .rcx).toNat)
     (hpw : PowTwo (reg st1.data .rdx).toNat)
     (hblk : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
       (reg st1.data .rdi, (reg st1.data .rsi).toNat) ∈ σ.live ∧
@@ -1683,7 +1713,7 @@ theorem rl_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAp.std hm hrsp
   refine rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex
-    (by rw [List.append_nil]; exact fun q hq => .inl (hlim q hq)) fun σ hrt hlive hpool hc1 hx => ?_
+    (by rw [List.append_nil]; exact hlim) fun σ hrt hlive hpool hc1 hx => ?_
   obtain ⟨hlv0, hB, hnl⟩ := hblk σ hrt hx
   refine ⟨_, _, hral σ, ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hlv0, (hrt.2.1.1.2.2 _ hlv0).1,
     (hrt.2.1.1.2.2 _ hlv0).2.1, hn, hpw, hm.df.trans hA.p.1.df⟩, fun st2 hq => ?_⟩

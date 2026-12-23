@@ -24,7 +24,12 @@ up to part e's entry `ve` (7659).
 
 A call whose return differs from its walk's other calls' (`Stop.RetOk`) is a stop of its own: the
 `free`s (`cf0`, `cf1`, `cf2`) and tree 0's `coarsen` (`cc0`). The chunks' loop has a cut for each
-next tree `k` (1 to 3), a literal, so that its read of the next count (`1416 + 8 k`) is a word.
+next tree `k` (1 to 3), a literal, so that its read of the next count (`1416 + 8 k`) is a word. Its
+slot (16 bytes in the chunks' block) is a region of its own only at the cuts that write it (`chB`,
+`chW`): the loop's head `chL` is `RL.Plain`, so its `__rust_realloc` leaves from a `Plain` cut.
+
+The word at 640, the local area's 672 (`BIN.wLoop`'s), is every cut's: the chunks' failed growth
+(`e80`, 8898) writes the error through it.
 
 Ghosts: tree `t`'s `1200 + 10 t + k`: `k = 0` to `4` its descriptor's words, `5` its halved
 count, `7` its groups' block's pointer (`6` unused), `8` its count before halving; 1230 to 1232
@@ -33,8 +38,8 @@ count, `7` its groups' block's pointer (`6` unused), `8` its count before halvin
 coarsened runs' `Vec`s, 1309 R13 from the chunks' loop on, 1310 to 1312 the chunks' `Vec`, 1313
 to 1315 the challenge, 1316 and 1317 tree 0's runs at its `coarsen`; the chunks' loop: 1320 the
 block, 1321 the groups left, 1324 the chunk's start, 1325 the length, 1326 the slot's offset plus
-8, 1327 the capacity, 1328 and 1329 the grown block and capacity, 1330 the slot's region (1322
-and 1323 unused).
+8, 1327 the capacity, 1328 and 1329 the grown block and capacity, 1330 the slot's region, 1331
+R13 at the failed growth (1322 and 1323 unused).
 -/
 
 namespace ProverAsm.Bus.X64.Products
@@ -155,12 +160,19 @@ def chA (k : Nat) : Cut2 := cutL 7500 (alR k) wD
 /-- The block not null (7502): its first slot own region 1, born. -/
 def chB (k : Nat) : Cut2 := cutL 7502 (alR k) wD [(1330, 16)] [(v 1320, own 1, 0)] (born := [own 1])
 
-/-- The chunks' loop (`.LBB384_902`, 7526): RAX and RDI the block, RDX the chunk's start, R8 the
-length, R9 the next slot's offset plus 8 (the slot own region 1, born). -/
-def chL (k : Nat) : Cut2 := withRet (
-  cutL 7526 [(.rax, v 1320), (.rdi, v 1320), (.rbx, v 1321), (.r12, .lit k), (.r13, .lit (k - 1)),
-      (.rdx, v 1324), (.r8, v 1325), (.r9, v 1326), (.r14, v 1327)] wD
-    [(1330, 16)] [(.bin .add .W64 (v 1320) (v 1326), own 1, 8)] (born := [own 1])) 7597
+/-- The chunks' loop's registers: RAX and RDI the block, RDX the chunk's start, R8 the length, R9
+the next slot's offset plus 8, R14 the capacity. -/
+def lR (k : Nat) : List (Reg64 × Sym) :=
+  [(.rax, v 1320), (.rdi, v 1320), (.rbx, v 1321), (.r12, .lit k), (.r13, .lit (k - 1)),
+    (.rdx, v 1324), (.r8, v 1325), (.r9, v 1326), (.r14, v 1327)]
+
+/-- The chunks' loop (`.LBB384_902`, 7526). -/
+def chL (k : Nat) : Cut2 := withRet (cutL 7526 (lR k) wD) 7597
+
+/-- The slot's write (`.LBB384_901`, 7520), the length below the capacity: the slot own region 1,
+born. -/
+def chW (k : Nat) : Cut2 :=
+  cutL 7520 (lR k) wD [(1330, 16)] [(.bin .add .W64 (v 1320) (v 1326), own 1, 8)] (born := [own 1])
 
 /-- The growth's spills: the groups left, the tree, the next tree, the chunk's start, the old
 block. -/
@@ -173,10 +185,13 @@ length, R13 the slot's offset. -/
 def chG (k : Nat) : Cut2 :=
   cutL 7597 [(.rax, v 1328), (.rbx, v 1329), (.r12, v 1325), (.r13, v 1326)] (wGr k)
 
-/-- The grown block not null (`.LBB384_900`, 7509): its next slot own region 1, born. -/
+/-- The grown block not null (`.LBB384_900`, 7509). -/
 def chN (k : Nat) : Cut2 :=
   cutL 7509 [(.rax, v 1328), (.rbx, v 1329), (.r12, v 1325), (.r13, v 1326)] (wGr k)
-    [(1330, 16)] [(.bin .add .W64 (v 1328) (v 1326), own 1, 8)] (born := [own 1])
+
+/-- **The chunks' failed growth** (`.LBB384_1080`, 8898): it writes the error through the word at 640
+(`BIN.wLoop`'s) before `handle_error`'s call. -/
+def e80 : Cut2 := cutL 8898 [(.r13, v 1331)]
 
 /-- The challenge broadcast at 1472 (`1472 + 32 j + 8 l`, and again from 1568). -/
 def wB : List Write :=
@@ -219,14 +234,13 @@ def ve : Cut2 := withRet (cutD 7659 [(.r13, v 1309)] wVe (task := .lit 0)) 8531
 
 /-- Parts c's and d's cuts. -/
 def cdCuts : List Cut2 := [c0, h721, cf0, fr0, pm0, cf1, fr1, pm1, cf2, fr2, pm2, d0] ++
-    ([1, 2, 3].flatMap fun k => [chA k, chB k, chL k, chG k, chN k]) ++ [cc0, co0, co1, co2]
+    ([1, 2, 3].flatMap fun k => [chA k, chB k, chL k, chW k, chG k, chN k]) ++ [e80, cc0, co0, co1, co2]
 
-/-- Their stops: the cuts, part e's entry, the panics' calls of `handle_error` (8896, 8906; `panicSites`),
-and the chunks' failed growth (`.LBB384_1080`, 8898), which writes the error through the pointer at
-640 before its call. -/
+/-- Their stops: the cuts, part e's entry and the panics' calls of `handle_error` (8896, 8906;
+`panicSites`). -/
 def stopsCD : List Nat :=
-  [6253, 6312, 6334, 6335, 7248, 7306, 7628, 6352, 7249, 7267, 7307, 7325, 7429, 7500, 7502, 7526, 7597, 7509, 7629, 7640, 7652, 7659,
-    8896, 8906, 8898]
+  [6253, 6312, 6334, 6335, 7248, 7306, 7628, 6352, 7249, 7267, 7307, 7325, 7429, 7500, 7502, 7526, 7520, 7597, 7509,
+    7629, 7640, 7652, 7659, 8896, 8906, 8898]
 
 end RL.CD
 
