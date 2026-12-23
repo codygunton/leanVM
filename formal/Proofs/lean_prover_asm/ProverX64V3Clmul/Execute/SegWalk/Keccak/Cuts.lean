@@ -210,6 +210,7 @@ def CellsSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array K
 def ReadsSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
   ∀ mo tail b8 cap out x flags cells m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
+    cellsE c.fp (keccakOffsets mo tail b8 cap out x) = .ok cells →
     CellsDone c la hk out cells m →
     Eventually (step1 Host.exe)
       (fun st ↦
