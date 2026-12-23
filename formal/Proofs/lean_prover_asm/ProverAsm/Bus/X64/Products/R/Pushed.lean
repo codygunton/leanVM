@@ -419,6 +419,42 @@ theorem dx2_ln2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     rfl rfl (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2.1⟩) hm hpc okDx2Ln2 stkDx2
     (ProverAsm.Transcript.X64Tier.observed_duplexed h4 _) (by rw [show (duplexed sp).pending = [] from rfl]; decide)
 
+/-- **`ln0 → push0`**: with `c` scalars waiting (`ln0`'s walk `wkLn0 c`) and room for 24 bytes, the
+root of tree 0 stored, its push. -/
+theorem ln0_push0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln0
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) (.send (root a 0) kr) sp bytes h g d)
+      g st)
+    {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln0.envAt k g st.data) (wkLn0 c).2 st'.data)
+    (hpc : st'.pc = Host.addrOf (k + push0.i)) (hcond : fullC.eval (ln0.envAt k g st.data) = false) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push0
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes g d)
+      (gOf (pushσ 146) (ln0.envAt k g st.data)) st' :=
+  have hok := (okLn0 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)).1
+  ln_push (t := 0) hpre hS ln_std cut2_std rfl rfl rfl ln_task rfl (by decide) (by decide) rfl rfl rfl cut3_task
+    (by decide) rfl (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) (by decide) hA hc hm
+    hpc hok.2.1 hok.2.2.2.1 hok.2.2.2.2.2 hcond
+
+/-- **`ln2 → push2`**: with `c` scalars waiting (`ln2`'s walk `wkLn2 c`) and room for 24 bytes, the
+root of tree 2 stored, its push. -/
+theorem ln2_push2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln2
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (.send (root a 2) kr) sp bytes h g d)
+      g st)
+    {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln2.envAt k g st.data) (wkLn2 c).2 st'.data)
+    (hpc : st'.pc = Host.addrOf (k + push2.i)) (hcond : fullC.eval (ln2.envAt k g st.data) = false) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) kr sp bytes g d)
+      (gOf (pushσ 147) (ln2.envAt k g st.data)) st' :=
+  have hok := (okLn2 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)).1
+  ln_push (t := 2) hpre hS ln_std cut2_std rfl rfl rfl ln_task rfl (by decide) (by decide) rfl rfl rfl cut3_task
+    (by decide) rfl (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])) (by decide) hA hc hm
+    hpc hok.2.1 hok.2.2.2.1 hok.2.2.2.2.2 hcond
+
 /-- **`rv2 → push2`**: after `do_reserve_and_handle`, the root of tree 2's push. -/
 theorem rv2_push2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64}
