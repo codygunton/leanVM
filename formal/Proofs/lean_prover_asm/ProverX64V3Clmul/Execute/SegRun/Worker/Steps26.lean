@@ -291,8 +291,6 @@ theorem fresh_copy (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc :
 
 end
 
-end
-
 /-! ## The steps -/
 
 section
@@ -649,5 +647,7 @@ end
 
 #guard_axioms mallocS_step
 #guard_axioms copyS_step
+
+end
 
 end ProverX64V3Clmul.Execute.SegRun.Worker

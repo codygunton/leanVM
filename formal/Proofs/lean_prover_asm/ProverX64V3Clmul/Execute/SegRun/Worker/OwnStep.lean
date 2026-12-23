@@ -264,7 +264,7 @@ def PpO0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 omit [Kraken.Labels] in
 /-- `retain` keeps the mask. -/
-theorem retain_mask {t : RawTable Nat Cell} {m : Nat → Option Cell} (hr : t.Rep foldHash m)
+theorem retain_mask_rep {t : RawTable Nat Cell} {m : Nat → Option Cell} (hr : t.Rep foldHash m)
     (p : Nat → Cell → Bool) : (t.retain p).mask = t.mask :=
   (RawTable.Rep.foldErase p t.fullList t m hr (List.nodup_range.filter _)
     fun _ hi ↦ of_mem_fullList hi).2.2.2
@@ -291,7 +291,7 @@ theorem ppO_of {g : Nat → BitVec 64} {st : MachineState}
     h104, h105⟩ := hB.p
   have h0 := region0 (B := postOwn) rfl hB
   have hr := hrep.retain keepSeed
-  have hmask := retain_mask hrep keepSeed
+  have hmask := retain_mask_rep hrep keepSeed
   obtain ⟨hgr, hit⟩ := growth_items_le hr
   have e192 : c.seedsA = c.fr.base + BitVec.ofNat 64 192 := rfl
   have eo : ∀ o : Nat, c.seedsA + BitVec.ofNat 64 o = c.fr.base + BitVec.ofNat 64 (192 + o) :=
@@ -432,7 +432,7 @@ theorem own_call (he : c.Entry) (hS : ownFrame ≤ c.S)
     (hid 63 (by simp)).trans hs.growth, (hid 64 (by simp)).trans hs.items,
     by rw [hid 61 (by simp)]; exact hs.blk⟩
   -- the table's body and mask
-  have hmask := retain_mask hrep keepSeed
+  have hmask := retain_mask_rep hrep keepSeed
   have hbm : t0.mask < 2 ^ 63 ∧ BodyAt st2.data.dmem (g 61) (t0.retain keepSeed)
       (t0.retain keepSeed).ctrl := by
     rcases hs.blk with ⟨hm0, hi0, hctrl, rfl⟩ | ⟨-, hsb⟩

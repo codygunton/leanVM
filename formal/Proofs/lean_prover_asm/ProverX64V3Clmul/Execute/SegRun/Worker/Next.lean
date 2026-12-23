@@ -22,7 +22,7 @@ public section
 
 variable {T : Type}
 
-theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none)
+theorem gOf_lookup_none [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none)
     (env : Env) : gOf σ env j = env.vars j := by
   simp only [gOf, sv, h, Option.getD_none]; rfl
 
@@ -146,7 +146,7 @@ theorem outW_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {s
     have hlt : cc + 1 < c.hi := (cond_next h26 h3 hhi hc.1).mpr rfl
     have hb' := after hm
     have v : ∀ j, j ≠ 26 → j ≠ 25 → j ≠ 30 → j ≠ 31 → gOf σLoop E j = g j := fun j a b c d ↦ by
-      rw [gOf_none (by simp [σLoop, a, b, c, d])]; rfl
+      rw [gOf_lookup_none (by simp [σLoop, a, b, c, d])]; rfl
     have b10 : E.base 10 = g 25 := Env.base_eq (show (outW.regions g)[10]? = _ from
       segRs_get10 (B := outW) rfl g)
     have bnd : ∀ j, j < c.bs.length → WordAt st.data.dmem

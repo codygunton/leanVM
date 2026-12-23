@@ -297,7 +297,7 @@ theorem Rt.write1 (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {cb sb : 
     obtain ⟨t, ht, hte⟩ := inRange_addr hr
     exact Fr.heapish_not_clean (hm.rt.heapish (List.mem_append_left _ hq) i hi)
       he.ok.frame_clean ht hte
-  refine h.keepW hid (fun σ' bl hm ↦ hm.leaf_blk he hlo hhi hk h0 hbm (hs.mono fun a ha ↦ by
+  refine h.keepW hid (fun σ' bl hm ↦ hm.leaf_inBlk he hlo hhi hk h0 hbm (hs.mono fun a ha ↦ by
       rcases ha with ha | ha
       · exact .inl ha
       · exact .inr (by rw [ha]; exact hin))) (fun q hq i hi ↦ hs _ fun ha ↦ ?_) (fun hb ↦ ?_) hdf
