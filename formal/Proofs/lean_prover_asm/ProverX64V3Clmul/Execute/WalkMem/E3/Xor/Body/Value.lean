@@ -91,7 +91,7 @@ theorem On.val_match {s : LS} {m : MachineData} (h : On c s L m) (ret : BitVec 6
 headers perhaps changed), `ac` below its `used`, a step, RBX, R14, R15 and the frame above `R`
 kept. -/
 theorem cover_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) {s : LS} {m : MachineData} (h : On c s L m) {a : Nat}
+    {s : LS} {m : MachineData} (h : On c s L m) {a : Nat}
     (ha : a < 2 ^ 32) (h128 : WordAt m.dmem (c.slot 128) 8 a) {R : MachineState → Prop}
     (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5549) →
@@ -138,7 +138,7 @@ theorem cover_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       show st2.data.regs.get64 .rsi = _
       rw [hm2.regs .rsi _ hrsiG]
       exact slot_load (o := 128) h128'
-    refine honv.growCall hg hbaby hpc2 rfl (hm2.df.trans hon1.df) (rsp_call hm2 hrspG)
+    refine honv.growCall hg hpc2 rfl (hm2.df.trans hon1.df) (rsp_call hm2 hrspG)
       (reg_ma hm2 hrdiG) hrsi ha hge hstop
       fun st3 hpc3 σ' hm' tb' hon3 hst3 hcs3 hfr3 ↦ ?_
     have hwf3 : (c.env st3.data [] [] 0).WFRo := hon3.env_wf (by simp) (by simp) (by simp)
@@ -176,8 +176,8 @@ theorem cover_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
 /-! ## The value -/
 
 /-- **The value**: `ValueOk`, from `Mem::grow`'s specification. -/
-theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
-    (hbaby : BabyBlocksPos) : ValueOk K rt S := by
+theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S) :
+    ValueOk K rt S := by
   intro k hpl c s0 L isXor a b cc m0 x1 s m hK hrt hS h0 hV
   subst hrt hS
   set va := (readA x1 (s0.r.fp + a)).1 with hva
@@ -247,7 +247,7 @@ theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
     obtain ⟨d1, pc1⟩ := st1
     dsimp only at hpc1
     subst hpc1
-    refine cover_step hpl hg hbaby hon1 hc32 (kept (by decide) (by decide) (by decide) hV.c128)
+    refine cover_step hpl hg hon1 hc32 (kept (by decide) (by decide) (by decide) hV.c128)
       hstop fun st2 hpc2 σ' hm' tb' hon2 hstep2 hlt hregs hfr ↦ .done _ (.inl ⟨hpc2,
         { s with σ := σ', mem := s.mem.ensure (s0.r.fp + cc), hm := hm', tb := tb' }, ?_⟩)
     have carry : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n → WordAt d1.dmem (c.slot o) n v →
