@@ -28,17 +28,18 @@ variable {s : SegMem GPow} {a : Nat}
 
 /-- **A read in `K`**: `inK` of `read`'s word, `read`'s machine. -/
 theorem readK_ok {v : K} (h : inK (s.read a).1 = .ok v) : readK s a = .ok (v, (s.read a).2.2) := by
-  simp only [readK, h, ProverAsm.Model.Execute.Except.ok_bind']
+  rw [readK, kRes_eq, h]
+  rfl
 
 /-- **A read's fault**: `inK`'s. -/
 theorem readK_err {e : Fault} (h : inK (s.read a).1 = .error e) : readK s a = .error e := by
-  simp only [readK, h]
+  rw [readK, kRes_eq, h]
   rfl
 
 /-- A read's machine is `read`'s. -/
 theorem readK_snd {v : K} {s' : SegMem GPow} (h : readK s a = .ok (v, s')) :
     s' = (s.read a).2.2 := by
-  unfold readK at h
+  rw [readK, kRes_eq] at h
   rcases hk : inK (s.read a).1 with e | w
   · simp [hk] at h
   · simp only [hk, ProverAsm.Model.Execute.Except.ok_bind', Except.ok.injEq, Prod.mk.injEq] at h
