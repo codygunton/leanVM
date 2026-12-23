@@ -138,6 +138,35 @@ public section
 
 open Bump
 
+/-! ## The leaves' write ranges, the count spilled to the frame's `o` -/
+
+theorem limOk_cellAt {o : Nat} (ho : o + 8 ≤ 1160) : limOk (limCellAt o) = true := by
+  simp [limOk, limCellAt, ho]
+
+theorem limOk_overAt {o : Nat} (ho : o + 8 ≤ 1160) : limOk (limOverAt o) = true := by
+  simp [limOk, limOverAt, ho]
+
+theorem limOk_overAt0 {o : Nat} (ho : o + 8 ≤ 1160) :
+    limOk ((0, 0, 8) :: limOverAt o) = true := by
+  simp [limOk, limOverAt, ho]
+
+/-- The overlay cell's leaf writes the frame or the cell's count. -/
+theorem limOverAt_cls {o : Nat} (ho : o + 8 ≤ 1160) :
+    ∀ q ∈ limOverAt o, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28) := by
+  intro q hq
+  simp only [limOverAt, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · exact .inl ⟨rfl, by dsimp only; omega⟩
+  · exact .inr rfl
+
+/-- With a call's return slot. -/
+theorem limOverAt_cls0 {o : Nat} (ho : o + 8 ≤ 1160) :
+    ∀ q ∈ (0, 0, 8) :: limOverAt o, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28) := by
+  intro q hq
+  rcases List.mem_cons.1 hq with rfl | hq
+  · exact .inl ⟨rfl, by decide⟩
+  · exact limOverAt_cls ho q hq
+
 variable {T : Type}
 
 theorem s1_own (s : SegMem GPow) (c : Nat) : (s1 s c).own c = s.own c := rfl
