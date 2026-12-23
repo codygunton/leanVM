@@ -393,7 +393,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
         (by simp [inLim]; omega) (keep2 hle hn (by omega) (keep1 hle hn hw))
     have hv : ∀ l (hl : l < 25), ((Sym.load 0 (480 + 8 * l) 8).eval env2).toNat = lanes[l].toNat :=
       fun l hl ↦ by
-        have hw := hres.2 l hl
+        have hw := hres.2.1 l hl
         rw [hrdi, slot_off, show 464 + (8 + 8 * l) = 472 + 8 * l by omega] at hw
         show (env2.load 0 (480 + 8 * l) 8).toNat = _
         rw [show 480 + 8 * l = 472 + 8 * l + 8 by omega,
