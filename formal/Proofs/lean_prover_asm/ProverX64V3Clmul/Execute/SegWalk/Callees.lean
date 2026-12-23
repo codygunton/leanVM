@@ -269,11 +269,6 @@ def OverSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
           h'.x.over.key i = u32Arg m .rsi ∧ reg m' .rax = bucketAt h'.x.overCtrl i + 8#64 ∧
           CellAt m'.dmem (reg m' .rax) r.1) m m')
 
-/-- The 24 bytes at `a` hold the word `v`'s lanes. -/
-def WordE (d : DataMem) (a : BitVec 64) (v : E) : Prop :=
-  WordAt d a 8 v.c0.lane.toNat ∧ WordAt d (a + 8#64) 8 v.c1.lane.toNat ∧
-    WordAt d (a + 16#64) 8 v.c2.lane.toNat
-
 /-- **`Segment::spread(self, c, &v)`** (RDI, ESI, RDX, `segments.rs:606`): the model's `spread`;
 the word's 24 bytes apart from what the call writes. -/
 def SpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
