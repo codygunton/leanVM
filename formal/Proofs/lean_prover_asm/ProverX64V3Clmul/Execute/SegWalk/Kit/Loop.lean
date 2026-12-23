@@ -187,6 +187,7 @@ def loopKit : LoopKit where
   opAt_frame _ _ _ _ h hag := opFields_frame h hag
   hintAt_frameAddress _ _ _ h := h
   opAt_arith _ _ _ _ _ _ h hop := by rcases hop with rfl | rfl <;> exact h
+  opAt_set _ _ _ _ h := h
 
 end
 
