@@ -64,6 +64,40 @@ theorem runHint_fieldLimbs (m : Mem T) (r : Run) (value base len sid : Nat) :
     · simp only [h1, h2, ↓reduceIte]; rfl
   · simp only [h1, ↓reduceIte]; rfl
 
+/-! ### `Mem.put` of one cell, in the order the inlined code takes it -/
+
+omit [GPowTable T] in
+/-- **`Mem.put` past `used`**: `Mem::grow` first, then the put of the grown `Mem`. -/
+theorem put_grow (x : Mem T) {a : Nat} (v : E) (h : x.used ≤ a) : x.put a v = (x.grow a).put a v := by
+  have e : x.ensure a = (x.grow a).ensure a := by
+    simp [Mem.ensure, Mem.grow, Mem.reserve, h]
+  unfold Mem.put Mem.store
+  rw [e]
+
+omit [GPowTable T] in
+/-- **`Mem.put` of a cell written with another word**: a conflict. -/
+theorem put_conflict (x : Mem T) {a : Nat} {v : E} (h : a < x.used)
+    (hc : (x.cells a).state = .written ∧ (x.cells a).word ≠ v) : ∃ f, x.put a v = .error f := by
+  have e : x.ensure a = x := by simp [Mem.ensure, Nat.not_le.mpr h]
+  refine ⟨.conflict a (x.word a) v, ?_⟩
+  simp only [Mem.put, Mem.store, e, hc, ne_eq, not_false_eq_true, and_self, ↓reduceIte]
+  rfl
+
+omit [GPowTable T] in
+/-- **`Mem.put` of a cell not written with another word**: the cell stored, written, then
+`Mem::spread` if it was linked. -/
+theorem put_store (x : Mem T) {a : Nat} {v : E} (h : a < x.used)
+    (hc : ¬ ((x.cells a).state = .written ∧ (x.cells a).word ≠ v)) :
+    x.put a v = if (x.cells a).state = .linked then
+        (x.setCell a { x.cells a with word := v, state := .written }).spread a v
+      else .ok (x.setCell a { x.cells a with word := v, state := .written }) := by
+  have e : x.ensure a = x := by simp [Mem.ensure, Nat.not_le.mpr h]
+  simp only [Mem.put, Mem.store, e, hc, ↓reduceIte]
+  by_cases hl : (x.cells a).state = .linked
+  · simp only [hl, beq_self_eq_true, ↓reduceIte]; rfl
+  · have : ((x.cells a).state == .linked) = false := by simpa using hl
+    simp only [this, hl, ↓reduceIte]; rfl
+
 /-! ### `Except`'s steps, for unfolding `runHint`'s `do` blocks -/
 
 section

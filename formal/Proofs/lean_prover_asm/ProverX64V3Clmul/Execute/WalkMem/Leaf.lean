@@ -40,6 +40,23 @@ def frameFree (hl : Bool) (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Boo
 /-- The spill ranges lie in the frame. -/
 theorem spillRanges_le : ∀ r ∈ spillRanges, r.1 + r.2 ≤ frameBytes := by decide
 
+/-- The fixed locals' ranges `(offset, bytes)` in region `0` (`slotBytes`; `localRanges` without
+the iteration's, which an op handler may reuse: the loop's head writes them again). -/
+def slotRanges : List (Nat × Nat) :=
+  slotOffs.map (fun w ↦ (w.1 + 8, w.2)) ++
+    [(1488, 4), (1364, 4), (1800, 8), (2120, 8), (2112, 8), (2640, 56)]
+
+/-- The fixed locals' ranges lie in the frame. -/
+theorem slotRanges_le : ∀ r ∈ slotRanges, r.1 + r.2 ≤ frameBytes := by decide
+
+/-- **`frameFree` for an op handler's leaf**, which may write the iteration's locals: each range
+of `lim` in region `0` misses `spillRanges` and the fixed locals (`slotRanges`) only. -/
+def slotFree (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  !ro.contains 0 && lim.all fun q ↦
+    (q.1 == 0 && decide (q.2.2 ≤ frameBytes) &&
+      (spillRanges ++ slotRanges).all fun r ↦ decide (q.2.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.2.1)) ||
+    (q.1 == 2 && decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760))
+
 section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m m' : MachineData}
 
@@ -107,6 +124,17 @@ theorem name_range (hnw : NoWrap c.ma memBytes) {p : BitVec 64} (h1 : c.ma.toNat
   show InRange (c.ma + 744#64) 16 p
   rw [inRange_iff (by rw [hta]; omega), hta]
   omega
+
+omit [Host] in
+/-- A byte of a fixed local is region `0`'s, in a range of `slotRanges`. -/
+theorem slot_ranges (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64} (hp : slotBytes c p) :
+    ∃ r ∈ slotRanges, (c.R - 8#64).toNat + r.1 ≤ p.toNat ∧
+      p.toNat < (c.R - 8#64).toNat + r.1 + r.2 := by
+  have hle : ∀ w ∈ slotOffs, w.1 + 8 + w.2 ≤ frameBytes ∧ 0 < w.2 := by decide
+  rcases hp with ⟨w, hw, h⟩ | h | h | h | h | h | h
+  · exact ⟨(w.1 + 8, w.2), List.mem_append_left _ (List.mem_map_of_mem hw),
+      slot_range hnw (hle w hw).1 (hle w hw).2 h⟩
+  all_goals exact ⟨(_, _), by simp [slotRanges], slot_range hnw (by decide) (by decide) h⟩
 
 /-- The bytes a walk's leaf wrote, by its ranges `lim` of the environment's regions
 (`Match.sameOutside_within`'s). -/
@@ -180,6 +208,64 @@ theorem On.spills_ok (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : 
   · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inl h1); exact hspill p hp r (.inl hr) hr'
   · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inl h1)); exact hspill p hp r (.inl hr) hr'
   · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inr h1)); exact hspill p hp r (.inl hr) hr'
+
+/-- **An op handler's spills are safe** (`slotFree`): a byte of a range of `lim` is a frame byte
+or the hint name's, none `Held` reads, none of the fixed locals. -/
+theorem On.spills_okS (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    {lim : List (Nat × Nat × Nat)} (hok : slotFree ro lim = true) :
+    ∀ p, limW (c.env m ex ro ret) lim p →
+      (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧ ¬ HeldReads c s p ∧
+        ¬ slotBytes c p := by
+  have hnw := h.frame_noWrap
+  have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hb2 : (c.env m ex ro ret).regions[2]? = some (c.ma, memBytes) := rfl
+  simp only [slotFree, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_any_beq,
+    List.any_eq_false, beq_iff_eq, List.all_eq_true, List.mem_append, Bool.or_eq_true,
+    decide_eq_true_eq] at hok
+  obtain ⟨-, hall⟩ := hok
+  have hap : Apart (c.R - 8#64) frameBytes c.ma memBytes :=
+    h.fixed_apart (i := 0) (j := 2) (a := c.frameReg) (b := (c.ma, memBytes)) (by decide) rfl rfl
+  have hnwM : NoWrap c.ma memBytes := h.fixed_noWrap (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs])
+  -- A written byte is in the frame, off the spills' and fixed locals' ranges, or the hint name's.
+  have hspill : ∀ p, limW (c.env m ex ro ret) lim p →
+      (InRange (c.R - 8#64) frameBytes p ∨ InRange c.hintName.1 c.hintName.2 p) ∧
+      ∀ r : Nat × Nat, (r ∈ spillRanges ∨ r ∈ slotRanges) →
+        ¬ ((c.R - 8#64).toNat + r.1 ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + r.1 + r.2) := by
+    rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
+    rcases hall q hq with ⟨⟨hq0, hqF⟩, hmiss⟩ | ⟨⟨hq2, hlo⟩, hhi⟩
+    · rw [hq0, hb0, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      unfold NoWrap at hnw
+      refine ⟨.inl (by rw [inRange_iff hnw]; omega), fun r hr ⟨h3, h4⟩ ↦ ?_⟩
+      have := hmiss r hr
+      omega
+    · rw [hq2, hb2, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have hpM : InRange c.ma memBytes p := by
+        have hnwM' := hnwM
+        unfold NoWrap at hnwM'
+        rw [inRange_iff hnwM']
+        have : memBytes = 768 := rfl
+        omega
+      have hnf : ¬ InRange (c.R - 8#64) frameBytes p :=
+        fun hf ↦ not_inRange_of_apart hap.symm hnwM hnw hpM hf
+      refine ⟨.inr (name_range hnwM (by omega) (by omega)), fun r hr hr' ↦ hnf ?_⟩
+      have hle : r.1 + r.2 ≤ frameBytes := by
+        rcases hr with hr | hr
+        · exact spillRanges_le r hr
+        · exact slotRanges_le r hr
+      have hnw' := hnw
+      unfold NoWrap at hnw'
+      rw [inRange_iff hnw']
+      omega
+  intro p hp
+  obtain ⟨hW, hmiss⟩ := hspill p hp
+  have hW' : InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p := hW.imp id (fun h ↦ .inl h)
+  refine ⟨hW', h.not_heldReads hW' (fun h1 ↦ ?_) (fun h1 ↦ ?_) (fun h1 ↦ ?_), fun h1 ↦ ?_⟩
+  · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inl h1); exact hmiss r (.inl hr) hr'
+  · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inl h1)); exact hmiss r (.inl hr) hr'
+  · obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inr h1)); exact hmiss r (.inl hr) hr'
+  · obtain ⟨r, hr, hr'⟩ := slot_ranges hnw h1; exact hmiss r (.inr hr) hr'
 
 /-- **A walk's leaf that wrote only the handler's spills**: from the loop's state `s` at `m` (the
 walk's environment `c.env m ex ro ret`), a machine `m'` the leaf's state `S` describes, with RSP

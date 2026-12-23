@@ -107,11 +107,11 @@ theorem disp_S2 : wDisp.S2.mem = [⟨0, 56, 8, .bin .shr .W64 (.load 8 8 8) (.li
     wDisp.S2.reg .rbp = some dPc2 ∧ wDisp.S2.reg .r10 = some (.ptr 4 0) ∧
     wDisp.S2.reg .rsp = some (.ptr 0 8) ∧ wDisp.S2.reg .r15 = some (.reg .r15) ∧
     writesWithin wDisp.S2 dispLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The frame's writes miss what the loop keeps there, the step count too. -/
 theorem disp_free : frameFree true [5, 7, 8, 9] [(0, 56, 64), (0, 824, 832)] = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
