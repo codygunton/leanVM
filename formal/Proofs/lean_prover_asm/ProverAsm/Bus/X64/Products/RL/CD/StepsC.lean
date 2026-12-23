@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Bus.X64.Products.RL.CD.Step
 public import ProverAsm.Bus.X64.Products.RL.CD.WalksC
 
 /-!
@@ -29,7 +28,8 @@ def XC (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g :
 theorem xc_carry {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs} {σ : RtState} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (hg : ∀ j, keepB j = true → g' j = g j) (hk : Kept d.dmem d'.dmem)
     (h : XC σ0 m0 a σ g d) : XC σ0 m0 a σ g' d' :=
-  SplitEqLive.carry h (fun j h1 h2 => hg j (by simp only [keepB]; omega)) hk
+  SplitEqLive.carry h (fun j h1 h2 => hg j (by
+    simp only [keepB, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -42,10 +42,7 @@ theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) h721
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g' st') st :=
-  cd_walk hp hpre hS c0_plain h721_plain hA wc0 (gs := gs721) (by decide) (by decide)
-    (fun lf hlf => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-      rcases hlf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> first | exact ⟨rfl, wc0_0⟩ | exact ⟨rfl, wc0_1⟩ | exact ⟨rfl, wc0_2⟩ | exact ⟨rfl, wc0_3⟩ | exact ⟨rfl, wc0_4⟩ | exact ⟨rfl, wc0_5⟩ | exact ⟨rfl, wc0_6⟩ | exact ⟨rfl, wc0_7⟩)
+  cd_walk hp hpre hS c0_plain h721_plain hA wc0 (gs := gs721) (by decide) (by decide) (wc0 ▸ okC0)
     (fun _ _ _ hg hk hx => xc_carry hg hk hx)
 
 end

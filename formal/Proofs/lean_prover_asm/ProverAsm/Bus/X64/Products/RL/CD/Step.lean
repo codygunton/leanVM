@@ -137,6 +137,20 @@ theorem cd_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (fresh2_none (le_of_eq hBp.length)) (hBp.alias _ _)
     (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq (List.not_mem_nil)) hQ
 
+/-- Every leaf of a walk at `B`, its edge checked under the ghosts `gs` sets (`srcσ`), on the
+ranges `lims`. -/
+def edgesTo (A B : Cut2) (gs : List (Nat × Src)) : Option (List Leaf) → Bool
+  | some lv => lv.all fun lf => decide (lf.stop = .at B.i) && edgeOk2 (srcσ lf.S gs) A B 26 lf.S CD.lims
+  | none => false
+
+omit [Host] in
+theorem edgesTo_leaf {A B : Cut2} {gs : List (Nat × Src)} {lv : List Leaf}
+    (h : edgesTo A B gs (some lv) = true) {lf : Leaf} (hlf : lf ∈ lv) :
+    lf.stop = .at B.i ∧ edgeOk2 (srcσ lf.S gs) A B 26 lf.S CD.lims = true := by
+  have := List.all_eq_true.mp h lf hlf
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at this
+  exact this
+
 /-- The ghosts the facts of parts c and d read and no edge of theirs sets: `PR`'s (`D`, `IN_TASK`'s
 address and byte, the `Leaves`', the trees' states) and the `SplitEq`'s (`loBits`, 1000 to 1012). -/
 def keepB (j : Nat) : Bool :=
@@ -150,11 +164,11 @@ theorem srcσ_lookup {S : SState} {gs : List (Nat × Src)} {j : Nat} (h : gs.loo
   | nil => rfl
   | cons q gs ih =>
     obtain ⟨u, s⟩ := q
-    unfold srcσ at ih ⊢
-    simp only [List.map_cons, List.lookup_cons] at h ⊢
-    split at h
-    · cases h
-    · rename_i hne; simp only [hne]; exact ih h
+    by_cases hju : j = u
+    · subst hju; simp [List.lookup] at h
+    · have e : (j == u) = false := beq_false_of_ne hju
+      simp only [srcσ, List.map_cons, List.lookup, e] at h ⊢
+      exact ih h
 
 omit [Host] in
 theorem lookup_of_all {gs : List (Nat × Src)} (hgs : gs.all (fun q => !keepB q.1) = true) {j : Nat}
@@ -202,14 +216,14 @@ theorem cd_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv) {gs : List (Nat × Src)}
     (hgk : gs.all (fun q => keyOk q.1) = true) (hgs : gs.all (fun q => !keepB q.1) = true)
-    (hall : ∀ lf ∈ lv, lf.stop = .at B.i ∧ edgeOk2 (srcσ lf.S gs) A B 26 lf.S CD.lims = true)
+    (hall : edgesTo A B gs (some lv) = true)
     (hX : ∀ σ (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, keepB j = true → g' j = g j) →
       Kept st.data.dmem d'.dmem → X σ g st.data → X' σ g' d') :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d) g' st') st := by
-  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => by rw [(hall lf hlf).1]; trivial)
+  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => by rw [(edgesTo_leaf hall hlf).1]; trivial)
     (allOf_of_forall fun lf hlf st' ⟨hm, _, hpc⟩ => ?_)
-  obtain ⟨hst, hok⟩ := hall lf hlf
+  obtain ⟨hst, hok⟩ := edgesTo_leaf hall hlf
   rw [hst] at hpc
   let env := A.envAt k g st.data
   have hb := hA.p.1
@@ -222,7 +236,8 @@ theorem cd_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
   have hR : ∀ x, InLim env CD.lims x → scratchRet m0 S x :=
     fun x hx => hAp.lims_stack hpre hS hA.fixed hb hx
   have hb' : Base m0 (gOf (srcσ lf.S gs) env) st'.data := hb.next hgg (hm.df.trans hb.df)
-  have hPR := PR.stack hpre hA.p.2 hb' (fun j hj => hkeep j (by simp only [keepB]; omega)) hk hso
+  have hPR := PR.stack hpre hA.p.2 hb' (fun j hj => hkeep j (by
+    simp only [keepB, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk hso
     (fun x hx => hR x hx) (fun σ _ hx => hX σ _ _ hkeep hk hx)
   exact Eventually.done _ ⟨_, cd_next hpre hS hAp hBp hA hm hpc hok hkeys
     (srcσ_lookup (lookup_of_all hgs rfl)) hPR⟩

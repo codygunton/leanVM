@@ -79,7 +79,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
     ¬scratchRet m0 S (sc.tbs 0 + dtpoff) := by
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + dtpoff, 1)
-    (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+    (by simp)
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1

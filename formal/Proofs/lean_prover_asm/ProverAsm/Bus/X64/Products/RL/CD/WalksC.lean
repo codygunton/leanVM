@@ -1,12 +1,12 @@
 module
 
-public import ProverAsm.Bus.X64.Products.RL.CD.Cuts
+public import ProverAsm.Bus.X64.Products.RL.CD.Step
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
-public meta import ProverAsm.Bus.X64.Products.RL.CD.Cuts
+public meta import ProverAsm.Bus.X64.Products.RL.CD.Step
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 
 /-!
@@ -34,21 +34,7 @@ end
 
 public section
 
-theorem wc0_0 : edgeOk2 (srcσ wc0.S0 gs721) c0 h721 26 wc0.S0 lims = true := by heavy_decide
-
-theorem wc0_1 : edgeOk2 (srcσ wc0.S1 gs721) c0 h721 26 wc0.S1 lims = true := by heavy_decide
-
-theorem wc0_2 : edgeOk2 (srcσ wc0.S2 gs721) c0 h721 26 wc0.S2 lims = true := by heavy_decide
-
-theorem wc0_3 : edgeOk2 (srcσ wc0.S3 gs721) c0 h721 26 wc0.S3 lims = true := by heavy_decide
-
-theorem wc0_4 : edgeOk2 (srcσ wc0.S4 gs721) c0 h721 26 wc0.S4 lims = true := by heavy_decide
-
-theorem wc0_5 : edgeOk2 (srcσ wc0.S5 gs721) c0 h721 26 wc0.S5 lims = true := by heavy_decide
-
-theorem wc0_6 : edgeOk2 (srcσ wc0.S6 gs721) c0 h721 26 wc0.S6 lims = true := by heavy_decide
-
-theorem wc0_7 : edgeOk2 (srcσ wc0.S7 gs721) c0 h721 26 wc0.S7 lims = true := by heavy_decide
+theorem okC0 : edgesTo c0 h721 gs721 (run code jumpTargets stopsCD c0.i c0.S) = true := by heavy_decide
 
 end
 
