@@ -15,9 +15,9 @@ it (`Seg`), the callee's own result.
 - `Seg.own_out`, `Seg.blocks_out`, `Seg.table_out`, `Seg.cells_out`: what the runtime, the
   tables' blocks, `TABLE` and the own cells hold at a cut is the callees' outer memory or unmapped
   at the entry;
-- `post_chg`: a byte a callee on the segment changed;
+- `post_chgW`, `post_chg`: a byte a callee on the segment changed;
 - `Rc`: the callees' outer memory and unmapped bytes, off a cut's regions;
-- `callSeg`.
+- `callSegW`, `callSeg`: with or without the callee's own writes in the frame (a result).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
@@ -92,43 +92,52 @@ theorem Seg.cells_out (hS : r.Seg σc hc sc tbc d) {p : BitVec 64}
 
 /-- **A byte a callee on the segment changed**, called at `d1` from a cut's machine on its
 segment (RSP `R - 8`): the segment's, the callees' outer memory or unmapped at the entry. -/
+theorem post_chgW (hS : r.Seg σc hc sc tbc d) {d1 d2 : MachineData}
+    (hk1 : Kept d.dmem d1.dmem) (hr1 : rspOf d1 = r.c.R - 8#64) {sc' : SegMem GPow}
+    {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData → Prop}
+    (hp : SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc'
+      W' ret d1 d2) {a : BitVec 64} (hne : d2.dmem.get? a ≠ d1.dmem.get? a) :
+    W' a ∨ InRange r.c.sa 272 a ∨ r.O a ∨ Unm r.m a := by
+  obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
+  have hunm : (d1.dmem.get? a).isNone → Unm r.m a := fun h ↦
+    isNone_of_kept hS.step.frame.1 (isNone_of_kept hk1 h)
+  have hc : σc.own a ∨ scratch d1 r.c.S a ∨
+      (SegW r.c.sa hc sc.seg r.c.pg r.c.n a ∨ W' a ∨ TableMem tb' a) ∨
+      (d1.dmem.get? a).isNone := by
+    by_contra hn
+    exact hne (hrt.2.2.2.1 a hn)
+  rcases hc with h | h | ((h | h | h) | h | h) | h
+  · exact .inr (.inr (hS.own_out h))
+  · refine .inr (.inr (.inl (.inl (.inr (.inl ?_)))))
+    unfold scratch at h
+    rw [hr1] at h
+    exact h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (hS.blocks_out h))
+  · exact .inr (.inr (.inl (hS.cells_out h)))
+  · exact .inl h
+  · rcases h with h | ⟨x, hx, b, hb, hin⟩
+    · exact .inr (.inr (.inl (.inl (.inr (.inr (.inr (.inr (.inl h))))))))
+    · cases htb : tbc with
+      | some y =>
+        have e : tb' = tbc := hts (by rw [htb]; rfl)
+        exact .inr (.inr (hS.table_out (.inr ⟨x, by rw [← e]; exact hx, b, hb, hin⟩)))
+      | none =>
+        have hbn : b ∈ tableNew tbc tb' := by rw [htb, hx]; exact hb
+        rcases (handed_byte (hth b hbn) hin).1 with h | h | h
+        · exact .inr (.inr (hS.own_out h))
+        · exact .inr (.inr (.inr (hunm h)))
+        · exact .inr (.inr (hS.blocks_out h))
+  · exact .inr (.inr (.inr (hunm h)))
+
+/-- **A byte a callee on the segment changed**, the callee writing nothing of its own. -/
 theorem post_chg (hS : r.Seg σc hc sc tbc d) {d1 d2 : MachineData}
     (hk1 : Kept d.dmem d1.dmem) (hr1 : rspOf d1 = r.c.R - 8#64) {sc' : SegMem GPow}
     {ret : SegHdrs → MachineData → Prop}
     (hp : SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc'
       (fun _ ↦ False) ret d1 d2) {a : BitVec 64} (hne : d2.dmem.get? a ≠ d1.dmem.get? a) :
-    InRange r.c.sa 272 a ∨ r.O a ∨ Unm r.m a := by
-  obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
-  have hunm : (d1.dmem.get? a).isNone → Unm r.m a := fun h ↦
-    isNone_of_kept hS.step.frame.1 (isNone_of_kept hk1 h)
-  have hc : σc.own a ∨ scratch d1 r.c.S a ∨
-      (SegW r.c.sa hc sc.seg r.c.pg r.c.n a ∨ False ∨ TableMem tb' a) ∨
-      (d1.dmem.get? a).isNone := by
-    by_contra hn
-    exact hne (hrt.2.2.2.1 a hn)
-  rcases hc with h | h | ((h | h | h) | h | h) | h
-  · exact .inr (hS.own_out h)
-  · refine .inr (.inl (.inl (.inr (.inl ?_))))
-    unfold scratch at h
-    rw [hr1] at h
-    exact h
-  · exact .inl h
-  · exact .inr (hS.blocks_out h)
-  · exact .inr (.inl (hS.cells_out h))
-  · exact h.elim
-  · rcases h with h | ⟨x, hx, b, hb, hin⟩
-    · exact .inr (.inl (.inl (.inr (.inr (.inr (.inr (.inl h)))))))
-    · cases htb : tbc with
-      | some y =>
-        have e : tb' = tbc := hts (by rw [htb]; rfl)
-        exact .inr (hS.table_out (.inr ⟨x, by rw [← e]; exact hx, b, hb, hin⟩))
-      | none =>
-        have hbn : b ∈ tableNew tbc tb' := by rw [htb, hx]; exact hb
-        rcases (handed_byte (hth b hbn) hin).1 with h | h | h
-        · exact .inr (hS.own_out h)
-        · exact .inr (.inr (hunm h))
-        · exact .inr (hS.blocks_out h)
-  · exact .inr (.inr (hunm h))
+    InRange r.c.sa 272 a ∨ r.O a ∨ Unm r.m a :=
+  (post_chgW hS hk1 hr1 hp hne).resolve_left id
 
 /-- The bytes of a cut's regions below `3` (the frame, the segment, `malloc`'s GOT slot) are data
 memory at the entry and not the callees' outer memory. -/
@@ -171,7 +180,7 @@ the walk's writes before the call (`lim`: the return slot, the segment, the fram
 area, regions from `3` on that a call on the segment writes) leave it on its segment as `sc1`; the
 callee's `SegCallPost` to `sc'`, its result `ret`; at `B` with the facts `Q'`, the new regions
 `Fresh2` and `B`'s aliases from the callee's return, or a stop entry. -/
-theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+theorem callSegW (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     (hS : r.Seg σc hc sc tbc st.data) {S : SState} {st1 : MachineState}
@@ -187,8 +196,12 @@ theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs 
     (hH1 : SegHeld σc st1.data.dmem r.c.sa hc1 sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc)
     (hb1 : hc1.blocks = hc.blocks) (he1 : ∀ c ∈ emptyCtrls hc1, c ∈ emptyCtrls hc)
     {Pc : MachineData → Prop} {sc' : SegMem GPow} {ret : MachineData → SegHdrs → MachineData → Prop}
+    {W' : MachineData → BitVec 64 → Prop}
     (hspec : SpecOrStop (Kraken.label! l) Pc (fun m m' ↦ SegCallPost r.c.rt r.c.S σc r.c.sa hc1 sc1
-      r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' (fun _ ↦ False) (ret m) m m'))
+      r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' (W' m) (ret m) m m'))
+    (hW' : ∀ p, W' st1.data p →
+      InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p)
+    (hWc : ∀ a, W' st1.data a → InLim (A.envAt k g st.data) clim a)
     (hPc : SegCallPre r.c.rt r.c.S σc r.c.sa hc1 sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc
       st1.data → Pc st1.data)
     (hown' : sc'.seg.own = sc1.seg.own)
@@ -239,14 +252,15 @@ theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs 
     (hPc (Seg.callPre P hS1 hr1 hdf1)) hi hok ?_) fun st2 h ↦ .done _ h
   intro st2 hq
   obtain ⟨σ', h', tb', hsv, hdf2, hS2, hret⟩ :=
-    Seg.call P hS1 hr1 (W' := fun _ ↦ False) (fun _ h ↦ h) hown' hq
+    Seg.callW P hS1 hr1 hW' hown' hq
   obtain ⟨hfr, hal, hQ⟩ := hB st2 σ' h' tb' hS2 hret hdf2
   have hv := gC_gok σ res [] E st2.data
   refine ⟨⟨fun a ha ↦ ?_, fun a h ↦ h.1, fun j b n hb i' hi' h ↦ h.2 j b n hb i' hi' rfl,
     hsv.2, hsv.1⟩, ?_, hfr, hal, ?_, fun a ha ↦ ?_, gh_gC hσ hg, hdf2, hQ⟩
   · -- what the callee changed
     by_contra hne
-    rcases post_chg hS1 (fun _ h ↦ h) hr1 hq hne with hs | hO
+    rcases post_chgW hS1 (fun _ h ↦ h) hr1 hq hne with hw | hs | hO
+    · exact ha (.inl (hWc a hw))
     · exact ha (.inl (hseg a hs))
     · by_cases hreg : ∃ (j : Nat) (b : BitVec 64) (n : Nat), E.regions[j]? = some (b, n) ∧
           ∃ i' < n, b + BitVec.ofNat 64 i' = a
@@ -264,6 +278,48 @@ theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs 
       · exact .inl (covered_all hv hcov (inLim_low hq hlt hin))
       · exact .inr (.inr h)
     · exact .inr (.inr ha)
+
+/-- **A call on the segment's machine** writing nothing of its own (`callSegW`). -/
+theorem callSeg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+    (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
+    (hS : r.Seg σc hc sc tbc st.data) {S : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) (hi : B.i = i)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} (hok : callOk2 σ res [] A B p S lim clim [] = true)
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hl : limOk lim = true)
+    (hhi : ∀ a, InLim (A.envAt k g st.data) (lim.filter (3 ≤ ·.1)) a →
+      SegW r.c.sa hc sc.seg r.c.pg r.c.n a)
+    {sc1 : SegMem GPow} (hown1 : sc1.seg.own = sc.seg.own) (hg1 : sc1.mem.g = sc.mem.g)
+    {hc1 : SegHdrs}
+    (hH1 : SegHeld σc st1.data.dmem r.c.sa hc1 sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc)
+    (hb1 : hc1.blocks = hc.blocks) (he1 : ∀ c ∈ emptyCtrls hc1, c ∈ emptyCtrls hc)
+    {Pc : MachineData → Prop} {sc' : SegMem GPow} {ret : MachineData → SegHdrs → MachineData → Prop}
+    (hspec : SpecOrStop (Kraken.label! l) Pc (fun m m' ↦ SegCallPost r.c.rt r.c.S σc r.c.sa hc1 sc1
+      r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' (fun _ ↦ False) (ret m) m m'))
+    (hPc : SegCallPre r.c.rt r.c.S σc r.c.sa hc1 sc1 r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc
+      st1.data → Pc st1.data)
+    (hown' : sc'.seg.own = sc1.seg.own)
+    (hseg : ∀ a, InRange r.c.sa 272 a → InLim (A.envAt k g st.data) clim a)
+    (hhigh : ∀ j, 3 ≤ j → ∀ b n, (A.envAt k g st.data).regions[j]? = some (b, n) → ∀ i' < n,
+      InLim (A.envAt k g st.data) clim (b + BitVec.ofNat 64 i'))
+    (hcov : (low (A.dirty ++ lim ++ clim)).all (covered σ (exOf res []) A B) = true)
+    (hborn : highBorn A (A.dirty ++ lim ++ clim) = true)
+    (hσ : ghKeys.all (fun j ↦ σ.lookup j == none && !(res.map (·.2)).contains j) = true)
+    (hbd : B.bounds = [])
+    (hB : ∀ st2 : MachineState, ∀ σ' h' tb', r.Seg σ' h' sc' tb' st2.data →
+      ret st1.data h' st2.data → st2.data.df = false →
+      Fresh2 r.m st2.data r.O B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 ↦
+      r.At k B Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
+  callSegW (W' := fun _ _ ↦ False) P hrs hrsp hA hS hm hpc hi hok hrsp1 hl hhi hown1 hg1 hH1 hb1 he1
+    hspec (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hPc hown' hseg hhigh hcov hborn hσ hbd hB
 
 end RC
 
