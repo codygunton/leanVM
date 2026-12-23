@@ -109,7 +109,7 @@ theorem rec_word (h : SHyp c) {todo : List HeapBlock} {d : MachineData} (hb : SB
     congr 1
     omega
   obtain ⟨hby, hw, -⟩ := hint_word h (k := 11 * (i + j) + 0) (by omega)
-  rw [ha, Shim.wordOf_congr fun t ht ↦ hb.2.2 _ (hby t ht).1 (hby t ht).2, hw,
+  rw [ha, Shim.wordOf_congr fun t ht ↦ hb.2.2.1 _ (hby t ht).1 (hby t ht).2, hw,
     flatten_get (hints_len h.input) hj (by omega),
     show (c.A.hints.drop i).getD j [] = c.A.hints.getD (i + j) [] by
       simp [List.getD_eq_getElem?_getD, List.getElem?_drop]]

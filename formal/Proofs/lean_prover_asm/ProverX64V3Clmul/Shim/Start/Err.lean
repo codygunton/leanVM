@@ -195,7 +195,7 @@ theorem errOps_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt 
 
 
 /-- **`errMap`**: the hint map dropped (`HintsDropSpec`), then `errOps`. -/
-theorem errMap_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.S c.H c.SM) :
+theorem errMap_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
     Ends c errMap (PErrMap c) := by
   intro g s hA
   obtain ⟨o, sv, hlead, h29, hlt, hb, hok⟩ := hA.p
@@ -298,7 +298,7 @@ theorem map_fields {d d' : DataMem}
     exact hag _ (by omega) (by simp only [fsz]; omega)
 
 /-- After the witness's drop, to `errMap`. -/
-theorem afterWit_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.S c.H c.SM) :
+theorem afterWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
     Ends c afterWit (PErrMap c) := by
   intro g s hA
   obtain ⟨o, sv, hlead, h29, hlt, hb, hok⟩ := hA.p
@@ -315,7 +315,7 @@ theorem afterWit_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.r
   exact ⟨o, sv, hlead, h29, hlt, by rw [hHB]; exact hb1, hok1⟩
 
 /-- **`errWit`**: the witness dropped (`WitnessVecDropSpec`), then `errMap`. -/
-theorem errWit_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.S c.H c.SM) :
+theorem errWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
     Ends c errWit (PErrWit c) := by
   intro g s hA
   obtain ⟨o, sv, wbl, hlead, h29, hlt, hb, hok, hwok, hwfree, hwreads⟩ := hA.p
@@ -398,7 +398,7 @@ theorem errWit_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt 
     exact ⟨o, sv, hlead, h29, hlt, by rw [hHB]; exact hb2, hok1⟩
 
 /-- **The failures**: each failure cut's end. -/
-theorem errWalk (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.S c.H c.SM) : ErrWalk c :=
+theorem errWalk (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) : ErrWalk c :=
   ⟨errNames_final h hp C.free, errOps_final h hp C.free, errMap_final h hp C, errWit_final h hp C⟩
 
 end
