@@ -1,8 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Link
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Post
-public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.Eval
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellKit
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): `Cell`

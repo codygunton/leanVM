@@ -15,8 +15,8 @@ import ProverAsm.Heavy
 `bodyOk_of_segs`: the back-solve, the reads, the value, the put and the row (`Xor.Body.Common`)
 make the body's obligation `BodyOk`; `opOk_xorMul_of_segs`, with `opOk_xorMul`, handlers `0` and
 `1`'s. `opOk_xorMul_of`: with the reads (`readsOk`), the value (`valueOk`), the put (`putOk`) and
-the row (`rowOk`) proved, from the back-solve and a new chunk's push; `opOk_xorMul_of_pieces`
-with the back-solve proved too (`backOk`). The back
+the row (`rowOk`) proved, from the back-solve and the callees' specifications;
+`opOk_xorMul_of_pieces` with the back-solve proved too (`backOk`). The back
 edge's model step is `finish` (`finish_eq`) from the back-solve's `Mem`, the
 counts `runArith_counts`.
 -/
@@ -26,6 +26,8 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3.Xor
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
 open ProverAsm.Model.Execute (Op maxCells)
+open ProverAsm.Statement.RawVec (GrowOneSpecFor)
+open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
 
 @[expose] public section
 
@@ -99,24 +101,26 @@ theorem opOk_xorMul_of_segs {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : Back
     (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
   opOk_xorMul (bodyOk_of_segs hB hR hV hP hW) hS hbaby
 
-/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`**, from the back-solve and the row's
-new chunk (`NewChunkXOk`), with the callees' specifications. -/
+/-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`**, from the back-solve, with the
+callees' specifications (`malloc`'s and `grow_one<Drow>`'s for the row's new chunk). -/
 theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K rt S)
-    (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S) (hC : MemConflictSpec rt S)
+    (hmal : MallocSpec rt S) (hgoD : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S)
+    (hg : MemGrowSpec rt S) (hC : MemConflictSpec rt S)
     (hSp : MemSpreadSpec rt S) (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S)
     (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
-  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg hbaby) (putOk hg hC hSp) (rowOk hnc)
-    hS hbaby
+  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg) (putOk hg hC hSp)
+    (rowOk hmal hgoD) hS hbaby
 
 /-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`**, the back-solve proved
-(`backOk`): from the row's new chunk (`NewChunkXOk`), the callees' specifications and
-`F64::inv`'s. -/
-theorem opOk_xorMul_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hnc : NewChunkXOk K rt S)
-    (hg : MemGrowSpec rt S) (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S)
-    (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos)
+(`backOk`): from the callees' specifications (`malloc`'s and `grow_one<Drow>`'s for the row's new
+chunk) and `F64::inv`'s. -/
+theorem opOk_xorMul_of_pieces {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hgoD : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S) (hg : MemGrowSpec rt S)
+    (hC : MemConflictSpec rt S) (hSp : MemSpreadSpec rt S) (hgo : ReadsGrowOneSpec rt S)
+    (hS : ExecErrorNewSpec rt S) (hbaby : BabyBlocksPos)
     (hInv : Spec (Kraken.Labels.label! invLabel) Field.Inv.InvPre Field.Inv.InvPost)
     (hIS : Field.Inv.invStack ≤ S) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
-  opOk_xorMul_of (backOk hS hg hC hSp hbaby hInv hIS) hnc hg hC hSp hgo hS hbaby
+  opOk_xorMul_of (backOk hS hg hC hSp hbaby hInv hIS) hmal hgoD hg hC hSp hgo hS hbaby
 
 end
 

@@ -51,7 +51,7 @@ theorem ModeRun.leaf (h : ModeRun c s0 L m0 o1 a2 a3 s m) {ex : List Region} {ro
     (hm : Match (c.env m ex ro ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
     (hok : frameFree false ro lim = true) (hro : 0 ∉ ro)
-    (hcnt : countFree lim (ex.map (·.2)) = true) (h720 : slotFree 720 8 lim (ex.map (·.2)) = true) :
+    (hcnt : countFree lim (ex.map (·.2)) = true) (h720 : slotOff 720 8 lim (ex.map (·.2)) = true) :
     ModeRun c s0 L m0 o1 a2 a3 s m' :=
   ⟨h.run.leaf hwf hm hrsp hw hok hro hcnt, h.lt2, h.lt3, h.same,
     h.run.on.slot_kept hwf hm hw hro (o := 720) (n := 8) (by decide) (by decide) h720 h.r1⟩
@@ -63,7 +63,7 @@ theorem ModeRun.memCall (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m)
     {S : SState} {st1 : MachineState} (hm1 : Match (c.env m ex ro ret) S st1.data)
     (hrsp1 : S.reg .rsp = some (.ptr 0 0)) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin S lim = true) (hok : frameFree false ro lim = true) (hro : 0 ∉ ro)
-    (hcnt : countFree lim (ex.map (·.2)) = true) (h720 : slotFree 720 8 lim (ex.map (·.2)) = true)
+    (hcnt : countFree lim (ex.map (·.2)) = true) (h720 : slotOff 720 8 lim (ex.map (·.2)) = true)
     {l : Label} {i : Nat} (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i))
     {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : SpecOrStop (Kraken.label! l) P Q)

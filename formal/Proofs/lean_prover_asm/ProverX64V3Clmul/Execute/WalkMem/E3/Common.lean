@@ -530,10 +530,10 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
     obtain ⟨-, -, -, -, hapE⟩ := H1.empty.1 s.hm.ctrl H1.mem.mem.links.hdr.ptr hmask
     exact (subAp hoo (by decide) (hapE _ hFr).symm).symm
   · unfold Apart; rw [hto, htv]; omega
-  · obtain ⟨ho, hmap, htm, hst⟩ := H.readsOk q hq
+  · obtain ⟨ho, hmap, hT, hst⟩ := H.readsOk q hq
     refine ⟨ho, by
       have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q
-        (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_, htm⟩
+        (inF hoo (by decide) q hin) hq, fun hin ↦ hst ?_, hT⟩
     · exact inRegions_mono (fun r hr ↦ (regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr)) hin
     · show InRange _ _ q
       have hin' : InRange (rspOf m - BitVec.ofNat 64 c.S) (c.S + 8) q := hin
