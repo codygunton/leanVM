@@ -4,7 +4,6 @@ public import ProverAsm.Contract.Commit.Standard
 public import ProverAsm.FieldE.FrobeniusTable
 public import ProverX64V3Clmul.Field.Inv.Contract
 public import NativeRustcX64.Hasher.Bytes
-import ProverAsm.Heavy
 meta import ProverAsm.FieldE.FrobeniusTable
 meta import Bridge.ProverAsm.Statement.Commit.X64
 
@@ -30,30 +29,30 @@ open LeanVM.Protocol.KeccakHash NativeRustcX64.Sym
 
 /-- The statement's basis of `frobenius_table(6)` is `ProverAsm.FieldE`'s literal one. -/
 theorem basis_6 : ProverAsm.Statement.Commit.X64.frobeniusBasis 6 = frobeniusBasisLit6.map BitVec.toNat := by
-  heavy_decide
+  decide +kernel
 
 /-- The statement's basis of `frobenius_table(12)` is `ProverAsm.FieldE`'s literal one. -/
 theorem basis_12 : ProverAsm.Statement.Commit.X64.frobeniusBasis 12 = frobeniusBasisLit12.map BitVec.toNat := by
-  heavy_decide
+  decide +kernel
 
 /-- The statement's basis of `frobenius_table(24)` is `ProverAsm.FieldE`'s literal one. -/
 theorem basis_24 : ProverAsm.Statement.Commit.X64.frobeniusBasis 24 = frobeniusBasisLit24.map BitVec.toNat := by
-  heavy_decide
+  decide +kernel
 
 /-- The statement's `frobenius_table(6)` is `FROBENIUS[0]`'s literal words. -/
 theorem table_6 : ProverAsm.Statement.Commit.X64.frobeniusTable 6 = frobeniusLit6.map BitVec.toNat := by
   rw [ProverAsm.Statement.Commit.X64.frobeniusTable, basis_6]
-  heavy_decide
+  decide +kernel
 
 /-- The statement's `frobenius_table(12)` is `FROBENIUS[1]`'s literal words. -/
 theorem table_12 : ProverAsm.Statement.Commit.X64.frobeniusTable 12 = frobeniusLit12.map BitVec.toNat := by
   rw [ProverAsm.Statement.Commit.X64.frobeniusTable, basis_12]
-  heavy_decide
+  decide +kernel
 
 /-- The statement's `frobenius_table(24)` is `FROBENIUS[2]`'s literal words. -/
 theorem table_24 : ProverAsm.Statement.Commit.X64.frobeniusTable 24 = frobeniusLit24.map BitVec.toNat := by
   rw [ProverAsm.Statement.Commit.X64.frobeniusTable, basis_24]
-  heavy_decide
+  decide +kernel
 
 /-- The 768 words of `FROBENIUS`, as `frobenius` reads them. -/
 def frobWords : List (BitVec 64) := frobeniusLit6 ++ frobeniusLit12 ++ frobeniusLit24

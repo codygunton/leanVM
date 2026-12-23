@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Ntt.Fill.Paths
 public meta import ProverX64V3Clmul.Ntt.Fill.Paths
-public import ProverAsm.Heavy
 
 /-!
 # `Stage::fill`'s loops, run by the symbolic executor (x86-64)
@@ -152,29 +151,29 @@ theorem row_facts {p : Nat} (h1 : 1 ≤ p) (h8 : p ≤ 8) :
       pathPart (rowPath p) (headS p) = some (S, .cond c "") ∧ condTest p c = true ∧
       ∃ S' x, exec b11 S = some (S', x) ∧ tailOk p S' x = true := by
   interval_cases p
-  · exact ⟨_, _, by heavy_decide, row1.run, by heavy_decide, _, _, tail1.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row2.run, by heavy_decide, _, _, tail2.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row3.run, by heavy_decide, _, _, tail3.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row4.run, by heavy_decide, _, _, tail4.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row5.run, by heavy_decide, _, _, tail5.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row6.run, by heavy_decide, _, _, tail6.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row7.run, by heavy_decide, _, _, tail7.run, by heavy_decide⟩
-  · exact ⟨_, _, by heavy_decide, row8.run, by heavy_decide, _, _, tail8.run, by heavy_decide⟩
+  · exact ⟨_, _, by decide +kernel, row1.run, by decide +kernel, _, _, tail1.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row2.run, by decide +kernel, _, _, tail2.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row3.run, by decide +kernel, _, _, tail3.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row4.run, by decide +kernel, _, _, tail4.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row5.run, by decide +kernel, _, _, tail5.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row6.run, by decide +kernel, _, _, tail6.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row7.run, by decide +kernel, _, _, tail7.run, by decide +kernel⟩
+  · exact ⟨_, _, by decide +kernel, row8.run, by decide +kernel, _, _, tail8.run, by decide +kernel⟩
 
 /-- **A row of the loop without padding.** -/
-theorem rowU_ok : rowUOk rowU.out rowU.exit = true := by heavy_decide
+theorem rowU_ok : rowUOk rowU.out rowU.exit = true := by decide +kernel
 
-theorem epi_exit : epi.exit = .ret (.load 0 184 8) := by heavy_decide
+theorem epi_exit : epi.exit = .ret (.load 0 184 8) := by decide +kernel
 
-theorem epi_rsp : epi.out.reg .rsp = some (.ptr 0 192) := by heavy_decide
+theorem epi_rsp : epi.out.reg .rsp = some (.ptr 0 192) := by decide +kernel
 
-theorem epi_mem : epi.out.mem = [] := by heavy_decide
+theorem epi_mem : epi.out.mem = [] := by decide +kernel
 
 /-- The epilogue pops the pushed registers. -/
 theorem epi_regs : epi.out.reg .rbx = some (.load 0 136 8) ∧ epi.out.reg .r12 = some (.load 0 144 8) ∧
     epi.out.reg .r13 = some (.load 0 152 8) ∧ epi.out.reg .r14 = some (.load 0 160 8) ∧
     epi.out.reg .r15 = some (.load 0 168 8) ∧ epi.out.reg .rbp = some (.load 0 176 8) := by
-  heavy_decide
+  decide +kernel
 
 end
 

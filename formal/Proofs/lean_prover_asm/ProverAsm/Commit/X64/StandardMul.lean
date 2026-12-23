@@ -2,8 +2,6 @@ module
 
 public import ProverX64V3Clmul.Pool.GPowers.SeedModel
 public meta import ProverX64V3Clmul.Pool.GPowers.SeedModel
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Kraken.X64.SIMD
 public import Elf.X64.Sym
 
@@ -51,7 +49,7 @@ public section
 theorem shuffle_lut : ∀ c : Fin 16,
     lane64 (@BitVec.shuffleBytes .W128 lutVec (BitVec.ofNat 64 c.val ++ BitVec.ofNat 64 c.val)) 0 =
       BitVec.ofNat 64 (spillByte c.val) := by
-  heavy_decide
+  decide +kernel
 
 variable [Kraken.Labels] (env : Env)
 
