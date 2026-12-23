@@ -77,10 +77,11 @@ def A3Spec [Host] (k : Nat) (c : OpCtx) : Prop :=
           OpErrOut c (fw c) (faultTag .outOfMemory) 9884 st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 6485)⟩
 
-/-- **The write's contract**: from 6503 under `WritePre`, the bumps' entry (8317) with the mode's
-write done (`writeOf`, at the loop's pc and `fp`), or a stop entry. -/
+/-- **The write's contract**: the pc's `pc + 2` below `2^32` (the code notes `g^(pc + 2)` in the
+segment's cache under its `u32`); from 6503 under `WritePre`, the bumps' entry (8317) with the
+mode's write done (`writeOf`, at the loop's pc and `fp`), or a stop entry. -/
 def WriteSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
-  ∀ mode a2 a3 s m, WritePre c mode a2 a3 s m →
+  c.pc + 2 < 2 ^ 32 → ∀ mode a2 a3 s m, WritePre c mode a2 a3 s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 8317) ∧
         BumpsPre c a2 a3 (writeOf mode c.pc c.fp s a2 a3) st.data) ∨ AtStop st)
