@@ -485,7 +485,7 @@ theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
     unfold NoWrap
     have := (BitVec.ofNat 64 (c.aptr 3 + c.off j)).isLt
     omega
-  · obtain ⟨-, -, -, hNB, -⟩ := h.input.2.2.2
+  · have hNB := h.input.2.2.2.2.2.1
     obtain ⟨-, hne⟩ := hNB
     have hne' : ProverAsm.Statement.nameBytes c.A.names ≠ [] := fun he ↦ h0 (by
       unfold SC.tot; rw [he]; rfl)
@@ -498,8 +498,10 @@ theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
     have hpt : c.pNB < 2 ^ 64 := ptr_lt h (j := 3) (by decide)
     refine ⟨?_, fun t ht ↦ ?_⟩
     · unfold NoWrap
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold SC.tot at hle; omega)]
       unfold SC.tot at hle
+      rw [BitVec.toNat_ofNat]
+      generalize hN : (2 : Nat) ^ 64 = N at hlen ⊢
+      rw [Nat.mod_eq_of_lt (by omega)]
       omega
     · have hk : c.off j + t < (ProverAsm.Statement.nameBytes c.A.names).length := by
         unfold SC.tot at hle; omega
@@ -585,8 +587,9 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
     obtain ⟨hnwb, hbyt⟩ := name_bytes h hj
     have hsz := c.sz_eq hj
     have hpre : FromUtf8Pre c.S c.A.names[j].toUTF8.toList s1.data := by
-      refine ⟨hdf1, (rtpre_of h hn hk1 hrsp).1, hS24, by rw [hrdi]; exact hmo, by rw [hrdi]; exact hnwo,
-        by rw [hrdi]; exact hapo, fun t htl ↦ ?_, by rw [hrdx, toNat_ofNat_lt hszlt, hsz],
+      have hout : out s1.data = c.base + BitVec.ofNat 64 24 := hrdi
+      refine ⟨hdf1, (rtpre_of h hn hk1 hrsp).1, hS24, by rw [hout]; exact hmo, by rw [hout]; exact hnwo,
+        by rw [hout]; exact hapo, fun t htl ↦ ?_, by rw [hrdx, toNat_ofNat_lt hszlt, hsz],
         by rw [hrsi, ← hsz]; exact hnwb, fun hne ↦ ?_,
         utf8At h hrs rfl hA hb hm hw (by decide +kernel) hrsp⟩
       · rw [hrsi]
@@ -696,7 +699,6 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [BitVec.ofNat_sub_ofNat_of_le _ _ hszlt (by omega)]
     · rw [hfield 0 (by decide), show reg s1.data .rdi = out s1.data from rfl, hvalid]
-      rfl
     · rw [hfield 1 (by decide), show reg s1.data .rdi = out s1.data from rfl, hf1, hrsi,
         BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [hfield 2 (by decide), show reg s1.data .rdi = out s1.data from rfl, hf2, hsz]
