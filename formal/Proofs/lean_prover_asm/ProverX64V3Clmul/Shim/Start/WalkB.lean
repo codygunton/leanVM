@@ -99,7 +99,7 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
   obtain ⟨hb, hg⟩ := hA.p
   have hw : writesWithin wB39.S0 dirty0 = true := by decide +kernel
   obtain ⟨hb1, hk1, -⟩ := leaf_base h h.got hrs hA hm hw (by decide +kernel) hb
-  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin, hhole1⟩ := hb1
+  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin, hhole1, hag1⟩ := hb1
   have hrsp : rspOf s1.data = c.base := by
     have := leaf_ptr0 (A := a39) rfl hA.fixed hm (r := .rsp) (o := 0) (by decide +kernel)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
@@ -194,7 +194,7 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
   rcases hres with ⟨hw1, hl⟩ | ⟨hw0, hnb8, -, -, hhand, hl⟩
   · refine ⟨hn0, hg', [], base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
       (new := []) hl List.nodup_nil (fun _ hb ↦ (List.not_mem_nil hb).elim)
-      (hhole1.trans hhole2), .inl ⟨?_, rfl⟩⟩
+      (hhole1.trans hhole2) hag1, .inl ⟨?_, rfl⟩⟩
     rw [h125, ← hrdi]
     exact hw1
   · have hq : word s2.data.dmem (reg s1.data .rdi + 8#64) =
@@ -203,7 +203,7 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
     rw [hq, hnb] at hl hhand
     refine ⟨hn0, hg', _, base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
       (new := [(_, 16 * c.A.names.length)]) hl (List.nodup_singleton _) (fun b hb ↦ ?_)
-      (hhole1.trans hhole2), .inr ⟨?_, by rw [← hnb]; exact hnb8, rfl⟩⟩
+      (hhole1.trans hhole2) hag1, .inr ⟨?_, by rw [← hnb]; exact hnb8, rfl⟩⟩
     · rw [List.mem_singleton] at hb
       subst hb
       refine ⟨by omega, fun i hi ↦ ?_⟩
@@ -576,7 +576,7 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
   · -- `from_utf8` on name `j`'s bytes.
     have hw : writesWithin wL44.S1 dirty0 = true := by decide +kernel
     obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw (by decide +kernel) hb
-    obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin1, hhole1⟩ := hb1
+    obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin1, hhole1, hag1⟩ := hb1
     have hrsp : rspOf s1.data = c.base := by
       have := leaf_ptr0 (A := l44) rfl hA.fixed hm (r := .rsp) (o := 0) (by decide +kernel)
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
@@ -688,7 +688,8 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
       hiff.mpr (by rw [ProverAsm.Model.Shim.fromUTF8?_toList]; rfl)
     obtain ⟨hf1, hf2⟩ := hval hvalid
     refine ⟨hj, ⟨hdf2, ⟨σ, hn2, TodoOk.self (htt (TodoOk.self ht)), hlv⟩, hR2,
-      hhole1.trans hhole2⟩,
+      hhole1.trans hhole2, agree_post h hn hrsp hrp
+        (fun a ha ↦ .inl (writable_inFrame h (hWF a ha))) hag1⟩,
       (hN.frame hbuf fun p hp hm0 ↦ by rw [hR2 p hp hm0, hb.2.2.1 p hp hm0]).congr fun k hk ↦
         hgk k (by omega) (by omega) (by omega) (by omega) (by omega), ?_, ?_, ?_, ?_, ?_,
       hg.congr fun k h1 h2 ↦ hgk k (by omega) (by omega) (by omega) (by omega) (by omega)⟩

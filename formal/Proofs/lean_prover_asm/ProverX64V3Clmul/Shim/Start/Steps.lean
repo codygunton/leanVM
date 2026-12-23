@@ -140,7 +140,7 @@ theorem static_kept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty
     (hm : (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     s.data.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hr : r ∈ staticRegions := by simp [staticRegions, hro]
-  obtain ⟨-, gb, -, hreg, hown⟩ := h.statics
+  obtain ⟨-, -, hreg, hown⟩ := h.statics
   obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
   obtain ⟨hstk, hobj⟩ := hx i hi
   have hs : ¬ scratchRet c.m0 (c.S + fsz) (r.1 + BitVec.ofNat 64 i) := hstk
@@ -155,7 +155,7 @@ theorem static_kept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty
       · exact (h.sm _ hw).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
   · exact hH
   · rcases hO with hO | hO | hO
-    · exact hown r hr i hi hO
+    · exact (hown r (List.mem_append_left _ hr)).2 i hi hO
     · exact hs ((stack_scratch h).mp (below_stack h hO))
     · exact (h.sm _ hO).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
   · unfold Unm at hU
@@ -167,7 +167,7 @@ theorem static_not_lim (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g :
     (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
     (hlim : limOk A lim = true) {r : BitVec 64 × Nat} (hr : r ∈ staticRegions) {i : Nat}
     (hi : i < r.2) : ¬ InLim (A.env g d ret) lim (r.1 + BitVec.ofNat 64 i) := fun hl ↦ by
-  obtain ⟨-, gb, -, hreg, -⟩ := h.statics
+  obtain ⟨-, -, hreg, -⟩ := h.statics
   obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
   obtain ⟨hstk, hobj⟩ := hx i hi
   have := h.rsp
@@ -208,9 +208,9 @@ region not wrapping around and apart from the GOT slots. -/
 theorem static_facts (h : SHyp c) {r : BitVec 64 × Nat} (hr : r ∈ staticRegions) :
     NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧ ∀ i < r.2,
       ¬ scratchRet c.m0 (c.S + fsz) (r.1 + BitVec.ofNat 64 i) ∧ ¬ c.σ₀.own (r.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨-, gb, -, hreg, hown⟩ := h.statics
+  obtain ⟨-, -, hreg, hown⟩ := h.statics
   obtain ⟨hnw, hgot, hx⟩ := hreg r (List.mem_append_left _ hr)
-  exact ⟨hnw, hgot, fun i hi ↦ ⟨(hx i hi).1, hown r hr i hi⟩⟩
+  exact ⟨hnw, hgot, fun i hi ↦ ⟨(hx i hi).1, (hown r (List.mem_append_left _ hr)).2 i hi⟩⟩
 
 omit [Host] in
 /-- `HintsJtAt` in memory that agrees with it on the table's bytes. -/
@@ -379,7 +379,7 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb0
-  obtain ⟨hdf1, ⟨σ, hn1, ht1, hlf1⟩, hR1, hH1⟩ := hb1
+  obtain ⟨hdf1, ⟨σ, hn1, ht1, hlf1⟩, hR1, hH1, hag1⟩ := hb1
   have hA0 : A.rs[0]? = some (17, fsz + 8) := by
     rw [← List.getElem?_take_of_lt (show 0 < 6 by decide), hrs]; rfl
   have hrsp1 : rspOf s1.data = c.base := by
@@ -414,7 +414,8 @@ theorem give_call (h : SHyp c) {A B : Cut2}
     exact hbd s2.data
   · rw [hgC s2.data]
     have hso := hrp.2.2.2.1
-    refine hP s2 ⟨hdf2, ⟨σ', hrt2⟩, fun p hp hm0 ↦ ?_, hH1.trans hH2⟩ (fun b' hb' hne j hj ↦ ?_)
+    refine hP s2 ⟨hdf2, ⟨σ', hrt2⟩, fun p hp hm0 ↦ ?_, hH1.trans hH2,
+      agree_post h hn1 hrsp1 hrp (fun a h' ↦ .inr (hfreshG a h')) hag1⟩ (fun b' hb' hne j hj ↦ ?_)
       fun a ha hl ↦ ?_
     · rw [← hR1 p hp hm0]
       refine hso p fun hx ↦ ?_

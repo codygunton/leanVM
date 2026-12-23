@@ -148,7 +148,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb
-  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin, hhole1⟩ := hb1
+  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin, hhole1, hag1⟩ := hb1
   have hrsp : rspOf s1.data = c.base := by
     have := leaf_ptr0 hA0 hA.fixed hm hrsp0
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
@@ -184,7 +184,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
   · rw [hlive]; exact List.mem_append_right _ (ht.2 b hbm).1
   · exact (held_inFrame h (hWF _ hwj)).not_fresh ((ht.2 b hbm).2.1 j hj)
   have hbase := base_call h hn ht hlv hin hk1 hrsp hpost hdf2 hW (fun _ h ↦ h.elim) hown hlive hnd hnew
-    (hhole1.trans hhole2)
+    (hhole1.trans hhole2) hag1
   refine hP s2.data new hbase (fun a ha hno hnl ↦ ?_) (fun b hbm j hj ↦ ?_) (by rw [← hrdi]; exact hout)
   · rw [call_frame h hn hk1 hrsp hpost ha (by rw [hrdi]; exact hno)]
     exact hsame a hnl

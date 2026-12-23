@@ -76,7 +76,7 @@ theorem retS_final (h : SHyp c) (hp : Placed code c.k) : Ends c retS (PRet c) :=
     rw [List.append_nil] at this
     exact this
   refine exit_final h hA hrs rfl (by decide +kernel) hb.1 hm hpc (lim := [(1, 0, 12)])
-    (by decide +kernel) (by decide) hn1 hb.2.2.2 (startPost_of h (o := o) ?_)
+    (by decide +kernel) (by decide) hn1 hb.2.2.2.1 (startPost_of h (o := o) ?_)
   unfold StartRes
   rw [hcons]
   refine ⟨?_, ?_⟩
