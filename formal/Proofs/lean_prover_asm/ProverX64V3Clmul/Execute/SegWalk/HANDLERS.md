@@ -79,8 +79,9 @@ The ingested labels are `.LSegmentsSegment_N`, the assembly's `.LBB520_N`: `_N` 
    `formal/tools/escape-scan.py` on the handler's directory.
 
 Callees with no proof yet are hypotheses of the theorem, stated as `Spec`s in `Callees.lean`
-(`ExecErrorNewSpec`, `OverSpec`, `SpreadSpec`, `LinkSpec`, `HeapBaseSpec`, `ReadKSpec`,
-`KeccakInputSpec`, `PlaceValueSpec`, `KeccakFaultSpec`), `CacheInsertSpec` (`Held.lean`; its
+(`ExecErrorNewSpec`, `OverSpec`, `SpreadSpec`, `LinkSpec`, `ReadKSpec`, `KeccakInputSpec`,
+`PlaceValueSpec`, `KeccakFaultSpec`; `HeapBaseSpec` is proved, `HeapBase.heap_base_spec`, and
+`SegWalkCallees.heapBaseOk` gives it from its callees'), `CacheInsertSpec` (`Held.lean`; its
 `SegCallPost` form is SegCache's, `b-segcache`), `Hints.FindSpec`, `Hints.DlogSpec`, `Pop.pop_spec`,
 `F64::inv`'s `Field/Inv/Contract.lean`, `GrowOneSpecFor`/`ReserveSpecFor` per element type.
 

@@ -9,6 +9,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Print
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.Pop
+public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Spec
 import ProverAsm.Heavy
 
 /-!
@@ -47,7 +48,9 @@ stack below a call from the loop: `Xor`/`Mul`'s row (`Arith.Row.Callees`: `over`
 counts', fixups' and chunks' `grow_one`, `malloc`), `F64::inv`, `spread`, the events'
 `grow_one`; the cache's insert (`FrameAddress`'s, and the inlined `g_log_below` copies',
 `GLog.Spec`); `GPow::find` on the stack `T` below its frame (`findFrame`), called from those
-copies; the loop's `drop_glue::<RowSet>` and `free`;
+copies; `heap_base::<Segment>`'s code placed, and its callees `over`, the events' `grow_one`,
+the cache's insert and `GPow::find` on its stack `T` (`T + findFrame + 80 = S`, its frame);
+the loop's `drop_glue::<RowSet>` and `free`;
 `Stream::pop`, its success path (`Pop.pop_spec`) with its frame and return slot, and its failing
 call (`PopFailOk`); `ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and
 `format_inner` with `144` bytes fewer. -/
@@ -59,6 +62,10 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
   event : GrowOneSpecFor eventGrowOneSym 32 8 rt S
   cacheInsert : CacheInsertSpec rt S
   find : ∃ T, T + Hints.findFrame = S ∧ Hints.FindSpec rt T
+  heapBase : ∃ k T, Placed SegmentsSegment2.code k ∧ T + Hints.findFrame + 80 = S ∧
+    OverSpec rt (T + Hints.findFrame) ∧
+    GrowOneSpecFor eventGrowOneSym 32 8 rt (T + Hints.findFrame) ∧ Hints.FindSpec rt T ∧
+    CacheInsertSpec rt (T + Hints.findFrame)
   rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
   free : FreeSpec rt S
   pop : NativeRustcX64.Spec (Kraken.Labels.label! Execute.StreamPop.entryLabel) Pop.PopPre
@@ -81,6 +88,12 @@ theorem execErrorNew : ExecErrorNewSpec rt S := by
   obtain ⟨kE, hpE⟩ := C.errNewCode
   have := ErrNew.execErrorNew_spec hpE C.errNewMalloc C.errNewMemcpy C.errNewFormat
   rwa [Nat.sub_add_cancel C.errNewStack] at this
+
+/-- `heap_base::<Segment>`'s contract, from its proof (`HeapBase.heap_base_spec`) and its
+callees'. -/
+theorem heapBaseOk : HeapBaseSpec rt S := by
+  obtain ⟨k, T, hp, rfl, hO, hG, hF, hI⟩ := C.heapBase
+  exact HeapBase.heap_base_spec hp hO hG hF hI
 
 /-- `Xor`/`Mul`'s callees. -/
 theorem arith : Arith.Callees rt S :=
@@ -164,6 +177,7 @@ theorem walk_seg_spec {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime}
 end
 
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.SegWalkCallees.execErrorNew
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.SegWalkCallees.heapBaseOk
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.handlersOk
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.walk_seg_spec
 

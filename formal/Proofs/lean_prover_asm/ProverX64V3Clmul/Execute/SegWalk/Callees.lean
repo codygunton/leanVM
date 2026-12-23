@@ -16,7 +16,7 @@ hypotheses of its proof (`Execute/SegWalk/Pieces.lean` lists every callee):
 | `Segment::over(self, c)` | `OverSpec` | `SegMem.over` |
 | `Segment::spread(self, c, &v)` | `SpreadSpec` | `SegMem.spread` |
 | `Segment::link(self, a, b)` | `LinkSpec` | `SegMem.link` |
-| `heap_base::<Segment>(out, self, cell, what)` | `HeapBaseSpec` | `heapBaseS` |
+| `heap_base::<Segment>(out, self, cell, what)` | `HeapBaseSpec` | `heapBaseS` (proved: `HeapBase.heap_base_spec`) |
 | `walk::<Segment>::{closure#17}(out, self, what, cell)` | `ReadKSpec` | `Machine.read`, then `inK` |
 | `isa::keccak_input(out, flags, &reads)` | `KeccakInputSpec` | `keccakInputOf` |
 | `isa::place_value(out, prior, &lanes, o)` | `PlaceValueSpec` | `placeValue` |
