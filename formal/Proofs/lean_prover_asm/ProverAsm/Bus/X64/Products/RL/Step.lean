@@ -438,7 +438,7 @@ theorem onceOff_dead {A : Cut2} (hAs : Std A)
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {cs : List (SBool × Bool)} (hc : onceOff cs = true) : ¬CondsOk (A.envAt k g st.data) cs := by
   intro hok
-  obtain ⟨σ, -, -, ⟨lines, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -⟩, -⟩, -⟩, -, -⟩ := hA.p.2.rt
+  obtain ⟨σ, -, -, ⟨lines, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
   have hT := hAs.const_base rfl hA.m 11 (by decide)
   have hP := hAs.const_base rfl hA.m 12 (by decide)
   have e0 : (A.envAt k g st.data).load 21 16 4 = 0 := load4_zero (by
@@ -612,9 +612,16 @@ theorem SplitEqLive.rtCall {σ σ' : RtState} {g g' : Nat → BitVec 64} {d d' :
     hg 1010 (by omega) (by omega), hg 1000 (by omega) (by omega), hg 1004 (by omega) (by omega)]
   exact ⟨h1.rtCall hk hkl hla, h2.rtCall hk hkl hla, h3.rtCall hk hkl hla⟩
 
+omit [Host] in
+/-- **The trees' states across a runtime call** (`VecLive.rtCall`). -/
+theorem TreesLive.rtCall {σ σ' : RtState} {g : Nat → BitVec 64} {d d' : MachineData}
+    (h : TreesLive σ0 m0 a σ g d) (hk : Kept d.dmem d'.dmem) (hkl : KeepsLive σ σ')
+    (hla : LiveApart σ' d'.dmem) : TreesLive σ0 m0 a σ' g d' := fun t =>
+  ⟨(h t).1.rtCall hk hkl hla, (h t).2.1.rtCall hk hkl hla, (h t).2.2.rtCall hk hkl hla⟩
+
 /-- **`PR` across a runtime call** (`RtPost`, the runtime from `σ` to `σ'`, the caller giving it
 `G`), entered at `d1` from the local area's base (RSP `l - 8`, `Sr` bytes of stack) with `PR`'s
-runtime facts at `σ` (`hrt`, `hlive`, `hpool`, `htr`, from `h.rt`): the call keeps the live blocks
+runtime facts at `σ` (`hrt`, `hlive`, `hpool`, from `h.rt`): the call keeps the live blocks
 (`KeepsLive`), and `G` misses `PoolReady`'s bytes (`hGp`) and is memory a call may change at the
 entry (`hGm`); the call's other footprint (the runtime's bytes, the callee's stack, unmapped bytes)
 misses the pool by `foot_not_pool`. `Base` at the new ghosts `g'`, which keep `PR`'s (`PRG`), and the
@@ -626,7 +633,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d1) {σ σ' : RtState}
     (hrt : RtAtM rt σ0 m0 T sc.lines σ d1)
     (hlive : ∀ b ∈ σ0.live, b ∉ a.taken → b ∉ sc.blocks T → b ∈ σ.live)
-    (hpool : PoolNow σ0 m0 σ T pool wp cell sc d1.dmem) (htr : TreesLive σ0 m0 a σ g d1)
+    (hpool : PoolNow σ0 m0 σ T pool wp cell sc d1.dmem)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
     (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) (hGm : ∀ x, G x → RtMem σ0 T sc.lines m0.dmem x)
     (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
@@ -644,7 +651,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   refine h.at hb hg ⟨hinv, ⟨hla, hgot⟩, fun p hp => ?_⟩ (fun b hb h1 h2 => hkl b (hlive b hb h1 h2))
     ⟨lines, PoolReady.keep hpr hk hso (fun q hr hf => hfoot q hr hf)
       (fun i hi h0 => hkl _ ((hpr.2.2.2 i hi).2.1 h0)) (fun i hi p hp ho => ?_), hli⟩
-    (fun t => ⟨(htr t).1.rtCall hk hkl hla, (htr t).2.1.rtCall hk hkl hla, (htr t).2.2.rtCall hk hkl hla⟩) hX
+    hX
   · rcases hown p hp with h | h | h
     · exact hrt.2.2 p h
     · refine .inr (.inl ?_)

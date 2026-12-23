@@ -26,13 +26,15 @@ set_option Elab.async false
 /-- Part e's own facts: the `SplitEq`'s tables live. -/
 def XE (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  SplitEqLive σ0 m0 a σ g d
+  SplitEqLive σ0 m0 a σ g d ∧ TreesLive σ0 m0 a σ g d
 
 theorem xe_carry {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs} {σ : RtState} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (hg : ∀ j, rlKeep j = true → g' j = g j) (hk : Kept d.dmem d'.dmem)
     (h : XE σ0 m0 a σ g d) : XE σ0 m0 a σ g' d' :=
-  SplitEqLive.carry h (fun j h1 h2 => hg j (by
-    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk
+  ⟨SplitEqLive.carry h.1 (fun j h1 h2 => hg j (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk,
+   TreesLive.carry h.2 (fun j h1 h2 => hg j (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk⟩
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
