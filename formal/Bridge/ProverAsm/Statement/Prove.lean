@@ -4,9 +4,10 @@ public import Bridge.ProverAsm.Statement.Layout
 public import Bridge.ProverAsm.Statement.Runtime
 
 /-!
-# End statements of the pinned prover's entry points (draft)
+# What the pinned prover's entry points compute
 
-`ProveCorrect`: on an x86-64 host holding the pinned assembly (`formal/Bridge/rustc_prover`, tier
+The premises and outcomes of the end statements (`ProverAsm.Statement.X64.ProveCorrect` and
+`ExecuteCorrect`). `ProveCorrect`: on an x86-64 host holding the pinned assembly (`formal/Bridge/rustc_prover`, tier
 `x86v3clmul`), under the runtime's contracts, `uint32_t leanvm_prover_prove(input, output)` called
 on an input that spells a valid `x` (`InputAt`, `ValidInput`) returns a status (`ProveOutcome`):
 
@@ -37,10 +38,11 @@ decode, hints at pcs inside the program, one list a pc, of the shapes the compil
 streams of distinct names. An input spells it (`InputAt`) only if each of its fields fits its word.
 
 The runtime enters through its contracts (`RuntimeOk`: `ProverAsm.Runtime.Contracts` and
-`RtPre`, `RuntimeContracts`) at the stack budget `S`, `drain`'s up to the workers' `Sw`. The placement of the pinned functions on
-the host (`placed`) is a parameter of this draft, until the ingested code lands. The entries get
-`S + frames` bytes of stack: `frames` above the runtime's budget for their own frames, a parameter
-until a proof bounds them (`Theorems`).
+`RtPre`, `RuntimeContracts`) at the stack budget `S`, `drain`'s up to the workers' `Sw`. The end
+statements themselves are `Bridge.ProverAsm.StatementX64.Prove`'s, on a host that places the pinned
+functions (`ProverAsm.Statement.X64.AllPlaced`), apart from this module so that what imports the
+outcomes does not import the ingested code. The entries get `S + frames` bytes of stack: `frames` above
+the runtime's budget for their own frames, a parameter until a proof bounds them.
 -/
 
 namespace ProverAsm.Statement
@@ -222,45 +224,6 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → P
             (initState.dmem.get? p).isNone)) ∨
       AtAllocFailure st)
     ⟨initState, Kraken.label! entry⟩
-
-/-! ## The end statements -/
-
-/-- **Functional correctness of `leanvm_prover_prove`**, on any host placing the pinned functions
-(`placed`), with the runtime's contracts at the stack budgets `S` and `Sw` and `S + frames` bytes of
-stack:
-called on an input that spells a valid `x` with a rate below `2^32`, it returns one of
-`ProveOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`), or it stops on an allocation
-failure. -/
-def ProveCorrect (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x) (_hRate : x.rho < 2 ^ 32)
-    (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
-    (retAddr : Int64) (_hPre : EntryPre S Sw (S + frames) 1 x R own buf cap initState retAddr),
-    Returns proveLabel (S + frames) 1 own buf cap initState retAddr
-      (fun m ↦ ProveOutcome x (reg initState .rsi) buf cap m.dmem (status m))
-
-/-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime, with
-`S + frames` bytes of stack: called on an input that spells a valid `x` and a buffer of fewer than
-`2^32` words, it returns one of `ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`),
-or it stops on an allocation failure. -/
-def ExecuteCorrect (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop :=
-  ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
-    (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (_hCap : cap < 2 ^ 32)
-    (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre S Sw (S + frames) 8 x R own buf cap initState retAddr),
-    Returns executeLabel (S + frames) 8 own buf cap initState retAddr
-      (fun m ↦ ExecuteOutcome x (reg initState .rsi) buf cap m.dmem (status m))
-
-/-- **The end statements of the pinned prover**, with the runtime's contracts at the stack budget
-`S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. No premise ties `S` to `frames`, so no choice
-of them makes the statements vacuous, and a larger `frames` only asks more stack of the caller.
-The final instance must fix both: `S` at a value `TCB-runtime.md` justifies (the stack the C
-library's functions use under `ProverAsm.Runtime.Contracts`; `S = 0` would make `RuntimeOk`
-unsatisfiable by a real runtime), `Sw` at the stack a worker thread gives a job (`TCB-runtime.md`:
-the workers' stack size less the pool's frames), and `frames` from the proof that bounds the entries' frames (the
-entry's own, `912` bytes in `leanvm_prover_prove`, down the deepest call chain to a runtime call). -/
-structure Theorems (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop where
-  proveCorrect : ProveCorrect placed S Sw frames
-  executeCorrect : ExecuteCorrect placed S Sw frames
 
 end
 

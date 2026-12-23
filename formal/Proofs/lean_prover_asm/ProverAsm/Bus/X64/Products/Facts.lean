@@ -304,7 +304,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
     unfold NoWrap at hnw
     have htr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata :=
       List.mem_map_of_mem ht'
-    refine ⟨hnw, hm, hst, ?_, fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_left _ htr))).2 i hi).1, hal⟩
+    refine ⟨hnw, hm, hst, ?_, fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_left _ htr))).2.2 i hi).1, hal⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hpos (by omega)
       fun i hi h => hRA _ ⟨_, htr, inRange_add_self hi⟩
         ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
@@ -320,7 +320,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
     refine ⟨hnw, (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1, hst, ?_,
-      fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi).1,
+      fun i hi => ((hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2.2 i hi).1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _⟩
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw (by decide) (by omega)
       fun i hi h => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩

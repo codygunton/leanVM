@@ -62,14 +62,14 @@ def FcFrameAndBelow (m : MachineData) (n : Nat) (p : BitVec 64) : Prop :=
 /-- The frame's word at offset `o`, as an address. -/
 def fcPtr (m : MachineData) (o : Nat) : BitVec 64 := BitVec.ofNat 64 (frameWord m o)
 
-/-- The trampoline's constants: the transpose's `vpshufb` mask and its swap masks. -/
+/-- The trampoline's constants: the transpose's `vpshufb` mask and its swap masks, their bytes
+`rodata-contracts.json`'s (`Consts`). -/
 def fcTables : List Table :=
-  [(".LCPI206_4", [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28,
-      29, 22, 23, 30, 31, 22, 23, 30, 31], 32),
-    (".LCPI206_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI206_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI206_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI206_5", [255, 0], 2)]
+  [(".LCPI206_4", Consts.lcpi206_4, 32),
+    (".LCPI206_1", Consts.lcpi206_1, 8),
+    (".LCPI206_2", Consts.lcpi206_2, 8),
+    (".LCPI206_3", Consts.lcpi206_3, 8),
+    (".LCPI206_5", Consts.lcpi206_5, 2)]
 
 /-- The slice's three frame pointers: R15, R12 and R13 at the frame's offsets `992`, `928` and
 `896` (the swap loops' starts). -/

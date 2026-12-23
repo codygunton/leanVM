@@ -291,6 +291,11 @@ bytes, assembly line 447508) and `COMPLETE` as `0` (`OnceLock::get`'s fast path 
 values, are an initialization in progress. -/
 def gPowTablesLabel : Label := "_RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES"
 
+/-- `cpu::hints::bounded_dlog`'s `TABLE`, the writable static (`.data`, 664 bytes) its lookup table
+and the `Once` that initializes it live in (`proverData`). -/
+def dlogTableLabel : Label :=
+  "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
+
 /-- The vtable `OnceLock::initialize` hands `Once::call` for `TABLES` (40 bytes), and the closure at its `call_mut`
 slot (`32`), which builds the tables. -/
 def gPowInitVtableLabel : Label := ".Lanon.956c2138a7bb8df15f36d286a72196fe.0"
