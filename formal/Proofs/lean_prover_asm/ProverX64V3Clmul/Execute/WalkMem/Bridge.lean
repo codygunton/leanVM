@@ -579,12 +579,16 @@ theorem walkConsts_of_agree [Kraken.Labels] (h : WalkConsts d)
       exact roWord_of_agree (q := (addrOf l, n))
         (by simp only [roData, List.mem_append, List.mem_map]; exact .inr ⟨_, hl, rfl⟩) hon hv hag
   refine ⟨hb (by simp [roData]) rfl h1, a1, hb (by simp [roData]) rfl h0, a0, fun c hc' ↦ ?_,
-    fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+    ?_, fun i hi ↦ ?_⟩
   · have hlen : ProverAsm.Model.Execute.keccakCells.length = 17 := rfl
     exact ⟨hw (n := 272) (by simp [keccakRoLabels]) (by omega) (hc c hc').1,
       hw (n := 272) (by simp [keccakRoLabels]) (by omega) (hc c hc').2⟩
-  · have hlen : LeanVM.Parameters.keccakRC.length = 24 := rfl
-    exact hw (n := 192) (by simp [keccakRoLabels]) (by omega) (hr i hi)
+  · have hq : (addrOf ProverAsm.Statement.Keccak.rcLabel, 192) ∈ roData := by
+      simp [roData, keccakRoLabels]
+    have hr' : BytesAt d (addrOf ProverAsm.Statement.Keccak.rcLabel)
+        ProverAsm.Statement.Keccak.rcBytes := hr
+    exact ProverX64V3Clmul.Hints.BytesAt.of_agree hr' fun i hi ↦
+      hag _ ⟨_, hq, inRange_off0 (by rw [rcBytes_length] at hi; exact hi)⟩
   · exact hw (n := 24) (by simp [keccakRoLabels]) (by omega) (hz i hi)
 
 

@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Rounds.Cut
 public meta import ProverX64V3Clmul.Execute.WalkMem.E5.Rounds.Cut
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
@@ -91,10 +90,37 @@ public theorem runH : ∀ k < 12, run code jt cuts 4303 (head k).S =
   | 11, _ => exact wH11
 
 /-- The entry's leaf is the loop's head before the first round. -/
-public theorem chkE : EntryChk σE outE := by heavy_decide
+public theorem chkE : EntryChk σE outE := by decide +kernel
+
+-- Each turn's check on its own, to bound each kernel check.
+theorem chkH0 : EdgeChk (σH 0) (head 0) (mid 0) (outH 0) 0 := by decide +kernel
+theorem chkH1 : EdgeChk (σH 1) (head 1) (mid 1) (outH 1) 16 := by decide +kernel
+theorem chkH2 : EdgeChk (σH 2) (head 2) (mid 2) (outH 2) 32 := by decide +kernel
+theorem chkH3 : EdgeChk (σH 3) (head 3) (mid 3) (outH 3) 48 := by decide +kernel
+theorem chkH4 : EdgeChk (σH 4) (head 4) (mid 4) (outH 4) 64 := by decide +kernel
+theorem chkH5 : EdgeChk (σH 5) (head 5) (mid 5) (outH 5) 80 := by decide +kernel
+theorem chkH6 : EdgeChk (σH 6) (head 6) (mid 6) (outH 6) 96 := by decide +kernel
+theorem chkH7 : EdgeChk (σH 7) (head 7) (mid 7) (outH 7) 112 := by decide +kernel
+theorem chkH8 : EdgeChk (σH 8) (head 8) (mid 8) (outH 8) 128 := by decide +kernel
+theorem chkH9 : EdgeChk (σH 9) (head 9) (mid 9) (outH 9) 144 := by decide +kernel
+theorem chkH10 : EdgeChk (σH 10) (head 10) (mid 10) (outH 10) 160 := by decide +kernel
+theorem chkH11 : EdgeChk (σH 11) (head 11) (mid 11) (outH 11) 176 := by decide +kernel
 
 /-- Each first round's leaf is the second round's start a round further. -/
 public theorem chkH : ∀ k < 12, EdgeChk (σH k) (head k) (mid k) (outH k) (8 * (2 * k)) := by
-  heavy_decide
+  intro k hk
+  match k, hk with
+  | 0, _ => exact chkH0
+  | 1, _ => exact chkH1
+  | 2, _ => exact chkH2
+  | 3, _ => exact chkH3
+  | 4, _ => exact chkH4
+  | 5, _ => exact chkH5
+  | 6, _ => exact chkH6
+  | 7, _ => exact chkH7
+  | 8, _ => exact chkH8
+  | 9, _ => exact chkH9
+  | 10, _ => exact chkH10
+  | 11, _ => exact chkH11
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Rounds
