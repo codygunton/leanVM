@@ -92,6 +92,19 @@ def AtC [Host] (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → 
       (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
   ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) c (P S inputs dst i m0) g st
 
+/-- A fact a loop's step keeps: one that reads the group (ghost 31), the message (ghosts 33 and
+100 to 159) and memory off the task's stack. -/
+def XKeep (S : Nat) (m0 : MachineData) (X : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
+  ∀ g g' d d', X g d → g' 31 = g 31 → g' 33 = g 33 → (∀ j < 60, g' (100 + j) = g (100 + j)) →
+    (∀ a, ¬Stk m0 S a → d'.dmem.get? a = d.dmem.get? a) → X g' d'
+
+/-- At cut `c` with `P` and `X`. -/
+def AtCX [Host] (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
+    (m0 : MachineData) (X : (Nat → BitVec 64) → MachineData → Prop) (c : Cut2)
+    (P : Nat → (Fin 3 → Vertical.Input) → (Fin 3 → BitVec 64) → Nat → MachineData →
+      (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
+  ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) c (fun g d => P S inputs dst i m0 g d ∧ X g d) g st
+
 /-- A search at a probe: the runs' buffer `buf` (ghost 37), the start `s` (38), `base` (40) and
 `size` (41, above 1) keeping `BsInv`, the half (42), the middle (39), `16 mid` (43) and the run
 there (44). -/

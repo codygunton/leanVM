@@ -65,9 +65,11 @@ theorem σFz_none {j : Nat} (hj : j < 60) : σFz.lookup j = none := by
   exact lookup_range'_lt 24 60 j hj
 
 /-- A staged group's words in memory, at the local area `l`'s `o`: block `v`'s word `(k, j)` at
-`o + 8 (12 v + 4 k + j)`. -/
-def wordsG (d : DataMem) (l : BitVec 64) (o : Nat) : Fin 16 → Fin 3 → Fin 4 → BitVec 64 :=
-  fun v k j => word d (l + BitVec.ofNat 64 (o + 8 * (12 * v.val + 4 * k.val + j.val)))
+`o + 8 (12 v + 4 k + j)`, its bytes `w v k j`'s. -/
+def StagedAt (d : DataMem) (l : BitVec 64) (o : Nat) (w : Fin 16 → Fin 3 → Fin 4 → BitVec 64) : Prop :=
+  ∀ (v : Fin 16) (k : Fin 3) (j : Fin 4), ∀ t < 8,
+    d.get? (l + BitVec.ofNat 64 (o + 8 * (12 * v.val + 4 * k.val + j.val)) + BitVec.ofNat 64 t) =
+      some (Sym.byteOf (w v k j) t)
 
 /-- After the challenge's setup and `memset` (`fz`): `Ph`, the challenge's words (ghosts 60 to 83),
 input groups `2 g` and `2 g + 1` staged in memory at 5632 and 7168, zeros at 1664. -/
@@ -75,8 +77,9 @@ structure Pfz [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   ch : ∀ q < 24, g (60 + q) = word m0.dmem (envW m0 5 + BitVec.ofNat 64 (8 * q))
-  st1 : groupOf (wordsG d.dmem (g 23) 5632) = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat)
-  st2 : groupOf (wordsG d.dmem (g 23) 7168) = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat + 1)
+  st1 : ∃ w, StagedAt d.dmem (g 23) 5632 w ∧ groupOf w = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat)
+  st2 : ∃ w, StagedAt d.dmem (g 23) 7168 w ∧
+    groupOf w = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat + 1)
   zero : ∀ j < 1536, d.dmem.get? (g 23 + BitVec.ofNat 64 (1664 + j)) = some 0
 
 section
@@ -118,8 +121,9 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     (by rw [hlow 30 (by decide)]; exact h30)
   -- the staged groups' words, kept by the walk and `memset`
   have hsg : ∀ o b : Nat, noW o wFo.S0 = true → sgW o b ⊆ fo.words → 3200 ≤ o → o + 1536 ≤ 8768 →
-      ∀ q < 192, word st2.data.dmem (g 23 + BitVec.ofNat 64 (o + 8 * q)) = g (b + q) :=
-    fun o b hs hws ho ho' q hq => word_of_bytes fun t ht => by
+      ∀ q < 192, ∀ t < 8, st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (o + 8 * q) + BitVec.ofNat 64 t) =
+        some (Sym.byteOf (g (b + q)) t) :=
+    fun o b hs hws ho ho' q hq t ht => by
       have e : (g 23 + BitVec.ofNat 64 (o + 8 * q) + BitVec.ofNat 64 t).toNat = (g 23).toNat + (o + (8 * q + t)) := by
         rw [addr_add, toNat_add_ofNat _ _ (by omega)]; omega
       rw [hout _ (fun h => by have := h.2; rw [e] at this; omega), addr_add, show o + 8 * q + t = o + (8 * q + t) by omega,
@@ -146,14 +150,12 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
       byte_now hpre (by omega) hP.mem (hxw _ (by omega)), hy, Option.getD_some]
   · rw [show gC σFz [] [] env st2.data 23 = g 23 from hlow 23 (by decide),
       show gC σFz [] [] env st2.data 31 = g 31 from hlow 31 (by decide), ← hP.st1]
-    congr 1
-    funext v kk jj
-    exact hsg 5632 400 fo_ok.2.2.1 (fun w hw => by simp [fo, mk, hw]) (by decide) (by decide) _ (by omega)
+    exact ⟨_, fun v kk jj => hsg 5632 400 fo_ok.2.2.1 (fun w hw => by simp [fo, mk, hw]) (by decide) (by decide) _
+      (by omega), rfl⟩
   · rw [show gC σFz [] [] env st2.data 23 = g 23 from hlow 23 (by decide),
       show gC σFz [] [] env st2.data 31 = g 31 from hlow 31 (by decide), ← hP.st2]
-    congr 1
-    funext v kk jj
-    exact hsg 7168 600 fo_ok.2.2.2 (fun w hw => by simp [fo, mk, hw]) (by decide) (by decide) _ (by omega)
+    exact ⟨_, fun v kk jj => hsg 7168 600 fo_ok.2.2.2 (fun w hw => by simp [fo, mk, hw]) (by decide) (by decide) _
+      (by omega), rfl⟩
 
 end
 

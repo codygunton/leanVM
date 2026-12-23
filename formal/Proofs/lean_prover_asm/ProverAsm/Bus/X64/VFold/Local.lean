@@ -32,6 +32,10 @@ def Mem (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64
     (d : MachineData) : Prop :=
   SameOutside m0.dmem d.dmem (W S inputs dst i m0)
 
+/-- The task's stack: the `S` bytes below the entry's RSP. -/
+def Stk (m0 : MachineData) (S : Nat) (a : BitVec 64) : Prop :=
+  (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat
+
 /-- The local area's base: 64-aligned, its 8768 bytes below the frame's 48, at most 63 bytes
 lower. -/
 def LocOk (m0 : MachineData) (l : BitVec 64) : Prop :=
@@ -248,9 +252,9 @@ theorem regions_base {c : Cut2} (hc : c.rs.take 10 = baseRs) (g : Nat → BitVec
   exact ⟨e 0 (by decide), e 6 (by decide), e 8 (by decide), e 9 (by decide)⟩
 
 /-- **The writes of a walk from a cut from `f` on**, in its dirty ranges, are `W`. -/
-theorem W_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+theorem stk_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
     (hc : c.rs.take 10 = baseRs) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 23))
-    {d : MachineData} {a : BitVec 64} (h : InLim (c.envAt k g d) dirtyB a) : W S inputs dst i m0 a := by
+    {d : MachineData} {a : BitVec 64} (h : InLim (c.envAt k g d) dirtyB a) : Stk m0 S a := by
   obtain ⟨h0, -, h8, -⟩ := regions_base (k := k) hc g d
   have hsf := stack_facts hpre
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
@@ -261,9 +265,24 @@ theorem W_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
   rcases hq with rfl | rfl <;> dsimp only at hb h1 h2
   · rw [h0] at hb; cases hb
     rw [h17, h48] at h1 h2
-    exact w_of_stack hpre (by omega) (by omega)
+    exact ⟨by omega, by omega⟩
   · rw [h8] at hb; cases hb
-    exact w_of_stack hpre (by omega) (by omega)
+    exact ⟨by omega, by omega⟩
+
+theorem W_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 23))
+    {d : MachineData} {a : BitVec 64} (h : InLim (c.envAt k g d) dirtyB a) : W S inputs dst i m0 a :=
+  have h := stk_dirty hpre hS hc hf hl h
+  w_of_stack hpre h.1 h.2
+
+/-- **A leaf's memory off the task's stack** is as at its cut. -/
+theorem stk_leaf (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 48 Out' H c P g st) (hl : LocOk m0 (g 23))
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyB = true) :
+    ∀ a, ¬Stk m0 S a → st'.data.dmem.get? a = st.data.dmem.get? a := fun a ha =>
+  (hm.sameOutside_within hA.wf hlim) a fun h => ha (stk_dirty hpre hS hc hA.fixed hl h)
 
 /-- **A leaf of a walk from a cut from `f` on keeps `Mem`.** -/
 theorem mem_dirty (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
