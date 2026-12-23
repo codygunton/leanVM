@@ -407,7 +407,7 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
     rows := ⟨hrows.tables, hrows.counts, hrows.live, hrows.disj, hrows.frame⟩
     rowsSeg := H.rowsSeg
     emptyOff := H.emptyOff
-    blocksRo := H.blocksRo
+    regionsRo := H.regionsRo
     rowsTable := H.rowsTable
     lanes := c.LK.lanes_frame _ _ _ _ _ H.lanes fun p hp ↦ hp.elim
       (fun h ↦ hag p (.inr (.inr (.inr (.inl h))))) fun h ↦

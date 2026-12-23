@@ -374,9 +374,10 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧ ¬ TableMem s.tb p ∧
     ¬ InRange (c.R - BitVec.ofNat 64 (c.hS + 8)) (c.hS + 16) p
   pos : ∀ b ∈ s.blocks, 0 < b.2
-  /-- The loop's blocks apart from the read-only data its calls read (`RoByte`). The static empty
-  groups are not `RoByte`'s: `emptyOff` states them apart. -/
-  blocksRo : ∀ b ∈ s.blocks, ∀ p, InRange b.1 b.2 p → ¬ SegWalk.RoByte p
+  /-- The fixed regions past the frame and the loop's blocks apart from the read-only data its
+  calls read (`RoByte`): what a step writes there is no constant. The static empty groups are not
+  `RoByte`'s: `emptyOff` states them apart. -/
+  regionsRo : ∀ r ∈ c.fixedRegs.tail ++ s.blocks, ∀ p, InRange r.1 r.2 p → ¬ SegWalk.RoByte p
   stack : ∀ r ∈ s.blocks ++ c.fixedRegs.tail,
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
 
@@ -385,6 +386,16 @@ theorem Held.rowsEmpty [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Hel
     ∀ b ∈ rowBlocks s.rs, ∀ e ∈ emptyCtrls s.h, Apart b.1 b.2 e 16 := fun b hb e he ↦ by
   have := H.emptyOff e he b (List.mem_append_right _ (by simp [LS.blocks, hb]))
   unfold Apart at this ⊢; omega
+
+/-- The loop's blocks apart from the read-only data (`Held.regionsRo`). -/
+theorem Held.blocksRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+    ∀ b ∈ s.blocks, ∀ p, InRange b.1 b.2 p → ¬ SegWalk.RoByte p := fun b hb ↦
+  H.regionsRo b (List.mem_append_right _ hb)
+
+/-- The fixed regions past the frame apart from the read-only data (`Held.regionsRo`). -/
+theorem Held.fixedRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+    ∀ r ∈ c.fixedRegs.tail, ∀ p, InRange r.1 r.2 p → ¬ SegWalk.RoByte p := fun r hr ↦
+  H.regionsRo r (List.mem_append_left _ hr)
 
 /-- **At a state of the loop**: RSP `R` (16-aligned), the direction flag clear, the segment's
 machine on its segment for calls with `hS` bytes of stack (and the return slot) (`SegOn`), the
