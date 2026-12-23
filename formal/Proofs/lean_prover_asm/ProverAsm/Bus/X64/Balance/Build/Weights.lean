@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Balance.Steps.Alloc
 public import ProverAsm.Bus.X64.Balance.Steps.Scan
 public import ProverAsm.Bus.X64.Balance.SamplesRun
 public import ProverAsm.Bus.X64.Balance.Forms.StepM
+public import ProverAsm.Bus.X64.Balance.Steps.First
 
 /-!
 # `prove_balance` from `β`'s draw to `count_weights`' block (776 to 781)
@@ -21,33 +22,32 @@ namespace ProverAsm.Bus.X64.Balance.Steps
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq and_self)
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult and_self add_eq)
 open ProverX64V3Clmul.Bus.LeafProveBalance (code)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 @[expose] public section
 
-/-- The ghosts `vs` a leaf's edge from `A` to `B` gives (`sigmaOf`), each its value. -/
-def hasG (A B : Cut2) (vs : List (Nat × Sym)) (lf : Leaf) : Bool :=
-  vs.all fun q => sv (sigmaOf A B lf.S) q.1 == q.2
-
-theorem gOf_hasG [Kraken.Labels] {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (h : hasG A B vs lf = true)
-    (env : Env) {j : Nat} {v : Sym} (hv : (j, v) ∈ vs) : gOf (sigmaOf A B lf.S) env j = v.eval env := by
+theorem gC_hasG [Kraken.Labels] {A B : Cut2} {ex : List Nat} {vs : List (Nat × Sym)} {lf : Leaf}
+    (h : hasG A B ex vs lf = true) {res : List (Reg64 × Nat)} {j : Nat}
+    (hj : res.find? (fun q => q.2 == j) = none) (env : Env) (d : MachineData) {v : Sym} (hv : (j, v) ∈ vs) :
+    gC (sigmaOf A B lf.S ex) res [] env d j = v.eval env := by
   have := List.all_eq_true.mp h _ hv
   simp only [beq_iff_eq] at this
-  show (sv _ j).eval env = _
-  rw [this]
+  rw [gC_sv hj, this]
 
-/-- **At `β`'s draw**: no facts past `BaseE`'s. -/
-def Q776 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ _ => True
+/-- **At `β`'s draw**: the push side's `16` (ghost 40). -/
+def Q776 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ _ g _ =>
+  g 40 = BitVec.ofNat 64 16
 
-/-- **After `count_weights`' `malloc(384)`** (779): RAX (ghost 31) null or a block of `L`. -/
+/-- **After `count_weights`' `malloc(384)`** (779): RAX (ghost 31) null or a block of `L`; R13 (34) `16`, the
+frame's bound `2^59 - 1` (1008). -/
 def Q779 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g _ =>
-  g 31 = 0 ∨ (g 31, 384) ∈ L
+  (g 31 = 0 ∨ (g 31, 384) ∈ L) ∧ g 34 = BitVec.ofNat 64 16 ∧ g 1008 = BitVec.ofNat 64 576460752303423487
 
-/-- **`count_weights`' block** (781): region 7 (ghost 1400) a block of `L`. -/
+/-- **`count_weights`' block** (781): region 7 (ghost 1400) a block of `L`; R13 (33) `16`, the bound (1008). -/
 def Q781 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g _ =>
-  (g 1400, 384) ∈ L
+  (g 1400, 384) ∈ L ∧ g 33 = BitVec.ofNat 64 16 ∧ g 1008 = BitVec.ofNat 64 576460752303423487
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -63,7 +63,7 @@ theorem base776 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g st) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (BaseE rt S σ0 m0 a [7] cB Q776) g st := by
   obtain ⟨σ, ⟨hL, -, hw, hnb, -⟩, -⟩ := hA.p
-  obtain ⟨hdf, hargs, -, -, -, -, -, hrt, -⟩ := hL
+  obtain ⟨hdf, hargs, -, -, -, h40, -, hrt, -⟩ := hL
   have hd : ∀ q ∈ cB.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ cB.born ∧ ∃ j n, cB.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n) := fun q hq => by
     simp only [cB, dirtyF, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -95,10 +95,60 @@ theorem base776 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         cases hb
   refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hdf, hargs, σ, [(g 79, 384)],
     ⟨hrt, hA.kept, ⟨List.pairwise_singleton _ _, fun x hx => ?_⟩,
-      fun p hp => input_kept h hS hA cB_rs rfl hd hp⟩, hreg, trivial⟩
+      fun p hp => input_kept h hS hA cB_rs rfl hd hp⟩, hreg, h40⟩
   rw [List.mem_singleton] at hx
   subst hx
   exact ⟨Nat.succ_pos _, hnb, hw⟩
+
+omit [Host] in
+/-- A condition a leaf holds. -/
+theorem allOf_mem {α : Type} {P : α → Prop} : ∀ {l : List α}, AllOf P l → ∀ {x}, x ∈ l → P x
+  | _ :: _, h, _, .head _ => h.1
+  | _ :: _, h, _, .tail _ hx => allOf_mem h.2 hx
+
+/-- **A `malloc(n)`** from `A` (entry regions `entryB ++ XA`, its leaf writing none of `XA`) returning to `c.B`
+(regions `rsF`, bounds `alignL`, no aliases): at `c.B` with `BaseE [] c.B Q'`, given `Q'` after the return from `Q`,
+the blocks `got (RAX) n ++ L`. -/
+theorem malloc_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
+    {A : Cut2} {XA : List Nat} {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseE rt S σ0 m0 a XA A Q) g st)
+    {extA : List (Nat × Nat)} (hrsA : A.rs = rsF ++ extA) (hlabA : A.labels = labsF) {c : CallB}
+    (hp7 : c.p = 7) (hcp : c.cp = []) (hrsB : c.B.rs = rsF ++ [])
+    (hbdB : c.B.bounds = alignF ++ [120, 1144, 1224, 2088].map fun o => alignFactAt 0 o 16) (halB : c.B.aliases = [])
+    {lf : Leaf} (hok : leafOk A (.callTo c) lf = true) (hlimA : missesR XA lf = true)
+    {st1 : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" c.B.i)
+    {n : Nat} (hn : 0 < n) (hrdi : (reg st1.data .rdi).toNat = n)
+    (hQ : ∀ (st2 : MachineState) σ σ1 L, Q σ L g st.data →
+      Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
+      (BaseE rt S σ0 m0 a [] c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hS : fsz ≤ S := by omega
+  have hl7 : c.B.rs.length = 7 := by rw [hrsB, rsF_eq]; rfl
+  have hpos : c.B.rs.all (0 < ·.2) = true := by rw [hrsB, rsF_eq]; decide
+  have hborn : (List.range' 7 (c.B.rs.length - 7)).all
+      (fun r => ([] : List Nat).contains r || c.B.born.contains r) = true := by rw [hl7]; rfl
+  refine alloc_stepE (XB := []) h hSr hA hrsA hlabA hok hlimA hl hstop hp7 hcp hrsB hpos hborn hbdB
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ m.df = false)
+    (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, h2⟩) hn (al := MallocAligned n)
+    (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_
+  intro st2 σ σ1 L _ _ hq _ _ _
+  have h0 : (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data).regions[0]? =
+      some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
+    show (c.B.regions _)[0]? = _
+    rw [Cut.regions_get, hrsB, rsF_eq]
+    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some]
+    rw [CallB.ghosts, gC_low (leafOk_call_low hok).2.1 (leafOk_call_low hok).2.2.1 _ _ (by decide : 17 < 31)]
+    exact congrArg (fun x => some (x, fsz + 72)) (base17 hA)
+  refine ⟨fun r b n h7 hb => (no_new hl7 h7 hb).elim, fun r hr => absurd hr List.not_mem_nil,
+    fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hl7 h7 hb).elim, fun q hq => (by rw [halB] at hq; cases hq),
+    fun q hq => ?_, hQ st2 σ σ1 L hq⟩
+  simp only [List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hq
+  obtain ⟨o, ho, rfl⟩ := hq
+  exact alignFact_ok h hS h0 (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+    (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
 
 /-- **`count_weights`' `malloc(384)`** (778 to 779). -/
 theorem e776 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
@@ -106,45 +156,22 @@ theorem e776 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz �
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (BaseE rt S σ0 m0 a [7] cB Q776) g st)
     {lf : Leaf} (hok : leafOk cB (.callTo { B := c779, p := 7, res := [(.rax, 31)], args := [(.rdi, .lit 384)] })
       lf = true)
-    (hlim : (limOf lf.S).all (fun q => !([7] : List Nat).contains q.1) = true)
+    (hchk : (missesR [7] lf && hasG cB c779 [31] [(34, .var 40), (1008, .lit 576460752303423487)] lf) = true)
     {st1 : MachineState} (hl : lf.Holds (cB.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 779) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c779
       (BaseE rt S σ0 m0 a [] c779 Q779) g' st2) st1 := by
-  have hS : fsz ≤ S := by omega
-  have hrdi : (reg st1.data .rdi).toNat = 384 := by
-    rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _ (leafOk_call_arg hok (r := .rdi) (v := .lit 384) (by simp))]
-    rfl
-  have hrs : c779.rs = rsF ++ [] := (List.append_nil _).symm
-  have hpos : c779.rs.all (0 < ·.2) = true := by decide
-  have hborn : (List.range' 7 (c779.rs.length - 7)).all
-      (fun r => ([] : List Nat).contains r || c779.born.contains r) = true := by decide
-  have hbd : c779.bounds = alignF ++ [120, 1144, 1224, 2088].map fun o => alignFactAt 0 o 16 := rfl
-  refine (alloc_stepE (XB := []) h hSr hA cB_rs rfl hok hlim hl hstop rfl rfl hrs hpos hborn hbd
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ m.df = false)
-    (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
-    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, h2⟩) (n := 384) (by decide) (al := MallocAligned 384)
-    (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
-  intro st2 σ σ1 L _ _ _ _ _ _
-  have hg := gC_rax (sigmaOf cB c779 lf.S (exOf [(.rax, 31)] [])) 31 (cB.envAt k g st.data) st2.data
-  have h0 : (c779.envAt k (gC (sigmaOf cB c779 lf.S (exOf [(.rax, 31)] [])) [(.rax, 31)] []
-      (cB.envAt k g st.data) st2.data) st2.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
-    show (c779.regions _)[0]? = _
-    rw [Cut.regions_get, hrs, rsF_eq]
-    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some]
-    rw [gC_low (leafOk_call_low hok).2.1 (leafOk_call_low hok).2.2.1 _ _ (by decide : 17 < 31)]
-    exact congrArg (fun x => some (x, fsz + 72)) (base17 hA)
-  refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r hr => absurd hr List.not_mem_nil,
-    fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim, (fun _ hq => by cases hq), fun q hq => ?_, ?_⟩
-  · simp only [List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hq
-    obtain ⟨o, ho, rfl⟩ := hq
-    exact alignFact_ok h hS h0 (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
-      (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
-  · simp only [Q779, CallB.ghosts, hg]
+  simp only [Bool.and_eq_true] at hchk
+  refine (malloc_step h hSr hmal hA cB_rs rfl rfl rfl rfl rfl rfl hok hchk.1 hl hstop (n := 384) (by decide)
+    (by rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _
+      (leafOk_call_arg hok (r := .rdi) (v := .lit 384) (by simp))]; rfl)
+    fun st2 σ σ1 L hq => ⟨?_, ?_, ?_⟩).mono fun _ h => ⟨_, h⟩
+  · simp only [CallB.ghosts, gC_rax]
     unfold got
     split
     · exact .inl ‹_›
     · exact .inr List.mem_cons_self
+  · exact (gC_hasG hchk.2 rfl _ _ (List.mem_cons_self)).trans hq
+  · exact gC_hasG hchk.2 rfl _ _ (List.mem_cons_of_mem _ List.mem_cons_self)
 
 /-- **At `β`'s draw** (`cB`): after `count_weights`' `malloc(384)`, at `c779`. -/
 theorem step_cB (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
@@ -154,12 +181,13 @@ theorem step_cB (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePre r
       (BaseE rt S σ0 m0 a [] c779 Q779) g st) st := by
   have hB := base776 h (by omega) hA
   have hw := wB_ok
-  have hlim := wB_lim
-  rw [wB] at hw hlim
+  have hc := wB_chk
+  rw [wB] at hw hc
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
-    Bool.and_true, Bool.and_eq_true] at hw hlim
+    Bool.and_true] at hw hc
+  simp only [Bool.and_eq_true] at hw
   refine At2.walk hp hB (cuts := cutsC) (jt := jumpTargets) wB ⟨rfl, trivial⟩
-    ⟨fun st1 hl => e776 h hSr hmal hB hw.2 hlim hl rfl, trivial⟩
+    ⟨fun st1 hl => e776 h hSr hmal hB hw.2 (by simpa only [Bool.and_eq_true] using hc) hl rfl, trivial⟩
 
 /-- **A table of `balanceRodata`** (its first `n` bytes) is apart from the frame with the stack arguments and from
 the result. -/
@@ -242,11 +270,13 @@ theorem e779_781 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hlow 17 (by decide), base17 hA]
   refine edge_stepE (XA := []) (XB := [8]) h hS hA hrsA rfl hrs hpos hborn hbd hok
     (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs' hreg hq => ?_
-  have hL : (g 31, 384) ∈ L := hq.resolve_left hnz
+  have hL : (g 31, 384) ∈ L := hq.1.resolve_left hnz
   obtain ⟨x, hxL, -⟩ : ∃ x ∈ L, x = (g 31, 384) := ⟨_, hL, rfl⟩
   have hnew := (hs'.2.2.1.2 _ hL).2.1
   refine ⟨fun r b n h7 hb => ?_, fun r hr => ?_, fun r r2 b n b2 n2 h7 hne hx hb hb2 hro => ?_,
-    fun q hq => ?_, fun q hq => ?_, show (_, 384) ∈ L by rw [g1400]; exact hL⟩
+    fun q hq => ?_, fun q hq => ?_, show (_, 384) ∈ L by rw [g1400]; exact hL,
+    by rw [show gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) 33 = g 34 by rw [hσ]; rfl]; exact hq.2.1,
+    by rw [show gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) 1008 = g 1008 by rw [hσ]; rfl]; exact hq.2.2⟩
   · obtain rfl | rfl : r = 7 ∨ r = 8 := by have := hlen hb; omega
     · rw [hreg7, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
@@ -328,6 +358,94 @@ theorem step_c779 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell s
   refine At2.walk hp hA (cuts := cutsC) (jt := jumpTargets) w779 ⟨trivial, trivial, trivial⟩
     ⟨fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h1'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
      fun st' hl => .done _ (.inr ⟨_, e779_781 h hS hA h2 hl (nz_of_test hl.2.1)⟩), trivial⟩
+
+omit [Host] in
+/-- `x << 4` at 64 bits, `16 x` below `2^64`. -/
+theorem shl4_apply (x : BitVec 64) (h : 16 * x.toNat < 2 ^ 64) :
+    (BinOp.apply .shl .W64 x (BitVec.ofNat 64 4)).toNat = 16 * x.toNat := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by decide
+  simp only [BinOp.apply, low, ext, hs, Width.bits, BitVec.setWidth_eq, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+  rw [Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- **The columns' block** (871): RAX (ghost 31) null or a block of `L` of `16 (g 36)` bytes, `g 36` the columns
+and `16` (`0 < g 36 < 2^59`). -/
+def Q871 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g _ =>
+  (g 31 = 0 ∨ (g 31, 16 * (g 36).toNat) ∈ L) ∧ 0 < (g 36).toNat ∧ (g 36).toNat < 2 ^ 59
+
+/-- **The columns' `malloc`** (781 to 871): `16 (n + 16)` bytes, `n` the columns, checked below `2^63`. -/
+theorem e781 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 Q781) g st)
+    {lf : Leaf} (hok : leafOk c781 (.callTo call781) lf = true)
+    (hchk : (missesR [8] lf && lf.conds.contains (.or (.cmp .ult .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008))
+      (.cmp .eq .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008)), true) &&
+      hasG c781 c871 [31] [(36, .bin .add .W64 (.var 25) (.var 33))] lf) = true)
+    {st1 : MachineState} (hl : lf.Holds (c781.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 871) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c871
+      (BaseE rt S σ0 m0 a [] c871 Q871) g' st2) st1 := by
+  simp only [Bool.and_eq_true] at hchk
+  obtain ⟨⟨hmiss, hcond⟩, hg⟩ := hchk
+  obtain ⟨-, hargs, σ, L, -, -, -, h33, h1008⟩ := hA.p
+  have hc : SBool.eval (c781.envAt k g st.data) (.or (.cmp .ult .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008))
+      (.cmp .eq .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008))) = true :=
+    allOf_mem hl.2.1 (List.contains_iff_mem.mp hcond)
+  have hx : (g 25 + g 33).toNat ≤ 576460752303423487 := by
+    have h8 : (g 1008).toNat = 576460752303423487 := by rw [h1008]; rfl
+    simp only [SBool.eval, Sym.eval, cmp_ult, cmp_eq, add_eq, Bool.or_eq_true, decide_eq_true_eq,
+      beq_iff_eq] at hc
+    rcases hc with hc | hc
+    · exact Nat.le_of_lt (h8 ▸ hc)
+    · exact (congrArg BitVec.toNat hc).trans h8 |>.le
+  have hcols := (pre_inputs h (d := m0.dmem) fun _ _ => rfl).2.2.2.2.2.2.1
+  have hn3 := (pre_inputs h (d := m0.dmem) fun _ _ => rfl).2.2.2.2.2.2.2.1
+  have hnw := hcols.1
+  unfold NoWrap at hnw
+  have hlen : (g 25).toNat = a.cols.length := by
+    rw [args_ofNat h hargs (k := 2) (by decide), BitVec.toNat_ofNat, hn3, Nat.mod_eq_of_lt (by omega)]
+  have hxv : (g 25 + g 33).toNat = a.cols.length + 16 := by
+    rw [BitVec.toNat_add, hlen, h33, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide : 16 < 2 ^ 64),
+      Nat.mod_eq_of_lt (by omega)]
+  have h36 : ∀ d, call781.ghosts c781 lf.S (c781.envAt k g st.data) d 36 = g 25 + g 33 := fun d =>
+    (gC_hasG hg rfl _ _ List.mem_cons_self).trans (add_eq _ _)
+  refine (malloc_step (c := call781) h hSr hmal hA rfl rfl rfl rfl rfl rfl rfl hok hmiss hl hstop
+    (n := 16 * (a.cols.length + 16)) (by omega) ?_ fun st2 σ σ1 L hq => ⟨?_, ?_, ?_⟩).mono fun _ h => ⟨_, h⟩
+  · rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _ (leafOk_call_arg hok (r := .rdi)
+      (v := Sym.bin .shl .W64 (Sym.bin .add .W64 (.var 25) (.var 33)) (.lit 4)) List.mem_cons_self)]
+    show (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 25) (g 33)) (BitVec.ofNat 64 4)).toNat = _
+    rw [add_eq, shl4_apply _ (by rw [hxv]; omega), hxv]
+  · show (_ = 0 ∨ (_, 16 * (call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data 36).toNat) ∈ _)
+    rw [h36, hxv]
+    simp only [CallB.ghosts, call781, gC_rax]
+    unfold got
+    split
+    · exact .inl ‹_›
+    · exact .inr List.mem_cons_self
+  · show 0 < (call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data 36).toNat
+    rw [h36, hxv]
+    omega
+  · show (call781.ghosts c781 lf.S (c781.envAt k g st.data) st2.data 36).toNat < 2 ^ 59
+    rw [h36]
+    omega
+
+/-- **`count_weights`' block** (`c781`): after the columns' `malloc`, at `c871`, or a stop. -/
+theorem step_c781 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 Q781) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0)
+      c871 (BaseE rt S σ0 m0 a [] c871 Q871) g st) st := by
+  have hw := w781_ok
+  have hc := w781_chk
+  rw [w781] at hw hc
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, List.take_succ_cons, List.take_zero] at hw hc
+  simp only [Bool.and_eq_true] at hw
+  obtain ⟨-, h1, h2⟩ := hw
+  have h2' := h2
+  simp only [leafOk, Bool.and_eq_true, beq_iff_eq] at h2'
+  refine At2.walk hp hA (cuts := cutsC) (jt := jumpTargets) w781 ⟨rfl, trivial, trivial⟩
+    ⟨fun st1 hl => (e781 h hSr hmal hA h1 hc hl rfl).mono fun _ h => .inr h,
+     fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h2'.2 (by decide) hl.2.2).mono fun _ h => .inl h, trivial⟩
 
 end
 

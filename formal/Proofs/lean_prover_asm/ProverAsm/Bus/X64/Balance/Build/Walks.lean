@@ -91,13 +91,26 @@ sym_walk w1475 := run code jumpTargets cutsC c1475.i c1475.S
 sym_walk w1507 := run code jumpTargets cutsC c1507.i c1507.S
 sym_walk w1549 := run code jumpTargets cutsC c1549.i c1549.S
 
+/-- The columns' `malloc` from `c781`: `16 (g 25 + g 33)` bytes, back at `c871`. -/
+def call781 : CallB :=
+  { B := c871, p := 7, res := [(.rax, 31)],
+    args := [(.rdi, Sym.bin .shl .W64 (Sym.bin .add .W64 (.var 25) (.var 33)) (.lit 4))] }
+
+/-- The ghosts `vs` a leaf's edge or call (results `ex`) from `A` to `B` gives (`sigmaOf`), each its value. -/
+def hasG (A B : Cut2) (ex : List Nat) (vs : List (Nat × Sym)) (lf : Leaf) : Bool :=
+  vs.all fun q => sv (sigmaOf A B lf.S ex) q.1 == q.2
+
+/-- The leaf writes no region of `X`. -/
+def missesR (X : List Nat) (lf : Leaf) : Bool := (limOf lf.S).all fun q => !X.contains q.1
+
 theorem wB_ok : (run code jumpTargets cutsC cB.i cB.S).all (walkB cB
     [.callTo { B := c779, p := 7, res := [(.rax, 31)], args := [(.rdi, .lit 384)] }]) = true := by
   rw [wB]; decide +kernel
 
-/-- `β`'s draw's walk writes no byte of the `FiatShamirState` (region 7, an entry region of `cB`). -/
-theorem wB_lim : (run code jumpTargets cutsC cB.i cB.S).all
-    (fun lv => lv.all fun lf => (limOf lf.S).all fun q => !([7] : List Nat).contains q.1) = true := by
+/-- `β`'s draw's walk writes no byte of the `FiatShamirState` (region 7, an entry region of `cB`), and gives
+`count_weights`' cut the push side's `16` (40), the bound `2^59 - 1` (1008). -/
+theorem wB_chk : (run code jumpTargets cutsC cB.i cB.S).all (fun lv => lv.all fun lf => missesR [7] lf &&
+    hasG cB c779 [31] [(34, .var 40), (1008, .lit 576460752303423487)] lf) = true := by
   rw [wB]; decide +kernel
 
 theorem w779_ok : (run code jumpTargets cutsC c779.i c779.S).all (walkB c779
@@ -107,8 +120,16 @@ theorem w779_ok : (run code jumpTargets cutsC c779.i c779.S).all (walkB c779
   rw [w779]; decide +kernel
 
 theorem w781_ok : (run code jumpTargets cutsC c781.i c781.S).all (walkB c781
-    [.callTo { B := c871, p := 7, res := [(.rax, 31)] },
+    [.callTo call781,
     .stop]) = true := by
+  rw [w781]; decide +kernel
+
+/-- The columns' `malloc`'s leaf (the first) writes no region of `F192::ONE` (8), its size checked against the bound
+(1008), and gives the next cut the size's `16`ths (36). -/
+theorem w781_chk : (run code jumpTargets cutsC c781.i c781.S).all (fun lv => (lv.take 1).all fun lf =>
+    missesR [8] lf && lf.conds.contains (.or (.cmp .ult .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008))
+      (.cmp .eq .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008)), true) &&
+    hasG c781 c871 [31] [(36, .bin .add .W64 (.var 25) (.var 33))] lf) = true := by
   rw [w781]; decide +kernel
 
 theorem w871_ok : (run code jumpTargets cutsC c871.i c871.S).all (walkB c871
