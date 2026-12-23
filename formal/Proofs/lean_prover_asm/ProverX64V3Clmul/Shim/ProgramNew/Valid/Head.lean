@@ -50,7 +50,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 /-- The encode loop's multiples of `n`: ghost `40 + i`. -/
 theorem encG_mult {g : Nat → BitVec 64} (hG : EncG r g) {i : Nat} (hi : i < 16) (h8 : i ≠ 8) :
     g (40 + i) = BitVec.ofNat 64 (encMult.getD i 0 * r.prog.length) := by
-  rw [hG.2.2.2.2.2.1 i hi h8, List.getD_eq_getElem _ _ hi]
+  rw [hG.2.2.2.2.2.2.1 i hi h8, List.getD_eq_getElem _ _ hi]
 
 /-- **A word of instruction `pc`** at a loop cut: the load of its region. -/
 theorem load_at {c : Cut2} {pc : Nat} {g : Nat → BitVec 64} {d : MachineData}
@@ -110,7 +110,7 @@ structure LoopG (r : Run) (pc : Nat) (g : Nat → BitVec 64) : Prop where
 
 theorem PLoop.g {pc : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PLoop rt r pc g d) :
     LoopG r pc g :=
-  ⟨hP.1.2.1.1, hP.2.2.1, hP.2.2.2.1, hP.1.2.1.2.2.1, encG_mult hP.1.2.1 (i := 0) (by decide) (by decide),
+  ⟨hP.1.2.1.1, hP.2.2.1, hP.2.2.2.1, hP.1.2.1.2.2.2.1, encG_mult hP.1.2.1 (i := 0) (by decide) (by decide),
     hP.2.2.2.2.1, hP.2.2.2.2.2.1, fun _ hi h8 => encG_mult hP.1.2.1 hi h8⟩
 
 /-- **A bounds check at a loop leaf**: `g (40 + i) + pc < 16 n`, its failure a contradiction. -/

@@ -68,7 +68,7 @@ theorem colSym_eval {g : Nat → BitVec 64} (hG : EncG r g) {d : MachineData} {i
     (hi : i < 13) :
     (colSym i).eval (valid0.envAt r.k g d) =
       g 31 + BitVec.ofNat 64 (8 * (cols.getD i 0 * r.prog.length)) := by
-  obtain ⟨-, -, h30, -, -, hm, h48⟩ := hG
+  obtain ⟨-, -, -, h30, -, -, hm, h48⟩ := hG
   have e40 : g 40 = BitVec.ofNat 64 (16 * r.prog.length) := hm 0 (by decide) (by decide)
   have e41 : g 41 = BitVec.ofNat 64 (3 * r.prog.length) := hm 1 (by decide) (by decide)
   have e43 : g 43 = BitVec.ofNat 64 (5 * r.prog.length) := hm 3 (by decide) (by decide)
@@ -97,7 +97,7 @@ theorem v0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
     Eventually (step1 Host.exe) (fun st' ↦ r.In S err (PErr rt r) st' ∨
       ∃ g', r.At S head (PLoop rt r 0) g' st') st := by
   have hv := hA.p
-  obtain ⟨h0, h57, h30, -⟩ := hv.2.1
+  obtain ⟨h0, h57, -, h30, -⟩ := hv.2.1
   have hn : (g 30).toNat = r.prog.length := by
     rw [h30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans h57 (by decide))]
   refine At2.walk hr.1 hA wV0 ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -123,7 +123,7 @@ theorem v0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
       refine ⟨PValid0.congr hlow hv', hp.1, hp.2, h0, rfl, ?_, fun i hi => ?_, fun i hi => ?_,
         fun p hp => absurd hp (Nat.not_lt_zero _)⟩
       · show (Sym.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 43) (.lit 2))).eval _ = _
-        have e43 : g 43 = BitVec.ofNat 64 (5 * r.prog.length) := hv.2.1.2.2.2.2.2.1 3 (by decide)
+        have e43 : g 43 = BitVec.ofNat 64 (5 * r.prog.length) := hv.2.1.2.2.2.2.2.2.1 3 (by decide)
           (by decide)
         simp only [Sym.eval, envAt_vars, BinOp.apply, low_W64, ext_W64, e43,
           ← BitVec.natCast_eq_ofNat, Nat.cast_mul, Nat.cast_ofNat]

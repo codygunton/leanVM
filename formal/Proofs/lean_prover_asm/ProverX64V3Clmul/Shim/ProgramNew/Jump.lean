@@ -44,7 +44,7 @@ theorem jt_entry (hr : r.Ok rt S) (hS : fsz ≤ S) {c : Cut2}
       wordOf st.data.dmem ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 (4 * j)) 4 = v.toNat ∧
       (Kraken.label! t.1).toBitVec + v.signExtend 64 = (Kraken.label! t.2[j]).toBitVec := by
   have hpre := hr.2
-  obtain ⟨-, -, hap, -, hjt⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
+  obtain ⟨-, -, hap, -, hjt⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht
   obtain ⟨v, hbytes, hv⟩ := hjt j hj
   refine ⟨v, ?_, hv⟩
   have hw := wordAt_of_digits (d := r.m0.dmem)

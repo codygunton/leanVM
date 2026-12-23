@@ -38,8 +38,9 @@ variable [Kraken.Labels] {rt : Runtime} {r : Run}
 /-- `valid0`'s facts over ghosts that agree below `80`. -/
 theorem PValid0.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : ∀ j < 80, g' j = g j)
     (hv : PValid0 rt r g d) : PValid0 rt r g' d := by
-  obtain ⟨henc, ⟨h0, h57, h30, h33, h36, hm, h48⟩, hrt, hw⟩ := hv
-  refine ⟨henc, ⟨h0, h57, by rw [h 30 (by decide), h30], by rw [h 33 (by decide), h33],
+  obtain ⟨henc, ⟨h0, h57, hal, h30, h33, h36, hm, h48⟩, hrt, hw⟩ := hv
+  refine ⟨henc, ⟨h0, h57, by rw [h 31 (by decide)]; exact hal, by rw [h 30 (by decide), h30],
+    by rw [h 33 (by decide), h33],
     by rw [h 36 (by decide), h36], fun i hi h8 => ?_, ?_⟩, by rw [h 31 (by decide)]; exact hrt,
     by rw [h 31 (by decide)]; exact hw⟩
   · have : i < 16 := hi
@@ -223,7 +224,7 @@ theorem fresh_words (hr : r.Ok rt S) (hS : fsz ≤ S) {pc j : Nat} {regs : List 
 /-- The stacked buffer's block, `128 n` bytes. -/
 theorem vecBlock_stacked {g : Nat → BitVec 64} (hG : EncG r g) :
     vecBlock 8 (g 36).toNat (g 31).toNat = [(g 31, 128 * r.prog.length)] := by
-  obtain ⟨h0, h57, -, -, h36, -⟩ := hG
+  obtain ⟨h0, h57, -, -, -, h36, -⟩ := hG
   have h16 : 16 * r.prog.length < 2 ^ 64 := by
     have := Nat.mul_lt_mul_of_pos_left h57 (show 0 < 16 by decide)
     exact Nat.lt_trans this (by decide)
