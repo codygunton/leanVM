@@ -349,7 +349,7 @@ theorem utf8At (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty : A.
   have hro : ((Kraken.label! utf8WidthLabel).toBitVec, 256) ∈ startRo := by simp [startRo]
   have hr : ((Kraken.label! utf8WidthLabel).toBitVec, 256) ∈ staticRegions := by
     simp [staticRegions, hro]
-  have hlen : utf8WidthBytes.length = 256 := by decide
+  have hlen : utf8WidthBytes.length = 256 := by decide +kernel
   obtain ⟨hc, -⟩ := h.statics
   obtain ⟨hbytes, hal⟩ := hc.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, gb, -, hreg, -⟩ := h.statics
@@ -475,6 +475,16 @@ theorem condEq [Kraken.Labels] {env : Env} {a b : Sym}
 theorem condNe [Kraken.Labels] {env : Env} {a b : Sym}
     (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = true) : a.eval env ≠ b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
+
+theorem lookupNone {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, j ≠ q.1) :
+    σ.lookup j = none := by
+  induction σ with
+  | nil => rfl
+  | cons q σ ih =>
+    obtain ⟨k, v⟩ := q
+    have hk : j ≠ k := h (k, v) List.mem_cons_self
+    simp only [List.lookup, beq_false_of_ne hk]
+    exact ih fun q' h' ↦ h q' (List.mem_cons_of_mem _ h')
 
 /-- A ghost's test against `0`. -/
 theorem cnd0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}

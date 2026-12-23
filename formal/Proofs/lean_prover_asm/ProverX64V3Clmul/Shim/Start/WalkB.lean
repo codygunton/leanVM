@@ -606,7 +606,101 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
         refine (h.areas _ (hbyt t ht').1).2.1 ?_
         rw [← he, ← stack_scratch h, inRange_iff (by omega), toNat_add_ofNat _ _ (by omega), hsb]
         omega
-    sorry
+    have hheld : ∀ r b n, 6 ≤ r → (l44.envAt c.k g s.data).regions[r]? = some (b, n) → ∀ i < n,
+        c.Held (b + BitVec.ofNat 64 i) := fun r b n h6 hr i hi ↦ by
+      have hr7 : r < 7 := regions_lt hr
+      have hr6 : r = 6 := by omega
+      subst hr6
+      have e6 : (l44.envAt c.k g s.data).regions[6]? = some (g 128, 8) := rfl
+      rw [e6] at hr
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      have hg128 : g 128 = BitVec.ofNat 64 (c.pNL + 8 * j) := (Env.base_eq e6).symm.trans hb6
+      rw [hg128]
+      obtain ⟨hR, hm0⟩ := hRN i hi
+      exact held_of h hm0 (h.areas _ hR).1 (h.areas _ hR).2.1 fun hsm ↦ (h.sm _ hsm).2.2.2.2.1 hR
+    refine (call_step h hrs rfl hA hheld hm hpc (todo := vecBlock 16 c.A.names.length (g 31).toNat)
+      hn hk1 hrsp (hu8 _) hpre rfl (σs := σU) (res := []) (resM := u8M) (lim := dirty0)
+      (clim := [(0, 24, 48)]) (G := fun _ ↦ False) (fun _ h ↦ h.elim) (by decide +kernel)
+      (by decide) rfl rfl (by decide +kernel) fun s2 hq ↦ ?_).bind fun s2 h2 ↦ kU _ s2 h2
+    obtain ⟨hsv, hdf2, hso, hiff, hval⟩ := hq
+    have hWF : ∀ a, InRange (reg s1.data .rdi) 24 a → InRange c.base (fsz + 8) a := fun a ha ↦
+      inFrameOf h (o := 24) (n := 24) (by decide) (by decide) (by rw [← hrdi]; exact ha)
+    have hrp : RtPost c.rt c.S σ σ (InRange (reg s1.data .rdi) 24) s1.data s2.data :=
+      rtPost_pure h hn hk1 hrsp (fun a ha ↦ writable_inFrame h (hWF a ha)) hsv hso
+    have hBelow : ∀ a, InRange (rspOf s1.data - BitVec.ofNat 64 c.S) c.S a → c.Below a :=
+      fun a ha ↦ by rwa [hrsp] at ha
+    have hkeep : ∀ a, ¬ InRange c.base (fsz + 8) a → ¬ c.Below a →
+        s2.data.dmem.get? a = s1.data.dmem.get? a := fun a h1 h2 ↦
+      hso a fun hx ↦ hx.elim (fun hx ↦ h1 (hWF a hx)) fun hx ↦ h2 (hBelow a hx)
+    refine ⟨σ, _, hrp, fun a ha ↦ .inl ?_, fun a ha ↦ .inl ha,
+      fun b hbm ↦ ⟨(ht.2 b hbm).1, fun i hi hwi ↦
+        (held_inFrame h (hWF _ hwi)).not_fresh ((ht.2 b hbm).2.1 i hi)⟩, fun hn2 htt _ ↦ ?_⟩
+    · refine ⟨(0, 24, 48), List.mem_singleton_self _, c.base, fsz + 8,
+        base0 rfl hA.fixed s.data _, ?_⟩
+      have hx : (c.base + BitVec.ofNat 64 24).toNat = c.base.toNat + 24 :=
+        toNat_add_ofNat _ _ (by omega)
+      rw [hrdi, inRange_iff (by omega), hx] at ha
+      exact ⟨by simp only; omega, by simp only; omega⟩
+    -- The runtime as before, the input's areas, the hole, the buffer.
+    have hR2 : ∀ p, c.R p → (c.m0.dmem.get? p).isSome → s2.data.dmem.get? p = c.m0.dmem.get? p :=
+      fun p hp hm0 ↦ by
+        rw [hkeep p (fun hf ↦ (h.areas p hp).2.1 (frame_scratch h hf))
+          fun hb' ↦ (h.areas p hp).2.1 ((stack_scratch h).mp (below_stack h hb'))]
+        exact hin1 p hp hm0
+    have hstk := (rtpre_of h hn hk1 hrsp).1
+    have hhole2 : HoleKept s1.data s2.data := HoleKept.of_sameOutside hso fun a ha ↦ by
+      rcases ha with hx | hx
+      · exact hk1 a (held_inFrame h (hWF a hx)).1
+      · obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists
+          (by unfold NoWrap; rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) hx
+        exact hstk.2.2 i (by omega)
+    have hbt31 : (BitVec.ofNat 64 (g 31).toNat, 16 * c.A.names.length) ∈
+        vecBlock 16 c.A.names.length (g 31).toNat := by simp [vecBlock, hn0]
+    have hbuf : AgreeAt s.data.dmem s2.data.dmem (g 31) (16 * j) := fun i hi ↦ by
+      have hfr := (ht.2 _ hbt31).2.1 i (by simp only; omega)
+      have h1 := todo_same h hrs hA hb (by decide +kernel) hsame hbt31 (i := i) (by simp only; omega)
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hfr h1
+      rw [hkeep _ (fun hf ↦ (held_inFrame h hf).not_fresh hfr) fun hb' ↦ below_not_fresh h hb' hfr, h1]
+    have hgk : ∀ k, k ≠ 129 → k ≠ 133 → k ≠ 130 → k ≠ 131 → k ≠ 132 →
+        gC σU [] u8M (l44.envAt c.k g s.data) s2.data k = g k := fun k h1 h2 h3 h4 h5 ↦ by
+      rw [gCsv rfl (by simp [u8M]; omega)]
+      unfold sv
+      rw [lookupNone (by simp [σU]; omega)]
+      rfl
+    have hb0 : (l44.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+    have hmap2 : ∀ o, o + 8 ≤ fsz + 8 → Mapped s2.data.dmem (c.base + BitVec.ofNat 64 o) 8 :=
+      fun o ho i hi ↦ by
+        rw [addr_add]
+        exact hsv.2 _ (hk1 _ (held_frame h (by omega)).1)
+    have hfield : ∀ k, k < 3 → gC σU [] u8M (l44.envAt c.k g s.data) s2.data (130 + k) =
+        BitVec.ofNat 64 (fieldOf s2.data.dmem (reg s1.data .rdi) k) := fun k hk ↦ by
+      rw [hrdi]
+      unfold fieldOf
+      rw [addr_add, ← wordEq (hmap2 (24 + 8 * k) (by omega))]
+      interval_cases k
+      all_goals
+        show word _ ((l44.envAt c.k g s.data).base 0 + _) = _
+        rw [hb0]
+    have hvalid : fieldOf s2.data.dmem (out s1.data) 0 = 0 :=
+      hiff.mpr (by rw [ProverAsm.Model.Shim.fromUTF8?_toList]; rfl)
+    obtain ⟨hf1, hf2⟩ := hval hvalid
+    refine ⟨j, hj, ⟨hdf2, ⟨σ, hn2, TodoOk.self (htt (TodoOk.self ht)), hlv⟩, hR2,
+      hhole1.trans hhole2⟩,
+      (hN.frame hbuf fun p hp hm0 ↦ by rw [hR2 p hp hm0, hb.2.2.1 p hp hm0]).congr fun k hk ↦
+        hgk k (by omega) (by omega) (by omega) (by omega) (by omega), ?_, ?_, ?_, ?_, ?_,
+      hg.congr fun k h1 h2 ↦ hgk k (by omega) (by omega) (by omega) (by omega) (by omega)⟩
+    · show (Sym.load 6 0 8).eval (l44.envAt c.k g s.data) = _
+      exact hload
+    · show BinOp.apply .sub .W64 (g 123) ((l44.envAt c.k g s.data).load 6 0 8) = _
+      rw [h123, hload]
+      simp only [BinOp.apply, low_W64, ext_W64]
+      rw [BitVec.ofNat_sub_ofNat_of_le _ _ hszlt (by omega)]
+    · rw [hfield 0 (by decide), show reg s1.data .rdi = out s1.data from rfl, hvalid]
+      rfl
+    · rw [hfield 1 (by decide), show reg s1.data .rdi = out s1.data from rfl, hf1, hrsi,
+        BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    · rw [hfield 2 (by decide), show reg s1.data .rdi = out s1.data from rfl, hf2, hsz]
+
 
 end
 
