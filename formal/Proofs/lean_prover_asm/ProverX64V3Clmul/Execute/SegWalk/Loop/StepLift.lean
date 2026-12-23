@@ -142,8 +142,9 @@ segment's machine and the rows' tables (`OpStep`, with `S = hS + 8`, the run's o
 callees' stack or the frame) to `m'`, the rows' tables `rs'` in place there (`RowsAt`), handing out
 the blocks `eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals,
 `next_free` and the step count kept, the run's `fp` at `124`; the run `r'` keeping `next_free`, the
-step count, the streams and the bytecode counts: the loop holds the state after the run, and the
-run is a step of the loop handing out `eb`. -/
+step count, the streams and the bytecode counts: the loop holds the state after the run, the run
+is a step of the loop handing out `eb`, and no block of `eb` is one the loop keeps (the taken
+streams', the counts', the Keccak steps'). -/
 theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {mem' : SegMem GPow}
     {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
     (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
@@ -157,7 +158,8 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
     (hr' : r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
       r'.bytecodeCount = s.r.bytecodeCount) :
     On c (s.afterOp σ' mem' r' h' tb' rs') m' ∧
-      Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' := by
+      Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
+      ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
   obtain ⟨hnf, hst, hstr, hcnt⟩ := hr'
   set s' := s.afterOp σ' mem' r' h' tb' rs' with hs'
   have H := h.held
@@ -919,9 +921,15 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
             (List.mem_append_left _ (List.mem_append_right _ hb))))
         · exact List.mem_append_right _ hb
     · exact List.mem_append_left _ (List.mem_append_right _ hb)
-  refine ⟨hOn', frame_mono' hs.frame (fun p hp ↦ ?_)
+  have hebK : ∀ b ∈ eb, b ∉ rest := fun b hb hr ↦ by
+    have h1 := sep kRest b hr b
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ hb)))
+    have h2 := heb b hb
+    unfold Apart at h1
+    omega
+  refine ⟨hOn', ⟨frame_mono' hs.frame (fun p hp ↦ ?_)
     (fun p hp ↦ hp.imp_right (inRegions_mono fun _ ↦ LS.rows_blocks)), fun b ↦ ?_,
-    fun b hb ↦ ?_, hs.table, hg, hs.empty, ⟨rfl, rfl, rfl, rfl⟩⟩
+    fun b hb ↦ ?_, hs.table, hg, hs.empty, ⟨rfl, rfl, rfl, rfl⟩⟩, hebK⟩
   · rcases hp with h1 | h1 | h1 | h1
     · exact .inl (.inr (.inl h1))
     · exact .inl (.inr (.inr (.inl h1)))

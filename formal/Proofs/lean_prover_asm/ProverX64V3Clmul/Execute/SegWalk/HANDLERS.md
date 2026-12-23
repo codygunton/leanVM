@@ -107,15 +107,15 @@ The entry cut's `ret` is `281`, where `ExecError::new` returns: a call leaf's `R
 cut's return address. A second handler should move `Call.lean`, `exit_end` and `ErrBody` to
 `Handler.lean`/`Glue.lean`.
 
-## `Xor`/`Mul`: what is done and what is left
+## `Xor`/`Mul`: done
 
-Done: the model step (`Arith/Model.lean`: `arith_step`, the cells then `arithRun`, the code of
-`runArithS` after `cell_at`) and the contract (`Arith/Contract.lean`: `ArithAt`, `fw` from the
-handler's stores to the frame, `errExits`, `Spec`, the pieces' entries `pieceAt`), both built.
-Left: per piece of `Arith/Contract.lean`'s table, its contract at its entry cut over the part of
-`arithRun` it runs, then its cuts, walks and steps as `FrameAddress`'s; `cells` is
-`FrameAddress`'s entry and error path three times (`FrameAddress/Call.lean`, `Err.lean`). The
-`over`, `spread`, `F64::inv` and `grow_one` calls are hypotheses (`Callees.lean`).
+`Arith.arith_spec` (`Arith/Assemble.lean`) proves the handler's contract from its pieces;
+`Arith.arith_ok` (`Arith/Lift.lean`) lifts it to the loop's `OpOk 0 ∧ OpOk 1` under the callees'
+contracts (`Arith.Callees`: `over`, `spread`, `F64::inv`, `grow_one`, `malloc`,
+`ExecError::new`). The lift is generic (`Loop/OpLift.lean`, for `Set`, `Deref`, `Jump`):
+`OpPre.toOp` (the handler's precondition from the loop's), `op_post` (the handler's end to
+`OpPost`, by `On.of_opStep`), and per error exit `ExitOk` (the error copied to the result, on to
+10251; `exit_of_leaf` from a walk, `Arith/Exits.lean` for the arith exits).
 
 ## The other 20 handlers
 
