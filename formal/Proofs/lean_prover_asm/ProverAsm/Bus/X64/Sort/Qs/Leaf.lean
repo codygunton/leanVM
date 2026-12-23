@@ -86,6 +86,33 @@ theorem InStk.byte (hpre : Pre At sz Le rt S L σ xs m0) {b : BitVec 64} {n : Na
     rw [addr_add, toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega)] <;>
     omega
 
+/-- A part of the slice and a part of the stack below the frame are apart. -/
+theorem InSl.apart_stk (hpre : Pre At sz Le rt S L σ xs m0) {b b2 : BitVec 64} {n n2 : Nat} (h1 : InSl sz xs m0 b n)
+    (h2 : InStk F S m0 b2 n2) : Apart b n b2 n2 ∧ Apart b2 n2 b n := by
+  obtain ⟨o, ho, rfl⟩ := h1
+  obtain ⟨o2, ho2, rfl⟩ := h2
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  have hend := slice_end hpre.1.1
+  obtain ⟨hnw, hap⟩ := (slice_facts hpre.1.1).1
+  unfold NoWrap at hnw
+  unfold Apart at hap ⊢
+  rw [rsp_sub hS0] at hap
+  rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- Two parts of the stack below the frame, `j` bytes apart. -/
+theorem InStk.apart (hpre : Pre At sz Le rt S L σ xs m0) {o n n2 j : Nat} (h : o + j + n2 ≤ S - F) (hj : n ≤ j) :
+    Apart (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o) n
+      (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (o + j)) n2 ∧
+    Apart (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (o + j)) n2
+      (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o) n := by
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+  unfold Apart
+  rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
 /-- A byte of the stack below the frame: below the frame, data memory and none of the runtime's at the entry. -/
 theorem stk_byte (hpre : Pre At sz Le rt S L σ xs m0) {a : BitVec 64} (h : Stk F S m0 a) :
     a.toNat + F < (rspOf m0).toNat ∧ ¬σ.own a ∧ (m0.dmem.get? a).isSome := by

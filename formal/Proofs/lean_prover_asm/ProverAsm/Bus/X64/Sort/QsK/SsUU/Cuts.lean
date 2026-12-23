@@ -65,7 +65,7 @@ def spAdd (x : Sym) : Sym := .bin .add .W64 rspS x
 /-- The registers every cut keeps. -/
 def keepW : List (Reg64 × Sym) := [rspR, (.rbx, .var 20), (.r14, .var 21)]
 
-/-- After the first `sort8_stable`: `h`, `16 n` (R15). -/
+/-- After the first `sort8_stable`: `h`, `16 n` (R15); the second returns to `34`. -/
 def c26 : Cut2 where
   i := 26
   rs := rs0 uu
@@ -73,9 +73,10 @@ def c26 : Cut2 where
   words := pushW uu
   dirty := frD uu
   bounds := bd0 uu
+  ret := 34
 
 /-- After the second. -/
-def c34 : Cut2 := { c26 with i := 34 }
+def c34 : Cut2 := { c26 with i := 34, ret := 0 }
 
 /-- The insertions' registers: `h`, the presorted count, `n - h`. -/
 def insW : List (Reg64 × Sym) := keepW ++ [(.r12, .var 31), (.rcx, .var 30), (.rdx, .var 32)]
