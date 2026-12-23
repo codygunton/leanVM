@@ -179,6 +179,9 @@ end theorem; the end theorem's migration plan turns each into an obligation. The
 | `FieldLimbs` (`13`) | `panic_bounds_check` through `.LBB520_1706` (its return 10686), after the third limb's `put` (`Put/Cuts2.lean`, `exit`) | a fourth limb (`len > 3`), which the entry's test already sends to 10582 |
 | `WitnessStack` (`6`), `WitnessHeap` (`7`) | `.LBB520_1701` (10663; `WitnessHeap`'s `.LBB520_1702`, 10667, joins it), `panic_bounds_check` (`WitnessStack/Panic.lean`, `stop1701`) | the hint's stream id past the streams' count (`sid ≥ streams.len()`) |
 | every handler that reads or writes a cell, `Deref` and `FieldLimbs` among the lifted | `.LBB520_898` (9665), `Option::expect_failed` (`Arith/Stop.lean`, `stop898`; `PutKit.panic_leaf`) | an array index out of bounds: a cell's page past the page table, a row's chunk past its table |
+| `Keccak` (`5`), not lifted | `.LBB520_898` (9665) from the reads (5002, 5036, 5047); `.LBB520_1682` (10575) from the unplaced put (7397, 7477); `.LBB520_1689` (10607) from the placed write's `get` (7850, 7875); `.LBB520_1690` (10613) from the placed put (8004, 8084); all `Option::expect_failed` | a cell's page past the page table |
+| `Keccak` (`5`), not lifted | `.LBB520_1358` (10687), `panic_bounds_check(30, 30)`, from the placed put (7954-7956, 8097-8100) | the placed cell index `j = 13` (`r[17 + j]`, `ROW_CELLS = 30`); dead: `n = (o + 35) >> 4 ≤ 3` for `o = 2c`, `c < 8` (`PlaceValueSpec`) |
+| `Keccak` (`5`), not lifted | `.LBB520_1566` (9713), `capacity_overflow`, from the prior words' `Vec<Limbs>` (7535-7545) | `16 n` past `isize::MAX`; dead: `n ≤ 3` |
 
 ## The other 20 handlers
 
