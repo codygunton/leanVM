@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.StepK
-public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Stop
+public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Stop
 
 /-!
 # `Program::new`'s IV phase: the block freed, `bytecode.blocks` allocated

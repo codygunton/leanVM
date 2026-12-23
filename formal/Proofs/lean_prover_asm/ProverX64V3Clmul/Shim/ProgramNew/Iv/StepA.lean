@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Inv
-public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Stop
+public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Stop
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
