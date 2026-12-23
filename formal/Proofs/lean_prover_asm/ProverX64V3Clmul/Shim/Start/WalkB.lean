@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Shim.Start.Frames
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.Start.EntryCuts
+import ProverAsm.Heavy
 
 /-!
 # `start`'s phase B: the names' walks and their proofs
@@ -1099,5 +1100,8 @@ theorem phaseB (h : SHyp c) (hp : Placed code c.k)
 end
 
 end
+
+#guard_axioms stepS48
+#guard_axioms phaseB
 
 end ProverX64V3Clmul.Shim.Start
