@@ -20,9 +20,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
 # `fold_and_message_scalar`'s task: the message's store and the rows' stream copy, their walks
 
 From the final store (`wFS`): the message stored to RDI, then the published rows' length check's panic
-(`slice_index_fail`) or the head's `memcpy` (`σFS`). After it (`w1275`): the loop (`c1286`) or the rest
-(`c1296`); the loop's 64 bytes (`w1286`); the rest's `memcpy` (`w1296`, `σ96`); the return (`w1306`,
-RSP by the frame's alias). Each fact on a walk's leaf is checked here, in the walk's module.
+(`slice_index_fail`, the cut `p1344`, `w1344`) or the head's `memcpy` (`σFS`). After it (`w1275`): the
+loop (`c1286`) or the rest (`c1296`); the loop's 64 bytes (`w1286`); the rest's `memcpy` (`w1296`,
+`σ96`); the return (`w1306`, RSP by the frame's alias). Each fact on a walk's leaf is checked here, in
+the walk's module.
 -/
 
 namespace ProverAsm.Bus.X64.Fams
@@ -34,7 +35,8 @@ open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0 (code jumpTargets)
 
 set_option Elab.async false
 
-sym_walk wFS := run code jumpTargets [] f1243.i f1243.S
+sym_walk wFS := run code jumpTargets [p1344.i] f1243.i f1243.S
+sym_walk w1344 := run code jumpTargets [] p1344.i p1344.S
 sym_walk w1275 := run code jumpTargets [c1286.i, c1296.i] c1275.i c1275.S
 sym_walk w1286 := run code jumpTargets [c1286.i, c1296.i] c1286.i c1286.S
 sym_walk w1296 := run code jumpTargets [] c1296.i c1296.S
@@ -43,7 +45,7 @@ sym_walk w1306 := run code jumpTargets [] c1306.i c1306.S
 public section
 
 /-- A walk to a call's write of the return address: the return slot. -/
-@[expose] def limR : List (Nat × Nat × Nat) := [(8, 0, 8)]
+@[expose] def limRet : List (Nat × Nat × Nat) := [(8, 0, 8)]
 
 /-- The final store's writes but the return address: the local area's first 712 bytes, the message. -/
 @[expose] def limWB : List (Nat × Nat × Nat) := [(7, 0, 712), (1, 0, 96)]
@@ -73,13 +75,21 @@ itself and to the rest, the rest's `memcpy` to `c1306`. -/
     (.lit 18446744073709551552)) oS
 
 /-! ## The final store and the head's `memcpy` -/
+
+@[expose] def σP : List (Nat × Sym) := σE wFS.S0 p1344 17 70
+
+theorem eFP : edgeOk2 σP f1243 p1344 17 wFS.S0 limWB = true := by decide +kernel
+
+theorem kFP : (List.range 14).all (fun j => σP.lookup (18 + j) == none) &&
+    (f1243.dirty ++ [(7, 0, 712)]).all (covered σP [] f1243 p1344) = true := by decide +kernel
+
 theorem storeFS : ∀ q ∈ msgW, ∀ t < 8, findWrite 1 (q.2 + t) wFS.S1.mem = some (.var q.1, t) := by
   have h : msgW.all (fun q => (List.range 8).all fun t => findWrite 1 (q.2 + t) wFS.S1.mem == some (.var q.1, t)) =
       true := by decide +kernel
   intro q hq t ht
   simpa using List.all_eq_true.mp (List.all_eq_true.mp h q hq) t (List.mem_range.mpr ht)
 
-theorem cF : callOk2 σFS [] [] f1243 c1275 17 wFS.S1 (limWB ++ limR) [] [] = true := by decide +kernel
+theorem cF : callOk2 σFS [] [] f1243 c1275 17 wFS.S1 (limWB ++ limRet) [] [] = true := by decide +kernel
 
 theorem kF : (List.range 14).all (fun j => σFS.lookup (18 + j) == none) && keeps σFS [22, 32, 33, 60] &&
     (f1243.dirty ++ limWB).all (covered σFS [] f1243 c1275) = true := by decide +kernel
@@ -96,10 +106,12 @@ theorem e75r : edgeOk2 σ75r c1275 c1296 17 w1275.S0 limM = true := by decide +k
 theorem e75l : edgeOk2 σ75l c1275 c1286 17 w1275.S1 limM = true := by decide +kernel
 
 theorem k75r : (List.range 14).all (fun j => σ75r.lookup (18 + j) == none) &&
-    keeps σ75r [22, 32, 33, 60, 70, 71, 72, 73, 74] && (c1275.dirty ++ limM).all (covered σ75r [] c1275 c1296) = true := by
+    keeps σ75r [22, 32, 33, 60] && keeps σ75r [70, 73, 74] &&
+    (c1275.dirty ++ limM).all (covered σ75r [] c1275 c1296) = true := by
   decide +kernel
 theorem k75l : (List.range 14).all (fun j => σ75l.lookup (18 + j) == none) &&
-    keeps σ75l [22, 32, 33, 60, 70, 72, 73, 74] && (c1275.dirty ++ limM).all (covered σ75l [] c1275 c1286) = true := by
+    keeps σ75l [22, 32, 33, 60] && keeps σ75l [70, 72, 73, 74] &&
+    (c1275.dirty ++ limM).all (covered σ75l [] c1275 c1286) = true := by
   decide +kernel
 
 theorem v75r : σ75r.lookup 76 = some (.bin .and .W64 (.var 73) (.lit 18446744073709551552)) := by decide +kernel
@@ -120,10 +132,10 @@ theorem e86l : edgeOk2 σ86l c1286 c1286 17 w1286.S0 (limM ++ limL) = true := by
 theorem e86r : edgeOk2 σ86r c1286 c1296 17 w1286.S0 (limM ++ limL) = true := by decide +kernel
 
 theorem k86l : (List.range 14).all (fun j => σ86l.lookup (18 + j) == none) &&
-    keeps σ86l [22, 32, 33, 60, 70, 71, 72, 73, 74, 76, 77, 78, 79] &&
+    keeps σ86l [22, 32, 33, 60] && keeps σ86l [70, 73, 74, 76, 77, 78, 79] &&
     (c1286.dirty ++ limM).all (covered σ86l [] c1286 c1286) = true := by decide +kernel
 theorem k86r : (List.range 14).all (fun j => σ86r.lookup (18 + j) == none) &&
-    keeps σ86r [22, 32, 33, 60, 70, 71, 72, 73, 74, 76] &&
+    keeps σ86r [22, 32, 33, 60] && keeps σ86r [70, 73, 74, 76] &&
     (c1286.dirty ++ limM).all (covered σ86r [] c1286 c1296) = true := by decide +kernel
 
 theorem v86l : σ86l.lookup 75 = some (.bin .add .W64 (.lit 64) (.var 75)) ∧
@@ -138,9 +150,9 @@ theorem w86_cp : (List.range 64).all (fun q =>
 
 /-! ## The rest's `memcpy` and the return -/
 
-theorem c96 : callOk2 σ96 [] [] c1296 c1306 17 w1296.S0 ([] ++ limR) [] [] = true := by decide +kernel
+theorem c96 : callOk2 σ96 [] [] c1296 c1306 17 w1296.S0 ([] ++ limRet) [] [] = true := by decide +kernel
 
-theorem k96 : (List.range 14).all (fun j => σ96.lookup (18 + j) == none) && keeps σ96 [22, 32, 33, 60, 74] &&
+theorem k96 : (List.range 14).all (fun j => σ96.lookup (18 + j) == none) && keeps σ96 [22, 32, 33, 60] &&
     (c1296.dirty ++ []).all (covered σ96 [] c1296 c1306) = true := by decide +kernel
 
 theorem a96 : w1296.S0.reg .rsp = some (.ptr 7 (-8)) ∧

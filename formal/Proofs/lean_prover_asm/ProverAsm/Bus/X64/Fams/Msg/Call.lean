@@ -46,7 +46,7 @@ abbrev AtC [Host] (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Ar
 end
 
 /-- **A wider outer memory**, no region but the born ones in it. -/
-theorem at2_widen [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 → Prop}
+public theorem at2_widen [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz Out H c P g st) (hO : ∀ a, Out a → Out' a)
     (hc : ∀ r b n, (c.regions g)[r]? = some (b, n) → r ∉ c.born → ∀ i < n, ¬Out' (b + BitVec.ofNat 64 i)) :
@@ -56,7 +56,7 @@ theorem at2_widen [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Out' : Bi
     outer := hc
     born := fun r hr b n hb i hi => (hA.born r hr b n hb i hi).imp_left (hO _) }
 
-section
+public section
 variable [Host] {S Sm pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
@@ -120,6 +120,8 @@ theorem mcall (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
         (gOf σ (A.envAt k g st.data)) d → ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) d) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) d).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hQ : ∀ d2 : MachineData, Copied st1.data.dmem d2.dmem dst' src len →
+      (∀ a, ¬InRange dst' len a → ¬((rspOf m0).toNat - 3840 - Sm ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 3840) →
+        d2.dmem.get? a = st1.data.dmem.get? a) →
       (∀ a, ¬InLim (A.envAt k g st.data) (limB ++ [(8, 0, 8)]) a → ¬InRange dst' len a →
         ¬((rspOf m0).toNat - 3840 - Sm ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 3840) →
         d2.dmem.get? a = st.data.dmem.get? a) →
@@ -245,7 +247,7 @@ theorem mcall (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
       (fun h => ha (.inl ((scratch_iff hpre).mpr ⟨by omega, by omega⟩)))]
     exact hB.mem a ha
   refine ⟨⟨fun a ha => ?_, fun a h => ?_, fun j b len' hb t ht h => ?_, hkept2, hsaved⟩, (fun c hc => by cases hc),
-    fresh2_none (by rw [hBr]; decide), ?_, ?_, ?_, hB', hQ st2.data hcp hch⟩
+    fresh2_none (by rw [hBr]; decide), ?_, ?_, ?_, hB', hQ st2.data hcp (fun a h1 h2 => hso2 a fun h => h.elim h1 fun h => h2 (hsc1.mp h)) hch⟩
   · -- the callee's writes: the destination and its scratch
     exact hso2 a fun h => ha (.inr (.inl (h.elim .inr .inl)))
   · rcases h with h | h

@@ -234,12 +234,14 @@ def c1306 : Cut2 :=
     (taskAl ++ (List.range 8).map fun (j : Nat) => (Sym.ptr 7 (3784 + 8 * (j : Int)), 0, 8 * (j : Int))) (dirtyRes := true)
 
 /-- A panic's block at `i`, its call returning to `r`. -/
-def pnc (i r : Nat) : Cut2 := mk i [] [] [] [] (ret := r)
+def pnc (i r : Nat) (dirtyRes : Bool := false) : Cut2 := mk i [] [] [] [] (ret := r) (dirtyRes := dirtyRes)
 
 /-- The pair's bounds checks' panics (`slice_index_fail` for the stage's rows, `panic_bounds_check` for
-`lo`), `hi`'s (`panic_bounds_check`). -/
+`lo`), the published rows' (`slice_index_fail`, after the message's store: its region dirty), `hi`'s
+(`panic_bounds_check`). -/
 def p1315 : Cut2 := pnc 1315 1322
 def p1322 : Cut2 := pnc 1322 1330
+def p1344 : Cut2 := pnc 1344 1351 true
 def p1352 : Cut2 := pnc 1352 1358
 def p1358 : Cut2 := pnc 1358 1363
 
