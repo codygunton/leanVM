@@ -18,7 +18,9 @@ the contract cannot tell from `vertical::fold`'s own write (`jobSpec_congr`).
   are distinct (`vfoldTasks_nodup`), two groups of one tree apart, the trees' outputs apart;
 - `vfold_admissible`: `DrainSpecRaceFree`'s hypotheses but the trampoline's contract, by the slot
   jobs' (`slot_confined`, `slot_raceFree`, `slot_commute`, `slot_invFrame`);
-- `vfold_jobSpecG`: the job's contract (`VFoldJobSpec`) on that effect.
+- `vfold_jobSpecG`: the job's contract (`VFoldJobSpec`) on that effect;
+- `vfold_drain`: `drain` on the published job (`vJob`) runs its claims in index order outside
+  `DrainFrame`; `vfold_runClaims_same`: they write only the slots and the trees' output groups.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.E
@@ -43,7 +45,7 @@ theorem foldl_put_out (p : BitVec 64) : ∀ (l : List α) (d : DataMem), (∀ x 
   | x :: l, d, h => by
     rw [List.foldl_cons, foldl_put_out p l _ fun y hy => h y (List.mem_cons_of_mem _ hy),
       ChunksView.get?_putBytes _ _ _ _ (by rw [hb]; decide), hb,
-      if_neg (show ¬(p - a x).toNat < 1536 from h x (List.mem_cons_self ..))]
+      ite_eq_right (show ¬(p - a x).toNat < 1536 from h x (List.mem_cons_self ..))]
 
 /-- Writes of 1536 bytes each put in a byte one of them holds what does not depend on memory. -/
 theorem foldl_put_fixed (p : BitVec 64) : ∀ (l : List α) (d d' : DataMem), (∃ x ∈ l, InRange (a x) 1536 p) →
@@ -60,8 +62,8 @@ theorem foldl_put_fixed (p : BitVec 64) : ∀ (l : List α) (d d' : DataMem), (�
       ChunksView.get?_putBytes _ _ _ _ (by rw [hb]; decide)]
     obtain ⟨y, hy, hin⟩ := h
     rcases List.mem_cons.mp hy with rfl | hy
-    · rw [if_pos (show (p - a y).toNat < (bs y).length by rw [hb]; exact hin),
-        if_pos (show (p - a y).toNat < (bs y).length by rw [hb]; exact hin)]
+    · rw [ite_eq_left (show (p - a y).toNat < (bs y).length by rw [hb]; exact hin),
+        ite_eq_left (show (p - a y).toNat < (bs y).length by rw [hb]; exact hin)]
     · exact absurd hin (hl' y hy)
 
 omit hb in
@@ -109,7 +111,7 @@ theorem vfold_outLocal {Rp : LaneReps} (enc : GroupEnc Rp) (inputs : Fin 3 → V
       exact foldl_put_out (fun j => (vfoldOut dst j).1) _ hb p _ d fun j hj hin => h ⟨‹i < n›, j, hj, hin⟩
     · rfl
   · obtain ⟨hi, hex⟩ := h
-    simp only [vOutG, if_pos hi, vOut]
+    simp only [vOutG, ite_eq_left hi, vOut]
     exact foldl_put_fixed (fun j => (vfoldOut dst j).1) _ hb p _ d d' hex
   · unfold vOutG vOut
     split
@@ -269,10 +271,99 @@ theorem vfold_jobSpecG [Host] {Rp : LaneReps} {enc : GroupEnc Rp} {rt : Runtime}
     unfold loopEff
     congr 1
     refine vfold_foldl_congr _ (fun i hi b => ?_) d
-    have := hc.1
-    have := hc.2.1
+    have h1 := hc.1
+    have h2 : c.stop ≤ (vfoldTasks (vNOut inputs)).length := hc.2.1
     rw [List.mem_range'_1] at hi
-    simp only [vOutG, if_pos (show i < (vfoldTasks (vNOut inputs)).length by omega), vOut]
+    exact (ite_eq_left (show i < (vfoldTasks (vNOut inputs)).length by omega)).symm
+
+/-! ### `drain` on the published job -/
+
+/-- The job `vertical::fold`'s dispatch publishes (8040 to 8043): the view's data, the vtable `vt`,
+the tasks, the trampoline `0`. -/
+abbrev vJob [Kraken.Labels] (y : SlotView) (vt : BitVec 64) (inputs : Fin 3 → Vertical.Input) : Job :=
+  ⟨y.data, vt, (vfoldTasks (vNOut inputs)).length, Kraken.label! (trampoline 0)⟩
+
+/-- The job's claims' effect on a dispatch (`slotGEff`, the outputs `vOutG`). -/
+abbrev vEff [Kraken.Labels] {Rp : LaneReps} (enc : GroupEnc Rp) (y : SlotView) (inputs : Fin 3 → Vertical.Input)
+    (r : E) (eq : SplitEq) (dst : Fin 3 → BitVec 64) : Claim → DataMem → DataMem :=
+  slotGEff y (vfoldTasks (vNOut inputs)).length (vVal inputs r eq)
+    (vOutG enc inputs r dst (vfoldTasks (vNOut inputs)).length)
+
+/-- **`drain` on `vertical::fold`'s published job** (8055): under the pool's contract for race-free
+jobs (`DrainSpecRaceFree`), the job's contract (`VFoldJobSpec`) and its admissibility
+(`vfold_admissible`), `drain`, entered with the job published, the counter at `0`, the job's
+invariant, the runtime's state and the workers' scratches in place, the job's bytes and its stack off
+the runtime's state and its stack apart from the job's bytes, runs the claims of a tiling in index
+order (`DrainPost.inOrder`): memory is their run outside `DrainFrame`; the runtime goes to some `σ'`
+and `lines'` (`RtStep`). -/
+theorem vfold_drain [Host] {Rp : LaneReps} {enc : GroupEnc Rp} {rt : Runtime} {S dtp : Nat} {cell : BitVec 64}
+    (hd : DrainSpecRaceFree rt S cell dtp) (hj : VFoldJobSpec Rp enc rt S dtp cell) {y : SlotView}
+    (vt : BitVec 64) (hy : y.stride = 384) (hk : y.k = 12) (hnw : y.slots.toNat + y.stride * y.T < 2 ^ 64)
+    {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {dst : Fin 3 → BitVec 64} (inp : BitVec 64 → Prop)
+    (hnwd : ∀ t, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t))
+    (htr : ∀ t t' : Fin 3, t ≠ t' →
+      Apart (dst t) (1536 * Vertical.nOutOf inputs t) (dst t') (1536 * Vertical.nOutOf inputs t'))
+    (hWs : ∀ p, vfoldW inputs dst p → ¬y.Slots p)
+    (hcell : ∀ i < 8, ¬y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬vfoldW inputs dst (cell + BitVec.ofNat 64 i))
+    (hwW : ∀ w ∈ y.words, ∀ i < 8, ¬vfoldW inputs dst (w.1 + BitVec.ofNat 64 i))
+    (htW : ∀ i < 16, ¬vfoldW inputs dst (addrOf tlsIndex + BitVec.ofNat 64 i))
+    (hal : ∀ t, (dst t).toNat % 32 = 0) (hfit : ∀ t, EqFits eq (Vertical.nOutOf inputs t))
+    (hok : ∀ t, VInputOk (inputs t)) {σ : RtState} {tbs : Nat → BitVec 64}
+    {lines : Nat → BitVec 64 × Nat} {w0 : Nat} :
+    SpecOrStop (Kraken.label! drainLabel)
+      (fun m ↦ DrainPre S y.T (vJob y vt inputs) cell 0 w0 m ∧ vInv Rp y inputs r eq dst inp m.dmem ∧
+        ProverAsm.Runtime.RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs dtp lines m.dmem ∧
+        (∀ p, SlotJ y cell inp (vfoldW inputs dst) p ∨ scratchRet m (S + drainFrame) p →
+          OffRt σ y.T tbs dtp lines p) ∧
+        ∀ p, scratchRet m (S + drainFrame) p → ¬SlotJ y cell inp (vfoldW inputs dst) p)
+      (fun m m' ↦ (∃ cs, Tiles y.T 0 (vfoldTasks (vNOut inputs)).length cs ∧
+          SameOutside (runClaims (vEff enc y inputs r eq dst) cs m.dmem) m'.dmem (DrainFrame S σ y.T lines m)) ∧
+        (Saved m m' ∧ m'.df = false) ∧ ∃ σ' lines', RtStep rt y.T tbs dtp σ lines σ' lines' m m') := by
+  have hJ := vfold_jobSpecG hj vt hy hk (r := r) inp hnwd hal hfit hok tbs
+  obtain ⟨hu, hh, hc, hinv, hrf, his, hrs, hff, hrace, hat, hcomm⟩ :=
+    vfold_admissible enc hy hk hnw (r := r) (eq := eq) inp (cell := cell) hnwd htr hWs hcell hwW htW
+  intro m hP
+  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ hu hJ hh hc hinv hrf his hrs hff hrace hat hcomm m
+    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2⟩).mono ?_
+  refine fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, hpost⟩
+  refine ⟨hpc, hsp, ?_⟩
+  obtain ⟨_, _, _, σ', lines', -, -, -, -, hstep, -⟩ := hpost.1
+  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder hu hcomm
+  exact ⟨⟨cs, ht, fun p hp ↦ hso p fun h ↦ hp (h.imp_right (·.imp_right (·.resolve_left id)))⟩, hsv,
+    σ', lines', hstep⟩
+
+/-- **The job's claims run in sequence write only the slots and the trees' output groups**
+(`Confined`'s first clause, `slotGW_cases`). -/
+theorem vfold_runClaims_same [Kraken.Labels] {Rp : LaneReps} (enc : GroupEnc Rp) {y : SlotView}
+    (hy : y.stride = 384) (hk : y.k = 12) {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+    {dst : Fin 3 → BitVec 64} (hnwd : ∀ t, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t))
+    (hcf : ∀ c d, SameOutside d (vEff enc y inputs r eq dst c d)
+      (slotGW y (vfoldTasks (vNOut inputs)).length (vOutW inputs dst (vfoldTasks (vNOut inputs)).length) c)) :
+    ∀ (cs : List Claim) (d : DataMem),
+      SameOutside d (runClaims (vEff enc y inputs r eq dst) cs d) (fun p ↦ y.Slots p ∨ vfoldW inputs dst p)
+  | [], _ => fun _ _ ↦ rfl
+  | c :: cs, d => fun p hp ↦ by
+    have hst : 8 + 24 * y.k ≤ y.stride := by rw [hy, hk]; decide
+    refine (vfold_runClaims_same enc hy hk hnwd hcf cs _ p hp).trans (hcf c d p fun h ↦ hp ?_)
+    rcases slotGW_cases hst h with h | ⟨i, -, -, j, hj, hin⟩
+    · exact .inl h
+    · exact .inr ⟨j.1, vfoldOut_in hnwd hj hin⟩
+
+/-- **A byte `drain` keeps** (`vfold_drain`'s post): one of no slot, no tree's output group and off
+`DrainFrame` (the scratch stack, the counter, the runtime's memory) holds after `drain` what it held
+at its entry. The panic payload's word (`poolPanicPayload`) is one, so `resume_unwind`'s branch
+(9327) reads its entry value. -/
+theorem vfold_drain_get [Kraken.Labels] {Rp : LaneReps} (enc : GroupEnc Rp) {y : SlotView}
+    (hy : y.stride = 384) (hk : y.k = 12) {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+    {dst : Fin 3 → BitVec 64} (hnwd : ∀ t, NoWrap (dst t) (1536 * Vertical.nOutOf inputs t))
+    (hcf : ∀ c d, SameOutside d (vEff enc y inputs r eq dst c d)
+      (slotGW y (vfoldTasks (vNOut inputs)).length (vOutW inputs dst (vfoldTasks (vNOut inputs)).length) c))
+    {S : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {cs : List Claim} {m m' : MachineData}
+    (hso : SameOutside (runClaims (vEff enc y inputs r eq dst) cs m.dmem) m'.dmem (DrainFrame S σ y.T lines m))
+    {q : BitVec 64} (hq : ¬DrainFrame S σ y.T lines m q) (hq' : ¬(y.Slots q ∨ vfoldW inputs dst q)) :
+    m'.dmem.get? q = m.dmem.get? q :=
+  (hso q hq).trans (vfold_runClaims_same enc hy hk hnwd hcf cs m.dmem q hq')
 
 end
 
