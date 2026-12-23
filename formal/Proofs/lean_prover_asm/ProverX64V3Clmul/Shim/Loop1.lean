@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Edges
 public import Elf.X64.Sym.Cfg.EdgeFast
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Steps
 public meta import ProverX64V3Clmul.Shim.Cuts
@@ -43,9 +43,9 @@ theorem colsFreed1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     Eventually (step1 Host.exe) (Final C c x) s :=
   At2.walk hp hA wColsFreed1 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KD _ _ (cols_done he hr hA hm hpc hc.1
-        (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
-      fun _ ⟨hm, hc, hpc⟩ ↦ KH _ _ (cols_head he hr hA hm hpc hc.1 (by heavy_decide)
-        (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)), trivial⟩
+        (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
+      fun _ ⟨hm, hc, hpc⟩ ↦ KH _ _ (cols_head he hr hA hm hpc hc.1 (by decide +kernel)
+        (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)), trivial⟩
 
 /-- Past the columns: the columns' buffer's `free`, then the next element or past the elements. -/
 theorem cols1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
@@ -60,11 +60,11 @@ theorem cols1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     Eventually (step1 Host.exe) (Final C c x) s :=
   At2.walk hp hA wCols1 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KD _ _ (cols_done he hr (cols_skip hr hA hc.2.1) hm hpc hc.1
-        (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+        (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
       fun _ ⟨hm, hc, hpc⟩ ↦ KH _ _ (cols_head he hr (cols_skip hr hA hc.2.1) hm hpc hc.1
-        (by heavy_decide) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
-      fun _ ⟨hm, hc, hpc⟩ ↦ (cols_free he hr hfree hA hm hpc hc.1 (by heavy_decide) (by heavy_decide)
-        (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind fun _ h ↦
+        (by decide +kernel) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
+      fun _ ⟨hm, hc, hpc⟩ ↦ (cols_free he hr hfree hA hm hpc hc.1 (by decide +kernel) (by decide +kernel)
+        (by decide +kernel) (by decide +kernel) (by decide +kernel)).bind fun _ h ↦
           colsFreed1 he hr hp KH KD h, trivial⟩
 
 /-- Past column `j`'s `free`: the next column or past the columns. -/
@@ -78,9 +78,9 @@ theorem col1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerCol L1 false) (PCol C c x r false i j) g s) :
     Eventually (step1 Host.exe) (Final C c x) s :=
   At2.walk hp hA wCol1 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (inner_cols he hA hm hpc hc.1 (by heavy_decide) (by heavy_decide)),
-      fun _ ⟨hm, hc, hpc⟩ ↦ KI _ _ (inner_next he hr hA hm hpc hc.1 (by heavy_decide)
-        (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)), trivial⟩
+    ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (inner_cols he hA hm hpc hc.1 (by decide +kernel) (by decide +kernel)),
+      fun _ ⟨hm, hc, hpc⟩ ↦ KI _ _ (inner_next he hr hA hm hpc hc.1 (by decide +kernel)
+        (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)), trivial⟩
 
 /-- **The columns' loop**, by induction on the columns left. -/
 theorem inner1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
@@ -98,11 +98,11 @@ theorem inner1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       fun g s ↦ inner1 he hr hp hfree KC n (j + 1) g s (by have := hA.p.2.lt; omega)
     exact At2.walk hp hA wInner1 ⟨trivial, trivial, rfl, trivial⟩
       ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (inner_cols he (inner_skip hr hA hc.2.1) hm hpc hc.1
-          (by heavy_decide) (by heavy_decide)),
+          (by decide +kernel) (by decide +kernel)),
         fun _ ⟨hm, hc, hpc⟩ ↦ KI _ _ (inner_next he hr (inner_skip hr hA hc.2.1) hm hpc hc.1
-          (by heavy_decide) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
-        fun _ ⟨hm, hc, hpc⟩ ↦ (inner_free he hr hfree hA hm hpc hc.1 (by heavy_decide)
-          (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind
+          (by decide +kernel) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
+        fun _ ⟨hm, hc, hpc⟩ ↦ (inner_free he hr hfree hA hm hpc hc.1 (by decide +kernel)
+          (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)).bind
           fun _ h ↦ col1 he hr hp KI KC h, trivial⟩
 
 /-- **The elements' loop**, by induction on the elements left. -/
@@ -125,15 +125,15 @@ theorem head1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
         Eventually (step1 Host.exe) (Final C c x) s := fun g s hA ↦
       At2.walk hp hA wName1 ⟨trivial, trivial, trivial⟩
         ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KC _ _ (name_cols he hr hA hm hpc hc.1
-            (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+            (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
           fun _ ⟨hm, hc, hpc⟩ ↦ inner1 he hr hp hfree KC _ 0 _ _ (le_refl _)
-            (name_inner he hr hA hm hpc hc.1 (by heavy_decide)
-              (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)), trivial⟩
+            (name_inner he hr hA hm hpc hc.1 (by decide +kernel)
+              (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)), trivial⟩
     exact At2.walk hp hA wHead1 ⟨trivial, rfl, trivial⟩
       ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KN _ _ (head_skip he hr hA hm hpc hc.1
-          (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
-        fun _ ⟨hm, hc, hpc⟩ ↦ (head_free he hr hfree hA hm hpc hc.1 (by heavy_decide)
-          (by heavy_decide) (by heavy_decide) (by heavy_decide) (by heavy_decide)).bind
+          (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
+        fun _ ⟨hm, hc, hpc⟩ ↦ (head_free he hr hfree hA hm hpc hc.1 (by decide +kernel)
+          (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)).bind
           fun _ h ↦ KN _ _ h, trivial⟩
 
 /-- **The first drop loop**: from its entry to the return. -/
@@ -147,10 +147,10 @@ theorem entry1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     fun _ _ h ↦ done_final1 he hr hp hfree hdrop h
   At2.walk hp hA wEntry1 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ KD _ _ (entry_done he hr hA hm hpc hc.1 (lim := []) (by rfl)
-        (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+        (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
       fun _ ⟨hm, hc, hpc⟩ ↦ head1 he hr hp hfree KD _ 0 _ _ (le_refl _)
-        (entry_head he hr hA hm hpc hc.1 (lim := []) (by rfl) (by heavy_decide)
-          (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)), trivial⟩
+        (entry_head he hr hA hm hpc hc.1 (lim := []) (by rfl) (by decide +kernel)
+          (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)), trivial⟩
 
 end
 

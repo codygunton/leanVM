@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Free
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 
@@ -59,7 +59,7 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       · exact h.2
       · exact absurd hz h.1
     have h := next_edge (B := lWfreed L1 false) (P' := LF C c x r false r.bl) he rfl hA hp'.rt hp'.df
-      hm hpc (σ := []) (p := 6) (lim := []) (by heavy_decide) (by rfl) (by heavy_decide)
+      hm hpc (σ := []) (p := 6) (lim := []) (by decide +kernel) (by rfl) (by decide +kernel)
       (fresh2_none (by decide)) (fun _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt hdf hb ↦ by
         rw [hwb, List.nil_append] at hrt
@@ -83,10 +83,10 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       simp [lDone, lAfter, mk, baseRs] at this
       omega
     have hrdi : reg s1.data .rdi = (BitVec.ofNat 64 r.wptr, 48 * r.wcap).1 := by
-      exact (hm.regs .rdi (.var 21) (by heavy_decide)).trans hp'.wptr
+      exact (hm.regs .rdi (.var 21) (by decide +kernel)).trans hp'.wptr
     refine (free_call he hfree rfl rfl hA hp'.rt hp'.df hm hpc rfl (lim := [(0, 0, 8)]) (sg := [])
-      (by heavy_decide) (by rfl) (by heavy_decide) (by rw [hwb]; simp) hrdi (by heavy_decide)
-      (by heavy_decide) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
+      (by decide +kernel) (by rfl) (by decide +kernel) (by rw [hwb]; simp) hrdi (by decide +kernel)
+      (by decide +kernel) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt hdf hb ↦ ?_).bind
       fun _ h ↦ wfreed_final1 he hr hp hdrop h
     rw [hwb, List.singleton_append, List.erase_cons_head] at hrt
@@ -112,7 +112,7 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       · exact h.2
       · exact absurd hz h.1
     have h := next_edge (B := lWfreed L2 true) (P' := LF C c x r true r.bl) he rfl hA hp'.rt hp'.df
-      hm hpc (σ := []) (p := 6) (lim := []) (by heavy_decide) (by rfl) (by heavy_decide)
+      hm hpc (σ := []) (p := 6) (lim := []) (by decide +kernel) (by rfl) (by decide +kernel)
       (fresh2_none (by decide)) (fun _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt hdf hb ↦ by
         rw [hwb, List.nil_append] at hrt
@@ -136,10 +136,10 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       simp [lDone, lAfter, mk, baseRs] at this
       omega
     have hrdi : reg s1.data .rdi = (BitVec.ofNat 64 r.wptr, 48 * r.wcap).1 := by
-      exact (hm.regs .rdi (.var 21) (by heavy_decide)).trans hp'.wptr
+      exact (hm.regs .rdi (.var 21) (by decide +kernel)).trans hp'.wptr
     refine (free_call he hfree rfl rfl hA hp'.rt hp'.df hm hpc rfl (lim := [(0, 0, 8)]) (sg := [])
-      (by heavy_decide) (by rfl) (by heavy_decide) (by rw [hwb]; simp) hrdi (by heavy_decide)
-      (by heavy_decide) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
+      (by decide +kernel) (by rfl) (by decide +kernel) (by rw [hwb]; simp) hrdi (by decide +kernel)
+      (by decide +kernel) hno6 (by decide) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
       (fun _ _ hq ↦ (List.not_mem_nil hq).elim) fun s2 hrt hdf hb ↦ ?_).bind
       fun _ h ↦ wfreed_final2 he hr hp hdrop h
     rw [hwb, List.singleton_append, List.erase_cons_head] at hrt

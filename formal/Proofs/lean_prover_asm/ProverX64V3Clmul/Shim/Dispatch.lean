@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Kept
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -134,11 +134,11 @@ theorem dispatch_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       rwa [gOf_nil] at h
   generalize hj : errIdx (r.cpu C x) = j at hlt hpc'
   match j, hlt, hpc' with
-  | 0, _, hpc' => exact t87_final H (edge 87 0 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 1, _, hpc' => exact t177_final H (edge 177 1 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 2, _, hpc' => exact t171_final H (edge 171 2 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 3, _, hpc' => exact t174_final H (edge 174 3 hj hpc' (by heavy_decide) (by heavy_decide))
-  | 4, _, hpc' => exact t168_final H (edge 168 4 hj hpc' (by heavy_decide) (by heavy_decide))
+  | 0, _, hpc' => exact t87_final H (edge 87 0 hj hpc' (by decide +kernel) (by decide +kernel))
+  | 1, _, hpc' => exact t177_final H (edge 177 1 hj hpc' (by decide +kernel) (by decide +kernel))
+  | 2, _, hpc' => exact t171_final H (edge 171 2 hj hpc' (by decide +kernel) (by decide +kernel))
+  | 3, _, hpc' => exact t174_final H (edge 174 3 hj hpc' (by decide +kernel) (by decide +kernel))
+  | 4, _, hpc' => exact t168_final H (edge 168 4 hj hpc' (by decide +kernel) (by decide +kernel))
 
 /-- **Past `cpu::prove`**: its result a proof, or an error to the dispatch. -/
 theorem afterProve_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
@@ -165,7 +165,7 @@ theorem afterProve_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBloc
         unfold errTag at h
         omega
     have h := PF.next H.he (B := okPath) rfl rfl rfl hA hp hm hpc (σ := []) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide)
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel)
       (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt
       (fun q hq ↦ by simpa [okPath, mk] using hq) (fun _ h ↦ by cases h)
       (P' := QOk C c x r dp rb) fun hp' ↦ ⟨hp', hok⟩
@@ -209,7 +209,7 @@ theorem afterProve_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBloc
         generalize errIdx (r.cpu C x) = n at hl ⊢
         interval_cases n <;> decide
     have h := PF.next H.he (B := dispatch) rfl rfl rfl hA hp hm hpc (σ := σ) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide) hk
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel) hk
       ((gOf_notin _ (by simp [σ])).trans hp.gw.len) ((gOf_notin _ (by simp [σ])).trans hp.gw.fpc)
       hp.gw.lt (fun q hq ↦ by simpa [dispatch, mk] using hq)
       (fun q hq ↦ by

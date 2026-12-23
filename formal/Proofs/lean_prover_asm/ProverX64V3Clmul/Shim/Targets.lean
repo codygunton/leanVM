@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Heap
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -156,7 +156,7 @@ theorem t87_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g :
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT87 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 16) (by decide) (by decide) hA ?_ hm hpc
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
     cases hres : r.cpu C x with
@@ -177,7 +177,7 @@ theorem t168_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT168 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 19) (by decide) (by decide) hA ?_ hm hpc
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
     cases hres : r.cpu C x with
@@ -198,7 +198,7 @@ theorem t171_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT171 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 17) (by decide) (by decide) hA ?_ hm hpc
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
     cases hres : r.cpu C x with
@@ -219,7 +219,7 @@ theorem t174_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT174 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ errHeap_final H (niche_errHeap H (st := 18) (by decide) (by decide) hA ?_ hm hpc
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)),
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) (by decide +kernel)),
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hp, hnok, hj, -⟩ := hA.p
     cases hres : r.cpu C x with

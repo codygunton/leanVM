@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Targets
-import ProverAsm.Heavy
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
@@ -104,8 +104,8 @@ theorem afterWit_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     simp at this
     omega
   · exact PF.toL2 H rfl hA hp (by rw [hW]; rfl) (by rw [hW]; rfl) (by rw [hW]; rfl) hm hpc
-      (σ := [(29, .lit 37)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
+      (σ := [(29, .lit 37)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
       (by rw [hW]; show 37 % 2 ^ 32 = ProverAsm.Model.Shim.faultStatusOf e.fault
           rw [faultStatus_eq, h5]; rfl)
 
@@ -139,7 +139,7 @@ theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hp' := hp.repend (pend' := []) (by simp [hne])
     exact PF.toL2 H rfl hA hp' (by rw [hW]; rfl) (by rw [hW]; rfl) (by rw [hW]; rfl) hm hpc
       (σ := [(29, .bin .or .W32 (.var 49) (.lit 32))]) (lim := [])
-      (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide)
+      (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel)
       (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
       (by
         rw [hW]
@@ -164,8 +164,8 @@ theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       simpa using this
     have hp' := hp.repend (pend' := []) (by simp [h5', h4, vecBlock])
     exact PF.toL2 H rfl hA hp' (by rw [hW]; rfl) (by rw [hW]; rfl) (by rw [hW]; rfl) hm hpc
-      (σ := [(29, .lit 37)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
+      (σ := [(29, .lit 37)]) (lim := []) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) (fun j hj ↦ gOf_notin _ (by simpa using fun h ↦ hj h.symm))
       (by rw [hW]; show 37 % 2 ^ 32 = ProverAsm.Model.Shim.faultStatusOf e.fault
           rw [faultStatus_eq, h5']; rfl)
   · -- A `Witness` fault: its `String`'s `free`.
@@ -182,11 +182,11 @@ theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hp' := hp.repend (pend' := [(BitVec.ofNat 64 (resF g 5), 1 * resF g 4)])
       (by simp [h5', h4, vecBlock])
     refine (PF.free H.he H.hfree (B := afterWit) (P' := QWit C c x r dp rb) rfl rfl rfl rfl rfl hA
-      hp' hm hpc rfl (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl) (by heavy_decide) ?_
-      (sg := []) (by heavy_decide) (by heavy_decide) (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len
+      hp' hm hpc rfl (lim := [(0, 0, 8)]) (by decide +kernel) (by rfl) (by decide +kernel) ?_
+      (sg := []) (by decide +kernel) (by decide +kernel) (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len
       hp.gw.fpc hp.gw.lt (fun _ h ↦ by cases h) rfl fun _ hp2 ↦ ⟨e, hres, h5', hp2⟩).bind
       fun _ h ↦ afterWit_final H h
-    refine (hm.regs .rdi (.var 75) (by heavy_decide)).trans ?_
+    refine (hm.regs .rdi (.var 75) (by decide +kernel)).trans ?_
     simp [resF, eval_var]
 
 /-- **Past `Execution`'s site's `free`**: to `faultStr`. -/
@@ -197,7 +197,7 @@ theorem afterSite_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   refine At2.walk H.hp hA wAfterSite ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h := PF.next H.he (B := faultStr) rfl rfl rfl hA hp hm hpc (σ := []) (lim := [])
-    (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl (by heavy_decide)
+    (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl (by decide +kernel)
     (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt (fun _ h ↦ by cases h)
     (fun _ h ↦ by cases h) (P' := QFault C c x r dp rb) fun hp' ↦ ⟨e, hres, hp', h49⟩
   rw [gOf_nil] at h
@@ -247,8 +247,8 @@ theorem t177_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     have hp' := hp.repend (pend' := if faultIdx e.fault = 5 then vecBlock 1 (resF g 4) (resF g 5)
       else []) (by rw [hrb, hz]; simp [vecBlock])
     refine faultStr_final H (PF.next H.he (B := faultStr) rfl rfl rfl hA hp' hm hpc (σ := sigX)
-      (lim := [(2, 24, 32)]) (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) rfl
-      (by heavy_decide) hk h66 h67 ⟨by decide, by omega⟩ (fun _ h ↦ by cases h)
+      (lim := [(2, 24, 32)]) (edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)) rfl
+      (by decide +kernel) hk h66 h67 ⟨by decide, by omega⟩ (fun _ h ↦ by cases h)
       (fun _ h ↦ by cases h) (P' := QFault C c x r dp rb) fun hp2 ↦
         ⟨e, hres, hp2.repend hX, h49⟩)
   · -- The site's `free`.
@@ -261,11 +261,11 @@ theorem t177_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       (if faultIdx e.fault = 5 then vecBlock 1 (resF g 4) (resF g 5) else []))
       (by rw [hrb]; simp [vecBlock, hz])
     refine (PF.free H.he H.hfree (B := afterSite) (P' := QFault C c x r dp rb) rfl rfl rfl rfl rfl
-      hA hp' hm hpc rfl (lim := [(0, 0, 8), (2, 24, 32)]) (by heavy_decide) (by rfl)
-      (by heavy_decide) ?_ (sg := sigX) (by heavy_decide) (by heavy_decide) hk h66 h67
+      hA hp' hm hpc rfl (lim := [(0, 0, 8), (2, 24, 32)]) (by decide +kernel) (by rfl)
+      (by decide +kernel) ?_ (sg := sigX) (by decide +kernel) (by decide +kernel) hk h66 h67
       ⟨by decide, by omega⟩ (fun _ h ↦ by cases h) rfl fun _ hp2 ↦
         ⟨e, hres, hp2.repend hX, h49⟩).bind fun _ h ↦ afterSite_final H h
-    refine (hm.regs .rdi (.var 71) (by heavy_decide)).trans ?_
+    refine (hm.regs .rdi (.var 71) (by decide +kernel)).trans ?_
     simp [resF, eval_var]
 
 end
