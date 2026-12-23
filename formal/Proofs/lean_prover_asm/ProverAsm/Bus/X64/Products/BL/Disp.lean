@@ -266,16 +266,19 @@ theorem task_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
   rw [hgt]
   exact rodata_task hpre
 
-/-- **The dispatch's view of the current level** at a cut of tree `t` (`XN`) whose words hold the
-closure's environment (`envW`), the level's full rows positive: the level `cur` at ghost 61, of
-length ghost 62, `build_layers`' stored level; `NextLevelJobSpec`'s hypotheses on the view
-(`NextOk`) and the job's invariant (`NextInv`), its inputs the level's scalars. `hend`: `next`'s
-block ends below `2^64` (every live block does, user decision 5); `hdt`: the cut's dirty ranges past
-the frame miss the constants (`E.rodataIn`). -/
+/-- **The dispatch's view of the current level** at a cut of tree `t` (facts `X`, giving `XN`) whose
+words hold the closure's environment (`envW`), the level's full rows positive: the level `cur` at
+ghost 61, of length ghost 62, `build_layers`' stored level; `NextLevelJobSpec`'s hypotheses on the
+view (`NextOk`) and the job's invariant (`NextInv`), its inputs the level's scalars; the level's and
+the destination's bytes memory a call may change at the entry or a block it may free. `hend`:
+`next`'s block ends below `2^64` (every live block does, user decision 5); `hdt`: the cut's dirty
+ranges past the frame miss the constants (`E.rodataIn`). -/
 theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    {c : Cut2} (hcs : Std c) {t : Fin 3} {g : Nat → BitVec 64} {st : MachineState}
+    {c : Cut2} (hcs : Std c) {t : Fin 3} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XN σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val X g d) g st)
+    (hX : ∀ σ, X σ g st.data → XN σ0 m0 T sc.lines a t σ g st.data)
     (henv : ∀ w ∈ envW, w ∈ c.words) (hpos : 0 < (g 62).toNat / 4)
     (hend : (g 60).toNat + 24 * ((g 62).toNat / 4) < 2 ^ 64)
     (hdt : ∀ x, InLim (c.envAt k g st.data) c.dirty.tail x → ¬RodataBytes x) :
@@ -284,9 +287,12 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       NextOk (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length) (off (g 24) 2944) (off (g 24) 1728)
         (g 61) cur (InRange (g 61) (24 * cur.length)) ∧
       NextInv (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length) (g 61) cur
-        (InRange (g 61) (24 * cur.length)) st.data.dmem := by
+        (InRange (g 61) (24 * cur.length)) st.data.dmem ∧
+      ∀ p, InRange (g 61) (24 * cur.length) p ∨ InRange (g 60) (24 * (cur.length / 4)) p →
+        RtMem σ0 T sc.lines m0.dmem p ∨ InRegions (freedB a) p := by
   obtain ⟨hb, hpb⟩ := hA.p
   obtain ⟨σ, hB, hxn⟩ := hpb.rt
+  replace hxn := hX σ hxn
   have hlvD : (g 58).toNat ≤ a.D := by have := hxn.loop.next; have := hxn.loop.le; omega
   obtain ⟨l, ⟨cap, q, -, u8, u16, hle, hes, hblk⟩, hc⟩ := hxn.loop.built.2.2 _ hlvD
   simp only [le_refl, hxn.loop.even, and_self, ↓reduceIte] at hc
@@ -300,15 +306,16 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hl := hb.loc
   have := (rspOf m0).isLt
   have := hl.2.1
-  have hro : ∀ p, InRange (g 61) (24 * l.length) p → ¬RodataBytes p := fun p hp hr => by
-    rcases hblk with h0 | ⟨-, hn | ht⟩
-    · unfold InRange at hp; omega
-    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
-      rcases (hn.2.2 i (by omega)).1 with h | h
-      · exact not_rodata hpre h hr
-      · exact rodata_args hpre _ hr (freed_regions (taken_freed h))
-    · refine rodata_args hpre _ hr (freed_regions (taken_freed ⟨_, ht, ?_⟩))
-      unfold InRange at hp ⊢; dsimp only; omega
+  have hheap : ∀ p, InRange (g 61) (24 * l.length) p → RtMem σ0 T sc.lines m0.dmem p ∨ InRegions (freedB a) p :=
+    fun p hp => by
+      rcases hblk with h0 | ⟨-, hn | ht⟩
+      · unfold InRange at hp; omega
+      · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+        exact (hn.2.2 i (by omega)).1.imp_right taken_freed
+      · refine .inr (taken_freed ⟨_, ht, ?_⟩)
+        unfold InRange at hp ⊢; dsimp only; omega
+  have hro : ∀ p, InRange (g 61) (24 * l.length) p → ¬RodataBytes p := fun p hp hr =>
+    (hheap p hp).elim (fun h => not_rodata hpre h hr) fun h => rodata_args hpre _ hr (freed_regions h)
   have hsmall : 24 * l.length < 2 ^ 63 := by
     rcases hblk with h0 | ⟨hlq, -⟩
     · omega
@@ -319,7 +326,12 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have e1728 := loc_off hl (o := 1728) (by decide)
   have e2336 := loc_off hl (o := 2336) (by decide)
   have e1808 := loc_off hl (o := 1808) (by decide)
-  refine ⟨l, hlen, hc, dispView_ok (by unfold NoWrap; omega) hro hal hsmall, ?_⟩
+  refine ⟨l, hlen, hc, dispView_ok (by unfold NoWrap; omega) hro hal hsmall, ?_, fun p hp => ?_⟩
+  rotate_left
+  · rcases hp with hp | hp
+    · exact hheap p hp
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hp
+      exact (hnew.2.2 i (by rw [hlen] at hi; omega)).1.imp_right taken_freed
   have h8 : c.rs[8]? = some (24, 3072) := by
     obtain ⟨t, ht⟩ := hcs.rs
     rw [ht]
