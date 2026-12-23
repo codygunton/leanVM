@@ -88,6 +88,22 @@ def LnOk (A Rv P : Cut2) (S0 S1 : SState) (x c g : Nat) : Prop :=
     writesWithin S1 lnLim = true ∧ callOk2 [] [] [] A Rv 26 S0 lims reserveLim [] = true ∧
     edgeOk2 (pushσ g) A P 26 S1 lims = true
 
+/-- The ranges a push's leaves write: the stack, the proof's length (`256(ps)`) and the 24 bytes
+after the proof's bytes (own region 1). -/
+def pushLim : List (Nat × Nat × Nat) := stk ++ [(own 0, 256, 264), (own 1, 0, 24)]
+
+/-- **A root pushed** at a leaf `S` from a push's head: its limbs (ghosts `x`, `x + 1`, `x + 2`)
+the 24 bytes after the proof's (own region 1), the proof's length (ghost 145) 24 more. -/
+def PushedAt (S : SState) (x : Nat) : Prop :=
+  (∀ j < 24, findWrite (own 1) j S.mem = some (.var (x + j / 8), j % 8)) ∧
+    ∀ j < 8, findWrite (own 0) (256 + j) S.mem = some (.bin .add .W64 (.lit 24) (.var 145), j)
+
+/-- **The call of `do_reserve_and_handle`** at a lane store's leaf `S`: RDI the proof's
+`RawVecInner` (`240(ps)`), RSI its length (`256(ps)`), RDX `24`, RSP 8 below the local area. -/
+def LnCall (S : SState) : Prop :=
+  S.reg .rdi = some (.bin .add .W64 (.var 3) (.lit 240)) ∧ S.reg .rsi = some (ldp 256) ∧
+    S.reg .rdx = some (.lit 24) ∧ S.reg .rsp = some (.ptr 8 (-8))
+
 end
 
 sym_walk wkRt := run code jumpTargets stops rt.i rt.S
@@ -152,6 +168,10 @@ theorem okLn01 : LnOk ln0 rv0 push0 wkLn01.S0 wkLn01.S1 135 1 146 := by unfold L
 theorem okLn02 : LnOk ln0 rv0 push0 wkLn02.S0 wkLn02.S1 135 2 146 := by unfold LnOk StoredAt; heavy_decide
 theorem okLn03 : LnOk ln0 rv0 push0 wkLn03.S0 wkLn03.S1 135 3 146 := by unfold LnOk StoredAt; heavy_decide
 
+/-- The calls of `do_reserve_and_handle` from `ln0`. -/
+theorem callLn0 : LnCall wkLn00.S0 ∧ LnCall wkLn01.S0 ∧ LnCall wkLn02.S0 ∧ LnCall wkLn03.S0 := by
+  unfold LnCall; decide +kernel
+
 /-- After `do_reserve_and_handle`, the leaves to the pushes write only the stack. -/
 theorem stkRv : writesWithin wkRv0.S0 stk = true ∧ writesWithin wkRv0.S0 lnLim = true ∧
     writesWithin wkRv2.S0 stk = true ∧ writesWithin wkRv2.S0 lnLim = true := by
@@ -163,16 +183,28 @@ theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 26 wkRv0.S0 lims = true := b
 
 theorem okPush0Ln2 : edgeOk2 [(144, ldp 232)] push0 ln2 26 wkPush0.S1 lims = true := by heavy_decide
 
+/-- From `push0`, to `ln2` and to the call of `duplex`, the leaves push the root of tree 0. -/
+theorem pushedPush0 : PushedAt wkPush0.S1 135 ∧ writesWithin wkPush0.S1 pushLim = true ∧
+    PushedAt wkPush0.S2 135 ∧ writesWithin wkPush0.S2 pushLim = true := by
+  unfold PushedAt; decide +kernel
+
 /-- `duplex` from `push0`, back at `dx2`. -/
 theorem callPush0 : callOk2 [] [] [] push0 dx2 26 wkPush0.S2 lims duplexLim [] = true := by heavy_decide
 
 theorem okDx2Ln2 : edgeOk2 [(144, ldp 232)] dx2 ln2 26 wkDx2.S0 lims = true := by heavy_decide
+
+/-- From `dx2` to `ln2`, the leaf writes only the stack. -/
+theorem stkDx2 : writesWithin wkDx2.S0 stk = true := by decide +kernel
 
 /-- The lane store `ln2` with `c` scalars waiting, the root of tree 2 (ghosts 141 on). -/
 theorem okLn20 : LnOk ln2 rv2 push2 wkLn20.S0 wkLn20.S1 141 0 147 := by unfold LnOk StoredAt; heavy_decide
 theorem okLn21 : LnOk ln2 rv2 push2 wkLn21.S0 wkLn21.S1 141 1 147 := by unfold LnOk StoredAt; heavy_decide
 theorem okLn22 : LnOk ln2 rv2 push2 wkLn22.S0 wkLn22.S1 141 2 147 := by unfold LnOk StoredAt; heavy_decide
 theorem okLn23 : LnOk ln2 rv2 push2 wkLn23.S0 wkLn23.S1 141 3 147 := by unfold LnOk StoredAt; heavy_decide
+
+/-- The calls of `do_reserve_and_handle` from `ln2`. -/
+theorem callLn2 : LnCall wkLn20.S0 ∧ LnCall wkLn21.S0 ∧ LnCall wkLn22.S0 ∧ LnCall wkLn23.S0 := by
+  unfold LnCall; decide +kernel
 
 theorem okRv2Push2 : edgeOk2 (pushσ 147) rv2 push2 26 wkRv2.S0 lims = true := by heavy_decide
 
