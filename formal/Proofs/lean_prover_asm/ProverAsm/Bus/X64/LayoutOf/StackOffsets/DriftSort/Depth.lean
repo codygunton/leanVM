@@ -59,8 +59,9 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
       (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) ∨
       ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) st := by
   have hb := pre_base hpre
-  obtain ⟨-, -, -, -, hclo, hmg, W, N, R, rs, ds, ⟨hv, hperm, hruns, hst, hds⟩, hN, hNR, h23, h26, -⟩ :=
-    hA.p
+  obtain ⟨-, -, -, -, hclo, hmg, W, N, R, rs, ds, ⟨hv, hperm, hruns, hbot, hst, hds⟩, hN, hNR, h23, h26,
+    hN0⟩ := hA.p
+  have hNe : N ≠ [] := List.ne_nil_of_length_pos hN0
   have hlen : (W ++ (N ++ R)).length = xs.length := hperm.length_eq
   have e17 := ScratchSort.base17 hA
   have hr0 : (dp.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 816, 824) := by
@@ -74,7 +75,7 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     intro Sy s B Q hm hok hs hQ
     obtain ⟨hww, -⟩ := ScratchSort.ww_of_edgeOkF hok
     exact ⟨⟨W, N, R, rs, ds, ⟨ScratchSort.v_leaf hb hS hA frameCut_dp rfl hm hww hlen hv, hperm, hruns,
-      stackAt_leaf hm hr0 hs hst hds, hds⟩, hN, hNR, h23, h26, hQ⟩, depthS_le _⟩
+      hbot, stackAt_leaf hm hr0 hs hst hds, hds⟩, hN, hNR, h23, h26, hQ⟩, depthS_le _⟩
   have hregs : ∀ {B : Cut2}, B.rs = rs0 → 0 ∉ B.ro ∧ 1 ∈ B.ro ∧ 2 ∈ B.ro ∧ 3 ∈ B.ro → B.born = [] →
       RegsOk σ S m0 B (gOf σDp (dp.envAt k g st.data)) ∧ BornApart B (gOf σDp (dp.envAt k g st.data)) :=
     fun hrs hro hbn => rs0_regsOk hpre hrs hro hbn e17 hclo
@@ -93,9 +94,10 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     have h2 : CmpOp.apply .ult .W64 (g 26) (BitVec.ofNat 64 2) = true := hc.1
     rw [ult_toNat] at h2
     simp only [BitVec.toNat_ofNat, decide_eq_true_eq] at h2
-    obtain ⟨hnext, h49⟩ := hleaf hm okDpPs wDp_stack.1 (Q := fun _ ds => ds.length < 2 ∨
-      ds.getLastD 0 < (gOf σDp (dp.envAt k g st.data) 49).toNat)
-      (.inl (by rw [hst.1]; omega))
+    obtain ⟨hnext, h49⟩ := hleaf hm okDpPs wDp_stack.1 (Q := fun N ds =>
+      (N = [] → (gOf σDp (dp.envAt k g st.data) 49).toNat = 0) ∧
+        (ds.length < 2 ∨ ds.getLastD 0 < (gOf σDp (dp.envAt k g st.data) 49).toNat))
+      ⟨fun h => absurd h hNe, .inl (by rw [hst.1]; omega)⟩
     obtain ⟨hreg, hba⟩ := hregs (B := ps) rfl (by decide) rfl
     exact ScratchSort.next_at hb hS hA frameCut_dp frameCut_ps (by decide) hm hpc okDpPs hreg hba
       (hal rfl rfl hm okDpPs) (fun q hq => by
@@ -107,8 +109,9 @@ theorem dp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     have h2 : CmpOp.apply .ult .W64 (g 26) (BitVec.ofNat 64 2) = false := hc.1
     rw [ult_toNat] at h2
     simp only [BitVec.toNat_ofNat, decide_eq_false_iff_not, Nat.not_lt] at h2
-    obtain ⟨hnext, h49⟩ := hleaf hm okDpMh wDp_stack.2 (Q := fun _ ds => 2 ≤ ds.length)
-      (by rw [hst.1]; omega)
+    obtain ⟨hnext, h49⟩ := hleaf hm okDpMh wDp_stack.2
+      (Q := fun N ds => (N = [] → (gOf σDp (dp.envAt k g st.data) 49).toNat = 0) ∧ 2 ≤ ds.length)
+      ⟨fun h => absurd h hNe, by rw [hst.1]; omega⟩
     obtain ⟨hreg, hba⟩ := hregs (B := mh) rfl (by decide) rfl
     exact ScratchSort.next_at hb hS hA frameCut_dp frameCut_mh (by decide) hm hpc okDpMh hreg hba
       (hal rfl rfl hm okDpMh) (fun q hq => by

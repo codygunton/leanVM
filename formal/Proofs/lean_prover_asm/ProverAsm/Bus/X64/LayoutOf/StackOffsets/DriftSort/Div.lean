@@ -182,7 +182,7 @@ theorem c1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     have hv' := ScratchSort.v_leaf hb hS hA1 frameCut_c1 rfl hm hww rfl hv
     refine ScratchSort.next_at hb hS hA1 frameCut_c1 frameCut_hd (by decide) hm hpc hok hreg hba
       (clos_al hpre rfl hclo' hk' (hA1.fixed.regs .r9)) (fun q hq => by cases hq)
-      ⟨hclo', hmg, [], xs, [], [], ⟨by rw [List.nil_append]; exact hv', List.Perm.refl _, ?_,
+      ⟨hclo', hmg, [], xs, [], [], ⟨by rw [List.nil_append]; exact hv', List.Perm.refl _, ?_, rfl,
         stackAt_nil _ _, depthsOk_nil⟩, rfl, ?_, h0, rfl⟩
     · show RunsAt sizes (reg m0 .rcx).toNat eager [1] []
       exact runsAt_one.mpr ⟨rfl, fun _ => List.Pairwise.nil, fun h => absurd h (by decide)⟩

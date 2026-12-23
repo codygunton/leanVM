@@ -10,7 +10,8 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort.Model
 the runs on the stack, bottom first, then the previous run (`RunsAt`). The stack is in the frame
 (`StackAt`): the runs' encodings at `240 + 8 i`, their depths at `174 + i`. The depths are at most
 `64` and strictly increase above the bottom (`DepthsOk`), so the stack has at most `66` entries
-(`DepthsOk.length_le`).
+(`DepthsOk.length_le`). The bottom run is the empty sorted one (encoded `1`), the first previous run:
+the merges never take the bottom, so at the end `W` is the one run above it.
 
 `PHd`: the facts at a run's creation (`hd`). `Next`: the next run's words follow `W`; the facts at
 its depth (`PDp`), the push (`PPs`) and the merge loop's head (`PMh`). A walk that writes no byte of
@@ -35,11 +36,11 @@ def StackAt (d : DataMem) (b : BitVec 64) (rs ds : List Nat) : Prop :=
 def DepthsOk (ds : List Nat) : Prop := (∀ x ∈ ds, x ≤ 64) ∧ (ds.drop 1).Pairwise (· < ·)
 
 /-- **The loop's state**: `v` holds `W ++ R`, a permutation of `xs`; `W` is the runs `rs` on the
-stack, then the run `prev`; the stack in the frame, its depths `ds`. -/
+stack, then the run `prev`, the bottom one `1`; the stack in the frame, its depths `ds`. -/
 def Loop (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (W R rs ds : List Nat) (prev : Nat)
     (d : DataMem) : Prop :=
   UsizesAt d (reg m0 .rdi) (W ++ R) ∧ (W ++ R).Perm xs ∧
-    RunsAt sizes (reg m0 .rcx).toNat eager (rs ++ [prev]) W ∧
+    RunsAt sizes (reg m0 .rcx).toNat eager (rs ++ [prev]) W ∧ (rs ++ [prev]).head? = some 1 ∧
     StackAt d (rspOf m0 - BitVec.ofNat 64 816) rs ds ∧ DepthsOk ds
 
 /-- The good run's length (ghost 27): from `1` to the scratch's length. -/
@@ -68,17 +69,19 @@ def PDp [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ Next m0 sizes xs eager g d.dmem fun N _ => 0 < N.length
 
-/-- **The facts at `ps`**, the push: the depth (ghost 49) at most `64`, above the top's when the
-stack has two entries or more. -/
+/-- **The facts at `ps`**, the push: the depth (ghost 49) at most `64`, `0` past the last run, above
+the top's when the stack has two entries or more. -/
 def PPs [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧
-    Next m0 sizes xs eager g d.dmem fun _ ds => ds.length < 2 ∨ ds.getLastD 0 < (g 49).toNat
+  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Next m0 sizes xs eager g d.dmem fun N ds =>
+    (N = [] → (g 49).toNat = 0) ∧ (ds.length < 2 ∨ ds.getLastD 0 < (g 49).toNat)
 
-/-- **The facts at `mh`**, the merge loop's head: the depth at most `64`, two entries or more. -/
+/-- **The facts at `mh`**, the merge loop's head: the depth at most `64`, `0` past the last run, two
+entries or more. -/
 def PMh [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Next m0 sizes xs eager g d.dmem fun _ ds => 2 ≤ ds.length
+  Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧
+    Next m0 sizes xs eager g d.dmem fun N ds => (N = [] → (g 49).toNat = 0) ∧ 2 ≤ ds.length
 
 /-- **At most `66` entries**: the depths above the bottom are strictly increasing values at most
 `64`. -/

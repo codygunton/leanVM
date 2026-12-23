@@ -63,6 +63,18 @@ sym_walk wX := run code (jumpTable code) cuts x.i x.S
 /-- The physical merge's leaves may write the merge's three words (regions 4 to 6). -/
 def clim3 : List (Nat × Nat × Nat) := [(4, 0, 8), (5, 0, 8), (6, 0, 8)]
 
+/-- The push's depth byte `i`: the depth (49) at the stack's length (26), else as it was. -/
+def pushB (i : Nat) : Sym :=
+  .ite (.cmp .eq .W64 (.var 26) (.lit i)) (.un .trunc .W8 (.var 49)) (.load 0 (174 + i) 1)
+
+/-- The push's run word `i`: the run (25) at the stack's length, else as it was. -/
+def pushE (i : Nat) : Sym := .ite (.cmp .eq .W64 (.var 26) (.lit i)) (.var 25) (.load 0 (240 + 8 * i) 8)
+
+/-- A leaf's writes to the run stack are the push's, on each of its `66` slots. -/
+def PushW (Sy : SState) : Bool :=
+  (List.range 66).all fun i => findWrite 0 (174 + i) Sy.mem == some (pushB i, 0) &&
+    (List.range 8).all fun t => findWrite 0 (240 + 8 * i + t) Sy.mem == some (pushE i, t)
+
 /-! ## The edges' checks -/
 
 theorem okMhPs : edgeOkF 18 [] mh ps 4 wMh.S0 (writable mh) = true := by
@@ -186,6 +198,11 @@ theorem okPsQX : callOk2 [] [] [] ps x 1 wPs.S4 (writable ps) [] [] = true := by
   decide +kernel
 
 theorem okXR : exitOk 816 x.toCut wX.S0 (.var 16) [] = true := by decide +kernel
+
+/-- Every leaf of the push writes the run stack as the push. -/
+theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 = true ∧
+    PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
+  decide +kernel
 
 end
 
