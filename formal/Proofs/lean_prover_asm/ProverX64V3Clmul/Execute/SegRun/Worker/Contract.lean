@@ -38,6 +38,30 @@ table, `TABLE`, the streams' entries; the heap of a run, a segment and their Kec
 worker builds), and `walk::<Segment>`'s proof instantiates it.
 -/
 
+namespace ProverX64V3Clmul.Execute.SegWalk
+
+open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
+
+@[expose] public section
+
+/-- The 24 bytes at `a` hold the word `v`'s lanes. -/
+def WordE (d : DataMem) (a : BitVec 64) (v : E) : Prop :=
+  WordAt d a 8 v.c0.lane.toNat ∧ WordAt d (a + 8#64) 8 v.c1.lane.toNat ∧
+    WordAt d (a + 16#64) 8 v.c2.lane.toNat
+
+/-- **A witness entry's `Vec<F192>` at `a` holds `vs`**, on the shared reads `reads`: its header
+(`VecHdrAt`), its 24 bytes read and not wrapping; its buffer not wrapping, value `v` at `24 v`
+(`WordE`), each value's 24 bytes read. `Stream::pop` reads it (`Pop.PopPre`). -/
+def EntryVecAt (reads : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (vs : List E) : Prop :=
+  ∃ h : VecHdr, VecHdrAt d a h vs.length ∧ NoWrap a 24 ∧ (∀ q < 24, reads (a + BitVec.ofNat 64 q)) ∧
+    NoWrap h.ptr (24 * vs.length) ∧ ∀ v (hv : v < vs.length),
+      WordE d (h.ptr + BitVec.ofNat 64 (24 * v)) vs[v] ∧
+        ∀ q < 24, reads (h.ptr + BitVec.ofNat 64 (24 * v) + BitVec.ofNat 64 q)
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk
+
 namespace ProverX64V3Clmul.Execute.SegRun
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
@@ -108,6 +132,8 @@ with the laws the worker needs:
   gives them), which `walk::<Segment>`'s precondition asks live;
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries (a witness stream's
   values, the plan's), reading only `reads` and not the cursor (`entries_frame`, `entries_next`);
+  entry `j` a `Vec<F192>` at `24 j` into the slice (`entries_vec`: `SegWalk.EntryVecAt`, which
+  `Stream::pop` reads);
 - `Heap d ra sa la r g ks bl`: the run at `ra`, the segment at `sa` and the Keccak steps' `Vec` at
   `la` hold, beyond `RunAt`, `SegAt` and the `Vec`'s header, the values `r`, `g`, `ks` (the run's
   rows, its profile, the segment's cache, pending counts and `nbump`, the steps' lanes), and own
@@ -127,6 +153,8 @@ structure WalkKit (T : Type) where
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
+  entries_vec : ∀ d e st es, Entries d e st → st.entries = some es → ∀ j (hj : j < es.size),
+    SegWalk.EntryVecAt reads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j]
   Heap : DataMem → BitVec 64 → BitVec 64 → BitVec 64 → Run → Segment →
     Array LeanVM.Semantics.KeccakState → List Region → Prop
   heap_move : ∀ d d' ra sa la ra' sa' la' r g ks bl, Heap d ra sa la r g ks bl →
