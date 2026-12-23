@@ -201,8 +201,9 @@ def inK : Cut2 := mkCut 9780 rs ([(.rsp, .ptr 0 8)] ++ wordR) frameWords (ret :=
 /-- After `ExecError::new` of `NotInK`. -/
 def afterErr2 : Cut2 := mkCut 9794 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
 
-/-- `.LBB520_1561`, the copy's miss: RBX the key; `ExecError::new` returns at 9693. -/
-def miss : Cut2 := mkCut 9681 rs [(.rsp, .ptr 0 8), (.rbx, .var 24)] frameWords (ret := 9693)
+/-- `.LBB520_1561`, the copy's miss (the key in RBX, which the fault takes, not stated: the cut is
+entered from `g_log_below`'s contract); `ExecError::new` returns at 9693. -/
+def miss : Cut2 := mkCut 9681 rs [(.rsp, .ptr 0 8)] frameWords (ret := 9693)
 
 /-- After `ExecError::new` of `NotAGPower` at the miss. -/
 def afterErr3 : Cut2 := mkCut 9693 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
@@ -212,12 +213,12 @@ def hintW : Write := ⟨0, 40, 8, .ptr 2 0⟩
 
 /-- `.LBB520_414`, the copy's join: EBP the logarithm (ghost 62), the hint's slice (region 2). -/
 def join : Cut2 :=
-  mkCut 2388 (rs ++ [(50, 40)]) [(.rsp, .ptr 0 8), (.rbx, .var 24), (.rbp, .var 62)]
+  mkCut 2388 (rs ++ [(50, 40)]) [(.rsp, .ptr 0 8), (.rbp, .var 62)]
     (wordsF ++ hintW :: sliceWords) (ro := [2])
 
-/-- `.LBB520_1581`, `NotAGPower` past the sizes: RBX the key; `ExecError::new` returns at
-9874. -/
-def oob : Cut2 := mkCut 9862 rs [(.rsp, .ptr 0 8), (.rbx, .var 24)] frameWords (ret := 9874)
+/-- `.LBB520_1581`, `NotAGPower` past the sizes (the key in RBX not stated, as at `miss`);
+`ExecError::new` returns at 9874. -/
+def oob : Cut2 := mkCut 9862 rs [(.rsp, .ptr 0 8)] frameWords (ret := 9874)
 
 /-- After it, the exit cut: the error at `192(%rsp)`. -/
 def exitOob : Cut2 := mkCut 9874 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
@@ -238,9 +239,6 @@ def exit9660 : Cut2 :=
     (frameWords ++ errAt)
 def exit10190 : Cut2 := mkCut 10190 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
 def exit9580 : Cut2 := mkCut 9580 rs [(.rsp, .ptr 0 8)] (frameWords ++ errAt)
-
-/-- The allocation path's entry (4242): R12D the size, from the leaf. -/
-def exitPath : Cut2 := mkCut 4242 rs [(.rsp, .ptr 0 8)] wordsF
 
 /-- The bounds panic. -/
 def panicI : Nat := 9665

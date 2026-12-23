@@ -241,10 +241,18 @@ theorem ok_oobErr : callOk2 [] [] errRes oob exitOob 2 wOob.S0 (limFault 32) err
     (∀ i < 4, findWrite 0 (536 + i) wOob.S0.mem = some (.lit 3, i)) := by decide +kernel
 
 theorem ok_joinPick : edgeOk2 (σPick wJoin.S1) join pick 2 wJoin.S1 [] = true ∧
-    join.dirty.all (covered (σPick wJoin.S1) [] join pick) = true := by decide +kernel
+    join.dirty.all (covered (σPick wJoin.S1) [] join pick) = true ∧
+    σPick wJoin.S1 = [(65, .bin .add .W64 (.var 64) (.bin .mul .W64 (.un .trunc .W32 (.var 62))
+      (.lit 4))), (66, .un .trunc .W32 (.var 62))] := by
+  decide +kernel
 
-theorem ok_pickPath : edgeOk2 [] pick exitPath 2 wPick.S0 [] = true ∧
-    pick.dirty.all (covered [] [] pick exitPath) = true := by decide +kernel
+theorem ok_pickSym : pickSym = .bin .add .W64 (.var 64) (.bin .mul .W64 (.var 66) (.lit 4)) := by
+  decide +kernel
+
+/-- The size's leaf to the allocation path (4242): nothing written, R12D `sizes[e]`. -/
+theorem ok_pickPath : writesWithin wPick.S0 [] = true ∧ wPick.S0.reg .r12 = some (.load 2 0 4) ∧
+    wPick.S0.reg .rsp = some (.ptr 0 8) ∧ wPick.S0.reg .r15 = some (.var 15) := by decide +kernel
+
 
 end
 
