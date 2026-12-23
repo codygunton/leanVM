@@ -199,7 +199,7 @@ theorem call_eff (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     · exact ha (.inr (.inl ⟨h, hin⟩))
     · push Not at hin
       obtain ⟨r, b, n, hr, i, hi, rfl⟩ := hin
-      obtain ⟨h1, h2, h3⟩ := (hreg r b n hr).not_callee hpre hS hS' hd hi
+      obtain ⟨h1, h2, h3⟩ := RegionOk.not_callee hpre hS hS' hd (hreg r b n hr) hi
       rcases h with h | h | h | h
       · exact h1 h
       · exact h2 h

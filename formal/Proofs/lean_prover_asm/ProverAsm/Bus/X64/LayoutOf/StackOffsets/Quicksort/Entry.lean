@@ -77,7 +77,7 @@ omit [Host] in
 /-- The frame's region. -/
 theorem frame_regionOk {B : Cut2} (h0 : 0 ∉ B.ro) (h0' : 0 ∉ B.born) :
     RegionOk σ S m0 B 0 (rspOf m0 - BitVec.ofNat 64 128) 136 :=
-  .inl ⟨rfl, h0, h0', rfl, rfl⟩
+  ScratchSort.frame_regionOk h0 h0'
 
 /-- **The first five regions** of a cut whose regions start with `rs0`: the frame, the GOT slot,
 the stack argument, `e`, `c`. -/
