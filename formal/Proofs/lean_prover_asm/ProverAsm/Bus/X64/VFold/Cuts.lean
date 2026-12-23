@@ -186,18 +186,22 @@ def e2 : Cut2 :=
   mk 214 [(44, 8)] (g2Regs ++ [(.rax, .var 38), (.rdx, .var 43)]) (grpW ++ onesW 5632)
     [(.bin .add .W64 (.bin .add .W64 (.var 37) (.var 43)) (.lit 18446744073709551608), 15, 0)] 381
 
+/-- The input's runs, kept from the second search on: RBX their buffer (ghost 37), R12 their
+count (46). -/
+def runsRegs : List (Reg64 × Sym) := [(.rbx, .var 37), (.r12, .var 46)]
+
 /-- The rows' path (directive 231): RSI the rows (ghost 48), RAX their count (49), RCX `128 g`. -/
 def rw2 : Cut2 :=
-  mk 231 [] [(.r14, .var 47), (.rsi, .var 48), (.rax, .var 49)] (grpW ++ onesW 5632) [] 264
+  mk 231 [] ([(.r14, .var 47), (.rsi, .var 48), (.rax, .var 49)] ++ runsRegs) (grpW ++ onesW 5632) [] 264
 
 /-- After the padded rows' `memcpy` (directive 264). -/
-def pd2 : Cut2 := mk 264 [] [(.r14, .var 47)] grpW [] 381
+def pd2 : Cut2 := mk 264 [] ((.r14, .var 47) :: runsRegs) grpW [] 381
 
 /-- The full rows' path (directive 320): RSI `1360` into the group's rows (region 15, ghost 44). -/
-def rf2 : Cut2 := mk 320 [(44, 1536)] [(.r14, .var 47), (.rsi, .ptr 15 1360)] grpW [] 381
+def rf2 : Cut2 := mk 320 [(44, 1536)] ([(.r14, .var 47), (.rsi, .ptr 15 1360)] ++ runsRegs) grpW [] 381
 
-/-- After the first input group (directive 381): R14 `2 g`. -/
-def g2 : Cut2 := mk 381 [] [(.r14, .var 47)] (grpW ++ sgW 5632 400) [] 629
+/-- After the first input group (directive 381): R14 `2 g`, the runs. -/
+def g2 : Cut2 := mk 381 [] ((.r14, .var 47) :: runsRegs) (grpW ++ sgW 5632 400) [] 629
 
 /-- The third search's registers: R14 `2 g + 1` (ghost 47), RBX the runs (37). -/
 def g3Regs : List (Reg64 × Sym) := [(.r14, .var 47), (.rbx, .var 37)]

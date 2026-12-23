@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.Products.Closure.KitLanes
 # `vertical::fold`'s task: `memcpy` into the local area
 
 `copy_call`: from a cut from `f` on, a leaf that calls `memcpy` with RDI at the local area's `o`,
-`n` bytes inside it, RSP at the return slot; `memcpy` copies `src`'s bytes there, its scratch
+`n` bytes inside it (at most `N`, the leaf's write limit), RSP at the return slot; `memcpy` copies `src`'s bytes there, its scratch
 below the local area. The cut after the call holds given what it says of the copy.
 -/
 
@@ -160,13 +160,13 @@ theorem copy_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st) (hB : Base S inputs dst i m0 g st.data)
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i))
-    {o n : Nat} (hon : o + n ≤ 8768) (hrdi : reg st1.data .rdi = g 23 + BitVec.ofNat 64 o)
+    {o n N : Nat} (hon : o + N ≤ 8768) (hnN : n ≤ N) (hrdi : reg st1.data .rdi = g 23 + BitVec.ofNat 64 o)
     (hrdx : (reg st1.data .rdx).toNat = n) (hrsp : rspOf st1.data = g 23 - BitVec.ofNat 64 8) {src : BitVec 64}
     (hrsi : reg st1.data .rsi = src) (hsm : Mapped st1.data.dmem src n) (hsn : NoWrap src n)
     (hsa : Apart (g 23 + BitVec.ofNat 64 o) n src n)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
-    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + n)] [] = true)
-    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + n)]).all (covered σ (exOf res resM) A B) = true)
+    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + N)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + N)]).all (covered σ (exOf res resM) A B) = true)
     (hnext : ∀ st2 : MachineState, Mem S inputs dst i m0 st2.data → st2.data.df = false →
       (∀ j < n, st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (o + j)) = st1.data.dmem.get? (src + BitVec.ofNat 64 j)) →
       SameOutside st1.data.dmem st2.data.dmem
@@ -222,7 +222,7 @@ theorem copy_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
       (g 23).toNat + o ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n := fun h => by
     rw [hrdi, hrdx, inRange_iff (by rw [eo]; omega), eo] at h; omega
   refine At2.call hA hm hpc hcpy hPc rfl (B := B) (P' := P') (H' := Hv inputs dst i m0) (σ := σ) (res := res)
-    (resM := resM) (p := p) (lim := dirtyC) (clim := [(8, o, o + n)]) (cp := []) (Rc := scratch st1.data Sm)
+    (resM := resM) (p := p) (lim := dirtyC) (clim := [(8, o, o + N)]) (cp := []) (Rc := scratch st1.data Sm)
     hok fun st2 hq => ?_
   obtain ⟨⟨⟨dm, ⟨-, hbytes, hso, hsaved⟩, hscr⟩, hkept⟩, hdf2⟩ := hq
   have hch : ∀ a, ¬InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat a → ¬scratch st1.data Sm a →

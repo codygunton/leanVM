@@ -36,6 +36,7 @@ structure Pe2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst
     extends Ph S inputs dst i m0 g d,
       End (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
+  rc : g 46 = BitVec.ofNat 64 (tOnes inputs i).length
 
 /-- The edge from `f2` to `e2`: `32 g + 16` as `s | 16`. -/
 def σE2 : List (Nat × Sym) := σEof (.bin .or .W64 (.var 38) (.lit 16))
@@ -44,7 +45,7 @@ def σE2 : List (Nat × Sym) := σEof (.bin .or .W64 (.var 38) (.lit 16))
 def σRw : List (Nat × Sym) := [(48, .load 14 8 8), (49, .load 14 16 8)]
 
 /-- The edges to `g2` with the identity staged from the search. -/
-def σOnes : List (Nat × Sym) := (47, .var 47) :: onesσ 400
+def σOnes : List (Nat × Sym) := onesE (.var 47) (.var 37) (.var 46)
 
 theorem or16 {x : Nat} (h : 32 * x + 16 < 2 ^ 64) :
     BitVec.ofNat 64 (32 * x) ||| BitVec.ofNat 64 16 = BitVec.ofNat 64 (32 * x + 16) := by
@@ -149,7 +150,7 @@ theorem f2_toEnd (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) f2_end.2 h)) .inr)
     { toPh := hP.toPh.keep (hM' hm (edgeOk2_within f2_end.1)) ((hm.df).trans hP.df)
         (fun j hj => gOf_keep f2 σE2 (by interval_cases j <;> rfl)) rfl,
-      toEnd := hQ, g47 := hP.g47 }⟩
+      toEnd := hQ, g47 := hP.g47, rc := hP.rc }⟩
 
 /-- **The first input group's last probe**: the index 0 (not covered: rows, groups past the end,
 or copied), else to the run's end. -/
@@ -171,7 +172,7 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     change (!CmpOp.apply .eq .W32 (env.load 14 0 4) (BitVec.ofNat 64 1)) = true at c1
     rw [l0] at c1
     obtain ⟨v, hv⟩ := tag_rows _ c1
-    exact .done _ (.inl (to_rw2 hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 h47 rfl rfl f2_rw.1 f2_rw.2 hm hpc
+    exact .done _ (.inl (to_rw2 hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 h47 hP.pb hP.rc rfl rfl f2_rw.1 f2_rw.2 hm hpc
       (hnone hc.2.1) hv))
   · -- not covered, groups past the end
     have c1 := hc.1
@@ -182,7 +183,7 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨gs, hd⟩ := tag_groups _ c2
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ult2 (by omega) hs64, Bool.not_eq_true', decide_eq_false_iff_not] at c1
-    exact .done _ (.inr (.inl (to_g2_ones hpre hS rfl rfl rfl hA hP.toPh (s47 := .var 47) h47 f2_past.1 f2_past.2
+    exact .done _ (.inr (.inl (to_g2_ones hpre hS rfl rfl rfl hA hP.toPh (s47 := .var 47) (s37 := .var 37) (s46 := .var 46) h47 hP.pb hP.rc f2_past.1 f2_past.2
       hm hpc (get_past hd (hnone hc.2.2.1) (by omega)))))
   · -- not covered, groups: the copy
     have c1 := hc.1
@@ -194,7 +195,7 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ult2 (by omega) hs64, Bool.not_eq_false', decide_eq_true_eq] at c1
     exact Eventually.mono (copy_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl (y := .var 47) rfl
-      h47 (σ := []) (fun _ _ _ => rfl) h47 f2_cpy.1 f2_cpy.2 hd (hnone hc.2.2.1) c1) fun _ h => .inr (.inl h)
+      h47 (σ := []) (fun _ _ _ _ _ => rfl) h47 hP.pb hP.rc f2_cpy.1 f2_cpy.2 hd (hnone hc.2.2.1) c1) fun _ h => .inr (.inl h)
   · -- the run's end
     exact .done _ (.inr (.inr (f2_toEnd hpre hS hA hm hpc (hend hc.1))))
 
@@ -245,7 +246,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     have c := hc.1
     change (!CmpOp.apply .ult .W64 (env.load 15 0 8) (g 38)) = true at c
     rw [hcov, Bool.not_not] at c
-    exact .done _ (.inr (to_g2_ones hpre hS rfl rfl rfl hA hP.toPh (s47 := .var 47) h47 e2_ones.1 e2_ones.2 hm hpc
+    exact .done _ (.inr (to_g2_ones hpre hS rfl rfl rfl hA hP.toPh (s47 := .var 47) (s37 := .var 37) (s46 := .var 46) h47 hP.pb hP.rc e2_ones.1 e2_ones.2 hm hpc
       (get_cov c)))
   · -- not covered, rows
     have c1 := hc.1
@@ -255,7 +256,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     rw [hcov, Bool.not_not] at c2
     rw [l0] at c1
     obtain ⟨v, hv⟩ := tag_rows _ c1
-    exact .done _ (.inl (to_rw2 hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 h47 rfl rfl e2_rw.1 e2_rw.2 hm hpc
+    exact .done _ (.inl (to_rw2 hpre hS rfl rfl rfl hA hP.toPh σRw_ok.1 σRw_ok.2 h47 hP.pb hP.rc rfl rfl e2_rw.1 e2_rw.2 hm hpc
       c2 hv))
   · -- not covered, groups past the end
     have c1 := hc.1
@@ -269,7 +270,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨gs, hd⟩ := tag_groups _ c2
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ult2 (by omega) hs64, Bool.not_eq_true', decide_eq_false_iff_not] at c1
-    exact .done _ (.inr (to_g2_ones hpre hS rfl rfl rfl hA hP.toPh (s47 := .var 47) h47 e2_past.1 e2_past.2
+    exact .done _ (.inr (to_g2_ones hpre hS rfl rfl rfl hA hP.toPh (s47 := .var 47) (s37 := .var 37) (s46 := .var 46) h47 hP.pb hP.rc e2_past.1 e2_past.2
       hm hpc (get_past hd c3 (by omega))))
   · -- not covered, groups: the copy
     have c1 := hc.1
@@ -284,7 +285,7 @@ theorem e2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     obtain ⟨e, hs64⟩ := groups_size hpre hd
     rw [l16, e, hP.g47, ult2 (by omega) hs64, Bool.not_eq_false', decide_eq_true_eq] at c1
     exact Eventually.mono (copy_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl (y := .var 47) rfl
-      h47 (σ := []) (fun _ _ _ => rfl) h47 e2_cpy.1 e2_cpy.2 hd c3 c1) fun _ h => .inr h
+      h47 (σ := []) (fun _ _ _ _ _ => rfl) h47 hP.pb hP.rc e2_cpy.1 e2_cpy.2 hd c3 c1) fun _ h => .inr h
 
 end
 

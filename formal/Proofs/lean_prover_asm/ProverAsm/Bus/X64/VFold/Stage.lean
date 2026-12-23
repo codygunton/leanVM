@@ -33,12 +33,13 @@ abbrev tOnes (inputs : Fin 3 → Vertical.Input) (i : Nat) : List (Nat × Nat) :
   (vIn inputs (task inputs i).1).ones
 
 /-- At the first input group's probe `p2`: `Ph`, `2 g` (ghost 47), the search for `32 g` in the
-input's runs. -/
+input's runs, their count (ghost 46). -/
 structure Pp2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       Probe (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
+  rc : g 46 = BitVec.ofNat 64 (tOnes inputs i).length
 
 /-- At the first input group's last probe `f2`. -/
 structure Pf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
@@ -46,6 +47,7 @@ structure Pf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst
     extends Ph S inputs dst i m0 g d,
       Last (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
+  rc : g 46 = BitVec.ofNat 64 (tOnes inputs i).length
 
 section
 variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
@@ -117,7 +119,7 @@ theorem p2_again (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
         (fun j hj => gOf_keep p2 σP1 (by interval_cases j <;> rfl)) rfl,
-      toProbe := hQ, g47 := hP.g47 }⟩
+      toProbe := hQ, g47 := hP.g47, rc := hP.rc }⟩
 
 /-- `p2`'s walk's leaf to the last probe. -/
 theorem p2_last (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
@@ -143,7 +145,7 @@ theorem p2_last (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
         (fun j hj => gOf_keep p2 σP2 (by interval_cases j <;> rfl)) rfl,
-      toLast := hQ, g47 := hP.g47 }⟩
+      toLast := hQ, g47 := hP.g47, rc := hP.rc }⟩
 
 /-- **The first input group's probe**: the search halves its range, to the probe again or, one run
 left, to the last probe. -/
