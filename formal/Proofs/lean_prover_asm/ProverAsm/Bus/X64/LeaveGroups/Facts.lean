@@ -9,8 +9,7 @@ public import ProverAsm.Commit.X64.Mem
 /-!
 # `leave_groups`: what its cuts share
 
-The function's outer memory `Out` is the runtime's memory at the entry, the stack below the frame and the state's
-blocks `b.blocks`, which it frees; its heap part `Hp` the runtime's memory at the entry and what was not data memory
+The function's outer memory `Out` is the runtime's memory at the entry and the stack below the frame; its heap part `Hp` the runtime's memory at the entry and what was not data memory
 then (the rows' block it allocates). A byte the function only reads (`Mine`: the state, the `ones`, the GOT slots,
 `F192::ONE`) is data memory at the entry, not outer memory and not the stack's: no cut's dirty range reaches it
 (`mine_kept`). The groups' bytes are outer memory (freed at the end); a cut's facts carry them (`GrpKept`).
@@ -30,9 +29,11 @@ set_option Elab.async false
 /-- The lanes the code's copies mean: the field library's. -/
 abbrev R : LaneReps := ProverAsm.Bus.X64.Products.Closure.lanes
 
-/-- The function's outer memory: the runtime's at the entry, the stack below the frame, the state's blocks. -/
-def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (b : LayerBufs) (a : BitVec 64) : Prop :=
-  σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 256) a ∨ InRegions b.blocks a
+/-- The function's outer memory: the runtime's at the entry and the stack below the frame. (The state's blocks,
+which it frees, are not: the groups it reads are a cut's region. The frees' cuts take them as outer memory too,
+`At2.out_mono`.) -/
+def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 256) a
 
 /-- The heap part of the frame: the runtime's memory at the entry and what was not data memory then. -/
 def Hp (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
@@ -43,9 +44,9 @@ def Mine (σ0 : RtState) (S : Nat) (m0 : MachineData) (b : LayerBufs) (a : BitVe
   (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a ∧ ¬InRegions b.blocks a
 
 /-- At cut `c` of `leave_groups`. -/
-abbrev AtL [Host] (k S : Nat) (σ0 : RtState) (b : LayerBufs) (m0 : MachineData) (c : Cut2)
+abbrev AtL [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 256 (Out σ0 S m0 b) (Hp σ0 m0) c P g st
+  At2 k m0 256 (Out σ0 S m0) (Hp σ0 m0) c P g st
 
 /-- The regions the precondition places apart. -/
 def preRegs [Kraken.Labels] (m0 : MachineData) (ly : Layer) (b : LayerBufs) : List (BitVec 64 × Nat) :=

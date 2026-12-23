@@ -65,7 +65,7 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : AtL k S σ0 b m0 c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 256 := by
+theorem base17 (hA : AtL k S σ0 m0 c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 256 := by
   rw [← hA.fixed.base, BitVec.add_sub_cancel]
 
 variable (I : Inp rt S σ0 ly b m0)
