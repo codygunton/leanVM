@@ -157,4 +157,12 @@ theorem okP1_12_2 :
 
 end
 
+/-! ## RSP at the panics: the local area's base (`q_leafPanic`) -/
+
+public section
+
+theorem rspP1_12_S1 : wkP1_12.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
 end ProverAsm.Bus.X64.Products.Q
