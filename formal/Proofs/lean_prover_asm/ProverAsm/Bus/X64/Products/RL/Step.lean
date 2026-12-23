@@ -166,20 +166,20 @@ the regions `hs` in the heap part. -/
 theorem e_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true) {hs : List Nat}
     (hL : limsE σ [] A B hs lim = true)
     (hH : ∀ q ∈ A.dirty.tail ++ lim, q.1 ∈ hs → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
-    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf σ (A.envAt k g st.data)) p)
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf σ (A.envAt k g st.data)) p)
     (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
       (gOf σ (A.envAt k g st.data)) st' :=
   pstep hpre hS hAs hBs hA hm hpc hok hkeys (limsE_lim hL (fun _ h _ => gOf_keep h) hH) hfr hal hbd hQ
 
@@ -188,7 +188,7 @@ the leaf's and the callee's ranges decided (`limsE`), those on the regions `hs` 
 theorem e_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
@@ -202,9 +202,9 @@ theorem e_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
         q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
@@ -212,7 +212,7 @@ theorem e_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (∀ q ∈ B.bounds.drop 17,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       st2.data.df = false ∧ Q' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ Q' g d) (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
   pcall hpre hS hAs hBs hA hm hpc hspec hPc hok hkeys hres (fun q hq => by
     have hq' := List.all_eq_true.mp hL q hq
@@ -298,7 +298,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 theorem e_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBp : Plain B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B 26 Sy lim = true) (hkeys : KeepsBase σ = true) {hs : List Nat}
@@ -306,7 +306,7 @@ theorem e_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (hH : ∀ q ∈ A.dirty.tail ++ lim, q.1 ∈ hs → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
     (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
       (gOf σ (A.envAt k g st.data)) st' :=
   e_step hpre hS hAs hBp.std hA hm hpc hok hkeys hL hH (fresh2_none (le_of_eq hBp.length))
     (hBp.alias _ _) (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil) hQ
@@ -342,7 +342,7 @@ their bytes the entry's stack, `hR`), under ghosts `σ` that keep the base ones 
 theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAp : Plain A) (hBp : Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
@@ -352,7 +352,7 @@ theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
     (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x)
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
@@ -390,12 +390,12 @@ theorem rl_walk {code : List Directive} {jt : List (Nat × Nat)} {stops : List N
     (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {lv : List Leaf} (hw : run code jt stops A.i A.S = some lv) (hok : stackOk A Bs (some lv) = true)
     (hX : ∀ σr (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
       Kept st.data.dmem d'.dmem → X σr g st.data → X' σr g' d') :
-    Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, ∃ g', At2 k m0 48 (Out σ0 S m0 a)
+    Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a)
       (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d) g' st')
       st := by
   have hleaf : ∀ lf ∈ lv, ∃ B, lf.stop = .at B.i ∧ B ∈ Bs ∧ edgeE A B lf.S = true ∧

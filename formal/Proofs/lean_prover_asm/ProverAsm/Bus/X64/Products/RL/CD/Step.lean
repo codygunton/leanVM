@@ -137,7 +137,7 @@ def gsOk (gs : List (Nat × Src)) : Bool := gs.all fun q => keyOk q.1 && !rlKeep
 abbrev CDAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (A : Cut2)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
-  ∃ g, At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+  ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
     (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st
 
 /-- **A walk of parts c and d**: from a `Plain` cut `A` with `PR`, a `walkCD` walk reaches what
@@ -149,7 +149,7 @@ theorem cd_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hTp : ∀ U ∈ Ts, Plain U.c) (hgs : Ts.all (fun U => gsOk U.gs) = true)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {X' : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     {outs : List Nat} (hall : walkCD A Ts Cs outs (some lv) = true)
@@ -212,7 +212,7 @@ theorem cd_walk_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     (hTp : ∀ U ∈ Ts, Plain U.c) (hgs : Ts.all (fun U => gsOk U.gs) = true)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {X' : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hall : walkCD A Ts [] [] (some lv) = true)

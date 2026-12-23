@@ -39,7 +39,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 /-- **`c0 → h721`**. -/
 theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c0
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c0
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
     Eventually (step1 Host.exe)
       (fun s => CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 h721 (XC σ0 m0 a) s ∨ AtStop s) st :=
@@ -51,7 +51,7 @@ theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
 /-- **From `h721`**: the old blocks' `free`s or the next tree, or part d. -/
 theorem h721_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) h721
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) h721
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tsh721, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
@@ -65,7 +65,7 @@ theorem h721_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
 /-- **From `pm0`**: tree 1's old block's `free` or its allocation, tree 2's, or part d. -/
 theorem pm0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) pm0
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) pm0
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tspm0, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
@@ -78,7 +78,7 @@ theorem pm0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
 /-- **From `pm1`**: tree 2's old block's `free` or its allocation, or part d. -/
 theorem pm1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) pm1
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) pm1
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tspm1, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
@@ -91,7 +91,7 @@ theorem pm1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
 /-- **From `pm2`**: part d. -/
 theorem pm2_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) pm2
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) pm2
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XC σ0 m0 a) g d) g st) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ U ∈ tspm2, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 U.c (XC σ0 m0 a) s) ∨ AtStop s) st :=
