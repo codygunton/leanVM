@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Run
-public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Stop
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the unplaced write: its `put` as a `PutKit` run
@@ -9,10 +8,12 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Stop
 The unplaced write's inlined `put` (7375 to 7456) is a `PutKit` copy but for its own test: its
 not-own flag's second half is the `setae` byte in AL (`PutKit.flagT`'s is in CL), the second
 range's test `testb %cl, %dl` (`PutKit.atomC`'s `testb` of SIL and DL), and the page table's bound
-fails to `.LBB520_1682` (10575, `stop1682`), not `.LBB520_898`; the cell's offset in its page
-is formed from `t` itself (`offK`, `PutKit.offT` truncates it first). So the own test's leaves are of
-the kind `NLeafK`, and `ens_nextK`, `run_ensK` are `PutKit.ens_next`, `PutKit.run_ens` over it; the
-other leaves and steps are the kit's.
+fails to the copy's own panic `pa` (`.LBB520_1682`, 10575, in the unplaced write; `.LBB520_1690`,
+10613, in the placed one), not `.LBB520_898`; the cell's offset in its page is formed from `t`
+itself (`offK`, `PutKit.offT` truncates it first). So the own test's leaves are of the kind
+`NLeafK`, and `ens_nextK`, `run_ensK` are `PutKit.ens_next`, `PutKit.run_ens` over it; the other
+leaves and steps are the kit's. The panic is dead (decision 14 (c)): its leaf is an own cell whose
+page is past the table, and the own cells lie in the pages (`hpaged`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced
@@ -53,8 +54,8 @@ def flagK (R : Sym) : Sym :=
 def offK : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.var 33)) (.lit 5)
 
 /-- **A leaf of the own test** (`PutKit.NLeaf` over `nAtomsK`, `flagK`, `offK`, the panic at
-`.LBB520_1682`). -/
-def NLeafK (C : Cuts) (lf : Leaf) : Prop :=
+`pa`, an own cell's page past the table). -/
+def NLeafK (pa : Nat) (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .call overLabel C.cell.i ∧
     (∀ a b c d, Consistent (nAtomsK a b c d) lf.conds = true → ((a || b) && c) = true) ∧
     ∃ R a34, a34 = flagK R ∧
@@ -64,7 +65,8 @@ def NLeafK (C : Cuts) (lf : Leaf) : Prop :=
         (covered [(34, a34)] (exOf [(.rax, 22)] []) C.ens C.cell) = true ∧
       lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (.ptr 1 0) ∧
       lf.S.reg .rsi = some (.un .trunc .W32 (.var 33))) ∨
-  (lf.stop = .at panicAt1682 ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
+  (lf.stop = .at pa ∧
+    ∀ a b c d, Consistent (nAtomsK a b c d) lf.conds = true → (d && ((!a && !b) || !c)) = true) ∨
   (lf.stop = .at C.pgSlot.i ∧ ∃ a34 a36 a37,
     (((∀ a b c d, Consistent (nAtomsK a b c d) lf.conds = true → (!c && !d) = true) ∧
         ∃ R, a34 = flagK R) ∨
@@ -75,8 +77,8 @@ def NLeafK (C : Cuts) (lf : Leaf) : Prop :=
     (C.ens.dirty ++ C.nlim).all (covered (σPg a34 a36 a37) [] C.ens C.pgSlot) = true)
 
 /-- **The copy's walks**: `PutKit.Walks` with the own test's leaves `NLeafK`. -/
-structure WalksK (C : Cuts) (jt : List (Nat × Nat)) : Prop where
-  n : WalkOf jt C.ens (NLeafK C)
+structure WalksK (pa : Nat) (C : Cuts) (jt : List (Nat × Nat)) : Prop where
+  n : WalkOf jt C.ens (NLeafK pa C)
   p : WalkOf jt C.pgSlot (PLeaf C)
   c : WalkOf jt C.cell (CLeaf C)
   t : WalkOf jt C.stored (TLeaf C)
@@ -93,9 +95,15 @@ public section
 variable [Host] {k : Nat} {X : PCtx} {fr : List (Nat × Nat)} {os : List Nat} {C : Cuts}
   {jt : List (Nat × Nat)}
 
-/-- **The own test and the slot** (`PutKit.ens_next` over `NLeafK`). -/
+/-- **The own cells lie in the pages**, for the cell `t`: an own cell's page is one of the `n`. -/
+def Paged (X : PCtx) : Prop :=
+  (X.d.s.seg.own.1.1 ≤ X.t ∧ X.t < X.d.s.seg.own.1.2) ∨
+    (X.d.s.seg.own.2.1 ≤ X.t ∧ X.t < X.d.s.seg.own.2.2) → X.t / 65536 < X.d.n
+
+/-- **The own test and the slot** (`PutKit.ens_next` over `NLeafK`); the panic dead. -/
 theorem ens_nextK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os)
-    (hC : C.Ok os) (hnl : NlimIn C fr) (W : WalkOf jt C.ens (NLeafK C)) {g : Nat → BitVec 64}
+    (hpaged : Paged X) {pa : Nat}
+    (hC : C.Ok os) (hnl : NlimIn C fr) (W : WalkOf jt C.ens (NLeafK pa C)) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH C.ens (PN X fr) g st) :
     Eventually (step1 Host.exe)
@@ -119,7 +127,7 @@ theorem ens_nextK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X 
     · trivial
     · trivial
   have hk := consistent_of (as := nAtomsK _ _ _ _) ⟨eA, eB, eC, eI, trivial⟩ hcd
-  rcases hl lf hlf with ⟨hs, hb, R, a34, rfl, hok, hlim, hcov, hrsp, hrdi, hrsi⟩ | ⟨hs, hrsp⟩ |
+  rcases hl lf hlf with ⟨hs, hb, R, a34, rfl, hok, hlim, hcov, hrsp, hrdi, hrsi⟩ | ⟨hs, hpk⟩ |
     ⟨hs, a34, a36, a37, hfl, rfl, rfl, hok, hcov⟩ <;> rw [hs] at hpc
   · have h := hb _ _ _ _ hk
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
@@ -133,8 +141,12 @@ theorem ens_nextK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X 
     exact (over_leafW hO H hC.ens hC.ensB hC.cell hC.cellA hC.cellB hA rfl (own_false h.1 h2) hok
       hlim hnl hcov hrsp hrdi hrsi hfl hm hpc).mono
       fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
-  · exact stop_leaf (fun _ ↦ stop1682 hp) H.toHFrame hC.ens.rs hA hg hrsp hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · -- the panic: an own cell, its page past the table
+    have h := hpk _ _ _ _ hk
+    simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq,
+      decide_eq_false_iff_not, not_not] at h
+    obtain ⟨hd, hown⟩ := h
+    exact absurd (hpaged (hown.imp (fun h ↦ ⟨by omega, by omega⟩) id)) hd
   · have hoff := offV_eval (env := C.ens.envAt k g st.data) h33 (by omega)
     have hidx := idxT_eval (env := C.ens.envAt k g st.data) h33 (by omega)
     rcases hfl with ⟨hb, R, rfl⟩ | ⟨hb, rfl⟩
@@ -155,8 +167,8 @@ theorem ens_nextK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X 
 or a stop entry. -/
 theorem run_ensK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : LPre X fr os) (hC : C.Ok os)
-    (W : WalksK C jt) (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
+      X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : LPre X fr os) (hpaged : Paged X)
+    {pa : Nat} (hC : C.Ok os) (W : WalksK pa C jt) (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
     (hz : C.sameRw = true → X.v.c1.lane.toNat = 0 ∧ X.v.c2.lane.toNat = 0)
     {st : MachineState} (hE : AtP k X C.ens (PN X fr) st)
     (hnl : NlimIn C fr := by intro _ h; cases h) :
@@ -177,7 +189,7 @@ theorem run_ensK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
         (fun ⟨_, hL⟩ ↦ linked_next hp hSp H hC W.l W.a hL) fun h ↦ .done _ (.inr h))
       fun h ↦ .done _ (.inl h)
   obtain ⟨_, hN⟩ := hE
-  refine (ens_nextK hp hO H hC hnl W.n hN).bind fun st' h ↦ ?_
+  refine (ens_nextK hp hO H hpaged hC hnl W.n hN).bind fun st' h ↦ ?_
   rcases h with ⟨_, hP⟩ | h | h
   · exact (pgSlot_cell hp H hC W.p hP).bind fromCell
   · exact fromCell st' h

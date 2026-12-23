@@ -8,7 +8,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the unplaced write: `put(base + j, outW j)`
 
 - `put_run`: from the head, `put(base + j, outW j)` done at `exit` (`head_next`, `run_ensK`), the
-  cell past `2^28` to `errCut` (`ErrLeaf`), or a stop entry.
+  cell past `2^28` to `errCut` (`ErrLeaf`), or a stop entry; the own cells in the pages
+  (`Paged`) for the page check's panic.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced
@@ -40,7 +41,9 @@ theorem put_run (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S) (hOF : OfF
     (Hd : HeadAt k c la hk ks lanes flags base s0 j st) {σ1 : RtState} {h1 : SegHdrs}
     {tb1 : Option GPowHdr} {hk' : VecHdr}
     (W : MidW c la hk ks lanes (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) σ1 h1 tb1
-      hk' st.data) :
+      hk' st.data)
+    (hpaged : Paged (XI c σ1 h1 (wrun base (outW (keccakF1600 lanes) flags.outOdd) s0 j) tb1
+      st.data lanes flags base j)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (base + j < maxCells ∧ (AtP k (XI c σ1 h1 (wrun base (outW (keccakF1600 lanes)
         flags.outOdd) s0 j) tb1 st.data lanes flags base j) exit
@@ -55,7 +58,7 @@ theorem put_run (hp : Placed code k) (Cl : SegKeccakCallees c.rt c.S) (hOF : OfF
         st.data lanes flags base j) fr [] :=
       { toHFrame := H, ex := exOk rfl, tlt := by unfold maxCells at hlt; exact hlt,
         frIn := PutKit.frIn_of H (by decide), osOk := fun _ h ↦ by cases h }
-    exact (run_ensK (C := cuts) hp Cl.row.over Cl.event Cl.spread LP cuts_ok walks
+    exact (run_ensK (C := cuts) hp Cl.row.over Cl.event Cl.spread LP hpaged cuts_ok walks
       LaneSym.v1 (LaneSym.zero (outW_c2 _ _ _)) (fun h ↦ by cases h) hN).mono
       fun _ h ↦ .inl ⟨hlt, h⟩
   · exact .done _ (.inr h)
