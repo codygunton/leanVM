@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.QsK.SsRng.Cuts
 public import ProverAsm.Bus.X64.Sort.QsK.SsFacts
+public import ProverAsm.Bus.X64.Sort.QsK.SsLeaf
 
 /-!
 # `quicksort<Range<usize>>`'s small sort: its facts and the frame's top as a table of cuts
@@ -71,23 +72,30 @@ def node : Nat → Cut2
   | 0 => s8 | 1 => q1 | 2 => q2 | 3 => s2 | 4 => lp | 5 => la | 6 => lb | 7 => lz | 8 => rp | 9 => ra | 10 => rb
   | 11 => rz | 12 => mg | _ => od
 
-/-- The cuts' facts, each for some runtime state `σc` and slice `pre ++ cur`. -/
+/-- A cut's facts `P`, for some runtime state `σc` and slice `pre ++ cur`; its regions past the frame in `cur` or the
+scratch's area (`Ss.Parts`, from the spill, `848` below the entry's RSP). -/
+def At [Kraken.Labels] (xs : List T) (m0 : MachineData) (c : Cut2)
+    (P : RtState → List T → List T → (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  ∃ σc pre cur, P σc pre cur g d ∧ Ss.Parts 848 xs m0 pre c g
+
+/-- The cuts' facts. -/
 def fact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
-  | 0 => fun g d => ∃ σc pre cur, PS8 rt S σ xs m0 σc pre cur g d
-  | 1 => fun g d => ∃ σc pre cur, PQ1 rt S σ xs m0 σc pre cur g d
-  | 2 => fun g d => ∃ σc pre cur, PQ2 rt S σ xs m0 σc pre cur g d
-  | 3 => fun g d => ∃ σc pre cur, PS2 LeR rt S σ xs m0 σc pre cur g d
-  | 4 => fun g d => ∃ σc pre cur, PLp LeR keyR rt S σ xs m0 σc pre cur g d
-  | 5 => fun g d => ∃ σc pre cur, PLa LeR keyR rt S σ xs m0 σc pre cur g d
-  | 6 => fun g d => ∃ σc pre cur, PLb LeR keyR rt S σ xs m0 σc pre cur g d
-  | 7 => fun g d => ∃ σc pre cur, PLz LeR keyR rt S σ xs m0 σc pre cur g d
-  | 8 => fun g d => ∃ σc pre cur, PRp LeR keyR rt S σ xs m0 σc pre cur g d
-  | 9 => fun g d => ∃ σc pre cur, PRa LeR keyR rt S σ xs m0 σc pre cur g d
-  | 10 => fun g d => ∃ σc pre cur, PRb LeR keyR rt S σ xs m0 σc pre cur g d
-  | 11 => fun g d => ∃ σc pre cur, PRz LeR keyR rt S σ xs m0 σc pre cur g d
-  | 12 => fun g d => ∃ σc pre cur, PMg LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
-  | _ => fun g d => ∃ σc pre cur, POd LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
+  | 0 => At xs m0 s8 (PS8 rt S σ xs m0)
+  | 1 => At xs m0 q1 (PQ1 rt S σ xs m0)
+  | 2 => At xs m0 q2 (PQ2 rt S σ xs m0)
+  | 3 => At xs m0 s2 (PS2 LeR rt S σ xs m0)
+  | 4 => At xs m0 lp (PLp LeR keyR rt S σ xs m0)
+  | 5 => At xs m0 la (PLa LeR keyR rt S σ xs m0)
+  | 6 => At xs m0 lb (PLb LeR keyR rt S σ xs m0)
+  | 7 => At xs m0 lz (PLz LeR keyR rt S σ xs m0)
+  | 8 => At xs m0 rp (PRp LeR keyR rt S σ xs m0)
+  | 9 => At xs m0 ra (PRa LeR keyR rt S σ xs m0)
+  | 10 => At xs m0 rb (PRb LeR keyR rt S σ xs m0)
+  | 11 => At xs m0 rz (PRz LeR keyR rt S σ xs m0)
+  | 12 => At xs m0 mg fun σc pre cur g d => PMg LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
+  | _ => At xs m0 od fun σc pre cur g d => POd LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
 
 /-- The stage: the presort, below `8` elements, the left half's insertion, the right half's, the merge, its end. -/
 def rank : Nat → Nat

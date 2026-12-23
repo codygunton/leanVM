@@ -90,7 +90,13 @@ theorem spL_addr (o : Nat) : (spL o).addr m0 D = sp m0 + BitVec.ofNat 64 o := by
   rw [← addr_add, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg, BitVec.add_assoc (rspOf m0)]
   congr 1
 
-/-- The slice's elements are `16` bytes each, and the scratch `16`-aligned. -/
+/-- A cut's facts for `σc`, `pre`, `cur`, its regions in `cur` or the scratch's area: the table's. -/
+theorem At.of {c : Cut2} {P : RtState → List T → List T → (Nat → BitVec 64) → MachineData → Prop} {σc : RtState}
+    {pre cur : List T} (h : AtQ 16 F' k S σ xs m0 c (P σc pre cur) g st ∧ Parts D xs m0 pre c g) :
+    AtQ 16 F' k S σ xs m0 c (At xs m0 c P) g st :=
+  AtQ.withP h.1 ⟨σc, pre, cur, h.1.p, h.2⟩
+
+/-- The scratch `16`-aligned. -/
 theorem sp_align16 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) : (sp m0).toNat % 16 = 0 := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hF : rng.F = 864 := rfl
@@ -105,8 +111,7 @@ theorem to_s2 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) {P : (Nat → 
     {σc : RtState} (hlen : pre.length + cur.length = xs.length) (h2 : 2 ≤ cur.length) (h8 : cur.length < 8)
     (e20 : g 20 = vC m0 pre) (e21 : g 21 = BitVec.ofNat 64 cur.length) (e31 : g 31 = BitVec.ofNat 64 (hl cur))
     (hB : Base LeR rt S σ xs m0 σc pre cur st.data) (hv : EAt st.data (vC m0 pre) cur) :
-    AtQ 16 F' k S σ xs m0 s2 (fact rt S σ xs m0 3) (gOf (σOf s2 top388.S) (top388.envAt k g st.data)) st ∧
-      Parts D xs m0 pre s2 (gOf (σOf s2 top388.S) (top388.envAt k g st.data)) := by
+    AtQ 16 F' k S σ xs m0 s2 (fact rt S σ xs m0 3) (gOf (σOf s2 top388.S) (top388.envAt k g st.data)) st := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hlb := len_bound hpre
   have hF : rng.F = 864 := rfl
@@ -136,9 +141,9 @@ theorem to_s2 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) {P : (Nat → 
     rw [ev_ptr0 h0, s31, BitVec.add_assoc, BitVec.add_comm (BitVec.ofNat 64 (16 * hl cur)), ← BitVec.add_assoc,
       rspR_eq]
   have hl' : (pre ++ cur).length = xs.length := by simpa using hlen
-  refine to_topL (D := D) (locs := [(vL pre 0, 16), (vL pre (hl cur), 16), (spL 0, 16), (spL (16 * hl cur), 16)])
+  refine At.of (to_topL (D := D) (P' := PS2 LeR rt S σ xs m0 σc pre cur) (locs := [(vL pre 0, 16), (vL pre (hl cur), 16), (spL 0, 16), (spL (16 * hl cur), 16)])
     hpre (by omega) hA rfl rfl hAp hA.m hA.pc okTS2 rfl rfl (fun r h1 h2 => by simp [s2] at h2 ⊢; omega) ?_
-    ⟨?_, ?_⟩ ?_ ?_ ?_
+    ⟨?_, ?_⟩ ?_ ?_ ?_)
   · show [(g' 20, 16), (g' 25, 16), (g' 26, 16), (g' 27, 16)] = _
     simp only [List.map_cons, List.map_nil, vL_addr, spL_addr, g20, g25, g26, g27, el_zero, BitVec.add_zero]
   · intro p hp
@@ -176,7 +181,7 @@ theorem to_s2 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) {P : (Nat → 
     subst hq
     refine alignR (show (s2.envAt k g' st.data).regions[3]? = some (g' 26, 16) from rfl) ?_
     rw [g26]; exact sp_align16 hpre hS
-  · exact ⟨σc, pre, cur, hB, ⟨g20, g21, by omega⟩, h2, h8, hv, g31⟩
+  · exact ⟨hB, ⟨g20, g21, by omega⟩, h2, h8, hv, g31⟩
 
 end
 
