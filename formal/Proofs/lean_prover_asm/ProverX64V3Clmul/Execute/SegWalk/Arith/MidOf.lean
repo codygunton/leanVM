@@ -177,31 +177,6 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVe
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
 
 omit [Kraken.Labels] in
-/-- The rows' blocks are not empty. -/
-theorem rowBlocks_pos {rs : Nat → RowTable} {b : Region} (hb : b ∈ rowBlocks rs) : 0 < b.2 := by
-  simp only [rowBlocks, RowTable.blocks, List.mem_flatMap, List.mem_range, List.mem_append,
-    VecHdr.block] at hb
-  have hr : ∀ t, 0 < rowBytes t := fun t ↦ by unfold rowBytes; split <;> decide
-  obtain ⟨t, -, hb | ⟨ch, -, hb⟩⟩ := hb
-  · split at hb
-    · cases hb
-    · next hc =>
-      simp only [List.mem_singleton] at hb
-      subst hb
-      have : ¬ (_ : BitVec 64).toNat = 0 := fun e ↦ hc (BitVec.eq_of_toNat_eq (by simpa using e))
-      dsimp only
-      omega
-  · split at hb
-    · cases hb
-    · next hc =>
-      simp only [List.mem_singleton] at hb
-      subst hb
-      have : ¬ (_ : BitVec 64).toNat = 0 := fun e ↦ hc (BitVec.eq_of_toNat_eq (by simpa using e))
-      have := hr t
-      dsimp only
-      exact Nat.mul_pos this (by omega)
-
-omit [Kraken.Labels] in
 /-- The rows' area is the frame's. -/
 theorem rowsArea_frame {R p : BitVec 64} (hp : rowsArea R p) :
     InRange (frameReg R).1 (frameReg R).2 p := by
