@@ -192,6 +192,15 @@ theorem words_of_sum4 {d : DataMem} {a : BitVec 64} {x : E}
   · rw [← hs, sum4_limb]
     rfl
 
+/-- **An `F192x4` in memory, byte by byte**: lane `i`'s limb `m` at `32 m + 8 i`. -/
+theorem x4At_byte {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At lanes d a v) {m i t : Nat}
+    (hm : m < 3) (hi : i < 4) (ht : t < 8) :
+    d.get? (a + BitVec.ofNat 64 (32 * m + 8 * i + t)) = some (byteOf (lwk m (v ⟨i, hi⟩)) t) := by
+  obtain ⟨w, hwd, hl⟩ := words_of_x4At h
+  rw [hwd ⟨m, hm⟩ ⟨i, hi⟩ t ht, ← hl, lwk_eq hm]
+  congr 2
+  rcases (show m = 0 ∨ m = 1 ∨ m = 2 by omega) with rfl | rfl | rfl <;> rfl
+
 end
 
 end ProverAsm.Bus.X64.Products.Closure

@@ -47,15 +47,9 @@ theorem lookup_none_of_ne {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, 
     simp only [List.lookup, ha]
     exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
 
-theorem LoopQ.congr {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq} {task : Nat}
-    {m0 : MachineData} {j n n' : Nat} {g : Nat → BitVec 64}
-    (hn : msgAt values ones eq task n' = msgAt values ones eq task n) (h : LoopQ values ones eq task m0 j n g) :
-    LoopQ values ones eq task m0 j n' g :=
-  { h with blk := by rw [hn]; exact h.blk, tot := fun i hi => by rw [hn]; exact h.tot i hi }
-
 /-- The group's start, `16 j`, and the next, are words. -/
 theorem LoopQ.grp_lt {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq} {task : Nat}
-    {m0 : MachineData} {j n : Nat} {g : Nat → BitVec 64} (h : LoopQ values ones eq task m0 j n g)
+    {m0 : MachineData} {j : Nat} {m : Vertical.Message} {g : Nat → BitVec 64} (h : LoopQ values ones eq task m0 j m g)
     (hv : 24 * values.size < 2 ^ 63) : 1536 * j + 1536 < 2 ^ 64 := by
   have := h.hi
   have : lastG values task ≤ (values.size + 63) / 64 := Nat.min_le_right _ _
@@ -108,7 +102,7 @@ theorem lstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
   obtain ⟨⟨⟨-, hQ⟩, ⟨h22, h21, h19⟩, hI⟩, -⟩ := hA.p
   have keep : ∀ i, (i < 32 ∨ 300 ≤ i) → gOf σ (A.envAt k g st.data) i = g i := fun i hi =>
     gOf_none (lookup_none_of_ne fun q hq e => by have := hkeys q hq; omega)
-  have hr := fstep (Q' := fun g' _ => LoopQ values ones eq task m0 j n' g' ∧ BaseG g' ∧
+  have hr := fstep (Q' := fun g' _ => LoopQ values ones eq task m0 j (msgAt values ones eq task n') g' ∧ BaseG g' ∧
       AccInv accFacts g' (msgN (msgAt values ones eq task n').sums) ∧ X' g')
     hpre hS hA (fun h => h.1.1.1) hAr hBr hBal hBbd hm hpc hok.1
     (List.append_nil _).symm (fun a h => by obtain ⟨q, hq, -⟩ := h; cases hq)
@@ -117,7 +111,7 @@ theorem lstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
       exact lookup_none_of_ne fun q hq e => by
         have := hkeys q hq; have := List.mem_range.mp hi; omega)
     (by decide) hok.2 ks hks hks0 hnew (fun _ => hal) hbd
-    ⟨(hQ.congr hn).keep (fun i hi => keep i (by omega)) (fun i hi => keep _ (by omega)),
+    ⟨(hn ▸ hQ).keep (fun i hi => keep i (by omega)) (fun i hi => keep _ (by omega)),
       ⟨by rw [keep 22 (by omega), keep 21 (by omega)]; exact h22, by rw [keep 21 (by omega)]; exact h21,
         by rw [keep 19 (by omega)]; exact h19⟩,
       by rw [hn]; exact accInv_ext (fun i hi => keep (300 + i) (by omega)) hI, hX⟩

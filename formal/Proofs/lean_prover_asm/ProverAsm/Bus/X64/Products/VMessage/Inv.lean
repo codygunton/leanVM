@@ -45,9 +45,9 @@ def msgAt (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task n :
     (Vertical.Message.new eq (task * Vertical.TASK))
 
 /-- The loop's facts but `Bs`: the environment's words at their ghosts, group `j` (R12) and its
-rows' address (R13), the message after the groups below `n`, its block and totals. -/
+rows' address (R13), the message `m`'s block and totals. -/
 structure LoopQ (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat) (m0 : MachineData)
-    (j n : Nat) (g : Nat → BitVec 64) : Prop where
+    (j : Nat) (m : Vertical.Message) (g : Nat → BitVec 64) : Prop where
   e23 : g 23 = envW m0 1
   e25 : (g 25).toNat = lastG values task
   e26 : (g 26).toNat = values.size
@@ -58,13 +58,13 @@ structure LoopQ (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (ta
   r13 : g 30 = envW m0 4 + BitVec.ofNat 64 (1536 * j + 1360)
   lo : task * Vertical.TASK ≤ j
   hi : j < lastG values task
-  blk : (g 24).toNat = (msgAt values ones eq task n).block
-  tot : ∀ i (h : i < 12), g (348 + i) = lwk (i % 3) ((msgAt values ones eq task n).total ⟨i / 3, by omega⟩)
+  blk : (g 24).toNat = m.block
+  tot : ∀ i (h : i < 12), g (348 + i) = lwk (i % 3) (m.total ⟨i / 3, by omega⟩)
 
 /-- At a loop's cut: `Bs`, `LoopQ`, `PH`'s accumulators the sums of `msgAt n`. -/
 def LP [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  PH (fun g d => Bs S m0 g d ∧ LoopQ values ones eq task m0 j n g)
+  PH (fun g d => Bs S m0 g d ∧ LoopQ values ones eq task m0 j (msgAt values ones eq task n) g)
     (msgN (msgAt values ones eq task n).sums)
 
 end
@@ -114,9 +114,10 @@ theorem accInv_ext {g g' : Nat → BitVec 64} {S : Nat → E} (h : ∀ i < 48, g
 
 /-- `LoopQ` at ghosts that keep its own. -/
 theorem LoopQ.keep {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq} {task : Nat}
-    {m0 : MachineData} {j n : Nat} {g g' : Nat → BitVec 64} (hQ : LoopQ values ones eq task m0 j n g)
+    {m0 : MachineData} {j : Nat} {m : Vertical.Message} {g g' : Nat → BitVec 64}
+    (hQ : LoopQ values ones eq task m0 j m g)
     (hl : ∀ i < 32, g' i = g i) (hm : ∀ i < 12, g' (348 + i) = g (348 + i)) :
-    LoopQ values ones eq task m0 j n g' :=
+    LoopQ values ones eq task m0 j m g' :=
   ⟨by rw [hl 23 (by decide)]; exact hQ.e23, by rw [hl 25 (by decide)]; exact hQ.e25,
     by rw [hl 26 (by decide)]; exact hQ.e26, by rw [hl 27 (by decide)]; exact hQ.e27,
     by rw [hl 28 (by decide)]; exact hQ.e28, by rw [hl 31 (by decide)]; exact hQ.e31,
