@@ -21,11 +21,9 @@ handler, as `OpLift.lean` does for the ops:
   is an opcode handler's run (`OpStep`) that keeps the rows' blocks, so that `On.of_opStep` lifts
   it; `On.rowsAt_of`: the rows' tables stay in place.
 - `hint_post`: the handler's end in the model's terms (`HintOut`: the next hint with
-  `HandlerNext`, an error exit with `ErrOut`, the error stored and the exit's registers, or a stop)
-  gives `HintPost`, by `On.of_opStep` and, at an error exit, `ExitOk`.
-
-A hint handler that changes the run's streams (the witness hints' pops) needs more than
-`HintOut`'s next hint: the taken streams' `Vec` (`Held.taken`) is not lifted here.
+  `HandlerNext`, an error exit with `ErrOut`, the error stored and the exit's registers, the next
+  hint after a pop of stream `sid`, or a stop) gives `HintPost`, by `On.of_opStep` (a pop's by
+  `On.of_opStepT`, the taken streams' `Vec` by `TakenAt.popped`) and, at an error exit, `ExitOk`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -53,9 +51,14 @@ def hintKeepOffs : List (Nat × Nat) :=
 the loop's state `s` at `m`, the handler's frame writes `fw`, the registers it keeps `kept`, its
 error exits `exits`: at the next hint (250) with `HandlerNext` to `mem'`, `runHintS` stepping to
 `(r', mem')`, `r'` keeping `next_free`, the step count, the streams, the bytecode counts and `fp`,
-the rows and the pending counts kept; at an error exit with `ErrOut`, the error stored with its
-fault's tag, the registers the exit copies from (`ErrExitRegs`), the rows kept and `runHintS`
-failing; or a stop. -/
+the rows and the pending counts kept; at an error exit `e` with `ErrOut`, the error stored at
+`errOff e` with its fault's tag, the registers the exit copies from (`ErrExitRegs`), the rows
+kept and `runHintS` failing; at the next hint after a pop of the taken stream `sid` (a witness
+hint): the handler's
+end, a run on the segment's machine that may also write the stream's cursor (its 8 bytes at `32`),
+the streams after in the taken streams' block (`StreamAt` at the loop's entries' slices `s.ent`),
+each the old one but its cursor, `runHintS` stepping to `(r', mem')` as for the next hint but
+for the streams, which keep their count; or a stop. -/
 def HintOut [Host] (k : Nat) (c : Ctx) (s : LS) (q : BitVec 64) (h : RHint) (sid : Nat)
     (m : MachineData) (fw : BitVec 64 → Prop) (kept : List Reg64) (exits : List Nat)
     (st : MachineState) : Prop :=
@@ -68,8 +71,25 @@ def HintOut [Host] (k : Nat) (c : Ctx) (s : LS) (q : BitVec 64) (h : RHint) (sid
       mem'.seg.nbump = s.mem.seg.nbump) ∨
   (∃ e ∈ exits, st.pc = Host.addrOf (k + e) ∧ ∃ (f : Fault) (tag : Nat) (mem' : SegMem GPow),
       runHintS s.r h sid s.mem = .error f ∧
-      ErrOut (c.hctx s q sid m) fw kept mem' (ErrStored (c.hctx s q sid m) tag) st.data ∧
+      ErrOut (c.hctx s q sid m) fw kept mem' (ErrStoredAt (c.hctx s q sid m) (errOff e) tag)
+        st.data ∧
       ErrExitRegs (c.opc s m) e st.data ∧ mem'.seg.rows = s.mem.seg.rows) ∨
+  (st.pc = Host.addrOf (k + 250) ∧ ∃ (r' : Run) (mem' : SegMem GPow),
+      runHintS s.r h sid s.mem = .ok (r', mem') ∧
+      HandlerEnd (c.hctx s q sid m) fw kept st.data ∧
+      (∃ σ' h' tb', SegStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb
+        (fun p ↦ (c.hctx s q sid m).W p ∨
+          InRange (s.hs.ptr + BitVec.ofNat 64 (40 * sid) + 32#64) 8 p) σ' h' mem' tb' m st.data) ∧
+      sid < s.r.streams.size ∧
+      (∀ i (hi : i < r'.streams.size),
+        StreamAt st.data.dmem (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) r'.streams[i]) ∧
+      (∀ i (hi : i < r'.streams.size) (hi' : i < s.r.streams.size),
+        r'.streams[i] = { s.r.streams[i] with next := r'.streams[i].next }) ∧
+      (r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧
+        r'.streams.size = s.r.streams.size ∧ r'.bytecodeCount = s.r.bytecodeCount ∧
+        r'.fp = s.r.fp) ∧
+      mem'.seg.rows = s.mem.seg.rows ∧ mem'.seg.pending = s.mem.seg.pending ∧
+      mem'.seg.nbump = s.mem.seg.nbump) ∨
   AtStop st
 
 end
@@ -80,21 +100,6 @@ theorem hintKeepOffs_ok :
     hintKeepOffs.all (fun r ↦ decide (r.1 + 8 + r.2 ≤ frameRegBytes) && decide (0 < r.2)) =
       true := by
   decide
-
-/-- Two different live blocks are apart. -/
-theorem pairwise_apart {l : List Region} (hl : l.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2)
-    {a b : Region} (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : Apart a.1 a.2 b.1 b.2 := by
-  induction l with
-  | nil => cases ha
-  | cons x l ih =>
-    rw [List.pairwise_cons] at hl
-    rcases List.mem_cons.1 ha with ha | ha <;> rcases List.mem_cons.1 hb with hb | hb
-    · exact absurd (ha.trans hb.symm) hne
-    · rw [ha]
-      exact hl.1 b hb
-    · rw [hb]
-      exact Or.symm (hl.1 a ha)
-    · exact ih hl.2 ha hb
 
 section
 variable [Kraken.Labels] {c : Ctx}
@@ -333,9 +338,10 @@ theorem On.opStep_of (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {h'
 
 /-- **The rows' tables stay in place** across a hint's run: its frame writes none of their
 blocks (none of the runtime's, unmapped, the segment's, `TABLE`'s, the callees' stack or the
-frame), the rows' area kept, the rows' counts the model's. -/
+frame, the taken streams' block), the rows' area kept, the rows' counts the model's. -/
 theorem On.rowsAt_of (h : On c s m) {W : BitVec 64 → Prop}
-    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p) {σ' : RtState}
+    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ InRegions (s.hs.block 40) p)
+    {σ' : RtState}
     {tb' : Option GPowHdr} {mem' : SegMem GPow} {S : Nat}
     (hfr : Frame c.rt s.σ σ' (fun p ↦ SegW c.sa s.h s.mem.seg c.pg c.n p ∨ TableMem tb' p ∨ W p)
       (InRegions s.h.blocks) m m')
@@ -379,16 +385,62 @@ theorem On.rowsAt_of (h : On c s m) {W : BitVec 64 → Prop}
       | none =>
         have hzn : z ∈ tableNew s.tb tb' := by rw [htb, hx]; exact hz
         exact h.row_not_handed hb (.inr (hth z hzn)) hpb hpz
-  · rcases hW p hw with hw | hw
+  · rcases hW p hw with hw | hw | ⟨x, hx, hpx⟩
     · unfold scratchRet at hw
       rw [h.rsp, c.win_eq, show c.hS + 8 + 8 = c.hS + 16 by omega] at hw
       exact not_inRange_of_apart' hnwb hnwW
         (H.stack b (List.mem_append_left _ (LS.rows_blocks hb))) hpb hw
     · exact not_inRange_of_apart' hnwb (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
         (hR.frame b hb) hpb hw
+    · -- a taken streams' block and a row block: two of the loop's blocks
+      have hpwB : s.blocks.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 :=
+        H.disj.2.sublist (List.sublist_append_right _ _)
+      have e : s.blocks = ((s.hs.block 40 ++ s.hc.block 4) ++ rowBlocks s.rs) ++ s.lb := rfl
+      rw [e] at hpwB
+      exact not_inRange_of_apart' (H.disj.1 x (List.mem_append_right _ (LS.hs_blocks hx))) hnwb
+        ((List.pairwise_append.1 (List.pairwise_append.1 hpwB).1).2.2 x
+          (List.mem_append_left _ hx) b hb) hpx hpb
   · obtain ⟨z, hz, hpz⟩ := hg
     exact h.row_not_handed (m' := m') (S := 0) (σ' := σ') hb (.inl hz) hpb hpz
   · exact not_isNone_of_isSome (mapped_byte (hR.live b hb).2.1 hpb) hn
+
+end
+
+/-! ## A pop's streams -/
+
+section
+variable [Kraken.Labels] {c : Ctx} {s : LS} {d d' : DataMem}
+
+omit [Kraken.Labels] in
+/-- **The taken parts after a pop**: the streams after in the taken streams' block at `d'`, each
+the old one but its cursor, their count kept; the bytecode counts kept; memory kept on the counts'
+block and the shared reads (the entries' slices, `K.entries_frame`, which `K.entries_next` carries
+to the new cursor). -/
+theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} {h' : SegHdrs}
+    {tb' : Option GPowHdr} {rs' : Nat → RowTable} {r' : Run}
+    (hsz : r'.streams.size = s.r.streams.size) (hcnt : r'.bytecodeCount = s.r.bytecodeCount)
+    (hst : ∀ i (hi : i < r'.streams.size),
+      StreamAt d' (s.hs.ptr + BitVec.ofNat 64 (40 * i)) (s.ent i) r'.streams[i])
+    (hnx : ∀ i (hi : i < r'.streams.size) (hi' : i < s.r.streams.size),
+      r'.streams[i] = { s.r.streams[i] with next := r'.streams[i].next })
+    (hag : ∀ p, InRegions (s.hc.block 4) p ∨ c.K.reads p → d'.get? p = d.get? p) :
+    TakenAt c (s.afterOp σ' mem' r' h' tb' rs') d' := by
+  obtain ⟨hsz0, hcap, hst0, hpc, hpl, hc0⟩ := h
+  refine ⟨by show r'.streams.size ≤ s.hs.cap.toNat; omega, hcap, fun i hi ↦ ⟨hst i hi, ?_⟩, hpc,
+    hpl, fun i hi ↦ ?_⟩
+  · have hi1 : i < r'.streams.size := hi
+    have hi' : i < s.r.streams.size := by omega
+    have e : c.K.Entries d' (s.ent i) r'.streams[i] := by
+      rw [hnx i hi1 hi']
+      exact c.K.entries_next _ _ _ _
+        (c.K.entries_frame _ _ _ _ (hst0 i hi').2 fun p hp ↦ hag p (.inr hp))
+    exact e
+  · have hi2 : i < s.pcs := hi
+    have e : WordAt d' (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (r'.bytecodeCount i) := by
+      rw [hcnt]
+      exact (hc0 i hi2).of_agree fun j hj ↦
+        hag _ (.inl (LoopEnv.VecHdr.inBlock (by omega) hj))
+    exact e
 
 end
 
@@ -426,14 +478,20 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
   have hfp : ∀ {m' : MachineData}, (∀ p, HintKeep c p → m'.dmem.get? p = m.dmem.get? p) →
       WordAt m'.dmem (c.slot 124) 4 s.r.fp := fun hk ↦
     H.fp.of_agree fun j hj ↦ hk _ (.inl (.inr (.inl (inRange_off0 hj))))
+  have hW3 : ∀ {X : BitVec 64 → Prop}, (∀ p, X p → InRegions (s.hs.block 40) p) →
+      ∀ p, (c.hctx s (hintAddr hp i) sid m).W p ∨ X p →
+        scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ InRegions (s.hs.block 40) p :=
+    fun hX p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr (hX p hx))
   rcases ho with ⟨hpc, r', mem', hrun, hN, ⟨hnf, hst, hstr, hcnt, hfp'⟩, hrows, hpend, hnb⟩ |
-    ⟨e, he, hpc, f, tag, mem', hrun, hE, hregs, hrows⟩ | hs
+    ⟨e, he, hpc, f, tag, mem', hrun, hE, hregs, hrows⟩ |
+    ⟨hpc, r', mem', hrun, hE, ⟨σ', h', tb', hstep⟩, hsid, hstA, hnx,
+      ⟨hnf, hst, hsz, hcnt, hfp'⟩, hrows, hpend, hnb⟩ | hs
   · have hk := keep hN.toHandlerEnd
     obtain ⟨σ', h', tb', hstep⟩ := hN.step
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hstep.live b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
-    have hra := hn.rowsAt_of hW hstep.frame hstep.table hstep.tableHanded hlive
-      (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
+    have hra := hn.rowsAt_of (fun p hp ↦ (hW p hp).imp_right .inl) hstep.frame hstep.table
+      hstep.tableHanded hlive (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
     have hos := hn.opStep_of (eb := []) hstep.frame hstep.held hstep.g hstep.table
       (by rw [List.append_nil]; exact hstep.live)
       (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
@@ -448,7 +506,8 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
     have hpos := ErrAt.pos herr
     have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
       (hls b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
-    have hra := hn.rowsAt_of hW hfr ht hth hlive (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
+    have hra := hn.rowsAt_of (fun p hp ↦ (hW p hp).imp_right .inl) hfr ht hth hlive
+      (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
     have hos := hn.opStep_of hfr hH hg ht hls hhd hth hem hnot
     obtain ⟨hon, hstp, hebK⟩ := hn.of_opStep (r' := s.r) hos hW hra hpos hE.rsp hE.df
       (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp)) (hfp hk) ⟨rfl, rfl, rfl, rfl⟩
@@ -464,6 +523,31 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
           (inRange_off0 (b := b.1) (hpos b hb)) (inRange_off0 (hpos b hb))
       simp only [LS.afterOp, LS.blocks, List.mem_append, not_or] at hin h1 h2 h3
       tauto
+  · -- a pop: the stream's cursor in the taken streams' block
+    have hk := keep hE
+    set X : BitVec 64 → Prop := InRange (s.hs.ptr + BitVec.ofNat 64 (40 * sid) + 32#64) 8
+    have hic : sid < s.hs.cap.toNat := by
+      have := H.taken.1
+      omega
+    have hX : ∀ p, X p → InRegions (s.hs.block 40) p := fun p hp ↦
+      LoopEnv.VecHdr.inBlock_of (size := 40) hic
+        (ProverX64V3Clmul.Hints.inRange_sub (o := 32) (by decide) hp)
+    have hlive : ∀ b ∈ rowBlocks s.rs, b ∈ σ'.live := fun b hb ↦
+      (hstep.live b).2 (.inl ⟨(H.rows.live b hb).1, hn.row_not_seg hb⟩)
+    have hra := hn.rowsAt_of (hW3 hX) hstep.frame hstep.table hstep.tableHanded hlive
+      (fun p hp ↦ hk p (.inr (.inr (.inr hp)))) hrows
+    have hos := hn.opStep_of (eb := []) hstep.frame hstep.held hstep.g hstep.table
+      (by rw [List.append_nil]; exact hstep.live)
+      (fun b hb ↦ hstep.handed b (by rw [List.append_nil] at hb; exact hb)) hstep.tableHanded
+      hstep.empty (fun _ hb ↦ by cases hb)
+    obtain ⟨hon, hstp, -⟩ := hn.of_opStepT hX hos
+      (fun p hp ↦ hp.elim (fun h ↦ (hW p h).imp_right .inl) fun hx ↦ .inr (.inr hx)) hra
+      (fun _ hb ↦ by cases hb) hE.rsp hE.df (hE.saved _ hr15) (fun p hp ↦ hk p (sub hp))
+      (r' := r') (by rw [hfp']; exact hfp hk) ⟨hnf, hst, hsz⟩ fun hag ↦
+        H.taken.popped hsz hcnt hstA hnx fun p hp ↦
+          hag p (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))
+    exact .done _ (.inl ⟨fun p hp ↦ hk p (locals hp),
+      .inl ⟨hpc, _, hon, hstp, hrun, rfl, hrows, hpend, hnb⟩⟩)
   · exact .done _ (.inr hs)
 
 end
@@ -471,6 +555,7 @@ end
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.HintPre.toHandler
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.opStep_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.rowsAt_of
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.TakenAt.popped
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.hint_post
 
 end ProverX64V3Clmul.Execute.SegWalk.Loop

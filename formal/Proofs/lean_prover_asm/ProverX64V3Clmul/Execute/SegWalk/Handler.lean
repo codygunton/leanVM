@@ -284,6 +284,13 @@ structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : Li
 def ErrStored (c : HCtx) (tag : Nat) (eb : List Region) (m : MachineData) : Prop :=
   ErrAt m.dmem (c.R + 192#64) eb ∧ WordAt m.dmem (c.R + 216#64) 4 tag
 
+/-- The error stored at `o(%rsp)`, its fault's tag `tag` at `o + 24`. -/
+def ErrStoredAt (c : HCtx) (o tag : Nat) (eb : List Region) (m : MachineData) : Prop :=
+  ErrAt m.dmem (c.R + BitVec.ofNat 64 o) eb ∧ WordAt m.dmem (c.R + BitVec.ofNat 64 (o + 24)) 4 tag
+
+/-- `ErrStored` is `ErrStoredAt` at `192`. -/
+theorem errStored_eq (c : HCtx) (tag : Nat) : ErrStored c tag = ErrStoredAt c 192 tag := rfl
+
 /-! ## The program's sites across a handler -/
 
 variable [Kraken.Labels] {c : HCtx} {P : BitVec 64 → Prop}

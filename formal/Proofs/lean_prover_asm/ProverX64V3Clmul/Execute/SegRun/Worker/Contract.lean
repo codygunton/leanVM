@@ -9,6 +9,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment.Names
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunVec2
+public import ProverAsm.Model.Execute.Plan
 
 /-!
 # The segment worker: its contract and its callees' (x86-64)
@@ -67,7 +68,7 @@ namespace ProverX64V3Clmul.Execute.SegRun
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
-open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable maxSteps)
+open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable maxSteps PlanWF)
 open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock emptyTableLabel emptyGroupLabel)
 open ProverAsm.Model.Segments (Prediction Arg Segment SegMem SegOut SharedGPowTable segMachine
   segInterp segOut segInit Walk Stop inRange low parLo predArgs)
@@ -356,6 +357,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   dispatch's `bytecode_count[pc] += 1` (directives 4478 to 4486) indexes them unchecked, the loop's
   `TakenAt`. -/
   countsLen : ∃ k, WordAt m.dmem (reg m .rcx + 40#64) 8 k ∧ plan.prog.size ≤ k
+  /-- The plan's hints ones the code computes as the model does, none a print hint (`PlanWF`,
+  `Compiled.Good.planNew_noPrint` of the statement's input), as `WalkMemPre.planWF`. -/
+  planWF : PlanWF plan
   /-- A table of the segment of bucket mask `0` (the seeds at `88`, the overlay at `120`, the
   links at `152`, the cache at `192`; the mask at `+ 8`) is hashbrown's static empty table: its
   control pointer the static empty group, which no table owns and the walk's inserts replace
@@ -652,6 +656,8 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   countsLow : 4 * pcs < 2 ^ 63
   /-- The bytecode counts one per op at least, for `SegWalkPre.countsLen`. -/
   countsLen : plan.prog.size ≤ pcs
+  /-- The plan's hints well formed, none a print hint, for `SegWalkPre.planWF`. -/
+  planWF : PlanWF plan
   /-- The shared reads none of a GOT slot or of `TABLE`'s memory in either state, for
   `SegWalkPre.readsOk`. -/
   readsOk : ∀ q, K.reads q → (∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i) ∧

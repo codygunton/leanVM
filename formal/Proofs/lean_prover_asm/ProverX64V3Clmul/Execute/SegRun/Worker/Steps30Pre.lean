@@ -375,6 +375,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       pos := fun b hb ↦ hmid.xbDisj.2 b (hbl b hb)
       objsMapped := ?_
       countsLen := ?_
+      planWF := he.planWF
       emptyCtrl := ?_
       readsOk := fun p hp ↦ by
         have hq := reads_safe he hp
