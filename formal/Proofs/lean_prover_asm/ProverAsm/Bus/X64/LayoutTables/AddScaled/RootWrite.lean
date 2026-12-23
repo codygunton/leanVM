@@ -78,7 +78,7 @@ theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hc : Std0 rp4 = true := by decide +kernel
   obtain ⟨⟨h176, h177, l, kup, r, hU, hK, h175⟩, h178a, h178, hn0, hn544⟩ := hA.p
   generalize hnr_def : g' 176 = nr at h176 hU hn0 hn544
-  obtain ⟨-, bl, -, -, hblm, hpw⟩ := up_worldM hU
+  obtain ⟨-, bl, -, -, hblm, hpw, -⟩ := up_worldM hU
   obtain ⟨t, h, kk, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk00, hT, hPS, hSh, hH, hE,
     hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   simp only [plug] at hT

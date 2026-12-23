@@ -132,7 +132,8 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   have hU1 := up_ws hpre hS hU hk1 (df_leaf hm) hs1 (fun _ h => .inr h) (g'' := g') fun _ _ => rfl
   have hrsp := rsp_leaf hA hc hm (by decide +kernel)
   have hrdi : reg st1.data .rdi = BitVec.ofNat 64 640 := hm.regs .rdi (.lit 640) (by decide +kernel)
-  obtain ⟨σ, hrt, hmalU⟩ := up_malloc hpre hSr hU1 hrsp
+  obtain ⟨σ, bl, hWM1, -, -, hmalU⟩ := up_malloc hpre hSr hU1 hrsp
+  have hrt := hWM1.1
   have hPc := callee_rtPre hC hSr hrsp hk01 hrt
   refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, up_df hU1⟩ rfl (B := rp2)
     (σ := [(177, .load 5 8 8)]) (res := [(.rax, 176)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := [])
@@ -220,7 +221,7 @@ theorem rp3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hC := ctx hpre hS
   have hc : Std0 rp3 = true := by decide +kernel
   obtain ⟨h176, h177, l, kup, r, hU, hK, h175⟩ := hA.p
-  obtain ⟨σ, bl, hWM, hk0, hbl, hpw⟩ := up_worldM hU
+  obtain ⟨σ, bl, hWM, hk0, hbl, hpw, -⟩ := up_worldM hU
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   have hnr : (g' 176, 640) ∈ bl := hbl (g' 176, 640) (by simp)
   have hnwn : NoWrap (g' 176) 640 := worldM_nowrap hpre hWM hnr

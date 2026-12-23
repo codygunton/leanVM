@@ -107,6 +107,15 @@ theorem plug_parent_perm {p : Node} {j : Nat} {cx : Path} (hok : PathOk ((p, j) 
   simp only [List.append_assoc, List.cons_append]
   exact List.perm_middle
 
+/-- **The parents' blocks**: each parent's 640 bytes are among the tree's blocks. -/
+theorem parent_blk : ∀ (ctx : Path), PathOk ctx → ∀ (n : Node), ∀ q ∈ ctx, (q.1.addr, 640) ∈ (plug ctx n).blocks
+  | [], _, _, q, hq => by simp at hq
+  | (p, j) :: cx, hok, n, q, hq => by
+    rcases List.mem_cons.mp hq with rfl | hq
+    · obtain ⟨R, hR⟩ := plug_parent_perm hok n
+      exact hR.mem_iff.mpr List.mem_cons_self
+    · exact parent_blk cx (fun q hq => hok q (List.mem_cons_of_mem _ hq)) (p.setEdge j n) q hq
+
 /-! ## The halves' blocks -/
 
 /-- **The halves' blocks are the world's**: the subtree's, the new nodes and the clone's. -/
@@ -333,16 +342,21 @@ theorem up_parent (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
       worldM_not_self hpre hS hWM ⟨b, by simp [hb], hr⟩ (Clone.inRange_add hj))
   · exact .inr (hnT fun h'' => h' (.inr h''))
 
-/-- **The climb's world**: the halves' blocks and those handed out, the world's, pairwise apart. -/
+/-- **The climb's world**: the halves' blocks and those handed out, the world's, pairwise apart; the parents'
+blocks, the world's. -/
 theorem up_worldM (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧
       (∀ b ∈ l.blocks ++ kup.1.block 8 ++ r.blocks ++ ws, b ∈ bl) ∧
-      (l.blocks ++ kup.1.block 8 ++ r.blocks ++ ws).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 := by
+      (l.blocks ++ kup.1.block 8 ++ r.blocks ++ ws).Pairwise (fun b b' => Apart b.1 b.2 b'.1 b'.2) ∧
+      ∀ q ∈ ctx, (q.1.addr, 640) ∈ bl := by
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, -, hk0, hT, hPS, -, -, -, -, -,
     hbl, -, -, -, hWM, hk1, -⟩ := hU
-  exact ⟨σ, _, hWM, hk0.trans hk1, fun b hb => (List.mem_append.mp hb).elim
+  refine ⟨σ, _, hWM, hk0.trans hk1, fun b hb => (List.mem_append.mp hb).elim
     (fun h' => List.mem_append_left _ (halves_mem hT hPS.ok hbl b h')) (List.mem_append_right _),
-    halves_pw hT hPS.ok hbl hWM.2.2.2.2⟩
+    halves_pw hT hPS.ok hbl hWM.2.2.2.2, fun q hq => ?_⟩
+  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
+  rw [← hT]
+  exact parent_blk ctx hPS.ok o q hq
 
 /-- **The climb across writes to the blocks handed out and the stack**, the ghosts `Up` reads kept. -/
 theorem up_ws (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
@@ -384,11 +398,12 @@ theorem up_ws (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   · rw [off, addr_add] at hr
     exact hoff _ (hin (fun b hb => by simp [hb]) (keyBuf_in hkb1 (Clone.inRange_add (by omega)))) hr
 
-/-- **The climb across `malloc`** from the frame: the result null, or a new block, one more of the blocks
-handed out. -/
+/-- **The climb across `malloc`** from the frame: the world's runtime part, the parents' and `l`'s blocks among
+its blocks; the result null, or a new block, one more of the blocks handed out. -/
 theorem up_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) :
-    ∃ σ, RtOk rt σ0 m0 σ d ∧ ∀ {d' : MachineData} {σ' : RtState} {p : BitVec 64} {sz : Nat}
+    ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ (∀ q ∈ ctx, (q.1.addr, 640) ∈ bl) ∧ (∀ b ∈ l.blocks, b ∈ bl) ∧
+      ∀ {d' : MachineData} {σ' : RtState} {p : BitVec 64} {sz : Nat}
       {al : BitVec 64 → Prop}, Allocated rt Sr σ σ' d d' p sz al → d'.df = false →
       ∀ {g'' : Nat → BitVec 64}, (∀ j, UpG j → g'' j = g' j) →
         p = 0 ∨ p ≠ 0 ∧ al p ∧ Up rt S σ0 m0 f g tf tg hl ctx l kup r (ws ++ [(p, sz)]) g'' d' := by
@@ -396,7 +411,11 @@ theorem up_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : 
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE,
     hEl, h11, hbl, hla, hSl, hSr', hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   have hkd := hk0.trans hk1
-  refine ⟨σ, hWM.1, ?_⟩
+  refine ⟨σ, _, hWM, fun q hq => ?_, fun b hb => ?_, ?_⟩
+  · refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
+    rw [← hT]
+    exact parent_blk ctx hPS.ok o q hq
+  · exact List.mem_append_left _ (halves_mem hT hPS.ok hbl b (by simp [hb]))
   intro d' σ' p sz al hal hdf g'' hg
   obtain ⟨hs, hcase⟩ := worldM_malloc hpre hSr hkd hWM hd hal hdf
   rcases hcase with h0 | ⟨hp0, hal', hWM'⟩
