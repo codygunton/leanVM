@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Spec
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp.Hint
+public import ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Log2Ceil.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp.Hint
@@ -27,13 +28,12 @@ import ProverAsm.Heavy
   each with the stack its own frame leaves.
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `WitnessHeap` (tags `0`–`7`),
-  `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`). The open pieces of the proved
-  handlers: `XOR`'s and `MUL`'s `QuotOk`, and `KECCAK`'s handler around its inlined `keccak_f`
-  (`E5.AroundOk`).
+  `Inverse` (`14`), `Print` (`15`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s
+  `QuotOk`, and `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `Log2Ceil` (`8`), `BitDecompose` (`9`),
-  `BitDecomposeExp` (`10`), `WindowsExp` (`12`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
-  `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`, with `takenOk`),
-  `KECCAK` (`5`, `E5.opOk_keccak`).
+  `BitDecomposeExp` (`10`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`);
+  `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`),
+  `JUMP` (`4`, `opOk_jump`, with `takenOk`), `KECCAK` (`5`, `E5.opOk_keccak`).
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
 -/
 
@@ -110,7 +110,6 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   cellAddress : HintOk K rt S 5
   witnessStack : HintOk K rt S 6
   witnessHeap : HintOk K rt S 7
-  digitDecomposeExp : HintOk K rt S 11
   inverse : HintOk K rt S 14
   print : HintOk K rt S 15
   keccak : E5.AroundOk K rt S
@@ -130,6 +129,8 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     C.memSpread C.execErrorNew C.memHeapBase
   have hBDE : HintOk K rt S 10 := E2.BitDecomposeExp.hintOk_bitDecomposeExp C.memGrow
     C.memConflict C.memSpread C.execErrorNew C.memHeapBase hSd hD
+  have hDDE : HintOk K rt S 11 := E2.DigitDecomposeExp.hintOk_digitDecomposeExp C.memGrow
+    C.memConflict C.memSpread C.execErrorNew C.memHeapBase hSd hD
   have hWE : HintOk K rt S 12 := E2.WindowsExp.hintOk_windowsExp C.memGrow C.memConflict
     C.memSpread C.execErrorNew C.memHeapBase
   have hFL : HintOk K rt S 13 := E2.FieldLimbs.hintOk_fieldLimbs C.memGrow C.memConflict
@@ -147,7 +148,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     | 0, _ => exact U.frameAddress | 1, _ => exact U.allocFrames | 2, _ => exact U.alloc
     | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact U.cellAddress
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact hL2
-    | 9, _ => exact hBD | 10, _ => exact hBDE | 11, _ => exact U.digitDecomposeExp
+    | 9, _ => exact hBD | 10, _ => exact hBDE | 11, _ => exact hDDE
     | 12, _ => exact hWE | 13, _ => exact hFL | 14, _ => exact U.inverse
     | 15, _ => exact U.print | _ + 16, h => exact absurd h (by omega)
   · show OpOk K rt S t
