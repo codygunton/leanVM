@@ -273,6 +273,190 @@ theorem over_grow (P : r.Pre) (hG : GrowOneSpecFor pendGrowOneSym 8 4 r.c.rt r.c
       hown, ⟨σ', _, tb', hS2, ?_⟩, l1, l2⟩
     exact hlt
 
+omit [Host] in
+/-- The pending counts' block, with room: a block of the tables. -/
+theorem pend_block {hc : SegHdrs} {n : Nat} (hlt : n < hc.x.pending.cap.toNat) :
+    (hc.x.pending.ptr, 8 * hc.x.pending.cap.toNat) ∈ hc.blocks := by
+  have hcap : hc.x.pending.cap ≠ 0#64 := fun e ↦ by rw [e] at hlt; simp at hlt
+  rw [SegVec.blocks_split .pending hc]
+  simp [SegVec.hdr, SegVec.size, VecHdr.block, hcap]
+
+/-- **`pendCut` to `pendStore`**: the pending counts' pointer, the count's slot. -/
+theorem pend_store (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : r.At k pendCut r.qPend g st) (hm : Match (pendCut.envAt k g st.data) wPend.S0 st'.data)
+    (hpc : st'.pc = Host.addrOf (k + pendStore.i)) :
+    r.At k pendStore r.qPendS (gOf σPendS (pendCut.envAt k g st.data)) st' := by
+  obtain ⟨hg, hdf, hown, ⟨σc, hc, tbc, hS, hlt⟩, h36, h37⟩ := hA.p
+  have hrs : pendCut.rs = rs0 ++ [] := rfl
+  obtain ⟨hok, hcov⟩ := ok_pendStore
+  obtain ⟨hSeg, -⟩ := leaf_seg0 P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok
+  have L : SegLoads (pendCut.envAt k g st.data) hc r.sC r.c.pgt r.c.n := loads hrs hg hS.step.held
+  set g' := gOf σPendS (pendCut.envAt k g st.data) with hg'
+  have h39 : g' 39 = hc.x.pending.ptr := by
+    show (Sym.load 1 56 8).eval _ = _
+    rw [L.pptr, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have h36' : (pendCut.envAt k g st.data).vars 36 = BitVec.ofNat 64 r.sC.seg.pending.size := h36
+  have h24 : g' 24 = hc.x.pending.ptr + BitVec.ofNat 64 (8 * r.sC.seg.pending.size) := by
+    show (mkAdd64 (.load 1 56 8) (mkBin .mul .W64 (.var 36) (.lit 8))).eval _ = _
+    rw [eval_mkAdd64, eval_mkBin]
+    show (Sym.load 1 56 8).eval _ + BinOp.apply .mul .W64 ((pendCut.envAt k g st.data).vars 36) _ = _
+    rw [L.pptr, BitVec.ofNat_toNat, BitVec.setWidth_eq, h36']
+    exact congrArg _ (mul8_ofNat _)
+  have hg2 : r.Gh g' := gh_of (k := k) (A := pendCut) (d := st.data) (by decide) hg
+  refine next hA hm hpc hok hcov (by decide) (by decide)
+    (fresh2_blockCell (more := []) P hSeg (by decide) rfl (by decide) (by decide) hg2
+      (fun q hq ↦ by cases hq) (pend_block hlt) (o := 8 * r.sC.seg.pending.size)
+      (by dsimp only; omega) h24) ?_ rfl ⟨hown, ⟨σc, hc, tbc, hSeg, hlt, h39⟩, h36, h37⟩
+  intro q hq
+  simp only [pendStore, mkCut, List.mem_singleton] at hq
+  subst hq
+  have hreg := regions_gh (k := k) (B := pendStore) (more := [(24, 8)]) rfl hg2 (d := st'.data)
+  show (mkAdd64 (.var 39) (mkBin .mul .W64 (.var 36) (.lit 8))).eval _ =
+    (pendStore.envAt k g' st'.data).base 3 + BitVec.ofInt 64 0
+  rw [eval_mkAdd64, eval_mkBin, Env.base_eq (by rw [hreg]; rfl),
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  show g' 39 + BinOp.apply .mul .W64 (g' 36) _ = g' 24
+  rw [h39, h24, show g' 36 = g 36 from rfl, h36]
+  exact congrArg _ (mul8_ofNat _)
+
+/-- `nbump`'s byte, `trunc8 (zext8 nbump)`. -/
+theorem nbByte_eval {env : Env} {b : Nat} (h37 : env.vars 37 = BitVec.ofNat 64 b) (hb : b < 2 ^ 8) :
+    (Sym.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))).eval env = BitVec.ofNat 64 b := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [Sym.eval, h37, UnOp.apply, ext, Sym.low, Width.bits, BitVec.toNat_setWidth,
+    BitVec.toNat_ofNat]
+  omega
+
+/-- The cell's `u32`, `trunc32 ac`. -/
+theorem acByte_eval {env : Env} {a : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.un .trunc .W32 (.var 30)).eval env = BitVec.ofNat 64 a := by
+  simp only [Sym.eval, h30]; exact trunc32 ha
+
+/-- `len + 1` at 64 bits. -/
+theorem len1_eval {env : Env} {a : Nat} (h36 : env.vars 36 = BitVec.ofNat 64 a) :
+    (Sym.bin .add .W64 (.var 36) (.lit 1)).eval env = BitVec.ofNat 64 (a + 1) := by
+  simp only [Sym.eval, h36]; exact Reads.add1_64 a
+
+/-- **`pendStore` to the table's drain**: the pending count pushed, `nbump` raised:
+`bump(ac)` done (`bump_other`). -/
+theorem pend_tag (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : r.At k pendStore r.qPendS g st)
+    (hm : Match (pendStore.envAt k g st.data) wPendS.S0 st'.data)
+    (hpc : st'.pc = Host.addrOf (k + (tagCut r.T).i)) :
+    r.At k (tagCut r.T) r.qTag (gOf [] (pendStore.envAt k g st.data)) st' := by
+  obtain ⟨hg, hdf, hown, ⟨σc, hc, tbc, hS, hlt, h39⟩, h36, h37⟩ := hA.p
+  have hrs : pendStore.rs = rs0 ++ [(24, 8)] := rfl
+  have hreg := regions_gh (k := k) hrs hg (d := st.data)
+  obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) hrs hg (d := st.data)
+  have h3 : (pendStore.envAt k g st.data).regions[3]? = some (g 24, 8) := by rw [hreg]; rfl
+  have hT : r.T ∈ [mulT, xorT] := by unfold RC.T tblOf; split <;> simp
+  obtain ⟨hok, hcov⟩ := ok_pendTag r.T hT
+  have H := hS.step.held
+  have hF := (Seg.frameOk P hS).1
+  have L : SegLoads (pendStore.envAt k g st.data) hc r.sC r.c.pgt r.c.n := loads hrs hg H
+  have hnb2 : r.sC.seg.nbump = 2 := (sC_pending r).2.1.trans P.pre.nbump
+  have hacl := ac_lt P
+  -- The count's slot: the pending counts' `ptr + 8 len`.
+  have h24 : g 24 = hc.x.pending.ptr + BitVec.ofNat 64 (8 * r.sC.seg.pending.size) := by
+    have hal := hA.m.aliases pendSlotS 3 0 (by decide)
+    rw [Env.base_eq h3, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at hal
+    rw [← hal]
+    show (mkAdd64 (.var 39) (mkBin .mul .W64 (.var 36) (.lit 8))).eval _ = _
+    rw [eval_mkAdd64, eval_mkBin]
+    show g 39 + BinOp.apply .mul .W64 (g 36) _ = _
+    rw [h39, h36]
+    exact congrArg _ (mul8_ofNat _)
+  have hblk := pend_block hlt
+  have hmb := mem_segRegions (sa := r.c.sa) (ga := r.c.ga) (pgt := r.c.pgt) (n := r.c.n)
+    (pg := r.c.pg) (gh := r.c.gh) (t := r.sC.mem.g) hblk
+  have hnwB : NoWrap hc.x.pending.ptr (8 * hc.x.pending.cap.toNat) := H.disj.1 _ hmb
+  have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
+  have hnw3 : NoWrap (g 24) 8 := hA.wf.noWrap 3 _ _ h3
+  have h30 : (pendStore.envAt k g st.data).vars 30 = BitVec.ofNat 64 r.ac := hg.ac
+  -- The words the leaf writes.
+  have wLen : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 64) 8 (r.sC.seg.pending.size + 1) :=
+    Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 64) (n := 8) (by decide)
+      (fun i hi ↦ by rw [mem_pendS]; revert i; decide) (len1_eval h36)
+      (by have := hc.x.pending.cap.isLt; show _ < 256 ^ 8; omega) (by decide)
+  have wNb : WordAt st'.data.dmem (g 24 + BitVec.ofNat 64 0) 1 r.sC.seg.nbump :=
+    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 0) (n := 1) (by decide)
+      (fun i hi ↦ by rw [mem_pendS]; revert i; decide) (nbByte_eval h37 (by rw [hnb2]; decide))
+      (by rw [hnb2]; decide) (by decide)
+  have wCell : WordAt st'.data.dmem (g 24 + BitVec.ofNat 64 4) 4 r.ac :=
+    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 4) (n := 4) (by decide)
+      (fun i hi ↦ by rw [mem_pendS]; revert i; decide) (acByte_eval h30 hacl)
+      (by show r.ac < 256 ^ 4; omega) (by decide)
+  have wNb2 : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 265) 1 (r.sC.seg.nbump + 1) :=
+    Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 265) (n := 1) (by decide) (v := nbumpW.v)
+      (fun i hi ↦ by rw [mem_pendS]; revert i; decide) (nbumpS_eval L.nbump (by rw [hnb2]; decide))
+      (by rw [hnb2]; decide) (by decide)
+  have hso := hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim hok)
+  have hk := hm.kept_ro hA.wf
+  -- `nbump`'s byte is no byte of the count's slot.
+  have hnbN : ∀ p, InRange (g 24) 8 p → ¬ InRange (r.c.sa + 265#64) 1 p := fun p h1' h2' ↦ by
+    have hslot : InRange hc.x.pending.ptr (8 * hc.x.pending.cap.toNat) p := by
+      rw [h24] at h1'; exact inRange_of_off hnwB (by omega) h1'
+    exact not_inRange_of_apart' hnwS hnwB
+      ((List.pairwise_cons.1 H.disj.2).1 _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_append_left _ (List.mem_append_right _ hblk)))))
+      (inRange_of_off (o := 265) (k := 1) hnwS (by decide) h2') hslot
+  have hlenN : ∀ p, InRange (r.c.sa + 64#64) 8 p → ¬ InRange (r.c.sa + 265#64) 1 p :=
+    fun p h1' h2' ↦ by
+      obtain ⟨n1, e1⟩ := nw_sub (o := 64) (len := 8) hnwS (by decide) (by decide)
+      obtain ⟨n2, e2⟩ := nw_sub (o := 265) (len := 1) hnwS (by decide) (by decide)
+      rw [show (64#64 : BitVec 64) = BitVec.ofNat 64 64 from rfl, inRange_toNat n1, e1] at h1'
+      rw [show (265#64 : BitVec 64) = BitVec.ofNat 64 265 from rfl, inRange_toNat n2, e2] at h2'
+      omega
+  obtain ⟨hk1, hk2⟩ := patch_kept (a := r.c.sa + 265#64) (n := 1) hk
+  have H1 := H.pendPush (c := r.ac) hk1 hlt
+    (fun p hf hn1 hn2 ↦ by
+      by_cases hin : InRange (r.c.sa + 265#64) 1 p
+      · exact patch_in hin
+      · rw [patch_out hin]
+        refine hso p fun hl ↦ ?_
+        obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := hl
+        simp only [limPendS, List.mem_cons, List.not_mem_nil, or_false] at hq
+        rcases hq with rfl | rfl | rfl | rfl <;> dsimp only at hlo hhi
+        · rw [h1] at hb; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+          obtain ⟨n1, e1⟩ := nw_sub (o := 64) (len := 8) hnwS (by decide) (by decide)
+          exact hn1 (by rw [show (64#64 : BitVec 64) = BitVec.ofNat 64 64 from rfl,
+            inRange_toNat n1, e1]; omega)
+        · rw [h1] at hb; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+          obtain ⟨n2, e2⟩ := nw_sub (o := 265) (len := 1) hnwS (by decide) (by decide)
+          exact hin (by rw [show (265#64 : BitVec 64) = BitVec.ofNat 64 265 from rfl,
+            inRange_toNat n2, e2]; omega)
+        all_goals
+          rw [h3] at hb; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+          exact hn2 (by rw [← h24, inRange_toNat hnw3]; omega))
+    (wLen.of_agree fun i hi ↦ patch_out (hlenN _ (inRange_off0 hi)))
+    (by
+      rw [← h24]
+      refine (by simpa using wNb : WordAt st'.data.dmem (g 24) 1 r.sC.seg.nbump).of_agree
+        fun i hi ↦ patch_out (hnbN _ (inRange_off0 (by omega))))
+    (by
+      rw [show 8 * r.sC.seg.pending.size + 4 = 8 * r.sC.seg.pending.size + 4 from rfl,
+        BitVec.ofNat_add, ← BitVec.add_assoc, ← h24]
+      refine wCell.of_agree fun i hi ↦ patch_out (hnbN _ ?_)
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact inRange_off0 (by omega))
+  have H2 := H1.nbumpInc hk2 (fun p hp ↦ (patch_out hp).symm) (by simpa using wNb2)
+  have hsB : r.sB = { ({ r.sC with seg.pending := r.sC.seg.pending.push (r.sC.seg.nbump, r.ac) } :
+      SegMem GPow) with seg.nbump := r.sC.seg.nbump + 1 } := sB_other r hown
+  obtain ⟨-, -, eo, eg⟩ := sC_pending r
+  have hSeg : r.Seg σc hc r.sB tbc st'.data := by
+    rw [hsB]
+    refine leaf_seg P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
+      (fun a ha ↦ ?_) (by rfl) (by rfl) H2
+    obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
+    have hq' : q = (3, 0, 1) ∨ q = (3, 4, 8) := by simpa [limPendS] using hq
+    rcases hq' with rfl | rfl <;> rw [h3] at hb <;>
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb) <;> dsimp only at hlo hhi <;>
+      refine .inr (.inl ⟨_, hblk, ?_⟩) <;> rw [h24] at hnw3 hlo hhi <;>
+      exact inRange_of_off hnwB (o := 8 * r.sC.seg.pending.size) (k := 8) (by omega)
+        ((inRange_toNat hnw3).2 ⟨by omega, by omega⟩)
+  refine next hA hm hpc hok hcov (by decide) (by decide) (fresh2_none (by simp [tagCut, mkCut, rs0]))
+    (fun q hq ↦ by simp [tagCut, mkCut] at hq) rfl ⟨σc, hc, tbc, hSeg, trivial⟩
+
 end RC
 
 end

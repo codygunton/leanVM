@@ -74,10 +74,11 @@ namespace RC
 cut's one new region holding it, born. -/
 theorem fresh2_blockCell (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
     {tbc : Option GPowHdr} {d : MachineData} (hS : r.Seg σc hc sc tbc d) {B : Cut2}
-    {more : List (Nat × Nat)} {j : Nat} (hrs : B.rs = rs0 ++ more ++ [(j, 32)]) (h2ro : 2 ∈ B.ro)
+    {more : List (Nat × Nat)} {j len : Nat} (hlen : 0 < len)
+    (hrs : B.rs = rs0 ++ more ++ [(j, len)]) (h2ro : 2 ∈ B.ro)
     (hborn : (3 + more.length) ∈ B.born) {g' : Nat → BitVec 64} (hg : r.Gh g')
-    (hM : ∀ q ∈ more, Apart (g' j) 32 (g' q.1) q.2)
-    {blk : Region} (hblk : blk ∈ hc.blocks) {o : Nat} (ho : o + 32 ≤ blk.2)
+    (hM : ∀ q ∈ more, Apart (g' j) len (g' q.1) q.2)
+    {blk : Region} (hblk : blk ∈ hc.blocks) {o : Nat} (ho : o + len ≤ blk.2)
     (hj : g' j = blk.1 + BitVec.ofNat 64 o) :
     Fresh2 r.m d r.O B g' (3 + more.length) := by
   have H := hS.step.held
@@ -85,14 +86,14 @@ theorem fresh2_blockCell (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem
   have hmb := mem_segRegions (sa := r.c.sa) (ga := r.c.ga) (pgt := r.c.pgt) (n := r.c.n)
     (pg := r.c.pg) (gh := r.c.gh) (t := sc.mem.g) hblk
   have hnwB : NoWrap blk.1 blk.2 := H.disj.1 _ hmb
-  have hin : ∀ i < 32, InRange blk.1 blk.2 (g' j + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have hin : ∀ i < len, InRange blk.1 blk.2 (g' j + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [hj, BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_off0 (by omega)
   refine fresh2_at hrs h2ro hg (fun i hi ↦ mapped_byte (H.live blk hblk).2.1 (hin i hi))
-    (by rw [hj]; exact (nw_sub hnwB ho (by decide)).1)
-    (by rw [hj]; exact apart_sub hnwB ho (by decide) (Hints.apart_symm (hF.seg blk hmb)))
-    (by rw [hj]; exact apart_sub hnwB ho (by decide) (Hints.apart_symm
+    (by rw [hj]; exact (nw_sub hnwB ho hlen).1)
+    (by rw [hj]; exact apart_sub hnwB ho hlen (Hints.apart_symm (hF.seg blk hmb)))
+    (by rw [hj]; exact apart_sub hnwB ho hlen (Hints.apart_symm
       ((List.pairwise_cons.1 H.disj.2).1 blk (by simp [hblk]))))
-    (fun _ ↦ by rw [hj]; exact apart_sub hnwB ho (by decide) (apart_got hnwB (by
+    (fun _ ↦ by rw [hj]; exact apart_sub hnwB ho hlen (apart_got hnwB (by
       have := H.pos blk hblk; omega) (H.got _ hmb) (got_facts P).2.1))
     hM (fun h ↦ absurd hborn h) fun _ i hi ↦ ?_
   rcases hS.blocks_out ⟨blk, hblk, hin i hi⟩ with h | h
@@ -217,7 +218,7 @@ theorem entry_over (P : r.Pre) (hO : OverSpec r.c.rt r.c.S) {g : Nat → BitVec 
     have hg2 : r.Gh g' := gh_gC (by decide) hg
     have h23 : g' 23 = reg st2.data .rax := rfl
     obtain ⟨blk, hblk, o, ho, hb8⟩ := over_cell_in hS2.step.held hi hfull
-    refine ⟨fresh2_blockCell (more := []) P hS2 rfl (by decide) (by decide) hg2
+    refine ⟨fresh2_blockCell (more := []) P hS2 (by decide) rfl (by decide) (by decide) hg2
       (fun q hq ↦ by cases hq) hblk ho (h23.trans (hrax.trans hb8)), fun q hq ↦ by
         simp [overRet, mkCut] at hq, hown, ⟨σ', h', tb', hS2, i, hi, hfull, hkey, ?_⟩, ?_⟩
     · rw [h23, hrax]
