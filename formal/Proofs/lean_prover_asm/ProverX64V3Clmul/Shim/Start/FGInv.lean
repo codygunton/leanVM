@@ -111,13 +111,13 @@ def PPushed (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     VecBody d.dmem 40 8 (RHintAt d.dmem) (g 74).toNat (g 75).toNat acc ∧
     FCore c (lo g) d names prog m lists arms (listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length)
 
-/-- **After `insert`** (412): the run's list in the map `m`, the records `tail` past the run (R12
-plus `208(%rsp)` at the first, RBX their count), `insert`'s `None` at `16(%rsp)` (ghost `83`);
+/-- **After `insert`** (412): the run's list in the map `m`, the records `tail` past the run (`208(%rsp)`
+plus R12 at the first, RBX their count), `insert`'s `None` at `16(%rsp)` (ghost `83`);
 `start` leading to the lists' loop. -/
 def PIns (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
     (lists : Nat) (arms : List Nat) (tail : List (List Nat)),
-    RecsAt c prog m (g 61 + g 77) tail lists ∧ (g 60).toNat = tail.length ∧
+    RecsAt c prog m (g 77 + g 61) tail lists ∧ (g 60).toNat = tail.length ∧
     (g 83).toNat = 2 ^ 64 - 1 ∧
     Leads (start c.hd c.ct) o (hintsAt names m tail arms >>= restF c.hd c.ct names prog) ∧
     FCore c (lo g) d names prog m lists arms []

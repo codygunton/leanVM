@@ -24,21 +24,6 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 section
 variable [Host] {c : SC}
 
-/-- A ghost tested against `0` through `x & x`. -/
-theorem and_self_eq0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
-    env.vars j = BitVec.ofNat 64 0 ↔ b = true := by
-  rw [← h]
-  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
-    beq_iff_eq]
-
-theorem and_self_ne0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not.eval env = b) :
-    env.vars j = BitVec.ofNat 64 0 ↔ b = false := by
-  rw [← h]
-  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
-    beq_iff_eq, Bool.not_eq_false']
-
 /-- **After `insert`'s `None` dropped, a record left**: the lists' loop's head. -/
 theorem dropt_head4 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     (hA : AtS c dropt (PDropt c) g s) {s1 : MachineState}

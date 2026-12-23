@@ -138,6 +138,66 @@ theorem FCore.congr [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : Mac
     rw [h 42 (by decide) (by decide), h 43 (by decide) (by decide)]
     exact ha
 
+/-- A ghost tested against `0` through `x & x`. -/
+theorem and_self_eq0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = b) :
+    env.vars j = BitVec.ofNat 64 0 ↔ b = true := by
+  rw [← h]
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+    beq_iff_eq]
+
+theorem and_self_ne0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not.eval env = b) :
+    env.vars j = BitVec.ofNat 64 0 ↔ b = false := by
+  rw [← h]
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+    beq_iff_eq, Bool.not_eq_false']
+
+/-- A call leaf's writes are within its ranges. -/
+theorem callOk2_ww {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    {A B : Cut2} {p : Nat} {S : SState} {lim clim cp : List (Nat × Nat × Nat)}
+    (h : callOk2 σ res resM A B p S lim clim cp = true) : writesWithin S lim = true := by
+  simp only [callOk2, Bool.and_eq_true] at h
+  exact h.1.1.1.1.2
+
+section
+variable [Host] {c : SC}
+
+/-- **A frame byte a `vec_with` call leaves**: past `out`'s 24 bytes at `24`, off the leaf's
+writes. -/
+theorem vw_frame_keep (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
+    (h0 : ∀ q ∈ lim, q.1 = 0) {d1 d2 : DataMem}
+    (hfr : ∀ a, InFrame c a → ¬ InRange (c.base + BitVec.ofNat 64 24) 24 a →
+      ¬ InLim (A.env g d ret) lim a → d2.get? a = d1.get? a)
+    {o : Nat} (ho48 : 48 ≤ o) (ho : o < fsz + 8) (hout : ∀ q ∈ lim, o < q.2.1 ∨ q.2.2 ≤ o) :
+    d2.get? (c.base + BitVec.ofNat 64 o) = d1.get? (c.base + BitVec.ofNat 64 o) := by
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
+  have hx : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
+  refine hfr _ (inFrame_of h (o := o) (n := 1) (by decide) (by omega) ?_) ?_
+    (frame_not_lim h hrs hfx h0 ho hout)
+  · show (c.base + BitVec.ofNat 64 o - (c.base + BitVec.ofNat 64 o)).toNat < 1
+    simp
+  · rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), hx,
+      toNat_add_ofNat _ _ (by omega)]
+    omega
+
+/-- **The hint map's header after a call** that keeps the frame from byte `48` (`vw_frame_keep`). -/
+theorem mapA_agree {d1 d2 : DataMem}
+    (hk : ∀ o, 48 ≤ o → o < fsz + 8 → (∀ q ∈ ([(0, 0, 8)] : List (Nat × Nat × Nat)), o < q.2.1 ∨ q.2.2 ≤ o) →
+      d2.get? (c.base + BitVec.ofNat 64 o) = d1.get? (c.base + BitVec.ofNat 64 o)) :
+    AgreeAt d1 d2 c.mapA 48 := fun i hi ↦ by
+  show d2.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i) =
+    d1.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i)
+  rw [ProverAsm.Model.End.Repr.addr_add]
+  have hfsz : fsz = 976 := rfl
+  exact hk _ (by simp only [slot]; omega) (by simp only [slot]; omega) (by
+    intro q hq; simp only [List.mem_singleton] at hq; subst hq; simp only [slot]; omega)
+
+end
+
 /-! ## The empty hint map -/
 
 theorem raw_fields {d : DataMem} {a ctrl : BitVec 64} {t : RawTable UInt32 VecWords}
@@ -328,6 +388,51 @@ theorem add88 (k : Nat) :
   congr 1
   ring
 
+/-! ## `vec_with`'s result, the model's `restF` -/
+
+/-- **`vec_with`'s result for elements aligned to `8`**: `ALLOC_FAILED`, or the `Vec` of capacity
+`n`, length `0`, its pointer not `0` and aligned, its buffer the new block (none for `n = 0`). -/
+theorem vwOut8 {size : Nat} {n : BitVec 64} {d : DataMem} {out : BitVec 64} {new : List HeapBlock}
+    (h : VwOut 8 size n d out new) :
+    (word d out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d (out + 8#64) [4, 0, 0, 0] ∧ new = []) ∨
+      (word d out = n ∧ word d (out + 16#64) = 0#64 ∧ word d (out + 8#64) ≠ 0#64 ∧
+        (word d (out + 8#64)).toNat % 8 = 0 ∧ size * n.toNat + 8 ≤ 2 ^ 63 ∧
+        new = vecBlock size n.toNat (word d (out + 8#64)).toNat) := by
+  rcases h with h | ⟨h1, h2, ⟨h3, h4, h5⟩ | ⟨h3, h4, h5, h6, h7⟩⟩
+  · exact .inl h
+  · refine .inr ⟨h1, h2, by rw [h4]; decide, by rw [h4]; rfl, by rw [h3, Nat.mul_zero]; decide, ?_⟩
+    rw [h5, h3]
+    rfl
+  · refine .inr ⟨h1, h2, h4, h5, h6, ?_⟩
+    rw [h7]
+    unfold vecBlock
+    rw [ite_eq_right h3, BitVec.ofNat_toNat, BitVec.setWidth_eq, Nat.mul_comm]
+
+/-- **`restF` with no arm size left**: the witness's `Vec` (an allocation), then the streams. -/
+theorem restF_nil (hd : Header) (ct : Contents) (names : List String) (prog : List Op)
+    (m : List (Nat × List RHint)) :
+    restF hd ct names prog (m, []) = (reserve >>= fun _ ↦
+      streamsAt names [] ct.streams ct.entries ct.values >>= restH hd prog m) := by
+  unfold restF
+  simp only [ne_eq, not_true_eq_false, ↓reduceIte, decodeStreams_streamsAt]
+
+/-! ## The statics across a step -/
+
+theorem emptyGroup_static [Kraken.Labels] :
+    ((Kraken.label! emptyGroupLabel).toBitVec, 16) ∈ staticRegions := by
+  simp [staticRegions, startRo]
+
+/-- **The empty singleton's control bytes**, static: agreeing between two memories that keep the
+statics. -/
+theorem ctrl_agree [Host] {c : SC} {d d' : DataMem}
+    (h1 : AgreeOn c.m0.dmem d (staticsIn c.m0.dmem)) (h2 : AgreeOn c.m0.dmem d' (staticsIn c.m0.dmem))
+    (hcs : CtrlStatic d c.mapA) :
+    fieldOf d c.mapA 1 = 0 → AgreeAt d d' (BitVec.ofNat 64 (fieldOf d c.mapA 0)) 16 := fun h0 i hi ↦ by
+  rw [hcs h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hr : ((Kraken.label! emptyGroupLabel).toBitVec, 16) ∈ staticsIn c.m0.dmem :=
+    List.mem_append_left _ emptyGroup_static
+  rw [h2 _ hr i hi, h1 _ hr i hi]
+
 /-! ## A leaf's writes in the frame -/
 
 section
@@ -361,7 +466,7 @@ theorem FCore.edge (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g G : N
     FCore c G s1.data names prog m lists arms more ∧
       ProverAsm.Model.End.hintsBlocks s1.data.dmem c.mapA =
         ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA := by
-  obtain ⟨-, ⟨σ, -, ht, -⟩, -, -⟩ := hF.base
+  obtain ⟨-, ⟨σ, -, ht, -⟩, -, -, -⟩ := hF.base
   refine FCore.frame hF h1 (fun b hb i hi ↦ hsame _ (fresh_not_lim h hrs hfx hlim
     ((ht.2 b (List.mem_append_left _ hb)).2.1 i hi))) (fun i hi ↦ ?_) hb1
   show s1.data.dmem.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i) =
