@@ -165,7 +165,7 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       UsizeAt st'.data.dmem (off (hdrL g) o) v := fun {o v} ho h =>
     R.UsizeAt.keep h hso fun i hi => by
       rw [off, addr_add, (hxl.hdr (i := o + i) (by omega)).2]
-      exact ((hnew.2.2 _ (hxl.hdr (i := o + i) (by omega)).1).1).elim (hN _) (hF _)
+      exact ((hnew.2.2 _ (hxl.hdr (i := o + i) (by omega)).1).1).elim (hN _) fun h => hF _ (taken_freed h)
   rcases hnb with h0 | hnb
   · exact absurd h0 hnz
   refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le⟩,
@@ -228,8 +228,8 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hfoot : ∀ i < 24, ¬RtFoot σ Sr st1.data (hdrL g + BitVec.ofNat 64 i) ∧
       ¬scratchRet m0 S (hdrL g + BitVec.ofNat 64 i) := fun i hi => by
     rw [(hhdr i hi).2]
-    exact ⟨R.blk_not_foot hpre hSr hb.loc hr hla hlv44 hnew1 (hhdr i hi).1,
-      rtMemT_not_stack hpre (hnew44.2.2 _ (hhdr i hi).1).1⟩
+    exact ⟨R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (hhdr i hi).1,
+      rtMemT_not_stack hpre ((hnew44.2.2 _ (hhdr i hi).1).1.imp_right taken_freed)⟩
   /- the header's pointer and length, loaded by the edge -/
   obtain ⟨lc, ⟨cap, q, -, h8, h16, hle, -, hblk⟩, -⟩ := hj _ hlvD
   have hq : env.load o0 8 8 = q := by
@@ -346,7 +346,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       rw [hc, e60, ← hrdi']
       refine ⟨by rw [hl']; exact List.mem_cons_self .., hh.1, hh.2.1, fun i hi => ⟨?_, (hh.2.2 i hi).2.1⟩⟩
       rcases (hh.2.2 i hi).1 with h | h | h
-      · exact hB.rt.2.2 _ h
+      · exact own_taken hB.rt hB.phdr hB.ps h
       · refine .inl (.inr (.inl ?_))
         cases h0 : m0.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i)
         · rfl

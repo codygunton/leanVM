@@ -180,7 +180,7 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         ⟨ls, R.LayersAt.keep h hso hk hN (fun y hy => hAr y (freed_regions hy)), hlo⟩
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
     (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => ?_)
-    (PB.toPRt hpb' hb' (fun _ _ => rfl)
+    (PB.toPRt hpre hpb' hb' (fun _ _ => rfl)
       (fun j h1 h2 => by
         obtain rfl | rfl | rfl | rfl | rfl | rfl : j = 120 ∨ j = 121 ∨ j = 122 ∨ j = 123 ∨ j = 124 ∨ j = 125 := by
           omega

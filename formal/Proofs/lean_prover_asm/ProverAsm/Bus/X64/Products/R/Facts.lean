@@ -189,7 +189,7 @@ theorem LayerAt.keep {lines : Nat → BitVec 64 × Nat} {σ : RtState} {d d' : M
     hblk.imp_right fun h => ⟨h.1, h.2.imp_left fun h => h.kept hk⟩⟩
   rcases hblk with hc | ⟨-, hn | ht⟩
   · subst hc; omega
-  · exact (hn.2.2 i (by omega)).1.elim (hN _) (hA _)
+  · exact (hn.2.2 i (by omega)).1.elim (hN _) fun h => hA _ (taken_freed h)
   · exact hA _ ⟨_, List.mem_append_left _ ht, inRange_add_self (by omega)⟩
 
 omit [Host] in
@@ -201,7 +201,7 @@ theorem LayersAt.keep {lines : Nat → BitVec 64 × Nat} {σ : RtState} {d d' : 
   obtain ⟨hl, hc, hlive, hnew, hj⟩ := h
   refine ⟨hl, hc, hlive, hnew.kept hk, fun j hjl => LayerAt.keep (hj j hjl) hs hk hN hA fun i hi => ?_⟩
   rw [off, addr_add]
-  exact (hnew.2.2 _ (by omega)).1.elim (hN _) (hA _)
+  exact (hnew.2.2 _ (by omega)).1.elim (hN _) fun h => hA _ (taken_freed h)
 
 /-- **A layer across a runtime call** (`RtPost`, the runtime from `σ` to `σ'`, the caller giving it
 `G`) entered at `d1` from the local area's base (RSP `l - 8`, `Sr` bytes of stack): its `Vec`'s 24
@@ -240,7 +240,8 @@ theorem LayerAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
     have hi' : i < 24 * cap := Nat.lt_of_lt_of_le hi (by omega)
     have hheap : RtMem σ0 T sc.lines m0.dmem (q + BitVec.ofNat 64 i) ∨
         InRegions (freedB a) (q + BitVec.ofNat 64 i) :=
-      hn.elim (fun hn => (hn.2.2 i hi').1) fun ht => .inr ⟨_, List.mem_append_left _ ht, inRange_add_self hi'⟩
+      hn.elim (fun hn => (hn.2.2 i hi').1.imp_right taken_freed) fun ht =>
+        .inr ⟨_, List.mem_append_left _ ht, inRange_add_self hi'⟩
     rintro (hr | hr | hr | hr)
     · exact hla.1 _ hlv i hi' hr
     · exact rtMemT_not_stack hpre hheap
@@ -570,7 +571,8 @@ theorem LayersAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
         fun _ q _ _ _ hlv => ⟨hkl _ hlv, fun i hi hg => hG _ hg ⟨_, hlv, inRange_add_self hi⟩⟩⟩
   have hi' : 24 * j + i < 24 * cap.toNat := by omega
   rw [off, addr_add]
-  exact ⟨blk_not_foot hpre hSr hl hd hla hlive hnew hi', fun hg => hG _ hg ⟨_, hlive, inRange_add_self hi'⟩⟩
+  exact ⟨blk_not_foot hpre hSr hl hd hla hlive (hnew.mono fun _ => taken_freed) hi',
+    fun hg => hG _ hg ⟨_, hlive, inRange_add_self hi'⟩⟩
 
 omit [Host] in
 /-- **The proof's block apart from a block of the call's**: different live entries
@@ -642,7 +644,7 @@ theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     fun t j hj i hi hr => by
       obtain ⟨ls, ⟨hl, hc, -, hnew, -⟩, -⟩ := hly t
       rw [off, addr_add] at hr
-      exact (hnew.2.2 _ (by omega)).1.elim (hN _ · hr) (hF _ · hr)
+      exact (hnew.2.2 _ (by omega)).1.elim (hN _ · hr) fun h => hF _ (taken_freed h) hr
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest,
     hpa, σ, hrt', hlive, PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim
       (fun h => PoolFoot.not_stack hpre h hf) fun h => PoolFoot.not_regions hpre h.1 hf,
