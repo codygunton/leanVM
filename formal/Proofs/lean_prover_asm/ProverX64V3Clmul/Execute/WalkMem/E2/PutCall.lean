@@ -388,9 +388,12 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
   rcases hlf' with ⟨⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩, hkrS⟩ | ⟨⟨⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩, hkr⟩, hld⟩
   rotate_left
   · -- Not linked: the continuation `iN`, the put `s1`'s `Mem`.
-    have hl0 := cond_of hcnd hc
-    rw [hlink] at hl0
-    simp only at hl0
+    have hl0 : lkd = false := by
+      rcases hc with hc | hc
+      · have := cond_of hcnd hc; rwa [hlink] at this
+      · have := cond_of hcnd hc
+        simp only [SBool.eval, hlink, Bool.not_eq_true'] at this
+        exact this
     rw [hstop] at hpc1
     obtain ⟨hst1, -⟩ := h.quiet hwf hm1 hq' (fun x hx ↦ hx)
     have hd1 : st1.data.dmem = m.dmem := by
@@ -407,9 +410,12 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
       rw [hd1] at hw
       exact E3.slot_load hw
   -- Linked: `Mem::spread`.
-  have hl0 := cond_of hcnd hc
-  rw [hlink] at hl0
-  simp only at hl0
+  have hl0 : lkd = true := by
+    rcases hc with hc | hc
+    · have := cond_of hcnd hc; rwa [hlink] at this
+    · have := cond_of hcnd hc
+      simp only [SBool.eval, hlink, Bool.not_eq_false'] at this
+      exact this
   rw [hl0] at hput
   simp only [↓reduceIte] at hput
   rw [hstop] at hpc1
