@@ -197,13 +197,13 @@ theorem count_load (P : r.Pre) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs
     (hrows : sc.seg.rows = r.s.seg.rows) :
     (Sym.load 0 (r.T.off + 32) 8).eval (B.envAt k g d) = BitVec.ofNat 64 (r.s.seg.rows r.t) := by
   obtain ⟨RA, -⟩ := RC.Seg.rows P hS hrows
-  have hw := (RA.tables r.t r.T.ht).count
-  rw [RA.counts r.t r.T.ht, hrows] at hw
+  have hw := (RA.tables r.t r.Tok.ht).count
+  rw [RA.counts r.t r.Tok.ht, hrows] at hw
   obtain ⟨h0, -⟩ := RC.env_gh (k := k) hrs hg (d := d)
   refine Arith.Reads.load_of (Env.base_eq h0) ?_
   have e : r.c.R - 8#64 + BitVec.ofNat 64 (r.T.off + 32) =
       r.c.R + BitVec.ofNat 64 (rowsOff r.t) + 24#64 := by
-    rw [r.T.hoff, BitVec.ofNat_add]
+    rw [r.Tok.hoff, BitVec.ofNat_add]
     show r.c.R - (8 : BitVec 64) + (BitVec.ofNat 64 (rowsOff r.t) + (32 : BitVec 64)) =
       r.c.R + BitVec.ofNat 64 (rowsOff r.t) + (24 : BitVec 64)
     ring

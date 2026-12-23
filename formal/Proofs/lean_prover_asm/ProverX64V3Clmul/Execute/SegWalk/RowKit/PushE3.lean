@@ -158,8 +158,8 @@ theorem hdrS_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have hb := N.base
   have H := N.push
   -- the table's numbers
-  have RT := P.rows.tables r.t r.T.ht
-  have hcnt0 : r.xT.count = r.nR := P.rows.counts r.t r.T.ht
+  have RT := P.rows.tables r.t r.Tok.ht
+  have hcnt0 : r.xT.count = r.nR := P.rows.counts r.t r.Tok.ht
   have hLn : r.L = r.nR / chunkRows := by
     have h1 := RT.nChunks
     rw [hcnt0] at h1
@@ -220,8 +220,8 @@ theorem hdrS_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
   -- the words written
   have wLen : WordAt st'.data.dmem (r.tA + BitVec.ofNat 64 16) 8 (r.L + 1) := by
     have := Pool.Fixups.wordAt_of_write hm h0 (r := 0) (off := T.off + 24) (n := 8)
-      (by rw [← hTr, r.T.hoff]
-          have := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.T.ht; omega)
+      (by rw [← hTr, r.Tok.hoff]
+          have := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.Tok.ht; omega)
       (v := .bin .add .W64 (.var 49) (.lit 1))
       (fun i hi ↦ by
         rw [hmem]; simp only [hdrSMem, findWrite, true_and]

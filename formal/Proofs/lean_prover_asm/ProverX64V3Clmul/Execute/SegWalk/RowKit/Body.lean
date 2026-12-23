@@ -138,7 +138,7 @@ theorem body_seg (P : r.Pre) (hTr : r.T = T)
     Pool.Fixups.wordAt_of_write hm h4 (r := 4) (off := 9) (n := 1) (by decide) (v := .lit T.t)
       (fun i hi ↦ by rw [hmem]; interval_cases i; rfl)
       (by subst hTr; rfl)
-      (by have := r.T.ht; show r.T.t < 256 ^ 1; omega) (by decide)
+      (by have := r.Tok.ht; show r.T.t < 256 ^ 1; omega) (by decide)
   have wLen : WordAt d'.dmem (r.c.sa + BitVec.ofNat 64 40) 8 ((r.D i).seg.fixups.size + 1) :=
     Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 40) (n := 8) (by decide)
       (v := .bin .add .W64 (.var 42) (.lit 1))
@@ -149,7 +149,7 @@ theorem body_seg (P : r.Pre) (hTr : r.T = T)
   -- The fixup.
   have hf : FixupAt d'.dmem (g 26) (r.sD.fixupOf r.t (r.P0[i]'hi)) := by
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at wRow
-    exact ⟨by rw [SegMem.fixupOf, r.rowsD]; exact wRow, wCell, wField, wTbl, r.T.ht⟩
+    exact ⟨by rw [SegMem.fixupOf, r.rowsD]; exact wRow, wCell, wField, wTbl, r.Tok.ht⟩
   -- Memory changed only in the length and the slot.
   have hcls : ∀ a, InLim E limBody a →
       InRange (r.c.sa + 40#64) 8 a ∨ InRange (g 26) 12 a := fun a ha ↦ by

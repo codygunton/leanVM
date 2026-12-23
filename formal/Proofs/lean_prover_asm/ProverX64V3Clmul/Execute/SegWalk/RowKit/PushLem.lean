@@ -81,7 +81,7 @@ omit [Host] in
 /-- Region 0's offset `T.off + 8 + j` is table `t`'s byte `j`. -/
 theorem tA_eq {T : DT} (hTr : r.T = T) (j : Nat) :
     r.c.R - 8#64 + BitVec.ofNat 64 (T.off + 8 + j) = r.tA + BitVec.ofNat 64 j := by
-  rw [← hTr, r.T.hoff, BitVec.ofNat_add, BitVec.ofNat_add]
+  rw [← hTr, r.Tok.hoff, BitVec.ofNat_add, BitVec.ofNat_add]
   show r.c.R - (8 : BitVec 64) + (BitVec.ofNat 64 (rowsOff r.t) + (8 : BitVec 64) +
     BitVec.ofNat 64 j) = r.c.R + BitVec.ofNat 64 (rowsOff r.t) + BitVec.ofNat 64 j
   ring
@@ -100,7 +100,7 @@ theorem tA_nums (P : r.Pre) :
     NoWrap r.tA 32 ∧ r.tA.toNat = r.c.R.toNat + rowsOff r.t ∧ 1152 ≤ rowsOff r.t ∧
       rowsOff r.t ≤ 1424 ∧ 8 ≤ r.c.R.toNat ∧ r.c.R.toNat + 2800 ≤ 2 ^ 64 := by
   have hk : 1152 ≤ rowsOff r.t ∧ rowsOff r.t ≤ 1424 :=
-    (show ∀ u < 6, 1152 ≤ rowsOff u ∧ rowsOff u ≤ 1424 by decide) _ r.T.ht
+    (show ∀ u < 6, 1152 ≤ rowsOff u ∧ rowsOff u ≤ 1424 by decide) _ r.Tok.ht
   obtain ⟨h8, -, htop⟩ := RC.frame_nums P
   have e : r.tA.toNat = r.c.R.toNat + rowsOff r.t :=
     ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)

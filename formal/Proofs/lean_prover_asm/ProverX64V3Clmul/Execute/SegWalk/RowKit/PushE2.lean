@@ -149,7 +149,7 @@ theorem mret_pushed (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have hTa' : RowTableAt st'.data.dmem r.tA r.xT :=
     rowTableAt_agree (t := r.t) hTa fun p _ ↦ hsame p
   obtain ⟨RA, -⟩ := hb.rows P
-  have hcnt : r.xT.count = r.nR := (RA.counts r.t r.T.ht).trans (by rw [r.sZ_rows])
+  have hcnt : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
   obtain ⟨w0, -, w16, hle⟩ := hTa.outer
   change r.L ≤ _ at hle
   have hlen := tA_load (k := k) hTr hrs hg (d := st.data) (o := T.off + 24) (j := 16) (by omega) w16
@@ -222,7 +222,7 @@ theorem mret_grow (P : r.Pre) (hTr : r.T = T) (W : DW T)
       ← tA_eq hTr 0, Nat.add_zero]
     rw [show ((T.off : Int) + 8) = ((T.off + 8 : Nat) : Int) by omega, BitVec.ofInt_natCast]
   obtain ⟨hnwA, eA, hoff1, hoff2, h8, htop⟩ := tA_nums P
-  have hoffT : T.off = rowsOff r.t := by rw [← hTr]; exact r.T.hoff
+  have hoffT : T.off = rowsOff r.t := by rw [← hTr]; exact r.Tok.hoff
   have hRP := H1.rtPre P hb hr1
   -- `grow_one`'s precondition
   have hPc : GrowOnePreFor 24 r.c.rt r.c.S σc r.xT.outer st1.data := by
@@ -308,7 +308,7 @@ theorem mret_grow (P : r.Pre) (hTr : r.T = T) (W : DW T)
     · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_lit_ofNat]
       exact hkeep hrt _ (by omega) (by omega)
     · obtain ⟨RA, -⟩ := hb.rows P
-      have hcnt : r.xT.count = r.nR := (RA.counts r.t r.T.ht).trans (by rw [r.sZ_rows])
+      have hcnt : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
       rw [← hcnt]
       refine wc.of_agree fun i hi ↦ ?_
       rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, add_lit_ofNat]

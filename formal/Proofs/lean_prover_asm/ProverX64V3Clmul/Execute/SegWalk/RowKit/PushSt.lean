@@ -171,7 +171,7 @@ theorem sR_sZ : r.sR = { r.sZ with
 
 omit [Host] in
 /-- A block of table `t` at the entry is a row block. -/
-theorem mem_ob {y : Region} (hy : y ∈ r.ob) : y ∈ rowBlocks r.c.rs := mem_rowBlocks r.T.ht hy
+theorem mem_ob {y : Region} (hy : y ∈ r.ob) : y ∈ rowBlocks r.c.rs := mem_rowBlocks r.Tok.ht hy
 
 omit [Host] in
 /-- The rows' blocks at the entry are pairwise apart and non-empty. -/
@@ -199,12 +199,12 @@ theorem rb_pos {y : Region} (hy : y ∈ rowBlocks r.c.rs) : 0 < y.2 := by
 
 /-- **The other tables' and table `t`'s blocks, apart.** -/
 theorem oth_disj (P : r.Pre) : Disjoint (r.oth ++ r.ob) :=
-  ⟨fun y hy ↦ P.rows.disj.1 y ((rowBlocks_perm r.c.rs r.T.ht).mem_iff.2 hy),
-    ((rowBlocks_perm r.c.rs r.T.ht).pairwise P.rows.disj.2 fun h ↦ Hints.apart_symm h)⟩
+  ⟨fun y hy ↦ P.rows.disj.1 y ((rowBlocks_perm r.c.rs r.Tok.ht).mem_iff.2 hy),
+    ((rowBlocks_perm r.c.rs r.Tok.ht).pairwise P.rows.disj.2 fun h ↦ Hints.apart_symm h)⟩
 
 omit [Host] in
 theorem oth_rows {y : Region} (hy : y ∈ r.oth) : y ∈ rowBlocks r.c.rs :=
-  (rowBlocks_perm r.c.rs r.T.ht).mem_iff.2 (List.mem_append_left _ hy)
+  (rowBlocks_perm r.c.rs r.Tok.ht).mem_iff.2 (List.mem_append_left _ hy)
 
 /-- A block of another table is none of table `t`'s. -/
 theorem oth_not_ob (P : r.Pre) {y : Region} (hy : y ∈ r.oth) : y ∉ r.ob := fun hy' ↦ by
@@ -258,7 +258,7 @@ theorem rb_not_frame (P : r.Pre) {y : Region} (hy : y ∈ rowBlocks r.c.rs) {p :
 /-- Table `t`'s frame bytes are frame bytes. -/
 theorem tA_frame (P : r.Pre) {p : BitVec 64} (hp : InRange r.tA 32 p) :
     InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p := by
-  have hk : rowsOff r.t ≤ 1424 := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.T.ht
+  have hk : rowsOff r.t ≤ 1424 := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.Tok.ht
   have h := FrameAddress.frame_sub P.hf (j := rowsOff r.t + 8) (n := 32) (by omega)
     (by unfold frameRegBytes; omega) (by decide)
   rw [Nat.add_sub_cancel] at h

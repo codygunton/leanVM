@@ -51,7 +51,7 @@ theorem drained_outer (P : r.Pre) (hTr : r.T = T)
   obtain ⟨hg, -, ⟨σc, hc0, tbc, hS, -⟩, -⟩ := hA.p
   have hrs : (drainedCut T).rs = rs0 ++ [] := rfl
   obtain ⟨RA, -⟩ := RC.Seg.rows P hS r.rowsD
-  obtain ⟨-, w8, w16, hle⟩ := (RA.tables r.t r.T.ht).outer
+  obtain ⟨-, w8, w16, hle⟩ := (RA.tables r.t r.Tok.ht).outer
   refine ⟨?_, tA_load hTr hrs hg (j := 16) (by omega) w16, hle⟩
   rw [tA_load hTr hrs hg (j := 8) (by omega) w8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
@@ -81,8 +81,8 @@ theorem drained_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have hb : r.BaseOk b := ⟨hS1, hr', hm.df.trans hdf⟩
   have H := Push.init P hb
   obtain ⟨RA, -⟩ := hb.rows P
-  have hTa : RowTableAt st'.data.dmem r.tA r.xT := RA.tables r.t r.T.ht
-  have hcnt : r.xT.count = r.nR := (RA.counts r.t r.T.ht).trans (by rw [r.sZ_rows])
+  have hTa : RowTableAt st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
+  have hcnt : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
   have pre := preRow_of hTa hcnt hmod
   obtain ⟨hptr, hlen, hle⟩ := drained_outer P hTr hA
   have hL : r.L = r.nR / chunkRows + 1 := pre.nChunks
@@ -159,12 +159,12 @@ theorem drained_mret (P : r.Pre) (hTr : r.T = T) (W : DW T)
       hm.df.trans hdf⟩
   have H0 : r.Push b σ1 r.ob st1.data := (Push.init P hb).congr rfl
   obtain ⟨RA, -⟩ := hb.rows P
-  have hTa : RowTableAt st1.data.dmem r.tA r.xT := RA.tables r.t r.T.ht
+  have hTa : RowTableAt st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
   have hrdi1 : (reg st1.data .rdi).toNat = r.cb := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdi, ← hTr]
     show (BitVec.ofNat 64 _).toNat = _
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (rowBytes_bounds r.T.t).2; unfold chunkRows; omega)]
+    rw [BitVec.toNat_ofNat, r.Tok.hrb, Nat.mod_eq_of_lt (by have := (rowBytes_bounds r.T.t).2; omega)]
   have hspec := specOrStop_of (hM σ1)
   refine callRt P (by rw [hrs]; rfl) hA hm hpc rfl hcall hspec
     ⟨H0.rtPre P hb hr1, hm.df.trans hdf⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)

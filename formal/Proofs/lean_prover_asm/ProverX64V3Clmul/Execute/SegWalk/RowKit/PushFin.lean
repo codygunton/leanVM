@@ -61,12 +61,12 @@ namespace DC
 
 omit [Host] in
 theorem mem_rb {y : Region} : y ∈ rowBlocks r.c.rs ↔ y ∈ r.oth ∨ y ∈ r.ob :=
-  (rowBlocks_perm r.c.rs r.T.ht).mem_iff.trans List.mem_append
+  (rowBlocks_perm r.c.rs r.Tok.ht).mem_iff.trans List.mem_append
 
 omit [Host] in
 theorem mem_rb' {x : RowTable} {y : Region} :
     y ∈ rowBlocks (Function.update r.c.rs r.t x) ↔ y ∈ r.oth ∨ y ∈ x.blocks r.t := by
-  have := rowBlocks_perm (Function.update r.c.rs r.t x) r.T.ht
+  have := rowBlocks_perm (Function.update r.c.rs r.t x) r.Tok.ht
   rw [othersOf_update, Function.update_self] at this
   exact this.mem_iff.trans List.mem_append
 
@@ -75,7 +75,7 @@ theorem frame_u (P : r.Pre) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec
     (hp : InRange (r.c.R + BitVec.ofNat 64 (rowsOff u)) 32 p) :
     InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ r.PW p := by
   have hle := rowsOff_le u hu
-  have hlt := rowsOff_le r.t r.T.ht
+  have hlt := rowsOff_le r.t r.Tok.ht
   have hc8 : rowsOff u + 8 ≥ 8 := by omega
   have hu' := FrameAddress.frame_sub P.hf (j := rowsOff u + 8) (n := 32) hc8
     (by unfold frameRegBytes; omega) (by decide)
@@ -96,7 +96,7 @@ theorem frame_u (P : r.Pre) {u : Nat} (hu : u < 6) (hne : u ≠ r.t) {p : BitVec
     omega
   · have := (ProverX64V3Clmul.Runtime.inRange_iff ht'.1).1 hs
     rw [ht'.2.1] at this
-    have := rowsOff_sep u hu r.t r.T.ht hne
+    have := rowsOff_sep u hu r.t r.Tok.ht hne
     omega
 
 namespace Push
@@ -176,7 +176,7 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
       simp [ProverAsm.Model.Segments.setAt, hut]
   · -- apart
     have hp' : (rowBlocks (Function.update r.c.rs r.t x)).Perm (r.oth ++ x.blocks r.t) := by
-      have := rowBlocks_perm (Function.update r.c.rs r.t x) r.T.ht
+      have := rowBlocks_perm (Function.update r.c.rs r.t x) r.Tok.ht
       rwa [othersOf_update, Function.update_self] at this
     exact ⟨fun y hy ↦ H.disj.1 y (hp'.mem_iff.1 hy),
       hp'.symm.pairwise H.disj.2 fun h ↦ Hints.apart_symm h⟩

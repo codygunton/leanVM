@@ -130,7 +130,7 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
   have h51 : g' 51 = BitVec.ofNat 64 (r.nR % chunkRows) := (gOf_of rfl).trans l16
   have h35 : g' 35 =
       y.chunks[(r.nR / chunkRows)].1.ptr + BitVec.ofNat 64 (rowBytes r.t * (r.nR % chunkRows)) := by
-    rw [hg', gOf_of (σ := σRow r.T) (j := 35) rfl, eval_mkAdd64, l8, r.T.rowOff_eval _ _ _ l16 hmod]
+    rw [hg', gOf_of (σ := σRow r.T) (j := 35) rfl, eval_mkAdd64, l8, r.Tok.rowOff_eval _ _ _ l16 hmod]
   have h29' : g' 29 = g 29 := Arith.Reads.RC.gOf_keep rfl
   -- the blocks: the chunks' `Vec`'s and the last chunk's, apart
   have hnbO := H'.blk hOm
@@ -144,7 +144,8 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
     rw [h35, h29', h29]
     refine apart_sub hnbC.2.1 (by rw [hcap]; exact slot_le _ hmod) (rowBytes_bounds _).1
       (Hints.apart_symm (apart_sub hnbO.2.1 (by omega) (by decide) hOC))
-  have hreg2 := RC.regions_gh (k := k) (B := rowCut r.T) (more := [(29, 24), (35, rowBytes r.t)]) rfl hg2
+  have hrb : r.T.rb = rowBytes r.t := r.Tok.hrb
+  have hreg2 := RC.regions_gh (k := k) (B := rowCut r.T) (more := [(29, 24), (35, r.T.rb)]) rfl hg2
     (d := st'.data)
   have hb3n : ((rowCut r.T).envAt k g' st'.data).base 3 = g 29 :=
     (Env.base_eq (by rw [hreg2]; rfl)).trans h29'
@@ -152,10 +153,10 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
   have hal2 := hA.m.aliases (mkAdd64 (.var 53) (mkBin .mul .W64 (.var 52) (.lit 8))) 3 24 rfl
   rw [← hE, hb3] at hal1 hal2
   refine RC.next hA hm hpc hok (by simpa using hcov) W.hb_hdr (by rfl)
-    (fresh2_nb (more := [(29, 24)]) P hb H' (B := rowCut r.T) (j := 35) (len := rowBytes r.t)
-      (rowBytes_bounds _).1 rfl ro2_mkCut (mem_born (by simp)) hg2
-      (fun q hq ↦ by rw [List.mem_singleton.1 hq]; exact hap) hCm
-      (o := rowBytes r.t * (r.nR % chunkRows)) (by dsimp only; rw [hcap]; exact slot_le _ hmod)
+    (fresh2_nb (more := [(29, 24)]) P hb H' (B := rowCut r.T) (j := 35) (len := r.T.rb)
+      (by rw [hrb]; exact (rowBytes_bounds _).1) rfl ro2_mkCut (mem_born (by simp)) hg2
+      (fun q hq ↦ by rw [List.mem_singleton.1 hq, hrb]; exact hap) hCm
+      (o := rowBytes r.t * (r.nR % chunkRows)) (by dsimp only; rw [hcap, hrb]; exact slot_le _ hmod)
       h35) ?_ rfl
     ⟨b, σc, y, ⟨hb, H', pre.congr hsame⟩, h29'.trans h29, h51, by rw [lastHdr_eq hk]; exact h35⟩
   intro q hq
@@ -175,7 +176,7 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
         y.chunks[(r.nR / chunkRows)].1.ptr := by
       rw [Arith.Reads.load_of (off := 8) (hb3n.trans h29) (by
         rw [← e8]; exact w8.of_agree fun _ _ ↦ hsame _), ofNat_toNat64]
-    rw [eval_mkAdd64, l8', r.T.rowOff_eval ((rowCut r.T).envAt k g' st'.data) (.var 51) _ h51 hmod, hb4,
+    rw [eval_mkAdd64, l8', r.Tok.rowOff_eval ((rowCut r.T).envAt k g' st'.data) (.var 51) _ h51 hmod, hb4,
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h35]
 
 /-- **The row's push**: to the back edge. -/
@@ -187,11 +188,12 @@ theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
   subst hTr
   obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre⟩, h29, h51, h35⟩ := hA.p
   set E := (rowCut r.T).envAt k g st.data with hE
-  have hrs : (rowCut r.T).rs = rs0 ++ [(29, 24), (35, rowBytes r.t)] := rfl
+  have hrb : r.T.rb = rowBytes r.t := r.Tok.hrb
+  have hrs : (rowCut r.T).rs = rs0 ++ [(29, 24), (35, r.T.rb)] := rfl
   have hreg := RC.regions_gh (k := k) hrs hg (d := st.data)
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have h3 : E.regions[3]? = some (g 29, 24) := by rw [hreg]; rfl
-  have h4 : E.regions[4]? = some (g 35, rowBytes r.t) := by rw [hreg]; rfl
+  have h4 : E.regions[4]? = some (g 35, rowBytes r.t) := by rw [hreg, ← hrb]; rfl
   have hchk := W.ok
   simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
@@ -224,6 +226,7 @@ theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
     · rw [Env.base_eq h3, h29, add_lit_ofNat] at hin
       exact .inr (.inl hin)
     · rw [Env.base_eq h4, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h35] at hin
+      simp only [Nat.sub_zero, hrb] at hin
       exact .inr (.inr hin)
   have hX : ∀ a, InLim E (limRow r.T) a → r.PW a ∨ InRegions (y.blocks r.t) a := by
     intro a ha
@@ -239,7 +242,7 @@ theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
       tA_load (k := k) rfl hrs hg (o := r.T.off + 32) (j := 24) (by omega)
         (by rw [← e24]; exact pre.count)
     have := Pool.Fixups.wordAt_of_write hm h0 (r := 0) (off := r.T.off + 32) (n := 8)
-      (by rw [r.T.hoff]; have := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.T.ht; omega)
+      (by rw [r.Tok.hoff]; have := (show ∀ u < 6, rowsOff u ≤ 1424 by decide) _ r.Tok.ht; omega)
       (v := .bin .add .W64 (.load 0 (r.T.off + 32) 8) (.lit 1)) (fun i hi ↦ (W.mRow i hi).1)
       (by show BinOp.apply .add .W64 ((Sym.load 0 (r.T.off + 32) 8).eval E) _ = _
           rw [hl]; exact add1_64 _)

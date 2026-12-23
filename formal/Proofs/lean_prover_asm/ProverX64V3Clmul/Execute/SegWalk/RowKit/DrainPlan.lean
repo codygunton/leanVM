@@ -38,6 +38,7 @@ open ProverAsm.Model.Hints (GPow)
 drain's start, its rows' counts the piece's entry's. -/
 structure DC extends RC where
   T : DT
+  Tok : T.Ok
   sD : SegMem GPow
   rowsD : sD.seg.rows = s.seg.rows
 
