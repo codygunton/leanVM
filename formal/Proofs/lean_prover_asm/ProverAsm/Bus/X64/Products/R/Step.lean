@@ -266,7 +266,7 @@ theorem fresh_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   · rcases hy i hi with (h | h | h) | h
     · exact .inl (.inl h)
     · exact .inr (Option.isNone_iff_eq_none.mp h)
-    · exact .inl (.inr (.inr (.inr (line_blocks h))))
+    · exact .inl (Out.line (line_blocks h))
     · exact .inl (.inr (.inr (.inl h)))
 
 /-! ## `rt → hd` -/
@@ -680,12 +680,13 @@ theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         exact task_not_heapy hpre (.inr (.inr (.inl hx)))
     · have hs := pre_stack hpre
       have hS0 := hs.1
-      rcases hout with h | h | h | h
+      rcases hout with h | h | h | h | h
       · exact regions_not_own hpre (hRps i hi) h
       · rw [below_iff hs (by omega)] at h
         exact regions_not_stack hpre (hRps i hi) ((scratchRet_iff hs).mpr ⟨h.1, by omega⟩)
       · exact hF i hi h
       · exact line_not_regions hpre h ps_mem (inRange_add_self hi)
+      · exact ParkerW.not_regions hpre h ps_mem (inRange_add_self hi)
   · -- the alias: `ps` the region's base
     intro q hq
     simp only [cp, cut3, cut2, psA, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hq
