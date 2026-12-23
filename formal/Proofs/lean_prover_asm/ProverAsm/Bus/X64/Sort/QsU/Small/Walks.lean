@@ -143,6 +143,92 @@ theorem covN20N6 : n20.dirty.all (covered (σOf n6 wN20.S1) [] n20 n6) = true :=
 theorem okN20Cr : edgeOk2 (σOf cr wN20.S0) n20 cr 2 wN20.S0 (limOf n20) = true := by decide +kernel
 theorem covN20Cr : n20.dirty.all (covered (σOf cr wN20.S0) [] n20 cr) = true := by decide +kernel
 
+/-! ## The regions' ghosts and writes
+
+Each edge's ghosts (`gEq`): those it keeps (the small sort's `sw`, the region's base and the like) and those it
+computes. A leaf that writes no region's byte writes the frame alone (`ww…`); the insertion's stores (`wr…`). -/
+
+/-- The edge's ghosts `js`, as given. -/
+def gEq (σ : List (Nat × Sym)) (js : List (Nat × Sym)) : Bool := js.all fun (j, s) => sv σ j == s
+
+/-- The small sort's words and the region's base, kept. -/
+def kS : List (Nat × Sym) := [20, 21, 40, 41, 42, 24].map fun j => (j, .var j)
+
+/-- `kS` and the region's length. -/
+def kR : List (Nat × Sym) := kS ++ [(25, .var 25)]
+
+/-- `kS` and the insertion's end, element and its offset. -/
+def kI : List (Nat × Sym) := kS ++ [43, 44, 45].map fun j => (j, .var j)
+
+/-- `-8`, `-16`. -/
+def m8 : Nat := 2 ^ 64 - 8
+def m16 : Nat := 2 ^ 64 - 16
+
+/-- `8 c` as the code computes it from the presorted count. -/
+def c8 : Sym := .bin .shl .W32 (.var 39) (.lit 3)
+
+/-- The next element: `&region[i + 1]`, `8 (i + 1)`, `&region[i]`. -/
+def nxI : List (Nat × Sym) :=
+  [(44, .bin .add .W64 (.lit 8) (.var 44)), (45, .bin .add .W64 (.lit 8) (.var 45)),
+    (46, .bin .add .W64 (.bin .add .W64 (.lit 8) (.var 44)) (.lit m8))]
+
+/-- `p - 1`'s offset `8 (p - 1)`. -/
+def p8 : Sym := .bin .add .W64 (.lit m8) (.var 47)
+
+/-- A word's bytes all `v`'s. -/
+def wordW (S : SState) (r o : Nat) (v : Sym) : Bool := (List.range 8).all fun t => findWrite r (o + t) S.mem == some (v, t)
+
+theorem gSmN6 : gEq (σOf n6 wSm.S1) [(20, .var 20), (21, .var 21), (40, .bin .shr .W64 (.var 21) (.lit 1)),
+    (41, .bin .add .W64 (.var 20) (.bin .mul .W64 (.bin .shr .W64 (.var 21) (.lit 1)) (.lit 8))), (24, .var 20),
+    (25, .ite (.cmp .ult .W64 (.var 21) (.lit 18)) (.var 21) (.bin .shr .W64 (.var 21) (.lit 1))),
+    (42, .bin .sub .W64 (.var 21) (.bin .shr .W64 (.var 21) (.lit 1)))] = true := by decide +kernel
+theorem gN6N9 : gEq (σOf n9 wN6.S0) (kR ++ [(39, .lit 1)]) = true := by decide +kernel
+theorem gN6S9 : gEq (σOf s9 wN6.S1) kR = true := by decide +kernel
+theorem gN6S13 : gEq (σOf s13 wN6.S1) kR = true := by decide +kernel
+theorem gS13C : gEq (σOf (c13 0) wS13.S0) kR = true := by decide +kernel
+theorem gC13ab : gEq (σOf (c13 1) wC13a.S0) kR = true := by decide +kernel
+theorem gC13bc : gEq (σOf (c13 2) wC13b.S0) kR = true := by decide +kernel
+theorem gC13N9 : gEq (σOf n9 wC13c.S0) (kR ++ [(39, .lit 13)]) = true := by decide +kernel
+theorem gS9C : gEq (σOf (c9 0) wS9.S0) kR = true := by decide +kernel
+theorem gC9ab : gEq (σOf (c9 1) wC9a.S0) kR = true := by decide +kernel
+theorem gC9bc : gEq (σOf (c9 2) wC9b.S0) kR = true := by decide +kernel
+theorem gC9N9 : gEq (σOf n9 wC9c.S0) (kR ++ [(39, .lit 9)]) = true := by decide +kernel
+theorem gN9N20 : gEq (σOf n20 wN9.S0) kS = true := by decide +kernel
+theorem gN9Ia : gEq (σOf ia wN9.S1) (kS ++ [(43, .bin .add .W64 (.var 24) (.bin .mul .W64 (.var 25) (.lit 8))),
+    (44, .bin .add .W64 (.var 24) c8), (45, c8), (46, .bin .add .W64 (.bin .add .W64 (.var 24) c8) (.lit m8))]) =
+    true := by decide +kernel
+theorem gIaN20 : gEq (σOf n20 wIa.S0) kS = true := by decide +kernel
+theorem gIaIa : gEq (σOf ia wIa.S0) (kS ++ [(43, .var 43)] ++ nxI) = true := by decide +kernel
+theorem gIaIb : gEq (σOf ib wIa.S1) (kI ++ [(47, .var 45), (48, .load 2 8 8), (49, .load 2 0 8),
+    (50, .bin .add .W64 (.var 24) (.var 45))]) = true := by decide +kernel
+theorem gIbIe : gEq (σOf ie wIb.S0) (kI ++ [(48, .var 48), (52, .var 24)]) = true := by decide +kernel
+theorem gIbIc : gEq (σOf ic wIb.S1) (kI ++ [(47, .var 47), (48, .var 48),
+    (51, .bin .add .W64 (.bin .add .W64 (.var 24) (.var 47)) (.lit m16))]) = true := by decide +kernel
+theorem gIcIb : gEq (σOf ib wIc.S0) (kI ++ [(47, p8), (48, .var 48), (49, .load 2 0 8),
+    (50, .bin .add .W64 (.var 24) p8)]) = true := by decide +kernel
+theorem gIcIe : gEq (σOf ie wIc.S1) (kI ++ [(48, .var 48), (52, .bin .add .W64 (.var 24) p8)]) = true := by
+  decide +kernel
+theorem gIeN20 : gEq (σOf n20 wIe.S0) kS = true := by decide +kernel
+theorem gIeIa : gEq (σOf ia wIe.S0) (kS ++ [(43, .var 43)] ++ nxI) = true := by decide +kernel
+theorem gN20N6 : gEq (σOf n6 wN20.S1) [(20, .var 20), (21, .var 21), (40, .var 40), (41, .var 41), (42, .var 42),
+    (24, .var 41), (25, .var 42)] = true := by decide +kernel
+theorem gN20T653 : gEq (σOf t653 wN20.S1) [(20, .var 20), (21, .var 21), (40, .var 40), (41, .var 41)] = true := by
+  decide +kernel
+
+theorem wwS13 : writesWithin wS13.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwC13a : writesWithin wC13a.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwC13b : writesWithin wC13b.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwS9 : writesWithin wS9.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwC9a : writesWithin wC9a.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwC9b : writesWithin wC9b.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwIa0 : writesWithin wIa.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwIa1 : writesWithin wIa.S1 [(0, 0, F)] = true := by decide +kernel
+theorem wwIc0 : writesWithin wIc.S0 [(0, 0, F)] = true := by decide +kernel
+theorem wwIc1 : writesWithin wIc.S1 [(0, 0, F)] = true := by decide +kernel
+theorem wrIb0 : wordW wIb.S0 2 0 (.var 49) = true := by decide +kernel
+theorem wrIb1 : wordW wIb.S1 2 0 (.var 49) = true := by decide +kernel
+theorem wrIe : wordW wIe.S0 2 0 (.var 48) = true := by decide +kernel
+
 /-! ## The merge's edges -/
 
 theorem okN20T653 : edgeOk2 (σOf t653 wN20.S1) n20 t653 2 wN20.S1 (limOf n20) = true := by decide +kernel
