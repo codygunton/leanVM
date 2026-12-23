@@ -92,7 +92,7 @@ About 1,300 own instructions each, the shared paths with the first group that re
 | `Mem::grow` | `Execute.Grow.grow_spec` (b-execonce), from `CallocSpec` and `GrowOneSpecFor` |
 | `heap_base::<Mem>` | `Execute.HeapBase.heap_full_spec` (`HeapFullSpec`, every result), from `Hints.LogMissSpec` |
 | `Stream::pop` | `Execute.Pop.pop_spec` (b-execonce, success path) |
-| `GenericShunt::next` (`{closure#22}`) | `Execute.WalkNext.next_spec` (b-execonce) |
+| `GenericShunt::next` (`{closure#22}`) | `Callee.ShuntNextSpec`: `ShuntNext.shuntNext_spec` (`Callee/ShuntNext/Spec.lean`), from `ExecErrorNewSpec`; its error path too |
 | `Mem::spread`, `Mem::link` | none: SegCallees (package B-D), `LinksRehashSpec` (b-hbrh 20355e2583) |
 | `Mem::conflict` | none needed: it always builds an `ExecError`; each call site is a conflict, proved unreachable on a valid input or taken as the error exit |
 | `GPow::extend`, `GPow::log_miss`, `Index::insert`, `bounded_dlog` | `Hints.ExtendSpec`, `LogMissSpec`, `InsertSpec`, `DlogSpec` (b-hints; CpuHints2) |
