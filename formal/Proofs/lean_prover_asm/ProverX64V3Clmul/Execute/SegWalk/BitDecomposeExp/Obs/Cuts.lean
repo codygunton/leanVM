@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the cuts
@@ -37,10 +38,10 @@ The kit's convention (`PutKit`): region 0 the frame from `R - 8` (ghost 17), reg
 (ghost 20); `33` the cell `t`, `34` the not-own flag, `36`, `37` the cell's offset in its page and
 the page's index, `38`, `39` the events' length and pointer, `40` to `43` the own ranges, `44`
 `used`, `45`, `46` the page table and its length; `21`, `22`, `23` the page's slot, the cell, the
-new event (region 2). The word's lanes `24`, `25`, `26`. The handler's own (from `50`): the hint
-`q` (`50`, region 2's base where the hint is a region), its value (`51`), `nbits` (`52`), the bits'
-tag and offset (`53`, `54`), `fp` (`55`), the program (`56`) and the pc (`57`), the next
-segment's first frame (`58`, `59`); the page's pointer on the first range's path (`48`).
+new event (region 2). The word's lanes `24`, `25`, `26`. The handler's own (`ObsKit`): the hint
+`q` (`50`, region 2's base where the hint is a region), `fp` (`55`), the program (`56`) and the pc
+(`57`), the next segment's first frame (`58`, `59`), the hint's value (`60`), `nbits` (`61`), the
+bits' tag and offset (`62`, `63`); the page's pointer on the first range's path (`48`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs
@@ -52,24 +53,15 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- The frame (ghost 17) and the segment (ghost 20): `PutKit.rs`. -/
 def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
 
-/-- With the hint (ghost 50) as region 2. -/
-def rsH : List (Nat × Nat) := rs ++ [(50, 24)]
+/-- With the hint's 24 bytes (ghost 50) as region 2. -/
+def rsH : List (Nat × Nat) := ObsKit.rsH 24
 
-/-- The loop's locals: the segment (`0(%rsp)`), the hint (`32`), `fp` (`64`), the program (`128`,
-`88`) and the pc (`136`, `12`). -/
-def frameWords : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 40, 8, .var 50⟩, ⟨0, 72, 8, .var 55⟩, ⟨0, 136, 8, .var 56⟩,
-    ⟨0, 144, 4, .var 57⟩, ⟨0, 96, 8, .var 56⟩, ⟨0, 20, 4, .var 57⟩]
+/-- The loop's locals (`ObsKit.frameWords`). -/
+abbrev frameWords : List Write := ObsKit.frameWords
 
-/-- The hint's fields: the value (`4`), `nbits` (`8`), the bits' tag (`12`) and offset (`16`). -/
-def hintWords : List Write :=
-  [⟨2, 4, 4, .var 51⟩, ⟨2, 8, 4, .var 52⟩, ⟨2, 12, 4, .var 53⟩, ⟨2, 16, 4, .var 54⟩]
-
-/-- The segment's words the observe reads: the own ranges, the page table, the next segment's
-first frame. -/
-def segWords : List Write :=
-  [⟨1, 224, 4, .var 40⟩, ⟨1, 228, 4, .var 41⟩, ⟨1, 232, 4, .var 42⟩, ⟨1, 236, 4, .var 43⟩,
-    ⟨1, 72, 8, .var 45⟩, ⟨1, 80, 8, .var 46⟩, ⟨1, 240, 4, .var 58⟩, ⟨1, 244, 4, .var 59⟩]
+/-- The hint's fields: the value (`4`, ghost 60), `nbits` (`8`, 61), the bits' tag (`12`, 62) and
+offset (`16`, 63). -/
+def hintWords : List Write := ObsKit.hintWords [(4, 4, 0), (8, 4, 0), (12, 4, 0), (16, 4, 0)]
 
 /-- Where the handler writes: a callee's return slot, `24(%rsp)` to `56`, the error at `192`, the
 fault at `528`, `bounded_dlog`'s result at `848`, the bits' base at `1136`, the segment. -/
@@ -92,7 +84,7 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   ret := ret
 
 /-- The words of the observe's cuts: the frame's, the segment's. -/
-def words : List Write := frameWords ++ segWords
+def words : List Write := frameWords ++ ObsKit.segWords
 
 /-- `.LBB520_173`, the handler's entry: RDI the hint, R10 the segment. -/
 def entry : Cut2 :=
@@ -213,7 +205,7 @@ def nWords : List Write := [⟨0, 56, 8, .var 28⟩, ⟨0, 32, 8, .var 29⟩]
 /-- Directive 3535, back from `heap_base`: its result's tag (ghost 30) and value (ghost 31) at
 `192(%rsp)`; RBX `nbits`. -/
 def afterHB : Cut2 :=
-  mkCut 3535 rsH [(.rsp, .ptr 0 8), (.rbx, .var 52)]
+  mkCut 3535 rsH [(.rsp, .ptr 0 8), (.rbx, .var 61)]
     (frameWords ++ nWords ++ hintWords ++ [⟨0, 200, 4, .var 30⟩, ⟨0, 204, 4, .var 31⟩])
     [(.var 50, 2, 0)] (ro := [2])
 
