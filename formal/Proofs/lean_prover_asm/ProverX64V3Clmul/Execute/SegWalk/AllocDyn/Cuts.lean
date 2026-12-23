@@ -196,9 +196,9 @@ def afterErr2 : Cut2 := mkCut 3290 rs [(.rsp, .ptr 0 8)] frameWords
 /-- `.LBB520_606`, `g_log_below`'s copy (`GLog.allocDyn`): RBX the key. -/
 def glog : Cut2 := mkCut 3305 rs ([(.rsp, .ptr 0 8)] ++ wordR) wordsF
 
-/-- `.LBB520_792`, the copy's miss: RBX the key; `ExecError::new` of `NotAGPower` returns at
-4237. -/
-def miss : Cut2 := mkCut 4225 rs [(.rsp, .ptr 0 8), (.rbx, .var 24)] frameWords (ret := 4237)
+/-- `.LBB520_792`, the copy's miss (the key in RBX, which the fault takes, not stated: the cut is
+entered from `g_log_below`'s contract); `ExecError::new` of `NotAGPower` returns at 4237. -/
+def miss : Cut2 := mkCut 4225 rs [(.rsp, .ptr 0 8)] frameWords (ret := 4237)
 
 /-- After `ExecError::new` of `NotAGPower`, its result at `848(%rsp)` (`afterErr1`'s convention). -/
 def afterErr3 : Cut2 := mkCut 4237 rs [(.rsp, .ptr 0 8)] frameWords

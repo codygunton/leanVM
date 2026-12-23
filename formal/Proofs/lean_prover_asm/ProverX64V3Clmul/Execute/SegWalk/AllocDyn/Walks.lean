@@ -162,18 +162,23 @@ theorem ok_obsGlog : edgeOk2 [] obs glog 2 wObs.S0 [] = true := by decide +kerne
 
 theorem ok_obsErr : callOk2 [] [] (resErr 192) obs afterErr2 2 wObs.S1 limFault (climErr 192)
       [] = true ∧ writesWithin wObs.S1 limFault = true ∧
+    (obs.dirty ++ limFault ++ climErr 192).all
+      (covered [] (exOf [] (resErr 192)) obs afterErr2) = true ∧
     wObs.S1.reg .rsp = some (.ptr 0 0) ∧ wObs.S1.reg .rdi = some (.ptr 0 200) ∧
     wObs.S1.reg .rcx = some (.ptr 0 1544) := by decide +kernel
 
-theorem ok_err2Exit : edgeOk2 [] afterErr2 exitDyn 2 wAfterErr2.S0 limCopy = true := by
-  decide +kernel
+theorem ok_err2Exit : edgeOk2 [] afterErr2 exitDyn 2 wAfterErr2.S0 limCopy = true ∧
+    (afterErr2.dirty ++ limCopy).all (covered [] [] afterErr2 exitDyn) = true := by decide +kernel
 
 theorem ok_missErr : callOk2 [] [] (resErr 848) miss afterErr3 2 wMiss.S0 limFault (climErr 848)
       [] = true ∧ writesWithin wMiss.S0 limFault = true ∧
+    (miss.dirty ++ limFault ++ climErr 848).all
+      (covered [] (exOf [] (resErr 848)) miss afterErr3) = true ∧
     wMiss.S0.reg .rsp = some (.ptr 0 0) ∧ wMiss.S0.reg .rdi = some (.ptr 0 856) ∧
     wMiss.S0.reg .rcx = some (.ptr 0 1544) := by decide +kernel
 
-theorem ok_err3Exit : edgeOk2 [] afterErr3 exitDyn 2 wAfterErr3.S0 [] = true := by decide +kernel
+theorem ok_err3Exit : edgeOk2 [] afterErr3 exitDyn 2 wAfterErr3.S0 [] = true ∧
+    (afterErr3.dirty ++ []).all (covered [] [] afterErr3 exitDyn) = true := by decide +kernel
 
 /-! ## The leaves to the error exit: the error's registers, its copy to `848(%rsp)` -/
 
