@@ -31,10 +31,10 @@ def ES (m0 : MachineData) (a : BalanceArgs) (l : Nat) (g : Nat → BitVec 64) : 
   ∃ i0, i0 < (sideBs a l).length ∧ g 133 = sideP m0 l + BitVec.ofNat 64 (40 * i0 + 16) ∧
     (g 134).toNat = (sideBs a l).length - i0 ∧ Wide a [138] (doneP a l i0).1 (doneP a l i0).2 g
 
-/-- One more block taken. -/
-theorem doneP_succ {a : BalanceArgs} {l i0 : Nat} (hl : l < 2) {l' i : Nat}
-    (h : l' = 0 ∧ i < (doneP a l (i0 + 1)).1 ∨ l' = 1 ∧ i < (doneP a l (i0 + 1)).2) :
-    (l' = 0 ∧ i < (doneP a l i0).1 ∨ l' = 1 ∧ i < (doneP a l i0).2) ∨ (l' = l ∧ i = i0) := by
+/-- `c` more blocks taken. -/
+theorem doneP_add {a : BalanceArgs} {l i0 c : Nat} (hl : l < 2) {l' i : Nat}
+    (h : l' = 0 ∧ i < (doneP a l (i0 + c)).1 ∨ l' = 1 ∧ i < (doneP a l (i0 + c)).2) :
+    (l' = 0 ∧ i < (doneP a l i0).1 ∨ l' = 1 ∧ i < (doneP a l i0).2) ∨ (l' = l ∧ i0 ≤ i ∧ i < i0 + c) := by
   unfold doneP at h ⊢
   rcases (show l = 0 ∨ l = 1 by omega) with rfl | rfl <;> simp at h ⊢ <;> omega
 
@@ -110,6 +110,23 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {n : Nat}
 
+/-- **A loop's widest over `c` more blocks**: an edge from `A` that `maxOk` checks, whose region 9 lies `b9` bytes
+into side `l`'s blocks and whose counts at `os` are blocks `i0` to `i0 + c`'s, takes them. -/
+theorem wide_take (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 2) {A B : Cut2}
+    {E : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (PSh rt σ0 m0 a n E) g st)
+    {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) (hd : A.dirty = dirtyF)
+    {b9 w : Nat} (h9 : (A.regions g)[9]? = some (sideP m0 l + BitVec.ofNat 64 b9, w)) {i0 c : Nat}
+    (hc : i0 + c ≤ (sideBs a l).length) {os : List Nat} (hos : ∀ m < c, ∃ o ∈ os, b9 + o = 40 * (i0 + m) + 16)
+    {σ : List (Nat × Sym)} (hok : maxOk A B σ os = true) (hB : (jOf B.i).isEmpty = false)
+    (hfl : flOf A.i = true → ∀ t ∈ flipT, t.eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63))
+    (hW : Wide a (jOf A.i) (doneP a l i0).1 (doneP a l i0).2 g) :
+    Wide a (jOf B.i) (doneP a l (i0 + c)).1 (doneP a l (i0 + c)).2 (gOf σ (A.envAt k g st.data)) := by
+  refine wide_step hok hB hfl hW fun l' i hi => (doneP_add hl hi).imp id fun ⟨e1, e2, e3⟩ => ?_
+  subst e1
+  obtain ⟨o, ho, he⟩ := hos (i - i0) (by omega)
+  exact ⟨o, ho, cnt_load h hS hA hrs hlab hd hl h9 (by rw [he, Nat.add_sub_cancel' e2]) (by omega)⟩
+
 /-- **A scalar round's widest**: an edge from `cS1 l` that `maxOk` checks with the count at 0 takes block `i0`. -/
 theorem sc_wide (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 2)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -121,15 +138,11 @@ theorem sc_wide (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     Wide a [138] (doneP a l (i0 + 1)).1 (doneP a l (i0 + 1)).2
       (gOf (sigmaOf (cS1 l) B lf.S) ((cS1 l).envAt k g st.data)) := by
   have h9 : ((cS1 l).regions g)[9]? = some (g 133, 8) := by rw [Cut.regions_get]; rfl
-  have hcnt := cnt_load h hS hA (rest := [(131, 8), (132, 16), (133, 8)]) rfl rfl rfl hl
-    (show ((cS1 l).regions g)[9]? = some (sideP m0 l + BitVec.ofNat 64 (40 * i0 + 16), 8) by rw [h9, h133])
-    (o := 0) (i := i0) rfl hi0
   obtain ⟨hj, hf, -⟩ := cS1_i hl
   rw [← hjB]
-  refine wide_step (edgeSh_max hok) (by rw [hjB]; rfl) (fun h => by rw [hf] at h; cases h) (by rw [hj]; exact hW)
-    fun l' i hi => (doneP_succ hl hi).imp id fun ⟨e1, e2⟩ => ⟨0, List.mem_singleton_self _, ?_⟩
-  subst e1 e2
-  exact hcnt
+  exact wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 8)]) rfl rfl rfl (by rw [h9, h133]) (c := 1)
+    (by omega) (fun m hm => ⟨0, List.mem_singleton_self _, by omega⟩) (edgeSh_max hok) (by rw [hjB]; rfl)
+    (fun h => by rw [hf] at h; cases h) (by rw [hj]; exact hW)
 
 /-- **A scalar round**: from `cS1 l` with `i0 + 1` blocks not the last, back at `cS1 l` with block `i0` taken. -/
 theorem sc_round (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 2)
@@ -159,8 +172,8 @@ theorem sc_round (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     rw [e134, toNat_sub_ofNat h1, h134]; omega
   obtain ⟨-, -, ht⟩ := cS1_i hl
   have hW' := sc_wide h hS hl hA hok (cS1_i hl).1 hi0 h133 hW
-  refine ⟨sh_edge h hS hA rfl rfl hok hl' (by decide) ht rfl rfl (fun q hq => by cases hq)
-    rfl rfl rfl rfl (.inr ⟨8, l, _, rfl, by decide, hl, e133, by omega⟩) ⟨i0 + 1, hlt, e133, t134, hW'⟩, ?_⟩
+  refine ⟨sh_edge h hS hA (fun _ => lab_ghosts hA.m rfl rfl rfl) hok hl' (by decide) ht rfl rfl rfl rfl rfl
+    (.inr ⟨133, 8, l, _, rfl, by decide, hl, e133, by omega, fun q hq => by cases hq⟩) ⟨i0 + 1, hlt, e133, t134, hW'⟩, ?_⟩
   rw [t134, h134]
   omega
 
@@ -240,8 +253,8 @@ theorem sc_step0 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc
     have g135 : g' 135 = sideP m0 1 + BitVec.ofNat 64 (40 * (sideBs a 1).length) := by
       rw [show g' 135 = _ from edgeSh_g (v := endS) e2 (by simp [gsP]) _, endS_eval]
       exact gend
-    refine .done _ (.inr (.inr ⟨_, sh_edge h hS hA rfl rfl e2 hl (le_refl _) (by decide) rfl rfl
-      (fun q hq => by cases hq) rfl rfl rfl rfl (.inl ⟨rfl, rfl⟩) ⟨0, by omega, g139, g135, ?_⟩⟩))
+    refine .done _ (.inr (.inr ⟨_, sh_edge h hS hA (fun _ => lab_ghosts hA.m rfl rfl rfl) e2 hl (le_refl _)
+      (by decide) rfl rfl rfl rfl rfl (.inl ⟨rfl, rfl⟩) ⟨0, by omega, g139, g135, ?_⟩⟩))
     simp only [doneP, ite_true] at hW'
     show Wide a [138] _ _ _
     rw [show (sideBs a 0).length = i0 + 1 by omega]
