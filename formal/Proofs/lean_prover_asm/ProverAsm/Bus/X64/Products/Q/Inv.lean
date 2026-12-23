@@ -217,6 +217,40 @@ theorem MovedApart.apart {g : Nat → BitVec 64} {d : MachineData} {mb : BitVec 
   exact not_both (hla.2.2 b hbl).2.1 (hla.2.2 mb hmb).2.1
     (hla.2.1.forall hbl hmb (h.1 b hb hpos)) hy hm
 
+omit [Host] in
+/-- **The moved-out block at the take** (`std::mem::take` of tree `t`'s level `L`): `mb`, level `L`'s
+block before the writes (`R.KeyBlk`), is apart after them from every block of the call's and the
+proof's, the writes missing every other layer's words, the scratch cells and the proof's header, and
+leaving level `L`'s capacity `0`. A block of the call's of positive size after them comes from
+another key (level `L`'s is empty now), so it was that key's block before (`R.KeyBlk.frameK`),
+which is not `mb` (`R.CallApart`); the proof's block was none of the call's (`ProofApart`). -/
+theorem MovedApart.take {g : Nat → BitVec 64} {d d' : MachineData} (hpa : ProofApart m0 T sc a g d)
+    (hca : R.CallApart T sc a g d) {t : Fin 3} {L : Nat} {mb : BitVec 64 × Nat}
+    (hmb : R.KeyBlk T sc a g d (.lvl t L) mb) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hlay : ∀ (t' : Fin 3) j, (t', j) ≠ (t, L) → j < (g (122 + 3 * t'.val)).toNat → ∀ i < 16,
+      ¬W (off (g (121 + 3 * t'.val)) (24 * j) + BitVec.ofNat 64 i))
+    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬W (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
+    (hhdr : ∀ i < 16, ¬W (reg m0 .rdx + BitVec.ofNat 64 (240 + i)))
+    (h0 : UsizeAt d'.dmem (off (g (121 + 3 * t.val)) (24 * L)) 0) : MovedApart m0 T sc a g d' mb := by
+  have hs' : SameOutside d'.dmem d.dmem W := fun p hp => (hs p hp).symm
+  refine ⟨fun b hb hpos e => ?_, fun h w0 w8 c hc e => ?_⟩
+  · obtain ⟨k, hk⟩ := R.callBlk_iff.mp hb
+    by_cases hkL : k = .lvl t L
+    · subst hkL
+      obtain ⟨-, cap, q, hc0, -, rfl⟩ := hk
+      obtain rfl := UsizeAt.unique hc0 h0
+      exact absurd hpos (by simp)
+    · subst e
+      exact hkL (hca k _ _ (R.KeyBlk.frameK (fun _ _ => rfl) hs (fun t' j hk' hj i hi =>
+        hlay t' j (fun e => hkL (by obtain ⟨rfl, rfl⟩ := Prod.mk.inj e; exact hk')) hj i hi)
+        (fun i _ hi => hcell i hi) hk) hmb hpos)
+  · subst e
+    exact hpa h (ProverAsm.Transcript.X64Tier.WordAt.keep w0 hs' fun i hi => by
+        rw [addr_add]; exact hhdr i (by omega))
+      (ProverAsm.Transcript.X64Tier.WordAt.keep w8 hs' fun i hi => by
+        rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]; exact hhdr _ (by omega))
+      c hc (R.callBlk_iff.mpr ⟨_, hmb⟩)
+
 /-- **`PQ` across writes to the stack, to arguments' bytes in no block the call may free and to the
 moved-out block** `mb` (live at `PQ`'s `σ`, memory a call may change, `MovedApart`), under ghosts
 `g'` that keep `PQ`'s: `Base`, the run, the `ProverState` and `X` after the writes given. Every byte
