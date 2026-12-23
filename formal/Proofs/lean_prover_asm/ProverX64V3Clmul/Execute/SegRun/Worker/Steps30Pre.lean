@@ -315,7 +315,8 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
   have wcm : ∀ {r : Region}, r ∈ HashTable.poolRegions SegWalk.segConsts → r ∈ walkConsts :=
     fun hr ↦ by
       unfold walkConsts SegWalk.segPoolRegions
-      exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ hr))
+      exact List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ hr)))
   -- `TABLE`
   obtain ⟨tb0, h0, hst, hbst, -, -, hTW⟩ := he.table
   obtain ⟨tbE, tb, hE, h1, hstp, hnew⟩ := hmid.table
@@ -353,6 +354,14 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       roOff := ⟨he.roOff.1, fun tb' htb r hr ↦
         roT (walkRo_sub hr) tb' htb r (List.mem_singleton_self _)⟩
       segConsts := ?_
+      errConsts := by
+        have ecm : ∀ {r : Region}, r ∈ errConstRegions → r ∈ walkConsts :=
+          fun hr ↦ List.mem_append_right _ hr
+        refine ⟨⟨fun p hp ↦ Hints.BytesAt.of_agree (he.errConsts.1.1 p hp) fun i hi ↦
+            same (ro_safe he (ecm (List.mem_map.mpr ⟨p, hp, rfl⟩)) (inRange_of_lt _ hi)),
+          fun r hr ↦ area_call he hrsp (he.errConsts.1.2 r hr) fun i hi ↦
+            nown (ro_safe he (ecm hr) (inRange_of_lt _ hi))⟩,
+          fun tb' htb r hr ↦ roT (ecm hr) tb' htb r (List.mem_singleton_self _)⟩
       table := ?_
       hints := ?_
       pools := ?_
@@ -574,7 +583,7 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       obtain ⟨-, -, -, -, -, hbuilt⟩ := h1
       exact Hints.LogMissProof.table_pos hbuilt hb
     have hgrp : (addrOf emptyGroupLabel, 16) ∈ walkConsts := by
-      unfold walkConsts; exact List.mem_append_right _ (by simp)
+      unfold walkConsts; exact List.mem_append_left _ (List.mem_append_right _ (by simp))
     refine ⟨tb, h1, apart_stack he hrsp hst, fun g hg b hb ↦ apart_stack he hrsp ?_, hpos,
       roT hgrp tb h1, fun p hp hw ↦ ?_⟩
     · cases tbE with
@@ -618,16 +627,18 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     obtain ⟨hhc, hvt, hvo⟩ := he.hints
     have vtm : (addrOf Hints.vtableLabel + 32#64, 8) ∈ walkConsts := by
       unfold walkConsts
-      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp)))
+      exact List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp))))
     have cb : ∀ q, Hints.ConstByte q → c.SafeRo q := by
       rintro q (⟨l, hl, hin⟩ | hin)
       · refine ro_safe he (r := (addrOf l, 16)) ?_ hin
         unfold walkConsts
         exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_map.mpr ⟨l, hl, rfl⟩)))
+          (List.mem_append_left _ (List.mem_map.mpr ⟨l, hl, rfl⟩))))
       · refine ro_safe he (r := (addrOf Field.Inv.frobLabel, 6144)) ?_ hin
         unfold walkConsts
-        exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp)))
+        exact List.mem_append_left _
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp))))
     obtain ⟨r1, r2, r3, r4, -⟩ := stack_nums he
     have hF : workerFrame = 2096 := rfl
     have h1 := hhc.of_agree (m' := d) (n' := c.S) (fun p hp ↦ same (cb p hp)) r1
@@ -643,9 +654,10 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     have prm : ∀ {r : Region}, r ∈ SegWalk.poolRegions ++ HashTable.poolRegions SegWalk.cachePools →
         r ∈ walkConsts := fun hr ↦ by
       unfold walkConsts SegWalk.segPoolRegions
-      exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr))
+      exact List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hr)))
     have grm : (addrOf emptyGroupLabel, 16) ∈ walkConsts := by
-      unfold walkConsts; exact List.mem_append_right _ (by simp)
+      unfold walkConsts; exact List.mem_append_left _ (List.mem_append_right _ (by simp))
     have bs : ∀ {a : BitVec 64} {l : List UInt8}, BytesAt c.m0.dmem a l → (a, l.length) ∈ walkConsts →
         BytesAt d.dmem a l := fun hb hr ↦
       Hints.BytesAt.of_agree hb fun i hi ↦ same (ro_safe he hr (inRange_of_lt _ hi))

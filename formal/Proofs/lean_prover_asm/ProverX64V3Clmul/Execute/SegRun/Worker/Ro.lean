@@ -120,6 +120,13 @@ theorem ro_area {r : Region} (hr : r ∈ walkConsts) :
   obtain ⟨hpo, hun, hcp, -, harea, hga, -⟩ := he.pools
   obtain ⟨⟨hlk, hfr, hfa⟩, hvt, hvo⟩ := he.hints
   unfold walkConsts at hr
+  rcases List.mem_append.mp hr with hr | herr
+  swap
+  · -- the strings `ExecError::new` reads
+    obtain ⟨hby, har⟩ := he.errConsts.1
+    refine ⟨har r herr, fun i hi ↦ ?_⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp herr
+    exact BytesAt.mapped (hby p hp) hi
   rcases List.mem_append.mp hr with hr | hg
   · rcases List.mem_append.mp hr with hr | hs
     · rcases List.mem_append.mp hr with hl | hfv
@@ -176,6 +183,9 @@ theorem ro_off {r : Region} (hr : r ∈ walkConsts) :
     obtain ⟨-, -, -, -, -, -, -, -, -, hco⟩ := htb
     exact hco
   unfold walkConsts at hr
+  rcases List.mem_append.mp hr with hr | herr
+  swap
+  · exact he.errConsts.2 tb htb _ herr
   rcases List.mem_append.mp hr with hr | hg
   · rcases List.mem_append.mp hr with hr | hs
     · rcases List.mem_append.mp hr with hl | hfv
@@ -210,7 +220,8 @@ end
 theorem walkConsts_pos [Kraken.Labels] : ∀ r ∈ walkConsts, 0 < r.2 := by
   intro r hr
   simp only [walkConsts, SegWalk.segPoolRegions, SegWalk.poolRegions, HashTable.poolRegions,
-    SegWalk.cachePools, SegWalk.segConsts, List.map_cons, List.map_nil, List.mem_append,
+    SegWalk.cachePools, SegWalk.segConsts, errConstRegions, errConsts, List.map_cons,
+    List.map_nil, List.mem_append,
     List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hr
   aesop
 
