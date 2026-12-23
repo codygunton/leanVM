@@ -10,7 +10,8 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 4091) to `put`'s end (`.LBB520_752`, 4012), in `PutKit`'s convention: the value's lanes `30` to
 `32`, `t` `33` (R12), the not-own flag `34` (R14), the old state `48` (RBX), the events' length
 `38` (R14). The loop's ghosts: `j` (`50`, RBP), `ndigits` (`51`), the bits' base (`52`), `st`
-(`53`), `n`'s lanes (`54`, `55`), the mask (`56`), the hint's address (`57`).
+(`53`), `n`'s lanes (`54`, `55`), the mask (`56`), the hint's address (`57`), the reduction's
+constant (`58`, `59`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Put
@@ -24,11 +25,11 @@ def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
 
 /-- The frame's words the loop keeps: the segment (`0(%rsp)`), `ndigits` (`504`), the bits' base
 (`48`), the first digit's bit `st` (`160`), `n`'s lanes (`24`, `144`), the digit's mask (`784`), the
-hint (`32`), the reduction's constant (`96`, `104`). -/
+hint (`32`), the reduction's constant `27` and `0` (`96`, `104`, ghosts 58, 59). -/
 def frameWords : List Write :=
   [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 512, 8, .var 51⟩, ⟨0, 56, 8, .var 52⟩, ⟨0, 168, 8, .var 53⟩,
     ⟨0, 32, 8, .var 54⟩, ⟨0, 152, 8, .var 55⟩, ⟨0, 792, 8, .var 56⟩, ⟨0, 40, 8, .var 57⟩,
-    ⟨0, 104, 8, .lit 27⟩, ⟨0, 112, 8, .lit 0⟩]
+    ⟨0, 104, 8, .var 58⟩, ⟨0, 112, 8, .var 59⟩]
 
 /-- The segment's words `put` reads before its slot: the own ranges (`224` to `236`), the page
 table's slice (`72`, `80`). -/

@@ -401,17 +401,21 @@ theorem afterHB_run (hE : ExecErrorNewSpec c.rt c.S) (H : HandlerPre c) (L : LPr
 /-- **From the destination's tests** at `A0` (the hint's fields' values `tC`, `rC`, `zC`, `cC`:
 the tag not `heap`, the stack run past `MAX_CELLS`, `nbits = 0`, the heap pointer's cell past
 `MAX_CELLS`), the machine `s0`: a run past `MAX_CELLS` or the cell past it to `errB` (`A`,
-`OutOfMemory`); a stack run to `kZero` (`nbits = 0`) or `kRun`; the heap's `heap_base` call to
-`kHB`. -/
+`OutOfMemory`, the edges writing the piece's frame ranges `lim0`, `lim3`); a stack run to `kZero`
+(`nbits = 0`) or `kRun`; the heap's `heap_base` call to `kHB`. -/
 theorem bits_run (hE : ExecErrorNewSpec c.rt c.S) (H : HandlerPre c) (L : LPre XX fr [])
     (EP : ErrPath A B E SA SB lim fwRs) (wA : CallWalk k c A SA execErrorNewLabel B.i)
     (wB : JumpWalk k c B SB E.i) (hEx : E.i ∈ PutEach.errExits) (h93 : E.i ≠ 9593)
     (SA' : Shape A [] []) (hAal : A.aliases = [])
     {A0 : Cut2} {restA : List (Nat × Nat)} (hA0rs : A0.rs = rs ++ restA)
     (hA0rsp : A0.S.reg .rsp = some (.ptr 0 8))
-    {S0 S1 S2 S3 S4 : SState} (ok0 : edgeOk2 σOom A0 A 2 S0 [] = true)
-    (ok3 : edgeOk2 σOom A0 A 2 S3 [] = true)
-    (cov : (A0.dirty ++ []).all (covered σOom [] A0 A) = true)
+    {S0 S1 S2 S3 S4 : SState} {lim0 lim3 : List (Nat × Nat × Nat)}
+    (ok0 : edgeOk2 σOom A0 A 2 S0 lim0 = true)
+    (cov0 : (A0.dirty ++ lim0).all (covered σOom [] A0 A) = true)
+    (lim0F : ∀ q ∈ lim0, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr)
+    (ok3 : edgeOk2 σOom A0 A 2 S3 lim3 = true)
+    (cov3 : (A0.dirty ++ lim3).all (covered σOom [] A0 A) = true)
+    (lim3F : ∀ q ∈ lim3, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr)
     {Z Hd C : Cut2} {tC rC zC cC : SBool}
     (wA0 : ∀ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
       {st : MachineState} {R : MachineState → Prop}, At2 k c.m0 8 (Out c) NoH A0 P g st →
@@ -456,14 +460,16 @@ theorem bits_run (hE : ExecErrorNewSpec c.rt c.S) (H : HandlerPre c) (L : LPre X
       Eventually (step1 Host.exe) Rf st') :
     Eventually (step1 Host.exe) Rf st := by
   have toErr : ∀ {f : Fault}, bitsBaseS (M := SegMem GPow) c.fp bits nbits s0 = .error f →
-      ∀ {S : SState} {st' : MachineState}, edgeOk2 σOom A0 A 2 S [] = true →
+      ∀ {S : SState} {lim' : List (Nat × Nat × Nat)} {st' : MachineState},
+      edgeOk2 σOom A0 A 2 S lim' = true → (A0.dirty ++ lim').all (covered σOom [] A0 A) = true →
+      (∀ q ∈ lim', q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr) →
       Match (A0.envAt k g st.data) S st'.data → st'.pc = Host.addrOf (k + A.i) →
       Eventually (step1 Host.exe) Rf st' :=
-    fun {f} hb {S st'} hok hm hpc ↦ (errB_done hE H.toPieceCore L EP wA wB hEx h93 hso0 hrows0
-      (hres f hb) (by decide) (by decide) (frame_edge (B := A) (σ := σOom) (P' := fun g m ↦
-        PF XX fr s0 (fun _ ↦ True) g m ∧ (g 49).toNat % 2 ^ 32 = 6) L hA0rs hA0rsp SA' hAal hA
-        hPF hso0 (lookup_none (ks := [49]) rfl (by decide)) hok cov (fun _ h ↦ by cases h) hm hpc
-        fun h ↦ ⟨h, oom49⟩)).mono fun _ h ↦ hDone _ h
+    fun {f} hb {S lim' st'} hok hcov hlF hm hpc ↦ (errB_done hE H.toPieceCore L EP wA wB hEx h93
+      hso0 hrows0 (hres f hb) (by decide) (by decide) (frame_edge (B := A) (σ := σOom)
+        (P' := fun g m ↦ PF XX fr s0 (fun _ ↦ True) g m ∧ (g 49).toNat % 2 ^ 32 = 6) L hA0rs
+        hA0rsp SA' hAal hA hPF hso0 (lookup_none (ks := [49]) rfl (by decide)) hok hcov hlF hm
+        hpc fun h ↦ ⟨h, oom49⟩)).mono fun _ h ↦ hDone _ h
   have stack_of : tC.eval (A0.envAt k g st.data) = true → ∃ b, bits = .stack b := fun h ↦ by
     rw [htag] at h
     cases bits with
@@ -479,7 +485,7 @@ theorem bits_run (hE : ExecErrorNewSpec c.rt c.S) (H : HandlerPre c) (L : LPre X
   · -- A stack run past `MAX_CELLS`.
     obtain ⟨b, hb⟩ := stack_of ht
     rw [hrun, hb] at hr
-    exact toErr (by rw [hb]; exact bits_stack_err (of_decide_eq_true hr)) ok0 hm hpc
+    exact toErr (by rw [hb]; exact bits_stack_err (of_decide_eq_true hr)) ok0 cov0 lim0F hm hpc
   · -- `nbits = 0` on the stack.
     obtain ⟨b, hb⟩ := stack_of ht
     rw [hrun, hb] at hr
@@ -497,7 +503,7 @@ theorem bits_run (hE : ExecErrorNewSpec c.rt c.S) (H : HandlerPre c) (L : LPre X
     have hge : maxCells ≤ c.fp + q := by
       simp only [bitsOff, Bool.not_eq_true'] at hc
       exact Nat.le_of_not_lt (of_decide_eq_false hc)
-    exact toErr (by rw [hq]; exact bits_heap_cell_err hge) ok3 hm hpc
+    exact toErr (by rw [hq]; exact bits_heap_cell_err hge) ok3 cov3 lim3F hm hpc
   · -- `heap_base`.
     obtain ⟨q, hq⟩ := heap_of ht
     rw [hcell, hq] at hc

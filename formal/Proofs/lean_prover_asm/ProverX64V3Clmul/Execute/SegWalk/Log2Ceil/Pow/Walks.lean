@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
+public import ProverX64V3Clmul.Execute.GPowLoop
 
 /-!
 # `walk::<Segment>`'s `Log2Ceil` handler (x86-64), from the word to the put: the walks
@@ -83,15 +84,15 @@ def σH0 : List (Nat × Sym) := [(24, .un .trunc .W32 (.var 75)), (25, .lit 0), 
 /-- To the power done from `mu` (`μ = 0`): the result `1`. -/
 def σD0 : List (Nat × Sym) := [(28, .lit 1)]
 
-/-- The exponent's low bit is clear. -/
-def bitC : SBool := .cmp .eq .W8 (.bin .and .W8 (.var 24) (.lit 1)) (.lit 0)
+/-- The exponent's low bit is clear (`GPowLoop.bitT` of ghost 24). -/
+def bitC : SBool := GPowLoop.bitT (.var 24)
 
-/-- The halved exponent's words, `shrd $1, %rcx, %rax` and `shr %rcx`. -/
-def loS : Sym := .tern .shrd .W64 (.var 24) (.var 25) (.lit 1)
-def hiS : Sym := .bin .shr .W64 (.var 25) (.lit 1)
+/-- The halved exponent's words, `shrd $1, %rcx, %rax` and `shr %rcx` (ghosts 24, 25). -/
+def loS : Sym := GPowLoop.loT (.var 24) (.var 25)
+def hiS : Sym := GPowLoop.hiT (.var 25)
 
 /-- The halved exponent is `0`. -/
-def doneC : SBool := .cmp .eq .W64 (.bin .or .W64 loS hiS) (.lit 0)
+def doneC : SBool := GPowLoop.doneT (.var 24) (.var 25)
 
 /-- The result after a turn: kept at a clear bit, times the base at a set one. -/
 def resS (set : Bool) : Sym :=

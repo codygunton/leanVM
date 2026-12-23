@@ -30,7 +30,8 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (sNone sHint)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp (FaultCall FaultRet)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (powS PowCode PowWalks keeps)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (powS)
+open ProverX64V3Clmul.Execute.GPowLoop (PowCode PowWalks keeps)
 
 set_option Elab.async false
 
@@ -252,7 +253,7 @@ base R9, the result RBP; RBX, RDX, R14, R15 kept. -/
 @[expose] def powW : PowCode := ⟨1988, 1964, 2007, .r9, .rbp, [.rbx, .rdx, .r14, .r15]⟩
 
 /-- **`g_pow`'s walks meet `pow_run`'s checks.** -/
-theorem powW_walks : PowWalks powW :=
+theorem powW_walks : PowWalks code jt powS powW :=
   ⟨⟨_, _, wPowM, by decide +kernel⟩, ⟨_, wPowS, by decide +kernel⟩⟩
 
 /-- The cell `bb + at + i` (EDX, R14, R15), `u32`. -/

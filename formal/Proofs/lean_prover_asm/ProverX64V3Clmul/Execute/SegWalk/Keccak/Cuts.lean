@@ -120,7 +120,14 @@ structure MidL [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     FrameOk σ' m.dmem c.R c.sa h' s c.pg c.pgt c.ga c.n c.gh tb' ∧
     (∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) ∧ RowsOff c h' s tb' ∧
     LanesStep c.m0.dmem m.dmem la hk hk' ks (ks.push lanes) ∧
-    BlocksLive σ' m.dmem (hk'.block lanesBytes)
+    BlocksLive σ' m.dmem (hk'.block lanesBytes) ∧
+    (∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks c.rs, Apart b.1 b.2 r.1 r.2) ∧
+    (∀ b ∈ (la, 24) :: hk'.block lanesBytes,
+      Apart b.1 b.2 (frameReg c.R).1 (frameReg c.R).2 ∧
+      Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16) ∧
+      (∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h' c.gh s.mem.g, Apart b.1 b.2 r.1 r.2) ∧
+      ∀ e ∈ emptyCtrls h', Apart b.1 b.2 e 16) ∧
+    OffTable tb' ((la, 24) :: hk'.block lanesBytes) ∧ NotOwned σ' [(la, 24)]
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   own : s.seg.own = c.s.seg.own
   rowsEq : s.seg.rows = c.s.seg.rows
@@ -168,11 +175,13 @@ structure Rounds [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   nbump : s.seg.nbump + 13 < 2 ^ 8
 
 /-- **After the base** (directive 6768, `.LBB520_1096`), `base` the output's base cell in range:
-the rounds' end with the output; RCX `base`. -/
+the rounds' end with the output; RCX `base`, below `MAX_CELLS` (the writes keep it as a `u32`,
+directives 6769 and 7313). -/
 structure BaseDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (s : SegMem GPow) (base : Nat)
     (m : MachineData) : Prop extends Rounds c la hk ks lanes out s (keccakF1600 lanes) m where
   rcx : (reg m .rcx).toNat = base
+  baseLt : base < maxCells
 
 /-- **At the row** (directive 8143, `.LBB520_1370`), after the write, the machine at `s`: RBX the
 segment. -/
@@ -288,7 +297,8 @@ abbrev PlacedSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
 advanced. -/
 def RowSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ lanes s m, Side c → RowPre c la hk ks lanes s m →
+  ∀ mo tail b8 cap out x flags lanes s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
+    RowPre c la hk ks lanes s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
           Next c (fw c) la hk ks (ks.push lanes) (s.row 5) (c.pc + 1) c.fp st.data) ∨

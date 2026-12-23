@@ -148,7 +148,7 @@ def errExits : List Nat := [9604, 9616, 9637, 10485, 10506, 10166, 10534, 10562]
 /-- **At the back edge**: the handler's end, EBP the next pc `pc'`, `124(%rsp)` the next `fp`;
 the machine, the rows and `keccak_steps` stepped (`OpStep` with `keccak_steps`' block among the
 rows', its 24 bytes among the handler's writes), the rows' tables in place, `keccak_steps` from
-`ks` to `ks'` (`LanesStep`). -/
+`ks` to `ks'` (`LanesStep`), its block apart from the rows'. -/
 structure Next [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
     (ks ks' : Array KeccakState) (s' : SegMem GPow) (pc' fp' : Nat) (m : MachineData) : Prop
     extends OpEnd c fw m where
@@ -157,7 +157,8 @@ structure Next [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVe
   step : ∃ σ' h' tb' rs' hk', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh
       c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ' h' s' tb'
       (rowBlocks rs' ++ hk'.block lanesBytes) c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs' ∧
-    LanesStep c.m0.dmem m.dmem la hk hk' ks ks'
+    LanesStep c.m0.dmem m.dmem la hk hk' ks ks' ∧
+    ∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks rs', Apart b.1 b.2 r.1 r.2
 
 /-- **At the error exit `e`** after `ExecError::new` or `{closure#20}`: the handler's end; the
 machine, the rows and `keccak_steps` stepped to some `s'`, `ks'`, the rows' tables in place; the
@@ -170,6 +171,7 @@ structure ErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : Bit
       c.gh c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ' h' s'
       tb' (rowBlocks rs' ++ hk'.block lanesBytes ++ eb) c.m0 m ∧
     RowsAt σ' m.dmem c.R s'.seg rs' ∧ LanesStep c.m0.dmem m.dmem la hk hk' ks ks' ∧
+    (∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks rs', Apart b.1 b.2 r.1 r.2) ∧
     ErrAt m.dmem (c.R + BitVec.ofNat 64 (errOff e)) eb ∧
     WordAt m.dmem (c.R + BitVec.ofNat 64 (errOff e + 24)) 4 tag ∧
     ∀ b ∈ eb, b ∉ h'.blocks ++ rowBlocks rs' ++ hk'.block lanesBytes ++ tableNew c.tb tb'

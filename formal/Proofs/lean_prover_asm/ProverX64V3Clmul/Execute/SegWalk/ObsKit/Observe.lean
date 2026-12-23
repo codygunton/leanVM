@@ -25,7 +25,9 @@ namespace ProverX64V3Clmul.Execute.SegWalk.ObsKit
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx AtP)
-open ProverX64V3Clmul.Execute.SegWalk.GetKit (OD OE OG OV)
+open ProverX64V3Clmul.Execute.SegWalk.GetKit (ODAt OEAt OGAt OVAt)
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (below_eval atLeast_eval)
 
 public section
@@ -87,14 +89,15 @@ theorem eq1_eval {s : Sym} {b : Bool} (h : low .W8 (s.eval env) = if b then 0#8 
 
 end
 
-/-- **The slot's machine's next segment's first frame** is the entry's (`slot` keeps it). -/
-theorem sl_next {X : PCtx} : (GetKit.sl X).2.seg.next = X.d.s.seg.next := by
-  unfold GetKit.sl
-  cases hc : X.d.s.own X.t
-  · rw [Arith.slot_over_eq hc]; exact (Arith.Back.over_fields X.d.s X.t).2.1
+/-- **The slot's machine's next segment's first frame** is the observed machine's (`slot` keeps
+it). -/
+theorem sl_next {X : PCtx} {b : SegMem GPow} : (GetKit.slAt b X).2.seg.next = b.seg.next := by
+  unfold GetKit.slAt
+  cases hc : b.own X.t
+  · rw [Arith.slot_over_eq hc]; exact (Arith.Back.over_fields b X.t).2.1
   · rw [Arith.slot_own_eq hc]
 
-variable [Host] {k : Nat} {X : PCtx} {fr : List (Nat × Nat)}
+variable [Host] {k : Nat} {X : PCtx} {fr : List (Nat × Nat)} {b : SegMem GPow}
 
 /-- **An inlined `observe`, from the own test**: the own test reaches a cut `C` of `cs` over the
 slot's cell, with the copy's facts `Pc C` there (`PutKit.PCb` and what the copy's path to `C`
@@ -106,14 +109,14 @@ theorem obs_run {obs ev evR evS : Cut2} {cs : List Cut2}
     (hOwn : Eventually (step1 Host.exe)
       (fun st' ↦ (∃ C ∈ cs, AtP k X C (Pc C) st') ∨ AtStop st') st)
     (hCell : ∀ C ∈ cs, ∀ st, AtP k X C (Pc C) st → Eventually (step1 Host.exe)
-      (fun st' ↦ AtP k X obs (OD X fr) st' ∨ AtP k X ev (OE X fr) st') st)
-    (hEv : ∀ st, AtP k X ev (OE X fr) st → Eventually (step1 Host.exe)
-      (fun st' ↦ AtP k X evR (OG X fr) st' ∨ AtStop st') st)
-    (hRoom : ∀ st, AtP k X evR (OG X fr) st →
-      Eventually (step1 Host.exe) (AtP k X evS (OV X fr)) st)
-    (hPush : ∀ st, AtP k X evS (OV X fr) st →
-      Eventually (step1 Host.exe) (AtP k X obs (OD X fr)) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtP k X obs (OD X fr) st' ∨ AtStop st') st := by
+      (fun st' ↦ AtP k X obs (ODAt b X fr) st' ∨ AtP k X ev (OEAt b X fr) st') st)
+    (hEv : ∀ st, AtP k X ev (OEAt b X fr) st → Eventually (step1 Host.exe)
+      (fun st' ↦ AtP k X evR (OGAt b X fr) st' ∨ AtStop st') st)
+    (hRoom : ∀ st, AtP k X evR (OGAt b X fr) st →
+      Eventually (step1 Host.exe) (AtP k X evS (OVAt b X fr)) st)
+    (hPush : ∀ st, AtP k X evS (OVAt b X fr) st →
+      Eventually (step1 Host.exe) (AtP k X obs (ODAt b X fr)) st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtP k X obs (ODAt b X fr) st' ∨ AtStop st') st := by
   refine hOwn.bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨C, hC, h1⟩ | h1
   · refine (hCell C hC st1 h1).bind fun st2 h2 ↦ ?_

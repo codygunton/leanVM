@@ -35,6 +35,11 @@ def HintAt (d : DataMem) (q : BitVec 64) (value : Nat) (dst : Exec.BitsDest) (nb
     WordAt d (q + 20#64) 4 start ∧
     (match startCell with | none => WordAt d (q + 32#64) 1 0 | some x => WordAt d (q + 32#64) 1 1 ∧ WordAt d (q + 36#64) 4 x)
 
+/-- **The segment's own cells lie in its pages**: an own cell's page index is below the page
+table's length. The handler's inlined `observe`s index the page table by an own cell's page (the
+bounds panic, 9665, when not). -/
+def OwnPaged (c : HCtx) : Prop := ∀ t, c.s.own t = true → t / pageCells < c.n
+
 /-- What the handler writes in its frame, offsets from `R`. -/
 def fwRs : List (Nat × Nat) := [(24, 8), (48, 8), (144, 8), (160, 8), (504, 8), (784, 8), (808, 4), (192, 104), (528, 88), (848, 64)]
 

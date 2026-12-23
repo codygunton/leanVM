@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp.Loop
 public import ProverX64V3Clmul.Execute.WalkMem.E2.HintStep
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Body
+public import ProverX64V3Clmul.Execute.WindowArith
 
 /-!
 # `walk::<Mem>`'s `WindowsExp` handler (x86-64): one window
@@ -11,7 +12,8 @@ From the loop's head (`AtLoop t`, 1927): `w1927` reads `width` (`0`: the window 
 the window's bits' loop from 1938 (`AtBits`, `bits_run`): bit `j` of the word at
 `start + width · t + j` (`word_bit`, its lane by `idx >> 6`: slot `112`, `120` or RBX), or'ed into
 RAX at `j`; at its end the window is `0` (2007) or `g_pow`'s loop runs (1988, `ExpPow.pow_run`, the
-base `2`, the result `1`). At 2007 RBP holds `g^window`'s lane (`AtWin`, `window_step`).
+base `2`, the result `1`). At 2007 RBP holds `g^window`'s lane (`AtWin`, `window_step`). The
+window's arithmetic is `Execute.WindowArith`'s, shared with `walk::<Segment>`'s handler.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp
@@ -21,157 +23,59 @@ open ProverAsm.FieldE
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverAsm.Model.Execute (Mem maxCells putEach wordBit window)
 open LeanVM.Parameters (E K g ofK)
-open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval)
-open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (trunc_eval shiftCount_W64 alignW_ok)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps pow_run powAcc_lane)
+open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (alignW_ok)
+open ProverX64V3Clmul.Execute.WindowArith (part part_succ wordBit_lt part_lt window_eq_part)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (pow_run)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps powAcc_lane)
 open ProverX64V3Clmul.Pool.GPowers (powAcc)
 
 @[expose] public section
 
-/-! ## The window's model -/
-
-/-- The first `j` bits of the window from bit `b` of `v`, bit `b + i` at `i`. -/
-def part (v : E) (b j : Nat) : Nat :=
-  (List.range j).foldl (fun n i ↦ n ||| wordBit v (b + i) <<< i) 0
-
-theorem part_succ (v : E) (b j : Nat) :
-    part v b (j + 1) = part v b j ||| wordBit v (b + j) <<< j := by
-  simp only [part, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-
-theorem wordBit_lt (v : E) (j : Nat) : wordBit v j < 2 := by
-  unfold wordBit; exact Nat.mod_lt _ (by decide)
-
-theorem bit_shl_lt {b : Nat} (j : Nat) (hb : b < 2) : b <<< j < 2 ^ (j + 1) := by
-  have h2 : 0 < 2 ^ j := Nat.two_pow_pos j
-  rw [Nat.shiftLeft_eq, pow_succ]
-  interval_cases b <;> omega
-
-theorem part_lt (v : E) (b : Nat) : ∀ j, part v b j < 2 ^ j
-  | 0 => by simp [part]
-  | j + 1 => by
-    rw [part_succ]
-    exact Nat.or_lt_two_pow
-      (lt_of_lt_of_le (part_lt v b j) (Nat.pow_le_pow_right (by decide) (by omega)))
-      (bit_shl_lt j (wordBit_lt v _))
-
-/-- The window is its bits. -/
-theorem window_eq_part (v : E) (start width t : Nat) :
-    window v start width t = part v (start + t * width) width := rfl
-
-/-! ## The tests -/
+/-! ## The tests (`Execute.WindowArith`'s, at this code's registers) -/
 
 section
 variable [Kraken.Labels] {env : Env}
-
-theorem mul32_eval {e1 e2 : Sym} {a b : Nat} (h1 : e1.eval env = BitVec.ofNat 64 a)
-    (h2 : e2.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32)
-    (hab : a * b < 2 ^ 32) : (Sym.bin .mul .W32 e1 e2).eval env = BitVec.ofNat 64 (a * b) := by
-  show BinOp.apply .mul .W32 (e1.eval env) (e2.eval env) = _
-  rw [h1, h2]
-  apply BitVec.eq_of_toNat_eq
-  have ha' : a < 2 ^ 64 := by omega
-  have hb' : b < 2 ^ 64 := by omega
-  have hab' : a * b < 2 ^ 64 := by omega
-  simp only [BinOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_mul,
-    BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha', Nat.mod_eq_of_lt hb', Nat.mod_eq_of_lt ha,
-    Nat.mod_eq_of_lt hb, Nat.mod_eq_of_lt hab, Nat.mod_eq_of_lt hab']
 
 /-- The bit's index `start + width · t + j`. -/
 theorem idxS_eval {x j : Nat} (h9 : env.regs .r9 = BitVec.ofNat 64 x)
     (hsi : env.regs .rsi = BitVec.ofNat 64 j) (hlt : x + j < 2 ^ 32) :
     idxS.eval env = BitVec.ofNat 64 (x + j) :=
-  trunc_eval (add_eval (e1 := .reg .r9) (e2 := .reg .rsi) h9 hsi) hlt
+  WindowArith.idx_eval (e1 := .reg .r9) (e2 := .reg .rsi) h9 hsi hlt
 
 /-- The bit's lane, `idx >> 6`. -/
 theorem laneW_eval {x : Nat} (hidx : idxS.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 32) :
-    laneW.eval env = BitVec.ofNat 64 (x / 64) := by
-  show BinOp.apply .shr .W32 (idxS.eval env) (BitVec.ofNat 64 6) = _
-  rw [hidx]
-  apply BitVec.eq_of_toNat_eq
-  have hs : shiftCount .W32 (BitVec.ofNat 64 6) = 6 := by decide
-  simp only [BinOp.apply, hs, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.ushiftRight_eq,
-    BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
-  omega
+    laneW.eval env = BitVec.ofNat 64 (x / 64) :=
+  WindowArith.lane_eval hidx hx
 
 /-- **The lane of bit `x`**: slot `112`'s, `120`'s word or RBX by `x / 64`. -/
 theorem laneSelW_eval {x : Nat} (hidx : idxS.eval env = BitVec.ofNat 64 x) (hx : x < 192)
     {x0 x1 x2 : BitVec 64} (h0 : env.load 0 120 8 = x0) (h1 : env.load 0 128 8 = x1)
-    (h2 : env.regs .rbx = x2) : laneSelW.eval env = [x0, x1, x2].getD (x / 64) 0 := by
-  have hl := laneW_eval hidx (by omega)
-  show (if CmpOp.apply .eq .W64 (laneW.eval env) (BitVec.ofNat 64 0) then env.load 0 120 8
-    else if CmpOp.apply .eq .W64 (laneW.eval env) (BitVec.ofNat 64 1) then env.load 0 128 8
-    else env.regs .rbx) = _
-  rw [hl, h0, h1, h2]
-  rcases (show x / 64 = 0 ∨ x / 64 = 1 ∨ x / 64 = 2 by omega) with hq | hq | hq <;> rw [hq] <;>
-    simp [CmpOp.apply]
+    (h2 : env.regs .rbx = x2) : laneSelW.eval env = [x0, x1, x2].getD (x / 64) 0 :=
+  WindowArith.laneSel_eval (A := .load 0 120 8) (B := .load 0 128 8) (C := .reg .rbx)
+    (laneW_eval hidx (by omega)) (by omega) h0 h1 h2
 
 /-- **Bit `x` of the lane `y`**. -/
 theorem bitW_eval {x : Nat} (hidx : idxS.eval env = BitVec.ofNat 64 x) {y : BitVec 64}
-    (hy : laneSelW.eval env = y) : bitW.eval env = BitVec.ofNat 64 (y.toNat >>> (x % 64) % 2) := by
-  apply BitVec.eq_of_toNat_eq
-  show ((((((laneSelW.eval env).setWidth 64).ushiftRight
-    (shiftCount .W64 (idxS.eval env))).setWidth 64).setWidth 32 &&&
-      (BitVec.ofNat 64 1).setWidth 32).setWidth 64).toNat = _
-  rw [hy, hidx, shiftCount_W64 x]
-  have hy' := y.isLt
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.ushiftRight_eq,
-    BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.and_one_is_mod]
-  rw [Nat.mod_eq_of_lt hy']
-  omega
+    (hy : laneSelW.eval env = y) : bitW.eval env = BitVec.ofNat 64 (y.toNat >>> (x % 64) % 2) :=
+  WindowArith.bit_eval hidx hy
 
 /-- **The window so far with bit `j`** or'ed in at `j < 64`. -/
 theorem accS_eval {p b j : Nat} (hrax : env.regs .rax = BitVec.ofNat 64 p)
     (hb : bitW.eval env = BitVec.ofNat 64 b) (hsi : env.regs .rsi = BitVec.ofNat 64 j)
     (hp : p < 2 ^ 64) (hb2 : b < 2) (hj : j < 64) :
-    accS.eval env = BitVec.ofNat 64 (p ||| b <<< j) := by
-  show BinOp.apply .or .W64 (env.regs .rax)
-    (BinOp.apply .shl .W64 (bitW.eval env) ((Sym.un .trunc .W32 (.reg .rsi)).eval env)) = _
-  rw [hrax, hb, trunc_eval (e := .reg .rsi) hsi (by omega)]
-  simp only [BinOp.apply, low_W64, ext_W64, shiftCount_W64, Nat.mod_eq_of_lt hj]
-  have hs : b <<< j < 2 ^ 64 :=
-    lt_of_lt_of_le (bit_shl_lt j hb2) (Nat.pow_le_pow_right (by decide) (by omega))
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_or, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt hp, Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega), Nat.mod_eq_of_lt hs,
-    Nat.mod_eq_of_lt (Nat.or_lt_two_pow hp hs)]
+    accS.eval env = BitVec.ofNat 64 (p ||| b <<< j) :=
+  WindowArith.orShl_eval (A := .reg .rax) (B := bitW) (C := .reg .rsi) hrax hb hsi hp hb2 hj
 
 /-- Bits left: `j + 1` is not `width`. -/
 theorem moreC_eval {w j : Nat} (hcx : env.regs .rcx = BitVec.ofNat 64 w)
     (hsi : env.regs .rsi = BitVec.ofNat 64 j) (hw : w < 2 ^ 32) (hj : j + 1 < 2 ^ 32) :
-    moreC.eval env = !decide (w = j + 1) := by
-  show (!CmpOp.apply .eq .W32 (env.regs .rcx)
-    (BinOp.apply .add .W32 (env.regs .rsi) (BitVec.ofNat 64 1))) = _
-  rw [hcx, hsi]
-  congr 1
-  have e : BinOp.apply .add .W32 (BitVec.ofNat 64 j) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (j + 1) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [BinOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_add,
-      BitVec.toNat_ofNat]
-    omega
-  rw [e]
-  simp only [CmpOp.apply, low, Width.bits]
-  by_cases h : w = j + 1
-  · subst h; simp
-  · rw [decide_eq_false h, beq_eq_false_iff_ne]
-    intro e'
-    have := congrArg BitVec.toNat e'
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
-    omega
+    moreC.eval env = !decide (w = j + 1) :=
+  WindowArith.more_eval (W := .reg .rcx) (J := .reg .rsi) hcx hsi hw hj
 
 /-- The window is `0`. -/
 theorem zeroC_eval {x : Nat} (h : accS.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) :
-    zeroC.eval env = decide (x = 0) := by
-  show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (accS.eval env) (accS.eval env))
-    (BitVec.ofNat 64 0) = _
-  rw [h]
-  simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-  by_cases h0 : x = 0
-  · subst h0; rfl
-  · rw [decide_eq_false h0, beq_eq_false_iff_ne]
-    intro e
-    have := congrArg BitVec.toNat e
-    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx] at this
-    exact h0 this
+    zeroC.eval env = decide (x = 0) :=
+  WindowArith.zero_eval h hx
 
 end
 
