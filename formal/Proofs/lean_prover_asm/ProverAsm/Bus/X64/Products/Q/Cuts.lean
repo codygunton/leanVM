@@ -802,12 +802,12 @@ def hiAt : Sym :=
   .bin .add .W64 (.var 264) (.bin .mul .W64 (.bin .add .W64 b (.bin .mul .W64 b (.lit 2))) (.lit 8))
 
 /-- The block's end (`.LBB384_538`, after `hi`'s bounds check, directive 4622): RDI the block; the
-block's sums in vector registers (654 to 673) and words (675 to 678, and 674 at 480); `hi`'s row
+block's sums in vector registers (654 to 673) and words (675 to 678; 480 written back unchanged, the second clone's
+block, `R.wClones`); `hi`'s row
 (region `o0`, 24 bytes, read-only, ghost 679). -/
 def th (k : Nat) : Cut2 :=
   { qcut 4622 [(.rbx, vl k), (.rdi, .bin .shr .W64 (.var 612) loM)]
-      (wTb k ++ [⟨8, 96, 8, .var 675⟩, ⟨8, 104, 8, .var 676⟩, ⟨8, 224, 8, .var 677⟩, ⟨8, 232, 8, .var 678⟩,
-        ⟨8, 480, 8, .var 674⟩]) (rs := [(679, 24)]) (ro := [o0]) (al := [(hiAt, o0, 0)]) with
+      (wTb k ++ [⟨8, 96, 8, .var 675⟩, ⟨8, 104, 8, .var 676⟩, ⟨8, 224, 8, .var 677⟩, ⟨8, 232, 8, .var 678⟩]) (rs := [(679, 24)]) (ro := [o0]) (al := [(hiAt, o0, 0)]) with
     vregs := [(.mm9, lanes 654 4), (.mm10, lanes 658 4), (.mm4, lanes 662 2), (.mm8, lanes 664 2),
       (.mm12, lanes 666 2), (.mm11, lanes 668 2), (.mm14, lanes 670 2), (.mm7, lanes 672 2)] }
 

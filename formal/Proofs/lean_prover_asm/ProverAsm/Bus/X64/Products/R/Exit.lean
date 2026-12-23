@@ -53,14 +53,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
-/-- `PR` with its own facts `X`, which hold at every runtime state. -/
+/-- `PR` with other own facts `X`, which hold at every runtime state. -/
 theorem PR.withX {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
-    {g : Nat → BitVec 64} {d : MachineData} [Kraken.Labels]
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d)
+    {g : Nat → BitVec 64} {d : MachineData} [Kraken.Labels] {X0 : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X0)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : ∀ σ, X σ g d) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, -⟩ := h.rt
-  exact ⟨h.base, h.D, h.D64, h.task, h.vals, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6, hX σ⟩
+  exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6, hX σ⟩
 
 omit [Host] in
 /-- An `E` and then more, 24 bytes on. -/
@@ -123,14 +123,14 @@ values (`hcond`, the values' length ghost 423), so `D ≥ 1`: `PBin`. -/
 theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (afterRoots a) sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
     (hm : Match (push2.envAt k g st.data) wkPush2.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + bin.i))
     (hcond : (SBool.cmp .ult .W64 (.var 423) (.lit 2)).not.eval (push2.envAt k g st.data) = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) bin
       (fun g d => Base m0 g d ∧ PBin rt S σ0 m0 T pool wp cell dtpoff sc a
         (ProverAsm.Statement.Transcript.observed sp (root a 2)) (bytes ++ (root a 2).toBytes) g d)
       (gOf [] (push2.envAt k g st.data)) st' := by
-  have hvals := hA.p.2.1.1.vals
+  have hvals := hA.p.2.1.1.ones.2
   have h2 : 2 ≤ (g 423).toNat := by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, Bool.not_eq_true'] at hcond
     rw [BitVec.ult, decide_eq_false_iff_not] at hcond
@@ -140,8 +140,8 @@ theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hla := hA.p.2.1.2.1
   have hv := values_at cut2_std hA hm valsPush2.1 hla.1
   rw [← hla.2] at hv
-  exact push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide) hA hm hpc
-    okPush2Bin (by decide) (fun _ _ => rfl) pushedPush2.1 pushedPush2.2.1 (fresh2_none (by decide))
+  exact push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide)
+    (fun _ h => h.xlanes 2) hA hm hpc okPush2Bin (by decide) (fun _ _ => rfl) id pushedPush2.1 pushedPush2.2.1 (fresh2_none (by decide))
     (ps_alias rfl rfl) (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)) fun hpr' _ => ⟨hpr', hD, hv⟩
@@ -203,7 +203,7 @@ the result the new region (own region 0, the entry's RDI). -/
 theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (afterRoots a) sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
     (hm : Match (push2.envAt k g st.data) wkPush2.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + res.i))
     (hcond : (SBool.cmp .ult .W64 (.var 423) (.lit 2)).not.eval (push2.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
@@ -212,7 +212,7 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       (gOf [(150, .lit 0), (151, .lit 8)] (push2.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hfx := hA.fixed
-  have hvals := hA.p.2.1.1.vals
+  have hvals := hA.p.2.1.1.ones.2
   let env := push2.envAt k g st.data
   let g' := gOf [(150, .lit 0), (151, .lit 8)] env
   have hg : ∀ j, j ≠ 150 ∧ j ≠ 151 → g' j = g j := fun j hj => resσ_keep hj
@@ -244,8 +244,10 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     ⟨_, hr, inRange_add_self hi⟩
   obtain ⟨hL, hF⟩ := res_apart hpre
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
-  refine push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide) hA hm hpc
-    okPush2Res (by decide) (fun j hj => hg j (by omega)) pushedPush2.2.2.1 pushedPush2.2.2.2 ?_ ?_
+  refine push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide)
+    (fun _ h => h.xlanes 2) hA hm hpc okPush2Res (by decide) (fun j hj => hg j (by omega))
+    (fun h => ⟨fun t j => by rw [resσ_keep (by have := t.isLt; have := j.isLt; omega)]; exact h.1 t j, h.2⟩)
+    pushedPush2.2.2.1 pushedPush2.2.2.2 ?_ ?_
     (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)) fun hpr' _ => ⟨?_, ?_, ?_⟩
@@ -337,12 +339,12 @@ theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
   have hpr' := PR.stack hpre hpr hb'
       (fun j hj => hg j (by
-        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | rfl
+        rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
         · decide
         · decide
         · fin_cases t <;> decide
         · omega
-        · decide))
+        · interval_cases j <;> decide))
       hso hk hR
   have h152 : g' 152 = g 26 := rfl
   have hDg : (g' 152).toNat = a.D := by rw [h152]; exact hpr.D
@@ -365,7 +367,7 @@ theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (ps_alias rfl rfl) (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil))
-    ⟨?_, by rw [hDg]; exact hD, by rw [hDg], rfl, hv'⟩
+    ⟨?_, by rw [hDg]; exact hD, by rw [hDg], rfl, hv', .inl hDg, by rw [hDg]; simp, fun _ => rfl, rfl⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`
     simp only [show bin.dirty.tail = [(24, 0, 1)] from rfl, lims, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
