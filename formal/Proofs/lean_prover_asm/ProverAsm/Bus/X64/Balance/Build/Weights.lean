@@ -1,0 +1,336 @@
+module
+
+public import ProverAsm.Bus.X64.Balance.Build.Walks
+public import ProverAsm.Bus.X64.Balance.Steps.Alloc
+public import ProverAsm.Bus.X64.Balance.Steps.Scan
+public import ProverAsm.Bus.X64.Balance.SamplesRun
+public import ProverAsm.Bus.X64.Balance.Forms.StepM
+
+/-!
+# `prove_balance` from `β`'s draw to `count_weights`' block (776 to 781)
+
+At `β`'s draw (`cB`, 776) part A's facts (`PSm`) become what every later cut carries (`BaseE`, `base776`): the
+`FiatShamirState` (region 7) an entry region, `w`'s block (region 8) the one block. `count_weights` calls
+`malloc(384)` (778, `step_cB`); a null block panics (779); else the block is region 7 of `c781`, the newest of the
+blocks, and `F192::ONE`'s 16 bytes (`.Lanon...51`, a table of `balanceRodata`) region 8, an entry region
+(`step_c779`).
+-/
+
+namespace ProverAsm.Bus.X64.Balance.Steps
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq and_self)
+open ProverX64V3Clmul.Bus.LeafProveBalance (code)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
+@[expose] public section
+
+/-- The ghosts `vs` a leaf's edge from `A` to `B` gives (`sigmaOf`), each its value. -/
+def hasG (A B : Cut2) (vs : List (Nat × Sym)) (lf : Leaf) : Bool :=
+  vs.all fun q => sv (sigmaOf A B lf.S) q.1 == q.2
+
+theorem gOf_hasG [Kraken.Labels] {A B : Cut2} {vs : List (Nat × Sym)} {lf : Leaf} (h : hasG A B vs lf = true)
+    (env : Env) {j : Nat} {v : Sym} (hv : (j, v) ∈ vs) : gOf (sigmaOf A B lf.S) env j = v.eval env := by
+  have := List.all_eq_true.mp h _ hv
+  simp only [beq_iff_eq] at this
+  show (sv _ j).eval env = _
+  rw [this]
+
+/-- **At `β`'s draw**: no facts past `BaseE`'s. -/
+def Q776 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ _ => True
+
+/-- **After `count_weights`' `malloc(384)`** (779): RAX (ghost 31) null or a block of `L`. -/
+def Q779 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g _ =>
+  g 31 = 0 ∨ (g 31, 384) ∈ L
+
+/-- **`count_weights`' block** (781): region 7 (ghost 1400) a block of `L`. -/
+def Q781 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g _ =>
+  (g 1400, 384) ∈ L
+
+section
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+  {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {k : Nat}
+
+omit [Host] in
+theorem cB_rs : cB.rs = rsF ++ [(30, 240), (79, 384)] := rfl
+
+/-- **Part A's facts at `β`'s draw as `BaseE`**: the `FiatShamirState` (region 7) an entry region, `w`'s block
+(region 8) the one block. -/
+theorem base776 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
+    {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g st) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (BaseE rt S σ0 m0 a [7] cB Q776) g st := by
+  obtain ⟨σ, ⟨hL, -, hw, hnb, -⟩, -⟩ := hA.p
+  obtain ⟨hdf, hargs, -, -, -, -, -, hrt, -⟩ := hL
+  have hd : ∀ q ∈ cB.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
+      (q.1 ∈ cB.born ∧ ∃ j n, cB.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n) := fun q hq => by
+    simp only [cB, dirtyF, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl
+    · exact .inl ⟨rfl, by decide⟩
+    · exact .inr (.inl ⟨rfl, le_refl _⟩)
+    · exact .inr (.inr ⟨by decide, 30, 240, rfl, le_refl _⟩)
+    · exact .inr (.inr ⟨by decide, 79, 384, rfl, le_refl _⟩)
+  have h30 := g30_eq h hargs
+  have hreg : RegOk σ0 S m0 cB (entryB ++ [7]) g [(g 79, 384)] :=
+    regOkE_of h hA cB_rs rfl (fun _ _ => rfl) cB_rs fun r b nr h7 hb => by
+      rw [Cut.regions_get] at hb
+      rcases Nat.lt_or_ge r 9 with h9 | h9
+      · obtain rfl | rfl : r = 7 ∨ r = 8 := by omega
+        · simp only [cB, rsS, rsF_eq, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+            List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          refine .inl ⟨List.mem_singleton_self _, fun i hi => ?_⟩
+          rw [h30]
+          have hp := ps240_in (a := a) (ProverAsm.Transcript.X64Tier.inRange_add (psOf m0) hi)
+          obtain ⟨hno, hsc, hmp⟩ := ps_facts h hp
+          exact ⟨hmp, hno, hsc⟩
+        · simp only [cB, rsS, rsF_eq, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+            List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          exact .inr ⟨by decide, (g 79, 384), List.mem_singleton_self _, le_refl _, le_refl _⟩
+      · have hlen : cB.rs.length ≤ r := by rw [cB_rs, rsF_eq]; simp only [List.length_append, List.length_cons, List.length_nil]; omega
+        rw [List.getElem?_eq_none hlen] at hb
+        cases hb
+  refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hdf, hargs, σ, [(g 79, 384)],
+    ⟨hrt, hA.kept, ⟨List.pairwise_singleton _ _, fun x hx => ?_⟩,
+      fun p hp => input_kept h hS hA cB_rs rfl hd hp⟩, hreg, trivial⟩
+  rw [List.mem_singleton] at hx
+  subst hx
+  exact ⟨Nat.succ_pos _, hnb, hw⟩
+
+/-- **`count_weights`' `malloc(384)`** (778 to 779). -/
+theorem e776 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (BaseE rt S σ0 m0 a [7] cB Q776) g st)
+    {lf : Leaf} (hok : leafOk cB (.callTo { B := c779, p := 7, res := [(.rax, 31)], args := [(.rdi, .lit 384)] })
+      lf = true)
+    (hlim : (limOf lf.S).all (fun q => !([7] : List Nat).contains q.1) = true)
+    {st1 : MachineState} (hl : lf.Holds (cB.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 779) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c779
+      (BaseE rt S σ0 m0 a [] c779 Q779) g' st2) st1 := by
+  have hS : fsz ≤ S := by omega
+  have hrdi : (reg st1.data .rdi).toNat = 384 := by
+    rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _ (leafOk_call_arg hok (r := .rdi) (v := .lit 384) (by simp))]
+    rfl
+  have hrs : c779.rs = rsF ++ [] := (List.append_nil _).symm
+  have hpos : c779.rs.all (0 < ·.2) = true := by decide
+  have hborn : (List.range' 7 (c779.rs.length - 7)).all
+      (fun r => ([] : List Nat).contains r || c779.born.contains r) = true := by decide
+  have hbd : c779.bounds = alignF ++ [120, 1144, 1224, 2088].map fun o => alignFactAt 0 o 16 := rfl
+  refine (alloc_stepE (XB := []) h hSr hA cB_rs rfl hok hlim hl hstop rfl rfl hrs hpos hborn hbd
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ m.df = false)
+    (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, h2⟩) (n := 384) (by decide) (al := MallocAligned 384)
+    (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
+  intro st2 σ σ1 L _ _ _ _ _ _
+  have hg := gC_rax (sigmaOf cB c779 lf.S (exOf [(.rax, 31)] [])) 31 (cB.envAt k g st.data) st2.data
+  have h0 : (c779.envAt k (gC (sigmaOf cB c779 lf.S (exOf [(.rax, 31)] [])) [(.rax, 31)] []
+      (cB.envAt k g st.data) st2.data) st2.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
+    show (c779.regions _)[0]? = _
+    rw [Cut.regions_get, hrs, rsF_eq]
+    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some]
+    rw [gC_low (leafOk_call_low hok).2.1 (leafOk_call_low hok).2.2.1 _ _ (by decide : 17 < 31)]
+    exact congrArg (fun x => some (x, fsz + 72)) (base17 hA)
+  refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r hr => absurd hr List.not_mem_nil,
+    fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim, (fun _ hq => by cases hq), fun q hq => ?_, ?_⟩
+  · simp only [List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hq
+    obtain ⟨o, ho, rfl⟩ := hq
+    exact alignFact_ok h hS h0 (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+      (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+  · simp only [Q779, CallB.ghosts, hg]
+    unfold got
+    split
+    · exact .inl ‹_›
+    · exact .inr List.mem_cons_self
+
+/-- **At `β`'s draw** (`cB`): after `count_weights`' `malloc(384)`, at `c779`. -/
+theorem step_cB (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hSr : Sr + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop} {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c779
+      (BaseE rt S σ0 m0 a [] c779 Q779) g st) st := by
+  have hB := base776 h (by omega) hA
+  have hw := wB_ok
+  have hlim := wB_lim
+  rw [wB] at hw hlim
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw hlim
+  refine At2.walk hp hB (cuts := cutsC) (jt := jumpTargets) wB ⟨rfl, trivial⟩
+    ⟨fun st1 hl => e776 h hSr hmal hB hw.2 hlim hl rfl, trivial⟩
+
+/-- **A table of `balanceRodata`** (its first `n` bytes) is apart from the frame with the stack arguments and from
+the result. -/
+theorem table_apart_start (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
+    {t : Label × List UInt8} (ht : t ∈ balanceRodata) (hp : 0 < t.2.length) {n : Nat} (hn : n ≤ t.2.length) :
+    Apart (Kraken.Labels.label! t.1).toBitVec n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
+      Apart (Kraken.Labels.label! t.1).toBitVec n (reg m0 .rdi) 120 := by
+  have hy := table_mem ht
+  obtain ⟨⟨hnw, hst⟩, -, -⟩ := (pre_regs h).1 _ (List.mem_append_right _ hy)
+  have hargs := tables_apart h (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))) hy
+  have hres := tables_apart h (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)) hy
+  obtain ⟨hS0, -⟩ := stack_facts h
+  have h72 : (rspOf m0).toNat + 72 ≤ 2 ^ 64 := h.2.2.2.2.2.1
+  have hfz : fsz = 2464 := rfl
+  unfold Apart at hst hargs hres ⊢
+  unfold NoWrap at hnw
+  simp only [off] at hargs
+  rw [toNat_add_ofNat _ _ (by omega)] at hargs
+  rw [toNat_sub_ofNat hS0] at hst
+  rw [toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)]
+  dsimp only at hargs hres hst hnw ⊢
+  simp only [hfz] at hst hargs hres hS ⊢
+  generalize (rspOf m0).toNat = R at *
+  constructor <;> omega
+
+/-- **A table's byte is an entry byte.** -/
+theorem table_entry (h : BalancePre rt S σ0 T pool wp cell sc a m0) {t : Label × List UInt8} (ht : t ∈ balanceRodata)
+    {i : Nat} (hi : i < t.2.length) : EntryByte σ0 S m0 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
+  have hb := table_byte h ht hi
+  ⟨hb.1, hb.2.1, hb.2.2.1⟩
+
+omit [Host] in
+theorem one_mem : (oneLabel, wordsLE [1, 0, 0]) ∈ balanceRodata := by
+  simp [balanceRodata, productsRodata]
+
+omit [Host] in
+theorem one_len : (wordsLE [1, 0, 0]).length = 24 := by decide
+
+/-- **`count_weights`' block, nonnull** (779 to 781): region 7 the block, region 8 `F192::ONE`'s first 16 bytes. -/
+theorem e779_781 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c779 (BaseE rt S σ0 m0 a [] c779 Q779) g st)
+    {lf : Leaf} {wo : Option (List Write)}
+    (hok : leafOk c779 (.edge c781 7 (some [(1400, .var 31), (31, .var 32), (32, .var 33), (33, .var 34),
+      (34, .var 35), (35, .var 36), (1401, .label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51")]) wo) lf = true)
+    {st' : MachineState} (hl : lf.Holds (c779.envAt k g st.data) k st') (hnz : g 31 ≠ 0) :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 Q781)
+      (gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data)) st' := by
+  have hσ := leafOk_edge_sigma hok
+  have hrsA : c779.rs = rsF ++ [] := (List.append_nil _).symm
+  have hrs : c781.rs = rsF ++ [(1400, 384), (1401, 16)] := rfl
+  have hpos : c781.rs.all (0 < ·.2) = true := by decide
+  have hborn : (List.range' 7 (c781.rs.length - 7)).all
+      (fun r => ([8] : List Nat).contains r || c781.born.contains r) = true := by decide
+  have hbd : c781.bounds = alignF ++ [120, 1144, 1224, 2088].map fun o => alignFactAt 0 o 16 := rfl
+  have g1400 : gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) 1400 = g 31 := by rw [hσ]; rfl
+  have g1401 : gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) 1401 =
+      (Kraken.Labels.label! oneLabel).toBitVec := by rw [hσ]; rfl
+  have hlow : ∀ j < 31, gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data) j = g j :=
+    fun j hj => gOf_low (leafOk_edge_low hok).2 _ hj
+  have hreg7 : (c781.regions (gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data)))[7]? = some (g 31, 384) := by
+    rw [Cut.regions_get, hrs, rsF_eq]; simp only [List.cons_append, List.nil_append, List.getElem?_cons_succ,
+      List.getElem?_cons_zero, Option.map_some, g1400]
+  have hreg8 : (c781.regions (gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data)))[8]? =
+      some ((Kraken.Labels.label! oneLabel).toBitVec, 16) := by
+    rw [Cut.regions_get, hrs, rsF_eq]; simp only [List.cons_append, List.nil_append, List.getElem?_cons_succ,
+      List.getElem?_cons_zero, Option.map_some, g1401]
+  have hl9 : c781.rs.length = 9 := rfl
+  have hlen : ∀ {r b n}, (c781.regions (gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data)))[r]? = some (b, n) →
+      r < 9 := fun {r b n} hb => by
+    rw [Cut.regions_get] at hb
+    exact Classical.byContradiction fun hc => by
+      rw [List.getElem?_eq_none (by omega)] at hb
+      cases hb
+  obtain ⟨hapF, hapR⟩ := table_apart_start h hS one_mem (by rw [one_len]; decide) (n := 16) (by rw [one_len]; decide)
+  have h0B : (c781.envAt k (gOf (sigmaOf c779 c781 lf.S) (c779.envAt k g st.data)) st'.data).regions[0]? =
+      some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
+    show (c781.regions _)[0]? = _
+    rw [Cut.regions_get, hrs, rsF_eq]
+    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hlow 17 (by decide), base17 hA]
+  refine edge_stepE (XA := []) (XB := [8]) h hS hA hrsA rfl hrs hpos hborn hbd hok
+    (List.all_eq_true.mpr fun _ _ => rfl) hl fun σ L hs' hreg hq => ?_
+  have hL : (g 31, 384) ∈ L := hq.resolve_left hnz
+  obtain ⟨x, hxL, -⟩ : ∃ x ∈ L, x = (g 31, 384) := ⟨_, hL, rfl⟩
+  have hnew := (hs'.2.2.1.2 _ hL).2.1
+  refine ⟨fun r b n h7 hb => ?_, fun r hr => ?_, fun r r2 b n b2 n2 h7 hne hx hb hb2 hro => ?_,
+    fun q hq => ?_, fun q hq => ?_, show (_, 384) ∈ L by rw [g1400]; exact hL⟩
+  · obtain rfl | rfl : r = 7 ∨ r = 8 := by have := hlen hb; omega
+    · rw [hreg7, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inr ⟨by decide, _, hL, le_refl _, le_refl _⟩
+    · rw [hreg8, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inl ⟨List.mem_singleton_self _, fun i hi => table_entry h one_mem (by rw [one_len]; omega)⟩
+  · rw [List.mem_singleton] at hr
+    subst hr
+    refine ⟨by decide, by decide, fun b n hb => ?_⟩
+    rw [hreg8, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hy := table_mem one_mem
+    obtain ⟨⟨hnw, -⟩, -, -⟩ := (pre_regs h).1 _ (List.mem_append_right _ hy)
+    refine ⟨fun i hi => hs'.2.1 _ (table_byte h one_mem (by rw [one_len]; omega)).1, ?_, fun i hi =>
+      (table_byte h one_mem (by rw [one_len]; omega)).2.2.2.2⟩
+    unfold NoWrap at hnw ⊢
+    dsimp only at hnw
+    rw [one_len] at hnw
+    omega
+  · have hr8 : r = 8 ∨ r = 7 := by have := hlen hb; omega
+    rcases hr8 with rfl | rfl
+    · rw [hreg8, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have hr2 := hlen hb2
+      rcases Nat.lt_or_ge r2 7 with h27 | h27
+      · rcases c0_reg h hA hrsA rfl h27 (b := b2) (n := n2) (by
+          rw [Cut.regions_get, hrsA, List.getElem?_append_left (by rw [rsF_eq]; exact h27), ← rsF_regions hlow h27,
+            ← List.getElem?_append_left (by rw [rsF_eq]; exact h27), ← hrs, ← Cut.regions_get]; exact hb2)
+          with ⟨rfl, rfl, rfl⟩ | ⟨h0, he⟩
+        · exact hapF
+        · obtain rfl | hr2' : r2 = 1 ∨ 2 ≤ r2 := by omega
+          · have hb1 : b2 = reg m0 .rdi ∧ n2 = 120 := by
+              rw [Cut.regions_get, hrs, rsF_eq] at hb2
+              simp only [List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+                Option.some.injEq, Prod.mk.injEq] at hb2
+              exact ⟨hb2.1 ▸ (hlow 5 (by decide)).symm ▸ (hA.fixed.regs .rdi).symm ▸ rfl, hb2.2.symm⟩
+            obtain ⟨rfl, rfl⟩ := hb1
+            exact hapR
+          · exfalso
+            rcases hro with hro | hro
+            · exact hro (by decide)
+            · refine hro ?_
+              rcases (show r2 = 2 ∨ r2 = 3 ∨ r2 = 4 ∨ r2 = 5 ∨ r2 = 6 by omega) with rfl | rfl | rfl | rfl | rfl <;>
+                decide
+      · obtain rfl : r2 = 7 := by omega
+        rw [hreg7, Option.some.injEq, Prod.mk.injEq] at hb2
+        obtain ⟨rfl, rfl⟩ := hb2
+        exact LayoutTables.apart_of_new (by decide) (fun i hi => (hnew.2.2 i hi).1) (by decide)
+          (fun i hi => ⟨(table_byte h one_mem (by rw [one_len]; omega)).1,
+            (table_byte h one_mem (by rw [one_len]; omega)).2.1⟩) |> apart_flip
+    · exfalso
+      rcases hx with hx | ⟨h72, hx⟩
+      · exact absurd hx (by decide)
+      · obtain rfl : r2 = 8 := by have := hlen hb2; omega
+        exact hx (List.mem_singleton_self _)
+  · simp only [c781, List.mem_singleton] at hq
+    subst hq
+    show (Kraken.Labels.label! oneLabel).toBitVec = _ + BitVec.ofInt 64 0
+    rw [Env.base_eq (show (c781.envAt k _ st'.data).regions[8]? = _ from hreg8), BitVec.ofInt_ofNat, BitVec.add_zero]
+  · simp only [List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hq
+    obtain ⟨o, ho, rfl⟩ := hq
+    exact alignFact_ok h hS h0B (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+      (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+
+/-- **After `count_weights`' `malloc(384)`** (`c779`): a stop, or the block at `c781`. -/
+theorem step_c779 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c779 (BaseE rt S σ0 m0 a [] c779 Q779) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c781 (BaseE rt S σ0 m0 a [8] c781 Q781) g st) st := by
+  have hw := w779_ok
+  rw [w779] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1, h2⟩ := hw
+  have h1' := h1
+  simp only [leafOk, Bool.and_eq_true, beq_iff_eq] at h1'
+  refine At2.walk hp hA (cuts := cutsC) (jt := jumpTargets) w779 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h1'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
+     fun st' hl => .done _ (.inr ⟨_, e779_781 h hS hA h2 hl (nz_of_test hl.2.1)⟩), trivial⟩
+
+end
+
+end
+
+end ProverAsm.Bus.X64.Balance.Steps
