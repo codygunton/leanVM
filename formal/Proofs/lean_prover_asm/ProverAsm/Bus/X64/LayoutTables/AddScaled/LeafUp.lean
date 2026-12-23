@@ -408,11 +408,10 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       Up rt S σ0 m0 f g tf tg 0 cx (halfL a ks i kv) (ks.getD (midOld i) kv) (halfR b ks i kv) [] g'' st'.data := by
     intro st' hk1 hdf' hs1 hnd hon hlenN g'' hg
     have hR : ∀ p, (InRange a 544 p ∨ InRange b 544 p ∨ scratchRet m0 S p) ∨ (InRange ha 544 p ∨ scratchRet m0 S p) →
-        InRegions (nodeBlocks (.mk a ks []) ++ [(b, 544)] ++ []) p ∨ scratchRet m0 S p ∨ LenByte m0 p := by
-      have hnb : nodeBlocks (.mk a ks []) = [(a, 544)] := by simp [nodeBlocks, Node.size]
-      rw [hnb, List.append_nil]
-      have ma : (a, 544) ∈ [(a, 544)] ++ [(b, 544)] := List.mem_cons_self
-      have mb : (b, 544) ∈ [(a, 544)] ++ [(b, 544)] := by simp
+        InRegions ((Node.mk a ks []).blocks ++ [(b, 544)] ++ []) p ∨ scratchRet m0 S p ∨ LenByte m0 p := by
+      have ma : (a, 544) ∈ (Node.mk a ks []).blocks ++ [(b, 544)] ++ [] :=
+        List.mem_append_left _ (List.mem_append_left _ (by rw [Clone.blocks_mk]; exact List.mem_cons_self))
+      have mb : (b, 544) ∈ (Node.mk a ks []).blocks ++ [(b, 544)] ++ [] := by simp
       rintro p ((h' | h' | h') | h' | h')
       · exact .inl ⟨_, ma, h'⟩
       · exact .inl ⟨_, mb, h'⟩
@@ -425,11 +424,9 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     have hWM := worldM_frame hpre hS hk0 (world_m hW) (hk.trans hk1) hdf' hs fun p hp => by
       rcases hR p hp with ⟨y, hy, hr⟩ | h' | h'
       · refine .inl ⟨y, ?_, hr⟩
-        have : nodeBlocks (Node.mk a ks []) = [(a, 544)] := by simp [nodeBlocks, Node.size]
-        rw [this] at hy
-        simp only [List.mem_append, List.mem_singleton, List.not_mem_nil, or_false] at hy
-        rcases hy with rfl | rfl
-        · exact hav
+        simp only [List.append_nil, List.mem_append, List.mem_singleton] at hy
+        rcases hy with hy | rfl
+        · exact List.mem_append_left _ (by show y ∈ T.blocks; rw [← hAr.1]; exact blocks_plug cx _ hPS.ok y hy)
         · exact hbv
       · exact .inr (.inl h')
       · obtain ⟨j, -, hj, rfl⟩ := h'

@@ -14,7 +14,7 @@ the memory `d0` before the insertion, where `World` holds with the tree `T`:
 - the subtree `o` below the parents `ctx` is now `l`, `kup`, `r` (`l` at `o`'s address), their entries
   with the parents' `entryAdd T m 0` (the key `m` with `E::ZERO`), their blocks `o`'s, the new nodes
   `ys` and the clone's `xs`;
-- memory changed since `d0` only in `o`'s nodes, the new nodes (`ys`, and `ws` not yet in a node), on the
+- memory changed since `d0` only in `o`'s blocks, the new nodes (`ys`, and `ws` not yet in a node), on the
   stack, in `self`'s length (still the old one: the code counts the key once the climb ends) and off `self`
   and the tree (the runtime's, in a `malloc`); `l` is in memory below the parents, `r` with no parent, the
   key going up in its buffer; the runtime's part of the world (`WorldM`) holds now;
@@ -26,7 +26,6 @@ namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (nodeBlocks)
 open ProverAsm.Bus.X64.LayoutTables.Clone (usizeAt_congr)
 
 set_option Elab.async false
@@ -58,7 +57,7 @@ def Up (hl : Nat) (ctx : Path) (l : Node) (kup : KV) (r : Node) (ws : List (BitV
     Shape hl r ∧
     -- memory now
     WorldM rt σ0 m0 tf σ (formBlocks (some T) ++ ys ++ xs ++ ws) d ∧ Kept d0.dmem d.dmem ∧
-    SameOutside d0.dmem d.dmem (fun p => InRegions (nodeBlocks o ++ ys ++ ws) p ∨ scratchRet m0 S p ∨
+    SameOutside d0.dmem d.dmem (fun p => InRegions (o.blocks ++ ys ++ ws) p ∨ scratchRet m0 S p ∨
       LenByte m0 p ∨ ¬(InRange (reg m0 .rdi) 24 p ∨ InRegions (formBlocks (some T)) p)) ∧
     UsizeAt d.dmem (off (reg m0 .rdi) 16) (fk f g k).terms.length ∧
     NodeAt d.dmem hl (parOf ctx) l ∧ NodeAt d.dmem hl none r ∧ KeyBuf d.dmem kup ∧
@@ -146,11 +145,10 @@ theorem halves_pw {ctx : Path} {o T l r : Node} {kup : KV} {ys xs ws : List (Bit
   exact ((hp.append_right ws).pairwise_iff fun h => apart_symm h).mpr
     (((h1.pairwise_iff fun h => apart_symm h).mp hpw).sublist (List.sublist_append_left _ _))
 
-/-- A subtree's node blocks are the tree's. -/
-theorem nodeBlocks_mem {ctx : Path} {o T : Node} (hT : plug ctx o = T) (hok : PathOk ctx)
-    {b : BitVec 64 × Nat} (hb : b ∈ nodeBlocks o) : b ∈ formBlocks (some T) :=
-  hT ▸ blocks_plug ctx o hok b
-    ((ProverAsm.Bus.X64.LayoutOf.DropForms.blocks_perm o).mem_iff.mpr (List.mem_append_left _ hb))
+/-- A subtree's blocks are the tree's. -/
+theorem subtree_blk {ctx : Path} {o T : Node} (hT : plug ctx o = T) (hok : PathOk ctx)
+    {b : BitVec 64 × Nat} (hb : b ∈ o.blocks) : b ∈ formBlocks (some T) :=
+  hT ▸ blocks_plug ctx o hok b hb
 
 /-- **A byte of a key's words** is in its buffer's block. -/
 theorem keyBuf_in {kv : KV} (hle : kv.2.1.length ≤ kv.1.cap) {p : BitVec 64}
@@ -263,7 +261,7 @@ theorem up_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, hW0, hk0, hT, hPS, -, hH, -, -, -,
     -, hla, -, -, hWM, hk1, hs1, -⟩ := hU
   have hkd := hk0.trans hk1
-  have hnot : ∀ i < 16, ¬(InRegions (nodeBlocks o ++ ys ++ ws) (reg m0 .rdi + BitVec.ofNat 64 i) ∨
+  have hnot : ∀ i < 16, ¬(InRegions (o.blocks ++ ys ++ ws) (reg m0 .rdi + BitVec.ofNat 64 i) ∨
       scratchRet m0 S (reg m0 .rdi + BitVec.ofNat 64 i) ∨ LenByte m0 (reg m0 .rdi + BitVec.ofNat 64 i) ∨
       ¬(InRange (reg m0 .rdi) 24 (reg m0 .rdi + BitVec.ofNat 64 i) ∨
         InRegions (formBlocks (some T)) (reg m0 .rdi + BitVec.ofNat 64 i))) := by
@@ -273,7 +271,7 @@ theorem up_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     · refine worldM_not_self hpre hS hWM ⟨b, ?_, hin⟩ hsr
       simp only [List.mem_append] at hb ⊢
       rcases hb with (hb | hb) | hb
-      · exact .inl (.inl (.inl (nodeBlocks_mem hT hPS.ok hb)))
+      · exact .inl (.inl (.inl (subtree_blk hT hPS.ok hb)))
       · exact .inl (.inl (.inr hb))
       · exact .inr hb
     · exact (worldM_byte hpre hS hkd hWM (.inl hsr)).2.2 h
@@ -332,8 +330,7 @@ theorem up_parent (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
   rcases hq with ⟨y, hy, hr⟩ | h' | ⟨j, -, hj, rfl⟩ | h'
   · simp only [List.mem_append] at hy
     rcases hy with (hy | hy) | hy
-    · exact .inl ⟨y, (ProverAsm.Bus.X64.LayoutOf.DropForms.blocks_perm o).mem_iff.mpr
-        (List.mem_append_left _ hy), hr⟩
+    · exact .inl ⟨y, hy, hr⟩
     · exact .inr (hnT (hTy q ⟨y, List.mem_append_left _ hy, hr⟩))
     · exact .inr (hnT (hTy q ⟨y, List.mem_append_right _ hy, hr⟩))
   · exact .inr (hnT fun ⟨b, hb, hr⟩ =>

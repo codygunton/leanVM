@@ -16,7 +16,6 @@ namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (nodeBlocks)
 open ProverAsm.Bus.X64.LayoutTables.Clone (usizeAt_congr)
 
 set_option Elab.async false
@@ -124,7 +123,7 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
     fun q ⟨b, hb, hr⟩ => ⟨b, by simp [hb], hr⟩
   -- the bytes memory changed since `d0`
   have hsC := hs1.trans hs
-  have hRC : ∀ q, ((InRegions (nodeBlocks o ++ ys ++ []) q ∨ scratchRet m0 S q ∨ LenByte m0 q ∨
+  have hRC : ∀ q, ((InRegions (o.blocks ++ ys ++ []) q ∨ scratchRet m0 S q ∨ LenByte m0 q ∨
       ¬(InRange (reg m0 .rdi) 24 q ∨ InRegions (formBlocks (some T)) q)) ∨
       (scratchRet m0 S q ∨ LenByte m0 q ∨ InRegions P.blocks q)) →
       InRegions n0.blocks q ∨ ¬InRegions (plug cx n0).blocks q := by
@@ -137,10 +136,7 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
     rcases hq with (⟨b, hb, hr⟩ | h' | h' | h') | (h' | h' | h')
     · simp only [List.append_nil, List.mem_append] at hb
       rcases hb with hb | hb
-      · refine .inl ⟨b, ?_, hr⟩
-        have := (blocks_setEdge a ks es hi o).mem_iff.mpr (List.mem_append_left _
-          ((ProverAsm.Bus.X64.LayoutOf.DropForms.blocks_perm o).mem_iff.mpr (List.mem_append_left _ hb)))
-        exact this
+      · exact .inl ⟨b, (blocks_setEdge a ks es hi o).mem_iff.mpr (List.mem_append_left _ hb), hr⟩
       · exact .inr (hYX q ⟨b, List.mem_append_left _ hb, hr⟩)
     · exact .inr (hsr h')
     · exact .inr (hlb h')
@@ -151,7 +147,7 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
   have hTd : NodeAt d.dmem (hl + 1 + cx.length) none (plug cx P) :=
     nodeAt_plug cx hok' (by rw [hTn]; exact hT0) hbo hn rfl hsC hRC
   -- `self`'s root and height
-  have hnot16 : ∀ j < 16, ¬((InRegions (nodeBlocks o ++ ys ++ []) (reg m0 .rdi + BitVec.ofNat 64 j) ∨
+  have hnot16 : ∀ j < 16, ¬((InRegions (o.blocks ++ ys ++ []) (reg m0 .rdi + BitVec.ofNat 64 j) ∨
       scratchRet m0 S (reg m0 .rdi + BitVec.ofNat 64 j) ∨ LenByte m0 (reg m0 .rdi + BitVec.ofNat 64 j) ∨
       ¬(InRange (reg m0 .rdi) 24 (reg m0 .rdi + BitVec.ofNat 64 j) ∨
         InRegions (formBlocks (some T)) (reg m0 .rdi + BitVec.ofNat 64 j))) ∨
@@ -168,7 +164,7 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
     · refine worldM_not_self hpre hS hWM ⟨b, ?_, hin⟩ hsr
       simp only [List.append_nil, List.mem_append] at hb ⊢
       rcases hb with hb | hb
-      · exact .inl (.inl (nodeBlocks_mem hT hok hb))
+      · exact .inl (.inl (subtree_blk hT hok hb))
       · exact .inl (.inr hb)
     · exact hscr h'
     · exact hlb h'
