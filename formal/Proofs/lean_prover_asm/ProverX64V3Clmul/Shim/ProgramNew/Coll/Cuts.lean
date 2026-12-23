@@ -41,21 +41,28 @@ def cw : List Write := chunkW ++ [slotW 144 (.var 72)]
 /-- `cw` without `24(%rsp)`, which the loop reuses for the front's edge. -/
 def cwx : List Write := chunkW.erase (slotW 24 (.var 70)) ++ [slotW 144 (.var 72)]
 
-/-- The words the loop adds: the words left (`48(%rsp)`), the map's length (`16(%rsp)`, the `Vec`'s
-capacity at `312(%rsp)`), the `Vec`'s buffer (`320(%rsp)`), the front's tag (`64(%rsp)`). -/
-def loopW : List Write :=
-  [slotW 48 (.var 67), slotW 16 (.var 77), slotW 312 (.var 77), slotW 320 (.var 73), slotW 64 (.lit 1)]
+/-- The words the loop adds before the first leaf: the words left (`48(%rsp)`), the map's length
+(`16(%rsp)`, the `Vec`'s capacity at `312(%rsp)`), the `Vec`'s buffer (`320(%rsp)`). -/
+def loopW0 : List Write :=
+  [slotW 48 (.var 67), slotW 16 (.var 77), slotW 312 (.var 77), slotW 320 (.var 73)]
+
+/-- The words the loop adds from the first leaf on: `loopW0` and the front's tag (`64(%rsp)`). -/
+def loopW : List Write := loopW0 ++ [slotW 64 (.lit 1)]
+
+/-- The words of the end, which an empty map reaches without the loop: the words left, the `Vec`'s
+capacity (ghost `106`, the map's length) and buffer. -/
+def endW : List Write := [slotW 48 (.var 67), slotW 312 (.var 106), slotW 320 (.var 73)]
 
 /-- **The call of `__rust_alloc`** (`32 len` bytes, align 8), returning to `al`; `handle_error`
 (an allocation failure) returns past its call. -/
 def pa : Cut2 :=
-  mk (label_227Offset + 21) [(.rdi, .var 82), (.rsi, .lit 8), (.rbx, .var 69), (.rbp, .var 71),
+  mk (label_227Offset + 21) [(.rdi, .var 82), (.rsi, .lit 8), (.rbx, .var 69), (.rbp, .var 77),
     (.r14, .var 82), (.r15, .var 79)]
     (cw ++ [slotW 32 (.var 71), slotW 48 (.var 67)]) (ret := label_227Offset + 22)
 
 /-- **After `__rust_alloc`**: RAX its result (ghost `73`). -/
 def al : Cut2 :=
-  mk (label_227Offset + 22) [(.rax, .var 73), (.rbx, .var 69), (.rbp, .var 71), (.r14, .var 82),
+  mk (label_227Offset + 22) [(.rax, .var 73), (.rbx, .var 69), (.rbp, .var 77), (.r14, .var 82),
     (.r15, .var 79)]
     (cw ++ [slotW 32 (.var 71), slotW 48 (.var 67)]) (ret := label_322Offset + 10)
 
@@ -64,7 +71,7 @@ def al : Cut2 :=
 def hd0 : Cut2 :=
   mk label_233Offset [(.rax, .var 78), (.r15, .var 79), (.r14, .lit 0), (.rbx, .var 69),
     (.r12, .lit 0), (.r13, .var 73)]
-    (cw ++ loopW ++ [slotW 32 (.var 78)])
+    (cw ++ loopW0 ++ [slotW 32 (.var 78)])
 
 /-- **The loop's head, a later entry**: R14 the front's leaf (region `11`), its edge at
 `24(%rsp)`. -/
@@ -102,7 +109,7 @@ def st2 : Cut2 :=
 /-! ## The first entry's descent from the root -/
 
 /-- The words of the first entry's descent: `24(%rsp)` the height. -/
-def dW : List Write := cw ++ loopW ++ [slotW 32 (.var 78)]
+def dW : List Write := cw ++ loopW0 ++ [slotW 32 (.var 78)]
 
 /-- **The root's descent, a step at a time** (`.LBB188_240`): RBX the node (region `11`), RCX the
 steps done, RAX the steps by one. -/
@@ -166,7 +173,7 @@ def nx (j : Nat) : Cut2 :=
 /-! ## The end: the front's path freed -/
 
 /-- The words at the end: the words left in R13 again. -/
-def zW : List Write := cwx ++ loopW
+def zW : List Write := cwx ++ endW
 
 /-- **The path's node** (`.LBB188_303`): R14 (region `11`), RBP the `Vec`'s length. -/
 def z : Cut2 :=
@@ -185,24 +192,30 @@ def za : Cut2 :=
   mk (label_305Offset + 5) [(.rbx, .ptr 11 0), (.r15, .label "free"), (.rbp, .var 77),
     (.r13, .var 67)] zW (extra := [(88, 368)]) (ro := [11]) (born := [11])
 
-/-- **The root's `free`** (RDI), through R15, returning to `zf`. -/
+/-- **The root's `free`** (RDI), through R15, returning to `zf0`. -/
 def zc : Cut2 :=
   mk (label_307Offset + 3) [(.rdi, .var 89), (.r15, .label "free"), (.rbp, .var 77),
     (.r13, .var 67)] zW (ret := label_308Offset)
 
 /-- **The map freed** (`.LBB188_308`): RBP the `Vec`'s length. -/
-def zf : Cut2 := mk label_308Offset [(.rbp, .var 77), (.r13, .var 67)] zW
+def zf0 : Cut2 := mk label_308Offset [(.rbp, .var 77), (.r13, .var 67)] zW
+
+/-- `zf0`, the `Vec`'s capacity ghost `77` (`zf0`'s `106` equals it). -/
+def zf : Cut2 :=
+  mk label_308Offset [(.rbp, .var 77), (.r13, .var 67)]
+    (cwx ++ [slotW 48 (.var 67), slotW 312 (.var 77), slotW 320 (.var 73)])
 
 /-- **The empty map's descent, a step at a time** (`.LBB188_266`): RBX the node (region `11`). -/
 def zd : Cut2 :=
-  mk label_266Offset [(.rbx, .ptr 11 0), (.rcx, .var 83), (.rax, .var 82), (.r13, .var 67)] cw
-    (extra := [(75, 376)]) (ro := [11]) (born := [11])
+  mk label_266Offset [(.rbx, .ptr 11 0), (.rcx, .var 83), (.rax, .var 82), (.rbp, .var 77),
+    (.r13, .var 67)]
+    (cw ++ endW) (extra := [(75, 376)]) (ro := [11]) (born := [11])
 
 /-- **The empty map's descent by eight**, at its `j`th load: the node (region `11`) in R14 (`j = 0`)
 or RCX. -/
 def zx (j : Nat) : Cut2 :=
   mk (label_302Offset + 1 + j) [(if j = 0 then .r14 else .rcx, .ptr 11 0), (.rax, .var 82),
-    (.r13, .var 67)] cw (extra := [(75, 376)]) (ro := [11]) (born := [11])
+    (.rbp, .var 77), (.r13, .var 67)] (cw ++ endW) (extra := [(75, 376)]) (ro := [11]) (born := [11])
 
 /-- The jump hints of the walks (`jumpTable code` from `.LBB188_227` to `.LBB188_322`, a literal:
 the walks check each target). -/
