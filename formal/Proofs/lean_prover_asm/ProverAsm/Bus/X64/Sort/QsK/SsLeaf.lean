@@ -23,6 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 open ProverAsm.Bus.X64.Sort.Qs
+open ProverAsm.Bus.X64.Sort.QsK.SsF (vC)
 open ProverAsm.Bus.X64.Sort.SmallP (hl srcL srcR Ins cpB put_elem regions_of)
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 
