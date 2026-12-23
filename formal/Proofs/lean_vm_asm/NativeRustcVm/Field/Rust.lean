@@ -1,0 +1,108 @@
+module
+
+public import Common.Clmul.Rust
+
+/-!
+# `field.rs`, transcribed
+
+The word arithmetic of `Bridge/rustc_vm/vm/src/field.rs` on `BitVec 64`, line by line, as the symbolic
+executor meets it (`&&&`, `*`, `^^^`, `|||`, shifts, `BitVec.reverse` for `rbit`), over the
+carry-less product (`clmulLow`, `clmul`), the reduction by `x^64 = x^4 + x^3 + x + 1` (`reduce`), the
+product in `K` (`kmul`) and the square by spreading the bits to the even positions (`spread`, `ksquare`)
+that `Common.Clmul.Rust` transcribes: the product by `x` (`timesX`), in `E` by Karatsuba
+(`ewMul`), the square in `E` (`ewSquare`), the power (`kpow`, `kpowLoop`), the Itoh-Tsujii inverse
+(`sq`, `kinv`), and `bit_length`'s halving loop as rustc unrolls it (`bitLengthStep`, `bitLength`),
+with its uses `log2_ceil`, `log2_strict`.
+
+Each is the model's (`NativeVm.Model`): `kmul_eq` (`NativeRustcVm.Field.Clmul`), `ksquare_eq`,
+`ewSquare_eq` (`…Square`), `ewMul_eq` (`…EW`), `kpow_eq`, `kinv_eq` (`…Pow`), `bitLength_eq`,
+`log2Ceil_eq`, `log2Strict_eq` (`…BitLength`).
+-/
+
+namespace NativeRustcVm.Field
+
+@[expose] public section
+
+/-- `times_x`: `x·a` in `K`, a shift and the modulus's low terms where `x^63` spills. -/
+def timesX (a : BitVec 64) : BitVec 64 := a <<< 1 ^^^ ((0#64 - (a >>> 63)) &&& 0x1B#64)
+
+/-- `EW::square`: square each limb, then fold `y⁴ = y² + y`. -/
+def ewSquare (a0 a1 a2 : BitVec 64) : BitVec 64 × BitVec 64 × BitVec 64 :=
+  let s0 := ksquare a0
+  let s1 := ksquare a1
+  let s2 := ksquare a2
+  (s0, s2, s1 ^^^ s2)
+
+/-- `EW::mul`: six carry-less products and three reductions, with `y³ = y + 1`. -/
+def ewMul (a0 a1 a2 b0 b1 b2 : BitVec 64) : BitVec 64 × BitVec 64 × BitVec 64 :=
+  let p0 := clmul a0 b0
+  let p1 := clmul a1 b1
+  let p2 := clmul a2 b2
+  let e1 := clmul (a0 ^^^ a1) (b0 ^^^ b1)
+  let e2 := clmul (a0 ^^^ a2) (b0 ^^^ b2)
+  let e3 := clmul (a1 ^^^ a2) (b1 ^^^ b2)
+  let e1l := e1.1 ^^^ p0.1 ^^^ p1.1
+  let e1h := e1.2 ^^^ p0.2 ^^^ p1.2
+  let e2l := e2.1 ^^^ p0.1 ^^^ p2.1 ^^^ p1.1
+  let e2h := e2.2 ^^^ p0.2 ^^^ p2.2 ^^^ p1.2
+  let e3l := e3.1 ^^^ p1.1 ^^^ p2.1
+  let e3h := e3.2 ^^^ p1.2 ^^^ p2.2
+  (reduce (p0.1 ^^^ e3l) (p0.2 ^^^ e3h), reduce (e1l ^^^ e3l ^^^ p2.1) (e1h ^^^ e3h ^^^ p2.2),
+    reduce (e2l ^^^ p2.1) (e2h ^^^ p2.2))
+
+/-- `kpow`'s loop: `while n != 0 { if n & 1 == 1 { acc = kmul(acc, base) } base =
+ksquare(base); n >>= 1 }`, then `acc`. -/
+def kpowLoop (base acc n : BitVec 64) : BitVec 64 :=
+  if _h : n = 0 then acc
+  else kpowLoop (ksquare base) (if n &&& 1#64 = 1#64 then kmul acc base else acc) (n >>> 1)
+termination_by n.toNat
+decreasing_by
+  have : n.toNat ≠ 0 := fun h0 ↦ _h (BitVec.eq_of_toNat_eq (by simpa using h0))
+  simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.pow_one]
+  omega
+
+/-- `kpow`: `a^n` in `K`, square-and-multiply from the low bit. -/
+def kpow (a n : BitVec 64) : BitVec 64 := kpowLoop a 1#64 n
+
+/-- `kinv`'s `sq`: `n` squarings, `while i < n { v = ksquare(v); i += 1 }`. -/
+def sq (v : BitVec 64) : Nat → BitVec 64
+  | 0 => v
+  | n + 1 => sq (ksquare v) n
+
+/-- `kinv`: `a^(2^64 - 2)` by Itoh-Tsujii, `t_k = a^(2^k - 1)`. -/
+def kinv (a : BitVec 64) : BitVec 64 :=
+  let t1 := a
+  let t2 := kmul (sq t1 1) t1
+  let t3 := kmul (sq t2 1) t1
+  let t6 := kmul (sq t3 3) t3
+  let t12 := kmul (sq t6 6) t6
+  let t24 := kmul (sq t12 12) t12
+  let t48 := kmul (sq t24 24) t24
+  let t60 := kmul (sq t48 12) t12
+  let t63 := kmul (sq t60 3) t3
+  sq t63 1
+
+/-- One step of `bit_length`'s loop at shift `s`, on `(n, v)`: `if v >> s != 0 { n += s; v >>= s }`. -/
+def bitLengthStep (s : Nat) (p : BitVec 64 × BitVec 64) : BitVec 64 × BitVec 64 :=
+  if p.2 >>> s ≠ 0 then (p.1 + BitVec.ofNat 64 s, p.2 >>> s) else p
+
+/-- `bit_length`: the loop over `s = 32, 16, 8, 4, 2, 1` (unrolled by rustc), then
+`n + (v != 0) as usize`. -/
+def bitLength (v : BitVec 64) : BitVec 64 :=
+  let p := bitLengthStep 1 (bitLengthStep 2 (bitLengthStep 4 (bitLengthStep 8
+    (bitLengthStep 16 (bitLengthStep 32 (0#64, v))))))
+  p.1 + if p.2 ≠ 0 then 1#64 else 0#64
+
+/-- `u64::saturating_sub`. -/
+def satSub (a b : BitVec 64) : BitVec 64 := if b ≤ a then a - b else 0#64
+
+/-- `log2_ceil` (`layout.rs`): `bit_length(value.saturating_sub(1))`. -/
+def log2Ceil (value : BitVec 64) : BitVec 64 := bitLength (satSub value 1#64)
+
+/-- `log2_strict` (`layout.rs`). -/
+def log2Strict (value : BitVec 64) : Option (BitVec 64) :=
+  if value ≠ 0 ∧ value &&& (value - 1#64) = 0 then some (bitLength value - 1#64) else none
+
+end
+
+end NativeRustcVm.Field

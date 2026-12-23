@@ -1,0 +1,290 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Worker.OutKit
+
+/-!
+# The segment worker (x86-64): the output path's calls that give blocks back
+
+- `Mid.release`: the segment's facts after the runtime took back some of its blocks;
+- `drop_call`: `drop_glue::<Out>` of the out at frame 888 (`OutDropSpec`), its blocks given back;
+- `free_call`: `free` of one of the segment's blocks (`FreeSpec`).
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Worker
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier (VecHdr InRegions Region LiveSwap BlocksLive)
+open ProverAsm.Model.Execute (Plan WalkState GPowTable Cell)
+open ProverAsm.Model.Segments (Prediction Arg SegOut SharedGPowTable)
+open ProverX64V3Clmul.Execute.SegRun
+open ProverX64V3Clmul.Execute.ExecuteRunClosure0 (code)
+
+public section
+
+variable {T : Type}
+
+section
+variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+
+/-- **The segment's facts after the runtime took back its blocks `bo`**, a call from the frame's
+base given `G` within them. -/
+theorem Mid.release (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region}
+    {bo rest : List Region} {F : Option (Nat → Cell)} {d1 d2 : MachineData}
+    (h : Mid c cc σ' bl (bo ++ rest) F d1) (h1 : c.lo ≤ cc) (h2 : cc < c.hi)
+    (hd : rspOf d1 = c.fr.base) {G : BitVec 64 → Prop} (hG : ∀ q, G q → InRegions bo q)
+    (hpost : RtPost c.rt c.S σ' σ'' G d1 d2) (hsw : LiveSwap σ' σ'' bo []) :
+    Mid c cc σ'' bl rest F d2 := by
+  have hpos := h.xbDisj.2
+  have hpw := List.pairwise_append.mp h.xbDisj.1.2
+  have hrt : c.fr.RtNow σ'' (rest ++ doneBlocks bl c.lo cc) d2 := by
+    refine Fr.RtNow.take he.ok (bo := bo) (by rw [← List.append_assoc]; exact h.rt) h.kept hpost
+      hG hsw (fun b hb ↦ hpos b (List.mem_append_left _ hb)) fun b hb hbo ↦ ?_
+    have hb0 := hpos b (List.mem_append_left _ hbo)
+    rcases List.mem_append.mp hb with hb | hb
+    · exact Outs.not_apart_self hb0 (hpw.2.2 b hbo b hb)
+    · exact h.xbFoot b (List.mem_append_left _ hbo) 0 hb0
+        (.inr (.inl ⟨b, hb, inRange_of_lt _ hb0⟩))
+  refine h.call he h1 h2 hd (fun a ha ↦ ?_) (fun a ha hf ↦ ?_) hpost hrt
+    (fun b hb ↦ h.xbFoot b (List.mem_append_right _ hb))
+    ⟨⟨fun b hb ↦ h.xbDisj.1.1 b (List.mem_append_right _ hb), hpw.2.1⟩,
+      fun b hb ↦ hpos b (List.mem_append_right _ hb)⟩
+  · obtain ⟨b, hb, hin⟩ := hG a ha
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    exact .inl (h.rt.heapish (List.mem_append_left _ (List.mem_append_left _ hb)) i hi)
+  · obtain ⟨b, hb, hin⟩ := hG a ha
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    exact h.xbFoot b (List.mem_append_left _ hb) i hi hf
+
+end
+
+section
+variable [GPowTable T] [SharedGPowTable T] {c : Call T} [Host] {k : Nat}
+
+omit [GPowTable T] [SharedGPowTable T] in
+/-- **A call into the runtime from a later cut**, its `RtPost` given the segment's blocks `bo`: the
+call's effect, every region of the cut clean. -/
+theorem seg_callEff (he : c.Entry) {A B : Cut2} {j : Nat}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) (hArs : A.rs = segRs)
+    (hAlab : A.labels = gotLs) {cc : Nat} (hgh : Ghosts c g cc) (hcc : cc < c.hi)
+    {σ' σ'' : RtState} {xb : List Region} {bo : List Region} (hbo : ∀ b ∈ bo, b ∈ xb)
+    {d1 d2 : MachineData} (hrt : c.fr.RtNow σ' xb d1) (hd : rspOf d1 = c.fr.base)
+    (hk0 : Kept c.m0.dmem d1.dmem) (hk1 : Kept st.data.dmem d1.dmem) {G : BitVec 64 → Prop}
+    (hG : ∀ q, G q → InRegions bo q) (hpost : RtPost c.rt c.S σ' σ'' G d1 d2)
+    {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)} :
+    CallEff (A.envAt k g st.data) c.Out c.m0 B g' p clim (c.fr.rtFoot σ' d1 G) d1 d2 := by
+  have hA16 : A.rs.take 16 = segRs := by rw [hArs]; rfl
+  have hbg : BaseG c g := base_of (segRs_take7 hA16) hAlab he hA
+  have hcl : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
+      (A.envAt k g st.data).regions[r]? = some (b, n) → c.fr.Clean b n := fun r b n hr ↦ by
+    have hr16 : r < 16 := by
+      have := regions_lt (B := A.toCut) hr
+      rw [show A.toCut.rs = A.rs from rfl, hArs] at this
+      simpa [segRs, entryRs, envRs] using this
+    exact seg_clean16 he hbg hgh hcc hA16 hr16 hr
+  have hheap : ∀ q, G q → c.fr.Heapish q := fun q hq ↦ by
+    obtain ⟨b, hb, hin⟩ := hG q hq
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    exact hrt.heapish (hbo b hb) i hi
+  refine CallEff.mono (Fr.callEff_rt he.ok hrt hd hk0 hheap hpost
+    (fun r b n hr i hi ↦ hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi ↦ ?_)
+    fun _ h ↦ .inl h
+  have hc := hcl r b n hr
+  exact ⟨Fr.not_own_clean hrt.own hc hi, he.ok.not_scratch_clean hd hc hi,
+    fun h ↦ Fr.heapish_not_clean (hheap _ h) hc hi rfl⟩
+
+/-- **`drop_glue::<Out>` of the out at frame 888** from a later cut `A`, the leaf writing only the
+frame (`lim`): the out holding `og` and owning the segment's blocks `bo`, the runtime takes them
+back; at `B` with the ghosts `gC σ`, the segment's blocks `rest`, or a stop. -/
+theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2} {j j' : Nat}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) (hArs : A.rs = segRs)
+    (hAlab : A.labels = gotLs) (hBrs : B.rs = segRs) (hal : B.aliases = segAl)
+    (hbd : B.bounds = segBd) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ExecuteRunVec2.entryLabel B.i))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : callL σ A B 16 S [] [] lim [] = true)
+    (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InRange c.fr.base frameSize a)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 888))
+    {cc : Nat} {bo rest : List Region} {F : Option (Nat → Cell)}
+    (hseg : InSeg c g cc (bo ++ rest) F st.data)
+    (hgh : Ghosts c (gC σ [] [] (A.envAt k g st.data) st.data) cc)
+    (hn : gC σ [] [] (A.envAt k g st.data) st.data 39 = BitVec.ofNat 64 c.nn)
+    (hnlt : c.nn < 2 ^ 60) {og : SegOut}
+    (hout : ∃ x, OutAt st1.data.dmem c.outF x og)
+    (hheap : c.K.Heap st1.data.dmem c.outF (c.outF + 288#64) (c.outF + 560#64) og.1 og.2.1
+      og.2.2 bo)
+    (hP : ∀ st2 : MachineState,
+      InSeg c (gC σ [] [] (A.envAt k g st.data) st2.data) cc rest F st2.data →
+      P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 frameSize c.Out (heap c j') B P'
+      (gC σ [] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+  simp only [callL, Bool.and_eq_true] at hok
+  obtain ⟨hok, hcv⟩ := hok
+  set E := A.envAt k g st.data with hE
+  have hA16 : A.rs.take 16 = segRs := by rw [hArs]; rfl
+  have hB16 : B.rs.take 16 = segRs := by rw [hBrs]; rfl
+  have h0 := region0 (segRs_take1 hA16) hA
+  have hW : writesWithin S lim = true := by
+    simp only [callOk2, Bool.and_eq_true] at hok; exact hok.1.1.1.1.2
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hseg1 : InSeg c g cc (bo ++ rest) F st1.data :=
+    hseg.frame he (d1 := st1.data) hk1 (hm.sameOutside_within hA.wf hW)
+      (fun q h ↦ FrameW.of_frame (hlim q h)) (hm.df.trans hseg.df) fun _ _ ↦ rfl
+  obtain ⟨h1, h2, hg1, hdf1, σ', bl, hmid⟩ := hseg1
+  have hrsp1 : rspOf st1.data = c.fr.base := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp,
+      show (Sym.ptr 0 0 : Sym) = Sym.ptr 0 ((0 : Nat) : Int) from rfl, eval_ptr h0]
+    exact BitVec.add_zero _
+  have hrdi1 : reg st1.data .rdi = c.outF := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi,
+      show (Sym.ptr 0 888 : Sym) = Sym.ptr 0 ((888 : Nat) : Int) from rfl, eval_ptr h0]
+  have hxbo : ∀ b ∈ bo, b ∈ bo ++ rest ++ doneBlocks bl c.lo cc := fun b hb ↦
+    List.mem_append_left _ (List.mem_append_left _ hb)
+  have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false ∧
+      (∃ x, OutAt st1.data.dmem (reg st1.data .rdi) x og) ∧
+      c.K.Heap st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdi + 288#64)
+        (reg st1.data .rdi + 560#64) og.1 og.2.1 og.2.2 bo ∧
+      BlocksLive σ' st1.data.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo := by
+    rw [hrdi1]
+    refine ⟨he.ok.rtPre_call hmid.rt hrsp1 hmid.kept, hdf1, hout, hheap, fun b hb ↦
+      ⟨(hmid.rt.live b).mpr (.inl (hxbo b hb)), (hmid.rt.handed b (hxbo b hb)).1,
+        (hmid.rt.handed b (hxbo b hb)).2.1⟩,
+      fun b hb ↦ hmid.xbDisj.1.1 b (List.mem_append_left _ hb),
+      (List.pairwise_append.mp hmid.xbDisj.1.2).1⟩
+  have hpc' : Stop.Ok E k st1 (.call ExecuteRunVec2.entryLabel B.i) := hpc
+  have hspec := hdrop σ' og bo
+  unfold SpecOrStop at hspec
+  refine At2.callS (Stp := AtStop) (B := B) (P' := P') (H' := heap c j') hA hm hpc'
+    (Pc := fun m ↦ RtPre c.rt c.S σ' m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x og) ∧
+      c.K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) og.1 og.2.1
+        og.2.2 bo ∧ BlocksLive σ' m.dmem bo ∧ ProverAsm.Statement.TranscriptTier.Disjoint bo)
+    (Qc := fun m m' ↦ ∃ σ'', RtPost c.rt c.S σ' σ'' (InRegions bo) m m' ∧
+      LiveSwap σ' σ'' bo [] ∧ m'.df = false) hspec hPc rfl
+    (σ := σ) (res := []) (resM := []) (p := 16) (lim := lim) (clim := []) (cp := [])
+    (Rc := c.fr.rtFoot σ' st1.data (InRegions bo)) hok fun st2 ⟨σ'', hpost, hsw, hdf2⟩ ↦ ?_
+  have hgg : gC σ [] [] E st2.data = gC σ [] [] E st.data := rfl
+  refine ⟨seg_callEff he hA hArs hAlab hg1 h2 hxbo hmid.rt hrsp1 hmid.kept hk1 (fun q h ↦ h) hpost,
+    (fun x hx ↦ by cases hx), fresh2_none (by rw [hBrs]; decide), ?_, ?_, fun a h ↦ ?_, ?_⟩
+  · rw [hal, hgg]
+    exact seg_aliases hgh (segRs_get10 hB16 _) (segRs_get15 hB16 _) fun _ ↦ rfl
+  · rw [hbd]
+    intro q hq
+    simp only [segBd, List.mem_singleton] at hq
+    subst hq
+    show ((gC σ [] [] E st2.data) 39).toNat < _
+    rw [hgg, hn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hnlt (by decide))]
+    exact hnlt
+  · rcases h with h | h
+    · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
+    · exact .inr (.inl h)
+  · exact hP st2 ⟨h1, h2, by rw [hgg]; exact hgh, hdf2, σ'', bl,
+      hmid.release he h1 h2 hrsp1 (fun q h ↦ h) hpost hsw⟩
+
+
+/-- **`free` of one of the segment's blocks** `(p, n)` from a later cut `A`, the leaf writing only
+the frame (`lim`), RDI the value `x`: the runtime takes it back; at `B` with the ghosts `gC σ`, the
+segment's blocks `rest`, memory changed only in the leaf's writes, the block, the callees' stack and
+the runtime's memory off `rest`. -/
+theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' : Nat}
+    {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k c.m0 frameSize c.Out (heap c j) A P g st) (hArs : A.rs = segRs)
+    (hAlab : A.labels = gotLs) (hBrs : B.rs = segRs) (hal : B.aliases = segAl)
+    (hbd : B.bounds = segBd) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i))
+    {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
+    (hok : callL σ A B 16 S [] [] lim [] = true)
+    (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InRange c.fr.base frameSize a)
+    (hrsp : S.reg .rsp = some (.ptr 0 0)) {x : Sym} (hrdi : S.reg .rdi = some x)
+    {p : BitVec 64} {n : Nat} (hx : x.eval (A.envAt k g st.data) = p) (hp0 : p ≠ 0)
+    {cc : Nat} {rest : List Region} {F : Option (Nat → Cell)}
+    (hseg : InSeg c g cc ((p, n) :: rest) F st.data)
+    (hgh : Ghosts c (gC σ [] [] (A.envAt k g st.data) st.data) cc)
+    (hn : gC σ [] [] (A.envAt k g st.data) st.data 39 = BitVec.ofNat 64 c.nn)
+    (hnlt : c.nn < 2 ^ 60)
+    (hP : ∀ st2 : MachineState,
+      InSeg c (gC σ [] [] (A.envAt k g st.data) st2.data) cc rest F st2.data →
+      SameOutside st.data.dmem st2.data.dmem (fun q ↦ InLim (A.envAt k g st.data) lim q ∨
+        InRange p n q ∨ (rspOf st1.data = c.fr.base ∧ scratch st1.data c.S q) ∨
+        (c.fr.Heapish q ∧ ¬InRegions rest q)) →
+      P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 frameSize c.Out (heap c j') B P'
+      (gC σ [] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+  simp only [callL, Bool.and_eq_true] at hok
+  obtain ⟨hok, hcv⟩ := hok
+  set E := A.envAt k g st.data with hE
+  have hA16 : A.rs.take 16 = segRs := by rw [hArs]; rfl
+  have hB16 : B.rs.take 16 = segRs := by rw [hBrs]; rfl
+  have h0 := region0 (segRs_take1 hA16) hA
+  have hW : writesWithin S lim = true := by
+    simp only [callOk2, Bool.and_eq_true] at hok; exact hok.1.1.1.1.2
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hs1 := hm.sameOutside_within hA.wf hW
+  have hseg1 : InSeg c g cc ([(p, n)] ++ rest) F st1.data :=
+    hseg.frame he (d1 := st1.data) hk1 (hm.sameOutside_within hA.wf hW)
+      (fun q h ↦ FrameW.of_frame (hlim q h)) (hm.df.trans hseg.df) fun _ _ ↦ rfl
+  obtain ⟨h1, h2, hg1, hdf1, σ', bl, hmid⟩ := hseg1
+  have hrsp1 : rspOf st1.data = c.fr.base := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp,
+      show (Sym.ptr 0 0 : Sym) = Sym.ptr 0 ((0 : Nat) : Int) from rfl, eval_ptr h0]
+    exact BitVec.add_zero _
+  have hrdi1 : reg st1.data .rdi = p := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi, hx]
+  have hb : (p, n) ∈ [(p, n)] ++ rest ++ doneBlocks bl c.lo cc :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))
+  have hPc : FreePre c.rt c.S σ' n st1.data ∧ st1.data.df = false := by
+    refine ⟨⟨he.ok.rtPre_call hmid.rt hrsp1 hmid.kept, .inr ?_⟩, hdf1⟩
+    rw [hrdi1]
+    exact ⟨(hmid.rt.live _).mpr (.inl hb), (hmid.rt.handed _ hb).1, (hmid.rt.handed _ hb).2.1⟩
+  have hpc' : Stop.Ok E k st1 (.call "free" B.i) := hpc
+  refine At2.call (B := B) (P' := P') (H' := heap c j') hA hm hpc' (hfree σ' n) hPc rfl
+    (σ := σ) (res := []) (resM := []) (p := 16) (lim := lim) (clim := []) (cp := [])
+    (Rc := c.fr.rtFoot σ' st1.data (InRange p n)) hok fun st2 ⟨⟨σ'', hpost⟩, hdf2⟩ ↦ ?_
+  rw [hrdi1] at hpost
+  obtain ⟨-, hpost, hlive⟩ : p ≠ 0 ∧ RtPost c.rt c.S σ' σ'' (InRange p n) st1.data st2.data ∧
+      σ''.live = σ'.live.erase (p, n) := hpost.resolve_left fun h ↦ hp0 h.1
+  have hpos : 0 < n := hmid.xbDisj.2 _ (List.mem_append_left _ (List.mem_singleton_self _))
+  have hsw := liveSwap_erase hpos hmid.rt.at'.2.1.2.1 hlive
+  have hG : ∀ q, InRange p n q → InRegions [(p, n)] q := fun q h ↦ ⟨_, List.mem_singleton_self _, h⟩
+  have hgg : gC σ [] [] E st2.data = gC σ [] [] E st.data := rfl
+  refine ⟨seg_callEff he hA hArs hAlab hg1 h2 (bo := [(p, n)]) (fun b hb' ↦ by
+      rw [List.mem_singleton.mp hb']; exact hb) hmid.rt hrsp1 hmid.kept hk1 hG hpost,
+    (fun x hx ↦ by cases hx), fresh2_none (by rw [hBrs]; decide), ?_, ?_, fun a h ↦ ?_, ?_⟩
+  · rw [hal, hgg]
+    exact seg_aliases hgh (segRs_get10 hB16 _) (segRs_get15 hB16 _) fun _ ↦ rfl
+  · rw [hbd]
+    intro q hq
+    simp only [segBd, List.mem_singleton] at hq
+    subst hq
+    show ((gC σ [] [] E st2.data) 39).toNat < _
+    rw [hgg, hn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hnlt (by decide))]
+    exact hnlt
+  · rcases h with h | h
+    · exact .inl (covered_all (gC_gok _ _ _ _ _) hcv h)
+    · exact .inr (.inl h)
+  · refine hP st2 ⟨h1, h2, by rw [hgg]; exact hgh, hdf2, σ'', bl,
+      hmid.release he h1 h2 hrsp1 hG hpost hsw⟩ fun q hq ↦ ?_
+    -- a byte of `rest` is mapped and not the runtime's at `st1`
+    have hrest : ∀ b ∈ rest, ∀ i < b.2, (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome ∧
+        ¬σ'.own (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by
+      have hb' : b ∈ [(p, n)] ++ rest ++ doneBlocks bl c.lo cc :=
+        List.mem_append_left _ (List.mem_append_right _ hb)
+      exact ⟨(hmid.rt.handed b hb').1 i hi, ((hmid.rt.handed b hb').2.2 i hi).2.1⟩
+    refine (hpost.2.2.2.1 q fun h ↦ ?_).trans (hs1 q fun h ↦ hq (.inl h))
+    rcases h with ho | hsc | hg | hn
+    · refine hq (.inr (.inr (.inr ⟨hmid.rt.own q ho, fun ⟨b, hb, hin⟩ ↦ ?_⟩)))
+      obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      exact (hrest b hb i hi).2 ho
+    · exact hq (.inr (.inr (.inl ⟨hrsp1, hsc⟩)))
+    · exact hq (.inr (.inl hg))
+    · refine hq (.inr (.inr (.inr ⟨.inr (unm_of_kept hmid.kept hn), fun ⟨b, hb, hin⟩ ↦ ?_⟩)))
+      obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      have := (hrest b hb i hi).1
+      rw [Option.isNone_iff_eq_none.mp hn] at this
+      cases this
+
+end
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Worker
