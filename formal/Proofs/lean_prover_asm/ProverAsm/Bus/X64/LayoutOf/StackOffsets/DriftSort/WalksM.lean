@@ -204,16 +204,17 @@ theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 
     PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
   decide +kernel
 
-/-- `ilog2 (len | 1) xor 63`, as the code computes it. -/
-def lz63S : Sym := .bin .xor .W32 (bsrS (.bin .or .W64 (.var 4) (.lit 1)) (.reg .r8)) (.lit 63)
+/-- `ilog2 (n | 1) xor 63` of the length `n` (ghost `j`), as the code computes it. -/
+def lz63S (j : Nat) : Sym := .bin .xor .W32 (bsrS (.bin .or .W64 (.var j) (.lit 1)) (.reg .r8)) (.lit 63)
 
-/-- The final `quicksort`'s limit, `2 ilog2 (len | 1)`, as the code computes it. -/
-def limS : Sym := .bin .xor .W32 (.bin .add .W32 lz63S lz63S) (.lit 126)
+/-- A `quicksort`'s limit, `2 ilog2 (n | 1)`, as the code computes it: the final one's of `len`
+(ghost 4), a merge's of a run's length (ghosts 52, 53). -/
+def limS (j : Nat) : Sym := .bin .xor .W32 (.bin .add .W32 (lz63S j) (lz63S j)) (.lit 126)
 
 /-- The final `quicksort`'s call: the closure `e` (R9 at the entry) in the frame's word 8, the stack
 argument; RSP the frame's base; the limit; `v`, its length, the scratch, its length, no ancestor. -/
 theorem wPs_call : (∀ t < 8, findWrite 0 (8 + t) wPs.S4.mem = some (.var 9, t)) ∧
-    wPs.S4.reg .rsp = some (.ptr 0 0) ∧ wPs.S4.reg .r8 = some limS ∧ wPs.S4.reg .rdi = some (.var 5) ∧
+    wPs.S4.reg .rsp = some (.ptr 0 0) ∧ wPs.S4.reg .r8 = some (limS 4) ∧ wPs.S4.reg .rdi = some (.var 5) ∧
     wPs.S4.reg .rsi = some (.var 4) ∧ wPs.S4.reg .rdx = some (.var 3) ∧ wPs.S4.reg .rcx = some (.var 2) ∧
     wPs.S4.reg .r9 = some (.lit 0) := by
   decide +kernel
@@ -231,6 +232,30 @@ theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ S
     StackKept wMd1.S1 = true ∧ StackKept wMd1.S2 = true ∧ StackKept wMu.S1 = true ∧
     StackKept wMu1.S0 = true ∧ StackKept wMu1.S1 = true ∧ StackKept wMu1.S2 = true ∧
     StackKept wMf.S0 = true ∧ StackKept wMf.S1 = true := by
+  decide +kernel
+
+/-- The `quicksort` of a merge's left run: the closure `e` in the frame's word 8; RSP the frame's base;
+the limit; the run, its length, the scratch, its length, no ancestor. -/
+theorem wQa_call : (∀ t < 8, findWrite 0 (8 + t) wQa.S0.mem = some (.var 9, t)) ∧
+    wQa.S0.reg .rsp = some (.ptr 0 0) ∧ wQa.S0.reg .r8 = some (limS 52) ∧ wQa.S0.reg .rdi = some (.var 55) ∧
+    wQa.S0.reg .rsi = some (.var 52) ∧ wQa.S0.reg .rdx = some (.var 3) ∧ wQa.S0.reg .rcx = some (.var 2) ∧
+    wQa.S0.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
+/-- The `quicksort` of a merge's right run. -/
+theorem wQb_call : (∀ t < 8, findWrite 0 (8 + t) wQb.S0.mem = some (.var 9, t)) ∧
+    wQb.S0.reg .rsp = some (.ptr 0 0) ∧ wQb.S0.reg .r8 = some (limS 53) ∧
+    wQb.S0.reg .rdi = some (add64 (.var 55) (.bin .mul .W64 (.var 52) (.lit 8))) ∧
+    wQb.S0.reg .rsi = some (.var 53) ∧ wQb.S0.reg .rdx = some (.var 3) ∧ wQb.S0.reg .rcx = some (.var 2) ∧
+    wQb.S0.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
+/-- The `memcpy` of the shorter run into the scratch: RSP the frame's base; the scratch, the shorter
+run's start, its bytes. -/
+theorem wCp_call : wCp.S2.reg .rsp = some (.ptr 0 0) ∧ wCp.S2.reg .rdi = some (.var 3) ∧
+    wCp.S2.reg .rsi = some (.ite (.and (.not (.cmp .ult .W64 (.var 52) (.var 53)))
+      (.not (.cmp .eq .W64 (.var 52) (.var 53)))) (add64 (.var 55) (.bin .mul .W64 (.var 52) (.lit 8))) (.var 55)) ∧
+    wCp.S2.reg .rdx = some (.bin .mul .W64 shortS (.lit 8)) := by
   decide +kernel
 
 end
