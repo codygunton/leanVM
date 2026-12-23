@@ -741,6 +741,11 @@ theorem ok_streams_regs :
     wAtW.S0.reg .r9 = some (.ptr 0 888) := by
   heavy_decide
 
+/-- **`walk::<Segment>`'s call writes only its return address** (frame `0` to `8`): the call
+leaf's memory is `atW`'s past it. -/
+theorem ok_atW_mem : writesWithin wAtW.S0 [(0, 0, 8)] = true := by
+  heavy_decide
+
 /-- **The output's edges**: the copies out, the drops, the error's frees, the cursors' frees, the
 slot. -/
 theorem ok_outs :

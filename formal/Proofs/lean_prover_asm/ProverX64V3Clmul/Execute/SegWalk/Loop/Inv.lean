@@ -89,8 +89,8 @@ def Fresh (x : WalkState GPow × SegOut) : Prop :=
   x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
 
 /-- **The model's part of the invariant**: the model's walk from `s` one from the start (`Rel`), the
-segment's own ranges the start's, its rows at most the steps, the pending counts drained, the pc
-and `fp` `u32`s. -/
+segment's own ranges the start's, its rows and the run's bytecode counts at most the steps (each
+step records one row and counts one pc), the pending counts drained, the pc and `fp` `u32`s. -/
 structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   rel : Rel c a s
   own : s.mem.seg.own = a.x0.2.2.1.own
@@ -99,6 +99,8 @@ structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   drained : Drained s
   pcLt : s.r.pc < 2 ^ 32
   fpLt : s.r.fp < 2 ^ 32
+  /-- Each step counts one pc. -/
+  counts : ∀ i, s.r.bytecodeCount i ≤ s.r.steps
 
 /-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
 the entry (`Acc`), the model's part (`ModelOk`). -/
@@ -120,6 +122,7 @@ structure Pass (c : Ctx) (a : Start) (s0 : LS) : Prop where
   drained : Drained s0
   pcLt : s0.r.pc < 2 ^ 32
   fpLt : s0.r.fp < 2 ^ 32
+  counts : ∀ i, s0.r.bytecodeCount i ≤ s0.r.steps
 
 /-- What an opcode handler's model needs of the op's state `s` (`opFrom`'s, the step not yet
 counted): under the step limit, the rows at most the steps (so below `2^32`), the pending counts
@@ -161,8 +164,9 @@ def OpRows (s s' : LS) : Prop := (∀ t, s'.mem.seg.rows t ≤ s.mem.seg.rows t 
 
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB520_30`, 250), the loop in a state
 `s'` whose model is `runHintS`'s, the Keccak steps, the rows and the pending counts kept
-(`HintRows`); or at the error exit (`.LBB520_1616`, 10251) with the error, owning `eb`, written to
-the result and `runHintS` failing; either way a `Step`, the locals kept. -/
+(`HintRows`); or at the error exit (`.LBB520_1616`, 10251) with the error, owning `eb` (none of the
+segment's or the loop's blocks or `TABLE`'s new ones), written to the result and `runHintS`
+failing; either way a `Step`, the locals kept. -/
 def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (h : RHint) (sid : Nat) (m : MachineData)
     (st : MachineState) : Prop :=
   (KeepsLocals c true m st.data ∧
@@ -170,7 +174,7 @@ def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (h : RHint) (sid : Nat) (m : Ma
         runHintS s.r h sid s.mem = .ok (s'.r, s'.mem) ∧ s'.ks = s.ks ∧ HintRows s s') ∨
       (st.pc = Host.addrOf (k + 10251) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
-        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks) ∧ runHintS s.r h sid s.mem = .error f))) ∨
+        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb) ∧ runHintS s.r h sid s.mem = .error f))) ∨
   AtStop st
 
 /-- The kits, the runtime and the stack of a call. -/
@@ -208,7 +212,8 @@ structure OpPre [Kraken.Labels] (c : Ctx) (s : LS) (op : Op) (m : MachineData) :
 /-- **An op handler's end**, the op `op` run from `s`: at the back edge `.LBB520_1545` (9534), the
 loop in `s'` whose model is `runOpS`'s (the step not yet counted), at most one row recorded and the
 pending counts drained (`OpRows`), EBP the next pc, the pc and `fp` `u32`s; or at the error exit
-with `runOpS` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
+with `runOpS` failing, the error owning `eb` (none of the segment's or the loop's blocks or `TABLE`'s
+new ones); each a `Step`, the fixed locals kept (`KeepsSlots`). -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : MachineData) (st : MachineState) :
     Prop :=
   (KeepsSlots c m st.data ∧
@@ -218,7 +223,7 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : MachineData) (st :
         s'.r.fp < 2 ^ 32) ∨
       (st.pc = Host.addrOf (k + 10251) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
-        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks) ∧
+        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb) ∧
         runOpS c.plan s.ks s.r op s.mem = .error f))) ∨
   AtStop st
 
@@ -308,13 +313,15 @@ def OpSt (s0 : LS) (st : MachineState) : Prop :=
 
 /-- **At the back edge** (`.LBB520_1545`, 9534): the pass from `s0` run, the loop in `s` but for
 the step count (`s0`'s, which the back edge counts); EBP the next pc; the rows at most the steps
-counted, the pending counts drained, the segment's own ranges the start's. -/
+counted, the pending counts drained, the segment's own ranges the start's, the bytecode counts at
+most the steps counted. -/
 def BackSt (s0 : LS) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 9534) ∧
   ∃ s : LS, Pass c a s0 ∧ Rel c a { s with r := { s.r with steps := s0.r.steps + 1 } } ∧
     On c s st.data ∧ Acc c a s [] st.data ∧ s.r.steps = s0.r.steps ∧
     (reg st.data .rbp).toNat % 2 ^ 32 = s.r.pc ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
-    (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own
+    (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own ∧
+    ∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1
 
 /-- **At the write-back** (`.LBB520_1592`, 9971): the model's walk from the loop's state `s` returns
 `b` there; EAX the pc, ECX `fp`, BL `b` (`0` from the halt, `1` from the stop). -/
@@ -328,12 +335,12 @@ def ExitSt (st : MachineState) : Prop :=
     (reg st.data .rbx).toNat % 2 ^ 8 = (if b then 1 else 0)
 
 /-- **At the error exit** (`.LBB520_1616`, 10251): the result an error owning `eb`, none of the
-segment's or the loop's blocks, the model's walk from the start failing. -/
+segment's or the loop's blocks or `TABLE`'s new ones, the model's walk from the start failing. -/
 def ErrSt (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 10251) ∧
   ∃ (s : LS) (eb : List Region), On c s st.data ∧ Acc c a s eb st.data ∧
     ErrAt st.data.dmem c.res eb ∧ (∃ e, Walk (segInterp c.plan) c.stop a.x0 (.error e)) ∧
-    ∀ b ∈ eb, b ∉ s.h.blocks ++ s.blocks
+    ∀ b ∈ eb, b ∉ s.h.blocks ++ s.blocks ++ tableNew a.tb0 s.tb
 
 /-- **Returned** from the walk, `SegWalkPost` holding. -/
 def Ret (st : MachineState) : Prop :=
