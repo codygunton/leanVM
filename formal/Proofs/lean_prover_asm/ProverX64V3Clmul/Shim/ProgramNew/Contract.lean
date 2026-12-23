@@ -138,7 +138,8 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     cbl = compiledBlocks cbs (restrict m.dmem cbl) ∧ CompiledAt (restrict m.dmem cbl) cbs prog hints ∧
     cbl.Nodup ∧ (∀ b ∈ cbl, b ∈ σ.live) ∧
     CallerObjs σ m S objs ∧ TranscriptTier.Disjoint objs ∧ GotApart res 216 ∧ GotApart cp 128 ∧
-    TablesOk σ m S objs ∧ ConstsOk σ m S (tablesRegion :: objs) ∧ JumpTablesOk σ m S (tablesRegion :: objs)
+    TablesOk σ m S objs ∧ (∀ b ∈ cbl, b ∉ gPowBlocks m.dmem) ∧ ConstsOk σ m S (tablesRegion :: objs) ∧
+    JumpTablesOk σ m S (tablesRegion :: objs)
 
 /-- `Program::new`'s return: the runtime at some `σ'`, the direction flag clear, `TABLES` built or
 not (`GPowTablesAt`); by `programNewE prog`:
