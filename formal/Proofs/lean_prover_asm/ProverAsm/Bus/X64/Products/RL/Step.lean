@@ -1169,8 +1169,9 @@ theorem stack_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 /-- **`posix_memalign(out, al, n)` between two `Plain` cuts** (`PosixMemalignSpec`, the call's label
 `posix_memalign`), `PR` carried (`rl_callG`): `out` the word at offset `o` of the local area (RDI,
 the callee's range `[(8, o, o + 8)]`), the alignment a power of two of at least 8 (RSI), `n` RDX.
-After it the part's facts `X'` at `σ'` given its outcome: a new live block of `n` bytes, a `Blk`
-when nonempty, the live blocks apart; or the live blocks as they were. -/
+After it the part's facts `X'` at `σ'` given its outcome: EAX `0`, the new block's address at `out`,
+a new live block of `n` bytes, a `Blk` when nonempty, the live blocks apart; or EAX not `0`, the
+live blocks as they were. -/
 theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {A B : Cut2}
     (hAp : Plain A) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
@@ -1189,9 +1190,10 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
     (hrdi : Sy.reg .rdi = some (.ptr 8 (o : Int))) (hrsi : ∃ j, 3 ≤ j ∧ (reg st1.data .rsi).toNat = 2 ^ j)
     (hX : ∀ σ σ' (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
       CellsKept T sc st.data.dmem st2.data.dmem →
-      ((∃ q, σ'.live = (q, (reg st1.data .rdx).toNat) :: σ.live ∧ LiveDisjoint σ' ∧
+      ((∃ q, (reg st2.data .rax).setWidth 32 = 0 ∧ WordAt st2.data.dmem (reg st1.data .rdi) 8 q.toNat ∧
+          σ'.live = (q, (reg st1.data .rdx).toNat) :: σ.live ∧ LiveDisjoint σ' ∧
           (0 < (reg st1.data .rdx).toNat → Blk σ0 m0 T pool wp cell sc a (q, (reg st1.data .rdx).toNat))) ∨
-        σ'.live = σ.live) →
+        ((reg st2.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live)) →
       X' σ' (gC σs res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
@@ -1219,11 +1221,11 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
       hm.df.trans hA.p.1.df⟩
   dsimp only at hq
   obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq
-  rcases hσ with ⟨-, q, hpost, hng, -, hh, -, hlv⟩ | ⟨-, hpost, hlv⟩
+  rcases hσ with ⟨hrax, q, hpost, hng, hwo, hh, -, hlv⟩ | ⟨hrax, hpost, hlv⟩
   · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb
     refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost, fun x hx => ?_,
       fun x _ ho => noGift_own hk0 hrt hng ho, fun b hb _ => hkl b hb, fun _ _ _ _ => trivial,
-      fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨q, hlv, hpost.2.2.1.2.1,
+      fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inl ⟨q, hrax, hwo, hlv, hpost.2.2.1.2.1,
         fun hn => Blk.handed hpre hSr hA.p.1.loc hr hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 hlv
           hlive⟩)⟩
     rw [hrdi', inRange_iff (by rw [hbo]; omega), hbo] at hx
@@ -1232,7 +1234,7 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
   · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlv]; exact hb
     exact ⟨σ', fun _ => False, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim,
       fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
-      fun hc => hX σ σ' st2 hrt hx hc (.inr hlv)⟩
+      fun hc => hX σ σ' st2 hrt hx hc (.inr ⟨hrax, hlv⟩)⟩
 
 end
 
