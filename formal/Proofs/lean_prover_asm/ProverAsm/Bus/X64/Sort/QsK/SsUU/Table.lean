@@ -15,11 +15,11 @@ at `σc`, as `SmallP`'s over the key `keyUU` (`Ins`, `holeAt`, `mT`, `out`):
 - `Cur`: `Base`, `Gs`, at least `2` elements, `h` (ghost 31) and `n - h` (ghost 32).
 - `Head o src`: step `i` (ghost 22, `16 i` ghost 29) of a half from offset `o` of its elements `src`: the scratch's
   first `i` of the half `L.take i`, `v[o + i]` (ghost 23), the scratch's `[o + i - 1]` (ghost 24).
-- `Hole o src p`: the inner loop of step `i`, `16 p` ghost 25: the scratch's first `i + 1` of the half
-  `holeAt L p i L[p]` (`L[p .. i)` one place right), `tmp = L[i]` (ghosts 26, 27) below `L[p - 1 .. i)`. At `lb`
-  (`1 ≤ p`) the scratch's `[o + p - 2]` at ghost 24 (`16` below the scratch for `o + p = 1`); at `lz` (`p = 0`) the
-  hole at the half's first.
-- `LeftX`: the right half presorted (`RPres`, its `p0 ≤ i`). `RightX`: the left half sorted (`SL`), `v + 16 h`
+- `Hole o src p`: the inner loop of step `i`: the scratch's first `i + 1` of the half `holeAt L p i L[p]` (`L[p .. i)`
+  one place right), `tmp = L[i]` (ghosts 26, 27) below `L[p - 1 .. i)`. At `lb` (`1 ≤ p`, `16 p` ghost 25) the
+  scratch's `[o + p - 2]` at ghost 24 (`16` below the scratch for `o + p = 1`); at `lz` (`p = 0`) the hole at the
+  half's first.
+- `LeftX`: the right half presorted (`RPres`). `RightX`: the left half sorted (`SL`), `v + 16 h`
   (ghost 33), the scratch's `[h]` (ghost 34).
 - `Halves W`, `Ends`: the merge's, as `SmallP`'s: the scratch holds the sorted halves `W`; after `k` steps from each end
   the slice's `V` has the merge's first and last `k`.
@@ -54,18 +54,18 @@ def Head (o : Nat) (src : List T) (g : Nat → BitVec 64) (d : MachineData) : Pr
     g 22 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (16 * i) ∧ g 23 = el (vC m0 pre) (o + i) ∧
     g 24 = el (sp m0) (o + i - 1)
 
-/-- The inner loop of a half's step `i`, `16 p` ghost 25: `L[p .. i)` one place right, each above `tmp = L[i]`
-(ghosts 26, 27), as `L[p - 1]`. -/
+/-- The inner loop of a half's step `i`, the hole at `p`: `L[p .. i)` one place right, each above `tmp = L[i]` (ghosts
+26, 27), as `L[p - 1]`. -/
 def Hole (o : Nat) (src : List T) (g : Nat → BitVec 64) (d : MachineData) (p : Nat) : Prop :=
   ∃ i L, 1 ≤ i ∧ i < src.length ∧ Ins keyUU src L i ∧ p ≤ i ∧
     EAt d (el (sp m0) o) ((holeAt L p i (L.getD p default)).take (i + 1)) ∧
-    g 22 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (16 * i) ∧ g 25 = BitVec.ofNat 64 (16 * p) ∧
+    g 22 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (16 * i) ∧
     g 26 = BitVec.ofNat 64 (L.getD i default).1 ∧ g 27 = BitVec.ofNat 64 (L.getD i default).2 ∧
     ∀ r, p - 1 ≤ r → r < i → keyUU (L.getD i default) < keyUU (L.getD r default)
 
-/-- The left half's: the right half presorted, `p0 ≤ i`. -/
+/-- The left half's: the right half presorted. -/
 def LeftX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ p0 R, RPres m0 cur g d p0 R ∧ p0 ≤ (g 22).toNat
+  ∃ p0 R, RPres m0 cur g d p0 R
 
 /-- The right half's: the left half sorted, `v + 16 h` (ghost 33), the scratch's `[h]` (34). -/
 def RightX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -76,10 +76,11 @@ def RightX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def PLa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cur rt S σ xs m0 σc pre cur g d ∧ EAt d (vC m0 pre) cur ∧ Head m0 pre 0 (srcL cur) g d ∧ LeftX m0 cur g d
 
-/-- The left half's inner loop, the scratch's `[p - 2]` at ghost 24. -/
+/-- The left half's inner loop, the hole at `p ≥ 1` (`16 p` ghost 25), the scratch's `[p - 2]` at ghost 24. -/
 def PLb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cur rt S σ xs m0 σc pre cur g d ∧ EAt d (vC m0 pre) cur ∧
-    (∃ p, 1 ≤ p ∧ Hole m0 0 (srcL cur) g d p ∧ g 24 + BitVec.ofNat 64 16 = el (sp m0) (p - 1)) ∧ LeftX m0 cur g d
+    (∃ p, 1 ≤ p ∧ Hole m0 0 (srcL cur) g d p ∧ g 25 = BitVec.ofNat 64 (16 * p) ∧
+      g 24 + BitVec.ofNat 64 16 = el (sp m0) (p - 1)) ∧ LeftX m0 cur g d
 
 /-- The left half's hole at `0`. -/
 def PLz (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -92,7 +93,8 @@ def PRa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 def PRb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cur rt S σ xs m0 σc pre cur g d ∧ EAt d (vC m0 pre) cur ∧
-    (∃ p, 1 ≤ p ∧ Hole m0 (hl cur) (srcR cur) g d p ∧ g 24 + BitVec.ofNat 64 16 = el (sp m0) (hl cur + p - 1)) ∧
+    (∃ p, 1 ≤ p ∧ Hole m0 (hl cur) (srcR cur) g d p ∧ g 25 = BitVec.ofNat 64 (16 * p) ∧
+      g 24 + BitVec.ofNat 64 16 = el (sp m0) (hl cur + p - 1)) ∧
     RightX m0 pre cur g d
 
 def PRz (g : Nat → BitVec 64) (d : MachineData) : Prop :=
