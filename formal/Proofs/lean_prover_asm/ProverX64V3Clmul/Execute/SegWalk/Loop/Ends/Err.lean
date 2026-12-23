@@ -448,4 +448,357 @@ theorem group_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c
 
 end
 
+/-! ## The tail and the end -/
+
+public section
+
+theorem errN_succ (g : Nat) : errN g = errH (g + 1) := by unfold errN errH; omega
+
+/-- **An error's blocks have no repeats** (`ErrAt`'s two `String`s at distinct addresses). -/
+theorem ErrAt.nodup {d : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt d a eb) : eb.Nodup := by
+  obtain ⟨cap, ptr, tag, cap', ptr', -, -, h8, -, h5, hne, rfl⟩ := h
+  rw [List.nodup_append]
+  refine ⟨by split <;> simp, by split <;> simp, fun x hx y hy e ↦ ?_⟩
+  subst e
+  split at hx
+  · cases hx
+  rename_i hc
+  split at hy
+  · rename_i ht
+    simp only [List.mem_singleton] at hx hy
+    rw [hx, Prod.mk.injEq] at hy
+    have h1 := LoopEnv.lt_of_wordAt h8
+    have h2 := LoopEnv.lt_of_wordAt (h5 ht.1).2
+    have e := congrArg BitVec.toNat hy.1
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simpa using h1),
+      Nat.mod_eq_of_lt (by simpa using h2)] at e
+    exact hne hc ht.1 ht.2 e
+  · cases hy
+
+/-- The `Run`'s placeholder `RowSet` and the steps' blocks: the objects' blocks after the error
+exit. -/
+theorem heapBlocks_empty (h : SegHdrs) (lb : List Region) :
+    heapBlocks ⟨0#64, 8#64⟩ ⟨0#64, 4#64⟩ h (fun _ ↦ emptyRowTable) lb = h.blocks ++ lb := by
+  simp [heapBlocks, VecHdr.block, rowBlocks, RowTable.blocks, emptyRowTable]
+
+variable [Host] {k : Nat} {c : Ctx} {s : LS} {me : MachineData}
+
+/-- **A tail free**: the `Vec` `v` (capacity at slot `o`, pointer at `p`) freed if it owns a block,
+the next of the exit's blocks. -/
+theorem tail_free (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c.hS)
+    (hon : On c s me) {i nxt o p : Nat} {v : VecHdr} {size : Nat}
+    (hw : ∃ lv, run SegmentsSegment.code exJt [nxt] i errS = some lv ∧
+      meets lv (optSp o p nxt) = true)
+    (ho : o + 16 ≤ 2808) (hp : p + 16 ≤ 2808)
+    (wo : WordAt me.dmem (c.slot o) 8 v.cap.toNat) (wp : WordAt me.dmem (c.slot p) 8 v.ptr.toNat)
+    {d : List Region} (hpre : d ++ v.block size <+: errFree s) {σ' : RtState} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + i)) (D : Dropping c s NoX me d σ' st.data)
+    {Q : MachineState → Prop}
+    (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + nxt) →
+      Dropping c s NoX me (d ++ v.block size) σ'' st'.data → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
+  obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
+  have B := hon.base
+  have hF8 : frameRegBytes = 2808 := rfl
+  have hd : ∀ x ∈ d, x ∈ s.blocks := fun x hx ↦ hFs x (hpre.subset (List.mem_append_left _ hx))
+  have hwf := D.wf B (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec) (by simp) (by simp)
+  have hm := D.dmatch (F := frameRegBytes) (ret := (Host.addrOf (k + nxt)).toBitVec) (ws := [])
+    (by simp)
+  have hcap := D.load_slot B hd (by omega) wo (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
+  have hptr := D.load_slot B hd (by omega) wp (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hptr
+  refine walk_meets hpl hw hwf rfl (by simp [callsTo, optSp]) hpc hm fun sp hsp lf st' his hl ↦ ?_
+  obtain ⟨hm', hc, hst⟩ := hl
+  simp only [optSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
+  rcases hsp with rfl | rfl
+  · have hc' := cond1 his hc rfl
+    rw [cZ_eval, hcap, decide_eq_true_iff, wordAt_ofNat_zero wo] at hc'
+    have hc0 : v.cap = 0 := BitVec.eq_of_toNat_eq (by simpa using hc')
+    refine cont st' σ' (leaf_pc his rfl hst) ?_
+    rw [show v.block size = [] by simp [VecHdr.block, hc0], List.append_nil]
+    exact D.of_leaf hwf his hm' rfl (by simp)
+  · have hc' := cond1 his hc rfl
+    rw [cZ_eval, hcap, decide_eq_false_iff_not, wordAt_ofNat_zero wo] at hc'
+    have hc0 : v.cap ≠ 0 := fun e ↦ hc' (by rw [e]; rfl)
+    have hblk : v.block size = [(v.ptr, size * v.cap.toNat)] := by
+      simp only [VecHdr.block, hc0, ite_false]
+    have hbm : (v.ptr, size * v.cap.toNat) ∈ s.blocks :=
+      hFs _ (hpre.subset (List.mem_append_right _ (by rw [hblk]; simp)))
+    have hbd : (v.ptr, size * v.cap.toNat) ∉ d := not_mem_of_prefix hF hpre (by rw [hblk]; simp)
+    refine D.free_leaf hfree B hd hwf ⟨hm', hc, hst⟩ his.2.1 D.free_got his.2.2.1
+      (his.2.2.2 (.rsp, .ptr 0 0) (by simp)) (his.2.2.2 (.rdi, .load 0 (p + 8) 8) (by simp))
+      hptr (by rw [D.live]; exact KeccakGkr.mem_eraseAll (hon.held.live _ hbm).1 hbd)
+      fun st'' σ''' hpc'' D'' _ ↦ cont st'' σ''' hpc'' (by rw [hblk]; exact D'')
+
+/-- **The six groups**, from group `g`'s head. -/
+theorem groups_run (hpl : Placed SegmentsSegment.code k) (hfree : FreeSpec c.rt c.hS)
+    (hon : On c s me) {Q : MachineState → Prop} :
+    ∀ f g (st : MachineState) σ', g + f = 6 → st.pc = Host.addrOf (k + errH g) →
+      reg st.data .r15 = freeAddr → Dropping c s NoX me (preFree s g) σ' st.data →
+      (∀ st' σ'', st'.pc = Host.addrOf (k + 10401) →
+        Dropping c s NoX me (preFree s 6) σ'' st'.data → Eventually (step1 Host.exe) Q st') →
+      Eventually (step1 Host.exe) Q st := by
+  intro f
+  induction f with
+  | zero =>
+    intro g st σ' hg hpc _ D cont
+    obtain rfl : g = 6 := by omega
+    exact cont st σ' hpc D
+  | succ f ih =>
+    intro g st σ' hg hpc hr15 D cont
+    exact group_run hpl hfree hon (by omega) hpc hr15 D fun st' σ'' hpc' hr15' D' ↦
+      ih (g + 1) st' σ'' (by omega) (errN_succ g ▸ hpc') hr15' D' cont
+
+end
+
+/-! ## `Pieces.err` -/
+
+public section
+variable [Host] {k : Nat} {c : Ctx} {a : Start}
+
+/-- **The error exit from 10251**: the run's taken parts and rows freed, returned in
+`SegWalkPost`'s error branch, the objects the `Run`'s placeholders, the segment and the steps. -/
+theorem err_main (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws c.K c.LK)
+    (hfree : FreeSpec c.rt c.hS) {st : MachineState} (h : ErrSt k c a st) :
+    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
+  obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe⟩, heb⟩ := h
+  obtain ⟨hF, hFs, hlb⟩ := errFree_facts hon.held
+  have B := hon.base
+  have hF8 : frameRegBytes = 2808 := rfl
+  have hP6 : preFree s 6 <+: errFree s := (List.prefix_append _ _).trans (List.prefix_append _ _)
+  have hss := hon.slots
+  refine groups_run hpl hfree hon 6 0 st s.σ rfl hpc hon.r15 B.dropping fun st1 σ1 hpc1 D1 ↦ ?_
+  -- The profile: `None`, nothing freed.
+  have hd6 : ∀ x ∈ preFree s 6, x ∈ s.blocks := fun x hx ↦ hFs x (hP6.subset hx)
+  have hwf1 := D1.wf B (ex := []) (ret := (Host.addrOf (k + 10409)).toBitVec) (by simp) (by simp)
+  have hm1 := D1.dmatch (F := frameRegBytes) (ret := (Host.addrOf (k + 10409)).toBitVec) (ws := [])
+    (by simp)
+  have hprof := D1.load_slot B hd6 (o := 1120) (n := 8) (v := 2 ^ 64 - 1) (by omega)
+    (hon.slot (w := (1120, 8, 2 ^ 64 - 1)) (by simp [slotWords]))
+    (ex := []) (ret := (Host.addrOf (k + 10409)).toBitVec)
+  refine walk_meets hpl profWalk hwf1 rfl (by simp [callsTo, profSp]) hpc1 hm1
+    fun sp hsp lf st2 his hl ↦ ?_
+  obtain ⟨hm2, hc2, hst2⟩ := hl
+  have hP : cProf.eval (Ends.denv frameRegBytes c.R st1.data [] (Host.addrOf (k + 10409)).toBitVec) =
+      true := by
+    simp only [cProf, SBool.eval, Sym.eval]
+    rw [show (Ends.denv frameRegBytes c.R st1.data [] (Host.addrOf (k + 10409)).toBitVec).load 0
+      1128 8 = BitVec.ofNat 64 (2 ^ 64 - 1) from hprof]
+    decide
+  simp only [profSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
+  rcases hsp with rfl | rfl
+  swap
+  · exact absurd ((cond1 his hc2 rfl).symm.trans hP) (by decide)
+  have D2 := D1.of_leaf hwf1 his hm2 rfl (by simp)
+  -- The bytecode counts, then the taken streams.
+  have hpreC : preFree s 6 ++ s.hc.block 4 <+: errFree s := List.prefix_append _ _
+  refine tail_free (size := 4) hpl hfree hon (countsSp_eq ▸ countsWalk) (by omega) (by omega)
+    (hon.slot (w := (1336, 8, s.hc.cap.toNat)) (by simp [slotWords]))
+    (hon.slot (w := (1112, 8, s.hc.ptr.toNat)) (by simp [slotWords])) hpreC
+    (leaf_pc his rfl hst2) D2 fun st3 σ3 hpc3 D3 ↦ ?_
+  refine tail_free (size := 40) hpl hfree hon (streamsSp_eq ▸ streamsWalk) (by omega) (by omega)
+    (hon.slot (w := (1344, 8, s.hs.cap.toNat)) (by simp [slotWords]))
+    (hon.slot (w := (824, 8, s.hs.ptr.toNat)) (by simp [slotWords])) (List.prefix_refl _)
+    hpc3 D3 fun st4 σ4 hpc4 D4 ↦ ?_
+  -- The epilogue.
+  have hdA : ∀ x ∈ errFree s, x ∈ s.blocks := hFs
+  have hwf4 := D4.wf B (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
+  have hm4 := D4.dmatch (F := frameRegBytes) (ret := (Host.addrOf (k + 0)).toBitVec) (ws := [])
+    (by simp)
+  refine walk_meets (r := 0) hpl epiWalk hwf4 rfl (by simp [callsTo, epiSp]) hpc4 hm4
+    fun sp hsp lf st5 his hl ↦ ?_
+  obtain ⟨hm5, -, hst5⟩ := hl
+  simp only [epiSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
+  subst hsp
+  have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq_ro hwf4 his.2.2.1
+  have hsaved : ∀ {o : Nat} {x : BitVec 64} {r : Reg64},
+      (r, Sym.load 0 (o + 8) 8) ∈ ([(.rbx, .load 0 2752 8), (.r12, .load 0 2760 8),
+        (.r13, .load 0 2768 8), (.r14, .load 0 2776 8), (.r15, .load 0 2784 8),
+        (.rbp, .load 0 2792 8), (.rsp, .ptr 0 2808)] : List (Reg64 × Sym)) →
+      WordAt st.data.dmem (c.slot o) 8 x.toNat → o + 16 ≤ 2808 → st5.data.regs.get64 r = x := by
+    intro o x r hr hw ho
+    refine (his.reg hm5 hr).trans ?_
+    rw [D4.load_slot B hdA (by omega) hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hsv : ∀ r, calleeSaved r = true → st5.data.regs.get64 r = c.m0.regs.get64 r := by
+    have h1 := hsaved (o := 2744) (r := .rbx) (by simp) hss.2.2.1 (by omega)
+    have h2 := hsaved (o := 2752) (r := .r12) (by simp) hss.2.2.2.1 (by omega)
+    have h3 := hsaved (o := 2760) (r := .r13) (by simp) hss.2.2.2.2.1 (by omega)
+    have h4 := hsaved (o := 2768) (r := .r14) (by simp) hss.2.2.2.2.2.1 (by omega)
+    have h5 := hsaved (o := 2776) (r := .r15) (by simp) hss.2.2.2.2.2.2.1 (by omega)
+    have h6 := hsaved (o := 2784) (r := .rbp) (by simp) hss.2.2.2.2.2.2.2.1 (by omega)
+    intro r hr
+    cases r <;> simp [calleeSaved] at hr
+    · exact h1
+    all_goals first | exact h2 | exact h3 | exact h4 | exact h5 | exact h6
+  have heF : preFree s 6 ++ s.hc.block 4 ++ s.hs.block 40 = errFree s := rfl
+  rw [heF] at D4
+  -- The segment's blocks are none of the freed.
+  have hsegF : ∀ b ∈ s.h.blocks, b ∉ errFree s := fun b hb hbf ↦ by
+    have hbl := hFs b hbf
+    have hap := hon.held.seg_block (mem_segRegions hb) hbl
+    have := hon.held.pos b hbl
+    unfold Apart at hap
+    omega
+  set bl' := heapBlocks ⟨0#64, 8#64⟩ ⟨0#64, 4#64⟩ s.h (fun _ ↦ emptyRowTable) s.lb with hbl'
+  have hbl'e : bl' = s.h.blocks ++ s.lb := heapBlocks_empty s.h s.lb
+  have hmemb : ∀ b, b ∈ bl' ↔ (b ∈ s.h.blocks ∨ b ∈ s.blocks) ∧ b ∉ errFree s := by
+    intro b
+    rw [hbl'e, List.mem_append, hlb]
+    constructor
+    · rintro (hb | ⟨hb, hbf⟩)
+      · exact ⟨.inl hb, hsegF b hb⟩
+      · exact ⟨.inr hb, hbf⟩
+    · rintro ⟨hb | hb, hbf⟩
+      · exact .inl hb
+      · exact .inr ⟨hb, hbf⟩
+  obtain ⟨hRt, hown, hswap, hhand⟩ := hon.ends acc D4 hdA (mf := st5.data) hd5 hsv
+    (fun b hb hm ↦ heb b hb (List.mem_append_left _ hm)) hmemb
+  -- Bytes the exit kept: the fixed regions but the frame.
+  have hfx : ∀ {r : Region}, r ∈ c.fixedRegs.tail → ∀ p, InRange r.1 r.2 p →
+      st5.data.dmem.get? p = st.data.dmem.get? p := fun {r} hr p hp ↦ by
+    rw [hd5]
+    have hrf := List.mem_of_mem_tail hr
+    have hfa := hon.fixed_facts ⟨r, hrf, hp⟩
+    exact D4.get_eq hfa.1 (hon.tail_not_cs hr hp) id
+      (fun ⟨x, hx, hpx⟩ ↦ hon.held.not_both (Ctx.mem_regions_fixed hrf)
+        (Ctx.mem_regions_block (hFs x hx)) (hon.held.fixed_block hrf (hFs x hx)) hp hpx) hfa.2.1
+  have hra : (c.ra, runBytes) ∈ c.fixedRegs.tail := by simp [Ctx.fixedRegs]
+  have hraw : ∀ {o n v : Nat}, o + n ≤ runBytes → WordAt st.data.dmem (c.ra + BitVec.ofNat 64 o) n v →
+      WordAt st5.data.dmem (c.ra + BitVec.ofNat 64 o) n v := fun hon' hw ↦
+    ProverX64V3Clmul.Hints.WordAt.of_agreeIn hw hon' fun p hp ↦ hfx hra p hp
+  obtain ⟨hp0, hp8, hp16, hp24, hp32, hp40, hprows, hp240⟩ := hon.held.places
+  have hkept : Kept st.data.dmem st5.data.dmem := by rw [hd5]; exact D4.frame.1
+  have hmapRa : Mapped st5.data.dmem c.ra runBytes := fun i hi ↦
+    hkept _ (hon.held.mapped (c.ra, runBytes) (by simp [Ctx.fixedRegs]) i hi)
+  set d := st5.data.dmem with hd
+  have hw' : ∀ {o n : Nat}, o + n ≤ runBytes →
+      WordAt d (c.ra + BitVec.ofNat 64 o) n (wordOf d (c.ra + BitVec.ofNat 64 o) n) :=
+    fun hle ↦ ⟨fun i hi ↦ by rw [add_ofNat]; exact hmapRa _ (by omega), rfl⟩
+  -- **The `Run`**: its placeholders.
+  set r0 : ProverAsm.Model.Execute.Run :=
+    ⟨wordOf d (c.ra + 272#64) 4, wordOf d (c.ra + 276#64) 4, wordOf d (c.ra + 280#64) 4,
+      wordOf d (c.ra + 264#64) 8, #[], fun _ ↦ 0⟩ with hr0
+  have hrunAt : RunAt d c.ra ⟨0#64, 8#64⟩ (fun _ ↦ (0#64, 0)) ⟨0#64, 4#64⟩ 0 r0 := by
+    refine ⟨hw' (o := 272) (by decide), hw' (o := 276) (by decide), hw' (o := 280) (by decide),
+      hw' (o := 264) (by decide), ⟨?_, ?_, ?_, le_refl _⟩, fun i hi ↦ absurd hi (by simp [hr0]),
+      ⟨?_, ?_, ?_, le_refl _⟩, fun i hi ↦ absurd hi (by omega)⟩
+    · have := hraw (o := 0) (n := 8) (by decide) (by rw [BitVec.add_zero]; exact hp0)
+      rw [BitVec.add_zero] at this; exact this
+    · exact hraw (o := 8) (by decide) hp8
+    · exact hraw (o := 16) (by decide) hp16
+    · exact hraw (o := 24) (by decide) hp24
+    · rw [add_ofNat]; exact hraw (o := 32) (by decide) hp32
+    · rw [add_ofNat]; exact hraw (o := 40) (by decide) hp40
+  -- **The segment**, its rows `0`.
+  have hseg := D4.segFull hon hdA
+  rw [← hd5] at hseg
+  set g' : ProverAsm.Model.Segments.Segment := { s.mem.seg with rows := fun _ ↦ 0 } with hg'
+  have hS := hseg.seg
+  have hsegAt : SegAt d c.sa s.h.x g' :=
+    ⟨hS.events, hS.event, hS.fixups, hS.fixup, hS.pending, hS.seeds, hS.overlay, hS.links, hS.own,
+      hS.next, hS.used, hS.parLo, hS.counts, hS.abandoned⟩
+  have hblk5 : ∀ {p : BitVec 64}, InRegions s.lb p → d.get? p = st.data.dmem.get? p :=
+    fun ⟨b, hb, hpb⟩ ↦ by
+      have hbb := LS.lb_blocks hb
+      have hbf := ((hlb b).mp hb).2
+      rw [hd5]
+      exact D4.block_eq B hdA hbb hbf hpb id
+  have hla5 : ∀ p, InRange c.la 24 p → d.get? p = st.data.dmem.get? p :=
+    fun p hp ↦ hfx (r := (c.la, 24)) (by simp [Ctx.fixedRegs]) p hp
+  have hlanes5 : c.LK.Lanes d c.la s.ks s.lb :=
+    c.LK.lanes_frame _ _ _ _ _ hon.held.lanes fun p hp ↦ hp.elim (hla5 p) hblk5
+  have hparts : HeapParts c.LK d c.ra c.sa c.la g' s.ks s.h.x s.h (fun _ ↦ emptyRowTable) s.lb :=
+    { hx := rfl
+      seedsGen := hseg.seedsGen
+      overGen := hseg.overGen
+      linksGen := hseg.linksGen
+      cache := hseg.cache
+      pending := hseg.pending
+      nbump := hseg.nbump
+      linkVecs := hseg.linkVecs
+      rows := fun t ht ↦ RowTableAt.move (hprows t ht)
+        (fun i hi ↦ by
+          rw [add_ofNat]
+          exact hfx hra _ (ProverX64V3Clmul.Hints.inRange_off0 (show 48 + 32 * t + i < runBytes by
+            unfold runBytes; omega)))
+        fun p ⟨b, hb, _⟩ ↦ by simp [emptyRowTable, VecHdr.block] at hb
+      counts := fun _ _ ↦ rfl
+      prof := hraw (o := 240) (by decide) hp240
+      lanes := hlanes5 }
+  have hheap := hlaws.heap_close _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hrunAt hsegAt hparts
+  -- **The blocks after**: the segment's and the steps', the error's, `TABLE`'s new ones.
+  have hnd1 : (s.h.blocks ++ s.lb).Nodup := by
+    have hd := hon.held.heap_disjoint hon.on.held.pos
+    refine (Ends.nodup_of_apart hd.1.2 hd.2).sublist ?_
+    exact List.Sublist.append ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
+      (List.Sublist.refl _)
+  have hndAll : (bl' ++ eb ++ tableNew a.tb0 s.tb).Nodup := by
+    rw [hbl'e, List.nodup_append, List.nodup_append]
+    refine ⟨⟨hnd1, ErrAt.nodup herr, fun x hx y hy e ↦ ?_⟩, hon.tableNew_nodup, fun x hx y hy e ↦ ?_⟩
+    · subst e
+      rcases List.mem_append.mp hx with hx | hx
+      · exact heb x hy (by simp [hx])
+      · exact heb x hy (by simp [LS.lb_blocks hx])
+    · subst e
+      rcases List.mem_append.mp hx with hx | hx
+      · rcases List.mem_append.mp hx with hx | hx
+        · exact hon.tableNew_not_seg hy hx
+        · exact hon.tableNew_not_block hy (LS.lb_blocks hx)
+      · exact heb x hx (by simp [hy])
+  have hret : WordAt st.data.dmem (c.slot 2792) 8 (retOf c.m0).toBitVec.toNat := hss.2.2.2.2.2.2.2.2
+  refine .done _ (.inl ⟨?_, ?_, σ4, .error e, (a.x0.1, (r0, g', s.ks)), bl', eb,
+    tableNew a.tb0 s.tb, s.tb, hwe, hRt, hm5.df.trans D4.df, hown,
+    ⟨⟨⟨0#64, 8#64⟩, fun _ ↦ (0#64, 0), ⟨0#64, 4#64⟩, 0, hrunAt, by decide,
+      fun i hi ↦ absurd hi (by simp [hr0])⟩, ⟨s.h.x, hsegAt⟩, c.LK.lanes_hdr _ _ _ _ hlanes5,
+      hheap, hseg.pages, hseg.g⟩,
+    hswap, Ends.disjoint_of_live hRt.2.2.1 (fun x hx ↦ (hswap x).mpr (.inr hx)) hndAll,
+    fun b hb ↦ ?_, hhand, fun tb htb ↦ ?_, ?_⟩)
+  · rw [his.2.1] at hst5
+    rw [hst5]
+    show Int64.ofBitVec ((Sym.load 0 (2792 + 8) 8).eval
+      (Ends.denv frameRegBytes c.R st4.data [] (Host.addrOf (k + 0)).toBitVec)) = _
+    rw [D4.load_slot B hdA (by omega) hret, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+      Int64.ofBitVec_toBitVec]
+  · show reg st5.data .rsp = _
+    rw [his.reg hm5 (r := .rsp) (v := .ptr 0 2808) (by simp),
+      show (Sym.ptr 0 2808 : Sym) = Sym.ptr 0 ((2808 : Nat) : Int) from rfl,
+      eval_ptr (show (Ends.denv frameRegBytes c.R st4.data [] (Host.addrOf (k + 0)).toBitVec).regions[0]? =
+        some (c.R - 8#64, frameRegBytes) from rfl)]
+    show c.R - 8#64 + BitVec.ofNat 64 2808 = rspOf c.m0 + 8#64
+    unfold Ctx.R
+    simp only [BitVec.sub_eq_add_neg, BitVec.add_assoc]
+    congr 1
+  · rw [hbl'e] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · exact hon.on.held.pos b hb
+    · exact hon.held.pos b (LS.lb_blocks hb)
+  · obtain rfl := Hints.dlog_unique acc.start.2.2.2.2 htb fun _ _ ↦ rfl
+    have htab := D4.table hon hdA
+    rw [← hd5] at htab
+    refine ⟨htab, acc.table, rfl, fun hb hbt b' hb' ↦ ?_⟩
+    rw [hbt] at htab
+    exact ProverX64V3Clmul.Hints.LogMissProof.table_pos htab.2.2.2.2.2 hb'
+  · exact Ends.errAt_of_agree herr fun p hp ↦ hfx (r := (c.res, walkResBytes))
+      (by simp [Ctx.fixedRegs]) p hp
+
+end
+
+public section
+variable [Host] {k : Nat}
+
+/-- **`Pieces.err`**: from `ErrSt`, the run's taken parts and rows freed, the return in
+`SegWalkPost`'s error branch, given the heap's laws and `free`'s contract (with the callees' stack
+below the walk's frame). -/
+theorem err_piece {K : WalkKit ProverAsm.Model.Hints.GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
+    (hpl : Placed SegmentsSegment.code k) (hlaws : HeapLaws K LK)
+    (hfree : FreeSpec rt (S - (walkFrame + 8))) :
+    ∀ (c : Ctx) a st, c.Is K LK rt S → ErrSt k c a st →
+      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ AtStop st) st := by
+  rintro c a st ⟨rfl, rfl, rfl, rfl⟩ h
+  exact err_main hpl hlaws hfree h
+
+end
+
+#guard_axioms err_piece
+
 end ProverX64V3Clmul.Execute.SegWalk.Loop
