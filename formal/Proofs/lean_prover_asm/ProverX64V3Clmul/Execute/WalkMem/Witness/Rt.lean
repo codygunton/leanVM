@@ -162,11 +162,12 @@ theorem gotAddr_toNat {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8
   rw [host_got l hl, toNat_rsvAdd (by simp; omega), toNat_rsvAdd (by simp; omega)]
   simp only [gotW, BitVec.toNat_ofNat]
 
-/-- A stack of `n` bytes below RSP: above `0x40000000`. -/
-theorem scratchRet_toNat {n : Nat} (hn : n + 8 ≤ 0x40000000) {p : BitVec 64}
-    (h : scratchRet wm n p) : 0x40000000 ≤ p.toNat ∧ p.toNat < rspA + 8 := by
+/-- A stack of `n` bytes below RSP, of a machine whose RSP is `wm`'s: above `0x40000000`. -/
+theorem scratchRet_toNat' {m : MachineData} (hm : rspOf m = A rspA) {n : Nat}
+    (hn : n + 8 ≤ 0x40000000) {p : BitVec 64}
+    (h : scratchRet m n p) : 0x40000000 ≤ p.toNat ∧ p.toNat < rspA + 8 := by
   unfold scratchRet at h
-  rw [wm_rsp] at h
+  rw [hm] at h
   have hb : (A rspA - BitVec.ofNat 64 n).toNat = rspA - n := by
     simp only [A, rspA, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   have := toNat_of_inRange (by rw [hb]; simp only [rspA]; omega) h
@@ -174,13 +175,22 @@ theorem scratchRet_toNat {n : Nat} (hn : n + 8 ≤ 0x40000000) {p : BitVec 64}
   simp only [rspA] at *
   omega
 
-/-- **The runtime's precondition**, for a stack of `n` bytes. -/
-theorem rtPre {n : Nat} (hn : n + 8 ≤ 0x40000000) : RtPre wrt n wσ wm := by
-  refine ⟨⟨by rw [wm_rsp]; simp only [A, rspA, BitVec.toNat_ofNat]; omega,
-      by rw [wm_rsp]; decide, wmem_mapped _ _⟩, ⟨heapTop, heapInv⟩, liveApart,
+theorem scratchRet_toNat {n : Nat} (hn : n + 8 ≤ 0x40000000) {p : BitVec 64}
+    (h : scratchRet wm n p) : 0x40000000 ≤ p.toNat ∧ p.toNat < rspA + 8 :=
+  scratchRet_toNat' wm_rsp hn h
+
+/-- **The runtime's precondition**, for a stack of `n` bytes, on any machine with `wm`'s memory
+and RSP (the other registers free). -/
+theorem rtPre' {m : MachineData} (hd : m.dmem = wmem) (hm : rspOf m = A rspA) {n : Nat}
+    (hn : n + 8 ≤ 0x40000000) : RtPre wrt n wσ m := by
+  rw [show RtPre wrt n wσ m = (StackOk m n ∧ wrt.Inv wσ wmem ∧ LiveApart wσ wmem ∧
+    (∀ p, scratchRet m n p → ¬ wσ.own p) ∧ GotSlots wσ wmem ∧ GotOffStack m n) by
+      rw [← hd]; rfl]
+  refine ⟨⟨by rw [hm]; simp only [A, rspA, BitVec.toNat_ofNat]; omega,
+      by rw [hm]; decide, by rw [hd]; exact wmem_mapped _ _⟩, ⟨heapTop, heapInv⟩, liveApart,
     fun p hp ho ↦ ?_, ⟨fun l hl ↦ ⟨?_, ?_, fun i hi ho ↦ ?_⟩, fun b hb l hl i hi hin ↦ ?_, ?_⟩,
     fun l hl i hi hs ↦ ?_⟩
-  · have := scratchRet_toNat hn hp
+  · have := scratchRet_toNat' hm hn hp
     rcases own_toNat ho with h | h <;> omega
   · obtain ⟨hj, hl'⟩ := runtimeSyms_idx l hl
     refine wordAt_wmem (a := gotAddr l)
@@ -210,10 +220,13 @@ theorem rtPre {n : Nat} (hn : n + 8 ≤ 0x40000000) : RtPre wrt n wσ wm := by
     omega
   · exact ProverAsm.Runtime.gotPairwise_of (base := 0xA000) fun l hl ↦ by
       simpa using gotAddr_toNat hl (i := 0) (by decide)
-  · have := scratchRet_toNat hn hs
+  · have := scratchRet_toNat' hm hn hs
     have := gotAddr_toNat hl hi
     have := (runtimeSyms_idx l hl).1
     omega
+
+/-- **The runtime's precondition**, for a stack of `n` bytes. -/
+theorem rtPre {n : Nat} (hn : n + 8 ≤ 0x40000000) : RtPre wrt n wσ wm := rtPre' rfl rfl hn
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 
