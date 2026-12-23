@@ -134,6 +134,17 @@ theorem XR_ok : ObsAB.CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, b
 theorem X1_ok : ObsAB.CutOk X1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
 theorem X2_ok : ObsAB.CutOk X2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
 
+theorem P2_ok : ObsAB.CutOk P2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem KO_ok : ObsAB.CutOk KO cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+
+/-- `over(c)`'s call leaf keeps R12 and RBP. -/
+theorem ok_C0_KO_regs : wC0.S2.reg .r12 = some (.var 12) ∧ wC0.S2.reg .rbp = some (.var 7) := by
+  heavy_decide
+
+/-- The leaves to `P2`, `P1` and `K1` write nothing. -/
+theorem wr_C0 : writesWithin wC0.S1 [] = true ∧ writesWithin wC0.S4 [] = true ∧
+    writesWithin wP1.S0 [] = true := by heavy_decide
+
 /-- The exits' R10: the segment. -/
 theorem exits_r10 : XR.S.reg .r10 = some (.ptr 1 0) ∧ X1.S.reg .r10 = some (.ptr 1 0) ∧
     X2.S.reg .r10 = some (.ptr 1 0) := by heavy_decide

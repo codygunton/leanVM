@@ -105,7 +105,7 @@ def keepR : List (Reg64 × Sym) := [(.r12, .var 12), (.rbp, .var 7)]
 def ownR : List (Reg64 × Sym) := [(.rax, .var 40), (.rcx, .var 41)]
 
 /-- 4576, the test of `c`'s first own range: R10 the segment. -/
-def C0 : Cut2 := mk 4576 [] ((.r10, .ptr 1 0) :: keepR)
+def C0 : Cut2 := mk 4576 [] ((.r10, .ptr 1 0) :: keepR) (ret := 4932)
 
 /-- `c` in the first own range, its page in range (4590): RDX the page, RSI the page table
 (ghost 70), the slot (region 2). -/
@@ -127,10 +127,10 @@ def P2 : Cut2 :=
 
 /-- The second own range's cell (5246): RAX the cell (region 2), BL. -/
 def K2 : Cut2 :=
-  mk 5246 cellR ((.r10, .ptr 1 0) :: (.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2]
+  mk 5246 cellR ((.r10, .ptr 1 0) :: (.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2] 5260
 
 /-- After `over(ac)` (4932): RAX its cell (region 2), BL. -/
-def KO : Cut2 := mk 4932 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2]
+def KO : Cut2 := mk 4932 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: keepR) eW [] [] [2] 5260
 
 /-- `.LBB520_947`, the event `Unwritten(ac)`'s push, the room there: RBX the length. -/
 def G0 : Cut2 := mk 5260 [] ((.rbx, .var 66) :: keepR)
