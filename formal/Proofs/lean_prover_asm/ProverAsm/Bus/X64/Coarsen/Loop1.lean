@@ -142,7 +142,7 @@ theorem nil_post (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : Machi
   post_of hpre hS (p := 8#64) hsv hdf hso hrt (fun _ h => h) hc hpw hl (by rw [hnil]; rfl)
     (Nat.le_refl _) (by decide) (by decide) (by decide)
     (by rw [hnil]; exact ⟨by unfold NoWrap; decide, fun i h => absurd h (Nat.not_lt_zero _)⟩)
-    (.inl rfl)
+    (.inl rfl) (.inl ⟨rfl, rfl⟩)
 
 /-- The ghosts of `h1`'s state. -/
 theorem h1_vars {g : Nat → BitVec 64} {d : MachineData} (j : Nat) : (h1.envAt k g d).vars j = g j := rfl

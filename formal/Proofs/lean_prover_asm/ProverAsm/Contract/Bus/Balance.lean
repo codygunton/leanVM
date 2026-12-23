@@ -218,14 +218,17 @@ def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : L
     Regions σ m S ((reg m .rdi, 24) :: if ones.length = 0 then [] else [(reg m .rsi, 16 * ones.length)])
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
-block; the direction flag clear. It gives the runtime nothing (`NoGift`). -/
+block; the direction flag clear. It gives the runtime nothing (`NoGift`). The live blocks after it: the entry's, and
+the result's block first when its capacity is not `0` (as `Allocated` states them). -/
 def CoarsenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
   ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧
     KeepsLive σ σ' ∧
     VecAt m'.dmem (reg m .rdi) p out.length ∧ RangesAt m'.dmem p out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
-    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap)
+    Owned S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧
+    ((cap = 0 ∧ σ'.live = σ.live) ∨
+      (cap ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧ σ'.live = (p, 16 * cap) :: σ.live))
 
 /-- **`coarsen`'s contract.** -/
 def CoarsenSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
