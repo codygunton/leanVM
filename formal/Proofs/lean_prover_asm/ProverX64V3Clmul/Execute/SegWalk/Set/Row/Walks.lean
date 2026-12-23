@@ -1,13 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Row.Cuts
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Walks
 public meta import ProverX64V3Clmul.Execute.SegWalk.Set.Row.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 
 /-!
 # `walk::<Segment>`'s `Set` handler (x86-64), `row`: `bump`'s walks and their checks
@@ -21,8 +21,8 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Set.Row
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
 open ProverX64V3Clmul.Execute.SegWalk.RowKit (EdgeChk σPageOf σCellOf highBorn)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (usedS cntS countsS nbumpW limCell limOver
-  climOverGrow limPendS σPend σPendS)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (σPend σPendS limCell limOver climOverGrow limPendS
+  usedS cntS countsS nbumpW)
 
 set_option Elab.async false
 

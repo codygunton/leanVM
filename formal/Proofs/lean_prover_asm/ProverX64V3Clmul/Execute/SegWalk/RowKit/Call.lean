@@ -7,7 +7,7 @@ import Mathlib.Tactic.IntervalCases
 # An opcode handler's row piece (x86-64): a call on the segment
 
 The piece's calls on the segment's machine (`Segment::over`, `grow_one` of the pending counts and
-of the fixups, `Arith.Row.Call`'s for any op) return with the callee's `SegCallPost`. `callSeg` turns one into `At2.callS`'s
+of the fixups) return with the callee's `SegCallPost`. `callSeg` turns one into `At2.callS`'s
 obligations: what the callee changed is the segment (in the call's ranges `clim`), the callees'
 outer memory or what was unmapped at the piece's entry (`Rc`); the machine on its segment after
 it (`Seg`), the callee's own result.

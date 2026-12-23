@@ -16,8 +16,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (cntS countsS nbumpW limCell cntS_eval
-  countsS_eval nbumpS_eval inLim_range mul1_ofNat anyE)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open Bump

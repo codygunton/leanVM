@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Set.Mid
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Pend
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Stop
 import Mathlib.Tactic.IntervalCases
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `Set` handler (x86-64), `row`: `bump(c)`
@@ -27,10 +28,10 @@ open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC PageIdx CellOff rs0)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.RC (gE gE_gh gE_fixed base_gh regions_gh got_facts
   out_frame out_seg env_gh loads stop_at)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads low32_ofNat shr16 page_eval add1_64)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (trunc32)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (known_of_wordAt toNat_ofNat_of_wordAt)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (trunc32)
 
 public section
 
@@ -298,7 +299,7 @@ theorem to_tag (B : r.BPre ac) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
   have L : SegLoads E hc r.s r.c.pgt r.c.n := loads (more := []) rfl hg hS.step.held
   have hacl := B.c_lt
   have h30 : E.vars 30 = BitVec.ofNat 64 ac := rfl
-  obtain ⟨o1, o2, o3, o4, -⟩ := Arith.Row.own_evals L h30 hacl
+  obtain ⟨o1, o2, o3, o4, -⟩ := RowKit.own_evals L h30 hacl
   have o5 := page_test L h30 hacl
   obtain ⟨ov0, ov1⟩ := ok_entryOver
   obtain ⟨u0, u1, u3⟩ := used_entry

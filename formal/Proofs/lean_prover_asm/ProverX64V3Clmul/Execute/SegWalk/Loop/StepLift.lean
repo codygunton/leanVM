@@ -157,9 +157,9 @@ theorem pairwise_apart {l : List Region} (hl : l.Pairwise fun a b ↦ Apart a.1 
 loop at `s` at `m` (`On`), a run on the segment's machine and the rows' tables (`OpStep`, with
 `S = hS + 8`, the run's own writes `W` the callees' stack, the frame or `X`, bytes of the taken
 streams' block) to `m'`, the rows' tables `rs'` in place there (`RowsAt`), handing out the blocks
-`eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals, `next_free` and the
-step count kept, the run's `fp` at `124`; the run `r'` keeping `next_free`, the step count and the
-streams' count; the taken parts (`TakenAt`) at `r'` wherever memory kept the streams' block off
+`eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals and the step count
+kept, the run's `fp` at `124` and its `next_free` at `524`; the run `r'` keeping the step count and
+the streams' count; the taken parts (`TakenAt`) at `r'` wherever memory kept the streams' block off
 `X`, the counts' block and the shared reads: the loop holds the state after the run, the run is a
 step of the loop handing out `eb`, and no block of `eb` is one the loop keeps (the taken streams',
 the counts', the Keccak steps'). -/
@@ -171,18 +171,17 @@ theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
     (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ X p)
     (hra : RowsAt σ' m'.dmem c.R mem'.seg rs') (heb : ∀ b ∈ eb, 0 < b.2)
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
-    (hkeep : ∀ p, slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p →
-      m'.dmem.get? p = m.dmem.get? p)
+    (hkeep : ∀ p, slotBytes c p ∨ InRange (c.slot 1384) 8 p → m'.dmem.get? p = m.dmem.get? p)
     {r' : Run} (hfp : WordAt m'.dmem (c.slot 124) 4 r'.fp)
-    (hr' : r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧
-      r'.streams.size = s.r.streams.size)
+    (hnf : WordAt m'.dmem (c.slot 524) 4 r'.nextFree)
+    (hr' : r'.steps = s.r.steps ∧ r'.streams.size = s.r.streams.size)
     (htk' : (∀ p, (InRegions (s.hs.block 40) p ∧ ¬ X p) ∨ InRegions (s.hc.block 4) p ∨
       c.K.reads p → m'.dmem.get? p = m.dmem.get? p) →
       TakenAt c (s.afterOp σ' mem' r' h' tb' rs') m'.dmem) :
     On c (s.afterOp σ' mem' r' h' tb' rs') m' ∧
       Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
       ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
-  obtain ⟨hnf, hst, hsz⟩ := hr'
+  obtain ⟨hst, hsz⟩ := hr'
   set s' := s.afterOp σ' mem' r' h' tb' rs' with hs'
   have H := h.held
   have O := h.on
@@ -775,12 +774,10 @@ theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
     { frame := hF'
       lookupsOff := hlk'
       fp := hfp
-      nextFree := by
-        rw [show s'.r.nextFree = s.r.nextFree from hnf]
-        exact H.nextFree.of_agree fun i hi ↦ hkeep _ (.inr (.inl (inRange_off0 hi)))
+      nextFree := hnf
       steps := by
         rw [show s'.r.steps = s.r.steps from hst]
-        exact H.steps.of_agree fun i hi ↦ hkeep _ (.inr (.inr (inRange_off0 hi)))
+        exact H.steps.of_agree fun i hi ↦ hkeep _ (.inr (inRange_off0 hi))
       taken := htk
       rows := hra
       rowsSeg := rowsSeg'
@@ -813,6 +810,7 @@ theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
       plan := H.plan_agree hrd
       lists := listsAt_agree H.plan H.lists H.planReads hrd
       planReads := H.planReads
+      refs := refsOk_agree H.planReads hrd H.refs
       sites := ⟨SitesAt.of_foot H.sites.1 hsites, fun q hq ↦ by
         have hq' : sitesFoot m.dmem (BitVec.ofNat 64 c.ph.program.toNat) q :=
           sitesFoot_of_agree hsites hq
@@ -1037,14 +1035,42 @@ theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
         · exact .inl ⟨r, hr, hpr⟩
         · exact .inr ⟨r, LS.rows_blocks hr, hpr⟩
 
-/-- **The loop across a handler's run.** From the loop at `s` at `m` (`On`), a run on the
-segment's machine and the rows' tables (`OpStep`, with `S = hS + 8`, the run's own writes `W` the
-callees' stack or the frame) to `m'`, the rows' tables `rs'` in place there (`RowsAt`), handing out
-the blocks `eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals,
-`next_free` and the step count kept, the run's `fp` at `124`; the run `r'` keeping `next_free`, the
-step count, the streams and the bytecode counts: the loop holds the state after the run, the run
-is a step of the loop handing out `eb`, and no block of `eb` is one the loop keeps (the taken
-streams', the counts', the Keccak steps'). `On.of_opStepT` with no write in the streams' block. -/
+/-- **The loop across a handler's run that writes `next_free`.** From the loop at `s` at `m`
+(`On`), a run on the segment's machine and the rows' tables (`OpStep`, with `S = hS + 8`, the run's
+own writes `W` the callees' stack or the frame) to `m'`, the rows' tables `rs'` in place there
+(`RowsAt`), handing out the blocks `eb` beside them; RSP `R`, the direction flag clear, R15 kept;
+the fixed locals and the step count kept, the run's `fp` at `124` and its `next_free` at `524`; the
+run `r'` keeping the step count, the streams and the bytecode counts: the loop holds the state
+after the run, the run is a step of the loop handing out `eb`, and no block of `eb` is one the
+loop keeps (the taken streams', the counts', the Keccak steps'). `On.of_opStepT` with no write in
+the streams' block. -/
+theorem On.of_opStepW (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {mem' : SegMem GPow}
+    {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
+    (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
+      (rowBlocks s.rs) σ' h' mem' tb' (rowBlocks rs' ++ eb) m m')
+    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p)
+    (hra : RowsAt σ' m'.dmem c.R mem'.seg rs') (heb : ∀ b ∈ eb, 0 < b.2)
+    (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
+    (hkeep : ∀ p, slotBytes c p ∨ InRange (c.slot 1384) 8 p → m'.dmem.get? p = m.dmem.get? p)
+    {r' : Run} (hfp : WordAt m'.dmem (c.slot 124) 4 r'.fp)
+    (hnf : WordAt m'.dmem (c.slot 524) 4 r'.nextFree)
+    (hr' : r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
+      r'.bytecodeCount = s.r.bytecodeCount) :
+    On c (s.afterOp σ' mem' r' h' tb' rs') m' ∧
+      Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
+      ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
+  obtain ⟨hst, hstr, hcnt⟩ := hr'
+  refine h.of_opStepT (X := fun _ ↦ False) (fun _ hx ↦ hx.elim) hs
+    (fun p hp ↦ (hW p hp).imp_right .inl) hra heb hrsp hdf hr15 hkeep hfp hnf
+    ⟨hst, by rw [hstr]⟩ fun hag ↦ ?_
+  have htk0 : TakenAt c s m'.dmem := h.held.taken.agree fun p hp ↦ hag p (by
+    rcases hp with hp | hp | hp
+    exacts [.inl ⟨hp, fun hx ↦ hx⟩, .inr (.inl hp), .inr (.inr hp)])
+  unfold TakenAt at htk0 ⊢
+  simpa only [LS.afterOp, hstr, hcnt] using htk0
+
+/-- **The loop across a handler's run.** `On.of_opStepW` with `next_free` kept: the run `r'`
+keeping it too, its bytes at `524` with the fixed locals. -/
 theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {mem' : SegMem GPow}
     {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
     (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
@@ -1060,15 +1086,12 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
     On c (s.afterOp σ' mem' r' h' tb' rs') m' ∧
       Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
       ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
-  obtain ⟨hnf, hst, hstr, hcnt⟩ := hr'
-  refine h.of_opStepT (X := fun _ ↦ False) (fun _ hx ↦ hx.elim) hs
-    (fun p hp ↦ (hW p hp).imp_right .inl) hra heb hrsp hdf hr15 hkeep hfp
-    ⟨hnf, hst, by rw [hstr]⟩ fun hag ↦ ?_
-  have htk0 : TakenAt c s m'.dmem := h.held.taken.agree fun p hp ↦ hag p (by
-    rcases hp with hp | hp | hp
-    exacts [.inl ⟨hp, fun hx ↦ hx⟩, .inr (.inl hp), .inr (.inr hp)])
-  unfold TakenAt at htk0 ⊢
-  simpa only [LS.afterOp, hstr, hcnt] using htk0
+  obtain ⟨hnf, hrest⟩ := hr'
+  have hnfW : WordAt m'.dmem (c.slot 524) 4 r'.nextFree := by
+    rw [hnf]
+    exact h.held.nextFree.of_agree fun i hi ↦ hkeep _ (.inr (.inl (inRange_off0 hi)))
+  exact h.of_opStepW hs hW hra heb hrsp hdf hr15 (fun p hp ↦ hkeep p (hp.imp_right .inr)) hfp
+    hnfW hrest
 
 end
 

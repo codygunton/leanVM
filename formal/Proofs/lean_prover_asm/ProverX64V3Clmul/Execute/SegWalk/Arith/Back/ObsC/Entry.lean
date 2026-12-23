@@ -88,7 +88,7 @@ theorem leaf_readsPre (H : OpPre c) (hF : ArithFrame c) (haa : aa < maxCells)
   have hr7 : (reg m .rbp).toNat = ab := hB.rbp
   have aaW : WordAt st.data.dmem (c.R + 32#64) 8 aa := by
     have := hm.bytesAt_write (r := 0) (o := 40) (n := 8) (b := c.R - 8#64)
-      (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) hwa
+      (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) hwa
     rw [hb40] at this
     refine wordAt_of_bytes this ?_ (by omega)
     simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
@@ -96,7 +96,7 @@ theorem leaf_readsPre (H : OpPre c) (hF : ArithFrame c) (haa : aa < maxCells)
     omega
   have abW : WordAt st.data.dmem (c.R + 24#64) 8 ab := by
     have := hm.bytesAt_write (r := 0) (o := 32) (n := 8) (b := c.R - 8#64)
-      (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) hwb
+      (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) hwb
     rw [hb32] at this
     refine wordAt_of_bytes this ?_ (by omega)
     simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
@@ -104,7 +104,7 @@ theorem leaf_readsPre (H : OpPre c) (hF : ArithFrame c) (haa : aa < maxCells)
     omega
   have acW : WordAt st.data.dmem (c.R + 96#64) 8 ac := by
     have := hm.bytesAt_write (r := 0) (o := 104) (n := 8) (b := c.R - 8#64)
-      (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) hwc
+      (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) hwc
     rw [hb104] at this
     refine wordAt_of_bytes this ?_ (by omega)
     show (Sym.bytesOf (gB c m ac 34) 0 4).toNat = ac

@@ -43,10 +43,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `RawVec<Vec<Drow>>::grow_one`, the chunks'. -/
-def chunksSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowEE8grow_oneB18_"
-
 /-- **Table `4`'s instance.** -/
 def jumpT : DT where
   t := 4
@@ -78,7 +74,7 @@ def jumpT : DT where
   len := .r14
   rowOff x := mkBin .mul .W64 (n3Of x) (.lit 8)
   endRegs := [(.rbp, .un (.bytes 0 4) .W64 (.var 33))]
-  chunksSym := chunksSym
+  chunksSym := RowKit.drowChunksSym
   rowGrowSym := drowGrowOneSym
   dirty := [(0, 1288, 1320)]
 

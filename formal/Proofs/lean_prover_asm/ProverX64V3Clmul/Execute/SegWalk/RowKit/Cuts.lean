@@ -19,6 +19,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
+/-- `RawVec<Fixup>::grow_one` (12 bytes aligned to 4). -/
+def fixupGrowOneSym : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments5FixupE8grow_oneBS_"
+
 /-! ## The cuts -/
 
 /-- The walk's frame below the loop's RSP: the return slot, 2744 bytes of locals, six pushes. -/

@@ -16,8 +16,7 @@ offset `o` is the region's `o + 8`), region 1 the segment (ghost 20, 272 bytes),
 what the code reaches through a pointer it loaded, born (the segment's blocks and own cells, the
 rows' blocks: what the callees may write) unless read-only.
 
-This is `Arith/Row`'s frame (`Arith.Row.Setup`) for any op: the piece's context `RC` carries the
-handler's writes `fw` in place of `Xor`/`Mul`'s tag and cell, and its precondition `RC.Pre` the
+The piece's context `RC` carries the handler's writes `fw`, and its precondition `RC.Pre` the
 handler's state between its pieces as fields (`OpEnd` for `fw`, the step, the rows, the machine on
 its segment) rather than one op's `Mid`.
 

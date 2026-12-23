@@ -203,6 +203,40 @@ theorem put_nbump (s : SegMem T) (c : Nat) (v : E) : (s.put c v).seg.nbump = s.s
   · exact (spreadLoop_nbump v _ _ _).trans (store_nbump _ c v)
   · exact store_nbump _ c v
 
+theorem slot_pending (s : SegMem T) (c : Nat) : (s.slot c).2.seg.pending = s.seg.pending := by
+  unfold slot; split
+  · rfl
+  · by_cases hf : s.foreign c = true <;> cases ho : s.seg.overlay c <;> simp [over, hf, ho, abandon]
+
+/-- `store` keeps the pending counts. -/
+theorem store_pending (s : SegMem T) (c : Nat) (v : E) :
+    (s.store c v).2.seg.pending = s.seg.pending := by
+  have hs := slot_pending s c
+  unfold store; dsimp only
+  split
+  · exact hs
+  · unfold setSlot; split <;> split <;> exact hs
+
+theorem spreadTo_pending (v : E) :
+    ∀ (ps todo : List Nat) (s : SegMem T), (spreadTo v ps (todo, s)).2.seg.pending = s.seg.pending
+  | [], _, _ => rfl
+  | p :: ps, _, s => (spreadTo_pending v ps _ _).trans (store_pending s p v)
+
+theorem spreadLoop_pending (v : E) :
+    ∀ (n : Nat) (todo : List Nat) (s : SegMem T),
+      (spreadLoop v n todo s).seg.pending = s.seg.pending
+  | 0, _, _ => rfl
+  | _ + 1, [], _ => rfl
+  | n + 1, _ :: _, _ => (spreadLoop_pending v n _ _).trans (spreadTo_pending v _ _ _)
+
+/-- **`put` keeps the pending counts.** -/
+theorem put_pending (s : SegMem T) (c : Nat) (v : E) :
+    (s.put c v).seg.pending = s.seg.pending := by
+  unfold put; dsimp only
+  split
+  · exact (spreadLoop_pending v _ _ _).trans (store_pending _ c v)
+  · exact store_pending _ c v
+
 /-- **Two machines with the same own ranges and rows.** -/
 def SameOwnRows (s s' : SegMem T) : Prop := s'.seg.own = s.seg.own ∧ s'.seg.rows = s.seg.rows
 
