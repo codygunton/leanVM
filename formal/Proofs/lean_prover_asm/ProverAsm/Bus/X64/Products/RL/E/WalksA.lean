@@ -124,7 +124,7 @@ theorem lbTq : ((run code jumpTargets stopsE (tq).i (tq).S).getD []).all (fun l 
 theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128)] (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
-/-! ### The walks keep `GroupsLive`'s ghosts (`glOk`) -/
+/-! ### The walks keep the trees' groups' ghosts (`glKeep`, `glOk`) -/
 
 theorem glTi0 : glOk ti0 [tq] [] (fun _ => {}) (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
   heavy_decide
