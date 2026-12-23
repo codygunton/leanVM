@@ -396,6 +396,7 @@ theorem ev_shrw32 [Kraken.Labels] (env : Env) (v : Sym) :
   apply BitVec.eq_of_toNat_eq
   have hlt : (v.eval env).toNat / 2 ^ 32 < 2 ^ 64 :=
     Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (v.eval env).isLt
+  change ((v.eval env) >>> 32).toNat = _
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.shiftRight_eq_div_pow]
 
 /-- **A word from its halves**: the low half's four bytes (a 32-bit truncation) and the high
