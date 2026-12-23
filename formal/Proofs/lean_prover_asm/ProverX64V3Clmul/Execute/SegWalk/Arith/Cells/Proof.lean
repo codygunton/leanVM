@@ -152,7 +152,8 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
           · obtain ⟨hm, -, hpc⟩ := hl
             exact .done _ (.inr (.inl ⟨9884, by decide, hpc, hno,
               err_out H (ret := 4560) (e := 9884) hE4 hm hpc
-                ok_ECExit.1 ok_ECExit.2 (fun q hq ↦ List.mem_singleton.1 hq) ok_ECRegs⟩))
+                ok_ECExit.1 ok_ECExit.2 (fun q hq ↦ List.mem_singleton.1 hq) ok_ECRegs
+                (by decide)⟩))
           · exact (niche_exit hE4 hl.2.1.1).elim
         · exact .done _ (.inr (.inr hs))
     · -- `ab` past it
@@ -172,7 +173,7 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
         · obtain ⟨hm, -, hpc⟩ := hl
           exact .done _ (.inr (.inl ⟨9927, by decide, hpc, hno,
             err_out H (ret := 4541) (e := 9927) hE4 hm hpc
-              ok_EBExit.1 ok_EBExit.2 (fun q hq ↦ by cases hq) ok_EBRegs⟩))
+              ok_EBExit.1 ok_EBExit.2 (fun q hq ↦ by cases hq) ok_EBRegs (by decide)⟩))
         · exact (niche_exit hE4 hl.2.1.1).elim
       · exact .done _ (.inr (.inr hs))
   · -- `aa` past it
@@ -196,7 +197,7 @@ theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
       · obtain ⟨hm, -, hpc⟩ := hl
         exact .done _ (.inr (.inl ⟨9660, by decide, hpc, hno,
           err_out H (ret := 4523) (e := 9660) hE4 hm hpc
-            ok_EAExit.1 ok_EAExit.2 (fun q hq ↦ by cases hq) ok_EARegs⟩))
+            ok_EAExit.1 ok_EAExit.2 (fun q hq ↦ by cases hq) ok_EARegs (by decide)⟩))
       · exact (niche_exit hE4 hl.2.1.1).elim
     · exact .done _ (.inr (.inr hs))
 

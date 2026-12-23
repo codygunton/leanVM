@@ -486,7 +486,7 @@ theorem err_out (H : OpPre c) {ret e : Nat} {g : Nat → BitVec 64} {st st' : Ma
     (hm : Match ((afterErr ret).envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + e))
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] (afterErr ret) (exitErr e) 1 S lim = true)
     (hcov : ((afterErr ret).dirty ++ lim).all (covered [] [] (afterErr ret) (exitErr e)) = true)
-    (hlim : ∀ q ∈ lim, q = (0, 56, 64)) (hS : exitSyms e S = true) :
+    (hlim : ∀ q ∈ lim, q = (0, 56, 64)) (hS : exitSyms e S = true) (he : e ∈ cellsErrExits) :
     OpErrOut c (fw c) (faultTag .outOfMemory) e st'.data := by
   obtain ⟨hg, hdf, -, hbody⟩ := hA.p
   have hreg : ((afterErr ret).envAt k g st.data).regions = [(c.R - 8#64, frameBytes + 8)] := by
@@ -567,17 +567,15 @@ theorem err_out (H : OpPre c) {ret e : Nat} {g : Nat → BitVec 64} {st st' : Ma
       rw [sub8_add _ 56 (by decide)] at hb
       exact ⟨_, hw200, ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf hb⟩
   have hR : ErrExitRegs c e st'.data := by
-    rcases (show e = 9660 ∨ e = 9884 ∨ e = 9927 ∨ (e ≠ 9660 ∧ e ≠ 9884 ∧ e ≠ 9927) by omega)
-      with rfl | rfl | rfl | ⟨h1, h2, h3⟩
+    simp only [cellsErrExits, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl | rfl
+    · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq] at hS
+      exact ⟨hrax hS.1, hld _ hS.2⟩
     · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq] at hS
       exact ⟨hrax hS.1, hld _ hS.2⟩
     · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range]
         at hS
       exact ⟨hrax hS.1, h48 hS.2⟩
-    · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq] at hS
-      exact ⟨hrax hS.1, hld _ hS.2⟩
-    · unfold ErrExitRegs
-      split <;> trivial
   exact opErrOut_of H (op_end H rfl rfl rfl rfl hB hg' (hm.df.trans hdf))
     (errBody_of_frame H hbody (hm.kept_ro hA.wf) hsame) (fun σ' hl ↦ rows_at H rfl rfl hB hg' hl)
     hR

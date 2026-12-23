@@ -213,8 +213,8 @@ structure OpNext [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : Seg
 `ExecError::new` loads the error's word at `192(%rsp)` into RAX and its `u32` at `200(%rsp)` into
 a register for the `Ok` niche's test, then copies the error to the result from them and from the
 frame's `204..296`. `.LBB520_1555` (9660): RAX and R12D; `.LBB520_1583` (9884): RAX and the `u32`
-stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and EBP. The other exits copy all 104 bytes from
-the frame. -/
+stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and EBP; `.LBB520_1667` (10452, `Set`'s): RAX
+and the `u32` stored at `64(%rsp)`. The other exits copy all 104 bytes from the frame. -/
 def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   match e with
   | 9660 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
@@ -223,6 +223,8 @@ def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
       ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + 48#64) 8 v
   | 9927 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
       WordAt m.dmem (c.R + 200#64) 4 ((reg m .rbp).setWidth 32).toNat
+  | 10452 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + 64#64) 8 v
   | _ => True
 
 /-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to
