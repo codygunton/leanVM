@@ -106,6 +106,10 @@ structure LoopKit where
   at `8`. -/
   opAt_jump : ∀ d q oc od of, OpAt d q (.jump oc od of) →
     WordAt d (q + 4#64) 4 oc ∧ WordAt d (q + 8#64) 4 od ∧ WordAt d (q + 12#64) 4 of
+  /-- `Deref`'s fields: `mode`'s byte at `1`, `o1`, `o2`, `o3` the `u32`s at `4`, `8`, `12`
+  (`WalkMem.derefFields`). -/
+  opAt_deref : ∀ d q o1 o2 o3 mode, OpAt d q (.deref o1 o2 o3 mode) →
+    WalkMem.derefFields d q o1 o2 o3 mode
 
 /-! ## The call -/
 

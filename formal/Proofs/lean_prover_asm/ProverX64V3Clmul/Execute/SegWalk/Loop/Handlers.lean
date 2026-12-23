@@ -15,6 +15,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Print
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Jump.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.Pop
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Spec
@@ -31,8 +32,8 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
 - `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
   `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `WitnessStack` (`6`), `WitnessHeap`
-  (`7`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`), and the ops `DEREF`
-  (`3`), `KECCAK` (`5`).
+  (`7`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`), and the op `KECCAK`
+  (`5`).
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
   `FrameAddress.hintOk`), `AllocFrames` (`1`, `AllocFrames.hintOk`), `Alloc` (`2`,
   `Alloc.hintOk`), `AllocDyn` (`3`, `AllocDyn.hintOk`), `AllocArm` (`4`, `AllocArm.hintOk`),
@@ -40,8 +41,8 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   `Log2Ceil` (`8`, `Log2Ceil.hintOk`), `BitDecompose` (`9`,
   `BitDecompose.hintOk`), `BitDecomposeExp` (`10`, `BitDecomposeExp.hintOk`), `Inverse` (`14`,
   `Inverse.hintOk`) and `Print` (`15`, never entered: `Print.hintOk_print`); `XOR` and `MUL` (`0`,
-  `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`); `JUMP` (`4`, `Jump.jump_ok`, with the
-  program's length law `Jump.PlanLenLaw`).
+  `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`); `DEREF` (`3`, `Deref.deref_ok`) and `JUMP`
+  (`4`, `Jump.jump_ok`), both with the program's length law `Jump.PlanLenLaw`.
 - `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list, the kits' laws
   (with `PlanLenLaw`) and what is open. Once `OpenHandlers` is empty it is the end theorem.
 -/
@@ -65,8 +66,8 @@ counts', fixups' and chunks' `grow_one`, `malloc`), `F64::inv`, `spread`, the ev
 copies; `heap_base::<Segment>`'s code placed, and its callees `over`, the events' `grow_one`,
 the cache's insert and `GPow::find` on its stack `T` (`T + findFrame + 80 = S`, its frame);
 `bounded_dlog` on its stack `Sd` below its frame (`dlogFrame`); `{closure#17}` (`ReadKSpec`,
-`Jump`'s reads); the loop's `drop_glue::<RowSet>`
-and `free`;
+`Jump`'s reads); `Segment::link` (`LinkSpec`, `Deref`'s `deref_cell`); the loop's
+`drop_glue::<RowSet>` and `free`;
 `Stream::pop`, its success path (`Pop.pop_spec`) with its frame and return slot, and its failing
 call (`PopFailOk`); `ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and
 `format_inner` with `144` bytes fewer. -/
@@ -84,6 +85,7 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
     CacheInsertSpec rt (T + Hints.findFrame)
   dlog : ∃ Sd, Sd + Hints.dlogFrame = S ∧ Hints.DlogSpec rt Sd
   readK : ReadKSpec rt S
+  link : LinkSpec rt S
   rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
   free : FreeSpec rt S
   pop : NativeRustcX64.Spec (Kraken.Labels.label! Execute.StreamPop.entryLabel) Pop.PopPre
@@ -143,6 +145,23 @@ theorem jump : Jump.Callees rt S :=
     find := C.find
     cacheInsert := C.cacheInsert }
 
+/-- `Deref`'s callees: `ExecError::new`, the bumps' and the row's (`over`, the pending counts'
+`grow_one`, `Xor`/`Mul`'s `Fixup` and chunks' `grow_one`, `malloc`), `GPow::find` and the
+cache's insert, the events' `grow_one`, `spread`, `link`. -/
+theorem deref : Deref.Callees rt S :=
+  { errNew := C.execErrorNew
+    bumps :=
+      { fixup := C.fixup
+        chunks := C.chunks
+        malloc := C.malloc
+        over := C.over
+        pend := C.pend }
+    find := C.find
+    cacheInsert := C.cacheInsert
+    event := C.event
+    spread := C.spread
+    link := C.link }
+
 end SegWalkCallees
 
 /-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
@@ -153,7 +172,6 @@ structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat
   digitDecomposeExp : HintOk K LK rt S 11
   windowsExp : HintOk K LK rt S 12
   fieldLimbs : HintOk K LK rt S 13
-  deref : OpOk K LK rt S 3
   keccak : OpOk K LK rt S 5
 
 /-- **Every handler's obligation**, from the callees' contracts, the program's length law
@@ -196,7 +214,7 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
   · show OpOk K LK rt S t
     match t, ht with
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact Set.set_ok C.set
-    | 3, _ => exact U.deref
+    | 3, _ => exact Deref.deref_ok C.deref PL
     | 4, _ => exact Jump.jump_ok C.jump PL | 5, _ => exact U.keccak
     | _ + 6, h => exact absurd h (by omega)
 

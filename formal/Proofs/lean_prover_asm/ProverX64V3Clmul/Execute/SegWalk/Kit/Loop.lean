@@ -197,6 +197,7 @@ def loopKit : LoopKit where
   opAt_arith _ _ _ _ _ _ h hop := by rcases hop with rfl | rfl <;> exact h
   opAt_set _ _ _ _ h := h
   opAt_jump _ _ _ _ _ h := h
+  opAt_deref _ _ _ _ _ _ h := h
 
 end
 

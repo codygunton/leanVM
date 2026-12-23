@@ -156,6 +156,9 @@ is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
 bytes but `fp`'s; an error exit's run takes `fp` from the frame), and its bound `g_log_below(d,
 prog.len())` needs the program's length at most `MAX_INDEX` and its word apart from the g-power
 table: `Jump.PlanLenLaw`, a law of the shared objects that `handlersOk` and `walk_seg_spec` take.
+`Deref` (`Deref/Lift.lean`) lifts through `op_post`; the same law bounds its `pc + 2` (the `Pc`
+mode's exponent, a `u32`), and its fields come from `LoopKit.opAt_deref`. Its model step
+(`deref_ok_eq`) generalizes both `g_log_below` results before it uses their machines.
 
 ## The other 20 handlers
 
