@@ -484,6 +484,35 @@ def walkR (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Callee) (outs ps : L
 `OnceLock` setups never taken (`walkR` with no stop, panic or other call). -/
 abbrev stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool := walkR A Bs [] (fun _ => {}) [] []
 
+/-- The calls of a walk from `A` returning to `C` (`callee`): the ghosts the leaf and the results set
+keep the base ones and miss `rlKeep`'s, the results' are keys, the new regions start past a
+`Plain` cut's 26, the leaf's and the callee's ranges are the stack's, RSP the return address's, the
+registers `regs` as given. -/
+def callR (A C : Cut2) (callee : Cut2 → Callee) (regs : List (Reg64 × Sym)) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .call _ n => n != C.i || (
+        let ex := exOf (callee C).res (callee C).resM
+        let σ := σOf ex A C l.S
+        KeepsBase σ && ex.all keyOk && decide (26 ≤ pOf σ ex A C) && σ.all (fun q => !rlKeep q.1) &&
+          !ex.any rlKeep && (limOf l.S ++ (callee C).clim).all StackLim &&
+          l.S.reg .rsp == some (.ptr 8 (-8)) && regs.all fun q => l.S.reg q.1 == some q.2)
+    | _ => true
+  | none => false
+
+theorem callR_leaf {A C : Cut2} {callee : Cut2 → Callee} {regs : List (Reg64 × Sym)} {lv : List Leaf}
+    (h : callR A C callee regs (some lv) = true)
+    {l : Leaf} (hl : l ∈ lv) {lb : Label} (hs : l.stop = .call lb C.i) :
+    let ex := exOf (callee C).res (callee C).resM
+    let σ := σOf ex A C l.S
+    KeepsBase σ = true ∧ ex.all keyOk = true ∧ 26 ≤ pOf σ ex A C ∧ σ.all (fun q => !rlKeep q.1) = true ∧
+      ex.any rlKeep = false ∧ (∀ q ∈ limOf l.S ++ (callee C).clim, StackLim q = true) ∧
+      l.S.reg .rsp = some (.ptr 8 (-8)) ∧ ∀ q ∈ regs, l.S.reg q.1 = some q.2 := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hs, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true',
+    beq_iff_eq, List.all_eq_true] at h'
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h'
+  exact ⟨h1, List.all_eq_true.mpr h2, h3, List.all_eq_true.mpr h4, h5, h6, h7, h8⟩
+
 /-- **A walk of `RL` from a `Plain` cut with `PR`** (`walkR`), to what `R` holds of: a leaf at a
 panic's call reaches a stop (`hstop`); one at a stop of `outs` is left to `hout`; one at a `Plain` cut
 `B` of `Bs` is at `B` with `PR`, the part's facts there carried by `hX` from the leaf's conditions
