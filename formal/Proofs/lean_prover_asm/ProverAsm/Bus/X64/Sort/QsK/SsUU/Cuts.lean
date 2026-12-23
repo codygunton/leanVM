@@ -183,6 +183,25 @@ def od : Cut2 := { top 711 (keepW ++ [(.rax, .var 35), (.rdx, .var 36), (.rdi, .
   ro := [1, 2]
   aliases := [(.var 36, 1, 0), (.var 35, 2, 0), (.var 37, 3, 0)] }
 
+/-! ## From `8` elements: the inlined `sort4_stable`s -/
+
+def t357 : Cut2 := frOnly 357 (keepW ++ [(.r12, .var 31)])
+
+/-- The cut at `357` of the frame's top, from which the edge to `s4` places the scratch. -/
+def top357 : Cut2 := top 357 (keepW ++ [(.r12, .var 31)])
+
+/-- The scratch's words `[0, 4)` at RSP plus a literal: region 3. -/
+def spW4 : List (Sym × Nat × Int) := (List.range 8).map fun j => (.ptr 0 (-776 + 8 * (j : Int)), 3, 8 * (j : Int))
+
+/-- From `8` elements: `v[0, 4)`, `v[h, h + 4)` (read only), the scratch's `[0, 4)` (16-aligned) and `[h, h + 4)`. -/
+def s4 : Cut2 := { top357 with
+  rs := [fr48, (20, 64), (25, 64), (26, 64), (27, 64)]
+  born := [3, 4]
+  ro := [1, 2]
+  bounds := [alignFact 3 16]
+  aliases := [(.var 20, 1, 0), (.bin .add .W64 (.var 20) (sh4 (.var 31)), 2, 0)] ++ spW4 ++
+    [(spAdd (sh4 (.var 31)), 4, -16)] }
+
 /-- The panic block, `panic_on_ord_violation`'s call: a cut the facts rule out. -/
 def panicI : Nat := 754
 
