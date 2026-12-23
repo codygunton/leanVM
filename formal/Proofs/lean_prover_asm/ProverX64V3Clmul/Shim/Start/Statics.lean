@@ -10,7 +10,8 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinDecodeOp
 
 `leanvm_prover_pin::start` and its callees read data the linker placed: jump tables (`decode_op`'s
 `.LJTI20_0`, `decode_hint`'s `.LJTI18_0`, the drops' of `RHint` `.LJTI12_0` and of the hint map
-`.LJTI11_0`), constant pools (`reserve_rehash`'s, `insert`'s, `decode_hint`'s), `from_utf8`'s
+`.LJTI11_0`, `Program::new`'s `.LJTI188_0` and `.LJTI188_1`, `ProgramNew.jumpTables`), constant
+pools (`reserve_rehash`'s, `insert`'s, `decode_hint`'s), `from_utf8`'s
 width table, the empty hash table `start` copies (`.Lanon….15`, its control bytes the static group
 of sixteen `EMPTY` bytes `.Lanon….14`), and `Program::new`'s `TABLES` and constants
 (their content, `ProgramNew.TablesOk` and `ProgramNew.ConstsOk` ask). `StartStatics` states them,
@@ -68,6 +69,19 @@ def decodeHintJt : List Label :=
     ".LLeanvmProverPinDecodeHint_19", ".LLeanvmProverPinDecodeHint_66",
     ".LLeanvmProverPinDecodeHint_4", ".LLeanvmProverPinDecodeHint_37"]
 
+/-- `decode_hint`'s jump table on the tag of a hint whose unused words are not zero, `.LJTI18_1`:
+`AllocArm`, `WitnessStack`, `WitnessHeap` to the free of the `Vec` they hold (`.LBB18_64`),
+`Print` to its label's (`.LBB18_110`), the rest to the return (`.LBB18_116`). -/
+def decodeHintErrJt : List Label :=
+  [".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_64", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_64", ".LLeanvmProverPinDecodeHint_64",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_116",
+    ".LLeanvmProverPinDecodeHint_116", ".LLeanvmProverPinDecodeHint_110"]
+
 /-- `drop_glue::<RHint>`'s jump table on the tag, `.LJTI12_0`: `AllocArm`, `WitnessStack`,
 `WitnessHeap` to the `Vec` at `16`, `Print` to the `String` at `8`, the rest to the return. A
 literal list, as `decodeHintJt`. -/
@@ -115,10 +129,12 @@ def EmptyTableAt [Kraken.Labels] (d : DataMem) : Prop :=
 /-- The read-only regions of `StartStatics` besides `Program::new`'s. -/
 def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
+    ((Kraken.label! ".LJTI18_1").toBitVec, 64),
     ((Kraken.label! ".LJTI12_0").toBitVec, 64),
     ((Kraken.label! ProverX64V3Clmul.Shim.DecodeOp.tableLabel).toBitVec, 24),
     ((Kraken.label! utf8WidthLabel).toBitVec, 256), ((Kraken.label! emptyTableLabel).toBitVec, 32),
     ((Kraken.label! emptyGroupLabel).toBitVec, 16)] ++
+  ProgramNew.jumpTables.map (fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ++
   HashTable.poolRegions (rehashPools ++ insertPools ++ decodeHintPools)
 
 /-- Memory `d'` agrees with `d` on the regions `rs`. -/
@@ -133,13 +149,15 @@ def staticRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
 
 /-- **What the data hold**, the runtime at `σ`: `TABLES` built or not (`GPowTablesAt`), its
 initializer's vtable, `clmul`'s and `keccak_f`'s tables; the jump tables (`decode_op`'s for every
-placement of its code); the width table, the pools and the empty table. -/
+placement of its code, `Program::new`'s); the width table, the pools and the empty table. -/
 def StaticsContent [Host] (σ : RtState) (d : DataMem) : Prop :=
   Build.X64.GPowTablesAt σ d ∧ Build.X64.GPowInitVtableAt d ∧
     (∀ ts ∈ [Bus.clmulRodata, Keccak.keccakFTables], ∀ t ∈ ts, TableDataAt d t) ∧
-    HintsJtAt d ∧ RelJtAt d ".LJTI18_0" decodeHintJt ∧ RelJtAt d ".LJTI12_0" rhintDropJt ∧
+    HintsJtAt d ∧ RelJtAt d ".LJTI18_0" decodeHintJt ∧ RelJtAt d ".LJTI18_1" decodeHintErrJt ∧
+    RelJtAt d ".LJTI12_0" rhintDropJt ∧
     (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code k →
       ProverX64V3Clmul.Shim.DecodeOp.TableAt d k) ∧
+    (∀ t ∈ ProgramNew.jumpTables, RelJtAt d t.1 t.2) ∧
     TableDataAt d (utf8WidthLabel, utf8WidthBytes) ∧
     HashTable.PoolsAt d (rehashPools ++ insertPools ++ decodeHintPools) ∧ EmptyTableAt d
 
