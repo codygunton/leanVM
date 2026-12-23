@@ -32,7 +32,7 @@ the extra ones below.
 namespace ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose
 
 open NativeRustcX64 NativeRustcX64.Sym
-open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (ptA cellA sLook)
+open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (ptA cellA)
 
 @[expose] public section
 
@@ -68,9 +68,6 @@ def laneS : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rbp)) (.lit 6)
 /-- At the loop's head (`2109`): the lane below `3`, the `vmovdqa` slots aligned. -/
 def s2109 : SState := handlerS [] [] [] [] [] [] ((laneS, 3) :: alignW)
 
-/-- At the lookup (`2130`): R13 the `Mem`, R15 the cell; region `5` the page's entry (read-only),
-`6` the cell's 32 bytes (`FieldLimbs.sLook`). -/
-def s2130 : SState := sLook .r13 .r15
 
 end
 

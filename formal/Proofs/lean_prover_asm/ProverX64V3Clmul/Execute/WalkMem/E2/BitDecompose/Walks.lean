@@ -9,6 +9,8 @@ public meta import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.Walks
+public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
+public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): the walks (`BitDecompose.States`)
@@ -31,11 +33,18 @@ sym_walk w1720 := run code jt [1734, 2100, 7096] 1720 s1720
 sym_walk w1734 := run code jt [2100, 7096] 1734 sEnt
 sym_walk wHeap := run code jt [2100, 7096, 7551] 1743 sHint
 sym_walk w2100 := run code jt [2109, 242] 2100 sNone
-sym_walk w2109 := run code jt [2130] 2109 s2109
-sym_walk wGrow := run code jt [2130] 2190 sNone
-sym_walk w2130 := run code jt [2109, 242] 2130 s2130
-sym_walk wConf := run code jt [7658, 2158] 2173 sNone
-sym_walk wSpread := run code jt [7658, 2109, 242] 2198 sNone
+sym_walk w2109 := run code jt [2130, 2185] 2109 s2109
+sym_walk w2161 := run code jt [2109, 242] 2161 sNone
+-- The inlined put (`putBD`).
+sym_walk pG := run code jt [] 2185 putS0
+sym_walk pGR := run code jt [2130] 2190 putS0
+sym_walk pL := run code jt [2158, 2166] 2130 (lookS .r13 .r15)
+sym_walk pC := run code jt [] 2166 putS0
+sym_walk pCR := run code jt [2158, 7935] 2173 putS0
+sym_walk pSt := run code jt [7991] 7935 putS0
+sym_walk pE := run code jt [7658] 7991 putS0
+sym_walk pA := run code jt [2161] 2158 putS0
+sym_walk pSR := run code jt [7991, 2161] 2198 putS0
 
 public section
 
@@ -103,6 +112,130 @@ theorem w1720_leaf1 :
     w1720.S1.reg .rdx = some (.load 5 16 4) ∧ w1720.S1.reg .rbp = some (.ptr 2 0) ∧
     w1720.S1.reg .r14 = some (.ptr 5 0) := by
   unfold GetLeaf; decide +kernel
+
+/-! ## The heap run -/
+
+/-- **`w1734`'s leaves**: past `MAX_CELLS` (7096), nothing written; `heap_base::<Mem>`'s call
+(back at 1743): the return address the only write, RDI slot `144`, RSI the `Mem`, RDX
+`fp + ptr`. -/
+theorem w1734_leaf : w1734.S0.mem = [] ∧ w1734.S0.reg .rsp = some (.ptr 0 8) ∧
+    writesWithin w1734.S1 [(0, 0, 8)] = true ∧ frameFree true [5] [(0, 0, 8)] = true ∧
+    w1734.S1.reg .rsp = some (.ptr 0 0) ∧ w1734.S1.reg .rdi = some (.ptr 0 152) ∧
+    w1734.S1.reg .rsi = some (.ptr 2 0) ∧
+    w1734.S1.reg .rdx = some (.bin .add .W64 (.load 0 56 8) (.reg .rdx)) ∧
+    w1734.S1.reg .rbx = some (.reg .rbx) ∧ w1734.S1.reg .r14 = some (.ptr 5 0) := by
+  decide +kernel
+
+/-- **`wHeap`'s leaves**, nothing written: `heap_base`'s error (7551, EAX its tag); past
+`MAX_CELLS` (7096); the run's start (2100), RBX `nbits`, RDX `heap_base`'s cell (slot `148`). -/
+theorem wHeap_leaf : wHeap.S0.mem = [] ∧ wHeap.S0.reg .rsp = some (.ptr 0 8) ∧
+    wHeap.S0.reg .rax = some (.load 0 152 4) ∧
+    wHeap.S1.mem = [] ∧ wHeap.S1.reg .rsp = some (.ptr 0 8) ∧
+    wHeap.S2.mem = [] ∧ wHeap.S2.reg .rsp = some (.ptr 0 8) ∧
+    wHeap.S2.reg .rbx = some (.load 5 8 4) ∧ wHeap.S2.reg .rdx = some (.load 0 156 4) := by
+  decide +kernel
+
+/-! ## The loop's walks -/
+
+/-- `w2100`'s writes: `bb` (EDX) to slot `1408`, and at 2109 `nbits` (EBX) to slot `720`. -/
+@[expose] def w2100Lim : List (Nat × Nat × Nat) := [(0, 1416, 1424), (0, 728, 736)]
+
+/-- **`w2100`'s leaves**: at 242 (`nbits = 0`), slot `1408` `bb`; at 2109, slot `720` `nbits`
+too, RBP `0`; RSP kept, RBX and RDX kept. -/
+theorem w2100_leaf :
+    (∀ S ∈ [w2100.S0, w2100.S1], writesWithin S w2100Lim = true ∧
+      (∀ i < 8, findWrite 0 (1416 + i) S.mem = some (.un .trunc .W32 (.reg .rdx), i)) ∧
+      S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rbx = some (.reg .rbx)) ∧
+    frameFree true [] w2100Lim = true ∧
+    (∀ i < 8, findWrite 0 (728 + i) w2100.S1.mem = some (.un .trunc .W32 (.reg .rbx), i)) ∧
+    w2100.S1.reg .rbp = some (.lit 0) := by
+  decide +kernel
+
+/-- The lane of bit `j` (RBP): slot `112`'s, `120`'s or `96`'s word (region `0`'s `120`, `128`,
+`104`), by `j >> 6`. -/
+@[expose] def laneSel : Sym :=
+  .ite (.cmp .eq .W64 laneS (.lit 0)) (.load 0 120 8)
+    (.ite (.cmp .eq .W64 laneS (.lit 1)) (.load 0 128 8) (.load 0 104 8))
+
+/-- Bit `j` of the word (`shrx`, then `and $1`). -/
+@[expose] def bitS : Sym := .bin .and .W32 (.bin .shr .W64 laneSel (.reg .rbp)) (.lit 1)
+
+/-- The cell `bb + j`. -/
+@[expose] def cellS : Sym := .bin .add .W64 (.load 0 1416 8) (.reg .rbp)
+
+/-- `used ≤ bb + j` (the cell truncated to `u32`). -/
+@[expose] def growC : SBool :=
+  .or (.cmp .ult .W64 (.load 2 736 8) (.un .trunc .W32 cellS))
+    (.cmp .eq .W64 (.load 2 736 8) (.un .trunc .W32 cellS))
+
+/-- `w2109`'s writes: the word's copy at slot `144` (its `24` bytes), the put's word at `1024`. -/
+@[expose] def w2109Lim : List (Nat × Nat × Nat) := [(0, 152, 176), (0, 1032, 1056)]
+
+/-- **`w2109`'s leaves**: the bound's panic (`j = 192`); else at 2130 (`bb + j` below `used`) or at
+2185 (at or past it), the bit at slot `1024` and in R14, `0` at `1032` and `1040`, RBX the cell,
+R15 its `u32`, R13 the `Mem`; RBP and RSP kept. -/
+theorem w2109_leaf :
+    writesWithin w2109.S1 w2109Lim = true ∧ frameFree true [] w2109Lim = true ∧
+    (∀ i < 8, findWrite 0 (1032 + i) w2109.S1.mem = some (bitS, i)) ∧
+    (∀ i < 8, findWrite 0 (1040 + i) w2109.S1.mem = some (.lit 0, i)) ∧
+    (∀ i < 8, findWrite 0 (1048 + i) w2109.S1.mem = some (.lit 0, i)) ∧
+    w2109.S1.reg .rsp = some (.ptr 0 8) ∧ w2109.S1.reg .rbp = some (.reg .rbp) ∧
+    w2109.S1.reg .rbx = some cellS ∧ w2109.S1.reg .r15 = some (.un .trunc .W32 cellS) ∧
+    w2109.S1.reg .r13 = some (.ptr 2 0) ∧ w2109.S1.reg .r14 = some bitS := by
+  decide +kernel
+
+/-- **`w2161`'s leaves**: `j + 1` in RBP, nothing written; at 2109 if it is not `nbits` (slot
+`720`), else at 242. -/
+theorem w2161_leaf :
+    w2161.S0.mem = [] ∧ w2161.S0.reg .rsp = some (.ptr 0 8) ∧
+    w2161.S0.reg .rbp = some (.bin .add .W64 (.reg .rbp) (.lit 1)) := by
+  decide +kernel
+
+/-- **The inlined put's code** in the loop (`PutStates`' table): grow `2185`/`2190`, lookup `2130`,
+the store's cut `.LBB484_355` (`2158`, AL the `linked` flag), conflict `.LBB484_357` (`2166`, back
+at `2173`), the error's staging `.LBB484_1157` (`7935`) and exit `.LBB484_1163` (`7991`), spread's
+return `2198`, the continuation `.LBB484_356` (`2161`); the word at `1024(%rsp)`, the bit (R14)
+and two zeros. -/
+@[expose] def putBD : PutCode where
+  iG := 2185
+  jP := 8090
+  jG := 2190
+  iL := 2130
+  iA := 2158
+  iC := 2166
+  jC := 2173
+  iCok := 2158
+  iSt := 7935
+  iE := 7991
+  jS := 2198
+  iN := 2161
+  iN2 := 2161
+  q := 1024
+  r := .reg .r15
+  mr := .r13
+  rr := .reg .rbx
+  lk := .rax
+  ra := .rcx
+  rb := .rax
+  e0 := .reg .r14
+  e8 := .lit 0
+  e16 := .lit 0
+  rs := [.rbx, .rbp, .r14, .r15]
+  rl := [.r13]
+  rm := []
+
+/-- **The put's walks meet `put_cell`'s checks.** -/
+theorem putBD_walks : PutWalks putBD true where
+  wf := by decide +kernel
+  grow := ⟨_, pG, by decide +kernel⟩
+  growRet := ⟨_, pGR, by decide +kernel⟩
+  look := ⟨_, pL, by decide +kernel⟩
+  conf := ⟨_, pC, by decide +kernel⟩
+  confRet := ⟨_, pCR, by decide +kernel⟩
+  stage := ⟨_, pSt, by decide +kernel⟩
+  exit := ⟨_, pE, by decide +kernel⟩
+  after := ⟨_, pA, by decide +kernel⟩
+  spreadRet := ⟨_, pSR, by decide +kernel⟩
 
 end
 

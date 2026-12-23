@@ -372,7 +372,8 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
   countsLen : ∃ n, WordAt m.dmem (reg m .rcx + 40#64) 8 n ∧ plan.prog.size ≤ n
   /-- The blocks are not empty. -/
   pos : ∀ b ∈ bl, 0 < b.2
-  consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ ConstsOffTable
+  consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + walkFrame) ∧
+    ConstsOffTable
   table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
     TableBlocksOffStack tb m (S + walkFrame)
   wOk : ∀ p, WalkW m bl p → ¬ σ.own p ∧ ¬ scratchRet m (S + walkFrame) p ∧ ¬ K.reads p ∧
@@ -380,6 +381,10 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
     (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ (∀ l ∈ lookupLabels, ¬ InRange (addrOf l) 16 p) ∧
     ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
+  /-- The strings `ExecError::new` reads (`ErrConstsAt`): off `TABLE`, none of what the walk writes
+  or the shared reads. -/
+  errConsts : ErrConstsAt σ m (S + walkFrame) ∧ OffTable tb errConstRegions ∧
+    ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
 
 /-- **`walk::<Mem>`'s postcondition**: the model's `walk` from `x` to `stop` ends in `r`; the runtime
 goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, and it comes to

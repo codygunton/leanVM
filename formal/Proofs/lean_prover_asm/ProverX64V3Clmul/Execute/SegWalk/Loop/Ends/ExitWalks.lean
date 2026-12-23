@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.EndsExitWalks
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public meta import ProverX64V3Clmul.Execute.WalkMem.EndsExitWalks
+public meta import ProverX64V3Clmul.Execute.Ends.Basic
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
@@ -30,7 +31,8 @@ Region 0 is the frame below the loop's RSP `R` (the return slot, then 2800 bytes
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute.WalkMem (writesWords copiesAt dropLabel)
+open ProverX64V3Clmul.Execute.WalkMem (copiesAt dropLabel)
+open ProverX64V3Clmul.Execute.Ends (writesWords)
 
 @[expose] public section
 

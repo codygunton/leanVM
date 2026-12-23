@@ -57,11 +57,11 @@ theorem back_leaf : wBack.S0.mem = [⟨0, 1392, 8, backSteps⟩] ∧
     wBack.S0.reg .rax = some (.load 0 132 4) ∧ wBack.S0.reg .r10 = some (.ptr 4 0) ∧
     wBack.S0.reg .rbp = some (.reg .rbp) ∧ wBack.S0.reg .rsp = some (.ptr 0 8) ∧
     wBack.S0.reg .r15 = some (.reg .r15) := by
-  heavy_decide
+  decide +kernel
 
 theorem back_lim : writesWithin wBack.S0 [(0, 1392, 1400)] = true ∧
     frameFree false [] [(0, 1392, 1400)] = true := by
-  heavy_decide
+  decide +kernel
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start}
 

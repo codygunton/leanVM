@@ -496,6 +496,12 @@ theorem nodup_of_apart {l : List Region} (hl : l.Pairwise fun x y ↦ Apart x.1 
   unfold Apart at hap
   omega
 
+/-- **Live blocks without repeats are pairwise apart**, none wrapping. -/
+theorem disjoint_of_live [Kraken.Labels] {σ : RtState} {d : DataMem} (hla : LiveApart σ d)
+    {l : List Region} (hl : ∀ b ∈ l, b ∈ σ.live) (hnd : l.Nodup) : Disjoint l :=
+  ⟨fun r hr ↦ (hla.2.2 r (hl r hr)).2.1, hnd.pairwise_of_forall_ne fun a ha b hb hne ↦
+    KeccakGkr.apart_of_pairwise hla.2.1 (hl a ha) (hl b hb) hne⟩
+
 /-- In a list without repeats, a block after a prefix is not in it. -/
 theorem not_mem_of_prefix {F d e : List Region} (hF : F.Nodup) (h : d ++ e <+: F) {x : Region}
     (hx : x ∈ e) : x ∉ d := by

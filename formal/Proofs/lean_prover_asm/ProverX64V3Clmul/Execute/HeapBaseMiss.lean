@@ -8,11 +8,10 @@ public import ProverX64V3Clmul.Hints.IndexNew
 # `heap_base::<Mem>`'s run (x86-64): the call of `GPow::log_miss`
 
 A miss in the index (83, `Miss`) calls `GPow::log_miss(&mem.gpow, x, MAX_CELLS)` with RSP 48 below
-the entry's. Its precondition comes from `HeapPre` (`miss_pre`): the frame's writes are inside the
+the entry's. Its precondition comes from `HeapCore` (`miss_pre`): the frame's writes are inside the
 budget's window, which every region the call reads is apart from, so they read as at the entry.
-At the return (92) `logOk` excludes `None`; `Some k` writes `Ok k` and returns, and the run's
-effect from the entry is `GPow::log_miss`'s with the frame and the result's 8 bytes added
-(`miss_step`).
+At the return (92) `Some k` writes `Ok k`, `None` writes `NotAGPower`, and the run's effect from
+the entry is `GPow::log_miss`'s with the frame and the result's 48 bytes added (`miss_step`).
 -/
 
 namespace ProverX64V3Clmul.Execute.HeapBase
@@ -104,13 +103,13 @@ abbrev mEnv (k : Nat) (m0 dm : MachineData) : Env :=
   Env.ofMachine dm [(stackBelow m0 hbFrame, hbFrame + 8)] (fun _ ↦ 0) (Host.addrOf (k + 92)).toBitVec
 
 /-- The budget's window as numbers. -/
-theorem HeapPre.win (H : HeapPre rt S σ0 pp pg x h t tb m0) {p : BitVec 64} :
+theorem HeapCore.win (H : HeapCore rt S σ0 h t tb m0) {p : BitVec 64} :
     scratchRet m0 (budget S) p ↔
       (rspOf m0).toNat - budget S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat + 8 :=
   scratchRet_iff H.T H.top
 
 /-- A range apart from the budget's window, apart from the call's. -/
-theorem HeapPre.win_call (H : HeapPre rt S σ0 pp pg x h t tb m0) {m1 : MachineData}
+theorem HeapCore.win_call (H : HeapCore rt S σ0 h t tb m0) {m1 : MachineData}
     (hr : rspOf m1 = stackBelow m0 hbFrame) {a : BitVec 64} {n : Nat}
     (hap : Apart a n (rspOf m0 - BitVec.ofNat 64 (budget S)) (budget S + 8)) :
     Apart a n (rspOf m1 - BitVec.ofNat 64 (S + logMissFrame)) (S + logMissFrame + 8) := by
@@ -124,9 +123,17 @@ theorem HeapPre.win_call (H : HeapPre rt S σ0 pp pg x h t tb m0) {m1 : MachineD
   simp only [budget, logMissFrame, hbFrame] at *
   omega
 
+/-- The `GPow` and its blocks are off the budget's window. -/
+theorem HeapCore.obj_off (H : HeapCore rt S σ0 h t tb m0) (p : BitVec 64)
+    (hp : InRange (gpOf m0) gpowBytes p ∨ InRegions (h.blocks t) p) : ¬ scratchRet m0 (budget S) p := by
+  rcases hp with hp | ⟨b, hb, hin⟩
+  · exact not_scratchRet H.T H.top H.gpNW.2 (H.heap_win (List.mem_cons_self ..)).symm hp
+  · exact not_scratchRet H.T H.top (H.heap_nw (List.mem_cons_of_mem _ hb))
+      (H.heap_win (List.mem_cons_of_mem _ hb)).symm hin
+
 /-- **The `GPow::log_miss` precondition at its call**, RSP 48 below the entry's, the frame's
 first 48 bytes the only ones written since the entry. -/
-theorem HeapPre.miss_pre (H : HeapPre rt S σ0 pp pg x h t tb m0) {m1 : MachineData}
+theorem HeapCore.miss_pre (H : HeapCore rt S σ0 h t tb m0) {m1 : MachineData}
     (hr : rspOf m1 = stackBelow m0 hbFrame) (hk : Kept m0.dmem m1.dmem)
     (hs : SameOutside m0.dmem m1.dmem (InRange (rspOf m0 - BitVec.ofNat 64 hbFrame) hbFrame))
     (hdf : m1.df = false) (hrdi : reg m1 .rdi = gpOf m0)
@@ -151,12 +158,7 @@ theorem HeapPre.miss_pre (H : HeapPre rt S σ0 pp pg x h t tb m0) {m1 : MachineD
       omega)
   have hTo : ∀ p, TableMem tb p → ¬ scratchRet m0 (budget S) p :=
     ProverX64V3Clmul.Hints.FindProof.tableMem_off_stack H.rt.1 H.table H.tableStack H.tableBlocks
-  have hobj : ∀ p, InRange (gpOf m0) gpowBytes p ∨ InRegions (h.blocks t) p →
-      ¬ scratchRet m0 (budget S) p := by
-    rintro p (hp | ⟨b, hb, hin⟩)
-    · exact not_scratchRet hT htop H.gpNW.2 (H.heap_win (List.mem_cons_self ..)).symm hp
-    · exact not_scratchRet hT htop (H.heap_nw (List.mem_cons_of_mem _ hb))
-        (H.heap_win (List.mem_cons_of_mem _ hb)).symm hin
+  have hobj := H.obj_off
   have hcS : ∀ p, ConstByte p → ¬ scratchRet m0 (budget S) p := by
     obtain ⟨hl, -, hfa⟩ := H.consts
     rintro p (⟨l, hlm, hin⟩ | hin)
@@ -198,7 +200,7 @@ theorem HeapPre.miss_pre (H : HeapPre rt S σ0 pp pg x h t tb m0) {m1 : MachineD
 
 /-- The result's bytes: not the runtime's, mapped, and apart from the `GPow`, its blocks and the
 table. -/
-theorem HeapPre.out_off (H : HeapPre rt S σ0 pp pg x h t tb m0) {p : BitVec 64}
+theorem HeapCore.out_off (H : HeapCore rt S σ0 h t tb m0) {p : BitVec 64}
     (hp : InRange (reg m0 .rdi) 48 p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (gpOf m0) gpowBytes p ∧
       ¬ InRegions (h.blocks t) p ∧ ¬ TableMem tb p := by
@@ -249,7 +251,7 @@ theorem rt_stack_mapped {T : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt
 /-- **A block handed out during the call**, as the run from the entry hands it out: what the call
 took was the runtime's, unmapped or `G` at the call, so at the entry; none of it is on the entry's
 window, which is mapped and not the runtime's. -/
-theorem HeapPre.lift_handed (H : HeapPre rt S σ0 pp pg x h t tb m0) {σ' : RtState}
+theorem HeapCore.lift_handed (H : HeapCore rt S σ0 h t tb m0) {σ' : RtState}
     {G : BitVec 64 → Prop} {m1 m2 m3 : MachineData} (hk01 : Kept m0.dmem m1.dmem)
     (hk23 : Kept m2.dmem m3.dmem) (hG : ∀ q, G q → ¬ scratchRet m0 (budget S) q) {p : BitVec 64}
     {n : Nat} (hh : Handed (S + logMissFrame) σ0 σ' G m1 m2 p n) :
@@ -269,12 +271,15 @@ theorem HeapPre.lift_handed (H : HeapPre rt S σ0 pp pg x h t tb m0) {σ' : RtSt
   · exact not_isNone_of_isSome (rt_stack_mapped H.rt hs) h
   · exact hG _ h hs
 
-/-- **The miss** (83): the call of `GPow::log_miss`, the return with its `Some k` as `Ok k`. -/
-theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
+/-- **The miss** (83): the call of `GPow::log_miss`, the return with its `Some k` as `Ok k`, its
+`None` as `NotAGPower`. -/
+theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
     (hlm : LogMissSpec rt S) {d : DataMem} (P : Pushed m0 d) {st : MachineState}
     (M : Miss k m0 t x d st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      HeapPost rt S σ0 x h t tb m0 st'.data) ∨ AtStop st') st := by
+      HeapRun rt S σ0 h t (t.logMiss (kOf x) maxCells).2 tb m0 st'.data ∧
+      ResOut st'.data.dmem (reg m0 .rdi) x (reg m0 .rcx) (reg m0 .r8) (t.logMiss (kOf x) maxCells).1) ∨
+      AtStop st') st := by
   have B := M.base
   have hT := H.T
   have hT48 := H.T48
@@ -292,7 +297,7 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
       (by decide : 8#64 = BitVec.ofInt 64 8)), trivial⟩ trivial trivial trivial
   refine walk_then hp wMiss hwf1 ⟨rfl, trivial⟩ M.pc hm0 ⟨fun st1 hl1 ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := hl1
-  obtain ⟨hmem1, hrsp1, hrdi1, hrsi1, hrdx1, hr141, hrbp1, hr131⟩ := miss_leaf
+  obtain ⟨hmem1, hrsp1, hrdi1, hrsi1, hrdx1, hr141, hrbp1, hr131, hr121, hr151, hrbx1⟩ := miss_leaf
   have e_rsp1 : rspOf st1.data = stackBelow m0 hbFrame :=
     (hm1.regs .rsp _ hrsp1).trans (add_ofInt_zero' _)
   have e_rdi1 : reg st1.data .rdi = gpOf m0 := by
@@ -334,26 +339,19 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
   refine call_leafS (env := mEnv k m0 st.data) (Stp := AtStop)
     (Q := fun m m' ↦ let r := t.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
       ∃ σ' h' tb', GPowPost rt (S + logMissFrame) σ0 σ' (reg m .rdi) h h' t r.2 (TableMem tb') tb tb'
-        m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧ OptU32 m' r.1)
+        m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+        OffTable tb' ((reg m .rdi, gpowBytes) :: h'.blocks r.2) ∧ OptU32 m' r.1)
     hpc1 (fun m hP ↦ hlm σ0 h t tb m hP) hpre
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h' ↦ .done _ (.inr h')
-  obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hopt⟩ := hQ
-  rw [e_rdi1] at hrp hnown2 hgpow2
+  obtain ⟨σ', h', tb', ⟨hdf2, hrp, hnown2, hgpow2, hswap, hmoved, hhand, hlk2⟩, htab2, hstep, hoff2, hopt⟩ := hQ
+  rw [e_rdi1] at hrp hnown2 hgpow2 hoff2
   have hmc : (reg st1.data .rdx).toNat = maxCells := by rw [e_rdx1]; rfl
   have hky : (⟨UInt64.ofBitVec (reg st1.data .rsi)⟩ : LeanVM.Parameters.K) = kOf x := by rw [e_rsi1]
-  rw [hky, hmc] at hgpow2 hmoved hlk2 hopt hswap
-  have hlog := log_of_miss M.none
-  obtain ⟨kk, hkk⟩ := Option.isSome_iff_exists.1 (hlog ▸ H.logOk)
-  have hkk28 : kk < 2 ^ 28 := logMiss_lt hkk
+  rw [hky, hmc] at hgpow2 hmoved hlk2 hopt hswap hoff2
   -- What the call kept: the entry's window but the call's own stack.
   have hTo : ∀ p, TableMem tb p → ¬ scratchRet m0 (budget S) p :=
     ProverX64V3Clmul.Hints.FindProof.tableMem_off_stack H.rt.1 H.table H.tableStack H.tableBlocks
-  have hobj : ∀ p, InRange (gpOf m0) gpowBytes p ∨ InRegions (h.blocks t) p →
-      ¬ scratchRet m0 (budget S) p := by
-    rintro p (hp | ⟨b, hb, hin⟩)
-    · exact not_scratchRet hT htop H.gpNW.2 (H.heap_win (List.mem_cons_self ..)).symm hp
-    · exact not_scratchRet hT htop (H.heap_nw (List.mem_cons_of_mem _ hb))
-        (H.heap_win (List.mem_cons_of_mem _ hb)).symm hin
+  have hobj := H.obj_off
   have hrsp1N : (rspOf st1.data).toNat = (rspOf m0).toNat - 48 := by rw [e_rsp1, hsb]
   have hn1 : S + logMissFrame ≤ (rspOf st1.data).toNat := by
     rw [hrsp1N]; simp only [budget, logMissFrame, hbFrame] at hT ⊢; omega
@@ -396,39 +394,14 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨(hrsp2.trans (by rw [e_rsp1])).trans
       (congrArg (stackBelow m0 hbFrame + ·) (by decide : 8#64 = BitVec.ofInt 64 8)),
       e_r142.trans (add_ofInt_zero' _).symm, trivial⟩ trivial trivial trivial
-  have hsome : (t.logMiss (kOf x) maxCells).1.isSome = true := by rw [hkk]; rfl
-  refine walk_then hp wRet hwf2 ⟨trivial, trivial, trivial⟩ hpc2' hm2 ⟨fun st3 hl3 ↦ ?_,
-    fun st3 hl3 ↦ ?_, trivial⟩
-  swap
-  · -- `None`: `logOk` says otherwise.
-    obtain ⟨-, ⟨hc, -⟩, -⟩ := hl3
-    exfalso
-    have hax : (reg st2.data .rax).setWidth 32 = 1#32 := by rw [hopt.1, hsome]; rfl
-    change ((reg st2.data .rax).setWidth 32 == (BitVec.ofNat 64 1).setWidth 32) = false at hc
-    rw [hax] at hc
-    exact absurd hc (by decide)
-  -- `Some kk`: `Ok kk` written, the pops, the return.
-  obtain ⟨hm3, -, hpc3⟩ := hl3
-  obtain ⟨hmem3, hrsp3, hrbx3, hr123, hr143, hr153, hrbp3, hr133⟩ := ret_leaf
-  have hk23 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
+  have e_r121 : reg st1.data .r12 = reg m0 .rcx := (hm1.regs .r12 _ hr121).trans B.rcx
+  have e_r151 : reg st1.data .r15 = reg m0 .r8 := (hm1.regs .r15 _ hr151).trans B.r8
+  have e_rbx1 : reg st1.data .rbx = x := (hm1.regs .rbx _ hrbx1).trans B.rbx
+  have e_r122 : reg st2.data .r12 = reg m0 .rcx := (hrp.1.1 .r12 rfl).trans e_r121
+  have e_r152 : reg st2.data .r15 = reg m0 .r8 := (hrp.1.1 .r15 rfl).trans e_r151
+  have e_rbx2 : reg st2.data .rbx = x := (hrp.1.1 .rbx rfl).trans e_rbx1
   have hnw := H.outNW
   unfold NoWrap at hnw
-  have hs23 : SameOutside st2.data.dmem st3.data.dmem (InRange (reg m0 .rdi) 8) := by
-    intro q hq
-    refine hm3.get?_mem0_ro hwf2 fun hw ↦ hq ?_
-    obtain ⟨w, hwm, b, sz, hb, h1, h2⟩ := hw
-    rw [hmem3] at hwm
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hwm
-    rcases hwm with rfl | rfl <;>
-      simp only [Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
-        Option.some.injEq, Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2 <;>
-      omega
-  have hwrite : ∀ (o : Nat) (v : Sym), o + 4 ≤ 48 →
-      (∀ j < 4, findWrite 2 (o + j) wRet.S0.mem = some (v, j)) →
-      BytesAt st3.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o)
-        ((List.range 4).map (Sym.byteOf (v.eval (rEnv m0 st2.data)))) :=
-    fun o v ho hw ↦ hm3.bytesAt_write (r := 2) rfl ho hw
   have hsave : ∀ y ∈ pushed, (rEnv m0 st2.data).load 0 y.1 8 = reg m0 y.2 := by
     intro y hy
     have hy' : 16 ≤ y.1 ∧ y.1 ≤ 40 := by
@@ -443,15 +416,6 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
       · rw [KeccakGkr.toNat_add_of_lt (by rw [KeccakGkr.toNat_add_of_lt (by rw [hsb]; omega), hsb]; omega),
           KeccakGkr.toNat_add_of_lt (by rw [hsb]; omega), hsb]; omega
     rw [load_word hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hsv : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = m0.regs.get64 r := by
-    intro r hr
-    cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
-    · exact (hm3.regs .rbx _ hrbx3).trans (hsave (16, .rbx) (by simp [pushed]))
-    · exact (hm3.regs .rbp _ hrbp3).trans ((hrp.1.1 .rbp rfl).trans e_rbp1)
-    · exact (hm3.regs .r12 _ hr123).trans (hsave (24, .r12) (by simp [pushed]))
-    · exact (hm3.regs .r13 _ hr133).trans ((hrp.1.1 .r13 rfl).trans e_r131)
-    · exact (hm3.regs .r14 _ hr143).trans (hsave (32, .r14) (by simp [pushed]))
-    · exact (hm3.regs .r15 _ hr153).trans (hsave (40, .r15) (by simp [pushed]))
   have hret : Int64.ofBitVec ((rEnv m0 st2.data).load 0 48 8) = retOf m0 :=
     load_ret (m := st2.data) (F := hbFrame) H.stackOk fun j hj ↦ by
       rw [hfr2 _ (by rw [KeccakGkr.toNat_add_of_lt (by omega)]; omega)
@@ -462,16 +426,12 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb8]; omega), hsb8,
         KeccakGkr.toNat_add_of_lt (by omega)] at hq
       omega
-  refine .done _ (.inl ⟨hpc3.trans hret, ?_, ?_⟩)
-  · refine (hm3.regs .rsp _ hrsp3).trans ?_
-    show stackBelow m0 hbFrame + BitVec.ofInt 64 56 = _
-    rw [show BitVec.ofInt 64 56 = BitVec.ofNat 64 (hbFrame + 8) from rfl, frame_add]
-  -- The result's 8 bytes: the call made none of them the runtime's, the `GPow`'s or the table's.
-  have hout : ∀ p, InRange (reg m0 .rdi) 8 p → ¬ σ'.own p ∧ ¬ InRange (gpOf m0) gpowBytes p ∧
+  -- The result's 48 bytes: the call made none of them the runtime's, the `GPow`'s or the table's.
+  have hout : ∀ p, InRange (reg m0 .rdi) 48 p → ¬ σ'.own p ∧ ¬ InRange (gpOf m0) gpowBytes p ∧
       ¬ InRegions (h.blocks t) p ∧ ¬ TableMem tb' p ∧ ¬ σ0.own p ∧
       (st1.data.dmem.get? p).isSome := by
     intro p hp
-    obtain ⟨ho, hmap, hg, hbl, htb⟩ := H.out_off (inRange_48 H.outNW hp)
+    obtain ⟨ho, hmap, hg, hbl, htb⟩ := H.out_off hp
     have hmap1 := hk01 p hmap
     have htb' := not_tableMem hstep hhand ho hmap1 htb
     refine ⟨fun ho' ↦ ?_, hg, hbl, htb', ho, hmap1⟩
@@ -481,7 +441,7 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
     · exact hg h
     · exact hbl h
     · exact htb' h
-  have hnew : ∀ p, InRange (reg m0 .rdi) 8 p →
+  have hnew : ∀ p, InRange (reg m0 .rdi) 48 p →
       ¬ InRegions (h'.blocks (t.logMiss (kOf x) maxCells).2) p := by
     rintro p hp ⟨b, hb, hin⟩
     obtain ⟨-, -, hbl, -, ho, hmap1⟩ := hout p hp
@@ -491,50 +451,11 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
       · exact ho h
       · exact not_isNone_of_isSome hmap1 h
       · exact hbl h
-  -- The run's effect from the entry.
   have hW01 : ∀ p, InRange (rspOf m0 - BitVec.ofNat 64 hbFrame) hbFrame p →
       scratchRet m0 (budget S) p := fun p hp ↦ by
     have hb48 : (rspOf m0 - BitVec.ofNat 64 hbFrame).toNat = (rspOf m0).toNat - 48 := hsb
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb48]; unfold hbFrame; omega), hb48] at hp
     rw [H.win]; simp only [budget, logMissFrame, hbFrame] at hp ⊢; omega
-  have F13 := ProverX64V3Clmul.Hints.IndexNewProof.Frame.ext
-    ((Frame.of_writes H.rt hk01 hs01 hW01).trans (Frame.of_post hrp)) hk23 hs23
-    (fun p hp ↦ (hout p hp).1) fun l hl i hi hin ↦ H.outGot l hl i hi (inRange_48 H.outNW hin)
-  have hrt3 : RtPost rt (budget S) σ0 σ' (fun p ↦ InRange (gpOf m0) gpowBytes p ∨
-      InRegions (h.blocks t) p ∨ (InRange (reg m0 .rdi) 8 p ∨ TableMem tb' p)) m0 st3.data := by
-    refine ProverX64V3Clmul.Hints.IndexNewProof.rtPost_of_frame hsv
-      (F13.mono (fun _ h ↦ h) fun p hp ↦ ?_) fun p hp ↦ ?_
-    · rcases hp with hp | hp | hp | hp
-      · exact hp.elim
-      · exact .inl hp
-      · exact .inr (.inl hp)
-      · exact .inr (.inr (.inr hp))
-    · rcases hp with (hp | hp) | hp
-      · exact .inl ((scratch_iff hT).2 ((scratchRet_iff hT htop).1 (hW01 p hp) |>.imp_right
-          fun _ ↦ by
-            have hb48 : (rspOf m0 - BitVec.ofNat 64 hbFrame).toNat = (rspOf m0).toNat - 48 := hsb
-            rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb48]; unfold hbFrame; omega), hb48] at hp
-            unfold hbFrame at hp; omega))
-      · rw [scratch_iff hn1, hrsp1N] at hp
-        exact .inl ((scratch_iff hT).2 (by simp only [budget, logMissFrame, hbFrame] at hp ⊢; omega))
-      · exact .inr (.inr (.inr (.inr (.inr (.inl hp)))))
-  have hw0 : WordAt st3.data.dmem (reg m0 .rdi) 4 (2 ^ 32 - 1) := by
-    have hb := hwrite 0 (.lit 4294967295) (by decide) fun j hj ↦ by
-      rw [hmem3]; interval_cases j <;> rfl
-    rw [add_ofNat_zero'] at hb
-    exact wordAt4_of_byteOf (x := BitVec.ofNat 64 4294967295) (by decide) hb
-  have hw4 : WordAt st3.data.dmem (reg m0 .rdi + 4#64) 4 kk := by
-    have hb := hwrite 4 (.un .trunc .W32 (.reg .rdx)) (by decide) fun j hj ↦ by
-      rw [hmem3]; interval_cases j <;> rfl
-    have hv : (Sym.un .trunc .W32 (.reg .rdx)).eval (rEnv m0 st2.data) = BitVec.ofNat 64 kk := by
-      show UnOp.apply .trunc .W32 (reg st2.data .rdx) = _
-      rw [trunc32_eval]
-      have := congrArg BitVec.toNat (hopt.2 kk hkk)
-      rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := kk) (by omega)] at this
-      rw [this]
-    rw [hv] at hb
-    have := wordAt4_of_byteOf (x := BitVec.ofNat 64 kk) (by rw [BitVec.toNat_ofNat]; omega) hb
-    rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
   have hown3 : ∀ p, σ'.own p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions (h.blocks t) p := by
     intro p ho
     rcases hrp.2.2.2.2.1 p ho with hc | hc | hc | hc | hc
@@ -550,22 +471,124 @@ theorem miss_step (hp : Placed code k) (H : HeapPre rt S σ0 pp pg x h t tb m0)
         have := hrp.2.2.1.1 b (hbuilt.2.2.1 b hb).1 _ hin
         rw [sub_toNat'] at this
         exact this ho
-  dsimp only [HeapPost]
-  rw [hlog]
-  refine ⟨σ', h', tb', kk, hkk, hw0, hw4, ?_, ?_, hstep, hown3⟩
-  swap
-  · exact DlogTableAt.of_agree htab2 hk23 fun p hp ↦ hs23 p fun hin ↦ (hout p hin).2.2.2.1 hp
-  refine ⟨hm3.df.trans hdf2, ?_, hnown2, ?_, hswap, ?_, ?_, hlk2⟩
-  · exact hrt3
-  · exact GPowAt.of_agree hgpow2 fun p hp ↦ hs23 p fun hin ↦ by
-      rcases hp with hp | hp
-      · exact (hout p hin).2.1 hp
-      · exact hnew p hin hp
-  · rcases hmoved with he | hall
-    · exact .inl he
-    · exact .inr fun b hb ↦ H.lift_handed hk01 hk23 (fun q hq ↦ hobj q (.inr hq)) (hall b hb)
-  · exact fun b hb ↦ H.lift_handed hk01 hk23 (fun q hq ↦ hq.elim) (hhand b hb)
+  -- **The return** from a leaf writing only the result: the run's effect from the entry.
+  have hfin : ∀ (Sy : SState) (st3 : MachineState), Match (rEnv m0 st2.data) Sy st3.data →
+      st3.pc = Int64.ofBitVec ((rEnv m0 st2.data).load 0 48 8) → RetLeaf Sy →
+      (∀ w ∈ Sy.mem, w.r = 2 ∧ w.off + w.n ≤ 48) →
+      st3.pc = retOf m0 ∧ rspOf st3.data = rspOf m0 + 8#64 ∧
+        HeapRun rt S σ0 h t (t.logMiss (kOf x) maxCells).2 tb m0 st3.data := by
+    intro Sy st3 hm3 hpc3 hl3 hw3
+    have hk23 : Kept st2.data.dmem st3.data.dmem := hm3.kept_ro hwf2
+    have hs23 : SameOutside st2.data.dmem st3.data.dmem (InRange (reg m0 .rdi) 48) := by
+      intro q hq
+      refine hm3.get?_mem0_ro hwf2 fun hw ↦ hq ?_
+      obtain ⟨w, hwm, b, sz, hb, h1, h2⟩ := hw
+      obtain ⟨hr, hon⟩ := hw3 w hwm
+      rw [hr] at hb
+      simp only [Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
+        Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+      omega
+    obtain ⟨hrsp3, hsv⟩ := ret_saved hm3 rfl hsave ((hrp.1.1 .rbp rfl).trans e_rbp1)
+      ((hrp.1.1 .r13 rfl).trans e_r131) hl3
+    have F13 := ProverX64V3Clmul.Hints.IndexNewProof.Frame.ext
+      ((Frame.of_writes H.rt hk01 hs01 hW01).trans (Frame.of_post hrp)) hk23 hs23
+      (fun p hp ↦ (hout p hp).1) fun l hl i hi hin ↦ H.outGot l hl i hi hin
+    have hrt3 : RtPost rt (budget S) σ0 σ' (fun p ↦ InRange (gpOf m0) gpowBytes p ∨
+        InRegions (h.blocks t) p ∨ (InRange (reg m0 .rdi) 48 p ∨ TableMem tb' p)) m0 st3.data := by
+      refine ProverX64V3Clmul.Hints.IndexNewProof.rtPost_of_frame hsv
+        (F13.mono (fun _ h ↦ h) fun p hp ↦ ?_) fun p hp ↦ ?_
+      · rcases hp with hp | hp | hp | hp
+        · exact hp.elim
+        · exact .inl hp
+        · exact .inr (.inl hp)
+        · exact .inr (.inr (.inr hp))
+      · rcases hp with (hp | hp) | hp
+        · exact .inl ((scratch_iff hT).2 ((scratchRet_iff hT htop).1 (hW01 p hp) |>.imp_right
+            fun _ ↦ by
+              have hb48 : (rspOf m0 - BitVec.ofNat 64 hbFrame).toNat = (rspOf m0).toNat - 48 := hsb
+              rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hb48]; unfold hbFrame; omega), hb48] at hp
+              unfold hbFrame at hp; omega))
+        · rw [scratch_iff hn1, hrsp1N] at hp
+          exact .inl ((scratch_iff hT).2 (by simp only [budget, logMissFrame, hbFrame] at hp ⊢; omega))
+        · exact .inr (.inr (.inr (.inr (.inr (.inl hp)))))
+    refine ⟨hpc3.trans hret, hrsp3, σ', h', tb', ⟨hm3.df.trans hdf2, hrt3, hnown2, ?_, hswap, ?_, ?_,
+      hlk2⟩, ?_, hstep, hoff2, hown3⟩
+    · exact GPowAt.of_agree hgpow2 fun p hp ↦ hs23 p fun hin ↦ by
+        rcases hp with hp | hp
+        · exact (hout p hin).2.1 hp
+        · exact hnew p hin hp
+    · rcases hmoved with he | hall
+      · exact .inl he
+      · exact .inr fun b hb ↦ H.lift_handed hk01 hk23 (fun q hq ↦ hobj q (.inr hq)) (hall b hb)
+    · exact fun b hb ↦ H.lift_handed hk01 hk23 (fun q hq ↦ hq.elim) (hhand b hb)
+    · exact DlogTableAt.of_agree htab2 hk23 fun p hp ↦ hs23 p fun hin ↦ (hout p hin).2.2.2.1 hp
+  refine walk_then hp wRet hwf2 ⟨trivial, trivial, trivial⟩ hpc2' hm2 ⟨fun st3 hl3 ↦ ?_,
+    fun st3 hl3 ↦ ?_, trivial⟩
+  · -- `Some kk`: `Ok kk` written, the pops, the return.
+    obtain ⟨hm3, ⟨hc, -⟩, hpc3⟩ := hl3
+    change ((reg st2.data .rax).setWidth 32 == (BitVec.ofNat 64 1).setWidth 32) = true at hc
+    rcases hr : (t.logMiss (kOf x) maxCells).1 with _ | kk
+    · exfalso
+      have hax : (reg st2.data .rax).setWidth 32 = 0#32 := by rw [hopt.1, hr]; rfl
+      rw [hax] at hc
+      exact absurd hc (by decide)
+    have hkk28 : kk < 2 ^ 28 := logMiss_lt hr
+    obtain ⟨hmem3, hl3⟩ := ret_leaf
+    obtain ⟨hpc, hrsp, hrun⟩ := hfin _ st3 hm3 hpc3 hl3 (by rw [hmem3]; decide)
+    have hwrite : ∀ (o : Nat) (v : Sym), o + 4 ≤ 48 →
+        (∀ j < 4, findWrite 2 (o + j) wRet.S0.mem = some (v, j)) →
+        BytesAt st3.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o)
+          ((List.range 4).map (Sym.byteOf (v.eval (rEnv m0 st2.data)))) :=
+      fun o v ho hw ↦ hm3.bytesAt_write (r := 2) rfl ho hw
+    have hw0 : WordAt st3.data.dmem (reg m0 .rdi) 4 (2 ^ 32 - 1) := by
+      have hb := hwrite 0 (.lit 4294967295) (by decide) fun j hj ↦ by
+        rw [hmem3]; interval_cases j <;> rfl
+      rw [add_ofNat_zero'] at hb
+      exact wordAt4_of_byteOf (x := BitVec.ofNat 64 4294967295) (by decide) hb
+    have hw4 : WordAt st3.data.dmem (reg m0 .rdi + 4#64) 4 kk := by
+      have hb := hwrite 4 (.un .trunc .W32 (.reg .rdx)) (by decide) fun j hj ↦ by
+        rw [hmem3]; interval_cases j <;> rfl
+      have hv : (Sym.un .trunc .W32 (.reg .rdx)).eval (rEnv m0 st2.data) = BitVec.ofNat 64 kk := by
+        show UnOp.apply .trunc .W32 (reg st2.data .rdx) = _
+        rw [trunc32_eval]
+        have := congrArg BitVec.toNat (hopt.2 kk hr)
+        rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := kk) (by omega)] at this
+        rw [this]
+      rw [hv] at hb
+      have := wordAt4_of_byteOf (x := BitVec.ofNat 64 kk) (by rw [BitVec.toNat_ofNat]; omega) hb
+      rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+    exact .done _ (.inl ⟨hpc, hrsp, hrun, ResOut_some.2 ⟨hw0, hw4⟩⟩)
+  · -- `None`: `NotAGPower` written, the pops, the return.
+    obtain ⟨hm3, ⟨hc, -⟩, hpc3⟩ := hl3
+    change ((reg st2.data .rax).setWidth 32 == (BitVec.ofNat 64 1).setWidth 32) = false at hc
+    rcases hr : (t.logMiss (kOf x) maxCells).1 with _ | kk
+    swap
+    · exfalso
+      have hax : (reg st2.data .rax).setWidth 32 = 1#32 := by rw [hopt.1, hr]; rfl
+      rw [hax] at hc
+      exact absurd hc (by decide)
+    obtain ⟨hmem3, hl3⟩ := ret_none
+    obtain ⟨hpc, hrsp, hrun⟩ := hfin _ st3 hm3 hpc3 hl3 (by rw [hmem3]; decide)
+    have hw8 : ∀ (o : Nat) (v : Sym), o + 8 ≤ 48 →
+        (∀ j < 8, findWrite 2 (o + j) wRet.S1.mem = some (v, j)) →
+        WordAt st3.data.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 (v.eval (rEnv m0 st2.data)).toNat :=
+      fun o v ho hf ↦ ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf
+        (hm3.bytesAt_write (r := 2) (o := o) (n := 8) (v := v) rfl ho hf)
+    refine .done _ (.inl ⟨hpc, hrsp, hrun, ResOut_none.2 ⟨?_, ?_, ?_, ?_⟩⟩)
+    · have hb := hm3.bytesAt_write (r := 2) (o := 0) (n := 4) (v := .lit 3) rfl (by decide)
+        fun j hj ↦ by rw [hmem3]; interval_cases j <;> rfl
+      rw [add_ofNat_zero'] at hb
+      exact wordAt4_of_byteOf (x := BitVec.ofNat 64 3) (by decide) hb
+    · have := hw8 8 (.reg .rbx) (by decide) fun j hj ↦ by rw [hmem3]; interval_cases j <;> rfl
+      rwa [show (Sym.reg .rbx).eval (rEnv m0 st2.data) = x from e_rbx2] at this
+    · have := hw8 16 (.reg .r12) (by decide) fun j hj ↦ by rw [hmem3]; interval_cases j <;> rfl
+      rwa [show (Sym.reg .r12).eval (rEnv m0 st2.data) = reg m0 .rcx from e_r122] at this
+    · have := hw8 24 (.reg .r15) (by decide) fun j hj ↦ by rw [hmem3]; interval_cases j <;> rfl
+      rwa [show (Sym.reg .r15).eval (rEnv m0 st2.data) = reg m0 .r8 from e_r152] at this
 
 end
+
 
 end ProverX64V3Clmul.Execute.HeapBase

@@ -52,7 +52,8 @@ theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option
   have hcap' := cp (o := 0) (n := 8) (v := cap) (by decide) (by rw [h0]; exact hcap)
   rw [h0] at hcap'
   refine ⟨cap, ptr, t, 0, 0, hcap', hlt, cp (o := 8) (n := 8) (v := ptr) (by decide) hptr,
-    cp (o := 24) (n := 4) (v := t) (by decide) ht, fun h ↦ absurd h h5, ?_⟩
+    cp (o := 24) (n := 4) (v := t) (by decide) ht, fun h ↦ absurd h h5,
+    fun _ h ↦ absurd h h5, ?_⟩
   rcases heb with ⟨rfl, rfl⟩ | ⟨hc, rfl⟩
   · simp
   · simp [hc]

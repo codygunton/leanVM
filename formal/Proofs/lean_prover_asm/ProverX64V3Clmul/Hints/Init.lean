@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
@@ -113,9 +114,6 @@ theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat}
 
 end
 
-theorem nw656 {t : Nat} (h : t + 664 ≤ 18446744073709551616) : t + (giantOff + 8) ≤ 2 ^ 64 := by
-  simp only [giantOff]; omega
-
 /-! ## Numbers
 
 The closure's stack (`Sc + closureFrame` bytes below RSP `r0 - 48 - j`, `j ≤ onceFrame`), the slot
@@ -130,12 +128,17 @@ theorem stack_slot_num {r0 j Sc : Nat} (hT : Sc + 1536 ≤ r0) (hj : j ≤ 112) 
       r0 - 16 + 8 ≤ r0 - 48 - j - (Sc + 1376) := by
   omega
 
+theorem stack_data_num {r0 j Sc : Nat} (hT : Sc + 1536 ≤ r0) (hj : j ≤ 112) :
+    r0 - 48 - j - (Sc + 1376) + (Sc + 1376 + 8) ≤ r0 - 24 ∨
+      r0 - 24 + 8 ≤ r0 - 48 - j - (Sc + 1376) := by
+  omega
+
 /-- `a` the closure's stack, `Sc + closureFrame`. Stated with `a`, not `Sc + 1376`: `omega` (and
 `isDefEq`) compare `r0 - (Sc + 1536)` with `r0 - (Sc + 1376)` by peeling the offsets one by one,
 which reaches the maximum recursion depth. -/
 theorem stack_table_num {r0 j a t : Nat} (hT : a + 160 ≤ r0) (hj : j ≤ 112)
     (hTap : t + 664 ≤ r0 - (a + 160) ∨ r0 + 8 ≤ t) :
-    r0 - 48 - j - a + (a + 8) ≤ t ∨ t + 656 ≤ r0 - 48 - j - a := by
+    r0 - 48 - j - a + (a + 8) ≤ t ∨ t + 664 ≤ r0 - 48 - j - a := by
   omega
 
 theorem sub_sub_self64 (x y : BitVec 64) : x - (x - y) = y := by
@@ -403,41 +406,55 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
           (by rw [hr1]; simp only [closureFrame]; omega)
           (by rw [hr1]; simp only [closureFrame, initFrame]; omega) (by rw [hr1]; omega),
         by rw [hrdi1, e_rsi]; exact hwd1, hws1,
-        ⟨fun b hb ↦ absurd hb List.not_mem_nil, hws1.1, ⟨?_, ?_⟩,
-          fun p ⟨r, hr, hin⟩ ↦ by
-            rw [List.mem_singleton] at hr; subst hr; exact hsown p (hslotR p hin),
-          fun l hl i hi hin ↦ hrt.2.2.2.2.2 l hl i hi (hslotR _ hin)⟩,
-        fun i hi ↦ hk21 _ (hk02 _ (hTmap i (by simp only [giantOff, tableBytes] at hi ⊢; omega))),
+        fun p ⟨r, hr, hin⟩ ↦ by
+          rw [List.mem_singleton] at hr; subst hr; exact hsown p (hslotR p hin),
+        fun l hl i hi hin ↦ hrt.2.2.2.2.2 l hl i hi (hslotR _ hin),
+        fun i hi ↦ hk21 _ (hk02 _ (hTmap i hi)),
         ⟨?_, ?_⟩, fun p ⟨r, hr, hin⟩ ↦ by
           rw [List.mem_singleton] at hr; subst hr
-          refine hTown' p ?_
-          simp only at hin; rw [← hTdef] at hin
-          unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega,
+          exact hTown' p hin,
         fun l hl i hi hin ↦ hTgot l hl i hi (by
           rw [← hTdef] at hin
-          unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega)⟩
+          unfold InRange at hin ⊢; simp only [giantOff, tableBytes] at hin ⊢; omega), ?_⟩
       · intro r hr
         simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl
+        rcases hr with rfl | rfl | rfl | rfl
         · unfold NoWrap; rw [hstk1]; clear * - htop hT hj hTap' hof; omega
+        · unfold NoWrap; rw [hrdi1, e_rsi, hdataN]; clear * - htop hT hj hTap' hof; omega
         · unfold NoWrap; rw [hslotN]; clear * - htop hT hj hTap' hof; omega
-      · refine .cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
-        rw [List.mem_singleton] at he; subst he
-        exact apart_num hstk1 hslotN (stack_slot_num hT' hj)
-      · intro r hr
-        simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl
-        · unfold NoWrap; rw [hstk1]; clear * - htop hT hj hTap' hof; omega
-        · unfold NoWrap; rw [hslotN]; clear * - htop hT hj hTap' hof; omega
-        · unfold NoWrap; rw [← hTdef, ht]; exact nw656 hTnw'
+        · exact hTnw
       · simp only [tableBytes] at hTap
-        refine .cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
+        have hdN : (reg m1 .rdi).toNat = r0 - 24 := by rw [hrdi1, e_rsi, hdataN]
+        refine .cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_)
+          (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)))
         · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-          rcases he with rfl | rfl
+          rcases he with rfl | rfl | rfl
+          · exact apart_num hstk1 hdN (stack_data_num hT' hj)
           · exact apart_num hstk1 hslotN (stack_slot_num hT' hj)
           · exact apart_num hstk1 ht (stack_table_num hT' hj hTap2)
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+          rcases he with rfl | rfl
+          · unfold Apart; rw [hdN, hslotN]; clear * - htop hT hj hTap' hof; omega
+          · unfold Apart; rw [hdN, ← hTdef, ht]; simp only [tableBytes]; clear * - htop hT hj hTap' hof; omega
         · rw [List.mem_singleton] at he; subst he
-          unfold Apart; rw [hslotN, ← hTdef, ht]; simp only [giantOff]; clear * - htop hT hj hTap' hof; omega
+          unfold Apart; rw [hslotN, ← hTdef, ht]; simp only [tableBytes]; clear * - htop hT hj hTap' hof; omega
+      · -- The constants: apart from the slot (on the entry's stack) and from `TABLE`.
+        have hoff : ∀ (a : BitVec 64) (n : Nat), 0 < n → NoWrap a n →
+            (∀ q, InRange a n q → ConstByte q) →
+            ∀ r ∈ [(slot, 8), (addrOf tableLabel, giantOff + 8)], Apart a n r.1 r.2 := by
+          intro a n hn hnw hc r hr
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+          rcases hr with rfl | rfl
+          · exact apart_of_notIn (n' := 8) hn (by decide) hnw fun i hi hin ↦
+              (hconst _ (hc _ hin)).1 (hslotR _ (inRange_off0 hi))
+          · refine apart_of_notIn (n' := giantOff + 8) hn (by decide) hnw fun i hi hin ↦ (hconst _ (hc _ hin)).2 ?_
+            rw [← hTdef]
+            exact inRange_off0 (by simp only [giantOff, tableBytes] at hi ⊢; omega)
+        obtain ⟨hl, -, hfa⟩ := hcs
+        intro r hr
+        exact ⟨fun l hlm ↦ hoff _ 16 (by decide) (hl l hlm).2.2.1
+          (fun q hq ↦ .inl ⟨l, hlm, hq⟩) r hr,
+          hoff _ 6144 (by decide) hfa.1 (fun q hq ↦ .inr hq) r hr⟩
     clear hTap hTap' hTap2
     -- Numbers: `TABLE`, the `Once` word, the slot, the entry's stack and `Once::call`'s.
     have hs0 : ∀ p, scratch m0 (S + 48) p ↔ r0 - (S + 48) ≤ p.toNat ∧ p.toNat < r0 :=
@@ -704,3 +721,9 @@ theorem table_init_spec (hp : Placed code k) (hdk : DfKept)
       rcases h1' with h | h
       · exact hsown _ hs h
       · exact KeccakGkr.not_isNone_of_isSome (hsmap _ hs) h
+
+end
+
+#guard_axioms ProverX64V3Clmul.Hints.Init.table_init_spec
+
+end ProverX64V3Clmul.Hints.Init
