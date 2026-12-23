@@ -267,13 +267,15 @@ theorem push_to (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   /- after the push: the length word, the root's bytes -/
   have hlen' : WordAt st'.data.dmem (reg m0 .rdx + BitVec.ofNat 64 240 + 16#64) 8
       ((a.ps.proof ++ bytes).length + 24) := by
-    have hw8 := word_at hm hreg0 (off := 256) (by decide) hpush.2
+    obtain ⟨v, hv, hpv⟩ := hpush.2
+    have hw8 := word_at hm hreg0 (off := 256) (by decide) hpv
     rw [h3] at hw8
     have hu := usizeAt_of_bytes (d := st'.data.dmem) (a := reg m0 .rdx + BitVec.ofNat 64 256) hw8
-    have ev : (Sym.bin .add .W64 (.lit 24) (.var 145)).eval (A.envAt k g st.data) =
-        BitVec.ofNat 64 ((a.ps.proof ++ bytes).length + 24) := by
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [show (A.envAt k g st.data).vars 145 = g 145 from rfl, h145', ← BitVec.ofNat_add, Nat.add_comm]
+    have ev : v.eval (A.envAt k g st.data) = BitVec.ofNat 64 ((a.ps.proof ++ bytes).length + 24) := by
+      simp only [lenSyms, List.mem_cons, List.not_mem_nil, or_false] at hv
+      rcases hv with rfl | rfl <;> simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] <;>
+        rw [show (A.envAt k g st.data).vars 145 = g 145 from rfl, h145', ← BitVec.ofNat_add]
+      rw [Nat.add_comm]
     rw [ev, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h24] at hu
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
     exact wordAt_of_usizeAt hu
