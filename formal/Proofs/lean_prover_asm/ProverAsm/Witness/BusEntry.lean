@@ -59,7 +59,7 @@ def labelTab : List (Label × Int64) :=
     (".LCPI382_1", 0x84080), (".LCPI382_2", 0x840A0), (".LCPI383_0", 0x840B0), (".LCPI385_0", 0x840C0),
     (".LCPI386_0", 0x840D0), (".LCPI756_0", 0x840E0), (".LCPI763_1", 0x840F0), (".LCPI763_2", 0x84100),
     (".LCPI1167_0", 0x84120), (".LCPI1167_1", 0x84140), (".LCPI1167_2", 0x84148), (".LCPI1167_3", 0x84150),
-    (".LCPI1167_4", 0x84158)]
+    (".LCPI1167_4", 0x84158), (ProverAsm.Contract.Bus.pushTermsJT, 0x87000)]
 
 /-- The vtables the entry points read. -/
 def vtE : List (Label × Label) :=
@@ -234,6 +234,9 @@ def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 /-- `FROBENIUS`'s region. -/
 def frobEntE : Ent := (0x85000, 6144, frobW)
 
+/-- `push_terms`' jump table: its seven arms at `0x90000`, `0x9000` past the table. -/
+def jtBytes : List UInt8 := (List.replicate 7 [0x00, 0x90, 0, 0]).flatten
+
 /-- The regions. -/
 def entsE : List Ent := [
   -- `TOPOLOGY`, `POOL`, the pool and its worker, `WORKER_ID`, as `ProverAsm.Witness.Commit`'s: 0 to 7.
@@ -305,7 +308,7 @@ def entsE : List Ent := [
   -- The vtables' `call` slots.
   vtEnts 0x92000 vtE ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
-  ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
+  ([(0x87000, 28, jtBytes), frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
 theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -611,7 +614,7 @@ theorem frobeniusAtE (m : MachineData) (hd : m.dmem = dmE) (hs : Apart 0x85000 6
   obtain rfl := List.mem_singleton.mp ht
   have hl : frobeniusBytes.length = 6144 := frobW_eq ▸ length_frobW
   have hm : frobEntE ∈ entsE := List.mem_append_right _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))))
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)))))
   have hh : HoldsAt dmE 0x85000 frobeniusBytes := by
     rw [← frobW_eq, dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ hm
   have ha : (Kraken.label! frobeniusLabel).toBitVec = 0x85000 := by decide
@@ -935,6 +938,23 @@ theorem stackOkB : StackOk sB 0 := by
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
   exact mapped_of holdStack 8 (by decide +kernel)
 
+/-- `push_terms`' jump table at `0x87000`: each entry `0x9000`, the arms' offset. -/
+theorem jumpTableE : ProverAsm.Contract.Bus.JumpTableAt dmE ProverAsm.Contract.Bus.pushTermsJT
+    ProverAsm.Contract.Bus.pushTermsArms := by
+  have hh : HoldsAt dmE 0x87000 jtBytes := holdM' (0x87000, 28, jtBytes) (by decide +kernel)
+  have ha : addrOf ProverAsm.Contract.Bus.pushTermsJT = (0x87000 : BitVec 64) := by decide
+  intro j hj
+  have hj7 : j < 7 := hj
+  have hl : 4 * j + 4 ≤ jtBytes.length := by rw [show jtBytes.length = 28 by decide]; omega
+  refine ⟨0x9000#32, ?_, ?_⟩
+  · rw [ha]
+    refine ⟨mapped_at hh (4 * j) 4 hl, ?_⟩
+    rw [wordOf_at hh (4 * j) 4 hl]
+    interval_cases j <;> decide
+  · rw [ha]
+    interval_cases j <;> simp only [ProverAsm.Contract.Bus.pushTermsArms, List.getElem_cons_zero,
+      List.getElem_cons_succ] <;> decide
+
 /-- **`prove_balance`'s precondition holds**, on the layout `Lb` (a memory of one row, a bytecode of one tuple,
 no tables), five empty columns, and one thread. -/
 theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
@@ -949,7 +969,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     sharedApartE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide), ?_⟩
+    rodataSafeE _ (by decide), jumpTableE, ?_⟩
   · intro d hd
     refine inputsAt_of fun i h ↦ fun j hj ↦ ?_
     have hn := layOkE.1 (inEnts[i].1, inEnts[i].2.1) (List.mem_map.mpr ⟨_,

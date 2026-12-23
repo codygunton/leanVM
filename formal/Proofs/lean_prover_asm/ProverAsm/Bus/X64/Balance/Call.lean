@@ -371,7 +371,7 @@ theorem input_kept {rt : Runtime} {cell : BitVec 64} {a : BalanceArgs}
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :
     st.data.dmem.get? p = m0.dmem.get? p := by
-  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨hreg, hown, -, -, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   refine byte_kept h hS hA hrs hl hd (fun ⟨r, hr, hq⟩ => hreg ⟨r, ?_, hq⟩) hown hret (input_not_out h hp) hmap
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
@@ -398,20 +398,19 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-/-- **The entry's regions**, the sides' blocks and the tables among them. -/
-theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
-    Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
-      ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact regions_left hreg
-
 /-- **The entry's regions with the round constants**, which `duplex` reads. -/
 theorem pre_regsRc (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
     Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
       ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata ++
         [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact hreg
+  exact regions_left hreg
+
+/-- **The entry's regions**, the sides' blocks and the tables among them. -/
+theorem pre_regs (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
+    Regions σ0 m0 S (preRs m0 a ++ balanceBlocks m0 a ++
+      ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata) := by
+  exact regions_left (pre_regsRc h)
 
 /-- The tables' regions are apart from the regions before them. -/
 theorem tables_apart (h : BalancePre rt S σ0 T pool wp cell sc a m0) {x y : BitVec 64 × Nat}

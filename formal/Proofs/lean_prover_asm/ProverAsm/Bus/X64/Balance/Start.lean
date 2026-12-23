@@ -105,7 +105,7 @@ theorem pre_frame (h : BalancePre rt S σ0 T pool wp cell sc a m0) :
         (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ balanceBlocks m0 a ++
           ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)) := by
   obtain ⟨hdf, -, hrt, -, hmapR, h72, hmapA, -, -, -, -, -, -, -, -, -, hreg, -⟩ := h
-  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left hreg⟩
+  exact ⟨hdf, hrt, hmapR, h72, hmapA, regions_left (regions_left hreg)⟩
 
 /-- The stack arguments' facts `Regions` gives. -/
 theorem args_facts {rs : List (BitVec 64 × Nat)} (h : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: rs)) :
@@ -283,7 +283,7 @@ theorem not_out_of {p : BitVec 64} (hown : ¬σ0.own p) (hsc : ¬InRegions (sc.r
 of the pool's. -/
 theorem input_not_out (h : BalancePre rt S σ0 T pool wp cell sc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬Out σ0 S pool wp T sc a m0 p := by
-  obtain ⟨hrs, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
+  obtain ⟨hrs, hown, hsc, hpool, hret, hmap⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 p hp
   exact not_out_of hown hsc hpool (fun ⟨r, hr, hq⟩ =>
     hrs ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), hq⟩) hret hmap
 
