@@ -363,11 +363,8 @@ theorem okCV0_31_5_0 :
       [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
   decide +kernel
 
-end
 
-/-! ## RSP at the panics: the local area's base (`q_leafPanic`) -/
 
-public section
 
 theorem rspV0_24_S2 : wkV0_24.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspV0_24_S6 : wkV0_24.S6.reg .rsp = some (.ptr 8 0) := by decide +kernel
