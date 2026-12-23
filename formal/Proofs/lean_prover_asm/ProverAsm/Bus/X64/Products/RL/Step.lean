@@ -336,9 +336,61 @@ theorem rlKeep_PRG {j : Nat} (h : PRG j) : rlKeep j = true := by
   simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
   omega
 
-/-- **A leaf between two `Plain` cuts that writes only the stack, `PR` carried**: its edge's check
-`hok` on the ranges `lim` (each in the stack or on a region whose bytes are the heap part's, `hlim`;
-their bytes the entry's stack, `hR`), under ghosts `σ` that keep the base ones and `PR`'s; the part's own facts carried by `hX`. -/
+omit [Host] in
+/-- A byte of `IN_TASK`'s range at a `Plain` cut is ghost 41. -/
+theorem Plain.task_eq [Host] {k : Nat} {A : Cut2} (hAp : Plain A) {g : Nat → BitVec 64} {d : MachineData}
+    {x : BitVec 64} (hx : InLim (A.envAt k g d) [(24, 0, 1)] x) : x = g 41 := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hx
+  simp only [List.mem_singleton] at hq
+  subst hq
+  have e : (A.envAt k g d).regions[24]? = some (g 41, 1) := by
+    show (A.regions g)[24]? = _
+    rw [Cut.regions_get, hAp.rs, rs_24]; rfl
+  rw [e] at hb
+  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
+  exact BitVec.eq_of_toNat_eq (by dsimp only at h1 h2; omega)
+
+/-- **A leaf between two `Plain` cuts that writes only the stack and `IN_TASK`'s byte, `PR`
+carried**: its edge's check `hok` on the ranges `lim` (each in the stack, `IN_TASK`'s byte or on a
+region whose bytes are the heap part's, `hlim`; their bytes the entry's stack or `IN_TASK`'s, `hR`),
+under ghosts `σ` that keep the base ones and `PR`'s; the part's own facts carried by `hX`. -/
+theorem rl_leafT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A B : Cut2} (hAp : Plain A) (hBp : Plain B)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hp : 26 ≤ p) (hkeys : KeepsBase σ = true)
+    (hkeep : ∀ j, PRG j → σ.lookup j = none)
+    (hlim : ∀ q ∈ lim, StackLim q = true ∨ q = (24, 0, 1) ∨
+      ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
+    (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff)
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (gOf σ (A.envAt k g st.data)) st' := by
+  have hb := hA.p.1
+  have hgg : ∀ j, BaseG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_base hkeys hj
+  have hb' : Base m0 (gOf σ (A.envAt k g st.data)) st'.data := hb.next hgg (hm.df.trans hb.df)
+  have hPR := PR.stackT hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
+    (hm.sameOutside_within hA.wf (E.writes_of_edge hok)) hR hX
+  have h41 := hkeep 41 (by simp [PRG])
+  exact pstep hpre hS hAp.std hBp.std hA hm hpc hok hkeys (by
+      rw [hAp.dirty]
+      intro q hq
+      rcases List.mem_append.mp hq with hq | hq
+      · simp only [List.tail_cons, List.mem_singleton] at hq
+        subst hq
+        exact .inr fun x hx => .inl (hAp.task_dirty hBp h41 hx)
+      · rcases hlim q hq with h | rfl | h
+        · exact .inl h
+        · exact .inr fun x hx => .inl (hAp.task_dirty hBp h41 hx)
+        · exact .inr fun x hx => .inr (h x hx))
+    (fresh2_none (by rw [hBp.length]; exact hp)) (hBp.alias _ _)
+    (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil) hPR
+
+/-- **A leaf between two `Plain` cuts that writes only the stack, `PR` carried** (`rl_leafT`). -/
 theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAp : Plain A) (hBp : Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -354,24 +406,11 @@ theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
-      (gOf σ (A.envAt k g st.data)) st' := by
-  have hb := hA.p.1
-  have hgg : ∀ j, BaseG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_base hkeys hj
-  have hb' : Base m0 (gOf σ (A.envAt k g st.data)) st'.data := hb.next hgg (hm.df.trans hb.df)
-  have hPR := PR.stack hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
-    (hm.sameOutside_within hA.wf (E.writes_of_edge hok)) hR hX
-  exact pstep hpre hS hAp.std hBp.std hA hm hpc hok hkeys (by
-      rw [hAp.dirty]
-      intro q hq
-      rcases List.mem_append.mp hq with hq | hq
-      · simp only [List.tail_cons, List.mem_singleton] at hq
-        subst hq
-        exact .inr fun x hx => .inl (hAp.task_dirty hBp (hkeep 41 (by simp [PRG])) hx)
-      · exact (hlim q hq).imp_right fun h x hx => .inr (h x hx))
-    (fresh2_none (by rw [hBp.length]; exact hp)) (hBp.alias _ _)
-    (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil) hPR
+      (gOf σ (A.envAt k g st.data)) st' :=
+  rl_leafT hpre hS hAp hBp hA hm hpc hok hp hkeys hkeep (fun q hq => (hlim q hq).imp_right .inr)
+    (fun x hx => .inl (hR x hx)) hX
 
-/-- Every leaf of a walk from `A` at a cut of `Bs`, writing only the stack: its edge's check
+/-- Every leaf of a walk from `A` at a cut of `Bs`, writing only the stack and `IN_TASK`'s byte: its edge's check
 (`edgeE`), its ghosts keep the base ones and `rlKeep`'s, it inherits every region of `A`'s up to
 the `ProverState`. -/
 def stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
@@ -379,12 +418,12 @@ def stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
     | .at n => match Bs.find? (·.i == n) with
       | some B => edgeE A B l.S && KeepsBase (σOf [] A B l.S) &&
           (σOf [] A B l.S).all (fun q => !rlKeep q.1) && decide (26 ≤ pOf (σOf [] A B l.S) [] A B) &&
-          (limOf l.S).all StackLim
+          (limOf l.S).all (fun q => StackLim q || q == (24, 0, 1))
       | none => false
     | _ => false
   | none => false
 
-/-- **A walk between `Plain` cuts that writes only the stack** (`stackOk`): `PR` at one of `Bs`, the
+/-- **A walk between `Plain` cuts that writes only the stack and `IN_TASK`'s byte** (`stackOk`): `PR` at one of `Bs`, the
 part's facts carried by `hX` under the ghosts `rlKeep` keeps. -/
 theorem rl_walk {code : List Directive} {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
     (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -400,7 +439,8 @@ theorem rl_walk {code : List Directive} {jt : List (Nat × Nat)} {stops : List N
       st := by
   have hleaf : ∀ lf ∈ lv, ∃ B, lf.stop = .at B.i ∧ B ∈ Bs ∧ edgeE A B lf.S = true ∧
       KeepsBase (σOf [] A B lf.S) = true ∧ (σOf [] A B lf.S).all (fun q => !rlKeep q.1) = true ∧
-      26 ≤ pOf (σOf [] A B lf.S) [] A B ∧ (limOf lf.S).all StackLim = true := by
+      26 ≤ pOf (σOf [] A B lf.S) [] A B ∧
+      (limOf lf.S).all (fun q => StackLim q || q == (24, 0, 1)) = true := by
     intro lf hlf
     have h := List.all_eq_true.mp hok lf hlf
     cases hs : lf.stop with
@@ -421,10 +461,16 @@ theorem rl_walk {code : List Directive} {jt : List (Nat × Nat)} {stops : List N
   rw [hst] at hpc
   have hok' : edgeOk2 (σOf [] A B lf.S) A B (pOf (σOf [] A B lf.S) [] A B) lf.S (limOf lf.S) = true := he
   have hkeep : ∀ j, rlKeep j = true → (σOf [] A B lf.S).lookup j = none := fun j hj => rlKeep_lookup hkp hj
-  have hstk' : ∀ q ∈ limOf lf.S, StackLim q = true := fun q hq => List.all_eq_true.mp hstk q hq
-  refine Eventually.done _ ⟨B, hB, _, rl_leaf hpre hS hAp (hBs B hB) hA hm hpc hok' hp26 hkeys
-    (fun j hj => hkeep j (rlKeep_PRG hj)) (fun q hq => .inl (hstk' q hq))
-    (fun x hx => E.stackLim_scratch hpre hS hAp.std hA.fixed hA.p.1 hstk' hx)
+  have hstk' : ∀ q ∈ limOf lf.S, StackLim q = true ∨ q = (24, 0, 1) := fun q hq => by
+    simpa using List.all_eq_true.mp hstk q hq
+  refine Eventually.done _ ⟨B, hB, _, rl_leafT hpre hS hAp (hBs B hB) hA hm hpc hok' hp26 hkeys
+    (fun j hj => hkeep j (rlKeep_PRG hj)) (fun q hq => (hstk' q hq).imp_right .inl)
+    (fun x ⟨q, hq, hx⟩ => (hstk' q hq).elim
+      (fun h => .inl (E.stackLim_scratch hpre hS hAp.std hA.fixed hA.p.1 (lim := [q])
+        (fun q' hq' => by rw [List.mem_singleton.mp hq']; exact h) ⟨q, List.mem_singleton_self _, hx⟩))
+      (fun h => .inr (by
+        subst h
+        rw [hAp.task_eq ⟨_, List.mem_singleton_self _, hx⟩]; exact hA.p.2.inTask.2)))
     (fun σr _ hx => hX σr _ _ (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hx)⟩
 
 end
@@ -435,38 +481,6 @@ end
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-
-omit [Host] in
-/-- A byte `PoolReady` reads (`PoolFoot`): one a dispatch reads, or a worker's scratch cell. -/
-theorem PoolFoot.reads [Kraken.Labels] {pool wp cell : BitVec 64} {d : DataMem} {q : BitVec 64}
-    (h : PoolFoot T pool wp cell sc q) :
-    DispatchReads pool wp T cell d q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q := by
-  rcases h with h | h | (h | h | h) | h | h
-  · exact .inl (.inl (.inl h))
-  · exact .inl (.inl (.inr (.inl h)))
-  · exact .inl (.inr (.inl h))
-  · exact .inl (.inr (.inr (.inl h)))
-  · exact .inl (.inr (.inr (.inr (.inr h))))
-  · exact .inl (.inr (.inr (.inr (.inl h))))
-  · exact .inr h
-
-omit [Host] in
-/-- **`PoolReady`'s bytes are data memory.** -/
-theorem poolFoot_mapped [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {d : DataMem}
-    (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolFoot T pool wp cell sc q) :
-    (d.get? q).isSome := by
-  obtain ⟨⟨_, _, ht0, ht8, ht16, -⟩, ⟨h1, h2, h3, -, -, -, -, -, -, h10, -, -, h13⟩, ⟨_, hw⟩, htls⟩ := h
-  have of : ∀ {b : BitVec 64} {n : Nat}, Mapped d b n → InRange b n q → (d.get? q).isSome := fun hm hr => by
-    have := hm _ hr
-    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
-  rcases hq with hq | hq | (hq | hq | hq) | hq | ⟨i, hi, hq⟩
-  · exact of h3 hq
-  · exact of h10 hq
-  · exact of (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1 : Mapped d _ (8 + 8 + 4)) hq
-  · exact of (Mapped.append h1.1 h2.1 : Mapped d _ (8 + 4)) hq
-  · exact of h13.1 hq
-  · exact of hw.1 hq
-  · exact of (htls i hi).1.2.2.2.2.2.2.2.2 hq
 
 /-- **A callee's runtime precondition** (`callee_rtPre`), the runtime's memory what a call may change
 at the entry (`RtAtM`). -/
