@@ -370,7 +370,7 @@ def growS (c : Sym) : Sym :=
 
 /-- **A fit of `B` from `A`'s** (`A`'s fits `fA`, ranges `bA`; the leaf's ghosts `σ` and branch `cs`),
 `x'`, `y'` `B`'s terms under `σ`: both `A`'s fit's (below when `A`'s is, or by the branch `x' ≠ y'`);
-the same term; `x'` one more than `A`'s strict fit's; by the ranges (`rng`); or `y'` a `coarsen`'s
+the same term, or equal by the branch; `x'` one more than `A`'s strict fit's; by the ranges (`rng`); or `y'` a `coarsen`'s
 new capacity from `A`'s `x' ≤ c`, `c` below `2^59`. -/
 def fitOne (fA : List SFit) (bA : List SBd) (σ : List (Nat × Sym)) (cs : List (SBool × Bool)) (q : SFit) :
     Bool :=
@@ -379,7 +379,8 @@ def fitOne (fA : List SFit) (bA : List SBd) (σ : List (Nat × Sym)) (cs : List 
   let R := rng (symBd bA) cs 4
   fA.any (fun p => x == p.1.toSym && y == p.2.1.toSym &&
       (!q.2.2 || p.2.2 || cs.contains (.not (.cmp .eq .W64 x y), true))) ||
-    (x == y && !q.2.2) ||
+    (!q.2.2 && (x == y || cs.contains (.not (.cmp .eq .W64 x y), false) ||
+      cs.contains (.not (.cmp .eq .W64 y x), false))) ||
     fA.any (fun p => p.2.2 && x == .bin .add .W64 p.1.toSym (.lit 1) && y == p.2.1.toSym && !q.2.2) ||
     decide ((R x).2 ≤ (R y).1 + (if q.2.2 then 0 else 1)) ||
     fA.any (fun p => !p.2.2 && x == p.1.toSym && y == growS p.2.1.toSym && decide ((R p.2.1.toSym).2 ≤ 2 ^ 59))
@@ -447,7 +448,7 @@ theorem fitOne_sound {fA : List SFit} {bA : List SBd} {σ : List (Nat × Sym)} {
   rw [← GT.eval_sub, ← GT.eval_sub]
   simp only [fitOne, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
     decide_eq_true_eq] at h
-  rcases h with (((⟨p, hp, ⟨⟨hx, hy⟩, hs⟩⟩ | ⟨he, hs⟩) | ⟨p, hp, ⟨⟨⟨hs', hx⟩, hy⟩, hs⟩⟩) | hr) |
+  rcases h with (((⟨p, hp, ⟨⟨hx, hy⟩, hs⟩⟩ | ⟨hs, he⟩) | ⟨p, hp, ⟨⟨⟨hs', hx⟩, hy⟩, hs⟩⟩) | hr) |
       ⟨p, hp, ⟨⟨hs', hx⟩, hy⟩, hr⟩
   · have hpf := hfa p hp
     unfold FitG at hpf
@@ -464,8 +465,16 @@ theorem fitOne_sound {fA : List SFit} {bA : List SBd} {σ : List (Nat × Sym)} {
         rw [hx, hy, GT.eval_toSym, GT.eval_toSym] at hne
         have hne' : (p.1.eval e.vars).toNat ≠ (p.2.1.eval e.vars).toNat := fun h' => hne (BitVec.eq_of_toNat_eq h')
         split at hpf <;> omega
-  · rw [he]; rcases s
-    · simp
+  · rcases s
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      rcases he with (he | he) | he
+      · rw [he]
+      · have h' := mem_of_allOf hc (List.contains_iff_mem.mp he)
+        simp only [SBool.eval, cmpEq64, Bool.not_eq_false', decide_eq_true_eq] at h'
+        exact Nat.le_of_eq (congrArg BitVec.toNat h')
+      · have h' := mem_of_allOf hc (List.contains_iff_mem.mp he)
+        simp only [SBool.eval, cmpEq64, Bool.not_eq_false', decide_eq_true_eq] at h'
+        exact Nat.le_of_eq (congrArg BitVec.toNat h'.symm)
     · cases hs
   · have hpf := hfa p hp
     unfold FitG at hpf
