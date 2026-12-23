@@ -31,9 +31,8 @@ theorem ok704 : ∀ t < 3, ((run code jumpTargets stops (c704 t).i (c704 t).S).g
     (l.stop != .call tramp5 723 || (callOk2 [] [] [] (c704 t) (c723 t) 25 l.S [(9, 0, 8), (24, 0, 1)] [] [] &&
       l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 992) &&
       l.S.reg .rsi == some (.lit 0) && l.S.reg .rdx == some tasksS)) &&
-    (l.stop != .at 748 || (edgeOk2 (σOf [] (c704 t) (c748 t) l.S) (c704 t) (c748 t)
-      (pOf (σOf [] (c704 t) (c748 t) l.S) [] (c704 t) (c748 t)) l.S (limOf l.S) &&
-      (σOf [] (c704 t) (c748 t) l.S).map (·.1) == [69]))) &&
+    (l.stop != .at 748 || (σOf [] (c704 t) (c748 t) l.S == [(69, .load 22 0 8)] &&
+      edgeOk2 [(69, .load 22 0 8)] (c704 t) (c748 t) 25 l.S [(24, 0, 1)]))) &&
     ((run code jumpTargets stops (c704 t).i (c704 t).S).getD []).any (·.stop == .call tramp5 723) = true
   | 0, _ => ok704_0
   | 1, _ => ok704_1
@@ -299,7 +298,8 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hmem : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
   have hrs : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] :=
+      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ hmem)
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrs
   have hin : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff) := by unfold InRange; simp
@@ -311,9 +311,9 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     · exact hh (.inr (.inr (.inl ⟨r, hr, hxr⟩)))
     · obtain rfl := List.mem_singleton.mp hr
       have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-        (List.mem_append_left _ hmem) _ (List.mem_singleton_self _)
+        (List.mem_append_left _ hmem) _ (List.mem_cons_self ..)
       obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
-        (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+        (List.mem_append_right _ (List.mem_cons_self ..))
       exact not_both hreg.1.1 hnwr hP hin hxr
   · intro hf
     have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + dtpoff) → False := fun hd =>
@@ -513,7 +513,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun x hx => (leaf704 hpre hS t hA hx).imp_right fun e => by rw [e, hpb.task]; exact task_off hpre
   /- the runtime and the loop at the call -/
   obtain ⟨σ, hB0, hxd0⟩ := hpb.rt
-  have hB := hB0.frameT hpre (fun _ _ => rfl) hso1 hk1 hW1
+  have hB := RtB.frameT hpre hB0 (fun _ _ => rfl) hso1 hk1 hW1
   have hxn := hxd0.xn.frameT hpre hB0 (fun _ _ => rfl) hso1 hk1 hW1
   have hbig := hxd0.big
   have hrt := hB.rt

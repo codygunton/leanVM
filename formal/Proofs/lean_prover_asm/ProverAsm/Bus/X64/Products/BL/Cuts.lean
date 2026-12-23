@@ -321,8 +321,11 @@ def c704 (t : Nat) : Cut2 :=
   dispC t 704 [(.rax, .ptr 24 0), (.r12, nxS), (.r13, nL), (.r14, .var 44)] [] (pool := false) (ret := 723)
     (task := .lit 0)
 
-/-- After `POOL`'s word is read (`.LBB384_93`): RDX the pool (69). -/
-def c748 (t : Nat) : Cut2 := dispC t 748 ([(.rdx, .var 69), (.r14, .var 44)] ++ kD) []
+/-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call, R15 on the pool's path). -/
+def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
+
+/-- After `POOL`'s word is read (`.LBB384_93`): RDX the pool (69), R15 the chunks' count. -/
+def c748 (t : Nat) : Cut2 := dispC t 748 ([(.rdx, .var 69), (.r14, .var 44), (.r15, tasksS)] ++ kD) []
 
 /-- After the inline `for_each`. -/
 def c723 (t : Nat) : Cut2 := dispC t 723 ((.r14, .var 44) :: kD) [] (pool := false)
