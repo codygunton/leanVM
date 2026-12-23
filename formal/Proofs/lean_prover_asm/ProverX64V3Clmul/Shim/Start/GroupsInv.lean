@@ -92,10 +92,16 @@ def StreamsW (c : SC) (g : Nat → BitVec 64) : Prop :=
     (g 38).toNat = areaPtr c.pE c.A.entries.length 8 ∧ (g 39).toNat = c.A.entries.length ∧
     (g 40).toNat = areaPtr c.pV c.A.values.length 8 ∧ (g 41).toNat = c.A.values.length
 
+/-- **The empty singleton's control bytes are the static group** `HashMap::new` copies: a table of
+mask `0` at `a` points at `emptyGroupLabel`, whose 16 bytes no callee writes. -/
+def CtrlStatic (d : DataMem) (a : BitVec 64) : Prop :=
+  fieldOf d a 1 = 0 → fieldOf d a 0 = (Kraken.label! emptyGroupLabel).toBitVec.toNat
+
 /-- **The hint map at `a` holds the entries `m`, with room for `k` more**: `MapHolds`, and `k`
-buckets to grow into (`growth_left`, the header's word `2`). -/
+buckets to grow into (`growth_left`, the header's word `2`); the empty singleton's control bytes
+the static group (`CtrlStatic`). -/
 def MapRoom (c : SC) (d : DataMem) (a : BitVec 64) (m : List (Nat × List RHint)) (k : Nat) : Prop :=
-  MapHolds c d a m ∧ k ≤ fieldOf d a 2
+  MapHolds c d a m ∧ k ≤ fieldOf d a 2 ∧ CtrlStatic d a
 
 /-- **The arm sizes left** `arms`: the input's from the `j`th, their count (ghost `43`) and their
 pointer (ghost `42`), `8 j` past the area's. -/
@@ -129,7 +135,7 @@ theorem FCore.of_dmem {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {nam
 /-- A map with room for an entry is not the empty singleton: its mask is not `0`. -/
 theorem MapRoom.mask_ne {c : SC} {d : DataMem} {a : BitVec 64} {m : List (Nat × List RHint)}
     {k : Nat} (h : MapRoom c d a m k) (hk : 1 ≤ k) : fieldOf d a 1 ≠ 0 := by
-  obtain ⟨⟨ctrl, t, mp, hraw, hrep, -⟩, hg⟩ := h
+  obtain ⟨⟨ctrl, t, mp, hraw, hrep, -⟩, hg, -⟩ := h
   have hc1 : fieldOf d a 1 = t.mask := hraw.mask.2
   have hc2 : fieldOf d a 2 = t.growth := hraw.growth.2
   intro h0
@@ -138,25 +144,30 @@ theorem MapRoom.mask_ne {c : SC} {d : DataMem} {a : BitVec 64} {m : List (Nat ×
   omega
 
 /-- **`FCore` in other memory**: memory that agrees on the blocks `start` owns, on the input's
-areas and on the hint map's header, `SBase` there, the map not the empty singleton (`1 ≤ lists`). -/
-theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names : List String}
+areas and on the hint map's header, `SBase` there; for the empty singleton, on its static control
+bytes. -/
+theorem FCore.frame0 {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names : List String}
     {prog : List Op} {m : List (Nat × List RHint)} {lists : Nat} {arms : List Nat}
-    {more more' : List HeapBlock} (hF : FCore c g d names prog m lists arms more) (h1 : 1 ≤ lists)
+    {more more' : List HeapBlock} (hF : FCore c g d names prog m lists arms more)
+    (hstat : fieldOf d.dmem c.mapA 1 = 0 →
+      AgreeAt d.dmem d'.dmem (BitVec.ofNat 64 (fieldOf d.dmem c.mapA 0)) 16)
     (hblk : Agree d.dmem d'.dmem (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA))
     (hhdr : AgreeAt d.dmem d'.dmem c.mapA 48)
     (hb : SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++ more') d') :
     FCore c g d' names prog m lists arms more' ∧
       hintsBlocks d'.dmem c.mapA = hintsBlocks d.dmem c.mapA := by
-  obtain ⟨hb0, hN, hO, hS, ⟨hM, hgr⟩, hA⟩ := hF
+  obtain ⟨hb0, hN, hO, hS, ⟨hM, hgr, hcs⟩, hA⟩ := hF
   have hR : ∀ a, c.R a → (c.m0.dmem.get? a).isSome → d'.dmem.get? a = d.dmem.get? a :=
     fun a hr hm ↦ (hb.2.2.1 a hr hm).trans (hb0.2.2.1 a hr hm).symm
   obtain ⟨hM', hbeq⟩ := MapHolds.frame hM hhdr
-    (fun h0 ↦ absurd h0 (MapRoom.mask_ne ⟨hM, hgr⟩ h1))
+    hstat
     (fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi)
   have hnb : ∀ b ∈ nameOpBlocks g, AgreeAt d.dmem d'.dmem b.1 b.2 := fun b hb i hi ↦
     hblk b (List.mem_append_left _ hb) i hi
-  refine ⟨⟨by rw [hbeq]; exact hb, ?_, ?_, hS, ⟨hM', by rw [hhdr.field (k := 2) (by omega)]; exact hgr⟩,
-    hA⟩, hbeq⟩
+  refine ⟨⟨by rw [hbeq]; exact hb, ?_, ?_, hS, ⟨hM', by rw [hhdr.field (k := 2) (by omega)]; exact hgr,
+    fun h0 ↦ by
+      rw [hhdr.field (k := 0) (by omega)]
+      exact hcs (by rw [← hhdr.field (k := 1) (by omega)]; exact h0)⟩, hA⟩, hbeq⟩
   · obtain ⟨h32, h30, hle, hcap, hNA, hNR⟩ := hN
     have hsl : AgreeAt d.dmem d'.dmem (g 31) (16 * names.length) := by
       by_cases hc : (g 30).toNat = 0
@@ -181,6 +192,17 @@ theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names
       unfold nameOpBlocks vecBlock
       simp [hc]
     exact hnb _ hmem
+
+/-- **`FCore` in other memory**, the map not the empty singleton (`1 ≤ lists`). -/
+theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names : List String}
+    {prog : List Op} {m : List (Nat × List RHint)} {lists : Nat} {arms : List Nat}
+    {more more' : List HeapBlock} (hF : FCore c g d names prog m lists arms more) (h1 : 1 ≤ lists)
+    (hblk : Agree d.dmem d'.dmem (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA))
+    (hhdr : AgreeAt d.dmem d'.dmem c.mapA 48)
+    (hb : SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++ more') d') :
+    FCore c g d' names prog m lists arms more' ∧
+      hintsBlocks d'.dmem c.mapA = hintsBlocks d.dmem c.mapA :=
+  hF.frame0 (fun h0 ↦ absurd h0 (MapRoom.mask_ne hF.map h1)) hblk hhdr hb
 
 /-- **The hint records left** `rest`: the input's from the `i`th, the first at `p`; their `pc`s
 checked (`checkPcs`, `lists` runs); each above the `pc`s of the map's entries `m`; the program
