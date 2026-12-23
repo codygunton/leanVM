@@ -291,9 +291,11 @@ def ldOk (P : PutCode) (S : SState) : Bool :=
 /-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`, the
 registers `ld` loaded. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (isStop lf (.call memSpreadLabel P.jS) && hasC lf.conds (linkC P.lk, true) && errCallOk P hl lf.S &&
+  (isStop lf (.call memSpreadLabel P.jS) &&
+    (hasC lf.conds (linkC P.lk, true) || hasC lf.conds (.not (linkC P.lk), false)) && errCallOk P hl lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩] && rkKept P lf.S) ||
-  (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S &&
+  (isStop lf (.at P.iN) &&
+    (hasC lf.conds (linkC P.lk, false) || hasC lf.conds (.not (linkC P.lk), true)) && quietLeaf P.rs lf.S &&
     memRegs P P.mrKept lf.S && rkKept P lf.S && ldOk P lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
