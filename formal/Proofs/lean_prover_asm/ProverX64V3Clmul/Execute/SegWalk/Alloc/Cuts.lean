@@ -26,12 +26,8 @@ put on a cell not its own (`grow_one` of the events' `Vec`), `spread` from a lin
   of `used`; or `abandoned` and the `ensure`; both to `4302` (`join1`, `.LBB520_587`);
 - `g_pow`: the cover test again, `4307` (`cov2`, the product) or `1`; to `4328` (`join2`,
   `.LBB520_591`) with the word `g^next_free` (ghost 27);
-- `ensure(cell)`, the word at `192(%rsp)`, the cell's place: an own cell's page slot (`4361`,
-  `ownPg`; past the pages a stop entry `expect_failed`) or `over` (back at `4370`); `4370`
-  (`cell`, `.LBB520_598`), the cell (region 4, born);
-- `store`: a conflict or an equal word, or the word written; then the event (`4398`,
-  `afterGrow`, after `grow_one`; `237`, `ev`, the event's 32 bytes, born) and `spread` (back at
-  `4447`, `afterSpread`); `250` (`.LBB520_30`), the hint loop's next hint.
+- from `join2`, `put(cell, g^next_free)` is a `PutKit` copy with its own cuts (`Alloc.Put`), then
+  `next_free'` to `524(%rsp)` and the hint loop's next hint (250).
 
 Region 0 is the frame from a callee's return slot (`R - 8`, 2808 bytes), region 1 the segment,
 region 2 the g-power table (`184` of the segment), region 3 the product's lookup `.LCPI520_0`.
@@ -90,9 +86,6 @@ def loS : Sym := .bin .and .W32 nfS (.lit 63)
 
 /-- `next_free'` at `1092(%rsp)`, from `join1` on. -/
 def nf'W : Write := ⟨0, 1100, 4, .un .trunc .W32 nf'S⟩
-
-/-- The word `g^next_free` at `192(%rsp)` (ghost 27, the 16 bytes after it zero). -/
-def wordWs : List Write := [⟨0, 200, 8, .var 27⟩, ⟨0, 208, 8, .lit 0⟩, ⟨0, 216, 8, .lit 0⟩]
 
 /-- What the path and the four handlers before it write in the frame (offsets from `R - 8`): a
 callee's return slot, `24` to `52`, the error at `192`, `next_free` and the fault at `524` to
@@ -163,40 +156,6 @@ def cov2 : Cut2 :=
 /-- `.LBB520_591`: the word `g^next_free` (ghost 27). -/
 def join2 : Cut2 := mkCut 4328 rs (base ++ [bp, (.rdi, .ptr 1 0), (.r14, .var 27)]) (words ++ [nf'W])
 
-/-- The cell's page, `cell >> 16`. -/
-def pgIdx : Sym := .bin .shr .W32 (.un .trunc .W32 cellS) (.lit 16)
-
-/-- An own cell: its page's slot in the page table (region 4, ghost 28); RBP the ownership
-(ghost 29). -/
-def ownPg : Cut2 :=
-  mkCut 4361 (rs ++ [(28, 8)]) (base ++ [(.rax, .un .trunc .W32 cellS), (.rcx, pgIdx),
-    (.rdx, .ptr 1 0), (.r14, .var 27), (.rbp, .var 29)]) (words ++ [nf'W] ++ wordWs)
-    [(mkAdd64 (mkAdd64 (.var 44) (mkBin .mul .W64 pgIdx (.lit 8))) (.lit 0), 4, 0)]
-    (ro := [2, 3, 4])
-
-/-- `.LBB520_598`: the cell (region 4, ghost 26, born), RBP the ownership. -/
-def cell : Cut2 :=
-  mkCut 4370 (rs ++ [(26, 32)]) (base ++ [(.rax, .ptr 4 0), (.r14, .var 27), (.rbp, .var 29)])
-    (words ++ [nf'W] ++ wordWs) (born := [4]) (dirtyX := [(4, 0, 32)])
-
-/-- The event's address in the events' buffer (ghost 46), its length (ghost 43). -/
-def evAddr : Sym := mkAdd64 (mkAdd64 (.var 46) (mkBin .shl .W64 (.var 43) (.lit 5))) (.lit 0)
-
-/-- `.LBB520_27`'s store of the event (region 4, ghost 41, born): R12 the cell's old state (ghost
-42). -/
-def ev : Cut2 :=
-  mkCut 237 (rs ++ [(41, 32)]) (base ++ [(.rax, .var 46), (.rcx, mkBin .shl .W64 (.var 43) (.lit 5)),
-    (.rdx, .ptr 1 0), (.r12, .var 42), (.r13, .var 43), (.r14, .var 27)])
-    (words ++ [nf'W] ++ wordWs) [(evAddr, 4, 0)] (born := [4]) (dirtyX := [(4, 0, 32)])
-
-/-- After the events' `grow_one`. -/
-def afterGrow : Cut2 :=
-  mkCut 4398 rs (base ++ [(.r12, .var 42), (.r13, .var 43), (.r14, .var 27)])
-    (words ++ [nf'W] ++ wordWs)
-
-/-- After `spread`. -/
-def afterSpread : Cut2 := mkCut 4447 rs base (words ++ [nf'W])
-
 /-- `ExecError::new`'s result words at `192(%rsp)`: the error's site capacity (ghost 40), the
 next word (ghost 42). -/
 def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩]
@@ -204,9 +163,6 @@ def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩
 /-- After `ExecError::new`. -/
 def afterErr1 : Cut2 := mkCut 4254 rs [(.rsp, .ptr 0 8)] (words ++ errWords)
 def afterErr2 : Cut2 := mkCut 9654 rs [(.rsp, .ptr 0 8)] (words ++ errWords)
-
-/-- The hint loop's next hint: `next_free'` at `524(%rsp)`. -/
-def exitNext : Cut2 := mkCut 250 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 532, 4, .un .trunc .W32 nf'S⟩])
 
 /-- The error exits: `.LBB520_1550` (the cell past `MAX_CELLS`; the error's first 12 bytes in RAX
 and EBX) and `.LBB520_1586` (the region). -/
