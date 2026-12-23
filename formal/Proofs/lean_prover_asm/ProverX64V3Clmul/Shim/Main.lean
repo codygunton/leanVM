@@ -401,7 +401,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStarted PR c x)
     (by heavy_decide) ?_) fun s2 h ↦ ?_
   · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost⟩ := hq
+    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost, -⟩ := hq
     rw [hrdi, hrdx] at hrp hpost
     rw [hrdx] at hout2
     have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by

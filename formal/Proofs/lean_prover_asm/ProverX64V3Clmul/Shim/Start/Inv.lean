@@ -185,12 +185,13 @@ def LiveFrom (c : SC) (σ : RtState) : Prop :=
 
 /-- **Every cut past phase A**: the direction flag clear; the runtime with the blocks `todo` that
 `start` owns, the live set (`LiveFrom`); the input's areas' bytes that were data memory at the
-entry as they were. -/
+entry as they were; the hole left alone since the entry (`HoleKept`, decision 11). -/
 def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
   d.df = false ∧
     (∃ σ, ProverX64V3Clmul.Shim.RtNow c.rc σ d.dmem ∧
       ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ LiveFrom c σ) ∧
-    ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p
+    (∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p) ∧
+    HoleKept c.m0 d
 
 /-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
 each name's bytes in the input's areas and data memory at the entry (`from_utf8` gives slices of

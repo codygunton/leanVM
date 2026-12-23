@@ -657,9 +657,13 @@ theorem leaf_base (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp 32
     writable_lim h hgot hrs hA.fixed hlim (Classical.byContradiction fun hn ↦ hne (hsame a hn))
   have hcalm : ProverX64V3Clmul.Shim.CalmDiff c.rc st.data.dmem st1.data.dmem := fun a hne ↦
     ⟨(hwr a hne).1.not_fresh, (hwr a hne).2.1⟩
-  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin⟩ := hb
+  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin, hhole⟩ := hb
+  -- The leaf writes only bytes of the entry's data memory, so it maps no byte of the hole.
+  have hhole1 : HoleKept st.data st1.data :=
+    HoleKept.of_sameOutside (R := InLim (A.envAt c.k g st.data) lim) hsame fun a ha ↦
+      hA.kept a (writable_lim h hgot hrs hA.fixed hlim ha).1.1
   refine ⟨⟨hm.df.trans hdf, ⟨σ, hn.frame hk hcalm, TodoOk.self (ht.frame hcalm), hlv⟩,
-    fun p hp hm0 ↦ ?_⟩,
+    fun p hp hm0 ↦ ?_, hhole.trans hhole1⟩,
     hA.kept.trans hk, hsame⟩
   rw [← hin p hp hm0]
   exact Classical.byContradiction fun hne ↦ (hwr p hne).2.2 hp

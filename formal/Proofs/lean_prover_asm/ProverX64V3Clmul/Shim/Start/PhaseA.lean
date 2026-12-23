@@ -113,7 +113,7 @@ theorem inp_word (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat �
   exact wordOf_congr fun t ht ↦ by
     rw [addr_add]
     obtain ⟨hR, hm⟩ := inp_R h (i := 8 * i + t) (by omega)
-    exact hb.2.2 _ hR hm
+    exact hb.2.2.1 _ hR hm
 
 /-- **Area `j`'s checks pass**: its count below `2^32`; a nonzero count's pointer nonzero and, but
 for the names' bytes (area `3`), 8-byte aligned. -/

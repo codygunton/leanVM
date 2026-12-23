@@ -275,7 +275,7 @@ theorem entry_words (h : SHyp c) :
 theorem sbase_entry (h : SHyp c) : SBase c [] c.m0 := by
   refine ⟨h.pre.2.1, ⟨c.σ₀, ⟨h.rtpre.2.1, h.rtpre.2.2.1, h.rtpre.2.2.2.2.1, fun a ha ↦ .inl ha⟩,
     ⟨List.nodup_nil, fun b hb ↦ (List.not_mem_nil hb).elim⟩, fun b hb ↦ hb, fun b hb ↦ .inl hb⟩,
-    fun _ _ _ ↦ rfl⟩
+    fun _ _ _ ↦ rfl, HoleKept.refl _⟩
 
 /-- **The entry**: the caller's state at `start`'s address is at `entry` with `SBase`. -/
 theorem entry_at (h : SHyp c) :

@@ -81,12 +81,14 @@ def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtS
     StartSMApart SM σ m S res outp R
 
 /-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot, the
-output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`. -/
+output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`; the hole left
+alone (`HoleKept`, decision 11). -/
 def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
     (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
-    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem
+    m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem ∧
+      HoleKept m m'
 
 /-- **`start`'s contract**, with the statics memory `SM`. -/
 def StartSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
