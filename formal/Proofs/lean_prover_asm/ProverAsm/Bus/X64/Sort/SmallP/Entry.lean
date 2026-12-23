@@ -160,12 +160,6 @@ theorem ww_exit {fsz : Nat} {A : Cut} {Sy : SState} {a : Sym} {lim : List (Nat Ã
     (h : exitOk fsz A Sy a lim = true) : writesWithin Sy lim = true := by
   simp only [exitOk, Bool.and_eq_true] at h; exact h.2
 
-/-- A list of at most one element is sorted. -/
-theorem pairwise_short {L : List T} (h : L.length < 2) : L.Pairwise Le := by
-  match L, h with
-  | [], _ => exact .nil
-  | [_], _ => exact List.pairwise_singleton _ _
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {Ïƒ : RtState} {xs : List T} {m0 : MachineData}
 

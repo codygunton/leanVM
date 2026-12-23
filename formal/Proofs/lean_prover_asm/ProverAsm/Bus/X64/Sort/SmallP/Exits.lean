@@ -86,12 +86,12 @@ structure LeftDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcL xs) L (i + 1)
+  ins : InsT (srcL xs) L (i + 1)
   sc : EAt d (el (sp m0) 0) (L.take (i + 1))
   hi : i < hl xs
   hp0 : P0 xs p0
   hp0i : p0 ≤ i + 1
-  insR : Ins (srcR xs) R p0
+  insR : InsT (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
 /-- The left half's length. -/
@@ -326,7 +326,7 @@ structure LeftHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcL xs) L i
+  ins : InsT (srcL xs) L i
   hi1 : 1 ≤ i
   hi : i < hl xs
   hp1 : 1 ≤ p
@@ -335,7 +335,7 @@ structure LeftHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData
   lt : ∀ r, p - 1 ≤ r → r < i → (L.getD i default).2.2 < (L.getD r default).2.2
   hp0 : P0 xs p0
   hp0i : p0 ≤ i
-  insR : Ins (srcR xs) R p0
+  insR : InsT (srcR xs) R p0
   scR : EAt d (el (sp m0) (hl xs)) (R.take p0)
 
 /-- **Into the left half's inner loop**, the hole at `p - 1 ≥ 1`. -/
@@ -422,7 +422,7 @@ structure RightDone (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineDat
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcR xs) L (i + 1)
+  ins : InsT (srcR xs) L (i + 1)
   sc : EAt d (el (sp m0) (hl xs)) (L.take (i + 1))
   hi : i < xs.length - hl xs
   slp : SL.Perm (srcL xs)
@@ -482,7 +482,7 @@ structure RightHole (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineDat
     (d : MachineData) : Prop where
   base : Base rt σ d
   v : EAt d (reg m0 .rdi) xs
-  ins : Ins (srcR xs) L i
+  ins : InsT (srcR xs) L i
   hi1 : 1 ≤ i
   hi : i < xs.length - hl xs
   hp1 : 1 ≤ p
