@@ -88,21 +88,23 @@ def cTa : SBool := .cmp .eq .W64 (.bin .add .W64 (.var 44) (.lit 8)) (.var 32)
 /-- `-8`. -/
 def m8 : Nat := 2 ^ 64 - 8
 
-/-- Into the next turn `t'` from a turn `t`: the pivot, the base and the copy kept; the gap and the turn's element
-moved on; the step's end, or the slice's end, as each cut has it; into the other partition's second turn, the count
-the step's first's plus its bit. -/
-def tNx (eq : Bool) : TK → TK → List (Nat × Sym) → Bool
-  | .t1, .t2, σ => keeps σ [33, 34, 35, 37] && sv σ 31 == .var 44 &&
+/-- Into the next turn `t'` from a turn `t`, but the pivot, the base and the copy, which it keeps (`tNx`): the gap and
+the turn's element moved on; the step's end, or the slice's end, as each cut has it; into the other partition's second
+turn, the count the step's first's plus its bit. -/
+def tMv (eq : Bool) : TK → TK → List (Nat × Sym) → Bool
+  | .t1, .t2, σ => keeps σ [35] && sv σ 31 == .var 44 &&
       (eq || sv σ 46 == .var 30 && sv σ 30 == .bin .add .W64 (sv σ 46) (sv σ 47))
-  | .t2, .t1, σ => keeps σ [33, 34, 35, 37] && sv σ 44 == .bin .add .W64 (.lit 16) (.var 31) &&
+  | .t2, .t1, σ => keeps σ [35] && sv σ 44 == .bin .add .W64 (.lit 16) (.var 31) &&
       sv σ 31 == .bin .add .W64 (sv σ 44) (.lit m8)
-  | .t2, .ta, σ => keeps σ [33, 34, 37] && sv σ 44 == .bin .add .W64 (.lit 16) (.var 31) &&
-      sv σ 31 == .bin .add .W64 (sv σ 44) (.lit m8) &&
+  | .t2, .ta, σ => sv σ 44 == .bin .add .W64 (.lit 16) (.var 31) && sv σ 31 == .bin .add .W64 (sv σ 44) (.lit m8) &&
       sv σ 32 == .bin .add .W64 (.var 20) (.bin .mul .W64 (.var 21) (.lit 8))
-  | .t2, .en, σ => keeps σ [33, 34, 37] && sv σ 31 == .bin .add .W64 (.bin .add .W64 (.lit 16) (.var 31)) (.lit m8)
-  | .ta, .ta, σ => keeps σ [32, 33, 34, 37] && sv σ 31 == .var 44 && sv σ 44 == .bin .add .W64 (.var 44) (.lit 8)
-  | .ta, .en, σ => keeps σ [33, 34, 37] && sv σ 31 == .bin .add .W64 (.var 44) (.lit 0)
+  | .t2, .en, σ => sv σ 31 == .bin .add .W64 (.bin .add .W64 (.lit 16) (.var 31)) (.lit m8)
+  | .ta, .ta, σ => keeps σ [32] && sv σ 31 == .var 44 && sv σ 44 == .bin .add .W64 (.var 44) (.lit 8)
+  | .ta, .en, σ => sv σ 31 == .bin .add .W64 (.var 44) (.lit 0)
   | _, _, _ => false
+
+/-- Into the next turn: the pivot, the base and the copy kept; the rest moved on (`tMv`). -/
+def tNx (eq : Bool) (t t' : TK) (σ : List (Nat × Sym)) : Bool := keeps σ [33, 34, 37] && tMv eq t t' σ
 
 /-- **A leaf of a turn's walk**: into the next turn's cut (both counts' places) under the walk's test, or after the
 last turn into the pivot's swap back (both). -/

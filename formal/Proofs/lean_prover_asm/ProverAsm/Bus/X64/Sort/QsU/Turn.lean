@@ -329,7 +329,6 @@ theorem turn_mem (hpre : Pre rt S L σ xs m0) (hS : F ≤ S) {eq : Bool} {t : TK
 
 end
 
-end
 
 /-! ## The count -/
 
@@ -518,6 +517,8 @@ theorem turn_leaf (hpre : Pre rt S L σ xs m0) (hS : F ≤ S) {eq : Bool} {t : T
   · show (sv _ 40).eval E0 = _
     rw [h40' h, env' _ (by decide), cntA, add64, ev_add, ev_idx8 (E := { E0 with vars := g' }) (a := .var 30) g30]
     rfl
+
+end
 
 end
 
