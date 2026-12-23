@@ -33,7 +33,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Arith
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Statement.Bus
-open ProverAsm.Bus.X64.LayoutTables.Tables (leafW formW keyW minV maxV)
+open ProverAsm.Bus.X64.LayoutTables.Tables (leafW formW formWr keyW htW minV maxV)
 
 set_option Elab.async false
 
@@ -168,6 +168,14 @@ def n3 : Cut2 := mk 129 132 (regsK ++ [(.r13, .lit 120), (.rax, .ptr 9 0)]) main
 /-- The registers while the operands' buffer is filled: R14 the buffer. -/
 def regsO : List (Reg64 × Sym) := regsK ++ [(.r14, .ptr 9 0)]
 
+/-- The words while the operands are built, the forms at the frame's offsets `os` records: their height words `0`
+(`htW`), which the leaf from `n11` copies into the buffer with the forms. -/
+def opsW (os : List Nat) : List Write := mainW ++ htW os
+
+/-- The operands' forms' offsets on the frame, in the operands' order: `col(o_a, 0)`, `col(o_b, 0)`, `col(o_c, 0)`,
+the first constant. -/
+def opsO : List Nat := [120, 40, 144, 216]
+
 /-- A one-term form's key buffer `malloc(8)` returned, null or a block (ghost 50), `handle_alloc_error` back at
 `he`. -/
 def mK (pc he : Nat) (words : List Write) : Cut2 := mk pc he (regsO ++ [(.rax, .var 50)]) words [(52, 120)]
@@ -184,30 +192,41 @@ def mL (pc he : Nat) (words : List Write) (x : Sym) : Cut2 :=
 def bL (pc ret : Nat) (words : List Write) (x : Sym) : Cut2 :=
   mk pc ret (regsO ++ [(.r13, .ptr 10 0), (.rax, .ptr 11 0)]) (words ++ keyW 10 [x]) [(52, 120), (50, 8), (51, 544)]
 
+/-- The operands' first `i` forms records; the next `malloc` returns to `ret`. -/
+def oF (pc ret i : Nat) : Cut2 := mk pc ret regsO (opsW (opsO.take i)) [(52, 120)]
+
 def p4 : Cut2 := mK 132 879 mainW
 def n4 : Cut2 := bK 134 138 mainW
 def p5 : Cut2 := mL 138 884 mainW (.var 33)
-def n5 : Cut2 := bL 140 153 mainW (.var 33)
-def p6 : Cut2 := mK 153 889 mainW
-def n6 : Cut2 := bK 155 159 mainW
-def p7 : Cut2 := mL 159 894 mainW (.var 34)
-def n7 : Cut2 := bL 161 174 mainW (.var 34)
-def p8 : Cut2 := mK 174 899 mainW
-def n8 : Cut2 := bK 176 181 mainW
-def p9 : Cut2 := mL 181 904 mainW (.var 35)
-def n9 : Cut2 := bL 183 196 mainW (.var 35)
+def n5 : Cut2 := bL 140 0 mainW (.var 33)
+/-- `col(o_a, 0)` a record at the frame's 120. -/
+def o1 : Cut2 := oF 151 153 1
+def p6 : Cut2 := mK 153 889 (opsW (opsO.take 1))
+def n6 : Cut2 := bK 155 159 (opsW (opsO.take 1))
+def p7 : Cut2 := mL 159 894 (opsW (opsO.take 1)) (.var 34)
+def n7 : Cut2 := bL 161 0 (opsW (opsO.take 1)) (.var 34)
+/-- `col(o_b, 0)` a record at the frame's 40. -/
+def o2 : Cut2 := oF 172 174 2
+def p8 : Cut2 := mK 174 899 (opsW (opsO.take 2))
+def n8 : Cut2 := bK 176 181 (opsW (opsO.take 2))
+def p9 : Cut2 := mL 181 904 (opsW (opsO.take 2)) (.var 35)
+def n9 : Cut2 := bL 183 0 (opsW (opsO.take 2)) (.var 35)
+/-- `col(o_c, 0)` a record at the frame's 144. -/
+def o3 : Cut2 := oF 194 196 3
 
 /-- A `constant(E::ZERO)`'s leaf `malloc(544)` returned (ghost `j`); `handle_alloc_error` back at `he`. -/
-def mC (pc he j : Nat) : Cut2 := mk pc he (regsO ++ [(.rax, .var j)]) mainW [(52, 120)]
+def mC (pc he j i : Nat) : Cut2 := mk pc he (regsO ++ [(.rax, .var j)]) (opsW (opsO.take i)) [(52, 120)]
 
 /-- The constant's leaf (region 10). -/
-def bC (pc ret j : Nat) : Cut2 := mk pc ret (regsO ++ [(.rax, .ptr 10 0)]) mainW [(52, 120), (j, 544)]
-  lcpiAligned
+def bC (pc ret j i : Nat) : Cut2 :=
+  mk pc ret (regsO ++ [(.rax, .ptr 10 0)]) (opsW (opsO.take i)) [(52, 120), (j, 544)] lcpiAligned
 
-def p10 : Cut2 := mC 196 909 53
-def n10 : Cut2 := bC 198 210 53
-def p11 : Cut2 := mC 210 914 54
-def n11 : Cut2 := bC 212 247 54
+def p10 : Cut2 := mC 196 909 53 3
+def n10 : Cut2 := bC 198 0 53 3
+/-- The first constant a record at the frame's 216. -/
+def o4 : Cut2 := oF 207 210 4
+def p11 : Cut2 := mC 210 914 54 4
+def n11 : Cut2 := bC 212 0 54 4
 
 /-- The operands' `Vec` at the frame's 560, a record; `bytecode` returns to 247. -/
 def d11 : Cut2 := mk 240 247 regsK mainW
@@ -258,8 +277,8 @@ def c8 : Cut2 := mk 315 0 regsK mainW
 
 /-- The main line's cut directives. -/
 def cutsM : List Nat :=
-  [44, 72, 86, 96, 98, 100, 105, 107, 118, 124, 127, 129, 132, 134, 138, 140, 153, 155, 159, 161, 174, 176, 181, 183,
-    196, 198, 210, 212, 240, 247, 250, 252, 262, 264, 275, 281, 284, 286, 296, 298, 309, 315]
+  [44, 72, 86, 96, 98, 100, 105, 107, 118, 124, 127, 129, 132, 134, 138, 140, 151, 153, 155, 159, 161, 172, 174, 176,
+    181, 183, 194, 196, 198, 207, 210, 212, 240, 247, 250, 252, 262, 264, 275, 281, 284, 286, 296, 298, 309, 315]
 
 end
 
