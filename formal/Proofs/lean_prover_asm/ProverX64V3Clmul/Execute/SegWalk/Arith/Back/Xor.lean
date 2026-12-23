@@ -3,7 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Pieces
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Steps
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Steps
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Arith
 import ProverAsm.Heavy
 
 /-!
@@ -23,7 +24,7 @@ open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (NoH known_of_wordAt sub8_add)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (hiOf Gh regions_rs base_rs wf_rs)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (hiOf Gh regions_rs base_rs wf_rs)
 open ProverAsm.Model.Execute (maxCells)
 
 @[expose] public section
@@ -50,7 +51,7 @@ theorem gB_fixed (c : OpCtx) (m : MachineData) (ac : Nat) : Fixed m 8 (gB c m ac
   ret := by simp [gB, fixedG]
   base := by simp [gB, fixedG]
 
-theorem gB_gh (hB : BackPre c isXor aa ab ac m) : Gh c (gB c m ac) where
+theorem gB_gh (hB : BackPre c isXor aa ab ac m) : Gh c.toHCtx (hiOf c) (gB c m ac) where
   base := by
     show fixedG m 8 17 = _
     simp [fixedG, hB.rsp]
@@ -60,8 +61,8 @@ theorem gB_gh (hB : BackPre c isXor aa ab ac m) : Gh c (gB c m ac) where
   hi := rfl
 
 /-- The frame's region at `back`'s entry. -/
-theorem entry_regions {g : Nat → BitVec 64} (hg : Gh c g) {d : MachineData} :
-    (entry.envAt k g d).regions = [(c.R - 8#64, Cells.frameBytes + 8)] := by
+theorem entry_regions {g : Nat → BitVec 64} (hg : Gh c.toHCtx (hiOf c) g) {d : MachineData} :
+    (entry.envAt k g d).regions = [(c.R - 8#64, CellsKit.frameBytes + 8)] := by
   rw [regions_rs (k := k) rfl, hg.base]
 
 /-- **`back`'s entry is at the cut `entry`**. -/
@@ -70,14 +71,14 @@ theorem entry_at (H : OpPre c) (hB : BackPre c isXor aa ab ac m) (hac : ac < max
       ⟨m, Host.addrOf (k + 4567)⟩ where
   pc := rfl
   fixed := gB_fixed c m ac
-  wf := wf_rs H rfl (gB_gh hB) fun i hi ↦ hB.kept _ (H.frame.mapped i hi)
+  wf := wf_rs H.toHFrame rfl (gB_gh hB) fun i hi ↦ hB.kept _ (H.frame.mapped i hi)
   m := by
     have hfx := gB_fixed c m ac
     have b0 : (entry.envAt k (gB c m ac) m).base 0 = c.R - 8#64 := by
       rw [base_rs (k := k) rfl]; exact (gB_gh hB).base
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
       (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-    · simp only [entry, Cells.mkCut, List.cons_append, List.nil_append, List.mem_cons,
+    · simp only [entry, CellsKit.mkCut, List.cons_append, List.nil_append, List.mem_cons,
         List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
       · show rspOf m = (entry.envAt k (gB c m ac) m).base 0 + BitVec.ofInt 64 8
@@ -87,7 +88,7 @@ theorem entry_at (H : OpPre c) (hB : BackPre c isXor aa ab ac m) (hac : ac < max
       · exact (hfx.regs .rdi).symm
       · exact (hfx.regs .r10).symm
       · exact (hfx.regs .r15).symm
-    · simp only [entry, Cells.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
+    · simp only [entry, CellsKit.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
       subst hw
       change m.dmem.get? ((entry.envAt k (gB c m ac) m).base 0 + BitVec.ofNat 64 (56 + i)) =
         some (Sym.byteOf (gB c m ac 34) i)
@@ -162,7 +163,7 @@ theorem back_xor (hp : Placed code k) : BackSpec k c true := by
     have hr7 : (reg m .rbp).toNat = ab := hB.rbp
     have aaW : WordAt st.data.dmem (c.R + 32#64) 8 aa := by
       have := hm.bytesAt_write (r := 0) (o := 40) (n := 8) (b := c.R - 8#64)
-        (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_X_aa
+        (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_X_aa
       rw [hb40] at this
       refine wordAt_of_bytes this ?_ (by omega)
       simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
@@ -170,7 +171,7 @@ theorem back_xor (hp : Placed code k) : BackSpec k c true := by
       omega
     have abW : WordAt st.data.dmem (c.R + 24#64) 8 ab := by
       have := hm.bytesAt_write (r := 0) (o := 32) (n := 8) (b := c.R - 8#64)
-        (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_X_ab
+        (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_X_ab
       rw [hb32] at this
       refine wordAt_of_bytes this ?_ (by omega)
       simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
@@ -178,7 +179,7 @@ theorem back_xor (hp : Placed code k) : BackSpec k c true := by
       omega
     have acW : WordAt st.data.dmem (c.R + 96#64) 8 ac := by
       have := hm.bytesAt_write (r := 0) (o := 104) (n := 8) (b := c.R - 8#64)
-        (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_X_ac
+        (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_X_ac
       rw [hb104] at this
       refine wordAt_of_bytes this ?_ (by omega)
       show (Sym.bytesOf (gB c m ac 34) 0 4).toNat = ac

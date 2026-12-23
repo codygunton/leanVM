@@ -151,7 +151,7 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
     have frameByte : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ DirtyN c.R p →
         st3.data.dmem.get? p = m.dmem.get? p := fun p hpF hnd ↦ by
       have hpe : c.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p := base_off _ _
-      have hi : (p - (c.R - 8#64)).toNat < Cells.frameBytes + 8 := hpF
+      have hi : (p - (c.R - 8#64)).toNat < CellsKit.frameBytes + 8 := hpF
       refine hO.same p fun h ↦ ?_
       rcases h with h | h | h
       · exact hnd h
