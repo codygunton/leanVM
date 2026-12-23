@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Linear
+public import Elf.X64.Frame
 
 /-!
 # Kernel-checked placement of a function of thousands of directives
@@ -8,7 +9,8 @@ public import Elf.X64.Linear
 `bigProg`, 200 labels each before 40 instructions of 2 bytes (8200 directives), is placed at
 `0x10000` and a table at `0x20000`. The kernel decides `structuralOk` through
 `structuralOk_of_linear`, and `X64ElfLayout.structuralOk_addrOf` with `Placed.label` gives the
-address of the label `L150`.
+address of the label `L150`. `big_noZmmsDf` checks every directive of the host's program with
+`noZmmsDf` through `mkX64Host_prog_all`, evaluating only the code function.
 -/
 
 namespace NativeRustcX64.LinearTest
@@ -64,5 +66,10 @@ theorem big_label :
   have hoff : bigLay.codeAddrs.getD 0 0 + codeOffset bigSpec.codeFns[0].2 (bigLay.instrSizes.getD 0 []) 6150 =
       0x12EE0 := by decide +kernel
   exact (Placed.label hP hl).trans ((hA 6150 hj).trans (congrArg Int64.ofNat hoff))
+
+/-- No directive of the host's program writes `zmms` or `df`. -/
+theorem big_noZmmsDf : (mkX64Host bigSpec bigLay bigLay_structuralOk).prog.all noZmmsDf = true :=
+  mkX64Host_prog_all bigSpec bigLay bigLay_structuralOk noZmmsDf (by decide +kernel) (fun _ => rfl)
+    (fun _ => rfl) (fun _ _ => rfl)
 
 end NativeRustcX64.LinearTest
