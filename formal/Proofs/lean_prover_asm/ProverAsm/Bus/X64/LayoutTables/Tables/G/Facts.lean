@@ -94,9 +94,6 @@ def GShape.blocks (r : GRecs) (s : GShape) : List (BitVec 64 × Nat) :=
     (if r.named then s.cols.block 24 ++ s.names.flatMap (·.block 1) else []) ++
     (if r.fl.isSome then s.fl.blocks else []) ++ s.forms.flatMap formBlocks
 
-/-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
-abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
-
 /-- The `Vec<Form>`s `r` has on the frame at `fr`, those at an offset of `hz` holding forms of height `0`. -/
 def VecsAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=
   s.vecs.length = r.vs.length ∧
