@@ -32,6 +32,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment
 
 set_option Elab.async false
 
+sym_walk wStart := run code jt [4242] start.i start.S
 sym_walk wEntry := run code jt [250, 9593, 9580, 4258, 4277, 4302] entry.i entry.S
 sym_walk wChk2 := run code jt [250, 9593, 9580, 4277, 4302] chk2.i chk2.S
 sym_walk wCov1 := run code jt [250, 9593, 9580] cov1.i cov1.S
@@ -68,6 +69,16 @@ def σProd : List (Nat × Sym) := [(27, ProverX64V3Clmul.Field.Inv.mulT (.load 4
 end
 
 public section
+
+/-! ## `Alloc`'s entry -/
+
+/-- The leaf at the path: `ptr` (the hint's `u32` at `4`) at `48(%rsp)`, the size (its `u32` at
+`8`) in R12, R15 and RBP as they were; only `48` to `52` written. -/
+theorem ok_start : writesWithin wStart.S0 [(0, 56, 60)] = true ∧
+    (∀ i < 4, findWrite 0 (56 + i) wStart.S0.mem = some (.load 1 4 4, i)) ∧
+    wStart.S0.reg .r12 = some (.load 1 8 4) ∧
+    wStart.S0.reg .r15 = some (.reg .r15) ∧ wStart.S0.reg .rbp = some (.reg .rbp) ∧
+    wStart.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-! ## The entry and the region's check -/
 

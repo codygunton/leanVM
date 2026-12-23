@@ -149,6 +149,15 @@ def covRs : List (Nat × Nat) := rs ++ [(24, 8), (25, 8)]
 /-- The new regions' ghosts at an edge to a product. -/
 def σCov : List (Nat × Sym) := covAl.mapIdx fun j q ↦ (24 + j, q.1)
 
+/-- `.LBB520_76`, `Alloc`'s entry (507): RDI the hint (region 1, its 12 bytes read); the offset
+`ptr` to `48(%rsp)`, the size to R12D, then the path. -/
+def start : Cut2 where
+  i := 507
+  rs := [(17, frameBytes), (21, 12)]
+  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+  words := []
+  ro := [1]
+
 /-- `.LBB520_579`, the path's entry: the size in R12; `ExecError::new` of the cell returns at
 `4254`. -/
 def entry : Cut2 := mkCut 4242 rs [(.rsp, .ptr 0 8), (.r12, .var 36), bp] words (ret := 4254)
@@ -195,7 +204,7 @@ def exitErr2 : Cut2 := mkCut 9580 rs [(.rsp, .ptr 0 8)] (frameWords ++ nfW :: er
 
 /-- The jumps the path's walks meet (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
-  [(246, 4441), (4246, 4258), (4257, 9593), (4263, 9644), (4274, 4319), (4294, 4301), (4305, 4325),
+  [(246, 4441), (511, 4242), (4246, 4258), (4257, 9593), (4263, 9644), (4274, 4319), (4294, 4301), (4305, 4325),
     (4318, 4328), (4323, 4295), (4324, 4301), (4340, 4345), (4342, 4345), (4344, 4355),
     (4354, 4366), (4360, 9665), (4365, 4370), (4373, 4384), (4375, 4380), (4377, 4380),
     (4379, 4399), (4383, 247), (4390, 244), (4394, 232), (4398, 232), (4403, 247), (4447, 247),
