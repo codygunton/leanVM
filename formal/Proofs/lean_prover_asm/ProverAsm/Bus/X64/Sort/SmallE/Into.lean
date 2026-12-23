@@ -42,6 +42,13 @@ theorem ofNat_pred {j : Nat} (hj : 1 ≤ j) :
   simp only [el, BitVec.zero_add] at this
   exact this
 
+/-- Two elements back. -/
+theorem el_pred2 (b : BitVec 64) {p : Nat} (hp : 2 ≤ p) :
+    el b p + BitVec.ofNat 64 (2 ^ 64 - 64) = el b (p - 2) := by
+  obtain ⟨j, rfl⟩ : ∃ j, p = j + 2 := ⟨p - 2, by omega⟩
+  rw [Nat.add_sub_cancel, ← el_add b j 2, BitVec.add_assoc,
+    show BitVec.ofNat 64 (32 * 2) + BitVec.ofNat 64 (2 ^ 64 - 64) = 0#64 by decide, BitVec.add_zero]
+
 theorem ofNat_32add (i : Nat) :
     BitVec.ofNat 64 32 + BitVec.ofNat 64 (32 * i) = BitVec.ofNat 64 (32 * (i + 1)) := by
   rw [← BitVec.ofNat_add]; congr 1; ring
