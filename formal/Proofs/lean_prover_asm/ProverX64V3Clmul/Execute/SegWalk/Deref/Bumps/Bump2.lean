@@ -43,7 +43,7 @@ theorem entry2_match (P : r.Pre) (a3W48 : WordAt r.m.dmem (r.c.R + 48#64) 8 a3)
   have hg := gE_gh P.toLoc (fun _ ↦ BitVec.ofNat 64 a3)
   have hfx : Fixed r.m 8 (gEnt2 r a3) := gE_fixed _
   obtain ⟨b0, b1, b2⟩ := base_gh (k := k) (B := entry2) (more := []) rfl hg (d := r.m)
-  obtain ⟨hgw, -⟩ := got_facts P.toLoc.toLoc
+  obtain ⟨hgw, -⟩ := got_facts P.toLoc
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
   · simp only [entry2, RowKit.entryOf, RowKit.mkCut, List.cons_append, List.nil_append,
