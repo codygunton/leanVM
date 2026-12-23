@@ -17,21 +17,14 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 /-- A register of a leaf. -/
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 
-/-- `n / 8` of `n`. -/
-def q8Of (n : Sym) : Sym := .bin .shr .W64 n (.lit 3)
 
-/-- `v[4 (n / 8)]`'s address. -/
-def vBOf (v n : Sym) : Sym := .bin .add .W64 v (.bin .shl .W64 (x3 (q8Of n)) (.lit 5))
 
-/-- `v[7 (n / 8)]`'s address. -/
-def vCOf (v n : Sym) : Sym := .bin .add .W64 v (.bin .mul .W64 (q8Of n) (.lit 168))
 
-/-- Into the loop's head: `v`, `n`, the limit, the ancestor pivot, the candidates. -/
-def σLp (v n lim anc : Sym) : List (Nat × Sym) :=
-  [(20, v), (21, n), (22, lim), (23, anc), (25, vBOf v n), (26, vCOf v n)]
+/-- Into the loop's head. -/
+abbrev σLp (v n lim anc : Sym) : List (Nat × Sym) := QsL.σLp sP v n lim anc
 
 /-- From the entry. -/
-def σE : List (Nat × Sym) := σLp (.var 5) (.var 4) (.un .trunc .W32 (.var 2)) (.var 3)
+abbrev σE : List (Nat × Sym) := QsL.σE sP
 
 /-- The limit less one. -/
 def limDec : Sym := .bin .sub .W32 (.var 22) (.lit 1)
@@ -80,19 +73,8 @@ def σRqLp : List (Nat × Sym) := σLp (.var 42) (.var 43) (.var 22) (.var 41)
 /-- From `fe` to the loop's head: no ancestor pivot. -/
 def σFeLp (S : SState) : List (Nat × Sym) := σLp (rg S .r14) (rg S .rbx) (.var 22) (.lit 0)
 
-/-- The pivot's offset as the loop's head computes it below `64` elements: `v[0]`, `v[7 (n / 8)]` or `v[4 (n / 8)]`
-less `v`, by two `cmov`s. -/
-def pick3 (s : Sym) : Bool :=
-  match s with
-  | .bin .sub .W64 (.ite _ a (.ite _ b c)) d =>
-    decide (a = .var 20) && decide (b = vCOf (.var 20) (.var 21)) && decide (c = vBOf (.var 20) (.var 21)) &&
-      decide (d = .var 20)
-  | _ => false
-
 /-! ## The bytes the leaves write -/
 
-/-- The frame. -/
-def limF : List (Nat × Nat × Nat) := frD
 
 /-- The frame and the first `a` bytes of region 1. -/
 def lim1 (a : Nat) : List (Nat × Nat × Nat) := frD ++ [(1, 0, a)]
