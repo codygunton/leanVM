@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.State
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
+public import ProverX64V3Clmul.Execute.SegWalk.OpTrans
 public import ProverAsm.Model.Execute.Machine
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
@@ -87,16 +89,36 @@ structure LanesPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   rows : ∀ b ∈ (la, 24) :: hk.block lanesBytes, ∀ r ∈ rowBlocks c.rs, Apart b.1 b.2 r.1 r.2
   table : OffTable c.tb ((la, 24) :: hk.block lanesBytes)
 
+/-- **The handler's read-only data at the entry** (`WalkMem.KeccakConsts`: `cell_parts`' table,
+the round constants, the absent cell's zero word), each object (`keccakRoLabels`) not wrapping,
+apart from the callees' stack, and none of its bytes the runtime's, the handler's (`c.W`), the
+segment's (`SegW`) or `TABLE`'s, so that every step keeps them (as `PieceCore.errConsts`). -/
+def Consts [Kraken.Labels] (c : OpCtx) : Prop :=
+  WalkMem.KeccakConsts c.m0.dmem ∧ ∀ o ∈ WalkMem.keccakRoLabels, NoWrap (addrOf o.1) o.2 ∧
+    Apart (addrOf o.1) o.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
+    ∀ i < o.2, ¬ c.σ.own (addrOf o.1 + BitVec.ofNat 64 i) ∧
+      ¬ c.W (addrOf o.1 + BitVec.ofNat 64 i) ∧
+      ¬ SegW c.sa c.h c.s.seg c.pg c.n (addrOf o.1 + BitVec.ofNat 64 i) ∧
+      ¬ TableMem c.tb (addrOf o.1 + BitVec.ofNat 64 i)
+
 /-- **`KECCAK`'s precondition** at its entry `c.m0`: an op handler's (`OpPre`, with RAX plus RCX
 the op's address, `OpRegs.q`); the op's fields (`KeccakAt`); R15 `free`'s address; the frame's
-words (`Frame`); `keccak_steps` (`LanesPre`). -/
+words (`Frame`); `keccak_steps` (`LanesPre`); the read-only data (`Consts`); what
+`ExecError::new` reads off the blocks the run writes (`readsOff`). -/
 structure Pre [Kraken.Labels] (c : OpCtx) (mo : Vector Nat 4) (tail b8 cap out : Nat)
     (x : Vector Nat 2) (flags : KeccakFlags) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) : Prop extends OpPre c where
   op : KeccakAt c mo tail b8 cap out x flags
+  /-- The op's 48 bytes, which the entry loads through RAX plus RCX: mapped, not wrapping, apart
+  from the frame. -/
+  opMem : Mapped c.m0.dmem c.q 48 ∧ NoWrap c.q 48 ∧ Apart c.q 48 (frameReg c.R).1 (frameReg c.R).2
   r15 : reg c.m0 .r15 = (Kraken.label! "free").toBitVec
   frameW : Frame c la
   lanes : LanesPre c la hk ks
+  consts : Consts c
+  /-- What `ExecError::new` reads lies off `keccak_steps`' 24 bytes, the rows' blocks and
+  `keccak_steps`' block, which the run before an error exit may write. -/
+  readsOff : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)
 
 /-- The frame's ranges `(offset, bytes)` the handler writes, itself or through its callees'
 results: its scratch (`24` to `472`; the rounds' state at `184` to `464`, its spills at `472`,
