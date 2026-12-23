@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import Elf.X64.Sym.Walk
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Walk
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 
