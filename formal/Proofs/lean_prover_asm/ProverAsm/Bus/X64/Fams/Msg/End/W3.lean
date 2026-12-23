@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Fams.Msg.End.Defs
 public import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
 public import ProverAsm.Bus.X64.Rms.Ctl
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.End.Defs
@@ -25,20 +24,20 @@ sym_walk we3 := run code jumpTargets [k459.i, r427.i, f1243.i] c1194.i c1194.S
 
 public section
 
-theorem edgeE3k : edgeOk2 (σE we3.S0 k459 17 34) c1194 k459 17 we3.S0 limM = true := by heavy_decide
+theorem edgeE3k : edgeOk2 (σE we3.S0 k459 17 34) c1194 k459 17 we3.S0 limM = true := by decide +kernel
 
 theorem factsE3k : factsOk EX (σE we3.S0 k459 17 34) Fc1194 Fk142e (fun _ _ _ => []) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem edgeE3f : edgeOk2 (σE we3.S1 f1243 17 34) c1194 f1243 17 we3.S1 limM = true := by heavy_decide
+theorem edgeE3f : edgeOk2 (σE we3.S1 f1243 17 34) c1194 f1243 17 we3.S1 limM = true := by decide +kernel
 
 theorem factsE3f : factsOk EX (σE we3.S1 f1243 17 34) Fc1194 Ftot (fun _ _ _ => []) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem edgeE3r : edgeOk2 (σE we3.S1 r427 17 34) c1194 r427 17 we3.S1 limM = true := by heavy_decide
+theorem edgeE3r : edgeOk2 (σE we3.S1 r427 17 34) c1194 r427 17 we3.S1 limM = true := by decide +kernel
 
 theorem factsE3r : factsOk EX (σE we3.S1 r427 17 34) Fc1194 Ftot (fun _ _ _ => []) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

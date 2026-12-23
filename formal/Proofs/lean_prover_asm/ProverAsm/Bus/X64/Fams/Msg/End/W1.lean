@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Fams.Msg.End.Defs
 public import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
 public import ProverAsm.Bus.X64.Rms.Ctl
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.End.Defs
@@ -26,17 +25,17 @@ sym_walk we1 := run code jumpTargets [c1153.i] x1121.i x1121.S
 
 public section
 
-theorem edgeE0p : edgeOk2 (σE we0.S0 p1358 17 150) e1034 p1358 17 we0.S0 limM = true := by heavy_decide
+theorem edgeE0p : edgeOk2 (σE we0.S0 p1358 17 150) e1034 p1358 17 we0.S0 limM = true := by decide +kernel
 
-theorem edgeE0 : edgeOk2 (σE we0.S1 x1121 17 150) e1034 x1121 17 we0.S1 limM = true := by heavy_decide
+theorem edgeE0 : edgeOk2 (σE we0.S1 x1121 17 150) e1034 x1121 17 we0.S1 limM = true := by decide +kernel
 
 /-- Each of `Rms.redAt`'s lanes a reduction of its accumulator's words. -/
-theorem redE0 : redOk (σE we0.S1 x1121 17 150) Fh0 = true := by heavy_decide
+theorem redE0 : redOk (σE we0.S1 x1121 17 150) Fh0 = true := by decide +kernel
 
-theorem edgeE1 : edgeOk2 (σE we1.S0 c1153 18 300) x1121 c1153 18 we1.S0 limM = true := by heavy_decide
+theorem edgeE1 : edgeOk2 (σE we1.S0 c1153 18 300) x1121 c1153 18 we1.S0 limM = true := by decide +kernel
 
 theorem factsE1 : factsOk EX (σE we1.S0 c1153 18 300) Fx802 Fc1153 (fun _ _ _ => []) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

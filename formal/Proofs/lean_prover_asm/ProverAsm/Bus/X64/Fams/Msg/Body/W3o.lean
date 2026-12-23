@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
@@ -20,9 +19,9 @@ sym_walk w3o := run code jumpTargets [c625o.i] c603o.i c603o.S
 
 public section
 
-theorem edge3o : edgeOk2 (σAt w3o.S0 c625o 247) c603o c625o 19 w3o.S0 limM = true := by heavy_decide
+theorem edge3o : edgeOk2 (σAt w3o.S0 c625o 247) c603o c625o 19 w3o.S0 limM = true := by decide +kernel
 
-theorem facts3o : factsOk MX (σAt w3o.S0 c625o 247) Fc603o Fc625o (fun _ _ _ => []) = true := by heavy_decide
+theorem facts3o : factsOk MX (σAt w3o.S0 c625o 247) Fc603o Fc625o (fun _ _ _ => []) = true := by decide +kernel
 
 end
 

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Fams.Body.Defs
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Body.Defs
@@ -20,13 +19,13 @@ sym_walk wB2 := run code jumpTargets cuts c248.i c248.S
 
 public section
 
-theorem eB2 : edgeOk2 (σAt wB2.S0 c271 200) c248 c271 17 wB2.S0 [(7, 0, 712)] = true := by heavy_decide
+theorem eB2 : edgeOk2 (σAt wB2.S0 c271 200) c248 c271 17 wB2.S0 [(7, 0, 712)] = true := by decide +kernel
 
-theorem fB2 : factsOk FX (σAt wB2.S0 c271 200) F248 F271 (fun _ _ _ => []) = true := by heavy_decide
+theorem fB2 : factsOk FX (σAt wB2.S0 c271 200) F248 F271 (fun _ _ _ => []) = true := by decide +kernel
 
 /-- The edge sets no ghost below `100` and its writes are `c271`'s dirty ranges. -/
 theorem kB2 : ((List.range 100).all fun j => (σAt wB2.S0 c271 200).lookup j == none) &&
-    (c248.dirty ++ [(7, 0, 712)]).all (covered (σAt wB2.S0 c271 200) [] c248 c271) = true := by heavy_decide
+    (c248.dirty ++ [(7, 0, 712)]).all (covered (σAt wB2.S0 c271 200) [] c248 c271) = true := by decide +kernel
 
 end
 

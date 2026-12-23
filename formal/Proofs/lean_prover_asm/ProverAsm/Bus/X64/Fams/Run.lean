@@ -53,17 +53,17 @@ def σOo : List (Nat × Sym) :=
 /-- An identity element's writes: the local area's first 712 bytes, the element. -/
 def limO : List (Nat × Nat × Nat) := [(7, 0, 712), (17, 0, 24)]
 
-theorem eSf : edgeOk2 σSf sg fo 17 wSg.S4 limF = true := by heavy_decide
-theorem eSo : edgeOk2 σSo sg on 17 wSg.S6 limF = true := by heavy_decide
-theorem eOo : edgeOk2 σOo on on 17 wOn.S0 limO = true := by heavy_decide
-theorem eOn : edgeOk2 σN on nx 17 wOn.S0 limO = true := by heavy_decide
+theorem eSf : edgeOk2 σSf sg fo 17 wSg.S4 limF = true := by decide +kernel
+theorem eSo : edgeOk2 σSo sg on 17 wSg.S6 limF = true := by decide +kernel
+theorem eOo : edgeOk2 σOo on on 17 wOn.S0 limO = true := by decide +kernel
+theorem eOn : edgeOk2 σN on nx 17 wOn.S0 limO = true := by decide +kernel
 
 /-- An identity element's words: `ONE`'s first two limbs from its label (region 6), then zero. -/
 def oneW : List Sym := [.load 6 0 8, .load 6 8 8, .lit 0]
 
 /-- The element stored at region 17, on the way to the next element and to `nx`. -/
 theorem sOn : ((List.range 3).all fun j => (List.range 8).all fun t =>
-    findWrite 17 (8 * j + t) wOn.S0.mem == some (oneW.getD j (.lit 0), t)) = true := by heavy_decide
+    findWrite 17 (8 * j + t) wOn.S0.mem == some (oneW.getD j (.lit 0), t)) = true := by decide +kernel
 
 /-- `fo`'s regions' kinds: the base regions, the row's output in the stage, its halves read. -/
 def ksFo : List Kd := ksL 712 ++ [.stk 48 3120, .rd, .rd]
