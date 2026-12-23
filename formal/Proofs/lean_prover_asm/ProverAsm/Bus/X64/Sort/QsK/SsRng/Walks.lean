@@ -332,6 +332,43 @@ theorem cSpill : cpB wRp.S0 1 16 8 (fun _ => .var 21) ∧ cpB wRa.S0 3 16 8 (fun
 
 theorem wRpw : writesWithin wRp.S0 [frW, (1, 0, 24)] ∧ writesWithin wRp.S1 [frW] := by decide +kernel
 
+/-! ## The merge: the ghosts its edges set, the elements its leaves store -/
+
+/-- The code's compare of the ranges at regions `a` and `b`: `a`'s start below `b`'s. -/
+abbrev ltL (a b : Nat) : SBool := .cmp .ult .W64 (.load a 0 8) (.load b 0 8)
+
+/-- A compare as `1` or `0`. -/
+abbrev bit (c : SBool) : Sym := .ite c (.lit 1) (.lit 0)
+
+/-- A front's step: `16` when `c`, its byte set into `x`'s low byte (`setb`), then zero-extended and shifted. -/
+abbrev advF (x : Sym) (c : SBool) : Sym :=
+  .bin .shl .W32 (.bin .merge .W8 (.lit 0) (.un .trunc .W8 (.bin .merge .W8 x (bit c)))) (.lit 4)
+
+/-- Into the merge's end: the fronts (35 right, 36 left) and the backs (38 right, 39 left) stepped by the compares,
+the output's front one on, the spill kept. -/
+abbrev gOdM : List (Nat × Sym) := idG [20, 21] ++ [(35, .bin .add .W64 (advF (.load 2 0 8) (ltL 2 1)) (.var 35)),
+  (36, .bin .add .W64 (advF (.reg .rbp) (ltL 2 1).not) (.var 36)), (37, addC 16 (.var 37)),
+  (38, .bin .add .W64 (.bin .shl .W64 (.bin .add .W64 (.lit (2 ^ 64 - 1)) (bit (ltL 4 3))) (.lit 4)) (.var 38)),
+  (39, .bin .add .W64 (.bin .shl .W64 (.bin .sub .W64 (.lit 0) (bit (ltL 4 3))) (.lit 4)) (.var 39)),
+  (42, .ptr 0 (-800))]
+
+/-- Into the merge's loop: also the output's back one back, a step less. -/
+abbrev gMgM : List (Nat × Sym) := gOdM ++ [(40, addC m16 (.var 40)), (41, .bin .sub .W64 (.var 41) (.lit 1))]
+
+theorem gMg : gsOk (σOf mg wMg.S0) gMgM ∧ gsOk (σOf mg wMg.S1) gMgM ∧ gsOk (σOf mg wMg.S2) gMgM ∧
+    gsOk (σOf mg wMg.S3) gMgM ∧ gsOk (σOf od wMg.S0) gOdM ∧ gsOk (σOf od wMg.S1) gOdM ∧
+    gsOk (σOf od wMg.S2) gOdM ∧ gsOk (σOf od wMg.S3) gOdM := by decide +kernel
+
+/-- The fronts' pick (the right one's below the left, `S0`, `S1`) to the output's front (region 5), the backs' (the
+right one's below the left, `S0`, `S2`) to its back (region 6). -/
+theorem cMg : cpB wMg.S0 5 0 16 (ldw 2 0) ∧ cpB wMg.S0 6 0 16 (ldw 3 0) ∧ cpB wMg.S1 5 0 16 (ldw 2 0) ∧
+    cpB wMg.S1 6 0 16 (ldw 4 0) ∧ cpB wMg.S2 5 0 16 (ldw 1 0) ∧ cpB wMg.S2 6 0 16 (ldw 3 0) ∧
+    cpB wMg.S3 5 0 16 (ldw 1 0) ∧ cpB wMg.S3 6 0 16 (ldw 4 0) := by decide +kernel
+
+theorem wMgW : writesWithin wMg.S0 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S1 [frW, (5, 0, 16), (6, 0, 16)] ∧
+    writesWithin wMg.S2 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S3 [frW, (5, 0, 16), (6, 0, 16)] := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsK.SsRng
