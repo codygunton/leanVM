@@ -11,7 +11,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 # `RL`'s scalar message, tree 2: the serial windows, the slots, the reduction and the frees
 
 Per cut at directive `i`, the walk `w<i>_2` from `cutAt 2 i` and the check of its leaves
-(`walkOk`), decided on the compiled walk (`sym_walk_shared`).
+(`walkOk`), decided on the compiled walk (`sym_walk_shared`); the frees' walks `p<i>_2` between `Plain`
+cuts (`plainOk`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.B
@@ -78,6 +79,18 @@ theorem e7050_2 : walkOk 2 (cutAt 2 7050) (tgts 2) (run code jumpTargets (stops 
   heavy_decide
 
 theorem e7062_2 : walkOk 2 (cutAt 2 7062) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 7062).i (cutAt 2 7062).S) = true := by
+  heavy_decide
+
+theorem p7025_2 : plainOk 2 (cutAt 2 7025) (tgts 2) [7035] (run code jumpTargets (stops 2) (cutAt 2 7025).i (cutAt 2 7025).S) = true := by
+  heavy_decide
+
+theorem p7035_2 : plainOk 2 (cutAt 2 7035) (tgts 2) [7050] (run code jumpTargets (stops 2) (cutAt 2 7035).i (cutAt 2 7035).S) = true := by
+  heavy_decide
+
+theorem p7050_2 : plainOk 2 (cutAt 2 7050) (tgts 2) [7062] (run code jumpTargets (stops 2) (cutAt 2 7050).i (cutAt 2 7050).S) = true := by
+  heavy_decide
+
+theorem p7062_2 : plainOk 2 (cutAt 2 7062) (tgts 2) [(next 2).i] (run code jumpTargets (stops 2) (cutAt 2 7062).i (cutAt 2 7062).S) = true := by
   heavy_decide
 
 end

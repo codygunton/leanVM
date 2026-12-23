@@ -316,8 +316,54 @@ theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       hx.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by rw [List.mem_singleton.mp hb]; exact hmem⟩)
     fun σ σ' st2 _ hx hlv hkc => hrest st2.data ?_
   rcases hlv with hlv | hlv
-  · exact (hx.keep hkc fun b hb => by rw [hlv]; exact hb).subperm (List.erase_sublist ..).subperm
+  · exact (hx.keep hkc fun b hb => by rw [hlv]; exact hb).sub (List.erase_sublist ..)
   · exact hx.free hmem hkc hlv
+
+/-- At tree `t`'s cut `B` with `PR` and part b's facts (`XB`). -/
+abbrev BAt (t k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+    (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (B : Cut2) (st : MachineState) : Prop :=
+  ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (XB t T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d) g st
+
+/-- **A walk of tree `t` between `Plain` cuts writing only the stack** (`plainOk`): from `A` with
+`PR` and part b's facts, at a cut of `tgts t` with index in `outs` with theirs (`b_stack` and
+`xb_edge` at a cut, `b_free` at a `free`), or at a stop. -/
+theorem b_plainWalk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A : Cut2}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
+    (hw : walkOk t A (tgts t) (some lv) = true) {outs : List Nat}
+    (hpl : plainOk t A (tgts t) outs (some lv) = true) :
+    Eventually (step1 Host.exe) (fun s => (∃ n ∈ outs, ∃ B, (tgts t).find? (·.i == n) = some B ∧
+      BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 B s) ∨ AtStop s) st := by
+  obtain ⟨hAp, hAb, hpl⟩ := plainOk_parts hpl
+  refine b_walk hp hpre hS hAp.std hA hrun hw (fun _ h => .inr h)
+    (fun l hl n B hs hB st' hm hc hpc => ?_) (fun l hl lb n B hs hB st1 hm hc hpc => ?_)
+  · have h := hpl l hl
+    simp only [plainLeaf, hs, hB, Bool.and_eq_true] at h
+    obtain ⟨hst, ⟨⟨hn, hBp⟩, h26⟩, hprg⟩ := h
+    have hBp := isPlain_plain hBp
+    refine .done _ (.inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, b_stack hpre hS hAp.std hBp.std hA hw hl
+      hs hB hm hpc (fun q hq => List.all_eq_true.mp hst q hq) (fun j hj => prgFree_lookup hprg hj)
+      (fun q hq hh => ?_) (fresh2_none (by rw [hBp.length]; exact of_decide_eq_true h26)) (hBp.alias _ _)
+      (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil)
+      fun σr _ hx hpf => xb_edge hw hl hs hB hc (CellsKept.of_pool hpf) hx⟩)
+    rw [hAp.dirty] at hq
+    simp only [List.tail_cons, List.mem_singleton] at hq
+    subst hq
+    exact absurd hh (by decide)
+  · have h := hpl l hl
+    simp only [plainLeaf, hs, hB, Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨hst, ⟨⟨⟨⟨⟨⟨⟨hn, hBp⟩, hlb⟩, hn0⟩, hcl⟩, h26⟩, hrsp⟩, hprg⟩, hex⟩ := h
+    exact (b_free hpre hS hSr hfree hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hn0
+      (List.isEmpty_iff.mp hcl) hm hc hpc (of_decide_eq_true h26) hrsp (fun j hj => prgFree_lookup hprg hj)
+      (fun j hj => by rw [Bool.eq_false_iff, Ne, List.contains_iff_mem]; exact prgFree_not hex hj)
+      (fun q hq => List.all_eq_true.mp hst q hq)).mono
+      fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
 
 omit [Host] in
 /-- **Part b's facts at a cut holding the trees' and the `SplitEq`'s `Vec`s** (`LS`: the turn's

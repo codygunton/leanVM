@@ -32,7 +32,7 @@ open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 theorem Owns.subperm {bk : BitVec 64 × Nat → Prop} {T : Nat} {sc : Scratches} {bs bs' : List (BitVec 64 × Nat)}
     {σ : RtState} {d : DataMem} (h : Owns bk T sc bs σ d) (hs : bs'.Subperm bs) : Owns bk T sc bs' σ d := by
   obtain ⟨l, hp, hl⟩ := hs
-  exact h.mono (fun b hb => hl.subset (hp.mem_iff.mpr hb)) (hp.nodup_iff.mp (List.Nodup.sublist hl h.nodup))
+  exact (h.sub hl).perm hp
 
 end
 

@@ -14,7 +14,7 @@ public import ProverAsm.Bus.X64.Products.RL.B.Walks.Disp2
 # `RL`'s scalar message: every walk, for the three trees
 
 Per cut at directive `i` of `turn k`, `e<i>`: the walk from `cutAt k i` passes `walkOk` for `k = 0, 1, 2`
-(the trees' modules `Walks/<part><k>`).
+(the trees' modules `Walks/<part><k>`); `p<i>`: the frees' walks pass `plainOk`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.B
@@ -424,6 +424,30 @@ theorem e6901 : ∀ k < 3, walkOk k (cutAt k 6901) (tgts k) (run code jumpTarget
   | 0, _ => e6901_0
   | 1, _ => e6901_1
   | 2, _ => e6901_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p7025 : ∀ k < 3, plainOk k (cutAt k 7025) (tgts k) [7035] (run code jumpTargets (stops k) (cutAt k 7025).i (cutAt k 7025).S) = true
+  | 0, _ => p7025_0
+  | 1, _ => p7025_1
+  | 2, _ => p7025_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p7035 : ∀ k < 3, plainOk k (cutAt k 7035) (tgts k) [7050] (run code jumpTargets (stops k) (cutAt k 7035).i (cutAt k 7035).S) = true
+  | 0, _ => p7035_0
+  | 1, _ => p7035_1
+  | 2, _ => p7035_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p7050 : ∀ k < 3, plainOk k (cutAt k 7050) (tgts k) [7062] (run code jumpTargets (stops k) (cutAt k 7050).i (cutAt k 7050).S) = true
+  | 0, _ => p7050_0
+  | 1, _ => p7050_1
+  | 2, _ => p7050_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p7062 : ∀ k < 3, plainOk k (cutAt k 7062) (tgts k) [(next k).i] (run code jumpTargets (stops k) (cutAt k 7062).i (cutAt k 7062).S) = true
+  | 0, _ => p7062_0
+  | 1, _ => p7062_1
+  | 2, _ => p7062_2
   | _ + 3, h => absurd h (by omega)
 
 end
