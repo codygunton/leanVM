@@ -281,6 +281,7 @@ theorem put_runW (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
       ⟨X.d.m0, Host.addrOf (k + P.start)⟩ :=
   (start_ens hp H S hw hok hcov hvals (start_at H.toHFrame S hr)).bind fun _ hE ↦
     PutKit.run_ensL hp hO hG hSp H (S.lowG (by have := H.tlt; omega)) hC W S.v1 S.v2 hE
+      ⟨rfl, rfl, rfl⟩
 
 end
 

@@ -131,14 +131,16 @@ def nAtoms (a b c d : Bool) : List (SBool × Bool) :=
 /-- The slot's cell `written`. -/
 def stAtom : SBool := SBool.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)
 
-/-- The cell's lanes: the first the word's (ghost 30), the others zero. -/
+/-- The cell's lanes the word's: the first's (ghost 30), the others as the copy has them (`w1`,
+`w2`: the ghosts `31`, `32`, or a literal `0` for a word with zero lanes). -/
 def l0Atom : SBool := SBool.cmp .eq .W64 (.load 2 0 8) (.var 30)
-def l1Atom : SBool := SBool.cmp .eq .W64 (.load 2 8 8) (.lit 0)
-def l2Atom : SBool := SBool.cmp .eq .W64 (.load 2 16 8) (.lit 0)
+def l1Atom (w1 : Sym) : SBool := SBool.cmp .eq .W64 (.load 2 8 8) w1
+def l2Atom (w2 : Sym) : SBool := SBool.cmp .eq .W64 (.load 2 16 8) w2
 
-/-- The store's atoms: `written` (`w`), each lane the word's (`b0`, `b1`, `b2`). -/
-def cAtoms (w b0 b1 b2 : Bool) : List (SBool × Bool) :=
-  [(stAtom, w), (l0Atom, b0), (l1Atom, b1), (l2Atom, b2)]
+/-- The store's atoms, the word's lanes `w1`, `w2`: `written` (`w`), each lane the word's (`b0`,
+`b1`, `b2`). -/
+def cAtoms (w1 w2 : Sym) (w b0 b1 b2 : Bool) : List (SBool × Bool) :=
+  [(stAtom, w), (l0Atom, b0), (l1Atom w1, b1), (l2Atom w2, b2)]
 
 /-- The not-own flag zero: an own cell. -/
 def ownAtom : SBool := SBool.cmp .eq .W8 (.bin .and .W8 (.var 34) (.var 34)) (.lit 0)
@@ -209,7 +211,11 @@ end
 
 /-- **A copy's cuts** from `ensure` to `put` done: `ret` where `grow_one<Event>` returns (`grow`
 itself or a cut of its own), `D` the cell's dirty ranges before the cell's own, the word in the
-frame from `vo` at `linked`. -/
+frame from `vo` at `linked`; the word's second and third lanes as the copy compares and writes them
+(`w1`, `w2`: a literal `0` for a word with zero lanes, else the ghosts `31`, `32`); whether a
+written cell holding the same word has its lanes rewritten (`sameRw`, a copy for zero lanes); the
+frame ranges the own test's walks write (`nlim`, region 0, a local the copy stores between the
+own test's compare and its branch). -/
 structure Cuts where
   ens : Cut2
   pgSlot : Cut2
@@ -223,6 +229,10 @@ structure Cuts where
   exit : Cut2
   D : List (Nat × Nat × Nat)
   vo : Nat
+  w1 : Sym := .lit 0
+  w2 : Sym := .lit 0
+  sameRw : Bool := true
+  nlim : List (Nat × Nat × Nat) := []
 
 /-- **A copy's cuts' shapes**, `os` their aligned frame words. -/
 structure Cuts.Ok (C : Cuts) (os : List Nat) : Prop where
@@ -260,18 +270,24 @@ structure Cuts.Ok (C : Cuts) (os : List Nat) : Prop where
   exit : Shape C.exit [] os
   exitA : C.exit.aliases = []
 
+/-- **The own test's frame writes are the piece's**: each of `C.nlim` a range of region 0 (the
+frame from `R - 8`) that `fr` names. -/
+def NlimIn (C : Cuts) (fr : List (Nat × Nat)) : Prop :=
+  ∀ q ∈ C.nlim, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr
+
 /-! ## The leaves' kinds -/
 
 /-- **A leaf of the own test** (from `ens`): `Segment::over` for a cell outside both own ranges
 (the not-own flag `a34`); the bounds panic; the page's slot for a cell in the second range (the
-flag `a34`) or the first (the flag zero), its page in the table. -/
+flag `a34`) or the first (the flag zero), its page in the table; each walk also writing the
+copy's `nlim`. -/
 def NLeaf (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .call overLabel C.cell.i ∧
     (∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → ((a || b) && c) = true) ∧
     ∃ R a34, a34 = flagT R ∧
-      callOk2 [(34, a34)] [(.rax, 22)] [] C.ens C.cell 2 lf.S limCall climSeg [] = true ∧
-      writesWithin lf.S limCall = true ∧
-      (C.ens.dirty ++ limCall ++ climSeg).all
+      callOk2 [(34, a34)] [(.rax, 22)] [] C.ens C.cell 2 lf.S (limCall ++ C.nlim) climSeg [] = true ∧
+      writesWithin lf.S (limCall ++ C.nlim) = true ∧
+      (C.ens.dirty ++ (limCall ++ C.nlim) ++ climSeg).all
         (covered [(34, a34)] (exOf [(.rax, 22)] []) C.ens C.cell) = true ∧
       lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (.ptr 1 0) ∧
       lf.S.reg .rsi = some (.un .trunc .W32 (.var 33))) ∨
@@ -282,8 +298,8 @@ def NLeaf (C : Cuts) (lf : Leaf) : Prop :=
       ((∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → (!a && !b && !d) = true) ∧
         a34 = .lit 0)) ∧
     a36 = offT ∧ a37 = idxT ∧
-    edgeOk2 (σPg a34 a36 a37) C.ens C.pgSlot 2 lf.S [] = true ∧
-    C.ens.dirty.all (covered (σPg a34 a36 a37) [] C.ens C.pgSlot) = true)
+    edgeOk2 (σPg a34 a36 a37) C.ens C.pgSlot 2 lf.S C.nlim = true ∧
+    (C.ens.dirty ++ C.nlim).all (covered (σPg a34 a36 a37) [] C.ens C.pgSlot) = true)
 
 /-- **The page's slot's leaf**: the cell `a22` its slot's page plus its offset. -/
 def PLeaf (C : Cuts) (lf : Leaf) : Prop :=
@@ -293,28 +309,30 @@ def PLeaf (C : Cuts) (lf : Leaf) : Prop :=
 
 /-- **A leaf of the store's tests** (from `cell`): not written, the word stored (its old state
 `a48`); written and another word, `abandoned` set; written and the same word, its zero lanes
-rewritten. -/
+rewritten (`sameRw`) or nothing written. -/
 def CLeaf (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .at C.stored.i ∧
-    (∀ w b0 b1 b2, Consistent (cAtoms w b0 b1 b2) lf.conds = true → (!w) = true) ∧
+    (∀ w b0 b1 b2, Consistent (cAtoms C.w1 C.w2 w b0 b1 b2) lf.conds = true → (!w) = true) ∧
     ∃ a48, a48 = .un (.zext .W8) .W32 (.load 2 28 1) ∧
       edgeOk2 [(48, a48)] C.cell C.stored 2 lf.S [(2, 0, 32)] = true ∧
       C.D.all (covered [(48, a48)] [] C.cell C.stored) = true ∧
       (∀ i < 8, findWrite 2 (0 + i) lf.S.mem = some (.var 30, i)) ∧
-      (∀ i < 8, findWrite 2 (8 + i) lf.S.mem = some (.lit 0, i)) ∧
-      (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (.lit 0, i)) ∧
+      (∀ i < 8, findWrite 2 (8 + i) lf.S.mem = some (C.w1, i)) ∧
+      (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (C.w2, i)) ∧
       (∀ i < 1, findWrite 2 (28 + i) lf.S.mem = some (.lit 2, i)) ∧
       (∀ i < 4, findWrite 2 (24 + i) lf.S.mem = none)) ∨
   (lf.stop = .at C.exit.i ∧
-    (∀ w b0 b1 b2, Consistent (cAtoms w b0 b1 b2) lf.conds = true →
+    (∀ w b0 b1 b2, Consistent (cAtoms C.w1 C.w2 w b0 b1 b2) lf.conds = true →
       (w && !(b0 && b1 && b2)) = true) ∧
     edgeOk2 [] C.cell C.exit 2 lf.S limAb = true ∧
     (∀ i < 1, findWrite 1 (264 + i) lf.S.mem = some (.lit 1, i))) ∨
   (lf.stop = .at C.exit.i ∧
-    (∀ w b0 b1 b2, Consistent (cAtoms w b0 b1 b2) lf.conds = true →
+    (∀ w b0 b1 b2, Consistent (cAtoms C.w1 C.w2 w b0 b1 b2) lf.conds = true →
       (w && b0 && b1 && b2) = true) ∧
-    edgeOk2 [] C.cell C.exit 2 lf.S [(2, 8, 24)] = true ∧
-    (∀ i < 16, findWrite 2 (8 + i) lf.S.mem = some (.lit 0, i % 8)))
+    if C.sameRw then
+      edgeOk2 [] C.cell C.exit 2 lf.S [(2, 8, 24)] = true ∧
+        (∀ i < 16, findWrite 2 (8 + i) lf.S.mem = some (.lit 0, i % 8))
+    else edgeOk2 [] C.cell C.exit 2 lf.S [] = true)
 
 /-- **A leaf of the event** (from `stored`): an own cell, no event; any other's, the events' `Vec`
 with room (its length `a38`) or full, `grow_one<Event>` (returning to `ret`). -/
@@ -356,8 +374,8 @@ def VLeaf (C : Cuts) (lf : Leaf) : Prop :=
     (∀ i < 4, findWrite 2 (0 + i) lf.S.mem = some (.lit 0, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) lf.S.mem = some (.un .trunc .W32 (.var 33), i)) ∧
     (∀ i < 8, findWrite 2 (8 + i) lf.S.mem = some (.var 30, i)) ∧
-    (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (.lit 0, i)) ∧
-    (∀ i < 8, findWrite 2 (24 + i) lf.S.mem = some (.lit 0, i))
+    (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (C.w1, i)) ∧
+    (∀ i < 8, findWrite 2 (24 + i) lf.S.mem = some (C.w2, i))
 
 /-- **A leaf of the old state's test** (from `linked`): a linked cell's `Segment::spread` (the
 word at `vo + 8` in RDX), else `put` done. -/
