@@ -149,9 +149,8 @@ contracts (`Arith.Callees`: `over`, `spread`, `F64::inv`, `grow_one`, `malloc`,
 
 The table (`Loop/Handlers.lean`): `SegWalkCallees` (every callee contract once, on the callees'
 stack `S - (walkFrame + 8)`; the inlined `g_log_below` copies' `GLog.Spec` take its `find`, on
-`T` with `T + findFrame = S`, and `cacheInsert`), `OpenHandlers` (one `HintOk`/`OpOk` field per
-handler not proved yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what
-is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
+`T` with `T + findFrame = S`, and `cacheInsert`), `OpenHandlers` (what is not proved yet),
+`handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
 (`HintPre.noPrint`). `Jump` writes `fp` (`124`), so its lift is `op_post_fp` (the frame's kept
 bytes but `fp`'s; an error exit's run takes `fp` from the frame), and its bound `g_log_below(d,
 prog.len())` needs the program's length at most `MAX_INDEX` and its word apart from the g-power
@@ -172,6 +171,14 @@ which makes its `assert!` at 10592 and the shift's at 10600 dead) are the plan's
 (`HintPre.wf`). `DigitDecomposeExp` (`DigitDecomposeExp/Lift.lean`) lifts the same way, its fields
 from `LoopKit.hintAt_digitDecomposeExp` (the start cell's word at `36`), `nbits < 81` and
 `digitBits ≤ 64` from `hintWF`.
+`KECCAK` (`Keccak/`) is assembled from its pieces (`Keccak.spec_out`, `Proof.lean`, over the
+eight obligations of `Cuts.lean`, `Pieces`) and lifted by `Keccak.keccak_ok` (`Lift.lean`): its
+precondition from the loop's (`keccak_steps`' header and block from `LoopKit.lanes_block`,
+`lanesPre_of`; `readsOff_of`), its end by `On.of_opStepL`, the general form of `On.of_opStepT`
+in which a run may also swap the Keccak steps' blocks and push one more state (`LoopKit.lanes_step`),
+and each error exit by `Keccak.exits_ok`. What stays open (`OpenHandlers`): the pieces'
+obligations (`Keccak.PiecesOk`) and the read-only data at every entry (`Keccak.ConstsOk`, which
+needs the walk's `KECCAK` data in the loop's invariant).
 
 ## Internal panics
 
@@ -185,9 +192,9 @@ end theorem; the end theorem's migration plan turns each into an obligation. The
 | `FieldLimbs` (`13`) | `panic_bounds_check` through `.LBB520_1706` (its return 10686), after the third limb's `put` (`Put/Cuts2.lean`, `exit`) | a fourth limb (`len > 3`), which the entry's test already sends to 10582 |
 | `WitnessStack` (`6`), `WitnessHeap` (`7`) | `.LBB520_1701` (10663; `WitnessHeap`'s `.LBB520_1702`, 10667, joins it), `panic_bounds_check` (`WitnessStack/Panic.lean`, `stop1701`) | the hint's stream id past the streams' count (`sid ≥ streams.len()`) |
 | every handler that reads or writes a cell, `Deref` and `FieldLimbs` among the lifted | `.LBB520_898` (9665), `Option::expect_failed` (`Arith/Stop.lean`, `stop898`; `PutKit.panic_leaf`) | an array index out of bounds: a cell's page past the page table, a row's chunk past its table |
-| `Keccak` (`5`), not lifted | `.LBB520_898` (9665) from the reads (5002, 5036, 5047); `.LBB520_1682` (10575) from the unplaced put (7397, 7477); `.LBB520_1689` (10607) from the placed write's `get` (7850, 7875); `.LBB520_1690` (10613) from the placed put (8004, 8084); all `Option::expect_failed` | a cell's page past the page table |
-| `Keccak` (`5`), not lifted | `.LBB520_1358` (10687), `panic_bounds_check(30, 30)`, from the placed put (7954-7956, 8097-8100) | the placed cell index `j = 13` (`r[17 + j]`, `ROW_CELLS = 30`); dead: `n = (o + 35) >> 4 ≤ 3` for `o = 2c`, `c < 8` (`PlaceValueSpec`) |
-| `Keccak` (`5`), not lifted | `.LBB520_1566` (9713), `capacity_overflow`, from the prior words' `Vec<Limbs>` (7535-7545) | `16 n` past `isize::MAX`; dead: `n ≤ 3` |
+| `Keccak` (`5`) | `.LBB520_898` (9665) from the reads (5002, 5036, 5047); `.LBB520_1682` (10575) from the unplaced put (7397, 7477); `.LBB520_1689` (10607) from the placed write's `get` (7850, 7875); `.LBB520_1690` (10613) from the placed put (8004, 8084); all `Option::expect_failed` | a cell's page past the page table |
+| `Keccak` (`5`) | `.LBB520_1358` (10687), `panic_bounds_check(30, 30)`, from the placed put (7954-7956, 8097-8100) | the placed cell index `j = 13` (`r[17 + j]`, `ROW_CELLS = 30`); dead: `n = (o + 35) >> 4 ≤ 3` for `o = 2c`, `c < 8` (`PlaceValueSpec`) |
+| `Keccak` (`5`) | `.LBB520_1566` (9713), `capacity_overflow`, from the prior words' `Vec<Limbs>` (7535-7545) | `16 n` past `isize::MAX`; dead: `n ≤ 3` |
 
 ## The other 20 handlers
 
