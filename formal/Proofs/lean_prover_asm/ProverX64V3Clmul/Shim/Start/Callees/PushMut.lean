@@ -110,9 +110,27 @@ structure Copy.Ok (c : Copy) : Prop where
   pos : 0 < c.size
   mul8 : c.size % 8 = 0
 
+/-- The checks of a cut `A` at directive 11 and of its leaf `SA` that `to_slot_of` needs: the leaf
+writes only the frame and neither the `Vec` nor the element, and its edge to `slot` under `σ`,
+which gives ghost 20 as the slot of the length it gives ghost 21. -/
+structure SlotFrom (c : Copy) (σ : List (Nat × Sym)) (A : Cut2) (SA : SState) : Prop where
+  fx : σ.all (fun q => decide (18 ≤ q.1)) = true
+  s20 : sv σ 20 = slotAt c.off (sv σ 21)
+  wE0 : writesWithin SA [(0, 0, 32)] = true
+  edge : edgeOk2 σ A (slot c.size c.off) 3 SA [(0, 0, 32)] = true
+  cov : (A.dirty ++ [(0, 0, 32)]).all (covered σ [] A (slot c.size c.off)) = true
+  e1 : ∀ i < 24, findWrite 1 i SA.mem = none
+  e2 : ∀ i < c.size, findWrite 2 i SA.mem = none
+
+/-- The entry's leaf at directive 11 goes to `slot`. -/
+theorem Copy.Ok.slotFrom {c : Copy} (hc : c.Ok) : SlotFrom c (σS c.off) (entry c.size) c.SE0 :=
+  ⟨rfl, rfl, hc.wE0, hc.edge, hc.cov, hc.e1, hc.e2⟩
+
 end
 
 /-! ## Arithmetic and ranges -/
+
+public section
 
 /-- A range inside another, both not wrapping. -/
 theorem inRange_mono {a b p : BitVec 64} {n m : Nat} (ha : NoWrap a n) (hb : NoWrap b m)
@@ -146,6 +164,8 @@ theorem not_in_apart {a b p : BitVec 64} {n m : Nat} (ha : NoWrap a n) (hb : NoW
   rw [inRange_iff hb]
   omega
 
+end
+
 /-! ## The proof -/
 
 public section
@@ -161,7 +181,7 @@ abbrev slotB (size : Nat) (m0 : MachineData) : BitVec 64 :=
   ptrB m0 + BitVec.ofNat 64 (size * lenN m0)
 
 /-- `push_mut`'s precondition, as `PushMutSpec` states it. -/
-def Pre [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
+@[expose] def Pre [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let cap := fieldOf m.dmem v 0
   let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1); let len := fieldOf m.dmem v 2
@@ -286,15 +306,21 @@ theorem entry_regs (m0 : MachineData) :
       [(rspOf m0 - BitVec.ofNat 64 32, 40), (reg m0 .rdi, 24), (reg m0 .rsi, size)] :=
   entry_regions 32 (objs size) 11 [2] m0
 
+/-- A word of the `Vec`, region 1 of an environment over `m0`'s memory. -/
+theorem vec_load {env : Env} (hmem : env.mem0 = m0.dmem) (hb : env.regions[1]? = some (reg m0 .rdi, 24))
+    (j : Nat) : env.load 1 (8 * j) 8 = BitVec.ofNat 64 (fieldOf m0.dmem (vecA m0) j) := by
+  rw [load8, Env.base_eq hb, hmem]
+  rfl
+
 /-- A word of the `Vec` at the entry. -/
 theorem entry_load (m0 : MachineData) (j : Nat) :
     ((entry size).envAt k (g0 32 m0) m0).load 1 (8 * j) 8 =
-      BitVec.ofNat 64 (fieldOf m0.dmem (vecA m0) j) := by
-  rw [load8, Env.base_eq (b := reg m0 .rdi) (n := 24) (by rw [entry_regs (size := size)]; rfl)]
-  rfl
+      BitVec.ofNat 64 (fieldOf m0.dmem (vecA m0) j) :=
+  vec_load rfl (by rw [entry_regs (size := size)]; rfl) j
 
 end
 
+public section
 
 /-- Two memories that agree on a word's bytes agree on the word. -/
 theorem wordOf_congr {d d' : DataMem} {a : BitVec 64}
@@ -311,59 +337,71 @@ theorem ofNat_mul (a b : Nat) : BitVec.ofNat 64 (a * b) = BitVec.ofNat 64 b * Bi
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_mul_mod, Nat.mul_mod_mod]
   rw [Nat.mul_comm]
 
+end
+
 public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {m0 : MachineData} {e : List UInt8}
 
 /-- The entry's environment. -/
 abbrev envE (k size : Nat) (m0 : MachineData) : Env := (entry size).envAt k (g0 32 m0) m0
 
-/-- **Into `slot`**: from the entry's leaf at directive 11. -/
-theorem to_slot {c : Copy} (hc : c.Ok) (F : Facts c.size rt S σ e m0)
-    (hA : At2 k m0 32 (Out σ S 32 m0 []) NoH (entry c.size) (fun _ d ↦ d.df = false) (g0 32 m0)
-      ⟨m0, Host.addrOf k⟩)
-    {st1 : MachineState} (hm : Match (envE k c.size m0) c.SE0 st1.data)
+/-- **Into `slot`**: from a leaf at directive 11 of a cut `A` whose regions are the frame, the
+`Vec` and the element (the entry, or the return of `grow_one`), in a state with `m0`'s memory. -/
+theorem to_slot_of {c : Copy} (hc : c.Ok) {σ' : List (Nat × Sym)} {A : Cut2} {SA : SState}
+    (hf : SlotFrom c σ' A SA)
+    (F : Facts c.size rt S σ e m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 32 (Out σ S 32 m0 []) NoH A (fun _ d ↦ d.df = false) g st)
+    (hst : st.data.dmem = m0.dmem)
+    (hreg : (A.envAt k g st.data).regions = [(rspOf m0 - BitVec.ofNat 64 32, 40), (reg m0 .rdi, 24),
+      (reg m0 .rsi, c.size)])
+    (hlen : (sv σ' 21).eval (A.envAt k g st.data) = BitVec.ofNat 64 (lenN m0))
+    {st1 : MachineState} (hm : Match (A.envAt k g st.data) SA st1.data)
     (hpc : st1.pc = Host.addrOf (k + (slot c.size c.off).i)) :
     At2 k m0 32 (Out σ S 32 m0 []) NoH (slot c.size c.off) (Ps c.size rt σ e m0)
-      (gOf (σS c.off) (envE k c.size m0)) st1 := by
-  set A := envE k c.size m0 with hAe
-  set g' := gOf (σS c.off) A with hg'
-  have hfx : (σS c.off).all (fun q => decide (18 ≤ q.1)) = true := rfl
-  have hlow : ∀ j < 18, g' j = g0 32 m0 j := fun j hj => by
-    show (sv (σS c.off) j).eval _ = _
+      (gOf σ' (A.envAt k g st.data)) st1 := by
+  set Ae := A.envAt k g st.data with hAe
+  set g' := gOf σ' Ae with hg'
+  have hfx := hf.fx
+  have hlow : ∀ j < 18, g' j = g j := fun j hj => by
+    show (sv σ' j).eval _ = _
     rw [fixed_sv hfx hj]
     rfl
   have h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 32 := (hlow 17 (by decide)).trans hA.fixed.base_eq
   have h5 : g' 5 = reg m0 .rdi := (hlow 5 (by decide)).trans (hA.fixed.regs .rdi)
   have h4 : g' 4 = reg m0 .rsi := (hlow 4 (by decide)).trans (hA.fixed.regs .rsi)
-  have hreg : A.regions = [(rspOf m0 - BitVec.ofNat 64 32, 40), (reg m0 .rdi, 24),
-      (reg m0 .rsi, c.size)] := entry_regs m0
-  have hl8 : A.load 1 8 8 = ptrB m0 := entry_load (size := c.size) m0 1
-  have hl16 : A.load 1 16 8 = BitVec.ofNat 64 (lenN m0) := entry_load (size := c.size) m0 2
-  have h21 : g' 21 = BitVec.ofNat 64 (lenN m0) := hl16
+  have hmem : Ae.mem0 = m0.dmem := hst
+  have hb1' : Ae.regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
+  have hl8 : Ae.load 1 8 8 = ptrB m0 := vec_load hmem hb1' 1
+  have h21 : g' 21 = BitVec.ofNat 64 (lenN m0) := hlen
   have h20 : g' 20 = slotB c.size m0 := by
-    show (slotAt c.off (.load 1 16 8)).eval A = _
+    show (sv σ' 20).eval Ae = _
+    rw [hf.s20]
     simp only [slotAt, Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [hc.off, show (Sym.load 1 16 8).eval A = A.load 1 16 8 from rfl, hl8, hl16, slotB, ofNat_mul]
-  -- the `Vec` and the element, untouched by the entry's walk
-  have hb1 : A.regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  have hb2 : A.regions[2]? = some (reg m0 .rsi, c.size) := by rw [hreg]; rfl
+    rw [hc.off, hl8, hlen, slotB, ofNat_mul]
+  -- the `Vec` and the element, untouched by the leaf
+  have hb1 : Ae.regions[1]? = some (reg m0 .rdi, 24) := hb1'
+  have hb2 : Ae.regions[2]? = some (reg m0 .rsi, c.size) := by rw [hreg]; rfl
   have hvec : ∀ i < 24, st1.data.dmem.get? (vecA m0 + BitVec.ofNat 64 i) =
       m0.dmem.get? (vecA m0 + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [hm.mem 1 _ 24 hb1 i hi]
     unfold memByte
-    rw [hc.e1 i hi]
-    rfl
+    rw [hf.e1 i hi]
+    show Ae.mem0.get? _ = _
+    rw [hmem]
   have helt : BytesAt st1.data.dmem (reg m0 .rsi) e := fun i hi ↦ by
     have hi' : i < c.size := F.len ▸ hi
     rw [hm.mem 2 _ c.size hb2 i hi']
     unfold memByte
-    rw [hc.e2 i hi']
+    rw [hf.e2 i hi']
+    show Ae.mem0.get? _ = _
+    rw [hmem]
     exact F.bytes i hi
   -- the runtime
   have hS := F.hS
-  have hso := hm.sameOutside_within hA.wf hc.wE0
-  have hrt0 : RtAt rt σ m0 [] σ m0 :=
-    ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
+  have hso := hm.sameOutside_within hA.wf hf.wE0
+  have hrt0 : RtAt rt σ m0 [] σ st.data := by
+    refine ⟨?_, ?_, ?_, fun a h => .inl h⟩ <;> rw [hst]
+    exacts [F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1]
   have hrt : RtAt rt σ m0 [] σ st1.data :=
     hrt0.frame hso (hm.kept_ro hA.wf)
       (fun a h => inLim_ent F.fpre (oldOk_nil _ _ _) hS hreg (wr := []) rfl h)
@@ -390,7 +428,7 @@ theorem to_slot {c : Copy} (hc : c.Ok) (F : Facts c.size rt S σ e m0)
       refine ⟨fun i hi => ?_, F.slot_nw, fun r2 b2 n2 hne hb2 _ => ?_,
         fun _ i hi => ?_, fun h => absurd h (by simp [slot])⟩
       · rw [slot_byte]
-        exact hm.kept_ro hA.wf _ (hbl.1 _ (by omega))
+        exact hm.kept_ro hA.wf _ (by rw [hmem]; exact hbl.1 _ (by omega))
       · rw [slot_regions] at hb2
         unfold Apart at aBS aBV aBE ⊢
         rw [hslN]
@@ -425,8 +463,8 @@ theorem to_slot {c : Copy} (hc : c.Ok) (F : Facts c.size rt S σ e m0)
               (by unfold NoWrap; rw [rsp_sub hstk.1]; omega) le_rfl (by omega) h)
         · cases h
     | r + 4, _, hb => simp at hb
-  refine hA.next hm hpc hc.edge hfr (fun q hq => ?_) (fun q hq => by cases hq)
-    (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) hc.cov (h.elim id False.elim)))
+  refine hA.next hm hpc hf.edge hfr (fun q hq => ?_) (fun q hq => by cases hq)
+    (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) hf.cov (h.elim id False.elim)))
     ⟨hm.df.trans hA.p, hrt, h20, h21, fun i hi => hvec i (by omega), helt⟩
   simp only [slot, List.mem_singleton] at hq
   subst hq
@@ -453,7 +491,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {m0 : MachineD
   {size : Nat}
 
 /-- **`push_mut`'s postcondition**, as `PushMutSpec` states it. -/
-def Post [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
+@[expose] def Post [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (e : List UInt8)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi; let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1)
   let len := fieldOf m.dmem v 2
@@ -650,7 +688,8 @@ theorem push_mut_gen {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ 
   rw [show Kraken.label! c.sym = Host.addrOf k from hp.label (j := 0) hc.sym]
   have hA := entry_at (k := k) 11 [2] F.fpre (oldOk_nil _ _ _) hS
   refine At2.walk hp hA hc.wE ⟨trivial, rfl, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ slot_exit hc hp F (to_slot hc F hA hm hpc), fun st1 ⟨_, hcc, _⟩ ↦ ?_,
+    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ slot_exit hc hp F (to_slot_of hc hc.slotFrom F hA rfl (entry_regs m0) (entry_load m0 2) hm hpc),
+      fun st1 ⟨_, hcc, _⟩ ↦ ?_,
       trivial⟩
   exfalso
   have h : (cc.eval (envE k c.size m0)) = false := hcc.1
