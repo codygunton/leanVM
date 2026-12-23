@@ -584,7 +584,7 @@ theorem copy_grp (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 �
     have h := hok
     simp only [callOk2, Bool.and_eq_true] at h
     exact h.1.1.1.1.2
-  have hM1 := mem_dirtyC hpre hS hAc hA hP.toBase hm hw
+  have hM1 := mem_dirtyC hpre hS hAc hA hP.toBase hm nil_W hw
   refine Eventually.mono (copy_call hpre hS hcpy hSm (A := A) (B := B) (P' := fun G d => P' G d ∧ X G d)
     hAc hAb hA hP.toBase hm hpc (o := o) (n := 1536) (N := 1536) ho le_rfl
     (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
@@ -603,7 +603,7 @@ theorem copy_grp (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 �
     (fun j hj => hk hm _ (GroupAt.mapped hgA j hj)) hsrcn
     (apart_on_stack hpre (within_off hpre (by omega) hsrcw hsrcn (by decide)).1 (by rw [eo]; omega)
       (by rw [eo]; omega))
-    (σ := σ) (res := []) (resM := resS o b) (p := 15) hok hcv
+    (σ := σ) (res := []) (resM := resS o b) (p := 15) nil_W hok hcv
     fun st2 hM2 hdf2 hcp hout => ?_) fun st2 h => ⟨_, h⟩
   let G := gC σ [] (resS o b) env st2.data
   have hlow : ∀ j < b, G j = (sv σ j).eval env := fun j hj => gC_low hj

@@ -121,27 +121,43 @@ theorem stack_mapped (hpre : VFoldPre R S inputs r eq dst i inp m0) {b : BitVec 
 /-- A call leaf's writes: `dirtyB` and the return address's slot (region 9). -/
 def dirtyC : List (Nat × Nat × Nat) := dirtyB ++ [(9, 0, 8)]
 
-/-- **A call leaf from a cut from `f` on keeps `Mem`.** -/
-theorem mem_dirtyC (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
-    (hc : c.rs.take 10 = baseRs) {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 48 Out' H c P g st) (hB : Base S inputs dst i m0 g st.data)
-    (hm : Match (c.envAt k g st.data) Sy st'.data) (hlim : writesWithin Sy dirtyC = true) :
-    Mem S inputs dst i m0 st'.data := by
-  refine mem_leaf hB.mem rfl hm hA.wf hlim fun a h => ?_
+/-- **A call leaf's writes from a cut from `f` on** are `W`. -/
+theorem W_dirtyC (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {g : Nat → BitVec 64} (hf : Fixed m0 48 g) {d : MachineData}
+    (hB : Base S inputs dst i m0 g d) {a : BitVec 64} (h : InLim (c.envAt k g d) dirtyC a) :
+    W S inputs dst i m0 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   rw [dirtyC, List.mem_append] at hq
   rcases hq with hq | hq
-  · exact W_dirty hpre hS hc hA.fixed hB.loc ⟨q, hq, b, sz, hb, h1, h2⟩
+  · exact W_dirty hpre hS hc hf hB.loc ⟨q, hq, b, sz, hb, h1, h2⟩
   · simp only [List.mem_singleton] at hq
     subst hq
-    obtain ⟨-, -, -, h9⟩ := regions_base (k := k) hc g st.data
+    obtain ⟨-, -, -, h9⟩ := regions_base (k := k) hc g d
     rw [h9] at hb; cases hb
     obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
     have hsf := stack_facts hpre
     dsimp only at h1 h2
     rw [hB.ret, toNat_sub_ofNat (by omega)] at h1 h2
     exact w_of_stack hpre (by omega) (by omega)
+
+/-- **A call leaf from a cut from `f` on keeps `Mem`**, its writes `dirtyC` and `ex`, which are `W`. -/
+theorem mem_dirtyC (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 48 Out' H c P g st) (hB : Base S inputs dst i m0 g st.data)
+    (hm : Match (c.envAt k g st.data) Sy st'.data) {ex : List (Nat × Nat × Nat)}
+    (hex : ∀ a, InLim (c.envAt k g st.data) ex a → W S inputs dst i m0 a)
+    (hlim : writesWithin Sy (ex ++ dirtyC) = true) : Mem S inputs dst i m0 st'.data := by
+  refine mem_leaf hB.mem rfl hm hA.wf hlim fun a h => ?_
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  rcases List.mem_append.mp hq with hq | hq
+  · exact hex a ⟨q, hq, b, sz, hb, h1, h2⟩
+  · exact W_dirtyC hpre hS hc hA.fixed hB ⟨q, hq, b, sz, hb, h1, h2⟩
+
+omit [Host] in
+/-- No byte is in no range. -/
+theorem nil_W {env : Env} : ∀ a, InLim env [] a → W S inputs dst i m0 a :=
+  fun _ ⟨_, hq, _⟩ => absurd hq List.not_mem_nil
 
 /-- **A call's memory off the task's stack**: as at its cut, given the callee's writes below the
 local area's `o + n` (`stop_call`'s `SameOutside`). -/
@@ -203,8 +219,9 @@ theorem stop_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
         (fun a => InRange (reg st1.data .rdi) n a ∨ scratch st1.data Sm a) ∧ Kept st1.data.dmem m'.dmem ∧
       (∀ r, calleeSaved r = true → m'.regs.get64 r = st1.data.regs.get64 r) ∧ m'.df = false)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
-    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + N)] [] = true)
-    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + N)]).all (covered σ (exOf res resM) A B) = true)
+    {ex : List (Nat × Nat × Nat)} (hex : ∀ a, InLim (A.envAt k g st.data) ex a → W S inputs dst i m0 a)
+    (hok : callOk2 σ res resM A B p Sy (ex ++ dirtyC) [(8, o, o + N)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ (ex ++ [(8, o, o + N)])).all (covered σ (exOf res resM) A B) = true)
     (hnext : ∀ st2 : MachineState, Qc st1.data st2.data → Mem S inputs dst i m0 st2.data → st2.data.df = false →
       SameOutside st1.data.dmem st2.data.dmem
         (fun a => (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n) →
@@ -226,10 +243,10 @@ theorem stop_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
   have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hw : writesWithin Sy dirtyC = true := by
+  have hw : writesWithin Sy (ex ++ dirtyC) = true := by
     simp only [callOk2, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.2
-  have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS hAc hA hB hm hw
+  have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS hAc hA hB hm hex hw
   have eo : (g 23 + BitVec.ofNat 64 o).toNat = (g 23).toNat + o := toNat_add_ofNat _ _ (by omega)
   have hPc' : Pc st1.data := by
     refine hPc (stackOk_below hpre hk0 (n := Sm) (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega))
@@ -251,7 +268,7 @@ theorem stop_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
       (g 23).toNat + o ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n := fun h => by
     rw [hrdi, inRange_iff (by rw [eo]; omega), eo] at h; omega
   refine At2.callS hA hm hpc hspec hPc' rfl (B := B) (P' := P') (H' := Hv inputs dst i m0) (σ := σ) (res := res)
-    (resM := resM) (p := p) (lim := dirtyC) (clim := [(8, o, o + N)]) (cp := []) (Rc := scratch st1.data Sm)
+    (resM := resM) (p := p) (lim := ex ++ dirtyC) (clim := [(8, o, o + N)]) (cp := []) (Rc := scratch st1.data Sm)
     hok fun st2 hq => ?_
   obtain ⟨hso, hkept, hsaved, hdf2⟩ := hQc _ hq
   have hch : ∀ a, ¬InRange (reg st1.data .rdi) n a → ¬scratch st1.data Sm a →
@@ -289,11 +306,12 @@ theorem stop_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
         exact .inr (.inr (.inl ((Out_iff hpre (by omega)).mpr (by omega))))
       · refine .inl (covered_all (gC_gok _ _ _ _ _) hcv ⟨q, ?_, b, sz, hb, h1, h2⟩)
         simp only [List.append_assoc, List.mem_append, List.mem_singleton]
-        rcases hq with hq | hq | hq | hq
+        rcases hq with hq | hq | hq | hq | hq
         · exact .inl hq
+        · exact .inr (.inr (.inl hq))
         · exact .inr (.inl hq)
         · exact absurd hq h9q
-        · exact .inr (.inr hq)
+        · exact .inr (.inr (.inr hq))
     · exact .inr (.inl h)
 
 
@@ -318,8 +336,9 @@ theorem dst_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
     (hQ : ∀ m', Q st1.data m' → BytesAt m'.dmem (reg st1.data .rdi) bs ∧
       SameOutside st1.data.dmem m'.dmem (InRange (reg st1.data .rdi) n) ∧ Saved st1.data m')
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
-    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + N)] [] = true)
-    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + N)]).all (covered σ (exOf res resM) A B) = true)
+    {ex : List (Nat × Nat × Nat)} (hex : ∀ a, InLim (A.envAt k g st.data) ex a → W S inputs dst i m0 a)
+    (hok : callOk2 σ res resM A B p Sy (ex ++ dirtyC) [(8, o, o + N)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ (ex ++ [(8, o, o + N)])).all (covered σ (exOf res resM) A B) = true)
     (hnext : ∀ st2 : MachineState, Mem S inputs dst i m0 st2.data → st2.data.df = false →
       (∀ j (hj : j < bs.length), st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (o + j)) = some bs[j]) →
       SameOutside st1.data.dmem st2.data.dmem
@@ -348,7 +367,7 @@ theorem dst_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
     omega
   refine (stop_call hpre hS (Stp := fun _ => False) (Qc := fun m m' => UpToScratch Sm Q m m' ∧ m'.df = false)
     (fun m h => (hspec m h).mono fun _ h => .inl h) hSm hAc hAb hA hB hm hpc hon hnN hrdi hrsp
-    (fun hs hdf h0 hdm hdn hdr => ⟨hPc h0 hdm hdn hdr, hs, hdf⟩) (fun m' hq => ?_) hok hcv
+    (fun hs hdf h0 hdm hdn hdr => ⟨hPc h0 hdm hdn hdr, hs, hdf⟩) (fun m' hq => ?_) hex hok hcv
     fun st2 hq hM2 hdf2 hout => hnext st2 hM2 hdf2 (fun j hj => ?_) hout).mono
     fun _ h => h.elim id False.elim
   · obtain ⟨⟨⟨dm, hq', hscr⟩, hkept⟩, hdf2⟩ := hq
@@ -378,8 +397,9 @@ theorem copy_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     (hrsi : reg st1.data .rsi = src) (hsm : Mapped st1.data.dmem src n) (hsn : NoWrap src n)
     (hsa : Apart (g 23 + BitVec.ofNat 64 o) n src n)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
-    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + N)] [] = true)
-    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + N)]).all (covered σ (exOf res resM) A B) = true)
+    {ex : List (Nat × Nat × Nat)} (hex : ∀ a, InLim (A.envAt k g st.data) ex a → W S inputs dst i m0 a)
+    (hok : callOk2 σ res resM A B p Sy (ex ++ dirtyC) [(8, o, o + N)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ (ex ++ [(8, o, o + N)])).all (covered σ (exOf res resM) A B) = true)
     (hnext : ∀ st2 : MachineState, Mem S inputs dst i m0 st2.data → st2.data.df = false →
       (∀ j < n, st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (o + j)) = st1.data.dmem.get? (src + BitVec.ofNat 64 j)) →
       SameOutside st1.data.dmem st2.data.dmem
@@ -401,7 +421,7 @@ theorem copy_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
       by rw [hrsi, hrdx]; exact hsn, by rw [hrdi, hrsi, hrdx]; exact hsa, by rw [hrdx]; exact hdr⟩)
     (bs := bytesOf st1.data.dmem src n) hlen
     (fun m' h => ⟨by rw [← hrsi, ← hrdx]; exact h.2.1, by rw [← hrdx]; exact h.2.2.1, h.2.2.2⟩)
-    hok hcv fun st2 hM2 hdf2 hcp hout => hnext st2 hM2 hdf2 (fun j hj => by
+    hex hok hcv fun st2 hM2 hdf2 hcp hout => hnext st2 hM2 hdf2 (fun j hj => by
       rw [hcp j (by rw [hlen]; exact hj)]
       simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
       obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hsm j hj)
@@ -419,8 +439,9 @@ theorem zero_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     (hrdx : (reg st1.data .rdx).toNat = n) (hrsp : rspOf st1.data = g 23 - BitVec.ofNat 64 8)
     (hrsi : (reg st1.data .rsi).toNat = 0)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
-    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + N)] [] = true)
-    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + N)]).all (covered σ (exOf res resM) A B) = true)
+    {ex : List (Nat × Nat × Nat)} (hex : ∀ a, InLim (A.envAt k g st.data) ex a → W S inputs dst i m0 a)
+    (hok : callOk2 σ res resM A B p Sy (ex ++ dirtyC) [(8, o, o + N)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ (ex ++ [(8, o, o + N)])).all (covered σ (exOf res resM) A B) = true)
     (hnext : ∀ st2 : MachineState, Mem S inputs dst i m0 st2.data → st2.data.df = false →
       (∀ j < n, st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (o + j)) = some 0) →
       SameOutside st1.data.dmem st2.data.dmem
@@ -442,7 +463,7 @@ theorem zero_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     (fun h0 hdm hdn hdr => ⟨h0, by rw [hrdx]; exact hdm, by rw [hrdx]; exact hdn, by rw [hrdx]; exact hdr⟩)
     (bs := List.replicate n (UInt8.ofNat (reg st1.data .rsi).toNat)) List.length_replicate
     (fun m' h => ⟨by rw [← hrdx]; exact h.2.1, by rw [← hrdx]; exact h.2.2.1, h.2.2.2⟩)
-    hok hcv fun st2 hM2 hdf2 hcp hout => hnext st2 hM2 hdf2 (fun j hj => by
+    hex hok hcv fun st2 hM2 hdf2 hcp hout => hnext st2 hM2 hdf2 (fun j hj => by
       rw [hcp j (by rw [List.length_replicate]; exact hj), List.getElem_replicate, hz]) hout
 
 end
