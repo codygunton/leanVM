@@ -145,13 +145,8 @@ theorem top_piece (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
   have hqS : PlanRange c (sp + BitVec.ofNat 64 (4 * i), 4) :=
     .inr (.inr (.inr (.inr ⟨pc, hpcLt, l, hl, i, hi, .inr rfl⟩)))
   have hrd : ∀ {q : Region}, PlanRange c q → 0 < q.2 → Mapped st.data.dmem q.1 q.2 ∧
-      NoWrap q.1 q.2 ∧ ∀ r ∈ c.loopRegs, Apart q.1 q.2 r.1 r.2 := by
-    intro q hq hq0
-    obtain ⟨hnw, hr⟩ := H.planReads q hq
-    refine ⟨fun j hj ↦ (H.readsOk _ (hr j hj)).2.1, hnw, fun r hrm ↦ ?_⟩
-    have hrs : r ∈ s.regions c := (c.loopRegs_sublist s).subset hrm
-    exact LoopEnv.apart_of_forall hnw (H.disj.1 r hrs) hq0 (c.loopRegs_pos r hrm)
-      fun j hj hin ↦ H.reads _ ⟨r, c.loopRegs_own s r hrm, hin⟩ (hr j hj)
+      NoWrap q.1 q.2 ∧ ∀ r ∈ c.loopRegs, Apart q.1 q.2 r.1 r.2 :=
+    fun hq hq0 ↦ H.planRange_ex hq hq0
   -- The jump table.
   have hjtR : (addrOf (segJtLabel 0), 64) ∈ segJtRegions := by simp [segJtRegions, segJtTargets]
   obtain ⟨hjnw, -, -, hjap, -, -⟩ := H.jt.2 _ hjtR
