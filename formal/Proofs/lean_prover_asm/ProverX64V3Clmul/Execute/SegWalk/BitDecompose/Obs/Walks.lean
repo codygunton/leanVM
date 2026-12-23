@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Cuts
 public meta import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.GetKit.Leaves
 public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Tests
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -22,6 +23,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (offH)
 
 set_option Elab.async false
 
@@ -96,9 +98,6 @@ def σCO : List (Nat × Sym) := [(22, cellOA), (48, .load 2 0 8), (36, offO)]
 
 /-- The word's lanes loaded from the cell (`GetKit.σW`'s). -/
 def σWo : List (Nat × Sym) := [(24, .load 2 0 8), (25, .load 2 8 8), (26, .load 2 16 8)]
-
-/-- The hint's offset, `fp + offset` (stack) or the pointer's cell (heap). -/
-def offH : Sym := .bin .add .W64 (.var 55) (.load 2 16 4)
 
 /-- To the loop's head from the hint: `nbits`, the bits' base. -/
 def σHS : List (Nat × Sym) := [(29, .load 2 8 4), (49, .un .trunc .W32 offH)]

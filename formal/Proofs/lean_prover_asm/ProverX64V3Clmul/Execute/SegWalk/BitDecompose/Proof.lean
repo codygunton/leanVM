@@ -31,7 +31,7 @@ theorem spec [Host] {k : Nat} {c : HCtx} {value : Nat} {bits : Exec.BitsDest} {n
     (hSp : SpreadSpec c.rt c.S) (hHB : HeapBaseSpec c.rt c.S) (H : HandlerPre c)
     (hl2 : HintLocals2 c.m0.dmem c.R c.prog c.pc) (hh : HintAt c.m0.dmem c.q value bits nbits) :
     Spec k c value bits nbits := by
-  unfold Spec PutEach.HSpec
+  refine ObsKit.hspec_of ?_
   have HO := Obs.opre H hl2 hh
   refine (Obs.entry_run hp hE HO).bind fun st h ↦ ?_
   rcases h with ⟨ht, hnb, _, hA⟩ | h

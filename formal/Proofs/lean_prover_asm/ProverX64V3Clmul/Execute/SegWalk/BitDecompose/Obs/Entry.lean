@@ -4,16 +4,15 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Model
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
-public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Err
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Ends
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Tests
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64), to the loop: the entry
 
-- `Done`: the handler's end as `PutEach.HSpec` states it;
 - `fwRs_in`, `dirty_fw`, `lpre`: the handler's frame ranges in the frame, a cut's dirty
   frame bytes are `fw`'s, the piece's facts past the value's cell;
-- `err_done`: an error exit after `ExecError::new`, the model's fault;
 - `entry_run`: from the entry, the value's cell `t = fp + value` below `MAX_CELLS` at `own1`, or
   `ExecError::new` and the error exit 9593, or the `nbits > 192` panic.
 -/
@@ -29,23 +28,11 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt ult_o
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF LPre Shape AtP WP FrIn Stepped KeptG
   gE regions_rs base_rs regions_eq cut_rsp cut_word frIn_of slot_frame frame_leaf lim0_in)
 open ProverX64V3Clmul.Execute.SegWalk.PutEach (errExits kept ErrRegs9593)
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (Done low32_ofNat ult32)
 open ProverAsm.Model.Execute (Fault maxCells)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Prover (Exec.BitsDest)
-
-@[expose] public section
-
-/-- **The handler's end** as `PutEach.HSpec` states it, the model's result `res`. -/
-def Done [Host] (k : Nat) (c : HCtx) (res : Except Fault (SegMem GPow)) (st : MachineState) :
-    Prop :=
-  (st.pc = Host.addrOf (k + 250) ∧ ∃ s', res = .ok s' ∧ HandlerNext c (fw c) kept s' st.data) ∨
-    (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f tag s', res = .error f ∧
-      s'.seg.rows = c.s.seg.rows ∧ ErrOut c (fw c) kept s' (ErrStored c tag) st.data ∧
-      (e = 9593 → ErrRegs9593 c st.data)) ∨
-    AtStop st
-
-end
 
 public section
 
@@ -100,32 +87,6 @@ theorem cut_word_low {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
     (by rw [toNat_ofNat_lt (by omega)]; omega) hi, Sym.byteOf, toNat_ofNat_lt (by omega),
     Nat.pow_mul]
 
-omit [Host] in
-theorem low32_ofNat (a : Nat) : low .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 32 a := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-  omega
-
-omit [Host] in
-theorem eq32 {x y : BitVec 64} {a b : Nat} (hx : low .W32 x = BitVec.ofNat 32 a)
-    (hy : low .W32 y = BitVec.ofNat 32 b) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
-    CmpOp.apply .eq .W32 x y = decide (a = b) := by
-  simp only [CmpOp.apply, hx, hy]
-  by_cases h : a = b
-  · subst h; simp
-  · have : BitVec.ofNat 32 a ≠ BitVec.ofNat 32 b := fun e ↦ h (by
-      have := congrArg BitVec.toNat e
-      simp only [BitVec.toNat_ofNat] at this
-      omega)
-    simp [h, this]
-
-omit [Host] in
-theorem ult32 {x y : BitVec 64} {a b : Nat} (hx : low .W32 x = BitVec.ofNat 32 a)
-    (hy : low .W32 y = BitVec.ofNat 32 b) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
-    CmpOp.apply .ult .W32 x y = decide (a < b) := by
-  simp only [CmpOp.apply, hx, hy, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
-    Nat.mod_eq_of_lt hb]
-
 /-- **The value's cell** `fp + value` as the code adds it. -/
 theorem cellE_eval {env : Env} {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)
     (h60 : env.vars 60 = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :
@@ -134,14 +95,6 @@ theorem cellE_eval {env : Env} {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64
   rw [Arith.Put.u32v_eval h60 hv, h55]
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
   rw [BitVec.ofNat_add]
-
-/-- **An error exit**: the model's fault, the machine `s'` with `c.s`'s rows, the error stored. -/
-theorem err_done {res : Except Fault (SegMem GPow)} {e : Nat} (he : e ∈ errExits)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + e)) {f : Fault} (hres : res = .error f)
-    {tag : Nat} {s' : SegMem GPow} (hrows : s'.seg.rows = c.s.seg.rows)
-    (hO : ErrOut c (fw c) kept s' (ErrStored c tag) st.data)
-    (h93 : e = 9593 → ErrRegs9593 c st.data) : Done k c res st :=
-  .inr (.inl ⟨e, he, hpc, f, tag, s', hres, hrows, hO, h93⟩)
 
 /-- **The low 32 bits of a `u32` ghost** as the code reads it. -/
 theorem u32_setWidth {env : Env} (j : Nat) :
@@ -198,7 +151,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     (H : ObsKit.OPre c 24 (fsB value bits nbits)) :
     Eventually (step1 Host.exe) (fun st ↦ (c.fp + value < maxCells ∧ nbits ≤ 192 ∧
       AtP k (X c value bits nbits) own1 (PF (X c value bits nbits) fwRs c.s fun _ ↦ True) st) ∨
-      Done k c (bitDecomposeM c.fp value bits nbits c.s) st)
+      Done k c (fw c) (bitDecomposeM c.fp value bits nbits c.s) st)
       ⟨c.m0, Host.addrOf (k + 467)⟩ := by
   have hA := entry_at (k := k) H
   obtain ⟨hg, hdf, hst⟩ := hA.p
@@ -289,7 +242,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
       · simp at hb
     rcases h2 with hB | hB
     · exact (err93 hp HF hB).mono fun _ ⟨hpc3, hO3, hR3⟩ ↦
-        .inr (err_done (by decide) hpc3 (bd_cell_err ht) rfl hO3 fun _ ↦ hR3)
+        .inr (.inr (.inl ⟨9593, by decide, hpc3, _, _, _, bd_cell_err ht, rfl, hO3, fun _ ↦ hR3⟩))
     · exact .done _ (.inr (.inr (.inr hB)))
 
 end
