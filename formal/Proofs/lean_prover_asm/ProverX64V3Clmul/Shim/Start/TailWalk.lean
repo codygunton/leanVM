@@ -270,10 +270,19 @@ theorem align_ok (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8) {g : Nat → Bi
     show (BitVec.ofNat 64 (16 - 1)).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-/-- **`main`'s frame**, the input's word `16`, at a cut past phase A (`SBase`). -/
-theorem mainFrame_word (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+/-- The input struct's 24 words (`InputWith`'s). -/
+def inW (c : SC) : List Nat :=
+  [c.pI, c.A.instructions.length, c.pH, c.A.hints.length, c.pA, c.A.armSizes.length,
+    c.pNB, (nameBytes c.A.names).length, c.pNL, c.A.names.length, c.pS, c.A.streams.length,
+    c.pE, c.A.entries.length, c.pV, c.A.values.length, c.x.adv.mainFrame] ++
+    publicInputWords c.x.input ++ [c.x.rho]
+
+/-- **The input's word `i`** at a cut past phase A (`SBase`). -/
+theorem inp_word8 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
     (hfx : Fixed c.m0 fsz g) {d : MachineData} {todo : List HeapBlock} (hb : SBase c todo d)
-    (ret : BitVec 64) : ((A.env g d ret).load 2 128 8).toNat = c.hd.mainFrame := by
+    (ret : BitVec 64) {i off : Nat} (hi : i < (inW c).length) (hi24 : i < 24) (hoff : off = 8 * i) :
+    ((A.env g d ret).load 2 off 8).toNat = (inW c).getD i 0 := by
+  subst hoff
   have hb2 : (A.env g d ret).base 2 = c.inp := by
     refine Env.base_eq (n := 192) ?_
     show (A.regions g)[2]? = _
@@ -281,20 +290,27 @@ theorem mainFrame_word (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g :
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some]
     rw [hfx.regs .rsi]
     rfl
-  have hl : 16 < ([c.pI, c.A.instructions.length, c.pH, c.A.hints.length, c.pA, c.A.armSizes.length,
-      c.pNB, (nameBytes c.A.names).length, c.pNL, c.A.names.length, c.pS, c.A.streams.length,
-      c.pE, c.A.entries.length, c.pV, c.A.values.length, c.x.adv.mainFrame] ++
-      publicInputWords c.x.input ++ [c.x.rho]).length := by simp
-  have hw := natAt_wordOf (h.input.2.1.2 16 hl)
+  have hw := natAt_wordOf (h.input.2.1.2 i hi)
   rw [at'] at hw
   rw [load8, hb2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
-  show wordOf d.dmem (c.inp + BitVec.ofNat 64 128) 8 = c.x.adv.mainFrame
-  rw [show wordOf d.dmem (c.inp + BitVec.ofNat 64 128) 8 = wordOf c.m0.dmem (c.inp + BitVec.ofNat 64 128) 8 from
+  show wordOf d.dmem (c.inp + BitVec.ofNat 64 (8 * i)) 8 = _
+  rw [List.getD_eq_getElem _ _ hi, show wordOf d.dmem (c.inp + BitVec.ofNat 64 (8 * i)) 8 =
+      wordOf c.m0.dmem (c.inp + BitVec.ofNat 64 (8 * i)) 8 from
     wordOf_congr fun t ht ↦ by
       rw [addr_add]
-      obtain ⟨hR, hm⟩ := inp_R h (i := 128 + t) (by omega)
+      obtain ⟨hR, hm⟩ := inp_R h (i := 8 * i + t) (by omega)
       exact hb.2.2 _ hR hm]
   exact hw
+
+omit [Host] in
+theorem inW_length (c : SC) : (inW c).length = 24 := by
+  simp [inW, publicInputWords, limbWords]
+
+/-- **`main`'s frame**, the input's word `16`, at a cut past phase A (`SBase`). -/
+theorem mainFrame_word (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {todo : List HeapBlock} (hb : SBase c todo d)
+    (ret : BitVec 64) : ((A.env g d ret).load 2 128 8).toNat = c.hd.mainFrame :=
+  (inp_word8 h hrs hfx hb ret (i := 16) (by rw [inW_length]; decide) (by decide) rfl).trans rfl
 
 /-! ## The walks -/
 
@@ -570,13 +586,235 @@ theorem tail_final (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.
     exact hheld _ (held_frame h (by omega)) (frame_not_in h hrs hA.fixed (by omega)
       (hlim2 _ (by omega) (by omega) (.inl (by omega))))
 
-/-- **Phase H**, given the end from `h649` (`Program::new` and the return). -/
+/-! ## Past the checks: the names' buffer freed (649 to 669) -/
+
+section
+variable [Kraken.Labels]
+
+/-- **The hint map at `a` holds `byPc`**, as `Program::new` reads it: `MapHolds` unless the table is
+the empty singleton (`mask` `0`), whose entries are none. -/
+def MapOk (c : SC) (d : DataMem) (a : BitVec 64) (byPc : List (Nat × List RHint)) : Prop :=
+  (fieldOf d a 1 ≠ 0 → MapHolds c d a byPc) ∧ (fieldOf d a 1 = 0 → byPc = [] ∧ fieldOf d a 3 = 0)
+
+/-- **Before `Program::new`** (`.LBB19_133`, 669): `start` leads to `restPN`; RBX, R15, R12 the
+instructions' `Vec` (ghosts `33` to `35`), R14 `main`'s frame (ghost `100`, a `u32`); the
+instructions', the hint map's and the witness's blocks `start`'s; the instructions, the hint map
+(`MapOk`), the witness; ghosts `101` to `106` the public input's six words (the input's words `17`
+to `22`). -/
+def P669 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (prog : List Op) (byPc : List (Nat × List RHint))
+    (w : List (String × List (List E))),
+    Leads (start c.hd c.ct) o (restPN c.hd prog byPc w c.hd.mainFrame) ∧
+    (g 100).toNat = c.hd.mainFrame ∧ c.hd.mainFrame < 2 ^ 32 ∧
+    SBase c (vecBlock 48 (g 33).toNat (g 34).toNat ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++
+      wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat) d ∧
+    OpsVec d.dmem g prog ∧ MapOk c d.dmem c.mapA byPc ∧ WitVec d.dmem g w ∧
+    ∀ j < 6, (g (101 + j)).toNat = (inW c).getD (17 + j) 0
+
+end
+
+omit [Host] in
+theorem MapOk.of_holds [Kraken.Labels] {d : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
+    (h : MapHolds c d a byPc) : MapOk c d a byPc := by
+  refine ⟨fun _ ↦ h, fun hm ↦ ?_⟩
+  obtain ⟨ctrl, t, mp, hraw, hrep, hok, hitems, -⟩ := h
+  have hc1 : fieldOf d a 1 = t.mask := hraw.mask.2
+  have hc3 : fieldOf d a 3 = t.items := hraw.items.2
+  have h0 := (hrep.empty (hc1 ▸ hm)).1
+  refine ⟨List.eq_nil_of_length_eq_zero (by omega), by omega⟩
+
+omit [Host] in
+/-- The hint map (`MapOk`) and its blocks in memory that agrees on its 48 bytes and its blocks. -/
+theorem MapOk.frame [Kraken.Labels] {d d' : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
+    (h : MapOk c d a byPc) (hhdr : AgreeAt d d' a 48)
+    (hbl : ProverAsm.Model.End.Agree d d' (ProverAsm.Model.End.hintsBlocks d a))
+    (hok : HintsTableOk d a) :
+    MapOk c d' a byPc ∧ ProverAsm.Model.End.hintsBlocks d' a = ProverAsm.Model.End.hintsBlocks d a := by
+  have hf : ∀ k, 8 * k + 8 ≤ 48 → fieldOf d' a k = fieldOf d a k := fun k hk ↦ hhdr.field hk
+  obtain ⟨hHB, -⟩ := ProverAsm.Model.End.hints_congr hbl (fun _ hx ↦ hx) (fun k hk ↦ hf k (by omega)) hok
+  refine ⟨⟨fun hm ↦ ?_, fun hm ↦ ?_⟩, hHB⟩
+  · rw [hf 1 (by omega)] at hm
+    exact (MapHolds.frame (h.1 hm) hhdr (fun h0 ↦ absurd h0 hm) hbl).1
+  · rw [hf 1 (by omega)] at hm
+    rw [hf 3 (by omega)]
+    exact h.2 hm
+
+omit [Host] in
+/-- **The witness `Vec`** and its blocks in memory that agrees on its blocks. -/
+theorem WitVec.frame {d d' : DataMem} {g : Nat → BitVec 64} {w : List (String × List (List E))}
+    (h : WitVec d g w)
+    (hag : ∀ b ∈ wBlocks d (g 53).toNat (g 54).toNat (g 52).toNat, AgreeAt d d' b.1 b.2) :
+    WitVec d' g w ∧ wBlocks d' (g 53).toNat (g 54).toNat (g 52).toNat =
+      wBlocks d (g 53).toNat (g 54).toNat (g 52).toNat := by
+  obtain ⟨⟨hp0, hpal, hlen, hel⟩, h54, hle, hcap, hsh⟩ := h
+  have helem : ∀ j < (g 54).toNat, AgreeAt d d' (BitVec.ofNat 64 (g 53).toNat + BitVec.ofNat 64 (48 * j)) 48 := by
+    intro j hj
+    have hk : (g 52).toNat ≠ 0 := by omega
+    have hmem : (BitVec.ofNat 64 (g 53).toNat, 48 * (g 52).toNat) ∈
+        wBlocks d (g 53).toNat (g 54).toNat (g 52).toNat := by
+      unfold wBlocks
+      exact List.mem_append_right _ (by simp [vecBlock, hk])
+    exact (hag _ hmem).shift (by omega)
+  have hblk : ∀ j < (g 54).toNat, ∀ b ∈ elemBlocks d (BitVec.ofNat 64 (g 53).toNat + BitVec.ofNat 64 (48 * j)),
+      AgreeAt d d' b.1 b.2 := fun j hj b hb ↦ hag b (by
+    unfold wBlocks elemsBlocks
+    exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨j, List.mem_range'.mpr ⟨j, hj, by omega⟩, hb⟩))
+  have haddr : ∀ j, BitVec.ofNat 64 ((g 53).toNat + 48 * j) =
+      BitVec.ofNat 64 (g 53).toNat + BitVec.ofNat 64 (48 * j) := fun j ↦ BitVec.ofNat_add _ _
+  have hcongr : ∀ j < (g 54).toNat, elemBlocks d' (BitVec.ofNat 64 (g 53).toNat + BitVec.ofNat 64 (48 * j)) =
+      elemBlocks d (BitVec.ofNat 64 (g 53).toNat + BitVec.ofNat 64 (48 * j)) := by
+    intro j hj
+    have hx := hel j (by omega)
+    rw [haddr] at hx
+    refine ProverAsm.Model.End.Repr.elemBlocks_congr hx fun b hb i hi ↦ ?_
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact helem j hj i hi
+    · exact hblk j hj b hb i hi
+  refine ⟨⟨⟨hp0, hpal, hlen, fun i hi ↦ ?_⟩, h54, hle, hcap, fun i hi ↦ ?_⟩, ?_⟩
+  · have hx := hel i hi
+    rw [haddr] at hx ⊢
+    exact shimRepr.witnessElem_frame hx (helem i (by omega)) (hblk i (by omega))
+  · rw [(helem i hi).field (by omega), (helem i hi).field (by omega)]
+    exact hsh i hi
+  · unfold wBlocks elemsBlocks
+    congr 1
+    refine List.flatMap_congr fun j hj ↦ ?_
+    exact hcongr j (by have := List.mem_range'.mp hj; omega)
+
+omit [Host] in
+theorem vecBlock_mem {size : Nat} {cap ptr : BitVec 64} (h : cap.toNat ≠ 0) :
+    (BitVec.ofNat 64 ptr.toNat, size * cap.toNat) ∈ vecBlock size cap.toNat ptr.toNat := by
+  simp [vecBlock, h]
+
+/-- The public input's words at 669: the input's words `17` to `22`, copied to ghosts `101` to `106`. -/
+theorem pi_words (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {todo : List HeapBlock} (hb : SBase c todo d)
+    (ret : BitVec 64) :
+    ∀ j < 6, ((A.env g d ret).load 2 (136 + 8 * j) 8).toNat = (inW c).getD (17 + j) 0 := by
+  intro j hj
+  exact inp_word8 h hrs hfx hb ret (i := 17 + j) (by rw [inW_length]; omega) (by omega) (by omega)
+
+/-- The ghosts past 649: the public input's six words. -/
+def sgPI : List (Nat × Sym) :=
+  [(101, .load 2 136 8), (102, .load 2 144 8), (103, .load 2 152 8), (104, .load 2 160 8),
+    (105, .load 2 168 8), (106, .load 2 176 8)]
+
+/-- The frame bytes the copies before `Program::new` write (`208`, `64`, `400`, `832(%rsp)`). -/
+def limC : List (Nat × Nat × Nat) := [(0, 72, 88), (0, 216, 248), (0, 408, 432), (0, 840, 888)]
+
+/-- **From 649**: the names' buffer freed (or none), the copies, to 669. -/
+theorem h649_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.S)
+    (hD : (rspOf c.m0).toNat % 16 = 8) (hN : Ends c h669 (P669 c)) : Ends c h649 (P649 c) := by
+  intro g s hA
+  obtain ⟨o, prog, byPc, w, hlead, h100, hlt, hb, h30, h30lt, hops, hmap, hwv⟩ := hA.p
+  have hrs : h649.rs.take 6 = baseRs := rfl
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hf : fsz = 976 := rfl
+  have hmapOk := MapOk.of_holds hmap
+  have hok : HintsTableOk s.data.dmem c.mapA := let ⟨_, _, _, _, _, hok, _⟩ := hmap; hok
+  have hgen : ∀ d' : DataMem,
+      (∀ i, 616 ≤ i → i < 664 → d'.get? (c.base + BitVec.ofNat 64 i) = s.data.dmem.get? (c.base + BitVec.ofNat 64 i)) →
+      (∀ b ∈ vecBlock 48 (g 33).toNat (g 34).toNat ++ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA ++
+        wBlocks s.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat, AgreeAt s.data.dmem d' b.1 b.2) →
+      OpsVec d' g prog ∧
+      (MapOk c d' c.mapA byPc ∧ ProverAsm.Model.End.hintsBlocks d' c.mapA =
+        ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) ∧
+      (WitVec d' g w ∧ wBlocks d' (g 53).toNat (g 54).toNat (g 52).toNat =
+        wBlocks s.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat) := by
+    intro d' hhdr hag
+    refine ⟨OpsVec.frame hops fun h0 ↦ hag _ (List.mem_append_left _ (List.mem_append_left _ (vecBlock_mem h0))),
+      MapOk.frame hmapOk (fun i hi ↦ ?_) (fun b hb' ↦ hag b (List.mem_append_left _ (List.mem_append_right _ hb')))
+        hok,
+      WitVec.frame hwv fun b hb' ↦ hag b (List.mem_append_right _ hb')⟩
+    show d'.get? (c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 i) =
+      s.data.dmem.get? (c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 i)
+    rw [ProverAsm.Model.End.Repr.addr_add]
+    exact hhdr _ (by omega) (by omega)
+  have hlimF : ∀ i, 616 ≤ i → i < 664 → ∀ q ∈ (0, 0, 8) :: limC, q.1 = 0 ∧ (q.2.2 ≤ i ∨ i < q.2.1) := by
+    intro i h1 h2 q hq
+    simp only [limC, List.mem_cons, List.mem_nil_iff, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl | rfl <;> exact ⟨rfl, by simp only; omega⟩
+  have hsg : ∀ j < 6, gOf sgPI (h649.envAt c.k g s.data) (101 + j) =
+      (Sym.load 2 (136 + 8 * j) 8).eval (h649.envAt c.k g s.data) := by
+    intro j hj
+    interval_cases j <;> rfl
+  have hpi := pi_words h hrs hA.fixed hb (Host.addrOf (c.k + h649.ret)).toBitVec
+  refine At2.walk hp hA wH649 ⟨trivial, rfl, trivial⟩
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- No names' buffer: to 669.
+    have h30z : g 30 = 0#64 := ghost_eq0 hc.1
+    unfold nameOpBlocks at hb
+    rw [vecBlock_zero h30z, List.nil_append] at hb
+    refine hN _ s1 (edge_step h hrs hA hb hm hpc (B := h669) (P' := P669 c) (σs := sgPI) (p := 6)
+      (lim := limC) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (fresh2_none (by decide +kernel)) (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun q hq ↦ ?_)
+      fun hb1 hsame ↦ ?_)
+    · have henv : (h669.envAt c.k (gOf sgPI (h649.envAt c.k g s.data)) s1.data).base 0 = g 17 :=
+        Env.base_eq (n := fsz + 8) (by show (h669.regions _)[0]? = _; rw [Cut.regions_get]; rfl)
+      change q ∈ alignB at hq
+      simp only [alignB, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with rfl | rfl | rfl <;> exact align_ok h hD hA.fixed _ henv (by decide) (by decide)
+    obtain ⟨hops1, ⟨hmap1, hHB⟩, hwv1, hWB⟩ := hgen _
+      (fun i h1 h2 ↦ hsame _ (frame_not_in h hrs hA.fixed (by omega) fun q hq ↦
+        hlimF i h1 h2 q (List.mem_cons_of_mem _ hq)))
+      (fun b hb' i hi ↦ hsame _ (fresh_not_lim h hrs hA.fixed (by decide +kernel)
+        (let ⟨_, _, ht0, _⟩ := hb.2.1; (ht0.2 b hb').2.1 i hi)))
+    refine ⟨o, prog, byPc, w, hlead, h100, hlt, ?_, hops1, hmap1, hwv1, fun j hj ↦ ?_⟩
+    · show SBase c (vecBlock 48 (g 33).toNat (g 34).toNat ++ ProverAsm.Model.End.hintsBlocks s1.data.dmem c.mapA ++
+        wBlocks s1.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat) s1.data
+      rw [hHB, hWB]
+      exact hb1
+    · rw [hsg j hj]
+      exact hpi j hj
+  · -- The names' buffer freed, to 669.
+    have h30n : g 30 ≠ 0#64 := ghost_ne0 hc.1
+    unfold nameOpBlocks at hb
+    rw [vecBlock_ne h30n] at hb
+    have hrdi : reg s1.data .rdi = g 31 := hm.regs .rdi (.var 31) (by decide +kernel)
+    have hnd : ((g 31, 16 * (g 30).toNat) :: (vecBlock 48 (g 33).toNat (g 34).toNat ++
+        ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA ++
+        wBlocks s.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat)).Nodup :=
+      let ⟨_, _, ht, _⟩ := hb.2.1; ht.1
+    refine (give_call h hrs rfl rfl hA hb hm hpc (B := h669) rfl (lim := (0, 0, 8) :: limC)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (sg := sgPI) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
+      (fun d q hq ↦ ?_) (G := [(g 31, 16 * (g 30).toNat)])
+      (todo' := vecBlock 48 (g 33).toNat (g 34).toNat ++ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA ++
+        wBlocks s.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat)
+      (fun b hb' ↦ by rw [List.mem_singleton] at hb'; subst hb'; exact List.mem_cons_self)
+      hnd.of_cons (fun b hb' ↦ ⟨List.mem_cons_of_mem _ hb', fun hx ↦ by
+        rw [List.mem_singleton] at hx; subst hx; exact (List.nodup_cons.mp hnd).1 hb'⟩)
+      (hfree · _)
+      (fun σ hn ht hpre hdf _ _ _ ↦ free_gives hn ht hpre hdf List.mem_cons_self hrdi)
+      fun s2 hb2 hkeep hheld ↦ ?_).bind fun s2 h2 ↦ hN _ s2 h2
+    · have henv : (h669.envAt c.k (gOf sgPI (h649.envAt c.k g s.data)) d).base 0 = g 17 :=
+        Env.base_eq (n := fsz + 8) (by show (h669.regions _)[0]? = _; rw [Cut.regions_get]; rfl)
+      change q ∈ alignB at hq
+      simp only [alignB, List.mem_cons, List.mem_nil_iff, or_false] at hq
+      rcases hq with rfl | rfl | rfl <;> exact align_ok h hD hA.fixed _ henv (by decide) (by decide)
+    obtain ⟨hops1, ⟨hmap1, hHB⟩, hwv1, hWB⟩ := hgen _
+      (fun i h1 h2 ↦ hheld _ (held_frame h (by omega)) (frame_not_in h hrs hA.fixed (by omega)
+        (hlimF i h1 h2)))
+      (fun b hb' i hi ↦ hkeep b (List.mem_cons_of_mem _ hb') (fun hx ↦ by
+        rw [List.mem_singleton] at hx; subst hx; exact (List.nodup_cons.mp hnd).1 hb') i hi)
+    refine ⟨o, prog, byPc, w, hlead, h100, hlt, ?_, hops1, hmap1, hwv1, fun j hj ↦ ?_⟩
+    · show SBase c (vecBlock 48 (g 33).toNat (g 34).toNat ++ ProverAsm.Model.End.hintsBlocks s2.data.dmem c.mapA ++
+        wBlocks s2.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat) s2.data
+      rw [hHB, hWB]
+      exact hb2
+    · rw [hsg j hj]
+      exact hpi j hj
+
+/-- **Phase H**, given the end from `h669` (`Program::new` and the return). -/
 theorem tailWalk (h : SHyp c) (hp : Placed code c.k) (C : StartCallees c.rt c.S c.H c.SM)
-    (hD : (rspOf c.m0).toNat % 16 = 8) (hPN : Ends c h649 (P649 c)) : TailWalk c :=
-  fun _ ↦ tail_final h hp C hD hPN
+    (hD : (rspOf c.m0).toNat % 16 = 8) (hN : Ends c h669 (P669 c)) : TailWalk c :=
+  fun _ ↦ tail_final h hp C hD (h649_final h hp C.free hD hN)
 
 end
 
 end
+
+#guard_axioms tailWalk
 
 end ProverX64V3Clmul.Shim.Start
