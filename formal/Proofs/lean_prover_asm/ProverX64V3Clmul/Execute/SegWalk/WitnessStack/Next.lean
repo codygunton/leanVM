@@ -309,7 +309,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     have hw := wordAt_write hm (r := 0) (o := 152) (by rw [hreg]; rfl) (by decide) ok_popLen
     rw [len24T_eval hL46 (by omega), FrameAddress.sub8_add _ _ (by decide)] at hw
     exact hw
-  have H0 : HeadAt k (c.at σ1 h1 c.s tb1 st1.data) ptr (c.fp + base) vs 0 st1 :=
+  have H0 : HeadAt loopCode k (c.at σ1 h1 c.s tb1 st1.data) ptr (c.fp + base) vs 0 st1 :=
     { pc := hpc
       rsp := hr'
       df := hdf'
@@ -333,7 +333,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     show st1.data.regs.get64 .r15 = _
     rw [hm.regs .r15 _ hr15]
     exact hA.fixed.regs .r15
-  refine (loop_run (c := c.at σ1 h1 c.s tb1 st1.data) hp hO hG hSp Hc V hn0 H0).mono
+  refine (loop_run loopCode (c := c.at σ1 h1 c.s tb1 st1.data) hp hO hG hSp Hc V hn0 H0).mono
     fun st2 h ↦ h.imp (fun ⟨hpc2, LE⟩ ↦ ?_) id
   obtain ⟨hr2, hdf2, hr152, hkeep2, σ2, h2, tb2, hsL⟩ := LE
   refine ⟨hpc2, hrun, vs, _, hmod,

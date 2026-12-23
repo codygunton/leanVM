@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH known_of_wordAt toNat_ofNat_of_wordAt
   out_frame out_seg toNat_ofNat_lt ult_ofNat)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF gE ExOk regions_eq base_rs AtP PN PX LPre
-  KeptG keptGh lookup_none frIn_of trunc_eval stepped_keep cut_rsp)
+  KeptG keptGh lookup_none frIn_of trunc_eval stepped_keep cut_rsp allOf_mem)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (maxCells)
@@ -86,13 +86,14 @@ def IterW (R : BitVec 64) (p : BitVec 64) : Prop :=
 /-- **After an iteration**, at `st`: RSP `R`, the direction flag clear, `put` done (a step from
 the head), R15 kept, the frame kept outside `IterW`; at the head with `24 (j + 1)` in R13 and the
 next cell in RBX while `j + 1 < n`, else at the hint loop's next hint. -/
-def IterOut [Host] (k : Nat) (X : PCtx) (n j : Nat) (st : MachineState) : Prop :=
+def IterOut [Host] (Q : LoopCode) (k : Nat) (X : PCtx) (n j : Nat) (st : MachineState) : Prop :=
   rspOf st.data = X.d.R ∧ st.data.df = false ∧
     PutKit.Stepped X fr (X.d.s.put X.t X.v) (fun _ ↦ True) st.data ∧
     reg st.data .r15 = reg X.d.m0 .r15 ∧
     (∀ p, InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p → ¬ IterW X.d.R p →
       st.data.dmem.get? p = X.d.m0.dmem.get? p) ∧
-    ((j + 1 < n ∧ st.pc = Host.addrOf (k + 950) ∧ reg st.data .r13 = BitVec.ofNat 64 (24 * (j + 1)) ∧
+    ((j + 1 < n ∧ st.pc = Host.addrOf (k + Q.i) ∧
+        reg st.data .r13 = BitVec.ofNat 64 (24 * (j + 1)) ∧
         reg st.data .rbx = BitVec.ofNat 64 (X.t + 1)) ∨
       (j + 1 = n ∧ st.pc = Host.addrOf (k + 250)))
 
@@ -100,7 +101,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {X : PCtx} {n : Nat} {ptr : BitVec 64} {j : Nat}
+variable [Host] {k : Nat} {X : PCtx} {n : Nat} {ptr : BitVec 64} {j : Nat} (Q : LoopCode)
 
 theorem LoopAt.exOk (L : LoopAt X n ptr j) : ExOk X := by
   intro p hp
@@ -133,45 +134,46 @@ theorem LoopAt.lgh (L : LoopAt X n ptr j) {g : Nat → BitVec 64} (hg : Gh X g) 
 
 /-- The head's regions. -/
 theorem head_regions (H : HFrame X.d) (L : LoopAt X n ptr j) {d : MachineData} :
-    (head.envAt k (gHd X (valA ptr j)) d).regions =
+    ((headAt Q.i).envAt k (gHd X (valA ptr j)) d).regions =
       [(X.d.R - 8#64, 2808), (X.d.sa, 272), (valA ptr j, 24)] := by
-  exact (regions_eq (k := k) (B := head) (rest := [(22, 24)]) rfl (gHd_gh H L)).trans rfl
+  exact (regions_eq (k := k) (B := headAt Q.i) (rest := [(22, 24)]) rfl (gHd_gh H L)).trans rfl
 
 /-- **The head's state matches the cut `head`.** -/
 theorem head_match (H : HFrame X.d) (L : LoopAt X n ptr j) :
-    Match (head.envAt k (gHd X (valA ptr j)) X.d.m0) head.S X.d.m0 := by
+    Match ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0) (headAt Q.i).S X.d.m0 := by
   have hg := gHd_gh H L
   have hl := L.lgh hg
   have hS := H.on.held.full
-  have hreg := head_regions (k := k) (d := X.d.m0) H L
-  have b0 : (head.envAt k (gHd X (valA ptr j)) X.d.m0).base 0 = X.d.R - 8#64 :=
+  have hreg := head_regions Q (k := k) (d := X.d.m0) H L
+  have b0 : ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0).base 0 = X.d.R - 8#64 :=
     Env.base_eq (by rw [hreg]; rfl)
-  have b1 : (head.envAt k (gHd X (valA ptr j)) X.d.m0).base 1 = X.d.sa :=
+  have b1 : ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0).base 1 = X.d.sa :=
     Env.base_eq (by rw [hreg]; rfl)
-  have b2 : (head.envAt k (gHd X (valA ptr j)) X.d.m0).base 2 = valA ptr j :=
+  have b2 : ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0).base 2 = valA ptr j :=
     Env.base_eq (by rw [hreg]; rfl)
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w' hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
     (fun p hp ↦ ?_) (fun p hp ↦ by cases hp) (fun p hp ↦ ?_)
-  · simp only [head, mkCut, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+  · simp only [headAt, mkCut, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl
-    · show rspOf X.d.m0 = (head.envAt k _ X.d.m0).base 0 + BitVec.ofInt 64 8
+    · show rspOf X.d.m0 = ((headAt Q.i).envAt k _ X.d.m0).base 0 + BitVec.ofInt 64 8
       rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show X.d.m0.regs.get64 .r13 = gHd X (valA ptr j) 50
       rw [hl.1]; exact L.r13
     · show X.d.m0.regs.get64 .rbx = gHd X (valA ptr j) 33
       rw [hg.t]; exact L.rbx
     · exact ((gHd_fixed (a := valA ptr j)).regs .r15).symm
-  · simp only [head, mkCut, frameWords, segWords, List.mem_append, List.mem_cons,
+  · simp only [headAt, mkCut, frameWords, segWords, List.mem_append, List.mem_cons,
       List.not_mem_nil, or_false] at hw
-    change X.d.m0.dmem.get? ((head.envAt k _ X.d.m0).base w'.r + BitVec.ofNat 64 (w'.off + i)) =
-      some (Sym.byteOf (w'.v.eval (head.envAt k _ X.d.m0)) i)
+    change X.d.m0.dmem.get? (((headAt Q.i).envAt k _ X.d.m0).base w'.r +
+        BitVec.ofNat 64 (w'.off + i)) =
+      some (Sym.byteOf (w'.v.eval ((headAt Q.i).envAt k _ X.d.m0)) i)
     rcases hw with ((rfl | rfl | rfl) | rfl | rfl | rfl | rfl) | rfl | rfl | rfl | rfl | rfl | rfl <;>
       dsimp only at hi ⊢
     · rw [b0]
       refine known_of_wordAt (FrameAddress.frameW (o := 0) (by
         rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact L.segW)) ?_ i hi
-      show ((head.envAt k _ X.d.m0).base 1 + BitVec.ofInt 64 0).toNat = _
+      show (((headAt Q.i).envAt k _ X.d.m0).base 1 + BitVec.ofInt 64 0).toNat = _
       rw [b1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · rw [b0]
       exact known_of_wordAt (FrameAddress.frameW L.ptrW)
@@ -216,10 +218,10 @@ theorem head_match (H : HFrame X.d) (L : LoopAt X n ptr j) :
       exact known_of_wordAt hS.pages.2
         (by show (gHd X (valA ptr j) 46).toNat = _; rw [hg.n]
             exact toNat_ofNat_of_wordAt hS.pages.2 le_rfl) i hi
-  · simp only [head, mkCut, List.mem_singleton] at hp
+  · simp only [headAt, mkCut, List.mem_singleton] at hp
     subst hp
     show (mkAdd64 (.var 52) (.var 50)).eval _ =
-      (head.envAt k (gHd X (valA ptr j)) X.d.m0).base 2 + BitVec.ofInt 64 0
+      ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0).base 2 + BitVec.ofInt 64 0
     rw [eval_mkAdd64, b2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     show gHd X (valA ptr j) 52 + gHd X (valA ptr j) 50 = _
     rw [hl.1, hl.2.2]
@@ -227,12 +229,12 @@ theorem head_match (H : HFrame X.d) (L : LoopAt X n ptr j) :
 
 /-- **The head's machine is at the cut `head`.** -/
 theorem head_at (H : HFrame X.d) (L : LoopAt X n ptr j) :
-    At2 k X.d.m0 8 (Out X.d) NoH head (PH X) (gHd X (valA ptr j))
-      ⟨X.d.m0, Host.addrOf (k + 950)⟩ where
+    At2 k X.d.m0 8 (Out X.d) NoH (headAt Q.i) (PH X) (gHd X (valA ptr j))
+      ⟨X.d.m0, Host.addrOf (k + Q.i)⟩ where
   pc := rfl
   fixed := gHd_fixed
   wf := by
-    have hreg := head_regions (k := k) (d := X.d.m0) H L
+    have hreg := head_regions Q (k := k) (d := X.d.m0) H L
     have A01 : Apart (X.d.R - 8#64) 2808 X.d.sa 272 := H.frame.seg _ List.mem_cons_self
     have A02 : Apart (X.d.R - 8#64) 2808 (valA ptr j) 24 := L.valFrame.symm
     have A12 : Apart X.d.sa 272 (valA ptr j) 24 := L.valSeg.symm
@@ -244,7 +246,7 @@ theorem head_at (H : HFrame X.d) (L : LoopAt X n ptr j) :
     rw [hreg] at h1 h2
     have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
     have hr'3 : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
-    have hro : (head.envAt k (gHd X (valA ptr j)) X.d.m0).roRegions = [2] := rfl
+    have hro : ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0).roRegions = [2] := rfl
     rw [hro] at hr
     interval_cases r <;> simp at hr <;>
       simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
@@ -254,12 +256,12 @@ theorem head_at (H : HFrame X.d) (L : LoopAt X n ptr j) :
         Option.some.injEq, Prod.mk.injEq] at h2 <;> obtain ⟨rfl, rfl⟩ := h2
     all_goals first
       | exact absurd rfl hne | exact A01 | exact A02 | exact A01.symm | exact A12
-  m := head_match H L
+  m := head_match Q H L
   kept := fun _ h ↦ h
   frame := fun _ _ ↦ rfl
   outer r b m hr _ := by
-    have hreg := head_regions (k := k) (d := X.d.m0) H L
-    have hr' : (head.envAt k (gHd X (valA ptr j)) X.d.m0).regions[r]? = some (b, m) := hr
+    have hreg := head_regions Q (k := k) (d := X.d.m0) H L
+    have hr' : ((headAt Q.i).envAt k (gHd X (valA ptr j)) X.d.m0).regions[r]? = some (b, m) := hr
     rw [hreg] at hr'
     have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp hr').1
     interval_cases r <;>
@@ -307,32 +309,35 @@ theorem LoopAt.lpre (H : HFrame X.d) (L : LoopAt X n ptr j) : LPre X fr alOs whe
 and `32(%rsp)`. -/
 theorem head_ens (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X n ptr j)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.d.m0 8 (Out X.d) NoH head (PH X) g st) :
-    Eventually (step1 Host.exe) (AtP k X ens (PN X fr)) st := by
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH (headAt Q.i) (PH X) g st) :
+    Eventually (step1 Host.exe) (AtP k X (ensAt Q.i) (PN X fr)) st := by
   obtain ⟨hg, -, -⟩ := hA.p
   have B := L.lpre H
-  refine hA.walk hp wH ⟨trivial, trivial⟩ ⟨fun st' hl' ↦ ?_, trivial⟩
-  obtain ⟨hm, -, hpc⟩ := hl'
+  obtain ⟨cs, lv, hw, hlv⟩ := Q.hd
+  refine hA.walk hp hw (allOf_of_forall fun lf hlf ↦ by rw [(hlv lf hlf).1]; trivial)
+    (allOf_of_forall fun lf hlf st' ⟨hm, _, hpc⟩ ↦ ?_)
+  obtain ⟨hs, hok, hcov, hσE⟩ := hlv lf hlf
+  rw [hs] at hpc
   have hu : X.d.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt H.on.held.full.seg.used
-  have hσ := lookup_none (σ := σHE wH.S0) (ks := [47]) rfl (by decide)
-  have hg' : Gh X (gOf (σHE wH.S0) (head.envAt k g st.data)) := hg.over L.exOk hσ
-  have h47 : gOf (σHE wH.S0) (head.envAt k g st.data) 47 =
+  have hσ := lookup_none (σ := σHE lf.S) (ks := [47]) (by rw [hσE]; rfl) (by decide)
+  have hg' : Gh X (gOf (σHE lf.S) ((headAt Q.i).envAt k g st.data)) := hg.over L.exOk hσ
+  have h47 : gOf (σHE lf.S) ((headAt Q.i).envAt k g st.data) 47 =
       BitVec.ofNat 64 (max X.d.s.seg.used (X.t + 1)) := by
-    show (sv (σHE wH.S0) 47).eval _ = _
-    rw [ok_HE_used]
+    show (sv (σHE lf.S) 47).eval _ = _
+    rw [hσE]
     exact usedT_eval hg.t hg.used (by have := L.tlt; omega) hu
-  exact .done _ (PutKit.ens_leaf B (A := head) (B := ens) (rest := [(22, 24)]) (limF := limHF)
-    rfl rfl ⟨rfl, rfl, rfl⟩ rfl (by simp [ens, mkCut, usedW]) hA (fun h ↦ h) ok_HE.1 ok_HE.2
-    (by decide) hg' h47 hm hpc)
+  exact .done _ (PutKit.ens_leaf B (A := headAt Q.i) (B := ensAt Q.i) (rest := [(22, 24)])
+    (limF := limHF) rfl rfl ⟨rfl, rfl, rfl⟩ rfl (by simp [ensAt, mkCut, usedW]) hA (fun h ↦ h)
+    hok hcov (by decide) hg' h47 hm hpc)
 
 /-- **One iteration's `put`**: from the head, `put` done at `exit`, or a stop entry. -/
 theorem iter_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : HFrame X.d) (L : LoopAt X n ptr j) :
-    Eventually (step1 Host.exe) (fun st ↦ AtP k X exit (PX X fr) st ∨ AtStop st)
-      ⟨X.d.m0, Host.addrOf (k + 950)⟩ :=
-  (head_ens hp H L (head_at H L)).bind fun _ hN ↦
-    PutKit.run_ens hp hO hG hSp (L.lpre H) cuts_ok walks
+    Eventually (step1 Host.exe) (fun st ↦ AtP k X (exitAt Q.i) (PX X fr) st ∨ AtStop st)
+      ⟨X.d.m0, Host.addrOf (k + Q.i)⟩ :=
+  (head_ens Q hp H L (head_at Q H L)).bind fun _ hN ↦
+    PutKit.run_ens hp hO hG hSp (L.lpre H) (cutsAt_ok Q.i) Q.walks
       (fun env hg ↦ by
         show (env.vars 31).toNat % 256 ^ 8 = _
         rw [hg.v1]
@@ -341,7 +346,7 @@ theorem iter_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
         show (env.vars 32).toNat % 256 ^ 8 = _
         rw [hg.v2]
         exact Nat.mod_eq_of_lt X.v.c2.lane.toBitVec.isLt)
-      (fun h ↦ absurd h (by decide)) hN
+      (fun h ↦ absurd h (by show ¬ false = true; decide)) hN
 
 /-- The frame's bounds: `R` at least 8, the frame's 2800 bytes from it not wrapping. -/
 theorem frame_num (H : HFrame X.d) : 8 ≤ X.d.R.toNat ∧ X.d.R.toNat + 2800 ≤ 2 ^ 64 := by
@@ -356,12 +361,13 @@ theorem frame_num (H : HFrame X.d) : 8 ≤ X.d.R.toNat ∧ X.d.R.toNat + 2800 �
 (`IterOut`). -/
 theorem exit_next (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X n ptr j)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.d.m0 8 (Out X.d) NoH exit (PX X fr) g st) :
-    Eventually (step1 Host.exe) (IterOut k X n j) st := by
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH (exitAt Q.i) (PX X fr) g st) :
+    Eventually (step1 Host.exe) (IterOut Q k X n j) st := by
   obtain ⟨hg, hdf, hst⟩ := hA.p
   have hl := L.lgh hg
-  have hreg := regions_eq (k := k) (B := exit) (rest := []) rfl hg (d := st.data)
-  have hb0 : (exit.envAt k g st.data).base 0 = X.d.R - 8#64 := Env.base_eq (by rw [hreg]; rfl)
+  have hreg := regions_eq (k := k) (B := exitAt Q.i) (rest := []) rfl hg (d := st.data)
+  have hb0 : ((exitAt Q.i).envAt k g st.data).base 0 = X.d.R - 8#64 :=
+    Env.base_eq (by rw [hreg]; rfl)
   have hN := frame_num H
   have e8 : (X.d.R - 8#64).toNat = X.d.R.toNat - 8 :=
     ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
@@ -385,7 +391,7 @@ theorem exit_next (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X n ptr j)
     refine hA.frame p fun h ↦ ?_
     rcases h with ⟨q, hq, b, sz, hb, hq1, hq2⟩ | h | h | h
     · rw [hreg] at hb
-      simp only [exit, mkCut, dirtyRs, List.mem_cons, List.not_mem_nil, or_false] at hq
+      simp only [exitAt, mkCut, dirtyRs, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl <;>
         simp only [List.map_nil, List.getElem?_cons_zero, List.getElem?_cons_succ,
           Option.some.injEq, Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;>
@@ -409,16 +415,18 @@ theorem exit_next (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X n ptr j)
       rw [Option.isNone_iff_eq_none] at h
       rw [h] at hm
       cases hm
-  obtain ⟨hnil, hrsp, hr13, hrbx, hr15⟩ := ok_X
-  have eC : (SBool.cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))).eval
-      (exit.envAt k g st.data) = decide (n = j + 1) := by
+  have eC : xCond.eval
+      ((exitAt Q.i).envAt k g st.data) = decide (n = j + 1) := by
     show CmpOp.apply .eq .W64 (g 51) (BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 50)) = _
     rw [hl.2.1, hl.1]
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     rw [← BitVec.ofNat_add, Arith.Put.eq64 hnL (by omega)]
     simp only [decide_eq_decide]
     omega
-  have leaf : ∀ st' : MachineState, Match (exit.envAt k g st.data) wX.S0 st'.data →
+  have leaf : ∀ (S : SState) (st' : MachineState), writesWithin S [] = true →
+      S.reg .rsp = some (.ptr 0 8) → S.reg .r13 = some (.bin .add .W64 (.lit 24) (.var 50)) →
+      S.reg .rbx = some (.bin .add .W32 (.var 33) (.lit 1)) → S.reg .r15 = some (.var 15) →
+      Match ((exitAt Q.i).envAt k g st.data) S st'.data →
       rspOf st'.data = X.d.R ∧ st'.data.df = false ∧
         PutKit.Stepped X fr (X.d.s.put X.t X.v) (fun _ ↦ True) st'.data ∧
         reg st'.data .r15 = reg X.d.m0 .r15 ∧
@@ -426,16 +434,16 @@ theorem exit_next (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X n ptr j)
           st'.data.dmem.get? p = X.d.m0.dmem.get? p) ∧
         reg st'.data .r13 = BitVec.ofNat 64 (24 * (j + 1)) ∧
         reg st'.data .rbx = BitVec.ofNat 64 (X.t + 1) := by
-    intro st' hm
+    intro S st' hnil hrsp hr13 hrbx hr15 hm
     have hsame : ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
       hm.sameOutside_within hA.wf hnil p fun ⟨_, hq, _⟩ ↦ by cases hq
     refine ⟨?_, hm.df.trans hdf, stepped_keep H hst
-      (cut_rsp (B := exit) (rest := []) rfl rfl hA hg) (hm.kept_ro hA.wf) hsame
+      (cut_rsp (B := exitAt Q.i) (rest := []) rfl rfl hA hg) (hm.kept_ro hA.wf) hsame
       (ProverAsm.Model.Segments.SegMem.keeps_put X.d.s X.t X.v).1 fun _ h ↦ h, ?_,
       fun p hp hn ↦ (hsame p).trans (hkeep p hp hn), ?_, ?_⟩
     · show st'.data.regs.get64 .rsp = _
       rw [hm.regs .rsp _ hrsp]
-      show (exit.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = X.d.R
+      show ((exitAt Q.i).envAt k g st.data).base 0 + BitVec.ofInt 64 8 = X.d.R
       rw [hb0]
       exact BitVec.sub_add_cancel _ _
     · show st'.data.regs.get64 .r15 = _
@@ -458,18 +466,23 @@ theorem exit_next (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X n ptr j)
       simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_add,
         BitVec.toNat_ofNat]
       omega
-  refine hA.walk hp wX ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩ <;>
-    intro st' ⟨hm, hcd, hpc⟩
-  · have h : (SBool.cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))).eval
-        (exit.envAt k g st.data) = true := hcd.1
+  obtain ⟨cs, lv, hw, hlv⟩ := Q.ex
+  refine hA.walk hp hw (allOf_of_forall fun lf hlf ↦ ?_)
+    (allOf_of_forall fun lf hlf st' ⟨hm, hcd, hpc⟩ ↦ ?_)
+  · rcases (hlv lf hlf).2.2.2.2.2 with ⟨hs, -⟩ | ⟨hs, -⟩ <;> rw [hs] <;> trivial
+  obtain ⟨hnil, hrsp, hr13, hrbx, hr15, hcase⟩ := hlv lf hlf
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := leaf lf.S st' hnil hrsp hr13 hrbx hr15 hm
+  rcases hcase with ⟨hs, hc⟩ | ⟨hs, hc⟩ <;> rw [hs] at hpc
+  · have h : xCond.eval ((exitAt Q.i).envAt k g st.data) = true :=
+      allOf_mem (P := fun p : SBool × Bool ↦ p.1.eval ((exitAt Q.i).envAt k g st.data) = p.2)
+        hcd hc
     rw [eC] at h
-    obtain ⟨a1, a2, a3, a4, a5, -⟩ := leaf st' hm
     exact .done _ ⟨a1, a2, a3, a4, a5, .inr ⟨(of_decide_eq_true h).symm, hpc⟩⟩
-  · have h : (SBool.cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))).eval
-        (exit.envAt k g st.data) = false := hcd.1
+  · have h : xCond.eval ((exitAt Q.i).envAt k g st.data) = false :=
+      allOf_mem (P := fun p : SBool × Bool ↦ p.1.eval ((exitAt Q.i).envAt k g st.data) = p.2)
+        hcd hc
     rw [eC] at h
     have hne : n ≠ j + 1 := of_decide_eq_false h
-    obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := leaf st' hm
     exact .done _ ⟨a1, a2, a3, a4, a5, .inl ⟨by omega, hpc, a6, a7⟩⟩
 
 end

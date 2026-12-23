@@ -52,23 +52,26 @@ sym_walk wX := run code jt [head.i, 250] exit.i exit.S
 /-- The frame words the loop's cuts state 16-aligned: `192(%rsp)`. -/
 def alOs : List Nat := [200]
 
-/-- The loop's `put` as a `PutKit` copy. -/
-def cuts : Cuts where
-  ens := ens
-  pgSlot := pgSlot
-  cell := cell
-  stored := stored
-  ret := gret
-  grow := grow
-  evSlot := evSlot
-  linked := linked
-  afterSpread := afterSpread
-  exit := exit
+/-- The loop's `put` as a `PutKit` copy, its head at `i`. -/
+def cutsAt (i : Nat) : Cuts where
+  ens := ensAt i
+  pgSlot := pgSlotAt i
+  cell := cellAt i
+  stored := storedAt i
+  ret := gretAt i
+  grow := growAt i
+  evSlot := evSlotAt i
+  linked := linkedAt i
+  afterSpread := afterSpreadAt i
+  exit := exitAt i
   D := dirtyRs
   vo := 192
   w1 := .var 31
   w2 := .var 32
   sameRw := false
+
+/-- `WitnessStack`'s loop's `put`. -/
+abbrev cuts : Cuts := cutsAt 950
 
 /-- The stream: `sp + 40 sid` as the code forms it. -/
 def streamSym : Sym :=
@@ -110,11 +113,41 @@ def climPop : List (Nat × Nat × Nat) := [(0, 2320, 2392), (3, 32, 40)]
 def resPop : List (Nat × Nat × Nat) := [(0, 2320, 44), (0, 2328, 45), (0, 2336, 46)]
 
 
+/-- `exit`'s test: the last value (`24 len = 24 (j + 1)`). -/
+def xCond : SBool := .cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))
+
+/-- **The head's leaf**: to `ens`, `ensure`'s `used` (`usedT`). -/
+def HdLeaf (i : Nat) (lf : Leaf) : Prop :=
+  lf.stop = .at (ensAt i).i ∧
+    edgeOk2 (σHE lf.S) (headAt i) (ensAt i) 2 lf.S (limHF ++ [(1, 248, 256)]) = true ∧
+    ((headAt i).dirty ++ (limHF ++ [(1, 248, 256)])).all
+      (covered (σHE lf.S) [] (headAt i) (ensAt i)) = true ∧
+    σHE lf.S = [(47, usedT)]
+
+/-- **`exit`'s leaves**: writing nothing; RSP, R13 `24 (j + 1)`, RBX the next cell, R15; after the
+last value the next hint (250), else the head. -/
+def XLeaf (i : Nat) (lf : Leaf) : Prop :=
+  writesWithin lf.S [] = true ∧ lf.S.reg .rsp = some (.ptr 0 8) ∧
+    lf.S.reg .r13 = some (.bin .add .W64 (.lit 24) (.var 50)) ∧
+    lf.S.reg .rbx = some (.bin .add .W32 (.var 33) (.lit 1)) ∧
+    lf.S.reg .r15 = some (.var 15) ∧
+    ((lf.stop = .at 250 ∧ (xCond, true) ∈ lf.conds) ∨ (lf.stop = .at i ∧ (xCond, false) ∈ lf.conds))
+
+/-- **A copy of the values' loop** in `walk::<Segment>`, its head at `i`, `jt` its jumps: the
+`put`'s cuts and walks (`PutKit`), the head's and `exit`'s walks. `WitnessStack`'s is at 950,
+`WitnessHeap`'s at 671. -/
+structure LoopCode where
+  i : Nat
+  jt : List (Nat × Nat)
+  walks : Walks (cutsAt i) jt
+  hd : WalkOf jt (headAt i) (HdLeaf i)
+  ex : WalkOf jt (exitAt i) (XLeaf i)
+
 end
 
 public section
 
-theorem cuts_ok : cuts.Ok alOs where
+theorem cutsAt_ok (i : Nat) : (cutsAt i).Ok alOs where
   ens := ⟨rfl, rfl, rfl⟩
   ensB := rfl
   ensR := rfl
@@ -125,8 +158,9 @@ theorem cuts_ok : cuts.Ok alOs where
   cellA := rfl
   cellB := rfl
   cellD := rfl
-  covConf := by decide +kernel
-  covSame := by decide +kernel
+  -- The cuts' coverage and words do not depend on where the loop is: closed checks.
+  covConf := by rfl
+  covSame := by rfl
   stored := ⟨rfl, rfl, rfl⟩
   storedA := rfl
   storedB := rfl
@@ -142,14 +176,17 @@ theorem cuts_ok : cuts.Ok alOs where
   linkedA := rfl
   linkedB := rfl
   linkedR := rfl
-  vo := by decide
+  vo := by show 192 + 24 ≤ 2800; decide
   val := fun _ hw ↦ by
-    simp only [cuts, PutKit.valAt, List.mem_cons, List.not_mem_nil, or_false] at hw
+    simp only [cutsAt, PutKit.valAt, List.mem_cons, List.not_mem_nil, or_false] at hw
+    show _ ∈ frameWords ++ valWords
     rcases hw with rfl | rfl | rfl <;> decide
   after := ⟨rfl, rfl, rfl⟩
   afterA := rfl
   exit := ⟨rfl, rfl, rfl⟩
   exitA := rfl
+
+theorem cuts_ok : cuts.Ok alOs := cutsAt_ok 950
 
 /-- The entry's leaves: the run within `MAX_CELLS` (to `chk`), `ExecError::new`. -/
 theorem ok_entryChk : edgeOk2 [] entry chk 4 wEntry.S0 [] = true ∧
@@ -341,6 +378,16 @@ theorem ok_X : writesWithin wX.S0 [] = true ∧ wX.S0.reg .rsp = some (.ptr 0 8)
     wX.S0.reg .r13 = some (.bin .add .W64 (.lit 24) (.var 50)) ∧
     wX.S0.reg .rbx = some (.bin .add .W32 (.var 33) (.lit 1)) ∧
     wX.S0.reg .r15 = some (.var 15) := by decide +kernel
+
+/-- **`WitnessStack`'s loop.** -/
+@[expose] def loopCode : LoopCode where
+  i := 950
+  jt := jt
+  walks := walks
+  hd := .of wH ⟨⟨rfl, ok_HE.1, ok_HE.2, ok_HE_used⟩, trivial⟩
+  ex := .of wX ⟨⟨ok_X.1, ok_X.2.1, ok_X.2.2.1, ok_X.2.2.2.1, ok_X.2.2.2.2, .inl ⟨rfl,
+      List.mem_cons_self⟩⟩, ⟨ok_X.1, ok_X.2.1, ok_X.2.2.1, ok_X.2.2.2.1, ok_X.2.2.2.2,
+      .inr ⟨rfl, List.mem_cons_self⟩⟩, trivial⟩
 
 theorem ok_popLen : ∀ i < 8, findWrite 0 (152 + i) wPopRet.S2.mem = some (len24T, i) := by
   decide +kernel

@@ -52,9 +52,10 @@ structure ValsOk [Kraken.Labels] (c : HCtx) (ptr : BitVec 64) (b : Nat) (vs : Li
   bLt : b + vs.length ≤ maxCells
 
 /-- **At the loop's head after `j` values**, over the loop's context `c`. -/
-structure HeadAt [Host] (k : Nat) (c : HCtx) (ptr : BitVec 64) (b : Nat) (vs : List E) (j : Nat)
+structure HeadAt [Host] (Q : LoopCode) (k : Nat) (c : HCtx) (ptr : BitVec 64) (b : Nat)
+    (vs : List E) (j : Nat)
     (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + 950)
+  pc : st.pc = Host.addrOf (k + Q.i)
   rsp : rspOf st.data = c.R
   df : st.data.df = false
   r13 : reg st.data .r13 = BitVec.ofNat 64 (24 * j)
@@ -78,7 +79,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {c : HCtx}
+variable [Host] {k : Nat} {c : HCtx} (Q : LoopCode)
 
 /-! ## The bytes the loop reads -/
 
@@ -217,7 +218,7 @@ theorem kept_word {R : BitVec 64} (hN : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^
 
 /-- **The head's piece**: at the head after `j` values, the loop at `X`'s entry. -/
 theorem loopAt_of (H : HFrame c) {ptr : BitVec 64} {b : Nat} {vs : List E} (V : ValsOk c ptr b vs)
-    {j : Nat} (hj : j < vs.length) {st : MachineState} (hA : HeadAt k c ptr b vs j st)
+    {j : Nat} (hj : j < vs.length) {st : MachineState} (hA : HeadAt Q k c ptr b vs j st)
     {σ' : RtState} {h' : SegHdrs} {tb' : Option GPowHdr}
     (hs : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h'
       (putEachSeg c.s b (valF vs) j) tb' c.m0 st.data) :
@@ -263,21 +264,21 @@ theorem iter_head (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadSpec c.rt c.S) (H : HFrame c) {ptr : BitVec 64} {b : Nat}
     {vs : List E} (V : ValsOk c ptr b vs) {j : Nat} (hj : j < vs.length) {st : MachineState}
-    (hA : HeadAt k c ptr b vs j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (j + 1 < vs.length ∧ HeadAt k c ptr b vs (j + 1) st') ∨
+    (hA : HeadAt Q k c ptr b vs j st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (j + 1 < vs.length ∧ HeadAt Q k c ptr b vs (j + 1) st') ∨
       (j + 1 = vs.length ∧ st'.pc = Host.addrOf (k + 250) ∧ LoopEnd c b vs st'.data) ∨
       AtStop st') st := by
   obtain ⟨σ', h', tb', hs⟩ := hA.step
   let X : PCtx := ⟨c.at σ' h' (putEachSeg c.s b (valF vs) j) tb' st.data, b + j, valF vs j,
     loopEx vs.length ptr j⟩
   have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df
-  have L : LoopAt X vs.length ptr j := loopAt_of H V hj hA hs
-  have hst : st = ⟨st.data, Host.addrOf (k + 950)⟩ := by rw [← hA.pc]
+  have L : LoopAt X vs.length ptr j := loopAt_of Q H V hj hA hs
+  have hst : st = ⟨st.data, Host.addrOf (k + Q.i)⟩ := by rw [← hA.pc]
   have hN := frame_num (X := X) HX
   rw [hst]
-  refine (iter_run hp hO hG hSp HX L).bind fun st1 h ↦ ?_
+  refine (iter_run Q hp hO hG hSp HX L).bind fun st1 h ↦ ?_
   rcases h with ⟨_, hE⟩ | h
-  · refine (exit_next hp HX L hE).mono fun st' hO' ↦ ?_
+  · refine (exit_next Q hp HX L hE).mono fun st' hO' ↦ ?_
     obtain ⟨hr', hdf', hstp, hr15, hkeep, hcase⟩ := hO'
     have hstep : PutStep c c.s b (valF vs) (j + 1) st'.data :=
       PutStep.of_stepped H rfl hs hA.rsp X rfl (frIn_of HX (by decide)) hstp
@@ -304,14 +305,14 @@ theorem loop_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       c.rt c.S) (hSp : SpreadSpec c.rt c.S) (H : HFrame c) {ptr : BitVec 64} {b : Nat}
     {vs : List E} (V : ValsOk c ptr b vs) (hn0 : 0 < vs.length) {st : MachineState}
-    (h0 : HeadAt k c ptr b vs 0 st) :
+    (h0 : HeadAt Q k c ptr b vs 0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 250) ∧
       LoopEnd c b vs st'.data) ∨ AtStop st') st :=
-  PutEach.loop (n := vs.length) (fun j st ↦ (j < vs.length ∧ HeadAt k c ptr b vs j st) ∨
+  PutEach.loop (n := vs.length) (fun j st ↦ (j < vs.length ∧ HeadAt Q k c ptr b vs j st) ∨
       (j = vs.length ∧ st.pc = Host.addrOf (k + 250) ∧ LoopEnd c b vs st.data))
     (fun j hj st hP ↦ by
       rcases hP with ⟨-, hH⟩ | ⟨heq, -⟩
-      · exact (iter_head hp hO hG hSp H V hj hH).mono fun st' h ↦ by
+      · exact (iter_head Q hp hO hG hSp H V hj hH).mono fun st' h ↦ by
           rcases h with h | h | h
           · exact .inl (.inl h)
           · exact .inl (.inr h)
