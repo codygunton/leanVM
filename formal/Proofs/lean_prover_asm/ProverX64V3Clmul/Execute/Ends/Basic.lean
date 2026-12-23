@@ -67,6 +67,19 @@ def cT (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
 /-- `R14 - 1 = 0`. -/
 def cDec : SBool := cZ (.bin .sub .W64 (.reg .r14) (.lit 1))
 
+/-- A walk's write ranges `lim` (region, from, to) lie in their regions, of sizes `sizes`. -/
+def limFits (sizes : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q ↦ decide (q.2.2 ≤ (sizes[q.1]?).getD 0)
+
+/-- A walk's write ranges `lim` miss bytes `[lo, hi)` of region `j`. -/
+def limMisses (lim : List (Nat × Nat × Nat)) (j lo hi : Nat) : Bool :=
+  lim.all fun q ↦ q.1 != j || decide (q.2.2 ≤ lo) || decide (hi ≤ q.2.1)
+
+/-- The bytes a walk writes in the ranges `lim` of the environment's regions. -/
+def LimW [Kraken.Labels] (env : Env) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
+  ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ b.toNat + q.2.1 ≤ p.toNat ∧
+    p.toNat < b.toNat + q.2.2
+
 /-- **A walk wrote the words `ws`** (region, offset, bytes, value). -/
 def writesWords (mem : List Write) (ws : List (Nat × Nat × Nat × Sym)) : Bool :=
   ws.all fun q ↦ (List.range q.2.2.1).all fun i ↦ findWrite q.1 (q.2.1 + i) mem == some (q.2.2.2, i)
@@ -164,6 +177,66 @@ theorem ofNat_eq_zero {v : Nat} (hv : v < 2 ^ 64) : BitVec.ofNat 64 v = 0 ↔ v 
     have := congrArg BitVec.toNat h
     rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
   · rintro rfl; rfl
+
+/-! ## Write ranges -/
+
+section
+variable [Kraken.Labels] {m : MachineData} {fixed : List Region} {ro : List Nat} {ret : BitVec 64}
+
+/-- A region of the environment of the regions `fixed` alone. -/
+theorem env_regions {j : Nat} {x : Region} (h : (LoopEnv.env m fixed [] ro ret).regions[j]? = some x) :
+    fixed[j]? = some x := by
+  change (fixed ++ [])[j]? = _ at h
+  simpa using h
+
+/-- **A written byte of region `j`** at offset `t` is in one of `lim`'s ranges of region `j`, the
+regions not wrapping and pairwise apart. -/
+theorem lim_off (hnw : ∀ r ∈ fixed, NoWrap r.1 r.2)
+    (hap : ∀ (i j : Nat) (a b : Region), i ≠ j → fixed[i]? = some a → fixed[j]? = some b →
+      Apart a.1 a.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limFits (fixed.map (·.2)) lim = true) {j t : Nat}
+    {r : Region} (hj : fixed[j]? = some r) (ht : t < r.2)
+    (hp : LimW (LoopEnv.env m fixed [] ro ret) lim (r.1 + BitVec.ofNat 64 t)) :
+    ∃ q ∈ lim, q.1 = j ∧ q.2.1 ≤ t ∧ t < q.2.2 := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
+  have hf := env_regions hb
+  have hnwr : NoWrap r.1 r.2 := hnw r (List.mem_of_getElem? hj)
+  have hpt : (r.1 + BitVec.ofNat 64 t).toNat = r.1.toNat + t :=
+    KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hnwr; omega)
+  by_cases hq1 : q.1 = j
+  · rw [hq1, hj, Option.some.injEq, Prod.mk.injEq] at hf
+    obtain ⟨rfl, rfl⟩ := hf
+    exact ⟨q, hq, hq1, by omega, by omega⟩
+  · exfalso
+    have hsz : q.2.2 ≤ sz := by
+      have := List.all_eq_true.mp hlim q hq
+      simp only [decide_eq_true_eq] at this
+      rw [List.getElem?_map, hf] at this
+      simpa using this
+    have hnwb : NoWrap b sz := hnw _ (List.mem_of_getElem? hf)
+    have hin : InRange b sz (r.1 + BitVec.ofNat 64 t) := by
+      unfold NoWrap at hnwb
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hnwb]
+      omega
+    have hin' : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 t) := ProverX64V3Clmul.Hints.inRange_off0 ht
+    exact KeccakGkr.not_inRange_of_apart' hnwb hnwr (hap _ _ _ _ hq1 hf hj) hin hin'
+
+/-- **A walk that writes only `lim` keeps** bytes `[lo, hi)` of region `j` that `lim` misses. -/
+theorem lim_keeps (hnw : ∀ r ∈ fixed, NoWrap r.1 r.2)
+    (hap : ∀ (i j : Nat) (a b : Region), i ≠ j → fixed[i]? = some a → fixed[j]? = some b →
+      Apart a.1 a.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limFits (fixed.map (·.2)) lim = true) {m' : MachineData}
+    (hs : SameOutside m.dmem m'.dmem (LimW (LoopEnv.env m fixed [] ro ret) lim)) {j lo hi : Nat}
+    {r : Region} (hj : fixed[j]? = some r) (hmiss : limMisses lim j lo hi = true) (hhi : hi ≤ r.2)
+    {t : Nat} (h1 : lo ≤ t) (h2 : t < hi) :
+    m'.dmem.get? (r.1 + BitVec.ofNat 64 t) = m.dmem.get? (r.1 + BitVec.ofNat 64 t) :=
+  hs _ fun hp ↦ by
+    obtain ⟨q, hq, hqj, hq1, hq2⟩ := lim_off hnw hap hlim hj (by omega) hp
+    have := List.all_eq_true.mp hmiss q hq
+    simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at this
+    omega
+
+end
 
 /-! ## Words -/
 
