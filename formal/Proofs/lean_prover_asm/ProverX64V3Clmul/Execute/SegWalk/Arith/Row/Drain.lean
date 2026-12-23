@@ -65,10 +65,11 @@ theorem n12_9 (x : Nat) :
     BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 x)
       (BinOp.apply .mul .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4))
       (BitVec.ofNat 64 9) = BitVec.ofNat 64 (12 * x + 9) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, ext, Sym.low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_mul,
-    BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [BitVec.ofNat_add, BitVec.ofNat_mul]
+  generalize BitVec.ofNat 64 x = y
+  show (y + y * 2) * 4 + 9 = 12 * y + 9
+  ring
 
 /-- R13 past pending count `i`, `8` past its place. -/
 theorem alias8 (p : BitVec 64) (i : Nat) :
@@ -80,10 +81,10 @@ theorem alias8 (p : BitVec 64) (i : Nat) :
 theorem slot9 (p : BitVec 64) (x : Nat) :
     BinOp.apply .add .W64 (p + BitVec.ofNat 64 (x + 9)) (BitVec.ofNat 64 (2 ^ 64 - 9)) =
       p + BitVec.ofNat 64 x := by
-  rw [add64]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
+  rw [add64, BitVec.ofNat_add, show BitVec.ofNat 64 (2 ^ 64 - 9) = -9 by decide]
+  generalize BitVec.ofNat 64 x = y
+  show p + (y + 9) + -9 = p + y
+  ring
 
 namespace RC
 
