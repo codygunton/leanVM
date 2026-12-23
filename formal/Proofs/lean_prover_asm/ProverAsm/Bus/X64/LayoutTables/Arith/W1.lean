@@ -41,7 +41,7 @@ def jt : List (Nat × Nat) :=
     (989, 1010), (995, 1010), (1000, 1010), (1003, 1007)]
 
 /-- The cut directives: the main line's, the branches'. -/
-def cutsA : List Nat := cutsM ++ [611, 790]
+def cutsA : List Nat := cutsM ++ cutsB ++ [790]
 
 sym_walk wEntry := run code jt cutsA entry.i entry.S
 

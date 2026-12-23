@@ -284,6 +284,95 @@ def d15 : Cut2 := mk 309 315 regsK2 (mainW ++ htA)
 /-- After the second `memory_cols`: the branch on `multiply`. -/
 def c8 : Cut2 := mk 315 0 regsK2 mainW
 
+/-! ## The branch without `multiply`
+
+`col(va[i], 0) + col(vb[i], 0)` for each lane `i`: `col(va[i], 0)` built inline at the frame's 40 (its key's
+buffer region 9, ghost 50, the column `va[i]` loaded into RBX before `malloc(8)`; its leaf region 10, ghost 51),
+`col(vb[i], 0)` likewise at the frame's 144, `<Form as Add>::add` into the frame's 400, which the next leaf copies
+to the frame's 216 (lane 0), 240 (lane 1) or, with the other two, to the result array at the frame's 40 (`f6`). -/
+
+/-- After `malloc(8)` (ghost 50), the column `x` in RBX; `handle_alloc_error` back at `he`. -/
+def qK (pc he x : Nat) : Cut2 := mk pc he [(.rbx, .var x), (.rax, .var 50)] mainW
+
+/-- The key's buffer (region 9); `malloc(544)` returns to `ret`. -/
+def bKB (pc ret x : Nat) : Cut2 := mk pc ret [(.rbx, .var x), (.rax, .ptr 9 0)] mainW [(50, 8)]
+
+/-- After `malloc(544)` (ghost 51), the key `[x]` in region 9, its buffer in `kr`. -/
+def qL (pc he : Nat) (kr : Reg64) (x : Nat) : Cut2 :=
+  mk pc he [(kr, .ptr 9 0), (.rax, .var 51)] (mainW ++ keyW 9 [.var x]) [(50, 8)]
+
+/-- The leaf (region 10); the walk ends at the next cut. -/
+def bLB (pc : Nat) (kr : Reg64) (x : Nat) : Cut2 :=
+  mk pc 0 [(kr, .ptr 9 0), (.rax, .ptr 10 0)] (mainW ++ keyW 9 [.var x]) [(50, 8), (51, 544)]
+
+/-- A cut of the branch between calls, its call returning to `ret`. -/
+def fB (pc ret : Nat) : Cut2 := mk pc ret [] mainW
+
+/-- The frame offsets a sum's leaf stores with `vmovaps` (the assembly's `112`, `208` and `256(%rsp)`). -/
+def frameOs : List Nat := [120, 216, 264]
+
+/-- Those offsets 16-byte aligned: RSP, 8 into the frame, is. -/
+def frameAl : List (Sym × Nat) := frameOs.map fun o => alignFactAt 0 o 16
+
+/-- After `add`, the sum at the frame's 400; the walk ends at the next cut. -/
+def sB (pc : Nat) : Cut2 := mk pc 0 [] mainW [] frameAl
+
+/-- The branch's entry, `multiply` false; `malloc(8)` returns to 615. -/
+def b0 : Cut2 := fB 611 615
+
+def q1 : Cut2 := qK 615 940 40
+def k1 : Cut2 := bKB 617 621 40
+def q2 : Cut2 := qL 621 945 .r14 40
+def l2 : Cut2 := bLB 623 .r14 40
+/-- `col(va[0], 0)` a record at the frame's 40. -/
+def f1 : Cut2 := fB 634 637
+def q3 : Cut2 := qK 637 951 43
+def k3 : Cut2 := bKB 639 643 43
+def q4 : Cut2 := qL 643 956 .r14 43
+def l4 : Cut2 := bLB 645 .r14 43
+/-- `col(vb[0], 0)` a record at the frame's 144; `add` returns to 661. -/
+def f2 : Cut2 := fB 656 661
+/-- The sum at the frame's 400. -/
+def s1 : Cut2 := sB 661
+/-- The sum moved to the frame's 216; `malloc(8)` returns to 670. -/
+def a1 : Cut2 := fB 667 670
+
+def q5 : Cut2 := qK 670 962 41
+def k5 : Cut2 := bKB 672 676 41
+def q6 : Cut2 := qL 676 967 .r12 41
+def l6 : Cut2 := bLB 678 .r12 41
+def f3 : Cut2 := fB 689 692
+def q7 : Cut2 := qK 692 973 44
+def k7 : Cut2 := bKB 694 698 44
+def q8 : Cut2 := qL 698 978 .r14 44
+def l8 : Cut2 := bLB 700 .r14 44
+def f4 : Cut2 := fB 711 716
+def s2 : Cut2 := sB 716
+/-- The second sum moved to the frame's 240. -/
+def a2 : Cut2 := fB 722 725
+
+def q9 : Cut2 := qK 725 984 42
+def k9 : Cut2 := bKB 727 731 42
+def q10 : Cut2 := qL 731 989 .r12 42
+def l10 : Cut2 := bLB 733 .r12 42
+def f5 : Cut2 := fB 744 747
+def q11 : Cut2 := qK 747 995 45
+def k11 : Cut2 := bKB 749 753 45
+def q12 : Cut2 := qL 753 1000 .r14 45
+def l12 : Cut2 := bLB 755 .r14 45
+def f6 : Cut2 := fB 766 771
+/-- The third sum at the frame's 400; the leaf moves the three sums to the frame's 40, 64 and 88. -/
+def s3 : Cut2 := sB 771
+
+/-- The shared tail: the three forms of `memory`'s `values` at the frame's 40, 64 and 88; `malloc(16)` returns to
+795. -/
+def t0 : Cut2 := mk 790 795 [] mainW
+
+/-- The branch's cut directives. -/
+def cutsB : List Nat :=
+  [611, 615, 617, 621, 623, 634, 637, 639, 643, 645, 656, 661, 667, 670, 672, 676, 678, 689, 692, 694, 698, 700, 711,
+    716, 722, 725, 727, 731, 733, 744, 747, 749, 753, 755, 766, 771]
+
 /-- The main line's cut directives. -/
 def cutsM : List Nat :=
   [44, 72, 86, 96, 98, 100, 105, 107, 118, 124, 127, 129, 132, 134, 138, 140, 151, 153, 155, 159, 161, 172, 174, 176,

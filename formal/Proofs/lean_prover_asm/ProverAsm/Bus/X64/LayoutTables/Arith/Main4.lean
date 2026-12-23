@@ -180,7 +180,7 @@ theorem n13_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     n13_edge n13_within (by decide) (by decide) n13_writes (fun q hq => (show ∀ q ∈ [(424, 48)], q.1 + q.2 ≤ 696 by decide) q hq)
     (o := 216) (rk := 9) (rl := 10) (n := 2)
     (by omega) rfl rfl (by decide) (by decide) (by simp) (ks := [.var 55, .var 56]) rfl n13_inline n13_len
-    (by simpa using List.Perm.swap (g 51, 544) (g 50, 16) []) (hz := fun h => absurd h List.not_mem_nil)
+    (by simpa using List.Perm.swap (g 51, 544) (g 50, 16) [])
   rw [hks, term_prod] at this
   exact this
 
@@ -311,7 +311,7 @@ theorem n15_step (hp : Placed code k) (h : FlushesArithPre rt S σ0 mul m0) (hS 
     n15_edge n15_within (by decide) (by decide) n15_writes (fun q hq => (show ∀ q ∈ [(424, 48)], q.1 + q.2 ≤ 696 by decide) q hq)
     (o := 216) (rk := 9) (rl := 10) (n := 2)
     (by omega) rfl rfl (by decide) (by decide) (by simp) (ks := [.var 55, .var 56]) rfl n15_inline n15_len
-    (by simpa using List.Perm.swap (g 51, 544) (g 50, 16) []) (hz := fun h => absurd h List.not_mem_nil)
+    (by simpa using List.Perm.swap (g 51, 544) (g 50, 16) [])
   rw [hks, term_prod] at this
   exact this
 

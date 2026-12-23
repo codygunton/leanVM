@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Model.Layout.Verifier ProverAsm.Bus.X64.LayoutTables.Term ProverAsm.Bus.X64.LayoutTables.Recs
 open ProverAsm.Bus.X64.LayoutTables.Tables (GRecs GAt GShape coveredP blksAt formW leafW keyW hasWord wroteLen
-  inline_form)
+  inline_form usize_has)
 
 set_option Elab.async false
 
@@ -98,7 +98,7 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
 
 /-- **A one-term form built inline made a record**, from a cut `A` to `B`: the leaf writes the form at the frame's
 `o`, its leaf in region `rl` and its key, the columns `ks`, in region `rk` (both blocks the code is filling); the
-edge drops them, now the record's. -/
+edge drops them, now the record's, of height `0`. -/
 theorem a_inline (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : Cut2} (hAs : Std A = true) {p : Nat}
     (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBb : B.bounds = [])
     {P : (Nat → BitVec 64) → Prop} {r : GRecs} {pad pad0 : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
@@ -112,8 +112,7 @@ theorem a_inline (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : C
     (hblr : (A.regions g)[rl]? = some (bl, 544)) (hn : n < 2 ^ 63) (hn0 : n ≠ 0) (hpk : (bk, 8 * n) ∈ pad)
     {ks : List Sym} (hks : ks.length = n)
     (hwr : (formW o rl ++ (leafW rl rk n).take 7 ++ keyW rk ks).all (hasWord A Sy) = true)
-    (hlen : wroteLen Sy rl = true) (hp : pad.Perm ([(bl, 544), (bk, 8 * n)] ++ pad0))
-    (hz : o ∈ r.hz → False := by decide) :
+    (hlen : wroteLen Sy rl = true) (hp : pad.Perm ([(bl, 544), (bk, 8 * n)] ++ pad0)) :
     AtA k S σ0 m0 B (Held rt σ0 m0 688 P
       { r with fs := r.fs ++ [(o, .term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0))] } pad0)
       g st' := by
@@ -125,7 +124,15 @@ theorem a_inline (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : C
   have hform := inline_form hA hm hb0 (o := o) ho (rk := rk) (rl := rl) (n := n) hbk hblr hn hbk0 hbk8 hks hwr hlen
   have hfb : formBlocks (some (Node.mk bl [(⟨n, bk⟩, ks.map fun s => (s.eval (A.envAt k g st.data)).toNat,
       eNew 1 0 0)] [])) = [(bl, 544), (bk, 8 * n)] := Term.leaf_blocks _ _ hn0 _
-  have hF2 := hF.addForm (o := o) (by rw [hfb]; exact hp) hform (fun h' => (hz h').elim)
+  -- its height `0`, the form's second word
+  have hht : HeightsAt st'.data.dmem (off (frB 688 m0) o) 1 0 := fun i hi => by
+    obtain rfl : i = 0 := by omega
+    have hu := usize_has hA hm (List.all_eq_true.mp hwr ⟨0, o + 8, 8, .lit 0⟩
+      (List.mem_append_left _ (List.mem_append_left _ (by simp [formW])))) hb0 (by show o + 8 + 8 ≤ 696; omega)
+    refine ⟨0, ?_, le_refl _⟩
+    rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hu
+  have hF2 := hF.addForm (o := o) (by rw [hfb]; exact hp) hform (fun _ => hht)
   obtain ⟨-, -, -, σ, s, -, -, hnb, -⟩ := hA.p
   exact held_edge hBl hBal hA hnb (blkIn_mono hbl fun x hx => List.mem_append_left _ hx) hm hpc hok hcv
     (fun q hq => by rw [hBb] at hq; cases hq) hF2
