@@ -19,7 +19,8 @@ On lists, the pairs ordered lexicographically are the naturals `keyUU` (`lexLe_k
 - `P26`, `P34`: after the first `sort8_stable`, the scratch's first `8` sorted `cur`'s first; after the second, the
   scratch's `[h, h + 8)` too.
 - `PS2`: below `8` elements, `cur` in place.
-- `Pres p0`: the halves presorted, the scratch's first `p0` of each half a sorted permutation of its first `p0`.
+- `Pres p0`: the halves presorted, the scratch's first `p0` of each half a sorted permutation of its first `p0`;
+  `RPres` its right half, `PRp` with the left half sorted.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsK.SsUU
@@ -97,10 +98,22 @@ def PLp (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt S σ xs m0 σc pre cur d ∧ Gs m0 pre cur g ∧ 2 ≤ cur.length ∧ EAt d (vC m0 pre) cur ∧
     ∃ p0 L R, Pres m0 cur g d p0 L R ∧ p0 < hl cur
 
-/-- The right half's, the left half sorted. -/
+/-- The right half presorted: `Pres`'s right half, the presorted count, `h` and `n - h`. -/
+def RPres (g : Nat → BitVec 64) (d : MachineData) (p0 : Nat) (R : List T) : Prop :=
+  1 ≤ p0 ∧ p0 ≤ hl cur ∧ Ins keyUU (srcR cur) R p0 ∧ EAt d (el (sp m0) (hl cur)) (R.take p0) ∧
+    g 30 = BitVec.ofNat 64 p0 ∧ g 31 = BitVec.ofNat 64 (hl cur) ∧ g 32 = BitVec.ofNat 64 (cur.length - hl cur)
+
+/-- The right half's, the left half `SL` sorted in the scratch. -/
 def PRp (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt S σ xs m0 σc pre cur d ∧ Gs m0 pre cur g ∧ 2 ≤ cur.length ∧ EAt d (vC m0 pre) cur ∧
-    ∃ p0 L R, Pres m0 cur g d p0 L R ∧ L.Perm (srcL cur) ∧ L.Pairwise LexLe ∧ EAt d (sp m0) L
+    ∃ p0 R SL, RPres m0 cur g d p0 R ∧ SL.Perm (srcL cur) ∧ (SL.Pairwise fun x y => keyUU x ≤ keyUU y) ∧
+      EAt d (sp m0) SL
+
+omit [Kraken.Labels] in
+/-- `Pres`'s right half. -/
+theorem Pres.r {g : Nat → BitVec 64} {d : MachineData} {p0 : Nat} {L R : List T} (h : Pres m0 cur g d p0 L R) :
+    RPres m0 cur g d p0 R :=
+  ⟨h.1, h.2.1, h.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
 
 end
 

@@ -19,15 +19,15 @@ its `n` elements (ghost 21), `h = n / 2` (ghost 31). The runtime stays at `σc`:
 - `Pres p0`: the halves presorted, the scratch's first `p0` of each half insertion step `p0` of its elements;
   `PLp`, `PRp`: the left half's insertion, the right half's with the left half sorted.
 - `Head`, `Hole`: an insertion's step `i` (ghost 22, `16 i` ghost 29) of a half from offset `o`: its head, `v[o + i]`
-  (ghost 23) and the scratch's `[o + i - 1]` (ghost 24); its inner loop, `16 p` ghost 25, `L[p .. i)` one place right,
-  `tmp = L[i]` (ghosts 26, 27) below `L[p - 1 .. i)`.
+  (ghost 23) and the scratch's `[o + i - 1]` (ghost 24); its inner loop, the hole at `p` (`16 p` ghost 25 at `lb`),
+  `L[p .. i)` one place right, `tmp = L[i]` (ghosts 26, 27) below `L[p - 1 .. i)`.
 - `Halves W`, `Ends`: the merge's, as `SmallP`'s: the scratch holds the sorted halves `W`; after `k` steps from each end
   the slice's `V` has the merge's first and last `k`. `PMg`: the fronts (left ghost 36, right 35), the backs (left 39,
   right 38; each `16` below its run's rest), the output's front and back (37, 40), the steps left (41). `POd`: after
   `h` steps.
 -/
 
-namespace ProverAsm.Bus.X64.Sort.QsK.Ss
+namespace ProverAsm.Bus.X64.Sort.QsK.SsF
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
@@ -105,18 +105,18 @@ def Head (o : Nat) (src : List T) (g : Nat → BitVec 64) (d : MachineData) : Pr
     g 22 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (16 * i) ∧ g 23 = el (vC m0 pre) (o + i) ∧
     g 24 = el (sp m0) (o + i - 1)
 
-/-- The inner loop of a half's step `i`, `16 p` ghost 25: `L[p .. i)` one place right, each above `tmp = L[i]`
-(ghosts 26, 27), as `L[p - 1]`. -/
+/-- The inner loop of a half's step `i`, the hole at `p`: `L[p .. i)` one place right, each above `tmp = L[i]` (ghosts
+26, 27), as `L[p - 1]`. -/
 def Hole (o : Nat) (src : List T) (g : Nat → BitVec 64) (d : MachineData) (p : Nat) : Prop :=
   ∃ i L, 1 ≤ i ∧ i < src.length ∧ Ins key src L i ∧ p ≤ i ∧
     EAt d (el (sp m0) o) ((holeAt L p i (L.getD p default)).take (i + 1)) ∧
-    g 22 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (16 * i) ∧ g 25 = BitVec.ofNat 64 (16 * p) ∧
+    g 22 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (16 * i) ∧
     g 26 = BitVec.ofNat 64 (L.getD i default).1 ∧ g 27 = BitVec.ofNat 64 (L.getD i default).2 ∧
     ∀ r, p - 1 ≤ r → r < i → key (L.getD i default) < key (L.getD r default)
 
-/-- The left half's: the right half presorted, `p0 ≤ i`. -/
+/-- The left half's: the right half presorted. -/
 def LeftX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ p0 R, RPres key m0 cur g d p0 R ∧ p0 ≤ (g 22).toNat
+  ∃ p0 R, RPres key m0 cur g d p0 R
 
 /-- The right half's: the left half sorted, `v + 16 h` (ghost 33), the scratch's `[h]` (34). -/
 def RightX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -126,11 +126,11 @@ def RightX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def PLa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cur Le rt S σ xs m0 σc pre cur g d ∧ Head key m0 pre 0 (srcL cur) g d ∧ LeftX key m0 cur g d
 
-/-- The left half's inner loop, the scratch's `[p - 2]` at ghost 24. -/
+/-- The left half's inner loop, the hole at `p ≥ 1` (`16 p` ghost 25), the scratch's `[p - 2]` at ghost 24. -/
 def PLb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cur Le rt S σ xs m0 σc pre cur g d ∧
-    (∃ p, 1 ≤ p ∧ Hole key m0 0 (srcL cur) g d p ∧ g 24 + BitVec.ofNat 64 16 = el (sp m0) (p - 1)) ∧
-    LeftX key m0 cur g d
+    (∃ p, 1 ≤ p ∧ Hole key m0 0 (srcL cur) g d p ∧ g 25 = BitVec.ofNat 64 (16 * p) ∧
+      g 24 + BitVec.ofNat 64 16 = el (sp m0) (p - 1)) ∧ LeftX key m0 cur g d
 
 /-- The left half's hole at `0`. -/
 def PLz (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -143,7 +143,8 @@ def PRa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- The right half's inner loop. -/
 def PRb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Cur Le rt S σ xs m0 σc pre cur g d ∧
-    (∃ p, 1 ≤ p ∧ Hole key m0 (hl cur) (srcR cur) g d p ∧ g 24 + BitVec.ofNat 64 16 = el (sp m0) (hl cur + p - 1)) ∧
+    (∃ p, 1 ≤ p ∧ Hole key m0 (hl cur) (srcR cur) g d p ∧ g 25 = BitVec.ofNat 64 (16 * p) ∧
+      g 24 + BitVec.ofNat 64 16 = el (sp m0) (hl cur + p - 1)) ∧
     RightX key m0 pre cur g d
 
 /-- The right half's hole at `0`. -/
@@ -188,4 +189,4 @@ end
 
 end
 
-end ProverAsm.Bus.X64.Sort.QsK.Ss
+end ProverAsm.Bus.X64.Sort.QsK.SsF
