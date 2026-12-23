@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps30Objs
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
 public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Hints.LogMiss.Call
 
 /-!
 # The segment worker (x86-64): `walk::<Segment>`'s precondition at its call (node 30)
@@ -32,14 +33,6 @@ public section
 
 /-! ## Ranges -/
 
-/-- Two apart ranges that do not wrap share no byte. -/
-theorem apart_not_both {a b p : BitVec 64} {n m : Nat} (hap : Apart a n b m) (ha : NoWrap a n)
-    (hb : NoWrap b m) (h1 : InRange a n p) (h2 : InRange b m p) : False := by
-  rw [inRange_iff ha] at h1
-  rw [inRange_iff hb] at h2
-  unfold Apart at hap
-  omega
-
 /-- The bytes of `BytesAt` are data memory. -/
 theorem BytesAt.mapped {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
     {i : Nat} (hi : i < bs.length) : (d.get? (a + BitVec.ofNat 64 i)).isSome := by
@@ -64,11 +57,11 @@ section
 variable [Kraken.Labels] {c : Call T}
 
 /-- **A byte the worker only reads**: data memory at the entry, not the runtime's, off the worker's
-stack, not what it writes. -/
+stack, not what it writes, none of `TABLE`'s memory at the entry. -/
 def Call.SafeRo (c : Call T) (q : BitVec 64) : Prop :=
-  (c.m0.dmem.get? q).isSome ∧ ¬c.σ.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q ∧ ¬c.W q
+  (c.m0.dmem.get? q).isSome ∧ ¬c.σ.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q ∧ ¬c.W q ∧
+    ¬c.TabW q
 
-omit [Kraken.Labels] in
 /-- A `SafeRo` byte is not what the runtime may hand out. -/
 theorem Call.SafeRo.not_heapish {q : BitVec 64} (h : c.SafeRo q) : ¬c.fr.Heapish q := by
   rintro (ho | hu)
@@ -85,7 +78,8 @@ include he
 theorem workerR_safe {q : BitVec 64}
     (hq : WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q) :
     c.SafeRo q :=
-  ⟨(he.rOk q hq).1, (he.rOk q hq).2.1, (he.rOk q hq).2.2, fun hw ↦ (he.wOk q hw).1 hq⟩
+  ⟨(he.rOk q hq).1, (he.rOk q hq).2.1, (he.rOk q hq).2.2, fun hw ↦ (he.wOk q hw).1 hq,
+    he.read_notTab hq⟩
 
 /-- A byte of the frame is on the worker's stack. -/
 theorem fw_scratchRet {o : Nat} (ho : o < frameSize + 8) :
@@ -129,20 +123,14 @@ theorem apart_stack {d : MachineData} (hd : rspOf d = c.fr.base) {a : BitVec 64}
   rw [hd, hs, r4]
   omega
 
-/-- A byte of a range apart from the worker's stack is not on it. -/
-theorem not_scratchRet_of_apart {a q : BitVec 64} {n : Nat}
-    (h : Apart a n (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)) (c.S + workerFrame + 8))
-    (hnw : NoWrap a n) (hq : InRange a n q) : ¬scratchRet c.m0 (c.S + workerFrame) q := by
-  obtain ⟨r1, r2, r3, r4, -⟩ := stack_nums he
-  exact fun hs ↦ apart_not_both h hnw (by unfold NoWrap; rw [r3]; omega) hq hs
-
 /-- **A read-only area of the worker's** (`ConstArea`), data memory and not written by it, is
 `SafeRo`. -/
 theorem area_safe {a : BitVec 64} {n : Nat} (h : Hints.ConstArea c.σ c.m0 (c.S + workerFrame) a n)
     (hm : ∀ i < n, (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome)
-    (hw : ∀ q, InRange a n q → ¬c.W q) {q : BitVec 64} (hq : InRange a n q) : c.SafeRo q := by
+    (hw : ∀ q, InRange a n q → ¬c.W q) (hT : ∀ q, InRange a n q → ¬c.TabW q) {q : BitVec 64}
+    (hq : InRange a n q) : c.SafeRo q := by
   obtain ⟨i, hi, rfl⟩ := inRange_addr hq
-  exact ⟨hm i hi, h.2.2 i hi, not_scratchRet_of_apart he h.2.1 h.1 hq, hw _ hq⟩
+  exact ⟨hm i hi, h.2.2 i hi, not_scratchRet_of_apart he h.2.1 h.1 hq, hw _ hq, hT _ hq⟩
 
 /-- A read-only area at the callee's entry, none of its bytes the runtime's then. -/
 theorem area_call {d : MachineData} (hd : rspOf d = c.fr.base) {σ' : RtState} {a : BitVec 64}
@@ -163,10 +151,11 @@ include hhi hmid
 /-- **A `SafeRo` byte is as at the entry**, inside a segment. -/
 theorem Mid.same_ro {q : BitVec 64} (hq : c.SafeRo q) : d.dmem.get? q = c.m0.dmem.get? q :=
   hmid.frame q fun hf ↦ by
-    rcases hf with hH | hs | ⟨c', h1, h2, hw⟩
+    rcases hf with hH | hs | ⟨c', h1, h2, hw⟩ | hT
     · exact hq.not_heapish hH
     · exact hq.2.2.1 (scratch_ret hs)
-    · exact hq.2.2.2 (segW_workerW h1 (by omega) hw)
+    · exact hq.2.2.2.1 (segW_workerW h1 (by omega) hw)
+    · exact hq.2.2.2.2 hT
 
 omit hhi in
 /-- A `SafeRo` byte is not the runtime's inside a segment. -/
@@ -199,15 +188,84 @@ theorem walkW_cases {d' : MachineData} (hrdi : reg d' .rdi = c.fw 784)
       exact .inr (.inl ⟨r, hr, i, hi, rfl⟩)
   · exact .inr (.inr hc)
 
+/-- **The walk writes no byte** off the worker's stack, of what the runtime may hand out and of
+what the worker writes, its blocks the segment's. -/
+theorem not_walkW_of {d' : MachineData} (hrdi : reg d' .rdi = c.fw 784)
+    (hrdx : reg d' .rdx = c.fw 224) (hrcx : reg d' .rcx = c.fw 496) (hr8 : reg d' .r8 = c.fw 96)
+    {bl : List Region} (hbl : ∀ b ∈ bl, b ∈ xb) {q : BitVec 64}
+    (hns : ¬scratchRet c.m0 (c.S + workerFrame) q) (hnh : ¬c.fr.Heapish q) (hnw : ¬c.W q) :
+    ¬WalkW d' bl (c.x0 cc).2.2.1 c.pg c.n q := fun hw ↦ by
+  rcases walkW_cases hrdi hrdx hrcx hr8 hw with ⟨o, -, ho, rfl⟩ | ⟨b, hb, i, hi, rfl⟩ | hc
+  · exact hns (fw_scratchRet he (by simp only [frameSize]; omega))
+  · exact hnh (hmid.rt.heapish (List.mem_append_left _ (hbl b hb)) i hi)
+  · exact hnw (.inr ⟨cc, hlo, hhi, hc⟩)
+
 /-- **The walk writes no `SafeRo` byte**, its blocks the segment's. -/
 theorem SafeRo.not_walkW {d' : MachineData} (hrdi : reg d' .rdi = c.fw 784)
     (hrdx : reg d' .rdx = c.fw 224) (hrcx : reg d' .rcx = c.fw 496) (hr8 : reg d' .r8 = c.fw 96)
     {bl : List Region} (hbl : ∀ b ∈ bl, b ∈ xb) {q : BitVec 64} (hq : c.SafeRo q) :
-    ¬WalkW d' bl (c.x0 cc).2.2.1 c.pg c.n q := fun hw ↦ by
-  rcases walkW_cases hrdi hrdx hrcx hr8 hw with ⟨o, -, ho, rfl⟩ | ⟨b, hb, i, hi, rfl⟩ | hc
-  · exact hq.2.2.1 (fw_scratchRet he (by simp only [frameSize]; omega))
-  · exact hq.not_heapish (hmid.rt.heapish (List.mem_append_left _ (hbl b hb)) i hi)
-  · exact hq.2.2.2 (.inr ⟨cc, hlo, hhi, hc⟩)
+    ¬WalkW d' bl (c.x0 cc).2.2.1 c.pg c.n q :=
+  not_walkW_of he hlo hhi hmid hrdi hrdx hrcx hr8 hbl hq.2.2.1 hq.not_heapish hq.2.2.2.1
+
+omit he hlo hhi in
+/-- **`TABLE`'s memory inside a segment**: `TABLE`'s memory at the entry, or a block of the table
+the done walks built (`bl tabIdx`). -/
+theorem Mid.tableMem {tb : Option Hints.GPowHdr} (htb : Hints.DlogTableAt σ' d.dmem tb)
+    {q : BitVec 64} (hq : Hints.TableMem tb q) :
+    c.TabW q ∨ ∃ b ∈ bl0 tabIdx, InRange b.1 b.2 q := by
+  obtain ⟨tb0, tb1, h0, h1, hst, hnew⟩ := hmid.table
+  obtain rfl : tb1 = tb := Hints.dlog_unique h1 htb fun _ _ ↦ rfl
+  rcases hq with hin | ⟨g, rfl, b, hb, hin⟩
+  · exact .inl ⟨tb0, h0, .inl hin⟩
+  · cases tb0 with
+    | none => exact .inr ⟨b, by rw [hnew]; exact hb, hin⟩
+    | some g0 =>
+      obtain rfl : g = g0 := Option.some.inj (hst rfl)
+      exact .inl ⟨some g, h0, .inr ⟨g, rfl, b, hb, hin⟩⟩
+
+omit he hlo hhi in
+/-- A byte of a block of the table the done walks built is what the runtime may hand out. -/
+theorem Mid.tab_heapish {b : Region} (hb : b ∈ bl0 tabIdx) {q : BitVec 64}
+    (hq : InRange b.1 b.2 q) : c.fr.Heapish q := by
+  obtain ⟨i, hi, rfl⟩ := inRange_addr hq
+  exact hmid.rt.heapish (List.mem_append_right _ (mem_doneBlocks_tab hb)) i hi
+
+omit he hlo hhi in
+/-- **A `SafeRo` byte is none of `TABLE`'s memory** inside a segment. -/
+theorem SafeRo.not_tableMem {q : BitVec 64} (hq : c.SafeRo q) {tb : Option Hints.GPowHdr}
+    (htb : Hints.DlogTableAt σ' d.dmem tb) : ¬Hints.TableMem tb q := fun hT ↦ by
+  rcases hmid.tableMem htb hT with h | ⟨b, hb, hin⟩
+  · exact hq.2.2.2.2 h
+  · exact hq.not_heapish (hmid.tab_heapish hb hin)
+
+omit he hlo hhi in
+/-- **A region of `SafeRo` bytes off `TABLE` at the entry is off it inside a segment**: a block of
+the table built since is what the runtime may hand out. -/
+theorem Mid.offTable {r : Region}
+    (hr0 : ∀ tb, Hints.DlogTableAt c.σ c.m0.dmem tb → Hints.OffTable tb [r]) (hpos : 0 < r.2)
+    (hnw : NoWrap r.1 r.2) (hs : ∀ i < r.2, c.SafeRo (r.1 + BitVec.ofNat 64 i)) :
+    ∀ tb, Hints.DlogTableAt σ' d.dmem tb → Hints.OffTable tb [r] := by
+  intro tb htb r' hr'
+  rw [List.mem_singleton.mp hr']
+  obtain ⟨tb0, tb1, h0, h1, hst, hnew⟩ := hmid.table
+  obtain rfl : tb1 = tb := Hints.dlog_unique h1 htb fun _ _ ↦ rfl
+  have o0 := hr0 tb0 h0 r (List.mem_singleton_self _)
+  refine ⟨o0.1, fun g hg b hb ↦ ?_⟩
+  cases tb0 with
+  | none =>
+    subst hg
+    have hbn : b ∈ bl0 tabIdx := by rw [hnew]; exact hb
+    have hbp : 0 < b.2 := by
+      obtain ⟨-, -, -, -, -, hbuilt⟩ := h1
+      exact Hints.LogMissProof.table_pos hbuilt hb
+    have hcl : c.fr.Clean r.1 r.2 := Fr.clean_of_bytes hnw fun i hi ↦
+      ⟨(hs i hi).1, (hs i hi).2.1, (hs i hi).2.2.1⟩
+    exact Apart.symm' (Fr.apart_of_heapish hbp hpos
+      (fun i hi ↦ hmid.tab_heapish hbn (inRange_of_lt _ hi)) hcl)
+  | some g0 =>
+    have e : some g = some g0 := hg.symm.trans (hst rfl)
+    cases e
+    exact o0.2 g rfl b hb
 
 end
 
@@ -215,62 +273,6 @@ end
 
 section
 variable [Kraken.Labels]
-
-/-- **`TABLE`'s bytes fix its state**: two states of `bounded_dlog`'s table in memories that agree
-on `TABLE`'s bytes are one. -/
-theorem dlog_unique {σ1 σ2 : RtState} {d1 d2 : DataMem} {tb1 tb2 : Option Hints.GPowHdr}
-    (h1 : Hints.DlogTableAt σ1 d1 tb1) (h2 : Hints.DlogTableAt σ2 d2 tb2)
-    (hag : ∀ p, InRange (addrOf Hints.tableLabel) Hints.tableBytes p → d2.get? p = d1.get? p) :
-    tb1 = tb2 := by
-  set a := addrOf Hints.tableLabel with ha
-  have W : ∀ {o v v' : Nat} {n : Nat}, o + n ≤ Hints.tableBytes →
-      WordAt d1 (a + BitVec.ofNat 64 o) n v → WordAt d2 (a + BitVec.ofNat 64 o) n v' → v = v' :=
-    fun ho w1 w2 ↦ (Hints.WordAt.of_agreeIn w1 ho hag).2.symm.trans w2.2
-  have e : ∀ x y : Nat, a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) :=
-    fun x y ↦ addr_add a x y
-  have e0 : a = a + BitVec.ofNat 64 0 := (BitVec.add_zero a).symm
-  obtain ⟨-, -, -, -, hw1⟩ := h1
-  obtain ⟨-, -, -, -, hw2⟩ := h2
-  have bv : ∀ {x y : BitVec 64}, x.toNat = y.toNat → x = y := BitVec.eq_of_toNat_eq
-  cases tb1 with
-  | none =>
-    cases tb2 with
-    | none => rfl
-    | some h => exact absurd (W (o := 656) (n := 4) (by decide) hw1 hw2.1) (by decide)
-  | some x =>
-    cases tb2 with
-    | none => exact absurd (W (o := 656) (n := 4) (by decide) hw1.1 hw2) (by decide)
-    | some y =>
-      obtain ⟨xc, xs, ⟨xis, xit⟩, ⟨xcs, xct⟩⟩ := x
-      obtain ⟨yc, ys, ⟨yis, yit⟩, ⟨ycs, yct⟩⟩ := y
-      obtain ⟨-, ⟨hv1, -, -, hi1, hc1, -⟩, -⟩ := hw1
-      obtain ⟨-, ⟨hv2, -, -, hi2, hc2, -⟩, -⟩ := hw2
-      have v1 : WordAt d1 (a + BitVec.ofNat 64 0) 8 xc.toNat := by rw [← e0]; exact hv1.1
-      have v2 : WordAt d2 (a + BitVec.ofNat 64 0) 8 yc.toNat := by rw [← e0]; exact hv2.1
-      have p1 : WordAt d1 (a + BitVec.ofNat 64 8) 8 xs.toNat := hv1.2.1
-      have p2 : WordAt d2 (a + BitVec.ofNat 64 8) 8 ys.toNat := hv2.2.1
-      have s1 : WordAt d1 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8 xis.toNat := hi1.1.2.1
-      have s2 : WordAt d2 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8 yis.toNat := hi2.1.2.1
-      have t1 : WordAt d1 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        xit.toNat := hi1.2.1.2.1
-      have t2 : WordAt d2 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        yit.toNat := hi2.2.1.2.1
-      have u1 : WordAt d1 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 8) 8 xcs.toNat := hc1.1.2.1
-      have u2 : WordAt d2 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 8) 8 ycs.toNat := hc2.1.2.1
-      have w1 : WordAt d1 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        xct.toNat := hc1.2.1.2.1
-      have w2 : WordAt d2 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        yct.toNat := hc2.2.1.2.1
-      rw [e, e] at t1 t2 w1 w2
-      rw [e] at s1 s2 u1 u2
-      have hcap : xc = yc := bv (W (o := 0) (n := 8) (by decide) v1 v2)
-      have hstr : xs = ys := bv (W (o := 8) (n := 8) (by decide) p1 p2)
-      have hxis : xis = yis := bv (W (n := 8) (by decide) s1 s2)
-      have hxit : xit = yit := bv (W (n := 8) (by decide) t1 t2)
-      have hxcs : xcs = ycs := bv (W (n := 8) (by decide) u1 u2)
-      have hxct : xct = yct := bv (W (n := 8) (by decide) w1 w2)
-      subst hcap hstr hxis hxit hxcs hxct
-      rfl
 
 end
 
@@ -363,11 +365,55 @@ theorem ro_area {r : Region} (hr : r ∈ walkConsts) :
     subst hg
     exact ⟨hga, fun i hi ↦ by rw [he.emptyGroup hi]; rfl⟩
 
+omit he in
+/-- **A region off `TABLE` in each of its states at the entry** (`OffTable`) holds no byte of
+`TABLE`'s memory then. -/
+theorem off_notTab {r : Region}
+    (hoff : ∀ tb, Hints.DlogTableAt c.σ c.m0.dmem tb → Hints.OffTable tb [r])
+    (hnw : NoWrap r.1 r.2) {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬c.TabW q := by
+  rintro ⟨tb, h1, hT⟩
+  obtain ⟨h2, h3⟩ := hoff tb h1 r (List.mem_singleton_self _)
+  rcases hT with hT | ⟨g, rfl, b, hb, hT⟩
+  · exact apart_not_both h2 hnw h1.2.1 hq hT
+  · have hb' := h3 g rfl b hb
+    obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h1
+    exact apart_not_both hb' hnw (hbl b hb).2.2 hq hT
+
+/-- **The read-only data is off `TABLE`** in each of its states at the entry: the lookups and
+`FROBENIUS` (`ConstsOffTable`, the built table's `ConstsOff`), the vtable's word and the pools
+(`roOff`), the static empty group (`table`). -/
+theorem ro_off {r : Region} (hr : r ∈ walkConsts) :
+    ∀ tb, Hints.DlogTableAt c.σ c.m0.dmem tb → Hints.OffTable tb [r] := by
+  intro tb htb r' hr'
+  rw [List.mem_singleton.mp hr']
+  have consts : ∀ hb, tb = some hb →
+      Hints.ConstsOff (hb.blocks ProverAsm.Model.Hints.babyTable) := by
+    rintro hb rfl
+    obtain ⟨-, -, -, -, -, -, -, -, -, hco⟩ := htb
+    exact hco
+  unfold walkConsts at hr
+  rcases List.mem_append.mp hr with hr | hg
+  · rcases List.mem_append.mp hr with hr | hs
+    · rcases List.mem_append.mp hr with hl | hfv
+      · obtain ⟨l, hlm, rfl⟩ := List.mem_map.mp hl
+        exact ⟨he.roOff.1.1 l hlm, fun hb e b hbm ↦ ((consts hb e) b hbm).1 l hlm⟩
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hfv
+        rcases hfv with rfl | rfl
+        · exact ⟨he.roOff.1.2, fun hb e b hbm ↦ ((consts hb e) b hbm).2⟩
+        · exact he.roOff.2 tb htb _ (List.mem_cons_self ..)
+    · exact he.roOff.2 tb htb _ (List.mem_cons_of_mem _ hs)
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+    subst hg
+    obtain ⟨tb0, h0, -, -, -, hoffG, -⟩ := he.table
+    rw [← Hints.dlog_unique h0 htb fun _ _ ↦ rfl]
+    exact hoffG _ (List.mem_singleton_self _)
+
 /-- **A byte of the read-only data is `SafeRo`.** -/
 theorem ro_safe {r : Region} (hr : r ∈ walkConsts) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     c.SafeRo q :=
   area_safe he (ro_area he hr).1 (ro_area he hr).2
-    (fun q hq hw ↦ (he.roApart r (List.mem_append_left _ hr) q hq).1 (.inl hw)) hq
+    (fun q hq hw ↦ (he.roApart r (List.mem_append_left _ hr) q hq).1 (.inl hw))
+    (fun _ hq ↦ off_notTab (ro_off he hr) (ro_area he hr).1.1 hq) hq
 
 /-- **A byte of `walk::<Segment>`'s jump tables is `SafeRo`.** -/
 theorem jt_safe {r : Region} (hr : r ∈ segJtRegions) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
@@ -378,32 +424,36 @@ theorem jt_safe {r : Region} (hr : r ∈ segJtRegions) {q : BitVec 64} (hq : InR
     obtain ⟨v, hw, -⟩ := hjt t ht (i / 4) (by omega)
     have := hw.1 (i % 4) (by omega)
     rwa [addr_add, show 4 * (i / 4) + i % 4 = i by omega] at this
-  refine area_safe he (hjr r hr).1 ?_ (fun q hq hw ↦ ((hjr r hr).2.2.1 q hq).1 (.inl hw)) hq
+  refine area_safe he (hjr r hr).1 ?_ (fun q hq hw ↦ ((hjr r hr).2.2.1 q hq).1 (.inl hw))
+    (fun _ hq ↦ off_notTab (hjr r hr).2.2.2 (hjr r hr).1.1 hq) hq
   simp only [segJtRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
   · exact key 0 (by decide)
   · exact key 1 (by decide)
 
-/-- **A byte of `TABLE` or of its blocks is `SafeRo`**, `TABLE` in the worker's state `tb`. -/
-theorem table_safe {tb : Option Hints.GPowHdr} (h0 : Hints.DlogTableAt c.σ c.m0.dmem tb)
-    (hst : Hints.TableOffStack c.m0 (c.S + workerFrame))
-    (hbst : Hints.TableBlocksOffStack tb c.m0 (c.S + workerFrame))
-    (hW : ∀ q, Hints.TableMem tb q →
-      ¬WorkerT c.s c.p c.bs c.E.base c.lo c.hi c.pg c.n c.hp.ptr q)
-    {q : BitVec 64} (hq : Hints.TableMem tb q) : c.SafeRo q := by
-  have nw : ¬c.W q := fun hw ↦ hW q hq (.inl hw)
-  rcases hq with hin | ⟨h, rfl, b, hb, hin⟩
-  · obtain ⟨hm, hnw, hno, -, -⟩ := h0
-    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
-    exact ⟨hm i hi, hno _ ⟨_, List.mem_singleton_self _, hin⟩,
-      not_scratchRet_of_apart he hst hnw hin, nw⟩
-  · obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h0
-    obtain ⟨hlv, hm, hnw⟩ := hbl b hb
-    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
-    exact ⟨hm i hi, he.ok.2.2.1.1 b hlv i hi,
-      not_scratchRet_of_apart he (hbst h rfl b hb) hnw hin, nw⟩
-
 end
+
+/-- The read-only data's regions are not empty. -/
+theorem walkConsts_pos [Kraken.Labels] : ∀ r ∈ walkConsts, 0 < r.2 := by
+  intro r hr
+  simp only [walkConsts, SegWalk.segPoolRegions, SegWalk.poolRegions, HashTable.poolRegions,
+    SegWalk.cachePools, SegWalk.segConsts, List.map_cons, List.map_nil, List.mem_append,
+    List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hr
+  aesop
+
+/-- The jump tables' regions are not empty. -/
+theorem segJt_pos [Kraken.Labels] : ∀ r ∈ segJtRegions, 0 < r.2 := by
+  intro r hr
+  simp only [segJtRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl <;> simp [segJtTargets]
+
+/-- The read-only data `TABLE`'s calls read is the walk's. -/
+theorem walkRo_sub [Kraken.Labels] {r : Region} (hr : r ∈ SegWalk.walkRo) : r ∈ walkConsts := by
+  unfold SegWalk.walkRo at hr
+  unfold walkConsts
+  rcases List.mem_cons.mp hr with rfl | hr
+  · simp
+  · simp [hr]
 
 /-! ## The precondition -/
 
@@ -423,7 +473,9 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc) (hdf : d.df = false)
     (hrsp : rspOf d = c.fr.base) (hrdi : reg d .rdi = c.fw 784) (hrsi : reg d .rsi = c.E.pl)
     (hrdx : reg d .rdx = c.fw 224) (hrcx : reg d .rcx = c.fw 496) (hr8 : reg d .r8 = c.fw 96)
-    (hr9 : reg d .r9 = c.fw 888) :
+    (hr9 : reg d .r9 = c.fw 888)
+    (hgb : ∀ d d' ga g, (∀ p, c.K.reads p → d'.get? p = d.get? p) →
+      c.K.gBlocks d' ga g = c.K.gBlocks d ga g) :
     SegWalkPre c.K c.rt c.S σ' c.plan (c.x0 cc) (c.p.stop (c.kb cc)) c.pg c.hp.ptr c.E.ga c.n
       (sx ++ xc ++ sb) d := by
   have hbl : ∀ b ∈ sx ++ xc ++ sb, b ∈ xc ++ sx ++ sb ++ cb := fun b hb ↦ by
@@ -455,11 +507,15 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       unfold walkConsts SegWalk.segPoolRegions
       exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ hr))
   -- `TABLE`
-  obtain ⟨tb0, h0, hst, hbst, hpos, hoff, hTW⟩ := he.table
-  have tsafe : ∀ {q}, Hints.TableMem tb0 q → c.SafeRo q := fun hq ↦
-    table_safe he h0 hst hbst hTW hq
-  have tuniq : ∀ {tb}, Hints.DlogTableAt σ' d.dmem tb → tb = tb0 := fun htb ↦
-    (dlog_unique h0 htb fun p hp ↦ same (tsafe (.inl hp))).symm
+  obtain ⟨tb0, h0, hst, hbst, -, -, hTW⟩ := he.table
+  obtain ⟨tbE, tb, hE, h1, hstp, hnew⟩ := hmid.table
+  obtain rfl : tbE = tb0 := Hints.dlog_unique hE h0 fun _ _ ↦ rfl
+  have ntab : ∀ {q}, c.SafeRo q → ∀ tb', Hints.DlogTableAt σ' d.dmem tb' →
+      ¬Hints.TableMem tb' q := fun hq _ htb ↦ SafeRo.not_tableMem hmid hq htb
+  have roT : ∀ {r : Region}, r ∈ walkConsts → ∀ tb', Hints.DlogTableAt σ' d.dmem tb' →
+      Hints.OffTable tb' [r] := fun hr ↦
+    hmid.offTable (ro_off he hr) (walkConsts_pos _ hr) (ro_area he hr).1.1
+      fun i hi ↦ ro_safe he hr (inRange_of_lt _ hi)
   have hcl : ∀ {o n : Nat}, o + n ≤ frameSize + 8 → 0 < n → c.fr.Clean (c.fw o) n :=
     fun h hn ↦ he.ok.frame_clean.sub (by simp only [workerFrame, frameSize] at h ⊢; omega) hn
   refine
@@ -482,14 +538,27 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       cells := ?_
       wOk := ?_
       wGot := ?_
-      roOff := ⟨he.roOff.1, fun tb htb ↦ by rw [tuniq htb]; exact he.roOff.2 tb0 h0⟩
+      roOff := ⟨he.roOff.1, fun tb' htb r hr ↦
+        roT (walkRo_sub hr) tb' htb r (List.mem_singleton_self _)⟩
       segConsts := ?_
       table := ?_
       hints := ?_
       pools := ?_
       roApart := ?_
       jt := ?_
-      sites := ?_ }
+      sites := ?_
+      countsLe := fun _ ↦ show 0 ≤ _ from Nat.zero_le _
+      stopOk := ?_
+      pos := fun b hb ↦ hmid.xbDisj.2 b (hbl b hb)
+      objsMapped := ?_
+      countsLen := ?_
+      emptyCtrl := ?_
+      readsOk := fun p hp ↦ by
+        have hq := reads_safe he hp
+        exact ⟨by rw [same hq]; exact hq.1, nown hq, nsc hq, (he.readsOk p hp).1,
+          fun tb' htb ↦ ntab hq tb' htb⟩
+      gLive := ?_
+      pages := ?_ }
   · -- align
     rw [hrsp]
     obtain ⟨r1, -, -, r4, -⟩ := stack_nums he
@@ -606,26 +675,133 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     · exact hmid.rt.at'.2.2.2.1 b0 (hlive _ (hbl b0 hb0)) l hl i hi
         (by rw [he']; exact inRange_of_lt _ hj)
     · exact he.wGot l hl i hi (.inr ⟨cc, hlo, hhi, hc⟩)
+  · -- stopOk: the stop's 24 bytes at frame 888
+    have hc888 := hcl (o := 888) (n := 24) (by simp only [frameSize]; omega) (by decide)
+    rw [hr9]
+    refine ⟨fun i hi ↦ hmid.kept _ (hc888.2.1 i hi), hc888.1, fun p hp ↦ ?_⟩
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hp
+    rw [fb_add]
+    have hs := fw_scratchRet he (o := 888 + i) (by simp only [frameSize]; omega)
+    refine ⟨fun hw ↦ ?_, fw_not_scratchRet he hrsp (by omega) (by simp only [frameSize]; omega)⟩
+    rcases walkW_cases hrdi hrdx hrcx hr8 hw with ⟨o, -, ho, he'⟩ | ⟨b, hb, j, hj, he'⟩ | hc
+    · have := congrArg BitVec.toNat he'
+      rw [fw_toNat he (by simp only [frameSize]; omega), fw_toNat he (by simp only [frameSize]; omega)] at this
+      omega
+    · rw [he'] at hs
+      exact ((hhand b (hbl b hb)).2.2 j hj).2.2 hs
+    · exact (he.wOk _ (.inr ⟨cc, hlo, hhi, hc⟩)).2.2.1 hs
+  · -- objsMapped: the frame's objects
+    have M : ∀ {o n : Nat}, o + n ≤ frameSize + 8 → Mapped d.dmem (c.fw o) n := fun h i hi ↦ by
+      rw [fb_add]
+      exact hmid.kept _ (he.ok.frame_clean.2.1 _ (by simp only [workerFrame, frameSize] at h ⊢; omega))
+    rw [hrdx, hrcx, hr8]
+    exact ⟨M (show 224 + 272 ≤ frameSize + 8 by decide), M (show 496 + 288 ≤ frameSize + 8 by decide),
+      M (show 96 + 24 ≤ frameSize + 8 by decide)⟩
+  · -- countsLen: the run's counts' length, `pcs`
+    refine ⟨c.pcs, ?_, he.countsLen⟩
+    have h := (runAt_of he hhi hv hF hO hSD hCD hR).counts.2.2.1
+    rw [BitVec.add_assoc] at h
+    rw [hrcx]
+    exact h
+  · -- emptyCtrl: the overlay, the links and the cache empty; the seeds' table empty if its mask is
+    intro o ho hm
+    rw [hrdx] at hm ⊢
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    have G : ∀ {o : Nat}, (⟨0, 224 + o, 8, .label emptyGroup⟩ : Write) ∈ atW.words →
+        WordAt d.dmem (c.fw 224 + BitVec.ofNat 64 o) 8 (addrOf emptyGroupLabel).toNat :=
+      fun h ↦ by rw [fb_add]; exact hF.group h (by omega)
+    rcases ho with rfl | rfl | rfl | rfl
+    · have hseg := segAt_of he hhi hv hF hmid hO
+      have hmk := hseg.seeds.hdr.mask
+      have hpt := hseg.seeds.hdr.ptr
+      rw [BitVec.add_assoc] at hmk
+      have h0 : (t0.retain keepSeed).mask = 0 := hmk.2.symm.trans hm.2
+      rw [retain_mask] at h0
+      rcases hO.seeds0.blk with ⟨-, -, hg61, -⟩ | ⟨h3, -⟩
+      · rw [← hg61]; exact hpt
+      · omega
+    · exact G (o := 120) (mem_segW (by simp [segInitWords]))
+    · exact G (o := 152) (mem_segW (by simp [segInitWords]))
+    · exact G (o := 192) (mem_segW (by simp [segInitWords]))
+  · -- gLive: the g-power table's blocks, kept
+    have hgb' : c.K.gBlocks d.dmem c.E.ga c.s.1.g = c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g :=
+      hgb _ _ _ _ fun p hp ↦ hmid.read he hhi (.inr (.inl hp))
+    rw [x0_g, hgb']
+    intro b hb
+    obtain ⟨hl, hm, hnw⟩ := he.gLive b hb
+    exact ⟨(hmid.rt.live b).mpr (.inr hl), fun i hi ↦ hmid.kept _ (hm i hi), hnw⟩
+  · -- pages
+    obtain ⟨hn, hpa, hbytes⟩ := he.pagesOk
+    have hpgnw : NoWrap c.hp.ptr (8 * c.n) :=
+      he.rNoWrap (c.hp.ptr, 8 * c.n) (by simp [workerReads])
+    rw [hrdi, hrdx, hrcx, hr8]
+    refine ⟨hn, hpgnw, he.pageNoWrap, he.pagesApart, hpa, fun p hp ↦ ?_⟩
+    obtain ⟨hm, hno, hns, hnk, hgot⟩ := hbytes p hp
+    have hnh := nh hm hno
+    refine ⟨hmid.kept _ hm, fun ho ↦ hnh (hmid.rt.own p ho),
+      fun hs ↦ hns (he.ok.scratch_sub hrsp hs), hnk, ?_, hgot⟩
+    rintro ⟨r, hr, hin⟩
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+    rcases List.mem_append.mp hr with hr | hr
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl <;>
+      · rw [fb_add] at hns
+        exact hns (fw_scratchRet he
+          (by simp only [walkResBytes, segBytes, runBytes, frameSize] at hi ⊢; omega))
+    · exact hnh (hmid.rt.heapish (List.mem_append_left _ (hbl r hr)) i hi)
+
   · -- segConsts
     refine ⟨fun p hp ↦ ⟨Hints.BytesAt.of_agree (he.segConsts.1 p hp).1 fun i hi ↦
         same (ro_safe he (wcm (List.mem_map.mpr ⟨p, hp, rfl⟩)) (inRange_of_lt _ hi)),
         (he.segConsts.1 p hp).2⟩, fun r hr ↦ ⟨area_call he hrsp (he.segConsts.2 r hr)
           fun i hi ↦ nown (ro_safe he (wcm hr) (inRange_of_lt _ hi)),
         fun q hq ↦ ⟨nw (ro_safe he (wcm hr) hq), (he.roApart r (List.mem_append_right _ hr) q hq).2⟩⟩⟩
-  · -- table
-    refine ⟨tb0, ?_, apart_stack he hrsp hst, fun hb hb0 b hbm ↦ apart_stack he hrsp (hbst hb hb0 b hbm),
-      hpos, hoff, fun p hp ↦ nwT (tsafe hp) (hTW p hp)⟩
-    have h1 := Hints.DlogTableAt.of_agree h0 hmid.kept fun p hp ↦ same (tsafe hp)
-    obtain ⟨hm, hnw, -, hgot, hw⟩ := h1
-    refine ⟨hm, hnw, fun p ⟨r, hr, hin⟩ ↦ ?_, hgot, ?_⟩
-    · rw [List.mem_singleton.mp hr] at hin
-      exact nown (tsafe (.inl hin))
-    · cases tb0 with
-      | none => exact hw
-      | some x =>
-        obtain ⟨hw0, hgp, hgi, hbl', hdj, hco⟩ := hw
-        exact ⟨hw0, hgp, hgi, fun b hb ↦ ⟨(hmid.rt.live b).mpr (.inr (hbl' b hb).1), (hbl' b hb).2⟩,
-          hdj, hco⟩
+  · -- table: its state now, from the done segments' walks
+    have hpos : ∀ g, tb = some g → ∀ b ∈ g.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2 := by
+      rintro g rfl b hb
+      obtain ⟨-, -, -, -, -, hbuilt⟩ := h1
+      exact Hints.LogMissProof.table_pos hbuilt hb
+    have hgrp : (addrOf emptyGroupLabel, 16) ∈ walkConsts := by
+      unfold walkConsts; exact List.mem_append_right _ (by simp)
+    refine ⟨tb, h1, apart_stack he hrsp hst, fun g hg b hb ↦ apart_stack he hrsp ?_, hpos,
+      roT hgrp tb h1, fun p hp hw ↦ ?_⟩
+    · cases tbE with
+      | some g0 =>
+        obtain rfl : g = g0 := Option.some.inj (hg.symm.trans (hstp rfl))
+        exact hbst g rfl b hb
+      | none =>
+        have hbn : b ∈ bl0 tabIdx := by rw [hnew, hg]; exact hb
+        have hH := hmid.rt.handed b (List.mem_append_right _ (mem_doneBlocks_tab hbn))
+        refine Apart.symm' (ProverAsm.Runtime.apart_of_bytes (by omega) (hpos g hg b hb)
+          fun i hi ↦ (hH.2.2 i hi).2.2)
+    · rcases hmid.tableMem h1 hp with hT | ⟨b, hb, hin⟩
+      · obtain ⟨hm, hno, hns, hnw⟩ := he.tabW hT
+        have hWT : ¬WorkerT c.s c.p c.bs c.E.base c.lo c.hi c.pg c.n c.hp.ptr p := by
+          obtain ⟨tb', h', hm'⟩ := hT
+          rw [← Hints.dlog_unique h0 h' fun _ _ ↦ rfl] at hm'
+          exact hTW p hm'
+        rcases hw with hw | hpp | hpg
+        · exact not_walkW_of he hlo hhi hmid hrdi hrdx hrcx hr8 hbl hns (nh hm hno) hnw hw
+        · exact hWT (.inr (.inl hpp))
+        · exact hWT (.inr (.inr hpg))
+      · have hH := hmid.tab_heapish hb hin
+        have hbd : b ∈ xc ++ sx ++ sb ++ cb ++ doneBlocks bl0 c.lo cc :=
+          List.mem_append_right _ (mem_doneBlocks_tab hb)
+        obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+        have hns := ((hmid.rt.handed b hbd).2.2 i hi).2.2
+        have offW : ∀ q, (c.m0.dmem.get? q).isSome → ¬c.σ.own q →
+            q ≠ b.1 + BitVec.ofNat 64 i := fun q hm ho e ↦ nh hm ho (e ▸ hH)
+        rcases hw with hw | hpp | hpg
+        · rcases walkW_cases hrdi hrdx hrcx hr8 hw with ⟨o, -, ho, he'⟩ | ⟨b', hb', j, hj, he'⟩ | hc
+          · exact hns (he' ▸ fw_scratchRet he (by simp only [frameSize]; omega))
+          · exact hmid.xbFoot b' (hbl b' hb') j hj
+              (he' ▸ .inr (.inl ⟨b, mem_doneBlocks_tab hb, inRange_of_lt _ hi⟩))
+          · have hw' : c.W (b.1 + BitVec.ofNat 64 i) := .inr ⟨cc, hlo, hhi, hc⟩
+            exact offW _ (he.wMapped _ hw') (he.wOk _ hw').2.1 rfl
+        · obtain ⟨hm, hno, -⟩ := he.pagesOk.2.2 _ (.inl hpp)
+          exact offW _ hm hno rfl
+        · obtain ⟨hm, hno, -⟩ := he.pagesOk.2.2 _ (.inr hpg)
+          exact offW _ hm hno rfl
   · -- hints
     obtain ⟨hhc, hvt, hvo⟩ := he.hints
     have vtm : (addrOf Hints.vtableLabel + 32#64, 8) ∈ walkConsts := by
@@ -682,7 +858,8 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     refine ⟨fun t ht j hj ↦ ?_, fun r hr ↦ ⟨area_call he hrsp (hjr r hr).1
         fun i hi ↦ nown (jt_safe he hr (inRange_of_lt _ hi)), (hjr r hr).2.1,
       fun p hp ↦ ⟨nwT (jt_safe he hr hp) ((hjr r hr).2.2.1 p hp).1, ((hjr r hr).2.2.1 p hp).2⟩,
-      fun tb htb ↦ by rw [tuniq htb]; exact (hjr r hr).2.2.2 tb0 h0⟩⟩
+      hmid.offTable (hjr r hr).2.2.2 (segJt_pos r hr) (hjr r hr).1.1
+        fun i hi ↦ jt_safe he hr (inRange_of_lt _ hi)⟩⟩
     obtain ⟨v, hw, hv'⟩ := hjt t ht j hj
     have hmem : (addrOf (segJtLabel t), 4 * (segJtTargets t).length) ∈ segJtRegions := by
       rcases (by omega : t = 0 ∨ t = 1) with rfl | rfl <;> simp [segJtRegions]
@@ -692,7 +869,8 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
     obtain ⟨prog, hw, hs, hfoot⟩ := he.sites
     have ssafe : ∀ q, (InRange (c.E.pl + 72#64) 8 q ∨
         SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog) q) → c.SafeRo q := fun q hq ↦ by
-      refine ⟨?_, (hfoot q hq).1, (hfoot q hq).2.2.2, fun hw' ↦ (hfoot q hq).2.1 (.inl hw')⟩
+      refine ⟨?_, (hfoot q hq).1, (hfoot q hq).2.2.2.2, fun hw' ↦ (hfoot q hq).2.1 (.inl hw'),
+        fun ⟨tb', h', hT⟩ ↦ (hfoot q hq).2.2.2.1 tb' h' hT⟩
       rcases hq with hq | hq
       · obtain ⟨i, hi, rfl⟩ := inRange_addr hq
         exact hw.1 i hi
@@ -704,9 +882,11 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
       exact wordAt_of_same hw fun i hi ↦ same (ssafe _ (.inl (inRange_of_lt _ hi)))
     · have hp0 := sitesFoot_back hag hp
       have hq := ssafe p (.inr hp0)
-      exact ⟨nown hq, nw hq, fun tb htb ↦ by rw [tuniq htb]; exact (hfoot p (.inr hp0)).2.2.1 tb0 h0,
-        nsc hq⟩
-
+      have hgb' : c.K.gBlocks d.dmem c.E.ga c.s.1.g = c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g :=
+        hgb _ _ _ _ fun p hp ↦ hmid.read he hhi (.inr (.inl hp))
+      refine ⟨nown hq, nwT hq (hfoot p (.inr hp0)).2.1, ?_, fun tb' htb ↦ ntab hq tb' htb, nsc hq⟩
+      rw [x0_g, hgb']
+      exact (hfoot p (.inr hp0)).2.2.1
 end
 
 end
