@@ -184,7 +184,7 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
   have hfoot : ∀ i < cellBytes, ¬DoneFoot c cc bl (cellAddr c.pg k + BitVec.ofNat 64 i) := by
     intro i hi
     obtain ⟨hsl, hoc⟩ := he.ownApart cc h1 h2 k hkn ho _ (inRange_of_lt _ hi)
-    rintro (⟨c', h1', h2', hs' | ho'⟩ | ⟨b, hbm, hin⟩ | hK)
+    rintro (⟨c', h1', h2', hs' | ho'⟩ | ⟨b, hbm, hin⟩ | hK | hT)
     · exact hsl ⟨c', h1', Nat.lt_trans h2' h2, hs'⟩
     · exact hoc c' h1' (Nat.lt_trans h2' h2) (Nat.ne_of_lt h2')
         (owned_own he h1' (Nat.lt_trans h2' h2) ho')
@@ -193,24 +193,32 @@ theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       rw [hje]
       exact h.rt.heapish (List.mem_append_right _ hbm) j hj
     · exact (he.wOk _ (hW i hi)).1 (.inr (.inl hK))
-  refine ⟨h.rt.keep hs hk fun a ha ↦ ?_, h.kept.trans hk, (h.frame.trans hs).mono fun a ha ↦ ?_,
-    done_keep h.done hs fun a ha ↦ ?_, fun k' hk' ho' ↦ ?_, h.xbFoot, h.xbDisj⟩
-  · rcases ha with ha | ha
+    · exact (he.tabW hT).2.2.2 (hW i hi)
+  have hsafe : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) → Safe σ' a := by
+    intro a ha
+    rcases ha with ha | ha
     · obtain ⟨i, hi, rfl⟩ := inRange_addr (frame_write he h0 ha).2
       exact he.ok.safe_frame h.rt.own hi
     · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
       refine ⟨fun hown ↦ (own_facts he h1 h2 hkn ho hi).2.1 (h.rt.own _ hown), ?_⟩
       rintro ⟨l, hl, j, hj, hje⟩
       exact he.wGot l hl j hj (hje ▸ hW i hi)
+  have hfoot' : ∀ a, (InLim env lim0 a ∨ InRange (cellAddr c.pg k) cellBytes a) →
+      ¬DoneFoot c cc bl a := by
+    intro a ha
+    rcases ha with ha | ha
+    · exact fun hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1)
+    · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
+      exact hfoot i hi
+  have hrt := h.rt.keep hs hk hsafe
+  refine ⟨hrt, h.kept.trans hk, (h.frame.trans hs).mono fun a ha ↦ ?_,
+    done_keep h.done hs hfoot', h.table.keep hrt hk hs hfoot', fun k' hk' ho' ↦ ?_, h.xbFoot,
+    h.xbDisj⟩
   · rcases ha with ha | ha
     · exact ha
     · rcases ha with ha | ha
       · exact .inr (.inl (frame_write he h0 ha).1)
-      · exact .inr (.inr ⟨cc, h1, le_refl _, .inr ⟨k, hkn, ho, ha⟩⟩)
-  · rcases ha with ha | ha
-    · exact fun hf ↦ (foot_facts he h2.le h.rt h.kept hf).2.2 (scratch_ret (frame_write he h0 ha).1)
-    · obtain ⟨i, hi, rfl⟩ := inRange_addr ha
-      exact hfoot i hi
+      · exact .inr (.inr (.inl ⟨cc, h1, le_refl _, .inr ⟨k, hkn, ho, ha⟩⟩))
   · by_cases hkk : k' = k
     · subst hkk
       rw [Function.update_self]

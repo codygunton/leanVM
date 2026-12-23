@@ -85,8 +85,9 @@ def Filled (c : Call T) (d : DataMem) (b : BitVec 64) (k m : Nat) : Prop :=
 /-! ## Inside a segment -/
 
 /-- **Inside segment `cc`**: segments `lo` to `cc - 1` done (`SegRan`, their outputs owning
-`bl c'`); the runtime at `σ'` with their blocks and the segment's own blocks `xb` live; memory as at
-the entry but in `Heapish`, the stack below the entry's RSP and the writes of segments `lo` to `cc`;
+`bl c'`); `TABLE` now (`TabNow`); the runtime at `σ'` with their blocks, the table's and the
+segment's own blocks `xb` live; memory as at the entry but in `Heapish`, the stack below the entry's
+RSP, the writes of segments `lo` to `cc` and `TABLE`'s memory at the entry;
 segment `cc`'s own cells holding `F`; the segment's blocks off the done segments' footprint,
 pairwise apart and not empty. -/
 structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc : Nat)
@@ -95,8 +96,10 @@ structure Mid [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (cc
   rt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d
   kept : Kept c.m0.dmem d.dmem
   frame : SameOutside c.m0.dmem d.dmem fun q =>
-    c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨ ∃ c', c.lo ≤ c' ∧ c' ≤ cc ∧ SegW c c' q
+    c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨
+      (∃ c', c.lo ≤ c' ∧ c' ≤ cc ∧ SegW c c' q) ∨ c.TabW q
   done : ∀ c', c.lo ≤ c' → c' < cc → SegRan c.K c.plan c.s c.p c.bs c' c.E.base c.pg (bl c') d.dmem
+  table : TabNow c σ' bl d
   cells : ∀ k < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k = true →
     CellAt d.dmem (cellAddr c.pg k) (F k)
   xbFoot : ∀ b ∈ xb, ∀ i < b.2, ¬DoneFoot c cc bl (b.1 + BitVec.ofNat 64 i)

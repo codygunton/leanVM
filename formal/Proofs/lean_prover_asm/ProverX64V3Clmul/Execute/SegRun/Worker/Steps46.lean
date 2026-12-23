@@ -54,7 +54,7 @@ segment `cc`'s slot, off the done segments' footprint, with segment `cc` run, `B
 `cc + 1`, its output owning the segment's blocks. -/
 theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
     {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d) (h1 : c.lo ≤ cc)
-    (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨
       InRange (SegRun.slot c.E.base cc) outBytes q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q)
@@ -62,29 +62,34 @@ theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : L
     (hran : SegRan c.K c.plan c.s c.p c.bs cc c.E.base c.pg xb d'.dmem) :
     Between c (cc + 1) σ' (blU bl cc xb) d' where
   rt := hrt.congr fun b ↦ by
-    rw [List.mem_append, mem_doneBlocks, mem_doneBlocks]
+    have ht : blU bl cc xb tabIdx = bl tabIdx := blU_ne (ne_tabIdx h2).symm
+    rw [List.mem_append, mem_doneBlocks, mem_doneBlocks, ht]
     constructor
-    · rintro (hb | ⟨c', a, b', hb⟩)
-      · exact ⟨cc, h1, Nat.lt_succ_self _, by rw [blU_self]; exact hb⟩
-      · exact ⟨c', a, by omega, by rw [blU_ne (by omega)]; exact hb⟩
-    · rintro ⟨c', a, b', hb⟩
-      by_cases e : c' = cc
-      · subst e; rw [blU_self] at hb; exact .inl hb
-      · rw [blU_ne e] at hb; exact .inr ⟨c', a, by omega, hb⟩
+    · rintro (hb | ⟨c', a, b', hb⟩ | hb)
+      · exact .inl ⟨cc, h1, Nat.lt_succ_self _, by rw [blU_self]; exact hb⟩
+      · exact .inl ⟨c', a, by omega, by rw [blU_ne (by omega)]; exact hb⟩
+      · exact .inr hb
+    · rintro (⟨c', a, b', hb⟩ | hb)
+      · by_cases e : c' = cc
+        · subst e; rw [blU_self] at hb; exact .inl hb
+        · rw [blU_ne e] at hb; exact .inr (.inl ⟨c', a, by omega, hb⟩)
+      · exact .inr (.inr hb)
   kept := h.kept.trans hk
   frame := (h.frame.trans hs).mono fun q hq ↦ by
-    rcases hq with (hq | hq | ⟨c', a, b, hq⟩) | hq
+    rcases hq with (hq | hq | ⟨c', a, b, hq⟩ | hq) | hq
     · exact .inl hq
     · exact .inr (.inl hq)
-    · exact .inr (.inr ⟨c', a, by omega, hq⟩)
+    · exact .inr (.inr (.inl ⟨c', a, by omega, hq⟩))
+    · exact .inr (.inr (.inr hq))
     · rcases hR q hq with hq | hq | hq
       · exact .inl hq
       · exact .inr (.inl hq)
-      · exact .inr (.inr ⟨cc, h1, by omega, .inl hq⟩)
+      · exact .inr (.inr (.inl ⟨cc, h1, by omega, .inl hq⟩))
   done c' a b := by
     by_cases e : c' = cc
     · subst e; rw [blU_self]; exact hran
     · rw [blU_ne e]; exact done_keep h.done hs hfoot c' a (by omega)
+  table := (h.table.keep hrt hk hs hfoot).congr (blU_ne (ne_tabIdx h2).symm)
 
 omit [Kraken.Labels] [GPowTable T] [SharedGPowTable T] in
 /-- **The walk's objects' image is an out** (`objs_out`) owning the walk's blocks (`heap_move`),
@@ -428,7 +433,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
         rw [ho] at h
         cases h
   have hBet : Between c (cc + 1) σ' (blU bl cc bo) st2.data := by
-    refine hmid.finish h1 hk2 hs (fun q hq ↦ ?_) (fun q hq hf ↦ ?_) ?_ hran
+    refine hmid.finish h1 h2 hk2 hs (fun q hq ↦ ?_) (fun q hq hf ↦ ?_) ?_ hran
     · rcases hq with hq | hq
       · rcases hq.scratch he with h | h
         · exact .inl h

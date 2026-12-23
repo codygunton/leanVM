@@ -250,7 +250,7 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
       (d.dmem.get? q).isSome ∧ ¬σ'.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q :=
     fun hm hown hscr ↦ ⟨hk _ hm, fun h ↦ (hrt.own q h).elim hown (fun h ↦ by
       unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm), hscr⟩
-  rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK
+  rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK | hT
   · have hw : c.W q := .inl ⟨c', h1, by omega, hs⟩
     exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2.1
   · have hw : c.W q := .inr ⟨c', h1, by omega, owned_own he h1 (by omega) ho⟩
@@ -260,6 +260,8 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
     obtain ⟨hmap, -, hh⟩ := hrt.handed b hb'
     exact ⟨hmap i hi, hrt.at'.2.1.1 b ((hrt.live b).mpr (.inl hb')) i hi, (hh i hi).2.2⟩
   · obtain ⟨hm, hown, hscr⟩ := he.rOk q (.inr (.inl hK))
+    exact ofW hm hown hscr
+  · obtain ⟨hm, hown, hscr, -⟩ := he.tabW hT
     exact ofW hm hown hscr
 
 /-- **A block `malloc` hands out is off the done segments' footprint.** -/
@@ -304,22 +306,25 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
   rt := by rw [List.nil_append]; exact hb.rt
   kept := hb.kept
   frame := hb.frame.mono fun q h ↦ by
-    rcases h with h | h | ⟨c', a, b, h⟩
+    rcases h with h | h | ⟨c', a, b, h⟩ | h
     · exact .inl h
     · exact .inr (.inl h)
-    · exact .inr (.inr ⟨c', a, by omega, h⟩)
+    · exact .inr (.inr (.inl ⟨c', a, by omega, h⟩))
+    · exact .inr (.inr (.inr h))
   done := hb.done
+  table := hb.table
   cells k hk ho := by
     have h0 := he.cells cc h1 h2 k hk (by simp [SegRun.segReads, ho])
     refine cellAt_of_same h0 fun i hi ↦ hb.frame _ fun hf ↦ ?_
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk ho hi
     obtain ⟨hsl, hoc⟩ := he.ownApart cc h1 h2 k hk ho _ (inRange_of_lt _ hi)
     have h2' : cc < (reg c.m0 .rdx).toNat := h2
-    rcases hf with hH | hS | ⟨c', a, b, hs | hoc'⟩
+    rcases hf with hH | hS | ⟨c', a, b, hs | hoc'⟩ | hT
     · exact hh hH
     · exact hsr (scratch_ret hS)
     · exact hsl ⟨c', a, by omega, hs⟩
     · exact hoc c' a (by omega) (by omega) hoc'
+    · exact (he.tabW hT).2.2.2 (.inr ⟨cc, h1, h2, k, hk, ho, inRange_of_lt _ hi⟩)
   xbFoot b hb := nomatch hb
   xbDisj := ⟨⟨(fun _ h ↦ nomatch h), List.Pairwise.nil⟩, fun _ h ↦ nomatch h⟩
 
@@ -344,6 +349,7 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       · exact .inl h
       · exact .inr (.inl h)
   done := done_keep h.done hs hfoot
+  table := h.table.keep hrt hk hs hfoot
   cells k hk' ho := cellAt_of_same (h.cells k hk' ho) fun i hi ↦ hs _ fun hr ↦ by
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk' ho hi
     rcases hR _ hr with hH | hS
@@ -406,13 +412,14 @@ theorem Mid.read (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
     d.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨hmap, hown, hscr⟩ := he.rOk q hq
   refine h.frame q fun hf ↦ ?_
-  rcases hf with (hf | hf) | hf | ⟨c', h1, h2', hf⟩
+  rcases hf with (hf | hf) | hf | ⟨c', h1, h2', hf⟩ | hf
   · exact hown hf
   · unfold Unm at hf
     rw [Option.isNone_iff_eq_none.mp hf] at hmap
     cases hmap
   · exact hscr (scratch_ret hf)
   · exact (he.wOk q (segW_workerW h1 (by omega) hf)).1 hq
+  · exact he.read_notTab hq hf
 
 /-- **A word the worker reads is as at the entry**, inside a segment. -/
 theorem Mid.word (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}

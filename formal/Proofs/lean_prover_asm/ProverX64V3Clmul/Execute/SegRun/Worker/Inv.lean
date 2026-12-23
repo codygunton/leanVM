@@ -51,7 +51,7 @@ def doneBlocks (bl : Nat → List Region) (lo cc : Nat) : List Region :=
 
 /-- **`TABLE`'s memory at the entry**: `TableMem` of its state then, `TABLE`'s bytes and the blocks
 of the table built in it. The walks may write it. -/
-def TabW [Kraken.Labels] (c : Call T) (q : BitVec 64) : Prop :=
+def Call.TabW [Kraken.Labels] (c : Call T) (q : BitVec 64) : Prop :=
   ∃ tb, Hints.DlogTableAt c.σ c.m0.dmem tb ∧ Hints.TableMem tb q
 
 /-- **`TABLE` now**: in the state `tb` (`DlogTableAt`, the runtime at `σ'`), reached from the
@@ -282,8 +282,9 @@ theorem Call.Entry.read_notTab (he : c.Entry) {q : BitVec 64}
   · exact (he.readsOk q hK).2 tb0 h0 hT
   · exact hTW q hT (.inr (.inr (cell_inPage hk hin)))
 
+omit [GPowTable T] [SharedGPowTable T] in
 /-- **`TABLE`'s memory now** (`TableMem` of its state) is in the worker's footprint. -/
-theorem TabNow.foot {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d : MachineData}
+theorem TabNow.foot {cc : Nat} {bl : Nat → List Region}
     {tb0 tb : Option Hints.GPowHdr} (h0 : Hints.DlogTableAt c.σ c.m0.dmem tb0)
     (hst : Hints.TableStep tb0 tb) (hnew : bl tabIdx = Hints.tableNew tb0 tb) {q : BitVec 64}
     (hq : Hints.TableMem tb q) : DoneFoot c cc bl q := by
@@ -296,6 +297,7 @@ theorem TabNow.foot {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d : M
       obtain rfl : g = g0 := Option.some.inj (hst rfl)
       exact .inr (.inr (.inr ⟨some g, h0, .inr ⟨g, rfl, b, hb, hin⟩⟩))
 
+omit [GPowTable T] [SharedGPowTable T] in
 /-- **`TABLE` stays** across writes off the worker's footprint (`DoneFoot`), the runtime then at
 `σ''` with the done blocks live. -/
 theorem TabNow.keep {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region} {xb : List Region}
@@ -327,6 +329,7 @@ theorem TabNow.keep {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region} {
       obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h0
       exact .inr (hbl b hb).1
 
+omit [GPowTable T] [SharedGPowTable T] in
 /-- `TabNow` reads `bl` at `tabIdx` only. -/
 theorem TabNow.congr {σ' : RtState} {bl bl' : Nat → List Region} {d : MachineData}
     (h : TabNow c σ' bl d) (e : bl' tabIdx = bl tabIdx) : TabNow c σ' bl' d :=
