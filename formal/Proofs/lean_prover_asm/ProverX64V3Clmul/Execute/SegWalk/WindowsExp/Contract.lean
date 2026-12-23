@@ -34,6 +34,11 @@ def HintAt (d : DataMem) (q : BitVec 64) (value : Nat) (dest : Exec.BitsDest) (p
     WordAt d (q + 16#64) 4 width ∧
     WordAt d (q + 20#64) 4 count
 
+/-- **The windows lie in the word**: `start + width · count < 193`, the bound the handler's
+`assert!(start + width * count <= 192)` checks (its panic at `.LBB520_1685`, 10592, is then dead).
+The hint's well-formedness, a hypothesis of `spec`. -/
+def WinBound (start width count : Nat) : Prop := start + width * count < 193
+
 /-- What the handler writes in its frame, offsets from `R`. -/
 def fwRs : List (Nat × Nat) := [(24, 8), (48, 16), (144, 8), (160, 4), (812, 4), (192, 104), (528, 88), (848, 64)]
 
