@@ -55,40 +55,110 @@ theorem handed_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       cases this
   · exact hf.elim
 
-/-- `PQ` with a ghost it does not read (`PQG`, `BaseG`) set. -/
-theorem PQ.set (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+/-- `PQP` with a ghost it does not read (`PQG`, `BaseG`) set. -/
+theorem PQP.set (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {Pl : RtState → DataMem → Prop} (hPS : PlStack m0 S Pl)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData}
-    (h : PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) {j : Nat} (hjP : ¬PQG j)
+    (h : PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X g d) {j : Nat} (hjP : ¬PQG j)
     (hjB : ¬BaseG j) {x : BitVec 64} (hX : ∀ σr, X σr g d → X σr (setG g j x) d) :
-    PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X (setG g j x) d :=
+    PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X (setG g j x) d :=
   have hne : ∀ i, (PQG i ∨ BaseG i) → setG g j x i = g i := fun i hi =>
     setG_ne fun e => by subst e; exact hi.elim hjP hjB
-  h.stack hpre (h.base.next (fun i hi => hne i (.inr hi)) h.base.df) (fun i hi => hne i (.inl hi))
+  PQP.stack hpre hPS h (h.base.next (fun i hi => hne i (.inr hi)) h.base.df) (fun i hi => hne i (.inl hi))
     (W := fun _ => False) (fun _ _ => rfl) (fun _ h => h) (fun _ h => h.elim) fun σr _ hx => hX σr hx
+
+/-- **A `Pool` byte is off the heap but for being the pool's** (`BL.OffHeap` but its `PoolFoot`
+clause): `SharedApart` keeps it from the runtime, its GOT slots, the arguments, the round constants
+and the scratches; it is data memory (`PoolAt`). -/
+theorem pool_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRange pool poolBytes x) :
+    ¬(RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∧
+      ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
+      ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ x := by
+  have hd := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (.inl hx)))
+  refine ⟨fun h => R.heap_not_pool hpre h (.inl hx), fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩,
+    fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
+  rcases List.mem_append.mp hr with hr | hr
+  · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ hr))))
+  · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hr))
+
+/-- **`PQP` across writes to the stack, off the heap (`BL.OffHeap`: `IN_TASK`'s byte, the wake
+loop's parker words) and to the `Pool`** (a publication's, the join's), under ghosts `g'` that keep
+`PQ`'s: the pool after them (`hPl`: `PoolMid.write`) and `X` given. -/
+theorem PQP.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {Pl Pl' : RtState → DataMem → Prop} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
+    {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
+    {d d' : MachineData} (h : PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X g d)
+    (hb : Base m0 g' d') (hg : ∀ j, PQG j → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ BL.OffHeap σ0 m0 T pool wp cell sc a x ∨ InRange pool poolBytes x)
+    (hPl : ∀ σ, Pl σ d.dmem → Pl' σ d'.dmem)
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
+    PQP Pl' rt S σ0 m0 T dtpoff sc a kr sp bytes held X' g' d' := by
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  /- an argument's byte or a round constant's is not written -/
+  have hA : ∀ y, InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) y → ¬W y :=
+    fun y hy hw => by
+      rcases hR y hw with h | h | h
+      · exact regionsRc_not_stack hpre hy h
+      · exact h.2.2.1 hy
+      · exact (pool_off hpre h).2.1 hy
+  have hpsR : ∀ y, InRange (reg m0 .rdx) 288 y → InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr,
+      TranscriptTier.rcSize)]) y := fun y hy => ⟨_, List.mem_append_left _ R.ps_mem, hy⟩
+  refine h.frameH hb hg hs hk (fun y hy hw => ?_) (fun l hl i hi hw => ?_) (fun i hi o _ ho hw => ?_)
+    (fun i hi => hA _ (hpsR _ (inRange_add_self (by omega)))) h.rest (fun σ hps => ?_) hPl hX
+  · rcases hR y hw with h | h | h
+    · exact rtMemT_not_stack hpre hy h
+    · exact h.not_heap hy
+    · exact (pool_off hpre h).1 hy
+  · rcases hR _ hw with h | h | h
+    · exact (pre_rt hpre).2.2.2.2.2 l hl i hi h
+    · exact h.2.2.2.2.2 l hl i hi rfl
+    · exact (pool_off hpre h).2.2 l hl i hi rfl
+  · have hc : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes
+        (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
+      inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))
+    rcases hR _ hw with h | h | h
+    · exact PoolFoot.not_stack hpre h (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    · exact h.2.2.2.2.1 (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
+    · exact (hsa.2.2.2 _ (.inl (.inl h))).2.2.2
+        ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩), hc⟩
+  · obtain ⟨-, ⟨hfs, -⟩, -⟩ := id hps
+    refine R.PsAt.frameT hpre hps hs hk (fun x hw => ?_) (ProverAsm.Transcript.X64Tier.FsAt.keep hfs hs
+      fun i hi => hA _ (hpsR _ (inRange_add_self (Nat.lt_of_lt_of_le hi (by show 240 ≤ 288; decide)))))
+    rcases hR x hw with h | h | h
+    · exact .inl h
+    · exact .inr (.inr ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩)
+    · have ho := (pool_off hpre h).1
+      refine .inr (.inr ⟨fun h' => ho (.inl (.inl h')), fun h' => ho (.inl (.inr (.inl h'))), (pool_off hpre h).2.1,
+        fun ⟨r, hr, hxr⟩ => ?_⟩)
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+      exact ho (.inl (.inr (.inr ⟨j, List.mem_range.mp hj, hxr⟩)))
 
 /-- **A ghost set at a cut of `Q`** (`At2.update`): the value a division at a leaf of the cut's walk
 computes (ghosts `691` to `694`), set before the walk so that `step_div` can give it RAX and RDX. -/
 theorem q_update (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {A : Cut2}
-    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
+    {Pl : RtState → DataMem → Prop} (hPS : PlStack m0 S Pl) {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X g d) g st)
     {j : Nat} (hj : 18 ≤ j) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) (hjP : ¬PQG j)
     (hjB : ¬BaseG j) {x : BitVec 64} (hX : ∀ σr, X σr g st.data → X σr (setG g j x) st.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) (setG g j x) st :=
+      (fun g d => Base m0 g d ∧ PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X g d) (setG g j x) st :=
   hA.update hj hrs hS (fun _ => Iff.rfl)
-    ⟨hA.p.1.next (fun i hi => setG_ne fun e => by subst e; exact hjB hi) hA.p.1.df, hA.p.2.set hpre hjP hjB hX⟩
+    ⟨hA.p.1.next (fun i hi => setG_ne fun e => by subst e; exact hjB hi) hA.p.1.df, hA.p.2.set hpre hPS hjP hjB hX⟩
 
 /-- **A leaf at the next cut** whose writes are the stack's (`lim`, `StackLim`), `A`'s own dirty
 ranges the stack's or `B`'s: `PQ` at `B` under `σ`, its ghosts `PQG` kept, `X'` from `X`. -/
 theorem q_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    {A B : Cut2} (hAs : Std A) (hBs : Std B) {kr : Script (List E × List E)} {sp : Sponge}
+    {Pl : RtState → DataMem → Prop} (hPS : PlStack m0 S Pl) {A B : Cut2} (hAs : Std A) (hBs : Std B) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true) (hlimS : ∀ q ∈ lim, StackLim q = true)
@@ -103,7 +173,7 @@ theorem q_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st'.data → X σr g st.data →
       X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hw : writesWithin Sy lim = true := E.writes_of_edge hok
@@ -113,7 +183,7 @@ theorem q_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hb' : Base m0 (gOf σ (A.envAt k g st.data)) st'.data :=
     Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
   refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_) hfr hal hbd
-    (hA.p.2.stack hpre hb' hg hso (hm.kept_ro hA.wf) hR hX)
+    (PQP.stack hpre hPS hA.p.2 hb' hg hso (hm.kept_ro hA.wf) hR hX)
   rcases List.mem_append.mp hq with hq | hq
   · exact hAd q hq
   · exact .inl (hlimS q hq)
