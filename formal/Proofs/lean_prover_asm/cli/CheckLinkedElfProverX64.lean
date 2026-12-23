@@ -69,7 +69,7 @@ def checkBytes (elfBytes : ByteArray) (requireCaller : Bool) : Except String (St
       | [] => throw s!"no call or jump outside the proved code reaches `{name}` at {hexNat va} (caller check; --no-require-caller turns it off)"
       | callers => callerLines := callerLines ++ [s!"  caller {name}: {callers.map hexNat}"]
   let totalInsns := (lay.instrSizes.map List.length).foldl (· + ·) 0
-  let header := s!"OK x86_64 ({spec.codeFns.length} functions, {totalInsns} instructions, {spec.rodataSecs.length} rodata tables, {spec.relroSecs.length} relocated tables, {lay.gotAddrs.length} GOT slots, {proverExtern.length} external labels)"
+  let header := s!"OK x86_64 ({spec.codeFns.length} functions, {totalInsns} instructions, {spec.rodataSecs.length} rodata tables, {spec.relroSecs.length} relocated tables, {spec.dataSecs.length} statics, {lay.gotAddrs.length} GOT slots, {proverExtern.length} external labels)"
   pure (String.intercalate "\n" (header :: callerLines), lay)
 
 /-- The accepted layout in specification order. -/
@@ -80,7 +80,8 @@ def layoutJson (lay : X64ElfLayout) : Lean.Json :=
     ("rodataAddrs", Lean.toJson lay.rodataAddrs),
     ("gotAddrs", .arr (lay.gotAddrs.toArray.map fun (name, addr) =>
       .arr #[Lean.toJson name, Lean.toJson addr])),
-    ("relroAddrs", Lean.toJson lay.relroAddrs)]
+    ("relroAddrs", Lean.toJson lay.relroAddrs),
+    ("dataAddrs", Lean.toJson lay.dataAddrs)]
 
 end CheckLinkedElfProverX64
 

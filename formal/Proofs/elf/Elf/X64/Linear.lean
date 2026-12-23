@@ -214,6 +214,7 @@ public theorem structuralOk_of_linear (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hi : lay.instrSizes.length = spec.codeFns.length)
     (hr : lay.rodataAddrs.length = spec.rodataSecs.length)
     (ht : lay.relroAddrs.length = spec.relroSecs.length)
+    (hd : lay.dataAddrs.length = spec.dataSecs.length)
     (hb : (flattenDirSizes (lay.sortedSections spec)).length ≤ 1048576)
     (hs : linearSecsOk (lay.sortedSections spec) = true)
     (hn : allDistinct ((progLabels (lay.flatProg spec)).map labelKey) = true) :
@@ -221,7 +222,7 @@ public theorem structuralOk_of_linear (spec : X64ElfSpec) (lay : X64ElfLayout)
   have hf := flatSecsOk_of_linear (lay.flatLayout spec) (lay.sortedSections spec) 0 hs
     (fun i h => by rw [Nat.zero_add]; exact (flatLayout_instrSize spec lay hb i h).1)
     (fun i h => by rw [Nat.zero_add]; exact (flatLayout_instrSize spec lay hb i h).2)
-  simp only [X64ElfLayout.structuralOk, hc, hi, hr, ht, Bool.and_eq_true, decide_eq_true_eq, hb, hf, hn,
+  simp only [X64ElfLayout.structuralOk, hc, hi, hr, ht, hd, Bool.and_eq_true, decide_eq_true_eq, hb, hf, hn,
     and_self]
 
 /-! ## A check over every directive -/
@@ -250,11 +251,12 @@ public theorem X64ElfLayout.flatProg_all (spec : X64ElfSpec) (lay : X64ElfLayout
   rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
   rcases hs with ⟨⟨⟨f, a⟩, szs⟩, hm, rfl⟩ | ⟨⟨⟨l, bs⟩, a⟩, _, rfl⟩ | ⟨⟨sym, a⟩, _, rfl⟩ |
-    ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩
+    ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩ | ⟨⟨⟨l, items⟩, a⟩, _, rfl⟩
   · exact List.all_eq_true.mp hcode f (List.of_mem_zip (List.of_mem_zip hm).1).1
   · simp [x64RodataFlatSec, hlabel, hbytes]
   · simp [x64GotFlatSec, hlabel, hword]
-  · simp only [x64RelroFlatSec, List.all_cons, hlabel, Bool.true_and, List.all_map, List.all_eq_true]
+  all_goals
+    simp only [x64RelroFlatSec, List.all_cons, hlabel, Bool.true_and, List.all_map, List.all_eq_true]
     intro it _
     cases it <;> simp [RelroItem.directive, hbytes, hword]
 
@@ -292,10 +294,11 @@ private theorem length_dirSizes (spec : X64ElfSpec) (lay : X64ElfLayout) :
   intro s hs
   rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
   simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
-  rcases hs with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
+  rcases hs with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
   · exact length_instrSizeList _ _
   · rfl
   · rfl
+  · simp [x64RelroFlatSec]
   · simp [x64RelroFlatSec]
 
 /-- Directive `j` of section `m` is at `flatOffsetOf secs m + j` of `flattenDirSizes`, as of
@@ -341,7 +344,7 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
         Int64.ofNat (lay.codeAddrs.getD i 0 + codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) j) := by
   have hst' := hst
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
-  obtain ⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, hb⟩, hflatOk⟩, _⟩ := hst'
+  obtain ⟨⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, hb⟩, hflatOk⟩, _⟩ := hst'
   have hnodup := mkX64Host_nodup spec lay hst
   letI host : Host := mkX64Host spec lay hst
   have hmem : x64CodeFlatSec lay.codeAddrs[i] spec.codeFns[i].2 lay.instrSizes[i] ∈ lay.sortedSections spec :=

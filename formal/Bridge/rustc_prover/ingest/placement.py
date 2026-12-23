@@ -282,6 +282,36 @@ def jump_tables(dirs):
     return out
 
 
+def statics(asm, dirs):
+    """`proverData`: each writable static (`.data`, `.bss`; not thread-local) an ingested function names by a
+    RIP-relative operand, sorted, with its items from the assembly (`.bss` zeros as bytes)."""
+    ingested = {sym for _, fns in dirs for sym, _ in fns}
+    writable, section = set(), ""
+    with open(ASM, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if line.startswith("\t.section\t"):
+                section = line.split("\t")[2].split(",")[0].strip('"')
+            elif line.startswith(("\t.text", "\t.data", "\t.bss")):
+                section = line.strip()
+            elif line[:1] not in ("\t", "#", "\n", ".") and line.rstrip().endswith(":"):
+                if re.match(r"\.(data|bss)\.", section) and not section.startswith(".data.rel.ro"):
+                    writable.add(line.rstrip()[:-1])
+    named = set()
+    for fn in ingested:
+        for _, arg in asm.code.get(fn, []):
+            for m in re.finditer(r"([A-Za-z_.$][\w.$]*)(?:[+-]\d+)?\(%rip\)", arg):
+                if m.group(1) in writable:
+                    named.add(m.group(1))
+    items = relro_items(ASM, named)
+    out = []
+    for lab in sorted(named):
+        its, size, _ = items[lab]
+        if size != sum({"sym": 8, "rel32": 4}.get(k) or len(v) for k, v in its):
+            sys.exit(f"placement.py: static {lab}: its items do not add up to its `.size` {size}")
+        out.append((lab, its))
+    return out
+
+
 def relro_tables(cfg, lean, asm, dirs):
     """`proverRelro`: the vtables the contracts state (`labels`, those in `.data.rel.ro`) and the config's `relocated`
     labels, sorted, each with its items from the assembly. The contracts' other labels are writable data, which the
@@ -341,7 +371,7 @@ def relro_rows(relro):
     return [f"    ({lean_str(lab)}, [{', '.join(item(k, v) for k, v in its)}])" for lab, its in relro]
 
 
-def extern_labels(dirs, cfg, lean, asm, tables, relro):
+def extern_labels(dirs, cfg, lean, asm, tables, relro, data):
     """The labels the ingested code and `relro` name outside the ingested code and `tables`, by class; the readers of
     each unlisted label; and the errors."""
     ingested = {sym for _, fns in dirs for sym, _ in fns}
@@ -360,7 +390,7 @@ def extern_labels(dirs, cfg, lean, asm, tables, relro):
             if g not in ingested:
                 (out["callee"] if g in callees else out["function"]).add(g)
         for g in asm.fnptrs.get(sym, {}):
-            if g not in ingested:
+            if g not in ingested and g not in tables:
                 out["function"].add(g)
         for lab, (kinds, _, _, _) in asm.reads[sym].items():
             if lab in tables:
@@ -374,7 +404,7 @@ def extern_labels(dirs, cfg, lean, asm, tables, relro):
                 readers.setdefault(lab, []).append(sym)
     out["function"] -= out["callee"]
     named = set().union(*out.values())
-    for _, its in relro:
+    for _, its in relro + data:
         for k, v in its:
             if k == "sym" and v not in ingested and v not in tables and v not in named:
                 out["relro"].add(v)
@@ -398,6 +428,8 @@ def rodata_lean(cfg, lean, asm, dirs):
     tables |= {c["label"] for c in consts}
     relro = relro_tables(cfg, lean, asm, dirs)
     tables |= {lab for lab, _ in relro}
+    data = statics(asm, dirs)
+    tables |= {lab for lab, _ in data}
     # The data a relative word of `proverRelro` names, which the check places at the table's address plus the word; a
     # jump table's words name blocks of its function's code.
     targets = []
@@ -407,7 +439,7 @@ def rodata_lean(cfg, lean, asm, dirs):
             sys.exit(f"placement.py: {lab}: a relative word names it, and it holds no data, or relocated data")
         targets.append((lab, bytes(d["bytes"])))
     tables |= {lab for lab, _ in targets}
-    ext, readers, bad = extern_labels(dirs, cfg, lean, asm, tables, relro)
+    ext, readers, bad = extern_labels(dirs, cfg, lean, asm, tables, relro, data)
     if bad:
         sys.exit("placement.py: " + "\n  ".join(bad))
     UNLISTED.update(readers)
@@ -415,7 +447,7 @@ def rodata_lean(cfg, lean, asm, dirs):
              "function": "functions the ingested code calls or takes the address of and does not ingest",
              "unstated": "`rodata-contracts.json`'s `unstated` labels",
              "panic": "labels only a panic reads (`rodata-closure.py`'s `panic_operand`)",
-             "relro": "the other symbols a word of `proverRelro` names: functions not ingested, and data",
+             "relro": "the other symbols a word of `proverRelro` or `proverData` names: functions not ingested, and data",
              "unlisted": "labels the ingested code reads that no contract states yet: not checked against the binary"}
     groups = []
     for k in ("callee", "function", "unstated", "panic", "relro", "unlisted"):
@@ -436,6 +468,10 @@ def rodata_lean(cfg, lean, asm, dirs):
                         "`rodata-contracts.json`'s `relocated` labels and the ingested functions' jump tables, each its "
                         "bytes, the 8-byte words the loader fills with a symbol's address and the 4-byte words the linker "
                         "fills with a symbol's address minus the table's, the assembly's.", relro_rows(relro))
+    data_def = chunked("proverData", "List (Label × List RelroItem)",
+                       "The writable statics the ingested code names (`.data`, `.bss`), each the bytes it holds when "
+                       "the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's "
+                       "address, the assembly's.", relro_rows(data))
     total = sum(len(v) for v in ext.values())
     return f"""module
 
@@ -466,6 +502,8 @@ def proverRodata : List (Label × List UInt8) := List.eraseDups (List.flatten [
     {flat} ])
 
 {relro_def}
+
+{data_def}
 
 {chr(10).join(groups)}
 /-- The labels the ingested code and `proverRelro` name outside the ingested code, `proverRodata` and
