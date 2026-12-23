@@ -87,6 +87,13 @@ theorem ok723_1 : ((run code jumpTargets stops (c723 1).i (c723 1).S).getD []).a
     l.stop != .at 853 || edgeOk2 [] (c723 1) (c853 1) 25 l.S []) = true := by
   decide +kernel
 
+/-- **`c853`'s leaf at `c992`** (no tail, `rem0`): its only ghost `layers[level + 2]`'s header (79,
+`a992`), its only write `IN_TASK`'s byte. -/
+theorem ok853_1 : ((run code jumpTargets stops (c853 1).i (c853 1).S).getD []).all (fun l =>
+    l.stop != .at 992 || (σOf [] (c853 1) (c992 1) l.S == [(79, a992)] &&
+      edgeOk2 [(79, a992)] (c853 1) (c992 1) 25 l.S [(24, 0, 1)] && l.conds == [(rem0, true)])) = true := by
+  decide +kernel
+
 /-- **The pool's path's leaves** (`ok748L` to `ok790L`): the publication, the wake loop, `drain`
 and the join, each leaf's edge or refuted slow path. -/
 theorem okPool_1 :

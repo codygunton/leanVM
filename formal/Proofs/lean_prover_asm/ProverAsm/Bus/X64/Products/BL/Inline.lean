@@ -460,11 +460,12 @@ theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   · rw [off, addr_add] at hw
     exact hfr hbl.1 hbl.2.1 hO44 _ (by omega) hw
 
-/-- **At `c723`**, after the inline `next_level`: `XN`, and `next`'s block holding the level's
+/-- **At `c723`**, after the inline `next_level`: `XN`, `next`'s length (ghost 85, `XD.len`), and `next`'s block holding the level's
 products (`mulPairsA` twice) of the current level `cur`, `build_layers`' stored level. -/
 def X723 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
     (t : Fin 3) : RtState → (Nat → BitVec 64) → MachineData → Prop :=
-  fun σ g d => XN σ0 m0 T lines a t σ g d ∧ ∃ cur : List E, cur.length = (g 62).toNat ∧
+  fun σ g d => XN σ0 m0 T lines a t σ g d ∧ (g 85).toNat = (g 62).toNat / 4 + (g 84).toNat ∧
+    ∃ cur : List E, cur.length = (g 62).toNat ∧
     StoresLevel cur ((LeanVM.Prover.treeLayers a.D (a.P t)).getD (g 58).toNat #[]) ∧
     EsAt d.dmem (g 60) (LeanVM.Prover.mulPairsA (LeanVM.Prover.mulPairsA cur.toArray)).toList
 
@@ -689,7 +690,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       rw [List.drop_eq_nil_of_le (by simp [c723, dispC, cB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)
   rw [e]
-  exact ⟨Base.next (fun _ _ => rfl) hb hdf2, hpb.ones, hpb.D, hpb.D64, hpb.task, σ', hB2, hxn2, cur, hlen, hst, hes⟩
+  exact ⟨Base.next (fun _ _ => rfl) hb hdf2, hpb.ones, hpb.D, hpb.D64, hpb.task, σ', hB2, hxn2, hxd0.len, cur, hlen, hst, hes⟩
 
 end
 

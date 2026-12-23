@@ -165,8 +165,8 @@ theorem c723_c853 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hb' : Base m0 (gOf [] env) st'.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
     (fresh2_none (Nat.le_of_eq (rfl : (c853 t.val).rs.length = 25))) (fun q hq => ?_) (fun q hq => ?_)
-    (PB.stack hpre hpb hb' (fun _ _ => rfl) hso hk hR fun σ hB ⟨hxn, cur, hlen, hst, hes⟩ =>
-      ⟨hxn.stack hpre hB (fun _ _ => rfl) hso hk hR, cur, hlen, hst, R.EsAt.keep hes hso fun _ _ => not_inLim_nil⟩)
+    (PB.stack hpre hpb hb' (fun _ _ => rfl) hso hk hR fun σ hB ⟨hxn, h85, cur, hlen, hst, hes⟩ =>
+      ⟨hxn.stack hpre hB (fun _ _ => rfl) hso hk hR, h85, cur, hlen, hst, R.EsAt.keep hes hso fun _ _ => not_inLim_nil⟩)
   · simp only [show (c723 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.append_nil, List.mem_singleton] at hq
     subst hq
     exact .inr fun x h => .inl (R.task_dirty (R.cut3_task g) (R.cut3_task _)

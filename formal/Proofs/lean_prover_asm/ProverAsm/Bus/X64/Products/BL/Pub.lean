@@ -38,9 +38,9 @@ abbrev PoolPub [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (T : Nat) (poo
     (sc : Scratches) (a : ProductsArgs) (X : Nat → Prop) (σ : RtState) (d : DataMem) : Prop :=
   PoolMid X σ0 m0 σ T pool wp cell sc (freedB a) d ∧ ArrKept m0 wp T d
 
-/-- The ghosts `XP` reads: `XN`'s, `next`'s length (62) and the pool (69). -/
+/-- The ghosts `XP` reads: `XN`'s, the level's length (62), `next`'s (85) and the pool (69). -/
 def XPG (j : Nat) : Prop :=
-  j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 69 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
+  j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 69 ∨ j = 72 ∨ j = 84 ∨ j = 85 ∨ (∃ t, j = E.blkG t) ∨
     (111 ≤ j ∧ j < 120)
 
 /-- The ghosts `PBP` reads. -/
@@ -94,7 +94,9 @@ theorem XP.frameF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     XP σ0 m0 T sc.lines a t pool σ g' d' :=
   ⟨⟨h.1.xn.frameF hpre hB (fun j hj => hg j (by
       unfold XPG; rcases hj with h | h | h | h | h | h | h | h | h <;> tauto)) hs hk hR,
-    by rw [hg 62 (by simp [XPG])]; exact h.1.big⟩, by rw [hg 69 (by simp [XPG])]; exact h.2⟩
+    by rw [hg 62 (by simp [XPG])]; exact h.1.big,
+    by rw [hg 85 (by simp [XPG]), hg 62 (by simp [XPG]), hg 84 (by simp [XPG])]; exact h.1.len⟩,
+  by rw [hg 69 (by simp [XPG])]; exact h.2⟩
 
 omit [Host] in
 /-- The pool's region (25, ghost 69) of a dispatch's cut. -/

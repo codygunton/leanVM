@@ -275,7 +275,8 @@ theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hpb.frameT hpre hb' hg hso hk hR fun σ' hB' hxd' =>
       ⟨⟨hxd'.xn.frameT hpre hB' (fun j hj => hout j (by
           rcases hj with h | h | h | h | h | h | h | ⟨t', rfl⟩ | h <;> first | omega | (fin_cases t' <;> decide)))
-          hso hk hR, by rw [hout 62 (by decide)]; exact hxd'.big⟩, h69⟩)
+          hso hk hR, by rw [hout 62 (by decide)]; exact hxd'.big,
+          by rw [hout 85 (by decide), hout 62 (by decide), hout 84 (by decide)]; exact hxd'.len⟩, h69⟩)
   · obtain rfl : q = (24, 0, 1) := by
       rw [show (c704 t.val).dirty.tail ++ [(24, 0, 1)] = [(24, 0, 1), (24, 0, 1)] from rfl] at hq
       rcases List.mem_cons.mp hq with h | h

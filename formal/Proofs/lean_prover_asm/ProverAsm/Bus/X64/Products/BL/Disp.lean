@@ -85,15 +85,17 @@ theorem known_usize [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVe
     exact this
 
 /-- **At the dispatch** (from `c704` on): the loop's facts with `next`'s block (`XN`), the current
-level of more than `8191` scalars (the code's branch at `c678`). -/
+level of more than `8191` scalars (the code's branch at `c678`), `next`'s length (ghost 85) its full
+rows and the tail's. -/
 structure XD (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   xn : XN σ0 m0 T lines a t σ g d
   big : 8192 ≤ (g 62).toNat
+  len : (g 85).toNat = (g 62).toNat / 4 + (g 84).toNat
 
 theorem ok678 : ∀ t < 3, ((run code jumpTargets stops (c678 t).i (c678 t).S).getD []).all (fun l =>
     l.stop != .at 704 || (edgeOk2 (σOf [] (c678 t) (c704 t) l.S) (c678 t) (c704 t) 25 l.S [(8, 992, 2952)] &&
-      (σOf [] (c678 t) (c704 t) l.S).map (·.1) == [85] &&
+      σOf [] (c678 t) (c704 t) l.S == [(85, nxV)] &&
       decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
         (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true
   | 0, _ => ok678_0
@@ -229,6 +231,48 @@ theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hR : ∀ x, W x → scratchRet m0 S x) : XN σ0 m0 T sc.lines a t σ g' d' :=
   h.frameT hpre hB hg hs hk fun x hx => .inl (hR x hx)
 
+omit [Host] in
+/-- **`next`'s length** (`nxV`, ghost 85) for a level below `2^60` scalars, the tail's flag at most
+one: the full rows and the tail's, which `next`'s capacity holds. -/
+theorem nxV_toNat [Kraken.Labels] (env : Env) (hn : (env.vars 62).toNat < 2 ^ 60) (hne : (env.vars 84).toNat ≤ 1) :
+    (nxV.eval env).toNat = (env.vars 62).toNat / 4 + (env.vars 84).toNat := by
+  have hc := capS_toNat env hn hne
+  have h2 : shiftCount .W64 (BitVec.ofNat 64 2) = 2 := by decide
+  obtain ⟨X, hX⟩ : ∃ X, X = (Sym.bin .add .W64 fullS neS).eval env := ⟨_, rfl⟩
+  have hx : X.toNat = (env.vars 62).toNat / 4 + (env.vars 84).toNat := by
+    rw [hX]
+    simp only [fullS, neS, nL, Sym.eval, BinOp.apply, low_W64, ext_W64, h2, BitVec.toNat_add]
+    rw [show ((env.vars 62).ushiftRight 2).toNat = (env.vars 62).toNat / 2 ^ 2 from by
+      rw [BitVec.ushiftRight_eq, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]]
+    rw [Nat.mod_eq_of_lt (by omega)]
+    rfl
+  have e : nxV.eval env = if (!(low .W64 X).ult (low .W64 (capS.eval env))) = true then capS.eval env else X := by
+    rw [hX]; rfl
+  rw [e, low_W64, low_W64]
+  by_cases hlt : X.ult (capS.eval env) = true
+  · rw [hlt]
+    exact hx
+  · have hge : (capS.eval env).toNat ≤ X.toNat := by
+      simp only [BitVec.ult, decide_eq_true_eq] at hlt
+      omega
+    have hc' : (!X.ult (capS.eval env)) = true := by simpa using hlt
+    simp only [hc', ↓reduceIte]
+    omega
+
+/-- **The level's length** (ghost 62) is below `2^60`: its buffer's `24` bytes a scalar do not wrap. -/
+theorem XN.len60 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3}
+    {σ : RtState} {g : Nat → BitVec 64} {d : MachineData} (h : XN σ0 m0 T sc.lines a t σ g d) :
+    (g 62).toNat < 2 ^ 60 := by
+  have hlvD : (g 58).toNat ≤ a.D := by have := h.loop.next; have := h.loop.le; omega
+  obtain ⟨lc, ⟨cap, q, -, -, h16, hle, -, hblk⟩, -⟩ := h.loop.built.2.2 _ hlvD
+  rw [← UsizeAt.unique h16 h.cur.2.1]
+  rcases hblk with hc | ⟨-, hn' | ht⟩
+  · omega
+  · have := hn'.2.1; unfold NoWrap at this; omega
+  · have := (region_ok hpre (show (q, 24 * cap) ∈ a.regions m0 by
+      simp only [ProductsArgs.regions, List.mem_append]; exact .inr ht)).1
+    unfold NoWrap at this; omega
+
 /-- **`c678 → c704`**, the dispatch's branch (`|cur| > 8191`): the closure's environment written
 (`envW`), `next`'s length (ghost 85); `XD`. -/
 theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -250,8 +294,9 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rw [hstop] at hok'
   simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok'
   obtain ⟨⟨hok, hσ⟩, hcond⟩ := hok'
-  have h85 : ∀ q ∈ σOf [] (c678 t.val) (c704 t.val) l.S, q.1 = 85 := fun q hq =>
-    List.mem_singleton.mp (hσ ▸ List.mem_map_of_mem (f := fun q : Nat × Sym => q.1) hq)
+  have h85 : ∀ q ∈ σOf [] (c678 t.val) (c704 t.val) l.S, q.1 = 85 := fun q hq => by
+    rw [hσ, List.mem_singleton] at hq
+    rw [hq]
   have hkeys : KeepsBase (σOf [] (c678 t.val) (c704 t.val) l.S) = true := by
     unfold KeepsBase
     rw [List.all_eq_true]
@@ -274,7 +319,10 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         first | decide | (fin_cases t' <;> decide) | omega)) hso hk hR
       fun σ hB hxn => ⟨hxn.stack hpre hB (fun j hj => hout j (by
         rcases hj with h | h | h | h | h | h | h | ⟨t', rfl⟩ | h <;> first | omega | (fin_cases t' <;> decide)))
-        hso hk hR, by rw [hout 62 (by decide)]; exact hbig⟩)
+        hso hk hR, by rw [hout 62 (by decide)]; exact hbig, by
+        have e85 : gOf (σOf [] (c678 t.val) (c704 t.val) l.S) env 85 = nxV.eval env := by rw [hσ]; rfl
+        rw [e85, hout 62 (by decide), hout 84 (by decide)]
+        exact nxV_toNat env (hxn.len60 hpre) (by show (g 84).toNat ≤ 1; have := hxn.cur.2.2; split at this <;> omega)⟩)
   · simp only [show (c678 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl

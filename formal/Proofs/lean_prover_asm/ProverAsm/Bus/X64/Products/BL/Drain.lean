@@ -640,7 +640,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     exact alias69 rfl _ _
   rw [e]
   exact ⟨Base.next (fun _ _ => rfl) hb hdf2, hpb.ones, hpb.D, hpb.D64, hpb.task, σ', hB2,
-    ⟨⟨hxn2, hxp.1.big⟩, h69⟩, cur, hlen, hst, hes⟩
+    ⟨⟨hxn2, hxp.1.big, hxp.1.len⟩, h69⟩, cur, hlen, hst, hes⟩
 
 end
 

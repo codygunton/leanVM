@@ -95,10 +95,10 @@ theorem ok670_0 : ((run code jumpTargets stops (c670 0).i (c670 0).S).getD []).a
 
 
 /-- **`c678 → c704`**, the dispatch's branch: the leaf at `c704` passes `edgeOk2`, its only ghost
-`next`'s length (85), its writes the closure's environment, under `|cur| > 8191`. -/
+`next`'s length (85, `nxV`), its writes the closure's environment, under `|cur| > 8191`. -/
 theorem ok678_0 : ((run code jumpTargets stops (c678 0).i (c678 0).S).getD []).all (fun l =>
     l.stop != .at 704 || (edgeOk2 (σOf [] (c678 0) (c704 0) l.S) (c678 0) (c704 0) 25 l.S [(8, 992, 2952)] &&
-      (σOf [] (c678 0) (c704 0) l.S).map (·.1) == [85] &&
+      σOf [] (c678 0) (c704 0) l.S == [(85, nxV)] &&
       decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
         (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true := by
   decide +kernel

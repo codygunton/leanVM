@@ -53,7 +53,7 @@ theorem wake_keep {j : Nat} (hj : j = 69 ∨ PBG j ∨ XPG j) : ¬WakeK j := by
   have hb : ∀ t : Fin 3, ¬WakeK (E.blkG t) := by unfold WakeK; decide
   unfold PBG XPG at hj
   unfold WakeK
-  rcases hj with rfl | (rfl | rfl | ⟨t, rfl⟩ | h | h) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨t, rfl⟩ | h)
+  rcases hj with rfl | (rfl | rfl | ⟨t, rfl⟩ | h | h) | (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨t, rfl⟩ | h)
   all_goals first | decide | exact hb t | omega
 
 /-- A ghost `XP`, `PBP` or the pool's, which the wake loop's edges keep. -/

@@ -93,6 +93,18 @@ def neL : Sym :=
 def capL : Sym :=
   .bin .and .W64 (.bin .add .W64 (.lit 3) (.bin .add .W64 (.bin .shr .W64 (.load o0 16 8) (.lit 2)) neL)) mask
 
+/-- `next`'s length as the edge from `c678` to the dispatch computes it (ghost 85): `⌊n / 4⌋ + tail`,
+at most `next`'s capacity (`capS`). -/
+def nxV : Sym :=
+  .ite (.not (.cmp .ult .W64 (.bin .add .W64 fullS neS) capS)) capS (.bin .add .W64 fullS neS)
+
+/-- `layers[level + 2]`'s header (`c992`'s alias): `layers`' block (44) plus `24` times the next level (72). -/
+def a992 : Sym := .bin .add .W64 (.var 44) (.bin .mul .W64 (x3 (.var 72)) (.lit 8))
+
+/-- The level's length (62) a multiple of four: no tail, the walk from `c853` to `c992`. -/
+def rem0 : SBool :=
+  .cmp .eq .W64 (.bin .and .W64 (.bin .and .W64 (.var 62) (.lit 3)) (.bin .and .W64 (.var 62) (.lit 3))) (.lit 0)
+
 /-- The edge from `c641` to `c670` (`next`'s `malloc`): `current`'s pointer and length (61, 62) off
 `layers[level]`, the tail's flag (84). -/
 abbrev σ641 : List (Nat × Sym) := [(61, .load o0 8 8), (62, .load o0 16 8), (84, neL)]
