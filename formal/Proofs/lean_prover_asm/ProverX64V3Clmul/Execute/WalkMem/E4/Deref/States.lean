@@ -168,13 +168,14 @@ def s5262 : SState := handlerS [] [] [(.rsi, .ptr 2 0)] []
 def s5309 : SState :=
   handlerS [8] [5] [] [⟨5, 0, 8, .label "malloc"⟩] [] [(gotLabel "malloc", 5)]
 
-/-- The new chunk's header: `24 n` past the chunks' pointer (`1592(%rsp)`), RBX `n`. -/
-def newHdrA : Sym :=
-  .bin .add .W64 (.load 0 1600 8)
+/-- The new chunk's header, the table at slot `t` (`1584(%rsp)` for the `Drow` table): `24 n` past
+the chunks' pointer (`t + 8`), RBX `n`. -/
+def newHdrA (t : Nat) : Sym :=
+  .bin .add .W64 (.load 0 (t + 8 + 8) 8)
     (.bin .mul .W64 (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8))
 
-/-- At the new chunk's header (`5322`): region `5` the header. -/
-def s5322 : SState := handlerS [24] [] [] [] [(newHdrA, 5, 0)]
+/-- At the new chunk's header (`5322`), the table at slot `t`: region `5` the header. -/
+def s5322 (t : Nat) : SState := handlerS [24] [] [] [] [(newHdrA t, 5, 0)]
 
 /-- The end of the chunks' headers: R13 the chunks' pointer, RBP `3 n`. -/
 def endA : Sym := .bin .add .W64 (.reg .r13) (.bin .mul .W64 (.reg .rbp) (.lit 8))
