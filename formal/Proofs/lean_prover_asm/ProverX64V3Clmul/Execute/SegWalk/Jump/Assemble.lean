@@ -10,9 +10,9 @@ import ProverAsm.Heavy
 `jump_of_pieces`: the four pieces' contracts (`CellsSpec`, `ReadsSpec`, `RowSpec`, `TailSpec`,
 `Pieces.lean`) give the handler's `Spec`, along the model: `jump_step` (the cells or
 `OutOfMemory`), then `jumpRun_reads` (`readsE`, the row, `branchE`). The run `r` is the walk's
-(`r.pc`, `r.fp` the frame's), the machine's counts leave room for the three reads (`CountsFit 3`),
-table `4`'s rows are below `2^32` (the reads keep them, `readsE_rows`), the read-only data is
-outside the rows' blocks (the loop's `regionsRo`).
+(`r.pc`, `r.fp` the frame's), the program's length is below `2^32`, the machine's counts leave
+room for the three reads (`CountsFit 3`), table `4`'s rows are below `2^32` (the reads keep them,
+`readsE_rows`), the read-only data is outside the rows' blocks (the loop's `regionsRo`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Jump
@@ -31,6 +31,7 @@ public section
 theorem readsE_rows {s s3 : SegMem GPow} {ac ad af : Nat} {x : K × K × K}
     (h : readsE s ac ad af = .ok (x, s3)) : s3.seg.rows = s.seg.rows := by
   unfold readsE readK at h
+  simp only [kRes_eq] at h
   rcases h1 : ProverAsm.Model.Execute.inK (s.read ac).1 with e | cv
   · simp [h1] at h
   rcases h2 : ProverAsm.Model.Execute.inK ((s.read ac).2.2.read ad).1 with e | dv
@@ -48,7 +49,7 @@ variable [Host] {k : Nat} {c : OpCtx} {plan : Plan} {ks : Array KeccakState} {r 
 /-- **The handler's contract from its pieces'.** -/
 theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : RowSpec k c)
     (hT : TailSpec k c plan ks r) (hpre : OpPre c) (hfr : JumpFrame c) (hplan : PlanLen c plan)
-    (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
+    (hsize : plan.prog.size < 2 ^ 32) (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
     (hRo : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p)
     (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c plan ks r oc od of := by
@@ -77,7 +78,7 @@ theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : 
       · obtain ⟨d3, pc3⟩ := st
         dsimp only at hpc3 hTP
         subst hpc3
-        refine (hT _ _ _ _ d3 hpre hplan hpcLt hpc hfp hTP).mono fun st h ↦ ?_
+        refine (hT _ _ _ _ d3 hpre hplan hsize hpcLt hpc hfp hTP).mono fun st h ↦ ?_
         rcases h with ⟨hpc4, r', s', hb, hN⟩ | ⟨hpc4, e, hb, hE⟩ | hs
         · exact .inl ⟨hpc4, r', s', by
             rw [hrun, hrd]
