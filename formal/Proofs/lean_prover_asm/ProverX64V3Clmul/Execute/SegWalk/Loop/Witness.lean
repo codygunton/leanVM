@@ -17,7 +17,7 @@ memory (`RunAt`, as `SegWalkPre`'s `ObjsAt` gives it) and whose segment is fresh
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Model.Execute (Run WalkState)
+open ProverAsm.Model.Execute (Run WalkState maxSteps)
 open ProverAsm.Model.Segments (SegOut Prediction Arg segInit)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegRun
@@ -30,10 +30,13 @@ theorem lt_of_wordAt4 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 
 
 /-- **The model part at the entry**: the loop's state `s` the start's (its machine the start's
 memory and segment, its run and Keccak steps the segment's), the run in memory, the segment
-fresh, the run's counts at most its steps (`SegWalkPre.countsLe`). -/
+fresh, the run's counts at most its steps (`SegWalkPre.countsLe`), room for `30` bumps per step
+left (`SegWalkPre.countsRoom`). -/
 theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, a.x0.2.2.1⟩)
     (hr : s.r = a.x0.2.1) (hk : s.ks = a.x0.2.2.2) (hf : Fresh a.x0)
-    (hcnt : ∀ i, a.x0.2.1.bytecodeCount i ≤ a.x0.2.1.steps) {d : DataMem} {ra : BitVec 64}
+    (hcnt : ∀ i, a.x0.2.1.bytecodeCount i ≤ a.x0.2.1.steps)
+    (hroom : CountsFit (30 * (maxSteps - a.x0.2.1.steps)) ⟨a.x0.1.1, a.x0.2.2.1⟩)
+    {d : DataMem} {ra : BitVec 64}
     {hs hc : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat} (hrun : RunAt d ra hs es hc pcs a.x0.2.1) :
     ModelOk c a s where
   rel r h := by
@@ -45,6 +48,7 @@ theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, 
   pcLt := by rw [hr]; exact lt_of_wordAt4 hrun.pc
   fpLt := by rw [hr]; exact lt_of_wordAt4 hrun.fp
   counts i := by rw [hr]; exact hcnt i
+  room := by rw [hm, hr]; exact hroom
 
 /-- `segInit`'s segment is fresh. -/
 theorem fresh_segInit (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat) :
@@ -52,10 +56,11 @@ theorem fresh_segInit (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) 
   ⟨rfl, rfl, rfl⟩
 
 /-- **A concrete witness**: the loop's state of `segInit`'s start on any run, its pc and `fp` in
-`u32`s, meets the model part. -/
+`u32`s, its cells' counts with room for `30` bumps per step, meets the model part. -/
 theorem modelOk_segInit (c : Ctx) (σ : RtState) (x : WalkState GPow) (p : Prediction Arg)
     (bs : List Nat) (i : Nat) (hpc : (segInit x p bs i).2.1.pc < 2 ^ 32)
-    (hfp : (segInit x p bs i).2.1.fp < 2 ^ 32) (s : LS)
+    (hfp : (segInit x p bs i).2.1.fp < 2 ^ 32)
+    (hroom : CountsFit (30 * maxSteps) ⟨(segInit x p bs i).1.1, (segInit x p bs i).2.2.1⟩) (s : LS)
     (hm : s.mem = ⟨(segInit x p bs i).1.1, (segInit x p bs i).2.2.1⟩)
     (hr : s.r = (segInit x p bs i).2.1) (hk : s.ks = (segInit x p bs i).2.2.2) :
     ModelOk c ⟨σ, segInit x p bs i, [], none⟩ s where
@@ -70,6 +75,8 @@ theorem modelOk_segInit (c : Ctx) (σ : RtState) (x : WalkState GPow) (p : Predi
   fpLt := by rw [hr]; exact hfp
   -- `segInit`'s run counts no pc.
   counts j := by rw [hr]; exact Nat.zero_le _
+  -- and takes no step.
+  room := by rw [hm, hr]; exact hroom
 
 end
 

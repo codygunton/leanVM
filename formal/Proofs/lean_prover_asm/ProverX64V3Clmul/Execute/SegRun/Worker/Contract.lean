@@ -38,14 +38,38 @@ table, `TABLE`, the streams' entries; the heap of a run, a segment and their Kec
 worker builds), and `walk::<Segment>`'s proof instantiates it.
 -/
 
+namespace ProverX64V3Clmul.Execute.SegWalk
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
+
+@[expose] public section
+
+/-- The 24 bytes at `a` hold the word `v`'s lanes. -/
+def WordE (d : DataMem) (a : BitVec 64) (v : E) : Prop :=
+  WordAt d a 8 v.c0.lane.toNat ∧ WordAt d (a + 8#64) 8 v.c1.lane.toNat ∧
+    WordAt d (a + 16#64) 8 v.c2.lane.toNat
+
+/-- **A witness entry's `Vec<F192>` at `a` holds `vs`**, on the shared reads `reads`: its header
+(`VecHdrAt`), its 24 bytes read and not wrapping; its buffer not wrapping, value `v` at `24 v`
+(`WordE`), each value's 24 bytes read. `Stream::pop` reads it (`Pop.PopPre`). -/
+def EntryVecAt (reads : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (vs : List E) : Prop :=
+  ∃ h : VecHdr, VecHdrAt d a h vs.length ∧ NoWrap a 24 ∧ (∀ q < 24, reads (a + BitVec.ofNat 64 q)) ∧
+    NoWrap h.ptr (24 * vs.length) ∧ ∀ v (hv : v < vs.length),
+      WordE d (h.ptr + BitVec.ofNat 64 (24 * v)) vs[v] ∧
+        ∀ q < 24, reads (h.ptr + BitVec.ofNat 64 (24 * v) + BitVec.ofNat 64 q)
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk
+
 namespace ProverX64V3Clmul.Execute.SegRun
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters
-open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable)
+open ProverAsm.Model.Execute (Cell Mem Run Plan WalkState ExecError GPowTable maxSteps)
 open ProverX64V3Clmul.Execute.SegRun.Args (cellTableBlock emptyTableLabel emptyGroupLabel)
-open ProverAsm.Model.Segments (Prediction Arg Segment SegOut SharedGPowTable segMachine segInterp segOut
-  segInit Walk Stop inRange low parLo predArgs)
+open ProverAsm.Model.Segments (Prediction Arg Segment SegMem SegOut SharedGPowTable segMachine
+  segInterp segOut segInit Walk Stop inRange low parLo predArgs)
 
 @[expose] public section
 
@@ -108,6 +132,8 @@ with the laws the worker needs:
   gives them), which `walk::<Segment>`'s precondition asks live;
 - `Entries d e st`: the entries' slice `e` of a stream holds `st`'s entries (a witness stream's
   values, the plan's), reading only `reads` and not the cursor (`entries_frame`, `entries_next`);
+  entry `j` a `Vec<F192>` at `24 j` into the slice (`entries_vec`: `SegWalk.EntryVecAt`, which
+  `Stream::pop` reads);
 - `Heap d ra sa la r g ks bl`: the run at `ra`, the segment at `sa` and the Keccak steps' `Vec` at
   `la` hold, beyond `RunAt`, `SegAt` and the `Vec`'s header, the values `r`, `g`, `ks` (the run's
   rows, its profile, the segment's cache, pending counts and `nbump`, the steps' lanes), and own
@@ -127,6 +153,8 @@ structure WalkKit (T : Type) where
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
+  entries_vec : ∀ d e st es, Entries d e st → st.entries = some es → ∀ j (hj : j < es.size),
+    SegWalk.EntryVecAt reads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j]
   Heap : DataMem → BitVec 64 → BitVec 64 → BitVec 64 → Run → Segment →
     Array LeanVM.Semantics.KeccakState → List Region → Prop
   heap_move : ∀ d d' ra sa la ra' sa' la' r g ks bl, Heap d ra sa la r g ks bl →
@@ -275,6 +303,14 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- Each op's bytecode count at most the steps: the dispatch's `incl` on the `u32` count
   (`bytecode_count[pc] += 1`, directives 4478 to 4486) does not wrap (`ModelOk.counts`). -/
   countsLe : ∀ i, x.2.1.bytecodeCount i ≤ x.2.1.steps
+  /-- Room for `30` bumps of each cell (`ROW_CELLS`, a step's most) per step left: every cell's
+  count as the segment sees it (`slot`'s cell, its own or its overlay cell) stays below `2^32`
+  through the walk, so the code's `u32` counts (`incl`) match the model's (`ModelOk.room`).
+  A segment's run restarts its steps at `0` while its cells carry the run's counts, so the
+  dispatcher cannot give this for every start: its discharge is the user's decision 9 (a
+  segment's walk capped at `MAX_STEPS` minus the run's steps, or counts modulo `2^32`). -/
+  countsRoom : ∀ k, ((⟨x.1.1, x.2.2.1⟩ : SegMem T).slot k).1.count +
+    30 * (maxSteps - x.2.1.steps) < 2 ^ 32
   /-- The stop's 24 bytes: data memory, not wrapping, none of what the walk writes or of the stack.
   The prologue reads them (directives 77 to 83) as a read-only region of its walk. -/
   stopOk : Mapped m.dmem (reg m .r9) 24 ∧ NoWrap (reg m .r9) 24 ∧
