@@ -143,29 +143,59 @@ open Bump
 theorem limOk_cellAt {o : Nat} (ho : o + 8 ≤ 1160) : limOk (limCellAt o) = true := by
   simp [limOk, limCellAt, ho]
 
-theorem limOk_overAt {o : Nat} (ho : o + 8 ≤ 1160) : limOk (limOverAt o) = true := by
-  simp [limOk, limOverAt, ho]
+/-- Frame ranges below the rows' area. -/
+def FrameLim (fl : List (Nat × Nat × Nat)) : Prop := ∀ q ∈ fl, q.1 = 0 ∧ q.2.2 ≤ 1160
 
-theorem limOk_overAt0 {o : Nat} (ho : o + 8 ≤ 1160) :
-    limOk ((0, 0, 8) :: limOverAt o) = true := by
-  simp [limOk, limOverAt, ho]
+theorem FrameLim.nil : FrameLim [] := fun _ h ↦ by cases h
+
+theorem limOk_overAt {o : Nat} {fl : List (Nat × Nat × Nat)} (ho : o + 8 ≤ 1160)
+    (hfl : FrameLim fl) : limOk (limOverAt o fl) = true := by
+  refine List.all_eq_true.2 fun q hq ↦ ?_
+  simp only [limOverAt, List.cons_append, List.mem_cons, List.mem_append, List.not_mem_nil,
+    or_false] at hq
+  rcases hq with rfl | hq | rfl
+  · simp [ho]
+  · obtain ⟨h0, h1⟩ := hfl q hq
+    simp [h0, h1]
+  · decide
+
+theorem limOk_overAt0 {o : Nat} {fl : List (Nat × Nat × Nat)} (ho : o + 8 ≤ 1160)
+    (hfl : FrameLim fl) : limOk ((0, 0, 8) :: limOverAt o fl) = true := by
+  have := limOk_overAt ho hfl
+  simp only [limOk, List.all_cons] at this ⊢
+  simpa using this
 
 /-- The overlay cell's leaf writes the frame or the cell's count. -/
-theorem limOverAt_cls {o : Nat} (ho : o + 8 ≤ 1160) :
-    ∀ q ∈ limOverAt o, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28) := by
+theorem limOverAt_cls {o : Nat} {fl : List (Nat × Nat × Nat)} (ho : o + 8 ≤ 1160)
+    (hfl : FrameLim fl) :
+    ∀ q ∈ limOverAt o fl, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28) := by
   intro q hq
-  simp only [limOverAt, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl
+  simp only [limOverAt, List.cons_append, List.mem_cons, List.mem_append, List.not_mem_nil,
+    or_false] at hq
+  rcases hq with rfl | hq | rfl
   · exact .inl ⟨rfl, by dsimp only; omega⟩
+  · obtain ⟨h0, h1⟩ := hfl q hq
+    exact .inl ⟨h0, by omega⟩
   · exact .inr rfl
 
 /-- With a call's return slot. -/
-theorem limOverAt_cls0 {o : Nat} (ho : o + 8 ≤ 1160) :
-    ∀ q ∈ (0, 0, 8) :: limOverAt o, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28) := by
+theorem limOverAt_cls0 {o : Nat} {fl : List (Nat × Nat × Nat)} (ho : o + 8 ≤ 1160)
+    (hfl : FrameLim fl) :
+    ∀ q ∈ (0, 0, 8) :: limOverAt o fl, (q.1 = 0 ∧ q.2.2 ≤ 2808) ∨ q = (3, 24, 28) := by
   intro q hq
   rcases List.mem_cons.1 hq with rfl | hq
   · exact .inl ⟨rfl, by decide⟩
-  · exact limOverAt_cls ho q hq
+  · exact limOverAt_cls ho hfl q hq
+
+/-- The overlay cell's leaf's ranges from region `3` on: the cell's count. -/
+theorem limOverAt_high {o : Nat} {fl : List (Nat × Nat × Nat)} (hfl : FrameLim fl)
+    {q : Nat × Nat × Nat} (hq : q ∈ limOverAt o fl) (h3 : 3 ≤ q.1) : q = (3, 24, 28) := by
+  simp only [limOverAt, List.cons_append, List.mem_cons, List.mem_append, List.not_mem_nil,
+    or_false] at hq
+  rcases hq with rfl | hq | rfl
+  · simp at h3
+  · rw [(hfl q hq).1] at h3; omega
+  · rfl
 
 variable {T : Type}
 
