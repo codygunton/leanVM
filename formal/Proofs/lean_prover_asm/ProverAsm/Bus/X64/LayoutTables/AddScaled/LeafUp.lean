@@ -405,12 +405,12 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       NodeAt st'.data.dmem 0 hpar nd → NodeAt st'.data.dmem 0 opar on →
       UsizeAt st'.data.dmem (off (reg m0 .rdi) 16) (fk f g kk).terms.length →
       ∀ g'' : Nat → BitVec 64, (∀ j, j < 100 → g'' j = g' j) →
-      Up rt S σ0 m0 f g tf tg 0 cx (halfL a ks i kv) (ks.getD (midOld i) kv) (halfR b ks i kv) g'' st'.data := by
+      Up rt S σ0 m0 f g tf tg 0 cx (halfL a ks i kv) (ks.getD (midOld i) kv) (halfR b ks i kv) [] g'' st'.data := by
     intro st' hk1 hdf' hs1 hnd hon hlenN g'' hg
     have hR : ∀ p, (InRange a 544 p ∨ InRange b 544 p ∨ scratchRet m0 S p) ∨ (InRange ha 544 p ∨ scratchRet m0 S p) →
-        InRegions (nodeBlocks (.mk a ks []) ++ [(b, 544)]) p ∨ scratchRet m0 S p ∨ LenByte m0 p := by
+        InRegions (nodeBlocks (.mk a ks []) ++ [(b, 544)] ++ []) p ∨ scratchRet m0 S p ∨ LenByte m0 p := by
       have hnb : nodeBlocks (.mk a ks []) = [(a, 544)] := by simp [nodeBlocks, Node.size]
-      rw [hnb]
+      rw [hnb, List.append_nil]
       have ma : (a, 544) ∈ [(a, 544)] ++ [(b, 544)] := List.mem_cons_self
       have mb : (b, 544) ∈ [(a, 544)] ++ [(b, 544)] := by simp
       rintro p ((h' | h' | h') | h' | h')
@@ -427,7 +427,7 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       · refine .inl ⟨y, ?_, hr⟩
         have : nodeBlocks (Node.mk a ks []) = [(a, 544)] := by simp [nodeBlocks, Node.size]
         rw [this] at hy
-        simp only [List.mem_append, List.mem_singleton] at hy
+        simp only [List.mem_append, List.mem_singleton, List.not_mem_nil, or_false] at hy
         rcases hy with rfl | rfl
         · exact hav
         · exact hbv
@@ -436,7 +436,7 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     have hkv : kv.1.block 8 = xs := hCl.2.2.1.symm
     refine ⟨t, h, kk, kb, m, c, T, σ, [(b, 544)] ++ xs, d0, .mk a ks [], xs, [(b, 544)], σ, decide (i ≤ 5), [], nd,
       got_congr hG fun j h1 h2 => hg j (by omega), hW, hk0, hAr.1, hPS, shape_of_nodeAt hn0, by rw [← hHe]; exact hH0,
-      ?_, ?_, ?_, ?_, ?_, hkup, by rw [← List.append_assoc] at hWM; exact hWM, hk.trans hk1, hs.mono hR, hlenN, ?_, ?_,
+      ?_, ?_, ?_, ?_, ?_, hkup, by rw [← List.append_assoc] at hWM; rw [List.append_nil]; exact hWM, hk.trans hk1, hs.mono hR, hlenN, ?_, ?_,
       ?_, trivial, rfl, rfl,
       by show (hks.insertIdx idx kv).length ≤ 11; rw [List.length_insertIdx_of_le_length hidx]; omega,
       by rw [hg 73 (by omega), g73]; rfl, ?_⟩
