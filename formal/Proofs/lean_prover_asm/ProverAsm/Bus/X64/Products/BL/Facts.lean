@@ -470,13 +470,11 @@ def Built (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 6
       if j ≤ level ∧ j % 2 = 0 then StoresLevel l ((LeanVM.Prover.treeLayers D P).getD j #[])
       else l = [] ∧ UsizeAt d.dmem (off p (24 * j)) 0
 
-/-- **The blocks `BL` tracks** at a cut of tree `t` in the levels' loop, `next`'s aside: the entry's
-live blocks the call keeps (none it may free, no entry line), the later trees' `Leaves`' blocks, the
-transcript's, the clones', the earlier trees' layers' (`R.LayBlk`), `layers`' block (ghost 44) and
-its layers' buffers. -/
-def OldBlk (σ0 : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs) (t : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) (b : BitVec 64 × Nat) : Prop :=
-  (b ∈ σ0.live ∧ b ∉ freedB a ∧ b ∉ (List.range T).map fun i => lineBlock (lines i)) ∨
+/-- **The blocks whose contents `BL` reads** at a cut of tree `t` in the levels' loop, `next`'s
+aside: the later trees' `Leaves`' blocks, the transcript's, the clones', the earlier trees' layers'
+(`R.LayBlk`), `layers`' block (ghost 44) and its layers' buffers. A runtime call must keep them
+live and leave their bytes alone. -/
+abbrev OldRd (a : ProductsArgs) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) (b : BitVec 64 × Nat) : Prop :=
     (∃ t' : Fin 3, t < t'.val ∧ b ∈ (a.bufs t').blocks) ∨ b ∈ a.ps.heap.blocks ∨
     (∃ t' : Fin 3, (a.leaves t').ones ≠ [] ∧ b = (g (E.blkG t'), 16 * (a.leaves t').ones.length)) ∨
     (∃ t' : Fin 3, t'.val < t ∧
@@ -484,6 +482,13 @@ def OldBlk (σ0 : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : Pro
     b = (g 44, 24 * (a.D + 1)) ∨
     ∃ j ≤ a.D, ∃ c q, UsizeAt d.dmem (off (g 44) (24 * j)) c ∧
       UsizeAt d.dmem (off (off (g 44) (24 * j)) 8) q.toNat ∧ b = (q, 24 * c)
+
+/-- **The blocks `BL` tracks** at a cut of tree `t` in the levels' loop, `next`'s aside: the entry's
+live blocks the call keeps (none it may free, no entry line), whose contents `BL` does not read, so
+a runtime call need only keep them live; and those it reads (`OldRd`). -/
+def OldBlk (σ0 : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs) (t : Nat)
+    (g : Nat → BitVec 64) (d : MachineData) (b : BitVec 64 × Nat) : Prop :=
+  (b ∈ σ0.live ∧ b ∉ freedB a ∧ b ∉ (List.range T).map fun i => lineBlock (lines i)) ∨ OldRd a t g d b
 
 /-- **`OldBlk` under ghosts** that keep its (the clones', the earlier trees' layers', 44). -/
 theorem OldBlk.congr {σ0 : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {a : ProductsArgs} {t : Nat}
@@ -497,7 +502,7 @@ theorem OldBlk.congr {σ0 : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat
     hg _ (.inr (.inl ⟨by omega, by have := t'.isLt; omega⟩))
   have e3 : ∀ t' : Fin 3, g' (113 + 3 * t'.val) = g (113 + 3 * t'.val) := fun t' =>
     hg _ (.inr (.inl ⟨by omega, by have := t'.isLt; omega⟩))
-  simp only [OldBlk, e0, e1, e2, e3, hg 44 (.inr (.inr rfl))]
+  simp only [OldBlk, OldRd, e0, e1, e2, e3, hg 44 (.inr (.inr rfl))]
 
 /-- **At the levels' loop** (`c641`, `.LBB384_79`) of tree `t`: the layers up to the level (ghost 58,
 even) built in `layers`' block (ghost 44), the next level (ghost 72, the word at 224) two above it
@@ -703,7 +708,8 @@ theorem Built.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-- **`RtBP` across a runtime call** (`RtPost`, the caller giving it `G`) entered at `d1` from the
 local area's base, that keeps the live blocks `BL` tracks (`OldBlk`, `hkl`), `G` missing the
-`ProverState`'s bytes, the round constants, the `Leaves`' 288 bytes and those blocks; the runtime
+`ProverState`'s bytes, the round constants, the `Leaves`' 288 bytes and the blocks `BL` reads
+(`OldRd`; the entry's other live blocks need only stay live); the runtime
 after it at `σ'` (`hrt'`, by `rt_callEffE`) with the pool's state `Pl'` (`hpool`), under ghosts `g'`
 that keep the clones' and the earlier trees' layers'. -/
 theorem RtBP.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
@@ -714,7 +720,7 @@ theorem RtBP.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t g d1 b → b ∈ σ'.live)
     (hG : ∀ x, G x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) ∧
       ¬InRange (reg m0 .rsi) (3 * leavesBytes) x ∧
-      ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t g d1 b → ¬InRange b.1 b.2 x)
+      ∀ b ∈ σ.live, OldRd a t g d1 b → ¬InRange b.1 b.2 x)
     (hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2) (hpool : Pl' σ' d2.dmem)
     (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120)) → g' j = g j) :
     RtBP rt S σ0 m0 T sc a t Pl' σ' g' d2 := by
@@ -733,11 +739,12 @@ theorem RtBP.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
       (a.bufs t') (a.leaves t')) x → ¬G x := fun t' ht' x hx hg => by
     rcases leaves_bytes hpre t' hx with h3 | ⟨b, hb, hin⟩
     · exact (hG x hg).2.1 h3
-    · exact (hG x hg).2.2 b (h.later t' ht' b hb) (.inr (.inl ⟨t', ht', hb⟩)) hin
+    · exact (hG x hg).2.2 b (h.later t' ht' b hb) (.inl ⟨t', ht', hb⟩) hin
   refine ⟨hrt', fun b hb h1 h2 => hkl _ (h.live b hb h1 h2) (.inl ⟨hb, h1, h2⟩),
     fun t' ht' b hb => hkl _ (h.later t' ht' b hb) (.inr (.inl ⟨t', ht', hb⟩)), hpool, fun t' => ?_,
     fun t' ht' => ?_, fun t' ht' x hx ho => ?_,
-    R.PsAt.rtCallF hpre hSr hl hd h.ps h.rt hpost hkl (fun pv w0 w8 b hb => ?_)
+    R.PsAt.rtCallF hpre hSr hl hd h.ps h.rt hpost (F := OldRd a t g d1) (fun b hb hF => hkl b hb (.inr hF))
+      (fun pv w0 w8 b hb => ?_)
       (fun x hx => ⟨(hG x hx).1, (hG x hx).2.2⟩),
     h.phdr.keep hso fun i hi hr => ?_, fun t' ht' => ?_⟩
   · rw [hg _ (.inl ⟨t', rfl⟩)]
@@ -749,7 +756,7 @@ theorem RtBP.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     rcases hr with hr | hr | hr | hr
     · exact hla.1 _ hlv i hi hr
     · exact new_not_stack hpre (hb i hi).1 (hstk _ hr)
-    · exact (hG _ hr).2.2 _ hlv (.inr (.inr (.inr (.inl ⟨t', hne, rfl⟩)))) (inRange_add_self hi)
+    · exact (hG _ hr).2.2 _ hlv (.inr (.inr (.inl ⟨t', hne, rfl⟩))) (inRange_add_self hi)
     · have := hmp i hi
       rw [Option.isNone_iff_eq_none.mp hr] at this
       cases this
@@ -765,7 +772,7 @@ theorem RtBP.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
       rw [Option.isNone_iff_eq_none.mp ho] at this
       cases this
     · exact hLG t' ht' x hx ho
-  · refine .inr (.inr (.inl ?_))
+  · refine .inr (.inl ?_)
     simp only [TranscriptTier.PsHeap.blocks, List.mem_append] at hb ⊢
     rw [h.phdr.block w0 w8] at hb
     exact hb
@@ -783,8 +790,8 @@ theorem RtBP.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     rw [hg (111 + 3 * t'.val) (.inr ⟨by omega, by omega⟩), hg (112 + 3 * t'.val) (.inr ⟨by omega, by omega⟩),
       hg (113 + 3 * t'.val) (.inr ⟨by omega, by omega⟩)]
     obtain ⟨ls, hL, hof⟩ := h.layers t' ht'
-    exact ⟨ls, R.LayersAt.rtCallF hpre hSr hl hd hL hla hpost (F := OldBlk σ0 T sc.lines a t g d1)
-      (fun b hb => .inr (.inr (.inr (.inr (.inl ⟨t', ht', hb⟩))))) hkl
+    exact ⟨ls, R.LayersAt.rtCallF hpre hSr hl hd hL hla hpost (F := OldRd a t g d1)
+      (fun b hb => .inr (.inr (.inr (.inl ⟨t', ht', hb⟩)))) (fun b hb hF => hkl b hb (.inr hF))
       (fun x hx _ b hb hF => (hG x hx).2.2 b hb hF), hof⟩
 
 /-- **`RtB` across a runtime call** (`RtBP.rtCallF`) with the pool ready after it (`hpool`). -/
@@ -795,7 +802,7 @@ theorem RtB.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t g d1 b → b ∈ σ'.live)
     (hG : ∀ x, G x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) ∧
       ¬InRange (reg m0 .rsi) (3 * leavesBytes) x ∧
-      ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t g d1 b → ¬InRange b.1 b.2 x)
+      ∀ b ∈ σ.live, OldRd a t g d1 b → ¬InRange b.1 b.2 x)
     (hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2)
     (hpool : PoolNowA σ0 m0 T pool wp cell sc a σ' d2.dmem)
     (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120)) → g' j = g j) :

@@ -411,24 +411,24 @@ abbrev nextB (g : Nat → BitVec 64) : BitVec 64 × Nat :=
 
 /-- **`XN` across a runtime call** (`RtPost`, the caller giving it `G`) entered at `d1` from the
 local area's base, that keeps the live blocks `BL` tracks (`OldBlk`) and `next`'s, `G` missing the
-former. -/
+blocks `BL` reads (`OldRd`). -/
 theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {t : Fin 3} {σ σ' : RtState}
     {g : Nat → BitVec 64} {d1 d2 : MachineData} (hd : rspOf d1 = l - 8#64)
     (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d1) (h : XN σ0 m0 T sc.lines a t σ g d1)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2)
     (hkl : ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t.val g d1 b → b ∈ σ'.live) (hkn : nextB g ∈ σ'.live)
-    (hG : ∀ x, G x → ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t.val g d1 b → ¬InRange b.1 b.2 x) :
+    (hG : ∀ x, G x → ∀ b ∈ σ.live, OldRd a t.val g d1 b → ¬InRange b.1 b.2 x) :
     XN σ0 m0 T sc.lines a t σ' g d2 := by
   have hla := hB.rt.2.1.1
   have hla' := hpost.2.2.1
   have hso := hpost.2.2.2.1
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hbl := h.loop.built
-  have hO44 : OldBlk σ0 T sc.lines a t.val g d1 (g 44, 24 * (a.D + 1)) := .inr (.inr (.inr (.inr (.inr (.inl rfl)))))
-  /- a byte of a block `BL` tracks, handed out during the call and live: off the call's frame -/
+  have hO44 : OldRd a t.val g d1 (g 44, 24 * (a.D + 1)) := .inr (.inr (.inr (.inr (.inl rfl))))
+  /- a byte of a block `BL` reads, handed out during the call and live: off the call's frame -/
   have hfr : ∀ {p : BitVec 64} {n : Nat}, (p, n) ∈ σ.live → NewBlkM σ0 m0 T sc.lines a.taken σ d1 p n →
-      OldBlk σ0 T sc.lines a t.val g d1 (p, n) → ∀ i < n,
+      OldRd a t.val g d1 (p, n) → ∀ i < n,
       ¬(σ.own (p + BitVec.ofNat 64 i) ∨ scratch d1 Sr (p + BitVec.ofNat 64 i) ∨ G (p + BitVec.ofNat 64 i) ∨
         (d1.dmem.get? (p + BitVec.ofNat 64 i)).isNone) := fun hlv hnew hO i hi hr => by
     have hf := R.blk_not_foot hpre hSr hl hd hla hlv (hnew.mono fun _ => taken_freed) hi
@@ -443,9 +443,10 @@ theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       exact hfr hbl.1 hbl.2.1 hO44 _ (h.loop.hdr (i := o + i) (by omega)).1
   have hnb := h.next
   simp only [NextBlk] at hnb
-  refine ⟨⟨Built.rtCallF hpre hSr hl hd hbl hla hpost (F := OldBlk σ0 T sc.lines a t.val g d1)
+  refine ⟨⟨Built.rtCallF hpre hSr hl hd hbl hla hpost (F := OldRd a t.val g d1)
       (fun b hb => hb.elim (fun e => by rw [e]; exact hO44)
-        fun ⟨j, hj, c, q, h0, h8, e⟩ => .inr (.inr (.inr (.inr (.inr (.inr ⟨j, hj, c, q, h0, h8, e⟩)))))) hkl hG,
+        fun ⟨j, hj, c, q, h0, h8, e⟩ => .inr (.inr (.inr (.inr (.inr ⟨j, hj, c, q, h0, h8, e⟩)))))
+      (fun b hb hF => hkl b hb (.inr hF)) hG,
       h.loop.even, h.loop.next, h.loop.le⟩,
     ⟨hword (by decide) h.cur.1, hword (by decide) h.cur.2.1, h.cur.2.2⟩, ?_⟩
   simp only [NextBlk]
@@ -455,7 +456,7 @@ theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
     obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
     rw [e] at hw
-    exact hfr hL.2.2.1 hL.2.2.2.1 (.inr (.inr (.inr (.inr (.inl ⟨t', ht, .inl rfl⟩))))) _ hlt hw
+    exact hfr hL.2.2.1 hL.2.2.2.1 (.inr (.inr (.inr (.inl ⟨t', ht, .inl rfl⟩)))) _ hlt hw
   · rw [off, addr_add] at hw
     exact hfr hbl.1 hbl.2.1 hO44 _ (by omega) hw
 
@@ -650,10 +651,12 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inr hq))
   have hpool := PoolNow.dispatch hrt hk0 hpr hLi hk2 hpost.2.2.2.1 hW2 hstep
   have hB2 := hB.rtCallF hpre hSr hlo hr hk0 hpost (fun b hb' hO => hkl b hb' (.inl hO))
-    (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx), hG x hx⟩) hrt2
+    (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx),
+      fun b hb' hO => hG x hx b hb' (.inr hO)⟩) hrt2
     ⟨hpool, ArrKept.keep harr hpost.2.2.2.1 hW2⟩
     (fun _ _ => rfl)
-  have hxn2 := hxn.rtCallF hpre hSr hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl)) hG
+  have hxn2 := hxn.rtCallF hpre hSr hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl))
+    fun x hx b hb' hO => hG x hx b hb' (.inr hO)
   /- `next`'s block holds the level's products -/
   have hes := NextPost.esAt hnp rfl (by
       have := hnb.2.1.2.1
