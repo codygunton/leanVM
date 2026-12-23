@@ -101,6 +101,22 @@ theorem frame_not_ret (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : 
   rw [toNat_add_ofNat _ _ (by omega)] at h2
   omega
 
+/-- A frame byte is in none of a leaf's frame writes that miss it. -/
+theorem frame_not_in (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
+    {i : Nat} (hi : i < fsz + 8) (hl : ∀ q ∈ lim, q.1 = 0 ∧ (q.2.2 ≤ i ∨ i < q.2.1)) :
+    ¬ InLim (A.env g d ret) lim (c.base + BitVec.ofNat 64 i) := by
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  obtain ⟨hq0, hqi⟩ := hl q hq
+  have hA0 : A.rs[0]? = some (17, fsz + 8) := rs_get hrs (by decide)
+  rw [hq0, base0 hA0 hfx, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, -⟩ := hb
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have ha : (c.base + BitVec.ofNat 64 i).toNat = c.base.toNat + i := toNat_add_ofNat _ _ (by omega)
+  simp only [ha] at h1 h2
+  omega
+
 /-- A fresh byte is in none of a leaf's writes (`limOk`). -/
 theorem fresh_not_lim (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
     (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
