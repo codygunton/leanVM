@@ -67,7 +67,7 @@ def cellLoopOk (j : Nat) (lf : Leaf) : Bool :=
   (isStop lf (.at 6085) && hasC lf.conds (noneC, true) && lf.S.mem == [] &&
     lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .r13 == some (.lit j)) ||
   (isStop lf (.call Callee.shuntNextLabel 5796) && hasC lf.conds (noneC, false) &&
-    writesWithin lf.S [(0, 0, 8), (0, 1344, 1352), (5, 4 * j, 4 * j + 4)] &&
+    writesWithin lf.S [(5, 4 * j, 4 * j + 4), (0, 0, 8), (0, 1344, 1352)] &&
     cellW lf.S 5 (4 * j) (.un .trunc .W32 (.reg .rdx)) && wordW lf.S 1344 (.lit (j + 1)) &&
     lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some (.ptr 0 1688) &&
     lf.S.reg .rbx == some (.ptr 5 0) && lf.S.reg .r13 == some (.lit (j + 1)))
@@ -118,11 +118,12 @@ public theorem c0_ok : ∃ S, run code jt [5774] 5771 E4.Deref.s5309 =
     S.reg .rbp = some (.un .trunc .W32 (.reg .rdx)) :=
   ⟨_, wC0, by decide +kernel⟩
 
-/-- **`malloc`'s result** (`wC1`): null, `8392`; else `5776`; nothing written. -/
+/-- **`malloc`'s result** (`wC1`): null, `8392`; else `5776`, RAX and RBP kept; nothing written. -/
 public theorem c1_ok : ∃ S0 S1, run code jt [8392, 5776] 5774 E4.Deref.sNone =
     some [⟨[(E4.Deref.Tail.nullC, true)], S0, .at 8392⟩,
       ⟨[(E4.Deref.Tail.nullC, false)], S1, .at 5776⟩] ∧
-    S0.mem = [] ∧ S0.reg .rsp = some (.ptr 0 8) ∧ S1.mem = [] ∧ S1.reg .rsp = some (.ptr 0 8) :=
+    S0.mem = [] ∧ S0.reg .rsp = some (.ptr 0 8) ∧ S1.mem = [] ∧ S1.reg .rsp = some (.ptr 0 8) ∧
+    S1.reg .rax = some (.reg .rax) ∧ S1.reg .rbp = some (.reg .rbp) :=
   ⟨_, _, wC1, by decide +kernel⟩
 
 /-- **`malloc`'s null result** (`8392`): a stop's call. -/
@@ -133,7 +134,7 @@ public theorem cN_ok : ∃ i S, run code jt [] 8392 E4.Deref.sNone =
 /-- **The first cell stored** (`wC2`), the `Vec`'s header, the iterator's copy, `next`'s call. -/
 public theorem c2_ok : ∃ S, run code jt [5796] 5776 sC2 =
     some [⟨[], S, .call Callee.shuntNextLabel 5796⟩] ∧
-    writesWithin S [(0, 0, 8), (0, 1328, 1352), (0, 1688, 1720), (5, 0, 4)] = true ∧
+    writesWithin S [(5, 0, 4), (0, 0, 8), (0, 1328, 1352), (0, 1688, 1720)] = true ∧
     cellW S 5 0 (.un .trunc .W32 (.reg .rbp)) = true ∧ wordW S 1328 (.lit 4) = true ∧
     wordW S 1336 (.ptr 5 0) = true ∧ wordW S 1344 (.lit 1) = true ∧
     copiesAt S.mem 0 1688 32 1976 = true ∧

@@ -120,26 +120,35 @@ theorem PRun.next (h0 : On c s0 L m0) (h : PRun c s0 L m0 eb s m) {s' : LS} {m' 
   apart := h.apart
 
 /-- **The run past a leaf that wrote only frame spills `lim`** (region `0`, missing the fixed
-slots `20`, `72`, `1232`, `1264`); a frame slot `lim` misses kept, and the blocks' bytes. -/
+slots `20`, `72`, `1232`, `1264`), at a machine `x` of the leaf's memory with RSP `R` (the leaf's
+own, or for a call's leaf the machine before the call); a frame slot `lim` misses kept, and the
+blocks' bytes. -/
 theorem PRun.slotLeaf (h0 : On c s0 L m0) (h : PRun c s0 L m0 eb s m) {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
-    {m' : MachineData} (hm : Match (c.env m ex ro ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {m' : MachineData} (hm : Match (c.env m ex ro ret) S m') {x : MachineData}
+    (hxd : x.dmem = m'.dmem) (hxr : rspOf x = c.R) (hxf : x.df = m'.df)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hok : slotFree ro lim = true)
     (hl0 : lim.all (fun q ↦ q.1 == 0) = true)
     (hmiss : [(20, 4), (72, 8), (1232, 8), (1264, 8)].all (fun on ↦ lim.all fun q ↦
       decide (q.2.2 ≤ on.1 + 8) || decide (on.1 + 8 + on.2 ≤ q.2.1)) = true) :
-    PRun c s0 L m0 eb s m' ∧ (∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
+    PRun c s0 L m0 eb s x ∧ (∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       lim.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
-      WordAt m.dmem (c.slot o) n v → WordAt m'.dmem (c.slot o) n v) ∧
-      ∀ b ∈ eb, ∀ p, InRange b.1 b.2 p → m'.dmem.get? p = m.dmem.get? p := by
-  obtain ⟨hon, hks, hst⟩ := h.on.leafS hwf hm hrsp hw hok
-  have hs : SameOutside m.dmem m'.dmem (limW (c.env m ex ro ret) lim) :=
-    hm.sameOutside_within hwf hw
+      WordAt m.dmem (c.slot o) n v → WordAt x.dmem (c.slot o) n v) ∧
+      ∀ b ∈ eb, ∀ p, InRange b.1 b.2 p → x.dmem.get? p = m.dmem.get? p := by
+  have hk : Kept m.dmem x.dmem := hxd ▸ hm.kept_ro hwf
+  have hs : SameOutside m.dmem x.dmem (limW (c.env m ex ro ret) lim) :=
+    hxd ▸ hm.sameOutside_within hwf hw
+  have hok' := h.on.spills_okS (ex := ex) (ret := ret) hok
+  have hdf : x.df = false := hxf.trans (hm.df.trans h.on.df)
+  have hon : On c s L x := h.on.of_frame hxr hdf hk hs hok'
+  have hks : KeepsSlots c m x := fun p hp ↦ hs p fun hw ↦ (hok' p hw).2.2 hp
+  have hst : Step c s s [] m x :=
+    Step.of_fixed h.on hk hs fun p hp ↦ c.frame_or_name (hok' p hp).1
   have hnw := h.on.frame_noWrap
   have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have keep : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       lim.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
-      WordAt m.dmem (c.slot o) n v → WordAt m'.dmem (c.slot o) n v := fun hle hn hmi hwd ↦
+      WordAt m.dmem (c.slot o) n v → WordAt x.dmem (c.slot o) n v := fun hle hn hmi hwd ↦
     wordAt_keep hwd fun p hp ↦ hs p (slot_notLim hb0 hnw hl0 hle hn hmi hp)
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hmiss
   obtain ⟨m20, m72, m1232, m1264⟩ := hmiss
@@ -255,30 +264,32 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.opScratch_of_free (h : On c s
   omega
 
 /-- **The run past a leaf that wrote frame spills `lim` and the bytes `[a, z)` of a held block**
-(region `5 + i`, the block `b`): the run holds the same blocks; the frame slots `lim` misses kept,
+(region `5 + i`, the block `b`), at a machine `x` of the leaf's memory with RSP `R` (the leaf's
+own, or for a call's leaf the machine before the call): the run holds the same blocks; the frame slots `lim` misses kept,
 and the other blocks' bytes, and `b`'s outside `[a, z)`. -/
 theorem PRun.tempLeaf (h : PRun c s0 L m0 eb s m) {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : SState}
-    {m' : MachineData} (hm : Match (c.env m ex ro ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    {m' : MachineData} (hm : Match (c.env m ex ro ret) S m') {x : MachineData}
+    (hxd : x.dmem = m'.dmem) (hxr : rspOf x = c.R) (hxf : x.df = m'.df)
     {lim : List (Nat × Nat × Nat)} {i a z : Nat} {b : Region} (hb : b ∈ eb)
     (hex : ex[i]? = some b) (hz : z ≤ b.2)
     (hw : writesWithin S ((5 + i, a, z) :: lim) = true) (hok : frameFree false ro lim = true)
     (hl0 : lim.all (fun q ↦ q.1 == 0) = true)
     (hmiss : [(20, 4), (72, 8), (1232, 8), (1264, 8)].all (fun on ↦ lim.all fun q ↦
       decide (q.2.2 ≤ on.1 + 8) || decide (on.1 + 8 + on.2 ≤ q.2.1)) = true) :
-    PRun c s0 L m0 eb s m' ∧ (∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
+    PRun c s0 L m0 eb s x ∧ (∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       lim.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
-      WordAt m.dmem (c.slot o) n v → WordAt m'.dmem (c.slot o) n v) ∧
-      (∀ b' ∈ eb, b' ≠ b → ∀ p, InRange b'.1 b'.2 p → m'.dmem.get? p = m.dmem.get? p) ∧
+      WordAt m.dmem (c.slot o) n v → WordAt x.dmem (c.slot o) n v) ∧
+      (∀ b' ∈ eb, b' ≠ b → ∀ p, InRange b'.1 b'.2 p → x.dmem.get? p = m.dmem.get? p) ∧
       ∀ p, InRange b.1 b.2 p → ¬ (b.1.toNat + a ≤ p.toNat ∧ p.toNat < b.1.toNat + z) →
-        m'.dmem.get? p = m.dmem.get? p := by
+        x.dmem.get? p = m.dmem.get? p := by
   set env := c.env m ex ro ret with henv
   have hon := h.on
   have hnw := hon.frame_noWrap
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
-  have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
-  have hs : SameOutside m.dmem m'.dmem (limW env ((5 + i, a, z) :: lim)) :=
-    hm.sameOutside_within hwf hw
+  have hk : Kept m.dmem x.dmem := hxd ▸ hm.kept_ro hwf
+  have hs : SameOutside m.dmem x.dmem (limW env ((5 + i, a, z) :: lim)) :=
+    hxd ▸ hm.sameOutside_within hwf hw
   have hT := h.temp b hb
   have hbnw := h.nowrap b hb
   have hreg : env.regions[5 + i]? = some (b.1, b.2) := by
@@ -299,17 +310,17 @@ theorem PRun.tempLeaf (h : PRun c s0 L m0 eb s m) {ex : List Region}
       unfold NoWrap at hbnw
       rw [ProverX64V3Clmul.Runtime.inRange_iff hbnw]
       omega
-  have hdf : m'.df = false := hm.df.trans hon.df
-  have hrs : rspOf m' = c.R := E4.Deref.Tail.rsp_R hm hrsp
+  have hdf : x.df = false := hxf.trans (hm.df.trans hon.df)
+  have hrs : rspOf x = c.R := hxr
   obtain ⟨hon', hkl⟩ := hon.of_tempW hT (h.live hb) hk hs (fun p hp ↦
     (hsplit p hp).imp (hon.opScratch_of_free hok hl0) (hinb p)) hrs hdf
-  have hst : Step c s0 s eb m0 m' := Step.of_tempW h.step hon hk hs fun p hp ↦ by
+  have hst : Step c s0 s eb m0 x := Step.of_tempW h.step hon hk hs fun p hp ↦ by
     rcases hsplit p hp with hp | hp
     · exact .inl (c.frame_or_name (.inl (hon.opScratch_of_free hok hl0 hp).1))
     · exact .inr ⟨b, hb, hinb p hp⟩
   have keep : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       lim.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
-      WordAt m.dmem (c.slot o) n v → WordAt m'.dmem (c.slot o) n v := fun hle hn hmi hwd ↦
+      WordAt m.dmem (c.slot o) n v → WordAt x.dmem (c.slot o) n v := fun hle hn hmi hwd ↦
     wordAt_keep hwd fun p hp ↦ hs p fun hw' ↦ by
       rcases hsplit p hw' with hw' | hw'
       · exact slot_notLim hb0 hnw hl0 hle hn hmi hp hw'
@@ -323,7 +334,7 @@ theorem PRun.tempLeaf (h : PRun c s0 L m0 eb s m) {ex : List Region}
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hmiss
   obtain ⟨m20, m72, m1232, m1264⟩ := hmiss
   -- Bytes off the writes: the other blocks' (apart from `b` and the frame), `b`'s off `[a, z)`.
-  have hother : ∀ b' ∈ eb, b' ≠ b → ∀ p, InRange b'.1 b'.2 p → m'.dmem.get? p = m.dmem.get? p := by
+  have hother : ∀ b' ∈ eb, b' ≠ b → ∀ p, InRange b'.1 b'.2 p → x.dmem.get? p = m.dmem.get? p := by
     intro b' hb' hne p hp
     refine hs p fun hw' ↦ ?_
     rcases hsplit p hw' with hw' | hw'
@@ -333,7 +344,7 @@ theorem PRun.tempLeaf (h : PRun c s0 L m0 eb s m) {ex : List Region}
         pairwise_apart h.apart hb' hb hne
       exact not_inRange_of_apart hap (h.nowrap b' hb') hbnw hp (hinb p hw')
   have hself : ∀ p, InRange b.1 b.2 p → ¬ (b.1.toNat + a ≤ p.toNat ∧ p.toNat < b.1.toNat + z) →
-      m'.dmem.get? p = m.dmem.get? p := by
+      x.dmem.get? p = m.dmem.get? p := by
     intro p hp hout
     refine hs p fun hw' ↦ ?_
     rcases hsplit p hw' with hw' | hw'
@@ -347,5 +358,9 @@ theorem PRun.tempLeaf (h : PRun c s0 L m0 eb s m) {ex : List Region}
       ((h.temp b' hb').2 p hp).2⟩⟩, h.nowrap, h.apart⟩, keep, hother, hself⟩
 
 end
+
+#guard_axioms PRun.slotLeaf
+#guard_axioms PRun.tempLeaf
+#guard_axioms PRun.next
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Place
