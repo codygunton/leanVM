@@ -9,6 +9,8 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Run
 public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
+public import ProverX64V3Clmul.Execute.SegWalk.WitnessStack.Panic
+public import ProverX64V3Clmul.Execute.SegWalk.Streams
 
 /-!
 # `walk::<Segment>`'s `WitnessStack` handler (x86-64): the walks from the cuts
@@ -92,11 +94,6 @@ def σHE (S : SState) : List (Nat × Sym) := [(47, (findWrite 1 248 S.mem).elim 
 /-- The head's frame writes: `32(%rsp)`, `48(%rsp)`, the value's copy at `192(%rsp)`. -/
 def limHF : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 56, 64), (0, 200, 224)]
 
-/-- `24 len`, as the code forms it. -/
-def len24T : Sym :=
-  .bin .add .W64 (.bin .shl .W64 (.var 46) (.lit 3))
-    (.bin .mul .W64 (.bin .shl .W64 (.var 46) (.lit 3)) (.lit 2))
-
 /-- A leaf's register, `0` if unknown. -/
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 
@@ -106,12 +103,85 @@ def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 first 16 bytes, the results, are `errClim`, `errRes`). -/
 def limErr : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 536, 540)]
 
-/-- `Stream::pop`'s call: the return slot; its result's 72 bytes and the stream's cursor; its
-result's tag, pointer and count the results. -/
+/-- `Stream::pop`'s call: the return slot; its result's 72 bytes at `ro(%rsp)` (the stream's
+cursor is in the stream's 40 bytes, a region new at the return); its result's tag, pointer and
+count the results. -/
 def limRet : List (Nat × Nat × Nat) := [(0, 0, 8)]
-def climPop : List (Nat × Nat × Nat) := [(0, 2320, 2392), (3, 32, 40)]
-def resPop : List (Nat × Nat × Nat) := [(0, 2320, 44), (0, 2328, 45), (0, 2336, 46)]
+def climPopAt (ro : Nat) : List (Nat × Nat × Nat) := [(0, ro + 8, ro + 80)]
+def resPopAt (ro : Nat) : List (Nat × Nat × Nat) :=
+  [(0, ro + 8, 44), (0, ro + 16, 45), (0, ro + 24, 46)]
 
+/-! ## The pop's leaves -/
+
+/-- The stream's bounds test: its id (ghost 43) at least the streams' count (ghost 41). -/
+def bndC : SBool :=
+  (SBool.cmp .ult .W64 (.var 41) (.var 43)).or (SBool.cmp .eq .W64 (.var 41) (.var 43))
+
+/-- The result's tag test: not `-1` (an `Err`). -/
+def tagC : SBool :=
+  .not (.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 44)) (.lit 18446744073709551615))
+
+/-- No values. -/
+def eqzC : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 46) (.var 46)) (.lit 0)
+
+/-- `24 len`, as the code forms it. -/
+def len24T : Sym :=
+  .bin .add .W64 (.bin .shl .W64 (.var 46) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.var 46) (.lit 3)) (.lit 2))
+
+/-- **The call of `Stream::pop` from `chk`** at a leaf's state `S`: RDI the result at `ro(%rsp)`,
+RSI the stream, EDX `len`; returning at `popRet` (the stream's 40 bytes its new region 3),
+writing the return slot. -/
+def ChkPop (P : PopAt) (S : SState) : Prop :=
+  callOk2 [] [] (resPopAt P.ro) P.chk P.popRet 3 S limRet (climPopAt P.ro) [] = true ∧
+    writesWithin S limRet = true ∧
+    (P.chk.dirty ++ limRet ++ climPopAt P.ro).all
+      (covered [] (exOf [] (resPopAt P.ro)) P.chk P.popRet) = true ∧
+    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 ((P.ro + 8 : Nat) : Int)) ∧
+    S.reg .rsi = some streamSym ∧ S.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 36))
+
+/-- **`chk`'s leaves**: the bounds panic, RSP kept; or, the id within the count, the call of
+`Stream::pop` (`ChkPop`). -/
+def ChkLeaf (P : PopAt) (lf : Leaf) : Prop :=
+  (lf.stop = .at P.pan ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
+    (lf.stop = .call popLabel P.pr ∧ (bndC, false) ∈ lf.conds ∧ ChkPop P lf.S)
+
+/-- **The call of `ExecError::new` of the pop's fault** at `ro(%rsp)`, returning at `errP`. -/
+def PopErr (P : PopAt) (S : SState) : Prop :=
+  callOk2 [] [] errRes P.popRet P.errP 4 S limRet errClim [] = true ∧
+    writesWithin S limRet = true ∧
+    (P.popRet.dirty ++ limRet ++ errClim).all (covered [] (exOf [] errRes) P.popRet P.errP) = true ∧
+    S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 200) ∧
+    S.reg .rcx = some (.ptr 0 ((P.ro + 8 : Nat) : Int)) ∧ S.reg .rsi = some (.var 37)
+
+/-- **No values**: to the next hint, writing nothing. -/
+def PopEmpty (S : SState) : Prop :=
+  writesWithin S [] = true ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.var 15)
+
+/-- **To the values' loop's head**: R13 zero, RBX the run's base, the values' pointer and
+`24 len` at `24(%rsp)` and `144(%rsp)`. -/
+def PopHead (S : SState) : Prop :=
+  S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.var 15) ∧ S.reg .rbx = some (.var 47) ∧
+    S.reg .r13 = some (.lit 0) ∧ writesWithin S [(0, 32, 40), (0, 152, 160)] = true ∧
+    (∀ i < 8, findWrite 0 (32 + i) S.mem = some (.var 45, i)) ∧
+    ∀ i < 8, findWrite 0 (152 + i) S.mem = some (len24T, i)
+
+/-- **`popRet`'s leaves**: an `Err` (`PopErr`); no values (`PopEmpty`); else the loop's head
+(`PopHead`). -/
+def PopLeaf (P : PopAt) (lf : Leaf) : Prop :=
+  (lf.stop = .call execErrorNewLabel P.er ∧ (tagC, true) ∈ lf.conds ∧ PopErr P lf.S) ∨
+    (lf.stop = .at 250 ∧ (tagC, false) ∈ lf.conds ∧ (eqzC, true) ∈ lf.conds ∧ PopEmpty lf.S) ∨
+    (lf.stop = .at P.hd ∧ (tagC, false) ∈ lf.conds ∧ (eqzC, false) ∈ lf.conds ∧ PopHead lf.S)
+
+/-- **A witness hint's call of `Stream::pop`** (`PopAt`), `jt` its walks' jumps: `chk`'s and
+`popRet`'s walks, each leaf of its kind; the bounds panic's walk; the result past the error at
+`192(%rsp)` and within the frame. -/
+structure PopCode extends PopAt where
+  jt : List (Nat × Nat)
+  chkW : WalkOf jt toPopAt.chk (ChkLeaf toPopAt)
+  popW : WalkOf jt toPopAt.popRet (PopLeaf toPopAt)
+  panW : PanicWalk jt pan
+  roOk : 296 ≤ ro ∧ ro + 112 ≤ 2808
 
 /-- `exit`'s test: the last value (`24 len = 24 (j + 1)`). -/
 def xCond : SBool := .cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))
@@ -188,9 +258,10 @@ theorem cutsAt_ok (i : Nat) : (cutsAt i).Ok alOs where
 
 theorem cuts_ok : cuts.Ok alOs := cutsAt_ok 950
 
-/-- The entry's leaves: the run within `MAX_CELLS` (to `chk`), `ExecError::new`. -/
-theorem ok_entryChk : edgeOk2 [] entry chk 4 wEntry.S0 [] = true ∧
-    entry.dirty.all (covered [] [] entry chk) = true := by decide +kernel
+/-- The entry's leaves: the run within `MAX_CELLS` (to `chk`, the run's base `b` ghost 47),
+`ExecError::new`. -/
+theorem ok_entryChk : edgeOk2 [(47, bSym)] entry chk 4 wEntry.S0 [] = true ∧
+    entry.dirty.all (covered [(47, bSym)] [] entry chk) = true := by decide +kernel
 
 theorem ok_entryErr : callOk2 [] [] errRes entry afterErr 4 wEntry.S1 limErr errClim [] = true ∧
     writesWithin wEntry.S1 limErr = true ∧
@@ -200,40 +271,35 @@ theorem ok_entryErr : callOk2 [] [] errRes entry afterErr 4 wEntry.S1 limErr err
     wEntry.S1.reg .rsi = some (.var 37) ∧ wEntry.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 38)) ∧
     (∀ i < 4, findWrite 0 (536 + i) wEntry.S1.mem = some (.lit 6, i)) := by decide +kernel
 
-/-- `chk`'s leaves: the bounds panic, `Stream::pop`. -/
-theorem ok_chkPanic : wChk.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
-
 theorem ok_errExit : edgeOk2 [] afterErr exitErr 4 wAfterErr.S0 [] = true ∧
     afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
-theorem ok_pop : callOk2 [] [] resPop chk popRet 4 wChk.S1 limRet climPop [] = true ∧
-    writesWithin wChk.S1 limRet = true ∧
-    (chk.dirty ++ limRet ++ climPop).all (covered [] (exOf [] resPop) chk popRet) = true ∧
-    wChk.S1.reg .rsp = some (.ptr 0 0) ∧
-    wChk.S1.reg .rdi = some (.ptr 0 2320) ∧ wChk.S1.reg .rsi = some streamSym ∧
-    wChk.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 36)) := by decide +kernel
+/-- `chk`'s leaves: the bounds panic, `Stream::pop`. -/
+theorem ok_chkPanic : wChk.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
-theorem ok_popErr : callOk2 [] [] errRes popRet afterErrP 4 wPopRet.S0 limRet errClim [] = true ∧
-    writesWithin wPopRet.S0 limRet = true ∧
-    (popRet.dirty ++ limRet ++ errClim).all (covered [] (exOf [] errRes) popRet afterErrP) = true ∧
-    wPopRet.S0.reg .rsp = some (.ptr 0 0) ∧ wPopRet.S0.reg .rdi = some (.ptr 0 200) ∧
-    wPopRet.S0.reg .rcx = some (.ptr 0 2320) ∧ wPopRet.S0.reg .rsi = some (.var 37) ∧
-    wPopRet.S0.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 38)) := by decide +kernel
+theorem ok_pop : ChkPop popAt wChk.S1 := by unfold ChkPop; decide +kernel
+
+theorem ok_popErr : PopErr popAt wPopRet.S0 := by unfold PopErr; decide +kernel
 
 theorem ok_popExit : edgeOk2 [] afterErrP exitPop 4 wAfterErrP.S0 [] = true ∧
     afterErrP.dirty.all (covered [] [] afterErrP exitPop) = true := by decide +kernel
 
 /-- No values: the walk to the next hint writes nothing. -/
-theorem ok_popEmptyW : writesWithin wPopRet.S1 [] = true := by decide +kernel
-
-theorem ok_popEmpty : wPopRet.S1.mem = [] ∧ wPopRet.S1.reg .rsp = some (.ptr 0 8) ∧
-    wPopRet.S1.reg .r15 = some (.var 15) := by decide +kernel
+theorem ok_popEmpty : PopEmpty wPopRet.S1 := by unfold PopEmpty; decide +kernel
 
 /-- To the loop's head: the values' pointer and `24 len` at `24(%rsp)`, `144(%rsp)`; R13 zero. -/
-theorem ok_popHead : wPopRet.S2.reg .rsp = some (.ptr 0 8) ∧
-    wPopRet.S2.reg .r15 = some (.var 15) ∧ wPopRet.S2.reg .rbx = some bSym ∧
-    wPopRet.S2.reg .r13 = some (.lit 0) ∧ writesWithin wPopRet.S2 [(0, 32, 40), (0, 152, 160)] = true ∧
-    (∀ i < 8, findWrite 0 (32 + i) wPopRet.S2.mem = some (.var 45, i)) := by decide +kernel
+theorem ok_popHead : PopHead wPopRet.S2 := by unfold PopHead; decide +kernel
+
+/-- **`WitnessStack`'s pop.** -/
+@[expose] def popCode : PopCode where
+  toPopAt := popAt
+  jt := jt
+  chkW := .of wChk ⟨.inl ⟨rfl, ok_chkPanic⟩, .inr ⟨rfl, by decide +kernel, ok_pop⟩, trivial⟩
+  popW := .of wPopRet ⟨.inl ⟨rfl, by decide +kernel, ok_popErr⟩,
+    .inr (.inl ⟨rfl, by decide +kernel, by decide +kernel, ok_popEmpty⟩),
+    .inr (.inr ⟨rfl, by decide +kernel, by decide +kernel, ok_popHead⟩), trivial⟩
+  panW := panic_walk
+  roOk := by decide
 
 /-! ## The leaves' checks -/
 
@@ -388,10 +454,6 @@ theorem ok_X : writesWithin wX.S0 [] = true ∧ wX.S0.reg .rsp = some (.ptr 0 8)
   ex := .of wX ⟨⟨ok_X.1, ok_X.2.1, ok_X.2.2.1, ok_X.2.2.2.1, ok_X.2.2.2.2, .inl ⟨rfl,
       List.mem_cons_self⟩⟩, ⟨ok_X.1, ok_X.2.1, ok_X.2.2.1, ok_X.2.2.2.1, ok_X.2.2.2.2,
       .inr ⟨rfl, List.mem_cons_self⟩⟩, trivial⟩
-
-theorem ok_popLen : ∀ i < 8, findWrite 0 (152 + i) wPopRet.S2.mem = some (len24T, i) := by
-  decide +kernel
-
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.WitnessStack

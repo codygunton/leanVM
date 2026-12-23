@@ -26,8 +26,8 @@ cells and its check, `Stream::pop` of the hint's stream, then `put(b + j, vs[j])
   next value's head or, after the last, the hint loop's next hint (250).
 
 Region 0 is the frame below the loop's RSP `R` (ghost 17, from a callee's return slot), region 1 the
-segment (ghost 20); before the loop region 2 is the hint's first 12 bytes (ghost 21), read-only,
-and region 3 the popped stream's 40 bytes (ghost 24); in the loop region 2 is the value's 24 bytes
+segment (ghost 20); before the loop region 2 is the hint's first 16 bytes (ghost 21), read-only,
+and from the pop's return region 3 the popped stream's 40 bytes (ghost 24); in the loop region 2 is the value's 24 bytes
 (ghost 22), read-only. The loop's cuts are over the context at the pop's return (`HCtx.at`), so the
 cursor's write is before them.
 -/
@@ -40,9 +40,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 /-! ## Before the loop -/
 
-/-- The regions: the frame (ghost 17), the segment (20), the hint's 12 bytes (21), the popped
-stream's 40 bytes (24, `Stream::pop` writes its cursor at `32`). -/
-def rsH : List (Nat × Nat) := [(17, 2808), (20, 272), (21, 12), (24, 40)]
+/-- The regions before the pop: the frame (ghost 17), the segment (20), the hint's 16 bytes
+(21). -/
+def rsH3 : List (Nat × Nat) := [(17, 2808), (20, 272), (21, 16)]
+
+/-- The regions from the pop's return on: also the popped stream's 40 bytes (ghost 24,
+`Stream::pop` writes its cursor at `32`), new at the return (the stream's id checked). -/
+abbrev rsH : List (Nat × Nat) := rsH3 ++ [(24, 40)]
 
 /-- The loop's locals the handler reads: the segment (`0(%rsp)`), the program (`88`) and the pc
 (`12`, `u32`), the hint (`32`), `fp` (`64`), the streams' count (`480`) and pointer (`824`). -/
@@ -50,8 +54,11 @@ def frameWordsH : List Write :=
   [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 96, 8, .var 37⟩, ⟨0, 20, 4, .var 38⟩, ⟨0, 40, 8, .ptr 2 0⟩,
     ⟨0, 72, 8, .var 30⟩, ⟨0, 488, 8, .var 41⟩, ⟨0, 832, 8, .var 39⟩]
 
+/-- The hint's `len` at `lo` (ghost 36). -/
+def lenWord (lo : Nat) : Write := ⟨2, lo, 4, .var 36⟩
+
 /-- The hint's `base` (ghost 33) and `len` (ghost 36). -/
-def hintWords : List Write := [⟨2, 4, 4, .var 33⟩, ⟨2, 8, 4, .var 36⟩]
+def hintWords : List Write := [⟨2, 4, 4, .var 33⟩, lenWord 8]
 
 /-- The words before the loop. -/
 def wordsH : List Write := frameWordsH ++ hintWords
@@ -59,37 +66,87 @@ def wordsH : List Write := frameWordsH ++ hintWords
 /-- The run's base `b = fp + base`, as the code adds it. -/
 def bSym : Sym := .bin .add .W64 (.un (.bytes 0 4) .W64 (.var 33)) (.var 30)
 
-/-- Where the handler writes before the loop: a callee's return slot, the error at `192(%rsp)`,
-the fault's tag at `528(%rsp)`, the pop's result at `2312(%rsp)`, the stream's cursor. -/
-def dirtyH : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 200, 304), (0, 536, 540), (0, 2320, 2392), (3, 32, 40)]
-
-/-- A cut before the loop at `i`. -/
-def mkCutH (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 where
+/-- A cut before the loop at `i`, its dirty ranges `D`, its regions `rsH3 ++ ex`. -/
+def mkCutD (D : List (Nat × Nat × Nat)) (ex : List (Nat × Nat)) (i : Nat)
+    (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 where
   i := i
-  rs := rsH
+  rs := rsH3 ++ ex
   regs := regs ++ [(.r15, .var 15)]
   words := ws
   ro := [2]
-  dirty := dirtyH
+  dirty := D
   ret := ret
-
-/-- `.LBB520_146`, the handler's entry: RDI the hint, R10 the segment, R14 the stream (ghost 43);
-`ExecError::new` returns at `900`. -/
-def entry : Cut2 :=
-  mkCutH 886 [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0), (.r14, .var 43)] wordsH
-    (ret := 900)
-
-/-- `.LBB520_149`, the run within `MAX_CELLS`: RBX `b`, R14 the stream; the stream's bounds
-check (its panic at `panicI`), then `Stream::pop`, which returns at `915`. -/
-def chk : Cut2 :=
-  mkCutH 904 [(.rsp, .ptr 0 8), (.rbx, bSym), (.r14, .var 43)] wordsH (ret := 915)
-
-/-- The stream's bounds panic (`.LBB520_1701`). -/
-def panicI : Nat := 10663
 
 /-- The error's first 16 bytes at `192(%rsp)` (ghosts 40, 42). -/
 def errWords : List Write := [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩]
+
+/-- `Stream::pop`'s result's words at `ro(%rsp)`: its tag (ghost 44), the values' pointer (45) and
+count (46). -/
+def popWordsAt (ro : Nat) : List Write :=
+  [⟨0, ro + 8, 8, .var 44⟩, ⟨0, ro + 16, 8, .var 45⟩, ⟨0, ro + 24, 8, .var 46⟩]
+
+/-- **`Stream::pop`'s call in a witness hint**, its directives and offsets: the cuts before the
+loop dirty in `D`; the stream's bounds check at `i` (`chk`), its panic at `pan`; the call's return
+`pr` (`popRet`), the result at `ro(%rsp)`; `ExecError::new` of its fault back at `er`
+(`errP`); the values' loop's head at `hd`; the hint's `len` at `lo`. RBX the run's base (ghost
+47), R14 the stream (ghost 43). -/
+structure PopAt where
+  D : List (Nat × Nat × Nat)
+  i : Nat
+  pr : Nat
+  er : Nat
+  pan : Nat
+  hd : Nat
+  lo : Nat
+  ro : Nat
+
+namespace PopAt
+
+variable (P : PopAt)
+
+/-- The stream's bounds check, then the call of `Stream::pop`, which returns at `pr`. -/
+def chk : Cut2 :=
+  mkCutD P.D [] P.i [(.rsp, .ptr 0 8), (.rbx, .var 47), (.r14, .var 43)] (frameWordsH ++ [lenWord P.lo])
+    (ret := P.pr)
+
+/-- `Stream::pop`'s return: its result. `ExecError::new` of an `Err` returns at `er`. -/
+def popRet : Cut2 :=
+  mkCutD P.D [(24, 40)] P.pr [(.rsp, .ptr 0 8), (.rbx, .var 47), (.r14, .var 43)]
+    (frameWordsH ++ [lenWord P.lo] ++ popWordsAt P.ro) (ret := P.er)
+
+/-- After `ExecError::new` for the pop's fault: the error at `192(%rsp)`. -/
+def errP : Cut2 := mkCutD P.D [(24, 40)] P.er [(.rsp, .ptr 0 8)] (frameWordsH ++ errWords)
+
+end PopAt
+
+/-- Where `WitnessStack` writes before the loop: a callee's return slot, the error at
+`192(%rsp)`, the fault's tag at `528(%rsp)`, the pop's result at `2312(%rsp)`, the stream's
+cursor. -/
+def dirtyH : List (Nat × Nat × Nat) :=
+  [(0, 0, 8), (0, 200, 304), (0, 536, 540), (0, 2320, 2392), (3, 0, 40)]
+
+/-- A cut of `WitnessStack` before the loop at `i`. -/
+def mkCutH (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 :=
+  mkCutD dirtyH [] i regs ws ret
+
+/-- `WitnessStack`'s pop: the bounds check at 904 (`.LBB520_149`), its panic `.LBB520_1701`
+(10663), the return at 915, `ExecError::new` back at 9734, the loop's head at 950. -/
+def popAt : PopAt := ⟨dirtyH, 904, 915, 9734, 10663, 950, 8, 2312⟩
+
+/-- **A witness hint's entry** at `i`, its dirty ranges `D`: RDI the hint, R10 the segment, R14
+the stream (ghost 43); the hint's words `hw`; `ExecError::new` returns at `ret`. -/
+def entryAt (D : List (Nat × Nat × Nat)) (i ret : Nat) (hw : List Write) : Cut2 :=
+  mkCutD D [] i [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0), (.r14, .var 43)]
+    (frameWordsH ++ hw) (ret := ret)
+
+/-- `.LBB520_146`, `WitnessStack`'s entry; `ExecError::new` returns at `900`. -/
+abbrev entry : Cut2 := entryAt dirtyH 886 900 hintWords
+
+/-- `.LBB520_149`, the run within `MAX_CELLS`: RBX `b` (ghost 47), R14 the stream. -/
+abbrev chk : Cut2 := popAt.chk
+
+/-- The stream's bounds panic (`.LBB520_1701`). -/
+def panicI : Nat := 10663
 
 /-- After `ExecError::new` for the run. -/
 def afterErr : Cut2 := mkCutH 900 [(.rsp, .ptr 0 8)] (wordsH ++ errWords)
@@ -99,20 +156,14 @@ def exitErr : Cut2 :=
   mkCutH 9593 [(.rsp, .ptr 0 8), (.rax, .var 40), (.rbx, .un (.bytes 0 4) .W64 (.var 42))]
     (frameWordsH ++ errWords)
 
-/-- The pop's result's words at `2312(%rsp)`: its tag (ghost 44), the values' pointer (45) and
-count (46). -/
-def popWords : List Write := [⟨0, 2320, 8, .var 44⟩, ⟨0, 2328, 8, .var 45⟩, ⟨0, 2336, 8, .var 46⟩]
-
-/-- `Stream::pop`'s return: RBX `b`, R14 the stream; its result. `ExecError::new` of an `Err`
-returns at `9734`. -/
-def popRet : Cut2 :=
-  mkCutH 915 [(.rsp, .ptr 0 8), (.rbx, bSym), (.r14, .var 43)] (wordsH ++ popWords) (ret := 9734)
+/-- `Stream::pop`'s return. -/
+abbrev popRet : Cut2 := popAt.popRet
 
 /-- After `ExecError::new` for the pop's fault. -/
-def afterErrP : Cut2 := mkCutH 9734 [(.rsp, .ptr 0 8)] (frameWordsH ++ errWords)
+abbrev afterErrP : Cut2 := popAt.errP
 
 /-- The error exit `9849` (`.LBB520_1580`): the error at `192(%rsp)`. -/
-def exitPop : Cut2 := mkCutH 9849 [(.rsp, .ptr 0 8)] (frameWordsH ++ errWords)
+def exitPop : Cut2 := mkCutD dirtyH [(24, 40)] 9849 [(.rsp, .ptr 0 8)] (frameWordsH ++ errWords)
 
 /-- The hint loop's next hint. -/
 def exitNext : Cut2 := mkCutH 250 [(.rsp, .ptr 0 8)] [⟨0, 8, 8, .ptr 1 0⟩]

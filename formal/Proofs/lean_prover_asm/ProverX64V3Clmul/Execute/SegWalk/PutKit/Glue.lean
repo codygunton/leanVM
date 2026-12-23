@@ -540,36 +540,41 @@ theorem scratch_win (H : HFrame X.d) {d1 : MachineData} (hr1 : rspOf d1 = X.d.R 
 
 /-- **A call on the segment from a cut**: the machine at the cut `d` stepped to `s'` (RSP `R`),
 the walk to the call leaf `d1` writing only frame bytes the piece writes: the callee's
-`SegCallPre`, and its `SegCallPost` to `s''` is a step from the piece's entry. -/
-theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
+`SegCallPre`, and its `SegCallPost` to `s''` writing also `W'` (frame bytes the piece writes) is a
+step from the piece's entry. -/
+theorem stepped_callW (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
     {s' : SegMem GPow} {Q : SegHdrs → Prop} {d d1 : MachineData} (hst : Stepped X fr s' Q d)
     (hr : rspOf d = X.d.R) (hdf : d.df = false) (ho : s'.seg.own = X.d.s.seg.own)
     (hr1 : rspOf d1 = X.d.R - 8#64) (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem)
     {Y : BitVec 64 → Prop} (hw1 : SameOutside d.dmem d1.dmem Y)
-    (hY : ∀ p, Y p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p) :
+    (hY : ∀ p, Y p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p)
+    {W' : BitVec 64 → Prop}
+    (hW' : ∀ p, W' p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p) :
     ∃ σ2 h2 tb2, Q h2 ∧
+      SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh
+        X.d.tb (WP X fr) σ2 h2 s' tb2 X.d.m0 d1 ∧
       SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 d1 ∧
       ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
         SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 s''
-          (fun _ ↦ False) ret d1 d2 →
+          W' ret d1 d2 →
         Saved d1 d2 ∧ d2.df = false ∧ (∃ σ3 h3 tb3, SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h
           X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh X.d.tb (WP X fr) σ3 h3 s'' tb3 X.d.m0 d2 ∧
           ret h3 d2) ∧
         ∀ p, d2.dmem.get? p ≠ d1.dmem.get? p →
-          InRange X.d.sa segBytes p ∨ Out X.d p ∨ Unm X.d.m0 p := by
+          InRange X.d.sa segBytes p ∨ Out X.d p ∨ Unm X.d.m0 p ∨ W' p := by
   obtain ⟨σ2, h2, tb2, hs, hq⟩ := hst
   have O := Stepped.on H hfr hs hr hdf
   have F := (FrameOk.of_step H.on H.frame H.lookupsOff hs).1
   have hwF : SameOutside d.dmem d1.dmem (InRange (frameReg X.d.R).1 (frameReg X.d.R).2) :=
     fun p hp ↦ hw1 p fun h ↦ hp (hY p h).1
-  refine ⟨σ2, h2, tb2, hq, SegOn.call O F hr H.align hr1 hdf1 hk1 hwF, ?_⟩
-  intro s'' ret d2 hp
   have hs1 : SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h X.d.s X.d.pg X.d.pgt X.d.ga X.d.n
       X.d.gh X.d.tb (WP X fr) σ2 h2 s' tb2 X.d.m0 d1 :=
     hs.then_writes H.on.rt.2.2.1 H.on.held.live (by rw [hr, H.rsp]) hk1 hw1
       (fun p hp ↦ .inr (hY p hp).2) (fun p hp ↦ frame_not_own H hs (hY p hp).1)
       (fun l hl i hi hp ↦ H.frame.got l hl i hi (hY _ hp).1)
       (hs.held.agree hk1 fun p hf ↦ hw1 p fun h ↦ frame_not_foot H hs (hY p h).1 hf) rfl ho
+  refine ⟨σ2, h2, tb2, hq, hs1, SegOn.call O F hr H.align hr1 hdf1 hk1 hwF, ?_⟩
+  intro s'' ret d2 hp
   obtain ⟨σ3, h3, tb3, hsv, hdf2, hs2, hret⟩ := SegStep.of_post hp
   refine ⟨hsv, hdf2, ⟨σ3, h3, tb3, ?_, hret⟩, fun p hne ↦ ?_⟩
   rotate_left
@@ -590,10 +595,14 @@ theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
         · exact .inl (.inr (.inr (.inl h)))
     obtain ⟨-, σ', h', tb', hrt, -, -, -, hts, -, -, hth, -, -⟩ := hp
     have hc : σ2.own p ∨ scratch d1 X.d.S p ∨
-        (SegW X.d.sa h2 s'.seg X.d.pg X.d.n p ∨ False ∨ TableMem tb' p) ∨
+        (SegW X.d.sa h2 s'.seg X.d.pg X.d.n p ∨ W' p ∨ TableMem tb' p) ∨
         (d1.dmem.get? p).isNone := by
       by_contra hn
       exact hne (hrt.2.2.2.1 p hn)
+    by_cases hw : W' p
+    · exact .inr (.inr (.inr hw))
+    refine (show InRange X.d.sa segBytes p ∨ Out X.d p ∨ Unm X.d.m0 p from ?_).elim
+      (fun h ↦ .inl h) fun h ↦ .inr (h.elim (fun h ↦ .inl h) fun h ↦ .inr (.inl h))
     rcases hc with h | h | ((h | ⟨b, hb, hpb⟩ | ⟨kc, hkc, hko, hin⟩) | h | h | ⟨x, hx, hin⟩) | h
     · exact (ownO h).elim (.inr ∘ .inl) (.inr ∘ .inr)
     · unfold scratch at h
@@ -603,7 +612,7 @@ theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
     · exact (blkO ⟨b, hb, hpb⟩).elim (.inr ∘ .inl) (.inr ∘ .inr)
     · have hown : segOwn s'.seg kc = segOwn X.d.s.seg kc := by unfold segOwn; rw [ho]
       exact .inr (.inl (.inr (.inr (.inr (.inl ⟨kc, hkc, hown ▸ hko, hin⟩)))))
-    · exact h.elim
+    · exact absurd h hw
     · exact .inr (.inl (.inr (.inr (.inr (.inr (.inl h))))))
     · cases htb1 : X.d.tb with
       | some y =>
@@ -634,7 +643,31 @@ theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
   rcases hp with hp | hp | hp
   · exact hp
   · exact .inl (scratch_win H hr1 hp)
-  · exact hp.elim
+  · exact (hW' p hp).2
+
+/-- **A call on the segment from a cut** writing only on the segment (`stepped_callW`, no `W'`). -/
+theorem stepped_call (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
+    {s' : SegMem GPow} {Q : SegHdrs → Prop} {d d1 : MachineData} (hst : Stepped X fr s' Q d)
+    (hr : rspOf d = X.d.R) (hdf : d.df = false) (ho : s'.seg.own = X.d.s.seg.own)
+    (hr1 : rspOf d1 = X.d.R - 8#64) (hdf1 : d1.df = false) (hk1 : Kept d.dmem d1.dmem)
+    {Y : BitVec 64 → Prop} (hw1 : SameOutside d.dmem d1.dmem Y)
+    (hY : ∀ p, Y p → InRange (frameReg X.d.R).1 (frameReg X.d.R).2 p ∧ WP X fr p) :
+    ∃ σ2 h2 tb2, Q h2 ∧
+      SegCallPre X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 d1 ∧
+      ∀ {s'' : SegMem GPow} {ret : SegHdrs → MachineData → Prop} {d2 : MachineData},
+        SegCallPost X.d.rt X.d.S σ2 X.d.sa h2 s' X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb2 s''
+          (fun _ ↦ False) ret d1 d2 →
+        Saved d1 d2 ∧ d2.df = false ∧ (∃ σ3 h3 tb3, SegStep X.d.rt (X.d.S + 8) X.d.σ X.d.sa X.d.h
+          X.d.s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh X.d.tb (WP X fr) σ3 h3 s'' tb3 X.d.m0 d2 ∧
+          ret h3 d2) ∧
+        ∀ p, d2.dmem.get? p ≠ d1.dmem.get? p →
+          InRange X.d.sa segBytes p ∨ Out X.d p ∨ Unm X.d.m0 p := by
+  obtain ⟨σ2, h2, tb2, hq, -, hP, hpost⟩ := stepped_callW H hfr hst hr hdf ho hr1 hdf1 hk1 hw1 hY
+    (W' := fun _ ↦ False) fun _ h ↦ h.elim
+  exact ⟨σ2, h2, tb2, hq, hP, fun hp ↦ by
+    obtain ⟨a, b, c', d'⟩ := hpost hp
+    exact ⟨a, b, c', fun p hne ↦
+      (d' p hne).imp_right (Or.imp_right fun h ↦ h.elim id False.elim)⟩⟩
 
 /-- **A call on the segment from a cut over the frame and the segment**: the callee's contract,
 its precondition from `stepped_call`, and the cut after it from the callee's `SegCallPost`, or a
