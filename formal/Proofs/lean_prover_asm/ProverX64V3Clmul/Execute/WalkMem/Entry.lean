@@ -463,7 +463,7 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
   have hret : WordAt m'.dmem ((cE).slot 2680) 8 (retOf m).toBitVec.toNat := by
     have e : (cE).slot 2680 = rspOf m := BitVec.sub_add_cancel _ _
     rw [e]
-    refine (wordAt_retOf hmapRet).of_agree fun i hi ↦ (P.leaf_agree hsh hm).2 _ ?_ ?_
+    refine (Ends.wordAt_retOf hmapRet).of_agree fun i hi ↦ (P.leaf_agree hsh hm).2 _ ?_ ?_
     · have hN := P.stackN
       rw [inRange_iff (by rw [P.frame_toNat]; omega), P.frame_toNat,
         toNat_add_of_lt (by omega)]
