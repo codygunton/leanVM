@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Deref.Pieces
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.A2.Seg
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCall
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.DerefA.Spec
+public import ProverX64V3Clmul.Execute.SegWalk.GLog.DerefB.Spec
 import ProverAsm.Heavy
 import Mathlib.Tactic.IntervalCases
 
@@ -11,10 +12,10 @@ import Mathlib.Tactic.IntervalCases
 # `walk::<Segment>`'s `Deref` handler (x86-64), `a2`: `A2Spec`
 
 From `a2`'s entry (5456) under `A2Pre`, on the copies' contracts (`CopySpec`, `GLog.Spec` at every
-cut of the handler; `GLog.DerefA.spec` gives `derefA`'s from the callees'):
+cut of the handler; `GLog.DerefA.spec` and `GLog.DerefB.spec` give them from the callees'):
 
-`a2_spec_of` takes `derefA`'s from `GLog.DerefA.spec` (`derefA_copy`); `derefB`'s stays a
-hypothesis until `GLog` proves it.
+`a2_spec_of` takes `derefA`'s from `GLog.DerefA.spec` (`derefA_copy`) and `derefB`'s from
+`GLog.DerefB.spec` (`derefB_copy`).
 
 1. `derefA`, `g_log_below(p, MAX_CELLS)`: at its join (6305) the logarithm `e` in R12, then
    `join_run`: `e + o2` below `MAX_CELLS` to `a3`'s entry (6485) with `A3Pre`
@@ -301,12 +302,17 @@ theorem derefA_copy (hpl : Placed code k) {T : Nat} (hF : FindSpec c.rt T)
     (hT : T + findFrame = c.S) (hI : CacheInsertSpec c.rt c.S) : CopySpec k GLog.derefA c true :=
   fun _ _ _ _ _ _ hz hgw hrdi hx ↦ GLog.DerefA.spec hpl hz hgw hF hT hI (hrdi rfl) hx
 
-/-- **`a2`'s contract** on `derefA`'s proved contract: the callees' contracts and `derefB`'s
-given. -/
+/-- **`derefB`'s contract at every cut**: `GLog.DerefB.spec`, `GPow::find`'s and the cache's insert's
+contracts given. -/
+theorem derefB_copy (hpl : Placed code k) {T : Nat} (hF : FindSpec c.rt T)
+    (hT : T + findFrame = c.S) (hI : CacheInsertSpec c.rt c.S) : CopySpec k GLog.derefB c false :=
+  fun _ _ _ _ _ _ hz hgw _ hx ↦ GLog.DerefB.spec hpl hz hgw hF hT hI hx
+
+/-- **`a2`'s contract** on the copies' proved contracts: the callees' contracts given. -/
 theorem a2_spec_of (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
-    {T : Nat} (hF : FindSpec c.rt T) (hT : T + findFrame = c.S) (hI : CacheInsertSpec c.rt c.S)
-    (hB : CopySpec k GLog.derefB c false) : A2Spec k c :=
-  a2_spec hpl hE H (derefA_copy hpl hF hT hI) hB
+    {T : Nat} (hF : FindSpec c.rt T) (hT : T + findFrame = c.S) (hI : CacheInsertSpec c.rt c.S) :
+    A2Spec k c :=
+  a2_spec hpl hE H (derefA_copy hpl hF hT hI) (derefB_copy hpl hF hT hI)
 
 end
 

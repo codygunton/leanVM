@@ -208,6 +208,20 @@ theorem gLogBelow_snd :
     · exact .inl rfl
     · exact .inr ⟨_, rfl⟩
 
+/-- **`g_log_below`'s logarithm is below the bound.** -/
+theorem gLogBelow_some_lt {e : Nat} {s' : SegMem T} (h : s.gLogBelow x b = (some e, s')) :
+    e < b := by
+  unfold SegMem.gLogBelow at h
+  split at h
+  · split at h
+    · exact (Option.some.inj (Prod.mk.inj h).1) ▸ ‹_›
+    · cases (Prod.mk.inj h).1
+  · split at h
+    · cases (Prod.mk.inj h).1
+    · split at h
+      · exact (Option.some.inj (Prod.mk.inj h).1) ▸ ‹_›
+      · cases (Prod.mk.inj h).1
+
 theorem gLogBelow_mem : (s.gLogBelow x b).2.mem = s.mem := by
   rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]
 
