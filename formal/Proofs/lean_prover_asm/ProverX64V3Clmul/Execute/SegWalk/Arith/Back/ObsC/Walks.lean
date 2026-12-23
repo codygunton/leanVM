@@ -14,7 +14,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Cuts
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `back` for `MUL`: `written(c)`'s walks
 
-One `sym_walk` per cut (`ObsC.Cuts`), and each edge's check (`heavy_decide`). The leaves:
+One `sym_walk` per cut (`ObsC.Cuts`), and each edge's check (`decide +kernel`). The leaves:
 
 - `wC0`: the second own range's panic (`S0`), its slot (`S1`), `over` (`S2`), the first own
   range's panic (`S3`), its slot (`S4`);
@@ -89,47 +89,47 @@ public section
 /-! ## From `C0` -/
 
 theorem ok_C0_P1 : edgeOk2 σP1 C0 P1 2 wC0.S4 C0.dirty = true ∧
-    dirtyFS.all (covered σP1 [] C0 P1) = true := by heavy_decide
+    dirtyFS.all (covered σP1 [] C0 P1) = true := by decide +kernel
 theorem ok_C0_P2 : edgeOk2 σP2 C0 P2 2 wC0.S1 C0.dirty = true ∧
-    dirtyFS.all (covered σP2 [] C0 P2) = true := by heavy_decide
+    dirtyFS.all (covered σP2 [] C0 P2) = true := by decide +kernel
 theorem ok_C0_KO : callOk2 σbl [(.rax, 63)] [] C0 KO 2 wC0.S2 limR climS [] = true ∧
     writesWithin wC0.S2 limR = true ∧
     (dirtyFS ++ limR ++ climS).all (covered σbl (exOf [(.rax, 63)] []) C0 KO) = true ∧
     wC0.S2.reg .rsp = some (.ptr 0 0) ∧ wC0.S2.reg .rdi = some (.ptr 1 0) ∧
-    wC0.S2.reg .rsi = some (.var 58) := by heavy_decide
+    wC0.S2.reg .rsi = some (.var 58) := by decide +kernel
 
 /-- The panics' leaves: RSP `R`. -/
 theorem ok_C0_panic : wC0.S0.reg .rsp = some (.ptr 0 8) ∧ wC0.S3.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The first own range -/
 
 theorem ok_P1_K1 : edgeOk2 σK1 P1 K1 2 wP1.S0 P1.dirty = true ∧
-    dirtyFS.all (covered σK1 [] P1 K1) = true := by heavy_decide
+    dirtyFS.all (covered σK1 [] P1 K1) = true := by decide +kernel
 theorem ok_K1 : exitOk [] K1 XR wK1.S0 = true ∧ exitOk [] K1 XR wK1.S1 = true ∧
     exitOk [] K1 X2 wK1.S2 = true ∧ exitOk [] K1 X1 wK1.S2 = true ∧
-    exitOk [] K1 X2 wK1.S3 = true := by heavy_decide
+    exitOk [] K1 X2 wK1.S3 = true := by decide +kernel
 
 /-! ## The second own range, `over` -/
 
 theorem ok_P2_K2 : edgeOk2 [(63, cellA 58)] P2 K2 2 wP2.S0 P2.dirty = true ∧
-    dirtyFS.all (covered [(63, cellA 58)] [] P2 K2) = true := by heavy_decide
+    dirtyFS.all (covered [(63, cellA 58)] [] P2 K2) = true := by decide +kernel
 theorem ok_K2 : exitOk [] K2 X2 wK2.S0 = true ∧ exitOk [] K2 X2 wK2.S1 = true ∧
     exitOk [] K2 X1 wK2.S1 = true ∧ exitOk [] K2 XR wK2.S2 = true ∧
     exitOk σlen K2 G0 wK2.S3 = true ∧ growOk K2 wK2.S4 = true ∧
     exitOk [] K2 XR wK2.S5 = true ∧ exitOk [] K2 XR wK2.S6 = true ∧
-    exitOk σlen K2 G0 wK2.S7 = true ∧ growOk K2 wK2.S8 = true := by heavy_decide
+    exitOk σlen K2 G0 wK2.S7 = true ∧ growOk K2 wK2.S8 = true := by decide +kernel
 theorem ok_KO : exitOk [] KO XR wKO.S0 = true ∧ exitOk σlen KO G0 wKO.S1 = true ∧
     growOk KO wKO.S2 = true ∧ exitOk [] KO X2 wKO.S3 = true ∧
     exitOk [] KO X2 wKO.S4 = true ∧ exitOk [] KO X1 wKO.S4 = true ∧
     exitOk [] KO XR wKO.S5 = true ∧ exitOk σlen KO G0 wKO.S6 = true ∧
-    growOk KO wKO.S7 = true ∧ exitOk [] KO XR wKO.S8 = true := by heavy_decide
+    growOk KO wKO.S7 = true ∧ exitOk [] KO XR wKO.S8 = true := by decide +kernel
 
 /-! ## The event's push -/
 
 theorem ok_G0_G : edgeOk2 σev G0 G 2 wG0.S0 G0.dirty = true ∧
-    dirtyFS.all (covered σev [] G0 G) = true := by heavy_decide
-theorem ok_G_XR : exitOk [] G XR wG.S0 = true := by heavy_decide
+    dirtyFS.all (covered σev [] G0 G) = true := by decide +kernel
+theorem ok_G_XR : exitOk [] G XR wG.S0 = true := by decide +kernel
 
 /-! ## The cuts' common facts and the leaves' writes -/
 
@@ -166,17 +166,17 @@ theorem ok_C0_KO_regs : wC0.S2.reg .r12 = some (.var 12) ∧ wC0.S2.reg .rbp = s
 
 /-- The leaves to `P2`, `P1` and `K1` write nothing. -/
 theorem wr_C0 : writesWithin wC0.S1 [] = true ∧ writesWithin wC0.S4 [] = true ∧
-    writesWithin wP1.S0 [] = true := by heavy_decide
+    writesWithin wP1.S0 [] = true := by decide +kernel
 
 /-- The exits' R10: the segment. -/
 theorem exits_r10 : XR.S.reg .r10 = some (.ptr 1 0) ∧ X1.S.reg .r10 = some (.ptr 1 0) ∧
-    X2.S.reg .r10 = some (.ptr 1 0) := by heavy_decide
+    X2.S.reg .r10 = some (.ptr 1 0) := by decide +kernel
 
 /-- `K1`'s leaves' writes: the abandoned flag (`S0`), nothing (the others). -/
 theorem wr_K1 : (writesWithin wK1.S0 [(1, 264, 265)] = true ∧
       findWrite 1 264 wK1.S0.mem = some (.lit 1, 0)) ∧
     writesWithin wK1.S1 [] = true ∧ writesWithin wK1.S2 [] = true ∧
-    writesWithin wK1.S3 [] = true := by heavy_decide
+    writesWithin wK1.S3 [] = true := by decide +kernel
 
 /-! ## The second own range, `over`, the event: facts for `ObsC.Second` -/
 
@@ -195,13 +195,13 @@ theorem wr_none2 : writesWithin wK2.S0 [] = true ∧ writesWithin wK2.S1 [] = tr
     writesWithin wK2.S6 [] = true ∧ writesWithin wKO.S1 [] = true ∧
     writesWithin wKO.S3 [] = true ∧ writesWithin wKO.S4 [] = true ∧
     writesWithin wKO.S6 [] = true ∧ writesWithin wG0.S0 [] = true ∧
-    writesWithin wP2.S0 [] = true := by heavy_decide
+    writesWithin wP2.S0 [] = true := by decide +kernel
 
 /-- The leaves that give up: the abandoned flag. -/
 theorem wr_flag2 : (writesWithin wK2.S2 [(1, 264, 265)] = true ∧
       findWrite 1 264 wK2.S2.mem = some (.lit 1, 0)) ∧
     (writesWithin wKO.S8 [(1, 264, 265)] = true ∧
-      findWrite 1 264 wKO.S8.mem = some (.lit 1, 0)) := by heavy_decide
+      findWrite 1 264 wKO.S8.mem = some (.lit 1, 0)) := by decide +kernel
 
 /-- `grow_one<Event>`'s calls from `KO`, over the cell's region too (`climC`), and the
 call leaves' registers. -/
@@ -210,7 +210,7 @@ theorem ok_KO_grow : callOk2 σlen [] [] KO G0 2 wKO.S2 limR climC [] = true ∧
     wKO.S2.reg .rsp = some (.ptr 0 0) ∧ wKO.S2.reg .r12 = some (.var 12) ∧
     wKO.S2.reg .rbp = some (.var 7) ∧ wKO.S2.reg .rdi = some (.ptr 1 0) ∧
     wKO.S7.reg .rsp = some (.ptr 0 0) ∧ wKO.S7.reg .r12 = some (.var 12) ∧
-    wKO.S7.reg .rbp = some (.var 7) ∧ wKO.S7.reg .rdi = some (.ptr 1 0) := by heavy_decide
+    wKO.S7.reg .rbp = some (.var 7) ∧ wKO.S7.reg .rdi = some (.ptr 1 0) := by decide +kernel
 
 /-- `grow_one<Event>`'s call leaves keep R15. -/
 theorem ok_KO_grow15 : wKO.S2.reg .r15 = some (.var 15) ∧ wKO.S7.reg .r15 = some (.var 15) := by
@@ -221,7 +221,7 @@ theorem wr_G : writesWithin wG.S0 limEv = true ∧
     (∀ i < 8, findWrite 1 (16 + i) wG.S0.mem = some (.bin .add .W64 (.var 66) (.lit 1), i)) ∧
     (∀ i < 4, findWrite 2 i wG.S0.mem = some (.lit 2, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) wG.S0.mem = some (.un .trunc .W32 (.var 58), i)) := by
-  heavy_decide
+  decide +kernel
 
 end
 

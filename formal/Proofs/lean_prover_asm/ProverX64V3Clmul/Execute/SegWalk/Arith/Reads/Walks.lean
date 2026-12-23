@@ -13,7 +13,7 @@ public meta import ProverAsm.Heavy
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `reads`: the walks from the cuts
 
-One `sym_walk` per cut (`Reads.Cuts`), and each edge's check (`heavy_decide`).
+One `sym_walk` per cut (`Reads.Cuts`), and each edge's check (`decide +kernel`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Reads
@@ -87,92 +87,96 @@ public section
 /-! ## `read a` -/
 
 theorem ok_E_P1 : edgeOk2 (σown ++ [(60, slotA 56), (44, usedS 56)]) E P1 3 wE.S0 E.dirty = true ∧
-    dirtyRs.all (covered (σown ++ [(60, slotA 56), (44, usedS 56)]) [] E P1) = true := by heavy_decide
+    dirtyRs.all (covered (σown ++ [(60, slotA 56), (44, usedS 56)]) [] E P1) = true := by
+  decide +kernel
 theorem ok_E_V1a : edgeOk2 [] E V1 3 wE.S1 E.dirty = true ∧ dirtyRs.all (covered [] [] E V1) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_E_V1b : edgeOk2 [] E V1 3 wE.S2 E.dirty = true ∧ dirtyRs.all (covered [] [] E V1) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_V1_O1 : callOk2 [] [(.rax, 46)] [] V1 O1 3 wV1.S0 limR climS [] = true ∧
     (V1.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, 46)] []) V1 O1) = true ∧
     wV1.S0.reg .rsp = some (.ptr 0 0) ∧ wV1.S0.reg .rdi = some (.ptr 1 0) ∧
-    wV1.S0.reg .rsi = some (.un .trunc .W32 (.var 12)) := by heavy_decide
+    wV1.S0.reg .rsi = some (.un .trunc .W32 (.var 12)) := by decide +kernel
 theorem ok_P1_C1o : edgeOk2 [(63, cellS 56)] P1 C1o 4 wP1.S0 P1.dirty = true ∧
-    dirtyRs.all (covered [(63, cellS 56)] [] P1 C1o) = true := by heavy_decide
+    dirtyRs.all (covered [(63, cellS 56)] [] P1 C1o) = true := by decide +kernel
 theorem ok_C1o_J : edgeOk2 (σva 4) C1o J 3 wC1o.S3 C1o.dirty = true ∧
-    dirtyRs.all (covered (σva 4) [] C1o J) = true := by heavy_decide
+    dirtyRs.all (covered (σva 4) [] C1o J) = true := by decide +kernel
 theorem ok_O1_C1v : edgeOk2 (σown ++ [(63, .var 46), (44, usedS 56)]) O1 C1v 3 wO1.S0 O1.dirty = true ∧
-    dirtyRs.all (covered (σown ++ [(63, .var 46), (44, usedS 56)]) [] O1 C1v) = true := by heavy_decide
+    dirtyRs.all (covered (σown ++ [(63, .var 46), (44, usedS 56)]) [] O1 C1v) = true := by
+  decide +kernel
 theorem ok_C1v_Q1a : edgeOk2 (σva 3) C1v Q1 3 wC1v.S0 C1v.dirty = true ∧
-    dirtyRs.all (covered (σva 3) [] C1v Q1) = true := by heavy_decide
+    dirtyRs.all (covered (σva 3) [] C1v Q1) = true := by decide +kernel
 theorem ok_C1v_Q1b : edgeOk2 (σva 3) C1v Q1 3 wC1v.S1 C1v.dirty = true ∧
-    dirtyRs.all (covered (σva 3) [] C1v Q1) = true := by heavy_decide
+    dirtyRs.all (covered (σva 3) [] C1v Q1) = true := by decide +kernel
 theorem ok_Q1_O2 : callOk2 [] [(.rax, 63)] [] Q1 O2 3 wQ1.S0 limR climS [] = true ∧
     (Q1.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, 63)] []) Q1 O2) = true ∧
     wQ1.S0.reg .rsp = some (.ptr 0 0) ∧ wQ1.S0.reg .rdi = some (.ptr 1 0) ∧
-    wQ1.S0.reg .rsi = some (.un .trunc .W32 (.var 12)) := by heavy_decide
+    wQ1.S0.reg .rsi = some (.un .trunc .W32 (.var 12)) := by decide +kernel
 theorem ok_O2_G1 : edgeOk2 σpush O2 G1 3 wO2.S0 O2.dirty = true ∧
-    dirtyRs.all (covered σpush [] O2 G1) = true := by heavy_decide
+    dirtyRs.all (covered σpush [] O2 G1) = true := by decide +kernel
 theorem ok_O2_F1 : edgeOk2 σpush O2 F1 3 wO2.S0 O2.dirty = true ∧
-    dirtyRs.all (covered σpush [] O2 F1) = true := by heavy_decide
+    dirtyRs.all (covered σpush [] O2 F1) = true := by decide +kernel
 theorem ok_F1_G1 : callOk2 [] [] [] F1 G1 3 wF1.S0 limR climS [] = true ∧
     (F1.dirty ++ limR ++ climS).all (covered [] [] F1 G1) = true ∧
-    wF1.S0.reg .rsp = some (.ptr 0 0) ∧ wF1.S0.reg .rdi = some (.ptr 1 48) := by heavy_decide
+    wF1.S0.reg .rsp = some (.ptr 0 0) ∧ wF1.S0.reg .rdi = some (.ptr 1 48) := by decide +kernel
 theorem ok_G1_H1 : edgeOk2 [(49, .load 1 56 8), (61, pendS)] G1 H1 3 wG1.S0 G1.dirty = true ∧
-    dirtyRs.all (covered [(49, .load 1 56 8), (61, pendS)] [] G1 H1) = true := by heavy_decide
+    dirtyRs.all (covered [(49, .load 1 56 8), (61, pendS)] [] G1 H1) = true := by decide +kernel
 theorem ok_H1_J : edgeOk2 [] H1 J 3 wH1.S0 H1.dirty = true ∧ dirtyRs.all (covered [] [] H1 J) = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## `read b` -/
 
 theorem ok_J_P2 : edgeOk2 (σown ++ [(60, slotA 57), (45, usedS 57)]) J P2 3 wJ.S0 J.dirty = true ∧
-    dirtyRs.all (covered (σown ++ [(60, slotA 57), (45, usedS 57)]) [] J P2) = true := by heavy_decide
+    dirtyRs.all (covered (σown ++ [(60, slotA 57), (45, usedS 57)]) [] J P2) = true := by
+  decide +kernel
 theorem ok_J_V2a : edgeOk2 [] J V2 3 wJ.S1 J.dirty = true ∧ dirtyRs.all (covered [] [] J V2) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_J_V2b : edgeOk2 [] J V2 3 wJ.S2 J.dirty = true ∧ dirtyRs.all (covered [] [] J V2) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_V2_O3 : callOk2 [] [(.rax, 46)] [] V2 O3 3 wV2.S0 limR climS [] = true ∧
     (V2.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, 46)] []) V2 O3) = true ∧
     wV2.S0.reg .rsp = some (.ptr 0 0) ∧ wV2.S0.reg .rdi = some (.ptr 1 0) ∧
-    wV2.S0.reg .rsi = some (.un .trunc .W32 (.var 7)) := by heavy_decide
+    wV2.S0.reg .rsi = some (.un .trunc .W32 (.var 7)) := by decide +kernel
 theorem ok_P2_C2o : edgeOk2 [(63, cellS 57)] P2 C2o 4 wP2.S0 P2.dirty = true ∧
-    dirtyRs.all (covered [(63, cellS 57)] [] P2 C2o) = true := by heavy_decide
+    dirtyRs.all (covered [(63, cellS 57)] [] P2 C2o) = true := by decide +kernel
 theorem ok_C2o_X : edgeOk2 (σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8)) C2o X 3 wC2o.S3 C2o.dirty = true ∧
     dirtyRs.all (covered (σx (.load 4 0 8) (.load 4 8 8) (.load 4 16 8)) [] C2o X) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_C2o_M : edgeOk2 (σvb 4) C2o M 3 wC2o.S4 C2o.dirty = true ∧
-    dirtyRs.all (covered (σvb 4) [] C2o M) = true := by heavy_decide
+    dirtyRs.all (covered (σvb 4) [] C2o M) = true := by decide +kernel
 theorem ok_O3_C2v : edgeOk2 (σown ++ [(63, .var 46), (45, usedS 57)]) O3 C2v 3 wO3.S0 O3.dirty = true ∧
-    dirtyRs.all (covered (σown ++ [(63, .var 46), (45, usedS 57)]) [] O3 C2v) = true := by heavy_decide
+    dirtyRs.all (covered (σown ++ [(63, .var 46), (45, usedS 57)]) [] O3 C2v) = true := by
+  decide +kernel
 theorem ok_C2v_Q2a : edgeOk2 (σvb 3) C2v Q2 3 wC2v.S0 C2v.dirty = true ∧
-    dirtyRs.all (covered (σvb 3) [] C2v Q2) = true := by heavy_decide
+    dirtyRs.all (covered (σvb 3) [] C2v Q2) = true := by decide +kernel
 theorem ok_C2v_Q2b : edgeOk2 (σvb 3) C2v Q2 3 wC2v.S1 C2v.dirty = true ∧
-    dirtyRs.all (covered (σvb 3) [] C2v Q2) = true := by heavy_decide
+    dirtyRs.all (covered (σvb 3) [] C2v Q2) = true := by decide +kernel
 theorem ok_Q2_O4 : callOk2 [] [(.rax, 63)] [] Q2 O4 3 wQ2.S0 limR climS [] = true ∧
     (Q2.dirty ++ limR ++ climS).all (covered [] (exOf [(.rax, 63)] []) Q2 O4) = true ∧
     wQ2.S0.reg .rsp = some (.ptr 0 0) ∧ wQ2.S0.reg .rdi = some (.ptr 1 0) ∧
-    wQ2.S0.reg .rsi = some (.un .trunc .W32 (.var 7)) := by heavy_decide
+    wQ2.S0.reg .rsi = some (.un .trunc .W32 (.var 7)) := by decide +kernel
 theorem ok_O4_G2 : edgeOk2 σpush O4 G2 3 wO4.S0 O4.dirty = true ∧
-    dirtyRs.all (covered σpush [] O4 G2) = true := by heavy_decide
+    dirtyRs.all (covered σpush [] O4 G2) = true := by decide +kernel
 theorem ok_O4_F2 : edgeOk2 σpush O4 F2 3 wO4.S0 O4.dirty = true ∧
-    dirtyRs.all (covered σpush [] O4 F2) = true := by heavy_decide
+    dirtyRs.all (covered σpush [] O4 F2) = true := by decide +kernel
 theorem ok_F2_G2 : callOk2 [] [] [] F2 G2 3 wF2.S0 limR climS [] = true ∧
     (F2.dirty ++ limR ++ climS).all (covered [] [] F2 G2) = true ∧
-    wF2.S0.reg .rsp = some (.ptr 0 0) ∧ wF2.S0.reg .rdi = some (.ptr 1 48) := by heavy_decide
+    wF2.S0.reg .rsp = some (.ptr 0 0) ∧ wF2.S0.reg .rdi = some (.ptr 1 48) := by decide +kernel
 theorem ok_G2_H2 : edgeOk2 [(49, .load 1 56 8), (61, pendS)] G2 H2 3 wG2.S0 G2.dirty = true ∧
-    dirtyRs.all (covered [(49, .load 1 56 8), (61, pendS)] [] G2 H2) = true := by heavy_decide
+    dirtyRs.all (covered [(49, .load 1 56 8), (61, pendS)] [] G2 H2) = true := by decide +kernel
 theorem ok_H2_M : edgeOk2 [] H2 M 3 wH2.S0 H2.dirty = true ∧ dirtyRs.all (covered [] [] H2 M) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_H2_X : edgeOk2 (σx (.var 22) (.var 23) (.var 24)) H2 X 3 wH2.S1 H2.dirty = true ∧
-    dirtyRs.all (covered (σx (.var 22) (.var 23) (.var 24)) [] H2 X) = true := by heavy_decide
+    dirtyRs.all (covered (σx (.var 22) (.var 23) (.var 24)) [] H2 X) = true := by decide +kernel
 
 /-! ## The product -/
 
 theorem ok_M_A : edgeOk2 σM M A 3 wM.S0 M.dirty = true ∧ dirtyRs.all (covered σM [] M A) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_A_B : edgeOk2 σA A B 3 wA.S0 A.dirty = true ∧ dirtyRs.all (covered σA [] A B) = true := by
-  heavy_decide
+  decide +kernel
 theorem ok_B_X : edgeOk2 σB B X 3 wB.S0 B.dirty = true ∧ dirtyRs.all (covered σB [] B X) = true := by
-  heavy_decide
+  decide +kernel
 
 
 end
@@ -230,34 +234,34 @@ end
 public section
 
 theorem wr_E : wrOk wE.S0 (wEns 56) = true ∧ wrOk wE.S1 (wEns 56) = true ∧
-    wrOk wE.S2 (wEns 56) = true := by heavy_decide
-theorem wr_C1o : wrOk wC1o.S3 (wOwnCnt 152 ++ wCopy 4 44 72) = true := by heavy_decide
+    wrOk wE.S2 (wEns 56) = true := by decide +kernel
+theorem wr_C1o : wrOk wC1o.S3 (wOwnCnt 152 ++ wCopy 4 44 72) = true := by decide +kernel
 theorem wr_C1v : wrOk wC1v.S0 (wCopy 3 44 72) = true ∧ wrOk wC1v.S1 (wCopy 3 44 72) = true := by
-  heavy_decide
-theorem wr_O2 : wrOk wO2.S0 (wOverCnt 152) = true := by heavy_decide
-theorem wr_H1 : wrOk wH1.S0 (wPush 12) = true := by heavy_decide
+  decide +kernel
+theorem wr_O2 : wrOk wO2.S0 (wOverCnt 152) = true := by decide +kernel
+theorem wr_H1 : wrOk wH1.S0 (wPush 12) = true := by decide +kernel
 theorem wr_J : wrOk wJ.S0 (wEns 57 ++ wNb) = true ∧ wrOk wJ.S1 (wEns 57 ++ wNb) = true ∧
-    wrOk wJ.S2 (wEns 57 ++ wNb) = true := by heavy_decide
+    wrOk wJ.S2 (wEns 57 ++ wNb) = true := by decide +kernel
 theorem wr_C2o : wrOk wC2o.S3 (wNb ++ wOwnCnt 32 ++ wCopy 4 45 40) = true ∧
-    wrOk wC2o.S4 (wNb ++ wOwnCnt 32 ++ wCopy 4 45 40) = true := by heavy_decide
+    wrOk wC2o.S4 (wNb ++ wOwnCnt 32 ++ wCopy 4 45 40) = true := by decide +kernel
 theorem wr_C2v : wrOk wC2v.S0 (wCopy 3 45 40) = true ∧ wrOk wC2v.S1 (wCopy 3 45 40) = true := by
-  heavy_decide
-theorem wr_O4 : wrOk wO4.S0 (wOverCnt 32) = true := by heavy_decide
+  decide +kernel
+theorem wr_O4 : wrOk wO4.S0 (wOverCnt 32) = true := by decide +kernel
 theorem wr_H2 : wrOk wH2.S0 (wNb ++ wPush 7) = true ∧ wrOk wH2.S1 (wNb ++ wPush 7) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The leaves of `P1`, `O1`, `G1` and `b`'s write no memory. -/
 theorem nw_reads : writesWithin wP1.S0 [] = true ∧ writesWithin wO1.S0 [] = true ∧
     writesWithin wG1.S0 [] = true ∧ writesWithin wP2.S0 [] = true ∧
-    writesWithin wO3.S0 [] = true ∧ writesWithin wG2.S0 [] = true := by heavy_decide
+    writesWithin wO3.S0 [] = true ∧ writesWithin wG2.S0 [] = true := by decide +kernel
 
 /-- RSP at the leaves of `P1` and `P2`: the frame's `8`. -/
 theorem rsp_P : wP1.S0.reg .rsp = some (.ptr 0 8) ∧ wP2.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- The product's leaves write no memory. -/
 theorem nw_MAB : writesWithin wM.S0 [] = true ∧ writesWithin wA.S0 [] = true ∧
-    writesWithin wB.S0 [] = true := by heavy_decide
+    writesWithin wB.S0 [] = true := by decide +kernel
 
 end
 
@@ -268,7 +272,7 @@ public section
 /-- RSP at the leaves of `O1`, `O3`, `G1`, `G2`, `O2`, `O4`: the frame's `8`. -/
 theorem rsp_O : wO1.S0.reg .rsp = some (.ptr 0 8) ∧ wO3.S0.reg .rsp = some (.ptr 0 8) ∧
     wG1.S0.reg .rsp = some (.ptr 0 8) ∧ wG2.S0.reg .rsp = some (.ptr 0 8) ∧
-    wO2.S0.reg .rsp = some (.ptr 0 8) ∧ wO4.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wO2.S0.reg .rsp = some (.ptr 0 8) ∧ wO4.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 end
 
@@ -279,7 +283,7 @@ public section
 /-- RSP at the leaves of the own tests and the bounds panic: the frame's `8`. -/
 theorem rsp_stop : wE.S0.reg .rsp = some (.ptr 0 8) ∧ wJ.S0.reg .rsp = some (.ptr 0 8) ∧
     wC1o.S2.reg .rsp = some (.ptr 0 8) ∧ wC1v.S2.reg .rsp = some (.ptr 0 8) ∧
-    wC2o.S2.reg .rsp = some (.ptr 0 8) ∧ wC2v.S2.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wC2o.S2.reg .rsp = some (.ptr 0 8) ∧ wC2v.S2.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 end
 

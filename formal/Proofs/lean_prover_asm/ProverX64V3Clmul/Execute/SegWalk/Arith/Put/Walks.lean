@@ -13,7 +13,7 @@ public meta import ProverAsm.Heavy
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `put`: the walks from the cuts
 
-One walk per cut (`Put.Cuts`); the edges' checks are here (`heavy_decide`), each leaf's new
+One walk per cut (`Put.Cuts`); the edges' checks are here (`decide +kernel`), each leaf's new
 ghosts under `σ`:
 
 - `wE` (entry): `ensure`'s store, to `ens` (`used` in ghost 47);
@@ -129,91 +129,91 @@ end
 public section
 
 theorem ok_EN : edgeOk2 (σE wE.S0) entry ens 2 wE.S0 limE = true ∧
-    (entry.dirty ++ limE).all (covered (σE wE.S0) [] entry ens) = true := by heavy_decide
+    (entry.dirty ++ limE).all (covered (σE wE.S0) [] entry ens) = true := by decide +kernel
 
 theorem ok_NP2 : edgeOk2 (σN wN.S2) ens pgSlot 2 wN.S2 [] = true ∧
-    ens.dirty.all (covered (σN wN.S2) [] ens pgSlot) = true := by heavy_decide
+    ens.dirty.all (covered (σN wN.S2) [] ens pgSlot) = true := by decide +kernel
 theorem ok_NP4 : edgeOk2 (σN wN.S4) ens pgSlot 2 wN.S4 [] = true ∧
-    ens.dirty.all (covered (σN wN.S4) [] ens pgSlot) = true := by heavy_decide
+    ens.dirty.all (covered (σN wN.S4) [] ens pgSlot) = true := by decide +kernel
 
 theorem ok_NO : callOk2 (σO wN.S0) resOver [] ens cell 2 wN.S0 limCall climSeg [] = true ∧
     writesWithin wN.S0 limCall = true ∧
     (ens.dirty ++ limCall ++ climSeg).all (covered (σO wN.S0) (exOf resOver []) ens cell) = true ∧
     wN.S0.reg .rsp = some (.ptr 0 0) ∧ wN.S0.reg .rdi = some (.ptr 1 0) ∧
-    wN.S0.reg .rsi = some (.var 33) := by heavy_decide
+    wN.S0.reg .rsi = some (.var 33) := by decide +kernel
 
 /-- The panic's leaves: RSP `R`. -/
 theorem ok_Npanic : wN.S1.reg .rsp = some (.ptr 0 8) ∧ wN.S3.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_PC : edgeOk2 (σP wP.S0) pgSlot cell 2 wP.S0 [] = true ∧
-    pgSlot.dirty.all (covered (σP wP.S0) [] pgSlot cell) = true := by heavy_decide
+    pgSlot.dirty.all (covered (σP wP.S0) [] pgSlot cell) = true := by decide +kernel
 
 theorem ok_CT : edgeOk2 (σT wC.S0) cell stored 2 wC.S0 cellDirty = true ∧
-    dirtyRs.all (covered (σT wC.S0) [] cell stored) = true := by heavy_decide
+    dirtyRs.all (covered (σT wC.S0) [] cell stored) = true := by decide +kernel
 theorem ok_CX1 : edgeOk2 [] cell exit 2 wC.S1 limAb = true ∧
-    (dirtyRs ++ limAb).all (covered [] [] cell exit) = true := by heavy_decide
-theorem ok_CX2 : edgeOk2 [] cell exit 2 wC.S2 limAb = true := by heavy_decide
-theorem ok_CX3 : edgeOk2 [] cell exit 2 wC.S3 [] = true := by heavy_decide
-theorem ok_CX4 : edgeOk2 [] cell exit 2 wC.S4 limAb = true := by heavy_decide
+    (dirtyRs ++ limAb).all (covered [] [] cell exit) = true := by decide +kernel
+theorem ok_CX2 : edgeOk2 [] cell exit 2 wC.S2 limAb = true := by decide +kernel
+theorem ok_CX3 : edgeOk2 [] cell exit 2 wC.S3 [] = true := by decide +kernel
+theorem ok_CX4 : edgeOk2 [] cell exit 2 wC.S4 limAb = true := by decide +kernel
 
 theorem ok_TL : edgeOk2 [] stored linked 2 wT.S0 [] = true ∧
-    stored.dirty.all (covered [] [] stored linked) = true := by heavy_decide
+    stored.dirty.all (covered [] [] stored linked) = true := by decide +kernel
 theorem ok_TG : edgeOk2 (σG wT.S1) stored grow 2 wT.S1 [] = true ∧
-    stored.dirty.all (covered (σG wT.S1) [] stored grow) = true := by heavy_decide
+    stored.dirty.all (covered (σG wT.S1) [] stored grow) = true := by decide +kernel
 theorem ok_TGc : callOk2 (σG wT.S2) [] [] stored grow 2 wT.S2 limCall climSeg [] = true ∧
     writesWithin wT.S2 limCall = true ∧
     (stored.dirty ++ limCall ++ climSeg).all (covered (σG wT.S2) [] stored grow) = true ∧
-    wT.S2.reg .rsp = some (.ptr 0 0) ∧ wT.S2.reg .rdi = some (.ptr 1 0) := by heavy_decide
+    wT.S2.reg .rsp = some (.ptr 0 0) ∧ wT.S2.reg .rdi = some (.ptr 1 0) := by decide +kernel
 
 theorem ok_GV : edgeOk2 (σV wG.S0) grow evSlot 2 wG.S0 [] = true ∧
-    grow.dirty.all (covered (σV wG.S0) [] grow evSlot) = true := by heavy_decide
+    grow.dirty.all (covered (σV wG.S0) [] grow evSlot) = true := by decide +kernel
 
 theorem ok_VL : edgeOk2 [] evSlot linked 2 wV.S0 limEv = true ∧
-    (dirtyRs ++ [(1, 16, 24)]).all (covered [] [] evSlot linked) = true := by heavy_decide
+    (dirtyRs ++ [(1, 16, 24)]).all (covered [] [] evSlot linked) = true := by decide +kernel
 
 theorem ok_LS : callOk2 [] [] [] linked afterSpread 2 wL.S0 limCall climSeg [] = true ∧
     writesWithin wL.S0 limCall = true ∧
     (linked.dirty ++ limCall ++ climSeg).all (covered [] [] linked afterSpread) = true ∧
     wL.S0.reg .rsp = some (.ptr 0 0) ∧ wL.S0.reg .rdi = some (.ptr 1 0) ∧
-    wL.S0.reg .rsi = some (.var 33) ∧ wL.S0.reg .rdx = some (.ptr 0 2056) := by heavy_decide
+    wL.S0.reg .rsi = some (.var 33) ∧ wL.S0.reg .rdx = some (.ptr 0 2056) := by decide +kernel
 theorem ok_LX : edgeOk2 [] linked exit 2 wL.S1 [] = true ∧
-    linked.dirty.all (covered [] [] linked exit) = true := by heavy_decide
+    linked.dirty.all (covered [] [] linked exit) = true := by decide +kernel
 
 theorem ok_SX : edgeOk2 [] afterSpread exit 2 wS.S0 [] = true ∧
-    afterSpread.dirty.all (covered [] [] afterSpread exit) = true := by heavy_decide
+    afterSpread.dirty.all (covered [] [] afterSpread exit) = true := by decide +kernel
 
 
 /-! ## The leaves' values -/
 
-theorem ok_E_used : σE wE.S0 = [(47, usedSym)] := by heavy_decide
+theorem ok_E_used : σE wE.S0 = [(47, usedSym)] := by decide +kernel
 
 theorem ok_N_regs : rg wN.S0 .rbp = flagSym ∧ rg wN.S2 .rbp = flagSym ∧ rg wN.S2 .rax = offSym ∧
     rg wN.S2 .rcx = idxSym ∧ rg wN.S4 .rbp = .lit 0 ∧ rg wN.S4 .rax = offSym ∧
-    rg wN.S4 .rcx = idxSym := by heavy_decide
+    rg wN.S4 .rcx = idxSym := by decide +kernel
 
-theorem ok_P_rax : rg wP.S0 .rax = .bin .add .W64 (.load 2 0 8) (.var 36) := by heavy_decide
+theorem ok_P_rax : rg wP.S0 .rax = .bin .add .W64 (.load 2 0 8) (.var 36) := by decide +kernel
 
-theorem ok_C_r12 : rg wC.S0 .r12 = .un (.zext .W8) .W32 (.load 2 28 1) := by heavy_decide
+theorem ok_C_r12 : rg wC.S0 .r12 = .un (.zext .W8) .W32 (.load 2 28 1) := by decide +kernel
 
 /-- The store's writes: the word's lanes, the state `written`. -/
 theorem ok_C_store : (∀ i < 8, findWrite 2 (0 + i) wC.S0.mem = some (.var 30, i)) ∧
     (∀ i < 8, findWrite 2 (8 + i) wC.S0.mem = some (.var 31, i)) ∧
     (∀ i < 8, findWrite 2 (16 + i) wC.S0.mem = some (.var 32, i)) ∧
-    (∀ i < 1, findWrite 2 (28 + i) wC.S0.mem = some (.lit 2, i)) := by heavy_decide
+    (∀ i < 1, findWrite 2 (28 + i) wC.S0.mem = some (.lit 2, i)) := by decide +kernel
 
 /-- The store leaves the count's bytes. -/
-theorem ok_C_keep : ∀ i < 4, findWrite 2 (24 + i) wC.S0.mem = none := by heavy_decide
+theorem ok_C_keep : ∀ i < 4, findWrite 2 (24 + i) wC.S0.mem = none := by decide +kernel
 
 /-- The flag `abandoned`'s store. -/
 theorem ok_C_ab : (∀ i < 1, findWrite 1 (264 + i) wC.S1.mem = some (.lit 1, i)) ∧
     (∀ i < 1, findWrite 1 (264 + i) wC.S2.mem = some (.lit 1, i)) ∧
-    (∀ i < 1, findWrite 1 (264 + i) wC.S4.mem = some (.lit 1, i)) := by heavy_decide
+    (∀ i < 1, findWrite 1 (264 + i) wC.S4.mem = some (.lit 1, i)) := by decide +kernel
 
-theorem ok_T_r13 : rg wT.S1 .r13 = .load 1 16 8 ∧ rg wT.S2 .r13 = .load 1 16 8 := by heavy_decide
+theorem ok_T_r13 : rg wT.S1 .r13 = .load 1 16 8 ∧ rg wT.S2 .r13 = .load 1 16 8 := by decide +kernel
 
 theorem ok_G_regs : rg wG.S0 .rax = .load 1 8 8 ∧
-    rg wG.S0 .rcx = .bin .shl .W64 (.var 38) (.lit 5) := by heavy_decide
+    rg wG.S0 .rcx = .bin .shl .W64 (.var 38) (.lit 5) := by decide +kernel
 
 /-- The event's push: the length plus one, the event `Put(c, v)`. -/
 theorem ok_V_push : (∀ i < 8, findWrite 1 (16 + i) wV.S0.mem =
@@ -222,7 +222,7 @@ theorem ok_V_push : (∀ i < 8, findWrite 1 (16 + i) wV.S0.mem =
     (∀ i < 4, findWrite 2 (4 + i) wV.S0.mem = some (.un .trunc .W32 (.var 33), i)) ∧
     (∀ i < 8, findWrite 2 (8 + i) wV.S0.mem = some (.var 30, i)) ∧
     (∀ i < 8, findWrite 2 (16 + i) wV.S0.mem = some (.var 31, i)) ∧
-    (∀ i < 8, findWrite 2 (24 + i) wV.S0.mem = some (.var 32, i)) := by heavy_decide
+    (∀ i < 8, findWrite 2 (24 + i) wV.S0.mem = some (.var 32, i)) := by decide +kernel
 
 end
 
