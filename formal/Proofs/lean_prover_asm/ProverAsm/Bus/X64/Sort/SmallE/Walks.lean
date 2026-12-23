@@ -151,6 +151,9 @@ theorem wwRa : (writesWithin wRa.S0 (limI 3 32) && writesWithin wRa.S1 (limI 3 3
     writesWithin wRa.S2 (limI 3 32)) = true := by decide +kernel
 theorem wwRb : (writesWithin wRb.S0 (limI 2 32) && writesWithin wRb.S1 (limI 2 32) &&
     writesWithin wRb.S2 (limI 2 32)) = true := by decide +kernel
+theorem wwLz : (writesWithin wLz.S0 (limI 2 0) && writesWithin wLz.S1 (limI 2 0) &&
+    writesWithin wLz.S2 (limI 2 0)) = true := by decide +kernel
+theorem wwRz : (writesWithin wRz.S0 (limI 2 0) && writesWithin wRz.S1 (limI 2 0)) = true := by decide +kernel
 /-- The second `sort4_stable`'s leaves: the first group's maximum, the second group, the locals. -/
 theorem wwQ2 : (writesWithin wQ2.S0 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)]) &&
     writesWithin wQ2.S1 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)]) &&
