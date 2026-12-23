@@ -90,8 +90,6 @@ def pu : Cut2 :=
   cutL 5420 [rd, (.r14, v 290)] [⟨8, 2192, 8, v 291⟩, ⟨8, 2200, 8, v 290⟩] [(292, 24)]
     [(LayoutTables.Pair.slotAt 291 290, own 1, 0)] (born := [own 1])
 
-/-- After `eq_table` of the point's tail: R12 the tail, R14 its length, R15 `loBits`. -/
-def eqr : Cut2 := cutL 5454 [(.r12, v 293), (.r14, v 294), (.r15, v 295)]
 
 /-- The last round's fold of tree `t`. -/
 def ft (t : Nat) : Cut2 := cutL 5485 [(.rbx, .lit (104 * t))]
@@ -122,6 +120,10 @@ index of `o` in `stOffs`. -/
 def wTrees (k : Nat) : List Write :=
   ((List.range 3).filter (k ≤ ·)).flatMap fun t =>
     stOffs.zipIdx.map fun (o, i) => ⟨8, tb t + o, 8, v (1700 + 10 * t + i)⟩
+
+/-- After `eq_table` of the point's tail: R12 the tail, R14 its length, R15 `loBits`; the trees'
+states (`wTrees 0`), which part c's frees read. -/
+def eqr : Cut2 := cutL 5454 [(.r12, v 293), (.r14, v 294), (.r15, v 295)] (wTrees 0)
 
 /-- The values' length after `leave_groups` (304). -/
 def n : Sym := v 304
@@ -426,29 +428,32 @@ def loQ : Sym := .bin .shr .W64 loLen (.lit 3)
 length (`eqr`'s R14) at 160. -/
 def wA : List Write := [⟨8, 224, 8, loLen⟩, ⟨8, 128, 8, loQ⟩, ⟨8, 160, 8, v 294⟩]
 
+/-- Before `leave_groups`: also the trees' states (`wTrees 0`). -/
+def wAT : List Write := wA ++ wTrees 0
+
 /-- `eqr`'s R12, R15: the point's tail and `loBits`. -/
 def eA : List (Reg64 × Sym) := [(.r12, v 293), (.r15, v 295)]
 
 /-- After `posix_memalign` (5468): EAX its status (1001), RBX the `lo` table (1002), the block's
 bytes at 96 (1003). -/
-def pmA : Cut2 := cutL 5468 ([(.rax, v 1001), (.rbx, v 1002)] ++ eA) (wA ++ [⟨8, 96, 8, v 1003⟩])
+def pmA : Cut2 := cutL 5468 ([(.rax, v 1001), (.rbx, v 1002)] ++ eA) (wAT ++ [⟨8, 96, 8, v 1003⟩])
 
 /-- `.LBB384_713` (6189): R14 the block (1004, or none). -/
-def j713 : Cut2 := cutL 6189 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) (wA ++ [⟨8, 96, 8, v 1003⟩])
+def j713 : Cut2 := cutL 6189 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) (wAT ++ [⟨8, 96, 8, v 1003⟩])
 
 /-- The copy loop (`.LBB384_715`, 6194): RAX the turn's end (1005), RCX the turns left (1006); the
 turn's 192 bytes of the table (own region 1, read-only, ghost 1007) and of the block (own region 2,
 born, ghost 1008, 32-aligned: the block is 64-aligned and a turn 192 bytes), each `160` below
 `base + RAX`. -/
 def cpA : Cut2 :=
-  let c := cutL 6194 ([(.rax, v 1005), (.rcx, v 1006), (.rbx, v 1002), (.r14, v 1004)] ++ eA) wA
+  let c := cutL 6194 ([(.rax, v 1005), (.rcx, v 1006), (.rbx, v 1002), (.r14, v 1004)] ++ eA) wAT
     [(1007, 192), (1008, 192)]
     [(.bin .add .W64 (v 1002) (v 1005), own 1, 160), (.bin .add .W64 (v 1004) (v 1005), own 2, 160)]
     [own 1] [own 2]
   { c with bounds := c.bounds ++ [alignFact (own 2) 32] }
 
 /-- `.LBB384_716` (6228): R14 the block (1004, or the dangling `64`). -/
-def j716 : Cut2 := cutL 6228 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) wA
+def j716 : Cut2 := cutL 6228 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) wAT
 
 /-- The `SplitEq` at 1728: `lo` (the `lo` table's block, the table's pointer, its length), `hi`
 (1009 to 1011, `eq_table`'s), `loBits`, the groups (twice) and the block. -/
@@ -460,7 +465,7 @@ def wSE : List Write :=
 /-- After `eq_table` of the point's head (6237): R12 the `lo` table's block (`1472`, 1012). -/
 def eqA : Cut2 :=
   cutL 6237 [(.rbx, v 1002), (.r12, v 1012), (.r14, v 1004), (.r15, v 295)]
-    (wA ++ [⟨8, 1752, 8, v 1009⟩, ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩])
+    (wAT ++ [⟨8, 1752, 8, v 1009⟩, ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩])
 
 /-- After each `leave_groups` (6359, 6361, 6363). -/
 def lgA (i : Nat) : Cut2 := cutL i [] (wA ++ wSE)
