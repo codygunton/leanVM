@@ -79,7 +79,7 @@ theorem into_rp (hpre : Pre LeR rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16 F
   exact to_topc hpre hS hA hA0 hAd hAp hm hpc hok rfl rfl (fun r h1 h2 => by
       have : (node 8).rs.length = 2 := rfl
       rcases (show r = 1 by omega) with rfl; simp [node, rp]) rfl hBp (hap_one rfl _)
-    (fun q hq => al_spill m0 r0 r1 q hq) ⟨σc, pre, cur, hP, hBp⟩
+    (fun q hq => al_spill m0 r0 r1 q hq) ⟨σc, pre, cur, ⟨hP, e42⟩, hBp⟩
 
 /-- **Into the left half's head.** -/
 theorem into_la (hpre : Pre LeR rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16 F' k S σ xs m0 A P g st)
@@ -347,7 +347,7 @@ theorem la_step (hp : Placed code k) (hpre : Pre LeR rt S L σ xs m0) (hS : 848 
   · -- below: the inner loop, the hole at `i`
     have v2 : decide (keyR Ly ≤ keyR tmp) = false := eC.symm.trans hc.1
     simp only [decide_eq_false_iff_not, Nat.not_le] at v2
-    obtain ⟨hb', hv', hsc', hR'⟩ := store hm (ww_of_edgeOk2 okLaLb) wHead.2.1 cHead.2.1
+    obtain ⟨hb', hv', hsc', hR'⟩ := store hm (ww_of_edgeOk2 okLaLb) wHead.2 cHead.2.1
     have hl3 := gLaLb
     have gk := fun j (hj : (j, Sym.var j) ∈ idG [20, 21, 31, 30, 32, 22, 29]) => gOf_of hl3 (List.mem_append_left _ hj) E
     have f25 : gOf (σOf lb wLa.S1) E 25 = BitVec.ofNat 64 (16 * i) :=
@@ -480,7 +480,7 @@ theorem lz_step (hp : Placed code k) (hpre : Pre LeR rt S L σ xs m0) (hS : 848 
         EAt st'.data (el (sp m0) (hl cur)) (R.take p0) := by
     intro st' hm
     obtain ⟨hb', -⟩ := base_leaf hpre hS hA rfl rfl hpA hm (ww_of_edgeOk2 okLzRp) hb
-    have hso := hm.sameOutside_within hA.wf wZero.1
+    have hso := hm.sameOutside_within hA.wf wZero
     have hd : ∀ (a : BitVec 64) (M : List T), (a.toNat + 16 * M.length ≤ (rspOf m0).toNat - 824 ∨
         (rspOf m0).toNat - 824 + 16 ≤ a.toNat) → (a.toNat + 16 * M.length ≤ (rspOf m0).toNat - 48 ∨
         (rspOf m0).toNat + 8 ≤ a.toNat) →
@@ -743,7 +743,7 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LeR rt S L σ xs m0) (hS : 848 
       ev_eqN (ev_add1 (show E.vars 22 = _ from g22)) (show E.vars 31 = _ from g31) (by omega) (by omega)
     have v3 : decide (i + 1 = hl cur) = true := e1.symm.trans hc.1
     simp only [decide_eq_true_eq] at v3
-    obtain ⟨hb', hv', hR', hI', hsc'⟩ := fin hm (ww_of_edgeOk2 okLbRp) wHole.2.2.1 cHole.2.2.1 cHole.2.2.2.1
+    obtain ⟨hb', hv', hR', hI', hsc'⟩ := fin hm (ww_of_edgeOk2 okLbRp) wHole.2.2 cHole.2.2.1 cHole.2.2.2.1
       (by omega) v2
     exact left_next hpre hS hA rfl rfl hpA rfl hm (by simp only [inner, hg22]; omega) h33 h2 hil g20 g21 g22 g29
       g31 g32 hR hb' hv' hR' hI' hsc' (.inl ⟨hpc, v3, okLbRp, gLbRp⟩)
@@ -756,7 +756,7 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LeR rt S L σ xs m0) (hS : 848 
       ev_eqN (ev_add1 (show E.vars 22 = _ from g22)) (show E.vars 31 = _ from g31) (by omega) (by omega)
     have v3 : decide (i + 1 = hl cur) = false := e1.symm.trans hc.1
     simp only [decide_eq_false_iff_not] at v3
-    obtain ⟨hb', hv', hR', hI', hsc'⟩ := fin hm (ww_of_edgeOk2 okLbLa) wHole.2.2.1 cHole.2.2.1 cHole.2.2.2.1
+    obtain ⟨hb', hv', hR', hI', hsc'⟩ := fin hm (ww_of_edgeOk2 okLbLa) wHole.2.2 cHole.2.2.1 cHole.2.2.2.1
       (by omega) v2
     exact left_next hpre hS hA rfl rfl hpA rfl hm (by simp only [inner, hg22]; omega) h33 h2 hil g20 g21 g22 g29
       g31 g32 hR hb' hv' hR' hI' hsc' (.inr ⟨hpc, by omega, okLbLa, gLbLa⟩)

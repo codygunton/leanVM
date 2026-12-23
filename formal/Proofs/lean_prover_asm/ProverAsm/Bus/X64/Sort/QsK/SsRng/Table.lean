@@ -15,7 +15,8 @@ The facts of the presort from `8` elements, as `SmallP`'s over `cur` (`s4`, `grp
 - `PQ2`: the first group's three below its maximum in the scratch, the maximum (ghost 36); the second group's choices
   (37 to 40: its minimum, maximum, `unknown_right`, `unknown_left`).
 
-The merge spills `n` to the scratch's `8` bytes below (`Spill`), which its end reads.
+The merge spills `n` to the scratch's `8` bytes below (`Spill`), which its end reads; the right half's cuts and the
+merge's have the spill's region at ghost 42 (`SpAt`).
 
 After `ss_step`, the small sort runs in the frame's top: the cuts `s8` to `od` (`node`), their facts (`fact`) and the
 measure each step decreases (`μ`).
@@ -63,6 +64,9 @@ def PQ2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- The spill's `n`, `8` bytes below the scratch. -/
 def Spill (d : MachineData) : Prop := UsizeAt d.dmem (sp m0 - BitVec.ofNat 64 8) cur.length
 
+/-- The spill's region (ghost 42), `24` bytes from `24` below the scratch. -/
+def SpAt (g : Nat → BitVec 64) : Prop := g 42 = sp m0 - BitVec.ofNat 64 24
+
 end
 
 /-! ## The table -/
@@ -90,12 +94,12 @@ def fact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (
   | 5 => At xs m0 la (PLa LeR keyR rt S σ xs m0)
   | 6 => At xs m0 lb (PLb LeR keyR rt S σ xs m0)
   | 7 => At xs m0 lz (PLz LeR keyR rt S σ xs m0)
-  | 8 => At xs m0 rp (PRp LeR keyR rt S σ xs m0)
-  | 9 => At xs m0 ra (PRa LeR keyR rt S σ xs m0)
-  | 10 => At xs m0 rb (PRb LeR keyR rt S σ xs m0)
-  | 11 => At xs m0 rz (PRz LeR keyR rt S σ xs m0)
-  | 12 => At xs m0 mg fun σc pre cur g d => PMg LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
-  | _ => At xs m0 od fun σc pre cur g d => POd LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d
+  | 8 => At xs m0 rp fun σc pre cur g d => PRp LeR keyR rt S σ xs m0 σc pre cur g d ∧ SpAt m0 g
+  | 9 => At xs m0 ra fun σc pre cur g d => PRa LeR keyR rt S σ xs m0 σc pre cur g d ∧ SpAt m0 g
+  | 10 => At xs m0 rb fun σc pre cur g d => PRb LeR keyR rt S σ xs m0 σc pre cur g d ∧ SpAt m0 g
+  | 11 => At xs m0 rz fun σc pre cur g d => PRz LeR keyR rt S σ xs m0 σc pre cur g d ∧ SpAt m0 g
+  | 12 => At xs m0 mg fun σc pre cur g d => PMg LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d ∧ SpAt m0 g
+  | _ => At xs m0 od fun σc pre cur g d => POd LeR keyR rt S σ xs m0 σc pre cur g d ∧ Spill m0 cur d ∧ SpAt m0 g
 
 /-- The stage: the presort, below `8` elements, the left half's insertion, the right half's, the merge, its end. -/
 def rank : Nat → Nat
