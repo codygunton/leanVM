@@ -73,9 +73,9 @@ theorem from_CB (hp : Placed code k) {align : Nat}
     have hsame := leaf_none hA hm hw
     have hg' : r.Gh (gOf [(66, .load 1 16 8)] (CB.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
     exact hGB0 hev (AtP.step (σ := [(66, .load 1 16 8)]) (p := 2) hA hm hpc hok CB_ok GB0_ok (fresh_le (by decide))
-      (no_alias rfl) hg' fun hr hdf h12 hbp ↦
+      (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
         ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df)
-          h12 hbp, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, xj_of rfl hX⟩)
+          h12 hbp h15, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, xj_of rfl hX⟩)
   -- `grow_one`'s pushes.
   have toGrow : ∀ {st1 : MachineState} {S : SState},
       Match (CB.envAt k g st.data) S st1.data →
@@ -86,9 +86,9 @@ theorem from_CB (hp : Placed code k) {align : Nat}
       S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
       EvB r →
       Eventually (step1 Host.exe) (TX k r) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp hev
+    intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
     refine AtP.callGrow hG P hA CB_ok GB0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      (by decide) hrsp h12 hbp hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
+      (by decide) hrsp h12 hbp h15 hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
     obtain ⟨hg2, M2, hroom⟩ := hB.p
     refine hGB0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩, ?_⟩)
     · rw [gC_sv (by decide) rfl]; exact hszW
@@ -98,22 +98,22 @@ theorem from_CB (hp : Placed code k) {align : Nat}
   have keptQ : ∀ {st1 : MachineState} {S : SState}, Match (CB.envAt k g st.data) S st1.data →
       writesWithin S [] = true → ((sA r).observe r.ab).2 = t →
       rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) st1.data := by
-    intro st1 S hm hw ht' hr hdf h12 hbp
+    intro st1 S hm hw ht' hr hdf h12 hbp h15
     rw [obsAB_eq, ht']
     exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ leaf_none hA hm hw p) hr
-      (hdf.trans M.df) h12 hbp
+      (hdf.trans M.df) h12 hbp h15
   have abQ : ∀ {st1 : MachineState}, Match (CB.envAt k g st.data) wCB.S3 st1.data →
       ((sA r).observe r.ab).2 = t.abandon →
       rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) st1.data := by
-    intro st1 hm ht' hr hdf h12 hbp
+    intro st1 hm ht' hr hdf h12 hbp h15
     rw [obsAB_eq, ht']
     exact MulMid.abandon P.op M (leaf_kept' hA hm)
       ((flag_same hA CB_ok.rs hg hm wr_ab.2.2.2.2.1).mono fun _ h ↦ .inr h)
-      (flag_byte CB_ok.rs hg hm wr_ab.2.2.2.2.2) hr (hdf.trans M.df) h12 hbp
+      (flag_byte CB_ok.rs hg hm wr_ab.2.2.2.2.2) hr (hdf.trans M.df) h12 hbp h15
   have wn := wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   -- The leaves: the exits on `a`'s code, or the event's push.
   refine hA.walk hp wCB ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial,

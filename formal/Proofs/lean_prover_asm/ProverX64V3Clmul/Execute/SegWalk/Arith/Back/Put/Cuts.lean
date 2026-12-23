@@ -74,7 +74,7 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
     (dirty : List (Nat × Nat × Nat) := dirtyRs) : Cut2 where
   i := i
   rs := r
-  regs := regs
+  regs := regs ++ [(.r15, .var 15)]
   words := ws
   aliases := al
   bounds := frameAligned

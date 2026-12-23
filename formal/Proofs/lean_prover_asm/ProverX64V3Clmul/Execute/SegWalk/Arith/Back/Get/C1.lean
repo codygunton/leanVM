@@ -40,7 +40,7 @@ theorem to_XI (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk A 
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     (hQ : r.Gh (gOf σ (A.envAt k g st.data)) → rspOf st1.data = r.c.R →
       st1.data.df = st.data.df → reg st1.data .r12 = reg st.data .r12 →
-      reg st1.data .rbp = reg st.data .rbp → QXI r ha (gOf σ (A.envAt k g st.data)) st1.data) :
+      reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 → QXI r ha (gOf σ (A.envAt k g st.data)) st1.data) :
     Eventually (step1 Host.exe) (TG k r ha) st1 :=
   .done _ (exitI (AtP.plain hA hAk XI_ok rfl hg hm hpc hok hσ hQ))
 
@@ -77,8 +77,8 @@ theorem from_CE (hp : Placed code k) (P : r.Pre) (hA : AtP k r CE (QCE r ha) g s
       inRange (s1 r ha).seg.own.1 r.ac = false → Eventually (step1 Host.exe) (TG k r ha) st1 := by
     intro st1 S hm hpc hok hout
     exact hCT (AtP.plain hA CE_ok CT_ok rfl hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      fun hg' hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm)
-        (leaf_back P hA CE_ok hg hm (edgeOk2_writes hok) (by decide)) hr (hdf.trans M.df) h12 hbp,
+      fun hg' hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm)
+        (leaf_back P hA CE_ok hg hm (edgeOk2_writes hok) (by decide)) hr (hdf.trans M.df) h12 hbp h15,
         hout, hX' rfl rfl rfl rfl rfl⟩)
   refine hA.walk hp wCE ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
@@ -108,8 +108,8 @@ theorem from_CE (hp : Placed code k) (P : r.Pre) (hA : AtP k r CE (QCE r ha) g s
         (segWords H2).1), ofNat_toNat]
     refine hCO (AtP.toNew hA CE_ok CO_ok hg hm hpc ok_CE_CO ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slotG_alias rfl rfl h58 hc hpt' h60)
-      fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) hsame hr
-        (hdf.trans M.df) h12 hbp, hown, hi, h60, hX' rfl rfl rfl rfl rfl⟩)
+      fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) hsame hr
+        (hdf.trans M.df) h12 hbp h15, hown, hi, h60, hX' rfl rfl rfl rfl rfl⟩)
 
 /-- **From `CO`**: the page's pointer, the cell (`CC`). -/
 theorem from_CO (hp : Placed code k) (P : r.Pre) (hA : AtP k r CO (QCO r ha) g st)
@@ -136,8 +136,8 @@ theorem from_CO (hp : Placed code k) (P : r.Pre) (hA : AtP k r CO (QCO r ha) g s
     (gOf_var rfl).trans hX.1.2
   exact hCC (AtP.toNew hA CO_ok CC_ok hg hm hpc ok_CO_CC ⟨rfl, rfl, rfl, rfl⟩ h63
     (cell_region H hF hi) (cellAl_alias rfl rfl h58 (by omega) h71 (by rw [h63, cellAddr_eq]))
-    fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-      (hdf.trans M.df) h12 hbp, hown, hi, h63,
+    fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+      (hdf.trans M.df) h12 hbp h15, hown, hi, h63,
       hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)
 
 /-- **From `CC`**: the cell's state decides; linked, the segment given up on. `c`'s lanes
@@ -163,10 +163,10 @@ theorem from_CC (hp : Placed code k) (P : r.Pre) (hA : AtP k r CC (QCC r ha) g s
     simp only [hlk, ↓reduceIte] at hobs
     have hs2 : s2 r ha = (s1 r ha).abandon := by rw [s2, hobs]
     have hv2 : vc r ha = ((s1 r ha).slot r.ac).1.word := by rw [vc, hobs]
-    exact to_XI hA CC_ok hg hm hpc ok_CC_XI.1 ⟨rfl, rfl, rfl, rfl⟩ fun hg' hr hdf h12 hbp ↦
+    exact to_XI hA CC_ok hg hm hpc ok_CC_XI.1 ⟨rfl, rfl, rfl, rfl⟩ fun hg' hr hdf h12 hbp h15 ↦
       ⟨hg', hs2 ▸ MulMid.abandon P.op M (leaf_kept' hA hm)
         (leaf_mem P hA CC_ok hg hm (edgeOk2_writes ok_CC_XI.1) (by decide))
-        (flag_byte CC_ok.rs hg hm wr_ab.2.2.2.1) hr (hdf.trans M.df) h12 hbp, hXc, hv2 ▸ hL⟩
+        (flag_byte CC_ok.rs hg hm wr_ab.2.2.2.1) hr (hdf.trans M.df) h12 hbp h15, hXc, hv2 ▸ hL⟩
   · -- not linked: kept
     have h0 : (SBool.cmp .eq .W8 (.load 2 28 1) (.lit 1)).eval (CC.envAt k g st.data) = false :=
       hc.1
@@ -175,10 +175,10 @@ theorem from_CC (hp : Placed code k) (P : r.Pre) (hA : AtP k r CC (QCC r ha) g s
     simp only [hlk, ↓reduceIte] at hobs
     have hs2 : s2 r ha = s1 r ha := by rw [s2, hobs]
     have hv2 : vc r ha = ((s1 r ha).slot r.ac).1.word := by rw [vc, hobs]
-    exact to_XI hA CC_ok hg hm hpc ok_CC_XI.2 ⟨rfl, rfl, rfl, rfl⟩ fun hg' hr hdf h12 hbp ↦
+    exact to_XI hA CC_ok hg hm hpc ok_CC_XI.2 ⟨rfl, rfl, rfl, rfl⟩ fun hg' hr hdf h12 hbp h15 ↦
       ⟨hg', hs2 ▸ MulMid.frame P.op M (leaf_kept' hA hm)
         (leaf_back P hA CC_ok hg hm (edgeOk2_writes ok_CC_XI.2) (by decide)) hr (hdf.trans M.df)
-        h12 hbp, hXc, hv2 ▸ hL⟩
+        h12 hbp h15, hXc, hv2 ▸ hL⟩
 
 end
 

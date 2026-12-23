@@ -259,7 +259,7 @@ theorem entry_match (P : r.Pre) {B : Cut2} (hB : B = E1 ∨ B = E2) :
   have hrs : B.rs = rsFS ++ [] := by rcases hB with rfl | rfl <;> rfl
   have b0 := base0 (k := k) hrs hg (d := r.m)
   have b1 := base1 (k := k) hrs hg (d := r.m)
-  have hregs : B.regs = (.rsp, .ptr 0 8) :: (.r10, .ptr 1 0) :: keepR := by
+  have hregs : B.regs = (.rsp, .ptr 0 8) :: (.r10, .ptr 1 0) :: keepR ++ [(.r15, .var 15)] := by
     rcases hB with rfl | rfl <;> rfl
   have hws : B.words = eW := by rcases hB with rfl | rfl <;> rfl
   have hal : B.aliases = [] := by rcases hB with rfl | rfl <;> rfl
@@ -270,14 +270,16 @@ theorem entry_match (P : r.Pre) {B : Cut2} (hB : B = E1 ∨ B = E2) :
     (fun p hp ↦ by rw [hal] at hp; cases hp) (fun p hp ↦ by rw [hvr] at hp; cases hp)
     (fun p hp ↦ by rw [hbd] at hp; cases hp)
   · rw [hregs] at hp
-    simp only [keepR, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl
+    simp only [keepR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl
     · show rspOf r.m = (B.envAt k _ r.m).base 0 + BitVec.ofInt 64 8
       rw [b0, P.pre.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show reg r.m .r10 = (B.envAt k _ r.m).base 1 + BitVec.ofInt 64 0
       rw [b1, P.pre.r10]; exact (BitVec.add_zero _).symm
     · exact (hfx.regs .r12).symm
     · exact (hfx.regs .rbp).symm
+    · exact (hfx.regs .r15).symm
   · rw [hws] at hw
     simp only [eW, List.mem_cons, List.not_mem_nil, or_false] at hw
     change r.m.dmem.get? ((B.envAt k _ r.m).base w.r + BitVec.ofNat 64 (w.off + i)) =

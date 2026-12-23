@@ -144,7 +144,7 @@ theorem entry_match (H : PPre X) {aa ab : Nat}
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ ?_)
   · simp only [entry, mkCut, baseRegs, List.cons_append, List.nil_append, List.mem_cons,
       List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · show rspOf X.m = (entry.envAt k _ X.m).base 0 + BitVec.ofInt 64 8
       rw [b0, M.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show X.m.regs.get64 .rbx = gE X 33
@@ -157,6 +157,7 @@ theorem entry_match (H : PPre X) {aa ab : Nat}
     · show X.m.regs.get64 .r14 = gE X 32
       rw [hg.v2]
       exact hB.v2
+    · exact gE_reg .r15
   · simp only [entry, mkCut, frameWords, segWords, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hw
     change X.m.dmem.get? ((entry.envAt k _ X.m).base w.r + BitVec.ofNat 64 (w.off + i)) =

@@ -232,14 +232,16 @@ theorem entry_match (M : Mid c isXor ac s m) (H : HFrame (pctx c σ' h' s tb' m)
   obtain ⟨hlb, hla, -⟩ := lk_facts H
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ ?_)
-  · simp only [E, mk, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl
+  · simp only [E, mk, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl
     · show rspOf m = (E.envAt k _ m).base 0 + BitVec.ofInt 64 8
       rw [b0, M.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show reg m .r10 = (E.envAt k _ m).base 1 + BitVec.ofInt 64 0
       rw [b1, hr10]; exact (BitVec.add_zero _).symm
     · exact (hfx.regs .r12).symm
     · exact (hfx.regs .rbp).symm
+    · exact (hfx.regs .r15).symm
   · simp only [E, mk, eW, lkW, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
     change m.dmem.get? ((E.envAt k _ m).base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval (E.envAt k _ m)) i)

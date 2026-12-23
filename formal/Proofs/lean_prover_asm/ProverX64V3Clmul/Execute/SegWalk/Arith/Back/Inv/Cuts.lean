@@ -69,7 +69,7 @@ def mk (i : Nat) (regs : List (Reg64 × Sym)) (vr : List (RegMm × List Sym)) (w
     (ret : Nat := 0) : Cut2 where
   i := i
   rs := rsF
-  regs := (.rsp, .ptr 0 8) :: (.r12, .var 12) :: (.rbp, .var 7) :: regs
+  regs := (.rsp, .ptr 0 8) :: (.r12, .var 12) :: (.rbp, .var 7) :: regs ++ [(.r15, .var 15)]
   vregs := vr
   words := ws ++ lkW
   bounds := [alignFactAt 0 72 16, alignFactAt 0 152 16, alignFactAt 0 168 16,

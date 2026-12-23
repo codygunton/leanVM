@@ -312,13 +312,30 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
     have hG : ∀ p, Foot z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb p →
         ¬ InRange (z.R + 192#64) errBytes p :=
       fun p hp hin ↦ foot_not_frame H1 H.frame hp (inE p hin)
+    -- The error's blocks, handed out of the runtime's memory or unmapped memory.
+    have hfresh : ∀ b ∈ eb, Handed (z.S + 8) z.σ σ' (fun _ ↦ False) z.m0 st2.data
+        b.1 b.2 := by
+      intro b hb
+      obtain ⟨hmap, hnw, hall⟩ := hha b hb
+      refine ⟨hmap, hnw, fun i hi ↦ ?_⟩
+      obtain ⟨h1, h2, h3⟩ := hall i hi
+      refine ⟨?_, h2, fun hs ↦ ?_⟩
+      · rcases h1 with h | h | h
+        · exact .inl h
+        · exact .inr (.inl (isNone_of_kept hk01 h))
+        · exact h.elim
+      · obtain ⟨hm0, hno, -⟩ := out_window H hr1 hs h3
+        rcases h1 with h | h | h
+        · exact hno h
+        · exact not_isNone_of_isSome (hk01 _ hm0) h
+        · exact h
     refine ⟨⟨rc_frame hA rfl (fun r b n hb i hi ↦ ?_) chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
       (fun _ h ↦ by cases h), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hcov (ha.elim id False.elim)),
       hgh, hdf2, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, ?_, htagW ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, hfresh, ?_, htagW ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
       have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1
@@ -363,19 +380,7 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
       rw [tableNew_self, List.append_nil] at hb
       rcases List.mem_append.1 hb with hb | hb
       · exact .inl hb
-      · obtain ⟨hmap, hnw, hall⟩ := hha b hb
-        refine .inr ⟨hmap, hnw, fun i hi ↦ ?_⟩
-        obtain ⟨h1, h2, h3⟩ := hall i hi
-        refine ⟨?_, h2, fun hs ↦ ?_⟩
-        · rcases h1 with h | h | h
-          · exact .inl h
-          · exact .inr (.inl (isNone_of_kept hk01 h))
-          · exact h.elim
-        · obtain ⟨hm0, hno, -⟩ := out_window H hr1 hs h3
-          rcases h1 with h | h | h
-          · exact hno h
-          · exact not_isNone_of_isSome (hk01 _ hm0) h
-          · exact h
+      · exact .inr (Handed.mono_gift (hfresh b hb) fun _ h ↦ h.elim)
     · -- the error at `192(%rsp)`
       refine ⟨cap, ptr, 4, 0, 0, hcapW, hlt, hptr, htagW fun i _ ↦ addr_add _ 24 i,
         fun h ↦ absurd h (by decide), ?_⟩

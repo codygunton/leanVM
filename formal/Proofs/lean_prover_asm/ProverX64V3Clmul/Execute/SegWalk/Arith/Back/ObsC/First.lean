@@ -167,8 +167,8 @@ theorem from_P1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r P1 (QP1 r) g st) 
   refine from_K1 hp P (AtP.step (B := K1) (σ := σK1) (p := 2) hA hm hpc ok_P1_K1.1 P1_ok K1_ok
     (ObsAB.fresh_3 K1_ok.rs hg' (by rw [h63]; exact rm.of_kept hk) (by rw [h63]; exact rn)
       (by rw [h63]; exact rf) (by rw [h63]; exact rs)) ?_ hg'
-    fun hr hdf h12 hbp ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
-      (hdf.trans M.df) h12 hbp, hown, hi, h63, h40, h41⟩)
+    fun hr hdf h12 hbp h15 ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
+      (hdf.trans M.df) h12 hbp h15, hown, hi, h63, h40, h41⟩)
   exact ObsAB.cellAl_alias rfl K1_ok.rs h58 hac h71 (by rw [h63, cellAddr_eq])
 
 /-- **From `C0`**: `c`'s first own range's test; in it, its page's bound and the slot (`P1`);
@@ -250,8 +250,8 @@ theorem from_C0 (hp : Placed code k) (P : r.Pre) (hO : OverSpec r.c.rt r.c.S)
       (ObsAB.fresh_3 rfl hg' (by rw [h60]; exact rm.of_kept hk) (by rw [h60]; exact rn)
         (by rw [h60]; exact rf) (by rw [h60]; exact rs))
       (ObsAB.slot_alias rfl rfl (by rw [h58]; exact ObsAB.Lo32.ofNat hac32) h70 h60) hg'
-      fun hr hdf h12 hbp ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
-        (hdf.trans M.df) h12 hbp, hown, hin1, hi, h60, h70, h65⟩)
+      fun hr hdf h12 hbp h15 ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
+        (hdf.trans M.df) h12 hbp h15, hown, hin1, hi, h60, h70, h65⟩)
   · -- outside both own ranges: `over(c)`
     obtain ⟨hm, hc, hpc⟩ := hl
     have h2 : (SBool.cmp .eq .W8 (blS 58 (.load 1 224 4)) (.lit 1)).not.eval
@@ -318,8 +318,8 @@ theorem from_C0 (hp : Placed code k) (P : r.Pre) (hO : OverSpec r.c.rt r.c.S)
       (ObsAB.fresh_3 P1_ok.rs hg' (by rw [h60]; exact rm.of_kept hk) (by rw [h60]; exact rn)
         (by rw [h60]; exact rf) (by rw [h60]; exact rs))
       (ObsAB.slot_alias rfl P1_ok.rs (by rw [h58]; exact ObsAB.Lo32.ofNat hac32) h70 h60) hg'
-      fun hr hdf h12 hbp ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
-        (hdf.trans M.df) h12 hbp, hown, hi, h60, h40, h41⟩)
+      fun hr hdf h12 hbp h15 ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
+        (hdf.trans M.df) h12 hbp h15, hown, hi, h60, h40, h41⟩)
 
 end
 

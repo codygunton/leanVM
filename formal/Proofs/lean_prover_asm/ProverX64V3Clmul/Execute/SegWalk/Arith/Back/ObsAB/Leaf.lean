@@ -143,12 +143,14 @@ theorem AtP.step (hA : AtP k r A Q g st) (hm : Match (A.envAt k g st.data) S st'
     (hg' : r.Gh (gOf σ (A.envAt k g st.data)))
     (hQ : rspOf st'.data = r.c.R → st'.data.df = st.data.df →
       reg st'.data .r12 = reg st.data .r12 → reg st'.data .rbp = reg st.data .rbp →
+      reg st'.data .r15 = reg st.data .r15 →
       Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st' := by
   have hB := AtP.next (Q' := fun _ _ ↦ True) hA hm hpc hok hfr hal (bounds_ok hBk hg') trivial
-  refine hB.withQ (hQ (hB.rsp hBk.rs hg' hBk.rsp) hm.df ?_ ?_)
+  refine hB.withQ (hQ (hB.rsp hBk.rs hg' hBk.rsp) hm.df ?_ ?_ ?_)
   · exact (hB.reg_eq (q := .r12) hBk.r12).trans (hA.reg_eq (q := .r12) hAk.r12).symm
   · exact (hB.reg_eq (q := .rbp) hBk.rbp).trans (hA.reg_eq (q := .rbp) hAk.rbp).symm
+  · exact (hB.reg_eq (q := .r15) hBk.r15).trans (hA.reg_eq (q := .r15) hAk.r15).symm
 
 /-! ## A cut's new region -/
 

@@ -62,7 +62,7 @@ theorem back_pre (H : OpPre c) (hA0 : ArithAt c isXor a b c') {g : Nat → BitVe
   have htl : tagOf isXor < 256 := by unfold tagOf; split <;> decide
   have hreg : ∀ r v, exitBack.S.reg r = some v →
       reg st.data r = v.eval (exitBack.envAt k g st.data) := fun r v h ↦ hA.m.regs r v h
-  refine { op_end H rfl rfl rfl hA hg hdf with
+  refine { op_end H rfl rfl rfl rfl hA hg hdf with
     kept := hA.kept
     same := hsame
     r10 := ?_

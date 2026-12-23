@@ -125,8 +125,9 @@ theorem entry_match (P : r.Pre) : Match (entry.envAt k r.gE r.m) entry.S r.m := 
   have hacl : r.ac < 268435456 := M.acLt
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-  · simp only [entry, mkCut, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl
+  · simp only [entry, mkCut, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl
     · show rspOf r.m = (entry.envAt k _ r.m).base 0 + BitVec.ofInt 64 8
       rw [b0, M.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show reg r.m .rbx = (Sym.bin .add .W64 acS (.lit 1)).eval (entry.envAt k _ r.m)
@@ -135,6 +136,7 @@ theorem entry_match (P : r.Pre) : Match (entry.envAt k r.gE r.m) entry.S r.m := 
       rw [Reads.add1_64]
       apply BitVec.eq_of_toNat_eq
       rw [P.pre.rbx, FrameAddress.toNat_ofNat_lt (x := r.ac + 1) (by omega)]
+    · exact (hfx.regs .r15).symm
   · simp only [entry, mkCut, baseWords, acWords, List.mem_append, List.mem_cons,
       List.not_mem_nil, or_false] at hw
     change r.m.dmem.get? ((entry.envAt k _ r.m).base w.r + BitVec.ofNat 64 (w.off + i)) =

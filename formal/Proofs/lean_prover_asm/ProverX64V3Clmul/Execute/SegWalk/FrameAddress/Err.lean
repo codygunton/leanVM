@@ -29,7 +29,8 @@ open ProverX64V3Clmul.KeccakGkr (isNone_of_kept not_isNone_of_isSome)
 
 /-- **The error exit's body** at `m`, the machine `c.s` unchanged: the runtime from `c.σ` to `σ'`,
 memory changed only where a call on the segment, `TABLE` or the handler writes; the machine held
-under `σ'`; the error's blocks `eb` live and handed out; the error stored with its fault's tag. -/
+under `σ'`; the error's blocks `eb` live and handed out of the runtime's memory or unmapped
+memory; the error stored with its fault's tag. -/
 def ErrBody [Kraken.Labels] (c : HCtx) (tag : Nat) (m : MachineData) : Prop :=
   ∃ σ' eb, ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σ'
       (fun p ↦ SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem c.tb p ∨ c.W p)
@@ -38,6 +39,7 @@ def ErrBody [Kraken.Labels] (c : HCtx) (tag : Nat) (m : MachineData) : Prop :=
     LiveSwap c.σ σ' c.h.blocks (c.h.blocks ++ tableNew c.tb c.tb ++ eb) ∧
     (∀ b ∈ c.h.blocks ++ tableNew c.tb c.tb ++ eb,
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
+    (∀ b ∈ eb, Handed (c.S + 8) c.σ σ' (fun _ ↦ False) c.m0 m b.1 b.2) ∧
     ErrStored c tag eb m
 
 /-- The facts after `ExecError::new`: the ghosts, the direction flag, the error's capacity (ghost
@@ -75,7 +77,7 @@ variable [Host] {k : Nat} {c : HCtx} {o : Nat}
 /-- **The body where memory reads the same.** -/
 theorem ErrBody.of_same {tag : Nat} {m1 m2 : MachineData} (h : ErrBody c tag m1)
     (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p) : ErrBody c tag m2 := by
-  obtain ⟨σ', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hls, hhd,
+  obtain ⟨σ', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hls, hhd, hfr,
     ⟨cap, ptr, tg, cap', ptr', h1, h2, h3, h4, h5, h6⟩, hw⟩ := h
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   have hag : ∀ {a : BitVec 64} {n : Nat}, ∀ i < n,
@@ -87,13 +89,14 @@ theorem ErrBody.of_same {tag : Nat} {m1 m2 : MachineData} (h : ErrBody c tag m1)
       fun _ _ _ _ h ↦ h⟩,
     hH.agree hk12 fun p _ ↦ he p, hls,
     fun b hb ↦ (hhd b hb).imp_right fun hd ↦ ⟨fun i hi ↦ by rw [he]; exact hd.1 i hi, hd.2⟩,
+    fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (hfr b hb).1 i hi, (hfr b hb).2⟩,
     ⟨⟨cap, ptr, tg, cap', ptr', h1.of_agree hag, h2, h3.of_agree hag, h4.of_agree hag,
       fun h ↦ (h5 h).imp (·.of_agree hag) (·.of_agree hag), h6⟩, hw.of_agree hag⟩⟩
 
 /-- **The error exit** from the handler's end and the body. -/
 theorem errOut_of {tag : Nat} {m : MachineData} (hE : HandlerEnd c (fw c) kept m)
     (hb : ErrBody c tag m) : ErrOut c (fw c) kept c.s (ErrStored c tag) m := by
-  obtain ⟨σ', eb, hfr, hH, hls, hhd, hres⟩ := hb
+  obtain ⟨σ', eb, hfr, hH, hls, hhd, -, hres⟩ := hb
   exact { hE with err := ⟨σ', c.h, c.tb, eb, hfr, hH, rfl, fun _ ↦ rfl, hls, hhd, hres⟩ }
 
 /-- **From the cut after `ExecError::new` to the error exit**: the niche test's fall to 286 is
@@ -276,13 +279,30 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     have hG : ∀ p, Foot c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb p →
         ¬ InRange (c.R + 192#64) errBytes p :=
       fun p hp hin ↦ foot_not_frame H1 H.frame hp (inE p hin)
+    -- The error's blocks, handed out of the runtime's memory or unmapped memory.
+    have hfresh : ∀ b ∈ eb, Handed (c.S + 8) c.σ σ' (fun _ ↦ False) c.m0 st2.data
+        b.1 b.2 := by
+      intro b hb
+      obtain ⟨hmap, hnw, hall⟩ := hha b hb
+      refine ⟨hmap, hnw, fun i hi ↦ ?_⟩
+      obtain ⟨h1, h2, h3⟩ := hall i hi
+      refine ⟨?_, h2, fun hs ↦ ?_⟩
+      · rcases h1 with h | h | h
+        · exact .inl h
+        · exact .inr (.inl (isNone_of_kept hk01 h))
+        · exact h.elim
+      · obtain ⟨hm0, hno, -⟩ := out_window H.toHFrame hr1 hs h3
+        rcases h1 with h | h | h
+        · exact hno h
+        · exact not_isNone_of_isSome (hk01 _ hm0) h
+        · exact h
     refine ⟨⟨rc_frame hA rfl hA.wf.mapped chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
       (fun _ h ↦ by cases h), fresh2_none (by decide), (fun q hq ↦ by cases hq), fun q hq ↦ ?_,
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) ok_entryErr.2.2.1
         (ha.elim id False.elim)),
       hgh, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, ?_, htag ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, hfresh, ?_, htag ?_⟩
     · -- the bound of the lookup's alignment
       rw [show afterErr.bounds = [alignFact 4 16] from rfl, List.mem_singleton] at hq
       subst hq
@@ -324,19 +344,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       rw [tableNew_self, List.append_nil] at hb
       rcases List.mem_append.1 hb with hb | hb
       · exact .inl hb
-      · obtain ⟨hmap, hnw, hall⟩ := hha b hb
-        refine .inr ⟨hmap, hnw, fun i hi ↦ ?_⟩
-        obtain ⟨h1, h2, h3⟩ := hall i hi
-        refine ⟨?_, h2, fun hs ↦ ?_⟩
-        · rcases h1 with h | h | h
-          · exact .inl h
-          · exact .inr (.inl (isNone_of_kept hk01 h))
-          · exact h.elim
-        · obtain ⟨hm0, hno, -⟩ := out_window H.toHFrame hr1 hs h3
-          rcases h1 with h | h | h
-          · exact hno h
-          · exact not_isNone_of_isSome (hk01 _ hm0) h
-          · exact h
+      · exact .inr (Handed.mono_gift (hfresh b hb) fun _ h ↦ h.elim)
     · -- the error at `192(%rsp)`
       refine ⟨cap, ptr, 6, 0, 0, hcapW, hlt, hptr, htag fun i _ ↦ addr_add _ 24 i,
         fun h ↦ absurd h (by decide), ?_⟩

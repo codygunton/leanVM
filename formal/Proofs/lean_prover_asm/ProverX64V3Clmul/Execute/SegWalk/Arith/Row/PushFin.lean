@@ -106,7 +106,7 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
       OpStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
         r.c.tb r.c.W (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1
         (rowBlocks (Function.update r.c.rs r.t x)) r.c.m0 d := by
-  obtain ⟨RA, -⟩ := hb.rows P
+  obtain ⟨RA, RO⟩ := hb.rows P
   have F := hb.frameOk P
   have hla := H.liveApart
   have hdj := oth_disj P
@@ -193,7 +193,7 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
     refine opStep_of_push P.pre.entry.2.1 P.pre.entry.2.2 hs0 (by rw [hb.rsp, P.pre.entry.1])
       (H.frame.mono (fun p hp ↦ ?_) fun p ⟨z, hz, hin⟩ ↦ ⟨z, mem_ob hz, hin⟩)
       (by rw [r.sR_sZ]; exact held_rows (H.held P hb) _) (by rw [r.sR_sZ]) hls
-      (fun y hy ↦ ?_) (fun y hy ↦ ?_) fun y hy hyt ↦ ?_
+      (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy hyt ↦ ?_) fun y hy z hz ↦ ?_
     · rcases hp with (h | h) | ⟨z, hz, hin⟩
       · refine .inl (.inl ?_)
         unfold scratchRet at h ⊢; rw [P.pre.rsp] at h; rw [P.pre.entry.1]; exact h
@@ -220,6 +220,20 @@ theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x
       · exact not_isNone_of_isSome (mapped_byte hm hin) h
       · exact not_inRange_of_apart' hnw (P.op.on.held.disj.1 z (mem_segRegions hz))
           (P.op.rowsSeg y hy z (mem_segRegions hz)) hin hz'
+    · -- the new rows' blocks apart from the machine's and `TABLE`'s: old ones (`RowsOff`), or
+      -- handed out of the runtime's memory, unmapped memory or table `t`'s old blocks
+      have old : ∀ y ∈ rowBlocks r.c.rs, Apart y.1 y.2 z.1 z.2 := fun y hy ↦ by
+        rcases List.mem_append.1 hz with hz | hz
+        · exact RO.seg y hy z (mem_segRegions hz)
+        · obtain ⟨-, x', hx', hzx⟩ := mem_tableNew hz
+          exact (RO.table y hy).2 x' hx' z hzx
+      rcases mem_rb'.1 hy with h | h
+      · exact old y (oth_rows h)
+      · rcases H.handed y h with h' | hd
+        · exact old y (mem_ob h')
+        · exact (hb.on P).held.apart_fresh (hb.on P).rt.2.2.1
+            (fun q hq ↦ (RA.live q (mem_ob hq)).2.2) hz (fun q hq ↦ apart_symm (old q (mem_ob hq)))
+            (H.blk h).2.1 (H.pos y h) fun p hp ↦ (handed_byte hd hp).1
 
 end Push
 

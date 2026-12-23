@@ -121,8 +121,8 @@ theorem to_exit (P : r.Pre) (hA : AtP k r A Q g st) (hAk : ObsAB.CutOk A more) (
     MulMid r.c r.aa r.ab r.ac s1 st1.data ∧ reg st1.data .r10 = r.c.sa := by
   have hB := AtP.step (Q' := fun _ d ↦ MulMid r.c r.aa r.ab r.ac s1 d) hA hm hpc hok hAk hBk
     (fresh_le (by rw [hBk.rs]; decide)) (no_alias hal) (gh_of hg hσ)
-    fun hr hdf h12 hbp ↦ MulMid.frame P.op M (leaf_kept' hA hm)
-      (fun p _ ↦ leaf_none hA hm hw p) hr (hdf.trans M.df) h12 hbp
+    fun hr hdf h12 hbp h15 ↦ MulMid.frame P.op M (leaf_kept' hA hm)
+      (fun p _ ↦ leaf_none hA hm hw p) hr (hdf.trans M.df) h12 hbp h15
   exact ⟨hB.p, exit_r10 hB hBk.rs (gh_of hg hσ) h10⟩
 
 /-- **A leaf to an exit setting the abandoned flag**: `MulMid` at `s1.abandon`, R10 the
@@ -137,9 +137,9 @@ theorem to_abandon (P : r.Pre) (hA : AtP k r A Q g st) (hAk : ObsAB.CutOk A more
     MulMid r.c r.aa r.ab r.ac s1.abandon st1.data ∧ reg st1.data .r10 = r.c.sa := by
   have hB := AtP.step (Q' := fun _ d ↦ MulMid r.c r.aa r.ab r.ac s1.abandon d) hA hm hpc hok hAk
     hBk (fresh_le (by rw [hBk.rs]; decide)) (no_alias hal) (gh_of hg hσ)
-    fun hr hdf h12 hbp ↦ MulMid.abandon P.op M (leaf_kept' hA hm)
+    fun hr hdf h12 hbp h15 ↦ MulMid.abandon P.op M (leaf_kept' hA hm)
       ((flag_same hA hAk.rs hg hm hw.1).mono fun _ h ↦ .inr h)
-      (flag_byte hAk.rs hg hm hw.2) hr (hdf.trans M.df) h12 hbp
+      (flag_byte hAk.rs hg hm hw.2) hr (hdf.trans M.df) h12 hbp h15
   exact ⟨hB.p, exit_r10 hB hBk.rs (gh_of hg hσ) h10⟩
 
 /-- **A written cell's exits**: `a`'s first own range's test decided (`hin`), nothing written, to
@@ -226,8 +226,8 @@ theorem to_G0 (P : r.Pre) {A : Cut2} {Q} {more : List (Nat × Nat)} (hA : AtP k 
     omega
   have hsame := leaf_none hA hm hw
   refine AtP.step hA hm hpc hok hAk G0_ok (fresh_le (by decide)) (no_alias rfl)
-    (gh_of hg ⟨rfl, rfl, rfl, rfl⟩) fun hr hdf h12 hbp ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
-      MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp,
+    (gh_of hg ⟨rfl, rfl, rfl, rfl⟩) fun hr hdf h12 hbp h15 ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+      MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15,
       ⟨_, W.2.2.2.2.2.2.2.2.1.of_agree fun _ _ ↦ hsame _, hlt⟩, hlenL⟩,
       (ObsAB.gOf_var rfl).trans h58⟩
 
@@ -448,8 +448,8 @@ theorem from_P2 (hp : Placed code k) (P : r.Pre) (hA : AtP k r P2 (QP2 r) g st) 
     gh_of hg.toGh ⟨rfl, rfl, rfl, rfl⟩
   exact from_K2 hp P (AtP.toNew hA P2_ok K2_ok hg.toGh hm hpc ok_P2_K2.1
     ⟨rfl, rfl, rfl, rfl⟩ h63 (cell_region H hF hi) (no_alias rfl)
-    fun hr hdf h12 hbp ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
-      (hdf.trans M.df) h12 hbp, hown, hi, h63, h65'⟩)
+    fun hr hdf h12 hbp h15 ↦ ⟨⟨hg', h58⟩, MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr
+      (hdf.trans M.df) h12 hbp h15, hown, hi, h63, h65'⟩)
 
 /-- **From `KO`**, after `over(c)`: `c` not own (BL one), its state decides: written, `a`'s first
 own range's test; unwritten, or linked outside the next segment's first frame, the event
@@ -531,10 +531,10 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
       S.reg .rsp = some (.ptr 0 0) → S.reg .r12 = some (.var 12) →
       S.reg .rbp = some (.var 7) → S.reg .rdi = some (.ptr 1 0) →
       Eventually (step1 Host.exe) (Post k r.c r.aa r.ab r.ac r.s) st1 :=
-    fun hobs hnw hm hpc hok hrsp h12 hbp hrdi ↦
+    fun hobs hnw hm hpc hok hrsp h12 hbp h15 hrdi ↦
       AtP.callGrow hG P hA KO_ok G0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
         (fun q hq ↦ by simp only [limR, List.mem_singleton] at hq; subst hq; decide)
-        hrsp h12 hbp hrdi rfl
+        hrsp h12 hbp h15 hrdi rfl
         (fun st2 hB ↦ by
           obtain ⟨hg2, M2, hroom⟩ := hB.p
           have h66 : gC σlen [] [] E st2.data 66 = BitVec.ofNat 64 s1.seg.events.size := by
@@ -562,7 +562,7 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     rw [hU] at c2
     have hun : (r.s.slot r.ac).1.state = .unwritten := by simpa using c2
     obtain ⟨hok, -, hrsp, h12, hbp, hrdi, -⟩ := ok_KO_grow
-    exact evGrow (obs_over_unw hown hun) (by rw [hfst, hun]; decide) hm hpc hok hrsp h12 hbp hrdi
+    exact evGrow (obs_over_unw hown hun) (by rw [hfst, hun]; decide) hm hpc hok hrsp h12 hbp h15 hrdi
   · -- written, `a` below the first own range: 6287
     obtain ⟨hm, hc, hpc⟩ := hl
     have c0 : (cBelow (.load 1 224 4) 12).eval E = true := hc.1
@@ -602,7 +602,7 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     have hlk : (r.s.slot r.ac).1.state = .linked := by simpa using c3
     obtain ⟨-, hok, -, -, -, -, hrsp, h12, hbp, hrdi⟩ := ok_KO_grow
     exact evGrow (obs_over_out hown hlk (notInRange_below rfl c1)) (by rw [hfst, hlk]; decide)
-      hm hpc hok hrsp h12 hbp hrdi
+      hm hpc hok hrsp h12 hbp h15 hrdi
   · -- linked, past the next segment's first frame: the event
     obtain ⟨hm, hc, hpc⟩ := hl
     have c1 : (cPast 58 (.load 1 244 4)).eval E = true := hc.2.1
@@ -621,7 +621,7 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     have hlk : (r.s.slot r.ac).1.state = .linked := by simpa using c4
     obtain ⟨-, hok, -, -, -, -, hrsp, h12, hbp, hrdi⟩ := ok_KO_grow
     exact evGrow (obs_over_out hown hlk (notInRange_past rfl c1)) (by rw [hfst, hlk]; decide)
-      hm hpc hok hrsp h12 hbp hrdi
+      hm hpc hok hrsp h12 hbp h15 hrdi
   · -- linked inside the next segment's first frame: given up on
     obtain ⟨hm, hc, hpc⟩ := hl
     have c0 : (cPast 58 (.load 1 244 4)).eval E = false := hc.1

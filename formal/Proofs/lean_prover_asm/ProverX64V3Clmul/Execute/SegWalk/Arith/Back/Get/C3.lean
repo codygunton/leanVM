@@ -71,13 +71,13 @@ theorem from_CV (hp : Placed code k) {align : Nat}
       Match (CV.envAt k g st.data) S st1.data → st1.pc = Host.addrOf (k + XI.i) →
       edgeOk2 σc CV XI 2 S lim = true → (s1 r ha).observe r.ac = (cl, t') →
       (rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+        reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
         MulMid r.c r.aa r.ab r.ac t' st1.data) → Eventually (step1 Host.exe) (TG k r ha) st1 := by
     intro st1 S lim t' hm hpc hok hobs hM
     have hs2 : s2 r ha = t' := by rw [s2, hobs]
     have hv2 : vc r ha = cl.word := by rw [vc, hobs]
-    exact to_XI hA CV_ok hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ fun hg' hr hdf h12 hbp ↦
-      ⟨hg', hs2 ▸ hM hr hdf h12 hbp, hXc, hv2 ▸ hLc⟩
+    exact to_XI hA CV_ok hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ fun hg' hr hdf h12 hbp h15 ↦
+      ⟨hg', hs2 ▸ hM hr hdf h12 hbp h15, hXc, hv2 ▸ hLc⟩
   -- the direct pushes' room
   have toCG0 : ∀ {st1 : MachineState} {S : SState}, Match (CV.envAt k g st.data) S st1.data →
       st1.pc = Host.addrOf (k + CG0.i) →
@@ -90,8 +90,8 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     have hg' : r.Gh (gOf (σc ++ [(66, .load 1 16 8)]) (CV.envAt k g st.data)) :=
       gh_of hg ⟨rfl, rfl, rfl, rfl⟩
     exact hCG0 hev (AtP.plain hA CV_ok CG0_ok rfl hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      fun _ hr hdf h12 hbp ↦ ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) hsame hr
-          (hdf.trans M.df) h12 hbp, ⟨h1.x.events.cap.toNat, by
+      fun _ hr hdf h12 hbp h15 ↦ ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) hsame hr
+          (hdf.trans M.df) h12 hbp h15, ⟨h1.x.events.cap.toNat, by
             have := seg_word_kept (o := 0) (n := 8) P M hsame (by decide) (by
               rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hcap)
             rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this,
@@ -107,9 +107,9 @@ theorem from_CV (hp : Placed code k) {align : Nat}
       S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
       (s1 r ha).observe r.ac = (cl, t.event (.unwritten r.ac)) →
       Eventually (step1 Host.exe) (TG k r ha) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp hev
+    intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
     refine AtP.callGrow hG P hA CV_ok CG0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      (by decide) hrsp h12 hbp hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
+      (by decide) hrsp h12 hbp h15 hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
     obtain ⟨hg2, M2, hroom⟩ := hB.p
     refine hCG0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩,
       hX.of (gC_var (by decide) rfl) (gC_var (by decide) rfl) (gC_var (by decide) rfl)
@@ -126,10 +126,10 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_false', and_true] at hc'
   · -- own, unwritten: kept
     obtain ⟨ho, hu⟩ := hc'
-    exact toXI hm hpc ok_CV_XI.1 (obs_unwritten_own hu ho) fun hr hdf h12 hbp ↦
+    exact toXI hm hpc ok_CV_XI.1 (obs_unwritten_own hu ho) fun hr hdf h12 hbp h15 ↦
       MulMid.frame P.op M (leaf_kept' hA hm)
         (leaf_back P hA CV_ok hg hm (edgeOk2_writes ok_CV_XI.1) (by decide)) hr (hdf.trans M.df)
-        h12 hbp
+        h12 hbp h15
   · obtain ⟨hne, ho, hu⟩ := hc'
     exact toCG0 hm hpc ok_CV_CG0.1 hne (obs_event (.inl hu) ho)
   · obtain ⟨-, ho, hu⟩ := hc'
@@ -140,16 +140,16 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     obtain ⟨hnl, hnu⟩ := hc'
     have hw : cl.state = .written := by
       cases h : cl.state <;> simp_all
-    exact toXI hm hpc ok_CV_XI.2.1 (obs_written hw) fun hr hdf h12 hbp ↦
+    exact toXI hm hpc ok_CV_XI.2.1 (obs_written hw) fun hr hdf h12 hbp h15 ↦
       MulMid.frame P.op M (leaf_kept' hA hm)
         (leaf_back P hA CV_ok hg hm (edgeOk2_writes ok_CV_XI.2.1) (by decide)) hr (hdf.trans M.df)
-        h12 hbp
+        h12 hbp h15
   · -- own, linked: given up on
     obtain ⟨ho, hl, -⟩ := hc'
-    exact toXI hm hpc ok_CV_XI.2.2.1 (obs_linked_own hl ho) fun hr hdf h12 hbp ↦
+    exact toXI hm hpc ok_CV_XI.2.2.1 (obs_linked_own hl ho) fun hr hdf h12 hbp h15 ↦
       MulMid.abandon P.op M (leaf_kept' hA hm)
         (leaf_mem P hA CV_ok hg hm (edgeOk2_writes ok_CV_XI.2.2.1) (by decide))
-        (flag_byte CV_ok.rs hg hm wr_ab.2.2.2.2.1) hr (hdf.trans M.df) h12 hbp
+        (flag_byte CV_ok.rs hg hm wr_ab.2.2.2.2.1) hr (hdf.trans M.df) h12 hbp h15
   · obtain ⟨hne, hb1, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next r.ac = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
@@ -174,10 +174,10 @@ theorem from_CV (hp : Placed code k) {align : Nat}
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc'
     have hin : inRange t.seg.next r.ac = true := by
       rw [inRange_eq]; simp only [Bool.and_eq_true, decide_eq_true_eq]; omega
-    exact toXI hm hpc ok_CV_XI.2.2.2 (obs_linked_next hl ho hin) fun hr hdf h12 hbp ↦
+    exact toXI hm hpc ok_CV_XI.2.2.2 (obs_linked_next hl ho hin) fun hr hdf h12 hbp h15 ↦
       MulMid.abandon P.op M (leaf_kept' hA hm)
         (leaf_mem P hA CV_ok hg hm (edgeOk2_writes ok_CV_XI.2.2.2) (by decide))
-        (flag_byte CV_ok.rs hg hm wr_ab.2.2.2.2.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte CV_ok.rs hg hm wr_ab.2.2.2.2.2) hr (hdf.trans M.df) h12 hbp h15
 
 /-- **From `CG0`**: to the event's slot (`CGS`). -/
 theorem from_CG0 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CG0 (QCG0 r ha) g st)

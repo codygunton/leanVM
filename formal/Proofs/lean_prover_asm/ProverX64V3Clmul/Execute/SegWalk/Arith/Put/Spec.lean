@@ -173,7 +173,8 @@ theorem rowPre_of (H : PPre X) (ht : X.t = X.ac) (hnb : X.s.seg.nbump = 2)
       · exact hnr 2048 24 (by decide) (by decide) (by decide) hin
   refine ⟨Mid.of_step M H.step H.rows H.on H.frame H.lk H.rowsOff hs hW
       (fun p h ↦ WP_ro H (putFr_in H) h) hkp.1 hkp.2
-      (cut_rsp (B := exit) (rest := []) rfl rfl hA hg) hdf (fun p hp hfw ↦ ?_)
+      (cut_rsp (B := exit) (rest := []) rfl rfl hA hg) hdf
+      ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)) (fun p hp hfw ↦ ?_)
       (hw M.acW (by decide) (by decide)) (hw M.acW48 (by decide) (by decide))
       (hw M.tag (by decide) (by decide)) hseg (hw M.pendW (by decide) (by decide))
       (hw M.fixW (by decide) (by decide)), ?_,

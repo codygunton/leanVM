@@ -49,7 +49,8 @@ theorem handed_push {G : BitVec 64 → Prop} {b : BitVec 64} {k : Nat}
 /-- **A step, then the row's push**: `hs0` from the handler's entry `m0` to `m` (RSP as at the
 entry); from `m` to `m2` a run that writes `W` and the rows' blocks `rb`, gives back only those,
 keeps the machine (`hH`, the same tables) and swaps `rb` for `rb'`, each new one handed out; the
-rows' blocks live at the entry, apart from the machine's and `TABLE`'s new ones: one `OpStep`. -/
+rows' blocks live at the entry, apart from the machine's and `TABLE`'s new ones, the new rows'
+blocks apart from the machine's and `TABLE`'s: one `OpStep`. -/
 theorem opStep_of_push (hl : LiveApart σ m0.dmem) (hb : BlocksLive σ m0.dmem h.blocks)
     (hs0 : SegStep rt S σ sa h s pg pgt ga n gh tb W σ1 h1 s1 tb1 m0 m)
     (hrsp : rspOf m = rspOf m0) {rb rb' : List Region}
@@ -58,14 +59,16 @@ theorem opStep_of_push (hl : LiveApart σ m0.dmem) (hb : BlocksLive σ m0.dmem h
     (hls : LiveSwap σ1 σ2 rb rb')
     (hhd : ∀ b ∈ rb', b ∈ rb ∨ Handed S σ1 σ2 (InRegions rb) m m2 b.1 b.2)
     (hrb : ∀ b ∈ rb, b ∈ σ.live ∧ b ∉ h.blocks ∧ 0 < b.2)
-    (hrbT : ∀ b ∈ rb, b ∉ tableNew tb tb1) :
+    (hrbT : ∀ b ∈ rb, b ∉ tableNew tb tb1)
+    (hap : ∀ b ∈ rb', ∀ r ∈ h1.blocks ++ tableNew tb tb1, Apart b.1 b.2 r.1 r.2) :
     OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ2 h1 s2 tb1 rb' m0 m2 := by
   have hla2 : LiveApart σ2 m2.dmem := hf.2.2.1
   have hk2 : Kept m.dmem m2.dmem := hf.1
   -- A row block is none of the tables' after the step.
   have rbNot : ∀ b ∈ rb, b ∉ h1.blocks := fun b hb' hb1 ↦
     hs0.not_new hl hb (hrb b hb').1 (hrb b hb').2.1 (hrb b hb').2.2 hb1
-  refine ⟨?_, hH, hg.trans hs0.g, hs0.table, fun b ↦ ?_, fun b hb' ↦ ?_, fun b hbt ↦ ?_⟩
+  refine ⟨?_, hH, hg.trans hs0.g, hs0.table, fun b ↦ ?_, fun b hb' ↦ ?_, fun b hbt ↦ ?_,
+    hs0.empty, hap⟩
   · -- the frame: the step's, then the push's
     refine (ProverX64V3Clmul.KeccakGkr.Frame.trans hs0.frame hf).mono (fun p hp ↦ ?_)
       fun p hp ↦ ?_

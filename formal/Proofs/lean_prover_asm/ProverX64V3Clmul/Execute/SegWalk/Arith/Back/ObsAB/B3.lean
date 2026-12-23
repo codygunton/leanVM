@@ -67,9 +67,9 @@ theorem from_PB2 (hp : Placed code k) (P : r.Pre) (hA : AtP k r PB2 (QPB2 r) g s
   have hsame := leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine hnext (AtP.toNew (σ := [(63, cellA 57)]) hA PB2_ok CB_ok hg hm hpc ok_PB2_CB.1
     ⟨rfl, rfl, rfl, rfl⟩ hca (cell_region H hF hi) (no_alias rfl)
-    fun hr hdf h12 hbp ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_, ?_⟩, xj_of rfl hX⟩)
+    fun hr hdf h12 hbp h15 ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_, ?_⟩, xj_of rfl hX⟩)
   · rw [hsl]
-    exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp
+    exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15
   · show CellAt _ ((cellA 57).eval (PB2.envAt k g st.data)) _
     rw [hca]
     exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
@@ -94,9 +94,9 @@ theorem from_OB (hp : Placed code k) (P : r.Pre) (hA : AtP k r OB (QOB r) g st)
     (p := 3) (by decide)
   have hok : edgeOk2 [] OB CB 3 wOB.S0 OB.dirty = true := ok_OB_CB.1
   have hB := AtP.step (B := CB) (Q' := QCB r) (σ := []) (p := 3) hA hm hpc hok OB_ok CB_ok hfr
-    (no_alias rfl) hg' fun hr hdf h12 hbp ↦ by
+    (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦ by
       refine ⟨⟨hg', ?_, ?_, ?_⟩, xj_of rfl hX⟩
-      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp
+      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15
       · rw [h63]
         exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
       · rw [h65, ho]

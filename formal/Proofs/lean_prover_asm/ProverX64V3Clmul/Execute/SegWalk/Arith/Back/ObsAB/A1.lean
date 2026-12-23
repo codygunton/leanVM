@@ -73,14 +73,14 @@ theorem to_J {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {more
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + 7620))
     {v : Sym} (hok : edgeOk2 [(64, v)] A J 2 S A.dirty = true)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (r.s.observe r.aa).2 st1.data ∧
         (v.eval (A.envAt k g st.data)).toNat % 256 = stateCode (r.s.observe r.aa).1.state) :
     TA k r st1 := by
   have hg' : r.Gh (gOf [(64, v)] (A.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
   refine .inl ⟨_, AtP.step (B := J) (σ := [(64, v)]) (p := 2) hA hm hpc hok hAk J_ok
-    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp ↦ ?_⟩
-  obtain ⟨M, hc⟩ := hQ hr hdf h12 hbp
+    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦ ?_⟩
+  obtain ⟨M, hc⟩ := hQ hr hdf h12 hbp h15
   exact ⟨hg', M, hc⟩
 
 /-- **From `CA1`**: `a`'s cell's state decides; linked, the segment given up on. -/
@@ -104,11 +104,11 @@ theorem from_CA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CA1 (QCA1 r) g s
     rw [Get.st1b_eval hz] at h0
     have hlk : (r.s.slot r.aa).1.state = .linked := of_decide_eq_true h0
     simp only [hlk, ↓reduceIte] at hobs
-    refine .done _ (to_J hA CA1_ok hg hm hpc ok_CA1_J0.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
+    refine .done _ (to_J hA CA1_ok hg hm hpc ok_CA1_J0.1 fun hr hdf h12 hbp h15 ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA hrs hg hm wr_ab.1.1).mono fun _ h ↦ .inr h)
-        (flag_byte hrs hg hm wr_ab.1.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte hrs hg hm wr_ab.1.2) hr (hdf.trans M.df) h12 hbp h15
     · rw [hobs, hlk]
       rw [mod256_low]
       show (low .W8 (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 1))).toNat = 1
@@ -121,10 +121,10 @@ theorem from_CA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CA1 (QCA1 r) g s
     rw [Get.st1b_eval hz] at h0
     have hlk : ¬ (r.s.slot r.aa).1.state = .linked := of_decide_eq_false h0
     simp only [hlk, ↓reduceIte] at hobs
-    refine .done _ (to_J hA CA1_ok hg hm hpc ok_CA1_J1.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
+    refine .done _ (to_J hA CA1_ok hg hm hpc ok_CA1_J1.1 fun hr hdf h12 hbp h15 ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.1 p)
-        hr (hdf.trans M.df) h12 hbp
+        hr (hdf.trans M.df) h12 hbp h15
     · rw [hobs]
       rw [show (stS 2).eval (CA1.envAt k g st.data) = _ from hz,
         toNat_ofNat_lt (by have := stateCode_lt (r.s.slot r.aa).1.state; omega)]
@@ -185,8 +185,8 @@ theorem from_E1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r E1 (QE1 r) g st)
     refine hnext (AtP.step (B := PA1) (σ := σslot 12) (p := 2) hA hm hpc ok_E1_PA1.1 E1_ok PA1_ok
       (fresh_3 PA1_ok.rs hg' (by rw [h60]; exact rm.of_kept hk) (by rw [h60]; exact rn)
         (by rw [h60]; exact rf) (by rw [h60]; exact rs)) ?_ hg'
-      fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr (hdf.trans M.df)
-        h12 hbp, hown, hi, h60⟩)
+      fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr (hdf.trans M.df)
+        h12 hbp h15, hown, hi, h60⟩)
     intro q hq
     simp only [PA1, mk, List.mem_singleton] at hq
     subst hq
@@ -232,8 +232,8 @@ theorem from_PA1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r PA1 (QPA1 r) g s
   refine hnext (AtP.step (B := CA1) (σ := σcell 56) (p := 2) hA hm hpc ok_PA1_CA1.1 PA1_ok CA1_ok
     (fresh_3 CA1_ok.rs hg' (by rw [h63]; exact rm.of_kept hk) (by rw [h63]; exact rn)
       (by rw [h63]; exact rf) (by rw [h63]; exact rs)) ?_ hg'
-    fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr (hdf.trans M.df)
-      h12 hbp, hown, hi, h63⟩)
+    fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M hk (fun p _ ↦ hsame p) hr (hdf.trans M.df)
+      h12 hbp h15, hown, hi, h63⟩)
   intro q hq
   simp only [CA1, mk, cellAl, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl <;> dsimp only <;>

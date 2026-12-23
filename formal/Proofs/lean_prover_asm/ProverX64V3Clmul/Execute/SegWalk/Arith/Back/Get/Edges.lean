@@ -48,29 +48,29 @@ public section
 
 /-! ## The cuts' shapes -/
 
-theorem KE_ok : CutOk KE [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KO_ok : CutOk KO slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KC_ok : CutOk KC cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KA_ok : CutOk KA [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KS_ok : CutOk KS slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KR_ok : CutOk KR cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KV_ok : CutOk KV cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KG0_ok : CutOk KG0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KGS_ok : CutOk KGS [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KZ_ok : CutOk KZ [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem CE_ok : CutOk CE [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem CO_ok : CutOk CO slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem KE_ok : CutOk KE [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KO_ok : CutOk KO slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KC_ok : CutOk KC cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KA_ok : CutOk KA [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KS_ok : CutOk KS slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KR_ok : CutOk KR cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KV_ok : CutOk KV cellR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KG0_ok : CutOk KG0 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KGS_ok : CutOk KGS [(61, 8)] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem KZ_ok : CutOk KZ [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem CE_ok : CutOk CE [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem CO_ok : CutOk CO slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
 theorem CC_ok : CutOk CC cellR :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ List.mem_singleton.1 h⟩
-theorem CT_ok : CutOk CT [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem CS_ok : CutOk CS slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ List.mem_singleton.1 h⟩
+theorem CT_ok : CutOk CT [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem CS_ok : CutOk CS slotR := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
 theorem CR_ok : CutOk CR cellR :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ List.mem_singleton.1 h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ List.mem_singleton.1 h⟩
 theorem CV_ok : CutOk CV cellR :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ List.mem_singleton.1 h⟩
-theorem CG0_ok : CutOk CG0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem CGS_ok : CutOk CGS [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem XI_ok : CutOk XI [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ List.mem_singleton.1 h⟩
+theorem CG0_ok : CutOk CG0 [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem CGS_ok : CutOk CGS [(61, 8)] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
+theorem XI_ok : CutOk XI [] := ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ by cases h⟩
 
 /-! ## `get(k)`'s edges -/
 

@@ -71,8 +71,8 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         r.c.pgt + BitVec.ofNat 64 (8 * (r.ab / 65536)) := slotS_eval hx hpt
     refine hPB2 (AtP.toNew hA J_ok PB2_ok hg hm hpc ok_J_PB2.1 ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slot_alias rfl rfl (by rw [gOf_var rfl]; exact hx) hpt h60)
-      fun hr hdf h12 hbp ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
-        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.1) hr (hdf.trans M.df) h12 hbp,
+      fun hr hdf h12 hbp h15 ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.1) hr (hdf.trans M.df) h12 hbp h15,
         ho, hi, h60, xj_of rfl hX'⟩, ?_⟩)
     show low .W8 ((blS 7 (.var 64)).eval (J.envAt k g st.data)) = 0#8
     rw [hblow, h2]; rfl
@@ -132,8 +132,8 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         r.c.pgt + BitVec.ofNat 64 (8 * (r.ab / 65536)) := slotS_eval hx hpt
     exact hPB1 (AtP.toNew hA J_ok PB1_ok hg hm hpc ok_J_PB1.1 ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slot_alias rfl rfl (by rw [gOf_var rfl]; exact hx) hpt h60)
-      fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
-        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.2.2) hr (hdf.trans M.df) h12 hbp,
+      fun hr hdf h12 hbp h15 ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.2.2) hr (hdf.trans M.df) h12 hbp h15,
         hown1 hr1, hi, h60, xj_of rfl hX'⟩)
 
 end

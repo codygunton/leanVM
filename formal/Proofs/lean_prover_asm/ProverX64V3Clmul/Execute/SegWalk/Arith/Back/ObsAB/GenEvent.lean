@@ -140,8 +140,8 @@ theorem AtP.toEvent (P : r.Pre) (hA : AtP k r A Q g st) (hQ : QE r s0 g st.data)
   have hg' : r.Gh g' := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
   have hsame := leaf_none hA hm hw
   refine AtP.toNew hA hAk hBk hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ h61' (event_region H hF hlt')
-    ?_ fun hr hdf h12 hbp ↦ hQ' _ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm)
-      (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp, cap, h1.x.events.ptr.toNat,
+    ?_ fun hr hdf h12 hbp h15 ↦ hQ' _ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm)
+      (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15, cap, h1.x.events.ptr.toNat,
       hcapW.of_agree fun i _ ↦ hsame _, (W.2.2.2.2.2.2.2.2.2.1).of_agree fun i _ ↦ hsame _, hlt,
       h66', by rw [h61']; congr 1; apply BitVec.eq_of_toNat_eq; simp⟩
   -- the slot's alias
@@ -218,8 +218,8 @@ theorem AtP.pushEvent (P : r.Pre) (hB : AtP k r B Q g st) (hQ : QS r s0 g st.dat
   have hk := leaf_kept' hB hm
   exact AtP.step hB hm hpc hok hBk hCk (fresh_le (by rw [hCk.rs]; decide))
     (by rw [hal]; intro q hq; cases hq)
-    (gh_of hg hσ) fun hr hdf h12 hbp ↦ hQ' (MulMid.event P.op M hk hcapW hptrW hlt hs hlenW hev hr
-      (hdf.trans M.df) h12 hbp)
+    (gh_of hg hσ) fun hr hdf h12 hbp h15 ↦ hQ' (MulMid.event P.op M hk hcapW hptrW hlt hs hlenW hev hr
+      (hdf.trans M.df) h12 hbp h15)
 
 end
 

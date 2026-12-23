@@ -88,13 +88,13 @@ theorem to_XK {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {mor
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + 7713))
     (hok : edgeOk2 [] A XK 2 S A.dirty = true)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) st1.data)
     (hne : hasA r.s r.aa ≠ hasB r.s r.aa r.ab) : Eventually (step1 Host.exe) (TX k r) st1 := by
   have hg' : r.Gh (gOf [] (A.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
   exact .done _ (exitK (AtP.step (B := XK) (σ := []) (p := 2) hA hm hpc hok hAk XK_ok
-    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp ↦
-      ⟨hg', hQ hr hdf h12 hbp, by unfold XJ; rw [gOf_var rfl]; exact hX⟩) hne)
+    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
+      ⟨hg', hQ hr hdf h12 hbp h15, by unfold XJ; rw [gOf_var rfl]; exact hX⟩) hne)
 
 /-- **A leaf at `XR`**, `a`'s and `b`'s written the same: `ReadsPre`. -/
 theorem to_XR {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {more : List (Nat × Nat)}
@@ -102,13 +102,13 @@ theorem to_XR {A : Cut2} {Q : (Nat → BitVec 64) → MachineData → Prop} {mor
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + 8895))
     (hok : edgeOk2 [] A XR 2 S A.dirty = true)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
-      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) st1.data)
     (heq : hasA r.s r.aa = hasB r.s r.aa r.ab) : Eventually (step1 Host.exe) (TX k r) st1 := by
   have hg' : r.Gh (gOf [] (A.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
   exact .done _ (exitR (AtP.step (B := XR) (σ := []) (p := 2) hA hm hpc hok hAk XR_ok
-    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp ↦
-      ⟨hg', hQ hr hdf h12 hbp, by unfold XJ; rw [gOf_var rfl]; exact hX⟩) heq)
+    (fresh_le (by decide)) (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
+      ⟨hg', hQ hr hdf h12 hbp h15, by unfold XJ; rw [gOf_var rfl]; exact hX⟩) heq)
 
 end
 

@@ -280,16 +280,17 @@ theorem edgeOk2_writes {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Na
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
-/-- **A leaf's registers**: RSP `R`, the direction flag, R12, RBP the cut's. -/
+/-- **A leaf's registers**: RSP `R`, the direction flag, R12, RBP, R15 the cut's. -/
 theorem leaf_regs (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk A more)
     (hg : r.Gh g) (hm : Match (A.envAt k g st.data) S st1.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (h12 : S.reg .r12 = some (.var 12))
-    (hbp : S.reg .rbp = some (.var 7)) :
+    (hbp : S.reg .rbp = some (.var 7)) (h15 : S.reg .r15 = some (.var 15)) :
     rspOf st1.data = r.c.R ∧ st1.data.df = st.data.df ∧ reg st1.data .r12 = reg st.data .r12 ∧
-      reg st1.data .rbp = reg st.data .rbp :=
+      reg st1.data .rbp = reg st.data .rbp ∧ reg st1.data .r15 = reg st.data .r15 :=
   ⟨leaf_rsp hAk.rs hg hm hrsp, hm.df,
     (hm.regs .r12 _ h12).trans ((hA.fixed.regs .r12).trans (hA.reg_eq hAk.r12).symm),
-    (hm.regs .rbp _ hbp).trans ((hA.fixed.regs .rbp).trans (hA.reg_eq hAk.rbp).symm)⟩
+    (hm.regs .rbp _ hbp).trans ((hA.fixed.regs .rbp).trans (hA.reg_eq hAk.rbp).symm),
+    (hm.regs .r15 _ h15).trans ((hA.fixed.regs .r15).trans (hA.reg_eq hAk.r15).symm)⟩
 
 /-- **A leaf's memory**, its writes in the frame's `backW` and the abandoned flag. -/
 theorem leaf_mem (P : r.Pre) (hA : AtP k r A Q g st) {more : List (Nat × Nat)}
@@ -324,7 +325,8 @@ theorem AtP.plain (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutO
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     (hQ : r.Gh (gOf σ (A.envAt k g st.data)) → rspOf st1.data = r.c.R →
       st1.data.df = st.data.df → reg st1.data .r12 = reg st.data .r12 →
-      reg st1.data .rbp = reg st.data .rbp → Q' (gOf σ (A.envAt k g st.data)) st1.data) :
+      reg st1.data .rbp = reg st.data .rbp → reg st1.data .r15 = reg st.data .r15 →
+      Q' (gOf σ (A.envAt k g st.data)) st1.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st1 :=
   AtP.step hA hm hpc hok hAk hBk (fresh_le (by rw [hBk.rs]; decide)) (no_alias hal)
     (gh_of hg hσ) (hQ (gh_of hg hσ))
@@ -446,13 +448,13 @@ theorem to_zero (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk 
     (hg : r.Gh g) (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : st1.pc = Host.addrOf (k + 10497))
     (hS : S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r12 = some (.var 12) ∧
-      S.reg .rbp = some (.var 7)) (hz : vk r ha = 0)
+      S.reg .rbp = some (.var 7) ∧ S.reg .r15 = some (.var 15)) (hz : vk r ha = 0)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
       reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
-      MulMid r.c r.aa r.ab r.ac (s1 r ha) st1.data) :
+      reg st1.data .r15 = reg st.data .r15 → MulMid r.c r.aa r.ab r.ac (s1 r ha) st1.data) :
     Eventually (step1 Host.exe) (TG k r ha) st1 := by
-  obtain ⟨h1, h2, h3, h4⟩ := leaf_regs hA hAk hg hm hS.1 hS.2.1 hS.2.2
-  exact .done _ (.inl ⟨hpc, hz, ⟨(hQ h1 h2 h3 h4).toMid⟩⟩)
+  obtain ⟨h1, h2, h3, h4, h5⟩ := leaf_regs hA hAk hg hm hS.1 hS.2.1 hS.2.2.1 hS.2.2.2
+  exact .done _ (.inl ⟨hpc, hz, ⟨(hQ h1 h2 h3 h4 h5).toMid⟩⟩)
 
 /-- **The bounds panic** from a cut of the piece's. -/
 theorem panic_get (hp : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k)

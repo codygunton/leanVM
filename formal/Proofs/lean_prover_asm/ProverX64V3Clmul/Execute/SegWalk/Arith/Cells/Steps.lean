@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
 - `inLim_frame`: the walks' writes are in the frame;
 - `next_rs`: a leaf at a cut over `rs`, `PF` carried (the ghosts, the direction flag, memory
   changed only in the frame);
-- `op_end`: at a cut over `rs` with `dirtyRs`, the handler's end so far (`OpEnd`): a frame byte
+- `op_end`: at a cut over `rs` with `dirtyRs`, R15 the entry's, the handler's end so far (`OpEnd`): a frame byte
   outside `fw` is in no dirty range, not the callees' outer memory and mapped, so the entry's;
 - `back_pre`: the cut `exitBack` is `back`'s precondition.
 -/
@@ -125,7 +125,8 @@ theorem not_dirty (H : OpPre c) {env : Env}
 
 /-- **The handler's end so far at a cut over `rs`**, RSP `R`. -/
 theorem op_end (H : OpPre c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty = dirtyRs)
-    (hrsp : B.S.reg .rsp = some (.ptr 0 8)) {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hrsp : B.S.reg .rsp = some (.ptr 0 8)) (hr15 : B.S.reg .r15 = some (.var 15))
+    {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 8 (Out c.toHCtx) NoH B P g st)
     (hg : Gh c g) (hdf : st.data.df = false) : OpEnd c (fw c) st.data where
   rsp := by
@@ -135,6 +136,7 @@ theorem op_end (H : OpPre c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty = dirtyR
     rw [base_rs (k := k) hrs, hg.base]
     exact BitVec.sub_add_cancel _ _
   df := hdf
+  r15 := (hA.m.regs .r15 _ hr15).trans (hA.fixed.regs .r15)
   keep p hp hfw := hA.frame p fun h ↦ by
     have hi : (p - (c.R - 8#64)).toNat < frameBytes + 8 := hp
     have hpe : c.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p := base_off _ _
