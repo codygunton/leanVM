@@ -6,7 +6,6 @@ public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverAsm.Bus.X64.Sort.QsL.Code
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Sort.QsP.Cuts
 public meta import ProverAsm.Bus.X64.Sort.QsL.Code
@@ -225,73 +224,73 @@ theorem covFeALp : (feA.dirty ++ limF).all (covered (σFeLp wFeA.S1) [] feA lp) 
 
 theorem chkLp : ∀ lv, run code (jumpTable code) cuts lp.i lp.S = some lv →
     lv.all (QsL.lpOk sP heapsortLabel median3Label) = true := by
-  intro lv h; rw [wLp] at h; cases h; heavy_decide
+  intro lv h; rw [wLp] at h; cases h; decide +kernel
 
 theorem chkM3 : ∀ lv, run code (jumpTable code) cuts m3.i m3.S = some lv → lv.all (QsL.m3Ok sP) = true := by
-  intro lv h; rw [wM3] at h; cases h; heavy_decide
+  intro lv h; rw [wM3] at h; cases h; decide +kernel
 
 theorem chkAn : ∀ lv, run code (jumpTable code) cuts an.i an.S = some lv → lv.all (QsL.anOk sP an) = true := by
-  intro lv h; rw [wAn] at h; cases h; heavy_decide
+  intro lv h; rw [wAn] at h; cases h; decide +kernel
 
 theorem chkAnB : ∀ lv, run code (jumpTable code) cuts anB.i anB.S = some lv → lv.all (QsL.anOk sP anB) = true := by
-  intro lv h; rw [wAnB] at h; cases h; heavy_decide
+  intro lv h; rw [wAnB] at h; cases h; decide +kernel
 
 theorem chkMlS : ∀ lv, run code (jumpTable code) cuts mlS.i mlS.S = some lv → lv.all (QsL.tOk sP false false true) = true := by
-  intro lv h; rw [wMlS] at h; cases h; heavy_decide
+  intro lv h; rw [wMlS] at h; cases h; decide +kernel
 
 theorem chkMlA : ∀ lv, run code (jumpTable code) cuts mlA.i mlA.S = some lv → lv.all (QsL.tOk sP false false false) = true := by
-  intro lv h; rw [wMlA] at h; cases h; heavy_decide
+  intro lv h; rw [wMlA] at h; cases h; decide +kernel
 
 theorem chkMeS : ∀ lv, run code (jumpTable code) cuts meS.i meS.S = some lv → lv.all (QsL.tOk sP true false true) = true := by
-  intro lv h; rw [wMeS] at h; cases h; heavy_decide
+  intro lv h; rw [wMeS] at h; cases h; decide +kernel
 
 theorem chkMeA : ∀ lv, run code (jumpTable code) cuts meA.i meA.S = some lv → lv.all (QsL.tOk sP true false false) = true := by
-  intro lv h; rw [wMeA] at h; cases h; heavy_decide
+  intro lv h; rw [wMeA] at h; cases h; decide +kernel
 
 theorem chkTlS : ∀ lv, run code (jumpTable code) cuts tlS.i tlS.S = some lv → lv.all (QsL.tOk sP false true true) = true := by
-  intro lv h; rw [wTlS] at h; cases h; heavy_decide
+  intro lv h; rw [wTlS] at h; cases h; decide +kernel
 
 theorem chkTlA : ∀ lv, run code (jumpTable code) cuts tlA.i tlA.S = some lv → lv.all (QsL.tOk sP false true false) = true := by
-  intro lv h; rw [wTlA] at h; cases h; heavy_decide
+  intro lv h; rw [wTlA] at h; cases h; decide +kernel
 
 theorem chkTeS : ∀ lv, run code (jumpTable code) cuts teS.i teS.S = some lv → lv.all (QsL.tOk sP true true true) = true := by
-  intro lv h; rw [wTeS] at h; cases h; heavy_decide
+  intro lv h; rw [wTeS] at h; cases h; decide +kernel
 
 theorem chkTeA : ∀ lv, run code (jumpTable code) cuts teA.i teA.S = some lv → lv.all (QsL.tOk sP true true false) = true := by
-  intro lv h; rw [wTeA] at h; cases h; heavy_decide
+  intro lv h; rw [wTeA] at h; cases h; decide +kernel
 
 theorem chkPl0 : ∀ lv, run code (jumpTable code) cuts pl0.i pl0.S = some lv → lv.all (QsL.pcOk sP false 1 0) = true := by
-  intro lv h; rw [wPl0] at h; cases h; heavy_decide
+  intro lv h; rw [wPl0] at h; cases h; decide +kernel
 
 theorem chkPl1 : ∀ lv, run code (jumpTable code) cuts pl1.i pl1.S = some lv → lv.all (QsL.pcOk sP false 1 24) = true := by
-  intro lv h; rw [wPl1] at h; cases h; heavy_decide
+  intro lv h; rw [wPl1] at h; cases h; decide +kernel
 
 theorem chkPlA : ∀ lv, run code (jumpTable code) cuts plA.i plA.S = some lv → lv.all (QsL.pcOk sP false 2 0) = true := by
-  intro lv h; rw [wPlA] at h; cases h; heavy_decide
+  intro lv h; rw [wPlA] at h; cases h; decide +kernel
 
 theorem chkPe0 : ∀ lv, run code (jumpTable code) cuts pe0.i pe0.S = some lv → lv.all (QsL.pcOk sP true 1 0) = true := by
-  intro lv h; rw [wPe0] at h; cases h; heavy_decide
+  intro lv h; rw [wPe0] at h; cases h; decide +kernel
 
 theorem chkPe1 : ∀ lv, run code (jumpTable code) cuts pe1.i pe1.S = some lv → lv.all (QsL.pcOk sP true 1 24) = true := by
-  intro lv h; rw [wPe1] at h; cases h; heavy_decide
+  intro lv h; rw [wPe1] at h; cases h; decide +kernel
 
 theorem chkPeA : ∀ lv, run code (jumpTable code) cuts peA.i peA.S = some lv → lv.all (QsL.pcOk sP true 2 0) = true := by
-  intro lv h; rw [wPeA] at h; cases h; heavy_decide
+  intro lv h; rw [wPeA] at h; cases h; decide +kernel
 
 theorem chkFs0 : ∀ lv, run code (jumpTable code) cuts fs0.i fs0.S = some lv → lv.all (QsL.fsOk sP quicksortLabel true) = true := by
-  intro lv h; rw [wFs0] at h; cases h; heavy_decide
+  intro lv h; rw [wFs0] at h; cases h; decide +kernel
 
 theorem chkFsA : ∀ lv, run code (jumpTable code) cuts fsA.i fsA.S = some lv → lv.all (QsL.fsOk sP quicksortLabel false) = true := by
-  intro lv h; rw [wFsA] at h; cases h; heavy_decide
+  intro lv h; rw [wFsA] at h; cases h; decide +kernel
 
 theorem chkFe0 : ∀ lv, run code (jumpTable code) cuts fe0.i fe0.S = some lv → lv.all (QsL.feOk sP smallSortLabel true) = true := by
-  intro lv h; rw [wFe0] at h; cases h; heavy_decide
+  intro lv h; rw [wFe0] at h; cases h; decide +kernel
 
 theorem chkFeA : ∀ lv, run code (jumpTable code) cuts feA.i feA.S = some lv → lv.all (QsL.feOk sP smallSortLabel false) = true := by
-  intro lv h; rw [wFeA] at h; cases h; heavy_decide
+  intro lv h; rw [wFeA] at h; cases h; decide +kernel
 
 theorem chkRq : ∀ lv, run code (jumpTable code) cuts rq.i rq.S = some lv → lv.all (QsL.rqOk sP smallSortLabel) = true := by
-  intro lv h; rw [wRq] at h; cases h; heavy_decide
+  intro lv h; rw [wRq] at h; cases h; decide +kernel
 
 end
 
