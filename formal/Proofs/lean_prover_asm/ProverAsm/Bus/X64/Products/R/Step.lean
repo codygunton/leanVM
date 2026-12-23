@@ -266,7 +266,7 @@ theorem fresh_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   · rcases hy i hi with (h | h | h) | h
     · exact .inl (.inl h)
     · exact .inr (Option.isNone_iff_eq_none.mp h)
-    · exact .inl (.inr (.inr (.inr (line_blocks h))))
+    · exact .inl (Out.line (line_blocks h))
     · exact .inl (.inr (.inr (.inl h)))
 
 /-! ## `rt → hd` -/
@@ -295,7 +295,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hD : (env.vars 26).toNat < 64 := by
     show (g 26).toNat < 64
     rw [hpr.D]; exact hpr.D64
-  obtain ⟨σ, -, -, -, -, -, hly⟩ := hpr.rt
+  obtain ⟨σ, -, -, -, -, -, hly, -⟩ := hpr.rt
   /- own region `t`: tree `t`'s root layer's `Vec`, in the layers' block -/
   have hown : ∀ t : Fin 3, gOf σHd env (129 + t.val) = off (g (121 + 3 * t.val)) (24 * a.D) ∧
       NewBlkM σ0 m0 T sc.lines (freedB a) σ st.data (gOf σHd env (129 + t.val)) 24 := by
@@ -309,7 +309,7 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     obtain ⟨ls, ⟨-, hc, -, hnew, -⟩, hof⟩ := hly t
     rw [hof.1] at hc
     rw [e, ev]
-    exact hnew.sub (by omega) (by omega)
+    exact (hnew.sub (by omega) (by omega)).mono fun _ => taken_freed
   have hb' : Base m0 (gOf σHd env) st'.data :=
     Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   have hfx' : Fixed m0 48 (gOf σHd env) := hfx.of_low fun j hj => hg j (.inl (by omega))
@@ -392,7 +392,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hD : (env.vars 26).toNat < 64 := by
     show (g 26).toNat < 64
     rw [hpr.D]; exact hpr.D64
-  obtain ⟨σ, -, -, -, -, -, hly⟩ := hpr.rt
+  obtain ⟨σ, -, -, -, -, -, hly, -⟩ := hpr.rt
   /- own region `t` of `hd`: tree `t`'s root layer's `Vec`, by `hd`'s alias -/
   have hreg : ∀ t : Fin 3, hd.rs[own t.val]? = some (129 + t.val, 24) := by intro t; fin_cases t <;> rfl
   have hvec : ∀ t : Fin 3, g (129 + t.val) = off (g (121 + 3 * t.val)) (24 * a.D) := by
@@ -417,7 +417,8 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     have h1 : ls[a.D].toList.length = 1 := by rw [hroot1]; rfl
     rw [h1] at hle
     rw [← hvec t] at h8
-    refine ⟨by rw [hvec t]; exact hnew.sub (by omega) (by omega), q, h8, fun i hi => ?_, ?_, hroot1 ▸ hes,
+    refine ⟨by rw [hvec t]; exact (hnew.sub (by omega) (by omega)).mono fun _ => taken_freed, q, h8,
+      fun i hi => ?_, ?_, hroot1 ▸ hes,
       fun i hi => ?_⟩
     · rw [hes.2 i (by rw [esBytes_length, h1]; omega)]
       rfl
@@ -425,7 +426,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       rwa [h1] at this
     · rcases hblk with h0 | ⟨-, hn | ht⟩
       · omega
-      · exact (hn.2.2 i (by omega)).1
+      · exact (hn.2.2 i (by omega)).1.imp_right taken_freed
       · exact .inr ⟨_, List.mem_append_left _ ht, inRange_add_self (by omega)⟩
   have hb' : Base m0 g' st'.data := Base.next (fun j hj => gOf_base (by decide) hj) hb (hm.df.trans hb.df)
   have hfx' : Fixed m0 48 g' := hfx.of_low fun j hj => hg j (.inl (by omega))
@@ -611,7 +612,7 @@ theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ RootsAt a g d) g st)
     (hm : Match (hd2.envAt k g st.data) wkHd2.S4 st'.data) (hpc : st'.pc = Host.addrOf (k + cp.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cp
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ LanesAt a g)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ LaneVals a g)
       (gOf rootsσ (hd2.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpr := hA.p.2.1
@@ -638,7 +639,7 @@ theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       hso hk hR
   have h3 : g' 3 = reg m0 .rdx := (hgg 3 (.inl (by omega))).trans (hfx.regs .rdx)
   /- the roots' lanes: loads of the roots at `hd2` -/
-  have hlanes : LanesAt a g' := by
+  have hlanes : LaneVals a g' := by
     intro t j
     have hb3 : env.base (own (3 + t.val)) = g (132 + t.val) := by
       have e : hd2.rs[own (3 + t.val)]? = some (132 + t.val, 24) := by fin_cases t <;> rfl
@@ -679,12 +680,13 @@ theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         exact task_not_heapy hpre (.inr (.inr (.inl hx)))
     · have hs := pre_stack hpre
       have hS0 := hs.1
-      rcases hout with h | h | h | h
+      rcases hout with h | h | h | h | h
       · exact regions_not_own hpre (hRps i hi) h
       · rw [below_iff hs (by omega)] at h
         exact regions_not_stack hpre (hRps i hi) ((scratchRet_iff hs).mpr ⟨h.1, by omega⟩)
       · exact hF i hi h
       · exact line_not_regions hpre h ps_mem (inRange_add_self hi)
+      · exact ParkerW.not_regions hpre h ps_mem (inRange_add_self hi)
   · -- the alias: `ps` the region's base
     intro q hq
     simp only [cp, cut3, cut2, psA, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hq

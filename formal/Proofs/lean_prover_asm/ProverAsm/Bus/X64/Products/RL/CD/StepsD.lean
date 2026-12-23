@@ -7,11 +7,13 @@ public import ProverAsm.Bus.X64.Products.RL.CD.WalksD
 # `gkr::prove_products_with`: `RL`'s part d, its steps
 
 Part d's facts (`xdAt`): part e's blocks (`eBlocks`, as `XE`) and the chunks' block where the cut
-has one (`dChunk`: at `chA`, `chB`, `chL` the block at ghost 1320 of capacity 1327, at `chN` the
-grown one at 1328 of capacity 1329, at `chG` the one `__rust_realloc` left), each capacity's bytes
-`cap << 4` (`chunkB`). From part d's entry `d0` (`d0_next`): no tree with groups, to tree 0's
-`coarsen` (`cc0`), else the chunks' `__rust_alloc` (`rl_rustAlloc`, its size from `dCallOk`'s
-`allocSz`: no overflow, `ovfS`), to `chA k`.
+has one (`dChunk`: at `chA`, `chB`, `chL`, `chW` the block at ghost 1320 of capacity 1327, at `chG`
+and `chN` the grown one at 1328 of capacity 1329, none when `__rust_realloc` failed), each
+capacity's bytes `cap << 4` (`chunkB`), and the chunks' loop's bounds (`chInv`: the capacity from
+`4` to `2^60 - 1`, the length within it, the slot's offset `16 len + 8`, the slot's window). From
+part d's entry `d0` (`d0_next`): no tree with groups, to tree 0's `coarsen` (`cc0`), else the
+chunks' `__rust_alloc` (`rl_rustAlloc`, its size from `dCallOk`'s `allocSz`: no overflow, `ovfS`),
+to `chA k`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.CD
@@ -89,20 +91,40 @@ def chunkB (cap ptr : BitVec 64) : List (BitVec 64 × Nat) := if ptr = 0 then []
 /-- The chunks' block at part d's cut `i` (by directive). -/
 def dChunk (i : Nat) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
   match i with
-  | 7500 | 7502 | 7526 => chunkB (g 1327) (g 1320)
-  | 7597 => if g 1328 = 0 then chunkB (g 1327) (g 1320) else chunkB (g 1329) (g 1328)
-  | 7509 => chunkB (g 1329) (g 1328)
+  | 7500 | 7502 | 7526 | 7520 => chunkB (g 1327) (g 1320)
+  | 7597 | 7509 => chunkB (g 1329) (g 1328)
   | _ => []
+
+/-- The largest capacity of the chunks, `2^60 - 1`: its bytes `cap << 4` do not wrap. -/
+abbrev capMax : Nat := 1152921504606846975
+
+/-- **The chunks' loop's bounds at part d's cut `i`** (by directive): the capacity (1327, grown
+1329) from `4` to `capMax`, the block (1320, grown 1328) not null; in the loop the length (1325)
+within the capacity and the next slot's offset (1326) `16 len + 8`; the slot's window (1330) the
+block's first slot (`chB`) or its slot `len` (`chW`). -/
+def chInv (i : Nat) (g : Nat → BitVec 64) : Prop :=
+  match i with
+  | 7500 => 4 ≤ (g 1327).toNat ∧ (g 1327).toNat ≤ capMax
+  | 7502 => g 1320 ≠ 0 ∧ 4 ≤ (g 1327).toNat ∧ (g 1327).toNat ≤ capMax ∧ g 1330 = g 1320
+  | 7526 => g 1320 ≠ 0 ∧ 4 ≤ (g 1327).toNat ∧ (g 1327).toNat ≤ capMax ∧ (g 1325).toNat ≤ (g 1327).toNat ∧
+      g 1326 = BitVec.ofNat 64 (16 * (g 1325).toNat + 8)
+  | 7520 => g 1320 ≠ 0 ∧ 4 ≤ (g 1327).toNat ∧ (g 1327).toNat ≤ capMax ∧ (g 1325).toNat < (g 1327).toNat ∧
+      g 1326 = BitVec.ofNat 64 (16 * (g 1325).toNat + 8) ∧ g 1330 = g 1320 + BitVec.ofNat 64 (16 * (g 1325).toNat)
+  | 7597 => g 1328 ≠ 0 → 4 ≤ (g 1329).toNat ∧ (g 1329).toNat ≤ capMax ∧ (g 1325).toNat < (g 1329).toNat ∧
+      g 1326 = BitVec.ofNat 64 (16 * (g 1325).toNat + 8)
+  | 7509 => g 1328 ≠ 0 ∧ 4 ≤ (g 1329).toNat ∧ (g 1329).toNat ≤ capMax ∧ (g 1325).toNat < (g 1329).toNat ∧
+      g 1326 = BitVec.ofNat 64 (16 * (g 1325).toNat + 8)
+  | _ => True
 
 /-- **Part d's facts at its cut `i`**: it holds (`Owns`) part e's blocks (`eBlocks`, each tree's groups'
 capacity `cap t` no less than its halved count) and the chunks' (`dChunk`); the descriptors' runs
 their states' (`DescRuns`) within their capacity (`RunsFit`); at tree 0's `coarsen` (`cc0`) its
-runs (ghosts 1316, 1317) its descriptor's. -/
+runs (ghosts 1316, 1317) its descriptor's; the chunks' loop's bounds (`chInv`). -/
 def xdAt (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (i : Nat) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ cap : Nat → Nat, (∀ t < 3, (g (1205 + 10 * t)).toNat ≤ cap t) ∧
     Owns bk T sc (eBlocks g cap ++ dChunk i g) σ d.dmem) ∧
-  DescRuns g ∧ RunsFit g ∧ (i = 7628 → g 1316 = g 1203 ∧ g 1317 = g 1204)
+  DescRuns g ∧ RunsFit g ∧ (i = 7628 → g 1316 = g 1203 ∧ g 1317 = g 1204) ∧ chInv i g
 
 /-- Part d's facts hold part e's (`XE`). -/
 theorem XE_of_xdAt {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} {σ : RtState}
@@ -200,9 +222,10 @@ omit [Host] in
 /-- Part d's facts at a cut with no chunks' block, from part e's (`XE`) and the runs'. -/
 theorem xdAt_of_XE {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} (h : XE T sc bk σ g d) (hi : dChunk i g = []) (hd : DescRuns g)
-    (hr : RunsFit g) (hc : i = 7628 → g 1316 = g 1203 ∧ g 1317 = g 1204) : xdAt T sc bk i σ g d := by
+    (hr : RunsFit g) (hc : i = 7628 → g 1316 = g 1203 ∧ g 1317 = g 1204) (hch : chInv i g) :
+    xdAt T sc bk i σ g d := by
   obtain ⟨cap, hcap, ho⟩ := h
-  exact ⟨⟨cap, hcap, by rw [hi, List.append_nil]; exact ho⟩, hd, hr, hc⟩
+  exact ⟨⟨cap, hcap, by rw [hi, List.append_nil]; exact ho⟩, hd, hr, hc, hch⟩
 
 /-- **From part d's entry `d0`** with part c's facts (`xcAt`, part e's blocks by `xcAt_d0`): tree 0's
 `coarsen` (`cc0`, its runs its descriptor's: `ccOk`) when no tree has groups, else the chunks'
@@ -234,7 +257,7 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     have h16 := ccOk_at hcc hlf hst (g := g) (d := st.data) (k := k)
     exact xdAt_of_XE (xe_carry hg (fun j hj => hk j (cdKeep_gl hj)) hcl (fun _ h => h) (xcAt_d0 hx)) rfl
       ((hx.2.2.2 (by decide)).carry hg fun j hj => hk j (cdKeep_d hj)) (RunsFit.carryR hx.2.2.1 hg)
-      fun _ => ⟨h16.1.trans (hk 1203 (by decide)).symm, h16.2.trans (hk 1204 (by decide)).symm⟩
+      (fun _ => ⟨h16.1.trans (hk 1203 (by decide)).symm, h16.2.trans (hk 1204 (by decide)).symm⟩) trivial
   intro lf hlf lb C hC hs he st1 ⟨hm, hcd, hpc⟩
   rw [hs] at hpc
   have hCi : C.i = 7500 ∧ Plain C ∧ C ∈ [cc0, chA 1, chA 2, chA 3] := by
@@ -272,8 +295,16 @@ theorem d0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       (d0.envAt k g st.data) st2.data) =
       chunkB ((sv (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) 1327).eval (d0.envAt k g st.data)) (reg st2.data .rax) := by
     rw [hCi.1]; rfl
+  have h1327 : gC (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) [(.rax, 1320)] [] (d0.envAt k g st.data) st2.data 1327 =
+      (sv (σOf (exOf [(.rax, 1320)] []) d0 C lf.S) 1327).eval (d0.envAt k g st.data) := gC_gOf rfl
   refine ⟨⟨cap, caps_carry hg' hcp, ?_⟩, (hx.2.2.2 (by decide)).carry hg (fun j hj => hgc j (cdKeep_d hj)),
-    RunsFit.carryR hx.2.2.1 hg, fun h => absurd (hCi.1.symm.trans h) (by decide)⟩
+    RunsFit.carryR hx.2.2.1 hg, fun h => absurd (hCi.1.symm.trans h) (by decide), ?_⟩
+  swap
+  · show chInv C.i _
+    rw [hCi.1]
+    show 4 ≤ (gC _ _ _ _ _ 1327).toNat ∧ (gC _ _ _ _ _ 1327).toNat ≤ capMax
+    rw [h1327]
+    exact hc4
   rw [eBlocks_carry hg hg', hchunk]
   rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
   · simp only [chunkB, h0, ↓reduceIte, List.append_nil]
@@ -297,7 +328,7 @@ block (`runs_read`), part e's when there is one (`RunsFit`). -/
 theorem co_call (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : CoarsenSpec rt Sr) {A C : Cut2} (hAp : Plain A)
     (hCp : Plain C) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) {t ra rl : Nat} (ht : t < 3)
-    (hdA : ∀ g, dChunk A.i g = []) (hdC : ∀ g, dChunk C.i g = []) (hCi : C.i ≠ 7628)
+    (hdA : ∀ g, dChunk A.i g = []) (hdC : ∀ g, dChunk C.i g = []) (hCi : C.i ≠ 7628) (hchC : ∀ g, chInv C.i g)
     (hcal : (cdCallee C).clim = [(8, 1344, 1368)]) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
@@ -356,7 +387,7 @@ theorem co_call (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     have hgc : ∀ j, cdKeep j = true → gC (σOf (exOf (cdCallee C).res (cdCallee C).resM) A C lf.S) (cdCallee C).res
         (cdCallee C).resM (A.envAt k g st.data) st2.data j = g j := fun j hj => gC_keep (hkg j hj) (hexg j hj)
     refine ⟨⟨cap, caps_carry (fun j hj => hgc j (cdKeep_gl hj)) hcp, ?_⟩,
-      hds.carry hg (fun j hj => hgc j (cdKeep_d hj)), RunsFit.carryR hrf hg, fun h => absurd h hCi⟩
+      hds.carry hg (fun j hj => hgc j (cdKeep_d hj)), RunsFit.carryR hrf hg, fun h => absurd h hCi, hchC _⟩
     rw [eBlocks_carry hg (fun j hj => hgc j (cdKeep_gl hj)), hdC, List.append_nil]
     rw [hdA, List.append_nil] at ho
     exact ho.keep hc hkl
@@ -370,8 +401,8 @@ theorem cc0_co0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) cc0.i) g d) g st) :
     Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co0]) st :=
   co_call hp hpre hS hSr hco cc0_plain co0_plain (by decide) (t := 0) (by decide) (fun _ => rfl) (fun _ => rfl)
-    (by decide) rfl hA (fun _ _ hx => by
-      obtain ⟨-, hd, -, hc⟩ := hx
+    (by decide) (fun _ => trivial) rfl hA (fun _ _ hx => by
+      obtain ⟨-, hd, -, hc, -⟩ := hx
       exact ⟨(hc rfl).1.trans (hd 0 (by decide)).1, (hc rfl).2.trans (hd 0 (by decide)).2⟩)
     wcc0 (wcc0 ▸ okcc0) (wcc0 ▸ dccc0)
 
@@ -384,7 +415,7 @@ theorem co0_co1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co0.i) g d) g st) :
     Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co1]) st :=
   co_call hp hpre hS hSr hco co0_plain co1_plain (by decide) (t := 1) (by decide) (fun _ => rfl) (fun _ => rfl)
-    (by decide) rfl hA (fun _ _ hx => hx.2.1 1 (by decide)) wco0 (wco0 ▸ okco0) (wco0 ▸ dcco0)
+    (by decide) (fun _ => trivial) rfl hA (fun _ _ hx => hx.2.1 1 (by decide)) wco0 (wco0 ▸ okco0) (wco0 ▸ dcco0)
 
 /-- **Tree 2's `coarsen`** (`co1 → co2`). -/
 theorem co1_co2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
@@ -395,7 +426,7 @@ theorem co1_co2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
         (xdAt T sc (Blk σ0 m0 T pool wp cell sc a) co1.i) g d) g st) :
     Eventually (step1 Host.exe) (XNextD k rt S σ0 T pool wp cell dtpoff sc a m0 [co2]) st :=
   co_call hp hpre hS hSr hco co1_plain co2_plain (by decide) (t := 2) (by decide) (fun _ => rfl) (fun _ => rfl)
-    (by decide) rfl hA (fun _ _ hx => hx.2.1 2 (by decide)) wco1 (wco1 ▸ okco1) (wco1 ▸ dcco1)
+    (by decide) (fun _ => trivial) rfl hA (fun _ _ hx => hx.2.1 2 (by decide)) wco1 (wco1 ▸ okco1) (wco1 ▸ dcco1)
 
 /-- **To part e's entry** (`co2 → ve`, `ve` a `Plain` cut): part e's facts (`XE`, `XE_of_xdAt`), the
 groups' ghosts kept (`glOk cdKeep`). -/

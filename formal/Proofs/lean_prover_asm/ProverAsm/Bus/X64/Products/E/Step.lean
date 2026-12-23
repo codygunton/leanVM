@@ -127,6 +127,72 @@ theorem stackLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
     rw [hb.ret, hl8] at h1 h2
     omega
 
+/-- **A constant's byte** (`RodataBytes`) is off the entry's stack, data memory none of the
+runtime's nor the pool's at the entry (`RodataPre`, `RodataSafe`), no argument's (`RodataPre`) and no
+worker's scratch's (`ScratchPre`). -/
+theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : RodataBytes x) : ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ (m0.dmem.get? x).isSome ∧
+      ¬PoolMem pool wp T m0.dmem x ∧ ¬InRegions (a.regions m0) x ∧ ¬InRegions (sc.regions T) x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨⟨-, ⟨-, hnw, hst⟩, -⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
+  obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ hr))
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hxr h, (hno i hi).1, ?_, (hno i hi).2,
+    hRA _ ⟨_, hr, hxr⟩, fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_right _ hr, hxr⟩⟩
+  · unfold NoWrap stackOf
+    rw [rsp_sub_toNat hs le_rfl]
+    omega
+  · exact hm i hi
+
+/-- **The products' constants in place** (`RodataIn`) at a standard cut whose dirty ranges past the
+frame miss them (`hdt`): the frame's are the entry's stack, the call changes none of their bytes
+(`At2.frame`, `rodata_not`). -/
+theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hdt : ∀ x, InLim (A.envAt k g st.data) A.dirty.tail x → ¬RodataBytes x) : RodataIn st.data.dmem := by
+  intro t ht
+  obtain ⟨hby, ⟨-, hnw, -⟩, hal⟩ := hpre.2.2.2.2.2.2.2.2.2.1.1 t ht
+  have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata := List.mem_map_of_mem ht
+  refine ⟨ProverAsm.Transcript.X64Tier.BytesAt.keep hby hA.frame fun i hi hR => ?_, hnw, hal⟩
+  have hx : RodataBytes ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := ⟨_, hr, inRange_add_self hi⟩
+  obtain ⟨hns, hno, hmap, hnp, hna, hnsc⟩ := rodata_not hpre hx
+  have hsc : ¬scratch m0 S ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun h =>
+    hns (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
+  obtain ⟨dt, hd⟩ := hAs.dirty
+  rcases hR with h | h | h | h
+  · rw [hd] at h
+    rcases ProverAsm.Transcript.X64Tier.inLim_cons h with h | h
+    · exact hns (stackLim_scratch hpre hS hAs hA.fixed hA.p.1 (lim := [(0, 0, 48)]) (by decide) h)
+    · exact hdt _ (by rw [hd]; exact h) hx
+  · rcases h with (h | h | h | h | h) | h
+    · exact hsc h
+    · exact hno h
+    · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
+    · exact hnp h
+    · rcases h with ⟨j, hj, h⟩ | h | h
+      · rcases h with h | h
+        · exact hnsc ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self ..⟩, h⟩
+        · exact hnsc ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+            List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩
+      · exact hno h
+      · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
+    · exact hna h
+  · rcases h with h | h | h | h | h
+    · exact hno h
+    · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
+    · exact hna (freed_regions h)
+    · exact hnsc (blocks_regions h)
+    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1 h)
+  · unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at hmap
+    cases hmap
+
 omit [Host] in
 /-- `edgeOk2`'s writes check. -/
 theorem writes_of_edge {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}

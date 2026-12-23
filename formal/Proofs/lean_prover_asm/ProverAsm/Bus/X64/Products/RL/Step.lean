@@ -351,6 +351,26 @@ theorem rlKeep_lookup {σ : List (Nat × Sym)} (h : σ.all (fun q => !rlKeep q.1
     simp only [List.lookup_cons, this]
     exact ih h.2
 
+/-- A ghost an edge of `RL` may give: none of `rlKeep`'s, or one of the `SplitEq`'s and the trees'
+(from 1000 on) copied through memory, a load of `A`'s word holding it (`knownLoad`). -/
+def rlKeepOk (A : Cut2) (q : Nat × Sym) : Bool := !rlKeep q.1 || (decide (1000 ≤ q.1) && knownLoad A q.1 q.2)
+
+omit [Host] in
+theorem rlKeepOk_lookup {A : Cut2} {σ : List (Nat × Sym)} (h : σ.all (rlKeepOk A) = true) {j : Nat}
+    (hj : rlKeep j = true) : σ.lookup j = none ∨ 1000 ≤ j ∧ ∃ s, σ.lookup j = some s ∧ knownLoad A j s = true := by
+  induction σ with
+  | nil => exact .inl rfl
+  | cons q σ ih =>
+    obtain ⟨u, s⟩ := q
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    by_cases hju : j = u
+    · subst hju
+      simp only [rlKeepOk, hj, Bool.not_true, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at h
+      exact .inr ⟨h.1.1, s, by simp, h.1.2⟩
+    · have : (j == u) = false := beq_eq_false_iff_ne.mpr hju
+      simp only [List.lookup_cons, this]
+      exact ih h.2
+
 omit [Host] in
 theorem rlKeep_PRG {j : Nat} (h : PRG j) : rlKeep j = true := by
   simp only [PRG] at h
@@ -541,10 +561,10 @@ theorem onceOff_dead {A : Cut2} (hAs : Std A)
     cases this
 
 /-- A leaf at a cut `B` of `Bs` that writes only the stack and `IN_TASK`'s byte: its edge's check
-(`edgeE`), its ghosts keep the base ones and `rlKeep`'s, it inherits every region of `A`'s up to
-the `ProverState`. -/
+(`edgeE`), its ghosts keep the base ones and `rlKeep`'s (`rlKeepOk`: or copy one through memory), it
+inherits every region of `A`'s up to the `ProverState`. -/
 def stackEdge (A B : Cut2) (S : SState) : Bool :=
-  edgeE A B S && KeepsBase (σOf [] A B S) && (σOf [] A B S).all (fun q => !rlKeep q.1) &&
+  edgeE A B S && KeepsBase (σOf [] A B S) && (σOf [] A B S).all (rlKeepOk A) &&
     decide (26 ≤ pOf (σOf [] A B S) [] A B) && (limOf S).all (fun q => StackLim q || q == (24, 0, 1))
 
 /-- Every leaf of a walk from `A`: at a panic's call of `ps` (RSP the local area's base); at a stop of
@@ -676,7 +696,10 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
   simp only [stackEdge, Bool.and_eq_true, decide_eq_true_eq] at he
   obtain ⟨⟨⟨⟨he, hkeys⟩, hkp⟩, hp26⟩, hstk⟩ := he
   have hok' : edgeOk2 (σOf [] A B lf.S) A B (pOf (σOf [] A B lf.S) [] A B) lf.S (limOf lf.S) = true := he
-  have hkeep : ∀ j, rlKeep j = true → (σOf [] A B lf.S).lookup j = none := fun j hj => rlKeep_lookup hkp hj
+  have hkeep : ∀ j, PRG j → (σOf [] A B lf.S).lookup j = none := fun j hj =>
+    (rlKeepOk_lookup hkp (rlKeep_PRG hj)).resolve_right fun ⟨h, _⟩ => by simp only [PRG] at hj; omega
+  have hg : ∀ j, rlKeep j = true → gOf (σOf [] A B lf.S) (A.envAt k g st.data) j = g j := fun j hj =>
+    (rlKeepOk_lookup hkp hj).elim gOf_keep fun ⟨_, _, hl, hk⟩ => gOf_knownLoad hl hk hA.m
   have hstk' : ∀ q ∈ limOf lf.S, StackLim q = true ∨ q = (24, 0, 1) := fun q hq => by
     simpa using List.all_eq_true.mp hstk q hq
   have hR : ∀ x, InLim (A.envAt k g st.data) (limOf lf.S) x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff :=
@@ -691,8 +714,8 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
     hm.sameOutside_within hA.wf (E.writes_of_edge hok') x fun hx => (hR x hx).elim
       (fun hs => PoolFoot.not_stack hpre hs hf) fun ht => (task_off hpre).2.1 (ht ▸ hf)
   refine hnext B hB st' _ (rl_leafT hpre hS hAp (hBs B hB) hA hm hpc hok' hp26 hkeys
-    (fun j hj => hkeep j (rlKeep_PRG hj)) (fun q hq => (hstk' q hq).imp_right .inl) hR
-    (fun σr _ hx => hX lf hlf B hB hst hc σr _ hm (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
+    hkeep (fun q hq => (hstk' q hq).imp_right .inl) hR
+    (fun σr _ hx => hX lf hlf B hB hst hc σr _ hm hg (hm.kept_ro hA.wf)
       hcells hx))
 
 /-- **A walk between `Plain` cuts that writes only the stack and `IN_TASK`'s byte** (`stackOk`):
@@ -1016,7 +1039,7 @@ theorem Std.notRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   · rw [Option.isNone_iff_eq_none.mp h] at hmap0; cases hmap0
   · by_cases h89 : r = 8 ∨ r = 9
     · exact line_not_stack hpre (line_blocks h) (hstk h89)
-    · exact hout (fun e => h89 (.inl e)) (fun e => h89 (.inr e)) (.inr (.inr (.inr (line_blocks h))))
+    · exact hout (fun e => h89 (.inl e)) (fun e => h89 (.inr e)) (Out.line (line_blocks h))
   · by_cases h89 : r = 8 ∨ r = 9
     · exact regions_not_stack hpre (freed_regions h) (hstk h89)
     · exact hout (fun e => h89 (.inl e)) (fun e => h89 (.inr e)) (.inr (.inr (.inl h)))
@@ -1037,7 +1060,7 @@ theorem Blk.out {b : BitVec 64 × Nat} (hb : Blk σ0 m0 T pool wp cell sc a b) {
   rcases (hb.1 x hx).2 with (h | h | h) | h
   · exact .inl (.inl h)
   · exact .inr (Option.isNone_iff_eq_none.mp h)
-  · exact .inl (.inr (.inr (.inr (line_blocks h))))
+  · exact .inl (Out.line (line_blocks h))
   · exact .inl (.inr (.inr (.inl h)))
 
 omit [Host] in

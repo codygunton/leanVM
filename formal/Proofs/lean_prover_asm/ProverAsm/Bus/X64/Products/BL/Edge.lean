@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.BL.Cuts
 public import ProverAsm.Bus.X64.Products.R.Cuts
 public import ProverAsm.Bus.X64.Products.WalkOk
+public import Bridge.ProverAsm.Statement.Bus.X64
 
 /-!
 # `BL`'s edges: the check of a walk's leaves
@@ -56,11 +57,10 @@ theorem walkB_walkOk {A : Cut2} {Bs : List Cut2} {w : Option (List Leaf)} (h : w
     walkOk callee (refuted ++ stopSites) A Bs w = true :=
   (Bool.and_eq_true _ _ ▸ h).1
 
-/-- **A `walkB` walk's calls return to `A`'s `ret`.** -/
-theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : walkB A Bs (some lv) = true)
+/-- **A walk's calls return to `A`'s `ret`** (`retsOk`). -/
+theorem retsOk_retOk [Host] {A : Cut2} {lv : List Leaf} (h2 : retsOk A (some lv) = true)
     {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
     AllOf (fun lf => lf.stop.RetOk (A.envAt k g d) k) lv := by
-  have h2 : retsOk A (some lv) = true := (Bool.and_eq_true _ _ ▸ h).2
   have hall : ∀ l ∈ lv, l.stop.RetOk (A.envAt k g d) k := fun l hl => by
     have h' := List.all_eq_true.mp h2 l hl
     revert h'
@@ -68,11 +68,43 @@ theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : wal
     | call f n => intro h'; simp only [beq_iff_eq] at h'; simp only [Stop.RetOk, h']; rfl
     | callAt t n => intro h'; simp only [beq_iff_eq] at h'; simp only [Stop.RetOk, h']; rfl
     | _ => intro _; trivial
-  clear h h2
+  clear h2
   induction lv with
   | nil => trivial
   | cons l lv ih =>
     exact ⟨hall l (List.mem_cons_self ..), ih fun l' hl' => hall l' (List.mem_cons_of_mem _ hl')⟩
+
+/-- **A `walkB` walk's calls return to `A`'s `ret`.** -/
+theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : walkB A Bs (some lv) = true)
+    {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
+    AllOf (fun lf => lf.stop.RetOk (A.envAt k g d) k) lv :=
+  retsOk_retOk (Bool.and_eq_true _ _ ▸ h).2
+
+/-! ## The levels' loop: `next`'s `malloc` -/
+
+/-- The tail's flag off `layers[level]`'s length (the word at 16 of region `o0`). -/
+def neL : Sym :=
+  .bin .merge .W8 (.lit 0)
+    (.ite (.not (.cmp .eq .W64 (.bin .and .W64 (.load o0 16 8) (.lit 3)) (.lit 0))) (.lit 1) (.lit 0))
+
+/-- `next`'s capacity off `layers[level]`'s length: `capS` before the edge sets ghosts 62 and 84. -/
+def capL : Sym :=
+  .bin .and .W64 (.bin .add .W64 (.lit 3) (.bin .add .W64 (.bin .shr .W64 (.load o0 16 8) (.lit 2)) neL)) mask
+
+/-- The edge from `c641` to `c670` (`next`'s `malloc`): `current`'s pointer and length (61, 62) off
+`layers[level]`, the tail's flag (84). -/
+abbrev σ641 : List (Nat × Sym) := [(61, .load o0 8 8), (62, .load o0 16 8), (84, neL)]
+
+/-- `next`'s block (ghost 60) not null: the walk from `c670` reaches `c678` under it. -/
+def nz60 : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.var 60) (.var 60)) (.lit 0))
+
+/-! ## `next_level`'s dispatch -/
+
+/-- `next_level`'s trampoline (`for_each_chunks_mut`'s `for_each`, `gkrVtables`' sixth). -/
+def tramp5 : Label := (ProverAsm.Statement.Bus.X64.gkrVtables.getD 5 ("", "")).2
+
+/-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call). -/
+def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
 
 /-! ## The refuted stops -/
 

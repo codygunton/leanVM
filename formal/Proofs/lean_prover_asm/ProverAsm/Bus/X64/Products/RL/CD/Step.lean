@@ -241,6 +241,136 @@ def dCallOk (A : Cut2) (Cs : List Cut2) (callee : Cut2 → Callee) (lb : Label) 
     | _ => true
   | none => false
 
+/-- The chunks' grown capacity (`.LBB384_913`), `R` the groups left (RBX's ghost, 1321), `c` the
+capacity: the request `c + (R + 1)` (`2^64 - 1` when `R + 1` wraps), or twice the capacity when larger. -/
+def r1S (R : Sym) : Sym := .bin .add .W64 R (.lit 1)
+def rpS (R : Sym) : Sym := .ite (.cmp .eq .W64 (r1S R) (.lit 0)) (.lit 18446744073709551615) (r1S R)
+def reqS (R c : Sym) : Sym := .bin .add .W64 c (rpS R)
+def dblS (c : Sym) : Sym := .bin .add .W64 c c
+def mxS (R c : Sym) : Sym :=
+  .ite (.and (.not (.cmp .ult .W64 (reqS R c) (dblS c))) (.not (.cmp .eq .W64 (reqS R c) (dblS c)))) (reqS R c) (dblS c)
+
+/-- `x` above `b`. -/
+def gtS (x : Sym) (b : Nat) : SBool := .and (.not (.cmp .ult .W64 x (.lit b))) (.not (.cmp .eq .W64 x (.lit b)))
+
+/-- The growth's overflow branch (to `.LBB384_1080`, 8898): the grown capacity's bytes past
+`2^63 - 8`, or the capacity past `2^60 - 1`. -/
+def rovfS (R c : Sym) : SBool :=
+  .not (.cmp .eq .W8 (.bin .or .W8
+    (.bin .merge .W8 (reqS R c) (.ite (gtS (.bin .shl .W64 (mxS R c) (.lit 4)) 9223372036854775800) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 (mxS R c) (.ite (gtS (mxS R c) 1152921504606846975) (.lit 1) (.lit 0)))) (.lit 0))
+
+/-- **The chunks' `__rust_realloc`** (`l`, the call's ghosts `σ`), `R` the groups left: below `5` the
+grown capacity is never (`4`'s branch, dead: the capacity is at least `4`); else the grown
+capacity (ghost 1329) `mxS`, no carry, no overflow, the length (1325, kept, and the slot's offset
+1326) the capacity, RCX its bytes. -/
+def reallocSz (l : Leaf) (σ : List (Nat × Sym)) : Bool :=
+  l.conds.contains (.not (.cmp .ult .W64 (mxS (sv σ 1321) (.var 1327)) (.lit 5)), false) ||
+  (sv σ 1329 == mxS (sv σ 1321) (.var 1327) && l.conds.contains (rovfS (sv σ 1321) (.var 1327), false) &&
+    l.conds.contains (.cmp .addC .W64 (.var 1327) (rpS (sv σ 1321)), false) &&
+    l.conds.contains (.not (.cmp .eq .W64 (v 1325) (v 1327)), false) &&
+    sv σ 1325 == v 1325 && sv σ 1326 == v 1326 &&
+    l.S.reg .rcx == some (.bin .shl .W64 (sv σ 1329) (.lit 4)))
+
+/-- The regions of a chunks' cut whose bytes a leaf from it writes: the slot (`chB`, `chW`). -/
+def chHs (i : Nat) : List Nat := if i = 7502 ∨ i = 7520 then [26] else []
+
+/-- **An edge of the chunks' loop from `A` to `B`**: `edgeOk2` with `B`'s regions from 26 on new,
+its ghosts none of the base ones, `rlKeep`'s or `cdKeep`'s, its ranges `limsE`'s with `chHs`, its
+writes the stack's or the slot's (region 26), the ranges on region 26 inside it. -/
+def chEdge (A B : Cut2) (S : SState) : Bool :=
+  edgeOk2 (σOf [] A B S) A B 26 S (limOf S) && KeepsBase (σOf [] A B S) &&
+    (σOf [] A B S).all (fun q => !(rlKeep q.1 || cdKeep q.1)) && limsE (σOf [] A B S) [] A B (chHs A.i) (limOf S) &&
+    (limOf S).all (fun q => StackLim q || q.1 == 26) &&
+    (A.dirty.tail ++ limOf S).all fun q => q.1 != 26 || decide (q.2.2 ≤ sizeAt A.toCut 26)
+
+/-- A walk of the chunks' loop from `A`: every leaf at a cut of `Bs`, by `chEdge`. -/
+def chOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => Bs.any fun B => B.i == n && chEdge A B l.S
+    | _ => false
+  | none => false
+
+/-- Each leaf of a walk from `A` at a cut of `Bs` passes `chEdge`. -/
+def chOut (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => !Bs.any (·.i == n) || Bs.any fun B => B.i == n && chEdge A B l.S
+    | _ => true
+  | none => false
+
+/-- The slot's window in the block `b`: `b` plus the slot's offset plus 8 (1326), less 8. -/
+def slotS (b : Sym) : Sym := .bin .add .W64 (.bin .add .W64 b (v 1326)) (.lit 18446744073709551608)
+
+/-- The ghosts `js` kept. -/
+def kp (js : List Nat) : List (Nat × Sym) := js.map fun j => (j, .var j)
+
+/-- The conditions and ghosts of the chunks' edges from directive `i` to `j`: the block not null
+(`chA → chB`, `chG → chN`), the first slot (`chB → chL`), the length below the capacity (`chL →
+chW`), the next slot (`chW → chL`), the grown block (`chN → chW`). -/
+def chSpec (i j : Nat) : List (SBool × Bool) × List (Nat × Sym) :=
+  match i, j with
+  | 7500, 7502 => ([(nzC 1320, false)], (1330, v 1320) :: kp [1320, 1327])
+  | 7502, 7526 => ([], (1325, .lit 1) :: (1326, .lit 24) :: kp [1320, 1327])
+  | 7526, 7520 => ([(.not (.cmp .eq .W64 (v 1325) (v 1327)), true)], (1330, slotS (v 1320)) :: kp [1320, 1325, 1326, 1327])
+  | 7520, 7526 => ([], (1325, .bin .add .W64 (v 1325) (.lit 1)) :: (1326, .bin .add .W64 (.lit 16) (v 1326)) ::
+      kp [1320, 1327])
+  | 7597, 7509 => ([(.not (nzC 1328), true)], kp [1325, 1326, 1328, 1329])
+  | 7509, 7520 => ([], (1320, v 1328) :: (1327, v 1329) :: (1330, slotS (v 1328)) :: kp [1325, 1326])
+  | _, _ => ([], [])
+
+/-- Each leaf of a walk from `A` at a cut `B` of `Bs` holds `chSpec`'s conditions and sets its ghosts. -/
+def chLk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => Bs.all fun B => B.i != n ||
+        ((chSpec A.i B.i).1.all fun c => l.conds.contains c) &&
+          (chSpec A.i B.i).2.all fun q => sv (σOf [] A B l.S) q.1 == q.2
+    | _ => true
+  | none => false
+
+omit [Host] in
+theorem chOk_leaf {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : chOk A Bs (some lv) = true) {l : Leaf}
+    (hl : l ∈ lv) : ∃ B ∈ Bs, l.stop = .at B.i ∧ chEdge A B l.S = true := by
+  have h' := List.all_eq_true.mp h l hl
+  cases hs : l.stop with
+  | «at» n =>
+    simp only [hs, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h'
+    obtain ⟨B, hB, hi, he⟩ := h'
+    exact ⟨B, hB, by rw [hi], he⟩
+  | _ => simp [hs] at h'
+
+omit [Host] in
+theorem chOut_leaf {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : chOut A Bs (some lv) = true) {l : Leaf}
+    (hl : l ∈ lv) {n : Nat} (hn : Bs.any (·.i == n) = true) (hs : l.stop = .at n) :
+    ∃ B ∈ Bs, B.i = n ∧ chEdge A B l.S = true := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hs, hn, Bool.not_true, Bool.false_or, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h'
+  exact h'
+
+omit [Host] in
+theorem chLk_leaf {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : chLk A Bs (some lv) = true) {l : Leaf}
+    (hl : l ∈ lv) {B : Cut2} (hB : B ∈ Bs) (hs : l.stop = .at B.i) :
+    (∀ c ∈ (chSpec A.i B.i).1, c ∈ l.conds) ∧ ∀ q ∈ (chSpec A.i B.i).2, sv (σOf [] A B l.S) q.1 = q.2 := by
+  have h0 := List.all_eq_true.mp h l hl
+  simp only [hs] at h0
+  have h' := List.all_eq_true.mp h0 B hB
+  simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem,
+    beq_iff_eq] at h'
+  exact h'
+
+omit [Host] in
+theorem chEdge_parts {A B : Cut2} {S : SState} (h : chEdge A B S = true) :
+    edgeOk2 (σOf [] A B S) A B 26 S (limOf S) = true ∧ KeepsBase (σOf [] A B S) = true ∧
+      (∀ j, rlKeep j = true → (σOf [] A B S).lookup j = none) ∧
+      (∀ j, cdKeep j = true → (σOf [] A B S).lookup j = none) ∧
+      limsE (σOf [] A B S) [] A B (chHs A.i) (limOf S) = true ∧ (∀ q ∈ limOf S, StackLim q = true ∨ q.1 = 26) ∧
+      ∀ q ∈ A.dirty.tail ++ limOf S, q.1 = 26 → q.2.2 ≤ sizeAt A.toCut 26 := by
+  simp only [chEdge, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  exact ⟨h1, h2, fun j hj => E.lookup_none_of_all (p := fun j => rlKeep j || cdKeep j) h3 (by simp [hj]),
+    fun j hj => E.lookup_none_of_all (p := fun j => rlKeep j || cdKeep j) h3 (by simp [hj]), h4,
+    fun q hq => by simpa using List.all_eq_true.mp h5 q hq,
+    fun q hq h26 => by simpa [h26] using List.all_eq_true.mp h6 q hq⟩
+
 /-- Tree 0's runs at its `coarsen` (`cc0`: RSI ghost 1316, RDX 1317) its descriptor's. -/
 def ccEq (σ : List (Nat × Sym)) : Bool := σ.lookup 1316 == some (.var 1203) && σ.lookup 1317 == some (.var 1204)
 
@@ -294,7 +424,10 @@ theorem fr2_plain : Plain fr2 := cutL_plain.withRet _
 theorem pm2_plain : Plain pm2 := cutL_plain
 theorem d0_plain : Plain d0 := cutL_plain.withRet _
 theorem chA_plain (k : Nat) : Plain (chA k) := cutL_plain
+theorem chL_plain (k : Nat) : Plain (chL k) := cutL_plain.withRet _
 theorem chG_plain (k : Nat) : Plain (chG k) := cutL_plain
+theorem chN_plain (k : Nat) : Plain (chN k) := cutL_plain
+theorem e80_plain : Plain e80 := cutL_plain
 theorem cc0_plain : Plain cc0 := cutL_plain.withRet _
 theorem co0_plain : Plain co0 := cutL_plain.withRet _
 theorem co1_plain : Plain co1 := cutL_plain.withRet _

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.BL.Edge
@@ -29,7 +28,7 @@ set_option Elab.async false
 sym_walk_shared wHead_2 := run code jumpTargets stops (head 2).i (head 2).S
 
 theorem eHead_2 : walkB (head 2) (tgts 2) (run code jumpTargets stops (head 2).i (head 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 
 end

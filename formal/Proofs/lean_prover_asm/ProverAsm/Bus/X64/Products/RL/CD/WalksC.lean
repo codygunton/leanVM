@@ -26,6 +26,10 @@ set_option Elab.async false
 
 sym_walk wc0 := run code jumpTargets stopsCD c0.i c0.S
 
+-- Part a's last walk (`eqA`), walked again here for its edge into `c0` (a leaf check stays in its
+-- walk's module).
+sym_walk wEqA := run code jumpTargets stopsA2 eqA.i eqA.S
+
 end
 
 public section
@@ -36,6 +40,14 @@ theorem okc0 : walkR c0 [h721] [] cdCallee [] cdPanics
 
 theorem ckc0 : cOk c0 [h721] [] cdCallee (run code jumpTargets stopsCD c0.i c0.S) = true := by
   rw [wc0]; decide +kernel
+
+/-- **Part a's edge into part c** (`eqA → c0`): each leaf of `eqA`'s walk at `c0` an edge into it
+(`stackEdge`; the `hi` table's ghosts copied from 672 to the `SplitEq`, `knownLoad`). -/
+theorem okEqAc0 : (run code jumpTargets stopsA2 eqA.i eqA.S).any (fun lv => lv.all fun l =>
+    match l.stop with
+    | .at n => n != c0.i || stackEdge eqA c0 l.S
+    | _ => true) = true := by
+  rw [wEqA]; decide +kernel
 
 end
 
