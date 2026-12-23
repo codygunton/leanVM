@@ -279,7 +279,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
     have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ F.out.2.1.2.1 fun a ha =>
       hso1 a fun h => (hW1 a h).2 (.inl ha)
     have hgs := gotSlots_write F.out hS80 hreg (by decide) F.out.2.1.2.2.2.2.1 hso1
-    have hPc := rtpre_callee F.out hS hrsp hk1 hinv hgs
+    have hPc := rtpre_callee F.out.2.1 hS hrsp hk1 hinv hgs
     have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
     have htmp : ∀ i < 24, (rspOf m0).toNat - 48 ≤ (tmpA m0 + BitVec.ofNat 64 i).toNat ∧
         (tmpA m0 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - 24 := fun i hi ↦ by
@@ -291,7 +291,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       · rw [hrdi]
         intro i hi
         have := htmp i hi
-        exact hk1 _ (stack_ok F.out (by omega) (by omega)).1
+        exact hk1 _ (stack_ok F.out.2.1 (by omega) (by omega)).1
       · rw [hrdi]; unfold NoWrap; rw [h48]; omega
       · rw [hrdi, hrsp]
         unfold Apart
@@ -300,7 +300,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       · rw [hrdi]
         intro i hi
         have := htmp i hi
-        exact (stack_ok F.out (by omega) (by omega)).2
+        exact (stack_ok F.out.2.1 (by omega) (by omega)).2
       · rw [hrdi]
         intro l hl i hi h
         exact F.out.2.1.2.2.2.2.2 l hl i hi (tmp_scr F hS80 h).1
@@ -329,12 +329,12 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       · exact .inr (.inl (.inr (.inr h)))
     · rcases h with h | h | h
       · exact .inl (.inl h)
-      · exact .inl (scratch_out F.out hS hrsp h)
+      · exact .inl (scratch_out F.out.2.1 hS hrsp h)
       · exact .inr (unm_of_kept hk1 h)
     · have he := (regions_ent syms_sub F.out hS80 hreg hr).2 i hi
       rcases h with h | h | h
       · exact he.2 (.inl h)
-      · exact he.2 (scratch_out F.out hS hrsp h)
+      · exact he.2 (scratch_out F.out.2.1 hS hrsp h)
       · have := hk1 _ he.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
@@ -361,7 +361,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       · exact .inl ⟨h1, hl⟩
       · exact absurd (hn.symm.trans hz) hn0
       · rw [hn] at hH hlv
-        exact .inr ⟨h0, hq, handed_up F.out hk1 hH, hlv⟩
+        exact .inr ⟨h0, hq, handed_up F.out.2.1 hk1 hH, hlv⟩
   · -- `len = 0`: the empty `String`.
     have hz : (SBool.not (cZero (.var 3))).eval (entry.envAt k (g0 m0) m0) = false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
@@ -372,7 +372,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       rw [F.len, of_decide_eq_true this.symm]
       rfl
     obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
-      (lim := [(0, 0, 80), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p (rtAt0 F.out)
+      (lim := [(0, 0, 80), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p (rtAt0 F.out.2.1)
     have hw0 := wordAt_leaf hm hb1 (off := 0) (v := .lit 0) (by decide) (by decide +kernel)
     have hw8 := wordAt_leaf hm hb1 (off := 8) (v := .lit 1) (by decide) (by decide +kernel)
     have hw16 := wordAt_leaf hm hb1 (off := 16) (v := .var 3) (by decide) (by decide +kernel)
@@ -442,7 +442,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
       omega
     have hpos : 0 < bs.length := Nat.pos_of_ne_zero hn0
     have hMc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-      have hsk := stackOk_callee F.out hS hrsp hk1
+      have hsk := stackOk_callee F.out.2.1 hS hrsp hk1
       refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsk (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsk, hm.df.trans hdf⟩ <;>
         simp only [hrdi, hrsi, hrdx]
       · exact hH1.1
@@ -460,7 +460,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
     rintro st2 ⟨⟨⟨dm, ⟨-, hbyt, hsoq, hsv⟩, hsoS⟩, hkp⟩, hdf2⟩
     simp only [hrdi, hrsi, hrdx] at hbyt hsoq
     have hqs : ∀ i < bs.length, ¬scratch st1.data Sm (g 21 + BitVec.ofNat 64 i) := fun i hi h ↦
-      (hH.2.2 i hi).2.2 (scratch_ret F.out hS hrsp h)
+      (hH.2.2 i hi).2.2 (scratch_ret F.out.2.1 hS hrsp h)
     have hfr : SameOutside st1.data.dmem st2.data.dmem
         (fun a => InRange (g 21) bs.length a ∨ scratch st1.data Sm a) := fun a ha ↦
       (hsoS a fun h ↦ ha (.inr h)).trans (hsoq a fun h ↦ ha (.inl h))
@@ -472,8 +472,8 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
       · exact not_ent (hrt.2.2.2 a ha) (inLim_ent syms_sub F.out hS80 hreg (by decide) h)
       · obtain ⟨j, hj, rfl⟩ := inRange_exists' hH.2.1 h
         exact (hH.2.2 j hj).2.1 ha
-      · have := scratch_bounds F.out hS hrsp h
-        exact not_stack F.out (hrt.2.2.2 a ha) (by omega) (by omega)
+      · have := scratch_bounds F.out.2.1 hS hrsp h
+        exact not_stack F.out.2.1 (hrt.2.2.2 a ha) (by omega) (by omega)
     have hsoW : SameOutside st.data.dmem st2.data.dmem (fun a => InLim (post.envAt k g st.data)
         [(0, 0, 80)] a ∨ InRange (g 21) bs.length a ∨ scratch st1.data Sm a) := fun a ha ↦
       (hfr a fun h ↦ ha (.inr h)).trans (hso1 a fun h ↦ ha (.inl h))
@@ -484,7 +484,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
           rcases h with h | h | h
           · exact inLim_not_got F.out hS80 hreg (by decide) l hl i hi h
           · exact hrt.2.2.1.2.1 (g 21, bs.length) (by rw [hlv]; exact List.mem_cons_self) l hl i hi h
-          · exact F.out.2.1.2.2.2.2.2 l hl i hi (scratch_ret F.out hS hrsp h)),
+          · exact F.out.2.1.2.2.2.2.2 l hl i hi (scratch_ret F.out.2.1 hS hrsp h)),
         hrt.2.2.2⟩
     have hbs1 : NativeRustcX64.bytesOf st1.data.dmem (reg m0 .rsi) bs.length = bs :=
       (bytesOf_congr hsrc1).trans (bytesOf_of_bytesAt F.bytes)
@@ -499,13 +499,13 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
         rcases own_or_unm (hH.2.2 j hj).1 with h | h
         · exact .inl (.inl h)
         · exact .inr h
-      · exact .inl (scratch_out F.out hS hrsp h)
+      · exact .inl (scratch_out F.out.2.1 hS hrsp h)
     · have he := (regions_ent syms_sub F.out hS80 hreg hr).2 i hi
       rcases h with h | h
       · obtain ⟨j, hj, he'⟩ := inRange_exists' hH.2.1 h
         rw [he'] at he
         exact not_ent (own_or_unm (hH.2.2 j hj).1) he
-      · exact he.2 (scratch_out F.out hS hrsp h)
+      · exact he.2 (scratch_out F.out.2.1 hS hrsp h)
     · exact ⟨hdf2, hn0, σ1, hrt2, hq, handed_kept hH (hkst.trans hkp), hlv,
         fun i hi ↦ (hsoS _ (hqs i hi)).trans (hbyt i hi)⟩
   · -- `finish_grow` failed: `ALLOC_FAILED`.

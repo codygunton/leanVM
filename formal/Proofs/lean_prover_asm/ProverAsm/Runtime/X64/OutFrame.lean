@@ -16,7 +16,9 @@ bytes of stack. Its cuts' regions are the frame, `out` and the slots (`frameRs`)
 - `Out`, `Ent`: the function's outer memory (the runtime's at the entry, the stack below the frame)
   and the bytes it owns.
 - `entry`, `mid`: the entry cut and a cut inside the function; `entry_at`, `mid_regions`.
-- `RtAt`, `rtpre_callee`, `scratch_out`, `handed_up`: the runtime across a call.
+- `RtAt`, `rtpre_callee`, `scratch_out`, `handed_up`: the runtime across a call. These, with
+  `stack_ok`, `not_stack` and `rtAt0`, take the runtime's precondition alone, so that a function
+  without an `out` (`RandomState::new`'s keys) uses them too.
 - `exit_rt`: a `ret` leaf whose writes lie in the frame and `out`.
 -/
 
@@ -139,10 +141,10 @@ theorem ent_of (hpre : OutPre rt S σ0 m0) {a : BitVec 64} (hmap : (m0.dmem.get?
   omega
 
 /-- The stack's bytes, the return address's included, are data memory and not the runtime's. -/
-theorem stack_ok (hpre : OutPre rt S σ0 m0) {a : BitVec 64}
+theorem stack_ok (hpre : RtPre rt S σ0 m0) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
-  obtain ⟨⟨hS0, hS1, hmap⟩, -, -, hscr, -⟩ := hpre.2.1
+  obtain ⟨⟨hS0, hS1, hmap⟩, -, -, hscr, -⟩ := hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
@@ -183,7 +185,7 @@ theorem frame_facts (hs : syms.Sublist runtimeSyms) (hpre : OutPre rt S σ0 m0) 
       have ht : (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i).toNat =
           (rspOf m0).toNat - fsz + i := by
         rw [toNat_add_ofNat _ _ (by omega), hlof]
-      obtain ⟨hm, ho⟩ := stack_ok hpre (a := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i)
+      obtain ⟨hm, ho⟩ := stack_ok hpre.2.1 (a := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i)
         (by omega) (by omega)
       exact ent_of hpre hm ho (by omega)
     · exact ⟨hnwo, fun i hi => ent_of hpre (hmo i hi) (hono i hi) (by have := toNat_off hnwo hi; omega)⟩
@@ -283,11 +285,11 @@ theorem entry_at (ret : Nat) (hs : syms.Sublist runtimeSyms) (hpre : OutPre rt S
 /-! ## The runtime across the cuts -/
 
 /-- The entry's runtime. -/
-theorem rtAt0 (hpre : OutPre rt S σ0 m0) : RtAt rt σ0 m0 σ0 m0 :=
-  ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun _ h => .inl h⟩
+theorem rtAt0 (hpre : RtPre rt S σ0 m0) : RtAt rt σ0 m0 σ0 m0 :=
+  ⟨hpre.2.1, hpre.2.2.1, hpre.2.2.2.2.1, fun _ h => .inl h⟩
 
 /-- A byte the runtime owned or that was not data memory is not on the stack. -/
-theorem not_stack (hpre : OutPre rt S σ0 m0) {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a)
+theorem not_stack (hpre : RtPre rt S σ0 m0) {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a)
     (h1 : (rspOf m0).toNat - S ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : False := by
   obtain ⟨hm, ho⟩ := stack_ok hpre h1 h2
   rcases h with h | h
@@ -303,9 +305,9 @@ theorem not_ent {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a) (he : Ent σ0 S fsz
 
 /-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sr` bytes and
 return address are data memory, inside the function's stack. -/
-theorem stackOk_callee (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+theorem stackOk_callee (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
-  obtain ⟨hS0, hS1, hmap⟩ := hpre.2.1.1
+  obtain ⟨hS0, hS1, hmap⟩ := hpre.1
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
   have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat =
@@ -321,23 +323,23 @@ theorem stackOk_callee (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : Ma
   exact this
 
 /-- **A callee's stack's bytes**, its return address's included, lie in the function's stack. -/
-theorem scratch_stack (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+theorem scratch_stack (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sr a) :
     (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - fsz + 8 := by
-  have hS0 := hpre.2.1.1.1
+  have hS0 := hpre.1.1
   have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
   have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat =
       (rspOf m0).toNat - fsz - Sr := by rw [rsp_sub (by omega), hf]
   unfold scratchRet at ha
-  rw [hd, inRange_iff (by have := hpre.2.1.1.2.1; omega), h3] at ha
+  rw [hd, inRange_iff (by have := hpre.1.2.1; omega), h3] at ha
   omega
 
 /-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sr` bytes and
 return address are the function's outer stack and frame. -/
-theorem rtpre_callee (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+theorem rtpre_callee (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sr σ0 d := by
-  obtain ⟨⟨hS0, hS1, -⟩, -, hla, -, -, hoff⟩ := hpre.2.1
+  obtain ⟨⟨hS0, hS1, -⟩, -, hla, -, -, hoff⟩ := id hpre
   have hin : ∀ a, scratchRet d Sr a → scratchRet m0 S a := fun a ha => by
     have := scratch_stack hpre hS hd ha
     unfold scratchRet
@@ -348,11 +350,31 @@ theorem rtpre_callee (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : Mach
   have := scratch_stack hpre hS hd ha
   exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
 
+/-- **A callee's stack, return address included, is on the function's.** -/
+theorem scratchRet_callee (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratchRet d Sr a) :
+    scratchRet m0 S a := by
+  obtain ⟨hS0, hS1, -⟩ := hpre.1
+  have := scratch_stack hpre hS hd ha
+  unfold scratchRet
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
+  omega
+
+/-- **A callee's runtime precondition at a state the function reached** (`RtAt`): entered with RSP
+`fsz` bytes below the entry's, the runtime at `σ1`. -/
+theorem rtpre_of_rtAt (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {σ1 : RtState}
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
+    (hrt : RtAt rt σ0 m0 σ1 d) : RtPre rt Sr σ1 d := by
+  refine ⟨stackOk_callee hpre hS hd hk, hrt.1, hrt.2.1, fun a ha ho => ?_, hrt.2.2.1,
+    fun l hl i hi h => hpre.2.2.2.2.2 l hl i hi (scratchRet_callee hpre hS hd h)⟩
+  have := scratch_stack hpre hS hd ha
+  exact not_stack hpre (hrt.2.2.2 a ho) (by omega) (by omega)
+
 /-- **A callee's scratch stack's bytes** lie in the function's stack below the frame. -/
-theorem scratch_bounds (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+theorem scratch_bounds (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
     (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - fsz := by
-  have hS0 := hpre.2.1.1.1
+  have hS0 := hpre.1.1
   have hf := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
   unfold scratch at ha
   rw [hd] at ha
@@ -362,21 +384,21 @@ theorem scratch_bounds (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : Ma
   omega
 
 /-- A callee's scratch stack is the function's outer memory. -/
-theorem scratch_out (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+theorem scratch_out (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S fsz m0 a := by
-  have hS0 := hpre.2.1.1.1
+  have hS0 := hpre.1.1
   have := scratch_bounds hpre hS hd ha
   refine .inr ?_
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
   omega
 
 /-- A callee's scratch stack is on the function's stack, the return address included. -/
-theorem scratch_ret (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
+theorem scratch_ret (hpre : RtPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} (ha : scratch d Sr a) :
     scratchRet m0 S a := by
-  have hS0 := hpre.2.1.1.1
-  have hS1 := hpre.2.1.1.2.1
+  have hS0 := hpre.1.1
+  have hS1 := hpre.1.2.1
   have := scratch_bounds hpre hS hd ha
   unfold scratchRet
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
@@ -384,7 +406,7 @@ theorem scratch_ret (hpre : OutPre rt S σ0 m0) (hS : Sr + fsz ≤ S) {d : Machi
 
 /-- **A block an allocator handed out** to a callee entered `fsz` bytes below, given nothing, is
 one handed out to the function. -/
-theorem handed_up (hpre : OutPre rt S σ0 m0) {σ1 : RtState} {d1 d2 : MachineData}
+theorem handed_up (hpre : RtPre rt S σ0 m0) {σ1 : RtState} {d1 d2 : MachineData}
     (hk1 : Kept m0.dmem d1.dmem) {q : BitVec 64} {n : Nat}
     (h : Handed Sr σ0 σ1 (fun _ ↦ False) d1 d2 q n) :
     Handed S σ0 σ1 (fun _ ↦ False) m0 d2 q n := by
@@ -393,8 +415,8 @@ theorem handed_up (hpre : OutPre rt S σ0 m0) {σ1 : RtState} {d1 d2 : MachineDa
   have h1' : σ0.own (q + BitVec.ofNat 64 i) ∨ Unm m0 (q + BitVec.ofNat 64 i) :=
     h1.elim .inl fun h => h.elim (fun h => .inr (unm_of_kept hk1 h)) False.elim
   refine ⟨h1'.elim .inl fun h => .inr (.inl h), h2, fun hs => ?_⟩
-  have hS0 := hpre.2.1.1.1
-  have hS1 := hpre.2.1.1.2.1
+  have hS0 := hpre.1.1
+  have hS1 := hpre.1.2.1
   unfold scratchRet at hs
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hs
   exact not_stack hpre h1' (by omega) (by omega)

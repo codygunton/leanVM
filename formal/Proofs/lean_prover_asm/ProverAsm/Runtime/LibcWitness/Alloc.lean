@@ -225,6 +225,16 @@ theorem cxaThreadAtexit_spec (hp : Placed libc k) (hdf : DfKept) : CxaThreadAtex
     (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
     ⟨h1, h2, σ, rtPost_same hpre h5 h3 _, rfl, holeKept_of_eq h3⟩
 
+/-- **`hashmap_random_keys` meets its contract**, for the witness's runtime: it returns at once,
+memory and the runtime's state unchanged. -/
+theorem hashmapRandomKeys_spec (hp : Placed libc k) (hdf : DfKept) : HashmapRandomKeysSpec wrt S := by
+  intro σ
+  refine spec_df' hdf (fun _ h ↦ h.2.1) fun m hpre ↦ ?_
+  rw [hashmapRandomKeysLabel, lbl hp (i := 64) rfl]
+  exact Eventually.mono (ret0 hp rfl (by simp [hrk]) e_hrk rfl rfl rfl (by decide)
+    (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
+    ⟨h1, h2, σ, rtPost_same hpre.1 h5 h3 _, fun _ h ↦ .inl h, rfl, fun _ _ h ↦ by rw [h3]; exact h⟩
+
 omit [Host] in
 /-- `MUL`'s carry: the product overflows. -/
 theorem mulC_eq (x y : BitVec 64) :
