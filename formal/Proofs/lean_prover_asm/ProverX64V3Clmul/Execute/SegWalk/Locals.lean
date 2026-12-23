@@ -14,7 +14,8 @@ piece reads its locals there (`HintLocals`) and calls the segment's functions wi
   (`136`, `u32`), the cache's address (`496`).
 - `FrameOk`: the frame's `2808` bytes (from `R - 8`, a callee's return slot) data memory, not
   wrapping, not the runtime's, apart from its GOT slots, from the segment's machine and from
-  `TABLE`, its blocks and the constants the callees read (`HintsConsts`', `poolRegions`).
+  `TABLE`, its blocks and the constants the callees read (`HintsConsts`', `poolRegions`), and
+  `walk::<Segment>`'s own (`segConsts`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -61,6 +62,7 @@ structure FrameOk [Kraken.Labels] (σ : RtState) (d : DataMem) (R sa : BitVec 64
   vtable : Apart (addrOf vtableLabel + 32#64) 8 (frameReg R).1 (frameReg R).2
   pools : ∀ r ∈ poolRegions ++ HashTable.poolRegions cachePools,
     Apart r.1 r.2 (frameReg R).1 (frameReg R).2
+  segConsts : ∀ r ∈ HashTable.poolRegions segConsts, Apart r.1 r.2 (frameReg R).1 (frameReg R).2
 
 end
 

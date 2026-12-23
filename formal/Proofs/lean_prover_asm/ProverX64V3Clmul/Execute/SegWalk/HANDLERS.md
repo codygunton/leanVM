@@ -84,41 +84,38 @@ Callees with no proof yet are hypotheses of the theorem, stated as `Spec`s in `C
 `SegCallPost` form is SegCache's, `b-segcache`), `Hints.FindSpec`, `Hints.DlogSpec`, `Pop.pop_spec`,
 `F64::inv`'s `Field/Inv/Contract.lean`, `GrowOneSpecFor`/`ReserveSpecFor` per element type.
 
-## `FrameAddress`, what is done and what is left
+## `FrameAddress`: the proof's files
 
-Done: the cuts, the walks, the edge lemmas and the leaf facts (`Walks.lean`), the contract
-(`FrameAddress.Spec`), the model step (`Model.lean`), the code's arithmetic (`Arith.lean`: `k`,
-`k / 64`, `k % 64`, the stride's and first power's addresses, both tests), the entry at its cut
-(`Setup.lean`: `entry_at`, `not_out` and the regions apart from `Out`), `SegOn.call`, the exit when
-the table does not cover `k` (`Steps.lean`: `abandon_next`), and the edge to the product
-(`CovEdge.lean`: `cov_at`, the stride and the first power new read-only regions).
-Left:
-- `Ins.lean`: from `cov`, `At2.walk` with `wCov`, its one leaf `At2.callS` with
-  `cacheInsert_seg` (SegCache). `Pc`: `SegOn.call` (memory equal to `c.m0`'s but the return
-  slot) and `reg .rdi = sa + 192` (`ok_cov`). `CallEff` with `Rc a := (Out c a ∨ Unm c.m0 a) ∧ a`
-  in no region of `cov`: a byte the call changes is in the segment (`climIns`) or in `Out`/`Unm`
-  (from `SegCallPost`'s `RtPost`: `σ.own`, the callee's scratch = `HCtx.below`, `SegW`, `TableMem`
-  — new `TABLE` blocks were handed, so `σ.own`/unmapped/old blocks); a region other than the
-  segment is not `Out` (`out_frame`, `out_hint`, `out_ga`, `out_lookup`, `stride_facts`,
-  `first_facts`) and mapped. `afterIns` has the regions of `rs`, so `fresh2_none`; the ghosts are
-  `gC1` (`gC [] [] []` is `env.vars`). `P` at `afterIns`: `Gh`, the direction flag, and
-  `∃ σ' h' tb', SegStep … c.W σ' h' (c.s.gNote k) tb' c.m0 d`, from `SegStep.of_writes` (the return
-  slot, `X := frame`) `trans` `SegStep.of_post`, then `mono` to `c.W`. The model: `cacheNote s key
-  e = s.gNote k` with `key = kOf (mul64 stride first) = pow k` (`eval_mulT`, `pow_of_words`, the
-  words from `stride_facts`/`first_facts` through `load_of_wordAt`) and `e.toNat = k`
-  (`kSym_eval`, `k < 2^28`), `gNote_covered`.
-- `Exit.lean`: a generic `exit_end`: `At2` at a cut with `rs`, `dirtyRs` and `(.rsp, .ptr 0 8)
-  :: savedRegs` gives `HandlerEnd c (fw c) kept` (`At2.frame` with `out_frame`: a frame byte
-  outside `fw` is outside `dirtyRs`, `Out`, `Unm`). Then 309 → 250 by `At2.next` with `ok_insNext`.
-- `Err.lean`: the entry walk's call leaf, `At2.callS` with `ExecErrorNewSpec` (`Pc` from
-  `SegOn.call`'s `RtPre`, `OutOk` from `FrameOk`, the fault at `R + 528` mapped, `SitesAt` from
-  `HandlerPre.sites`), `resErr` the error's capacity as ghost 40; from `afterErr`, the leaf at 286
-  contradicts `NewErrAt`'s `cap < 2 ^ 63` (ghost 40 is not `2 ^ 64 - 1`), the leaf at 9716 with
-  `ok_errExit` gives `ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag)` (the `SegHeld` under
-  `σ'` from `ErrNewPost`'s `RtPost`, `NotOwned`, `LiveSwap σ σ' [] eb`: the footprint is not the
-  runtime's, not scratch, mapped).
-- `Proof.lean`: `entry_at`, `At2.walk` with `wEntry`, its three leaves into `Spec`
-  (`abandon_next`, `cov_at` then `Ins`, `Err`); `#guard_axioms`.
+`FrameAddress.spec` (`Proof.lean`) proves `Spec` from `CacheInsertSpec` and `ExecErrorNewSpec`,
+guarded by `#guard_axioms`. The files, in the order of the proof:
+
+- `Setup.lean`: `entry_at`, `Out`, `not_out` and the regions apart from `Out`;
+- `Steps.lean`: `abandon_next`, the table not covering `k`;
+- `CovEdge.lean`: `cov_at`, the edge to the product (the stride and the first power new
+  read-only regions);
+- `Exit.lean`: `exit_end`, an exit cut to `HandlerEnd` (reusable: a frame byte outside `fw` is in
+  no dirty range); `ins_next`, 309 to 250;
+- `Call.lean`: what a call leaf needs: the windows below `R`, a callee's stack inside the
+  handler's (`out_window`, `scratch_W`), the frame's sub-ranges (`frame_sub`), the call's memory
+  effect outside the cut's regions (`rc_frame`, `RcIns`);
+- `Ins.lean`: `ins_at`, the cache insert (`cacheInsert_seg`), its key `g^k` and exponent `k`
+  (`ins_model`), the step through the return slot and the insert;
+- `Err.lean`: `err_at`, `ExecError::new`, then `err_exit`; the machine held under the runtime
+  after the call (`SegHeld.of_rt`, `Glue.lean`), the error and its tag stored (`ErrBody`).
+
+The entry cut's `ret` is `281`, where `ExecError::new` returns: a call leaf's `RetOk` needs the
+cut's return address. A second handler should move `Call.lean`, `exit_end` and `ErrBody` to
+`Handler.lean`/`Glue.lean`.
+
+## `Xor`/`Mul`: what is done and what is left
+
+Done: the model step (`Arith/Model.lean`: `arith_step`, the cells then `arithRun`, the code of
+`runArithS` after `cell_at`) and the contract (`Arith/Contract.lean`: `ArithAt`, `fw` from the
+handler's stores to the frame, `errExits`, `Spec`, the pieces' entries `pieceAt`), both built.
+Left: per piece of `Arith/Contract.lean`'s table, its contract at its entry cut over the part of
+`arithRun` it runs, then its cuts, walks and steps as `FrameAddress`'s; `cells` is
+`FrameAddress`'s entry and error path three times (`FrameAddress/Call.lean`, `Err.lean`). The
+`over`, `spread`, `F64::inv` and `grow_one` calls are hypotheses (`Callees.lean`).
 
 ## The other 20 handlers
 

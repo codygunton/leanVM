@@ -113,7 +113,7 @@ theorem ins_at (hp : Placed code k) (hI : CacheInsertSpec c.rt c.S) (H : Handler
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       dsimp only at h1 h2
-      exact frame_of H (by rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1; omega)
+      exact frame_of H.toHFrame (by rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1; omega)
         (by rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h2; simp only [frameRegBytes]; omega)
         (by omega))).trans (hsame p)
   have hPc : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb st1.data :=
@@ -177,7 +177,8 @@ theorem ins_at (hp : Placed code k) (hI : CacheInsertSpec c.rt c.S) (H : Handler
           · exact .inr (.inr (hunm h))
           · exact .inr (.inl (.inr (.inr (.inl h))))
       · exact .inr (.inr (hunm h))
-    refine ⟨⟨rc_frame hA rfl hsame chg, fun a h ↦ h.out, fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2,
+    refine ⟨⟨rc_frame hA rfl (fun r b n hb i hi ↦ by
+      rw [← hsame]; exact hA.wf.mapped r b n hb i hi) chg, fun a h ↦ h.out, fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2,
       fun r hr ↦ hrt.1.1 r hr⟩, (fun _ h ↦ by cases h), fresh2_none (by decide),
       (fun q hq ↦ by cases hq), fun q hq ↦ ?_, fun a ha ↦ ?_, hg2, hdf2, σ'', h'', tb'', ?_⟩
     · rw [show afterIns.bounds = [alignFact 4 16] from rfl, List.mem_singleton] at hq
@@ -185,8 +186,8 @@ theorem ins_at (hp : Placed code k) (hI : CacheInsertSpec c.rt c.S) (H : Handler
       exact lk_bound H (Env.base_eq (by rw [regions_rs (k := k) rfl, hg2.lk]; rfl))
     · exact .inl (covered_all (gC_gok [] [] [] _ _) ok_cov.2.2.1 (ha.elim id False.elim))
     · rw [← hmodel]
-      exact (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs1 hs2 rfl fun p h1 h2 ↦ out_window H hr1 h1 h2).mono fun p hp ↦
-        hp.elim id fun h ↦ h.elim (scratch_W H hr1) False.elim
+      exact (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs1 hs2 rfl fun p h1 h2 ↦ out_window H.toHFrame hr1 h1 h2).mono fun p hp ↦
+        hp.elim id fun h ↦ h.elim (scratch_W H.toHFrame hr1) False.elim
   · intro st2 h2
     rcases h2 with h2 | h2
     · exact (ins_next hp H h2).mono fun _ h ↦ .inl h

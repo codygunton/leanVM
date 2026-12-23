@@ -162,7 +162,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
         simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb <;>
         obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2 <;>
         rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1 h2 <;>
-        exact frame_of H (by omega) (by simp only [frameRegBytes]; omega) (by omega))
+        exact frame_of H.toHFrame (by omega) (by simp only [frameRegBytes]; omega) (by omega))
   have hPc : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb st1.data :=
     SegOn.call H.on H.frame H.rsp H.align hr1 (hm.df.trans H.on.df) hk01 hw01
   have hrdi1 : reg st1.data .rdi = c.R + 192#64 := by
@@ -180,8 +180,8 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     rw [hm.regs .rsi _ hrsi]
     exact (gE_gh (o := o) H).prog
   -- The error's and the fault's bytes: in the frame.
-  have hfE := frame_sub H (j := 200) (n := errBytes) (by decide) (by decide) (by decide)
-  have hfF := frame_sub H (j := 536) (n := faultBytes) (by decide) (by decide) (by decide)
+  have hfE := frame_sub H.toHFrame (j := 200) (n := errBytes) (by decide) (by decide) (by decide)
+  have hfF := frame_sub H.toHFrame (j := 536) (n := faultBytes) (by decide) (by decide) (by decide)
   have nwE : NoWrap (c.R + 192#64) errBytes := hfE.1
   have eE : (c.R + 192#64).toNat = c.R.toNat - 8 + 200 := hfE.2.1
   have inE : ∀ p, InRange (c.R + 192#64) errBytes p →
@@ -191,7 +191,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
       InRange (frameReg c.R).1 (frameReg c.R).2 p := hfF.2.2
   have hmapE : ∀ {a : BitVec 64} {n : Nat}, (∀ p, InRange a n p →
       InRange (frameReg c.R).1 (frameReg c.R).2 p) → Mapped st1.data.dmem a n :=
-    fun hin i hi ↦ hk01 _ (frame_byte H (hin _ (inRange_off0 hi))).1
+    fun hin i hi ↦ hk01 _ (frame_byte H.toHFrame (hin _ (inRange_off0 hi))).1
   have e2 : (c.R - 8#64 - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
     rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
       ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
@@ -203,9 +203,9 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     rw [hrdi1, hrcx1, hrsi1]
     refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
       fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF, ?_,
-      H.sites st1.data.dmem hk01 fun p hp ↦ hw01 p hp⟩
+      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp⟩
     · rw [List.mem_singleton.1 hr] at hin
-      exact (frame_byte H (inE p hin)).2.1 ho
+      exact (frame_byte H.toHFrame (inE p hin)).2.1 ho
     · rw [hr1]
       unfold Apart
       right
@@ -272,7 +272,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     have hG : ∀ p, Foot c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb p →
         ¬ InRange (c.R + 192#64) errBytes p :=
       fun p hp hin ↦ foot_not_frame H1 H.frame hp (inE p hin)
-    refine ⟨⟨rc_frame hA rfl (fun _ ↦ rfl) chg, fun a h ↦ h.out,
+    refine ⟨⟨rc_frame hA rfl hA.wf.mapped chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
       (fun _ h ↦ by cases h), fresh2_none (by decide), (fun q hq ↦ by cases hq), fun q hq ↦ ?_,
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) ok_entryErr.2.2.1
@@ -288,7 +288,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
         hp (Or.inr (Or.inl (Or.inr (Or.inr (Or.inr hf))))))
       rcases h with h | h | h | h
       · exact Or.inl h
-      · exact Or.inr (Or.inl (Or.inr (Or.inr (scratch_W H hr1 h))))
+      · exact Or.inr (Or.inl (Or.inr (Or.inr (scratch_W H.toHFrame hr1 h))))
       · exact Or.inr (Or.inl (Or.inr (Or.inr (Or.inr (inE p h)))))
       · exact Or.inr (Or.inr (Or.inr (isNone_of_kept hk01 h)))
     · -- the runtime's new memory: none of the error
@@ -328,7 +328,7 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
           · exact .inl h
           · exact .inr (.inl (isNone_of_kept hk01 h))
           · exact h.elim
-        · obtain ⟨hm0, hno, -⟩ := out_window H hr1 hs h3
+        · obtain ⟨hm0, hno, -⟩ := out_window H.toHFrame hr1 hs h3
           rcases h1 with h | h | h
           · exact hno h
           · exact not_isNone_of_isSome (hk01 _ hm0) h
