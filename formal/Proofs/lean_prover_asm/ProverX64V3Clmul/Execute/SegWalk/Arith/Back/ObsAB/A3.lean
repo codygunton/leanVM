@@ -47,7 +47,9 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32
       align r.c.rt r.c.S)
     (P : r.Pre) (hA : AtP k r CA (QC r r.s r.aa) g st)
-    (hGA0 : ∀ {g' st'}, AtP k r GA0 (fun g d ↦ QE r (r.s.slot r.aa).2 g d ∧ XA r g) g' st' →
+    (hGA0 : ∀ {g' st'}, r.s.observe r.aa = ((r.s.slot r.aa).1,
+        (r.s.slot r.aa).2.event (.unwritten r.aa)) →
+      AtP k r GA0 (fun g d ↦ QE r (r.s.slot r.aa).2 g d ∧ XA r g) g' st' →
       Eventually (step1 Host.exe) (TA k r) st') :
     Eventually (step1 Host.exe) (TA k r) st := by
   obtain ⟨hg, M, hcell, hbl⟩ := hA.p
@@ -83,11 +85,12 @@ theorem from_CA (hp : Placed code k) {align : Nat}
       Match (CA.envAt k g st.data) S st1.data → st1.pc = Host.addrOf (k + GA0.i) →
       edgeOk2 σlenA CA GA0 2 S CA.dirty = true → writesWithin S [] = true →
       t.seg.events.size ≠ h1.x.events.cap.toNat →
+      r.s.observe r.aa = (cl, t.event (.unwritten r.aa)) →
       Eventually (step1 Host.exe) (TA k r) st1 := by
-    intro st1 S hm hpc hok hw hne
+    intro st1 S hm hpc hok hw hne hev
     have hsame := leaf_none hA hm hw
     have hg' : r.Gh (gOf σlenA (CA.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
-    exact hGA0 (AtP.step (σ := σlenA) (p := 2) hA hm hpc hok CA_ok GA0_ok (fresh_le (by decide))
+    exact hGA0 hev (AtP.step (σ := σlenA) (p := 2) hA hm hpc hok CA_ok GA0_ok (fresh_le (by decide))
       (no_alias rfl) hg' fun hr hdf h12 hbp ↦
         ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df)
           h12 hbp, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, by
@@ -102,12 +105,13 @@ theorem from_CA (hp : Placed code k) {align : Nat}
       callOk2 σlenA [] [] CA GA0 2 S limR climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .rdi = some (.ptr 1 0) →
       S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
+      r.s.observe r.aa = (cl, t.event (.unwritten r.aa)) →
       Eventually (step1 Host.exe) (TA k r) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp
+    intro st1 S hm hpc hok hrsp hrdi h12 hbp hev
     refine AtP.callGrow hG P hA CA_ok GA0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
       (by decide) hrsp h12 hbp hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr h)
     obtain ⟨hg2, M2, hroom⟩ := hB.p
-    refine hGA0 (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩, ?_⟩)
+    refine hGA0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩, ?_⟩)
     · rw [gC_sv (by decide) rfl]; exact hszW
     · show (gC σlenA [] [] (CA.envAt k g st.data) st2.data 68).toNat % 256 = _
       rw [gC_sv (by decide) rfl]
@@ -130,10 +134,12 @@ theorem from_CA (hp : Placed code k) {align : Nat}
       exact MulMid.frame P.op M (leaf_kept' hA hm)
         (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df) h12 hbp
     · rw [hobs]; dsimp only; rw [hu]; rfl
-  · obtain ⟨hne, -, -⟩ := hc
-    exact toGA0 hm hpc ok_CA_GA0.1 wr_none.2.2.2.2.2.2.2.2.2.1 hne
-  · have hk := call_keep wCA.S2 (by simp)
+  · obtain ⟨hne, ho, hu⟩ := hc
+    exact toGA0 hm hpc ok_CA_GA0.1 wr_none.2.2.2.2.2.2.2.2.2.1 hne (obs_event (.inl hu) ho)
+  · obtain ⟨-, ho, hu⟩ := hc
+    have hk := call_keep wCA.S2 (by simp)
     exact toGrow hm hpc ok_CA_GA0c.1 ok_CA_GA0c.2.2.1 ok_CA_GA0c.2.2.2 hk.1 hk.2
+      (obs_event (.inl hu) ho)
   · -- written: kept, code 2
     obtain ⟨hnl, hnu⟩ := hc
     have hw : cl.state = .written := by
@@ -153,14 +159,28 @@ theorem from_CA (hp : Placed code k) {align : Nat}
         ((flag_same hA CA_ok.rs hg hm wr_ab.2.1.1).mono fun _ h ↦ .inr h)
         (flag_byte CA_ok.rs hg hm wr_ab.2.1.2) hr (hdf.trans M.df) h12 hbp
     · rw [hobs, code_lit _ (by decide)]; dsimp only; rw [hl]; rfl
-  · obtain ⟨hne, -, -, -, -⟩ := hc
+  · obtain ⟨hne, hb1, ho, hl, -⟩ := hc
+    have hin : inRange t.seg.next r.aa = false := by
+      rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toGA0 hm hpc ok_CA_GA5.1 wr_none.2.2.2.2.2.2.2.2.2.2.2.1 hne
-  · have hk := call_keep wCA.S6 (by simp)
+      (obs_event (.inr ⟨hl, hin⟩) ho)
+  · obtain ⟨-, hb1, ho, hl, -⟩ := hc
+    have hin : inRange t.seg.next r.aa = false := by
+      rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
+    have hk := call_keep wCA.S6 (by simp)
     exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2
-  · obtain ⟨hne, -, -, -, -, -⟩ := hc
+      (obs_event (.inr ⟨hl, hin⟩) ho)
+  · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc
+    have hin : inRange t.seg.next r.aa = false := by
+      rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toGA0 hm hpc ok_CA_GA5.1 wr_none.2.2.2.2.2.2.2.2.2.2.2.1 hne
-  · have hk := call_keep wCA.S6 (by simp)
+      (obs_event (.inr ⟨hl, hin⟩) ho)
+  · obtain ⟨-, hp2, -, ho, hl, -⟩ := hc
+    have hin : inRange t.seg.next r.aa = false := by
+      rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
+    have hk := call_keep wCA.S6 (by simp)
     exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2
+      (obs_event (.inr ⟨hl, hin⟩) ho)
   · -- linked, in the next segment's first frame: given up on, code 1
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.aa = true := by
