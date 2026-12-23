@@ -309,15 +309,15 @@ def InlineFrame (S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 ×
   scratch m S p ∨ RtMem σ T lines m.dmem p
 
 /-- **`next_level`'s inline dispatch** (directive 723): the trampoline's own call on one claim of
-every task, by worker `0`, leaves the destination holding the level's products (`NextPost`,
+every task, by the dispatcher's worker `w`, leaves the destination holding the level's products (`NextPost`,
 outside `InlineFrame`), the runtime gone to some `σ'` and `lines'` (`RtStep`). -/
 theorem next_inline [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hjob : NextLevelJobSpec rt S off cell) {y : ChunksView} {vt a h cp : BitVec 64} {cur : List E}
     {inputs : BitVec 64 → Prop} (hok : NextOk y a h cp cur inputs) (hpos : 0 < y.len) {σ : RtState}
-    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {T : Nat} (hT : 0 < T) :
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {T w : Nat} (hwT : w < T) :
     SpecOrStop (Kraken.label! (trampoline 5))
       (fun m ↦ ClaimPre S (nextJob y vt) cell (NextInv y cp cur inputs) (NextJ y inputs) (fun _ _ ↦ True)
-          ⟨0, y.tasks, 0⟩ m ∧ ProverAsm.Runtime.RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
+          ⟨0, y.tasks, w⟩ m ∧ ProverAsm.Runtime.RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         ∀ p, NextJ y inputs p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
       (fun m m' ↦ NextPost y cur (InlineFrame S σ T lines) m m' ∧
         ∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m') := by
@@ -328,13 +328,13 @@ theorem next_inline [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     simp only [ChunksView.tasks]
     exact Nat.div_pos (by omega) hw
   intro m hP
-  refine (hj ⟨0, y.tasks, 0⟩ ⟨htasks, le_rfl, hT⟩ σ lines m
+  refine (hj ⟨0, y.tasks, w⟩ ⟨htasks, le_rfl, hwT⟩ σ lines m
     ⟨hP.1, heapPre_nil, hP.2.1, hP.2.2.1, hP.2.2.2⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, rfl, hso⟩, hsv⟩, hstep, -⟩
   refine ⟨hpc, hsp, ⟨fun p hp ↦ ?_, hsv⟩, σ', lines', hstep⟩
   rw [hso p fun h ↦ hp (h.imp_right And.left)]
-  refine (get?_nextEff y cur hcur hP.1.2.2.2.2.2.2.2.1.1.2.2.1 ⟨0, y.tasks, 0⟩ m.dmem p).trans ?_
+  refine (get?_nextEff y cur hcur hP.1.2.2.2.2.2.2.2.1.1.2.2.1 ⟨0, y.tasks, w⟩ m.dmem p).trans ?_
   have hiff := inChunks_tasks (y := y) hw p
   by_cases hD : y.Dst p
   · rw [ite_eq_left (hiff.mpr hD), ite_eq_left hD]

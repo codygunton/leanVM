@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.BL.Edge
@@ -41,43 +40,43 @@ sym_walk_shared w1206_0 := run code jumpTargets stops (c1206 0).i (c1206 0).S
 sym_walk_shared w297_0 := run code jumpTargets stops (c297 0).i (c297 0).S
 
 theorem e861_0 : walkB (c861 0) (tgts 0) (run code jumpTargets stops (c861 0).i (c861 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e867_0 : walkB (c867 0) (tgts 0) (run code jumpTargets stops (c867 0).i (c867 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e873_0 : walkB (c873 0) (tgts 0) (run code jumpTargets stops (c873 0).i (c873 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e992_0 : walkB (c992 0) (tgts 0) (run code jumpTargets stops (c992 0).i (c992 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e616_0 : walkB (c616 0) (tgts 0) (run code jumpTargets stops (c616 0).i (c616 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e618_0 : walkB (c618 0) (tgts 0) (run code jumpTargets stops (c618 0).i (c618 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1117_0 : walkB (c1117 0) (tgts 0) (run code jumpTargets stops (c1117 0).i (c1117 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1130_0 : walkB (c1130 0) (tgts 0) (run code jumpTargets stops (c1130 0).i (c1130 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1132_0 : walkB (c1132 0) (tgts 0) (run code jumpTargets stops (c1132 0).i (c1132 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1183_0 : walkB (c1183 0) (tgts 0) (run code jumpTargets stops (c1183 0).i (c1183 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1196_0 : walkB (c1196 0) (tgts 0) (run code jumpTargets stops (c1196 0).i (c1196 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e1206_0 : walkB (c1206 0) (tgts 0) (run code jumpTargets stops (c1206 0).i (c1206 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e297_0 : walkB (c297 0) (tgts 0) (run code jumpTargets stops (c297 0).i (c297 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 
 end
