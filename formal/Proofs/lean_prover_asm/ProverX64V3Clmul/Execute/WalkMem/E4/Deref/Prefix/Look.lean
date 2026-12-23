@@ -85,13 +85,13 @@ theorem probe (hpl : Placed ExecuteMem.code k) {iT iL iM iF iW iP : Nat} {cT cL 
       ⟨[(fC, false), (keyC (.reg kR), true), (emptyC, false)], SL2, .at iW⟩])
     hwT hwL (fun lf hlf ↦ ?_) hT0.as ⟨hT2.1.as, hT2.2⟩ hL0 hL3 P hpc
     (fun m _ _ hk ↦ (hk kR hkR).trans hkey) hrax hrcx hrdx htR hr12 (by simp) miss
-    fun lf hlf m _ st' e P' hd hk hwf ⟨hm3, hc, hpc3⟩ hexp he32 hf ↦ ?_
+    fun lf hlf m ex st' e P' hd hk hwf ⟨hm3, hc, hpc3⟩ hexp he32 hf ↦ ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl <;>
       exact ⟨List.mem_cons_of_mem _ List.mem_cons_self,
         List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), _, rfl⟩
   -- The frame slots `xs`, through a leaf that loads them.
-  have hxs : ∀ {S : SState} {st3 : MachineState}, Match (c.env m _ [5] 0) S st3.data →
+  have hxs : ∀ {S : SState} {st3 : MachineState}, Match (c.env m ex [5] 0) S st3.data →
       (∀ p ∈ xs, S.reg p.1 = some (.load 0 (p.2 + 8) 8)) →
       ∀ p ∈ xs, ∀ v, WordAt st.data.dmem (c.slot p.2) 8 v → reg st3.data p.1 = BitVec.ofNat 64 v :=
     fun hm3 hS p hp v hv ↦ (hm3.regs _ _ (hS p hp)).trans (E3.slot_load (by rw [hd]; exact hv))
