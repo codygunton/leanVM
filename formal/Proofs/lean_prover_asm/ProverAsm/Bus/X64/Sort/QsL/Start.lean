@@ -87,7 +87,6 @@ theorem swapL_cons {cur : List α} {i : Nat} (hi : i < cur.length) :
 
 end
 
-end
 
 
 theorem limOf_part (s : Shape) (i r : Nat) (o : Int) :
@@ -478,6 +477,8 @@ theorem pc_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
   refine .done _ ⟨g', to_turn hs hpre hS hA rfl (fun q hq => List.mem_singleton.mp hq) hm hpc hok hl hT
     (by simp) (fun h => nomatch h), hkeep 21 (by simp)⟩
 
+
+end
 
 end
 

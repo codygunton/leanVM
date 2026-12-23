@@ -155,6 +155,7 @@ theorem sP_ok : QsL.ShapeOk sP where
   sz_w := by decide
   ko_w := by decide
   subst_ok := by decide
+  cnt_ne := by decide
   hal := by decide
 
 end

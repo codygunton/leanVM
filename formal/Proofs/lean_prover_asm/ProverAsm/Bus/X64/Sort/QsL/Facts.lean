@@ -68,6 +68,8 @@ structure ShapeOk (s : Shape) : Prop where
   ko_w : s.ko % 8 = 0
   /-- The code's element addresses are sums of ghosts and literals. -/
   subst_ok : substOk s.leftA = true ∧ substOk s.cntA = true
+  /-- The element at the count is not named as `v`. -/
+  cnt_ne : (s.cntA == Sym.var 20) = false
   hal : [(Sym.var 20, 1, (0 : Int)), (s.vB, 2, 0), (s.vC, 3, 0)].lookup s.vB = some (2, 0) ∧
     [(Sym.var 20, 1, (0 : Int)), (s.vB, 2, 0), (s.vC, 3, 0)].lookup s.vC = some (3, 0)
 
