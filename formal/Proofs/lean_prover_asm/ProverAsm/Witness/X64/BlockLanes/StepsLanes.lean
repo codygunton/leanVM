@@ -114,7 +114,7 @@ theorem Ok.lanesLeaf (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH A P g st) (hrs : 
       obtain ⟨o, ho, e⟩ := seg_in (x := x) (buf := g 22) (by omega : mm' < x.q) hl hw hz hi
       rw [e]; exact notL buf_mem ho
   obtain ⟨hstM, hstW, -, -, hbM, hbW, -, -, hsb⟩ := Ok.liveFacts hx hrt1
-  obtain ⟨σ, hrtσ, -, hlive, hown, hborn⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, -⟩ := id hrt1
   have hsl := seg_le (x := x) hmm
   -- the buffer's bytes: none of the state's, the tables' or the stack's
   have bufB : ∀ o < 8 * x.len, ¬ InRange (g 23) 102400 (g 22 + BitVec.ofNat 64 o) ∧
@@ -213,7 +213,7 @@ theorem Ok.lanesRet (hx : Ok x) (hA : At2 k x.m0 48 x.Out NoH A P g st) (hrs : A
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact notW hb (by unfold stateBytes; omega)
   refine ⟨hx.callEff hA hrs hborn hB hm hr hso hsv fun a h ↦ ?_,
-    Tramp.RtNow.frameBs hrt (tls0 _ _) hsv.2 hso fun a h ↦ ?_,
+    hrt.keepBs hsv.2 hso fun a h ↦ ?_,
     ⟨keepBuf (b := (g 23, stateBytes)) (by simp) hstu.1,
       keepBuf (b := (g 24, stateBytes)) (by simp) hstu.2⟩, fun mm' hmm' ↦ ?_, hdf⟩
   · rcases h with h | h

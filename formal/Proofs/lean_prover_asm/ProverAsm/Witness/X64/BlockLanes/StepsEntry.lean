@@ -166,7 +166,7 @@ theorem entry_at (hx : Ok x) :
     simp only [Nat.zero_add, gotLabs, List.getElem_map]
     have hl := syms_mem (List.getElem_mem hj)
     rw [byteOf_eq]
-    exact ProverAsm.Witness.X64.Tramp.WordAt.byte (hx.rtAt.2.2.1 _ hl).1 (by simpa using hi)
+    exact ProverAsm.Runtime.WordAt.byte (hx.rtAt.2.2.1 _ hl).1 (by simpa using hi)
   · simp only [List.mem_singleton] at hw
     subst hw
     have hb : (entry.envAt k (g0 x) x.m0).base 2 = x.slot := by
@@ -238,7 +238,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
       · exact (hx.frameByte hi).2.2 ho
       · exact (hx.stackOff (frameIn i hi)).1 ho
   · refine ⟨⟨e17, e5, e3, e18, e19, e20, e21⟩, ?_, hm.df.trans hx.df⟩
-    refine hx.rtNow0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
+    refine hx.rtNow0.keep hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
     simp only [List.mem_singleton] at hq
     subst hq
     have hb' : b = x.rsp0 - 48#64 := by

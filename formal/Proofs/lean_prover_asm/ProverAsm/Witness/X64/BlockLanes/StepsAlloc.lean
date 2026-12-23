@@ -187,7 +187,7 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hrt1 := rtNow_leaf hx rfl h21 hA hm hW hrt
     have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_19.2.1).trans h21
-    obtain ⟨σ, hrtσ, -, hlive, hown, hborn⟩ := hrt1
+    obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, hh1⟩ := hrt1
     have hrdi : reg st1.data .rdi = BitVec.ofNat 64 (8 * x.len) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ chk_19.2.2.1]
       show BinOp.apply .mul .W64 (UnOp.apply .trunc .W32 (g19 x g 25)) (BitVec.ofNat 64 102400) = _
@@ -202,7 +202,7 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
         (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
       chk_19.2.2.2 fun st2 ⟨hal, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
     obtain ⟨σ', hrp, hres⟩ := RtNow.malloc (x := x) hlive hown
-      (fun _ hb ↦ by cases hb) hk1 hal
+      (fun _ hb ↦ by cases hb) hk1 hh1 hal
     have hB' : BaseG x (gC σ36 [(.rax, 22)] [] env st2.data) :=
       hB.congr fun j hj ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hj

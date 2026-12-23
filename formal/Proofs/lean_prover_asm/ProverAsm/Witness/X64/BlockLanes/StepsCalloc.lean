@@ -73,6 +73,7 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     (hlive : σ.live = bs ++ x.σ0.live) (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
     (hborn' : ∀ b ∈ bs, ∀ i < b.2,
       x.σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (b.1 + BitVec.ofNat 64 i))
+    (hh : ProverAsm.Witness.X64.Tramp.HoleNow x.m0 st1.data.dmem)
     (hrdi : reg st1.data .rdi = 102400#64) (hrsi : reg st1.data .rsi = 1#64)
     (hpost : CallocPost x.rt x.S' σ st1.data st2.data) {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} :
@@ -85,6 +86,7 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
         (reg st2.data .rax ≠ 0 ∧ RtNow x ((reg st2.data .rax, stateBytes) :: bs) st2.data.dmem ∧
           BytesAt st2.data.dmem (reg st2.data .rax) (List.replicate stateBytes 0))) := by
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hh2 := hh.call (ProverAsm.Witness.X64.Tramp.calloc_holeKept hpost)
   obtain ⟨σ', hrp, hres⟩ := ProverAsm.Witness.X64.Tramp.RtNow.calloc (tls0 _ _) (tls0 _ _) hlive
     hown hborn' hk1 noCell hpost
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = stateBytes := by
@@ -93,8 +95,8 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
     fun a h ↦ rtFoot hown (G := fun _ ↦ False) (fun _ h ↦ h.elim) h, hrp.2.2.2.1, ?_⟩
   rw [hn] at hres
   rcases hres with ⟨h0, h⟩ | ⟨h0, -, -, hz, h⟩
-  · exact .inl ⟨h0, h⟩
-  · exact .inr ⟨h0, h, hz⟩
+  · exact .inl ⟨h0, h, hh2⟩
+  · exact .inr ⟨h0, ⟨h, hh2⟩, hz⟩
 
 /-- **The state's `calloc`.** -/
 theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
@@ -110,12 +112,12 @@ theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 := rtNow_leaf hx rfl h21 hA hm hW hrt
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_39.2.1).trans h21
-  obtain ⟨σ, hrtσ, -, hlive, hown, hborn⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, hh1⟩ := hrt1
   refine (At2.call hA hm hpc (B := c49) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
     rfl (σ := []) (res := [(.rax, 23)]) (resM := []) (p := 7) (lim := L6') (clim := [])
     (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
       (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_39.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
-  obtain ⟨heff, -, hres⟩ := calloc_eff hx hA rfl rfl hB hm hr hlive hown hborn
+  obtain ⟨heff, -, hres⟩ := calloc_eff hx hA rfl rfl hB hm hr hlive hown hborn hh1
     (hm.regs .rdi _ chk_39.2.2.1) (hm.regs .rsi _ chk_39.2.2.2.1) hpost
   have hB' : BaseG x (gC [] [(.rax, 23)] [] env st2.data) :=
     hB.congr fun j hj ↦ by simp at hj; rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
@@ -148,12 +150,12 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
   have hz1 := bytesAt_keep hz hW fun i hi ↦ hx.blockNotLeaf rfl h21 hrt0
     (b := (g 23, stateBytes)) List.mem_cons_self (inRange_add (by simpa using hi))
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_49.2.2.1).trans h21
-  obtain ⟨σ, hrtσ, -, hlive, hown, hborn⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, -, hlive, hown, hborn⟩, hh1⟩ := id hrt1
   refine (At2.call hA hm hpc (B := c56) (hcs σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
     rfl (σ := []) (res := [(.rax, 24)]) (resM := []) (p := 7) (lim := L6') (clim := [])
     (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
       (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone) chk_49.2.2.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨_, h⟩
-  obtain ⟨heff, hframe, hres⟩ := calloc_eff hx hA rfl rfl hB hm hr hlive hown hborn
+  obtain ⟨heff, hframe, hres⟩ := calloc_eff hx hA rfl rfl hB hm hr hlive hown hborn hh1
     (hm.regs .rdi _ chk_49.2.2.2.1) (hm.regs .rsi _ chk_49.2.2.2.2.1) hpost
   have hz2 := bytesAt_keep hz1 hframe fun i hi ↦ hx.blockNotCall hrtσ hlive hborn hr
     (G := fun _ ↦ False) (b := (g 23, stateBytes)) List.mem_cons_self
