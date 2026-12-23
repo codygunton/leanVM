@@ -36,6 +36,13 @@ theorem okd0 : walkR d0 [cc0] [(chA 1), (chA 2), (chA 3)] cdCallee [] cdPanics
     (run code jumpTargets stopsCD d0.i d0.S) = true := by
   heavy_decide
 
+theorem gld0 : E.glOk E.glKeep d0 [cc0] [] (fun _ => {}) (run code jumpTargets stopsCD d0.i d0.S) = true := by
+  heavy_decide
+
+theorem dcd0 : dCallOk d0 [(chA 1), (chA 2), (chA 3)] cdCallee ProverAsm.Runtime.rustAllocLabel [(.rsi, .lit 8)] allocSz
+    (run code jumpTargets stopsCD d0.i d0.S) = true := by
+  heavy_decide
+
 end
 
 @[expose] public section
