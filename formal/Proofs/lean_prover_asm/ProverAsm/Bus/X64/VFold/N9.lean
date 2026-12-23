@@ -1,0 +1,641 @@
+module
+
+public import ProverAsm.Bus.X64.VFold.Stage
+public import ProverAsm.Bus.X64.VFold.Call
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.VFold.Cuts
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+
+/-!
+# `vertical::fold`'s task: the first input group, the group not covered
+
+At `n9` the code stages the identity at 5632 and asks for `inputs[t].get(2 g)`: the input's runs
+empty, rows go to `rw2` (`n9_rows`), groups past the end keep the identity (`n9_past`), the others
+are copied (`memcpy`, `n9_copy`); runs, their search (`n9_probe`, `n9_last`).
+
+The staged group is a cut's words (`sgW`), ghosts from 400: `groupOf (stG g 400)`.
+-/
+
+namespace ProverAsm.Bus.X64.VFold
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
+open ProverAsm.Bus.X64.Products.Closure
+open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
+open ProverX64V3Clmul.Bus.FoldClosure4
+
+set_option Elab.async false
+
+@[expose] public section
+
+sym_walk wN9 := run code jumpTargets cuts n9.i n9.S
+
+/-- A staged group's ghosts from `b` (`sgW`): block `v`'s word `(k, j)` is ghost `b + 12 v + 4 k + j`. -/
+def stG (g : Nat → BitVec 64) (b : Nat) : Fin 16 → Fin 3 → Fin 4 → BitVec 64 :=
+  fun v k j => g (b + (12 * v.val + 4 * k.val + j.val))
+
+/-- Tree `t`'s input's data's buffer. -/
+def dbuf (m0 : MachineData) (t : Nat) : BitVec 64 := word m0.dmem (off (inA m0 t) 8)
+
+/-- An input's tag: `0` rows, `1` groups. -/
+def tagOf (x : Vertical.Input) : Nat :=
+  match x.data with
+  | .rows _ => 0
+  | .groups _ => 1
+
+/-- An input's length: its rows or its groups. -/
+def dlenOf (x : Vertical.Input) : Nat :=
+  match x.data with
+  | .rows v => v.size
+  | .groups gs => gs.size
+
+/-- `2 g`, as the code doubles. -/
+def g2S : Sym := .bin .add .W64 (.var 31) (.var 31)
+
+/-- The edge from `n9` to `rw2`. -/
+def σN9R : List (Nat × Sym) := [(47, g2S), (48, .load 14 8 8), (49, .load 14 16 8)]
+
+/-- The edge from `n9` to `g2`: the identity staged. -/
+def σN9G : List (Nat × Sym) := (47, g2S) :: onesσ 400
+
+/-- The input's runs' count halved. -/
+def hlf2S : Sym := .bin .shr .W64 (.load 14 32 8) (.lit 1)
+
+/-- The edge from `n9` to `p2`. -/
+def σN9P : List (Nat × Sym) :=
+  [(37, .load 14 24 8), (38, .bin .shl .W64 (.var 31) (.lit 5)), (39, hlf2S), (40, .lit 0),
+    (41, .load 14 32 8), (42, hlf2S), (43, .bin .shl .W64 hlf2S (.lit 4)),
+    (44, .bin .add .W64 (.load 14 24 8) (.bin .shl .W64 hlf2S (.lit 4))), (46, .load 14 32 8), (47, g2S)]
+
+/-- The edge from `n9` to `f2`. -/
+def σN9F : List (Nat × Sym) :=
+  [(37, .load 14 24 8), (38, .bin .shl .W64 (.var 31) (.lit 5)), (39, .lit 0), (43, .lit 0),
+    (44, .bin .add .W64 (.load 14 24 8) (.lit 0)), (46, .load 14 32 8), (47, g2S)]
+
+/-- The edge from `n9`'s copy to `g2`. -/
+def σN9C : List (Nat × Sym) := [(47, g2S)]
+
+/-- A copied group's words at the local area's `o` as the call's memory results, ghosts from `b`. -/
+def resS (o b : Nat) : List (Nat × Nat × Nat) := (List.range' b 192).map fun y => (8, o + 8 * (y - b), y)
+
+/-- At the rows' path `rw2`: `Ph`, `2 g` (ghost 47) not covered, the rows (48) and their count (49). -/
+structure Prw2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Ph S inputs dst i m0 g d where
+  g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
+  nc : Vertical.covered (tOnes inputs i) (16 * (2 * (g 31).toNat)) (16 * (2 * (g 31).toNat) + 16) = false
+  rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ g 48 = dbuf m0 (task inputs i).1 ∧
+    g 49 = BitVec.ofNat 64 v.size
+
+/-- After the first input group (`g2`): `Ph`, `2 g` (ghost 47), group `2 g` of the input staged at
+5632 (ghosts from 400). -/
+structure Pg2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Ph S inputs dst i m0 g d where
+  g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
+  st : groupOf (stG g 400) = (vIn inputs (task inputs i).1).get (2 * (g 31).toNat)
+
+/-! ## Lookups -/
+
+theorem lookup_range' {F : Nat → Sym} : ∀ (n s x : Nat), s ≤ x → x < s + n →
+    ((List.range' s n).map fun y => (y, F y)).lookup x = some (F x)
+  | 0, _, _, h1, h2 => by omega
+  | n + 1, s, x, h1, h2 => by
+    rw [List.range'_succ, List.map_cons, List.lookup_cons]
+    by_cases e : x = s
+    · subst e; simp
+    · rw [show (x == s) = false from beq_false_of_ne e]
+      exact lookup_range' n (s + 1) x (by omega) (by omega)
+
+theorem lookup_range'_lt {F : Nat → Sym} : ∀ (n s x : Nat), x < s →
+    ((List.range' s n).map fun y => (y, F y)).lookup x = none
+  | 0, _, _, _ => rfl
+  | n + 1, s, x, h => by
+    rw [List.range'_succ, List.map_cons, List.lookup_cons, show (x == s) = false from beq_false_of_ne (by omega)]
+    exact lookup_range'_lt n (s + 1) x (by omega)
+
+theorem onesσ_eq (b : Nat) : onesσ b =
+    (List.range' b 192).map fun y => (y, if (y - b) % 12 < 4 then .var 99 else .lit 0) := by
+  unfold onesσ
+  rw [List.range'_eq_map_range, List.map_map]
+  congr 1
+  funext q
+  simp
+
+/-- **The identity staged**: the ghosts an edge with `onesσ` sets. -/
+theorem stG_ones [Host] {c : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {sy : Sym}
+    (hj : j < 400) (h99 : g 99 = 1#64) :
+    groupOf (stG (gOf ((j, sy) :: onesσ 400) (c.envAt k g d)) 400) = Vertical.onesGroup := by
+  rw [onesGroup_eq]
+  congr 1
+  funext v kk jj
+  have hq : 12 * v.val + 4 * kk.val + jj.val < 192 := by omega
+  show (sv ((j, sy) :: onesσ 400) (400 + (12 * v.val + 4 * kk.val + jj.val))).eval (c.envAt k g d) = _
+  rw [sv, List.lookup_cons, show (400 + (12 * v.val + 4 * kk.val + jj.val) == j) = false from
+    beq_false_of_ne (by omega), onesσ_eq, lookup_range' 192 400 _ (by omega) (by omega), Option.getD_some,
+    show 400 + (12 * v.val + 4 * kk.val + jj.val) - 400 = 12 * v.val + (4 * kk.val + jj.val) by omega,
+    Nat.mul_add_mod, Nat.mod_eq_of_lt (by omega : 4 * kk.val + jj.val < 12)]
+  split_ifs with h4 h0 h0
+  · exact h99
+  · omega
+  · omega
+  · rfl
+
+/-- A four-byte load of a word memory holds. -/
+theorem load4 {env : Env} {rg : Nat} {a : BitVec 64} (hb : env.base rg = a) {v : Nat}
+    (hW : WordAt env.mem0 a 4 v) : env.load rg 0 4 = BitVec.ofNat 64 v := by
+  unfold Env.load
+  rw [ofBytes_natCast, BitVec.ofInt_natCast, ← hW.2, hb]
+  congr 1
+  unfold wordOf
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_append, List.map_cons, List.map_nil,
+    List.sum_append, List.sum_cons, List.sum_nil, natOfBytes_append_single, List.length_append, List.length_cons,
+    List.length_nil, Nat.zero_add, Nat.reduceAdd]
+  rw [show ∀ x : UInt8, Nat.ofBytes [x] = x.toNat from fun x => by simp [Nat.ofBytes]]
+  ring
+
+section
+variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+  {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+
+/-- **Tree `t`'s input's header as the code loads it** (region `rg` at the input): the tag, the
+data's buffer and length, the runs' buffer and count. -/
+theorem inp_hdr (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {t rg : Nat} (ht : t < 3)
+    (hb : env.base rg = inA m0 t) :
+    env.load rg 0 4 = BitVec.ofNat 64 (tagOf (vIn inputs t)) ∧ env.load rg 8 8 = dbuf m0 t ∧
+      env.load rg 16 8 = BitVec.ofNat 64 (dlenOf (vIn inputs t)) ∧ env.load rg 24 8 = ibuf m0 t ∧
+      env.load rg 32 8 = BitVec.ofNat 64 (vIn inputs t).ones.length := by
+  obtain ⟨⟨-, hdat, _p, hp, hl, -, -⟩, hw, -⟩ := input_at hpre ht
+  have w : ∀ o, o + 8 ≤ 40 → Within inp (off (inA m0 t) o) 8 := fun o ho => within_sub hw ho
+  have ptr : ∀ {o : Nat} {p : BitVec 64}, o + 8 ≤ 40 → PtrAt m0.dmem (off (inA m0 t) o) p →
+      env.load rg o 8 = word m0.dmem (off (inA m0 t) o) := fun ho hp' => by
+    rw [load_now hpre hS hM h0 hb hp' (w _ ho), word_of_usizeAt hp']
+  have tag : ∀ {v : Nat}, WordAt m0.dmem (inA m0 t) 4 v → env.load rg 0 4 = BitVec.ofNat 64 v := fun hW =>
+    load4 hb ⟨fun j hj => by
+        rw [h0, byte_now hpre hS hM (by simpa using hw j (by omega))]; exact hW.1 j hj,
+      by
+        rw [← hW.2]; unfold wordOf; congr 1; apply List.map_congr_left; intro j hj
+        rw [h0, byte_now hpre hS hM (by simpa using hw j (by have := List.mem_range.mp hj; omega))]⟩
+  rcases hd : (vIn inputs t).data with v | gs <;> rw [hd] at hdat <;> obtain ⟨htag, q, hq, hsz, -⟩ := hdat <;>
+    simp only [tagOf, dlenOf, hd] <;>
+    exact ⟨tag htag, ptr (by omega) hq, load_now hpre hS hM h0 hb hsz (w 16 (by omega)), ptr (by omega) hp,
+      load_now hpre hS hM h0 hb hl (w 32 (by omega))⟩
+
+omit [Host] in
+theorem σN9G_none {j : Nat} (hj : j < 400) (h47 : j ≠ 47) : σN9G.lookup j = none := by
+  rw [σN9G, List.lookup_cons, show (j == 47) = false from beq_false_of_ne h47, onesσ_eq]
+  exact lookup_range'_lt 192 400 j hj
+
+omit [Host] in
+theorem shl5v (x : BitVec 64) (h : 32 * x.toNat < 2 ^ 64) :
+    x <<< 5 = BitVec.ofNat 64 (16 * (2 * x.toNat)) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, show x.toNat * 2 ^ 5 = 16 * (2 * x.toNat) by ring,
+    Nat.mod_eq_of_lt (by omega)]
+
+omit [Host] in
+theorem dbl_eval (x : BitVec 64) :
+    BinOp.apply .add .W64 x x = BitVec.ofNat 64 (2 * x.toNat) := by
+  rw [ProverAsm.Bus.X64.ProductsInto.badd, ofNat_toNat64 x, toNat_of x.isLt, ← BitVec.ofNat_add, ← Nat.two_mul]
+
+omit [Host] in
+/-- An input's group past the end of its runs and of its groups: the identity. -/
+theorem get_past {x : Vertical.Input} {gs : Array (Option Vertical.Group)} (hd : x.data = .groups gs)
+    (hl : x.ones = []) {g : Nat} (hg : gs.size ≤ g) : x.get g = Vertical.onesGroup := by
+  unfold Vertical.Input.get
+  rw [hl, show Vertical.covered [] (16 * g) (16 * g + 16) = false from rfl, hd]
+  simp only [Bool.false_eq_true, ↓reduceIte, Vertical.written, Array.getElem?_eq_none hg]
+
+/-- The facts of `n9`'s walk's leaves. -/
+theorem n9_ctx (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st) :
+    (task inputs i).1 < 3 ∧ (g 31).toNat + 1 < 2 ^ 58 ∧ g 21 = (Kraken.label! ".LCPI400_1").toBitVec ∧
+      g 17 = rspOf m0 - BitVec.ofNat 64 48 ∧ g 5 = reg m0 .rdi ∧ (g 30).toNat < 3 ∧
+      (∀ {st' : MachineState} {Sy : SState}, Match (n9.envAt k g st.data) Sy st'.data →
+        writesWithin Sy dirtyB = true → Mem S inputs dst i m0 st'.data) ∧
+      (∀ {st' : MachineState} {Sy : SState}, Match (n9.envAt k g st.data) Sy st'.data →
+        Kept m0.dmem st'.data.dmem) ∧
+      let t := (task inputs i).1
+      let env := n9.envAt k g st.data
+      env.load 14 0 4 = BitVec.ofNat 64 (tagOf (vIn inputs t)) ∧ env.load 14 8 8 = dbuf m0 t ∧
+      env.load 14 16 8 = BitVec.ofNat 64 (dlenOf (vIn inputs t)) ∧ env.load 14 24 8 = ibuf m0 t ∧
+      env.load 14 32 8 = BitVec.ofNat 64 (vIn inputs t).ones.length := by
+  have hP := hA.p
+  obtain ⟨ht3, -, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
+  have hb14 : (n9.envAt k g st.data).base 14 = inA m0 (task inputs i).1 := by
+    rw [Env.base_eq (show (n9.envAt k g st.data).regions[14]? = some (g 29, 40) from rfl), hP.inpt, hP.t]
+    rfl
+  exact ⟨ht3, h31, h21, h17, h5, h30, fun hm hw => mem_dirty hpre hS rfl hA hP.toBase hm hw,
+    fun hm => hA.kept.trans (hm.kept_ro hA.wf), inp_hdr hpre (by omega) hP.mem rfl ht3 hb14⟩
+
+/-- `n9`'s leaf to the rows' path. -/
+theorem n9_rows (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st)
+    (hm : Match (n9.envAt k g st.data) wN9.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + rw2.i))
+    {v : Array E} (hd : (vIn inputs (task inputs i).1).data = .rows v)
+    (hl : (vIn inputs (task inputs i).1).ones = []) :
+    AtC k S inputs dst i m0 rw2 Prw2 st' := by
+  have hP := hA.p
+  obtain ⟨-, h31, h21, h17, h5, h30, hM', -, -, l8, l16, -, -⟩ := n9_ctx hpre hS hA
+  have hdl : dlenOf (vIn inputs (task inputs i).1) = v.size := by unfold dlenOf; rw [hd]
+  refine ⟨_, hA.next (B := rw2) (H' := Hv inputs dst i m0) (P' := Prw2 S inputs dst i m0)
+    hm hpc (σ := σN9R) (p := 15) (lim := dirtyB) (by decide +kernel) (fresh2_none (by decide)) ?_
+    (bounds_loop hpre (c := rw2) (k := k) (G := gOf σN9R (n9.envAt k g st.data)) (d := st'.data) rfl rfl
+      hP.loc h21
+      (by rw [Env.base_eq (show (rw2.envAt k (gOf σN9R (n9.envAt k g st.data)) st'.data).regions[11]? =
+        some (g 26, 192) from rfl)]; exact hP.chal) h30)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+    { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
+        (fun j hj => gOf_keep n9 σN9R (by interval_cases j <;> rfl)) rfl,
+      g47 := by
+        show BinOp.apply .add .W64 (g 31) (g 31) = BitVec.ofNat 64 (2 * (g 31).toNat)
+        exact dbl_eval _,
+      nc := by rw [tOnes, hl]; rfl,
+      rows := ⟨v, hd, l8, by rw [← hdl]; exact l16⟩ }⟩
+  intro q hq
+  simp only [rw2, mk, List.mem_singleton] at hq
+  subst hq
+  exact alias_ret (k := k) (c := rw2) rfl hP.ret st'.data
+
+/-- `n9`'s leaf past the input's groups: the identity staged. -/
+theorem n9_past (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st)
+    (hm : Match (n9.envAt k g st.data) wN9.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + g2.i))
+    {gs : Array (Option Vertical.Group)} (hd : (vIn inputs (task inputs i).1).data = .groups gs)
+    (hl : (vIn inputs (task inputs i).1).ones = []) (hg : gs.size ≤ 2 * (g 31).toNat) :
+    AtC k S inputs dst i m0 g2 Pg2 st' := by
+  have hP := hA.p
+  obtain ⟨-, h31, h21, h17, h5, h30, hM', -⟩ := n9_ctx hpre hS hA
+  have hkeep : ∀ j < 37, gOf σN9G (n9.envAt k g st.data) j = g j := fun j hj =>
+    gOf_keep n9 σN9G (σN9G_none (by omega) (by omega))
+  have hPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) hkeep
+    (gOf_keep n9 σN9G (σN9G_none (by omega) (by omega)))
+  refine ⟨_, hA.next (B := g2) (H' := Hv inputs dst i m0) (P' := Pg2 S inputs dst i m0)
+    hm hpc (σ := σN9G) (p := 15) (lim := dirtyB) (by decide +kernel) (fresh2_none (by decide)) ?_
+    (bounds_loop hpre (c := g2) (k := k) (G := gOf σN9G (n9.envAt k g st.data)) (d := st'.data) rfl rfl
+      hP.loc h21
+      (by rw [Env.base_eq (show (g2.envAt k (gOf σN9G (n9.envAt k g st.data)) st'.data).regions[11]? =
+        some (g 26, 192) from rfl)]; exact hP.chal) h30)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+    { toPh := hPh, g47 := by
+        show BinOp.apply .add .W64 (g 31) (g 31) = BitVec.ofNat 64 (2 * (g 31).toNat)
+        exact dbl_eval _, st := ?_ }⟩
+  · intro q hq
+    simp only [g2, mk, List.mem_singleton] at hq
+    subst hq
+    exact alias_ret (k := k) (c := g2) rfl hP.ret st'.data
+  · rw [hkeep 31 (by decide), get_past hd hl hg]
+    exact stG_ones (by decide) hP.one
+
+/-- `n9`'s leaf to the probe `p2`: more than one run. -/
+theorem n9_probe (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st)
+    (hm : Match (n9.envAt k g st.data) wN9.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + p2.i))
+    (hl2 : 1 < (tOnes inputs i).length) :
+    AtC k S inputs dst i m0 p2 Pp2 st' := by
+  have hP := hA.p
+  obtain ⟨-, h31, h21, h17, h5, h30, hM', hk, -, -, -, l24, l32⟩ := n9_ctx hpre hS hA
+  obtain ⟨hrs, hw, -, hlen⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
+  change _ = BitVec.ofNat 64 (tOnes inputs i).length at l32
+  let env := n9.envAt k g st.data
+  let G := gOf σN9P env
+  let n := (tOnes inputs i).length
+  have hh : hlf2S.eval env = BitVec.ofNat 64 (n / 2) := by
+    show BinOp.apply .shr .W64 (env.load 14 32 8) (BitVec.ofNat 64 1) = _
+    rw [ProverAsm.Bus.X64.ProductsInto.bshr _ (by decide), l32, shr1 (by omega)]
+  have h16 : BinOp.apply .shl .W64 (hlf2S.eval env) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * (n / 2)) := by
+    rw [ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), hh, shl4 (by omega)]
+  have e41 : (G 41).toNat = n := by
+    show (env.load 14 32 8).toNat = _
+    rw [l32]; exact toNat_of (by omega)
+  have G44 : G 44 = off (ibuf m0 (task inputs i).1) (16 * (n / 2)) := by
+    show BinOp.apply .add .W64 (env.load 14 24 8) (BinOp.apply .shl .W64 (hlf2S.eval env) (BitVec.ofNat 64 4)) = _
+    rw [ProverAsm.Bus.X64.ProductsInto.badd, l24, h16]
+  have hobj := (rng_obj hrs hw (j := n / 2) (by omega)).1
+  rw [← G44] at hobj
+  refine ⟨_, hA.next (B := p2) (H' := Hv inputs dst i m0) (P' := Pp2 S inputs dst i m0)
+    hm hpc (σ := σN9P) (p := 15) (lim := dirtyB) (by decide +kernel)
+    (fresh_one hpre hS rfl rfl (by decide +kernel) rfl (by decide) (by decide +kernel) (hk hm) hP.loc hP.ret
+      h17 h5 rfl (by decide) hobj)
+    (alias_one rfl rfl hP.ret rfl rfl)
+    (bounds_loop hpre (c := p2) (k := k) (G := G) (d := st'.data) rfl rfl hP.loc h21
+      (by rw [Env.base_eq (show (p2.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
+          exact hP.chal) h30)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+    { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
+        (fun j hj => gOf_keep n9 σN9P (by interval_cases j <;> rfl)) rfl,
+      toProbe := ⟨l24, ?_, by rw [e41]; exact bs_init _ (by omega), by rw [e41]; exact hl2,
+        by rw [e41]; exact hh, by rw [e41]; exact (Nat.zero_add _).symm ▸ hh,
+        by rw [e41]; exact (Nat.zero_add _).symm ▸ h16, by rw [e41]; exact (Nat.zero_add _).symm ▸ G44⟩,
+      g47 := by
+        show BinOp.apply .add .W64 (g 31) (g 31) = BitVec.ofNat 64 (2 * (g 31).toNat)
+        exact dbl_eval _ }⟩
+  show BinOp.apply .shl .W64 (g 31) (BitVec.ofNat 64 5) = _
+  rw [ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), shl5v _ (by omega), gOf_keep n9 σN9P rfl]
+
+/-- `n9`'s leaf to the last probe `f2`: one run. -/
+theorem n9_last (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st)
+    (hm : Match (n9.envAt k g st.data) wN9.S4 st'.data) (hpc : st'.pc = Host.addrOf (k + f2.i))
+    (hl1 : (tOnes inputs i).length = 1) :
+    AtC k S inputs dst i m0 f2 Pf2 st' := by
+  have hP := hA.p
+  obtain ⟨-, h31, h21, h17, h5, h30, hM', hk, -, -, -, l24, -⟩ := n9_ctx hpre hS hA
+  obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
+  let env := n9.envAt k g st.data
+  let G := gOf σN9F env
+  have G44 : G 44 = off (ibuf m0 (task inputs i).1) (16 * 0) := by
+    show BinOp.apply .add .W64 (env.load 14 24 8) (BitVec.ofNat 64 0) = _
+    rw [ProverAsm.Bus.X64.ProductsInto.badd, l24]
+  have hobj := (rng_obj hrs hw (j := 0) (by omega)).1
+  rw [← G44] at hobj
+  have hinv := bs_init (l := tOnes inputs i) (16 * (2 * (g 31).toNat)) (by omega)
+  rw [hl1] at hinv
+  refine ⟨_, hA.next (B := f2) (H' := Hv inputs dst i m0) (P' := Pf2 S inputs dst i m0)
+    hm hpc (σ := σN9F) (p := 15) (lim := dirtyB) (by decide +kernel)
+    (fresh_one hpre hS rfl rfl (by decide +kernel) rfl (by decide) (by decide +kernel) (hk hm) hP.loc hP.ret
+      h17 h5 rfl (by decide) hobj)
+    (alias_one rfl rfl hP.ret rfl rfl)
+    (bounds_loop hpre (c := f2) (k := k) (G := G) (d := st'.data) rfl rfl hP.loc h21
+      (by rw [Env.base_eq (show (f2.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
+          exact hP.chal) h30)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+    { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
+        (fun j hj => gOf_keep n9 σN9F (by interval_cases j <;> rfl)) rfl,
+      toLast := ⟨l24, ?_, hinv, rfl, G44⟩,
+      g47 := by
+        show BinOp.apply .add .W64 (g 31) (g 31) = BitVec.ofNat 64 (2 * (g 31).toNat)
+        exact dbl_eval _ }⟩
+  show BinOp.apply .shl .W64 (g 31) (BitVec.ofNat 64 5) = _
+  rw [ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), shl5v _ (by omega), gOf_keep n9 σN9F rfl]
+
+
+/-! ## The copy -/
+
+omit [Host] in
+theorem find_resS {o b j : Nat} : ∀ (n s : Nat), s ≤ j → j < s + n →
+    ((List.range' s n).map fun y => ((8 : Nat), o + 8 * (y - b), y)).find? (fun q => q.2.2 == j) =
+      some (8, o + 8 * (j - b), j)
+  | 0, _, h1, h2 => by omega
+  | n + 1, s, h1, h2 => by
+    rw [List.range'_succ, List.map_cons, List.find?_cons]
+    by_cases e : s = j
+    · subst e; simp
+    · rw [show (s == j) = false from beq_false_of_ne e]
+      exact find_resS n (s + 1) (by omega) (by omega)
+
+omit [Host] in
+theorem find_resS_lt {o b j : Nat} : ∀ (n s : Nat), j < s →
+    ((List.range' s n).map fun y => ((8 : Nat), o + 8 * (y - b), y)).find? (fun q => q.2.2 == j) = none
+  | 0, _, _ => rfl
+  | n + 1, s, h => by
+    rw [List.range'_succ, List.map_cons, List.find?_cons, show (s == j) = false from beq_false_of_ne (by omega)]
+    exact find_resS_lt n (s + 1) (by omega)
+
+/-- The ghosts after the copy below its results: as the edge gives them. -/
+theorem gC_low {σ : List (Nat × Sym)} {o b : Nat} {env : Env} {d : MachineData} {j : Nat} (hj : j < b) :
+    gC σ [] (resS o b) env d j = (sv σ j).eval env := by
+  unfold gC
+  rw [show ([] : List (Reg64 × Nat)).find? (fun q => q.2 == j) = none from rfl]
+  dsimp only
+  rw [resS, find_resS_lt 192 b hj]
+
+/-- The copy's results: the words at the local area. -/
+theorem gC_res {σ : List (Nat × Sym)} {o b : Nat} {env : Env} {d : MachineData} {q : Nat} (hq : q < 192) :
+    gC σ [] (resS o b) env d (b + q) = word d.dmem (env.base 8 + BitVec.ofNat 64 (o + 8 * q)) := by
+  unfold gC
+  rw [show ([] : List (Reg64 × Nat)).find? (fun x => x.2 == b + q) = none from rfl]
+  dsimp only
+  rw [resS, find_resS 192 b (by omega) (by omega), Nat.add_sub_cancel_left]
+
+omit [Host] in
+theorem shlN (n k : Nat) : BitVec.ofNat 64 n <<< k = BitVec.ofNat 64 (n * 2 ^ k) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mod_mul_mod]
+
+omit [Host] in
+/-- Group `2 g`'s address, as the code computes it. -/
+theorem grp_addr (p x : BitVec 64) :
+    BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BinOp.apply .add .W64 x x)
+      (BinOp.apply .mul .W64 (BinOp.apply .add .W64 x x) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 9)) p =
+      off p (1536 * (2 * x.toNat)) := by
+  rw [ProverAsm.Bus.X64.ProductsInto.badd, ProverAsm.Bus.X64.ProductsInto.badd, bmul,
+    ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), ProverAsm.Bus.X64.ProductsInto.badd, ofNat_toNat64 x,
+    toNat_of x.isLt, ← BitVec.ofNat_add, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, shlN, BitVec.add_comm, off]
+  congr 2
+  ring
+
+/-- `n9`'s leaf to `memcpy`: the input's group `2 g`, copied to 5632, at `g2`. -/
+theorem n9_copy (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
+    (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64}
+    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st)
+    (hm : Match (n9.envAt k g st.data) wN9.S2 st'.data)
+    (hpc : Stop.Ok (n9.envAt k g st.data) k st' (.call "memcpy" g2.i))
+    {gs : Array (Option Vertical.Group)} (hd : (vIn inputs (task inputs i).1).data = .groups gs)
+    (hl : (vIn inputs (task inputs i).1).ones = []) (hg : 2 * (g 31).toNat < gs.size) :
+    Eventually (step1 Host.exe) (fun st2 => AtC k S inputs dst i m0 g2 Pg2 st2) st' := by
+  have hP := hA.p
+  obtain ⟨ht3, h31, h21, h17, h5, h30, hM', hk, -, l8, -, -, -⟩ := n9_ctx hpre hS hA
+  let env := n9.envAt k g st.data
+  set x := (g 31).toNat with hx
+  obtain ⟨⟨-, hdat, -⟩, -, hok⟩ := input_at hpre ht3
+  rw [hd] at hdat
+  obtain ⟨-, p, hp8, -, hnw, hwin, hgrp⟩ := hdat
+  have hdb : dbuf m0 (task inputs i).1 = p := by rw [dbuf, word_of_usizeAt hp8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  obtain ⟨G', hG'⟩ : ∃ G', gs[2 * x] = some G' := by
+    cases e : gs[2 * x] with
+    | some G' => exact ⟨G', rfl⟩
+    | none =>
+      have := hok.2 gs hd (2 * x) hg e
+      rw [hl] at this
+      simp [Vertical.covered] at this
+  have hgA := hgrp (2 * x) hg
+  rw [hG'] at hgA
+  unfold NoWrap at hnw
+  have e1536 : (off p (1536 * (2 * x))).toNat = p.toNat + 1536 * (2 * x) := toNat_add_ofNat _ _ (by omega)
+  have hsrcw : Within inp (off p (1536 * (2 * x))) 1536 := within_sub hwin (by omega)
+  have hsrcn : NoWrap (off p (1536 * (2 * x))) 1536 := by unfold NoWrap; rw [e1536]; omega
+  have hsf := stack_facts hpre
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hP.loc
+  obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) (c := n9) rfl g st.data
+  have e5632 : (g 23 + BitVec.ofNat 64 5632).toNat = (g 23).toNat + 5632 := toNat_add_ofNat _ _ (by omega)
+  have hM1 := mem_dirtyC hpre hS rfl hA hP.toBase hm (by decide +kernel)
+  refine Eventually.mono (copy_call hpre hS hcpy hSm (A := n9) (B := g2) rfl rfl hA hP.toBase hm hpc
+    (o := 5632) (n := 1536) (by decide)
+    (by rw [show reg st'.data .rdi = _ from hm.regs .rdi (.ptr 8 5632) rfl]
+        show env.base 8 + BitVec.ofInt 64 5632 = _
+        rw [Env.base_eq h8]; rfl)
+    (by rw [show reg st'.data .rdx = _ from hm.regs .rdx (.lit 1536) rfl]; rfl)
+    (by rw [show rspOf st'.data = _ from hm.regs .rsp (.ptr 8 (-8)) rfl,
+          alias_ret (k := k) (c := n9) rfl hP.ret st.data, Env.base_eq h9, hP.ret,
+          show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
+    (src := off p (1536 * (2 * x)))
+    (by rw [show reg st'.data .rsi = _ from hm.regs .rsi _ rfl, ← hdb, ← l8]; exact grp_addr _ _)
+    (fun j hj => hk hm _ (GroupAt.mapped hgA j hj)) hsrcn
+    (apart_on_stack hpre (within_off hpre (by omega) hsrcw hsrcn (by decide)).1 (by rw [e5632]; omega)
+      (by rw [e5632]; omega))
+    (σ := σN9C) (res := []) (resM := resS 5632 400) (p := 15) (by decide +kernel) (by decide +kernel)
+    fun st2 hM2 hdf2 hcp _ => ?_) fun st2 h => ⟨_, h⟩
+  let G := gC σN9C [] (resS 5632 400) env st2.data
+  have hkeep : ∀ j < 37, G j = g j := fun j hj => by
+    show gC _ _ _ _ _ _ = _
+    rw [gC_low (by omega)]
+    exact gOf_keep n9 σN9C (by interval_cases j <;> rfl)
+  have h99 : G 99 = g 99 := by
+    show gC _ _ _ _ _ _ = _
+    rw [gC_low (by omega)]
+    rfl
+  have hPh := hP.toPh.keep hM2 hdf2 hkeep h99
+  have h31' : G 31 = g 31 := hkeep 31 (by decide)
+  refine ⟨fresh2_none (by decide), ?_,
+    bounds_loop hpre (c := g2) (k := k) (G := G) (d := st2.data) rfl rfl hPh.loc
+      (by rw [hkeep 21 (by decide)]; exact h21)
+      (by rw [Env.base_eq (show (g2.envAt k G st2.data).regions[11]? = some (G 26, 192) from rfl)]; exact hPh.chal)
+      (by rw [hkeep 30 (by decide)]; exact h30),
+    { toPh := hPh, g47 := ?_, st := ?_ }⟩
+  · intro q hq
+    simp only [g2, mk, List.mem_singleton] at hq
+    subst hq
+    exact alias_ret (k := k) (c := g2) rfl hPh.ret st2.data
+  · show gC _ _ _ _ _ _ = BitVec.ofNat 64 (2 * (G 31).toNat)
+    rw [gC_low (by omega), h31']
+    exact dbl_eval _
+  · show _ = (vIn inputs (task inputs i).1).get (2 * (G 31).toNat)
+    rw [h31']
+    have hget : (vIn inputs (task inputs i).1).get (2 * x) = G' := by
+      unfold Vertical.Input.get
+      rw [hl, show Vertical.covered [] (16 * (2 * x)) (16 * (2 * x) + 16) = false from rfl, hd]
+      simp only [Bool.false_eq_true, ↓reduceIte, Vertical.written, Array.getElem?_eq_getElem hg, hG']
+    rw [hget]
+    exact stG_copy hgA (GroupAt.mapped hgA) (o := 5632)
+      (fun j hj => (hcp j hj).trans (byte_now hpre (by omega) hM1 (hsrcw j hj)))
+      (fun q hq => by
+        show gC _ _ _ _ _ _ = _
+        rw [gC_res hq, Env.base_eq h8])
+
+
+/-! ## The edge -/
+
+omit [Host] in
+/-- The rows' tag. -/
+theorem tag_rows (x : Vertical.Input)
+    (c : (!CmpOp.apply .eq .W32 (BitVec.ofNat 64 (tagOf x)) (BitVec.ofNat 64 1)) = true) :
+    ∃ v, x.data = .rows v := by
+  unfold tagOf at c
+  split at c
+  · exact ⟨_, by assumption⟩
+  · exact absurd c (by decide)
+
+omit [Host] in
+/-- The groups' tag. -/
+theorem tag_groups (x : Vertical.Input)
+    (c : (!CmpOp.apply .eq .W32 (BitVec.ofNat 64 (tagOf x)) (BitVec.ofNat 64 1)) = false) :
+    ∃ gs, x.data = .groups gs := by
+  unfold tagOf at c
+  split at c
+  · exact absurd c (by decide)
+  · exact ⟨_, by assumption⟩
+
+omit [Host] in
+/-- The runs' count, zero or not. -/
+theorem zero_cond {n : Nat} (hn : n < 2 ^ 64) :
+    CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 n)) (BitVec.ofNat 64 0) =
+      decide (n = 0) := by
+  rw [ProverAsm.Bus.X64.ProductsInto.band, BitVec.and_self, ProverAsm.Bus.X64.ProductsInto.beq64,
+    Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
+  exact ⟨fun e => ofNat_inj hn (by decide) e, fun e => by rw [e]⟩
+
+omit [Host] in
+/-- The runs' count, one or not. -/
+theorem one_cond {n : Nat} (hn : n < 2 ^ 64) :
+    CmpOp.apply .eq .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) = decide (n = 1) := by
+  rw [ProverAsm.Bus.X64.ProductsInto.beq64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
+  exact ⟨fun e => ofNat_inj hn (by decide) e, fun e => by rw [e]⟩
+
+/-- **The group not covered** (`n9`): the identity staged, then the first input group: rows (to
+`rw2`), groups past the end (the identity, to `g2`) or copied (to `g2`), or the search over the
+input's runs (to `p2` or `f2`). -/
+theorem n9_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) n9 (Pn9 S inputs dst i m0) g st) :
+    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 rw2 Prw2 st ∨ AtC k S inputs dst i m0 g2 Pg2 st ∨
+      AtC k S inputs dst i m0 p2 Pp2 st ∨ AtC k S inputs dst i m0 f2 Pf2 st) st := by
+  obtain ⟨ht3, h31, -, -, -, -, -, -, l0, -, l16, -, l32⟩ := n9_ctx hpre hS hA
+  obtain ⟨-, -, -, hlen⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
+  obtain ⟨⟨-, hdat, -⟩, -, -⟩ := input_at hpre ht3
+  let env := n9.envAt k g st.data
+  have hl64 : (tOnes inputs i).length < 2 ^ 64 := by omega
+  have hsz : ∀ {gs : Array (Option Vertical.Group)}, (vIn inputs (task inputs i).1).data = .groups gs →
+      dlenOf (vIn inputs (task inputs i).1) = gs.size ∧ gs.size < 2 ^ 64 := fun hd => by
+    rw [hd] at hdat
+    obtain ⟨-, p, -, -, hnw, -⟩ := hdat
+    unfold NoWrap at hnw
+    refine ⟨by unfold dlenOf; rw [hd], by omega⟩
+  have hult : ∀ {n : Nat}, n < 2 ^ 64 →
+      CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 31) (g 31)) (BitVec.ofNat 64 n) =
+        decide (2 * (g 31).toNat < n) := fun hn => by
+    rw [dbl_eval, ProverAsm.Bus.X64.ProductsInto.bult, toNat_of (by omega), toNat_of hn]
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wN9 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
+      fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- rows
+    have c1 := hc.1
+    have c2 := hc.2.1
+    change (!CmpOp.apply .eq .W32 (env.load 14 0 4) (BitVec.ofNat 64 1)) = true at c1
+    change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 14 32 8) (env.load 14 32 8))
+      (BitVec.ofNat 64 0) = true at c2
+    rw [l0] at c1
+    rw [l32, zero_cond hl64, decide_eq_true_eq] at c2
+    obtain ⟨v, hv⟩ := tag_rows _ c1
+    exact .done _ (.inl (n9_rows hpre hS hA hm hpc hv (List.eq_nil_of_length_eq_zero c2)))
+  · -- groups, past the end
+    have c1 := hc.1
+    have c2 := hc.2.1
+    have c3 := hc.2.2.1
+    change (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 31) (g 31)) (env.load 14 16 8)) = true at c1
+    change (!CmpOp.apply .eq .W32 (env.load 14 0 4) (BitVec.ofNat 64 1)) = false at c2
+    change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 14 32 8) (env.load 14 32 8))
+      (BitVec.ofNat 64 0) = true at c3
+    rw [l0] at c2
+    obtain ⟨gs, hd⟩ := tag_groups _ c2
+    obtain ⟨e, hs64⟩ := hsz hd
+    rw [l16, e, hult hs64, Bool.not_eq_true', decide_eq_false_iff_not] at c1
+    rw [l32, zero_cond hl64, decide_eq_true_eq] at c3
+    exact .done _ (.inr (.inl (n9_past hpre hS hA hm hpc hd (List.eq_nil_of_length_eq_zero c3) (by omega))))
+  · -- groups: the copy
+    have c1 := hc.1
+    have c2 := hc.2.1
+    have c3 := hc.2.2.1
+    change (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 31) (g 31)) (env.load 14 16 8)) = false at c1
+    change (!CmpOp.apply .eq .W32 (env.load 14 0 4) (BitVec.ofNat 64 1)) = false at c2
+    change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 14 32 8) (env.load 14 32 8))
+      (BitVec.ofNat 64 0) = true at c3
+    rw [l0] at c2
+    obtain ⟨gs, hd⟩ := tag_groups _ c2
+    obtain ⟨e, hs64⟩ := hsz hd
+    rw [l16, e, hult hs64, Bool.not_eq_false', decide_eq_true_eq] at c1
+    rw [l32, zero_cond hl64, decide_eq_true_eq] at c3
+    exact Eventually.mono (n9_copy hpre hS hcpy hSm hA hm hpc hd (List.eq_nil_of_length_eq_zero c3) c1)
+      fun _ h => .inr (.inl h)
+  · -- runs: the probe
+    have c1 := hc.1
+    have c2 := hc.2.1
+    change (!CmpOp.apply .eq .W64 (env.load 14 32 8) (BitVec.ofNat 64 1)) = true at c1
+    change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 14 32 8) (env.load 14 32 8))
+      (BitVec.ofNat 64 0) = false at c2
+    rw [l32, one_cond hl64, Bool.not_eq_true', decide_eq_false_iff_not] at c1
+    rw [l32, zero_cond hl64, decide_eq_false_iff_not] at c2
+    exact .done _ (.inr (.inr (.inl (n9_probe hpre hS hA hm hpc (by omega)))))
+  · -- one run: the last probe
+    have c1 := hc.1
+    change (!CmpOp.apply .eq .W64 (env.load 14 32 8) (BitVec.ofNat 64 1)) = false at c1
+    rw [l32, one_cond hl64, Bool.not_eq_false', decide_eq_true_eq] at c1
+    exact .done _ (.inr (.inr (.inr (n9_last hpre hS hA hm hpc c1))))
+
+end
+end
+
+end ProverAsm.Bus.X64.VFold

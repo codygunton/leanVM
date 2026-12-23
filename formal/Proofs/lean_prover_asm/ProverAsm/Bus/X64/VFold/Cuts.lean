@@ -115,6 +115,14 @@ def onesW (o : Nat) : List Write :=
   (List.range 16).flatMap fun v => (List.range 12).map fun j =>
     ⟨8, o + 96 * v + 8 * j, 8, if j < 4 then .var 99 else .lit 0⟩
 
+/-- A staged group's words at `o`, ghosts from `b`: block `v`'s register `k`'s qword `j` at
+`o + 96 v + 32 k + 8 j`, ghost `b + 12 v + 4 k + j`. -/
+def sgW (o b : Nat) : List Write := (List.range 192).map fun q => ⟨8, o + 8 * q, 8, .var (b + q)⟩
+
+/-- The identity's staging (`onesW`) as the ghosts from `b`. -/
+def onesσ (b : Nat) : List (Nat × Sym) :=
+  (List.range 192).map fun q => (b + q, if q % 12 < 4 then .var 99 else .lit 0)
+
 /-- A cut of the loop: `loopRs` and `rs` (regions 15 on, read-only), RSP, RBP, R13 and R15 into the
 local area and `regs`, `loopW` and `ws`, the return `ret`. -/
 def mk (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : List Write := [])
@@ -189,32 +197,32 @@ def pd2 : Cut2 := mk 264 [] [(.r14, .var 47)] grpW [] 381
 def rf2 : Cut2 := mk 320 [(44, 1536)] [(.r14, .var 47), (.rsi, .ptr 15 1360)] grpW [] 381
 
 /-- After the first input group (directive 381): R14 `2 g`. -/
-def g2 : Cut2 := mk 381 [] [(.r14, .var 47)] grpW [] 629
+def g2 : Cut2 := mk 381 [] [(.r14, .var 47)] (grpW ++ sgW 5632 400) [] 629
 
 /-- The third search's registers: R14 `2 g + 1` (ghost 47), RBX the runs (37). -/
 def g3Regs : List (Reg64 × Sym) := [(.r14, .var 47), (.rbx, .var 37)]
 
 def p3 : Cut2 :=
   mk 448 [(44, 16)] (g3Regs ++ [(.rax, .var 38), (.rcx, .var 39), (.rdx, .var 40), (.r12, .var 41),
-    (.rsi, .var 42), (.rdi, .var 43)]) (grpW ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
+    (.rsi, .var 42), (.rdi, .var 43)]) (grpW ++ sgW 5632 400 ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
 
 def f3 : Cut2 :=
   mk 457 [(44, 16)] (g3Regs ++ [(.rax, .var 38), (.rcx, .var 39), (.rsi, .var 43), (.rdx, .lit 0)])
-    (grpW ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
+    (grpW ++ sgW 5632 400 ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
 
 def e3 : Cut2 :=
-  mk 463 [(44, 8)] (g3Regs ++ [(.rax, .var 38), (.rdx, .var 43)]) (grpW ++ onesW 7168)
+  mk 463 [(44, 8)] (g3Regs ++ [(.rax, .var 38), (.rdx, .var 43)]) (grpW ++ sgW 5632 400 ++ onesW 7168)
     [(.bin .add .W64 (.bin .add .W64 (.var 37) (.var 43)) (.lit 18446744073709551608), 15, 0)] 629
 
 def rw3 : Cut2 :=
-  mk 480 [] [(.r14, .var 47), (.rsi, .var 48), (.rax, .var 49)] (grpW ++ onesW 7168) [] 569
+  mk 480 [] [(.r14, .var 47), (.rsi, .var 48), (.rax, .var 49)] (grpW ++ sgW 5632 400 ++ onesW 7168) [] 569
 
-def pd3 : Cut2 := mk 569 [] [] grpW [] 629
+def pd3 : Cut2 := mk 569 [] [] (grpW ++ sgW 5632 400) [] 629
 
-def rf3 : Cut2 := mk 486 [(44, 1536)] [(.rsi, .ptr 15 1360)] grpW [] 629
+def rf3 : Cut2 := mk 486 [(44, 1536)] [(.rsi, .ptr 15 1360)] (grpW ++ sgW 5632 400) [] 629
 
 /-- Both input groups staged (directive 629). -/
-def fo : Cut2 := mk 629 [] [] grpW [] 660
+def fo : Cut2 := mk 629 [] [] (grpW ++ sgW 5632 400 ++ sgW 7168 600) [] 660
 
 /-- The challenge's word `o` (region 11): ghost `60 + o / 8`. -/
 def ch (o : Nat) : Sym := .var (60 + o / 8)
