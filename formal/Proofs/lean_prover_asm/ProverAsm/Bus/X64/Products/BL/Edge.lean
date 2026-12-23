@@ -57,11 +57,10 @@ theorem walkB_walkOk {A : Cut2} {Bs : List Cut2} {w : Option (List Leaf)} (h : w
     walkOk callee (refuted ++ stopSites) A Bs w = true :=
   (Bool.and_eq_true _ _ ▸ h).1
 
-/-- **A `walkB` walk's calls return to `A`'s `ret`.** -/
-theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : walkB A Bs (some lv) = true)
+/-- **A walk's calls return to `A`'s `ret`** (`retsOk`). -/
+theorem retsOk_retOk [Host] {A : Cut2} {lv : List Leaf} (h2 : retsOk A (some lv) = true)
     {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
     AllOf (fun lf => lf.stop.RetOk (A.envAt k g d) k) lv := by
-  have h2 : retsOk A (some lv) = true := (Bool.and_eq_true _ _ ▸ h).2
   have hall : ∀ l ∈ lv, l.stop.RetOk (A.envAt k g d) k := fun l hl => by
     have h' := List.all_eq_true.mp h2 l hl
     revert h'
@@ -69,11 +68,17 @@ theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : wal
     | call f n => intro h'; simp only [beq_iff_eq] at h'; simp only [Stop.RetOk, h']; rfl
     | callAt t n => intro h'; simp only [beq_iff_eq] at h'; simp only [Stop.RetOk, h']; rfl
     | _ => intro _; trivial
-  clear h h2
+  clear h2
   induction lv with
   | nil => trivial
   | cons l lv ih =>
     exact ⟨hall l (List.mem_cons_self ..), ih fun l' hl' => hall l' (List.mem_cons_of_mem _ hl')⟩
+
+/-- **A `walkB` walk's calls return to `A`'s `ret`.** -/
+theorem walkB_retOk [Host] {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : walkB A Bs (some lv) = true)
+    {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
+    AllOf (fun lf => lf.stop.RetOk (A.envAt k g d) k) lv :=
+  retsOk_retOk (Bool.and_eq_true _ _ ▸ h).2
 
 /-! ## The levels' loop: `next`'s `malloc` -/
 
