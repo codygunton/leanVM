@@ -107,27 +107,10 @@ theorem planAt {d : DataMem} (hd : ∀ p, wReads p → d.get? p = wmem.get? p) :
       planWord hd (o := 0x748) (by paddr) (by omega) (by omega) (by decide) (by decide),
       planWord hd (o := 0x74C) (by paddr) (by omega) (by omega) (by decide) (by decide)⟩
 
-/-- **The program's sites**: none. -/
+/-- **The program's sites**: none; the 40 bytes from `progA + 32` mapped and not wrapping, both
+slices and every name (none) too. -/
 theorem sitesAt {d : DataMem} (hd : ∀ p, wReads p → d.get? p = wmem.get? p) :
     SegWalk.SitesAt d (A progA) :=
-  ⟨0, 0, 0, 0, planWord hd (o := 0x6A0) (by paddr) (by omega) (by omega) (by decide) (by decide),
-    planWord hd (o := 0x6A8) (by paddr) (by omega) (by omega) (by decide) (by decide),
-    planWord hd (o := 0x6B8) (by paddr) (by omega) (by omega) (by decide) (by decide),
-    planWord hd (o := 0x6C0) (by paddr) (by omega) (by omega) (by decide) (by decide),
-    fun _ hi ↦ absurd hi (Nat.not_lt_zero _), fun _ hi ↦ absurd hi (Nat.not_lt_zero _),
-    fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
-
-/-- **The program's sites with `b-errnew`'s `NoWrap`s** (its `SitesAt`, not yet on this branch):
-the 40 bytes from `progA + 32` mapped and not wrapping, both slices and every name (none) too. -/
-theorem sitesAt_noWrap {d : DataMem} (hd : ∀ p, wReads p → d.get? p = wmem.get? p) :
-    ∃ fp fl lp ll : Nat, WordAt d (A progA + 32#64) 8 fp ∧ WordAt d (A progA + 40#64) 8 fl ∧
-      WordAt d (A progA + 56#64) 8 lp ∧ WordAt d (A progA + 64#64) 8 ll ∧
-      Mapped d (A progA + 32#64) 40 ∧ NoWrap (A progA + 32#64) 40 ∧
-      Mapped d (BitVec.ofNat 64 fp) (32 * fl) ∧ NoWrap (BitVec.ofNat 64 fp) (32 * fl) ∧
-      Mapped d (BitVec.ofNat 64 lp) (4 * ll) ∧ NoWrap (BitVec.ofNat 64 lp) (4 * ll) ∧
-      ∀ i < fl, ∃ sp sl : Nat, WordAt d (BitVec.ofNat 64 (fp + 32 * i + 8)) 8 sp ∧
-        WordAt d (BitVec.ofNat 64 (fp + 32 * i + 16)) 8 sl ∧ sl < 2 ^ 63 ∧
-        Mapped d (BitVec.ofNat 64 sp) sl ∧ NoWrap (BitVec.ofNat 64 sp) sl :=
   ⟨0, 0, 0, 0, planWord hd (o := 0x6A0) (by paddr) (by omega) (by omega) (by decide) (by decide),
     planWord hd (o := 0x6A8) (by paddr) (by omega) (by omega) (by decide) (by decide),
     planWord hd (o := 0x6B8) (by paddr) (by omega) (by omega) (by decide) (by decide),
@@ -201,8 +184,8 @@ def wKit : MemWalkKit where
   held_move _ _ _ _ _ _ _ _ _ _ _ := trivial
   held_push _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
 
-/-- The program's sites' bytes (`sitesFoot`) are among the plan's: the words at `progA + 32` to
-`progA + 72`; both slices are empty. The law `MemWalkKit.shared_sitesReads` of `b-memerrnew`. -/
+/-- The program's sites' bytes (`sitesFoot`) are among the plan's: the 40 bytes from `progA + 32`;
+both slices are empty (`MemWalkKit.shared_sitesReads`). -/
 theorem wKit_sitesReads {d pl plan prog ph} (hs : wKit.Shared d pl plan prog ph) :
     ∀ q, SegWalk.sitesFoot d ph.program q → wKit.reads q := by
   obtain ⟨rfl, rfl, rfl, rfl, hd⟩ := hs
@@ -211,19 +194,13 @@ theorem wKit_sitesReads {d pl plan prog ph} (hs : wKit.Shared d pl plan prog ph)
     planWord hd (o := 0x6A8) (by paddr) (by omega) (by omega) (by decide) (by decide)
   have hll : WordAt d (A progA + 64#64) 8 0 :=
     planWord hd (o := 0x6C0) (by paddr) (by omega) (by omega) (by decide) (by decide)
-  have hword : ∀ o, 0x20 ≤ o → o + 8 ≤ 0x48 → ∀ j < 8,
-      wReads (A progA + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := fun o h1 h2 j hj ↦
-    wReads_iff.mpr (by simp only [A, progA, planA, dBase, BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   have hz : ∀ {fp fl lp ll : Nat}, WordAt d (A progA + 32#64) 8 fp → WordAt d (A progA + 40#64) 8 fl →
       WordAt d (A progA + 56#64) 8 lp → WordAt d (A progA + 64#64) 8 ll → fl = 0 ∧ ll = 0 :=
     fun _ h2 _ h4 ↦ ⟨(h2.2.symm.trans hfl.2), (h4.2.symm.trans hll.2)⟩
   intro q hq
-  rcases hq with ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ |
-      ⟨fp, fl, lp, ll, h1, h2, h3, h4, hq⟩
-  · exact hword 32 (by omega) (by omega) j hj
-  · exact hword 40 (by omega) (by omega) j hj
-  · exact hword 56 (by omega) (by omega) j hj
-  · exact hword 64 (by omega) (by omega) j hj
+  rcases hq with ⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, h1, h2, h3, h4, hq⟩
+  · exact wReads_iff.mpr (by
+      simp only [A, progA, planA, dBase, BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   · obtain ⟨rfl, rfl⟩ := hz h1 h2 h3 h4
     rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
 

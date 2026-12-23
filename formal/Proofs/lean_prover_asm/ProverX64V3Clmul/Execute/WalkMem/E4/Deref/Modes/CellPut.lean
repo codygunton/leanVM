@@ -590,7 +590,7 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
       rw [hrsi1, hrdi1] at hpost
       obtain ⟨σ'', hhd⟩ := hpost.eb_handed
       exact ⟨s.mem, eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, _, h0', hnot⟩ ↦
-        ⟨rfl, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot⟩⟩
+        ⟨rfl, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot.1⟩⟩
     obtain ⟨rfl, ⟨f, pc, hnew, h0'⟩, hfresh⟩ := hret
     exact retErr hpl hon2 hwC hkC hpc2 (newErr_ne hnew) hnew (newErr_tag hnew h0') (by decide)
       fun st3 hpc3 hon3 kl3 hlift herr ↦ .done _ (.inr (.inl ⟨KeepsSlots.trans hks2

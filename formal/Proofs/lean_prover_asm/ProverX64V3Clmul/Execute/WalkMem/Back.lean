@@ -36,7 +36,7 @@ theorem back_leaf : wBack.S0.mem = [] ∧
     wBack.S0.reg .rcx = some (.bin .add .W64 (.load 0 1240 8) (.lit 1)) ∧
     wBack.S0.reg .rax = some (.load 0 1000 8) ∧ wBack.S0.reg .r14 = some (.ptr 3 0) ∧
     wBack.S0.reg .rdx = some (.load 0 452 4) ∧ wBack.S0.reg .rbp = some (.ptr 2 0) ∧
-    wBack.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wBack.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 

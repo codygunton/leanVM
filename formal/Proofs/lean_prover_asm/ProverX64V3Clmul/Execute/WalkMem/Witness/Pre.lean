@@ -6,8 +6,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.Witness.Consts
 # `walk::<Mem>`'s precondition is satisfiable
 
 `walkMemPre_sat`: on the witness host (`whost`), with the witness's runtime (`LibcWitness.wrt`),
-kit (`wKit`) and machine (`wm`), `WalkMemPre` holds of a one-op plan, an empty `Mem`, `Run` and
-`Vec<Lanes>`, `Stop::Never`, the six live blocks `wBl` and `TABLE` not built, for every stack
+kit (`wKit`) and machine (`wm`), `WalkMemPre` holds of a one-op plan, a `Mem` of one page
+(a written cell, a linked one, a link, an unwritten read), a `Run` of one step, an empty
+`Vec<Lanes>`, `Stop::Never`, the eleven live blocks `wBl` and `TABLE` not built, for every stack
 budget `S` the witness's stack holds. So `walk_mem_spec'`'s contract is not vacuous.
 
 Every region is located by address (`Loc`): the read-only sections from `roBase`, the heap's
@@ -39,17 +40,17 @@ theorem objs_toNat {r : Region} (hr : r ∈ [(A resA, 104), (A memA, 768), (A ru
 /-- A live block's byte is in the heap. -/
 theorem inBlk_toNat {p : BitVec 64} (h : InBlk p) : 0x10000020 ≤ p.toNat ∧ p.toNat < heapTop := by
   obtain ⟨k, hk, h1, h2⟩ := h
-  have := blkSize_le hk
+  have := blk_end hk
   simp only [blkAddr, heapTop] at *
   omega
 
 theorem wBl_toNat {b : Region} (hb : b ∈ wBl) :
     0x10000020 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ heapTop := by
   obtain ⟨k, hk, rfl⟩ := mem_wBl hb
-  have := blkSize_le hk
+  have := blk_end hk
   have e : (A (blkAddr k)).toNat = blkAddr k := toNat_A (by simp only [blkAddr]; omega)
   rw [e]
-  simp only [blkAddr, heapTop]
+  simp only [blkAddr, heapTop] at *
   omega
 
 /-- **What the walk writes**: the objects (below `dBase + 0x558`) and the live blocks. -/
@@ -82,8 +83,7 @@ theorem walkW_lo {p : BitVec 64} (h : WalkW wm wBl p) :
 theorem stk_toNat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
     (rspOf wm - BitVec.ofNat 64 (S + walkFrame)).toNat = rspA - (S + walkFrame) := by
   rw [wm_rsp]
-  simp only [A, rspA, BitVec.toNat_sub, BitVec.toNat_ofNat]
-  omega
+  exact toNat_A_sub (by decide) (by simp only [rspA, walkFrame] at *; omega)
 
 theorem offStk {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) {p : BitVec 64}
     (hp : p.toNat < 0x40000000) : ¬ scratchRet wm (S + walkFrame) p := fun hs ↦ by
@@ -146,61 +146,19 @@ theorem readsOk_w {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
 theorem WordAt.uniq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v)
     (h' : WordAt d a n v') : v = v' := h.2.symm.trans h'.2
 
-theorem ctrlWord : WordAt wmem (A memA + 696#64) 8 emptyA :=
-  dataWord (o := 0x3B8) (by addr) (by omega) (by decide) (by decide)
+/-- The links' table is not empty: its mask is `3`. -/
+theorem maskWord : WordAt wmem (A memA + 704#64) 8 3 :=
+  dataWord (o := 0x3C0) (by addr) (by omega) (by decide) (by decide)
 
-theorem ctrl_eq {ctrl : BitVec 64} (hc : WordAt wm.dmem (reg wm .rdx + 696#64) 8 ctrl.toNat) :
-    ctrl = A emptyA := by
-  rw [wm_dmem, wm_rdx] at hc
-  exact BitVec.eq_of_toNat_eq ((WordAt.uniq hc ctrlWord).trans (toNat_A (by decide)).symm)
-
-theorem empty_w {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
+/-- hashbrown's static empty group: not read, the links' table being allocated. -/
+theorem empty_w {S : Nat} :
     EmptyGroupOk wσ wm.dmem (reg wm .rdx) ([(reg wm .rdi, walkResBytes), (reg wm .rdx, memBytes),
       (reg wm .rcx, runBytes), (reg wm .r8, 24), (rspOf wm - BitVec.ofNat 64 (S + walkFrame),
         S + walkFrame + 8)] ++ wBl) ∧ ∀ ctrl : BitVec 64,
       WordAt wm.dmem (reg wm .rdx + 696#64) 8 ctrl.toNat →
-      WordAt wm.dmem (reg wm .rdx + 704#64) 8 0 → OffTable none [(ctrl, 16)] := by
-  have he : (A emptyA).toNat = emptyA := toNat_A (by decide)
-  refine ⟨fun ctrl hc _ ↦ ?_, fun ctrl hc _ r hr ↦ ⟨?_, fun _ h ↦ nomatch h⟩⟩
-  · obtain rfl := ctrl_eq hc
-    refine ⟨by unfold NoWrap; decide, bytesAt_wmem (by decide) fun i hi ↦ ?_, fun p hp ↦ ?_,
-      fun l hl i hi hin ↦ ?_, fun r hr ↦ ?_⟩
-    · have hi' : i < 16 := by simpa using hi
-      rw [he, show emptyA + i = dBase + (0x580 + i) by wnum, byteAt_data (by omega),
-        List.getElem_replicate]
-      unfold dataByte
-      rw [ite_eq_right (by omega), ite_eq_left (by omega)]
-    · obtain ⟨r, hr, hin⟩ := hp
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      subst hr
-      have := toNat_of_inRange (by decide) hin
-      rw [he] at this
-      exact offOwn (.inr (.inl (by wnum)))
-    · have := toNat_of_inRange (by decide) hin
-      rw [he] at this
-      have := gotAddr_toNat hl hi
-      have := (runtimeSyms_idx l hl).1
-      wnum
-    · unfold Apart
-      rw [he]
-      rcases List.mem_append.mp hr with hr | hr
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl | rfl | rfl
-        · right; show (A resA).toNat + 104 ≤ emptyA; decide
-        · right; show (A memA).toNat + 768 ≤ emptyA; decide
-        · right; show (A runA).toNat + 288 ≤ emptyA; decide
-        · right; show (A lanesA).toNat + 24 ≤ emptyA; decide
-        · left; rw [stk_toNat hS]; wnum
-      · have := wBl_toNat hr
-        right
-        wnum
-  · obtain rfl := ctrl_eq hc
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    subst hr
-    unfold Apart
-    rw [table_toNat, he]
-    right
-    wnum
+      WordAt wm.dmem (reg wm .rdx + 704#64) 8 0 → OffTable none [(ctrl, 16)] :=
+  ⟨fun _ _ h ↦ absurd (WordAt.uniq h maskWord) (by decide),
+    fun _ _ h ↦ absurd (WordAt.uniq h maskWord) (by decide)⟩
 
 theorem disj_w : ProverAsm.Statement.TranscriptTier.Disjoint
     ([(reg wm .rdi, walkResBytes), (reg wm .rdx, memBytes), (reg wm .rcx, runBytes),
@@ -315,8 +273,10 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
     obtain rfl : i = 0 := by simp [wPlan] at hi; omega
     exact trivial
   readsOk := readsOk_w hS
-  counts := ⟨fun _ ↦ Nat.le_refl _, Nat.le_refl _, fun _ ↦ Nat.le_refl _⟩
-  empty := empty_w hS
+  counts := ⟨fun k ↦ by
+      show (wCells k).count ≤ 1
+      unfold wCells; split_ifs <;> decide, by decide, fun _ ↦ Nat.zero_le _⟩
+  empty := empty_w
   objs := objsAt wKit trivial
   live b hb := ⟨hb, wmem_mapped _ _, (liveApart.2.2 b hb).2.1⟩
   disj := disj_w

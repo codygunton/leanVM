@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 the worker's kit (`wwKit`, `SegWalk.Kit.workerKit` of the plan's and the g-power table's bytes),
 `WorkerPre` holds of the machine `wwm hi` running the segments `0..hi`, `hi ≤ 1`, of a dispatch
 with bounds `[2, 3]` and the prediction `wPred` (frame `LOW`, stride `1`, no heap step, no
-cursor, no argument), from the run `wS` (`walk::<Mem>`'s witness's empty `Mem` with two pages and
+cursor, no argument), from the run `wS` (`walk::<Mem>`'s witness's `Mem` with two pages of unwritten cells, and
 its `Run`), for every stack budget `S` the witness's stack holds. Two instances:
 
 - `workerPre_empty`: the empty range `0..0`;
@@ -49,9 +49,9 @@ def wwReads (p : BitVec 64) : Prop :=
 /-- **The worker's kit**: `workerKit` of the shared reads, no stream's entries asked. -/
 noncomputable def wwKit : WalkKit GPow := SegWalk.Kit.workerKit wwReads fun _ _ _ ↦ True
 
-/-- The run at the first segment's start: `walk::<Mem>`'s witness's `Mem` with two pages, its
-`Run`, no Keccak step. -/
-def wS : WalkState GPow := ({ wMem with pages := 2 }, wRun, #[])
+/-- The run at the first segment's start: `walk::<Mem>`'s witness's `Mem` with two pages, every
+cell unwritten, its `Run`, no Keccak step. -/
+def wS : WalkState GPow := ({ wMem with cells := fun _ ↦ Cell.unwritten, pages := 2 }, wRun, #[])
 
 /-- The prediction: pc `0`, stream `0`, iteration 2's frame `LOW`, `next_free` `0`, no cursor;
 stride `1`, no heap step, no argument. -/
@@ -760,8 +760,8 @@ theorem table_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (
   refine ⟨none, dlogTableAt, ?_, ?_, ?_, ?_, fun q hq hw ↦ ?_⟩
   · unfold TableOffStack Apart
     rw [table_toNat, wwm_rsp]
-    have e : (A rspA - BitVec.ofNat 64 (S + workerFrame)).toNat = rspA - (S + workerFrame) := by
-      simp only [A, rspA, workerFrame, BitVec.toNat_sub, BitVec.toNat_ofNat] at *; omega
+    have e : (A rspA - BitVec.ofNat 64 (S + workerFrame)).toNat = rspA - (S + workerFrame) :=
+      toNat_A_sub (by decide) (by simp only [rspA]; omega)
     rw [e]
     left
     waddr

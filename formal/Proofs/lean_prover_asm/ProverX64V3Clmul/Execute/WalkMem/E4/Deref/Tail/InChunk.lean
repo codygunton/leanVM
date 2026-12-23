@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.RowWalk
+public import ProverX64V3Clmul.Execute.WalkMem.RowChunkProof
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): the row pushed into the last chunk
@@ -38,6 +39,12 @@ theorem emit_deref {o1 o2 o3 : Nat} {mode : DerefMode}
   · simp only [emitOf]; exact Nat.mod_eq_of_lt hpc
   · simp only [emitOf]; exact Nat.mod_eq_of_lt hfp
 
+/-- **A region apart from the frame** has no byte at `R` or above. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.not_above {L : Nat} {s : LS} (h : On c s L m)
+    {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hap : Apart a n (c.R - 8#64) frameBytes)
+    {p : BitVec 64} (hp : InRange a n p) : ¬ InRange c.R walkFrame p := fun hR ↦
+  not_inRange_of_apart hap hnw h.frame_noWrap hp (h.above_R hR).1
+
 /-- **A step's row of three counts** (its table's rows `24` bytes): the pc, `fp`, the counts, the
 bytecode count, as `u32`s. -/
 def RowOf3 (e : ProverAsm.Model.Trace.Emit) : Prop :=
@@ -46,22 +53,22 @@ def RowOf3 (e : ProverAsm.Model.Trace.Emit) : Prop :=
       (16, 4, cs.getD 2 0), (20, 4, br)]
 
 /-- **The push into the last chunk** (`D.i0`, `RowWalksAt D`): the table `D.j`'s `n` rows (24
-bytes each) not a multiple of `CHUNK`, R13 its chunks' pointer, RBX their count, the loop at `s'`
-(`PushRun`): the row of the step `e` (on that table, `RowOf3`) pushed in place; the back edge
-`5720` (`PushPost`). -/
+bytes each) not a multiple of `CHUNK`, `D.rP` its chunks' pointer, RBX their count, the loop at `s'`
+(`PushRun`): the row of the step `e` (on that table, `RowOf3`) pushed in place; `D.iE`
+(`PushOut`). -/
 theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     (hsz : rowBytes.getD D.j 0 = 24) (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     {s' : LS} (hb : PushRun c s0 L m0 s' m) {n : Nat}
     (hn : RowsAt m.dmem (c.slot D.t) (tableHdr s0.rh D.j) n) (hmod : n % chunkRows ≠ 0)
-    (h13 : reg m .r13 = (tableHdr s0.rh D.j).outer.ptr)
+    (h13 : reg m D.rP = (tableHdr s0.rh D.j).outer.ptr)
     (hbx : reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh D.j).chunks.length)
     {e : ProverAsm.Model.Trace.Emit} (htab : tableOf e.ins = D.j) (he3 : RowOf3 e)
     (hepc : e.pc.toNat = s0.r.pc) (hefp : e.fp.toNat = s0.r.fp) :
-    Eventually (step1 Host.exe) (fun st ↦ PushPost c k s0 L m0 e s'.mem st ∨ AtStop st)
+    Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AtStop st)
       ⟨m, Host.addrOf (k + D.i0)⟩ := by
   have hon := hb.on
   have H := hon.held
-  obtain ⟨hr, hks, hes, hrh⟩ := hb.same
+  obtain ⟨hr, hks, hes, hrh, hhk⟩ := hb.same
   rw [← hrh] at hn h13 hbx
   have hta : c.rows + BitVec.ofNat 64 (32 * D.j) = c.slot D.t := rows_slot c D.j
   rw [← hta] at hn
@@ -128,7 +135,7 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     (fun r hr ↦ sub_apart hliveC.2.2 hleC (by decide) (hfixB hCr r hr)) hHR
     (by rw [← hcapk]; exact hhdrk.1) hhdrk.2.1 hhdrk.2.2.1 hcnt8 hb.pc hfpW h13
     (by rw [← hlenk]; exact hbx) he3.2 hepc hefp
-    fun st3 hpc3 hrsp3 hdf3 hk3 hsame hcntW hclenW ⟨cs, br, hcs, hfs⟩ hrdi ↦ ?_
+    fun st3 hpc3 hrsp3 hdf3 hk3 hsame hcntW hclenW ⟨cs, br, hcs, hfs⟩ hrdi hK3 ↦ ?_
   -- The push, in place.
   have hnwF : NoWrap (c.R - 8#64) frameBytes := hon.frame_noWrap
   have hF : c.frameReg ∈ c.fixedRegs := List.mem_cons_self
@@ -181,11 +188,16 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     Step.of_rows hon hk3 hs3 hreg rfl
   have hslot : ∀ p, slotBytes c p → st3.data.dmem.get? p = m.dmem.get? p := fun p hp ↦
     hs3 p fun hw ↦ (H.rowW_off (hW p hw)).2.2.2.2.2.2.2.1 hp
-  refine .done _ (.inl ⟨hpc3, fun p hp ↦ (hslot p hp).trans (hb.keeps p hp),
-    { s' with es := s'.es ++ [e], rh := s'.rh, r := { s'.r with pc := s0.r.pc + 1 } },
-    hon3.withPc (s0.r.pc + 1),
-    (Step.trans h0 hon hb.step hst3).withR { s'.r with pc := s0.r.pc + 1 },
-    rfl, by rw [hr], hks, by rw [hes], hrdi,
+  -- The frame above `R`: off the table, the leaf wrote none of it.
+  have hfk3 : FrameKept c D.j m st3.data := fun p hp ht ↦ hs3 p fun hw ↦ by
+    rcases hw with h | h | h
+    · exact ht (Hints.inRange_sub (o := 24) (N := 8) (M := 32) (by decide) (by rw [hA1]; exact h))
+    · exact hon.not_above hnwH (sub_apart hliveO.2.2 hleO (by decide) (hfixB hOr _ hF))
+        (Hints.inRange_sub (o := 16) (N := 8) (M := 24) (by decide) h) hp
+    · exact hon.not_above hnwR (sub_apart hliveC.2.2 hleC (by decide) (hfixB hCr _ hF)) h hp
+  refine .done _ (.inl ⟨hpc3, fun p hp ↦ (hslot p hp).trans (hb.keeps p hp), hfk3, hK3,
+    { s' with es := s'.es ++ [e], rh := s'.rh }, hon3, Step.trans h0 hon hb.step hst3,
+    rfl, hr, hks, by rw [hes], hhk, hrdi,
     wordAt_keep hb.steps fun p hp ↦ hs3 p fun hw ↦
       H.rowW_not_slot (o := 1232) (n := 8) (by decide) (by decide) (by decide) (hW p hw) hp⟩)
 
@@ -208,8 +220,7 @@ theorem emit_deref3 {o1 o2 o3 : Nat} {mode : DerefMode}
 /-- **`Deref`'s cut at its push**, from the bumps. -/
 theorem Bumped.pushRun {x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow} {s' : LS}
     (hb : Bumped c s0 L m0 x s' m) : PushRun c s0 L m0 s' m :=
-  ⟨hb.run.on, hb.run.step, hb.run.keeps, hb.run.iter.1, hb.run.iter.2.2.2.1,
-    hb.same.1, hb.same.2.1, hb.same.2.2.1, hb.same.2.2.2.1⟩
+  ⟨hb.run.on, hb.run.step, hb.run.keeps, hb.run.iter.1, hb.run.iter.2.2.2.1, hb.same⟩
 
 /-- **The push into the last chunk** (`5330`): the `Drow` table's `n` rows not a multiple of
 `CHUNK`, R13 its chunks' pointer, RBX their count, the loop after the bumps (`Bumped`): the row
@@ -228,8 +239,9 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s s' 
   obtain ⟨-, hepc, hefp⟩ := emit_deref (c := c) (s0 := s0) hins (E1.wordAt_lt hb.run.iter.1)
     (E1.wordAt_lt hfpW)
   obtain ⟨htab, he3⟩ := emit_deref3 (c := c) (s0 := s0) hins
-  have H := push_inChunkG rowWalks_deref (by decide) rfl hpl h0 hb.pushRun hn hmod h13 hbx htab he3
-    hepc hefp
+  refine (push_inChunkG rowWalks_deref (by decide) rfl hpl h0 hb.pushRun hn hmod h13 hbx htab he3
+    hepc hefp).mono fun st ↦ Or.imp_left fun h ↦ ?_
+  have H := h.post rfl
   rwa [hb.mem] at H
 
 end

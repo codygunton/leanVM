@@ -86,12 +86,13 @@ theorem memFoot_of_regions {p : BitVec 64} (hp : InRegions (memRegions ma hm x) 
     memFoot ma hm x p := .inl hp
 
 /-- **The `Mem` held after a run that left it**: memory kept mapped, the same on the `Mem`'s
-footprint and `TABLE`'s memory; every live block still live, a new one holding no byte of the
-`Mem`; the runtime owning only what it owned, what was unmapped and `G`, which misses the footprint
+footprint and `TABLE`'s memory; the `Mem`'s and `TABLE`'s blocks still live, a new live block
+holding no byte of the `Mem`; the runtime owning only what it owned, what was unmapped and `G`, which misses the footprint
 and `TABLE`'s memory. -/
 theorem MemHeld.frame (H : MemHeld σ d ma hm x tb) (hk : Kept d d')
     (hag : ∀ p, memFoot ma hm x p ∨ TableMem tb p → d'.get? p = d.get? p)
-    (hlive : ∀ b ∈ σ.live, b ∈ σ'.live)
+    (hlive : ∀ b ∈ hm.blocks x, b ∈ σ'.live)
+    (hlivet : ∀ g, tb = some g → ∀ b ∈ g.blocks ProverAsm.Model.Hints.babyTable, b ∈ σ'.live)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → ¬ InRange ma memBytes p)
     {G : BitVec 64 → Prop}
     (hown : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone ∨ G p)
@@ -133,7 +134,7 @@ theorem MemHeld.frame (H : MemHeld σ d ma hm x tb) (hk : Kept d d')
   refine {
     full := hfull
     mapped := fun i hi ↦ hk _ (H.mapped i hi)
-    live := fun b hb ↦ ⟨hlive b (H.live b hb).1, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi),
+    live := fun b hb ↦ ⟨hlive b hb, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi),
       (H.live b hb).2.2⟩
     table := ?_
     disj := H.disj
@@ -154,10 +155,7 @@ theorem MemHeld.frame (H : MemHeld σ d ma hm x tb) (hk : Kept d d')
         (hG p hg).2 (.inl hpr)
       have := H.table.1 _ hpr
       rwa [add_sub_toNat'] at this
-    · intro g hg b hb
-      have ht := H.table
-      subst hg
-      exact hlive b (ht.2.2.2.2.2.2.2.1 b hb).1
+    · exact hlivet
   · -- The empty group: the header's words are the `Mem`'s, so the group is `hm`'s.
     have hagM : AgreeAt d d' ma memBytes := AgreeAt.of_inRange fun p hp ↦
       hag p (.inl (.inl ⟨_, List.mem_cons_self, hp⟩))
@@ -300,7 +298,10 @@ theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 
     · exact not_isNone_of_isSome hok.2.2 h
     · exact h
   refine ⟨hdf, σ', hm, tb, ?_, ?_, fun p ho ↦ (hown p ho).elim .inl fun h ↦ .inr (.inl h),
-    H.frame hF.1 hkeep hlive hnew (G := fun _ ↦ False) (fun p ho ↦ (hown p ho).elim .inl
+    H.frame hF.1 hkeep (fun b hb ↦ hlive b (H.live b hb).1) (fun g hg b hb ↦ by
+      have ht := H.table
+      subst hg
+      exact hlive b (ht.2.2.2.2.2.2.2.1 b hb).1) hnew (G := fun _ ↦ False) (fun p ho ↦ (hown p ho).elim .inl
       fun h ↦ .inr (.inl h)) (fun _ h ↦ h.elim), fun _ ↦ rfl, fun h ↦ ⟨h, rfl⟩, ?_, ?_,
     by simp [tableNew_self], hret⟩
   · exact KeccakGkr.RtPost.of_frame hsv.1 (hF.mono (fun _ h ↦ h) fun _ h ↦ .inr (.inl h)) fun _ h ↦ h

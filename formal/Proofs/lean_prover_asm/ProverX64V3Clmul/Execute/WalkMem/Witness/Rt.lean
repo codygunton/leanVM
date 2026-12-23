@@ -10,7 +10,7 @@ public import ProverAsm.Runtime.LibcWitness.Heap
 the `Mem`, RCX the `Run`, R8 the `Vec<Lanes>`, R9 the stop; memory `wmem`.
 
 `wσ`: the witness runtime's state (`LibcWitness.wrt`): it owns its reserved bytes (`Rsv`) and the
-heap but the six live blocks `wBl`; the bump value is past them (`heapInv`). `rtPre`: the
+heap but the eleven live blocks `wBl`; the bump value is past them (`heapInv`). `rtPre`: the
 runtime's precondition for any stack of at most `0x40000000 - 8` bytes.
 -/
 
@@ -49,7 +49,7 @@ theorem wm_dmem : wm.dmem = wmem := rfl
 
 /-- A byte of a live block. -/
 def InBlk (p : BitVec 64) : Prop :=
-  ∃ k < 6, blkAddr k ≤ p.toNat ∧ p.toNat < blkAddr k + blkSize k
+  ∃ k < 11, blkAddr k ≤ p.toNat ∧ p.toNat < blkAddr k + blkSize k
 
 /-- **The runtime's state**: its reserved bytes, the heap but the live blocks; the live blocks
 `wBl`. -/
@@ -68,20 +68,21 @@ theorem inBlk_of_wBl {b : Region} (hb : b ∈ wBl) {i : Nat} (hi : i < b.2) :
 
 theorem not_inBlk {p : BitVec 64} (h : p.toNat < 0x10000020 ∨ heapTop ≤ p.toNat) : ¬ InBlk p := by
   rintro ⟨k, hk, h1, h2⟩
-  have := blkSize_le hk
+  have := blk_end hk
   simp only [blkAddr, heapTop] at *
   omega
 
 /-- A byte below a block, its header, is no block's. -/
-theorem not_inBlk_hdr {p : BitVec 64} {k : Nat} (hk : k < 6) (h1 : blkAddr k - 8 ≤ p.toNat)
+theorem not_inBlk_hdr {p : BitVec 64} {k : Nat} (hk : k < 11) (h1 : blkAddr k - 8 ≤ p.toNat)
     (h2 : p.toNat < blkAddr k) : ¬ InBlk p := by
   rintro ⟨k', hk', h3, h4⟩
-  have := blkSize_le hk'
-  simp only [blkAddr] at *
   rcases Nat.lt_or_ge k' k with hlt | hge
-  · have : 0x200 * k' + 0x200 ≤ 0x200 * k := by omega
+  · have := blkSize_small (show k' < 10 by omega)
+    simp only [blkAddr] at *
+    have : 0x200 * k' + 0x200 ≤ 0x200 * k := by omega
     omega
-  · rcases Nat.lt_or_ge k k' with hlt' | hge'
+  · simp only [blkAddr] at *
+    rcases Nat.lt_or_ge k k' with hlt' | hge'
     · have : 0x200 * k + 0x200 ≤ 0x200 * k' := by omega
       omega
     · have : k = k' := by omega
@@ -91,7 +92,7 @@ theorem not_inBlk_hdr {p : BitVec 64} {k : Nat} (hk : k < 6) (h1 : blkAddr k - 8
 theorem toNat_rsvAdd {b : BitVec 64} {i : Nat} (hb : b.toNat + i < 2 ^ 64) :
     (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ hb
 
-/-- **The heap with the six blocks live.** -/
+/-- **The heap with the eleven blocks live.** -/
 theorem heapInv : HeapInv wσ wmem heapTop := by
   refine ⟨heapWord (o := 0) (by decide) (by decide) (by decide) (by decide), by decide, by decide,
     by decide, fun i hi ↦ .inr ?_, fun p h1 h2 ↦ ?_, fun b hb ↦ ?_, ?_⟩
@@ -110,7 +111,8 @@ theorem heapInv : HeapInv wσ wmem heapTop := by
       by simp only [A, blkAddr, BitVec.toNat_ofNat, heapTop]; omega,
       heapWord e (by omega) (lt_of_le_of_lt hs.2 (by decide)) fun i hi ↦ ?_, fun i hi ↦ .inr ?_⟩
     · unfold heapByte
-      rw [ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega),
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+        ite_eq_left (by omega),
         show (0x18 + 0x200 * k + i - 0x18) / 0x200 = k by omega,
         show (0x18 + 0x200 * k + i - 0x18) % 0x200 = i by omega]
     · have e' : (A (blkAddr k) - 8#64 + BitVec.ofNat 64 i).toNat = blkAddr k - 8 + i := by
@@ -168,8 +170,8 @@ theorem scratchRet_toNat' {m : MachineData} (hm : rspOf m = A rspA) {n : Nat}
     (h : scratchRet m n p) : 0x40000000 ≤ p.toNat ∧ p.toNat < rspA + 8 := by
   unfold scratchRet at h
   rw [hm] at h
-  have hb : (A rspA - BitVec.ofNat 64 n).toNat = rspA - n := by
-    simp only [A, rspA, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  have hb : (A rspA - BitVec.ofNat 64 n).toNat = rspA - n :=
+    toNat_A_sub (by decide) (by simp only [rspA]; omega)
   have := toNat_of_inRange (by rw [hb]; simp only [rspA]; omega) h
   rw [hb] at this
   simp only [rspA] at *

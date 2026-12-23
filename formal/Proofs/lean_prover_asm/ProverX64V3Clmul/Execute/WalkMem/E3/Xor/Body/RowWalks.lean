@@ -20,7 +20,7 @@ From the result's bump (`5590`, `.LBB484_836`) to the back edge (`5720`):
   (`grow_one` of the table's chunks when full), the new chunk's header (as `Deref`'s `w5309`,
   `w5314`, `w5322`).
 
-`mulPush` and `xorPush` name the two copies of the push (`PushCode`); `rowWalks_mul`,
+`mulPush` and `xorPush` name the two copies of the push (`PushCode`, R13 the chunks' pointer, RBP `3 n`, R14 kept); `rowWalks_mul`,
 `newChunkWalks_mul`, `rowWalks_xor` and `newChunkWalks_xor` are their walks' facts.
 -/
 
@@ -50,32 +50,34 @@ public theorem rB_last : rB.S2.reg .r13 = some (.load 0 1504 8) ∧
 public theorem rB_panic : rB.S0.mem = [] := by decide +kernel
 
 sym_walk rM0 := run code jt [5646] 5641 E3.Set.sNone
-sym_walk rM1 := run code jt [5651] 5646 s5335
-sym_walk rM2 := run code jt [5720] 5651 s5340
+sym_walk rM1 := run code jt [5651] 5646 (s5335 .r13 .rbp)
+sym_walk rM2 := run code jt [5720] 5651 (s5340 .r13 .rbp)
 sym_walk nM0 := run code jt [5625] 5620 s5309
 sym_walk nM1 := run code jt [8304, 5633] 5625 E3.Set.sNone
 sym_walk nM2 := run code jt [5641] 5633 (s5322 1520)
 
 sym_walk rX0 := run code jt [5696] 5691 E3.Set.sNone
-sym_walk rX1 := run code jt [5701] 5696 s5335
-sym_walk rX2 := run code jt [5720] 5701 s5340
+sym_walk rX1 := run code jt [5701] 5696 (s5335 .r13 .rbp)
+sym_walk rX2 := run code jt [5720] 5701 (s5340 .r13 .rbp)
 sym_walk nX0 := run code jt [5675] 5670 s5309
 sym_walk nX1 := run code jt [8304, 5683] 5675 E3.Set.sNone
 sym_walk nX2 := run code jt [5691] 5683 (s5322 1488)
 
 /-- `Mul`'s copy of the push: its `Drow` table (`1`, `1520(%rsp)`), from `5620` and `5641`. -/
 @[expose] public def mulPush : PushCode :=
-  { j := 1, iM := 5620, iR := 5625, iH := 5633, i0 := 5641, i1 := 5646, i2 := 5651 }
+  { j := 1, iM := 5620, iR := 5625, iH := 5633, i0 := 5641, i1 := 5646, i2 := 5651, iE := 5720,
+    rP := .r13, rN := .rbp, rK := .r14 }
 
 /-- `Xor`'s copy of the push: its `Drow` table (`0`, `1488(%rsp)`), from `5670` and `5691`. -/
 @[expose] public def xorPush : PushCode :=
-  { j := 0, iM := 5670, iR := 5675, iH := 5683, i0 := 5691, i1 := 5696, i2 := 5701 }
+  { j := 0, iM := 5670, iR := 5675, iH := 5683, i0 := 5691, i1 := 5696, i2 := 5701, iE := 5720,
+    rP := .r13, rN := .rbp, rK := .r14 }
 
 /-- `Mul`'s push into the last chunk of its table. -/
 public theorem rowWalks_mul : RowWalksAt mulPush :=
   ⟨⟨_, rM0, by decide +kernel⟩, ⟨_, _, _, rM1, by decide +kernel⟩,
     ⟨_, rM2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by
         intro o ho
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl | rfl
@@ -92,7 +94,7 @@ public theorem newChunkWalks_mul : NewChunkWalksAt mulPush :=
 public theorem rowWalks_xor : RowWalksAt xorPush :=
   ⟨⟨_, rX0, by decide +kernel⟩, ⟨_, _, _, rX1, by decide +kernel⟩,
     ⟨_, rX2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by
+      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by
         intro o ho
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl | rfl
