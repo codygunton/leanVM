@@ -933,7 +933,7 @@ theorem sites_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (
     rcases hq with h | h
     · have := toNat_of_inRange (by waddr) h
       waddr
-    · exact wReads_iff.mp (wKit_sitesReads wKit_shared q h)
+    · exact wReads_iff.mp (sitesReads wKit_shared q h)
   refine ⟨offOwn (.inr (.inl (by waddr))), fun hw ↦ ?_, fun ⟨r, hr, hin⟩ ↦ ?_, fun tb htb ht ↦ ?_,
     offStk_w hS (by waddr)⟩
   · rcases workerT_loc hhi hw with h | h <;> waddr
