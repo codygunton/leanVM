@@ -53,7 +53,7 @@ area's base: the run reaches the stop. -/
 theorem stop_at (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 8 0))
     {d : Nat} (hd : d = 9044 ∨ d = 9106) (hpc : st'.pc = Host.addrOf (k + d)) :
     Eventually (step1 Host.exe) AtStop st' :=
@@ -127,6 +127,71 @@ theorem stackLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
     rw [hb.ret, hl8] at h1 h2
     omega
 
+/-- **A constant's byte** (`RodataBytes`) is off the entry's stack, data memory none of the
+runtime's nor the pool's at the entry (`RodataPre`, `RodataSafe`), no argument's (`RodataPre`) and no
+worker's scratch's (`ScratchPre`). -/
+theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : RodataBytes x) : ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ (m0.dmem.get? x).isSome ∧
+      ¬PoolMem pool wp T m0.dmem x ∧ ¬InRegions (a.regions m0) x ∧ ¬InRegions (sc.regions T) x := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨⟨-, ⟨-, hnw, hst⟩, -⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) hpre.2.2.2.2.2.2.2.2.2.1.2
+  obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ hr))
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  refine ⟨fun h => ProverAsm.Commit.X64.not_inRange_of_apart' hst hnw ?_ hxr h, (hno i hi).1, ?_, (hno i hi).2,
+    hRA _ ⟨_, hr, hxr⟩, fun h => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ h ⟨_, List.mem_append_right _ hr, hxr⟩⟩
+  · unfold NoWrap stackOf
+    rw [rsp_sub_toNat hs le_rfl]
+    omega
+  · exact hm i hi
+
+/-- **The products' constants in place** (`RodataIn`) at a standard cut whose dirty ranges past the
+frame miss them (`hdt`): the frame's are the entry's stack, the call changes none of their bytes
+(`At2.frame`, `rodata_not`). -/
+theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hdt : ∀ x, InLim (A.envAt k g st.data) A.dirty.tail x → ¬RodataBytes x) : RodataIn st.data.dmem := by
+  intro t ht
+  obtain ⟨hby, ⟨-, hnw, -⟩, hal⟩ := hpre.2.2.2.2.2.2.2.2.2.1.1 t ht
+  have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ tableRegions productsRodata := List.mem_map_of_mem ht
+  refine ⟨ProverAsm.Transcript.X64Tier.BytesAt.keep hby hA.frame fun i hi hR => ?_, hnw, hal⟩
+  have hx : RodataBytes ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := ⟨_, hr, inRange_add_self hi⟩
+  obtain ⟨hns, hno, hmap, hnp, hna, hnsc⟩ := rodata_not hpre hx
+  have hsc : ¬scratch m0 S ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun h =>
+    hns (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
+  obtain ⟨dt, hd⟩ := hAs.dirty
+  rcases hR with h | h | h | h
+  · rw [hd] at h
+    rcases ProverAsm.Transcript.X64Tier.inLim_cons h with h | h
+    · exact hns (stackLim_scratch hpre hS hAs hA.fixed hA.p.1 (lim := [(0, 0, 48)]) (by decide) h)
+    · exact hdt _ (by rw [hd]; exact h) hx
+  · rcases h with (h | h | h | h | h) | h
+    · exact hsc h
+    · exact hno h
+    · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
+    · exact hnp h
+    · rcases h with ⟨j, hj, h⟩ | h | h
+      · rcases h with h | h
+        · exact hnsc ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self ..⟩, h⟩
+        · exact hnsc ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+            List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩
+      · exact hno h
+      · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
+    · exact hna h
+  · rcases h with h | h | h | h
+    · exact hno h
+    · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
+    · exact hna (freed_regions h)
+    · exact hnsc (blocks_regions h)
+  · unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at hmap
+    cases hmap
+
 omit [Host] in
 /-- `edgeOk2`'s writes check. -/
 theorem writes_of_edge {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
@@ -163,7 +228,7 @@ theorem onesG_of {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} (hfx : Fixed m
 writes to the stack only, no clone done. -/
 theorem pe_f (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
     {Sy : SState} (hm : Match (f.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hlim : ∀ q ∈ lim, StackLim q = true) {rest : List (Nat × Sym)}
     (hkeys : KeepsBase (σL ++ (26, dS) :: rest) = true) :
@@ -183,7 +248,7 @@ theorem pe_f (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
 `Leaves`' kept or loaded again; writes to the stack only. -/
 theorem pe_j (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 a n) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 a n) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hlim : ∀ q ∈ lim, StackLim q = true)
     {σ : List (Nat × Sym)} (hkeys : KeepsBase σ = true)
@@ -205,13 +270,13 @@ theorem skip_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {A B : Cut2} (hAs : Std A) (hBs : Std B) (hAd : A.dirty.tail = []) (hBn : B.rs.length ≤ 24)
     (hBa : B.aliases.tail = []) (hBb : B.bounds.drop 17 = []) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 24 Sy lim = true)
     (hkeys : KeepsBase σ = true) (hlim : ∀ q ∈ lim, StackLim q = true) (t : Fin 3)
     (hpe : PE rt σ0 m0 a t.val (gOf σ (A.envAt k g st.data)) st'.data)
     (h8 : gOf σ (A.envAt k g st.data) (blkG t) = 8#64) (h0 : (a.leaves t).ones = []) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (PE rt σ0 m0 a (t.val + 1))
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (PE rt σ0 m0 a (t.val + 1))
       (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨σ', hrt, hps, hl, hc⟩ := hpe.rt
   refine (pstep hpre hS hAs hBs hA hm hpc hok hkeys
@@ -264,6 +329,46 @@ theorem rsp_call {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineDa
   rw [hAs.base (by omega), show BitVec.ofInt 64 (-8) = -8#64 by decide, ← BitVec.sub_eq_add_neg]
   rfl
 
+/-- **A callee's stack apart from the cut's regions**, the callee entered by a call from the local
+area's base: the local area and its return slot above it, a region not born outside the outer
+memory, a born one off the stack (`hborn`). -/
+theorem callee_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st) {d1 : MachineData}
+    (hr : rspOf d1 = g 24 - 8#64)
+    (hborn : ∀ r ∈ A.born, r ≠ 8 → r ≠ 9 → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) →
+      ∀ i < n, ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    {r : Nat} {b : BitVec 64} {n : Nat} (hbr : (A.envAt k g st.data).regions[r]? = some (b, n))
+    {i : Nat} (hi : i < n) : ¬scratch d1 Sr (b + BitVec.ofNat 64 i) := by
+  intro hx
+  have hb := hA.p.1
+  have hs := pre_stack hpre
+  have hS0 := hs.1
+  have hS1 := hs.2.1
+  obtain ⟨hl64, hl1, hl2⟩ := hb.loc
+  have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
+  by_cases hrb : r ∈ A.born
+  · by_cases hr89 : r = 8 ∨ r = 9
+    · have hnw := hA.wf.noWrap r b n hbr
+      have hbn : (b, n) = (g 24, 3072) ∨ (b, n) = (g 24 - 8#64, 8) := by
+        rcases hr89 with rfl | rfl
+        · exact .inl (Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm
+        · refine .inr ((Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm.trans ?_)
+          show (g 25, 8) = _
+          rw [hb.ret]
+      have hlo : (g 24).toNat - 8 ≤ (b + BitVec.ofNat 64 i).toNat := by
+        replace hnw : b.toNat + n ≤ 2 ^ 64 := hnw
+        rw [toNat_add_ofNat _ _ (by omega)]
+        rcases hbn with e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e <;> (try rw [h8]) <;> omega
+      unfold scratch at hx
+      rw [hr, inRange_iff (by rw [toNat_sub_ofNat (by rw [h8]; omega)]; omega),
+        toNat_sub_ofNat (by rw [h8]; omega), h8] at hx
+      omega
+    · exact hborn r hrb (fun h => hr89 (.inl h)) (fun h => hr89 (.inr h)) b n hbr i hi
+        (callee_stack hpre hSr hb.loc hr (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))).1
+  · exact hA.outer r b n hbr hrb i hi (callee_out hpre hSr hb.loc hr hx)
+
 /-- **`malloc(16 n)` for tree `t`'s clone**, `n` its `ones`' length, nonempty, from a cut with base
 regions only: its block (ghost `blkG t`, RAX) null, or a live block the runtime handed out during the
 call, at `B` (the clone's `pmC`); `PE` at the leaf with `t` clones done. -/
@@ -272,14 +377,14 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     (hAd : A.dirty.tail = []) (hAn : A.rs.length ≤ 24) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 24 ≤ r)
     (hBn : B.rs.length ≤ 24) (hBa : B.aliases.tail = []) (hBb : B.bounds.drop 17 = [])
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i)) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (t : Fin 3) {σ : List (Nat × Sym)}
     (hok : callOk2 σ [(.rax, blkG t)] [] A B 24 Sy [(8, 0, 3072), (9, 0, 8)] [] [] = true)
     (hkeys : KeepsBase σ = true) (hpe : PE rt σ0 m0 a t.val (gOf σ (A.envAt k g st.data)) st1.data)
     (hne : (a.leaves t).ones ≠ []) (hrdi : (reg st1.data .rdi).toNat = 16 * (a.leaves t).ones.length) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a t g d) g' st2) st1 := by
   have hb := hA.p.1
   have hs := pre_stack hpre
@@ -308,28 +413,17 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
       · unfold Unm at h
         rw [Option.isNone_iff_eq_none.mp h] at hmap
         cases hmap
-    rotate_left
+    · exact callee_apart hpre hSr hAs hA hr (fun r hrb h8 h9 => by
+        rcases hAborn r hrb with h | h | h
+        · exact absurd h h8
+        · exact absurd h h9
+        · intro b n hbr
+          have := (List.getElem?_eq_some_iff.mp hbr).1
+          simp only [Cut.envAt, Cut.env, Env.ofMachine, Cut.regions, List.length_map] at this
+          omega) hbr hi hx
     · have := hk0 _ hmap
       rw [Option.isNone_iff_eq_none.mp hx] at this
       cases this
-    by_cases hrb : r ∈ A.born
-    · have hr89 : r = 8 ∨ r = 9 := by rcases hAborn r hrb with h | h | h <;> omega
-      have hnw := hA.wf.noWrap r b n hbr
-      have hbn : (b, n) = (g 24, 3072) ∨ (b, n) = (g 24 - 8#64, 8) := by
-        rcases hr89 with rfl | rfl
-        · exact .inl (Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm
-        · refine .inr ((Option.some.inj ((hAs.region g (by omega)).symm.trans hbr)).symm.trans ?_)
-          show (g 25, 8) = _
-          rw [hb.ret]
-      have hlo : (g 24).toNat - 8 ≤ (b + BitVec.ofNat 64 i).toNat := by
-        replace hnw : b.toNat + n ≤ 2 ^ 64 := hnw
-        rw [toNat_add_ofNat _ _ (by omega)]
-        rcases hbn with e | e <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj e <;> (try rw [h8]) <;> omega
-      unfold scratch at hx
-      rw [hr, inRange_iff (by rw [toNat_sub_ofNat (by rw [h8]; omega)]; omega),
-        toNat_sub_ofNat (by rw [h8]; omega), h8] at hx
-      omega
-    · exact hA.outer r b n hbr hrb i hi (callee_out hpre hSr hb.loc hr hx)
   refine Eventually.mono (pcall hpre hS hAs hBs hA hm hpc (hmal σ')
     ⟨callee_rtPre hpre hSr hb.loc hr hk0 hrt1, hm.df.trans hb.df⟩
     (σ := σ) (res := [(.rax, blkG t)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
@@ -412,11 +506,11 @@ theorem malloc_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 /-- **`f → j0`**, the first `ones` empty: its block the dangling `8`. -/
 theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
     (hm : Match (f.envAt k g st.data) wkF.S3 st'.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 0) (onesLen 0)) (.lit 0)).eval (f.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + j0.i)) :
-    ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g' st' := by
+    ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g' st' := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PF rt σ0 m0 a g d) fun h => ⟨h.base, h⟩
   have hpe := pe_f hpre hS hA hm (writes_of_edge okFJ0) (fun q hq => by
     simp only [List.mem_singleton] at hq; subst hq; rfl) (rest := [(28, .lit 8)]) (by decide)
@@ -433,11 +527,11 @@ theorem f_j0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
 theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) f (PF rt σ0 m0 a) g st)
     (hm : Match (f.envAt k g st.data) wkF.S4 st1.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 0) (onesLen 0)) (.lit 0)).eval (f.envAt k g st.data) = false)
     (hpc : Stop.Ok (f.envAt k g st.data) k st1 (.call "malloc" c0.pmC.i)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c0.pmC
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c0.pmC
       (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a 0 g d) g' st2) st1 := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PF rt σ0 m0 a g d) fun h => ⟨h.base, h⟩
   let env := f.envAt k g st.data
@@ -484,11 +578,11 @@ theorem ones_ne {env : Env} {g : Nat → BitVec 64} (hones : OnesG a g) (t : Fin
 /-- **`j0 → j1`**, the second `ones` empty: its block the dangling `8`. -/
 theorem j0_j1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g st)
     (hm : Match (j0.envAt k g st.data) wkJ0.S0 st'.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 1) (onesLen 1)) (.lit 0)).eval (j0.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + j1.i)) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2)
       (gOf [(421, onesLen 1), (38, .lit 8)] (j0.envAt k g st.data)) st' := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PE rt σ0 m0 a 1 g d) fun h => ⟨h.base, h⟩
   have hlim : ∀ q ∈ [((8 : Nat), (0 : Nat), (3072 : Nat))], StackLim q = true := by decide
@@ -500,11 +594,11 @@ theorem j0_j1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 /-- **`j0 → c1.pmC`**, the second `ones` nonempty: `malloc(16 n)`, its block null or handed out. -/
 theorem j0_pm1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j0 (PE rt σ0 m0 a 1) g st)
     (hm : Match (j0.envAt k g st.data) wkJ0.S1 st1.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 1) (onesLen 1)) (.lit 0)).eval (j0.envAt k g st.data) = false)
     (hpc : Stop.Ok (j0.envAt k g st.data) k st1 (.call "malloc" c1.pmC.i)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c1.pmC
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c1.pmC
       (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a 1 g d) g' st2) st1 := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PE rt σ0 m0 a 1 g d) fun h => ⟨h.base, h⟩
   have hpe := pe_j hpre hS cut2_std hA hm (σ := [(421, onesLen 1), (425, onesPtr 1)]) (writes_of_call okJ0Pm1) (by decide) (by decide) (by decide) rfl
@@ -516,11 +610,11 @@ theorem j0_pm1 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
 /-- **`j1 → j2`**, the third `ones` empty: its block the dangling `8`. -/
 theorem j1_j2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2) g st)
     (hm : Match (j1.envAt k g st.data) wkJ1.S0 st'.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 2) (onesLen 2)) (.lit 0)).eval (j1.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + j2.i)) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j2 (PE rt σ0 m0 a 3)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j2 (PE rt σ0 m0 a 3)
       (gOf [(422, onesLen 2), (39, .lit 8)] (j1.envAt k g st.data)) st' := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PE rt σ0 m0 a 2 g d) fun h => ⟨h.base, h⟩
   have hlim : ∀ q ∈ [((8 : Nat), (0 : Nat), (3072 : Nat))], StackLim q = true := by decide
@@ -532,11 +626,11 @@ theorem j1_j2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 /-- **`j1 → c2.pmC`**, the third `ones` nonempty: `malloc(16 n)`, its block null or handed out. -/
 theorem j1_pm2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j1 (PE rt σ0 m0 a 2) g st)
     (hm : Match (j1.envAt k g st.data) wkJ1.S1 st1.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 2) (onesLen 2)) (.lit 0)).eval (j1.envAt k g st.data) = false)
     (hpc : Stop.Ok (j1.envAt k g st.data) k st1 (.call "malloc" c2.pmC.i)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c2.pmC
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c2.pmC
       (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a 2 g d) g' st2) st1 := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PE rt σ0 m0 a 2 g d) fun h => ⟨h.base, h⟩
   have hpe := pe_j hpre hS cut2_std hA hm (σ := [(422, onesLen 2), (426, onesPtr 2)]) (writes_of_call okJ1Pm2) (by decide) (by decide) (by decide) rfl
