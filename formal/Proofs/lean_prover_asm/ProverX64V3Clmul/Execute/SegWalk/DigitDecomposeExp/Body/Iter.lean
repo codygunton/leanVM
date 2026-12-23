@@ -201,7 +201,7 @@ theorem head_pwE (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X D j) :
       · subst hi
         exact (show (Sym.lit 1).eval (hH.envAt k g1 st1.data) = _ from rfl).trans
           (hv.symm.trans hg1'.v0.symm)
-      · exact ObsKit.gOf_nk (by simp [σ1, List.lookup, hi])
+      · exact ObsKit.gOf_nk (by simp only [σ1, List.lookup, beq_eq_false_iff_ne.2 hi])
     exact ⟨_, frame_leaf B.toLPre (A := hH) (B := pwE) (restA := [(57, 24)]) rfl rfl hA1 id rfl
       (σ := σ1) (lim := []) (p := 2) hok (by rw [List.append_nil]; exact hcov)
       (fun _ h ↦ by cases h) hg' hm hpc (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
@@ -261,19 +261,21 @@ theorem head_pwE (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X D j) :
     refine (GPowLoop.pow_run (S0 := pw.S) (P := powD) (E := fun m ↦ pw.envAt k (gp X.d.R) m)
       (I := fun m ↦ m.dmem = X.d.m0.dmem ∧ rspOf m = X.d.R) hp powD_walks (fun _ _ ↦ rfl)
       (fun m h ↦ pw_at H L.c27 h.1 h.2) hQ dv st2 ⟨hd2, hr2⟩ hpc2 hne0 hdvl hrax'
-      (hm2.regs .rcx _ hrcx)).mono fun st3 ⟨hpc3, hd3, hr3, hdf3, hres3, hks3⟩ ↦ .inl ⟨_, ?_⟩
+      (hm2.regs .rcx _ hrcx)).mono fun st3 ⟨hpc3, hd3, hr3, hdf3, hres3, hks3⟩ ↦
+      .inl ⟨gOf [] (hH.envAt k g1 st1.data), ?_⟩
     have h13 : reg st3.data .r13 = X.v.c0.lane.toBitVec := by
       have e : reg st3.data .r13 = powAcc (reg st2.data .r13) (reg st2.data .rdx) dv := hres3
-      rw [e, hm2.regs .r13 _ hr13, hm2.regs .rdx _ hrdx, lane_pow L hf]
-      rfl
+      have a : reg st2.data .r13 = 1#64 := hm2.regs .r13 _ hr13
+      have b : reg st2.data .rdx = 2#64 := hm2.regs .rdx _ hrdx
+      rw [e, a, b, lane_pow L hf]
     have hreg : ∀ x ∈ [Reg64.rbp, .rdi, .r15],
         st3.data.regs.get64 x = st2.data.regs.get64 x := fun x hx ↦ hks3 x hx
     refine retarget hA2 rfl rfl rfl rfl rfl (by decide) hpc3 (hd3) (fun p hp ↦ ?_)
       ⟨hg2, hdf3.trans hdf2, stepped_keep H hst2 hr2 (by rw [hd3]; exact fun _ h ↦ h)
         (fun p ↦ by rw [hd3]) rfl fun _ h ↦ h⟩
-    simp only [pwH, Put.mkCut, List.cons_append, List.nil_append, List.mem_cons, List.mem_append,
+    simp only [pwH, Put.mkCut, List.cons_append, List.nil_append, List.mem_cons,
       List.not_mem_nil, or_false] at hp
-    rcases hp with (rfl | rfl | rfl | rfl) | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl
     · show rspOf st3.data = _
       rw [hr3, hr2]
       show X.d.R = (pwH.envAt k _ st3.data).base 0 + BitVec.ofInt 64 8
@@ -345,7 +347,7 @@ theorem iter_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
 /-- **After an iteration**, at `st`: RSP `R`, the direction flag clear, R15 kept; at the head
 with `j + 1` in RBP while `j + 1 < ndigits` (`put` done, the frame kept outside `IterW`), else
 at the hint loop's next hint with the bits' base's `u32` written (`fin`). -/
-def IterOut (k : Nat) (X : PCtx) (D : DL) (j : Nat) (st : MachineState) : Prop :=
+@[expose] def IterOut (k : Nat) (X : PCtx) (D : DL) (j : Nat) (st : MachineState) : Prop :=
   (j + 1 < D.nd ∧ st.pc = Host.addrOf (k + 4016) ∧
     reg st.data .rbp = BitVec.ofNat 64 (j + 1) ∧ rspOf st.data = X.d.R ∧ st.data.df = false ∧
     Stepped X Put.fr (X.d.s.put X.t X.v) (fun _ ↦ True) st.data ∧
