@@ -244,6 +244,33 @@ def p1344 : Cut2 := pnc 1344 1351 true
 def p1352 : Cut2 := pnc 1352 1358
 def p1358 : Cut2 := pnc 1358 1363
 
+
+/-! ## The loops' ghosts -/
+
+/-- The loops' words' ghosts (`LF`), and the task's. -/
+def lfG : List Nat := [22, 32, 33, 60, 56, 57, 51, 40, 41, 46, 47, 39, 53]
+
+/-- The run's words the blocks' loop keeps: the cursor, the run, its end, the flag, the done byte. -/
+def runKG : List Nat := [37, 38, 42, 43, 48]
+
+/-- The block's words: its end, the next block's start, the block. -/
+def blkKG : List Nat := [52, 44, 45]
+
+/-- The pair's words: the pair, `8 (pair - first)`, `2 pair + 1`, its row in the stage. -/
+def pairKG : List Nat := [54, 61, 62, 63]
+
+/-- The ghosts the blocks' loop keeps but the pair's: the loops', the run's, the block's words, the
+totals and the run's sums. -/
+def loopG : List Nat := lfG ++ runKG ++ blkKG ++ (List.range 24).map (120 + ·)
+
+/-- What `fstep` reads of an edge's `σ`: the ghosts 18 to 31 kept, the dirty ranges covered. -/
+def fOk (σ : List (Nat × Sym)) (A B : Cut2) : Bool :=
+  (List.range 14).all (fun j => σ.lookup (18 + j) == none) && (A.dirty ++ limM).all (covered σ [] A B)
+
+theorem fOk.ok {σ : List (Nat × Sym)} {A B : Cut2} (h : fOk σ A B = true) :
+    (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true ∧
+      (A.dirty ++ limM).all (covered σ [] A B) = true := Eq.mp (Bool.and_eq_true _ _) h
+
 end
 
 end ProverAsm.Bus.X64.Fams

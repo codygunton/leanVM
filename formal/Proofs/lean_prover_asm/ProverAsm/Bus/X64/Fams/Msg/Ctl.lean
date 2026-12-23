@@ -184,16 +184,6 @@ theorem cE2_1243 : (e2.dirty ++ limM).all (covered (σE wE2.S0 f1243 17 34) [] e
 
 /-! ## The runs' loop's edges' values -/
 
-/-- The loops' words' ghosts (`LF`), and the task's. -/
-@[expose] def lfG : List Nat := [22, 32, 33, 60, 56, 57, 51, 40, 41, 46, 47, 39, 53]
-
-/-- What `fstep` reads of an edge's `σ`: the ghosts 18 to 31 kept, the dirty ranges covered. -/
-@[expose] def fOk (σ : List (Nat × Sym)) (A B : Cut2) : Bool :=
-  (List.range 14).all (fun j => σ.lookup (18 + j) == none) && (A.dirty ++ limM).all (covered σ [] A B)
-
-theorem fOk.ok {σ : List (Nat × Sym)} {A B : Cut2} (h : fOk σ A B = true) :
-    (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true ∧
-      (A.dirty ++ limM).all (covered σ [] A B) = true := Eq.mp (Bool.and_eq_true _ _) h
 
 theorem t427_f : lkAll (σE w427.S0 f1243 17 34) [(106, .load 2 56 8)] && keeps (σE w427.S0 f1243 17 34) (lfG ++ totG) &&
     fOk (σE w427.S0 f1243 17 34) r427 f1243 = true := by decide +kernel
@@ -229,14 +219,6 @@ computes them. -/
 @[expose] def next4 : Sym := .bin .shl .W64 (.bin .add .W64 blk4 (.lit 1)) (.var 41)
 @[expose] def bend4 : Sym := ProverAsm.Bus.X64.Rms.minS next4 (.var 42)
 
-/-- The run's words the blocks' loop keeps: the cursor, the run, its end, the flag, the done byte. -/
-@[expose] def runKG : List Nat := [37, 38, 42, 43, 48]
-
-/-- The block's words: its end, the next block's start, the block. -/
-@[expose] def blkKG : List Nat := [52, 44, 45]
-
-/-- The pair's words: the pair, `8 (pair - first)`, `2 pair + 1`, its row in the stage. -/
-@[expose] def pairKG : List Nat := [54, 61, 62, 63]
 
 theorem t459_h : lkAll (σE w459.S1 h994 17 34) [(54, .var 54),
       (61, .bin .add .W64 (.var 53) (.bin .mul .W64 (.var 54) (.lit 8))),

@@ -58,7 +58,7 @@ abbrev dirtyM : List (Nat × Nat × Nat) := [(0, 0, 48), (7, 0, 3784)]
 
 theorem blkFG_lt : ∀ j ∈ blkFG, j < 200 := by decide
 theorem accG_lt : ∀ j ∈ accG, j < 200 := by decide
-theorem runFG_end : ∀ j ∈ runFG, j = 3 ∨ j ∈ pairEndG := by decide
+theorem runFG_end : ∀ j ∈ runFG, j = 3 ∨ j ∈ loopG := by decide
 theorem accSpec_msg (sec : Option Nat) (x : Nat → E) (e : E) :
     accSpec (msgArith sec x e) = accSpec (msgArith sec (fun _ => 0) 0) := rfl
 theorem factsHold_sec (sec : Option Nat) (x : Nat → E) (e : E) (F : List (Nat × Fact RD)) (g : Nat → BitVec 64) :
@@ -365,7 +365,7 @@ theorem c759_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
     simp only [beq_iff_eq] at c
     have h52 := e52.mp c
     set σ := σAt w9.S0 e1034 54
-    have kv : ∀ j ∈ pairEndG, gOf σ env j = g j := fun j hj => by rw [keeps_eval t759_e hj]; rfl
+    have kv : ∀ j ∈ loopG, gOf σ env j = g j := fun j hj => by rw [keeps_eval t759_e hj]; rfl
     have hrun : ∀ j ∈ runFG, gOf σ env j = g j := fun j hj =>
       (runFG_end j hj).elim (fun h => h ▸ low 3 (by decide)) (kv j)
     obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := c759) rfl hA.wf hfx hB.g22 hm edge9e
@@ -389,7 +389,7 @@ theorem c759_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
     simp only [Bool.and_eq_true] at ht
     obtain ⟨hlk, hkp'⟩ := ht
     set σ := σAt w9.S0 h994 54
-    have kv : ∀ j ∈ pairEndG, gOf σ env j = g j := fun j hj => by rw [keeps_eval hkp' hj]; rfl
+    have kv : ∀ j ∈ loopG, gOf σ env j = g j := fun j hj => by rw [keeps_eval hkp' hj]; rfl
     have hrun : ∀ j ∈ runFG, gOf σ env j = g j := fun j hj =>
       (runFG_end j hj).elim (fun h => h ▸ low 3 (by decide)) (kv j)
     obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := c759) rfl hA.wf hfx hB.g22 hm edge9
