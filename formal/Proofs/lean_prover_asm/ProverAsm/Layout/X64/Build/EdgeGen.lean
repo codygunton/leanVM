@@ -458,7 +458,7 @@ private theorem vecAt_keepIn {d d' : DataMem} {b p : BitVec 64} {n o len : Nat} 
 omit [Kraken.Labels] in
 /-- **`X4` kept**: ghosts agreeing below `200` and at `214`, memory agreeing on `g_powers`' buffer (ghost 22, `8 n`
 bytes, `n` ghost 26) and the output and input words' `Vec`s (ghosts 98 and 99). -/
-theorem X4.keep {a : BuildArgs} {M : Model4} {g g' : Nat → BitVec 64} {d d' : MachineData} (h : X4 a M g d)
+theorem X4.keepMem {a : BuildArgs} {M : Model4} {g g' : Nat → BitVec 64} {d d' : MachineData} (h : X4 a M g d)
     (he : ∀ j < 200, g' j = g j) (h214 : g' 214 = g 214)
     (hs : ∀ q, InRange (g 22) (8 * (g 26).toNat) q ∨ InRange (g 98) 864 q ∨ InRange (g 99) 648 q →
       d'.dmem.get? q = d.dmem.get? q) : X4 a M g' d' := by
@@ -509,7 +509,7 @@ theorem X4.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
   have hs := hm.sameOutside_within hA.wf hw
   have noTk : ∀ x ∈ ([] : List (BitVec 64 × Nat)), x ∈ a.taken := fun _ h => absurd h List.not_mem_nil
-  refine X4.keep hX he h214 fun q hq => hs q fun hl => ?_
+  refine X4.keepMem hX he h214 fun q hq => hs q fun hl => ?_
   rcases hq with hq | hq | hq
   · rcases hbuf with h0 | hf
     · rw [h0] at hq

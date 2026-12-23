@@ -5,10 +5,10 @@ public import ProverAsm.Layout.X64.Build.S2Cut
 /-!
 # The build fragment's third segment (S3): its start cut `c3`
 
-S3 starts at `.LBB325_250` (directive 1552), where `split_stack`'s pad tail ends (D2's dispatch, its serial
-`memset`s, or no tail). D2 ends at `c3`, so its edges into `c3` are D2's. `c3` holds what S3 to S6 read of the state
-before them, as liveness from 1552 to the call of `drop_glue::<Trace>` (2656) finds it, less the words only a panic
-reads.
+S3 starts at directive 1560, after `.LBB325_250` (1552) clears `IN_TASK`: there `split_stack`'s pad tail ends
+(D2's dispatch, its serial `memset`s, or no tail), and lane B's dispatch kit ends D2's dispatch after the clear.
+D2 ends at `c3`, so its edges into `c3` are D2's. `c3` holds what S3 to S6 read of the state before them, as
+liveness from 1560 to the call of `drop_glue::<Trace>` (2656) finds it, less the words only a panic reads.
 
 Regions: the dispatch's (`rsD`: the frame, the execution, the `Blocks`, the GOT slots, `IN_TASK`, the statics,
 the tables' vtables, the program's header, the `Pool`, `.LCPI325_0`), as D2 keeps them for D3's dispatch, and from
@@ -76,13 +76,16 @@ def w3 : List Write :=
     ⟨0, 1344, 8, .var 29⟩, ⟨0, 1704, 8, .var Reg64.rbp.idx⟩, ⟨0, 1824, 8, .var Reg64.r14.idx⟩,
     ⟨0, 2152, 8, .var 69⟩, ⟨0, 2160, 8, .var 25⟩]
 
-/-- **S3's start** (`.LBB325_250`, 1552): RSP 8 into the frame, R12 the output words' buffer, R13 `steps`; the
-program (ghost `Reg64.r12.idx`, `224(%rsp)`) its header's region, S1's last; `block_lanes_into` returns to 1829. -/
+/-- **S3's start** (1560, past `IN_TASK`'s clear in `.LBB325_250`): RSP 8 into the frame, R12 the output words'
+buffer, R13 `steps`, R14 the windows' number `88(%rsp)` (`N_COLUMNS`), RDX `N_COLUMNS - 116` (saturated at `0`), RCX
+`0`, RAX `IN_TASK`'s address; `IN_TASK` clear; the program (ghost `Reg64.r12.idx`, `224(%rsp)`) its header's region,
+S1's last; `block_lanes_into` returns to 1829. -/
 def c3 : Cut2 where
-  i := 1552
+  i := 1560
   rs := rs3
-  regs := [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .var 63)]
-  words := w3
+  regs := [(.rsp, .ptr 0 8), (.r12, .ptr rOut 0), (.r13, .var 63), (.r14, .lit nCols), (.rdx, .lit (nCols - 116)),
+    (.rcx, .lit 0), (.rax, inTaskS)]
+  words := w3 ++ [⟨4, 0, 1, .lit 0⟩]
   bounds := boundsD
   aliases := aliasD ++ [(.label ".LCPI325_1", rD + 2, 0), (.var Reg64.r12.idx, rs1.length - 1, 0)]
   dirty := dirty3

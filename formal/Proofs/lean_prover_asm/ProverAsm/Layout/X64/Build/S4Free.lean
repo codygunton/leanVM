@@ -5,7 +5,7 @@ public import ProverAsm.Layout.X64.Build.S4Keep
 /-!
 # The tables' loop (S4): the frees before it
 
-From `c4` S4 clears `IN_TASK` and frees the padding block (to `cF1`), then the `Blocks`' buffer (to `cF2`), then
+From `c4` (`IN_TASK` clear) S4 frees the padding block (to `cF1`), then the `Blocks`' buffer (to `cF2`), then
 lays out the tables' pairs (to the loop's head at table `0`, `cH 0`).
 
 - `leafS4_cases`: what a leaf `leafS4Ok` accepts;
@@ -41,7 +41,7 @@ omit [Kraken.Labels] in
 table's. -/
 theorem leafS4_cases {k : Nat} {A : Cut2} {lf : Leaf} (h : leafS4Ok k A lf = true) :
     (∃ j, lf.stop = .at j ∧ j ∈ stopSites ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
-    (lf.stop = .at 2022 ∧ A.i = 2009 ∧ edgeS4 [] A cF1 lf.S = true) ∨
+    (lf.stop = .at 2022 ∧ A.i = 2011 ∧ edgeS4 [] A cF1 lf.S = true) ∨
     (lf.stop = .at 2027 ∧ A.i = 2022 ∧ edgeS4 [] A cF2 lf.S = true) ∨
     (lf.stop = .at 2060 ∧ A.i = 2027 ∧ edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S = true) ∨
     (lf.stop = .at 2060 ∧ k < 5 ∧ (A.i = 2113 ∨ A.i = 2125) ∧ edgeS4 [] A (cH (k + 1)) lf.S = true) ∨
@@ -457,7 +457,7 @@ theorem free4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
           (z4_apart hla (y := (g 207, n)) hf1.1.1 (fun _ e => hne e.symm)
             (fun e => hsz.1 (congrArg Prod.snd e).symm) (fun e => hsz.2.1 (congrArg Prod.snd e).symm))⟩
 
-/-- **From S4's start** (`c4`): `IN_TASK` cleared, the padding block freed or none, to `cF1`. -/
+/-- **From S4's start** (`c4`): the padding block freed or none, to `cF1`. -/
 theorem c4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}

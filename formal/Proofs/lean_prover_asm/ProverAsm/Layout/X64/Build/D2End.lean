@@ -3,15 +3,17 @@ module
 public import ProverAsm.Layout.X64.Build.D2Pre
 public import ProverAsm.Layout.X64.Build.D2Walks
 public import ProverAsm.Layout.X64.Build.S2Step
+public import ProverAsm.Layout.X64.Build.D2EndWalks
+public import ProverAsm.Layout.X64.Build.S4Bufs
 
 /-!
-# The pad tail's dispatch (D2): its end, renamed to S3's start
+# The pad tail's dispatch (D2): its inline end, to S3's start
 
-D2 ends at `c1552` (directive 1552) with S2's ghosts; S3 starts at `c3` (the same directive) with its own: `q`'s
-buffer is ghost 95 in S2 and 67 in S3, its length 94 and 68, `taus[KECCAK] & 63` 93 and 62, `2^{taus[KECCAK]}` 96
-and 63, the memory's log-size 100 and 69 (`σR`); `c1552`'s placements' count, the literal `210`, is S3's ghost 41 (`c1552V`). `c1552_c3` is the edge
-from `c1552` to `c3` at the same state, its ghosts `σR`: what D2 leaves (`XD2`, `q`'s rest zeroed, `zeroTail`) is `split_stack`'s result on `bufs0`
-(`WinsS3`).
+D2's inline path ends at `c1552` (directive 1552) with S2's ghosts and `IN_TASK` set; S3 starts at `c3` (1560),
+past `IN_TASK`'s clear, with its own ghosts (`σR`, `c1552V`, `Build.D2EndWalks`). `c1552_c3` is the walk `wE2`
+between them: what D2 leaves (`XD2`, `q`'s rest zeroed, `zeroTail`) is `split_stack`'s result on `bufs0`
+(`WinsS3`), across the clear (`XD2.clearIt`: `IN_TASK`'s byte is in no block handed out along the fragment,
+`it_notFreshB`, so `S2Bufs` stays, `S2Bufs.keep`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -19,6 +21,9 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Model.Witness.Columns (Win committedLen carve placedOrder zeroTail splitStack)
+open ProverAsm.Statement.Build.X64 (gPowBlocks)
+open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords)
+open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 @[expose] public section
 
@@ -82,26 +87,6 @@ theorem PR.congrLow (hP : PR R σs T pool wp k tb it m0 g d) (he : ∀ j < 62, g
 
 end
 
-/-! ## The edge -/
-
-/-- S3's ghosts at `c1552`, as S2 names them: `taus[KECCAK] & 63`, `2^{taus[KECCAK]}`, `q`'s buffer and length, the
-memory's log-size. -/
-def σR : List (Nat × Sym) := [(62, .var 93), (63, .var 96), (67, .var 95), (68, .var 94), (69, .var 100)]
-
-/-- The placements' count's word `576(%rsp)`, the literal `210` at `c1552`, as ghost 41 (S3's). -/
-def unsub41 (w : Write) : Write := if w.r == 0 && w.off == 576 then { w with v := .var 41 } else w
-
-/-- `c1552` with the placements' count ghost 41. -/
-def c1552V : Cut2 := { c1552 with words := c1552.words.map unsub41 }
-
-/-- **The edge from `c1552V` to `c3` at the same state** (no walk: `c1552V`'s own state), its ranges covered. -/
-theorem c1552_c3_ok : edgeOk2 σR c1552V c3 rs3.length c1552V.S [] = true ∧
-    c1552V.dirty.all (covered σR [] c1552V c3) = true := by
-  decide +kernel
-
-/-- `c1552`'s word `576(%rsp)` is the literal `210`. -/
-theorem c1552_576 : ∀ w ∈ c1552.words, w.r == 0 && w.off == 576 → w.v = .lit 210 := by
-  decide +kernel
 
 section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
@@ -129,6 +114,94 @@ theorem at2_c1552V (hA : At2 k m0 fsz Out H c1552 P g st) (h41 : g 41 = 210#64) 
 
 end
 
+/-! ## The memory D2 leaves, across a write off its blocks -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+  {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+
+/-- **`IN_TASK`'s byte is in no block handed out along the fragment**: such a block's bytes are the runtime's at the
+start, not data memory then, or a scratch's line; `IN_TASK`'s byte is none of these. -/
+theorem it_notFreshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
+    {b : BitVec 64 × Nat} {d : MachineData} (hf : FreshB σs T sc [] σ m0 b d)
+    (hq : InRange b.1 b.2 (tb + addrOf inTaskDtpoffLabel)) : False := by
+  have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
+    List.mem_append_right _ List.mem_cons_self
+  have hno := (h.read hIt).2.1 0 Nat.one_pos
+  have hmap := h.read_mapped hIt 0 Nat.one_pos
+  have hq0 : InRange b.1 b.2 (tb + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 0) := by
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    exact hq
+  obtain ⟨j, hj, he⟩ := inRange_eq hq0
+  rcases hf.1.2.2.2.2 j hj with ho | hu | ⟨x, hx, hin⟩
+  · rw [← he] at ho
+    exact hno ho
+  · rw [← he] at hu
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at hmap
+    cases hmap
+  · rw [List.append_nil] at hx
+    rw [← he] at hin
+    exact h.scratchPre _ ⟨x, line_reg hx, hin⟩ ⟨_, List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))), inR _ Nat.one_pos⟩
+
+end
+
+/-- A `Vec`'s 24 bytes agreeing: the `Vec` stays. -/
+theorem vecAt_agree {d d' : DataMem} {v p : BitVec 64} {n : Nat} (h : VecAt d v p n)
+    (hag : ∀ i < 24, d'.get? (v + BitVec.ofNat 64 i) = d.get? (v + BitVec.ofNat 64 i)) : VecAt d' v p n := by
+  obtain ⟨cap, h1, h2, h3, h4, h5, h6, h7⟩ := h
+  have sh : ∀ o, o + 8 ≤ 24 → ∀ i < 8,
+      d'.get? (off v o + BitVec.ofNat 64 i) = d.get? (off v o + BitVec.ofNat 64 i) := fun o ho i hi => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hag _ (by omega)
+  exact ⟨cap, usizeAt_agree h1 fun i hi => hag i (by omega), usizeAt_agree h2 (sh 8 (by omega)),
+    usizeAt_agree h3 (sh 16 (by omega)), h4, h5, h6, h7⟩
+
+section
+variable [Kraken.Labels] {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BuildArgs}
+  {g : Nat → BitVec 64} {b : ProverAsm.Model.Witness.Columns.Bufs} {wins : Array Win} {σ σ' : RtState}
+  {d d' : MachineData}
+
+/-- **`S2Bufs` across a step** that keeps the blocks handed out (`hfr`), each of their bytes, the output and input
+words' `Vec`s' buffers' and the windows' among them, and `TABLES`' buffers. -/
+theorem S2Bufs.keep (h : S2Bufs σs T sc m0 a g b wins σ d) (hO : FreshB σs T sc [] σ m0 (g 98, 864) d)
+    (hI : FreshB σs T sc [] σ m0 (g 99, 648) d) (hW : FreshB σs T sc [] σ m0 (g 173, 16 * nCols) d)
+    (hblk : ∀ x, FreshB σs T sc [] σ m0 x d → ∀ i < x.2,
+      d'.dmem.get? (x.1 + BitVec.ofNat 64 i) = d.dmem.get? (x.1 + BitVec.ofNat 64 i))
+    (hfr : ∀ x, FreshB σs T sc [] σ m0 x d → FreshB σs T sc [] σ' m0 x d')
+    (hgp : gPowBlocks d'.dmem = gPowBlocks d.dmem) : S2Bufs σs T sc m0 a g b wins σ' d' := by
+  obtain ⟨ba, hq, hw, hi, hf, hpw, ⟨hsz, hwa⟩, ⟨hbq, hbw, hbi⟩⟩ := h
+  have blk : ∀ x, FreshB σs T sc [] σ m0 x d → ∀ o i, o + i < x.2 →
+      d'.dmem.get? (off x.1 o + BitVec.ofNat 64 i) = d.dmem.get? (off x.1 o + BitVec.ofNat 64 i) :=
+    fun x hx o i hoi => by
+      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hblk x hx _ hoi
+  have slot : ∀ (base : BitVec 64) (n : Nat), (base, n) ∈ ba.blocks b → ∀ j (v : LeanVM.Parameters.K),
+      8 * j + 8 ≤ n → KsAt d.dmem (off base (8 * j)) [v] → KsAt d'.dmem (off base (8 * j)) [v] :=
+    fun base n hx j v hj hk => ksAt_agree hk fun i hi => by
+      simp only [List.length_singleton] at hi
+      exact blk (base, n) (hf _ hx (by omega)).1 _ _ (by omega)
+  have hOw : keccakOutputWords = 36 := rfl
+  have hIw : keccakInputWords = 27 := rfl
+  refine ⟨ba, hq, fun w hw' => vecAt_agree (hw w hw') fun i hi => blk _ hO _ _ (by omega),
+    fun v hv => vecAt_agree (hi v hv) fun i hi' => blk _ hI _ _ (by omega),
+    fun x hx hp => ⟨hfr x (hf x hx hp).1, by rw [hgp]; exact (hf x hx hp).2.1, (hf x hx hp).2.2⟩, hpw,
+    ⟨hsz, fun c hc => ?_⟩, ⟨fun j v hv => ?_, fun w j v hv => ?_, fun v j u hv => ?_⟩⟩
+  · have hc' : c < nCols := hsz ▸ hc
+    exact ⟨usizeAt_agree (hwa c hc).1 fun i hi => blk _ hW _ _ (by omega),
+      fun hn => usizeAt_agree ((hwa c hc).2 hn) fun i hi => blk _ hW _ _ (by omega)⟩
+  · have hj := lt_size_of_getElem? hv
+    exact slot _ _ (List.mem_append_left _ List.mem_cons_self) j v (by omega) (hbq j v hv)
+  · obtain ⟨hw', hj⟩ := lt_size_of_getD hv
+    exact slot _ _ (List.mem_append_left _ (List.mem_cons_of_mem _
+      (List.mem_map.mpr ⟨w, List.mem_range.mpr hw', rfl⟩))) j v (by omega) (hbw w j v hv)
+  · obtain ⟨hv', hj⟩ := lt_size_of_getD hv
+    exact slot _ _ (List.mem_append_right _ (List.mem_map.mpr ⟨v, List.mem_range.mpr hv', rfl⟩))
+      j u (by omega) (hbi v j u hv)
+
+end
+
 /-- `split_stack`'s result on `bufs0`, from `carve`'s windows and the zeroed rest. -/
 theorem splitStack_bufs0 {qLen steps placed : Nat} {pl : List (Option LeanVM.Protocol.Verifier.Placement)}
     {wins : Array Win} (hc : carve qLen (placedOrder pl) (Array.replicate pl.length Win.empty) 0 = some (wins, placed)) :
@@ -137,24 +210,71 @@ theorem splitStack_bufs0 {qLen steps placed : Nat} {pl : List (Option LeanVM.Pro
   unfold splitStack
   rw [hq, hc]
 
+/-! ## The walk to S3's start -/
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {R : RtState → MachineData → Prop}
 
-/-- **From D2's end to S3's start** (`c1552` to `c3`, the same directive and state): S3's ghosts are S2's
-(`σR`), `split_stack`'s result on `bufs0` (`WinsS3`) what D2 leaves (`XD2`). -/
-theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {g : Nat → BitVec 64}
+/-- **What D2 leaves across `IN_TASK`'s clear**: memory changed only in `IN_TASK`'s byte keeps the runtime along
+the fragment `R` (`RunOk.walk`) and `XD2`: S2's blocks and the buffers are blocks handed out along the fragment,
+`g_powers`' buffer is one along the fragment, and `IN_TASK`'s byte is in none of them. -/
+theorem XD2.clearIt (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
+    {σ : RtState} {d d' : MachineData} (hk : Kept d.dmem d'.dmem)
+    (hs : SameOutside d.dmem d'.dmem (InRange (tb + addrOf inTaskDtpoffLabel) 1))
+    (hbuf : g 26 = 0 ∨ ProverAsm.Commit.X64.Keep.FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
+    (hr : R σ d) (hX : XD2 σs T sc m0 a g σ d) : R σ d' ∧ XD2 σs T sc m0 a g σ d' := by
+  obtain ⟨wins, placed, hcl, hcv, h41, hbufs, ⟨hO, hI, hW, hng⟩, hG⟩ := hX
+  have hW' : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → Fragment.InFrag m0 2888 q ∨
+      InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
+      ∃ b, FreshB σs T sc [] σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q := fun q hq => .inr (.inl hq)
+  obtain ⟨hr', hkb⟩ := hRO.walk hr hk hs hW'
+  have hgp := gPow_walk h hS8 (fun _ h => absurd h List.not_mem_nil) hs hW'
+  have hblk : ∀ x, FreshB σs T sc [] σ m0 x d → ∀ i < x.2,
+      d'.dmem.get? (x.1 + BitVec.ofNat 64 i) = d.dmem.get? (x.1 + BitVec.ofNat 64 i) := fun x hx i hi =>
+    hs _ fun hin => by
+      obtain ⟨j, hj, he⟩ := inRange_eq hin
+      have : j = 0 := by omega
+      subst this
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at he
+      exact it_notFreshB h hx (he ▸ inR _ hi)
+  have hfr : ∀ x, FreshB σs T sc [] σ m0 x d → FreshB σs T sc [] σ m0 x d' := fun x hx => hkb [] x hx hx.1.1
+  refine ⟨hr', wins, placed, hcl, hcv, h41, hbufs.keep hO hI hW hblk hfr hgp,
+    ⟨hfr _ hO, hfr _ hI, hfr _ hW, by rw [hgp]; exact hng⟩, GBuf.walk h hS8 hbuf hG hs fun q hq => .inr (.inl hq)⟩
+
+/-- **The walk `wE2` from a cut**, its check in `leavesOk`'s form, `A` abstract (so that the check's walk is not
+unfolded to unify it). -/
+theorem walkE2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 Out H A P g st) (hw : leavesOk (run code jt cutsE2 A.i A.S) leafE2 = true)
+    {Q : MachineState → Prop} (hret : ∀ lf, leafE2 lf = true → lf.stop.RetOk (A.envAt k g st.data) k)
+    (cont : ∀ lf, leafE2 lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st :=
+  At2.walkOk hp hA hw hret cont
+
+/-- **From D2's inline end to S3's start** (`c1552` to `c3`, the walk `wE2` over `IN_TASK`'s clear): S3's ghosts
+are S2's (`σR`), `split_stack`'s result on `bufs0` (`WinsS3`) what D2 leaves (`XD2`). -/
+theorem c1552_c3 (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 [] R) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c1552
       (PA R (XD2 σs T sc m0 a) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0) (fun _ _ => False) c3
-      (P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) g st := by
+    Eventually (step1 Host.exe) (fun st1 => ∃ g, At2 k m0 8 (OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0)
+      (fun _ _ => False) c3 (P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) g st1) st := by
   have h41 : g 41 = 210#64 := by
     obtain ⟨⟨⟨-, σ, ⟨-, -, -, -, -, h41, -⟩, -⟩, -⟩, -⟩ := hA.p
     exact h41
   replace hA := at2_c1552V hA h41
-  obtain ⟨hok, hcov⟩ := c1552_c3_ok
+  refine walkE2 hp hA wE2_ok (fun lf hl => ?_) fun lf hl st1 hh => ?_
+  · simp only [leafE2, Bool.and_eq_true, decide_eq_true_eq] at hl
+    rw [hl.1.1]
+    trivial
+  obtain ⟨hm, -, hpc⟩ := hh
+  simp only [leafE2, Bool.and_eq_true, decide_eq_true_eq] at hl
+  obtain ⟨⟨hs, hok⟩, hcov⟩ := hl
+  rw [hs] at hpc
   set g' := gOf σR (c1552V.envAt k g st.data) with hg'
   have he : ∀ j, j ≠ 62 → j ≠ 63 → j ≠ 67 → j ≠ 68 → j ≠ 69 → g' j = g j := fun j h1 h2 h3 h4 h5 => by
     have e : σR.lookup j = none := by
@@ -169,11 +289,27 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at e
     exact e.symm
   have h87' : g' 87 = addrOf ".LCPI325_0" := (he 87 (by omega) (by omega) (by omega) (by omega) (by omega)).trans h87
-  refine ⟨g', At2.next (B := c3) (σ := σR) (p := rs3.length) (lim := []) (H' := fun _ _ => False)
-    (P' := P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) hA hA.m hA.pc hok
+  -- the walk writes `IN_TASK`'s byte alone
+  have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hA.p.1.1.1.2.2.2.1
+  have hk : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hs1 : SameOutside st.data.dmem st1.data.dmem (InRange (tb + addrOf inTaskDtpoffLabel) 1) := by
+    have hso := hm.sameOutside_within hA.wf (writes_of_edgeOk2' hok)
+    have hb4 : (c1552V.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
+      show (c1552V.regions g)[4]? = _
+      rw [Cut.regions_get, show c1552V.rs[4]? = some (56, 1) from rfl, Option.map_some, h56]
+    exact fun q hq => hso q fun hl => hq (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hl)
+  have hP1 : PA R (XD2 σs T sc m0 a) σs T pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 g st1.data := by
+    obtain ⟨⟨⟨-, σ, ⟨hr, hx⟩, hbuf⟩, -⟩, -⟩ := id hA.p
+    exact hA.p.move (fun _ _ => rfl) hm.df (XD2.clearIt h hS8 hRO hk hs1 hbuf hr hx)
+      (hbuf.imp id fun hf => hf.keep hf.1 hk)
+  refine .done _ ⟨g', At2.next (B := c3) (σ := σR) (p := rs3.length) (lim := limE2) (H' := fun _ _ => False)
+    (P' := P3W R σs T sc pool wp k tb (tb + addrOf inTaskDtpoffLabel) m0 a) hA hm hpc hok
     (fresh2_none (Nat.le_refl _)) ?_
     (boundsD_at h hA (B := c3) rfl rfl rfl (he 17 (by omega) (by omega) (by omega) (by omega) (by omega)) h87' _)
-    (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov (by rw [List.append_nil] at hq; exact hq)) False.elim)) ?_⟩
+    (fun q hq => .inl (hq.elim (fun hq => covered_all (fun _ _ => rfl) hcov (by
+      rcases inLim_append.mp hq with hq | ⟨t, ht, hr⟩
+      · exact hq
+      · exact ⟨t, (by decide : ∀ t ∈ limE2, t ∈ c1552V.dirty) t ht, hr⟩)) False.elim)) ?_⟩
   · intro q hq
     simp only [c3, aliasD, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with (rfl | rfl | rfl) | rfl | rfl
@@ -191,8 +327,8 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rw [Function.update_self]
       rfl
     have h68 : (g' 68).toNat = (g 94).toNat := rfl
-    have hX : ∀ σ, R σ st.data ∧ XD2 σs T sc m0 a g σ st.data →
-        R σ st.data ∧ Blocks3 σs T sc m0 g' σ st.data ∧ (WinsS3 σs T sc m0 a g' σ st.data ∧ GBuf g' st.data) := by
+    have hX : ∀ σ, R σ st1.data ∧ XD2 σs T sc m0 a g σ st1.data →
+        R σ st1.data ∧ Blocks3 σs T sc m0 g' σ st1.data ∧ (WinsS3 σs T sc m0 a g' σ st1.data ∧ GBuf g' st1.data) := by
       rintro σ ⟨hr, wins, placed, hcl, hcv, -, hbufs, hb3, hG⟩
       refine ⟨hr, hb3.congr h98 h99 h173, ⟨(g 94).toNat, _, wins, hcl, h68, splitStack_bufs0 hcv,
         hbufs.congr h67 (h98.trans (Function.update_of_ne (by omega) _ _).symm)
@@ -206,7 +342,7 @@ theorem c1552_c3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rw [he 22 (by omega) (by omega) (by omega) (by omega) (by omega),
         he 26 (by omega) (by omega) (by omega) (by omega) (by omega)]
       exact hG
-    exact ⟨PR.congrLow hA.p (fun j hj => he j (by omega) (by omega) (by omega) (by omega) (by omega))
+    exact ⟨PR.congrLow hP1 (fun j hj => he j (by omega) (by omega) (by omega) (by omega) (by omega))
       (fun j h1 h2 => he j (by omega) (by omega) (by omega) (by omega) (by omega)) hX,
       (he 165 (by omega) (by omega) (by omega) (by omega) (by omega)).trans h165⟩
 

@@ -5,10 +5,10 @@ public import ProverAsm.Layout.X64.Build.S3Cut
 /-!
 # `write_committed`'s `run` dispatch (D3): its cuts
 
-D3 runs from `cD3` (1856) to `c4` (`.LBB325_326`, 2009, S4's start). It checks `IN_TASK` clear (else `panic_fmt`)
+D3 runs from `cD3` (1856) to its end `cE3` (`.LBB325_326`, 2009), then clears `IN_TASK` to S4's start `c4` (2011). It checks `IN_TASK` clear (else `panic_fmt`)
 and sets it, then reads `TOPOLOGY`: with fewer than `513` rows or fewer than two threads it calls `for_each` on
 `run`'s job serially (2008); else it publishes the job in the pool, wakes the workers (2311 to 2330), calls `drain`
-(1933) and joins (1934 to 2002). Both paths meet at `c4`, `IN_TASK` still set.
+(1933) and joins (1934 to 2002). Both paths meet at `cE3`, `IN_TASK` still set.
 
 The job's environment is in the frame (`wJob3`, written at 1858 to 1877): the pair at `928(%rsp)` points at
 `1344(%rsp)`, whose words are the blocks' count's address, the `Blocks`' buffer, the rows, the depth's address,
@@ -67,7 +67,7 @@ def wJoin3 : List Write :=
     ⟨rPool, 384, 8, .lit 0⟩, ⟨rPool, 536, 4, .lit 1⟩, ⟨rPool, 540, 1, .lit 0⟩, ⟨rPool, 544, 4, .lit 0⟩,
     ⟨rPool, 548, 1, .lit 0⟩, ⟨rPool, 552, 8, .lit 0⟩, ⟨rPool, 576, 8, .var 86⟩, ⟨rPool, 584, 8, nThreads⟩]
 
-/-- The words D3's cuts and `c4` share: `wD3`, `IN_TASK` set. -/
+/-- The words D3's cuts and `cE3` share: `wD3`, `IN_TASK` set. -/
 def wD3s : List Write := wD3 ++ wSet3
 
 /-- A cut of D3 at `i`: S3's regions and facts. -/
@@ -120,13 +120,19 @@ def cS3 : Cut2 :=
 /-- **After `drain`** (1934): the join. -/
 def cJ3 : Cut2 := cutD3 1934 [(.rsp, .ptr 0 8), (.rbp, .var 83), (.r13, .var 211)] (wD3s ++ wJoin3)
 
-/-! ## S4's start -/
+/-! ## D3's end and S4's start -/
 
-/-- **S4's start** (`.LBB325_326`, 2009): R13 the padding's buffer, R14 the program, R15 the padding's capacity;
-the `Pool` between two dispatches; the padding block's `free` returns to 2022. -/
+/-- **D3's end** (`.LBB325_326`, 2009), `IN_TASK` still set: R13 the padding's buffer, R14 the program, R15 the
+padding's capacity; the `Pool` between two dispatches. -/
+def cE3 : Cut2 :=
+  cutD3 2009 [(.rsp, .ptr 0 8), (.r13, .var 211), (.r14, .var Reg64.r12.idx), (.r15, .var 206)] (wD3s ++ wPool)
+
+/-- **S4's start** (2011, past `IN_TASK`'s clear at 2010): R13 the padding's buffer, R14 the program, R15 the
+padding's capacity, RAX `IN_TASK`'s address; `IN_TASK` clear; the `Pool` between two dispatches; the padding block's
+`free` returns to 2022. -/
 def c4 : Cut2 :=
-  { cutD3 2009 [(.rsp, .ptr 0 8), (.r13, .var 211), (.r14, .var Reg64.r12.idx), (.r15, .var 206)]
-      (wD3s ++ wPool) with ret := 2022 }
+  { cutD3 2011 [(.rsp, .ptr 0 8), (.r13, .var 211), (.r14, .var Reg64.r12.idx), (.r15, .var 206), (.rax, inTaskS)]
+      (wD3 ++ [⟨4, 0, 1, .lit 0⟩] ++ wPool) with ret := 2022 }
 
 /-- D3's cuts' directives. -/
 def cutsD3 : List Nat := [1930, 1934, 2009, 2311, 2319, 2330] ++ stopSites

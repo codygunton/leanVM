@@ -6,8 +6,8 @@ public import Bridge.ProverAsm.Statement.Build.X64
 /-!
 # The tables' loop (S4): its cuts
 
-S4 runs from `c4` (2009) to `c5` (2158, D4's start). It clears `IN_TASK`, frees the padding block's buffer (if
-any, to `cF1`, 2022) and the `Blocks`' buffer (if any, to `cF2`, 2027), lays out the six tables' `(data, vtable)`
+S4 runs from `c4` (2011, past D3's clear of `IN_TASK`) to `c5` (2158, D4's start). It frees the padding block's
+buffer (if any, to `cF1`, 2022) and the `Blocks`' buffer (if any, to `cF2`, 2027), lays out the six tables' `(data, vtable)`
 pairs at `960(%rsp)` and walks them (`.LBB325_334`, 2060): for table `k`, `n_committed_columns` (`*24`, to `cN k`,
 2068), `padding` into `320(%rsp)` (`*40`, to `cPd k`, 2076), the `FillCtx` at `1344(%rsp)`, `fill` of the windows
 from `GLOBAL_COLUMN_BASES[k]` (`*48`, to `cFl k`, 2113), the check that it filled every column, and `free` of the

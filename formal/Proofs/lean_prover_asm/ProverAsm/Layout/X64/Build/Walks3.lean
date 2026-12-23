@@ -12,7 +12,7 @@ public import ProverAsm.Heavy
 /-!
 # The build fragment's third segment (S3): its walks
 
-- `wk3` from `c3`: `IN_TASK` cleared, the output and input words' windows (literal `N_COLUMNS`), `q_keccak`'s window
+- `wk3` from `c3` (`IN_TASK` already clear): the output and input words' windows (literal `N_COLUMNS`), `q_keccak`'s window
   taken, then the spare slots' loop (`c3L`) or straight on to `block_lanes_into` (to `c3B`) or past it (to `cD3`);
 - `wk3L` from `c3L` (`Walks3L`): the loop again (`c3L`), or past it as `w3`;
 - `wk3B` from `c3B` (`Walks3B`): `block_lanes_into`'s result read, to `cD3`.
@@ -109,7 +109,7 @@ def leavesOk (o : Option (List Leaf)) (f : Leaf → Bool) : Bool :=
 /-! ## The edge checks, each in the module of its walk -/
 
 theorem wk3_ok : leavesOk (run code jt cuts3 c3.i c3.S) (leaf3Ok c3) = true := by
-  heavy_decide
+  rw [wk3]; decide +kernel
 
 end
 

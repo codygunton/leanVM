@@ -13,7 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # The tables' loop (S4): its walks and edge checks
 
-- `wk4` from `c4`: `IN_TASK` cleared, the padding block's `free` (to `cF1`) or not; `wkF1`: the `Blocks`' `free`
+- `wk4` from `c4` (`IN_TASK` clear): the padding block's `free` (to `cF1`) or not; `wkF1`: the `Blocks`' `free`
   (to `cF2`) or not; `wkF2`: the pairs laid out, to the loop's head at table `0`;
 - for each table `k < 6`: `wkH k` to `n_committed_columns`' call, `wkN k` to `padding`'s, `wkP k` to `fill`'s
   (or a window range past `N_COLUMNS`: `slice_end_index_len_fail`), `wkFl k` to the padding row's `free` or past it
@@ -125,7 +125,7 @@ def leafS4Ok (k : Nat) (A : Cut2) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at j =>
     if stopSites.contains j then lf.S.reg .rsp == some (.ptr 0 8)
-    else if j == 2022 then A.i == 2009 && edgeS4 [] A cF1 lf.S
+    else if j == 2022 then A.i == 2011 && edgeS4 [] A cF1 lf.S
     else if j == 2027 then A.i == 2022 && edgeS4 [] A cF2 lf.S
     else if j == 2060 then
       if A.i == 2027 then edgeS4 [(221, wordOf8 lf.S 0 296)] A (cH 0) lf.S

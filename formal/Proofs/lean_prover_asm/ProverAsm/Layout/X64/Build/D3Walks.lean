@@ -13,13 +13,13 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 /-!
 # `write_committed`'s `run` dispatch (D3): its walks and edge checks
 
-- `wkD3` from `cD3`: `IN_TASK` set (else `panic_fmt`), then the serial `for_each` (to `c4`), or the publication and
+- `wkD3` from `cD3`: `IN_TASK` set (else `panic_fmt`), then the serial `for_each` (to D3's end `cE3`), or the publication and
   a workers' array of one (to `drain`'s call `cS3`), of more (the wake loop `cWH3`), or of none
   (`slice_index_fail`);
 - `wkWH3`, `wkWP3`, `wkWF3`: the wake loop, a parked started worker (its parker word), the futex wake;
-- `wkS3`: `drain`'s call; `wkJ3` from `cJ3`: the join, to `c4`.
+- `wkS3`: `drain`'s call; `wkJ3` from `cJ3`: the join, to `cE3`.
 
-`leafD3Ok` checks every leaf of a walk: a stop call, an edge to a cut of D3 or to `c4`, or a call (`for_each`,
+`leafD3Ok` checks every leaf of a walk: a stop call, an edge to a cut of D3 or to `cE3`, or a call (`for_each`,
 `drain`, the futex wake through `syscall`'s GOT slot) returning to its cut, every write in the walk's ranges and every
 range of the source covered at the target.
 -/
@@ -69,13 +69,13 @@ def leafD3Ok (A : Cut2) (lf : Leaf) : Bool :=
     else if j == 1930 then edgeD3 [] A cS3 rs3.length lf.S
     else if j == 2311 then edgeD3 (σToW A) A cWH3 rs3.length lf.S
     else if j == 2319 then edgeD3 σWP3 A cWP3 (rW + 1) lf.S
-    else if j == 2009 then edgeD3 [] A c4 rs3.length lf.S
+    else if j == 2009 then edgeD3 [] A cE3 rs3.length lf.S
     else false
   | .call l r =>
     lf.S.reg .rsp == some (.ptr 0 0) &&
     if l == forEachRunLabel && r == 2009 then
       lf.S.reg .rdi == some (.ptr 0 936) && lf.S.reg .rsi == some (.lit 0) && lf.S.reg .rdx == some (.var 213) &&
-        callOk2 [] [] [] A c4 rs3.length lf.S (limD3 A) [] [] && (A.dirty ++ c3.dirty).all (covered [] [] A c4)
+        callOk2 [] [] [] A cE3 rs3.length lf.S (limD3 A) [] [] && (A.dirty ++ c3.dirty).all (covered [] [] A cE3)
     else if l == ProverAsm.Runtime.drainLabel && r == 1934 then
       lf.S.reg .rdi == some (.var 83) &&
         callOk2 [] [] [] A cJ3 rs3.length lf.S (limD3 A) [(rPool, 0, 256)] [] &&

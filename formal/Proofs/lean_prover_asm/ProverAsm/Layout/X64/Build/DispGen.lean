@@ -157,7 +157,8 @@ theorem runOk_done (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (hBf : ∀ q, Bf q → (∃ b, FreshB σs T sc tk σc m0 b d0 ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d0.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks st.data.dmem) q)))
     (hnl : ∀ q, NewLive σc σ' T lines lines' q → st.data.dmem.get? q = d0.dmem.get? q ∨ Bf q)
-    (hgt : GPowTablesAt σ' st.data.dmem) (hfr : GPowBuiltFresh σc T lines d0.dmem st.data.dmem) :
+    (hgt : GPowTablesAt σ' st.data.dmem) (hfr : GPowBuiltFresh σc T lines d0.dmem st.data.dmem)
+    (hoff : ∀ b ∈ gPowBlocks st.data.dmem, OffScratchAt st.data.dmem T sc.tbs sc.off b) :
     R σ' st.data ∧ (∀ tk' b, FreshB σs T sc tk' σc m0 b d0 → FreshB σs T sc tk' σ' m0 b st.data) ∧
       (∀ b ∈ σ'.live, b ∉ σc.live → ∀ q, InRange b.1 b.2 q →
         OutB S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q ∨ InRegions tk q) ∧
@@ -214,7 +215,7 @@ theorem runOk_done (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact .inl hq
     · exact .inr (hBf q hq)
   obtain ⟨hR', hfb, hnew, hgb⟩ := hRO.dispatch (d := d0') (Sr := S - 8) (by omega)
-    (hRm (d := d0) (d' := d0') rfl hr) hk hrsp' h0 hpost hW hgt hfr
+    (hRm (d := d0) (d' := d0') rfl hr) hk hrsp' h0 hpost hW hgt hfr hoff
   exact ⟨hRm (d := d') (d' := st.data) rfl hR', hfb, hnew, hgb⟩
 
 end

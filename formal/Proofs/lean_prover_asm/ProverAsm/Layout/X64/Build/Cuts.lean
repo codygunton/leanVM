@@ -21,10 +21,10 @@ Its segments, each with its own walks:
 | S1 | 118 to 209 | the arguments' moves, `g_powers`' length `n` and buffer (`malloc` 186), `IN_TASK` |
 | D1 | 209 to 339 | `g_powers`' dispatch (wake loop 551, `drain` 271, the join), or inline (377 to 525) |
 | S2 | 339 to 1050 | `split_stack`: 35 `malloc`s (533 to 823), the placements (882, `ipnsort`, 915), `free` |
-| D2 | 1050 to 1552 | the pad tail's dispatch (`drain` 1107, wake loop 1237), or `memset`s (1186 to 1226) |
-| S3 | 1552 to 1856 | the pool's lanes, `block_lanes_into` (1828) |
-| D3 | 1856 to 2009 | `write_committed`'s `run` dispatch (`drain` 1933), or its serial call (2008) |
-| S4 | 2009 to 2174 | three `free`s, the tables' loop (head 2060, vtable calls 2067, 2075, 2112, `free` 2124) |
+| D2 | 1050 to 1560 | the pad tail's dispatch (`drain` 1107, wake loop 1237), or `memset`s (1186 to 1226) |
+| S3 | 1560 to 1856 | the pool's lanes, `block_lanes_into` (1828) |
+| D3 | 1856 to 2011 | `write_committed`'s `run` dispatch (`drain` 1933), or its serial call (2008) |
+| S4 | 2011 to 2174 | three `free`s, the tables' loop (head 2060, vtable calls 2067, 2075, 2112, `free` 2124) |
 | D4 | 2174 to 2336 | the memory image's dispatch (`drain` 2231, wake loop 3447), or its serial call (2335) |
 | S5 | 2336 to 2455 | the bytecode counters' set-up |
 | D5 | 2455 to 2581 | the bytecode counters' dispatch (`drain` 2507, wake loop 2693 to 2789) |
