@@ -241,7 +241,7 @@ theorem entry_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg 
     have hg0 : g.terms = [] := by
       refine List.eq_nil_of_length_eq_zero (hlen ▸ Classical.byContradiction fun hl0 => ?_)
       simp [hl0, hlr hl0] at hc
-    exact .done _ (.inl (ret_done hpre hS' hA rfl hm hpc (lim := [(0, 0, 368)]) (by heavy_decide) (by decide)
+    exact .done _ (.inl (ret_done hpre hS' hA rfl hm hpc (lim := [(0, 0, 368)]) (by decide +kernel) (by decide)
       (by decide) (by rw [addScaled_nil hg0]; exact hW)))
   · -- the first entry
     have hc := hcd.1
@@ -268,7 +268,7 @@ theorem entry_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg 
     have hself := fun i (hi : i < 24) => hC.xs (reg m0 .rdi + BitVec.ofNat 64 i)
       ⟨_, List.mem_cons_self, Clone.inRange_add hi⟩
     refine .done _ (.inr ⟨_, next_as (B := o0) (σ := σ) (p := 5) (lim := [(0, 0, 368)]) hA hm hpc
-      (by heavy_decide) (by heavy_decide) (fun r hr b n hb => ?_) (fun q hq => by simp [o0, mk] at hq)
+      (by decide +kernel) (by decide +kernel) (fun r hr b n hb => ?_) (fun q hq => by simp [o0, mk] at hq)
       (fun q hq => by simp [o0, mk] at hq) ⟨t, h, ⟨ho, ?_, ?_, σ0, tf, ?_⟩, ?_, ?_⟩⟩)
     · -- `self`, born
       have hr5 : r = 5 := by
@@ -306,7 +306,7 @@ theorem entry_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg 
       rw [hl16, hlen, Nat.sub_zero]
       unfold count; rw [ho.2.2.2.2.2]
     · rw [fk_zero]
-      exact world_leaf0 hpre hS' hA rfl hm (lim := [(0, 0, 368)]) (by heavy_decide) (by decide) hW
+      exact world_leaf0 hpre hS' hA rfl hm (lim := [(0, 0, 368)]) (by decide +kernel) (by decide) hW
     · rw [gOf_some rfl]; show env.load 1 0 8 = _; rw [hr0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [gOf_some rfl]; show (env.load 1 8 8).toNat = _
       rw [hld ho.2.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ho.2.2.1.1]
