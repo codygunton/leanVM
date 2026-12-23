@@ -1096,9 +1096,8 @@ theorem rl_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
 
 /-- **`free(p)` between two `Plain` cuts** (`FreeSpec`, the call's label `free`), `PR` carried
 (`rl_callG`): RDI `p` at the call; when `p ≠ 0`, the block of `n` bytes at `p` live, mapped, not
-wrapping, its bytes memory a call may change along the dispatch that `PoolReady` does not read,
-none of the entry's live blocks `PR` keeps nor a line of the pool (`hblk`). After it the part's facts
-`X'` at `σ'` given the runtime's `RtPost` and every other live block kept (`hX`). -/
+wrapping, a `Blk` and none of the pool's lines (`hblk`). After it the part's facts `X'` at `σ'`
+given the live blocks: `σ`'s, or `σ`'s but the freed one (`hX`). -/
 theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A B : Cut2} (hAp : Plain A)
     (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
@@ -1115,15 +1114,11 @@ theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hlim : ∀ q ∈ lim, StackLim q = true) {n : Nat}
     (hblk : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data → X σ g st.data → reg st1.data .rdi ≠ 0 →
       (reg st1.data .rdi, n) ∈ σ.live ∧ Mapped st1.data.dmem (reg st1.data .rdi) n ∧
-        NoWrap (reg st1.data .rdi) n ∧
-        (∀ x, InRange (reg st1.data .rdi) n x →
-          (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x) ∧ ¬PoolFoot T pool wp cell sc x) ∧
-        (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ≠ (reg st1.data .rdi, n)) ∧
+        NoWrap (reg st1.data .rdi) n ∧ Blk σ0 m0 T pool wp cell sc a (reg st1.data .rdi, n) ∧
         ∀ lines, PoolReady σ T pool wp cell { sc with lines := lines } st1.data.dmem → ∀ i < T,
           0 < (lines i).2 → lineBlock (lines i) ≠ (reg st1.data .rdi, n))
-    (hX : ∀ σ σ' (G : BitVec 64 → Prop) (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data →
-      X σ g st.data → RtPost rt Sr σ σ' G st1.data st2.data →
-      (∀ b ∈ σ.live, b ≠ (reg st1.data .rdi, n) → b ∈ σ'.live) →
+    (hX : ∀ σ σ' (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data → X σ g st.data →
+      (σ'.live = σ.live ∨ σ'.live = σ.live.erase (reg st1.data .rdi, n)) →
       X' σ' (gC σs res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
@@ -1142,12 +1137,11 @@ theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   rcases hσ with ⟨-, hpost, hlv⟩ | ⟨h0, hpost, hlv⟩
   · exact ⟨σ', _, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim, fun b hb _ => by rw [hlv]; exact hb,
       fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
-      hX σ σ' _ st2 hrt hx hpost fun b hb _ => by rw [hlv]; exact hb⟩
-  · obtain ⟨-, -, -, hG, hF0, hFl⟩ := hblk σ hrt hx h0
-    have hkl : ∀ b ∈ σ.live, b ≠ (reg st1.data .rdi, n) → b ∈ σ'.live := fun b hb hne => by
-      rw [hlv]; exact (List.mem_erase_of_ne hne).mpr hb
-    exact ⟨σ', _, (· ≠ (reg st1.data .rdi, n)), hpost, fun x hx => .inr (hG x hx),
-      fun x hx _ => (hG x hx).1, hkl, hF0, hFl, hdf, hX σ σ' _ st2 hrt hx hpost hkl⟩
+      hX σ σ' st2 hrt hx (.inl hlv)⟩
+  · obtain ⟨-, -, -, hB, hFl⟩ := hblk σ hrt hx h0
+    exact ⟨σ', _, (· ≠ (reg st1.data .rdi, n)), hpost, fun x hx => .inr ⟨(hB.1 x hx).2, (hB.1 x hx).1⟩,
+      fun x hx _ => (hB.1 x hx).2, fun b hb hne => by rw [hlv]; exact (List.mem_erase_of_ne hne).mpr hb,
+      hB.2, hFl, hdf, hX σ σ' st2 hrt hx (.inr hlv)⟩
 
 end
 
