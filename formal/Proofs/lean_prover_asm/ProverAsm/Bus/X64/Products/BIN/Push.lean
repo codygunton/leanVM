@@ -58,9 +58,12 @@ each tree's nodes' limbs. -/
 def BinL (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
   BinG a g ∧ a.D % 2 = 1 ∧ HdrG a g ∧ (g 155).toNat = a.D - 1 ∧ ∀ u : Fin 3, KidLanes a u g
 
-/-- A push keeps them (their ghosts are none of 144 to 147). -/
-theorem binL_keep {a : ProductsArgs} : LKeep (BinL a) := by
-  intro g g' k ⟨⟨h152, h150, h154⟩, hodd, hhdr, h155, hkl⟩
+/-- They hold under ghosts that agree on theirs: below 178, but 144 to 147. -/
+theorem BinL.congr {a : ProductsArgs} {g g' : Nat → BitVec 64}
+    (k : ∀ j, (j < 144 ∨ 147 < j) → j < 178 → g' j = g j) (h : BinL a g) : BinL a g' := by
+  obtain ⟨⟨h152, h150, h154⟩, hodd, hhdr, h155, hkl⟩ := h
+  replace k : ∀ j, (j < 144 ∨ (147 < j ∧ j < 178)) → g' j = g j := fun j hj =>
+    k j (hj.imp_right And.left) (by omega)
   refine ⟨⟨by rw [k 152 (by omega)]; exact h152, by rw [k 150 (by omega)]; exact h150,
     by rw [k 154 (by omega), k 152 (by omega)]; exact h154⟩, hodd, fun t => ?_,
     by rw [k 155 (by omega)]; exact h155, fun u => ?_⟩
@@ -71,6 +74,9 @@ theorem binL_keep {a : ProductsArgs} : LKeep (BinL a) := by
     obtain ⟨h0, h1⟩ := hkl u
     exact ⟨fun j => by have := j.isLt; rw [k _ (by omega)]; exact h0 j,
       fun j => by have := j.isLt; rw [k _ (by omega)]; exact h1 j⟩
+
+/-- A push keeps them (their ghosts are none of 144 to 147). -/
+theorem binL_keep {a : ProductsArgs} : LKeep (BinL a) := fun _ _ k => BinL.congr fun j hj _ => k j hj
 
 /-- The `j`th scalar's limbs: ghosts `160 + 3 j` on. -/
 theorem BinL.lanes {a : ProductsArgs} {g : Nat → BitVec 64} (h : BinL a g) {j : Nat} (hj : j < 6) :

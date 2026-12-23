@@ -64,9 +64,11 @@ def wBin1 : List Write := wBin ++ [⟨8, 128, 8, v 155⟩]
 /-- Tree 0's nodes' lanes in the frame: the left node, the right's third. -/
 def wT0 : List Write := [⟨8, 96, 8, v 160⟩, ⟨8, 160, 8, v 161⟩, ⟨8, 224, 8, v 162⟩, ⟨8, 48, 8, v 165⟩]
 
-/-- Tree 1's: the left node, the right's first and third. -/
+/-- Tree 1's: the left node (its first two lanes also at 576, which the fold reads), the right's
+first and third. -/
 def wT1 : List Write :=
-  [⟨8, 1440, 8, v 166⟩, ⟨8, 56, 8, v 167⟩, ⟨8, 40, 8, v 168⟩, ⟨8, 336, 8, v 169⟩, ⟨8, 464, 8, v 171⟩]
+  [⟨8, 1440, 8, v 166⟩, ⟨8, 56, 8, v 167⟩, ⟨8, 40, 8, v 168⟩, ⟨8, 336, 8, v 169⟩, ⟨8, 464, 8, v 171⟩,
+    ⟨8, 576, 8, v 166⟩, ⟨8, 584, 8, v 167⟩]
 
 /-- Tree 2's: the left node, the right. -/
 def wT2 : List Write :=

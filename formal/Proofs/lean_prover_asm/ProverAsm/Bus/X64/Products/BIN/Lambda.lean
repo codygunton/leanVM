@@ -336,17 +336,16 @@ theorem get_written [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} 
     d.dmem.get? (b + BitVec.ofNat 64 i) = memByte env Sy.mem r b i :=
   hm.mem r b n hrb i hi
 
-/-- **`λ`'s leaves at `BIN.hd`**: the tag zeroed, the rest of the sponge kept, the sponge with nothing
-grounding. -/
-theorem hd_untag {g : Nat → BitVec 64}
+/-- **A draw's leaves** at a cut `A` (`λ`'s at `BIN.hd`, the challenge's after the last push): the tag
+zeroed, the rest of the sponge kept, the sponge with nothing grounding. -/
+theorem cut_untag {A : Cut2} (hA0 : A.rs[own 0]? = some (3, 288)) {g : Nat → BitVec 64}
     {st st' : MachineState} {sp : Sponge} (hfx : Fixed m0 48 g)
     (hfs : TranscriptTier.FsAt st.data.dmem (reg m0 .rdx) sp) {Sy : SState}
-    (hm : Match (BIN.hd.envAt k g st.data) Sy st'.data)
+    (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : ∀ j < 240, findWrite (own 0) j Sy.mem = if j < 8 then some (.lit 0, j) else none) :
     TranscriptTier.FsAt st'.data.dmem (reg m0 .rdx) { sp with ground := none } := by
   have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
-  have hreg0 : (BIN.hd.envAt k g st.data).regions[own 0]? = some (g 3, 288) :=
-    regions_some (show BIN.hd.rs[own 0]? = some (3, 288) from rfl)
+  have hreg0 : (A.envAt k g st.data).regions[own 0]? = some (g 3, 288) := regions_some hA0
   refine FsAt.untag hfs (fun i hi => ?_) fun i h8 hi => ?_
   · rw [← h3, get_written hm hreg0 (by omega)]
     unfold memByte
@@ -392,7 +391,7 @@ theorem hd_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hrest := rest_lambda hpre hD' hodd' hs hpr.rest
   rw [hsm] at hrest ⊢
   exact to_lb hpre hS cut2_std rfl (by decide) rfl cut3_task rfl (hA.mapP fun h => ⟨h.1, h.2.1.1⟩) hrest hbg hodd'
-    hm hpc (by have := BIN.okHdLb; rwa [BIN.srcLb.1] at this) BIN.hdTag.2.2.2.1 (hd_untag hfx hfs hm BIN.hdTag.2.1)
+    hm hpc (by have := BIN.okHdLb; rwa [BIN.srcLb.1] at this) BIN.hdTag.2.2.2.1 (cut_untag rfl hfx hfs hm BIN.hdTag.2.1)
 
 /-- **At `BIN.dl`**, after the combiner's `duplex`: `PR` with the binary layer's rest from `D`, the
 `ProverState` holding the sponge `duplexed sp`, nothing grounding `sp`; `BinG`, `D` odd, the point
@@ -443,7 +442,7 @@ theorem hd_dl (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       have hl := NativeRustcProverX64.Transcript.load_word h1
       simp only [SBool.eval, CmpOp.apply, Sym.eval, Bool.not_eq_true', beq_eq_false_iff_ne] at htag
       exact htag (by rw [show (BIN.hd.envAt k g st.data).load (own 0) 0 8 = _ from hl]; rfl)
-  have hfs1 := hd_untag hfx hfs hm BIN.hdTag.1
+  have hfs1 := cut_untag rfl hfx hfs hm BIN.hdTag.1
   have e : ({ sp with ground := none } : Sponge) = sp := by
     obtain ⟨st0, pd, gr⟩ := sp
     cases hg

@@ -182,6 +182,10 @@ theorem chlPd5 : edgeOk2 (srcσ wkPd5.S1 σChl) (P 5).pdC chl 26 wkPd5.S1 R.lims
     wkPd5.S0.reg .rdi = some (.ptr 8 672) ∧ wkPd5.S0.reg .rsi = some (.var 3) := by
   decide +kernel
 
+/-- The grounded challenge's ghosts: its limbs, the `ProverState`'s words at 8, 16 and 24. -/
+theorem srcChl : srcσ wkPd5.S1 σChl = [(178, .load (own 0) 8 8), (179, .load (own 0) 16 8), (180, .load (own 0) 24 8)] := by
+  decide +kernel
+
 end
 
 end BIN

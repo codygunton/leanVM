@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.R.Walks
 public import ProverAsm.Bus.X64.Products.Q.Cuts
+public import ProverAsm.Bus.X64.Products.BIN.Fold
 public meta import ProverAsm.Bus.X64.Products.R.Walks
 public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 
@@ -216,6 +217,11 @@ theorem srcLb : srcσ wkHd.S1 belowσ = σLbS ∧ srcσ wkDl.S0 belowσ = σLbS 
 
 theorem callChlMl :
     callOk2 (srcσ wkChl.S0 []) [(.rax, 181)] [] chl ml 26 wkChl.S0 R.lims [] [] = true := by
+  decide +kernel
+
+/-- **The fold at 2944**: each of the nine limbs a left node's limb XOR the reduction of the
+challenge times the nodes' sum, its carry-less network's terms checked against `Kernel.net`'s. -/
+theorem foldChl : foldsOk wkChl.S0 = true := by
   decide +kernel
 
 theorem callMkFr :
