@@ -224,59 +224,6 @@ theorem cd_walk_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     (fun U hU _ h => .done _ (.inl ⟨U, hU, h⟩)) (fun _ hC => absurd hC List.not_mem_nil)
     (fun _ hn => absurd hn List.not_mem_nil)
 
-omit [Host] in
-/-- Memory a call may change at the entry (`RtMem`) or a block it may free (`a.taken`) is the outer
-memory's or was not data memory. -/
-theorem rtMem_out {x : BitVec 64} (h : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x) :
-    Out σ0 S m0 T sc a x ∨ Unm m0 x := by
-  rcases h with (h | h | h) | ⟨r, hr, h⟩
-  · exact .inl (.inl h)
-  · exact .inr h
-  · exact .inl (.inr (.inr (.inr (line_blocks h))))
-  · exact .inl (.inr (.inr (.inl ⟨r, List.mem_append_left _ hr, h⟩)))
-
-/-- **A runtime call's effect after a dispatch** (`rt_callEff` over `RtAtM`): the call's footprint
-(`RtFoot`) the outer memory's or not data memory at the entry, the runtime after it at `σ'`; `G`
-in the leaf's ranges `clim` and memory a call may change at the entry. -/
-theorem rt_callEffM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
-    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
-    {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data)
-    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
-    {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x)
-    (hG' : ∀ x, G x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x)
-    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i))
-    {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
-      RtAtM rt σ0 m0 T sc.lines a.taken σ' st2.data := by
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
-    unfold Unm
-    cases h0 : m0.dmem.get? x
-    · rfl
-    · have := hk1 x (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
-  refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
-    hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
-  · rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · exact .inl (hG x h)
-    · exact .inr (.inl (.inr (.inr h)))
-  · rcases h with h | h | h
-    · exact rtMem_out (hrt.2.2 x h)
-    · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
-    · exact .inr (unm x h)
-  · rcases hown x h with h | h | h
-    · exact hrt.2.2 x h
-    · exact .inl (.inr (.inl (unm x h)))
-    · exact hG' x h
-
 end
 
 /-! ## The cuts with no region of their own -/
