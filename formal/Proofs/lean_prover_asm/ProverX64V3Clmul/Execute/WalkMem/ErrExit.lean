@@ -235,17 +235,20 @@ theorem exit_1186 (hpl : Placed ExecuteMem.code k) {st : MachineState} (h : On c
         Step c s0 s eb0 m0 st'.data) ∧ ErrAt st'.data.dmem c.res eb) st :=
   exit_at hpl w1186 w1186_leaf h hpc hE hnew ht h5
 
-/-- The `Ok` niche's test after `ExecError::new` into slot `oo`: its first word is not `-1`. -/
-def nicheAt (oo : Nat) : SBool :=
-  .not (.cmp .eq .W64 (.load 0 (oo + 8) 8) (.lit 18446744073709551615))
+/-- `ExecError::new`'s `Ok` niche: the result's first word at slot `o` is `2^64 - 1`. -/
+def okAt (o : Nat) : SBool := .cmp .eq .W64 (.load 0 (o + 8) 8) (.lit 18446744073709551615)
 
-/-- **A leaf after `ExecError::new` into slot `oo`**: at the error exit (7658), the niche test
-passed, the error's 104 bytes copied to the result, RSP `R`; or the niche test failed. -/
+/-- Not `ExecError::new`'s `Ok` niche at slot `o`. -/
+def nicheAt (o : Nat) : SBool := .not (okAt o)
+
+/-- **A leaf after `ExecError::new` into slot `oo`**: at the error exit (7658), the error's 104
+bytes copied to the result, RSP `R`; or at a directive under the `Ok` niche's condition, in either
+polarity (`okAt` taken, or `nicheAt` not taken), which `NewErrAt` rules out. -/
 def errRetLeafAt (oo : Nat) (lf : Leaf) : Bool :=
-  (decide (lf.stop = .at 7658) && decide ((nicheAt oo, true) ∈ lf.conds) &&
-      copiesAt lf.S.mem 1 0 104 (oo + 8) && writesWithin lf.S [(1, 0, 104)] &&
-      decide (lf.S.reg .rsp = some (.ptr 0 8))) ||
-    (decide ((nicheAt oo, false) ∈ lf.conds) && match lf.stop with | .at _ => true | _ => false)
+  (decide (lf.stop = .at 7658) && copiesAt lf.S.mem 1 0 104 (oo + 8) &&
+      writesWithin lf.S [(1, 0, 104)] && decide (lf.S.reg .rsp = some (.ptr 0 8))) ||
+    ((decide ((okAt oo, true) ∈ lf.conds) || decide ((nicheAt oo, false) ∈ lf.conds)) &&
+      match lf.stop with | .at _ => true | _ => false)
 
 /-- **`ExecError::new` for `OutOfMemory` into slot `oo`, then the error exit**: from the loop at
 `s` (`On`) at `i0`, a walk from `(handlerS [] [] [] [])` to the call of `ExecError::new` into slot
@@ -376,13 +379,18 @@ theorem oom_exitAt (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt 
   have hb := List.all_eq_true.mp h3 lf hlf
   unfold errRetLeafAt at hb
   simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hb
-  rcases hb with ⟨⟨⟨⟨hst, hcn⟩, hcopy⟩, hww3⟩, hrsp3⟩ | ⟨hcn, -⟩
+  rcases hb with ⟨⟨⟨hst, hcopy⟩, hww3⟩, hrsp3⟩ | ⟨hcn, -⟩
   swap
   · -- `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
     exfalso
-    have hn : (nicheAt oo).eval env2 = false := mem_of_allOf hc3 hcn
+    have hn : (okAt oo).eval env2 = true := by
+      rcases hcn with hcn | hcn
+      · exact mem_of_allOf hc3 hcn
+      · have h := mem_of_allOf hc3 hcn
+        simp only [nicheAt, SBool.eval, Bool.not_eq_false'] at h
+        exact h
     have hc : (BitVec.ofNat 64 cap == BitVec.ofNat 64 18446744073709551615) = true := by
-      simp only [nicheAt, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Bool.not_eq_false'] at hn
+      simp only [okAt, SBool.eval, CmpOp.apply, low_W64, Sym.eval] at hn
       rwa [show env2.load 0 (oo + 8) 8 = _ from hload] at hn
     have := congrArg BitVec.toNat (beq_iff_eq.mp hc)
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this

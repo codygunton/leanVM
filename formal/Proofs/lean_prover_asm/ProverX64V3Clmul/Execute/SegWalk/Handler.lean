@@ -104,12 +104,6 @@ theorem wordAt_val_eq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d
     (h' : WordAt d a n v') : v = v' :=
   h.2.symm.trans h'.2
 
-/-- A byte of the sites' header (the 40 bytes from `p + 32`) by its offset from `p`. -/
-theorem sites_hdr_off (p : BitVec 64) {k o j : Nat} (hk : k = 32 + o) :
-    p + BitVec.ofNat 64 k + BitVec.ofNat 64 j = p + 32#64 + BitVec.ofNat 64 (o + j) := by
-  rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, hk,
-    Nat.add_assoc]
-
 /-- **The program's sites' bytes are data memory.** -/
 theorem SitesAt.foot_mapped {d : DataMem} {p : BitVec 64} (hs : SitesAt d p) {q : BitVec 64}
     (hq : sitesFoot d p q) : (d.get? q).isSome := by

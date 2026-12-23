@@ -129,7 +129,8 @@ theorem On.heldReads_safe {L : Nat} {m : MachineData} (h : On c s L m) {p : BitV
     obtain ⟨hnw, hbt, hown, -, -⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
     exact ⟨hnw, hbt, hown⟩
   have hMem : (c.ma, memBytes) ∈ c.fixedRegs.tail := by simp [Ctx.fixedRegs]
-  rcases hp with h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | ⟨i, hi, hfull, h1⟩ | h1 | h1 | ⟨q, hq, h1⟩
+  rcases hp with h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | ⟨i, hi, hfull, h1⟩ | h1 | h1 | ⟨q, hq, h1⟩ |
+    ⟨q, hq, h1⟩
   · exact ofSlot (o := 92) (by decide) h1
   · exact ofSlot (o := 956) (by decide) h1
   · exact ofSlot (o := 1488) (n := 192) (by decide) h1
@@ -175,6 +176,9 @@ theorem On.heldReads_safe {L : Nat} {m : MachineData} (h : On c s L m) {p : BitV
   · obtain ⟨hmq, hnwq, hoq⟩ := H.roOk q hq
     exact ⟨mapped_byte hmq h1, of_byte (P := fun p ↦ ¬ s.σ.own p) hoq h1,
       not_inRange_of_apart (H.stack.2.2 q hq) hnwq hnwS h1⟩
+  · obtain ⟨hnwq, hoq, -, -, hstq⟩ := H.errConsts.2 q hq
+    exact ⟨mapped_byte (errBytesAt_mapped H.errConsts.1 hq) h1,
+      of_byte (P := fun p ↦ ¬ s.σ.own p) hoq h1, not_inRange_of_apart hstq hnwq hnwS h1⟩
 
 /-- **A frame local of the handler's** (`slotBytes`, `iterBytes`): a frame byte at `R` or above,
 off the `RowSet`. -/
@@ -394,8 +398,14 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
     agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))) fun hw ↦
       (off hw).2.2.2.2.2.2.2.2.1 hp
   have hro : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦
-    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))) fun hw ↦
-      (off hw).2.2.2.2.2.2.2.2.2.2.1 hp
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))))
+      fun hw ↦ (off hw).2.2.2.2.2.2.2.2.2.2.1 hp
+  have herr : ∀ p, InRegions errConstRegions p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))))
+      fun hw ↦ by
+        rcases hw with hw | ⟨b, hb, hpb⟩
+        · exact H.err_off (List.mem_append_left _ List.mem_cons_self) (rows_frame hnwF hw).1 hp
+        · exact H.err_off (List.mem_append_right _ (LS.mem_blocks.2.2.2.1 hb)) hpb hp
   have hother : ∀ p, InRegions (s.hs.block 40 ++ s.hc.block 4 ++ s.hk.block lanesBytes) p →
       m'.dmem.get? p = m.dmem.get? p := fun p hp ↦ by
     obtain ⟨y, hy, hpy⟩ := hp
@@ -481,6 +491,11 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
     obtain ⟨hm, hnwq, hno⟩ := H.roOk q hq
     exact ⟨hnwq, roData_pos q hq, fun p hp ↦ ⟨mapped_byte hm hp,
       of_byte (P := fun q ↦ ¬ s.σ.own q) hno hp, notOb hnwq (fun r hr ↦ H.ro r hr q hq) p hp⟩⟩
+  have hsafeErr : ∀ q ∈ errConstRegions, Safe s.σ m.dmem (InRegions Ob) q := by
+    intro q hq
+    obtain ⟨hnwq, hno, hap, -⟩ := H.errConsts.2 q hq
+    exact ⟨hnwq, errConstRegions_pos q hq, fun p hp ↦ ⟨mapped_byte (errBytesAt_mapped H.errConsts.1 hq) hp,
+      of_byte (P := fun q ↦ ¬ s.σ.own q) hno hp, notOb hnwq hap p hp⟩⟩
   -- The new blocks, live in the runtime's new state, none of their bytes its.
   have hNlive : ∀ b ∈ N, b ∈ σ'.live := fun b hb ↦ (hls b).2 (.inr hb)
   have hNown : ∀ b ∈ N, ∀ p, InRange b.1 b.2 p → ¬ σ'.own p := fun b hb p hp ↦ by
@@ -642,7 +657,15 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
           · rcases List.mem_append.1 (hB'.mem_iff.1 hr) with hr | hr
             · exact hNS r hr
             · exact H.stack.1 r (List.mem_append_left _ (hKBb hr))
-          · exact H.stack.1 r (List.mem_append_right _ hr), H.stack.2.1, H.stack.2.2⟩ }
+          · exact H.stack.1 r (List.mem_append_right _ hr), H.stack.2.1, H.stack.2.2⟩
+        errConsts := ⟨errBytesAt_of_agree H.errConsts.1 herr, fun q hq ↦ ⟨(H.errConsts.2 q hq).1,
+          fun i hi ↦ let f := (hsafeErr q hq).2.2 _ (inRange_off0 hi); notOwn' _ f.1 f.2.1 f.2.2,
+          fun r hr ↦ by
+            rcases (memNew r).1 hr with hr | hr | hr
+            · exact (H.errConsts.2 q hq).2.2.1 r (memOld (.inl hr))
+            · exact apSafe r hr q (hsafeErr q hq) fun a ha ↦ (H.errConsts.2 q hq).2.2.1 a (hOR ha)
+            · exact (H.errConsts.2 q hq).2.2.1 r (memOld (.inr (.inr hr))),
+          (H.errConsts.2 q hq).2.2.2.1, (H.errConsts.2 q hq).2.2.2.2⟩⟩ }
   -- **The loop's state.**
   have hG : ∀ p, InRegions Ob p → ¬ scratchRet m (c.S + 8) p := by
     rintro p ⟨b, hbm, hpb⟩ hsc

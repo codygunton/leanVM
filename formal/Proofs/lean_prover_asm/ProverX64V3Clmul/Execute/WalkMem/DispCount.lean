@@ -123,8 +123,11 @@ theorem Held.of_cnt (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
     agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))
       fun hb' ↦ (off hb').2.2.1 hp
   have hro : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p := fun p hp ↦
-    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))) fun hb' ↦
-      (off hb').2.2.2.2.1 hp
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))))
+      fun hb' ↦ (off hb').2.2.2.2.1 hp
+  have herr : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p := fun p hp ↦
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))))
+      fun hb' ↦ H.err_off (List.mem_append_right _ hbB) hb' hp
   have hrows : ∀ p, InRange c.rows 192 p → d'.get? p = d.get? p := fun p hp ↦
     agR p (.inr (.inr (.inl hp))) (hfr (o := 1488) (n := 192) (by decide) p hp)
   have hla : ∀ p, InRange c.la 24 p → d'.get? p = d.get? p := fun p hp ↦
@@ -208,7 +211,8 @@ theorem Held.of_cnt (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
     jt := fun k hp ↦ jtAt_of_agree (H.jt k hp) hk hro
     wconsts := walkConsts_of_agree H.wconsts hro
     roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2⟩
-    empty := ⟨hemp, H.empty.2⟩ }
+    empty := ⟨hemp, H.empty.2⟩
+    errConsts := ⟨errBytesAt_of_agree H.errConsts.1 herr, H.errConsts.2⟩ }
 
 /-- A block's byte is none of the frame's locals'. -/
 theorem Held.block_not_local (H : Held c s d) {b : Region} (hb : b ∈ s.blocks) {p : BitVec 64}

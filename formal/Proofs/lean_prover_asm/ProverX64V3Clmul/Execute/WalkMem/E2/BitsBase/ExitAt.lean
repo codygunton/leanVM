@@ -34,15 +34,9 @@ theorem limW_cons {env : Env} {a : Nat × Nat × Nat} {l : List (Nat × Nat × N
   · exact .inl ⟨q, List.mem_singleton_self _, rest⟩
   · exact .inr ⟨q, hq, rest⟩
 
-/-- `ExecError::new`'s `Ok` niche: the result's first word at slot `o` is `2^64 - 1`. -/
-def okAt (o : Nat) : SBool := .cmp .eq .W64 (.load 0 (o + 8) 8) (.lit 18446744073709551615)
-
-/-- Not `ExecError::new`'s `Ok` niche at slot `o`. -/
-def nicheAt (o : Nat) : SBool := .not (okAt o)
-
 /-- **A leaf of the walk from `ExecError::new`'s return**: at the error exit (7658), slot `o`
 copied to the result, frame scratch `lim2` written besides, RSP `R`; or at a directive under the
-`Ok` niche's condition, which `NewErrAt` rules out. -/
+`Ok` niche's condition (`WalkMem.okAt`, `WalkMem.nicheAt`), which `NewErrAt` rules out. -/
 def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
   (decide (lf.stop = .at 7658) && copiesAt lf.S.mem 1 0 104 (o + 8) &&
       writesWithin lf.S ((1, 0, 104) :: lim2) && frameFree true [] lim2 &&

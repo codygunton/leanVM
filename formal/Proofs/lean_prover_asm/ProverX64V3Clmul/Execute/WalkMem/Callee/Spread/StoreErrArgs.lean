@@ -100,7 +100,7 @@ theorem SInv.errArgs (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F)
     rw [toNat_sub_of_le (by rw [hr]; omega), hr]
   obtain ⟨hvm, hvnw, hvown, hvgot, hvst⟩ := hP.2.2.1
   -- The start's sites, and their reads.
-  obtain ⟨R, ⟨pp, hpw, hps⟩, hR⟩ := hP.2.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨hec0, R, ⟨pp, hpw, hps⟩, hR0, hR⟩ := hP.2.2.2.2.2.2.2.2.2.2.2
   have hRq : ∀ q, R q → m.dmem.get? q = c.m0.dmem.get? q ∧ ¬ s.σ.own q ∧
       ¬ InRegions (s.hm.blocks s.x ++ tmp) q ∧ ¬ TableMem s.tb q ∧ (c.m0.dmem.get? q).isSome ∧
       ¬ InRange c.ma memBytes q ∧ ¬ scratchRet c.m0 c.T q := fun q hq ↦ by
@@ -113,8 +113,12 @@ theorem SInv.errArgs (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F)
   refine ⟨⟨fun i hi ↦ ?_, honw, fun q ⟨r, hr', hq⟩ ↦ ?_, fun l hl i hi hin ↦ ?_, ?_⟩,
     ⟨(h.base hP).v, hvnw, fun q ⟨r, hr', hq⟩ ↦ ?_, hvgot, hP.apartSub hr hvst⟩,
     fun r hr' ↦ ⟨?_, ?_⟩, ?_, ?_, fun h0 ↦ ?_, hap hvst, fun r hr' ↦ ?_, ?_, h.v_word hP,
+    ⟨fun pr hpr ↦ Hints.BytesAt.of_agree (hec0.1 pr hpr) fun i hi ↦
+      (hRq _ (hR0 _ ⟨_, List.mem_map_of_mem hpr, Hints.inRange_off0 hi⟩)).1,
+      fun r hr' ↦ ⟨(hec0.2 r hr').1, hP.apartSub hr (hec0.2 r hr').2.1,
+        fun i hi ↦ (hRq _ (hR0 _ ⟨r, hr', Hints.inRange_off0 hi⟩)).2.1⟩⟩,
     R, ⟨pp, WordAt.of_agree hpw fun i hi ↦ ?_, fun d' hd' ↦ hps d' fun q hq ↦
-      (hd' q hq).trans (hRq q hq).1⟩, fun q hq ↦ ?_⟩
+      (hd' q hq).trans (hRq q hq).1⟩, hR0, fun q hq ↦ ?_⟩
   · -- Mapped.
     have := (h.base hP).frame (200 + i) (by unfold frameBytes errBytes at *; omega)
     rwa [← addr_add] at this
