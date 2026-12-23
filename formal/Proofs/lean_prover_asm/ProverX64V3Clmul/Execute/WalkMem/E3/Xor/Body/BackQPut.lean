@@ -278,7 +278,7 @@ theorem qPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
   have hlt : t < s.mem.used := by
     rw [h.mem, ProverAsm.Model.Execute.Mem.used_ensure]; omega
   refine ev_at hpc1 <| (E2.put_cell k hpl c hg hC hSp qPut false qPut_walks s s L st1.data
-    st1.data hPS t q htlt hr hrr (fun hp ↦ absurd hp (by decide)) hv he0 he8 he16 6294
+    st1.data hPS t q htlt hr hrr (fun hp ↦ absurd hp (by decide)) hv hv he0 he8 he16 6294
     (.inl ⟨rfl, hlt⟩)).bind ?_
   have hput_eq : ∀ {r : Except ProverAsm.Model.Execute.Fault (Mem GPow)}, s.mem.put t q = r →
       s0.mem.put t q = r := fun hr ↦ by rw [h.mem, put_ensure] at hr; exact hr

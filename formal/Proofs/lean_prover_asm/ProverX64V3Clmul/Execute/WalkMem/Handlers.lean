@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.Spec
 public import ProverX64V3Clmul.Execute.WalkMem.E1.FrameAddress.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E1.CellAddress.Hint
+public import ProverX64V3Clmul.Execute.WalkMem.E1.Print
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Alloc.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Hint
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp.Hint
@@ -33,11 +34,12 @@ import ProverAsm.Heavy
   frame leaves.
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `AllocFrames` (`1`), `AllocDyn` (`3`), `AllocArm` (`4`),
-  `WitnessStack` (`6`), `WitnessHeap` (`7`), `Inverse` (`14`), `Print` (`15`). The open piece of a
+  `WitnessStack` (`6`), `WitnessHeap` (`7`), `Inverse` (`14`). The open piece of a
   proved handler: `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `FrameAddress` (`0`), `Alloc` (`2`),
   `CellAddress` (`5`), `Log2Ceil` (`8`), `BitDecompose` (`9`), `BitDecomposeExp` (`10`),
-  `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`);
+  `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`), `Print` (`15`, vacuous: the
+  plan has no print hint);
   `XOR` and `MUL` (`0`, `1`, `opOk_xorMul_of`, with `backOk`), `SET` (`2`), `DEREF` (`3`),
   `JUMP` (`4`, `opOk_jump`, with `takenOk`), `KECCAK` (`5`, `E5.opOk_keccak`).
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
@@ -125,7 +127,6 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   witnessStack : HintOk K rt S 6
   witnessHeap : HintOk K rt S 7
   inverse : HintOk K rt S 14
-  print : HintOk K rt S 15
   keccak : E5.AroundOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
@@ -170,7 +171,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact hL2
     | 9, _ => exact hBD | 10, _ => exact hBDE | 11, _ => exact hDDE
     | 12, _ => exact hWE | 13, _ => exact hFL | 14, _ => exact U.inverse
-    | 15, _ => exact U.print | _ + 16, h => exact absurd h (by omega)
+    | 15, _ => exact E1.Print.hintOk_print | _ + 16, h => exact absurd h (by omega)
   · show OpOk K rt S t
     match t, ht with
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact hSet | 3, _ => exact hDeref

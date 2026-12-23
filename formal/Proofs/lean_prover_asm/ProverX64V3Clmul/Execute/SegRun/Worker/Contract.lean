@@ -40,7 +40,7 @@ worker builds), and `walk::<Segment>`'s proof instantiates it.
 
 namespace ProverX64V3Clmul.Execute.SegWalk
 
-open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier LeanVM.Parameters
 
 @[expose] public section
 
