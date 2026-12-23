@@ -233,14 +233,16 @@ theorem l_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
         rw [badd, hL.pb, hL.base16, hL.run]))
       (fun q hq => by cases hq) rfl hL⟩))
 
-/-- **The probe**: the search halves its range, to the probe again or, one run left, to the last
-probe. -/
+/-- **The probe**: the search halves its range (ghost 41), to the probe again or, one run left, to
+the last probe. -/
 theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) sp
       (fun g d => LP S values ones eq task m0 j j g d ∧ Probe 31 ones (envW m0 2) (16 * j) g) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      AtL k S values ones eq task m0 sp j j (Probe 31 ones (envW m0 2) (16 * j)) st ∨
+      (∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) sp
+        (fun g d => LP S values ones eq task m0 j j g d ∧ Probe 31 ones (envW m0 2) (16 * j) g) g' st ∧
+        (g' 41).toNat < (g 41).toNat) ∨
       AtL k S values ones eq task m0 sf j j (Last 31 ones (envW m0 2) (16 * j)) st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, -, -⟩, hP⟩ := hA.p
   have hj := hQ.grp_lt hpre.2.2.2.1
@@ -254,13 +256,18 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
   refine At2.walk hp hA (cuts := scuts) (jt := jt) wP ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hQ' := hagain hc.1
+    have hdec : (gOf (σP1 8 31) env 41).toNat < (g 41).toNat := by
+      show (BinOp.apply .sub .W64 (g 41) (g 42)).toNat < _
+      have hbig := hP.big
+      rw [hP.half, ProverAsm.Bus.X64.ProductsInto.bsub, ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+      omega
     refine .done _ (.inl ⟨_, lstep (B := sp) hpre hS hA rfl rfl rfl rfl hm hpc eP1 (by simp [σP1]) ksS sp_kinds rfl
       (run_new hpre (i := (gOf (σP1 8 31) env 40).toNat + (gOf (σP1 8 31) env 41).toNat / 2) (o := 0) rfl
         hQ'.mid_lt (by decide) (by decide) (by rw [Nat.add_zero]; exact hQ'.run))
       (alias8 rfl (by
         show BinOp.apply .add .W64 (gOf (σP1 8 31) env 31) (gOf (σP1 8 31) env 43) = _
         rw [badd, hQ'.pb, hQ'.mid16, hQ'.run]))
-      (fun q hq => by cases hq) rfl hQ'⟩)
+      (fun q hq => by cases hq) rfl hQ', hdec⟩)
   · have hL := hlast hc.1
     refine .done _ (.inr ⟨_, lstep (B := sf) hpre hS hA rfl rfl rfl rfl hm hpc eP2 (by simp [σP2]) ksS sf_kinds rfl
       (run_new hpre (i := (gOf (σP2 8 31) env 39).toNat) (o := 0) rfl hL.lt (by decide) (by decide)
