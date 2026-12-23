@@ -154,6 +154,10 @@ structure MemWalkKit where
     (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog ph
   shared_plan : ∀ d pl plan prog ph, Shared d pl plan prog ph → PlanAt hintFields opFields d pl ph plan
   shared_sites : ∀ d pl plan prog ph, Shared d pl plan prog ph → SegWalk.SitesAt d ph.program
+  /-- The program's sites' bytes (`sitesFoot`), the program's read-only data, are among `reads`, as
+  `SegWalkPre.sites` puts them among `walk::<Segment>`'s; `ExecError::new` reads them. -/
+  shared_sitesReads : ∀ d pl plan prog ph, Shared d pl plan prog ph →
+    ∀ q, SegWalk.sitesFoot d ph.program q → reads q
   shared_hints : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc l, plan.lists pc = some l →
     ∀ i < l.hints.length, NoWrap (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i)) 40 ∧
       ∀ j < 40, reads (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)

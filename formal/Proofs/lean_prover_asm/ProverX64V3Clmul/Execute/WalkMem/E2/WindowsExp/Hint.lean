@@ -42,7 +42,7 @@ theorem hintOk_windowsExp {K : MemWalkKit} {rt : Runtime} {S : Nat}
       ∃ value dest pos start width count, h = .windowsExp value dest pos start width count := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, _, _, _, rfl⟩
-  have hw64 : width ≤ 64 := H.wf
+  have hw64 : width ≤ 64 := H.wf.1
   refine (entry_step hpl H).bind fun st0 h0 ↦ ?_
   rcases h0 with hstop | ⟨h0, hend⟩
   · exact .done _ (.inr hstop)

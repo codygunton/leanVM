@@ -269,6 +269,12 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
       Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
     (s.hm.t.mask = 0 → Apart s.hm.ctrl 16 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
     ∀ q ∈ roData, Apart q.1 q.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
+  /-- The strings `ExecError::new` reads (`ErrBytesAt`, `WalkMemPre.errConsts`): read-only data
+  that does not wrap, none the runtime's, apart from the loop's regions, `TABLE` and its blocks,
+  and the callees' stack. -/
+  errConsts : ErrBytesAt d ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧
+    (∀ i < r.2, ¬ s.σ.own (r.1 + BitVec.ofNat 64 i)) ∧ (∀ q ∈ s.regions c, Apart q.1 q.2 r.1 r.2) ∧
+    OffTable s.tb [r] ∧ Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
 
 /-- **At a state of the loop**: RSP `R`, the direction flag clear, the runtime's precondition for
 calls with `S` bytes of stack (and the return slot), the constants the hints' callees read

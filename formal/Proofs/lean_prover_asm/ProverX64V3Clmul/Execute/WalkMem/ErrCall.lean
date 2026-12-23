@@ -45,7 +45,10 @@ theorem slot_toNat (hnw : NoWrap (c.R - 8#64) frameBytes) {o : Nat} (ho : o + 8 
 /-- **`ExecError::new`'s precondition from the loop**: from the loop's state `s` at `m0`, the
 handler spills frame bytes and the hint name (`W0`, off what `Held` reads) and calls
 `ExecError::new` (RSP `R - 8`) with `out` (RDI) the frame slot `oo` and the fault (RCX) the slot
-`of`, apart, and the program (RSI) the plan's. -/
+`of`, apart, and the program (RSI) the plan's. The fault's slot is a `ConstArea`: the frame lies
+above the callee's stack and is none of the runtime's. The sites' bytes are among the plan's reads
+(`shared_sitesReads`), so `readsOk` keeps them off the runtime and the stack; the strings are
+`Held`'s (`errConsts`). -/
 theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
     {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
@@ -54,9 +57,7 @@ theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
     {oo of : Nat} (hrdi : reg m .rdi = c.slot oo) (hoo : oo + 8 + errBytes ≤ frameBytes)
     (hrcx : reg m .rcx = c.slot of) (hof : of + 8 + faultBytes ≤ frameBytes)
     (hap : oo + errBytes ≤ of ∨ of + faultBytes ≤ oo) (hrsi : reg m .rsi = c.ph.program) :
-    RtPre c.rt c.S s.σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      OutOk s.σ m c.S (reg m .rdi) errBytes ∧ Mapped m.dmem (reg m .rcx) faultBytes ∧
-      Apart (reg m .rcx) faultBytes (reg m .rdi) errBytes ∧ SegWalk.SitesAt m.dmem (reg m .rsi) := by
+    SegWalk.ErrNewPre c.rt c.S s.σ m := by
   have P := h.memCallPre hrsp hdf hk0 hs0 hW0
   have H1 : Held c s m.dmem := h.held.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ (hW0 p hw).2 hp
   have hnw := h.frame_noWrap
@@ -84,7 +85,9 @@ theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
   have htf := slot_toNat hnw (o := of) (by omega)
   have hstk : (rspOf m - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
     rw [hrsp, toNat_sub_of_le (by rw [hR8]; omega), hR8]
-  refine ⟨P.rt, hdf, P.align, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  have e : rspOf m - BitVec.ofNat 64 c.S = c.R - BitVec.ofNat 64 (c.S + 8) := by
+    rw [hrsp, BitVec.ofNat_add]; abel
+  refine ⟨P.rt, hdf, P.align, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · rw [hrdi]; exact mapped hoo
   · rw [hrdi]; unfold NoWrap at hnw ⊢; rw [hto]; omega
   · rintro p ⟨r, hr, hp⟩
@@ -97,8 +100,21 @@ theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
     exact h.held.got c.frameReg hFr l hl i hi (inF hoo (by decide) _ hp)
   · rw [hrdi]; unfold Apart; rw [hto, hstk]; omega
   · rw [hrcx]; exact mapped hof
+  · rw [hrcx]; unfold NoWrap at hnw ⊢; rw [htf]; omega
+  · rw [hrcx]; unfold Apart; rw [htf, hstk]; omega
+  · rw [hrcx]
+    intro i hi
+    exact h.held.notOwned _ ⟨c.frameReg, hFr, inF hof (by decide) _ (Hints.inRange_off0 hi)⟩
   · rw [hrcx, hrdi]; unfold Apart; rw [hto, htf]; omega
   · rw [hrsi]; exact c.K.shared_sites _ _ _ _ _ H1.shared
+  · -- The sites' bytes are the plan's reads: none of the runtime's, off the callee's stack.
+    rw [hrsi]
+    intro q hq
+    obtain ⟨hno, -, -, hst⟩ := H1.readsOk q (c.K.shared_sitesReads _ _ _ _ _ H1.shared q hq)
+    refine ⟨hno, fun hs ↦ hst (inRange_mono (n := c.S + 8) (by omega) ?_)⟩
+    unfold scratchRet at hs
+    rwa [e] at hs
+  · exact H1.errConstsAt hrsp
 
 /-- **The loop after `ExecError::new`**: from the loop's state `s` at `m0`, the handler spills
 frame bytes and the hint name (`W0`, off what `Held` reads and the fixed locals) and calls

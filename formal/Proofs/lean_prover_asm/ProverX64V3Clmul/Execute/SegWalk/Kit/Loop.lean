@@ -247,6 +247,8 @@ def loopKit : LoopKit where
   hintAt_log2Ceil _ _ _ _ _ _ h := h
   hintAt_bitDecompose _ _ _ _ _ h := h
   hintAt_bitDecomposeExp _ _ _ _ _ h := h
+  hintAt_digitDecomposeExp _ _ _ _ _ _ _ _ _ h := h
+  hintAt_windowsExp _ _ _ _ _ _ _ _ h := h
   hintAt_inverse _ _ _ _ h := h
   hintAt_fieldLimbs _ _ _ _ _ h := h
   hintAt_witnessStack _ _ _ _ _ h := h
