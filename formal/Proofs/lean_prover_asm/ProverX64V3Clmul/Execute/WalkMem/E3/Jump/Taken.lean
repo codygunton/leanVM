@@ -70,7 +70,8 @@ theorem jump_head (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     have hr0 : rO = none := Option.isNone_iff_eq_none.mp hc'
     rw [hr0] at hf
     obtain ⟨hon1, hst1, hk1⟩ := P.spill hwf hm1 h0rsp h0w (by decide)
-    refine jerr hpl hS hbaby H.pre.on hon1 hst1 hk1 n2_leaves.1 n2_leaves.2 jN2r n2r_leaves hpc1 ?_
+    refine jerr hpl hS hbaby H.pre.on hon1 hst1 hk1 n2_leaves.1 n2_leaves.2 jN2r n2r_leaves hpc1
+      (f := .notAGPower (fJ s0 oc od of)) ?_
     rw [hrun]
     dsimp only
     rw [bind_error (gLogOr_none hf)]
@@ -96,6 +97,7 @@ theorem jump_head (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   have hcnt : s.mem.counts = (xJ s0 oc od of).counts ∧ s.mem.cells = (xJ s0 oc od of).cells := by
     rw [hz, hy]; exact ⟨rfl, rfl⟩
   obtain ⟨hle', hc3⟩ := counts_read3 hop.cnt.1 (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)
+  have hc3' : (xJ s0 oc od of).counts ≤ s0.mem.counts + 3 := hc3
   have hsteps : (Sym.bin .add .W64 (.load 0 1240 8) (.lit 1)).eval env =
       BitVec.ofNat 64 (s0.r.steps + 1) := by
     show BinOp.apply .add .W64 (env.load 0 1240 8) (BitVec.ofNat 64 1) = _
@@ -284,7 +286,7 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     · simp only [hex, List.mem_singleton] at he; subst he
       exact ⟨fun i hi ↦ (hon.held.readsOk _ (hrdP i hi)).2.1, hnwP⟩
     · simp only [hex, List.mem_singleton] at he; subst he
-      exact hon.reads_apart hnwP (by decide) hrdP
+      exact hon.reads_apart hnwP (by simp) hrdP
     · have h1 := (List.getElem?_eq_some_iff.mp hj).1
       have h2 := (List.getElem?_eq_some_iff.mp hj').1
       simp [hex] at h1 h2; omega
@@ -333,10 +335,10 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
   -- No logarithm below the size: `NotAGPower` for `d`.
   have herr : ∀ {s' : LS} {st' : MachineState}, On c s' L st'.data →
       Step c s0 s' [] m0 st'.data → KeepsSlots c m0 st'.data →
-      st'.pc = Host.addrOf (k + 7872) → ∀ {x' : Mem GPow},
+      st'.pc = Host.addrOf (k + 7872) → ∀ x' : Mem GPow,
       (xJ s0 oc od of).gLogBelow (dJ s0 oc od) c.plan.prog.size = (none, x') →
       Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st' :=
-    fun hon' hst' hk' hpc' hlog ↦ jerr hpl hS hbaby H.pre.on hon' hst' hk' n1_leaves.1
+    fun hon' hst' hk' hpc' _ hlog ↦ jerr hpl hS hbaby H.pre.on hon' hst' hk' n1_leaves.1
       n1_leaves.2 jN1r n1r_leaves hpc' (by rw [hrun, bind_error (gLogOr_none hlog)])
   have hl : ∀ {bd : Nat}, (xJ s0 oc od of).gLogBelow (dJ s0 oc od) bd = s.mem.gLogBelow (kOf y) bd :=
     by intro bd; rw [hmem, hky]
@@ -392,7 +394,7 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
       have hc' : E4.Deref.none2C.eval env4 = true := hc.1
       rw [hnone] at hc'
       obtain ⟨hon5, hst5, hk5⟩ := P4.spill hwf4 hm5 r0rsp r0w (by decide)
-      exact herr hon5 hst5 hk5 hpc5 (by rw [hl, hlog, Option.isNone_iff_eq_none.mp hc'])
+      exact herr hon5 hst5 hk5 hpc5 _ (by rw [hl, hlog, Option.isNone_iff_eq_none.mp hc'])
     · -- `Some b`: on to `f`'s, EBX `b`.
       have hc' : E4.Deref.none2C.eval env4 = false := hc.1
       rw [hnone] at hc'
@@ -431,7 +433,7 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
       have h := of_decide_eq_false hc'
       rw [ite_eq_right_of_eq_false _ _ (eq_false h)] at hlog
       obtain ⟨hon5, hst5, hk5⟩ := Pm.spill hwfm hm3 hL2rsp hL2w (by decide)
-      exact herr hon5 hst5 hk5 hpc3 hlog
+      exact herr hon5 hst5 hk5 hpc3 _ hlog
 
 end
 
