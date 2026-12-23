@@ -1,0 +1,101 @@
+module
+
+public import ProverAsm.Bus.X64.Products.RL.E.WalksA
+
+/-!
+# `gkr::prove_products_with`: `RL`'s part e, its steps
+
+`PR` carried with part e's own facts `XE` (the `SplitEq`'s tables live, which part f frees) along
+the walks that write only the stack (`RL.rl_walk` over `WalksA`'s `stackOk` checks): after
+`TOPOLOGY`'s initialization (`ti0`, `ti 8535`, `ti 8539`) and from the serial fold's closure's
+return (`sf`) to the next chunk or the teardown.
+-/
+
+namespace ProverAsm.Bus.X64.Products.RL.E
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Statement ProverAsm.Statement.Bus.X64
+open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- Part e's own facts: the `SplitEq`'s tables live. -/
+def XE (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  SplitEqLive σ0 m0 a σ g d
+
+theorem xe_carry {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs} {σ : RtState} {g g' : Nat → BitVec 64}
+    {d d' : MachineData} (hg : ∀ j, rlKeep j = true → g' j = g j) (hk : Kept d.dmem d'.dmem)
+    (h : XE σ0 m0 a σ g d) : XE σ0 m0 a σ g' d' :=
+  SplitEqLive.carry h (fun j h1 h2 => hg j (by
+    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)) hk
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+/-- At a cut of part e: `Base` and `PR` with `XE`. -/
+abbrev PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+    (sc : Scratches) (a : ProductsArgs) : (Nat → BitVec 64) → MachineData → Prop :=
+  fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XE σ0 m0 a) g d
+
+/-- At cut `c` of part e. -/
+abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+    (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (c : Cut2) (st : MachineState) : Prop :=
+  ∃ g, At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c (PE rt σ0 m0 T pool wp cell dtpoff sc a) g st
+
+/-- A walk of part e that writes only the stack: `rl_walk` with `XE` carried. -/
+theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
+    {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 A st)
+    (hok : stackOk A Bs (run code jumpTargets stopsE A.i A.S) = true) :
+    Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, AtE k rt S σ0 T pool wp cell dtpoff sc a m0 B st')
+      st := by
+  obtain ⟨g, hA⟩ := hA
+  cases hw : run code jumpTargets stopsE A.i A.S with
+  | none => rw [hw] at hok; cases hok
+  | some lv =>
+    rw [hw] at hok
+    exact Eventually.mono (rl_walk hp hpre hS hAp hBs hA hw hok
+      (fun _ _ _ hg hk hx => xe_carry hg hk hx)) fun _ ⟨B, hB, g', h⟩ => ⟨B, hB, g', h⟩
+
+/-- **`ti0 → tq`**: after `TOPOLOGY`'s initialization, `TOPOLOGY` ready. -/
+theorem ti0_tq (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 ti0 st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 tq) st :=
+  Eventually.mono (e_walk hp hpre hS ti0_plain (by simp [tq_plain]) hA soTi0) fun _ ⟨_, hB, h⟩ => by
+    simp only [List.mem_singleton] at hB; subst hB; exact h
+
+/-- **`ti 8535 → c944`**: after `TOPOLOGY`'s initialization in the dispatch. -/
+theorem ti8535_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (ti 8535) st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944) st :=
+  Eventually.mono (e_walk hp hpre hS (ti_plain 8535) (by simp [c944_plain]) hA soTi8535) fun _ ⟨_, hB, h⟩ => by
+    simp only [List.mem_singleton] at hB; subst hB; exact h
+
+/-- **`ti 8539 → c947`**: after `POOL`'s initialization. -/
+theorem ti8539_c947 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (ti 8539) st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947) st :=
+  Eventually.mono (e_walk hp hpre hS (ti_plain 8539) (by simp [c947_plain]) hA soTi8539) fun _ ⟨_, hB, h⟩ => by
+    simp only [List.mem_singleton] at hB; subst hB; exact h
+
+/-- **`sf → sl` or the teardown**: after the serial fold's closure, the next chunk or part f. -/
+theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 sf st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 sl st' ∨
+      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (cutF 8350) st') st :=
+  Eventually.mono (e_walk hp hpre hS sf_plain (by simp [sl_plain, cutF_plain]) hA soSf) fun _ ⟨_, hB, h⟩ => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
+    rcases hB with rfl | rfl
+    · exact .inl h
+    · exact .inr h
+
+end
+
+end
+
+end ProverAsm.Bus.X64.Products.RL.E

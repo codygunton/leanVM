@@ -18,6 +18,10 @@ and `e_call` are `pstep` and `pcall` with those ranges discharged.
 `Plain`: a cut with no region past the `ProverState`; its aliases and bounds are `cut3`'s, so a
 leaf into it (`e_next`) needs no fresh region, alias or bound. `rl_leaf`: a leaf between two
 `Plain` cuts that writes only the stack, `PR` carried.
+
+`PR.rtCall`: `PR` across a runtime call (`RtPost`), the pool kept by the call's footprint missing its
+bytes (`foot_not_pool`), the trees' states and the `SplitEq`'s tables by the live blocks kept
+(`VecLive.rtCall`); `callee_rtPreM`, the callee's `RtPre` from `RtAtM`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL
@@ -26,6 +30,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open R BIN
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 set_option Elab.async false
 
@@ -306,9 +311,6 @@ theorem e_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   e_step hpre hS hAs hBp.std hA hm hpc hok hkeys hL hH (fresh2_none (le_of_eq hBp.length))
     (hBp.alias _ _) (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil) hQ
 
-/-- `PR`'s ghosts: `D`, `IN_TASK`'s address and region, the `Leaves`', the trees' states. -/
-def PRG (j : Nat) : Prop := j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)
-
 /-- The ghosts no leaf of `RL` between its cuts sets: `PR`'s, `IN_TASK`'s byte's (41), the
 `SplitEq`'s (`loBits` at 295, its tables at 1000 to 1012). -/
 def rlKeep (j : Nat) : Bool :=
@@ -349,7 +351,7 @@ theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hlim : ∀ q ∈ lim, StackLim q = true ∨
       ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
     (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x)
-    (hX : ∀ σr, RtAt rt σ0 m0 σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
@@ -424,6 +426,166 @@ theorem rl_walk {code : List Directive} {jt : List (Nat × Nat)} {stops : List N
     (fun j hj => hkeep j (rlKeep_PRG hj)) (fun q hq => .inl (hstk' q hq))
     (fun x hx => E.stackLim_scratch hpre hS hAp.std hA.fixed hA.p.1 hstk' hx)
     (fun σr _ hx => hX σr _ _ (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hx)⟩
+
+end
+
+
+/-! ## Across a runtime call -/
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+omit [Host] in
+/-- A byte `PoolReady` reads (`PoolFoot`): one a dispatch reads, or a worker's scratch cell. -/
+theorem PoolFoot.reads [Kraken.Labels] {pool wp cell : BitVec 64} {d : DataMem} {q : BitVec 64}
+    (h : PoolFoot T pool wp cell sc q) :
+    DispatchReads pool wp T cell d q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q := by
+  rcases h with h | h | (h | h | h) | h | h
+  · exact .inl (.inl (.inl h))
+  · exact .inl (.inl (.inr (.inl h)))
+  · exact .inl (.inr (.inl h))
+  · exact .inl (.inr (.inr (.inl h)))
+  · exact .inl (.inr (.inr (.inr (.inr h))))
+  · exact .inl (.inr (.inr (.inr (.inl h))))
+  · exact .inr h
+
+omit [Host] in
+/-- **`PoolReady`'s bytes are data memory.** -/
+theorem poolFoot_mapped [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {d : DataMem}
+    (h : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (hq : PoolFoot T pool wp cell sc q) :
+    (d.get? q).isSome := by
+  obtain ⟨⟨_, _, ht0, ht8, ht16, -⟩, ⟨h1, h2, h3, -, -, -, -, -, -, h10, -, -, h13⟩, ⟨_, hw⟩, htls⟩ := h
+  have of : ∀ {b : BitVec 64} {n : Nat}, Mapped d b n → InRange b n q → (d.get? q).isSome := fun hm hr => by
+    have := hm _ hr
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  rcases hq with hq | hq | (hq | hq | hq) | hq | ⟨i, hi, hq⟩
+  · exact of h3 hq
+  · exact of h10 hq
+  · exact of (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1 : Mapped d _ (8 + 8 + 4)) hq
+  · exact of (Mapped.append h1.1 h2.1 : Mapped d _ (8 + 4)) hq
+  · exact of h13.1 hq
+  · exact of hw.1 hq
+  · exact of (htls i hi).1.2.2.2.2.2.2.2.2 hq
+
+/-- **A callee's runtime precondition** (`callee_rtPre`), the runtime's memory what a call may change
+at the entry (`RtAtM`). -/
+theorem callee_rtPreM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
+    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAtM rt σ0 m0 T sc.lines σ d) :
+    RtPre rt Sr σ d := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := id hl
+  have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
+  refine ⟨⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
+    fun x hx ho => rtMem_not_stack hpre (hrt.2.2 x ho) (callee_stack hpre hSr hl hd hx).1,
+    hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
+  have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
+      rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - 8 - Sr + i - ((rspOf m0).toNat - S)) := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
+      toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
+    omega
+  rw [he]
+  exact hk _ (hs.2.2 _ (by omega))
+
+/-- **A runtime call's footprint misses `PoolReady`'s bytes**: the call entered at `d1` from the
+local area's base (RSP `l - 8`, `Sr` bytes of stack), the runtime at `σ` (`RtAtM`) and the pool
+ready there with the scratches holding any lines; the runtime's bytes, the callee's stack and
+unmapped bytes (`RtFoot`). -/
+theorem foot_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d1 : MachineData} (hd : rspOf d1 = l - 8#64)
+    {σ : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines σ d1) {lines : Nat → BitVec 64 × Nat}
+    (hp : PoolReady σ T pool wp cell { sc with lines := lines } d1.dmem) {q : BitVec 64}
+    (hq : PoolFoot T pool wp cell sc q) : ¬RtFoot σ Sr d1 q := by
+  rintro (ho | hs | hn)
+  · rcases PoolFoot.reads (d := m0.dmem) hq with hD | ⟨i, hi, hc⟩
+    · obtain ⟨-, hno, -, hnr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hD
+      rcases hrt.2.2 q ho with h | h | ⟨i, hi, h⟩
+      · exact hno h
+      · have := poolFoot_mapped hpre.2.2.2.1 hq
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+      · exact hnr ⟨lineBlock (sc.lines i), List.mem_append_left _ (List.mem_flatMap.mpr
+          ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), h⟩
+    · exact (hp.2.2.2 i hi).2.2.2 q hc ho
+  · exact PoolFoot.not_stack hpre (callee_stack hpre hSr hl hd
+      (show scratchRet d1 Sr q from Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _))).1 hq
+  · have := poolFoot_mapped hp hq
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    cases this
+
+omit [Host] in
+/-- **A `Vec`'s block across a runtime call** that keeps mapped memory mapped and the live blocks
+live (`KeepsLive`), the runtime's memory after it apart from them (`LiveApart`). -/
+theorem VecLive.rtCall {σ σ' : RtState} {d d' : MachineData} {sz : Nat} {cap ptr : BitVec 64}
+    (h : VecLive σ0 m0 a σ d sz cap ptr) (hk : Kept d.dmem d'.dmem) (hkl : KeepsLive σ σ')
+    (hla : LiveApart σ' d'.dmem) : VecLive σ0 m0 a σ' d' sz cap ptr :=
+  h.imp_right fun ⟨hl, hb⟩ => ⟨hkl _ hl, hb.imp_left fun hb =>
+    ⟨fun i hi => hk _ (hb.1 i hi), hb.2.1, fun i hi => ⟨(hb.2.2 i hi).1, hla.1 _ (hkl _ hl) i hi⟩⟩⟩
+
+omit [Host] in
+/-- **The `SplitEq`'s tables across a runtime call** (`VecLive.rtCall`), ghosts 1000 to 1012 kept. -/
+theorem SplitEqLive.rtCall {σ σ' : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (h : SplitEqLive σ0 m0 a σ g d) (hg : ∀ j, 1000 ≤ j → j < 1013 → g' j = g j)
+    (hk : Kept d.dmem d'.dmem) (hkl : KeepsLive σ σ') (hla : LiveApart σ' d'.dmem) :
+    SplitEqLive σ0 m0 a σ' g' d' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  unfold SplitEqLive
+  rw [hg 1012 (by omega) (by omega), hg 1002 (by omega) (by omega), hg 1009 (by omega) (by omega),
+    hg 1010 (by omega) (by omega), hg 1000 (by omega) (by omega), hg 1004 (by omega) (by omega)]
+  exact ⟨h1.rtCall hk hkl hla, h2.rtCall hk hkl hla, h3.rtCall hk hkl hla⟩
+
+/-- **`PR` across a runtime call** (`RtPost`, the runtime from `σ` to `σ'`, the caller giving it
+`G`), entered at `d1` from the local area's base (RSP `l - 8`, `Sr` bytes of stack) with `PR`'s
+runtime facts at `σ` (`hrt`, `hlive`, `hpool`, `htr`, from `h.rt`): the call keeps the live blocks
+(`KeepsLive`), and `G` misses `PoolReady`'s bytes (`hGp`) and is memory a call may change at the
+entry (`hGm`); the call's other footprint (the runtime's bytes, the callee's stack, unmapped bytes)
+misses the pool by `foot_not_pool`. `Base` at the new ghosts `g'`, which keep `PR`'s (`PRG`), and the
+part's facts `X'` at `σ'` given. -/
+theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) (hk0 : Kept m0.dmem d1.dmem)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
+    (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d1) {σ σ' : RtState}
+    (hrt : RtAtM rt σ0 m0 T sc.lines σ d1)
+    (hlive : ∀ b ∈ σ0.live, b ∉ a.taken → b ∉ sc.blocks T → b ∈ σ.live)
+    (hpool : PoolNow σ0 m0 σ T pool wp cell sc d1.dmem) (htr : TreesLive σ0 m0 a σ g d1)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
+    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) (hGm : ∀ x, G x → RtMem σ0 T sc.lines m0.dmem x)
+    (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
+    PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d2 := by
+  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
+  have hk : Kept d1.dmem d2.dmem := hsv.2
+  obtain ⟨lines, hpr, hli⟩ := hpool
+  have hfoot : ∀ x, (σ.own x ∨ scratch d1 Sr x ∨ G x ∨ (d1.dmem.get? x).isNone) →
+      ¬PoolFoot T pool wp cell sc x := fun x hx hf => by
+    rcases hx with hx | hx | hx | hx
+    · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inl hx)
+    · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inl hx))
+    · exact hGp x hx hf
+    · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inr hx))
+  refine h.at hb hg ⟨hinv, ⟨hla, hgot⟩, fun p hp => ?_⟩ (fun b hb h1 h2 => hkl b (hlive b hb h1 h2))
+    ⟨lines, PoolReady.keep hpr hk hso (fun q hr hf => hfoot q hr hf)
+      (fun i hi h0 => hkl _ ((hpr.2.2.2 i hi).2.1 h0)) (fun i hi p hp ho => ?_), hli⟩
+    (fun t => ⟨(htr t).1.rtCall hk hkl hla, (htr t).2.1.rtCall hk hkl hla, (htr t).2.2.rtCall hk hkl hla⟩) hX
+  · rcases hown p hp with h | h | h
+    · exact hrt.2.2 p h
+    · refine .inr (.inl ?_)
+      cases h0 : m0.dmem.get? p
+      · rfl
+      · have := hk0 p (by rw [h0]; rfl)
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+    · exact hGm p h
+  · rcases hown p ho with h | h | h
+    · exact h
+    · have := poolFoot_mapped hpr (q := p) (.inr (.inr (.inr (.inr ⟨i, hi, hp⟩))))
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+    · exact absurd (.inr (.inr (.inr (.inr ⟨i, hi, hp⟩)))) (hGp p h)
 
 end
 
