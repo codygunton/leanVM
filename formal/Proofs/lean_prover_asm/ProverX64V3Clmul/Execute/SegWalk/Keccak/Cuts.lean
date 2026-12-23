@@ -168,11 +168,13 @@ structure Rounds [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   nbump : s.seg.nbump + 13 < 2 ^ 8
 
 /-- **After the base** (directive 6768, `.LBB520_1096`), `base` the output's base cell in range:
-the rounds' end with the output; RCX `base`. -/
+the rounds' end with the output; RCX `base`, below `MAX_CELLS` (the writes keep it as a `u32`,
+directives 6769 and 7313). -/
 structure BaseDone [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (out : Nat) (s : SegMem GPow) (base : Nat)
     (m : MachineData) : Prop extends Rounds c la hk ks lanes out s (keccakF1600 lanes) m where
   rcx : (reg m .rcx).toNat = base
+  baseLt : base < maxCells
 
 /-- **At the row** (directive 8143, `.LBB520_1370`), after the write, the machine at `s`: RBX the
 segment. -/
@@ -288,7 +290,8 @@ abbrev PlacedSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
 advanced. -/
 def RowSpec (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
     Prop :=
-  ∀ lanes s m, Side c → RowPre c la hk ks lanes s m →
+  ∀ mo tail b8 cap out x flags lanes s m, Pre c mo tail b8 cap out x flags la hk ks → Side c →
+    RowPre c la hk ks lanes s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
           Next c (fw c) la hk ks (ks.push lanes) (s.row 5) (c.pc + 1) c.fp st.data) ∨
