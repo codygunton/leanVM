@@ -128,6 +128,12 @@ public section
 theorem okBinLp : edgeOk2 (srcσ wkBin.S0 σBinLp) Products.bin lp 26 wkBin.S0 R.lims = true := by
   decide +kernel
 
+/-- `bin → lp`: the ghosts (the point empty, the layer `D`), the leaf writing only the stack and not
+the values at 2944. -/
+theorem binLp : srcσ wkBin.S0 σBinLp = [(150, .lit 0), (151, .lit 8), (152, .var 26), (153, .lit 0)] ∧
+    writesWithin wkBin.S0 R.stk = true ∧ ∀ i < 72, findWrite 8 (2944 + i) wkBin.S0.mem = none := by
+  decide +kernel
+
 theorem okLpHd : edgeOk2 (srcσ wkLp.S0 σLpHd) lp hd 26 wkLp.S0 R.lims = true := by
   decide +kernel
 
