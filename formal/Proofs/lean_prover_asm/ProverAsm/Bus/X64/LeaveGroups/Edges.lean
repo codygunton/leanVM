@@ -110,9 +110,12 @@ theorem b6_cp : edgeOk2 σCp b6 cp 6 wB6.S0 [] = true := by decide +kernel
 theorem b6_b8 : edgeOk2 σB8 b6 b8 6 wB6.S1 [] = true := by decide +kernel
 theorem b8_on : edgeOk2 σOn b8 on 6 wB8.S1 [] = true := by decide +kernel
 theorem b8_cp : edgeOk2 σCp b8 cp 6 wB8.S2 [] = true := by decide +kernel
-theorem cp_cp : edgeOk2 σCp2 cp cp 6 wCp.S8 [(0, 0, 256), (6, 0, 1368)] = true := by decide +kernel
-theorem cp_fr : edgeOk2 σNx cp fr 6 wCp.S9 [(0, 0, 256), (6, 0, 1368)] = true := by decide +kernel
-theorem cp_h : edgeOk2 σNx cp h 6 wCp.S9 [(0, 0, 256), (6, 0, 1368)] = true := by decide +kernel
+/-- A copy's ranges: the frame's spills and the three limbs of each of its eight rows. -/
+def cpLim : List (Nat × Nat × Nat) := (0, 0, 256) :: (List.range 8).map fun p ↦ (6, 192 * p, 192 * p + 24)
+
+theorem cp_cp : edgeOk2 σCp2 cp cp 6 wCp.S8 cpLim = true := by decide +kernel
+theorem cp_fr : edgeOk2 σNx cp fr 6 wCp.S9 cpLim = true := by decide +kernel
+theorem cp_h : edgeOk2 σNx cp h 6 wCp.S9 cpLim = true := by decide +kernel
 theorem on_on : edgeOk2 σOn2 on on 6 wOn.S0 [(0, 0, 256), (6, 0, 96)] = true := by decide +kernel
 theorem on_fr : edgeOk2 σNx on fr 6 wOn.S1 [(0, 0, 256), (6, 0, 96)] = true := by decide +kernel
 theorem on_h : edgeOk2 σNx on h 6 wOn.S1 [(0, 0, 256), (6, 0, 96)] = true := by decide +kernel
@@ -125,12 +128,14 @@ def onWords (Sy : SState) : Bool :=
 theorem on_words0 : onWords wOn.S0 = true := by decide +kernel
 theorem on_words1 : onWords wOn.S1 = true := by decide +kernel
 
-/-- The next group's words, in the frame. -/
-def nxWords (Sy : SState) : Bool :=
-  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 24 (.bin .add .W64 (.var 27) (.lit 1)) &&
-  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 40 (.bin .add .W64 (.lit 1536) (.var 32)) &&
-  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 48 (.bin .add .W64 (.lit 64) (.var 33)) &&
-  ProverAsm.Bus.X64.LayoutTables.wrote Sy 0 56 (.bin .add .W64 (.lit 1536) (.var 34))
+/-- A copy's words: limb `l` of row `p` (region 6, `192 p + 8 l`) is the word of lane `p`'s limb `l` of the
+`F192x8` (region 7, `96 (p / 4) + 32 l + 8 (p % 4)`). -/
+def cpWords (Sy : SState) : Bool :=
+  (List.range 8).all fun p ↦ (List.range 3).all fun l ↦
+    ProverAsm.Bus.X64.LayoutTables.wrote Sy 6 (192 * p + 8 * l) (.load 7 (96 * (p / 4) + 32 * l + 8 * (p % 4)) 8)
+
+theorem cp_words8 : cpWords wCp.S8 = true := by decide +kernel
+theorem cp_words9 : cpWords wCp.S9 = true := by decide +kernel
 
 end
 
