@@ -98,7 +98,7 @@ theorem heap_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact hown0 h
     · rw [Option.isNone_iff_eq_none.mp h] at hmap
       cases hmap
-    · exact hA.outer r b n hbr hnb i hi (.inr (.inr (.inr (line_blocks h))))
+    · exact hA.outer r b n hbr hnb i hi (Out.line (line_blocks h))
     · exact hA.outer r b n hbr hnb i hi (.inr (.inr (.inl h)))
   · obtain rfl : r = 24 := by omega
     have e : (A.envAt k g st.data).regions[24]? = some (g taskG, 1) := htask

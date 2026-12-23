@@ -463,12 +463,16 @@ theorem not_inRange_past {a : BitVec 64} {n i : Nat} (hi : n ≤ i) (h2 : i < 2 
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
   omega
 
-/-- **The `ProverState` across writes to the stack and to its sponge's 240 bytes**, holding the sponge
-`sp'` after them. -/
-theorem PsAt.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+/-- **The `ProverState` across writes to the stack, to its sponge's 240 bytes and off the heap** (none
+of the runtime's at the entry, data memory then, no argument's, round constant's or entry line's
+byte), holding the sponge `sp'` after them. -/
+theorem PsAt.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
     {d d' : MachineData} {sp sp' : Sponge} {bytes : List UInt8} (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, R x → scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x) (hfs : TranscriptTier.FsAt d'.dmem (reg m0 .rdx) sp') :
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x ∨
+      (¬σ0.own x ∧ ¬Unm m0 x ∧ ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
+        ¬InRegions (sc.blocks T) x))
+    (hfs : TranscriptTier.FsAt d'.dmem (reg m0 .rdx) sp') :
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp' bytes d' := by
   obtain ⟨pv, ⟨-, hpf, hoh, hob, hsl, hslots, hdj⟩, hprov, hrcAt⟩ := h
   have hps := ps_mem (m0 := m0) (a := a)
@@ -476,21 +480,29 @@ theorem PsAt.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   have hsz : TranscriptTier.psSize = 288 := rfl
   have hvs : TranscriptTier.vecSize = 24 := rfl
   /- the bytes from 240 on: off the stack, past the sponge -/
-  have hpsR : ∀ i, 240 ≤ i → i < 288 → ¬R (reg m0 .rdx + BitVec.ofNat 64 i) := fun i h1 h2 hr =>
-    (hR _ hr).elim (regions_not_stack hpre ⟨_, hps, inRange_add_self h2⟩)
-      (not_inRange_past h1 (by unfold NoWrap at hnw; omega))
+  have hpsR : ∀ i, 240 ≤ i → i < 288 → ¬R (reg m0 .rdx + BitVec.ofNat 64 i) := fun i h1 h2 hr => by
+    rcases hR _ hr with h | h | h
+    · exact regions_not_stack hpre ⟨_, hps, inRange_add_self h2⟩ h
+    · exact not_inRange_past h1 (by unfold NoWrap at hnw; omega) h
+    · exact h.2.2.1 ⟨_, List.mem_append_left _ hps, inRange_add_self h2⟩
   /- a block's bytes: the entry's blocks' off the stack, the blocks' now apart from the `ProverState` -/
-  have hstk : ∀ b ∈ a.ps.heap.blocks, ∀ y, InRange b.1 b.2 y → ¬scratchRet m0 S y := fun b hb y hy =>
-    regions_not_stack hpre ⟨b, by
+  have hreg : ∀ b ∈ a.ps.heap.blocks, ∀ y, InRange b.1 b.2 y →
+      InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) y := fun b hb y hy =>
+    ⟨b, List.mem_append_left _ (by
       simp only [ProductsArgs.regions, List.mem_append]
-      exact .inl (.inr (List.mem_cons_of_mem _ hb)), hy⟩
+      exact .inl (.inr (List.mem_cons_of_mem _ hb))), hy⟩
+  have hstk : ∀ b ∈ a.ps.heap.blocks, ∀ y, InRange b.1 b.2 y → ¬scratchRet m0 S y := fun b hb y hy =>
+    regionsRc_not_stack hpre (hreg b hb y hy)
   have hsp : ∀ b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, ∀ y, InRange b.1 b.2 y →
       ¬InRange (reg m0 .rdx) 240 y := fun b hb y hy h =>
     not_both hnw (hdj.1 b (List.mem_cons_of_mem _ hb)) ((List.pairwise_cons.mp hdj.2).1 b hb)
       (show _ < 288 from Nat.lt_of_lt_of_le h (by decide)) hy
   have hheap : ∀ b ∈ a.ps.heap.blocks, b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks →
-      ∀ y, InRange b.1 b.2 y → ¬R y := fun b hb hb' y hy hr =>
-    (hR y hr).elim (hstk b hb y hy) (hsp b hb' y hy)
+      ∀ y, InRange b.1 b.2 y → ¬R y := fun b hb hb' y hy hr => by
+    rcases hR y hr with h | h | h
+    · exact hstk b hb y hy h
+    · exact hsp b hb' y hy h
+    · exact h.2.2.1 (hreg b hb y hy)
   refine ⟨pv, ⟨hfs, BytesVecAt.keep hpf hk hs
       (fun i hi => by rw [addr_add]; exact hpsR _ (by show 240 ≤ 240 + i; omega) (by show 240 + i < 288; omega)) fun i hi => ?_,
     VecHdrAt.keep hoh hs (fun i hi => by rw [addr_add]; exact hpsR _ (by show 240 ≤ 264 + i; omega) (by show 264 + i < 288; omega)),
@@ -501,15 +513,27 @@ theorem PsAt.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     have hb' : b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks :=
       List.mem_append_left _ (List.mem_append_left _ hb)
     intro hr
-    refine (hR _ hr).elim ?_ (hsp b hb' _ hx)
-    rcases hprov with he | hh
-    · rw [he] at hb
-      exact hstk b (List.mem_append_left _ (List.mem_append_left _ hb)) _ hx
-    · have e : b.1 + BitVec.ofNat 64 (pv.ptr + BitVec.ofNat 64 i - b.1).toNat = pv.ptr + BitVec.ofNat 64 i := by
-        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    have e : b.1 + BitVec.ofNat 64 (pv.ptr + BitVec.ofNat 64 i - b.1).toNat = pv.ptr + BitVec.ofNat 64 i := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    rcases hR _ hr with hr | hr | hr
+    · rcases hprov with he | hh
+      · rw [he] at hb
+        exact hstk b (List.mem_append_left _ (List.mem_append_left _ hb)) _ hx hr
+      · have := (hh b hb).2.2 _ hx
+        rw [e] at this
+        exact this.2.2 hr
+    · exact hsp b hb' _ hx hr
+    · rcases hprov with he | hh
+      · rw [he] at hb
+        exact hr.2.2.1 (hreg b (List.mem_append_left _ (List.mem_append_left _ hb)) _ hx)
       have := (hh b hb).2.2 _ hx
       rw [e] at this
-      exact this.2.2
+      rcases this.1 with h | h | ⟨c, hc, hxc⟩
+      · exact hr.1 h
+      · exact hr.2.1 h
+      · rcases List.mem_append.mp hc with hc | hc
+        · exact hr.2.2.1 ⟨c, List.mem_append_left _ (freed_mem hc), hxc⟩
+        · exact hr.2.2.2 ⟨c, hc, hxc⟩
   · rw [addr_add]
     have hlt : i < a.ps.heap.openings.cap.toNat := Nat.lt_of_lt_of_le hi hoh.2.2.2
     obtain ⟨b, hb, hx⟩ := vec_byte (size := TranscriptTier.vecSize) (len := i + 1) hlt (by
@@ -525,14 +549,25 @@ theorem PsAt.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   · have hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
         (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
       ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩
-    rcases hR _ hr with h | h
+    rcases hR _ hr with h | h | h
     · exact regionsRc_not_stack hpre hx h
+    rotate_left
+    · exact h.2.2.1 hx
     · have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
         (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
           List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_singleton_self _)
       obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
         (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
       exact not_both hnw hnwr hP (show _ < 288 from Nat.lt_of_lt_of_le h (by decide)) (inRange_add_self hi)
+
+/-- **The `ProverState` across writes to the stack and to its sponge's 240 bytes** (`PsAt.frameT`),
+holding the sponge `sp'` after them. -/
+theorem PsAt.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d d' : MachineData} {sp sp' : Sponge} {bytes : List UInt8} (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ InRange (reg m0 .rdx) 240 x) (hfs : TranscriptTier.FsAt d'.dmem (reg m0 .rdx) sp') :
+    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp' bytes d' :=
+  h.frameT hpre hs hk (fun x hr => (hR x hr).imp_right .inl) hfs
 
 /-- **The `ProverState` across writes to the stack.** -/
 theorem PsAt.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
@@ -582,24 +617,30 @@ theorem psRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     (hx : InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) : ¬σ.own x :=
   fun ho => psRc_not_heap hpre hx (hrt.2.2 _ ho)
 
-/-- **The `ProverState` across a runtime call** (`RtPost`, the runtime from `σ` to `σ'` keeping the
-live blocks, the caller giving it `G`) entered at `d1` from the local area's base (RSP `l - 8`, `Sr`
-bytes of stack), the runtime at `σ` along the call (`RtAtM`): its bytes and its blocks', live, are
-none of the runtime's, data memory and off the stack; `G` misses the arguments, the round constants
-and the live blocks. -/
-theorem PsAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+/-- **The `ProverState` across a runtime call** (`RtPost`, the runtime from `σ` to `σ'`, the caller
+giving it `G`) entered at `d1` from the local area's base (RSP `l - 8`, `Sr` bytes of stack), the
+runtime at `σ` along the call (`RtAtM`), that keeps the live blocks of `F` (`hkl`), the state's
+blocks among them (`hF`, the proof's `Vec` read at `240`): its bytes and its blocks', live, are none
+of the runtime's, data memory and off the stack; `G` misses the state's 288 bytes, the round
+constants and the live blocks of `F`. -/
+theorem PsAt.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ σ' : RtState} {d1 d2 : MachineData}
     (hd : rspOf d1 = l - 8#64) {sp : Sponge} {bytes : List UInt8}
     (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d1) (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1)
-    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
-    (hG : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
-      ¬InRegions σ.live x) :
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) {F : BitVec 64 × Nat → Prop}
+    (hkl : ∀ b ∈ σ.live, F b → b ∈ σ'.live)
+    (hF : ∀ pv : TranscriptTier.VecHdr, WordAt d1.dmem (reg m0 .rdx + BitVec.ofNat 64 240) 8 pv.cap.toNat →
+      WordAt d1.dmem (reg m0 .rdx + BitVec.ofNat 64 240 + 8#64) 8 pv.ptr.toNat →
+      ∀ b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, F b)
+    (hG : ∀ x, G x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x) ∧
+      ∀ b ∈ σ.live, F b → ¬InRange b.1 b.2 x) :
     PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) sp bytes d2 := by
   have hla' := hpost.2.2.1
   have hso := hpost.2.2.2.1
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hla : LiveApart σ d1.dmem := hrt.2.1.1
   obtain ⟨pv, hP, hprov, hrcAt⟩ := h
+  have hFb := hF pv hP.2.1.1.1 hP.2.1.1.2.1
   have hstk : ∀ y, scratch d1 Sr y → scratchRet m0 S y := fun y hy =>
     (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le hy (Nat.le_add_right _ _))).1
   /- the blocks: the entry's, off the stack, or the proof's handed out during the call -/
@@ -619,17 +660,7 @@ theorem PsAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inl (.inr hb))
     · exact hent (by simp only [TranscriptTier.PsHeap.blocks, List.mem_append]; exact .inr hb)
   have hlive := ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP
-  have hbl : ∀ b ∈ ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, b ∈ σ.live := by
-    obtain ⟨-, hpr, -, hol, hsl, hslots, -⟩ := hP
-    intro r hr
-    unfold TranscriptTier.PsHeap.blocks at hr
-    rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · exact (hpr.2.1 r hr).1
-      · exact (hol r hr).1
-    · obtain ⟨v, hv, hr⟩ := List.mem_flatMap.mp hr
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-      exact ((hslots i (hsl ▸ hi) hi).2.1 r hr).1
+  have hbl := ProverAsm.Transcript.X64Tier.ProverStateAt.live hP
   have hR : ∀ p, InRegions ((reg m0 .rdx, TranscriptTier.psSize) ::
       ({ a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks) p →
       ¬(σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone) := by
@@ -642,17 +673,19 @@ theorem PsAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
       rcases hr with hr | hr | hr | hr
       · exact psRc_not_own hpre hrt (.inl hp) hr
       · exact regionsRc_not_stack hpre hps (hstk _ hr)
-      · exact (hG _ hr).1 hps
+      · exact (hG _ hr).1 (.inl hp)
       · rw [Option.isNone_iff_eq_none.mp hr] at hmap; cases hmap
     · rcases hr with hr | hr | hr | hr
       · exact hla.1 b (hbl b hb') i hi hr
       · exact hblk b hb' _ hp (hstk _ hr)
-      · exact (hG _ hr).2 ⟨b, hbl b hb', hp⟩
+      · exact (hG _ hr).2 b (hbl b hb') (hFb b hb') hp
       · rw [Option.isNone_iff_eq_none.mp hr] at hmap; cases hmap
-  refine ⟨pv, ProverAsm.Transcript.X64Tier.ProverStateAt.keep hP hkl hk hso hR,
+  have hpb : ∀ b ∈ pv.block 1, b ∈ σ'.live := fun b hb =>
+    have hb' := List.mem_append_left _ (List.mem_append_left _ hb)
+    hkl b (hbl b hb') (hFb b hb')
+  refine ⟨pv, ProverAsm.Transcript.X64Tier.ProverStateAt.keepF hP (fun b hb hl => hkl b hl (hFb b hb)) hk hso hR,
     hprov.imp_right fun hh b hb => ⟨fun i hi => hk _ ((hh b hb).1 i hi), (hh b hb).2.1, fun i hi =>
-      ⟨((hh b hb).2.2 i hi).1, hla'.1 b (hkl b (hbl b (List.mem_append_left _ (List.mem_append_left _ hb)))) i hi,
-        ((hh b hb).2.2 i hi).2.2⟩⟩,
+      ⟨((hh b hb).2.2 i hi).1, hla'.1 b (hpb b hb) i hi, ((hh b hb).2.2 i hi).2.2⟩⟩,
     BytesAt.keep hrcAt hso fun i hi hr => ?_⟩
   have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize :=
     ProverAsm.Keccak.X64.Scalar.rcBytes_length
@@ -663,8 +696,23 @@ theorem PsAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   rcases hr with hr | hr | hr | hr
   · exact psRc_not_own hpre hrt (.inr hx) hr
   · exact regionsRc_not_stack hpre hrc (hstk _ hr)
-  · exact (hG _ hr).1 hrc
+  · exact (hG _ hr).1 (.inr hx)
   · rw [hrcAt i hi] at hr; cases hr
+
+/-- **The `ProverState` across a runtime call** that keeps the live blocks (`PsAt.rtCallF`), `G`
+missing the arguments, the round constants and the live blocks. -/
+theorem PsAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ σ' : RtState} {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) {sp : Sponge} {bytes : List UInt8}
+    (h : PsAt S σ0 m0 T sc a σ (reg m0 .rdx) sp bytes d1) (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d1)
+    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ')
+    (hG : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x ∧
+      ¬InRegions σ.live x) :
+    PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) sp bytes d2 :=
+  PsAt.rtCallF hpre hSr hl hd h hrt hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
+    (fun _ _ _ _ _ => trivial) fun x hx => ⟨fun h => (hG x hx).1 (h.elim
+      (fun h => ⟨_, List.mem_append_left _ ps_mem, h⟩) fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩),
+      fun b hb _ hin => (hG x hx).2 ⟨b, hb, hin⟩⟩
 
 /-- **A live block handed out during the call** (`NewBlkM`) is off a runtime call's footprint
 (`RtFoot`), entered at `d1` from the local area's base: none of the runtime's (`LiveApart`), off the
@@ -739,16 +787,18 @@ theorem ProofApart.apart {g : Nat → BitVec 64} {d : MachineData} (h : ProofApa
   hla.2.1.forall (hpl c hc).1 hbl fun e => h pv hv.1 hv.2.1 c hc (e ▸ hb)
 
 omit [Host] in
-/-- **The block from a key across writes** that miss the layers' `Vec`s' words (`hlay`) and the
-scratch cells' capacities and pointers (`hcell`), under ghosts that keep the layers' and the
-clones': the block from `k` after them was the block from `k` before. -/
-theorem KeyBlk.frame {g g' : Nat → BitVec 64} {d d' : MachineData}
+/-- **The block from a key across writes** that miss the words `k` reads: a layer's words for
+`k = .lvl t j` (`hlay`), a scratch cell's capacity and pointer for `k = .line i` (`hcell`), under
+ghosts that keep the layers' and the clones': the block from `k` after them was the block from `k`
+before. -/
+theorem KeyBlk.frameK {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
-    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hlay : ∀ t : Fin 3, ∀ j < (g (122 + 3 * t.val)).toNat, ∀ i < 16,
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) {k : BlkKey}
+    (hlay : ∀ (t : Fin 3) j, k = .lvl t j → j < (g (122 + 3 * t.val)).toNat → ∀ i < 16,
       ¬R (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i))
-    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
-    {k : BlkKey} {c : BitVec 64 × Nat} (hcb : KeyBlk T sc a g' d' k c) : KeyBlk T sc a g d k c := by
+    (hcell : ∀ i, k = .line i → i < T → ∀ o, 8 ≤ o → o < 24 →
+      ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
+    {c : BitVec 64 × Nat} (hcb : KeyBlk T sc a g' d' k c) : KeyBlk T sc a g d k c := by
   have hs' : SameOutside d'.dmem d.dmem R := fun p hp => (hs p hp).symm
   have e0 (t : Fin 3) := hg (120 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
   have e1 (t : Fin 3) := hg (121 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
@@ -759,16 +809,29 @@ theorem KeyBlk.frame {g g' : Nat → BitVec 64} {d d' : MachineData}
   | .lvl t j, ⟨hj, cap, q, hc0, hc8, he⟩ =>
     rw [e1 t] at hc0 hc8
     rw [e2 t] at hj
-    refine ⟨hj, cap, q, UsizeAt.keep hc0 hs' fun i hi => hlay t j hj i (by omega), UsizeAt.keep hc8 hs' fun i hi => ?_, he⟩
+    refine ⟨hj, cap, q, UsizeAt.keep hc0 hs' fun i hi => hlay t j rfl hj i (by omega),
+      UsizeAt.keep hc8 hs' fun i hi => ?_, he⟩
     rw [off, addr_add]
-    exact hlay t j hj _ (by omega)
+    exact hlay t j rfl hj _ (by omega)
   | .line i, ⟨hi, cap, q, h8, h16, hcap, he⟩ =>
     refine ⟨hi, cap, q, ProverAsm.Transcript.X64Tier.WordAt.keep h8 hs' fun j hj => ?_,
       ProverAsm.Transcript.X64Tier.WordAt.keep h16 hs' fun j hj => ?_, hcap, he⟩
     · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
-      exact hcell i hi _ (by omega) (by omega)
+      exact hcell i rfl hi _ (by omega) (by omega)
     · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
-      exact hcell i hi _ (by omega) (by omega)
+      exact hcell i rfl hi _ (by omega) (by omega)
+
+omit [Host] in
+/-- **The block from a key across writes** that miss the layers' `Vec`s' words (`hlay`) and the
+scratch cells' capacities and pointers (`hcell`) (`KeyBlk.frameK`). -/
+theorem KeyBlk.frame {g g' : Nat → BitVec 64} {d d' : MachineData}
+    (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hlay : ∀ t : Fin 3, ∀ j < (g (122 + 3 * t.val)).toNat, ∀ i < 16,
+      ¬R (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i))
+    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o))
+    {k : BlkKey} {c : BitVec 64 × Nat} (hcb : KeyBlk T sc a g' d' k c) : KeyBlk T sc a g d k c :=
+  KeyBlk.frameK hg hs (fun t j _ => hlay t j) (fun i _ => hcell i) hcb
 
 omit [Host] in
 /-- **A block of the call's across writes** (`KeyBlk.frame`): a block of the call's after them was

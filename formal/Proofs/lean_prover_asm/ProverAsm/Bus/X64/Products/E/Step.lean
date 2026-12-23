@@ -135,7 +135,7 @@ theorem rodata_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       ¬PoolMem pool wp T m0.dmem x ∧ ¬InRegions (a.regions m0) x ∧ ¬InRegions (sc.regions T) x := by
   obtain ⟨r, hr, hxr⟩ := hx
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨⟨-, ⟨-, hnw, hst⟩, -⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) hpre.2.2.2.2.2.2.2.2.2.1.2
+  obtain ⟨⟨-, ⟨-, hnw, hst⟩, -⟩, hRA⟩ := And.intro (hpre.2.2.2.2.2.2.2.2.2.1.1 t ht) (rodata_args hpre)
   obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have hs := pre_stack hpre
   have := hs.1
@@ -183,11 +183,12 @@ theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       · exact hno h
       · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
     · exact hna h
-  · rcases h with h | h | h | h
+  · rcases h with h | h | h | h | h
     · exact hno h
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
+    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1 h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap

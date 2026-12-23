@@ -105,7 +105,7 @@ theorem rt_apart [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : 
         · rcases hrt.2.2 _ hx with (h | h | h) | h
           · exact hown0 h
           · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
-          · exact hA.outer r b n hbr hnb i hi (.inr (.inr (.inr (line_blocks h))))
+          · exact hA.outer r b n hbr hnb i hi (Out.line (line_blocks h))
           · exact hA.outer r b n hbr hnb i hi (.inr (.inr (.inl h)))
         · have := unm _ hx
           unfold Unm at this
@@ -179,7 +179,7 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         · fin_cases t <;> decide
         · omega
         · omega))
-      hso hk hR fun σ ⟨ls, h, hlo⟩ =>
+      hso hk hR fun σ _ ⟨ls, h, hlo⟩ =>
         ⟨ls, R.LayersAt.keep h hso hk hN (fun y hy => hAr y (freed_regions hy)), hlo⟩
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
     (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => ?_)
