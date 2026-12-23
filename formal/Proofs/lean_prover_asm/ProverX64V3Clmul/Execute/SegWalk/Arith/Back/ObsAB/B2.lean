@@ -62,40 +62,40 @@ theorem from_CB1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r CB1 (QCB1 r) g s
   · -- `a` written, `b` linked: given up on, `get(k)`
     obtain ⟨ha, hlk⟩ := hc
     simp only [hlk, ↓reduceIte] at hobs
-    refine to_XK hA CB1_ok hg hX hm hpc ok_CB1_XK0.1 (fun hr hdf h12 hbp ↦ ?_) ?_
+    refine to_XK hA CB1_ok hg hX hm hpc ok_CB1_XK0.1 (fun hr hdf h12 hbp h15 ↦ ?_) ?_
     · rw [obsAB_eq, hobs]
       exact MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA hrs hg hm wr_ab.2.2.2.1.1).mono fun _ h ↦ .inr h)
-        (flag_byte hrs hg hm wr_ab.2.2.2.1.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte hrs hg hm wr_ab.2.2.2.1.2) hr (hdf.trans M.df) h12 hbp h15
     · rw [ha, hB, hlk]; decide
   · -- neither written, `b` linked: given up on, `reads`
     obtain ⟨ha, hlk⟩ := hc
     simp only [hlk, ↓reduceIte] at hobs
-    refine to_XR hA CB1_ok hg hX hm hpc ok_CB1_XR0.1 (fun hr hdf h12 hbp ↦ ?_) ?_
+    refine to_XR hA CB1_ok hg hX hm hpc ok_CB1_XR0.1 (fun hr hdf h12 hbp h15 ↦ ?_) ?_
     · rw [obsAB_eq, hobs]
       exact MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA hrs hg hm wr_ab.2.2.2.1.1).mono fun _ h ↦ .inr h)
-        (flag_byte hrs hg hm wr_ab.2.2.2.1.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte hrs hg hm wr_ab.2.2.2.1.2) hr (hdf.trans M.df) h12 hbp h15
     · rw [ha, hB, hlk]; decide
   · -- not linked, the written different: kept, `get(k)`
     obtain ⟨hne, hlk⟩ := hc
     simp only [hlk, ↓reduceIte] at hobs
-    refine to_XK hA CB1_ok hg hX hm hpc ok_CB1_XK1.1 (fun hr hdf h12 hbp ↦ ?_) ?_
+    refine to_XK hA CB1_ok hg hX hm hpc ok_CB1_XK1.1 (fun hr hdf h12 hbp h15 ↦ ?_) ?_
     · rw [obsAB_eq, hobs]
       exact MulMid.frame P.op M (leaf_kept' hA hm)
         (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df)
-        h12 hbp
+        h12 hbp h15
     · rw [hB]
       intro h; rw [h] at hne
       revert hne; cases (((sA r).slot r.ab).1.state) <;> decide
   · -- not linked, the written the same: kept, `reads`
     obtain ⟨hne, hlk⟩ := hc
     simp only [hlk, ↓reduceIte] at hobs
-    refine to_XR hA CB1_ok hg hX hm hpc ok_CB1_XR1.1 (fun hr hdf h12 hbp ↦ ?_) ?_
+    refine to_XR hA CB1_ok hg hX hm hpc ok_CB1_XR1.1 (fun hr hdf h12 hbp h15 ↦ ?_) ?_
     · rw [obsAB_eq, hobs]
       exact MulMid.frame P.op M (leaf_kept' hA hm)
         (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df)
-        h12 hbp
+        h12 hbp h15
     · rw [hB]
       revert hne; cases hasA r.s r.aa <;> cases (((sA r).slot r.ab).1.state) <;> decide
 
@@ -126,8 +126,8 @@ theorem from_PB1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r PB1 (QPB r) g st
   refine hnext (AtP.toNew (σ := σcell 57) hA PB1_ok CB1_ok hg hm hpc ok_PB1_CB1.1
     ⟨rfl, rfl, rfl, rfl⟩ h63 (cell_region H hF hi)
     (cellAl_alias rfl rfl h57 hab h71 (by rw [h63, cellAddr_eq]))
-    fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-      (hdf.trans M.df) h12 hbp, hown, hi, h63, xj_of rfl hX⟩)
+    fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+      (hdf.trans M.df) h12 hbp h15, hown, hi, h63, xj_of rfl hX⟩)
 
 end
 

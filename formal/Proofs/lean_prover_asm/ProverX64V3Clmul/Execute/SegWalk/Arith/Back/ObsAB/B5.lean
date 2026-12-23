@@ -73,9 +73,9 @@ theorem from_CB (hp : Placed code k) {align : Nat}
     have hsame := leaf_none hA hm hw
     have hg' : r.Gh (gOf [(66, .load 1 16 8)] (CB.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
     exact hGB0 hev (AtP.step (σ := [(66, .load 1 16 8)]) (p := 2) hA hm hpc hok CB_ok GB0_ok (fresh_le (by decide))
-      (no_alias rfl) hg' fun hr hdf h12 hbp ↦
+      (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
         ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df)
-          h12 hbp, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, xj_of rfl hX⟩)
+          h12 hbp h15, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, xj_of rfl hX⟩)
   -- `grow_one`'s pushes.
   have toGrow : ∀ {st1 : MachineState} {S : SState},
       Match (CB.envAt k g st.data) S st1.data →
@@ -83,12 +83,12 @@ theorem from_CB (hp : Placed code k) {align : Nat}
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym GB0.i) →
       callOk2 [(66, .load 1 16 8)] [] [] CB GB0 2 S limR climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .rdi = some (.ptr 1 0) →
-      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
+      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       EvB r →
       Eventually (step1 Host.exe) (TX k r) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp hev
+    intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
     refine AtP.callGrow hG P hA CB_ok GB0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      (by decide) hrsp h12 hbp hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
+      (by decide) hrsp h12 hbp h15 hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr (.inr h))
     obtain ⟨hg2, M2, hroom⟩ := hB.p
     refine hGB0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩, ?_⟩)
     · rw [gC_sv (by decide) rfl]; exact hszW
@@ -99,21 +99,23 @@ theorem from_CB (hp : Placed code k) {align : Nat}
       writesWithin S [] = true → ((sA r).observe r.ab).2 = t →
       rspOf st1.data = r.c.R → st1.data.df = st.data.df →
       reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) st1.data := by
-    intro st1 S hm hw ht' hr hdf h12 hbp
+    intro st1 S hm hw ht' hr hdf h12 hbp h15
     rw [obsAB_eq, ht']
     exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ leaf_none hA hm hw p) hr
-      (hdf.trans M.df) h12 hbp
+      (hdf.trans M.df) h12 hbp h15
   have abQ : ∀ {st1 : MachineState}, Match (CB.envAt k g st.data) wCB.S3 st1.data →
       ((sA r).observe r.ab).2 = t.abandon →
       rspOf st1.data = r.c.R → st1.data.df = st.data.df →
       reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 →
       MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) st1.data := by
-    intro st1 hm ht' hr hdf h12 hbp
+    intro st1 hm ht' hr hdf h12 hbp h15
     rw [obsAB_eq, ht']
     exact MulMid.abandon P.op M (leaf_kept' hA hm)
       ((flag_same hA CB_ok.rs hg hm wr_ab.2.2.2.2.1).mono fun _ h ↦ .inr h)
-      (flag_byte CB_ok.rs hg hm wr_ab.2.2.2.2.2) hr (hdf.trans M.df) h12 hbp
+      (flag_byte CB_ok.rs hg hm wr_ab.2.2.2.2.2) hr (hdf.trans M.df) h12 hbp h15
   have wn := wr_none.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   -- The leaves: the exits on `a`'s code, or the event's push.
   refine hA.walk hp wCB ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial,
@@ -135,7 +137,7 @@ theorem from_CB (hp : Placed code k) {align : Nat}
       ⟨obs_event (.inl hu) ho, by rw [hu]; decide⟩
   · obtain ⟨-, ho, hu⟩ := hc
     have hk := call_keep wCB.S2 (by simp)
-    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
       ⟨obs_event (.inl hu) ho, by rw [hu]; decide⟩
   · obtain ⟨ha, hnl, hnu⟩ := hc
     have hw : cl.state = .written := by cases h : cl.state <;> simp_all
@@ -160,7 +162,7 @@ theorem from_CB (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCB.S2 (by simp)
-    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
       ⟨obs_event (.inr ⟨hl, hin⟩) ho, by rw [hl]; decide⟩
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.ab = false := by
@@ -171,7 +173,7 @@ theorem from_CB (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCB.S2 (by simp)
-    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CB_GB0c.1 ok_CB_GB0c.2.2.1 ok_CB_GB0c.2.2.2 hk.1 hk.2.1 hk.2.2
       ⟨obs_event (.inr ⟨hl, hin⟩) ho, by rw [hl]; decide⟩
   · obtain ⟨ha, hp2, hb1, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.ab = true := by

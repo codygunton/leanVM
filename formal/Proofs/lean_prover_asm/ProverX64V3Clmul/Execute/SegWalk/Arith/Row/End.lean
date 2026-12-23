@@ -101,7 +101,8 @@ theorem end_next (P : r.Pre) (hpc1 : r.c.pc + 1 < 2 ^ 32) {g : Nat → BitVec 64
   have hrs : endCut.rs = rs0 ++ [] := rfl
   obtain ⟨RA, OS⟩ := H.finish P hb hT hcnt
   rw [r.sR_eq] at RA OS
-  refine ⟨⟨rsp_at hrs (rsp_cuts _ (by simp [cuts])) hA, hdf, fun p hf hn ↦ end_keep P hA hf hn⟩,
+  refine ⟨⟨rsp_at hrs (rsp_cuts _ (by simp [cuts])) hA, hdf, fun p hf hn ↦ end_keep P hA hf hn,
+    ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)).trans P.pre.r15⟩,
     ?_, ?_, ⟨σc, b.h1, b.tb1, _, OS, RA⟩⟩
   · show (st.data.regs.get64 .rbp).toNat % 2 ^ 32 = _
     rw [hA.m.regs .rbp _ rfl]

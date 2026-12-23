@@ -91,7 +91,7 @@ def mk (i : Nat) (more : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (ret : Nat := 0) : Cut2 where
   i := i
   rs := rsFS ++ more
-  regs := (.rsp, .ptr 0 8) :: regs
+  regs := (.rsp, .ptr 0 8) :: regs ++ [(.r15, .var 15)]
   words := ws ++ lkW
   aliases := al
   bounds := [alignFactAt 0 72 16, alignFactAt 0 40 16, alignFact 2 16]

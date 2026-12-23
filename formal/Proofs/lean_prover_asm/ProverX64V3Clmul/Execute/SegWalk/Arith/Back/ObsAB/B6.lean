@@ -71,8 +71,8 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         r.c.pgt + BitVec.ofNat 64 (8 * (r.ab / 65536)) := slotS_eval hx hpt
     refine hPB2 (AtP.toNew hA J_ok PB2_ok hg hm hpc ok_J_PB2.1 ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slot_alias rfl rfl (by rw [gOf_var rfl]; exact hx) hpt h60)
-      fun hr hdf h12 hbp ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
-        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.1) hr (hdf.trans M.df) h12 hbp,
+      fun hr hdf h12 hbp h15 ↦ ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.1) hr (hdf.trans M.df) h12 hbp h15,
         ho, hi, h60, xj_of rfl hX'⟩, ?_⟩)
     show low .W8 ((blS 7 (.var 64)).eval (J.envAt k g st.data)) = 0#8
     rw [hblow, h2]; rfl
@@ -89,7 +89,7 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     have hsi : u32Arg st1.data .rsi = r.ab :=
       u32_of_lo hx.lt ((hm.regs .rsi _ hrsi).trans (trunc32_eval hx))
     exact AtP.callOver hO P hA J_ok OB_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ (by decide)
-      hrsp hk.1 hk.2 hrdi ho hsi rfl
+      hrsp hk.1 hk.2.1 hk.2.2 hrdi ho hsi rfl
       (fun st2 hB ↦ hOB (hB.withQ ⟨hB.p, by rw [gC_sv (by decide) rfl, hblow, h2]; rfl, ho, by
         unfold XJ; rw [gC_var (by decide) rfl]; exact hX'⟩))
       fun st2 h ↦ .done _ (.inr (.inr h))
@@ -132,8 +132,8 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         r.c.pgt + BitVec.ofNat 64 (8 * (r.ab / 65536)) := slotS_eval hx hpt
     exact hPB1 (AtP.toNew hA J_ok PB1_ok hg hm hpc ok_J_PB1.1 ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slot_alias rfl rfl (by rw [gOf_var rfl]; exact hx) hpt h60)
-      fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
-        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.2.2) hr (hdf.trans M.df) h12 hbp,
+      fun hr hdf h12 hbp h15 ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+        MulMid.frame P.op M (leaf_kept' hA hm) (hsJ hm wr_J.2.2.2) hr (hdf.trans M.df) h12 hbp h15,
         hown1 hr1, hi, h60, xj_of rfl hX'⟩)
 
 end

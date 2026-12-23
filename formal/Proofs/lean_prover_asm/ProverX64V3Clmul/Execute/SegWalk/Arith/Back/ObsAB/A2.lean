@@ -82,9 +82,10 @@ theorem from_PA2 (hp : Placed code k) (P : r.Pre) (hA : AtP k r PA2 (QPA2 r) g s
   obtain ⟨hm, -, hpc⟩ := hl
   have hsame := leaf_none hA hm wr_none.2.2.2.2.2.2.1
   refine hnext (AtP.toNew (σ := [(63, cellA 56)]) hA PA2_ok CA_ok hg hm hpc ok_PA2_CA.1
-    ⟨rfl, rfl, rfl, rfl⟩ hca (cell_region H hF hi) (no_alias rfl) fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_, ?_⟩)
+    ⟨rfl, rfl, rfl, rfl⟩ hca (cell_region H hF hi) (no_alias rfl) fun hr hdf h12 hbp h15 ↦
+      ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_, ?_⟩)
   · rw [hsl]
-    exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp
+    exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15
   · show CellAt _ ((cellA 56).eval (PA2.envAt k g st.data)) _
     rw [hca]
     exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
@@ -142,8 +143,8 @@ theorem from_E2 (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         r.c.pgt + BitVec.ofNat 64 (8 * (r.aa / 65536)) := slotS_eval hx hpt
     refine hPA2 (AtP.toNew hA E2_ok PA2_ok hg hm hpc ok_E2_PA2.1 ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slot_alias rfl rfl (by rw [gOf_var rfl]; exact hx) hpt h60)
-      fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
-        MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp,
+      fun hr hdf h12 hbp h15 ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+        MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15,
         ho, hi, h60, ?_⟩)
     show low .W8 ((blS 12 (.reg .rax)).eval (E2.envAt k g st.data)) = 0#8
     rw [hblow, ho]; rfl
@@ -161,7 +162,7 @@ theorem from_E2 (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     have hsi : u32Arg st1.data .rsi = r.aa :=
       u32_of_lo hc32 ((hm.regs .rsi _ hrsi).trans (trunc32_eval hx))
     exact AtP.callOver hO P hA E2_ok OA_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ (by decide)
-      hrsp hk.1 hk.2 hrdi ho hsi rfl
+      hrsp hk.1 hk.2.1 hk.2.2 hrdi ho hsi rfl
       (fun st2 hB ↦ hOA (hB.withQ ⟨hB.p, by
         rw [gC_sv (by decide) rfl, hblow, ho]; rfl, ho⟩))
       fun st2 h ↦ .done _ (hstop _ h)
@@ -184,9 +185,10 @@ theorem from_OA (hp : Placed code k) (P : r.Pre) (hA : AtP k r OA (QOA r) g st)
     (p := 3) (by decide)
   have hok : edgeOk2 [] OA CA 3 wOA.S0 OA.dirty = true := ok_OA_CA.1
   have hB := AtP.step (B := CA) (Q' := QC r r.s r.aa) (σ := []) (p := 3) hA hm hpc hok OA_ok CA_ok hfr
-    (no_alias rfl) hg' fun hr hdf h12 hbp ↦ by
+    (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦ by
       refine ⟨hg', ?_, ?_, ?_⟩
-      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp
+      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+          (hdf.trans M.df) h12 hbp h15
       · rw [h63]
         exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
       · rw [h65, ho]

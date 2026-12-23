@@ -116,8 +116,8 @@ theorem from_KE (hp : Placed code k) (P : r.Pre) (hA : AtP k r KE (QKE r ha) g s
     intro st1 S hm hpc hok hout
     have hsame := leaf_none hA hm (edgeOk2_writes hok)
     exact hKA (AtP.plain hA KE_ok KA_ok rfl hg hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      fun hg' hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-        (hdf.trans M.df) h12 hbp, hout, hX.of (gOf_var rfl) (gOf_var rfl), hk⟩)
+      fun hg' hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p)
+        hr (hdf.trans M.df) h12 hbp h15, hout, hX.of (gOf_var rfl) (gOf_var rfl), hk⟩)
   refine hA.walk hp wKE ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hc', hpc⟩ := hl
@@ -140,8 +140,8 @@ theorem from_KE (hp : Placed code k) (P : r.Pre) (hA : AtP k r KE (QKE r ha) g s
       gh_of hg ⟨rfl, rfl, rfl, rfl⟩
     refine hKO (AtP.toNew hA KE_ok KO_ok hg hm hpc ok_KE_KO ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slotG_alias rfl rfl hk hc (pt_load KO_ok hg' M hsame) h60)
-      fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-        (hdf.trans M.df) h12 hbp, hown, hi, h60, hX.of (gOf_var rfl) (gOf_var rfl), hk⟩)
+      fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+        (hdf.trans M.df) h12 hbp h15, hown, hi, h60, hX.of (gOf_var rfl) (gOf_var rfl), hk⟩)
 
 /-! ## `KO`, `KC` -/
 
@@ -170,8 +170,8 @@ theorem from_KO (hp : Placed code k) (P : r.Pre) (hA : AtP k r KO (QKO r ha) g s
   have h75 : gOf [(71, .load 2 0 8), (63, mkAdd64 (.load 2 0 8) offK)] (KO.envAt k g st.data) 75 = BitVec.ofNat 64 (kc r ha) := (gOf_var rfl).trans hX.2
   exact hKC (AtP.toNew hA KO_ok KC_ok hg hm hpc ok_KO_KC ⟨rfl, rfl, rfl, rfl⟩ h63
     (cell_region H hF hi) (cellKAl_alias rfl rfl h75 hc h71 (by rw [h63, cellAddr_eq]))
-    fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-      (hdf.trans M.df) h12 hbp, hown, hi, h63,
+    fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+      (hdf.trans M.df) h12 hbp h15, hown, hi, h63,
       hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)
 
 /-- **From `KC`**: the cell's state decides; linked, the segment given up on. Then `KZ`, or the
@@ -203,8 +203,8 @@ theorem from_KC (hp : Placed code k) (P : r.Pre) (hA : AtP k r KC (QKC r ha) g s
     have hs1 : s1 r ha = r.s := by rw [s1, hobs]
     have hv1 : vk r ha = (r.s.slot (kc r ha)).1.word := by rw [vk, hobs]
     exact hKZ (AtP.plain hA KC_ok KZ_ok rfl hg hm hpc ok_KC_KZ ⟨rfl, rfl, rfl, rfl⟩
-      fun _ hr hdf h12 hbp ↦ ⟨hg', hs1 ▸ MulMid.frame P.op M (leaf_kept' hA hm)
-        (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp, hX0, hv1 ▸ hL⟩)
+      fun _ hr hdf h12 hbp h15 ↦ ⟨hg', hs1 ▸ MulMid.frame P.op M (leaf_kept' hA hm)
+        (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15, hX0, hv1 ▸ hL⟩)
   all_goals
     have h0 : (!(SBool.cmp .eq .W8 (.load 2 28 1) (.lit 1)).eval (KC.envAt k g st.data)) = false := hc.2.1
     rw [Get.st1b_eval hst] at h0
@@ -215,18 +215,19 @@ theorem from_KC (hp : Placed code k) (P : r.Pre) (hA : AtP k r KC (QKC r ha) g s
     rw [hz] at hz1
     have hMM : ∀ {st1 : MachineState}, Match (KC.envAt k g st.data) wKC.S1 st1.data → rspOf st1.data = r.c.R →
         st1.data.df = st.data.df → reg st1.data .r12 = reg st.data .r12 →
-        reg st1.data .rbp = reg st.data .rbp → MulMid r.c r.aa r.ab r.ac (s1 r ha) st1.data :=
-      fun hm hr hdf h12 hbp ↦ by
+        reg st1.data .rbp = reg st.data .rbp →
+        reg st1.data .r15 = reg st.data .r15 → MulMid r.c r.aa r.ab r.ac (s1 r ha) st1.data :=
+      fun hm hr hdf h12 hbp h15 ↦ by
         rw [s1, hobs]
         exact MulMid.abandon P.op M (leaf_kept' hA hm)
           (leaf_mem P hA KC_ok hg hm exit_leaves.1 (by decide))
-          (flag_byte KC_ok.rs hg hm wr_ab.1) hr (hdf.trans M.df) h12 hbp
+          (flag_byte KC_ok.rs hg hm wr_ab.1) hr (hdf.trans M.df) h12 hbp h15
   · -- linked, zero: the zero's path
     exact to_zero hA KC_ok hg hm hpc (exit_leaves.2.2.2 _ (by simp))
       (by rw [vk, hobs]; exact of_decide_eq_true hz1) (hMM hm)
   · -- linked, not zero: `get(c)`
     exact hCE (AtP.plain hA KC_ok CE_ok rfl hg hm hpc ok_KC_CE ⟨rfl, rfl, rfl, rfl⟩
-      fun _ hr hdf h12 hbp ↦ ⟨hg', hMM hm hr hdf h12 hbp, hX0, (by rw [vk, hobs]; exact hL),
+      fun _ hr hdf h12 hbp h15 ↦ ⟨hg', hMM hm hr hdf h12 hbp h15, hX0, (by rw [vk, hobs]; exact hL),
         (by rw [vk, hobs]; exact of_decide_eq_false hz1)⟩)
 
 end

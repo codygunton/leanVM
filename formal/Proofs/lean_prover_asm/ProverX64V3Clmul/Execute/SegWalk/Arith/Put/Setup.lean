@@ -351,8 +351,9 @@ theorem entry_match (H : PPre X) (hv : ValRegs X.m X.v) (hrsi : (reg X.m .rsi).t
   have hac32 : X.ac < 2 ^ 64 := by have := M.acLt; unfold ProverAsm.Model.Execute.maxCells at this; omega
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
     (fun p hp ↦ by cases hp) (fun p hp ↦ ?_) (fun p hp ↦ ?_)
-  · simp only [entry, mkCut, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl
+  · simp only [entry, mkCut, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl
     · show rspOf X.m = (entry.envAt k _ X.m).base 0 + BitVec.ofInt 64 8
       rw [b0, M.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show X.m.regs.get64 .rsi = gE X 33
@@ -363,6 +364,7 @@ theorem entry_match (H : PPre X) (hv : ValRegs X.m X.v) (hrsi : (reg X.m .rsi).t
     · show X.m.regs.get64 .r14 = gE X 32
       rw [hg.v2]
       exact hv.2.2.2
+    · exact (gE_fixed.regs .r15).symm
   · simp only [entry, mkCut, frameWords, segWords, List.mem_append, List.mem_cons,
       List.not_mem_nil, or_false] at hw
     change X.m.dmem.get? ((entry.envAt k _ X.m).base w.r + BitVec.ofNat 64 (w.off + i)) =

@@ -136,7 +136,17 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
       H.toHCore.errConstsAt_step hs0 hr hd⟩) hA hm hpc1).bind fun st2 h2 ↦ ?_
   rcases h2 with hA2 | hs
   · refine (Zero.zero_exit (z := z) hp HZ hA2).mono fun st3 ⟨hpc3, hO⟩ ↦ .inl ⟨hpc3, ?_⟩
-    obtain ⟨σ2, eb, hfr, hH, hls, hhd, hst⟩ := hO.body
+    obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hO.body
+    have hpos := ErrAt.pos hst.1
+    have hlv : ∀ z ∈ h1.blocks ++ rowBlocks c.rs ++ tableNew c.tb tb1, z ∈ σ1.live := by
+      intro z hz
+      rcases List.mem_append.1 hz with hz | hz
+      · rcases List.mem_append.1 hz with hz | hz
+        · exact (hOn.held.live z hz).1
+        · exact (hra.live z hz).1
+      · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
+        exact SegHeld.table_live (hx ▸ hOn.held) hzx
+    have hnot := fresh_not_mem hOn.rt.2.2.1 hlv hpos fun b hb p hp ↦ (hfresh b hb).fresh hp
     -- A frame byte the path did not dirty: as at `m`.
     have frameByte : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ DirtyN c.R p →
         st3.data.dmem.get? p = m.dmem.get? p := fun p hpF hnd ↦ by
@@ -208,15 +218,24 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
           exact hp'
         · exact .inr (.inr (.inr hp))) fun _ h ↦ h
     have hstep := opStep_of_err M.entry.2.1 M.entry.2.2 hs0 M.own (by rw [M.rsp, M.entry.1]) hfr'
-      hH hls (fun b hb ↦ hhd b (List.mem_append_right _ hb)) (rb := rowBlocks c.rs)
-      fun b hb ↦ ⟨(H.rows.live b hb).1, notTab ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
-        b hb, rowBlocks_pos hb⟩
+      hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim)) (rb := rowBlocks c.rs)
+      (fun b hb ↦ ⟨(H.rows.live b hb).1, notTab ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
+        b hb, rowBlocks_pos hb⟩) fun b hb z hz ↦ by
+        rcases List.mem_append.1 hb with hb | hb
+        · rcases List.mem_append.1 hz with hz | hz
+          · exact hro.seg b hb z (mem_segRegions hz)
+          · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
+            exact (hro.table b hb).2 x hx z hzx
+        · exact hOn.held.apart_fresh hOn.rt.2.2.1 (o := []) (fun _ h ↦ by cases h) hz
+            (fun _ h ↦ by cases h) (hfresh b hb).2.1 (hpos b hb)
+            fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)
     exact {
       rsp := hO.rsp
       df := hO.df
+      r15 := hO.r15.trans M.r15
       keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (dirty_fw H hd)).trans
         (M.keep p hpF hfw)
-      err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2⟩
+      err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2, hnot⟩
       regs := trivial }
   · exact .done _ (.inr hs)
 

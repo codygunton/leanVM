@@ -79,14 +79,16 @@ theorem entry_match (P : r.Pre) : Match (C0.envAt k (gC0 r) r.m) C0.S r.m := by
   have b1 := ObsAB.PC.base1 (k := k) hrs hg.toGh (d := r.m)
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-  · simp only [C0, mk, keepR, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl
+  · simp only [C0, mk, keepR, List.cons_append, List.nil_append, List.mem_cons,
+      List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl
     · show rspOf r.m = (C0.envAt k _ r.m).base 0 + BitVec.ofInt 64 8
       rw [b0, P.pre.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · show reg r.m .r10 = (C0.envAt k _ r.m).base 1 + BitVec.ofInt 64 0
       rw [b1, P.pre.r10]; exact (BitVec.add_zero _).symm
     · exact (hfx.regs .r12).symm
     · exact (hfx.regs .rbp).symm
+    · exact (hfx.regs .r15).symm
   · simp only [C0, mk, eW, List.mem_cons, List.not_mem_nil, or_false] at hw
     change r.m.dmem.get? ((C0.envAt k _ r.m).base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval (C0.envAt k _ r.m)) i)

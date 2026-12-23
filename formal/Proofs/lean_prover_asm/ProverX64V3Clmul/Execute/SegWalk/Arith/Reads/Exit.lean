@@ -105,7 +105,8 @@ theorem from_X (H : r.Hyp k) : r.From k X r.qX := by
     rwa [← e0] at h
   have M1 : Mid r.c r.isXor r.ac (readsOut r.s r.aa r.ab).2.2 st.data :=
     Mid.of_step M0 P.step P.rows P.on P.fr P.lk P.off hs hW (fun p hp ↦ P.W_ro hp) hown
-      (readsOut_rows r.s r.aa r.ab) hrsp hdf (fun p hp hfw ↦ keep_X P hA hp hfw)
+      (readsOut_rows r.s r.aa r.ab) hrsp hdf ((hR .r15 _ rfl).trans (hA.fixed.regs .r15))
+      (fun p hp hfw ↦ keep_X P hA hp hfw)
       (keepW_X P hA (o := 96) (by decide) (by decide) (by decide) M0.acW)
       (keepW_X P hA (o := 48) (by decide) (by decide) (by decide) M0.acW48)
       (keepW_X P hA (o := 112) (by decide) (by decide) (by decide) M0.tag)

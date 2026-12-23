@@ -72,7 +72,7 @@ def mkCut (i : Nat) (more : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws 
     (al : List (Sym × Nat × Int) := []) (ret : Nat := 0) (ro : List Nat := []) : Cut2 where
   i := i
   rs := rs0 ++ more
-  regs := (.rsp, .ptr 0 8) :: regs
+  regs := (.rsp, .ptr 0 8) :: regs ++ [(.r15, .var 15)]
   words := baseWords ++ ws
   aliases := al
   dirty := dirty0 ++ ((List.range more.length).filter (fun j ↦ !ro.contains (3 + j))).map

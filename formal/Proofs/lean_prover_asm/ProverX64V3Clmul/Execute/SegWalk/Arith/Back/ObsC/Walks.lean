@@ -133,19 +133,36 @@ theorem ok_G_XR : exitOk [] G XR wG.S0 = true := by heavy_decide
 
 /-! ## The cuts' common facts and the leaves' writes -/
 
-theorem C0_ok : ObsAB.CutOk C0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem P1_ok : ObsAB.CutOk P1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem K1_ok : ObsAB.CutOk K1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem XR_ok : ObsAB.CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem X1_ok : ObsAB.CutOk X1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem X2_ok : ObsAB.CutOk X2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem C0_ok : ObsAB.CutOk C0 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem P1_ok : ObsAB.CutOk P1 slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem K1_ok : ObsAB.CutOk K1 cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem XR_ok : ObsAB.CutOk XR [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem X1_ok : ObsAB.CutOk X1 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem X2_ok : ObsAB.CutOk X2 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 
-theorem P2_ok : ObsAB.CutOk P2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem KO_ok : ObsAB.CutOk KO cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem P2_ok : ObsAB.CutOk P2 slotR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem KO_ok : ObsAB.CutOk KO cellR :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 
-/-- `over(c)`'s call leaf keeps R12 and RBP. -/
-theorem ok_C0_KO_regs : wC0.S2.reg .r12 = some (.var 12) ∧ wC0.S2.reg .rbp = some (.var 7) := by
-  heavy_decide
+/-- `over(c)`'s call leaf keeps R12, RBP and R15. -/
+theorem ok_C0_KO_regs : wC0.S2.reg .r12 = some (.var 12) ∧ wC0.S2.reg .rbp = some (.var 7) ∧
+    wC0.S2.reg .r15 = some (.var 15) := by
+  decide +kernel
 
 /-- The leaves to `P2`, `P1` and `K1` write nothing. -/
 theorem wr_C0 : writesWithin wC0.S1 [] = true ∧ writesWithin wC0.S4 [] = true ∧
@@ -164,10 +181,14 @@ theorem wr_K1 : (writesWithin wK1.S0 [(1, 264, 265)] = true ∧
 /-! ## The second own range, `over`, the event: facts for `ObsC.Second` -/
 
 theorem K2_ok : ObsAB.CutOk K2 cellR :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
-theorem G0_ok : ObsAB.CutOk G0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
+theorem G0_ok : ObsAB.CutOk G0 [] :=
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 theorem G_ok : ObsAB.CutOk G [(61, 8)] :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+  ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    fun _ h ↦ by cases h⟩
 
 /-- The leaves that write nothing. -/
 theorem wr_none2 : writesWithin wK2.S0 [] = true ∧ writesWithin wK2.S1 [] = true ∧
@@ -190,6 +211,10 @@ theorem ok_KO_grow : callOk2 σlen [] [] KO G0 2 wKO.S2 limR climC [] = true ∧
     wKO.S2.reg .rbp = some (.var 7) ∧ wKO.S2.reg .rdi = some (.ptr 1 0) ∧
     wKO.S7.reg .rsp = some (.ptr 0 0) ∧ wKO.S7.reg .r12 = some (.var 12) ∧
     wKO.S7.reg .rbp = some (.var 7) ∧ wKO.S7.reg .rdi = some (.ptr 1 0) := by heavy_decide
+
+/-- `grow_one<Event>`'s call leaves keep R15. -/
+theorem ok_KO_grow15 : wKO.S2.reg .r15 = some (.var 15) ∧ wKO.S7.reg .r15 = some (.var 15) := by
+  decide +kernel
 
 /-- The event's push: the length plus one, the tag `2`, `ac`'s low `u32`. -/
 theorem wr_G : writesWithin wG.S0 limEv = true ∧

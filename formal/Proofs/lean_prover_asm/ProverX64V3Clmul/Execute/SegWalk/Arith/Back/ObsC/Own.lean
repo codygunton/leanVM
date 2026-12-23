@@ -152,8 +152,8 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     fun {B S st1 σ} hm hpc hok hBk hal hσ h10 hw ↦ by
       have hB := AtP.step (Q' := fun _ d ↦ MulMid r.c r.aa r.ab r.ac r.s d) hA hm hpc hok K1_ok
         hBk (fresh_le (by rw [hBk.rs]; decide)) (no_alias hal) (gh_of hg.toGh hσ)
-        fun hr hdf h12 hbp ↦ MulMid.frame P.op M (leaf_kept' hA hm)
-          (fun p _ ↦ leaf_none hA hm hw p) hr (hdf.trans M.df) h12 hbp
+        fun hr hdf h12 hbp h15 ↦ MulMid.frame P.op M (leaf_kept' hA hm)
+          (fun p _ ↦ leaf_none hA hm hw p) hr (hdf.trans M.df) h12 hbp h15
       exact ⟨hB.p, exit_r10 hB hBk.rs (gh_of hg.toGh hσ) h10⟩
   refine hA.walk hp wK1 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
@@ -169,10 +169,11 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     have hok : edgeOk2 [] K1 XR 2 wK1.S0 K1.dirty = true := exit_edge ok_K1.1
     have hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
         reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
-        MulMid r.c r.aa r.ab r.ac r.s.abandon st1.data := fun hr hdf h12 hbp ↦
+        reg st1.data .r15 = reg st.data .r15 →
+        MulMid r.c r.aa r.ab r.ac r.s.abandon st1.data := fun hr hdf h12 hbp h15 ↦
       MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA hrs hg.toGh hm wr_K1.1.1).mono fun _ h ↦ .inr h)
-        (flag_byte hrs hg.toGh hm wr_K1.1.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte hrs hg.toGh hm wr_K1.1.2) hr (hdf.trans M.df) h12 hbp h15
     have hB : AtP k r XR (fun _ d ↦ MulMid r.c r.aa r.ab r.ac r.s.abandon d)
         (gOf [] (K1.envAt k g st.data)) st1 :=
       AtP.step (B := XR) (Q' := fun _ d ↦ MulMid r.c r.aa r.ab r.ac r.s.abandon d) hA hm hpc hok

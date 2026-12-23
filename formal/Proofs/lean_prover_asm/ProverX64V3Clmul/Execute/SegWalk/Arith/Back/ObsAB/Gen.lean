@@ -61,6 +61,7 @@ theorem AtP.toNew (hA : AtP k r A Q g st) {moreA : List (Nat × Nat)} (hAk : Cut
       (B.envAt k (gOf σ (A.envAt k g st.data)) st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hQ : rspOf st1.data = r.c.R → st1.data.df = st.data.df →
       reg st1.data .r12 = reg st.data .r12 → reg st1.data .rbp = reg st.data .rbp →
+      reg st1.data .r15 = reg st.data .r15 →
       Q' (gOf σ (A.envAt k g st.data)) st1.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st1 := by
   have hg' := gh_of (k := k) (A := A) (d := st.data) hg hσ
@@ -177,19 +178,22 @@ theorem call_leaf_facts (P : r.Pre) (hA : AtP k r A Q g st) {more : List (Nat ×
     (hAk : CutOk A more) (hg : r.Gh g) (M : MulMid r.c r.aa r.ab r.ac s0 st.data)
     (hm : Match (A.envAt k g st.data) S st1.data) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (h12 : S.reg .r12 = some (.var 12)) (hbp : S.reg .rbp = some (.var 7))
+    (h15 : S.reg .r15 = some (.var 15))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
     (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q) :
     Kept st.data.dmem st1.data.dmem ∧ SameOutside st.data.dmem st1.data.dmem (backW r.c) ∧
       rspOf st1.data = r.c.R - 8#64 ∧ st1.data.df = false ∧
-      reg st1.data .r12 = reg st.data .r12 ∧ reg st1.data .rbp = reg st.data .rbp := by
+      reg st1.data .r12 = reg st.data .r12 ∧ reg st1.data .rbp = reg st.data .rbp ∧
+      reg st1.data .r15 = reg st.data .r15 := by
   refine ⟨leaf_kept' hA hm, fun p hp ↦ leaf_same hA hm hw p fun h ↦ hp (lim_backW P hg hAk.rs hl h),
-    ?_, hm.df.trans M.df, ?_, ?_⟩
+    ?_, hm.df.trans M.df, ?_, ?_, ?_⟩
   · show st1.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrsp]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
     rw [PC.base0 hAk.rs hg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   · exact (hm.regs .r12 _ h12).trans ((hA.fixed.regs .r12).trans (hA.reg_eq hAk.r12).symm)
   · exact (hm.regs .rbp _ hbp).trans ((hA.fixed.regs .rbp).trans (hA.reg_eq hAk.rbp).symm)
+  · exact (hm.regs .r15 _ h15).trans ((hA.fixed.regs .r15).trans (hA.reg_eq hAk.r15).symm)
 
 omit [Host] in
 /-- **A cell's 29 stated bytes are data memory.** -/
@@ -252,22 +256,23 @@ theorem AtP.callOver (hO : OverSpec r.c.rt r.c.S) (P : r.Pre) (hA : AtP k r A Q 
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (h12 : S.reg .r12 = some (.var 12))
-    (hbp : S.reg .rbp = some (.var 7)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hbp : S.reg .rbp = some (.var 7)) (h15 : S.reg .r15 = some (.var 15))
+    (hrdi : S.reg .rdi = some (.ptr 1 0))
     {x : Nat} (hx : s0.own x = false) (hrsi : u32Arg st1.data .rsi = x)
     (hal : B.aliases = []) {R : MachineState → Prop}
     (cont : ∀ st2, AtP k r B (QO r s0 x) (gC σ [(.rax, 63)] [] (A.envAt k g st.data) st2.data)
       st2 → Eventually (step1 Host.exe) R st2)
     (hstop : ∀ st2, AtStop st2 → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st1 := by
-  obtain ⟨hk, hs, hr1, hdf1, h12', hbp'⟩ :=
-    call_leaf_facts P hA hAk hg M hm hrsp h12 hbp (by
+  obtain ⟨hk, hs, hr1, hdf1, h12', hbp', h15'⟩ :=
+    call_leaf_facts P hA hAk hg M hm hrsp h12 hbp h15 (by
       exact callOk2_writes hok) hl
   have hdi : reg st1.data .rdi = r.c.sa := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
     show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [PC.base1 hAk.rs hg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  have hcall := MulMid.over hO P.op M hk hs hr1 hdf1 h12' hbp' hx hdi hrsi
+  have hcall := MulMid.over hO P.op M hk hs hr1 hdf1 h12' hbp' h15' hx hdi hrsi
   refine (At2.callS (Stp := AtStop) (Pc := fun m ↦ m = st1.data)
     (Qc := fun m1 m2 ↦ OverRet r.c r.aa r.ab r.ac s0 x m1 m2)
     (Rc := fun a ↦ ∀ (q : Nat) (b : BitVec 64) (n : Nat),
@@ -320,20 +325,21 @@ theorem AtP.callGrow {align : Nat}
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
     (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (h12 : S.reg .r12 = some (.var 12))
-    (hbp : S.reg .rbp = some (.var 7)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hbp : S.reg .rbp = some (.var 7)) (h15 : S.reg .r15 = some (.var 15))
+    (hrdi : S.reg .rdi = some (.ptr 1 0))
     (hal : B.aliases = []) {R : MachineState → Prop}
     (cont : ∀ st2, AtP k r B (QG r s0) (gC σ [] [] (A.envAt k g st.data) st2.data) st2 →
       Eventually (step1 Host.exe) R st2)
     (hstop : ∀ st2, AtStop st2 → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st1 := by
-  obtain ⟨hk, hs, hr1, hdf1, h12', hbp'⟩ :=
-    call_leaf_facts P hA hAk hg M hm hrsp h12 hbp (callOk2_writes hok) hl
+  obtain ⟨hk, hs, hr1, hdf1, h12', hbp', h15'⟩ :=
+    call_leaf_facts P hA hAk hg M hm hrsp h12 hbp h15 (callOk2_writes hok) hl
   have hdi : reg st1.data .rdi = r.c.sa := by
     show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
     show (A.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [PC.base1 hAk.rs hg, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  have hcall := MulMid.grow hG P.op M hk hs hr1 hdf1 h12' hbp' hdi
+  have hcall := MulMid.grow hG P.op M hk hs hr1 hdf1 h12' hbp' h15' hdi
   refine (At2.callS (Stp := AtStop) (Pc := fun m ↦ m = st1.data)
     (Qc := fun m1 m2 ↦ GrowRet r.c r.aa r.ab r.ac s0 m1 m2)
     (Rc := fun a ↦ ∀ (q : Nat) (b : BitVec 64) (n : Nat),

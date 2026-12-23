@@ -39,7 +39,7 @@ theorem leaf_readsPre (H : OpPre c) (hF : ArithFrame c) (haa : aa < maxCells)
     (hm : Match (entry.envAt k (gB c m ac) m) S st.data)
     (hW : writesWithin S limX = true) (hrsp : S.reg .rsp = some (.ptr 0 8))
     (h12 : S.reg .r12 = some (.var 12)) (h7 : S.reg .rbp = some (.var 7))
-    (h10 : S.reg .r10 = some (.var 10))
+    (h10 : S.reg .r10 = some (.var 10)) (h15 : S.reg .r15 = some (.var 15))
     (hwa : ∀ i < 8, findWrite 0 (40 + i) S.mem = some (.un .trunc .W32 (.var 12), i))
     (hwb : ∀ i < 8, findWrite 0 (32 + i) S.mem = some (.un .trunc .W32 (.var 7), i))
     (hwc : ∀ i < 8, findWrite 0 (104 + i) S.mem = some (.un (.bytes 0 4) .W64 (.var 34), i)) :
@@ -124,6 +124,7 @@ theorem leaf_readsPre (H : OpPre c) (hF : ArithFrame c) (haa : aa < maxCells)
   have r12' : reg st.data .r12 = reg m .r12 := (reg_of .r12 12 h12).trans (hv .r12)
   have r7' : reg st.data .rbp = reg m .rbp := (reg_of .rbp 7 h7).trans (hv .rbp)
   have r10' : reg st.data .r10 = reg m .r10 := (reg_of .r10 10 h10).trans (hv .r10)
+  have r15' : reg st.data .r15 = reg m .r15 := (reg_of .r15 15 h15).trans (hv .r15)
   -- Memory since the handler's entry.
   have hk : Kept c.m0.dmem st.data.dmem := fun p hp ↦ hm.kept_ro hA.wf p (hB.kept p hp)
   have hs : SameOutside c.m0.dmem st.data.dmem fun p ↦ cellsW c p ∨
@@ -143,7 +144,7 @@ theorem leaf_readsPre (H : OpPre c) (hF : ArithFrame c) (haa : aa < maxCells)
       exact ⟨(96, 8), by simp [frontW],
         (ProverX64V3Clmul.Runtime.inRange_iff hnw).2 (by rw [he]; omega)⟩
   have hmid : Mid c isXor ac c.s st.data :=
-    mid_of_frame H hF hrsp' (hm.df.trans hB.df) hk hs hX hac acW
+    mid_of_frame H hF hrsp' (hm.df.trans hB.df) (r15'.trans hB.r15) hk hs hX hac acW
       (keepW (o := 48) (by decide) (by decide) (by decide) hB.acW)
       (keepW (o := 112) (by decide) (by decide) (by decide) hB.tag)
   refine { hmid with
@@ -176,8 +177,9 @@ theorem entry_spec (hp : Placed code k) (H : OpPre c) (hF : ArithFrame c) (haa :
     simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits, hv5, hz] at h0
   · -- the tag one: `MUL`'s back-solve
     obtain ⟨hm, -, hpc⟩ := hl
-    obtain ⟨hW, hrsp, h12, h7, h10⟩ := ok_X
-    have R := leaf_readsPre H hF haa hab hac hB hfit hm hW hrsp h12 h7 h10 ok_X_aa ok_X_ab ok_X_ac
+    obtain ⟨hW, hrsp, h12, h7, h10, h15⟩ := ok_X
+    have R := leaf_readsPre H hF haa hab hac hB hfit hm hW hrsp h12 h7 h10 h15 ok_X_aa ok_X_ab
+      ok_X_ac
     exact .done _ ⟨hpc, { R with aaLt := haa, abLt := hab }⟩
 
 end

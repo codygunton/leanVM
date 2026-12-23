@@ -91,9 +91,9 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     have hsame := leaf_none hA hm hw
     have hg' : r.Gh (gOf σlenA (CA.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
     exact hGA0 hev (AtP.step (σ := σlenA) (p := 2) hA hm hpc hok CA_ok GA0_ok (fresh_le (by decide))
-      (no_alias rfl) hg' fun hr hdf h12 hbp ↦
+      (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
         ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df)
-          h12 hbp, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, by
+          h12 hbp h15, ⟨_, hcap.of_agree fun i _ ↦ hsame _, by omega⟩, hszW⟩, by
           show ((stS 2).eval (CA.envAt k g st.data)).toNat % 256 = _
           rw [hzS, toNat_ofNat_lt (by have := stateCode_lt cl.state; omega)]
           exact Nat.mod_eq_of_lt (stateCode_lt _)⟩)
@@ -104,12 +104,12 @@ theorem from_CA (hp : Placed code k) {align : Nat}
         (.call ProverAsm.Statement.RawVec.eventGrowOneSym GA0.i) →
       callOk2 σlenA [] [] CA GA0 2 S limR climC [] = true →
       S.reg .rsp = some (.ptr 0 0) → S.reg .rdi = some (.ptr 1 0) →
-      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) →
+      S.reg .r12 = some (.var 12) → S.reg .rbp = some (.var 7) → S.reg .r15 = some (.var 15) →
       r.s.observe r.aa = (cl, t.event (.unwritten r.aa)) →
       Eventually (step1 Host.exe) (TA k r) st1 := by
-    intro st1 S hm hpc hok hrsp hrdi h12 hbp hev
+    intro st1 S hm hpc hok hrsp hrdi h12 hbp h15 hev
     refine AtP.callGrow hG P hA CA_ok GA0_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩
-      (by decide) hrsp h12 hbp hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr h)
+      (by decide) hrsp h12 hbp h15 hrdi rfl (fun st2 hB ↦ ?_) fun st2 h ↦ .done _ (.inr h)
     obtain ⟨hg2, M2, hroom⟩ := hB.p
     refine hGA0 hev (hB.withQ ⟨⟨hg2, M2, hroom, ?_⟩, ?_⟩)
     · rw [gC_sv (by decide) rfl]; exact hszW
@@ -129,35 +129,35 @@ theorem from_CA (hp : Placed code k) {align : Nat}
   · -- own, unwritten: kept, code 0
     obtain ⟨ho, hu⟩ := hc
     have hobs := obs_unwritten_own hu ho
-    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J0.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
+    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J0.1 fun hr hdf h12 hbp h15 ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.frame P.op M (leaf_kept' hA hm)
-        (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df) h12 hbp
+        (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df) h12 hbp h15
     · rw [hobs]; dsimp only; rw [hu]; rfl
   · obtain ⟨hne, ho, hu⟩ := hc
     exact toGA0 hm hpc ok_CA_GA0.1 wr_none.2.2.2.2.2.2.2.2.2.1 hne (obs_event (.inl hu) ho)
   · obtain ⟨-, ho, hu⟩ := hc
     have hk := call_keep wCA.S2 (by simp)
-    exact toGrow hm hpc ok_CA_GA0c.1 ok_CA_GA0c.2.2.1 ok_CA_GA0c.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CA_GA0c.1 ok_CA_GA0c.2.2.1 ok_CA_GA0c.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inl hu) ho)
   · -- written: kept, code 2
     obtain ⟨hnl, hnu⟩ := hc
     have hw : cl.state = .written := by
       cases h : cl.state <;> simp_all
     have hobs := obs_written hw
-    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J3.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
+    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J3.1 fun hr hdf h12 hbp h15 ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.frame P.op M (leaf_kept' hA hm)
-        (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df) h12 hbp
+        (fun p _ ↦ leaf_none hA hm wr_none.2.2.2.2.2.2.2.2.2.2.1 p) hr (hdf.trans M.df) h12 hbp h15
     · rw [hobs, code_lit _ (by decide)]; dsimp only; rw [hw]; rfl
   · -- own, linked: given up on, code 1
     obtain ⟨ho, hl, -⟩ := hc
     have hobs := obs_linked_own hl ho
-    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J4.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
+    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J4.1 fun hr hdf h12 hbp h15 ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA CA_ok.rs hg hm wr_ab.2.1.1).mono fun _ h ↦ .inr h)
-        (flag_byte CA_ok.rs hg hm wr_ab.2.1.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte CA_ok.rs hg hm wr_ab.2.1.2) hr (hdf.trans M.df) h12 hbp h15
     · rw [hobs, code_lit _ (by decide)]; dsimp only; rw [hl]; rfl
   · obtain ⟨hne, hb1, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.aa = false := by
@@ -168,7 +168,7 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.aa = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCA.S6 (by simp)
-    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · obtain ⟨hne, hp2, -, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.aa = false := by
@@ -179,18 +179,18 @@ theorem from_CA (hp : Placed code k) {align : Nat}
     have hin : inRange t.seg.next r.aa = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     have hk := call_keep wCA.S6 (by simp)
-    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2
+    exact toGrow hm hpc ok_CA_GA6.1 ok_CA_GA6.2.2.1 ok_CA_GA6.2.2.2 hk.1 hk.2.1 hk.2.2
       (obs_event (.inr ⟨hl, hin⟩) ho)
   · -- linked, in the next segment's first frame: given up on, code 1
     obtain ⟨hp2, hp1, ho, hl, -⟩ := hc
     have hin : inRange t.seg.next r.aa = true := by
       rw [inRange_eq]; simp only [Bool.and_eq_true, decide_eq_true_eq]; omega
     have hobs := obs_linked_next hl ho hin
-    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J7.1 fun hr hdf h12 hbp ↦ ⟨?_, ?_⟩)
+    refine .done _ (to_J hA CA_ok hg hm hpc ok_CA_J7.1 fun hr hdf h12 hbp h15 ↦ ⟨?_, ?_⟩)
     · rw [hobs]
       exact MulMid.abandon P.op M (leaf_kept' hA hm)
         ((flag_same hA CA_ok.rs hg hm wr_ab.2.2.1.1).mono fun _ h ↦ .inr h)
-        (flag_byte CA_ok.rs hg hm wr_ab.2.2.1.2) hr (hdf.trans M.df) h12 hbp
+        (flag_byte CA_ok.rs hg hm wr_ab.2.2.1.2) hr (hdf.trans M.df) h12 hbp h15
     · rw [hobs, code_lit _ (by decide)]; dsimp only; rw [hl]; rfl
 
 end

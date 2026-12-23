@@ -227,7 +227,8 @@ theorem exit_reads (H : PPre X) (hx : X.isXor = false) {aa ab : Nat}
   have hM : Mid X.c false X.ac (X.s.put X.t X.v) st.data :=
     Mid.of_step M H.step H.rows H.on H.frame H.lk H.rowsOff hs (fun p hp ↦ wp_off H hp)
       (fun p hp ↦ WP_ro H (frIn H) hp) (SegMem.put_own _ _ _) (SegMem.put_rows _ _ _) hrsp hdf
-      hkeep (exit_word H hA hg (by decide) (by decide) (by decide) (by decide) M.acW)
+      ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)) hkeep
+      (exit_word H hA hg (by decide) (by decide) (by decide) (by decide) M.acW)
       (exit_word H hA hg (by decide) (by decide) (by decide) (by decide) M.acW48)
       (exit_word H hA hg (by decide) (by decide) (by decide) (by decide) M.tag)
       (exit_word0 H hA hg M.segW)

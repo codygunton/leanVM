@@ -330,7 +330,8 @@ theorem Pre.out (P : r.Pre) (hA : r.At k X (Q r.MemO r.VX) g st) :
   have hs := P.step_X hk hM
   have hMid : Mid r.c false r.ac r.s st.data :=
     M.of_step P.step P.rows P.on P.fr P.lk P.off hs (fun _ h ↦ h) (fun _ h ↦ P.W_ro h) rfl rfl hrsp
-      hdf (fun p hp hfw ↦ hM p fun hx ↦ hx.elim (fun h ↦ hfw (P.wrF_fw h))
+      hdf ((reg_of .r15 15 rfl).trans (hA.fixed.regs .r15))
+      (fun p hp hfw ↦ hM p fun hx ↦ hx.elim (fun h ↦ hfw (P.wrF_fw h))
         fun h ↦ P.ob_not_frame h hp)
       (kept (o := 96) (by decide) (by decide) (by decide) M.acW)
       (kept (o := 48) (by decide) (by decide) (by decide) M.acW48)

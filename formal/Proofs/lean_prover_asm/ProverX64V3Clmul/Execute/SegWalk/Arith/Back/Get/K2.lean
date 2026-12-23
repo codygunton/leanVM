@@ -76,8 +76,9 @@ theorem from_KA (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         BitVec.ofNat 64 (kc r ha) := (gOf_var rfl).trans hX.2
     refine hKS (AtP.toNew hA KA_ok KS_ok hg hm hpc ok_KA_KS ⟨rfl, rfl, rfl, rfl⟩ h60
       (slot_region H hF hi) (slotG_alias rfl rfl h75 hc (pt_load KS_ok hg' M hsame) h60)
-      fun hr hdf h12 hbp ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
-        (hdf.trans M.df) h12 hbp, ho, hi, h60, ?_, hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)
+      fun hr hdf h12 hbp h15 ↦ ⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr
+        (hdf.trans M.df) h12 hbp h15, ho, hi, h60, ?_,
+        hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)
     show low .W8 (ownK.eval (KA.envAt k g st.data)) = 0#8
     rw [ownK, hblow, ho]; rfl
   · -- not own: `Segment::over`
@@ -89,7 +90,7 @@ theorem from_KA (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
         show UnOp.apply .trunc .W32 (g 75) = _
         rw [hX.2, Get.trunc32 hc]))
     exact AtP.callOver hO P hA KA_ok KR_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ (by decide)
-      ok_KA_KR.2.1 hk.1 hk.2 ok_KA_KR.2.2.1 ho hsi rfl
+      ok_KA_KR.2.1 hk.1 hk.2.1 hk.2.2 ok_KA_KR.2.2.1 ho hsi rfl
       (fun st2 hB ↦ hKR (hB.withQ ⟨hB.p, by rw [gC_sv (by decide) rfl, ownK, hblow, ho]; rfl, ho,
         hX.of (gC_var (by decide) rfl) (gC_var (by decide) rfl) (gC_var (by decide) rfl)⟩))
       fun st2 h ↦ .done _ (.inr (.inr h))
@@ -118,11 +119,11 @@ theorem from_KS (hp : Placed code k) (P : r.Pre) (hA : AtP k r KS (QKS r ha) g s
   have hsame := leaf_none hA hm (edgeOk2_writes ok_KS_KV)
   have hs1 : (r.s.slot (kc r ha)).2 = r.s := hsl
   refine hKV (AtP.toNew hA KS_ok KV_ok hg hm hpc ok_KS_KV ⟨rfl, rfl, rfl, rfl⟩ hca
-    (cell_region H hF hi) (no_alias rfl) fun hr hdf h12 hbp ↦
+    (cell_region H hF hi) (no_alias rfl) fun hr hdf h12 hbp h15 ↦
       ⟨⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩, ?_, ?_, ?_⟩,
         hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)
   · rw [hs1]
-    exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp
+    exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp h15
   · show CellAt _ ((Sym.bin .add .W64 (.load 2 0 8) offK).eval (KS.envAt k g st.data)) _
     rw [hca]
     exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
@@ -145,8 +146,9 @@ theorem from_KR (hp : Placed code k) (P : r.Pre) (hA : AtP k r KR (QKR r ha) g s
   have hfr := fresh_le (B := KV) (d := st1.data) (g' := gOf [] (KR.envAt k g st.data))
     (p := 3) (by decide)
   exact hKV (AtP.step (B := KV) (Q' := QKV r ha) (σ := []) (p := 3) hA hm hpc ok_KR_KV KR_ok
-    KV_ok hfr (no_alias rfl) hg' fun hr hdf h12 hbp ↦
-      ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp,
+    KV_ok hfr (no_alias rfl) hg' fun hr hdf h12 hbp h15 ↦
+      ⟨⟨hg', MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12
+        hbp h15,
         by rw [h63]; exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _,
         by rw [h65, ho]; exact hbl⟩, hX.of (gOf_var rfl) (gOf_var rfl) (gOf_var rfl)⟩)
 
