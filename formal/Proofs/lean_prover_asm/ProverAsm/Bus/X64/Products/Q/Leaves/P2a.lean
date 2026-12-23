@@ -38,47 +38,50 @@ theorem lfP2_5_0 : leafAt rkP2_5 0 = wkP2_5.S0 := by
   rw [rkP2_5, wkP2_5]; rfl
 
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {scr : Scratches} {a : ProductsArgs} {m0 : MachineData}
   {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
   {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-  (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-
-include hp hpre hS
 
 /-- The walk from `(tp 2)` (`wkP2_0`): 6 leaves, 0 given. -/
-theorem qwP2_0 (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X (tp 2) g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X [gcP2_0]) st :=
+theorem qwP2_0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X (tp 2) g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X [gcP2_0]) st :=
   hA.walk hp wkP2_0 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspP2_0_S0 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspP2_0_S1 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspP2_0_S2 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspP2_0_S3 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspP2_0_S4 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA (lfP2_0_5 ▸ hm) hpc okP2_0_5 (by decide +kernel), trivial⟩
 
 /-- The walk from `gcP2_0` (`wkP2_1`): 1 leaves, 0 given. -/
-theorem qwP2_1 (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X gcP2_0 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X [gcP2_1]) st :=
+theorem qwP2_1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X gcP2_0 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X [gcP2_1]) st :=
   hA.walk hp wkP2_1 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA (lfP2_1_0 ▸ hm) hpc okP2_1_0 (by decide +kernel), trivial⟩
 
 /-- The walk from `gcP2_1` (`wkP2_2`): 1 leaves, 0 given. -/
-theorem qwP2_2 (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X gcP2_1 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X [gcP2_2]) st :=
+theorem qwP2_2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X gcP2_1 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X [gcP2_2]) st :=
   hA.walk hp wkP2_2 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA (lfP2_2_0 ▸ hm) hpc okP2_2_0 (by decide +kernel), trivial⟩
 
 /-- The walk from `gcP2_2` (`wkP2_3`): 1 leaves, 0 given. -/
-theorem qwP2_3 (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X gcP2_2 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X [gcP2_3]) st :=
+theorem qwP2_3 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X gcP2_2 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X [gcP2_3]) st :=
   hA.walk hp wkP2_3 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA (lfP2_3_0 ▸ hm) hpc okP2_3_0 (by decide +kernel), trivial⟩
 
 /-- The walk from `gcP2_3` (`wkP2_4`): 1 leaves, 0 given. -/
-theorem qwP2_4 (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X gcP2_3 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X [gcP2_4]) st :=
+theorem qwP2_4 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X gcP2_3 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X [gcP2_4]) st :=
   hA.walk hp wkP2_4 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA (lfP2_4_0 ▸ hm) hpc okP2_4_0 (by decide +kernel), trivial⟩
 
 /-- The walk from `gcP2_4` (`wkP2_5`): 1 leaves, 0 given. -/
-theorem qwP2_5 (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X gcP2_4 g st) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X [gcP2_5]) st :=
+theorem qwP2_5 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
+     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X gcP2_4 g st) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff scr a kr sp bytes held X [gcP2_5]) st :=
   hA.walk hp wkP2_5 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA (lfP2_5_0 ▸ hm) hpc okP2_5_0 (by decide +kernel), trivial⟩
 
 end

@@ -167,7 +167,7 @@ theorem q_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   simp only [edgeQ, Bool.and_eq_true, decide_eq_true_eq] at hq
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hAs, hBs⟩, hkeys⟩, hpq⟩, hlim⟩, hlen⟩, hal⟩, hbd⟩, hd⟩, hBd⟩, hA24⟩, hB24⟩ := hq
   have hg : ∀ j, PQG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_pqg hpq _ hj
-  refine q_edge hpre hS (std_of hAs) (std_of hBs) hA hm hpc hok hkeys (List.all_eq_true.mp hlim)
+  refine q_edge hpre hS (plStack_now hpre) (std_of hAs) (std_of hBs) hA hm hpc hok hkeys (List.all_eq_true.mp hlim)
     (fun q hq => ?_) (fresh2_none hlen) (aliasOk_spec hal hA.m) (fun q hq => ?_) hg hX
   · rcases Bool.or_eq_true _ _ ▸ List.all_eq_true.mp hd q hq with h | h
     · exact .inl h
