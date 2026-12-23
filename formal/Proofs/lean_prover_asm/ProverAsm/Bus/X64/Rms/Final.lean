@@ -38,6 +38,35 @@ theorem msgW_cover {o : Nat} (ho : o < 12) : ∃ q ∈ msgW, q.2 = 8 * o := by
   obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp (msgW_find o ho)
   exact ⟨q, List.mem_of_find?_eq_some hq, by simpa using List.find?_some hq⟩
 
+/-- **The message stored**: the walk's leaf `S` wrote each total's ghost to its word of region 1 (at
+`a`, 96 bytes); the totals the message `M` (`QF`). -/
+theorem msgAt_of_store [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {a : BitVec 64}
+    (b1 : env.regions[1]? = some (a, 96)) (hmn : a.toNat + 96 ≤ 2 ^ 64)
+    (hst : ∀ q ∈ msgW, ∀ t < 8, findWrite 1 (q.2 + t) S.mem = some (.var q.1, t)) {M : Msg} {d : MachineData}
+    (hQ : QF M env.vars d) : MsgAt m.dmem a M := by
+  refine ⟨by unfold NoWrap; simp only [List.length_ofFn]; omega, fun i hi => ?_⟩
+  rw [flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length] at hi
+  simp only [List.length_ofFn] at hi
+  obtain ⟨q, hq, hq2⟩ := msgW_cover (o := i / 8) (by omega)
+  obtain ⟨ht, h8, h96⟩ := msgW_tot hq
+  have hb := word_at hm b1 (by omega) (hst q hq) (i % 8) (by omega)
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hq2, show 8 * (i / 8) + i % 8 = i by omega] at hb
+  rw [hb]
+  have he : i = 24 * (i / 24) + (8 * (i % 24 / 8) + i % 8) := by omega
+  have key := inBytes_getElem? (List.ofFn M) (e := i / 24) (k := i % 24 / 8) (t := i % 8) (by simp; omega)
+    (by omega) (by omega)
+  rw [← he, List.getElem?_eq_getElem hi, Option.some.injEq] at key
+  refine congrArg some (Eq.trans ?_ key.symm)
+  have hv := hQ _ ht
+  have e1 : q.2 / 24 = i / 24 := by omega
+  have e2 : q.2 % 24 / 8 = i % 24 / 8 := by omega
+  simp only [e1, e2] at hv
+  show Sym.byteOf (env.vars q.1) (i % 8) = _
+  rw [hv, lwk_eq (by omega)]
+  simp only [List.getElem_ofFn]
+  congr 3
+  ext; simp only [Fin.val_ofNat]; omega
+
 section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
@@ -85,31 +114,9 @@ theorem f923_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
       obtain ⟨rfl, -⟩ := hb
       exact .inl ⟨_, List.mem_singleton_self _, (inRange_iff hmn).mpr ⟨by omega, by omega⟩⟩
   · -- the message
-    refine ⟨by unfold NoWrap; simp only [List.length_ofFn]; omega, fun i hi => ?_⟩
-    rw [flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length] at hi
-    simp only [List.length_ofFn] at hi
-    obtain ⟨q, hq, hq2⟩ := msgW_cover (o := i / 8) (by omega)
-    obtain ⟨ht, h8, h96⟩ := msgW_tot hq
-    have hw : ∀ t < 8, findWrite 1 (q.2 + t) w923.S0.mem = some (.var q.1, t) := fun t ht' => by
-      have := List.all_eq_true.mp (List.all_eq_true.mp store923 q hq) t (List.mem_range.mpr ht')
-      simpa using this
-    have hb := word_at hm b1 (by omega) hw (i % 8) (by omega)
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add, hq2, show 8 * (i / 8) + i % 8 = i by omega] at hb
-    rw [hb]
-    have he : i = 24 * (i / 24) + (8 * (i % 24 / 8) + i % 8) := by omega
-    have key := inBytes_getElem? (List.ofFn (rmsWindow R fullPairs identity eq values index))
-      (e := i / 24) (k := i % 24 / 8) (t := i % 8) (by simp; omega) (by omega) (by omega)
-    rw [← he, List.getElem?_eq_getElem hi, Option.some.injEq] at key
-    refine congrArg some (Eq.trans ?_ key.symm)
-    have hv := hQ _ ht
-    have e1 : q.2 / 24 = i / 24 := by omega
-    have e2 : q.2 % 24 / 8 = i % 24 / 8 := by omega
-    simp only [e1, e2] at hv
-    show Sym.byteOf (g q.1) (i % 8) = _
-    rw [hv, lwk_eq (by omega)]
-    simp only [List.getElem_ofFn]
-    congr 3
-    ext; simp only [Fin.val_ofNat]; omega
+    exact msgAt_of_store hm b1 hmn (fun q hq t ht => by
+      have := List.all_eq_true.mp (List.all_eq_true.mp store923 q hq) t (List.mem_range.mpr ht)
+      simpa using this) hQ
 
 end
 

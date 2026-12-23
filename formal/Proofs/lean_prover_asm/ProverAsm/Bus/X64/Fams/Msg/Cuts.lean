@@ -215,12 +215,13 @@ def c1275 : Cut2 := mk 1275 [] copyRegs msW taskAl (dirtyRes := true)
 /-- **The stream copy's loop** (directive 1286): RDI the offset (ghost 75), RAX the streamed bytes
 (76), RCX the destination after the head (77), RDX the stage 32 bytes after it (78), RSI the
 destination 32 bytes after the head (79); the destination's 64 bytes at the offset (region 17, ghost
-107) and the stage's (region 18, ghost 108, read-only). -/
+107) and the stage's (region 18, ghost 108), both born (the stage lies below the frame, in the outer
+memory). -/
 def c1286 : Cut2 :=
   mk 1286 [(107, 64), (108, 64)] (copyRegs ++ [(.rdi, .var 75), (.rax, .var 76), (.rcx, .var 77), (.rdx, .var 78),
     (.rsi, .var 79)]) msW
     (taskAl ++ [(.bin .add .W64 (.var 77) (.var 75), 17, 0), (.bin .add .W64 (.var 79) (.var 75), 17, 32),
-      (.bin .add .W64 (.var 78) (.var 75), 18, 32)]) [17] (bs := [alignFact 17 32]) (dirtyRes := true)
+      (.bin .add .W64 (.var 78) (.var 75), 18, 32)]) [17, 18] (bs := [alignFact 17 32]) (dirtyRes := true)
 
 /-- **The copy's rest** (directive 1296): RAX the streamed bytes (ghost 76); its `memcpy` returns to
 1306. -/
@@ -233,14 +234,12 @@ def c1306 : Cut2 :=
     (taskAl ++ (List.range 8).map fun (j : Nat) => (Sym.ptr 7 (3784 + 8 * (j : Int)), 0, 8 * (j : Int))) (dirtyRes := true)
 
 /-- A panic's block at `i`, its call returning to `r`. -/
-def pnc (i r : Nat) (dirtyRes : Bool := false) : Cut2 := mk i [] [] [] [] (ret := r) (dirtyRes := dirtyRes)
+def pnc (i r : Nat) : Cut2 := mk i [] [] [] [] (ret := r)
 
 /-- The pair's bounds checks' panics (`slice_index_fail` for the stage's rows, `panic_bounds_check` for
-`lo`), the published rows' (`slice_index_fail`, after the message's store: its region dirty), `hi`'s
-(`panic_bounds_check`). -/
+`lo`), `hi`'s (`panic_bounds_check`). -/
 def p1315 : Cut2 := pnc 1315 1322
 def p1322 : Cut2 := pnc 1322 1330
-def p1344 : Cut2 := pnc 1344 1351 true
 def p1352 : Cut2 := pnc 1352 1358
 def p1358 : Cut2 := pnc 1358 1363
 
