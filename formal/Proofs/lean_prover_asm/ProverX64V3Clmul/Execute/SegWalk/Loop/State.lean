@@ -71,6 +71,13 @@ structure LoopKit where
   /-- `CellAddress`'s fields: `ptr` the `u32` at `4`, `cell` the `u32` at `8`. -/
   hintAt_cellAddress : ∀ d q ptr cell, HintAt d q (.cellAddress ptr cell) →
     WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 cell
+  /-- `BitDecompose`'s fields: `value` at `4`, `nbits` at `8`, the bits' tag and offset at `12`
+  (`WalkMem.bitDecomposeFields`). -/
+  hintAt_bitDecompose : ∀ d q value bits nbits, HintAt d q (.bitDecompose value bits nbits) →
+    WalkMem.bitDecomposeFields d q value bits nbits
+  /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
+  hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
+    WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
   /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
   the word at `8`. -/
   opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
