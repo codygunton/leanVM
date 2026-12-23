@@ -284,6 +284,23 @@ theorem wGot_w : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW wm wBl (gotAddr l + 
     have := (runtimeSyms_idx l hl).1
     rcases walkW_lo hw with h | h <;> wnum
 
+/-- **The strings `ExecError::new` reads**, as `WalkMemPre`'s `errConsts` asks them. -/
+theorem walkMemErrConsts_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
+    ProverX64V3Clmul.Execute.ErrConstsAt wσ wm (S + walkFrame) ∧
+      OffTable none ProverX64V3Clmul.Execute.errConstRegions ∧
+      ∀ p, InRegions ProverX64V3Clmul.Execute.errConstRegions p → ¬ WalkW wm wBl p ∧
+        ¬ wKit.reads p := by
+  refine ⟨errConstsAt (by omega), offTable_of fun r hr ↦ ?_, fun p hp ↦ ?_⟩
+  · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
+    exact ⟨j, by omega, by omega, hs⟩
+  · obtain ⟨r, hr, hin⟩ := hp
+    obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
+    have := inSec_toNat hs (by omega) hin
+    refine ⟨fun hw ↦ ?_, fun hrd ↦ ?_⟩
+    · rcases walkW_lo hw with h | h <;> wnum
+    · have := wReads_iff.mp hrd
+      wnum
+
 /-- **`walk::<Mem>`'s precondition holds** on the witness, for any stack budget `S` the witness's
 stack holds. -/
 theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
@@ -324,24 +341,7 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
   table := ⟨dlogTableAt, tableOffStack_w hS, fun _ h ↦ nomatch h⟩
   wOk := wOk_w hS
   wGot := wGot_w
-
-/-- **The strings `ExecError::new` reads**, as `WalkMemPre`'s `errConsts` asks them (the
-statement change of `b-errconsts`, not on this branch's `WalkMemPre`). -/
-theorem walkMemErrConsts_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
-    ProverX64V3Clmul.Execute.ErrConstsAt wσ wm (S + walkFrame) ∧
-      OffTable none ProverX64V3Clmul.Execute.errConstRegions ∧
-      ∀ p, InRegions ProverX64V3Clmul.Execute.errConstRegions p → ¬ WalkW wm wBl p ∧
-        ¬ wKit.reads p := by
-  refine ⟨errConstsAt (by omega), offTable_of fun r hr ↦ ?_, fun p hp ↦ ?_⟩
-  · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
-    exact ⟨j, hj2, by omega, hs⟩
-  · obtain ⟨r, hr, hin⟩ := hp
-    obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
-    have := inSec_toNat hs hj2 hin
-    refine ⟨fun hw ↦ ?_, fun hrd ↦ ?_⟩
-    · rcases walkW_lo hw with h | h <;> wnum
-    · have := wReads_iff.mp hrd
-      wnum
+  errConsts := walkMemErrConsts_sat hS
 
 #guard_axioms walkMemPre_sat
 #guard_axioms walkMemErrConsts_sat

@@ -51,7 +51,7 @@ theorem roByte_tbl {o : Nat} (h : 656 ≤ o) : roByte 19 o = wb 3 (o - 656) := b
   simp [roByte, h]
 
 /-- A section's bytes from `bs`. -/
-theorem bytesAt_sec {j : Nat} (hj : j < 22) {bs : List UInt8} (hb : bs.length ≤ 0x2000)
+theorem bytesAt_sec {j : Nat} (hj : j < 37) {bs : List UInt8} (hb : bs.length ≤ 0x2000)
     (h : ∀ i < bs.length, roByte j i = bs.getD i 0) : BytesAt wmem (A (roAddr j)) bs :=
   bytesAt_wmem (by addr) fun i hi ↦ by
     rw [toNat_A (by simp only [roAddr, roBase]; omega), byteAt_ro hj (by omega), h i hi,
@@ -128,7 +128,7 @@ theorem frobAt : Field.Inv.FrobeniusAt wmem (addrOf Field.Inv.frobLabel) := by
 /-- `n` bytes from section `j`'s start plus `o` are read-only data: not the runtime's, off any
 stack of at most `0x40000000 - 8` bytes. -/
 theorem constArea {S : Nat} (hS : S + 8 ≤ 0x40000000) {a : BitVec 64} {n : Nat}
-    (ha : roBase ≤ a.toNat) (hn : a.toNat + n ≤ roAddr 22) : ConstArea wσ wm S a n := by
+    (ha : roBase ≤ a.toNat) (hn : a.toNat + n ≤ roAddr 37) : ConstArea wσ wm S a n := by
   refine ⟨by unfold NoWrap; simp only [roAddr, roBase] at hn; omega, ?_, fun i hi ho ↦ ?_⟩
   · unfold Apart
     rw [wm_rsp]
@@ -199,7 +199,7 @@ theorem dlogTableAt : DlogTableAt wσ wmem none := by
 def InSec (j : Nat) (r : Region) : Prop :=
   roAddr j ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ roAddr j + 0x2000
 
-theorem inSec_at {j n : Nat} (hj : j < 22) (hn : n ≤ 0x2000) : InSec j (A (roAddr j), n) := by
+theorem inSec_at {j n : Nat} (hj : j < 37) (hn : n ≤ 0x2000) : InSec j (A (roAddr j), n) := by
   unfold InSec
   simp only [A, roAddr, roBase, BitVec.toNat_ofNat]
   omega
@@ -236,14 +236,14 @@ theorem constRegs_sec : ∀ r ∈ constRegs, ∃ j, 10 ≤ j ∧ j < 19 ∧ InSe
     simp only [roAddr, roBase, BitVec.toNat_add, BitVec.toNat_ofNat]
     omega
 
-theorem inSec_toNat {j : Nat} {r : Region} (h : InSec j r) (hj : j < 22) {p : BitVec 64}
+theorem inSec_toNat {j : Nat} {r : Region} (h : InSec j r) (hj : j < 37) {p : BitVec 64}
     (hp : InRange r.1 r.2 p) : roAddr j ≤ p.toNat ∧ p.toNat < roAddr j + 0x2000 := by
   have := toNat_of_inRange (by unfold InSec at h; simp only [roAddr, roBase] at *; omega) hp
   unfold InSec at h
   omega
 
 /-- Regions in sections other than `TABLE`'s are apart from it. -/
-theorem offTable_of {rs : List Region} (h : ∀ r ∈ rs, ∃ j < 22, j ≠ 19 ∧ InSec j r) :
+theorem offTable_of {rs : List Region} (h : ∀ r ∈ rs, ∃ j < 37, j ≠ 19 ∧ InSec j r) :
     OffTable none rs :=
   fun r hr ↦ ⟨by
     obtain ⟨j, hj, hj', hs⟩ := h r hr

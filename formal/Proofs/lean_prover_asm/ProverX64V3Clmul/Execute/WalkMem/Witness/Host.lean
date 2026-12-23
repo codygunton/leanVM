@@ -3,7 +3,11 @@ module
 public import ProverAsm.Runtime.LibcWitness.Host
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.ErrConsts
+public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public meta import ProverAsm.Runtime.LibcWitness.Host
+public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
 public meta import ProverX64V3Clmul.Execute.WalkMem.Contract
 public meta import ProverX64V3Clmul.Execute.ErrConsts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
@@ -35,16 +39,29 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Witness
 open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute
 
+/-- The segment worker's read-only sections (`WorkerPre`'s), sections `22` to `36`: `walk::<Segment>`'s
+jump tables (`segJtLabel`), hashbrown's empty table and its static empty group, the rest of
+`Prediction::args`' constants (`argsConsts`), `Prediction::own`'s (`ownLowLabel`), the pools of
+`over`, `link` and the cache insert, `Cell::UNWRITTEN`, `walk::<Segment>`'s own (`segConsts`). -/
+def workerSecs : List (Label × Nat) :=
+  [(SegRun.segJtLabel 0, 64), (SegRun.segJtLabel 1, 24), (SegRun.Args.emptyTableLabel, 32),
+    (SegRun.Args.emptyGroupLabel, 16), (SegRun.Args.mulLookupLabel, 16),
+    (SegRun.Args.lanesLookupLabel, 16), (SegRun.Args.stepLabel, 16),
+    (SegRun.Args.seedsPoolLabel, 16), (SegRun.ownLowLabel, 4), (SegWalk.overPoolLabel, 16),
+    (SegWalk.linkPoolLabel, 16), (SegWalk.unwrittenLabel, 32), (SegWalk.cachePoolLabel, 16),
+    (SegWalk.cacheRehashPoolLabel, 16), (".LCPI520_1", 16)]
+
 /-- The read-only sections and their sizes: `0`–`2` the jump tables, `3`, `4` the hints' names'
 tables, `5`, `6` the product's lookups, `7`–`9` the Keccak handler's tables, `10`–`16` the hints'
 callees' lookups (`lookupLabels`), `17` `FROBENIUS`, `18` the closure's vtable, `19` `TABLE`,
-`20`, `21` the strings `ExecError::new` reads (`errConsts`). -/
+`20`, `21` the strings `ExecError::new` reads (`errConsts`), `22` to `36` the segment worker's
+(`workerSecs`). -/
 def roSecs : List (Label × Nat) :=
   [(jtLabel 0, 64), (jtLabel 1, 16), (jtLabel 2, 24), (hintNamesLabel, 16), (hintNamesRelLabel, 64),
     (lcpi0Label, 16), (lcpi1Label, 16), (cellPartsLabel, 272), (keccakRcLabel, 192),
     (zeroWordLabel, 24)] ++ lookupLabels.map (·, 16) ++
     [(Field.Inv.frobLabel, 6144), (vtableLabel, 40), (tableLabel, 664), (unknownFnLabel, 12),
-      (lineTemplateLabel, 13)]
+      (lineTemplateLabel, 13)] ++ workerSecs
 
 /-- The first read-only section's address. -/
 abbrev roBase : Nat := 0x600000
@@ -57,18 +74,23 @@ def staticSecs : List (Label × List UInt8) :=
   [(topologyLabel, List.replicate 24 0), (poolLabel, List.replicate 16 0),
     (globalPanicCountLabel, List.replicate 8 0)]
 
-/-- The witness's functions and sections: `LibcWitness.spec`'s, `ExecuteMem.code`, `roSecs`. -/
+/-- The witness's functions and sections: `LibcWitness.spec`'s, `ExecuteMem.code`, `walk::<Segment>`
+(`SegmentsSegment.code`), the segment worker (`ExecuteRunClosure0.code`), `roSecs`. -/
 def spec : X64ElfSpec where
   codeFns := [("libc", libc), (Common.Memcpy.entryLabel, Common.Memcpy.code),
-    (Common.Memset.entryLabel, Common.Memset.code), (ExecuteMem.entryLabel, ExecuteMem.code)]
+    (Common.Memset.entryLabel, Common.Memset.code), (ExecuteMem.entryLabel, ExecuteMem.code),
+    (SegmentsSegment.entryLabel, SegmentsSegment.code),
+    (ExecuteRunClosure0.entryLabel, ExecuteRunClosure0.code)]
   rodataSecs := staticSecs ++ roSecs.map fun s ↦ (s.1, List.replicate s.2 0)
   gotSyms := []
   hiddenSyms := []
 
-/-- `LibcWitness.lay` with `ExecuteMem.code` at `0x400000` and the sections at `roAddr`. -/
+/-- `LibcWitness.lay` with `ExecuteMem.code` at `0x400000`, `walk::<Segment>` at `0x480000`, the
+segment worker at `0x500000` and the sections at `roAddr`. -/
 def lay : X64ElfLayout where
-  codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000]
-  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000, 0x400000]).map fun (f, a) ↦
+  codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]
+  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]).map
+    fun (f, a) ↦
     witnessSizes a f.2
   rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
@@ -166,6 +188,60 @@ theorem jt_label : ∀ t < 3, ∀ j < jtSize t,
 /-- Each entry reaches its target's label from its table. -/
 theorem jt_val : ∀ t < 3, ∀ j < jtSize t,
     BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Kraken.label! (jtTgt t j)).toBitVec := by
+  heavy_decide
+
+/-! ## The segment worker -/
+
+/-- `walk::<Segment>` is placed. -/
+theorem host_placedSeg : ∃ k, Placed SegmentsSegment.code k :=
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
+
+/-- The segment worker is placed. -/
+theorem host_placedWorker : ∃ k, Placed ExecuteRunClosure0.code k :=
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by decide)
+
+theorem addr_segJt {t : Nat} (ht : t < 2) :
+    addrOf (SegRun.segJtLabel t) = BitVec.ofNat 64 (roAddr (22 + t)) := by
+  match t, ht with
+  | 0, _ => exact host_ro (j := 22) (by decide)
+  | 1, _ => exact host_ro (j := 23) (by decide)
+
+theorem addr_emptyTable : addrOf SegRun.Args.emptyTableLabel = BitVec.ofNat 64 (roAddr 24) :=
+  host_ro (j := 24) (by decide)
+theorem addr_emptyGroup : addrOf SegRun.Args.emptyGroupLabel = BitVec.ofNat 64 (roAddr 25) :=
+  host_ro (j := 25) (by decide)
+theorem addr_mulLookup : addrOf SegRun.Args.mulLookupLabel = BitVec.ofNat 64 (roAddr 26) :=
+  host_ro (j := 26) (by decide)
+theorem addr_lanesLookup : addrOf SegRun.Args.lanesLookupLabel = BitVec.ofNat 64 (roAddr 27) :=
+  host_ro (j := 27) (by decide)
+theorem addr_step : addrOf SegRun.Args.stepLabel = BitVec.ofNat 64 (roAddr 28) :=
+  host_ro (j := 28) (by decide)
+theorem addr_seedsPool : addrOf SegRun.Args.seedsPoolLabel = BitVec.ofNat 64 (roAddr 29) :=
+  host_ro (j := 29) (by decide)
+theorem addr_ownLow : addrOf SegRun.ownLowLabel = BitVec.ofNat 64 (roAddr 30) :=
+  host_ro (j := 30) (by decide)
+theorem addr_overPool : addrOf SegWalk.overPoolLabel = BitVec.ofNat 64 (roAddr 31) :=
+  host_ro (j := 31) (by decide)
+theorem addr_linkPool : addrOf SegWalk.linkPoolLabel = BitVec.ofNat 64 (roAddr 32) :=
+  host_ro (j := 32) (by decide)
+theorem addr_unwritten : addrOf SegWalk.unwrittenLabel = BitVec.ofNat 64 (roAddr 33) :=
+  host_ro (j := 33) (by decide)
+theorem addr_cachePool : addrOf SegWalk.cachePoolLabel = BitVec.ofNat 64 (roAddr 34) :=
+  host_ro (j := 34) (by decide)
+theorem addr_cacheRehashPool : addrOf SegWalk.cacheRehashPoolLabel = BitVec.ofNat 64 (roAddr 35) :=
+  host_ro (j := 35) (by decide)
+theorem addr_segConst : addrOf ".LCPI520_1" = BitVec.ofNat 64 (roAddr 36) :=
+  host_ro (j := 36) (by decide)
+
+/-- `walk::<Segment>`'s table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
+def segJtVal (t j : Nat) : BitVec 32 :=
+  ((Kraken.label! ((SegRun.segJtTargets t).getD j "")).toBitVec -
+    BitVec.ofNat 64 (roAddr (22 + t))).setWidth 32
+
+/-- Each of `walk::<Segment>`'s entries reaches its target's label from its table. -/
+theorem segJt_val : ∀ t < 2, ∀ j < (SegRun.segJtTargets t).length,
+    BitVec.ofNat 64 (roAddr (22 + t)) + (segJtVal t j).signExtend 64 =
+      (Kraken.label! ((SegRun.segJtTargets t).getD j "")).toBitVec := by
   heavy_decide
 
 /-! ## The GOT -/

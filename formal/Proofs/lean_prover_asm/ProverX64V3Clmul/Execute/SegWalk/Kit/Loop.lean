@@ -161,7 +161,8 @@ theorem opFields_frame {d d' : DataMem} {a : BitVec 64} {op : Op} (hh : opFields
   | mul => exact ⟨W hh.1 (by decide), W hh.2.1 (by decide), W hh.2.2 (by decide)⟩
   | set => exact ⟨W hh.1 (by decide), W hh.2.1 (by decide), W hh.2.2.1 (by decide),
       W hh.2.2.2 (by decide)⟩
-  | deref => trivial
+  | deref => exact ⟨W (o := 1) hh.1 (by decide), W hh.2.1 (by decide), W hh.2.2.1 (by decide),
+      W hh.2.2.2 (by decide)⟩
   | jump => exact ⟨W hh.1 (by decide), W hh.2.1 (by decide), W hh.2.2 (by decide)⟩
   | keccak m tail b8 cap out x flags =>
     obtain ⟨⟨f0, f1, f2, f3, f4, f5, f6⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := hh
