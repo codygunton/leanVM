@@ -113,8 +113,7 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
   let J := job rt S T tbs off y a σ lines t m0
   have hJ : FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a d0 J.σ0 J.lines J.t
       J.m0 := hpre
-  have hP : Common J (startG y m0) m0 :=
-    ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
+  have hP : C0At J (startG y m0) m0 := ⟨rfl, rfl⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) hP
   refine Cfg.spec2 node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < 57
