@@ -19,8 +19,8 @@ Per tree, `build_layers` (`gkr.rs:132`) inlined:
 - the levels' loop (`c641`, level ghost 58, `224(%rsp)` the next level, ghost 72): `next`'s
   `malloc` (`c670`, ghost 60), `next_level` (`c678`): serially `products_into` (`c737`), else
   `for_each_chunks_mut` inlined (`c704`): inline (`c723`) or published on the pool (`c748`), the
-  wake loop (`c1013`, `c1021`, `c1032`), `drain` (`c782`, after it `c787`), the wait (`c790`, `c801`), the locks'
-  release (`c1094`), joined at `c853`; the tail's product (`c861`, `c867`, `c873` by the tail's length);
+  wake loop (`c1013`, `c1021`, `c1032`), `drain` (`c782`, after it `c787`), the join (`c790`; the wait for the workers
+  and the locks' release are never reached), done at `c853`; the tail's product (`c861`, `c867`, `c873` by the tail's length);
   `layers[level + 2]` (`c992`);
 - the binary root (`c603`): one value copied (`c616`, `c618`) or two multiplied (`c1117`, `c1130`,
   `c1132`), to `layers[D]` (`c1183`); the `ones` freed (`c1196`, `c1206`); the layers' `Vec` stored (`c297`,
@@ -42,7 +42,7 @@ loops' header and count; 52 `layers[D]`; 58 the level, 72 the next; 59 `layers[l
 61, 62 `current`'s pointer and length; 63, 64 `layers[2]`, `layers[4]`; 69 the
 pool; 70, 71 the workers and the wake loop's end; 73 to 80 the tail's and the root's regions and
 the root's length; 81 to 83 the wake loop's offset, worker and parker; 84 the tail's flag; 85
-`next`'s length; 86, 108 to 110 the wait's counts; 88 the fill's first header; 89 a worker's
+`next`'s length; 88 the fill's first header; 89 a worker's
 thread; 102 to 107 the root's two values; 111 to 119 the layers' `Vec`s of the trees before `t`.
 -/
 
@@ -366,16 +366,12 @@ def c782 (t : Nat) : Cut2 := dispC t 782 kD dW (pw := pubW) (ret := 787)
 /-- After `drain`. -/
 def c787 (t : Nat) : Cut2 := dispC t 787 ((.r14, .var 69) :: kD) dW (pw := joinW)
 
-/-- The join (`.LBB384_100`, closing `entry`): RAX `entry`, `0` after `drain` (`joinW`). -/
+/-- The join (`.LBB384_100`, closing `entry`): RAX `entry`, `0` after `drain` (`joinW`). With
+`exited` (the word at 384) `0` too, the walk never reaches the wait for the workers (`.LBB384_102`,
+directive 801) nor the release's futex wake (its return at 1094): those are no cuts, and a walk
+reaching them would fail `walkB`. -/
 def c790 (t : Nat) : Cut2 :=
-  dispC t 790 ([(.rax, .lit 0), (.rdx, two63), (.r14, .var 69)] ++ kD) dW (pw := joinW) (ret := 1094)
-
-/-- The wait for the workers (`.LBB384_102`): RAX the claims (86). -/
-def c801 (t : Nat) : Cut2 := dispC t 801 ([(.rax, .var 86), (.r14, .var 69)] ++ kD) dW (ret := 1094)
-
-/-- After a futex wake of the dispatch lock: the panic payload (109, 110). -/
-def c1094 (t : Nat) : Cut2 :=
-  dispC t 1094 ([(.rbx, .var 109), (.r14, .var 44), (.r15, .var 110)] ++ kD) dW
+  dispC t 790 ([(.rax, .lit 0), (.rdx, two63), (.r14, .var 69)] ++ kD) dW (pw := joinW)
 
 /-- `.LBB384_113`: the dispatch done, inline or joined. No pool region: the inline path never reads
 `POOL`, and after the join the `Pool`'s bytes are `Hp`'s (`PoolMem`). -/
@@ -387,7 +383,7 @@ def c853 (t : Nat) : Cut2 := dispC t 853 ((.r14, .var 44) :: kD) [] (pool := fal
 def cuts (t : Nat) : List Cut2 :=
   [c339, c357, c375, c389, c453, c460, c468, c487, c494, c505, c528, c548, c573, c574, c582, c641, c603, c670, c678,
     c737, c861, c867, c873, c992, c616, c618, c1117, c1130, c1132, c1183, c1196, c1206, c297, c704, c748, c723,
-    c1013, c1021, c1032, c782, c787, c790, c801, c1094, c853].map (· t)
+    c1013, c1021, c1032, c782, c787, c790, c853].map (· t)
 
 /-- The calls of stop entries the walks reach (the panics, `handle_error`, `resume_unwind`): each a
 stop of its own, its return address not its cut's: `BL`'s of `panicSites` (`panic_leaf`). -/
