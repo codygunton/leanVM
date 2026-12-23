@@ -399,9 +399,8 @@ theorem from_K2 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K2 (QK2 r) g st) 
     have c1 : (!cLnk.eval E) = false := hc.2.1
     rw [hL] at c1
     have hlk : (r.s.slot r.ac).1.state = .linked := by simpa using c1
-    obtain ⟨M1, h10⟩ := to_abandon (B := XR) P hA K2_ok hg.toGh M hm hpc (exit_edge ok_K2.2.2.2.1)
-        XR_ok rfl
-      ⟨rfl, rfl, rfl, rfl⟩ exits_r10.1 wr_flag2.1
+    obtain ⟨M1, h10⟩ := to_abandon (B := XR) P hA K2_ok hg.toGh M hm hpc
+      (exit_edge ok_K2.2.2.2.1) XR_ok rfl ⟨rfl, rfl, rfl, rfl⟩ exits_r10.1 wr_flag2.1
     exact .done _ (post_reads hpc (obs_own_ab hown hlk) (by rw [hfst, hlk]; decide) M1 h10)
   · exact bl hl.2.1.2.2.1
   · exact bl hl.2.1.2.2.1
@@ -414,9 +413,8 @@ theorem from_K2 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K2 (QK2 r) g st) 
     rw [hU] at c1
     have hun : (r.s.slot r.ac).1.state = .unwritten := by simpa using c1
     have hlk : ¬ (r.s.slot r.ac).1.state = .linked := by rw [hun]; decide
-    obtain ⟨M1, h10⟩ := to_exit (B := XR) P hA K2_ok hg.toGh M hm hpc (exit_edge
-        ok_K2.2.2.2.2.2.2.2.1)
-      XR_ok rfl ⟨rfl, rfl, rfl, rfl⟩ exits_r10.1 wr_none2.2.2.1
+    obtain ⟨M1, h10⟩ := to_exit (B := XR) P hA K2_ok hg.toGh M hm hpc
+      (exit_edge ok_K2.2.2.2.2.2.2.2.1) XR_ok rfl ⟨rfl, rfl, rfl, rfl⟩ exits_r10.1 wr_none2.2.2.1
     exact .done _ (post_reads hpc (obs_own_kept hown hlk) (by rw [hfst, hun]; decide) M1 h10)
   · exact bl hl.2.1.2.1
   · exact bl hl.2.1.2.1
@@ -633,9 +631,8 @@ theorem from_KO (hp : Placed code k) (P : r.Pre)
     rw [hNb] at c1
     rw [hL] at c3
     have hlk : (r.s.slot r.ac).1.state = .linked := by simpa using c3
-    obtain ⟨M1, h10⟩ := to_abandon (B := XR) P hA KO_ok hg M hm hpc (exit_edge
-        ok_KO.2.2.2.2.2.2.2.2.2)
-      XR_ok rfl ⟨rfl, rfl, rfl, rfl⟩ exits_r10.1 wr_flag2.2
+    obtain ⟨M1, h10⟩ := to_abandon (B := XR) P hA KO_ok hg M hm hpc
+      (exit_edge ok_KO.2.2.2.2.2.2.2.2.2) XR_ok rfl ⟨rfl, rfl, rfl, rfl⟩ exits_r10.1 wr_flag2.2
     exact .done _ (post_reads hpc (obs_over_in hown hlk (inRange_of_tests rfl c1 c0))
       (by rw [hfst, hlk]; decide) M1 h10)
 

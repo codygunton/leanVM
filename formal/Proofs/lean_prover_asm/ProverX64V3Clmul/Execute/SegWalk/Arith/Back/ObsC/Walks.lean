@@ -163,11 +163,11 @@ theorem wr_K1 : (writesWithin wK1.S0 [(1, 264, 265)] = true ∧
 
 /-! ## The second own range, `over`, the event: facts for `ObsC.Second` -/
 
-theorem K2_ok : ObsAB.CutOk K2 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide,
-    rfl⟩
+theorem K2_ok : ObsAB.CutOk K2 cellR :=
+  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
 theorem G0_ok : ObsAB.CutOk G0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem G_ok : ObsAB.CutOk G [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide,
-    rfl⟩
+theorem G_ok : ObsAB.CutOk G [(61, 8)] :=
+  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
 
 /-- The leaves that write nothing. -/
 theorem wr_none2 : writesWithin wK2.S0 [] = true ∧ writesWithin wK2.S1 [] = true ∧

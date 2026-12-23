@@ -216,10 +216,10 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     simp
   · -- written, `a` in the first own range: 6275
     obtain ⟨hm, hc, hpc⟩ := hl
-    have hp1 : (SBool.cmp .ult .W32 (.var 12) (.var 41)).not.eval (K1.envAt k g st.data) = false
-        := hc.1
-    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or (SBool.cmp .eq .W32 (.var 40) (.var
-        12))).eval
+    have hp1 : (SBool.cmp .ult .W32 (.var 12) (.var 41)).not.eval (K1.envAt k g st.data) =
+        false := hc.1
+    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or
+        (SBool.cmp .eq .W32 (.var 40) (.var 12))).eval
         (K1.envAt k g st.data) = true := hc.2.1
     have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval
         (K1.envAt k g st.data) =
@@ -238,8 +238,8 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     rfl
   · -- written, `a` below the first own range: 6287
     obtain ⟨hm, hc, hpc⟩ := hl
-    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or (SBool.cmp .eq .W32 (.var 40) (.var
-        12))).eval
+    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or
+        (SBool.cmp .eq .W32 (.var 40) (.var 12))).eval
         (K1.envAt k g st.data) = false := hc.1
     have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval
         (K1.envAt k g st.data) =
