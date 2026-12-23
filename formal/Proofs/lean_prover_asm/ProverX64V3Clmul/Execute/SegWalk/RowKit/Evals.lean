@@ -209,6 +209,18 @@ theorem acByte_eval {env : Env} {a : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 a
     (Sym.un .trunc .W32 (.var 30)).eval env = BitVec.ofNat 64 a := by
   simp only [Sym.eval, h30]; exact trunc32 ha
 
+/-- The cell's `u32`, `trunc32 x`, of a value `x` whose low 32 bits are the cell (a 4-byte frame
+slot's 8-byte load). -/
+theorem trunc_eval_of {env : Env} {x : Sym} {a : Nat}
+    (hx : NativeRustcX64.Sym.low .W32 (x.eval env) = BitVec.ofNat 32 a) (ha : a < 2 ^ 32) :
+    (Sym.un .trunc .W32 x).eval env = BitVec.ofNat 64 a := by
+  have h2 := congrArg BitVec.toNat hx
+  simp only [Sym.low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at h2
+  apply BitVec.eq_of_toNat_eq
+  simp only [Sym.eval, UnOp.apply, ext, Sym.low, Width.bits, BitVec.toNat_setWidth,
+    BitVec.toNat_ofNat]
+  omega
+
 /-- `used = max(used, ac + 1)`, as `cmova` forms it. -/
 theorem usedS_eval {env : Env} {u ac : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 ac)
     (hu : (Sym.load 1 248 8).eval env = BitVec.ofNat 64 u) (hul : u < 2 ^ 64)
@@ -225,7 +237,24 @@ theorem usedS_eval {env : Env} {u ac : Nat} (h30 : env.vars 30 = BitVec.ofNat 64
     simp at hc
     rw [Nat.max_eq_left (by omega)]
 
-/-- **The own test's conditions and the page test**, as numbers. -/
+/-- **The own test's conditions**, as numbers, the code's `u32` of the cell `x` (`ESI`): its low
+32 bits the cell. `x` is ghost 30 where the code loads the cell from an 8-byte slot, or the 8-byte
+load of a slot whose low 4 bytes alone are the cell. -/
+theorem own_evals_of {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64} {n ac : Nat}
+    (L : SegLoads env hc sc pgt n) {x : Sym}
+    (hx : NativeRustcX64.Sym.low .W32 (x.eval env) = BitVec.ofNat 32 ac) (hac : ac < 2 ^ 32) :
+    (SBool.and (.not (.cmp .ult .W32 (.load 1 224 4) x))
+        (.not (.cmp .eq .W32 (.load 1 224 4) x))).eval env = decide (ac < sc.seg.own.1.1) ∧
+      (SBool.cmp .ult .W32 x (.load 1 228 4)).eval env = decide (ac < sc.seg.own.1.2) ∧
+      (SBool.and (.not (.cmp .ult .W32 (.load 1 232 4) x))
+        (.not (.cmp .eq .W32 (.load 1 232 4) x))).eval env = decide (ac < sc.seg.own.2.1) ∧
+      (SBool.not (.cmp .ult .W32 x (.load 1 236 4))).eval env = decide (sc.seg.own.2.2 ≤ ac) := by
+  obtain ⟨l1, l2, l3, l4, -, -, -, -, -, -, -, -, b1, b2, b3, b4, -, -⟩ := L
+  refine ⟨below_eval l1 hx b1 hac, ?_, below_eval l3 hx b3 hac, past_eval l4 hx b4 hac⟩
+  simp only [SBool.eval]
+  exact ult32 hx (by rw [l2]; exact low32_ofNat _) hac b2
+
+/-- **The own test's conditions and the page test**, as numbers, the cell in ghost 30. -/
 theorem own_evals {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64} {n ac : Nat}
     (L : SegLoads env hc sc pgt n) (h30 : env.vars 30 = BitVec.ofNat 64 ac) (hac : ac < 2 ^ 32) :
     (SBool.and (.not (.cmp .ult .W32 (.load 1 224 4) (.var 30)))
@@ -237,13 +266,12 @@ theorem own_evals {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64
         decide (sc.seg.own.2.2 ≤ ac) ∧
       (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.var 30) (.lit 16)) (.load 1 80 8))).eval env =
         !decide (ac / pageCells < n) := by
-  obtain ⟨l1, l2, l3, l4, -, l6, -, -, -, -, -, -, b1, b2, b3, b4, b5, -⟩ := L
   have he : NativeRustcX64.Sym.low .W32 ((Sym.var 30).eval env) = BitVec.ofNat 32 ac := by
     show NativeRustcX64.Sym.low .W32 (env.vars 30) = _
     rw [h30]; exact low32_ofNat ac
-  refine ⟨below_eval l1 he b1 hac, ?_, below_eval l3 he b3 hac, past_eval l4 he b4 hac, ?_⟩
-  · simp only [SBool.eval]
-    exact ult32 he (by rw [l2]; exact low32_ofNat _) hac b2
+  obtain ⟨o1, o2, o3, o4⟩ := own_evals_of L he hac
+  obtain ⟨-, -, -, -, -, l6, -, -, -, -, -, -, -, -, -, -, b5, -⟩ := L
+  refine ⟨o1, o2, o3, o4, ?_⟩
   · have hp := page_eval (e := .var 30) h30 l6 hac b5
     simp only [SBool.eval] at hp ⊢
     rw [hp]
