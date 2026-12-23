@@ -137,6 +137,13 @@ theorem binLp : srcσ wkBin.S0 σBinLp = [(150, .lit 0), (151, .lit 8), (152, .v
 theorem okLpHd : edgeOk2 (srcσ wkLp.S0 σLpHd) lp hd 26 wkLp.S0 R.lims = true := by
   decide +kernel
 
+/-- `lp → hd`: the ghosts (R12 `24 layer - 8`, RBX the point's length), the leaf writing only the
+stack and not the values at 2944. -/
+theorem lpHd : srcσ wkLp.S0 σLpHd = [(154, .bin .add .W64 (.bin .mul .W64 (.bin .add .W64 (.var 152)
+      (.bin .mul .W64 (.var 152) (.lit 2))) (.lit 8)) (.lit 18446744073709551608)), (153, .var 153)] ∧
+    writesWithin wkLp.S0 R.stk = true ∧ ∀ i < 72, findWrite 8 (2944 + i) wkLp.S0.mem = none := by
+  decide +kernel
+
 theorem okNxHd : edgeOk2 (srcσ wkNx.S0 σNxHd) nx hd 26 wkNx.S0 R.lims = true := by
   decide +kernel
 

@@ -934,7 +934,8 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x)
     (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
     (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
-    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → X σ g' d' := by intros; trivial) :
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
+      X σ g d → X σ g' d' := by intros; trivial) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X := by
   obtain ⟨σ, hrt, hlive, hpool, hcl, hpsAt, hly, hx⟩ := h.rt
   obtain ⟨pv, hP, hprov, -⟩ := id hpsAt
@@ -984,7 +985,8 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
     by rw [hg 423 (.inr (.inr (.inr (.inr rfl))))]; exact h.vals, hrest,
     h.proofApart.frame hgk hs hhdr hlay hcell, h.callApart.frame hgk hs hlay hcell, σ, hrt', hlive,
-    PoolNow.keep hpool hk hs hpool', fun t => ?_, hps σ hpsAt, fun t => ?_, hX σ hrt hx⟩
+    PoolNow.keep hpool hk hs hpool', fun t => ?_, hps σ hpsAt, fun t => ?_,
+    hX σ hrt (fun _ => CallBlk.frame hgk hs hlay hcell) hx⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     refine (hcl t).keepF hk hs (fun hne hl i hi hr => ?_) (fun _ h => h) hrt'.2.1.1.1
     rcases hcl t with h0 | ⟨-, -, ⟨hmp, -, hbn⟩, -⟩
@@ -1012,7 +1014,8 @@ theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hR : ∀ x, R x → scratchRet m0 S x ∨ InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x)
     (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
     (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
-    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → X σ g' d' := by intros; trivial) :
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
+      X σ g d → X σ g' d' := by intros; trivial) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X :=
   h.frameP hpre hb hg hs hk (fun x hx => (hR x hx).imp_right .inl) hhdr hrest hps hX
 
@@ -1024,7 +1027,8 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x)
-    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → X σ g' d' := by intros; trivial) :
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
+      X σ g d → X σ g' d' := by intros; trivial) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d' X :=
   h.frame hpre hb hg hs hk (fun x hr => .inl (hR x hr)) (psHdr_not hpre fun x hr => .inl (hR x hr)) h.rest
     (fun _ hps => PsAt.stack hpre hps hs hk hR) hX
