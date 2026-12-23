@@ -130,15 +130,13 @@ theorem to_s2 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) {P : (Nat → 
   have s31 : (sh4 (.var 31)).eval E = BitVec.ofNat 64 (16 * hl cur) :=
     ev_sh4 (show (Sym.var 31).eval E = _ from e31) (by omega)
   have g25 : g' 25 = el (vC m0 pre) (hl cur) := by
-    rw [gv 25 (.bin .add .W64 (.var 20) (sh4 (.var 31))) (by simp)]
-    show g 20 + (sh4 (.var 31)).eval E = _
-    rw [e20, s31]
+    have v20 : (Sym.var 20).eval E = vC m0 pre := e20
+    rw [gv 25 (.bin .add .W64 (.var 20) (sh4 (.var 31))) (by simp), ev_add, v20, s31]
   have g26 : g' 26 = sp m0 := by
     rw [gv 26 (.ptr 0 (-776)) (by simp), ev_ptr0 h0, sp_eq]
   have g27 : g' 27 = el (sp m0) (hl cur) := by
-    rw [gv 27 (Ss.addL (spAdd (sh4 (.var 31))) 32) (by simp)]
-    show (Sym.ptr 0 (-808)).eval E + (sh4 (.var 31)).eval E + BitVec.ofNat 64 32 = _
-    rw [ev_ptr0 h0, s31, BitVec.add_assoc, BitVec.add_comm (BitVec.ofNat 64 (16 * hl cur)), ← BitVec.add_assoc,
+    rw [gv 27 (Ss.addL (spAdd (sh4 (.var 31))) 32) (by simp), Ss.addL, ev_add, spAdd, ev_add, rspS, ev_lit,
+      ev_ptr0 h0, s31, BitVec.add_assoc, BitVec.add_comm (BitVec.ofNat 64 (16 * hl cur)), ← BitVec.add_assoc,
       rspR_eq]
   have hl' : (pre ++ cur).length = xs.length := by simpa using hlen
   refine At.of (to_topL (D := D) (P' := PS2 LeR rt S σ xs m0 σc pre cur) (locs := [(vL pre 0, 16), (vL pre (hl cur), 16), (spL 0, 16), (spL (16 * hl cur), 16)])
@@ -164,15 +162,13 @@ theorem to_s2 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) {P : (Nat → 
     rcases hq with rfl | rfl | rfl | rfl | rfl
     · show g' 20 = E2.base 1 + BitVec.ofInt 64 0
       rw [bj 1 20 rfl]; exact (BitVec.add_zero _).symm
-    · show g' 20 + (sh4 (.var 31)).eval E2 = E2.base 2 + BitVec.ofInt 64 0
-      rw [bj 2 25 rfl, ev_sh4 v31 (by omega), g20, g25]; exact (BitVec.add_zero _).symm
+    · have v20 : (Sym.var 20).eval E2 = vC m0 pre := g20
+      rw [ev_add, v20, ev_sh4 v31 (by omega), bj 2 25 rfl, g25]; exact (BitVec.add_zero _).symm
     · show (Sym.ptr 0 (-776)).eval E2 = E2.base 3 + BitVec.ofInt 64 0
       rw [ev_ptr0 h02, bj 3 26 rfl, g26, sp_eq]; exact (BitVec.add_zero _).symm
     · show (Sym.ptr 0 (-768)).eval E2 = E2.base 3 + BitVec.ofInt 64 8
       rw [ev_ptr0 h02, bj 3 26 rfl, g26, sp_w8]
-    · show (Sym.ptr 0 (-808)).eval E2 + (sh4 (.var 31)).eval E2 = E2.base 4 + BitVec.ofInt 64 (-32)
-      rw [ev_ptr0 h02, bj 4 27 rfl, g27, ev_sh4 v31 (by omega), ← rspR_eq]
-      show _ = _ + BitVec.ofNat 64 32 + BitVec.ofNat 64 (16 * hl cur) + BitVec.ofInt 64 (-32)
+    · rw [spAdd, ev_add, rspS, ev_ptr0 h02, bj 4 27 rfl, g27, ev_sh4 v31 (by omega), ← rspR_eq, el]
       rw [BitVec.add_assoc (_ + BitVec.ofNat 64 32), BitVec.add_comm (BitVec.ofNat 64 (16 * hl cur)),
         ← BitVec.add_assoc, BitVec.add_assoc _ (BitVec.ofNat 64 32),
         show BitVec.ofNat 64 32 + BitVec.ofInt 64 (-32) = 0#64 by decide, BitVec.add_zero]
