@@ -206,6 +206,188 @@ theorem w889_ok : (run code jumpTargets cutsC c889.i c889.S).all (walkB c889
     [.edge (c915 0) 7]) = true := by
   rw [w889]; decide +kernel
 
+/-! ## The sides' loop's checks (889 to 1065) -/
+
+/-- The most coordinates a block may have (R9, `isize::MAX / 48`). -/
+def r9max : Nat := 192153584101141162
+
+/-- The ghosts every cut of the sides' loop keeps: `keepA`'s and the blocks' `Vec`'s (`8`, `16`, `648`, `656`). -/
+def keepS : List Nat := keepA ++ [1001, 1002, 1081, 1082]
+
+/-- `keepS`, each ghost kept. -/
+def keepSV : List (Nat × Sym) := keepS.map fun j => (j, .var j)
+
+/-- Side `s`'s blocks' count ghost (`1896 + 64 s`). -/
+def cntG (s : Nat) : Nat := 1237 + 8 * s
+
+/-- Side `s`'s blocks' slice ghost (`1888 + 64 s`). -/
+def ptrG (s : Nat) : Nat := 1236 + 8 * s
+
+/-- `x mod 16`, or `16` for a multiple of `16`, at 32 bits (`and $15`, `cmove`). -/
+def rem16 (x : Sym) : Sym :=
+  .ite (.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 x) (.lit 15)) (.lit 0)) (.lit 16)
+    (.bin .and .W32 (.un .trunc .W32 x) (.lit 15))
+
+/-- `x mod 4`, or `4` for a multiple of `4`, at 32 bits (`and $3`, `cmove`). -/
+def rem4 (x : Sym) : Sym :=
+  .ite (.cmp .eq .W32 (.bin .and .W32 (.un .trunc .W32 x) (.lit 3)) (.lit 0)) (.lit 4)
+    (.bin .and .W32 (.un .trunc .W32 x) (.lit 3))
+
+/-- `b + 40 i` as the code computes it (`lea (i, i, 4)`, `lea (b, ·, 8)`). -/
+def at40 (b i : Sym) : Sym := .bin .add .W64 b (.bin .mul .W64 (.bin .add .W64 i (.bin .mul .W64 i (.lit 4))) (.lit 8))
+
+/-- The leaf tested `c` with outcome `b`. -/
+def condIn (c : SBool) (b : Bool) (lf : Leaf) : Bool := lf.conds.contains (c, b)
+
+/-- Each leaf of a walk passes its check, in order. -/
+def leavesOk (cs : List (Leaf → Bool)) (lv : List Leaf) : Bool :=
+  lv.length == cs.length && (lv.zip cs).all fun q => q.2 q.1
+
+/-- `x == 0` tested (`test x, x`). -/
+def isZ (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
+
+/-- 889 to 915 at side 0: the blocks' `Vec` empty (capacity 0, buffer 8, length 0), R9 `r9max`. -/
+def w889vs : List (Nat × Sym) :=
+  [(1001, .lit 8), (1002, .lit 0), (1081, .lit 0), (1082, .lit 8), (1083, .lit 0), (32, .lit r9max)] ++ keepV
+
+theorem w889_chk : (run code jumpTargets cutsC c889.i c889.S).all (leavesOk
+    [fun lf => missesR [7, 8] lf && hasG c889 (c915 0) [] w889vs lf]) = true := by
+  rw [w889]; decide +kernel
+
+/-- Side `s`'s head to the next side's (or the levels'), no blocks. -/
+def w915vs0 : List (Nat × Sym) := (1083, .var 1083) :: (32, .var 32) :: keepSV
+
+/-- Side `s`'s head to the 16-wide loop (955). -/
+def w915vs1 (s : Nat) : List (Nat × Sym) :=
+  [(31, .var (cntG s)), (32, .var (ptrG s)), (33, .bin .sub .W64 (.var (cntG s)) (rem16 (.var (cntG s)))),
+    (34, rem16 (.var (cntG s))), (35, .var (cntG s)), (36, .var 32), (38, .var (1240 + 8 * s)), (1013, .var (1239 + 8 * s)),
+    (1420, .bin .add .W64 (.var (ptrG s)) (.lit 624)),
+    (1410, .bin .sub .W64 (.bin .add .W64 (.var (ptrG s)) (.lit 624)) (.lit 600))] ++ keepSV
+
+/-- Side `s`'s head to the 4-wide loop (1026). -/
+def w915vs2 (s : Nat) : List (Nat × Sym) :=
+  [(31, .var (cntG s)), (32, .var (ptrG s)), (33, .bin .sub .W64 (.var (cntG s)) (rem4 (.var (cntG s)))),
+    (34, .bin .sub .W64 (rem4 (.var (cntG s))) (.var (cntG s))), (35, .var 32), (37, .var (1240 + 8 * s)),
+    (1013, .var (1239 + 8 * s)),
+    (1420, .bin .add .W64 (.lit 144) (.var (ptrG s))),
+    (1410, .bin .sub .W64 (.bin .add .W64 (.lit 144) (.var (ptrG s))) (.lit 120))] ++ keepSV
+
+/-- Side `s`'s head to the scalar loop (1052). -/
+def w915vs3 (s : Nat) : List (Nat × Sym) :=
+  [(31, .var (cntG s)), (32, .var (ptrG s)), (1410, .bin .add .W64 (.lit 24) (.var (ptrG s))),
+    (33, .var (cntG s)), (35, .var 32), (37, .var (1240 + 8 * s)), (1013, .var (1239 + 8 * s))] ++ keepSV
+
+/-- The checks of side `s`'s head's leaves: no blocks (to the next head `B`), 16-wide, 4-wide, scalar. -/
+def w915chk (s : Nat) (B : Cut2) : List (Leaf → Bool) :=
+  [fun lf => condIn (isZ (.var (cntG s))) true lf && hasG (c915 s) B [] w915vs0 lf,
+   fun lf => condIn (.not (.cmp .ult .W64 (.var (cntG s)) (.lit 17))) true lf && condIn (isZ (.var (cntG s))) false lf &&
+     hasG (c915 s) (c955 s) [] (w915vs1 s) lf,
+   fun lf => condIn (.not (.cmp .ult .W64 (.var (cntG s)) (.lit 17))) false lf &&
+     condIn (.not (.cmp .ult .W64 (.var (cntG s)) (.lit 5))) true lf && condIn (isZ (.var (cntG s))) false lf &&
+     hasG (c915 s) (c1026 s) [] (w915vs2 s) lf,
+   fun lf => condIn (.not (.cmp .ult .W64 (.var (cntG s)) (.lit 5))) false lf && condIn (isZ (.var (cntG s))) false lf &&
+     hasG (c915 s) (c1052 s) [] (w915vs3 s) lf]
+
+theorem w915_chk0 : (run code jumpTargets cutsC (c915 0).i (c915 0).S).all (leavesOk (w915chk 0 (c915 1))) = true := by
+  rw [w915_0]; decide +kernel
+
+theorem w915_chk1 : (run code jumpTargets cutsC (c915 1).i (c915 1).S).all (leavesOk (w915chk 1 (c915 2))) = true := by
+  rw [w915_1]; decide +kernel
+
+theorem w915_chk2 : (run code jumpTargets cutsC (c915 2).i (c915 2).S).all (leavesOk (w915chk 2 c1195)) = true := by
+  rw [w915_2]; decide +kernel
+
+/-- The 16-wide loop's back edge: RSI on by 640, R8 down by 16. -/
+def w955vs0 : List (Nat × Sym) :=
+  [(31, .var 31), (32, .var 32), (33, .var 33), (34, .var 34), (36, .var 36), (38, .var 38), (1013, .var 1013),
+    (35, .bin .add .W64 (.lit 18446744073709551600) (.var 35)), (1420, .bin .add .W64 (.lit 640) (.var 1420)),
+    (1410, .bin .sub .W64 (.bin .add .W64 (.lit 640) (.var 1420)) (.lit 600))] ++ keepSV
+
+/-- The 16-wide loop to the scalar loop: RCX at block `rcx`'s `kappa`, RDX the blocks left. -/
+def w955vs1 : List (Nat × Sym) :=
+  [(31, .var 31), (32, .var 32), (1410, .bin .add .W64 (.lit 24) (at40 (.var 32) (.var 33))),
+    (33, .bin .sub .W64 (.var 31) (.var 33)), (35, .var 36), (37, .var 38), (1013, .var 1013)] ++ keepSV
+
+/-- The 16-wide loop to the 4-wide loop. -/
+def w955vs2 : List (Nat × Sym) :=
+  [(31, .var 31), (32, .var 32), (33, .bin .sub .W64 (.var 31) (rem4 (.var 31))),
+    (34, .bin .sub .W64 (.bin .add .W64 (.var 33) (rem4 (.var 31))) (.var 31)), (35, .var 36), (37, .var 38),
+    (1013, .var 1013),
+    (1420, .bin .add .W64 (.lit 144) (at40 (.var 32) (.var 33))),
+    (1410, .bin .sub .W64 (.bin .add .W64 (.lit 144) (at40 (.var 32) (.var 33))) (.lit 120))] ++ keepSV
+
+/-- The 16-wide loop's end test (`cmp %r8, %rdx` after `addq $-16, %r8`). -/
+def end16 : SBool := .not (.cmp .eq .W64 (.var 34) (.bin .add .W64 (.lit 18446744073709551600) (.var 35)))
+
+def w955chk (s : Nat) : List (Leaf → Bool) :=
+  [fun lf => missesR [7] lf && condIn end16 true lf && hasG (c955 s) (c955 s) [] w955vs0 lf,
+   fun lf => missesR [7] lf && condIn end16 false lf && condIn (.cmp .ult .W32 (.var 34) (.lit 5)) true lf &&
+     hasG (c955 s) (c1052 s) [] w955vs1 lf,
+   fun lf => missesR [7] lf && condIn end16 false lf && condIn (.cmp .ult .W32 (.var 34) (.lit 5)) false lf &&
+     hasG (c955 s) (c1026 s) [] w955vs2 lf]
+
+theorem w955_chk0 : (run code jumpTargets cutsC (c955 0).i (c955 0).S).all (leavesOk (w955chk 0)) = true := by
+  rw [w955_0]; decide +kernel
+
+theorem w955_chk1 : (run code jumpTargets cutsC (c955 1).i (c955 1).S).all (leavesOk (w955chk 1)) = true := by
+  rw [w955_1]; decide +kernel
+
+theorem w955_chk2 : (run code jumpTargets cutsC (c955 2).i (c955 2).S).all (leavesOk (w955chk 2)) = true := by
+  rw [w955_2]; decide +kernel
+
+/-- The 4-wide loop's back edge: RSI on by 160, RDX up by 4. -/
+def w1026vs0 : List (Nat × Sym) :=
+  [(31, .var 31), (32, .var 32), (33, .var 33), (35, .var 35), (37, .var 37), (1013, .var 1013),
+    (34, .bin .add .W64 (.lit 4) (.var 34)),
+    (1420, .bin .add .W64 (.lit 160) (.var 1420)),
+    (1410, .bin .sub .W64 (.bin .add .W64 (.lit 160) (.var 1420)) (.lit 120))] ++ keepSV
+
+/-- The 4-wide loop to the scalar loop. -/
+def w1026vs1 : List (Nat × Sym) :=
+  [(31, .var 31), (32, .var 32), (1410, .bin .add .W64 (.lit 24) (at40 (.var 32) (.var 33))),
+    (33, .bin .sub .W64 (.var 31) (.var 33)), (35, .var 35), (37, .var 37), (1013, .var 1013)] ++ keepSV
+
+def end4 : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit 4) (.var 34)) (.lit 0))
+
+def w1026chk (s : Nat) : List (Leaf → Bool) :=
+  [fun lf => missesR [7] lf && condIn end4 true lf && hasG (c1026 s) (c1026 s) [] w1026vs0 lf,
+   fun lf => missesR [7] lf && condIn end4 false lf && hasG (c1026 s) (c1052 s) [] w1026vs1 lf]
+
+theorem w1026_chk0 : (run code jumpTargets cutsC (c1026 0).i (c1026 0).S).all (leavesOk (w1026chk 0)) = true := by
+  rw [w1026_0]; decide +kernel
+
+theorem w1026_chk1 : (run code jumpTargets cutsC (c1026 1).i (c1026 1).S).all (leavesOk (w1026chk 1)) = true := by
+  rw [w1026_1]; decide +kernel
+
+theorem w1026_chk2 : (run code jumpTargets cutsC (c1026 2).i (c1026 2).S).all (leavesOk (w1026chk 2)) = true := by
+  rw [w1026_2]; decide +kernel
+
+/-- The scalar loop's back edge: RCX on by 40, RDX down by 1. -/
+def w1052vs0 : List (Nat × Sym) :=
+  [(31, .var 31), (32, .var 32), (35, .var 35), (37, .var 37), (1013, .var 1013), (1410, .ptr 7 40),
+    (33, .bin .sub .W64 (.var 33) (.lit 1))] ++ keepSV
+
+/-- The scalar loop to the blocks' loop at block 0: RBX the side's first block, RBP `0`, R9 `r9max`, R12 the
+weights' count, `232(%rsp)` past the side's blocks, region 7 layout `s`'s first offset. -/
+def w1052vs1 (s : Nat) : List (Nat × Sym) :=
+  [(1412, .var 32), (31, .lit 0), (32, .var 35), (34, .var 37), (1013, .var 1013), (1029, at40 (.var 32) (.var 31)),
+    (1411, .bin .add .W64 (.var (1163 + 4 * s)) (.bin .mul .W64 (.lit 0) (.lit 8)))] ++ keepSV
+
+def end1 : SBool := .not (.cmp .eq .W64 (.bin .sub .W64 (.var 33) (.lit 1)) (.lit 0))
+
+def w1052chk (s : Nat) : List (Leaf → Bool) :=
+  [fun lf => missesR [7] lf && condIn end1 true lf && hasG (c1052 s) (c1052 s) [] w1052vs0 lf,
+   fun lf => missesR [7] lf && condIn end1 false lf && hasG (c1052 s) (c1065 s) [] (w1052vs1 s) lf]
+
+theorem w1052_chk0 : (run code jumpTargets cutsC (c1052 0).i (c1052 0).S).all (leavesOk (w1052chk 0)) = true := by
+  rw [w1052_0]; decide +kernel
+
+theorem w1052_chk1 : (run code jumpTargets cutsC (c1052 1).i (c1052 1).S).all (leavesOk (w1052chk 1)) = true := by
+  rw [w1052_1]; decide +kernel
+
+theorem w1052_chk2 : (run code jumpTargets cutsC (c1052 2).i (c1052 2).S).all (leavesOk (w1052chk 2)) = true := by
+  rw [w1052_2]; decide +kernel
+
 theorem w915_0_ok : (run code jumpTargets cutsC (c915 0).i (c915 0).S).all (walkB (c915 0)
     [.edge (c915 1) 7,
     .edge (c955 0) 7,
