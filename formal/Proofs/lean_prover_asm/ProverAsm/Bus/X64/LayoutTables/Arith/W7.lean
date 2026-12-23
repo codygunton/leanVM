@@ -46,6 +46,7 @@ sym_walk wC8 := run code jt cutsA c8.i c8.S
 
 theorem c8B_edge : edgeOk2 [] c8 b0 9 wC8.S0 [] = true := by decide +kernel
 theorem c8B_within : writesWithin wC8.S0 [] = true := by decide +kernel
+theorem c8B_writes : ([(424, 48)].all fun q => untouched wC8.S0 0 q.1 q.2) = true := by decide +kernel
 theorem c8L_edge : edgeOk2 [] c8 (lh 0) 9 wC8.S1 [(0, 0, 688)] = true := by decide +kernel
 theorem c8L_within : writesWithin wC8.S1 [(0, 0, 688)] = true := by decide +kernel
 theorem c8L_writes : ([(424, 48)].all fun q => untouched wC8.S1 0 q.1 q.2) = true := by decide +kernel
