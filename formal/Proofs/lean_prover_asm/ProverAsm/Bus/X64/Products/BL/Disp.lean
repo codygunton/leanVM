@@ -164,17 +164,21 @@ theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   dsimp only
   omega
 
-/-- **`XN` across writes to the stack**, from the cut's runtime facts (`RtB`), under ghosts `g'` that
-keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees' layers'). -/
-theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+/-- **`XN` across writes to the stack and off the heap** (`OffHeap`), from the cut's runtime facts
+(`RtB`), under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees'
+layers'). -/
+theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
       (111 ≤ j ∧ j < 120)) → g' j = g j)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, W x → scratchRet m0 S x) : XN σ0 m0 T sc.lines a t σ g' d' := by
-  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy h => rtMem_not_stack hpre hy (hR y h)
-  have hF : ∀ y, InRegions (freedB a) y → ¬W y := fun y hy h => regions_not_stack hpre (freed_regions hy) (hR y h)
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x) :
+    XN σ0 m0 T sc.lines a t σ g' d' := by
+  have hH : ∀ y, (RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y) → ¬W y := fun y hy hr =>
+    (hR y hr).elim (rtMemT_not_stack hpre hy) fun ho => ho.not_heap hy
+  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy => hH y (.inl hy)
+  have hF : ∀ y, InRegions (freedB a) y → ¬W y := fun y hy => hH y (.inr hy)
   have e44 := hg 44 (.inl rfl)
   have e58 := hg 58 (.inr (.inl rfl))
   have e60 := hg 60 (.inr (.inr (.inl rfl)))
@@ -201,7 +205,17 @@ theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   simp only [NextBlk] at hnb ⊢
   rw [e60, e61, e62, e84]
   exact ⟨hnb.1, hnb.2.1.kept hk, hnb.2.2.1, hnb.2.2.2.1,
-    fun b hb => hnb.2.2.2.2 b (OldBlk.stack hpre hB h.loop.built hs hR ((OldBlk.congr hgo).mp hb))⟩
+    fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hB h.loop.built hs hR ((OldBlk.congr hgo).mp hb))⟩
+
+/-- **`XN` across writes to the stack** (`XN.frameT`). -/
+theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
+    (h : XN σ0 m0 T sc.lines a t σ g d)
+    (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
+      (111 ≤ j ∧ j < 120)) → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x) : XN σ0 m0 T sc.lines a t σ g' d' :=
+  h.frameT hpre hB hg hs hk fun x hx => .inl (hR x hx)
 
 /-- **`c678 → c704`**, the dispatch's branch (`|cur| > 8191`): the closure's environment written
 (`envW`), `next`'s length (ghost 85); `XD`. -/

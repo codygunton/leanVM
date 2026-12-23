@@ -170,7 +170,7 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   · exact absurd h0 hnz
   refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le⟩,
     ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.1.kept hk, hnb.2.2.1,
-    hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.stack hpre hBx hxl.built hso hR hb)⟩
+    hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hBx hxl.built hso (fun x h => .inl (hR x h)) hb)⟩
 
 /-- **`c641 → c670`**, `next`'s `malloc(24 cap)` (`cap` the code's capacity off `layers[level]`'s
 length): at `c670` with the current level (`CurW`, ghosts 61, 62, 84 off its header) and `next`'s
