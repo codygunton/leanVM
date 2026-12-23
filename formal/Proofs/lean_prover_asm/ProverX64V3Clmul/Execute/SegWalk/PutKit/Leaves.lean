@@ -83,21 +83,33 @@ theorem pageLtT_eval {c n : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 c)
   show CmpOp.apply .ult .W64 ((Sym.bin .shr .W32 _ _).eval env) (env.vars 46) = _
   rw [idxT_eval h33 hc, h46, ult_ofNat (by omega) hn]
 
-/-- **The cell's offset in its page** `32 (t mod 2^16)` from `t`'s `u32`. -/
-theorem offT_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
-    (Sym.bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)).eval env =
+/-- **The cell's offset in its page** `32 (c mod 2^16)` from any `e` of value `c`. -/
+theorem offE_eval {e : Sym} {c : Nat} (ht : e.eval env = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
+    (Sym.bin .shl .W32 (.un (.zext .W16) .W32 e) (.lit 5)).eval env =
       BitVec.ofNat 64 (32 * (c % 65536)) := by
-  have ht := trunc_eval (e := .var 33) (env := env) h hc
   have h5 : shiftCount .W32 (BitVec.ofNat 64 5) = 5 := rfl
   have hm := Nat.mod_lt c (show 0 < 65536 by decide)
   apply BitVec.eq_of_toNat_eq
-  show (BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 ((Sym.un .trunc .W32 (.var 33)).eval env))
+  show (BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 (e.eval env))
     (BitVec.ofNat 64 5)).toNat = _
   rw [ht]
   simp only [BinOp.apply, UnOp.apply, h5, low, ext, Width.bits, BitVec.toNat_setWidth,
     BitVec.toNat_shiftLeft, BitVec.zeroExtend_eq_setWidth, Nat.shiftLeft_eq]
   rw [toNat_ofNat_lt (show 32 * (c % 65536) < 2 ^ 64 by omega), toNat_ofNat_lt (by omega)]
   omega
+
+/-- **The cell's offset in its page** `32 (t mod 2^16)` from `t`'s `u32`. -/
+theorem offT_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
+    (Sym.bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)).eval env =
+      BitVec.ofNat 64 (32 * (c % 65536)) :=
+  offE_eval (trunc_eval h hc) hc
+
+/-- **The cell's offset in its page** `32 (t mod 2^16)` from `t` itself (a copy whose `t` is a
+`u32` register). -/
+theorem offV_eval {c : Nat} (h : env.vars 33 = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :
+    (Sym.bin .shl .W32 (.un (.zext .W16) .W32 (.var 33)) (.lit 5)).eval env =
+      BitVec.ofNat 64 (32 * (c % 65536)) :=
+  offE_eval h hc
 
 end
 
