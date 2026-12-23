@@ -56,7 +56,7 @@ theorem gh_of (hg : r.Gh g) {σ : List (Nat × Sym)} {d : MachineData}
     (h : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none) :
     r.Gh (gOf σ (A.envAt k g d)) :=
   ⟨by rw [gOf_var h.1]; exact hg.base, by rw [gOf_var h.2.1]; exact hg.sa,
-    by rw [gOf_var h.2.2.1]; exact hg.aa, by rw [gOf_var h.2.2.2]; exact hg.ab⟩
+    by rw [gOf_var h.2.2.1]; exact hg.aa, by rw [gOf_var h.2.2.2]; exact hg.ab, hg.al⟩
 
 theorem gh_call (hg : r.Gh g) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {d d2 : MachineData}
@@ -65,7 +65,8 @@ theorem gh_call (hg : r.Gh g) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat
     (h : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none) :
     r.Gh (gC σ res resM (A.envAt k g d) d2) :=
   ⟨by rw [gC_var h1.1 h.1]; exact hg.base, by rw [gC_var h1.2.1 h.2.1]; exact hg.sa,
-    by rw [gC_var h1.2.2.1 h.2.2.1]; exact hg.aa, by rw [gC_var h1.2.2.2 h.2.2.2]; exact hg.ab⟩
+    by rw [gC_var h1.2.2.1 h.2.2.1]; exact hg.aa, by rw [gC_var h1.2.2.2 h.2.2.2]; exact hg.ab,
+    hg.al⟩
 
 /-! ## A cut's machine -/
 
@@ -109,6 +110,22 @@ theorem leaf_none (hA : AtP k r A Q g st) (hm : Match (A.envAt k g st.data) S st
     (hw : writesWithin S [] = true) : ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p :=
   fun p ↦ leaf_same hA hm hw p fun ⟨_, hq, _⟩ ↦ by cases hq
 
+/-! ## A cut's bounds -/
+
+/-- **A cut's bounds hold**: `160(%rsp)` is 16-aligned. -/
+theorem bounds_ok {B : Cut2} {more : List (Nat × Nat)} (hBk : CutOk B more) {g' : Nat → BitVec 64}
+    (hg : r.Gh g') {d : MachineData} :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
+  intro q hq
+  rw [hBk.bounds q hq]
+  show ((B.envAt k g' d).base 0 + BitVec.ofInt 64 (168 : Nat) &&& BitVec.ofNat 64 15).toNat < 1
+  rw [PC.base0 hBk.rs hg, BitVec.ofInt_natCast, BitVec.toNat_and, BitVec.toNat_add,
+    BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  rw [show (15 : Nat) % 2 ^ 64 = 2 ^ 4 - 1 by norm_num, Nat.and_two_pow_sub_one_eq_mod]
+  have := hg.al
+  have := r.c.R.isLt
+  omega
+
 /-! ## A leaf at the next cut -/
 
 /-- **A leaf at a cut** of the piece's, its facts `Q'` given the leaf's RSP `R`, its direction
@@ -128,7 +145,7 @@ theorem AtP.step (hA : AtP k r A Q g st) (hm : Match (A.envAt k g st.data) S st'
       reg st'.data .r12 = reg st.data .r12 → reg st'.data .rbp = reg st.data .rbp →
       Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st' := by
-  have hB := AtP.next (Q' := fun _ _ ↦ True) hA hm hpc hok hfr hal hBk.bounds trivial
+  have hB := AtP.next (Q' := fun _ _ ↦ True) hA hm hpc hok hfr hal (bounds_ok hBk hg') trivial
   refine hB.withQ (hQ (hB.rsp hBk.rs hg' hBk.rsp) hm.df ?_ ?_)
   · exact (hB.reg_eq (q := .r12) hBk.r12).trans (hA.reg_eq (q := .r12) hAk.r12).symm
   · exact (hB.reg_eq (q := .rbp) hBk.rbp).trans (hA.reg_eq (q := .rbp) hAk.rbp).symm

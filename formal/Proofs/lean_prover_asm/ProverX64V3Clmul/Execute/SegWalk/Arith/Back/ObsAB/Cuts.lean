@@ -219,6 +219,9 @@ def cellA (v : Nat) : Sym := .bin .add .W64 (.load 2 0 8) (offS v)
 
 /-! ## What every cut keeps -/
 
+/-- `160(%rsp)` is 16-aligned (`vmovdqa`), the frame's `168`. -/
+def alignB : Sym × Nat := alignFactAt 0 168 16
+
 /-- **A cut of the piece's**: over the frame and the segment, then `more`; R12, RBP the entry's,
 RSP the frame's `8`; no bounds. -/
 structure CutOk (B : Cut2) (more : List (Nat × Nat)) : Prop where
@@ -226,7 +229,7 @@ structure CutOk (B : Cut2) (more : List (Nat × Nat)) : Prop where
   r12 : B.S.reg .r12 = some (.var 12)
   rbp : B.S.reg .rbp = some (.var 7)
   rsp : B.S.reg .rsp = some (.ptr 0 8)
-  bounds : B.bounds = []
+  bounds : ∀ q ∈ B.bounds, q = alignB
 
 end
 

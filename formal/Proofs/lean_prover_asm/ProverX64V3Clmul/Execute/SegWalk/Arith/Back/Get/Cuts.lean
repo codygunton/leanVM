@@ -1,44 +1,45 @@
 module
 
-public import ProverAsm.Witness.X64.Lanes.Tpl
-public import Elf.X64.Sym.Cfg.Got
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Cuts
 
 /-!
 # `MUL`'s `get(k)` and `get(c)` (x86-64): the cuts
 
-`get(k)` reads the cell `k` (EBX, `a` if `a` is written, else `b`) by an inlined `observe`, then
-tests its word for zero; `get(c)` reads `c` (ESI, `48(%rsp)`). Each `observe` reaches its cell by
+`get(k)` reads the cell `k` (EBX, `cmovel`: `a` if DL is `2`, else `b`) by an inlined `observe`,
+then tests its word for zero; `get(c)` reads `c` (`48(%rsp)`). Each `observe` reaches its cell by
 the own ranges' tests and the page, or by `Segment::over`, then decides on the cell's state: kept,
-given up on (`movb $1, 264(sa)`), or an `Event::Unwritten` pushed (`grow_one` if full). The walks
-run from the cuts below, each a template (`Tpl`) of the machine there, regions:
+given up on (`movb $1, 264(sa)`), or an `Event::Unwritten` pushed (`grow_one` if full). The cuts,
+over the frame (region 0, ghost 17) and the segment (1, ghost 20), as `ObsAB.mk`'s:
 
-| cut | directive | regions | registers |
+| cut | directive | | regions |
 |---|---|---|---|
-| `tK` | 7713, `.LBB520_1265`; 7737, `_1271` | frame, segment (ro) | R10 the segment |
-| `tKo` | 7725 (own, the page's slot) | frame, segment, slot, cell (ro) | R10, RAX the page |
-| `tKs` | 7755 (`_1273`, own, the page's slot) | frame, segment, slot (ro) | R10, RCX the page |
-| `tN` | 7749, 8583 (after `over`), 7808 (`_1287`) | none | |
-| `tV` | 7760 (`_1275`), 8593 (`_1296`) | frame, segment, cell (ro) | RAX the cell |
-| `tE`, `tEc` | 7785 (`_1282`); 8618 (`_1303`) | frame, segment | `tEc`: RAX the segment |
-| `tG r` | 7793 (`_1284`), 8625 (`_1305`) | frame, segment, the event's element | `r` the length |
-| `tB` | 8545 (`_1269`) | segment | RDI the segment |
-| `tC` | 8551 (`_1288`), 8573 (`_1292`) | frame, segment (ro) | RDI the segment |
-| `tCo` | 8562 (own, the page's slot) | frame, segment, slot, cell (ro) | RDI, RAX the page |
-| `tCs` | 8589 (`_1294`) | frame, segment, slot (ro) | RDI, RCX the page |
+| `KE` | 7713 (`.LBB520_1265`) | `get(k)`'s entry | |
+| `KO`, `KC` | 7725, 7730 | `k` in the first own range: its slot, its cell | slot / cell |
+| `KA` | 7737 (`_1271`) | the second own range's test | |
+| `KS` | 7755 | `k` in the second range: its slot | slot |
+| `KR`, `KV` | 7749 (after `over`), 7760 (`_1275`) | the cell, RAX | cell |
+| `KG0`, `KGS` | 7793 (`_1284`), 7798 | the event's push, its slot | / slot |
+| `KZ` | 7808 (`_1287`) | the zero test of `k`'s lanes (R13, RDX, R14) | |
+| `CE` | 8551 (`_1288`) | `get(c)`'s entry | |
+| `CO`, `CC` | 8562, 8566 | `c` in the first own range | slot / cell |
+| `CT` | 8573 (`_1292`) | the second range's test | |
+| `CS` | 8589 | `c` in the second range: its slot | slot |
+| `CR`, `CV` | 8583 (after `over`), 8593 (`_1296`) | the cell | cell |
+| `CG0`, `CGS` | 8625 (`_1305`), 8630 | the event's push, its slot | / slot |
+| `XI` | 8641 (`_1432`) | the quotient's entry | |
 
-Region 0 is the frame from `R - 8` (2808 bytes), region 1 the segment (272). The quotient's entry
-is 8641 (`_1432`), the zero's error path 10497 (`_1270`), the bounds panic 9665.
+The ghosts: `aa`, `ab`, `ac` (56, 57, 58: the frame's `32`, `24`, `48` and `96`), `a`'s state code
+(64, the byte at `64(%rsp)`), `k` (75), `k`'s lanes (80, 81, 82: R13, `144(%rsp)`, R14), `c`'s
+(83, 84, 85: `160`, `168`, `472(%rsp)`); the slot (60), the cell (63), the page's pointer (71), BL
+or R14B (65), the events' length (66) and pointer (69), the event's slot (61).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Witness.X64.Lanes (Tpl)
+open ObsAB (mk keepR slotR cellR hiS offS cellAl shl5 evA)
 
 @[expose] public section
-
-/-- The frame's word at `R` (region 0's `8`): the segment. -/
-def segW0 : List Write := [⟨0, 8, 8, .ptr 1 0⟩]
 
 /-- A cell's page, `x >> 16` of its `u32`. -/
 def pageOf (x : Sym) : Sym := .bin .shr .W32 (.un .trunc .W32 x) (.lit 16)
@@ -49,19 +50,6 @@ def slotAt (i : Sym) : Sym := mkAdd64 (mkAdd64 (.load 1 72 8) (mkBin .mul .W64 i
 /-- A cell's offset in its page, `32 (x % 2^16)`, from the cell's low 16 bits `lo`. -/
 def offOf (lo : Sym) : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 lo) (.lit 5)
 
-/-- `k`'s offset (EBX); `c`'s (`96(%rsp)`'s low 16 bits). -/
-def offK : Sym := offOf (.un .trunc .W32 (.reg .rbx))
-def offC : Sym := offOf (.load 0 104 2)
-
-/-- The cell (region 3) from the page's pointer in the slot (region 2). -/
-def cellAl (off : Sym) : List (Sym × Nat × Int) :=
-  [(mkAdd64 (.load 2 0 8) off, 3, 0), (mkAdd64 (.load 2 0 8) (mkBin .mul .W64 off (.lit 1)), 3, 0)]
-
-/-- The events' new element (region 2): the pointer (the segment's `8`) plus `32 len`. -/
-def elemAl (len : Sym) : List (Sym × Nat × Int) :=
-  [(mkAdd64 (.load 1 8 8) (.bin .shl .W64 len (.lit 5)), 2, 0),
-   (mkAdd64 (.load 1 8 8) (mkBin .mul .W64 (.bin .shl .W64 len (.lit 5)) (.lit 1)), 2, 0)]
-
 /-- The own byte of the second range (`own(2)`'s test): `setae` (past `b`) or `seta` (below `a`),
 merged into `x`'s and `y`'s low bytes, or-ed. -/
 abbrev own2B (x y e a b : Sym) : Sym :=
@@ -70,85 +58,110 @@ abbrev own2B (x y e a b : Sym) : Sym :=
       (.bin .merge .W8 y (.ite (.and (.not (.cmp .ult .W32 a e)) (.not (.cmp .eq .W32 a e)))
         (.lit 1) (.lit 0))))
 
-/-- `k`, `cmovel`'s choice: `a` (R12D) if DL is `2`, else `b` (EBP). -/
-def kSel : Sym :=
-  .ite (.cmp .eq .W8 (.reg .rdx) (.lit 2)) (.un .trunc .W32 (.reg .r12)) (.un .trunc .W32 (.reg .rbp))
+/-- `k`, `cmovel`'s choice: `a` (R12D) if DL (ghost 64) is `2`, else `b` (EBP). -/
+def kSel : Sym := .ite (.cmp .eq .W8 (.var 64) (.lit 2)) (ObsAB.lo32 12) (ObsAB.lo32 7)
 
-/-- `k`'s own byte (R14) and `c`'s (RBX). -/
-def own2K : Sym := own2B (.reg .r14) (.reg .rax) (.reg .rbx) (.load 1 232 4) (.load 1 236 4)
-def own2C : Sym := own2B (.reg .rbx) (.reg .rax) (.reg .rsi) (.load 1 232 4) (.load 1 236 4)
+/-- `k`'s offset in its page, from EBX (`movl %ebx, %ecx; movzwl %cx, %ecx; shll $5`). -/
+def offK : Sym := offOf (.un .trunc .W32 (.var 75))
 
-/-- The event grow's label: `RawVec<Event>::grow_one`. -/
-def eventGrowLabel : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments5EventE8grow_oneBS_"
+/-- The slot of the cell in the ghost `x`'s page, as the code forms its address. -/
+def slotG (x : Nat) : Sym := slotAt (hiS x)
 
-/-- `160(%rsp)` is 16-aligned (`vmovdqa`). -/
-def al160 : Sym × Nat := alignFactAt 0 168 16
+/-- `k`'s cell (region 2) from the page's pointer (ghost 71). -/
+def cellKAl : List (Sym × Nat × Int) :=
+  [(mkAdd64 (.var 71) offK, 2, 0), (mkAdd64 (.var 71) (mkBin .mul .W64 offK (.lit 1)), 2, 0)]
 
-def tK : Tpl where
-  sizes := [2808, 272]
-  ro := [1]
-  regs := [(.rsp, .ptr 0 8), (.r10, .ptr 1 0)]
+/-- The frame's words every cut keeps: the segment, `aa`, `ab` (`ObsAB.eW`); `a`'s state code
+(`64(%rsp)`'s byte, DL at the entry); `ac` (`48(%rsp)`, `96(%rsp)`). -/
+def eWG : List Write :=
+  ObsAB.eW ++ [⟨0, 72, 1, .var 64⟩, ⟨0, 56, 8, .var 58⟩, ⟨0, 104, 8, .var 58⟩]
 
-def tKo : Tpl where
-  sizes := [2808, 272, 8, 32]
-  ro := [1, 2, 3]
-  regs := [(.rsp, .ptr 0 8), (.r10, .ptr 1 0)]
-  aliases := (slotAt (.reg .rax), 2, 0) :: cellAl offK
+/-- And `k`'s lanes 1, 2 at `144(%rsp)`, `160(%rsp)`. -/
+def eWK : List Write := eWG ++ [⟨0, 152, 8, .var 81⟩, ⟨0, 168, 8, .var 82⟩]
 
-def tKs : Tpl where
-  sizes := [2808, 272, 8]
-  ro := [1, 2]
-  regs := [(.rsp, .ptr 0 8), (.r10, .ptr 1 0)]
-  aliases := [(slotAt (.reg .rcx), 2, 0)]
+/-- And `k`'s lane 1 at `144(%rsp)` alone (`get(c)`). -/
+def eWC : List Write := eWG ++ [⟨0, 152, 8, .var 81⟩]
 
-def tN : Tpl where
-  sizes := []
+/-- `k`'s lanes in R13, RDX, R14. -/
+def kL : List (Reg64 × Sym) := [(.r13, .var 80), (.rdx, .var 81), (.r14, .var 82)]
 
-def tV : Tpl where
-  sizes := [2808, 272, 32]
-  ro := [2]
-  regs := [(.rsp, .ptr 0 8), (.rax, .ptr 2 0)]
-  known := segW0
-  bounds := [al160]
+/-- `k`'s lanes 0, 2 in R13, R14 (`get(c)`). -/
+def kL2 : List (Reg64 × Sym) := [(.r13, .var 80), (.r14, .var 82)]
 
-def tE : Tpl where
-  sizes := [2808, 272]
-  regs := [(.rsp, .ptr 0 8)]
-  known := segW0
 
-def tEc : Tpl where
-  sizes := [2808, 272]
-  regs := [(.rsp, .ptr 0 8), (.rax, .ptr 1 0)]
-  known := segW0
+/-! ## `get(k)` -/
 
-def tG (len : Reg64) : Tpl where
-  sizes := [2808, 272, 32]
-  regs := [(.rsp, .ptr 0 8)]
-  known := segW0
-  aliases := elemAl (.reg len)
+def KE : Cut2 := mk 7713 [] ((.r10, .ptr 1 0) :: (.rdx, .var 64) :: keepR) eWG
 
-def tB : Tpl where
-  sizes := [272]
-  regs := [(.rdi, .ptr 0 0)]
+def KO : Cut2 :=
+  mk 7725 slotR ((.r10, .ptr 1 0) :: (.rax, hiS 75) :: (.rbx, .var 75) :: keepR) eWG
+    [(slotG 75, 2, 0)] [2]
 
-def tC : Tpl where
-  sizes := [2808, 272]
-  ro := [1]
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+def KC : Cut2 :=
+  mk 7730 cellR ((.r10, .ptr 1 0) :: (.rax, .var 71) :: (.rcx, offK) :: (.rbx, .var 75) :: keepR)
+    eWG cellKAl [] [2]
 
-def tCo : Tpl where
-  sizes := [2808, 272, 8, 32]
-  ro := [2, 3]
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
-  bounds := [al160]
-  aliases := (slotAt (.reg .rax), 2, 0) :: cellAl offC
+def KA : Cut2 := mk 7737 [] ((.r10, .ptr 1 0) :: (.rbx, .var 75) :: keepR) eWG (ret := 7749)
 
-def tCs : Tpl where
-  sizes := [2808, 272, 8]
-  ro := [1, 2]
-  regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
-  aliases := [(slotAt (.reg .rcx), 2, 0)]
+def KS : Cut2 :=
+  mk 7755 slotR ((.r10, .ptr 1 0) :: (.rcx, hiS 75) :: (.rbx, .var 75) :: (.r14, .var 65) ::
+    keepR) eWG [(slotG 75, 2, 0)] [2]
+
+def KR : Cut2 :=
+  mk 7749 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 75) :: (.r14, .var 65) :: keepR) eWG [] [] [2]
+
+def KV : Cut2 :=
+  mk 7760 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 75) :: (.r14, .var 65) :: keepR) eWG [] [] [2]
+    (ret := 7793)
+
+def KG0 : Cut2 :=
+  mk 7793 [] ((.r14, .var 66) :: (.rbx, .var 75) :: (.r13, .var 80) :: keepR) eWK
+
+def KGS : Cut2 :=
+  mk 7798 [(61, 8)] ((.rax, .var 69) :: (.rcx, shl5 66) :: (.r14, .var 66) :: (.rbx, .var 75) ::
+    (.rdi, .ptr 1 0) :: (.r13, .var 80) :: keepR) eWK [(evA 69 66, 2, 0)]
+
+def KZ : Cut2 := mk 7808 [] ((.rdi, .ptr 1 0) :: kL ++ keepR) eWG
+
+/-! ## `get(c)` -/
+
+def CE : Cut2 := mk 8551 [] ((.rdi, .ptr 1 0) :: kL ++ keepR) eWG
+
+def CO : Cut2 :=
+  mk 8562 slotR ((.rdi, .ptr 1 0) :: (.rax, hiS 58) :: kL2 ++ keepR) eWC [(slotG 58, 2, 0)] [2]
+
+def CC : Cut2 :=
+  { mk 8566 cellR ((.rdi, .ptr 1 0) :: (.rax, .var 71) :: (.rcx, offS 58) :: kL2 ++ keepR) eWC
+      (cellAl 71 58) [] [2] with bounds := [ObsAB.alignB] }
+
+def CT : Cut2 := mk 8573 [] ((.rdi, .ptr 1 0) :: (.rsi, .var 58) :: kL2 ++ keepR) eWC (ret := 8583)
+
+def CS : Cut2 :=
+  mk 8589 slotR ((.rdi, .ptr 1 0) :: (.rcx, hiS 58) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC
+    [(slotG 58, 2, 0)] [2]
+
+def CR : Cut2 :=
+  { mk 8583 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC [] [] [2] with
+    bounds := [ObsAB.alignB] }
+
+def CV : Cut2 :=
+  { mk 8593 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC [] [] [2] (ret := 8625) with
+    bounds := [ObsAB.alignB] }
+
+/-- `c`'s lanes at `160`, `168`, `472(%rsp)`. -/
+def eWX : List Write := eWC ++ [⟨0, 168, 8, .var 83⟩, ⟨0, 176, 8, .var 84⟩, ⟨0, 480, 8, .var 85⟩]
+
+def CG0 : Cut2 := mk 8625 [] ((.rbx, .var 66) :: kL2 ++ keepR) eWX
+
+def CGS : Cut2 :=
+  mk 8630 [(61, 8)] ((.rax, .var 69) :: (.rcx, shl5 66) :: (.rbx, .var 66) :: (.rdx, .ptr 1 0) ::
+    kL2 ++ keepR) eWX [(evA 69 66, 2, 0)]
+
+def XI : Cut2 := mk 8641 [] (kL2 ++ keepR) eWX
+
+/-- The bounds panic, the zero's error path. -/
+def panicI : Nat := 9665
+def zeroI : Nat := 10497
 
 /-- The jumps the walks meet (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

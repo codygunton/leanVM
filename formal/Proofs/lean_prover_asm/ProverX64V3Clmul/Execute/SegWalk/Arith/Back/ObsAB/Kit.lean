@@ -53,6 +53,8 @@ structure Gh (r : PC) (g : Nat → BitVec 64) : Prop where
   sa : g 20 = r.c.sa
   aa : g 56 = BitVec.ofNat 64 r.aa
   ab : g 57 = BitVec.ofNat 64 r.ab
+  /-- RSP's alignment at the piece (`160(%rsp)`'s `vmovdqa`). -/
+  al : r.c.R.toNat % 16 = 0
 
 /-- **The entry's ghosts**: the fixed ones of `m0` with `fsz = 8`; the segment, the cells. -/
 def gE [Kraken.Labels] (r : PC) (j : Nat) : BitVec 64 :=
@@ -122,12 +124,14 @@ theorem AtP.next (hA : AtP k r A Q g st) (hm : Match (A.envAt k g st.data) S st'
         (q ∉ B.ro ∨ q2 ∉ B.ro) → Apart b n b2 n2)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hbd : B.bounds = []) (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     AtP k r B Q' (gOf σ (A.envAt k g st.data)) st' :=
   At2.next hA hm hpc hok (fun q hq b n hb ↦ by
       obtain ⟨h1, h2, h3⟩ := hfr q hq b n hb
       exact ⟨h1, h2, h3, fun _ _ _ h ↦ h, fun _ _ _ ↦ .inr (r.m0_get _)⟩) hal
-    (by intro q hq; rw [hbd] at hq; cases hq) (fun _ _ ↦ .inr trivial) hQ
+    hbd (fun _ _ ↦ .inr trivial) hQ
 
 omit [Host] in
 /-- **A callee's effect on the cut's regions**: callee-saved registers and memory kept, every
@@ -212,6 +216,7 @@ theorem gE_gh (P : r.Pre) : r.Gh r.gE where
   sa := rfl
   aa := rfl
   ab := rfl
+  al := P.pre.align
 
 theorem gE_fixed (P : r.Pre) : Fixed r.m0 8 r.gE where
   regs q := by

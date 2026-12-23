@@ -165,25 +165,25 @@ theorem ok_GB_XR : edgeOk2 [] GB XR 2 wGB.S0 GB.dirty = true ∧
 
 /-! ## The cuts' common facts -/
 
-theorem E1_ok : CutOk E1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem E2_ok : CutOk E2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem PA1_ok : CutOk PA1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem CA1_ok : CutOk CA1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem PA2_ok : CutOk PA2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem OA_ok : CutOk OA cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem CA_ok : CutOk CA cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem GA0_ok : CutOk GA0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem GA_ok : CutOk GA [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem J_ok : CutOk J [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem PB1_ok : CutOk PB1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem CB1_ok : CutOk CB1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem PB2_ok : CutOk PB2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem OB_ok : CutOk OB cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem CB_ok : CutOk CB cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem GB0_ok : CutOk GB0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem GB_ok : CutOk GB [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem XK_ok : CutOk XK [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem XR_ok : CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem E1_ok : CutOk E1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem E2_ok : CutOk E2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem PA1_ok : CutOk PA1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem CA1_ok : CutOk CA1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem PA2_ok : CutOk PA2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem OA_ok : CutOk OA cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem CA_ok : CutOk CA cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem GA0_ok : CutOk GA0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem GA_ok : CutOk GA [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem J_ok : CutOk J [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem PB1_ok : CutOk PB1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem CB1_ok : CutOk CB1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem PB2_ok : CutOk PB2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem OB_ok : CutOk OB cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem CB_ok : CutOk CB cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem GB0_ok : CutOk GB0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem GB_ok : CutOk GB [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem XK_ok : CutOk XK [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem XR_ok : CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
 
 /-! ## The leaves' writes -/
 
