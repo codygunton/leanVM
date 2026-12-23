@@ -20,10 +20,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads eq64)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (cntS nbumpW limOver limPendS climOverGrow σPend
-  σPendS pendSlotS cntS_eval nbumpS_eval over_cell_in over_seg_pending over_ensure_fst
-  over_segOwn mul8_ofNat patch_in patch_out patch_kept anyE)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row.RC (pend_block nbByte_eval acByte_eval len1_eval)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)

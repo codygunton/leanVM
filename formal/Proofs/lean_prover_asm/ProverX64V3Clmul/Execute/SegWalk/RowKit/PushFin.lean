@@ -19,7 +19,6 @@ open ProverX64V3Clmul.KeccakGkr (Frame not_inRange_of_apart' isNone_of_kept not_
 open ProverAsm.Model.Segments (SegMem)
 open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
 open ProverAsm.Model.Hints (GPow)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (opStep_of_push)
 
 public section
 
