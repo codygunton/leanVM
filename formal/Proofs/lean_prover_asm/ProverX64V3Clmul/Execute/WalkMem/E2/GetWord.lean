@@ -12,7 +12,8 @@ The handlers that read a cell's word inline `Mem::get` alike (`.LBB484_180` for
 (`iHit`); both reach the `cmove` (`testq %rax, %rax; leaq Cell::UNWRITTEN(%rip), %rcx;
 cmoveq %rcx, %rax`), past which RAX points to the word: the cell's, or `Cell::UNWRITTEN`'s.
 `GetWalks` states the three walks' shape, and `get_word`: from `AtCellAt` below `MAX_CELLS`, a stop
-or `GotWord`, RAX the address of the model's `Mem.word`'s 24 bytes, a read-only region.
+or `GotWord`, RAX the address of the model's `Mem.word`'s 24 bytes, a read-only region
+(`get_wordK`: also the registers `kr` the walks keep).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E2
@@ -34,26 +35,47 @@ def sHit : SState :=
   handlerS [8, 32, 40] [5, 6, 7] [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] []
     [(ptA .rax, 5, 0), (cellA 5 .rax, 6, 0)]
 
+/-- The cell in RAX at `Mem::get`'s test: zero-extended (`movl %eax, %eax`), or (`wide`) the
+whole register, a cell below `MAX_CELLS` already. -/
+def cellR (wide : Bool) : Sym := cond wide (.reg .rax) (.un .trunc .W32 (.reg .rax))
+
+/-- `Mem::get`'s test `used ≤ cell`, the cell `cellR wide`. -/
+def usedCW (wide : Bool) : SBool :=
+  .or (.cmp .ult .W64 (.load 2 736 8) (cellR wide)) (.cmp .eq .W64 (.load 2 736 8) (cellR wide))
+
+/-- The page table's entry of the cell in RAX, its page `rax >> 16` in 64 bits. -/
+def ptAW : Sym :=
+  .bin .add .W64 (.load 2 8 8) (.bin .mul .W64 (.bin .shr .W64 (.reg .rax) (.lit 16)) (.lit 8))
+
+/-- At the hit's start, the page computed in 64 bits (`wide`): as `sHit`. -/
+def sHitW : SState :=
+  handlerS [8, 32, 40] [5, 6, 7] [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)] []
+    [(ptAW, 5, 0), (cellA 5 .rax, 6, 0)]
+
 /-- RAX past the `cmove` from the hit: the cell's address unless null (never). -/
 def hitRax : Sym := .ite nullC (.label zeroWordLabel) (cellA 5 .rax)
 
 /-- **`Mem::get`'s walks** from `i0` (RAX the cell): the test against `used` (`iMiss` at or past,
 `iHit` below), nothing written; from `iHit` the page bound's panic or the `cmove`'s cut `iCut`,
 RAX `hitRax`; from `iMiss` the cut, RAX `Cell::UNWRITTEN`. Every cut leaf keeps RBP, R14, RSP and
-writes nothing. -/
-structure GetWalks (i0 iHit iMiss iCut : Nat) : Prop where
+the registers `kr`, and writes nothing. `wide`: the cell and its page in 64 bits (`cellR`,
+`ptAW`). -/
+structure GetWalks (i0 iHit iMiss iCut : Nat) (wide : Bool := false) (kr : List Reg64 := []) :
+    Prop where
   w0 : ∃ S : SState, run ExecuteMem.code jt [iHit, iMiss] i0 hintS =
-      some [⟨[(usedC, true)], S, .at iMiss⟩, ⟨[(usedC, false)], S, .at iHit⟩] ∧
-    S.mem = [] ∧ S.reg .rax = some (.un .trunc .W32 (.reg .rax)) ∧
-    S.reg .rbp = some (.ptr 2 0) ∧ S.reg .r14 = some (.ptr 5 0) ∧ S.reg .rsp = some (.ptr 0 8)
+      some [⟨[(usedCW wide, true)], S, .at iMiss⟩, ⟨[(usedCW wide, false)], S, .at iHit⟩] ∧
+    S.mem = [] ∧ S.reg .rax = some (cellR wide) ∧
+    S.reg .rbp = some (.ptr 2 0) ∧ S.reg .r14 = some (.ptr 5 0) ∧ S.reg .rsp = some (.ptr 0 8) ∧
+    ∀ r ∈ kr, S.reg r = some (.reg r)
   hit : ∃ (cP cH : List (SBool × Bool)) (lP : Label) (SP SH : SState),
-    run ExecuteMem.code jt [iCut] iHit sHit = some [⟨cP, SP, .call lP 8090⟩, ⟨cH, SH, .at iCut⟩] ∧
+    run ExecuteMem.code jt [iCut] iHit (cond wide sHitW sHit) =
+      some [⟨cP, SP, .call lP 8090⟩, ⟨cH, SH, .at iCut⟩] ∧
     stopEntries.contains lP = true ∧
     SH.mem = [] ∧ SH.reg .rax = some hitRax ∧ SH.reg .rbp = some (.ptr 2 0) ∧
-    SH.reg .r14 = some (.ptr 7 0) ∧ SH.reg .rsp = some (.ptr 0 8)
+    SH.reg .r14 = some (.ptr 7 0) ∧ SH.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ kr, SH.reg r = some (.reg r)
   miss : ∃ SM : SState, run ExecuteMem.code jt [iCut] iMiss hintS = some [⟨[], SM, .at iCut⟩] ∧
     SM.mem = [] ∧ SM.reg .rax = some (.label zeroWordLabel) ∧ SM.reg .rbp = some (.ptr 2 0) ∧
-    SM.reg .r14 = some (.ptr 5 0) ∧ SM.reg .rsp = some (.ptr 0 8)
+    SM.reg .r14 = some (.ptr 5 0) ∧ SM.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ kr, SM.reg r = some (.reg r)
 
 /-- **Past `Mem::get`**, from the entry `m`: at `iCut`, memory, RSP, the direction flag, RBP and
 R14 as at `m`; RAX the address of the word `v`'s 24 bytes, data memory that does not wrap, apart
@@ -77,17 +99,67 @@ theorem wordE_of_lanes {d : DataMem} {a : BitVec 64} {v : E}
   have := h 0 (by decide)
   rwa [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero] at this
 
+section
+variable [Kraken.Labels] {env : Env}
+
+omit [Host] in
+/-- `cellR`'s value, the cell below `2^32` in RAX. -/
+theorem cellR_eval {wide : Bool} {cell : Nat} (hc : env.regs .rax = BitVec.ofNat 64 cell)
+    (hcl : cell < 2 ^ 32) : (cellR wide).eval env = BitVec.ofNat 64 cell := by
+  cases wide
+  · apply BitVec.eq_of_toNat_eq
+    simp [cellR, Sym.eval, UnOp.apply, low, ext, Width.bits, hc]
+    omega
+  · exact hc
+
+omit [Host] in
+/-- **`Mem::get`'s test**: `used ≤ cell`, the cell in RAX. -/
+theorem usedCW_eval {wide : Bool} {used cell : Nat} (hu : env.load 2 736 8 = BitVec.ofNat 64 used)
+    (hul : used < 2 ^ 64) (hc : env.regs .rax = BitVec.ofNat 64 cell) (hcl : cell < 2 ^ 32) :
+    (usedCW wide).eval env = decide (used ≤ cell) := by
+  show (CmpOp.apply .ult .W64 (env.load 2 736 8) ((cellR wide).eval env) ||
+    CmpOp.apply .eq .W64 (env.load 2 736 8) ((cellR wide).eval env)) = _
+  rw [cellR_eval hc hcl, hu]
+  have hcl' : cell < 2 ^ 64 := by omega
+  simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hul,
+    Nat.mod_eq_of_lt hcl']
+  by_cases h : used = cell
+  · subst h; simp
+  · have hne : (BitVec.ofNat 64 used == BitVec.ofNat 64 cell) = false := by
+      rw [beq_eq_false_iff_ne]
+      intro e
+      have := congrArg BitVec.toNat e
+      rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hul,
+        Nat.mod_eq_of_lt hcl'] at this
+      exact h this
+    rw [hne, Bool.or_false]
+    exact decide_eq_decide.mpr (by omega)
+
+omit [Host] in
+/-- The page of the cell in RAX, in 64 bits. -/
+theorem pageW_eval {a : Nat} (h : env.regs .rax = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
+    (Sym.bin .shr .W64 (.reg .rax) (.lit 16)).eval env = BitVec.ofNat 64 (a / pageCells) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [Sym.eval, BinOp.apply, low, ext, Width.bits, shiftCount, shiftMask, h,
+    Nat.shiftRight_eq_div_pow, pageCells]
+  omega
+
+end
+
 /-- **`Mem::get` of the value's cell**: from `AtCellAt` below `MAX_CELLS` at `i0` (in `HintPre`),
-`GetWalks` take the machine to a stop or to `GotWord` of `Mem.word`. -/
-theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
-    (hw : GetWalks i0 iHit iMiss iCut) (H : HintPre c s L i n hp sp h sid m) {cell : Nat}
-    {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0) (hpc : st0.pc = Host.addrOf (k + i0))
-    (hlt : cell < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ GotWord c k iCut m (s.mem.word cell) st)
-      st0 := by
+`GetWalks` take the machine to a stop or to `GotWord` of `Mem.word`, the registers `kr` as at
+the start. -/
+theorem get_wordK (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat} {wide : Bool}
+    {kr : List Reg64} (hw : GetWalks i0 iHit iMiss iCut wide kr)
+    (H : HintPre c s L i n hp sp h sid m)
+    {cell : Nat} {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0)
+    (hpc : st0.pc = Host.addrOf (k + i0)) (hlt : cell < maxCells) :
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ (GotWord c k iCut m (s.mem.word cell) st ∧
+      ∀ r ∈ kr, reg st.data r = reg st0.data r)) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, hrbp0, hr140, hrax0, -⟩ := hA
-  obtain ⟨⟨S0, hw0, hmem0, hrax0', hrbp0', hr140', hrsp0'⟩, ⟨cP, cH, lP, SP, SH, hwH, hlP, hmemH,
-    hraxH, hrbpH, hr14H, hrspH⟩, ⟨SM, hwM, hmemM, hraxM, hrbpM, hr14M, hrspM⟩⟩ := hw
+  obtain ⟨⟨S0, hw0, hmem0, hrax0', hrbp0', hr140', hrsp0', hkr0⟩, ⟨cP, cH, lP, SP, SH, hwH, hlP,
+    hmemH, hraxH, hrbpH, hr14H, hrspH, hkrH⟩, ⟨SM, hwM, hmemM, hraxM, hrbpM, hr14M, hrspM, hkrM⟩⟩ :=
+    hw
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0
   have Hh := H.on.held
   have hcl : cell < 2 ^ 32 := by unfold maxCells at hlt; omega
@@ -116,7 +188,7 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     · exact hrbp0.trans (H.rbp.trans hb2.symm)
   have hused : env0.load 2 736 8 = BitVec.ofNat 64 s.mem.used :=
     E3.mem_load (o := 736) (by rw [hd0]; exact Hh.mem.mem.used)
-  have hu := usedC_eval (env := env0) hused hul hrax0 hcl
+  have hu := usedCW_eval (wide := wide) (env := env0) hused hul hrax0 hcl
   refine walk_then hpl hw0 hwf0 ⟨trivial, trivial, trivial⟩ hpc hm0
     ⟨fun st1 ⟨hm1, ⟨hc1, _⟩, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, ⟨hc1, _⟩, hpc1⟩ ↦ ?_, trivial⟩
   all_goals
@@ -124,16 +196,14 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     have hd1m : st1.data.dmem = m.dmem := hd1.trans hd0
     have hr1m : rspOf st1.data = rspOf m := hr1.trans hrsp0
     have hdf1m : st1.data.df = m.df := hdf1.trans hdf0
-    have hrax : reg st1.data .rax = BitVec.ofNat 64 cell := by
-      rw [show reg st1.data .rax = _ from hm1.regs .rax _ hrax0']
-      apply BitVec.eq_of_toNat_eq
-      simp [Sym.eval, UnOp.apply, low, ext, Width.bits, show env0.regs .rax = _ from hrax0]
-      omega
+    have hrax : reg st1.data .rax = BitVec.ofNat 64 cell :=
+      (hm1.regs .rax _ hrax0').trans (cellR_eval hrax0 hcl)
     have hr14 : reg st1.data .r14 = hintAt hp i :=
       (hm1.regs .r14 _ hr140').trans ((eval_ptr hb05 0).trans (BitVec.add_zero _))
     have hrbp : reg st1.data .rbp = c.ma := (hm1.regs .rbp _ hrbp0').trans hb2
-    have hc1' : usedC.eval env0 = _ := hc1
+    have hc1' : (usedCW wide).eval env0 = _ := hc1
     rw [hu] at hc1'
+    have hk1 : ∀ r ∈ kr, reg st1.data r = reg st0.data r := fun r hr ↦ hm1.regs r _ (hkr0 r hr)
   · -- The cell at or past `used`: `Cell::UNWRITTEN`'s word.
     have hge : s.mem.used ≤ cell := of_decide_eq_true hc1'
     rw [word_of_ge hge]
@@ -153,7 +223,8 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       · exact hr14.trans ((eval_ptr hb15 0).trans (BitVec.add_zero _)).symm
       · exact hrbp.trans hb2.symm
     refine walk_then hpl hwM hwf1 ⟨trivial, trivial⟩ hpc1 hm1'
-      ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ .done _ (.inr ?_), trivial⟩
+      ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ .done _ (.inr ⟨?_, fun r hr ↦ (hm2.regs r _ (hkrM r hr)).trans
+        (hk1 r hr)⟩), trivial⟩
     obtain ⟨hd2, hr2, hdf2, -⟩ := hon1.leaf_quiet hwf1 hm2 hmemM hrspM
     have hrax2 : reg st2.data .rax = addrOf zeroWordLabel := hm2.regs .rax _ hraxM
     have hro := hon1.roData_ok zeroWord_mem_roData
@@ -194,31 +265,46 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       exact Hh.mem.mem.pages.ptr _ hpgi
     have hcellA : (cellA 5 .rax).eval env2 = cellAddr s.hm.pg cell :=
       E3.cell_eval hpgp (E3.low16_eval hrax2) (Nat.mod_lt _ (by decide))
-    have hm2 : Match env2 sHit st1.data := by
-      refine hon1.handler_match (regs := [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)]) (ws := [])
-        (al := [(ptA .rax, 5, 0), (cellA 5 .rax, 6, 0)]) (labs := []) (bd := [])
-        (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) ?_
-        (fun _ h ↦ absurd h List.not_mem_nil) ?_
-      · intro p hp'
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
-        rcases hp' with rfl | rfl
-        · exact hr14.trans ((eval_ptr hb27 0).trans (BitVec.add_zero _)).symm
-        · exact hrbp.trans hb2.symm
-      · intro p hp'
-        have hz : ∀ b : BitVec 64, b + BitVec.ofInt 64 0 = b := fun b ↦ BitVec.add_zero b
+    have hz : ∀ b : BitVec 64, b + BitVec.ofInt 64 0 = b := fun b ↦ BitVec.add_zero b
+    have hregs : ∀ p ∈ [(Reg64.r14, Sym.ptr 7 0), (.rbp, .ptr 2 0)],
+        st1.data.regs.get64 p.1 = p.2.eval env2 := by
+      intro p hp'
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
+      rcases hp' with rfl | rfl
+      · exact hr14.trans ((eval_ptr hb27 0).trans (BitVec.add_zero _)).symm
+      · exact hrbp.trans hb2.symm
+    have hcellA' : (cellA 5 .rax).eval env2 = env2.base 6 + BitVec.ofInt 64 0 := by
+      rw [Env.base_eq hb26, hz]; exact hcellA
+    have hm2 : Match env2 (cond wide sHitW sHit) st1.data := by
+      cases wide
+      · refine hon1.handler_match (regs := [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)]) (ws := [])
+          (al := [(ptA .rax, 5, 0), (cellA 5 .rax, 6, 0)]) (labs := []) (bd := [])
+          (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) hregs
+          (fun _ h ↦ absurd h List.not_mem_nil) ?_
+        intro p hp'
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
         rcases hp' with rfl | rfl
         · show (ptA .rax).eval env2 = env2.base 5 + BitVec.ofInt 64 0
           rw [Env.base_eq hb25, hz]
           exact E3.entry_eval hptr (E3.pageS_eval hrax2 hcl)
-        · show (cellA 5 .rax).eval env2 = env2.base 6 + BitVec.ofInt 64 0
-          rw [Env.base_eq hb26, hz]
-          exact hcellA
+        · exact hcellA'
+      · refine hon1.handler_match (regs := [(.r14, .ptr 7 0), (.rbp, .ptr 2 0)]) (ws := [])
+          (al := [(ptAW, 5, 0), (cellA 5 .rax, 6, 0)]) (labs := []) (bd := [])
+          (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) hregs
+          (fun _ h ↦ absurd h List.not_mem_nil) ?_
+        intro p hp'
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
+        rcases hp' with rfl | rfl
+        · show ptAW.eval env2 = env2.base 5 + BitVec.ofInt 64 0
+          rw [Env.base_eq hb25, hz]
+          exact E3.entry_eval hptr (pageW_eval hrax2 hcl)
+        · exact hcellA'
     have hnull := nullC_eval hcellA hnz
     have hcell := Hh.mem.mem.pages.cell cell hpg
     refine walk_then hpl hwH hwf2 ⟨rfl, trivial, trivial⟩ hpc1 hm2
       ⟨fun st ⟨_, _, hpcP⟩ ↦ .done _ (.inl ⟨_, by simpa using hlP, hpcP.1⟩),
-        fun st2 ⟨hm3, _, hpc2⟩ ↦ .done _ (.inr ?_), trivial⟩
+        fun st2 ⟨hm3, _, hpc2⟩ ↦ .done _ (.inr ⟨?_, fun r hr ↦ (hm3.regs r _ (hkrH r hr)).trans
+          (hk1 r hr)⟩), trivial⟩
     obtain ⟨hd2, hr2, hdf2, -⟩ := hon1.leaf_quiet hwf2 hm3 hmemH hrspH
     have hrax3 : reg st2.data .rax = cellAddr s.hm.pg cell := by
       rw [show reg st2.data .rax = _ from hm3.regs .rax _ hraxH]
@@ -235,6 +321,16 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       exact ⟨⟨fun j hj ↦ hmap j (by omega), by unfold NoWrap at hnw ⊢; omega⟩, fun r hr ↦ by
         have := hap r hr; unfold Apart at this ⊢; omega⟩
 
+/-- **`Mem::get` of the value's cell** (`get_wordK`, no register kept). -/
+theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat} {wide : Bool}
+    (hw : GetWalks i0 iHit iMiss iCut wide) (H : HintPre c s L i n hp sp h sid m) {cell : Nat}
+    {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0) (hpc : st0.pc = Host.addrOf (k + i0))
+    (hlt : cell < maxCells) :
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ GotWord c k iCut m (s.mem.word cell) st)
+      st0 :=
+  (get_wordK hpl hw H hA hpc hlt).mono fun _ h ↦ h.imp_right And.left
+
+#guard_axioms get_wordK
 #guard_axioms get_word
 
 end
