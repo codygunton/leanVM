@@ -12,7 +12,7 @@ public import ProverAsm.Bus.X64.Products.RL.Cuts
   `1700 + 10 t + i`, `i` the index of the word's offset in `stOffs`; the groups' `Vec` on `i = 7, 8`)
   live;
 - `PR`: what every cut of a round's message carries: `Base`, the `Leaves`' ghosts, `D` at ghost 26,
-  `IN_TASK`'s address and byte as at `bl` (`PBl.inTask`), the runtime at some `σ` that keeps the
+  `IN_TASK`'s address as at `bl` (`PBl.inTask`), ghost 41 its region (the byte the cut's word), the runtime at some `σ` that keeps the
   entry's live blocks, the pool ready, the trees' states live;
 - `SplitEqLive`: the `SplitEq`'s three tables (`wSE`'s ghosts) live, from part a's `eqA` to part f's
   frees.
@@ -55,7 +55,8 @@ def SplitEqLive (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtSt
     VecLive σ0 m0 a σ d 192 (g 1000 >>> 3) (g 1004)
 
 /-- **At a cut of a round's message**: `Base`, the `Leaves`' ghosts, `D`, `IN_TASK`'s address (ghost
-40 plus its `@DTPOFF`) the dispatcher's and its byte clear, the runtime at some `σ` that keeps the
+40 plus its `@DTPOFF`, and ghost 41, the cut's region 24) the dispatcher's (its byte is the cut's
+word), the runtime at some `σ` that keeps the
 entry's live blocks, the pool ready, the trees' states live and `X` (a part's own facts at `σ`). -/
 structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs)
@@ -64,8 +65,7 @@ structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   ones : OnesG a g
   D : (g 26).toNat = a.D
   D64 : a.D < 64
-  inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + dtpoff ∧
-    WordAt d.dmem (sc.tbs 0 + dtpoff) 1 0
+  inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + dtpoff ∧ g 41 = sc.tbs 0 + dtpoff
   rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
     TreesLive σ0 m0 a σ g d ∧ X σ g d
 
@@ -114,7 +114,7 @@ at the same `σ`, the ghosts `PR` reads kept, `Base` at the new cut, `X` carried
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
-    (hg : ∀ j, (j = 26 ∨ j = 40 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)) → g' j = g j)
+    (hg : ∀ j, (j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)) → g' j = g j)
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ x, R x → scratchRet m0 S x)
     (hX : ∀ σ, RtAt rt σ0 m0 σ d' → X σ g d → X' σ g' d') :
@@ -127,10 +127,7 @@ theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     refine ⟨fun t => ?_, by rw [hg 423 (by omega)]; exact h2⟩
     rw [hg (420 + t.val) (by omega), hg (424 + t.val) (by omega)]
     exact h1 t
-  · refine ⟨by rw [hg 40 (by omega)]; exact h.inTask.1, h.inTask.2.of_sameOutside hs fun i hi _ hr => ?_⟩
-    have hi0 : i = 0 := by omega
-    subst hi0
-    exact inTask_not_stack hpre (by simpa using hR _ hr)
+  · exact ⟨by rw [hg 40 (by omega)]; exact h.inTask.1, by rw [hg 41 (by omega)]; exact h.inTask.2⟩
   · obtain ⟨h0, h1, h2⟩ := htr t
     have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi => hg _ (by have := t.isLt; omega)
     rw [e 0 (by omega), e 1 (by omega), e 3 (by omega), e 4 (by omega), e 7 (by omega), e 8 (by omega)]
