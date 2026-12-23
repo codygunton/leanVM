@@ -209,20 +209,37 @@ structure OpNext [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : Seg
   step : ∃ σ' h' tb' rs', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
     c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs'
 
+/-- **The error's first 12 bytes from RAX and the 32-bit register `r`**: RAX the error's word at
+`192(%rsp)`, `r`'s low half its `u32` at `200(%rsp)`. -/
+abbrev ErrRegsR (c : OpCtx) (r : Reg64) (m : MachineData) : Prop :=
+  WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+    WordAt m.dmem (c.R + 200#64) 4 ((reg m r).setWidth 32).toNat
+
+/-- **The error's first 12 bytes from RAX and the frame's word at `o`**: RAX the error's word at
+`192(%rsp)`, the word at `o(%rsp)` its `u32` at `200(%rsp)`. -/
+abbrev ErrRegsW (c : OpCtx) (o : Nat) (m : MachineData) : Prop :=
+  WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+    ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + BitVec.ofNat 64 o) 8 v
+
 /-- **The registers an error exit `e` copies the error's first 12 bytes from**: each exit after
 `ExecError::new` loads the error's word at `192(%rsp)` into RAX and its `u32` at `200(%rsp)` into
 a register for the `Ok` niche's test, then copies the error to the result from them and from the
-frame's `204..296`. `.LBB520_1555` (9660): RAX and R12D; `.LBB520_1583` (9884): RAX and the `u32`
-stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and EBP. The other exits copy all 104 bytes from
-the frame. -/
+frame's `204..296`. `.LBB520_1550` (9593, `Jump`'s): RAX and EBX; `.LBB520_1555` (9660): RAX and
+R12D; `.LBB520_1583` (9884): RAX and the `u32` stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and
+EBP; `.LBB520_1667` (10452, `Set`'s): RAX and the `u32` stored at `64(%rsp)`; `.LBB520_1668`
+(10464, `Jump`'s, through `.LBB520_1669`): RAX and R14D; `.LBB520_1567` (9716, the hints'
+`FrameAddress` and `CellAddress`, through `.LBB520_1552`): RCX and EAX. The other exits copy all
+104 bytes from the frame. -/
 def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   match e with
-  | 9660 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
-      WordAt m.dmem (c.R + 200#64) 4 ((reg m .r12).setWidth 32).toNat
-  | 9884 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
-      ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + 48#64) 8 v
-  | 9927 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
-      WordAt m.dmem (c.R + 200#64) 4 ((reg m .rbp).setWidth 32).toNat
+  | 9593 => ErrRegsR c .rbx m
+  | 9660 => ErrRegsR c .r12 m
+  | 9884 => ErrRegsW c 48 m
+  | 9927 => ErrRegsR c .rbp m
+  | 10452 => ErrRegsW c 64 m
+  | 10464 => ErrRegsR c .r14 m
+  | 9716 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rcx).toNat ∧
+      WordAt m.dmem (c.R + 200#64) 4 ((reg m .rax).setWidth 32).toNat
   | _ => True
 
 /-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to

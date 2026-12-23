@@ -388,8 +388,7 @@ theorem out_hint (H : HandlerPre c) : ∀ i < hintBytes, ¬ Out c (c.q + BitVec.
     (fun i hi ho ↦ H.hint.notOwned _ ⟨_, List.mem_singleton_self _,
       ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
     (by have := H.hint.stack; unfold Apart at *; omega)
-    (fun r hr ↦ H.hint.seg r (by
-      rcases List.mem_append.1 hr with h | h <;> simp [segRegions, h])) H.hint.table
+    (fun r hr ↦ H.hint.seg r (List.mem_cons_of_mem _ hr)) H.hint.table
 
 theorem out_lookup (H : HFrame c) :
     ∀ i < 16, ¬ Out c (addrOf spillLabel + BitVec.ofNat 64 i) := by

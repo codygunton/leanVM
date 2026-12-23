@@ -32,10 +32,10 @@ open ProverX64V3Clmul.Execute.SegWalk.Loop
 def exitJt : List (Nat × Nat) :=
   [(9664, 9901), (9908, 10251), (9895, 10251), (9937, 10251), (9818, 10251)]
 
-/-- **An exit's leaf copying from registers**: the result's first word RAX, its `u32` at `8` the
+/-- **An exit's leaf copying from registers**: the result's first word `w`, its `u32` at `8` the
 low bytes of `v`, its bytes `12` on from region `0`'s `212` (`204(%rsp)`); RSP and R15 kept. -/
-abbrev RegExitS (S : SState) (v : Sym) : Prop :=
-  (∀ i < 8, findWrite 1 (0 + i) S.mem = some (.reg .rax, i)) ∧
+abbrev RegExitS (S : SState) (w : Reg64) (v : Sym) : Prop :=
+  (∀ i < 8, findWrite 1 (0 + i) S.mem = some (.reg w, i)) ∧
     (∀ i < 4, findWrite 1 (8 + i) S.mem = some (v, i)) ∧
     WalkMem.copiesAt S.mem 1 12 92 212 = true ∧ writesWithin S [(1, 0, 104)] = true ∧
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15)
@@ -63,9 +63,9 @@ theorem wx9927_leaves : run code exitJt [10251] 9927 hSA = some [⟨[], wx9927.S
 theorem wx9807_leaves : run code exitJt [10251] 9807 hSA = some [⟨[], wx9807.S0, .at 10251⟩] := by
   rw [wx9807]
 
-theorem wx9660_S0 : RegExitS wx9660.S0 (.un .trunc .W32 (.reg .r12)) := by decide +kernel
-theorem wx9884_S0 : RegExitS wx9884.S0 (.un .trunc .W32 (.load 0 56 8)) := by decide +kernel
-theorem wx9927_S0 : RegExitS wx9927.S0 (.un .trunc .W32 (.reg .rbp)) := by decide +kernel
+theorem wx9660_S0 : RegExitS wx9660.S0 .rax (.un .trunc .W32 (.reg .r12)) := by decide +kernel
+theorem wx9884_S0 : RegExitS wx9884.S0 .rax (.un .trunc .W32 (.load 0 56 8)) := by decide +kernel
+theorem wx9927_S0 : RegExitS wx9927.S0 .rax (.un .trunc .W32 (.reg .rbp)) := by decide +kernel
 theorem wx9807_S0 : CopyS wx9807.S0 := by decide +kernel
 
 /-! ## The bytes copied -/
@@ -114,10 +114,10 @@ theorem res_copy (h : On c s m) (hm : Match (c.env m [] [] 0) S m') {o n : Nat}
   rw [hcopy i hi, hb0, show 200 + o + i = 200 + (o + i) by omega, res_addr]
   rfl
 
-/-- **The error copied from registers**: an exit's leaf (`RegExitS`, its `u32` at `8` from `v`),
-the error's first word in RAX, its `u32` at `8` the bytes of `v`. -/
-theorem res_regs (h : On c s m) (hm : Match (c.env m [] [] 0) S m') {v : Sym}
-    (hS : RegExitS S v) (h192 : WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat)
+/-- **The error copied from registers**: an exit's leaf (`RegExitS`, its first word from `w`, its
+`u32` at `8` from `v`), the error's first word in `w`, its `u32` at `8` the bytes of `v`. -/
+theorem res_regs (h : On c s m) (hm : Match (c.env m [] [] 0) S m') {w : Reg64} {v : Sym}
+    (hS : RegExitS S w v) (h192 : WordAt m.dmem (c.R + 192#64) 8 (reg m w).toNat)
     (hv : ∀ i < 4, some (Sym.byteOf (v.eval (c.env m [] [] 0)) i) =
       m.dmem.get? (c.R + 200#64 + BitVec.ofNat 64 i)) :
     ∀ i < errBytes, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =

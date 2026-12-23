@@ -1,0 +1,142 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Spec
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Lift
+import ProverAsm.Heavy
+
+/-!
+# `walk::<Segment>`'s handlers, assembled (x86-64)
+
+As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
+
+- `SegWalkCallees`: the contracts of every callee the walk and its proved handlers call, in one
+  list, with `S` bytes of stack below a call from the loop (`S - (walkFrame + 8)` for the walk's
+  stack `S`). `ExecError::new` enters through its proof (`ErrNew.execErrorNew_spec`): its own
+  callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
+- `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
+  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `15` and the ops `SET` (`2`),
+  `DEREF` (`3`), `JUMP` (`4`), `KECCAK` (`5`).
+- `handlersOk`: every handler's obligation. The proved ones: the hint `FrameAddress` (`0`,
+  `FrameAddress.hintOk`); `XOR` and `MUL` (`0`, `1`, `Arith.arith_ok`).
+- `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list, the kits' laws
+  and what is open. Once `OpenHandlers` is empty it is the end theorem.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Loop
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverAsm.Statement.RawVec (GrowOneSpecFor eventGrowOneSym)
+open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegRun
+
+@[expose] public section
+
+variable [Host]
+
+/-- **The callees' contracts** of `walk::<Segment>` and its proved handlers, with `S` bytes of
+stack below a call from the loop: `Xor`/`Mul`'s row (`Arith.Row.Callees`: `over`, the pending
+counts', fixups' and chunks' `grow_one`, `malloc`), `F64::inv`, `spread`, the events'
+`grow_one`; `FrameAddress`'s cache insert; the loop's `drop_glue::<RowSet>` and `free`;
+`ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and `format_inner` with `144`
+bytes fewer. -/
+structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Callees rt S where
+  inv : NativeRustcX64.Spec (Kraken.Labels.label! Arith.Back.Inv.invLabel) Field.Inv.InvPre
+    Field.Inv.InvPost
+  invStack : Field.Inv.invStack ≤ S
+  spread : SpreadSpec rt S
+  event : GrowOneSpecFor eventGrowOneSym 32 8 rt S
+  cacheInsert : CacheInsertSpec rt S
+  rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
+  free : FreeSpec rt S
+  errNewCode : ∃ kE, Placed ExecErrorNew.code kE
+  errNewStack : 144 ≤ S
+  errNewMalloc : MallocSpec rt (S - 144)
+  errNewMemcpy : MemcpySpec (S - 144)
+  errNewFormat : SegWalk.SiteFormatSpec rt (S - 144)
+
+namespace SegWalkCallees
+
+variable {rt : Runtime} {S : Nat} (C : SegWalkCallees rt S)
+include C
+
+/-- `ExecError::new`'s contract, from its proof and its callees'. -/
+theorem execErrorNew : ExecErrorNewSpec rt S := by
+  obtain ⟨kE, hpE⟩ := C.errNewCode
+  have := ErrNew.execErrorNew_spec hpE C.errNewMalloc C.errNewMemcpy C.errNewFormat
+  rwa [Nat.sub_add_cancel C.errNewStack] at this
+
+/-- `Xor`/`Mul`'s callees. -/
+theorem arith : Arith.Callees rt S :=
+  { C.toCallees with
+    errNew := C.execErrorNew
+    inv := C.inv
+    invStack := C.invStack
+    spread := C.spread
+    event := C.event }
+
+end SegWalkCallees
+
+/-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
+(`hintTag`, `opTag`). -/
+structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop where
+  allocFrames : HintOk K LK rt S 1
+  alloc : HintOk K LK rt S 2
+  allocDyn : HintOk K LK rt S 3
+  allocArm : HintOk K LK rt S 4
+  cellAddress : HintOk K LK rt S 5
+  witnessStack : HintOk K LK rt S 6
+  witnessHeap : HintOk K LK rt S 7
+  log2Ceil : HintOk K LK rt S 8
+  bitDecompose : HintOk K LK rt S 9
+  bitDecomposeExp : HintOk K LK rt S 10
+  digitDecomposeExp : HintOk K LK rt S 11
+  windowsExp : HintOk K LK rt S 12
+  fieldLimbs : HintOk K LK rt S 13
+  inverse : HintOk K LK rt S 14
+  print : HintOk K LK rt S 15
+  set : OpOk K LK rt S 2
+  deref : OpOk K LK rt S 3
+  jump : OpOk K LK rt S 4
+  keccak : OpOk K LK rt S 5
+
+/-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
+theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
+    (C : SegWalkCallees rt (S - (walkFrame + 8))) (U : OpenHandlers K LK rt S) :
+    ∀ h, HandlerOk K LK rt S h := by
+  have hXM := Arith.arith_ok (K := K) (LK := LK) C.arith
+  have hFA : HintOk K LK rt S 0 := FrameAddress.hintOk C.cacheInsert C.execErrorNew
+  rintro (⟨t, ht⟩ | ⟨t, ht⟩)
+  · show HintOk K LK rt S t
+    match t, ht with
+    | 0, _ => exact hFA | 1, _ => exact U.allocFrames | 2, _ => exact U.alloc
+    | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact U.cellAddress
+    | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact U.log2Ceil
+    | 9, _ => exact U.bitDecompose | 10, _ => exact U.bitDecomposeExp
+    | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp
+    | 13, _ => exact U.fieldLimbs | 14, _ => exact U.inverse | 15, _ => exact U.print
+    | _ + 16, h => exact absurd h (by omega)
+  · show OpOk K LK rt S t
+    match t, ht with
+    | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact U.set | 3, _ => exact U.deref
+    | 4, _ => exact U.jump | 5, _ => exact U.keccak | _ + 6, h => exact absurd h (by omega)
+
+/-- **`walk::<Segment>` meets its contract**, its code at `k`, from its callees' contracts
+(`SegWalkCallees`, below the walk's frame and its return slot), the heap's and the shared
+objects' laws (`HeapLaws`, `SharedLaws`) and what is not proved yet (`OpenHandlers`). -/
+theorem walk_seg_spec {k : Nat} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
+    (hpl : Placed SegmentsSegment.code k) (C : SegWalkCallees rt (S - (walkFrame + 8)))
+    (HL : HeapLaws K LK) (SL : SharedLaws K LK) (U : OpenHandlers K LK rt S) :
+    SegWalkSpec K rt S := by
+  obtain ⟨kE, hpE⟩ := C.errNewCode
+  have h144 := C.errNewStack
+  exact walk_spec hpl hpE (by omega) HL SL C.rowSetDrop C.free C.errNewMalloc C.errNewMemcpy
+    C.errNewFormat (handlersOk C U)
+
+end
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.SegWalkCallees.execErrorNew
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.handlersOk
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.walk_seg_spec
+
+end ProverX64V3Clmul.Execute.SegWalk.Loop
