@@ -90,8 +90,8 @@ def σTagDone (T : Tbl) : List (Nat × Sym) := [(45, .load 0 (T.off + 32) 8)]
 /-- The pending count's place and cell. -/
 def σPc : List (Nat × Sym) := [(46, .un (.zext .W8) .W32 (.load 3 0 1)), (47, .load 3 4 4)]
 
-/-- The fixup's slot. -/
-def σSlot : List (Nat × Sym) := [(26, fixSlotS)]
+/-- The fixup's slot, `fixSlotS - 9` (`fixSlotS` is its byte `9`, the table's tag). -/
+def σSlot : List (Nat × Sym) := [(26, .bin .add .W64 fixSlotS (.lit (2 ^ 64 - 9)))]
 
 /-- A fixup's store to the drain's head: the next pending count. -/
 def σNext : List (Nat × Sym) :=

@@ -70,11 +70,11 @@ def qGrown (ph : VecHdr) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : P
     r.SegP ph (r.D i) (fun hc ↦ (r.D i).seg.fixups.size < hc.x.fixups.cap.toNat) d ∧
     r.LoopG ph i g ∧ g 46 = BitVec.ofNat 64 r.P0[i].1 ∧ g 47 = BitVec.ofNat 64 r.P0[i].2
 
-/-- **A fixup's store at pass `i`**: its slot (ghost 26, `fixups.ptr + 12 len + 9`). -/
+/-- **A fixup's store at pass `i`**: its slot (ghost 26, `fixups.ptr + 12 len`). -/
 def qBody (ph : VecHdr) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ hi : i < r.P0.size,
     r.SegP ph (r.D i) (fun hc ↦ (r.D i).seg.fixups.size < hc.x.fixups.cap.toNat ∧
-      g 26 = hc.x.fixups.ptr + BitVec.ofNat 64 (12 * (r.D i).seg.fixups.size + 9)) d ∧
+      g 26 = hc.x.fixups.ptr + BitVec.ofNat 64 (12 * (r.D i).seg.fixups.size)) d ∧
     r.LoopG ph i g ∧ g 46 = BitVec.ofNat 64 r.P0[i].1 ∧ g 47 = BitVec.ofNat 64 r.P0[i].2
 
 /-- **The drain's end**: every pending count moved, the row's index at `48(%rsp)` (ghost 45). -/
