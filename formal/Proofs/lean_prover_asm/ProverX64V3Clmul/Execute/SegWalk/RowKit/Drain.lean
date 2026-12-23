@@ -1,8 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.DrainPlan
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Held
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Grow
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Held
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Grow
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # An opcode handler's row (x86-64): the drain's start
@@ -43,19 +44,6 @@ theorem addNat64 (a b : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a + b) := by
   rw [add64, BitVec.ofNat_add]
 
-theorem mul8_ofNat (j : Nat) :
-    BinOp.apply .mul .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 8) = BitVec.ofNat 64 (8 * j) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, ext, Sym.low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_mul,
-    BitVec.toNat_ofNat]
-  omega
-
-theorem trunc32 {a : Nat} (ha : a < 2 ^ 32) :
-    UnOp.apply .trunc .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 64 a := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [UnOp.apply, ext, Sym.low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-  omega
-
 /-- `12 x + 9`, as `(x + 2 x) · 4 + 9`. -/
 theorem n12_9 (x : Nat) :
     BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 x)
@@ -82,40 +70,7 @@ theorem slot9 (p : BitVec 64) (x : Nat) :
   show p + (y + 9) + -9 = p + y
   ring
 
-/-- A byte of a leaf's write range, as an address range. -/
-theorem inLim_range [Kraken.Labels] {env : Env} {l : List (Nat × Nat × Nat)} {a : BitVec 64}
-    (ha : InLim env l a) :
-    ∃ q ∈ l, InRange (env.base q.1 + BitVec.ofNat 64 q.2.1) (q.2.2 - q.2.1) a := by
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
-  refine ⟨q, hq, ?_⟩
-  rw [Env.base_eq hb]
-  have e : (b + BitVec.ofNat 64 q.2.1).toNat = b.toNat + q.2.1 :=
-    toNat_add_of_lt (by have := a.isLt; omega)
-  unfold InRange
-  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, e]; omega), e]
-  omega
-
 /-! ## Memory halfway through a leaf -/
-
-theorem patch_in {d d' : DataMem} {a p : BitVec 64} {n : Nat} (hp : InRange a n p) :
-    (SegWalk.patch d d' a n).get? p = d.get? p := by
-  rw [SegWalk.patch_get]; simp [hp]
-
-theorem patch_out {d d' : DataMem} {a p : BitVec 64} {n : Nat} (hp : ¬ InRange a n p) :
-    (SegWalk.patch d d' a n).get? p = d'.get? p :=
-  SegWalk.patch_off hp
-
-theorem patch_kept {d d' : DataMem} {a : BitVec 64} {n : Nat} (hk : Kept d d') :
-    Kept d (SegWalk.patch d d' a n) ∧ Kept (SegWalk.patch d d' a n) d' := by
-  constructor
-  · intro p hp
-    by_cases h : InRange a n p
-    · rw [patch_in h]; exact hp
-    · rw [patch_out h]; exact hk p hp
-  · intro p hp
-    by_cases h : InRange a n p
-    · rw [patch_in h] at hp; exact hk p hp
-    · rw [patch_out h] at hp; exact hp
 
 namespace DC
 
@@ -228,14 +183,6 @@ theorem fix_loads {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ mor
   rw [e40] at w16
   refine ⟨Arith.Reads.load_of hb w16, Arith.Reads.load_of hb w0, ?_, hle⟩
   rw [Arith.Reads.load_of hb w8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-
-omit [Host] in
-/-- The pending counts' block, with room for one more: a block of the tables. -/
-theorem pend_block {n : Nat} (hlt : n < hc.x.pending.cap.toNat) :
-    (hc.x.pending.ptr, 8 * hc.x.pending.cap.toNat) ∈ hc.blocks := by
-  have hcap : hc.x.pending.cap ≠ 0#64 := fun e ↦ by rw [e] at hlt; simp at hlt
-  rw [SegVec.blocks_split .pending hc]
-  simp [SegVec.hdr, SegVec.size, VecHdr.block, hcap]
 
 omit [Host] in
 /-- The pending counts' block, holding `n > 0` counts: a block of the tables. -/

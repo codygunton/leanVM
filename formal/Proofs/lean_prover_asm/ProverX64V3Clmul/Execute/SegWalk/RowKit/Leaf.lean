@@ -3,14 +3,12 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Seg
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.TblCuts
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Next
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Stop
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Stop
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Arith
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # An opcode handler's row piece (x86-64): a leaf at a cut
-
-(`Arith.Row.Next`, `Edge`, `Evals`, `Leaf`'s, for any op.)
 
 - `gh_of`: the ghosts `Gh` across an edge whose `σ` keeps them;
 - `next`: a leaf at a cut, from the edge's check (`edgeOk2`, `covered` on the frame, the segment

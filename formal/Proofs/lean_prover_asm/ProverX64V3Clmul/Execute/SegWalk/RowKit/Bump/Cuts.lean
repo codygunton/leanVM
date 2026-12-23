@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.TblCuts
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Cuts
 
 /-!
 # An opcode handler's row piece (x86-64): `bump(c)`'s cuts
@@ -14,9 +13,50 @@ that an instance's walks import only these.
 namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (pendSlotS)
 
 @[expose] public section
+
+/-! ## The bump's values, ghosts and write ranges -/
+
+/-- The pending count's slot, `pending.ptr + 8 len` (`(%rax,%rbx,8)`, RAX the pointer, ghost 39). -/
+def pendSlotS : Sym := mkAdd64 (.var 39) (mkBin .mul .W64 (.var 36) (.lit 8))
+
+/-- `pendCut`'s: the pending counts' length, `nbump`. -/
+def σPend : List (Nat × Sym) := [(36, .load 1 64 8), (37, .load 1 265 1)]
+
+/-- `pendStore`'s: the pending counts' pointer, the count's slot. -/
+def σPendS : List (Nat × Sym) :=
+  [(39, .load 1 56 8), (24, mkAdd64 (.load 1 56 8) (mkBin .mul .W64 (.var 36) (.lit 8)))]
+
+def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
+
+def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
+
+/-- What `grow_one<(u8, u32)>`'s call may write of the cut's regions: the segment and, the
+overlay cell being in the segment's blocks, region 3. -/
+def climOverGrow : List (Nat × Nat × Nat) := [(1, 0, 272), (3, 0, 32)]
+
+def limPendS : List (Nat × Nat × Nat) := [(1, 64, 72), (1, 265, 266), (3, 0, 1), (3, 4, 8)]
+
+/-- `ac + 1`. -/
+def ac1S : Sym := .bin .add .W64 (.var 30) (.lit 1)
+
+/-- `used = max(used, ac + 1)`, as `cmova` forms it. -/
+def usedS : Sym :=
+  .ite (.and (.not (.cmp .ult .W64 ac1S (.load 1 248 8))) (.not (.cmp .eq .W64 ac1S (.load 1 248 8))))
+    ac1S (.load 1 248 8)
+
+def usedW : Write := ⟨1, 248, 8, usedS⟩
+
+/-- `counts = max(counts, count + 1)` (`u32`). -/
+def cntS : Sym := .bin .add .W32 (.load 3 24 4) (.lit 1)
+
+def countsS : Sym :=
+  .ite (.and (.not (.cmp .ult .W32 cntS (.load 1 260 4))) (.not (.cmp .eq .W32 cntS (.load 1 260 4))))
+    cntS (.load 1 260 4)
+
+/-- `nbump + 1` (`u8`). -/
+def nbumpW : Write := ⟨1, 265, 1, .bin .add .W8 (.load 1 265 1) (.lit 1)⟩
 
 /-! ## The cuts -/
 

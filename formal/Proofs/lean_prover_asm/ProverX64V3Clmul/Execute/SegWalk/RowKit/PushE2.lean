@@ -22,7 +22,6 @@ open ProverAsm.Model.Segments (SegMem)
 open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (eq64)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (stop10657)
 
 public section
 

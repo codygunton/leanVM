@@ -2,7 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Tbl
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Call
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Model
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Model
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # An opcode handler's row (x86-64): the drain's context and facts
@@ -41,9 +42,6 @@ structure DC extends RC where
   Tok : T.Ok
   sD : SegMem GPow
   rowsD : sD.seg.rows = s.seg.rows
-
-/-- No facts on the tables. -/
-def anyE : RtState → SegHdrs → Option GPowHdr → Prop := fun _ _ _ ↦ True
 
 namespace DC
 

@@ -37,10 +37,6 @@ open ProverX64V3Clmul.Execute.SegWalk.RowKit (DT)
 def srowGrowOneSym : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4SrowE8grow_oneBS_"
 
-/-- `RawVec<Vec<Drow>>::grow_one`, the chunks' (shared with the other tables' by the compiler). -/
-def chunksSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowEE8grow_oneB18_"
-
 /-- The row's offset in its chunk, `16 len`, as `shlq $4` forms it. -/
 def rowOffS (x : Sym) : Sym := mkBin .mul .W64 (.bin .shl .W64 x (.lit 4)) (.lit 1)
 
@@ -75,7 +71,7 @@ def setT : DT where
   len := .rbx
   rowOff := rowOffS
   endRegs := [(.rbp, .bin .add .W32 (.un (.bytes 0 4) .W64 (.var 33)) (.lit 1))]
-  chunksSym := chunksSym
+  chunksSym := RowKit.drowChunksSym
   rowGrowSym := srowGrowOneSym
   dirty := setDirty
 

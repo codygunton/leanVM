@@ -94,7 +94,7 @@ theorem arith_ok_eq {isXor : Bool} {r r' : Run} {a b c : Nat} {mem mem' : SegMem
     · cases h
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
       refine ⟨rfl, fun t ↦ ?_, rfl, rfl⟩
-      simp only [rowOut, SegMem.row, ProverAsm.Model.Segments.setAt, Row.bump_rows,
+      simp only [rowOut, SegMem.row, ProverAsm.Model.Segments.setAt, RowKit.bump_rows,
         SegMem.put_rows, Reads.readsOut_rows, backRun_rows hb]
       by_cases ht : t = (if isXor then 0 else 1)
       · subst ht

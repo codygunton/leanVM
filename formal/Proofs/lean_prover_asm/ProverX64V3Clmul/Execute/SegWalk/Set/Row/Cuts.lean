@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `Set` handler (x86-64), `row`: the cuts
