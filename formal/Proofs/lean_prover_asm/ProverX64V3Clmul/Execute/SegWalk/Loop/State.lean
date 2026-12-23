@@ -65,6 +65,9 @@ structure LoopKit where
     (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
   /-- `FrameAddress`'s offset: the `u32` at `4`. -/
   hintAt_frameAddress : ∀ d q o, HintAt d q (.frameAddress o) → WordAt d (q + 4#64) 4 o
+  /-- `Alloc`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
+  hintAt_alloc : ∀ d q ptr size, HintAt d q (.alloc ptr size) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
   /-- `CellAddress`'s fields: `ptr` the `u32` at `4`, `cell` the `u32` at `8`. -/
   hintAt_cellAddress : ∀ d q ptr cell, HintAt d q (.cellAddress ptr cell) →
     WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 cell

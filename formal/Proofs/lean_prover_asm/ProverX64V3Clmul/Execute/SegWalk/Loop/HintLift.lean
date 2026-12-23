@@ -280,6 +280,18 @@ theorem hintFw_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact frameW_miss hR hl hnw hw hr hok.1 hok.2 hp
 
+omit [Kraken.Labels] in
+/-- **A hint handler's frame writes touch of `HintKeep` only `next_free`**, given
+`FwFreeIn hintKeepOffsNF` (`hint_postNF`'s `hfw`). -/
+theorem hintFwNF_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
+    (hl : FwFreeIn hintKeepOffsNF l = true) (hnw : NoWrap (c.R - 8#64) frameRegBytes)
+    {p : BitVec 64} (hw : frameW oc l p) (hk : HintKeep c p) : InRange (c.slot 524) 4 p :=
+  (hintKeep_nf hk).resolve_right fun hk' ↦ by
+    obtain ⟨r, hr, hp⟩ := hk'.offs
+    have hok := List.all_eq_true.1 hintKeepOffsNF_ok.1 r hr
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+    exact frameW_miss hR hl hnw hw hr hok.1 hok.2 hp
+
 end
 
 /-! ## The precondition -/
