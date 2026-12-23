@@ -4,18 +4,21 @@ public import ProverX64V3Clmul.Execute.SegWalk.Log2Ceil.Pow.Mu
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
 
 /-!
-# An inlined `F64::pow` of `walk::<Segment>` (x86-64): the loop
+# An inlined `F64::pow` of `walk::<Segment>` (x86-64): the loop over a head cut
 
 `g^e` by square-and-multiply, low bit first, inlined in `Log2Ceil` and `WindowsExp` (the same code:
 the exponent in RAX:RCX, the base in RDX, the result in R14, the product's lookup `.LCPI520_0`).
-Its terms are `Log2Ceil.Pow`'s (`bitC`, `loS`, `hiS`, `doneC`, `resS`, `σL`, `σO`) over the ghosts
-`24`, `25` (the exponent), `26` (the base), `28` (the result).
+The cut form of `Execute.GPowLoop`'s loop: its terms are `Log2Ceil.Pow`'s (`bitC`, `loS`, `hiS`,
+`doneC`: `GPowLoop`'s over the ghosts `24`, `25`; `resS`, `σL`, `σO`) over the ghosts `24`, `25`
+(the exponent), `26` (the base), `28` (the result), and `pow_run` is `GPowLoop.pow_ind` over a
+head cut.
 
 - `PH`, `PD`: at the loop's head, the exponent `e > 0`, the result times the base's power the
   target's; at its end, the target in ghost 28;
 - `PowWalk`: a head cut's walk, its two states (the exponent's bit clear, set), each to the end or
   back to the head;
-- `pow_run`: from the head, the end, or a stop entry; `lane_pow`: the end's word is `g^μ`'s.
+- `pow_run`: from the head, the end, or a stop entry; `lane_pow`: the end's word is `g^μ`'s
+  (`GPowLoop.powAcc_lane`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.PowKit
@@ -27,7 +30,8 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF LPre KeptG lookup_none)
 open ProverX64V3Clmul.Execute.SegWalk.Log2Ceil.Pow (bitC loS hiS doneC resS σL σO bitC_eval
-  half_eval doneC_eval resS_eval sq_eval powAcc_turn)
+  half_eval doneC_eval resS_eval sq_eval)
+open ProverX64V3Clmul.Execute.GPowLoop (turnR pow_ind powAcc_lane)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.FieldE (mul64 square64)
@@ -61,6 +65,17 @@ def PowWalk [Host] (k : Nat) (m0 : MachineData) (O : BitVec 64 → Prop) (A D : 
       st'.pc = Host.addrOf (k + A.i) → Eventually (step1 Host.exe) R st') →
     Eventually (step1 Host.exe) R st
 
+/-- At the head in `pow_ind`'s terms: the exponent `e`, the result `r`, the base `b`. -/
+def PI [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
+    (e : Nat) (r b : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+  PF X fr s' (fun _ ↦ True) g m ∧ R g ∧ g 24 = BitVec.ofNat 64 e ∧ g 25 = 0#64 ∧ g 28 = r ∧
+    g 26 = b
+
+/-- At the end in `pow_ind`'s terms: the result `v`. -/
+def PE [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (R : (Nat → BitVec 64) → Prop)
+    (v : BitVec 64) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+  PF X fr s' (fun _ ↦ True) g m ∧ R g ∧ g 28 = v
+
 end
 
 public section
@@ -68,8 +83,9 @@ public section
 /-- **`g^μ`'s word** is `F64::pow`'s loop from `1` and `2`. -/
 theorem lane_pow (mu : Nat) :
     (LeanVM.Parameters.ofK (LeanVM.Parameters.g ^ mu)).c0.lane.toBitVec = powAcc 1#64 2#64 mu := by
-  rw [← Log2Ceil.Pow.kOf_pow_g]
-  rfl
+  rw [← powAcc_lane, show (LeanVM.Parameters.ofK (LeanVM.Parameters.g ^ mu)).c0.lane.toNat =
+    (LeanVM.Parameters.ofK (LeanVM.Parameters.g ^ mu)).c0.lane.toBitVec.toNat from rfl,
+    BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 variable [Host] {k : Nat}
 
@@ -102,72 +118,83 @@ theorem pow_run {X : PCtx} {fr : List (Nat × Nat)} {os : List Nat} (L : LPre X 
       At2 k X.d.m0 8 (Out X.d) NoH A (PH X fr s' R mu e) g st →
       Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k X.d.m0 8 (Out X.d) NoH D
         (PD X fr s' R mu) g' st') ∨ AtStop st') st := by
-  intro e
-  induction e using Nat.strongRecOn with
-  | ind e ih =>
-  intro g st he0 he hA
-  obtain ⟨hP, hRg, h24, h25, hinv⟩ := hA.p
-  have hg := hP.1
-  have hd := doneC_eval (env := A.envAt k g st.data) h24 he h25
-  have hb := bitC_eval (env := A.envAt k g st.data) h24
-  have hh := half_eval (env := A.envAt k g st.data) h24 he h25
   have hσL : ∀ set, ∀ j, KeptG j → (σL set).lookup j = none := fun _ ↦
     lookup_none (ks := [24, 25, 26, 28]) rfl (by decide)
   have hσO : ∀ set, ∀ j, KeptG j → (σO set).lookup j = none := fun _ ↦
     lookup_none (ks := [28]) rfl (by decide)
-  have hRL : ∀ set, R (gOf (σL set) (A.envAt k g st.data)) := fun set ↦
-    hR g _ (fun j h4 h5 h6 h8 ↦ by
-      simp only [gOf, sv, σL, List.lookup, beq_eq_false_iff_ne.2 h4, beq_eq_false_iff_ne.2 h5,
-        beq_eq_false_iff_ne.2 h6, beq_eq_false_iff_ne.2 h8, Option.getD_none]
-      rfl) hRg
-  have hRO : ∀ set, R (gOf (σO set) (A.envAt k g st.data)) := fun set ↦
-    hR g _ (fun j _ _ _ h8 ↦ by
-      simp only [gOf, sv, σO, List.lookup, beq_eq_false_iff_ne.2 h8, Option.getD_none]
-      rfl) hRg
-  -- One turn of `powAcc`.
-  have turn : ∀ set : Bool, (set = true ↔ e % 2 = 1) →
-      powAcc ((resS set).eval (A.envAt k g st.data))
-        ((ProverX64V3Clmul.Field.Inv.sqT (.var 26)).eval (A.envAt k g st.data)) (e / 2) =
-        powAcc 1#64 2#64 mu := fun set hs ↦ by
-    rw [resS_eval, sq_eval, ← hinv, powAcc_turn (g 28) (g 26) (e := e) (by omega)]
-    show powAcc (if set then mul64 (g 28) (g 26) else g 28) (square64 (g 26)) (e / 2) =
-      powAcc (if e % 2 = 1 then mul64 (g 28) (g 26) else g 28) (square64 (g 26)) (e / 2)
-    by_cases h1 : e % 2 = 1
-    · simp only [hs.2 h1, h1, ↓reduceIte]
-    · have hs1 : set = false := by
-        cases set
-        · rfl
-        · exact absurd (hs.1 rfl) h1
-      simp only [hs1, h1, Bool.false_eq_true, ↓reduceIte]
-  have hset : ∀ set : Bool, bitC.eval (A.envAt k g st.data) = !set → (set = true ↔ e % 2 = 1) :=
-    fun set h ↦ by
+  -- One turn, `GPowLoop.pow_ind`'s, from the head with the exponent `e`, the result `r`, the
+  -- base `b`.
+  have turn : ∀ e r b st, e ≠ 0 → e < 2 ^ 64 →
+      (∃ g, At2 k X.d.m0 8 (Out X.d) NoH A (PI X fr s' R e r b) g st) →
+      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+        (e / 2 = 0 ∧ ∃ g, At2 k X.d.m0 8 (Out X.d) NoH D (PE X fr s' R (turnR e r b)) g st') ∨
+        (e / 2 ≠ 0 ∧ ∃ g, At2 k X.d.m0 8 (Out X.d) NoH A
+          (PI X fr s' R (e / 2) (turnR e r b) (square64 b)) g st')) st := by
+    rintro e r b st he0 hlt ⟨g, hA⟩
+    obtain ⟨hP, hRg, h24, h25, h28, h26⟩ := hA.p
+    have hg := hP.1
+    set env := A.envAt k g st.data with henv
+    have hd := doneC_eval (env := env) h24 hlt h25
+    have hb := bitC_eval (env := env) h24
+    have hh := half_eval (env := env) h24 hlt h25
+    have hRL : ∀ set, R (gOf (σL set) env) := fun set ↦
+      hR g _ (fun j h4 h5 h6 h8 ↦ by
+        simp only [gOf, sv, σL, List.lookup, beq_eq_false_iff_ne.2 h4, beq_eq_false_iff_ne.2 h5,
+          beq_eq_false_iff_ne.2 h6, beq_eq_false_iff_ne.2 h8, Option.getD_none]
+        rfl) hRg
+    have hRO : ∀ set, R (gOf (σO set) env) := fun set ↦
+      hR g _ (fun j _ _ _ h8 ↦ by
+        simp only [gOf, sv, σO, List.lookup, beq_eq_false_iff_ne.2 h8, Option.getD_none]
+        rfl) hRg
+    -- The leaf's bit, the turn's result.
+    have hset : ∀ set : Bool, bitC.eval env = !set → (set = true ↔ e % 2 = 1) := fun set h ↦ by
       rw [hb] at h
       cases set
       · have : e % 2 = 0 := of_decide_eq_true h
         constructor <;> intro h' <;> first | cases h' | omega
       · have : ¬ e % 2 = 0 := of_decide_eq_false h
         exact ⟨fun _ ↦ by omega, fun _ ↦ rfl⟩
-  refine wA hA (fun set st' hm hdn hbt hpc ↦ ?_) fun set st' hm hdn hbt hpc ↦ ?_
-  · -- To the end: the exponent halved to `0`.
-    rw [hd] at hdn
-    have h0 : e / 2 = 0 := of_decide_eq_true hdn
-    have hgO : Gh X (gOf (σO set) (A.envAt k g st.data)) := hg.over L.ex (hσO set)
-    exact .done _ (.inl ⟨_, PutKit.frame_leaf L (A := A) (B := D) (restA := restA) hArs hArsp hA
-      (P' := PD X fr s' R mu) (fun h ↦ h.1) hown (σ := σO set) (lim := []) (p := pD)
-      (okD set).1 (by rw [List.append_nil]; exact (okD set).2) (fun q hq ↦ by cases hq) hgO hm
-      hpc frD alD (bdD hgO) fun hP' ↦ ⟨hP', hRO set, by
-        have := turn set (hset set hbt)
-        rw [h0, Pool.GPowers.powAcc_zero] at this
-        exact this⟩⟩)
-  · -- Back to the head: the halved exponent.
-    rw [hd] at hdn
-    have hpos : 0 < e / 2 := by have := of_decide_eq_false hdn; omega
-    have hgL : Gh X (gOf (σL set) (A.envAt k g st.data)) := hg.over L.ex (hσL set)
-    exact ih (e / 2) (by omega) hpos (by omega)
-      (PutKit.frame_leaf L (A := A) (B := A) (restA := restA) hArs hArsp hA
-        (P' := PH X fr s' R mu (e / 2)) (fun h ↦ h.1) hown (σ := σL set) (lim := []) (p := pA)
-        (okA set).1 (by rw [List.append_nil]; exact (okA set).2) (fun q hq ↦ by cases hq) hgL hm
-        hpc frA alA (bdA hgL) fun hP' ↦ ⟨hP', hRL set, hh.1, hh.2, turn set (hset set hbt)⟩)
+    have hres : ∀ set : Bool, (set = true ↔ e % 2 = 1) → (resS set).eval env = turnR e r b :=
+      fun set hs ↦ by
+        rw [resS_eval]
+        show (if set then mul64 (g 28) (g 26) else g 28) = _
+        rw [h28, h26]
+        cases set
+        · have : ¬ e % 2 = 1 := fun h ↦ absurd (hs.2 h) Bool.false_ne_true
+          simp [turnR, this]
+        · simp [turnR, hs.1 rfl]
+    have hsq : (ProverX64V3Clmul.Field.Inv.sqT (.var 26)).eval env = square64 b := by
+      rw [sq_eval]
+      show square64 (g 26) = _
+      rw [h26]
+    refine wA hA (fun set st' hm hdn hbt hpc ↦ ?_) fun set st' hm hdn hbt hpc ↦ ?_
+    · -- To the end: the exponent halved to `0`.
+      rw [hd] at hdn
+      have hgO : Gh X (gOf (σO set) env) := hg.over L.ex (hσO set)
+      exact .done _ (.inr (.inl ⟨of_decide_eq_true hdn, _, PutKit.frame_leaf L (A := A) (B := D)
+        (restA := restA) hArs hArsp hA (P' := PE X fr s' R (turnR e r b)) (fun h ↦ h.1) hown
+        (σ := σO set) (lim := []) (p := pD) (okD set).1
+        (by rw [List.append_nil]; exact (okD set).2) (fun q hq ↦ by cases hq) hgO hm hpc frD alD
+        (bdD hgO) fun hP' ↦ ⟨hP', hRO set, hres set (hset set hbt)⟩⟩))
+    · -- Back to the head: the halved exponent.
+      rw [hd] at hdn
+      have hgL : Gh X (gOf (σL set) env) := hg.over L.ex (hσL set)
+      exact .done _ (.inr (.inr ⟨of_decide_eq_false hdn, _, PutKit.frame_leaf L (A := A) (B := A)
+        (restA := restA) hArs hArsp hA (P' := PI X fr s' R (e / 2) (turnR e r b) (square64 b))
+        (fun h ↦ h.1) hown (σ := σL set) (lim := []) (p := pA) (okA set).1
+        (by rw [List.append_nil]; exact (okA set).2) (fun q hq ↦ by cases hq) hgL hm hpc frA alA
+        (bdA hgL) fun hP' ↦ ⟨hP', hRL set, hh.1, hh.2, hres set (hset set hbt), hsq⟩⟩))
+  intro e g st he0 he hA
+  obtain ⟨hP, hRg, h24, h25, hinv⟩ := hA.p
+  refine (pow_ind (Z := AtStop)
+    (H := fun e r b st ↦ ∃ g, At2 k X.d.m0 8 (Out X.d) NoH A (PI X fr s' R e r b) g st)
+    (D := fun v st ↦ ∃ g, At2 k X.d.m0 8 (Out X.d) NoH D (PE X fr s' R v) g st) turn e (g 28) (g 26)
+    st (by omega) he
+    ⟨g, PutKit.at2_withP hA ⟨hP, hRg, h24, h25, rfl, rfl⟩⟩).mono fun st' h ↦ ?_
+  rcases h with h | ⟨g', hD⟩
+  · exact .inr h
+  · obtain ⟨hP', hR', h28'⟩ := hD.p
+    exact .inl ⟨g', PutKit.at2_withP hD ⟨hP', hR', h28'.trans hinv⟩⟩
 
 end
 

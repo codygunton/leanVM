@@ -44,7 +44,8 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (sNone sHint)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp (sWord sAlign)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (powS PowCode PowWalks keeps)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (powS)
+open ProverX64V3Clmul.Execute.GPowLoop (PowCode PowWalks keeps)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp (FaultCall FaultRet notKC NLeaf)
 
 set_option Elab.async false
@@ -310,7 +311,7 @@ theorem w2672_leaf :
 @[expose] def powD : PowCode := ⟨2716, 2692, 2731, .rdx, .rbp, [.rbx, .r13, .r14, .r15]⟩
 
 /-- **`g_pow`'s walks meet `pow_run`'s checks.** -/
-theorem powD_walks : PowWalks powD :=
+theorem powD_walks : PowWalks code jt powS powD :=
   ⟨⟨_, _, wPowM, by decide +kernel⟩, ⟨_, wPowS, by decide +kernel⟩⟩
 
 /-- The cell `bb + j` (R13, R15), `u32`. -/

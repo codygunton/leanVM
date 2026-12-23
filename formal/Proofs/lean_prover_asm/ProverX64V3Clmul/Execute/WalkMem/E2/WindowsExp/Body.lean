@@ -23,7 +23,8 @@ open LeanVM.Parameters (E K g ofK)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (Match.slotWord)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt alignW_ok slot_off144
   putEach_error_le)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.WindowArith (window_eq_part mul32_eval)
 
 @[expose] public section
 
@@ -330,7 +331,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
       · have hdx2 : reg st2.data .rdx = BitVec.ofNat 64 W.bb :=
           hldN (.rdx, 720) (by simp [putW]) W.bb m720
         have hk50' : keeps [.rbx] w2050.S0 = true := by
-          simp only [ExpPow.keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hk50 ⊢
+          simp only [GPowLoop.keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hk50 ⊢
           exact hk50.1
         exact next_step hpl w2050 ⟨hm50, hrsp50, hr1450, hk50'⟩ ⟨hww50, hrsp50'⟩ ht hcLt hpcN hon0
           hPS2.on hPS2.step hPS2.keeps hput2 hr2 ⟨hks2, hes2, hrh2, hhk2⟩ m112 m120 hbx2 m96 m720

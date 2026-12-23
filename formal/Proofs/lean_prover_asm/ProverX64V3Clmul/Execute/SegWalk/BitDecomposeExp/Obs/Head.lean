@@ -301,8 +301,10 @@ theorem hintH_run (T : TCtx k c Sd value bits nbits) {n : Nat} (hn : n < 2 ^ 128
   have hoff := T.off32
   have hnb := T.nb32
   refine ObsKit.bits_run T.hE T.H.toHandlerPre T.L errPath (walkErrB T.hp) (walkAfterErrB T.hp)
-    (by decide) (by decide) ⟨rfl, rfl, rfl⟩ rfl (restA := [(50, 24)]) rfl rfl ok_HE.1 ok_HE.2.1
-    (by rw [List.append_nil]; exact ok_HE.2.2) (Z := exitNext) (Hd := headO) (C := afterHB)
+    (by decide) (by decide) ⟨rfl, rfl, rfl⟩ rfl (restA := [(50, 24)]) rfl rfl ok_HE.1
+    (by rw [List.append_nil]; exact ok_HE.2.2) (fun _ h ↦ by cases h) ok_HE.2.1
+    (by rw [List.append_nil]; exact ok_HE.2.2) (fun _ h ↦ by cases h) (Z := exitNext) (Hd := headO)
+    (C := afterHB)
     (tC := tagC) (rC := runC) (zC := zeroC) (cC := cellC)
     (fun hA k0 k1 k2 k3 k4 ↦ hA.walk T.hp wHintH ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
       ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ k0 st' hm hcd.1 hcd.2.1 hpc,
