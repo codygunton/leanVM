@@ -304,7 +304,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
       · simp only at h; rw [h]; exact hput1 (.inr ⟨rfl, hge⟩)
     refine hrun.bind fun st2 hpost ↦ ?_
     rcases hpost with hstop | ⟨hpc2, kl2, s'', eb, f, hon2, hstep2, herr, hfresh, hputE, hks, hes⟩ |
-      ⟨-, s'', hPS2, hputO, -, hld⟩
+      ⟨-, s'', hPS2, hputO, -, -, hld⟩
     · exact .done _ (.inr (.inr hstop))
     · refine .done _ (.inr (.inl ⟨kl2, .inr ⟨hpc2, s'', eb, f, hon2, hstep2, herr, hfresh, ?_, hks,
         hes⟩⟩))

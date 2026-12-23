@@ -104,7 +104,7 @@ theorem opOk_xorMul_of {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
     (hnc : NewChunkXOk K rt S) (hg : MemGrowSpec rt S) (hC : MemConflictSpec rt S)
     (hSp : MemSpreadSpec rt S) (hgo : ReadsGrowOneSpec rt S) (hS : ExecErrorNewSpec rt S)
     (hbaby : BabyBlocksPos) : OpOk K rt S 0 ∧ OpOk K rt S 1 :=
-  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg hbaby) (putOk hg hC hSp) (rowOk hnc)
+  opOk_xorMul_of_segs hB (readsOk hg hgo hbaby) (valueOk hg) (putOk hg hC hSp) (rowOk hnc)
     hS hbaby
 
 /-- **`Xor`'s and `Mul`'s handler meets `OpOk 0` and `OpOk 1`** with the back-solve's tests

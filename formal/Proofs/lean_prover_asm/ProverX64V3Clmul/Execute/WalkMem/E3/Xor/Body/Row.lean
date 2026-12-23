@@ -99,7 +99,7 @@ theorem table_at {s1 : LS} {st1 : MachineData} (hon1 : On c s1 L st1)
       WordAt st1.dmem (c.rows + BitVec.ofNat 64 (32 * rowTable isXor) + BitVec.ofNat 64 o) 8 v →
       WordAt m.dmem (c.slot (1488 + 32 * rowTable isXor + o)) 8 v := fun o v ho hw ↦
     wordAt_keep (rows_word c _ o ▸ hw) fun p hp ↦ (hfr p (slot_above hnw (hle o ho) (by decide) hp)).symm
-  refine ⟨n, hn, chunkTest_at (slot_load (WordAt.low (n := 2) (m := 6)
+  refine ⟨n, hn, chunkTest_at (slot_load (E3.wordAt_low (n := 2) (m := 6)
     (back 24 n (by simp) hn.2.1))), ?_, slot_load (back 16 _ (by simp) hn.1.2.2.1)⟩
   rw [slot_load (back 8 _ (by simp) hn.1.2.1), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 

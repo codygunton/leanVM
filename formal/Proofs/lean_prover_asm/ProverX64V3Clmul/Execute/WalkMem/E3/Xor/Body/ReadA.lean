@@ -160,7 +160,7 @@ theorem readA_seg (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt 
     (fun h hu ↦ E4.Deref.cntS_eval h hu) (fun h hu hv hv32 ↦ E4.Deref.maxS_eval h hu hv hv32)
     rGOA hO rPushA hP ?_ rfl rfl hstop ?_
   · -- The push's slot: R14's low half, `aa`.
-    intro S m1 m' ex ret hlS hm1 hkr _
+    intro S m1 m' ex ret hlS hm1 _ hkr _
     obtain ⟨lf, hlf, rfl, hne⟩ := hlS
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hk⟩ := readA_leaves lf.S (read_states.1 _ rdA lf hlf hne)
     exact trunc_eval (r := .r14)

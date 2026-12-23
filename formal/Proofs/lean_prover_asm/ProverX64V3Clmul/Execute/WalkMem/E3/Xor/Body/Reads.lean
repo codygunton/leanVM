@@ -92,7 +92,7 @@ theorem readB_seg (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (fun h hu ↦ Set.cntS_eval h hu) (fun h hu hv hv32 ↦ Set.maxS_eval h hu hv hv32)
     rGOB hO rPushB hP ?_ hpc1 rfl hstop ?_
   · -- The push's slot: R13's low half, `ab`.
-    intro S m1 m' ex ret hlS hm1 hkr _
+    intro S m1 m' ex ret hlS hm1 _ hkr _
     obtain ⟨lf, hlf, rfl, hne⟩ := hlS
     obtain ⟨-, -, -, -, -, -, -, -, -, -, hk⟩ := readB_leaves lf.S (read_states.2 _ rdB lf hlf hne)
     exact trunc_eval (r := .r13) ((hkr .r13 (by simp [keepB])).trans
