@@ -107,7 +107,7 @@ theorem zt_bounds {B : Cut2} (h : ZTgt B) : B.bounds.drop 17 = [] := by
 theorem xs_bound {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} {d' : DataMem} (hx : XS T sc bk σ g d) (hm : LiveMapped σ d') :
     384 * (g 1403).toNat < 2 ^ 63 := by
-  obtain ⟨cap, -, h8, -, ho⟩ := hx
+  obtain ⟨cap, -, h8, -, -, ho⟩ := hx
   by_cases h0 : g 1408 = 0
   · rw [← h8, h0]; decide
   · have hb := (ho.live _ (List.mem_append_left _ (by rw [vblk_ne h0]; exact List.mem_singleton_self _))).1
@@ -126,7 +126,7 @@ theorem zWin {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : R
     (g 1407, 384 * (g 1403).toNat) ∈ σ.live ∧ bk (g 1407, 384 * (g 1403).toNat) ∧
       NoWrap (g 1407) (384 * (g 1403).toNat) ∧
       (g 1407).toNat ≤ (g u).toNat ∧ (g u).toNat + n ≤ (g 1407).toNat + 384 * (g 1403).toNat := by
-  obtain ⟨cap, -, h8, -, ho⟩ := hx
+  obtain ⟨cap, -, h8, -, -, ho⟩ := hx
   have hc : g 1403 ≠ 0 := by
     intro h0
     rcases hi with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩

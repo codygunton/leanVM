@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.RL.E.WalksA
 public import ProverAsm.Bus.X64.Products.RL.E.WalksB
 public import ProverAsm.Bus.X64.Products.RL.E.Tags
+public import ProverAsm.Bus.X64.Products.RL.E.Job
 
 /-!
 # `gkr::prove_products_with`: `RL`'s part e, its steps
@@ -88,10 +89,11 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       rw [xeAt_S (i := zs.i) (by decide) (by decide)]
       have hzs : ZS (gOf (σOf [] tq zs lf.S) (tq.envAt k g st.data)) := zs_of (gOf_some (lkOk_leaf h3 hlf hpz)) (gOf_some (lkOk_leaf h4 hlf hpz))
         (gOf_some (lkOk_leaf h5 hlf hpz))
-      refine ⟨xs_of_xe ?_ ?_ hzs (xe_carry hg (fun _ hj => gOf_keep (glOk_at hgl hlf (List.mem_singleton_self _) hst hj))
+      refine ⟨xs_of_xe ?_ ?_ hzs ?_ (xe_carry hg (fun _ hj => gOf_keep (glOk_at hgl hlf (List.mem_singleton_self _) hst hj))
         hcl (fun _ h => h) hx), zInv_zs.mpr hzs⟩
       · rw [gOf_some (lkOk_leaf h8 hlf hpz)]; rfl
       · rw [gOf_some (lkOk_leaf h3 hlf hpz)]; exact cZero_true hz' hm'
+      · rw [gOf_some (lkOk_leaf h3 hlf hpz)]; exact sN_T tq_plain.std hA
     rintro lf hlf lb C hC hs he st1 ⟨hm, hc, hpc⟩
     simp only [List.mem_singleton] at hC
     subst hC
@@ -134,7 +136,8 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       rintro j (rfl | rfl | rfl) <;> decide
     refine ⟨⟨cap, caps_carry hgg hcap, ?_⟩, zs_of (gC_some (lkOk_leaf h3p hlf hpc') (hzs _ (.inl rfl)))
       (gC_some (lkOk_leaf h4p hlf hpc') (hzs _ (.inr (.inl rfl))))
-      (gC_some (lkOk_leaf h5p hlf hpc') (hzs _ (.inr (.inr rfl))))⟩
+      (gC_some (lkOk_leaf h5p hlf hpc') (hzs _ (.inr (.inr rfl)))),
+      by rw [gC_some (lkOk_leaf h3p hlf hpc') (hzs _ (.inl rfl))]; exact sN_T tq_plain.std hA⟩
     rw [eBlocks_carry hgk hgg]
     rcases hout with ⟨q, hrax, hwq, hlv, hld, hblk⟩ | ⟨hrax, hlv⟩
     · have g7 : gC (σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm lf.S) (callee pm.i).res
@@ -194,7 +197,7 @@ theorem pm_zs (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
     have hs0 : (g 1406).setWidth 32 = 0 := cSt_false (mem_of_allOf hc (cdOk_leaf hst0 hlf hpz))
     rw [xeAt_P (i := pm.i) (by decide)] at hx
     rw [xeAt_S (i := zs.i) (by decide) (by decide)]
-    obtain ⟨⟨cap, hcap, ho⟩, hzs⟩ := hx
+    obtain ⟨⟨cap, hcap, ho⟩, hzs, hT⟩ := hx
     have hgl' : ∀ j, glKeep j = true → gOf (σOf [] pm zs lf.S) (pm.envAt k g st.data) j = g j :=
       fun _ hj => gOf_keep (glOk_at hgl hlf (List.mem_singleton_self _) hst hj)
     have e8 : gOf (σOf [] pm zs lf.S) (pm.envAt k g st.data) 1408 = g 1403 := gOf_some (lkOk_leaf h8 hlf hpz)
@@ -204,7 +207,7 @@ theorem pm_zs (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
       unfold ZS
       rw [e3, gOf_keep (lkOk_leaf h4 hlf hpz), gOf_keep (lkOk_leaf h5 hlf hpz)]
       exact hzs
-    refine ⟨⟨cap, caps_carry hgl' hcap, e8.trans e3.symm, hzs', ?_⟩, zInv_zs.mpr hzs'⟩
+    refine ⟨⟨cap, caps_carry hgl' hcap, e8.trans e3.symm, hzs', by rw [e3]; exact hT, ?_⟩, zInv_zs.mpr hzs'⟩
     rw [eBlocks_carry hg hgl', e8, e7]
     have hp : pBlk g = [(g 1407, 384 * (g 1403).toNat)] := by
       unfold pBlk
@@ -239,7 +242,7 @@ theorem c975_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
     simp only [Bool.and_eq_true] at hsl
     obtain ⟨hc0, hc1⟩ := hsl
     have hxe : ∀ {σ g' d'}, XS T sc (Blk σ0 m0 T pool wp cell sc a) σ g' d' → g' 1408 = 0 →
-        XE T sc (Blk σ0 m0 T pool wp cell sc a) σ g' d' := fun ⟨cap, hcap, _, _, ho⟩ h0 =>
+        XE T sc (Blk σ0 m0 T pool wp cell sc a) σ g' d' := fun ⟨cap, hcap, _, _, _, ho⟩ h0 =>
       ⟨cap, hcap, by rw [vblk_zero h0, List.nil_append] at ho; exact ho⟩
     refine rl_walkR hp hpre hS c975_plain (by simp [cutF_plain]) hA hw hok eStops_sub
       (X' := fun B => xeAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
@@ -276,7 +279,7 @@ theorem c975_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
       fun σ σ' st2 _ hx hlv hcl => ?_) fun s h => .inl ⟨_, h⟩
     · /- the block part e holds -/
       rw [xeAt_S0 (i := c975.i) (by decide) (by decide) (by decide)] at hx
-      obtain ⟨cap, -, -, -, ho⟩ := hx
+      obtain ⟨cap, -, -, -, -, ho⟩ := hx
       rw [hv] at ho
       rw [hrdi]
       exact ⟨(ho.live _ (List.mem_cons_self ..)).1, (ho.live _ (List.mem_cons_self ..)).2,
@@ -285,7 +288,7 @@ theorem c975_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
     · /- given back: `XE` -/
       rw [xeAt_S0 (i := c975.i) (by decide) (by decide) (by decide)] at hx
       rw [xeAt_E (i := (cutF 8350).i) (by decide) (by decide)]
-      obtain ⟨cap, hcap, -, -, ho⟩ := hx
+      obtain ⟨cap, hcap, -, -, -, ho⟩ := hx
       rw [hv] at ho
       have hgk : ∀ j, rlKeep j = true → gC (σOf (exOf (callee (cutF 8350).i).res (callee (cutF 8350).i).resM)
           c975 (cutF 8350) lf.S) (callee (cutF 8350).i).res (callee (cutF 8350).i).resM
@@ -641,6 +644,37 @@ theorem j969_out (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cel
       st :=
   (j969_next hp hpre hS hA).bind fun _ h => h.elim (c975_next hp hpre hS hSr hfree) fun h =>
     (rd_c975 hp hpre hS h).bind fun _ h => c975_next hp hpre hS hSr hfree h
+
+/-! ### `drain_into_slots` on this thread (`c967`, the call at 8129) -/
+
+omit [Host] in
+theorem wJob_c967 : ∀ w ∈ wJob, w ∈ c967.words := by decide
+
+/-- **The job's view at `c967`**: its words in memory (`jobY_words`, the slots at 1407, `T` of them),
+the slots' count the workers' `T` (`XS`). With `slot_inline` this is the claim `⟨0, n, w0⟩` the call
+at 8129 makes (RDI `1680(%rsp)`, the view's data; RSI `0`; RDX the chunks, 1401), `w0` the
+dispatcher's `WORKER_ID` (`PoolReady`, below `T`). -/
+theorem c967_view {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c967
+      (PE rt σ0 m0 T pool wp cell dtpoff sc a c967.i) g st) :
+    (∀ w ∈ (jobY ((c967.envAt k g st.data).base 8) (g 1407) T).words, WordAt st.data.dmem w.1 8 w.2) ∧
+      (g 1403).toNat = T := by
+  obtain ⟨σ1, -, -, -, hx⟩ := hA.p.2.rt
+  rw [xeAt_S0 (i := c967.i) (by decide) (by decide) (by decide)] at hx
+  obtain ⟨-, -, -, -, hT, -⟩ := hx
+  have h := jobY_words hA wJob_c967
+  rw [hT] at h
+  exact ⟨h, hT⟩
+
+/-- **The dispatcher's `WORKER_ID` below the workers' count** at a cut of part e, given `PoolReady`'s
+bound (`hwid`, its `WORKER_ID` clause's projection). -/
+theorem e_workerId {c : Cut2} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c
+      (PE rt σ0 m0 T pool wp cell dtpoff sc a c.i) g st)
+    (hwid : ∀ σ sc' d, PoolReady σ T pool wp cell sc' d → ∃ w0, WordAt d cell 8 w0 ∧ w0 < T) :
+    ∃ w0, WordAt st.data.dmem cell 8 w0 ∧ w0 < T := by
+  obtain ⟨σ1, -, -, ⟨lines, hr, -⟩, -⟩ := hA.p.2.rt
+  exact hwid σ1 _ _ hr
 
 end
 

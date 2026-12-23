@@ -222,11 +222,11 @@ def XP (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (σ : RtState
 def ZS (g : Nat → BitVec 64) : Prop := g 1403 = g 1405 + g 1404
 
 /-- **Part e's facts from the slots' block on** (`zs` to `c975`): `XE`'s blocks and the slots' block
-(1407) of its capacity (1408, the count 1403, `ZS`, none when `0`), `384` bytes a slot. -/
+(1407) of its capacity (1408, the count 1403, `ZS`, the workers' count `T`), `384` bytes a slot. -/
 def XS (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ∃ cap : Nat → Nat, (∀ t < 3, (g (1205 + 10 * t)).toNat ≤ cap t) ∧ g 1408 = g 1403 ∧ ZS g ∧
-    Owns bk T sc (vblk 384 (g 1408) (g 1407) ++ eBlocks g cap) σ d.dmem
+    (g 1403).toNat = T ∧ Owns bk T sc (vblk 384 (g 1408) (g 1407) ++ eBlocks g cap) σ d.dmem
 
 /-- `XS` across a change of ghosts that keeps `rlKeep`'s, `glKeep`'s and `slKeep`'s and of memory
 that keeps the scratches' cells, the runtime keeping the live blocks live. -/
@@ -235,17 +235,18 @@ theorem xs_carry {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ
     (hgl : ∀ j, glKeep j = true → g' j = g j) (hsl : ∀ j, slKeep j = true → g' j = g j)
     (hc : CellsKept T sc d.dmem d'.dmem) (hkl : KeepsLive σ σ') (h : XS T sc bk σ g d) :
     XS T sc bk σ' g' d' := by
-  obtain ⟨cap, hcap, h8, hzs, ho⟩ := h
+  obtain ⟨cap, hcap, h8, hzs, hT, ho⟩ := h
   rw [← hsl 1408 rfl, ← hsl 1407 rfl, ← eBlocks_carry (cap := cap) hg hgl] at ho
   exact ⟨cap, caps_carry hgl hcap, by rw [hsl 1408 rfl, hsl 1403 rfl, h8],
-    by unfold ZS; rw [hsl 1403 rfl, hsl 1404 rfl, hsl 1405 rfl]; exact hzs, ho.keep hc hkl⟩
+    by unfold ZS; rw [hsl 1403 rfl, hsl 1404 rfl, hsl 1405 rfl]; exact hzs, by rw [hsl 1403 rfl]; exact hT,
+    ho.keep hc hkl⟩
 
 /-- `XS` with no slot: `XE`. -/
 theorem xs_of_xe {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} (h8 : g 1408 = 0) (h3 : g 1403 = 0) (hzs : ZS g)
-    (h : XE T sc bk σ g d) : XS T sc bk σ g d := by
+    (hT : (g 1403).toNat = T) (h : XE T sc bk σ g d) : XS T sc bk σ g d := by
   obtain ⟨cap, hcap, ho⟩ := h
-  exact ⟨cap, hcap, h8.trans h3.symm, hzs, by rw [h8]; exact ho⟩
+  exact ⟨cap, hcap, h8.trans h3.symm, hzs, hT, by rw [h8]; exact ho⟩
 
 /-- The ghosts part e's walks keep besides `rlKeep`'s: the trees' groups' (`glKeep`) and the
 slots' (`slKeep`). -/
@@ -308,15 +309,16 @@ theorem zs_of [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (h3 : g 1403 =
   rw [h3, h4, h5]
   simp [sN, Sym.eval, BinOp.apply]
 
-/-- **Part e's facts at its cut `i`**: `XP` at `pm` (7714) with the slots' count `ZS`, `XS` and the
+/-- **Part e's facts at its cut `i`**: `XP` at `pm` (7714) with the slots' count (`ZS`, the workers'
+`T`), `XS` and the
 tags' facts (`zInv`) at a cut with the slots' block, else `XE`. -/
 def xeAt (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (i : Nat) :
     RtState → (Nat → BitVec 64) → MachineData → Prop :=
-  if i = 7714 then fun σ g d => XP T sc bk σ g d ∧ ZS g
+  if i = 7714 then fun σ g d => XP T sc bk σ g d ∧ ZS g ∧ (g 1403).toNat = T
   else if slotCut i then fun σ g d => XS T sc bk σ g d ∧ zInv i g else XE T sc bk
 
 theorem xeAt_P {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} (h : i = 7714) :
-    xeAt T sc bk i = fun σ g d => XP T sc bk σ g d ∧ ZS g := by
+    xeAt T sc bk i = fun σ g d => XP T sc bk σ g d ∧ ZS g ∧ (g 1403).toNat = T := by
   simp [xeAt, h]
 
 theorem xeAt_S {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} (h : i ≠ 7714)
@@ -416,6 +418,38 @@ theorem cCap_true {env : Env} (h : cCap.eval env = true) : env.vars 1408 = 0 := 
 /-- The slots' capacity not `0`. -/
 theorem cCap_false {env : Env} (h : cCap.eval env = false) : env.vars 1408 ≠ 0 := by
   simpa [cCap, SBool.eval, CmpOp.apply, Sym.eval, v] using h
+
+end
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+/-- **The slots' count is the workers'**: at a cut with `PR`, `TOPOLOGY`'s two counts (`sN`, constant
+region 21) sum to `T` (`PoolReady`'s `TopologyAt`; `T` below `2 ^ 64`, the workers' array not
+wrapping around). -/
+theorem sN_T {A : Cut2} (hAs : Std A) {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st) :
+    (sN.eval (A.envAt k g st.data)).toNat = T := by
+  obtain ⟨σ, -, -, ⟨lines, ⟨⟨perf, eff, hp, he, -, hT, -⟩, ⟨-, -, -, -, -, -, -, -, -, -, hnw, -⟩, -⟩, -⟩, -⟩ :=
+    hA.p.2.rt
+  have hb := hAs.const_base rfl hA.m 11 (by decide)
+  have e0 : (A.envAt k g st.data).load 21 0 8 = BitVec.ofNat 64 perf :=
+    ProverAsm.Transcript.X64Tier.load_of_wordAt (by
+      rw [show (21 : Nat) = 10 + 11 from rfl, hb,
+        show addrOf consts[11].1 + BitVec.ofNat 64 0 = addrOf consts[11].1 from BitVec.add_zero _]
+      exact hp)
+  have e8 : (A.envAt k g st.data).load 21 8 8 = BitVec.ofNat 64 eff :=
+    ProverAsm.Transcript.X64Tier.load_of_wordAt (by rw [show (21 : Nat) = 10 + 11 from rfl, hb]; exact he)
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
+  have hw : workerBytes = 24 := rfl
+  unfold NoWrap at hnw
+  rw [hw, h64] at hnw
+  simp only [sN, Sym.eval, BinOp.apply, low_W64, ext_W64, e0, e8]
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, h64]
+  omega
 
 end
 
