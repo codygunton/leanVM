@@ -198,15 +198,117 @@ theorem next_c (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2}
     (cov_sort hA hl hc hl2 (fun _ h => h) fun _ h => .inr h) hP
 
 omit [Host] in
-/-- An edge to a cut without regions past the base. -/
-theorem fresh_none11 {B : Cut2} (hB : B.rs.length = 11) {g' : Nat → BitVec 64} :
-    ∀ q, 11 ≤ q → ∀ b n, (B.regions g')[q]? = some (b, n) →
-      0 < n ∧ ∃ x ∈ ([] : List HeapBlock), ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o := by
-  intro q hq b n h
+/-- A cut without regions past the base has none from `11` on. -/
+theorem regions_none11 {B : Cut2} (hB : B.rs.length = 11) {g' : Nat → BitVec 64} {q : Nat}
+    (hq : 11 ≤ q) {b : BitVec 64} {n : Nat} (h : (B.regions g')[q]? = some (b, n)) : False := by
   rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at h
   cases h
 
+omit [Host] in
+/-- An edge to a cut without regions past the base. -/
+theorem fresh_none11 {B : Cut2} (hB : B.rs.length = 11) {g' : Nat → BitVec 64}
+    {Q : BitVec 64 → Nat → Prop} : ∀ q, 11 ≤ q → ∀ b n, (B.regions g')[q]? = some (b, n) → Q b n :=
+  fun _ hq _ _ h => (regions_none11 hB hq h).elim
+
+omit [Host] in
+/-- **A cut with one region past the base** (born, inside the block `x` the function holds): its
+regions' facts for an edge (`next_c`). -/
+theorem one_reg {B : Cut2} {j sz : Nat} (hB : B.rs = baseRs ++ [(j, sz)]) (hb : B.born = [11])
+    {g' : Nat → BitVec 64} {nb : List HeapBlock} {x : HeapBlock} (hx : x ∈ nb) (hsz : 0 < sz)
+    (hle : sz ≤ x.2) (hj : g' j = x.1) :
+    (∀ q, 11 ≤ q → ∀ b n, (B.regions g')[q]? = some (b, n) →
+      0 < n ∧ ∃ x ∈ nb, ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o) ∧
+    (∀ q, 11 ≤ q → q < B.rs.length → q ∈ B.born) ∧
+    (∀ q q2 b n b2 n2, 11 ≤ q → 11 ≤ q2 → q2 ≠ q → (B.regions g')[q]? = some (b, n) →
+      (B.regions g')[q2]? = some (b2, n2) → (q ∉ B.ro ∨ q2 ∉ B.ro) → Apart b n b2 n2) := by
+  have hreg : ∀ q, 11 ≤ q → ∀ b n, (B.regions g')[q]? = some (b, n) → q = 11 ∧ b = g' j ∧ n = sz := by
+    intro q hq b n h
+    rw [Cut.regions_get, hB] at h
+    rcases Nat.lt_or_ge q 12 with h12 | h12
+    · obtain rfl : q = 11 := by omega
+      simp only [baseRs, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+        List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      exact ⟨rfl, h.1.symm, h.2.symm⟩
+    · rw [List.getElem?_eq_none (by simp [baseRs]; omega)] at h
+      cases h
+  refine ⟨fun q hq b n h => ?_, fun q hq hql => ?_, fun q q2 b n b2 n2 hq hq2 hne h h2 _ => ?_⟩
+  · obtain ⟨-, rfl, rfl⟩ := hreg q hq b n h
+    exact ⟨hsz, x, hx, 0, by omega, by rw [hj]; exact (BitVec.add_zero _).symm⟩
+  · have : B.rs.length = 12 := by rw [hB]; rfl
+    rw [hb]; simp only [List.mem_singleton]; omega
+  · exact absurd ((hreg q2 hq2 b2 n2 h2).1.trans (hreg q hq b n h).1.symm) hne
+
 end
+
+/-! ## Ghosts an edge gives -/
+
+/-- An edge's `σ` with keys from `26` gives no base ghost. -/
+theorem keys_none {σ : List (Nat × Sym)} (h : (σ.map (·.1)).all (26 ≤ ·) = true) :
+    ∀ j < 26, σ.lookup j = none := by
+  intro j hj
+  induction σ with
+  | nil => rfl
+  | cons q t ih =>
+    obtain ⟨a, b⟩ := q
+    simp only [List.map_cons, List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at h
+    have ha : (j == a) = false := beq_eq_false_iff_ne.mpr (by omega)
+    simp only [List.lookup_cons, ha]
+    exact ih h.2
+
+/-! ## The front's tag -/
+
+theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have hi8 : i < 8 := hi
+  simp only [low, BitVec.replaceLow, BitVec.getLsbD_setWidth]
+  change (decide (i < 8) && (decide (i < 64) && ((x.drop 8) ++ y).getLsbD i)) = _
+  rw [BitVec.getLsbD_append]
+  simp [hi8, show i < 64 by omega]
+
+/-- `merge` into the low byte: the low bit is the new byte's. -/
+theorem merge8_odd (x y : BitVec 64) : (BinOp.apply .merge .W8 x y).toNat % 2 = y.toNat % 2 := by
+  have h := congrArg BitVec.toNat (low8_replaceLow x (low .W8 y))
+  have : (BinOp.apply .merge .W8 x y) = x.replaceLow (low .W8 y) := rfl
+  rw [this]
+  unfold low at h ⊢
+  simp only [Width.bits, BitVec.toNat_setWidth] at h ⊢
+  omega
+
+/-! ## A tree's nodes -/
+
+open ProverAsm.Bus.X64 in
+/-- A node at height `0` is a leaf (368 bytes), above an internal node (464). -/
+theorem size_h {D : DataMem} {h : Nat} {par : Option (BitVec 64 × Nat)} {t : PNode}
+    (hS : BTree.ShapeAt progGeom D h par t) :
+    BTree.size progGeom t = if h = 0 then 368 else 464 := by
+  rw [BTree.shapeAt_unfold] at hS
+  by_cases h0 : h = 0
+  · simp only [h0, ↓reduceIte]
+    rw [BTree.size_leaf (hS.2.1 h0)]; rfl
+  · simp only [h0, ↓reduceIte]
+    rw [BTree.size_internal]
+    · rfl
+    · intro he
+      have := (hS.2.2 (by omega)).1
+      rw [he] at this
+      simp at this
+
+open ProverAsm.Bus.X64 in
+/-- **The path's first node** is the front edge's leaf. -/
+theorem step0 {D : DataMem} {h k : Nat} {par : Option (BitVec 64 × Nat)} {t : PNode}
+    (hF : BTree.FrontAt progGeom D h par t k) :
+    0 < (BTree.path progGeom t k).length ∧
+      (BTree.stepAt progGeom t k 0).addr = (BTree.frontEdge t k).1 ∧
+      (BTree.stepAt progGeom t k 0).idx = (BTree.frontEdge t k).2 ∧
+      (BTree.stepAt progGeom t k 0).size = 368 := by
+  obtain ⟨-, hl, hh, -⟩ := BTree.path_chain t h k par hF
+  have h0 : 0 < (BTree.path progGeom t k).length := by omega
+  have hp0 : (BTree.path progGeom t k).head? = some (BTree.stepAt progGeom t k 0) := by
+    rw [List.head?_eq_getElem?, BTree.stepAt_eq h0, List.getElem?_eq_getElem h0]
+  rw [hp0] at hh
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hh
+  exact ⟨h0, hh.1, hh.2.1, hh.2.2⟩
 
 /-! ## Conditions -/
 
