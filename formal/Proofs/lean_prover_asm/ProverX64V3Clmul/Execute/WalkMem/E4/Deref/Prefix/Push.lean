@@ -395,7 +395,7 @@ theorem prefix_read (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.r
     refine push_step hpl P1 hpc1 (by rw [hsz]; exact h12) (by rw [hsz]; exact hlt) ha32 h14
       fun st2 hpc2 P2 hfr hregs ↦ hptr st2 hpc2 _ ⟨P2, h.lt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show { s'.mem with unwrittenReads := s'.mem.unwrittenReads.push a } = (s0.mem.read a).2.2
-      rw [hre, readMid_push h.used, ite_eq_right (show ¬ (s.mem.cells (a1Of s0 o1)).state = .written
+      rw [hre, read_eq_readMid h.used, ite_eq_right (show ¬ (s.mem.cells (a1Of s0 o1)).state = .written
         from hnw), hs']
       rfl
     · rw [hpw, hregs .rbp (by simp)]; exact hbp
@@ -429,7 +429,7 @@ theorem prefix_read (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.r
       by rw [hpw]; exact h15', by rw [hcw]; exact h720, (hkeep .r14 (by simp)).trans h.r14,
       (hkeep .rbx (by simp)).trans h.rbx, (hkeep .r13 (by simp)).trans h.r13⟩
     show readMid s.mem a = (s0.mem.read a).2.2
-    rw [hre, readMid_push h.used]
+    rw [hre, read_eq_readMid h.used]
     rw [ite_eq_left (show (s.mem.cells (a1Of s0 o1)).state = .written from hw)]
     rfl
   · -- Not written, the `Vec` not full: the push.

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Bridge
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
+public import ProverX64V3Clmul.Execute.WalkMem.E3.ErrExit
 
 /-!
 # `walk::<Mem>`'s inlined `Machine::put` of one cell (x86-64): the code's shape
@@ -22,6 +23,12 @@ and a word `v` staged in the frame (`q(%rsp)`, three lanes), as in `FieldLimbs`'
 | `3135` (`.LBB484_527`) | `iC`: `Mem::conflict(144(%rsp), ma, a, q(%rsp))` (`3142`), back at `jC = 3143`, the error's bytes `9` on staged at `464(%rsp)`; its `Ok`, never, `iCok = 1822`; else `iSt = 8118` (`.LBB484_1179`) |
 | `8118`, `8144` | the error staged at `752(%rsp)`, then written to the result (`.LBB484_1186`), the error exit `7658` |
 
+The op handlers' copies (`eShape`) stage the error as `E3/ErrExit` does instead: RAX, CL and EDX
+its bytes `0` to `11`, its bytes `12` on at `464(%rsp)` (after the conflict, then `iSt = 8094`) or
+at `752(%rsp)` (after the spread), then `iE = 8113` writes the result. A copy's lookup may also set
+registers the code reads past the put (`rk`: the cell, its page, its index), which the later walks
+keep.
+
 `PutCode` names these directives and registers for one copy of the code, and the checks below
 (`Bool`s, decided at each copy) state what the walks between them must do.
 -/
@@ -32,22 +39,32 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
+/-- The page table's entry of the cell `a` (a `u32`, as the code takes it): the table's pointer (`8`
+of the `Mem`) plus `8 (a >> 16)`. -/
+def ptAS (a : Sym) : Sym :=
+  .bin .add .W64 (.load 2 8 8) (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 a) (.lit 16))
+    (.lit 8))
+
 /-- The page table's entry of the cell in `r`: the table's pointer (`8` of the `Mem`) plus
 `8 (r >> 16)` (`movl %ebx, %r12d; shrl $16, %r12d; movq 8(%r13), %rax; movq (%rax,%r12,8), %rdx`,
 directives `1794`–`1801`). -/
-def ptA (r : Reg64) : Sym :=
-  .bin .add .W64 (.load 2 8 8) (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit 16))
-    (.lit 8))
-
+def ptA (r : Reg64) : Sym := ptAS (.reg r)
 /-- The cell `r`'s address in its page (region `pr`): `32 (r & 0xFFFF)` past the page, `r` a
 `u32` zero-extended (`movzwl %bx, %ecx; shll $5, %ecx; leaq (%rdx,%rcx), %rax`). -/
-def cellA (pr : Nat) (r : Reg64) : Sym :=
-  .bin .add .W64 (.load pr 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 (.reg r)) (.lit 5))
+def cellAS (pr : Nat) (a : Sym) : Sym :=
+  .bin .add .W64 (.load pr 0 8) (.bin .shl .W32 (.un (.zext .W16) .W32 a) (.lit 5))
+
+/-- `cellAS` of a register. -/
+def cellA (pr : Nat) (r : Reg64) : Sym := cellAS pr (.reg r)
+
+/-- At a put's lookup, in general: the registers `pre` known, the cell `a`; region `5` the page's
+entry (read-only), `6` the cell's 32 bytes; the frame's offsets `al` 16-aligned. -/
+def lookSG (pre : List (Reg64 × Sym)) (a : Sym) (al : List Nat) : SState :=
+  handlerS [8, 32] [5] pre [] [(ptAS a, 5, 0), (cellAS 5 a, 6, 0)] [] (al.map (alignFactAt 0 · 16))
 
 /-- At a put's lookup: the `Mem` in `mr`, the cell in `r`; region `5` the page's entry (read-only),
 `6` the cell's 32 bytes. -/
-def lookS (mr r : Reg64) : SState :=
-  handlerS [8, 32] [5] [(mr, .ptr 2 0)] [] [(ptA r, 5, 0), (cellA 5 r, 6, 0)]
+def lookS (mr r : Reg64) : SState := lookSG [(mr, .ptr 2 0)] (.reg r) []
 
 /-- No extra region. -/
 def putS0 : SState := handlerS [] [] [] []
@@ -77,11 +94,11 @@ structure PutCode where
   iN2 : Nat
   /-- The word's frame slot: its lanes at `q(%rsp)`, `q + 8`, `q + 16` (region `0`'s `q + 8` on). -/
   q : Nat
-  /-- The lookup's cell and `Mem` registers. -/
-  r : Reg64
+  /-- The lookup's cell (`Mem::grow`'s RSI) and `Mem` register. -/
+  r : Sym
   mr : Reg64
-  /-- The calls' cell register: EDX its low half. -/
-  rr : Reg64
+  /-- The calls' cell: EDX its low half. -/
+  rr : Sym
   /-- The register of the store's `linked` flag (its low byte `state == 1`). -/
   lk : Reg64
   /-- The staged error's registers: its first word, its byte `8`. -/
@@ -97,6 +114,25 @@ structure PutCode where
   rl : List Reg64
   /-- The registers that hold the `Mem` at the continuations. -/
   rm : List Reg64
+  /-- Whether `mr` holds the `Mem` at the lookup's start (else the lookup loads it). -/
+  mrPre : Bool := true
+  /-- The frame offsets the lookup's walk needs 16-aligned (a slot `o` at `o + 8`). -/
+  al : List Nat := []
+  /-- Whether the error tail is `E3/ErrExit`'s (`iSt = 8094`, `iE = 8113`), not `.LBB484_1179`'s. -/
+  eShape : Bool := false
+  /-- The registers the lookup's store sets, with their values at the put's start; the later walks
+  keep them to the continuations. -/
+  rk : List (Reg64 × Sym) := []
+  /-- The registers the continuation `iN`'s leaf loads from frame slots: a register and its slot
+  `o` (a `u64` at `o(%rsp)`). -/
+  ld : List (Reg64 × Nat) := []
+  /-- Whether `mr` holds the `Mem` at the lookup's leaves (`memAt`); else the calls load it (RSI
+  from `8(%rsp)`). -/
+  mrKept : Bool := true
+
+/-- **The lookup's state** of a put. -/
+def PutCode.lookS (P : PutCode) : SState :=
+  lookSG (if P.mrPre then [(P.mr, .ptr 2 0)] else []) P.r P.al
 
 /-! ## The walks' conditions -/
 
@@ -153,10 +189,11 @@ def laneSymOk (P : PutCode) : Sym → Bool
       decide (o + 8 ≤ frameBytes)
   | _ => false
 
-/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept by every walk. -/
-def memRegs (P : PutCode) (S : SState) : Bool :=
+/-- The registers of the `Mem` at a continuation: the `Mem`'s pointer, or `mr` kept since the
+walk's start, where `kept` says `mr` holds the `Mem` there. -/
+def memRegs (P : PutCode) (kept : Bool) (S : SState) : Bool :=
   P.rm.all fun x ↦ S.reg x == some (.ptr 2 0) ||
-    (S.reg x == some (.reg x) && decide (x = P.mr) && memR P.mr (P.rs))
+    (S.reg x == some (.reg x) && decide (x = P.mr) && kept)
 
 /-- The state keeps the registers `rs`, or holds the `Mem`'s pointer in `mr` (the lookup's state
 `lookS` sets `mr` to it). -/
@@ -171,6 +208,25 @@ def quietLeafM (mr : Reg64) (rs : List Reg64) (S : SState) : Bool :=
 def quietLeaf (rs : List Reg64) (S : SState) : Bool :=
   S.mem == [] && S.reg .rsp == some (.ptr 0 8) && keepsRegs rs S
 
+/-- At a lookup's leaf, `mr` holds the `Mem`: loaded, or kept from the lookup's start; or the put
+does not keep it there (`mrKept`). -/
+def memAt (P : PutCode) (S : SState) : Bool :=
+  !P.mrKept || S.reg P.mr == some (.ptr 2 0) || (P.mrPre && S.reg P.mr == some (.reg P.mr))
+
+/-- A cell value the calls take: a register every walk keeps, or a frame word or `u32` off
+`144(%rsp)`'s result. -/
+def rrSymOk (P : PutCode) : Sym → Bool
+  | .reg x => memR x P.rs
+  | .load 0 o n => (decide (n = 8) || decide (n = 4)) && decide (8 ≤ o) &&
+      (decide (o + n ≤ 152) || decide (256 ≤ o)) && decide (o + n ≤ frameBytes)
+  | _ => false
+
+/-- The registers `rk` hold their values (`rk`'s `Sym`s). -/
+def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == some p.2
+
+/-- The registers `rk` kept. -/
+def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
+
 /-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored); or
 the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
@@ -178,7 +234,7 @@ def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
   stopLeaf P.jP lf ||
   (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
     ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ hasC lf.conds (.not (laneC oe.1 oe.2), true)) &&
-    quietLeafM P.mr (P.rs ++ P.rl) lf.S) ||
+    quietLeafM P.mr (P.rs ++ P.rl) lf.S && memAt P lf.S) ||
   (isStop lf (.at P.iA) &&
     (hasC lf.conds (.not stateC, true) ||
       [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦
@@ -189,21 +245,25 @@ def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
     ((List.range 8).all fun i ↦ findWrite 6 (16 + i) lf.S.mem == some (.load 0 (P.q + 24) 8, i)) &&
     ((List.range 4).all fun i ↦ findWrite 6 (24 + i) lf.S.mem == none) &&
     findWrite 6 28 lf.S.mem == some (.lit 2, 0) &&
-    lf.S.reg .rsp == some (.ptr 0 8) && lkSymOk (lf.S.reg P.lk) && keepsRegsM P.mr P.rs lf.S)
+    lf.S.reg .rsp == some (.ptr 0 8) && lkSymOk (lf.S.reg P.lk) && keepsRegsM P.mr P.rs lf.S &&
+    memAt P lf.S && rkSet P lf.S)
 
 /-- **A call of `Mem::conflict` or `Mem::spread`** (`out`, `self`, `c`, `&v`): the return address
 the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the word's slot. -/
 def errCallOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
     S.reg .rdi == some (.ptr 0 152) &&
-    (S.reg .rsi == some (.ptr 2 0) || (S.reg .rsi == some (.reg P.mr) && memR P.mr (P.rs))) &&
-    S.reg .rdx == some (.un .trunc .W32 (.reg P.rr)) && S.reg .rcx == some (.ptr 0 ((P.q + 8 : Nat) : Int)) &&
+    (S.reg .rsi == some (.ptr 2 0) || (P.mrKept && S.reg .rsi == some (.reg P.mr))) &&
+    (S.reg .rdx == some (.un .trunc .W32 P.rr) || S.reg .rdx == some P.rr) &&
+    S.reg .rcx == some (.ptr 0 ((P.q + 8 : Nat) : Int)) &&
     keepsRegs P.rs S
 
-/-- **`Mem::grow(ma, a)`'s call**: the return address the only write; RDI `mr`, RSI `r`. -/
+/-- **`Mem::grow(ma, a)`'s call**: the return address the only write; RDI the `Mem` (`mr`, or
+loaded), RSI `r`. -/
 def growOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
   writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
-    S.reg .rdi == some (.reg P.mr) && S.reg .rsi == some (.reg P.r) && keepsRegs (P.rs ++ P.rl) S
+    (S.reg .rdi == some (.ptr 2 0) || (P.mrPre && S.reg .rdi == some (.reg P.mr))) &&
+    S.reg .rsi == some P.r && keepsRegs (P.rs ++ P.rl) S
 
 /-- **The error staged from slot `144`** (`ErrStaged.of_leaf`): `ra` its first word, `rb` its
 byte `8`, its bytes `9` on copied to region `0`'s `o`; only those written. -/
@@ -212,33 +272,67 @@ def stagedOk (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
     copiesAt S.mem 0 o 95 161 && writesWithin S [(0, o, o + 95)] &&
     frameFree hl [] [(0, o, o + 95)] && S.reg .rsp == some (.ptr 0 8)
 
-/-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`. -/
+/-- **The error staged from slot `144` in `E3/ErrExit`'s shape** (`ErrStagedE.of_leaf`): RAX its
+first word, RCX its byte `8`, RDX its bytes `9` to `11` (`rdxS`), its bytes `12` on copied to region
+`0`'s `o`; only those written. -/
+def stagedOkE (hl : Bool) (o : Nat) (S : SState) : Bool :=
+  S.reg .rax == some (.load 0 152 8) && S.reg .rcx == some (.un (.zext .W8) .W32 (.load 0 160 1)) &&
+    S.reg .rdx == some E3.rdxS && copiesAt S.mem 0 o 92 164 && writesWithin S [(0, o, o + 92)] &&
+    frameFree hl [] [(0, o, o + 92)] && S.reg .rsp == some (.ptr 0 8)
+
+/-- The error staged at `o` in the copy's shape (`eShape`). -/
+def stagedAt (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
+  if P.eShape then stagedOkE hl o S else stagedOk P hl o S
+
+/-- The registers `ld` loaded from their frame slots. -/
+def ldOk (P : PutCode) (S : SState) : Bool :=
+  P.ld.all fun p ↦ S.reg p.1 == some (.load 0 (p.2 + 8) 8)
+
+/-- **After the store** (`iA`): CL `1`, `Mem::spread`'s call; else the continuation `iN`, the
+registers `ld` loaded. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (isStop lf (.call memSpreadLabel P.jS) && hasC lf.conds (linkC P.lk, true) && errCallOk P hl lf.S &&
-    lf.S.mem == [⟨0, 0, 8, .retAddr⟩]) ||
-  (isStop lf (.at P.iN) && hasC lf.conds (linkC P.lk, false) && quietLeaf P.rs lf.S && memRegs P lf.S)
+  (isStop lf (.call memSpreadLabel P.jS) &&
+    (hasC lf.conds (linkC P.lk, true) || hasC lf.conds (.not (linkC P.lk), false)) && errCallOk P hl lf.S &&
+    lf.S.mem == [⟨0, 0, 8, .retAddr⟩] && rkKept P lf.S) ||
+  (isStop lf (.at P.iN) &&
+    (hasC lf.conds (linkC P.lk, false) || hasC lf.conds (.not (linkC P.lk), true)) && quietLeaf P.rs lf.S &&
+    memRegs P P.mrKept lf.S && rkKept P lf.S && ldOk P lf.S)
 
 /-- **Back from `Mem::conflict`**: its `Ok`, never; else the error staged at `464(%rsp)`, then
 `iSt`. -/
 def confRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
-  (isStop lf (.at P.iCok) && hasC lf.conds (okC, true)) ||
-  (isStop lf (.at P.iSt) && stagedOk P hl 472 lf.S)
+  (isStop lf (.at P.iCok) && (hasC lf.conds (okC, true) || hasC lf.conds (.not okC, false))) ||
+  (isStop lf (.at P.iSt) && stagedAt P hl 472 lf.S)
 
-/-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2`; else the error staged at
-`752(%rsp)`, then `iE`. -/
+/-- **Back from `Mem::spread`**: its `Ok`, the continuation `iN2` (`mr` holds the `Mem` there if
+the call kept it, `mr` in `rs`); else the error staged at `752(%rsp)`, then `iE`. -/
 def spreadRetOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.at P.iN2) && (hasC lf.conds (okC, true) || hasC lf.conds (.not okC, false)) &&
-    quietLeaf P.rs lf.S && memRegs P lf.S) ||
+    quietLeaf P.rs lf.S && memRegs P (P.mrKept && memR P.mr P.rs) lf.S && rkKept P lf.S) ||
   (isStop lf (.at P.iE) && (hasC lf.conds (okC, false) || hasC lf.conds (.not okC, true)) &&
-    stagedOk P hl 760 lf.S)
+    stagedAt P hl 760 lf.S)
 
-/-- **The put's registers and slot**: the lookup's and the calls' registers kept as they need,
-the word's slot past `144(%rsp)`'s result and in the frame, its lanes' comparands well formed. -/
+/-- What a value of `rk` may be: a lane's comparand (`laneSymOk`), or its page (`>> 16` of its low
+32 bits) or its index in the page (its low 16 bits). -/
+def rkSymOk (P : PutCode) : Sym → Bool
+  | .bin .shr .W32 (.un .trunc .W32 x) (.lit 16) => laneSymOk P x
+  | .un (.zext .W16) .W32 x => laneSymOk P x
+  | e => laneSymOk P e
+
+/-- `rk`'s registers callee-saved, its values well formed. -/
+def PutCode.rkOk (P : PutCode) : Bool := P.rk.all fun p ↦ calleeSaved p.1 && rkSymOk P p.2
+
+/-- **The put's registers and slot**: the lookup's and the calls' registers kept as they need (`mr`
+kept exactly when the lookup takes the `Mem` there, `mrPre`), the aligned offsets `16`-aligned
+slots in the frame, the word's slot past `144(%rsp)`'s result and in the frame, its lanes'
+comparands and `rk` well formed. -/
 def PutCode.wf (P : PutCode) : Bool :=
-  memR P.mr (P.rs ++ P.rl) && memR P.r (P.rs ++ P.rl) && memR P.rr (P.rs) &&
+  (if P.mrPre then memR P.mr (P.rs ++ P.rl) else !memR P.mr (P.rs ++ P.rl)) &&
+    laneSymOk P P.r && rrSymOk P P.rr &&
+    P.al.all (fun o ↦ decide (o % 16 = 8) && decide (o ≤ frameBytes)) &&
     decide (248 ≤ P.q) && decide (P.q + 32 ≤ frameBytes) &&
     laneSymOk P P.e0 && laneSymOk P P.e8 && laneSymOk P P.e16 &&
-    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && !memR P.lk (P.rs ++ P.rl)
+    (P.rs ++ P.rl).all (fun x ↦ calleeSaved x) && !memR P.lk (P.rs ++ P.rl) && P.rkOk
 
 end
 

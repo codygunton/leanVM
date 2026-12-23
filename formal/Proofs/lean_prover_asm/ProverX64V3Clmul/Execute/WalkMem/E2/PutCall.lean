@@ -26,21 +26,29 @@ open ProverAsm.Model.Hints (GPow)
 /-! ## The checks, as propositions -/
 
 theorem PutCode.wf_spec {P : PutCode} (h : P.wf = true) :
-    P.mr ∈ P.rs ++ P.rl ∧ P.r ∈ P.rs ++ P.rl ∧ P.rr ∈ P.rs ∧ 248 ≤ P.q ∧ P.q + 32 ≤ frameBytes ∧
+    (P.mrPre = true ↔ P.mr ∈ P.rs ++ P.rl) ∧ laneSymOk P P.r = true ∧ rrSymOk P P.rr = true ∧
+      (∀ o ∈ P.al, o % 16 = 8 ∧ o ≤ frameBytes) ∧ 248 ≤ P.q ∧ P.q + 32 ≤ frameBytes ∧
       laneSymOk P P.e0 = true ∧ laneSymOk P P.e8 = true ∧ laneSymOk P P.e16 = true ∧
-      (∀ x ∈ P.rs ++ P.rl, calleeSaved x = true) ∧ P.lk ∉ P.rs ++ P.rl := by
-  simp only [PutCode.wf, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, memR_iff,
+      (∀ x ∈ P.rs ++ P.rl, calleeSaved x = true) ∧ P.lk ∉ P.rs ++ P.rl ∧
+      ∀ p ∈ P.rk, calleeSaved p.1 = true ∧ rkSymOk P p.2 = true := by
+  simp only [PutCode.wf, PutCode.rkOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, fun hm ↦ by rw [memR_iff.mpr hm] at h10; cases h10⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
+  have hm : P.mrPre = true ↔ P.mr ∈ P.rs ++ P.rl := by
+    rw [← memR_iff]
+    revert h1
+    cases P.mrPre <;> simp
+  refine ⟨hm, h2, h3, h4, h5, h6, h7, h8, h9, h10, fun hl ↦ ?_, h12⟩
+  rw [memR_iff.mpr hl] at h11
+  cases h11
 
 theorem errCallOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : errCallOk P hl S = true) :
     writesWithin S [(0, 0, 8)] = true ∧ frameFree hl [] [(0, 0, 8)] = true ∧
       S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 152) ∧
-      (S.reg .rsi = some (.ptr 2 0) ∨ (S.reg .rsi = some (.reg P.mr) ∧ P.mr ∈ P.rs)) ∧
-      S.reg .rdx = some (.un .trunc .W32 (.reg P.rr)) ∧
+      (S.reg .rsi = some (.ptr 2 0) ∨ (P.mrKept = true ∧ S.reg .rsi = some (.reg P.mr))) ∧
+      (S.reg .rdx = some (.un .trunc .W32 P.rr) ∨ S.reg .rdx = some P.rr) ∧
       S.reg .rcx = some (.ptr 0 ((P.q + 8 : Nat) : Int)) ∧ keepsRegs P.rs S = true := by
-  simp only [errCallOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, memR_iff] at h
+  simp only [errCallOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
@@ -49,14 +57,22 @@ theorem errCallOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : errCallOk P h
 section
 variable [Kraken.Labels] {env : Env}
 
-/-- A `u32` argument the code truncates from a register holding `a < 2^32`. -/
-theorem u32_trunc {m : MachineData} {r : Reg64} {a : Nat} (ha : a < 2 ^ 32)
-    (h : reg m .rdx = (Sym.un .trunc .W32 (.reg r)).eval env)
-    (hr : env.regs r = BitVec.ofNat 64 a) : u32Arg m .rdx = a := by
+/-- A `u32` argument the code truncates from a value `a < 2^32`. -/
+theorem u32_trunc {m : MachineData} {e : Sym} {a : Nat} (ha : a < 2 ^ 32)
+    (h : reg m .rdx = (Sym.un .trunc .W32 e).eval env)
+    (hr : e.eval env = BitVec.ofNat 64 a) : u32Arg m .rdx = a := by
   unfold u32Arg
   rw [h]
   simp [Sym.eval, UnOp.apply, low, ext, Width.bits, hr]
   omega
+
+omit [Kraken.Labels] in
+/-- A `u32` argument the code passes as a value `a < 2^32`. -/
+theorem u32_val {m : MachineData} {a : Nat} (ha : a < 2 ^ 32) (h : reg m .rdx = BitVec.ofNat 64 a) :
+    u32Arg m .rdx = a := by
+  unfold u32Arg
+  rw [h, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans ha (by decide)),
+    Nat.mod_eq_of_lt ha]
 
 /-- Slot `144`'s first word against `-1`: the call's `Ok`. -/
 theorem okC_eval {w : Nat} (h : env.load 0 152 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
@@ -145,25 +161,59 @@ theorem keeps_call {s : LS} {m st1 st2 : MachineData} (h : On c s L m) {Wc : Bit
     (by cases hl <;> rfl) p
     (limW_of_slot hb0 hnw (o := 144) (n := errBytes) (by decide) (by decide) (hWc p hw))).2 hp
 
-/-- **A call leaf's arguments** (`errCallOk`), from the put's state: `out` `144(%rsp)`, the `Mem`,
-the cell `a`, the word's slot; the registers `rs` kept. -/
+/-- **A frame load off `144(%rsp)`'s result** (region `0`'s `o`, `8 ≤ o`) has the same value in
+any environment at `m` as at `m1`, the frame above `R` but that result kept. -/
+theorem frameLoad_eval {m1 m : MachineData} (hfr : FrameKept c m1 m)
+    (hnw : NoWrap (c.R - 8#64) frameBytes) {o n : Nat} (h8 : 8 ≤ o) (hs : o + n ≤ 152 ∨ 256 ≤ o)
+    (hF : o + n ≤ frameBytes) {ex : List Region} {ro : List Nat} {ret : BitVec 64} :
+    (c.env m ex ro ret).load 0 o n = (c.env m1 [] [] 0).load 0 o n := by
+  unfold Env.load
+  rw [E1.env_base0, E1.env_base0]
+  congr 2
+  refine List.map_congr_left fun i hi ↦ ?_
+  have hi' := List.mem_range.mp hi
+  obtain ⟨hp, hn⟩ := frame_off hnw (o := o + i) (by omega) (by omega) (by omega)
+  exact congrArg (·.getD 0) (hfr _ hp hn)
+
+/-- **The calls' cell** (`rrSymOk`) has the same value in any walk's environment at `m` as at the
+put's start `m1` (`PutSt`). -/
+theorem rrSym_eval {P : PutCode} {e : Sym} (hok : rrSymOk P e = true) {s0 s : LS}
+    {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {ex : List Region}
+    {ro : List Nat} {ret : BitVec 64} :
+    e.eval (c.env m ex ro ret) = e.eval (c.env m1 [] [] 0) := by
+  unfold rrSymOk at hok
+  split at hok
+  · rename_i x
+    exact h.regs x (memR_iff.mp hok)
+  · simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hok
+    obtain ⟨⟨⟨-, h0⟩, h1⟩, h2⟩ := hok
+    exact frameLoad_eval h.frame h.on.frame_noWrap h0 h1 h2
+  · cases hok
+
+/-- **A call leaf's arguments** (`errCallOk`), from the put's state, the `Mem` in `mr` at the
+walk's start `m`: `out` `144(%rsp)`, the `Mem`, the cell `a`, the word's slot; the registers `rs`
+kept. -/
 theorem call_args {P : PutCode} {s0 s : LS} {m0 m1 m : MachineData}
     (h : PutSt c hl s0 L m0 P.rs m1 s m) {ret : BitVec 64} {S : SState} {st1 : MachineData}
     (hm1 : Match (c.env m [] [] ret) S st1) (hc : errCallOk P hl S = true) {a : Nat}
-    (ha : a < 2 ^ 32) (hrr : reg m1 P.rr = BitVec.ofNat 64 a) (hmr : reg m1 P.mr = c.ma)
-    (hrrs : P.rr ∈ P.rs) :
+    (ha : a < 2 ^ 32) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hrrOk : rrSymOk P P.rr = true) :
     reg st1 .rdi = c.slot 144 ∧ reg st1 .rsi = c.ma ∧ u32Arg st1 .rdx = a ∧
       reg st1 .rcx = c.slot P.q ∧ ∀ x ∈ P.rs, reg st1 x = reg m x := by
   obtain ⟨-, -, -, hdi, hsi, hdx, hcx, hk⟩ := errCallOk_spec hc
   have hb0 : (c.env m [] [] ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hb2 : (c.env m [] [] ret).regions[2]? = some (c.ma, memBytes) := rfl
   have hkeep : ∀ x ∈ P.rs, reg st1 x = reg m x := fun x hx ↦ keeps_reg hm1 hk hx
-  refine ⟨(hm1.regs .rdi _ hdi).trans ((eval_ptr hb0 (144 + 8)).trans (slot_eq c 144)), ?_,
-    u32_trunc ha (hm1.regs .rdx _ hdx) (show reg m P.rr = _ from (h.regs _ hrrs).trans hrr),
+  have hrrE : P.rr.eval (c.env m [] [] ret) = BitVec.ofNat 64 a := (rrSym_eval hrrOk h).trans hrr
+  have hdx' : u32Arg st1 .rdx = a := by
+    rcases hdx with hdx | hdx
+    · exact u32_trunc ha (hm1.regs .rdx _ hdx) hrrE
+    · exact u32_val ha ((hm1.regs .rdx _ hdx).trans hrrE)
+  refine ⟨(hm1.regs .rdi _ hdi).trans ((eval_ptr hb0 (144 + 8)).trans (slot_eq c 144)), ?_, hdx',
     (hm1.regs .rcx _ hcx).trans ((eval_ptr hb0 (P.q + 8)).trans (slot_eq c P.q)), hkeep⟩
-  rcases hsi with hsi | ⟨hsi, hmrs⟩
+  rcases hsi with hsi | hsi
   · exact (hm1.regs .rsi _ hsi).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
-  · exact (hm1.regs .rsi _ hsi).trans ((h.regs _ hmrs).trans hmr)
+  · exact (hm1.regs .rsi _ hsi.2).trans (hmr hsi.1)
 
 omit [Host] in
 /-- A leaf of `confRetOk`'s stops at a directive. -/
@@ -186,21 +236,20 @@ theorem fresh_blocks {s : LS} {σ' : RtState} {x' : ProverAsm.Model.Execute.Mem 
   · exact h1 b hb h
   · exact h2 b hb h
 
-/-- **`Mem::conflict`** (from `iC`): the cell `a` below `used` written with another word, the put
-failing: the error exit, or a stop. -/
+/-- **`Mem::conflict`** (from `iC`, the `Mem` in `mr`): the cell `a` below `used` written with
+another word, the put failing: the error exit, or a stop. -/
 theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S)
-    {P : PutCode} (hW : PutWalks P hl)
+    {P : PutCode} (hW : PutCore P hl) (hT : PutTail P)
     {s0 s : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s m) {a : Nat} {v : E}
-    (ha : a < maxCells) (hlt : a < s.mem.used) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
-    (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
+    (ha : a < maxCells) (hlt : a < s.mem.used)
+    (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
     (hput : s.mem.put a v = .error fl) :
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iC)⟩ := by
-  obtain ⟨-, -, hrrs, hq, hqF, -⟩ := PutCode.wf_spec hW.wf
+  obtain ⟨-, -, hrrOk, -, hq, hqF, -⟩ := PutCode.wf_spec hW.wf
   obtain ⟨SC, hwC, hcC⟩ := hW.conf
   obtain ⟨lvCR, hwCR, hcCR⟩ := hW.confRet
-  obtain ⟨SSt, hwSt, hcSt⟩ := hW.stage
-  obtain ⟨SE, hwE, hcE⟩ := hW.exit
   have hnw := h.on.frame_noWrap
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
   have hvm : WordE m.dmem (c.slot P.q) v := h.frame.wordE hnw (by omega) hqF hv
@@ -213,7 +262,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       (fun _ h ↦ absurd h List.not_mem_nil)
   obtain ⟨hw1, hff1, hrsp1, -⟩ := errCallOk_spec hcC
   refine walk_then hpl hwC hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
-  obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args h hm1 hcC ha32 hrr hmr hrrs
+  obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args h hm1 hcC ha32 hrr hmr hrrOk
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hC s.σ s.hm s.mem s.tb v)
     (fun hrsp hk hs hW0 hpre ↦ ⟨by rw [hrsi]; exact hpre, by
       rw [hrsi]
@@ -244,63 +293,79 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
   have hlf' := hok lf hlf
   simp only [confRetOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
   rcases hlf' with ⟨-, hcond⟩ | ⟨hstop, hst⟩
-  · have := cond_of hcs hcond
-    rw [okC_of_err hnew] at this
-    cases this
+  · have hT : okC.eval (c.env st2.data [] [] 0) = true := by
+      rcases hcond with hc' | hc'
+      · exact cond_of hcs hc'
+      · have := cond_of hcs hc'
+        simpa [SBool.eval] using this
+    rw [okC_of_err hnew] at hT
+    cases hT
   · rw [hstop] at hpc3
-    obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
-    exact err_472 hpl hwSt hcSt hwE hcE hput hpc3 hon3
-      (hlift3 (Step.trans h.on0 h.on h.step hstep))
-      ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
-      (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+    unfold stagedAt at hst
+    rcases hT with ⟨hd, ⟨SSt, hwSt, hcSt⟩, ⟨SE, hwE, hcE⟩⟩ | ⟨he, hiSt, -⟩
+    · rw [hd] at hst
+      simp only [Bool.false_eq_true, ↓reduceIte] at hst
+      obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
+      exact err_472 hpl hwSt hcSt hwE hcE hput hpc3 hon3
+        (hlift3 (Step.trans h.on0 h.on h.step hstep))
+        ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+    · rw [he] at hst
+      simp only [↓reduceIte] at hst
+      rw [hiSt] at hpc3
+      obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leafE hon hm3 hst (by decide)
+      exact err_472E hpl hput hpc3 hon3
+        (hlift3 (Step.trans h.on0 h.on h.step hstep))
+        ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
 
-/-- **The registers of the `Mem`** at a continuation (`memRegs`). -/
-theorem memRegs_spec {P : PutCode} {s0 s : LS} {m0 m1 m : MachineData}
-    (h : PutSt c hl s0 L m0 P.rs m1 s m) {ret : BitVec 64} {S : SState} {st : MachineData}
-    (hm : Match (c.env m [] [] ret) S st) (hr : memRegs P S = true) (hmr : reg m1 P.mr = c.ma) :
-    ∀ x ∈ P.rm, reg st x = c.ma := by
+/-- **The registers of the `Mem`** at a continuation (`memRegs`), `mr` holding it at the walk's
+start `m` where `kept` says so. -/
+theorem memRegs_spec {P : PutCode} {kept : Bool} {m : MachineData} {ret : BitVec 64} {S : SState}
+    {st : MachineData} (hm : Match (c.env m [] [] ret) S st) (hr : memRegs P kept S = true)
+    (hmr : kept = true → reg m P.mr = c.ma) : ∀ x ∈ P.rm, reg st x = c.ma := by
   intro x hx
   have hb2 : (c.env m [] [] ret).regions[2]? = some (c.ma, memBytes) := rfl
   have := List.all_eq_true.mp hr x hx
-  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, memR_iff] at this
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   rcases this with h1 | ⟨⟨h1, rfl⟩, h2⟩
   · exact (hm.regs x _ h1).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
-  · exact (hm.regs _ _ h1).trans ((h.regs _ h2).trans hmr)
+  · exact (hm.regs _ _ h1).trans (hmr h2)
 
 omit [Host] in
 /-- A leaf of `afterLeafOk`'s stops at `iN` or calls `Mem::spread` back at `jS`. -/
 theorem afterLeafOk_stop {P : PutCode} {lf : Leaf} (h : afterLeafOk P hl lf = true) :
     lf.stop = .call memSpreadLabel P.jS ∨ lf.stop = .at P.iN := by
   simp only [afterLeafOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  rcases h with ⟨⟨⟨h, -⟩, -⟩, -⟩ | ⟨⟨⟨h, -⟩, -⟩, -⟩
-  · exact .inl h
-  · exact .inr h
+  rcases h with h | h
+  · exact .inl h.1.1.1.1
+  · exact .inr h.1.1.1.1.1
 
 omit [Host] in
 /-- A leaf of `spreadRetOk`'s stops at a directive. -/
 theorem spreadRetOk_at {P : PutCode} {lf : Leaf} (h : spreadRetOk P hl lf = true) :
     lf.stop = .at P.iN2 ∨ lf.stop = .at P.iE := by
   simp only [spreadRetOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-  rcases h with ⟨⟨⟨h, -⟩, -⟩, -⟩ | ⟨⟨h, -⟩, -⟩
-  · exact .inl h
-  · exact .inr h
+  rcases h with h | h
+  · exact .inl h.1.1.1.1
+  · exact .inr h.1.1
 
-/-- **After the store** (from `iA`): the loop at `s1`, the cell `a` stored; the `linked` flag
-`lkd`; the put `Mem::spread` of `s1`'s `Mem` if linked, else `s1`'s `Mem`. Then a stop, the error
-exit, or a continuation with `PutPost`. -/
+/-- **After the store** (from `iA`, the `Mem` in `mr`): the loop at `s1`, the cell `a` stored;
+the `linked` flag `lkd`; the put `Mem::spread` of `s1`'s `Mem` if linked, else `s1`'s `Mem`. Then a
+stop, the error exit, or a continuation with `PutPost`. -/
 theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S)
-    {P : PutCode} (hW : PutWalks P hl)
+    {P : PutCode} (hW : PutCore P hl) (hT : PutTail P)
     {s0 s s1 : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s1 m) {a : Nat} {v : E}
-    (ha : a < maxCells) (hrr : reg m1 P.rr = BitVec.ofNat 64 a)
-    (hmr : reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {lkd : Bool}
+    (ha : a < maxCells) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hrk : ∀ p ∈ P.rk, reg m p.1 = p.2.eval (c.env m1 [] [] 0)) {lkd : Bool}
     (hlk : CmpOp.apply .eq .W8 (reg m P.lk) (BitVec.ofNat 64 1) = lkd)
     (hput : s.mem.put a v = if lkd then s1.mem.spread a v else .ok s1.mem) :
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iA)⟩ := by
-  obtain ⟨-, -, hrrs, hq, hqF, -, -, -, hcs, -⟩ := PutCode.wf_spec hW.wf
+  obtain ⟨-, -, hrrOk, -, hq, hqF, -, -, -, hcs, -, hrkOk⟩ := PutCode.wf_spec hW.wf
   obtain ⟨lvA, hwA, hcA⟩ := hW.after
   obtain ⟨lvSR, hwSR, hcSR⟩ := hW.spreadRet
-  obtain ⟨SE, hwE, hcE⟩ := hW.exit
   have hnw := h.on.frame_noWrap
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
   have hvm : WordE m.dmem (c.slot P.q) v := h.frame.wordE hnw (by omega) hqF hv
@@ -320,25 +385,42 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     fun lf hlf st1 ⟨hm1, hcnd, hpc1⟩ ↦ ?_
   have hlf' := hokA lf hlf
   simp only [afterLeafOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
-  rcases hlf' with ⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩ | ⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩
+  rcases hlf' with ⟨⟨⟨⟨hstop, hc⟩, hcall⟩, -⟩, hkrS⟩ | ⟨⟨⟨⟨⟨hstop, hc⟩, hq'⟩, hrm⟩, hkr⟩, hld⟩
   rotate_left
   · -- Not linked: the continuation `iN`, the put `s1`'s `Mem`.
-    have hl0 := cond_of hcnd hc
-    rw [hlink] at hl0
-    simp only at hl0
+    have hl0 : lkd = false := by
+      rcases hc with hc | hc
+      · have := cond_of hcnd hc; rwa [hlink] at this
+      · have := cond_of hcnd hc
+        simp only [SBool.eval, hlink, Bool.not_eq_true'] at this
+        exact this
     rw [hstop] at hpc1
     obtain ⟨hst1, -⟩ := h.quiet hwf hm1 hq' (fun x hx ↦ hx)
-    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec h hm1 hrm hmr⟩))
-    rw [hput, hl0]; rfl
+    have hd1 : st1.data.dmem = m.dmem := by
+      have hq0 := hq'
+      simp only [quietLeaf, Bool.and_eq_true, beq_iff_eq] at hq0
+      exact hm1.dmem_eq_ro hwf hq0.1.1
+    refine .done _ (.inr (.inr ⟨.inl hpc1, s1, hst1, ?_, memRegs_spec hm1 hrm hmr,
+      fun p hp ↦ (keeps_reg hm1 hkr (List.mem_map_of_mem hp)).trans (hrk p hp),
+      .inl ⟨hpc1, fun p hp w hw ↦ ?_⟩⟩))
+    · rw [hput, hl0]; rfl
+    · have hx := List.all_eq_true.mp hld p hp
+      rw [beq_iff_eq] at hx
+      rw [show reg st1.data p.1 = _ from hm1.regs p.1 _ hx]
+      rw [hd1] at hw
+      exact E3.slot_load hw
   -- Linked: `Mem::spread`.
-  have hl0 := cond_of hcnd hc
-  rw [hlink] at hl0
-  simp only at hl0
+  have hl0 : lkd = true := by
+    rcases hc with hc | hc
+    · have := cond_of hcnd hc; rwa [hlink] at this
+    · have := cond_of hcnd hc
+      simp only [SBool.eval, hlink, Bool.not_eq_false'] at this
+      exact this
   rw [hl0] at hput
   simp only [↓reduceIte] at hput
   rw [hstop] at hpc1
   obtain ⟨hw1, hff1, hrsp1, -⟩ := errCallOk_spec hcall
-  obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args h hm1 hcall ha32 hrr hmr hrrs
+  obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args h hm1 hcall ha32 hrr hmr hrrOk
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hSp s1.σ s1.hm s1.mem s1.tb v)
     (fun hrsp hk hs hW0 hpre ↦ ⟨by rw [hrsi]; exact hpre, by
       rw [hrsi]
@@ -378,7 +460,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     fun lf hlf st3 ⟨hm3, hcs3, hpc3⟩ ↦ ?_
   have hlf' := hokS lf hlf
   simp only [spreadRetOk, isStop, hasC, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hlf'
-  rcases hlf' with ⟨⟨⟨hstop, hcok⟩, hq3⟩, hrm⟩ | ⟨⟨hstop, hcok⟩, hst⟩
+  rcases hlf' with ⟨⟨⟨⟨hstop, hcok⟩, hq3⟩, hrm⟩, hkr3⟩ | ⟨⟨hstop, hcok⟩, hst⟩
   · -- `Ok`: the continuation `iN2`.
     have hokT : okC.eval (c.env st2.data [] [] 0) = true := by
       rcases hcok with hc' | hc'
@@ -387,11 +469,16 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         simpa [SBool.eval] using this
     rcases hret with ⟨hsp, rfl, -⟩ | ⟨fl, -, f, pc, hnew, -⟩
     · rw [hstop] at hpc3
-      obtain ⟨hst2, -⟩ := h.of_call hm1 (errCallOk_spec hcall).2.2.2.2.2.2.2 (fun x hx ↦ hx) hcsr hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm
-        (fun p hp ↦ hp) hs
+      obtain ⟨hst2, hreg2⟩ := h.of_call hm1 (errCallOk_spec hcall).2.2.2.2.2.2.2 (fun x hx ↦ hx)
+        hcsr hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm (fun p hp ↦ hp) hs
       obtain ⟨hst3, -⟩ := hst2.quiet hwf2 hm3 hq3 (fun x hx ↦ hx)
       exact .done _ (.inr (.inr ⟨.inr hpc3, _, hst3, hput.trans hsp,
-        memRegs_spec hst2 hm3 hrm hmr⟩))
+        memRegs_spec hm3 hrm fun hk ↦ by
+          simp only [Bool.and_eq_true] at hk
+          exact (hreg2 _ (memR_iff.mp hk.2)).trans (hmr hk.1),
+        fun p hp ↦ (keeps_reg hm3 hkr3 (List.mem_map_of_mem hp)).trans
+          ((hsv.1 p.1 (hrkOk p hp).1).trans
+            ((keeps_reg hm1 hkrS (List.mem_map_of_mem hp)).trans (hrk p hp))), .inr hpc3⟩))
     · rw [okC_of_err hnew] at hokT
       cases hokT
   · -- An error: staged at `752(%rsp)`, then the exit.
@@ -404,11 +491,23 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     · rw [okC_of_ok hok1] at hokF
       cases hokF
     · rw [hstop] at hpc3
-      obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
-      exact err_760 hpl hwE hcE (hput.trans hsp) hpc3 hon3
-        (hlift3 (Step.trans h.on0 h.on h.step hstep))
-        ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
-        (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+      unfold stagedAt at hst
+      rcases hT with ⟨hd, -, ⟨SE, hwE, hcE⟩⟩ | ⟨he, -, hiE⟩
+      · rw [hd] at hst
+        simp only [Bool.false_eq_true, ↓reduceIte] at hst
+        obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leaf hon hm3 hst (by decide)
+        exact err_760 hpl hwE hcE (hput.trans hsp) hpc3 hon3
+          (hlift3 (Step.trans h.on0 h.on h.step hstep))
+          ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
+      · rw [he] at hst
+        simp only [↓reduceIte] at hst
+        rw [hiE] at hpc3
+        obtain ⟨hon3, kl3, hlift3, hE3⟩ := staged_leafE hon hm3 hst (by decide)
+        exact err_760E hpl (hput.trans hsp) hpc3 hon3
+          (hlift3 (Step.trans h.on0 h.on h.step hstep))
+          ((h.keeps.trans hkeep).trans ((keeps_call h.on (fun p hp ↦ hp) hfrm).trans kl3))
+          (fresh_blocks hfr hfo) h.same.2.1 h.same.2.2.1 hE3 hnew htag
 
 end
 

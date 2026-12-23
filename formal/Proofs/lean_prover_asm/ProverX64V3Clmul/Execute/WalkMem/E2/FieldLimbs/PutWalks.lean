@@ -85,9 +85,9 @@ def put0 : PutCode where
   iN := 1825
   iN2 := 3172
   q := 1024
-  r := .rbx
+  r := .reg .rbx
   mr := .r13
-  rr := .r15
+  rr := .reg .r15
   lk := .rcx
   ra := .rax
   rb := .rcx
@@ -114,9 +114,9 @@ def put1 : PutCode where
   iN := 1868
   iN2 := 3210
   q := 1024
-  r := .rbx
+  r := .reg .rbx
   mr := .rbp
-  rr := .rbx
+  rr := .reg .rbx
   lk := .rcx
   ra := .rax
   rb := .rcx
@@ -143,9 +143,9 @@ def put2 : PutCode where
   iN := 1911
   iN2 := 1911
   q := 1024
-  r := .r15
+  r := .reg .r15
   mr := .rbp
-  rr := .r15
+  rr := .reg .r15
   lk := .rcx
   ra := .rax
   rb := .rcx
