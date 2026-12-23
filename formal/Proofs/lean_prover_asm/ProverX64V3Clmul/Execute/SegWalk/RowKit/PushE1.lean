@@ -74,7 +74,8 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
   rw [chunkC_eval (x := r.nR) (by rw [show E.vars 45 = g 45 from rfl, h45, r.rowsD])] at hz
   have hmod : r.nR % chunkRows ≠ 0 := of_decide_eq_false hz
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
-  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk (by decide) (hso.mono fun _ ha ↦ inLim_cons ha)
+  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk (lim := limDrained)
+    (by intro q hq; simp only [limDrained, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl <;> simp) hso
     (fun i hi ↦ by rw [W.mDrained.2]; revert i; decide)
   have hr' : rspOf st'.data = r.c.R := by
     rw [leaf_rsp hrs hg hm W.rsp.2.1]; exact BitVec.sub_add_cancel _ _
@@ -149,7 +150,8 @@ theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
   have hmod : r.nR % chunkRows = 0 := of_decide_eq_true hz
   have hk1 := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf hwl
-  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk1 (by decide) hso1
+  obtain ⟨σ1, h1, tb1, hS1⟩ := drained_seg P hA hm hk1 (lim := (0, 0, 8) :: limDrained)
+    (by intro q hq; simp only [limDrained, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl | rfl <;> simp) hso1
     (fun i hi ↦ by rw [W.mDrained.1]; revert i; decide)
   have hr1 : rspOf st1.data = r.c.R - 8#64 := by
     rw [leaf_rsp hrs hg hm hrsp1]; exact BitVec.add_zero _

@@ -120,7 +120,7 @@ theorem dirty_fw_read (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
       unfold Apart at hap
       rw [e8] at hap
       omega
-    · have hap := (RowKit.RC.got_facts P).2.2.1
+    · have hap := (RowKit.RC.got_facts P.toLoc.toLoc).2.2.1
       unfold Apart at hap
       rw [e8] at hap
       omega
