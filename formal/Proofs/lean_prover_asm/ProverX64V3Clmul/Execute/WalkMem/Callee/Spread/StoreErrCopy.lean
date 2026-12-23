@@ -78,6 +78,11 @@ theorem Match.val_byte (hm : Match env S m') {r : Nat} {b : BitVec 64} {sz j : N
   unfold memByte
   rw [hf]
 
+/-- **A byte no write covers** keeps its value. -/
+theorem Match.get?_off (hm : Match env S m') (hwf : env.WFRo) {q : BitVec 64}
+    (h : ¬ Written env S q) : m'.dmem.get? q = env.mem0.get? q :=
+  hm.get?_mem0_ro hwf h
+
 omit [Kraken.Labels] in
 /-- The low byte of a byte zero-extended and truncated. -/
 theorem byteOf_trunc_zext (y : BitVec 64) :
