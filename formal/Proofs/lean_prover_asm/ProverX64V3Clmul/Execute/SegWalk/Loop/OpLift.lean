@@ -60,12 +60,14 @@ def FwFreeIn (keeps l : List (Nat × Nat)) : Bool :=
 def FwFree (l : List (Nat × Nat)) : Bool := FwFreeIn keepOffs l
 
 /-- **From the error exit `e` to the walk's** (10251): from the loop at `s`, the error at
-`192(%rsp)` owning `eb` and the registers the exit copies from (`ErrExitRegs`, over a handler's
+`errOff e` (`192(%rsp)` but at `AllocDyn`'s 9896) owning `eb` and the registers the exit copies
+from (`ErrExitRegs`, over a handler's
 context `oc` at the loop's RSP), the code reaches 10251 with the error at the result, the loop
 still at `s`, every step to the exit a step to there, the frame kept. -/
 def ExitOk [Host] (k e : Nat) : Prop :=
   ∀ (c : Ctx) (s : LS) (oc : OpCtx) (st : MachineState) (eb : List Region), oc.R = c.R →
-    On c s st.data → st.pc = Host.addrOf (k + e) → ErrAt st.data.dmem (c.R + 192#64) eb →
+    On c s st.data → st.pc = Host.addrOf (k + e) →
+    ErrAt st.data.dmem (c.R + BitVec.ofNat 64 (errOff e)) eb →
     ErrExitRegs oc e st.data →
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 10251) ∧ On c s st'.data ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
@@ -279,31 +281,35 @@ theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s
       rowsTable := H.rowsTable
       rowsStack := fun b hb ↦ H.stack b (List.mem_append_left _ (LS.rows_blocks hb)) }
 
-/-- **From a walk to the walk's error exit**: a walk from `e` (from `hSA`) to 10251, its leaf
-RSP `R`, R15 kept, writing only the result's 104 bytes, those of the error at `192(%rsp)`
-(`hres`, given the exit's registers). -/
-theorem exit_of_leaf (hpl : Placed code k) {jt : List (Nat × Nat)} {e : Nat} {S : SState}
-    (hw : run code jt [10251] e hSA = some [⟨[], S, .at 10251⟩])
+/-- **From a walk to the walk's error exit**: a walk from `e` to 10251 from a state `S0` the loop
+matches (`hSA` by default), its leaf RSP `R`, R15 kept, writing only the result's 104 bytes, those
+of the error at `errOff e` (`hres`, given the exit's registers). -/
+theorem exit_of_leaf (hpl : Placed code k) {jt : List (Nat × Nat)} {e : Nat} {S0 S : SState}
+    (hw : run code jt [10251] e S0 = some [⟨[], S, .at 10251⟩])
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hr15 : S.reg .r15 = some (.reg .r15))
     (hww : writesWithin S [(1, 0, 104)] = true)
     (hres : ∀ (c : Ctx) (s : LS) (oc : OpCtx) (m m' : MachineData), oc.R = c.R → On c s m →
       ErrExitRegs oc e m → Match (c.env m [] [] 0) S m' → ∀ i < errBytes,
         m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
-          m.dmem.get? (c.R + 192#64 + BitVec.ofNat 64 i)) :
+          m.dmem.get? (c.R + BitVec.ofNat 64 (errOff e) + BitVec.ofNat 64 i))
+    (hS0 : ∀ (c : Ctx) (s : LS) (m : MachineData), On c s m → Match (c.env m [] [] 0) S0 m := by
+      exact fun _ _ _ h ↦ h.match0) :
     ExitOk k e := by
   intro c s oc st eb hR h hpc herr hregs
   have hwf : (c.env st.data [] [] 0).WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
-  refine walk_then hpl hw hwf ⟨trivial, trivial⟩ hpc h.match0
+  refine walk_then hpl hw hwf ⟨trivial, trivial⟩ hpc (hS0 c s st.data h)
     ⟨fun st' ⟨hm, _, hpc'⟩ ↦ .done _ ?_, trivial⟩
   obtain ⟨hon, hst, herr', hfr⟩ := h.err_exit_res hwf hm hrsp hr15 hww herr
     (hres c s oc st.data st'.data hR h hregs hm)
   exact ⟨hpc', hon, hst, herr', hfr⟩
 
 /-- **An op handler's end lifted to the loop's** (`OpPost`): the back edge by `On.of_opStep`; an
-error exit by `On.of_opStep` (the run's state `s.r`) then `ExitOk`; a stop. -/
+error exit by `On.of_opStep` (the run's state `s.r`) then `ExitOk`; a stop. An op's exits have
+the error at `192(%rsp)` (`hoff`). -/
 theorem op_post (P : OpPre c s op m) {fw : BitVec 64 → Prop} (hfw : ∀ p, fw p → ¬ KeepB c p)
-    {exits : List Nat} (hex : ∀ e ∈ exits, ExitOk k e) {st : MachineState}
+    {exits : List Nat} (hex : ∀ e ∈ exits, ExitOk k e) (hoff : ∀ e ∈ exits, errOff e = 192)
+    {st : MachineState}
     (ho : OpOut k c s op m fw exits st) : Eventually (step1 Host.exe) (OpPost c k s op m) st := by
   have h := P.on
   have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
@@ -329,7 +335,10 @@ theorem op_post (P : OpPre c s op m) {fw : BitVec 64 → Prop} (hfw : ∀ p, fw 
     obtain ⟨hon, hstp, hebK⟩ := h.of_opStep (r' := s.r) hstep (fun _ hp ↦ hp) hra
       (ErrAt.pos herr) hE.rsp hE.df hE.r15 (fun p hp ↦ hk p (sub hp)) hfp
       ⟨rfl, rfl, rfl, rfl⟩
-    refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr hE.regs).mono
+    have herr0 : ErrAt st.data.dmem (c.R + BitVec.ofNat 64 (errOff e)) eb := by
+      rw [hoff e he]
+      exact herr
+    refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr0 hE.regs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr⟩ ↦ .inl ⟨fun p hp ↦ ?_,
         .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
     · rw [hfr p (keepB_inFrame hnw (.inl hp))]

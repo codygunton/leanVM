@@ -222,6 +222,15 @@ def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## The segment's functions -/
 
+/-- **A call on the segment writing a result to `out` of `n` bytes** (`OutOk`): apart from the
+machine's regions and from its empty tables' static groups, and off `TABLE`, which the call may
+build. -/
+def SegOutOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (sa ga pgt : BitVec 64)
+    (n : Nat) (pg : Nat → BitVec 64) (h : SegHdrs) (gh : GPowHdr) (t : GPow)
+    (tb : Option GPowHdr) (out : BitVec 64) (len : Nat) : Prop :=
+  OutOk σ m S out len ∧ (∀ r ∈ segRegions sa ga pgt n pg h gh t, Apart out len r.1 r.2) ∧
+    OffTable tb [(out, len)] ∧ ∀ c ∈ emptyCtrls h, Apart out len c 16
+
 /-- **`Segment::over(self, c)`** (RDI, ESI, `segments.rs:545`): the model's `over`; RAX the
 overlay cell's address, the bucket of `c` (`48` bytes, the cell at `8`), which holds the cell
 `over` gives. -/
@@ -258,8 +267,7 @@ observes cells and `g_log` may give the segment up or record an event, but it re
 def HeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, SpecOrStop (Kraken.label! heapBaseLabel)
     (fun m ↦ SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
-      OutOk σ m S (reg m .rdi) faultBytes ∧
-      ∀ r ∈ segRegions (reg m .rsi) ga pgt n pg h gh s.mem.g, Apart (reg m .rdi) faultBytes r.1 r.2)
+      SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes)
     (fun m m' ↦
       let post (s' : SegMem GPow) (ret : MachineData → Prop) :=
         SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb s' (InRange (reg m .rdi) faultBytes)
@@ -278,9 +286,7 @@ wrap: the model's are `Nat`s. -/
 def ReadKSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, SpecOrStop (Kraken.label! readKLabel)
     (fun m ↦ SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
-      OutOk σ m S (reg m .rdi) faultBytes ∧
-      (∀ r ∈ segRegions (reg m .rsi) ga pgt n pg h gh s.mem.g,
-        Apart (reg m .rdi) faultBytes r.1 r.2) ∧
+      SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes ∧
       s.seg.nbump + 1 < 2 ^ 8 ∧ (s.slot (u32Arg m .r8)).1.count + 1 < 2 ^ 32)
     (fun m m' ↦ let r := s.read (u32Arg m .r8)
       SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb r.2.2 (InRange (reg m .rdi) faultBytes)
