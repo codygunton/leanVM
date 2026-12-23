@@ -210,6 +210,43 @@ theorem rtPost_pure (h : SHyp c) {σ : RtState} {d1 d2 : MachineData} (hn : RtNo
         omega)]
     exact hv
 
+/-- A range of the frame's is in the frame. -/
+theorem inFrameOf (h : SHyp c) {o n : Nat} (hn0 : 0 < n) (hon : o + n ≤ fsz + 8) {a : BitVec 64}
+    (ha : InRange (c.base + BitVec.ofNat 64 o) n a) : InRange c.base (fsz + 8) a := by
+  have := h.rsp
+  have hb := SC.base_toNat h
+  have hnw : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hx : (c.base + BitVec.ofNat 64 o).toNat + n ≤ 2 ^ 64 := by omega
+  rw [inRange_iff hx, hnw] at ha
+  rw [inRange_iff (by omega)]
+  omega
+
+/-- A frame byte may be written. -/
+theorem writable_inFrame (h : SHyp c) {a : BitVec 64} (ha : InRange c.base (fsz + 8) a) :
+    c.Writable a := by
+  have := h.rsp
+  have hb := SC.base_toNat h
+  obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (by unfold NoWrap; omega) ha
+  exact writable_frame h hi
+
+/-- **The frame's bytes from `o` as a callee's object**: data memory, not wrapping, apart from the
+call's stack, none of the runtime's, no GOT slot's. -/
+theorem objFrame (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem)
+    (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) {o n : Nat} (ho : 8 ≤ o) (hn0 : 0 < n)
+    (hon : o + n ≤ fsz + 8) :
+    Mapped d.dmem (c.base + BitVec.ofNat 64 o) n ∧ NoWrap (c.base + BitVec.ofNat 64 o) n ∧
+      Apart (c.base + BitVec.ofNat 64 o) n (rspOf d - BitVec.ofNat 64 c.S) (c.S + 8) ∧
+      (∀ i < n, ¬ σ.own (c.base + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) ∧
+      GotApart (c.base + BitVec.ofNat 64 o) n := by
+  have := h.rsp
+  have hb := SC.base_toNat h
+  obtain ⟨hm, hnw, hno⟩ := callerObj_frame h hn hk hrsp ho hn0 hon _ (List.mem_singleton_self _)
+  refine ⟨hm, hnw, ?_, fun i hi ↦ (hno i hi).1, fun l hl i hi hin ↦ ?_⟩
+  · unfold Apart
+    rw [hrsp, toNat_add_ofNat _ _ (by omega), BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  · exact h.rtpre.2.2.2.2.2 l hl i hi (frame_scratch h (inFrameOf h hn0 hon hin))
+
 end
 
 /-! ## Ghosts and conditions at a leaf -/
@@ -227,6 +264,15 @@ theorem gOfS [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x :
   unfold sv
   rw [h]
   rfl
+
+theorem gCsv [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+    {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData} {j : Nat}
+    (h1 : res.find? (fun q ↦ q.2 == j) = none) (h2 : resM.find? (fun q ↦ q.2.2 == j) = none) :
+    gC σ res resM env d j = (sv σ j).eval env := by
+  unfold gC
+  rw [h1]
+  simp only
+  rw [h2]
 
 /-- A ghost's test against `0`. -/
 theorem cnd0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}

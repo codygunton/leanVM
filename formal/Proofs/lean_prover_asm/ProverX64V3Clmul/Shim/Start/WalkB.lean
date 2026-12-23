@@ -41,6 +41,9 @@ sym_walk wX43 := run code jt cutsB x43.i (x43.S.withKnownBytes 0 (slot 104) 8 (.
 sym_walk wL44 := run code jt cutsB l44.i l44.S
 sym_walk wU8R := run code jt cutsB u8R.i u8R.S
 
+/-- `finish_grow`'s result's words at `16(%rsp)`: the tag, the block. -/
+def fgM : List (Nat × Nat × Nat) := [(0, 24, 125), (0, 32, 126)]
+
 /-- The names' `Vec` with no name: capacity `0`, the dangling `8`, length `0`. -/
 def σZ : List (Nat × Sym) := [(30, .lit 0), (31, .lit 8), (32, .lit 0)]
 
@@ -57,7 +60,8 @@ theorem g106 {g : Nat → BitVec 64} (hg : GA c 8 8 g) : g 106 = BitVec.ofNat 64
 
 theorem names_nil_iff (h : SHyp c) {g : Nat → BitVec 64} (hg : GA c 8 8 g) :
     g 108 = 0#64 ↔ c.A.names = [] := by
-  rw [g108 hg, ofNat_eq0_iff (cnt_lt h (j := 4) (by decide)), List.length_eq_zero_iff]
+  rw [g108 hg, ofNat_eq0_iff (show c.A.names.length < 2 ^ 64 from cnt_lt h (j := 4) (by decide)),
+    List.length_eq_zero_iff]
 
 theorem tot_nil {c : SC} (hn : c.A.names = []) : c.tot = 0 := by
   unfold SC.tot
@@ -72,6 +76,117 @@ theorem ga_keep {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64} (he
 
 /-! ## From `a39` -/
 
+open ProverAsm.Runtime.X64.FinishGrow (FgPre nbOf old hdr) in
+/-- **`a39`'s call of `finish_grow`** for the names' `16 n` bytes, `n` not zero: its return at
+`fgR`, the tag and the block at `16(%rsp)`, the block `start`'s. -/
+theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym c.rt c.S 16)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a39 (PA c 8 8) g s) {s1 : MachineState}
+    (hm : Match (a39.envAt c.k g s.data) wB39.S0 s1.data)
+    (hc : CondsOk (a39.envAt c.k g s.data) [((SBool.cmp .eq .W64 (.var 108) (.lit 0)).not, true)])
+    (hpc : Stop.Ok (a39.envAt c.k g s.data) c.k s1
+      (.call ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym 321)) :
+    Eventually (step1 Host.exe)
+      (fun s2 ↦ AtS c fgR (PFgR c) (gC [] [] fgM (a39.envAt c.k g s.data) s2.data) s2) s1 := by
+  have hrs : a39.rs.take 6 = baseRs := rfl
+  obtain ⟨hb, hg⟩ := hA.p
+  have hw : writesWithin wB39.S0 dirty0 = true := by decide +kernel
+  obtain ⟨hb1, hk1, -⟩ := leaf_base h h.got hrs hA hm hw (by decide +kernel) hb
+  obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin, hhole1⟩ := hb1
+  have hrsp : rspOf s1.data = c.base := by
+    have := leaf_ptr0 (A := a39) rfl hA.fixed hm (r := .rsp) (o := 0) (by decide +kernel)
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact this
+  have hrdi : reg s1.data .rdi = c.base + BitVec.ofNat 64 24 :=
+    leaf_ptr0 rfl hA.fixed hm (r := .rdi) (o := 24) (by decide +kernel)
+  have hrsi : reg s1.data .rsi = 0#64 := hm.regs .rsi (.lit 0) (by decide +kernel)
+  have hrcx : reg s1.data .rcx = g 108 := hm.regs .rcx (.var 108) (by decide +kernel)
+  have hr8 : reg s1.data .r8 = 8#64 := hm.regs .r8 (.lit 8) (by decide +kernel)
+  have hr9 : reg s1.data .r9 = 16#64 := hm.regs .r9 (.lit 16) (by decide +kernel)
+  have hlt := cnt_lt h (j := 4) (by decide)
+  have hn0 : c.A.names.length ≠ 0 := fun h0 ↦ by
+    have := (cnd0n hc.1).mpr
+    have h108 : g 108 = 0#64 := by rw [g108 hg, h0]; rfl
+    exact absurd ((cnd0n hc.1).mp h108) (by decide)
+  have hold : old 16 s1.data = [] := by
+    unfold old hdr VecHdr.block
+    simp [hrsi]
+  have hnb : nbOf 16 s1.data = 16 * c.A.names.length := by
+    unfold nbOf
+    rw [hrcx, g108 hg, toNat_ofNat_lt hlt]
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hb0 : (a39.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+  obtain ⟨hmo, hnwo, hapo, hno, hgo⟩ :=
+    objFrame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
+  refine call_step h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
+      show ¬ r < 6
+      omega)) hm hpc (todo := []) hn hk1 hrsp (hfg σ)
+    ⟨hdf1, rtpre_of h hn hk1 hrsp, by rw [hr8]; exact ⟨by decide, by decide, .inl rfl⟩,
+      by rw [hr9]; rfl, by rw [hnb]; omega, by rw [hold]; intro r hr; cases hr,
+      by rw [hrdi]; exact hmo, by rw [hrdi]; exact hnwo, by rw [hrdi]; exact hapo,
+      by rw [hrdi]; exact hno, by rw [hold]; intro r hr; cases hr, by rw [hrdi]; exact hgo⟩ rfl
+    (σs := []) (res := []) (resM := fgM) (clim := [(0, 24, 48)]) (G := fun _ ↦ False)
+    (fun _ h ↦ h.elim) (by decide +kernel) (by decide) rfl rfl (by decide +kernel)
+    fun s2 hq ↦ ?_
+  obtain ⟨hdf2, hhole2, σ', hrp, hown', hres⟩ := hq
+  rw [hold] at hrp hown' hres
+  have hWF : ∀ a, InRange (reg s1.data .rdi) 24 a → InRange c.base (fsz + 8) a := fun a ha ↦
+    inFrameOf h (o := 24) (n := 24) (by decide) (by decide) (by rw [← hrdi]; exact ha)
+  have hnil : ∀ a, ¬ ProverAsm.Statement.TranscriptTier.InRegions [] a := fun a ⟨r, hr, _⟩ ↦ by
+    cases hr
+  have hown : ∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone := fun a ha ↦ by
+    rcases hown' a ha with h' | h' | h'
+    · exact .inl h'
+    · exact .inr h'
+    · exact (hnil a h').elim
+  refine ⟨σ', _, hrp, fun a ha ↦ ?_, hown, fun b hb ↦ (List.not_mem_nil hb).elim,
+    fun hn2 _ _ ↦ ?_⟩
+  · rcases ha with ha | ha
+    · refine .inl ⟨(0, 24, 48), List.mem_singleton_self _, c.base, fsz + 8,
+        base0 rfl hA.fixed s.data _, ?_⟩
+      have hx : (c.base + BitVec.ofNat 64 24).toNat = c.base.toNat + 24 :=
+        toNat_add_ofNat _ _ (by omega)
+      rw [hrdi, inRange_iff (by omega), hx] at ha
+      exact ⟨by simp only; omega, by simp only; omega⟩
+    · exact (hnil a ha).elim
+  have hW : ∀ a, (InRange (reg s1.data .rdi) 24 a ∨
+      ProverAsm.Statement.TranscriptTier.InRegions [] a) → InFrame c a ∨ False := fun a ha ↦
+    ha.elim (fun ha ↦ .inl (hWF a ha)) fun ha ↦ (hnil a ha).elim
+  have hg' : GA c 8 8 (gC [] [] fgM (a39.envAt c.k g s.data) s2.data) := by
+    refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩ <;>
+    · rw [gCsv rfl (by simp [fgM]; omega)]
+      first | exact hg.1 j hj | exact hg.2 j hj
+  have h125 : gC [] [] fgM (a39.envAt c.k g s.data) s2.data 125 =
+      word s2.data.dmem (c.base + BitVec.ofNat 64 24) := by
+    show word _ ((a39.envAt c.k g s.data).base 0 + _) = _
+    rw [hb0]
+  have h126 : gC [] [] fgM (a39.envAt c.k g s.data) s2.data 126 =
+      word s2.data.dmem (c.base + BitVec.ofNat 64 24 + 8#64) := by
+    show word _ ((a39.envAt c.k g s.data).base 0 + _) = _
+    rw [hb0, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+  rcases hres with ⟨hw1, hl⟩ | ⟨hw0, hnb8, -, -, hhand, hl⟩
+  · refine ⟨hn0, hg', [], base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
+      (new := []) hl List.nodup_nil (fun _ hb ↦ (List.not_mem_nil hb).elim)
+      (hhole1.trans hhole2), .inl ⟨?_, rfl⟩⟩
+    rw [h125, ← hrdi]
+    exact hw1
+  · have hblk : (word s2.data.dmem (reg s1.data .rdi + 8#64), nbOf 16 s1.data) =
+        (gC [] [] fgM (a39.envAt c.k g s.data) s2.data 126, 16 * c.A.names.length) := by
+      rw [h126, hrdi, hnb]
+    rw [hblk] at hl hhand
+    refine ⟨hn0, hg', _, base_call h hn ht hlv hin hk1 hrsp hrp hdf2 hW (fun _ h ↦ h.elim) hown
+      (new := [(_, 16 * c.A.names.length)]) hl (List.nodup_singleton _) (fun b hb ↦ ?_)
+      (hhole1.trans hhole2), .inr ⟨?_, by rw [← hnb]; exact hnb8, rfl⟩⟩
+    · rw [List.mem_singleton] at hb
+      subst hb
+      refine ⟨by omega, fun i hi ↦ ?_⟩
+      rcases (hhand.2.2 i hi).1 with h' | h' | h'
+      · exact .inl h'
+      · exact .inr h'
+      · exact (hnil _ h').elim
+    · rw [h125, ← hrdi]
+      exact hw0
+
 /-- **`a39`'s walk**: no name, to `c56`; else `finish_grow`, to `fgR`. -/
 theorem stepB39 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s)
@@ -81,10 +196,11 @@ theorem stepB39 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
   intro g s hA
   have hrs : a39.rs.take 6 = baseRs := rfl
   have henv : (a39.envAt c.k g s.data).vars = g := rfl
-  obtain ⟨hb, hg⟩ := hA.p
+  have hb := hA.p.1
+  have hg := hA.p.2
   refine At2.walk hp hA wB39 ⟨rfl, trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · sorry
+  · exact (b39_fg h hfg hA hm hc hpc).bind fun s2 h2 ↦ kF _ s2 h2
   · -- No name, no byte: to `c56`.
     have hn : c.A.names = [] :=
       (names_nil_iff h hg).mp ((cnd0n hc.2.1).mpr rfl)
@@ -96,13 +212,13 @@ theorem stepB39 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     have h32 : gOf σZ (a39.envAt c.k g s.data) 32 = 0#64 := rfl
     refine ⟨by rw [h30]; exact hb1, ?_, ga_keep henv (fun j h1 h2 ↦ by
       interval_cases j <;> rfl) hg⟩
-    rw [hn, h30, h31, h32]
-    exact ⟨rfl, rfl, Nat.le_refl _, by decide, fun j hj ↦ absurd hj (Nat.not_lt_zero _),
-      fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
+    rw [hn]
+    refine ⟨by simp [h32], by simp [h30, hn], Nat.zero_le _, by simp [h30],
+      fun j hj ↦ absurd hj (Nat.not_lt_zero _), fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
   · -- No name and a byte: dead.
     exfalso
     have hn : c.A.names = [] := (names_nil_iff h hg).mp ((cnd0n hc.2.1).mpr rfl)
-    have h0 : g 106 = 0#64 := by rw [g106 hg, tot_nil hn]; rfl
+    have h0 : g 106 = 0#64 := by rw [g106 hg, tot_nil hn]
     exact absurd ((cnd0 hc.1).mp h0) (by decide)
 
 end
