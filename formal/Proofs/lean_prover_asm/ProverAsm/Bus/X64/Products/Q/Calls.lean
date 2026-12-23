@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Q.Step
 public import ProverAsm.Bus.X64.Products.R.Reserve
+public import ProverAsm.Bus.X64.Products.RL.Step
 
 /-!
 # `gkr::prove_products_with`: `Q`'s calls of the allocator
@@ -275,6 +276,29 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       rcases List.mem_cons.mp hb with rfl | hb
       · exact .inr (handed_off hpre hrt hk0 hH)
       · exact .inl hb
+
+/-- **The runs' `Vec` `coarsen` returns is a live `RL.Blk`** (`RL.VecLive`, 16 bytes a run), its
+capacity `cap` and pointer `p` as `CoarsenPost` states them: none for `cap = 0`, else the block it
+handed out (`Blk.handed`), live after it; the runtime at `σr` along the dispatches keeping the
+entry's live blocks the call keeps (`hkeep`). The piece of `QTrees` for tree `t`'s runs at the cut
+after `coarsen`. -/
+theorem vecLive_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) (hk0 : Kept m0.dmem d1.dmem) {σr σ' : RtState}
+    (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σr d1)
+    (hpool : PoolNow σ0 m0 σr T pool wp cell sc (freedB a) d1.dmem)
+    (hkeep : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σr.live)
+    (hla : LiveApart σ' d2.dmem) {p : BitVec 64} {cap : Nat} (hcap : cap < 2 ^ 64)
+    (hc : (cap = 0 ∧ σ'.live = σr.live) ∨
+      (cap ≠ 0 ∧ Handed Sr σr σ' (fun _ ↦ False) d1 d2 p (16 * cap) ∧ σ'.live = (p, 16 * cap) :: σr.live)) :
+    RL.VecLive (RL.Blk σ0 m0 T pool wp cell sc a) σ' 16 (BitVec.ofNat 64 cap) p := by
+  have hn : (BitVec.ofNat 64 cap).toNat = cap := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hcap
+  rcases hc with ⟨rfl, -⟩ | ⟨h0, hH, hlv⟩
+  · exact .inl rfl
+  · refine .inr ?_
+    rw [hn, hlv]
+    exact ⟨List.mem_cons_self .., RL.Blk.handed hpre hSr hl hd hk0 hrt hpool (fun _ h => h.elim)
+      (by omega) hH hla hlv hkeep⟩
 
 /-- **`memcpy(dst, src, n)` from a cut of `Q`** into the stack (the trees' states' copies at 1808):
 its destination in the leaf's call ranges `clim`, which are the stack's; `pcall` with the callee's

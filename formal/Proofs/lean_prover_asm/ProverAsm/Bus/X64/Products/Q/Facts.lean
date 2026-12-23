@@ -32,6 +32,23 @@ def QTrees (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 6
     RL.VecLive bk σ 16 (g (680 + 3 * t.val)) (g (681 + 3 * t.val)) ∧
     (g (220 + 3 * t.val)).toNat ≤ (g (218 + 3 * t.val)).toNat
 
+/-- **`QTrees` across a change of the runtime's live blocks** that keeps those `bk` allows. -/
+theorem QTrees.keep {bk : BitVec 64 × Nat → Prop} {σ σ' : RtState} {g : Nat → BitVec 64}
+    (h : QTrees bk σ g) (hl : ∀ b ∈ σ.live, bk b → b ∈ σ'.live) : QTrees bk σ' g := fun t =>
+  let ⟨hv, hr, hn⟩ := h t
+  ⟨hv.keep fun h0 hb => hl _ hb (hv.resolve_left h0).2,
+    hr.keep fun h0 hb => hl _ hb (hr.resolve_left h0).2, hn⟩
+
+/-- **`QTrees` under ghosts `g'`** that keep the trees' states' (218 to 226, 680 to 688). -/
+theorem QTrees.carry {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g g' : Nat → BitVec 64}
+    (h : QTrees bk σ g) (hg : ∀ j, (218 ≤ j ∧ j < 227) ∨ (680 ≤ j ∧ j < 689) → g' j = g j) :
+    QTrees bk σ g' := fun t => by
+  have ht := t.isLt
+  rw [hg (218 + 3 * t.val) (.inl ⟨by omega, by omega⟩), hg (219 + 3 * t.val) (.inl ⟨by omega, by omega⟩),
+    hg (220 + 3 * t.val) (.inl ⟨by omega, by omega⟩), hg (680 + 3 * t.val) (.inr ⟨by omega, by omega⟩),
+    hg (681 + 3 * t.val) (.inr ⟨by omega, by omega⟩)]
+  exact h t
+
 /-- The exit edge's ghosts of the trees' states: `1700 + 10 t + i` the cut's word at
 `1808 + 104 t + stOffs[i]` (the values' capacity, pointer and length, the runs' capacity and pointer,
 the groups' capacity `0` and dangling pointer `64`). -/
