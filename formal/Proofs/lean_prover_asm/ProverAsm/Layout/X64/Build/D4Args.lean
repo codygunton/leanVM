@@ -120,71 +120,116 @@ end
 
 /-! ## At a cut of S3's regions -/
 
-/-- S3's dirty ranges lie within their regions, none of them the execution's (region `1`) or read-only. -/
-theorem dirty3_in : ∀ t ∈ dirty3, t.1 ≠ 1 ∧ t.1 ∉ c3.ro ∧ ∃ p, rs3[t.1]? = some p ∧ t.2.2 ≤ p.2 := by
+/-- **Ranges of S3's regions but the execution's**, none read-only, each within its region. -/
+def Ranges3 (l : List (Nat × Nat × Nat)) : Prop :=
+  ∀ t ∈ l, t.1 ≠ 1 ∧ t.1 ∉ c3.ro ∧ ∃ p, rs3[t.1]? = some p ∧ t.2.2 ≤ p.2
+
+theorem dirty3_ranges : Ranges3 dirty3 := by
+  unfold Ranges3
+  decide
+
+theorem lim4_ranges : Ranges3 lim4 := by
+  unfold Ranges3
   decide
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
-/-- **A dirty byte of a cut with S3's regions and dirty ranges** is a byte of one of its regions, none read-only or
-the execution's. -/
-theorem dirty3_byte {A : Cut2} (hAr : A.rs = rs3) (hAd : A.dirty = dirty3) {g : Nat → BitVec 64}
-    {d : MachineData} {q : BitVec 64} (hq : InLim (A.envAt k g d) A.dirty q) :
-    ∃ r b n, r ≠ 1 ∧ r ∉ c3.ro ∧ (A.envAt k g d).regions[r]? = some (b, n) ∧ ∃ i < n, q = b + BitVec.ofNat 64 i := by
+/-- **A byte of ranges of S3's regions** (`Ranges3`) at a cut with S3's regions first is a byte of one of those
+regions, none read-only (the cut's own read-only regions past S3's) or the execution's. -/
+theorem ranges3_byte {l : List (Nat × Nat × Nat)} (hl : Ranges3 l) {A : Cut2} {ex : List (Nat × Nat)}
+    (hAr : A.rs = rs3 ++ ex) {g : Nat → BitVec 64} {d : MachineData} {q : BitVec 64} (hq : InLim (A.envAt k g d) l q) :
+    ∃ r b n, r ≠ 1 ∧ r ∉ c3.ro ∧ r < rs3.length ∧ (A.envAt k g d).regions[r]? = some (b, n) ∧
+      ∃ i < n, q = b + BitVec.ofNat 64 i := by
   obtain ⟨t, ht, b, sz, hb, h1, h2⟩ := hq
-  rw [hAd] at ht
-  obtain ⟨hn1, hro, p, hp, hle⟩ := dirty3_in t ht
+  obtain ⟨hn1, hro, p, hp, hle⟩ := hl t ht
+  have hlt : t.1 < rs3.length := (List.getElem?_eq_some_iff.mp hp).1
   have hb' : (A.regions g)[t.1]? = some (b, sz) := hb
-  rw [Cut.regions_get, hAr, hp, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  rw [Cut.regions_get, hAr, List.getElem?_append_left hlt, hp, Option.map_some, Option.some.injEq,
+    Prod.mk.injEq] at hb'
   obtain ⟨-, rfl⟩ := hb'
-  refine ⟨t.1, b, p.2, hn1, hro, hb, q.toNat - b.toNat, by omega, ?_⟩
+  refine ⟨t.1, b, p.2, hn1, hro, hlt, hb, q.toNat - b.toNat, by omega, ?_⟩
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (b := 2 ^ 64) (by have := q.isLt; omega),
     Nat.mod_eq_of_lt (by have := q.isLt; omega)]
   omega
 
-/-- **The bytes D4 reads of the arguments are the start's** at a cut of S3's regions and dirty ranges with S4's
-buffers (`P4B`), its outer memory `OutF`. -/
-theorem args_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
-    (hAr : A.rs = rs3) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3) (hAo : A.ro = c3.ro)
+/-- **No byte D4 reads of the arguments is in ranges of S3's regions** at a cut with S3's regions first and S4's
+buffers (`P4B`), its own read-only regions past S3's. -/
+theorem args_notRanges3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {ex : List (Nat × Nat)}
+    (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat} (hAo : A.ro = c3.ro ++ rex)
+    (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
     {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A
-      (P4B R X σs T sc pool wp k tb m0 M b) g st) {q : BitVec 64} (hq : ArgBytes a m0 q) :
-    st.data.dmem.get? q = m0.dmem.get? q := by
+    (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st) {l : List (Nat × Nat × Nat)}
+    (hl : Ranges3 l) {d : MachineData} {q : BitVec 64} (hq : ArgBytes a m0 q) (hin : InLim (A.envAt k g d) l q) :
+    False := by
   obtain ⟨⟨⟨hB, σ, ⟨-, hb3, -⟩, -⟩, -⟩, h83, -, -, h87⟩ := hA.p.1
   have h165 : g 165 = addrOf ".LCPI325_1" := hA.p.2
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel :=
     ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
+  obtain ⟨r, bb, n, hr1, hro, hr25, hrb, i, hi, rfl⟩ := ranges3_byte hl hAr hin
+  have hrb0 : (A.envAt k g st.data).regions[r]? = some (bb, n) := hrb
+  rcases hq with hq | ⟨x, hx, hin⟩
+  · have h1 : (A.envAt k g st.data).regions[1]? = some (proveBuildLoc.exec m0, 296) := by
+      show (A.regions g)[1]? = _
+      rw [Cut.regions_get, hAr, List.getElem?_append_left (by decide), show rs3[1]? = some (18, 296) from rfl,
+        Option.map_some, hg.1]
+      rfl
+    have hro' : r ∉ (A.envAt k g st.data).roRegions := by
+      show r ∉ A.ro
+      rw [hAo]
+      intro hm
+      rcases List.mem_append.mp hm with hm | hm
+      · exact hro hm
+      · exact absurd (hrex r hm) (by omega)
+    have hd := hA.wf.disjointOf r 1 bb _ n 296 hro' hr1 hrb0 h1
+    have hnw := hA.wf.noWrap 1 _ _ h1
+    have hnw' := hA.wf.noWrap r _ _ hrb0
+    rw [inRange_iff hnw] at hq
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega),
+      Nat.mod_eq_of_lt (by omega)] at hq
+    omega
+  · exact taken_off3X h hS8 hA hAr hAl hg h83 h87 h165 hb3 (memBlocks_taken hx) hr25 hrb0 hi hin
+
+/-- **The bytes D4 reads of the arguments are the start's** at a cut of S3's regions and dirty ranges with S4's
+buffers (`P4B`), its outer memory `OutF`. -/
+theorem args_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+    {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3)
+    {rex : List Nat} (hAo : A.ro = c3.ro ++ rex) (hrex : ∀ r ∈ rex, rs3.length ≤ r)
+    {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
+    {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutF S σs pool wp T sc (tb + addrOf inTaskDtpoffLabel) m0 a) (fun _ _ => False) A
+      (P4B R X σs T sc pool wp k tb m0 M b) g st) {q : BitVec 64} (hq : ArgBytes a m0 q) :
+    st.data.dmem.get? q = m0.dmem.get? q := by
   refine hA.frame q fun hw => ?_
   rcases hw with hw | hw | hw | hw
-  · obtain ⟨r, bb, n, hr1, hro, hrb, i, hi, rfl⟩ := dirty3_byte hAr hAd hw
-    rcases hq with hq | ⟨x, hx, hin⟩
-    · have h1 : (A.envAt k g st.data).regions[1]? = some (proveBuildLoc.exec m0, 296) := by
-        show (A.regions g)[1]? = _
-        rw [Cut.regions_get, hAr, show rs3[1]? = some (18, 296) from rfl, Option.map_some, hg.1]
-        rfl
-      have hro' : r ∉ (A.envAt k g st.data).roRegions := by
-        show r ∉ A.ro
-        rw [hAo]
-        exact hro
-      have hd := hA.wf.disjointOf r 1 bb _ n 296 hro' hr1 hrb h1
-      have hnw := hA.wf.noWrap 1 _ _ h1
-      have hnw' := hA.wf.noWrap r _ _ hrb
-      rw [inRange_iff hnw] at hq
-      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega),
-        Nat.mod_eq_of_lt (by omega)] at hq
-      omega
-    · exact taken_off3 h hS8 hA hAr hAl hg h83 h87 h165 hb3 (memBlocks_taken hx) hrb hi hin
+  · rw [hAd] at hw
+    exact args_notRanges3 h hS8 hAr hAl hAo hrex hA dirty3_ranges hq hw
   · exact hw
   · exact argBytes_notOutF h hq hw
   · have := argBytes_some h hq
     unfold Unm at hw
     rw [Option.isNone_iff_eq_none.mp hw] at this
     cases this
+
+/-- **The bytes D4 reads of the arguments are kept by a walk that writes only `lim4`** from a cut with S3's
+regions first and S4's buffers. -/
+theorem args_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {ex : List (Nat × Nat)}
+    (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) {rex : List Nat} (hAo : A.ro = c3.ro ++ rex)
+    (hrex : ∀ r ∈ rex, rs3.length ≤ r)
+    {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}
+    {b : ProverAsm.Model.Witness.Columns.Bufs} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
+    (hA : At2 k m0 8 Out H A (P4B R X σs T sc pool wp k tb m0 M b) g st)
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' lim4 = true)
+    (hK : ∀ q, ArgBytes a m0 q → st.data.dmem.get? q = m0.dmem.get? q) :
+    ∀ q, ArgBytes a m0 q → st1.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
+  (hm.sameOutside_within hA.wf hw q fun hl => args_notRanges3 h hS8 hAr hAl hAo hrex hA lim4_ranges hq hl).trans
+    (hK q hq)
 
 end
 
