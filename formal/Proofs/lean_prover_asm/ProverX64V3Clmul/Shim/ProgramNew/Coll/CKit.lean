@@ -99,12 +99,12 @@ theorem cs_stack (hr : r.Ok rt S) {cj : Nat} {t : PNode} {hh : Nat} {D : DataMem
     (h : CS rt r cj t hh D k F live g d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     (hR : ∀ a, R a → scratchRet r.m0 S a) : CS rt r cj t hh D k F live g d' := by
-  obtain ⟨hp, hsh, h77, hL, hk', hlive, hag, he, hm, hnw⟩ := h
+  obtain ⟨hp, hsh, h77, hL, hk', hlive, hag, he, hm, hnw, hnd⟩ := h
   have hrt := hp.1.2.2.2.2.2.2.2.2.2.2.2
   have hA := RtIn.agree hr.2 hrt hs hR
   refine ⟨phaseG_write hr hp hs hk hdf fun a ha => .inl (hR a ha), hsh, h77, hL, hk', hlive,
     fun b hb i hi => (hA b (List.mem_append_right _ (List.mem_append_left _ hb)) i hi).trans
-      (hag b hb i hi), ?_, mapped_congr hm ?_, hnw⟩
+      (hag b hb i hi), ?_, mapped_congr hm ?_, hnw, hnd⟩
   · by_cases h0 : t.count = 0
     · have hk0 : k = 0 := by omega
       subst hk0

@@ -43,7 +43,7 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
   rcases hcase with h0 | ⟨hrt2, hkeep, hmap, hnw⟩
   · exact .inl h0
   refine .inr ⟨t, h, D, BTree.nodeBlocks progGeom t, ⟨⟨?_, ?_⟩, hsh, by rw [e 77 (by decide)]; exact h77,
-    hcn, Nat.zero_le _, fun b => ?_, fun b hb' i hi => ?_, fun i hi => by simp at hi, hmap, hnw⟩, hc0,
+    hcn, Nat.zero_le _, fun b => ?_, fun b hb' i hi => ?_, fun i hi => by simp at hi, hmap, hnw, ?_⟩, hc0,
     by rw [e 69 (by decide)]; exact h69, by rw [e 70 (by decide)]; exact h70,
     by rw [e 71 (by decide)]; exact h71, by unfold Tag; rw [e 79 (by decide)]; exact htag⟩
   · have hvb : vecBlock 32 t.count (g' 73).toNat = [(g' 73, 32 * t.count)] := by
@@ -61,6 +61,9 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
     exact ⟨fun h => ⟨h, List.not_mem_nil⟩, fun h => h.1⟩
   · rw [hkeep b (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hb'))) i hi]
     exact hag b hb' i hi
+  · rw [ProverAsm.Bus.X64.BTree.restBlocks_zero]
+    obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt
+    exact ((List.nodup_append.mp hnd).2.1).sublist (List.sublist_append_left _ _)
 
 /-- **From `al`**: a null buffer, `handle_error`; else the loop's head. -/
 theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}

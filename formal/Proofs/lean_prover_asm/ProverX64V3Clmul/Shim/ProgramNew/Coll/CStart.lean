@@ -138,7 +138,7 @@ theorem cs_start (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
   have hrt := hb.1.2.2.2.2.2.2.2.2.2.2.2
   refine ⟨phaseG_ghosts hg ⟨blkG_perm hp.1 hperm, hp.2⟩, hsh, by rw [h77, hc0]; rfl, by omega,
     Nat.zero_le _, fun b => ?_, fun b hbn i hi => ?_, fun i hi => by simp at hi, fun i hi => ?_,
-    by unfold NoWrap; rw [hc0]; exact Nat.le_of_lt (g' 73).isLt⟩
+    by unfold NoWrap; rw [hc0]; exact Nat.le_of_lt (g' 73).isLt, ?_⟩
   · rw [ProverAsm.Bus.X64.BTree.restBlocks_zero]
     exact ⟨fun h => ⟨h, List.not_mem_nil⟩, fun h => h.1⟩
   · have hx : b ∈ (g 31, 128 * r.prog.length) ::
@@ -147,6 +147,10 @@ theorem cs_start (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
         (List.mem_append_left _ hbn)))
     exact RtIn.agree hr.2 hrt hs (fun _ h => h) b hx i hi
   · rw [hc0] at hi; omega
+  · rw [ProverAsm.Bus.X64.BTree.restBlocks_zero]
+    obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt
+    have h1 := (List.nodup_append.mp hnd).2.1
+    exact ((List.Perm.nodup_iff (blocks_perm t)).mp h1).sublist (List.sublist_append_left _ _)
 
 end
 

@@ -47,6 +47,21 @@ sym_walk wZl := run code jt cuts zl.i zl.S
 sym_walk wZa := run code jt cuts za.i za.S
 sym_walk wZc := run code jt cuts zc.i zc.S
 sym_walk wZf := run code jt cuts zf.i zf.S
+sym_walk wRx2 := run code jt cuts (rx 2).i (rx 2).S
+sym_walk wRx3 := run code jt cuts (rx 3).i (rx 3).S
+sym_walk wRx4 := run code jt cuts (rx 4).i (rx 4).S
+sym_walk wRx5 := run code jt cuts (rx 5).i (rx 5).S
+sym_walk wRx6 := run code jt cuts (rx 6).i (rx 6).S
+sym_walk wNx2 := run code jt cuts (nx 2).i (nx 2).S
+sym_walk wNx3 := run code jt cuts (nx 3).i (nx 3).S
+sym_walk wNx4 := run code jt cuts (nx 4).i (nx 4).S
+sym_walk wNx5 := run code jt cuts (nx 5).i (nx 5).S
+sym_walk wNx6 := run code jt cuts (nx 6).i (nx 6).S
+sym_walk wZx2 := run code jt cuts (zx 2).i (zx 2).S
+sym_walk wZx3 := run code jt cuts (zx 3).i (zx 3).S
+sym_walk wZx4 := run code jt cuts (zx 4).i (zx 4).S
+sym_walk wZx5 := run code jt cuts (zx 5).i (zx 5).S
+sym_walk wZx6 := run code jt cuts (zx 6).i (zx 6).S
 sym_walk wZd := run code jt cuts zd.i zd.S
 sym_walk wZx0 := run code jt cuts (zx 0).i (zx 0).S
 sym_walk wZx1 := run code jt cuts (zx 1).i (zx 1).S
@@ -153,6 +168,102 @@ theorem e_zx1 : edgeOk2 [(75, e368 11)] (zx 1) (zx 2) 11 wZx1.S0 [] = true := by
 theorem e_zx7_zx : edgeOk2 [(75, e368 11), (82, dec8 (.var 82))] (zx 7) (zx 0) 11 wZx7.S0 [] = true := by
   decide +kernel
 theorem e_zx7_z : edgeOk2 [(75, e368 11)] (zx 7) z 11 wZx7.S0 [] = true := by decide +kernel
+
+/-! ## The descents' one-leaf walks -/
+
+theorem wrx_1 : run code jt cuts (rx 1).i (rx 1).S = some [⟨[], wRx1.S0, .at (rx 2).i⟩] := by
+  rw [wRx1]; rfl
+theorem e_rx1w : writesWithin wRx1.S0 [] = true := by decide +kernel
+theorem wrx_2 : run code jt cuts (rx 2).i (rx 2).S = some [⟨[], wRx2.S0, .at (rx 3).i⟩] := by
+  rw [wRx2]; rfl
+theorem e_rx2w : writesWithin wRx2.S0 [] = true := by decide +kernel
+theorem e_rx2 : edgeOk2 [(75, e368 11)] (rx 2) (rx 3) 11 wRx2.S0 [] = true := by decide +kernel
+theorem wrx_3 : run code jt cuts (rx 3).i (rx 3).S = some [⟨[], wRx3.S0, .at (rx 4).i⟩] := by
+  rw [wRx3]; rfl
+theorem e_rx3w : writesWithin wRx3.S0 [] = true := by decide +kernel
+theorem e_rx3 : edgeOk2 [(75, e368 11)] (rx 3) (rx 4) 11 wRx3.S0 [] = true := by decide +kernel
+theorem wrx_4 : run code jt cuts (rx 4).i (rx 4).S = some [⟨[], wRx4.S0, .at (rx 5).i⟩] := by
+  rw [wRx4]; rfl
+theorem e_rx4w : writesWithin wRx4.S0 [] = true := by decide +kernel
+theorem e_rx4 : edgeOk2 [(75, e368 11)] (rx 4) (rx 5) 11 wRx4.S0 [] = true := by decide +kernel
+theorem wrx_5 : run code jt cuts (rx 5).i (rx 5).S = some [⟨[], wRx5.S0, .at (rx 6).i⟩] := by
+  rw [wRx5]; rfl
+theorem e_rx5w : writesWithin wRx5.S0 [] = true := by decide +kernel
+theorem e_rx5 : edgeOk2 [(75, e368 11)] (rx 5) (rx 6) 11 wRx5.S0 [] = true := by decide +kernel
+theorem wrx_6 : run code jt cuts (rx 6).i (rx 6).S = some [⟨[], wRx6.S0, .at (rx 7).i⟩] := by
+  rw [wRx6]; rfl
+theorem e_rx6w : writesWithin wRx6.S0 [] = true := by decide +kernel
+theorem e_rx6 : edgeOk2 [(75, e368 11)] (rx 6) (rx 7) 11 wRx6.S0 [] = true := by decide +kernel
+theorem wnx_1 : run code jt cuts (nx 1).i (nx 1).S = some [⟨[], wNx1.S0, .at (nx 2).i⟩] := by
+  rw [wNx1]; rfl
+theorem e_nx1w : writesWithin wNx1.S0 [] = true := by decide +kernel
+theorem wnx_2 : run code jt cuts (nx 2).i (nx 2).S = some [⟨[], wNx2.S0, .at (nx 3).i⟩] := by
+  rw [wNx2]; rfl
+theorem e_nx2w : writesWithin wNx2.S0 [] = true := by decide +kernel
+theorem e_nx2 : edgeOk2 [(75, e368 11)] (nx 2) (nx 3) 11 wNx2.S0 [] = true := by decide +kernel
+theorem wnx_3 : run code jt cuts (nx 3).i (nx 3).S = some [⟨[], wNx3.S0, .at (nx 4).i⟩] := by
+  rw [wNx3]; rfl
+theorem e_nx3w : writesWithin wNx3.S0 [] = true := by decide +kernel
+theorem e_nx3 : edgeOk2 [(75, e368 11)] (nx 3) (nx 4) 11 wNx3.S0 [] = true := by decide +kernel
+theorem wnx_4 : run code jt cuts (nx 4).i (nx 4).S = some [⟨[], wNx4.S0, .at (nx 5).i⟩] := by
+  rw [wNx4]; rfl
+theorem e_nx4w : writesWithin wNx4.S0 [] = true := by decide +kernel
+theorem e_nx4 : edgeOk2 [(75, e368 11)] (nx 4) (nx 5) 11 wNx4.S0 [] = true := by decide +kernel
+theorem wnx_5 : run code jt cuts (nx 5).i (nx 5).S = some [⟨[], wNx5.S0, .at (nx 6).i⟩] := by
+  rw [wNx5]; rfl
+theorem e_nx5w : writesWithin wNx5.S0 [] = true := by decide +kernel
+theorem e_nx5 : edgeOk2 [(75, e368 11)] (nx 5) (nx 6) 11 wNx5.S0 [] = true := by decide +kernel
+theorem wnx_6 : run code jt cuts (nx 6).i (nx 6).S = some [⟨[], wNx6.S0, .at (nx 7).i⟩] := by
+  rw [wNx6]; rfl
+theorem e_nx6w : writesWithin wNx6.S0 [] = true := by decide +kernel
+theorem e_nx6 : edgeOk2 [(75, e368 11)] (nx 6) (nx 7) 11 wNx6.S0 [] = true := by decide +kernel
+theorem wzx_1 : run code jt cuts (zx 1).i (zx 1).S = some [⟨[], wZx1.S0, .at (zx 2).i⟩] := by
+  rw [wZx1]; rfl
+theorem e_zx1w : writesWithin wZx1.S0 [] = true := by decide +kernel
+theorem wzx_2 : run code jt cuts (zx 2).i (zx 2).S = some [⟨[], wZx2.S0, .at (zx 3).i⟩] := by
+  rw [wZx2]; rfl
+theorem e_zx2w : writesWithin wZx2.S0 [] = true := by decide +kernel
+theorem e_zx2 : edgeOk2 [(75, e368 11)] (zx 2) (zx 3) 11 wZx2.S0 [] = true := by decide +kernel
+theorem wzx_3 : run code jt cuts (zx 3).i (zx 3).S = some [⟨[], wZx3.S0, .at (zx 4).i⟩] := by
+  rw [wZx3]; rfl
+theorem e_zx3w : writesWithin wZx3.S0 [] = true := by decide +kernel
+theorem e_zx3 : edgeOk2 [(75, e368 11)] (zx 3) (zx 4) 11 wZx3.S0 [] = true := by decide +kernel
+theorem wzx_4 : run code jt cuts (zx 4).i (zx 4).S = some [⟨[], wZx4.S0, .at (zx 5).i⟩] := by
+  rw [wZx4]; rfl
+theorem e_zx4w : writesWithin wZx4.S0 [] = true := by decide +kernel
+theorem e_zx4 : edgeOk2 [(75, e368 11)] (zx 4) (zx 5) 11 wZx4.S0 [] = true := by decide +kernel
+theorem wzx_5 : run code jt cuts (zx 5).i (zx 5).S = some [⟨[], wZx5.S0, .at (zx 6).i⟩] := by
+  rw [wZx5]; rfl
+theorem e_zx5w : writesWithin wZx5.S0 [] = true := by decide +kernel
+theorem e_zx5 : edgeOk2 [(75, e368 11)] (zx 5) (zx 6) 11 wZx5.S0 [] = true := by decide +kernel
+theorem wzx_6 : run code jt cuts (zx 6).i (zx 6).S = some [⟨[], wZx6.S0, .at (zx 7).i⟩] := by
+  rw [wZx6]; rfl
+theorem e_zx6w : writesWithin wZx6.S0 [] = true := by decide +kernel
+theorem e_zx6 : edgeOk2 [(75, e368 11)] (zx 6) (zx 7) 11 wZx6.S0 [] = true := by decide +kernel
+theorem wrx_0 : run code jt cuts (rx 0).i (rx 0).S = some [⟨[], wRx0.S0, .at (rx 1).i⟩] := by
+  rw [wRx0]; rfl
+theorem e_rx0w : writesWithin wRx0.S0 [] = true := by decide +kernel
+theorem wzx_0 : run code jt cuts (zx 0).i (zx 0).S = some [⟨[], wZx0.S0, .at (zx 1).i⟩] := by
+  rw [wZx0]; rfl
+theorem e_zx0w : writesWithin wZx0.S0 [] = true := by decide +kernel
+theorem wnx_0 : run code jt cuts (nx 0).i (nx 0).S = some [⟨[], wNx0.S0, .at (nx 1).i⟩] := by
+  rw [wNx0]; rfl
+theorem e_nx0w : writesWithin wNx0.S0 [] = true := by decide +kernel
+
+theorem cov_rd_rd : (rd.dirty ++ []).all (covered [(83, .bin .add .W64 (.var 83) (.lit 1)), (75, e368 11)] [] rd rd) = true := by
+  decide +kernel
+theorem cov_rd_rt : (rd.dirty ++ []).all (covered [(75, e368 11)] [] rd rt) = true := by decide +kernel
+theorem cov_rd_rx : (rd.dirty ++ []).all
+    (covered [(82, .bin .sub .W64 (.var 70) (.bin .add .W64 (.var 83) (.lit 1))), (75, e368 11)] [] rd (rx 0)) = true := by
+  decide +kernel
+theorem cov_rx7_rx : ((rx 7).dirty ++ []).all (covered [(82, dec8 (.var 82)), (75, e368 11)] [] (rx 7) (rx 0)) =
+    true := by decide +kernel
+theorem cov_rx7_rt : ((rx 7).dirty ++ []).all (covered [(75, e368 11)] [] (rx 7) rt) = true := by
+  decide +kernel
+theorem ww_rd0 : writesWithin wRd.S0 [] = true := by decide +kernel
+theorem ww_rd1 : writesWithin wRd.S1 [] = true := by decide +kernel
+theorem ww_rx7 : writesWithin wRx7.S0 [] = true := by decide +kernel
+
 
 end
 
