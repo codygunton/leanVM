@@ -14,7 +14,6 @@ addresses are offsets in those three regions:
 - `not_written`: a byte no write of a leaf covers;
 - `apart_sub`: a part of a range apart from another;
 - `SInv.table_vapart`: the table's bytes apart from `v`;
-- `SCtx.Pre.frame_scratch`: the frame's bytes below the pushes, the call's stack below RSP;
 - `eval_shl2`: `4 n` (`shlq $2`).
 -/
 
@@ -22,7 +21,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegWalk (sub_eq_base_add eq_base_add)
-open ProverX64V3Clmul.KeccakGkr (scratch_iff toNat_add_of_lt)
+open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
 
 public section
 
@@ -66,17 +65,6 @@ theorem apart_offs {b : BitVec 64} {m o k o' k' : Nat} (hnw : NoWrap b m) (h1 : 
   omega
 
 variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
-
-/-- **The frame's bytes below the pushes' end** are the call's stack below RSP. -/
-theorem SCtx.Pre.frame_scratch (hP : c.Pre) {q : BitVec 64} (hq : InRange c.F 352 q) :
-    scratch c.m0 c.T q := by
-  have hT := hP.1.rt.1.1
-  have hF := hP.F_toNat
-  have e : c.T = c.S + 352 := rfl
-  have hnw : c.F.toNat + 360 ≤ 2 ^ 64 := hP.base.frameNw
-  rw [Sym.inRange_iff (by omega)] at hq
-  rw [scratch_iff hT]
-  omega
 
 /-- **The table's bytes apart from `v`.** -/
 theorem SInv.table_vapart (h : SInv c s tmp m) (hP : c.Pre) (hm0 : s.hm.t.mask ≠ 0) {o k : Nat}

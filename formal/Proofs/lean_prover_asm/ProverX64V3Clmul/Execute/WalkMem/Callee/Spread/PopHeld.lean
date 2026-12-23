@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopEraseKit
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkGrow
 
 /-!
 # `Mem::spread`: the `Mem` held after a cell's links are moved out
@@ -138,7 +139,7 @@ theorem SInv.erase (h : SInv c s tmp m) (hP : c.Pre) {hm' : MemHdrs} {x' : Mem G
       ¬ s.σ.own p ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i := by
     intro p hp
     rcases hW' p hp with hf | ⟨r, hr, hpr⟩
-    · have hs := hP.frame_scratch hf
+    · have hs := hP.frame_scratch (o := 0) (n := 352) le_rfl (by rwa [BitVec.add_zero])
       refine ⟨.inr (.inr (.inr (.inl hs))), (h.stack_off hP (scratchRet_of_scratch hs)).1,
         fun l hl i hi he ↦ hP.1.rt.2.2.2.2.2 l hl i hi (he ▸ scratchRet_of_scratch hs)⟩
     · refine ⟨?_, H.notOwned p ⟨r, hr, hpr⟩, fun l hl i hi he ↦ H.got r hr l hl i hi (he ▸ hpr)⟩
