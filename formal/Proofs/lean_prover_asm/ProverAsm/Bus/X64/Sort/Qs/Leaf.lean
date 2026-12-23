@@ -155,7 +155,8 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
     (hA0 : A.rs[0]? = some (17, F + 8)) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop}
     {st' : MachineState} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ' A B 1 Sy lim = true) (hl : LimOk sz F xs m0 A g lim) (hB0 : B.rs[0]? = some (17, F + 8))
+    {p : Nat} (hok : edgeOk2 σ' A B p Sy lim = true) (hl : LimOk sz F xs m0 A g lim)
+    (hB0 : B.rs[0]? = some (17, F + 8))
     (hBd : B.dirty = [(0, 0, F)]) (h17 : gOf σ' (A.envAt k g st.data) 17 = g 17)
     (hreg : ∀ r, 1 ≤ r → ∀ b n, (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
       RegOk sz F S σ xs m0 B r b n)
@@ -164,7 +165,7 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data)).toNat < q.2)
-    (hP : P' (gOf σ' (A.envAt k g st.data)) st'.data) :
+    (hP : P' (gOf σ' (A.envAt k g st.data)) st'.data) (hp : 1 ≤ p := by decide) :
     AtQ sz F k S σ xs m0 B P' (gOf σ' (A.envAt k g st.data)) st' := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
@@ -184,7 +185,8 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
       · obtain ⟨h1, h2, h3⟩ := hout hbn i hi
         exact ⟨h2, h3, fun h => absurd h hbn, fun _ => h1⟩
   refine hA.next hm hpc hok (fun r hr b n hb => ?_) hal hbd (fun a h => ?_) hP
-  · obtain ⟨hn, hnw, -, -⟩ := hreg r hr b n hb
+  · replace hr : 1 ≤ r := Nat.le_trans hp hr
+    obtain ⟨hn, hnw, -, -⟩ := hreg r hr b n hb
     refine ⟨fun i hi => hk _ (hbyte r hr b n hb i hi).1, hnw, fun r2 b2 n2 hne hb2 hro => ?_,
       fun hbn i hi => (hbyte r hr b n hb i hi).2.2.2 hbn, fun hbn i hi => .inl ((hbyte r hr b n hb i hi).2.2.1 hbn)⟩
     by_cases h2 : 1 ≤ r2

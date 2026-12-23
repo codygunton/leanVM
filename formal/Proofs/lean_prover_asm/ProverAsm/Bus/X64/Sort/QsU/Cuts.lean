@@ -230,11 +230,13 @@ def cuts : List Nat := [12, 440, 470, 477, 487, 494, 513, 517, 523, 533, 542, 56
 
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Sort
 
-/-- At the small sort: the loop's state, fewer than `33` elements in `cur`. -/
+/-- At the small sort: the loop's state but the ancestor pivot, fewer than `33` elements in `cur`: the slice holds
+`pre ++ cur`, a permutation of `xs`, `pre` done; `cur` at ghost 20, its length ghost 21. -/
 def PSm [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (g 21).toNat < 33 ∧
-    ∃ σc pre cur, Qs.RtNow 8 rt S σ xs m0 σc d ∧ Qs.Loop UsizeAt 8 (· ≤ ·) xs m0 g d pre cur
+  d.df = false ∧ (g 21).toNat < 33 ∧ ∃ σc pre cur, Qs.RtNow 8 rt S σ xs m0 σc d ∧
+    ElemsAt UsizeAt 8 d.dmem (reg m0 .rdi) (pre ++ cur) ∧ (pre ++ cur).Perm xs ∧ Model.Sort.Done (· ≤ ·) pre cur ∧
+    g 20 = off (reg m0 .rdi) (8 * pre.length) ∧ g 21 = BitVec.ofNat 64 cur.length
 
 /-- **The inlined `small_sort_network`'s contract**: from `sm`, the function's end (its return with `SortPost`) or a
 stop. -/
