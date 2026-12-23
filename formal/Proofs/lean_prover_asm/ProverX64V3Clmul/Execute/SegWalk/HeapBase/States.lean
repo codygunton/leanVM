@@ -107,12 +107,46 @@ def r9S : Sym :=
 /-- A matching byte: its bucket (region 3, read-only), 16 below R9. -/
 def bitS : SState := withX (bodyS [3] [16] [] [(r9S, 3, 16)])
 
+/-- After the cache's insert (`204`): the frame, the segment and the result, RSP at the frame's
+offset `8`, R14 the result (R12 the cache, `192` of the segment). -/
+def insS : SState := initRo [] [frameBytes, 272, 72] [(.rsp, .ptr 0 8), (.r14, .ptr 2 0)]
+
 /-- A panic's block: RSP 8 above region 0's base (16 bytes, the callee's return address). -/
 def panicS : SState := init [16] [(.rsp, .ptr 0 8)]
 
+/-- **A return's state**: RSP past the return address (frame offset `88`), the six pushes popped
+(frame offsets `32` to `72`), writes only in the result's 72 bytes (region 2). -/
+def retOk (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 88) && S.reg .rbx == some (.load 0 32 8) &&
+    S.reg .r12 == some (.load 0 40 8) && S.reg .r13 == some (.load 0 48 8) &&
+    S.reg .r14 == some (.load 0 56 8) && S.reg .r15 == some (.load 0 64 8) &&
+    S.reg .rbp == some (.load 0 72 8) && S.mem.all fun w ↦ w.r == 2 && w.off + w.n ≤ 72
+
+/-- **A call's state**: RSP at the frame's base, R14 the result, writes only in
+the return address's 8 bytes (frame offset `0`). -/
+def callOk (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 0) && S.reg .r14 == some (.ptr 2 0) &&
+    S.mem.all fun w ↦ w.r == 0 && w.off + w.n ≤ 8
+
+/-- **A state after the entry's pushes**: RSP at the frame's offset `8`, R12 the segment, R14 the
+result, writes only the pushes (frame offsets `32` to `80`), each pushed register in its slot
+(`pushed`: `y.1` below the entry's RSP, frame offset `80 - y.1`). -/
+def pushOk (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 8) && S.reg .r12 == some (.ptr 1 0) &&
+    S.reg .r14 == some (.ptr 2 0) &&
+    S.mem.all (fun w ↦ w.r == 0 && 32 ≤ w.off && w.off + w.n ≤ 80) &&
+    [(8, Reg64.rbp), (16, .r15), (24, .r14), (32, .r13), (40, .r12), (48, .rbx)].all fun y ↦
+      (List.range 8).all fun i ↦ findWrite 0 (80 - y.1 + i) S.mem == some (.reg y.2, i)
+
+/-- **A quiet step in the body**: RSP at the frame's offset `8`, R14 the result, writes only the
+frame below the pushes (frame offsets below `32`). -/
+def quietOk (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 8) && S.reg .r14 == some (.ptr 2 0) &&
+    S.mem.all (fun w ↦ w.r == 0 && w.off + w.n ≤ 32)
+
 /-- The walks' cuts. -/
 def cuts : List Nat :=
-  [21, 24, 34, 59, 60, 84, 99, 114, 131, 139, 150, 164, 171, 193, 240, 245, 249]
+  [21, 24, 34, 47, 59, 60, 84, 99, 114, 131, 139, 150, 164, 171, 193, 237, 240, 245, 249]
 
 end
 

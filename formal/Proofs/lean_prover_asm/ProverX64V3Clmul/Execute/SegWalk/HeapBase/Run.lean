@@ -8,18 +8,17 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callees
 # `heap_base::<Segment>` (x86-64): the call and its run
 
 `Ctx`: the call (`m0`, its runtime `σ`, the machine `s` in the tables `h`, `TABLE`'s blocks
-`tb`), with `T` bytes of stack for its callees (`T + 80` for the call: the six pushes, 24 bytes of
-locals and a callee's return address). `Ctx.Pre` is `HeapBaseSpec`'s precondition with the result's
-72 bytes off `TABLE` and the static empty groups (`OutFar`).
+`tb`), with `T` bytes of stack for its callees (`T + 80` for the call: the six pushes, 24 bytes of locals and a callee's return address). `Ctx.Pre` is `HeapBaseSpec`'s precondition.
 
-`Body c σ' h' s' tb' st`: at the body (RSP 72 below the entry's), R12 the segment, R14 the result,
+`Body c σ' h' s' tb' st`: at the body (RSP 72 below the entry's), R12 the segment (`Body0`
+without it), R14 the result,
 the pushes and the return address in place; the run from `m0` a `SegStep` with the call's stack to
 the machine `s'` in the tables `h'`; on the machine with `T + 8` bytes of stack.
 
 - `Ctx.Pre.stack0`: a byte of the call's stack is data memory, none of the runtime's or the
   segment's blocks';
-- `Body.then`: a step from the body (its writes on the call's stack) extends the run;
-- `Body.finish`: the result written at the return: `SegCallPost` of the machine `s'`.
+- `Body0.then`: a step from the body (its writes on the call's stack) extends the run;
+- `Body0.finish`: the result written at the return: `SegCallPost` of the machine `s'`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.HeapBase
@@ -32,28 +31,6 @@ open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (SegMem)
 
 @[expose] public section
-
-/-- **The result off `TABLE` and the static empty groups**, the facts `HeapBaseSpec`'s precondition
-lacks (to be added to the contract). -/
-def OutFar [Kraken.Labels] (tb : Option GPowHdr) (h : SegHdrs) (out : BitVec 64) : Prop :=
-  OffTable tb [(out, faultBytes)] ∧ ∀ c ∈ emptyCtrls h, Apart out faultBytes c 16
-
-/-- **`HeapBaseSpec` with `OutFar` in its precondition.** -/
-def HeapBaseSpecX [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, SpecOrStop (Kraken.label! heapBaseLabel)
-    (fun m ↦ (SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
-      OutOk σ m S (reg m .rdi) faultBytes ∧
-      ∀ r ∈ segRegions (reg m .rsi) ga pgt n pg h gh s.mem.g, Apart (reg m .rdi) faultBytes r.1 r.2) ∧
-      OutFar tb h (reg m .rdi))
-    (fun m m' ↦
-      let post (s' : SegMem GPow) (ret : MachineData → Prop) :=
-        SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb s' (InRange (reg m .rdi) faultBytes)
-          (fun _ ↦ ret) m m'
-      match ProverAsm.Model.Execute.heapBaseS (M := SegMem GPow) (u32Arg m .rdx) s with
-      | .ok (b, s') => post s' fun m' ↦
-          WordAt m'.dmem (reg m .rdi) 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (reg m .rdi + 4#64) 4 b
-      | .error _ => ∃ s', s'.seg.rows = s.seg.rows ∧
-          post s' fun m' ↦ ∃ t, WordAt m'.dmem (reg m .rdi) 4 t ∧ (t = 2 ∨ t = 3))
 
 /-- The call. -/
 structure Ctx where
@@ -87,10 +64,8 @@ abbrev cell : Nat := u32Arg c.m0 .rdx
 
 /-- **The call's precondition.** -/
 def Pre [Kraken.Labels] : Prop :=
-  (SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 ∧
-    OutOk c.σ c.m0 c.S c.out faultBytes ∧
-    ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g, Apart c.out faultBytes r.1 r.2) ∧
-    OutFar c.tb c.h c.out
+  SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 ∧
+    SegOutOk c.σ c.m0 c.S c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g c.tb c.out faultBytes
 
 end Ctx
 
@@ -98,14 +73,13 @@ end Ctx
 def pushed : List (Nat × Reg64) :=
   [(8, .rbp), (16, .r15), (24, .r14), (32, .r13), (40, .r12), (48, .rbx)]
 
-/-- **At the body**: RSP 72 below the entry's, R12 the segment, R14 the result, the direction flag
+/-- **At the body, R12 aside**: RSP 72 below the entry's, R14 the result, the direction flag
 clear; the pushes and the return address in place; the run from the entry a step to the machine
 `s'` in the tables `h'`, writing only the call's stack; on the machine `s'` with `T + 8` bytes of
-stack; its own cells and rows the entry's. -/
-structure Body [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
+stack; its own cells the entry's. -/
+structure Body0 [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
     (tb' : Option GPowHdr) (st : MachineData) : Prop where
   rsp : rspOf st = c.R - 72#64
-  sa : reg st .r12 = c.sa
   out : reg st .r14 = c.out
   df : st.df = false
   saves : ∀ y ∈ pushed, WordAt st.dmem (c.R - BitVec.ofNat 64 y.1) 8 (reg c.m0 y.2).toNat
@@ -114,6 +88,11 @@ structure Body [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : Se
     tb' c.m0 st
   on : SegOn c.rt (c.T + 8) σ' c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' st
   own : s'.seg.own = c.s.seg.own
+
+/-- **At the body** (`Body0`), R12 the segment. -/
+structure Body [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
+    (tb' : Option GPowHdr) (st : MachineData) : Prop extends Body0 c σ' h' s' tb' st where
+  sa : reg st .r12 = c.sa
 
 end
 
@@ -126,12 +105,12 @@ namespace Ctx.Pre
 variable (P : c.Pre)
 include P
 
-theorem call : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 := P.1.1
-theorem outOk : OutOk c.σ c.m0 c.S c.out faultBytes := P.1.2.1
+theorem call : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 := P.1
+theorem outOk : OutOk c.σ c.m0 c.S c.out faultBytes := P.2.1
 theorem outSeg : ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g,
-    Apart c.out faultBytes r.1 r.2 := P.1.2.2
-theorem outTable : OffTable c.tb [(c.out, faultBytes)] := P.2.1
-theorem outEmpty : ∀ e ∈ emptyCtrls c.h, Apart c.out faultBytes e 16 := P.2.2
+    Apart c.out faultBytes r.1 r.2 := P.2.2.1
+theorem outTable : OffTable c.tb [(c.out, faultBytes)] := P.2.2.2.1
+theorem outEmpty : ∀ e ∈ emptyCtrls c.h, Apart c.out faultBytes e 16 := P.2.2.2.2
 
 theorem T80 : c.S ≤ c.R.toNat := P.call.rt.1.1
 theorem top : c.R.toNat + 8 ≤ 2 ^ 64 := P.call.rt.1.2.1
@@ -163,7 +142,7 @@ variable {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow} {tb1 : Option GPowHdr
   {st : MachineData}
 
 /-- **A step from the body extends the run**: its writes on the call's stack, the own cells kept. -/
-theorem Body.then (P : c.Pre) (B : Body c σ1 h1 s1 tb1 st) {S1 : Nat} {W : BitVec 64 → Prop}
+theorem Body0.then (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {S1 : Nat} {W : BitVec 64 → Prop}
     {σ2 : RtState} {h2 : SegHdrs} {s2 : SegMem GPow} {tb2 : Option GPowHdr} {st2 : MachineData}
     (hs : SegStep c.rt S1 σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 W σ2 h2 s2 tb2 st st2)
     (hW : ∀ p, W p → scratch c.m0 c.S p) :
@@ -175,7 +154,7 @@ theorem Body.then (P : c.Pre) (B : Body c σ1 h1 s1 tb1 st) {S1 : Nat} {W : BitV
 /-- **The result written at the return**: from the body, memory changed only in the result's 72
 bytes, the callee-saved registers the entry's, the direction flag clear: the call's
 `SegCallPost` of the machine `s1`. -/
-theorem Body.finish (P : c.Pre) (B : Body c σ1 h1 s1 tb1 st) {st' : MachineData}
+theorem Body0.finish (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st' : MachineData}
     (hk : Kept st.dmem st'.dmem) (hw : SameOutside st.dmem st'.dmem (InRange c.out faultBytes))
     (hsv : ∀ r, calleeSaved r = true → st'.regs.get64 r = c.m0.regs.get64 r) (hdf : st'.df = false)
     {ret : SegHdrs → MachineData → Prop} (hret : ∀ h', ret h' st') :
