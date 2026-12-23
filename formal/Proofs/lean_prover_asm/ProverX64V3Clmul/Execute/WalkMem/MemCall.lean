@@ -36,7 +36,7 @@ def HeldReadsY [Kraken.Labels] (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
   InRange (c.slot 92) 4 p ∨ InRange (c.slot 956) 4 p ∨ InRange c.rows 192 p ∨
     InRange c.ra runBytes p ∨ InRange c.la 24 p ∨ InRegions s.otherBlocks p ∨
     (s.hm.t.mask = 0 ∧ InRange s.hm.ctrl 16 p) ∨
-    c.K.reads p ∨ (∃ q ∈ roData, InRange q.1 q.2 p)
+    c.K.reads p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨ InRegions errConstRegions p
 
 /-- **The baby table's blocks are not empty** (its strides', its two indices'), for a header of
 strides' capacity not zero. -/
@@ -183,7 +183,9 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       d'.get? p = d.get? p := fun hl p hp ↦
     hag p (.inr (.inr (.inr (.inr (.inr (.inl (inRegions_mono hl hp)))))))
   have hro : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p := fun p hp ↦
-    hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))
+    hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
+  have herr : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p := fun p hp ↦
+    hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp)))))))))
   have hreads : ∀ p, c.K.reads p → d'.get? p = d.get? p := fun p hp ↦
     hag p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))
   have hrows : ∀ p, InRange c.rows 192 p → d'.get? p = d.get? p := fun p hp ↦
@@ -212,6 +214,15 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
       of_byte (P := fun p ↦ ¬ s.σ.own p) hno hp, fun ⟨b, hb, hpb⟩ ↦ ?_⟩⟩
     have hbr := hold b (.inr (hmB hb))
     exact not_inRange_of_apart (H.ro b hbr q hq) (hnwOld hbr) hnwq hpb hp
+  -- So are the strings `ExecError::new` reads.
+  have herrSafe : ∀ q ∈ errConstRegions, Safe s.σ d (InRegions (s.hm.blocks s.mem)) q := by
+    intro q hq
+    obtain ⟨hnwq, hno, hap, -⟩ := H.errConsts.2 q hq
+    refine ⟨hnwq, errConstRegions_pos q hq, fun p hp ↦ ⟨of_byte (P := fun q ↦ (d.get? q).isSome)
+      (fun i hi ↦ errBytesAt_mapped H.errConsts.1 hq i hi) hp,
+      of_byte (P := fun p ↦ ¬ s.σ.own p) hno hp, fun ⟨b, hb, hpb⟩ ↦ ?_⟩⟩
+    have hbr := hold b (.inr (hmB hb))
+    exact not_inRange_of_apart (hap b hbr) (hnwOld hbr) hnwq hpb hp
   -- The links' header in the new `Mem`: its static group, where empty, is the old one.
   have hctrl : ∀ ctrl : BitVec 64, WordAt d' (c.ma + 696#64) 8 ctrl.toNat →
       WordAt d' (c.ma + 704#64) 8 0 → ctrl = s.hm.ctrl ∧ s.hm.t.mask = 0 ∧ hm'.t.mask = 0 := by
@@ -316,7 +327,10 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
         ?_⟩
       pos := ?pos
       empty := ⟨fun ctrl h1 h2 ↦ ?_, hM.empty.2⟩
-      stack := ?stack }
+      stack := ?stack
+      errConsts := ⟨errBytesAt_of_agree H.errConsts.1 herr, fun q hq ↦ ⟨(H.errConsts.2 q hq).1,
+        ?errOwn, ?errRo, htabOff [q] (fun q' hq' ↦ List.mem_singleton.1 hq' ▸ herrSafe q hq)
+          (H.errConsts.2 q hq).2.2.2.1, (H.errConsts.2 q hq).2.2.2.2⟩⟩ }
   case live =>
     intro b hb
     rw [LS.blocks_eq] at hb
@@ -364,6 +378,24 @@ theorem Held.of_call (H : Held c s d) (hk : Kept d d') {σ' : RtState}
           · exact hno h
           · exact KeccakGkr.not_isNone_of_isSome hm h
           · exact H.reads p ⟨b, hold b (.inr (hmB hb)), hpb⟩ hrd
+  case errOwn =>
+    -- Nor a byte of the strings `ExecError::new` reads.
+    intro i hi ho'
+    obtain ⟨hm, hno, hng⟩ := (herrSafe q hq).2.2 _ (inRange_off0 hi)
+    rcases hown _ ho' with h | h | h
+    · exact hno h
+    · exact KeccakGkr.not_isNone_of_isSome hm h
+    · exact hng h
+  case errRo =>
+    intro r hr
+    have hro' := (H.errConsts.2 q hq).2.2.1
+    rcases (hnew r).1 hr with hr | hr
+    · exact hro' r (hold r (.inl hr))
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact hro' _ (hold _ (.inr List.mem_cons_self))
+      · rcases hnw r (List.mem_append_left _ hr) with ho' | hf
+        · exact hro' r (hold r (.inr (hmB ho')))
+        · exact apart_of_fresh hf (hM.pos r hr) (herrSafe q hq)
   case pos =>
     intro b hb
     rw [LS.blocks_eq] at hb
@@ -431,7 +463,7 @@ theorem On.scratch_split {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVe
 
 /-- What `Held` reads besides the `Mem` and `TABLE` is among what it reads. -/
 theorem heldReads_of_Y {p : BitVec 64} (hp : HeldReadsY c s p) : HeldReads c s p := by
-  rcases hp with h | h | h | h | h | ⟨b, hb, hpb⟩ | ⟨hm0, h⟩ | h | h
+  rcases hp with h | h | h | h | h | ⟨b, hb, hpb⟩ | ⟨hm0, h⟩ | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
@@ -441,7 +473,8 @@ theorem heldReads_of_Y {p : BitVec 64} (hp : HeldReadsY c s p) : HeldReads c s p
     rw [LS.blocks_eq]; exact List.mem_append_right _ hb
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by rw [hm0]; exact h))))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))))))
 
 omit [Host] in
 /-- **A swap of some of the loop's blocks**, the others kept live and none of the swapped. -/
@@ -743,7 +776,8 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       obtain ⟨hf, hnS⟩ := slotIn ho hn h1
       obtain ⟨a1, a2, a3, a4, a5⟩ := frameOk p hf
       exact (keep p a1 a2 a3 a4 hnS a5 hnc).1
-    rcases hp with h1 | h1 | h1 | h1 | h1 | ⟨b, hb, hpb⟩ | ⟨hm0, h1⟩ | h1 | ⟨q, hq, hpq⟩
+    rcases hp with h1 | h1 | h1 | h1 | h1 | ⟨b, hb, hpb⟩ | ⟨hm0, h1⟩ | h1 | ⟨q, hq, hpq⟩ |
+      ⟨q, hq, hpq⟩
     · exact slotK (by decide) (by decide) h1
     · exact slotK (by decide) (by decide) h1
     · exact slotK (o := 1488) (by decide) (by decide) h1
@@ -793,6 +827,13 @@ theorem On.of_memCall {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
         (fun hpm ↦ not_inRange_of_apart (H.ro _ hMemR q hq) hnwM hnwq hpm hpq)
         (not_inRange_of_apart (H.stack.2.2 q hq) hnwq hnwS hpq)
         (offTab hnwq (H.roTable q hq) p hpq) hnc).1
+    · -- The strings `ExecError::new` reads.
+      obtain ⟨hnwq, hoq, hapq, hTq, hstq⟩ := H.errConsts.2 q hq
+      exact (keep p (mapped_byte (errBytesAt_mapped H.errConsts.1 hq) hpq)
+        (of_byte (P := fun p ↦ ¬ s.σ.own p) hoq hpq)
+        (fun ⟨r, hr, hpr⟩ ↦ not_inRange_of_apart (hapq r (hbR hr)) (hnwR (hbR hr)) hnwq hpr hpq)
+        (fun hpm ↦ not_inRange_of_apart (hapq _ hMemR) hnwM hnwq hpm hpq)
+        (not_inRange_of_apart hstq hnwq hnwS hpq) (offTab hnwq (hTq q List.mem_cons_self) p hpq) hnc).1
   have hprog : WordAt m'.dmem (c.ma + 728#64) 8 c.ph.program.toNat :=
     H1.prog.of_agree fun i hi ↦ by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]

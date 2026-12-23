@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
+public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Execute.WalkNext
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemClosure20
@@ -62,6 +63,73 @@ theorem entry_zero : entryOffset = 0 := by decide +kernel
 
 end
 
+/-! ## `ExecError::new`'s read-only arguments from an 80-byte frame -/
+
+/-- **`ExecError::new`'s read-only arguments from a callee's 80-byte frame** (`{closure#20}`'s,
+`Mem::conflict`'s): at `m` with `S + 80` bytes of stack, the callee pushed its frame (RSP `80`
+lower at `m'`, memory changed only in the frame's 80 bytes). Then the fault at the frame's `8` is a
+`ConstArea` for the call with `S` bytes (the frame lies in the callee's stack, none of the
+runtime's), and the program's sites' bytes (`SitesOff`) and the strings (`ErrConstsAt`) the caller
+gave stay. -/
+public theorem errNew_frame80 [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : MachineData}
+    (hT : S + 80 ≤ (rspOf m).toNat) (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64)
+    (hown : ∀ p, scratchRet m (S + 80) p → ¬ σ.own p)
+    (hr : rspOf m' = rspOf m - BitVec.ofNat 64 80)
+    (hs : SameOutside m.dmem m'.dmem (InRange (stackBelow m 80) 80)) {p : BitVec 64}
+    (hso : SitesOff σ m (S + 80) p) (hec : ErrConstsAt σ m (S + 80)) :
+    Hints.ConstArea σ m' S (stackBelow m 80 + BitVec.ofNat 64 8) faultBytes ∧ SitesOff σ m' S p ∧
+      ErrConstsAt σ m' S := by
+  have hbN : (stackBelow m 80).toNat = (rspOf m).toNat - 80 :=
+    show (rspOf m - BitVec.ofNat 64 80).toNat = _ from toNat_sub_of_le (by omega)
+  have hr'N : (rspOf m').toNat = (rspOf m).toNat - 80 := by
+    rw [hr]; exact toNat_sub_of_le (by omega)
+  have hSN : (rspOf m - BitVec.ofNat 64 (S + 80)).toNat = (rspOf m).toNat - (S + 80) :=
+    toNat_sub_of_le hT
+  have hS'N : (rspOf m' - BitVec.ofNat 64 S).toNat = (rspOf m).toNat - 80 - S := by
+    rw [toNat_sub_of_le (by omega : S ≤ (rspOf m').toNat), hr'N]
+  have hfN : (stackBelow m 80 + BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 72 := by
+    rw [toNat_add_of_lt (by omega), hbN]; omega
+  have hF : faultBytes = 72 := rfl
+  -- The callee's stack at `m'` and its frame lie in the stack at `m`.
+  have hstk : ∀ q, scratchRet m' S q → scratchRet m (S + 80) q := by
+    intro q hq
+    unfold scratchRet at hq ⊢
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hS'N]; omega), hS'N] at hq
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hSN]; omega), hSN]
+    omega
+  have hfr : ∀ q, InRange (stackBelow m 80) 80 q → scratchRet m (S + 80) q := by
+    intro q hq
+    unfold scratchRet
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hbN]; omega), hbN] at hq
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hSN]; omega), hSN]
+    omega
+  refine ⟨⟨?_, ?_, fun i hi ↦ hown _ ?_⟩, fun q hq ↦ ?_, ⟨fun pr hpr ↦ ?_, fun r hr ↦
+    Hints.ConstArea.of_stack (hec.2 r hr) hT (by omega) (by omega) (by omega)⟩⟩
+  · unfold NoWrap; rw [hfN, hF]; omega
+  · unfold Apart; rw [hfN, hS'N, hF]; omega
+  · have hi' : (stackBelow m 80 + BitVec.ofNat 64 8 + BitVec.ofNat 64 i).toNat =
+        (rspOf m).toNat - 72 + i := by
+      rw [toNat_add_of_lt (by rw [hfN]; omega), hfN]
+    unfold scratchRet
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hSN]; omega), hSN, hi']
+    omega
+  · -- The sites' bytes are as at `m`: none of them is the frame's.
+    have hq' := sitesFoot_of_agree (fun q hq ↦ hs q fun h ↦ (hso q hq).2 (hfr q h)) hq
+    exact ⟨(hso q hq').1, fun h ↦ (hso q hq').2 (hstk q h)⟩
+  · -- The strings' bytes are as at `m`: apart from the stack, so from the frame.
+    obtain ⟨hnw, hap, -⟩ := hec.2 _ (List.mem_map_of_mem (f := fun p ↦ (addrOf p.1, p.2.length)) hpr)
+    dsimp only at hnw hap
+    refine Hints.BytesAt.of_agree (hec.1 pr hpr) fun i hi ↦ hs _ fun h ↦ ?_
+    have h1 := hfr _ h
+    unfold NoWrap at hnw
+    unfold Apart at hap
+    rw [hSN] at hap
+    have hi' : (addrOf pr.1 + BitVec.ofNat 64 i).toNat = (addrOf pr.1).toNat + i :=
+      toNat_add_of_lt (by omega)
+    unfold scratchRet at h1
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hSN]; omega), hSN, hi'] at h1
+    omega
+
 /-! ## The contract -/
 
 section
@@ -71,7 +139,7 @@ variable [Host] {k : Nat}
 public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (he : ExecErrorNewSpec rt S) : KeccakFaultSpec rt (S + 80) := by
   intro σ cell m hpre
-  obtain ⟨hrt, hdf, hal, hout, hr8, hcw, hcnw, hcst, hsites⟩ := hpre
+  obtain ⟨hrt, hdf, hal, hout, hr8, hcw, hcnw, hcst, hsites, hsoff, hec⟩ := hpre
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
   rw [hp.label entry_at, entry_zero]
   set ca := reg m .rcx + BitVec.ofNat 64 (4 * (reg m .r8).toNat) with hca
@@ -178,12 +246,10 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       unfold Apart at hoap
       rw [KeccakGkr.toNat_sub_of_le hT] at hoap
       omega
-    have hpre1 : RtPre rt S σ st1.data ∧ st1.data.df = false ∧ (rspOf st1.data).toNat % 16 = 8 ∧
-        OutOk σ st1.data S (reg st1.data .rdi) errBytes ∧
-        Mapped st1.data.dmem (reg st1.data .rcx) faultBytes ∧
-        Apart (reg st1.data .rcx) faultBytes (reg st1.data .rdi) errBytes ∧
-        SitesAt st1.data.dmem (reg st1.data .rsi) := by
-      refine ⟨hrt1, hm1.df.trans hdf, by rw [hr1N]; omega, ?_, ?_, ?_, ?_⟩
+    obtain ⟨hfc, hsoff1, hec1⟩ := errNew_frame80 hT htop hrt.2.2.2.1 hr1 hs1 hsoff hec
+    have hpre1 : ErrNewPre rt S σ st1.data := by
+      refine ⟨hrt1, hm1.df.trans hdf, by rw [hr1N]; omega, ?_, ?_, by rw [hrcx]; exact hfc, ?_,
+        ?_, by rw [hrsi]; exact hsoff1, hec1⟩
       · rw [hrdi]
         refine ⟨fun i hi ↦ hk1 _ (hom i hi), honw, hoown, hogot, ?_⟩
         unfold Apart
