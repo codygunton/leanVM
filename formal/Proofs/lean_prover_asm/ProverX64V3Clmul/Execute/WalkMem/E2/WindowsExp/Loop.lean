@@ -29,7 +29,7 @@ open ProverAsm.Model.Hints (GPow)
 open LeanVM.Parameters (E K)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (Match.slotWord)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt trunc_eval)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps)
 
 @[expose] public section
 

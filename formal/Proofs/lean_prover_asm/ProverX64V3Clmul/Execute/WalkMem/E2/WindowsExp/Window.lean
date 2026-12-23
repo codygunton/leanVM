@@ -23,7 +23,8 @@ open ProverAsm.Model.Execute (Mem maxCells putEach wordBit window)
 open LeanVM.Parameters (E K g ofK)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (trunc_eval shiftCount_W64 alignW_ok)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps pow_run powAcc_lane)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (pow_run)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps powAcc_lane)
 open ProverX64V3Clmul.Pool.GPowers (powAcc)
 
 @[expose] public section

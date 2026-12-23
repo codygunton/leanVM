@@ -27,7 +27,8 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (sNone sHint)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp (FaultCall FaultRet)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (powS PowCode PowWalks keeps)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (powS)
+open ProverX64V3Clmul.Execute.GPowLoop (PowCode PowWalks keeps)
 
 set_option Elab.async false
 
@@ -239,7 +240,7 @@ base RDX, the result R14; RBP, R13 kept. -/
 @[expose] def powL : PowCode := ⟨1183, 1159, 2359, .rdx, .r14, [.rbp, .r13]⟩
 
 /-- **`g_pow`'s walks meet `pow_run`'s checks.** -/
-theorem powL_walks : PowWalks powL :=
+theorem powL_walks : PowWalks code jt powS powL :=
   ⟨⟨_, _, wPowM, by decide +kernel⟩, ⟨_, wPowS, by decide +kernel⟩⟩
 
 /-! ## The put -/

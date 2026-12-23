@@ -24,7 +24,8 @@ open ProverAsm.Model.Hints (GPow)
 open LeanVM.Parameters (E K g ofK)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval ult_lit_eval Match.slotWord)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt trunc_eval sNone)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps pow_run powAcc_lane)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (pow_run)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps powAcc_lane)
 open ProverX64V3Clmul.Pool.GPowers (powAcc)
 
 @[expose] public section

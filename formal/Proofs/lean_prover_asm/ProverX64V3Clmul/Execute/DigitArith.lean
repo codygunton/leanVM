@@ -1,17 +1,17 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.E2.Model
 public import Elf.X64.Sym.LinSound
 
 /-!
-# `walk::<Mem>`'s `DigitDecomposeExp` handler (x86-64): a digit's arithmetic
+# `DigitDecomposeExp`'s digit arithmetic (x86-64)
 
-The logarithm `n < 2^128` in two words (slot `112` the low, `720` the high): `n >>> fr`'s low word
-for `fr < 128` (`shr128_lo` with `shrd`, `shr128_hi` with `shr`), and the digit
-`n >>> fr &&& (2^db - 1)` for `db ≤ 64`, the mask `-1 << db` (`0` at `db = 64`) inverted.
+A digit of the logarithm `n < 2^128` in two words, the same in `walk::<Mem>`'s and
+`walk::<Segment>`'s `DigitDecomposeExp` handlers: `n >>> fr`'s low word for `fr < 128` (`shr128_lo` with `shrd`, `shr128_hi` with
+`shr`), and the digit `n >>> fr &&& (2^db - 1)` for `db ≤ 64`, the mask `-1 << db` (`0` at
+`db = 64`) inverted.
 -/
 
-namespace ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp
+namespace ProverX64V3Clmul.Execute.DigitArith
 
 open NativeRustcX64 NativeRustcX64.Sym
 open NativeRustcX64.Sym.Lin (shrd_eq)
@@ -74,7 +74,7 @@ theorem notMask_apply : ∀ db : Fin 65,
       BitVec.ofNat 64 (2 ^ db.val - 1) := by
   decide +kernel
 
-/-- **The mask** the code stores at slot `1000`: `-1 << db`, `0` for `db = 64`. -/
+/-- **The mask** the code stores: `-1 << db`, `0` for `db = 64`. -/
 theorem mask_apply : ∀ db : Fin 65,
     (if CmpOp.apply .eq .W8 (BinOp.apply .and .W8
         (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 db.val)) (BitVec.ofNat 64 64))
@@ -97,4 +97,4 @@ theorem and_mask_apply {x db : Nat} (hx : x < 2 ^ 64) (hdb : db ≤ 64) :
 
 end
 
-end ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp
+end ProverX64V3Clmul.Execute.DigitArith

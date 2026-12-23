@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase (MemHeapBaseSpec heapMem)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (errTagC_eval local_off144 gtC gtC_eval
   bitsBase_stack bitsBase_heap_ge bitsBase_heap_lt EndAt sHint)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp (FaultCall FaultRet)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps)
 
 @[expose] public section
 
