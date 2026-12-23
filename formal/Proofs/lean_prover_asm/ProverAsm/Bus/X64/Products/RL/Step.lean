@@ -468,36 +468,36 @@ def stackEdge (A B : Cut2) (S : SState) : Bool :=
     decide (26 ≤ pOf (σOf [] A B S) [] A B) && (limOf S).all (fun q => StackLim q || q == (24, 0, 1))
 
 /-- Every leaf of a walk from `A`: at a panic's call of `ps` (RSP the local area's base); at a stop of
-`outs`; at a cut of `Bs` (`stackEdge`); or at a call returning to `A`'s `ret`, of a `OnceLock` setup,
-never taken (`onceOff`), or, when `calls`, any. -/
-def walkR (A : Cut2) (Bs : List Cut2) (outs ps : List Nat) (calls : Bool) : Option (List Leaf) → Bool
+`outs`; at a cut of `Bs` (`stackEdge`); or at a call returning to `A`'s `ret`: a `OnceLock` setup's,
+never taken (`onceOff`), or one returning to a cut `C` of `Cs`, its check (`callE`, the callee
+`callee C`). -/
+def walkR (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Callee) (outs ps : List Nat) :
+    Option (List Leaf) → Bool
   | some lv => lv.all fun l => match l.stop with
     | .at n => (ps.contains n && l.S.reg .rsp == some (Sym.ptr 8 0)) || outs.contains n ||
-      match Bs.find? (·.i == n) with
-      | some B => stackEdge A B l.S
-      | none => false
-    | .call _ n => n == A.ret && (calls || onceOff l.conds)
+      Bs.any fun B => B.i == n && stackEdge A B l.S
+    | .call _ n => n == A.ret && (onceOff l.conds || Cs.any fun C => C.i == n && callE (callee C) A C l.S)
     | _ => false
   | none => false
 
 /-- A walk between `Plain` cuts that writes only the stack and `IN_TASK`'s byte, its calls
 `OnceLock` setups never taken (`walkR` with no stop, panic or other call). -/
-abbrev stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool := walkR A Bs [] [] false
+abbrev stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool := walkR A Bs [] (fun _ => {}) [] []
 
 /-- **A walk of `RL` from a `Plain` cut with `PR`** (`walkR`), to what `R` holds of: a leaf at a
 panic's call reaches a stop (`hstop`); one at a stop of `outs` is left to `hout`; one at a `Plain` cut
 `B` of `Bs` is at `B` with `PR`, the part's facts there carried by `hX` from the leaf's conditions
-under the ghosts `rlKeep` keeps (`hnext`); a call of a `OnceLock` setup is never taken, another
-(when `calls`) is left to `hcall`. -/
+under the ghosts `rlKeep` keeps (`hnext`); a call of a `OnceLock` setup is never taken, one returning
+to a cut of `Cs` is left to `hcall` with its check. -/
 theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
     (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
+    {A : Cut2} {Bs Cs : List Cut2} {callee : Cut2 → Callee} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {X' : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
-    {lv : List Leaf} (hw : run code jt stops A.i A.S = some lv) {outs ps : List Nat} {calls : Bool}
-    (hok : walkR A Bs outs ps calls (some lv) = true) (hps : ∀ n ∈ ps, n ∈ panicSites)
+    {lv : List Leaf} (hw : run code jt stops A.i A.S = some lv) {outs ps : List Nat}
+    (hok : walkR A Bs Cs callee outs ps (some lv) = true) (hps : ∀ n ∈ ps, n ∈ panicSites)
     (hX : ∀ lf ∈ lv, ∀ B ∈ Bs, lf.stop = .at B.i → CondsOk (A.envAt k g st.data) lf.conds →
       ∀ σr (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
       Kept st.data.dmem d'.dmem → X σr g st.data → X' B σr g' d')
@@ -505,48 +505,46 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
     (hnext : ∀ B ∈ Bs, ∀ s (g' : Nat → BitVec 64), At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (X' B) g d) g' s →
       Eventually (step1 Host.exe) R s)
-    (hcall : calls = true → ∀ lf ∈ lv, ∀ l, lf.stop = .call l A.ret → ∀ st1,
-      lf.Holds (A.envAt k g st.data) k st1 → Eventually (step1 Host.exe) R st1)
+    (hcall : ∀ lf ∈ lv, ∀ l, ∀ C ∈ Cs, lf.stop = .call l C.i → callE (callee C) A C lf.S = true →
+      ∀ st1, lf.Holds (A.envAt k g st.data) k st1 → Eventually (step1 Host.exe) R st1)
     (hout : ∀ lf ∈ lv, ∀ n ∈ outs, lf.stop = .at n → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hleaf : ∀ lf ∈ lv, (∃ n ∈ ps, lf.stop = .at n ∧ lf.S.reg .rsp = some (Sym.ptr 8 0)) ∨
-      (∃ n ∈ outs, lf.stop = .at n) ∨ (∃ l, lf.stop = .call l A.ret ∧ (calls = true ∨ onceOff lf.conds = true)) ∨
-      ∃ B, lf.stop = .at B.i ∧ B ∈ Bs ∧ stackEdge A B lf.S = true := by
+      (∃ n ∈ outs, lf.stop = .at n) ∨
+      (∃ l, lf.stop = .call l A.ret ∧
+        (onceOff lf.conds = true ∨ ∃ C ∈ Cs, C.i = A.ret ∧ callE (callee C) A C lf.S = true)) ∨
+      ∃ B ∈ Bs, lf.stop = .at B.i ∧ stackEdge A B lf.S = true := by
     intro lf hlf
     have h := List.all_eq_true.mp hok lf hlf
     cases hs : lf.stop with
     | «at» n =>
-      simp only [hs, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem, beq_iff_eq] at h
-      rcases h with (⟨hn, hr⟩ | hn) | h
+      simp only [hs, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem, beq_iff_eq,
+        List.any_eq_true] at h
+      rcases h with (⟨hn, hr⟩ | hn) | ⟨B, hB, hi, he⟩
       · exact .inl ⟨n, hn, rfl, hr⟩
       · exact .inr (.inl ⟨n, hn, rfl⟩)
-      cases hf : Bs.find? (·.i == n) with
-      | none => rw [hf] at h; cases h
-      | some B =>
-        rw [hf] at h
-        have hBn : B.i = n := by simpa using List.find?_some hf
-        exact .inr (.inr (.inr ⟨B, by rw [hBn], List.mem_of_find?_eq_some hf, h⟩))
+      · exact .inr (.inr (.inr ⟨B, hB, by rw [hi], he⟩))
     | call l n =>
-      simp only [hs, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at h
-      exact .inr (.inr (.inl ⟨l, by rw [h.1], h.2⟩))
+      simp only [hs, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, List.any_eq_true] at h
+      obtain ⟨rfl, h⟩ := h
+      exact .inr (.inr (.inl ⟨l, rfl, h.imp_right fun ⟨C, hC, hi, he⟩ => ⟨C, hC, hi, he⟩⟩))
     | _ => simp [hs] at h
   refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => by
-      rcases hleaf lf hlf with ⟨n, -, hst, -⟩ | ⟨n, -, hst⟩ | ⟨l, hst, -⟩ | ⟨B, hst, -⟩ <;> rw [hst]
+      rcases hleaf lf hlf with ⟨n, -, hst, -⟩ | ⟨n, -, hst⟩ | ⟨l, hst, -⟩ | ⟨B, -, hst, -⟩ <;> rw [hst]
       · trivial
       · trivial
       · rfl
       · trivial)
     (allOf_of_forall fun lf hlf st' hh => ?_)
   obtain ⟨hm, hc, hpc⟩ := hh
-  rcases hleaf lf hlf with ⟨n, hn, hst, hr⟩ | ⟨n, hn, hst⟩ | ⟨l, hst, hcl⟩ | ⟨B, hst, hB, he⟩
+  rcases hleaf lf hlf with ⟨n, hn, hst, hr⟩ | ⟨n, hn, hst⟩ | ⟨l, hst, hd | ⟨C, hC, hi, he⟩⟩ | ⟨B, hB, hst, he⟩
   · rw [hst] at hpc
     exact Eventually.mono (panic_leaf hp hpre hS hAp.std hA hm hr (hps n hn) hpc)
       (hstop (List.ne_nil_of_mem hn))
   · exact hout lf hlf n hn hst st' ⟨hm, hc, hpc⟩
-  · rcases hcl with hcl | hd
-    · exact hcall hcl lf hlf l hst st' ⟨hm, hc, hpc⟩
-    · exact absurd hc (onceOff_dead hAp.std hA hd)
+  · exact absurd hc (onceOff_dead hAp.std hA hd)
+  · exact hcall lf hlf l C hC (by rw [hst, hi]) he st' ⟨hm, hc, hpc⟩
   rw [hst] at hpc
   simp only [stackEdge, Bool.and_eq_true, decide_eq_true_eq] at he
   obtain ⟨⟨⟨⟨he, hkeys⟩, hkp⟩, hp26⟩, hstk⟩ := he
@@ -580,8 +578,8 @@ theorem rl_walk {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
       st :=
   rl_walkR hp hpre hS hAp hBs hA hw hok (fun _ h => absurd h List.not_mem_nil)
     (X' := fun _ => X') (fun _ _ _ _ _ _ σr g' d' hg hk hx => hX σr g' d' hg hk hx)
-    (fun h => absurd rfl h) (fun B hB s g' h => .done _ ⟨B, hB, g', h⟩) (fun h => absurd h (by decide))
-    (fun _ _ _ hn => absurd hn List.not_mem_nil)
+    (fun h => absurd rfl h) (fun B hB _ g' h => .done _ ⟨B, hB, g', h⟩)
+    (fun _ _ _ _ hC => absurd hC List.not_mem_nil) (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
 
 end
