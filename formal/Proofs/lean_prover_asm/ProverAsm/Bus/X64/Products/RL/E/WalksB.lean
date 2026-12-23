@@ -1,16 +1,17 @@
 module
 
-public import ProverAsm.Bus.X64.Products.RL.E.Cuts
+public import ProverAsm.Bus.X64.Products.RL.E.Step
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.Products.RL.E.Cuts
+public meta import ProverAsm.Bus.X64.Products.RL.E.Step
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 
 /-!
 # `gkr::prove_products_with`: `RL`'s part e's walks, the pool's dispatch and the reduction
 
-Per cut `c`, the walk `w<c>` (stopping at `stopsE`) and the check of its leaves (`walkOk`):
+Per cut `c`, the walk `w<c>` (stopping at `stopsE`) and the check of its leaves (`eOk`: `walkOk`,
+and `limsOk`'s ranges):
 every leaf at a cut of `eTgts` passes `edgeOk2`, every call returning to one `callOk2` with
 its callee's results and ranges (`callee`), every other leaf is at the call of a stop entry
 (`eStops`); decided on the compiled walk. The states are shared (`sym_walk_shared`).
@@ -51,79 +52,79 @@ sym_walk_shared wFw2 := run code jumpTargets stopsE (fw2).i (fw2).S
 sym_walk_shared wJ969 := run code jumpTargets stopsE (j969).i (j969).S
 sym_walk_shared wRd := run code jumpTargets stopsE (rd).i (rd).S
 
-theorem okLk8544 : walkOk callee eStops (lk 8544) eTgts (run code jumpTargets stopsE (lk 8544).i (lk 8544).S) = true := by
+theorem okLk8544 : eOk (lk 8544) (run code jumpTargets stopsE (lk 8544).i (lk 8544).S) = true := by
   heavy_decide
 
-theorem okC1019 : walkOk callee eStops (c1019) eTgts (run code jumpTargets stopsE (c1019).i (c1019).S) = true := by
+theorem okC1019 : eOk (c1019) (run code jumpTargets stopsE (c1019).i (c1019).S) = true := by
   heavy_decide
 
-theorem okLk8033 : walkOk callee eStops (lk 8033) eTgts (run code jumpTargets stopsE (lk 8033).i (lk 8033).S) = true := by
+theorem okLk8033 : eOk (lk 8033) (run code jumpTargets stopsE (lk 8033).i (lk 8033).S) = true := by
   heavy_decide
 
-theorem okPz1 : walkOk callee eStops (pz1) eTgts (run code jumpTargets stopsE (pz1).i (pz1).S) = true := by
+theorem okPz1 : eOk (pz1) (run code jumpTargets stopsE (pz1).i (pz1).S) = true := by
   heavy_decide
 
-theorem okSk : walkOk callee eStops (sk) eTgts (run code jumpTargets stopsE (sk).i (sk).S) = true := by
+theorem okSk : eOk (sk) (run code jumpTargets stopsE (sk).i (sk).S) = true := by
   heavy_decide
 
-theorem okSk2 : walkOk callee eStops (sk2) eTgts (run code jumpTargets stopsE (sk2).i (sk2).S) = true := by
+theorem okSk2 : eOk (sk2) (run code jumpTargets stopsE (sk2).i (sk2).S) = true := by
   heavy_decide
 
-theorem okC952 : walkOk callee eStops (c952) eTgts (run code jumpTargets stopsE (c952).i (c952).S) = true := by
+theorem okC952 : eOk (c952) (run code jumpTargets stopsE (c952).i (c952).S) = true := by
   heavy_decide
 
-theorem okDrn : walkOk callee eStops (drn) eTgts (run code jumpTargets stopsE (drn).i (drn).S) = true := by
+theorem okDrn : eOk (drn) (run code jumpTargets stopsE (drn).i (drn).S) = true := by
   heavy_decide
 
-theorem okCx : walkOk callee eStops (cx) eTgts (run code jumpTargets stopsE (cx).i (cx).S) = true := by
+theorem okCx : eOk (cx) (run code jumpTargets stopsE (cx).i (cx).S) = true := by
   heavy_decide
 
-theorem okWt : walkOk callee eStops (wt) eTgts (run code jumpTargets stopsE (wt).i (wt).S) = true := by
+theorem okWt : eOk (wt) (run code jumpTargets stopsE (wt).i (wt).S) = true := by
   heavy_decide
 
-theorem okC957 : walkOk callee eStops (c957) eTgts (run code jumpTargets stopsE (c957).i (c957).S) = true := by
+theorem okC957 : eOk (c957) (run code jumpTargets stopsE (c957).i (c957).S) = true := by
   heavy_decide
 
-theorem okLk8560 : walkOk callee eStops (lk2 8560) eTgts (run code jumpTargets stopsE (lk2 8560).i (lk2 8560).S) = true := by
+theorem okLk8560 : eOk (lk2 8560) (run code jumpTargets stopsE (lk2 8560).i (lk2 8560).S) = true := by
   heavy_decide
 
-theorem okLk8086 : walkOk callee eStops (lk2 8086) eTgts (run code jumpTargets stopsE (lk2 8086).i (lk2 8086).S) = true := by
+theorem okLk8086 : eOk (lk2 8086) (run code jumpTargets stopsE (lk2 8086).i (lk2 8086).S) = true := by
   heavy_decide
 
-theorem okC1021 : walkOk callee eStops (c1021) eTgts (run code jumpTargets stopsE (c1021).i (c1021).S) = true := by
+theorem okC1021 : eOk (c1021) (run code jumpTargets stopsE (c1021).i (c1021).S) = true := by
   heavy_decide
 
-theorem okPz2 : walkOk callee eStops (pz2) eTgts (run code jumpTargets stopsE (pz2).i (pz2).S) = true := by
+theorem okPz2 : eOk (pz2) (run code jumpTargets stopsE (pz2).i (pz2).S) = true := by
   heavy_decide
 
-theorem okC1024 : walkOk callee eStops (c1024) eTgts (run code jumpTargets stopsE (c1024).i (c1024).S) = true := by
+theorem okC1024 : eOk (c1024) (run code jumpTargets stopsE (c1024).i (c1024).S) = true := by
   heavy_decide
 
-theorem okPz3 : walkOk callee eStops (pz3) eTgts (run code jumpTargets stopsE (pz3).i (pz3).S) = true := by
+theorem okPz3 : eOk (pz3) (run code jumpTargets stopsE (pz3).i (pz3).S) = true := by
   heavy_decide
 
-theorem okC962 : walkOk callee eStops (c962) eTgts (run code jumpTargets stopsE (c962).i (c962).S) = true := by
+theorem okC962 : eOk (c962) (run code jumpTargets stopsE (c962).i (c962).S) = true := by
   heavy_decide
 
-theorem okFw1 : walkOk callee eStops (fw1) eTgts (run code jumpTargets stopsE (fw1).i (fw1).S) = true := by
+theorem okFw1 : eOk (fw1) (run code jumpTargets stopsE (fw1).i (fw1).S) = true := by
   heavy_decide
 
-theorem okC964 : walkOk callee eStops (c964) eTgts (run code jumpTargets stopsE (c964).i (c964).S) = true := by
+theorem okC964 : eOk (c964) (run code jumpTargets stopsE (c964).i (c964).S) = true := by
   heavy_decide
 
-theorem okPz4 : walkOk callee eStops (pz4) eTgts (run code jumpTargets stopsE (pz4).i (pz4).S) = true := by
+theorem okPz4 : eOk (pz4) (run code jumpTargets stopsE (pz4).i (pz4).S) = true := by
   heavy_decide
 
-theorem okC965 : walkOk callee eStops (c965) eTgts (run code jumpTargets stopsE (c965).i (c965).S) = true := by
+theorem okC965 : eOk (c965) (run code jumpTargets stopsE (c965).i (c965).S) = true := by
   heavy_decide
 
-theorem okFw2 : walkOk callee eStops (fw2) eTgts (run code jumpTargets stopsE (fw2).i (fw2).S) = true := by
+theorem okFw2 : eOk (fw2) (run code jumpTargets stopsE (fw2).i (fw2).S) = true := by
   heavy_decide
 
-theorem okJ969 : walkOk callee eStops (j969) eTgts (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+theorem okJ969 : eOk (j969) (run code jumpTargets stopsE (j969).i (j969).S) = true := by
   heavy_decide
 
-theorem okRd : walkOk callee eStops (rd) eTgts (run code jumpTargets stopsE (rd).i (rd).S) = true := by
+theorem okRd : eOk (rd) (run code jumpTargets stopsE (rd).i (rd).S) = true := by
   heavy_decide
 
 end

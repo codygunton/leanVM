@@ -138,15 +138,20 @@ theorem gOf_keep {σ : List (Nat × Sym)} {g : Nat → BitVec 64} {d : MachineDa
     (h : σ.lookup u = none) : gOf σ (A.envAt k g d) u = g u := by
   unfold gOf sv; rw [h]; rfl
 
-/-- A ghost a call keeps: neither `σ`'s nor a result. -/
-theorem gC_keep {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {g : Nat → BitVec 64}
-    {d d2 : MachineData} {A : Cut2} {u : Nat} (h : σ.lookup u = none) (he : (exOf res []).contains u = false) :
-    gC σ res [] (A.envAt k g d) d2 u = g u := by
+/-- A ghost a call keeps: neither `σ`'s nor a result (a register's or a word's). -/
+theorem gC_keep {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+    {g : Nat → BitVec 64} {d d2 : MachineData} {A : Cut2} {u : Nat} (h : σ.lookup u = none)
+    (he : (exOf res resM).contains u = false) :
+    gC σ res resM (A.envAt k g d) d2 u = g u := by
   have h1 : res.find? (fun q => q.2 == u) = none := List.find?_eq_none.mpr fun q hq hu => by
-    simp only [exOf, List.map_nil, List.append_nil] at he
-    rw [List.contains_iff_mem.mpr (List.mem_map.mpr ⟨q, hq, beq_iff_eq.mp hu⟩)] at he
+    rw [exOf, List.contains_iff_mem.mpr (List.mem_append_left _
+      (List.mem_map.mpr ⟨q, hq, beq_iff_eq.mp hu⟩))] at he
     cases he
-  simp only [gC, h1, List.find?_nil]
+  have h2 : resM.find? (fun q => q.2.2 == u) = none := List.find?_eq_none.mpr fun q hq hu => by
+    rw [exOf, List.contains_iff_mem.mpr (List.mem_append_right _
+      (List.mem_map.mpr ⟨q, hq, beq_iff_eq.mp hu⟩))] at he
+    cases he
+  simp only [gC, h1, h2]
   exact gOf_keep h
 
 /-- **A leaf of part e at the next cut**: `pstep` with the leaf's ranges decided (`limsE`), those on
@@ -171,8 +176,8 @@ theorem e_step (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (gOf σ (A.envAt k g st.data)) st' :=
   pstep hpre hS hAs hBs hA hm hpc hok hkeys (limsE_lim hL (fun _ h _ => gOf_keep h) hH) hfr hal hbd hQ
 
-/-- **A call leaf of part e at the next cut**: `pcall` with the leaf's and the callee's ranges
-decided (`limsE`), those on the regions `hs` in the heap part. -/
+/-- **A call leaf at the next cut** (results `res` in registers, `resM` in words): `pcall` with
+the leaf's and the callee's ranges decided (`limsE`), those on the regions `hs` in the heap part. -/
 theorem e_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
@@ -181,26 +186,27 @@ theorem e_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
-    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σ res [] A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
-    (hres : (exOf res []).all keyOk = true) {hs : List Nat}
-    (hL : limsE σ (exOf res []) A B hs (lim ++ clim) = true)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res resM).all keyOk = true) {hs : List Nat}
+    (hL : limsE σ (exOf res resM) A B hs (lim ++ clim) = true)
     (hH : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), q.1 ∈ hs → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
-        q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
-        (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds.drop 17,
-        (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
-      st2.data.df = false ∧ Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      st2.data.df = false ∧ Q' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 :=
+      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
   pcall hpre hS hAs hBs hA hm hpc hspec hPc hok hkeys hres (fun q hq => by
     have hq' := List.all_eq_true.mp hL q hq
     simp only [Bool.or_eq_true, List.contains_iff_mem] at hq'
