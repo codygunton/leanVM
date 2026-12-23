@@ -285,6 +285,58 @@ theorem state_eta {st : MachineState} {pc : Int64} (h : st.pc = pc) : st = ⟨st
   cases st; simp only at h; subst h; rfl
 
 section
+variable [Kraken.Labels] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
+
+/-- **An error off the blocks of `TABLE` built since the entry**: a step from `s` whose error
+blocks `eb` are none of `TABLE`'s new ones in the step are none of those built since the entry
+(`a.tb0`): a table built before the step is live, mapped and off the step's old blocks, while a
+block the step hands out was the runtime's, unmapped or an old block's. -/
+theorem eb_offTable (hon : On c s m) (hstp : Step c s s' eb m m')
+    (heb : ∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb) :
+    ∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks ++ tableNew a.tb0 s'.tb := by
+  intro b hb hmem
+  rcases List.mem_append.mp hmem with h1 | h2
+  · exact heb b hb (List.mem_append_left _ h1)
+  cases hs : s.tb with
+  | none =>
+    refine heb b hb (List.mem_append_right _ ?_)
+    rw [hs]
+    cases ha : a.tb0 <;> cases hs' : s'.tb <;> simp_all [tableNew]
+  | some h0 =>
+    have hs' : s'.tb = some h0 := hstp.table (by rw [hs]; rfl) |>.trans hs
+    have hbh : b ∈ h0.blocks ProverAsm.Model.Hints.babyTable := by
+      rw [hs'] at h2; cases ha : a.tb0 <;> simp_all [tableNew]
+    have hT := hon.on.held.table
+    rw [hs] at hT
+    obtain ⟨-, -, -, -, -, hG, -, hlive, -⟩ := hT
+    have hpos : 0 < b.2 := SegWalk.tableBlocks_pos hG b hbh
+    obtain ⟨hbl, hmap, hnw⟩ := hlive b hbh
+    -- the old blocks are apart from the table's
+    have hapart : ∀ r ∈ s.h.blocks ++ s.blocks, NoWrap r.1 r.2 ∧ Apart r.1 r.2 b.1 b.2 := by
+      intro r hr
+      rcases List.mem_append.mp hr with hr | hr
+      · have hr' : r ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g :=
+          List.mem_append_left _ (List.mem_append_right _ hr)
+        exact ⟨hon.on.held.disj.1 r hr', (hon.on.held.offTable r hr').2 h0 hs b hbh⟩
+      · have hr' : r ∈ c.fixedRegs ++ s.blocks := List.mem_append_right _ hr
+        exact ⟨hon.held.disj.1 r (List.mem_append_right _ hr), (hon.held.offTable r hr').2 h0 hs b hbh⟩
+    have hin0 : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 0) := ProverX64V3Clmul.Hints.inRange_off0 hpos
+    rcases hstp.handed b (List.mem_append_right _ hb) with hold | hH
+    · obtain ⟨-, hap⟩ := hapart b hold
+      unfold Apart at hap; omega
+    · rcases (hH.2.2 0 hpos).1 with hown | hnone | hG'
+      · exact hon.on.rt.2.2.1.1 b hbl 0 hpos hown
+      · exact KeccakGkr.not_isNone_of_isSome (hmap 0 hpos) hnone
+      · obtain ⟨r, hr, hin⟩ : InRegions (s.h.blocks ++ s.blocks) (b.1 + BitVec.ofNat 64 0) := by
+          rcases hG' with ⟨r, hr, hin⟩ | ⟨r, hr, hin⟩
+          · exact ⟨r, List.mem_append_left _ hr, hin⟩
+          · exact ⟨r, List.mem_append_right _ hr, hin⟩
+        obtain ⟨hnwr, hap⟩ := hapart r hr
+        exact KeccakGkr.not_inRange_of_apart' hnwr hnw hap hin hin0
+
+end
+
+section
 variable [Host] {k : Nat} {c : Ctx} {a : Start} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime}
   {S : Nat}
 
@@ -308,7 +360,8 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk K LK rt S t) (hpl : Placed Segme
       exact hrun
     · have := pre.iter.keep hkeep
       rwa [hregs.1, hregs.2.1] at this
-  · refine .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr, ?_, heb⟩)
+  · refine .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr, ?_,
+      eb_offTable pre.on hstp heb⟩)
     have hf : (c.plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .error f := by
       rw [hintsAt_of hl]
       refine hints_error hi hup ?_
@@ -392,7 +445,8 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk K LK rt S t) (hpl : Placed SegmentsSe
     have := hrows t
     omega
   · exact .inr (.inl ⟨hpc', s', eb, hon', acc.step pre.on hown hstp, herr,
-      ⟨_, pass.walk_err (step_opErr pass.lim pass.notAbandoned hf (hrun_eq _ hrun))⟩, heb⟩)
+      ⟨_, pass.walk_err (step_opErr pass.lim pass.notAbandoned hf (hrun_eq _ hrun))⟩,
+      eb_offTable pre.on hstp heb⟩)
   · exact .inr (.inr hstop)
 
 /-- **The loop**, by induction on the steps left: from the head, the return. -/
