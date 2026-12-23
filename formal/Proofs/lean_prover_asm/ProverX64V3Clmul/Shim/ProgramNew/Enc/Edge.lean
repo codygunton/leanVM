@@ -46,6 +46,24 @@ theorem wordOf4_lt (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := by
   have := natOfBytes_lt ((List.range 4).map fun i => (d.get? (a + BitVec.ofNat 64 i)).getD 0)
   simpa using this
 
+/-- An edge's writes lie in its ranges. -/
+theorem edge_writes {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+    {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p Sy lim = true) :
+    writesWithin Sy lim = true := by
+  simp only [edgeOk2, Bool.and_eq_true] at h
+  exact h.1.1.2
+
+/-- A condition of a taken path holds, by membership. -/
+theorem cond_of_mem' [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+    {c : SBool × Bool} (hc : c ∈ cs) : c.1.eval env = c.2 := by
+  induction cs with
+  | nil => cases hc
+  | cons x xs ih =>
+    obtain ⟨h1, h2⟩ := h
+    rcases List.mem_cons.mp hc with rfl | hm
+    · exact h1
+    · exact ih h2 hm
+
 /-- A condition of a taken path holds. -/
 theorem cond_of_mem [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
     {c : SBool} {b : Bool} (hc : cs.contains (c, b) = true) : c.eval env = b := by

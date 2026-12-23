@@ -68,6 +68,34 @@ theorem tup_extra (op : Op) {e : Nat} (he : e < (extraOf op).length) :
   rw [tupOf_getD, headOf, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp)]
   simp [he]
 
+/-- The tuple's words are below `2^64`. -/
+theorem tupOf_lt (op : Op) (i : Nat) : (tupOf op).getD i 0 < 2 ^ 64 := by
+  have hg : ∀ e, gPowWord e < 2 ^ 64 := fun e => UInt64.toNat_lt _
+  have hmem : ∀ x ∈ headOf op, x < 2 ^ 64 := by
+    intro x hx
+    simp only [headOf, List.mem_cons, List.mem_append, List.mem_map] at hx
+    rcases hx with (rfl | ⟨e, -, rfl⟩) | hx
+    · exact hg _
+    · exact hg _
+    · cases op with
+      | set o k =>
+        simp only [extraOf, List.mem_cons, List.mem_nil_iff, or_false] at hx
+        rcases hx with rfl | rfl | rfl <;> exact UInt64.toNat_lt _
+      | deref o1 o2 o3 mode =>
+        simp only [extraOf, List.mem_cons, List.mem_nil_iff, or_false] at hx
+        rcases hx with rfl | rfl <;> split <;> decide
+      | keccak m tail b8 cap out x f =>
+        simp only [extraOf, List.mem_cons, List.mem_nil_iff, or_false] at hx
+        subst hx
+        exact lt_trans (ProverAsm.Model.Shim.flagNat_lt _) (by decide)
+      | _ => simp [extraOf] at hx
+  rw [tupOf_getD, List.getD_eq_getElem?_getD]
+  by_cases h : i < (headOf op).length
+  · rw [List.getElem?_eq_getElem h]
+    exact hmem _ (List.getElem_mem h)
+  · rw [List.getElem?_eq_none (by omega)]
+    exact Nat.two_pow_pos 64
+
 /-- The words past the head are zero. -/
 theorem tup_zeroes (op : Op) {i : Nat} (hi : (headOf op).length ≤ i) : (tupOf op).getD i 0 = 0 := by
   rw [tupOf_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_none hi]

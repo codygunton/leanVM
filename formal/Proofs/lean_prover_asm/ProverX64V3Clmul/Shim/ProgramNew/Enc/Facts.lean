@@ -45,10 +45,10 @@ def Core (pc j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     RtIn rt r.σ0 r.m0 [(g 31, 128 * r.prog.length)] d ∧
     WordsAt d.dmem (g 31).toNat (stackedUpTo r.prog.length pc (tuplesOf (r.prog.take pc))).toList
 
-/-- The arm's offsets (`opnds`) in ghosts `100` on. -/
+/-- The arm's offsets (`opnds`, `u32`s) in ghosts `100` on. -/
 def Opnds (pc : Nat) (g : Nat → BitVec 64) : Prop :=
   ∀ op, r.prog[pc]? = some op → ∀ s (h : s < (opnds op).length),
-    g (100 + s) = BitVec.ofNat 64 ((opnds op)[s])
+    (opnds op)[s] < 2 ^ 32 ∧ g (100 + s) = BitVec.ofNat 64 ((opnds op)[s])
 
 /-- The tuple's words `known` in ghosts `80` on. -/
 def Tup (pc : Nat) (known : List Nat) (g : Nat → BitVec 64) : Prop :=
