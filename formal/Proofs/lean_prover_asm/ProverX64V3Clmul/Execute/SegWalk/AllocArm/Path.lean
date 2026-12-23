@@ -559,7 +559,6 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     have hrbp : reg d2 .rbp = BitVec.ofNat 64 e := hres
     -- The hint and the sizes, as at the entry.
     obtain ⟨-, -, p, hpvW, hlenW, -, -, hsz⟩ := hh.1
-    have hRO := hh.2 p hpvW
     have hq := read_kept HF (readOk_hint H.toHandlerPre) hs12 hown2
     have hag : ∀ {o n : Nat}, o + n ≤ 40 → ∀ i < n, d2.dmem.get? (c.q + BitVec.ofNat 64 o +
         BitVec.ofNat 64 i) = c.m0.dmem.get? (c.q + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
@@ -640,6 +639,7 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
             (join.envAt k gJ z.m0) = false := hcd.1
       rw [hcond, decide_eq_false_iff_not] at hc
       have hlt' : e < sizes.length := by omega
+      have hRO := hh.2 p hpvW (by omega)
       obtain ⟨hokP, hcovP, eσ⟩ := ok_joinPick
       rw [eσ] at hokP hcovP
       -- The size's place, kept and none of the later context's outer memory.
