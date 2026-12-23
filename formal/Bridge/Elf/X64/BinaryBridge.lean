@@ -555,10 +555,6 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     match sizeMap.find? (fun p => p.1 == name) with
     | some (_, szs) => pure szs
     | none => throw s!"could not determine x86-64 instruction sizes for `{name}`"
-  let rodataAddrs ← spec.rodataSecs.mapM fun (lbl, _) =>
-    match roMap.find? (fun p => p.1 == lbl) with
-    | some (_, va) => pure va
-    | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
   let relroAddrs ← spec.relroSecs.mapM fun (lbl, _) =>
     match roMap.find? (fun p => p.1 == lbl) with
     | some (_, va) => pure va
