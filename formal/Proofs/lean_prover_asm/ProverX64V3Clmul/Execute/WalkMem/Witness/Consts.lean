@@ -18,7 +18,6 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Witness
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Hints
-open LeanVM.Parameters (keccakRC)
 open ProverAsm.Model.Execute (keccakCells)
 
 /-! ## The sections' bytes -/
@@ -80,7 +79,7 @@ theorem cells_lt : ∀ c < 17, (keccakCells.getD c (0, 0)).1 < 256 ^ 8 ∧
 
 /-- **The walk's own read-only data.** -/
 theorem walkConsts : WalkConsts wmem := by
-  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_⟩⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_⟩⟩
   · rw [addr_lcpi1]
     exact bytesAt_sec (by decide) (by decide) fun i _ ↦ roByte_spill (.inl rfl)
   · rw [addr_lcpi1]; decide
@@ -101,12 +100,9 @@ theorem walkConsts : WalkConsts wmem := by
       rw [ite_eq_right (show ¬ (16 * c + 8 + i) % 16 < 8 by omega),
         show (16 * c + 8 + i) / 16 = c by omega, show (16 * c + 8 + i) % 8 = i by omega, e]
       exact rfl
-  · have hi' : i < 24 := hi
-    rw [addr_keccakRc, ← getD_of_lt 0 hi]
-    exact roWord (o := 8 * i) (j := 8) (by addr) (by decide) (by omega) (UInt64.toNat_lt _)
-      fun k hk ↦ by
-        show wb _ _ = _
-        rw [show (8 * i + k) / 8 = i by omega, show (8 * i + k) % 8 = k by omega]
+  · show BytesAt wmem (addrOf ProverAsm.Statement.Keccak.rcLabel) ProverAsm.Statement.Keccak.rcBytes
+    rw [addr_rc]
+    exact bytesAt_sec (by decide) (by rw [rcBytes_length]; decide) fun i _ ↦ rfl
   · rw [addr_zeroWord]
     exact roWord (o := 8 * i) (j := 9) (by addr) (by decide) (by omega) (by decide)
       fun k _ ↦ by simp [roByte, wb]
@@ -218,7 +214,7 @@ theorem roData_sec : ∀ r ∈ roData, ∃ j < 10, InSec j r := by
   · exact ⟨6, by decide, by rw [addr_lcpi1]; exact inSec_at (by decide) (by decide)⟩
   · rcases hq with rfl | rfl | rfl
     · exact ⟨7, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
-    · exact ⟨8, by decide, by rw [addr_keccakRc]; exact inSec_at (by decide) (by decide)⟩
+    · exact ⟨8, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩
     · exact ⟨9, by decide, by rw [addr_zeroWord]; exact inSec_at (by decide) (by decide)⟩
 
 /-- The hints' callees' constants in sections `10` to `18`. -/

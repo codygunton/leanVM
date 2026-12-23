@@ -27,7 +27,6 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Witness
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute
-open LeanVM.Parameters (keccakRC)
 open ProverAsm.Model.Execute (keccakCells)
 open LeanVM.Parameters
 
@@ -86,7 +85,7 @@ def roByte (j o : Nat) : UInt8 :=
   else if j = 6 then Field.Inv.spillBytes.getD o 0
   else if j = 7 then wb (if o % 16 < 8 then (keccakCells.getD (o / 16) (0, 0)).1
       else (keccakCells.getD (o / 16) (0, 0)).2) (o % 8)
-  else if j = 8 then wb (keccakRC.getD (o / 8) 0).toNat (o % 8)
+  else if j = 8 then ProverAsm.Statement.Keccak.rcBytes.getD o 0
   else if 10 ≤ j ∧ j < 17 then Field.Inv.spillBytes.getD o 0
   else if j = 17 then wb (frobW (o / 2048) (o % 2048 / 8)).toNat (o % 8)
   else if j = 18 then (if 32 ≤ o then wb (Kraken.label! tableClosureLabel).toBitVec.toNat (o - 32) else 0)

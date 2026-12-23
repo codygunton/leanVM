@@ -41,8 +41,8 @@ callees' lookups (`lookupLabels`), `17` `FROBENIUS`, `18` the closure's vtable, 
 `20`, `21` the strings `ExecError::new` reads (`errConsts`). -/
 def roSecs : List (Label × Nat) :=
   [(jtLabel 0, 64), (jtLabel 1, 16), (jtLabel 2, 24), (hintNamesLabel, 16), (hintNamesRelLabel, 64),
-    (lcpi0Label, 16), (lcpi1Label, 16), (cellPartsLabel, 272), (keccakRcLabel, 192),
-    (zeroWordLabel, 24)] ++ lookupLabels.map (·, 16) ++
+    (lcpi0Label, 16), (lcpi1Label, 16), (cellPartsLabel, 272),
+    (ProverAsm.Statement.Keccak.rcLabel, 192), (zeroWordLabel, 24)] ++ lookupLabels.map (·, 16) ++
     [(Field.Inv.frobLabel, 6144), (vtableLabel, 40), (tableLabel, 664), (unknownFnLabel, 12),
       (lineTemplateLabel, 13)]
 
@@ -73,7 +73,7 @@ def lay : X64ElfLayout where
   rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
-theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
+theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
 instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
@@ -115,7 +115,7 @@ theorem addr_lcpi0 : addrOf lcpi0Label = BitVec.ofNat 64 (roAddr 5) := host_ro (
 theorem addr_lcpi1 : addrOf lcpi1Label = BitVec.ofNat 64 (roAddr 6) := host_ro (j := 6) (by decide)
 theorem addr_cellParts : addrOf cellPartsLabel = BitVec.ofNat 64 (roAddr 7) :=
   host_ro (j := 7) (by decide)
-theorem addr_keccakRc : addrOf keccakRcLabel = BitVec.ofNat 64 (roAddr 8) :=
+theorem addr_rc : addrOf ProverAsm.Statement.Keccak.rcLabel = BitVec.ofNat 64 (roAddr 8) :=
   host_ro (j := 8) (by decide)
 theorem addr_zeroWord : addrOf zeroWordLabel = BitVec.ofNat 64 (roAddr 9) :=
   host_ro (j := 9) (by decide)
@@ -161,12 +161,12 @@ def jtVal (t j : Nat) : BitVec 32 :=
 /-- Each target is its label's directive in the code. -/
 theorem jt_label : ∀ t < 3, ∀ j < jtSize t,
     ExecuteMem.code[jtTarget t j]? = some (Kraken.Directive.label (jtTgt t j)) := by
-  heavy_decide
+  decide +kernel
 
 /-- Each entry reaches its target's label from its table. -/
 theorem jt_val : ∀ t < 3, ∀ j < jtSize t,
     BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Kraken.label! (jtTgt t j)).toBitVec := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The GOT -/
 
@@ -175,8 +175,8 @@ theorem host_got : ∀ l ∈ runtimeSyms,
     gotAddr l = gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
   have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2
   have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec =
-      gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by heavy_decide
-  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by heavy_decide
+      gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
+  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by decide +kernel
   intro l hl
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
   unfold gotAddr
