@@ -149,7 +149,7 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
     (fresh2_none (Nat.le_of_eq (rfl : (c678 t.val).rs.length = 25)))
     (fun q hq => ?_) (fun q hq => ?_)
-    (PB.stack hpre hpb hb' (fun _ _ => rfl) hso hk hR fun σ ⟨hxl, hcw, hnb⟩ => ?_)
+    (PB.stack hpre hpb hb' (fun _ _ => rfl) hso hk hR fun σ hBx ⟨hxl, hcw, hnb⟩ => ?_)
   · simp only [show (c670 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -169,7 +169,8 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rcases hnb with h0 | hnb
   · exact absurd h0 hnz
   refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le⟩,
-    ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.1.kept hk, hnb.2.2⟩
+    ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.1.kept hk, hnb.2.2.1,
+    hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.stack hpre hBx hxl.built hso hR hb)⟩
 
 /-- **`c641 → c670`**, `next`'s `malloc(24 cap)` (`cap` the code's capacity off `layers[level]`'s
 length): at `c670` with the current level (`CurW`, ghosts 61, 62, 84 off its header) and `next`'s
@@ -347,7 +348,34 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       simp only [NextBlk]
       rw [hc, e60, ← hrdi', e61, e62, hlenN]
       refine ⟨by rw [hl']; exact List.mem_cons_self .., ⟨hh.1, hh.2.1, fun i hi => ⟨?_, (hh.2.2 i hi).2.1⟩⟩, halg,
-        fun i hi hin => ?_⟩
+        fun i hi hin => ?_, fun b hob i hi hin => ?_⟩
+      rotate_right
+      · /- `next`'s bytes were the runtime's or not data memory: in no live block `BL` tracks -/
+        have hgo : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120) ∨ j = 44) →
+            gC σ641 [(.rax, 60)] [] env st2.data j = g j := fun j hj => by
+          have : j ≠ 60 ∧ j ≠ 61 ∧ j ≠ 62 ∧ j ≠ 84 := by
+            rcases hj with ⟨t', rfl⟩ | hj | rfl <;> first | omega | (fin_cases t' <;> decide)
+          exact hg' j this.1 this.2.1 this.2.2.1 this.2.2.2
+        have hfr : ∀ x, ¬RtFoot σ Sr st1.data x →
+            ¬(σ.own x ∨ scratch st1.data Sr x ∨ False ∨ (st1.data.dmem.get? x).isNone) := fun x h hr => h (by
+          rcases hr with hr | hr | hr | hr
+          exacts [.inl hr, .inr (.inl hr), hr.elim, .inr (.inr hr)])
+        have hb1 := OldBlk.frame hso2 (fun t' ht j hj i hi => ?_) (fun j hj i hi => ?_) ((OldBlk.congr hgo).mp hob)
+        · have hpos : 0 < b.2 := by unfold InRange at hin; omega
+          have hlvb := OldBlk.live hB hxl1 hb1 hpos
+          obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+          rcases (hh.2.2 i hi).1 with h | h | h
+          · exact hla.1 _ hlvb j hj (e ▸ h)
+          · have := (hla.2.2 _ hlvb).1 j hj
+            rw [← e, Option.isNone_iff_eq_none.mp h] at this
+            cases this
+          · exact h
+        · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
+          obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
+          rw [e]
+          exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hL.2.2.1 (hL.2.2.2.1.mono fun _ => taken_freed) hlt)
+        · rw [off, addr_add]
+          exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (by omega))
       swap
       · /- the current level's scalars were live: none the runtime's, all data memory -/
         rcases hblk with hc0 | ⟨hlq, -⟩

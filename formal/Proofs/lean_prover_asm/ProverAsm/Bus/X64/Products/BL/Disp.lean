@@ -164,21 +164,29 @@ theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   dsimp only
   omega
 
-/-- **`XN` across writes to the stack**, under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84). -/
+/-- **`XN` across writes to the stack**, from the cut's runtime facts (`RtB`), under ghosts `g'` that
+keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees' layers'). -/
 theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
-    {g g' : Nat → BitVec 64} {d d' : MachineData} (h : XN σ0 m0 T sc.lines a t σ g d)
-    (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84) → g' j = g j)
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
+    (h : XN σ0 m0 T sc.lines a t σ g d)
+    (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
+      (111 ≤ j ∧ j < 120)) → g' j = g j)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, W x → scratchRet m0 S x) : XN σ0 m0 T sc.lines a t σ g' d' := by
   have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy h => rtMem_not_stack hpre hy (hR y h)
   have hF : ∀ y, InRegions (freedB a) y → ¬W y := fun y hy h => regions_not_stack hpre (freed_regions hy) (hR y h)
-  have e44 := hg 44 (by omega)
-  have e58 := hg 58 (by omega)
-  have e60 := hg 60 (by omega)
-  have e61 := hg 61 (by omega)
-  have e62 := hg 62 (by omega)
-  have e72 := hg 72 (by omega)
-  have e84 := hg 84 (by omega)
+  have e44 := hg 44 (.inl rfl)
+  have e58 := hg 58 (.inr (.inl rfl))
+  have e60 := hg 60 (.inr (.inr (.inl rfl)))
+  have e61 := hg 61 (.inr (.inr (.inr (.inl rfl))))
+  have e62 := hg 62 (.inr (.inr (.inr (.inr (.inl rfl)))))
+  have e72 := hg 72 (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))
+  have e84 := hg 84 (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))
+  have hgo : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120) ∨ j = 44) → g' j = g j := fun j hj => by
+    rcases hj with hj | hj | rfl
+    · exact hg j (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hj))))))))
+    · exact hg j (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hj))))))))
+    · exact e44
   have hhdr : hdrL g' = hdrL g := by rw [hdrL, hdrL, e44, e58]
   have hnew := h.loop.built.2.1
   have hword : ∀ {o v : Nat}, o + 8 ≤ 24 → UsizeAt d.dmem (off (hdrL g) o) v → UsizeAt d'.dmem (off (hdrL g) o) v :=
@@ -192,7 +200,8 @@ theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       by rw [e84, e62]; exact h.cur.2.2⟩, ?_⟩
   simp only [NextBlk] at hnb ⊢
   rw [e60, e61, e62, e84]
-  exact ⟨hnb.1, hnb.2.1.kept hk, hnb.2.2⟩
+  exact ⟨hnb.1, hnb.2.1.kept hk, hnb.2.2.1, hnb.2.2.2.1,
+    fun b hb => hnb.2.2.2.2 b (OldBlk.stack hpre hB h.loop.built hs hR ((OldBlk.congr hgo).mp hb))⟩
 
 /-- **`c678 → c704`**, the dispatch's branch (`|cur| > 8191`): the closure's environment written
 (`envW`), `next`'s length (ghost 85); `XD`. -/
@@ -237,7 +246,9 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (fun q hq => ?_) (fun q hq => ?_)
     (PB.stack hpre hpb hb' (fun j hj => hout j (by rcases hj with rfl | rfl | ⟨t', rfl⟩ | hj | hj <;>
         first | decide | (fin_cases t' <;> decide) | omega)) hso hk hR
-      fun σ hxn => ⟨hxn.stack hpre (fun j hj => hout j (by omega)) hso hk hR, by rw [hout 62 (by decide)]; exact hbig⟩)
+      fun σ hB hxn => ⟨hxn.stack hpre hB (fun j hj => hout j (by
+        rcases hj with h | h | h | h | h | h | h | ⟨t', rfl⟩ | h <;> first | omega | (fin_cases t' <;> decide)))
+        hso hk hR, by rw [hout 62 (by decide)]; exact hbig⟩)
   · simp only [show (c678 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -301,7 +312,7 @@ theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hla : LiveApart σ st.data.dmem := hB.rt.2.1.1
   have hnb := hxn.next
   simp only [NextBlk] at hnb
-  obtain ⟨-, hnew, halg, hap⟩ := hnb
+  obtain ⟨-, hnew, halg, hap, -⟩ := hnb
   have hcap : (g 62).toNat / 4 ≤ ((g 62).toNat / 4 + (g 84).toNat + 3) / 4 * 4 := by omega
   have hl := hb.loc
   have := (rspOf m0).isLt

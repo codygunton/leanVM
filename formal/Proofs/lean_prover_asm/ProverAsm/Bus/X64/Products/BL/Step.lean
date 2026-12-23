@@ -178,7 +178,7 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         · fin_cases t <;> decide
         · omega
         · omega))
-      hso hk hR fun σ ⟨ls, h, hlo⟩ =>
+      hso hk hR fun σ _ ⟨ls, h, hlo⟩ =>
         ⟨ls, R.LayersAt.keep h hso hk hN (fun y hy => hAr y (freed_regions hy)), hlo⟩
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
     (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => ?_)
