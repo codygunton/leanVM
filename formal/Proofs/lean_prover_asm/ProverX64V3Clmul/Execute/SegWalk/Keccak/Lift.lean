@@ -2,6 +2,11 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Base.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cells.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Err
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Exits
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpLift
 public import ProverX64V3Clmul.Execute.SegWalk.Swap
@@ -12,7 +17,9 @@ import ProverAsm.Heavy
 # `walk::<Segment>`'s `KECCAK` handler (x86-64): the loop's obligation
 
 `keccak_ok`: op `5` (`KECCAK`) meets `Loop.OpOk`, given its open pieces' obligations
-(`OpenPieces`; the base's is `Base.base_spec`). From the loop's `OpPre` and `OpModel`:
+(`OpenPieces`) and its callees' contracts (`SegKeccakCallees`), from which the proved pieces'
+obligations follow (`OpenPieces.pieces`: `Cells.cells_spec`, `Reads.reads_spec`,
+`Input.input_spec`, `Base.base_spec`, `Row.row_spec`). From the loop's `OpPre` and `OpModel`:
 
 - the handler's precondition (`pre_of`): an op handler's (`OpPre.toOp`); the op's fields
   (`LoopKit.opAt_keccak`) and its 48 bytes, shared reads, so mapped and apart from the frame;
@@ -163,30 +170,28 @@ def PieceOk (rt : Runtime) (S : Nat)
     (P : Nat → OpCtx → BitVec 64 → VecHdr → Array KeccakState → Prop) : Prop :=
   ∀ k, Placed code k → ∀ (c : OpCtx) la hk ks, c.rt = rt → c.S = S → P k c la hk ks
 
-/-- **The pieces' obligations at every entry** but the base's, which `Base.base_spec` proves. -/
+/-- **The pieces' obligations at every entry** not proved yet. -/
 structure OpenPieces (rt : Runtime) (S : Nat) : Prop where
-  cells : PieceOk rt S CellsSpec
-  reads : PieceOk rt S ReadsSpec
-  input : PieceOk rt S InputSpec
   rounds : PieceOk rt S RoundsSpec
   unplaced : PieceOk rt S UnplacedSpec
   placed : PieceOk rt S PlacedSpec
-  row : PieceOk rt S RowSpec
 
-/-- **The pieces' obligations at every entry**: the open ones and the base's, from
-`ExecError::new`'s contract. -/
+/-- **The pieces' obligations at every entry**: the open ones, and the proved ones from the
+callees' contracts (`cells`, `reads`, `input`, the base, `row`). -/
 theorem OpenPieces.pieces {rt : Runtime} {S : Nat} (U : OpenPieces rt S)
-    (hE : ExecErrorNewSpec rt S) {k : Nat} (hpl : Placed code k) {c : OpCtx} (hrt : c.rt = rt)
+    (C : SegKeccakCallees rt S) {k : Nat} (hpl : Placed code k) {c : OpCtx} (hrt : c.rt = rt)
     (hS : c.S = S) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
-    Pieces k c la hk ks where
-  cells := U.cells k hpl c la hk ks hrt hS
-  reads := U.reads k hpl c la hk ks hrt hS
-  input := U.input k hpl c la hk ks hrt hS
-  rounds := U.rounds k hpl c la hk ks hrt hS
-  base := Base.base_spec hpl (by rw [hrt, hS]; exact hE)
-  unplaced := U.unplaced k hpl c la hk ks hrt hS
-  placed := U.placed k hpl c la hk ks hrt hS
-  row := U.row k hpl c la hk ks hrt hS
+    Pieces k c la hk ks := by
+  subst hrt hS
+  exact
+    { cells := Cells.cells_spec hpl C.errNew
+      reads := Reads.reads_spec hpl C.row.over C.row.pend C.errNew
+      input := Input.input_spec hpl C.keccakInput C.keccakFault C.lanesGrowOne
+      rounds := U.rounds k hpl c la hk ks rfl rfl
+      base := Base.base_spec hpl C.errNew
+      unplaced := U.unplaced k hpl c la hk ks rfl rfl
+      placed := U.placed k hpl c la hk ks rfl rfl
+      row := Row.row_spec hpl C }
 
 /-- **The handler's read-only data from the loop's** (`Consts`, from `Held.kconsts`): each table
 not wrapping, off the callees' stack and return slot, none of its bytes the runtime's, the
@@ -346,10 +351,10 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
   · exact .done _ (.inr hs)
 
 /-- **`KECCAK` meets the loop's obligation** (`OpOk`, op `5`), given its open pieces' obligations
-(`OpenPieces`) and `ExecError::new`'s contract on the callees' stack below the walk's frame and
-its return slot. -/
+(`OpenPieces`) and its callees' contracts (`SegKeccakCallees`) on the callees' stack below the
+walk's frame and its return slot. -/
 theorem keccak_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
-    (hP : OpenPieces rt (S - (walkFrame + 8))) (hE : ExecErrorNewSpec rt (S - (walkFrame + 8))) :
+    (hP : OpenPieces rt (S - (walkFrame + 8))) (hC : SegKeccakCallees rt (S - (walkFrame + 8))) :
     OpOk K LK rt S 5 := by
   intro k hpl c s op m hIs htag P M
   obtain ⟨mo, tail, b8, cap, out, x, flags, rfl⟩ :
@@ -359,7 +364,7 @@ theorem keccak_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | _ => simp only [opTag] at htag; omega
   have hPc : ∀ la hk ks, Pieces k (c.opc s m) la hk ks := fun la hk ks ↦ by
     obtain ⟨-, -, hrt, hS⟩ := hIs
-    exact hP.pieces hE hpl hrt (by rw [← hS]; rfl) la hk ks
+    exact hP.pieces hC hpl hrt (by rw [← hS]; rfl) la hk ks
   exact keccak_post hpl hPc P M
 
 end

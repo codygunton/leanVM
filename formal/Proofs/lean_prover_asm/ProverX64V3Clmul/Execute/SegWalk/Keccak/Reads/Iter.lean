@@ -296,7 +296,7 @@ theorem iter_tail (hp : Placed code k) (hO : OverSpec c.rt c.S)
       (Q' := (rcOf c (copyM (st cells c.s i) (cells.getD i 0)) ms1.data σc hc tbc).qE
         (cells.getD i 0))
       ⟨(gE_keep _ _ (by decide) (by decide) (by decide) (by decide)).trans h30, σc, hc, tbc,
-        RowKit.RC.Pre.seg P', trivial⟩
+        RowKit.RC.Loc.seg P'.toLoc, trivial⟩
     have hown : (copyM (st cells c.s i) (cells.getD i 0)).seg.own = (st cells c.s i).seg.own :=
       (copyM_fields _ _).2.1
     obtain ⟨d1, pc1⟩ := ms1
@@ -398,7 +398,7 @@ theorem x_next (hp : Placed code k) (hi : i < 17) {m' : MachineData} {σ' : RtSt
     have hEr := At.rebase hE1 P'' (by decide +kernel) (by decide +kernel)
       (Q' := (r'.after (sB r'.s a) ms3.data σc hc tbc).qE (cells.getD (i + 1) 0))
       ⟨(gE_keep _ _ (by decide) (by decide) (by decide) (by decide)).trans h30, σc, hc, tbc,
-        RowKit.RC.Pre.seg P'', trivial⟩
+        RowKit.RC.Loc.seg P''.toLoc, trivial⟩
     obtain ⟨d3, pc3⟩ := ms3
     change pc3 = _ at hpc3
     subst hpc3

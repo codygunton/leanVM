@@ -176,10 +176,10 @@ theorem from_C2 (B : r.BPre a) (hp : Placed code k) {g : Nat → BitVec 64} {st 
   refine hA.walk hp wC2 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩ <;>
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf, and_true] at hc
   · rw [top_eval (env := C2.envAt k g st.data) hK] at hc
-    exact .done _ (.inl ⟨_, RowKit.RC.cell_tag B (o := 56) rC2 hA (Match.fixS hm) hpc okX mc1 mc2
+    exact .done _ (.inl ⟨_, RowKit.RC.cell_tag B.toBLoc (o := 56) rC2 hA (Match.fixS hm) hpc okX mc1 mc2
       mc3, hK', by simpa using hc⟩)
   · rw [top_eval (env := C2.envAt k g st.data) hK] at hc
-    exact .done _ (.inr (.inl ⟨_, RowKit.RC.cell_tag B (o := 56) rC2 hA (Match.fixS hm) hpc okW mc1
+    exact .done _ (.inr (.inl ⟨_, RowKit.RC.cell_tag B.toBLoc (o := 56) rC2 hA (Match.fixS hm) hpc okW mc1
       mc2 mc3, hK', by simpa using hc⟩))
 
 /-- **From the push's slot** (`H`): the pending count pushed, `nbump` raised; `X` or `W` by the
@@ -198,10 +198,10 @@ theorem from_H (B : r.BPre a) (hp : Placed code k) {g : Nat → BitVec 64} {st :
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf, and_true] at hc
   · -- 9628, `KeccakInput`
     rw [top_not_eval (env := H.envAt k g st.data) hK] at hc
-    exact .done _ (.inr (.inl ⟨_, RowKit.RC.pend_tag_b B rH hA hm hpc okW mh1 (nb := nbH) mh2
+    exact .done _ (.inr (.inl ⟨_, RowKit.RC.pend_tag_b B.toBLoc rH hA hm hpc okW mh1 (nb := nbH) mh2
       (fun _ h hb ↦ Deref.Read.nbH_eval h hb) mh3 hx mh4, hK', by simpa using hc⟩))
   · rw [top_not_eval (env := H.envAt k g st.data) hK] at hc
-    exact .done _ (.inl ⟨_, RowKit.RC.pend_tag_b B rH hA hm hpc okX mh1 (nb := nbH) mh2
+    exact .done _ (.inl ⟨_, RowKit.RC.pend_tag_b B.toBLoc rH hA hm hpc okX mh1 (nb := nbH) mh2
       (fun _ h hb ↦ Deref.Read.nbH_eval h hb) mh3 hx mh4, hK', by simpa using hc⟩)
 
 /-- **From the push's room** (`G`, or `Gr` back from `grow_one`) to its slot. -/
@@ -211,7 +211,7 @@ theorem from_G (B : r.BPre a) (hp : Placed code k) {g : Nat → BitVec 64} {st :
   obtain ⟨-, -, -, -, -, -, -, -, rG, -⟩ := rsp_read
   refine hA.walk hp wG ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
-  exact from_H B hp (RowKit.RC.pend_store B rG hA hm hpc ok_G_H) (Kq_gOf (by decide +kernel) hK)
+  exact from_H B hp (RowKit.RC.pend_store B.toBLoc rG hA hm hpc ok_G_H) (Kq_gOf (by decide +kernel) hK)
 
 theorem from_Gr (B : r.BPre a) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k Gr (r.qPend a) g st) (hK : Kq w v g) :
@@ -219,7 +219,7 @@ theorem from_Gr (B : r.BPre a) (hp : Placed code k) {g : Nat → BitVec 64} {st 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, rGr, -⟩ := rsp_read
   refine hA.walk hp wGr ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
-  exact from_H B hp (RowKit.RC.pend_store B rGr hA hm hpc ok_Gr_H) (Kq_gOf (by decide +kernel) hK)
+  exact from_H B hp (RowKit.RC.pend_store B.toBLoc rGr hA hm hpc ok_Gr_H) (Kq_gOf (by decide +kernel) hK)
 
 /-- **From the overlay cell** (`O2`): its count raised, `grow_one` if the pending counts are full,
 to the push. -/
@@ -235,10 +235,10 @@ theorem from_O2 (B : r.BPre a) (hp : Placed code k)
   rw [O2_eq] at hA
   refine hA.walk hp wO2 ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · obtain ⟨hm, hc, hpc⟩ := hl
-    exact from_G B hp (RowKit.RC.over_pend B (o := 56) (fl := [(0, 32, 48)]) rO2 hA
+    exact from_G B hp (RowKit.RC.over_pend B.toBLoc (o := 56) (fl := [(0, 32, 48)]) rO2 hA
       (Match.fixS hm) hc hpc hok mo0 (by decide) fl_ok) (Kq_gOf (by decide +kernel) hK)
   · obtain ⟨hm, -, hpc⟩ := hl
-    refine (RowKit.RC.over_grow B (o := 56) (fl := [(0, 32, 48)]) hG rO2 hA
+    refine (RowKit.RC.over_grow B.toBLoc (o := 56) (fl := [(0, 32, 48)]) hG rO2 hA
       (Match.fixS hm) hpc cg cw cc ch crd crs mo1 (by decide) fl_ok).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2
     · exact from_Gr B hp h2 (Kq_gC (by decide +kernel) hK)
@@ -261,7 +261,7 @@ theorem seg_frame_leaf (P : r.Pre) {A B : Cut2} (hrs : A.rs = rs0 ++ [])
   have hF := (RowKit.RC.Seg.frameOk P hS).1
   have hnwF : NoWrap (r.c.R - 8#64) 2808 := hF.noWrap
   obtain ⟨hk, hso⟩ := RowKit.RC.leaf_same hA hm hok
-  refine RowKit.RC.leaf_seg P hrs hrsp hA hS hm hok hl (fun a ⟨q, hq, _⟩ ↦ ?_) rfl rfl
+  refine RowKit.RC.leaf_seg P.toLoc hrs hrsp hA hS hm hok hl (fun a ⟨q, hq, _⟩ ↦ ?_) rfl rfl
     (H.agree hk fun a hfoot ↦ hso a fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ ?_)
   · rw [List.mem_filter] at hq
     have := (hlim q hq.1).1
@@ -334,11 +334,11 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       st1.pc = Host.addrOf (k + 5048) → r.s.own a = true → a / pageCells < r.c.n →
       Eventually (step1 Host.exe) (TailGoal k r a w v) st1 := by
     intro st1 hm hpc hown hpg
-    have hP := RowKit.RC.entry_page_u B hiS_ok (A := R0) rfl rR0 hA hm hpc (σx := [])
+    have hP := RowKit.RC.entry_page_u B.toBLoc hiS_ok (A := R0) rfl rR0 hA hm hpc (σx := [])
       (by decide) (by decide) ok_R0_S2 (hu hm k2 fun q hq ↦ by cases hq) hown hpg
     refine hP.walk hp wS2 ⟨trivial, trivial⟩ ⟨fun st2 hl ↦ ?_, trivial⟩
     obtain ⟨hm2, -, hpc2⟩ := hl
-    exact from_C2 B hp (RowKit.RC.page_cell B offS_ok rS2 hP hm2 hpc2 ok_S2_C2)
+    exact from_C2 B hp (RowKit.RC.page_cell B.toBLoc offS_ok rS2 hP hm2 hpc2 ok_S2_C2)
       (Kq_gOf (by decide +kernel) (Kq_gOf (by decide +kernel) hK))
   have toR1 : ∀ {S : SState}, RowKit.EdgeChk [] R0 R1 3 S [(0, 40, 48)] = true →
       ∀ st1 : MachineState, Match EE S st1.data → st1.pc = Host.addrOf (k + R1.i) →
@@ -372,7 +372,7 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       exact used_kept B rfl hR1 hS1 hm2 hkeep1 fun q hq ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
         subst hq; exact ⟨rfl, by decide⟩
-    have h1 := RowKit.RC.entry_over_u B hO (A := R1) rfl rR1 hR1 hm2 hpc2 hcall hwl hcov2 hhb
+    have h1 := RowKit.RC.entry_over_u B.toBLoc hO (A := R1) rfl rR1 hR1 hm2 hpc2 hcall hwl hcov2 hhb
       hrsp1 hrdi hrsi hx hu1 hown
     refine h1.bind fun st3 h3 ↦ ?_
     rcases h3 with h3 | h3

@@ -264,7 +264,7 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
     exact lt_trans (hlt _ (List.getElem_mem _)) (by decide)
   obtain ⟨σ', h', tb', P0⟩ := Mid.rc P D.toMid
   set X0 := xEn c out cells m with hX0
-  have hg := RowKit.RC.gE_gh P0 X0
+  have hg := RowKit.RC.gE_gh P0.toLoc X0
   have hrsEn : En.rs = rs0 ++ [] := rfl
   obtain ⟨b0, -, -⟩ := RowKit.RC.base_gh (k := k) hrsEn hg (d := m)
   have hgx : ∀ j, 18 ≤ j → j ≠ 20 → j ≠ 27 → j ≠ 33 →
@@ -284,7 +284,7 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
       omega] at this
   have hEn : (rcOf c c.s m σ' h' tb').At k En (fun _ _ ↦ True)
       ((rcOf c c.s m σ' h' tb').gE X0) ⟨m, Host.addrOf (k + 4950)⟩ := by
-    refine RowKit.RC.entry_at P0 X0 (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) trivial
+    refine RowKit.RC.entry_at P0.toLoc X0 (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) trivial
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl
       · show m.regs.get64 .r13 = (rcOf c c.s m σ' h' tb').gE X0 50
@@ -363,7 +363,7 @@ theorem en_loop (hp : Placed code k) (P : Pre c mo tail b8 cap out x flags la hk
   refine hEn.walk hp wEn ⟨trivial, trivial⟩ ⟨fun ms1 hl1 ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl1
   set env := En.envAt k ((rcOf c c.s m σ' h' tb').gE X0) m with henv
-  have hS1 := seg_write_leaf P0 (more := []) rfl rEn hEn (RowKit.RC.Pre.seg P0) hm hok (by decide)
+  have hS1 := seg_write_leaf P0 (more := []) rfl rEn hEn (RowKit.RC.Loc.seg P0.toLoc) hm hok (by decide)
   have hv : ∀ j, 18 ≤ j → j ≠ 20 → j ≠ 27 → j ≠ 33 → env.vars j = X0 j := hgx
   have hk : ∀ j, 18 ≤ j → j ≠ 20 → j ≠ 27 → j ≠ 33 → j ≠ 30 → j ≠ 55 → j ≠ 56 → j ≠ 52 →
       gOf σEn env j = X0 j := fun j h1 h2 h3 h4 h5 h6 h7 h8 ↦

@@ -219,7 +219,7 @@ theorem copy_seg (P : r.Pre) {A : Cut2} {j : Nat} (hrs : A.rs = rs0 ++ [(j, 32)]
       obtain ⟨rfl, rfl⟩ := hbq
       exact foot_not_frame H hF hfoot ((inRange_toNat hnwF).2 ⟨by omega, by omega⟩)
   have H' := H.scalars hk hag hmem hb hsc
-  exact leaf_seg P hrs hrsp hA hS hm hok (by decide)
+  exact leaf_seg P.toLoc hrs hrsp hA hS hm hok (by decide)
     (fun _ ⟨q, hq, _⟩ ↦ by simp [limCopy] at hq) hb.own (by rw [hmem]) H'
 
 /-- **An own cell's copy** (`Co` to `R0`): the read's lanes the cell's, `used` the entry's leaf's
@@ -352,11 +352,11 @@ theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       st1.pc = Host.addrOf (k + 5003) → r.s.own a = true → a / pageCells < r.c.n →
       Eventually (step1 Host.exe) (R0Goal k r a v) st1 := by
     intro st1 hm hpc hown hpg
-    have hP := RowKit.RC.entry_page_u B hiS_ok (A := E) rfl rE hA hm hpc (σx := σown)
+    have hP := RowKit.RC.entry_page_u B.toBLoc hiS_ok (A := E) rfl rE hA hm hpc (σx := σown)
       (by decide) (by decide) ok_E_P (hu_of u0 hm) hown hpg
     refine hP.walk hp wP ⟨trivial, trivial⟩ ⟨fun st2 hl ↦ ?_, trivial⟩
     obtain ⟨hm2, -, hpc2⟩ := hl
-    have hC := RowKit.RC.page_cell B offS_ok rP hP hm2 hpc2 ok_P_Co
+    have hC := RowKit.RC.page_cell B.toBLoc offS_ok rP hP hm2 hpc2 ok_P_Co
     refine At.walk96 B.pre hp (more := [(22, 32)]) rfl hC wCo ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ ?_, trivial⟩
     obtain ⟨hm3, -, hpc3⟩ := hl
     refine .done _ (.inl ⟨_, copy_own B hC hm3 hpc3 ?_ ?_ ?_ ?_⟩)
@@ -374,7 +374,7 @@ theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     have hx : NativeRustcX64.Sym.low .W32 (T.eval EE) = BitVec.ofNat 32 a := T_low h30 hacl
     have hu' := hu_of hu hm
     rw [O_eq] at hcall hcov
-    have h1 := RowKit.RC.entry_over_u B hO (A := E) rfl rE hA hm hpc hcall hwl hcov hhb hrsp1 hrdi
+    have h1 := RowKit.RC.entry_over_u B.toBLoc hO (A := E) rfl rE hA hm hpc hcall hwl hcov hhb hrsp1 hrdi
       hrsi hx hu' hown
     refine h1.bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | h2

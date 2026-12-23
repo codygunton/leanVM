@@ -176,10 +176,13 @@ eight obligations of `Cuts.lean`, `Pieces`) and lifted by `Keccak.keccak_ok` (`L
 precondition from the loop's (`keccak_steps`' header and block from `LoopKit.lanes_block`,
 `lanesPre_of`; `readsOff_of`), its end by `On.of_opStepL`, the general form of `On.of_opStepT`
 in which a run may also swap the Keccak steps' blocks and push one more state (`LoopKit.lanes_step`),
-and each error exit by `Keccak.exits_ok`. The base is proved (`Base.base_spec`). The read-only data
+and each error exit by `Keccak.exits_ok`. Proved pieces, from the callees' contracts
+(`Keccak.SegKeccakCallees`, built from `SegWalkCallees` by `SegWalkCallees.keccak`;
+`OpenPieces.pieces`): the cells (`Cells.cells_spec`), the reads (`Reads.reads_spec`), the input
+(`Input.input_spec`), the base (`Base.base_spec`), the row (`Row.row_spec`). The read-only data
 at every entry (`Keccak.consts_of`) comes from the loop's invariant (`Held.kconsts`), which the
-entry takes from `SegWalkPre.keccakConsts`. What stays open (`OpenHandlers`): the other pieces'
-obligations (`Keccak.OpenPieces`).
+entry takes from `SegWalkPre.keccakConsts`. What stays open (`OpenHandlers`): the rounds', the
+unplaced cells' and the placed cells' obligations (`Keccak.OpenPieces`).
 
 ## Internal panics
 

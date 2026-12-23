@@ -52,7 +52,7 @@ theorem rbOk_eval {B : Cut2} (hrs : B.rs = rs0 ++ []) {g : Nat → BitVec 64} (h
     {sc : SegMem GPow} {d : MachineData} {σc : RtState} {hc : SegHdrs} {tbc : Option GPowHdr}
     (P' : (r.after sc d σc hc tbc).Pre) {x : Sym} (hx : RbOk x = true) :
     x.eval (B.envAt k ((r.after sc d σc hc tbc).gE g) d) = x.eval (B.envAt k g d) := by
-  have hg' := RowKit.RC.gE_gh P' g
+  have hg' := RowKit.RC.gE_gh P'.toLoc g
   match x, hx with
   | .var j, hx =>
     simp only [RbOk, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at hx
@@ -82,9 +82,9 @@ theorem At.rebase {D : List (Nat × Nat × Nat)} {i : Nat} {regs : List (Reg64 �
     (r.after sc st.data σc hc tbc).At k (mkCut D i [] regs ws (ret := ret)) Q'
       ((r.after sc st.data σc hc tbc).gE g) ⟨st.data, Host.addrOf (k + i)⟩ := by
   have hg := hA.p.1
-  have hg' := RowKit.RC.gE_gh P' g
+  have hg' := RowKit.RC.gE_gh P'.toLoc g
   have hrs : (mkCut D i [] regs ws (ret := ret)).rs = rs0 ++ [] := rfl
-  refine RowKit.RC.entry_at P' g (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) hQ
+  refine RowKit.RC.entry_at P'.toLoc g (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) hQ
   · have h := List.all_eq_true.1 hregs p hp
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     show st.data.regs.get64 p.1 = p.2.eval ((mkCut D i [] regs ws (ret := ret)).envAt k
