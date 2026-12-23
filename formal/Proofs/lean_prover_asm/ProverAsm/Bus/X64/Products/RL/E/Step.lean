@@ -53,6 +53,34 @@ theorem eOk.lims {A : Cut2} {w : Option (List Leaf)} (h : eOk A w = true) :
     limsOk callee A eTgts (hsOf A.i) w = true :=
   (Bool.and_eq_true _ _ ▸ h).2
 
+/-- The calls of a walk from `A` returning to `C` (`callee`): the ghosts the leaf and the results set
+keep the base ones and miss `rlKeep`'s, the results' are keys, the new regions start past a
+`Plain` cut's 26, the leaf's and the callee's ranges are the stack's, RSP the return address's, the
+registers `regs` as given. -/
+def callR (A C : Cut2) (regs : List (Reg64 × Sym)) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .call _ n => n != C.i || (
+        let ex := exOf (callee n).res (callee n).resM
+        let σ := σOf ex A C l.S
+        KeepsBase σ && ex.all keyOk && decide (26 ≤ pOf σ ex A C) && σ.all (fun q => !rlKeep q.1) &&
+          !ex.any rlKeep && (limOf l.S ++ (callee n).clim).all StackLim &&
+          l.S.reg .rsp == some (.ptr 8 (-8)) && regs.all fun q => l.S.reg q.1 == some q.2)
+    | _ => true
+  | none => false
+
+theorem callR_leaf {A C : Cut2} {regs : List (Reg64 × Sym)} {lv : List Leaf} (h : callR A C regs (some lv) = true)
+    {l : Leaf} (hl : l ∈ lv) {lb : Label} (hs : l.stop = .call lb C.i) :
+    let ex := exOf (callee C.i).res (callee C.i).resM
+    let σ := σOf ex A C l.S
+    KeepsBase σ = true ∧ ex.all keyOk = true ∧ 26 ≤ pOf σ ex A C ∧ σ.all (fun q => !rlKeep q.1) = true ∧
+      ex.any rlKeep = false ∧ (∀ q ∈ limOf l.S ++ (callee C.i).clim, StackLim q = true) ∧
+      l.S.reg .rsp = some (.ptr 8 (-8)) ∧ ∀ q ∈ regs, l.S.reg q.1 = some q.2 := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hs, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true',
+    beq_iff_eq, List.all_eq_true] at h'
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h'
+  exact ⟨h1, List.all_eq_true.mpr h2, h3, List.all_eq_true.mpr h4, h5, h6, h7, h8⟩
+
 end
 
 end ProverAsm.Bus.X64.Products.RL.E

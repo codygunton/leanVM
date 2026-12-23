@@ -893,6 +893,50 @@ theorem rl_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (fun x hx => PoolFoot.not_stack hpre (hstk x (inLim_append.mpr (.inr (hG x hx)))))
     hGo (hb.next (fun j hj => gC_base hkeys hres hj) hdf) hgs hX'
 
+/-- **A word of the local area as a callee's out parameter** (8 bytes at offset `o` of region 8),
+a call entered from the local area's base (`hr`), memory kept since the cut and the runtime at `σ`
+(`RtAtM`): data memory that does not wrap, none of the runtime's or of the callee's stack, apart
+from the runtime's GOT slots (`posix_memalign`'s premises on `out`). -/
+theorem stack_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st) {d1 : MachineData}
+    (hk1 : Kept st.data.dmem d1.dmem) (hr : rspOf d1 = g 24 - 8#64) {σ : RtState}
+    (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d1) {o : Nat} (ho : o + 8 ≤ 3072) :
+    Mapped d1.dmem (g 24 + BitVec.ofNat 64 o) 8 ∧ NoWrap (g 24 + BitVec.ofNat 64 o) 8 ∧
+      (∀ i < 8, ¬σ.own (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∧
+        ¬scratchRet d1 Sr (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) ∧
+      GotApart (g 24 + BitVec.ofNat 64 o) 8 := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hA.p.1.loc
+  have he : (A.envAt k g st.data).regions[8]? = some (g 24, 3072) := by
+    show (A.regions g)[8]? = _
+    rw [hAs.region g (by omega)]; rfl
+  have hnw : (g 24).toNat + 3072 ≤ 2 ^ 64 := hA.wf.noWrap 8 _ _ he
+  have hb : (g 24 + BitVec.ofNat 64 o).toNat = (g 24).toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hx : ∀ i < 8, g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i = g 24 + BitVec.ofNat 64 (o + i) ∧
+      (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (g 24).toNat + o + i := fun i hi => by
+    have h1 : (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (g 24).toNat + o + i := by
+      rw [toNat_add_ofNat _ _ (by omega), hb]
+    exact ⟨BitVec.eq_of_toNat_eq (by rw [h1, toNat_add_ofNat _ _ (by omega)]; omega), h1⟩
+  /- the entry's stack -/
+  have hsr : ∀ y : BitVec 64, (g 24).toNat ≤ y.toNat → y.toNat < (g 24).toNat + 3072 → scratchRet m0 S y :=
+    fun y h1 h2 => (scratchRet_iff hs).mpr ⟨by omega, by omega⟩
+  have hk0 : Kept m0.dmem d1.dmem := hA.kept.trans hk1
+  have hs1 := callee_stackOk hpre hSr hA.p.1.loc hr hk0
+  have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
+  refine ⟨fun i hi => ?_, by unfold NoWrap; rw [hb]; omega, fun i hi => ⟨fun ho' => ?_, fun hc => ?_⟩, ?_⟩
+  · rw [(hx i hi).1]
+    exact hk1 _ (hA.wf.mapped 8 _ _ he (o + i) (by omega))
+  · exact rtMemT_not_stack hpre (hrt.2.2 _ ho') (hsr _ (by rw [(hx i hi).2]; omega) (by rw [(hx i hi).2]; omega))
+  · rw [scratchRet_iff hs1, hr, h8, (hx i hi).2] at hc
+    omega
+  · intro l hl i hi hin
+    rw [inRange_iff (by rw [hb]; omega), hb] at hin
+    exact (pre_rt hpre).2.2.2.2.2 l hl i hi (hsr _ (by omega) (by omega))
+
 end
 
 end

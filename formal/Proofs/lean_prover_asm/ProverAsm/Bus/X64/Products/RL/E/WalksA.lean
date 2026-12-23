@@ -111,6 +111,14 @@ theorem soZj : stackOk zj [c944] (run code jumpTargets stopsE (zj).i (zj).S) = t
 theorem soC944 : stackOk c944 [c967, c947] (run code jumpTargets stopsE (c944).i (c944).S) = true := by
   heavy_decide
 
+/-! ### The walks with stops and calls (`RL.walkR`, `callR`) -/
+
+theorem weTq : walkR tq [zs] [pm] (fun C => callee C.i) [] eStops (run code jumpTargets stopsE (tq).i (tq).S) = true := by
+  heavy_decide
+
+theorem crTq : callR tq pm [(.rdi, .ptr 8 672), (.rsi, .lit 128)] (run code jumpTargets stopsE (tq).i (tq).S) = true := by
+  heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Products.RL.E
