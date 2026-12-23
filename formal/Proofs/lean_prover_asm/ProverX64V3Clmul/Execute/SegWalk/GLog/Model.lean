@@ -128,7 +128,8 @@ theorem gLogOrS_bind {β : Type} (x : K) (b : Nat) (f : Fault) (s : SegMem GPow)
     (Machine.gLogOrS x b f s).bind (fun p ↦ g p.1 p.2) = gLogThen (s.gLogBelow x b) f g := by
   rw [gLogOrS_seg, gLogE, gLogRes_bind]
 
-/-- **A hint's read on a segment's machine** is `observe`'s word, through the instance's equation. -/
+/-- **A hint's read on a segment's machine** is `observe`'s word, through the instance's
+equation. -/
 theorem get_seg (s : SegMem GPow) (c : Nat) :
     Machine.get s c = ((s.observe c).1.word, (s.observe c).2) :=
   (congrArg (fun i : Machine (SegMem GPow) ↦ @Machine.get _ i s c)
@@ -187,6 +188,54 @@ theorem gLogBelow_find_some {e : Nat}
   simp only [h, Option.none_or, hc, hf]
 
 end
+
+end
+
+/-! ## What `g_log_below` changes: the segment's cache alone -/
+
+public section
+variable {T : Type} [ProverAsm.Model.Segments.SharedGPowTable T] (s : SegMem T) (x : K) (b : Nat)
+
+/-- **`g_log_below`'s machine** is the machine, or the machine with `x`'s logarithm cached. -/
+theorem gLogBelow_snd :
+    (s.gLogBelow x b).2 = s ∨
+      ∃ k, (s.gLogBelow x b).2 =
+        { s with seg.cache := fun y ↦ if y = x then some k else s.seg.cache y } := by
+  unfold SegMem.gLogBelow
+  split
+  · exact .inl rfl
+  · split
+    · exact .inl rfl
+    · exact .inr ⟨_, rfl⟩
+
+/-- **`g_log_below`'s logarithm is below the bound.** -/
+theorem gLogBelow_some_lt {e : Nat} {s' : SegMem T} (h : s.gLogBelow x b = (some e, s')) :
+    e < b := by
+  unfold SegMem.gLogBelow at h
+  split at h
+  · split at h
+    · exact (Option.some.inj (Prod.mk.inj h).1) ▸ ‹_›
+    · cases (Prod.mk.inj h).1
+  · split at h
+    · cases (Prod.mk.inj h).1
+    · split at h
+      · exact (Option.some.inj (Prod.mk.inj h).1) ▸ ‹_›
+      · cases (Prod.mk.inj h).1
+
+theorem gLogBelow_mem : (s.gLogBelow x b).2.mem = s.mem := by
+  rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]
+
+theorem gLogBelow_rows : (s.gLogBelow x b).2.seg.rows = s.seg.rows := by
+  rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]
+
+theorem gLogBelow_own : (s.gLogBelow x b).2.seg.own = s.seg.own := by
+  rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]
+
+theorem gLogBelow_nbump : (s.gLogBelow x b).2.seg.nbump = s.seg.nbump := by
+  rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]
+
+theorem gLogBelow_pending : (s.gLogBelow x b).2.seg.pending = s.seg.pending := by
+  rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]
 
 end
 

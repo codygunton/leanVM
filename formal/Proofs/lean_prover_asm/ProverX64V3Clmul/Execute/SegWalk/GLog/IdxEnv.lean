@@ -40,6 +40,20 @@ theorem ga_idx (a : BitVec 64) (k : Nat) :
     a + BitVec.ofNat 64 indexOff + BitVec.ofNat 64 k = a + BitVec.ofNat 64 (24 + k) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
+/-- RSP `R`, in a walk's environment. -/
+theorem genv_rsp {m : MachineData} {ex : List Region} {ret : BitVec 64} :
+    (Sym.ptr 0 8).eval (genv z m ex ret) = z.R := by
+  rw [show (Sym.ptr 0 8).eval (genv z m ex ret) = z.R - 8#64 + BitVec.ofNat 64 8 from
+    LoopEnv.env_ptr (show (gRegs z)[0]? = some (z.R - 8#64, frameRegBytes) from rfl) 8]
+  exact BitVec.sub_add_cancel _ _
+
+/-- The `GPow`, in a walk's environment. -/
+theorem genv_gpow {m : MachineData} {ex : List Region} {ret : BitVec 64} :
+    (Sym.ptr 2 0).eval (genv z m ex ret) = z.ga := by
+  rw [show (Sym.ptr 2 0).eval (genv z m ex ret) = z.ga + BitVec.ofNat 64 0 from
+    LoopEnv.env_ptr (show (gRegs z)[2]? = some (z.ga, gpowBytes) from rfl) 0]
+  exact BitVec.add_zero _
+
 /-- **The index's words** in a walk's environment: the slots' pointer (`32`), the slot count
 (`40`), the tags' pointer (`56`) and length (`64`). -/
 theorem genv_idx {ex : List Region} {ret : BitVec 64} {ih : IndexHdr} {t : Index}
@@ -59,14 +73,16 @@ theorem genv_idx {ex : List Region} {ret : BitVec 64} {ih : IndexHdr} {t : Index
   · rw [LoopEnv.load_of_wordAt hb h32, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · rw [LoopEnv.load_of_wordAt hb h56, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-/-- A block of the `GPow`'s: apart from the fixed regions. -/
-theorem gblock_fixed (H : HFrame z) {b : Region} (hb : b ∈ z.gh.blocks z.s.mem.g) :
+/-- A region of the segment's machine past the segment and the `GPow` (the page pointers, the
+pages, the segment's blocks, the `GPow`'s): apart from the fixed regions. -/
+theorem tail_fixed (H : HFrame z) {b : Region}
+    (hb : b ∈ (z.pgt, 8 * z.n) :: pageRegs z.pg z.n ++ z.h.blocks ++ z.gh.blocks z.s.mem.g) :
     ∀ r ∈ gRegs z, Apart b.1 b.2 r.1 r.2 := by
   have hd := H.on.held.disj.2
   unfold segRegions at hd
-  have hS := (List.pairwise_cons.mp hd).1 b (by simp [hb])
-  have hG := (List.pairwise_cons.mp (List.pairwise_cons.mp hd).2).1 b (by simp [hb])
-  have hF := H.frame.seg b (by simp [segRegions, hb])
+  have hS := (List.pairwise_cons.mp hd).1 b (List.mem_cons_of_mem _ hb)
+  have hG := (List.pairwise_cons.mp (List.pairwise_cons.mp hd).2).1 b hb
+  have hF := H.frame.seg b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb))
   intro r hr
   simp only [gRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl
@@ -74,18 +90,38 @@ theorem gblock_fixed (H : HFrame z) {b : Region} (hb : b ∈ z.gh.blocks z.s.mem
   · exact hS.symm
   · exact hG.symm
 
+/-- A block of the `GPow`'s: apart from the fixed regions. -/
+theorem gblock_fixed (H : HFrame z) {b : Region} (hb : b ∈ z.gh.blocks z.s.mem.g) :
+    ∀ r ∈ gRegs z, Apart b.1 b.2 r.1 r.2 :=
+  tail_fixed H (by simp [hb])
+
+/-- A block of the segment's: apart from the fixed regions. -/
+theorem hblock_fixed (H : HFrame z) {b : Region} (hb : b ∈ z.h.blocks) :
+    ∀ r ∈ gRegs z, Apart b.1 b.2 r.1 r.2 :=
+  tail_fixed H (by simp [hb])
+
+omit [Kraken.Labels] in
+/-- **A sub-region** of a region `b` of memory apart from the fixed regions, `n` bytes at `o`: a
+walk's own region, apart from the fixed ones. -/
+theorem sub_ok (hd : m.dmem = z.m0.dmem) {b : Region} (hm : Mapped z.m0.dmem b.1 b.2)
+    (hnw : NoWrap b.1 b.2) (hfix : ∀ r ∈ gRegs z, Apart b.1 b.2 r.1 r.2) {o n : Nat}
+    (hle : o + n ≤ b.2) (hn : 0 < n) :
+    ∀ e ∈ [(b.1 + BitVec.ofNat 64 o, n)], (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
+      ∀ r ∈ gRegs z, Apart e.1 e.2 r.1 r.2 := by
+  intro e he
+  simp only [List.mem_singleton] at he
+  subst he
+  exact ⟨⟨hd ▸ sub_mapped hm hle, sub_noWrap hnw hle hn⟩,
+    fun r hr ↦ sub_apart hnw hle hn (hfix r hr)⟩
+
 /-- **A sub-region of a `GPow`'s block**, `n` bytes at `o`: a walk's own region, apart from the
 fixed ones. -/
 theorem gsub_ok (H : HFrame z) (hd : m.dmem = z.m0.dmem) {b : Region}
     (hb : b ∈ z.gh.blocks z.s.mem.g) {o n : Nat} (hle : o + n ≤ b.2) (hn : 0 < n) :
     ∀ e ∈ [(b.1 + BitVec.ofNat 64 o, n)], (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧
-      ∀ r ∈ gRegs z, Apart e.1 e.2 r.1 r.2 := by
+      ∀ r ∈ gRegs z, Apart e.1 e.2 r.1 r.2 :=
   have hl := H.on.held.gLive b hb
-  intro e he
-  simp only [List.mem_singleton] at he
-  subst he
-  exact ⟨⟨hd ▸ sub_mapped hl.2.1 hle, sub_noWrap hl.2.2 hle hn⟩,
-    fun r hr ↦ sub_apart hl.2.2 hle hn (gblock_fixed H hb r hr)⟩
+  sub_ok hd hl.2.1 hl.2.2 (gblock_fixed H hb) hle hn
 
 /-- **At the tag byte of slot `q`** (`sTag t i`, `t` the tags, `i` `q`, RAX the `GPow`): region
 `3` the byte, read-only; the environment is well formed, the machine matches, the byte is the

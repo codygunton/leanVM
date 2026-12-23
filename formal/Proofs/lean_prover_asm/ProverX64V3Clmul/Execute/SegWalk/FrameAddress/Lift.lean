@@ -80,7 +80,7 @@ theorem hintOk (hI : CacheInsertSpec rt (S - (walkFrame + 8)))
   have hsp : Spec k (c.hctx s (hintAddr hp i) sid m) o := spec hpl hI' hE' P.toHandler hh
   refine Eventually.bind hsp fun st hst ↦
     hint_post P (fw := fw (c.hctx s (hintAddr hp i) sid m)) (kept := kept) (by simp [kept])
-      (fw_keep hnw s (hintAddr hp i) sid m) (exits := [9716])
+      (fw_keep hnw s (hintAddr hp i) sid m) (exits := [9716]) (sc := []) (by decide)
       (fun e he ↦ by rw [List.mem_singleton.1 he]; exact exit_9716 hpl) ?_
   unfold HintOut
   rcases hst with ⟨hpc, hlt, hN⟩ | ⟨hpc, hge, hO, hR⟩ | hs

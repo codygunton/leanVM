@@ -1,15 +1,16 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.Eval
+public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body.Copy
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Leaves
 
 /-!
-# `walk::<Segment>`'s `BitDecompose` handler (x86-64), the loop: from the head to the slot's cell
+# `walk::<Segment>`'s `BitDecompose` handler (x86-64), the loop: from the head to `ensure(t)`
 
 - `head_lane`: the bit's lane (`j = 192` is no leaf: `j < nbits ≤ 192`);
-- `lane_ens`: the bit, the cell `t = bb + j`, the value at `528(%rsp)`, `ensure(t)`;
-- `ens_next`: the own test, the page table's bound, then the own cell's page slot (`pg_leaf`,
-  `pgSlot_cell`) or `Segment::over` (`over_leaf`), to the slot's cell (`cell`).
+- `lane_ens`: the bit, the cell `t = bb + j`, the value at `528(%rsp)`, `ensure(t)`.
+
+From `ens` on, the loop's `put` is a `PutKit` copy (`Body.Copy`, `PutKit.run_ens`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Body
@@ -29,9 +30,6 @@ open ProverAsm.Model.Execute (maxCells wordOf wordBit)
 open LeanVM.Parameters (E)
 
 @[expose] public section
-
-/-- The frame words the loop's cuts state 16-aligned: `48(%rsp)`, `192(%rsp)`. -/
-def alOs : List Nat := [56, 200]
 
 /-- **An iteration's piece's facts**: the kit's (`LPre`: the handler's frame at the head, the
 loop's own ghosts, the cell below `2^28`), the bit's word's zero lanes. -/

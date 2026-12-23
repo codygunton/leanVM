@@ -120,20 +120,22 @@ theorem page_cell (B : r.BPre c) {coff : Sym} (hco : CellOff coff)
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **The cell's cut to `bump(c)`'s end**: the cell's count, `counts` and `nbump` raised,
-`bump(c)` done (`sB_own`); ghost 40 the pending counts' length, the segment's word at `64`. -/
+`bump(c)` done (`sB_own`); ghost 40 the pending counts' length, the segment's word at `64`. The
+code spills the count to the frame's `o` (region 0's, `32(%rsp)` by default). -/
 theorem cell_tag (B : r.BPre c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
-    {regs regt : List (Reg64 × Sym)} {ws : List Write} {coff : Sym}
+    {regs regt : List (Reg64 × Sym)} {ws wst : List Write} {coff : Sym} {o : Nat}
     (hrspA : (cellOf D ic regs ws coff).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k (cellOf D ic regs ws coff) (r.qCell c) g st) {S : SState}
     (hm : Match ((cellOf D ic regs ws coff).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + it))
-    (hok : EdgeChk [(40, .load 1 64 8)] (cellOf D ic regs ws coff) (tagOf D it regt) 3 S limCell =
-      true)
+    (hok : EdgeChk [(40, .load 1 64 8)] (cellOf D ic regs ws coff) (tagOf D it regt wst) 3 S
+      (limCellAt o) = true)
     (hwc : ∀ i < 4, findWrite 3 (24 + i) S.mem = some (cntS, i))
     (hwt : ∀ i < 4, findWrite 1 (260 + i) S.mem = some (.un .trunc .W32 countsS, i))
-    (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i)) :
-    r.At k (tagOf D it regt) (r.qTag c)
+    (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i))
+    (ho : o + 8 ≤ 1160 := by decide) :
+    r.At k (tagOf D it regt wst) (r.qTag c)
       (gOf [(40, .load 1 64 8)] ((cellOf D ic regs ws coff).envAt k g st.data)) st' := by
   have P := B.pre
   simp only [EdgeChk, Bool.and_eq_true] at hok
@@ -183,19 +185,19 @@ theorem cell_tag (B : r.BPre c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     rw [sB_own r.s hown]
     refine H.bumpOwn hk hown hacn (fun p hf hn1 hn2 hn3 ↦ hso p fun hin ↦ ?_) wCnt wCts wNb
     obtain ⟨q, hq, hin⟩ := inLim_range hin
-    simp only [limCell, List.mem_cons, List.not_mem_nil, or_false] at hq
+    simp only [limCellAt, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl
-    · rw [Env.base_eq h0] at hin
-      exact foot_not_frame H hF hf (inRange_of_off hF.noWrap (o := 40) (k := 8)
-        (by show 40 + 8 ≤ frameRegBytes; decide) hin)
+    · rw [Env.base_eq h0, show o + 8 - o = 8 by omega] at hin
+      exact foot_not_frame H hF hf (inRange_of_off hF.noWrap (o := o) (k := 8)
+        (by show o + 8 ≤ frameRegBytes; unfold frameRegBytes; omega) hin)
     · rw [Env.base_eq h1] at hin; exact hn2 hin
     · rw [Env.base_eq h1] at hin; exact hn3 hin
     · rw [Env.base_eq h3] at hin; exact hn1 hin
   have hSeg : r.Seg σc hc (sB r.s c) tbc st'.data :=
-    leaf_seg (sc' := sB r.s c) P hrs hrspA hA hS hm hok (by decide)
+    leaf_seg (sc' := sB r.s c) P hrs hrspA hA hS hm hok (limOk_cellAt ho)
       (fun a ha ↦ by
         obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
-        have hq' : q = (3, 24, 28) := by simpa [limCell] using hq
+        have hq' : q = (3, 24, 28) := by simpa [limCellAt] using hq
         subst hq'
         rw [h3] at hb
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
@@ -208,7 +210,7 @@ theorem cell_tag (B : r.BPre c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     show (Sym.load 1 64 8).eval (A.envAt k g st.data) = _
     rw [L.plen, sB_pending_own r.s hown]
     rfl
-  refine next (B := tagOf D it regt) (Q' := r.qTag c) hA hm hpc hok hcov hhi (by decide)
+  refine next (B := tagOf D it regt wst) (Q' := r.qTag c) hA hm hpc hok hcov hhi (by decide)
     (fresh2_none (by simp [tagOf, mkCut, rs0])) (fun q hq ↦ by simp [tagOf, mkCut] at hq) (by rfl)
     ⟨h40, σc, hc, tbc, hSeg, trivial⟩
 
