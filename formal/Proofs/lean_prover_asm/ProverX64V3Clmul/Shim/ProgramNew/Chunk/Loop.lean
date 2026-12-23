@@ -222,7 +222,7 @@ theorem H_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
     have hw : w < hiW r.prog.length cj := by
       have := of_decide_eq_false hc1
       omega
-    have hrt := hb.2.2.2.2.2.2.2.2.2.2
+    have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
     refine .done _ (.inr ⟨hw, _, hA.next (B := W) hm hpc (σ := σHW) (p := 11) (lim := []) ok_HW
       ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
@@ -270,7 +270,7 @@ theorem W_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
     · rw [h]; simp
     · rw [decide_eq_false h]
       exact beq_false_of_ne fun he => h ((addr_eq_iff (by omega) (by omega)).mp he)
-  have hrt := hb.2.2.2.2.2.2.2.2.2.2
+  have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   have hg : ∀ σ : List (Nat × Sym), (∀ j ∈ blkGhosts ++ [67, 69, 70, 71, 72], σ.lookup j = none) →
       ∀ j ∈ blkGhosts ++ [67, 69, 70, 71, 72], gOf σ (W.envAt r.k g st.data) j = g j :=
     fun σ h j hj => Coll.gOf_none (h j hj)

@@ -149,7 +149,7 @@ theorem phaseG_stack (hr : r.Ok rt S) {cj : Nat} {ex : List HeapBlock} {g : Nat 
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     (hR : ∀ a, R a → scratchRet r.m0 S a) : PhaseG rt r cj ex g d' := by
   obtain ⟨hb, h2⟩ := h
-  have hrt := hb.2.2.2.2.2.2.2.2.2.2
+  have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   exact ⟨blkG_congr hb (RtIn.agree hr.2 hrt hs hR) (RtIn.stack hr.2 hrt hs hk hdf hR), h2⟩
 
 /-- **`VecG` across writes on the stack.** -/
@@ -158,7 +158,7 @@ theorem vecG_stack (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × 
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     (hR : ∀ a, R a → scratchRet r.m0 S a) : VecG rt r cj es g d' := by
   obtain ⟨hp, he, h77, hL, hm, hnw⟩ := h
-  have hrt := hp.1.2.2.2.2.2.2.2.2.2.2
+  have hrt := hp.1.2.2.2.2.2.2.2.2.2.2.2
   have ha := RtIn.agree hr.2 hrt hs hR
   have hbuf : ∀ i < 32 * es.length, d'.dmem.get? (g 73 + BitVec.ofNat 64 i) =
       d.dmem.get? (g 73 + BitVec.ofNat 64 i) := by
@@ -279,9 +279,9 @@ theorem vecG_ghosts {cj : Nat} {es : List (Nat × Nat × Nat × Nat)} {g g' : Na
     {d : MachineData} (hg : ∀ j ∈ vecGhosts, g' j = g j) (h : VecG rt r cj es g d) :
     VecG rt r cj es g' d := by
   have e : ∀ j, j ∈ vecGhosts → g' j = g j := hg
-  obtain ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, hw, hs, hrt⟩, hcj, h67, h72⟩, he, h77, hL, hm, hnw⟩ := h
+  obtain ⟨⟨⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, hrt⟩, hcj, h67, h72⟩, he, h77, hL, hm, hnw⟩ := h
   rw [← e 31 (by decide), ← e 65 (by decide), ← e 73 (by decide)] at *
-  refine ⟨⟨⟨h1, h2, h3, by rw [e 40 (by decide)]; exact h4, by rw [e 36 (by decide)]; exact h5,
+  refine ⟨⟨⟨h1, h2, h3, h31, by rw [e 40 (by decide)]; exact h4, by rw [e 36 (by decide)]; exact h5,
     by rw [e 64 (by decide)]; exact h6, by rw [e 66 (by decide)]; exact h7, fun j hj => ?_, hw, hs, hrt⟩,
     hcj, by rw [e 67 (by decide)]; exact h67, by rw [e 72 (by decide)]; exact h72⟩, he,
     by rw [e 77 (by decide)]; exact h77, hL, hm, hnw⟩

@@ -21,12 +21,12 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `RtIn` at the runtime state `σ`. -/
+/-- `RtIn` at the runtime state `σ` (the same conjuncts, `TABLES`' provenance `TabFrom` last). -/
 def RtInAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (σ : RtState) (d : MachineData) : Prop :=
   d.df = false ∧ ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
     KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
-    ∀ b ∈ nb, b ∉ gPowBlocks d.dmem
+    (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom σ0 m0 d.dmem
 
 theorem rtIn_iff [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
     {nb : List HeapBlock} : RtIn rt σ0 m0 nb d ↔ ∃ σ, RtInAt rt σ0 m0 nb σ d := by
@@ -63,7 +63,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8}
 /-- A byte of the function's blocks is the runtime's at the entry or was not data memory then. -/
 theorem nb_bytes {nb : List HeapBlock} {σ : RtState} {d : MachineData}
     (h : RtInAt rt σ0 m0 nb σ d) {a : BitVec 64} (ha : InRegions nb a) : σ0.own a ∨ Unm m0 a := by
-  obtain ⟨-, hrt, -, -, -, ⟨-, how⟩, -, -⟩ := h
+  obtain ⟨-, hrt, -, -, -, ⟨-, how⟩, -, -, -⟩ := h
   obtain ⟨b, hb, hin⟩ := ha
   obtain ⟨i, hi, rfl⟩ := Coll.off_of_inRange (hrt.2.1.1.2.2 b (how b hb).2.1).2.1 hin
   exact (how b hb).2.2 i hi
@@ -83,7 +83,7 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
       (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ G (b.1 + BitVec.ofNat 64 i)) :
     RtInAt rt σ0 m0 nb' σ' d2 := by
   have h0 := h
-  obtain ⟨hdf1, hrt, htab, hkl, hnl, ⟨hnd0, how⟩, hnf, hnt⟩ := h0
+  obtain ⟨hdf1, hrt, htab, hkl, hnl, ⟨hnd0, how⟩, hnf, hnt, htf⟩ := h0
   obtain ⟨hsv, hinv', hla', hso, hown', hgot'⟩ := hpost
   have hsafe : ∀ a, ¬σ0.own a → ¬Unm m0 a → ¬InRegions nb a := fun a h1 h2 hin =>
     (nb_bytes h hin).elim h1 h2
@@ -170,7 +170,7 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
           cases this
       · exact nb_bytes h (hG _ hp)
   refine ⟨hdf, ⟨hinv', ⟨hla', hgot'⟩, hown0⟩, ⟨fun i hi ho => ?_, ?_⟩, fun b hb => ?_, ?_, ⟨hnd,
-    fun b hb => ⟨(hla'.2.2 b (hlive b hb)).2.2.2.2.1, hlive b hb, hnewB b hb⟩⟩, ?_, ?_⟩
+    fun b hb => ⟨(hla'.2.2 b (hlive b hb)).2.2.2.2.1, hlive b hb, hnewB b hb⟩⟩, ?_, ?_, ?_⟩
   · have hs := (tables_safe hpre hi).1
     rcases hown' _ ho with hp | hp | hp
     · exact htab.1 i hi hp
@@ -206,6 +206,8 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
         rw [Option.isNone_iff_eq_none.mp hp] at this
         cases this
       · exact hbufB b ht 0 hpos (.inr (.inr (.inl hp)))
+  · rw [TabFrom, hgp]
+    exact htf
 
 /-- **The function's runtime across an allocation** of `n` bytes at `p` (not `0`). -/
 theorem RtInAt.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}
