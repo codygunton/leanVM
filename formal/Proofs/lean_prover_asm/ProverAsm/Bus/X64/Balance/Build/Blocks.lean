@@ -98,8 +98,8 @@ theorem edge_blk (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseE rt S σ0 m0 a XA A Q) g st)
     {extA : List (Nat × Nat)} (hrsA : A.rs = rsF ++ extA) (hlabA : A.labels = labsF)
     (hrs : B.rs = rsF ++ [(1411, 8), (1412, 40)]) (hro : B.ro = roF ++ [7, 8]) (hborn : B.born = [7])
-    (hbd : B.bounds = alignL) {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)}
-    (hok : leafOk A (.edge B 7 σo wo) lf = true) (hmiss : missesR XA lf = true) {st' : MachineState}
+    (hbd : B.bounds = alignL) {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)} {p : Nat}
+    (hp7 : 7 ≤ p) (hok : leafOk A (.edge B p σo wo) lf = true) (hmiss : missesR XA lf = true) {st' : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st') {s : Nat} (hs : s < 3)
     (hB : ∀ σ L, StateB rt σ0 m0 a σ L st'.data → RegOk σ0 S m0 A (entryB ++ XA) g L → Q σ L g st.data →
       ∃ b o, b < len a s ∧ (o, 8 * len a s) ∈ L ∧
@@ -126,7 +126,7 @@ theorem edge_blk (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   have hlo5 : ∀ r ∈ [2, 3, 4, 5, 6], r ∈ B.ro := by rw [hro]; decide
   have hro78 : 7 ∈ B.ro ∧ 8 ∈ B.ro := by rw [hro]; decide
   refine edge_stepE (XB := [8]) h hS hA hrsA hlabA hrs (by rw [hrs, rsF_eq]; rfl)
-    (by rw [hrs, rsF_eq, hborn]; rfl) (by rw [hbd]; rfl) hok hmiss hl fun σ L hs' _ hq => ?_
+    (by rw [hrs, rsF_eq, hborn]; rfl) (by rw [hbd]; rfl) hok hmiss hl (fun σ L hs' _ hq => ?_) hp7
   obtain ⟨b, o, hb, ho, e1411, e1412, hal, hq'⟩ := hB σ L hs' ‹_› hq
   obtain ⟨hnw, hin⟩ := side_range h hs (o := 40 * b) (n := 40) (by decide) (by omega)
   rw [← e1412] at hnw hin
@@ -212,7 +212,7 @@ theorem e1159_1065 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hc := cond_of hl.2.1 hc1
   simp only [end40, SBool.eval, Sym.eval, cmp_eq, add_eq, Bool.not_eq_true', beq_eq_false_iff_ne] at hc
   change BitVec.ofNat 64 40 + g 1004 ≠ g 1029 at hc
-  refine edge_blk h hS hA rfl rfl rfl rfl rfl rfl hok (List.all_eq_true.mpr fun _ _ => rfl) hl hs
+  refine edge_blk h hS hA rfl rfl rfl rfl rfl rfl (le_refl 7) hok (List.all_eq_true.mpr fun _ _ => rfl) hl hs
     fun σ L _ _ hq => ?_
   rw [← hg']
   obtain ⟨hSQ, hlt, hb, h1004, h33, h1013, h1020, h1029⟩ := hq
@@ -621,6 +621,318 @@ theorem step_c1159 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell 
   exact At2.walk hp hA hrun ⟨ret_edge h1 _ _, ret_edge h2 _ _, trivial⟩
     ⟨fun st' hl => .done _ (.inr ⟨_, e1159_1065 h hS hs hA h1 c1 g1 hl⟩),
      fun st' hl => .done _ (.inl (hnext h2 g2 st' hl)), trivial⟩
+
+
+/-! ## The block's head (1065) -/
+
+/-- Side `s`'s block `b`. -/
+def blkOf (a : BalanceArgs) (s b : Nat) : ProverAsm.Model.Bus.Balance.Block := (sideBs a s).getD b default
+
+/-- **After the terms' `malloc`** (1094): `SQ`; the block's facts (RBP, ghost 32, the block; R12, 33, the weights'
+count), region 7 (1412) the block; R15 (35) its coordinates' count `n`, between 1 and `r9max`, R14 (34) `48 n`;
+RAX (31) null or the newest block of `L`, `48 n` bytes. -/
+def Q1094 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
+  fun _ L g _ => SQ a L g ∧ BF a s 32 33 g ∧ g 1412 = g 1004 ∧
+    (g 35).toNat = (blkOf a s (g 32).toNat).coords.length ∧ 1 ≤ (g 35).toNat ∧ (g 35).toNat ≤ r9max ∧
+    g 34 = BitVec.ofNat 64 (48 * (g 35).toNat) ∧ (g 31 = 0 ∨ ∃ L', L = (g 31, 48 * (g 35).toNat) :: L')
+
+/-- **Block `b`'s coordinates' count**, read through a region at it. -/
+theorem ncoords {env : Env} (hin : a.InputsAt m0 env.mem0) {s b : Nat} (hs : s < 3) (hb : b < len a s) {r : Nat}
+    (h8 : env.base r = sideP m0 s + BitVec.ofNat 64 (40 * b)) :
+    env.load r 16 8 = BitVec.ofNat 64 (blkOf a s b).coords.length ∧ (blkOf a s b).coords.length < 2 ^ 64 := by
+  obtain ⟨-, hblk⟩ := side_blocks hin hs
+  obtain ⟨⟨p, ⟨cap, -, -, h16, -⟩, -⟩, -, -⟩ := hblk b hb
+  have e : blkOf a s b = (sideBs a s)[b] := by
+    unfold blkOf; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hb, Option.getD_some]
+  rw [e]
+  refine ⟨ProverAsm.Bus.X64.LayoutOf.DyingNext.load_usize ?_, h16.1⟩
+  rw [h8]
+  exact h16
+
+/-- A panic leaf is at a stop. -/
+theorem stop_ok (hp : Placed code k) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st)
+    (h0 : A.rs[0]? = some (17, fsz + 72)) {lf : Leaf} (hok : leafOk A .stop lf = true) {st' : MachineState}
+    (hl : lf.Holds (A.envAt k g st.data) k st') : Eventually (step1 Host.exe) AtStop st' := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨h1, h2⟩ := hok
+  have hst := hl.2.2
+  split at h1
+  · rename_i d hd
+    rw [hd] at hst
+    exact stop_leaf hp hA h0 hl.1 h2 (List.contains_iff_mem.mp h1) hst
+  · cases h1
+
+/-- A panic leaf returns nowhere. -/
+theorem ret_stop {A : Cut2} {lf : Leaf} (hok : leafOk A .stop lf = true) (env : Env) (k : Nat) :
+    lf.stop.RetOk env k := by
+  unfold leafOk at hok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨h1, -⟩ := hok
+  split at h1
+  · rename_i d hd; rw [hd]; trivial
+  · cases h1
+
+/-- **`c1138`'s aliases**: as `c1065`'s, and `32(%rsp)` region 8's base. -/
+theorem al1138 {s : Nat} {g : Nat → BitVec 64} {d : MachineData}
+    (h1411 : g 1411 = g (1163 + 4 * s) + g 31 * BitVec.ofNat 64 8) (h1004 : g 1004 = g 1412) :
+    ∀ q ∈ (c1138 s).aliases, q.1.eval ((c1138 s).envAt k g d) =
+      ((c1138 s).envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hb7 : ((c1138 s).envAt k g d).base 7 = g 1411 :=
+    Env.base_eq (show ((c1138 s).regions g)[7]? = some (g 1411, 8) by rw [Cut.regions_get]; rfl)
+  have hb8 : ((c1138 s).envAt k g d).base 8 = g 1412 :=
+    Env.base_eq (show ((c1138 s).regions g)[8]? = some (g 1412, 40) by rw [Cut.regions_get]; rfl)
+  intro q hq
+  simp only [c1138, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl
+  · rw [eval_mkAdd64, eval_mkBin, hb7, BitVec.ofInt_ofNat, BitVec.add_zero, mul_eq, h1411]; rfl
+  · rw [eval_mkAdd64, eval_mkBin, hb7, BitVec.ofInt_ofNat, BitVec.add_zero, mul_eq, h1411, BitVec.add_comm]; rfl
+  · show g 1004 = _
+    rw [hb8, BitVec.ofInt_ofNat, BitVec.add_zero, h1004]
+
+/-- **A block with no coordinates to its push** (1065 to 1138). -/
+theorem e1065_1138 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {s : Nat} (hs : s < 3)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
+      (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g st)
+    {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)}
+    (hok : leafOk (c1065 s) (.edge (c1138 s) 8 σo wo) lf = true) (hmiss : missesR [8] lf = true)
+    (hg : hasG (c1065 s) (c1138 s) [] w1065vs0 lf = true) {st' : MachineState}
+    (hl : lf.Holds ((c1065 s).envAt k g st.data) k st') :
+    At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1138 s) (BaseE rt S σ0 m0 a [8] (c1138 s) (Q1138 a s))
+      (gOf (sigmaOf (c1065 s) (c1138 s) lf.S) ((c1065 s).envAt k g st.data)) st' := by
+  set env := (c1065 s).envAt k g st.data
+  set g' := gOf (sigmaOf (c1065 s) (c1138 s) lf.S) env with hg'
+  have hv : ∀ j v, (j, v) ∈ w1065vs0 → g' j = v.eval env := fun j v hj => gS hg env hj
+  have hk : ∀ j ∈ keepS, g' j = g j := fun j hj => hv j (.var j) (List.mem_append_right _ (keepSV_mem j hj))
+  have hlow : ∀ j < 31, g' j = g j := fun j hj => gOf_low (leafOk_edge_low hok).2 _ hj
+  have hkm := keepS_mem hs
+  have hb8 : env.base 8 = g 1412 :=
+    Env.base_eq (show ((c1065 s).regions g)[8]? = some (g 1412, 40) by rw [Cut.regions_get]; rfl)
+  have e1004 : g' 1004 = g 1412 := by
+    rw [hv 1004 (.ptr 8 0) (by simp [w1065vs0])]
+    show env.base 8 + BitVec.ofInt 64 0 = _
+    rw [hb8, BitVec.ofInt_ofNat, BitVec.add_zero]
+  have e1412 : g' 1412 = g 1412 := by
+    rw [hv 1412 (.ptr 8 0) (by simp [w1065vs0])]
+    show env.base 8 + BitVec.ofInt 64 0 = _
+    rw [hb8, BitVec.ofInt_ofNat, BitVec.add_zero]
+  have e31 : g' 31 = g 31 := hv 31 (.var 31) (by simp [w1065vs0])
+  have e1411 : g' 1411 = g 1411 := hv 1411 (.var 1411) (by simp [w1065vs0])
+  refine edge_blk h hS hA rfl rfl rfl rfl rfl rfl (by decide) hok hmiss hl hs fun σ L _ _ hq => ?_
+  rw [← hg']
+  obtain ⟨hSQ, h32, h34, h1013, hb, h1412, h1411, h1029⟩ := hq
+  obtain ⟨hp, -⟩ := side915 h hs hA hSQ.1
+  have hne : sideBs a s ≠ [] := List.ne_nil_of_length_pos (show 0 < len a s by omega)
+  refine ⟨(g 31).toNat, g (1163 + 4 * s), hb, (hSQ.1.1.2 s hs hne).1, by rw [e1411, h1411],
+    by rw [e1412, h1412, hp], al1138 (by rw [e1411, h1411, hk _ hkm.2.2.2.2.1, e31, mul8_ofNat]) (by rw [e1004, e1412]),
+    hSQ.keep hk hlow, ?_⟩
+  refine ⟨by rw [e31]; exact hb, by rw [e1004, h1412, hk _ hkm.1, e31],
+    by rw [hv 32 (.var 34) (by simp [w1065vs0]), hk _ hkm.2.2.2.1]; exact h34,
+    by rw [hv 1013 (.var 1013) (by simp [w1065vs0]), hk _ hkm.2.2.1]; exact h1013,
+    by rw [hv 1020 (.var 32) (by simp [w1065vs0])]; exact h32,
+    by rw [hv 1029 (.var 1029) (by simp [w1065vs0]), hk _ hkm.1]; exact h1029⟩
+
+
+/-- The terms' `malloc` from `c1065 s`: `48 n` bytes for the block's `n` coordinates, back at `c1094 s`. -/
+def call1065 (s : Nat) : CallB :=
+  { B := c1094 s, p := 8, res := [(.rax, 31)], args := [(.rdi, mul48 (.load 8 16 8))] }
+
+omit [Host] in
+theorem mul48_toNat (x : BitVec 64) (h : x.toNat ≤ r9max) :
+    (BinOp.apply .add .W64 (BinOp.apply .shl .W64 x (BitVec.ofNat 64 4))
+      (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 x (BitVec.ofNat 64 4)) (BitVec.ofNat 64 2))).toNat =
+      48 * x.toNat := by
+  unfold r9max at h
+  have h16 := shl4_apply x (by omega)
+  rw [add_eq, mul_eq, BitVec.toNat_add, BitVec.toNat_mul, h16, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (by decide : 2 < 2 ^ 64), Nat.mod_eq_of_lt (by omega : 16 * x.toNat * 2 < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : 16 * x.toNat + 16 * x.toNat * 2 < 2 ^ 64)]
+  omega
+
+/-- **The terms' `malloc`** (1065 to 1094): `48 n` bytes, `n` the block's coordinates, between 1 and `r9max`. -/
+theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
+    {s : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
+      (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g st)
+    {lf : Leaf} (hok : leafOk (c1065 s) (.callTo (call1065 s)) lf = true) (hmiss : missesR [8] lf = true)
+    (hc1 : condIn (.cmp .eq .W64 (.bin .and .W64 (.load 8 16 8) (.load 8 16 8)) (.lit 0)) false lf = true)
+    (hc2 : condIn (.and (.not (.cmp .ult .W64 (.load 8 16 8) (.var 32))) (.not (.cmp .eq .W64 (.load 8 16 8) (.var 32))))
+      false lf = true)
+    (hg : hasG (c1065 s) (c1094 s) [31] w1065vs1 lf = true)
+    {st1 : MachineState} (hl : lf.Holds ((c1065 s).envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1094) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1094 s)
+      (BaseE rt S σ0 m0 a [7] (c1094 s) (Q1094 a s)) g' st2) st1 := by
+  have hS : fsz ≤ S := by omega
+  set env := (c1065 s).envAt k g st.data
+  obtain ⟨-, hargs, σ, L, hst, -, hq⟩ := hA.p
+  obtain ⟨hSQ, h32, h34, h1013, hb, h1412, h1411, h1029⟩ := hq
+  obtain ⟨hp, -⟩ := side915 h hs hA hSQ.1
+  have hb8 : env.base 8 = g 1412 :=
+    Env.base_eq (show ((c1065 s).regions g)[8]? = some (g 1412, 40) by rw [Cut.regions_get]; rfl)
+  obtain ⟨hn, hn64⟩ := ncoords (r := 8) (pre_inputs h (d := env.mem0) hst.2.2.2) hs hb (by rw [hb8, h1412, hp])
+  set n := (blkOf a s (g 31).toNat).coords.length with hn'
+  have hnn : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+  have hc1' := cond_of hl.2.1 hc1
+  have hc2' := cond_of hl.2.1 hc2
+  simp only [SBool.eval, Sym.eval, cmp_eq, cmp_ult, ProverAsm.Bus.X64.LayoutOf.DyingNext.and_self] at hc1' hc2'
+  change (env.load 8 16 8 == BitVec.ofNat 64 0) = false at hc1'
+  change (!decide ((env.load 8 16 8).toNat < (g 32).toNat) && !(env.load 8 16 8 == g 32)) = false at hc2'
+  rw [hn] at hc1' hc2'
+  have h1 : 1 ≤ n := by
+    rcases Nat.eq_zero_or_pos n with h0 | h0
+    · rw [h0] at hc1'; exact absurd hc1' (by decide)
+    · exact h0
+  have h2 : n ≤ r9max := by
+    rw [h32] at hc2'
+    have hr : (BitVec.ofNat 64 r9max).toNat = r9max := by unfold r9max; rfl
+    by_contra hc
+    have hlt : r9max < n := by omega
+    have : (!decide ((BitVec.ofNat 64 n).toNat < (BitVec.ofNat 64 r9max).toNat) &&
+        !(BitVec.ofNat 64 n == BitVec.ofNat 64 r9max)) = true := by
+      rw [hnn, hr]
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, beq_eq_false_iff_ne]
+      refine ⟨by omega, fun he => ?_⟩
+      have := congrArg BitVec.toNat he
+      rw [hnn, hr] at this
+      omega
+    rw [this] at hc2'
+    exact absurd hc2' (by decide)
+  have hrdi : (reg st1.data .rdi).toNat = 48 * n := by
+    rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _ (leafOk_call_arg hok (r := .rdi)
+      (v := mul48 (.load 8 16 8)) List.mem_cons_self)]
+    show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.load 8 16 8) (BitVec.ofNat 64 4))
+      (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.load 8 16 8) (BitVec.ofNat 64 4)) (BitVec.ofNat 64 2))).toNat = _
+    rw [hn, mul48_toNat _ (by rw [hnn]; exact h2), hnn]
+  obtain ⟨-, hlow, hex, -⟩ := leafOk_call_low hok
+  have hB : (call1065 s).B = c1094 s := rfl
+  refine (alloc_stepE (XB := [7]) h hSr hA rfl rfl hok hmiss hl hstop (show 7 ≤ 8 by decide) rfl
+    (show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl) (by rw [hB, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]; rfl)
+    (by rw [hB, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]; rfl) rfl
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ m.df = false)
+    (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, h2⟩) (n := 48 * n) (by omega) (al := MallocAligned (48 * n))
+    (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
+  intro st2 σ' σ1 L' hs1 hreg' hq' hs2 hkeep _
+  set g' := (call1065 s).ghosts (c1065 s) lf.S env st2.data with hg'
+  have hv : ∀ j v, (j, v) ∈ w1065vs1 → j ≠ 31 → g' j = v.eval env :=
+    fun j v hj h31 => gC_hasG hg (by simp [call1065, Ne.symm h31]) _ _ hj
+  have hlo : ∀ j < 31, g' j = g j := fun j hj => gC_low hlow hex _ _ hj
+  have hk : ∀ j ∈ keepS, g' j = g j := fun j hj => hv j (.var j) (List.mem_append_right _ (keepSV_mem j hj))
+    (by intro he; subst he; revert hj; decide)
+  have hkm := keepS_mem hs
+  obtain ⟨hSQ', h32', h34', h1013', hb', h1412', h1411', h1029'⟩ := hq'
+  have e1412 : g' 1412 = g 1412 := hv 1412 (.var 1412) (by simp [w1065vs1]) (by decide)
+  have e1004 : g' 1004 = g 1412 := by
+    rw [hv 1004 (.ptr 8 0) (by simp [w1065vs1]) (by decide)]
+    show env.base 8 + BitVec.ofInt 64 0 = _
+    rw [hb8, BitVec.ofInt_ofNat, BitVec.add_zero]
+  have e35 : g' 35 = BitVec.ofNat 64 n := by
+    rw [hv 35 (.load 8 16 8) (by simp [w1065vs1]) (by decide)]; exact hn
+  have e32 : g' 32 = g 31 := hv 32 (.var 31) (by simp [w1065vs1]) (by decide)
+  have h0B : ((c1094 s).envAt k g' st2.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
+    show ((c1094 s).regions _)[0]? = _
+    rw [Cut.regions_get, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]
+    simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hlo 17 (by decide), base17 hA]
+  have hreg7 : ((c1094 s).regions g')[7]? = some (g 1412, 40) := by
+    rw [Cut.regions_get, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq, ← e1412]; rfl
+  have hlen : ∀ {r b m}, ((c1094 s).regions g')[r]? = some (b, m) → r < 8 := fun {r b m} hb => by
+    rw [Cut.regions_get] at hb
+    exact Classical.byContradiction fun hc => by
+      rw [List.getElem?_eq_none (by rw [show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]; simp; omega)] at hb
+      cases hb
+  obtain ⟨hnw, hin⟩ := side_range h hs (o := 40 * (g 31).toNat) (n := 40) (by decide) (by omega)
+  rw [← hp, ← h1412] at hnw hin
+  refine ⟨fun r b' m h7 hb' => ?_, fun r hr => ?_, fun r r2 b' m b2 m2 h7 hne hx hb' hb2 hro2 => ?_,
+    fun q hq => absurd hq (by rw [hB]; exact List.not_mem_nil), fun q hq => ?_, ?_⟩
+  · rw [hB] at hb'
+    obtain rfl : r = 7 := by have := hlen hb'; omega
+    rw [hreg7, Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    exact .inl ⟨List.mem_singleton_self _, fun i hi => by
+      obtain ⟨h1, h2, h3⟩ := input_byte h (hin i hi)
+      exact ⟨h1, h2, h3⟩⟩
+  · rw [List.mem_singleton] at hr
+    subst hr
+    refine ⟨le_refl _, by rw [hB]; exact List.not_mem_nil, fun b' m hb' => ?_⟩
+    rw [hB, hreg7, Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    exact ⟨fun i hi => hs2.2.1 _ (input_byte h (hin i hi)).1, hnw, fun i hi => input_not_out h (hin i hi)⟩
+  · rw [hB] at hb' hb2 hro2
+    have hr := hlen hb'
+    have hr2 := hlen hb2
+    obtain rfl : r = 7 := by omega
+    rw [hreg7, Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    have hro7 : 7 ∈ (c1094 s).ro := by show 7 ∈ roF ++ [7]; decide
+    have hro2' : r2 ∉ (c1094 s).ro := hro2.resolve_left fun hc => hc hro7
+    exact in_low h hS hA rfl rfl rfl hlo (by show ∀ r ∈ [2, 3, 4, 5, 6], r ∈ roF ++ [7]; decide) (by decide) hnw hin
+      (by omega) hb2 hro2'
+  · simp only [List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hq
+    obtain ⟨o, ho, rfl⟩ := hq
+    exact alignFact_ok h hS h0B (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+      (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
+  · have hn35 : (g' 35).toNat = n := by rw [e35, hnn]
+    refine ⟨(hSQ'.keep hk hlo).app _, ⟨by rw [e32]; exact hb', by rw [e1004, h1412', hk _ hkm.1, e32],
+      by rw [hv 33 (.var 34) (by simp [w1065vs1]) (by decide), hk _ hkm.2.2.2.1]; exact h34',
+      by rw [hv 1013 (.var 1013) (by simp [w1065vs1]) (by decide), hk _ hkm.2.2.1]; exact h1013',
+      by rw [hv 1020 (.var 32) (by simp [w1065vs1]) (by decide)]; exact h32',
+      by rw [hv 1029 (.var 1029) (by simp [w1065vs1]) (by decide), hk _ hkm.1]; exact h1029'⟩,
+      by rw [e1412, e1004], by rw [hn35, e32], by omega, by omega, ?_, ?_⟩
+    · rw [hv 34 (mul48 (.load 8 16 8)) (by simp [w1065vs1]) (by decide), hn35]
+      apply BitVec.eq_of_toNat_eq
+      show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.load 8 16 8) (BitVec.ofNat 64 4))
+        (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.load 8 16 8) (BitVec.ofNat 64 4)) (BitVec.ofNat 64 2))).toNat = _
+      rw [hn, mul48_toNat _ (by rw [hnn]; exact h2), hnn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold r9max at h2; omega)]
+    · rw [hn35]
+      simp only [g', CallB.ghosts, call1065, gC_rax]
+      unfold got
+      split
+      · exact .inl ‹_›
+      · exact .inr ⟨L', rfl⟩
+
+
+omit [Host] in
+theorem walk1065 : ∀ s < 3, ∃ l1 l2 l3 l4 l5 l6,
+    run code jumpTargets cutsC (c1065 s).i (c1065 s).S = some [l1, l2, l3, l4, l5, l6] ∧
+    walkB (c1065 s) [.stop, .stop, .stop, .stop, .edge (c1138 s) 8, .callTo (call1065 s)] [l1, l2, l3, l4, l5, l6] = true ∧
+    leavesOk (w1065chk s) [l1, l2, l3, l4, l5, l6] = true
+  | 0, _ => by
+    have h1 := w1065_0_ok; have h2 := w1065_chk0; rw [w1065_0] at h1 h2; exact ⟨_, _, _, _, _, _, w1065_0, h1, h2⟩
+  | 1, _ => by
+    have h1 := w1065_1_ok; have h2 := w1065_chk1; rw [w1065_1] at h1 h2; exact ⟨_, _, _, _, _, _, w1065_1, h1, h2⟩
+  | 2, _ => by
+    have h1 := w1065_2_ok; have h2 := w1065_chk2; rw [w1065_2] at h1 h2; exact ⟨_, _, _, _, _, _, w1065_2, h1, h2⟩
+  | _ + 3, h => absurd h (by omega)
+
+/-- **The block's head**: a panic, its push (no coordinates) or the terms' block. -/
+theorem step_c1065 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hSr : Sr + fsz ≤ S) {s : Nat} (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1065 s)
+      (BaseE rt S σ0 m0 a [8] (c1065 s) (Q1065 a s)) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+      (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1138 s)
+        (BaseE rt S σ0 m0 a [8] (c1138 s) (Q1138 a s)) g' st') ∨
+      ∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (c1094 s)
+        (BaseE rt S σ0 m0 a [7] (c1094 s) (Q1094 a s)) g' st') st := by
+  have hS : fsz ≤ S := by omega
+  obtain ⟨l1, l2, l3, l4, l5, l6, hrun, hw, hc⟩ := walk1065 s hs
+  simp only [walkB, leavesOk, w1065chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
+    List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
+    beq_iff_eq] at hw hc
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hw
+  obtain ⟨⟨⟨m5, -⟩, g5⟩, ⟨⟨⟨⟨⟨m6, -⟩, c6⟩, c6'⟩, g6⟩, st6⟩⟩ := hc
+  have h0 : (c1065 s).rs[0]? = some (17, fsz + 72) := by rw [show (c1065 s).rs = rsF ++ _ from rfl, rsF_eq]; rfl
+  exact At2.walk hp hA hrun ⟨ret_stop h1 _ _, ret_stop h2 _ _, ret_stop h3 _ _, ret_stop h4 _ _, ret_edge h5 _ _,
+      ret_call h6 rfl _ _, trivial⟩
+    ⟨fun st' hl => (stop_ok hp hA h0 h1 hl).mono fun _ h => .inl h,
+     fun st' hl => (stop_ok hp hA h0 h2 hl).mono fun _ h => .inl h,
+     fun st' hl => (stop_ok hp hA h0 h3 hl).mono fun _ h => .inl h,
+     fun st' hl => (stop_ok hp hA h0 h4 hl).mono fun _ h => .inl h,
+     fun st' hl => .done _ (.inr (.inl ⟨_, e1065_1138 h hS hs hA h5 m5 g5 hl⟩)),
+     fun st1 hl => (e1065_1094 h hSr hmal hs hA h6 m6 c6 c6' g6 hl st6).mono fun _ h => .inr (.inr h), trivial⟩
 
 end
 

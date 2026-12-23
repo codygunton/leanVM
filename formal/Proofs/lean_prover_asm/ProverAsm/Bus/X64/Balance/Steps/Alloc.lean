@@ -133,7 +133,7 @@ theorem alloc_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     {lf : Leaf} (hok : leafOk A (.callTo c) lf = true)
     (hlimA : (limOf lf.S).all (fun q => !XA.contains q.1) = true) {st1 : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st1)
     {l : Label} (hstop : lf.stop = .call l c.B.i)
-    (hp7 : c.p = 7) (hcp : c.cp = [])
+    (hp7 : 7 ≤ c.p) (hcp : c.cp = [])
     {ext : List (Nat × Nat)} (hrs : c.B.rs = rsF ++ ext) (hpos : c.B.rs.all (0 < ·.2) = true)
     (hborn : (List.range' 7 (c.B.rs.length - 7)).all (fun r => XB.contains r || c.B.born.contains r) = true) {bx : List (Sym × Nat)}
     (hbd : c.B.bounds = alignF ++ bx)
@@ -196,11 +196,11 @@ theorem alloc_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
   refine ⟨rt_call_eff h hSr hA h0 hrsp1 hk1 hs1.1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
       (fun r b n hr i hi => RegOk.bytes h hS hreg hs1.1 hs1.2.2.1 hr hi),
     (fun q hq => by rw [hcp] at hq; cases hq),
-    hp7 ▸ freshE h hS hregB hs2.2.2.1 (fun q hq => by simpa using List.all_eq_true.mp hpos q hq)
+    fun r hr => freshE h hS hregB hs2.2.2.1 (fun q hq => by simpa using List.all_eq_true.mp hpos q hq)
       (fun r h7 hr hnx => by
         have := List.all_eq_true.mp hborn r (List.mem_range'_1.mpr ⟨h7, by omega⟩)
         simp only [Bool.or_eq_true] at this
-        exact by simpa using this.resolve_left fun hc => hnx (by simpa using hc)) hX hap,
+        exact by simpa using this.resolve_left fun hc => hnx (by simpa using hc)) hX hap r (Nat.le_trans hp7 hr),
     hal, fun q hq => ?_, hdf2, fun j hj => (hg _ (by omega)).trans (hargs j hj), σ1, _, hs2, hregB, hq'⟩
   rw [hbd] at hq
   rcases List.mem_append.mp hq with hq | hq
@@ -243,7 +243,7 @@ theorem alloc_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       Q' σ1 (got (reg st2.data .rax) n ++ L) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2) st1 :=
-  alloc_stepE (XA := []) (XB := []) h hSr hA hrsA hlabA hok (List.all_eq_true.mpr fun _ _ => rfl) hl hstop hp7 hcp
+  alloc_stepE (XA := []) (XB := []) h hSr hA hrsA hlabA hok (List.all_eq_true.mpr fun _ _ => rfl) hl hstop (Nat.le_of_eq hp7.symm) hcp
     hrs hpos hborn hbd hspec hPc hn hQ fun st2 σ σ1 L hs hreg hq hs2 hk hal => by
       obtain ⟨hblk, hap, hali, hbx, hq'⟩ := hB st2 σ σ1 L hs hreg hq hs2 hk hal
       exact ⟨fun r b n h7 hb => .inr ⟨List.not_mem_nil, hblk r b n h7 hb⟩, fun r hr => absurd hr List.not_mem_nil,

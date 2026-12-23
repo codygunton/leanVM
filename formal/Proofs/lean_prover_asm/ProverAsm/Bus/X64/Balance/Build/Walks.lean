@@ -798,7 +798,7 @@ def w1065chk (s : Nat) : List (Leaf → Bool) :=
    fun lf => missesR [8] lf && condIn (inOffs s 31) false lf &&
      condIn (.cmp .eq .W64 (.bin .and .W64 (.load 8 16 8) (.load 8 16 8)) (.lit 0)) false lf &&
      condIn (.and (.not (.cmp .ult .W64 (.load 8 16 8) (.var 32))) (.not (.cmp .eq .W64 (.load 8 16 8) (.var 32))))
-       false lf && hasG (c1065 s) (c1094 s) [31] w1065vs1 lf]
+       false lf && hasG (c1065 s) (c1094 s) [31] w1065vs1 lf && lf.stop == .call "malloc" 1094]
 
 theorem w1065_chk0 : (run code jumpTargets cutsC (c1065 0).i (c1065 0).S).all (leavesOk (w1065chk 0)) = true := by
   rw [w1065_0]; decide +kernel

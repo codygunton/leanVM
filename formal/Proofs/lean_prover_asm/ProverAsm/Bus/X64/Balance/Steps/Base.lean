@@ -274,7 +274,7 @@ theorem limOkE_of {A : Cut2} {X : List Nat} {lim : List (Nat × Nat × Nat)} (h 
     exact absurd h2 (by decide)
 
 /-- **An edge**, with the entry regions `entryB ++ XA` at `A` and `entryB ++ XB` at `B`: a leaf that
-`leafOk A (.edge B 7)` checks and that writes no region of `XA`, from `A` (its regions `rsF` then others) with
+`leafOk A (.edge B p)` checks (`p` at least 7, `7` by default) and that writes no region of `XA`, from `A` (its regions `rsF` then others) with
 `BaseE XA A Q`, is at `B` (its regions `rsF` then others, nonempty, those not in `XB` born) with `BaseE XB B Q'`,
 given, on the state after the leaf with the same `σ` and `L`: `B`'s regions from 7 the entry's bytes (`XB`) or within
 blocks of `L`; those of `XB` mapped, not wrapping, not outer memory, not born; each apart from the others unless both
@@ -287,7 +287,7 @@ theorem edge_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     {ext : List (Nat × Nat)} (hrs : B.rs = rsF ++ ext) (hpos : B.rs.all (0 < ·.2) = true)
     (hborn : (List.range' 7 (B.rs.length - 7)).all (fun r => XB.contains r || B.born.contains r) = true)
     {bx : List (Sym × Nat)} (hbd : B.bounds = alignF ++ bx) {lf : Leaf} {σo : Option (List (Nat × Sym))}
-    {wo : Option (List Write)} (hok : leafOk A (.edge B 7 σo wo) lf = true)
+    {wo : Option (List Write)} {p : Nat} (hok : leafOk A (.edge B p σo wo) lf = true)
     (hlimA : (limOf lf.S).all (fun q => !XA.contains q.1) = true) {st' : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st')
     (hB : ∀ σ L, StateB rt σ0 m0 a σ L st'.data → RegOk σ0 S m0 A (entryB ++ XA) g L → Q σ L g st.data →
@@ -304,7 +304,8 @@ theorem edge_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data) =
         (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ bx, (q.1.eval (B.envAt k (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data)).toNat < q.2) ∧
-      Q' σ L (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data) :
+      Q' σ L (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st'.data)
+    (hp7 : 7 ≤ p := by decide) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (BaseE rt S σ0 m0 a XB B Q')
       (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' := by
   obtain ⟨hlim, hlow⟩ := leafOk_edge_low hok
@@ -320,12 +321,12 @@ theorem edge_stepE (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     show (B.regions _)[0]? = _
     rw [Cut.regions_get, hrs, rsF_eq]
     simp only [List.cons_append, List.getElem?_cons_zero, Option.map_some, hg 17 (by decide), base17 hA]
-  refine Balance.At2.edgeStep hA hok hl (freshE h hS hregB hs'.2.2.1 (fun q hq => by
+  refine Balance.At2.edgeStep hA hok hl (fun r hr => freshE h hS hregB hs'.2.2.1 (fun q hq => by
       simpa using List.all_eq_true.mp hpos q hq)
     (fun r h7 hr hnx => by
       have := List.all_eq_true.mp hborn r (List.mem_range'_1.mpr ⟨h7, by omega⟩)
       simp only [Bool.or_eq_true] at this
-      exact by simpa using this.resolve_left fun hc => hnx (by simpa using hc)) hX hap) hal
+      exact by simpa using this.resolve_left fun hc => hnx (by simpa using hc)) hX hap r (Nat.le_trans hp7 hr)) hal
     (fun q hq => by
       rw [hbd] at hq
       rcases List.mem_append.mp hq with hq | hq
