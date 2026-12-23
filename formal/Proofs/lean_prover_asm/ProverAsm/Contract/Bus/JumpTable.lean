@@ -13,7 +13,7 @@ the image it places.
 
 @[expose] public section
 
-namespace ProverAsm.Contract
+namespace ProverAsm.Contract.Bus
 
 open NativeRustcX64 ProverAsm.Runtime
 
@@ -29,6 +29,6 @@ def JumpTableAt (d : DataMem) (jt : Label) (arms : List Label) : Prop :=
 /-- A jump table's region: `4` bytes an entry. -/
 def jumpTableRegion (jt : Label) (arms : List Label) : BitVec 64 × Nat := (addrOf jt, 4 * arms.length)
 
-end ProverAsm.Contract
+end ProverAsm.Contract.Bus
 
 end
