@@ -40,7 +40,8 @@ open LeanVM.Semantics (KeccakFlags KeccakState)
 variable [Host]
 
 /-- **The `KECCAK` handler from its write** (5750), from its callees' contracts: entered at `m0` in
-`OpPre`, every cell at or past `used` of word `0` there, the lanes `lanes` permuted (`RoundsDone`),
+`OpPre`, every cell at or past `used` of word `0` there, the placed byte `pb` (`PlaceByte`), the
+lanes `lanes` permuted (`RoundsDone`),
 the output's base `fp + out` in range and in RCX; the machine reaches `OpPost`. -/
 def WriteOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   KeccakCallees rt S →
@@ -48,7 +49,7 @@ def WriteOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     (mo : Vector Nat 4) (tail b8 cap out : Nat) (xs : Vector Nat 2) (fl : KeccakFlags) (pb : Nat)
     (lanes : KeccakState) (s : LS) (m : MachineData) (st : MachineState),
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (.keccak mo tail b8 cap out xs fl) m0 →
-    (∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) →
+    (∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) → E5.Pre.PlaceByte fl pb →
     st.pc = Host.addrOf (k + 5750) →
     RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data →
     s0.r.fp + out < maxCells → reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out) →
@@ -62,7 +63,7 @@ def PlacedOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     (lanes : KeccakState) (s : LS) (m : MachineData) (st : MachineState),
     c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (.keccak mo tail b8 cap out xs fl) m0 →
     (∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) → fl.place.isSome →
-    st.pc = Host.addrOf (k + 5750) →
+    E5.Pre.PlaceByte fl pb → st.pc = Host.addrOf (k + 5750) →
     RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data →
     s0.r.fp + out < maxCells → reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out) →
     Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st
@@ -70,12 +71,12 @@ def PlacedOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 /-- **`WriteOk` from the placed write**: without one, the unplaced write (`Out.unplaced_ok`). -/
 theorem writeOk_of_placed {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : PlacedOk K rt S) :
     WriteOk K rt S := by
-  intro C k hpl c s0 L m0 mo tail b8 cap out xs fl pb lanes s m st hK hrt hS hpre hW hpc hD hlt
-    hrcx
+  intro C k hpl c s0 L m0 mo tail b8 cap out xs fl pb lanes s m st hK hrt hS hpre hW hpb hpc hD
+    hlt hrcx
   cases hpf : fl.place with
   | some x =>
     exact hP C k hpl c s0 L m0 mo tail b8 cap out xs fl pb lanes s m st hK hrt hS hpre hW
-      (by rw [hpf]; rfl) hpc hD hlt hrcx
+      (by rw [hpf]; rfl) hpb hpc hD hlt hrcx
   | none =>
     subst hrt hS
     exact Out.unplaced_ok C hpl hpre hW hD hpc hpf hlt hrcx
@@ -102,7 +103,7 @@ theorem aroundOk_of_write {K : MemWalkKit} {rt : Runtime} {S : Nat} (hW : WriteO
     fun st'' s3 hpc'' hP ↦ .done _ (.inr ⟨hpc'', lanes, hP.roundsPre, fun st4 hpc4 hR ↦ ?_⟩)
   exact base_step hpl C.execErrorNew babyBlocksPos hpre.on (hP.afterRounds hpre.on hR) hpc4
     (fun st5 h ↦ h) fun st5 hpc5 hD5 hlt hrcx ↦
-      hW' pb lanes s3 st''.data st5 hK rfl rfl hpre hR' hpc5 hD5 hlt hrcx
+      hW' pb lanes s3 st''.data st5 hK rfl rfl hpre hR' hpb hpc5 hD5 hlt hrcx
 
 end
 

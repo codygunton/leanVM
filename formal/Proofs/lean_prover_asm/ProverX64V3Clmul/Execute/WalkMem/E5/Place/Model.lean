@@ -100,6 +100,62 @@ theorem keccakWrite_place_error {m : Mem T} {base : Nat} {flags : KeccakFlags}
   rw [hc]
   simp only [bind, Except.bind, hcells]
 
+/-! ## The reads keep the words -/
+
+/-- **A read keeps the cells' words** and covers more. -/
+theorem read_words (m : Mem T) (c : Nat) :
+    (∀ a, ((m.read c).2.2.cells a).word = (m.cells a).word) ∧ m.used ≤ (m.read c).2.2.used := by
+  refine ⟨fun a ↦ ?_, ?_⟩
+  · by_cases h : a = c <;> simp [read_cells, h]
+  · rw [read_used, Mem.used_ensure]; omega
+
+/-- **`KECCAK`'s reads keep the cells' words** and cover more. -/
+theorem keccakReads_words : ∀ {m m' : Mem T} {l : List Nat} {ws : List (K × K)},
+    keccakReads m l = .ok (ws, m') →
+    (∀ a, (m'.cells a).word = (m.cells a).word) ∧ m.used ≤ m'.used
+  | m, m', [], ws, h => by
+    simp only [keccakReads, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, rfl⟩ := h
+    exact ⟨fun _ ↦ rfl, le_refl _⟩
+  | m, m', c :: l, ws, h => by
+    rw [keccakReads_cons] at h
+    split at h
+    · cases h
+    · cases hr : keccakReads (m.read c).2.2 l with
+      | error e => rw [hr] at h; cases h
+      | ok p =>
+        obtain ⟨ws', m''⟩ := p
+        rw [hr] at h
+        simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+        obtain ⟨-, rfl⟩ := h
+        obtain ⟨hw1, hu1⟩ := read_words m c
+        obtain ⟨hw2, hu2⟩ := keccakReads_words hr
+        exact ⟨fun a ↦ (hw2 a).trans (hw1 a), le_trans hu1 hu2⟩
+
+/-- `Mem.word` is the cell's word, every cell at or past `used` of word `0`. -/
+theorem word_eq_cells {m : Mem T} (hW : ∀ a, m.used ≤ a → (m.cells a).word = 0) (a : Nat) :
+    m.word a = (m.cells a).word := by
+  unfold Mem.word Mem.covered
+  by_cases hu : a < m.used
+  · simp only [hu, ↓reduceIte]
+  · simp only [hu, ↓reduceIte]
+    exact (hW a (Nat.le_of_not_lt hu)).symm
+
+/-- **`KECCAK`'s reads keep the words** (`Mem.word`), every cell at or past `used` of word `0`. -/
+theorem keccakReads_word {m m' : Mem T} {l : List Nat} {ws : List (K × K)}
+    (h : keccakReads m l = .ok (ws, m')) (hW : ∀ a, m.used ≤ a → (m.cells a).word = 0)
+    (a : Nat) : m'.word a = m.word a := by
+  obtain ⟨hw, hu⟩ := keccakReads_words h
+  have hW' : ∀ a, m'.used ≤ a → (m'.cells a).word = 0 := fun a ha ↦ by
+    rw [hw]; exact hW a (by omega)
+  rw [word_eq_cells hW', word_eq_cells hW, hw]
+
+/-- The prior words, past `KECCAK`'s reads, are the entry's. -/
+theorem priorWords_reads {m m' : Mem T} {l : List Nat} {ws : List (K × K)}
+    (h : keccakReads m l = .ok (ws, m')) (hW : ∀ a, m.used ≤ a → (m.cells a).word = 0)
+    (base n : Nat) : priorWords m' base n = priorWords m base n := by
+  simp only [priorWords, keccakReads_word h hW]
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E5

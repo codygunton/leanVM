@@ -22,7 +22,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Ok
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Back
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Assemble
-public import ProverX64V3Clmul.Execute.WalkMem.E5.Around
+public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.Placed
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Main
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
@@ -41,9 +41,9 @@ import ProverAsm.Heavy
   `mem_spread_spec`, `keccakFault_spec`, `shuntNext_spec`), each with the stack its own frame
   leaves; `WalkMemCallees.keccak` gathers `KECCAK`'s (`E5.KeccakCallees`).
 - `OpenHandlers`: what is not proved yet, the open pieces of proved handlers: the witness hints'
-  pop failing (`WitnessStack` `6`, `WitnessHeap` `7`: `E2.PopFailOk`, decision 7), and
-  `KECCAK`'s placed write from 5750 on, from its callees (`E5.PlacedOk`; the unplaced write is
-  `E5.writeOk_of_placed`, the way there, around the inlined `keccak_f`, `E5.aroundOk_of_write`).
+  pop failing (`WitnessStack` `6`, `WitnessHeap` `7`: `E2.PopFailOk`, decision 7). `KECCAK`'s
+  placed write from 5750 on is `E5.Place.placedOk`, the unplaced one `E5.writeOk_of_placed`'s, the
+  way there, around the inlined `keccak_f`, `E5.aroundOk_of_write`.
 - `handlersOk`: every handler's obligation. The proved ones: `FrameAddress` (`0`),
   `AllocFrames` (`1`), `Alloc` (`2`), `AllocDyn` (`3`), `AllocArm` (`4`), `CellAddress` (`5`),
   `WitnessStack` (`6`), `WitnessHeap` (`7`), `Log2Ceil` (`8`), `BitDecompose` (`9`),
@@ -148,12 +148,10 @@ theorem keccak : E5.KeccakCallees rt S := by
 end WalkMemCallees
 
 /-- **What is not proved yet**: the witness hints' pop failing (`PopFailOk`, at the pop's call
-946 and 671); the open piece of `KECCAK`'s handler, its placed write from 5750 on
-(`E5.PlacedOk`). -/
+946 and 671). -/
 structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   witnessStackFail : E2.PopFailOk K rt S 6 946
   witnessHeapFail : E2.PopFailOk K rt S 7 671
-  keccak : E5.PlacedOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
@@ -215,7 +213,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact hSet | 3, _ => exact hDeref
     | 4, _ => exact hJump
     | 5, _ =>
-      exact E5.opOk_keccak (E5.aroundOk_of_write (E5.writeOk_of_placed U.keccak))
+      exact E5.opOk_keccak (E5.aroundOk_of_write (E5.writeOk_of_placed E5.Place.placedOk))
         C.keccak
     | _ + 6, h => exact absurd h (by omega)
 

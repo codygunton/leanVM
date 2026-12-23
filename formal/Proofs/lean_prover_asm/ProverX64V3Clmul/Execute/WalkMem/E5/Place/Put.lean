@@ -161,14 +161,40 @@ theorem res_notLim {s : LS} {m : MachineData} (hon : On c s L m) {env : Env}
   have : frameBytes = 2696 := rfl
   omega
 
+omit [Host] in
+/-- Two apart regions, the first not empty, are distinct. -/
+theorem ne_of_apart {a b : BitVec 64} {na nb : Nat} (hpos : 0 < na) (hab : Apart a na b nb) :
+    (a, na) ≠ (b, nb) := fun he ↦ by
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+  unfold Apart at hab; omega
+
+/-- `place_value`'s capacity is not `0`. -/
+theorem capZ_false {m : MachineData} {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} {cap : Nat} (w968 : WordAt m.dmem (c.slot 968) 8 cap) (hcap : cap ≠ 0) :
+    capZ.eval (c.env m ex ro ret) = false := by
+  show CmpOp.apply .eq .W64 ((c.env m ex ro ret).load 0 976 8) (BitVec.ofNat 64 0) = false
+  rw [show (c.env m ex ro ret).load 0 976 8 = _ from slot_load (o := 968) w968]
+  have hc64 : cap < 2 ^ 64 := E1.wordAt_lt w968
+  simp only [CmpOp.apply, low_W64]
+  refine decide_eq_false fun he ↦ ?_
+  have := congrArg BitVec.toNat he
+  rw [E1.toNat_ofNat_lt hc64] at this
+  simp at this; omega
+
 /-- A free's walk's environment: `free`'s GOT slot as region `5`. -/
-theorem free_match {s : LS} {m : MachineData} (hon : On c s L m) {n : Nat}
+theorem free_match {s : LS} {m : MachineData} (hon : On c s L m) {n : Nat} {rbx : Bool}
     (w424 : WordAt m.dmem (c.slot 424) 8 n) (w744 : WordAt m.dmem (c.slot 744) 8 4)
-    {ret : BitVec 64} : Match (c.env m [(gotAddr "free", 8)] [5] ret) (sFree n false) m := by
+    (hrbx : rbx = true → reg m .rbx = BitVec.ofNat 64 4) {ret : BitVec 64} :
+    Match (c.env m [(gotAddr "free", 8)] [5] ret) (sFree n rbx) m := by
   have hfS : "free" ∈ runtimeSyms := by simp [runtimeSyms]
-  refine hon.handler_match (fun l hl ↦ ?_) (by simp) (by simp) (fun w hw i hi ↦ ?_)
+  refine hon.handler_match (fun l hl ↦ ?_) (by simp) (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_)
     (by simp)
   · simp only [List.mem_singleton] at hl; subst hl; exact E1.env_base5
+  · cases rbx
+    · simp at hp
+    · simp only [↓reduceIte, List.mem_singleton] at hp
+      subst hp
+      exact hrbx rfl
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl
     · exact got_bytes hon hfS i hi
@@ -218,13 +244,9 @@ theorem put_frees (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true] at hap
   obtain ⟨⟨hacw, hacv⟩, hawv⟩ := hap
-  have hne : ∀ {a b : BitVec 64} {na nb : Nat}, 0 < na → Apart a na b nb → (a, na) ≠ (b, nb) :=
-    fun hpos hab he ↦ by
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-      unfold Apart at hab; omega
-  have hcw := hne (by decide) hacw
-  have hcv := hne (by decide) hacv
-  have hwv := hne (by omega) hawv
+  have hcw := ne_of_apart (by decide) hacw
+  have hcv := ne_of_apart (by decide) hacv
+  have hwv := ne_of_apart (by omega) hawv
   have hfr0 : ∀ q ∈ [((0 : Nat), (0 : Nat), (8 : Nat))], q.1 = 0 ∧ q.2.2 ≤ frameBytes := by decide
   -- A frame word kept by a free's leaf and the free (`[(0, 0, 8)]` its only write).
   have kf : ∀ {m m' : MachineData} {ex : List Region} {ro : List Nat} {ret : BitVec 64},
@@ -242,25 +264,17 @@ theorem put_frees (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {
   have hwf1 : env1.WFRo := got_wf hon hfS _
   obtain ⟨lv1, hw1, hok1⟩ := walkOk_spec (freeE_ok n hn4 hn.1).1
   have hokL1 : ∀ lf ∈ lv1, free1Ok 8224 lf = true := fun lf hlf ↦ List.all_eq_true.mp hok1 lf hlf
-  have hcapZ : capZ.eval env1 = false := by
-    show CmpOp.apply .eq .W64 (env1.load 0 976 8) (BitVec.ofNat 64 0) = false
-    rw [show env1.load 0 976 8 = _ from slot_load (o := 968) w968]
-    have hc64 : cap < 2 ^ 64 := E1.wordAt_lt w968
-    simp only [CmpOp.apply, low_W64]
-    refine decide_eq_false fun he ↦ ?_
-    have := congrArg BitVec.toNat he
-    rw [E1.toNat_ofNat_lt hc64] at this
-    simp at this; omega
-  refine walk_cases hpl hw1 hwf1 (fun lf hlf ↦ ?_) hpc (free_match hon w424 w744)
+  have hcapZ : capZ.eval env1 = false := capZ_false w968 (by omega)
+  refine walk_cases hpl hw1 hwf1 (fun lf hlf ↦ ?_) hpc (free_match hon w424 w744 (by simp))
     fun lf hlf st1 ⟨hm1, hcs1, hpc1⟩ ↦ ?_
   · have h := hokL1 lf hlf
     simp only [free1Ok, Bool.or_eq_true, Bool.and_eq_true] at h
-    rcases h with ⟨-, h⟩ | ⟨-, h⟩
+    rcases h with ⟨⟨-, h⟩, -⟩ | ⟨-, h⟩
     · rw [(freeCall_spec h).1]; rfl
     · simp only [isStop, decide_eq_true_eq] at h; exact retOk_at h
   have h := hokL1 lf hlf
   simp only [free1Ok, Bool.or_eq_true, Bool.and_eq_true] at h
-  rcases h with ⟨-, h⟩ | ⟨hz, -⟩
+  rcases h with ⟨⟨-, h⟩, -⟩ | ⟨hz, -⟩
   swap
   · exfalso
     have := (condIs_eval hcs1 hz).symm.trans hcapZ
@@ -293,7 +307,7 @@ theorem put_frees (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {
   have hokL2 : ∀ lf ∈ lv2, freeCall 8230 (.load 0 456 8) lf = true := fun lf hlf ↦
     List.all_eq_true.mp hok2 lf hlf
   refine walk_cases hpl hw2 hwf2 (fun lf hlf ↦ by rw [(freeCall_spec (hokL2 lf hlf)).1]; rfl)
-    hpc2 (free_match hon2 (k2 (by decide) w424) (k2 (by decide) w744))
+    hpc2 (free_match hon2 (k2 (by decide) w424) (k2 (by decide) w744) (by simp))
     fun lf hlf st3 ⟨hm3, _, hpc3⟩ ↦ ?_
   obtain ⟨hs3, hww3, hrsp3, hrdi3⟩ := freeCall_spec (hokL2 lf hlf)
   rw [hs3] at hpc3
@@ -322,7 +336,7 @@ theorem put_frees (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {
     List.all_eq_true.mp hok4 lf hlf
   refine walk_cases hpl hw4 hwf4 (fun lf hlf ↦ by rw [(freeCall_spec (hokL4 lf hlf)).1]; rfl)
     hpc4 (free_match hon4 (k4 (by decide) (k2 (by decide) w424))
-      (k4 (by decide) (k2 (by decide) w744)))
+      (k4 (by decide) (k2 (by decide) w744)) (by simp))
     fun lf hlf st5 ⟨hm5, _, hpc5⟩ ↦ ?_
   obtain ⟨hs5, hww5, hrsp5, hrdi5⟩ := freeCall_spec (hokL4 lf hlf)
   rw [hs5] at hpc5

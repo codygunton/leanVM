@@ -211,8 +211,9 @@ def cntP (i : Nat) : List (Nat × Nat × Nat) := [(0, 2284 + 4 * i, 2288 + 4 * i
 
 /-- **The bump's leaves** (`up`: from `6530`, whose test is `ja`): `used ≤` the cell, `Mem::grow`
 at `6532` (dead); the page past the table, the panic (`8326`, dead); else the bump (the cell's
-count and the `Mem`'s largest, the old count at `2276 + 4 i`), R12 `4 (i + 1)`, RBX `16` on, RCX `16 (j - i - 1)`, RBP the cells' block
-(`48(%rsp)`), at the head (`6411`) or past the last cell (`6538`). -/
+count and the `Mem`'s largest, the old count at `2276 + 4 i`), R12 `4 (i + 1)`, RBX `16` on, RCX
+`16 (j - i - 1)`, RBP the cells' block (`48(%rsp)`), at the head (`6411`) or past the last cell
+(`6538`). -/
 def bumpPOk (up : Bool) (j i : Nat) (lf : Leaf) : Bool :=
   (usedIs up lf (.reg .rdx) true && isStop lf (.at 6532)) ||
   (stopLeaf 8326 lf && condIs lf (pageLtC (.reg .rdx)) false) ||
@@ -242,9 +243,9 @@ def freeCall (i : Nat) (rdi : Sym) (lf : Leaf) : Bool :=
     lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some rdi
 
 /-- **The first free's leaves** (`6538` or `8219`): `place_value`'s block (`720(%rsp)`), back at
-`i`; its capacity `0`: on at `i`. -/
+`i`, RBP kept; its capacity `0`: on at `i`. -/
 def free1Ok (i : Nat) (lf : Leaf) : Bool :=
-  (condIs lf capZ false && freeCall i (.load 0 728 8) lf) ||
+  (condIs lf capZ false && freeCall i (.load 0 728 8) lf && lf.S.reg .rbp == some (.reg .rbp)) ||
     (condIs lf capZ true && isStop lf (.at i))
 
 end
@@ -296,7 +297,8 @@ public theorem bumpN2_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6411, 6538,
 /-- The frees after the loop. -/
 public theorem freeA_ok : ∀ j < 4, 2 ≤ j →
     walkOk [6544] 6538 (sFree j false) (free1Ok 6544) = true ∧
-    walkOk [6551] 6544 (sFree j false) (freeCall 6551 (.load 0 456 8)) = true ∧
+    walkOk [6551] 6544 (sFree j false) (fun lf ↦ freeCall 6551 (.load 0 456 8) lf &&
+      lf.S.reg .rbx == some (.lit 4) && lf.S.reg .rbp == some (.reg .rbp)) = true ∧
     walkOk [6557] 6551 (sFree j true) (freeCall 6557 (.reg .rbp)) = true := by
   decide +kernel
 
