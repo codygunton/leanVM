@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostGot
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.Kit
 public import ProverAsm.Runtime.LibcWitness.Heap
 

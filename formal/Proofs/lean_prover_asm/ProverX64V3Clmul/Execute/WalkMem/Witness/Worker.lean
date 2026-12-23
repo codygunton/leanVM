@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostSegJt
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.Pre
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
 
