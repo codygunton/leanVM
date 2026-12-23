@@ -29,8 +29,9 @@ result and jumps to the error exit (7658).
 A handler's fault calls `ExecError::new` into a frame slot itself, then copies the error to the
 result and jumps to the error exit:
 
-- `fault_exitG`: the call (any slots, tag and program) and the return walk (`exitLeafOk`), to
-  `FaultPost`. Its instances: `oom_exitAt` (`OutOfMemory`), `oom_exit` (slot `144`, fault at
+- `err_tailG`: from the call's return, the walk (`exitLeafOk`) to the error exit, the error at the
+  result; any call that leaves a `NewErrAt` in a frame slot ends this way.
+- `fault_exitG`: the call (any slots, tag and program), then `err_tailG`, to `FaultPost`. Its instances: `oom_exitAt` (`OutOfMemory`), `oom_exit` (slot `144`, fault at
   `464`), and `E2.BitsBase`'s `fault_exit`, `fault_exit_at`. `E4.Deref.err_exit` is separate: it
   starts at the call leaf, with the hint loop's slots free (`frameFree false`).
 -/
@@ -293,6 +294,82 @@ theorem prog_load {m : MachineData} {op : Nat} {r : BitVec 64}
   rw [load_of_wordAt (o := op + 8) (Env.base_eq hb0) (by rw [slot_eq c op]; exact hprog)]
   simp
 
+/-- **From `ExecError::new`'s return to the error exit**: from the loop at `s2` (`On`) at `i1`, the
+error `NewErrAt` at frame slot `oo` (its fault's tag `ft` not `Stop`'s `5`), a walk from the bounds
+`bd` (`hbd`, given the loop's state) whose leaves copy slot `oo` to the result, write at most frame
+scratch `lim2` besides and jump to the error exit (7658), unless the result is `Ok`'s niche
+(`exitLeafOk`), which the error's capacity below `2^63` rules out. The machine reaches the error
+exit with the loop still at `s2`, the locals kept, every step to `st2` a step to it, and the error
+at the result; or a stop. -/
+theorem err_tailG (hpl : Placed ExecuteMem.code k) {s2 : LS} {st2 : MachineState}
+    (hon2 : On c s2 L st2.data) {i1 oo ft pc : Nat} (hpc2 : st2.pc = Host.addrOf (k + i1))
+    (hooF : oo + 8 + 104 ≤ frameBytes) {f : Nat → Option UInt8} {eb : List Region}
+    (hnew : NewErrAt st2.data.dmem (c.slot oo) f pc eb)
+    (htag2 : WordAt st2.data.dmem (c.slot oo + 24#64) 4 ft) (hft5 : ft ≠ 5)
+    {bd : List (Sym × Nat)} {lim2 : List (Nat × Nat × Nat)}
+    (hbd : ∀ q ∈ bd, (q.1.eval (c.env st2.data [] [] 0)).toNat < q.2)
+    {cuts : List Nat} {lv : List Leaf}
+    (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
+    (hlv : lv.all (exitLeafOk oo lim2) = true) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7658) ∧
+      On c s2 L st.data ∧ KeepsLocals c true st2.data st.data ∧
+      (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s2 eb0 m0 st2.data →
+        Step c s0 s2 eb0 m0 st.data) ∧ ErrAt st.data.dmem c.res eb) ∨ AtStop st) st2 := by
+  have hF : frameBytes = 2696 := rfl
+  set env2 := c.env st2.data [] [] 0 with henv2
+  have hb0₂ : env2.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hb1₂ : env2.regions[1]? = some (c.res, walkResBytes) := rfl
+  have hwf2 : env2.WFRo := hon2.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  have hm2 : Match env2 (handlerS [] [] [] [] [] [] bd) st2.data :=
+    hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil) hbd
+      (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
+      (fun _ h ↦ absurd h List.not_mem_nil)
+  have hok : ∀ lf ∈ lv, exitLeafOk oo lim2 lf = true := fun lf hlf ↦ List.all_eq_true.mp hlv lf hlf
+  refine walk_cases hpl hw2 hwf2 (fun lf hlf ↦ ?_) hpc2 hm2 fun lf hlf st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_
+  · have h := hok lf hlf
+    simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+    rcases h with ⟨⟨⟨⟨hs, -⟩, -⟩, -⟩, -⟩ | ⟨-, h⟩
+    · rw [hs]; trivial
+    · revert h; cases lf.stop <;> simp [Stop.RetOk]
+  have h := hok lf hlf
+  simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  rcases h with ⟨⟨⟨⟨hs, hcopy⟩, hww3⟩, hff3⟩, hrsp3⟩ | ⟨hc, -⟩
+  rotate_left
+  · -- `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
+    exfalso
+    obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
+    have hload : env2.load 0 (oo + 8) 8 = BitVec.ofNat 64 cap :=
+      load_of_wordAt (o := oo + 8) (Env.base_eq hb0₂) (by rw [slot_eq c oo]; exact hcap)
+    have h1 : (okAt oo).eval env2 = true := by
+      rcases hc with hc | hc
+      · exact mem_of_allOf hc3 hc
+      · have := mem_of_allOf hc3 hc
+        simp only [nicheAt, SBool.eval, Bool.not_eq_false'] at this
+        exact this
+    simp only [okAt, SBool.eval, CmpOp.apply, low_W64, Sym.eval] at h1
+    rw [show env2.load 0 (oo + 8) 8 = _ from hload] at h1
+    have h2 := congrArg BitVec.toNat (beq_iff_eq.mp h1)
+    simp only [BitVec.toNat_ofNat, Width.bits] at h2
+    omega
+  rw [hs] at hpc3
+  refine .done _ (.inl ⟨hpc3, ?_⟩)
+  -- 7658: the result written, the locals kept, the loop's state the call's.
+  have hmap : ∀ i < 104,
+      (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (oo + 8 + i))).isSome := fun i hi ↦ by
+    rw [Env.base_eq hb0₂]
+    exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
+      (by omega))).1
+  have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
+      st2.data.dmem.get? (c.slot oo + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have := hcopy.elim (fun h ↦ Match.copy_bytes hm3 h hb1₂ (by decide) hmap i hi)
+      (fun h ↦ Match.copy_bytes' hm3 h hb1₂ (by decide) hmap i hi)
+    rw [Nat.zero_add] at this
+    rw [this, c.slot_add oo i, Nat.add_assoc, Env.base_eq hb0₂]
+    rfl
+  obtain ⟨hon3, kl3, hlift, herr⟩ := On.err_exit_scr hon2 hm3 hrsp3 hww3 hff3 hnew htag2 hft5 hres
+  exact ⟨hon3, kl3, hlift, herr⟩
+
 /-- **A fault, `ExecError::new` into frame slot `oo` with the fault at slot `of`, then the error
 exit**: from the loop at `s` (`On`) at `i0`, a walk from `handlerS [] [] [] []` to the call of
 `ExecError::new` (`h1`: the fault's tag `tv`, of value `ft` not `Stop`'s `5`, at slot `of`; the
@@ -408,60 +485,11 @@ theorem fault_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
       (by rw [BitVec.add_zero]; exact htag1)
     rwa [BitVec.add_zero] at hw
   -- Back at `i1`: the walk to the error exit.
-  set env2 := c.env st2.data [] [] 0 with henv2
-  have hb0₂ : env2.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
-  have hb1₂ : env2.regions[1]? = some (c.res, walkResBytes) := rfl
-  have hwf2 : env2.WFRo := hon2.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
-    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
-  have hm2 : Match env2 (handlerS [] [] [] [] [] [] bd) st2.data :=
-    hon2.handler_match (fun _ h ↦ absurd h List.not_mem_nil) (hbd hon2)
-      (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
-      (fun _ h ↦ absurd h List.not_mem_nil)
-  have hok : ∀ lf ∈ lv, exitLeafOk oo lim2 lf = true := fun lf hlf ↦ List.all_eq_true.mp hlv lf hlf
-  refine walk_cases hpl hw2 hwf2 (fun lf hlf ↦ ?_) hpc2 hm2 fun lf hlf st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_
-  · have h := hok lf hlf
-    simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-    rcases h with ⟨⟨⟨⟨hs, -⟩, -⟩, -⟩, -⟩ | ⟨-, h⟩
-    · rw [hs]; trivial
-    · revert h; cases lf.stop <;> simp [Stop.RetOk]
-  have h := hok lf hlf
-  simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  rcases h with ⟨⟨⟨⟨hs, hcopy⟩, hww3⟩, hff3⟩, hrsp3⟩ | ⟨hc, -⟩
-  rotate_left
-  · -- `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
-    exfalso
-    obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
-    have hload : env2.load 0 (oo + 8) 8 = BitVec.ofNat 64 cap :=
-      load_of_wordAt (o := oo + 8) (Env.base_eq hb0₂) (by rw [slot_eq c oo, ← hrdi]; exact hcap)
-    have h1 : (okAt oo).eval env2 = true := by
-      rcases hc with hc | hc
-      · exact mem_of_allOf hc3 hc
-      · have := mem_of_allOf hc3 hc
-        simp only [nicheAt, SBool.eval, Bool.not_eq_false'] at this
-        exact this
-    simp only [okAt, SBool.eval, CmpOp.apply, low_W64, Sym.eval] at h1
-    rw [show env2.load 0 (oo + 8) 8 = _ from hload] at h1
-    have h2 := congrArg BitVec.toNat (beq_iff_eq.mp h1)
-    simp only [BitVec.toNat_ofNat, Width.bits] at h2
-    omega
-  rw [hs] at hpc3
-  refine .done _ (.inl ⟨hpc3, ?_⟩)
-  -- 7658: the result written, the locals kept, the loop's state the call's.
-  have hmap : ∀ i < 104,
-      (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (oo + 8 + i))).isSome := fun i hi ↦ by
-    rw [Env.base_eq hb0₂]
-    exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
-      (by have : frameBytes = 2696 := rfl; omega))).1
-  have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
-      st2.data.dmem.get? (c.slot oo + BitVec.ofNat 64 i) := fun i hi ↦ by
-    have := hcopy.elim (fun h ↦ Match.copy_bytes hm3 h hb1₂ (by decide) hmap i hi)
-      (fun h ↦ Match.copy_bytes' hm3 h hb1₂ (by decide) hmap i hi)
-    rw [Nat.zero_add] at this
-    rw [this, c.slot_add oo i, Nat.add_assoc, Env.base_eq hb0₂]
-    rfl
   rw [hrdi] at hnew
-  obtain ⟨hon3, kl3, hlift, herr⟩ := On.err_exit_scr hon2 hm3 hrsp3 hww3 hff3 hnew htag2 hft5 hres
-  exact ⟨kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
+  refine (err_tailG hpl hon2 hpc2 hooF hnew htag2 hft5 (hbd hon2) hw2 hlv).mono ?_
+  rintro st3 (⟨hpc3, hon3, kl3, hlift, herr⟩ | hstop)
+  · exact .inl ⟨hpc3, kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
+  · exact .inr hstop
 
 /-- **`ExecError::new` for `OutOfMemory` into slot `oo`, then the error exit**: `fault_exitG` with
 the fault's tag `6` at slot `of`, the return walk from `handlerS [] [] [] []` writing only the
@@ -522,6 +550,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.
     simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true]
     refine ⟨?_, ?_⟩ <;> simp [exitLeafOk, hc3, hw3, hr3, hff]
 
+#guard_axioms err_tailG
 #guard_axioms fault_exitG
 #guard_axioms oom_exitAt
 #guard_axioms oom_exit
