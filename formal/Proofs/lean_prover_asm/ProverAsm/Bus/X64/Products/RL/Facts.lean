@@ -6,8 +6,11 @@ public import ProverAsm.Bus.X64.Products.RL.Cuts
 /-!
 # `gkr::prove_products_with`: what `RL`'s cuts carry
 
-- `VecLive`: a `Vec`'s block, none when its capacity is `0`, else a live block the runtime handed out
-  during the call, `sz` bytes an element;
+- `Blk`: a block a `Vec` of the round's message may hold (a `Leaves`' block or one the runtime
+  handed out during the call): none of `PoolReady`'s bytes, memory a call may change along the
+  dispatch, none of the entry's live blocks the call keeps;
+- `VecLive`: a `Vec`'s block, none when its capacity is `0`, else a live `Blk`, `sz` bytes an
+  element;
 - `TreesLive`: the three trees' states' blocks (their values and their runs, on ghosts
   `1700 + 10 t + i`, `i` the index of the word's offset in `stOffs`; the groups' `Vec` on `i = 7, 8`)
   live, in each part's own facts;
@@ -29,13 +32,21 @@ open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 
 @[expose] public section
 
+/-- **A block a `Vec` of the round's message may hold**: none of its bytes `PoolReady` reads, each
+memory a call may change along the dispatch (`RtAtM`'s: the runtime's or unmapped at the entry, an
+entry scratch line's, a `Leaves`' block's), and none of the entry's live blocks that the call keeps.
+A `Leaves`' block is one (`Blk.taken`), and so is one the runtime hands out during the call
+(`Blk.handed`), even from the bytes of a block freed before. It does not depend on the state. -/
+def Blk [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (a : ProductsArgs) (b : BitVec 64 × Nat) : Prop :=
+  (∀ x, InRange b.1 b.2 x → ¬PoolFoot T pool wp cell sc x ∧
+    (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x)) ∧
+  ∀ b' ∈ σ0.live, b' ∉ freedB a → b' ∉ sc.blocks T → b' ≠ b
+
 /-- **A `Vec`'s block** of capacity `cap` at `ptr`, `sz` bytes an element: none when the capacity is
-`0` (the pointer dangling), else live at `σ`, a block the runtime handed out during the call or one
-of the `Leaves`' (`a.taken`), as `LayerAt`'s. -/
-def VecLive (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (d : MachineData)
-    (sz : Nat) (cap ptr : BitVec 64) : Prop :=
-  cap = 0 ∨ ((ptr, sz * cap.toNat) ∈ σ.live ∧
-    (NewBlk σ0 m0 σ d ptr (sz * cap.toNat) ∨ (ptr, sz * cap.toNat) ∈ a.taken))
+`0` (the pointer dangling), else live at `σ` and one `bk` allows (`Blk`). -/
+def VecLive (bk : BitVec 64 × Nat → Prop) (σ : RtState) (sz : Nat) (cap ptr : BitVec 64) : Prop :=
+  cap = 0 ∨ ((ptr, sz * cap.toNat) ∈ σ.live ∧ bk (ptr, sz * cap.toNat))
 
 /-- Tree `t`'s state's ghost `i`: the word at `tb t + stOffs[i]` (`i < 7`), the groups' capacity
 (`i = 7`, at `tb t + 48`) and pointer (`i = 8`, at `tb t + 56`). -/
@@ -43,19 +54,17 @@ def stG (g : Nat → BitVec 64) (t i : Nat) : BitVec 64 := g (1700 + 10 * t + i)
 
 /-- **The trees' states live**: each tree's values (24 bytes a value), runs (16 bytes a run) and
 groups (1536 bytes a group). -/
-def TreesLive (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) :
-    Prop :=
+def TreesLive (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64) : Prop :=
   ∀ t : Fin 3,
-    VecLive σ0 m0 a σ d 24 (stG g t 0) (stG g t 1) ∧ VecLive σ0 m0 a σ d 16 (stG g t 3) (stG g t 4) ∧
-      VecLive σ0 m0 a σ d 1536 (stG g t 7) (stG g t 8)
+    VecLive bk σ 24 (stG g t 0) (stG g t 1) ∧ VecLive bk σ 16 (stG g t 3) (stG g t 4) ∧
+      VecLive bk σ 1536 (stG g t 7) (stG g t 8)
 
 /-- **The `SplitEq`'s tables live** (`wSE`): `lo` (capacity 1012, pointer 1002) and `hi` (1009,
 1010), 24 bytes a value, and `lo` by groups (capacity `loQ`, `len / 8` of ghost 1000; pointer 1004),
 192 bytes a group. -/
-def SplitEqLive (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) :
-    Prop :=
-  VecLive σ0 m0 a σ d 24 (g 1012) (g 1002) ∧ VecLive σ0 m0 a σ d 24 (g 1009) (g 1010) ∧
-    VecLive σ0 m0 a σ d 192 (g 1000 >>> 3) (g 1004)
+def SplitEqLive (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64) : Prop :=
+  VecLive bk σ 24 (g 1012) (g 1002) ∧ VecLive bk σ 24 (g 1009) (g 1010) ∧
+    VecLive bk σ 192 (g 1000 >>> 3) (g 1004)
 
 /-- **At a cut of a round's message**: `Base`, the `Leaves`' ghosts, `D`, `IN_TASK`'s address (ghost
 40 plus its `@DTPOFF`, and ghost 41, the cut's region 24) the dispatcher's (its byte is the cut's
@@ -101,33 +110,22 @@ theorem inTask_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
   omega
 
 omit [Host] in
-/-- A `Vec`'s block across a change of memory that keeps mapped memory mapped. -/
-theorem VecLive.kept {σ : RtState} {d d' : MachineData} {sz : Nat} {cap ptr : BitVec 64}
-    (h : VecLive σ0 m0 a σ d sz cap ptr) (hk : Kept d.dmem d'.dmem) : VecLive σ0 m0 a σ d' sz cap ptr :=
-  h.imp_right fun ⟨hl, hb⟩ => ⟨hl, hb.imp_left fun hb => hb.kept hk⟩
-
-omit [Host] in
-/-- The `SplitEq`'s tables across a change of ghosts that keeps 1000 to 1012 and of memory that
-keeps mapped memory mapped. -/
-theorem SplitEqLive.carry {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
-    (h : SplitEqLive σ0 m0 a σ g d) (hg : ∀ j, 1000 ≤ j → j < 1013 → g' j = g j)
-    (hk : Kept d.dmem d'.dmem) : SplitEqLive σ0 m0 a σ g' d' := by
-  obtain ⟨h1, h2, h3⟩ := h
+/-- The `SplitEq`'s tables across a change of ghosts that keeps 1000 to 1012. -/
+theorem SplitEqLive.carry {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g g' : Nat → BitVec 64}
+    (h : SplitEqLive bk σ g) (hg : ∀ j, 1000 ≤ j → j < 1013 → g' j = g j) : SplitEqLive bk σ g' := by
   unfold SplitEqLive
   rw [hg 1012 (by omega) (by omega), hg 1002 (by omega) (by omega), hg 1009 (by omega) (by omega),
     hg 1010 (by omega) (by omega), hg 1000 (by omega) (by omega), hg 1004 (by omega) (by omega)]
-  exact ⟨h1.kept hk, h2.kept hk, h3.kept hk⟩
+  exact h
 
 omit [Host] in
-/-- The trees' states across a change of ghosts that keeps 1700 to 1729 and of memory that keeps
-mapped memory mapped. -/
-theorem TreesLive.carry {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
-    (h : TreesLive σ0 m0 a σ g d) (hg : ∀ j, 1700 ≤ j → j < 1730 → g' j = g j)
-    (hk : Kept d.dmem d'.dmem) : TreesLive σ0 m0 a σ g' d' := fun t => by
+/-- The trees' states across a change of ghosts that keeps 1700 to 1729. -/
+theorem TreesLive.carry {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g g' : Nat → BitVec 64}
+    (h : TreesLive bk σ g) (hg : ∀ j, 1700 ≤ j → j < 1730 → g' j = g j) : TreesLive bk σ g' := fun t => by
   have e : ∀ i, i < 10 → stG g' t i = stG g t i := fun i hi =>
     hg _ (by have := t.isLt; omega) (by have := t.isLt; omega)
   rw [e 0 (by omega), e 1 (by omega), e 3 (by omega), e 4 (by omega), e 7 (by omega), e 8 (by omega)]
-  exact ⟨(h t).1.kept hk, (h t).2.1.kept hk, (h t).2.2.kept hk⟩
+  exact h t
 
 /-- **`IN_TASK`'s byte** is none of the memory the runtime may change at the entry (`RtMem`) or of
 the blocks the call may free (`a.taken`), of `PoolReady`'s bytes (`PoolFoot`) or of the runtime's
@@ -195,58 +193,32 @@ theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Pro
   exact h.at hb hg hrt' hlive ⟨lines, PoolReady.keep hpr hk hs (fun q hr hf => (hRo q hr).2 hf)
     (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0) (fun _ _ _ _ h => h), hli⟩ (hX σ hrt' hx)
 
-/-- **A byte the runtime owned or that was not data memory at the entry** is none `PoolReady`
-reads: the dispatch's bytes were none of the runtime's then, the scratches' cells data memory. -/
-theorem new_not_poolFoot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    {x : BitVec 64} (hx : σ0.own x ∨ Unm m0 x) : ¬PoolFoot T pool wp cell sc x := by
-  intro hf
-  rcases hx with h | h
-  · rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
-    · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x hD).2.1 h
-    · exact (hpre.2.2.2.1.2.2.2 i hi).2.2.2 x hc h
-  · have := poolFoot_mapped hpre.2.2.2.1 hf
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-
-/-- **A byte the runtime owned or that was not data memory at the entry** is no GOT slot's. -/
-theorem new_not_got (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8)
-    (hx : σ0.own (gotAddr l + BitVec.ofNat 64 i) ∨ Unm m0 (gotAddr l + BitVec.ofNat 64 i)) : False := by
-  obtain ⟨hw, -, hno⟩ := (pre_rt hpre).2.2.2.2.1.1 l hl
-  rcases hx with h | h
-  · exact hno i hi h
-  · have := hw.1 i hi
-    unfold Unm at h
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-
-/-- **`PR` across a leaf that writes the stack, `IN_TASK`'s byte and new memory** (`R`):
-`PR.frame`, each written byte the entry's scratch stack, `IN_TASK`'s byte, or one the runtime
-owned or that was not data memory at the entry and that it does not own at `PR`'s `σ` (`hR`, with
-the part's facts `X`: a block the runtime handed out during the call, `NewBlk`). The stack's bytes
-are none of the runtime's memory (`rtMemT_not_stack`), of the pool's (`PoolFoot.not_stack`) or of
-its GOT slots, `IN_TASK`'s byte neither (`task_off`), the new ones none of the pool's
-(`new_not_poolFoot`) or of the GOT slots (`new_not_got`). -/
+/-- **`PR` across a leaf that writes the stack, `IN_TASK`'s byte and live blocks** (`R`):
+`PR.frame`, each written byte the entry's scratch stack, `IN_TASK`'s byte, or a byte of a block
+live at `PR`'s `σ` (with the part's facts `X`) that `PoolReady` does not read (a `Blk`). The
+stack's bytes are none of the runtime's memory (`rtMemT_not_stack`), of the pool's
+(`PoolFoot.not_stack`) or of its GOT slots, `IN_TASK`'s byte neither (`task_off`), a live block's
+none of the runtime's (`LiveApart`) or of the GOT slots (`GotSlots`). -/
 theorem PR.fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) (hb : Base m0 g' d')
     (hg : ∀ j, PRG j → g' j = g j) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d → X σ g d → ∀ x, R x →
-      scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff ∨ ((σ0.own x ∨ Unm m0 x) ∧ ¬σ.own x))
+      scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff ∨ (InRegions σ.live x ∧ ¬PoolFoot T pool wp cell sc x))
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ d' → X σ g d → X' σ g' d') :
     PR rt σ0 m0 T pool wp cell dtpoff sc a X' g' d' := by
   obtain ⟨tm, tp, tg⟩ := task_off hpre
   refine h.frame hb hg hk hs (fun σ hrt hx => ⟨fun x hr => ?_, fun l hl i hi hr => ?_⟩) hX
-  · rcases hR σ hrt hx x hr with hs | rfl | ⟨hn, ho⟩
+  · rcases hR σ hrt hx x hr with hs | rfl | ⟨⟨b, hb, hxb⟩, hf⟩
     · exact ⟨fun ho => rtMemT_not_stack hpre (hrt.2.2 x ho) hs, PoolFoot.not_stack hpre hs⟩
     · exact ⟨fun ho => tm (hrt.2.2 _ ho), tp⟩
-    · exact ⟨ho, new_not_poolFoot hpre hn⟩
-  · rcases hR σ hrt hx _ hr with hs | ht | ⟨hn, -⟩
+    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hxb
+      exact ⟨hrt.2.1.1.1 b hb j hj, hf⟩
+  · rcases hR σ hrt hx _ hr with hs | ht | ⟨⟨b, hb, hxb⟩, -⟩
     · exact (pre_rt hpre).2.2.2.2.2 l hl i hi hs
     · exact tg l hl i hi ht
-    · exact new_not_got hpre hl hi hn
+    · exact hrt.2.1.2.2.1 b hb l hl i hi hxb
 
 /-- **`PR` across a leaf that writes only the stack and `IN_TASK`'s byte** (`R`): `PR.fresh`. -/
 theorem PR.stackT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
@@ -274,7 +246,7 @@ end
 
 end
 
-/-! ## Across a `free` -/
+/-! ## Across a change of the live blocks -/
 
 @[expose] public section
 
@@ -292,46 +264,21 @@ def liveBlocks (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
 block), so that freeing one keeps the others live (`VecLive.free`). -/
 def TreesApart (g : Nat → BitVec 64) : Prop := (liveBlocks g).Nodup
 
-theorem pairwise_ne {α : Type} {R : α → α → Prop} (hs : ∀ x y, R x y → R y x) {l : List α}
-    (h : l.Pairwise R) {x y : α} (hx : x ∈ l) (hy : y ∈ l) (hne : x ≠ y) : R x y := by
-  induction l with
-  | nil => cases hx
-  | cons z l ih =>
-    rw [List.pairwise_cons] at h
-    rcases List.mem_cons.mp hx with hx' | hx' <;> rcases List.mem_cons.mp hy with hy' | hy'
-    · exact absurd (hx'.trans hy'.symm) hne
-    · subst hx'; exact h.1 y hy'
-    · subst hy'; exact hs _ _ (h.1 x hx')
-    · exact ih h.2 hx' hy'
-
-variable {σ0 : RtState} {m0 : MachineData} {a : ProductsArgs}
-
-/-- **A `Vec`'s block across a `free` of another live block `b`**: the runtime's live blocks after
-it `σ`'s but `b`, its memory `σ`'s, unmapped bytes or `b`'s (as `FreePost`'s `RtPost`). -/
-theorem VecLive.free {σ σ' : RtState} {d d' : MachineData} {sz : Nat} {cap ptr : BitVec 64}
-    {b : BitVec 64 × Nat} (h : VecLive σ0 m0 a σ d sz cap ptr) (hk : Kept d.dmem d'.dmem)
-    (hb : b ∈ σ.live) (hla : LiveApart σ d.dmem) (hl : σ'.live = σ.live.erase b)
-    (hown : ∀ x, σ'.own x → σ.own x ∨ (d.dmem.get? x).isNone ∨ InRange b.1 b.2 x)
-    (hne : cap ≠ 0 → (ptr, sz * cap.toNat) ≠ b) : VecLive σ0 m0 a σ' d' sz cap ptr := by
-  rcases h with h | ⟨hl0, hn⟩
-  · exact .inl h
+/-- **A `Vec`'s block across a change of the runtime's live blocks** that keeps it live. -/
+theorem VecLive.keep {bk : BitVec 64 × Nat → Prop} {σ σ' : RtState} {sz : Nat} {cap ptr : BitVec 64}
+    (h : VecLive bk σ sz cap ptr)
+    (hl : cap ≠ 0 → (ptr, sz * cap.toNat) ∈ σ.live → (ptr, sz * cap.toNat) ∈ σ'.live) :
+    VecLive bk σ' sz cap ptr := by
   by_cases h0 : cap = 0
   · exact .inl h0
-  have hne' := hne h0
-  refine .inr ⟨by rw [hl]; exact (List.mem_erase_of_ne hne').mpr hl0, hn.imp_left fun hn => ?_⟩
-  refine ⟨fun i hi => hk _ (hn.1 i hi), hn.2.1, fun i hi => ⟨(hn.2.2 i hi).1, fun ho => ?_⟩⟩
-  rcases hown _ ho with ho | ho | ho
-  · exact (hn.2.2 i hi).2 ho
-  · have := hn.1 i hi
-    rw [Option.isNone_iff_eq_none.mp ho] at this
-    cases this
-  · have hap := pairwise_ne (fun _ _ h => Or.symm h) hla.2.1 hl0 hb hne'
-    have hnw := hn.2.1
-    have hbw := (hla.2.2 b hb).2.1
-    unfold NoWrap at hnw hbw
-    rw [inRange_iff hbw, toNat_add_ofNat _ _ (by omega)] at ho
-    dsimp only at hap
-    omega
+  exact h.imp_right fun ⟨hb, hk⟩ => ⟨hl h0 hb, hk⟩
+
+/-- **A `Vec`'s block across a `free` of another live block `b`** (`FreePost`: the live blocks `σ`'s
+but `b`). -/
+theorem VecLive.free {bk : BitVec 64 × Nat → Prop} {σ σ' : RtState} {sz : Nat} {cap ptr : BitVec 64}
+    {b : BitVec 64 × Nat} (h : VecLive bk σ sz cap ptr) (hl : σ'.live = σ.live.erase b)
+    (hne : cap ≠ 0 → (ptr, sz * cap.toNat) ≠ b) : VecLive bk σ' sz cap ptr :=
+  h.keep fun h0 hb => by rw [hl]; exact (List.mem_erase_of_ne (hne h0)).mpr hb
 
 end
 
