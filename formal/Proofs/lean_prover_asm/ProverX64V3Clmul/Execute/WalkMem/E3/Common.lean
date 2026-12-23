@@ -514,8 +514,11 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
   rw [hrdi, hrcx]
   refine ⟨h.slotOut hrsp hk0 hoo (by decide), h.slotOut hrsp hk0 hov (by decide),
     fun r hr ↦ ⟨subAp hoo (by decide) (hcross _ hFo _ hr), subAp hov (by decide) (hcross _ hFo _ hr)⟩,
-    fun r hr ↦ ?_, fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, ?_, ?_, hv, c.K.reads, ⟨c.ph.program, H1.prog, fun d' hag ↦
-      c.K.shared_sites _ _ _ _ _ (c.K.shared_frame _ d' _ _ _ _ H1.shared hag)⟩, fun q hq ↦ ?_⟩
+    fun r hr ↦ ?_, fun r hr ↦ ?_, fun hm0 ↦ ?_, ?_, ?_, ?_, hv, H1.errConstsAt hrsp,
+    fun q ↦ c.K.reads q ∨ InRegions errConstRegions q, ⟨c.ph.program, H1.prog, fun d' hag ↦
+      have hsh := c.K.shared_frame _ d' _ _ _ _ H1.shared fun q hq ↦ hag q (.inl hq)
+      ⟨c.K.shared_sites _ _ _ _ _ hsh, fun q hq ↦ .inl (c.K.shared_sitesReads _ _ _ _ _ hsh q hq)⟩⟩,
+    fun q hq ↦ .inr hq, fun q hq ↦ ?_⟩
   · simp only [List.mem_singleton] at hr
     subst hr
     obtain ⟨hT, hTb⟩ := H.offTable _ hFr
@@ -538,6 +541,26 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.errArgs {m0 : MachineData} (h
     exact ⟨fun l hl ↦ (subAp hoo (by decide) (hL l hl).symm).symm,
       (subAp hoo (by decide) hFrob.symm).symm⟩
   · exact (subAp hoo (by decide) (H.vtable _ hFr).symm).symm
+  rcases hq with hq | ⟨r, hr, hqr⟩
+  rotate_left
+  · -- A byte of the strings `ExecError::new` reads.
+    obtain ⟨hnwr, hno, -, hTr, hstr⟩ := H.errConsts.2 r hr
+    have hnwS : NoWrap (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) := by
+      unfold NoWrap; rw [KeccakGkr.toNat_sub_of_le hS]; omega
+    have herr : InRegions errConstRegions q := ⟨r, hr, hqr⟩
+    refine ⟨of_byte (P := fun p ↦ ¬ s.σ.own p) hno hqr,
+      of_byte (P := fun q ↦ (m.dmem.get? q).isSome) (errBytesAt_mapped H1.errConsts.1 hr) hqr,
+      fun ⟨r', hr', hq'⟩ ↦ H.err_off ((regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr'))
+        hq' herr,
+      fun hin ↦ let ⟨r', hr', hq'⟩ := inF hoo (by decide) q hin; H.err_off hr' hq' herr,
+      fun hin ↦ not_inRange_of_apart hstr hnwr hnwS hqr (by rw [e8] at hin; exact hin), ?_⟩
+    rintro (hTq | ⟨hb, htb, b, hb', hqb⟩)
+    · exact not_inRange_of_apart (hTr r List.mem_cons_self).1 hnwr H.table.2.1 hqr hTq
+    · have ht := H.table
+      unfold Hints.DlogTableAt at ht
+      rw [htb] at ht
+      exact not_inRange_of_apart ((hTr r List.mem_cons_self).2 hb htb b hb') hnwr
+        (ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb')) hqr hqb
   · obtain ⟨ho, hmap, hT, hst⟩ := H.readsOk q hq
     refine ⟨ho, by
       have := hk0 q hmap; exact this, fun hin ↦ H.reads q ?_ hq, fun hin ↦ H.reads q

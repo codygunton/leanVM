@@ -256,6 +256,11 @@ theorem ro_off {p : BitVec 64} (hp : ∃ q ∈ roData, InRange q.1 q.2 p) : EOff
   exact ⟨P.not_scratch (P.ro q hq).2.2.1 (P.ro q hq).2.1 hin,
     fun hr ↦ (P.wOk p (run_walkW hr)).2.2.2.2.2.1 q hq hin⟩
 
+theorem err_off {p : BitVec 64} (hp : InRegions errConstRegions p) : EOff m S p := by
+  obtain ⟨q, hq, hin⟩ := hp
+  obtain ⟨hnw, hap, -⟩ := P.errConsts.1.2 q hq
+  exact ⟨P.not_scratch hap hnw hin, fun hr ↦ (P.errConsts.2.2 p ⟨q, hq, hin⟩).1 (run_walkW hr)⟩
+
 theorem const_off {p : BitVec 64} (hp : ConstByte p) : EOff m S p := by
   have hc := P.consts.1
   rcases hp with ⟨l, hl, hin⟩ | hin
@@ -507,7 +512,15 @@ theorem held_entry (hbaby : BabyBlocksPos) {s : LS} (hσ : s.σ = σ) (htb : s.t
       roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((P.ro q hq).1 i hi), (P.ro q hq).2.1, (P.ro q hq).2.2.2⟩
       pos := fun b hb ↦ P.pos b (hsb b hb)
       empty := ?_
-      stack := ?_ }
+      stack := ?_
+      errConsts := ⟨errBytesAt_of_agree P.errConsts.1.1 fun p hp ↦ hag p (P.err_off hp),
+        fun q hq ↦ ⟨(P.errConsts.1.2 q hq).1, (P.errConsts.1.2 q hq).2.2,
+          fun r hr ↦ hsep (A := InRange q.1 q.2) (P.errConsts.1.2 q hq).1 (errConstRegions_pos q hq)
+            (fun p hp ↦ hp) (fun p hw hin ↦ (P.errConsts.2.2 p ⟨q, hq, hin⟩).1 hw)
+            (P.errConsts.1.2 q hq).2.1 r hr,
+          fun r hr ↦ P.errConsts.2.1 r (List.mem_singleton.1 hr ▸ hq),
+          show Apart _ _ ((cE).R - BitVec.ofNat 64 (S + 8)) (S + 8) from
+            apart_in (P.apart_callee (P.errConsts.1.2 q hq).2.1) (le_refl _) (by omega)⟩⟩ }
   · exact hag p (hblk (fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ LS.mem_blocks.2.2.2.1 h)
       (fun h ↦ LS.mem_blocks.2.2.2.2 h)) p hp)
   · intro r hr i hi

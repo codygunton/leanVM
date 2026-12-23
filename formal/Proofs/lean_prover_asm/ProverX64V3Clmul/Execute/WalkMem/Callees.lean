@@ -153,10 +153,11 @@ def MemGrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The program's sites from the `Mem` at `ma`, framed by `R`**: its program pointer (at `728`)
 to the sites `ExecError::new` reads (`SitesAt`), which hold in every memory agreeing with `d` on
-`R`. -/
+`R`, their bytes (`sitesFoot`) there among `R`. -/
 def ProgSitesAt (d : DataMem) (ma : BitVec 64) (R : BitVec 64 → Prop) : Prop :=
   ∃ p : BitVec 64, WordAt d (ma + 728#64) 8 p.toNat ∧
-    ∀ d' : DataMem, (∀ q, R q → d'.get? q = d.get? q) → SitesAt d' p
+    ∀ d' : DataMem, (∀ q, R q → d'.get? q = d.get? q) →
+      SitesAt d' p ∧ ∀ q, SegWalk.sitesFoot d' p q → R q
 
 /-- **The arguments of a call that may report a conflict**: the result's 104 bytes at RDI (`OutOk`)
 and the word's 24 bytes at RCX (`OutOk`'s conditions: data memory apart from the stack, none the
@@ -164,7 +165,8 @@ runtime's or a GOT slot), each apart from the `Mem`'s regions and from `TABLE` a
 reads the word again after `Mem::grow`, which may write `TABLE`'s memory), the result apart from the
 word and from the links' static empty group, from the read-only constants and from the vtable's
 word (`Mem::spread` may write the result, and its callees read those after);
-the word `v`; the program's sites (`ProgSitesAt`), whose reads `R` are mapped, none of the
+the word `v`; the strings `ExecError::new` reads (`ErrConstsAt`); the program's sites
+(`ProgSitesAt`), whose reads `R`, which take in the strings, are mapped, none of the
 runtime's, apart from the `Mem`'s regions, the result and the stack, and off `TABLE`'s memory
 (`Mem::spread` calls `Mem::conflict` after `Mem::grow`, which may write it). -/
 def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
@@ -175,7 +177,8 @@ def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
     (hm.t.mask = 0 → Apart hm.ctrl 16 (reg m .rdi) errBytes) ∧
     Apart (reg m .rdi) errBytes (reg m .rcx) 24 ∧ ConstsOff [(reg m .rdi, errBytes)] ∧
     Apart (addrOf vtableLabel + 32#64) 8 (reg m .rdi) errBytes ∧ WordE m.dmem (reg m .rcx) v ∧
-    ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧
+    ErrConstsAt σ m S ∧ ∃ R : BitVec 64 → Prop, ProgSitesAt m.dmem ma R ∧
+    (∀ q, InRegions errConstRegions q → R q) ∧ ∀ q, R q → ¬ σ.own q ∧ (m.dmem.get? q).isSome ∧
       ¬ InRegions (memRegions ma hm x) q ∧ ¬ InRange (reg m .rdi) errBytes q ∧
       ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q ∧ ¬ TableMem tb q
 
