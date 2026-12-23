@@ -101,16 +101,17 @@ variable {S : Nat} {m0 : MachineData}
 
 theorem slot_true_eq (i j : Nat) : slot true i j = if i ≤ j then j + 1 else j := by simp [slot]
 
-/-- **The half's length, parent link and (`kh`, `kv`) the key going up kept** by memory that changes on the stack
-and in the half's bytes at the offsets `Bad` holds of, none the length's, the parent link's or slot `j`'s. -/
+/-- **The half's parent link, (`kh`, `kv`) the key going up and (if `Bad` misses it) its length kept** by memory
+that changes on the stack and in the half's bytes at the offsets `Bad` holds of, none the parent link's or slot
+`j`'s. -/
 theorem half_rest {d d' : DataMem} {H : Node} {j : Nat} {par : Option (BitVec 64 × Nat)} {kup : KV}
     {mk mv me kh kv : Bool} (hside : HSide (m0 := m0) (S := S) d H j kup)
     (hA : HalfAt d H j par kup mk mv me kh kv) {R : BitVec 64 → Prop} (hs : SameOutside d d' R) {Bad : Nat → Prop}
     (hR : ∀ q, R q → scratchRet m0 S q ∨ ∃ y < 640, Bad y ∧ q = H.addr + BitVec.ofNat 64 y)
-    (hbL : ∀ y, Bad y → 8 ≤ y ∧ (y < 536 ∨ 540 ≤ y))
+    (hbL : ∀ y, Bad y → 8 ≤ y ∧ (y < 536 ∨ 538 ≤ y))
     (hbK : kh = true → ∀ y, Bad y → y < 8 + 24 * j ∨ 32 + 24 * j ≤ y)
     (hbV : kv = true → ∀ y, Bad y → y < 272 + 24 * j ∨ 296 + 24 * j ≤ y) :
-    WordAt d' (off H.addr 538) 2 H.keys.length ∧ ParAt d' H.addr par ∧
+    ((∀ y, Bad y → y < 538 ∨ 540 ≤ y) → WordAt d' (off H.addr 538) 2 H.keys.length) ∧ ParAt d' H.addr par ∧
       (kh = true → KeyAt d' H.addr j kup) ∧ (kv = true → ValAt d' H.addr j kup) := by
   obtain ⟨hL6, hjL, hel, hnw, hmap, -, -, hkup⟩ := hside
   obtain ⟨-, -, hlen, hpar, hkh, hkv⟩ := hA
@@ -126,8 +127,8 @@ theorem half_rest {d d' : DataMem} {H : Node} {j : Nat} {par : Option (BitVec 64
     rcases hR q hr with h | ⟨y, hy, -, rfl⟩
     · exact (hkup q hq).2 h
     · exact (hkup _ hq).1 (Clone.inRange_add hy)
-  refine ⟨Clone.wordAt_congr hs hlen fun t ht => hoff _ _ (by omega) fun hb => by
-      have := hbL _ hb; omega,
+  refine ⟨fun hbW => Clone.wordAt_congr hs hlen fun t ht => hoff _ _ (by omega) fun hb => by
+      have := hbW _ hb; omega,
     parAt_congr hpar hs (fun t ht => hraw t (by omega) fun hb => by have := hbL _ hb; omega)
       fun t ht => hoff _ _ (by omega) fun hb => by have := hbL _ hb; omega, fun h => ?_, fun h => ?_⟩
   · obtain ⟨⟨w0, w8, w16, r1, r2, r3, r4⟩, hw⟩ := hkh h
@@ -414,13 +415,15 @@ theorem ui2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have e132 : gq 132 = BitVec.ofNat 64 j := by rw [hg 132 (by decide) (by decide) (by decide), bv_nat (g' 132), h132]
   have e152 : gq 152 = H.addr := (hg 152 (by decide) (by decide) (by decide)).trans h152
   refine next_as hA hm hpc (B := ui4) (σ := σUi4) (p := 6) (lim := []) (by decide +kernel) (by decide +kernel)
-    (fresh2_kept (ui4_fresh hpre hS hWM hk0 (by omega) hHb hnwH (by exact hpb) (by exact hnwp) (by exact hHp) ((hg 17 (by decide) (by decide) (by decide)).trans h17)
+    (fresh2_kept (ui4_fresh hpre hS hWM hk0 (by omega) hHb hnwH hpb hnwp hHp
+      ((hg 17 (by decide) (by decide) (by decide)).trans h17)
       ((hg 5 (by decide) (by decide) (by decide)).trans h5)
       ⟨(hg 18 (by decide) (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide) (by decide)).trans h19,
         (hg 20 (by decide) (by decide) (by decide)).trans h20, (hg 21 (by decide) (by decide) (by decide)).trans h21⟩
       h162 h163 h164) (hm.kept_ro hA.wf))
     (al_ui4 e152 e132 h162 h163 h164)
-    (fun q hq => alignB_bd hpre hS (c := ui4) (by decide +kernel) ((hg 17 (by decide) (by decide) (by decide)).trans h17) q hq) ?_
+    (fun q hq => alignB_bd hpre hS (c := ui4) (by decide +kernel)
+      ((hg 17 (by decide) (by decide) (by decide)).trans h17) q hq) ?_
   refine chalf_step hpre hS hP (hm.kept_ro hA.wf) ((df_leaf hm).trans hdf) (R := fun _ => False)
     (fun q _ => by rw [hmem]; rfl) (fun _ _ _ _ h => h.elim) (fun _ _ _ _ _ _ _ h => by rw [hmem]; exact h)
     (fun x hx => hg x (by unfold BaseG SpG UpG at hx; omega) (by unfold BaseG SpG UpG at hx; omega)
@@ -461,13 +464,15 @@ theorem ui3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hsplit : ∀ qq ∈ ui3.dirty ++ limK, (qq.1 = 6 ∧ qq.2.2 ≤ 288) ∨
       qq ∈ (ui3.dirty ++ limK).filter (fun qq : Nat × Nat × Nat => qq.1 != 6) := by decide +kernel
   refine At2.nextOut hA hm hpc (B := ui4) (σ := σUi4) (p := 6) (lim := limK) (by decide +kernel)
-    (fresh2_kept (ui4_fresh hpre hS hWM hk0 (by omega) hHb hnwH (by exact hpb) (by exact hnwp) (by exact hHp) ((hg 17 (by decide) (by decide) (by decide)).trans h17)
+    (fresh2_kept (ui4_fresh hpre hS hWM hk0 (by omega) hHb hnwH hpb hnwp hHp
+      ((hg 17 (by decide) (by decide) (by decide)).trans h17)
       ((hg 5 (by decide) (by decide) (by decide)).trans h5)
       ⟨(hg 18 (by decide) (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide) (by decide)).trans h19,
         (hg 20 (by decide) (by decide) (by decide)).trans h20, (hg 21 (by decide) (by decide) (by decide)).trans h21⟩
       h162 h163 h164) hk1)
     (al_ui4 e152 e132 h162 h163 h164)
-    (fun q hq => alignB_bd hpre hS (c := ui4) (by decide +kernel) ((hg 17 (by decide) (by decide) (by decide)).trans h17) q hq)
+    (fun q hq => alignB_bd hpre hS (c := ui4) (by decide +kernel)
+      ((hg 17 (by decide) (by decide) (by decide)).trans h17) q hq)
     ?_ ?_
   · rintro q (⟨qq, hq, b', sz, hb', h1, h2⟩ | h')
     · rcases hsplit qq hq with ⟨h6, hq2⟩ | hq'
@@ -475,7 +480,8 @@ theorem ui3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         obtain ⟨rfl, rfl⟩ := hb'
         exact .inr ((worldM_out hWM ⟨_, hHb, slot_in hnwH (by omega) h151 hq2 (by omega) h2⟩ (g' := gq)).elim
           (fun h => .inr (.inl h)) .inl)
-      · exact .inl (covered_all (σ := σUi4) (ex := []) (fun _ _ => rfl) (by decide +kernel) ⟨qq, hq', b', sz, hb', h1, h2⟩)
+      · exact .inl (covered_all (σ := σUi4) (ex := []) (fun _ _ => rfl) (by decide +kernel)
+          ⟨qq, hq', b', sz, hb', h1, h2⟩)
     · exact .inr (.inl h')
   refine chalf_step hpre hS hP hk1 ((df_leaf hm).trans hdf) hs (fun H' j' hE' q hq => ?_)
     (fun H' j' par kup hE' hK hside hHA => ?_)
@@ -493,13 +499,14 @@ theorem ui3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     have hL' : H'.keys.length ≤ 6 := hside.1
     have hgap := hHA.1
     have he := half_egap hside hHA.2.1 hs hR fun y hy e he => .inl (by omega)
-    obtain ⟨hlen, hpar, -, -⟩ := half_rest hside hHA hs hR (fun y hy => by omega) (fun h => absurd h (by decide))
+    obtain ⟨hlenF, hpar, -, -⟩ := half_rest hside hHA hs hR (fun y hy => by omega) (fun h => absurd h (by decide))
       (fun h => absurd h (by decide))
     have hkb : KeyBuf st'.data.dmem kup := keyBuf_keep hside.2.2.2.2.2.2.1 hs fun q hq hr => by
       rcases hR q hr with h | ⟨y, hy, -, rfl⟩
       · exact (hside.2.2.2.2.2.2.2 _ hq).2 h
       · exact (hside.2.2.2.2.2.2.2 _ hq).1 (Clone.inRange_add hy)
-    refine ⟨half_gap hside hgap hs hR (fun y hy e he => ?_) (fun y hy e he => ?_), he, hlen, hpar,
+    refine ⟨half_gap hside hgap hs hR (fun y hy e he => ?_) (fun y hy e he => ?_), he,
+      hlenF fun y hy => by omega, hpar,
       fun _ => key_wrote hm r6 (by omega) e151' hK hkb (by decide +kernel) (by decide +kernel)
         (by decide +kernel),
       fun _ => val_wrote hm r6 (le_refl _) e151' (by rw [ha]; exact hnwH) (by omega) hK
@@ -645,7 +652,8 @@ theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
         obtain ⟨rfl, rfl⟩ := hb'
         exact .inr ((worldM_out hWM ⟨_, hHb, slot_in hnwH (by omega) h151 hq2 (by omega) h2⟩ (g' := gq)).elim
           (fun h => .inr (.inl h)) .inl)
-      · exact .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) ⟨qq, hq', b', sz', hb', h1, h2⟩)
+      · exact .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
+          ⟨qq, hq', b', sz', hb', h1, h2⟩)
     · exact .inr (.inl h')
   -- the half: the key's header at slot `j`, the values moved
   refine chalf_step hpre hS hP (hk1.trans hk12) hdf2 hs02 (fun H' j' hE' q hq => ?_)
@@ -668,7 +676,7 @@ theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hgap1 := half_gap ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA.1 hs1 hR1
       (fun y hy e he => by rw [slot_true_eq]; split <;> omega) fun y hy e he => .inl (by rw [slot_false]; omega)
     have hegap1 := half_egap ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA.2.1 hs1 hR1 fun y hy e he => .inl (by omega)
-    obtain ⟨hlen1, hpar1, -, -⟩ := half_rest ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA hs1 hR1 (fun y hy => by omega)
+    obtain ⟨hlenF1, hpar1, -, -⟩ := half_rest ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA hs1 hR1 (fun y hy => by omega)
       (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
     have hkb1 : KeyBuf st1.data.dmem kup := keyBuf_keep s7 hs1 fun q hq hr => by
       rcases hR1 q hr with h | ⟨y, hy, -, rfl⟩
@@ -693,10 +701,11 @@ theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
         · exact .inl (by rw [← ha', ← hL'] at h; exact h))
       fun q h h' => (s6 q h).1 (by unfold InRange at h' ⊢; omega)
     have hegap2 := half_egap hside1 hegap1 hs12 hR2 fun y hy e he => .inl (by omega)
-    obtain ⟨hlen2, hpar2, hkey2, -⟩ := half_rest (kh := true) (kv := false) hside1
-      ⟨hgap1, hegap1, hlen1, hpar1, fun _ => hkey1, fun h => absurd h (by decide)⟩ hs12 hR2 (fun y hy => by omega)
+    obtain ⟨hlenF2, hpar2, hkey2, -⟩ := half_rest (kh := true) (kv := false) hside1
+      ⟨hgap1, hegap1, hlenF1 fun y hy => by omega, hpar1, fun _ => hkey1, fun h => absurd h (by decide)⟩ hs12 hR2
+      (fun y hy => by omega)
       (fun _ y hy => .inr (by omega)) (fun h => absurd h (by decide))
-    exact ⟨hgap2, hegap2, hlen2, hpar2, hkey2, fun h => absurd h (by decide)⟩
+    exact ⟨hgap2, hegap2, hlenF2 fun y hy => by omega, hpar2, hkey2, fun h => absurd h (by decide)⟩
 
 /-- **The key's value written into the half** (`ui1`): then its edges from the index on an edge on (`memmove`),
 on to the new edge (`ui2`). -/
@@ -819,7 +828,8 @@ theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
         obtain ⟨rfl, rfl⟩ := hb'
         exact .inr ((worldM_out hWM ⟨_, hHb, slot_in hnwH (by omega) h151 hq2 (by omega) h2⟩ (g' := gq)).elim
           (fun h => .inr (.inl h)) .inl)
-      · exact .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) ⟨qq, hq', b', sz', hb', h1, h2⟩)
+      · exact .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel)
+          ⟨qq, hq', b', sz', hb', h1, h2⟩)
     · exact .inr (.inl h')
   -- the half: the key's value at slot `j`, the edges moved
   refine chalf_step hpre hS hP (hk1.trans hk12) hdf2 hs02 (fun H' j' hE' q hq => ?_)
@@ -842,7 +852,7 @@ theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       (fun y hy e he => .inr (by rw [slot_true_eq]; split <;> omega)) fun y hy e he => by
         rw [slot_true_eq]; split <;> omega
     have hegap1 := half_egap ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA.2.1 hs1 hR1 fun y hy e he => .inl (by omega)
-    obtain ⟨hlen1, hpar1, hkey1, -⟩ := half_rest ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA hs1 hR1 (fun y hy => by omega)
+    obtain ⟨hlenF1, hpar1, hkey1, -⟩ := half_rest ⟨s1, s2, s3, s4, s5, s6, s7, s8⟩ hHA hs1 hR1 (fun y hy => by omega)
       (fun _ y hy => .inr (by omega)) (fun h => absurd h (by decide))
     have hval1 : ValAt st1.data.dmem H'.addr j' kup := val_wrote hm r6 (le_refl _) e151' s4 (by omega) hK
       (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -868,10 +878,10 @@ theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
       · exact .inl (by rw [← ha', e8] at h; exact h)
     have hgap2 := half_gap hside1 hgap1 hs12 hR2 (fun y hy e he => .inr (by rw [slot_true_eq]; split <;> omega))
       fun y hy e he => .inr (by rw [slot_true_eq]; split <;> omega)
-    obtain ⟨hlen2, hpar2, hkey2, hval2⟩ := half_rest (kh := true) (kv := true) hside1
-      ⟨hgap1, hegap1, hlen1, hpar1, hkey1, fun _ => hval1⟩ hs12 hR2 (fun y hy => by omega)
+    obtain ⟨hlenF2, hpar2, hkey2, hval2⟩ := half_rest (kh := true) (kv := true) hside1
+      ⟨hgap1, hegap1, hlenF1 fun y hy => by omega, hpar1, hkey1, fun _ => hval1⟩ hs12 hR2 (fun y hy => by omega)
       (fun _ y hy => .inr (by omega)) (fun _ y hy => .inr (by omega))
-    exact ⟨hgap2, hegap2, hlen2, hpar2, hkey2, hval2⟩
+    exact ⟨hgap2, hegap2, hlenF2 fun y hy => by omega, hpar2, hkey2, hval2⟩
 
 end
 

@@ -428,32 +428,36 @@ def HSide (d : DataMem) (H : Node) (j : Nat) (kup : KV) : Prop :=
     (∀ q, InBufs H.keys q → ¬InRange H.addr 640 q ∧ ¬scratchRet m0 S q) ∧ KeyBuf d kup ∧
     (∀ q, InRange kup.1.ptr (8 * kup.2.1.length) q → ¬InRange H.addr 640 q ∧ ¬scratchRet m0 S q)
 
-/-- **A step of the half's insertion**: memory changed on the stack and in the half's 640 bytes, the half's slots
-as the caller has them (`hH`, from the side facts and the slots before), the facts `E` to `E'`. -/
-theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
-    {mk mv me kh kv mk' mv' me' kh' kv' : Bool} {E E' : HFacts} {g' g'' : Nat → BitVec 64} {d d' : MachineData}
-    (hP : PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk mv me kh kv E) g' d) (hk : Kept d.dmem d'.dmem)
-    (hdf : d'.df = false) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ H j, E H j g' → ∀ q, R q → scratchRet m0 S q ∨ InRange H.addr 640 q)
-    (hH : ∀ H j par kup, E H j g' → UpKey kup g' → HSide (S := S) (m0 := m0) d.dmem H j kup →
-      HalfAt d.dmem H j par kup mk mv me kh kv → HalfAt d'.dmem H j par kup mk' mv' me' kh' kv')
-    (hg : ∀ j, BaseG j → g'' j = g' j) (hE : ∀ H j, E H j g' → E' H j g'') :
-    PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk' mv' me' kh' kv' E') g'' d' := by
-  obtain ⟨h130, p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk1, hdf1, hs1, hO,
-    ⟨d2, hH2, hr2, hk2, hs2⟩, hHA, hMK, hMV, hE0⟩ := hP
+/-- **The half's side facts in the climb**, from the half's keys at their slots: its side facts (`HSide`); its
+640 bytes and the stack off the other part's blocks; its 640 bytes the new node's or the parent's; `insP` of it
+apart and off the stack. -/
+theorem half_side (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {hl : Nat} {p : Node} {i : Nat}
+    {cx : Path} {l : Node} {kup : KV} {r : Node} {b : BitVec 64} {g' : Nat → BitVec 64} {d1 d : MachineData}
+    {mk mv : Bool} (hU : Up rt S σ0 m0 f g tf tg hl ((p, i) :: cx) l kup r [(b, 640)] g' d1)
+    (hlen : p.keys.length = 11) (hk1 : Kept d1.dmem d.dmem) (hdf1 : d.df = false) {half : Bool}
+    (hs1 : SameOutside d1.dmem d.dmem (fun q => scratchRet m0 S q ∨ InRange b 640 q ∨ OwnKids (p.setEdge i l) q ∨
+      (half = true ∧ InRegions r.blocks q)))
+    (hgap : Gap d.dmem (halfN b p i l).addr (halfN b p i l).keys (halfIdx i) mk mv) :
+    HSide (m0 := m0) (S := S) d.dmem (halfN b p i l) (halfIdx i) kup ∧
+      (∀ q, scratchRet m0 S q ∨ InRange (halfN b p i l).addr 640 q → ¬InRegions (otherN b p i l).blocks q) ∧
+      (∀ q, InRange (halfN b p i l).addr 640 q → InRange b 640 q ∨ OwnKids (p.setEdge i l) q) ∧
+      BlocksOk (insP (halfN b p i l) (halfIdx i) l kup r).blocks ∧
+      (∀ q, scratchRet m0 S q → ¬InRegions (insP (halfN b p i l) (halfIdx i) l kup r).blocks q) := by
   obtain ⟨σ, bl, hWM, hk0, hpb, hbb, -, hnwp, hnwb, hbl, hbo⟩ := psp_world hpre hS hU hk1 hdf1 hs1
   obtain ⟨hie, hel, -⟩ := up_head hU
   have he12 : p.edges.length = 12 := by omega
   have hi11 : i ≤ 11 := by omega
-  obtain ⟨hPok, -, hPO, hPbl, -⟩ := half_parts hel hie hlen hbo (b := g' 130) (kup := kup) (r := r) (l := l)
-  obtain ⟨hHa, hHk, hHe, hjL, hHl⟩ := half_shape hlen he12 hi11 (g' 130) l
-  have hH6 := half_len hlen he12 hi11 (g' 130) l
-  set H := halfN (g' 130) p i l with hHdef
+  obtain ⟨hPok, -, hPO, hPbl, -⟩ := half_parts hel hie hlen hbo (b := b) (kup := kup) (r := r) (l := l)
+  obtain ⟨hHa, hHk, hHe, hjL, hHl⟩ := half_shape hlen he12 hi11 b l
+  have hH6 := half_len hlen he12 hi11 b l
+  set H := halfN b p i l with hHdef
   set j := halfIdx i with hjdef
   have hjE : j < H.edges.length := by omega
   have hPsz := insP_size hjE l kup r
   have hw : ∀ x ∈ (insP H j l kup r).blocks, x ∈ bl := fun x hx =>
     (List.mem_append.mp (hPbl x (List.mem_append_left _ hx))).elim (hbl x) fun h => (List.mem_singleton.mp h) ▸ hbb
+  have hwO : ∀ x ∈ (otherN b p i l).blocks, x ∈ bl := fun x hx =>
+    (List.mem_append.mp (hPbl x (List.mem_append_right _ hx))).elim (hbl x) fun h => (List.mem_singleton.mp h) ▸ hbb
   have hHbl : (H.addr, 640) ∈ bl := by
     rw [hHa]; split
     · exact hpb
@@ -472,38 +476,53 @@ theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     exact ⟨hQ.1, (worldM_byte hpre hS hk0 hWM (.inr ⟨_, hw _ hQ.2, hr'⟩)).2.2⟩
   have hkupB := kup_kept hpre hS hU hs1
   have hmemP : ∀ kv ∈ H.keys, kv ∈ (insP H j l kup r).keys := fun kv hkv => (List.mem_insertIdx hjL).mpr (.inr hkv)
-  have hside : HSide (m0 := m0) (S := S) d.dmem H j kup := by
-    refine ⟨hH6, hjL, hHe, hnwH, fun q hq => ?_, fun q ⟨k, hk', hq⟩ => ?_, hkupB, fun q hq => ?_⟩
-    · have := worldM_byte hpre hS hk0 hWM (.inr ⟨_, hHbl, hq⟩)
-      exact ⟨this.1, this.2.2⟩
-    · have hcap : H.keys[k].2.1.length ≤ H.keys[k].1.cap := ((hHA.1 k hk').1).1.2.2.2.1
-      exact hkeyP _ (hmemP _ (List.getElem_mem hk')) q hq hcap
-    · exact hkeyP kup ((List.mem_insertIdx hjL).mpr (.inl rfl)) q hq hkupB.1
-  have hHA' := hH H j (halfPar cx i) kup hE0 hK hside hHA
+  have hpa : (p.setEdge i l).addr = p.addr := by obtain ⟨a, ks, es⟩ := p; rfl
+  refine ⟨⟨hH6, hjL, hHe, hnwH, fun q hq => ?_, fun q ⟨k, hk', hq⟩ => ?_, hkupB, fun q hq => ?_⟩,
+    fun q hq ⟨x, hx, hxr⟩ => ?_, fun q hq => ?_, hPok,
+    fun q h ⟨x, hx, hxr⟩ => (worldM_byte hpre hS hk0 hWM (.inr ⟨x, hw x hx, hxr⟩)).2.2 h⟩
+  · have := worldM_byte hpre hS hk0 hWM (.inr ⟨_, hHbl, hq⟩)
+    exact ⟨this.1, this.2.2⟩
+  · have hcap : H.keys[k].2.1.length ≤ H.keys[k].1.cap := ((hgap k hk').1).1.2.2.2.1
+    exact hkeyP _ (hmemP _ (List.getElem_mem hk')) q hq hcap
+  · exact hkeyP kup ((List.mem_insertIdx hjL).mpr (.inl rfl)) q hq hkupB.1
+  · rcases hq with h | h
+    · exact (worldM_byte hpre hS hk0 hWM (.inr ⟨x, hwO x hx, hxr⟩)).2.2 h
+    · exact hPO q (insP_own hjE h) ⟨x, hx, hxr⟩
+  · rw [hHa] at hq
+    split at hq
+    · exact .inr (.inl (by rw [hpa]; exact hq))
+    · exact .inl hq
+
+/-- **A step of the half's insertion**: memory changed on the stack and in the half's 640 bytes, the half's slots
+as the caller has them (`hH`, from the side facts and the slots before), the facts `E` to `E'`. -/
+theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    {mk mv me kh kv mk' mv' me' kh' kv' : Bool} {E E' : HFacts} {g' g'' : Nat → BitVec 64} {d d' : MachineData}
+    (hP : PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk mv me kh kv E) g' d) (hk : Kept d.dmem d'.dmem)
+    (hdf : d'.df = false) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ H j, E H j g' → ∀ q, R q → scratchRet m0 S q ∨ InRange H.addr 640 q)
+    (hH : ∀ H j par kup, E H j g' → UpKey kup g' → HSide (S := S) (m0 := m0) d.dmem H j kup →
+      HalfAt d.dmem H j par kup mk mv me kh kv → HalfAt d'.dmem H j par kup mk' mv' me' kh' kv')
+    (hg : ∀ j, BaseG j → g'' j = g' j) (hE : ∀ H j, E H j g' → E' H j g'') :
+    PSp rt S σ0 m0 f g tf tg false (CHalf m0 S mk' mv' me' kh' kv' E') g'' d' := by
+  obtain ⟨h130, p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk1, hdf1, hs1, hO,
+    ⟨d2, hH2, hr2, hk2, hs2⟩, hHA, hMK, hMV, hE0⟩ := hP
+  obtain ⟨hside, hoff, hfr, -, -⟩ := half_side hpre hS hU hlen hk1 hdf1 hs1 hHA.1
+  have hHA' := hH _ _ (halfPar cx i) kup hE0 hK hside hHA
   -- the other part: off the half's 640 bytes and the stack
   have hO' : NodeAt d'.dmem ((g' 103).toNat + 1) (otherPar cx i) (otherN (g' 130) p i l) :=
-    Clone.nodeAt_congr _ hO fun q hq => hs q fun hr => by
-      obtain ⟨x, hx, hxr⟩ := not_not.mp hq
-      rcases hR H j hE0 q hr with h | h
-      · exact (worldM_byte hpre hS hk0 hWM (.inr ⟨x, (List.mem_append.mp (hPbl x (List.mem_append_right _ hx))).elim
-          (hbl x) fun h' => (List.mem_singleton.mp h') ▸ hbb, hxr⟩)).2.2 h
-      · exact hPO q (insP_own hjE h) ⟨x, hx, hxr⟩
+    Clone.nodeAt_congr _ hO fun q hq => hs q fun hr => hoff q (hR _ _ hE0 q hr) (not_not.mp hq)
   have e103 : g'' 103 = g' 103 := hg 103 (by unfold BaseG SpG UpG; omega)
   have e130 : g'' 130 = g' 130 := hg 130 (by unfold BaseG SpG UpG; omega)
-  have hpa : (p.setEdge i l).addr = p.addr := by obtain ⟨a, ks, es⟩ := p; rfl
   refine psp_of hpre hS hU (fun j hj => hg j (.inl hj)) (by rw [hg 131 (by unfold BaseG SpG UpG; omega)]) h130
     ⟨g100, g101, g102, hK, hlen, g111, hSI⟩ (hk1.trans hk) hdf ((hs1.trans hs).mono fun q hq => ?_) ?_
   · rcases hq with h | h
     · exact h
-    · rcases hR H j hE0 q h with h' | h'
+    · rcases hR _ _ hE0 q h with h' | h'
       · exact .inl h'
-      · rw [hHa] at h'
-        split at h'
-        · exact .inr (.inr (.inl (.inl (by rw [hpa]; exact h'))))
-        · exact .inr (.inl h')
+      · exact .inr ((hfr q h').elim .inl fun h => .inr (.inl h))
   · show NodeAt d'.dmem ((g'' 103).toNat + 1) (otherPar cx i) (otherN (g'' 130) p i l) ∧ _
     rw [e103, e130]
-    exact ⟨hO', ⟨d2, hH2, hr2, hk2.trans hk, (hs2.trans hs).mono fun q hq => hq.elim id (hR H j hE0 q)⟩, hHA',
+    exact ⟨hO', ⟨d2, hH2, hr2, hk2.trans hk, (hs2.trans hs).mono fun q hq => hq.elim id (hR _ _ hE0 q)⟩, hHA',
       midKey_congr hMK hg, midV_congr hMV hg, hE _ _ hE0⟩
 
 /-- A block of the world is not at `0`. -/
