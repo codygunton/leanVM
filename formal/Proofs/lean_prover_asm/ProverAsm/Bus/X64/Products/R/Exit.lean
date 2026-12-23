@@ -53,10 +53,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
-/-- `PR` with its own facts `X`, which hold at every runtime state. -/
+/-- `PR` with other own facts `X`, which hold at every runtime state. -/
 theorem PR.withX {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
-    {g : Nat → BitVec 64} {d : MachineData} [Kraken.Labels]
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d)
+    {g : Nat → BitVec 64} {d : MachineData} [Kraken.Labels] {X0 : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X0)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : ∀ σ, X σ g d) :
     PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, -⟩ := h.rt
