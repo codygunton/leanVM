@@ -24,6 +24,10 @@ theorem eB1 : edgeOk2 (σAt wB1.S0 c248 100) fo c248 17 wB1.S0 [(7, 0, 712)] = t
 
 theorem fB1 : factsOk FX (σAt wB1.S0 c248 100) [] F248 (fun _ _ _ => []) = true := by heavy_decide
 
+/-- The edge sets no ghost below `100` and its writes are `c248`'s dirty ranges. -/
+theorem kB1 : ((List.range 100).all fun j => (σAt wB1.S0 c248 100).lookup j == none) &&
+    (fo.dirty ++ [(7, 0, 712)]).all (covered (σAt wB1.S0 c248 100) [] fo c248) = true := by heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Fams

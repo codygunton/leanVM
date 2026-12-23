@@ -115,7 +115,7 @@ end
 
 /-! ## The invariants -/
 
-section
+@[expose] public section
 variable [Host] {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 

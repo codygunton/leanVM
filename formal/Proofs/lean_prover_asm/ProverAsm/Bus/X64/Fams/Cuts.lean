@@ -188,10 +188,11 @@ def rr : Cut2 :=
     [(.rax, .var 40), (.rsi, .var 48), (.rbp, row0), (.r12, .var 33)]) foldW foldAl [] tblV
 
 /-- A segment found (directive 151, `.LBB402_16`): RAX the row (ghost 40), RCX the segment's end
-(51), DL whether the identity holds it (41), SIL whether the run is kept (48). -/
+(51), DL whether the identity holds it (41), SIL whether the run is kept (48). Its walk's call
+(`slice_index_fail`, a gap's row past the rows) returns at 1337. -/
 def sg : Cut2 :=
   mk 151 [] (foldRegs ++ [(.rax, .var 40), (.rcx, .var 51), (.rdx, .var 41), (.rsi, .var 48), (.rbp, row0),
-    (.r12, .var 33)]) foldW foldAl [] tblV
+    (.r12, .var 33)]) foldW foldAl [] tblV (ret := 1337)
 
 /-- A segment done (directive 111, `.LBB402_61`): RCX the next row (ghost 40), whether the run is kept
 at 352 (41). -/
@@ -221,4 +222,6 @@ def fo : Cut2 :=
 the cut's facts); `first` at 40, the rows' count at 128. -/
 def ms : Cut2 := mk 332 [] [] (taskW ++ [⟨7, 40, 8, first⟩, ⟨7, 128, 8, nRows⟩]) taskAl
 
-def cuts : List Nat := [8, 70, 78, 80, 111, 117, 132, 151, 174, 211, 248, 271, 296, 323, 332]
+/-- The cuts; 1337 (`.LBB402_18`, `slice_index_fail` for a segment past the stage) stops the segment's
+walk there, a leaf the segment's facts rule out. -/
+def cuts : List Nat := [8, 70, 78, 80, 111, 117, 132, 151, 174, 211, 248, 271, 296, 323, 332, 1337]
