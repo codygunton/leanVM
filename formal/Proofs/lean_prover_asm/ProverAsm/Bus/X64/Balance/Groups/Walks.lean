@@ -101,12 +101,42 @@ sym_walk w2280 := run code jumpTargets cutsB c2280.i c2280.S
 sym_walk w3965 := run code jumpTargets cutsB c3965.i c3965.S
 sym_walk w3966 := run code jumpTargets cutsB c3966.i c3966.S
 
+def l1798_1803 : LeafB := .edge c1803 7
+  (some [(41, .bin .add .W64 (.var 1018) (.bin .mul .W64 (.var 1018) (.lit 2))), (31, .var 1036), (32, .var 1018),
+    (40, .var 1006), (107, .bin .add .W64 (.var 1006)
+      (.bin .mul .W64 (.bin .add .W64 (.var 1018) (.bin .mul .W64 (.var 1018) (.lit 2))) (.lit 8)))])
+  (some [])
+
+def l1803_2280 : LeafB := .edge c2280 7
+  (some [(31, .bin .add .W64 (.var 1143) (.bin .mul .W64 (.bin .add .W64 (.var 1014)
+      (.bin .mul .W64 (.var 1014) (.lit 2))) (.lit 8))), (32, .var 1023), (33, .ptr 0 1400), (34, .ptr 0 1144),
+    (1102, .var 1142), (1103, .var 1143), (1104, .var 1014), (1174, .var 1084), (1175, .var 1023), (1176, .var 1143),
+    (1177, .bin .add .W64 (.var 1143) (.bin .mul .W64 (.bin .add .W64 (.var 1014)
+      (.bin .mul .W64 (.var 1014) (.lit 2))) (.lit 8))), (1178, .lit 0), (1179, .var 1014), (1180, .lit 0)])
+  (some [⟨0, 1544, 1, .lit 2⟩, ⟨0, 1496, 1, .lit 2⟩, ⟨0, 1448, 8, .lit 0⟩, ⟨0, 1440, 8, .var 1014⟩,
+    ⟨0, 1432, 8, .lit 0⟩, ⟨0, 1424, 8, .bin .add .W64 (.var 1143) (.bin .mul .W64 (.bin .add .W64 (.var 1014)
+      (.bin .mul .W64 (.var 1014) (.lit 2))) (.lit 8))⟩, ⟨0, 1416, 8, .var 1143⟩, ⟨0, 1408, 8, .var 1023⟩,
+    ⟨0, 1400, 8, .var 1084⟩, ⟨0, 840, 8, .var 1014⟩, ⟨0, 832, 8, .var 1143⟩, ⟨0, 824, 8, .var 1142⟩,
+    ⟨0, 152, 8, .bin .add .W64 (.var 32) (.lit 1)⟩, ⟨7, 8, 8, .var 1035⟩, ⟨7, 0, 8, .var 1034⟩, ⟨7, 16, 8, .var 31⟩])
+
+def l1803_3965 : LeafB := .edge c3965 7
+  (some [(31, .lit 88)])
+  (some [⟨0, 152, 8, .bin .add .W64 (.var 32) (.lit 1)⟩, ⟨7, 8, 8, .var 1035⟩, ⟨7, 0, 8, .var 1034⟩,
+    ⟨7, 16, 8, .var 31⟩])
+
+def l1803_1817 : LeafB := .edge c1817 7
+  (some [(31, .var 1083), (41, .bin .shl .W64 (.bin .add .W64 (.var 32) (.lit 1)) (.lit 4)),
+    (1018, .bin .add .W64 (.var 32) (.lit 1)),
+    (108, .bin .add .W64 (.var 1084) (.bin .shl .W64 (.bin .add .W64 (.var 32) (.lit 1)) (.lit 4)))])
+  (some [⟨0, 152, 8, .bin .add .W64 (.var 32) (.lit 1)⟩, ⟨7, 8, 8, .var 1035⟩, ⟨7, 0, 8, .var 1034⟩,
+    ⟨7, 16, 8, .var 31⟩])
+
 theorem w1798_ok : (run code jumpTargets cutsB c1798.i c1798.S).all (walkB c1798
-    [.edge c1803 7]) = true := by
+    [l1798_1803]) = true := by
   rw [w1798]; decide +kernel
 
 theorem w1803_ok : (run code jumpTargets cutsB c1803.i c1803.S).all (walkB c1803
-    [.edge c2280 7, .edge c3965 7, .edge c1817 7]) = true := by
+    [l1803_2280, l1803_3965, l1803_1817]) = true := by
   rw [w1803]; decide +kernel
 
 theorem w1817_ok : (run code jumpTargets cutsB c1817.i c1817.S).all (walkB c1817
@@ -266,16 +296,29 @@ theorem w1936_ok : (run code jumpTargets cutsB c1936.i c1936.S).all (walkB c1936
       [⟨0, 1408, 8, .var 1035⟩, ⟨0, 1400, 8, .var 1034⟩, ⟨0, 1416, 8, .var 1036⟩]))]) = true := by
   rw [w1936]; decide +kernel
 
+def l1958_1798 : LeafB := .edge c1798 7
+  (some [(1034, .var 1260), (1035, .var 1261), (1036, .var 1262)])
+  (some [⟨0, 288, 8, .var 1261⟩, ⟨0, 280, 8, .var 1260⟩, ⟨0, 296, 8, .var 1262⟩])
+
+def l1958_1969 : LeafB := .edge c1969 7
+  (some [(31, .var 1020), (1034, .var 1260), (1035, .var 1261), (1036, .var 1262)])
+  (some [⟨0, 288, 8, .var 1261⟩, ⟨0, 280, 8, .var 1260⟩, ⟨0, 296, 8, .var 1262⟩])
+
+def l1969_1970 : LeafB := .callTo
+  { B := c1970, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 31)] }
+
+def l1970_1798 : LeafB := .edge c1798 7 (some []) (some [])
+
 theorem w1958_ok : (run code jumpTargets cutsB c1958.i c1958.S).all (walkB c1958
-    [.edge c1798 7, .edge c1969 7]) = true := by
+    [l1958_1798, l1958_1969]) = true := by
   rw [w1958]; decide +kernel
 
 theorem w1969_ok : (run code jumpTargets cutsB c1969.i c1969.S).all (walkB c1969
-    [.callTo { B := c1970, p := 7, res := [] }]) = true := by
+    [l1969_1970]) = true := by
   rw [w1969]; decide +kernel
 
 theorem w1970_ok : (run code jumpTargets cutsB c1970.i c1970.S).all (walkB c1970
-    [.edge c1798 7]) = true := by
+    [l1970_1798]) = true := by
   rw [w1970]; decide +kernel
 
 def l2186_1971 : LeafB := .edge c1971 7
@@ -580,44 +623,92 @@ theorem w2186_ok : (run code jumpTargets cutsB c2186.i c2186.S).all (walkB c2186
     [l2186_1971]) = true := by
   rw [w2186]; decide +kernel
 
+def l2204_2205 : LeafB := .callTo
+  { B := c2205, p := 7, res := [(.rax, 31)], σ := some [(32, .var 31), (33, .var 34), (34, .var 35), (35, .var 36),
+      (36, .var 37)], ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 33), (.rsi, .var 32)] }
+
+def l2205_2211 : LeafB := .edge c2211 7
+  (some [(31, .var 32), (32, .var 34), (33, .var 35), (34, .var 31), (35, .var 33), (36, .var 31), (37, .var 36)])
+  (some [])
+
+def l2211_2212 : LeafB := .callTo
+  { B := c2212, p := 7, res := [], σ := some [(32, .var 35), (33, .var 36), (34, .var 37)],
+    ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 34), (.rsi, .var 33), (.rdx, .var 32)] }
+
+def l2212_2217 : LeafB := .edge c2217 7 (some [(121, .var 32), (32, .var 1001)]) (some [])
+
+def l2217_2224 : LeafB := .edge c2224 7
+  (some [(32, .un (.zext .W8) .W32 (.load 7 80 1)), (33, .var 1262), (34, .var 32), (35, .var 33), (36, .var 34)])
+  (some [])
+
+def l2217_2223 : LeafB := .edge c2223 7
+  (some [(32, .ptr 0 2088), (33, .un (.zext .W8) .W32 (.load 7 80 1)), (34, .var 1262), (35, .var 32),
+    (36, .var 33), (37, .var 34)])
+  (some [])
+
+def l2223_2224 : LeafB := .callTo
+  { B := c2224, p := 7, res := [], resM := [(0, 2088, 1260), (0, 2096, 1261)], clim := [(0, 2088, 2104)],
+    σ := some [(32, .var 33), (33, .var 34), (34, .var 35), (35, .var 36), (36, .var 37)],
+    ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 32)] }
+
+def l2224_2227 : LeafB := .edge c2227 7
+  (some [(40, .var 1261), (41, .bin .mul .W64 (.var 33) (.lit 88)),
+    (113, .bin .add .W64 (.var 1261) (.bin .mul .W64 (.var 33) (.lit 88)))])
+  (some [])
+
+/-- The writes of the edges out of 2227: the clone of `group[j + 1]` into `filled`'s slot `j + 1`. -/
+def clone2227W : List Write :=
+  [⟨0, 2104, 8, .bin .add .W64 (.var 33) (.lit 1)⟩, ⟨7, 80, 1, .un .trunc .W8 (.var 32)⟩, ⟨7, 72, 8, .var 34⟩,
+    ⟨7, 64, 8, .var 1005⟩, ⟨7, 56, 8, .load 0 40 8⟩, ⟨7, 48, 8, .var 1011⟩, ⟨7, 40, 8, .var 1010⟩,
+    ⟨7, 32, 8, .var 1009⟩, ⟨7, 24, 8, .var 1008⟩, ⟨7, 16, 8, .var 36⟩, ⟨7, 8, 8, .var 35⟩, ⟨7, 0, 8, .var 36⟩]
+
+def l2227_1985 : LeafB := .edge c1985 7 (some [(1262, .bin .add .W64 (.var 33) (.lit 1))]) (some clone2227W)
+
+def l2227_2242 : LeafB := .edge c2242 7 (some [(1262, .bin .add .W64 (.var 33) (.lit 1))]) (some clone2227W)
+
+def l2242_2243 : LeafB := .callTo
+  { B := c2243, p := 7, res := [], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 31)] }
+
+def l2243_1985 : LeafB := .edge c1985 7 (some []) (some [])
+
 theorem w2204_ok : (run code jumpTargets cutsB c2204.i c2204.S).all (walkB c2204
-    [.callTo { B := c2205, p := 7, res := [(.rax, 31)] }]) = true := by
+    [l2204_2205]) = true := by
   rw [w2204]; decide +kernel
 
 theorem w2205_ok : (run code jumpTargets cutsB c2205.i c2205.S).all (walkB c2205
-    [.stop, .edge c2211 7]) = true := by
+    [.stop, l2205_2211]) = true := by
   rw [w2205]; decide +kernel
 
 theorem w2211_ok : (run code jumpTargets cutsB c2211.i c2211.S).all (walkB c2211
-    [.callTo { B := c2212, p := 7, res := [] }]) = true := by
+    [l2211_2212]) = true := by
   rw [w2211]; decide +kernel
 
 theorem w2212_ok : (run code jumpTargets cutsB c2212.i c2212.S).all (walkB c2212
-    [.edge c2217 7]) = true := by
+    [l2212_2217]) = true := by
   rw [w2212]; decide +kernel
 
 theorem w2217_ok : (run code jumpTargets cutsB c2217.i c2217.S).all (walkB c2217
-    [.edge c2224 7, .edge c2223 7]) = true := by
+    [l2217_2224, l2217_2223]) = true := by
   rw [w2217]; decide +kernel
 
 theorem w2223_ok : (run code jumpTargets cutsB c2223.i c2223.S).all (walkB c2223
-    [.callTo { B := c2224, p := 7, res := [] }]) = true := by
+    [l2223_2224]) = true := by
   rw [w2223]; decide +kernel
 
 theorem w2224_ok : (run code jumpTargets cutsB c2224.i c2224.S).all (walkB c2224
-    [.edge c2227 7]) = true := by
+    [l2224_2227]) = true := by
   rw [w2224]; decide +kernel
 
 theorem w2227_ok : (run code jumpTargets cutsB c2227.i c2227.S).all (walkB c2227
-    [.edge c1985 7, .edge c2242 7]) = true := by
+    [l2227_1985, l2227_2242]) = true := by
   rw [w2227]; decide +kernel
 
 theorem w2242_ok : (run code jumpTargets cutsB c2242.i c2242.S).all (walkB c2242
-    [.callTo { B := c2243, p := 7, res := [] }]) = true := by
+    [l2242_2243]) = true := by
   rw [w2242]; decide +kernel
 
 theorem w2243_ok : (run code jumpTargets cutsB c2243.i c2243.S).all (walkB c2243
-    [.edge c1985 7]) = true := by
+    [l2243_1985]) = true := by
   rw [w2243]; decide +kernel
 
 theorem w2249_ok : (run code jumpTargets cutsB c2249.i c2249.S).all (walkB c2249
