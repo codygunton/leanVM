@@ -11,7 +11,8 @@ limit and ancestor. `loop_run`: every round of the loop ends the run or comes ba
 or the small sort with a shorter `cur` (the left part after the first partition and the recursion on
 the right part; the right part after the equal partition); by induction on `cur`'s length.
 `quick_spec`: `quicksort`'s contract for limits at most `L` and slices of at most `N` words, given its
-callees' contracts and, when it partitions, its own for limits at most `L - 1`.
+callees' contracts and, when it partitions, its own for limits at most `L - 1`; `qs_step` is it as
+`SortSteps.qs`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
@@ -261,10 +262,23 @@ theorem quick_spec (hp : Placed code k) {N : Nat} (hS : 200 ≤ S) (h3 : 0 < L �
   · exact loop_run (Sr := 0) (N := N) hp hS (fun h => absurd h hL) h4 hmg hcpy hSd hdr (by omega)
       (fun h => absurd h hL) hN hpre _ _ _ _ _ _ _ rfl hA
 
+/-- **`quicksort`'s step** (`SortSteps.qs`), given `median3_rec`'s, `sort4_stable`'s and
+`bidirectional_merge`'s contracts with the stacks they need. -/
+theorem qs_step (hp : Placed code k) (hm3 : ∀ S, 1408 ≤ S → Median3Spec rt S)
+    (h4 : ∀ S, 56 ≤ S → Sort4Spec rt S) (hmg : ∀ S, 72 ≤ S → MergeSpec rt S) :
+    ∀ {S L N : Nat} (Sr Sd : Nat), 200 ≤ S →
+      (0 < L → 32 < N → 1536 ≤ S ∧ Sr + 128 ≤ S ∧ QuicksortSpecLe rt Sr (L - 1) N) →
+      (32 < N → Sd + 128 ≤ S ∧ DriftSortSpec rt Sd true ∧ MemcpySpec (S - 128)) →
+      QuicksortSpecLe rt S L N :=
+  fun _ _ hS hrec hdr => quick_spec hp hS
+    (fun hL hN => hm3 _ (by have := (hrec hL hN).1; omega)) (h4 _ (by omega)) (hmg _ (by omega))
+    (fun hL hN => (hrec hL hN).2) hdr
+
 end
 
 end
 
 #guard_axioms quick_spec
+#guard_axioms qs_step
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort
