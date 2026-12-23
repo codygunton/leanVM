@@ -243,7 +243,7 @@ theorem chk_at (H : WitnessPre c rd r sp es) (hh : HintAt c.m0.dmem c.q base len
   have hg' : GhP c r sp (c.fp + base) len
       (gOf [(47, bSym)] (entry.envAt k (gE c r sp base len) c.m0)) :=
     (hg.over (σ := [(47, bSym)]) (by decide)).toP h47
-  refine hA.next (B := chk) (σ := [(47, bSym)]) (p := 4) (lim := []) hm hpc ok_entryChk.1
+  refine hA.next (B := chk) (σ := [(47, bSym)]) (p := 3) (lim := []) hm hpc ok_entryChk.1
     (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
     (fun a ha ↦ .inl (covered_all (σ := [(47, bSym)]) (ex := []) (fun _ _ ↦ rfl) ok_entryChk.2
       (ha.elim (fun h ↦ by rw [List.append_nil] at h; exact h) False.elim)))

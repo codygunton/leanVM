@@ -28,7 +28,7 @@ open FrameAddress (Out NoH frameBytes outOfMemoryTag niche_ne known_of_wordAt
   toNat_ofNat_of_wordAt)
 open CellAddress (ErrIn errIn_of)
 open WitnessStack (Gh GhR P0 ghK blk rsH3 ExOk regions_ghx entry_atG hint_word bSym_eval
-  rs_mapped lim_frame)
+  rs_mapped lim_frame exDirty)
 
 @[expose] public section
 
@@ -104,10 +104,11 @@ theorem entry_at (H : WitnessPre c rd r sp es) (hh : HintAt c.m0.dmem c.q ptr lo
 
 /-! ## The frame's writes -/
 
-/-- **A frame byte in a dirty range of `dirtyH` is one the handler writes** (`fw`). -/
+/-- **A frame byte in a dirty range of `dirtyH` and `ex`'s is one the handler writes** (`fw`). -/
 theorem dirty_fw (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat)}
-    (hrs : B.rs = rsH3 ++ ex) (hex : ExOk r c ex) (hd : B.dirty = dirtyH) {g : Nat → BitVec 64}
-    (hg : GhR c sp g) {d : MachineData} {p : BitVec 64} (h : InLim (B.envAt k g d) B.dirty p)
+    (hrs : B.rs = rsH3 ++ ex) (hex : ExOk r c ex) (hd : B.dirty = dirtyH ++ exDirty ex)
+    {g : Nat → BitVec 64} (hg : GhR c sp g) {d : MachineData} {p : BitVec 64}
+    (h : InLim (B.envAt k g d) B.dirty p)
     (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) : fw c p := by
   by_contra hfw
   rw [hd] at h
@@ -124,12 +125,15 @@ theorem dirty_fw (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat
     rw [FrameAddress.sub8_add _ _ hj] at e
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; unfold NoWrap at hnwF; omega), e]
     omega
-  simp only [dirtyH, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  rotate_right
-  · rcases hex with rfl | ⟨rfl, hsid⟩
-    · simp at hb
-    · simp only [List.map_cons, List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero,
+  rcases List.mem_append.1 hq with hq | hq
+  swap
+  · -- the popped stream's 40 bytes, apart from the frame
+    rcases hex with rfl | ⟨rfl, hsid⟩
+    · simp [exDirty] at hq
+    · simp only [exDirty, List.mapIdx_cons, List.mapIdx_nil, Nat.add_zero,
+        List.mem_singleton] at hq
+      subst hq
+      simp only [List.map_cons, List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       dsimp only at h1 h2
@@ -138,6 +142,8 @@ theorem dirty_fw (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat
       have hpB : InRange (blk sp c.sid) 40 p := by
         rw [ProverX64V3Clmul.Runtime.inRange_iff hnwB]; omega
       exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwB hnwF (H.block hsid).frame hpB hp
+  simp only [dirtyH, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
   rotate_right
   · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at hb
@@ -160,11 +166,12 @@ theorem dirty_fw (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat
   · exact hfw (.inr (.inl (hin 2392 72 (by decide) (by decide) h1 (by omega))))
   · exact hfw (.inr (.inr (hin 2680 72 (by decide) (by decide) h1 (by omega))))
 
-/-- The handler's end at an exit cut over `rsH3 ++ ex`, its dirty ranges `dirtyH`:
+/-- The handler's end at an exit cut over `rsH3 ++ ex`, its dirty ranges `dirtyH` and `ex`'s:
 `ErrStep.err_out`'s side conditions. -/
 theorem exit_conds (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat)}
     (hrs : B.rs = rsH3 ++ ex) (hex : ExOk r c ex)
-    (hd : B.dirty = dirtyH) {g : Nat → BitVec 64} (hg : GhR c sp g) {d : MachineData} :
+    (hd : B.dirty = dirtyH ++ exDirty ex) {g : Nat → BitVec 64} (hg : GhR c sp g)
+    {d : MachineData} :
     (B.envAt k g d).regions[0]? = some (c.R - 8#64, frameBytes + 8) ∧
       (∀ p, InLim (B.envAt k g d) B.dirty p →
         InRange (frameReg c.R).1 (frameReg c.R).2 p → fw c p) :=

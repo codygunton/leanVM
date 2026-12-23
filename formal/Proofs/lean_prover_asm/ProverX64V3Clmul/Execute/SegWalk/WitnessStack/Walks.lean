@@ -260,10 +260,10 @@ theorem cuts_ok : cuts.Ok alOs := cutsAt_ok 950
 
 /-- The entry's leaves: the run within `MAX_CELLS` (to `chk`, the run's base `b` ghost 47),
 `ExecError::new`. -/
-theorem ok_entryChk : edgeOk2 [(47, bSym)] entry chk 4 wEntry.S0 [] = true ∧
+theorem ok_entryChk : edgeOk2 [(47, bSym)] entry chk 3 wEntry.S0 [] = true ∧
     entry.dirty.all (covered [(47, bSym)] [] entry chk) = true := by decide +kernel
 
-theorem ok_entryErr : callOk2 [] [] errRes entry afterErr 4 wEntry.S1 limErr errClim [] = true ∧
+theorem ok_entryErr : callOk2 [] [] errRes entry afterErr 3 wEntry.S1 limErr errClim [] = true ∧
     writesWithin wEntry.S1 limErr = true ∧
     (entry.dirty ++ limErr ++ errClim).all (covered [] (exOf [] errRes) entry afterErr) = true ∧
     wEntry.S1.reg .rsp = some (.ptr 0 0) ∧
@@ -271,7 +271,7 @@ theorem ok_entryErr : callOk2 [] [] errRes entry afterErr 4 wEntry.S1 limErr err
     wEntry.S1.reg .rsi = some (.var 37) ∧ wEntry.S1.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 38)) ∧
     (∀ i < 4, findWrite 0 (536 + i) wEntry.S1.mem = some (.lit 6, i)) := by decide +kernel
 
-theorem ok_errExit : edgeOk2 [] afterErr exitErr 4 wAfterErr.S0 [] = true ∧
+theorem ok_errExit : edgeOk2 [] afterErr exitErr 3 wAfterErr.S0 [] = true ∧
     afterErr.dirty.all (covered [] [] afterErr exitErr) = true := by decide +kernel
 
 /-- `chk`'s leaves: the bounds panic, `Stream::pop`. -/

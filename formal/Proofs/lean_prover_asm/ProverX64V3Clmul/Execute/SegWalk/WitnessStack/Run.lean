@@ -53,7 +53,8 @@ theorem pop_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (hO : Over
     (H : WitnessPre c rd r sp es) (Q : PopCode) (L : LoopCode) (hLi : L.i = Q.hd)
     (ho : s0.seg.own = c.s.seg.own) (hl : len < 2 ^ 32) {F : BitVec 64 → Prop}
     (hF : ∀ p, fw c p → F p)
-    (hD : ∀ g d p, c.sid < r.streams.size → GhR c sp g → InLim (Q.popRet.envAt k g d) Q.D p →
+    (hD : ∀ g d p, c.sid < r.streams.size → GhR c sp g →
+      InLim (Q.popRet.envAt k g d) Q.popRet.dirty p →
       InRange (frameReg c.R).1 (frameReg c.R).2 p → F p)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH Q.chk (PC c r sp b len s0) g st) :

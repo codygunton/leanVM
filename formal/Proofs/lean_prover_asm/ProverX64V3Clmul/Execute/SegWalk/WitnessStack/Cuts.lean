@@ -66,7 +66,13 @@ def wordsH : List Write := frameWordsH ++ hintWords
 /-- The run's base `b = fp + base`, as the code adds it. -/
 def bSym : Sym := .bin .add .W64 (.un (.bytes 0 4) .W64 (.var 33)) (.var 30)
 
-/-- A cut before the loop at `i`, its dirty ranges `D`, its regions `rsH3 ++ ex`. -/
+/-- The regions `ex` past `rsH3`, from region 3 on, dirty whole (the popped stream's 40 bytes:
+`Stream::pop` writes its cursor). -/
+def exDirty (ex : List (Nat × Nat)) : List (Nat × Nat × Nat) :=
+  ex.mapIdx fun j q ↦ (3 + j, 0, q.2)
+
+/-- A cut before the loop at `i`, its regions `rsH3 ++ ex`, its dirty ranges `D` and `ex`'s
+(`exDirty`). -/
 def mkCutD (D : List (Nat × Nat × Nat)) (ex : List (Nat × Nat)) (i : Nat)
     (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 where
   i := i
@@ -74,7 +80,7 @@ def mkCutD (D : List (Nat × Nat × Nat)) (ex : List (Nat × Nat)) (i : Nat)
   regs := regs ++ [(.r15, .var 15)]
   words := ws
   ro := [2]
-  dirty := D
+  dirty := D ++ exDirty ex
   ret := ret
 
 /-- The error's first 16 bytes at `192(%rsp)` (ghosts 40, 42). -/
@@ -86,10 +92,10 @@ def popWordsAt (ro : Nat) : List Write :=
   [⟨0, ro + 8, 8, .var 44⟩, ⟨0, ro + 16, 8, .var 45⟩, ⟨0, ro + 24, 8, .var 46⟩]
 
 /-- **`Stream::pop`'s call in a witness hint**, its directives and offsets: the cuts before the
-loop dirty in `D`; the stream's bounds check at `i` (`chk`), its panic at `pan`; the call's return
-`pr` (`popRet`), the result at `ro(%rsp)`; `ExecError::new` of its fault back at `er`
-(`errP`); the values' loop's head at `hd`; the hint's `len` at `lo`. RBX the run's base (ghost
-47), R14 the stream (ghost 43). -/
+loop dirty in `D` (and, from the pop's return, the stream's 40 bytes); the stream's bounds check
+at `i` (`chk`), its panic at `pan`; the call's return `pr` (`popRet`), the result at `ro(%rsp)`;
+`ExecError::new` of its fault back at `er` (`errP`); the values' loop's head at `hd`; the hint's
+`len` at `lo`. RBX the run's base (ghost 47), R14 the stream (ghost 43). -/
 structure PopAt where
   D : List (Nat × Nat × Nat)
   i : Nat
@@ -119,11 +125,11 @@ def errP : Cut2 := mkCutD P.D [(24, 40)] P.er [(.rsp, .ptr 0 8)] (frameWordsH ++
 
 end PopAt
 
-/-- Where `WitnessStack` writes before the loop: a callee's return slot, the error at
-`192(%rsp)`, the fault's tag at `528(%rsp)`, the pop's result at `2312(%rsp)`, the stream's
-cursor. -/
+/-- Where `WitnessStack` writes in the frame before the loop: a callee's return slot, the error at
+`192(%rsp)`, the fault's tag at `528(%rsp)`, the pop's result at `2312(%rsp)` (the stream's
+cursor is `exDirty`'s). -/
 def dirtyH : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 200, 304), (0, 536, 540), (0, 2320, 2392), (3, 0, 40)]
+  [(0, 0, 8), (0, 200, 304), (0, 536, 540), (0, 2320, 2392)]
 
 /-- A cut of `WitnessStack` before the loop at `i`. -/
 def mkCutH (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 :=

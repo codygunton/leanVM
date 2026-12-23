@@ -53,10 +53,9 @@ def hbWord : Write := ⟨0, 2680, 8, .var 48⟩
 
 /-- Where the handler writes before the loop: a callee's return slot, the error at `192(%rsp)`,
 the fault's tag at `528(%rsp)`, the pop's result at `2384(%rsp)`, `heap_base`'s at `2672(%rsp)`,
-the segment, the stream's cursor. -/
+the segment (the stream's cursor is `WitnessStack.exDirty`'s). -/
 def dirtyH : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 200, 304), (0, 536, 540), (0, 2392, 2464), (0, 2680, 2752), (1, 0, 272),
-    (3, 0, 40)]
+  [(0, 0, 8), (0, 200, 304), (0, 536, 540), (0, 2392, 2464), (0, 2680, 2752), (1, 0, 272)]
 
 /-- A cut before the loop at `i`. -/
 abbrev mkCutH (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (ret : Nat := 0) : Cut2 :=
