@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.OpOk
 import ProverAsm.Heavy
 
 /-!
-# `walk::<Mem>`'s `Jump` handler (x86-64): the reads, the row and the branch
+# `walk::<Mem>`'s `Jump` handler (x86-64): the reads, the row, the branch and the jump
 
 `readsOk`: the reads' obligation (`ReadsOk`) from the callees' contracts and the jump's
 (`TakenOk`, from 4053): `read_c`, `read_d`, `read_f`, the row's push (`row_push`) and the branch
