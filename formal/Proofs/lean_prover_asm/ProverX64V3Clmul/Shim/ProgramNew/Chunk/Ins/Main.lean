@@ -1,12 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Grow
+public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Place
 
 /-!
 # A key's insert, from its placement
 
-`InsertStep` (`K` to `H`) is the key's placement in the map (`PlaceStep`, `K` to the key's entry
-`PG`: the descent, a leaf's insert, the splits and the climb, a new root) and its push
+`InsertStep` (`K` to `H`) is the key's placement in the map (`PlaceStep`, `Place.lean`, `K` to the key's
+entry `PG`: the descent, a leaf's insert, the splits and the climb, a new root) and its push
 (`push_step`, `PG` to `H`). `chunk_step_of_place` gives `ChunkStep` from the placement.
 -/
 
@@ -19,11 +20,6 @@ open ProverAsm.Statement.RawVec (GrowOneSpecFor)
 set_option Elab.async false
 
 @[expose] public section
-
-/-- **A key's placement**: from `K` to its entry (`PG`), counted in the map, or a stop entry. -/
-def PlaceStep [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (PK rt r cj w) fun st ↦ AtStop st ∨
-    r.In S PG (PPG rt r cj w) st
 
 section
 variable [Host] {rt : Runtime} {S : Nat}
