@@ -71,7 +71,8 @@ structure Frame (c : OpCtx) (la : BitVec 64) : Prop where
 count (`VecHdrAt`), its block below `2^63` bytes (as a `RawVec` keeps it) and live; the 24 bytes
 none of the runtime's and apart from its GOT slots; the header and the block apart from each other,
 from the frame, the callees' stack, the segment's machine, its empty groups, the rows' blocks and
-`TABLE`. `grow_one`'s precondition (`GrowOnePreFor`) on `la` follows. -/
+`TABLE`, and none of the read-only data. `grow_one`'s precondition (`GrowOnePreFor`) on `la`
+follows. -/
 structure LanesPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) : Prop where
   hdr : VecHdrAt c.m0.dmem la hk ks.size
@@ -88,6 +89,8 @@ structure LanesPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
   empty : ∀ b ∈ (la, 24) :: hk.block lanesBytes, ∀ e ∈ emptyCtrls c.h, Apart b.1 b.2 e 16
   rows : ∀ b ∈ (la, 24) :: hk.block lanesBytes, ∀ r ∈ rowBlocks c.rs, Apart b.1 b.2 r.1 r.2
   table : OffTable c.tb ((la, 24) :: hk.block lanesBytes)
+  /-- None of the bytes the read-only data the segment's calls read (`RoByte`). -/
+  ro : ∀ b ∈ (la, 24) :: hk.block lanesBytes, ∀ p, InRange b.1 b.2 p → ¬ RoByte p
 
 /-- **The handler's read-only data at the entry** (`WalkMem.KeccakConsts`: `cell_parts`' table,
 the round constants, the absent cell's zero word), each object (`keccakRoLabels`) not wrapping,

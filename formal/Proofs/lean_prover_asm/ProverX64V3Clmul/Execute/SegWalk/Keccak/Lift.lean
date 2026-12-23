@@ -131,7 +131,11 @@ theorem lanesPre_of (h : On c s m) {q : BitVec 64} {cnt : Nat} {hk : VecHdr}
           have hp := (List.pairwise_append.1 hpw).2.1.perm e fun h ↦ apart_comm h
           have hp' := (List.pairwise_append.1 (List.pairwise_append.1 hp).1).2.2
           exact apart_comm (hp' r hr b (hlb ▸ hb))
-      table := fun b hb ↦ H.offTable b (inFB hb) }
+      table := fun b hb ↦ H.offTable b (inFB hb)
+      ro := fun b hb ↦ by
+        rcases hmemL hb with rfl | hb
+        · exact H.regionsRo _ (List.mem_append_left _ (by simp [Ctx.fixedRegs]))
+        · exact H.regionsRo b (List.mem_append_right _ (hlbB hb)) }
 
 end
 
