@@ -208,14 +208,14 @@ def PFgR (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **At the names' loop's head** (`l44`, and `x43` before it): name `j` next, the bytes left past
 the first `j` names (ghost 123). -/
-def PL44 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ j, j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
+def PL44 (c : SC) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
     NamesJ c d.dmem g j ∧ g 123 = BitVec.ofNat 64 (c.tot - c.off j) ∧ GA c 8 8 g
 
 /-- **After `from_utf8`** (`u8R`): name `j`'s byte count (ghost 129), the bytes left past it (133),
 `from_utf8`'s `Ok` and the name's `&str` (130 to 132). -/
-def PU8R (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ j, j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
+def PU8R (c : SC) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
     NamesJ c d.dmem g j ∧ g 129 = BitVec.ofNat 64 (c.sz j) ∧
     g 133 = BitVec.ofNat 64 (c.tot - c.off j - c.sz j) ∧ g 130 = 0#64 ∧
     g 131 = BitVec.ofNat 64 (c.aptr 3 + c.off j) ∧ g 132 = BitVec.ofNat 64 (c.sz j) ∧ GA c 8 8 g

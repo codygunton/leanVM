@@ -261,7 +261,7 @@ theorem shl3 {n : Nat} (hn : n < 2 ^ 32) :
 
 /-- **`fgR`'s walk**: the error to `retS`, `ALLOC_FAILED`; the block to `x43`, no name stored. -/
 theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kX : ∀ g s, AtS c x43 (PL44 c) g s → Eventually (step1 Host.exe) Q s)
+    (kX : ∀ g s, AtS c x43 (PL44 c 0) g s → Eventually (step1 Host.exe) Q s)
     (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c fgR (PFgR c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
@@ -291,7 +291,7 @@ theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
         [(g 126, 16 * c.A.names.length)] := by
       rw [h31]
       simp [vecBlock, hn0]
-    refine ⟨0, Nat.pos_of_ne_zero hn0, by rw [hv]; exact hb1, ⟨by rw [h30, toNat_ofNat_lt (show c.A.names.length < 2 ^ 64 from hlt)],
+    refine ⟨Nat.pos_of_ne_zero hn0, by rw [hv]; exact hb1, ⟨by rw [h30, toNat_ofNat_lt (show c.A.names.length < 2 ^ 64 from hlt)],
       hroom, rfl, rfl, ?_, ?_, fun j hj ↦ absurd hj (by simp), fun i hi ↦ absurd hi (by simp)⟩,
       ?_, ga_keep henv (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩
     · show BinOp.apply .shl .W64 (g 108) (BitVec.ofNat 64 3) = _
@@ -397,8 +397,8 @@ theorem into_l44 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {P : (Nat 
         gOf σs (A.envAt c.k g s.data) 128)
     (hP : SBase c todo s1.data →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) dirty0 a → s1.data.dmem.get? a = s.data.dmem.get? a) →
-      PL44 c (gOf σs (A.envAt c.k g s.data)) s1.data) :
-    AtS c l44 (PL44 c) (gOf σs (A.envAt c.k g s.data)) s1 := by
+      PL44 c j (gOf σs (A.envAt c.k g s.data)) s1.data) :
+    AtS c l44 (PL44 c j) (gOf σs (A.envAt c.k g s.data)) s1 := by
   have hn0 : c.A.names.length ≠ 0 := by omega
   obtain ⟨hnw, hR, -⟩ := nl_word h hn0 hj
   have hk : Kept c.m0.dmem s1.data.dmem := (leaf_base h h.got hrs hA hm (by
@@ -423,12 +423,12 @@ theorem into_l44 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {P : (Nat 
     exact hal
 
 /-- **`x43`'s walk**: the buffer's pointer, in two halves, a word; to `l44`. -/
-theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kL : ∀ g s, AtS c l44 (PL44 c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c x43 (PL44 c) g s → Eventually (step1 Host.exe) Q s := by
+theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
+    (kL : ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c x43 (PL44 c j) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : x43.rs.take 6 = baseRs := rfl
-  obtain ⟨j, hj, hb, hN, h123, hg⟩ := hA.p
+  obtain ⟨hj, hb, hN, h123, hg⟩ := hA.p
   have hb0 : (x43.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
   have hbytes : ∀ i < 8, (x43.envAt c.k g s.data).mem0.get?
       ((x43.envAt c.k g s.data).base 0 + BitVec.ofNat 64 (slot 104 + i)) =
@@ -451,7 +451,7 @@ theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     nl_addr hn0 hg hN.2.2.1
   refine kL _ s1 (into_l44 h hrs hA hm hpc (by decide +kernel) (by decide +kernel)
     (by decide +kernel) hb hj h128 rfl
-    fun hb1 hsame ↦ ⟨j, hj, hb1, hN.frame (fun i hi ↦ ?_) fun p hRp hmp ↦ ?_, h123,
+    fun hb1 hsame ↦ ⟨hj, hb1, hN.frame (fun i hi ↦ ?_) fun p hRp hmp ↦ ?_, h123,
       ga_keep rfl (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩)
   · have hbt : (BitVec.ofNat 64 (g 31).toNat, 16 * c.A.names.length) ∈
         vecBlock 16 c.A.names.length (g 31).toNat := by simp [vecBlock, hn0]
@@ -529,12 +529,12 @@ theorem GA.congr {g g' : Nat → BitVec 64} (hg : GA c 8 8 g)
 /-- **`l44`'s walk**: name `j`'s byte count within the bytes left (the other side dead);
 `from_utf8` on its bytes, to `u8R`. -/
 theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S)
-    {Q : MachineState → Prop}
-    (kU : ∀ g s, AtS c u8R (PU8R c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c l44 (PL44 c) g s → Eventually (step1 Host.exe) Q s := by
+    {Q : MachineState → Prop} {j : Nat}
+    (kU : ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA
   have hrs : l44.rs.take 6 = baseRs := rfl
-  obtain ⟨j, hj, hb, hN, h123, hg⟩ := hA.p
+  obtain ⟨hj, hb, hN, h123, hg⟩ := hA.p
   have hn0 : c.A.names.length ≠ 0 := by omega
   obtain ⟨-, hRN, hwordN⟩ := nl_word h hn0 hj
   have htot := tot_lt h
@@ -684,7 +684,7 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
     have hvalid : fieldOf s2.data.dmem (out s1.data) 0 = 0 :=
       hiff.mpr (by rw [ProverAsm.Model.Shim.fromUTF8?_toList]; rfl)
     obtain ⟨hf1, hf2⟩ := hval hvalid
-    refine ⟨j, hj, ⟨hdf2, ⟨σ, hn2, TodoOk.self (htt (TodoOk.self ht)), hlv⟩, hR2,
+    refine ⟨hj, ⟨hdf2, ⟨σ, hn2, TodoOk.self (htt (TodoOk.self ht)), hlv⟩, hR2,
       hhole1.trans hhole2⟩,
       (hN.frame hbuf fun p hp hm0 ↦ by rw [hR2 p hp hm0, hb.2.2.1 p hp hm0]).congr fun k hk ↦
         hgk k (by omega) (by omega) (by omega) (by omega) (by omega), ?_, ?_, ?_, ?_, ?_,
