@@ -68,6 +68,13 @@ theorem fr_scratch (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) {a : Bit
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
   omega
 
+/-- A byte of the stack below the frame is on the stack. -/
+theorem stk_scratch (hpre : Pre At sz Le rt S L σ xs m0) {a : BitVec 64} (h : Stk F S m0 a) : scratch m0 S a := by
+  have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+  unfold Stk at h; unfold scratch
+  rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at h ⊢
+  omega
+
 omit [Host] in
 theorem scratch_scratchRet' {a : BitVec 64} (h : scratch m0 S a) : scratchRet m0 S a :=
   ProverAsm.Runtime.LibcWitness.scratch_scratchRet h
@@ -102,29 +109,37 @@ theorem rtNow_entry (hpre : Pre At sz Le rt S L σ xs m0) : RtNow sz rt S σ xs 
   ⟨hpre.1.1.1.2.1, hpre.1.1.1.2.2.1, fun _ _ => rfl, fun _ h => .inl h, hpre.1.1.1.2.2.2.2.1, rfl,
     fun _ h => (sl_byte hpre h).1⟩
 
-/-- **A leaf writing the frame and the slice** keeps the runtime now. -/
+/-- **A leaf writing the frame, the slice and the stack below the frame** keeps the runtime now. -/
 theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtNow sz rt S σ xs m0 σc d)
-    (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a)) :
+    (hk : Kept d.dmem d'.dmem)
+    (hso : SameOutside d.dmem d'.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a ∨ Stk F S m0 a)) :
     RtNow sz rt S σ xs m0 σc d' := by
   obtain ⟨hinv, hla, hso0, hown, hgot, hlive, hno⟩ := h
-  have nown : ∀ a, Fr F m0 a ∨ Sl sz xs m0 a → ¬σc.own a := fun a ha ho => by
-    rcases ha with ha | ha
-    · obtain ⟨h1, h2⟩ := stack_byte hpre (scratch_scratchRet' (fr_scratch hpre hS ha))
+  have scr : ∀ a, Fr F m0 a ∨ Stk F S m0 a → scratch m0 S a := fun a ha =>
+    ha.elim (fr_scratch hpre hS) (stk_scratch hpre)
+  have nown : ∀ a, Fr F m0 a ∨ Sl sz xs m0 a ∨ Stk F S m0 a → ¬σc.own a := fun a ha ho => by
+    rcases ha with ha | ha | ha
+    · obtain ⟨h1, h2⟩ := stack_byte hpre (scratch_scratchRet' (scr a (.inl ha)))
       rcases hown a ho with h | h
       · exact h1 h
       · revert h h2; cases m0.dmem.get? a <;> simp
     · exact hno a ha ho
+    · obtain ⟨h1, h2⟩ := stack_byte hpre (scratch_scratchRet' (scr a (.inr ha)))
+      rcases hown a ho with h | h
+      · exact h1 h
+      · revert h h2; cases m0.dmem.get? a <;> simp
   refine ⟨rt.inv_frame σc _ _ hinv fun a ho => hso a fun ha => nown a ha ho, LiveApart.kept hla hk,
     (hso0.trans hso).mono fun a h => ?_, hown, GotSlots.frame hgot fun l hl i hi => hso _ fun ha => ?_, hlive, hno⟩
-  · rcases h with h | h
+  · rcases h with h | h | h | h
     · exact h
-    · rcases h with h | h
-      · exact .inr (.inl (fr_scratch hpre hS h))
-      · exact .inr (.inr (.inl h))
+    · exact .inr (.inl (scr a (.inl h)))
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inl (scr a (.inr h)))
   · obtain ⟨h1, h2⟩ := got_off hpre l hl i hi
-    rcases ha with ha | ha
-    · exact h1 (scratch_scratchRet' (fr_scratch hpre hS ha))
+    rcases ha with ha | ha | ha
+    · exact h1 (scratch_scratchRet' (scr _ (.inl ha)))
     · exact h2 ha
+    · exact h1 (scratch_scratchRet' (scr _ (.inr ha)))
 
 /-- **A callee's runtime precondition**, RSP `c` below the entry's, with `S' + c ≤ S` bytes of stack. -/
 theorem RtNow.rtPre (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d) (hk : Kept m0.dmem d.dmem)
@@ -172,11 +187,11 @@ theorem RtNow.region (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ
   have := hsub t ht
   rwa [off] at this
 
-/-- **Across a callee** entered at the frame's base with `S' + F ≤ S` bytes of stack, whose `RtPost` writes `G`, a
-part of the slice it leaves none of the runtime's. -/
+/-- **Across a callee** entered at the frame's base with `S' + F ≤ S` bytes of stack, whose `RtPost` writes `G`,
+bytes of the slice or the frame it leaves none of the runtime's. -/
 theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h : RtNow sz rt S σ xs m0 σc d1)
     (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) {G : BitVec 64 → Prop}
-    (hG : ∀ a, G a → Sl sz xs m0 a) (hpost : RtPost rt S' σc σc' G d1 d2) (hlive : σc'.live = σc.live)
+    (hG : ∀ a, G a → Sl sz xs m0 a ∨ Fr F m0 a) (hpost : RtPost rt S' σc σc' G d1 d2) (hlive : σc'.live = σc.live)
     (hno : ∀ a, G a → ¬σc'.own a) : RtNow sz rt S σ xs m0 σc' d2 := by
   have unm : ∀ a, (d1.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h1 => by
     cases h0 : m0.dmem.get? a with
@@ -193,7 +208,9 @@ theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h 
       · exact .inl h'
       · exact .inr (.inr (.inr h'))
     · exact .inr (.inl (scratch_sub hpre hrsp (by omega) ha))
-    · exact .inr (.inr (.inl (hG a ha)))
+    · rcases hG a ha with hs | hf
+      · exact .inr (.inr (.inl hs))
+      · exact .inr (.inl (fr_scratch hpre (by omega) hf))
     · exact .inr (.inr (.inr (unm a ha)))
   · rcases hpost.2.2.2.2.1 a ho with h' | h' | h'
     · exact h.2.2.2.1 a h'
