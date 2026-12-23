@@ -157,6 +157,9 @@ def leafOk (o : Nat) (S : SState) : Bool :=
   S.reg .rdi == some (.ptr 0 o) && S.reg .rsi == some (.var 30) && S.reg .rsp == some (.ptr 0 0) &&
     (List.range 8).all fun t => findWrite 7 t S.mem == some (.lit 0, t)
 
+/-- The walk after `malloc` leaves to a panic, `w`'s block null, with RSP the return slot's. -/
+theorem w437_rsp : w437.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+
 theorem e432 : callOk2 [] [(.rax, 79)] [] c432 c437 8 w432.S0 limE [] [] = true ∧
     (c432.dirty ++ limE).all (covered [] (exOf [(.rax, 79)] []) c432 c437) = true ∧
     writesWithin w432.S0 limE = true := by decide +kernel

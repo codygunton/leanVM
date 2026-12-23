@@ -558,6 +558,116 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
           List.getElem?_eq_getElem (by rw [hl]; exact ht), Option.getD_some]
       · rw [hg', gC_resD_t _ _ ht, Env.base_eq hb0, outA, BitVec.add_assoc, ← BitVec.ofNat_add]
 
+/-- **After `malloc`** (437): `w`'s block null, or the samples' facts before any draw. -/
+def P437 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+    (Q : (Nat → BitVec 64) → Prop) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  g 79 = 0 ∨ PSm rt σ0 m0 a Q n 0 g d
+
+/-- **The first sample** (437 to 459): `w`'s block null panics, else the first call of `duplex`, `w`'s region born. -/
+theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS 1) (PSm rt σ0 m0 a Q n 1) g' st') st := by
+  refine At2.walk hp hA (cuts := cutsS) (jt := jumpTargets) w437 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA rfl hm w437_rsp (by decide) hpc).mono fun _ h => .inl h,
+      fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  have h79 : g 79 ≠ 0 := nz_cond hc.1
+  exact (sample_call hD h hS hDS hQ (o := 280) (.inl rfl) (A := c437) (B := cS 1) (rest := []) rfl
+    (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl rfl hA (hA.p.resolve_left h79) (by decide) hm hpc e437.1 e437.2.1 e437.2.2.1
+    e437.2.2.2).mono fun _ h => .inr h
+
+/-- **Sample `kk`'s step** (`1 ≤ kk ≤ 16`): from `cS kk`, the walk to the next call of `duplex`, then `B`. -/
+theorem stepS (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n kk o : Nat} (hk : 1 ≤ kk ∧ kk ≤ 16)
+    (ho : o = 280 ∨ o = 1224) {B : Cut2} (hrsB : B.rs = rsW) (hbnB : B.born = [7, 8])
+    (halB : B.aliases = [(.var 30, 7, 0), (.var 79, 8, 0)]) (hbdB : B.bounds = alignS) (hret : (cS kk).ret = B.i)
+    {cs : List (SBool × Bool)} {Sy : SState}
+    (hw : run code jumpTargets cutsS (cS kk).i (cS kk).S =
+      some [⟨cs, Sy, .call ProverAsm.Statement.TranscriptTier.duplexSym B.i⟩])
+    (hok : callOk2 [] [] (resD o kk) (cS kk) B 9 Sy (limS kk) (climD o) [] = true)
+    (hcov : ((cS kk).dirty ++ limS kk ++ climD o).all (covered [] (exOf [] (resD o kk)) (cS kk) B) = true)
+    (hwr : writesWithin Sy (limS kk) = true) (hleaf : leafOk o Sy = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS kk) (PSm rt σ0 m0 a Q n kk) g st) :
+    Eventually (step1 Host.exe) (fun st' => ∃ g',
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSm rt σ0 m0 a Q n (kk + 1)) g' st') st := by
+  have hlim : ∀ q ∈ limS kk, q = (0, 0, fsz) ∨ q = (7, 0, 8) ∨ (q.1 = 8 ∧ q.2.2 ≤ 384) := fun q hq => by
+    simp only [limS, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
+    · exact .inl rfl
+    · exact .inr (.inl rfl)
+    · exact .inr (.inr ⟨rfl, by dsimp only; omega⟩)
+  refine At2.walk hp hA (cuts := cutsS) (jt := jumpTargets) hw ⟨?_, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ =>
+    sample_call hD h hS hDS hQ ho (A := cS kk) (B := B) (rest := [(79, 384)]) rfl (.inl ⟨rfl, rfl⟩) rfl hrsB hbnB
+      halB hbdB hA hA.p hlim hm hpc hok hcov hwr hleaf, trivial⟩
+  show (Host.addrOf (k + (cS kk).ret)).toBitVec = (Host.addrOf (k + B.i)).toBitVec
+  rw [hret]
+
+/-- **Sample `kk`'s step** (`1 ≤ kk ≤ 15`): from `cS kk` to `cS (kk + 1)`. -/
+theorem stepMid (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n kk : Nat} (hk : 1 ≤ kk ∧ kk ≤ 15)
+    {cs : List (SBool × Bool)} {Sy : SState}
+    (hw : run code jumpTargets cutsS (cS kk).i (cS kk).S =
+      some [⟨cs, Sy, .call ProverAsm.Statement.TranscriptTier.duplexSym (cS (kk + 1)).i⟩])
+    (he : callOk2 [] [] (resD 280 kk) (cS kk) (cS (kk + 1)) 9 Sy (limS kk) (climD 280) [] = true ∧
+      ((cS kk).dirty ++ limS kk ++ climD 280).all (covered [] (exOf [] (resD 280 kk)) (cS kk) (cS (kk + 1))) = true ∧
+      writesWithin Sy (limS kk) = true ∧ leafOk 280 Sy = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS kk) (PSm rt σ0 m0 a Q n kk) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS (kk + 1)) (PSm rt σ0 m0 a Q n (kk + 1)) g' st') st :=
+  (stepS hp hD h hS hDS hQ ⟨hk.1, by omega⟩ (.inl rfl) rfl rfl rfl rfl
+    (by show (if kk < 16 then 459 + 20 * kk else 776) = 439 + 20 * (kk + 1)
+        simp only [show kk < 16 by omega, ↓reduceIte]; omega)
+    hw he.1 he.2.1 he.2.2.1 he.2.2.2 hA).mono fun _ h => .inr h
+
+/-- **The samples** (437 to 776): from `c437`, at `cB` after seventeen draws (`w`'s sixteen and `β`), or a stop. -/
+theorem samples_step (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc a m0)
+    (hS : fsz ≤ S) (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g' st') st := by
+  have step := fun {kk : Nat} (hk : 1 ≤ kk ∧ kk ≤ 15) {cs : List (SBool × Bool)} {Sy : SState} hw he
+    {g : Nat → BitVec 64} {st : MachineState} hA =>
+    stepMid hp hD h hS hDS hQ (n := n) (kk := kk) (cs := cs) (Sy := Sy) hk hw he (g := g) (st := st) hA
+  refine Eventually.bind (step437 hp hD h hS hDS hQ hA)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨le_refl _, by decide⟩ wS1 eS1 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS2 eS2 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS3 eS3 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS4 eS4 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS5 eS5 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS6 eS6 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS7 eS7 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS8 eS8 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS9 eS9 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS10 eS10 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS11 eS11 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS12 eS12 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS13 eS13 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS14 eS14 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  refine Eventually.bind (step ⟨by decide, by decide⟩ wS15 eS15 hB)
+    fun _ r => r.elim (fun hs => .done _ (.inl hs)) fun ⟨_, hB⟩ => ?_
+  exact (stepS hp hD h hS hDS hQ ⟨by decide, le_refl _⟩ (.inr rfl) rfl rfl rfl rfl rfl wS16 eS16.1 eS16.2.1
+    eS16.2.2.1 eS16.2.2.2 hB).mono fun _ r => .inr r
+
 end
 
 end
