@@ -13,7 +13,7 @@ public import ProverAsm.Bus.X64.Products.RL.Cuts
   live;
 - `PR`: what every cut of a round's message carries: `Base`, the `Leaves`' ghosts, `D` at ghost 26,
   `IN_TASK`'s address and byte as at `bl` (`PBl.inTask`), the runtime at some `σ` that keeps the
-  entry's live blocks, the pool ready, the trees' states live;
+  entry's live blocks but those it takes back (`a.taken`), the pool ready, the trees' states live;
 - `SplitEqLive`: the `SplitEq`'s three tables (`wSE`'s ghosts) live, from part a's `eqA` to part f's
   frees.
 -/
@@ -56,7 +56,8 @@ def SplitEqLive (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtSt
 
 /-- **At a cut of a round's message**: `Base`, the `Leaves`' ghosts, `D`, `IN_TASK`'s address (ghost
 40 plus its `@DTPOFF`) the dispatcher's and its byte clear, the runtime at some `σ` that keeps the
-entry's live blocks, the pool ready, the trees' states live and `X` (a part's own facts at `σ`). -/
+entry's live blocks but those it takes back (`a.taken`), the pool ready, the trees' states live and
+`X` (a part's own facts at `σ`). -/
 structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -66,7 +67,7 @@ structure PR [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   D64 : a.D < 64
   inTask : g 40 + (Kraken.Labels.label! E.dtp).toBitVec = sc.tbs 0 + dtpoff ∧
     WordAt d.dmem (sc.tbs 0 + dtpoff) 1 0
-  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
+  rt : ∃ σ, RtAt rt σ0 m0 σ d ∧ (∀ b ∈ σ0.live, b ∉ a.taken → b ∈ σ.live) ∧ PoolReady σ T pool wp cell sc d.dmem ∧
     TreesLive σ0 m0 a σ g d ∧ X σ g d
 
 /-! ## Across a leaf that writes the stack only -/
