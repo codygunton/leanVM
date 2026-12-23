@@ -153,9 +153,9 @@ theorem done_keep {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     fun q hq ↦ eq q (.inl ⟨c', h1, h2, .inl hq⟩)
   have blk : ∀ q, InRegions (bl c') q → d'.dmem.get? q = d.dmem.get? q := fun q ⟨b, hb', hq⟩ ↦
     eq q (.inr (.inl ⟨b, mem_doneBlocks.mpr ⟨c', h1, h2, hb'⟩, hq⟩))
-  obtain ⟨r, hw, hsl, hcells, hheap⟩ := hdone c' h1 h2
+  obtain ⟨r, hw, hsl, hcells, hheap, hnone, hpos⟩ := hdone c' h1 h2
   refine ⟨r, hw, ?_, fun x g hxg k hk ↦ cellAt_of_same (hcells x g hxg k hk) fun i hi ↦
-      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ?_⟩
+      eq _ (.inl ⟨c', h1, h2, .inr ⟨k, hk, inRange_of_lt _ hi⟩⟩), fun g hg ↦ ⟨?_, ?_⟩, hnone, hpos⟩
   · revert hheap hsl
     generalize (ProverAsm.Model.Segments.segOut (ProverAsm.Model.Segments.segMachine c.plan) r).map
       (·.2) = o
@@ -164,16 +164,19 @@ theorem done_keep {cc : Nat} {bl : Nat → List Region} {d d' : MachineData}
     | none, hsl => exact wordAt_of_same hsl fun i hi ↦ sl _ (inRange_of_lt _ (by
         simp only [outBytes]; omega))
     | some g, ⟨x, hx⟩ =>
-      exact ⟨x, c.K.out_frame _ _ _ x g (bl c') (hheap g rfl) hx fun p hp ↦ by
+      exact ⟨x, c.K.out_frame _ _ _ x g (bl c') (hheap g rfl).1 hx fun p hp ↦ by
         rcases hp with hp | hp | hp
         · exact sl p hp
         · exact blk p hp
         · exact eq p (.inr (.inr hp))⟩
-  · refine c.K.heap_move _ _ _ _ _ _ _ _ _ _ _ _ (hheap g hg) (fun i hi ↦ sl _ ?_)
+  · refine c.K.heap_move _ _ _ _ _ _ _ _ _ _ _ _ (hheap g hg).1 (fun i hi ↦ sl _ ?_)
       (fun i hi ↦ sl _ ?_) (fun i hi ↦ sl _ ?_) blk
     · exact inRange_of_lt _ (by simp only [runBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [segBytes, outBytes] at hi ⊢; omega)
     · rw [addr_add]; exact inRange_of_lt _ (by simp only [outBytes] at hi ⊢; omega)
+  · obtain ⟨v, hv, hlt⟩ := (hheap g hg).2
+    exact ⟨v, wordAt_of_same hv fun i hi ↦ sl _ (inRange_of_lt _ (by
+      simp only [outBytes]; omega)), hlt⟩
 
 /-- **The done segments' results stay**, for `Between`. -/
 theorem Between.keep_done {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {d d' : MachineData}

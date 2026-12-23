@@ -74,17 +74,6 @@ def placeValueLabel : Label := "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value"
 /-- A register's low 32 bits, as a `u32` argument. -/
 def u32Arg (m : MachineData) (r : Reg64) : Nat := ((reg m r).setWidth 32).toNat
 
-/-- **The program's sites at `p`** (`Program::site_at`'s reads): the functions' slice (pointer at
-`32`, length at `40`; 32-byte entries, the name's pointer at `8` and length at `16`, below `2^63`,
-mapped) and the lines' slice (`u32`s; pointer at `56`, length at `64`), mapped. -/
-def SitesAt (d : DataMem) (p : BitVec 64) : Prop :=
-  ∃ fp fl lp ll : Nat, WordAt d (p + 32#64) 8 fp ∧ WordAt d (p + 40#64) 8 fl ∧
-    WordAt d (p + 56#64) 8 lp ∧ WordAt d (p + 64#64) 8 ll ∧
-    Mapped d (BitVec.ofNat 64 fp) (32 * fl) ∧ Mapped d (BitVec.ofNat 64 lp) (4 * ll) ∧
-    ∀ i < fl, ∃ sp sl : Nat, WordAt d (BitVec.ofNat 64 (fp + 32 * i + 8)) 8 sp ∧
-      WordAt d (BitVec.ofNat 64 (fp + 32 * i + 16)) 8 sl ∧ sl < 2 ^ 63 ∧
-      Mapped d (BitVec.ofNat 64 sp) sl
-
 /-- An `ExecError`'s bytes. -/
 def errBytes : Nat := 104
 
