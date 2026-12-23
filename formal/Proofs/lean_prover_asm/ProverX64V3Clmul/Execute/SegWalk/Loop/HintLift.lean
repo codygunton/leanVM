@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpLift
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Rows
 public import ProverX64V3Clmul.Execute.SegRun.Frame
+public import ProverX64V3Clmul.Execute.SegWalk.Streams
 import ProverAsm.Heavy
 
 /-!
@@ -356,6 +357,13 @@ theorem HintPre.toHandler (P : HintPre c s i n hp sp h sid m) :
       fun p hpq hps ↦ by
         obtain ⟨j, hj, rfl⟩ := inRange_addr hpq
         exact (hro j hj).2.2.2 (by rw [c.win_eq]; exact hps)
+
+/-- **The loop's other copies of the program and the pc** at a hint handler's entry
+(`HintLocals2`, over `Ctx.hctx`): the program among the fixed locals (`88`), the pc among the
+iteration's (`12`). -/
+theorem HintPre.locals2 (P : HintPre c s i n hp sp h sid m) :
+    HintLocals2 m.dmem c.R c.ph.program.toNat s.r.pc :=
+  ⟨P.on.slots.1 (88, 8, c.ph.program.toNat) (by simp [slotWords]), P.iter.1⟩
 
 end
 
@@ -737,6 +745,7 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
 end
 
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.HintPre.toHandler
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.HintPre.locals2
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.opStep_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.rowsAt_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.TakenAt.popped
