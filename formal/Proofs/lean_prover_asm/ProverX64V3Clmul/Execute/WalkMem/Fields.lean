@@ -14,10 +14,6 @@ its offset at `4`. The offsets are the pinned assembly's, read off each handler'
 
 The `String`s (`WitnessStack`'s and `WitnessHeap`'s names, `Print`'s label) are not stated: the
 handlers' success paths do not read them (`Print`'s `eprint` does, a runtime contract of its own).
-
-`hintWF` is what the model needs of a hint for the code to compute it: the shifts the Rust does
-in `u128` or `usize` (which wrap in the release build, the model's `Nat` does not) below the
-width. `Model.Execute`'s header excludes them ("a shift by `128` or more").
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -164,19 +160,6 @@ def hintRefs (d : DataMem) (a : BitVec 64) : RHint → BitVec 64 → Prop
   | .allocArm .. => fun p ↦ ∃ sp len : Nat, WordAt d (a + 24#64) 8 sp ∧
       WordAt d (a + 32#64) 8 len ∧ InRange (BitVec.ofNat 64 sp) (4 * len) p
   | _ => fun _ ↦ False
-
-/-- **A hint the model computes as the code does**: `Log2Ceil`'s word is a `u128` shift
-(`nbits ≤ 128`); `BitDecomposeExp`'s and `DigitDecomposeExp`'s `bounded_dlog` counts its giant
-steps as `1u64 << (nbits - 17)`, which wraps from `81` bits on (`Hints.boundedDlog_eq`), so
-`nbits < 81` (the compiler emits at most `MAX_EXPONENT_BITS = 40`); `DigitDecomposeExp`'s digit is
-a `u128` mask cast to `usize` (`digit_bits ≤ 64`), `WindowsExp`'s window a `usize`
-(`width ≤ 64`). -/
-def hintWF : RHint → Prop
-  | .log2Ceil _ _ nbits _ => nbits ≤ 128
-  | .bitDecomposeExp _ _ nbits => nbits < 81
-  | .digitDecomposeExp _ _ nbits _ digitBits _ _ => nbits < 81 ∧ digitBits ≤ 64
-  | .windowsExp _ _ _ _ width _ => width ≤ 64
-  | _ => True
 
 /-! ## The ops -/
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Seg
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.TblCuts
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Next
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Stop
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Arith
@@ -37,20 +38,6 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- The ghosts `Gh` names. -/
 def ghKeys : List Nat := [17, 20, 27, 33]
-
-/-- A range of the cut's regions from `3` on lies in a born region. -/
-def highBorn (A : Cut2) (l : List (Nat × Nat × Nat)) : Bool :=
-  l.all fun q ↦ decide (q.1 < 3) || (A.born.contains q.1 && decide (q.2.2 ≤ sizeAt A.toCut q.1))
-
-/-- The ranges of the frame, the segment and the GOT slot among `l`: what `covered` checks (the
-born regions' are the callees', `Out`). -/
-def low (l : List (Nat × Nat × Nat)) : List (Nat × Nat × Nat) := l.filter (·.1 < 3)
-
-/-- The ranges of a leaf's writes: the frame's below the rows' area, the segment's, or a region's
-from `3` on. -/
-def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q ↦ (q.1 == 0 && decide (q.2.2 ≤ 1160)) || (q.1 == 1 && decide (q.2.2 ≤ 272)) ||
-    decide (3 ≤ q.1)
 
 end
 
