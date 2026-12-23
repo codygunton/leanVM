@@ -26,7 +26,6 @@ Each is stated once and named here, none copied:
 | `GenericShunt<…{closure#22}…>::next` | `ShuntNextSpec` | `WalkMem/Callee/ShuntNextSpec.lean`, shared (the `walk::<Mem>` instance); proved: `ShuntNext.shuntNext_spec`, its code placed and `ExecError::new` `224` bytes below (`SegKeccakCallees.shuntNext`) |
 | `grow_one<Lanes>` | `GrowOneSpecFor lanesGrowOneSym 200 8` | `SegWalk/Callees.lean`'s label, shared |
 | `do_reserve_and_handle` (the placed cells' `Vec<u32>`) | `ReserveSpecFor coreReserveSym 4 4 true` | `Statement/RawVec.lean`, shared |
-| `grow_one<Krow>` | `GrowOneSpecFor krowGrowOneSym 176 8` | here (the label) |
 | `Vec<Vec<Krow>>::push_mut` | `KrowPushMutSpec` | `Shim/Callees/PushGrow.lean` |
 
 `Vec<Vec<Krow>>::push_mut` grows the chunks' `Vec` itself, through `grow_one<Vec<Drow>>`
@@ -43,7 +42,8 @@ open ProverX64V3Clmul.Shim.Callees.PushGrow (KrowPushMutSpec)
 @[expose] public section
 
 /-- `RawVec<Krow>::grow_one`, `lean_vm_core`'s (`Krow` 176 bytes aligned to `8`): a `Krow` chunk
-full (directive 8230). -/
+full (directive 8230). The call is dead: after `push_mut` the last chunk has room (`RowKit`'s
+`rowRoomC`, `PushE4.lean`), so it needs no contract. -/
 def krowGrowOneSym : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4KrowE8grow_oneBS_"
 
@@ -63,7 +63,6 @@ structure SegKeccakCallees [Host] (rt : Runtime) (S : Nat) : Prop where
   shuntNextErrNew : ExecErrorNewSpec rt (S - 224)
   lanesGrowOne : GrowOneSpecFor lanesGrowOneSym 200 8 rt S
   u32Reserve : ReserveSpecFor coreReserveSym 4 4 true rt S
-  krowGrowOne : GrowOneSpecFor krowGrowOneSym 176 8 rt S
   krowPushMut : KrowPushMutSpec rt S
 
 /-- `GenericShunt<…{closure#22}…>::next`'s contract, from its proof (`ShuntNext.shuntNext_spec`):

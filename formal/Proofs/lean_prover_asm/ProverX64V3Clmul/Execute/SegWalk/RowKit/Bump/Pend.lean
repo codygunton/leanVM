@@ -32,8 +32,8 @@ variable [Host] {k : Nat} {r : RC} {c : Nat}
 namespace RC
 
 /-- The overlay cell's count below `2^32` after one more. -/
-theorem x0_fit (B : r.BPre c) (hown : r.s.own c = false) : (x0 r.s c).count + 1 < 2 ^ 32 := by
-  have := B.fit c
+theorem x0_fit (B : r.BLoc c) (hown : r.s.own c = false) : (x0 r.s c).count + 1 < 2 ^ 32 := by
+  have := B.fit
   rw [show r.s.slot c = r.s.over c by simp [SegMem.slot, hown]] at this
   rw [x0, over_ensure_fst _ hown]
   exact this
@@ -44,7 +44,7 @@ variable {D : List (Nat × Nat × Nat)} {io : Nat} {regs : List (Reg64 × Sym)} 
 /-- **The overlay cell's count raised** at a leaf from the overlay cell's cut writing its count
 (region 3's `24`) and the frame: the machine on its segment as `sC`, in the tables with the
 bucket's cell. -/
-theorem count_over (B : r.BPre c) {g : Nat → BitVec 64} {st : MachineState} {σc : RtState}
+theorem count_over (B : r.BLoc c) {g : Nat → BitVec 64} {st : MachineState} {σc : RtState}
     {hc : SegHdrs} {tbc : Option GPowHdr} (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st)
     (hS : r.Seg σc hc (sO r.s c) tbc st.data) {i : Nat} (hi : i ≤ hc.x.over.mask)
     (hf : (hc.x.over.ctrl i).toNat < 0x80) (hkey : hc.x.over.key i = c)
@@ -137,7 +137,7 @@ variable {ip : Nat} {regsp : List (Reg64 × Sym)} {wsp : List Write}
 
 /-- **The overlay cell's cut to the pending count's room**, the pending counts not full: the
 overlay cell's count raised, spilled to the frame's `o` (`32(%rsp)` by default). -/
-theorem over_pend (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
+theorem over_pend (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st) {S : SState}
@@ -192,7 +192,7 @@ theorem over_pend (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
 /-- **The overlay cell's cut to the pending count's room**, the pending counts full: the overlay
 cell's count raised (spilled to the frame's `o`), then `grow_one<(u8, u32)>`, or a stop entry in
 it. -/
-theorem over_grow (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
+theorem over_grow (B : r.BLoc c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -275,7 +275,7 @@ theorem over_grow (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     exact hlt
 
 /-- **The pending count's room to its store**: the pending counts' pointer, the count's slot. -/
-theorem pend_store (B : r.BPre c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = some (.ptr 0 8))
+theorem pend_store (B : r.BLoc c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = some (.ptr 0 8))
     {is : Nat} {regss : List (Reg64 × Sym)} {wss : List Write}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k (pendOf D ip regsp wsp) (r.qPend c) g st) {S : SState}
@@ -328,7 +328,7 @@ theorem pend_store (B : r.BPre c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = 
 /-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,
 `bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. The count's cell is the
 low 32 bits of `x` (`trunc32 x` stored); `nbump`'s byte any `nb` of its value. -/
-theorem pend_tag_b (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+theorem pend_tag_b (B : r.BLoc c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
     {wss wst : List Write}
     (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -464,7 +464,7 @@ theorem pend_tag_b (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym
 /-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,
 `bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. The count's cell is the
 low 32 bits of `x` (`trunc32 x` stored). -/
-theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+theorem pend_tag_of (B : r.BLoc c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
     {wss wst : List Write}
     (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -485,7 +485,7 @@ theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sy
   pend_tag_b B hrspA hA hm hpc hok hwl hwb (fun _ h hb ↦ nbByte_eval h hb) hwc hx hwn
 
 /-- **The pending count's store to `bump(c)`'s end**, the count's cell ghost 30's `trunc32`. -/
-theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+theorem pend_tag (B : r.BLoc c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
     {wss wst : List Write}
     (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}

@@ -125,8 +125,8 @@ theorem Mid.rc_m (M : Mid c s m) : M.rc.m = m := rfl
 /-- **`RowKit`'s precondition at a `Mid`**, the loop's pc in the frame (kept from the entry). -/
 theorem Mid.pre (H : OpPre c) (M : Mid c s m) : M.rc.Pre := by
   obtain ⟨hs, hra, hon, hfr, hlk, hro⟩ := M.step.choose_spec.choose_spec.choose_spec
-  refine ⟨H, M.toOpEnd, hs, hra, hon, hfr, hlk, hro, M.entry, M.own, M.align, M.segW, M.pendW,
-    M.fixW, ?_⟩
+  refine ⟨⟨M.toOpEnd, hra, hon, hfr, hlk, hro, M.own, M.align, M.segW, M.pendW, M.fixW, ?_⟩, H,
+    hs, M.entry⟩
   -- the pc (`12(%rsp)`), outside `fw`
   refine H.opLocals.pc32.of_agree fun i hi ↦ ?_
   have e : c.R + 12#64 + BitVec.ofNat 64 i = c.R + BitVec.ofNat 64 (12 + i) := by

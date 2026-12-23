@@ -96,7 +96,7 @@ theorem tA_load {T : DT} (hTr : r.T = T) {B : Cut2} {more : List (Nat × Nat)}
   exact hw
 
 /-- Table `t`'s 32 bytes: no wrap, their numbers. -/
-theorem tA_nums (P : r.Pre) :
+theorem tA_nums (P : r.Loc) :
     NoWrap r.tA 32 ∧ r.tA.toNat = r.c.R.toNat + rowsOff r.t ∧ 1152 ≤ rowsOff r.t ∧
       rowsOff r.t ≤ 1424 ∧ 8 ≤ r.c.R.toNat ∧ r.c.R.toNat + 2800 ≤ 2 ^ 64 := by
   have hk : 1152 ≤ rowsOff r.t ∧ rowsOff r.t ≤ 1424 :=
@@ -107,20 +107,32 @@ theorem tA_nums (P : r.Pre) :
   exact ⟨by unfold NoWrap; omega, e, hk.1, hk.2, h8, htop⟩
 
 /-- A byte of region 0 at `T.off + 8 + j`, `j + n ≤ 32`, is table `t`'s. -/
-theorem tA_in (P : r.Pre) {T : DT} (hTr : r.T = T) {j n : Nat} (hjn : j + n ≤ 32)
+theorem tA_in (P : r.Loc) {T : DT} (hTr : r.T = T) {j n : Nat} (hjn : j + n ≤ 32)
     {a : BitVec 64} (ha : InRange (r.c.R - 8#64 + BitVec.ofNat 64 (T.off + 8 + j)) n a) :
     InRange r.tA 32 a := by
   rw [tA_eq hTr] at ha
   exact inRange_of_off (tA_nums P).1 hjn ha
 
-/-- **The drain's end's leaf**: `nbump = 0` at `265` of the segment, the frame's writes; the
-machine on its segment as `sZ`. -/
-theorem drained_seg (P : r.Pre) {T : DT} {g : Nat → BitVec 64}
+/-- **A drain's end's leaf's write ranges**: `nbump` at `265` of the segment, and frame bytes below
+the rows' area (the row's index at `48(%rsp)`, a callee's return slot, the bytes a table stages for
+its row). -/
+@[expose] def DrainedLim (lim : List (Nat × Nat × Nat)) : Prop :=
+  ∀ q ∈ lim, q = (1, 265, 266) ∨ (q.1 = 0 ∧ q.2.1 ≤ q.2.2 ∧ q.2.2 ≤ 1160)
+
+omit [Host] in
+theorem drainedLim_ok {lim : List (Nat × Nat × Nat)} (hl : DrainedLim lim) : limOk lim = true :=
+  List.all_eq_true.2 fun q hq ↦ by
+    rcases hl q hq with rfl | ⟨h1, -, h2⟩
+    · rfl
+    · simp [h1, h2]
+
+/-- **The drain's end's leaf**: `nbump = 0` at `265` of the segment, the frame's writes (`lim`,
+`DrainedLim`); the machine on its segment as `sZ`. -/
+theorem drained_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At k (drainedCut T) r.qDrained g st) {S : SState}
     {d' : MachineData} (hm : Match ((drainedCut T).envAt k g st.data) S d')
-    (hk : Kept st.data.dmem d'.dmem)
-    (hso : SameOutside st.data.dmem d'.dmem
-      (InLim ((drainedCut T).envAt k g st.data) ((0, 0, 8) :: limDrained)))
+    (hk : Kept st.data.dmem d'.dmem) {lim : List (Nat × Nat × Nat)} (hl : DrainedLim lim)
+    (hso : SameOutside st.data.dmem d'.dmem (InLim ((drainedCut T).envAt k g st.data) lim))
     (hw : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (.lit 0, i)) :
     ∃ σc hc tbc, r.Seg σc hc r.sZ tbc d' := by
   obtain ⟨hg, hdf, ⟨σc, hc, tbc, hS, -⟩, -⟩ := hA.p
@@ -128,15 +140,17 @@ theorem drained_seg (P : r.Pre) {T : DT} {g : Nat → BitVec 64}
   obtain ⟨h0, h1, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have H := hS.step.held
   have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
-  have hcls : ∀ a, InLim ((drainedCut T).envAt k g st.data) ((0, 0, 8) :: limDrained) a →
+  have hcls : ∀ a, InLim ((drainedCut T).envAt k g st.data) lim a →
       InRange (r.c.sa + 265#64) 1 a ∨ r.Fr a := by
     intro a ha
     obtain ⟨q, hq, hin⟩ := inLim_range ha
-    simp only [limDrained, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl <;> dsimp only at hin
-    · rw [Env.base_eq h0] at hin; exact .inr (inRange_of_off P.fr.noWrap (by decide) hin)
-    · rw [Env.base_eq h0] at hin; exact .inr (inRange_of_off P.fr.noWrap (by decide) hin)
+    rcases hl q hq with rfl | ⟨hq0, hlo, hhi⟩
     · rw [Env.base_eq h1] at hin; exact .inl hin
+    · obtain ⟨j, lo, hi⟩ := q
+      dsimp only at hq0 hlo hhi hin
+      subst hq0
+      rw [Env.base_eq h0] at hin
+      exact .inr (inRange_of_off P.fr.noWrap (by omega) hin)
   obtain ⟨hk1, hso1, -, hheld⟩ := held_frame P hS hk (X := InRange (r.c.sa + 265#64) 1)
     (hso.mono hcls)
   have w0 : WordAt d'.dmem (r.c.sa + BitVec.ofNat 64 265) 1 0 :=
@@ -148,10 +162,13 @@ theorem drained_seg (P : r.Pre) {T : DT} {g : Nat → BitVec 64}
     hheld rfl H1
   refine ⟨σc, hc, tbc, RC.Seg.write (sc' := r.sZ) P hS (RC.rsp_at hrs rsp_mkCut hA) hdf (X := fun a ↦ InRange r.c.sa 272 a) hk (hso.mono fun a ha ↦ ?_) rfl rfl
     (fun p h ↦ .inl h) H2⟩
-  rcases RC.inLim_cls P h0 h1 (lim := (0, 0, 8) :: limDrained) (by decide) ha with h | h | h
+  rcases RC.inLim_cls P h0 h1 (lim := lim) (drainedLim_ok hl) ha with h | h | h
   · exact .inl h
   · obtain ⟨q, hq, -⟩ := h
-    simp [limDrained] at hq
+    obtain ⟨hq, h3⟩ := List.mem_filter.1 hq
+    rcases hl q hq with rfl | ⟨h0q, -⟩
+    · simp at h3
+    · simp [h0q] at h3
   · exact .inr h
 
 end DC

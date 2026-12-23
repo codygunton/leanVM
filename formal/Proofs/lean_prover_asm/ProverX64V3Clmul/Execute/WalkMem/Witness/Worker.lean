@@ -587,8 +587,9 @@ theorem segPool_sec : ∀ r ∈ SegWalk.segPoolRegions, ∃ j < 37, j ≠ 19 ∧
     subst hr
     exact at_ addr_segConst (by decide) (by decide) (by decide)
 
-/-- The sections of `walkConsts` and `segConsts`: the lookups (`10`–`16`), `FROBENIUS` (`17`), the
-vtable (`18`), the strings (`20`, `21`), the static empty group (`25`), the pools (`31`–`36`). -/
+/-- The sections of `walkConsts` and `segConsts`: `KECCAK`'s tables (`7`–`9`), the lookups
+(`10`–`16`), `FROBENIUS` (`17`), the vtable (`18`), the strings (`20`, `21`), the static empty group
+(`25`), the pools (`31`–`36`). -/
 theorem walkConsts_sec : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts,
     ∃ j < 37, j ≠ 19 ∧ InSec j r := by
   intro r hr
@@ -599,8 +600,14 @@ theorem walkConsts_sec : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions Se
         · obtain ⟨j, h1, h2, hs⟩ := constRegs_sec r hr
           exact ⟨j, by omega, by omega, hs⟩
         · exact segPool_sec r hr
-      · rw [List.mem_singleton.mp hr]
-        exact ⟨25, by decide, by decide, by rw [addr_emptyGroup]; exact inSec_at (by decide) (by decide)⟩
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · exact ⟨25, by decide, by decide, by rw [addr_emptyGroup]; exact inSec_at (by decide) (by decide)⟩
+        · simp only [SegRun.keccakRoRegions, keccakRoLabels, List.map_cons, List.map_nil,
+            List.mem_cons, List.not_mem_nil, or_false] at hr
+          rcases hr with rfl | rfl | rfl
+          · exact ⟨7, by decide, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
+          · exact ⟨8, by decide, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩
+          · exact ⟨9, by decide, by decide, by rw [addr_zeroWord]; exact inSec_at (by decide) (by decide)⟩
     · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
       exact ⟨j, by omega, by omega, hs⟩
   · exact segPool_sec r (List.mem_append_right _ hr)
@@ -912,6 +919,17 @@ theorem errConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Na
     obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
     exact ⟨j, by omega, by omega, hs⟩
 
+/-- `KECCAK`'s tables: `walkConsts`' bytes in sections `7`–`9`, read-only data off `TABLE`. -/
+theorem keccakConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) :
+    KeccakConsts (wwm hi).dmem ∧
+      (∀ r ∈ SegRun.keccakRoRegions, ConstArea wσ (wwm hi) (S + workerFrame) r.1 r.2) ∧
+      ∀ tb, DlogTableAt wσ (wwm hi).dmem tb → OffTable tb SegRun.keccakRoRegions := by
+  have km : ∀ {r : Region}, r ∈ SegRun.keccakRoRegions →
+      r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts := fun hr ↦
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hr)))
+  refine ⟨by rw [wwm_dmem]; exact Witness.walkConsts.2.2.2.2, fun r hr ↦ (constOk hS hhi (km hr)).1,
+    fun tb htb r hr ↦ (constOk hS hhi (km hr)).2.2.2 tb htb r (List.mem_singleton_self _)⟩
+
 theorem roApart_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
     ¬ WorkerT wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2 wHp.ptr q ∧
       ¬ wwKit.reads q := by
@@ -1048,6 +1066,7 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   kitRo _ h := h
   kitGroup _ hq := ⟨_, SegWalk.Kit.group_mem_walkConsts, hq⟩
   errConsts := errConsts_w hS
+  keccakConsts := keccakConsts_w hS hhi
   roApart := roApart_w hS hhi
   jt := jt_w hS hhi
   sites := sites_w hS hhi

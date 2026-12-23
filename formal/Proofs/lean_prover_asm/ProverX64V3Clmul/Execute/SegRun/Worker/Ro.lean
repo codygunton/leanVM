@@ -152,9 +152,14 @@ theorem ro_area {r : Region} (hr : r ∈ walkConsts) :
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hsc
         exact ⟨he.segConsts.2 _ (List.mem_map.mpr ⟨p, hp, rfl⟩),
           fun i hi ↦ BytesAt.mapped (he.segConsts.1 p hp).1 hi⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-    subst hg
-    exact ⟨hga, fun i hi ↦ by rw [he.emptyGroup hi]; rfl⟩
+  · rcases List.mem_cons.mp hg with hg | hk
+    · subst hg
+      exact ⟨hga, fun i hi ↦ by rw [he.emptyGroup hi]; rfl⟩
+    · -- `KECCAK`'s tables
+      obtain ⟨hkc, hka, -⟩ := he.keccakConsts
+      refine ⟨hka r hk, fun i hi ↦ ?_⟩
+      obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hk
+      exact WalkMem.keccakRo_mapped hkc o ho i hi
 
 omit he in
 /-- **A region off `TABLE` in each of its states at the entry** (`OffTable`) holds no byte of
@@ -172,7 +177,7 @@ theorem off_notTab {r : Region}
 
 /-- **The read-only data is off `TABLE`** in each of its states at the entry: the lookups and
 `FROBENIUS` (`ConstsOffTable`, the built table's `ConstsOff`), the vtable's word and the pools
-(`roOff`), the static empty group (`table`). -/
+(`roOff`), the static empty group (`table`), `KECCAK`'s tables and the strings (their own). -/
 theorem ro_off {r : Region} (hr : r ∈ walkConsts) :
     ∀ tb, Hints.DlogTableAt c.σ c.m0.dmem tb → Hints.OffTable tb [r] := by
   intro tb htb r' hr'
@@ -196,7 +201,9 @@ theorem ro_off {r : Region} (hr : r ∈ walkConsts) :
         · exact ⟨he.roOff.1.2, fun hb e b hbm ↦ ((consts hb e) b hbm).2⟩
         · exact he.roOff.2 tb htb _ (List.mem_cons_self ..)
     · exact he.roOff.2 tb htb _ (List.mem_cons_of_mem _ hs)
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+  · rcases List.mem_cons.mp hg with hg | hk
+    swap
+    · exact he.keccakConsts.2.2 tb htb _ hk
     subst hg
     obtain ⟨tb0, h0, -, -, -, hoffG, -⟩ := he.table
     rw [← Hints.dlog_unique h0 htb fun _ _ ↦ rfl]
@@ -220,7 +227,8 @@ end
 theorem walkConsts_pos [Kraken.Labels] : ∀ r ∈ walkConsts, 0 < r.2 := by
   intro r hr
   simp only [walkConsts, SegWalk.segPoolRegions, SegWalk.poolRegions, HashTable.poolRegions,
-    SegWalk.cachePools, SegWalk.segConsts, errConstRegions, errConsts, List.map_cons,
+    SegWalk.cachePools, SegWalk.segConsts, errConstRegions, errConsts, keccakRoRegions,
+    WalkMem.keccakRoLabels, List.map_cons,
     List.map_nil, List.mem_append,
     List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hr
   aesop

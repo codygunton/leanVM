@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
 public import ProverX64V3Clmul.Execute.ErrConsts
+public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 public import ProverX64V3Clmul.Execute.SegWalk.Sites
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
@@ -255,14 +256,18 @@ def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
     (n : Nat) (p : BitVec 64) : Prop :=
   WalkW m bl g pg n p ∨ InRange pgt (8 * n) p ∨ ∃ i < n, InRange (pg i) (cellBytes * pageCells) p
 
+/-- `KECCAK`'s read-only tables (`WalkMem.keccakRoLabels`) as regions. -/
+def keccakRoRegions [Kraken.Labels] : List Region :=
+  WalkMem.keccakRoLabels.map fun o ↦ (addrOf o.1, o.2)
+
 /-- **The read-only data a walk's callees read** (all in `.rodata`): `cpu::hints`' lookups
 (`lookupLabels`, 16 bytes each), `FROBENIUS` (6144 bytes), `TABLE`'s closure's vtable word (the 8
-bytes at 32), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes), the strings
-`ExecError::new` reads (`errConstRegions`). -/
+bytes at 32), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes), `KECCAK`'s
+tables (`keccakRoRegions`), the strings `ExecError::new` reads (`errConstRegions`). -/
 def walkConsts [Kraken.Labels] : List Region :=
   Hints.lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
     [(addrOf Field.Inv.frobLabel, 6144), (addrOf Hints.vtableLabel + 32#64, 8)] ++
-    SegWalk.segPoolRegions ++ [(addrOf emptyGroupLabel, 16)] ++ errConstRegions
+    SegWalk.segPoolRegions ++ ((addrOf emptyGroupLabel, 16) :: keccakRoRegions) ++ errConstRegions
 
 /-- `walk::<Segment>`'s jump tables: the hint loop's (`.LJTI520_0`, 16 entries, `RHint`'s order)
 and the opcode dispatch's (`.LJTI520_1`, 6 entries, `Op`'s order). -/
@@ -418,6 +423,12 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   keeps them off what the walk writes and the shared reads (`walkConsts`). -/
   errConsts : ErrConstsAt σ m S ∧
     ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb errConstRegions
+  /-- `KECCAK`'s tables (`WalkMem.KeccakConsts`): read-only data off the stack, none the
+  runtime's, off `TABLE` in either state; `roApart` keeps them off what the walk writes and the
+  shared reads (`walkConsts`). -/
+  keccakConsts : WalkMem.KeccakConsts m.dmem ∧
+    (∀ r ∈ keccakRoRegions, Hints.ConstArea σ m S r.1 r.2) ∧
+    ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb keccakRoRegions
   /-- The segment's own cells lie in the `n` pages: the page index of an own cell is in the page
   table (its bounds check, `.LBB520_898`, is dead). -/
   ownPaged : ∀ k, segOwn x.2.2.1 k = true → k < pageCells * n
@@ -764,6 +775,12 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   keeps them off what the worker writes and the shared reads (`walkConsts`). -/
   errConsts : ErrConstsAt σ m (S + workerFrame) ∧
     ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb errConstRegions
+  /-- `KECCAK`'s tables (`WalkMem.KeccakConsts`), read-only data off the stack, none the
+  runtime's, off `TABLE` in either state; `roApart` keeps them off what the worker writes and
+  the shared reads (`walkConsts`). -/
+  keccakConsts : WalkMem.KeccakConsts m.dmem ∧
+    (∀ r ∈ keccakRoRegions, Hints.ConstArea σ m (S + workerFrame) r.1 r.2) ∧
+    ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb keccakRoRegions
   /-- The read-only data (`walkConsts`, `segConsts`) is none of what the worker writes, the page
   pointers, the pages (`WorkerT`) or the shared reads. -/
   roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →

@@ -57,7 +57,7 @@ theorem dirty_fw (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ []) (hd : B.dirty =
     (hp : InLim (B.envAt k g d) B.dirty p) : fw r.c p := by
   have HF := P.op.toHFrame
   obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) hrs hg (d := d)
-  obtain ⟨h8, e8, htop⟩ := frame_nums P
+  obtain ⟨h8, e8, htop⟩ := frame_nums P.toLoc
   obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := hp
   have fwr : ∀ {o n : Nat}, (o, n) ∈ [(24, 16), (48, 8), (64, 8), (96, 8), (112, 8), (144, 1),
       (160, 8), (192, errBytes), (528, 32), (rowsOff 3, 32)] → 0 < n → o + n ≤ 2800 →

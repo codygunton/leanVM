@@ -2,6 +2,11 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Base.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Cells.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Reads.Err
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Input.Proof
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Proof
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Exits
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpLift
 public import ProverX64V3Clmul.Execute.SegWalk.Swap
@@ -12,13 +17,16 @@ import ProverAsm.Heavy
 # `walk::<Segment>`'s `KECCAK` handler (x86-64): the loop's obligation
 
 `keccak_ok`: op `5` (`KECCAK`) meets `Loop.OpOk`, given its open pieces' obligations
-(`OpenPieces`; the base's is `Base.base_spec`) and its read-only data at every entry (`ConstsOk`). From the loop's `OpPre` and `OpModel`:
+(`OpenPieces`) and its callees' contracts (`SegKeccakCallees`), from which the proved pieces'
+obligations follow (`OpenPieces.pieces`: `Cells.cells_spec`, `Reads.reads_spec`,
+`Input.input_spec`, `Base.base_spec`, `Row.row_spec`). From the loop's `OpPre` and `OpModel`:
 
 - the handler's precondition (`pre_of`): an op handler's (`OpPre.toOp`); the op's fields
   (`LoopKit.opAt_keccak`) and its 48 bytes, shared reads, so mapped and apart from the frame;
   R15; the frame's words (the loop's fixed locals); `keccak_steps` (`lanesPre_of`: the loop's
-  `LK.Lanes`, its header `hk` from `LoopKit.lanes_block`, the regions' apartness from `Held`); what
-  `ExecError::new` reads, off the loop's regions (`readsOff_of`);
+  `LK.Lanes`, its header `hk` from `LoopKit.lanes_block`, the regions' apartness from `Held`); the
+  read-only data (`consts_of`, from `Held.kconsts`); what `ExecError::new` reads, off the loop's
+  regions (`readsOff_of`);
 - what the pieces know of the model (`Side`): from `OpModel`, the own cells in the pages from
   `OpPre.ownPaged`;
 - the handler's end (`spec_out`) lifted: the back edge and each error exit by `On.of_opStepL`
@@ -162,35 +170,74 @@ def PieceOk (rt : Runtime) (S : Nat)
     (P : Nat → OpCtx → BitVec 64 → VecHdr → Array KeccakState → Prop) : Prop :=
   ∀ k, Placed code k → ∀ (c : OpCtx) la hk ks, c.rt = rt → c.S = S → P k c la hk ks
 
-/-- **The pieces' obligations at every entry** but the base's, which `Base.base_spec` proves. -/
+/-- **The pieces' obligations at every entry** not proved yet. -/
 structure OpenPieces (rt : Runtime) (S : Nat) : Prop where
-  cells : PieceOk rt S CellsSpec
-  reads : PieceOk rt S ReadsSpec
-  input : PieceOk rt S InputSpec
   rounds : PieceOk rt S RoundsSpec
   unplaced : PieceOk rt S UnplacedSpec
   placed : PieceOk rt S PlacedSpec
-  row : PieceOk rt S RowSpec
 
-/-- **The pieces' obligations at every entry**: the open ones and the base's, from
-`ExecError::new`'s contract. -/
+/-- **The pieces' obligations at every entry**: the open ones, and the proved ones from the
+callees' contracts (`cells`, `reads`, `input`, the base, `row`). -/
 theorem OpenPieces.pieces {rt : Runtime} {S : Nat} (U : OpenPieces rt S)
-    (hE : ExecErrorNewSpec rt S) {k : Nat} (hpl : Placed code k) {c : OpCtx} (hrt : c.rt = rt)
+    (C : SegKeccakCallees rt S) {k : Nat} (hpl : Placed code k) {c : OpCtx} (hrt : c.rt = rt)
     (hS : c.S = S) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) :
-    Pieces k c la hk ks where
-  cells := U.cells k hpl c la hk ks hrt hS
-  reads := U.reads k hpl c la hk ks hrt hS
-  input := U.input k hpl c la hk ks hrt hS
-  rounds := U.rounds k hpl c la hk ks hrt hS
-  base := Base.base_spec hpl (by rw [hrt, hS]; exact hE)
-  unplaced := U.unplaced k hpl c la hk ks hrt hS
-  placed := U.placed k hpl c la hk ks hrt hS
-  row := U.row k hpl c la hk ks hrt hS
+    Pieces k c la hk ks := by
+  subst hrt hS
+  exact
+    { cells := Cells.cells_spec hpl C.errNew
+      reads := Reads.reads_spec hpl C.row.over C.row.pend C.errNew
+      input := Input.input_spec hpl C.keccakInput C.keccakFault C.lanesGrowOne
+      rounds := U.rounds k hpl c la hk ks rfl rfl
+      base := Base.base_spec hpl C.errNew
+      unplaced := U.unplaced k hpl c la hk ks rfl rfl
+      placed := U.placed k hpl c la hk ks rfl rfl
+      row := Row.row_spec hpl C }
 
-/-- **The handler's read-only data at every entry from the loop** (`Consts`): open until the
-loop's invariant states the walk's `KECCAK` data. -/
-def ConstsOk (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ (c : Ctx) s m, c.Is K LK rt S → On c s m → ∀ q cnt, Consts (c.octx s q cnt m)
+/-- **The handler's read-only data from the loop's** (`Consts`, from `Held.kconsts`): each table
+not wrapping, off the callees' stack and return slot, none of its bytes the runtime's, the
+handler's (its callees' stack, the frame), the segment's or `TABLE`'s. -/
+theorem consts_of {c : Ctx} {s : LS} {m : MachineData} (h : On c s m) (q : BitVec 64) (cnt : Nat) :
+    Consts (c.octx s q cnt m) := by
+  have H := h.held
+  have hnwW : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) := by
+    have := ProverX64V3Clmul.Execute.SegWalk.stack_noWrap h.on.rt.1
+    rwa [h.rsp, c.win_eq] at this
+  have hmemF : frameReg c.R ∈ s.regions c :=
+    List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
+  have key : ∀ r ∈ keccakRoRegions, NoWrap r.1 r.2 ∧
+      Apart r.1 r.2 ((c.octx s q cnt m).R - 8#64 - BitVec.ofNat 64 (c.octx s q cnt m).S)
+        ((c.octx s q cnt m).S + 8) ∧
+      ∀ i < r.2, ¬ (c.octx s q cnt m).σ.own (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ (c.octx s q cnt m).W (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ SegW (c.octx s q cnt m).sa (c.octx s q cnt m).h (c.octx s q cnt m).s.seg
+          (c.octx s q cnt m).pg (c.octx s q cnt m).n (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ TableMem (c.octx s q cnt m).tb (r.1 + BitVec.ofNat 64 i) := by
+    intro r hr
+    obtain ⟨hnw, hno, hap, hot, hst⟩ := H.kconsts.2 r hr
+    refine ⟨hnw, ?_, fun i hi ↦ ?_⟩
+    · show Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 8)
+      unfold Apart at hst ⊢
+      omega
+    have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := inRange_off0 hi
+    have notR : ¬ InRegions (s.regions c) (r.1 + BitVec.ofNat 64 i) := fun ⟨q, hq, hq'⟩ ↦
+      not_inRange_of_apart' hnw (H.disj.1 q hq) (hap q hq) hin hq'
+    refine ⟨hno _ ⟨r, List.mem_singleton_self _, hin⟩, ?_, fun hw ↦ notR (h.segW_reg hw), ?_⟩
+    · rintro (h1 | h1)
+      · change scratchRet m (c.hS + 8) _ at h1
+        unfold scratchRet at h1
+        rw [h.rsp, c.win_eq, show c.hS + 8 + 8 = c.hS + 16 by omega] at h1
+        exact not_inRange_of_apart' hnw hnwW hst hin h1
+      · exact notR ⟨_, hmemF, h1⟩
+    · have hT := h.on.held.table
+      obtain ⟨hTa, hTb⟩ := hot r List.mem_cons_self
+      rintro (ht | ⟨y, hy, b, hb, hpb⟩)
+      · exact not_inRange_of_apart' hnw hT.2.1 hTa hin ht
+      · change s.tb = some y at hy
+        rw [hy] at hT
+        obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
+        exact not_inRange_of_apart' hnw (hdj.1 b (List.mem_cons_of_mem _ hb)) (hTb y hy b hb)
+          hin hpb
+  exact ⟨H.kconsts.1, fun o ho ↦ key _ (List.mem_map_of_mem ho)⟩
 
 /-! ## The lift -/
 
@@ -198,7 +245,7 @@ def ConstsOk (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat) : Prop :
 the op, the op's state `OpModel`: `OpPost`. -/
 theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {m : MachineData}
-    (Pc : ∀ la hk ks, Pieces k (c.opc s m) la hk ks) (hCo : Consts (c.opc s m))
+    (Pc : ∀ la hk ks, Pieces k (c.opc s m) la hk ks)
     (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) :
     Eventually (step1 Host.exe) (OpPost c k s (.keccak mo tail b8 cap out x flags) m)
       ⟨m, Host.addrOf (k + entry)⟩ := by
@@ -229,7 +276,7 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
           h.slot (w := (1328, 8, c.la.toNat)) (by simp [slotWords]),
           h.slot (w := (1808, 8, 2 ^ 60 - 1)) (by simp [slotWords])⟩
       lanes := lanesPre_of h hhdr hlb hcap
-      consts := hCo
+      consts := consts_of h _ _
       readsOff := readsOff_of h fun b hb ↦ by
         rcases List.mem_cons.1 hb with rfl | hb
         · exact hlaR
@@ -304,11 +351,11 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
   · exact .done _ (.inr hs)
 
 /-- **`KECCAK` meets the loop's obligation** (`OpOk`, op `5`), given its open pieces' obligations
-(`OpenPieces`) and `ExecError::new`'s contract on the callees' stack below the walk's frame and
-its return slot, and its read-only data at every entry (`ConstsOk`). -/
+(`OpenPieces`) and its callees' contracts (`SegKeccakCallees`) on the callees' stack below the
+walk's frame and its return slot. -/
 theorem keccak_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
-    (hP : OpenPieces rt (S - (walkFrame + 8))) (hE : ExecErrorNewSpec rt (S - (walkFrame + 8)))
-    (hC : ConstsOk K LK rt S) : OpOk K LK rt S 5 := by
+    (hP : OpenPieces rt (S - (walkFrame + 8))) (hC : SegKeccakCallees rt (S - (walkFrame + 8))) :
+    OpOk K LK rt S 5 := by
   intro k hpl c s op m hIs htag P M
   obtain ⟨mo, tail, b8, cap, out, x, flags, rfl⟩ :
       ∃ mo tail b8 cap out x flags, op = .keccak mo tail b8 cap out x flags := by
@@ -317,8 +364,8 @@ theorem keccak_ok {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | _ => simp only [opTag] at htag; omega
   have hPc : ∀ la hk ks, Pieces k (c.opc s m) la hk ks := fun la hk ks ↦ by
     obtain ⟨-, -, hrt, hS⟩ := hIs
-    exact hP.pieces hE hpl hrt (by rw [← hS]; rfl) la hk ks
-  exact keccak_post hpl hPc (hC c s m hIs P.on _ _) P M
+    exact hP.pieces hC hpl hrt (by rw [← hS]; rfl) la hk ks
+  exact keccak_post hpl hPc P M
 
 end
 

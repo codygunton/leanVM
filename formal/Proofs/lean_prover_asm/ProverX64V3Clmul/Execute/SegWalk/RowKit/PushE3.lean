@@ -49,7 +49,7 @@ theorem inR_num {b p : BitVec 64} {M o n : Nat} (hnw : NoWrap b M) (h : o + n �
   exact hp
 
 /-- A byte of a block of the push is no frame byte. -/
-theorem Push.not_frame (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
+theorem Push.not_frame (P : r.Loc) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
     {y : Region} (hy : y ∈ nb) {p : BitVec 64} (hin : InRange y.1 y.2 p) :
     ¬ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p := fun hf ↦ by
   rcases H.byte hb hy hin with h | h
@@ -57,7 +57,7 @@ theorem Push.not_frame (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Pu
   · exact not_isNone_of_isSome (mapped_byte P.fr.mapped hf) h
 
 /-- A byte of a block of the push is not table `t`'s. -/
-theorem Push.not_tA (P : r.Pre) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
+theorem Push.not_tA (P : r.Loc) (hb : r.BaseOk b) {d : MachineData} (H : r.Push b σc nb d)
     {y : Region} (hy : y ∈ nb) {p : BitVec 64} (hin : InRange y.1 y.2 p) : ¬ InRange r.tA 32 p :=
   fun h ↦ H.not_frame P hb hy hin (BaseOk.tA_frame P h)
 
@@ -83,7 +83,7 @@ theorem block_of_room {h : VecHdr} {sz L : Nat} (hL : L < h.cap.toNat) :
   · exact List.mem_singleton_self _
 
 /-- **The new chunk's room to its header's store.** -/
-theorem pushed_hdrS (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem pushed_hdrS (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (pushedCut T) r.qPushed g st)
     (hm : Match ((pushedCut T).envAt k g st.data) W.pushed st'.data)
     (hpc : st'.pc = Host.addrOf (k + (hdrStore T).i)) :
@@ -92,7 +92,8 @@ theorem pushed_hdrS (P : r.Pre) (hTr : r.T = T) (W : DW T)
   set E := (pushedCut T).envAt k g st.data with hE
   have hrs : (pushedCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
@@ -138,7 +139,7 @@ theorem pushed_hdrS (P : r.Pre) (hTr : r.T = T) (W : DW T)
   exact n3_8 _ _
 
 /-- **The new chunk's header's store**: to the last chunk's header. -/
-theorem hdrS_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     {st' : MachineState} (hA : r.At k (hdrStore T) r.qHdrS g st)
     (hm : Match ((hdrStore T).envAt k g st.data) W.hdrS st'.data)
     (hpc : st'.pc = Host.addrOf (k + (hdrCut T).i)) :
@@ -150,7 +151,8 @@ theorem hdrS_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have h3 : E.regions[3]? = some (g 28, 24) := by rw [hreg]; rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
@@ -189,7 +191,7 @@ theorem hdrS_hdr (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have hX : ∀ a, InLim E (limHdrS T) a → r.PW a ∨ InRegions (o'.block 24 ++ (r.cBk ++ [(g 48, r.cb)])) a := by
     intro a ha
     rcases hcls a ha with h | h
-    · exact .inl (.inr (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))
+    · exact .inl (pw_tA P (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))
     · exact .inr ⟨_, hoB, inRange_of_off hnwO (o := 24 * r.L) (k := 24) (by omega) h⟩
   have H' := H.write P hb hk hso hX
   -- the kept bytes: neither `tA + 16` nor the new header

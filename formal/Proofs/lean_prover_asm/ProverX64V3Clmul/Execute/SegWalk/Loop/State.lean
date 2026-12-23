@@ -480,6 +480,11 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   errConsts : ErrBytesAt d ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧ NotOwned s.σ [r] ∧
     (∀ q ∈ s.regions c, Apart r.1 r.2 q.1 q.2) ∧ OffTable s.tb [r] ∧
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
+  /-- `KECCAK`'s tables (`WalkMem.KeccakConsts`), as the strings: read-only data, none the
+  runtime's, apart from the loop's regions, `TABLE` and its blocks, and the callees' stack. -/
+  kconsts : WalkMem.KeccakConsts d ∧ ∀ r ∈ keccakRoRegions, NoWrap r.1 r.2 ∧ NotOwned s.σ [r] ∧
+    (∀ q ∈ s.regions c, Apart r.1 r.2 q.1 q.2) ∧ OffTable s.tb [r] ∧
+    Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
   disj : Disjoint (s.regions c)

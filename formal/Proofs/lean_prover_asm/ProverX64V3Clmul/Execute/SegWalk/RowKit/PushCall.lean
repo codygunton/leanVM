@@ -40,7 +40,7 @@ theorem block_cases (h : VecHdr) {sz : Nat} (hs : 0 < sz) :
 namespace DC
 
 /-- A frame byte is not the callees' outer memory. -/
-theorem frame_not_O (P : r.Pre) {p : BitVec 64}
+theorem frame_not_O (P : r.Loc) {p : BitVec 64}
     (hp : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) : ¬ r.O p := by
   have := RC.out_frame P (p - (r.c.R - 8#64)).toNat hp
   rwa [base_off] at this
@@ -56,19 +56,19 @@ theorem scratch_O {d : MachineData} (hr : rspOf d = r.c.R - 8#64) {p : BitVec 64
 namespace Push
 
 /-- A block of another table is live under the push's runtime. -/
-theorem oth_live (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc) {y : Region}
+theorem oth_live (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) {y : Region}
     (hy : y ∈ r.oth) : y ∈ σc.live :=
   (H.live y).2 (.inl ⟨((hb.rows P).1.live y (oth_rows hy)).1, oth_not_ob P hy⟩)
 
 /-- **Table `t`'s frame bytes and its blocks** are not the runtime's, not a callee's stack (RSP
 `R - 8`), and data memory. -/
-theorem stable (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
+theorem stable (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     (hr : rspOf dc = r.c.R - 8#64) {p : BitVec 64} (hp : InRange r.tA 32 p ∨ InRegions nb p) :
     ¬ σc.own p ∧ ¬ scratch dc r.c.S p ∧ (dc.dmem.get? p).isSome := by
   rcases hp with hp | ⟨y, hy, hin⟩
   · have hf := BaseOk.tA_frame P hp
-    refine ⟨H.pw_not_own P hb (.inr hp), fun hs ↦ frame_not_O P hf (scratch_O hr hs), ?_⟩
-    exact H.frame.1 _ (hb.pw P (.inr hp)).2.1
+    refine ⟨H.pw_not_own P hb (pw_tA P hp), fun hs ↦ frame_not_O P hf (scratch_O hr hs), ?_⟩
+    exact H.frame.1 _ (hb.pw P (pw_tA P hp)).2.1
   · obtain ⟨hm, -, hno⟩ := H.blk hy
     refine ⟨hno p hin, fun hs ↦ ?_, mapped_byte hm hin⟩
     have hsr := RC.scratch_ret P hr hs
@@ -79,7 +79,7 @@ theorem stable (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
 /-- **The push after a call into the runtime** from `dc` (RSP `R - 8`) to `d'`: its `RtPost` with
 gifts `G` (table `t`'s frame bytes, which it does not take, or `ob`'s), the live blocks `A`
 swapped for `B`, each of `B` old or handed out; `nb'` the push's blocks after. -/
-theorem call (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf dc = r.c.R - 8#64)
+theorem call (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf dc = r.c.R - 8#64)
     {G : BitVec 64 → Prop} (hrt : RtPost r.c.rt r.c.S σc σ' G dc d')
     (hG : ∀ p, G p → InRange r.tA 32 p ∨ InRegions r.ob p)
     (hGo : ∀ p, σ'.own p → G p → InRange r.tA 32 p → False)
@@ -109,7 +109,7 @@ theorem call (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
     · exact h
     · exact .inl (.inl (RC.scratch_ret P hr h))
   · rcases hG p hp with h | h
-    · exact .inl (.inr h)
+    · exact .inl (pw_tA P h)
     · exact .inr h
   · rcases hG p hp with h | h
     · exact (hGo p ho hp h).elim
@@ -134,7 +134,7 @@ theorem call (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
       · exact n3 ⟨z, mem_ob hz, hin⟩
 
 /-- **The push after `malloc`'s block** `(p, n)`, appended to the table's blocks. -/
-theorem malloc (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
+theorem malloc (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     (hr : rspOf dc = r.c.R - 8#64) {p : BitVec 64} {n : Nat}
     (hrt : RtPost r.c.rt r.c.S σc σ' (fun _ ↦ False) dc d')
     (hd : Handed r.c.S σc σ' (fun _ ↦ False) dc d' p n) (hl : σ'.live = (p, n) :: σc.live)
@@ -167,12 +167,12 @@ theorem malloc (P : r.Pre) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
 
 /-- **The push after `grow_one` on the chunks' `Vec`** `o` (table `t`'s at the entry, its frame
 bytes the `RawVec`): its block swapped for `h'`'s. -/
-theorem grow (P : r.Pre) (hb : r.BaseOk b) {rest : List Region}
+theorem grow (P : r.Loc) (hb : r.BaseOk b) {rest : List Region}
     (H : r.Push b σc (r.xT.outer.block 24 ++ rest) dc) (hr : rspOf dc = r.c.R - 8#64)
-    {h' : VecHdr} {a : BitVec 64} (ha : ∀ q, InRange a 16 q → InRange r.tA 32 q)
-    (hrt : RtPost r.c.rt r.c.S σc σ' (fun q ↦ InRange a 16 q ∨ InRegions (r.xT.outer.block 24) q)
+    {h' : VecHdr} {a : BitVec 64} {n : Nat} (ha : ∀ q, InRange a n q → InRange r.tA 32 q)
+    (hrt : RtPost r.c.rt r.c.S σc σ' (fun q ↦ InRange a n q ∨ InRegions (r.xT.outer.block 24) q)
       dc d')
-    (hno : NotOwned σ' [(a, 16)])
+    (hno : NotOwned σ' [(a, n)])
     (hl : σ'.live = h'.block 24 ++ (r.xT.outer.block 24).foldl List.erase σc.live)
     (hmv : Moved r.c.S σc σ' dc d' (r.xT.outer.block 24) (h'.block 24)) :
     r.Push b σ' (h'.block 24 ++ rest) d' := by

@@ -141,7 +141,7 @@ theorem env_gh {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)
   refine ⟨by rw [this]; rfl, by rw [this]; rfl, by rw [this]; rfl, rfl, fun _ ↦ rfl⟩
 
 /-- The frame's bounds as numbers. -/
-theorem frame_nums (P : r.Pre) :
+theorem frame_nums (P : r.Loc) :
     8 ≤ r.c.R.toNat ∧ (r.c.R - 8#64).toNat = r.c.R.toNat - 8 ∧ r.c.R.toNat + 2800 ≤ 2 ^ 64 := by
   have hT := P.on.rt.1.1
   rw [P.mid.rsp] at hT
@@ -155,7 +155,7 @@ theorem frame_nums (P : r.Pre) :
 
 /-- **A leaf's write, classified**: in the segment, in a region from `3` on, or a frame byte off
 the rows' area. -/
-theorem inLim_cls (P : r.Pre) {env : Env} (h0 : env.regions[0]? = some (r.c.R - 8#64, 2808))
+theorem inLim_cls (P : r.Loc) {env : Env} (h0 : env.regions[0]? = some (r.c.R - 8#64, 2808))
     (h1 : env.regions[1]? = some (r.c.sa, 272)) {lim : List (Nat × Nat × Nat)}
     (hl : limOk lim = true) {a : BitVec 64} (ha : InLim env lim a) :
     InRange r.c.sa 272 a ∨ InLim env (lim.filter (3 ≤ ·.1)) a ∨
@@ -195,7 +195,7 @@ theorem leaf_same {A B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Pro
   ⟨hm.kept_ro hA.wf, hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim hok)⟩
 
 /-- The piece's own writes miss the rows' area and blocks. -/
-theorem W_rows (P : r.Pre) {p : BitVec 64} (hW : r.W p) :
+theorem W_rows (P : r.Loc) {p : BitVec 64} (hW : r.W p) :
     ¬ rowsArea r.c.R p ∧ ¬ InRegions (rowBlocks r.c.rs) p := by
   have hrsp : rspOf r.m = r.c.R := P.mid.rsp
   rcases hW with h | ⟨h, hna⟩
@@ -226,7 +226,7 @@ theorem W_rows (P : r.Pre) {p : BitVec 64} (hW : r.W p) :
 variable {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow} {tbc : Option GPowHdr} {d : MachineData}
 
 /-- **The rows' tables at a cut**, the machine's rows the piece's entry's. -/
-theorem Seg.rows (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hrows : sc.seg.rows = r.s.seg.rows) :
+theorem Seg.rows (P : r.Loc) (hS : r.Seg σc hc sc tbc d) (hrows : sc.seg.rows = r.s.seg.rows) :
     RowsAt σc d.dmem r.c.R sc.seg r.c.rs ∧ Arith.RowsOff r.c hc sc tbc :=
   rows_of_step hS.step P.on.held P.on.rt.2.2.1 P.fr P.rows P.off hrows fun _ h ↦ W_rows P h
 
@@ -255,7 +255,7 @@ theorem loads {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)
 /-- **A leaf from a cut whose machine is on its segment as `sc`**, its writes in the segment, in
 the ranges from region `3` on (what a call on the segment writes, `hhi`) and frame bytes off the
 rows' area: the machine on its segment as `sc'` after it, given `sc'` held there. -/
-theorem leaf_seg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+theorem leaf_seg (P : r.Loc) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     {sc' : SegMem GPow} (hS : r.Seg σc hc sc tbc st.data) {S : SState} {d' : MachineData}
@@ -282,7 +282,7 @@ theorem leaf_seg (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs
     · exact hhi a h
 
 /-- A leaf without writes keeps the machine on its segment. -/
-theorem leaf_seg0 (P : r.Pre) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+theorem leaf_seg0 (P : r.Loc) {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
     (hrsp : A.S.reg .rsp = some (.ptr 0 8)) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k A Q g st)
     (hS : r.Seg σc hc sc tbc st.data) {S : SState} {d' : MachineData}

@@ -765,6 +765,29 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
       · exact hmemB (hRB hb)
     exact not_inRange_of_apart' (H.errConsts.2 r hr).1 (hnwR b hbR)
       ((H.errConsts.2 r hr).2.2.1 b hbR) hp hpb
+  -- `KECCAK`'s tables, as the strings.
+  have hkpos : ∀ r ∈ keccakRoRegions, 0 < r.2 := by
+    intro r hr
+    simp only [keccakRoRegions, WalkMem.keccakRoLabels, List.map_cons, List.map_nil,
+      List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl <;> exact Nat.zero_lt_succ _
+  have kBytes' : ∀ r ∈ keccakRoRegions, ∀ p, InRange r.1 r.2 p →
+      ¬ s.σ.own p ∧ (m.dmem.get? p).isSome := fun r hr p hp ↦
+    ⟨(H.kconsts.2 r hr).2.1 p ⟨r, List.mem_cons_self, hp⟩, H.kc_mapped hr hp⟩
+  have kKeep : ∀ r ∈ keccakRoRegions, ∀ p, InRange r.1 r.2 p →
+      m'.dmem.get? p = m.dmem.get? p :=
+    fun r hr ↦ keepAp (H.kconsts.2 r hr).1 (kBytes' r hr) (H.kconsts.2 r hr).2.2.1
+      (H.kconsts.2 r hr).2.2.2.1 (H.kconsts.2 r hr).2.2.2.2
+  have kcOld : ∀ r ∈ keccakRoRegions, ∀ p, InRange r.1 r.2 p → OldB s.σ m o p := by
+    intro r hr p hp
+    refine ⟨(kBytes' r hr p hp).1, (kBytes' r hr p hp).2, fun hpo ↦ ?_⟩
+    obtain ⟨b, hb, hpb⟩ := hpo
+    have hbR : b ∈ s.regions c := by
+      rcases List.mem_append.1 hb with hb | hb
+      · exact hmemS (mem_segRegions hb)
+      · exact hmemB (hRB hb)
+    exact not_inRange_of_apart' (H.kconsts.2 r hr).1 (hnwR b hbR)
+      ((H.kconsts.2 r hr).2.2.1 b hbR) hp hpb
   -- `Held` after the run.
   -- A fixed region past the frame, or a counts' or Keccak steps' block: off `X`.
   have notXf : ∀ {r : Region}, r ∈ c.fixedRegs ++ (s.hc.block 4 ++ s.lb) →
@@ -889,6 +912,14 @@ theorem On.of_opStepL (h : On c s m) {X W LA : BitVec 64 → Prop}
           offOld (H.errConsts.2 r hr).1 (herrpos r hr) (fun i hi ↦
             (errBytes' r hr _ (inRange_off0 hi)).2) (errOld r hr) (H.errConsts.2 r hr).2.2.2.1,
           (H.errConsts.2 r hr).2.2.2.2⟩⟩
+      kconsts := ⟨WalkMem.keccakConsts_of_agree H.kconsts.1 fun o ho i hi ↦
+          kKeep _ (List.mem_map_of_mem ho) _ (inRange_off0 hi), fun r hr ↦
+        ⟨(H.kconsts.2 r hr).1, ownR (kcOld r hr),
+          apart' (H.kconsts.2 r hr).1 (hkpos r hr) (kBytes' r hr)
+            (H.kconsts.2 r hr).2.2.1,
+          offOld (H.kconsts.2 r hr).1 (hkpos r hr) (fun i hi ↦
+            (kBytes' r hr _ (inRange_off0 hi)).2) (kcOld r hr) (H.kconsts.2 r hr).2.2.2.1,
+          (H.kconsts.2 r hr).2.2.2.2⟩⟩
       live := fun b hb ↦ by
         rcases blocks'_cases hb with hb | hb
         · exact ⟨restLive b hb, fun i hi ↦ hk _ ((H.live b (hrestB hb)).2.1 i hi),

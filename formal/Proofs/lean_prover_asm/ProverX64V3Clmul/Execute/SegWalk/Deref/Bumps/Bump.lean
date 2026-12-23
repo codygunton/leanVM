@@ -169,8 +169,8 @@ theorem pc_word (H : OpPre c) (M : Mid c s m) : WordAt m.dmem (c.R + 12#64) 4 c.
 theorem bpre_of (H : OpPre c) (M : BumpsPre c a2 a3 s m) :
     ∃ σ h tb, (rc c s m σ h tb).BPre a2 := by
   obtain ⟨σ, h, tb, hs, hr, hon, hfr, hlk, hoff⟩ := M.step
-  refine ⟨σ, h, tb, ⟨⟨H, M.toOpEnd, hs, hr, hon, hfr, hlk, hoff, M.entry, M.own, M.align, M.segW,
-    M.pendW, M.fixW, pc_word H M.toMid⟩, M.a2Lt,
+  refine ⟨σ, h, tb, ⟨⟨⟨M.toOpEnd, hr, hon, hfr, hlk, hoff, M.own, M.align, M.segW,
+    M.pendW, M.fixW, pc_word H M.toMid⟩, H, hs, M.entry⟩, M.a2Lt,
     fun k ↦ by have := M.fit k; show (s.slot k).1.count + 1 < _; omega,
     by rw [M.nbump]; decide⟩⟩
 
@@ -187,7 +187,7 @@ theorem entry_wf (P : r.Pre) {g : Nat → BitVec 64} (hg : r.Gh g) {d : MachineD
     (hmG : Mapped d.dmem (gotAddr "malloc") 8) {A : Cut2} (hrs : A.rs = rs0 ++ []) :
     (A.envAt k g d).WFRo := by
   have hreg := regions_gh (k := k) (B := A) (more := []) hrs hg (d := d)
-  obtain ⟨-, hgnw, hFG, hSG, -⟩ := got_facts P
+  obtain ⟨-, hgnw, hFG, hSG, -⟩ := got_facts P.toLoc
   have hFS : Apart (r.c.R - 8#64) 2808 r.c.sa 272 := P.fr.seg _ List.mem_cons_self
   refine Env.wf_of_ro (by
     rw [hreg]
@@ -211,11 +211,11 @@ theorem entry_match (P : r.Pre) {W : BitVec 64}
     (a3W : WordAt r.m.dmem (r.c.R + 24#64) 8 a3) (a3W48 : WordAt r.m.dmem (r.c.R + 48#64) 8 a3)
     (hr12 : reg r.m .r12 = BitVec.ofNat 64 a2) (hr14 : reg r.m .r14 = BitVec.ofNat 64 (a2 + 1)) :
     Match (entry.envAt k (gEnt r a2 W a3) r.m) entry.S r.m := by
-  have hg := gE_gh P (fun j ↦ if j = 34 then W else if j = 38 then BitVec.ofNat 64 a3
+  have hg := gE_gh P.toLoc (fun j ↦ if j = 34 then W else if j = 38 then BitVec.ofNat 64 a3
     else BitVec.ofNat 64 a2)
   have hfx : Fixed r.m 8 (gEnt r a2 W a3) := gE_fixed _
   obtain ⟨b0, b1, b2⟩ := base_gh (k := k) (B := entry) (more := []) rfl hg (d := r.m)
-  obtain ⟨hgw, -⟩ := got_facts P
+  obtain ⟨hgw, -⟩ := got_facts P.toLoc
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
   · simp only [entry, RowKit.entryOf, RowKit.mkCut, List.cons_append, List.nil_append,
@@ -279,7 +279,7 @@ theorem entry_at (B : r.BPre a2) {W : BitVec 64}
   frame := fun _ _ ↦ rfl
   outer i b n hr _ := by
     have hreg := regions_gh (k := k) (B := entry) (more := []) rfl
-      (gE_gh B.pre (fun j ↦ if j = 34 then W else if j = 38 then BitVec.ofNat 64 a3
+      (gE_gh B.pre.toLoc (fun j ↦ if j = 34 then W else if j = 38 then BitVec.ofNat 64 a3
       else BitVec.ofNat 64 a2)) (d := r.m)
     have hr' : (entry.envAt k (gEnt r a2 W a3) r.m).regions[i]? = some (b, n) := hr
     rw [hreg] at hr'

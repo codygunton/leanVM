@@ -53,7 +53,7 @@ noncomputable def workerKit (reads : BitVec 64 → Prop)
 
 /-- hashbrown's static empty group is among `walkConsts`. -/
 theorem group_mem_walkConsts : (addrOf emptyGroupLabel, 16) ∈ walkConsts :=
-  List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton.2 rfl))
+  List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
 
 /-- **The worker's kit's heap laws**: `HeapAt` is `heap_open`'s conclusion, an empty table's group
 the static one among `walkConsts`. -/

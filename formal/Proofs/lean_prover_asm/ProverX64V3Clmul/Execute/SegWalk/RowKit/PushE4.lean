@@ -99,7 +99,7 @@ theorem hdr_full (hA : r.At k (hdrCut T) r.qHdr g st)
   cases h1
 
 /-- **The last chunk's header to the row's room.** -/
-theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
+theorem hdr_row (P : r.Loc) (hTr : r.T = T) (W : DWR T) {st' : MachineState}
     (hA : r.At k (hdrCut T) r.qHdr g st)
     (hm : Match ((hdrCut T).envAt k g st.data) W.hdr0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + (rowCut T).i)) :
@@ -108,9 +108,9 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
   obtain ⟨hg, hdf, b, σc, y, ⟨hb, H, pre⟩, h29⟩ := hA.p
   set E := (hdrCut r.T).envAt k g st.data with hE
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
-    Bool.and_eq_true, beq_iff_eq] at hchk
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
+  simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+    Bool.and_eq_true] at hchk
+  obtain ⟨⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hk', hso⟩ := RC.leaf_same hA hm hok
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
     fun a ↦ hso a fun ⟨q, hq, _⟩ ↦ by cases hq
@@ -180,7 +180,7 @@ theorem hdr_row (P : r.Pre) (hTr : r.T = T) (W : DW T) {st' : MachineState}
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, h35]
 
 /-- **The row's push**: to the back edge. -/
-theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
+theorem row_end (P : r.Loc) (hTr : r.T = T) (W : DWR T)
     (hrl : r.nR < 2 ^ 32) {st' : MachineState} (hA : r.At k (rowCut T) r.qRow g st)
     (hm : Match ((rowCut T).envAt k g st.data) W.row st'.data)
     (hpc : st'.pc = Host.addrOf (k + (endCut T).i)) :
@@ -195,9 +195,9 @@ theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have h3 : E.regions[3]? = some (g 29, 24) := by rw [hreg]; rfl
   have h4 : E.regions[4]? = some (g 35, rowBytes r.t) := by rw [hreg, ← hrb]; rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
-    Bool.and_eq_true, beq_iff_eq] at hchk
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩⟩ := hchk
+  simp only [rowChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+    Bool.and_eq_true] at hchk
+  obtain ⟨-, hok, hcov⟩ := hchk
   obtain ⟨hk', hso⟩ := RC.leaf_same hA hm hok
   obtain ⟨hk, hcap, hlen, -⟩ := last_chunk pre
   obtain ⟨hOm, _hk2, hCm, hOo, hCc⟩ := pre_blocks pre
@@ -231,7 +231,7 @@ theorem row_end (P : r.Pre) (hTr : r.T = T) (W : DW T)
   have hX : ∀ a, InLim E (limRow r.T) a → r.PW a ∨ InRegions (y.blocks r.t) a := by
     intro a ha
     rcases hcls a ha with h | h | h
-    · exact .inl (.inr (inRange_of_off hnwA (o := 24) (k := 8) (by decide) h))
+    · exact .inl (pw_tA P (inRange_of_off hnwA (o := 24) (k := 8) (by decide) h))
     · exact .inr ⟨_, hOm, inRange_of_off hnbO.2.1 (o := 24 * (r.nR / chunkRows) + 16) (k := 8) (by omega) h⟩
     · exact .inr ⟨_, hCm, inRange_of_off hnbC.2.1 (o := rowBytes r.t * (r.nR % chunkRows))
         (k := rowBytes r.t) (by rw [hcap]; exact slot_le _ hmod) h⟩

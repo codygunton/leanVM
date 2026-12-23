@@ -72,7 +72,7 @@ theorem end_dirty {r : RC} (P : r.Pre) {g : Nat → BitVec 64} (hg : r.Gh g) {d 
       (r.c.R.toNat + 192 ≤ p.toNat ∧ p.toNat < r.c.R.toNat + 296) ∨
       (r.c.R.toNat + 1280 ≤ p.toNat ∧ p.toNat < r.c.R.toNat + 1312) := by
   obtain ⟨h0, h1, -, -, -⟩ := RC.env_gh (k := k) (B := endCut jumpT) (more := []) rfl hg (d := d)
-  obtain ⟨h8, e8, htop⟩ := RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RC.frame_nums P.toLoc
   obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := hp
   have hq' : q ∈ [(0, 0, 8), (0, 56, 64), (0, 104, 112), (0, 200, 304), (1, 0, 272),
       (0, 1288, 1320)] := hq
@@ -92,7 +92,7 @@ theorem end_keep {r : RC} (P : r.Pre) {Q : (Nat → BitVec 64) → MachineData �
     (hn : ¬ InLim ((endCut jumpT).envAt k g st.data) (endCut jumpT).dirty p) :
     st.data.dmem.get? p = r.m.dmem.get? p := by
   have hO : ¬ r.O p := by
-    have := RC.out_frame P (p - (r.c.R - 8#64)).toNat hf
+    have := RC.out_frame P.toLoc (p - (r.c.R - 8#64)).toNat hf
     rwa [base_off] at this
   have hU : ¬ Unm r.m p := not_isNone_of_isSome (mapped_byte P.fr.mapped hf)
   exact hA.frame p fun h ↦ by
@@ -109,7 +109,7 @@ theorem end_fw {r : RC} (hc : r.c = c) (P : r.Pre) {g : Nat → BitVec 64} (hg :
     (hp : InLim ((endCut jumpT).envAt k g d) (endCut jumpT).dirty p) : fw c p := by
   subst hc
   have HF := P.op.toHFrame
-  obtain ⟨h8, e8, htop⟩ := RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RC.frame_nums P.toLoc
   have fwr : ∀ {o n : Nat}, (o, n) ∈ [(24, 8), (32, 8), (48, 8), (64, 8), (96, 8), (112, 8),
       (124, 4), (144, 4), (160, 8), (192, errBytes), (528, 32), (rowsOff 4, 32),
       (2456, 3 * faultBytes)] → 0 < n → o + n ≤ 2800 →

@@ -22,7 +22,9 @@ its segment) rather than one op's `Mid`.
 
 - the cuts' regions, words and dirty ranges (`rs0`, `baseWords`, `kitDirty`, `mkCut`) are
   `RowKit.Cuts`', which the walks' modules import alone;
-- `RC`, `RC.O`, `RC.OutU`, `RC.Pre`, `RC.Gh`, `RC.PF`, `RC.At`, `RC.gE`;
+- `RC`, `RC.O`, `RC.OutU`, `RC.Loc` (the piece's own facts, what its walks need), `RC.Pre`
+  (`Loc` and the handler's step from its entry, what the row's end composes), `RC.Gh`, `RC.PF`,
+  `RC.At`, `RC.gE`;
 - `got_facts`: `malloc`'s GOT slot, its word, its place.
 -/
 
@@ -71,29 +73,36 @@ memory at the entry. -/
 def OutU [Kraken.Labels] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   r.O p ∨ Unm r.m p
 
-/-- **The piece's precondition** at its entry `m`: the handler's entry (`OpPre`); the handler's
-end so far for its writes `fw`; the machine `s` stepped from the handler's entry (`SegStep`), the
-rows' tables in place, the machine on its segment (`SegOn`, `FrameOk`), the lookups apart from
-`TABLE`, the rows apart from the machine (`RowsOff`); RSP's alignment, the frame's words the
-pieces reload. -/
-structure Pre [Kraken.Labels] (r : RC) : Prop where
-  op : OpPre r.c
+/-- **The piece's own precondition** at its entry `m`, what the piece's walks need: the handler's
+end so far for its writes `fw`; the rows' tables in place, the machine `s` on its segment
+(`SegOn`, `FrameOk`), the lookups apart from `TABLE`, the rows apart from the machine (`RowsOff`);
+the own cells the entry's; RSP's alignment, the frame's words the pieces reload. How the handler
+reached `m` is `Pre`'s: a handler that ran other steps before the piece (`KECCAK`'s
+`keccak_steps` push) states the piece from `Loc` and composes the piece's step with its own. -/
+structure Loc [Kraken.Labels] (r : RC) : Prop where
   mid : OpEnd r.c r.fw r.m
-  step : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
-    r.c.tb r.c.W r.σ r.h r.s r.tb r.c.m0 r.m
   rows : RowsAt r.σ r.m.dmem r.c.R r.s.seg r.c.rs
   on : SegOn r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb r.m
   fr : FrameOk r.σ r.m.dmem r.c.R r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb
   lk : ∀ l ∈ lookupLabels, OffTable r.tb [(addrOf l, 16)]
   off : RowsOff r.c r.h r.s r.tb
-  /-- The handler's entry, for chaining the piece's step (`SegStep.trans`). -/
-  entry : rspOf r.c.m0 = r.c.R ∧ LiveApart r.c.σ r.c.m0.dmem ∧ BlocksLive r.c.σ r.c.m0.dmem r.c.h.blocks
   own : r.s.seg.own = r.c.s.seg.own
   align : r.c.R.toNat % 16 = 0
   segW : WordAt r.m.dmem r.c.R 8 r.c.sa.toNat
   pendW : WordAt r.m.dmem (r.c.R + 176#64) 8 (r.c.sa + 48#64).toNat
   fixW : WordAt r.m.dmem (r.c.R + 488#64) 8 (r.c.sa + 24#64).toNat
   pcW : WordAt r.m.dmem (r.c.R + 12#64) 4 r.c.pc
+
+/-- **The piece's precondition** at its entry `m`: its own (`Loc`), the handler's entry
+(`OpPre`), the machine `s` stepped from the handler's entry (`SegStep`). -/
+structure Pre [Kraken.Labels] (r : RC) : Prop extends Loc r where
+  op : OpPre r.c
+  step : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
+    r.c.tb r.c.W r.σ r.h r.s r.tb r.c.m0 r.m
+  /-- The handler's entry, for chaining the piece's step (`SegStep.trans`). -/
+  entry : rspOf r.c.m0 = r.c.R ∧ LiveApart r.c.σ r.c.m0.dmem ∧ BlocksLive r.c.σ r.c.m0.dmem r.c.h.blocks
+
+instance [Kraken.Labels] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
 
 /-- **The ghosts every cut keeps**: the frame, the segment, `malloc`'s GOT slot, the pc. -/
 structure Gh [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) : Prop where
@@ -130,7 +139,7 @@ variable [Host] {k : Nat} {r : RC}
 namespace RC
 
 /-- **The piece's machine is a handler's frame**: its context `pctx`, on its segment. -/
-theorem Pre.hf (P : r.Pre) : HFrame r.ctx where
+theorem Loc.hf (P : r.Loc) : HFrame r.ctx where
   rsp := P.mid.rsp
   on := P.on
   align := P.align
@@ -160,7 +169,7 @@ theorem base_gh {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)
       (B.envAt k g d).base 2 = gotAddr "malloc" := by
   simp [Env.base, regions_gh (k := k) hrs hg]
 
-theorem gE_gh (P : r.Pre) (x : Nat → BitVec 64) : r.Gh (r.gE x) where
+theorem gE_gh (P : r.Loc) (x : Nat → BitVec 64) : r.Gh (r.gE x) where
   base := by
     show fixedG r.m 8 17 = _
     simp [fixedG, P.mid.rsp]
@@ -196,7 +205,7 @@ namespace RC
 
 /-- **`malloc`'s GOT slot**: its word, data memory not wrapping, apart from the frame and the
 segment, not the callees' outer memory. -/
-theorem got_facts (P : r.Pre) :
+theorem got_facts (P : r.Loc) :
     WordAt r.m.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat ∧
       NoWrap (gotAddr "malloc") 8 ∧ Apart (r.c.R - 8#64) 2808 (gotAddr "malloc") 8 ∧
       Apart r.c.sa 272 (gotAddr "malloc") 8 ∧
@@ -242,18 +251,18 @@ theorem got_facts (P : r.Pre) :
 /-! ## The frame and the segment -/
 
 /-- No byte of a region apart from the rows' blocks is one of theirs. -/
-theorem not_rows (P : r.Pre) {a : BitVec 64} {n : Nat} (hnw : NoWrap a n)
+theorem not_rows (P : r.Loc) {a : BitVec 64} {n : Nat} (hnw : NoWrap a n)
     (hap : ∀ b ∈ rowBlocks r.c.rs, Apart b.1 b.2 a n) :
     ∀ i < n, ¬ InRegions (rowBlocks r.c.rs) (a + BitVec.ofNat 64 i) := fun _ hi ⟨b, hb, hin⟩ ↦
   not_inRange_of_apart' (P.rows.live b hb).2.2 hnw (hap b hb) hin (inRange_off0 hi)
 
 /-- The frame is not the callees' outer memory. -/
-theorem out_frame (P : r.Pre) : ∀ i < 2808, ¬ r.O (r.c.R - 8#64 + BitVec.ofNat 64 i) :=
+theorem out_frame (P : r.Loc) : ∀ i < 2808, ¬ r.O (r.c.R - 8#64 + BitVec.ofNat 64 i) :=
   fun i hi ho ↦ ho.elim (FrameAddress.out_frame P.hf i hi)
     (not_rows P P.fr.noWrap P.rows.frame i hi)
 
 /-- The segment is not the callees' outer memory. -/
-theorem out_seg (P : r.Pre) : ∀ i < 272, ¬ r.O (r.c.sa + BitVec.ofNat 64 i) :=
+theorem out_seg (P : r.Loc) : ∀ i < 272, ¬ r.O (r.c.sa + BitVec.ofNat 64 i) :=
   fun i hi ho ↦ ho.elim (FrameAddress.out_seg P.hf i hi)
     (not_rows P (P.on.held.disj.1 _ List.mem_cons_self)
       (fun b hb ↦ P.off.seg b hb _ List.mem_cons_self) i hi)

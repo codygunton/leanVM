@@ -363,6 +363,14 @@ theorem walkPre_of {cc : Nat} (hlo : c.lo ≤ cc) (hhi : cc < c.hi) {g : Nat →
           fun r hr ↦ area_call he hrsp (he.errConsts.1.2 r hr) fun i hi ↦
             nown (ro_safe he (ecm hr) (inRange_of_lt _ hi))⟩,
           fun tb' htb r hr ↦ roT (ecm hr) tb' htb r (List.mem_singleton_self _)⟩
+      keccakConsts := by
+        have kcm : ∀ {r : Region}, r ∈ keccakRoRegions → r ∈ walkConsts :=
+          fun hr ↦ List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ hr))
+        refine ⟨WalkMem.keccakConsts_of_agree he.keccakConsts.1 fun o ho i hi ↦
+            same (ro_safe he (kcm (List.mem_map.mpr ⟨o, ho, rfl⟩)) (inRange_of_lt _ hi)),
+          fun r hr ↦ area_call he hrsp (he.keccakConsts.2.1 r hr) fun i hi ↦
+            nown (ro_safe he (kcm hr) (inRange_of_lt _ hi)),
+          fun tb' htb r hr ↦ roT (kcm hr) tb' htb r (List.mem_singleton_self _)⟩
       ownPaged := fun k hk ↦ he.owned cc hlo hhi k (by
         have hk' : segOwn (seg0 c.s c.p c.bs cc) k = true := hk
         simp only [SegRun.segOwn, seg0, ProverAsm.Model.Segments.segInit,

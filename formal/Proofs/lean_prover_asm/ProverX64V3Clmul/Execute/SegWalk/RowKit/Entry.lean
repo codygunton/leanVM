@@ -30,7 +30,7 @@ variable [Host] {k : Nat} {r : RC}
 namespace RC
 
 /-- **A cut over the three base regions is well formed** where they are mapped. -/
-theorem wf_rs0 (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ []) {g : Nat → BitVec 64} (hg : r.Gh g)
+theorem wf_rs0 (P : r.Loc) {B : Cut2} (hrs : B.rs = rs0 ++ []) {g : Nat → BitVec 64} (hg : r.Gh g)
     {d : MachineData} (hmF : Mapped d.dmem (r.c.R - 8#64) 2808) (hmS : Mapped d.dmem r.c.sa 272)
     (hmG : Mapped d.dmem (gotAddr "malloc") 8) : (B.envAt k g d).WFRo := by
   have hreg := regions_gh (k := k) hrs hg (d := d)
@@ -52,7 +52,7 @@ theorem wf_rs0 (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ []) {g : Nat → BitV
     | exact hSG | exact hSG.symm
 
 /-- **`baseWords`' bytes at the piece's entry.** -/
-theorem baseWords_known (P : r.Pre) {B : Cut2} {more : List (Nat × Nat)}
+theorem baseWords_known (P : r.Loc) {B : Cut2} {more : List (Nat × Nat)}
     (hrs : B.rs = rs0 ++ more) {g : Nat → BitVec 64} (hg : r.Gh g) :
     ∀ w ∈ baseWords, ∀ i < w.n, r.m.dmem.get? ((B.envAt k g r.m).base w.r +
       BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (B.envAt k g r.m)) i) := by
@@ -84,7 +84,7 @@ theorem baseWords_known (P : r.Pre) {B : Cut2} {more : List (Nat × Nat)}
 
 /-- **The piece's entry is at its entry cut** `mkCut D i [] regs ws`, the ghosts `r.gE x`: from
 its registers `regs` and words `ws` at the entry, and its facts `Q`. -/
-theorem entry_at (P : r.Pre) {D : List (Nat × Nat × Nat)} {i : Nat} {regs : List (Reg64 × Sym)}
+theorem entry_at (P : r.Loc) {D : List (Nat × Nat × Nat)} {i : Nat} {regs : List (Reg64 × Sym)}
     {ws : List Write} {ret : Nat} (x : Nat → BitVec 64)
     (hregs : ∀ p ∈ regs, r.m.regs.get64 p.1 =
       p.2.eval ((mkCut D i [] regs ws (ret := ret)).envAt k (r.gE x) r.m))
@@ -132,7 +132,7 @@ theorem entry_at (P : r.Pre) {D : List (Nat × Nat × Nat)} {i : Nat} {regs : Li
     simp [hB, mkCut] at hj
 
 /-- **A cut's machine is a handler's frame**: the context `pctx` at the cut, RSP `R`. -/
-theorem Seg.hf (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : ProverAsm.Model.Segments.SegMem
+theorem Seg.hf (P : r.Loc) {σc : RtState} {hc : SegHdrs} {sc : ProverAsm.Model.Segments.SegMem
     ProverAsm.Model.Hints.GPow} {tbc : Option GPowHdr} {d : MachineData} (hS : r.Seg σc hc sc tbc d)
     (hr : rspOf d = r.c.R) (hdf : d.df = false) : HFrame (pctx r.c σc hc sc tbc d) where
   rsp := hr

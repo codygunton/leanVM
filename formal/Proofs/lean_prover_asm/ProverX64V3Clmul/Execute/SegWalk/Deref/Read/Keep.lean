@@ -87,7 +87,7 @@ theorem keep_off (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hA : r.At k B Q g st) {p : BitVec 64} {j : Nat} (hj : j < 2808)
     (hpj : p.toNat = r.c.R.toNat - 8 + j) (hoff : B.dirty.all (offOk j) = true) :
     st.data.dmem.get? p = r.m.dmem.get? p := by
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   have hpe : p = r.c.R - 8#64 + BitVec.ofNat 64 j := by
     apply BitVec.eq_of_toNat_eq
     rw [hpj, ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by rw [e8]; omega), e8]
@@ -108,7 +108,7 @@ theorem keep_off (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
       unfold Apart at hap
       rw [e8] at hap
       omega
-    · have hap := (RowKit.RC.got_facts P).2.2.1
+    · have hap := (RowKit.RC.got_facts P.toLoc).2.2.1
       unfold Apart at hap
       rw [e8] at hap
       omega
@@ -125,7 +125,7 @@ theorem keep_word (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hoff : (List.range n).all (fun i ↦ B.dirty.all (offOk (o + 8 + i))) = true)
     (hw : WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 o) n v) :
     WordAt st.data.dmem (r.c.R + BitVec.ofNat 64 o) n v := by
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   refine hw.of_agree fun i hi ↦ keep_off P hrs hA (j := o + 8 + i) (by omega) ?_
     (List.all_eq_true.1 hoff i (List.mem_range.2 hi))
   rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
@@ -141,7 +141,7 @@ theorem keep_fw (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hA : r.At k B Q g st) {p : BitVec 64}
     (hp : InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p) (hfw : ¬ fw r.c p) :
     st.data.dmem.get? p = r.m.dmem.get? p := by
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   have hnw : NoWrap (r.c.R - 8#64) 2808 := P.fr.noWrap
   have hpn := (ProverX64V3Clmul.Runtime.inRange_iff hnw).1 hp
   rw [e8] at hpn
