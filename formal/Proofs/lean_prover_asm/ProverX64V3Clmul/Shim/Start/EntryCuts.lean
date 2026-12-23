@@ -189,6 +189,53 @@ def c56 : Cut2 :=
 def cutsB : List Nat := [193, 199, 215, 321, 594, 595, 611, 623]
 
 
+
+/-! ## Phase C: the instructions
+
+From `c56`: `vec_with::<Op>` for the instructions' count (RBP), its result at `16(%rsp)` (`vR`, ghosts
+`120` to `122`): `ALLOC_FAILED` to `errNames`; else the `Vec<Op>` copied to `144(%rsp)` (the pointer
+and length by the 12-byte copy, `Shim/Start/Copy12.lean`), no instruction to `c63`, else the loop's
+head `l59` (`.LBB19_59`): record `j` (R13, ghost 123), the bytes left `96 (n - j)` (RAX, 124), the
+`Vec`'s capacity and length words (ghosts `33`, `35`), its pointer's bytes (ghost `34`) a fact of the
+cut's (the 12-byte copy's pieces). `decode_op` returns at `dR` (262) its 48-byte result at `16(%rsp)`
+(ghosts `125` to `130`): the error to `errOps` (`.LBB19_60`, `.LBB19_61`); else the `Op` stored at
+slot `j` (no `grow_one`: `j` < the capacity), `j + 1`, to `l59` or past the last record to `c63`
+(`.LBB19_63`, 283).
+-/
+
+/-- **After `vec_with::<Op>`** (219): its result's three words at `16(%rsp)`. -/
+def vR : Cut2 :=
+  mk 219 bRegs (bW ++ namesW ++ [slotW 16 (.var 120), slotW 24 (.var 121), slotW 32 (.var 122)])
+
+/-- The `Vec<Op>`'s capacity and length words (its pointer's bytes a fact of the cut's). -/
+def opsCL : List Write := [slotW 144 (.var 33), slotW 160 (.var 35)]
+
+/-- **The instructions' loop head** (`.LBB19_59`, 256): record `j` at R13, the bytes left at RAX;
+`decode_op` returns to `262`. -/
+def l59 : Cut2 :=
+  mk 256 [(.r13, .var 123), (.rbx, .var 102), (.r12, .var 103), (.rax, .var 124)]
+    (bW ++ namesW ++ opsCL) (ret := 262)
+
+/-- `48 j` as `.LBB19_80` computes it from the length `j` (R15): `(j + 2 j) << 4`. -/
+def off48 : Sym := .bin .shl .W64 (.bin .add .W64 (.var 35) (.bin .mul .W64 (.var 35) (.lit 2))) (.lit 4)
+
+/-- **After `decode_op`** (262): its result's six words at `16(%rsp)`, the bytes left at
+`208(%rsp)`; slot `j` of the `Vec<Op>`'s buffer (region 6, ghost 131, born); `grow_one::<Op>`
+returns to `282`. -/
+def dR : Cut2 :=
+  mk 262 [(.r13, .var 123), (.rbx, .var 102), (.r12, .var 103)]
+    (bW ++ namesW ++ opsCL ++ [slotW 208 (.var 124), slotW 16 (.var 125), slotW 24 (.var 126),
+      slotW 32 (.var 127), slotW 40 (.var 128), slotW 48 (.var 129), slotW 56 (.var 130)])
+    [(131, 48)]
+    (aliases := [(.bin .add .W64 (.var 34) off48, 6, 0)])
+    (born := [6]) (ret := 282)
+
+/-- **The instructions decoded** (`.LBB19_63`, 283). -/
+def c63 : Cut2 := mk 283 [(.rbx, .var 102), (.r12, .var 103)] (bW ++ namesW ++ opsCL)
+
+/-- Phase C's cuts: the failures (`errNames` 193, `errOps` 574), `vR`, `l59`, `dR`, `c63`. -/
+def cutsC : List Nat := [193, 219, 256, 262, 283, 574]
+
 end
 
 end ProverX64V3Clmul.Shim.Start
