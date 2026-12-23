@@ -83,7 +83,7 @@ structure StreamBlockOk [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (a 
 /-- **A witness hint's precondition**: the handler's; R14 the hint's stream, all 64 bits (the code
 indexes the streams with it); the other copies of the program and the pc; the run's streams at
 `sp`; each entry of each stream a `Vec<F192>` on the shared reads `rd` (`EntryVecAt`); the popped
-stream's 40 bytes (`StreamBlockOk`), each other stream's too, the streams' buffer not wrapping;
+stream's 40 bytes (`StreamBlockOk`) if its id is within the count, each other stream's too, the streams' buffer not wrapping;
 each byte of `rd` data memory, none of the runtime's, of the segment's writes, of `TABLE`'s, of the
 handler's. -/
 structure WitnessPre [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : Run)
@@ -94,7 +94,9 @@ structure WitnessPre [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : R
   entries : ∀ i (hi : i < r.streams.size) ents, r.streams[i].entries = some ents →
     ∀ j (hj : j < ents.size),
       EntryVecAt rd c.m0.dmem ((es i).1 + BitVec.ofNat 64 (24 * j)) ents[j]
-  block : StreamBlockOk c rd (sp + BitVec.ofNat 64 (40 * c.sid))
+  /-- The popped stream's 40 bytes, if its id is within the streams' count (else the hint's
+  bounds check panics before the pop). -/
+  block : c.sid < r.streams.size → StreamBlockOk c rd (sp + BitVec.ofNat 64 (40 * c.sid))
   /-- Each other stream's 40 bytes, which the handler keeps. -/
   others : ∀ i < r.streams.size, i ≠ c.sid → StreamBlockOk c rd (sp + BitVec.ofNat 64 (40 * i))
   /-- The streams' `Vec` buffer does not wrap, so that their 40 bytes each are apart. -/
