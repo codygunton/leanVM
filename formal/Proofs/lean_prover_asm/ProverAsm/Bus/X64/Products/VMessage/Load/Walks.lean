@@ -50,6 +50,15 @@ def shS : Sym := .bin .and .W32 (.bin .add .W32 (.lit 61) (.load 8 72 4)) (.lit 
 /-- The edge from the block's test to the block current. -/
 def σT : List (Nat × Sym) := [(32, shS)]
 
+/-- `flush`'s results: the `Message`'s accumulators and totals, its words from 1792 (ghosts 300 to 359). -/
+def resF : List (Nat × Nat × Nat) := (List.range 60).map fun k => (6, 1792 + 8 * k, 300 + k)
+
+/-- The edge from the block's test to `flush`'s return: the shift, the new block. -/
+def σFl : List (Nat × Sym) := [(32, shS), (46, .bin .shr .W64 (.var 29) shS)]
+
+/-- The edge from `flush`'s return to the block current: the new block stored. -/
+def σR : List (Nat × Sym) := [(24, .var 46)]
+
 /-- The `eq` factors' index, the group's low bits. -/
 def loS : Sym := .bin .bzhi .W64 (.var 29) (.var 32)
 
@@ -65,6 +74,7 @@ end
 sym_walk wN := run code jt gcuts sn.i sn.S
 sym_walk wI := run code jt gcuts gi.i gi.S
 sym_walk wT := run code jt gcuts bt.i bt.S
+sym_walk wR := run code jt gcuts fr.i fr.S
 
 public section
 
@@ -79,6 +89,23 @@ theorem eNi : edgeOk2 σNi sn gi 8 wN.S0 dirtyB = true ∧ (sn.dirty ++ dirtyB).
 theorem eI : edgeOk2 (σSlots 8 0) gi bt 8 wI.S0 dirtyB = true ∧
     (gi.dirty ++ dirtyB).all (covered (σSlots 8 0) [] gi bt) = true := by
   heavy_decide
+theorem fr_kinds : kindsOk fr ksS 9 = true := by decide
+
+/-- The call to `flush`: RSP at the return slot, RDI the `Message` at 1792. -/
+theorem wT1_regs : wT.S1.reg .rsp = some (.ptr 6 (-8)) ∧ wT.S1.reg .rdi = some (.ptr 6 1792) := by
+  heavy_decide
+
+/-- The call to `flush` leaves the `Message`'s 496 bytes as the block's test has them. -/
+theorem wT1_free : ∀ i < 496, findWrite 6 (1792 + i) wT.S1.mem = none := by
+  heavy_decide
+
+theorem eFl : callOk2 σFl [] resF bt fr 9 wT.S1 dirtyB [(6, 1792, 1792 + 480)] [] = true ∧
+    (bt.dirty ++ dirtyB ++ [(6, 1792, 1792 + 480)]).all (covered σFl (exOf [] resF) bt fr) = true := by
+  heavy_decide
+
+theorem eR : edgeOk2 σR fr bk 8 wR.S0 dirtyB = true ∧ (fr.dirty ++ dirtyB).all (covered σR [] fr bk) = true := by
+  heavy_decide
+
 theorem eT : edgeOk2 σT bt bk 8 wT.S0 dirtyB = true ∧ (bt.dirty ++ dirtyB).all (covered σT [] bt bk) = true := by
   heavy_decide
 
