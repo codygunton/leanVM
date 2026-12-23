@@ -24,6 +24,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (Match.slotWord)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt alignW_ok slot_off144
   putEach_error_le)
 open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.WindowArith (window_eq_part mul32_eval)
 
 @[expose] public section
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp.Heap
+public import ProverX64V3Clmul.Execute.WindowArith
 
 /-!
 # `walk::<Mem>`'s `WindowsExp` handler (x86-64): the windows' loop
@@ -83,13 +84,8 @@ theorem slotWord4 [Kraken.Labels] {c : Ctx} {m' : MachineData} {env : Env} {S : 
 /-- `u32` addition below `2^32`. -/
 theorem add32_eval [Kraken.Labels] {env : Env} {e1 e2 : Sym} {a b : Nat}
     (h1 : e1.eval env = BitVec.ofNat 64 a) (h2 : e2.eval env = BitVec.ofNat 64 b)
-    (hab : a + b < 2 ^ 32) : (Sym.bin .add .W32 e1 e2).eval env = BitVec.ofNat 64 (a + b) := by
-  show BinOp.apply .add .W32 (e1.eval env) (e2.eval env) = _
-  rw [h1, h2]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_add,
-    BitVec.toNat_ofNat]
-  omega
+    (hab : a + b < 2 ^ 32) : (Sym.bin .add .W32 e1 e2).eval env = BitVec.ofNat 64 (a + b) :=
+  WindowArith.add32_eval h1 h2 hab
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 
