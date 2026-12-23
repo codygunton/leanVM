@@ -280,6 +280,57 @@ theorem VecLive.free {bk : BitVec 64 × Nat → Prop} {σ σ' : RtState} {sz : N
     (hne : cap ≠ 0 → (ptr, sz * cap.toNat) ≠ b) : VecLive bk σ' sz cap ptr :=
   h.keep fun h0 hb => by rw [hl]; exact (List.mem_erase_of_ne (hne h0)).mpr hb
 
+/-! ## No scratch's line -/
+
+/-- The line a scratch's cell at `c` names in `d`: its buffer (the word at 16) and capacity (at 8),
+as `ScratchAt` has them. -/
+def lineAt (d : DataMem) (c : BitVec 64) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (c + 16#64) 8), wordOf d (c + 8#64) 8)
+
+theorem ScratchAt.line_eq {d : DataMem} {c : BitVec 64} {line : BitVec 64 × Nat} (h : ScratchAt d c line) :
+    line = lineAt d c := by
+  obtain ⟨-, h8, h16, -⟩ := h
+  unfold lineAt
+  rw [h8.2, h16.2]
+  exact Prod.ext (by simp) rfl
+
+/-- **No scratch's line among `bs`**: the line each of the `T` scratches' cells names in `d`, when it
+has one, is none of `bs`. A `free` of a block of `bs` keeps the pool's lines live (`NoLine.ne`). -/
+def NoLine (T : Nat) (sc : Scratches) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  ∀ i < T, 0 < (lineAt d (scratchCell (sc.tbs i) sc.off)).2 →
+    lineBlock (lineAt d (scratchCell (sc.tbs i) sc.off)) ∉ bs
+
+/-- A block of `bs` is none of the pool's lines (`PoolReady`'s, whatever lines it names). -/
+theorem NoLine.ne [Kraken.Labels] {T : Nat} {sc : Scratches} {bs : List (BitVec 64 × Nat)} {d : DataMem}
+    (h : NoLine T sc bs d) {b : BitVec 64 × Nat} (hb : b ∈ bs) {σ : RtState} {pool wp cell : BitVec 64}
+    {lines : Nat → BitVec 64 × Nat} (hp : PoolReady σ T pool wp cell { sc with lines := lines } d) {i : Nat}
+    (hi : i < T) (h0 : 0 < (lines i).2) : lineBlock (lines i) ≠ b := by
+  have e : lines i = lineAt d (scratchCell (sc.tbs i) sc.off) := ScratchAt.line_eq (hp.2.2.2 i hi).1
+  rw [e] at h0 ⊢
+  exact fun he => h i hi h0 (he ▸ hb)
+
+/-- `NoLine` across a change of memory that keeps the scratches' cells, of fewer blocks. -/
+theorem NoLine.keep {T : Nat} {sc : Scratches} {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : NoLine T sc bs d)
+    (hc : ∀ i < T, ∀ x, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes x → d'.get? x = d.get? x)
+    (hbs : ∀ b ∈ bs', b ∈ bs) : NoLine T sc bs' d' := by
+  intro i hi
+  have e : lineAt d' (scratchCell (sc.tbs i) sc.off) = lineAt d (scratchCell (sc.tbs i) sc.off) := by
+    unfold lineAt
+    rw [wordOf_congr (d := d') (d' := d) (a := scratchCell (sc.tbs i) sc.off + 16#64) fun j hj =>
+        hc i hi _ (ProverAsm.Commit.X64.inRange_off _ (by unfold scratchCellBytes; omega)),
+      wordOf_congr (d := d') (d' := d) (a := scratchCell (sc.tbs i) sc.off + 8#64) fun j hj =>
+        hc i hi _ (ProverAsm.Commit.X64.inRange_off _ (by unfold scratchCellBytes; omega))]
+  rw [e]
+  exact fun h0 hm => h i hi h0 (hbs _ hm)
+
+/-- `NoLine` across writes that miss `PoolReady`'s bytes (the scratches' cells among them). -/
+theorem NoLine.frame [Kraken.Labels] {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem} (h : NoLine T sc bs d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ x, R x → ¬PoolFoot T pool wp cell sc x)
+    (hbs : ∀ b ∈ bs', b ∈ bs) : NoLine T sc bs' d' :=
+  h.keep (fun i hi x hx => hs x fun hr => hR x hr (.inr (.inr (.inr (.inr ⟨i, hi, hx⟩))))) hbs
+
 end
 
 end ProverAsm.Bus.X64.Products.RL
