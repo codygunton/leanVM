@@ -47,6 +47,13 @@ def limF : List (Nat × Nat × Nat) := [(0, 0, fsz)]
 /-- The ranges a call may write: `TABLES`. -/
 def climT : List (Nat × Nat × Nat) := [(8, 0, 56)]
 
+/-- A leaf's call returns where the cut's walk's calls return (`Stop.RetOk`). -/
+def retOkB (A : Cut2) (lf : Leaf) : Bool :=
+  match lf.stop with
+  | .call _ i => i == A.ret
+  | .callAt _ i => i == A.ret
+  | _ => true
+
 /-! ## The ghosts the edges give -/
 
 /-- A `u32` of the instruction at `o`. -/

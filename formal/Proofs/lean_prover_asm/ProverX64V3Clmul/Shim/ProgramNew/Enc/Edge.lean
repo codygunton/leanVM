@@ -81,6 +81,37 @@ theorem once_eval [Kraken.Labels] (env : Env) (h8 : env.base 8 = addrOf gPowTabl
 section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
+theorem stop_retOk {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} {lf : Leaf}
+    (h : retOkB A lf = true) : lf.stop.RetOk (A.envAt k g d) k := by
+  unfold retOkB at h
+  unfold Stop.RetOk
+  split
+  · rename_i heq
+    rw [heq] at h
+    rw [beq_iff_eq.mp h]
+    rfl
+  · rename_i heq
+    rw [heq] at h
+    rw [beq_iff_eq.mp h]
+    rfl
+  · trivial
+
+/-- **A walk from a cut of the loop**, its leaves checked by `C`: each leaf's continuation. -/
+theorem walk_leaves (hr : r.Ok rt S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S A P g st) {lv : List Leaf}
+    (hw : run ProverX64V3Clmul.Isa.ProgramNew.code ProverX64V3Clmul.Isa.ProgramNew.jumpTargets
+      encCuts A.i A.S = some lv)
+    {C : Leaf → Bool} (hall : lv.all (fun lf ↦ retOkB A lf && C lf) = true)
+    {R : MachineState → Prop}
+    (hleaf : ∀ lf, C lf = true → ∀ st', lf.Holds (A.envAt r.k g st.data) r.k st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  have h := List.all_eq_true.mp hall
+  refine At2.walk hr.1 hA hw (allOf_of_forall fun lf hl => stop_retOk ?_)
+    (allOf_of_forall fun lf hl => hleaf lf ?_)
+  · exact (Bool.and_eq_true _ _ ▸ h lf hl).1
+  · exact (Bool.and_eq_true _ _ ▸ h lf hl).2
+
 /-! ## A leaf at a cut, writing the frame only -/
 
 /-- **A leaf at a cut that writes the frame only**, under ghosts `σ` that keep the loop's: `Core`

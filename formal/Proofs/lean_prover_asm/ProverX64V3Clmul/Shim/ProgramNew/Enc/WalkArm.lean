@@ -44,7 +44,7 @@ sym_walk wRin5 := run code jumpTargets encCuts (rin 5).i (rin 5).S
 
 /-- **The arms' leaves.** -/
 theorem arm_ok {j : Nat} (hj : j < 6) :
-    ∃ lv, run code jumpTargets encCuts (arm j).i (arm j).S = some lv ∧ lv.all (armLeafOk j) = true := by
+    ∃ lv, run code jumpTargets encCuts (arm j).i (arm j).S = some lv ∧ lv.all (fun lf ↦ retOkB (arm j) lf && armLeafOk j lf) = true := by
   match j, hj with
   | 0, _ => exact ⟨_, wArm0, by decide +kernel⟩
   | 1, _ => exact ⟨_, wArm1, by decide +kernel⟩
@@ -56,7 +56,7 @@ theorem arm_ok {j : Nat} (hj : j < 6) :
 
 /-- **The initializer's calls.** -/
 theorem ini_ok {j : Nat} (hj : j < 6) :
-    ∃ lv, run code jumpTargets encCuts (ini j).i (ini j).S = some lv ∧ lv.all (iniLeafOk j) = true := by
+    ∃ lv, run code jumpTargets encCuts (ini j).i (ini j).S = some lv ∧ lv.all (fun lf ↦ retOkB (ini j) lf && iniLeafOk j lf) = true := by
   match j, hj with
   | 0, _ => exact ⟨_, wIni0, by decide +kernel⟩
   | 1, _ => exact ⟨_, wIni1, by decide +kernel⟩
@@ -68,7 +68,7 @@ theorem ini_ok {j : Nat} (hj : j < 6) :
 
 /-- **The initializer's returns.** -/
 theorem rin_ok {j : Nat} (hj : j < 6) :
-    ∃ lv, run code jumpTargets encCuts (rin j).i (rin j).S = some lv ∧ lv.all (rinLeafOk j) = true := by
+    ∃ lv, run code jumpTargets encCuts (rin j).i (rin j).S = some lv ∧ lv.all (fun lf ↦ retOkB (rin j) lf && rinLeafOk j lf) = true := by
   match j, hj with
   | 0, _ => exact ⟨_, wRin0, by decide +kernel⟩
   | 1, _ => exact ⟨_, wRin1, by decide +kernel⟩

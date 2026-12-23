@@ -54,10 +54,11 @@ sym_walk wAft5_10 := run code jumpTargets encCuts (aft 5 10).i (aft 5 10).S
 
 /-- **`TABLES` built.** -/
 theorem tab_ok {j : Nat} (hj : j < 6) (b : Bool) :
-    ∃ lv, run code jumpTargets encCuts (tab j b).i (tab j b).S = some lv ∧ lv.all (tabLeafOk j) = true := by
+    ∃ lv, run code jumpTargets encCuts (tab j b).i (tab j b).S = some lv ∧ lv.all (fun lf ↦ retOkB (tab j b) lf && tabLeafOk j lf) = true := by
   have hS : (tab j b).S = (tab j false).S := by cases b <;> rfl
   have hi : (tab j b).i = (tab j false).i := by cases b <;> rfl
-  rw [hS, hi]
+  have hR : retOkB (tab j b) = retOkB (tab j false) := by cases b <;> rfl
+  rw [hS, hi, hR]
   match j, hj with
   | 0, _ => exact ⟨_, wTab0, by decide +kernel⟩
   | 1, _ => exact ⟨_, wTab1, by decide +kernel⟩
@@ -69,7 +70,7 @@ theorem tab_ok {j : Nat} (hj : j < 6) (b : Bool) :
 
 /-- **After the calls of `g_pow`.** -/
 theorem aft_ok {j t : Nat} (hj : j < 6) (ht1 : 1 ≤ t) (ht : t ≤ nCalls j) :
-    ∃ lv, run code jumpTargets encCuts (aft j t).i (aft j t).S = some lv ∧ lv.all (aftLeafOk j t) = true := by
+    ∃ lv, run code jumpTargets encCuts (aft j t).i (aft j t).S = some lv ∧ lv.all (fun lf ↦ retOkB (aft j t) lf && aftLeafOk j t lf) = true := by
   match j, t, hj, ht1, ht with
   | 0, 1, _, _, _ => exact ⟨_, wAft0_1, by decide +kernel⟩
   | 0, 2, _, _, _ => exact ⟨_, wAft0_2, by decide +kernel⟩

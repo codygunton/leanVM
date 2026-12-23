@@ -28,11 +28,11 @@ sym_walk wSt := run code jumpTargets encCuts st.i st.S
 sym_walk wNx := run code jumpTargets encCuts nx.i nx.S
 
 /-- **The stores' leaves.** -/
-theorem st_ok : ∃ lv, run code jumpTargets encCuts st.i st.S = some lv ∧ lv.all stLeafOk = true :=
+theorem st_ok : ∃ lv, run code jumpTargets encCuts st.i st.S = some lv ∧ lv.all (fun lf ↦ retOkB st lf && stLeafOk lf) = true :=
   ⟨_, wSt, by decide +kernel⟩
 
 /-- **The dispatch's leaf.** -/
-theorem nx_ok : ∃ lv, run code jumpTargets encCuts nx.i nx.S = some lv ∧ lv.all nxLeafOk = true :=
+theorem nx_ok : ∃ lv, run code jumpTargets encCuts nx.i nx.S = some lv ∧ lv.all (fun lf ↦ retOkB nx lf && nxLeafOk lf) = true :=
   ⟨_, wNx, by decide +kernel⟩
 
 end
