@@ -87,7 +87,7 @@ theorem Held.blocks_off (H : Held c s d) {p : BitVec 64} (hp : InRegions s.block
 
 /-- A shared read is not the frame's. -/
 theorem Held.reads_off (H : Held c s d) {p : BitVec 64} (hp : c.K.reads p) : ¬ c.inFrame p :=
-  fun hf ↦ H.reads p ⟨frameReg c.R, List.mem_append_left _ List.mem_cons_self, hf⟩ hp
+  fun hf ↦ H.reads p ⟨frameReg c.R, by simp [LS.ownRegions, Ctx.fixedRegs], hf⟩ hp
 
 /-- A byte of the `Run`'s is not the frame's. -/
 theorem Held.ra_off (H : Held c s d) {p : BitVec 64} (hp : InRange c.ra runBytes p) :
@@ -213,12 +213,12 @@ theorem sitesFoot_of_agree {p q : BitVec 64} (hag : ∀ q, sitesFoot d p q → d
 
 omit [Kraken.Labels] in
 /-- **A hint list stays** where memory agrees on its 28 bytes, its hints' 40 and its stream
-indices' 4, its hints at `hp` and its first stream `first`. -/
+indices' 4. -/
 theorem ListAt.agree {HintAt : DataMem → BitVec 64 → ProverAsm.Model.Execute.RHint → Prop}
     (hframe : ∀ d d' a h, HintAt d a h →
       (∀ i < 40, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → HintAt d' a h)
-    {a sp hp : BitVec 64} {first : Nat} {l : ProverAsm.Model.Execute.HintList}
-    (H : ListAt HintAt d a sp l) (hhp : WordAt d a 8 hp.toNat) (hfirst : WordAt d (a + 16#64) 8 first)
+    {a sp hp : BitVec 64} {ns first : Nat} {l : ProverAsm.Model.Execute.HintList}
+    (H : ListAt HintAt d a sp ns hp first l)
     (hhdr : ∀ j < 28, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j))
     (hhint : ∀ i < l.hints.length, ∀ j < 40,
       d'.get? (hp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j) =
@@ -226,18 +226,16 @@ theorem ListAt.agree {HintAt : DataMem → BitVec 64 → ProverAsm.Model.Execute
     (hsid : ∀ i < l.hints.length, ∀ j < 4,
       d'.get? (sp + BitVec.ofNat 64 (4 * (first + i)) + BitVec.ofNat 64 j) =
         d.get? (sp + BitVec.ofNat 64 (4 * (first + i)) + BitVec.ofNat 64 j)) :
-    ListAt HintAt d' a sp l := by
-  obtain ⟨⟨hp', first', w0, w8, w16, hall⟩, hmark⟩ := H
-  have e1 : hp' = hp := BitVec.eq_of_toNat_eq (wordAt_unique w0 hhp)
-  have e2 : first' = first := wordAt_unique w16 hfirst
-  subst e1 e2
+    ListAt HintAt d' a sp ns hp first l := by
   have hin : ∀ {o n v : Nat}, WordAt d (a + BitVec.ofNat 64 o) n v → o + n ≤ 28 →
       WordAt d' (a + BitVec.ofNat 64 o) n v := fun hw hon ↦ hw.of_agree fun i hi ↦ by
     rw [← add_ofNat_add]; exact hhdr _ (by omega)
-  refine ⟨⟨hp', first', w0.of_agree fun i hi ↦ hhdr i (by omega), hin (o := 8) w8 (by decide),
-    hin (o := 16) w16 (by decide), fun i hi ↦ ⟨(hall i hi).1.of_agree fun j hj ↦ hhint i hi j (by omega),
-      hframe _ _ _ _ (hall i hi).2.1 fun j hj ↦ hhint i hi j hj,
-      (hall i hi).2.2.of_agree fun j hj ↦ hsid i hi j hj⟩⟩, hin (o := 24) hmark (by decide)⟩
+  refine ⟨H.ptr.of_agree fun i hi ↦ hhdr i (by omega), hin (o := 8) H.len (by decide),
+    hin (o := 16) H.firstW (by decide), H.fits, fun i hi ↦ ?_, hin (o := 24) H.mark (by decide),
+    H.markLt⟩
+  obtain ⟨ht, hf, hm, hs⟩ := H.hint i hi
+  exact ⟨ht.of_agree fun j hj ↦ hhint i hi j (by omega), hframe _ _ _ _ hf (hhint i hi),
+    fun j hj ↦ by rw [hhint i hi j hj]; exact hm j hj, hs.of_agree fun j hj ↦ hsid i hi j hj⟩
 
 /-- **The plan's bytes the loop reads agree**, where memory agrees on the shared reads. -/
 theorem Held.planRange_agree (H : Held c s d) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p)
@@ -257,20 +255,24 @@ theorem Held.planWord0 (H : Held c s d) (hag : ∀ p, c.K.reads p → d'.get? p 
     WordAt d' q.1 n v :=
   hw.of_agree fun i hi ↦ H.planRange_agree hag hq (by omega)
 
-/-- **A pc's hint list's pointers**, by the plan's `at` and the list's header. -/
-theorem Held.listPtrs (H : Held c s d) {pc : Nat} (hpc : pc < c.plan.prog.size)
+/-- **A pc's hint list's pointers**, by the plan's `at` and the list's header: the hints at
+`lp.1`, the stream indices at `lp.2`, the list `ListAt` there. -/
+theorem Held.listAt (H : Held c s d) {pc : Nat} (hpc : pc < c.plan.prog.size)
     {l : ProverAsm.Model.Execute.HintList} (hl : c.plan.lists pc = some l) :
-    ∃ j first : Nat, WordAt d (c.ph.atp + BitVec.ofNat 64 (4 * pc)) 4 j ∧ 0 < j ∧
-      j ≤ c.ph.nLists ∧ WordAt d (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1))) 8 (c.lp pc).1.toNat ∧
-      WordAt d (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1)) + 16#64) 8 first ∧
-      (c.lp pc).2 = c.ph.streams + BitVec.ofNat 64 (4 * first) ∧
-      ListAt c.LK.HintAt d (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1))) c.ph.streams l := by
-  obtain ⟨j, first, hat, hj0, hhp, hfirst, hsp⟩ := H.lists pc hpc l hl
-  obtain ⟨j', hat', hm⟩ := H.plan.atEntry pc hpc
+    0 < c.ph.atv pc ∧ c.ph.atv pc ≤ c.ph.nLists ∧
+      c.ph.lhp (c.ph.atv pc - 1) = (c.lp pc).1 ∧
+      (c.lp pc).2 = c.ph.streams + BitVec.ofNat 64 (4 * c.ph.lfirst (c.ph.atv pc - 1)) ∧
+      ListAt c.LK.HintAt d (c.ph.lists + BitVec.ofNat 64 (32 * (c.ph.atv pc - 1))) c.ph.streams
+        c.ph.nStreams (c.ph.lhp (c.ph.atv pc - 1)) (c.ph.lfirst (c.ph.atv pc - 1)) l := by
+  obtain ⟨j, first, hat, -, hhp, hfirst, hsp⟩ := H.lists pc hpc l hl
+  obtain ⟨hat', hm⟩ := H.plan.atEntry pc hpc
   rw [hl] at hm
-  obtain ⟨-, hjn, hLA⟩ := hm
-  obtain rfl : j' = j := wordAt_unique hat' hat
-  exact ⟨j', first, hat, hj0, hjn, hhp, hfirst, hsp, hLA⟩
+  obtain ⟨hj0, hjn, hLA⟩ := hm
+  obtain rfl : c.ph.atv pc = j := wordAt_unique hat' hat
+  have e1 : c.ph.lhp (c.ph.atv pc - 1) = (c.lp pc).1 :=
+    BitVec.eq_of_toNat_eq (wordAt_unique hLA.ptr hhp)
+  have e2 : c.ph.lfirst (c.ph.atv pc - 1) = first := wordAt_unique hLA.firstW hfirst
+  exact ⟨hj0, hjn, e1, by rw [e2]; exact hsp, hLA⟩
 
 /-- **The plan stays** where memory agrees on the shared reads. -/
 theorem Held.plan_agree (H : Held c s d) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p) :
@@ -290,41 +292,44 @@ theorem Held.plan_agree (H : Held c s d) (hag : ∀ p, c.K.reads p → d'.get? p
     by have := H.planWord hag hp (o := 8) (by rw [← add_ofNat_add]; exact P.opsLen) (by simp)
        rwa [← add_ofNat_add] at this,
     fun pc hpc ↦ ?_, fun i hi ↦ ?_, P.nonempty, P.fits⟩
-  · obtain ⟨j, hw, hm⟩ := P.atEntry pc hpc
-    refine ⟨j, H.planWord0 hag (.inr (.inr (.inl ⟨pc, hpc, .inl rfl⟩))) hw (le_refl _), ?_⟩
+  · obtain ⟨hw, hm⟩ := P.atEntry pc hpc
+    refine ⟨H.planWord0 hag (.inr (.inr (.inl ⟨pc, hpc, .inl rfl⟩))) hw (le_refl _), ?_⟩
     cases hl : c.plan.lists pc with
     | none => rw [hl] at hm; exact hm
     | some l =>
-      rw [hl] at hm
-      obtain ⟨hj0, hjn, hLA⟩ := hm
+      obtain ⟨hj0, hjn, e1, e2, hLA⟩ := H.listAt hpc hl
       refine ⟨hj0, hjn, ?_⟩
-      obtain ⟨j2, first, hat2, -, -, hhp, hfirst, hsp, -⟩ := H.listPtrs hpc hl
-      obtain rfl : j2 = j := wordAt_unique hat2 hw
-      have hlr : PlanRange c (c.ph.lists + BitVec.ofNat 64 (32 * (j2 - 1)), 28) :=
-        .inr (.inr (.inr (.inl ⟨j2 - 1, by omega, rfl⟩)))
-      refine ListAt.agree c.LK.hintAt_frame hLA hhp hfirst
-        (fun i hi ↦ H.planRange_agree hag hlr hi) (fun i hi j hj ↦ ?_) (fun i hi j hj ↦ ?_)
-      · exact H.planRange_agree hag (.inr (.inr (.inr (.inr ⟨pc, hpc, l, hl, i, hi, .inl rfl⟩)))) hj
-      · have ea : c.ph.streams + BitVec.ofNat 64 (4 * (first + i)) =
+      have hlr : PlanRange c (c.ph.lists + BitVec.ofNat 64 (32 * (c.ph.atv pc - 1)), 28) :=
+        .inr (.inr (.inr (.inl ⟨c.ph.atv pc - 1, by omega, rfl⟩)))
+      refine ListAt.agree c.LK.hintAt_frame hLA (fun i hi ↦ H.planRange_agree hag hlr hi)
+        (fun i hi j hj ↦ ?_) (fun i hi j hj ↦ ?_)
+      · rw [e1]
+        exact H.planRange_agree hag (.inr (.inr (.inr (.inr ⟨pc, hpc, l, hl, i, hi, .inl rfl⟩)))) hj
+      · have ea : c.ph.streams + BitVec.ofNat 64 (4 * (c.ph.lfirst (c.ph.atv pc - 1) + i)) =
             (c.lp pc).2 + BitVec.ofNat 64 (4 * i) := by
-          rw [hsp, Nat.mul_add, add_ofNat_add]
+          rw [e2, Nat.mul_add, add_ofNat_add]
         rw [ea]
         exact H.planRange_agree hag (.inr (.inr (.inr (.inr ⟨pc, hpc, l, hl, i, hi, .inr rfl⟩)))) hj
   · have hq : PlanRange c (c.ph.ops + BitVec.ofNat 64 (48 * i), 48) :=
       .inr (.inr (.inl ⟨i, hi, .inr rfl⟩))
-    exact ⟨H.planWord0 hag hq (P.ops i hi).1 (by simp),
-      c.LK.opAt_frame _ _ _ _ (P.ops i hi).2 fun j hj ↦ H.planRange_agree hag hq hj⟩
+    obtain ⟨ht, hm, ho⟩ := P.ops i hi
+    exact ⟨H.planWord0 hag hq ht (by simp),
+      fun j hj ↦ by rw [H.planRange_agree hag hq hj]; exact hm j hj,
+      c.LK.opAt_frame _ _ _ _ ho fun j hj ↦ H.planRange_agree hag hq hj⟩
 
 /-- **The lists' pointers stay** where memory agrees on the shared reads. -/
 theorem Held.lists_agree (H : Held c s d) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p) :
     ∀ pc < c.plan.prog.size, ∀ l, c.plan.lists pc = some l →
       ListPtrs c d' pc (c.lp pc).1 (c.lp pc).2 := by
   intro pc hpc l hl
-  obtain ⟨j, first, hat, hj0, hjn, hhp, hfirst, hsp, -⟩ := H.listPtrs hpc hl
-  have hlr : PlanRange c (c.ph.lists + BitVec.ofNat 64 (32 * (j - 1)), 28) :=
-    .inr (.inr (.inr (.inl ⟨j - 1, by omega, rfl⟩)))
-  exact ⟨j, first, H.planWord0 hag (.inr (.inr (.inl ⟨pc, hpc, .inl rfl⟩))) hat (le_refl _), hj0,
-    H.planWord0 hag hlr hhp (by simp), H.planWord hag hlr (o := 16) hfirst (by simp), hsp⟩
+  obtain ⟨j, first, hat, hj0, hhp, hfirst, hsp⟩ := H.lists pc hpc l hl
+  obtain ⟨-, hjn, -, -, -⟩ := H.listAt hpc hl
+  obtain rfl : c.ph.atv pc = j := wordAt_unique (H.plan.atEntry pc hpc).1 hat
+  have hlr : PlanRange c (c.ph.lists + BitVec.ofNat 64 (32 * (c.ph.atv pc - 1)), 28) :=
+    .inr (.inr (.inr (.inl ⟨c.ph.atv pc - 1, by omega, rfl⟩)))
+  exact ⟨c.ph.atv pc, first, H.planWord0 hag (.inr (.inr (.inl ⟨pc, hpc, .inl rfl⟩))) hat
+    (le_refl _), hj0, H.planWord0 hag hlr hhp (by simp),
+    H.planWord hag hlr (o := 16) hfirst (by simp), hsp⟩
 
 /-- **`Held` where memory agrees** off the frame and on what it reads there (`heldFrame`), the
 step count `n` in its slot. -/
@@ -337,7 +342,20 @@ theorem Held.agree (H : Held c s d) (hk : Kept d d')
   have hra : ∀ p, InRange c.ra runBytes p → d'.get? p = d.get? p := fun p hp ↦ hag p (H.ra_off hp)
   have hraw : ∀ {o v : Nat}, o + 8 ≤ runBytes → WordAt d (c.ra + BitVec.ofNat 64 o) 8 v →
       WordAt d' (c.ra + BitVec.ofNat 64 o) 8 v := fun hon hw ↦ WordAt.of_agreeIn hw hon hra
-  obtain ⟨p0, p8, p16, p24, p32, p40⟩ := H.places
+  obtain ⟨p0, p8, p16, p24, p32, p40, prs, p240⟩ := H.places
+  have hrows0 : ∀ t < 6, RowTableAt d' (c.ra + BitVec.ofNat 64 (48 + 32 * t)) emptyRowTable := by
+    intro t ht
+    obtain ⟨ho, -, hcnt, -, -, hn, hcap⟩ := prs t ht
+    have hle : 48 + 32 * t + 32 ≤ runBytes := by
+      have : runBytes = 288 := rfl
+      omega
+    have hagR : ∀ p, InRange (c.ra + BitVec.ofNat 64 (48 + 32 * t)) 32 p →
+        d'.get? p = d.get? p := fun p hp ↦ hra p (inRange_sub (by omega) hp)
+    exact ⟨Hints.VecHdrAt.of_agree ho fun p hp ↦ hagR p (LoopEnv.inRange_mono (by decide) hp),
+      fun i hi ↦ absurd hi (by simp [emptyRowTable]),
+      WordAt.of_agreeIn (o := 24) hcnt (by decide) hagR,
+      fun i hi ↦ absurd hi (by simp [emptyRowTable]), fun i hi ↦ absurd hi (by simp [emptyRowTable]),
+      hn, hcap⟩
   have hsites : ∀ q, sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) q → d'.get? q = d.get? q :=
     fun q hq ↦ hag q fun hf ↦
       (H.sites.2 q hq).2.1 ⟨frameReg c.R, List.mem_append_left _ List.mem_cons_self, hf⟩
@@ -356,14 +374,14 @@ theorem Held.agree (H : Held c s d) (hk : Kept d d')
         fun h ↦ hbl p (inRegions_mono (fun _ ↦ LS.rows_blocks) h))
       fun b hb ↦ (H.rows.live b hb).1
     rowsSeg := H.rowsSeg
-    rowsEmpty := H.rowsEmpty
+    emptyOff := H.emptyOff
     rowsTable := H.rowsTable
     lanes := c.LK.lanes_frame _ _ _ _ _ H.lanes fun p hp ↦ hp.elim
       (fun h ↦ hag p (H.la_off h)) fun h ↦ hbl p (inRegions_mono (fun _ ↦ LS.lb_blocks) h)
     places := ⟨by simpa using hraw (o := 0) (by decide) (by simpa using p0),
       hraw (o := 8) (by decide) p8, hraw (o := 16) (by decide) p16,
       hraw (o := 24) (by decide) p24, hraw (o := 32) (by decide) p32,
-      hraw (o := 40) (by decide) p40⟩
+      hraw (o := 40) (by decide) p40, hrows0, hraw (o := 240) (by decide) p240⟩
     shared := c.K.shared_frame _ _ _ _ _ _ H.shared hrd
     plan := H.plan_agree hrd
     lists := H.lists_agree hrd

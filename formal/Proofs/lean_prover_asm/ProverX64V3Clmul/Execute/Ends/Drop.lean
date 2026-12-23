@@ -471,6 +471,51 @@ theorem Dropping.load_slot (D : Dropping rt Sc R σ EW NoX me d σ' m) (B : Base
 
 end
 
+/-! ## `bounded_dlog`'s table along the exit -/
+
+public section
+variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {R : BitVec 64} {σ σ' : RtState}
+  {d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
+
+/-- **`bounded_dlog`'s table stays along the exit's run**: `TABLE` and the blocks of the table
+built are off the callees' stack and the exit's own writes, apart from the blocks given back, and
+no block of the table is given back. -/
+theorem Dropping.dlogTable (D : Dropping rt Sc R σ EW X me d σ' m) (hla : LiveApart σ me.dmem)
+    {tb : Option Hints.GPowHdr} (ht : Hints.DlogTableAt σ me.dmem tb)
+    (hcs : ∀ p, Hints.TableMem tb p → ¬ CS R Sc p) (hX : ∀ p, Hints.TableMem tb p → ¬ X p)
+    (hd : ∀ p, Hints.TableMem tb p → ¬ InBlocks d p)
+    (hnd : ∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, b ∉ d) :
+    Hints.DlogTableAt σ' m.dmem tb := by
+  -- A byte of `TABLE`'s memory: data memory, not the runtime's.
+  have hfacts : ∀ p, Hints.TableMem tb p → (me.dmem.get? p).isSome ∧ ¬ σ.own p := by
+    rintro p (hp | ⟨hb, rfl, b, hbm, hin⟩)
+    · refine ⟨?_, fun ho ↦ ht.2.2.1 p ⟨_, List.mem_singleton_self _, hp⟩ ho⟩
+      have := ht.1 _ hp
+      rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
+    · obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := ht
+      obtain ⟨hlive, hmap, -⟩ := hbl b hbm
+      refine ⟨by have := hmap _ hin; rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this,
+        fun ho ↦ hla.1 b hlive _ hin ?_⟩
+      rwa [ProverX64V3Clmul.Execute.SegWalk.base_off]
+  have hag : ∀ p, Hints.TableMem tb p → m.dmem.get? p = me.dmem.get? p := fun p hp ↦
+    D.get_eq (hfacts p hp).2 (hcs p hp) (hX p hp) (hd p hp) (hfacts p hp).1
+  obtain ⟨hm, hnw, -, hgot, hw⟩ := Hints.DlogTableAt.of_agree ht D.frame.1 hag
+  have hno : NotOwned σ' [(addrOf Hints.tableLabel, Hints.tableBytes)] := fun p ⟨r, hr, hin⟩ ho ↦ by
+    rw [List.mem_singleton.1 hr] at hin
+    rcases D.frame.2.2.2.2.1 p ho with h | h | h
+    · exact (hfacts p (.inl hin)).2 h
+    · exact not_isNone_of_isSome (hfacts p (.inl hin)).1 h
+    · exact hd p (.inl hin) h
+  cases tb with
+  | none => exact ⟨hm, hnw, hno, hgot, hw⟩
+  | some g =>
+    obtain ⟨hw0, hg, hgi, hbl, hdj, hco⟩ := hw
+    exact ⟨hm, hnw, hno, hgot, hw0, hg, hgi, fun b hb ↦ ⟨by
+      rw [D.live]; exact ProverX64V3Clmul.KeccakGkr.mem_eraseAll (hbl b hb).1 (hnd g rfl b hb),
+      (hbl b hb).2⟩, hdj, hco⟩
+
+end
+
 /-! ## The walk's end -/
 
 /-- **Where a block the walk comes to hold may lie**: the runtime's at the start `σ0`, unmapped then,

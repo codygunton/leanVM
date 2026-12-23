@@ -80,7 +80,8 @@ theorem errFree_facts [Host] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
     simp only [LS.blocks, List.count_append]
     omega
   have hn : (rowSetBlocks s.rh ++ s.hc.block 4 ++ s.hs.block 40 ++
-      (s.hm.blocks s.mem ++ s.hk.block lanesBytes)).Nodup := hQ.nodup_iff.mp H.nodup
+      (s.hm.blocks s.mem ++ s.hk.block lanesBytes)).Nodup := hQ.nodup_iff.mp (Ends.nodup_of_apart
+    (List.Pairwise.sublist (List.sublist_append_right _ _) H.disj.2) H.pos)
   refine ⟨hP.nodup_iff.mpr (hn.sublist (List.sublist_append_left _ _)),
     fun x hx ↦ hQ.mem_iff.mpr (List.mem_append_left _ (hP.mem_iff.mp hx)), fun b ↦ ⟨fun hb ↦
       ⟨hQ.mem_iff.mpr (List.mem_append_right _ hb), fun hf ↦
@@ -164,8 +165,8 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     have hd : ∀ x ∈ preFree s g ++ h.chunks.flatMap (·.block sz), x ∈ s.blocks :=
       hmemF _ (hpre _ (by rw [hgf]; exact List.prefix_append _ _))
     have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + errN g)).toBitVec) (by simp) (by simp)
-    have hm := D.dmatch (ret := (Host.addrOf (k + errN g)).toBitVec) (ws := []) (by simp)
-    have hcap := D.load_slot hon.base hd (o := errSlot g) (by omega) wcap'
+    have hm := D.dmatch (F := frameBytes) (ret := (Host.addrOf (k + errN g)).toBitVec) (ws := []) (by simp)
+    have hcap := D.load_slot hon.base hd (o := errSlot g) (by simp only [frameBytes, walkFrame]; omega) wcap'
       (ex := []) (ret := (Host.addrOf (k + errN g)).toBitVec)
     refine walk_meets hpl GW.outer hwf rfl (by simp [callsTo, outerSp]) hpc hm
       fun sp hsp lf st' his hl ↦ ?_
@@ -271,7 +272,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
           have : ob.1.toNat = h.outer.ptr.toNat := rfl
           have : ob.2 = 24 * h.outer.cap.toNat := rfl
           omega
-    have hm := D.cmatch (ret := (Host.addrOf (k + (errB g + 6))).toBitVec) hr15
+    have hm := D.cmatch (F := frameBytes) (ret := (Host.addrOf (k + (errB g + 6))).toBitVec) hr15
     have hb2 : (c.denv st.data [(hdr, 16)] (Host.addrOf (k + (errB g + 6))).toBitVec).regions[2]? =
         some (hdr, 16) := rfl
     have hcapE := denv_load (Env.base_eq hb2) (o := 0)
@@ -323,7 +324,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         conv_rhs => rw [← List.take_append_drop (i + 1) h.chunks]
         rw [List.flatMap_append]; exact List.prefix_append _ _))
     have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
-    have hm := D.dmatch (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
+    have hm := D.dmatch (F := frameBytes) (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
     have hlt : h.chunks.length < 2 ^ 64 := by have := lt_of_wordAt wlen; simpa using this
     have hr14E : (Sym.bin .sub .W64 (.reg .r14) (.lit 1)).eval
         (c.denv st.data [] (Host.addrOf (k + 0)).toBitVec) =
@@ -380,10 +381,10 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
   -- **The head.**
   have hd0 : ∀ x ∈ preFree s g, x ∈ s.blocks := hmemF _ ((List.prefix_append _ _).trans (hpre _ (List.prefix_refl _)))
   have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
-  have hm := D.dmatch (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
-  have hlen := D.load_slot hon.base hd0 (o := errSlot g + 16) (by omega) wlen
+  have hm := D.dmatch (F := frameBytes) (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
+  have hlen := D.load_slot hon.base hd0 (o := errSlot g + 16) (by simp only [frameBytes, walkFrame]; omega) wlen
     (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec)
-  have hptr := D.load_slot hon.base hd0 (o := errSlot g + 8) (by omega) wptr
+  have hptr := D.load_slot hon.base hd0 (o := errSlot g + 8) (by simp only [frameBytes, walkFrame]; omega) wptr
     (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec)
   rw [show errSlot g + 16 + 8 = errSlot g + 24 by omega] at hlen
   rw [show errSlot g + 8 + 8 = errSlot g + 16 by omega, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hptr
@@ -445,9 +446,9 @@ theorem tail_free (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
   obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
   have hd : ∀ x ∈ d, x ∈ s.blocks := fun x hx ↦ hFs x (hpre.subset (List.mem_append_left _ hx))
   have hwf := D.wf hon.base (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec) (by simp) (by simp)
-  have hm := D.dmatch (ret := (Host.addrOf (k + nxt)).toBitVec) (ws := []) (by simp)
-  have hcap := D.load_slot hon.base hd (by omega) wo (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
-  have hptr := D.load_slot hon.base hd (by omega) wp (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
+  have hm := D.dmatch (F := frameBytes) (ret := (Host.addrOf (k + nxt)).toBitVec) (ws := []) (by simp)
+  have hcap := D.load_slot hon.base hd (by simp only [frameBytes, walkFrame]; omega) wo (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
+  have hptr := D.load_slot hon.base hd (by simp only [frameBytes, walkFrame]; omega) wp (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec)
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hptr
   refine walk_meets hpl hw hwf rfl (by simp [callsTo, optSp]) hpc hm fun sp hsp lf st' his hl ↦ ?_
   obtain ⟨hm', hc, hst⟩ := hl
@@ -518,8 +519,8 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
   -- The profile: `None`, nothing freed.
   have hd6 : ∀ x ∈ preFree s 6, x ∈ s.blocks := fun x hx ↦ hFs x (hP6.subset hx)
   have hwf1 := D1.wf hon.base (ex := []) (ret := (Host.addrOf (k + 7811)).toBitVec) (by simp) (by simp)
-  have hm1 := D1.dmatch (ret := (Host.addrOf (k + 7811)).toBitVec) (ws := []) (by simp)
-  have hprof := D1.load_slot hon.base hd6 (o := 1384) (n := 8) (v := 2 ^ 64 - 1) (by omega)
+  have hm1 := D1.dmatch (F := frameBytes) (ret := (Host.addrOf (k + 7811)).toBitVec) (ws := []) (by simp)
+  have hprof := D1.load_slot hon.base hd6 (o := 1384) (n := 8) (v := 2 ^ 64 - 1) (by simp only [frameBytes, walkFrame]; omega)
     (hon.slot (w := (1384, 8, 2 ^ 64 - 1)) (by simp [slotWords]))
     (ex := []) (ret := (Host.addrOf (k + 7811)).toBitVec)
   refine walk_meets hpl profWalk hwf1 rfl (by simp [callsTo, profSp]) hpc1 hm1
@@ -548,7 +549,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
   -- The epilogue.
   have hdA : ∀ x ∈ errFree s, x ∈ s.blocks := hFs
   have hwf4 := D4.wf hon.base (ex := []) (ret := (Host.addrOf (k + 0)).toBitVec) (by simp) (by simp)
-  have hm4 := D4.dmatch (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
+  have hm4 := D4.dmatch (F := frameBytes) (ret := (Host.addrOf (k + 0)).toBitVec) (ws := []) (by simp)
   refine walk_meets (r := 0) hpl epiWalk hwf4 rfl (by simp [callsTo, epiSp]) hpc4 hm4
     fun sp hsp lf st5 his hl ↦ ?_
   obtain ⟨hm5, -, hst5⟩ := hl
@@ -566,7 +567,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
       WordAt st.data.dmem (c.slot o) 8 x.toNat → o + 8 ≤ 2688 → st5.data.regs.get64 r = x := by
     intro o x r hr hw ho
     refine (hreg5 hr).trans ?_
-    rw [D4.load_slot hon.base hdA (by omega) hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [D4.load_slot hon.base hdA (by simp only [frameBytes, walkFrame]; omega) hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hsv : ∀ r, calleeSaved r = true → st5.data.regs.get64 r = c.m0.regs.get64 r := by
     have h1 := hsaved (o := 2632) (r := .rbx) (by simp) hss.2.2.1 (by omega)
     have h2 := hsaved (o := 2640) (r := .r12) (by simp) hss.2.2.2.1 (by omega)
@@ -592,7 +593,7 @@ theorem err_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed Execut
   · rw [his.2.1] at hst5
     rw [hst5]
     show Int64.ofBitVec ((Sym.load 0 (2680 + 8) 8).eval (c.denv st4.data [] (Host.addrOf (k + 0)).toBitVec)) = _
-    rw [D4.load_slot hon.base hdA (by omega) hss.2.2.2.2.2.2.2.2, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    rw [D4.load_slot hon.base hdA (by simp only [frameBytes, walkFrame]; omega) hss.2.2.2.2.2.2.2.2, BitVec.ofNat_toNat, BitVec.setWidth_eq,
       Int64.ofBitVec_toBitVec]
   · show reg st5.data .rsp = _
     rw [hreg5 (r := .rsp) (v := .ptr 0 2696) (by simp),

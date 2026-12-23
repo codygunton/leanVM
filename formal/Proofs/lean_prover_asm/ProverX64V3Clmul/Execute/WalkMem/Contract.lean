@@ -384,7 +384,9 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
 /-- **`walk::<Mem>`'s postcondition**: the model's `walk` from `x` to `stop` ends in `r`; the runtime
 goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, and it comes to
 own only blocks of `bl` (the ones the walk freed); the live blocks `bl` swapped for `bl'` and the
-error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build). On `Ok(b)` (`-1`, then
+error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build: `TABLE` goes from its
+state `tb` at the entry to `tb'`, its new blocks `tn`, none empty, as a next call's precondition
+asks). On `Ok(b)` (`-1`, then
 `b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
 `bl'`; on an error (`ErrAt`, owning `eb`) the walk has freed the run's taken parts (`RunTaken`),
 and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
@@ -397,6 +399,8 @@ def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : 
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
     LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + walkFrame) σ σ' (InRegions bl) m m' b.1 b.2) ∧
+    (∀ tb, DlogTableAt σ m.dmem tb → DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+      tn = tableNew tb tb' ∧ ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     (match (walk plan stop x.2.2 x.1 x.2.1 : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) with
       | .ok (b, m1, r1, ks1) => eb = [] ∧
           ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) (m1, r1, ks1)
