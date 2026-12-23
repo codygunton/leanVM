@@ -8,10 +8,10 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 
 A contract of an entry point whose code reads read-only data (the constant pools `.LCPI<n>_<k>`, tables
 `.Lanon…`) takes it as a hypothesis: each table, a label and its bytes, holds them at the label's address,
-apart from the stack and aligned as the code's loads need (`TableAt`, `TablesAt`). The Keccak contracts
+apart from the stack and aligned as the code's loads need (`TableDataAt`, `TableAt`, `TablesAt`). The Keccak contracts
 (`Statement/Keccak/Contracts.lean`) and the commitment's (`Statement/Commit/X64.lean`) share these. A contract whose
-call allocates or dispatches also takes the data it reads to be none of the runtime's and none of the pool's
-(`RodataSafe`), which those calls may write.
+call allocates or dispatches also takes the data it reads to be none of the runtime's, none of the pool's and in no
+live heap block (`RodataSafe`), which those calls may write.
 -/
 
 @[expose] public section
@@ -85,11 +85,14 @@ of stack below RSP and the return address. -/
 def BufAt (m : MachineData) (n : Nat) (a : BitVec 64) (len : Nat) : Prop :=
   Mapped m.dmem a len ∧ NoWrap a len ∧ Apart a len (stackOf m n) (n + 8)
 
-/-- The table `t` holds its bytes at its label, apart from the stack, aligned to
-`tableAlign t.1`. -/
+/-- The table `t` holds its bytes at its label in `d`, aligned to `tableAlign t.1`. -/
+def TableDataAt (d : DataMem) (t : Label × List UInt8) : Prop :=
+  BytesAt d (Kraken.label! t.1).toBitVec t.2 ∧ (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0
+
+/-- The table `t` holds its bytes at its label, aligned to `tableAlign t.1` (`TableDataAt`), apart from the
+stack. -/
 def TableAt (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
-  BytesAt m.dmem (Kraken.label! t.1).toBitVec t.2 ∧ BufAt m n (Kraken.label! t.1).toBitVec t.2.length ∧
-    (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0
+  TableDataAt m.dmem t ∧ BufAt m n (Kraken.label! t.1).toBitVec t.2.length
 
 /-- Each table of `ts` holds its bytes at its label, apart from the stack. -/
 def TablesAt (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop :=
@@ -113,17 +116,35 @@ of a job's vtable (`movq 40(%r13), %r13`, assembly line 234243), and a sink's ca
 def dispatchVtables (vs : List (Label × Label)) : List (Label × Nat) :=
   vs.map fun v ↦ (v.1, vtableCall + 8)
 
+/-- **The regions of local-dynamic `tls_index`es**, each at an address of `ts`: 16 bytes, the GOT pair the linker
+makes for a `…@TLSLD` operand (`leaq …IN_TASK…@TLSLD(%rip), %rdi`, the pinned assembly's line 27987), the module
+id (`R_X86_64_DTPMOD64`) and the offset `0`, written by the loader before the program runs, which
+`__tls_get_addr` reads (`TlsGetAddrSpec`). They are not function slots of the runtime's GOT (`GotSlots`). A
+contract whose code calls `__tls_get_addr` after a call that allocates or dispatches takes these regions as
+read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`. -/
+def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
+  ts.map fun t ↦ (t, 16)
+
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=
   ∀ t ∈ ts, Apart a len (Kraken.label! t.1).toBitVec t.2.length
 
 end
 
-/-- **Read-only data no call can write**: no byte of the regions `rs` (the tables a contract reads,
-`GLOBAL_PANIC_COUNT`, the round constants) is the runtime's or the memory of the pool at `pool` with `T` workers at
-`wp`, which the allocator's calls (`RtPost`) and a dispatch (`DispatchMem`) may write. -/
-def RodataSafe (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
-  ∀ r ∈ rs, ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T d (r.1 + BitVec.ofNat 64 i)
+/-- **Read-only data no call can write**: each region of `rs` (the tables a contract reads,
+`GLOBAL_PANIC_COUNT`, the round constants) is data memory of `d` (`Mapped`: the loader maps `.rodata`,
+`.data.rel.ro` and the statics' sections, which the ELF's `PT_LOAD` segments give, a trusted fact), no byte of it
+is a GOT slot (`GotApart`: these sections and `.got` are distinct sections of the ELF), and no byte of it is the
+runtime's, the memory of the pool at `pool` with `T` workers at `wp`, which the allocator's calls
+(`RtPost`) and a dispatch (`DispatchMem`) may write, or in a heap block live at `σ`, which the code it was handed
+to may write. The last holds of every state the program reaches: the allocator hands out only bytes that were the
+runtime's or unmapped (`Handed`, `RtStep`), and from load time on these sections are mapped and none of the
+runtime's. -/
+def RodataSafe [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (d : DataMem)
+    (rs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ r ∈ rs, Mapped d r.1 r.2 ∧ GotApart r.1 r.2 ∧
+    ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ PoolMem pool wp T d (r.1 + BitVec.ofNat 64 i) ∧
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
 
 end ProverAsm.Statement
 
