@@ -6,9 +6,10 @@ public import ProverAsm.Bus.X64.Products.RL.E.WalksA
 # `gkr::prove_products_with`: `RL`'s part e, its steps
 
 `PR` carried with part e's own facts `XE` (the `SplitEq`'s tables live, which part f frees) along
-the walks that write only the stack (`RL.rl_walk` over `WalksA`'s `stackOk` checks): after
-`TOPOLOGY`'s initialization (`ti0`, `ti 8535`, `ti 8539`) and from the serial fold's closure's
-return (`sf`) to the next chunk or the teardown.
+the walks that write only the stack and `IN_TASK`'s byte (`RL.rl_walk` over `WalksA`'s `stackOk`
+checks): after `TOPOLOGY`'s initialization (`ti0`, `ti 8535`, `ti 8539`), from the tags cleared to
+`IN_TASK` set (`zj`) and on to `POOL` (`c944`), the `OnceLock` setups' calls never taken, and from the
+serial fold's closure's return (`sf`) to the next chunk or the teardown.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.E
@@ -45,7 +46,7 @@ abbrev PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp c
 /-- At cut `c` of part e. -/
 abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (c : Cut2) (st : MachineState) : Prop :=
-  ∃ g, At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c (PE rt σ0 m0 T pool wp cell dtpoff sc a) g st
+  ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c (PE rt σ0 m0 T pool wp cell dtpoff sc a) g st
 
 /-- A walk of part e that writes only the stack: `rl_walk` with `XE` carried. -/
 theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
@@ -82,6 +83,27 @@ theorem ti8539_c947 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp 
     Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947) st :=
   Eventually.mono (e_walk hp hpre hS (ti_plain 8539) (by simp [c947_plain]) hA soTi8539) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
+
+/-- **`zj → c944`**: the tags cleared, `IN_TASK` set; `TOPOLOGY` ready (its setup's call never
+taken). -/
+theorem zj_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944) st :=
+  Eventually.mono (e_walk hp hpre hS zj_plain (by simp [c944_plain]) hA soZj) fun _ ⟨_, hB, h⟩ => by
+    simp only [List.mem_singleton] at hB; subst hB; exact h
+
+/-- **`c944 → c967` or `c947`**: one chunk or one thread, else `POOL` ready (its setup's call never
+taken). -/
+theorem c944_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944 st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c967 st' ∨
+      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947 st') st :=
+  Eventually.mono (e_walk hp hpre hS c944_plain (by simp [c967_plain, c947_plain]) hA soC944)
+    fun _ ⟨_, hB, h⟩ => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
+      rcases hB with rfl | rfl
+      · exact .inl h
+      · exact .inr h
 
 /-- **`sf → sl` or the teardown**: after the serial fold's closure, the next chunk or part f. -/
 theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)

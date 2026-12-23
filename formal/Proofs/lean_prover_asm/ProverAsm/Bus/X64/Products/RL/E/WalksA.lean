@@ -91,7 +91,7 @@ theorem okC947 : eOk (c947) (run code jumpTargets stopsE (c947).i (c947).S) = tr
 theorem okPb : eOk (pb) (run code jumpTargets stopsE (pb).i (pb).S) = true := by
   heavy_decide
 
-/-! ### The walks that write only the stack, between `Plain` cuts (`RL.stackOk`) -/
+/-! ### The walks between `Plain` cuts that write only the stack and `IN_TASK`'s byte (`RL.stackOk`) -/
 
 theorem soTi0 : stackOk ti0 [tq] (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
   heavy_decide
@@ -103,6 +103,12 @@ theorem soTi8539 : stackOk (ti 8539) [c947] (run code jumpTargets stopsE (ti 853
   heavy_decide
 
 theorem soSf : stackOk sf [sl, cutF 8350] (run code jumpTargets stopsE (sf).i (sf).S) = true := by
+  heavy_decide
+
+theorem soZj : stackOk zj [c944] (run code jumpTargets stopsE (zj).i (zj).S) = true := by
+  heavy_decide
+
+theorem soC944 : stackOk c944 [c967, c947] (run code jumpTargets stopsE (c944).i (c944).S) = true := by
   heavy_decide
 
 end
