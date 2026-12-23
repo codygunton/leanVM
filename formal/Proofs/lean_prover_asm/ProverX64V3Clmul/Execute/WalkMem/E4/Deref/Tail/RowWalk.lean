@@ -1,12 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.MatchAt
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.Walks
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): the row's walks, from the frame
 
-From `5330` to the back edge `5720`, at a machine of the frame (`FrameAt`): the last chunk's header
-(`hdr`, `24 kk` past R13, RBX `kk + 1` chunks), its length `r` below `CHUNK` (no `grow_one`), the
+From `5330` (a copy's `i0`, `PushCode`) to the back edge `5720`, at a machine of the frame
+(`FrameAt`): the last chunk's header (`hdr`, `24 kk` past R13, RBX `kk + 1` chunks), its length `r` below `CHUNK` (no `grow_one`), the
 `Drow`'s six `u32`s at `row` (`24 r` past the chunk's pointer), the chunk's length and the row
 count one more (`rowWalk`). Both pushes use it: in place (`Push.lean`) and into a new chunk
 (`NewChunk.lean`).
@@ -22,13 +23,15 @@ open ProverX64V3Clmul.Execute.WalkMem.E3
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m y : MachineData}
 
-/-- **The row's walks** (`5330`–`5720`) at a machine `y` of the frame. The last chunk's header
-`hdr = P + 24 kk` (R13 `P`, RBX `kk + 1`): capacity `CHUNK`, pointer `Q`, length `r < CHUNK`; the
-row at `Q + 24 r`; the row count `n` at `1608(%rsp)`; `hdr` and the row mapped, apart from each
+/-- **The row's walks** (`i0`–`5720`, `RowWalksAt D`) at a machine `y` of the frame. The last
+chunk's header `hdr = P + 24 kk` (R13 `P`, RBX `kk + 1`): capacity `CHUNK`, pointer `Q`, length
+`r < CHUNK`; the row at `Q + 24 r`; the row count `n` at the table's `24` (`1608(%rsp)` for
+`Deref`); `hdr` and the row mapped, apart from each
 other and from the fixed regions. At `5720`: memory changed only in the row count, the chunk's
 length and the row; they hold `n + 1`, `r + 1` and the step `e`'s fields (`rowFields`, three
 counts); EDI the pc; RSP `R`. -/
-theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt c s L y)
+theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed ExecuteMem.code k)
+    (h : On c s L m) (hF : FrameAt c s L y)
     (hdf : y.df = false) {P Q : BitVec 64} {kk r n : Nat} (hk64 : kk + 1 < 2 ^ 64)
     (hn1 : n + 1 < 2 ^ 64) (hr : r < chunkRows)
     (hnwH : NoWrap (P + BitVec.ofNat 64 (24 * kk)) 24)
@@ -41,29 +44,37 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
     (hcap : WordAt y.dmem (P + BitVec.ofNat 64 (24 * kk)) 8 chunkRows)
     (hptr : WordAt y.dmem (P + BitVec.ofNat 64 (24 * kk) + 8#64) 8 Q.toNat)
     (hlen : WordAt y.dmem (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 r)
-    (hcnt : WordAt y.dmem (c.slot 1608) 8 n)
+    (hcnt : WordAt y.dmem (c.slot (D.t + 24)) 8 n)
     {pc fp : Nat} (hpc : WordAt y.dmem (c.slot 20) 4 pc) (hfp : WordAt y.dmem (c.slot 92) 4 fp)
     (h13 : reg y .r13 = P) (hbx : reg y .rbx = BitVec.ofNat 64 (kk + 1))
-    {e : ProverAsm.Model.Trace.Emit} (hEins : ∃ a b c' d', e.ins = .deref a b c' d')
+    {e : ProverAsm.Model.Trace.Emit}
+    (hrf : ∀ (cs : List Nat) br, cs.length = 3 → rowFields e cs br = [(0, 4, e.pc.toNat),
+      (4, 4, e.fp.toNat), (8, 4, cs.getD 0 0), (12, 4, cs.getD 1 0), (16, 4, cs.getD 2 0),
+      (20, 4, br)])
     (hepc : e.pc.toNat = pc) (hefp : e.fp.toNat = fp) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5720) → rspOf st.data = c.R →
       st.data.df = false → Kept y.dmem st.data.dmem →
-      (∀ p, ¬ InRange (c.slot 1608) 8 p → ¬ InRange (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 p →
+      (∀ p, ¬ InRange (c.slot (D.t + 24)) 8 p → ¬ InRange (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 p →
         ¬ InRange (Q + BitVec.ofNat 64 (24 * r)) 24 p → st.data.dmem.get? p = y.dmem.get? p) →
-      WordAt st.data.dmem (c.slot 1608) 8 (n + 1) →
+      WordAt st.data.dmem (c.slot (D.t + 24)) 8 (n + 1) →
       WordAt st.data.dmem (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 (r + 1) →
       (∃ cs br, cs.length = 3 ∧ ∀ f ∈ rowFields e cs br,
         WordAt st.data.dmem (Q + BitVec.ofNat 64 (24 * r) + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
       reg st.data .rdi = BitVec.ofNat 64 pc →
       Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + 5330)⟩ := by
+    Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + D.i0)⟩ := by
+  obtain ⟨⟨S0, w5330, hmem1, hrsp1, hbx1, hbp1, h13a⟩,
+    ⟨S1, S1', l, w5335, hmem2, hrsp2, h15b, hbxb, h13b, hbpb⟩,
+    ⟨S2, w5340, hw3, hrsp3, hrdi3, hwc, hwl, hw0, hw4, hwr⟩⟩ := hW
+  have htF : D.t + 24 + 16 ≤ frameBytes := by
+    have : frameBytes = 2696 := rfl
+    unfold PushCode.t; omega
   set hdr := P + BitVec.ofNat 64 (24 * kk) with hhdr
   set row := Q + BitVec.ofNat 64 (24 * r) with hrow
-  -- `5330`: the last chunk's header.
+  -- `i0`: the last chunk's header.
   have hwf0 : (c.env y [] [] 0).WFRo := h.env_wf_mapped hF.mapped (by simp) (by simp) (by simp)
   have hm0 : Match (c.env y [] [] 0) sNone y :=
     hF.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
-  obtain ⟨hmem1, hrsp1, hbx1, hbp1, h13a, -, -⟩ := l5330
   refine walk_then hpl w5330 hwf0 ⟨trivial, trivial⟩ rfl hm0
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have hd1 : st1.data.dmem = y.dmem := hm1.dmem_eq_ro hwf0 hmem1
@@ -77,8 +88,8 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
     refine (hm1.regs .rbp _ hbp1).trans ?_
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx]
   have h13_1 : reg st1.data .r13 = P := (reg_kept hm1 h13a).trans h13
-  -- `5335`: the last chunk's length against its capacity.
-  set env1 := c.env st1.data [(hdr, 24)] [] (Host.addrOf (k + 5340)).toBitVec with henv1
+  -- `i1`: the last chunk's length against its capacity.
+  set env1 := c.env st1.data [(hdr, 24)] [] (Host.addrOf (k + D.i2)).toBitVec with henv1
   have hwf1 : env1.WFRo := h.env_wf_mapped hF1.mapped
     (fun x hx ↦ by
       simp only [List.mem_singleton] at hx; subst hx
@@ -103,19 +114,18 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
   have hcap5 : env1.load 5 0 8 = BitVec.ofNat 64 chunkRows := by
     apply E1.load_of_wordAt
     rw [hb5]; show WordAt st1.data.dmem _ _ _; rw [hd1]; simpa using hcap
-  have hne5 : (SBool.not (.cmp .eq .W64 (.load 5 16 8) (.load 5 0 8))).eval env1 = true := by
-    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hlen5, hcap5, Bool.not_eq_true',
+  have hne5 : chunkRoomC.eval env1 = true := by
+    simp only [chunkRoomC, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hlen5, hcap5, Bool.not_eq_true',
       beq_eq_false_iff_ne, ne_eq]
     intro h'
     have := congrArg BitVec.toNat h'
     rw [E1.toNat_ofNat_lt (by unfold chunkRows at *; omega),
       E1.toNat_ofNat_lt (by unfold chunkRows; omega)] at this
     omega
-  obtain ⟨hmem2, hrsp2, h15b, hbxb, h13b, hbpb, -, -⟩ := l5335
   refine walk_then hpl w5335 hwf1 ⟨trivial, rfl, trivial⟩ hpc1 hm1'
     ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, fun st2 ⟨_, hc, _⟩ ↦ Bool.noConfusion (hne5.symm.trans hc.1),
       trivial⟩
-  -- `5340`: the row.
+  -- `i2`: the row.
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq_ro hwf1 hmem2
   have hdm : st2.data.dmem = y.dmem := hd2.trans hd1
   have hF2 : FrameAt c s L st2.data :=
@@ -163,22 +173,23 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
         rw [hb5']; exact endA_eval h13_2 hrbp2
       · show rowA.eval env2 = env2.base 6 + BitVec.ofInt 64 0
         rw [hb6']; exact rowA_eval hptr6 hr15)
-  obtain ⟨hw3, hrsp3, hrdi3, hwc, hwl, hw0, hw4, hw8, hw12, hw16, hw20⟩ := l5340
   refine walk_then hpl w5340 hwf2 ⟨trivial, trivial⟩ hpc2 hm2'
     ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
   have hnwF : NoWrap (c.R - 8#64) frameBytes := h.frame_noWrap
   have hb0r : env2.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hb5r : env2.regions[5]? = some (hdr, 24) := rfl
   have hb6r : env2.regions[6]? = some (row, 24) := rfl
-  have hA1 : c.slot 1608 = c.R - 8#64 + BitVec.ofNat 64 1616 := by
-    simpa using c.slot_add 1608 0
+  have hA1 : c.slot (D.t + 24) = c.R - 8#64 + BitVec.ofNat 64 (D.t + 24 + 8) := by
+    simpa using c.slot_add (D.t + 24) 0
   -- The row count, the chunk's length.
-  have hcntv : (Sym.bin .add .W64 (.load 0 1616 8) (.lit 1)).eval env2 = BitVec.ofNat 64 (n + 1) := by
-    have hl : env2.load 0 1616 8 = BitVec.ofNat 64 n := slot_load (o := 1608) (hdm ▸ hcnt)
+  have hcntv : (Sym.bin .add .W64 (.load 0 (D.t + 24 + 8) 8) (.lit 1)).eval env2 =
+      BitVec.ofNat 64 (n + 1) := by
+    have hl : env2.load 0 (D.t + 24 + 8) 8 = BitVec.ofNat 64 n :=
+      slot_load (o := D.t + 24) (hdm ▸ hcnt)
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hl]
     rw [BitVec.ofNat_add]
-  have hcntW : WordAt st3.data.dmem (c.slot 1608) 8 (n + 1) := by
-    have := wordAt_of_write hm3 hb0r (o := 1616) (n := 8) (by decide) hwc
+  have hcntW : WordAt st3.data.dmem (c.slot (D.t + 24)) 8 (n + 1) := by
+    have := wordAt_of_write hm3 hb0r (o := D.t + 24 + 8) (n := 8) htF hwc
       (by rw [hcntv, E1.toNat_ofNat_lt hn1]; exact hn1)
     rwa [hcntv, E1.toNat_ofNat_lt hn1, ← hA1] at this
   have hr15' : env2.regs .r15 = BitVec.ofNat 64 r := hr15
@@ -191,23 +202,20 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
       (by rw [hlv, E1.toNat_ofNat_lt hl64]; exact hl64)
     rwa [hlv, E1.toNat_ofNat_lt hl64] at this
   -- The row's fields.
-  obtain ⟨i1, i2, i3, i4, hI⟩ := hEins
+  obtain ⟨v8, hw8⟩ := hwr 8 (by simp)
+  obtain ⟨v12, hw12⟩ := hwr 12 (by simp)
+  obtain ⟨v16, hw16⟩ := hwr 16 (by simp)
+  obtain ⟨v20, hw20⟩ := hwr 20 (by simp)
   have hpc32 : pc < 2 ^ 32 := E1.wordAt_lt hpc
   have hfp32 : fp < 2 ^ 32 := E1.wordAt_lt hfp
   have hv0 : (Sym.load 0 28 4).eval env2 = BitVec.ofNat 64 pc := slot_load (o := 20) (hdm ▸ hpc)
   have hv4 : (Sym.load 0 100 4).eval env2 = BitVec.ofNat 64 fp := slot_load (o := 92) (hdm ▸ hfp)
-  let v8 : Sym := .un .trunc .W32 (.load 0 728 8)
-  let v12 : Sym := .un .trunc .W32 (.reg .r14)
-  let v16 : Sym := .un .trunc .W32 (.reg .r12)
-  let v20 : Sym := .un .trunc .W32 (.load 0 1272 8)
-  let cs : List Nat := [(v8.eval env2).toNat, (v12.eval env2).toNat, (v16.eval env2).toNat]
-  let br : Nat := (v20.eval env2).toNat
-  have hrf : rowFields e cs br = [(0, 4, e.pc.toNat), (4, 4, e.fp.toNat), (8, 4, cs.getD 0 0),
-      (12, 4, cs.getD 1 0), (16, 4, cs.getD 2 0), (20, 4, br)] := by
-    simp only [rowFields, hI]; rfl
+  let cs : List Nat := [((Sym.un .trunc .W32 v8).eval env2).toNat,
+    ((Sym.un .trunc .W32 v12).eval env2).toNat, ((Sym.un .trunc .W32 v16).eval env2).toNat]
+  let br : Nat := ((Sym.un .trunc .W32 v20).eval env2).toNat
   have hfs : ∀ f ∈ rowFields e cs br,
       WordAt st3.data.dmem (row + BitVec.ofNat 64 f.1) f.2.1 f.2.2 := by
-    rw [hrf]
+    rw [hrf cs br rfl]
     intro f hf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
     rcases hf with rfl | rfl | rfl | rfl | rfl | rfl
@@ -224,7 +232,7 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
     · exact wordAt_of_write hm3 hb6r (o := 20) (n := 4) (by decide) hw20 (Set.trunc_lt _)
   -- What the leaf wrote.
   have hs3 := hm3.sameOutside_within hwf2 hw3
-  have hsame : ∀ p, ¬ InRange (c.slot 1608) 8 p → ¬ InRange (hdr + 16#64) 8 p →
+  have hsame : ∀ p, ¬ InRange (c.slot (D.t + 24)) 8 p → ¬ InRange (hdr + 16#64) 8 p →
       ¬ InRange row 24 p → st3.data.dmem.get? p = y.dmem.get? p := fun p h1 h2 h3 ↦ by
     rw [← hdm]
     refine hs3 p fun hw ↦ ?_
@@ -233,7 +241,7 @@ theorem rowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt 
     rcases hq with rfl | rfl | rfl <;> simp only at hq1 hq2
     · rw [hb0r, Option.some.injEq, Prod.mk.injEq] at hbq
       obtain ⟨rfl, rfl⟩ := hbq
-      exact h1 (by rw [hA1]; exact (inRange_off_iff hnwF (by decide)).2 ⟨hq1, by omega⟩)
+      exact h1 (by rw [hA1]; exact (inRange_off_iff hnwF (by omega)).2 ⟨hq1, by omega⟩)
     · rw [hb5r, Option.some.injEq, Prod.mk.injEq] at hbq
       obtain ⟨rfl, rfl⟩ := hbq
       exact h2 ((inRange_off_iff hnwH (by decide)).2 ⟨hq1, by omega⟩)

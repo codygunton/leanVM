@@ -27,8 +27,8 @@ import ProverAsm.Heavy
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `WitnessHeap` (tags `0`–`7`),
   `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`), and the op
-  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`,
-  `NewChunkXOk`) and `JUMP`'s (`TakenOk`).
+  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`)
+  and `JUMP`'s (`TakenOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `Log2Ceil` (`8`), `BitDecompose` (`9`),
   `BitDecomposeExp` (`10`), `WindowsExp` (`12`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
   `opOk_xorMul_of_pieces`, with `qPutOk`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
@@ -113,7 +113,6 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   print : HintOk K rt S 15
   keccak : OpOk K rt S 5
   quot : E3.Xor.QuotOk K rt S
-  newChunkX : E3.Xor.NewChunkXOk K rt S
   taken : E3.Jump.TakenOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
@@ -121,7 +120,8 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
   have hXM := E3.Xor.opOk_xorMul_of_pieces U.quot
-    (E3.Xor.qPutOk C.memGrow C.memConflict C.memSpread) U.newChunkX C.memGrow C.memConflict
+    (E3.Xor.qPutOk C.memGrow C.memConflict C.memSpread) C.malloc C.drowVecGrowOne C.memGrow
+    C.memConflict
     C.memSpread C.readsGrowOne C.execErrorNew babyBlocksPos
   have hL2 : HintOk K rt S 8 := E2.Log2Ceil.hintOk_log2Ceil C.memGrow C.memConflict
     C.memSpread C.execErrorNew C.memHeapBase

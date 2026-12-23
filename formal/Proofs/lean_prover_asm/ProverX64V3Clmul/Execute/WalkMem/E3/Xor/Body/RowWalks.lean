@@ -16,6 +16,12 @@ From the result's bump (`5590`, `.LBB484_836`) to the back edge (`5720`):
   `5691`.
 - `rM0`, `rM1`, `rM2` (from `5641`) and `rX0`, `rX1`, `rX2` (from `5691`): the last chunk's header,
   its length against its capacity, the row (as `Deref`'s `w5330`, `w5335`, `w5340`).
+- `nM0`, `nM1`, `nM2` (from `5620`) and `nX0`, `nX1`, `nX2` (from `5670`): `malloc`, its result
+  (`grow_one` of the table's chunks when full), the new chunk's header (as `Deref`'s `w5309`,
+  `w5314`, `w5322`).
+
+`mulPush` and `xorPush` name the two copies of the push (`PushCode`); `rowWalks_mul`,
+`newChunkWalks_mul`, `rowWalks_xor` and `newChunkWalks_xor` are their walks' facts.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Xor
@@ -23,36 +29,6 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3.Xor
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
-
-/-- The last chunk's length against its capacity (`cmpq -24(%r13,%rbp,8), %r15`). -/
-@[expose] public def fullC : SBool := .not (.cmp .eq .W64 (.load 5 16 8) (.load 5 0 8))
-
-/-- **A push into the last chunk's walks** (`i0` the header, `i1` the capacity test, `i2` the row,
-to the back edge `5720`), the table's 32 bytes at slot `t` (its row count at region `0`'s
-`t + 32`), as `Deref`'s `w5330`, `w5335`, `w5340`: the last chunk's header in RBX (`lastHdr`,
-RBP `3 n`); not full, R15 its length; the row's six `u32`s (the pc, `fp`, three values, a fourth),
-the chunk's length and the row count one more, EDI the pc. -/
-@[expose] public def RowWalksAt (i0 i1 i2 t : Nat) : Prop :=
-  (∃ S, run code jt [i1] i0 E3.Set.sNone = some [⟨[], S, .at i1⟩] ∧
-    S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧
-    S.reg .rbx = some (.ite (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx))
-      (.lit 0))) lastHdr (.reg .rbx)) ∧
-    S.reg .rbp = some (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) ∧
-    S.reg .r13 = some (.reg .r13)) ∧
-  (∃ S S' l, run code jt [i2] i1 s5335 = some [⟨[(fullC, true)], S, .at i2⟩,
-      ⟨[(fullC, false)], S', .call l i2⟩] ∧
-    S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.load 5 16 8) ∧
-    S.reg .rbx = some (.ptr 5 0) ∧ S.reg .r13 = some (.reg .r13) ∧
-    S.reg .rbp = some (.reg .rbp)) ∧
-  (∃ S, run code jt [5720] i2 s5340 = some [⟨[], S, .at 5720⟩] ∧
-    writesWithin S [(0, t + 32, t + 40), (5, 16, 24), (6, 0, 24)] = true ∧
-    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rdi = some (.load 0 28 4) ∧
-    (∀ i < 8, findWrite 0 (t + 32 + i) S.mem =
-      some (.bin .add .W64 (.load 0 (t + 32) 8) (.lit 1), i)) ∧
-    (∀ i < 8, findWrite 5 (16 + i) S.mem = some (.bin .add .W64 (.reg .r15) (.lit 1), i)) ∧
-    (∀ i < 4, findWrite 6 i S.mem = some (.load 0 28 4, i)) ∧
-    (∀ i < 4, findWrite 6 (4 + i) S.mem = some (.load 0 100 4, i)) ∧
-    ∀ o ∈ [8, 12, 16, 20], ∃ v, ∀ i < 4, findWrite 6 (o + i) S.mem = some (.un .trunc .W32 v, i))
 
 set_option Elab.async false
 
@@ -76,13 +52,27 @@ public theorem rB_panic : rB.S0.mem = [] := by decide +kernel
 sym_walk rM0 := run code jt [5646] 5641 E3.Set.sNone
 sym_walk rM1 := run code jt [5651] 5646 s5335
 sym_walk rM2 := run code jt [5720] 5651 s5340
+sym_walk nM0 := run code jt [5625] 5620 s5309
+sym_walk nM1 := run code jt [8304, 5633] 5625 E3.Set.sNone
+sym_walk nM2 := run code jt [5641] 5633 (s5322 1520)
 
 sym_walk rX0 := run code jt [5696] 5691 E3.Set.sNone
 sym_walk rX1 := run code jt [5701] 5696 s5335
 sym_walk rX2 := run code jt [5720] 5701 s5340
+sym_walk nX0 := run code jt [5675] 5670 s5309
+sym_walk nX1 := run code jt [8304, 5683] 5675 E3.Set.sNone
+sym_walk nX2 := run code jt [5691] 5683 (s5322 1488)
 
-/-- `Mul`'s push into the last chunk of its table (`1520(%rsp)`). -/
-public theorem rowWalks_mul : RowWalksAt 5641 5646 5651 1520 :=
+/-- `Mul`'s copy of the push: its `Drow` table (`1`, `1520(%rsp)`), from `5620` and `5641`. -/
+@[expose] public def mulPush : PushCode :=
+  { j := 1, iM := 5620, iR := 5625, iH := 5633, i0 := 5641, i1 := 5646, i2 := 5651 }
+
+/-- `Xor`'s copy of the push: its `Drow` table (`0`, `1488(%rsp)`), from `5670` and `5691`. -/
+@[expose] public def xorPush : PushCode :=
+  { j := 0, iM := 5670, iR := 5675, iH := 5683, i0 := 5691, i1 := 5696, i2 := 5701 }
+
+/-- `Mul`'s push into the last chunk of its table. -/
+public theorem rowWalks_mul : RowWalksAt mulPush :=
   ⟨⟨_, rM0, by decide +kernel⟩, ⟨_, _, _, rM1, by decide +kernel⟩,
     ⟨_, rM2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel, by decide +kernel, by
@@ -94,8 +84,12 @@ public theorem rowWalks_mul : RowWalksAt 5641 5646 5651 1520 :=
         · exact ⟨.reg .r12, by decide +kernel⟩
         · exact ⟨.load 0 1272 8, by decide +kernel⟩⟩⟩
 
-/-- `Xor`'s push into the last chunk of its table (`1488(%rsp)`). -/
-public theorem rowWalks_xor : RowWalksAt 5691 5696 5701 1488 :=
+/-- `Mul`'s push into a new chunk of its table. -/
+public theorem newChunkWalks_mul : NewChunkWalksAt mulPush :=
+  ⟨⟨_, nM0, by decide +kernel⟩, ⟨_, _, _, nM1, by decide +kernel⟩, ⟨_, nM2, by decide +kernel⟩⟩
+
+/-- `Xor`'s push into the last chunk of its table. -/
+public theorem rowWalks_xor : RowWalksAt xorPush :=
   ⟨⟨_, rX0, by decide +kernel⟩, ⟨_, _, _, rX1, by decide +kernel⟩,
     ⟨_, rX2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel, by decide +kernel, by
@@ -106,5 +100,9 @@ public theorem rowWalks_xor : RowWalksAt 5691 5696 5701 1488 :=
         · exact ⟨.reg .r14, by decide +kernel⟩
         · exact ⟨.reg .r12, by decide +kernel⟩
         · exact ⟨.load 0 1272 8, by decide +kernel⟩⟩⟩
+
+/-- `Xor`'s push into a new chunk of its table. -/
+public theorem newChunkWalks_xor : NewChunkWalksAt xorPush :=
+  ⟨⟨_, nX0, by decide +kernel⟩, ⟨_, _, _, nX1, by decide +kernel⟩, ⟨_, nX2, by decide +kernel⟩⟩
 
 end ProverX64V3Clmul.Execute.WalkMem.E3.Xor
