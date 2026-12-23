@@ -102,7 +102,7 @@ theorem from_E (H : r.Hyp k) (hP1 : r.From k P1 r.qP1) (hV1 : r.From k V1 r.qV1)
       exact ⟨h1, h2⟩
     refine ⟨fun p hp ↦ .inl (inRange_nat (by have := hin p hp; omega) (by
         have := hin p hp; unfold segBytes; omega)),
-      Hd.ensure hk (fun p hp ↦ hsame p fun h ↦ hp (inRange_nat (by rw [e248]; exact (hin p h).1)
+      Hd.ensure hk (fun p _ hp ↦ hsame p fun h ↦ hp (inRange_nat (by rw [e248]; exact (hin p h).1)
         (by rw [e248]; exact (hin p h).2))) ?_, trivial⟩
     exact write_word hm hw (w := ⟨1, 248, 8, usedS 56⟩) (List.mem_singleton_self _)
       (reg1 (A := E) (more := []) rfl hg) (by decide)
