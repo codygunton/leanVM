@@ -386,7 +386,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hpr1 := PR.frame hpre hpr hb1 (fun _ _ => rfl) hso1 hk1 (fun y h => (hR y h).imp_right (sponge_arg hpre))
     (psHdr_not hpre hR) hpr.rest fun σ' hp => PsAt.frame hpre hp hso1 hk1 hR (ln_stored hA0 hA hc hm hst)
   have hpa1 := hpr1.proofApart
-  obtain ⟨σ, hrt, hlive, hpool, hcl, ⟨pv, hP, hprov, hrc⟩, hly⟩ := hpr1.rt
+  obtain ⟨σ, hrt, hlive, hpool, hcl, ⟨pv, hP, hprov, hrc⟩, hly, -⟩ := hpr1.rt
   have hpf := hP.2.1
   have hla : LiveApart σ st1.data.dmem := hrt.2.1.1
   have hdj := hP.2.2.2.2.2.2
@@ -627,7 +627,8 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   have hkeep : ∀ b ∈ σ.live, b ∉ pv.block 1 → b ∈ σ'.live := fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩)
   refine ⟨hce, fresh2_none (by rw [hRl]), fun q hq => ?_, (fun q hq => by rw [hRb] at hq; cases hq), hdf2,
     ⟨⟨Base.next (fun _ _ => rfl) hb1 hdf2, hpr.D, hpr.D64, hpr.task, hpr.rest, hpa2, σ', hrt2,
-      fun b hb h1 h2 => hkeep b (hlive b hb h1 h2) fun hin => ?_, ?_, fun t => ?_, hpsAt2, fun t => ?_⟩,
+      fun b hb h1 h2 => hkeep b (hlive b hb h1 h2) fun hin => ?_, ?_, fun t => ?_, hpsAt2, fun t => ?_,
+      trivial⟩,
       hla0, pv'.cap.toNat, hraw.1, by omega⟩⟩
   · -- the alias: `ps` the region's base
     rw [hRa] at hq
