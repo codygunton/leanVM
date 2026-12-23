@@ -1,13 +1,13 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Plan
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
 /-!
 # `walk::<Segment>`'s `Set` handler (x86-64), `row`: the cuts
 
 Directives of `ProverX64V3Clmul.Execute.SegmentsSegment.code` (the assembly's `.LBB520_*` in
-parentheses), on `RowKit`'s frame (`RowKit.mkCut`), `bump`'s cuts from `RowKit.Bump.Plan`'s
+parentheses), on `RowKit`'s frame (`RowKit.mkCut`), `bump`'s cuts from `RowKit.Bump.Cuts`'
 constructors with `Set`'s directives and registers. The code inlines `bump` with the cell `c` at
 `48(%rsp)` and `64(%rsp)`, `c + 1` at `96(%rsp)`; the row's table is `2`.
 

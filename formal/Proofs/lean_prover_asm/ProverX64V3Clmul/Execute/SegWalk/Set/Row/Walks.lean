@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Row.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Walks
 public meta import ProverX64V3Clmul.Execute.SegWalk.Set.Row.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
