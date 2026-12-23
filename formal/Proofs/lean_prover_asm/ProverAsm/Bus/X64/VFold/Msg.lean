@@ -53,12 +53,15 @@ end
 
 public section
 
-/-- `MsgQ` reads the ghosts 33 and 100 to 159 only. -/
-theorem MsgQ.keep {m : Vertical.Message} {g g' : Nat → BitVec 64} (h : MsgQ m g) (h33 : g' 33 = g 33)
-    (hm : ∀ j < 60, g' (100 + j) = g (100 + j)) : MsgQ m g' := by
-  refine ⟨by rw [h33]; exact h.blk, fun k hk c hc => ?_, fun j hj => by
-    rw [show 148 + j = 100 + (48 + j) by omega, hm (48 + j) (by omega), ← show 148 + j = 100 + (48 + j) by omega]
+/-- `MsgQ` reads the ghosts 33 and 100 to 159 only: a message of the same sums and total, its block
+ghost 33's. -/
+theorem MsgQ.keepB {m m' : Vertical.Message} {g g' : Nat → BitVec 64} (h : MsgQ m g)
+    (hb : (g' 33).toNat = m'.block) (hs : m'.sums = m.sums) (ht : m'.total = m.total)
+    (hm : ∀ j < 60, g' (100 + j) = g (100 + j)) : MsgQ m' g' := by
+  refine ⟨hb, fun k hk c hc => ?_, fun j hj => by
+    rw [show 148 + j = 100 + (48 + j) by omega, hm (48 + j) (by omega), ← show 148 + j = 100 + (48 + j) by omega, ht]
     exact h.tot j hj⟩
+  rw [hs]
   obtain ⟨j0, j1, j2, j3, e0, e1, e2, e3, hv⟩ := h.sums k hk c hc
   have hr : ∀ {q j}, ghostOf Add.accFacts (.acc k c q) = some j → g' j = g j := fun {q j} hj => by
     have := ghostOf_mem hj
@@ -66,6 +69,11 @@ theorem MsgQ.keep {m : Vertical.Message} {g g' : Nat → BitVec 64} (h : MsgQ m 
     obtain ⟨n, hn, rfl, -⟩ := this
     exact hm n (by omega)
   exact ⟨j0, j1, j2, j3, e0, e1, e2, e3, by rw [hr e0, hr e1, hr e2, hr e3]; exact hv⟩
+
+/-- `MsgQ` reads the ghosts 33 and 100 to 159 only. -/
+theorem MsgQ.keep {m : Vertical.Message} {g g' : Nat → BitVec 64} (h : MsgQ m g) (h33 : g' 33 = g 33)
+    (hm : ∀ j < 60, g' (100 + j) = g (100 + j)) : MsgQ m g' :=
+  h.keepB (by rw [h33]; exact h.blk) rfl rfl hm
 
 /-- **A group's step of the message**, from the task's first group on. -/
 theorem vmsgAt_succ {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {i n : Nat}
