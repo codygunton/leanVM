@@ -464,6 +464,18 @@ theorem gCsv [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)
   simp only
   rw [h2]
 
+theorem condUlt [Kraken.Labels] {env : Env} {a b : Sym}
+    (h : (SBool.cmp .ult .W64 a b).eval env = true) : BitVec.ult (a.eval env) (b.eval env) = true := by
+  simpa [SBool.eval, CmpOp.apply] using h
+
+theorem condEq [Kraken.Labels] {env : Env} {a b : Sym}
+    (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = false) : a.eval env = b.eval env := by
+  simpa [SBool.eval, CmpOp.apply] using h
+
+theorem condNe [Kraken.Labels] {env : Env} {a b : Sym}
+    (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = true) : a.eval env ≠ b.eval env := by
+  simpa [SBool.eval, CmpOp.apply] using h
+
 /-- A ghost's test against `0`. -/
 theorem cnd0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = b) : env.vars j = 0#64 ↔ b = true := by

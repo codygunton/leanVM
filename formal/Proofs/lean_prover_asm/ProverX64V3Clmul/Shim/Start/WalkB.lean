@@ -491,9 +491,9 @@ theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
       unfold SC.tot; rw [he]; rfl)
     obtain ⟨-, hlen, hbs, hR⟩ := hne hne'
     have hap : c.aptr 3 = c.pNB := by
-      simp only [SC.aptr, areaPtr, SC.cnt, SC.ptr, hdrW]
-      simp [h0]
-      sorry
+      show areaPtr (c.ptr 3) (c.cnt 3) (if 3 = 3 then 1 else 8) = c.pNB
+      rw [show c.cnt 3 = c.tot from rfl, show c.ptr 3 = c.pNB from rfl]
+      simp [areaPtr, h0]
     rw [hap]
     have hpt : c.pNB < 2 ^ 64 := ptr_lt h (j := 3) (by decide)
     refine ⟨?_, fun t ht ↦ ?_⟩
@@ -510,6 +510,103 @@ theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
       refine ⟨hR _ hk, ?_⟩
       rw [hbs _ hk, ← nameBytes_get c hj (by rw [← c.sz_eq hj]; exact ht),
         List.getElem?_eq_getElem hk]
+
+/-- `NamesJ` for ghosts that agree on its own. -/
+theorem NamesJ.congr {d : DataMem} {g g' : Nat → BitVec 64} {j : Nat} (hN : NamesJ c d g j)
+    (he : ∀ k, k = 30 ∨ k = 31 ∨ (120 ≤ k ∧ k ≤ 124) → g' k = g k) : NamesJ c d g' j := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hN
+  rw [← he 31 (by omega)] at h7 h8
+  exact ⟨by rw [he 30 (by omega)]; exact h1, h2, by rw [he 120 (by omega)]; exact h3,
+    by rw [he 121 (by omega)]; exact h4, by rw [he 122 (by omega)]; exact h5,
+    by rw [he 124 (by omega)]; exact h6, h7, h8⟩
+
+/-- `GA` for ghosts that agree on its own. -/
+theorem GA.congr {g g' : Nat → BitVec 64} (hg : GA c 8 8 g)
+    (he : ∀ k, 100 ≤ k → k < 116 → g' k = g k) : GA c 8 8 g' :=
+  ⟨fun j hj ↦ by rw [he _ (by omega) (by omega)]; exact hg.1 j hj,
+    fun j hj ↦ by rw [he _ (by omega) (by omega)]; exact hg.2 j hj⟩
+
+/-- **`l44`'s walk**: name `j`'s byte count within the bytes left (the other side dead);
+`from_utf8` on its bytes, to `u8R`. -/
+theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S)
+    {Q : MachineState → Prop}
+    (kU : ∀ g s, AtS c u8R (PU8R c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c l44 (PL44 c) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hrs : l44.rs.take 6 = baseRs := rfl
+  obtain ⟨j, hj, hb, hN, h123, hg⟩ := hA.p
+  have hn0 : c.A.names.length ≠ 0 := by omega
+  obtain ⟨-, hRN, hwordN⟩ := nl_word h hn0 hj
+  have htot := tot_lt h
+  have hle := c.off_sz_le hj
+  have hb6 : (l44.envAt c.k g s.data).base 6 = BitVec.ofNat 64 (c.pNL + 8 * j) := by
+    have hal := hA.m.aliases (.bin .add .W64 (.var 109) (.bin .mul .W64 (.var 120) (.lit 8))) 6 0
+      (by decide)
+    have e : (Sym.bin .add .W64 (.var 109) (.bin .mul .W64 (.var 120) (.lit 8))).eval
+        (l44.envAt c.k g s.data) = BitVec.ofNat 64 (c.pNL + 8 * j) := nl_addr hn0 hg hN.2.2.1
+    rw [e, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
+    exact hal.symm
+  have hload : (l44.envAt c.k g s.data).load 6 0 8 = BitVec.ofNat 64 (c.sz j) := by
+    rw [load8, hb6]
+    show BitVec.ofNat 64 (wordOf s.data.dmem (BitVec.ofNat 64 (c.pNL + 8 * j) + BitVec.ofNat 64 0) 8) = _
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero,
+      ProverX64V3Clmul.Shim.wordOf_congr fun i hi ↦ hb.2.2.1 _ (hRN i hi).1 (hRN i hi).2, hwordN]
+  have hszlt : c.sz j < 2 ^ 64 := by omega
+  have hoff : c.tot - c.off j < 2 ^ 64 := by omega
+  refine At2.walk hp hA wL44 ⟨trivial, rfl, trivial⟩
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- Past the bytes left: dead.
+    exfalso
+    have hu := condUlt hc.1
+    rw [show (Sym.var 123).eval (l44.envAt c.k g s.data) = g 123 from rfl,
+      show (Sym.load 6 0 8).eval (l44.envAt c.k g s.data) = (l44.envAt c.k g s.data).load 6 0 8
+        from rfl, h123, hload] at hu
+    simp only [BitVec.ult, toNat_ofNat_lt hszlt, toNat_ofNat_lt hoff, decide_eq_true_eq] at hu
+    omega
+  · -- `from_utf8` on name `j`'s bytes.
+    have hw : writesWithin wL44.S1 dirty0 = true := by decide +kernel
+    obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw (by decide +kernel) hb
+    obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin1, hhole1⟩ := hb1
+    have hrsp : rspOf s1.data = c.base := by
+      have := leaf_ptr0 (A := l44) rfl hA.fixed hm (r := .rsp) (o := 0) (by decide +kernel)
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+      exact this
+    have hrdi : reg s1.data .rdi = c.base + BitVec.ofNat 64 24 :=
+      leaf_ptr0 rfl hA.fixed hm (r := .rdi) (o := 24) (by decide +kernel)
+    have hrsi : reg s1.data .rsi = BitVec.ofNat 64 (c.aptr 3 + c.off j) :=
+      (hm.regs .rsi (.var 124) (by decide +kernel)).trans hN.2.2.2.2.2.1
+    have hrdx : reg s1.data .rdx = BitVec.ofNat 64 (c.sz j) :=
+      (hm.regs .rdx (.load 6 0 8) (by decide +kernel)).trans hload
+    have := h.rsp
+    have hbt := SC.base_toNat h
+    have hfsz : fsz = 976 := rfl
+    obtain ⟨hmo, hnwo, hapo, hno, hgo⟩ :=
+      objFrame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
+    obtain ⟨hnwb, hbyt⟩ := name_bytes h hj
+    have hsz := c.sz_eq hj
+    have hpre : FromUtf8Pre c.S c.A.names[j].toUTF8.toList s1.data := by
+      refine ⟨hdf1, (rtpre_of h hn hk1 hrsp).1, hS24, by rw [hrdi]; exact hmo, by rw [hrdi]; exact hnwo,
+        by rw [hrdi]; exact hapo, fun t htl ↦ ?_, by rw [hrdx, toNat_ofNat_lt hszlt, hsz],
+        by rw [hrsi, ← hsz]; exact hnwb, fun hne ↦ ?_,
+        utf8At h hrs rfl hA hb hm hw (by decide +kernel) hrsp⟩
+      · rw [hrsi]
+        obtain ⟨hR, hget⟩ := hbyt t (by rw [hsz]; exact htl)
+        rw [hin1 _ hR (by rw [hget, List.getElem?_eq_getElem htl]; rfl), hget,
+          List.getElem?_eq_getElem htl]
+      · rw [hrsi]
+        have hpos : 0 < c.sz j := by
+          rw [hsz]; exact List.length_pos_iff.mpr hne
+        unfold ProverAsm.Statement.stackOf at *
+        rw [hrsp, ← hsz]
+        have hsb : (c.base - BitVec.ofNat 64 c.S).toNat = c.base.toNat - c.S := by
+          rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+          omega
+        refine apart_of_bytes hnwb (by unfold NoWrap; omega) hpos (by omega) fun i hi hin ↦ ?_
+        obtain ⟨t, ht', he⟩ := ProverX64V3Clmul.Shim.inRange_exists hnwb hin
+        refine (h.areas _ (hbyt t ht').1).2.1 ?_
+        rw [← he, ← stack_scratch h, inRange_iff (by omega), toNat_add_ofNat _ _ (by omega), hsb]
+        omega
+    sorry
 
 end
 
