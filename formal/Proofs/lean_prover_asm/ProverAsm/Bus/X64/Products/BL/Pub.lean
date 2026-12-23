@@ -15,8 +15,8 @@ publication's offsets `PubOff`, the workers' array as at the entry). `ParkerApar
 - `XP.frameF`: the cut's facts across writes to the stack and off the heap but for the pool's;
 - `stop1045`, `stop1052`: the publication's slow paths refuted (the dispatch lock free, no thread
   panicking);
-- `c748_c782`, `c748_c1013`: the publication (`PoolMid.of_now`, `PoolMid.write`), to `drain` or
-  to the wake loop's first worker (`XW`).
+- `c748_c782`: the publication (`PoolMid.of_now`, `PoolMid.write`), to `drain` (to the wake loop:
+  `Wake.lean`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -37,13 +37,6 @@ set_option Elab.async false
 abbrev PoolPub [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (X : Nat → Prop) (σ : RtState) (d : DataMem) : Prop :=
   PoolMid X σ0 m0 σ T pool wp cell sc (freedB a) d ∧ ArrKept m0 wp T d
-
-/-- **At the wake loop's head** (`c1013`), worker `k + 1`'s turn: the workers' array (70), the
-loop's end (71, `24 (T - 1)`), the offset (81, `24 k`) and the worker's block (82). -/
-def XW (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
-    (t : Fin 3) (pool wp : BitVec 64) : RtState → (Nat → BitVec 64) → MachineData → Prop :=
-  fun σ g d => XP σ0 m0 T lines a t pool σ g d ∧ g 70 = wp ∧ g 71 = BitVec.ofNat 64 (24 * (T - 1)) ∧
-    ∃ k, k + 1 < T ∧ g 81 = BitVec.ofNat 64 (24 * k) ∧ g 82 = wAddr wp (k + 1)
 
 /-- The ghosts `XP` reads: `XN`'s, `next`'s length (62) and the pool (69). -/
 def XPG (j : Nat) : Prop :=

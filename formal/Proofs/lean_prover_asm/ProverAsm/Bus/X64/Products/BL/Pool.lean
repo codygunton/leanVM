@@ -78,13 +78,12 @@ theorem PoolArr.poolMem {T : Nat} {d : DataMem} {x : BitVec 64} (h : PoolArr poo
 theorem PoolArr.foot {T : Nat} {x : BitVec 64} (h : PoolArr pool wp T x) : PoolFoot T pool wp cell sc x :=
   h.elim .inl fun h => .inr (.inl h)
 
-/-- **A constant's byte is not the pool's nor the array's**: a table's (`RodataBytes`,
-`rodata_not`), or a static a dispatch reads (`SharedApart`). -/
-theorem const_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Label × Nat}
-    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬PoolArr pool wp T (addrOf c.1 + BitVec.ofNat 64 i) := by
+/-- **A constant's byte is not the pool's memory**: a table's (`RodataBytes`, `rodata_not`), or a
+static a dispatch reads (`SharedApart`). -/
+theorem const_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Label × Nat}
+    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬PoolMem pool wp T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := by
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  intro hx
-  have hm : PoolMem pool wp T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := hx.poolMem
+  intro hm
   simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
   · exact (E.rodata_not hpre ⟨_, List.mem_map_of_mem (List.mem_of_mem_take ht), inRange_add_self hi⟩).2.2.2.1 hm
@@ -92,21 +91,30 @@ theorem const_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
   · exact hsa.1 _ hm (.inr (.inl (inRange_add_self hi)))
   · exact hsa.1 _ hm (.inr (.inr (.inr (inRange_add_self hi))))
 
-/-- **A base region's byte is not the pool's nor the array's** (`Std.byte`'s cases): the stack's,
-an argument's, a GOT slot's (`GotApart`) or a constant's. -/
-theorem base_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+/-- **A base region's byte is not the pool's memory** (`Std.byte`'s cases): the stack's, an
+argument's, a GOT slot's (`GotApart`) or a constant's (`SharedApart`). -/
+theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (h : scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
-      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) : ¬PoolArr pool wp T x := by
+      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) : ¬PoolMem pool wp T m0.dmem x := by
   intro hx
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hd : DispatchReads pool wp T cell m0.dmem x := .inl hx.poolMem
-  rcases h with h | h | ⟨l, hl, h⟩ | ⟨c, hc, h⟩
+  have hd : DispatchReads pool wp T cell m0.dmem x := .inl hx
+  rcases h with h | ⟨r, hr, hxr⟩ | ⟨l, hl, h⟩ | ⟨c, hc, h⟩
   · exact (hsa.2.2.2 x hd).1 h
-  · exact R.PoolFoot.not_regions hpre h hx.foot
+  · have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
+      List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
+    exact (hsa.2.2.2 x hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
     exact (hsa.2.2.2 _ hd).2.2.1 l (gots_runtime l hl) i hi (by unfold InRange; simp)
   · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
-    exact const_not_foot hpre hc hi hx
+    exact const_not_poolMem hpre hc hi hx
+
+/-- **A base region's byte is not the pool's nor the array's** (`base_not_poolMem`). -/
+theorem base_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (h : scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
+      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) : ¬PoolArr pool wp T x :=
+  fun hx => base_not_poolMem hpre h hx.poolMem
 
 /-- **The pool's and the array's bytes are no outer memory**: none of the runtime's, off the stack,
 in no block the call may free nor entry line (`SharedApart`, `heap_not_pool`), no parker word
