@@ -60,16 +60,12 @@ def retOf (i : Nat) : Nat :=
     (8402, 8421), (8421, 8431), (8431, 8435), (8435, 8454), (8454, 8464), (8464, 8468), (8474, 8480),
     (8480, 8486), (8486, 8492), (8643, 8650), (8650, 8658)] : List (Nat × Nat)).lookup i |>.getD 0
 
-/-- `1712(%rsp)`, the address of `1472(%rsp)` (written at directive 1447, kept to the end); the
-coarsen overflow's blocks store through it. -/
-def w1712 : Write := ⟨8, 1712, 8, .ptr 8 1472⟩
-
-/-- A cut of `RL`: `BIN.cutB`'s, the loop's words and `w1712`, the `ProverState`, then `rs` from own
-region 1; its calls return to `retOf i`; `IN_TASK`'s byte `task`. -/
+/-- A cut of `RL`: `BIN.cutB`'s, the loop's words, the `ProverState`, then `rs` from own region 1;
+its calls return to `retOf i`; `IN_TASK`'s byte `task`. -/
 def cutL (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (rs : List (Nat × Nat) := [])
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (dirty : List (Nat × Nat × Nat) := [])
     (task : Sym := .lit 0) : Cut2 :=
-  cutB i regs (wLoop ++ w1712 :: words) (psR ++ rs) (psA ++ al) ro born (retOf i) dirty task
+  cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born (retOf i) dirty task
 
 /-- The round, in RBX. -/
 def rd : Reg64 × Sym := (.rbx, v 280)
