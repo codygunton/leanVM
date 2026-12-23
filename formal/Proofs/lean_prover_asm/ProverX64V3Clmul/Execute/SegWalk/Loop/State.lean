@@ -75,6 +75,10 @@ structure LoopKit where
   (`WalkMem.bitDecomposeFields`). -/
   hintAt_bitDecompose : ∀ d q value bits nbits, HintAt d q (.bitDecompose value bits nbits) →
     WalkMem.bitDecomposeFields d q value bits nbits
+  /-- `BitDecomposeExp`'s fields: as `BitDecompose`'s (`WalkMem.bitDecomposeExpFields`). -/
+  hintAt_bitDecomposeExp : ∀ d q value bits nbits,
+    HintAt d q (.bitDecomposeExp value bits nbits) →
+    WalkMem.bitDecomposeExpFields d q value bits nbits
   /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
   hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
     WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst

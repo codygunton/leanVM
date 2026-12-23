@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Inverse.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Print
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
@@ -23,13 +25,15 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   stack `S`). `ExecError::new` enters through its proof (`ErrNew.execErrorNew_spec`): its own
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
 - `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
-  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `13` but `Alloc` (`2`) and
-  `CellAddress` (`5`), and the ops `DEREF` (`3`), `JUMP` (`4`), `KECCAK` (`5`).
+  `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `1` to `13` but `Alloc` (`2`),
+  `CellAddress` (`5`), `BitDecompose` (`9`) and `BitDecomposeExp` (`10`), and the ops `DEREF`
+  (`3`), `JUMP` (`4`), `KECCAK` (`5`).
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
   `FrameAddress.hintOk`), `Alloc` (`2`, `Alloc.hintOk`), `CellAddress` (`5`,
-  `CellAddress.hintOk`), `Inverse` (`14`, `Inverse.hintOk`) and `Print` (`15`, never entered:
-  `Print.hintOk_print`); `XOR` and `MUL`
-  (`0`, `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`).
+  `CellAddress.hintOk`), `BitDecompose` (`9`, `BitDecompose.hintOk`), `BitDecomposeExp` (`10`,
+  `BitDecomposeExp.hintOk`), `Inverse` (`14`, `Inverse.hintOk`) and `Print` (`15`, never entered:
+  `Print.hintOk_print`); `XOR` and `MUL` (`0`, `1`, `Arith.arith_ok`); `SET` (`2`,
+  `Set.set_ok`).
 - `walk_seg_spec`: `walk::<Segment>` meets `SegWalkSpec` from the callees' list, the kits' laws
   and what is open. Once `OpenHandlers` is empty it is the end theorem.
 -/
@@ -52,7 +56,8 @@ counts', fixups' and chunks' `grow_one`, `malloc`), `F64::inv`, `spread`, the ev
 `GLog.Spec`); `GPow::find` on the stack `T` below its frame (`findFrame`), called from those
 copies; `heap_base::<Segment>`'s code placed, and its callees `over`, the events' `grow_one`,
 the cache's insert and `GPow::find` on its stack `T` (`T + findFrame + 80 = S`, its frame);
-the loop's `drop_glue::<RowSet>` and `free`;
+`bounded_dlog` on its stack `Sd` below its frame (`dlogFrame`); the loop's `drop_glue::<RowSet>`
+and `free`;
 `Stream::pop`, its success path (`Pop.pop_spec`) with its frame and return slot, and its failing
 call (`PopFailOk`); `ExecError::new`'s code placed, and its callees `malloc`, `memcpy` and
 `format_inner` with `144` bytes fewer. -/
@@ -68,6 +73,7 @@ structure SegWalkCallees (rt : Runtime) (S : Nat) : Prop extends Arith.Row.Calle
     OverSpec rt (T + Hints.findFrame) ∧
     GrowOneSpecFor eventGrowOneSym 32 8 rt (T + Hints.findFrame) ∧ Hints.FindSpec rt T ∧
     CacheInsertSpec rt (T + Hints.findFrame)
+  dlog : ∃ Sd, Sd + Hints.dlogFrame = S ∧ Hints.DlogSpec rt Sd
   rowSetDrop : WalkMem.Glue.RowSetDropSpec rt S
   free : FreeSpec rt S
   pop : NativeRustcX64.Spec (Kraken.Labels.label! Execute.StreamPop.entryLabel) Pop.PopPre
@@ -129,8 +135,6 @@ structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat
   witnessStack : HintOk K LK rt S 6
   witnessHeap : HintOk K LK rt S 7
   log2Ceil : HintOk K LK rt S 8
-  bitDecompose : HintOk K LK rt S 9
-  bitDecomposeExp : HintOk K LK rt S 10
   digitDecomposeExp : HintOk K LK rt S 11
   windowsExp : HintOk K LK rt S 12
   fieldLimbs : HintOk K LK rt S 13
@@ -149,13 +153,18 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
   have hCA : HintOk K LK rt S 5 := CellAddress.hintOk C.execErrorNew C.over C.event C.spread
   have hIv : HintOk K LK rt S 14 :=
     Inverse.hintOk C.execErrorNew C.over C.event C.spread C.inv C.invStack
+  have hBD : HintOk K LK rt S 9 :=
+    BitDecompose.hintOk C.execErrorNew C.over C.event C.spread C.heapBaseOk
+  obtain ⟨Sd, hSd, hD⟩ := C.dlog
+  have hBE : HintOk K LK rt S 10 :=
+    BitDecomposeExp.hintOk C.execErrorNew C.over C.event C.spread C.heapBaseOk hD hSd
   rintro (⟨t, ht⟩ | ⟨t, ht⟩)
   · show HintOk K LK rt S t
     match t, ht with
     | 0, _ => exact hFA | 1, _ => exact U.allocFrames | 2, _ => exact hAl
     | 3, _ => exact U.allocDyn | 4, _ => exact U.allocArm | 5, _ => exact hCA
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact U.log2Ceil
-    | 9, _ => exact U.bitDecompose | 10, _ => exact U.bitDecomposeExp
+    | 9, _ => exact hBD | 10, _ => exact hBE
     | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp
     | 13, _ => exact U.fieldLimbs | 14, _ => exact hIv | 15, _ => exact Print.hintOk_print
     | _ + 16, h => exact absurd h (by omega)
