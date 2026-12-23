@@ -68,17 +68,17 @@ def f : Cut2 where
   born := [8, 9]
   dirty := [(0, 0, 48)]
 
-/-- The task's entry (directive 21): RAX the tasks' buffer, RDX `16 i`, RCX the tasks' `Vec`; the
-entry `(t, first)` (region 17, ghost 26), `t < 3`. -/
+/-- The task's entry (directive 21): RAX the tasks' buffer (ghost 33), RDX `16 i`; the entry
+`(t, first)` (region 17, ghost 26), `t < 3`. -/
 def ft : Cut2 where
   i := 21
   rs := baseRs ++ envRs ++ [(26, 16)]
-  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rsi, .ptr 2 0), (.rcx, .ptr 10 0), (.rax, .load 10 8 8),
+  regs := [(.rsp, .ptr 8 0), (.rbp, .ptr 0 40), (.rsi, .ptr 2 0), (.rax, .var 33),
     (.rdx, .bin .shl .W64 (.var 3) (.lit 4))]
   words := pushW ++ gotW ++ [⟨8, 784, 8, .ptr 1 0⟩]
   labels := labs
   aliases := (.ptr 8 (-8), 9, 0) :: envAl ++
-    [(.bin .add .W64 (.load 10 8 8) (.bin .shl .W64 (.var 3) (.lit 4)), 17, 0)]
+    [(.bin .add .W64 (.var 33) (.bin .shl .W64 (.var 3) (.lit 4)), 17, 0)]
   bounds := alignB ++ [(.load 17 0 8, 3)]
   ro := [2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17]
   born := [8, 9]
@@ -96,23 +96,32 @@ def msgW : List Write := (List.range 60).map fun j => ⟨8, 3232 + 8 * j, 8, .va
 
 /-- The words every cut of the loop knows: the input's address at 240, `3 t` at 776 (ghost 36), the
 result's address at 784, the outputs' at 792, the runs' `Vec` at 800, `t` at 808 (ghost 30), the
-challenge at 816, the end at 824 (ghost 32), the splat of `F192::ONE`'s low word at 3200, the
-message (`msgW`), its block at 3712 (ghost 33) and its `SplitEq` at 3720. -/
+challenge at 816, the end at 824 (ghost 32), the splat of `.LCPI400_0`'s word (ghost 99, `1`) at
+3200, the message (`msgW`), its block at 3712 (ghost 33) and its `SplitEq` at 3720. A cut's word or
+register is a ghost, never a load: the edge checks rewrite only ghosts, pointers and operations. -/
 def loopW : List Write :=
   pushW ++ gotW ++
   [⟨8, 240, 8, .ptr 14 0⟩, ⟨8, 776, 8, .var 36⟩, ⟨8, 784, 8, .ptr 1 0⟩,
     ⟨8, 792, 8, .ptr 12 0⟩, ⟨8, 800, 8, .ptr 13 0⟩, ⟨8, 808, 8, .var 30⟩, ⟨8, 816, 8, .ptr 11 0⟩,
-    ⟨8, 824, 8, .var 32⟩, ⟨8, 3200, 8, .load 5 0 8⟩, ⟨8, 3208, 8, .load 5 0 8⟩,
-    ⟨8, 3216, 8, .load 5 0 8⟩, ⟨8, 3224, 8, .load 5 0 8⟩, ⟨8, 3712, 8, .var 33⟩,
+    ⟨8, 824, 8, .var 32⟩, ⟨8, 3200, 8, .var 99⟩, ⟨8, 3208, 8, .var 99⟩,
+    ⟨8, 3216, 8, .var 99⟩, ⟨8, 3224, 8, .var 99⟩, ⟨8, 3712, 8, .var 33⟩,
     ⟨8, 3720, 8, .ptr 10 0⟩] ++ msgW
 
 /-- The group's words: `3072 g + 1360` at 568 (ghost 34), `3072 g + 2896` at 560 (35), `g` at 248 (31). -/
 def grpW : List Write := [⟨8, 568, 8, .var 34⟩, ⟨8, 560, 8, .var 35⟩, ⟨8, 248, 8, .var 31⟩]
 
-/-- The staging of an input group at `o` as the identity: `F192::ONE`'s splat, zeros. -/
+/-- The staging of an input group at `o` as the identity: the splat of `1` (ghost 99), zeros. -/
 def onesW (o : Nat) : List Write :=
   (List.range 16).flatMap fun v => (List.range 12).map fun j =>
-    ⟨8, o + 96 * v + 8 * j, 8, if j < 4 then .load 5 0 8 else .lit 0⟩
+    ⟨8, o + 96 * v + 8 * j, 8, if j < 4 then .var 99 else .lit 0⟩
+
+/-- A staged group's words at `o`, ghosts from `b`: block `v`'s register `k`'s qword `j` at
+`o + 96 v + 32 k + 8 j`, ghost `b + 12 v + 4 k + j`. -/
+def sgW (o b : Nat) : List Write := (List.range 192).map fun q => ⟨8, o + 8 * q, 8, .var (b + q)⟩
+
+/-- The identity's staging (`onesW`) as the ghosts from `b`. -/
+def onesσ (b : Nat) : List (Nat × Sym) :=
+  (List.range 192).map fun q => (b + q, if q % 12 < 4 then .var 99 else .lit 0)
 
 /-- A cut of the loop: `loopRs` and `rs` (regions 15 on, read-only), RSP, RBP, R13 and R15 into the
 local area and `regs`, `loopW` and `ws`, the return `ret`. -/
@@ -158,6 +167,10 @@ def e1 : Cut2 :=
   mk 120 [(44, 8)] (hRegs ++ [(.rax, .var 37), (.rcx, .var 38), (.rdx, .var 43)]) [⟨8, 560, 8, .var 35⟩]
     [(.bin .add .W64 (.bin .add .W64 (.var 37) (.var 43)) (.lit 18446744073709551608), 15, 0)] 381
 
+/-- The group not covered by the tree's runs (directive 122, `.LBB400_9`): R12 the group, RBX
+`3072 g + 1360`. -/
+def n9 : Cut2 := mk 122 [] [(.r12, .var 31), (.rbx, .var 34)] [⟨8, 560, 8, .var 35⟩] [] 381
+
 /-- The second search's registers: R14 `2 g` (ghost 47), RBX the runs (37), R12 their count (46). -/
 def g2Regs : List (Reg64 × Sym) := [(.r14, .var 47), (.rbx, .var 37), (.r12, .var 46)]
 
@@ -184,35 +197,35 @@ def pd2 : Cut2 := mk 264 [] [(.r14, .var 47)] grpW [] 381
 def rf2 : Cut2 := mk 320 [(44, 1536)] [(.r14, .var 47), (.rsi, .ptr 15 1360)] grpW [] 381
 
 /-- After the first input group (directive 381): R14 `2 g`. -/
-def g2 : Cut2 := mk 381 [] [(.r14, .var 47)] grpW [] 629
+def g2 : Cut2 := mk 381 [] [(.r14, .var 47)] (grpW ++ sgW 5632 400) [] 629
 
 /-- The third search's registers: R14 `2 g + 1` (ghost 47), RBX the runs (37). -/
 def g3Regs : List (Reg64 × Sym) := [(.r14, .var 47), (.rbx, .var 37)]
 
 def p3 : Cut2 :=
   mk 448 [(44, 16)] (g3Regs ++ [(.rax, .var 38), (.rcx, .var 39), (.rdx, .var 40), (.r12, .var 41),
-    (.rsi, .var 42), (.rdi, .var 43)]) (grpW ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
+    (.rsi, .var 42), (.rdi, .var 43)]) (grpW ++ sgW 5632 400 ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
 
 def f3 : Cut2 :=
   mk 457 [(44, 16)] (g3Regs ++ [(.rax, .var 38), (.rcx, .var 39), (.rsi, .var 43), (.rdx, .lit 0)])
-    (grpW ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
+    (grpW ++ sgW 5632 400 ++ onesW 7168) [(.bin .add .W64 (.var 37) (.var 43), 15, 0)] 629
 
 def e3 : Cut2 :=
-  mk 463 [(44, 8)] (g3Regs ++ [(.rax, .var 38), (.rdx, .var 43)]) (grpW ++ onesW 7168)
+  mk 463 [(44, 8)] (g3Regs ++ [(.rax, .var 38), (.rdx, .var 43)]) (grpW ++ sgW 5632 400 ++ onesW 7168)
     [(.bin .add .W64 (.bin .add .W64 (.var 37) (.var 43)) (.lit 18446744073709551608), 15, 0)] 629
 
 def rw3 : Cut2 :=
-  mk 480 [] [(.r14, .var 47), (.rsi, .var 48), (.rax, .var 49)] (grpW ++ onesW 7168) [] 569
+  mk 480 [] [(.r14, .var 47), (.rsi, .var 48), (.rax, .var 49)] (grpW ++ sgW 5632 400 ++ onesW 7168) [] 569
 
-def pd3 : Cut2 := mk 569 [] [] grpW [] 629
+def pd3 : Cut2 := mk 569 [] [] (grpW ++ sgW 5632 400) [] 629
 
-def rf3 : Cut2 := mk 486 [(44, 1536)] [(.rsi, .ptr 15 1360)] grpW [] 629
+def rf3 : Cut2 := mk 486 [(44, 1536)] [(.rsi, .ptr 15 1360)] (grpW ++ sgW 5632 400) [] 629
 
 /-- Both input groups staged (directive 629). -/
-def fo : Cut2 := mk 629 [] [] grpW [] 660
+def fo : Cut2 := mk 629 [] [] (grpW ++ sgW 5632 400 ++ sgW 7168 600) [] 660
 
-/-- The challenge's word `o` (region 11). -/
-def ch (o : Nat) : Sym := .load 11 o 8
+/-- The challenge's word `o` (region 11): ghost `60 + o / 8`. -/
+def ch (o : Nat) : Sym := .var (60 + o / 8)
 
 /-- The challenge's halves as the fold kernel keeps them on the stack: each coefficient and each
 pair's XOR, four words each. -/
@@ -241,12 +254,12 @@ def fl : Cut2 := mk 1055 [] [(.r14, .var 33), (.rbx, .var 48), (.r12, .var 31)] 
 /-- The message's block current (directive 1057): RBX the shift (48), RAX the `SplitEq`. -/
 def mq : Cut2 := mk 1057 [] [(.rbx, .var 48), (.r12, .var 31), (.rax, .ptr 10 0)] (grpW ++ outW) [] 0
 
-/-- `lo8`'s entry `idx` (directive 1065): RAX `lo8`'s buffer, RCX `192 idx` (ghost 52), RDI `idx`
-(53), RSI `lo8`'s length; the entry (region 15, ghost 50, 192 bytes, 32-aligned). -/
+/-- `lo8`'s entry `idx` (directive 1065): RAX `lo8`'s buffer (ghost 54), RCX `192 idx` (ghost 52),
+RDI `idx` (53), RSI `lo8`'s length (55); the entry (region 15, ghost 50, 192 bytes, 32-aligned). -/
 def lo : Cut2 :=
-  mk 1065 [(50, 192)] [(.rbx, .var 48), (.r12, .var 31), (.rax, .load 10 56 8), (.rcx, .var 52),
-    (.rdi, .var 53), (.rsi, .load 10 64 8)] (grpW ++ outW)
-    [(.bin .add .W64 (.load 10 56 8) (.var 52), 15, 0)] 0 true [alignFact 15 32]
+  mk 1065 [(50, 192)] [(.rbx, .var 48), (.r12, .var 31), (.rax, .var 54), (.rcx, .var 52),
+    (.rdi, .var 53), (.rsi, .var 55)] (grpW ++ outW)
+    [(.bin .add .W64 (.var 54) (.var 52), 15, 0)] 0 true [alignFact 15 32]
 
 /-- Where the folded group's 48 vectors wait for their streamed stores (directive 2863), in the
 order of the stores. -/
@@ -336,7 +349,7 @@ def p37 : Cut2 := pnc 3065 3069
 def p64 : Cut2 := pnc 3070 3076
 def p12 : Cut2 := pnc 3076 3081
 
-def cuts : List Nat := [9, 21, 88, 105, 114, 120, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
+def cuts : List Nat := [9, 21, 88, 105, 114, 120, 122, 199, 208, 214, 231, 264, 320, 381, 448, 457, 463, 480, 486, 569, 629, 660, 1044, 1055, 1057, 1065, 2863, 3016, 3034, 3036, 3057, 3065, 3070, 3076]
 
 end
 
