@@ -277,7 +277,8 @@ abbrev cOdd : SBool := .cmp .ult .W64 (.var 36) (.bin .add .W64 (.lit 16) (.var 
 /-- For an odd length, the pick to the output's middle (region 3). -/
 theorem cOd : cpB wOd.S1 3 0 16 (fun w => .ite cOdd (ldw 1 0 w) (ldw 2 0 w)) := by decide +kernel
 
-theorem wOdW : writesWithin wOd.S1 [frW, (3, 0, 16)] ∧ writesWithin wOd.S7 [frW] := by decide +kernel
+theorem wOdW : writesWithin wOd.S1 [frW, (3, 0, 16)] ∧ writesWithin wOd.S7 [frW] ∧ writesWithin wOd.S1 (limOf od) ∧
+    writesWithin wOd.S7 (limOf od) := by decide +kernel
 
 end
 
