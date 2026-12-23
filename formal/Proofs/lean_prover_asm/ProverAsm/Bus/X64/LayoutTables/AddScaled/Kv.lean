@@ -134,8 +134,10 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) k0 (PK0 rt σ0 m0 f g tf tg) g'' st') ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc1 (PKc rt σ0 m0 f g tf tg false) g'' st') st := by
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) k0 (PK0 rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .k0 g'' < μ .kv g') ∨
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc1 (PKc rt σ0 m0 f g tf tg false) g'' st' ∧
+        μ .kc1 g'' < μ .kv g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 kv = true := by decide +kernel
@@ -162,35 +164,35 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
   · -- an empty key: `k0`
     have hm0 : m = [] := List.eq_nil_of_length_eq_zero ((hlen true hcd.1).mp rfl)
     subst hm0
-    have hW' := world_leaf hpre hS hA hc hm (lim := [(0, 0, 320)]) (by heavy_decide) rfl hW
+    have hW' := world_leaf hpre hS hA hc hm (lim := [(0, 0, 320)]) (by decide +kernel) rfl hW
     have g29 : gOf σk0 env 29 = 0 := by show (Sym.loadx 6 24 ixS 8).eval env = 0; rw [e29]; rfl
-    refine .done _ (.inl ⟨_, next_as hA hm hpc (B := k0) (σ := σk0) (p := 6) (lim := [(0, 0, 320)]) (by heavy_decide)
-      (by heavy_decide) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+    refine .done _ (.inl ⟨_, next_as hA hm hpc (B := k0) (σ := σk0) (p := 6) (lim := [(0, 0, 320)]) (by decide +kernel)
+      (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       ⟨⟨t, h, kk, kb, [], c, σ, n, [], ?_, hW', ⟨by rw [g29]; rfl, fun i hi => absurd hi (by simp), by simp [Buf.block],
         fun _ => rfl,
-        by rw [show gOf σk0 env 28 = 8#64 from rfl]; rfl⟩, fun _ hb => by cases hb⟩, g29⟩⟩)
+        by rw [show gOf σk0 env 28 = 8#64 from rfl]; rfl⟩, fun _ hb => by cases hb⟩, g29⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
     exact hgot _ (gOf_cut rfl) (gOf_cut rfl) (gOf_cut rfl) rfl rfl rfl
   · -- `malloc(8 · len)`
     have hm0 : m.length ≠ 0 := fun h0 => by have := (hlen false hcd.1).mpr h0; cases this
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-    have hW1 := world_leaf hpre hS hA hc hm (lim := [(0, 0, 320)]) (by heavy_decide) rfl hW
-    have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 368 := rsp_leaf hA hc hm (by heavy_decide)
+    have hW1 := world_leaf hpre hS hA hc hm (lim := [(0, 0, 320)]) (by decide +kernel) rfl hW
+    have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 368 := rsp_leaf hA hc hm (by decide +kernel)
     have h8 : (BinOp.apply .mul .W64 (BitVec.ofNat 64 m.length) (BitVec.ofNat 64 8)).toNat = 8 * m.length := by
       rw [mul_eq, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 8 < 2 ^ 64 by decide),
         Nat.mod_eq_of_lt (show m.length < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
       omega
     have hrdi : (reg st1.data .rdi).toNat = 8 * m.length := by
       rw [show reg st1.data .rdi = (Sym.bin .mul .W64 (.loadx 6 24 ixS 8) (.lit 8)).eval env from
-        hm.regs .rdi _ (by heavy_decide)]
+        hm.regs .rdi _ (by decide +kernel)]
       show (BinOp.apply .mul .W64 ((Sym.loadx 6 24 ixS 8).eval env) (BitVec.ofNat 64 8)).toNat = _
       rw [e29, h8]
     have hPc := callee_rtPre hC hSr hrsp hk01 hW1.1
     refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, hW1.2.1⟩ rfl (σ := σkc1) (res := [(.rax, 39)])
       (resM := []) (p := 6) (lim := [(0, 0, 320)]) (clim := []) (cp := []) (H' := Hp σ0 m0)
       (P' := PKc rt σ0 m0 f g tf tg false)
-      (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) (by heavy_decide) ?_)
-      fun st2 h => .inr ⟨_, h⟩
+      (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)
+      fun st2 h => .inr ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
     intro st2 ⟨⟨σ', hal⟩, hdf2⟩
     have hpost := hal.1
     have hk12 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
@@ -208,7 +210,7 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
       (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq => by cases hq),
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 39)] []) (gC_gok _ _ _ _ _)
-        (by heavy_decide) h)) (fun h => .inr (.inl h)), ?_⟩
+        (by decide +kernel) h)) (fun h => .inr (.inl h)), ?_⟩
     have hG : Got m0 g tg t h kk kb m c g'' :=
       hgot _ ((hg 22 (by decide)).trans (gOf_cut rfl)) ((hg 23 (by decide)).trans (gOf_cut rfl))
         ((hg 24 (by decide)).trans (gOf_cut rfl)) (hg 25 (by decide)) (hg 26 (by decide)) (hg 27 (by decide))

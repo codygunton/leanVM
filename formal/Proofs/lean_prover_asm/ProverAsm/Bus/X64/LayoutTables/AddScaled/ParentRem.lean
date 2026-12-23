@@ -166,7 +166,8 @@ theorem child_cov {A B : Cut2} {d D : MachineData} {σ : List (Nat × Sym)} {lim
 theorem uh0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh1 (PUh1 rt S σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh1 (PUh1 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .uh1 g'' < μ .uh0 g') st := by
   have hc : Std0 uh0 = true := by decide +kernel
   obtain ⟨hP, hR, g119⟩ := hA.p
   obtain ⟨r113, r120, r121, r122, r125⟩ := id hR
@@ -191,7 +192,7 @@ theorem uh0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     rw [load_usize hu, ← bv_nat]
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUh0 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σUh1 (uh0.envAt k g' st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σUh1 (uh0.envAt k g' st.data), ?_, mu_clx (x := 2 * upC (g' 121) + 1) (y := 2 * upC (g' 121)) rfl rfl rfl rfl rfl rfl (by omega)⟩, trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   set g'' := gOf σUh1 (uh0.envAt k g' st.data) with hg''
   have hg : ∀ j, j ≠ 123 → g'' j = g' j := fun j hj => by
@@ -225,9 +226,12 @@ last relinked, to the value's update (`v`). -/
 theorem uh1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh1 (PUh1 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st'))
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .uh0 g'' < μ .uh1 g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ .uh1 g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .uq0 g'' < μ .uh1 g'))
       st := by
   have hc : Std0 uh1 = true := by decide +kernel
   obtain ⟨hP, hR⟩ := id hA.p
@@ -321,7 +325,7 @@ theorem uh1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     refine .done _ (.inl ⟨g'', At2.nextOut hA hm hpc (B := uh0) (σ := σUh0') (p := 6)
       (lim := [(6, 536, 538), (6, 0, 8)]) (by decide +kernel) ?_ ?_
       (fun q hq => alignB_bd hpre hS (c := uh0) (by decide +kernel) ((hg 17 (by decide) (by decide)).trans h17) q hq)
-      (hcov _ (by simp) (by decide +kernel)) ⟨hPL, ?_, h119⟩⟩)
+      (hcov _ (by simp) (by decide +kernel)) ⟨hPL, ?_, h119⟩, mu_clx (x := 2 * upC (g' 121)) (y := 2 * upC (g'' 121) + 1) rfl rfl rfl rfl rfl rfl (by simp only [upC]; rw [t121]; have := (g' 121).isLt; omega)⟩)
     · refine plink_fresh hpre hS hPL (by decide +kernel) ((hg 17 (by decide) (by decide)).trans h17)
         ((hg 5 (by decide) (by decide)).trans h5)
         ⟨(hg 18 (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide)).trans h19,
@@ -366,7 +370,7 @@ theorem uh1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       rw [hg'', gOf, sv_of_not_mem _ (by simp; omega)]; rfl
     refine .done _ (.inr (.inl ⟨g'', At2.nextOut hA hm hpc (B := v) (σ := σV) (p := 6)
       (lim := [(5, 16, 24), (6, 536, 538), (6, 0, 8)]) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl))
-      (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov _ (by simp) (by decide +kernel)) ?_⟩))
+      (fun q hq => by cases hq) (fun q hq => by cases hq) (hcov _ (by simp) (by decide +kernel)) ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     refine plink_done hpre hS hP (by omega) (fun P h => h) (hm.kept_ro hA.wf) ((df_leaf hm).trans hdf) hs
       (fun q hq => ?_) hpw hjw (fun w hw hw1 => ?_) (fun j h1 h2 => hg j (by omega) (by omega)) rfl rfl
     · obtain ⟨qq, hq, b', sz, hb', h1, h2⟩ := hq
@@ -410,7 +414,7 @@ theorem uh1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     refine .done _ (.inr (.inr ⟨g'', At2.nextOut hA hm hpc (B := uq0) (σ := σUq0') (p := 6)
       (lim := [(6, 536, 538), (6, 0, 8)]) (by decide +kernel) ?_ ?_
       (fun q hq => alignB_bd hpre hS (c := uq0) (by decide +kernel) ((hg 17 (by decide) (by decide)).trans h17) q hq)
-      (hcov _ (by simp) (by decide +kernel)) ⟨hPL, ?_⟩⟩))
+      (hcov _ (by simp) (by decide +kernel)) ⟨hPL, ?_⟩, mu_cl (x := 2 * upC (g' 121)) (y := 5 * upC (g'' 113) + 4) rfl rfl rfl rfl rfl (by decide) (by simp only [QB, upC]; omega)⟩))
     · refine plink_fresh hpre hS hPL (by decide +kernel) ((hg 17 (by decide) (by decide)).trans h17)
         ((hg 5 (by decide) (by decide)).trans h5)
         ⟨(hg 18 (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide)).trans h19,

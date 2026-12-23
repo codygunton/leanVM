@@ -99,7 +99,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem lw_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lw (PLw rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ .lw g') st := by
   have hC := ctx hpre hS
   have hc : Std0 lw = true := by decide +kernel
   obtain ⟨⟨t, h, kk, kb, m, c, T, H, cx, a, ks, d0, ⟨⟨σ, xs, hG, hW, hCl, hSp, hH, hAr, hlenH, hPS, hn, h30⟩,
@@ -134,7 +135,7 @@ theorem lw_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
   have hb6 : (lw.envAt k g' st.data).regions[6]? = some (g' 59, 288) := rfl
   have hb7 : (lw.envAt k g' st.data).regions[7]? = some (g' 60, 2) := rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLw ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf [] (lw.envAt k g' st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf [] (lw.envAt k g' st.data), ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩, trivial⟩
   have hs1 := hm.sameOutside_within hA.wf (lim := limLw) (by decide +kernel)
   have hk1 : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   -- the bytes the leaf writes

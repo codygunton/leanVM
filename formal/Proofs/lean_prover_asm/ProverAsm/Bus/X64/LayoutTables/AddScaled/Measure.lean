@@ -65,7 +65,8 @@ abbrev upC (x : BitVec 64) : Nat := 2 ^ 64 - x.toNat
 def climbM (p : Pos) (g : Nat → BitVec 64) (x : Nat) : Nat := upC (g 103) * (32 * QB) + climbAt p * QB + x
 
 /-- **The counter within the phase**: the descents' steps (35), the climb's height (103) and relinks (121, 113,
-146, 150), the search's height (31), key `i` and word (44). -/
+146, 150), the search's height (31), key `i` and word (44); `sd` below its
+node's keys, at the child's height (31) plus one. -/
 def loc (p : Pos) (g : Nat → BitVec 64) : Nat :=
   match p with
   | .ld | .ac | .ed => upC (g 35)
@@ -73,7 +74,7 @@ def loc (p : Pos) (g : Nat → BitVec 64) : Nat :=
   | .sn => (g 31).toNat * (16 * CB) + 15 * CB
   | .sk i => (g 31).toNat * (16 * CB) + (12 - i) * CB + 2 ^ 65
   | .sw i => (g 31).toNat * (16 * CB) + (12 - i) * CB + upC (g 44)
-  | .sd => (g 31).toNat * (16 * CB)
+  | .sd => ((g 31).toNat + 1) * (16 * CB)
   | .uh0 => climb (2 * upC (g 121) + 1)
   | .uh1 => climb (2 * upC (g 121))
   | .uq0 => climb (5 * upC (g 113) + 4)
@@ -139,6 +140,44 @@ theorem mu_loc {p q : Pos} {g g' : Nat → BitVec 64} (h22 : g' 22 = g 22) (hr :
     (hl : loc q g' < loc p g) : μ q g' < μ p g := by
   unfold μ
   rw [h22, hr]
+  omega
+
+/-- **A climb step within its level** to a later place, the height (103) and the entries left (22) kept. -/
+theorem mu_cl {p q : Pos} {g g' : Nat → BitVec 64} {x y : Nat} (h22 : g' 22 = g 22) (h103 : g' 103 = g 103)
+    (hr : rank q = rank p) (hq : loc q g' = climbM q g' y) (hp : loc p g = climbM p g x)
+    (hc : climbAt q < climbAt p) (hy : y < QB) : μ q g' < μ p g := by
+  refine mu_loc h22 hr ?_
+  rw [hq, hp]
+  unfold climbM
+  rw [h103]
+  have : (climbAt q + 1) * QB ≤ climbAt p * QB := Nat.mul_le_mul_right _ hc
+  rw [Nat.add_mul] at this
+  omega
+
+/-- **A climb step at its place**, its counter smaller, the height (103) and the entries left (22) kept. -/
+theorem mu_clx {p q : Pos} {g g' : Nat → BitVec 64} {x y : Nat} (h22 : g' 22 = g 22) (h103 : g' 103 = g 103)
+    (hr : rank q = rank p) (hq : loc q g' = climbM q g' y) (hp : loc p g = climbM p g x)
+    (hc : climbAt q = climbAt p) (hy : y < x) : μ q g' < μ p g := by
+  refine mu_loc h22 hr ?_
+  rw [hq, hp]
+  unfold climbM
+  rw [h103, hc]
+  omega
+
+/-- **A climb step a level up**: the height (103) one more. -/
+theorem mu_lvl {p q : Pos} {g g' : Nat → BitVec 64} {x y : Nat} (h22 : g' 22 = g 22)
+    (h103 : (g' 103).toNat = (g 103).toNat + 1) (hr : rank q = rank p) (hq : loc q g' = climbM q g' y)
+    (hp : loc p g = climbM p g x) (hy : y < QB) : μ q g' < μ p g := by
+  refine mu_loc h22 hr ?_
+  rw [hq, hp]
+  have hc : climbAt q ≤ 30 := by cases q <;> simp only [climbAt] <;> omega
+  have h1 := (g' 103).isLt
+  unfold climbM upC
+  rw [h103]
+  have e : 2 ^ 64 - (g 103).toNat = (2 ^ 64 - ((g 103).toNat + 1)) + 1 := by omega
+  rw [e, Nat.add_mul, Nat.one_mul]
+  have : climbAt q * QB ≤ 30 * QB := Nat.mul_le_mul_right _ hc
+  simp only [QB] at *
   omega
 
 /-- A phase's measure fits an entry's. -/

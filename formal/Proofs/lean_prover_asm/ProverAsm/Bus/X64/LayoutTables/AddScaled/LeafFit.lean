@@ -153,11 +153,12 @@ theorem lw_fresh (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {g
 theorem lf2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf2 (PLf2 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lw (PLw rt S σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lw (PLw rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .lw g'' < μ .lf2 g') st := by
   have hc : Std0 lf2 = true := by decide +kernel
   obtain ⟨hF, hsl⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLf2 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σLw (lf2.envAt k g' st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σLw (lf2.envAt k g' st.data), ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩, trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hg : ∀ j, j ≠ 50 → j ≠ 60 → gOf σLw (lf2.envAt k g' st.data) j = g' j := fun j h1 h2 => by
     rw [gOf, sv_of_not_mem _ (by simp; omega)]; rfl

@@ -46,7 +46,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er2 (PEr rt σ0 m0 f g tf tg true) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .v g'' < μ .er2 g') st := by
   have hc : Std0 er2 = true := by decide +kernel
   obtain ⟨t, h, kk, kb, m, c, xs, hG, hcase⟩ := hA.p
   obtain ⟨-, -, σ, hW, hCl, hSp⟩ := hcase.resolve_left fun h => Bool.noConfusion h.2
@@ -66,8 +67,8 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       exact (hW.1.1.2.1.2.2 _ (hr.mem_iff.mpr (List.mem_append_left _
         (List.mem_cons_of_mem _ (hxm 0 hpos))))).2.2
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wEr2 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σer2 (er2.envAt k g' st.data), ?_⟩, trivial⟩
-  have hw : writesWithin wEr2.S0 limEr2 = true := by heavy_decide
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σer2 (er2.envAt k g' st.data), ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩, trivial⟩
+  have hw : writesWithin wEr2.S0 limEr2 = true := by decide +kernel
   have hs := hm.sameOutside_within hA.wf hw
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hb5 : (er2.envAt k g' st.data).regions[5]? = some (reg m0 .rdi, 24) := self_region hA hc
@@ -101,10 +102,10 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     rw [hbase6, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   -- the leaf in memory
   have hkey : UsizesAt st'.data.dmem (off (g' 39) 8) ⟨m.length, g' 28⟩ m := by
-    refine ⟨⟨hu 6 _ 544 8 (.var 29) _ hb6 (by omega) (by heavy_decide) h29, ?_, ?_, Nat.le_refl _, hcap, hp0,
+    refine ⟨⟨hu 6 _ 544 8 (.var 29) _ hb6 (by omega) (by decide +kernel) h29, ?_, ?_, Nat.le_refl _, hcap, hp0,
       h28a⟩, fun i hi => ?_⟩
-    · rw [off_add]; exact hu 6 _ 544 16 (.var 28) _ hb6 (by omega) (by heavy_decide) rfl
-    · rw [off_add]; exact hu 6 _ 544 24 (.var 29) _ hb6 (by omega) (by heavy_decide) h29
+    · rw [off_add]; exact hu 6 _ 544 16 (.var 28) _ hb6 (by omega) (by decide +kernel) rfl
+    · rw [off_add]; exact hu 6 _ 544 24 (.var 29) _ hb6 (by omega) (by decide +kernel) h29
     · -- the clone's words: off the leaf's writes
       have hx := hxm i hi
       refine Clone.usizeAt_congr hs (hcw i hi) fun u hu8 hl => ?_
@@ -119,7 +120,7 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         exact not_inRange_of_apart hnx hnw (apart_symm hap) (by dsimp only; omega) h1
   have hval : EsAt st'.data.dmem (off (g' 39) 272) [0] := by
     refine esAt_of_limbs (by unfold NoWrap at hnw ⊢; rw [off, toNat_add_ofNat _ _ (by omega)]; omega) fun j => ?_
-    have hw0 : ∀ i < 3, wrote wEr2.S0 6 (272 + 8 * i) (.lit 0) = true := by heavy_decide
+    have hw0 : ∀ i < 3, wrote wEr2.S0 6 (272 + 8 * i) (.lit 0) = true := by decide +kernel
     have hj0 : ((0 : E).limb j).lane.toNat = 0 := by
       match j with
       | ⟨0, _⟩ => rfl
@@ -129,12 +130,12 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     exact hz (272 + 8 * j.val) (by omega) (hw0 j.val j.isLt)
   have hn : NodeAt st'.data.dmem 0 none (.mk (g' 39) [(⟨m.length, g' 28⟩, m, 0)] []) := by
     have hw2 : ((List.range 2).all fun t => findWrite 6 (538 + t) wEr2.S0.mem == some (Sym.lit 1, t)) = true := by
-      heavy_decide
+      decide +kernel
     have hw2' : ∀ t < 2, findWrite 6 (538 + t) wEr2.S0.mem = some (Sym.lit 1, t) := fun t ht => by
       simpa using List.all_eq_true.mp hw2 t (List.mem_range.mpr ht)
     refine nodeAt_leaf_of (by simp) (ProverAsm.Runtime.wordAt_of_digits (v := 1) (by decide) fun t ht =>
       (bytes_at hm hb6 (by omega) hw2' t ht).trans (by interval_cases t <;> rfl)) ?_ fun j hj => ?_
-    · have := hz 0 (by omega) (by heavy_decide)
+    · have := hz 0 (by omega) (by decide +kernel)
       rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
       exact this
     · obtain rfl : j = 0 := by simpa using hj
@@ -144,10 +145,10 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have h16 : (er2.envAt k g' st.data).load 5 16 8 = BitVec.ofNat 64 0 :=
     load_usize (by rw [Env.base_eq hb5]; exact u16)
   have hfa : FormAt st'.data.dmem (reg m0 .rdi) ⟨[(m, 0)]⟩ (some (.mk (g' 39) [(⟨m.length, g' 28⟩, m, 0)] [])) := by
-    refine ⟨0, ?_, hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by heavy_decide) rfl,
-      hu 5 _ 24 16 (.bin .add .W64 (.load 5 16 8) (.lit 1)) 1 hb5 (by omega) (by heavy_decide) ?_, hn,
+    refine ⟨0, ?_, hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by decide +kernel) rfl,
+      hu 5 _ 24 16 (.bin .add .W64 (.load 5 16 8) (.lit 1)) 1 hb5 (by omega) (by decide +kernel) ?_, hn,
       by rw [entries_mk]; rfl⟩
-    · have := hu 5 _ 24 0 _ _ hb5 (by omega) (by heavy_decide) hptr
+    · have := hu 5 _ 24 0 _ _ hb5 (by omega) (by decide +kernel) hptr
       rw [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
       exact this
     · show (BinOp.apply .add .W64 ((er2.envAt k g' st.data).load 5 16 8) (BitVec.ofNat 64 1)).toNat = 1
@@ -165,7 +166,7 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       by rw [hbl]; exact hW.2.2.2.2.2.2.1, fun _ => .inl hHk, fun _ => .inl hHk⟩
     intro i hi
     obtain rfl : i = 0 := by omega
-    exact ⟨0, hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by heavy_decide) rfl, le_rfl⟩
+    exact ⟨0, hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by decide +kernel) rfl, le_rfl⟩
   -- the ghosts
   have hg : ∀ j, j ≠ 30 → j ≠ 49 → gOf σer2 (er2.envAt k g' st.data) j = g' j := fun j h1 h2 => by
     rw [gOf, sv_of_not_mem _ (by simp; omega)]; rfl
@@ -190,7 +191,7 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     rw [fk_succ f g hG.2.2.1, hf0, entries_mk]
     rfl
   have hP : PV rt σ0 m0 f g tf tg (gOf σer2 (er2.envAt k g' st.data)) st'.data := ⟨t, h, kk, c, _, [], _, hHit⟩
-  have hok : edgeOk2 σer2 er2 v 6 wEr2.S0 limEr2 = true := by heavy_decide
+  have hok : edgeOk2 σer2 er2 v 6 wEr2.S0 limEr2 = true := by decide +kernel
   have hfr : Fresh2 m0 st'.data (Out 368 (xs0 m0 tf) σ0 S m0) v (gOf σer2 (er2.envAt k g' st.data)) 6 :=
     fresh2_none (Nat.le_of_eq rfl)
   have hal : ∀ q ∈ v.aliases, q.1.eval (v.envAt k (gOf σer2 (er2.envAt k g' st.data)) st'.data) =
@@ -209,7 +210,7 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     · have hall : ∀ q ∈ er2.dirty ++ limEr2, q ∈ [(0, 0, 368), (5, 0, 24)] ∨ q = (6, 0, 544) := by
         decide +kernel
       rcases hall q hq with hq' | rfl
-      · exact .inl (covered_all (ex := []) (fun _ _ => rfl) (l := [(0, 0, 368), (5, 0, 24)]) (by heavy_decide)
+      · exact .inl (covered_all (ex := []) (fun _ _ => rfl) (l := [(0, 0, 368), (5, 0, 24)]) (by decide +kernel)
           ⟨q, hq', b, sz, hb, h1, h2⟩)
       · dsimp only at hb h1 h2
         rw [hb6, Option.some.injEq, Prod.mk.injEq] at hb

@@ -437,8 +437,10 @@ theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls5 (PLs4 rt σ0 m0 f g tf tg true) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls6 (PLs6 rt S σ0 m0 f g tf tg) g'' st'))
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.ls 8) g'' < μ (.ls 5) g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls6 (PLs6 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.ls 6) g'' < μ (.ls 5) g'))
       st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -655,7 +657,7 @@ theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
         hidx6 g74 g80 g84)
       (al_ls8 (gB := g'') g79 (by rw [g73]; exact g74) (by rw [g73]; exact g80) (by rw [g84, g30, h30]))
       (fun q hq => alignB_bd (g' := g'') hpre hS (c := ls8) (by decide +kernel) ((hg 17 (by omega)).trans h17) q
-        (by rwa [show ls8.bounds = alignB from rfl] at hq)) ?_ ?_⟩)
+        (by rwa [show ls8.bounds = alignB from rfl] at hq)) ?_ ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
     · -- the bytes written: the frame's, or the leaves', outer memory or the heap part
       have hsplit : ∀ q ∈ ls5.dirty ++ [(0, 80, 88), (0, 192, 200), (0, 184, 192), (0, 200, 208), (7, 538, 540)],
           (q.1 = 6 ∧ q.2.2 ≤ 544) ∨ (q.1 = 7 ∧ q.2.2 ≤ 544) ∨
@@ -741,7 +743,7 @@ theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := ls6) (σ := σLs5Mv) (res := []) (resM := []) (p := 6)
       (lim := [(0, 0, 8), (0, 32, 40), (0, 16, 24), (0, 56, 64), (0, 24, 32), (0, 80, 88), (0, 192, 200), (0, 184, 192),
         (0, 200, 208), (7, 538, 540)]) (clim := [(6, 0, 544), (7, 0, 544)]) (cp := [])
-      (Rc := scratch st1.data Sr) (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
+      (Rc := scratch st1.data Sr) (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
     intro st2 ⟨hq, hdf2⟩
     obtain ⟨hby, hs12, hk12, hsv⟩ :=
       memmove_post hpre hS hSr hrsp (fun x hx => (hwh1 x hx).2) (by omega) hrdi hrsi hrdx hq
@@ -907,7 +909,8 @@ theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls6 (PLs6 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls7 (Split rt S σ0 m0 f g tf tg true true) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls7 (Split rt S σ0 m0 f g tf tg true true) g'' st' ∧
+        μ (.ls 7) g'' < μ (.ls 6) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 ls6 = true := by decide +kernel
@@ -1000,7 +1003,7 @@ theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
   refine Eventually.mono (At2.call hA hm hpc hmm hPc rfl (B := ls7) (σ := []) (res := []) (resM := []) (p := 6)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun p => scratch st1.data Sr p ∨ InRange (off ha (296 + 24 * idx)) (24 * (hks.length - idx)) p)
-    (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
+    (by decide +kernel) ?_) fun st2 h => ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
   intro st2 ⟨hq, hdf2⟩
   obtain ⟨hby, hs12, hk12, hsv⟩ :=
     memmove_post hpre hS hSr hrsp (fun x hx => (hwh1 x hx).2) (by omega) hrdi hrsi hrdx hq
@@ -1056,7 +1059,8 @@ theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
 theorem ls7_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls7 (Split rt S σ0 m0 f g tf tg true true) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.ls 8) g'' < μ (.ls 7) g') st := by
   have hc : Std0 ls7 = true := by decide +kernel
   obtain ⟨t, h, kk, kb, m, c, T, cx, a, ks, d0, ha, hks, hpar, oa, oks, opar, hFull, hk0, hk, hdf, hs0, hSd, hH,
     hidx, g73, g78, g74, hmidx⟩ := hA.p
@@ -1076,7 +1080,7 @@ theorem ls7_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     · exact .inr e
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs7 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σLs7 (ls7.envAt k g' st.data), ?_⟩, trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σLs7 (ls7.envAt k g' st.data), ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩, trivial⟩
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hk1 : Kept st.data.dmem st'.data.dmem := fun p h => by rw [hmem]; exact h
   set g'' := gOf σLs7 (ls7.envAt k g' st.data) with hg''

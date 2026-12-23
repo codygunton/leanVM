@@ -136,8 +136,10 @@ the root split (`rp0`), else the climb (`u`) with the parent loaded. -/
 theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp0 (PR rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) u (PU rt S σ0 m0 f g tf tg) g'' st')) st := by
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp0 (PR rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.rp 0) g'' < μ (.ls 8) g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) u (PU rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .u g'' < μ (.ls 8) g')) st := by
   have hC := ctx hpre hS
   have hc : Std0 ls8 = true := by decide +kernel
   obtain ⟨⟨t, h, kk, kb, m, c, T, cx, a, ks, d0, ha, hks, hpar, oa, oks, opar, hFull, hk0, hk, hdf, hs0, hSd, hH,
@@ -552,7 +554,7 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     rw [hcx] at hUp
     refine .done _ (.inl ⟨g'', At2.nextOut hA hm hpc (B := rp0) (σ := σRp0) (p := 6) (lim := l785 ++ limS8)
       (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq) ?_
-      ⟨halfL a ks i kv, ks.getD (midOld i) kv, halfR b ks i kv, hUp, ?_, ?_, ?_, ?_, ?_⟩⟩)
+      ⟨halfL a ks i kv, ks.getD (midOld i) kv, halfR b ks i kv, hUp, ?_, ?_, ?_, ?_, ?_⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
     · have hsplit : ∀ q ∈ ls8.dirty ++ (l785 ++ limS8), (q.1 = 6 ∧ q.2.2 ≤ 288) ∨ (q.1 = 7 ∧ q.2.2 ≤ 2) ∨
           q ∈ ([(0, 0, 368), (5, 0, 24)] ++ l785 : List (Nat × Nat × Nat)) := by decide +kernel
       rintro p (⟨q, hq, b', sz, hb', h1, h2⟩ | h')
@@ -623,7 +625,7 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       (hk.trans (hk1of hm))
     refine .done _ (.inr ⟨g'', At2.nextOut hA hm hpc (B := u) (σ := σU0) (p := 6) (lim := l471 ++ limS8)
       (by decide +kernel) hfr ?_ (fun q hq => by cases hq) ?_
-      ⟨p, j, cx', halfL a ks i kv, ks.getD (midOld i) kv, halfR b ks i kv, ?_, g100, ?_, ?_, ?_, ?_⟩⟩)
+      ⟨p, j, cx', halfL a ks i kv, ks.getD (midOld i) kv, halfR b ks i kv, ?_, g100, ?_, ?_, ?_, ?_⟩, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
     · intro q hq
       simp only [u, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
       subst hq

@@ -118,7 +118,8 @@ theorem u_malloc {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hSI : ∀ g'' : Nat → BitVec 64, (∀ j, j ≠ 130 → g'' j = (sv σc j).eval (u.envAt k g' st.data)) →
       (g'' 111).toNat = 11 ∧ SplitI i g'') :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g'' st') st1 := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.us 1) g'' < μ .u g') st1 := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 u = true := by decide +kernel
@@ -149,7 +150,10 @@ theorem u_malloc {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (σ := σc) (res := [(.rax, 130)]) (resM := []) (p := 7) (lim := lim) (clim := []) (cp := [])
     (H' := Hp σ0 m0) (P' := PUs1 rt S σ0 m0 f g tf tg)
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
-    hok ?_) fun st2 h => ⟨_, h⟩
+    hok ?_) fun st2 h => ⟨_, h, mu_cl (x := 0) (y := 0)
+      (by rw [gC_gok σc [(.rax, 130)] [] _ st2.data 22 (by simp [exOf]), hσ 22 (by decide)]; rfl)
+      (by rw [gC_gok σc [(.rax, 130)] [] _ st2.data 103 (by simp [exOf]), hσ 103 (by decide)]; rfl)
+      rfl rfl rfl (by decide) (by simp only [QB]; omega)⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   have hpost := hal.1
   set env := u.envAt k g' st.data
@@ -191,8 +195,10 @@ theorem u_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) u (PU rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf0 (PUf0 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g'' st'))
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf0 (PUf0 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.uf 0) g'' < μ .u g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.us 1) g'' < μ .u g'))
       st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -249,7 +255,9 @@ theorem u_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : 
       (lim := [(0, 104, 112), (0, 168, 176), (0, 112, 120)]) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl))
       (fun q hq => by cases hq) (fun q hq => by cases hq) ?_
       ⟨p, i, cx, l, kup, r, by rw [← hg'', hg 103 (by decide)]; exact hU', ?_, (hg 101 (by decide)).trans g101,
-        (hg 102 (by decide)).trans g102, ?_, ?_, ?_, hroom⟩⟩)
+        (hg 102 (by decide)).trans g102, ?_, ?_, ?_, hroom⟩,
+      mu_cl (x := 0) (y := 0) (hg 22 (by decide)) (hg 103 (by decide)) rfl rfl rfl (by decide)
+        (by simp only [QB]; omega)⟩)
     · rintro a (⟨q, hq, b', sz, hb', h1, h2⟩ | h')
       · rcases hsplit q hq with ⟨h6, hq2⟩ | hq'
         · rw [h6, show env.regions[6]? = some (g' 100, 640) from rfl, Option.some.injEq, Prod.mk.injEq] at hb'

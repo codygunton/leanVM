@@ -48,7 +48,8 @@ local notation "Out0" => Out 368 (xs0 m0 tf) σ0 S m0
 theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) v2 (PV2 rt σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 f g tf m0 st' ∨ ∃ g'',
-      At2 k m0 368 Out0 (Hp σ0 m0) o1 (PO1 rt σ0 m0 f g tf tg) g'' st') st := by
+      At2 k m0 368 Out0 (Hp σ0 m0) o1 (PO1 rt σ0 m0 f g tf tg) g'' st' ∧
+        μ .o1 g'' < μ .v2 g') st := by
   have hS' : 368 ≤ S := by unfold addScaledStack at hS; omega
   have hC := ctx hpre hS'
   have hc : Std0 v2 = true := by decide
@@ -148,7 +149,7 @@ theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     have hW' := common st' _ hm' rfl
     rw [hk1, fk_count hO.2.2.2.2.2] at hW'
     exact .done _ (.inl (ret_world hpre hS' hA (rs0_of_std hc) hm' hpc (lim := [(0, 208, 216), (6, 0, 24)])
-      (by heavy_decide) (by heavy_decide) hW'))
+      (by decide +kernel) (by decide +kernel) hW'))
   · -- the next entry
     have a0 := hcd.1
     dsimp only at a0
@@ -168,14 +169,14 @@ theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     have hW' := common st' _ hm' rfl
     obtain ⟨b17, b5, -⟩ := base0 hA hc
     have hcov : ((v2.dirty ++ [(0, 208, 216), (6, 0, 24)]).filter fun q : Nat × Nat × Nat => q.1 != 6).all
-        (covered [(22, .var 55)] [] v2 o1) = true := by heavy_decide
+        (covered [(22, .var 55)] [] v2 o1) = true := by decide +kernel
     refine .done _ (.inr ⟨_, next_out (B := o1) (σ := [(22, .var 55)]) (p := 6)
-      (lim := [(0, 208, 216), (6, 0, 24)]) hA hm' hpc (by heavy_decide)
+      (lim := [(0, 208, 216), (6, 0, 24)]) hA hm' hpc (by decide +kernel)
       (fresh_other hpre hS' (hA.kept.trans (hm'.kept_ro hA.wf)) (by decide) (by rw [gOf_cut rfl]; exact b17)
         (by rw [gOf_cut rfl]; exact b5) (by decide) fun r hr b n hb => ?_)
       (fun q hq => by simp [o1, mk] at hq) (fun q hq => by simp [o1, mk] at hq)
       (fun p hp => hp.elim (fun ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_) fun h => .inr (.inl h))
-      ⟨t, h, kk + 1, ⟨hO, hlt1, ?_, σ, _, hW'⟩, by omega, by rw [gOf_cut rfl, gOf_cut rfl]; exact hfe⟩⟩)
+      ⟨t, h, kk + 1, ⟨hO, hlt1, ?_, σ, _, hW'⟩, by omega, by rw [gOf_cut rfl, gOf_cut rfl]; exact hfe⟩, mu_entry (by rw [gOf_some rfl]; show (g' 55).toNat + 1 = _; rw [e55, h22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega) (by simp [Pos.Ok])⟩)
     · obtain ⟨rfl, rfl, rfl⟩ := reg_one (B := o1) (x := 23) (n0 := 544) rfl hr hb
       exact ⟨by decide, by decide, by decide, _, node_blk hO.1 hb0, 0, le_rfl,
         by rw [gOf_cut rfl, g23, BitVec.add_zero]⟩
@@ -185,7 +186,7 @@ theorem v2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
         rw [show (v2.regions g')[6]? = env.regions[6]? from rfl, hb6, Option.some.injEq, Prod.mk.injEq] at hb''
         obtain ⟨rfl, rfl⟩ := hb''
         have hq24 : q.2.2 ≤ 24 := by
-          have : ∀ q ∈ v2.dirty ++ [(0, 208, 216), (6, 0, 24)], q.1 = 6 → q.2.2 ≤ 24 := by heavy_decide
+          have : ∀ q ∈ v2.dirty ++ [(0, 208, 216), (6, 0, 24)], q.1 = 6 → q.2.2 ≤ 24 := by decide +kernel
           exact this q hq hq6
         obtain ⟨j, hj, rfl⟩ := addr_of_range (b := off a (272 + 24 * i)) (a := p) (n := 24)
           (by omega) (by omega)

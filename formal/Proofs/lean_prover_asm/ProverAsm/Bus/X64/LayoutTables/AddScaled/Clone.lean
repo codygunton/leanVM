@@ -118,21 +118,23 @@ theorem pkc_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {A
 theorem kc1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc1 (PKc rt σ0 m0 f g tf tg false) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc2 (PKc rt σ0 m0 f g tf tg true) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc2 (PKc rt σ0 m0 f g tf tg true) g'' st' ∧
+        μ .kc2 g'' < μ .kc1 g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKc1 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h39 : g' 39 ≠ 0 := fun h0 => by have := (zero_test (.var 39) hcd.1).mpr h0; cases this
-  exact .done _ (.inr ⟨_, next_as hA hm hpc (B := kc2) (σ := []) (p := 6) (lim := []) (by heavy_decide)
-    (by heavy_decide) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-    (pkc_leaf hpre hS hA (by decide +kernel) hm (by heavy_decide) h39 hA.p)⟩)
+  exact .done _ (.inr ⟨_, next_as hA hm hpc (B := kc2) (σ := []) (p := 6) (lim := []) (by decide +kernel)
+    (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+    (pkc_leaf hpre hS hA (by decide +kernel) hm (by decide +kernel) h39 hA.p), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
 
 /-- **After `malloc(544)` for an empty `self`**: null stops at `handle_alloc_error`; else `er2`, the
 new leaf a region. -/
 theorem er_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er (PEr rt σ0 m0 f g tf tg false) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er2 (PEr rt σ0 m0 f g tf tg true) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er2 (PEr rt σ0 m0 f g tf tg true) g'' st' ∧
+        μ .er2 g'' < μ .er g') st := by
   have hc : Std0 er = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wEr ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
@@ -141,18 +143,18 @@ theorem er_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   obtain ⟨t, h, kk, kb, m, c, xs, hG, hcase⟩ := hA.p
   obtain ⟨-, h16, σ, hW, hCl, hSp⟩ := hcase.resolve_left fun h => h39 h.1
-  have hW' := world_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) rfl hW
+  have hW' := world_leaf hpre hS hA hc hm (lim := []) (by decide +kernel) rfl hW
   have hSp' : Spare σ0 m0 σ ((g' 39, 544) :: xs) st'.data := fun x hx => (hSp x hx).kept hk
   have hnb := hSp' _ List.mem_cons_self
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
   have hg : gOf [] (er.envAt k g' st.data) = g' := funext fun _ => rfl
-  refine .done _ (.inr ⟨_, next_as hA hm hpc (B := er2) (σ := []) (p := 6) (lim := []) (by heavy_decide)
-    (by heavy_decide) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq) ?_⟩)
+  refine .done _ (.inr ⟨_, next_as hA hm hpc (B := er2) (σ := []) (p := 6) (lim := []) (by decide +kernel)
+    (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq) ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩)
   · rw [hg]
     exact fresh_new hpre hS (by decide +kernel) rfl (by decide) h17 h5 ⟨h18, h19, h20, h21⟩ rfl (by decide)
       (fun i hi => ⟨hnb.1 i hi, (hnb.2.2 i hi).1⟩) hnb.2.1
   · rw [hg]
-    have hmem := mem_same hm hA.wf (by heavy_decide)
+    have hmem := mem_same hm hA.wf (by decide +kernel)
     have hCl' : Clone m xs g' st'.data := by unfold Clone; rw [hmem]; exact hCl
     exact ⟨t, h, kk, kb, m, c, xs, hG, .inr ⟨h39, h16, σ, hW', hCl', hSp'⟩⟩
 

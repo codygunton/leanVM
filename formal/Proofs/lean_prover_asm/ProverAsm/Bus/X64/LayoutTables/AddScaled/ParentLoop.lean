@@ -242,8 +242,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st') ∨
-      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g'' st'))
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .uq0 g'' < μ (.uf 5) g') ∨
+      (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uh0 (PUh0 rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ .uh0 g'' < μ (.uf 5) g'))
       st := by
   have hc : Std0 uf5 = true := by decide +kernel
   obtain ⟨⟨p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, g110, g111, hroom, hk, hdf, hs0, hgap, hegap, hlen,
@@ -414,7 +416,7 @@ theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     refine .done _ (.inl ⟨g'', At2.nextOut hA hm hpc (B := uq0) (σ := σUq0) (p := 6) (lim := limUf5)
       (by decide +kernel) ?_ ?_ (fun q hq => alignB_bd hpre hS (c := uq0) (by decide +kernel) h17' q hq) ?_
       ⟨by rw [h113]; exact hlink hm (by decide +kernel) (by decide +kernel) (by decide +kernel) g'' fun j hj =>
-        hg j (by unfold UpG at hj; omega) (by unfold UpG at hj; omega), ?_⟩⟩)
+        hg j (by unfold UpG at hj; omega) (by unfold UpG at hj; omega), ?_⟩, mu_cl (x := 0) (y := 5 * upC (g'' 113) + 4) rfl rfl rfl rfl rfl (by decide) (by simp only [QB, upC]; omega)⟩)
     · refine fresh2_kept (fresh_worldM_rw hpre hS hk0 hWM (B := uq0) (by decide +kernel) h17'
         ((hg 5 (by decide) (by decide)).trans h5)
         ⟨(hg 18 (by decide) (by decide)).trans h18, (hg 19 (by decide) (by decide)).trans h19,
@@ -486,7 +488,7 @@ theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
           by rw [← hg'', show (g'' 121).toNat = 0 from rfl, h122]; omega,
           by rw [← hg'', h122, hg 111 (by decide), g111, hg 110 (by decide), g110],
           by rw [← hg'', hg 111 (by decide), g111]; show BinOp.apply .add .W64 (g' 111) (BitVec.ofNat 64 2) = _
-             rw [e111, add_eq, ← BitVec.ofNat_add]⟩, h119⟩⟩)
+             rw [e111, add_eq, ← BitVec.ofNat_add]⟩, h119⟩, mu_cl (x := 0) (y := 2 * upC (g'' 121) + 1) rfl rfl rfl rfl rfl (by decide) (by simp only [QB, upC]; omega)⟩)
     · refine fresh2_kept (fresh_worldM_rw hpre hS hk0 hWM (B := uh0) (by decide +kernel) h17'
         ((hg 5 (by decide)).trans h5)
         ⟨(hg 18 (by decide)).trans h18, (hg 19 (by decide)).trans h19,
