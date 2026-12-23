@@ -233,7 +233,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
       · exact hrt.2 _ h
       · exact .inr (unm_of_kept hk0 h)
       · exact (hblk hcb _ h).1
-  · have hx := bytesOf_of_bytesAt hcx
+  · have hx := NativeRustcX64.Hasher.bytesOf_of_bytesAt hcx
     rw [hfull] at hx
     exact hx ▸ hby
   · exact hperm'.mem_iff.mpr (by simp [hx])

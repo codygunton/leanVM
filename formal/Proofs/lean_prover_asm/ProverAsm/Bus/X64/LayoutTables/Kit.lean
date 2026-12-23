@@ -85,6 +85,16 @@ theorem wfro_of {env : Env} (hn : ∀ x ∈ env.regions, NoWrap x.1 x.2)
       simp only at this
       omega
 
+theorem inRegions_right {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions ys p) :
+    InRegions (xs ++ ys) p := by
+  obtain ⟨b, hb, hr⟩ := h
+  exact ⟨b, List.mem_append_right _ hb, hr⟩
+
+theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions xs p) :
+    InRegions (xs ++ ys) p := by
+  obtain ⟨b, hb, hr⟩ := h
+  exact ⟨b, List.mem_append_left _ hb, hr⟩
+
 /-- A byte in two ranges that do not wrap: they are not apart. -/
 theorem not_apart_of {a b p : BitVec 64} {n m : Nat} (ha : InRange a n p) (hb : InRange b m p)
     (hna : NoWrap a n) (hnb : NoWrap b m) : ¬Apart a n b m := by
@@ -93,15 +103,6 @@ theorem not_apart_of {a b p : BitVec 64} {n m : Nat} (ha : InRange a n p) (hb : 
   unfold Apart
   rw [BitVec.toNat_sub] at ha hb
   omega
-
-/-- A range's bytes read back. -/
-theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {xs : List UInt8} (h : BytesAt d a xs) :
-    NativeRustcX64.bytesOf d a xs.length = xs := by
-  apply List.ext_getElem (by simp [NativeRustcX64.bytesOf])
-  intro i h1 h2
-  simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
-  rw [h i h2]
-  rfl
 
 /-- What is not data memory after the entry was not then. -/
 theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}

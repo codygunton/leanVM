@@ -68,18 +68,6 @@ theorem not_built (hB : Built rt σ0 m0 σ d h t xs) {p : BitVec 64}
   (built_byte hB hp).1.elim ho fun hu => by
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
 
-omit [Kraken.Labels] in
-theorem inRegions_right {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions ys p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_right _ hb, hr⟩
-
-omit [Kraken.Labels] in
-theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions xs p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_left _ hb, hr⟩
-
 /-- **The copy across memory that changed off its blocks**, the runtime as it was. -/
 theorem Built.frame (hB : Built rt σ0 m0 σ d h t xs) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)

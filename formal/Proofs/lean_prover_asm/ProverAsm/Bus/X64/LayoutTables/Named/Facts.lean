@@ -236,18 +236,6 @@ section
 variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData} {cs : List String}
   {buf : BitVec 64} {names : List Buf} {xs : List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
-theorem inRegions_right {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions ys p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_right _ hb, hr⟩
-
-omit [Kraken.Labels] in
-theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions xs p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_left _ hb, hr⟩
-
 /-- A block of the copies' or a spare one is live and new. -/
 theorem made_live (hB : Made rt σ0 m0 cs σ d buf names xs) {b : BitVec 64 × Nat}
     (hb : b ∈ xs ++ (buf, 24 * cs.length) :: names.flatMap (·.block 1)) :

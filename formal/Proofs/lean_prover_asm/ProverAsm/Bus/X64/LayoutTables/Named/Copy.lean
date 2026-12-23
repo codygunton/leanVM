@@ -310,7 +310,7 @@ theorem lq_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S
     rw [hs, Option.some.injEq] at hs'
     subst hs'
     have hsrc : NativeRustcX64.bytesOf st1.data.dmem (g 26) L = s.toUTF8.toList := by
-      rw [← bytesOf_of_bytesAt hsby, String.length_toList_toUTF8]
+      rw [← NativeRustcX64.Hasher.bytesOf_of_bytesAt hsby, String.length_toList_toUTF8]
       unfold NativeRustcX64.bytesOf
       exact List.map_congr_left fun t ht => by rw [hsrc1 t (List.mem_range.mp ht)]
     intro t ht
