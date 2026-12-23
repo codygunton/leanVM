@@ -58,9 +58,8 @@ abbrev own2B (x y e a b : Sym) : Sym :=
       (.bin .merge .W8 y (.ite (.and (.not (.cmp .ult .W32 a e)) (.not (.cmp .eq .W32 a e)))
         (.lit 1) (.lit 0))))
 
-/-- `k`, `cmovel`'s choice: `a` (R12D) if DL is `2`, else `b` (EBP). -/
-def kSel : Sym :=
-  .ite (.cmp .eq .W8 (.reg .rdx) (.lit 2)) (.un .trunc .W32 (.var 12)) (.un .trunc .W32 (.var 7))
+/-- `k`, `cmovel`'s choice: `a` (R12D) if DL (ghost 64) is `2`, else `b` (EBP). -/
+def kSel : Sym := .ite (.cmp .eq .W8 (.var 64) (.lit 2)) (ObsAB.lo32 12) (ObsAB.lo32 7)
 
 /-- `k`'s offset in its page, from EBX (`movl %ebx, %ecx; movzwl %cx, %ecx; shll $5`). -/
 def offK : Sym := offOf (.un .trunc .W32 (.var 75))
@@ -72,10 +71,10 @@ def slotG (x : Nat) : Sym := slotAt (hiS x)
 def cellK : List (Sym × Nat × Int) :=
   [(mkAdd64 (.var 71) offK, 2, 0), (mkAdd64 (.var 71) (mkBin .mul .W64 offK (.lit 1)), 2, 0)]
 
-/-- The frame's words every cut keeps: the segment, `aa`, `ab`, `ac` (twice), `a`'s code. -/
+/-- The frame's words every cut keeps: the segment, `aa`, `ab` (`ObsAB.eW`); `a`'s state code
+(`64(%rsp)`'s byte, DL at the entry); `ac` (`48(%rsp)`, `96(%rsp)`). -/
 def eWG : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 40, 8, .var 56⟩, ⟨0, 32, 8, .var 57⟩, ⟨0, 56, 8, .var 58⟩,
-    ⟨0, 104, 8, .var 58⟩, ⟨0, 72, 1, .var 64⟩]
+  ObsAB.eW ++ [⟨0, 72, 1, .var 64⟩, ⟨0, 56, 8, .var 58⟩, ⟨0, 104, 8, .var 58⟩]
 
 /-- And `k`'s lanes 1, 2 at `144(%rsp)`, `160(%rsp)`. -/
 def eWK : List Write := eWG ++ [⟨0, 152, 8, .var 81⟩, ⟨0, 168, 8, .var 82⟩]
@@ -92,7 +91,7 @@ def kL2 : List (Reg64 × Sym) := [(.r13, .var 80), (.r14, .var 82)]
 
 /-! ## `get(k)` -/
 
-def KE : Cut2 := mk 7713 [] ((.r10, .ptr 1 0) :: keepR) eWG
+def KE : Cut2 := mk 7713 [] ((.r10, .ptr 1 0) :: (.rdx, .var 64) :: keepR) eWG
 
 def KO : Cut2 :=
   mk 7725 slotR ((.r10, .ptr 1 0) :: (.rax, hiS 75) :: (.rbx, .var 75) :: keepR) eWG
@@ -100,7 +99,7 @@ def KO : Cut2 :=
 
 def KC : Cut2 :=
   mk 7730 cellR ((.r10, .ptr 1 0) :: (.rax, .var 71) :: (.rcx, offK) :: (.rbx, .var 75) :: keepR)
-    eWG cellK [2]
+    eWG cellK [] [2]
 
 def KA : Cut2 := mk 7737 [] ((.r10, .ptr 1 0) :: (.rbx, .var 75) :: keepR) eWG
 
@@ -109,10 +108,10 @@ def KS : Cut2 :=
     keepR) eWG [(slotG 75, 2, 0)] [2]
 
 def KR : Cut2 :=
-  mk 7749 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 75) :: (.r14, .var 65) :: keepR) eWG [] [2]
+  mk 7749 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 75) :: (.r14, .var 65) :: keepR) eWG [] [] [2]
 
 def KV : Cut2 :=
-  mk 7760 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 75) :: (.r14, .var 65) :: keepR) eWG [] [2]
+  mk 7760 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 75) :: (.r14, .var 65) :: keepR) eWG [] [] [2]
     (ret := 7793)
 
 def KG0 : Cut2 :=
@@ -133,20 +132,20 @@ def CO : Cut2 :=
 
 def CC : Cut2 :=
   { mk 8566 cellR ((.rdi, .ptr 1 0) :: (.rax, .var 71) :: (.rcx, offS 58) :: kL2 ++ keepR) eWC
-      (cellAl 71 58) [2] with bounds := [ObsAB.alignB] }
+      (cellAl 71 58) [] [2] with bounds := [ObsAB.alignB] }
 
-def CA : Cut2 := mk 8573 [] ((.rdi, .ptr 1 0) :: kL2 ++ keepR) eWC (ret := 8583)
+def CA : Cut2 := mk 8573 [] ((.rdi, .ptr 1 0) :: (.rsi, .var 58) :: kL2 ++ keepR) eWC (ret := 8583)
 
 def CS : Cut2 :=
   mk 8589 slotR ((.rdi, .ptr 1 0) :: (.rcx, hiS 58) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC
     [(slotG 58, 2, 0)] [2]
 
 def CR : Cut2 :=
-  { mk 8583 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC [] [2] with
+  { mk 8583 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC [] [] [2] with
     bounds := [ObsAB.alignB] }
 
 def CV : Cut2 :=
-  { mk 8593 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC [] [2] (ret := 8625) with
+  { mk 8593 cellR ((.rax, .ptr 2 0) :: (.rbx, .var 65) :: kL2 ++ keepR) eWC [] [] [2] (ret := 8625) with
     bounds := [ObsAB.alignB] }
 
 /-- `c`'s lanes at `160`, `168`, `472(%rsp)`. -/
