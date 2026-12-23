@@ -501,7 +501,7 @@ theorem name_bytes (h : SHyp c) {j : Nat} (hj : j < c.A.names.length) :
       unfold SC.tot at hle
       rw [BitVec.toNat_ofNat]
       generalize hN : (2 : Nat) ^ 64 = N at hlen ⊢
-      rw [Nat.mod_eq_of_lt (by omega)]
+      have := Nat.mod_le (c.pNB + c.off j) N
       omega
     · have hk : c.off j + t < (ProverAsm.Statement.nameBytes c.A.names).length := by
         unfold SC.tot at hle; omega
@@ -599,7 +599,6 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
       · rw [hrsi]
         have hpos : 0 < c.sz j := by
           rw [hsz]; exact List.length_pos_iff.mpr hne
-        unfold ProverAsm.Statement.stackOf at *
         rw [hrsp, ← hsz]
         have hsb : (c.base - BitVec.ofNat 64 c.S).toNat = c.base.toNat - c.S := by
           rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
