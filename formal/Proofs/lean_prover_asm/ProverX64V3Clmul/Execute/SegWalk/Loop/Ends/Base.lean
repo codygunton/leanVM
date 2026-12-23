@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Writes
 public import ProverX64V3Clmul.Execute.Ends.Drop
 public import ProverX64V3Clmul.Hints.DlogUnique
 public import ProverX64V3Clmul.Hints.LogMiss.Call
+public import ProverX64V3Clmul.Hints.Dlog.Ends
 
 /-!
 # `walk::<Segment>`'s exits: the loop's state they start from, the walk's end (x86-64)
@@ -358,7 +359,7 @@ theorem On.tableNew_nodup (h : On c s me) {tb0 : Option GPowHdr} : (tableNew tb0
   rw [htb] at ht
   obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := ht
   exact Ends.nodup_of_apart (List.pairwise_cons.mp hdj.2).2
-    fun b hb ↦ ProverX64V3Clmul.Hints.LogMissProof.table_pos (by
+    fun b hb ↦ ProverX64V3Clmul.Hints.TableBuilt.blocks_pos (by
       have ht' := h.on.held.table; rw [htb] at ht'; exact ht'.2.2.2.2.2) hb
 
 /-- **The walk's end**: from the run since the entry (`Acc`) and the exit's run giving back `ds` of
