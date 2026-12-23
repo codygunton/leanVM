@@ -33,6 +33,13 @@ def substG (σ : List (Nat × Sym)) : Sym → Sym
   | .un op w a => .un op w (substG σ a)
   | x => x
 
+/-- A sum of ghosts and literals, which `substG` substitutes whole. -/
+def substOk : Sym → Bool
+  | .var _ | .lit _ => true
+  | .bin _ _ a b => substOk a && substOk b
+  | .un _ _ a => substOk a
+  | _ => false
+
 /-- `x - o`. -/
 def lessOff (x : Sym) (o : Int) : Sym :=
   if o = 0 then x else .bin .add .W64 x (.lit (((-o) % 2 ^ 64).toNat))

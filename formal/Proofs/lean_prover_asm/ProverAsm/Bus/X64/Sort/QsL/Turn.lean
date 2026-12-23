@@ -22,18 +22,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- A turn's element's word `j`: the next element's (region 1 from `sz`), or the copy's (ghost `45 + j`). -/
-def xW (s : Shape) (last : Bool) (j : Nat) : Sym := if last then .var (45 + j) else .load 1 (s.sz + 8 * j) 8
-
-/-- A turn's writes: the next element unwritten (but at the last turn); the gap takes the count's element and the
-count the turn's element, or the gap the turn's element. -/
-def turnW (s : Shape) (same last : Bool) (ws : List Write) : Bool :=
-  (List.range s.sz).all fun t =>
-    (last || findWrite 1 (s.sz + t) ws == none) &&
-      (if same then findWrite 1 t ws == some (xW s last (t / 8), t % 8)
-      else findWrite 1 t ws == some (.load 2 (8 * (t / 8)) 8, t % 8) &&
-        findWrite 2 t ws == some (xW s last (t / 8), t % 8))
-
 section
 variable [Host] {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat}
   {σ : RtState} {xs : List α} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.QsL.PivStep
 public import ProverAsm.Bus.X64.Sort.QsL.Edges
+public import ProverAsm.Bus.X64.Sort.Qs.Turn
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Commit.X64.Finish.Kit
@@ -123,6 +124,87 @@ def anOk (A : Cut2) (lf : Leaf) : Bool :=
           edgeK A (pl s 2 0) lf)
   | _ => false
 
+/-- A turn's cut: of the equal partition (`eq`), on the copy (`last`), the count at the gap (`same`). -/
+def tcut (s : Shape) (eq last same : Bool) : Cut2 :=
+  match last, eq with
+  | false, false => ml s same
+  | false, true => me s same
+  | true, false => tl s same
+  | true, true => te s same
+
+/-- A turn's element's word `j`: the next element's (region 1 from `sz`), or the copy's (ghost `45 + j`). -/
+def xW (s : Shape) (last : Bool) (j : Nat) : Sym := if last then .var (45 + j) else .load 1 (s.sz + 8 * j) 8
+
+/-- A turn's writes: the next element unwritten (but at the last turn); the gap takes the count's element and the
+count the turn's element, or the gap the turn's element. -/
+def turnW (s : Shape) (same last : Bool) (ws : List Write) : Bool :=
+  (List.range s.sz).all fun t =>
+    (last || findWrite 1 (s.sz + t) ws == none) &&
+      (if same then findWrite 1 t ws == some (xW s last (t / 8), t % 8)
+      else findWrite 1 t ws == some (.load 2 (8 * (t / 8)) 8, t % 8) &&
+        findWrite 2 t ws == some (xW s last (t / 8), t % 8))
+
+/-! ## The partition's turns -/
+
+/-- The turns' loop goes on: the next element's successor before the end. -/
+def moreC (s : Shape) : SBool := .cmp .ult .W64 (.bin .add .W64 (.lit s.sz) (.var 44)) (.var 32)
+
+/-- The last turns' loop goes on: its counter not spent. -/
+def lastC (s : Shape) : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.lit (2 ^ 64 - s.sz)) (.var 39)) (.lit 0))
+
+/-- A counter decremented by an element. -/
+def decSz (s : Shape) (j : Nat) : Sym := .bin .add .W64 (.lit (2 ^ 64 - s.sz)) (.var j)
+
+/-- The element after the next. -/
+def nextA (s : Shape) : Sym := .bin .add .W64 (.lit s.sz) (.var 44)
+
+/-- The last turn's element: the copy, when no element is left; else the next. -/
+def next37 (s : Shape) : Sym := .ite ancZ34 (.ptr 0 8) (nextA s)
+where ancZ34 : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 34) (.var 34)) (.lit 0)
+
+/-- The ghosts `js` kept. -/
+def keeps (σ : List (Nat × Sym)) (js : List Nat) : Bool := js.all fun j => sv σ j == .var j
+
+/-- The ghosts a turn keeps: `v`, `n`, the limit, the ancestor pivot, the pivot's key, the copy's words. -/
+def keptT (s : Shape) : List Nat := [20, 21, 22, 23, 33] ++ (List.range (s.sz / 8)).map (45 + ·)
+
+/-- An edge of a turn of `A` (on the copy: `last`) into the next turn's cut `B` (`last'`), or (`fin`) into the pivot's
+swap back `B`: its check, the ghosts kept, the writes, the count; the gap and the next element advanced; the count's
+element. -/
+def tEdge (s : Shape) (A B : Cut2) (eq last same : Bool) (lf : Leaf) : Bool :=
+  let σ := σOf B lf.S
+  edgeOk2 σ A B 1 lf.S (limOf A) && keeps σ [20, 21, 22, 23] && turnW s same last lf.S.mem &&
+    sv σ 30 == s.cntOf eq (xW s last (s.ko / 8)) &&
+    (!(B.rs.any (·.1 == 36)) || sv σ 36 == substG σ s.leftA) &&
+    (!(B.rs.any (·.1 == 40)) || sv σ 40 == substG σ s.cntA)
+
+/-- Into the next turn: the ghosts a turn keeps, the gap and the next element advanced; before the last turn the end
+and the counters, into it the copy's address and its counters. -/
+def tNext (s : Shape) (last' : Bool) (σ : List (Nat × Sym)) : Bool :=
+  keeps σ (keptT s) && sv σ 44 == nextA s && sv σ 31 == .bin .add .W64 (sv σ 44) (.lit (2 ^ 64 - s.sz)) &&
+    (if last' then sv σ 37 == next37 s && sv σ 38 == .var 34 && sv σ 39 == .var 35
+    else sv σ 32 == .var 32 && sv σ 34 == decSz s 34 && sv σ 35 == decSz s 35)
+
+/-- A leaf of a turn's cut `tcut eq last same`: before the last turn, to the next turn (`moreC`) or the last; at the
+last, to the pivot's swap back, or (ruled out) the last again or a bounds check's failure, the count past `n`. -/
+def tOk (eq last same : Bool) (lf : Leaf) : Bool :=
+  let A := tcut s eq last same
+  match lf.stop with
+  | .at i =>
+    if last then
+      (i == (tcut s eq true true).i && condB (lastC s) true lf) ||
+        (i == (if eq then s.iFe else s.iFs) && condB (lastC s) false lf &&
+          [true, false].all fun z => tEdge s A ((if eq then fe s else fs s) z) eq true same lf)
+    else
+      (i == (tcut s eq false true).i && condB (moreC s) true lf &&
+          [true, false].all fun sm => tEdge s A (tcut s eq false sm) eq false same lf &&
+            tNext s false (σOf (tcut s eq false sm) lf.S)) ||
+        (i == (tcut s eq true true).i && condB (moreC s) false lf &&
+          [true, false].all fun sm => tEdge s A (tcut s eq true sm) eq false same lf &&
+            tNext s true (σOf (tcut s eq true sm) lf.S))
+  | .stuck _ => last && condB (.cmp .ult .W64 (s.cntOf eq (xW s true (s.ko / 8))) (.var 21)) false lf
+  | _ => false
+
 /-- **A monomorph of the Lomuto `quicksort`** of shape `s`: its code, jump table, the labels of the small sort,
 `heapsort` and `median3_rec`, and its walks with their checks. -/
 structure Code (s : Shape) where
@@ -142,6 +224,9 @@ structure Code (s : Shape) where
   wM3 : ∃ lv, run code jt (cuts s) (m3 s).i (m3 s).S = some lv ∧ lv.all (m3Ok s) = true
   /-- The ancestor test. -/
   wAn : ∀ b, ∃ lv, run code jt (cuts s) (anC s b).i (anC s b).S = some lv ∧ lv.all (anOk s (anC s b)) = true
+  /-- The partition's turns. -/
+  wT : ∀ eq last same, ∃ lv, run code jt (cuts s) (tcut s eq last same).i (tcut s eq last same).S = some lv ∧
+    lv.all (tOk s eq last same) = true
 
 end
 

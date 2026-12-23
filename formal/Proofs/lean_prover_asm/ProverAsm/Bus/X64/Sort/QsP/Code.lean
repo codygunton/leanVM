@@ -32,6 +32,15 @@ def CP : QsL.Code sP where
   wAn
     | false => ⟨_, wAn, chkAn _ wAn⟩
     | true => ⟨_, wAnB, chkAnB _ wAnB⟩
+  wT
+    | false, false, true => ⟨_, wMlS, chkMlS _ wMlS⟩
+    | false, false, false => ⟨_, wMlA, chkMlA _ wMlA⟩
+    | true, false, true => ⟨_, wMeS, chkMeS _ wMeS⟩
+    | true, false, false => ⟨_, wMeA, chkMeA _ wMeA⟩
+    | false, true, true => ⟨_, wTlS, chkTlS _ wTlS⟩
+    | false, true, false => ⟨_, wTlA, chkTlA _ wTlA⟩
+    | true, true, true => ⟨_, wTeS, chkTeS _ wTeS⟩
+    | true, true, false => ⟨_, wTeA, chkTeA _ wTeA⟩
 
 end
 

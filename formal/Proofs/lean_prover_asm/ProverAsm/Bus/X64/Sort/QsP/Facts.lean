@@ -124,7 +124,29 @@ theorem sP_ok : QsL.ShapeOk sP where
     show (Sym.bin .add .W64 (.var 20) (.bin .mul .W64 (x3 (.var 30)) (.lit 8))).eval env = _
     rw [ev_add, ev_mul8x3 (a := .var 30) h30]
     rfl
+  hcntOf env eq x k kx h30 hk hx hkx h33 := by
+    have e1 : ∀ c : Bool, (if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = BitVec.ofNat 64 (if c then 1 else 0) :=
+      fun c => by cases c <;> rfl
+    have hult : ∀ a b : BitVec 64, a.ult b = decide (a.toNat < b.toNat) := fun _ _ => rfl
+    cases eq
+    · show BinOp.apply .add .W64 (env.vars 30) (if CmpOp.apply .ult .W64 (x.eval env) (env.vars 33) then
+        BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
+      simp only [BinOp.apply, CmpOp.apply, low_W64, ext_W64, Bool.false_eq_true, ↓reduceIte, hult, hx, h30,
+        BitVec.toNat_ofNat, Nat.mod_eq_of_lt hkx, decide_eq_true_eq]
+      split <;> simp [BitVec.ofNat_add]
+    · show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (env.vars 30) (BitVec.ofNat 64 (2 ^ 64 - 1)))
+        (if CmpOp.apply .ult .W64 (env.vars 33) (x.eval env) then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
+      simp only [BinOp.apply, CmpOp.apply, low_W64, ext_W64, ↓reduceIte, hult, hx, h30, BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt hkx, decide_eq_true_eq]
+      have hm1 : BitVec.ofNat 64 (2 ^ 64 - 1) = -1#64 := by decide
+      rw [hm1, BitVec.sub_neg]
+      by_cases hc : (env.vars 33).toNat < kx
+      · rw [ite_eq_left hc, ite_eq_right (by omega), Nat.add_zero, BitVec.add_sub_cancel]
+      · rw [ite_eq_right hc, ite_eq_left (by omega), BitVec.sub_zero, BitVec.ofNat_add]
   sz8 := by decide
+  sz_w := by decide
+  ko_w := by decide
+  subst_ok := by decide
   hal := by decide
 
 end

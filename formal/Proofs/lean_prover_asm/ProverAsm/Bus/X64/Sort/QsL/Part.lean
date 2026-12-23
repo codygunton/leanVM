@@ -30,14 +30,6 @@ set_option Elab.async false
 
 /-! ## The turns' cuts -/
 
-/-- A turn's cut: of the equal partition (`eq`), on the copy (`last`), the count at the gap (`same`). -/
-def tcut (s : Shape) (eq last same : Bool) : Cut2 :=
-  match last, eq with
-  | false, false => ml s same
-  | false, true => me s same
-  | true, false => tl s same
-  | true, true => te s same
-
 variable (s : Shape) (eq last same : Bool)
 
 theorem tcut_rs : (tcut s eq last same).rs =

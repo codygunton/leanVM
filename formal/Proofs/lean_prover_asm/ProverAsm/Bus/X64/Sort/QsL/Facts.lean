@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsL.Cuts
+public import ProverAsm.Bus.X64.Sort.QsL.Edges
 public import ProverAsm.Bus.X64.Sort.Qs.Call
 
 /-!
@@ -56,7 +56,16 @@ structure ShapeOk (s : Shape) : Prop where
     s.leftA.eval env = env.vars 20 + BitVec.ofNat 64 (s.sz * (k + 1))
   hcnt : ∀ [Kraken.Labels] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
     s.cntA.eval env = env.vars 20 + BitVec.ofNat 64 (s.sz * k)
+  hcntOf : ∀ [Kraken.Labels] (env : Env) (eq : Bool) (x : Sym) (k kx : Nat), env.vars 30 = BitVec.ofNat 64 k →
+    k < 2 ^ 60 → x.eval env = BitVec.ofNat 64 kx → kx < 2 ^ 64 → (env.vars 33).toNat < 2 ^ 64 →
+    (s.cntOf eq x).eval env = BitVec.ofNat 64
+      (k + if (if eq then kx ≤ (env.vars 33).toNat else kx < (env.vars 33).toNat) then 1 else 0)
   sz8 : 8 ≤ s.sz
+  /-- Elements are whole words, the key one of them. -/
+  sz_w : s.sz % 8 = 0
+  ko_w : s.ko % 8 = 0
+  /-- The code's element addresses are sums of ghosts and literals. -/
+  subst_ok : substOk s.leftA = true ∧ substOk s.cntA = true
   hal : [(Sym.var 20, 1, (0 : Int)), (s.vB, 2, 0), (s.vC, 3, 0)].lookup s.vB = some (2, 0) ∧
     [(Sym.var 20, 1, (0 : Int)), (s.vB, 2, 0), (s.vC, 3, 0)].lookup s.vC = some (3, 0)
 

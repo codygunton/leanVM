@@ -236,6 +236,30 @@ theorem chkAn : ∀ lv, run code (jumpTable code) cuts an.i an.S = some lv → l
 theorem chkAnB : ∀ lv, run code (jumpTable code) cuts anB.i anB.S = some lv → lv.all (QsL.anOk sP anB) = true := by
   intro lv h; rw [wAnB] at h; cases h; heavy_decide
 
+theorem chkMlS : ∀ lv, run code (jumpTable code) cuts mlS.i mlS.S = some lv → lv.all (QsL.tOk sP false false true) = true := by
+  intro lv h; rw [wMlS] at h; cases h; heavy_decide
+
+theorem chkMlA : ∀ lv, run code (jumpTable code) cuts mlA.i mlA.S = some lv → lv.all (QsL.tOk sP false false false) = true := by
+  intro lv h; rw [wMlA] at h; cases h; heavy_decide
+
+theorem chkMeS : ∀ lv, run code (jumpTable code) cuts meS.i meS.S = some lv → lv.all (QsL.tOk sP true false true) = true := by
+  intro lv h; rw [wMeS] at h; cases h; heavy_decide
+
+theorem chkMeA : ∀ lv, run code (jumpTable code) cuts meA.i meA.S = some lv → lv.all (QsL.tOk sP true false false) = true := by
+  intro lv h; rw [wMeA] at h; cases h; heavy_decide
+
+theorem chkTlS : ∀ lv, run code (jumpTable code) cuts tlS.i tlS.S = some lv → lv.all (QsL.tOk sP false true true) = true := by
+  intro lv h; rw [wTlS] at h; cases h; heavy_decide
+
+theorem chkTlA : ∀ lv, run code (jumpTable code) cuts tlA.i tlA.S = some lv → lv.all (QsL.tOk sP false true false) = true := by
+  intro lv h; rw [wTlA] at h; cases h; heavy_decide
+
+theorem chkTeS : ∀ lv, run code (jumpTable code) cuts teS.i teS.S = some lv → lv.all (QsL.tOk sP true true true) = true := by
+  intro lv h; rw [wTeS] at h; cases h; heavy_decide
+
+theorem chkTeA : ∀ lv, run code (jumpTable code) cuts teA.i teA.S = some lv → lv.all (QsL.tOk sP true true false) = true := by
+  intro lv h; rw [wTeA] at h; cases h; heavy_decide
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsP
