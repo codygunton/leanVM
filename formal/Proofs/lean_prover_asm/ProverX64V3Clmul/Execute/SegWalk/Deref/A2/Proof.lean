@@ -115,7 +115,7 @@ theorem miss_spec (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
     (.inr ⟨_, _, _, wEX, ok_EX⟩) fun _ ↦ trivial
   -- `WildPointer`'s tag `1`, stored by the walk at `528(%rsp)`.
   have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := .lit 1)
-    (b := c.R - 8#64) (sz := Arith.Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_E_tag
+    (b := c.R - 8#64) (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide) ok_E_tag
   show WordAt d'.dmem (c.R + BitVec.ofNat 64 528) 4 1
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
   rw [show c.R + BitVec.ofNat 64 528 = c.R - 8#64 + BitVec.ofNat 64 536 from
@@ -204,7 +204,8 @@ theorem tail_spec (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Op
         a2W := hres
         o3W := frame_word H (fun q h1 h2 ↦ (G5.keep q h1 (fun h ↦ h2 (.inl h))
           (fun h ↦ h2 (.inr h))).trans (hfr4 q h1 h2)) (by decide) (by decide) (by decide)
-          A.o3W }⟩)
+          A.o3W
+        o3Lt := A.o3Lt }⟩)
   · -- The miss: `WildPointer`.
     rw [pctx_s] at hnone G5
     have E5 := after G5 (keeps_gLogBelow s1 (pAddr * g ^ o2) maxCells)
@@ -276,7 +277,8 @@ theorem a2_spec (hpl : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPr
         { E2 with
           a2Lt := hsm
           a2W := w2
-          o3W := frame_word H hfr2 (by decide) (by decide) (by decide) A.o3W }⟩)
+          o3W := frame_word H hfr2 (by decide) (by decide) (by decide) A.o3W
+          o3Lt := A.o3Lt }⟩)
     · -- Past it: the power.
       exact tail_spec hpl hE H hB A hw hS2 r2 df2 hpc2 hfr2
         ((kk2 .rbx (by simp [powKept])).trans ((G1.saved .rbx (by simp [GLog.derefA])).trans A.rbx))

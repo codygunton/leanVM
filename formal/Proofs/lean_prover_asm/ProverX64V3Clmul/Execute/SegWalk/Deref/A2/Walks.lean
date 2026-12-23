@@ -2,8 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCall.Cuts
 public meta import ProverX64V3Clmul.Execute.SegWalk.ErrCall.Cuts
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Walks
-public meta import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Walks
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Cuts
+public meta import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Cuts
 public meta import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Cuts
 public import ProverX64V3Clmul.Execute.LoopEnv
@@ -39,7 +39,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Deref.A2
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (climErr resErr)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (climErr resErr)
 open ProverX64V3Clmul.Execute.SegWalk.ErrCall (afterErr exitErr limE)
 
 @[expose] public section
