@@ -2,8 +2,6 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Table
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Table
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import Elf.X64.Sym.Tactic
 public meta import Elf.X64.Sym.Tactic
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.PolyEvalNew
@@ -91,11 +89,11 @@ theorem q13_exit : q13.exit = .fall := by decide +kernel
 theorem q13_regs : q13.out.reg .rsp = some (.ptr 0 0) ∧ q13.out.reg .rax = some (.lit 0) ∧
     q13.out.vreg .mm0 = some (bcast (wLeaf 0 6)) ∧ q13.out.vreg .mm1 = some (bcast (wLeaf 1 6)) ∧
     q13.out.vreg .mm2 = some (bcast (wLeaf 2 6)) := by decide +kernel
-theorem q13_writes : q13.out.mem.all in13 = true := by heavy_decide
+theorem q13_writes : q13.out.mem.all in13 = true := by decide +kernel
 /-- **Entries 1 to 63**: limb `j` of entry `b`, the xor of the weights' limbs `j` that `b` picks. -/
 theorem q13_cells : (List.range' 1 63).all (fun b ↦ (List.range 3).all fun j ↦
     cellIs q13.out.mem 0 (392 + 24 * b + 8 * j) (leaves (wLeaf j) b false)
-      (leaves (wLeaf j) b true)) = true := by heavy_decide
+      (leaves (wLeaf j) b true)) = true := by decide +kernel
 
 /-! ## The loops -/
 
@@ -112,10 +110,10 @@ theorem q14_regs : q14.out.reg .rax = some (.bin .add .W64 (.lit 96) (.reg .rax)
     q14.out.vreg .mm0 = some (bcast (.var 0)) ∧
     q14.out.vreg .mm1 = some (bcast (.var 1)) ∧ q14.out.vreg .mm2 = some (bcast (.var 2)) := by
   decide +kernel
-theorem q14_writes : q14.out.mem.all (inDst 1536) = true := by heavy_decide
+theorem q14_writes : q14.out.mem.all (inDst 1536) = true := by decide +kernel
 theorem q14_cells : (List.range 12).all (fun q ↦
     cellIs q14.out.mem 0 (1536 + 8 * q) (loopLeaves q false) (loopLeaves q true)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem q15_exit : q15.exit = .fall := by decide +kernel
 theorem q15_regs : q15.out.reg .rsp = some (.ptr 0 0) ∧ q15.out.reg .rax = some (.lit 0) ∧
@@ -131,10 +129,10 @@ theorem q16_regs : q16.out.reg .rax = some (.bin .add .W64 (.lit 96) (.reg .rax)
     q16.out.vreg .mm0 = some (bcast (.var 0)) ∧
     q16.out.vreg .mm1 = some (bcast (.var 1)) ∧ q16.out.vreg .mm2 = some (bcast (.var 2)) := by
   decide +kernel
-theorem q16_writes : q16.out.mem.all (inDst 3072) = true := by heavy_decide
+theorem q16_writes : q16.out.mem.all (inDst 3072) = true := by decide +kernel
 theorem q16_cells : (List.range 12).all (fun q ↦
     cellIs q16.out.mem 0 (3072 + 8 * q) (loopLeaves q false) (loopLeaves q true)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem b14_label : label_10Offset = b14Offset := by decide +kernel
 theorem b16_label : label_12Offset = b16Offset := by decide +kernel
