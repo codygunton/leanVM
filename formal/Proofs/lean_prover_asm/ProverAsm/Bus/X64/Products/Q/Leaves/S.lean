@@ -30,13 +30,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {kr : Script (List E × List E)} {spg : Sponge} {bytes : List UInt8} {held : Sponge}
   {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop}
 
-/-- The walk from `rp` (`wkS0`): 3 leaves, 0 given. -/
+/-- The walk from `rp` (`wkS0`): 3 leaves, 1 given. -/
 theorem qwS0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc rp.i) (Xc rp))
-    (hsub : ∀ B ∈ [se, ch], ∀ σr g d, Xc rp σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc rp) rp g st) :
+    (hsub : ∀ B ∈ [ch], ∀ σr g d, Xc rp σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc rp) rp g st)
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [se, ch] stops rp [1] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [se, ch]) st :=
-  hA.walk hp wkS0 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspS0_S0 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okS0_1 (by decide +kernel) (by decide +kernel) (by decide), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX.stableQ (hsub _ (.tail _ (.head _))) hA hm hpc okS0_2 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
+  hA.walk hp wkS0 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspS0_S0 (by decide) hpc, fun _ h => hman 1 (by decide) _ (by rw [wkS0]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX.stableQ (hsub _ (.head _)) hA hm hpc okS0_2 (by decide +kernel) (by decide +kernel) (by decide), trivial⟩
 
 /-- The walk from `se` (`wkS1`): 2 leaves, 1 given. -/
 theorem qwS1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)

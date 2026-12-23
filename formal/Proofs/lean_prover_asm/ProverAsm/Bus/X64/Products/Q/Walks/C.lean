@@ -365,7 +365,7 @@ theorem okC28_0 :
   decide +kernel
 
 theorem okC29_1 :
-    edgeOk2 (srcσ wkC29.S1 [(686, (.word 2088)), (687, (.word 2096)), (688, (.word 2104)), (689, (.word 2184)), (247, (.word 2192))]) c2.jnC se 26 wkC29.S1
+    edgeOk2 (srcσ wkC29.S1 [(686, (.word 2088)), (687, (.word 2096)), (688, (.word 2104)), (689, (.word 2184)), (247, (.word 2192)), (229, (.lit (.load 22 0 8)))]) c2.jnC se 26 wkC29.S1
       [(8, 1192, 2208)] = true := by
   decide +kernel
 

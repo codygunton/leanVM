@@ -19,9 +19,10 @@ memory are `out`, `IN_TASK`, and with two threads the `Pool` and the started wor
 lines memory a call may change (`RtMem.entry`). The call's effect by `rt_callEffO`, `PQ` after it by
 `PQP.dispatch`, the pool ready after it from `DispAt` (with one thread, `PoolAt` kept).
 
-Named hypotheses (`hlv`), beyond `EqTabPost`: every live block but the scratches' old lines kept,
-of any size (the contract keeps those of at least one byte), and no block newly live but `buf`'s
-and the new lines (`NewLiveIn σ σ' T L L' [(buf, 24 · 2^n)]`'s body, `prover-fv/b-filltablive`).
+Named hypotheses beyond `EqTabPost`: no live block empty at the call (`hlv0`, `LiveMapped`'s
+`0 < b.2`; the contract keeps the live blocks of at least one byte), and no block newly live but
+`buf`'s and the new lines (`hlv`: `NewLiveIn σ σ' T L L'
+[(buf, 24 · 2^n)]`'s body, `prover-fv/b-filltablive`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.Q
@@ -63,7 +64,7 @@ dispatch may write (`Disp.W`), entered from the local area's base, the leaf's wr
 (`lim`): `out` on the stack (`hout`); `out`, `IN_TASK` and, with two threads, the `Pool` in the leaf's
 call ranges (`hclimW`); the workers' array as at the entry (`hak`); `B`'s born regions apart from the
 started workers' parker words (`hpk`). The blocks `PQ` reads miss `IN_TASK` and the pool's memory
-(`qrd_apart`). The precondition (`hPc`); the contract's `Frame` and the rest that `hlv` names;
+(`qrd_apart`). The precondition (`hPc`); the contract's `Frame` and the rest that `hlv0` and `hlv` name;
 after the call (`hQc`) the blocks `PQ` reads no old line, `A`'s regions from 25 on apart from the old
 lines, `B`'s new regions, aliases and bounds and `X'`. -/
 theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -104,9 +105,10 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         InRange (reg st1.data .rdi) 24 p ∨ Xd.W L st1.data.dmem p)
         (fun p ↦ ∃ i < Xd.T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 p) st1.data m' →
       (buf, 24 * 2 ^ pt.length) ∈ σ'.live → DispAt Xd σ' L' m'.dmem →
-      (∀ b ∈ σr.live, b.2 = 0 → (∀ i < Xd.T, b ≠ lineBlock (L i)) → b ∈ σ'.live) ∧
-        ∀ b ∈ σ'.live, (b ∉ σr.live ∨ ∃ i < Xd.T, b = lineBlock (L i)) →
-          b ∈ [(buf, 24 * 2 ^ pt.length)] ∨ ∃ i < Xd.T, b = lineBlock (L' i))
+      ∀ b ∈ σ'.live, (b ∉ σr.live ∨ ∃ i < Xd.T, b = lineBlock (L i)) →
+        b ∈ [(buf, 24 * 2 ^ pt.length)] ∨ ∃ i < Xd.T, b = lineBlock (L' i))
+    -- ← LiveMapped's `0 < b.2` (main 4b83a712b9), union-8 JOIN
+    (hlv0 : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ b ∈ σr.live, 0 < b.2)
     (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
     (hQc : ∀ σr L, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data →
       PoolReady σr T pool wp cell { sc with lines := L } st1.data.dmem → X σr g st1.data →
@@ -161,9 +163,9 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     fun st2 hq => ?_
   obtain ⟨hne, hreg, hfr, hal, hbd, hX'⟩ := hQc σr L hrt hpr hx1 st2 hq
   obtain ⟨hsv, hdf2, σ', buf, hf, -, -, -, -, -, -, hbl, hbuf, hkp, L', hdisp, hnew, -, hwp⟩ := hq
-  obtain ⟨hkeep0, hnl⟩ := hlv σr L st2.data σ' buf L' hf hbl hdisp
+  have hnl := hlv σr L st2.data σ' buf L' hf hbl hdisp
   have hkeep : ∀ b ∈ σr.live, (∀ i < Xd.T, b ≠ lineBlock (L i)) → b ∈ σ'.live := fun b hb hn =>
-    (Nat.eq_zero_or_pos b.2).elim (fun h0 => hkeep0 b hb h0 hn) fun hp => hkp b hb hp hn
+    hkp b hb (hlv0 σr hrt b hb) hn
   rw [hXT] at hf hkeep hnew hnl
   rw [hXT, hXwp] at hwp
   /- the new lines: memory the runtime could change (not the pool's memory nor `IN_TASK`, which

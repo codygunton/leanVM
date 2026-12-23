@@ -56,7 +56,7 @@ sym_walk wkS8 := run code jumpTargets stops (fin 5157).i (fin 5157).S
 public section
 
 theorem okS0_1 :
-    edgeOk2 (srcσ wkS0.S1 [(689, (.word 2184))]) rp se 26 wkS0.S1
+    edgeOk2 (srcσ wkS0.S1 [(689, (.word 2184)), (229, (.lit (.load 22 0 8)))]) rp se 26 wkS0.S1
       [(8, 1192, 2208)] = true := by
   decide +kernel
 
@@ -66,41 +66,41 @@ theorem okS0_2 :
   decide +kernel
 
 theorem okCS1_1 :
-    callOk2 (srcσ wkS1.S1 [(262, (.reg .rdx))]) [] [(8, 1472, 248), (8, 1480, 249), (8, 1488, 250)] se et1 26 wkS1.S1
-      [(9, 0, 8), (8, 272, 280)] [(8, 1472, 1496)] [] = true := by
+    callOk2 (srcσ wkS1.S1 [(262, (.reg .rdx))]) [] [(8, 1472, 248), (8, 1480, 249), (8, 1488, 250)] se et1 27 wkS1.S1
+      [(9, 0, 8), (8, 272, 280)] [(8, 1472, 1496), (26, 0, 640)] [] = true := by
   decide +kernel
 
 theorem okS2_0 :
-    edgeOk2 (snapσ et1 wkS2.S0) et1 snS2_0 26 wkS2.S0 [(8, 128, 296)] = true := by
+    edgeOk2 (snapσ et1 wkS2.S0) et1 snS2_0 27 wkS2.S0 [(8, 128, 296)] = true := by
   decide +kernel
 
 theorem okCS2_0_0 :
     callOk2 (srcσ wkS2_0.S0 [(252, (.reg .r15))]) [] [(8, 672, 263), (8, 680, 264), (8, 688, 265)] snS2_0 et2 26 wkS2_0.S0
-      [(9, 0, 8)] [(8, 672, 696)] [] = true := by
+      [(9, 0, 8)] [(8, 672, 696), (26, 0, 640)] [] = true := by
   decide +kernel
 
 theorem okS2_1 :
-    edgeOk2 (snapσ et1 wkS2.S1) et1 snS2_1 26 wkS2.S1 [(8, 128, 680)] = true := by
+    edgeOk2 (snapσ et1 wkS2.S1) et1 snS2_1 27 wkS2.S1 [(8, 128, 680)] = true := by
   decide +kernel
 
 theorem okCS2_1_0 :
-    callOk2 (srcσ wkS2_1.S0 []) [(.rax, 251)] [(8, 672, 252)] snS2_1 pa 26 wkS2_1.S0
+    callOk2 (srcσ wkS2_1.S0 []) [(.rax, 251)] [(8, 672, 252)] snS2_1 pa 27 wkS2_1.S0
       [(9, 0, 8)] [(8, 672, 680)] [] = true := by
   decide +kernel
 
 theorem okS3_2 :
-    edgeOk2 (srcσ wkS3.S2 [(253, (.reg .rax)), (254, (.reg .rcx)), (255, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 249) (.lit 160)) (.lit 160)))), (256, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 252) (.lit 160)) (.lit 160))))]) pa l8 26 wkS3.S2
+    edgeOk2 (srcσ wkS3.S2 [(253, (.reg .rax)), (254, (.reg .rcx)), (255, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 249) (.lit 160)) (.lit 160)))), (256, (.lit (.bin .sub .W64 (.bin .add .W64 (.var 252) (.lit 160)) (.lit 160))))]) pa l8 27 wkS3.S2
       [] = true := by
   decide +kernel
 
 theorem okS4_0 :
-    edgeOk2 (srcσ wkS4.S0 [(253, (.reg .rax)), (254, (.reg .rcx))]) l8 l8 28 wkS4.S0
-      [(27, 0, 192)] = true := by
+    edgeOk2 (srcσ wkS4.S0 [(253, (.reg .rax)), (254, (.reg .rcx))]) l8 l8 29 wkS4.S0
+      [(28, 0, 192)] = true := by
   decide +kernel
 
 theorem okCS4_1 :
     callOk2 (srcσ wkS4.S1 []) [] [(8, 672, 263), (8, 680, 264), (8, 688, 265)] l8 et2 26 wkS4.S1
-      [(9, 0, 8), (27, 0, 192)] [(8, 672, 696)] [] = true := by
+      [(9, 0, 8), (28, 0, 192)] [(8, 672, 696), (26, 0, 640)] [] = true := by
   decide +kernel
 
 theorem okS5_0 :
@@ -150,8 +150,8 @@ end
 
 public section
 
-theorem qkS2_0 : edgeQK (snapσ et1 wkS2.S0) et1 snS2_0 26 [(8, 128, 296)] = true := by decide +kernel
-theorem qkS2_1 : edgeQK (snapσ et1 wkS2.S1) et1 snS2_1 26 [(8, 128, 680)] = true := by decide +kernel
+theorem qkS2_0 : edgeQK (snapσ et1 wkS2.S0) et1 snS2_0 27 [(8, 128, 296)] = true := by decide +kernel
+theorem qkS2_1 : edgeQK (snapσ et1 wkS2.S1) et1 snS2_1 27 [(8, 128, 680)] = true := by decide +kernel
 
 /-- The exit edge's side conditions (`edgeQ`, `Q/Exit`'s `q_exit`). -/
 theorem okS8_q : edgeQ (srcσ wkS8.S0 gsS8) (fin 5157) rl 26 [] = true := by decide +kernel

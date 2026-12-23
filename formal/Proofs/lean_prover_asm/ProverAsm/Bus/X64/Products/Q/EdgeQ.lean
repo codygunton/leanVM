@@ -97,10 +97,12 @@ theorem phOffB_iff {p i : Nat} : phOffB p i = true ↔ PhOff p i := by
     simp [phOffB, PhOff, ProverX64V3Clmul.Runtime.PubOff, ProverX64V3Clmul.Runtime.JoinOff, or_assoc]
 
 /-- **The cuts of `Q` whose own facts may read the `Pool`'s address** (ghost 229, `dcut`'s region):
-a dispatch's, from its slots' setup to `IN_TASK`'s clear. -/
+a dispatch's, from its slots' setup to `IN_TASK`'s clear, and `SplitEq::new`'s from its start to the
+second `eq_table`'s call (`se`, `et1`, `snS2_1`, `pa`, `l8`, `snS2_0`). -/
 def qDisp (i : Nat) : Bool :=
   (decide (3473 ≤ i) && decide (i ≤ 3776)) || (decide (3787 ≤ i) && decide (i ≤ 4091)) ||
-    (decide (4840 ≤ i) && decide (i ≤ 4887)) || (decide (4900 ≤ i) && decide (i ≤ 5061))
+    (decide (4840 ≤ i) && decide (i ≤ 4887)) || (decide (4900 ≤ i) && decide (i ≤ 5061)) ||
+    [2773, 2792, 2806, 2807, 3110, 3154].contains i
 
 /-- **The ghosts the own facts of the cut at directive `i` read**: the trees' states' (`qK`) and,
 at a dispatch's cuts (`qDisp`), the `Pool`'s address (229). An edge whose ghosts are none of them
