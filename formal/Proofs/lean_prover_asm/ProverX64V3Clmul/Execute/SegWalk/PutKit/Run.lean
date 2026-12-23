@@ -214,7 +214,9 @@ end
 itself or a cut of its own), `D` the cell's dirty ranges before the cell's own, the word in the
 frame from `vo` at `linked`; the word's second and third lanes as the copy compares and writes them
 (`w1`, `w2`: a literal `0` for a word with zero lanes, else the ghosts `31`, `32`); whether a
-written cell holding the same word has its lanes rewritten (`sameRw`, a copy for zero lanes). -/
+written cell holding the same word has its lanes rewritten (`sameRw`, a copy for zero lanes); the
+frame ranges the own test's walks write (`nlim`, region 0, a local the copy stores between the
+own test's compare and its branch). -/
 structure Cuts where
   ens : Cut2
   pgSlot : Cut2
@@ -231,6 +233,7 @@ structure Cuts where
   w1 : Sym := .lit 0
   w2 : Sym := .lit 0
   sameRw : Bool := true
+  nlim : List (Nat × Nat × Nat) := []
 
 /-- **A copy's cuts' shapes**, `os` their aligned frame words. -/
 structure Cuts.Ok (C : Cuts) (os : List Nat) : Prop where
@@ -268,18 +271,24 @@ structure Cuts.Ok (C : Cuts) (os : List Nat) : Prop where
   exit : Shape C.exit [] os
   exitA : C.exit.aliases = []
 
+/-- **The own test's frame writes are the piece's**: each of `C.nlim` a range of region 0 (the
+frame from `R - 8`) that `fr` names. -/
+def NlimIn (C : Cuts) (fr : List (Nat × Nat)) : Prop :=
+  ∀ q ∈ C.nlim, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧ (q.2.1 - 8, q.2.2 - q.2.1) ∈ fr
+
 /-! ## The leaves' kinds -/
 
 /-- **A leaf of the own test** (from `ens`): `Segment::over` for a cell outside both own ranges
 (the not-own flag `a34`); the bounds panic; the page's slot for a cell in the second range (the
-flag `a34`) or the first (the flag zero), its page in the table. -/
+flag `a34`) or the first (the flag zero), its page in the table; each walk also writing the
+copy's `nlim`. -/
 def NLeaf (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .call overLabel C.cell.i ∧
     (∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → ((a || b) && c) = true) ∧
     ∃ R a34, a34 = flagT R ∧
-      callOk2 [(34, a34)] [(.rax, 22)] [] C.ens C.cell 2 lf.S limCall climSeg [] = true ∧
-      writesWithin lf.S limCall = true ∧
-      (C.ens.dirty ++ limCall ++ climSeg).all
+      callOk2 [(34, a34)] [(.rax, 22)] [] C.ens C.cell 2 lf.S (limCall ++ C.nlim) climSeg [] = true ∧
+      writesWithin lf.S (limCall ++ C.nlim) = true ∧
+      (C.ens.dirty ++ (limCall ++ C.nlim) ++ climSeg).all
         (covered [(34, a34)] (exOf [(.rax, 22)] []) C.ens C.cell) = true ∧
       lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (.ptr 1 0) ∧
       lf.S.reg .rsi = some (.un .trunc .W32 (.var 33))) ∨
@@ -290,8 +299,8 @@ def NLeaf (C : Cuts) (lf : Leaf) : Prop :=
       ((∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → (!a && !b && !d) = true) ∧
         a34 = .lit 0)) ∧
     a36 = offT ∧ a37 = idxT ∧
-    edgeOk2 (σPg a34 a36 a37) C.ens C.pgSlot 2 lf.S [] = true ∧
-    C.ens.dirty.all (covered (σPg a34 a36 a37) [] C.ens C.pgSlot) = true)
+    edgeOk2 (σPg a34 a36 a37) C.ens C.pgSlot 2 lf.S C.nlim = true ∧
+    (C.ens.dirty ++ C.nlim).all (covered (σPg a34 a36 a37) [] C.ens C.pgSlot) = true)
 
 /-- **The page's slot's leaf**: the cell `a22` its slot's page plus its offset. -/
 def PLeaf (C : Cuts) (lf : Leaf) : Prop :=
@@ -432,7 +441,8 @@ theorem retOk_of {A : Cut2} {i : Nat} (h : A.ret = i) {g : Nat → BitVec 64} {d
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
 cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
 theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os)
-    (hC : C.Ok os) (W : WalkOf jt C.ens (NLeaf C)) {g : Nat → BitVec 64} {st : MachineState}
+    (hC : C.Ok os) (hnl : NlimIn C fr) (W : WalkOf jt C.ens (NLeaf C)) {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH C.ens (PN X fr) g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ AtP k X C.pgSlot (PP X fr) st' ∨ AtP k X C.cell (PC X fr) st' ∨ AtStop st')
@@ -466,8 +476,8 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X f
       · have h2' : ¬ X.t < X.d.s.seg.own.2.2 := fun h2' ↦ h2 ⟨h1, h2'⟩
         simp [h2']
       · simp [h1]
-    exact (over_leaf hO H hC.ens hC.ensB hC.cell hC.cellA hC.cellB hA rfl (own_false h.1 h2) hok
-      hlim hcov hrsp hrdi hrsi hfl hm hpc).mono
+    exact (over_leafW hO H hC.ens hC.ensB hC.cell hC.cellA hC.cellB hA rfl (own_false h.1 h2) hok
+      hlim hnl hcov hrsp hrdi hrsi hfl hm hpc).mono
       fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
   · exact panic_leaf hp H.toHFrame hC.ens.rs hA hg hrsp hm hpc fun _ h ↦ .inr (.inr h)
   · have hoff := offT_eval (env := C.ens.envAt k g st.data) h33 (by omega)
@@ -478,13 +488,13 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X f
         not_not] at h
       have h0 : ((flagT R).eval (C.ens.envAt k g st.data)).setWidth 8 = 0#8 :=
         (fl R).trans (by simp [h.1.1, h.1.2])
-      exact .done _ (.inl (pg_leaf H hC.ens hC.pg hC.pgA hC.pgB hA rfl hok hcov hoff hidx h0
+      exact .done _ (.inl (pg_leafW H hC.ens hC.pg hC.pgA hC.pgB hA rfl hok hcov hnl hoff hidx h0
         (own_true2 h.1) h.2 hm hpc))
     · have h := hb _ _ _ _ hk
       simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not,
         not_lt,
         not_le] at h
-      exact .done _ (.inl (pg_leaf H hC.ens hC.pg hC.pgA hC.pgB hA rfl hok hcov hoff hidx rfl
+      exact .done _ (.inl (pg_leafW H hC.ens hC.pg hC.pgA hC.pgB hA rfl hok hcov hnl hoff hidx rfl
         (own_true1 ⟨h.1.1, h.1.2⟩) h.2 hm hpc))
 
 /-- **An own cell's place**: from the page's slot, the cell in its page. -/
@@ -727,7 +737,8 @@ theorem run_ens (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
       X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : LPre X fr os) (hC : C.Ok os)
     (W : Walks C jt) (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
     (hz : C.sameRw = true → X.v.c1.lane.toNat = 0 ∧ X.v.c2.lane.toNat = 0)
-    {st : MachineState} (hE : AtP k X C.ens (PN X fr) st) :
+    {st : MachineState} (hE : AtP k X C.ens (PN X fr) st)
+    (hnl : NlimIn C fr := by intro _ h; cases h) :
     Eventually (step1 Host.exe) (fun st' ↦ AtP k X C.exit (PX X fr) st' ∨ AtStop st') st := by
   have fromGrow : ∀ st', AtP k X C.grow (PG X fr) st' →
       Eventually (step1 Host.exe) (fun st' ↦ AtP k X C.linked (PL X fr) st' ∨ AtStop st') st' :=
@@ -745,7 +756,7 @@ theorem run_ens (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
         (fun ⟨_, hL⟩ ↦ linked_next hp hSp H hC W.l W.a hL) fun h ↦ .done _ (.inr h))
       fun h ↦ .done _ (.inl h)
   obtain ⟨_, hN⟩ := hE
-  refine (ens_next hp hO H hC W.n hN).bind fun st' h ↦ ?_
+  refine (ens_next hp hO H hC hnl W.n hN).bind fun st' h ↦ ?_
   rcases h with ⟨_, hP⟩ | h | h
   · exact (pgSlot_cell hp H hC W.p hP).bind fromCell
   · exact fromCell st' h
