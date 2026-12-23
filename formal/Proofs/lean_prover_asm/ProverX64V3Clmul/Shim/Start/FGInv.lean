@@ -63,6 +63,107 @@ def PHint (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     VecBody d.dmem 40 8 (RHintAt d.dmem) (g 74).toNat (g 75).toNat acc ∧
     FCore c (lo g) d names prog m lists arms (listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length)
 
+/-- **After `decode_hint`** (390): `hint`'s facts, `decode_hint` consuming `orc` on the run's next
+record with the result `r`, the hint's status word at `16(%rsp)` (ghost `78`): on a failure `s`, its
+low half all ones, its high half `s`, the blocks `start` owns as before; on success the `RHint` at
+`16(%rsp)` with its blocks (`rhintBlocks`) new and `start`'s, the arm sizes left `arms'`. -/
+def PDh (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
+    (lists : Nat) (arms : List Nat) (rest : List (List Nat)) (acc : List RHint) (orc : List Bool)
+    (r : Except Nat (RHint × List Nat)),
+    RecsAt c prog m (g 61) rest lists ∧ rest ≠ [] ∧
+    (g 60).toNat = rest.length - runLen rest ∧ g 62 = BitVec.ofNat 64 (pcOf (rest.getD 0 [])) ∧
+    g 77 = BitVec.ofNat 64 (88 * runLen rest) ∧ acc.length < runLen rest ∧
+    g 72 = g 61 + BitVec.ofNat 64 (88 * acc.length) ∧
+    g 73 = BitVec.ofNat 64 (88 * (runLen rest - acc.length)) ∧
+    Leads (start c.hd c.ct) o (listAt names m (pcOf (rest.getD 0 [])) acc
+      ((rest.take (runLen rest)).drop acc.length) (rest.drop (runLen rest)) arms >>=
+        restF c.hd c.ct names prog) ∧
+    Consumes (decodeHint (((rest.take (runLen rest)).drop acc.length).getD 0 []) names arms) orc r ∧
+    (g 74).toNat = runLen rest ∧ (g 76).toNat = acc.length ∧ g 75 ≠ 0#64 ∧ (g 75).toNat % 8 = 0 ∧
+    40 * runLen rest + 8 ≤ 2 ^ 63 ∧
+    VecBody d.dmem 40 8 (RHintAt d.dmem) (g 74).toNat (g 75).toNat acc ∧
+    ((∃ s, r = .error s ∧ (g 78).toNat % 2 ^ 32 = 2 ^ 32 - 1 ∧ (g 78).toNat / 2 ^ 32 = s ∧
+        SBase c (nameOpBlocks (lo g) ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++
+          listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length) d ∧
+        MapHolds c d.dmem c.mapA m) ∨
+      (∃ h arms', r = .ok (h, arms') ∧ (g 78).toNat % 2 ^ 32 < 16 ∧
+        RHintAt d.dmem (c.base + BitVec.ofNat 64 24) h ∧
+        FCore c (lo g) d names prog m lists arms'
+          (listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length ++
+            ProverAsm.Model.End.rhintBlocks d.dmem (c.base + BitVec.ofNat 64 24))))
+
+/-- **After the list's `push_mut`** (403): the hints `acc` decoded so far, the last one pushed (R15
+and RBP not yet past it); `start` leading to the run's next record. -/
+def PPushed (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
+    (lists : Nat) (arms : List Nat) (rest : List (List Nat)) (acc : List RHint),
+    RecsAt c prog m (g 61) rest lists ∧ rest ≠ [] ∧
+    (g 60).toNat = rest.length - runLen rest ∧ g 62 = BitVec.ofNat 64 (pcOf (rest.getD 0 [])) ∧
+    g 77 = BitVec.ofNat 64 (88 * runLen rest) ∧ 0 < acc.length ∧ acc.length ≤ runLen rest ∧
+    g 72 = g 61 + BitVec.ofNat 64 (88 * (acc.length - 1)) ∧
+    g 73 = BitVec.ofNat 64 (88 * (runLen rest - (acc.length - 1))) ∧
+    Leads (start c.hd c.ct) o (listAt names m (pcOf (rest.getD 0 [])) acc
+      ((rest.take (runLen rest)).drop acc.length) (rest.drop (runLen rest)) arms >>=
+        restF c.hd c.ct names prog) ∧
+    (g 74).toNat = runLen rest ∧ (g 76).toNat = acc.length ∧ g 75 ≠ 0#64 ∧ (g 75).toNat % 8 = 0 ∧
+    40 * runLen rest + 8 ≤ 2 ^ 63 ∧
+    VecBody d.dmem 40 8 (RHintAt d.dmem) (g 74).toNat (g 75).toNat acc ∧
+    FCore c (lo g) d names prog m lists arms (listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length)
+
+/-- **After `insert`** (412): the run's list in the map `m`, the records `tail` past the run (R12
+plus `208(%rsp)` at the first, RBX their count), `insert`'s `None` at `16(%rsp)` (ghost `83`);
+`start` leading to the lists' loop. -/
+def PIns (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
+    (lists : Nat) (arms : List Nat) (tail : List (List Nat)),
+    RecsAt c prog m (g 61 + g 77) tail lists ∧ (g 60).toNat = tail.length ∧
+    (g 83).toNat = 2 ^ 64 - 1 ∧
+    Leads (start c.hd c.ct) o (hintsAt names m tail arms >>= restF c.hd c.ct names prog) ∧
+    FCore c (lo g) d names prog m lists arms []
+
+/-- **After the drop of `insert`'s `None`** (415): the lists' loop's head, its records `rest` (R12
+at the first, RBX their count), possibly none. -/
+def PDropt (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
+    (lists : Nat) (arms : List Nat) (rest : List (List Nat)),
+    RecsAt c prog m (g 61) rest lists ∧ (g 60).toNat = rest.length ∧
+    Leads (start c.hd c.ct) o (hintsAt names m rest arms >>= restF c.hd c.ct names prog) ∧
+    FCore c (lo g) d names prog m lists arms []
+
+/-- **No hint record left** (418): the map `m` done, the arm sizes `arms` left (R14, ghost `43`,
+their count); `start` leading to `restF`. -/
+def PL91 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
+    (lists : Nat) (arms : List Nat),
+    Leads (start c.hd c.ct) o (restF c.hd c.ct names prog (m, arms)) ∧
+    FCore c (lo g) d names prog m lists arms []
+
+/-- **After the witness's `vec_with`** (426): its result's words at `16(%rsp)` (ghosts `69` to
+`71`): `ALLOC_FAILED` and `start` failing so; or the witness's `Vec` of capacity the stream records'
+count (ghost `37`), length `0`, owned, and `start` leading to the streams' loop. -/
+def PVwOp (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (m : List (Nat × List RHint))
+    (lists : Nat),
+    ((g 69 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+        BytesAt d.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0] ∧
+        Leads (start c.hd c.ct) o (fail allocFailed) ∧ FCore c (lo g) d names prog m lists [] []) ∨
+      (g 69 = g 37 ∧ g 71 = 0#64 ∧ g 70 ≠ 0#64 ∧ (g 70).toNat % 8 = 0 ∧
+        48 * (g 69).toNat < 2 ^ 63 ∧
+        Leads (start c.hd c.ct) o (streamsAt names [] c.A.streams c.A.entries c.ct.values >>=
+          restH c.hd prog m) ∧
+        FCore c (lo g) d names prog m lists [] (vecBlock 48 (g 69).toNat (g 70).toNat)))
+
+/-- **`decode_hint`'s failure** (568): `start` failing with the status `s` (R15, ghost `29`); the
+list's `Vec` (`328(%rsp)`, ghosts `74` to `76`) holding the hints `acc`, its blocks `start`'s. -/
+def PDhErr (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat) (acc : List RHint), Leads (start c.hd c.ct) o (fail s) ∧
+    (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++
+      listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length) d ∧
+    HintsTableOk d.dmem c.mapA ∧ (g 76).toNat = acc.length ∧ g 75 ≠ 0#64 ∧
+    VecBody d.dmem 40 8 (RHintAt d.dmem) (g 74).toNat (g 75).toNat acc
+
 /-! ## Phase G -/
 
 /-- **The entries and values left**: the value counts from the `ke`th (`312(%rsp)`, ghost `39`, their

@@ -183,11 +183,13 @@ theorem FCore.frame {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {names
     exact hnb _ hmem
 
 /-- **The hint records left** `rest`: the input's from the `i`th, the first at `p`; their `pc`s
-checked (`checkPcs`, `lists` runs); each above the `pc`s of the map's entries `m`. -/
+checked (`checkPcs`, `lists` runs); each above the `pc`s of the map's entries `m`; the program
+shorter than `2 ^ 32` (the map's keys are `u32`). -/
 def RecsAt (c : SC) (prog : List Op) (m : List (Nat × List RHint)) (p : BitVec 64)
     (rest : List (List Nat)) (lists : Nat) : Prop :=
   (∃ i, rest = c.A.hints.drop i ∧ p = BitVec.ofNat 64 (c.pH + 88 * i)) ∧
-    checkPcs prog.length rest none 0 [] = .ok (lists, []) ∧ ∀ e ∈ m, ∀ r ∈ rest, e.1 < r.getD 0 0
+    checkPcs prog.length rest none 0 [] = .ok (lists, []) ∧ (∀ e ∈ m, ∀ r ∈ rest, e.1 < r.getD 0 0) ∧
+    prog.length < 2 ^ 32
 
 /-- `checkPcs`' count of lists only grows. -/
 theorem checkPcs_ge (len : Nat) : ∀ (recs : List (List Nat)) (last : Option Nat) (acc : Nat)
