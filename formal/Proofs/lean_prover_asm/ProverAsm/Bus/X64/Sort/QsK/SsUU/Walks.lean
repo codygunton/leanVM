@@ -146,6 +146,38 @@ theorem okOdRet4 : exitOk F' od.toCut wOd.S4 (.var 16) (limOf od) = true := by d
 
 theorem okOdRet7 : exitOk F' od.toCut wOd.S7 (.var 16) (limOf od) = true := by decide +kernel
 
+
+/-! ## From `ss` to the frame's top: the ghosts and registers the steps read -/
+
+theorem σSsT : σOf t530 wSs.S1 = [(20, .var 20), (21, .var 21), (31, hS)] := by decide +kernel
+
+theorem σTS2 : σOf s2 top530.S = [(20, .var 20), (21, .var 21), (31, .var 31),
+    (25, .bin .add .W64 (.var 20) (sh4 (.var 31))), (26, .ptr 0 (-776)),
+    (26, .bin .add .W64 (.ptr 0 (-768)) (.lit (2 ^ 64 - 8))),
+    (27, .bin .add .W64 (.bin .add .W64 rspS (sh4 (.var 31))) (.lit 16))] := by decide +kernel
+
+theorem σSs26 : σOf c26 wSs.S2 = [(20, .var 20), (21, .var 21)] := by decide +kernel
+
+theorem σ2634 : σOf c34 w26.S0 = [(20, .var 20), (21, .var 21)] := by decide +kernel
+
+theorem σ34L : σOf tLp w34.S0 = [(20, .var 20), (21, .var 21), (31, hS), (30, .lit 8),
+    (32, .bin .sub .W64 (.var 21) hS)] := by decide +kernel
+
+theorem σ34R : σOf tRp w34.S0 = [(20, .var 20), (21, .var 21), (31, hS), (30, .lit 8),
+    (32, .bin .sub .W64 (.var 21) hS)] := by decide +kernel
+
+/-- The first `sort8_stable` call's arguments: `v`, the scratch, the scratch's `[n + 8)` past it. -/
+theorem regsSs26 : wSs.S2.reg .rsp = some (.ptr 0 0) ∧ wSs.S2.reg .rdi = some (.var 20) ∧
+    wSs.S2.reg .rsi = some (.ptr 0 24) ∧
+    wSs.S2.reg .rdx = some (.bin .add .W64 (.lit 16) (.bin .add .W64 (.ptr 0 8) (sh4 (.var 21)))) := by
+  decide +kernel
+
+/-- The second's: `v + 16 h`, the scratch's `[h]`, the scratch's `[n + 8)` past the first's. -/
+theorem regs2634 : w26.S0.reg .rsp = some (.ptr 0 0) ∧ w26.S0.reg .rdi = some (.bin .add .W64 (.var 20) (sh4 hS)) ∧
+    w26.S0.reg .rsi = some (.bin .add .W64 (.lit 16) (.bin .add .W64 (.ptr 0 8) (sh4 hS))) ∧
+    w26.S0.reg .rdx = some (.bin .add .W64 (.lit 144) (.bin .add .W64 (.ptr 0 8) (sh4 (.var 21)))) := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsK.SsUU
