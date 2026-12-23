@@ -233,7 +233,7 @@ theorem e_sort (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
     obtain ⟨L0, p, ks, cap, hL, -, hlo, hc, h63, hpr, -, hn, -, h33, -⟩ := hpairs σa La
       (StateB.leaf h hS hA hrega hsa hm (leafOk_call_within hok) (limOk_of (leafOk_call_low hok).1)) hrega hqa
     rcases Nat.lt_or_ge r 7 with h7 | h7
-    · have hold := old_byte h hS hrega h7 hr i hi
+    · have hold := old_byte h hS hrega (.inl h7) hr i hi
       have hnwB : NoWrap (g 1084) (16 * cap) := (hsa.2.2.1.2 _ (hL ▸ List.mem_cons_self)).2.1.2.1
       unfold NoWrap at hnwB
       rw [inRange_iff (by omega)] at hG'

@@ -457,7 +457,7 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     hsrc
     (fun r b n hr j hj hc => by
       rcases Nat.lt_or_ge r 7 with h7 | h7
-      · have := old_byte h hS hreg h7 hr j hj
+      · have := old_byte h hS hreg (.inl h7) hr j hj
         exact not_src this.1 this.2 (hsrc _ hc)
       · exact (no_new (by rw [hrsA]; rfl) h7 hr).elim)
     (fun r b n hr j hj => RegOk.bytes h hS hreg hs1.1 hs1.2.2.1 hr hj)

@@ -289,7 +289,7 @@ theorem e_copy (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz 
     obtain ⟨-, -, hin⟩ := hdst σa La (StateB.leaf h hS hA hrega hsa hm (leafOk_call_within hok)
       (limOk_of (leafOk_call_low hok).1)) hqa
     rcases Nat.lt_or_ge r 7 with h7 | h7
-    · have hold := old_byte h hS hrega h7 hr i hi
+    · have hold := old_byte h hS hrega (.inl h7) hr i hi
       exact not_src hold.1 hold.2 (blk_byte hsa.2.2.1 (hin _ hG)).1
     · rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get,
         List.getElem?_eq_none (by omega)] at hr
