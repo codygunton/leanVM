@@ -109,10 +109,9 @@ theorem head0_of (HO : ObsKit.OPre c 32 (Obs.fs value dest pos start width count
           rw [h49]
           exact toNat_ofNat_lt (by omega))
         (by show bb < 256 ^ 8; omega)
-      cntW := hfw (off := 168) (v := .var 36) (by decide) (by decide)
+      cntW := hfw (off := 168) (v := .un .trunc .W32 (.var 36)) (by decide) (by decide)
         (by
-          show (g 36).toNat = _
-          rw [h36]
+          rw [PutKit.trunc_eval (env := Obs.headO.envAt k g st.data) (e := .var 36) h36 hc32]
           exact toNat_ofNat_lt (by omega))
         (by omega)
       keep := ?_

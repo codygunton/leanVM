@@ -45,7 +45,7 @@ theorem frI_ok : ∀ q ∈ frI, 0 < q.2 ∧ q.1 + q.2 ≤ 2800 := by decide
 theorem limC_frI : ∀ q ∈ limC, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧
     (q.2.1 - 8, q.2.2 - q.2.1) ∈ Put.fr := by decide
 
-theorem limX_frI : ∀ q ∈ limX, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧
+theorem limNX_frI : ∀ q ∈ limN ++ limX, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧
     (q.2.1 - 8, q.2.2 - q.2.1) ∈ frI := by decide
 
 theorem limN_frI : ∀ q ∈ limN, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧
@@ -208,7 +208,7 @@ theorem exit_next (L : LCtx k c s1 V) (hi : i < V.count) {s : SegMem GPow}
     have hg0 : Gh X (gOf [] env) := hg.over loopEx_ok (lookup_none (ks := []) rfl (by decide))
     exact .done _ (.inr ⟨of_decide_eq_true h, _, PutKit.frame_leaf H (A := Put.exit) (B := exitN)
       (restA := []) rfl rfl hA (P' := PF X frI (s.put (V.base + i) (V.f i)) fun _ ↦ True) px_frI
-      hso (σ := []) (lim := limX) (p := 2) ok_XE.1 ok_XE.2 limX_frI hg0 hm hpc
+      hso (σ := []) (lim := limN ++ limX) (p := 2) ok_XE.1 ok_XE.2 limNX_frI hg0 hm hpc
       (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) id⟩)
   · -- The head again with `i + 1`.
     have h : (SBool.cmp .eq .W32 (.bin .add .W32 (.var 50) (.lit 1)) (u32v 55)).eval env = false :=

@@ -100,9 +100,6 @@ theorem ok_BP : edgeOk2 σBP bitsH powH 4 wBits.S3 limC = true ∧
 
 /-! ## `g_pow`'s loop (`Log2Ceil.Pow`'s terms) -/
 
-theorem ok_pow_states : wPow.S0 = Log2Ceil.Pow.wPowH.S0 ∧ wPow.S1 = Log2Ceil.Pow.wPowH.S1 := by
-  decide +kernel
-
 theorem ok_PP : edgeOk2 (Log2Ceil.Pow.σL false) powH powH 4 wPow.S0 [] = true ∧
     edgeOk2 (Log2Ceil.Pow.σL true) powH powH 4 wPow.S1 [] = true ∧
     powH.dirty.all (covered (Log2Ceil.Pow.σL false) [] powH powH) = true ∧
@@ -121,15 +118,14 @@ theorem ok_SE : edgeOk2 σSE pstart Put.ens 2 wSt.S0 (limC ++ [(1, 248, 256)]) =
 
 /-! ## After `put` -/
 
-theorem ok_XE : edgeOk2 [] Put.exit exitN 2 wX.S0 limX = true ∧
-    (Put.exit.dirty ++ limX).all (covered [] [] Put.exit exitN) = true := by decide +kernel
+theorem ok_XE : edgeOk2 [] Put.exit exitN 2 wX.S0 (limN ++ limX) = true ∧
+    (Put.exit.dirty ++ (limN ++ limX)).all (covered [] [] Put.exit exitN) = true := by
+  decide +kernel
 
 theorem ok_XN : edgeOk2 σXN Put.exit next 2 wX.S1 limN = true ∧
     (Put.exit.dirty ++ limN).all (covered σXN [] Put.exit next) = true := by decide +kernel
 
 end
 
-#check @wBits
-#check @wX
 
 end ProverX64V3Clmul.Execute.SegWalk.WindowsExp.Loop

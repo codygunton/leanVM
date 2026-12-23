@@ -207,7 +207,8 @@ def cnt : Cut2 :=
 def headO : Cut2 :=
   mkCut 2696 rs [(.rsp, .ptr 0 8), (.rbp, .var 26)]
     (⟨0, 8, 8, .ptr 1 0⟩ :: laneWords ++
-      [⟨0, 32, 8, .lit 0⟩, ⟨0, 168, 4, .var 36⟩, bbWord, ⟨0, 40, 8, .var 50⟩]) (bounds := [])
+      [⟨0, 32, 8, .lit 0⟩, ⟨0, 168, 4, .un .trunc .W32 (.var 36)⟩, bbWord, ⟨0, 40, 8, .var 50⟩])
+    (bounds := [])
 
 /-- The handler's exit to the next hint (250). -/
 def exitNext : Cut2 := mkCut 250 rs [(.rsp, .ptr 0 8)] frameWords (bounds := [])
