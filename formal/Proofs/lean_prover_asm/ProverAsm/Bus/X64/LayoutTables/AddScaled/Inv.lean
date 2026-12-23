@@ -65,6 +65,13 @@ def World (σ : RtState) (fc : FormRs) (n : Option Node) (xs : List (BitVec 64 �
     (formBlocks n ++ xs).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
     (HeightsAt m0.dmem (reg m0 .rdi) 1 0 → HeightsAt d.dmem (reg m0 .rdi) 1 0 ∨ 12 ≤ fc.terms.length)
 
+/-- **The world's runtime part**: the runtime at `σ`; the blocks `bl` replace `tf`'s among the live
+blocks, each `tf`'s or handed out since the entry, pairwise apart. `World` is this with `self`'s form in
+the blocks' tree (`world_m`). -/
+def WorldM (σ : RtState) (bl : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
+  RtOk rt σ0 m0 σ d ∧ d.df = false ∧ SwapLive σ0 σ (formBlocks tf) bl ∧
+    (∀ b ∈ bl, b ∈ formBlocks tf ∨ NewBlk σ0 m0 σ d b.1 b.2) ∧ bl.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
+
 /-- `other`'s tree `t` at height `h`, in the entry's memory. -/
 def OtherAt (t : Node) (h : Nat) : Prop :=
   tg = some t ∧ UsizeAt m0.dmem (reg m0 .rsi) t.addr.toNat ∧ UsizeAt m0.dmem (off (reg m0 .rsi) 8) h ∧

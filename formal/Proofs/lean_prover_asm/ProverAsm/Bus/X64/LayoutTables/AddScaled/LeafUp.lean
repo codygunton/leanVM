@@ -422,7 +422,7 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         · exact .inl ⟨_, mb, h'⟩
       · exact .inr (.inl h')
     have hs := hs0.trans hs1
-    have hWM := worldM_frame hpre hS hk0 hW (hk.trans hk1) hdf' hs fun p hp => by
+    have hWM := worldM_frame hpre hS hk0 (world_m hW) (hk.trans hk1) hdf' hs fun p hp => by
       rcases hR p hp with ⟨y, hy, hr⟩ | h' | h'
       · refine .inl ⟨y, ?_, hr⟩
         have : nodeBlocks (Node.mk a ks []) = [(a, 544)] := by simp [nodeBlocks, Node.size]
@@ -432,17 +432,43 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         · exact hav
         · exact hbv
       · exact .inr (.inl h')
-      · exact .inr (.inr h')
+      · obtain ⟨j, -, hj, rfl⟩ := h'
+        exact .inr (.inr (Clone.inRange_add hj))
     have hkv : kv.1.block 8 = xs := hCl.2.2.1.symm
+    -- the key going up, its words kept
+    have hkup' : KeyBuf st'.data.dmem (ks.getD (midOld i) kv) := by
+      obtain ⟨k1, k2, k3, k4, k5⟩ := hkup
+      refine ⟨k1, k2, k3, k4, fun j hj => usizeAt_congr hs (k5 j hj) fun u hu hin => ?_⟩
+      have hb : InBufs ks (off (ks.getD (midOld i) kv).1.ptr (8 * j) + BitVec.ofNat 64 u) := by
+        rw [hmidk] at hj ⊢
+        exact ⟨mid, hmk, by rw [off, addr_add]; exact Clone.inRange_add (by omega)⟩
+      rcases hin with (h' | h' | h') | h' | h'
+      · exact (hbufs _ hb).1 h'
+      · exact hbufb _ hb h'
+      · exact (hwd _ (hbufs _ hb).2).1 h'
+      · exact (hbufH _ hb).1 h'
+      · exact (hwd _ (hbufs _ hb).2).1 h'
+    have hT11 : (Node.mk a ks []).entries.length = 11 := by
+      simp [Clone.entries_mk, Node.weave, h11]
     refine ⟨t, h, kk, kb, m, c, T, σ, [(b, 544)] ++ xs, d0, .mk a ks [], xs, [(b, 544)], σ, decide (i ≤ 5), [], nd,
       got_congr hG fun j h1 h2 => hg j (by omega), hW, hk0, hAr.1, hPS, shape_of_nodeAt hn0, by rw [← hHe]; exact hH0,
-      ?_, ?_, ?_, ?_, ?_, hkup, by rw [← List.append_assoc] at hWM; rw [List.append_nil]; exact hWM, hk.trans hk1, hs.mono hR, hlenN, ?_, ?_,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [← List.append_assoc] at hWM; rw [List.append_nil]; exact hWM, hk.trans hk1,
+      hs.mono fun p hp => (hR p hp).imp_right (Or.imp_right Or.inl), hlenN, ?_, ?_, hkup',
       ?_, trivial, rfl, rfl,
       by show (hks.insertIdx idx kv).length ≤ 11; rw [List.length_insertIdx_of_le_length hidx]; omega,
       by rw [hg 73 (by omega), g73]; rfl, ?_⟩
     · rw [halves_entries a b ks h11 hi11 kv, ← hfi]
       have := vacant_entries hAr hT hfk 0
       rwa [zero_add] at this
+    · obtain ⟨L, R, hLR⟩ := ctxEntries_split cx hPS.ok
+      have := vacant_entries hAr hT hfk 0
+      rw [← this, ← hAr.1, plug_entries, hLR, hLR, Clone.entries_mk]
+      simp [Node.weave, List.length_insertIdx_of_le_length (show (findKey m ks).1 ≤ (ks.map (·.2)).length by
+        rw [hfi, List.length_map]; omega)]
+      omega
+    · intro h0
+      rw [← hAr.1, List.eq_nil_of_length_eq_zero (show cx.length = 0 by omega)]
+      exact hT11.ge
     · have := halves_blocks a b ks h11 hi11 kv
       rwa [hkv] at this
     · unfold halfL; split <;> rfl

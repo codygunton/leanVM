@@ -119,14 +119,14 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg :
   {m0 : MachineData} {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
   {d : MachineData}
 
-/-- A byte of the world's blocks is not `self`'s. -/
-theorem world_not_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
-    (hW : World rt σ0 m0 tf σ fc n xs d) {a : BitVec 64} (ha : InRegions (formBlocks n ++ xs) a) :
+/-- A byte of the world's blocks (`WorldM`'s) is not `self`'s. -/
+theorem worldM_not_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {bl : List (BitVec 64 × Nat)}
+    (hW : WorldM rt σ0 m0 tf σ bl d) {a : BitVec 64} (ha : InRegions bl a) :
     ¬InRange (reg m0 .rdi) 24 a := fun hself => by
   have hC := ctx hpre hS
   obtain ⟨hnw, hd, -⟩ := pre_apart hpre
   obtain ⟨b, hb, i, hi, rfl⟩ := InRegions.cases ha
-  rcases hW.2.2.2.2.2.1 b hb with htf | hnb
+  rcases hW.2.2.2.1 b hb with htf | hnb
   · have hap := hd b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ htf)))
     exact not_inRange_of_apart (blk_ok hpre (List.mem_append_left _ htf)).2.2.1 (hnw _ List.mem_cons_self)
       (apart_symm hap) hi hself
@@ -134,6 +134,12 @@ theorem world_not_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤
     rcases (hnb.2.2 i hi).1 with h | h
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
+/-- A byte of the world's blocks is not `self`'s. -/
+theorem world_not_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hW : World rt σ0 m0 tf σ fc n xs d) {a : BitVec 64} (ha : InRegions (formBlocks n ++ xs) a) :
+    ¬InRange (reg m0 .rdi) 24 a :=
+  worldM_not_self hpre hS (world_m hW) ha
 
 /-- **Ranges of the world's blocks, new at a cut** `B` whose regions from `p` on they are (born,
 read-only), and whose regions not read-only are the frame and `self`. -/

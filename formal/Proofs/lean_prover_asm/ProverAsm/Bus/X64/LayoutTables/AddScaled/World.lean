@@ -43,14 +43,19 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg :
   {m0 : MachineData} {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
   {d d' : MachineData}
 
-/-- **A byte of `self` or of the world's blocks**: data memory, none of the runtime's, off the entry's
-stack. -/
-theorem world_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
-    (hW : World rt σ0 m0 tf σ fc n xs d) {a : BitVec 64}
-    (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions (formBlocks n ++ xs) a) :
+/-- `World`'s runtime part. -/
+theorem world_m (hW : World rt σ0 m0 tf σ fc n xs d) : WorldM rt σ0 m0 tf σ (formBlocks n ++ xs) d := by
+  obtain ⟨h1, h2, -, -, h5, h6, h7, -⟩ := hW
+  exact ⟨h1, h2, h5, h6, h7⟩
+
+/-- **A byte of `self` or of the world's blocks** (`WorldM`'s): data memory, none of the runtime's, off
+the entry's stack. -/
+theorem worldM_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
+    {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) {a : BitVec 64}
+    (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions bl a) :
     (d.dmem.get? a).isSome ∧ ¬σ.own a ∧ ¬scratchRet m0 S a := by
   have hC := ctx hpre hS
-  obtain ⟨hrt, -, -, -, -, hnew, -⟩ := hW
+  obtain ⟨hrt, -, -, hnew, -⟩ := hW
   have hout : ∀ a, InRegions (xs0 m0 tf) a → (d.dmem.get? a).isSome ∧ ¬σ.own a ∧ ¬scratchRet m0 S a :=
     fun a ha => by
       obtain ⟨hm, ho, hs⟩ := hC.xs a ha
@@ -68,6 +73,14 @@ theorem world_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
     rcases (hb.2.2 i hi).1 with h | h
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
+/-- **A byte of `self` or of the world's blocks**: data memory, none of the runtime's, off the entry's
+stack. -/
+theorem world_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
+    (hW : World rt σ0 m0 tf σ fc n xs d) {a : BitVec 64}
+    (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions (formBlocks n ++ xs) a) :
+    (d.dmem.get? a).isSome ∧ ¬σ.own a ∧ ¬scratchRet m0 S a :=
+  worldM_byte hpre hS hk0 (world_m hW) ha
 
 /-- **The world across memory that changes off `self`, its tree and the runtime's memory**, the
 runtime as it was. -/
@@ -138,10 +151,15 @@ theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr :
     obtain rfl : i = 0 := by omega
     exact ⟨v, Clone.usizeAt_congr hpost.2.2.2.1 hv fun j hj hr => hnot _ (.inl (word_in (by omega) hj)) hr, hle⟩
 
+/-- The world's blocks (`WorldM`'s) do not wrap. -/
+theorem worldM_nowrap (hpre : AddScaledPre rt S σ0 f g tf tg m0) {bl : List (BitVec 64 × Nat)}
+    (hW : WorldM rt σ0 m0 tf σ bl d) {b : BitVec 64 × Nat} (hb : b ∈ bl) : NoWrap b.1 b.2 :=
+  (hW.2.2.2.1 b hb).elim (fun h => (blk_ok hpre (List.mem_append_left _ h)).2.2.1) fun h => h.2.1
+
 /-- The world's blocks do not wrap. -/
 theorem world_nowrap (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hW : World rt σ0 m0 tf σ fc n xs d)
     {b : BitVec 64 × Nat} (hb : b ∈ formBlocks n ++ xs) : NoWrap b.1 b.2 :=
-  (hW.2.2.2.2.2.1 b hb).elim (fun h => (blk_ok hpre (List.mem_append_left _ h)).2.2.1) fun h => h.2.1
+  worldM_nowrap hpre (world_m hW) hb
 
 /-- **A byte of a spare block** was the runtime's or not data memory at the entry, and is not `self`'s
 nor of `self`'s tree. -/

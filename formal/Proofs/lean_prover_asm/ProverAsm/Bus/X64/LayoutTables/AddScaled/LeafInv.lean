@@ -388,20 +388,26 @@ theorem got_mine_rt (hpre : AddScaledPre rt S σ0 f g tf tg m0) {l : Label} (hm 
     exact blk_not_got hga' (by unfold NoWrap at hnw; omega) hj hm hi he.symm
 
 /-- **A byte of `self` or of the world's blocks is no GOT slot's.** -/
-theorem world_not_got (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hW : World rt σ0 m0 tf σ fc n xs d)
-    {a : BitVec 64} (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions (formBlocks n ++ xs) a) {l : Label}
-    (hm : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) : a ≠ gotAddr l + BitVec.ofNat 64 t := by
+theorem worldM_not_got (hpre : AddScaledPre rt S σ0 f g tf tg m0) {bl : List (BitVec 64 × Nat)}
+    (hW : WorldM rt σ0 m0 tf σ bl d) {a : BitVec 64} (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions bl a)
+    {l : Label} (hm : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) : a ≠ gotAddr l + BitVec.ofNat 64 t := by
   rintro rfl
   have hM := got_mine_rt hpre hm ht
   rcases ha with ha | ha
   · exact hM.2.2.2 ⟨_, List.mem_cons_self, ha⟩
   obtain ⟨b, hb, i, hi, he⟩ := InRegions.cases ha
-  rcases hW.2.2.2.2.2.1 b hb with hbt | hnb
+  rcases hW.2.2.2.1 b hb with hbt | hnb
   · exact hM.2.2.2 ⟨b, List.mem_cons_of_mem _ hbt, he ▸ Clone.inRange_add hi⟩
   · rw [he] at hM
     rcases (hnb.2.2 i hi).1 with h | h
     · exact hM.2.1 h
     · exact hM.not_unm h
+
+/-- **A byte of `self` or of the world's blocks is no GOT slot's.** -/
+theorem world_not_got (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hW : World rt σ0 m0 tf σ fc n xs d)
+    {a : BitVec 64} (ha : InRange (reg m0 .rdi) 24 a ∨ InRegions (formBlocks n ++ xs) a) {l : Label}
+    (hm : l ∈ runtimeSyms) {t : Nat} (ht : t < 8) : a ≠ gotAddr l + BitVec.ofNat 64 t :=
+  worldM_not_got hpre (world_m hW) ha hm ht
 
 /-- **A byte of the world's blocks is in none of a `Std0` cut's first six regions.** -/
 theorem world_not_std (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {k : Nat} {c : Cut2}
@@ -427,26 +433,26 @@ theorem world_not_std (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ 
     obtain ⟨rfl, rfl⟩ := hb
     exact world_not_self hpre hS hW hin (Clone.inRange_add hj)
 
-/-- **Ranges of the world's blocks, new at a cut and written**: born, apart from each other, from the
+/-- **Ranges of the world's blocks (`WorldM`'s), new at a cut and written**: born, apart from each other, from the
 frame, the GOT slots and `self`. -/
-theorem fresh_world_rw (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
-    (hW : World rt σ0 m0 tf σ fc n xs d) {B : Cut2} (hc : Std0 B = true) {gB : Nat → BitVec 64}
+theorem fresh_worldM_rw (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
+    {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) {B : Cut2} (hc : Std0 B = true) {gB : Nat → BitVec 64}
     (h17 : gB 17 = rspOf m0 - BitVec.ofNat 64 368) (h5 : gB 5 = reg m0 .rdi)
     (hgot : gB 18 = gotAddr "malloc" ∧ gB 19 = gotAddr "memcpy" ∧ gB 20 = gotAddr "free" ∧
       gB 21 = gotAddr "memmove")
     (hreg : ∀ r, 6 ≤ r → ∀ b sz, (B.regions gB)[r]? = some (b, sz) → r ∈ B.born ∧ 0 < sz ∧
-      ∃ t ∈ formBlocks n ++ xs, ∃ o, o + sz ≤ t.2 ∧ b = t.1 + BitVec.ofNat 64 o)
+      ∃ t ∈ bl, ∃ o, o + sz ≤ t.2 ∧ b = t.1 + BitVec.ofNat 64 o)
     (happ : ∀ r r2, 6 ≤ r → 6 ≤ r2 → r ≠ r2 → ∀ b sz b2 sz2, (B.regions gB)[r]? = some (b, sz) →
       (B.regions gB)[r2]? = some (b2, sz2) → Apart b sz b2 sz2) :
     Fresh2 m0 d (Out 368 (xs0 m0 tf) σ0 S m0) B gB 6 := by
   have hC := ctx hpre hS
   intro r hr b sz hb
   obtain ⟨hborn, hn, t, ht, o, hos, rfl⟩ := hreg r hr b sz hb
-  have hnw := world_nowrap hpre hW ht
+  have hnw := worldM_nowrap hpre hW ht
   unfold NoWrap at hnw
-  have hbyte : ∀ i < sz, InRegions (formBlocks n ++ xs) (t.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+  have hbyte : ∀ i < sz, InRegions bl (t.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun i hi => ⟨t, ht, by rw [addr_add]; exact Clone.inRange_add (by omega)⟩
-  have hby := fun i (hi : i < sz) => world_byte hpre hS hk0 hW (.inr (hbyte i hi))
+  have hby := fun i (hi : i < sz) => worldM_byte hpre hS hk0 hW (.inr (hbyte i hi))
   refine ⟨fun i hi => (hby i hi).1, by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega,
     fun r2 b2 n2 hne hb2 _ => ?_, fun h => absurd hborn h, fun _ i hi => ?_⟩
   · rcases Nat.lt_or_ge r2 6 with h6 | h6
@@ -455,7 +461,7 @@ theorem fresh_world_rw (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤
       have hgotb : ∀ l ∈ syms, b2 = gotAddr l → n2 = 8 → Apart (t.1 + BitVec.ofNat 64 o) sz b2 n2 := by
         rintro l hl rfl rfl
         refine apart_of_sep (Q := fun a => ∀ t' < 8, a ≠ gotAddr l + BitVec.ofNat 64 t') hn (by omega)
-          (fun i hi => fun t' ht' => world_not_got hpre hW (.inr (hbyte i hi)) (syms_runtime hl) ht')
+          (fun i hi => fun t' ht' => worldM_not_got hpre hW (.inr (hbyte i hi)) (syms_runtime hl) ht')
           fun j hj h => h j hj rfl
       match r2, h6 with
       | 0, _ =>
@@ -486,17 +492,30 @@ theorem fresh_world_rw (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤
           Option.some.injEq, Prod.mk.injEq] at hb2
         obtain ⟨rfl, rfl⟩ := hb2
         refine apart_of_sep (Q := fun a => ¬InRange (reg m0 .rdi) 24 a) hn (by omega)
-          (fun i hi => world_not_self hpre hS hW (hbyte i hi)) fun j hj h => h ?_
+          (fun i hi => worldM_not_self hpre hS hW (hbyte i hi)) fun j hj h => h ?_
         rw [h5]
         exact Clone.inRange_add hj
     · exact happ r r2 hr h6 (Ne.symm hne) _ _ _ _ hb hb2
   · rw [addr_add]
-    rcases hW.2.2.2.2.2.1 t ht with htf | hnb
+    rcases hW.2.2.2.1 t ht with htf | hnb
     · exact .inl (.inr (.inr ⟨t, List.mem_cons_of_mem _ htf, Clone.inRange_add (by omega)⟩))
     · rcases (hnb.2.2 (o + i) (by omega)).1 with h | h
       · exact .inl (.inl h)
       · exact .inr (Option.isNone_iff_eq_none.mp h)
 
+/-- **Ranges of the world's blocks, new at a cut and written**: born, apart from each other, from the
+frame, the GOT slots and `self`. -/
+theorem fresh_world_rw (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
+    (hW : World rt σ0 m0 tf σ fc n xs d) {B : Cut2} (hc : Std0 B = true) {gB : Nat → BitVec 64}
+    (h17 : gB 17 = rspOf m0 - BitVec.ofNat 64 368) (h5 : gB 5 = reg m0 .rdi)
+    (hgot : gB 18 = gotAddr "malloc" ∧ gB 19 = gotAddr "memcpy" ∧ gB 20 = gotAddr "free" ∧
+      gB 21 = gotAddr "memmove")
+    (hreg : ∀ r, 6 ≤ r → ∀ b sz, (B.regions gB)[r]? = some (b, sz) → r ∈ B.born ∧ 0 < sz ∧
+      ∃ t ∈ formBlocks n ++ xs, ∃ o, o + sz ≤ t.2 ∧ b = t.1 + BitVec.ofNat 64 o)
+    (happ : ∀ r r2, 6 ≤ r → 6 ≤ r2 → r ≠ r2 → ∀ b sz b2 sz2, (B.regions gB)[r]? = some (b, sz) →
+      (B.regions gB)[r2]? = some (b2, sz2) → Apart b sz b2 sz2) :
+    Fresh2 m0 d (Out 368 (xs0 m0 tf) σ0 S m0) B gB 6 :=
+  fresh_worldM_rw hpre hS hk0 (world_m hW) hc h17 h5 hgot hreg happ
 
 /-- `self`'s length word: its bytes `16` to `23`. -/
 def LenByte (m0 : MachineData) (p : BitVec 64) : Prop :=
@@ -594,15 +613,21 @@ theorem world_len_lt (hpre : AddScaledPre rt S σ0 f g tf tg m0) {T : Node}
   change 544 * fc.terms.length ≤ 11 * ((formBlocks (some T)).map (·.2)).sum at h1
   omega
 
+/-- **A byte of the world's blocks (`WorldM`'s) is outer memory or the heap part**: the entry's tree's or
+handed out since. -/
+theorem worldM_out {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) {a : BitVec 64}
+    (ha : InRegions bl a) {g' : Nat → BitVec 64} : Out 368 (xs0 m0 tf) σ0 S m0 a ∨ Hp σ0 m0 g' a := by
+  obtain ⟨b, hb, i, hi, rfl⟩ := InRegions.cases ha
+  rcases hW.2.2.2.1 b hb with hbt | hnb
+  · exact .inl (.inr (.inr ⟨b, List.mem_cons_of_mem _ hbt, Clone.inRange_add hi⟩))
+  · exact .inr (hnb.2.2 i hi).1
+
 /-- **A byte of the world's blocks is outer memory or the heap part**: the entry's tree's or handed out
 since. -/
 theorem world_out (hW : World rt σ0 m0 tf σ fc n xs d) {a : BitVec 64}
     (ha : InRegions (formBlocks n ++ xs) a) {g' : Nat → BitVec 64} :
-    Out 368 (xs0 m0 tf) σ0 S m0 a ∨ Hp σ0 m0 g' a := by
-  obtain ⟨b, hb, i, hi, rfl⟩ := InRegions.cases ha
-  rcases hW.2.2.2.2.2.1 b hb with hbt | hnb
-  · exact .inl (.inr (.inr ⟨b, List.mem_cons_of_mem _ hbt, Clone.inRange_add hi⟩))
-  · exact .inr (hnb.2.2 i hi).1
+    Out 368 (xs0 m0 tf) σ0 S m0 a ∨ Hp σ0 m0 g' a :=
+  worldM_out (world_m hW) ha
 
 /-- **The leaf's keys' buffers**: bytes of the world's blocks, off the leaf's block. -/
 theorem leaf_bufs (hpre : AddScaledPre rt S σ0 f g tf tg m0) {T : Node} (hW : World rt σ0 m0 tf σ fc (some T) xs d)

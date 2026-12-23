@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafInv
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafSplit
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.HitModel
 
 /-!
@@ -14,9 +14,10 @@ the memory `d0` before the insertion, where `World` holds with the tree `T`:
 - the subtree `o` below the parents `ctx` is now `l`, `kup`, `r` (`l` at `o`'s address), their entries
   with the parents' `entryAdd T m 0` (the key `m` with `E::ZERO`), their blocks `o`'s, the new nodes
   `ys` and the clone's `xs`;
-- memory changed since `d0` only in `o`'s nodes, the new nodes (`ys`, and `ws` not yet in a node), on the stack and in `self`'s length
-  (still the old one: the code counts the key once the climb ends); `l` is in memory below the parents, `r` with no parent; the runtime's part of the world
-  (`WorldM`) holds now;
+- memory changed since `d0` only in `o`'s nodes, the new nodes (`ys`, and `ws` not yet in a node), on the
+  stack, in `self`'s length (still the old one: the code counts the key once the climb ends) and off `self`
+  and the tree (the runtime's, in a `malloc`); `l` is in memory below the parents, `r` with no parent, the
+  key going up in its buffer; the runtime's part of the world (`WorldM`) holds now;
 - the key's leaf `nd` (73), the key at its index 62, is the subtree of `l` or `r` at the path `pH`.
 -/
 
@@ -26,6 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame ProverAsm.Model.Layout.Verifier
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (nodeBlocks)
+open ProverAsm.Bus.X64.LayoutTables.Clone (usizeAt_congr)
 
 set_option Elab.async false
 
@@ -34,13 +36,6 @@ set_option Elab.async false
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
-
-/-- **The world's runtime part**: the runtime at `σ`; the blocks `bl` replace `tf`'s among the live
-blocks, each `tf`'s or handed out since the entry, pairwise apart. `World` is this with `self`'s form in
-the blocks' tree (`world_m`). -/
-def WorldM (σ : RtState) (bl : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
-  RtOk rt σ0 m0 σ d ∧ d.df = false ∧ SwapLive σ0 σ (formBlocks tf) bl ∧
-    (∀ b ∈ bl, b ∈ formBlocks tf ∨ NewBlk σ0 m0 σ d b.1 b.2) ∧ bl.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
 
 /-- A key going up: its buffer's words and bytes, at `d`. -/
 def KeyBuf (d : DataMem) (kv : KV) : Prop :=
@@ -58,13 +53,15 @@ def Up (hl : Nat) (ctx : Path) (l : Node) (kup : KV) (r : Node) (ws : List (BitV
     plug ctx o = T ∧ PathShape hl ctx ∧ Shape hl o ∧ UsizeAt d0.dmem (off (reg m0 .rdi) 8) (hl + ctx.length) ∧
     -- the halves
     ctxEntries ctx (l.entries ++ kup.2 :: r.entries) = entryAdd T.entries m 0 ∧
+    (entryAdd T.entries m 0).length = T.entries.length + 1 ∧ (hl + ctx.length = 0 → 11 ≤ T.entries.length) ∧
     (l.blocks ++ kup.1.block 8 ++ r.blocks).Perm (o.blocks ++ ys ++ xs) ∧ l.addr = o.addr ∧ Shape hl l ∧
-    Shape hl r ∧ KeyBuf d0.dmem kup ∧
+    Shape hl r ∧
     -- memory now
     WorldM rt σ0 m0 tf σ (formBlocks (some T) ++ ys ++ xs ++ ws) d ∧ Kept d0.dmem d.dmem ∧
-    SameOutside d0.dmem d.dmem (fun p => InRegions (nodeBlocks o ++ ys ++ ws) p ∨ scratchRet m0 S p ∨ LenByte m0 p) ∧
+    SameOutside d0.dmem d.dmem (fun p => InRegions (nodeBlocks o ++ ys ++ ws) p ∨ scratchRet m0 S p ∨
+      LenByte m0 p ∨ ¬(InRange (reg m0 .rdi) 24 p ∨ InRegions (formBlocks (some T)) p)) ∧
     UsizeAt d.dmem (off (reg m0 .rdi) 16) (fk f g k).terms.length ∧
-    NodeAt d.dmem hl (parOf ctx) l ∧ NodeAt d.dmem hl none r ∧
+    NodeAt d.dmem hl (parOf ctx) l ∧ NodeAt d.dmem hl none r ∧ KeyBuf d.dmem kup ∧
     -- the key's leaf
     (if side then l else r) = plug pH nd ∧ PathShape 0 pH ∧ pH.length = hl ∧ nd.edges = [] ∧
     nd.keys.length ≤ 11 ∧ g' 73 = nd.addr ∧
@@ -81,12 +78,15 @@ def PU (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ p i ctx l kup r, Up rt S σ0 m0 f g tf tg (g' 103).toNat ((p, i) :: ctx) l kup r [] g' d ∧ g' 100 = p.addr ∧
     g' 101 = l.addr ∧ g' 102 = r.addr ∧ g' 165 = off (g' 101) 536 ∧ UpKey kup g'
 
-/-- `rp0`: the root split, the old root `l`, the right half (174), the height (170), the key going up:
-its pointer (171), length (172) and capacity (173), its value (107 to 109). -/
+/-- The root split's ghosts: the right half (174), the key going up: its pointer (171), length (172) and
+capacity (173), its value (107 to 109). -/
+abbrev RootK (kup : KV) (r : Node) (g' : Nat → BitVec 64) : Prop :=
+  g' 174 = r.addr ∧ g' 171 = kup.1.ptr ∧ g' 172 = BitVec.ofNat 64 kup.2.1.length ∧
+    g' 173 = BitVec.ofNat 64 kup.1.cap ∧ Limbs kup.2.2 (g' 107) (g' 108) (g' 109)
+
+/-- `rp0`: the root split, the old root `l`, the height (170). -/
 def PR (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ l kup r, Up rt S σ0 m0 f g tf tg (g' 170).toNat [] l kup r [] g' d ∧ g' 174 = r.addr ∧
-    g' 171 = kup.1.ptr ∧ g' 172 = BitVec.ofNat 64 kup.2.1.length ∧ g' 173 = BitVec.ofNat 64 kup.1.cap ∧
-    Limbs kup.2.2 (g' 107) (g' 108) (g' 109)
+  ∃ l kup r, Up rt S σ0 m0 f g tf tg (g' 170).toNat [] l kup r [] g' d ∧ RootK kup r g'
 
 end
 
@@ -107,67 +107,84 @@ theorem plug_parent_perm {p : Node} {j : Nat} {cx : Path} (hok : PathOk ((p, j) 
   simp only [List.append_assoc, List.cons_append]
   exact List.perm_middle
 
-section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {tf : Option Node} {σ : RtState}
-  {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)} {d : MachineData}
+/-! ## The halves' blocks -/
 
-/-- `World`'s runtime part. -/
-theorem world_m (hW : World rt σ0 m0 tf σ fc n xs d) : WorldM rt σ0 m0 tf σ (formBlocks n ++ xs) d := by
-  obtain ⟨h1, h2, -, -, h5, h6, h7, -⟩ := hW
-  exact ⟨h1, h2, h5, h6, h7⟩
+/-- **The halves' blocks are the world's**: the subtree's, the new nodes and the clone's. -/
+theorem halves_mem {ctx : Path} {o T l r : Node} {kup : KV} {ys xs : List (BitVec 64 × Nat)}
+    (hT : plug ctx o = T) (hok : PathOk ctx)
+    (hp : (l.blocks ++ kup.1.block 8 ++ r.blocks).Perm (o.blocks ++ ys ++ xs)) :
+    ∀ b ∈ l.blocks ++ kup.1.block 8 ++ r.blocks, b ∈ formBlocks (some T) ++ ys ++ xs := fun b hb => by
+  have h := hp.mem_iff.mp hb
+  simp only [List.mem_append] at h ⊢
+  rcases h with (h | h) | h
+  · exact .inl (.inl (hT ▸ blocks_plug ctx o hok b h))
+  · exact .inl (.inr h)
+  · exact .inr h
 
-end
+/-- **The halves' blocks and those handed out pairwise apart**, as the world's. -/
+theorem halves_pw {ctx : Path} {o T l r : Node} {kup : KV} {ys xs ws : List (BitVec 64 × Nat)}
+    (hT : plug ctx o = T) (hok : PathOk ctx)
+    (hp : (l.blocks ++ kup.1.block 8 ++ r.blocks).Perm (o.blocks ++ ys ++ xs))
+    (hpw : (formBlocks (some T) ++ ys ++ xs ++ ws).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) :
+    (l.blocks ++ kup.1.block 8 ++ r.blocks ++ ws).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 := by
+  obtain ⟨R, hR⟩ := blocks_plug_perm ctx hok
+  have h1 : (formBlocks (some T) ++ ys ++ xs ++ ws).Perm ((o.blocks ++ ys ++ xs ++ ws) ++ R) := by
+    subst hT
+    refine List.perm_iff_count.mpr fun x => ?_
+    have := (hR o).count_eq x
+    simp only [formBlocks, List.count_append] at this ⊢
+    omega
+  exact ((hp.append_right ws).pairwise_iff fun h => apart_symm h).mpr
+    (((h1.pairwise_iff fun h => apart_symm h).mp hpw).sublist (List.sublist_append_left _ _))
+
+/-- A subtree's node blocks are the tree's. -/
+theorem nodeBlocks_mem {ctx : Path} {o T : Node} (hT : plug ctx o = T) (hok : PathOk ctx)
+    {b : BitVec 64 × Nat} (hb : b ∈ nodeBlocks o) : b ∈ formBlocks (some T) :=
+  hT ▸ blocks_plug ctx o hok b
+    ((ProverAsm.Bus.X64.LayoutOf.DropForms.blocks_perm o).mem_iff.mpr (List.mem_append_left _ hb))
+
+/-- **A byte of a key's words** is in its buffer's block. -/
+theorem keyBuf_in {kv : KV} (hle : kv.2.1.length ≤ kv.1.cap) {p : BitVec 64}
+    (hp : InRange kv.1.ptr (8 * kv.2.1.length) p) : InRegions (kv.1.block 8) p := by
+  have hc : kv.1.cap ≠ 0 := by unfold InRange at hp; omega
+  refine ⟨(kv.1.ptr, 8 * kv.1.cap), by simp [Buf.block, hc], ?_⟩
+  unfold InRange at hp ⊢
+  dsimp only
+  omega
+
+/-- **Blocks apart have no byte in common.** -/
+theorem apart_bytes {A B : List (BitVec 64 × Nat)}
+    (hpw : (A ++ B).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) (hnw : ∀ b ∈ A ++ B, NoWrap b.1 b.2)
+    {p : BitVec 64} (hA : InRegions A p) : ¬InRegions B p := fun ⟨y, hy, h2⟩ => by
+  obtain ⟨x, hx, h1⟩ := hA
+  exact Clone.not_apart_of h1 h2 (hnw x (List.mem_append_left _ hx)) (hnw y (List.mem_append_right _ hy))
+    ((List.pairwise_append.mp hpw).2.2 x hx y hy)
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
-  {m0 : MachineData} {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)}
-  {d d' : MachineData}
+  {m0 : MachineData} {σ : RtState} {bl : List (BitVec 64 × Nat)} {d d' : MachineData}
 
 /-- **The world's runtime part across memory that changes in the world's blocks, on the stack and in
-`self`'s length.** -/
+`self`.** -/
 theorem worldM_frame (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
-    (hW : World rt σ0 m0 tf σ fc n xs d) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
+    (hW : WorldM rt σ0 m0 tf σ bl d) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hR : ∀ p, R p → InRegions (formBlocks n ++ xs) p ∨ scratchRet m0 S p ∨ LenByte m0 p) :
-    WorldM rt σ0 m0 tf σ (formBlocks n ++ xs) d' := by
+    (hR : ∀ p, R p → InRegions bl p ∨ scratchRet m0 S p ∨ InRange (reg m0 .rdi) 24 p) :
+    WorldM rt σ0 m0 tf σ bl d' := by
   have hC := ctx hpre hS
-  have hself : ∀ p, InRange (reg m0 .rdi) 24 p → ¬σ.own p := fun p hp h => by
-    obtain ⟨hm, ho, -⟩ := hC.xs p ⟨_, List.mem_cons_self, hp⟩
-    refine (hW.1.2 p h).elim ho fun h => ?_
-    unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   have hown : ∀ p, R p → ¬σ.own p := fun p hp => by
-    rcases hR p hp with h1 | h1 | ⟨j, -, hj2, rfl⟩
-    · exact (world_byte hpre hS hk0 hW (.inr h1)).2.1
+    rcases hR p hp with h1 | h1 | h1
+    · exact (worldM_byte hpre hS hk0 hW (.inr h1)).2.1
     · refine fun ho => (stack_ok hC h1).2 ((hW.1.2 p ho).elim id fun h => ?_)
       have := (stack_ok hC h1).1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
-    · exact hself _ (Clone.inRange_add hj2)
+    · exact (worldM_byte hpre hS hk0 hW (.inl h1)).2.1
   have hgot : ∀ l ∈ runtimeSyms, ∀ t < 8, ¬R (gotAddr l + BitVec.ofNat 64 t) := fun l hl t ht hp => by
-    rcases hR _ hp with h1 | h1 | ⟨j, -, hj2, he⟩
-    · exact world_not_got hpre hW (.inr h1) hl ht rfl
+    rcases hR _ hp with h1 | h1 | h1
+    · exact worldM_not_got hpre hW (.inr h1) hl ht rfl
     · exact hC.pre.2.2.2.2.2 l hl t ht h1
-    · exact world_not_got hpre hW (.inl (he ▸ Clone.inRange_add hj2)) hl ht rfl
-  obtain ⟨hrt, -, -, -, hsw, hnew, hpw, -⟩ := hW
+    · exact worldM_not_got hpre hW (.inl h1) hl ht rfl
+  obtain ⟨hrt, -, hsw, hnew, hpw⟩ := hW
   exact ⟨hrt.frame hs hk hown hgot, hdf, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw⟩
-
-/-- **A byte of the world's blocks** (`WorldM`'s): data memory, none of the runtime's, off the entry's
-stack. -/
-theorem worldM_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (hk0 : Kept m0.dmem d.dmem)
-    {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d) {a : BitVec 64} (ha : InRegions bl a) :
-    (d.dmem.get? a).isSome ∧ ¬σ.own a ∧ ¬scratchRet m0 S a := by
-  have hC := ctx hpre hS
-  obtain ⟨hrt, -, -, hnew, -⟩ := hW
-  obtain ⟨b, hb, i, hi, rfl⟩ := InRegions.cases ha
-  rcases hnew b hb with hb | hb
-  · obtain ⟨hm, ho, hs⟩ := hC.xs _ ⟨b, List.mem_cons_of_mem _ hb, Clone.inRange_add hi⟩
-    refine ⟨hk0 _ hm, fun h => ?_, hs⟩
-    rcases hrt.2 _ h with h | h
-    · exact ho h
-    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-  · refine ⟨hb.1 i hi, (hb.2.2 i hi).2, fun hs => ?_⟩
-    obtain ⟨hm, ho⟩ := stack_ok hC hs
-    rcases (hb.2.2 i hi).1 with h | h
-    · exact ho h
-    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- **`malloc` from the frame**, `WorldM`'s: memory kept off the runtime's and the callee's stack, so at
 `self` and the world's blocks; the result null, or a new block, one more of the world's. -/
@@ -186,7 +203,7 @@ theorem worldM_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hS
       refine ⟨hk0 _ hm, fun h => (hW.1.2 a h).elim ho fun h => ?_, hs⟩
       unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   refine ⟨fun a ha => hpost.2.2.2.1 a fun h => ?_, ?_⟩
-  · obtain ⟨hm, ho, hsr⟩ := (not_not.mp ha).elim (hself a) (worldM_byte hpre hS hk0 hW)
+  · obtain ⟨hm, ho, hsr⟩ := (not_not.mp ha).elim (hself a) fun h => worldM_byte hpre hS hk0 hW (.inr h)
     rcases h with h | h | h | h
     · exact ho h
     · exact hsr (callee_out hC hSr hd h).2.2
@@ -215,6 +232,145 @@ theorem worldM_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hS
     · exact (hnew b hb).imp id fun h => newBlk_post h hpost hk fun _ _ h => h
     · rw [List.mem_singleton.mp hb]; exact .inr hnb
   · exact ((hperm.pairwise_iff fun {_ _} h => apart_symm h).mp hdis).sublist (List.sublist_append_left _ _)
+
+end
+
+/-! ## The climb across writes and `malloc` -/
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+  {m0 : MachineData} {hl : Nat} {ctx : Path} {l r : Node} {kup : KV} {ws : List (BitVec 64 × Nat)}
+  {g' : Nat → BitVec 64} {d d' : MachineData}
+
+/-- The ghosts `Up` reads: `Got`'s (22 to 27), the clone (28), the index in the half (62), the half (73). -/
+def UpG (j : Nat) : Prop := (22 ≤ j ∧ j ≤ 28) ∨ j = 62 ∨ j = 73
+
+/-- **`self`'s root and height words in the climb**: the height as before the insertion, at the root
+split the old root. -/
+theorem up_self (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) :
+    UsizeAt d.dmem (off (reg m0 .rdi) 8) (hl + ctx.length) ∧
+      (ctx = [] → UsizeAt d.dmem (reg m0 .rdi) l.addr.toNat) := by
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, hW0, hk0, hT, hPS, -, hH, -, -, -,
+    -, hla, -, -, hWM, hk1, hs1, -⟩ := hU
+  have hkd := hk0.trans hk1
+  have hnot : ∀ i < 16, ¬(InRegions (nodeBlocks o ++ ys ++ ws) (reg m0 .rdi + BitVec.ofNat 64 i) ∨
+      scratchRet m0 S (reg m0 .rdi + BitVec.ofNat 64 i) ∨ LenByte m0 (reg m0 .rdi + BitVec.ofNat 64 i) ∨
+      ¬(InRange (reg m0 .rdi) 24 (reg m0 .rdi + BitVec.ofNat 64 i) ∨
+        InRegions (formBlocks (some T)) (reg m0 .rdi + BitVec.ofNat 64 i))) := by
+    intro i hi h
+    have hsr : InRange (reg m0 .rdi) 24 (reg m0 .rdi + BitVec.ofNat 64 i) := Clone.inRange_add (by omega)
+    rcases h with ⟨b, hb, hin⟩ | h | ⟨j, hj1, hj, he⟩ | h
+    · refine worldM_not_self hpre hS hWM ⟨b, ?_, hin⟩ hsr
+      simp only [List.mem_append] at hb ⊢
+      rcases hb with (hb | hb) | hb
+      · exact .inl (.inl (.inl (nodeBlocks_mem hT hPS.ok hb)))
+      · exact .inl (.inl (.inr hb))
+      · exact .inr hb
+    · exact (worldM_byte hpre hS hkd hWM (.inl hsr)).2.2 h
+    · have := congrArg (fun x => (x - reg m0 .rdi).toNat) he
+      simp only [add_ofNat_sub] at this
+      omega
+    · exact h (.inl hsr)
+  refine ⟨usizeAt_congr hs1 hH fun i hi => ?_, fun hcx => ?_⟩
+  · rw [off, addr_add]; exact hnot (8 + i) (by omega)
+  · subst hcx
+    obtain ⟨-, -, ⟨H, hroot, -⟩, -⟩ := hW0
+    rw [hla, show o = T from hT]
+    exact usizeAt_congr hs1 hroot fun i hi => hnot i (by omega)
+
+/-- **The climb's world**: the halves' blocks and those handed out, the world's, pairwise apart. -/
+theorem up_worldM (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) :
+    ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ Kept m0.dmem d.dmem ∧
+      (∀ b ∈ l.blocks ++ kup.1.block 8 ++ r.blocks ++ ws, b ∈ bl) ∧
+      (l.blocks ++ kup.1.block 8 ++ r.blocks ++ ws).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2 := by
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, -, -, hk0, hT, hPS, -, -, -, -, -,
+    hbl, -, -, -, hWM, hk1, -⟩ := hU
+  exact ⟨σ, _, hWM, hk0.trans hk1, fun b hb => (List.mem_append.mp hb).elim
+    (fun h' => List.mem_append_left _ (halves_mem hT hPS.ok hbl b h')) (List.mem_append_right _),
+    halves_pw hT hPS.ok hbl hWM.2.2.2.2⟩
+
+/-- **The climb across writes to the blocks handed out and the stack**, the ghosts `Up` reads kept. -/
+theorem up_ws (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
+    (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ p, R p → InRegions ws p ∨ scratchRet m0 S p) {g'' : Nat → BitVec 64}
+    (hg : ∀ j, UpG j → g'' j = g' j) : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g'' d' := by
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE,
+    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+  have hkd := hk0.trans hk1
+  have hsub := halves_mem hT hPS.ok hbl
+  have hws : ∀ p, InRegions ws p → InRegions (formBlocks (some T) ++ ys ++ xs ++ ws) p :=
+    fun p ⟨b, hb, hin⟩ => ⟨b, List.mem_append_right _ hb, hin⟩
+  -- a byte of the halves' blocks is off the blocks handed out and the stack
+  have hoff : ∀ p, InRegions (l.blocks ++ kup.1.block 8 ++ r.blocks) p → ¬R p := fun p ⟨b, hb, hin⟩ hr => by
+    rcases hR p hr with h' | h'
+    · exact apart_bytes hWM.2.2.2.2 (fun b hb => worldM_nowrap hpre hWM hb) ⟨b, hsub b hb, hin⟩ h'
+    · exact (worldM_byte hpre hS hkd hWM (.inr ⟨b, List.mem_append_left _ (hsub b hb), hin⟩)).2.2 h'
+  have hin : ∀ {p : BitVec 64} {X : List (BitVec 64 × Nat)}, (∀ b ∈ X, b ∈ l.blocks ++ kup.1.block 8 ++ r.blocks) →
+      InRegions X p → InRegions (l.blocks ++ kup.1.block 8 ++ r.blocks) p :=
+    fun hX ⟨b, hb, h'⟩ => ⟨b, hX b hb, h'⟩
+  obtain ⟨hkb1, hkb2, hkb3, hkb4, hkb5⟩ := hkb
+  refine ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd,
+    got_congr hG fun j h1 h2 => hg j (.inl ⟨h1, by omega⟩), hW0, hk0, hT, hPS, hSh, hH, hE, hEl, h11, hbl, hla,
+    hSl, hSr, worldM_frame hpre hS hkd hWM hk (hdf.trans hWM.2.1) hs fun p hp => (hR p hp).imp (hws p) .inl, hk1.trans hk,
+    (hs1.trans hs).mono fun p hp => hp.elim id fun h' => (hR p h').elim
+      (fun ⟨b, hb, hin⟩ => .inl ⟨b, List.mem_append_right _ hb, hin⟩) fun h' => .inr (.inl h'),
+    usizeAt_congr hs hlen fun i hi hr => ?_,
+    Clone.nodeAt_congr _ hnl fun p hp => hs p fun hr => hoff p (hin (fun b hb => by simp [hb]) (not_not.mp hp)) hr,
+    Clone.nodeAt_congr _ hnr fun p hp => hs p fun hr => hoff p (hin (fun b hb => by simp [hb]) (not_not.mp hp)) hr,
+    ⟨hkb1, hkb2, hkb3, hkb4, fun i hi => usizeAt_congr hs (hkb5 i hi) fun t ht hr => ?_⟩, hpH, hPH, hpl, hne,
+    hnk, by rw [hg 73 (by unfold UpG; omega)]; exact h73, by
+      rw [hg 62 (by unfold UpG; omega), hg 28 (by unfold UpG; omega)]; exact hkey⟩
+  · have hsr : InRange (reg m0 .rdi) 24 (off (reg m0 .rdi) 16 + BitVec.ofNat 64 i) := by
+      rw [off, addr_add]; exact Clone.inRange_add (by omega)
+    rcases hR _ hr with h' | h'
+    · exact worldM_not_self hpre hS hWM (hws _ h') hsr
+    · exact (worldM_byte hpre hS hkd hWM (.inl hsr)).2.2 h'
+  · rw [off, addr_add] at hr
+    exact hoff _ (hin (fun b hb => by simp [hb]) (keyBuf_in hkb1 (Clone.inRange_add (by omega)))) hr
+
+/-- **The climb across `malloc`** from the frame: the result null, or a new block, one more of the blocks
+handed out. -/
+theorem up_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : Sr + 368 ≤ S)
+    (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) :
+    ∃ σ, RtOk rt σ0 m0 σ d ∧ ∀ {d' : MachineData} {σ' : RtState} {p : BitVec 64} {sz : Nat}
+      {al : BitVec 64 → Prop}, Allocated rt Sr σ σ' d d' p sz al → d'.df = false →
+      ∀ {g'' : Nat → BitVec 64}, (∀ j, UpG j → g'' j = g' j) →
+        p = 0 ∨ p ≠ 0 ∧ al p ∧ Up rt S σ0 m0 f g tf tg hl ctx l kup r (ws ++ [(p, sz)]) g'' d' := by
+  have hS : 368 ≤ S := by omega
+  obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE,
+    hEl, h11, hbl, hla, hSl, hSr', hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+  have hkd := hk0.trans hk1
+  refine ⟨σ, hWM.1, ?_⟩
+  intro d' σ' p sz al hal hdf g'' hg
+  obtain ⟨hs, hcase⟩ := worldM_malloc hpre hSr hkd hWM hd hal hdf
+  rcases hcase with h0 | ⟨hp0, hal', hWM'⟩
+  · exact .inl h0
+  have hk : Kept d.dmem d'.dmem := hal.1.1.2
+  have hsub := halves_mem hT hPS.ok hbl
+  have hoff : ∀ q, InRegions (l.blocks ++ kup.1.block 8 ++ r.blocks) q →
+      ¬¬(InRange (reg m0 .rdi) 24 q ∨ InRegions (formBlocks (some T) ++ ys ++ xs ++ ws) q) :=
+    fun q ⟨b, hb, hin⟩ hc => hc (.inr ⟨b, List.mem_append_left _ (hsub b hb), hin⟩)
+  have hin : ∀ {q : BitVec 64} {X : List (BitVec 64 × Nat)}, (∀ b ∈ X, b ∈ l.blocks ++ kup.1.block 8 ++ r.blocks) →
+      InRegions X q → InRegions (l.blocks ++ kup.1.block 8 ++ r.blocks) q :=
+    fun hX ⟨b, hb, h'⟩ => ⟨b, hX b hb, h'⟩
+  obtain ⟨hkb1, hkb2, hkb3, hkb4, hkb5⟩ := hkb
+  refine .inr ⟨hp0, hal', t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ', side, pH, nd,
+    got_congr hG fun j h1 h2 => hg j (.inl ⟨h1, by omega⟩), hW0, hk0, hT, hPS, hSh, hH, hE, hEl, h11, hbl, hla,
+    hSl, hSr', by rw [← List.append_assoc]; exact hWM', hk1.trans hk,
+    (hs1.trans hs).mono fun q hq => hq.elim (fun h' => h'.imp (fun ⟨b, hb, hin⟩ => ⟨b, by
+        rw [← List.append_assoc]; exact List.mem_append_left _ hb, hin⟩) id)
+      fun h' => .inr (.inr (.inr fun h'' => h' (h''.imp id fun ⟨b, hb, hin⟩ =>
+        ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hb)), hin⟩))),
+    usizeAt_congr hs hlen fun i hi hr => hr (.inl (by rw [off, addr_add]; exact Clone.inRange_add (by omega))),
+    Clone.nodeAt_congr _ hnl fun q hq => hs q (hoff q (hin (fun b hb => by simp [hb]) (not_not.mp hq))),
+    Clone.nodeAt_congr _ hnr fun q hq => hs q (hoff q (hin (fun b hb => by simp [hb]) (not_not.mp hq))),
+    ⟨hkb1, hkb2, hkb3, hkb4, fun i hi => usizeAt_congr hs (hkb5 i hi) fun t ht => ?_⟩, hpH, hPH, hpl, hne,
+    hnk, by rw [hg 73 (by unfold UpG; omega)]; exact h73, by
+      rw [hg 62 (by unfold UpG; omega), hg 28 (by unfold UpG; omega)]; exact hkey⟩
+  rw [off, addr_add]
+  exact hoff _ (hin (fun b hb => by simp [hb]) (keyBuf_in hkb1 (Clone.inRange_add (by omega))))
 
 end
 
