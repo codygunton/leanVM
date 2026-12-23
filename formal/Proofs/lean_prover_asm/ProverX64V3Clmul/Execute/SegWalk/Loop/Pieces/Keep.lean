@@ -212,19 +212,19 @@ omit [Kraken.Labels] in
 /-- **The program's sites' bytes in `d'`** are their bytes in `d`, where memory agrees on these. -/
 theorem sitesFoot_of_agree {p q : BitVec 64} (hag : ∀ q, sitesFoot d p q → d'.get? q = d.get? q)
     (h : sitesFoot d' p q) : sitesFoot d p q := by
-  rcases h with h | h | h | h | ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, h⟩
+  rcases h with h | ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, h⟩
   · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inl h)))
   have back : ∀ {a : BitVec 64} {v : Nat}, WordAt d' a 8 v →
       (∀ j < 8, sitesFoot d p (a + BitVec.ofNat 64 j)) → WordAt d a 8 v := fun hw hf ↦
     hw.of_agree fun j hj ↦ (hag _ (hf j hj)).symm
-  have hfp' := back hfp fun j hj ↦ .inl ⟨j, hj, rfl⟩
-  have hfl' := back hfl fun j hj ↦ .inr (.inl ⟨j, hj, rfl⟩)
-  have hlp' := back hlp fun j hj ↦ .inr (.inr (.inl ⟨j, hj, rfl⟩))
-  have hll' := back hll fun j hj ↦ .inr (.inr (.inr (.inl ⟨j, hj, rfl⟩)))
-  refine .inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', ?_⟩)))
+  have hdr : ∀ {k o : Nat}, k = 32 + o → o + 8 ≤ 40 → ∀ j < 8,
+      sitesFoot d p (p + BitVec.ofNat 64 k + BitVec.ofNat 64 j) :=
+    fun hk ho j hj ↦ .inl ⟨_, by omega, SegWalk.sites_hdr_off p hk⟩
+  have hfp' := back hfp (hdr (o := 0) rfl (by omega))
+  have hfl' := back hfl (hdr (o := 8) rfl (by omega))
+  have hlp' := back hlp (hdr (o := 24) rfl (by omega))
+  have hll' := back hll (hdr (o := 32) rfl (by omega))
+  refine .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', ?_⟩
   rcases h with h | h | ⟨i, hi, h | h | ⟨sp, sl, hsp, hsl, hj⟩⟩
   · exact .inl h
   · exact .inr (.inl h)
@@ -232,10 +232,9 @@ theorem sitesFoot_of_agree {p q : BitVec 64} (hag : ∀ q, sitesFoot d p q → d
   · exact .inr (.inr ⟨i, hi, .inr (.inl h)⟩)
   · refine .inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, back hsp fun j hj ↦ ?_, back hsl fun j hj ↦ ?_,
       hj⟩)⟩)
-    · exact .inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll',
-        .inr (.inr ⟨i, hi, .inl ⟨j, hj, rfl⟩⟩)⟩)))
-    · exact .inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll',
-        .inr (.inr ⟨i, hi, .inr (.inl ⟨j, hj, rfl⟩)⟩)⟩)))
+    · exact .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', .inr (.inr ⟨i, hi, .inl ⟨j, hj, rfl⟩⟩)⟩
+    · exact .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll',
+        .inr (.inr ⟨i, hi, .inr (.inl ⟨j, hj, rfl⟩)⟩)⟩
 
 omit [Kraken.Labels] in
 /-- **A hint list stays** where memory agrees on its 28 bytes, its hints' 40 and its stream
