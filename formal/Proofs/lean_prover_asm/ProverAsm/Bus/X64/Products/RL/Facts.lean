@@ -161,7 +161,8 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       ¬PoolFoot T pool wp cell sc (sc.tbs 0 + dtpoff) ∧
       ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ sc.tbs 0 + dtpoff := by
   have hin : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] :=
+      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hin
   have hself : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff) := by unfold InRange; simp

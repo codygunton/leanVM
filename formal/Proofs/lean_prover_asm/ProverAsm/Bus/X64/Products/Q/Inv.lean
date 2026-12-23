@@ -24,8 +24,8 @@ public import ProverAsm.Bus.X64.Products.R.Facts
 `PQ.stack`: across writes to the stack; `PQ.rtCallF`: across a runtime call (`RtPost`) that keeps the
 live blocks of `F`, among them the blocks `PQ` reads (`QBlk`), its given bytes `G` missing the
 `ProverState`, the pool's bytes and those blocks, the blocks it hands out off the stack; `PQ.rtCall`,
-`F` every block; `PQ.dispatch`: across a dispatch (`RtStep`, `drain`'s or an inline run's), the
-blocks `PQ` reads no worker's line.
+`F` every block; `PQP.dispatch`: across a dispatch (`RtStep`), the blocks `PQ` reads no worker's
+line, the pool after it given; `PQ.dispatch`, `PQM.dispatch`: `drain`'s or an inline run's.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Q
@@ -589,8 +589,8 @@ callee-saved registers kept, memory changed only on the callee's stack, in memor
 change and in `W`. The blocks `PQ` reads are no worker's line (`hne`), so the dispatch keeps them; it
 gives the runtime the old lines, memory a call may change, and `W`, which misses the `ProverState`,
 the round constants, the workers' `SCRATCH` cells and the blocks `PQ` reads (`PQP.rtCallF`); the
-dispatch's footprint misses the cells (`hfc`); the pool after it (`hPl`) given, the runtime along
-the dispatches by `RtStep.entry`. -/
+dispatch's footprint misses the cells (`hfc`); the pool after it given (in `hstep`), the runtime
+along the dispatches by `RtStep.entry`. -/
 theorem PQP.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {Pl Pl' : RtState → DataMem → Prop} {k : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge}
@@ -602,17 +602,16 @@ theorem PQP.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     {L : Nat → BitVec 64 × Nat} (hts : TlsScratch σ T sc.tbs sc.off L d1.dmem)
     (hLi : LinesIn σ0 m0 T sc (freedB a) L) (hne : ∀ b, QBlk σ0 m0 T sc a g d1 b → ∀ i < T, b ≠ lineBlock (L i))
     (hstep : ∃ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' d1 d2 ∧ Saved d1 d2 ∧
-      SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ W p) ∧ X' σ' g' d2)
+      SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ W p) ∧
+      Pl' σ' d2.dmem ∧ X' σ' g' d2)
     (hWa : ∀ x, W x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x))
     (hWc : ∀ x, W x → ∀ i < T, ¬InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes x)
     (hWF : ∀ x, W x → ∀ b ∈ σ.live, QBlk σ0 m0 T sc a g d1 b → ¬InRange b.1 b.2 x)
-    (hfc : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬RtFoot σ Sr d1 q)
-    (hPl : ∀ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' d1 d2 → Saved d1 d2 →
-      SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ W p) → Pl' σ' d2.dmem) :
+    (hfc : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬RtFoot σ Sr d1 q) :
     PQP Pl' rt S σ0 m0 T dtpoff sc a k sp bytes held X' g' d2 := by
   have hrt := hσ.1
   have hla : LiveApart σ d1.dmem := hrt.2.1.1
-  obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
+  obtain ⟨σ', L', hs, hsv, hso, hpl, hx'⟩ := hstep
   have hpost := RtStep.rtPost hs hsv hso
   /- the old lines' bytes: memory a call may change -/
   have hE : ∀ x, (∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) →
@@ -622,7 +621,7 @@ theorem PQP.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
   refine PQP.rtCallF hpre hSr h hd hb hg hσ (F := QBlk σ0 m0 T sc a g d1) (fun _ h => h)
     ⟨σ', hpost, fun b hb hF => hs.2.2.2.1 b hb (hne b hF), fun x hx b hb hF hin => ?_, fun b hb => ?_,
-      (RtStep.entry hrt hLi hk0 hs).1, hPl σ' L' hs hsv hso, hx'⟩
+      (RtStep.entry hrt hLi hk0 hs).1, hpl, hx'⟩
     (fun x hx => hx.elim (fun h hp => R.psRc_not_heap hpre hp (hE x h)) (hWa x)) (fun x hx => hx.elim
       (fun h i hi hc => R.heap_not_pool hpre (hE x h) (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))))
       (hWc x)) hfc
@@ -659,10 +658,11 @@ theorem PQ.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X' g' d2 := by
   have hl := h.base.loc
   have hrt := hσ.1
-  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.2.2.2 hLi hne hstep hWa
+  obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
+  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hpr.2.2.2 hLi hne
+    ⟨σ', L', hs, hsv, hso, PoolNow.dispatch hrt hk0 hpr hLi hsv.2 hso (fun q hq hf => ?_) hs, hx'⟩ hWa
     (fun x h i hi hc => hWp x h (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))) hWF
-    (fun i hi q hc => foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))))
-    fun σ' L' hs hsv hso => PoolNow.dispatch hrt hk0 hpr hLi hsv.2 hso (fun q hq hf => ?_) hs
+    fun i hi q hc => foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
   rcases hq with hq | hq | hq
   · exact foot_not_pool hpre hSr hl hd hrt hpr hf (.inr (.inl hq))
   · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hf
@@ -691,11 +691,13 @@ theorem PQM.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   have hl := h.base.loc
   have hrt := hσ.1
   have hmid := hσ.2.2.2.1
-  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hts hLi hne hstep hWa
+  obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
+  refine PQP.dispatch hpre hSr h hd hk0 hb hg hσ hts hLi hne
+    ⟨σ', L', hs, hsv, hso, PoolMid.dispatch hpre hpw hrt hk0 hmid hLi hsv.2 hso (fun q hq hf => ?pw) hs, hx'⟩ hWa
     (fun x hx i hi hc => (PoolW.agree hpre hpw hWp (d := d1.dmem) (d' := d1.dmem) fun _ _ => rfl).2.2 i hi x hc hx)
-    hWF (fun i hi q hc hf => ?_) fun σ' L' hs hsv hso => PoolMid.dispatch hpre hpw hrt hk0 hmid hLi hsv.2 hso
-      (fun q hq hf => ?_) hs
-  · rcases hf with ho | hst | hn
+    hWF fun i hi q hc hf => ?fc
+  case fc =>
+    rcases hf with ho | hst | hn
     · exact ((hts i hi).2.2.2 q hc).1 ho
     · exact PoolFoot.not_stack hpre (callee_stack hpre hSr hl hd
         (show scratchRet d1 Sr q from Nat.lt_of_lt_of_le hst (Nat.le_add_right _ _))).1
@@ -703,7 +705,8 @@ theorem PQM.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
     · have := (hts i hi).1.2.2.2.2.2.2.2.2.1 _ (show (q - scratchCell (sc.tbs i) sc.off).toNat < scratchCellBytes from hc)
       rw [ProverX64V3Clmul.Runtime.addr_of_sub', Option.isNone_iff_eq_none.mp hn] at this
       cases this
-  · rcases hq with hq | hq | hq
+  case pw =>
+    rcases hq with hq | hq | hq
     · exact (PoolFoot.not_stack hpre (callee_stack hpre hSr hl hd
         (show scratchRet d1 Sr q from Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))).1 hf).elim
     · exact (R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hf).elim

@@ -1,10 +1,12 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Q.Kit
-public import ProverAsm.Bus.X64.Products.Q.Walks.Sc2
+public import ProverAsm.Bus.X64.Products.Q.Walks.Sc2a
+public import ProverAsm.Bus.X64.Products.Q.Walks.Sc2b
+public import ProverAsm.Bus.X64.Products.Q.Walks.Sc2c
 
 /-!
-# `gkr::prove_products_with`: `Q`'s walks' leaves, `Q/Walks/Sc2`
+# `gkr::prove_products_with`: `Q`'s walks' leaves, `Q/Walks/Sc2a` to `Q/Walks/Sc2c`
 
 Generated. Each walk's lemma (`qw…`) from its cut's `QAt` (`PQ`, the cut's own facts `X` that writes
 to the stack keep): a leaf at a cut whose edge's side conditions hold (`edgeQK`) by `q_leafEdge` and
@@ -52,7 +54,7 @@ theorem qwSc2_2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell t
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X (sp 2) g st)
     (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_2_0, (sd 2).zC, snSc2_2_3] (stops ++ calls) (sp 2) [2] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_2_0, (sd 2).zC, snSc2_2_3]) st :=
-  hA.walk hp wkSc2_2 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_2_0 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_2_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkSc2_2]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.head _))) hX hA hm hpc okSc2_2_3 (by decide +kernel), trivial⟩
+  hA.walk hp wkSc2_2 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_2_0 qkSc2_2_0, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_2_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkSc2_2]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.head _))) hX hA hm hpc okSc2_2_3 qkSc2_2_3, trivial⟩
 
 /-- The walk from `snSc2_2_0` (`wkSc2_2_0`): 1 leaves, 1 given. -/
 theorem qwSc2_2_0 (hp : Placed code k)
@@ -146,7 +148,7 @@ theorem qwSc2_12 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell 
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X ((sdCs 2).getD 0 qs) g st)
     (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [((sdCs 2).getD 17 qs), snSc2_12_1, snSc2_12_3, snSc2_12_4, ((sdCs 2).getD 20 qs)] (stops ++ calls) ((sdCs 2).getD 0 qs) [5] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [((sdCs 2).getD 17 qs), snSc2_12_1, snSc2_12_3, snSc2_12_4, ((sdCs 2).getD 20 qs)]) st :=
-  hA.walk hp wkSc2_12 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_12_0 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX hA hm hpc okSc2_12_1 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_12_2 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.head _))) hX hA hm hpc okSc2_12_3 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.head _)))) hX hA hm hpc okSc2_12_4 (by decide +kernel), fun _ h => hman 5 (by decide) _ (by rw [wkSc2_12]; rfl) _ h, trivial⟩
+  hA.walk hp wkSc2_12 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_12_0 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX hA hm hpc okSc2_12_1 qkSc2_12_1, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_12_2 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.head _))) hX hA hm hpc okSc2_12_3 qkSc2_12_3, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.head _)))) hX hA hm hpc okSc2_12_4 qkSc2_12_4, fun _ h => hman 5 (by decide) _ (by rw [wkSc2_12]; rfl) _ h, trivial⟩
 
 /-- The walk from `snSc2_12_1` (`wkSc2_12_1`): 1 leaves, 1 given. -/
 theorem qwSc2_12_1 (hp : Placed code k)
@@ -296,7 +298,7 @@ theorem qwSc2_22 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell 
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X ((sdCs 2).getD 10 qs) g st)
     (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [((sdCs 2).getD 10 qs), snSc2_22_1, snSc2_22_3, snSc2_22_4, ((sdCs 2).getD 17 qs), snSc2_22_7, snSc2_22_8, snSc2_22_11] (stops ++ calls) ((sdCs 2).getD 10 qs) [1, 3, 4, 5, 7, 8, 9] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [((sdCs 2).getD 10 qs), snSc2_22_1, snSc2_22_3, snSc2_22_4, ((sdCs 2).getD 17 qs), snSc2_22_7, snSc2_22_8, snSc2_22_11]) st :=
-  hA.walk hp wkSc2_22 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_22_0 (by decide +kernel), fun _ h => hman 1 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_22_S2 (by decide) hpc, fun _ h => hman 3 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 5 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_22_S5 (by decide) hpc, fun _ h => hman 7 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 8 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 9 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_22_S5 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))) hX hA hm hpc okSc2_22_11 (by decide +kernel), trivial⟩
+  hA.walk hp wkSc2_22 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_22_0 (by decide +kernel), fun _ h => hman 1 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_22_S2 (by decide) hpc, fun _ h => hman 3 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 5 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_22_S5 (by decide) hpc, fun _ h => hman 7 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 8 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ h => hman 9 (by decide) _ (by rw [wkSc2_22]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_22_S5 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))) hX hA hm hpc okSc2_22_11 qkSc2_22_11, trivial⟩
 
 /-- The walk from `snSc2_22_1` (`wkSc2_22_1`): 1 leaves, 1 given. -/
 theorem qwSc2_22_1 (hp : Placed code k)
@@ -352,7 +354,7 @@ theorem qwSc2_23 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell 
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X ((sdCs 2).getD 11 qs) g st)
     (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_23_1, snSc2_23_2, snSc2_23_3, ((sdCs 2).getD 17 qs), snSc2_23_6, snSc2_23_7, snSc2_23_10] (stops ++ calls) ((sdCs 2).getD 11 qs) [1, 2, 3, 4, 6, 7, 8] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_23_1, snSc2_23_2, snSc2_23_3, ((sdCs 2).getD 17 qs), snSc2_23_6, snSc2_23_7, snSc2_23_10]) st :=
-  hA.walk hp wkSc2_23 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_23_S0 (by decide) hpc, fun _ h => hman 1 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 2 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 3 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_23_S4 (by decide) hpc, fun _ h => hman 6 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 7 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 8 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_23_S4 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))) hX hA hm hpc okSc2_23_10 (by decide +kernel), trivial⟩
+  hA.walk hp wkSc2_23 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_23_S0 (by decide) hpc, fun _ h => hman 1 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 2 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 3 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_23_S4 (by decide) hpc, fun _ h => hman 6 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 7 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ h => hman 8 (by decide) _ (by rw [wkSc2_23]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_23_S4 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))) hX hA hm hpc okSc2_23_10 qkSc2_23_10, trivial⟩
 
 /-- The walk from `snSc2_23_1` (`wkSc2_23_1`): 1 leaves, 1 given. -/
 theorem qwSc2_23_1 (hp : Placed code k)
@@ -560,7 +562,7 @@ theorem qwSc2_26 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell 
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X ((sdCs 2).getD 14 qs) g st)
     (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_26_0, snSc2_26_1, ((sdCs 2).getD 17 qs), snSc2_26_4] (stops ++ calls) ((sdCs 2).getD 14 qs) [1, 2, 4, 5] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_26_0, snSc2_26_1, ((sdCs 2).getD 17 qs), snSc2_26_4]) st :=
-  hA.walk hp wkSc2_26 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_26_0 (by decide +kernel), fun _ h => hman 1 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ h => hman 2 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_26_S2 (by decide) hpc, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ h => hman 5 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_26_S2 (by decide) hpc, trivial⟩
+  hA.walk hp wkSc2_26 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okSc2_26_0 qkSc2_26_0, fun _ h => hman 1 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ h => hman 2 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_26_S2 (by decide) hpc, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ h => hman 5 (by decide) _ (by rw [wkSc2_26]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_26_S2 (by decide) hpc, trivial⟩
 
 /-- The walk from `snSc2_26_0` (`wkSc2_26_0`): 1 leaves, 1 given. -/
 theorem qwSc2_26_0 (hp : Placed code k)
@@ -630,7 +632,7 @@ theorem qwSc2_32 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell 
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X ((sdCs 2).getD 20 qs) g st)
     (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_32_0, ((sdCs 2).getD 6 qs), ((sdCs 2).getD 5 qs), snSc2_32_5] (stops ++ calls) ((sdCs 2).getD 20 qs) [0, 3, 4] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snSc2_32_0, ((sdCs 2).getD 6 qs), ((sdCs 2).getD 5 qs), snSc2_32_5]) st :=
-  hA.walk hp wkSc2_32 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc2_32]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_32_S1 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_32_S2 (by decide) hpc, fun _ h => hman 3 (by decide) _ (by rw [wkSc2_32]; rfl) _ h, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_32]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.head _)))) hX hA hm hpc okSc2_32_5 (by decide +kernel), trivial⟩
+  hA.walk hp wkSc2_32 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc2_32]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_32_S1 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc2_32_S2 (by decide) hpc, fun _ h => hman 3 (by decide) _ (by rw [wkSc2_32]; rfl) _ h, fun _ h => hman 4 (by decide) _ (by rw [wkSc2_32]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.tail _ (.tail _ (.head _)))) hX hA hm hpc okSc2_32_5 qkSc2_32_5, trivial⟩
 
 /-- The walk from `snSc2_32_0` (`wkSc2_32_0`): 1 leaves, 1 given. -/
 theorem qwSc2_32_0 (hp : Placed code k)

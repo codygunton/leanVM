@@ -1,0 +1,235 @@
+module
+
+public import ProverAsm.Bus.X64.Products.BL.Inline
+
+/-!
+# `gkr::prove_products_with`: `BL`'s `next_level` published on the pool (directive 748 on)
+
+- `XP`: at the pool path's cuts, the dispatch's facts (`XD`) and the pool (ghost 69) `PoolAt`'s;
+- `pool_fresh`: the pool's region (25, ghost 69) at a dispatch's cut is new at the edge (`Fresh2`):
+  data memory, not wrapping, apart from the base regions and `IN_TASK`'s byte, no outer memory;
+- `c704_c748`: the branch to the pool, ghost 69 read off `POOL`'s word.
+-/
+
+namespace ProverAsm.Bus.X64.Products.BL
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
+open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- **On the pool's path** (`c748` on): the dispatch's facts (`XD`) and the pool (ghost 69) `pool`. -/
+def XP (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
+    (t : Fin 3) (pool : BitVec 64) : RtState → (Nat → BitVec 64) → MachineData → Prop :=
+  fun σ g d => XD σ0 m0 T lines a t σ g d ∧ g 69 = pool
+
+/-- **Each started worker's parker word apart from the `Pool` and the workers' array** (`d` the
+entry's memory; `PoolPre.parker`'s). `ProductsPre` does not give it, nor `hpw`
+(`Apart pool poolBytes wp (workerBytes * T)`): by user decision 12 the lemmas take both as named
+hypotheses `hpw` and `hpk`, until `PoolReady` states the array and the threads' blocks live. -/
+def ParkerApart [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+  ∀ i < T, WordAt d (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 → ∀ q,
+    InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
+      BitVec.ofNat 64 threadParker) 4 q →
+      ¬InRange p poolBytes q ∧ ¬InRange wp (workerBytes * T) q
+
+/-- **A started worker's parker word** at the entry is neither a `Pool` byte nor the array's (`hpk`). -/
+theorem ParkerApart.parker [Kraken.Labels] {p wp : BitVec 64} {T : Nat} {d : DataMem} (hpk : ParkerApart p wp T d)
+    (hpa : PoolAt p wp T d) {x : BitVec 64} (h : ParkerW T d x) : ¬InRange p poolBytes x ∧ ¬InRange wp (workerBytes * T) x := by
+  obtain ⟨i, hi, hw, hx⟩ := h
+  rw [workersOf_eq hpa] at hw hx
+  exact hpk i hi hw x hx
+
+/-- `BL`'s GOT slots are the runtime's. -/
+theorem gots_runtime : ∀ l ∈ gots, l ∈ runtimeSyms := by
+  intro l hl
+  simp only [gots, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [runtimeSyms]
+
+/-- A base region's size is positive. -/
+theorem baseRs_pos : ∀ p ∈ baseRs ++ constRs, 0 < p.2 := by
+  intro p hp
+  rcases List.mem_append.mp hp with hp | hp
+  · simp only [baseRs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  · obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hp
+    exact consts_pos _ (List.getElem_mem _)
+
+section
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+/-- **A constant's byte is not the pool's**: a table's (`RodataBytes`, `rodata_not`), or a static a
+dispatch reads (`SharedApart`). -/
+theorem const_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Label × Nat}
+    (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬InRange pool poolBytes (addrOf c.1 + BitVec.ofNat 64 i) := by
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  intro hx
+  have hm : PoolMem pool wp T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := .inl hx
+  simp only [consts, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with ⟨t, ht, rfl⟩ | rfl | rfl | rfl
+  · exact (E.rodata_not hpre ⟨_, List.mem_map_of_mem (List.mem_of_mem_take ht), inRange_add_self hi⟩).2.2.2.1 hm
+  · exact hsa.1 _ hm (.inl (inRange_add_self hi))
+  · exact hsa.1 _ hm (.inr (.inl (inRange_add_self hi)))
+  · exact hsa.1 _ hm (.inr (.inr (.inr (inRange_add_self hi))))
+
+/-- **A base region's byte is not the pool's** (`Std.byte`'s cases): the stack's, an argument's, a GOT
+slot's (`GotApart`) or a constant's. -/
+theorem base_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (h : scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
+      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) : ¬InRange pool poolBytes x := by
+  intro hx
+  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hd : DispatchReads pool wp T cell m0.dmem x := .inl (.inl hx)
+  rcases h with h | h | ⟨l, hl, h⟩ | ⟨c, hc, h⟩
+  · exact (hsa.2.2.2 x hd).1 h
+  · exact R.PoolFoot.not_regions hpre h (.inl hx)
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
+    exact (hsa.2.2.2 _ hd).2.2.1 l (gots_runtime l hl) i hi (by unfold InRange; simp)
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists h
+    exact const_not_pool hpre hc hi hx
+
+/-- **The pool's bytes are no outer memory**: none of the runtime's, off the stack, in no block the
+call may free nor entry line (`SharedApart`, `heap_not_pool`). -/
+theorem pool_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S)
+    (hpk : ParkerApart pool wp T m0.dmem) {x : BitVec 64} (hx : InRange pool poolBytes x) : ¬Out σ0 S m0 T sc a x := by
+  have hs := pre_stack hpre
+  obtain ⟨hst, hown, -, hrs⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (.inl hx))
+  rintro (h | h | h | h | h)
+  · exact hown h
+  · rw [below_iff hs hS] at h
+    exact hst ((scratchRet_iff hs).mpr ⟨h.1, by omega⟩)
+  · exact R.heap_not_pool hpre (.inr h) (.inl hx)
+  · obtain ⟨r, hr, hxr⟩ := blocks_regions h
+    exact hrs ⟨r, List.mem_append_left _ hr, hxr⟩
+  · exact (hpk.parker hpre.2.2.2.1.2.1 h).1 hx
+
+/-- **The pool's region at a dispatch's cut** `B` (region 25, `pool`, not born; 26 regions), new at
+the edge from `A` (`Fresh2`): data memory now (`hmap`), not wrapping (`PoolAt`), apart from `B`'s base
+regions (`A`'s, `base_not_pool`) and `IN_TASK`'s byte (`task_off`), no outer memory. -/
+theorem pool_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hpk : ParkerApart pool wp T m0.dmem)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hgg : ∀ j, BaseG j → g' j = g j) (htask : (B.regions g')[24]? = some (g' taskG, 1))
+    (hgt : g' taskG = sc.tbs 0 + dtpoff) (hlen : B.rs.length = 26)
+    (hp : (B.regions g')[25]? = some (pool, poolBytes)) (h25 : 25 ∉ B.born) {d : MachineData}
+    (hmap : Mapped d.dmem pool poolBytes) : Fresh2 m0 d (Out σ0 S m0 T sc a) B g' 25 := by
+  intro r hr b n hb
+  obtain rfl : r = 25 := by have := R.regions_lt hb; omega
+  rw [hp] at hb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+  have hpool : ∀ i < poolBytes, InRange pool poolBytes (pool + BitVec.ofNat 64 i) := fun i hi => inRange_add_self hi
+  refine ⟨hmap, hpre.2.2.2.1.2.1.2.2.2.1, fun r2 b2 n2 hne hb2 _ => ?_,
+    fun _ i hi => pool_not_out hpre (by omega) hpk (hpool i hi), fun h => absurd h h25⟩
+  have hr2 : r2 < 25 := by have := R.regions_lt hb2; omega
+  rcases Nat.lt_or_ge r2 24 with h24 | h24
+  · have e : (A.envAt k g st.data).regions[r2]? = some (b2, n2) := (Std.region_eq hAs hBs hgg h24).symm.trans hb2
+    obtain ⟨p, hpm, hpe⟩ := Option.map_eq_some_iff.mp ((hBs.region g' h24).symm.trans hb2)
+    have hn2 : 0 < n2 := by
+      have e2 := congrArg Prod.snd hpe
+      simp only at e2
+      rw [← e2]
+      exact baseRs_pos p (List.mem_of_getElem? hpm)
+    exact LayoutTables.apart_of_sep (Q := InRange pool poolBytes) (by decide) hn2 hpool fun i hi hx =>
+      base_not_pool hpre (Std.byte hpre hS hAs hA h24 e hi) hx
+  · obtain rfl : r2 = 24 := by omega
+    rw [htask] at hb2
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb2)
+    refine LayoutTables.apart_of_sep (Q := InRange pool poolBytes) (by decide) Nat.one_pos hpool fun i hi hx => ?_
+    obtain rfl : i = 0 := by omega
+    rw [hgt, BitVec.add_zero] at hx
+    exact (task_off hpre).2.2.2.2.1 (.inl hx)
+
+/-- **`c704 → c748`**, the branch to the pool: ghost 69 `POOL`'s word, the pool (`PoolAt`); the
+pool's region new (`pool_fresh`); `IN_TASK`'s byte set (off the heap, `task_off`); `XP`. -/
+theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hpk : ParkerApart pool wp T m0.dmem)
+    (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
+    {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c704 t.val).i (c704 t.val).S).getD [])
+    (hstop : l.stop = .at 748) {st' : MachineState} (hm : Match ((c704 t.val).envAt k g st.data) l.S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + (c748 t.val).i)) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XP σ0 m0 T sc.lines a t pool) g d)
+      (gOf (σOf [] (c704 t.val) (c748 t.val) l.S) ((c704 t.val).envAt k g st.data)) st' := by
+  have hb := hA.p.1
+  have hpb := hA.p.2
+  have hAs : Std (c704 t.val) := cB_std
+  have hBs : Std (c748 t.val) := cB_std
+  let env := (c704 t.val).envAt k g st.data
+  have h704 := ok704 t.val t.isLt
+  rw [Bool.and_eq_true] at h704
+  have hok' := ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp h704.1 l hl)).2
+  rw [hstop] at hok'
+  simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hok'
+  obtain ⟨hσ, hok⟩ := hok'
+  rw [hσ]
+  have hkeys : KeepsBase [(69, .load 22 0 8)] = true := by decide
+  have hout : ∀ j, j ≠ 69 → gOf [(69, .load 22 0 8)] env j = g j := fun j hj =>
+    gOf_out (fun q hq => by rw [List.mem_singleton.mp hq]; exact Ne.symm hj) env
+  have hso := hm.sameOutside_within hA.wf (E.writes_of_edge hok)
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  /- the pool, `POOL`'s word (region 22) -/
+  obtain ⟨σ, hB, hxd⟩ := hpb.rt
+  obtain ⟨⟨L, hpr, -⟩, -⟩ := hB.pool
+  have h22 : env.base 22 = addrOf poolLabel := hAs.const_base rfl hA.m 12 (by rw [consts_length]; decide)
+  have h69 : gOf [(69, .load 22 0 8)] env 69 = pool := by
+    show env.load 22 0 8 = pool
+    rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h22, BitVec.add_zero]
+    show BitVec.ofNat 64 (wordOf st.data.dmem (addrOf poolLabel) 8) = pool
+    rw [hpr.2.1.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  /- the leaf writes `IN_TASK`'s byte -/
+  have hR : ∀ x, InLim env [(24, 0, 1)] x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x := by
+    intro x hx
+    obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := hx
+    obtain rfl := List.mem_singleton.mp hq
+    change ((c704 t.val).regions g)[24]? = some (b, sz) at hrb
+    have e24 : ((c704 t.val).regions g)[24]? = some (g taskG, 1) := R.cut3_task g
+    rw [e24] at hrb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
+    obtain rfl : x = g taskG := BitVec.eq_of_toNat_eq (by simp only at h1 h2; omega)
+    rw [hpb.task]
+    exact .inr (task_off hpre)
+  have hb' : Base m0 (gOf [(69, .load 22 0 8)] env) st'.data :=
+    Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
+  have hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (420 ≤ j ∧ j < 427) ∨ (111 ≤ j ∧ j < 120)) →
+      gOf [(69, .load 22 0 8)] env j = g j := fun j hj => hout j (by
+    rcases hj with rfl | rfl | ⟨t', rfl⟩ | hj | hj <;> first | decide | (fin_cases t' <;> decide) | omega)
+  have hdirty : (24, 0, 1) ∈ (c748 t.val).dirty := by simp [c748, dispC, cB, cut3, cut2]
+  refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_)
+    (pool_fresh hpre hS hpk hAs hBs hA (fun j hj => gOf_base hkeys hj) (R.cut3_task _) (by rw [hout taskG (by decide)]; exact hpb.task) rfl
+      (by rw [R.regions_some (rfl : (c748 t.val).rs[25]? = some (69, 640)), h69]; rfl)
+      (by simp [c748, dispC, cB, cut3, cut2]) fun i hi => hk _ (hpr.2.1.2.2.1 i hi))
+    (fun q hq => ?_) (fun q hq => ?_)
+    (hpb.frameT hpre hb' hg hso hk hR fun σ' hB' hxd' =>
+      ⟨⟨hxd'.xn.frameT hpre hB' (fun j hj => hout j (by
+          rcases hj with h | h | h | h | h | h | h | ⟨t', rfl⟩ | h <;> first | omega | (fin_cases t' <;> decide)))
+          hso hk hR, by rw [hout 62 (by decide)]; exact hxd'.big⟩, h69⟩)
+  · obtain rfl : q = (24, 0, 1) := by
+      rw [show (c704 t.val).dirty.tail ++ [(24, 0, 1)] = [(24, 0, 1), (24, 0, 1)] from rfl] at hq
+      rcases List.mem_cons.mp hq with h | h
+      · exact h
+      · exact List.mem_singleton.mp h
+    exact .inr fun x h => .inl (R.task_dirty (R.cut3_task g) (R.cut3_task _) hdirty (hout taskG (by decide)) h)
+  · have e : (c748 t.val).aliases.tail = [(.var 69, 25, 0)] := rfl
+    rw [e, List.mem_singleton] at hq
+    subst hq
+    show gOf [(69, .load 22 0 8)] env 69 = _
+    rw [Env.base_eq (R.regions_some (rfl : (c748 t.val).rs[25]? = some (69, 640)))]
+    exact (BitVec.add_zero _).symm
+  · exact absurd hq (by
+      rw [List.drop_eq_nil_of_le (by simp [c748, dispC, cB, cut3, cut2, alignB, constAl, consts_length])]
+      exact List.not_mem_nil)
+
+end
+
+end
+
+end ProverAsm.Bus.X64.Products.BL
