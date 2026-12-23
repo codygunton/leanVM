@@ -169,8 +169,10 @@ def fpOut : Cut2 :=
     (a3Word :: frameWords)
     (bd := [])
 
-/-- `.LBB520_1063`, `Cell`'s entry. -/
-def cellEnt : Cut2 := mkCut 6574 rsW [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)] words (bd := [])
+/-- `.LBB520_1063`, `Cell`'s entry: RDI the segment, R9 `a3` (from `48(%rsp)`). -/
+def cellEnt : Cut2 :=
+  mkCut 6574 rsW [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.r9, .un (.bytes 0 4) .W64 (.var 56))] words
+    (bd := [])
 
 /-- The directives the jumps of the write's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
