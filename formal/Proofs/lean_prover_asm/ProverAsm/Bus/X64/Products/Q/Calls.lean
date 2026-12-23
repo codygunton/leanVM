@@ -181,6 +181,76 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact ⟨σ', fun _ => False, hpost', fun b hb => hlv ▸ hb, fun _ h => h.elim, fun _ h => h.elim,
         fun b hb => .inl (hlv ▸ hb), hdf2, hfr, hal, hbd, hX'⟩
 
+/-- **`memcpy(dst, src, n)` from a cut of `Q`** into the stack (the trees' states' copies at 1808):
+its destination in the leaf's call ranges `clim`, which are the stack's; `pcall` with the callee's
+scratch stack its footprint, `PQ` after it by `PQ.stack`. The leaf's writes the stack's (`lim`),
+`memcpy`'s precondition (`hPc`) and, after it, `B`'s new regions, aliases and bounds and `X'` given. -/
+theorem q_memcpy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sm : Nat} (hSm : Sm + 3200 ≤ S) (hmc : MemcpySpec Sm) {A B : Cut2} (hAs : Std A)
+    (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)}
+    {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i))
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res resM).all keyOk = true) (hlimS : ∀ q ∈ lim, StackLim q = true)
+    (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+        Hp S σ0 T pool wp sc a m0 g x)
+    (hclimS : ∀ x, InLim (A.envAt k g st.data) clim x → scratchRet m0 S x)
+    (hdst : ∀ x, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat x → InLim (A.envAt k g st.data) clim x)
+    (hPc : MemcpyPre st1.data)
+    (hownS : ∀ r, 25 ≤ r → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
+    (hB : ∀ st2 : MachineState, UpToScratch Sm MemcpyPost st1.data st2.data → st2.data.df = false →
+      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases.tail,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds.drop 17,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st2.data → X σr g st.data →
+        X' σr (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hb := hA.p.1
+  let env := A.envAt k g st.data
+  have hw : writesWithin Sy lim = true := E.writes_of_call hok
+  have hso := hm.sameOutside_within hA.wf hw
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hR : ∀ x, InLim env lim x → scratchRet m0 S x :=
+    fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hlimS h
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
+  have hdf1 : st1.data.df = false := hm.df.trans hb.df
+  have hstk : ∀ y, scratch st1.data Sm y → scratchRet m0 S y := fun y hy =>
+    (callee_stack hpre hSm hb.loc hr (Nat.lt_of_lt_of_le hy (Nat.le_add_right _ _))).1
+  refine pcall hpre hS hAs hBs hA hm hpc hmc ⟨hPc, callee_stackOk hpre hSm hb.loc hr hk0, hdf1⟩ hok hkeys hres
+    hlim (Rc := scratch st1.data Sm) fun st2 ⟨⟨⟨d, ⟨hrax, hby, hsoD, hsv⟩, hsoS⟩, hk2⟩, hdf2⟩ => ?_
+  obtain ⟨hfr, hal, hbd, hX'⟩ := hB st2 ⟨⟨d, ⟨hrax, hby, hsoD, hsv⟩, hsoS⟩, hk2⟩ hdf2
+  have hso2 : SameOutside st1.data.dmem st2.data.dmem
+      (fun x => InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat x ∨ scratch st1.data Sm x) :=
+    fun x hx => (hsoS x fun h => hx (.inr h)).trans (hsoD x fun h => hx (.inl h))
+  refine ⟨⟨fun x hx => hso2 x fun h => hx (h.elim (fun h => .inl (hdst x h)) fun h => .inr (.inl h)),
+    fun x h => .inl (callee_out hpre hSm hb.loc hr h),
+    fun r b n hbr i hi => E.callee_apart hpre hSm hAs hA hr (fun r hrb h8 h9 b n hbr i hi => by
+      rcases hAborn r hrb with h | h | h
+      · exact absurd h h8
+      · exact absurd h h9
+      · exact hownS r h b n hbr i hi) hbr hi,
+    hk2, fun r hr => hsv.1 r hr⟩, hfr, hal, hbd, hdf2, ?_⟩
+  have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb hdf1
+  have hq1 := hA.p.2.stack hpre hb1 (fun _ _ => rfl) hso hk1 hR (X' := fun σr _ _ => X σr g st.data) fun σr _ h => h
+  exact hq1.stack hpre (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hso2 hk2
+    (fun x hx => hx.elim (fun h => hclimS x (hdst x h)) (hstk x)) fun σr hrt hx => hX' σr hrt hx
+
 /-- **`PQ` across a runtime call that takes the moved-out block** `mb` (`do_reserve_and_handle` on the
 `Vec` it moved into, in the stack): `PQ.rtCall` with the live blocks kept but `mb`, `G` the stack's or
 `mb`'s bytes. `mb` is live at `PQ`'s `σ`, memory a call may change, another entry than every block of

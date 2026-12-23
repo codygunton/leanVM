@@ -118,14 +118,91 @@ theorem q_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   · exact hAd q hq
   · exact .inl (hlimS q hq)
 
-/-- **A call of the runtime** from a cut of `Q` (`l`, its contract `Spec` at the runtime's state
-`σ`), entered from the local area's base, the leaf's writes the stack's (`lim`): the call's
+/-- **A call of the runtime** from a cut of `Q` (`l`, its contract at the runtime's state `σ`, which
+may stop at `Stp`, as `SpecOrStop`), entered from the local area's base, the leaf's writes the stack's (`lim`): the call's
 precondition from the runtime at `σ` along the dispatches (`hPc`); after it (`hQc`) the runtime at
 `σ'` (`RtPost`) keeping the live blocks, the bytes `G` it is given in the leaf's call ranges `clim`,
 which are the stack's (`hclimS`), none of them the runtime's after it, the blocks it hands out off
 the stack, `B`'s new regions, aliases and bounds and `X'`. `A`'s regions from 25 on are off the
 call's footprint and the stack (`hown`); its own dirty ranges and the leaf's and the callee's ranges
 as `pcall` has them (`hlim`); the ghosts `PQG` kept (`hg`). -/
+theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) {A B : Cut2} (hAs : Std A) (hBs : Std B)
+    (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)} {sp : Sponge}
+    {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
+    {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
+    {Stp : MachineState → Prop}
+    (hspec : ∀ σr m, Pc σr m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σr m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! l⟩)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res resM).all keyOk = true) (hlimS : ∀ q ∈ lim, StackLim q = true)
+    (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+        Hp S σ0 T pool wp sc a m0 g x)
+    (hclimS : ∀ x, InLim (A.envAt k g st.data) clim x → scratchRet m0 S x)
+    (hown : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ r, 25 ≤ r → ∀ b n,
+      (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+        ¬RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    (hXl : ∀ σr, X σr g st.data → X σr g st1.data)
+    (hPc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data → Pc σr st1.data)
+    (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
+    (hQc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
+      ∀ st2 : MachineState, Qc σr st1.data st2.data → ∃ σ' G, RtPost rt Sr σr σ' G st1.data st2.data ∧
+        KeepsLive σr σ' ∧ (∀ x, G x → InLim (A.envAt k g st.data) clim x) ∧ (∀ x, G x → ¬σ'.own x) ∧
+        (∀ b ∈ σ'.live, b ∈ σr.live ∨ ∀ i < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i)) ∧
+        st2.data.df = false ∧
+        Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+        (∀ q ∈ B.aliases.tail,
+          q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+          (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+            BitVec.ofInt 64 q.2.2) ∧
+        (∀ q ∈ B.bounds.drop 17,
+          (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+        (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
+          X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
+  have hb := hA.p.1
+  let env := A.envAt k g st.data
+  /- the leaf: writes to the stack only -/
+  have hw : writesWithin Sy lim = true := E.writes_of_call hok
+  have hso := hm.sameOutside_within hA.wf hw
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hR : ∀ x, InLim env lim x → scratchRet m0 S x :=
+    fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hlimS h
+  have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
+  have hq1 := hA.p.2.stack hpre hb1 (fun _ _ => rfl) hso hk1 hR fun σr _ h => hXl σr h
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
+  obtain ⟨σr, hσ⟩ := hq1.rt
+  obtain ⟨hrt, -, hlo, -, -, -, -, hx1⟩ := id hσ
+  refine pcallS hpre hS hAs hBs hA hm hpc (hspec σr) (hPc σr hrt hx1) hok hkeys hres hlim
+    (Rc := fun x => RtFoot σr Sr st1.data x ∨ False) fun st2 hq => ?_
+  obtain ⟨σ', G, hpost, hkl, hGc, hGo, hnl, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr hrt hx1 st2 hq
+  have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      ∀ i < n, ¬(RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∨ False) := fun r b n hbr i hi h =>
+    BL.rt_apart hpre hS hSr hAs hAborn hAt hA hA.p.2.task hk1 hr hrt (hown σr hrt) r b n hbr i hi
+      (h.resolve_right id)
+  obtain ⟨hce, hrt2⟩ := rt_callEffE (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
+    (List.Subset.refl _) hrt hpost (E := fun _ => False) (fun _ h => h.elim) (fun x h => .inl (hGc x h))
+    (fun x h ho => (hGo x h ho).elim) hap
+  have hGs : ∀ x, G x → scratchRet m0 S x := fun x h => hclimS x (hGc x h)
+  refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
+  exact hq1.rtCall hpre hSr hr (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
+    ⟨σ', hpost, hkl, fun x h ⟨c, hc, hxc⟩ => by
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxc
+      exact hlo c hc i hi (hGs _ h), hnl, hrt2, hX' hrt2⟩
+    (fun x h hx => regionsRc_not_stack hpre hx (hGs x h)) (fun x h hf => PoolFoot.not_stack hpre (hGs x h) hf)
+
+/-- **A call of the runtime** whose contract is a `Spec` (`q_rtcallS`, nothing to stop at). -/
 theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)} {sp : Sponge}
@@ -167,37 +244,10 @@ theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
-      (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
-  have hb := hA.p.1
-  let env := A.envAt k g st.data
-  /- the leaf: writes to the stack only -/
-  have hw : writesWithin Sy lim = true := E.writes_of_call hok
-  have hso := hm.sameOutside_within hA.wf hw
-  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hR : ∀ x, InLim env lim x → scratchRet m0 S x :=
-    fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hlimS h
-  have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
-  have hq1 := hA.p.2.stack hpre hb1 (fun _ _ => rfl) hso hk1 hR fun σr _ h => hXl σr h
-  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
-  obtain ⟨σr, hσ⟩ := hq1.rt
-  obtain ⟨hrt, -, hlo, -, -, -, -, hx1⟩ := id hσ
-  refine pcall hpre hS hAs hBs hA hm hpc (hspec σr) (hPc σr hrt hx1) hok hkeys hres hlim
-    (Rc := fun x => RtFoot σr Sr st1.data x ∨ False) fun st2 hq => ?_
-  obtain ⟨σ', G, hpost, hkl, hGc, hGo, hnl, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr hrt hx1 st2 hq
-  have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
-      ∀ i < n, ¬(RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∨ False) := fun r b n hbr i hi h =>
-    BL.rt_apart hpre hS hSr hAs hAborn hAt hA hA.p.2.task hk1 hr hrt (hown σr hrt) r b n hbr i hi
-      (h.resolve_right id)
-  obtain ⟨hce, hrt2⟩ := rt_callEffE (B := B) (p := p) (g' := gC σ res resM env st2.data) hpre hSr hA hm hr
-    (List.Subset.refl _) hrt hpost (E := fun _ => False) (fun _ h => h.elim) (fun x h => .inl (hGc x h))
-    (fun x h ho => (hGo x h ho).elim) hap
-  have hGs : ∀ x, G x → scratchRet m0 S x := fun x h => hclimS x (hGc x h)
-  refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
-  exact hq1.rtCall hpre hSr hr (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
-    ⟨σ', hpost, hkl, fun x h ⟨c, hc, hxc⟩ => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxc
-      exact hlo c hc i hi (hGs _ h), hnl, hrt2, hX' hrt2⟩
-    (fun x h hx => regionsRc_not_stack hpre hx (hGs x h)) (fun x h hf => PoolFoot.not_stack hpre (hGs x h) hf)
+      (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
+  (q_rtcallS hpre hS hSr hAs hBs hAborn hAt hA hm hrsp hpc (Stp := fun _ => False)
+    (fun σr m h => (hspec σr m h).mono fun _ h => .inl h) hok hkeys hres hlimS hlim hclimS hown hXl hPc hg
+    hQc).mono fun _ h => h.resolve_right id
 
 end
 
