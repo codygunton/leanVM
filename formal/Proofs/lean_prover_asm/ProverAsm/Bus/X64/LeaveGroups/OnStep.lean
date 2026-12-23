@@ -168,7 +168,7 @@ theorem Inp.on_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 on (POn rt σ0 m0 ly b
     (hc : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 96) (.var 54)) (.lit 1536))).eval
       (on.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + on.i)) :
-    ∃ g', AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ (g' 54).toNat = (g 54).toNat + 96 ∧ AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, q, hG, hq, hcv, h54, h55, hrows, hb6⟩ := on_facts hA
   set E := on.envAt k g st.data with hE
   have hq15 : q ≠ 15 := by
@@ -196,7 +196,10 @@ theorem Inp.on_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 on (POn rt σ0 m0 ly b
     rw [h55', h34, addr_add]
     rfl
   have hrows' := I.on_after hS hA hG hq hcv hrows hb6 hm on_words0 (edgeOk2_within on_on)
-  refine ⟨_, hA.next (B := on) hm hpc (σ := σOn2) (p := 6) (lim := [(0, 0, 256), (6, 0, 96)]) on_on
+  refine ⟨gOf σOn2 (on.envAt k g st.data), rfl, by
+      rw [h54', h54, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+      omega,
+    hA.next (B := on) hm hpc (σ := σOn2) (p := 6) (lim := [(0, 0, 256), (6, 0, 96)]) on_on
     (I.rows_fresh hS (o := 1536 * gi + 96 * (q + 1)) (n := 96) (by omega) (by decide) (hB.kept hk) rfl
       (by decide) (stdL_carry hA (by decide) (by decide) fun j hj ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
@@ -243,8 +246,9 @@ theorem Inp.on_done (hS : 256 ≤ S) (hA : AtL k S σ0 m0 on (POn rt σ0 m0 ly b
 
 /-- **A covered group's identity rows.** -/
 theorem Inp.on_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st') ∨
-      (∃ g', AtL k S σ0 m0 fr (PFr rt σ0 m0 ly b) g' st') ∨ ∃ g', AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', g' 27 = g 27 ∧ (g' 54).toNat = (g 54).toNat + 96 ∧ AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st') ∨
+      (∃ g', AtL k S σ0 m0 fr (PFr rt σ0 m0 ly b) g' st') ∨ ∃ g', (g' 27).toNat = (g 27).toNat + 1 ∧ AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOn ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (I.on_more hS hA hm hc.1 hpc)),
     fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩

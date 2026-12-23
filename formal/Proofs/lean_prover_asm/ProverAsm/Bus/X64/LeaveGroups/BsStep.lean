@@ -120,7 +120,7 @@ theorem Inp.bs_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b
     (hc : (SBool.and (.not (.cmp .ult .W64 sizeS (.lit 1))) (.not (.cmp .eq .W64 sizeS (.lit 1)))).eval
       (bs.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + bs.i)) :
-    ∃ g', AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ (g' 38).toNat < (g 38).toNat ∧ AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, base, size, hG, h36, hinv, h1, hinv', hnb, hsz, hszl, hbl⟩ := I.bs_vals hS hA
   set E := bs.envAt k g st.data with hE
   set base' := if 16 * gi < (ly.ones.getD (base + size / 2) (0, 0)).1 then base else base + size / 2
@@ -147,12 +147,22 @@ theorem Inp.bs_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b
   obtain ⟨h17, h5, -⟩ := stdL_base hA hstd
   have he : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
     hm.sameOutside_within hA.wf (edgeOk2_within bs_bs) a not_inLim_nil
-  refine ⟨_, hA.next (B := bs) hm hpc (σ := σBs) (p := 6) (lim := []) bs_bs
+  refine ⟨gOf σBs (bs.envAt k g st.data), rfl, ?_,
+    hA.next (B := bs) hm hpc (σ := σBs) (p := 6) (lim := []) bs_bs
     (I.run_fresh hS (hA.kept.trans (hm.kept_ro hA.wf)) rfl (by decide) (by decide) (by decide) (by decide)
       h17 h5 (j := base' + size' / 2) (o := 0) hmid (Nat.zero_le _) (by rw [← h39]; rfl))
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
     (fun a h ↦ h.elim (fun h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) h)) .inr)
     ⟨gi, base', size', hG.same he hm.df fun j hj ↦ ?_, h36, hinv', h1', hnb, hsz, hhalf, hmid2, h42, ?_⟩⟩
+  · obtain ⟨gi0, base0, size0, hG0, h360, hinv0, h10, h370, h380, h400, -⟩ := hA.p
+    have hl16 := I.len16
+    have hs0 : size0 < 2 ^ 64 := by have := hinv0.2.1; omega
+    show (sizeS.eval E).toNat < _
+    have e1 : (g 38).toNat = size0 := by rw [h380, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs0]
+    have e2 : (g 40).toNat = size0 / 2 := by rw [h400, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    rw [sizeS, sub_eval, show (Sym.var 38).eval E = g 38 from rfl, show (Sym.var 40).eval E = g 40 from rfl,
+      BitVec.toNat_sub, e1, e2]
+    omega
   · simp only [bs, cut, List.mem_singleton] at hq
     subst hq
     show (Sym.bin .add .W64 (.var 24) (.var 42)).eval _ = _
@@ -171,7 +181,7 @@ theorem Inp.bs_last (hS : 256 ≤ S) (hA : AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b
     (hc : (SBool.and (.not (.cmp .ult .W64 sizeS (.lit 1))) (.not (.cmp .eq .W64 sizeS (.lit 1)))).eval
       (bs.envAt k g st.data) = false)
     (hpc : st'.pc = Host.addrOf (k + b6.i)) :
-    ∃ g', AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, base, size, hG, h36, hinv, h1, hinv', hnb, hsz, hszl, hbl⟩ := I.bs_vals hS hA
   set E := bs.envAt k g st.data with hE
   set base' := if 16 * gi < (ly.ones.getD (base + size / 2) (0, 0)).1 then base else base + size / 2
@@ -195,7 +205,8 @@ theorem Inp.bs_last (hS : 256 ≤ S) (hA : AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b
   obtain ⟨h17, h5, -⟩ := stdL_base hA hstd
   have he : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
     hm.sameOutside_within hA.wf (edgeOk2_within bs_b6) a not_inLim_nil
-  refine ⟨_, hA.next (B := b6) hm hpc (σ := σB6) (p := 6) (lim := []) bs_b6
+  refine ⟨gOf σB6 (bs.envAt k g st.data), rfl,
+    hA.next (B := b6) hm hpc (σ := σB6) (p := 6) (lim := []) bs_b6
     (I.run_fresh hS (hA.kept.trans (hm.kept_ro hA.wf)) rfl (by decide) (by decide) (by decide) (by decide)
       h17 h5 (j := base') (o := 0) (by have := hinv'.2.1; omega) (Nat.zero_le _) (by rw [← h39]; rfl))
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
@@ -215,8 +226,9 @@ theorem Inp.bs_last (hS : 256 ≤ S) (hA : AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b
 
 /-- **The search's step.** -/
 theorem Inp.bs_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st') ∨
-      ∃ g', AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', g' 27 = g 27 ∧ (g' 38).toNat < (g 38).toNat ∧ AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st') ∨
+      ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBs ⟨trivial, trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (I.bs_more hS hA hm hc.1 hpc)),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (I.bs_last hS hA hm hc.1 hpc)), trivial⟩

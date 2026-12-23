@@ -163,12 +163,15 @@ theorem Inp.end_next {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
         Hp σ0 m0 (gOf σNx (A.envAt k g st.data)) a)
     (hrows : RowsBelow ly st'.data.dmem (g 26) (64 * (gi + 1)))
     (hc : nxS.eval (A.envAt k g st.data) = false) :
-    ∃ g', AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g' st' := by
+    ∃ g', (g' 27).toNat = (g 27).toNat + 1 ∧ AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g' st' := by
   obtain ⟨hB, hl⟩ := I.grp_after hA hG hm (edgeOk2_within hok) hR
   have hn : gi + 1 ≠ nG ly := by
     have := (I.nx_test (E := A.envAt k g st.data) hG.2.1 hG.2.2.1 hG.1.2.2.1).symm.trans hc
     simpa using this
-  exact ⟨_, hA.next (B := h) hm hpc (σ := σNx) (p := 6) (lim := L) hok (fresh2_none (by decide))
+  have hsz : 1536 * nG ly < 2 ^ 63 := I.size
+  have hgi := hG.2.1
+  refine ⟨gOf σNx (A.envAt k g st.data), by rw [hl.1, hG.2.2.1.1, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega,
+    hA.next (B := h) hm hpc (σ := σNx) (p := 6) (lim := L) hok (fresh2_none (by decide))
     (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) hcov
     ⟨hB, gi + 1, by have := hG.2.1; omega, hl, hrows⟩⟩
 

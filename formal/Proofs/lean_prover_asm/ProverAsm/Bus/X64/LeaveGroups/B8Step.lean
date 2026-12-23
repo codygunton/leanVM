@@ -90,7 +90,7 @@ theorem Inp.b8_ones (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b
     (hm : Match (b8.envAt k g st.data) wB8.S1 st'.data)
     (hc : endBelow.eval (b8.envAt k g st.data) = false)
     (hpc : st'.pc = Host.addrOf (k + on.i)) :
-    ∃ g', AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG, -, hcv⟩ := I.b8_vals hS hA
   rw [hc] at hcv
   have hcv' : ProverAsm.Model.Gkr.Vertical.covered ly.ones (16 * gi) (16 * gi + 16) = true := by
@@ -110,7 +110,8 @@ theorem Inp.b8_ones (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b
   have h55 : gOf σOn E 55 = g 26 + BitVec.ofNat 64 (1536 * gi + 96 * 0) := by
     show g 34 = _
     rw [h34, Nat.mul_zero, Nat.add_zero]
-  refine ⟨_, hA.next (B := on) hm hpc (σ := σOn) (p := 6) (lim := []) b8_on
+  refine ⟨gOf σOn (b8.envAt k g st.data), rfl,
+    hA.next (B := on) hm hpc (σ := σOn) (p := 6) (lim := []) b8_on
     (I.rows_fresh hS (o := 1536 * gi + 96 * 0) (n := 96) (by omega) (by decide) (hB.kept hk) rfl (by decide) hbr
       (by show some (gOf σOn E 55, 96) = _; rw [h55]; rfl))
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
@@ -134,7 +135,7 @@ theorem Inp.b8_copy (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b
     (hm : Match (b8.envAt k g st.data) wB8.S2 st'.data)
     (hc : endBelow.eval (b8.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + cp.i)) :
-    ∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG, -, hcv⟩ := I.b8_vals hS hA
   rw [hc] at hcv
   have hcv' : ProverAsm.Model.Gkr.Vertical.covered ly.ones (16 * gi) (16 * gi + 16) = false := by
@@ -145,8 +146,8 @@ theorem Inp.b8_copy (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b
 
 /-- **The covering run's end.** The bound check's panic: `64 gi + 63 < 64 n`. -/
 theorem Inp.b8_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st') ∨
-      ∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 on (POn rt σ0 m0 ly b) g' st') ∨
+      ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB8 ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (I.b8_ones hS hA hm ?_ hpc)),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (I.b8_copy hS hA hm ?_ hpc)), trivial⟩

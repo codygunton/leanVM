@@ -136,7 +136,7 @@ theorem Inp.cp_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b
     (hc : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 192) (.var 50)) (.lit 1720))).eval
       (cp.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + cp.i)) :
-    ∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ (g' 50).toNat = (g 50).toNat + 192 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, j, grp, hG, hj, hgrp, hcv, h50, h51, h52, h53, hrowsJ, hb6, hb7⟩ := cp_facts hA
   set E := cp.envAt k g st.data with hE
   have hj7 : j ≠ 7 := by
@@ -182,7 +182,10 @@ theorem Inp.cp_more (hS : 256 ≤ S) (hA : AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   have hP : PCp rt σ0 m0 ly b (gOf σCp2 E) st'.data :=
     ⟨gi, j + 1, grp, ⟨hB', hgi, hl, hrows'⟩, by omega, hgrp, hcv, h50', h51', h52', h53', hrowsJ'⟩
-  refine ⟨_, hA.next (B := cp) hm hpc (σ := σCp2) (p := 6) (lim := cpLim) cp_cp hfr
+  refine ⟨gOf σCp2 (cp.envAt k g st.data), rfl, by
+      rw [h50', h50, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+      omega,
+    hA.next (B := cp) hm hpc (σ := σCp2) (p := 6) (lim := cpLim) cp_cp hfr
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
     (fun a h ↦ h.elim (fun h ↦ (cp_cov hB hb6 (by omega) h).elim
       (fun h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) (l := [(0, 0, 256)]) (by decide +kernel) h)) .inr) .inr)
@@ -225,8 +228,9 @@ theorem Inp.cp_done (hS : 256 ≤ S) (hA : AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b
 /-- **A copy**: the next, the next group's head or the frees. The eight bound checks' panics are
 unreachable (`cp_bound`). -/
 theorem Inp.cp_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') ∨
-      (∃ g', AtL k S σ0 m0 fr (PFr rt σ0 m0 ly b) g' st') ∨ ∃ g', AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ g', g' 27 = g 27 ∧ (g' 50).toNat = (g 50).toNat + 192 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') ∨
+      (∃ g', AtL k S σ0 m0 fr (PFr rt σ0 m0 ly b) g' st') ∨ ∃ g', (g' 27).toNat = (g 27).toNat + 1 ∧ AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g' st') st := by
   obtain ⟨gi, j, -, ⟨⟨-, ⟨-, -, -, -, -, h29⟩, -⟩, hgi, -⟩, hj, -, -, -, h51, -⟩ := cp_facts hA
   have hsz : 1536 * nG ly < 2 ^ 63 := I.size
   have hn : 64 * nG ly < 2 ^ 64 := by omega

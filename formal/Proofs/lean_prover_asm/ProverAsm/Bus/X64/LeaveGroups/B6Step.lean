@@ -86,7 +86,7 @@ theorem Inp.b6_copy (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b
     (hm : Match (b6.envAt k g st.data) wB6.S0 st'.data)
     (hc : (SBool.cmp .eq .W64 idxS (.lit 0)).eval (b6.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + cp.i)) :
-    ∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG, -, hidx⟩ := I.b6_vals hS hA
   have hpl : pp ly.ones (16 * gi) < 2 ^ 64 := by
     have := ProverAsm.Bus.X64.Products.Closure.pp_le ly.ones (16 * gi); have := I.len16; omega
@@ -107,7 +107,7 @@ theorem Inp.b6_end (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b)
     (hm : Match (b6.envAt k g st.data) wB6.S1 st'.data)
     (hc : (SBool.cmp .eq .W64 idxS (.lit 0)).eval (b6.envAt k g st.data) = false)
     (hpc : st'.pc = Host.addrOf (k + b8.i)) :
-    ∃ g', AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG, h36, hidx⟩ := I.b6_vals hS hA
   set E := b6.envAt k g st.data with hE
   set q := pp ly.ones (16 * gi) with hq
@@ -140,7 +140,8 @@ theorem Inp.b6_end (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b)
   obtain ⟨h17, h5, -⟩ := stdL_base hA hstd
   have he : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
     hm.sameOutside_within hA.wf (edgeOk2_within b6_b8) a not_inLim_nil
-  refine ⟨_, hA.next (B := b8) hm hpc (σ := σB8) (p := 6) (lim := []) b6_b8
+  refine ⟨gOf σB8 (b6.envAt k g st.data), rfl,
+    hA.next (B := b8) hm hpc (σ := σB8) (p := 6) (lim := []) b6_b8
     (I.run_fresh hS (hA.kept.trans (hm.kept_ro hA.wf)) rfl (by decide) (by decide) (by decide) (by decide)
       h17 h5 (j := q - 1) (o := 0) (by omega) (Nat.zero_le _) (by rw [← h39]; rfl))
     (fun a ha ↦ ?_) (fun q hq ↦ by cases hq)
@@ -162,8 +163,8 @@ theorem Inp.b6_end (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b)
 
 /-- **The search's last test.** -/
 theorem Inp.b6_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') ∨
-      ∃ g', AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') ∨
+      ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 b8 (PB8 rt σ0 m0 ly b) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB6 ⟨trivial, trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (I.b6_copy hS hA hm hc.1 hpc)),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (I.b6_end hS hA hm hc.1 hpc)), trivial⟩

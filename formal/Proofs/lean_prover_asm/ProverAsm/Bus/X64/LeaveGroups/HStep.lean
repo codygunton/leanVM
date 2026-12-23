@@ -187,7 +187,7 @@ theorem Inp.h_one (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g 
     (hm : Match (h.envAt k g st.data) wH.S1 st'.data)
     (hc : (SBool.cmp .eq .W64 (.var 25) (.lit 1)).eval (h.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + b6.i)) :
-    ∃ g', AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG⟩ := ph_group hA.p
   obtain ⟨h36, h25, hlt, h24⟩ := I.h_ghosts (k := k) (st := st) hG
   set E := h.envAt k g st.data with hE
@@ -199,7 +199,8 @@ theorem Inp.h_one (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g 
   have hstd : StdL h = true := by decide
   obtain ⟨h17, h5, -⟩ := stdL_base hA hstd
   have he := h_same hA hm (edgeOk2_within h_b6)
-  refine ⟨_, hA.next (B := b6) hm hpc (σ := σH6) (p := 6) (lim := []) h_b6
+  refine ⟨gOf σH6 (h.envAt k g st.data), rfl,
+    hA.next (B := b6) hm hpc (σ := σH6) (p := 6) (lim := []) h_b6
     (I.run_fresh hS (hA.kept.trans (hm.kept_ro hA.wf)) rfl (by decide) (by decide) (by decide) (by decide)
       h17 h5 (j := 0) (o := 0) (by omega) le_rfl ?_)
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
@@ -228,7 +229,7 @@ theorem Inp.h_search (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b)
     (hc1 : (SBool.cmp .eq .W64 (.var 25) (.lit 1)).eval (h.envAt k g st.data) = false)
     (hc0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval (h.envAt k g st.data) = false)
     (hpc : st'.pc = Host.addrOf (k + bs.i)) :
-    ∃ g', AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG⟩ := ph_group hA.p
   obtain ⟨h36, h25, hlt, h24⟩ := I.h_ghosts (k := k) (st := st) hG
   set E := h.envAt k g st.data with hE
@@ -254,7 +255,8 @@ theorem Inp.h_search (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b)
   have hstd : StdL h = true := by decide
   obtain ⟨h17, h5, -⟩ := stdL_base hA hstd
   have he := h_same hA hm (edgeOk2_within h_bs)
-  refine ⟨_, hA.next (B := bs) hm hpc (σ := σHs) (p := 6) (lim := []) h_bs
+  refine ⟨gOf σHs (h.envAt k g st.data), rfl,
+    hA.next (B := bs) hm hpc (σ := σHs) (p := 6) (lim := []) h_bs
     (I.run_fresh hS (hA.kept.trans (hm.kept_ro hA.wf)) rfl (by decide) (by decide) (by decide) (by decide)
       h17 h5 (j := n / 2) (o := 0) (by omega) (Nat.zero_le _) (by rw [← h39]; rfl))
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)

@@ -181,7 +181,7 @@ theorem Inp.cp_enter (hS : 256 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → Ma
     (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ []) a ∨ Hp σ0 m0 g a →
       InLim (cp.envAt k (gOf σCp (A.envAt k g st.data)) st'.data) cp.dirty a ∨
         Hp σ0 m0 (gOf σCp (A.envAt k g st.data)) a) :
-    ∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
   set E := A.envAt k g st.data with hE
   have he : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a ↦
     hm.sameOutside_within hA.wf (edgeOk2_within hok) a not_inLim_nil
@@ -202,7 +202,8 @@ theorem Inp.cp_enter (hS : 256 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → Ma
     rw [Cut.regions_get, stdL_rs (show StdL cp = true by decide) hr, ← this]
     obtain rfl | rfl | rfl | rfl | rfl | rfl : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 := by omega
     all_goals rfl
-  refine ⟨_, hA.next (B := cp) hm hpc (σ := σCp) (p := 6) (lim := []) hok
+  refine ⟨gOf σCp (A.envAt k g st.data), rfl,
+    hA.next (B := cp) hm hpc (σ := σCp) (p := 6) (lim := []) hok
     (I.cp_fresh hS hgi (by decide) (hA.kept.trans hk) (hB.kept hk) hbr h52 h53) (fun q hq ↦ ?_)
     (fun q hq ↦ by cases hq) hcov
     ⟨gi, 0, grp, hG.same he hm.df fun j hj ↦ ?_, by decide, hgrp, hcv, rfl, ?_, h52, h53,
@@ -231,7 +232,7 @@ theorem Inp.h_copy (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g
     (hm : Match (h.envAt k g st.data) wH.S0 st'.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval (h.envAt k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (k + cp.i)) :
-    ∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
+    ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st' := by
   obtain ⟨gi, hG⟩ := ph_group hA.p
   obtain ⟨-, h25, hlt, -⟩ := I.h_ghosts (k := k) (st := st) hG
   have h0 : g 25 = 0 := (zero_test (.var 25) hc).mp rfl
@@ -248,9 +249,9 @@ theorem Inp.h_copy (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g
 
 /-- **A group's head**: the copy, the search's last test or its first step. -/
 theorem Inp.h_step (hp : Placed code k) (hS : 256 ≤ S) (hA : AtL k S σ0 m0 h (PH rt σ0 m0 ly b) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') ∨
-      (∃ g', AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st') ∨
-      ∃ g', AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 cp (PCp rt σ0 m0 ly b) g' st') ∨
+      (∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 b6 (PB6 rt σ0 m0 ly b) g' st') ∨
+      ∃ g', g' 27 = g 27 ∧ AtL k S σ0 m0 bs (PBs rt σ0 m0 ly b) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH ⟨trivial, trivial, trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (I.h_copy hS hA hm hc.1 hpc)),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inl (I.h_one hS hA hm hc.1 hpc))),
