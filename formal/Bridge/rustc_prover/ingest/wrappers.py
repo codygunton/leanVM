@@ -29,7 +29,8 @@ STD = DIRS["C15"]
 TIER = "_x86v3clmul"
 
 # Standard-library functions compiled into a component's crate that the proofs prove against a contract of their own
-# (`ProverAsm/Statement/RawVec.lean`): symbol and Lean name, in `Runtime`.
+# (`ProverAsm/Statement/RawVec.lean`), and `std::io::stdio::_eprint`, which the components call and whose own labels
+# (the return of its call of `panic_fmt`) the proofs name: symbol and Lean name, in `Runtime`.
 RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "ECsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "ReserveCore"),
@@ -39,6 +40,7 @@ RUNTIME = [
      "ECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul", "ReserveFiatShamir"),
     ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
      "FinishGrowFiatShamir"),
+    ("_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "StdioEprint"),
 ]
 
 
