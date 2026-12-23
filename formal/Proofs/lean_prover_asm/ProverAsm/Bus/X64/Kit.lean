@@ -253,6 +253,18 @@ theorem NewBlkM.sub {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (
     NewBlkM σ0 m0 T lines taken σ d (b + BitVec.ofNat 64 o) n' :=
   ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
 
+/-- `NewBlkM` for more blocks taken. -/
+theorem NewBlkM.mono {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' : List (BitVec 64 × Nat)}
+    {b : BitVec 64} {n : Nat} (h : NewBlkM σ0 m0 T lines taken σ d b n)
+    (hsub : ∀ x, InRegions taken x → InRegions taken' x) : NewBlkM σ0 m0 T lines taken' σ d b n :=
+  ⟨h.1, h.2.1, fun i hi => ⟨(h.2.2 i hi).1.imp_right (hsub _), (h.2.2 i hi).2⟩⟩
+
+/-- `RtAtM` for more blocks taken. -/
+theorem RtAtM.mono [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken taken' : List (BitVec 64 × Nat)}
+    (h : RtAtM rt σ0 m0 T lines taken σ d) (hsub : ∀ x, InRegions taken x → InRegions taken' x) :
+    RtAtM rt σ0 m0 T lines taken' σ d :=
+  ⟨h.1, h.2.1, fun x hx => (h.2.2 x hx).imp_right (hsub x)⟩
+
 /-- `RtAtM` across writes that keep data memory, to bytes neither the runtime's nor its GOT slots'. -/
 theorem RtAtM.frame [Kraken.Labels] {T : Nat} {lines : Nat → BitVec 64 × Nat} {taken : List (BitVec 64 × Nat)}
     (h : RtAtM rt σ0 m0 T lines taken σ d) {R : BitVec 64 → Prop}

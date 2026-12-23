@@ -1024,7 +1024,7 @@ theorem Std.notRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   · rw [Option.isNone_iff_eq_none.mp h] at hmap0; cases hmap0
   · by_cases h89 : r = 8 ∨ r = 9
     · exact line_not_stack hpre (line_blocks h) (hstk h89)
-    · exact hout (fun e => h89 (.inl e)) (fun e => h89 (.inr e)) (.inr (.inr (.inr (line_blocks h))))
+    · exact hout (fun e => h89 (.inl e)) (fun e => h89 (.inr e)) (Out.line (line_blocks h))
   · by_cases h89 : r = 8 ∨ r = 9
     · exact regions_not_stack hpre (freed_regions h) (hstk h89)
     · exact hout (fun e => h89 (.inl e)) (fun e => h89 (.inr e)) (.inr (.inr (.inl h)))
@@ -1045,7 +1045,7 @@ theorem Blk.out {b : BitVec 64 × Nat} (hb : Blk σ0 m0 T pool wp cell sc a b) {
   rcases (hb.1 x hx).2 with (h | h | h) | h
   · exact .inl (.inl h)
   · exact .inr (Option.isNone_iff_eq_none.mp h)
-  · exact .inl (.inr (.inr (.inr (line_blocks h))))
+  · exact .inl (Out.line (line_blocks h))
   · exact .inl (.inr (.inr (.inl h)))
 
 omit [Host] in
