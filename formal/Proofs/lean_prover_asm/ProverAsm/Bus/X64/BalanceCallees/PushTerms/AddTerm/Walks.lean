@@ -40,6 +40,10 @@ sym_walk wZe := run code jumpTargets cuts ze.i ze.S
 /-- The `Vec`'s words, read at the entry. -/
 def σVec : List (Nat × Sym) := [(18, .load 1 8 8), (19, .load 1 16 8), (20, .load 1 0 8)]
 
+/-- To `push` from the entry: the `Vec`'s words and the coefficient's limbs. -/
+def σEP : List (Nat × Sym) :=
+  σVec ++ [(21, .load 2 24 8), (22, .load 2 32 8), (23, .load 2 40 8)]
+
 /-- `48 · len`, as the entry forms it. -/
 def r9S : Sym :=
   .bin .add .W64 (.bin .shl .W64 (.load 1 16 8) (.lit 4))
@@ -73,12 +77,11 @@ def σLast : List (Nat × Sym) := [(33, lastA)]
 
 def frameLim : List (Nat × Nat × Nat) := [(0, 0, 32)]
 
-theorem entry_push0 : edgeOk2 σVec entry push 3 wEntry.S0 frameLim = true := by decide +kernel
-theorem entry_push3 : edgeOk2 σVec entry push 3 wEntry.S3 frameLim = true := by decide +kernel
+theorem entry_push : edgeOk2 σEP entry push 3 wEntry.S0 frameLim = true := by decide +kernel
 theorem entry_li : edgeOk2 σI entry li 3 wEntry.S4 frameLim = true := by decide +kernel
 theorem entry_lp : edgeOk2 σP entry lp 3 wEntry.S2 frameLim = true := by decide +kernel
 theorem entry_lc : edgeOk2 σC entry lc 3 wEntry.S1 frameLim = true := by decide +kernel
-theorem entry_cov_push : (entry.dirty ++ frameLim).all (covered σVec [] entry push) = true := by
+theorem entry_cov_push : (entry.dirty ++ frameLim).all (covered σEP [] entry push) = true := by
   decide +kernel
 theorem entry_cov_li : (entry.dirty ++ frameLim).all (covered σI [] entry li) = true := by decide +kernel
 theorem entry_cov_lp : (entry.dirty ++ frameLim).all (covered σP [] entry lp) = true := by decide +kernel
@@ -122,6 +125,33 @@ theorem slot_exit : exitOk 32 slot.toCut wSlot.S0 (.var 16) [(3, 0, 48), (1, 16,
   decide +kernel
 theorem zl_exit : exitOk 32 zl.toCut wZl.S0 (.var 16) [(3, 0, 48), (1, 16, 24)] = true := by decide +kernel
 theorem ze_exit : exitOk 32 ze.toCut wZe.S0 (.var 16) [(3, 0, 48), (1, 16, 24)] = true := by decide +kernel
+
+/-! ## The exits' writes -/
+
+/-- `found`'s return: the coefficient's limbs summed into element `j`'s (region 3). -/
+theorem found_w :
+    (∀ t < 8, findWrite 3 (24 + t) wFound.S0.mem = some (.bin .xor .W64 (.var 21) (.load 3 24 8), t)) ∧
+      (∀ t < 8, findWrite 3 (32 + t) wFound.S0.mem = some (.bin .xor .W64 (.var 22) (.load 3 32 8), t)) ∧
+      ∀ t < 8, findWrite 3 (40 + t) wFound.S0.mem = some (.bin .xor .W64 (.load 3 40 8) (.var 23), t) := by
+  decide +kernel
+
+/-- RSP and RDI at `grow_one`'s call. -/
+theorem push_call_regs : wPush.S0.reg .rsp = some (.ptr 0 0) ∧ wPush.S0.reg .rdi = some (.ptr 1 0) := by
+  decide +kernel
+
+/-- `slot`'s return: the term copied (region 2 to 3), the length one more. -/
+theorem slot_w : (∀ w < 6, ∀ t < 8, findWrite 3 (8 * w + t) wSlot.S0.mem = some (.load 2 (8 * w) 8, t)) ∧
+    ∀ t < 8, findWrite 1 (16 + t) wSlot.S0.mem = some (.bin .add .W64 (.var 19) (.lit 1), t) := by
+  decide +kernel
+
+/-- `zl`'s return: the last element copied over element `j` (region 4 to 3), the length one less. -/
+theorem zl_w : (∀ w < 6, ∀ t < 8, findWrite 3 (8 * w + t) wZl.S0.mem = some (.load 4 (8 * w) 8, t)) ∧
+    ∀ t < 8, findWrite 1 (16 + t) wZl.S0.mem = some (.bin .sub .W64 (.var 19) (.lit 1), t) := by
+  decide +kernel
+
+/-- `ze`'s return: the length one less. -/
+theorem ze_w : ∀ t < 8, findWrite 1 (16 + t) wZe.S0.mem = some (.bin .sub .W64 (.var 19) (.lit 1), t) := by
+  decide +kernel
 
 end
 
