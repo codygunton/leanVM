@@ -52,6 +52,12 @@ sym_walk wEvR := run code jt [evS.i] evR.i evR.S
 
 sym_walk wEvS := run code jt [obs.i] evS.i evS.S
 
+sym_walk wObs := run code jt [hintL.i] obs.i obs.S
+
+sym_walk wHintL := run code jt [baseC.i] hintL.i hintL.S
+
+sym_walk wAfterErrR := run code jt [exitErr.i] afterErrR.i afterErrR.S
+
 sym_walk wPanicLen := run code [(10586, 10596)] [] 10582 stT.S
 
 @[expose] public section
@@ -104,6 +110,12 @@ def σW : List (Nat × Sym) := [(24, .load 2 0 8), (25, .load 2 8 8), (26, .load
 
 /-- To the first range's own cell: the page's pointer (ghost 48), the cell's offset (ghost 36). -/
 def σO : List (Nat × Sym) := [(48, .load 2 0 8), (36, offT)]
+
+/-- To `baseC`: the run's first cell, `len`. -/
+def σB (S : SState) : List (Nat × Sym) := [(35, rg S .rbx), (49, rg S .rbp)]
+
+/-- The run's first cell `fp + base`, as the code computes it. -/
+def baseS : Sym := .bin .add .W64 (.var 55) (.load 2 8 4)
 
 /-- The new event's place and the events' pointer. -/
 def σV : List (Nat × Sym) :=
@@ -250,6 +262,31 @@ theorem ok_evPush : edgeOk2 [] evS obs 2 wEvS.S0 limEv = true ∧
     (∀ i < 4, findWrite 2 (0 + i) wEvS.S0.mem = some (.lit 2, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) wEvS.S0.mem = some (.un .trunc .W32 (.var 33), i)) := by
   decide +kernel
+
+
+
+/-! ## The run -/
+
+theorem ok_obsHintL : edgeOk2 [] obs hintL 2 wObs.S0 [] = true ∧
+    obs.dirty.all (covered [] [] obs hintL) = true := by decide +kernel
+
+theorem ok_hintLBase : edgeOk2 (σB wHintL.S0) hintL baseC 2 wHintL.S0 [] = true ∧
+    hintL.dirty.all (covered (σB wHintL.S0) [] hintL baseC) = true := by decide +kernel
+
+theorem ok_base_vals : σB wHintL.S0 = [(35, baseS), (49, .load 2 12 4)] := by decide +kernel
+
+theorem ok_hintLErr : callOk2 [] [] errRes hintL afterErrR 2 wHintL.S1 limErr errClim [] = true ∧
+    writesWithin wHintL.S1 limErr = true ∧
+    (hintL.dirty ++ limErr ++ errClim).all (covered [] (exOf [] errRes) hintL afterErrR) = true ∧
+    wHintL.S1.reg .rsp = some (.ptr 0 0) ∧ wHintL.S1.reg .rdi = some (.ptr 0 200) ∧
+    wHintL.S1.reg .rcx = some (.ptr 0 536) ∧ wHintL.S1.reg .rsi = some (.var 56) := by
+  decide +kernel
+
+theorem ok_hintLErr_tag : ∀ i < 4, findWrite 0 (536 + i) wHintL.S1.mem = some (.lit 6, i) := by
+  decide +kernel
+
+theorem ok_afterErrR : edgeOk2 [] afterErrR exitErr 2 wAfterErrR.S0 [] = true ∧
+    afterErrR.dirty.all (covered [] [] afterErrR exitErr) = true := by decide +kernel
 
 end
 

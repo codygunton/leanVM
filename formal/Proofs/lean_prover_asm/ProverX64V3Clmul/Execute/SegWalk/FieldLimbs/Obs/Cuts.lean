@@ -24,7 +24,9 @@ done at `.LBB520_534` (3072). As `BitDecomposeExp.Obs.Cuts`, at this handler's d
 - `3055` (`.LBB520_531`, `ev`): the event `Unwritten(t)`; `grow_one<Event>` returns to `3063`
   (`.LBB520_533`, `evR`); `3068` (`evS`): the new event's slot;
 - `3072` (`.LBB520_534`, `obs`): the observe done, the word's lanes in R14, `48(%rsp)`,
-  `24(%rsp)`.
+  `24(%rsp)`; `3074` (`hintL`): the hint read again, `base` and `len`;
+- `3087` (`afterErrR`): after `ExecError::new` (the run past `MAX_CELLS`), to the error exit 9593;
+- `3093` (`.LBB520_538`, `baseC`): the run's first cell in RBX, `len` in RBP.
 
 `ObsKit`'s convention (`BitDecomposeExp.Obs.Cuts`); the hint's fields `value` (`4`, ghost 60),
 `base` (`8`, 61), `len` (`12`, 62).
@@ -159,6 +161,23 @@ def evS : Cut2 :=
 
 /-- `.LBB520_534`, the observe done: the word's lanes in R14, `48(%rsp)`, `24(%rsp)`. -/
 def obs : Cut2 := mkCut 3072 rs [(.rsp, .ptr 0 8), (.r14, .var 24)] (frameWords ++ laneWords)
+
+/-- Directive 3074, the hint (region 2, its address at `32(%rsp)`) read again: RAX its address, R14
+the word's first lane; `ExecError::new` returns to 3087. -/
+def hintL : Cut2 :=
+  mkCut 3074 rsH [(.rsp, .ptr 0 8), (.rax, .var 50), (.r14, .var 24)] (frameWords ++ laneWords)
+    [(.var 50, 2, 0)] (ro := [2]) (ret := 3087)
+
+/-- After `ExecError::new` (the run past `MAX_CELLS`): the error's word (ghost 40) and its `u32` at
+`200(%rsp)` (ghost 42). -/
+def afterErrR : Cut2 :=
+  mkCut 3087 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩])
+
+/-- `.LBB520_538` (directive 3093), the run below `MAX_CELLS`: RBX its first cell `fp + base`
+(ghost 35), RBP `len` (ghost 49), R14 the word's first lane. -/
+def baseC : Cut2 :=
+  mkCut 3093 rs [(.rsp, .ptr 0 8), (.rbx, .var 35), (.rbp, .var 49), (.r14, .var 24)]
+    (frameWords ++ laneWords)
 
 /-- The jumps of the handler's paths (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

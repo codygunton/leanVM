@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Start
 
 /-!
 # `walk::<Segment>`'s `FieldLimbs` handler (x86-64): put 2's cuts
@@ -52,6 +53,14 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   born := born
   ro := ro
   ret := ret
+
+/-- Directive 3772, put 2's start (put 1 done): RBP `len` (ghost 50), RBX the cell `b` (ghost 53);
+the limb at `24(%rsp)` (ghost 30). -/
+def start : Cut2 :=
+  mkCut 3772 rs [(.rsp, .ptr 0 8), (.rbp, .var 50), (.rbx, .var 53)] (frameWords ++ PutKit.startSeg)
+
+theorem start_shape : PutKit.StartShape start [(.rbp, 50), (.rbx, 53)] [(24, 30)] :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `ensure`'s `used`, ghost 47. -/
 def usedW : Write := ⟨1, 248, 8, .var 47⟩
@@ -116,7 +125,7 @@ def exit : Cut2 := mkCut 4216 rs [(.rsp, .ptr 0 8), (.rbp, .var 50)] frameWords
 
 /-- The jumps of the copy (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
-  [(3788, 3793), (3790, 3793), (3792, 3803), (3802, 4166), (3808, 9665), (3813, 4170), (4173, 4185), (4176, 4181), (4178, 4181), (4180, 4436), (4184, 4216), (4192, 4213), (4196, 4200), (4215, 4462), (4218, 250), (4219, 10694), (4440, 4216), (4468, 4216)]
+  [(3788, 3793), (3790, 3793), (3792, 3803), (3802, 4166), (3808, 9665), (3813, 4170), (4173, 4185), (4176, 4181), (4178, 4181), (4180, 4436), (4184, 4216), (4192, 4213), (4196, 4200), (4215, 4462), (4218, 250), (4219, 10694), (4440, 4216), (4468, 4216), (3774, 250)]
 
 end
 

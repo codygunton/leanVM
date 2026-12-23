@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Start
 
 /-!
 # `walk::<Segment>`'s `FieldLimbs` handler (x86-64): put 0's cuts
@@ -52,6 +53,16 @@ def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   born := born
   ro := ro
   ret := ret
+
+/-- `.LBB520_538` (directive 3093), the puts' start: RBX the cell `b` (ghost 33), RBP `len` (ghost
+50), R14 the first limb (ghost 30); the word's other lanes at `48(%rsp)`, `24(%rsp)` (ghosts 51,
+52). -/
+def start : Cut2 :=
+  mkCut 3093 rs [(.rsp, .ptr 0 8), (.rbx, .var 33), (.rbp, .var 50), (.r14, .var 30)]
+    (frameWords ++ PutKit.startSeg)
+
+theorem start_shape : PutKit.StartShape start [(.rbx, 33), (.rbp, 50), (.r14, 30)]
+    [(48, 51), (24, 52)] := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `ensure`'s `used`, ghost 47. -/
 def usedW : Write := ⟨1, 248, 8, .var 47⟩
@@ -109,14 +120,16 @@ def linked : Cut2 :=
     (frameWords ++ valWords) (ret := 4454)
 
 /-- Directive 4454, after `spread`. -/
-def afterSpread : Cut2 := mkCut 4454 rs [(.rsp, .ptr 0 8), (.rbp, .var 50)] frameWords
+def afterSpread : Cut2 :=
+  mkCut 4454 rs [(.rsp, .ptr 0 8), (.rbp, .var 50), (.rbx, .var 33)] frameWords
 
-/-- Directive 3181, `put` done. -/
-def exit : Cut2 := mkCut 3181 rs [(.rsp, .ptr 0 8), (.rbp, .var 50)] frameWords
+/-- Directive 3181, `put` done: RBX the cell `b` (ghost 33). -/
+def exit : Cut2 :=
+  mkCut 3181 rs [(.rsp, .ptr 0 8), (.rbp, .var 50), (.rbx, .var 33)] frameWords
 
 /-- The jumps of the copy (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
-  [(3108, 3113), (3110, 3113), (3112, 3123), (3122, 3134), (3128, 9665), (3133, 3138), (3141, 3152), (3143, 3148), (3145, 3148), (3147, 4426), (3151, 3181), (3158, 3178), (3162, 3166), (3180, 4448), (3183, 250), (4430, 3181), (4454, 3181)]
+  [(3108, 3113), (3110, 3113), (3112, 3123), (3122, 3134), (3128, 9665), (3133, 3138), (3141, 3152), (3143, 3148), (3145, 3148), (3147, 4426), (3151, 3181), (3158, 3178), (3162, 3166), (3180, 4448), (3095, 250), (4430, 3181), (4454, 3181)]
 
 end
 
