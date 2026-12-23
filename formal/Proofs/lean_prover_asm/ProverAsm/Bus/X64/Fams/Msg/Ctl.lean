@@ -23,7 +23,7 @@ its pointer has in the leaf, then the ghosts from 34 on.
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Closure
-open ProverAsm.Bus.X64.Rms (σE)
+open ProverAsm.Bus.X64.Rms (σE lkAll keeps)
 open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0 (code jumpTargets)
 
 set_option Elab.async false
@@ -140,6 +140,45 @@ theorem σMs_2 : σE wMs.S2 f2 17 34 = σMs2 := by decide +kernel
 theorem σP2_0 : σE wP2.S0 p2 17 34 = σP2a := by decide +kernel
 theorem σP2_1 : σE wP2.S1 f2 17 34 = σP2b := by decide +kernel
 theorem σF2_0 : σE wF2.S0 e2 17 34 = σF2a := by decide +kernel
+
+/-! ## The setup's edges' values -/
+
+
+/-- The `SplitEq`'s low bits, masked as the code shifts by them. -/
+@[expose] def lbF : Sym := .bin .and .W32 (.load 16 0 8) (.lit 63)
+
+/-- The stage less `3072 · index` (`192 · first`), as the code computes it. -/
+@[expose] def stgS : Sym :=
+  .bin .add .W64 (.lit 712) (.bin .add .W64 (.ptr 7 0) (.un .neg .W64 (.bin .add .W64
+    (.bin .shl .W64 (.var 3) (.lit 10)) (.bin .mul .W64 (.bin .shl .W64 (.var 3) (.lit 10)) (.lit 2)))))
+
+/-- The setup's words: the runs' cursor, flag and position, the runs' end, the `SplitEq`'s, the
+stage's, `-8 · first`. -/
+@[expose] def setL : List (Nat × Sym) :=
+  [(101, .lit 0), (100, .bin .add .W64 (.var 62) (shl4S (.var 36))), (102, first),
+    (56, .bin .add .W64 (.var 62) (shl4S (.var 61))), (57, .load 15 40 8), (51, .load 15 16 8), (39, stgS),
+    (40, .load 15 32 8), (41, lbF), (46, .load 15 8 8), (47, .bin .shl .W64 (.lit 18446744073709551615) lbF),
+    (53, .un .neg .W64 (.bin .shl .W64 (.var 3) (.lit 7)))]
+
+theorem tE2_427 : lkAll (σE wE2.S1 r427 17 34) (setL ++ (List.range 12).map fun j => (120 + j, .lit 0)) &&
+    keeps (σE wE2.S1 r427 17 34) [22, 32, 33, 60] = true := by
+  decide +kernel
+
+theorem dE2_427 : (List.range 14).all (fun j => (σE wE2.S1 r427 17 34).lookup (18 + j) == none) = true := by
+  decide +kernel
+
+theorem cE2_427 : (e2.dirty ++ limM).all (covered (σE wE2.S1 r427 17 34) [] e2 r427) = true := by
+  decide +kernel
+
+theorem tE2_1243 : lkAll (σE wE2.S0 f1243 17 34) ((106, .load 2 56 8) :: (List.range 12).map fun j => (120 + j, .lit 0)) &&
+    keeps (σE wE2.S0 f1243 17 34) [22, 32, 33, 60] = true := by
+  decide +kernel
+
+theorem dE2_1243 : (List.range 14).all (fun j => (σE wE2.S0 f1243 17 34).lookup (18 + j) == none) = true := by
+  decide +kernel
+
+theorem cE2_1243 : (e2.dirty ++ limM).all (covered (σE wE2.S0 f1243 17 34) [] e2 f1243) = true := by
+  decide +kernel
 
 end
 

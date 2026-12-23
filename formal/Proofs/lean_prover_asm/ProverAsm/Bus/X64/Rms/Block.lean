@@ -53,7 +53,7 @@ structure RunCore (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq :
   pe : p < (g 42).toNat
   eW : (g 42).toNat ≤ hi R fullPairs index
   it : (g 42).toNat < hi R fullPairs index →
-      ItR identity m0 (advN (g 43) (g 48) (g 37)) (flag (g 49) % 2) (g 38) j' ∧ PastJ identity (g 42).toNat j'
+      ItR identity (pA m0) (advN (g 43) (g 48) (g 37)) (flag (g 49) % 2) (g 38) j' ∧ PastJ identity (g 42).toNat j'
   msg : rmsWindow R fullPairs identity eq values index =
       add4 (add4 T (add4 S (eq.sumFrom (g 42).toNat (termR values) ((g 42).toNat - p) p)))
         (openSum (hi R fullPairs index) (fR eq values) (g 42).toNat (identity.drop j'))

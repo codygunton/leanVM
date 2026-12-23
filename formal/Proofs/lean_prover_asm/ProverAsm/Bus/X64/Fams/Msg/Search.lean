@@ -24,7 +24,7 @@ open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Produ
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup endsL shr1_toNat add_toNat)
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 and64 shr1 shl4 eq64 ult64 shl4_toNat)
-open ProverAsm.Bus.X64.Rms (σE)
+open ProverAsm.Bus.X64.Rms (σE keeps keeps_eval)
 open ProverAsm.Model.Gkr
 open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0
 
@@ -61,24 +61,23 @@ theorem first_toNat [Kraken.Labels] {env : Env} (h3 : (env.vars 3).toNat = index
   show (BinOp.apply .shl .W64 (env.vars 3) 4#64).toNat = _
   rw [shl4, shl4_toNat _ (by rw [h3]; exact h), h3]
 
-/-- **The task's ghosts and the stage, kept** along a leaf of the message part that sets none of
-ghosts 22, 32, 33 and keeps 60. -/
+/-- **The task's ghosts and the stage, kept** along a leaf of the message part that keeps ghosts 22,
+32, 33 and 60. -/
 theorem tqm_keep (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {A B : Cut2} {loc : Nat} (hAr : A.rs.take 17 = baseRs loc) {g : Nat → BitVec 64} {st st' : MachineState}
     (hwf : (A.envAt k g st.data).WFRo) (hf : Fixed m0 48 g) (h22 : g 22 = g 17 - BitVec.ofNat 64 3784)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {σ : List (Nat × Sym)}
-    (hok : edgeOk2 σ A B 17 Sy limM = true) (hk : [22, 32, 33].all (fun j => σ.lookup j == none) = true)
-    (h60 : σ.lookup 60 = some (.var 60)) (tq : TQ pairs rows index m0 g)
+    (hok : edgeOk2 σ A B 17 Sy limM = true) (hk : keeps σ [22, 32, 33, 60] = true) (tq : TQ pairs rows index m0 g)
     (mq : MQ values r identity index g st.data) :
     TQ pairs rows index m0 (gOf σ (A.envAt k g st.data)) ∧
       MQ values r identity index (gOf σ (A.envAt k g st.data)) st'.data := by
-  have k32 := gOf_keepL (env := A.envAt k g st.data) hk (j := 32)
-  have k33 := gOf_keepL (env := A.envAt k g st.data) hk (j := 33)
+  have kv := fun j (hj : j ∈ [22, 32, 33, 60]) => keeps_eval (env := A.envAt k g st.data) hk hj
   obtain ⟨t32, t33, t60⟩ := tq
-  refine ⟨⟨by rw [k32]; exact t32, by rw [k33]; exact t33, by rw [gOf_lookup h60]; exact t60⟩, ?_⟩
-  have := wq_keep (k := k) hpre hS hAr hwf hf h22 hm hok (beq_iff_eq.mp (List.all_eq_true.mp hk 22 (by decide))) mq
-  rw [MQ, k33]
-  exact this
+  refine ⟨⟨by rw [kv 32 (by decide)]; exact t32, by rw [kv 33 (by decide)]; exact t33,
+    by rw [kv 60 (by decide)]; exact t60⟩, ?_⟩
+  have e22 : stg (gOf σ (A.envAt k g st.data)) = stg g := by rw [stg, stg, kv 22 (by decide)]; rfl
+  rw [MQ, kv 33 (by decide), e22]
+  exact stage_keep (hm.sameOutside_within hwf (writesWithin_of hok)) mq (stage_not_limF (k := k) hpre hS hAr hf h22)
 
 omit [Host] in
 /-- The second search's runs kept by an edge that keeps ghosts 61 and 62. -/
@@ -109,8 +108,8 @@ theorem ms_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
   have hL := ofNat_toNat_of (a := identityPairs.length) (by omega)
   have tm := fun {Sy : SState} {st' : MachineState} {B : Cut2} {σ : List (Nat × Sym)}
       (hm : Match (ms.envAt k g st.data) Sy st'.data) (hok : edgeOk2 σ ms B 17 Sy limM = true)
-      (hk : [22, 32, 33].all (fun j => σ.lookup j == none) = true) (h60 : σ.lookup 60 = some (.var 60)) =>
-    tqm_keep (k := k) hpre hS (A := ms) (B := B) rfl hA.wf hf hB.g22 hm hok hk h60 tq mq
+      (hk : keeps σ [22, 32, 33, 60] = true) =>
+    tqm_keep (k := k) hpre hS (A := ms) (B := B) rfl hA.wf hf hB.g22 hm hok hk tq mq
   have e61 : ∀ {σ : List (Nat × Sym)}, σ.lookup 61 = some (lenS 14) →
       (gOf σ (ms.envAt k g st.data) 61).toNat = identityPairs.length := fun h => by
     rw [gOf_lookup h, show (lenS 14).eval (ms.envAt k g st.data) = _ from eL, hL]
@@ -125,7 +124,7 @@ theorem ms_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       simp only [SBool.eval, Sym.eval, and64, eq64] at this
       rw [show (ms.envAt k g st.data).load 14 16 8 = _ from eL] at this
       exact ofNat_beq (by omega) (by decide) this
-    obtain ⟨tq', mq'⟩ := tm hm hok (by decide) rfl
+    obtain ⟨tq', mq'⟩ := tm hm hok (by decide)
     refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := ms) (B := e2) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
       (by decide) (by decide) (by decide) (ksL 712) e2_kinds rfl
@@ -144,7 +143,7 @@ theorem ms_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       have n1 : identityPairs.length ≠ 1 := fun h => by rw [h] at c1; exact absurd c1 (by decide)
       have n0 : identityPairs.length ≠ 0 := fun h => by rw [h] at c2; exact absurd c2 (by decide)
       omega
-    obtain ⟨tq', mq'⟩ := tm hm hok (by decide) rfl
+    obtain ⟨tq', mq'⟩ := tm hm hok (by decide)
     have eh : ((halfS (lenS 14)).eval (ms.envAt k g st.data)).toNat = identityPairs.length / 2 := by
       show (BinOp.apply .shr .W64 ((ms.envAt k g st.data).load 14 16 8) 1#64).toNat = _
       rw [shr1, shr1_toNat, eL, hL]
@@ -186,7 +185,7 @@ theorem ms_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
       simp only [SBool.eval, Sym.eval, eq64] at this
       rw [show (ms.envAt k g st.data).load 14 16 8 = _ from eL] at this
       exact ofNat_beq (by omega) (by decide) (by simpa using this)
-    obtain ⟨tq', mq'⟩ := tm hm hok (by decide) rfl
+    obtain ⟨tq', mq'⟩ := tm hm hok (by decide)
     have g39 : gOf σMs2 (ms.envAt k g st.data) 39 = pairsP m0 + BitVec.ofNat 64 (16 * 0) := by
       rw [gOf_lookup (T := .bin .add .W64 (ptrS 14) (.lit 0)) rfl]
       show BinOp.apply .add .W64 ((ms.envAt k g st.data).load 14 8 8) (BitVec.ofNat 64 0) = _
@@ -230,7 +229,7 @@ theorem p2_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
   · have hok : edgeOk2 σP2a p2 p2 17 wP2.S0 limM = true := σP2_0 ▸ eP2_0
     obtain ⟨hq', hlt, jm, hjm, e39⟩ := more hc.1 (gOf σP2a env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
       (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
-    obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := p2) rfl hA.wf hf hB.g22 hm hok (by decide) rfl tq mq
+    obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := p2) rfl hA.wf hf hB.g22 hm hok (by decide) tq mq
     have sq' := sq_var (σ := σP2a) (env := env) rfl rfl sq
     refine .done _ ⟨_, .inl ⟨fstep hpre hS hA (fun h => h.1) (A := p2) (B := p2) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
@@ -242,7 +241,7 @@ theorem p2_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     exact ⟨run_inK hR hjm, by decide⟩
   · have hok : edgeOk2 σP2b p2 f2 17 wP2.S1 limM = true := σP2_1 ▸ eP2_1
     obtain ⟨hq', jm, hjm, e39⟩ := last hc.1 (gOf σP2b env) (gOf_lookup rfl) (gOf_lookup rfl) (gOf_lookup rfl)
-    obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := p2) rfl hA.wf hf hB.g22 hm hok (by decide) rfl tq mq
+    obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := p2) rfl hA.wf hf hB.g22 hm hok (by decide) tq mq
     have sq' := sq_var (σ := σP2b) (env := env) rfl rfl sq
     refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := p2) (B := f2) (locA := 712) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
@@ -272,7 +271,7 @@ theorem f2_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
   refine At2.walk hp hA (cuts := [e2.i]) (jt := jumpTargets) wF2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok : edgeOk2 σF2a f2 e2 17 wF2.S0 limM = true := σF2_0 ▸ eF2_0
-  obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := f2) rfl hA.wf hf hB.g22 hm hok (by decide) rfl tq mq
+  obtain ⟨tq', mq'⟩ := tqm_keep (k := k) hpre hS (A := f2) rfl hA.wf hf hB.g22 hm hok (by decide) tq mq
   refine .done _ ⟨_, fstep hpre hS hA (fun h => h.1) (A := f2) (B := e2) (locA := 712) (locB := 712)
     rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
     (by decide) (by decide) (by decide) (ksL 712) e2_kinds rfl
