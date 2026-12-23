@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.Sort.QsK.SsFacts
 /-!
 # `quicksort<Range<usize>>`'s small sort: its facts and the frame's top as a table of cuts
 
-Ranges compare by their start: the order `LeR`, the key `Prod.fst` (`QsK.Ss`'s facts over them).
+Ranges compare by their start: the order `LeR`, the key `Prod.fst` (`QsK.SsF`'s facts over them).
 
 The facts of the presort from `8` elements, as `SmallP`'s over `cur` (`s4`, `grp`):
 - `PS8`: `cur` in place, `8 ≤ n < 16`, `h` (ghost 31).
@@ -25,7 +25,7 @@ namespace ProverAsm.Bus.X64.Sort.QsK.SsRng
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
-open ProverAsm.Bus.X64.Sort.Qs ProverAsm.Bus.X64.Sort.SmallP ProverAsm.Bus.X64.Sort.QsK.Ss
+open ProverAsm.Bus.X64.Sort.Qs ProverAsm.Bus.X64.Sort.SmallP ProverAsm.Bus.X64.Sort.QsK.SsF
 
 set_option Elab.async false
 
