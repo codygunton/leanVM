@@ -96,6 +96,20 @@ theorem treeE_carry {g g' : Nat → BitVec 64} {cap : Nat → Nat} {t : Nat} (ht
   unfold treeE grpE
   rw [vrB_carry ht hg, e5, e7]
 
+/-- `eBlocks` reads only ghosts `rlKeep` or `glKeep` keeps. -/
+theorem eBlocks_carry {g g' : Nat → BitVec 64} (cap : Nat → Nat) (hg : ∀ j, rlKeep j = true → g' j = g j)
+    (hgl : ∀ j, glKeep j = true → g' j = g j) : eBlocks g' cap = eBlocks g cap := by
+  unfold eBlocks
+  rw [treeE_carry (by decide) hg hgl, treeE_carry (by decide) hg hgl, treeE_carry (by decide) hg hgl,
+    seB_carry hg]
+
+/-- The capacities' bounds of `XE` across a change of ghosts that keeps `glKeep`'s. -/
+theorem caps_carry {g g' : Nat → BitVec 64} {cap : Nat → Nat} (hgl : ∀ j, glKeep j = true → g' j = g j)
+    (hcap : ∀ t < 3, (g (1205 + 10 * t)).toNat ≤ cap t) : ∀ t < 3, (g' (1205 + 10 * t)).toNat ≤ cap t :=
+  fun t ht => by
+    rw [hgl _ (by simp only [glKeep, Bool.or_eq_true, beq_iff_eq]; omega)]
+    exact hcap t ht
+
 /-- `XE` across a change of ghosts that keeps `rlKeep`'s and `glKeep`'s and of memory that keeps the
 scratches' cells, the runtime keeping the live blocks live. -/
 theorem xe_carry {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ σ' : RtState}
@@ -103,13 +117,7 @@ theorem xe_carry {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ
     (hgl : ∀ j, glKeep j = true → g' j = g j) (hc : CellsKept T sc d.dmem d'.dmem) (hkl : KeepsLive σ σ')
     (h : XE T sc bk σ g d) : XE T sc bk σ' g' d' := by
   obtain ⟨cap, hcap, ho⟩ := h
-  have e : eBlocks g' cap = eBlocks g cap := by
-    unfold eBlocks
-    rw [treeE_carry (by decide) hg hgl, treeE_carry (by decide) hg hgl, treeE_carry (by decide) hg hgl,
-      seB_carry hg]
-  refine ⟨cap, fun t ht => ?_, by rw [e]; exact ho.keep hc hkl⟩
-  rw [hgl _ (by simp only [glKeep, Bool.or_eq_true, beq_iff_eq]; omega)]
-  exact hcap t ht
+  exact ⟨cap, caps_carry hgl hcap, by rw [eBlocks_carry cap hg hgl]; exact ho.keep hc hkl⟩
 
 /-- **A walk from `A` keeps `glKeep`'s ghosts**: no edge to a cut of `Bs` sets one, nor a call
 returning to a cut of `Cs` (`callee`), by its leaf or its results. -/

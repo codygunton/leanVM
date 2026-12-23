@@ -157,6 +157,48 @@ def cOk (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Callee) : Option (List
     | _ => true
   | none => false
 
+/-- The chunks' capacity from a count `n`: `max(n, 4)` (`n` below `5` gives `4`). -/
+def capS (n : Sym) : Sym := .ite (.not (.cmp .ult .W64 n (.lit 5))) n (.lit 4)
+
+/-- The `n` of a capacity `capS n`. -/
+def capArg : Sym → Sym
+  | .ite _ n _ => n
+  | _ => .lit 0
+
+/-- The chunks' overflow branch (to `.LBB384_1078`, 8896): their bytes `capS n << 4` past
+`2^63 - 8`, or `n` past `2^60 - 1`. -/
+def ovfS (n : Sym) : SBool :=
+  .not (.cmp .eq .W8 (.bin .or .W8
+    (.bin .merge .W8 (.lit 9223372036854775800) (.ite (.and
+      (.not (.cmp .ult .W64 (.bin .shl .W64 (capS n) (.lit 4)) (.lit 9223372036854775800)))
+      (.not (.cmp .eq .W64 (.bin .shl .W64 (capS n) (.lit 4)) (.lit 9223372036854775800)))) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 (.lit 1152921504606846975) (.ite (.and
+      (.not (.cmp .ult .W64 n (.lit 1152921504606846975)))
+      (.not (.cmp .eq .W64 n (.lit 1152921504606846975)))) (.lit 1) (.lit 0)))) (.lit 0))
+
+/-- **The chunks' `__rust_alloc`** (`l`, the call's ghosts `σ`): their capacity (ghost 1327) `capS n`
+for some count `n`, the overflow branch not taken (`ovfS`), RDI the capacity's bytes `1327 << 4`. -/
+def allocSz (l : Leaf) (σ : List (Nat × Sym)) : Bool :=
+  sv σ 1327 == capS (capArg (sv σ 1327)) && l.conds.contains (ovfS (capArg (sv σ 1327)), false) &&
+    l.S.reg .rdi == some (.bin .shl .W64 (sv σ 1327) (.lit 4))
+
+/-- **The calls of a walk of part d from `A`** to `lb`, returning to a cut `C` of `Cs` whose check
+the leaf passes (`callE`, the callee `callee C`): `callR`'s conditions (the ghosts keep the base ones
+and miss `rlKeep`'s and `glKeep`'s, the results' none of them, the ranges the stack's, RSP the return
+address's, the registers `regs`) and `sz`'s. -/
+def dCallOk (A : Cut2) (Cs : List Cut2) (callee : Cut2 → Callee) (lb : Label) (regs : List (Reg64 × Sym))
+    (sz : Leaf → List (Nat × Sym) → Bool) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .call lb' n => Cs.all fun C => C.i != n || !callE (callee C) A C l.S || (
+        let ex := exOf (callee C).res (callee C).resM
+        let σ := σOf ex A C l.S
+        lb' == lb && KeepsBase σ && ex.all keyOk && decide (26 ≤ pOf σ ex A C) &&
+          σ.all (fun q => !rlKeep q.1 && !E.glKeep q.1) && !ex.any rlKeep && !ex.any E.glKeep &&
+          (limOf l.S ++ (callee C).clim).all StackLim && l.S.reg .rsp == some (.ptr 8 (-8)) &&
+          regs.all (fun q => l.S.reg q.1 == some q.2) && sz l σ)
+    | _ => true
+  | none => false
+
 /-- Each call of a walk returning to `C` is to `lb`. -/
 def lbOk (C : Cut2) (lb : Label) : Option (List Leaf) → Bool
   | some lv => lv.all fun l => match l.stop with
