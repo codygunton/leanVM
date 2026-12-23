@@ -25,7 +25,7 @@ def ShapesP (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : Machin
     (ks : List (Nat × Nat)) : Prop :=
   ∃ L0 cap, L = Lg ++ (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ 16 * cap < 2 ^ 63 ∧
     (shapesOf ks).length = w ∧ 0 < w ∧ w ≤ cap ∧ PairsAt d.dmem (g 1084) (shapesOf ks) ∧
-    g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w) ∧ BlkG g p ks
+    g 1080 = BitVec.ofNat 64 cap ∧ g 1014 = BitVec.ofNat 64 w ∧ g 1023 = off (g 1084) (16 * w) ∧ BlkG L0 d.dmem g p ks
 
 /-- **The shapes** of some blocks (`ShapesP`). -/
 def ShapesAt (L Lg : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w : Nat) : Prop :=
@@ -57,7 +57,8 @@ theorem ShapesP.keep {L Lg : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, hin (List.mem_cons_of_mem _ hx), h1, h2⟩).1,
       hblks.2.1, hblks.2.2⟩, h63, hw, h0, hc, ?_, by rw [e 1080 (by simp)]; exact h1080,
     by rw [e 1014 (by simp)]; exact h1014, by rw [e 1023 (by simp), g1084]; exact h1023,
-    hbg.keep (e 1082 (by simp)) (e 1083 (by simp))⟩
+    hbg.keep (e 1082 (by simp)) (e 1083 (by simp))
+      fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, hin (List.mem_cons_of_mem _ hx), h1, h2⟩⟩
   rw [g1084]
   exact hpr.keep fun o ho => hk _ (by
     obtain ⟨x, hx, h1, h2⟩ := InL.byte ⟨(g 1084, 16 * cap), List.mem_cons_self, Nat.le_refl _, by

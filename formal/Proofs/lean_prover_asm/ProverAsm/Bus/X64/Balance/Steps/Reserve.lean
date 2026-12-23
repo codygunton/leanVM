@@ -506,7 +506,7 @@ theorem e1620_1621 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       by rw [g1035]; exact hpr.move hby (by unfold NoWrap at hnwN ⊢; omega)⟩,
     hi, hk4, by omega, g1034, by rw [gv]; exact h31, by rw [gv]; exact h36, by rw [gv]; exact h41,
     by rw [gv]; exact h38, by rw [gv]; exact h39, by rw [gv]; exact h40r,
-    hbg.keep (by rw [gv]; rfl) (by rw [gv]; rfl)⟩
+    hbg.keep (by rw [gv]; rfl) (by rw [gv]; rfl) hkeep⟩
 
 /-- **The buffer full** (`c1620`): after `do_reserve_and_handle`, the room for block `i`'s pair, or a stop. -/
 theorem step_c1620 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)

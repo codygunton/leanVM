@@ -195,7 +195,7 @@ def DCtx (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData)
     (p : BitVec 64) (ks : List (Nat × Nat)) (cap : Nat) (ys : List (Nat × Nat)) : Prop :=
   L = (g 1084, 16 * cap) :: L0 ∧ Blks L0 d.dmem p ks ks.length ∧ ys.length ≤ cap ∧ 16 * cap < 2 ^ 63 ∧
     2 ≤ ys.length ∧ dedupAdj ys = shapesOf ks ∧ g 1080 = BitVec.ofNat 64 cap ∧
-    (∀ i < ys.length, (ys.getD i (0, 0)).1 < 2 ^ 64 ∧ (ys.getD i (0, 0)).2 < 2 ^ 64) ∧ BlkG g p ks
+    (∀ i < ys.length, (ys.getD i (0, 0)).1 < 2 ^ 64 ∧ (ys.getD i (0, 0)).2 < 2 ^ 64) ∧ BlkG L0 d.dmem g p ks
 
 /-- **Pair `j` against pair `j - 1`** (1720), none a duplicate before: region 7 (ghost 103) at pair `j - 1`, `j` at
 `112(%rsp)` (1014), `n` in RBX (31), `n - 1 - j` in R14 (32). -/
@@ -234,7 +234,7 @@ theorem DCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
   obtain ⟨hL, hblks, hc, h63, h2, hd, hcap, hlt, hbg⟩ := h
   refine ⟨by rw [h1084]; exact hL, ⟨(Scan.keep (i := 0) ⟨hblks.1, hblks.2.1, Nat.zero_le _,
       fun _ h => absurd h (Nat.not_lt_zero _)⟩ hk).1, hblks.2.1, hblks.2.2⟩,
-    hc, h63, h2, hd, by rw [h1080]; exact hcap, hlt, hbg.keep h1082 h1083⟩
+    hc, h63, h2, hd, by rw [h1080]; exact hcap, hlt, hbg.keep h1082 h1083 hk⟩
 
 /-- A byte of the older blocks is one of `L`'s. -/
 theorem DCtx.l0 {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}

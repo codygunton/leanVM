@@ -26,14 +26,14 @@ RBX (32), its `rows` in R14 (35), R12 (33) at block `i + 1`, R13 (34) past the l
 def Q1596 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ L0 p ks i, L = got (g 31) 64 ++ L0 ∧ Scan L0 d.dmem p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
     g 32 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧ g 35 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 ∧
-    g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length) ∧ BlkG g p ks
+    g 33 = off p (88 * (i + 1)) ∧ g 34 = off p (88 * ks.length) ∧ BlkG L0 d.dmem g p ks
 
 /-- **The shapes' block** (1598), region 7 (ghost 101), the newest of the blocks; `kappa` in RBX (31), `rows` in R14
 (34), R12 (32) at block `i + 1`, R13 (33) past the last. -/
 def Q1598 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ L0 p ks i, L = (g 101, 64) :: L0 ∧ Scan L0 d.dmem p ks i ∧ i < ks.length ∧ 4 ≤ (ks.getD i (0, 0)).1 ∧
     g 31 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧ g 34 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 ∧
-    g 32 = off p (88 * (i + 1)) ∧ g 33 = off p (88 * ks.length) ∧ BlkG g p ks
+    g 32 = off p (88 * (i + 1)) ∧ g 33 = off p (88 * ks.length) ∧ BlkG L0 d.dmem g p ks
 
 /-- The scan in more blocks. -/
 theorem Scan.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)} {i : Nat}
@@ -96,7 +96,8 @@ theorem e1595_1596 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     split <;> simp_all
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
     (fun _ hq => by cases hq), (fun _ hq => by cases hq), L, p, ks, i, ?_, ?_, hi, hk4, ?_, ?_, ?_, ?_,
-    hbg.keep ((hg 1082 (by decide)).trans rfl) ((hg 1083 (by decide)).trans rfl)⟩
+    hbg.keep ((hg 1082 (by decide)).trans rfl) ((hg 1083 (by decide)).trans rfl)
+      fun q hq => (hkeep q hq).trans (hk0 q hq)⟩
   · exact congrArg (· ++ L) (congrArg (got · 64) (gC_rax _ 31 _ _).symm)
   · exact hsc.keep fun q hq => (hkeep q hq).trans (hk0 q hq)
   · exact (hg 32 (by decide)).trans h31
