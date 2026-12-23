@@ -70,6 +70,10 @@ def readKLabel : Label :=
 def keccakInputLabel : Label := "_RNvNtCsd8h9mZOP97a_3isa6keccak12keccak_input"
 /-- `isa::keccak::place_value`. -/
 def placeValueLabel : Label := "_RNvNtCsd8h9mZOP97a_3isa6keccak11place_value"
+/-- `RawVec<Lanes>::grow_one`, `lean_vm_core`'s (200-byte elements aligned to `8`): `KECCAK`'s push
+on `keccak_steps` in both `walk::<Mem>` and `walk::<Segment>`. -/
+def lanesGrowOneSym : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecAyj19_E8grow_oneCsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
 /-! ## Arguments and results -/
 

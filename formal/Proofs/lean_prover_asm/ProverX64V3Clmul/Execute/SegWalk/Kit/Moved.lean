@@ -144,9 +144,9 @@ theorem rowTable_mv {a a' : BitVec 64} {x : RowTable} (h : RowTableAt d a x)
 theorem lanesAt_mv {la la' : BitVec 64} {ks : Array KeccakState} {bl : List Region}
     (h : LanesAt d la ks bl) (hm : MovedAt d d' la la' 24) (hb : ∀ b ∈ bl, AgreeAt d d' b.1 b.2) :
     LanesAt d' la' ks bl := by
-  obtain ⟨hv, hh, rfl, hw⟩ := h
+  obtain ⟨hv, hh, rfl, hw, hc⟩ := h
   have hall := vec_agree hb hh.2.2.2
-  refine ⟨hv, vecHdr_mv hh hm, rfl, fun j hj i hi ↦ ?_⟩
+  refine ⟨hv, vecHdr_mv hh hm, rfl, fun j hj i hi ↦ ?_, hc⟩
   refine wAgreeOff (hw j hj i hi) hall ?_
   have := Nat.mul_le_mul_left WalkMem.lanesBytes (show j + 1 ≤ ks.size by omega)
   simp only [WalkMem.lanesBytes] at *

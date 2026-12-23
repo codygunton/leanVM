@@ -440,7 +440,8 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
         rw [hOps, hOpOff, hb8]
         simp only [BinOp.apply, low_W64, ext_W64]
         simp [opAddr]
-  obtain ⟨hmem2, hrdi, hr11, hr8, hr13, hr12, hr14, hrbp, hr10', hrsp, hr15, hww⟩ := disp_S2
+  obtain ⟨hmem2, hrdi, hr11, hr8, hr13, hr12, hr14, hrbp, hr10', hraxS, hrcxS, hrsp, hr15, hww⟩ :=
+    disp_S2
   refine walk_then hpl disp_leaves hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm
     ⟨fun st' ⟨_, ⟨hc, _⟩, _⟩ ↦ ?_, fun st' ⟨_, ⟨hc, _⟩, _⟩ ↦ ?_,
       fun st' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
@@ -710,7 +711,7 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
   -- The op's state.
   refine .done _ (.inl ⟨s.mod s.r.steps b' f, s.mem, s.r, op, pass, hf, hrows.1, hrows.2.1,
     hrows.2.2, getElem!_pos c.plan.prog pc hpcLt, ?_, hks, ⟨hon', ?_, hpcLt,
-    Array.getElem?_eq_getElem hpcLt, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_,
+    Array.getElem?_eq_getElem hpcLt, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_,
     ⟨(H'.plan.ops pc hpcLt).1, (H'.plan.ops pc hpcLt).2.2⟩, H.planReads _ hqO⟩,
     acc.step hon hown hstep, ?_⟩)
   · unfold opFrom
@@ -755,6 +756,11 @@ theorem disp_piece (hpl : Placed code k) {s0 : LS} {st : MachineState} (h : Disp
     exact w48
   · show (reg st'.data .rbp).toNat = pc + 2
     rw [hreg hrbp, hPc2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  · show reg st'.data .rax + reg st'.data .rcx = opAddr c pc
+    rw [hreg hraxS, hreg hrcxS, hOpOff]
+    show env.load 7 0 8 + _ = _
+    rw [hOps]
+    rfl
   · show WordAt st'.data.dmem (c.slot 816) 8 (f pc - 1)
     rw [hfpc, Nat.add_sub_cancel]
     have e : ((Sym.load 6 0 4).eval env).toNat = v := by

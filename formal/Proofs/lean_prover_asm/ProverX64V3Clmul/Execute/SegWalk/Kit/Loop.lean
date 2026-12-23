@@ -49,19 +49,21 @@ theorem wordAt_in2 {d d' : DataMem} {b : BitVec 64} {N o o' n v : Nat}
 /-! ## The Keccak steps -/
 
 /-- **The Keccak steps' `Vec<Lanes>` at `la` hold `ks`**, owning `bl`: its header `h`, its block
-(`lanesBytes` an element), element `j`'s lane `i` the `u64` at `200 j + 8 i`. -/
+(`lanesBytes` an element), element `j`'s lane `i` the `u64` at `200 j + 8 i`; the block below
+`2^63` bytes, as a `RawVec` keeps it. -/
 def LanesAt (d : DataMem) (la : BitVec 64) (ks : Array KeccakState) (bl : List Region) : Prop :=
   ∃ h : VecHdr, VecHdrAt d la h ks.size ∧ bl = h.block lanesBytes ∧
-    ∀ j (hj : j < ks.size) i (hi : i < 25),
-      WordAt d (h.ptr + BitVec.ofNat 64 (lanesBytes * j + 8 * i)) 8 ks[j][i].toNat
+    (∀ j (hj : j < ks.size) i (hi : i < 25),
+      WordAt d (h.ptr + BitVec.ofNat 64 (lanesBytes * j + 8 * i)) 8 ks[j][i].toNat) ∧
+    lanesBytes * h.cap.toNat < 2 ^ 63
 
 /-- **`LanesAt` reads only the header's 24 bytes and the block.** -/
 theorem lanesAt_frame {d d' : DataMem} {la : BitVec 64} {ks : Array KeccakState}
     {bl : List Region} (h : LanesAt d la ks bl)
     (hag : ∀ p, (InRange la 24 p ∨ InRegions bl p) → d'.get? p = d.get? p) :
     LanesAt d' la ks bl := by
-  obtain ⟨hv, hh, rfl, hw⟩ := h
-  refine ⟨hv, Hints.VecHdrAt.of_agree hh fun p hp ↦ hag p (.inl hp), rfl, fun j hj i hi ↦ ?_⟩
+  obtain ⟨hv, hh, rfl, hw, hc⟩ := h
+  refine ⟨hv, Hints.VecHdrAt.of_agree hh fun p hp ↦ hag p (.inl hp), rfl, fun j hj i hi ↦ ?_, hc⟩
   have hle : ks.size ≤ hv.cap.toNat := hh.2.2.2
   have hcap : hv.cap ≠ 0 := fun e ↦ by
     have h0 : hv.cap.toNat = 0 := by rw [e]; rfl
@@ -81,6 +83,56 @@ theorem lanesAt_hdr {d : DataMem} {la : BitVec 64} {ks : Array KeccakState} {bl 
     (h : LanesAt d la ks bl) : ∃ hv, VecHdrAt d la hv ks.size :=
   let ⟨hv, hh, _⟩ := h
   ⟨hv, hh⟩
+
+/-- The steps' blocks: the header's, below `2^63` bytes. -/
+theorem lanesAt_block {d : DataMem} {la : BitVec 64} {ks : Array KeccakState} {bl : List Region}
+    (h : LanesAt d la ks bl) : ∃ hk : VecHdr, VecHdrAt d la hk ks.size ∧
+      bl = hk.block lanesBytes ∧ lanesBytes * hk.cap.toNat < 2 ^ 63 :=
+  let ⟨hv, hh, hb, _, hc⟩ := h
+  ⟨hv, hh, hb, hc⟩
+
+/-- A word read at `a'` in `d'` where `d'` from `a'` reads as `d` from `a`. -/
+theorem wordAt_moved {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt d a n v)
+    (he : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    WordAt d' a' n v := by
+  refine ⟨fun i hi ↦ by rw [he i hi]; exact h.1 i hi, ?_⟩
+  rw [← h.2]
+  unfold wordOf
+  congr 1
+  apply List.map_congr_left
+  intro i hi
+  rw [he i (List.mem_range.1 hi)]
+
+/-- Two `Vec` headers read at the same address are the same. -/
+theorem vecHdr_eq {d : DataMem} {a : BitVec 64} {h h' : VecHdr} {n n' : Nat}
+    (h1 : VecHdrAt d a h n) (h2 : VecHdrAt d a h' n') : h = h' := by
+  obtain ⟨c, p⟩ := h
+  obtain ⟨c', p'⟩ := h'
+  have ec : c.toNat = c'.toNat := h1.1.2.symm.trans h2.1.2
+  have ep : p.toNat = p'.toNat := h1.2.1.2.symm.trans h2.2.1.2
+  rw [BitVec.eq_of_toNat_eq ec, BitVec.eq_of_toNat_eq ep]
+
+/-- **`KECCAK`'s step on the steps** (`LanesStep`): unchanged, or one lane state pushed, its old
+elements carried to the (perhaps grown) block. -/
+theorem lanesAt_step {d d' : DataMem} {la : BitVec 64} {hk hk' : VecHdr}
+    {ks ks' : Array KeccakState} (hL : LanesAt d la ks (hk.block lanesBytes))
+    (hh : VecHdrAt d la hk ks.size) (hs : LanesStep d d' la hk hk' ks ks') :
+    LanesAt d' la ks' (hk'.block lanesBytes) := by
+  rcases hs with ⟨rfl, rfl, hkeep⟩ | ⟨lanes, rfl, hh', hcap', hnew, hold⟩
+  · exact lanesAt_frame hL hkeep
+  obtain ⟨hv, hv1, -, hw, -⟩ := hL
+  obtain rfl : hv = hk := vecHdr_eq hv1 hh
+  refine ⟨hk', hh', rfl, fun j hj i hi ↦ ?_, hcap'⟩
+  rw [Array.size_push] at hj
+  rcases Nat.lt_or_ge j ks.size with hjl | hjg
+  · simp only [Array.getElem_push, hjl, ↓reduceDIte]
+    refine wordAt_moved (hw j hjl i hi) fun t ht ↦ ?_
+    rw [add_ofNat_add, add_ofNat_add]
+    have := Nat.mul_le_mul_left lanesBytes (show j + 1 ≤ ks.size by omega)
+    exact hold _ (by simp only [lanesBytes] at *; omega)
+  · obtain rfl : j = ks.size := by omega
+    simp only [Array.getElem_push, Nat.lt_irrefl, ↓reduceDIte]
+    exact hnew i hi
 
 /-! ## A hint's fields -/
 
@@ -181,6 +233,8 @@ def loopKit : LoopKit where
   Lanes := LanesAt
   lanes_frame _ _ _ _ _ h hag := lanesAt_frame h hag
   lanes_hdr _ _ _ _ h := lanesAt_hdr h
+  lanes_block _ _ _ _ h := lanesAt_block h
+  lanes_step _ _ _ _ _ _ _ hL hh hs := lanesAt_step hL hh hs
   HintAt := hintAt40
   OpAt := opFields
   hintAt_frame _ _ _ _ h hag := hintAt40_frame h hag
@@ -201,6 +255,7 @@ def loopKit : LoopKit where
   opAt_set _ _ _ _ h := h
   opAt_jump _ _ _ _ _ h := h
   opAt_deref _ _ _ _ _ _ h := h
+  opAt_keccak _ _ _ _ _ _ _ _ _ h := h
 
 end
 

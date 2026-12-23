@@ -14,7 +14,8 @@ What differs from a hint handler:
 
 - The dispatch leaves the decoded op in registers, not in the frame: DIL its tag (byte `0`),
   R11 byte `1`, R8 the `u32` at `4`, R13, R12, R14 the words at `8`, `16`, `24`, and the
-  high `u32` of the word at `8` at `48(%rsp)`; RBP `pc + 2` (`OpPre`).
+  high `u32` of the word at `8` at `48(%rsp)`; RBP `pc + 2`; RAX plus RCX the op's address
+  (`OpPre`).
 - The loop's locals an opcode reads (`OpLocals`): the pc (`u32` at `12`, the word at `184`), `fp`
   (`u32` at `124`), `bytecode_count[pc]` before the dispatch's increment (`816`). `64(%rsp)` holds
   `fp` at the entry (`HintLocals`) and is the handlers' scratch.
@@ -129,6 +130,9 @@ structure OpRegs (c : OpCtx) : Prop where
   r14 : (reg c.m0 .r14).toNat = opWord c 24 8
   hi : WordAt c.m0.dmem (c.R + 48#64) 8 (opWord c 8 8 / 2 ^ 32)
   rbp : (reg c.m0 .rbp).toNat = c.pc + 2
+  /-- RAX the program's ops, RCX `48 pc` (directives 4493 to 4495): `KECCAK`'s entry reads the
+  op's fields through them. -/
+  q : reg c.m0 .rax + reg c.m0 .rcx = c.q
 
 /-- **An opcode handler's precondition** at its entry `c.m0`: a hint handler's
 (`HandlerPre`) but the hint, the op's registers (the handler reads the op from them, not from
@@ -222,10 +226,22 @@ abbrev ErrRegsW (c : OpCtx) (o : Nat) (m : MachineData) : Prop :=
     ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + BitVec.ofNat 64 o) 8 v
 
 /-- **Where the error lies at the error exit `e`**, its offset from the loop's RSP: `848(%rsp)` at
-`AllocDyn`'s `.LBB520_794` (9896, which copies it through `.LBB520_1556` from `860(%rsp)` on),
+`AllocDyn`'s `.LBB520_794` (9896, which copies it through `.LBB520_1556` from `860(%rsp)` on);
+at `KECCAK`'s exits (`Keccak.errExits`), where `ExecError::new` wrote it: `528(%rsp)` at
+`.LBB520_1551` (9604), after the `KeccakInput` fault's `ExecError::new` (9637), `.LBB520_1674`
+(10506), `.LBB520_1678` (10534) and `.LBB520_1681` (10562), `848(%rsp)` at `.LBB520_854`
+(9616), `1536(%rsp)` at `.LBB520_1609` (10166), `1936(%rsp)` after `{closure#20}` (10485);
 `192(%rsp)` at every other exit. -/
 def errOff : Nat → Nat
   | 9896 => 848
+  | 9604 => 528
+  | 9637 => 528
+  | 10506 => 528
+  | 10534 => 528
+  | 10562 => 528
+  | 9616 => 848
+  | 10166 => 1536
+  | 10485 => 1936
   | _ => 192
 
 /-- **The registers an error exit `e` copies the error's first 12 bytes from**: each exit after
@@ -237,7 +253,13 @@ EBP; `.LBB520_1667` (10452, `Set`'s): RAX and the `u32` stored at `64(%rsp)`; `.
 (10464, `Jump`'s, through `.LBB520_1669`): RAX and R14D; `.LBB520_1567` (9716, the hints'
 `FrameAddress` and `CellAddress`, through `.LBB520_1552`): RCX and EAX; `.LBB520_794` (9896,
 `AllocDyn`'s, the error at `848(%rsp)`, `errOff`): RAX and R12D; `.LBB520_1602` (10079,
-`WitnessHeap`'s): RAX and EDX. The other exits copy all 104 bytes from the frame. -/
+`WitnessHeap`'s): RAX and EDX. `KECCAK`'s (the error at `errOff e`, its first word and its `u32`
+at `8` loaded by the `Ok` niche's test): `.LBB520_1551` (9604, through `.LBB520_1552`) RCX and
+EAX; `.LBB520_854` (9616, through `.LBB520_1669`) RAX and R14D; `.LBB520_1609` (10166) RAX and
+EBX; `.LBB520_1674` (10506) RAX and ECX; `.LBB520_1678` (10534) RBX, its words `8` to `24`
+reloaded from the frame; `.LBB520_1681` (10562, where `.LBB520_1679` goes after freeing the
+placed cells' block) RBX, R14, R12, R13 the words `0` to `24`, `1536(%rsp)` the 72 bytes from
+`32`. The other exits copy all 104 bytes from the frame. -/
 def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   match e with
   | 9593 => ErrRegsR c .rbx m
@@ -251,6 +273,21 @@ def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
       WordAt m.dmem (c.R + 200#64) 4 ((reg m .rax).setWidth 32).toNat
   | 9896 => WordAt m.dmem (c.R + 848#64) 8 (reg m .rax).toNat ∧
       WordAt m.dmem (c.R + 856#64) 4 ((reg m .r12).setWidth 32).toNat
+  | 9604 => WordAt m.dmem (c.R + 528#64) 8 (reg m .rcx).toNat ∧
+      WordAt m.dmem (c.R + 536#64) 4 ((reg m .rax).setWidth 32).toNat
+  | 9616 => WordAt m.dmem (c.R + 848#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 856#64) 4 ((reg m .r14).setWidth 32).toNat
+  | 10166 => WordAt m.dmem (c.R + 1536#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 1544#64) 4 ((reg m .rbx).setWidth 32).toNat
+  | 10506 => WordAt m.dmem (c.R + 528#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 536#64) 4 ((reg m .rcx).setWidth 32).toNat
+  | 10534 => WordAt m.dmem (c.R + 528#64) 8 (reg m .rbx).toNat
+  | 10562 => WordAt m.dmem (c.R + 528#64) 8 (reg m .rbx).toNat ∧
+      WordAt m.dmem (c.R + 536#64) 8 (reg m .r14).toNat ∧
+      WordAt m.dmem (c.R + 544#64) 8 (reg m .r12).toNat ∧
+      WordAt m.dmem (c.R + 552#64) 8 (reg m .r13).toNat ∧
+      ∀ i < 72, m.dmem.get? (c.R + 1536#64 + BitVec.ofNat 64 i) =
+        m.dmem.get? (c.R + 560#64 + BitVec.ofNat 64 i)
   | _ => True
 
 /-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to
