@@ -26,7 +26,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.FieldE
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Field.Inv (mulT sqT eval_mulT eval_sqT sqP_eq)
-open ProverX64V3Clmul.Pool.GPowers (powAcc powAcc_zero powAcc_pos shrd_zero bit0_apply half_apply)
+open ProverX64V3Clmul.Pool.GPowers (powAcc powAcc_zero powAcc_pos shrd_zero bit0_apply half_apply
+  kOf_powAcc)
+open LeanVM.Parameters (g ofK)
 
 @[expose] public section
 
@@ -66,6 +68,17 @@ structure PowWalks (P : PowCode) : Prop where
       some [⟨[(doneC, true)], S, .at P.iE⟩, ⟨[(doneC, false)], S, .at P.iM⟩] ∧
     S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧ keeps (P.r :: P.ks) S = true ∧
     S.reg P.b = some (sqT (.reg P.b)) ∧ S.reg .rax = some loS ∧ S.reg .rcx = some hiS
+
+/-- **`g_pow`'s loop's result** is `g^e`'s lane. -/
+theorem powAcc_lane (e : Nat) :
+    BitVec.ofNat 64 (ofK (g ^ e)).c0.lane.toNat = powAcc 1#64 2#64 e := by
+  have hk : kOf (powAcc 1#64 2#64 e) = g ^ e := by
+    rw [kOf_powAcc]
+    exact one_mul _
+  show BitVec.ofNat 64 (g ^ e).lane.toNat = _
+  rw [← hk]
+  show BitVec.ofNat 64 (UInt64.ofBitVec _).toNat = _
+  rw [UInt64.toNat_ofBitVec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
 variable [Kraken.Labels] {env : Env}
