@@ -85,6 +85,7 @@ structure PQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   task : g taskG = sc.tbs 0 + dtpoff
   rest : Rest a k sp bytes
   proofApart : ProofApart m0 T sc a g d
+  callApart : R.CallApart T sc a g d
   rt : ∃ σ, PQRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d
 
 /-- The ghosts `PQ` reads: `D`, `IN_TASK`'s address, the clones' blocks, the layers' `Vec`s, the
@@ -104,12 +105,24 @@ theorem PQ.of_PR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : 
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d) :
     PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d :=
   let ⟨σ, hrt, hlive, hpool, hcl, hps, hly, _⟩ := h.rt
-  ⟨h.base, hones, h.D, h.D64, hl, h.task, h.rest, h.proofApart, σ, hrt, hlive, hlo σ hrt, hpool, hcl, hps,
+  ⟨h.base, hones, h.D, h.D64, hl, h.task, h.rest, h.proofApart, h.callApart, σ, hrt, hlive, hlo σ hrt, hpool, hcl, hps,
     fun t => let ⟨ls, hls, hof⟩ := hly t; ⟨ls, hls, LayersOf.but hof⟩, hX σ hrt⟩
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+omit [Host] in
+/-- `ProofApart` and `CallApart` across writes (`ProofApart.frame`, `CallApart.frame`). -/
+theorem apartFrame {g g' : Nat → BitVec 64} {d d' : MachineData} (hpa : ProofApart m0 T sc a g d)
+    (hca : R.CallApart T sc a g d) (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hhdr : ∀ i < 16, ¬W (reg m0 .rdx + BitVec.ofNat 64 (240 + i)))
+    (hlay : ∀ t : Fin 3, ∀ j < (g (122 + 3 * t.val)).toNat, ∀ i < 16,
+      ¬W (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i))
+    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬W (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o)) :
+    ProofApart m0 T sc a g' d' ∧ R.CallApart T sc a g' d' :=
+  ⟨hpa.frame hg hs hhdr hlay hcell, hca.frame hg hs hlay hcell⟩
 
 omit [Host] in
 theorem onesG_keep {g g' : Nat → BitVec 64} (h : OnesG a g) (hg : ∀ j, 420 ≤ j → j < 427 → g' j = g j) :
@@ -140,7 +153,7 @@ theorem PQ.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' :=
     hrt.frame hs hk (fun x hx ho => (hrt.2.2 x ho).elim (hN x · hx) (hF x · hx)) fun l hl i hi hr => (hR _ hr).elim
       ((pre_rt hpre).2.2.2.2.2 l hl i hi) fun h => let ⟨r, hr, hxr⟩ := h.1; (region_ok hpre hr).2 l hl i hi hxr
-  have hpa : ProofApart m0 T sc a g' d' := h.proofApart.frame
+  obtain ⟨hpa, hca⟩ := apartFrame h.proofApart h.callApart
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h))))) hs hhdr
     fun t j hj i hi hr => by
       obtain ⟨ls, ⟨hl, hc, -, hnew, -⟩, -⟩ := hly t
@@ -153,7 +166,7 @@ theorem PQ.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
-    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, σ, hrt', hlive, hlo,
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, hca, σ, hrt', hlive, hlo,
     R.PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim
       (fun h => PoolFoot.not_stack hpre h hf) fun h => R.PoolFoot.not_regions hpre h.1 hf,
     fun t => ?_, hps σ hpsAt, fun t => ?_, hX σ hrt' hx⟩
@@ -251,7 +264,7 @@ theorem PQ.frameL (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       · obtain ⟨r, hr, hxr⟩ := h.1
         exact (region_ok hpre hr).2 l hl i hi hxr
       · exact hrt.2.1.2.2.1 mb hmb l hl i hi h
-  have hpa : ProofApart m0 T sc a g' d' := h.proofApart.frame
+  obtain ⟨hpa, hca⟩ := apartFrame h.proofApart h.callApart
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h))))) hs hhdr
     (fun t j hj i hi hr => by
       obtain ⟨ls, ⟨hl, hc, hlv, hnew, -⟩, -⟩ := hly t
@@ -264,7 +277,7 @@ theorem PQ.frameL (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
-    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, σ, hrt', hlive, hlo,
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, hca, σ, hrt', hlive, hlo,
     R.PoolNow.keep hpool hk hs hpool', fun t => ?_, hps hpsAt, fun t => ?_, hX hrt' hx⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     refine (hcl t).keepF hk hs (fun hne hl i hi hr => ?_) (fun _ h => h) hrt'.2.1.1.1
@@ -333,7 +346,7 @@ theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact .inl (.inr (.inl hx))
     · exact .inr hx
     · exact .inl (.inr (.inr hx))
-  have hpa : ProofApart m0 T sc a g' d2 := h.proofApart.frame
+  obtain ⟨hpa, hca⟩ := apartFrame h.proofApart h.callApart
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h)))))
     hpost.2.2.2.1
     (fun i hi hx => by
@@ -368,7 +381,7 @@ theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
-    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest, hpa, σ', hrt',
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest, hpa, hca, σ', hrt',
     fun b hb h1 h2 => hkl b (hlive b hb h1 h2),
     fun b hb => (hnl b hb).elim (hlo b) id,
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun _ => True) (fun b hb _ => hkl b hb)

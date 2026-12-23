@@ -292,7 +292,7 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact .inl (.inr (.inl hx))
     · exact .inr hx
     · exact .inl (.inr (.inr hx))
-  have hpa : R.ProofApart m0 T sc a g' d2 := h.proofApart.frame
+  obtain ⟨hpa, hca⟩ := apartFrame h.proofApart h.callApart
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h)))))
     hpost.2.2.2.1
     (fun i hi hx => by
@@ -336,7 +336,7 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
-    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest, hpa, σ', hrt',
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest, hpa, hca, σ', hrt',
     fun b hb0 h1 h2 => hkl b (hlive b hb0 h1 h2) fun e => ?_,
     fun b hb => (hnl b hb).elim (hlo b) id,
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun b => b ≠ mb) (fun b hb hF => hkl b hb hF)
