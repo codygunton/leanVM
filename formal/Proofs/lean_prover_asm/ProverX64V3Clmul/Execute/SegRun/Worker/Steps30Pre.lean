@@ -207,16 +207,18 @@ theorem sitesFoot_back {d d0 : DataMem} {p q : BitVec 64}
   have back : ∀ {a : BitVec 64} {v : Nat}, (∀ j < 8, SegWalk.sitesFoot d0 p (a + BitVec.ofNat 64 j)) →
       WordAt d a 8 v → WordAt d0 a 8 v :=
     fun hf hw ↦ wordAt_of_same hw fun j hj ↦ (hag _ (hf j hj)).symm
-  rcases h with h | h | h | h | ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, hq⟩
+  have foot : ∀ o j, o + j < 40 →
+      SegWalk.sitesFoot d0 p (p + BitVec.ofNat 64 (32 + o) + BitVec.ofNat 64 j) :=
+    fun o j h ↦ .inl ⟨o + j, h, by
+      rw [BitVec.add_assoc, BitVec.add_assoc, BitVec.ofNat_add_ofNat, BitVec.ofNat_add_ofNat,
+        Nat.add_assoc]⟩
+  rcases h with h | ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, hq⟩
   · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inl h)))
-  have hfp0 := back (fun j hj ↦ .inl ⟨j, hj, rfl⟩) hfp
-  have hfl0 := back (fun j hj ↦ .inr (.inl ⟨j, hj, rfl⟩)) hfl
-  have hlp0 := back (fun j hj ↦ .inr (.inr (.inl ⟨j, hj, rfl⟩))) hlp
-  have hll0 := back (fun j hj ↦ .inr (.inr (.inr (.inl ⟨j, hj, rfl⟩)))) hll
-  refine .inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp0, hfl0, hlp0, hll0, ?_⟩)))
+  have hfp0 := back (fun j hj ↦ foot 0 j (by omega)) hfp
+  have hfl0 := back (fun j hj ↦ foot 8 j (by omega)) hfl
+  have hlp0 := back (fun j hj ↦ foot 24 j (by omega)) hlp
+  have hll0 := back (fun j hj ↦ foot 32 j (by omega)) hll
+  refine .inr ⟨fp, fl, lp, ll, hfp0, hfl0, hlp0, hll0, ?_⟩
   rcases hq with h | h | ⟨i, hi, h | h | ⟨sp, sl, hsp, hsl, j, hj, rfl⟩⟩
   · exact .inl h
   · exact .inr (.inl h)
@@ -224,10 +226,9 @@ theorem sitesFoot_back {d d0 : DataMem} {p q : BitVec 64}
   · exact .inr (.inr ⟨i, hi, .inr (.inl h)⟩)
   · refine .inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, back (fun k hk ↦ ?_) hsp,
       back (fun k hk ↦ ?_) hsl, j, hj, rfl⟩)⟩)
-    · exact .inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp0, hfl0, hlp0, hll0,
-        .inr (.inr ⟨i, hi, .inl ⟨k, hk, rfl⟩⟩)⟩)))
-    · exact .inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp0, hfl0, hlp0, hll0,
-        .inr (.inr ⟨i, hi, .inr (.inl ⟨k, hk, rfl⟩)⟩)⟩)))
+    · exact .inr ⟨fp, fl, lp, ll, hfp0, hfl0, hlp0, hll0, .inr (.inr ⟨i, hi, .inl ⟨k, hk, rfl⟩⟩)⟩
+    · exact .inr ⟨fp, fl, lp, ll, hfp0, hfl0, hlp0, hll0,
+        .inr (.inr ⟨i, hi, .inr (.inl ⟨k, hk, rfl⟩)⟩)⟩
 
 section
 variable [Kraken.Labels] {c : Call T} (he : c.Entry)
