@@ -148,15 +148,21 @@ def RtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineDa
   StackOk m S ∧ rt.Inv σ m.dmem ∧ LiveApart σ m.dmem ∧ (∀ p, scratchRet m S p → ¬ σ.own p) ∧
     GotSlots σ m.dmem ∧ GotOffStack m S
 
-/-- **The hole**: the `2 ^ 62` bytes from `2 ^ 62`. The runtime (the allocator, the thread-local
-storage loader, the pool) never maps a byte there or hands one out (`TCB-runtime.md`): every
-unmapped byte a runtime contract lets it write, take or hand out is outside the hole. The prover's
-Merkle sink keeps its model's flags there (user decision 11). -/
+/-- **The hole**: the bytes from `2 ^ 62` to `2 ^ 63`, which the runtime (the allocator, the
+thread-local storage loader, the pool) never maps (`HoleKept`, `TCB-runtime.md`). The
+prover's Merkle sink keeps its model's flags there (user decision 11). -/
 def InHole (p : BitVec 64) : Prop := 2 ^ 62 ≤ p.toNat ∧ p.toNat < 2 ^ 63
 
-/-- **The hole is unmapped** in `d`. Not part of `RtPre`: a run keeps it because the runtime's
-contracts keep the hole unmapped (`HoleKept`). -/
+/-- No byte of the hole is data memory in `d`. -/
 def HoleUnmapped (d : DataMem) : Prop := ∀ p, InHole p → (d.get? p).isNone
+
+/-- **The runtime leaves the hole alone** across a call from `m` to `m'`: a byte of the hole that
+was not data memory in `m` is still not in `m'`. Every trusted runtime contract whose post lets the
+runtime write, take or hand out bytes that were unmapped adds this, so that the contracts alone say
+that the runtime never maps the hole: a block it hands out is data memory (`Handed`), so it holds
+no byte of the hole that was unmapped. -/
+def HoleKept (m m' : MachineData) : Prop :=
+  ∀ p, InHole p → (m.dmem.get? p).isNone → (m'.dmem.get? p).isNone
 
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the

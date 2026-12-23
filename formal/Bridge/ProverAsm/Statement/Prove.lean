@@ -196,9 +196,11 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
 RSP, RSP `8` modulo `16` (the System V ABI at a call); the runtime `rt`'s contracts hold at the
-stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`, the runtime owning `own`, and `Img` holds (`RuntimeOk`); the input, the output's
-struct, the buffer, the stack and `own` are apart; and the hole is unmapped
-(`ProverAsm.Runtime.HoleUnmapped`). -/
+stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`, the runtime owning `own`, and
+`Img` holds (`RuntimeOk`); the input, the output's struct, the buffer, the stack and `own` are apart;
+and no byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`, user decision 11: the prover's
+Merkle sink keeps its model's flags there; true of every x86-64 process, as these addresses are
+non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64)
     (off : Nat) (Img : ProverAsm.Runtime.RtState → MachineData → Prop) (x : Input) (R own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
