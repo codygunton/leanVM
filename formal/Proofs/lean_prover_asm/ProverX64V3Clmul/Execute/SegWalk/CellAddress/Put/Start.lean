@@ -183,7 +183,8 @@ theorem put_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     Eventually (step1 Host.exe) (fun st ↦ AtP k X exit (PX X fr) st ∨ AtStop st)
       ⟨X.d.m0, Host.addrOf (k + 1453)⟩ :=
   (start_ens hp H S (start_at H.toHFrame S)).bind fun _ hE ↦
-    PutKit.run_ens hp hO hG hSp H cuts_ok walks S.v1 S.v2 hE
+    PutKit.run_ens hp hO hG hSp H cuts_ok walks (PutKit.LaneSym.zero S.v1)
+      (PutKit.LaneSym.zero S.v2) (fun _ ↦ ⟨S.v1, S.v2⟩) hE
 
 end
 

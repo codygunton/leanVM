@@ -132,14 +132,16 @@ def nAtoms (a b c d : Bool) : List (SBool × Bool) :=
 /-- The slot's cell `written`. -/
 def stAtom : SBool := SBool.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)
 
-/-- The cell's lanes: the first the word's (ghost 30), the others zero. -/
+/-- The cell's lanes the word's: the first's (ghost 30), the others as the copy has them (`w1`,
+`w2`: the ghosts `31`, `32`, or a literal `0` for a word with zero lanes). -/
 def l0Atom : SBool := SBool.cmp .eq .W64 (.load 2 0 8) (.var 30)
-def l1Atom : SBool := SBool.cmp .eq .W64 (.load 2 8 8) (.lit 0)
-def l2Atom : SBool := SBool.cmp .eq .W64 (.load 2 16 8) (.lit 0)
+def l1Atom (w1 : Sym) : SBool := SBool.cmp .eq .W64 (.load 2 8 8) w1
+def l2Atom (w2 : Sym) : SBool := SBool.cmp .eq .W64 (.load 2 16 8) w2
 
-/-- The store's atoms: `written` (`w`), each lane the word's (`b0`, `b1`, `b2`). -/
-def cAtoms (w b0 b1 b2 : Bool) : List (SBool × Bool) :=
-  [(stAtom, w), (l0Atom, b0), (l1Atom, b1), (l2Atom, b2)]
+/-- The store's atoms, the word's lanes `w1`, `w2`: `written` (`w`), each lane the word's (`b0`,
+`b1`, `b2`). -/
+def cAtoms (w1 w2 : Sym) (w b0 b1 b2 : Bool) : List (SBool × Bool) :=
+  [(stAtom, w), (l0Atom, b0), (l1Atom w1, b1), (l2Atom w2, b2)]
 
 /-- The not-own flag zero: an own cell. -/
 def ownAtom : SBool := SBool.cmp .eq .W8 (.bin .and .W8 (.var 34) (.var 34)) (.lit 0)
@@ -210,7 +212,9 @@ end
 
 /-- **A copy's cuts** from `ensure` to `put` done: `ret` where `grow_one<Event>` returns (`grow`
 itself or a cut of its own), `D` the cell's dirty ranges before the cell's own, the word in the
-frame from `vo` at `linked`. -/
+frame from `vo` at `linked`; the word's second and third lanes as the copy compares and writes them
+(`w1`, `w2`: a literal `0` for a word with zero lanes, else the ghosts `31`, `32`); whether a
+written cell holding the same word has its lanes rewritten (`sameRw`, a copy for zero lanes). -/
 structure Cuts where
   ens : Cut2
   pgSlot : Cut2
@@ -224,6 +228,9 @@ structure Cuts where
   exit : Cut2
   D : List (Nat × Nat × Nat)
   vo : Nat
+  w1 : Sym := .lit 0
+  w2 : Sym := .lit 0
+  sameRw : Bool := true
 
 /-- **A copy's cuts' shapes**, `os` their aligned frame words. -/
 structure Cuts.Ok (C : Cuts) (os : List Nat) : Prop where
@@ -294,28 +301,30 @@ def PLeaf (C : Cuts) (lf : Leaf) : Prop :=
 
 /-- **A leaf of the store's tests** (from `cell`): not written, the word stored (its old state
 `a48`); written and another word, `abandoned` set; written and the same word, its zero lanes
-rewritten. -/
+rewritten (`sameRw`) or nothing written. -/
 def CLeaf (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .at C.stored.i ∧
-    (∀ w b0 b1 b2, Consistent (cAtoms w b0 b1 b2) lf.conds = true → (!w) = true) ∧
+    (∀ w b0 b1 b2, Consistent (cAtoms C.w1 C.w2 w b0 b1 b2) lf.conds = true → (!w) = true) ∧
     ∃ a48, a48 = .un (.zext .W8) .W32 (.load 2 28 1) ∧
       edgeOk2 [(48, a48)] C.cell C.stored 2 lf.S [(2, 0, 32)] = true ∧
       C.D.all (covered [(48, a48)] [] C.cell C.stored) = true ∧
       (∀ i < 8, findWrite 2 (0 + i) lf.S.mem = some (.var 30, i)) ∧
-      (∀ i < 8, findWrite 2 (8 + i) lf.S.mem = some (.lit 0, i)) ∧
-      (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (.lit 0, i)) ∧
+      (∀ i < 8, findWrite 2 (8 + i) lf.S.mem = some (C.w1, i)) ∧
+      (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (C.w2, i)) ∧
       (∀ i < 1, findWrite 2 (28 + i) lf.S.mem = some (.lit 2, i)) ∧
       (∀ i < 4, findWrite 2 (24 + i) lf.S.mem = none)) ∨
   (lf.stop = .at C.exit.i ∧
-    (∀ w b0 b1 b2, Consistent (cAtoms w b0 b1 b2) lf.conds = true →
+    (∀ w b0 b1 b2, Consistent (cAtoms C.w1 C.w2 w b0 b1 b2) lf.conds = true →
       (w && !(b0 && b1 && b2)) = true) ∧
     edgeOk2 [] C.cell C.exit 2 lf.S limAb = true ∧
     (∀ i < 1, findWrite 1 (264 + i) lf.S.mem = some (.lit 1, i))) ∨
   (lf.stop = .at C.exit.i ∧
-    (∀ w b0 b1 b2, Consistent (cAtoms w b0 b1 b2) lf.conds = true →
+    (∀ w b0 b1 b2, Consistent (cAtoms C.w1 C.w2 w b0 b1 b2) lf.conds = true →
       (w && b0 && b1 && b2) = true) ∧
-    edgeOk2 [] C.cell C.exit 2 lf.S [(2, 8, 24)] = true ∧
-    (∀ i < 16, findWrite 2 (8 + i) lf.S.mem = some (.lit 0, i % 8)))
+    if C.sameRw then
+      edgeOk2 [] C.cell C.exit 2 lf.S [(2, 8, 24)] = true ∧
+        (∀ i < 16, findWrite 2 (8 + i) lf.S.mem = some (.lit 0, i % 8))
+    else edgeOk2 [] C.cell C.exit 2 lf.S [] = true)
 
 /-- **A leaf of the event** (from `stored`): an own cell, no event; any other's, the events' `Vec`
 with room (its length `a38`) or full, `grow_one<Event>` (returning to `ret`). -/
@@ -357,8 +366,8 @@ def VLeaf (C : Cuts) (lf : Leaf) : Prop :=
     (∀ i < 4, findWrite 2 (0 + i) lf.S.mem = some (.lit 0, i)) ∧
     (∀ i < 4, findWrite 2 (4 + i) lf.S.mem = some (.un .trunc .W32 (.var 33), i)) ∧
     (∀ i < 8, findWrite 2 (8 + i) lf.S.mem = some (.var 30, i)) ∧
-    (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (.lit 0, i)) ∧
-    (∀ i < 8, findWrite 2 (24 + i) lf.S.mem = some (.lit 0, i))
+    (∀ i < 8, findWrite 2 (16 + i) lf.S.mem = some (C.w1, i)) ∧
+    (∀ i < 8, findWrite 2 (24 + i) lf.S.mem = some (C.w2, i))
 
 /-- **A leaf of the old state's test** (from `linked`): a linked cell's `Segment::spread` (the
 word at `vo + 8` in RDX), else `put` done. -/
@@ -490,10 +499,49 @@ theorem pgSlot_cell (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
   rw [hs] at hpc
   exact .done _ (pgCell_leaf H hC.pg hC.cell hC.cellA hC.cellB hA rfl hok hcov rfl hm hpc)
 
+/-- **A lane's symbol evaluates to the lane** under the kit's ghosts. -/
+theorem LaneSym.eval_eq {x : UInt64} {l : Sym} (h : LaneSym X x l) {env : Env}
+    (hg : Gh X env.vars) : l.eval env = x.toBitVec := by
+  have e := h env hg
+  rw [show (256 : Nat) ^ 8 = 2 ^ 64 by norm_num, Nat.mod_eq_of_lt (l.eval env).isLt] at e
+  exact BitVec.eq_of_toNat_eq e
+
+/-- **Written, the same word, nothing written**: `put` done, the machine after the slot (the
+model's `put_same'`). -/
+theorem same_leaf0 (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
+    (hAb : A.born = [2]) {D : List (Nat × Nat × Nat)} (hAd : A.dirty = D ++ [(2, 0, 32)])
+    (SB : Shape B [] os) (hBa : B.aliases = []) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PC X fr) g st) (hw : (cx X).state = .written)
+    (heq : (cx X).word = X.v) {S : SState}
+    (hok : edgeOk2 [] A B 2 S [] = true) (hcov : D.all (covered [] [] A B) = true)
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PX X fr) st' := by
+  obtain ⟨hg, hdf, σ2, h2, tb2, hs, -, -, -⟩ := hA.p
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hsame : ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
+    hm.sameOutside_within hA.wf (FrameAddress.edgeOk2_lim hok) p fun ⟨_, hq, _⟩ ↦ by cases hq
+  have hput : X.d.s.put X.t X.v = s1 X :=
+    ProverAsm.Model.Segments.SegMem.put_same' s1_slot hw heq
+  have hstep : Stepped X fr (X.d.s.put X.t X.v) (fun _ ↦ True) st'.data := by
+    rw [hput]
+    exact stepped_keep H.toHFrame (Q := fun _ ↦ True) ⟨σ2, h2, tb2, hs, trivial⟩
+      (SA.rsp_at hA hg) hk hsame s1_seg_own fun _ _ ↦ trivial
+  have hg' : Gh X (gOf [] (A.envAt k g st.data)) :=
+    hg.over H.ex (lookup_none (ks := []) rfl (by decide))
+  exact ⟨_, Arith.Put.at2_nextO (B := B) (P' := PX X fr) (H' := NoH) hA hm hpc hok SB.fresh
+    (fun q hq ↦ by rw [hBa] at hq; cases hq) (SB.bd H hg')
+    (cell_cov SA hAb (L := D) (lim := []) hcov hA fun a ha ↦ by
+      rw [List.append_nil, hAd] at ha
+      rcases inLim_append.1 ha with h | h
+      · exact .inl h
+      · exact .inr h)
+    ⟨hg', hm.df.trans hdf, hstep⟩⟩
+
 /-- **The store's tests**: from the slot's cell, not written: the cell stored (`stored`); written,
 `put` done (`exit`): another word abandons the segment, the same word leaves it. -/
 theorem cell_next (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
-    (hv1 : X.v.c1.lane.toNat = 0) (hv2 : X.v.c2.lane.toNat = 0)
+    (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
+    (hz : C.sameRw = true → X.v.c1.lane.toNat = 0 ∧ X.v.c2.lane.toNat = 0)
     (W : WalkOf jt C.cell (CLeaf C)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH C.cell (PC X fr) g st) :
     Eventually (step1 Host.exe)
@@ -517,24 +565,18 @@ theorem cell_next (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
     rw [load_word hb2 hx, hy, lane_eval, eq64_eval]
   have hc0 : WordAt st.data.dmem (g 22 + BitVec.ofNat 64 0) 8 (cx X).word.c0.lane.toNat := by
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hcell.c0
-  have z1 : (Sym.lit 0).eval (C.cell.envAt k g st.data) = X.v.c1.lane.toBitVec := by
-    apply BitVec.eq_of_toNat_eq
-    rw [show X.v.c1.lane.toBitVec.toNat = X.v.c1.lane.toNat from rfl, hv1]; rfl
-  have z2 : (Sym.lit 0).eval (C.cell.envAt k g st.data) = X.v.c2.lane.toBitVec := by
-    apply BitVec.eq_of_toNat_eq
-    rw [show X.v.c2.lane.toBitVec.toNat = X.v.c2.lane.toNat from rfl, hv2]; rfl
   have e0 := eL 0 (.var 30) _ _ hc0 hg.v0
-  have e1 := eL 8 (.lit 0) _ _ hcell.c1 z1
-  have e2 := eL 16 (.lit 0) _ _ hcell.c2 z2
+  have e1 := eL 8 C.w1 _ _ hcell.c1 (hl1.eval_eq hg)
+  have e2 := eL 16 C.w2 _ _ hcell.c2 (hl2.eval_eq hg)
   refine hA.walk hp hw (allOf_of_forall fun lf hlf ↦ ?_)
     (allOf_of_forall fun lf hlf st' ⟨hm, hcd, hpc⟩ ↦ ?_)
   · rcases hl lf hlf with ⟨hs, -⟩ | ⟨hs, -⟩ | ⟨hs, -⟩ <;> rw [hs] <;> trivial
-  have hk := consistent_of (as := cAtoms _ _ _ _) ⟨eS, e0, e1, e2, trivial⟩ hcd
+  have hk := consistent_of (as := cAtoms C.w1 C.w2 _ _ _ _) ⟨eS, e0, e1, e2, trivial⟩ hcd
   rcases hl lf hlf with ⟨hs, hb, a48, rfl, hok, hcov, c0, c1, c2, c3, ckeep⟩ |
-    ⟨hs, hb, hok, hab⟩ | ⟨hs, hb, hok, hsame⟩ <;> rw [hs] at hpc
+    ⟨hs, hb, hok, hab⟩ | ⟨hs, hb, hrw⟩ <;> rw [hs] at hpc
   · have hnw : (cx X).state ≠ .written := by simpa using hb _ _ _ _ hk
     exact .done _ (.inl (store_leaf H hC.cell hC.cellB hC.cellD hC.stored hC.storedA hA hnw rfl
-      hok hcov c0 c1 c2 c3 ckeep LaneSym.v0 (LaneSym.zero hv1) (LaneSym.zero hv2) hm hpc))
+      hok hcov c0 c1 c2 c3 ckeep LaneSym.v0 hl1 hl2 hm hpc))
   · have h := hb _ _ _ _ hk
     have hwr : (cx X).state = .written := by
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h; exact h.1
@@ -545,13 +587,20 @@ theorem cell_next (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
       hok hC.covConf hab hm hpc))
   · have h := hb _ _ _ _ hk
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact .done _ (.inr (same_leaf H hC.cell hC.cellB hC.cellD hC.exit hC.exitA hA h.1.1.1
-      (word_eq_iff.2 ⟨h.1.1.2, h.1.2, h.2⟩) hok hC.covSame
-      (fun i hi ↦ by have := hsame i (by omega); rwa [Nat.mod_eq_of_lt hi] at this)
-      (fun i hi ↦ by
-        have := hsame (8 + i) (by omega)
-        rwa [show 8 + (8 + i) = 16 + i by omega, show (8 + i) % 8 = i by omega] at this)
-      (LaneSym.zero hv1) (LaneSym.zero hv2) hm hpc))
+    have hweq := word_eq_iff.2 ⟨h.1.1.2, h.1.2, h.2⟩
+    split at hrw
+    · next hR =>
+      obtain ⟨hok, hsame⟩ := hrw
+      obtain ⟨hv1, hv2⟩ := hz hR
+      exact .done _ (.inr (same_leaf H hC.cell hC.cellB hC.cellD hC.exit hC.exitA hA h.1.1.1
+        hweq hok hC.covSame
+        (fun i hi ↦ by have := hsame i (by omega); rwa [Nat.mod_eq_of_lt hi] at this)
+        (fun i hi ↦ by
+          have := hsame (8 + i) (by omega)
+          rwa [show 8 + (8 + i) = 16 + i by omega, show (8 + i) % 8 = i by omega] at this)
+        (LaneSym.zero hv1) (LaneSym.zero hv2) hm hpc))
+    · exact .done _ (.inr (same_leaf0 H hC.cell hC.cellB hC.cellD hC.exit hC.exitA hA h.1.1.1
+        hweq hrw hC.covSame hm hpc))
 
 /-- **Back from `grow_one<Event>`** at a cut of its own: to `grow`, nothing written. -/
 theorem ret_grow (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
@@ -581,7 +630,7 @@ theorem grow_next (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
 /-- **The event pushed**: from `evSlot`, the event `Put(t, v)` and the length plus one written,
 to `linked`. -/
 theorem ev_next (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
-    (hv1 : X.v.c1.lane.toNat = 0) (hv2 : X.v.c2.lane.toNat = 0)
+    (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
     (W : WalkOf jt C.evSlot (VLeaf C)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH C.evSlot (PV X fr) g st) :
     Eventually (step1 Host.exe) (AtP k X C.linked (PL X fr)) st := by
@@ -591,7 +640,7 @@ theorem ev_next (hp : Placed code k) (H : LPre X fr os) (hC : C.Ok os)
   obtain ⟨hs, hok, hcov, p0, p1, p2, p3, p4, p5⟩ := hl lf hlf
   rw [hs] at hpc
   exact .done _ (push_leaf H hC.ev hC.evB hC.linked hC.linkedA hA hok hcov p0 p1 p2 p3 p4 p5
-    LaneSym.v0 (LaneSym.zero hv1) (LaneSym.zero hv2) hm hpc)
+    LaneSym.v0 hl1 hl2 hm hpc)
 
 /-- **The event `Put`**: from the cell stored, an own cell to `linked`; any other's event pushed
 (through `grow_one<Event>` if the events' `Vec` is full, back at `ret`), then `linked`; or a stop
@@ -676,13 +725,14 @@ entry. -/
 theorem run_ens (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : LPre X fr os) (hC : C.Ok os)
-    (W : Walks C jt) (hv1 : X.v.c1.lane.toNat = 0) (hv2 : X.v.c2.lane.toNat = 0)
+    (W : Walks C jt) (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
+    (hz : C.sameRw = true → X.v.c1.lane.toNat = 0 ∧ X.v.c2.lane.toNat = 0)
     {st : MachineState} (hE : AtP k X C.ens (PN X fr) st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtP k X C.exit (PX X fr) st' ∨ AtStop st') st := by
   have fromGrow : ∀ st', AtP k X C.grow (PG X fr) st' →
       Eventually (step1 Host.exe) (fun st' ↦ AtP k X C.linked (PL X fr) st' ∨ AtStop st') st' :=
     fun _ ⟨_, hG'⟩ ↦ ((grow_next hp H hC W.g hG').bind fun _ ⟨_, hV⟩ ↦
-      ev_next hp H hC hv1 hv2 W.v hV).mono fun _ h ↦ .inl h
+      ev_next hp H hC hl1 hl2 W.v hV).mono fun _ h ↦ .inl h
   have fromRet : ∀ st', AtP k X C.ret (PG X fr) st' →
       Eventually (step1 Host.exe) (fun st' ↦ AtP k X C.linked (PL X fr) st' ∨ AtStop st') st' := by
     rcases W.r with hr | hr
@@ -690,7 +740,7 @@ theorem run_ens (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     · exact fun _ ⟨_, hR⟩ ↦ (ret_grow hp H hC hr hR).bind fromGrow
   have fromCell : ∀ st', AtP k X C.cell (PC X fr) st' →
       Eventually (step1 Host.exe) (fun st' ↦ AtP k X C.exit (PX X fr) st' ∨ AtStop st') st' :=
-    fun _ ⟨_, hc⟩ ↦ (cell_next hp H hC hv1 hv2 W.c hc).bind fun _ h ↦ h.elim
+    fun _ ⟨_, hc⟩ ↦ (cell_next hp H hC hl1 hl2 hz W.c hc).bind fun _ h ↦ h.elim
       (fun ⟨_, hT⟩ ↦ (stored_next hp hG H hC W.t fromRet fromGrow hT).bind fun _ h ↦ h.elim
         (fun ⟨_, hL⟩ ↦ linked_next hp hSp H hC W.l W.a hL) fun h ↦ .done _ (.inr h))
       fun h ↦ .done _ (.inl h)

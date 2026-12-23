@@ -56,7 +56,8 @@ theorem iter_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
       ⟨X.d.m0, Host.addrOf (k + 2953)⟩ := by
   have B := L.bpre H
   exact (head_lane hp B L (head_at H L)).bind fun _ ⟨_, hLn⟩ ↦ (lane_ens hp B L hLn).bind
-    fun _ hN ↦ PutKit.run_ens hp hO hG hSp B.toLPre cuts_ok walks B.v1 B.v2 hN
+    fun _ hN ↦ PutKit.run_ens hp hO hG hSp B.toLPre cuts_ok walks (PutKit.LaneSym.zero B.v1)
+      (PutKit.LaneSym.zero B.v2) (fun _ ↦ ⟨B.v1, B.v2⟩) hN
 
 /-- The frame's bounds: `R` at least 8, the frame's 2800 bytes from it not wrapping. -/
 theorem frame_num (H : HFrame X.d) : 8 ≤ X.d.R.toNat ∧ X.d.R.toNat + 2800 ≤ 2 ^ 64 := by
