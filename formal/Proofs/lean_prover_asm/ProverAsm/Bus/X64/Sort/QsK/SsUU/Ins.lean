@@ -909,6 +909,77 @@ theorem lb_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 84
     exact left_next hpre hS hA rfl rfl hpA rfl hm (by simp only [inner, hg22]; omega) h33 h2 hil g20 g21 g22 g29
       g31 g32 hR hb' hv' hR' hI' hsc' (.inr ⟨hpc, by omega, okLbLa, gLb.2.2.2⟩)
 
+omit [Host] in
+/-- `16 x` of `x`'s low `32` bits. -/
+theorem ev_sh4w [Kraken.Labels] {E : Env} {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 28) :
+    (sh4w x).eval E = BitVec.ofNat 64 (16 * v) := by
+  show BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (x.eval E)) (BitVec.ofNat 64 4) = _
+  rw [hx]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_shiftLeft,
+    BitVec.toNat_ofNat, Nat.shiftLeft_eq, show shiftCount .W32 (BitVec.ofNat 64 4) = 4 from rfl]
+  omega
+
+/-- **From the left half's insertion's start**, the halves presorted to `p0 < h`: the head of step `p0`. -/
+theorem lp_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
+    (hA : AtQ 16 F' k S σ xs m0 lp (fact rt S σ xs m0 1) g st) :
+    Eventually (step1 Host.exe) (Next k S rt σ xs m0 1 g st.data) st := by
+  obtain ⟨σc, pre, cur, hb, ⟨g20, g21, h33⟩, h2, hv, p0, Lh, R, hP, hp0⟩ := hA.p
+  have hR := hP.r
+  obtain ⟨h1p, -, hI, -, hsL, -, g30, g31, g32⟩ := hP
+  obtain ⟨hS0, hS1, hend, hsl⟩ := nums hpre
+  have hpl : pre.length + cur.length = xs.length := by simpa using hb.2.2.2.1.length_eq
+  have hh : hl cur = cur.length / 2 := rfl
+  have hsrc : (srcL cur).length = hl cur := by simp only [srcL, List.length_take]; omega
+  set E := lp.envAt k g st.data with hE
+  have r0 : E.regions[0]? = some (g 17, 56) := by rw [reg_at]; rfl
+  have h17 := base48 hpre hS hA
+  have hRh := el_sp_nat hpre hS (j := hl cur) (by omega)
+  have hR0 := el_sp_nat hpre hS (j := 0) (by omega)
+  have hV0 := elv_nat hpre hb.2.2.2.1 (i := 0) (by omega)
+  rw [el_zero] at hV0 hR0
+  have hRpl := R.length_take_le' p0
+  have hRl : R.length = cur.length - hl cur := hR.2.2.1.1.trans (by simp only [srcR, List.length_drop])
+  have hLpl := Lh.length_take_le' p0
+  have hLl : Lh.length = hl cur := hI.1.trans hsrc
+  have hpA : Parts 840 xs m0 pre lp g := parts_zero rfl _
+  refine At2.walk hp hA (cuts := cutsS) (jt := uuJt) wLp ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  obtain ⟨hb', hso⟩ := base_leaf hpre hS hA rfl rfl hpA hm (ww_of_edgeOk2 okLpLa) hb
+  have hd : ∀ (a : BitVec 64) (M : List T), (a.toNat + 16 * M.length ≤ (rspOf m0).toNat - 48 ∨
+      (rspOf m0).toNat + 8 ≤ a.toNat) → ∀ q ∈ limOf lp, ∀ b n, E.regions[q.1]? = some (b, n) →
+        b.toNat + q.2.2 ≤ a.toNat ∨ a.toNat + 16 * M.length ≤ b.toNat + q.2.1 := by
+    intro a M ha q hq b n hb
+    rw [show limOf lp = [frW] from rfl, List.mem_singleton] at hq
+    subst hq
+    rw [r0, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    dsimp only; omega
+  have hv' := keep_run hso hv (by omega) (hd _ _ (by omega))
+  have hsL' := keep_run hso hsL (by rw [sp_toNat (by omega)]; omega) (hd _ _ (.inl (by rw [sp_toNat (by omega)]; omega)))
+  have hR' := keep_run hso hR.2.2.2.1 (by omega) (hd _ _ (.inl (by omega)))
+  have hl3 := gLp
+  have gk := fun j (hj : (j, Sym.var j) ∈ idG [20, 21, 30, 31, 32]) => gOf_of hl3 (List.mem_append_left _ hj) E
+  have v30 : (Sym.var 30).eval E = BitVec.ofNat 64 p0 := g30
+  have s30 : (sh4 (.var 30)).eval E = BitVec.ofNat 64 (16 * p0) := by rw [sh4]; exact ev_shl4 v30 (by omega)
+  have f22 : gOf (σOf la wLp.S0) E 22 = BitVec.ofNat 64 p0 := (gOf_of hl3 (j := 22) (x := .var 30) (by decide) E).trans g30
+  have f29 : gOf (σOf la wLp.S0) E 29 = BitVec.ofNat 64 (16 * p0) :=
+    (gOf_of hl3 (j := 29) (x := sh4w (.var 30)) (by decide) E).trans (ev_sh4w v30 (by omega))
+  have f23 : gOf (σOf la wLp.S0) E 23 = el (vC m0 pre) (0 + p0) := by
+    rw [gOf_of hl3 (j := 23) (x := .bin .add .W64 (.var 20) (sh4 (.var 30))) (by decide) E, ev_add, s30, Nat.zero_add,
+      ev_var]
+    show g 20 + _ = _
+    rw [g20]
+  have f24 : gOf (σOf la wLp.S0) E 24 = el (sp m0) (0 + p0 - 1) := by
+    rw [gOf_of hl3 (j := 24) (x := spAdd (sh4 (.var 30))) (by decide) E, ev_spAdd r0, s30, base_fr hA, Nat.zero_add,
+      show 16 * p0 = 16 * (p0 - 1 + 1) by omega]
+    exact rs_el m0 (p0 - 1)
+  have hA' := into_la hpre hS hA rfl rfl hpA hm hpc okLpLa (σc := σc) (cur := cur)
+    ⟨⟨hb', ⟨(gk 20 (by decide)).trans g20, (gk 21 (by decide)).trans g21, h33⟩, h2,
+      (gk 31 (by decide)).trans g31, (gk 32 (by decide)).trans g32⟩, hv',
+      ⟨p0, Lh, h1p, by rw [hsrc]; omega, hI, by rw [el_zero]; exact hsL', f22, f29, f23, f24⟩,
+      ⟨p0, R, hR.mv (gk 30 (by decide)) (gk 31 (by decide)) (gk 32 (by decide)) hR'⟩⟩
+  exact .done _ (Next.to 2 hA' (μ_rank (by decide) _ _ _ _))
+
 end
 
 end
