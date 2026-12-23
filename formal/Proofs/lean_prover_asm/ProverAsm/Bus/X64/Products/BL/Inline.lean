@@ -31,9 +31,8 @@ theorem ok704 : ∀ t < 3, ((run code jumpTargets stops (c704 t).i (c704 t).S).g
     (l.stop != .call tramp5 723 || (callOk2 [] [] [] (c704 t) (c723 t) 25 l.S [(9, 0, 8), (24, 0, 1)] [] [] &&
       l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 992) &&
       l.S.reg .rsi == some (.lit 0) && l.S.reg .rdx == some tasksS)) &&
-    (l.stop != .at 748 || (edgeOk2 (σOf [] (c704 t) (c748 t) l.S) (c704 t) (c748 t)
-      (pOf (σOf [] (c704 t) (c748 t) l.S) [] (c704 t) (c748 t)) l.S (limOf l.S) &&
-      (σOf [] (c704 t) (c748 t) l.S).map (·.1) == [69]))) &&
+    (l.stop != .at 748 || (σOf [] (c704 t) (c748 t) l.S == [(69, .load 22 0 8)] &&
+      edgeOk2 [(69, .load 22 0 8)] (c704 t) (c748 t) 25 l.S [(24, 0, 1)]))) &&
     ((run code jumpTargets stops (c704 t).i (c704 t).S).getD []).any (·.stop == .call tramp5 723) = true
   | 0, _ => ok704_0
   | 1, _ => ok704_1
