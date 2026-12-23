@@ -64,7 +64,7 @@ def CoordAt (d : DataMem) : BitVec 64 → Coord → Prop
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ CoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ CoordsAt d p cs
 
 /-- The `Coord`s `cs` from `p`, 32 bytes each. -/
 def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
