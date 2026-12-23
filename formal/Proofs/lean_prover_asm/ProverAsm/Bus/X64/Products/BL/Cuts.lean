@@ -34,6 +34,8 @@ capacity of `2^64 - 1`), which the cut's facts refute.
 
 A cut's words and registers hold no load (`tsub`): the `Leaves`' words are ghosts 90 to 100
 (`lv`). A cut's own regions start at `o0`, after the constants and statics (`Products.consts`).
+Those in the heap (`layers`' block, a level, the root's blocks, the pool) are born: the runtime
+handed their bytes out during the call or the `Leaves` held them, outer memory (`Out`).
 
 Ghosts (`BL` owns 44 to 119): 44 `layers`' block; 47 a group's base; 48, 49 and 50, 51 the fill
 loops' header and count; 52 `layers[D]`; 58 the level, 72 the next; 59 `layers[level]`; 60 `next`;
@@ -141,7 +143,7 @@ def w576 : Sym := x3 (.var 26)
 def aD : Sym × Nat × Int := (.bin .add .W64 (.var 44) (.bin .mul .W64 w576 (.lit 8)), o0, 0)
 
 /-- `.LBB384_53`: the headers but the last written. -/
-def c494 (t : Nat) : Cut2 := cB t 494 kp bw (rs := [(52, 24)]) (al := [aD]) (full := true)
+def c494 (t : Nat) : Cut2 := cB t 494 kp bw (rs := [(52, 24)]) (al := [aD]) (born := [o0]) (full := true)
 
 /-! ## The leaves' levels -/
 
@@ -152,7 +154,7 @@ def bwl : List Write := bw ++ lw
 /-- `layers` built, its first header to take the values. -/
 def c505 (t : Nat) : Cut2 :=
   cB t 505 [(.rbx, two59), (.r12, lv 48), (.r13, .var 44), (.r14, lv 40), (.r15, lv 16)] bwl (rs := [(44, 24)])
-    (al := [(.var 44, o0, 0)]) (full := true) (ret := 528)
+    (al := [(.var 44, o0, 0)]) (born := [o0]) (full := true) (ret := 528)
 
 /-- After `free` of the fours (`D < 2`). -/
 def c528 (t : Nat) : Cut2 :=
@@ -161,7 +163,7 @@ def c528 (t : Nat) : Cut2 :=
 /-- `.LBB384_63` (`D ≥ 2`): `layers[2]` to take the fours. -/
 def c548 (t : Nat) : Cut2 :=
   cB t 548 [(.rax, .var 26), (.rcx, lv 24), (.r12, lv 48), (.r13, .var 44), (.r14, lv 40), (.r15, two59)] bwl
-    (rs := [(63, 24)]) (al := [(.var 44, o0, -48)]) (full := true)
+    (rs := [(63, 24)]) (al := [(.var 44, o0, -48)]) (born := [o0]) (full := true)
 
 /-- The `free` of the sixteens (`D < 4`, directive 573): RDI their buffer, R14 the level (58). -/
 def c573 (t : Nat) : Cut2 :=
@@ -174,7 +176,7 @@ def c574 (t : Nat) : Cut2 := cB t 574 [(.rbx, two63), (.r13, .var 44), (.r14, .v
 /-- `.LBB384_70` (`D ≥ 4`): `layers[4]` to take the sixteens. -/
 def c582 (t : Nat) : Cut2 :=
   cB t 582 [(.rax, .var 26), (.r12, lv 48), (.r13, .var 44), (.r15, two59)] bwl (rs := [(64, 24)])
-    (al := [(.var 44, o0, -96)]) (full := true)
+    (al := [(.var 44, o0, -96)]) (born := [o0]) (full := true)
 
 /-! ## The levels' loop -/
 
@@ -185,12 +187,12 @@ def aL : Sym × Nat × Int := (.bin .add .W64 (.var 44) (.bin .mul .W64 (x3 (.va
 /-- `.LBB384_79`, the levels' loop: `layers[level]` (59). -/
 def c641 (t : Nat) : Cut2 :=
   cB t 641 [(.rax, .var 26), (.rbx, two63), (.r14, .var 58), (.r15, two59)] (bwl ++ lvW) (rs := [(59, 24)]) (al := [aL])
-    (ret := 670)
+    (born := [o0]) (ret := 670)
 
 /-- `.LBB384_74`: the binary root, or the levels done. -/
 def c603 (t : Nat) : Cut2 :=
   cB t 603 [(.rax, .var 26), (.rbx, two63), (.r14, .var 58), (.r15, two59)] (bwl ++ lvW) (rs := [(59, 24)]) (al := [aL])
-    (ret := 616)
+    (born := [o0]) (ret := 616)
 
 def nL : Sym := .var 62
 def fullS : Sym := .bin .shr .W64 nL (.lit 2)
@@ -234,7 +236,7 @@ def tailC (t i n : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
     (al := [(tailA, o0, 0), (outA, o0 + 1, 0)] ++
       ((List.range n).drop 1).flatMap fun k =>
         ([0, 8, 16] : List Nat).map fun j => (.bin .add .W64 tailA (.lit (24 * k + j)), o0 + 1 + k, Int.ofNat j))
-    (ro := o0 :: ((List.range n).drop 1).map (o0 + 1 + ·)) (born := [o0 + 1])
+    (ro := o0 :: ((List.range n).drop 1).map (o0 + 1 + ·)) (born := (List.range (n + 1)).map (o0 + ·))
 def tR : List (Reg64 × Sym) := [(.rbx, fullS), (.r12, nxS), (.r14, .var 44), (.r15, .var 61)]
 def andM : Sym := .bin .and .W64 nL mask
 
@@ -246,7 +248,7 @@ def c873 (t : Nat) : Cut2 := tailC t 873 3 ((.rax, x3 andM) :: (.rdi, tailA) :: 
 /-- `.LBB384_120`: `layers[level + 2]` (79) to take `next`. -/
 def c992 (t : Nat) : Cut2 :=
   cB t 992 [(.r12, nxS), (.r14, .var 44)] lvN (rs := [(79, 24)])
-    (al := [(.bin .add .W64 (.var 44) (.bin .mul .W64 (x3 (.var 72)) (.lit 8)), o0, 0)])
+    (al := [(.bin .add .W64 (.var 44) (.bin .mul .W64 (x3 (.var 72)) (.lit 8)), o0, 0)]) (born := [o0])
 
 /-! ## The binary root and the tree's end -/
 
@@ -256,12 +258,12 @@ def c616 (t : Nat) : Cut2 := cB t 616 [(.rax, .var 77), (.r12, two59), (.r14, .v
 /-- The copy not null: its block (77, born). -/
 def c618 (t : Nat) : Cut2 :=
   cB t 618 [(.rax, .var 77), (.r12, two59), (.r14, .ptr (o0 + 1) 0)] (bwl ++ lvW) (rs := [(77, 24), (78, 24)])
-    (al := [(.var 77, o0, 0)]) (ro := [o0 + 1]) (born := [o0])
+    (al := [(.var 77, o0, 0)]) (ro := [o0 + 1]) (born := [o0, o0 + 1])
 
 /-- `.LBB384_140`: the two values (78). -/
 def c1117 (t : Nat) : Cut2 :=
   cB t 1117 [(.rax, .var 80), (.r14, .ptr o0 0), (.r15, two59)] (bwl ++ lvW) (rs := [(78, 48)]) (ro := [o0])
-    (ret := 1130)
+    (born := [o0]) (ret := 1130)
 
 /-- The two values stashed (102 to 107). -/
 def wRoot : List Write := bwl ++ lvW ++ [⟨8, 224, 8, .var 102⟩, ⟨8, 232, 8, .var 103⟩, ⟨8, 160, 8, .var 105⟩, ⟨8, 168, 8, .var 106⟩]
@@ -269,14 +271,16 @@ def wRoot : List Write := bwl ++ lvW ++ [⟨8, 224, 8, .var 102⟩, ⟨8, 232, 8
 /-- After `malloc` of the root (77). -/
 def c1130 (t : Nat) : Cut2 :=
   cB t 1130 [(.rax, .var 77), (.r12, two59), (.r14, .var 107), (.r15, .var 104)] wRoot (rs := [(78, 48)]) (ro := [o0])
+    (born := [o0])
 
 /-- The root not null: its block (77, born). -/
 def c1132 (t : Nat) : Cut2 :=
   cB t 1132 [(.rax, .var 77), (.r12, two59), (.r14, .var 107), (.r15, .var 104)] wRoot
-    (rs := [(77, 24), (78, 48)]) (al := [(.var 77, o0, 0)]) (ro := [o0 + 1]) (born := [o0])
+    (rs := [(77, 24), (78, 48)]) (al := [(.var 77, o0, 0)]) (ro := [o0 + 1]) (born := [o0, o0 + 1])
 
 /-- `.LBB384_143`: the root (77) to `layers[D]`. -/
-def c1183 (t : Nat) : Cut2 := cB t 1183 [(.rbx, .var 77), (.r12, two59)] bwl (rs := [(52, 24)]) (al := [aD])
+def c1183 (t : Nat) : Cut2 :=
+  cB t 1183 [(.rbx, .var 77), (.r12, two59)] bwl (rs := [(52, 24)]) (al := [aD]) (born := [o0])
 
 /-- `.LBB384_146`: the tree's layers built. -/
 def c1196 (t : Nat) : Cut2 := cB t 1196 [(.r15, two59)] bwl (ret := 1206)
