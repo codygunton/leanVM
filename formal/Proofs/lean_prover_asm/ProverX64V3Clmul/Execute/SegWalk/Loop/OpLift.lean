@@ -1,0 +1,323 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.StepLift
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Witness
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.HeadStage
+public import ProverAsm.Runtime.Ranges
+
+/-!
+# `walk::<Segment>`'s op handlers lifted to the loop (x86-64)
+
+An op handler's contract (`Op.lean`) is stated at its own entry over `OpCtx`; the loop asks
+`OpOk` (`Inv.lean`) over the loop's state. This file turns the one into the other, for any op
+handler:
+
+- `OpPre.toOp`: the loop at an op handler's entry (`OpPre`, `OpModel`) gives the handler's
+  precondition (`SegWalk.OpPre`) over `Ctx.opc`, the handler's context there.
+- `KeepB`, `FwFree`: the frame's bytes the loop needs kept (the fixed locals, `fp`, `next_free`,
+  the step count), and a decidable check that a handler's frame writes (`frameW`) miss them.
+- `ExitOk k e`: from the handler's error exit `e`, with the error at `192(%rsp)` (`ErrAt`) and the
+  registers `ErrExitRegs` names, the code copies the error to the result and reaches the error exit
+  10251, the loop's state kept. `exit_of_leaf`: from a walk from `e` to 10251 whose leaf copies the
+  error's 104 bytes.
+- `op_post`: the handler's end in the model's terms (`OpOut`: the back edge with `OpNext`, an
+  error exit with `OpErrOut`, or a stop) gives `OpPost`, by `On.of_opStep` and `ExitOk`.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Loop
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
+open ProverX64V3Clmul.Execute.SegmentsSegment (code)
+open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
+open ProverAsm.Model.Execute (Run Op runOpS)
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
+
+@[expose] public section
+
+/-- **An op handler's context** at the loop's state `s` at `m`, the op the pc's (`OpPre.regs`'). -/
+abbrev Ctx.opc (c : Ctx) (s : LS) (m : MachineData) : OpCtx :=
+  c.octx s (opAddr c s.r.pc) (s.r.bytecodeCount s.r.pc - 1) m
+
+/-- **The frame's bytes an op handler leaves for the loop**: the fixed locals, `fp` (`124`),
+`next_free` (`524`), the step count (`1384`). -/
+def KeepB (c : Ctx) (p : BitVec 64) : Prop :=
+  slotBytes c p ∨ InRange (c.slot 124) 4 p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p
+
+/-- `KeepB`'s ranges `(offset, bytes)` from `R`. -/
+def keepOffs : List (Nat × Nat) :=
+  slotOffs ++ [(1392, 4), (1088, 4), (1840, 8), (1456, 8), (1832, 8), (2744, 56), (124, 4),
+    (524, 4), (1384, 8)]
+
+/-- **A handler's frame writes miss `KeepB`**: each range `(offset, bytes)` of `frameW`'s list,
+inside the frame and not empty, misses each of `keepOffs`. -/
+def FwFree (l : List (Nat × Nat)) : Bool :=
+  l.all fun q ↦ decide (q.1 + 8 + q.2 ≤ frameRegBytes) && decide (0 < q.2) &&
+    keepOffs.all fun r ↦ decide (q.1 + q.2 ≤ r.1) || decide (r.1 + r.2 ≤ q.1)
+
+/-- **From the error exit `e` to the walk's** (10251): from the loop at `s`, the error at
+`192(%rsp)` owning `eb` and the registers the exit copies from (`ErrExitRegs`, over a handler's
+context `oc` at the loop's RSP), the code reaches 10251 with the error at the result, the loop
+still at `s`, every step to the exit a step to there, the frame kept. -/
+def ExitOk [Host] (k e : Nat) : Prop :=
+  ∀ (c : Ctx) (s : LS) (oc : OpCtx) (st : MachineState) (eb : List Region), oc.R = c.R →
+    On c s st.data → st.pc = Host.addrOf (k + e) → ErrAt st.data.dmem (c.R + 192#64) eb →
+    ErrExitRegs oc e st.data →
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 10251) ∧ On c s st'.data ∧
+      (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
+        Step c s0 s eb0 m0 st'.data) ∧ ErrAt st'.data.dmem c.res eb ∧
+      ∀ p, c.inFrame p → st'.data.dmem.get? p = st.data.dmem.get? p) st
+
+/-- **An op handler's end in the model's terms**, the op `op` run from the loop's state `s` at
+`m`, the handler's frame writes `fw`, its error exits `exits`: at the back edge (9534) with
+`OpNext` to `mem'`, `runOpS` stepping to `(r', mem')` (the Keccak steps kept), `r'` keeping
+`next_free`, the step count, the streams and the bytecode counts, its pc a `u32`, at most one row
+recorded and the pending counts drained; at an error exit with `OpErrOut`, `runOpS` failing; or a
+stop. -/
+def OpOut [Host] (k : Nat) (c : Ctx) (s : LS) (op : Op) (m : MachineData)
+    (fw : BitVec 64 → Prop) (exits : List Nat) (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 9534) ∧ ∃ (r' : Run) (mem' : SegMem GPow),
+      runOpS c.plan s.ks s.r op s.mem = .ok ((r', s.ks), mem') ∧
+      OpNext (c.opc s m) fw mem' r'.pc r'.fp st.data ∧
+      (r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
+        r'.bytecodeCount = s.r.bytecodeCount) ∧ r'.pc < 2 ^ 32 ∧
+      (∀ t, mem'.seg.rows t ≤ s.mem.seg.rows t + 1) ∧ mem'.seg.pending = #[] ∧
+      mem'.seg.nbump = 0) ∨
+  (∃ e ∈ exits, st.pc = Host.addrOf (k + e) ∧ ∃ f tag,
+      runOpS c.plan s.ks s.r op s.mem = .error f ∧ OpErrOut (c.opc s m) fw tag e st.data) ∨
+  AtStop st
+
+end
+
+public section
+
+theorem keepOffs_ok :
+    keepOffs.all (fun r ↦ decide (r.1 + 8 + r.2 ≤ frameRegBytes) && decide (0 < r.2)) = true := by
+  decide
+
+section
+variable [Kraken.Labels] {c : Ctx}
+
+omit [Kraken.Labels] in
+/-- A `KeepB` byte is in one of `keepOffs`' ranges. -/
+theorem keepB_offs {p : BitVec 64} (h : KeepB c p) :
+    ∃ r ∈ keepOffs, InRange (c.slot r.1) r.2 p := by
+  have hm : ∀ {r : Nat × Nat}, r ∈ [(1392, 4), (1088, 4), (1840, 8), (1456, 8), (1832, 8),
+      (2744, 56), (124, 4), (524, 4), (1384, 8)] → r ∈ keepOffs := List.mem_append_right _
+  rcases h with ((⟨w, hw, h⟩ | h | h | h | h | h | h) | h | h | h)
+  · exact ⟨w, List.mem_append_left _ hw, h⟩
+  · exact ⟨(1392, 4), hm (by simp), h⟩
+  · exact ⟨(1088, 4), hm (by simp), h⟩
+  · exact ⟨(1840, 8), hm (by simp), h⟩
+  · exact ⟨(1456, 8), hm (by simp), h⟩
+  · exact ⟨(1832, 8), hm (by simp), h⟩
+  · exact ⟨(2744, 56), hm (by simp), h⟩
+  · exact ⟨(124, 4), hm (by simp), h⟩
+  · exact ⟨(524, 4), hm (by simp), h⟩
+  · exact ⟨(1384, 8), hm (by simp), h⟩
+
+omit [Kraken.Labels] in
+/-- A `KeepB` byte is in `keepOffs`' range `r`, as numbers. -/
+theorem keepB_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (h : KeepB c p) :
+    ∃ r ∈ keepOffs, (c.R - 8#64).toNat + (r.1 + 8) ≤ p.toNat ∧
+      p.toNat < (c.R - 8#64).toNat + (r.1 + 8) + r.2 := by
+  obtain ⟨r, hr, hp⟩ := keepB_offs h
+  have hok := List.all_eq_true.1 keepOffs_ok r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact ⟨r, hr, slot_range hnw hok.1 hok.2 hp⟩
+
+omit [Kraken.Labels] in
+/-- **A `KeepB` byte is the frame's.** -/
+theorem keepB_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (h : KeepB c p) :
+    c.inFrame p := by
+  obtain ⟨r, hr, h1, h2⟩ := keepB_range hnw h
+  have hok := List.all_eq_true.1 keepOffs_ok r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  have hnw' := hnw
+  unfold NoWrap at hnw'
+  show InRange (c.R - 8#64) frameRegBytes p
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw']
+  omega
+
+omit [Kraken.Labels] in
+/-- **A handler's frame writes miss `KeepB`**, given `FwFree`. -/
+theorem frameW_free {s : LS} {m : MachineData} {l : List (Nat × Nat)} (hl : FwFree l = true)
+    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hw : frameW (c.opc s m) l p)
+    (hk : KeepB c p) : False := by
+  obtain ⟨r, hr, h1, h2⟩ := keepB_range hnw hk
+  rcases hw with hw | ⟨q, hq, hw⟩
+  · change InRange (c.R - 8#64) 8 p at hw
+    have hnw' := hnw
+    unfold NoWrap at hnw'
+    have hF : frameRegBytes = 2808 := rfl
+    have hnw8 : (c.R - 8#64).toNat + 8 ≤ 2 ^ 64 := by omega
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnw8] at hw
+    omega
+  · have hq' := List.all_eq_true.1 hl q hq
+    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at hq'
+    obtain ⟨⟨hq1, hq2⟩, hq3⟩ := hq'
+    change InRange (c.slot q.1) q.2 p at hw
+    have hqr := slot_range (c := c) hnw hq1 hq2 hw
+    have := hq3 r hr
+    omega
+
+/-- **The frame's `KeepB` bytes kept** to a handler's end whose writes miss them. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.OpEnd.keeps {s : LS} {m m' : MachineData}
+    {fw : BitVec 64 → Prop} (hE : OpEnd (c.opc s m) fw m') (h : On c s m)
+    (hfw : ∀ p, fw p → ¬ KeepB c p) :
+    ∀ p, KeepB c p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦
+  hE.keep p (keepB_inFrame (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2 hp)
+    fun hf ↦ hfw p hf hp
+
+end
+
+variable [Host] {k : Nat} {c : Ctx} {s : LS} {op : Op} {m : MachineData}
+
+/-- **The handler's precondition from the loop's**: at an op handler's entry (`OpPre`), the op's
+state `OpModel`, the handler's `SegWalk.OpPre` over `Ctx.opc`. -/
+theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s m) := by
+  have h := P.on
+  have H := h.held
+  obtain ⟨i12, i184, i136, i64, i128, i96, i104⟩ := P.iter
+  have hnwW : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) := by
+    have := ProverX64V3Clmul.Execute.SegWalk.stack_noWrap h.on.rt.1
+    rwa [h.rsp, c.win_eq] at this
+  have hmemF : frameReg c.R ∈ s.regions c :=
+    List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
+  have hmemS : ∀ {r}, r ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g →
+      r ∈ s.regions c := fun hr ↦ List.mem_append_left _ (List.mem_append_right _ hr)
+  -- What a call on the segment writes is in the loop's regions.
+  have segW_reg : ∀ {q}, SegW c.sa s.h s.mem.seg c.pg c.n q → InRegions (s.regions c) q := by
+    rintro q (hin | ⟨r, hr, hin⟩ | hin)
+    · exact ⟨_, hmemS List.mem_cons_self, hin⟩
+    · exact ⟨r, hmemS (mem_segRegions hr), hin⟩
+    · obtain ⟨r, hr, hin⟩ := ownCells_page h.on.held hin
+      exact ⟨r, hmemS hr, hin⟩
+  have hseg0 : WordAt m.dmem (c.slot 0) 8 c.sa.toNat :=
+    h.slot (w := (0, 8, c.sa.toNat)) (by simp [slotWords])
+  rw [Ctx.slot, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hseg0
+  refine
+    { rsp := h.rsp
+      on := h.on
+      align := h.align
+      frame := H.frame
+      lookupsOff := H.lookupsOff
+      r10 := P.r10
+      locals := ⟨hseg0, i64, lt_of_wordAt4 H.fp, ⟨i96, i104⟩, i128, i136,
+        h.slot (w := (496, 8, (c.sa + 192#64).toNat)) (by simp [slotWords])⟩
+      sites := ?_
+      errConsts := ?_
+      regs := P.regs
+      opLocals := ⟨i12, i184, H.fp, P.cnt⟩
+      rows := H.rows
+      pending := M.drained
+      rowsSeg := H.rowsSeg
+      rowsEmpty := H.rowsEmpty
+      rowsTable := H.rowsTable
+      rowsStack := fun b hb ↦ H.stack b (List.mem_append_left _ (LS.rows_blocks hb)) }
+  · obtain ⟨hsa, hfoot⟩ := H.sites
+    refine ⟨_, SitesFoot.of_sitesAt hsa fun q hq ↦ ?_⟩
+    obtain ⟨ho, hreg, htb, hstk⟩ := hfoot q hq
+    refine ⟨ho, fun hw ↦ hreg (segW_reg hw), htb, ?_⟩
+    rintro (hq' | hq')
+    · change scratchRet m (c.hS + 8) q at hq'
+      unfold scratchRet at hq'
+      rw [h.rsp, show c.hS + 8 + 8 = c.hS + 16 by omega] at hq'
+      exact hstk hq'
+    · exact hreg ⟨_, hmemF, hq'⟩
+  · obtain ⟨hEB, hEr⟩ := H.errConsts
+    refine ⟨hEB, fun r hr ↦ ?_⟩
+    obtain ⟨hnw, hno, hap, hot, hst⟩ := hEr r hr
+    refine ⟨hnw, ?_, fun i hi ↦ ?_⟩
+    · show Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 8)
+      unfold Apart at hst ⊢
+      omega
+    have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := inRange_off0 hi
+    have notR : ¬ InRegions (s.regions c) (r.1 + BitVec.ofNat 64 i) := fun ⟨q, hq, hq'⟩ ↦
+      not_inRange_of_apart' hnw (H.disj.1 q hq) (hap q hq) hin hq'
+    refine ⟨hno _ ⟨r, List.mem_singleton_self _, hin⟩, ?_, fun hw ↦ notR (segW_reg hw), ?_⟩
+    · rintro (h1 | h1)
+      · change scratchRet m (c.hS + 8) _ at h1
+        unfold scratchRet at h1
+        rw [h.rsp, c.win_eq, show c.hS + 8 + 8 = c.hS + 16 by omega] at h1
+        exact not_inRange_of_apart' hnw hnwW hst hin h1
+      · exact notR ⟨_, hmemF, h1⟩
+    · have hT := h.on.held.table
+      obtain ⟨hTa, hTb⟩ := hot r List.mem_cons_self
+      rintro (ht | ⟨y, hy, b, hb, hpb⟩)
+      · exact not_inRange_of_apart' hnw hT.2.1 hTa hin ht
+      · change s.tb = some y at hy
+        rw [hy] at hT
+        obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
+        exact not_inRange_of_apart' hnw (hdj.1 b (List.mem_cons_of_mem _ hb)) (hTb y hy b hb)
+          hin hpb
+
+/-- **From a walk to the walk's error exit**: a walk from `e` (from `hSA`) to 10251, its leaf
+RSP `R`, R15 kept, writing only the result's 104 bytes, those of the error at `192(%rsp)`
+(`hres`, given the exit's registers). -/
+theorem exit_of_leaf (hpl : Placed code k) {jt : List (Nat × Nat)} {e : Nat} {S : SState}
+    (hw : run code jt [10251] e hSA = some [⟨[], S, .at 10251⟩])
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) (hr15 : S.reg .r15 = some (.reg .r15))
+    (hww : writesWithin S [(1, 0, 104)] = true)
+    (hres : ∀ (c : Ctx) (s : LS) (oc : OpCtx) (m m' : MachineData), oc.R = c.R → On c s m →
+      ErrExitRegs oc e m → Match (c.env m [] [] 0) S m' → ∀ i < errBytes,
+        m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
+          m.dmem.get? (c.R + 192#64 + BitVec.ofNat 64 i)) :
+    ExitOk k e := by
+  intro c s oc st eb hR h hpc herr hregs
+  have hwf : (c.env st.data [] [] 0).WFRo := h.env_wf (fun _ h ↦ absurd h List.not_mem_nil)
+    (fun _ h ↦ absurd h List.not_mem_nil) fun _ _ _ _ _ _ hj _ ↦ by simp at hj
+  refine walk_then hpl hw hwf ⟨trivial, trivial⟩ hpc h.match0
+    ⟨fun st' ⟨hm, _, hpc'⟩ ↦ .done _ ?_, trivial⟩
+  obtain ⟨hon, hst, herr', hfr⟩ := h.err_exit_res hwf hm hrsp hr15 hww herr
+    (hres c s oc st.data st'.data hR h hregs hm)
+  exact ⟨hpc', hon, hst, herr', hfr⟩
+
+/-- **An op handler's end lifted to the loop's** (`OpPost`): the back edge by `On.of_opStep`; an
+error exit by `On.of_opStep` (the run's state `s.r`) then `ExitOk`; a stop. -/
+theorem op_post (P : OpPre c s op m) {fw : BitVec 64 → Prop} (hfw : ∀ p, fw p → ¬ KeepB c p)
+    {exits : List Nat} (hex : ∀ e ∈ exits, ExitOk k e) {st : MachineState}
+    (ho : OpOut k c s op m fw exits st) : Eventually (step1 Host.exe) (OpPost c k s op m) st := by
+  have h := P.on
+  have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
+    (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
+  have sub : ∀ {p}, slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p →
+      KeepB c p := fun hp ↦ by
+    rcases hp with hp | hp | hp
+    exacts [.inl hp, .inr (.inr (.inl hp)), .inr (.inr (.inr hp))]
+  rcases ho with ⟨hpc, r', mem', hrun, hN, hr', hpcLt, hrows, hpend, hnb⟩ |
+    ⟨e, he, hpc, f, tag, hrun, hE⟩ | hs
+  · have hk := hN.toOpEnd.keeps h hfw
+    obtain ⟨σ', h', tb', rs', hstep, hra⟩ := hN.step
+    rw [← List.append_nil (rowBlocks rs')] at hstep
+    obtain ⟨hon, hstp, -⟩ := h.of_opStep hstep (fun _ hp ↦ hp) hra
+      (fun _ hb ↦ absurd hb List.not_mem_nil) hN.rsp hN.df hN.r15 (fun p hp ↦ hk p (sub hp))
+      hN.fp hr'
+    exact .done _ (.inl ⟨fun p hp ↦ hk p (.inl hp),
+      .inl ⟨hpc, _, hon, hstp, hrun, ⟨hrows, hpend, hnb⟩, hN.pc, hpcLt, lt_of_wordAt4 hN.fp⟩⟩)
+  · have hk := hE.toOpEnd.keeps h hfw
+    obtain ⟨σ', h', mem', tb', rs', eb, hstep, hra, herr, -, hfresh⟩ := hE.err
+    have hfp : WordAt st.data.dmem (c.slot 124) 4 s.r.fp :=
+      h.held.fp.of_agree fun i hi ↦ hk _ (.inr (.inl (inRange_off0 hi)))
+    obtain ⟨hon, hstp, hebK⟩ := h.of_opStep (r' := s.r) hstep (fun _ hp ↦ hp) hra
+      (ErrAt.pos herr) hE.rsp hE.df hE.r15 (fun p hp ↦ hk p (sub hp)) hfp
+      ⟨rfl, rfl, rfl, rfl⟩
+    refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr hE.regs).mono
+      fun st' ⟨hpc', hon', hlift, herr', hfr⟩ ↦ .inl ⟨fun p hp ↦ ?_,
+        .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
+    · rw [hfr p (keepB_inFrame hnw (.inl hp))]
+      exact hk p (.inl hp)
+    · have h1 := hfresh b hb
+      have h2 := hebK b hb
+      simp only [LS.afterOp, LS.blocks, List.mem_append, not_or] at hin h1 h2
+      tauto
+  · exact .done _ (.inr hs)
+
+end
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.OpPre.toOp
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.exit_of_leaf
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.op_post
+
+end ProverX64V3Clmul.Execute.SegWalk.Loop

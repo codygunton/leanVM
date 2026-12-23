@@ -817,21 +817,39 @@ theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
     · exact .inl h1
     · exact .inr ⟨fun i hi ↦ hk _ (h1.1 i hi), h1.2.1, h1.2.2⟩
 
-/-- **The error copied to the result**: from the loop at `s` at `m`, a walk's leaf whose RSP is `R`,
-R15 kept, which wrote only the result's 104 bytes (`writesWithin`), copying them from the frame's
-bytes at `o` (`copiesAt`), where a `NewErrAt` lies whose tag is not `5`: the loop still at `s`,
-every step to `m` a step to the leaf, and the error at the result. -/
-theorem On.err_exit {m m' : MachineData} (h : On c s m) {ex : List Region} {ro : List Nat}
+omit [Kraken.Labels] in
+/-- **The error at `out` copied**: memory whose `errBytes` at `res` are those at `out` holds the
+`ErrAt` at `res`, owning the same blocks. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.ErrAt.copy {d d' : DataMem} {out res : BitVec 64}
+    {eb : List Region} (h : ErrAt d out eb)
+    (hc : ∀ i < errBytes, d'.get? (res + BitVec.ofNat 64 i) = d.get? (out + BitVec.ofNat 64 i)) :
+    ErrAt d' res eb := by
+  obtain ⟨cap, ptr, tag, cap', ptr', hcap, hlt, hptr, htag, hw5, hne, heb⟩ := h
+  have cp : ∀ {o n v : Nat}, o + n ≤ errBytes → WordAt d (out + BitVec.ofNat 64 o) n v →
+      WordAt d' (res + BitVec.ofNat 64 o) n v := fun hle hw ↦
+    WalkMem.wordAt_copy (fun i hi ↦ hc _ (by omega)) hw
+  have h0 : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
+  have hcap' := cp (o := 0) (n := 8) (v := cap) (by decide) (by rw [h0]; exact hcap)
+  rw [h0] at hcap'
+  exact ⟨cap, ptr, tag, cap', ptr', hcap', hlt, cp (o := 8) (n := 8) (by decide) hptr,
+    cp (o := 24) (n := 4) (by decide) htag, fun h5 ↦ ⟨cp (o := 32) (n := 8) (by decide) (hw5 h5).1,
+      cp (o := 40) (n := 8) (by decide) (hw5 h5).2⟩, hne, heb⟩
+
+/-- **An error copied to the result**: from the loop at `s` at `m`, a walk's leaf whose RSP is `R`,
+R15 kept, which wrote only the result's 104 bytes (`writesWithin`), those of the error at `out`
+(`hres`; the exit copies them from the frame or from registers that hold them): the loop still at
+`s`, every step to `m` a step to the leaf, the error at the result, and the frame kept. -/
+theorem On.err_exit_res {m m' : MachineData} (h : On c s m) {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : NativeRustcX64.Sym.SState}
     (hm : NativeRustcX64.Sym.Match (c.env m ex ro ret) S m')
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hr15 : S.reg .r15 = some (.reg .r15))
-    (hww : NativeRustcX64.Sym.writesWithin S [(1, 0, 104)] = true) {o : Nat}
-    (hcp : WalkMem.copiesAt S.mem 1 0 104 o = true) (ho : o + 104 ≤ frameRegBytes)
-    {out : BitVec 64} (hout : out = c.R - 8#64 + BitVec.ofNat 64 o)
-    {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region} (hnew : NewErrAt m.dmem out f pc eb)
-    (ht : WordAt m.dmem (out + 24#64) 4 t) (h5 : t ≠ 5) :
+    (hww : NativeRustcX64.Sym.writesWithin S [(1, 0, 104)] = true) {out : BitVec 64}
+    {eb : List Region} (herr : ErrAt m.dmem out eb)
+    (hres : ∀ i < errBytes,
+      m'.dmem.get? (c.res + BitVec.ofNat 64 i) = m.dmem.get? (out + BitVec.ofNat 64 i)) :
     On c s m' ∧ (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
-      Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
+      Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb ∧
+      ∀ p, c.inFrame p → m'.dmem.get? p = m.dmem.get? p := by
   set env := c.env m ex ro ret with henv
   have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
   have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
@@ -856,15 +874,34 @@ theorem On.err_exit {m m' : MachineData} (h : On c s m) {ex : List Region} {ro :
     rw [this]
     exact (LoopEnv.env_ptr c.loopRegs_frame 8).trans (BitVec.sub_add_cancel _ _)
   obtain ⟨hon, hst⟩ := h.of_res hrs (hm.df.trans h.df) (hm.regs _ _ hr15) hk (hs.mono hres')
-  have hb0 : env.base 0 = c.R - 8#64 := Ctx.env_base c.loopRegs_frame
+  exact ⟨hon, hst, herr.copy hres, fun p hp ↦ hs p fun hl ↦ h.held.res_off (hres' p hl) hp⟩
+
+/-- **The error copied to the result from the frame** (`On.err_exit_res`): the leaf copied the
+result's 104 bytes from the frame's bytes at `o` (`copiesAt`), where a `NewErrAt` lies whose tag
+is not `5`. -/
+theorem On.err_exit {m m' : MachineData} (h : On c s m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : NativeRustcX64.Sym.SState}
+    (hm : NativeRustcX64.Sym.Match (c.env m ex ro ret) S m')
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) (hr15 : S.reg .r15 = some (.reg .r15))
+    (hww : NativeRustcX64.Sym.writesWithin S [(1, 0, 104)] = true) {o : Nat}
+    (hcp : WalkMem.copiesAt S.mem 1 0 104 o = true) (ho : o + 104 ≤ frameRegBytes)
+    {out : BitVec 64} (hout : out = c.R - 8#64 + BitVec.ofNat 64 o)
+    {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region} (hnew : NewErrAt m.dmem out f pc eb)
+    (ht : WordAt m.dmem (out + 24#64) 4 t) (h5 : t ≠ 5) :
+    On c s m' ∧ (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
+      Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
+  have hb1 : (c.env m ex ro ret).regions[1]? = some (c.res, walkResBytes) := rfl
+  have hb0 : (c.env m ex ro ret).base 0 = c.R - 8#64 := Ctx.env_base c.loopRegs_frame
   have hmapF := (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).1
   have hcopy := WalkMem.Match.copy_bytes hm hcp hb1 (by decide) fun i (hi : i < 104) ↦ by
     rw [hb0]; exact hmapF (o + i) (show o + i < frameRegBytes by omega)
-  refine ⟨hon, hst, WalkMem.ErrAt.of_copy hnew ht h5 fun i hi ↦ ?_⟩
-  have e := hcopy i hi
-  rw [Nat.zero_add, hb0] at e
-  rw [e, hout, BitVec.add_assoc, ← BitVec.ofNat_add]
-  rfl
+  obtain ⟨hon, hst, herr, -⟩ := h.err_exit_res hwf hm hrsp hr15 hww
+    (WalkMem.ErrAt.of_copy hnew ht h5 fun _ _ ↦ rfl) fun i hi ↦ by
+      have e := hcopy i hi
+      rw [Nat.zero_add, hb0] at e
+      rw [e, hout, BitVec.add_assoc, ← BitVec.ofNat_add]
+      rfl
+  exact ⟨hon, hst, herr⟩
 
 /-- **Blocks no live block is are none the loop holds**: neither the segment's, the loop's, nor
 `TABLE`'s (`ErrSt`'s and the handlers' error clause), for any start's table `tb0`. -/

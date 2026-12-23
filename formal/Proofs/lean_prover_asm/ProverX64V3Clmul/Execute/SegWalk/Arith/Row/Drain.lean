@@ -46,7 +46,7 @@ theorem bump_rows {T : Type} (s : SegMem T) (c : Nat) : (s.bump c).2.seg.rows = 
   cases h : s.own c
   · rw [SegMem.bump_other _ _ h]
     exact (setSlot_rows _ _ _).trans (over_rows _ _)
-  · rw [SegMem.bump_own _ _ h]
+  · rw [SegMem.bump_own_eq _ _ h]
 
 /-! ## The values -/
 

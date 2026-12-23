@@ -37,9 +37,6 @@ open ProverAsm.Model.Segments (SegMem Segment)
 
 @[expose] public section
 
-/-- An `Op`'s bytes. -/
-abbrev opBytes : Nat := 48
-
 /-! ## The rows -/
 
 /-- The frame offsets of `RowSet`'s six tables (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`), 32
@@ -111,19 +108,6 @@ structure OpCtx extends HCtx where
   cnt : Nat
   rs : Nat → RowTable
 
-/-- **The op's 48 bytes**: read-only data, as a hint's (`HintOk`). -/
-structure OpOk [Kraken.Labels] (c : OpCtx) : Prop where
-  mapped : Mapped c.m0.dmem c.q opBytes
-  noWrap : NoWrap c.q opBytes
-  notOwned : NotOwned c.σ [(c.q, opBytes)]
-  got : GotApart c.q opBytes
-  frame : Apart c.q opBytes (frameReg c.R).1 (frameReg c.R).2
-  seg : ∀ r ∈ c.regs, Apart c.q opBytes r.1 r.2
-  empty : ∀ e ∈ emptyCtrls c.h, Apart c.q opBytes e 16
-  table : OffTable c.tb [(c.q, opBytes)]
-  stack : Apart c.q opBytes (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
-  rows : ∀ b ∈ rowBlocks c.rs, Apart c.q opBytes b.1 b.2
-
 /-- **The loop's locals an opcode reads** at RSP `R`: the pc (`u32` at `12`, word at `184`),
 `fp` (`u32` at `124`), the op's count before the increment (`816`). -/
 structure OpLocals (d : DataMem) (R : BitVec 64) (pc fp cnt : Nat) : Prop where
@@ -147,12 +131,11 @@ structure OpRegs (c : OpCtx) : Prop where
   rbp : (reg c.m0 .rbp).toNat = c.pc + 2
 
 /-- **An opcode handler's precondition** at its entry `c.m0`: a hint handler's
-(`HandlerPre`) with the op in place of the hint, the op's registers, the loop's locals and the
-rows. -/
+(`HandlerPre`) but the hint, the op's registers (the handler reads the op from them, not from
+memory), the loop's locals and the rows. -/
 structure OpPre [Kraken.Labels] (c : OpCtx) : Prop extends HCore c.toHCtx where
   regs : OpRegs c
   opLocals : OpLocals c.m0.dmem c.R c.pc c.fp c.cnt
-  op : OpOk c
   rows : RowsAt c.σ c.m0.dmem c.R c.s.seg c.rs
   /-- The previous op's `Machine::row` drained the pending counts; hints bump nothing. -/
   pending : c.s.seg.pending = #[] ∧ c.s.seg.nbump = 0

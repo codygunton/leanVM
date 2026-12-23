@@ -7,7 +7,7 @@ public import ProverAsm.Model.Segments.SegMachine
 
 `walk::<Segment>` inlines `Machine::bump` (`segments.rs:659`) and `Machine::row` (`segments.rs:689`).
 
-- `bump_own`, `bump_other`: `bump(c)` on an own cell (its page's cell, `counts` raised) and on any
+- `bump_own_eq`, `bump_other`: `bump(c)` on an own cell (its page's cell, `counts` raised) and on any
   other (`over`'s cell, the pending count pushed); both raise `used` (`ensure`) and `nbump`.
 - `drained s t i`: the machine after the code's drain of the pending counts has moved the first
   `i` into the fixups, as rows of table `t`'s next row; the code empties the pending counts' `Vec`
@@ -38,7 +38,7 @@ end
 
 public section
 
-theorem bump_own (h : s.own c = true) :
+theorem bump_own_eq (h : s.own c = true) :
     (s.bump c).2 =
       { s with
         mem := s.mem.setCell c { s.mem.cells c with count := (s.mem.cells c).count + 1 }

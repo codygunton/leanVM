@@ -82,7 +82,7 @@ theorem setSlot_slot (s : SegMem T) (c : Nat) :
     have ho' : (s.over c).2.own c = false := by rw [over_own]; exact hown
     rw [setSlot_of_not_own ho']
     have hx : (s.over c).1 = ((s.seg.overlay c).map Over.cell).getD (s.fresh c) := by
-      have := slot_fst s c
+      have := slot_fst_cases s c
       rw [e] at this
       simpa [hown] using this
     have hm := over_overlay_cell s c c
