@@ -36,9 +36,7 @@ def ownC (n : Nat) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
   trB g 0 (decide (n ≤ 0)) ++ trB g 1 (decide (n ≤ 1)) ++ trB g 2 (decide (n ≤ 2)) ++ seB g
 
 theorem ownC_zero (g : Nat → BitVec 64) : ownC 0 g = liveBlocks g := by
-  first
-  | rfl
-  | simp [ownC, trB, seB, liveBlocks, List.finRange_succ]
+  simp [ownC, trB, seB, liveBlocks, List.finRange_succ]
 
 /-- Handling tree `t` takes its groups' old block out of `ownC`. -/
 theorem ownC_succ (g : Nat → BitVec 64) {t : Nat} (ht : t < 3) :
@@ -109,7 +107,7 @@ theorem XC.free {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ 
   obtain ⟨nb, ho⟩ := h
   have hp : (ownC t g ++ nb).Perm ((stG g t 8, 1536 * (stG g t 7).toNat) :: (ownC (t + 1) g ++ nb)) := by
     have := (ownC_succ g ht).append_right nb
-    simpa [vblk, h0] using this
+    rwa [vblk, if_neg h0] at this
   have ho' := (ho.mono (fun b hb => hp.mem_iff.mpr hb) (hp.nodup_iff.mp ho.nodup)).free
     (List.mem_cons_self ..) hc hl
   rw [List.erase_cons_head] at ho'
@@ -123,7 +121,7 @@ theorem XC.mem {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ :
       NoLine T sc [(stG g t 8, 1536 * (stG g t 7).toNat)] d.dmem := by
   obtain ⟨nb, ho⟩ := h
   have hm : (stG g t 8, 1536 * (stG g t 7).toNat) ∈ ownC t g ++ nb :=
-    List.mem_append_left _ ((ownC_succ g ht).mem_iff.mpr (by simp [vblk, h0]))
+    List.mem_append_left _ ((ownC_succ g ht).mem_iff.mpr (by rw [vblk, if_neg h0]; simp))
   exact ⟨(ho.live _ hm).1, (ho.live _ hm).2, ho.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by
     rw [List.mem_singleton.mp hb]; exact hm⟩
 
@@ -187,7 +185,7 @@ theorem cf_fr (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
   refine rl_walkR hp hpre hS hAp (fun _ h => absurd h List.not_mem_nil) hA hw hok cdPanics_sites
     (X' := fun _ => fun _ _ _ => True) (fun _ _ _ h => absurd h List.not_mem_nil) (fun _ _ h => .inr h)
     (fun _ h => absurd h List.not_mem_nil) ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
-  intro lf hlf lb C' hC' hs he st1 ⟨hm, -, hpc⟩
+  rintro lf hlf lb C' hC' hs he st1 ⟨hm, -, hpc⟩
   simp only [List.mem_singleton] at hC'
   subst hC'
   have hlb : lb = "free" := by
