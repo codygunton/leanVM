@@ -152,6 +152,11 @@ theorem okLn01 : LnOk ln0 rv0 push0 wkLn01.S0 wkLn01.S1 135 1 146 := by unfold L
 theorem okLn02 : LnOk ln0 rv0 push0 wkLn02.S0 wkLn02.S1 135 2 146 := by unfold LnOk StoredAt; heavy_decide
 theorem okLn03 : LnOk ln0 rv0 push0 wkLn03.S0 wkLn03.S1 135 3 146 := by unfold LnOk StoredAt; heavy_decide
 
+/-- After `do_reserve_and_handle`, the leaves to the pushes write only the stack. -/
+theorem stkRv : writesWithin wkRv0.S0 stk = true ∧ writesWithin wkRv0.S0 lnLim = true ∧
+    writesWithin wkRv2.S0 stk = true ∧ writesWithin wkRv2.S0 lnLim = true := by
+  heavy_decide
+
 theorem okRv0Push0 : edgeOk2 (pushσ 146) rv0 push0 26 wkRv0.S0 lims = true := by heavy_decide
 
 /-! ## The second push: the root of tree 2 -/

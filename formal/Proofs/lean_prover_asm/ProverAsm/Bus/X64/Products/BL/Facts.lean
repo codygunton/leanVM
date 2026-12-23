@@ -158,14 +158,20 @@ theorem psHdr_rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-- **The proof's block is none of `R`'s call blocks** (`R.ProofApart`) given the three trees' layers
 and the clones: their blocks' bytes are memory a call may change at the entry or a `Leaves`' block's,
-or were the runtime's or not data memory at the entry; the proof block's are none of these. -/
+or were the runtime's or not data memory at the entry; the proof block's are none of these; and given
+that no worker's current lines are the proof's block (`hln`). -/
 theorem proofApart_of (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} (hh : PHdr m0 a d)
     (hly : ∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
       (g (122 + 3 * t.val)) ls)
-    (hcl : ∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) : R.ProofApart m0 a g d := by
+    (hcl : ∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones)
+    (hln : ∀ i < T, ∀ cap q, WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 cap →
+      WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock) : R.ProofApart m0 T sc a g d := by
   intro hv w0 w8 c hc hcb
   rw [hh.block w0 w8] at hc
+  rcases hcb with hcb | ⟨i, hi, cap, q, h8, h16, hcap, rfl⟩
+  swap
+  · exact hln i hi cap q h8 h16 hcap hc
   have hpos : 0 < c.2 := by
     simp only [PsArgs.proofBlock, TranscriptTier.VecHdr.block] at hc
     split at hc
@@ -250,7 +256,9 @@ theorem PB.toPRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (h : PB rt S σ0 m0 T pool wp cell dtpoff sc a 2
       (fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d c p n ls ∧ LayersOf a.D (a.P 2) ls) g d)
     (hb : Base m0 g' d) (hg : ∀ j, (j = 26 ∨ j = taskG ∨ ∃ t, j = E.blkG t) → g' j = g j)
-    (hl : ∀ j, 120 ≤ j → j < 126 → g' j = g (j - 9)) (hc : g' 126 = c) (hp : g' 127 = p) (hn : g' 128 = n) :
+    (hl : ∀ j, 120 ≤ j → j < 126 → g' j = g (j - 9)) (hc : g' 126 = c) (hp : g' 127 = p) (hn : g' 128 = n)
+    (hln : ∀ i < T, ∀ cap q, WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 cap →
+      WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock) :
     R.PRt rt S σ0 m0 T pool wp cell dtpoff sc a g' d := by
   obtain ⟨σ, hB, hx⟩ := h.rt
   have hly := hB.layers
@@ -272,7 +280,7 @@ theorem PB.toPRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       rw [hc, hp, hn]
       exact hx
   exact ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
-    R.Rest.start a, proofApart_of hpre hB.phdr (fun t => (hL t).imp fun _ h => h.1) hcl, σ, hB.rt, hB.live,
+    R.Rest.start a, proofApart_of hpre hB.phdr (fun t => (hL t).imp fun _ h => h.1) hcl hln, σ, hB.rt, hB.live,
     hB.pool, hcl, hB.ps, hL⟩
 
 end

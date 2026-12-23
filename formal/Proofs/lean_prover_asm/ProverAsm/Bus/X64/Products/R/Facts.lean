@@ -89,18 +89,24 @@ def PsAt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) 
 
 /-- **A block of the call's** at a cut from `rt` on: a tree's layers' `Vec`'s block (ghosts
 `120 + 3 t`, `121 + 3 t`), a layer's buffer (the words at `off p (24 j)`, `j` below the length,
-ghost `122 + 3 t`), a clone's block (ghost `E.blkG t`). -/
-def CallBlk (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData) (b : BitVec 64 × Nat) : Prop :=
-  ∃ t : Fin 3, b = (g (121 + 3 * t.val), 24 * (g (120 + 3 * t.val)).toNat) ∨
+ghost `122 + 3 t`), a clone's block (ghost `E.blkG t`), or a worker's current scratch lines (the
+capacity and pointer its `SCRATCH` cell holds, at `8` and `16`). -/
+def CallBlk (T : Nat) (sc : Scratches) (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData)
+    (b : BitVec 64 × Nat) : Prop :=
+  (∃ t : Fin 3, b = (g (121 + 3 * t.val), 24 * (g (120 + 3 * t.val)).toNat) ∨
     (∃ j < (g (122 + 3 * t.val)).toNat, ∃ cap q, UsizeAt d.dmem (off (g (121 + 3 * t.val)) (24 * j)) cap ∧
       UsizeAt d.dmem (off (off (g (121 + 3 * t.val)) (24 * j)) 8) q.toNat ∧ b = (q, 24 * cap)) ∨
-    ((a.leaves t).ones ≠ [] ∧ b = (g (E.blkG t), 16 * (a.leaves t).ones.length))
+    ((a.leaves t).ones ≠ [] ∧ b = (g (E.blkG t), 16 * (a.leaves t).ones.length))) ∨
+  ∃ i < T, ∃ cap q, WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 cap ∧
+    WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat ∧ 0 < cap ∧ b = lineBlock (q, cap)
 
 /-- **The proof's block is none of the call's** (`CallBlk`): the block of the proof's `Vec` (its
-header at `240(ps)`) is another entry of the live blocks than the layers' and the clones'. -/
-def ProofApart (m0 : MachineData) (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+header at `240(ps)`) is another entry of the live blocks than the layers', the clones' and the
+scratches' lines. -/
+def ProofApart (m0 : MachineData) (T : Nat) (sc : Scratches) (a : ProductsArgs) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
   ∀ h : TranscriptTier.VecHdr, WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240) 8 h.cap.toNat →
-    WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240 + 8#64) 8 h.ptr.toNat → ∀ c ∈ h.block 1, ¬CallBlk a g d c
+    WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240 + 8#64) 8 h.ptr.toNat → ∀ c ∈ h.block 1, ¬CallBlk T sc a g d c
 
 /-- **At a cut from `rt` on**, the transcript the sponge `sp` after the bytes `bytes`, `k` left of
 `productsA`, the `ProverState` holding the sponge `held` (`sp`, or within a send the sponge whose
@@ -118,7 +124,7 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
   D64 : a.D < 64
   task : g taskG = sc.tbs 0 + dtpoff
   rest : Rest a k sp bytes
-  proofApart : ProofApart m0 a g d
+  proofApart : ProofApart m0 T sc a g d
   rt : ∃ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d ∧
     (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
     PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem ∧
@@ -577,37 +583,46 @@ theorem LayersAt.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
 omit [Host] in
 /-- **The proof's block apart from a block of the call's**: different live entries
 (`LiveDisjoint`). -/
-theorem ProofApart.apart {g : Nat → BitVec 64} {d : MachineData} (h : ProofApart m0 a g d) {σ : RtState}
+theorem ProofApart.apart {g : Nat → BitVec 64} {d : MachineData} (h : ProofApart m0 T sc a g d) {σ : RtState}
     (hla : LiveApart σ d.dmem) {pv : TranscriptTier.VecHdr} {len : Nat}
     (hv : TranscriptTier.VecHdrAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240) pv len)
-    (hpl : TranscriptTier.BlocksLive σ d.dmem (pv.block 1)) {b : BitVec 64 × Nat} (hb : CallBlk a g d b)
+    (hpl : TranscriptTier.BlocksLive σ d.dmem (pv.block 1)) {b : BitVec 64 × Nat} (hb : CallBlk T sc a g d b)
     (hbl : b ∈ σ.live) : ∀ c ∈ pv.block 1, Apart c.1 c.2 b.1 b.2 := fun c hc =>
   haveI : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
     ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
   hla.2.1.forall (hpl c hc).1 hbl fun e => h pv hv.1 hv.2.1 c hc (e ▸ hb)
 
 omit [Host] in
-/-- **`ProofApart` across writes** that miss the proof's header (`hhdr`) and the layers' `Vec`s'
-words (`hlay`), under ghosts that keep the layers' and the clones'. -/
-theorem ProofApart.frame {g g' : Nat → BitVec 64} {d d' : MachineData} (h : ProofApart m0 a g d)
+/-- **`ProofApart` across writes** that miss the proof's header (`hhdr`), the layers' `Vec`s'
+words (`hlay`) and the scratch cells' capacities and pointers (`hcell`), under ghosts that keep the
+layers' and the clones'. -/
+theorem ProofApart.frame {g g' : Nat → BitVec 64} {d d' : MachineData} (h : ProofApart m0 T sc a g d)
     (hg : ∀ j, ((∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i)))
     (hlay : ∀ t : Fin 3, ∀ j < (g (122 + 3 * t.val)).toNat, ∀ i < 16,
-      ¬R (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i)) :
-    ProofApart m0 a g' d' := by
+      ¬R (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i))
+    (hcell : ∀ i < T, ∀ o, 8 ≤ o → o < 24 → ¬R (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o)) :
+    ProofApart m0 T sc a g' d' := by
   have hs' : SameOutside d'.dmem d.dmem R := fun p hp => (hs p hp).symm
   intro hv w0 w8 c hc hcb
   refine h hv (ProverAsm.Transcript.X64Tier.WordAt.keep w0 hs' fun i hi => by rw [addr_add]; exact hhdr i (by omega))
     (ProverAsm.Transcript.X64Tier.WordAt.keep w8 hs' fun i hi => by
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]; exact hhdr _ (by omega)) c hc ?_
-  obtain ⟨t, hcb⟩ := hcb
+  rcases hcb with ⟨t, hcb⟩ | ⟨i, hi, cap, q, h8, h16, hcap, he⟩
+  swap
+  · refine .inr ⟨i, hi, cap, q, ProverAsm.Transcript.X64Tier.WordAt.keep h8 hs' fun j hj => ?_,
+      ProverAsm.Transcript.X64Tier.WordAt.keep h16 hs' fun j hj => ?_, hcap, he⟩
+    · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
+      exact hcell i hi _ (by omega) (by omega)
+    · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add]
+      exact hcell i hi _ (by omega) (by omega)
   have ht := t.isLt
   have e0 := hg (120 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
   have e1 := hg (121 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
   have e2 := hg (122 + 3 * t.val) (.inr ⟨by omega, by omega⟩)
   rw [e0, e1, e2, hg (E.blkG t) (.inl ⟨t, rfl⟩)] at hcb
-  refine ⟨t, hcb.imp_right (Or.imp_left fun ⟨j, hj, cap, q, hc0, hc8, he⟩ => ⟨j, hj, cap, q, ?_, ?_, he⟩)⟩
+  refine .inl ⟨t, hcb.imp_right (Or.imp_left fun ⟨j, hj, cap, q, hc0, hc8, he⟩ => ⟨j, hj, cap, q, ?_, ?_, he⟩)⟩
   · exact UsizeAt.keep hc0 hs' fun i hi => hlay t j hj i (by omega)
   · refine UsizeAt.keep hc8 hs' fun i hi => ?_
     rw [off, addr_add]
@@ -639,12 +654,16 @@ theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' :=
     hrt.frame hs hk (fun x hx ho => (hrt.2.2 x ho).elim (hN x · hx) (hF x · hx)) fun l hl i hi hr => (hR _ hr).elim
       ((pre_rt hpre).2.2.2.2.2 l hl i hi) fun h => let ⟨r, hr, hxr⟩ := h.1; (region_ok hpre hr).2 l hl i hi hxr
-  have hpa : ProofApart m0 a g' d' := h.proofApart.frame
+  have hpa : ProofApart m0 T sc a g' d' := h.proofApart.frame
     (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr h)))) hs hhdr
     fun t j hj i hi hr => by
       obtain ⟨ls, ⟨hl, hc, -, hnew, -⟩, -⟩ := hly t
       rw [off, addr_add] at hr
       exact (hnew.2.2 _ (by omega)).1.elim (hN _ · hr) fun h => hF _ (taken_freed h) hr
+    fun i hi o _ ho hr => by
+      have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
+        .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      exact (hR _ hr).elim (fun h => PoolFoot.not_stack hpre h hf) fun h => PoolFoot.not_regions hpre h.1 hf
   refine ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest,
     hpa, σ, hrt', hlive, PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim
       (fun h => PoolFoot.not_stack hpre h hf) fun h => PoolFoot.not_regions hpre h.1 hf,
