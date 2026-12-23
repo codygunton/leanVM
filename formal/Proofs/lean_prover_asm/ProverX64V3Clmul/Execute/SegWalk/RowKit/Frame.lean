@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Setup
 public import Elf.X64.Sym.Cfg.Got
@@ -20,9 +21,8 @@ handler's writes `fw` in place of `Xor`/`Mul`'s tag and cell, and its preconditi
 handler's state between its pieces as fields (`OpEnd` for `fw`, the step, the rows, the machine on
 its segment) rather than one op's `Mid`.
 
-- `rs0`, `baseWords`, `kitDirty`, `mkCut`: the cuts' regions, the words every cut keeps (the
-  segment's pointer, the pending counts' and the fixups' `RawVec`s, `malloc`'s GOT slot, the pc),
-  where they may write (`kitDirty` and the piece's own ranges);
+- the cuts' regions, words and dirty ranges (`rs0`, `baseWords`, `kitDirty`, `mkCut`) are
+  `RowKit.Cuts`', which the walks' modules import alone;
 - `RC`, `RC.O`, `RC.OutU`, `RC.Pre`, `RC.Gh`, `RC.PF`, `RC.At`, `RC.gE`;
 - `got_facts`: `malloc`'s GOT slot, its word, its place.
 -/
@@ -39,43 +39,6 @@ open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
-
-/-! ## The cuts -/
-
-/-- The walk's frame below the loop's RSP: the return slot, 2744 bytes of locals, six pushes. -/
-abbrev frameBytes : Nat := 2800
-
-/-- The frame (ghost 17), the segment (ghost 20), `malloc`'s GOT slot (ghost 27). -/
-def rs0 : List (Nat × Nat) := [(17, frameBytes + 8), (20, 272), (27, 8)]
-
-/-- The words every cut keeps: the segment (`0(%rsp)`), the pending counts' and the fixups'
-`RawVec`s (`176`, `488`); `malloc`'s GOT slot; the pc (`u32` at `12`, ghost 33). -/
-def baseWords : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 184, 8, .ptr 1 48⟩, ⟨0, 496, 8, .ptr 1 24⟩,
-    ⟨2, 0, 8, .label "malloc"⟩, ⟨0, 20, 4, .var 33⟩]
-
-/-- Where every piece may write: a callee's return slot, the drain's scratch at `48`, `96` and
-`192`; the segment. A piece adds its own ranges (its table's header and count, its bump's
-scratch). -/
-def kitDirty : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 56, 64), (0, 104, 112), (0, 200, 304), (1, 0, 272)]
-
-/-- A cut at `i`: the base regions and `more`, born unless read-only; the dirty ranges `kitDirty`,
-the piece's `D` and the born regions. -/
-def mkCut (D : List (Nat × Nat × Nat)) (i : Nat) (more : List (Nat × Nat))
-    (regs : List (Reg64 × Sym)) (ws : List Write) (al : List (Sym × Nat × Int) := [])
-    (ret : Nat := 0) (ro : List Nat := []) : Cut2 where
-  i := i
-  rs := rs0 ++ more
-  regs := (.rsp, .ptr 0 8) :: regs ++ [(.r15, .var 15)]
-  words := baseWords ++ ws
-  aliases := al
-  dirty := kitDirty ++ D ++ ((List.range more.length).filter (fun j ↦ !ro.contains (3 + j))).map
-    fun j ↦ (3 + j, 0, (more[j]?.map (·.2)).getD 0)
-  born := ((List.range more.length).map (3 + ·)).filter (fun j ↦ !ro.contains j)
-  ret := ret
-  labels := [(gotLabel "malloc", 2)]
-  ro := 2 :: ro
 
 /-! ## The piece's context -/
 

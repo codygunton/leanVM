@@ -174,10 +174,12 @@ theorem scratch_ret (P : r.Pre) (hr : rspOf d = r.c.R - 8#64) {p : BitVec 64}
   omega
 
 /-- **A callee's return is a step**: from the call's machine `d` (RSP `R - 8`) on its segment, the
-callee's `SegCallPost` to `d'`: the machine at `d'` on its segment as the callee left it. -/
-theorem Seg.call (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
+callee's `SegCallPost` to `d'`, its own writes `W'` frame bytes off the rows' area (a result in the
+frame): the machine at `d'` on its segment as the callee left it. -/
+theorem Seg.callW (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
     {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData → Prop}
-    (hW' : ∀ p, ¬ W' p) (hown : sc'.seg.own = sc.seg.own)
+    (hW' : ∀ p, W' p → InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p)
+    (hown : sc'.seg.own = sc.seg.own)
     (hp : SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' W' ret
       d d') :
     ∃ σ' h' tb', Saved d d' ∧ d'.df = false ∧ r.Seg σ' h' sc' tb' d' ∧ ret h' d' := by
@@ -185,7 +187,16 @@ theorem Seg.call (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R 
   refine ⟨σ', h', tb', hsv, hdf, ⟨hown.trans hS.own, ?_⟩, hret⟩
   exact (SegStep.trans P.on.rt.2.2.1 P.on.held.live hS.step hs2 hS.own fun p h1 h2 ↦
     FrameAddress.out_window P.hf hr h1 h2).mono fun p hp ↦ hp.elim id fun h ↦ h.elim
-      (fun h ↦ .inl (scratch_ret P hr h)) fun h ↦ (hW' p h).elim
+      (fun h ↦ .inl (scratch_ret P hr h)) fun h ↦ .inr (hW' p h)
+
+/-- **A callee's return is a step**, the callee writing nothing of its own. -/
+theorem Seg.call (P : r.Pre) (hS : r.Seg σc hc sc tbc d) (hr : rspOf d = r.c.R - 8#64)
+    {W' : BitVec 64 → Prop} {ret : SegHdrs → MachineData → Prop}
+    (hW' : ∀ p, ¬ W' p) (hown : sc'.seg.own = sc.seg.own)
+    (hp : SegCallPost r.c.rt r.c.S σc r.c.sa hc sc r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc sc' W' ret
+      d d') :
+    ∃ σ' h' tb', Saved d d' ∧ d'.df = false ∧ r.Seg σ' h' sc' tb' d' ∧ ret h' d' :=
+  Seg.callW P hS hr (fun p h ↦ (hW' p h).elim) hown hp
 
 end RC
 
