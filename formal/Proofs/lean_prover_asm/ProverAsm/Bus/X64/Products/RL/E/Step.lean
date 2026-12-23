@@ -252,19 +252,71 @@ theorem eKeep_sl {j : Nat} (h : slKeep j = true) : eKeep j = true := by simp [eK
 (`rd`, 8184), and the dispatch's out-of-line cuts past the teardown but `ti0` (8531). -/
 def slotCut (i : Nat) : Bool := (7952 ≤ i && i ≤ 8184) || (8500 ≤ i && i != 8531)
 
-/-- **Part e's facts at its cut `i`**: `XP` at `pm` (7714), `XS` at a cut with the slots' block,
-else `XE`. -/
+/-- At `pm` and the tags' setup (`zs`): the slots' count (1403) the sum of `TOPOLOGY`'s two (1404,
+1405), which the setup tests. -/
+def ZS (g : Nat → BitVec 64) : Prop := g 1403 = g 1405 + g 1404
+
+/-- In the loop that clears four tags at once (`z4`): the slots done (1409) and to do so (1410),
+multiples of four, at least four to go; those and the slots left over (1411, fewer than four) the
+count (1403); the tags' window (1412) at the next slot. -/
+def Z4 (g : Nat → BitVec 64) : Prop :=
+  (g 1409).toNat % 4 = 0 ∧ (g 1409).toNat + 4 ≤ (g 1410).toNat ∧ (g 1410).toNat % 4 = 0 ∧
+    (g 1410).toNat + (g 1411).toNat = (g 1403).toNat ∧ (g 1411).toNat < 4 ∧
+    g 1412 = g 1407 + BitVec.ofNat 64 (384 * (g 1409).toNat)
+
+/-- In the loop that clears one tag at a time (`z1`): from the slot `c` (1413) the slots left over's
+bytes (1411, slots of 384 bytes, within the count's), the offset (1414) at one of them; the tag's
+window (1412) at the slot. -/
+def Z1 (g : Nat → BitVec 64) : Prop :=
+  ∃ c : Nat, g 1413 = g 1407 + BitVec.ofNat 64 (384 * c) ∧ 384 * c + (g 1411).toNat ≤ 384 * (g 1403).toNat ∧
+    (g 1411).toNat % 384 = 0 ∧ (g 1414).toNat % 384 = 0 ∧ (g 1414).toNat < (g 1411).toNat ∧
+    g 1412 = g 1413 + g 1414
+
+/-- The cuts of the tags' setup and loops. -/
+def zFree (i : Nat) : Bool := i != 7952 && i != 7971 && i != 7989
+
+/-- The tags' facts at cut `i` (`ZS`, `Z4`, `Z1`; none elsewhere). -/
+def zInv (i : Nat) (g : Nat → BitVec 64) : Prop :=
+  if i = 7952 then ZS g else if i = 7971 then Z4 g else if i = 7989 then Z1 g else True
+
+theorem zInv_free {i : Nat} (h : zFree i = true) (g : Nat → BitVec 64) : zInv i g := by
+  simp only [zFree, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+  simp [zInv, h.1.1, h.1.2, h.2]
+
+theorem zInv_zs {g : Nat → BitVec 64} : zInv 7952 g ↔ ZS g := by simp [zInv]
+
+theorem zInv_z4 {g : Nat → BitVec 64} : zInv 7971 g ↔ Z4 g := by simp [zInv]
+
+theorem zInv_z1 {g : Nat → BitVec 64} : zInv 7989 g ↔ Z1 g := by simp [zInv]
+
+/-- `ZS` from the edge's ghosts: the count `sN`, `TOPOLOGY`'s two counts. -/
+theorem zs_of [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (h3 : g 1403 = sN.eval env)
+    (h4 : g 1404 = (Sym.load 21 0 8).eval env) (h5 : g 1405 = (Sym.load 21 8 8).eval env) : ZS g := by
+  unfold ZS
+  rw [h3, h4, h5]
+  simp [sN, Sym.eval, BinOp.apply]
+
+/-- **Part e's facts at its cut `i`**: `XP` at `pm` (7714) with the slots' count `ZS`, `XS` and the
+tags' facts (`zInv`) at a cut with the slots' block, else `XE`. -/
 def xeAt (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (i : Nat) :
     RtState → (Nat → BitVec 64) → MachineData → Prop :=
-  if i = 7714 then XP T sc bk else if slotCut i then XS T sc bk else XE T sc bk
+  if i = 7714 then fun σ g d => XP T sc bk σ g d ∧ ZS g
+  else if slotCut i then fun σ g d => XS T sc bk σ g d ∧ zInv i g else XE T sc bk
 
 theorem xeAt_P {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} (h : i = 7714) :
-    xeAt T sc bk i = XP T sc bk := by
+    xeAt T sc bk i = fun σ g d => XP T sc bk σ g d ∧ ZS g := by
   simp [xeAt, h]
 
 theorem xeAt_S {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} (h : i ≠ 7714)
-    (hs : slotCut i = true) : xeAt T sc bk i = XS T sc bk := by
+    (hs : slotCut i = true) : xeAt T sc bk i = fun σ g d => XS T sc bk σ g d ∧ zInv i g := by
   simp [xeAt, h, hs]
+
+/-- At a cut with the slots' block but the tags': `XS`. -/
+theorem xeAt_S0 {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} (h : i ≠ 7714)
+    (hs : slotCut i = true) (hz : zFree i = true) : xeAt T sc bk i = XS T sc bk := by
+  rw [xeAt_S h hs]
+  funext σ g d
+  exact propext ⟨And.left, fun hx => ⟨hx, zInv_free hz g⟩⟩
 
 theorem xeAt_E {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : Nat} (h : i ≠ 7714)
     (hs : slotCut i = false) : xeAt T sc bk i = XE T sc bk := by
@@ -272,19 +324,19 @@ theorem xeAt_E {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i : 
 
 /-- `xeAt` across a change of ghosts that keeps `rlKeep`'s and `eKeep`'s and of memory that keeps the
 scratches' cells, the runtime keeping the live blocks live, between two cuts both with the slots'
-block or both without, neither `pm`. -/
+block or both without, neither `pm` and the second none of the tags'. -/
 theorem xeAt_carry {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {i i' : Nat} (hi : i ≠ 7714)
-    (hi' : i' ≠ 7714) (hs : slotCut i' = slotCut i) {σ σ' : RtState} {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (hg : ∀ j, rlKeep j = true → g' j = g j) (he : ∀ j, eKeep j = true → g' j = g j)
-    (hc : CellsKept T sc d.dmem d'.dmem) (hkl : KeepsLive σ σ') (h : xeAt T sc bk i σ g d) :
-    xeAt T sc bk i' σ' g' d' := by
+    (hi' : i' ≠ 7714) (hs : slotCut i' = slotCut i) (hz : zFree i' = true) {σ σ' : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (hg : ∀ j, rlKeep j = true → g' j = g j)
+    (he : ∀ j, eKeep j = true → g' j = g j) (hc : CellsKept T sc d.dmem d'.dmem) (hkl : KeepsLive σ σ')
+    (h : xeAt T sc bk i σ g d) : xeAt T sc bk i' σ' g' d' := by
   cases hsi : slotCut i
   · rw [xeAt_E hi hsi] at h
     rw [xeAt_E hi' (hs.trans hsi)]
     exact xe_carry hg (fun j hj => he j (eKeep_gl hj)) hc hkl h
   · rw [xeAt_S hi hsi] at h
-    rw [xeAt_S hi' (hs.trans hsi)]
-    exact xs_carry hg (fun j hj => he j (eKeep_gl hj)) (fun j hj => he j (eKeep_sl hj)) hc hkl h
+    rw [xeAt_S0 hi' (hs.trans hsi) hz]
+    exact xs_carry hg (fun j hj => he j (eKeep_gl hj)) (fun j hj => he j (eKeep_sl hj)) hc hkl h.1
 
 /-- `384 x` as the code computes it, `x` at most `slotsMax`. -/
 theorem r384_toNat {x : BitVec 64} (h : x.toNat ≤ slotsMax) :
@@ -406,6 +458,188 @@ theorem eOk.walk {A : Cut2} {w : Option (List Leaf)} (h : eOk A w = true) :
 theorem eOk.lims {A : Cut2} {w : Option (List Leaf)} (h : eOk A w = true) :
     limsOk callee A eTgts (hsOf A.i) w = true :=
   (Bool.and_eq_true _ _ ▸ h).2
+
+/-! ### The slots' tags (`zs`, `z4`, `z1`) -/
+
+/-- The ghosts of an edge of the tags' loops from `A` to `B`: `σOf`'s, and into `z1` its tag's window
+(1412) at the slot (1413) plus the offset (1414), as `z1`'s alias places it (`σOf` keeps a region of
+`A` on 1412 instead). -/
+def zσ (A B : Cut2) (S : SState) : List (Nat × Sym) :=
+  if B.i = 7989 then
+    (1412, .bin .add .W64 (sv (σOf [] A B S) 1413) (sv (σOf [] A B S) 1414)) ::
+      (σOf [] A B S).filter (·.1 != 1412)
+  else σOf [] A B S
+
+/-- An edge of the tags' loops from `A` to `B`: `edgeOk2` under `zσ` with `B`'s regions from 26 on
+new, its ghosts none of the base ones, `rlKeep`'s or `eKeep`'s, its ranges `limsE`'s with `hsOf`, its
+writes the stack's or the tags' window's (region 26), the ranges on region 26 inside it. -/
+def zEdge (A B : Cut2) (S : SState) : Bool :=
+  edgeOk2 (zσ A B S) A B 26 S (limOf S) && KeepsBase (zσ A B S) &&
+    (zσ A B S).all (fun q => !(rlKeep q.1 || eKeep q.1)) && limsE (zσ A B S) [] A B (hsOf A.i) (limOf S) &&
+    (limOf S).all (fun q => StackLim q || q.1 == 26) &&
+    (A.dirty.tail ++ limOf S).all fun q => q.1 != 26 || decide (q.2.2 ≤ sizeAt A.toCut 26)
+
+/-- A walk of the tags' loops from `A`: every leaf at a cut of `Bs`, by `zEdge`. -/
+def zOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => Bs.any fun B => B.i == n && zEdge A B l.S
+    | _ => false
+  | none => false
+
+theorem zOk_leaf {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : zOk A Bs (some lv) = true) {l : Leaf}
+    (hl : l ∈ lv) : ∃ B ∈ Bs, l.stop = .at B.i ∧ zEdge A B l.S = true := by
+  have h' := List.all_eq_true.mp h l hl
+  cases hs : l.stop with
+  | «at» n =>
+    simp only [hs, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h'
+    obtain ⟨B, hB, hi, he⟩ := h'
+    exact ⟨B, hB, by rw [hi], he⟩
+  | _ => simp [hs] at h'
+
+theorem zEdge_parts {A B : Cut2} {S : SState} (h : zEdge A B S = true) :
+    edgeOk2 (zσ A B S) A B 26 S (limOf S) = true ∧ KeepsBase (zσ A B S) = true ∧
+      (∀ j, rlKeep j = true → (zσ A B S).lookup j = none) ∧ (∀ j, eKeep j = true → (zσ A B S).lookup j = none) ∧
+      limsE (zσ A B S) [] A B (hsOf A.i) (limOf S) = true ∧ (∀ q ∈ limOf S, StackLim q = true ∨ q.1 = 26) ∧
+      ∀ q ∈ A.dirty.tail ++ limOf S, q.1 = 26 → q.2.2 ≤ sizeAt A.toCut 26 := by
+  simp only [zEdge, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  exact ⟨h1, h2, fun j hj => lookup_none_of_all (p := fun j => rlKeep j || eKeep j) h3 (by simp [hj]),
+    fun j hj => lookup_none_of_all (p := fun j => rlKeep j || eKeep j) h3 (by simp [hj]), h4,
+    fun q hq => by simpa using List.all_eq_true.mp h5 q hq,
+    fun q hq h26 => by simpa [h26] using List.all_eq_true.mp h6 q hq⟩
+
+/-- The tags' walks' conditions and ghosts: each leaf at a target `B` of `spec` holds `B`'s conditions
+and sets (`zσ`) `B`'s ghosts as `spec` gives (`none`: keeps it). -/
+def zLk (A : Cut2) (spec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym))) :
+    Option (List Leaf) → Bool
+  | some lv => lv.all fun l => spec.all fun p => !atN p.1.i l.stop ||
+      (p.2.1.all fun c => l.conds.contains c) && p.2.2.all fun q => (zσ A p.1 l.S).lookup q.1 == q.2
+  | none => false
+
+theorem zLk_leaf {A : Cut2} {spec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym))}
+    {lv : List Leaf} (h : zLk A spec (some lv) = true) {l : Leaf} (hl : l ∈ lv) {B : Cut2}
+    {cs : List (SBool × Bool)} {ls : List (Nat × Option Sym)} (hp : (B, cs, ls) ∈ spec) (hs : l.stop = .at B.i) :
+    (∀ c ∈ cs, c ∈ l.conds) ∧ ∀ q ∈ ls, (zσ A B l.S).lookup q.1 = q.2 := by
+  have h' := List.all_eq_true.mp (List.all_eq_true.mp h l hl) _ hp
+  simp only [hs, atN, BEq.rfl, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true,
+    List.contains_iff_mem, beq_iff_eq] at h'
+  exact h'
+
+/-- The setup's test: `TOPOLOGY`'s counts' sum less one at least `3` (four slots or more). -/
+def cz3 : SBool := .not (.cmp .ult .W64 (.bin .sub .W64 (.bin .add .W64 (v 1404) (v 1405)) (.lit 1)) (.lit 3))
+
+/-- No slot. -/
+def c0 : SBool := .cmp .eq .W64 (v 1403) (.lit 0)
+
+/-- The four-at-a-time loop goes on: the slots done (1409) plus four not those to do so (1410). -/
+def cz4 : SBool := .not (.cmp .eq .W64 (v 1410) (.bin .add .W64 (.lit 4) (v 1409)))
+
+/-- No slot left over (1411). -/
+def c11 : SBool := .cmp .eq .W64 (.bin .and .W64 (v 1411) (v 1411)) (.lit 0)
+
+/-- The one-at-a-time loop goes on: the next offset (1414) not the end (1411). -/
+def cz1 : SBool := .not (.cmp .eq .W64 (v 1411) (.bin .add .W64 (.lit 384) (v 1414)))
+
+/-- `384 s` of a 32-bit `s`, as the code computes it. -/
+def s384 (s : Sym) : Sym :=
+  .bin .add .W64 (.bin .shl .W32 s (.lit 7)) (.bin .mul .W64 (.bin .shl .W32 s (.lit 7)) (.lit 2))
+
+/-- The slots to do four at a time: the count's multiple of four. -/
+def sMask : Sym := .bin .and .W64 (v 1403) (.lit 36028797018963964)
+
+/-- The slots left over: the count's low two bits. -/
+def s3 : Sym := .bin .and .W32 (v 1403) (.lit 3)
+
+/-- The slots done, four more. -/
+def s4 : Sym := .bin .add .W64 (.lit 4) (v 1409)
+
+/-- The first slot left over: the block plus `384` of the slots done. -/
+def sNext : Sym := .bin .add .W64 (v 1407) (.bin .shl .W64 (.bin .add .W64 s4 (.bin .mul .W64 s4 (.lit 2))) (.lit 7))
+
+/-- The tags' setup's leaves: no slot to `zj`; four or more to `z4` (none done, the count's multiple
+of four to do, the rest left over, the window at the block); fewer to `z1` (from the block, the rest's
+bytes). -/
+def zsSpec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym)) :=
+  [(zj, [(c0, true)], []),
+    (z4, [(cz3, true), (c0, false)], [(1409, some (.lit 0)), (1410, some sMask), (1411, some s3), (1412, some (v 1407))]),
+    (z1, [(cz3, false), (c0, false)], [(1413, some (v 1407)), (1414, some (.lit 0)), (1411, some (s384 s3))])]
+
+/-- `z4`'s leaves: four more (the window 1536 bytes on); to `z1` the slots left over, none to
+`zj`. -/
+def z4Spec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym)) :=
+  [(z4, [(cz4, true)], [(1409, some s4), (1410, none), (1411, none), (1412, some (.ptr 26 1536))]),
+    (z1, [(cz4, false), (c11, false)], [(1413, some sNext), (1414, some (.lit 0)), (1411, some (s384 (v 1411)))])]
+
+/-- `z1`'s leaves: the next slot. -/
+def z1Spec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym)) :=
+  [(z1, [(cz1, true)], [(1414, some (.bin .add .W64 (.lit 384) (v 1414))), (1413, none), (1411, none)])]
+
+theorem and3_toNat (x : BitVec 64) : (BinOp.apply .and .W32 x (BitVec.ofNat 64 3)).toNat = x.toNat % 4 := by
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_and]
+  have : (BitVec.ofNat 64 3).toNat = 3 := rfl
+  rw [this, show (3 : Nat) % 2 ^ 32 = 2 ^ 2 - 1 by rfl, Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+theorem mask_toNat (x : BitVec 64) (h : x.toNat < 2 ^ 55) :
+    (BinOp.apply .and .W64 x (BitVec.ofNat 64 36028797018963964)).toNat = x.toNat - x.toNat % 4 := by
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
+  have : (BitVec.ofNat 64 36028797018963964).toNat = 36028797018963964 := rfl
+  rw [this]
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, show x.toNat - x.toNat % 4 = x.toNat / 2 ^ 2 * 2 ^ 2 by omega, Nat.testBit_mul_two_pow]
+  by_cases h55 : 55 ≤ i
+  · have h1 : x.toNat.testBit i = false :=
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by omega) h55))
+    have h2 : Nat.testBit 36028797018963964 i = false :=
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (by decide : 36028797018963964 < 2 ^ 55)
+        (Nat.pow_le_pow_right (by omega) h55))
+    rw [h1, h2]
+    by_cases h2 : 2 ≤ i
+    · simp only [Nat.testBit_div_two_pow, show i - 2 + 2 = i by omega, h1, h2, decide_true, Bool.and_false]
+    · simp [h2]
+  · by_cases h2 : 2 ≤ i
+    · simp only [Nat.testBit_div_two_pow, show i - 2 + 2 = i by omega, h2, decide_true, Bool.true_and]
+      have : Nat.testBit 36028797018963964 i = true :=
+        (by decide : ∀ i < 55, 2 ≤ i → Nat.testBit 36028797018963964 i = true) i (by omega) h2
+      rw [this, Bool.and_true]
+    · have : Nat.testBit 36028797018963964 i = false :=
+        (by decide : ∀ i < 2, Nat.testBit 36028797018963964 i = false) i (by omega)
+      simp [this, h2]
+
+theorem s384_toNat {x : BitVec 64} (h : x.toNat < 4) :
+    (BinOp.apply .add .W64 (BinOp.apply .shl .W32 x (BitVec.ofNat 64 7))
+      (BinOp.apply .mul .W64 (BinOp.apply .shl .W32 x (BitVec.ofNat 64 7)) (BitVec.ofNat 64 2))).toNat =
+      384 * x.toNat := by
+  have h7 : shiftCount .W32 (BitVec.ofNat 64 7) = 7 := by decide
+  have e1 : (ext .W32 (low .W32 x <<< 7)).toNat = x.toNat * 2 ^ 7 := by
+    simp only [ext, low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    have : x.toNat % 2 ^ 32 = x.toNat := Nat.mod_eq_of_lt (by omega)
+    rw [this]
+    rw [Nat.mod_eq_of_lt (by omega : x.toNat * 2 ^ 7 < 2 ^ 32), Nat.mod_eq_of_lt (by omega : x.toNat * 2 ^ 7 < 2 ^ 64)]
+  simp only [BinOp.apply, low_W64, ext_W64, h7]
+  rw [BitVec.toNat_add, BitVec.toNat_mul, e1]
+  have : (BitVec.ofNat 64 2).toNat = 2 := rfl
+  rw [this]
+  omega
+
+theorem sNext_eq {b c : BitVec 64} (h : 384 * (c.toNat + 4) < 2 ^ 64) :
+    BinOp.apply .add .W64 b (BinOp.apply .shl .W64 (BinOp.apply .add .W64
+      (BinOp.apply .add .W64 (BitVec.ofNat 64 4) c)
+      (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 4) c) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 7)) =
+      b + BitVec.ofNat 64 (384 * (c.toNat + 4)) := by
+  have h7 : shiftCount .W64 (BitVec.ofNat 64 7) = 7 := by decide
+  simp only [BinOp.apply, low_W64, ext_W64, h7]
+  refine congrArg (b + ·) ?_
+  apply BitVec.eq_of_toNat_eq
+  have h4 : (BitVec.ofNat 64 4 + c).toNat = c.toNat + 4 := by
+    rw [BitVec.toNat_add]; have : (BitVec.ofNat 64 4).toNat = 4 := rfl; rw [this]; omega
+  have h2 : (BitVec.ofNat 64 2).toNat = 2 := rfl
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
+  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_add, BitVec.toNat_mul, h4, h2, BitVec.toNat_ofNat]
+  simp only [Width.bits]
+  rw [h64] at h ⊢
+  omega
 
 end
 

@@ -59,6 +59,10 @@ def TreesLive (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVe
     VecLive bk σ 24 (stG g t 0) (stG g t 1) ∧ VecLive bk σ 16 (stG g t 3) (stG g t 4) ∧
       VecLive bk σ 1536 (stG g t 7) (stG g t 8)
 
+/-- **Each tree's runs within their capacity**: the length (`stG g t 5`) no more than the capacity
+(`stG g t 3`). Part b gives it at part c's entry; it reads only ghosts every `RL` edge keeps. -/
+def RunsFit (g : Nat → BitVec 64) : Prop := ∀ t < 3, (stG g t 5).toNat ≤ (stG g t 3).toNat
+
 /-- **The `SplitEq`'s tables live** (`wSE`): `lo` (capacity 1012, pointer 1002) and `hi` (1009,
 1010), 24 bytes a value, and `lo` by groups (capacity `loQ`, `len / 8` of ghost 1000; pointer 1004),
 192 bytes a group. -/
@@ -117,6 +121,14 @@ theorem SplitEqLive.carry {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g g' 
   rw [hg 1012 (by omega) (by omega), hg 1002 (by omega) (by omega), hg 1009 (by omega) (by omega),
     hg 1010 (by omega) (by omega), hg 1000 (by omega) (by omega), hg 1004 (by omega) (by omega)]
   exact h
+
+omit [Host] in
+/-- The runs' fit across a change of ghosts that keeps 1700 to 1729. -/
+theorem RunsFit.carry {g g' : Nat → BitVec 64} (h : RunsFit g)
+    (hg : ∀ j, 1700 ≤ j → j < 1730 → g' j = g j) : RunsFit g' := fun t ht => by
+  unfold stG
+  rw [hg (1700 + 10 * t + 5) (by omega) (by omega), hg (1700 + 10 * t + 3) (by omega) (by omega)]
+  exact h t ht
 
 omit [Host] in
 /-- The trees' states across a change of ghosts that keeps 1700 to 1729. -/

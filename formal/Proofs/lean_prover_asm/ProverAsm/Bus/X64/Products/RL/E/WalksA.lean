@@ -123,7 +123,7 @@ theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .li
   rw [wTq]; decide +kernel
 
 /-- `tq`'s slots: with none (to `zs`) the capacity `0` and the count `sN`, `0`; at `posix_memalign` the
-count `sN`, not `0`; both at most `slotsMax`. -/
+count `sN`, not `0`; both at most `slotsMax`; `TOPOLOGY`'s two counts at 1404 and 1405. -/
 theorem slTq :
     (lkOk (atN zs.i) (fun l => σOf [] tq zs l.S) 1408 (some (.lit 0)) (run code jumpTargets stopsE (tq).i (tq).S) &&
       lkOk (atN zs.i) (fun l => σOf [] tq zs l.S) 1403 (some sN) (run code jumpTargets stopsE (tq).i (tq).S) &&
@@ -132,7 +132,13 @@ theorem slTq :
       lkOk (callN pm.i) (fun l => σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm l.S) 1403 (some sN)
         (run code jumpTargets stopsE (tq).i (tq).S) &&
       cdOk (callN pm.i) (cZero sN, false) (run code jumpTargets stopsE (tq).i (tq).S) &&
-      cdOk (callN pm.i) (cMax sN, false) (run code jumpTargets stopsE (tq).i (tq).S)) = true := by
+      cdOk (callN pm.i) (cMax sN, false) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] tq zs l.S) 1404 (some (.load 21 0 8)) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] tq zs l.S) 1405 (some (.load 21 8 8)) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      lkOk (callN pm.i) (fun l => σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm l.S) 1404 (some (.load 21 0 8))
+        (run code jumpTargets stopsE (tq).i (tq).S) &&
+      lkOk (callN pm.i) (fun l => σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm l.S) 1405 (some (.load 21 8 8))
+        (run code jumpTargets stopsE (tq).i (tq).S)) = true := by
   rw [wTq]; decide +kernel
 
 /-! ### `pm`: `posix_memalign`'s outcome, to the tags' setup or `handle_alloc_error` -/
@@ -143,13 +149,35 @@ theorem wePm : walkR pm [zs] [] (fun C => callee C.i) [] eStops (run code jumpTa
 theorem glPm : glOk glKeep pm [zs] [] (fun C => callee C.i) (run code jumpTargets stopsE (pm).i (pm).S) = true := by
   rw [wPm]; decide +kernel
 
-/-- `pm` to `zs`: the status `0`, the capacity the count, the count and the block kept. -/
+/-- `pm` to `zs`: the status `0`, the capacity the count, the count, `TOPOLOGY`'s two and the block kept. -/
 theorem slPm :
     (lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1408 (some (.var 1403)) (run code jumpTargets stopsE (pm).i (pm).S) &&
       lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1403 none (run code jumpTargets stopsE (pm).i (pm).S) &&
       lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1407 none (run code jumpTargets stopsE (pm).i (pm).S) &&
-      cdOk (atN zs.i) (cSt, false) (run code jumpTargets stopsE (pm).i (pm).S)) = true := by
+      cdOk (atN zs.i) (cSt, false) (run code jumpTargets stopsE (pm).i (pm).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1404 none (run code jumpTargets stopsE (pm).i (pm).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1405 none (run code jumpTargets stopsE (pm).i (pm).S)) = true := by
   rw [wPm]; decide +kernel
+
+/-! ### The slots' tags (`zOk`, `zLk`) -/
+
+theorem zoZs : zOk zs [zj, z4, z1] (run code jumpTargets stopsE (zs).i (zs).S) = true := by
+  rw [wZs]; decide +kernel
+
+theorem zoZ4 : zOk z4 [zj, z4, z1] (run code jumpTargets stopsE (z4).i (z4).S) = true := by
+  rw [wZ4]; decide +kernel
+
+theorem zoZ1 : zOk z1 [zj, z1] (run code jumpTargets stopsE (z1).i (z1).S) = true := by
+  rw [wZ1]; decide +kernel
+
+theorem zlZs : zLk zs zsSpec (run code jumpTargets stopsE (zs).i (zs).S) = true := by
+  rw [wZs]; decide +kernel
+
+theorem zlZ4 : zLk z4 z4Spec (run code jumpTargets stopsE (z4).i (z4).S) = true := by
+  rw [wZ4]; decide +kernel
+
+theorem zlZ1 : zLk z1 z1Spec (run code jumpTargets stopsE (z1).i (z1).S) = true := by
+  rw [wZ1]; decide +kernel
 
 /-! ### The walks keep the trees' groups' and the slots' ghosts (`glOk`) -/
 
