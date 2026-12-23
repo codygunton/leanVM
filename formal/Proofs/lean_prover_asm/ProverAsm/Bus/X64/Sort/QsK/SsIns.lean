@@ -66,6 +66,27 @@ theorem run_set2 {d d' : DataMem} {a : BitVec 64} {M : List T} {j : Nat} {x y : 
   rw [off, addr_add]
   apply he <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
 
+/-- A run's elements `j1` and `j2` set. -/
+theorem run_set_two {d d' : DataMem} {a : BitVec 64} {M : List T} {j1 j2 : Nat} {x y : T}
+    (hv : ElemsAt PairAt 16 d a M) (hx : PairAt d' (el a j1) x) (hy : PairAt d' (el a j2) y)
+    (hnw : a.toNat + 16 * M.length < 2 ^ 64)
+    (he : ∀ p : BitVec 64, a.toNat ≤ p.toNat → p.toNat < a.toNat + 16 * M.length →
+      (p.toNat < a.toNat + 16 * j1 ∨ a.toNat + 16 * j1 + 16 ≤ p.toNat) →
+      (p.toNat < a.toNat + 16 * j2 ∨ a.toNat + 16 * j2 + 16 ≤ p.toNat) → d'.get? p = d.get? p) :
+    ElemsAt PairAt 16 d' a ((M.set j1 x).set j2 y) := by
+  intro t ht
+  simp only [List.length_set] at ht
+  by_cases h2 : t = j2
+  · subst h2; rw [List.getElem_set_self]; exact hy
+  rw [List.getElem_set_ne (Ne.symm h2)]
+  by_cases h1 : t = j1
+  · subst h1; rw [List.getElem_set_self]; exact hx
+  rw [List.getElem_set_ne (Ne.symm h1)]
+  have hjl : 16 * t + 16 ≤ 16 * M.length := by omega
+  refine pairAt_local _ _ _ _ (hv t ht) fun u hu => ?_
+  rw [off, addr_add]
+  apply he <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+
 /-- A run's element, by `getD`. -/
 theorem run_get {d : DataMem} {a : BitVec 64} {M : List T} (hv : ElemsAt PairAt 16 d a M) {j : Nat}
     (hj : j < M.length) : PairAt d (el a j) (M.getD j default) := by
@@ -160,6 +181,18 @@ theorem e17_of [Host] {k : Nat} {A B : Cut2} {g : Nat → BitVec 64} {st : Machi
     (hok : edgeOk2 (σOf B Sy) A B 1 Sy (limOf A) = true) : gOf (σOf B Sy) (A.envAt k g st.data) 17 = g 17 := by
   show (sv _ 17).eval _ = _; rw [sv_low2 hok (by decide)]; rfl
 
+/-- An element `16` on: the one before. -/
+theorem pred_el {x s : BitVec 64} {j : Nat} (h : x + BitVec.ofNat 64 16 = el s j) (hj : 1 ≤ j) : x = el s (j - 1) := by
+  obtain ⟨j, rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+  rw [Nat.add_sub_cancel]
+  have h' : x + BitVec.ofNat 64 16 + BitVec.ofNat 64 m16 = el s j + BitVec.ofNat 64 16 + BitVec.ofNat 64 m16 := by
+    rw [h, el_succ]
+  rwa [BitVec.add_assoc, BitVec.add_assoc (el s j), show BitVec.ofNat 64 16 + BitVec.ofNat 64 m16 = 0#64 by decide,
+    BitVec.add_zero, BitVec.add_zero] at h'
+
+theorem gsOk_append {σ' l1 l2 : List (Nat × Sym)} (h : gsOk σ' (l1 ++ l2) = true) : gsOk σ' l1 = true ∧ gsOk σ' l2 = true := by
+  simpa [gsOk, List.all_append] using h
+
 /-- The ghosts an edge sets, from its check. -/
 theorem gOf_of [Kraken.Labels] {σ' l : List (Nat × Sym)} (h : gsOk σ' l = true) {j : Nat} {x : Sym} (hj : (j, x) ∈ l)
     (E : Env) : gOf σ' E j = x.eval E := by
@@ -171,6 +204,14 @@ theorem add16m (x y : BitVec 64) :
   rw [← BitVec.add_assoc x, BitVec.add_comm x, BitVec.add_assoc (BitVec.ofNat 64 m16),
     ← BitVec.add_assoc (BitVec.ofNat 64 16), show BitVec.ofNat 64 16 + BitVec.ofNat 64 m16 = 0#64 by decide,
     BitVec.zero_add]
+
+/-- `a - b` of words. -/
+theorem ofNat_sub_le {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
+    BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha,
+    Nat.mod_eq_of_lt (show b < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show a - b < 2 ^ 64 by omega)]
+  omega
 
 theorem ofInt16 : BitVec.ofInt 64 16 = BitVec.ofNat 64 16 := rfl
 theorem ofInt0 (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := BitVec.add_zero x
