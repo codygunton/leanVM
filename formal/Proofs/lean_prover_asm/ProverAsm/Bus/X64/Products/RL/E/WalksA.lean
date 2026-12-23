@@ -116,35 +116,63 @@ theorem soC944 : stackOk c944 [c967, c947] (run code jumpTargets stopsE (c944).i
 theorem weTq : walkR tq [zs] [pm] (fun C => callee C.i) [] eStops (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
-theorem lbTq : ((run code jumpTargets stopsE (tq).i (tq).S).getD []).all (fun l => match l.stop with
-    | .call lb _ => lb == "posix_memalign"
-    | _ => true) = true := by
+theorem lbTq : lbOk pm "posix_memalign" (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
-theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128)] (run code jumpTargets stopsE (tq).i (tq).S) = true := by
+theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128), (.rdx, r384 sN)]
+    (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
-/-! ### The walks keep `GroupsLive`'s ghosts (`glOk`) -/
-
-theorem glTi0 : glOk ti0 [tq] [] (fun _ => {}) (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
+/-- `tq`'s slots: with none (to `zs`) the capacity `0` and the count `sN`, `0`; at `posix_memalign` the
+count `sN`, not `0`; both at most `slotsMax`. -/
+theorem slTq :
+    (lkOk (atN zs.i) (fun l => σOf [] tq zs l.S) 1408 (some (.lit 0)) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] tq zs l.S) 1403 (some sN) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      cdOk (atN zs.i) (cZero sN, true) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      cdOk (atN zs.i) (cMax sN, false) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      lkOk (callN pm.i) (fun l => σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm l.S) 1403 (some sN)
+        (run code jumpTargets stopsE (tq).i (tq).S) &&
+      cdOk (callN pm.i) (cZero sN, false) (run code jumpTargets stopsE (tq).i (tq).S) &&
+      cdOk (callN pm.i) (cMax sN, false) (run code jumpTargets stopsE (tq).i (tq).S)) = true := by
   heavy_decide
 
-theorem glTi8535 : glOk (ti 8535) [c944] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8535).i (ti 8535).S) = true := by
+/-! ### `pm`: `posix_memalign`'s outcome, to the tags' setup or `handle_alloc_error` -/
+
+theorem wePm : walkR pm [zs] [] (fun C => callee C.i) [] eStops (run code jumpTargets stopsE (pm).i (pm).S) = true := by
   heavy_decide
 
-theorem glTi8539 : glOk (ti 8539) [c947] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8539).i (ti 8539).S) = true := by
+theorem glPm : glOk glKeep pm [zs] [] (fun C => callee C.i) (run code jumpTargets stopsE (pm).i (pm).S) = true := by
   heavy_decide
 
-theorem glSf : glOk sf [sl, cutF 8350] [] (fun _ => {}) (run code jumpTargets stopsE (sf).i (sf).S) = true := by
+/-- `pm` to `zs`: the status `0`, the capacity the count, the count and the block kept. -/
+theorem slPm :
+    (lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1408 (some (.var 1403)) (run code jumpTargets stopsE (pm).i (pm).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1403 none (run code jumpTargets stopsE (pm).i (pm).S) &&
+      lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1407 none (run code jumpTargets stopsE (pm).i (pm).S) &&
+      cdOk (atN zs.i) (cSt, false) (run code jumpTargets stopsE (pm).i (pm).S)) = true := by
   heavy_decide
 
-theorem glZj : glOk zj [c944] [] (fun _ => {}) (run code jumpTargets stopsE (zj).i (zj).S) = true := by
+/-! ### The walks keep the trees' groups' and the slots' ghosts (`glOk`) -/
+
+theorem glTi0 : glOk eKeep ti0 [tq] [] (fun _ => {}) (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
   heavy_decide
 
-theorem glC944 : glOk c944 [c967, c947] [] (fun _ => {}) (run code jumpTargets stopsE (c944).i (c944).S) = true := by
+theorem glTi8535 : glOk eKeep (ti 8535) [c944] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8535).i (ti 8535).S) = true := by
   heavy_decide
 
-theorem glTq : glOk tq [zs] [pm] (fun C => callee C.i) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
+theorem glTi8539 : glOk eKeep (ti 8539) [c947] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8539).i (ti 8539).S) = true := by
+  heavy_decide
+
+theorem glSf : glOk eKeep sf [sl, cutF 8350] [] (fun _ => {}) (run code jumpTargets stopsE (sf).i (sf).S) = true := by
+  heavy_decide
+
+theorem glZj : glOk eKeep zj [c944] [] (fun _ => {}) (run code jumpTargets stopsE (zj).i (zj).S) = true := by
+  heavy_decide
+
+theorem glC944 : glOk eKeep c944 [c967, c947] [] (fun _ => {}) (run code jumpTargets stopsE (c944).i (c944).S) = true := by
+  heavy_decide
+
+theorem glTq : glOk glKeep tq [zs] [pm] (fun C => callee C.i) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
 end
