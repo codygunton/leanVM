@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Cuts
 public meta import ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.GetKit.Leaves
 public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Tests
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -22,6 +23,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (offH)
 
 set_option Elab.async false
 
@@ -67,16 +69,16 @@ sym_walk wAfterErr2 := run code jt [exitErr2.i] afterErr2.i afterErr2.S
 def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
 
 /-- The value's cell `fp + value`. -/
-def cellE : Sym := .bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var 51))
+def cellE : Sym := .bin .add .W64 (.var 55) (.un (.bytes 0 4) .W64 (.var 60))
 
 /-- The page's index `t >> 16`. -/
-def idxO : Sym := .bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 16)
+abbrev idxO : Sym := .bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 16)
 
 /-- The cell's offset in its page, `32 (t mod 2^16)`. -/
-def offO : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)
+abbrev offO : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.var 33))) (.lit 5)
 
 /-- The second own range's test (`setae; seta; orb`): `t` past its end or below its start. -/
-def flagO : Sym :=
+abbrev flagO : Sym :=
   .bin .merge .W8
     (.bin .merge .W8 (.reg .rbp)
       (.ite (SBool.cmp .ult .W32 (.var 33) (.un (.bytes 0 4) .W64 (.var 43))).not (.lit 1) (.lit 0)))
@@ -96,9 +98,6 @@ def σCO : List (Nat × Sym) := [(22, cellOA), (48, .load 2 0 8), (36, offO)]
 
 /-- The word's lanes loaded from the cell (`GetKit.σW`'s). -/
 def σWo : List (Nat × Sym) := [(24, .load 2 0 8), (25, .load 2 8 8), (26, .load 2 16 8)]
-
-/-- The hint's offset, `fp + offset` (stack) or the pointer's cell (heap). -/
-def offH : Sym := .bin .add .W64 (.var 55) (.load 2 16 4)
 
 /-- To the loop's head from the hint: `nbits`, the bits' base. -/
 def σHS : List (Nat × Sym) := [(29, .load 2 8 4), (49, .un .trunc .W32 offH)]
@@ -245,8 +244,8 @@ theorem ok_HX : edgeOk2 [] hintR exitNext 2 wHintR.S1 [(0, 1152, 1160)] = true �
     (hintR.dirty ++ [(0, 1152, 1160)]).all (covered [] [] hintR exitNext) = true := by
   decide +kernel
 
-theorem ok_HH : edgeOk2 σHS hintR headO 2 wHintR.S2 [(0, 40, 48), (0, 1152, 1160)] = true ∧
-    (hintR.dirty ++ [(0, 40, 48), (0, 1152, 1160)]).all (covered σHS [] hintR headO) = true := by
+theorem ok_HH : edgeOk2 σHS hintR headO 2 wHintR.S2 [(0, 32, 48), (0, 1152, 1160)] = true ∧
+    (hintR.dirty ++ [(0, 32, 48), (0, 1152, 1160)]).all (covered σHS [] hintR headO) = true := by
   decide +kernel
 
 theorem ok_HB : callOk2 [(29, .load 2 8 4)] [] resHB hintR afterHB 2 wHintR.S4 limCall climHB [] =
@@ -268,6 +267,8 @@ theorem ok_BErr : callOk2 [] [] errRes afterHB afterErr2 2 wAfterHB.S0 limErrH e
 theorem ok_BE : edgeOk2 [] afterHB errH 2 wAfterHB.S1 [] = true ∧
     afterHB.dirty.all (covered [] [] afterHB errH) = true := by decide +kernel
 
+theorem ok_BR_rdx : rg wAfterHB.S2 .rdx = .un (.bytes 4 4) .W64 (.var 27) := by decide +kernel
+
 theorem ok_BR : edgeOk2 σBR afterHB reHB 2 wAfterHB.S2 [] = true ∧
     afterHB.dirty.all (covered σBR [] afterHB reHB) = true := by decide +kernel
 
@@ -275,8 +276,8 @@ theorem ok_RX : edgeOk2 [] reHB exitNext 2 wReHB.S0 [(0, 1152, 1160)] = true ∧
     (reHB.dirty ++ [(0, 1152, 1160)]).all (covered [] [] reHB exitNext) = true := by
   decide +kernel
 
-theorem ok_RH : edgeOk2 σHH reHB headO 2 wReHB.S1 [(0, 40, 48), (0, 1152, 1160)] = true ∧
-    (reHB.dirty ++ [(0, 40, 48), (0, 1152, 1160)]).all (covered σHH [] reHB headO) = true := by
+theorem ok_RH : edgeOk2 σHH reHB headO 2 wReHB.S1 [(0, 32, 48), (0, 1152, 1160)] = true ∧
+    (reHB.dirty ++ [(0, 32, 48), (0, 1152, 1160)]).all (covered σHH [] reHB headO) = true := by
   decide +kernel
 
 theorem ok_EX2 : edgeOk2 [] afterErr2 exitErr2 2 wAfterErr2.S0 [] = true ∧

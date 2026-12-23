@@ -27,29 +27,23 @@ public section
 
 variable {fp value nbits : Nat} {bits : Exec.BitsDest} {s : SegMem GPow}
 
-theorem cellAt_ok {b o : Nat} (h : b + o < maxCells) : cellAt b o = .ok (b + o) := by
-  simp only [ProverAsm.Model.Execute.cellAt, runAt, show b + o + 1 ≤ maxCells by omega, ↓reduceIte]; rfl
-
-theorem cellAt_err {b o : Nat} (h : maxCells ≤ b + o) : cellAt b o = .error .outOfMemory := by
-  simp only [ProverAsm.Model.Execute.cellAt, runAt, show ¬ b + o + 1 ≤ maxCells by omega, ↓reduceIte]; rfl
-
 /-- **The value's cell past `MAX_CELLS`.** -/
 theorem bd_cell_err (h : maxCells ≤ fp + value) :
     bitDecomposeM fp value bits nbits s = .error .outOfMemory := by
-  simp only [bitDecomposeM, cellAt_err h]; rfl
+  simp only [bitDecomposeM, Arith.cellAt_err (show ¬ fp + value < maxCells by omega)]; rfl
 
 /-- **The bits' base and the machine after it**: the loop's writes from there. -/
 theorem bd_ok {bb : Nat} {s1 : SegMem GPow} (h : fp + value < maxCells)
     (hb : bitsBaseS (M := SegMem GPow) fp bits nbits (s.observe (fp + value)).2 = .ok (bb, s1)) :
     bitDecomposeM fp value bits nbits s = .ok (putEachSeg s1 bb
       (fun j ↦ wordOf (wordBit (s.observe (fp + value)).1.word j)) nbits) := by
-  simp [bitDecomposeM, cellAt_ok h, hb]
+  simp [bitDecomposeM, Arith.cellAt_ok h, hb]
 
 /-- **The bits' base's fault.** -/
 theorem bd_err {f : Fault} (h : fp + value < maxCells)
     (hb : bitsBaseS (M := SegMem GPow) fp bits nbits (s.observe (fp + value)).2 = .error f) :
     bitDecomposeM fp value bits nbits s = .error f := by
-  simp [bitDecomposeM, cellAt_ok h, hb]
+  simp [bitDecomposeM, Arith.cellAt_ok h, hb]
 
 end
 

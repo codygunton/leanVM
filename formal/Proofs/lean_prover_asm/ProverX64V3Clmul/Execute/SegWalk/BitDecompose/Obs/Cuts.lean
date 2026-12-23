@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64), to the loop: the cuts
@@ -37,37 +38,28 @@ events' length and pointer, `40` to `43` the own ranges, `44` `used`, `45`, `46`
 its length; `21`, `22`, `23` the page's slot, the cell, the new event (region 2). The handler's own
 (from `50`): the hint `q` (`50`, region 2's base where the hint is a region), its value (`51`),
 `nbits` (`52`), the bits' tag and offset (`53`, `54`), `fp` (`55`), the program (`56`) and the pc
-(`57`), the next segment's first frame (`58`, `59`); the page's pointer on the first range's path
-(`48`).
+(`57`), the next segment's first frame (`58`, `59`), the hint's fields at the entry (`60` to `63`,
+`ObsKit`'s: the value, `nbits`, the bits' tag and offset); the page's pointer on the first range's
+path (`48`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (frameWords segWords hintWords)
 
 @[expose] public section
 
 /-- The frame (ghost 17) and the segment (ghost 20): `PutKit.rs`. -/
 def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
 
-/-- With the hint (ghost 50) as region 2. -/
-def rsH : List (Nat × Nat) := rs ++ [(50, 24)]
+/-- With the hint's first 24 bytes (ghost 50) as region 2: `ObsKit.rsH 24`. -/
+def rsH : List (Nat × Nat) := ObsKit.rsH 24
 
-/-- The loop's locals: the segment (`0(%rsp)`), the hint (`32`), `fp` (`64`), the program (`128`,
-`88`) and the pc (`136`, `12`). -/
-def frameWords : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 40, 8, .var 50⟩, ⟨0, 72, 8, .var 55⟩, ⟨0, 136, 8, .var 56⟩,
-    ⟨0, 144, 4, .var 57⟩, ⟨0, 96, 8, .var 56⟩, ⟨0, 20, 4, .var 57⟩]
-
-/-- The hint's fields: the value (`4`), `nbits` (`8`), the bits' tag (`12`) and offset (`16`). -/
-def hintWords : List Write :=
-  [⟨2, 4, 4, .var 51⟩, ⟨2, 8, 4, .var 52⟩, ⟨2, 12, 4, .var 53⟩, ⟨2, 16, 4, .var 54⟩]
-
-/-- The segment's words the observe reads: the own ranges, the page table, the next segment's
-first frame. -/
-def segWords : List Write :=
-  [⟨1, 224, 4, .var 40⟩, ⟨1, 228, 4, .var 41⟩, ⟨1, 232, 4, .var 42⟩, ⟨1, 236, 4, .var 43⟩,
-    ⟨1, 72, 8, .var 45⟩, ⟨1, 80, 8, .var 46⟩, ⟨1, 240, 4, .var 58⟩, ⟨1, 244, 4, .var 59⟩]
+/-- The hint's fields `(offset, bytes, value)`: the value (`4`), `nbits` (`8`), the bits' tag
+(`12`) and offset (`16`), ghosts `60` to `63` (`ObsKit.hintWords`). -/
+def fsOf (value nbits tag off : Nat) : List (Nat × Nat × Nat) :=
+  [(4, 4, value), (8, 4, nbits), (12, 4, tag), (16, 4, off)]
 
 /-- Where the handler writes: a callee's return slot, `24(%rsp)` to `48`, the word at `48`, the
 error at `192`, the fault at `528`, `heap_base`'s copy at `848`, the bits' base at `1144`, the
@@ -100,7 +92,7 @@ def words : List Write := frameWords ++ segWords
 /-- `.LBB520_68`, the handler's entry: RDI the hint, R10 the segment. -/
 def entry : Cut2 :=
   mkCut 467 rsH [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)]
-    (words ++ hintWords) (ro := [2]) (ret := 481)
+    (words ++ hintWords (fsOf 0 0 0 0)) (ro := [2]) (ret := 481)
 
 /-- After `ExecError::new` (the value's cell past `MAX_CELLS`): the error's word (ghost 40) and
 its `u32` at `200(%rsp)` (ghost 42). -/
@@ -112,8 +104,8 @@ def exitErr : Cut2 :=
   mkCut 9593 rs [(.rsp, .ptr 0 8), (.rax, .var 40), (.rbx, .un (.bytes 0 4) .W64 (.var 42))]
     (frameWords ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩])
 
-/-- `.LBB520_72`: RBX the cell `t`. -/
-def own1 : Cut2 := mkCut 485 rs [(.rsp, .ptr 0 8), (.rbx, .var 33)] words
+/-- `.LBB520_72`: RBX the cell `t`; `Segment::over` returns to 1506. -/
+def own1 : Cut2 := mkCut 485 rs [(.rsp, .ptr 0 8), (.rbx, .var 33)] words (ret := 1506)
 
 /-- The page table's slot's address, `pgt + 8 (t >> 16)` (`PutKit.pg_leaf`'s). -/
 def slotSym : Sym := mkAdd64 (.var 45) (mkBin .mul .W64 (.var 37) (.lit 8))
