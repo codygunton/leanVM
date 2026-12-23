@@ -80,17 +80,17 @@ def segBytes : Nat := 272
 `24`, `48`), its empty `overlay`, `links` and cache (`HashMap::default()`, at `120`, `152`, `192`:
 hashbrown's static empty group `e` and bucket mask `0`) and `nbump` `0` (at `265`); an empty
 `Vec<Lanes>`. The segment's tables then own no block and read only the static empty group. -/
-structure FreshAt (d : DataMem) (ra sa la : BitVec 64) : Prop where
+structure FreshAt (d : DataMem) (ra sa la e : BitVec 64) : Prop where
   rows : ∀ i < 6, WordAt d (ra + BitVec.ofNat 64 (48 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (56 + 32 * i)) 8 8 ∧
     WordAt d (ra + BitVec.ofNat 64 (64 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (72 + 32 * i)) 8 0
   prof : WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
   vecs : WordAt d sa 8 0 ∧ WordAt d (sa + 24#64) 8 0 ∧ WordAt d (sa + 48#64) 8 0
-  cacheCtrl : ∃ e : Nat, WordAt d (sa + 192#64) 8 e ∧ WordAt d (sa + 200#64) 8 0 ∧
+  cacheCtrl : WordAt d (sa + 192#64) 8 e.toNat ∧ WordAt d (sa + 200#64) 8 0 ∧
     WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0 ∧
-    WordAt d (sa + 120#64) 8 e ∧ WordAt d (sa + 128#64) 8 0 ∧
-    WordAt d (sa + 152#64) 8 e ∧ WordAt d (sa + 160#64) 8 0
+    WordAt d (sa + 120#64) 8 e.toNat ∧ WordAt d (sa + 128#64) 8 0 ∧
+    WordAt d (sa + 152#64) 8 e.toNat ∧ WordAt d (sa + 160#64) 8 0
   nbump : WordAt d (sa + 265#64) 1 0
   lanes : WordAt d la 8 0 ∧ WordAt d (la + 8#64) 8 8 ∧ WordAt d (la + 16#64) 8 0
 
@@ -113,7 +113,8 @@ with the laws the worker needs:
   exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes, the blocks and the
   read-only data `ro` (an empty table's control bytes are hashbrown's static empty group), wherever
   they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
-  streams', the counts' and the seeds' blocks (`heap_init`). An out's representation (`OutAt`)
+  streams', the counts' and the seeds' blocks, their empty tables at a static group `e` among `ro`
+  (`heap_init`). An out's representation (`OutAt`)
   whose objects own `bl` reads only the out's bytes, the blocks, the shared reads and `ro`
   (`out_frame`); and the objects copied into an out's bytes, their blocks, the shared reads and `ro`
   unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
@@ -138,8 +139,9 @@ structure WalkKit (T : Type) where
     (∀ i < 24, d'.get? (la' + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
     (∀ p, InRegions bl p → d'.get? p = d.get? p) →
     (∀ p, InRegions ro p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
-  heap_init : ∀ d ra sa la (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
-    SegAt d sa x g → FreshAt d ra sa la → g.cache = (fun _ ↦ none) → g.pending = #[] →
+  heap_init : ∀ d ra sa la e (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
+    SegAt d sa x g → FreshAt d ra sa la e → (∀ p, InRange e 16 p → InRegions ro p) →
+    (x.seeds.mask = 0 → x.seedCtrl = e) → g.cache = (fun _ ↦ none) → g.pending = #[] →
     g.nbump = 0 → Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
   out_frame : ∀ d d' o x (g : SegOut) bl,
     Heap d o (o + 288#64) (o + 560#64) g.1 g.2.1 g.2.2 bl → OutAt d o x g →
@@ -667,6 +669,9 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m (S + workerFrame) r.1 r.2
   /-- The kit's read-only data (`WalkKit.ro`, which its laws keep) is among `walkConsts`. -/
   kitRo : ∀ q, InRegions K.ro q → InRegions walkConsts q
+  /-- hashbrown's static empty group, which the fresh segment's empty tables point to, is among
+  the kit's read-only data (`heap_init`). -/
+  kitGroup : ∀ q, InRange (addrOf emptyGroupLabel) 16 q → InRegions K.ro q
   /-- The read-only data (`walkConsts`, `segConsts`) is none of what the worker writes, the page
   pointers, the pages (`WorkerT`) or the shared reads. -/
   roApart : ∀ r ∈ walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →

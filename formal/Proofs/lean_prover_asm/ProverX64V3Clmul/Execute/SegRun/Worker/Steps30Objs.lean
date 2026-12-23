@@ -397,7 +397,7 @@ theorem rows_mem {i : Nat} (hi : i < 6) :
 
 omit [GPowTable T] [SharedGPowTable T] he hhi hv in
 /-- **The fresh objects' words** (`FreshAt`). -/
-theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) := by
+theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) (addrOf emptyGroupLabel) := by
   have L : ∀ {o n x : Nat}, (⟨0, o, n, .lit x⟩ : Write) ∈ atW.words → 8 ≤ o → x < 2 ^ (8 * n) →
       n ≤ 8 → WordAt d.dmem (c.fw o) n x := fun hm h8 hx hn ↦ hF.lit hm h8 hx hn
   have e : ∀ a o, c.fw a + BitVec.ofNat 64 o = c.fw (a + o) := fun a o ↦ fb_add c a o
@@ -405,8 +405,7 @@ theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) := by
       WordAt d.dmem (c.fw o) 8 (addrOf emptyGroupLabel).toNat := fun hm h8 ↦ hF.group hm h8
   have nb := hF.part (o := 488) (n := 2) (s := .lit 0) (j := 1) (m := 1) (mem_segW (by simp [segInitWords])) (by decide)
     (by decide)
-  refine ⟨fun i hi ↦ ?_, ?_, ⟨?_, ?_, ?_⟩, ⟨(addrOf emptyGroupLabel).toNat, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩⟩
+  refine ⟨fun i hi ↦ ?_, ?_, ⟨?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩⟩
   · obtain ⟨m1, m2, m3, m4⟩ := rows_mem hi
     rw [e, e, e, e, show 496 + (48 + 32 * i) = 544 + 32 * i by omega,
       show 496 + (56 + 32 * i) = 552 + 32 * i by omega,
@@ -523,7 +522,12 @@ theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} 
     exact c.K.entries_next _ _ _ _ (c.K.entries_frame c.m0.dmem d.dmem _ _ (he.stream _ hs).2
       fun p hp ↦ hmid.read he hhi (.inr (.inl hp)))
   · rw [← objBlocks_eq he hO hSD hCD]
-    exact c.K.heap_init _ _ _ _ _ _ _ _ _ _ _ hrun hseg (freshAt_of hF) rfl rfl rfl
+    refine c.K.heap_init _ _ _ _ _ _ _ _ _ _ _ _ hrun hseg (freshAt_of hF) he.kitGroup ?_ rfl rfl rfl
+    show (t0.retain keepSeed).mask = 0 → g 61 = _
+    rw [retain_mask t0 keepSeed]
+    rcases hO.seeds0.blk with ⟨-, -, h61, -⟩ | ⟨h3, -⟩
+    · exact fun _ ↦ h61
+    · omega
   · rw [show (72#64 : BitVec 64) = BitVec.ofNat 64 72 from rfl, e]
     exact hF.ptr hv (mem_segW (by simp [segInitWords])) (by decide) hO.pages
   · rw [show (80#64 : BitVec 64) = BitVec.ofNat 64 80 from rfl, e]
