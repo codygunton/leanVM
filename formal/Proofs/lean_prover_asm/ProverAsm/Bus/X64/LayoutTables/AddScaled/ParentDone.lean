@@ -205,18 +205,22 @@ theorem fit_done (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {h
     · exact .inl (hPbl q h')
   have hW' : World rt σ0 m0 tf σ ⟨(plug cx P).entries⟩ (some (plug cx P)) [] d := by
     obtain ⟨hrt, hdf', ⟨rest, h1, h2⟩, hnew, hpw'⟩ := hWM'
+    -- a leaf `self` grew no root above it: the parent's split needs twelve terms
+    have hgrow : HeightsAt d0.dmem (reg m0 .rdi) 1 0 ∨ 12 ≤ (fk f g kk).terms.length →
+        12 ≤ (plug cx P).entries.length := fun hh => by
+      show 12 ≤ (plug cx P).entries.length
+      rw [hlenT]
+      rcases hh with hh | hh
+      · exfalso
+        obtain ⟨v, hv, hle⟩ := hh 0 (by omega)
+        have := usizeAt_same hv hH0
+        omega
+      · omega
     refine ⟨hrt, hdf', ⟨hl + 1 + cx.length, hroot, hheight, by rw [hlenT]; exact hlenN, hTd, rfl⟩,
       show TermsSorted _ by rw [hent]; exact entryAdd_sorted _ _ _ hTs,
       ⟨rest, h1, h2.trans (hperm.append_right rest).symm⟩, fun b hb => hnew b (hperm.mem_iff.mp hb),
-      (hperm.pairwise_iff fun h => apart_symm h).mpr hpw', fun h0 => .inr ?_⟩
-    show 12 ≤ (plug cx P).entries.length
-    rw [hlenT]
-    rcases hht h0 with hh | hh
-    · exfalso
-      obtain ⟨v, hv, hle⟩ := hh 0 (by omega)
-      have := usizeAt_same hv hH0
-      omega
-    · omega
+      (hperm.pairwise_iff fun h => apart_symm h).mpr hpw', fun h0 => .inr (hgrow (hht.1 h0)),
+      fun h0 => .inr (.inl (hgrow ((hht.2 h0).imp_right fun h => h.resolve_right fun h => nomatch h)))⟩
   -- the key's leaf below `insP`
   set idx : Nat := if side then i else i + 1 with hidx
   have hplugP : plug (pH ++ [(P, idx)]) nd = P := insP_plug (p := .mk a ks es) hi hpH

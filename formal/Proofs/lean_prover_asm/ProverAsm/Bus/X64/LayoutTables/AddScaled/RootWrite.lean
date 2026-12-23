@@ -364,18 +364,21 @@ theorem rp4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     omega
   have hW' : World rt σ0 m0 tf σ ⟨T'.entries⟩ (some T') [] st'.data := by
     obtain ⟨hrt, hdf', ⟨rest, h1, h2⟩, hnew, hpw'⟩ := hWM'
+    -- a leaf `self` grew no root above it: the root's split needs twelve terms
+    have hgrow : HeightsAt d0.dmem (reg m0 .rdi) 1 0 ∨ 12 ≤ (fk f g kk).terms.length → 12 ≤ T'.entries.length :=
+      fun hh => by
+        rw [hlenT, ← hTe]
+        rcases hh with hh | hh
+        · obtain ⟨v, hv, hle⟩ := hh 0 (by omega)
+          have := usizeAt_same hv hH
+          have := h11 (by simp at this ⊢; omega)
+          omega
+        · rw [hTe]; omega
     refine ⟨hrt, hdf', ⟨hl + 1, hroot5, hheight, by rw [hlenT]; exact hlenN, hroot, rfl⟩,
       show TermsSorted _ by rw [hent]; exact entryAdd_sorted _ _ _ hTs,
       ⟨rest, h1, h2.trans (hperm.append_right rest).symm⟩, fun b hb => hnew b (hperm.mem_iff.mp hb),
-      (hperm.pairwise_iff fun h => apart_symm h).mpr hpw', fun h0 => .inr ?_⟩
-    show 12 ≤ T'.entries.length
-    rw [hlenT, ← hTe]
-    rcases hht h0 with hh | hh
-    · obtain ⟨v, hv, hle⟩ := hh 0 (by omega)
-      have := usizeAt_same hv hH
-      have := h11 (by simp at this ⊢; omega)
-      omega
-    · rw [hTe]; omega
+      (hperm.pairwise_iff fun h => apart_symm h).mpr hpw', fun h0 => .inr (hgrow (hht.1 h0)),
+      fun h0 => .inr (.inl (hgrow ((hht.2 h0).imp_right fun h => h.resolve_right fun h => nomatch h)))⟩
   -- the key's leaf below the new root
   set i : Nat := if side then 0 else 1 with hi
   have hplug : plug (pH ++ [(T', i)]) nd = T' := by

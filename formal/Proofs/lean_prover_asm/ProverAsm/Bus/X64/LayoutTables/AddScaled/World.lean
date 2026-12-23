@@ -90,10 +90,12 @@ theorem world_frame (hW : World rt σ0 m0 tf σ fc n xs d) (hk : Kept d.dmem d'.
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) (hdf : d'.df = false) :
     World rt σ0 m0 tf σ fc n xs d' := by
   obtain ⟨hrt, -, hfa, hso, hsw, hnew, hpw, hht⟩ := hW
+  have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
   refine ⟨hrt.frame hs hk (fun a h => (hR a h).1) hg, hdf,
     formAt_congr hfa fun p hp => hs p fun hr => hp fun h => h.elim (hR p hr).2.1 (hR p hr).2.2,
-    hso, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw, fun h0 => ?_⟩
-  refine (hht h0).imp_left fun h i hi => ?_
+    hso, hsw, fun b hb => (hnew b hb).imp id fun h => h.kept hk, hpw,
+    fun h0 => (hht.1 h0).imp_left hHk, fun h0 => (hht.2 h0).imp_left hHk⟩
+  intro h i hi
   obtain ⟨v, hv, hle⟩ := h i hi
   obtain rfl : i = 0 := by omega
   exact ⟨v, Clone.usizeAt_congr hs hv fun j hj hr => (hR _ hr).2.1 (word_in (by omega) hj), hle⟩
@@ -135,9 +137,11 @@ theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr :
     · exact hb.2.2 (callee_out hC hSr hd h).2.2
     · exact ha.elim (hG a h).2.1 (hG a h).2.2
     · rw [Option.isNone_iff_eq_none.mp h] at hb; exact absurd hb.1 (by simp)
+  have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
   refine ⟨⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hdf,
     formAt_congr hfa fun p hp => hpost.2.2.2.1 p fun h => hp fun h' => hnot p h' h,
-    hso, swapLive_trans hsw0 hsw, fun b hb => ?_, hpw, fun h0 => ?_⟩
+    hso, swapLive_trans hsw0 hsw, fun b hb => ?_, hpw, fun h0 => (hht.1 h0).imp_left hHk,
+    fun h0 => (hht.2 h0).imp_left hHk⟩
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt.2 a h
     · exact .inr (unm_of_kept hk0 h)
@@ -146,7 +150,7 @@ theorem world_post (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr :
     · refine (hnew0 b (List.mem_append_left _ hb)).imp id fun h => newBlk_post h hpost hk fun i hi hg => ?_
       exact (hG _ hg).2.2 ⟨b, hb, Clone.inRange_add hi⟩
     · exact .inr (hnew b hb)
-  · refine (hht h0).imp_left fun h i hi => ?_
+  · intro h i hi
     obtain ⟨v, hv, hle⟩ := h i hi
     obtain rfl : i = 0 := by omega
     exact ⟨v, Clone.usizeAt_congr hpost.2.2.2.1 hv fun j hj hr => hnot _ (.inl (word_in (by omega) hj)) hr, hle⟩

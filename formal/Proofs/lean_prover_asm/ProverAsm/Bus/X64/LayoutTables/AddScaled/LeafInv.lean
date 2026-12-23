@@ -84,12 +84,6 @@ theorem esAt_copied {d d' : DataMem} {s t : BitVec 64} {n o : Nat} {x : E}
   ⟨by simpa using hnw, bytesAt_copied hc hb.2 (by rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length]; simpa using h)⟩
 
 
-/-- A `usize` at an address is one value. -/
-theorem usizeAt_same {d : DataMem} {a : BitVec 64} {x y : Nat} (hx : UsizeAt d a x) (hy : UsizeAt d a y) :
-    x = y := by
-  have e := congrArg BitVec.toNat ((word_of_usizeAt hx).symm.trans (word_of_usizeAt hy))
-  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.1, Nat.mod_eq_of_lt hy.1] at e
-
 /-! ## The gap -/
 
 /-- A leaf in memory has no gap. -/
@@ -588,17 +582,19 @@ theorem world_plug (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
   subst hH0e
   have hbo : BlocksOk (plug cx nd).blocks :=
     ⟨(List.pairwise_append.mp hpw).1, fun b hb => world_nowrap hpre hW (List.mem_append_left _ hb)⟩
+  have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
   refine ⟨hrt.frame hs hk (fun p hp => (hRnot p hp).1) (fun l hl t ht hp => (hRnot _ hp).2.2.2 l hl t ht rfl),
     hdf, ⟨h + cx.length, ?_, usizeAt_congr hs hH (hs16 8 (by omega)), hlen,
       nodeAt_plug cx hok hT0 hbo hn' ha hs fun p hp => (hRnot p hp).2.2.1.imp_right fun h1 ⟨b, hb, hr⟩ =>
         h1 ⟨b, List.mem_append_left _ hb, hr⟩, hfc⟩, hso,
     ?_, fun b hb => (hnew b (hperm.mem_iff.mp hb)).imp id fun h => h.kept hk,
-    (hperm.pairwise_iff fun {_ _} h => apart_symm h).mpr hpw, fun h0 => ?_⟩
+    (hperm.pairwise_iff fun {_ _} h => apart_symm h).mpr hpw, fun h0 => (hht.1 h0).imp hHk fun h12 => by omega,
+    fun h0 => (hht.2 h0).imp hHk (Or.imp (fun h12 => by omega) fun h => nomatch h)⟩
   · rw [addr_plug cx nd nd' ha]
     exact usizeAt_congr hs hroot fun i hi => by simpa [off] using hs16 0 (by omega) i hi
   · obtain ⟨rest, h1, h2⟩ := hsw
     exact ⟨rest, h1, h2.trans (hperm.append_right rest).symm⟩
-  · refine (hht h0).imp (fun hh i hi => ?_) fun h12 => by omega
+  · intro hh i hi
     obtain ⟨v, hv, hle⟩ := hh i hi
     obtain rfl : i = 0 := by omega
     exact ⟨v, usizeAt_congr hs hv (hs16 8 (by omega)), hle⟩

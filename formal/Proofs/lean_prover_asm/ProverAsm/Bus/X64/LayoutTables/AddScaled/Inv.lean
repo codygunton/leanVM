@@ -56,14 +56,16 @@ variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g 
 
 /-- **The world at a cut**: the runtime at `σ`; `self` holds the sorted form `fc` in the tree `n`; `n`'s
 blocks and the spare blocks `xs` replace `tf`'s among the live blocks, each `tf`'s or handed out since the
-entry, pairwise apart; a leaf `self` stays a leaf while it has at most eleven terms. -/
+entry, pairwise apart; a leaf `self` stays a leaf while it has at most eleven terms, and so does a null-root one
+once its root is allocated (a leaf, height `0`). -/
 def World (σ : RtState) (fc : FormRs) (n : Option Node) (xs : List (BitVec 64 × Nat)) (d : MachineData) :
     Prop :=
   RtOk rt σ0 m0 σ d ∧ d.df = false ∧ FormAt d.dmem (reg m0 .rdi) fc n ∧ fc.Sorted ∧
     SwapLive σ0 σ (formBlocks tf) (formBlocks n ++ xs) ∧
     (∀ b ∈ formBlocks n ++ xs, b ∈ formBlocks tf ∨ NewBlk σ0 m0 σ d b.1 b.2) ∧
     (formBlocks n ++ xs).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    (HeightsAt m0.dmem (reg m0 .rdi) 1 0 → HeightsAt d.dmem (reg m0 .rdi) 1 0 ∨ 12 ≤ fc.terms.length)
+    (HeightsAt m0.dmem (reg m0 .rdi) 1 0 → HeightsAt d.dmem (reg m0 .rdi) 1 0 ∨ 12 ≤ fc.terms.length) ∧
+    (UsizeAt m0.dmem (reg m0 .rdi) 0 → HeightsAt d.dmem (reg m0 .rdi) 1 0 ∨ 12 ≤ fc.terms.length ∨ n = none)
 
 /-- **The world's runtime part**: the runtime at `σ`; the blocks `bl` replace `tf`'s among the live
 blocks, each `tf`'s or handed out since the entry, pairwise apart. `World` is this with `self`'s form in

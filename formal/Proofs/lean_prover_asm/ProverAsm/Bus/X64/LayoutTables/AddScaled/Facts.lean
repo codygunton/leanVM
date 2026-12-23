@@ -58,6 +58,12 @@ theorem word_in {a : BitVec 64} {o n i : Nat} (h : o + 8 ≤ n) (hi : i < 8) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact Clone.inRange_add (by omega)
 
+/-- A `usize` at an address is one value. -/
+theorem usizeAt_same {d : DataMem} {a : BitVec 64} {x y : Nat} (hx : UsizeAt d a x) (hy : UsizeAt d a y) :
+    x = y := by
+  have e := congrArg BitVec.toNat ((word_of_usizeAt hx).symm.trans (word_of_usizeAt hy))
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.1, Nat.mod_eq_of_lt hy.1] at e
+
 /-- **A form is kept** by memory that agrees on its 24 bytes and its tree's blocks. -/
 theorem formAt_congr {d d' : DataMem} {a : BitVec 64} {fm : FormRs} {t : Option Node} (hf : FormAt d a fm t)
     (hs : SameOutside d d' fun p => ¬(InRange a 24 p ∨ InRegions (formBlocks t) p)) : FormAt d' a fm t := by

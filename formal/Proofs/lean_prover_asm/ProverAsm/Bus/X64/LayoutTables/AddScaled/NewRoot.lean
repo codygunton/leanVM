@@ -156,13 +156,16 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       formBlocks none ++ ((g' 39, 544) :: xs) := by
     rw [hxs]; simp [formBlocks, blocks_mk, Node.size]
   have hW' : World rt σ0 m0 tf σ ⟨[(m, 0)]⟩ (some (.mk (g' 39) [(⟨m.length, g' 28⟩, m, 0)] [])) [] st'.data := by
+    -- `self`'s height word `0`, written
+    have hHk : HeightsAt st'.data.dmem (reg m0 .rdi) 1 0 := ?_
     refine ⟨hW.1.frame hs hk (fun p hp => (world_byte hpre hS hA.kept hW (hRw p hp)).2.1)
         (fun l hl i hi hp => world_not_got hpre hW (hRw _ hp) hl hi rfl),
       by rw [df_leaf hm]; exact hW.2.1, hfa, List.pairwise_singleton _ _, by rw [hbl]; exact hW.2.2.2.2.1,
       fun b hb => (hW.2.2.2.2.2.1 b (by rw [← hbl]; exact hb)).imp id fun h => h.kept hk,
-      by rw [hbl]; exact hW.2.2.2.2.2.2.1, fun _ => .inl fun i hi => ⟨0, ?_, le_rfl⟩⟩
+      by rw [hbl]; exact hW.2.2.2.2.2.2.1, fun _ => .inl hHk, fun _ => .inl hHk⟩
+    intro i hi
     obtain rfl : i = 0 := by omega
-    exact hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by heavy_decide) rfl
+    exact ⟨0, hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by heavy_decide) rfl, le_rfl⟩
   -- the ghosts
   have hg : ∀ j, j ≠ 30 → j ≠ 49 → gOf σer2 (er2.envAt k g' st.data) j = g' j := fun j h1 h2 => by
     rw [gOf, sv_of_not_mem _ (by simp; omega)]; rfl

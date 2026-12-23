@@ -98,6 +98,28 @@ theorem exit_frame (hS : 368 ≤ S) (hC : Ctx rt 368 S (xs0 m0 tf) σ0 m0)
   · exact hout a h
   · exact .inr (.inr (.inr h))
 
+omit [Host] in
+/-- `entryAdd` gives an entry. -/
+theorem entryAdd_ne : ∀ (ts : List (List Nat × E)) (m : List Nat) (v : E), entryAdd ts m v ≠ []
+  | [], _, _ => by simp [entryAdd]
+  | (m', c) :: rest, m, v => by simp only [entryAdd]; split <;> simp
+
+omit [Host] in
+/-- A sum with `other`'s terms has terms. -/
+theorem addScaled_ne {f g : FormRs} {w : E} (hg : g.terms ≠ []) : (f.addScaled g w).terms ≠ [] := by
+  obtain ⟨fs⟩ := f
+  obtain ⟨gs⟩ := g
+  show gs.foldl (fun acc t ↦ entryAdd acc t.1 (w * t.2)) fs ≠ []
+  obtain ⟨t, rest, rfl⟩ := List.exists_cons_of_ne_nil hg
+  rw [List.foldl_cons]
+  have key : ∀ (l : List (List Nat × E)) (acc : List (List Nat × E)), acc ≠ [] →
+      l.foldl (fun acc t ↦ entryAdd acc t.1 (w * t.2)) acc ≠ [] := by
+    intro l
+    induction l with
+    | nil => exact fun _ h => h
+    | cons t' l ih => exact fun acc _ => ih _ (entryAdd_ne _ _ _)
+  exact key rest _ (entryAdd_ne _ _ _)
+
 /-- **The return**: a `ret` leaf from a cut whose region 0 is the frame, its writes on the frame or born
 regions, the world after it holding `f.addScaled g 1` and no spare block. -/
 theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
@@ -120,7 +142,7 @@ theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
   rw [List.append_nil] at hsw hpw
   refine .inl ⟨e1, e2, σ, n, ⟨e3, hrt.1.1, hrt.1.2.1, hfr, fun p ho => ?_, hrt.1.2.2⟩,
-    hfa, hsw, fun b hb => ?_, hpw, fun h0 hle => (hht h0).resolve_right (by omega),
+    hfa, hsw, fun b hb => ?_, hpw, fun h0 hle => ?_,
     fun p ⟨r, hr, hin⟩ => hnown p ⟨r, by rw [List.mem_singleton.mp hr]; exact List.mem_cons_self, hin⟩, hdf⟩
   · exact (hrt.2 p ho).imp_right .inl
   · rcases hnew b (List.mem_append_left _ hb) with hb | hb
@@ -134,6 +156,12 @@ theorem ret_world (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
           rcases (hb.2.2 i hi).1 with h | h
           · exact ho0 h
           · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0⟩⟩
+  · rcases h0 with h0 | ⟨h0, hg⟩
+    · exact (hht.1 h0).resolve_right (by omega)
+    · rcases hht.2 h0 with h | h | rfl
+      · exact h
+      · omega
+      · exact absurd hfa.2.2 (addScaled_ne hg)
 
 /-- **The return** from a cut whose region 0 is the frame (a `Std0` cut's, `rs0_of_std`, or the entry's),
 its writes on the frame, the world holding `f.addScaled g 1` and no spare block. -/

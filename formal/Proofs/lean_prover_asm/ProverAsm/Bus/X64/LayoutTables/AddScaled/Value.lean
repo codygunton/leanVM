@@ -306,6 +306,7 @@ theorem world_setVal (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
     simpa [off] using hself 0 (by omega) j hj
   have hlen : fc'.terms.length = fc.terms.length := by
     rw [← he, plug_len ctx (setKey_len _ i _), hplug, hfc]
+  have hHk : HeightsAt d.dmem (reg m0 .rdi) 1 0 → HeightsAt d'.dmem (reg m0 .rdi) 1 0 := ?_
   refine ⟨hrt.frame hs hk (fun p hp => (hR p hp).elim (fun h => (hbt _ (hvT _ h)).1) (·.1))
       (fun l hl j hj hr => (hR _ hr).elim (fun h => (hbt _ (hvT _ h)).2.2 l hl j hj rfl) fun h => h.2.2.2 l hl j hj rfl),
     hdf, ⟨hl + ctx.length, by
@@ -314,13 +315,14 @@ theorem world_setVal (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
       exact Clone.usizeAt_congr hs h0 hself0, Clone.usizeAt_congr hs h8 (hself 8 (by omega)),
       by rw [hlen]; exact Clone.usizeAt_congr hs h16 (hself 16 (by omega)), hnT', he⟩, hso,
     by show SwapLive σ0 σ _ ((plug ctx _).blocks ++ []); rw [hTb]; exact hsw,
-    fun b hb => ?_, by show ((plug ctx _).blocks ++ []).Pairwise _; rw [hTb]; exact hpw, fun h0' => ?_⟩
+    fun b hb => ?_, by show ((plug ctx _).blocks ++ []).Pairwise _; rw [hTb]; exact hpw,
+    fun h0' => by rw [hlen]; exact (hht.1 h0').imp_left hHk,
+    fun h0' => by rw [hlen]; exact ((hht.2 h0').imp_left hHk).imp_right (Or.imp_right fun h => nomatch h)⟩
   · have hb' : b ∈ formBlocks (some T) ++ [] := by
       have : b ∈ (plug ctx ((Node.mk a ks es).setKey i (ks[i].1, x))).blocks ++ [] := hb
       rw [hTb] at this; exact this
     exact (hnew b hb').imp id fun h => h.kept hk
-  · rw [hlen]
-    refine (hht h0').imp_left fun h j hj => ?_
+  · intro h j hj
     obtain ⟨w, hw, hle⟩ := h j hj
     obtain rfl : j = 0 := by omega
     exact ⟨w, Clone.usizeAt_congr hs hw (hself 8 (by omega)), hle⟩

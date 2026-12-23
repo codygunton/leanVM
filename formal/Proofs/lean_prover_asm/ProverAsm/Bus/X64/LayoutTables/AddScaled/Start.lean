@@ -124,10 +124,21 @@ theorem live_split (hpre : AddScaledPre rt S σ0 f g tf tg m0) :
 theorem world_entry (hpre : AddScaledPre rt S σ0 f g tf tg m0) : World rt σ0 m0 tf σ0 f tf [] m0 := by
   obtain ⟨hrt, hdf, -, hfa, hso, -, -, -, -, -, -, ⟨-, hpw⟩, -⟩ := pre_parts hpre
   obtain ⟨rest, hr⟩ := live_split hpre
-  exact ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hdf, hfa, hso,
+  refine ⟨⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hdf, hfa, hso,
     ⟨rest, hr, by simpa using hr⟩, fun b hb => .inl (by simpa using hb),
     by simpa using hpw.sublist (((List.sublist_append_left _ (formBlocks tg)).trans
-      (List.sublist_cons_self _ _)).trans (List.sublist_append_right _ _)), fun h => .inl h⟩
+      (List.sublist_cons_self _ _)).trans (List.sublist_append_right _ _)), fun h => .inl h, fun h => ?_⟩
+  -- a null root: no tree (a tree's root block is not at `0`)
+  cases tf with
+  | none => exact .inr (.inr rfl)
+  | some T =>
+    obtain ⟨-, hroot, -⟩ := hfa
+    have h0 : T.addr.toNat = 0 := usizeAt_same hroot h
+    have hT : (T.addr, Node.size T.edges) ∈ formBlocks (some T) := by
+      obtain ⟨a, ks, es⟩ := T
+      show _ ∈ (Node.mk a ks es).blocks
+      rw [Clone.blocks_mk]; exact List.mem_cons_self
+    exact absurd (BitVec.eq_of_toNat_eq h0) (blk_ok hpre (List.mem_append_left _ hT)).2.2.2.2.2
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) :
