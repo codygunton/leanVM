@@ -52,7 +52,7 @@ public theorem runOp_jump_taken (hc : r.fp + oc < maxCells) (hd : r.fp + od < ma
         let (fp, z) ← y.gLogOr (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0 maxCells
           (.notAGPower (readF x (r.fp + oc) (r.fp + od) (r.fp + of)).1.c0)
         pure (z, { r with pc, fp }, ks)) := by
-  rw [runOp_jump_go plan ks x r oc od of hc hd hf kc kd kf, ite_cond_eq_true _ _ (eq_true h0)]
+  rw [runOp_jump_go plan ks x r oc od of hc hd hf kc kd kf, ite_eq_left_of_eq_true _ _ (eq_true h0)]
 
 end
 

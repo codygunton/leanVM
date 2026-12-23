@@ -422,14 +422,14 @@ theorem log_d (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     · have hc' : ltC.eval (c.env m ex' [5] 0) = true := hc.1
       rw [hlt] at hc'
       have h := of_decide_eq_true hc'
-      rw [ite_cond_eq_true _ _ (eq_true h)] at hlog
+      rw [ite_eq_left_of_eq_true _ _ (eq_true h)] at hlog
       obtain ⟨hL1mem, hL1rsp, -⟩ := hL1q
       exact log_f hpl hS hlm hbaby H (Pm.quiet hwfm hm3 hL1mem hL1rsp).1 hpc3 hsame hlog h
         ((hm3.regs .rbx _ hL1bx).trans hexp)
     · have hc' : ltC.eval (c.env m ex' [5] 0) = false := hc.1
       rw [hlt] at hc'
       have h := of_decide_eq_false hc'
-      rw [ite_cond_eq_false _ _ (eq_false h)] at hlog
+      rw [ite_eq_right_of_eq_false _ _ (eq_false h)] at hlog
       obtain ⟨hon5, hst5, hk5⟩ := Pm.spill hwfm hm3 hL2rsp hL2w (by decide)
       exact herr hon5 hst5 hk5 hpc3 hlog
 
