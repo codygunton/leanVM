@@ -367,6 +367,14 @@ theorem jumpColumnNames_rs :
   decide
 
 omit [Host] in
+/-- `DEREF_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
+(`derefColumnsRs`), each name `tablesRodata`'s under a label of its own. -/
+theorem derefColumnNames_rs :
+    derefColumnNames.map (fun t => t.2.map UInt8.toNat) = derefColumnsRs.map (fun s => s.toList.map Char.toNat) ∧
+      (∀ t ∈ derefColumnNames, t ∈ tablesRodata) ∧ (derefColumnNames.map (·.1)).Nodup := by
+  decide
+
+omit [Host] in
 /-- `ARITH_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
 (`arithColumnsRs`), each name under a label of its own. -/
 theorem arithColumnNames_rs :
@@ -565,11 +573,12 @@ def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m 
 
 /-- `format_inner`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `String` holding `s ++ "_" ++ displayUsize n` (`n` in decimal), its buffer the call's new
-live block, if any; the direction flag clear. -/
+live block, if any; the result's 24 bytes, the caller's, not the runtime's after the call (`NotOwned`); the direction
+flag clear. -/
 def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' b, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
     StringAt m'.dmem (reg m .rdi) b (s ++ "_" ++ Model.Layout.Verifier.displayUsize n) ∧
-    NewBlocks S σ σ' m m' (b.block 1) ∧ m'.df = false
+    NewBlocks S σ σ' m m' (b.block 1) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 /-- **`format_inner`'s contract on `format!("{}_{}", s, n)`**, standard library code (`alloc::fmt`, the standard
 I/O and formatting class of `callees.txt`) left as a contract: the proofs take it as a hypothesis, as they take the
@@ -591,7 +600,9 @@ address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN`, `clmul`
 which `col`, `prod`, `<E as Mul>::mul` and `E::square` read, as `ProdPre` has them; its own constants
 (`tablesRodata`), at their labels apart from the stack, aligned as `tableAlign` has them, none of them the
 runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns` and `flushes_jump` read
-(`RefTableAt`). The runtime's GOT slots are `RtPre`'s. -/
+(`RefTableAt`); the constants of the `Flushes` methods it calls (`stateDerivedRodata`, `flushesRodata`), as their
+contracts have them, none of them the runtime's; `DEREF_COLUMNS`, the table of names `flushes_deref` reads. The
+runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -601,7 +612,10 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
     Statement.TablesAt m S tablesRodata ∧
     (∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
-    RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m
+    RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
+    Statement.TablesAt m S (stateDerivedRodata ++ flushesRodata) ∧
+    (∀ t ∈ stateDerivedRodata ++ flushesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary
