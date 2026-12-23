@@ -123,7 +123,7 @@ values (`hcond`, the values' length ghost 423), so `D ≥ 1`: `PBin`. -/
 theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (afterRoots a) sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
     (hm : Match (push2.envAt k g st.data) wkPush2.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + bin.i))
     (hcond : (SBool.cmp .ult .W64 (.var 423) (.lit 2)).not.eval (push2.envAt k g st.data) = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) bin
@@ -140,8 +140,8 @@ theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hla := hA.p.2.1.2.1
   have hv := values_at cut2_std hA hm valsPush2.1 hla.1
   rw [← hla.2] at hv
-  exact push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide) hA hm hpc
-    okPush2Bin (by decide) (fun _ _ => rfl) pushedPush2.1 pushedPush2.2.1 (fresh2_none (by decide))
+  exact push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide)
+    (fun _ h => h.xlanes 2) hA hm hpc okPush2Bin (by decide) (fun _ _ => rfl) id pushedPush2.1 pushedPush2.2.1 (fresh2_none (by decide))
     (ps_alias rfl rfl) (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)) fun hpr' _ => ⟨hpr', hD, hv⟩
@@ -203,7 +203,7 @@ the result the new region (own region 0, the entry's RDI). -/
 theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (afterRoots a) sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
     (hm : Match (push2.envAt k g st.data) wkPush2.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + res.i))
     (hcond : (SBool.cmp .ult .W64 (.var 423) (.lit 2)).not.eval (push2.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
@@ -244,8 +244,10 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     ⟨_, hr, inRange_add_self hi⟩
   obtain ⟨hL, hF⟩ := res_apart hpre
   have hb' : Base m0 g' st'.data := Base.next hgg hb (hm.df.trans hb.df)
-  refine push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide) hA hm hpc
-    okPush2Res (by decide) (fun j hj => hg j (by omega)) pushedPush2.2.2.1 pushedPush2.2.2.2 ?_ ?_
+  refine push_to hpre hS cut2_std cut2_std rfl rfl rfl cut3_task (by decide) cut3_task (by decide)
+    (fun _ h => h.xlanes 2) hA hm hpc okPush2Res (by decide) (fun j hj => hg j (by omega))
+    (fun h => ⟨fun t j => by rw [resσ_keep (by have := t.isLt; have := j.isLt; omega)]; exact h.1 t j, h.2⟩)
+    pushedPush2.2.2.1 pushedPush2.2.2.2 ?_ ?_
     (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)) fun hpr' _ => ⟨?_, ?_, ?_⟩

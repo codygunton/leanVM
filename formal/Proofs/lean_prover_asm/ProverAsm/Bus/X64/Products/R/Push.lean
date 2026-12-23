@@ -271,14 +271,32 @@ theorem cp_dx0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       rw [List.drop_eq_nil_of_le (by simp [dx0, dx, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)
 
-/-- **At a lane store**, the root `x` sent next: `PR` with the `ProverState`'s sponge `h`, whose
-`observe` of `x` is the run's, fewer than four scalars waiting, their count ghost 144; the roots'
-lanes. -/
+/-- **The scalar `x`'s limbs** in ghosts `xg` to `xg + 2`. -/
+def XLanes (x : E) (xg : Nat) (g : Nat → BitVec 64) : Prop := ∀ j : Fin 3, g (xg + j.val) = (x.limb j).lane.toBitVec
+
+/-- **Ghost facts `L` a push keeps**: those of ghosts other than the count, the proof's length and the
+push's 24 bytes (144 to 147). -/
+def LKeep (L : (Nat → BitVec 64) → Prop) : Prop :=
+  ∀ g g' : Nat → BitVec 64, (∀ j, j < 144 ∨ 147 < j → g' j = g j) → L g → L g'
+
+omit [Host] in
+/-- The roots' lanes (ghosts 135 to 143) are kept. -/
+theorem lanesAt_keep : LKeep (LanesAt a) := fun g g' hg h =>
+  ⟨fun t j => by rw [hg _ (.inl (by have := t.isLt; have := j.isLt; omega))]; exact h.1 t j, h.2⟩
+
+omit [Host] in
+/-- The root of tree `t`'s limbs, from the roots' lanes. -/
+theorem LanesAt.xlanes {g : Nat → BitVec 64} (h : LanesAt a g) (t : Fin 3) : XLanes (root a t) (135 + 3 * t.val) g :=
+  h.1 t
+
+/-- **At a lane store**, the scalar `x` sent next: `PR` with the `ProverState`'s sponge `h`, whose
+`observe` of `x` is the run's, fewer than four scalars waiting, their count ghost 144; the cut's ghost
+facts `L` (the roots' lanes in `R`). -/
 def PL [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (x : E)
+    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (L : (Nat → BitVec 64) → Prop) (x : E)
     (kr : Script (List E × List E)) (sp : Sponge) (bytes : List UInt8) (h : Sponge)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes h g d ∧ LanesAt a g ∧
+  PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes h g d ∧ L g ∧
     ProverAsm.Statement.Transcript.observed h x = ProverAsm.Statement.Transcript.observed sp x ∧
     h.pending.length < 4 ∧ (g 144).toNat = h.pending.length
 
@@ -310,16 +328,17 @@ theorem to_ln (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     (hB0 : B.rs[own 0]? = some (3, 288)) (hBl : B.rs.length ≤ 26) (hBt : ∀ g, (B.regions g)[24]? = some (g taskG, 1))
     (hBd : (24, 0, 1) ∈ B.dirty) (hBa : B.aliases.tail = psA)
     (hBb : B.bounds.drop 17 = [(.bin .shl .W64 cnt (.lit 2), 13)])
+    {L : (Nat → BitVec 64) → Prop} (hL : LKeep L)
     {x : E} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes h g d ∧ LanesAt a g) g st)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes h g d ∧ L g) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 [(144, ldp 232)] A B 26 Sy lims = true) (hw : writesWithin Sy stk = true)
     (hx : ProverAsm.Statement.Transcript.observed h x = ProverAsm.Statement.Transcript.observed sp x)
     (hlt : h.pending.length < 4) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a x kr sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes h g d)
       (gOf [(144, ldp 232)] (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpr := hA.p.2.1
@@ -344,9 +363,7 @@ theorem to_ln (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
         · fin_cases t <;> decide
         · omega))
       hso hk hR
-  have hla' : LanesAt a g' := ⟨fun t j => by
-    rw [hg _ (by have := t.isLt; have := j.isLt; omega)]
-    exact hla.1 t j, hla.2⟩
+  have hla' : L g' := hL g g' (fun j hj => hg j (by omega)) hla
   /- the count: loaded from the `ProverState`'s sponge -/
   have hreg0 : env.regions[own 0]? = some (g 3, 288) := regions_some hA0
   obtain ⟨σ, -, -, -, -, ⟨pv, ⟨hfs, -⟩, -⟩, -⟩ := hpr.rt
@@ -404,11 +421,11 @@ theorem cp_ln0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (hm : Match (cp.envAt k g st.data) wkCp.S4 st'.data) (hpc : st'.pc = Host.addrOf (k + ln0.i))
     (hlt : sp.pending.length < 4) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln0
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes sp g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 0) kr sp bytes sp g d)
       (gOf [(144, ldp 232)] (cp.envAt k g st.data)) st' :=
   have heq := hA.p.2.2.roots (cp_eq hcond)
   to_ln (A := cp) (B := ln0) hpre hS cut2_std ln_std rfl rfl rfl cut3_task rfl (by decide) ln_task (by decide) rfl
-    rfl (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2, heq⟩) hm hpc okCpLn0 stkCp.1 rfl hlt
+    rfl lanesAt_keep (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2, heq⟩) hm hpc okCpLn0 stkCp.1 rfl hlt
 
 /-- **`dx0 → ln0`**: after `duplex`, no scalar waiting, the lane store. -/
 theorem dx0_ln0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -420,11 +437,11 @@ theorem dx0_ln0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hm : Match (dx0.envAt k g st.data) wkDx0.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + ln0.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln0
       (fun g d => Base m0 g d ∧
-        PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes (duplexed sp) g d)
+        PL rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 0) kr sp bytes (duplexed sp) g d)
       (gOf [(144, ldp 232)] (dx0.envAt k g st.data)) st' :=
   have h4 := hA.p.2.2.2
   to_ln (A := dx0) (B := ln0) hpre hS cut2_std ln_std rfl rfl rfl cut3_task rfl (by decide) ln_task (by decide)
-    rfl rfl (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2.1⟩) hm hpc okDx0Ln0 stkCp.2.2
+    rfl rfl lanesAt_keep (hA.mapP fun h => ⟨h.1, h.2.1, h.2.2.1⟩) hm hpc okDx0Ln0 stkCp.2.2
     (ProverAsm.Transcript.X64Tier.observed_duplexed h4 _) (by rw [show (duplexed sp).pending = [] from rfl]; decide)
 
 
@@ -533,22 +550,22 @@ abbrev freeS : Sym := .bin .sub .W64 (ldp 240) (ldp 256)
 /-- **Fewer than 24 bytes free** (`cmpq $23; jbe`): the condition of the call of `do_reserve_and_handle`. -/
 abbrev fullC : SBool := (SBool.cmp .ult .W64 freeS (.lit 23)).or (SBool.cmp .eq .W64 freeS (.lit 23))
 
-/-- **The root `x` observed, its bytes not yet pushed**, `kr` after it: `PR` with the `ProverState`'s
-sponge the one that observed `x`; the roots' lanes; room for 24 more bytes (the proof's capacity at
+/-- **The scalar `x` observed, its bytes not yet pushed**, `kr` after it: `PR` with the `ProverState`'s
+sponge the one that observed `x`; the ghost facts `L`; room for 24 more bytes (the proof's capacity at
 `240(ps)`). At `R.rv0`, `R.rv2`, after `do_reserve_and_handle`. -/
 def PV [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (x : E)
+    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (L : (Nat → BitVec 64) → Prop) (x : E)
     (kr : Script (List E × List E)) (sp : Sponge) (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (.send x kr) sp bytes (ProverAsm.Statement.Transcript.observed sp x) g d ∧
-    LanesAt a g ∧ ∃ c, WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240) 8 c ∧ (a.ps.proof ++ bytes).length + 24 ≤ c
+    L g ∧ ∃ c, WordAt d.dmem (reg m0 .rdx + BitVec.ofNat 64 240) 8 c ∧ (a.ps.proof ++ bytes).length + 24 ≤ c
 
 /-- **At a push's head**: `PV`, the proof's length ghost 145. -/
 def PH [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (x : E)
+    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (L : (Nat → BitVec 64) → Prop) (x : E)
     (kr : Script (List E × List E)) (sp : Sponge) (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  PV rt S σ0 m0 T pool wp cell dtpoff sc a x kr sp bytes g d ∧ (g 145).toNat = (a.ps.proof ++ bytes).length
+  PV rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d ∧ (g 145).toNat = (a.ps.proof ++ bytes).length
 
 omit [Host] in
 theorem pushσ_keep [Kraken.Labels] {env : Env} {gE j : Nat} (hj : j < 145 ∨ 147 < j) (hg : gE = 146 ∨ gE = 147) :
@@ -572,33 +589,36 @@ theorem ps_loads {d : MachineData} {B : Cut2} {g0 : Nat → BitVec 64}
   · rw [ProverAsm.Transcript.X64Tier.load_of_wordAt h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · rw [ProverAsm.Transcript.X64Tier.load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-/-- **The root stored at a lane store** with `c` scalars waiting, at lane `4 c` (`StoredAt`): the
-`ProverState`'s sponge after the leaf the one that observed it (`fsAt_stored_at`). -/
-theorem ln_stored {A : Cut2} (hA0 : A.rs[own 0]? = some (3, 288)) {t : Fin 3}
+/-- **The scalar stored at a lane store** with `c` scalars waiting, at lane `4 c` (`StoredAt`), its
+limbs ghosts `xg` on (`XLanes`): the `ProverState`'s sponge after the leaf the one that observed it
+(`fsAt_stored_at`). -/
+theorem ln_stored {A : Cut2} (hA0 : A.rs[own 0]? = some (3, 288)) {L : (Nat → BitVec 64) → Prop} {x : E} {xg : Nat}
+    (hxl : ∀ g, L g → XLanes x xg g)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) (.send (root a t) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a L x (.send x kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hst : StoredAt Sy (135 + 3 * t.val) c) :
-    TranscriptTier.FsAt st'.data.dmem (reg m0 .rdx) (ProverAsm.Statement.Transcript.observed sp (root a t)) := by
-  obtain ⟨hpr, hla, hx, hlt, h144⟩ := hA.p.2
+    (hst : StoredAt Sy xg c) :
+    TranscriptTier.FsAt st'.data.dmem (reg m0 .rdx) (ProverAsm.Statement.Transcript.observed sp x) := by
+  obtain ⟨hpr, hla0, hx, hlt, h144⟩ := hA.p.2
+  have hla := hxl g hla0
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   have hreg0 : (A.envAt k g st.data).regions[own 0]? = some (g 3, 288) := regions_some hA0
   obtain ⟨σ, -, -, -, -, ⟨pv, ⟨hfs, -⟩, -⟩, -⟩ := hpr.rt
-  have := ProverAsm.Transcript.X64Tier.fsAt_stored_at (o := 0) (x := root a t) hm hA.wf hreg0 (by decide)
+  have := ProverAsm.Transcript.X64Tier.fsAt_stored_at (o := 0) (x := x) hm hA.wf hreg0 (by decide)
     (by rw [BitVec.add_zero, h3]; exact hfs) (h144.symm.trans hc) (by omega)
     (fun j hj => by simpa only [Nat.zero_add, ldp] using hst j hj)
     (fun u hu => by
-      show Sym.byteOf (g (135 + 3 * t.val + (0 : Fin 3).val)) u = _
-      rw [hla.1 t 0, byteOf_limb _ 0 hu, show 8 * (0 : Fin 3).val + u = u by simp])
+      show Sym.byteOf (g (xg + (0 : Fin 3).val)) u = _
+      rw [hla 0, byteOf_limb _ 0 hu, show 8 * (0 : Fin 3).val + u = u by simp])
     (fun u hu => by
-      show Sym.byteOf (g (135 + 3 * t.val + (1 : Fin 3).val)) u = _
-      rw [hla.1 t 1, byteOf_limb _ 1 hu, show 8 * (1 : Fin 3).val + u = 8 + u by simp])
+      show Sym.byteOf (g (xg + (1 : Fin 3).val)) u = _
+      rw [hla 1, byteOf_limb _ 1 hu, show 8 * (1 : Fin 3).val + u = 8 + u by simp])
     (fun u hu => by
-      show Sym.byteOf (g (135 + 3 * t.val + (2 : Fin 3).val)) u = _
-      rw [hla.1 t 2, byteOf_limb _ 2 hu, show 8 * (2 : Fin 3).val + u = 16 + u by simp])
+      show Sym.byteOf (g (xg + (2 : Fin 3).val)) u = _
+      rw [hla 2, byteOf_limb _ 2 hu, show 8 * (2 : Fin 3).val + u = 16 + u by simp])
   rwa [BitVec.add_zero, h3, hx] at this
 
 /-- **A lane store's writes** (`lnLim`), at a standard cut `A` whose own region 0 is the
@@ -630,17 +650,18 @@ theorem to_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hP1 : P.rs[own 1]? = some (gE, 24)) (hPl : P.rs.length = 27) (hPt : ∀ g, (P.regions g)[24]? = some (g taskG, 1))
     (hPd : (24, 0, 1) ∈ P.dirty) (hPa : P.aliases.tail = psA ++ [(tail, own 1, 0)]) (hPb : P.bounds.drop 17 = [])
     (hPborn : own 1 ∈ P.born)
+    {L : (Nat → BitVec 64) → Prop} (hL : LKeep L)
     {x : E} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    (hpr : PR rt S σ0 m0 T pool wp cell dtpoff sc a (.send x kr) sp bytes h g st.data) (hla : LanesAt a g)
+    (hpr : PR rt S σ0 m0 T pool wp cell dtpoff sc a (.send x kr) sp bytes h g st.data) (hla : L g)
     (hroom : ∃ c, WordAt st.data.dmem (reg m0 .rdx + BitVec.ofNat 64 240) 8 c ∧ (a.ps.proof ++ bytes).length + 24 ≤ c)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + P.i)) (hw : writesWithin Sy lnLim = true)
     (hok : edgeOk2 (pushσ gE) A P 26 Sy lims = true)
     (hfs' : TranscriptTier.FsAt st'.data.dmem (reg m0 .rdx) (ProverAsm.Statement.Transcript.observed sp x)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) P
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a x kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d)
       (gOf (pushσ gE) (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hfx := hA.fixed
@@ -681,9 +702,7 @@ theorem to_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         · omega))
       hso hk (fun y h => (hR y h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hpr.rest fun σ' hp =>
         PsAt.frame hpre hp hso hk hR hfs'
-  have hla' : LanesAt a g' := ⟨fun t j => by
-    rw [hg _ (by have := t.isLt; have := j.isLt; omega)]
-    exact hla.1 t j, hla.2⟩
+  have hla' : L g' := hL g g' (fun j hj => hg j (by omega)) hla
   have h145 : g' 145 = BitVec.ofNat 64 (a.ps.proof ++ bytes).length := ll
   have hgE' : g' gE = pv.ptr + BitVec.ofNat 64 (a.ps.proof ++ bytes).length := by
     show (sv (pushσ gE) gE).eval env = _
@@ -789,16 +808,17 @@ theorem ln_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hP1 : P.rs[own 1]? = some (gE, 24)) (hPl : P.rs.length = 27) (hPt : ∀ g, (P.regions g)[24]? = some (g taskG, 1))
     (hPd : (24, 0, 1) ∈ P.dirty) (hPa : P.aliases.tail = psA ++ [(tail, own 1, 0)]) (hPb : P.bounds.drop 17 = [])
     (hPborn : own 1 ∈ P.born)
-    {t : Fin 3} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
+    {L : (Nat → BitVec 64) → Prop} (hL : LKeep L) {x : E} {xg : Nat} (hxl : ∀ g, L g → XLanes x xg g)
+    {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) (.send (root a t) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a L x (.send x kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + P.i)) (hst : StoredAt Sy (135 + 3 * t.val) c) (hw : writesWithin Sy lnLim = true)
+    (hpc : st'.pc = Host.addrOf (k + P.i)) (hst : StoredAt Sy xg c) (hw : writesWithin Sy lnLim = true)
     (hok : edgeOk2 (pushσ gE) A P 26 Sy lims = true) (hcond : fullC.eval (A.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) P
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d)
       (gOf (pushσ gE) (A.envAt k g st.data)) st' := by
   obtain ⟨hpr, hla, -, -, -⟩ := hA.p.2
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
@@ -824,8 +844,8 @@ theorem ln_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       exact h2 (BitVec.eq_of_toNat_eq (by rw [he]; rfl))
     rw [hsub] at h1' h2'
     omega
-  exact to_push hpre hS hAs hPs hA0 hAl hAd hAt hAb hgE hkeys hP0 hP1 hPl hPt hPd hPa hPb hPborn hA hpr hla
-    ⟨_, hpf.1.1, hroom⟩ hm hpc hw hok (ln_stored hA0 hA hc hm hst)
+  exact to_push hpre hS hAs hPs hA0 hAl hAd hAt hAb hgE hkeys hP0 hP1 hPl hPt hPd hPa hPb hPborn hL hA hpr hla
+    ⟨_, hpf.1.1, hroom⟩ hm hpc hw hok (ln_stored hA0 hxl hA hc hm hst)
 
 /-- **After `do_reserve_and_handle`, the push** (`rv → push`): the leaf writes only the stack, the
 `ProverState`'s sponge kept (`PsAt.stack`), then `to_push`. -/
@@ -836,15 +856,15 @@ theorem rv_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hP1 : P.rs[own 1]? = some (gE, 24)) (hPl : P.rs.length = 27) (hPt : ∀ g, (P.regions g)[24]? = some (g taskG, 1))
     (hPd : (24, 0, 1) ∈ P.dirty) (hPa : P.aliases.tail = psA ++ [(tail, own 1, 0)]) (hPb : P.bounds.drop 17 = [])
     (hPborn : own 1 ∈ P.born)
-    {x : E} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
-    {g : Nat → BitVec 64} {st st' : MachineState}
+    {L : (Nat → BitVec 64) → Prop} (hL : LKeep L) {x : E} {kr : Script (List E × List E)} {sp : Sponge}
+    {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a x kr sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + P.i)) (hw : writesWithin Sy stk = true) (hw' : writesWithin Sy lnLim = true)
     (hok : edgeOk2 (pushσ gE) A P 26 Sy lims = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) P
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a x kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a L x kr sp bytes g d)
       (gOf (pushσ gE) (A.envAt k g st.data)) st' := by
   obtain ⟨hpr, hla, hroom⟩ := hA.p.2
   have hso := hm.sameOutside_within hA.wf hw
@@ -853,7 +873,7 @@ theorem rv_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     E.stackLim_scratch hpre hS hAs hA.fixed hA.p.1 (by decide) h
   obtain ⟨σ, -, -, -, -, hpsAt, -⟩ := hpr.rt
   obtain ⟨pv, ⟨hfs, -⟩, -⟩ := PsAt.stack hpre hpsAt hso hk hR
-  exact to_push hpre hS hAs hPs hA0 hAl hAd hAt hAb hgE hkeys hP0 hP1 hPl hPt hPd hPa hPb hPborn hA hpr hla
+  exact to_push hpre hS hAs hPs hA0 hAl hAd hAt hAb hgE hkeys hP0 hP1 hPl hPt hPd hPa hPb hPborn hL hA hpr hla
     hroom hm hpc hw' hok hfs
 
 /-- **`rv0 → push0`**: after `do_reserve_and_handle`, the root of tree 0's push. -/
@@ -861,14 +881,14 @@ theorem rv0_push0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64}
     {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv0
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 0) kr sp bytes g d) g st)
     (hm : Match (rv0.envAt k g st.data) wkRv0.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + push0.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push0
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 0) kr sp bytes g d)
       (gOf (pushσ 146) (rv0.envAt k g st.data)) st' :=
   rv_push hpre hS cut2_std cut2_std rfl rfl rfl cut3_task rfl (by decide) (by decide) rfl rfl rfl cut3_task
     (by decide) rfl (List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length]))
-    (by decide) hA hm hpc stkRv.1 stkRv.2.1 okRv0Push0
+    (by decide) lanesAt_keep hA hm hpc stkRv.1 stkRv.2.1 okRv0Push0
 
 end
 
