@@ -28,9 +28,6 @@ set_option Elab.async false
 /-- A key the code reads, as a number. -/
 theorem kb_eq (L : List T) (j : Nat) : kb tripleKey L j = BitVec.ofNat 64 (L.getD j default).2.2 := rfl
 
-theorem toNat_small {x : Nat} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 

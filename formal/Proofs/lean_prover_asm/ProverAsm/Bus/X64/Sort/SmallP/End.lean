@@ -24,36 +24,8 @@ set_option Elab.async false
 
 /-! ## The ends' check, as the code computes it -/
 
-theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  have hi8 : i < 8 := hi
-  simp only [low, BitVec.replaceLow, BitVec.getLsbD_setWidth]
-  change (decide (i < 8) && (decide (i < 64) && ((x.drop 8) ++ y).getLsbD i)) = _
-  rw [BitVec.getLsbD_append]
-  simp [hi8, show i < 64 by omega]
-
 section
 variable [Kraken.Labels] {E : Env}
-
-/-- `setne` into a byte, then `test`: the condition. -/
-theorem ev_testc (x : Sym) (c : SBool) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))
-      (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))) (.lit 0)).eval E = !c.eval E := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 (x.eval E)
-    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BinOp.apply .merge .W8 (x.eval E)
-    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = _
-  simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
-  cases c.eval E <;> decide
-
-/-- A byte set to `1`, then `test`: not zero. -/
-theorem ev_test1 (x : Sym) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.lit 1)) (.bin .merge .W8 x (.lit 1))) (.lit 0)).eval E =
-      false := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 (x.eval E) (BitVec.ofNat 64 1))
-    (BinOp.apply .merge .W8 (x.eval E) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = _
-  simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
-  decide
 
 /-- The length's parity, as `test $1`. -/
 theorem ev_odd {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) :

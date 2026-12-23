@@ -47,17 +47,6 @@ theorem ev_backL (c : SBool) :
     BitVec.ofNat 64 0)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8) = _
   cases c.eval E <;> decide
 
-theorem ev_ite (c : SBool) (x y : Sym) : (Sym.ite c x y).eval E = if c.eval E then x.eval E else y.eval E := rfl
-
-/-- A count less one. -/
-theorem ev_dec {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (h1 : 1 ≤ v) (hv : v < 2 ^ 64) :
-    (Sym.bin .sub .W64 x (.lit 1)).eval E = BitVec.ofNat 64 (v - 1) := by
-  rw [ev_sub, hx, ev_lit]
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv,
-    Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide), Nat.mod_eq_of_lt (show v - 1 < 2 ^ 64 by omega)]
-  omega
-
 end
 
 /-- An element `24` bytes on, as a ghost plus `24`. -/

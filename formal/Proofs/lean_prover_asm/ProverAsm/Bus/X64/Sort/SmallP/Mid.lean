@@ -30,19 +30,6 @@ theorem eat_single {d : MachineData} {a : BitVec 64} {x : T} (h : TripleAt d.dme
   exact h
 
 section
-variable [Kraken.Labels] {E : Env}
-
-/-- `4 < x`. -/
-theorem c_lt4 {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
-    (SBool.cmp .ult .W64 (.lit 4) x).eval E = decide (4 < v) := ev_ultN rfl hx (by decide) hv
-
-/-- `1 < x`. -/
-theorem c_lt1 {x : Sym} {v : Nat} (hx : x.eval E = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
-    (SBool.cmp .ult .W64 (.lit 1) x).eval E = decide (1 < v) := ev_ultN rfl hx (by decide) hv
-
-end
-
-section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
 /-- A presort leaf's range in the scratch is outer memory. -/
