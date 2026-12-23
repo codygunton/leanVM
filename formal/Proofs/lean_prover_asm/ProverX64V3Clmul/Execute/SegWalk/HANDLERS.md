@@ -176,8 +176,8 @@ eight obligations of `Cuts.lean`, `Pieces`) and lifted by `Keccak.keccak_ok` (`L
 precondition from the loop's (`keccak_steps`' header and block from `LoopKit.lanes_block`,
 `lanesPre_of`; `readsOff_of`), its end by `On.of_opStepL`, the general form of `On.of_opStepT`
 in which a run may also swap the Keccak steps' blocks and push one more state (`LoopKit.lanes_step`),
-and each error exit by `Keccak.exits_ok`. What stays open (`OpenHandlers`): the pieces'
-obligations (`Keccak.PiecesOk`) and the read-only data at every entry (`Keccak.ConstsOk`, which
+and each error exit by `Keccak.exits_ok`. The base is proved (`Base.base_spec`). What stays open
+(`OpenHandlers`): the other pieces' obligations (`Keccak.OpenPieces`) and the read-only data at every entry (`Keccak.ConstsOk`, which
 needs the walk's `KECCAK` data in the loop's invariant).
 
 ## Internal panics
