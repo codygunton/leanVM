@@ -202,7 +202,8 @@ theorem heap_call (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
       Eventually (step1 Host.exe) (BitsOut c k s L m (.heap ptr) nbits (hintAt hp i)) st1 := by
     intro x' R cont hQ
     refine H.on.memCall_leaf hwf1 hm1 hrspB hwwB hffB hpc1 (hH s.σ s.hm s.mem s.tb)
-      (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout⟩)
+      (fun hP ↦ ⟨by rw [hrsi1]; exact hP, by rw [hrsi1, hrdi1]; exact hout,
+        H.on.unwrittenOk hrsp1 hk1 hs1 (fun p hp ↦ (hW1 p hp).2.1) (o := 144) (by decide) hrdi1⟩)
       (ret' := fun x'' eb hm'' m'' ↦ x'' = x' ∧ eb = [] ∧ R hm'' m'')
       (fun m' hq ↦ ⟨x', [], (hQ m' (by
         dsimp only at hq
