@@ -24,8 +24,8 @@ to `.LBB520_258` (1542), the put's entry. Directives of
 Region 0 the frame from `R - 8` (ghost 17), region 1 the segment (20), region 2 the hint (50),
 region 3 the product's lookup `.LCPI520_0` (69). The hint's fields `dst` (60) and `floor` (62);
 `fp` (55), the program (56) and the pc (57); the word's halves (53, 54); at the power's head the
-exponent's words (70, 71), the base (72), the result (73) and the cell (74); the error's words
-(40, 42).
+exponent's words (24, 25), the base (26) and the result (28), the cell (74) and `μ` (75); the
+error's words (40, 42). The loop's ghosts are below `50`, as `PutKit`'s new ghosts are.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Log2Ceil.Pow
@@ -100,12 +100,12 @@ def mu : Cut2 :=
 /-- `.LBB520_193`, the power's loop's head: RAX, RCX the exponent, RDX the base, R14 the result,
 RBX the cell. -/
 def powH : Cut2 :=
-  mkCut 1173 [(.rsp, .ptr 0 8), (.rax, .var 70), (.rcx, .var 71), (.rdx, .var 72), (.r14, .var 73),
+  mkCut 1173 [(.rsp, .ptr 0 8), (.rax, .var 24), (.rcx, .var 25), (.rdx, .var 26), (.r14, .var 28),
     (.rbx, .var 74)] (frameWords ++ roWords)
 
 /-- `.LBB520_258`, the power done: R14 the power, RBX the cell. -/
 def powD : Cut2 :=
-  mkCutF 1542 [(.rsp, .ptr 0 8), (.r14, .var 73), (.rbx, .var 74)] ObsKit.frameWords
+  mkCutF 1542 [(.rsp, .ptr 0 8), (.r14, .var 28), (.rbx, .var 74)] ObsKit.frameWords
 
 /-- The jumps of the paths (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=

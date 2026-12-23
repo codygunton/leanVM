@@ -356,7 +356,7 @@ theorem keep_at {B : Cut2} (H : HFrame X.d) (hrs : B.rs = PutKit.rs)
   intro p hp hn
   refine hA.frame p fun h ↦ ?_
   rcases h with h | h | h | h
-  · exact hn (ObsKit.dirty_fw H (by rw [hreg]; rfl) hD h hp)
+  · exact hn (ObsKit.dirty_fw H hD (by rw [hreg]; rfl) (by rw [hreg]; rfl) h hp)
   · exact h
   · have hpF : X.d.R.toNat - 8 ≤ p.toNat ∧ p.toNat < X.d.R.toNat - 8 + 2808 := by
       have := (ProverX64V3Clmul.Runtime.inRange_iff H.frame.noWrap).1 hp
