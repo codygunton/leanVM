@@ -14,6 +14,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.Back
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Assemble
 public import ProverX64V3Clmul.Execute.WalkMem.E5.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Main
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.LogMiss
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Heap
@@ -23,9 +24,10 @@ import ProverAsm.Heavy
 # `walk::<Mem>`'s handlers, assembled (x86-64)
 
 - `WalkMemCallees`: the contracts of every callee the walk and its proved handlers call, in one
-  list. `GPow::extend`, `GPow::log_miss`, `heap_base::<Mem>` and `Mem::conflict` enter through
-  their bridges (`memExtend_spec`, `memLogMiss_spec`, `memHeapBase_spec_of`, `memConflict_spec`),
-  each with the stack its own frame leaves.
+  list. `GPow::extend`, `GPow::log_miss`, `heap_base::<Mem>`, `Mem::conflict` and `Mem::spread`
+  enter through their bridges or proofs (`memExtend_spec`, `memLogMiss_spec`,
+  `memHeapBase_spec_of`, `memConflict_spec`, `mem_spread_spec`), each with the stack its own
+  frame leaves.
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `WitnessHeap` (tags `0`–`7`),
   `Inverse` (`14`), `Print` (`15`). The open piece of a proved handler: `KECCAK`'s handler around
@@ -53,15 +55,15 @@ variable [Host]
 
 /-- **The callees' contracts** of `walk::<Mem>` and its proved handlers, with `S` bytes of stack
 below a call from the loop. A callee entered through its bridge has the stack its frame leaves:
-`Mem::conflict` (80), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`),
-`bounded_dlog` (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
+`Mem::conflict` (80), `Mem::spread` (352, its own callees there, `Mem::conflict` placed as
+`conflict`'s), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`), `bounded_dlog`
+(`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
 `GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`). `F64::inv`
 (`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`.
 `HeapModelFacts` is the model's `heap_base` facts, `heap_base::<Mem>`'s open hypothesis. -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
   memGrow : MemGrowSpec rt S
-  memSpread : MemSpreadSpec rt S
   memLink : MemLinkSpec rt S
   memNote : MemNoteSpec rt S
   readsGrowOne : ReadsGrowOneSpec rt S
@@ -71,6 +73,9 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   rowSetDrop : Glue.RowSetDropSpec rt S
   conflict : ∃ k Sc, Placed ProverX64V3Clmul.Execute.MemConflict.code k ∧ Sc + 80 = S ∧
     ExecErrorNewSpec rt Sc
+  spread : ∃ k Ss, Placed ProverX64V3Clmul.Execute.MemSpread.code k ∧ Ss + 352 = S ∧
+    MallocSpec rt Ss ∧ FreeSpec rt Ss ∧ MemGrowSpec rt Ss ∧
+    GrowOneSpecFor u32GrowOneLabel 4 4 rt Ss ∧ ∃ Sc, Sc + 80 = Ss ∧ ExecErrorNewSpec rt Sc
   extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendSpec rt Sx ∧ E2.Callee.ExtendStopSpec rt Sx
   logMiss : ∃ Sl, Sl + logMissFrame = S ∧ LogMissSpec rt Sl
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
@@ -87,6 +92,11 @@ include C
 theorem memConflict : MemConflictSpec rt S := by
   obtain ⟨k, Sc, hp, rfl, he⟩ := C.conflict
   exact Conflict.memConflict_spec hp he
+
+theorem memSpread : MemSpreadSpec rt S := by
+  obtain ⟨kc, -, hpc, -, -⟩ := C.conflict
+  obtain ⟨k, Ss, hp, rfl, hmal, hfree, hg, hgo, Sc, rfl, he⟩ := C.spread
+  exact Spread.mem_spread_spec hp hmal hfree hg (Conflict.memConflict_spec hpc he) hgo
 
 theorem memExtend : MemExtendSpec rt S := by
   obtain ⟨Sx, rfl, hx, hs⟩ := C.extend
