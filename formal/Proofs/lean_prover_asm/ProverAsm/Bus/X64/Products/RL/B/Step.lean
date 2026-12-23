@@ -16,11 +16,33 @@ namespace ProverAsm.Bus.X64.Products.RL.B
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
-open ProverX64V3Clmul.Bus.GkrProveProductsWith (code)
+open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
 
 @[expose] public section
 
 theorem panics_sites : ∀ d ∈ panics, d ∈ panicSites := by decide
+
+/-- A stack range is on no heap region. -/
+theorem stackLim_not_heap {q : Nat × Nat × Nat} (h : StackLim q = true) : q.1 ∉ heap := by
+  simp only [StackLim, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  simp only [heap, own, List.mem_cons, List.not_mem_nil, or_false]
+  omega
+
+/-- A leaf of a `walkOk` walk stops at a cut or a call. -/
+theorem walkOk_stops {t : Nat} {A : Cut2} {Bs : List Cut2} {lv : List Leaf}
+    (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) :
+    (∃ n, l.stop = .at n) ∨ ∃ lb n B, l.stop = .call lb n ∧ Bs.find? (·.i == n) = some B := by
+  have h' := List.all_eq_true.mp (walkOk_parts hw).1 l hl
+  unfold Products.leafOk at h'
+  cases hs : l.stop with
+  | «at» n => exact .inl ⟨n, rfl⟩
+  | call lb n =>
+    rw [hs] at h'
+    dsimp only at h'
+    cases hB : Bs.find? (·.i == n) with
+    | none => rw [hB] at h'; cases h'
+    | some B => exact .inr ⟨lb, n, B, rfl, hB⟩
+  | _ => rw [hs] at h'; cases h'
 
 section
 variable [Host] {k t : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -38,6 +60,38 @@ theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     Eventually (step1 Host.exe) AtStop st' := by
   obtain ⟨hd, hrsp⟩ := walkOk_stop hw hl hs hB
   exact panic_leaf hp hpre hS hAs hA hm hrsp (panics_sites n hd) hpc
+
+/-- **A walk of tree `t` from `A`**: its panics reach a stop (`R` holds there, `hR`); a leaf at a cut
+`B` of `tgts t` goes on by `hcut`, a call leaf returning to one by `hcall`. Every call of the walk
+returns to `A`'s return directive (`hret`). -/
+theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
+    (hw : walkOk t A (tgts t) (some lv) = true)
+    (hret : ∀ l ∈ lv, ∀ lb n, l.stop = .call lb n → n = A.ret)
+    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    (hcut : ∀ l ∈ lv, ∀ n B, l.stop = .at n → (tgts t).find? (·.i == n) = some B →
+      ∀ st', Match (A.envAt k g st.data) l.S st'.data → st'.pc = Host.addrOf (k + B.i) →
+        Eventually (step1 Host.exe) R st')
+    (hcall : ∀ l ∈ lv, ∀ lb n B, l.stop = .call lb n → (tgts t).find? (·.i == n) = some B →
+      ∀ st1, Match (A.envAt k g st.data) l.S st1.data → Stop.Ok (A.envAt k g st.data) k st1 (.call lb n) →
+        Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R st := by
+  refine At2.walk hp hA hrun (allOf_of_forall fun l hl => ?_) (allOf_of_forall fun l hl st' ⟨hm, _, hpc⟩ => ?_)
+  · rcases walkOk_stops hw hl with ⟨n, hs⟩ | ⟨lb, n, -, hs, -⟩
+    · rw [hs]; trivial
+    · rw [hs, hret l hl lb n hs]; rfl
+  · rcases walkOk_stops hw hl with ⟨n, hs⟩ | ⟨lb, n, B, hs, hB⟩
+    · rw [hs] at hpc
+      cases hB : (tgts t).find? (·.i == n) with
+      | none => exact Eventually.mono (leaf_panic hp hpre hS hAs hA hw hl hs hB hm hpc) hR
+      | some B =>
+        have hi : B.i = n := by have h := List.find?_some hB; simpa using h
+        exact hcut l hl n B hs hB st' hm (by rw [hi]; exact hpc)
+    · rw [hs] at hpc
+      exact hcall l hl lb n B hs hB st' hm hpc
 
 /-- **A leaf at a cut**: the leaf of a `walkOk` walk at a cut `B` of `Bs`, `B` under the ghosts the
 leaf gives (`σOf`); its writes on the heap regions in the heap part (`hH`), `B`'s new regions,
@@ -64,6 +118,49 @@ theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   have hp := walkOk_parts hw
   have hk := limsOk_edge hp.2 hl hs hB
   e_step hpre hS hAs hBs hA hm hpc (Products.walkOk_edge hp.1 hl hs hB) hk.1 hk.2 hH hfr hal hbd hQ
+
+/-- **A leaf at a cut that writes only the stack, `PR` carried**: `b_edge` with the leaf's ranges
+the stack's (`hstk`) and `PR`'s ghosts kept (`hkeep`); `A`'s own dirty ranges on the heap regions
+in the heap part (`hH`); `B`'s new regions, extra aliases and bounds and the part's own facts
+(`hX`) given. -/
+theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
+    (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hstk : ∀ q ∈ limOf l.S, StackLim q = true)
+    (hkeep : ∀ j, PRG j → (σOf [] A B l.S).lookup j = none)
+    (hH : ∀ q ∈ A.dirty.tail, q.1 ∈ heap → ∀ x, InLim (A.envAt k g st.data) [q] x →
+      Hp S σ0 T pool wp sc a m0 g x)
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 a) B (gOf (σOf [] A B l.S) (A.envAt k g st.data))
+      (pOf (σOf [] A B l.S) [] A B))
+    (hal : ∀ q ∈ B.aliases.tail,
+      q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds.drop 17,
+      (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hX : ∀ σr, RtAt rt σ0 m0 σr st'.data → X σr g st.data →
+      X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' := by
+  have hp := walkOk_parts hw
+  have hkb := (limsOk_edge hp.2 hl hs hB).1
+  have hok := Products.walkOk_edge hp.1 hl hs hB
+  have hb := hA.p.1
+  have hb' : Base m0 (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data :=
+    hb.next (fun j hj => gOf_base hkb hj) (hm.df.trans hb.df)
+  have hR : ∀ x, InLim (A.envAt k g st.data) (limOf l.S) x → scratchRet m0 S x :=
+    fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hstk h
+  refine b_edge hpre hS hAs hBs hA hw hl hs hB hm hpc (fun q hq hh => ?_) hfr hal hbd
+    (PR.stack hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
+      (hm.sameOutside_within hA.wf (E.writes_of_edge hok)) hR hX)
+  rcases List.mem_append.mp hq with hq | hq
+  · exact hH q hq hh
+  · exact absurd hh (stackLim_not_heap (hstk q hq))
 
 /-- The ghosts after the call returning to `n` in tree `t`. -/
 abbrev σB (t n : Nat) (A B : Cut2) (S : SState) : List (Nat × Sym) :=
