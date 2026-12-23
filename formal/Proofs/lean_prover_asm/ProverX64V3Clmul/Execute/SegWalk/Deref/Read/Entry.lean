@@ -187,6 +187,9 @@ theorem EntDone.pre (H : OpPre c) (hF : DerefFrame c) {m : MachineData}
 def xE (a1 o3 : Nat) (j : Nat) : BitVec 64 :=
   if j = 30 then BitVec.ofNat 64 a1 else if j = 54 then BitVec.ofNat 64 o3 else 0
 
+omit [Host] in
+theorem xE_54 (a1 o3 : Nat) : xE a1 o3 54 = BitVec.ofNat 64 o3 := by simp [xE]
+
 /-- **The read's entry is at the cut `E`**, `RowKit`'s `qE` with the cell `a1 = fp + o1`. -/
 theorem EntDone.at_E (H : OpPre c) (hF : DerefFrame c) (hat : DerefAt c o1 o2 o3 mode)
     {m : MachineData} (D : EntDone c o1 mode m) :
