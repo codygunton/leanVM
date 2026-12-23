@@ -1,7 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Products.RL.Facts
-public import ProverAsm.Bus.X64.Products.WalkOk
+public import ProverAsm.Bus.X64.Products.RL.Step
 
 /-!
 # `RL`'s scalar message (part b): the blocks a cut holds, from cut to cut
@@ -423,20 +422,17 @@ theorem blk_congr {g g' : Nat → BitVec 64} {b : SBlk} (h : ∀ j ∈ b.vars, g
   · have ht := GT.eval_congr t fun j hj => h j (by simp [hj])
     simp [blk, gdG, hc, hp, ht]
 
-/-- A ghost no result of a call sets: `gC`'s is `gOf`'s. -/
-theorem gC_gOf {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
-    {e : Env} {d2 : MachineData} {u : Nat} (he : (exOf res resM).contains u = false) :
-    gC σ res resM e d2 u = gOf σ e u := by
-  have h1 : res.find? (fun q => q.2 == u) = none := List.find?_eq_none.mpr fun q hq hu => by
-    rw [exOf, List.contains_iff_mem.mpr (List.mem_append_left _
-      (List.mem_map.mpr ⟨q, hq, beq_iff_eq.mp hu⟩))] at he
-    cases he
-  have h2 : resM.find? (fun q => q.2.2 == u) = none := List.find?_eq_none.mpr fun q hq hu => by
-    rw [exOf, List.contains_iff_mem.mpr (List.mem_append_right _
-      (List.mem_map.mpr ⟨q, hq, beq_iff_eq.mp hu⟩))] at he
-    cases he
-  simp only [gC, h1, h2]
-  rfl
+omit [Kraken.Labels] in
+/-- The trees' and the `SplitEq`'s `Vec`s' blocks are `liveBlocks`. -/
+theorem blks_LS (g : Nat → BitVec 64) : blks g LS = liveBlocks g := by
+  have h3 : BinOp.apply .shr .W64 (g 1000) (BitVec.ofNat 64 3) = g 1000 >>> 3 := by
+    simp [BinOp.apply, low, ext, shiftCount, shiftMask]
+  simp [blks, LS, trB, vb, blk, gdG, GT.eval, liveBlocks, List.finRange_succ, stG, h3]
+
+end
+
+section
+variable [Host]
 
 /-- The check of a call's blocks: the `Vec`s `rest` of `B` read no result (`ex`); under the leaf's
 ghosts they are part of `A`'s, but the one RDI points to when the call frees it (`er`). -/
@@ -521,18 +517,6 @@ theorem callBlk_free {A : Cut2} {e : Env} (hb : BasesOf A e) {cs : List (SBool �
       · cases hAs
     · cases hAs
   · cases h
-
-omit [Kraken.Labels] in
-/-- The trees' and the `SplitEq`'s `Vec`s' blocks are `liveBlocks`. -/
-theorem blks_LS (g : Nat → BitVec 64) : blks g LS = liveBlocks g := by
-  have h3 : BinOp.apply .shr .W64 (g 1000) (BitVec.ofNat 64 3) = g 1000 >>> 3 := by
-    simp [BinOp.apply, low, ext, shiftCount, shiftMask]
-  simp [blks, LS, trB, vb, blk, gdG, GT.eval, liveBlocks, List.finRange_succ, stG, h3]
-
-end
-
-section
-variable [Host]
 
 /-- A cut's environment has its regions' bases at their ghosts. -/
 theorem basesOf_envAt {k : Nat} {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} :

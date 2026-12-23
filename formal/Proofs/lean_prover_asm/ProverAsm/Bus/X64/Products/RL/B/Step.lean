@@ -312,7 +312,7 @@ theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   rw [hlb, show frees "free" = true from rfl, hn0, List.drop_zero] at hcb
   obtain ⟨nb, hmem, hrest⟩ := callBlk_free basesOf_envAt hc hm hcb
   refine rl_free hpre hS hSr hfree hAp hAb hBp hA hm hrsp hlb (by rw [hi]; exact hpc) hok hp hk hr hkeep hex
-    (by simpa using hlim) (n := nb) (fun σ _ hx _ => ⟨(hx.live _ hmem).1, (hx.live _ hmem).2,
+    (fun q hq => .inl (hlim q (by simpa using hq))) (n := nb) (fun σ _ hx _ => ⟨(hx.live _ hmem).1, (hx.live _ hmem).2,
       hx.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by rw [List.mem_singleton.mp hb]; exact hmem⟩)
     fun σ σ' st2 _ hx hlv hkc => hrest st2.data ?_
   rcases hlv with hlv | hlv
