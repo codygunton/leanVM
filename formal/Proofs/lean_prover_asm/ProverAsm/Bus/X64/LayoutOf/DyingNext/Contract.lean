@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import ProverAsm.Bus.X64.LayoutOf.StableSort
+public import ProverAsm.Bus.X64.BTree.Model
 
 /-!
 # `IntoIter<Vec<usize>, E>::dying_next`, by contract
@@ -19,18 +20,11 @@ handle at 32, the remaining length at 64. A handle is a tag word (`0` none, `1` 
 a leaf edge (its node, its height `0`, its index) or the lazy root (`0`, the root, its height).
 The result is a `Option<Handle<_, KV>>`: the node (`0` for none), its height, the key's index.
 
-The iterator's state (`Front`) when the front has consumed `k` of the tree's entries
-(`Front.edge n h k`): the front is the leaf edge after the `k`th entry (`frontEdge`); the nodes
-left of the path from the root to that edge are deallocated, the path's and those right of it
-are live (`restBlocks`) and hold their links (`FrontAt`). One step (`Front.step`):
-
-- `k` below the count: the result is the `k`th entry's handle (`kvAt`), the nodes the front
-  climbs out of on its way to it are deallocated, leaf first (`climbed`), and the front moves to
-  the edge after it;
-- otherwise: the path's nodes are deallocated, leaf first (`pathBlocks`), the front is taken
-  (`Front.taken`), and the result is none.
-
-The lazy root (`Front.root`) is the state before the first step. Its tree is as at `k = 0`.
+The tree's model is `BTree/Model.lean`'s, at this map's node geometry (`formGeom`), for the `Node`
+tree (`BTree.BNode Node`): its statements here are that model's instances, by definition (the
+recursive definitions are abbreviations) or by `headAt_iff` (`parent` at offset `0`). The front's
+state (`Front`), the live blocks (`restBlocks`), one step (`Front.step`) and the rest are explained
+there.
 -/
 
 @[expose] public section
@@ -45,14 +39,67 @@ open ProverAsm.Bus.X64.LayoutTables
 /-- The subtree's count of entries. -/
 def count (n : Node) : Nat := n.entries.length
 
-/-- Where the front is after `k` entries of a node whose children have the counts `cs`: the child
-`i` it is in, and how many of that child's entries it has consumed. A child's entries are
-followed by the node's key, so the front stays in a child until that key is consumed; past the
-last child it stays in the last. -/
-def pick : List Nat → Nat → Nat × Nat
-  | c :: cs@(_ :: _), k =>
-    if k ≤ c then (0, k) else ((pick cs (k - c - 1)).1 + 1, (pick cs (k - c - 1)).2)
-  | _, k => (0, k)
+/-- A weave's length: its children's and its keys'. -/
+private theorem weave_length_all {α : Type} :
+    ∀ (cs : List (List α)) (ks : List α), (Node.weave cs ks).length = (cs.map List.length).sum + ks.length
+  | c :: cs, k :: ks => by
+    simp only [Node.weave, List.length_append, List.length_cons, List.map_cons, List.sum_cons]
+    rw [weave_length_all cs ks]
+    omega
+  | [], ks => by simp [Node.weave]
+  | c :: cs, [] => by simp [Node.weave, List.length_flatten]
+
+/-- **A `Form`'s node as the model's** (`BTree.BNode`): its address, its key count, its children and
+its count of entries. -/
+instance instBNodeNode : BTree.BNode Node where
+  addr := Node.addr
+  len n := match n with | .mk _ keys _ => keys.length
+  edges n := match n with | .mk _ _ edges => edges
+  count := count
+  sizeOf_lt := by
+    rintro ⟨a, keys, edges⟩ c hc
+    have := List.sizeOf_lt_of_mem (show c ∈ edges from hc)
+    simp only [Node.mk.sizeOf_spec]
+    omega
+  count_eq := by
+    rintro ⟨a, keys, edges⟩
+    show (Node.mk a keys edges).entries.length = (edges.map count).sum + keys.length
+    rw [Node.entries, weave_length_all]
+    simp [List.map_map, Function.comp_def]
+    rfl
+
+@[simp] theorem bnode_count (n : Node) : BTree.BNode.count n = count n := rfl
+
+@[simp] theorem bnode_addr (n : Node) : BTree.BNode.addr n = n.addr := rfl
+
+@[simp] theorem bnode_len (a : BitVec 64) (keys : List (Buf × List Nat × LeanVM.Parameters.E))
+    (edges : List Node) : BTree.BNode.len (Node.mk a keys edges) = keys.length := rfl
+
+@[simp] theorem bnode_edges (a : BitVec 64) (keys : List (Buf × List Nat × LeanVM.Parameters.E))
+    (edges : List Node) : BTree.BNode.edges (Node.mk a keys edges) = edges := rfl
+
+/-- **A `Form`'s node geometry** (`LeafNode<Vec<usize>, E>`, `InternalNode<Vec<usize>, E>`):
+`parent` 0, `parent_idx` 536, `len` 538, `edges` 544; a leaf 544 bytes, an internal node 640. -/
+def formGeom : BTree.NodeGeom where
+  parent := 0
+  parentIdx := 536
+  len := 538
+  edges := 544
+  leafSize := 544
+  internalSize := 640
+  parent_le := by decide
+  parentIdx_le := by decide
+  len_le := by decide
+  leaf_le := by decide
+  edges_le := by decide
+
+export BTree (pick)
+
+/-- **The handle of the subtree's entry `k`** (`BTree.kvAt`). -/
+abbrev kvAt (n : Node) (h k : Nat) : BitVec 64 × Nat × Nat := BTree.kvAt n h k
+
+/-- **The leaf edge after `k` of the subtree's entries** (`BTree.frontEdge`). -/
+abbrev frontEdge (n : Node) (k : Nat) : BitVec 64 × Nat := BTree.frontEdge n k
 
 /-- A node's links at `a`, its parent `par` (its address and the edge's index, none for the
 root): at most eleven keys, `len`, `parent` (`0` at the root) and, below the root, `parent_idx`. -/
@@ -62,121 +109,46 @@ def HeadAt (d : DataMem) (par : Option (BitVec 64 × Nat)) (a : BitVec 64) (len 
     | none => UsizeAt d a 0
     | some (p, j) => UsizeAt d a p.toNat ∧ WordAt d (off a 536) 2 j
 
-/-- **The subtree's shape** at height `h`, its parent `par`: each node's links (`HeadAt`); a leaf
-at height `0`, otherwise one more child than keys, each at its edge, at height `h - 1`. -/
-def ShapeAt (d : DataMem) (h : Nat) (par : Option (BitVec 64 × Nat)) : Node → Prop
-  | .mk a keys edges =>
-    HeadAt d par a keys.length ∧ (h = 0 → edges = []) ∧
-    (0 < h → edges.length = keys.length + 1 ∧
-      ∀ j (hj : j < edges.length), UsizeAt d (off a (544 + 8 * j)) edges[j].addr.toNat ∧
-        ShapeAt d (h - 1) (some (a, j)) edges[j])
-termination_by n => n
-decreasing_by
-  have := List.sizeOf_lt_of_mem (List.getElem_mem hj)
-  simp only [Node.mk.sizeOf_spec]
-  omega
+/-- `HeadAt` is the model's at `formGeom`. -/
+theorem headAt_iff {d : DataMem} {par : Option (BitVec 64 × Nat)} {a : BitVec 64} {len : Nat} :
+    HeadAt d par a len ↔ BTree.HeadAt formGeom d par a len := by
+  have h0 : off a formGeom.parent = a := by simp [formGeom]
+  unfold HeadAt BTree.HeadAt
+  rw [h0]
+  rfl
 
-/-- **The subtree's live shape after `k` of its entries**: as `ShapeAt` for the node, its links
-and every edge; the child the front is in (`pick`) after its own entries consumed, the children
-right of it whole; nothing of the children left of it, which are deallocated. At a leaf, `k` is
-at most its key count. -/
-def FrontAt (d : DataMem) (h : Nat) (par : Option (BitVec 64 × Nat)) : Node → Nat → Prop
-  | .mk a keys edges, k =>
-    HeadAt d par a keys.length ∧ (h = 0 → edges = [] ∧ k ≤ keys.length) ∧
-    (0 < h → edges.length = keys.length + 1 ∧
-      ∀ j (hj : j < edges.length), UsizeAt d (off a (544 + 8 * j)) edges[j].addr.toNat ∧
-        (j = (pick (edges.map count) k).1 →
-          FrontAt d (h - 1) (some (a, j)) edges[j] (pick (edges.map count) k).2) ∧
-        ((pick (edges.map count) k).1 < j → ShapeAt d (h - 1) (some (a, j)) edges[j]))
-termination_by n => n
-decreasing_by
-  have := List.sizeOf_lt_of_mem (List.getElem_mem hj)
-  simp only [Node.mk.sizeOf_spec]
-  omega
+/-- **The subtree's shape** at height `h`, its parent `par` (`BTree.ShapeAt`). -/
+abbrev ShapeAt (d : DataMem) (h : Nat) (par : Option (BitVec 64 × Nat)) (n : Node) : Prop :=
+  BTree.ShapeAt formGeom d h par n
+
+/-- **The subtree's live shape after `k` of its entries** (`BTree.FrontAt`). -/
+abbrev FrontAt (d : DataMem) (h : Nat) (par : Option (BitVec 64 × Nat)) (n : Node) (k : Nat) :
+    Prop :=
+  BTree.FrontAt formGeom d h par n k
 
 /-- The subtree's nodes' blocks (not its keys' buffers). -/
-def nodeBlocks : Node → List (BitVec 64 × Nat)
-  | .mk a _ edges => (a, Node.size edges) :: (edges.attach.map fun ⟨c, _⟩ ↦ nodeBlocks c).flatten
+abbrev nodeBlocks (n : Node) : List (BitVec 64 × Nat) := BTree.nodeBlocks formGeom n
 
-/-- The blocks still live after `k` of the subtree's entries: the front's path's nodes and those
-right of it. -/
-def restBlocks : Node → Nat → List (BitVec 64 × Nat)
-  | .mk a _ edges, k =>
-    let p := pick (edges.map count) k
-    (a, Node.size edges) :: if hp : p.1 < edges.length then
-      restBlocks edges[p.1] p.2 ++ (edges.drop (p.1 + 1)).flatMap nodeBlocks
-    else []
-termination_by n => n
-decreasing_by
-  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
-  simp only [Node.mk.sizeOf_spec]
-  omega
+/-- The blocks still live after `k` of the subtree's entries. -/
+noncomputable abbrev restBlocks (n : Node) (k : Nat) : List (BitVec 64 × Nat) :=
+  BTree.restBlocks formGeom n k
 
 /-- The blocks of the front's path's nodes after `k` of the subtree's entries, leaf first. -/
-def pathBlocks : Node → Nat → List (BitVec 64 × Nat)
-  | .mk a _ edges, k =>
-    let p := pick (edges.map count) k
-    (if hp : p.1 < edges.length then pathBlocks edges[p.1] p.2 else []) ++ [(a, Node.size edges)]
-termination_by n => n
-decreasing_by
-  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
-  simp only [Node.mk.sizeOf_spec]
-  omega
+abbrev pathBlocks (n : Node) (k : Nat) : List (BitVec 64 × Nat) :=
+  BTree.pathBlocks formGeom n k
 
-/-- The blocks of the nodes the front climbs out of, leaf first, on its way from the edge after
-`k` of the subtree's entries to the next entry (`k` below the count): the path's nodes below the
-node that holds that entry. -/
-def climbed : Node → Nat → List (BitVec 64 × Nat)
-  | .mk _ _ edges, k =>
-    let p := pick (edges.map count) k
-    if hp : p.1 < edges.length then
-      if p.2 < count edges[p.1] then climbed edges[p.1] p.2 else pathBlocks edges[p.1] p.2
-    else []
-termination_by n => n
-decreasing_by
-  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
-  simp only [Node.mk.sizeOf_spec]
-  omega
-
-/-- **The handle of the subtree's entry `k`** (counted from `0`), the subtree at height `h`: the
-node that holds it, its height and the key's index. -/
-def kvAt : Node → Nat → Nat → BitVec 64 × Nat × Nat
-  | .mk a _ edges, h, k =>
-    let p := pick (edges.map count) k
-    if hp : p.1 < edges.length then
-      if p.2 < count edges[p.1] then kvAt edges[p.1] (h - 1) p.2 else (a, h, p.1)
-    else (a, h, k)
-termination_by n => n
-decreasing_by
-  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
-  simp only [Node.mk.sizeOf_spec]
-  omega
-
-/-- **The leaf edge after `k` of the subtree's entries**: its leaf and its index. -/
-def frontEdge : Node → Nat → BitVec 64 × Nat
-  | .mk a _ edges, k =>
-    let p := pick (edges.map count) k
-    if hp : p.1 < edges.length then frontEdge edges[p.1] p.2 else (a, k)
-termination_by n => n
-decreasing_by
-  refine Nat.lt_of_lt_of_le (List.sizeOf_lt_of_mem (List.getElem_mem _)) ?_
-  simp only [Node.mk.sizeOf_spec]
-  omega
+/-- The blocks of the nodes the front climbs out of on its way to the next entry. -/
+abbrev climbed (n : Node) (k : Nat) : List (BitVec 64 × Nat) :=
+  BTree.climbed formGeom n k
 
 /-! ## The iterator -/
 
-/-- The iterator's front: taken, the lazy root of the tree `n` at height `h`, or the edge after `k`
-of its entries. -/
-inductive Front where
-  | taken
-  | root (n : Node) (h : Nat)
-  | edge (n : Node) (h : Nat) (k : Nat)
+/-- The iterator's front (`BTree.Front`). -/
+abbrev Front := BTree.Front Node
 
 /-- The blocks of the tree still live. -/
-def Front.blocks : Front → List (BitVec 64 × Nat)
-  | .taken => []
-  | .root n _ => restBlocks n 0
-  | .edge n _ k => restBlocks n k
+noncomputable abbrev Front.blocks (fr : Front) : List (BitVec 64 × Nat) :=
+  BTree.Front.blocks formGeom fr
 
 /-- **The iterator at `it` in the state `fr`**: its front handle, its length (the entries left)
 and the tree's live shape. The back handle (32 to 64) is not read. -/
@@ -188,15 +160,10 @@ def IterAt (d : DataMem) (it : BitVec 64) : Front → Prop
       UsizeAt d (off it 16) 0 ∧ UsizeAt d (off it 24) (frontEdge n k).2 ∧
       UsizeAt d (off it 64) (count n - k) ∧ FrontAt d h none n k
 
-/-- **One step**: the next state, the result's handle (none at the end) and the blocks
-deallocated, in order. -/
-def Front.step : Front → Front × Option (BitVec 64 × Nat × Nat) × List (BitVec 64 × Nat)
-  | .taken => (.taken, none, [])
-  | .root n h =>
-    if 0 < count n then (.edge n h 1, some (kvAt n h 0), climbed n 0) else (.taken, none, pathBlocks n 0)
-  | .edge n h k =>
-    if k < count n then (.edge n h (k + 1), some (kvAt n h k), climbed n k)
-    else (.taken, none, pathBlocks n k)
+/-- **One step** (`BTree.Front.step`). -/
+noncomputable abbrev Front.step (fr : Front) :
+    Front × Option (BitVec 64 × Nat × Nat) × List (BitVec 64 × Nat) :=
+  BTree.Front.step formGeom fr
 
 /-- The result at `out`: none (a null node), or a handle's node, height and index. -/
 def HandleAt (d : DataMem) (out : BitVec 64) : Option (BitVec 64 × Nat × Nat) → Prop
@@ -235,25 +202,6 @@ def DyingNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : 
 /-- **`dying_next`'s contract**: it always returns (it calls no stop entry). -/
 def DyingNextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ fr, Spec (Kraken.label! dyingNextLabel) (DyingNextPre rt S σ fr) (DyingNextPost rt S σ fr)
-
-/-! ## A check on a small tree -/
-
-/-- A root at `0x100` with the keys `b`, `d` over the leaves at `0x200` (`a`), `0x300` (`c`) and
-`0x400` (`e`, `f`). -/
-private def ex : Node :=
-  let key (x : Nat) : Buf × List Nat × LeanVM.Parameters.E := (⟨0, 0⟩, [x], default)
-  .mk 0x100 [key 2, key 4] [.mk 0x200 [key 1] [], .mk 0x300 [key 3] [], .mk 0x400 [key 5, key 6] []]
-
-/-- Entry `0` is the first leaf's key; leaving that leaf after it deallocates nothing yet. Entry
-`1` is the root's first key, reached by climbing out of the first leaf, and the front then is the
-second leaf's first edge. Entry `5` is the last leaf's last key; after it the path is the last
-leaf and the root. -/
-example : kvAt ex 1 0 = (0x200, 0, 0) ∧ climbed ex 0 = [] ∧ frontEdge ex 1 = (0x200, 1) ∧
-    kvAt ex 1 1 = (0x100, 1, 0) ∧ climbed ex 1 = [(0x200, 544)] ∧ frontEdge ex 2 = (0x300, 0) ∧
-    kvAt ex 1 5 = (0x400, 0, 1) ∧ count ex = 6 ∧ pathBlocks ex 6 = [(0x400, 544), (0x100, 640)] ∧
-    restBlocks ex 2 = [(0x100, 640), (0x300, 544), (0x400, 544)] := by
-  simp [ex, kvAt, climbed, frontEdge, count, pathBlocks, restBlocks, pick, Node.entries, Node.weave,
-    nodeBlocks, Node.size]
 
 end ProverAsm.Bus.X64.LayoutOf.DyingNext
 
