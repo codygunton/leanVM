@@ -114,13 +114,20 @@ then, where the blocks the function allocates lie. -/
 def Hp (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ a ↦ σ0.own a ∨ Unm m0 a
 
+/-- The blocks live at `σ` and not at `σ0` were handed out since the entry: each byte the
+runtime's then or not data memory (so off the stack and the function's frame). -/
+def NewFrom (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
+  ∀ b ∈ σ.live, b ∉ σ0.live → ∀ i < b.2,
+    σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)
+
 /-- **The runtime along the function**, the function holding the blocks `nb`: the direction flag
 clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the blocks live now and
-not then among `nb` or `TABLES`' buffers; `nb` handed out since the entry. -/
+not then among `nb` or `TABLES`' buffers, all handed out since the entry (`NewFrom`); `nb` handed
+out since the entry. -/
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ, ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
-    KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb
+    KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ
 
 /-! ## `bytecode.blocks`' trees -/
 

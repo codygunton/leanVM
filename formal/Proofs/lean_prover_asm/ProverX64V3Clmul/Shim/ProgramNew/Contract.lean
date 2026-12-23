@@ -193,12 +193,18 @@ def GPowPre (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m : MachineData) 
     TablesOk σ m S [] ∧ ConstsOk σ m S [tablesRegion]
 
 /-- `g_pow`'s return: RAX `g^e`'s word; memory changed only in `TABLES` (`RtPostW`), built
-(`GPowTablesAt`, its `Once` word `0`); every live block kept, the newly live ones `TABLES`'; the
-direction flag clear. -/
+(`GPowTablesAt`, its `Once` word `0`); every live block kept, the newly live ones `TABLES`',
+handed out during the call (each byte the runtime's or not data memory at the call); `TABLES`' 56
+bytes unchanged when it was built at the call; the direction flag clear. -/
 def GPowPost (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m m' : MachineData) : Prop :=
   ∃ σ', m'.df = false ∧ RtPostW rt S σ σ' (InRange tablesRegion.1 56) m m' ∧ KeepsLive σ σ' ∧
-    NewLiveIn σ σ' m'.dmem [] ∧ GPowTablesAt σ' m'.dmem ∧
+    NewLiveIn σ σ' m'.dmem [] ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2,
+      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
+    GPowTablesAt σ' m'.dmem ∧
     WordAt m'.dmem (tablesRegion.1 + 48#64) 4 0 ∧
+    (WordAt m.dmem (tablesRegion.1 + 48#64) 4 0 → ∀ i < 56,
+      m'.dmem.get? (tablesRegion.1 + BitVec.ofNat 64 i) = m.dmem.get? (tablesRegion.1 + BitVec.ofNat 64 i)) ∧
     (reg m' .rax).toNat = ProverAsm.Model.Shim.gPowWord e
 
 end
