@@ -166,10 +166,11 @@ counts' end (`96(%rsp)`, ghost 44). -/
 def drainWords : List Write := [⟨0, 56, 8, .var 45⟩, ⟨0, 104, 8, .var 44⟩]
 
 /-- The drain's head: R13 past pending count `i` (ghost 41), R12 the fixups' length (ghost 42),
-R14 its place's `12 len + 9` (ghost 43); region 3 pending count `i` (ghost 25). -/
+R14 its place's `12 len + 9` (ghost 43); region 3 pending count `i` (ghost 25); `grow_one<Fixup>`
+returns to `grown`. -/
 def loopCut (T : Tbl) : Cut2 :=
   mkCut T.loop [(25, 8)] [(.r12, .var 42), (.r13, .var 41), (.r14, .var 43)] drainWords
-    [(.var 41, 3, 8)]
+    [(.var 41, 3, 8)] (ret := T.grown)
 
 /-- After `grow_one<Fixup>`: EBX the count's place (ghost 46), EBP the cell (ghost 47). -/
 def grownCut (T : Tbl) : Cut2 :=
@@ -214,9 +215,11 @@ end (R14 the chunks' pointer, ghost 53; R12 `3 n`, ghost 52). -/
 def lastAl : List (Sym × Nat × Int) :=
   [(.var 50, 3, 0), (mkAdd64 (.var 53) (mkBin .mul .W64 (.var 52) (.lit 8)), 3, 24)]
 
-/-- The last chunk's header: region 3 (ghost 29). -/
+/-- The last chunk's header: region 3 (ghost 29); `grow_one<Drow>` (never called) would return to
+`row`. -/
 def hdrCut (T : Tbl) : Cut2 :=
   mkCut T.hdr [(29, 24)] [(.r12, .var 52), (.r13, .var 50), (.r14, .var 53)] [] lastAl
+    (ret := T.row)
 
 /-- The row's slot in the last chunk, `ptr + 24 len` (`(%rax,%rcx,8)`). -/
 def rowSlotS : Sym :=
