@@ -19,7 +19,8 @@ import ProverAsm.Heavy
   R15; the frame's words (the loop's fixed locals); `keccak_steps` (`lanesPre_of`: the loop's
   `LK.Lanes`, its header `hk` from `LoopKit.lanes_block`, the regions' apartness from `Held`); what
   `ExecError::new` reads, off the loop's regions (`readsOff_of`);
-- what the pieces know of the model (`Side`): from `OpModel`;
+- what the pieces know of the model (`Side`): from `OpModel`, the own cells in the pages from
+  `OpPre.ownPaged`;
 - the handler's end (`spec_out`) lifted: the back edge and each error exit by `On.of_opStepL`
   (`keccak_steps`' block swapped, `ks` one push longer, `LoopKit.lanes_step`), an error exit then
   on to the walk's by `Keccak.exits_ok`.
@@ -236,7 +237,8 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
         · exact List.mem_append_right _ (LS.rows_blocks hb)
         · exact List.mem_append_right _ (LS.lb_blocks (hlb ▸ hb)) }
   have sd : Side (c.opc s m) :=
-    ⟨fun t ↦ lt_of_le_of_lt (M.rows t) (lt_trans M.lim (by decide)), M.room, M.pcNext⟩
+    ⟨fun t ↦ lt_of_le_of_lt (M.rows t) (lt_trans M.lim (by decide)), M.room, M.pcNext,
+      P.ownPaged⟩
   -- The handler's end, lifted.
   refine (spec_out (Pc c.la hk s.ks) Pk sd (r := s.r) (plan := c.plan) rfl rfl).bind
     fun st hst ↦ ?_
