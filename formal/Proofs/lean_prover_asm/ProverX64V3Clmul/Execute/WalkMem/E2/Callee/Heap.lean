@@ -9,8 +9,7 @@ public import ProverX64V3Clmul.Execute.HeapBaseSpec
 # `heap_base::<Mem>` as a call on the `Mem` (x86-64)
 
 `memHeapBase_spec`: `heap_base::<Mem>`'s full contract (`HeapBase.HeapFullSpec`, `S` below its
-frame and `GPow::log_miss`'s) gives `MemHeapBaseSpec` at its budget (`HeapBase.budget S`), given the
-model's `heap_base` facts (`HeapModelFacts`, an open hypothesis of `heap_full_spec`).
+frame and `GPow::log_miss`'s) gives `MemHeapBaseSpec` at its budget (`HeapBase.budget S`).
 
 - `heapPre`: from the call on the `Mem` (`MemCallPre`), the result's slot (`OutArgs`) and
   `Cell::UNWRITTEN`'s copy (`UnwrittenOk`), `HeapFullPre` with the `Mem`'s headers;
@@ -156,7 +155,7 @@ end
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **`heap_base`'s postcondition as a call on the `Mem`.** -/
-theorem heapPost (hF : HeapModelFacts) {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
+theorem heapPost {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
     {tb : Option GPowHdr} {m m' : MachineData}
     (P : MemCallPre rt (budget S) σ (reg m .rsi) hm x tb m)
     (hO : OutArgs σ (budget S) (reg m .rsi) hm x tb (reg m .rdi) 48 m)
@@ -179,7 +178,7 @@ theorem heapPost (hF : HeapModelFacts) {σ : RtState} {hm : MemHdrs} {x : Mem GP
   cases hb : heapBase x (u32Arg m .rdx) with
   | ok kx =>
     obtain ⟨k, x'⟩ := kx
-    obtain rfl := heapBase_ok hF hb
+    obtain rfl := heapBase_ok hb
     exact fun hres ↦ MemCallPost.of_gpow P G hWo hres
   | error f =>
     intro hres
@@ -191,21 +190,19 @@ theorem heapPost (hF : HeapModelFacts) {σ : RtState} {hm : MemHdrs} {x : Mem GP
       | exact ⟨3, hres.1, by decide, by decide⟩
       | exact hres.elim
 
-/-- **`heap_base::<Mem>` as a call on the `Mem`**, from its full contract and the model's
-`heap_base` facts. -/
-theorem memHeapBase_spec (hH : HeapFullSpec rt S) (hF : HeapModelFacts) :
+/-- **`heap_base::<Mem>` as a call on the `Mem`**, from its full contract. -/
+theorem memHeapBase_spec (hH : HeapFullSpec rt S) :
     MemHeapBaseSpec rt (budget S) := by
   intro σ hm x tb m ⟨P, hO, hU⟩
   have e : Kraken.label! heapBaseLabel = Kraken.label! ExecuteMem2.entryLabel := rfl
   rw [e]
   exact (hH σ hm.pt hm.pg x hm.gh tb m (heapPre P hO hU)).mono fun st hs ↦
-    hs.imp_left fun ⟨h1, h2, hpost⟩ ↦ ⟨h1, h2, heapPost hF P hO hpost⟩
+    hs.imp_left fun ⟨h1, h2, hpost⟩ ↦ ⟨h1, h2, heapPost P hO hpost⟩
 
-/-- **`heap_base::<Mem>` as a call on the `Mem`**, from `GPow::log_miss`'s contract and the
-model's `heap_base` facts. -/
-theorem memHeapBase_spec_of {k : Nat} (hp : Placed ExecuteMem2.code k) (hlm : LogMissSpec rt S)
-    (hF : HeapModelFacts) : MemHeapBaseSpec rt (budget S) :=
-  memHeapBase_spec (heap_full_spec hp hlm hF) hF
+/-- **`heap_base::<Mem>` as a call on the `Mem`**, from `GPow::log_miss`'s contract. -/
+theorem memHeapBase_spec_of {k : Nat} (hp : Placed ExecuteMem2.code k) (hlm : LogMissSpec rt S) :
+    MemHeapBaseSpec rt (budget S) :=
+  memHeapBase_spec (heap_full_spec hp hlm)
 
 #guard_axioms memHeapBase_spec
 #guard_axioms memHeapBase_spec_of
