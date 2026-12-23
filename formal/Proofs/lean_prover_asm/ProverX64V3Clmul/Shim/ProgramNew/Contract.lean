@@ -131,7 +131,8 @@ them); RSI's 128 bytes `cbs` holding the instructions `prog` and the hint map `h
 (`CompiledAt`, read through the restriction to its blocks `cbl`, `compiledBlocks`), `cbl` live and
 pairwise distinct; the slot, the compiled program and `cbl` data memory, apart from the runtime's
 memory, the call's stack, the GOT slots and each other; `TABLES`, the callees' constants and the
-jump tables. -/
+jump tables; fewer than `2^56` instructions (the caller's bound: the stacked bytecode's `128 n`
+bytes then fit a Rust allocation, and `Program::new`'s capacity check, a panic, is dead). -/
 def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (prog : List Op)
     (hints : List (Nat × List RHint)) (cbl : List HeapBlock) (m : MachineData) : Prop :=
   let res := reg m .rdi; let cp := reg m .rsi
@@ -143,7 +144,7 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
     CallerObjs σ m S objs ∧ TranscriptTier.Disjoint objs ∧ GotApart res 216 ∧ GotApart cp 128 ∧
     TablesOk σ m S objs ∧ (∀ b ∈ cbl, b ∉ gPowBlocks m.dmem) ∧
     (∀ b ∈ gPowBlocks m.dmem, Apart b.1 b.2 res 216) ∧ ConstsOk σ m S (tablesRegion :: objs) ∧
-    JumpTablesOk σ m S (tablesRegion :: objs)
+    JumpTablesOk σ m S (tablesRegion :: objs) ∧ prog.length < 2 ^ 56
 
 /-- `Program::new`'s return: the runtime at some `σ'`, the direction flag clear, `TABLES` built or
 not (`GPowTablesAt`); by `programNewE prog`:
@@ -198,11 +199,12 @@ def GPowPre (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m : MachineData) 
 
 /-- `g_pow`'s return: RAX `g^e`'s word; memory changed only in `TABLES` (`RtPostW`), built
 (`GPowTablesAt`, its `Once` word `0`); every live block kept, the newly live ones `TABLES`',
-handed out during the call (each byte the runtime's or not data memory at the call); `TABLES`' 56
-bytes unchanged when it was built at the call; the direction flag clear. -/
+handed out during the call (each byte the runtime's or not data memory at the call); `TABLES`'
+buffers its buffers at the call or blocks not live then; `TABLES`' 56 bytes unchanged when it was
+built at the call; the direction flag clear. -/
 def GPowPost (rt : Runtime) (S : Nat) (σ : RtState) (e : Nat) (m m' : MachineData) : Prop :=
   ∃ σ', m'.df = false ∧ RtPostW rt S σ σ' (InRange tablesRegion.1 56) m m' ∧ KeepsLive σ σ' ∧
-    NewLiveIn σ σ' m'.dmem [] ∧
+    NewLiveIn σ σ' m'.dmem [] ∧ (∀ b ∈ gPowBlocks m'.dmem, b ∈ gPowBlocks m.dmem ∨ b ∉ σ.live) ∧
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
     GPowTablesAt σ' m'.dmem ∧

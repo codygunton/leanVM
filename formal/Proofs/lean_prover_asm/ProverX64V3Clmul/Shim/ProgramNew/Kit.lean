@@ -330,7 +330,7 @@ theorem tables_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : N
 theorem jt_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
     (ht : t ∈ jumpTables) {i : Nat} (hi : i < 4 * t.2.length) :
     Safe σ0 S m0 cbl ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
+  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine ⟨⟨hmap i hi, hown i hi, not_scratch_of_offStack hS0 hS1 hoff hi⟩, fun h => ?_⟩
   refine not_inRegions_of hap hi ?_
@@ -513,7 +513,7 @@ theorem pairwise_apart {l : List HeapBlock} (h : l.Pairwise fun x y ↦ Apart x.
 theorem nb_tables_apart [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
     {nb : List HeapBlock} (h : RtIn rt σ0 m0 nb d) :
     ∀ b ∈ nb, ∀ t ∈ gPowBlocks d.dmem, Apart b.1 b.2 t.1 t.2 := by
-  obtain ⟨-, σ, hrt, htab, -, -, how, -, hnt⟩ := h
+  obtain ⟨-, σ, hrt, htab, -, -, how, -, hnt, -⟩ := h
   intro b hb t ht
   have hbl := (how.2 b hb).2.1
   have htl := gPowBlocks_live htab ht
@@ -536,7 +536,7 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (ht : ∀ i < 56, ¬R (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i)) :
     RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnt⟩ := h
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := h
   have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho => by
     rcases hR a hr with h | ⟨b, hb, hin⟩
     · exact (hrt.2.2 a ho).elim h.1 h.2
@@ -547,7 +547,7 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
       exact hrt.2.1.1.1 b (how.2 b hb).2.1 i hi ho
   have hsame : ∀ i < 56, d'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => hs _ (ht i hi)
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_⟩
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_, ?_⟩
   · exact gPowTablesAt_frame htab hk hsame fun b hb' i hi => hs _ (hb b hb' i hi)
   · intro b hb hb0
     rcases hnl b hb hb0 with h | h
@@ -556,6 +556,15 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
   · intro b hb
     rw [gPowBlocks_frame hsame]
     exact hnt b hb
+  · rw [TabFrom, gPowBlocks_frame hsame]
+    exact htf
+
+/-- **`TabFrom` across a call** that keeps every block live (from `σ0` to `σ`) and whose `TABLES`'
+buffers are its buffers before or blocks not live at the call (`GPowPost`'s). -/
+theorem TabFrom.step {σ : RtState} {d1 d2 : DataMem} (h : TabFrom σ0 m0 d1)
+    (hk : KeepsLive σ0 σ) (hs : ∀ b ∈ gPowBlocks d2, b ∈ gPowBlocks d1 ∨ b ∉ σ.live) :
+    TabFrom σ0 m0 d2 := fun b hb =>
+  (hs b hb).elim (h b) fun hn => .inr fun h0 => hn (hk b h0)
 
 end
 
