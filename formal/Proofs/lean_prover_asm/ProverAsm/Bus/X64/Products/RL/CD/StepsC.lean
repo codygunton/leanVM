@@ -276,7 +276,7 @@ theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       (cdCallee C).resM (A.envAt k g st.data) st2.data j = g j := fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj)
   refine ⟨?_, fun h => by rw [hcfC] at h; cases h⟩
   rw [ht]
-  rcases hout with ⟨q, hlv, hld, hblk⟩ | hlv
+  rcases hout with ⟨q, -, -, hlv, hld, hblk⟩ | ⟨-, hlv⟩
   · by_cases hn : 0 < (reg st1.data .rdx).toNat
     · exact (hx.1.alloc hn (hblk hn) hc hlv hld).carry hg (fun _ _ _ _ => rfl) fun _ h => h
     · exact hx.1.carry hg hc fun b hb => by rw [hlv]; exact List.mem_cons_of_mem _ hb

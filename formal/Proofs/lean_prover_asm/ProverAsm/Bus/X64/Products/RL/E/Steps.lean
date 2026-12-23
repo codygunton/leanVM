@@ -5,9 +5,9 @@ public import ProverAsm.Bus.X64.Products.RL.E.WalksA
 /-!
 # `gkr::prove_products_with`: `RL`'s part e, its steps
 
-`PR` carried with part e's own facts `XE` (the `SplitEq`'s tables live, which part f frees) along
-the walks that write only the stack and `IN_TASK`'s byte (`RL.rl_walk` over `WalksA`'s `stackOk`
-checks): after `TOPOLOGY`'s initialization (`ti0`, `ti 8535`, `ti 8539`), from the tags cleared to
+`PR` carried with part e's own facts `XE` (`E.Step`: the blocks it holds, which part f frees) along
+the walks that write only the stack and `IN_TASK`'s byte (`RL.rl_walkR` over `WalksA`'s `stackOk`
+checks, the ghosts of the trees' groups' blocks kept by its `glOk` checks): after `TOPOLOGY`'s initialization (`ti0`, `ti 8535`, `ti 8539`), from the tags cleared to
 `IN_TASK` set (`zj`) and on to `POOL` (`c944`), the `OnceLock` setups' calls never taken, and from the
 serial fold's closure's return (`sf`) to the next chunk or the teardown.
 -/
@@ -23,17 +23,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Part e's own facts: the `SplitEq`'s tables live. -/
-def XE (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64) (_d : MachineData) : Prop :=
-  SplitEqLive bk σ g ∧ TreesLive bk σ g
-
-theorem xe_carry {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
-    (hg : ∀ j, rlKeep j = true → g' j = g j) (h : XE bk σ g d) : XE bk σ g' d' :=
-  ⟨h.1.carry (fun j h1 h2 => hg j (by
-    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega)),
-   h.2.carry (fun j h1 h2 => hg j (by
-    simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]; omega))⟩
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
@@ -41,7 +30,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 /-- At a cut of part e: `Base` and `PR` with `XE`. -/
 abbrev PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XE (Blk σ0 m0 T pool wp cell sc a)) g d
+  fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (XE T sc (Blk σ0 m0 T pool wp cell sc a)) g d
 
 /-- At cut `c` of part e. -/
 abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
@@ -52,16 +41,21 @@ abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp
 theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
     {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 A st)
-    (hok : stackOk A Bs (run code jumpTargets stopsE A.i A.S) = true) :
+    (hok : stackOk A Bs (run code jumpTargets stopsE A.i A.S) = true)
+    (hgl : glOk A Bs [] (fun _ => {}) (run code jumpTargets stopsE A.i A.S) = true) :
     Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, AtE k rt S σ0 T pool wp cell dtpoff sc a m0 B st')
       st := by
   obtain ⟨g, hA⟩ := hA
   cases hw : run code jumpTargets stopsE A.i A.S with
   | none => rw [hw] at hok; cases hok
   | some lv =>
-    rw [hw] at hok
-    exact Eventually.mono (rl_walk hp hpre hS hAp hBs hA hw hok
-      (fun _ _ _ hg _ hx => xe_carry hg hx)) fun _ ⟨B, hB, g', h⟩ => ⟨B, hB, g', h⟩
+    rw [hw] at hok hgl
+    exact rl_walkR hp hpre hS hAp hBs hA hw hok (fun _ h => absurd h List.not_mem_nil)
+      (X' := fun _ => XE T sc (Blk σ0 m0 T pool wp cell sc a))
+      (fun _ hlf _ hB hst _ _ _ _ hg _ hcl hx =>
+        xe_carry hg (fun _ hj => gOf_keep (glOk_at hgl hlf hB hst hj)) hcl (fun _ h => h) hx)
+      (fun h => absurd rfl h) (fun B hB _ g' h => .done _ ⟨B, hB, g', h⟩)
+      (fun _ _ _ _ hC => absurd hC List.not_mem_nil) (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
 /-- **`tq → zs`, `pm` or a stop**: `TOPOLOGY` ready, the slots' count; with no slot the tags'
 setup, else `posix_memalign(672(%rsp), 128, 384 n)` (`rl_posixMemalign`), its overflow a stop. -/
@@ -78,8 +72,11 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     rw [hw] at hok
     have hcr := crTq
     rw [hw] at hcr
-    refine rl_walkR hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub (X' := fun _ => XE (Blk σ0 m0 T pool wp cell sc a))
-      (fun _ _ _ _ _ _ _ _ _ hg _ _ hx => xe_carry hg hx) (fun _ _ h => .inr (.inr h))
+    have hgl := glTq
+    rw [hw] at hgl
+    refine rl_walkR hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub (X' := fun _ => XE T sc (Blk σ0 m0 T pool wp cell sc a))
+      (fun _ hlf _ hB hst _ _ _ _ hg _ hcl hx =>
+        xe_carry hg (fun _ hj => gOf_keep (glOk_at hgl hlf hB hst hj)) hcl (fun _ h => h) hx) (fun _ _ h => .inr (.inr h))
       (fun B hB _ g' h => by simp only [List.mem_singleton] at hB; subst hB; exact .done _ (.inl ⟨g', h⟩))
       ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
     rintro lf hlf lb C hC hs he st1 ⟨hm, -, hpc⟩
@@ -102,33 +99,33 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     refine Eventually.mono (rl_posixMemalign hpre hS hSr hpm tq_plain (by decide) pm_plain hA hm hrsp rfl hpc
       (o := 672) (by decide) he hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj))
       (fun j hj => hex j (rlKeep_PRG hj)) hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
-      (X' := XE (Blk σ0 m0 T pool wp cell sc a)) fun σ σ' st2 _ hx _ hout => ?_) fun s h => .inr (.inl ⟨_, h⟩)
+      (X' := XE T sc (Blk σ0 m0 T pool wp cell sc a)) fun σ σ' st2 _ hx hc hout => ?_) fun s h => .inr (.inl ⟨_, h⟩)
     have hkl : KeepsLive σ σ' := fun b hb => by
-      rcases hout with ⟨q, hlv, -⟩ | hlv <;> rw [hlv]
+      rcases hout with ⟨q, -, -, hlv, -⟩ | ⟨-, hlv⟩ <;> rw [hlv]
       · exact List.mem_cons_of_mem _ hb
       · exact hb
-    exact xe_carry (d := st.data) (fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj))
-      ⟨SplitEqLive.rtCall hx.1 hkl, TreesLive.rtCall hx.2 hkl⟩
+    exact xe_carry (fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj))
+      (fun j hj => have h := glOk_call hgl hlf (List.mem_singleton_self _) hs hj; gC_keep h.1 h.2) hc hkl hx
 
 /-- **`ti0 → tq`**: after `TOPOLOGY`'s initialization, `TOPOLOGY` ready. -/
 theorem ti0_tq (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 ti0 st) :
     Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 tq) st :=
-  Eventually.mono (e_walk hp hpre hS ti0_plain (by simp [tq_plain]) hA soTi0) fun _ ⟨_, hB, h⟩ => by
+  Eventually.mono (e_walk hp hpre hS ti0_plain (by simp [tq_plain]) hA soTi0 glTi0) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`ti 8535 → c944`**: after `TOPOLOGY`'s initialization in the dispatch. -/
 theorem ti8535_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (ti 8535) st) :
     Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944) st :=
-  Eventually.mono (e_walk hp hpre hS (ti_plain 8535) (by simp [c944_plain]) hA soTi8535) fun _ ⟨_, hB, h⟩ => by
+  Eventually.mono (e_walk hp hpre hS (ti_plain 8535) (by simp [c944_plain]) hA soTi8535 glTi8535) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`ti 8539 → c947`**: after `POOL`'s initialization. -/
 theorem ti8539_c947 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (ti 8539) st) :
     Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947) st :=
-  Eventually.mono (e_walk hp hpre hS (ti_plain 8539) (by simp [c947_plain]) hA soTi8539) fun _ ⟨_, hB, h⟩ => by
+  Eventually.mono (e_walk hp hpre hS (ti_plain 8539) (by simp [c947_plain]) hA soTi8539 glTi8539) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`zj → c944`**: the tags cleared, `IN_TASK` set; `TOPOLOGY` ready (its setup's call never
@@ -136,7 +133,7 @@ taken). -/
 theorem zj_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st) :
     Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944) st :=
-  Eventually.mono (e_walk hp hpre hS zj_plain (by simp [c944_plain]) hA soZj) fun _ ⟨_, hB, h⟩ => by
+  Eventually.mono (e_walk hp hpre hS zj_plain (by simp [c944_plain]) hA soZj glZj) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`c944 → c967` or `c947`**: one chunk or one thread, else `POOL` ready (its setup's call never
@@ -145,7 +142,7 @@ theorem c944_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
     (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944 st) :
     Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c967 st' ∨
       AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947 st') st :=
-  Eventually.mono (e_walk hp hpre hS c944_plain (by simp [c967_plain, c947_plain]) hA soC944)
+  Eventually.mono (e_walk hp hpre hS c944_plain (by simp [c967_plain, c947_plain]) hA soC944 glC944)
     fun _ ⟨_, hB, h⟩ => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
       rcases hB with rfl | rfl
@@ -157,7 +154,7 @@ theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 sf st) :
     Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 sl st' ∨
       AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (cutF 8350) st') st :=
-  Eventually.mono (e_walk hp hpre hS sf_plain (by simp [sl_plain, cutF_plain]) hA soSf) fun _ ⟨_, hB, h⟩ => by
+  Eventually.mono (e_walk hp hpre hS sf_plain (by simp [sl_plain, cutF_plain]) hA soSf glSf) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
     rcases hB with rfl | rfl
     · exact .inl h
