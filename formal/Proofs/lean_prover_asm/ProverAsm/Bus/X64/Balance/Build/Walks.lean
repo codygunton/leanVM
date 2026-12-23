@@ -92,12 +92,18 @@ sym_walk w1507 := run code jumpTargets cutsC c1507.i c1507.S
 sym_walk w1549 := run code jumpTargets cutsC c1549.i c1549.S
 
 theorem wB_ok : (run code jumpTargets cutsC cB.i cB.S).all (walkB cB
-    [.callTo { B := c779, p := 7, res := [(.rax, 31)] }]) = true := by
+    [.callTo { B := c779, p := 7, res := [(.rax, 31)], args := [(.rdi, .lit 384)] }]) = true := by
+  rw [wB]; decide +kernel
+
+/-- `β`'s draw's walk writes no byte of the `FiatShamirState` (region 7, an entry region of `cB`). -/
+theorem wB_lim : (run code jumpTargets cutsC cB.i cB.S).all
+    (fun lv => lv.all fun lf => (limOf lf.S).all fun q => !([7] : List Nat).contains q.1) = true := by
   rw [wB]; decide +kernel
 
 theorem w779_ok : (run code jumpTargets cutsC c779.i c779.S).all (walkB c779
     [.stop,
-    .edge c781 7]) = true := by
+    .edge c781 7 (some [(1400, .var 31), (31, .var 32), (32, .var 33), (33, .var 34), (34, .var 35), (35, .var 36),
+      (1401, .label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51")])]) = true := by
   rw [w779]; decide +kernel
 
 theorem w781_ok : (run code jumpTargets cutsC c781.i c781.S).all (walkB c781
