@@ -308,11 +308,11 @@ def PFin (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 /-- **A block's map built** (`.LBB188_227`, W4's end and W5's start): RBX the root (ghost `69`),
-`24(%rsp)` the height (`70`), `32(%rsp)` the length (`71`); R13 the words left after the block
-(`67`), RBP and `144(%rsp)` its end (`72`). -/
+`24(%rsp)` the height (`70`, `chunkW`'s), `32(%rsp)` the length (`71`); R13 the words left after
+the block (`67`), `144(%rsp)` its end (`72`; RBP equals it by the loop's exit test and is dead). -/
 def coll : Cut2 :=
-  mk label_227Offset [(.rbx, .var 69), (.r13, .var 67), (.rbp, .var 72)]
-    (chunkW ++ [slotW 24 (.var 70), slotW 32 (.var 71), slotW 144 (.var 72)])
+  mk label_227Offset [(.rbx, .var 69), (.r13, .var 67)]
+    (chunkW ++ [slotW 32 (.var 71), slotW 144 (.var 72)])
 
 /-! ## The steps -/
 

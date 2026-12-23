@@ -189,10 +189,11 @@ def iv : Cut2 :=
 def ivW : List Write := (List.range 4).map fun j ↦ slotW (456 + 8 * j) (.var (60 + j))
 
 /-- The words of the blocks' loop: the stacked bytecode's buffer, length and capacity, the IV, and
-`bytecode.blocks`' capacity, buffer and length (ghosts `64`, `65`, `66`). -/
+`bytecode.blocks`' capacity, buffer and length (ghosts `64`, `65`, `66`); `24(%rsp)` (ghost `70`),
+the next block's map's height, which the collect reads even for an empty map. -/
 def chunkW : List Write :=
-  [slotW 8 (.var 40), slotW 152 (.var 31), slotW 232 (.var 36), slotW 224 (.var 64),
-    slotW 104 (.var 65), slotW 96 (.var 66)] ++ ivW
+  [slotW 8 (.var 40), slotW 24 (.var 70), slotW 152 (.var 31), slotW 232 (.var 36),
+    slotW 224 (.var 64), slotW 104 (.var 65), slotW 96 (.var 66)] ++ ivW
 
 /-- **A block of the stacked bytecode** (`.LBB188_137`, P4's start and end): R13 the words left
 (ghost `67`), RBP the next word's address (ghost `68`). -/
