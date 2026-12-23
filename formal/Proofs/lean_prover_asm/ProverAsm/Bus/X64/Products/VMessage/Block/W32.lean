@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Block.DefsC
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Products.VMessage.Step
 public meta import ProverAsm.Bus.X64.Products.VMessage.Step
 public import Elf.X64.Sym.WalkCmd
@@ -22,11 +21,11 @@ sym_walk w32 := run code jt [c32.i] c31.i c31.S
 
 public section
 
-theorem edge32 : edgeOk2 (σAt w32.S0 c32 1060) c31 c32 9 w32.S0 dirtyB = true := by heavy_decide
+theorem edge32 : edgeOk2 (σAt w32.S0 c32 1060) c31 c32 9 w32.S0 dirtyB = true := by decide +kernel
 
-theorem facts32 : factsOk Rz (σAt w32.S0 c32 1060) F31 F32 (fun _ _ _ => []) = true := by heavy_decide
+theorem facts32 : factsOk Rz (σAt w32.S0 c32 1060) F31 F32 (fun _ _ _ => []) = true := by decide +kernel
 
-theorem keep32 : accKeep (σAt w32.S0 c32 1060) F31 F32 = true := by heavy_decide
+theorem keep32 : accKeep (σAt w32.S0 c32 1060) F31 F32 = true := by decide +kernel
 
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}

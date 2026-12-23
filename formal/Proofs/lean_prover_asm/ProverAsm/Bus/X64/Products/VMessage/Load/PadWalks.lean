@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
@@ -51,20 +50,20 @@ theorem pc_kinds : kindsOk pc ksB 8 = true := by decide
 
 /-- The padding at `memcpy`'s call. -/
 theorem pad_writes : ∀ i < 1536, findWrite 6 (4104 + i) wG.S1.mem = some (padS (i % 24 / 8), i % 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- `memcpy`'s arguments; RSP at the return slot. -/
 theorem wG1_regs : wG.S1.reg .rdi = some (.ptr 6 4104) ∧ wG.S1.reg .rsi = some srcS ∧
     wG.S1.reg .rdx = some lenS ∧ wG.S1.reg .rsp = some (.ptr 6 (-8)) := by
-  heavy_decide
+  decide +kernel
 
 theorem eMc : callOk2 [] [] [] gp pc 8 wG.S1 dirtyB [(6, 4104, 4104 + 1536)] [] = true ∧
     (gp.dirty ++ dirtyB ++ [(6, 4104, 4104 + 1536)]).all (covered [] (exOf [] []) gp pc) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ePc : edgeOk2 (σSlots 6 4104) pc bt 8 wPc.S0 dirtyB = true ∧
     (pc.dirty ++ dirtyB).all (covered (σSlots 6 4104) [] pc bt) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

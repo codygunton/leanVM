@@ -40,7 +40,7 @@ end
 
 public section
 
-theorem slotsLookup_8 : slotsLookup 8 0 = true := by heavy_decide
+theorem slotsLookup_8 : slotsLookup 8 0 = true := by decide +kernel
 
 theorem slots_lookup {r o : Nat} (h : slotsLookup r o = true) {s i : Nat} (hs : s < 48) (hi : i < 4) :
     (σSlots r o).lookup (100 + 4 * s + i) = some (.load r (o + slotOff s i) 8) := by

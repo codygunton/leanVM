@@ -39,7 +39,7 @@ end
 
 public section
 
-theorem slotsLookup_pad : slotsLookup 6 4104 = true := by heavy_decide
+theorem slotsLookup_pad : slotsLookup 6 4104 = true := by decide +kernel
 
 theorem one_limbs : lwk 0 (1 : E) = BitVec.ofNat 64 1 ∧ lwk 1 (1 : E) = 0#64 ∧ lwk 2 (1 : E) = 0#64 := by
   have h1 : (1 : E) = E.ofLimbs (K.ofBitVec 1#64) (K.ofBitVec 0#64) (K.ofBitVec 0#64) := by
@@ -50,7 +50,7 @@ theorem one_limbs : lwk 0 (1 : E) = BitVec.ofNat 64 1 ∧ lwk 1 (1 : E) = 0#64 �
 /-- `F192::ONE`'s first two words' bytes. -/
 theorem one_bytes : ∀ w < 2, ∀ t < 8,
     (wordsLE [1, 0, 0])[8 * w + t]? = some (Sym.byteOf (BitVec.ofNat 64 (if w = 0 then 1 else 0)) t) := by
-  heavy_decide
+  decide +kernel
 
 theorem shl3 {a : Nat} (h : 8 * a < 2 ^ 64) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * a) := by

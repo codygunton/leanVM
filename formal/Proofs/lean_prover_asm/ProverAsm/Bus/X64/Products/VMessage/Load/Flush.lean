@@ -82,21 +82,21 @@ section
 variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
-/-- **A four-byte load of a `usize`** of the task's input, below `2 ^ 32`, while `Bs` holds. -/
-theorem load4_inp {R : LaneReps} (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S)
+/-- **A `w`-byte load of a `usize`** of the task's input, below `2 ^ (8 w)`, while `Bs` holds. -/
+theorem loadW_inp {R : LaneReps} (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
-    {rr o : Nat} {a : BitVec 64} (ha : env.base rr + BitVec.ofNat 64 o = a) (hw : Within inp a 8) {n : Nat}
-    (hu : UsizeAt m0.dmem a n) (hn : n < 2 ^ 32) : env.load rr o 4 = BitVec.ofNat 64 n := by
+    {rr o : Nat} {a : BitVec 64} (ha : env.base rr + BitVec.ofNat 64 o = a) (hw : Within inp a 8) {n w : Nat}
+    (hu : UsizeAt m0.dmem a n) (hw8 : w ≤ 8) (hn : n < 2 ^ (8 * w)) : env.load rr o w = BitVec.ofNat 64 n := by
   have hb := ProverAsm.Bus.X64.bytes_of_usizeAt hu
   have hbs : BytesAt env.mem0 (env.base rr + BitVec.ofNat 64 o)
-      ((List.range 4).map fun i => Sym.byteOf (BitVec.ofNat 64 n) (0 + i)) := fun i hi => by
+      ((List.range w).map fun i => Sym.byteOf (BitVec.ofNat 64 n) (0 + i)) := fun i hi => by
     simp only [List.length_map, List.length_range] at hi
     rw [ha, h0, hB.mem _ (inp_not_wr hpre hS (hw i (by omega))), hb i (by omega)]
     simp
-  rw [Env.load_of_bytesAt (by simp) hbs, ofBytes_byteOf, BitVec.ofInt_natCast, toNat_of (by omega)]
+  rw [Env.load_of_bytesAt (by simp) hbs, ofBytes_byteOf, BitVec.ofInt_natCast, toNat_of hu.1]
   congr 1
   simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  exact Nat.mod_eq_of_lt (lt_of_lt_of_eq hn (by norm_num))
+  exact Nat.mod_eq_of_lt hn
 
 /-- **The shift** at a cut with the `SplitEq`'s header as region 8. -/
 theorem shS_eval (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 48 ≤ S)
@@ -105,7 +105,8 @@ theorem shS_eval (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 4
   obtain ⟨-, -, h72, -⟩ := eq8_facts hpre
   have hf := hpre.2.2.2.2.1
   have L : env.load 8 72 4 = BitVec.ofNat 64 eq.loBits :=
-    load4_inp hpre hS hB h0 (by rw [hb8]) (within_sub (eqh_within hpre) (by omega)) h72 (by have := hf.2.1; omega)
+    loadW_inp hpre hS hB h0 (by rw [hb8]) (within_sub (eqh_within hpre) (by omega)) h72 (by decide)
+      (Nat.lt_of_lt_of_le hf.2.1 (by decide))
   show BinOp.apply .and .W32 (BinOp.apply .add .W32 (BitVec.ofNat 64 61) (env.load 8 72 4)) (BitVec.ofNat 64 63) = _
   rw [L, sh_val _ hf.2.1 hf.1]
   rfl
@@ -227,8 +228,10 @@ theorem splitEq_keep (hpre : VMessagePre lanes S values ones eq task inp m0) {d 
     ProverAsm.Bus.X64.UsizeAt.of_eq h72 fun i hi => hk _ (by
       have := hw80 (72 + i) (by omega); simpa only [off, addr_add] using this)⟩, fun q p hq hin => ?_⟩
   have eq' : q = hp := by
-    have a := ProverAsm.Bus.X64.word_of_usizeAt hq.1.2.2.1
-    rw [ProverAsm.Bus.X64.word_of_usizeAt hhi'.1.2.2.1] at a
+    obtain ⟨-, -, hq8, -⟩ := hq.1
+    obtain ⟨-, -, hh8, -⟩ := hhi'.1
+    have a := ProverAsm.Bus.X64.word_of_usizeAt hq8
+    rw [ProverAsm.Bus.X64.word_of_usizeAt hh8] at a
     rw [ofNat_toNat64 q, ofNat_toNat64 hp, a]
   subst eq'
   have hnw := hq.2.1
