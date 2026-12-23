@@ -116,6 +116,11 @@ theorem soC944 : stackOk c944 [c967, c947] (run code jumpTargets stopsE (c944).i
 theorem weTq : walkR tq [zs] [pm] (fun C => callee C.i) [] eStops (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 
+theorem lbTq : ((run code jumpTargets stopsE (tq).i (tq).S).getD []).all (fun l => match l.stop with
+    | .call lb _ => lb == "posix_memalign"
+    | _ => true) = true := by
+  heavy_decide
+
 theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128)] (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   heavy_decide
 

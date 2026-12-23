@@ -79,13 +79,20 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     rw [hw] at hok
     have hcr := crTq
     rw [hw] at hcr
-    refine rl_walkR hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub (X' := fun _ => XE σ0 m0 a)
-      (fun _ _ _ _ _ _ _ _ _ hg hk _ hx => xe_carry hg hk hx) (fun _ _ h => .inr (.inr h))
+    refine rl_walkR hp hpre hS tq_plain (by simp [zs_plain]) hA hw hok eStops_sub (X' := fun _ => XE (Blk σ0 m0 T pool wp cell sc a))
+      (fun _ _ _ _ _ _ _ _ _ hg _ _ hx => xe_carry hg hx) (fun _ _ h => .inr (.inr h))
       (fun B hB _ g' h => by simp only [List.mem_singleton] at hB; subst hB; exact .done _ (.inl ⟨g', h⟩))
       ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
-    intro lf hlf lb C hC hs he st1 ⟨hm, -, hpc⟩
+    rintro lf hlf lb C hC hs he st1 ⟨hm, -, hpc⟩
     simp only [List.mem_singleton] at hC
     subst hC
+    rw [hs] at hpc
+    have hlb : lb = "posix_memalign" := by
+      have h0 := lbTq
+      rw [hw, Option.getD_some] at h0
+      have h := List.all_eq_true.mp h0 lf hlf
+      simpa [hs] using h
+    subst hlb
     obtain ⟨hkeys, hres, hp26, hkp, hexf, hlim, hrsp, hregs⟩ := callR_leaf hcr hlf hs
     have hex : ∀ j, rlKeep j = true → (exOf (callee pm.i).res (callee pm.i).resM).contains j = false :=
       fun j hj => Bool.eq_false_iff.mpr fun h => by
@@ -107,7 +114,7 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       rw [show reg st1.data .rsi = _ from hm.regs .rsi _ (hregs (.rsi, .lit 128) (by simp))]; rfl
     refine Eventually.mono (rl_call hpre hS hSr tq_plain (by decide) pm_plain hA hm hrsp hpc he hp26 hkeys hres
       (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj)) (fun j hj => hex j (rlKeep_PRG hj)) hlim
-      (X' := XE σ0 m0 a) fun σ hrt hx => ?_) fun s h => .inr (.inl ⟨_, h⟩)
+      (X' := XE (Blk σ0 m0 T pool wp cell sc a)) fun σ hrt hx => ?_) fun s h => .inr (.inl ⟨_, h⟩)
     obtain ⟨hmap, hnw, hown, hgot⟩ := stack_out hpre hS hSr tq_plain.std hA hk1 hr hrt (o := 672) (by decide)
     refine ⟨_, _, hpm σ, ?_, fun st2 hq => ?_⟩
     · dsimp only
@@ -124,11 +131,10 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
     have hX : ∀ {G : BitVec 64 → Prop}, RtPost rt Sr σ σ' G st1.data st2.data → KeepsLive σ σ' →
-        XE σ0 m0 a σ' (gC (σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm lf.S) (callee pm.i).res
-          (callee pm.i).resM (tq.envAt k g st.data) st2.data) st2.data := fun hpost hkl =>
-      xe_carry (fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj)) (fun _ h => h)
-        ⟨SplitEqLive.rtCall hx.1 (fun _ _ _ => rfl) (hk1.trans hpost.1.2) hkl hpost.2.2.1,
-          TreesLive.rtCall hx.2 (hk1.trans hpost.1.2) hkl hpost.2.2.1⟩
+        XE (Blk σ0 m0 T pool wp cell sc a) σ' (gC (σOf (exOf (callee pm.i).res (callee pm.i).resM) tq pm lf.S) (callee pm.i).res
+          (callee pm.i).resM (tq.envAt k g st.data) st2.data) st2.data := fun _ hkl =>
+      xe_carry (d := st.data) (fun j hj => gC_keep (rlKeep_lookup hkp hj) (hex j hj))
+        ⟨SplitEqLive.rtCall hx.1 hkl, TreesLive.rtCall hx.2 hkl⟩
     rcases hσ with ⟨-, q, hpost, hng, -, -, -, hlive⟩ | ⟨-, hpost, hlive⟩
     · have hkl : KeepsLive σ σ' := fun b hb => by rw [hlive]; exact List.mem_cons_of_mem _ hb
       refine ⟨σ', InRange (reg st1.data .rdi) 8, fun _ => True, hpost, fun x hx => ?_,
