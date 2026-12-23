@@ -41,8 +41,8 @@ def al16 : List (Sym × Nat) := [alignFact 6 16]
 /-- The group in place. -/
 def gi : Cut2 := mk8 107 [] [] [] (45, 1536) [(.var 30, 8, 1360)] al16
 
-/-- The padded copy (directive 258): RAX `64 j` (ghost 46). -/
-def gp : Cut2 := { head with i := 258, regs := head.regs ++ [(.rax, .var 46)] }
+/-- The padded copy (directive 258): RAX `64 j` (ghost 46); its call `memcpy`'s returning to 289. -/
+def gp : Cut2 := { head with i := 258, regs := head.regs ++ [(.rax, .var 46)], ret := 289 }
 
 /-- After the padded copy's `memcpy` (directive 289): the head's registers but R9. -/
 def pc : Cut2 := { head with i := 289, regs := head.regs.filter (·.1 != .r9), bounds := alignB ++ al16 }
