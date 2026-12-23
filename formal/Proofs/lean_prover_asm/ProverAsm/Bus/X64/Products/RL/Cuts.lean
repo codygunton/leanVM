@@ -34,7 +34,8 @@ Every cut is `BIN.cutB`'s (R13 `2^59`) with `BIN.wLoop`'s words and the `ProverS
 
 Ghosts: 280 `round`; 281 to 289 the batch's registers; 290 to 292 the round point's length,
 pointer and slot; 293 to 295 `eq_table`'s arguments; 281 to 283 also the `CH` stub's registers;
-300 to 329 the last round's fold; 330 to 345 its dispatch; from 380 a walk's divisions' quotients
+1700 to 1729 the trees' states' words (`wTrees 0`, on the cuts from `rl` to `eqA`; the edges into
+`rl` set them, the others keep them); 300 to 329 the last round's fold; 330 to 345 its dispatch; from 380 a walk's divisions' quotients
 and remainders (`afterDiv`).
 -/
 
@@ -67,6 +68,22 @@ def cutL (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (rs :
     (task : Sym := .lit 0) : Cut2 :=
   cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born (retOf i) dirty task
 
+/-- Tree `t`'s state's offset in the local area (`1808 + 104 t`). -/
+def tb (t : Nat) : Nat := 1808 + 104 * t
+
+/-- Tree `t`'s state. -/
+def tp (t : Nat) : Sym := .ptr 8 (tb t)
+
+/-- The offsets of a tree's state's words that the round's message carries: the values' `Vec`, the
+runs' `Vec`, the width, the groups' `Vec`'s capacity and pointer. -/
+def stOffs : List Nat := [0, 8, 16, 72, 80, 88, 96, 48, 56]
+
+/-- The states of trees `k` to 2: tree `t`'s word at `tb t + o` the ghost `1700 + 10 t + i`, `i` the
+index of `o` in `stOffs`. -/
+def wTrees (k : Nat) : List Write :=
+  ((List.range 3).filter (k ≤ ·)).flatMap fun t =>
+    stOffs.zipIdx.map fun (o, i) => ⟨8, tb t + o, 8, v (1700 + 10 * t + i)⟩
+
 /-- The round, in RBX. -/
 def rd : Reg64 × Sym := (.rbx, v 280)
 
@@ -75,19 +92,19 @@ def lcpi6 : List Sym := ((constW 10).filter (·.r == 16)).map (·.v)
 
 /-- The batch's turn `j`. -/
 def bt (j : Nat) : Cut2 :=
-  { cutL 5277 [rd, (.rcx, .lit (24 * j)), (.rax, v 281)] with
+  { cutL 5277 [rd, (.rcx, .lit (24 * j)), (.rax, v 281)] (wTrees 0) with
     vregs := [(.mm0, [v 282, v 283]), (.mm1, [v 284, v 285]), (.mm2, [v 286, v 287]),
       (.mm3, [v 288, v 289]), (.mm11, lcpi6)] }
 
 /-- After an `add_scalar` of a coefficient (back at `i`). -/
-def asR (i : Nat) : Cut2 := cutL i [rd, (.r14, v 3)]
+def asR (i : Nat) : Cut2 := cutL i [rd, (.r14, v 3)] (wTrees 0)
 
 /-- The challenge at `2256`. -/
-def dx : Cut2 := cutL 5414 [rd]
+def dx : Cut2 := cutL 5414 [rd] (wTrees 0)
 
 /-- The round point's pointer and length (`2192`, `2200`), the slot at its end (own region 1, born). -/
 def pu : Cut2 :=
-  cutL 5420 [rd, (.r14, v 290)] [⟨8, 2192, 8, v 291⟩, ⟨8, 2200, 8, v 290⟩] [(292, 24)]
+  cutL 5420 [rd, (.r14, v 290)] ([⟨8, 2192, 8, v 291⟩, ⟨8, 2200, 8, v 290⟩] ++ wTrees 0) [(292, 24)]
     [(LayoutTables.Pair.slotAt 291 290, own 1, 0)] (born := [own 1])
 
 
@@ -105,24 +122,8 @@ kept run, `malloc(64)`, a second loop pushing onto the `Vec` at `1472`, through
 `__rust_realloc`/`__rust_alloc` when full), `fold_scalar`'s windows (serial below `16384` values,
 else the `chunks_mut` job's dispatch), the four values left over, the old values' and runs' frees. -/
 
-/-- Tree `t`'s state's offset in the local area (`1808 + 104 t`). -/
-def tb (t : Nat) : Nat := 1808 + 104 * t
-
-/-- Tree `t`'s state. -/
-def tp (t : Nat) : Sym := .ptr 8 (tb t)
-
-/-- The offsets of a tree's state's words that the round's message carries: the values' `Vec`, the
-runs' `Vec`, the width, the groups' `Vec`'s capacity and pointer. -/
-def stOffs : List Nat := [0, 8, 16, 72, 80, 88, 96, 48, 56]
-
-/-- The states of trees `k` to 2: tree `t`'s word at `tb t + o` the ghost `1700 + 10 t + i`, `i` the
-index of `o` in `stOffs`. -/
-def wTrees (k : Nat) : List Write :=
-  ((List.range 3).filter (k ≤ ·)).flatMap fun t =>
-    stOffs.zipIdx.map fun (o, i) => ⟨8, tb t + o, 8, v (1700 + 10 * t + i)⟩
-
 /-- After `eq_table` of the point's tail: R12 the tail, R14 its length, R15 `loBits`; the trees'
-states (`wTrees 0`), which part c's frees read. -/
+states (`wTrees 0`, as from `rl` on), which part c's frees read. -/
 def eqr : Cut2 := cutL 5454 [(.r12, v 293), (.r14, v 294), (.r15, v 295)] (wTrees 0)
 
 /-- The values' length after `leave_groups` (304). -/
@@ -519,7 +520,7 @@ end RL
 open RL in
 /-- **`RL`'s head** (`.LBB384_589`, directive 5159), `Q`'s exit and the back edge's target: RBX
 `round` (280). -/
-def rl : Cut2 := cutL 5159 [rd]
+def rl : Cut2 := cutL 5159 [rd] (wTrees 0)
 
 end
 
