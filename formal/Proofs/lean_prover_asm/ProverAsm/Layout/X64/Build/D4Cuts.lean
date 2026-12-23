@@ -175,6 +175,33 @@ def stopPanic (ps : List (List (SBool × Bool))) (lf : Leaf) : Bool :=
   | .at j => !stopSites.contains j || ps.any fun p => p.all lf.conds.contains
   | _ => true
 
+/-! ## The small fill's ghosts -/
+
+/-- The memory's four windows' addresses (ghosts 227 to 230), kept by every edge of the small fill. -/
+def gWins : List (Nat × List Sym) := [(227, [.var 227]), (228, [.var 228]), (229, [.var 229]), (230, [.var 230])]
+
+/-- The cell's address at the small fill's head (`cL4`): `Cell::UNWRITTEN`, or cell `bzhi(i, 16)` of the page. -/
+def cellAddr4 : List Sym :=
+  [.label unwrittenLabel,
+    .bin .add .W64 (.var 232) (.bin .shl .W64 (.bin .bzhi .W64 (.var 233) (.lit 16)) (.lit 5))]
+
+/-- **The ghosts an edge of the small fill gives** (each one of the listed values, in the source's environment):
+the first page (232) and the cell's index (233) at the head, the pages' buffer (231), the cell (234), its count and
+words (235, 237 to 239), and the windows' addresses kept. -/
+def gx4 (A B : Cut2) : List (Nat × List Sym) :=
+  match A.i, B.i with
+  | 2158, 2165 => (231, [.load 1 8 8]) :: gWins
+  | 2158, 2348 => (232, [.lit 0]) :: (233, [.lit 0]) :: gWins
+  | 2165, 2348 => (232, [.load rN 0 8]) :: (233, [.lit 0]) :: gWins
+  | 2348, 2362 => (232, [.var 232]) :: (233, [.var 233]) :: (234, cellAddr4) :: gWins
+  | 2362, 2370 => (232, [.var 232]) :: (233, [.var 233]) :: (235, [.load rN 24 4]) :: (237, [.load rN 16 8]) ::
+      (238, [.load rN 0 8]) :: (239, [.load rN 8 8]) :: gWins
+  | 2370, 2348 => (232, [.var 232]) :: (233, [.bin .add .W64 (.var 233) (.lit 1)]) :: gWins
+  | _, _ => gWins
+
+/-- The small fill's cuts. -/
+def smallCuts : List Nat := [2165, 2348, 2362, 2370, 2382]
+
 /-- D4's cuts' directives. -/
 def cutsD4 : List Nat := [2165, 2229, 2232, 2336, 2348, 2362, 2370, 2382, 3447, 3455, 3465] ++ stopSites
 
