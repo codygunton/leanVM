@@ -84,11 +84,9 @@ nothing. -/
 def Drained (s : LS) : Prop := s.mem.seg.pending = #[] ∧ s.mem.seg.nbump = 0
 
 /-- **The segment's state at the walk's entry** (`segInit`'s, `SegWalkPre.fresh`): no row
-recorded, no count pending (the prologue's `RowSet` is empty, which `RowsAt` ties to the rows); the
-segment's run's bytecode counts zero (`segInit`'s `Run`), so each stays below the steps. -/
+recorded, no count pending. The prologue's `RowSet` is empty, which `RowsAt` ties to the rows. -/
 def Fresh (x : WalkState GPow × SegOut) : Prop :=
-  (x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0) ∧
-    x.2.1.bytecodeCount = fun _ ↦ 0
+  x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
 
 /-- **The model's part of the invariant**: the model's walk from `s` one from the start (`Rel`), the
 segment's own ranges the start's, its rows and the run's bytecode counts at most the steps (each

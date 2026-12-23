@@ -256,9 +256,6 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The segment fresh, as `segInit` builds it: no rows recorded (the prologue's empty `RowSet`
   matches it), no pending counts, no bump. -/
   fresh : x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
-  /-- The segment's run's bytecode counts zero, as `segInit` builds it: each stays at most the
-  steps, so the dispatch's `u32` increment does not wrap. -/
-  counts : x.2.1.bytecodeCount = fun _ ↦ 0
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl)
@@ -272,6 +269,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
     (∀ k < pageCells * n, segReads x.2.2.1 k = true → segOwn x.2.2.1 k = false →
       ¬ InRange (cellAddr pg k) cellBytes p)
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl x.2.2.1 pg n (gotAddr l + BitVec.ofNat 64 i)
+  /-- Each op's bytecode count at most the steps: the dispatch's `incl` on the `u32` count
+  (`bytecode_count[pc] += 1`, directives 4478 to 4486) does not wrap (`ModelOk.counts`). -/
+  countsLe : ∀ i, x.2.1.bytecodeCount i ≤ x.2.1.steps
   /-- The stop's 24 bytes: data memory, not wrapping, none of what the walk writes or of the stack.
   The prologue reads them (directives 77 to 83) as a read-only region of its walk. -/
   stopOk : Mapped m.dmem (reg m .r9) 24 ∧ NoWrap (reg m .r9) 24 ∧
