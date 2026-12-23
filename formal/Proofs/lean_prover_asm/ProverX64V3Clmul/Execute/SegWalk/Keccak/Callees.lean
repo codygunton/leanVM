@@ -1,10 +1,11 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Contract
-public import ProverX64V3Clmul.Execute.WalkMem.Callee.ShuntNextSpec
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.ShuntNext.Spec
 public import ProverX64V3Clmul.Shim.Callees.PushGrow
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64): its callees
@@ -22,7 +23,7 @@ Each is stated once and named here, none copied:
 | `keccak_input` | `KeccakInputSpec` | `SegWalk/Callees.lean`, shared with `walk::<Mem>` |
 | `walk::<Mem>::{closure#20}` | `KeccakFaultSpec` | `SegWalk/Callees.lean`, shared |
 | `place_value` | `PlaceValueSpec` | `SegWalk/Callees.lean`, shared |
-| `GenericShunt<…{closure#22}…>::next` | `ShuntNextSpec` | `WalkMem/Callee/ShuntNextSpec.lean`, shared (the `walk::<Mem>` instance; proved on `b-shuntnext`: `WalkNext.next_spec`) |
+| `GenericShunt<…{closure#22}…>::next` | `ShuntNextSpec` | `WalkMem/Callee/ShuntNextSpec.lean`, shared (the `walk::<Mem>` instance); proved: `ShuntNext.shuntNext_spec`, its code placed and `ExecError::new` `224` bytes below (`SegKeccakCallees.shuntNext`) |
 | `grow_one<Lanes>` | `GrowOneSpecFor lanesGrowOneSym 200 8` | `SegWalk/Callees.lean`'s label, shared |
 | `do_reserve_and_handle` (the placed cells' `Vec<u32>`) | `ReserveSpecFor coreReserveSym 4 4 true` | `Statement/RawVec.lean`, shared |
 | `grow_one<Krow>` | `GrowOneSpecFor krowGrowOneSym 176 8` | here (the label) |
@@ -57,12 +58,24 @@ structure SegKeccakCallees [Host] (rt : Runtime) (S : Nat) : Prop where
   keccakInput : KeccakInputSpec rt S
   keccakFault : KeccakFaultSpec rt S
   placeValue : PlaceValueSpec rt S
-  shuntNext : WalkMem.Callee.ShuntNextSpec rt S
+  shuntNextCode : ∃ k, Placed ExecuteWalkNext.code k
+  shuntNextStack : 224 ≤ S
+  shuntNextErrNew : ExecErrorNewSpec rt (S - 224)
   lanesGrowOne : GrowOneSpecFor lanesGrowOneSym 200 8 rt S
   u32Reserve : ReserveSpecFor coreReserveSym 4 4 true rt S
   krowGrowOne : GrowOneSpecFor krowGrowOneSym 176 8 rt S
   krowPushMut : KrowPushMutSpec rt S
 
+/-- `GenericShunt<…{closure#22}…>::next`'s contract, from its proof (`ShuntNext.shuntNext_spec`):
+its code placed, `ExecError::new` below its `224` bytes. -/
+theorem SegKeccakCallees.shuntNext [Host] {rt : Runtime} {S : Nat} (C : SegKeccakCallees rt S) :
+    WalkMem.Callee.ShuntNextSpec rt S := by
+  obtain ⟨k, hp⟩ := C.shuntNextCode
+  have := WalkMem.ShuntNext.shuntNext_spec hp C.shuntNextErrNew
+  rwa [Nat.sub_add_cancel C.shuntNextStack] at this
+
 end
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Keccak.SegKeccakCallees.shuntNext
 
 end ProverX64V3Clmul.Execute.SegWalk.Keccak
