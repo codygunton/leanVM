@@ -24,14 +24,14 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The reverse's cut. -/
-def tail : Nat → Cut2 := fun _ => rv
+def tail : Nat → Cut2 := fun _ => revCode.rv
 
 /-- The reverse's measure, by its offset `24 k`. -/
 def tμ : Nat → (Nat → BitVec 64) → MachineData → Nat := fun _ g _ => 2 ^ 64 - (g 24).toNat
 
 /-- The reverse's facts. -/
 def tfact (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData) : Nat → (Nat → BitVec 64) → MachineData → Prop :=
-  fun _ => PRv rt σ xs m0
+  fun _ => KeyRev.PRv key rt σ xs m0
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
@@ -45,10 +45,10 @@ theorem cut_step (hq : QuicksortSpec quicksortLabel rt S TripleAt 24 elem.Le 127
   match n, hA with
   | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq hp hpre (Nat.zero_le S) (by decide) hA
   | 3, hA =>
-    exact Eventually.mono (fin_step hp hpre hA) fun st' h =>
+    exact Eventually.mono (KeyRev.fin_step revCode hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨4, g', h, by show 2 ^ 64 - _ < 2 ^ 65; omega⟩
   | n + 4, hA =>
-    exact Eventually.mono (rv_step hp hpre hA) fun st' h =>
+    exact Eventually.mono (KeyRev.rv_step revCode hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h, hl⟩ => ⟨4, g', h, by show 2 ^ 64 - _ < 2 ^ 64 - _; have := h24 g'; omega⟩
 
 /-- **`ipnsort<(usize, Placement)>` meets its contract**, given its `quicksort`'s for limits up to `127`. -/
