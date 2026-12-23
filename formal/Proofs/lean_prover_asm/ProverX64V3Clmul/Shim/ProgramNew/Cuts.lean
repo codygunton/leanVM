@@ -176,14 +176,14 @@ def err : Cut2 :=
   mk label_132Offset [] [slotW 152 (.var 31), slotW 232 (.var 36)] (ret := label_132Offset + 6)
 
 /-- **The IV** (`.LBB188_134`, P3's start): the stacked bytecode checked; `48(%rsp)` no longer
-ghost `43` (the check stores its own there). -/
+ghost `43` (the check stores its own there); `__rust_alloc` returns to `label_134Offset + 7`. -/
 def iv : Cut2 :=
   mk label_134Offset []
     [slotW 8 (.var 40), slotW 24 (.var 41), slotW 40 (.var 42), slotW 56 (.var 44),
       slotW 72 (.var 45), slotW 80 (.var 46), slotW 120 (.var 47), slotW 128 (.var 48),
       slotW 136 (.var 49), slotW 152 (.var 31), slotW 160 (.var 50), slotW 168 (.var 51),
       slotW 208 (.var 52), slotW 216 (.var 53), slotW 224 (.var 30), slotW 232 (.var 36),
-      slotW 288 (.var 54), slotW 408 (.var 55)]
+      slotW 288 (.var 54), slotW 408 (.var 55)] (ret := label_134Offset + 7)
 
 /-- The IV's four words at `456(%rsp)` (ghosts `60` to `63`). -/
 def ivW : List Write := (List.range 4).map fun j ↦ slotW (456 + 8 * j) (.var (60 + j))
