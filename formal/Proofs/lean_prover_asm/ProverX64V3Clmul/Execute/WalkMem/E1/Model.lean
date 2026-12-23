@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Execute.GPow
+public import ProverAsm.Model.Hints.Equiv
 
 /-!
 # Group B-E1's hints: the model's steps

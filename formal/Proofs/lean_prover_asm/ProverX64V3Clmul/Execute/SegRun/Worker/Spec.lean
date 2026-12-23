@@ -26,7 +26,7 @@ public section
 variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {k : Nat}
 
 /-- **The body's steps**: from each cut of a segment's body, nodes `2` to `46`. -/
-def BodySteps (k : Nat) (c : Call T) : Prop :=
+@[expose] def BodySteps (k : Nat) (c : Call T) : Prop :=
   ∀ j, 2 ≤ j → j ≤ 46 → ∀ g st, At2 k c.m0 frameSize c.Out (heap c j) (node j) (fact c j) g st →
     Goal k c j g st
 

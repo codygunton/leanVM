@@ -32,7 +32,7 @@ abbrev Call.fw (c : Call T) (o : Nat) : BitVec 64 := c.fr.base + BitVec.ofNat 64
 
 /-- **The frame's words at `walk::<Segment>`'s call** in `d`, valued in `E`: `atW`'s words in the
 frame past the return address. -/
-def FW [Kraken.Labels] (c : Call T) (E : Env) (d : DataMem) : Prop :=
+@[expose] def FW [Kraken.Labels] (c : Call T) (E : Env) (d : DataMem) : Prop :=
   ∀ w ∈ atW.words, w.r = 0 → 8 ≤ w.off → ∀ i < w.n,
     d.get? (c.fw (w.off + i)) = some (Sym.byteOf (w.v.eval E) i)
 
@@ -218,19 +218,36 @@ theorem runAt_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell} (hO : Own1
       rw [BitVec.add_assoc, ← BitVec.ofNat_add, hz (4 * i + j) (by omega)]
       simp
 
-/-- **The segment** at frame 224: segment `cc`'s start's (`Segment { .. }`), its tables
-`segTabs`. -/
-theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Nat → Cell}
-    {cb sb : List Region} {t0 : RawTable Nat Cell}
-    (hmid : Mid c cc σ' bl xb F d) (hO : Own1 c g cc cb sb t0 d) :
-    SegAt d.dmem (c.fw 224) (segTabs (g 61) (t0.retain keepSeed)) (c.x0 cc).2.2.1 := by
-  have hlen := cc_len he hhi
-  have hl0 : cc < c.bs.length := Nat.lt_trans (Nat.lt_succ_self _) hlen
+omit [GPowTable T] [SharedGPowTable T] he hhi in
+/-- **The seeds' table at the segment's `88`** (frame 312): `Prediction::args`' result, its header
+copied there (`segInitWords` 312 to 336). -/
+theorem seedsAt_of {cb sb : List Region} {t0 : RawTable Nat Cell} (hO : Own1 c g cc cb sb t0 d) :
+    Args.SeedTableAt d.dmem (c.fw 312) (g 61) (t0.retain keepSeed)
+      (fun k ↦ (c.args0 cc k).filter (keepSeed k)) := by
   have hT := hO.seeds
   have hmask := retain_mask t0 keepSeed
   have hm64 : (t0.retain keepSeed).mask < 2 ^ (8 * 8) := wordAt_lt8 hT.1.mask
   have hg64 : (t0.retain keepSeed).growth < 2 ^ (8 * 8) := wordAt_lt8 hT.1.growth
   have hi64 : (t0.retain keepSeed).items < 2 ^ (8 * 8) := wordAt_lt8 hT.1.items
+  have s1 := hF.ptr (o := 312) (j := 61) hv (mem_segW (by simp [segInitWords])) (by decide) rfl
+  have s2 := hF.var (o := 320) (n := 8) (j := 62) (v := (t0.retain keepSeed).mask) hv
+    (mem_segW (by simp [segInitWords])) (by decide) (hO.seeds0.mask.trans (by rw [hmask])) hm64
+    (by decide)
+  have s3 := hF.var (o := 328) (n := 8) (j := 102) hv (mem_segW (by simp [segInitWords])) (by decide)
+    hO.growth hg64 (by decide)
+  have s4 := hF.var (o := 336) (n := 8) (j := 103) hv (mem_segW (by simp [segInitWords])) (by decide)
+    hO.items hi64 (by decide)
+  exact ⟨⟨s1, by rw [fb_add]; exact s2, by rw [fb_add]; exact s3, by rw [fb_add]; exact s4,
+    hT.1.align, hT.1.ctrlBytes, hT.1.elems⟩, hT.2⟩
+
+/-- **The segment** at frame 224: segment `cc`'s start's (`Segment { .. }`), its tables
+`segTabs`. -/
+theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Option (Nat → Cell)}
+    {cb sb : List Region} {t0 : RawTable Nat Cell}
+    (hmid : Mid c cc σ' bl xb F d) (hO : Own1 c g cc cb sb t0 d) :
+    SegAt d.dmem (c.fw 224) (segTabs (g 61) (t0.retain keepSeed)) (c.x0 cc).2.2.1 := by
+  have hlen := cc_len he hhi
+  have hl0 : cc < c.bs.length := Nat.lt_trans (Nat.lt_succ_self _) hlen
   -- the static empty group's bytes
   have hgrp : ∀ j < 16, d.dmem.get? (addrOf emptyGroupLabel + BitVec.ofNat 64 j) =
       some HashTable.ctrlEmpty := fun j hj ↦ by
@@ -282,18 +299,7 @@ theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {
         (mem_segW (by simp [segInitWords])),
       fun i _ hf ↦ absurd (show HashTable.ctrlEmpty.toNat < 0x80 from hf) notFull,
       ⟨fun _ ↦ none, emptySeg_rep _, fun _ ↦ rfl⟩⟩
-  have s1 := hF.ptr (o := 312) (j := 61) hv (mem_segW (by simp [segInitWords])) (by decide) rfl
-  have s2 := hF.var (o := 320) (n := 8) (j := 62) (v := (t0.retain keepSeed).mask) hv
-    (mem_segW (by simp [segInitWords])) (by decide) (hO.seeds0.mask.trans (by rw [hmask])) hm64
-    (by decide)
-  have s3 := hF.var (o := 328) (n := 8) (j := 102) hv (mem_segW (by simp [segInitWords])) (by decide)
-    hO.growth hg64 (by decide)
-  have s4 := hF.var (o := 336) (n := 8) (j := 103) hv (mem_segW (by simp [segInitWords])) (by decide)
-    hO.items hi64 (by decide)
-  have hseeds : Args.SeedTableAt d.dmem (c.fw 312) (g 61) (t0.retain keepSeed)
-      (fun k ↦ (c.args0 cc k).filter (keepSeed k)) :=
-    ⟨⟨s1, by rw [fb_add]; exact s2, by rw [fb_add]; exact s3, by rw [fb_add]; exact s4,
-      hT.1.align, hT.1.ctrlBytes, hT.1.elems⟩, hT.2⟩
+  have hseeds := seedsAt_of hv hF hO
   have hsd : CellTableAt d.dmem (c.fw 224 + BitVec.ofNat 64 88) (g 61) (t0.retain keepSeed).toSeg
       (seedMap (c.x0 cc).2.2.1.seeds) := by
     have e' : seedMap (c.x0 cc).2.2.1.seeds = fun k ↦ (c.args0 cc k).filter (keepSeed k) :=
@@ -397,7 +403,7 @@ theorem rows_mem {i : Nat} (hi : i < 6) :
 
 omit [GPowTable T] [SharedGPowTable T] he hhi hv in
 /-- **The fresh objects' words** (`FreshAt`). -/
-theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) := by
+theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) (addrOf emptyGroupLabel) := by
   have L : ∀ {o n x : Nat}, (⟨0, o, n, .lit x⟩ : Write) ∈ atW.words → 8 ≤ o → x < 2 ^ (8 * n) →
       n ≤ 8 → WordAt d.dmem (c.fw o) n x := fun hm h8 hx hn ↦ hF.lit hm h8 hx hn
   have e : ∀ a o, c.fw a + BitVec.ofNat 64 o = c.fw (a + o) := fun a o ↦ fb_add c a o
@@ -405,8 +411,8 @@ theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) := by
       WordAt d.dmem (c.fw o) 8 (addrOf emptyGroupLabel).toNat := fun hm h8 ↦ hF.group hm h8
   have nb := hF.part (o := 488) (n := 2) (s := .lit 0) (j := 1) (m := 1) (mem_segW (by simp [segInitWords])) (by decide)
     (by decide)
-  refine ⟨fun i hi ↦ ?_, ?_, ⟨?_, ?_, ?_⟩, ⟨(addrOf emptyGroupLabel).toNat, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_⟩, ?_, ⟨?_, ?_, ?_⟩⟩
+  refine ⟨fun i hi ↦ ?_, ?_, ⟨?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩, ?_,
+    ⟨?_, ?_, ?_⟩⟩
   · obtain ⟨m1, m2, m3, m4⟩ := rows_mem hi
     rw [e, e, e, e, show 496 + (48 + 32 * i) = 544 + 32 * i by omega,
       show 496 + (56 + 32 * i) = 552 + 32 * i by omega,
@@ -437,6 +443,14 @@ theorem freshAt_of : FreshAt d.dmem (c.fw 496) (c.fw 224) (c.fw 96) := by
     exact G (o := 376) (mem_segW (by simp [segInitWords])) (by decide)
   · rw [show (160#64 : BitVec 64) = BitVec.ofNat 64 160 from rfl, e]
     exact L (o := 384) (mem_segW (by simp [segInitWords])) (by decide) (by decide) (by decide)
+  · rw [show (136#64 : BitVec 64) = BitVec.ofNat 64 136 from rfl, e]
+    exact L (o := 360) (mem_segW (by simp [segInitWords])) (by decide) (by decide) (by decide)
+  · rw [show (144#64 : BitVec 64) = BitVec.ofNat 64 144 from rfl, e]
+    exact L (o := 368) (mem_segW (by simp [segInitWords])) (by decide) (by decide) (by decide)
+  · rw [show (168#64 : BitVec 64) = BitVec.ofNat 64 168 from rfl, e]
+    exact L (o := 392) (mem_segW (by simp [segInitWords])) (by decide) (by decide) (by decide)
+  · rw [show (176#64 : BitVec 64) = BitVec.ofNat 64 176 from rfl, e]
+    exact L (o := 400) (mem_segW (by simp [segInitWords])) (by decide) (by decide) (by decide)
   · rw [show (265#64 : BitVec 64) = BitVec.ofNat 64 265 from rfl, e]
     simpa [Sym.eval] using nb
   · exact L (o := 96) (mem_ls (by simp [lanesStopWords])) (by decide) (by decide) (by decide)
@@ -500,10 +514,11 @@ theorem objBlocks_eq {cb sb sx xc : List Region} {t0 : RawTable Nat Cell}
 
 /-- **The walk's objects** at the call (`ObjsAt`): the run at frame 496, the segment at 224, the
 Keccak steps at 96, owning the streams' copy, the counts and the seeds' table. -/
-theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Nat → Cell}
+theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {F : Option (Nat → Cell)}
     {cb sb sx xc : List Region} {t0 : RawTable Nat Cell} (hg : Ghosts c g cc)
     (hmid : Mid c cc σ' bl xb F d) (hO : Own1 c g cc cb sb t0 d)
-    (hSD : StreamsDone c g cc sx d.dmem) (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc) :
+    (hSD : StreamsDone c g cc sx d.dmem) (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc)
+    (hM : ∀ b ∈ sx ++ xc ++ sb, Mapped d.dmem b.1 b.2) :
     ObjsAt c.K d.dmem (c.fw 496) (c.fw 224) (c.fw 96) c.hp.ptr c.E.ga c.n (c.x0 cc)
       (sx ++ xc ++ sb) := by
   have hrun := runAt_of he hhi hv hF hO hSD hCD hR
@@ -522,8 +537,29 @@ theorem objsAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} 
     rw [he']
     exact c.K.entries_next _ _ _ _ (c.K.entries_frame c.m0.dmem d.dmem _ _ (he.stream _ hs).2
       fun p hp ↦ hmid.read he hhi (.inr (.inl hp)))
-  · rw [← objBlocks_eq he hO hSD hCD]
-    exact c.K.heap_init _ _ _ _ _ _ _ _ _ _ _ hrun hseg (freshAt_of hF) rfl rfl rfl
+  · have hsbM : ∀ b ∈ seedBlock (segTabs (g 61) (t0.retain keepSeed)), Mapped d.dmem b.1 b.2 :=
+      fun b hb ↦ hM b (by rw [← objBlocks_eq he hO hSD hCD]; exact List.mem_append_right _ hb)
+    -- the static empty group's 16 `EMPTY` bytes, as at the entry
+    have hgrp : BytesAt d.dmem (addrOf emptyGroupLabel) (List.replicate 16 HashTable.ctrlEmpty) :=
+      fun j hj ↦ by
+        have hj' : j < 16 := by simpa using hj
+        rw [hmid.read he hhi (.inl ⟨_, Call.group_mem, inRange_of_lt _ hj'⟩), List.getElem_replicate]
+        exact he.emptyGroup hj'
+    -- the seeds' header copied to the segment's `88` (frame 312)
+    have hseeds : ∃ ts mp, Args.SeedTableAt d.dmem (c.fw 224 + 88#64) (g 61) ts mp ∧
+        ts.toSeg = (segTabs (g 61) (t0.retain keepSeed)).seeds :=
+      ⟨t0.retain keepSeed, fun k ↦ (c.args0 cc k).filter (keepSeed k),
+        by rw [show c.fw 224 + 88#64 = c.fw 312 from fb_add c 224 88]; exact seedsAt_of hv hF hO,
+        rfl⟩
+    rw [← objBlocks_eq he hO hSD hCD]
+    refine c.K.heap_init _ _ _ _ _ _ _ _ _ _ _ _ hrun hseg (freshAt_of hF) he.kitGroup hgrp
+      (he.aligned _ List.mem_cons_self) ?_ hseeds hsbM (fun _ ↦ rfl) (fun _ ↦ rfl)
+      (fun _ ↦ Nat.two_pow_pos 32) rfl rfl rfl rfl
+    show (t0.retain keepSeed).mask = 0 → g 61 = _
+    rw [retain_mask t0 keepSeed]
+    rcases hO.seeds0.blk with ⟨-, -, h61, -⟩ | ⟨h3, -⟩
+    · exact fun _ ↦ h61
+    · omega
   · rw [show (72#64 : BitVec 64) = BitVec.ofNat 64 72 from rfl, e]
     exact hF.ptr hv (mem_segW (by simp [segInitWords])) (by decide) hO.pages
   · rw [show (80#64 : BitVec 64) = BitVec.ofNat 64 80 from rfl, e]

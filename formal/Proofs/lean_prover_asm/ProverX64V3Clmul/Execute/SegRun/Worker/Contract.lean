@@ -103,19 +103,23 @@ def segBytes : Nat := 272
 `0` and dangling pointer `8`, and its count `0`, at `48 + 32 i`), its profile `None` (`-1` at
 `240`); the segment's empty `events`, `fixups` and `pending` (`Vec::new()`: capacity `0` at `0`,
 `24`, `48`), its empty `overlay`, `links` and cache (`HashMap::default()`, at `120`, `152`, `192`:
-hashbrown's static empty group `e` and bucket mask `0`) and `nbump` `0` (at `265`); an empty
-`Vec<Lanes>`. The segment's tables then own no block and read only the static empty group. -/
-structure FreshAt (d : DataMem) (ra sa la : BitVec 64) : Prop where
+hashbrown's static empty group `e`, bucket mask `0`, `growth_left` and `items` `0`; the worker
+writes the overlay's and the links' last two at frame `360`, `368`, `392`, `400`, `segInitWords`)
+and `nbump` `0` (at `265`); an empty `Vec<Lanes>`. The segment's tables then own no block and read
+only the static empty group. -/
+structure FreshAt (d : DataMem) (ra sa la e : BitVec 64) : Prop where
   rows : ∀ i < 6, WordAt d (ra + BitVec.ofNat 64 (48 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (56 + 32 * i)) 8 8 ∧
     WordAt d (ra + BitVec.ofNat 64 (64 + 32 * i)) 8 0 ∧
     WordAt d (ra + BitVec.ofNat 64 (72 + 32 * i)) 8 0
   prof : WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
   vecs : WordAt d sa 8 0 ∧ WordAt d (sa + 24#64) 8 0 ∧ WordAt d (sa + 48#64) 8 0
-  cacheCtrl : ∃ e : Nat, WordAt d (sa + 192#64) 8 e ∧ WordAt d (sa + 200#64) 8 0 ∧
+  cacheCtrl : WordAt d (sa + 192#64) 8 e.toNat ∧ WordAt d (sa + 200#64) 8 0 ∧
     WordAt d (sa + 208#64) 8 0 ∧ WordAt d (sa + 216#64) 8 0 ∧
-    WordAt d (sa + 120#64) 8 e ∧ WordAt d (sa + 128#64) 8 0 ∧
-    WordAt d (sa + 152#64) 8 e ∧ WordAt d (sa + 160#64) 8 0
+    WordAt d (sa + 120#64) 8 e.toNat ∧ WordAt d (sa + 128#64) 8 0 ∧
+    WordAt d (sa + 152#64) 8 e.toNat ∧ WordAt d (sa + 160#64) 8 0
+  tabs : WordAt d (sa + 136#64) 8 0 ∧ WordAt d (sa + 144#64) 8 0 ∧ WordAt d (sa + 168#64) 8 0 ∧
+    WordAt d (sa + 176#64) 8 0
   nbump : WordAt d (sa + 265#64) 1 0
   lanes : WordAt d la 8 0 ∧ WordAt d (la + 8#64) 8 8 ∧ WordAt d (la + 16#64) 8 0
 
@@ -137,12 +141,18 @@ with the laws the worker needs:
 - `Heap d ra sa la r g ks bl`: the run at `ra`, the segment at `sa` and the Keccak steps' `Vec` at
   `la` hold, beyond `RunAt`, `SegAt` and the `Vec`'s header, the values `r`, `g`, `ks` (the run's
   rows, its profile, the segment's cache, pending counts and `nbump`, the steps' lanes), and own
-  exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes and the blocks, wherever
+  exactly the heap blocks `bl`. It reads only their 288, 272, 24 bytes, the blocks and the
+  read-only data `ro` (an empty table's control bytes are hashbrown's static empty group), wherever
   they are (`heap_move`); and it holds for the fresh objects the worker builds, which own the
-  streams', the counts' and the seeds' blocks (`heap_init`). An out's representation (`OutAt`)
-  whose objects own `bl` reads only the out's bytes, the blocks and the shared reads (hashbrown's
-  static empty group among them) (`out_frame`); and the objects copied into an out's bytes, their
-  blocks and the shared reads unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
+  streams', the counts' and the seeds' blocks, their empty tables at a static group `e` among `ro`
+  (`heap_init`): `e` 16-aligned and its 16 bytes `EMPTY`; the seeds' table at `88` the
+  `RawTable<(u32, Cell)>` `Prediction::args` returned (`SeedTableAt`, the header the worker copied
+  to `sa + 88`), its block data memory (the buckets' padding); the overlay and the links
+  hashbrown's empty table (every control byte `EMPTY`, the links' keys `u32`s); no cache, pending
+  count, bump or row. An out's representation (`OutAt`)
+  whose objects own `bl` reads only the out's bytes, the blocks, the shared reads and `ro`
+  (`out_frame`); and the objects copied into an out's bytes, their blocks, the shared reads and `ro`
+  unchanged, are an out (`objs_out`, the worker's output's `memcpy`s). -/
 structure WalkKit (T : Type) where
   Shared : DataMem → BitVec 64 → BitVec 64 → Plan → T → Prop
   Entries : DataMem → BitVec 64 × Nat → ProverAsm.Model.Execute.Stream → Prop
@@ -155,26 +165,38 @@ structure WalkKit (T : Type) where
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
   entries_vec : ∀ d e st es, Entries d e st → st.entries = some es → ∀ j (hj : j < es.size),
     SegWalk.EntryVecAt reads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j]
+  /-- The read-only data the kit's predicates may read, which the laws require kept
+  (`WorkerPre.kitRo` bounds it by `walkConsts`). -/
+  ro : List Region
   Heap : DataMem → BitVec 64 → BitVec 64 → BitVec 64 → Run → Segment →
     Array LeanVM.Semantics.KeccakState → List Region → Prop
   heap_move : ∀ d d' ra sa la ra' sa' la' r g ks bl, Heap d ra sa la r g ks bl →
     (∀ i < runBytes, d'.get? (ra' + BitVec.ofNat 64 i) = d.get? (ra + BitVec.ofNat 64 i)) →
     (∀ i < segBytes, d'.get? (sa' + BitVec.ofNat 64 i) = d.get? (sa + BitVec.ofNat 64 i)) →
     (∀ i < 24, d'.get? (la' + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
-    (∀ p, InRegions bl p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
-  heap_init : ∀ d ra sa la (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
-    SegAt d sa x g → FreshAt d ra sa la → g.cache = (fun _ ↦ none) → g.pending = #[] →
-    g.nbump = 0 → Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
+    (∀ p, InRegions bl p → d'.get? p = d.get? p) →
+    (∀ p, InRegions ro p → d'.get? p = d.get? p) → Heap d' ra' sa' la' r g ks bl
+  heap_init : ∀ d ra sa la e (r : Run) (g : Segment) hs es hc pcs x, RunAt d ra hs es hc pcs r →
+    SegAt d sa x g → FreshAt d ra sa la e → (∀ p, InRange e 16 p → InRegions ro p) →
+    BytesAt d e (List.replicate 16 HashTable.ctrlEmpty) → e.toNat % 16 = 0 →
+    (x.seeds.mask = 0 → x.seedCtrl = e) →
+    (∃ ts mp, Args.SeedTableAt d (sa + 88#64) x.seedCtrl ts mp ∧ ts.toSeg = x.seeds) →
+    (∀ b ∈ seedBlock x, Mapped d b.1 b.2) →
+    (∀ j, x.over.ctrl j = HashTable.ctrlEmpty) → (∀ j, x.links.ctrl j = HashTable.ctrlEmpty) →
+    (∀ i, x.links.key i < 2 ^ 32) →
+    g.cache = (fun _ ↦ none) → g.pending = #[] → g.nbump = 0 → g.rows = (fun _ ↦ 0) →
+    Heap d ra sa la r g #[] (hs.block 40 ++ hc.block 4 ++ seedBlock x)
   out_frame : ∀ d d' o x (g : SegOut) bl,
     Heap d o (o + 288#64) (o + 560#64) g.1 g.2.1 g.2.2 bl → OutAt d o x g →
     (∀ p, InRange o outBytes p ∨ InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
-    OutAt d' o x g
+    (∀ p, InRegions ro p → d'.get? p = d.get? p) → OutAt d' o x g
   objs_out : ∀ d d' ra sa la o r g ks bl hs es hc pcs x h, Heap d ra sa la r g ks bl →
     RunAt d ra hs es hc pcs r → SegAt d sa x g → VecHdrAt d la h ks.size →
     (∀ i < runBytes, d'.get? (o + BitVec.ofNat 64 i) = d.get? (ra + BitVec.ofNat 64 i)) →
     (∀ i < segBytes, d'.get? (o + 288#64 + BitVec.ofNat 64 i) = d.get? (sa + BitVec.ofNat 64 i)) →
     (∀ i < 24, d'.get? (o + 560#64 + BitVec.ofNat 64 i) = d.get? (la + BitVec.ofNat 64 i)) →
-    (∀ p, InRegions bl p ∨ reads p → d'.get? p = d.get? p) → ∃ x', OutAt d' o x' (r, g, ks)
+    (∀ p, InRegions bl p ∨ reads p → d'.get? p = d.get? p) →
+    (∀ p, InRegions ro p → d'.get? p = d.get? p) → ∃ x', OutAt d' o x' (r, g, ks)
 
 /-! ## `walk::<Segment>` -/
 
@@ -574,8 +596,8 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   the shared reads (`Shared`);
 - every cell segment `c` reads holds `s`'s memory's;
 - what it reads (`WorkerR`) data memory, none of it the runtime's or on the stack, its regions
-  (`workerReads`) not wrapping; `emptyTable` holding the static empty group's address and zeros,
-  the constants their bytes (`workerConsts`), `Prediction::args`' 16-aligned, the static empty
+  (`workerReads`) not wrapping and apart from `TABLE`; `emptyTable` holding the static empty
+  group's address and zeros, the constants their bytes (`workerConsts`), `Prediction::args`' 16-aligned, the static empty
   group apart from the seeds' rehash's pool;
 - what it writes (`WorkerW`) data memory, not wrapping, apart from what it reads (`WorkerR`),
   the stack, the runtime's memory, its GOT slots and the live blocks but the pages; a segment's
@@ -642,6 +664,10 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   rOk : ∀ q, WorkerR K s p bs E hc hd ha hp hs (reg m .rsi).toNat (reg m .rdx).toNat pg n q →
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (S + workerFrame) q
   rNoWrap : ∀ r ∈ workerReads s p bs E hc hd ha hp hs n, NoWrap r.1 r.2
+  /-- Its regions (`workerReads`) apart from `TABLE` and the table built in it (`OffTable`): the
+  walk may write `TABLE`, and the worker reads these again after it. -/
+  readsTable : ∀ tb, Hints.DlogTableAt σ m.dmem tb →
+    Hints.OffTable tb (workerReads s p bs E hc hd ha hp hs n)
   empty : WordAt m.dmem (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
     WordAt m.dmem (addrOf emptyTableLabel + 8#64) 8 0 ∧
     WordAt m.dmem (addrOf emptyTableLabel + 16#64) 8 0 ∧
@@ -697,6 +723,11 @@ structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S
   the stack. -/
   segConsts : HashTable.PoolsAt m.dmem SegWalk.segConsts ∧
     ∀ r ∈ HashTable.poolRegions SegWalk.segConsts, Hints.ConstArea σ m (S + workerFrame) r.1 r.2
+  /-- The kit's read-only data (`WalkKit.ro`, which its laws keep) is among `walkConsts`. -/
+  kitRo : ∀ q, InRegions K.ro q → InRegions walkConsts q
+  /-- hashbrown's static empty group, which the fresh segment's empty tables point to, is among
+  the kit's read-only data (`heap_init`). -/
+  kitGroup : ∀ q, InRange (addrOf emptyGroupLabel) 16 q → InRegions K.ro q
   /-- The strings `ExecError::new` reads (`ErrConstsAt`), off `TABLE` in either state; `roApart`
   keeps them off what the worker writes and the shared reads (`walkConsts`). -/
   errConsts : ErrConstsAt σ m (S + workerFrame) ∧
@@ -788,21 +819,28 @@ theorem SegRan.done {T : Type} [GPowTable T] [SharedGPowTable T] {K : WalkKit T}
   let ⟨r, h1, h2, h3, _, _, _⟩ := h
   ⟨r, h1, h2, h3⟩
 
-/-- **The worker's postcondition**: the runtime goes to `σ'`, memory changing only in what it writes
-(`WorkerW`), the runtime owning no byte it did not own but unmapped ones (the worker frees only
-blocks it took); each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`,
-owns the new live blocks `bl c`); the other live blocks stay; the direction flag stays clear. -/
+/-- **The worker's postcondition**: `bounded_dlog`'s `TABLE` goes from its state `tb` at the entry
+to `tb'` (`DlogTableAt`, `TableStep`: kept if built, perhaps built); the runtime goes to `σ'`,
+memory changing only in what it writes (`WorkerW`) and `TABLE`'s memory (`TableMem tb'`), the
+runtime owning no byte it did not own but unmapped ones (the worker frees only blocks it took);
+each segment `c` of `lo..hi` ran (`SegRan`: `SegDone`, and output `c`, if `Some`, owns the new live
+blocks `bl c`); the other live blocks stay, and the blocks of the table built (`tableNew tb tb'`)
+are live too; the direction flag stays clear. -/
 def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
     Prop :=
   let lo := (reg m .rsi).toNat
   let hi := (reg m .rdx).toNat
-  ∃ (σ' : RtState) (bl : Nat → List Region),
-    RtPost rt (S + workerFrame) σ σ' (WorkerW s p bs E.base lo hi pg n) m m' ∧ m'.df = false ∧
+  ∃ (σ' : RtState) (bl : Nat → List Region) (tb tb' : Option Hints.GPowHdr),
+    Hints.DlogTableAt σ m.dmem tb ∧ Hints.DlogTableAt σ' m'.dmem tb' ∧ Hints.TableStep tb tb' ∧
+    RtPost rt (S + workerFrame) σ σ'
+      (fun q ↦ WorkerW s p bs E.base lo hi pg n q ∨ Hints.TableMem tb' q) m m' ∧
+    m'.df = false ∧
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) ∧
     (∀ c, lo ≤ c → c < hi → SegRan K plan s p bs c E.base pg (bl c) m'.dmem) ∧
-    (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ ∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c)
+    (∀ b, b ∈ σ'.live ↔ b ∈ σ.live ∨ (∃ c, lo ≤ c ∧ c < hi ∧ b ∈ bl c) ∨
+      b ∈ Hints.tableNew tb tb')
 
 /-- **The contract of the segment worker**, at its entry. -/
 def WorkerSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)

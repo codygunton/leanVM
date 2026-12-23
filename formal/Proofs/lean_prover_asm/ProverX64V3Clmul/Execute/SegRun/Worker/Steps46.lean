@@ -53,8 +53,8 @@ variable [GPowTable T] [SharedGPowTable T] {c : Call T}
 segment `cc`'s slot, off the done segments' footprint, with segment `cc` run, `Between` at
 `cc + 1`, its output owning the segment's blocks. -/
 theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
-    {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d) (h1 : c.lo ≤ cc)
-    (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    {F : Option (Nat → Cell)} {d d' : MachineData} (h : Mid c cc σ' bl xb F d) (h1 : c.lo ≤ cc)
+    (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q ∨
       InRange (SegRun.slot c.E.base cc) outBytes q)
     (hfoot : ∀ q, R q → ¬DoneFoot c cc bl q)
@@ -62,36 +62,55 @@ theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : L
     (hran : SegRan c.K c.plan c.s c.p c.bs cc c.E.base c.pg xb d'.dmem) :
     Between c (cc + 1) σ' (blU bl cc xb) d' where
   rt := hrt.congr fun b ↦ by
-    rw [List.mem_append, mem_doneBlocks, mem_doneBlocks]
+    have ht : blU bl cc xb tabIdx = bl tabIdx := blU_ne (ne_tabIdx h2).symm
+    rw [List.mem_append, mem_doneBlocks, mem_doneBlocks, ht]
     constructor
-    · rintro (hb | ⟨c', a, b', hb⟩)
-      · exact ⟨cc, h1, Nat.lt_succ_self _, by rw [blU_self]; exact hb⟩
-      · exact ⟨c', a, by omega, by rw [blU_ne (by omega)]; exact hb⟩
-    · rintro ⟨c', a, b', hb⟩
-      by_cases e : c' = cc
-      · subst e; rw [blU_self] at hb; exact .inl hb
-      · rw [blU_ne e] at hb; exact .inr ⟨c', a, by omega, hb⟩
+    · rintro (hb | ⟨c', a, b', hb⟩ | hb)
+      · exact .inl ⟨cc, h1, Nat.lt_succ_self _, by rw [blU_self]; exact hb⟩
+      · exact .inl ⟨c', a, by omega, by rw [blU_ne (by omega)]; exact hb⟩
+      · exact .inr hb
+    · rintro (⟨c', a, b', hb⟩ | hb)
+      · by_cases e : c' = cc
+        · subst e; rw [blU_self] at hb; exact .inl hb
+        · rw [blU_ne e] at hb; exact .inr (.inl ⟨c', a, by omega, hb⟩)
+      · exact .inr (.inr hb)
   kept := h.kept.trans hk
   frame := (h.frame.trans hs).mono fun q hq ↦ by
-    rcases hq with (hq | hq | ⟨c', a, b, hq⟩) | hq
+    rcases hq with (hq | hq | ⟨c', a, b, hq⟩ | hq) | hq
     · exact .inl hq
     · exact .inr (.inl hq)
-    · exact .inr (.inr ⟨c', a, by omega, hq⟩)
+    · exact .inr (.inr (.inl ⟨c', a, by omega, hq⟩))
+    · exact .inr (.inr (.inr hq))
     · rcases hR q hq with hq | hq | hq
       · exact .inl hq
       · exact .inr (.inl hq)
-      · exact .inr (.inr ⟨cc, h1, by omega, .inl hq⟩)
+      · exact .inr (.inr (.inl ⟨cc, h1, by omega, .inl hq⟩))
   done c' a b := by
     by_cases e : c' = cc
     · subst e; rw [blU_self]; exact hran
     · rw [blU_ne e]; exact done_keep h.done hs hfoot c' a (by omega)
+  table := (h.table.keep hrt hk hs hfoot).congr (blU_ne (ne_tabIdx h2).symm)
+  tabApart q hq hT := by
+    rw [blU_ne (ne_tabIdx h2).symm] at hT
+    obtain ⟨b, hb, hin⟩ := hq
+    rw [mem_segBlocks] at hb
+    obtain ⟨c', a, b', hb⟩ := hb
+    by_cases e : c' = cc
+    · subst e
+      rw [blU_self] at hb
+      obtain ⟨i, hi, rfl⟩ := inRange_addr hin
+      obtain ⟨t, ht, htin⟩ := hT
+      exact h.xbFoot b hb i hi (.inr (.inl ⟨t, mem_doneBlocks_tab ht, htin⟩))
+    · rw [blU_ne e] at hb
+      exact h.tabApart q ⟨b, mem_segBlocks.mpr ⟨c', a, by omega, hb⟩, hin⟩ hT
 
 omit [Kraken.Labels] [GPowTable T] [SharedGPowTable T] in
 /-- **The walk's objects' image is an out** (`objs_out`) owning the walk's blocks (`heap_move`),
 its first word (the streams' capacity) below `2 ^ 63`. -/
 theorem objs_img {y : WalkState T × SegOut} {bo : List Region} {dw d : DataMem} {o : BitVec 64}
     (hob : ObjsAt c.K dw c.runF c.segF c.lanesF c.hp.ptr c.E.ga c.n y bo)
-    (hk : ∀ p, InRegions bo p ∨ c.K.reads p → d.get? p = dw.get? p) (himg : Img c d dw o 0 584) :
+    (hk : ∀ p, InRegions bo p ∨ c.K.reads p → d.get? p = dw.get? p)
+    (hro : ∀ p, InRegions c.K.ro p → d.get? p = dw.get? p) (himg : Img c d dw o 0 584) :
     (∃ x, OutAt d o x y.2) ∧ c.K.Heap d o (o + 288#64) (o + 560#64) y.2.1 y.2.2.1 y.2.2.2 bo ∧
       ∃ v, WordAt d o 8 v ∧ v < 2 ^ 63 := by
   obtain ⟨⟨hs, es, hc, pcs, hrun, hcap, -⟩, ⟨x, hseg⟩, ⟨hl, hlanes⟩, hheap, -, -⟩ := hob
@@ -117,9 +136,9 @@ theorem objs_img {y : WalkState T × SegOut} {bo : List Region} {dw d : DataMem}
     exact this
   have hw := hrun.streams.1
   refine ⟨c.K.objs_out dw d c.runF c.segF c.lanesF o y.2.1 y.2.2.1 y.2.2.2 bo hs es hc pcs x hl
-      hheap hrun hseg hlanes h1 h2 h3 hk,
+      hheap hrun hseg hlanes h1 h2 h3 hk hro,
     c.K.heap_move dw d c.runF c.segF c.lanesF o (o + 288#64) (o + 560#64) y.2.1 y.2.2.1 y.2.2.2 bo
-      hheap h1 h2 h3 fun p hp ↦ hk p (.inl hp), hs.cap.toNat, ?_, hcap⟩
+      hheap h1 h2 h3 (fun p hp ↦ hk p (.inl hp)) hro, hs.cap.toNat, ?_, hcap⟩
   have h8 : ∀ i < 8, d.get? (o + BitVec.ofNat 64 i) = dw.get? (c.runF + BitVec.ofNat 64 i) :=
     fun i hi ↦ h1 i (by unfold runBytes; omega)
   refine ⟨fun i hi ↦ by rw [h8 i hi]; exact hw.1 i hi, ?_⟩
@@ -160,7 +179,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, rs0, rs1, rs2, rs3⟩ := ok_outs_regs
   obtain ⟨cc, cb, r, y, bo, dw, hseg0, hpost, hdec⟩ := hA.p
-  have hseg : InSeg c g cc bo y.1.1.cells st.data := by
+  have hseg : InSeg c g cc bo (cellsOf r y) st.data := by
     have h := hseg0
     rw [show cbNone c.nn (g 41) cb = [] from rfl, List.append_nil] at h
     exact h
@@ -349,9 +368,9 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
     · exact FrameW.not_reads he hp' hr
     · exact he.read_notW (.inr (.inl hp')) (slotW hr)
   -- the segment's own cells are not written
-  have cellsKept : ∀ k' < pageCells * c.n, segOwn (seg0 c.s c.p c.bs cc) k' = true →
-      CellAt st2.data.dmem (cellAddr c.pg k') (y.1.1.cells k') := fun k' hk' ho ↦
-    cellAt_of_same (hmid.cells k' hk' ho) fun i hi ↦ hs _ fun hr ↦ by
+  have cellsKept : ∀ F', cellsOf r y = some F' → ∀ k' < pageCells * c.n,
+      segOwn (seg0 c.s c.p c.bs cc) k' = true → CellAt st2.data.dmem (cellAddr c.pg k') (F' k') :=
+    fun F' hF k' hk' ho ↦ cellAt_of_same (hmid.cells F' hF k' hk' ho) fun i hi ↦ hs _ fun hr ↦ by
       obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk' ho hi
       rcases hr with hr | hr
       · exact hsr (hr.scratchRet he)
@@ -386,7 +405,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · intro b hb
         cases hb
     | some g0 =>
-      rintro ⟨⟨b, rfl⟩, hob, -, hkp, himg, h165⟩
+      rintro ⟨⟨b, rfl⟩, hob, -, hkp, hdro, himg, h165⟩
       have hb : b = true ∧ y.2.2.1.abandoned = false := by
         cases b
         · cases ho
@@ -413,13 +432,20 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
           exact himg i (by omega) hi
       have hkp2 : ∀ p, InRegions bo p ∨ c.K.reads p → st2.data.dmem.get? p = dw.get? p :=
         fun p hp ↦ (hs p (notR p hp)).trans (hkp p hp)
-      obtain ⟨hout, hheap, hcap⟩ := objs_img hob hkp2 himg2
+      have hro2 : ∀ p, InRegions c.K.ro p → st2.data.dmem.get? p = dw.get? p := fun p hp ↦ by
+        have hq := kitRo_safe he hp
+        rw [hdro p hp, ← hmid.same_ro h2 hq]
+        refine hs p fun hr ↦ ?_
+        rcases hr with hr | hr
+        · exact hq.2.2.1 (hr.scratchRet he)
+        · exact hq.2.2.2.1 (slotW hr)
+      obtain ⟨hout, hheap, hcap⟩ := objs_img hob hkp2 hro2 himg2
       refine ⟨.ok (true, y), hw, ?_, ?_, ?_, ?_, hmid.xbDisj.2⟩
       · rw [ho]; exact hout
       · intro x g1 hx k' hk'
         rw [hsx] at hx
         cases hx
-        exact cellsKept k' (owns k' hk').1 (owns k' hk').2
+        exact cellsKept _ rfl k' (owns k' hk').1 (owns k' hk').2
       · intro g1 h
         rw [ho] at h
         cases h
@@ -428,7 +454,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
         rw [ho] at h
         cases h
   have hBet : Between c (cc + 1) σ' (blU bl cc bo) st2.data := by
-    refine hmid.finish h1 hk2 hs (fun q hq ↦ ?_) (fun q hq hf ↦ ?_) ?_ hran
+    refine hmid.finish h1 h2 hk2 hs (fun q hq ↦ ?_) (fun q hq hf ↦ ?_) ?_ hran
     · rcases hq with hq | hq
       · rcases hq.scratch he with h | h
         · exact .inl h
@@ -436,7 +462,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · exact .inr (.inr hq)
     · rcases hq with hq | hq
       · exact (foot_facts he h2.le hmid.rt hmid.kept hf).2.2 (hq.scratchRet he)
-      · rcases hf with ⟨c', a, b, hf | hf⟩ | ⟨bb, hbb, hin⟩ | hf
+      · rcases hf with ⟨c', a, b, hf | hf⟩ | ⟨bb, hbb, hin⟩ | hf | hf | hf
         · exact absurd (slot_eq he h2 (by omega) hq hf) (by omega)
         · obtain ⟨k', hk', hin⟩ := hf
           obtain ⟨a1, a2⟩ := ownsAt c' a (by omega) k' hk'
@@ -445,6 +471,8 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
           exact slot_not_heapish he h1 h2 hq
             (hmid.rt.heapish (List.mem_append_right _ hbb) i hi)
         · exact he.read_notW (.inr (.inl hf)) (slotW hq)
+        · exact (he.tabW hf).2.2.2 (slotW hq)
+        · exact (kitRo_safe he hf).2.2.2.1 (slotW hq)
     · refine hrt1.keep hso hkept fun a ha ↦ ?_
       rcases ha with ha | ha
       · have hq := dstIn ha

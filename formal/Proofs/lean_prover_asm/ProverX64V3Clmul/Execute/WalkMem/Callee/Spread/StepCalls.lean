@@ -65,7 +65,8 @@ theorem frame_shift {W' G G' : BitVec 64 → Prop} (h : Frame rt σ σ' W G m m'
     · exact .inr (.inl h)
     · exact .inr (.inr (hG p h))
 
-/-- **A call on the `Mem`** is a step on its blocks and the untouched blocks `O`. -/
+/-- **A call on the `Mem`** is a step on its blocks and the untouched blocks `O`; its new blocks and
+`TABLE`'s, handed out of the runtime's, unmapped memory or the `Mem`'s blocks only. -/
 theorem BStep.of_memPost {ma : BitVec 64} {hm : MemHdrs} {x x' : Mem GPow} {Wc : BitVec 64 → Prop}
     {eb : List Region} {ret : MemHdrs → MachineData → Prop} {O : List Region}
     (hO : ∀ b ∈ O, b ∈ σ.live ∧ b ∉ hm.blocks x)
@@ -73,14 +74,18 @@ theorem BStep.of_memPost {ma : BitVec 64} {hm : MemHdrs} {x x' : Mem GPow} {Wc :
     ∃ σ' hm' tb', BStep rt S σ (hm.blocks x ++ O) tb
       (fun p ↦ InRange ma memBytes p ∨ scratch m S p ∨ Wc p) σ' (hm'.blocks x' ++ O ++ eb) tb' m m' ∧
       Saved m m' ∧ m'.df = false ∧ MemKept ma m m' ∧ MemHeld σ' m'.dmem ma hm' x' tb' ∧
-      (hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) ∧ ret hm' m' := by
+      (hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) ∧ ret hm' m' ∧
+      (∀ b ∈ hm'.blocks x' ++ eb, b ∈ hm.blocks x ∨
+        Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
+      (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
+      RtPost rt S σ σ' (fun p ↦ MemW ma hm x p ∨ Wc p ∨ TableMem tb' p) m m' := by
   obtain ⟨hdf, σ', hm', tb', hrp, hkept, hown, hheld, hts, hmask, hls, hhand, hthand, hret⟩ := hp
   have hB : ∀ {p}, InRegions (hm.blocks x) p → InRegions (hm.blocks x ++ O) p := fun ⟨b, hb, hp⟩ ↦
     ⟨b, List.mem_append_left _ hb, hp⟩
   have hfr : Frame rt σ σ' (scratch m S) _ m m' := Frame.of_post hrp
   refine ⟨σ', hm', tb', ⟨⟨hfr.1, hfr.2.1, hfr.2.2.1, fun p hp ↦ hfr.2.2.2.1 p fun h ↦ hp ?_,
     fun p hp ↦ ?_, hfr.2.2.2.2.2⟩, hts, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_⟩, hrp.1, hdf,
-    hkept, hheld, hmask, hret⟩
+    hkept, hheld, hmask, hret, hhand, hthand, hrp⟩
   · rcases h with h | h | (⟨r, hr, hpr⟩ | h | h) | h
     · exact .inl h
     · exact .inr (.inl (.inr (.inr (.inr (.inl h)))))
@@ -180,18 +185,17 @@ theorem BStep.of_free {p : BitVec 64} {n : Nat} (hBl : ∀ b ∈ B, b ∈ σ.liv
   · rw [ProverX64V3Clmul.Execute.WalkMem.tableNew_self] at hb
     exact absurd hb List.not_mem_nil
 
-/-- **A held block moved** (`grow_one`): the new block live for the old, the old's bytes and the
-`n` bytes at `a` (off the runtime after) given. -/
-theorem BStep.of_moved {a : BitVec 64} {k : Nat} {o b' : Region} (hBl : ∀ b ∈ B, b ∈ σ.live)
-    (hp : RtPost rt S σ σ' (fun q ↦ InRange a k q ∨ InRegions [o] q) m m')
-    (hno : NotOwned σ' [(a, k)]) (hl : σ'.live = b' :: σ.live.erase o)
-    (hoB : o ∈ B) (hnd : o ∉ σ.live.erase o)
-    (hmv : b' = o ∨ Handed S σ σ' (InRegions [o]) m m' b'.1 b'.2)
-    (hB' : ∀ b, b ∈ B' ↔ (b ∈ B ∧ b ≠ o) ∨ b = b') :
+/-- **Held blocks moved** (`grow_one`): the new block `b'` live for the old ones `os`, their bytes
+and the `k` bytes at `a` (off the runtime after) given; `b'` one of `os` or handed out. -/
+theorem BStep.of_moved {a : BitVec 64} {k : Nat} {os : List Region} {b' : Region}
+    (hBl : ∀ b ∈ B, b ∈ σ.live)
+    (hp : RtPost rt S σ σ' (fun q ↦ InRange a k q ∨ InRegions os q) m m')
+    (hno : NotOwned σ' [(a, k)]) (hl : ∀ b, b ∈ σ'.live ↔ b = b' ∨ (b ∈ σ.live ∧ b ∉ os))
+    (hoB : ∀ o ∈ os, o ∈ B) (hmv : b' ∈ os ∨ Handed S σ σ' (InRegions os) m m' b'.1 b'.2)
+    (hB' : ∀ b, b ∈ B' ↔ (b ∈ B ∧ b ∉ os) ∨ b = b') :
     BStep rt S σ B tb (fun q ↦ scratch m S q ∨ InRange a k q) σ' B' tb m m' := by
   have hfr : Frame rt σ σ' (scratch m S) _ m m' := Frame.of_post hp
-  have hin : ∀ q, InRegions [o] q → InRegions B q := fun q ⟨r, hr, hq⟩ ↦
-    ⟨r, (List.mem_singleton.mp hr) ▸ hoB, hq⟩
+  have hin : ∀ q, InRegions os q → InRegions B q := fun q ⟨r, hr, hq⟩ ↦ ⟨r, hoB r hr, hq⟩
   refine ⟨⟨hfr.1, hfr.2.1, hfr.2.2.1, fun q hq ↦ hfr.2.2.2.1 q fun h ↦ hq ?_, fun q hq ↦ ?_,
     hfr.2.2.2.2.2⟩, fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_⟩
   · rcases h with h | h | (h | h) | h
@@ -205,33 +209,21 @@ theorem BStep.of_moved {a : BitVec 64} {k : Nat} {o b' : Region} (hBl : ∀ b �
     · exact .inr (.inl h)
     · exact absurd hq (hno q ⟨_, List.mem_singleton_self _, h⟩)
     · exact .inr (.inr (hin q h))
-  · rw [ProverX64V3Clmul.Execute.WalkMem.tableNew_self, hl, List.append_nil, hB' b]
-    simp only [List.mem_cons]
-    by_cases hbo : b = o
-    · subst hbo
-      constructor
-      · rintro (h | h)
-        · exact .inr (.inr h)
-        · exact absurd h hnd
-      · rintro (⟨-, h⟩ | ⟨-, h⟩ | h)
-        · exact absurd hoB h
-        · exact absurd rfl h
-        · exact .inl h
-    · rw [List.mem_erase_of_ne hbo]
-      constructor
-      · rintro (h | h)
-        · exact .inr (.inr h)
-        · by_cases hbB : b ∈ B
-          · exact .inr (.inl ⟨hbB, hbo⟩)
-          · exact .inl ⟨h, hbB⟩
-      · rintro (⟨h, -⟩ | ⟨h, -⟩ | h)
-        · exact .inr h
-        · exact .inr (hBl b h)
-        · exact .inl h
+  · rw [ProverX64V3Clmul.Execute.WalkMem.tableNew_self, List.append_nil, hl b, hB' b]
+    constructor
+    · rintro (rfl | ⟨h1, h2⟩)
+      · exact .inr (.inr rfl)
+      · by_cases hbB : b ∈ B
+        · exact .inr (.inl ⟨hbB, h2⟩)
+        · exact .inl ⟨h1, hbB⟩
+    · rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | rfl)
+      · exact .inr ⟨h1, fun ho ↦ h2 (hoB b ho)⟩
+      · exact .inr ⟨hBl b h1, h2⟩
+      · exact .inl rfl
   · rcases (hB' b).1 hb with ⟨h, -⟩ | rfl
     · exact .inl h
     · rcases hmv with h | h
-      · exact .inl (h ▸ hoB)
+      · exact .inl (hoB _ h)
       · exact .inr ⟨h.1, h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1.imp_right (Or.imp_right (hin _)),
           (h.2.2 i hi).2⟩⟩
   · rw [ProverX64V3Clmul.Execute.WalkMem.tableNew_self] at hb

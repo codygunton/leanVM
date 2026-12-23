@@ -189,17 +189,21 @@ theorem seg_clean (he : c.Entry) {g : Nat → BitVec 64} (hb : BaseG c g) {cc : 
   rw [head0_regions] at hbn
   match r, hbn with
   | 0, hbn => cases hbn; rw [hb.g17]; exact ⟨he.ok.frame_clean,
-      fun i hi ↦ Call.Entry.not_out he.ok.frame_clean hi (he.frame_notW hi)⟩
+      fun i hi ↦ Call.Entry.not_out he.ok.frame_clean hi (he.frame_notW hi) (he.frame_notTab hi)⟩
   | 1, hbn => cases hbn; rw [hb.rdi]; exact ⟨he.read_clean Call.env_mem, fun i hi ↦
       he.read_out Call.env_mem hi⟩
   | 2, hbn => cases hbn; rw [hb.g18]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 3, hbn => cases hbn; rw [hb.g19]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 4, hbn => cases hbn; rw [hb.g20]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 5, hbn => cases hbn; rw [hb.g21]; exact ⟨he.ok.got_clean (by decide), fun i hi ↦
-      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)⟩
+      Call.Entry.not_out (he.ok.got_clean (by decide)) hi (he.got_notW (by decide) hi)
+        (he.got_notTab (by decide) hi)⟩
   | 6, hbn => cases hbn; rw [hb.g22]; exact ⟨he.read_clean Call.empty_mem, fun i hi ↦
       he.read_out Call.empty_mem hi⟩
   | r + 7, _ => exact absurd (Nat.le_add_left 7 r) hr
@@ -250,7 +254,7 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
       (d.dmem.get? q).isSome ∧ ¬σ'.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q :=
     fun hm hown hscr ↦ ⟨hk _ hm, fun h ↦ (hrt.own q h).elim hown (fun h ↦ by
       unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm), hscr⟩
-  rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK
+  rcases hq with ⟨c', h1, h2, hs | ho⟩ | ⟨b, hbm, hin⟩ | hK | hT | hR
   · have hw : c.W q := .inl ⟨c', h1, by omega, hs⟩
     exact ofW (he.wMapped q hw) (he.wOk q hw).2.1 (he.wOk q hw).2.2.1
   · have hw : c.W q := .inr ⟨c', h1, by omega, owned_own he h1 (by omega) ho⟩
@@ -260,6 +264,10 @@ theorem foot_facts (he : c.Entry) {cc : Nat} (hcc : cc ≤ c.hi) {σ' : RtState}
     obtain ⟨hmap, -, hh⟩ := hrt.handed b hb'
     exact ⟨hmap i hi, hrt.at'.2.1.1 b ((hrt.live b).mpr (.inl hb')) i hi, (hh i hi).2.2⟩
   · obtain ⟨hm, hown, hscr⟩ := he.rOk q (.inr (.inl hK))
+    exact ofW hm hown hscr
+  · obtain ⟨hm, hown, hscr, -⟩ := he.tabW hT
+    exact ofW hm hown hscr
+  · obtain ⟨hm, hown, hscr, -⟩ := kitRo_safe he hR
     exact ofW hm hown hscr
 
 /-- **A block `malloc` hands out is off the done segments' footprint.** -/
@@ -304,29 +312,34 @@ theorem Mid.of_between (he : c.Entry) {cc : Nat} (h1 : c.lo ≤ cc) (h2 : cc < c
   rt := by rw [List.nil_append]; exact hb.rt
   kept := hb.kept
   frame := hb.frame.mono fun q h ↦ by
-    rcases h with h | h | ⟨c', a, b, h⟩
+    rcases h with h | h | ⟨c', a, b, h⟩ | h
     · exact .inl h
     · exact .inr (.inl h)
-    · exact .inr (.inr ⟨c', a, by omega, h⟩)
+    · exact .inr (.inr (.inl ⟨c', a, by omega, h⟩))
+    · exact .inr (.inr (.inr h))
   done := hb.done
-  cells k hk ho := by
+  table := hb.table
+  tabApart := hb.tabApart
+  cells F' hF k hk ho := by
+    cases hF
     have h0 := he.cells cc h1 h2 k hk (by simp [SegRun.segReads, ho])
     refine cellAt_of_same h0 fun i hi ↦ hb.frame _ fun hf ↦ ?_
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk ho hi
     obtain ⟨hsl, hoc⟩ := he.ownApart cc h1 h2 k hk ho _ (inRange_of_lt _ hi)
     have h2' : cc < (reg c.m0 .rdx).toNat := h2
-    rcases hf with hH | hS | ⟨c', a, b, hs | hoc'⟩
+    rcases hf with hH | hS | ⟨c', a, b, hs | hoc'⟩ | hT
     · exact hh hH
     · exact hsr (scratch_ret hS)
     · exact hsl ⟨c', a, by omega, hs⟩
     · exact hoc c' a (by omega) (by omega) hoc'
+    · exact (he.tabW hT).2.2.2 (.inr ⟨cc, h1, h2, k, hk, ho, inRange_of_lt _ hi⟩)
   xbFoot b hb := nomatch hb
   xbDisj := ⟨⟨(fun _ h ↦ nomatch h), List.Pairwise.nil⟩, fun _ h ↦ nomatch h⟩
 
 /-- **`Mid` after writes**: into what the runtime may hand out or the stack below the entry's RSP,
 off the done segments' footprint, the runtime then at `σ''` with the segment's blocks `xb'`. -/
 theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → c.fr.Heapish q ∨ scratch c.m0 (c.S + workerFrame) q)
@@ -344,7 +357,9 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
       · exact .inl h
       · exact .inr (.inl h)
   done := done_keep h.done hs hfoot
-  cells k hk' ho := cellAt_of_same (h.cells k hk' ho) fun i hi ↦ hs _ fun hr ↦ by
+  table := h.table.keep hrt hk hs hfoot
+  tabApart := h.tabApart
+  cells F' hF k hk' ho := cellAt_of_same (h.cells F' hF k hk' ho) fun i hi ↦ hs _ fun hr ↦ by
     obtain ⟨-, hh, hsr⟩ := own_facts he h1 h2 hk' ho hi
     rcases hR _ hr with hH | hS
     · exact hh hH
@@ -354,7 +369,7 @@ theorem Mid.keep (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
 
 /-- **`Mid` after a leaf** that writes only the frame below the entry's RSP. -/
 theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {env : Env}
     (h0 : env.regions[0]? = some (c.fr.base, frameSize + 8))
     (hs : SameOutside d.dmem d'.dmem (InLim env lim0)) : Mid c cc σ' bl xb F d' :=
@@ -368,7 +383,7 @@ theorem Mid.leaf (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Re
 (heapish or on the stack, off the done segments' footprint), the runtime then at `σ''` with the
 segment's blocks `xb'`. -/
 theorem Mid.call (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region}
-    {xb xb' : List Region} {F : Nat → Cell} {d1 d2 : MachineData} (h : Mid c cc σ' bl xb F d1)
+    {xb xb' : List Region} {F : Option (Nat → Cell)} {d1 d2 : MachineData} (h : Mid c cc σ' bl xb F d1)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hd : rspOf d1 = c.fr.base) {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → c.fr.Heapish a ∨ scratch c.m0 (c.S + workerFrame) a)
     (hGf : ∀ a, G a → ¬DoneFoot c cc bl a) (hpost : RtPost c.rt c.S σ' σ'' G d1 d2)
@@ -400,28 +415,47 @@ theorem Mid.call (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → Li
 
 /-- **What the worker reads is as at the entry**, inside a segment. -/
 theorem Mid.read (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d)
     (h2 : cc < c.hi) {q : BitVec 64}
     (hq : WorkerR c.K c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.lo c.hi c.pg c.n q) :
     d.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨hmap, hown, hscr⟩ := he.rOk q hq
   refine h.frame q fun hf ↦ ?_
-  rcases hf with (hf | hf) | hf | ⟨c', h1, h2', hf⟩
+  rcases hf with (hf | hf) | hf | ⟨c', h1, h2', hf⟩ | hf
   · exact hown hf
   · unfold Unm at hf
     rw [Option.isNone_iff_eq_none.mp hf] at hmap
     cases hmap
   · exact hscr (scratch_ret hf)
   · exact (he.wOk q (segW_workerW h1 (by omega) hf)).1 hq
+  · exact he.read_notTab hq hf
 
 /-- **A word the worker reads is as at the entry**, inside a segment. -/
 theorem Mid.word (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
-    {xb : List Region} {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d)
+    {xb : List Region} {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d)
     (h2 : cc < c.hi) {R : Region} (hR : R ∈ c.reads) {o n v : Nat} (ho : o + n ≤ R.2)
     (hw : WordAt c.m0.dmem (R.1 + BitVec.ofNat 64 o) n v) :
     WordAt d.dmem (R.1 + BitVec.ofNat 64 o) n v :=
   wordAt_of_same hw fun i hi ↦ h.read he h2 (.inl ⟨R, hR, by
     rw [addr_add]; exact inRange_of_lt _ (by omega)⟩)
+
+
+/-- **A `SafeRo` byte is as at the entry**, inside a segment. -/
+theorem Mid.same_ro {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
+    {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d) (hhi : cc < c.hi)
+    {q : BitVec 64} (hq : c.SafeRo q) : d.dmem.get? q = c.m0.dmem.get? q :=
+  h.frame q fun hf ↦ by
+    rcases hf with hH | hs | ⟨c', h1, h2, hw⟩ | hT
+    · exact hq.not_heapish hH
+    · exact hq.2.2.1 (scratch_ret hs)
+    · exact hq.2.2.2.1 (segW_workerW h1 (by omega) hw)
+    · exact hq.2.2.2.2 hT
+
+/-- A `SafeRo` byte is not the runtime's inside a segment. -/
+theorem Mid.not_own_ro {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
+    {F : Option (Nat → Cell)} {d : MachineData} (h : Mid c cc σ' bl xb F d) {q : BitVec 64}
+    (hq : c.SafeRo q) : ¬σ'.own q :=
+  fun ho ↦ hq.not_heapish (h.rt.own q ho)
 
 end
 

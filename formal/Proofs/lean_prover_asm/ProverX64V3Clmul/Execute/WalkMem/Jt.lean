@@ -195,6 +195,6 @@ end
 
 /-- The literal is `jumpTable`'s. -/
 public theorem jt_eq : jt = jumpTable ExecuteMem.code := by
-  heavy_decide
+  decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem
