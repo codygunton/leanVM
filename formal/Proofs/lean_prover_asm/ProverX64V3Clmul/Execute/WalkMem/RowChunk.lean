@@ -23,8 +23,9 @@ When `n` fills the chunks (`n % CHUNK = 0`), the inlined `Rows::push` (for `Set`
 
 The handler's walks prove each step's code; what they cannot prove alone is the loop's state
 after it, because the `RowSet`'s blocks change (a new chunk, perhaps a moved chunks' `Vec`), and
-`MemWalkKit.Held` changes its blocks only through `held_push`. `NewChunkPushOk` states that, as a
-hypothesis the handlers take until it is proved (WalkMem's RowChunk agent): from the loop at `s`
+`MemWalkKit.Held` changes its blocks only through `held_rows` (and `held_lanes`).
+`NewChunkPushOk` states that, as a hypothesis the handlers take until it is proved (WalkMem's
+RowChunk agent): from the loop at `s`
 before the `malloc` call's leaf, through the calls' contracts' postconditions, to the push's last
 write:
 
