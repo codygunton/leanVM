@@ -75,26 +75,25 @@ variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : Sp
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 omit [Host] in
-/-- **The `Message` in the local area** at `flush`'s call: the accumulators' sums, the totals and
-the block of `m`, the `SplitEq`'s address, as `flush` reads them. -/
-theorem msg_words {g : Nat → BitVec 64} {d : DataMem}
-    (hb : ∀ q < 62, ∀ t < 8, d.get? (g 21 + BitVec.ofNat 64 (1792 + 8 * q + t)) = some (Sym.byteOf (g (msgG q)) t))
+/-- **A `Message`'s words** (the local area's at 1792 at `flush`'s call, its copy at 2304 at the
+exit): the accumulators' sums, the totals and the block of `m`, the `SplitEq`'s address, as `flush`
+reads them. -/
+theorem msg_words {g : Nat → BitVec 64} {d : DataMem} {a : BitVec 64}
+    (hb : ∀ q < 62, ∀ t < 8, d.get? (a + BitVec.ofNat 64 (8 * q + t)) = some (Sym.byteOf (g (msgG q)) t))
     {m : Vertical.Message} (hI : AccInv accFacts g (msgN m.sums))
     (hT : ∀ i (h : i < 12), g (348 + i) = lwk (i % 3) (m.total ⟨i / 3, by omega⟩)) (hB : (g 24).toNat = m.block)
-    (hnw : (g 21).toNat + 1792 + 512 ≤ 2 ^ 64) :
-    MessageAt lanes d (g 21 + BitVec.ofNat 64 1792) m ∧
-      UsizeAt d (off (g 21 + BitVec.ofNat 64 1792) 488) (g 23).toNat := by
+    (hnw : a.toNat + 512 ≤ 2 ^ 64) :
+    MessageAt lanes d a m ∧ UsizeAt d (off a 488) (g 23).toNat := by
   have hb' : ∀ q < 62, ∀ (o : Nat) t, o = 8 * q + t → t < 8 →
-      d.get? (g 21 + BitVec.ofNat 64 1792 + BitVec.ofNat 64 o) = some (Sym.byteOf (g (msgG q)) t) := by
+      d.get? (a + BitVec.ofNat 64 o) = some (Sym.byteOf (g (msgG q)) t) := by
     intro q hq o t ho ht
-    rw [addr_add, ho, ← Nat.add_assoc]
+    rw [ho]
     exact hb q hq t ht
   have mg : ∀ q < 60, msgG q = 300 + q := fun q hq => by simp only [msgG, hq, ite_true]
   refine ⟨⟨fun i => sum4_of_words (w := fun c q => g (300 + 12 * i.val + 4 * c.val + q.val)) (fun c q t ht => ?_)
     fun c => ?_, ⟨?_, fun i hi => ?_⟩, ?_⟩, ?_⟩
-  · show d.get? (g 21 + BitVec.ofNat 64 1792 + BitVec.ofNat 64 (96 * i.val) +
-      BitVec.ofNat 64 (32 * c.val + 8 * q.val + t)) = _
-    rw [addr_add (g 21 + BitVec.ofNat 64 1792)]
+  · show d.get? (a + BitVec.ofNat 64 (96 * i.val) + BitVec.ofNat 64 (32 * c.val + 8 * q.val + t)) = _
+    rw [addr_add a]
     have := hb' (12 * i.val + 4 * c.val + q.val) (by omega) (96 * i.val + (32 * c.val + 8 * q.val + t)) t
       (by omega) ht
     rwa [mg (12 * i.val + 4 * c.val + q.val) (by omega),
@@ -106,8 +105,8 @@ theorem msg_words {g : Nat → BitVec 64} {d : DataMem}
       (g (300 + 12 * i.val + 4 * c.val + 1) ^^^ g (300 + 12 * i.val + 4 * c.val + 3)) = lwk c.val (m.sums i)
     rw [hv]
     simp only [msgN, i.isLt, dite_true, Fin.eta]
-  · show (g 21 + BitVec.ofNat 64 1792 + BitVec.ofNat 64 384).toNat + 24 * (List.ofFn m.total).length ≤ 2 ^ 64
-    rw [List.length_ofFn, addr_add, toNat_add_ofNat _ _ (by omega)]
+  · show (a + BitVec.ofNat 64 384).toNat + 24 * (List.ofFn m.total).length ≤ 2 ^ 64
+    rw [List.length_ofFn, toNat_add_ofNat _ _ (by omega)]
     omega
   · have hl : ((List.ofFn m.total).flatMap E.toBytes).length = 96 := by
       rw [ProverAsm.Bus.X64.ProductsInto.flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length]
@@ -118,8 +117,8 @@ theorem msg_words {g : Nat → BitVec 64} {d : DataMem}
     rw [show 24 * (i / 24) + (8 * (i % 24 / 8) + i % 8) = i by omega, List.getElem?_eq_getElem hi,
       Option.some.injEq] at e
     rw [e]
-    show d.get? (g 21 + BitVec.ofNat 64 1792 + BitVec.ofNat 64 384 + BitVec.ofNat 64 i) = _
-    rw [addr_add (g 21 + BitVec.ofNat 64 1792), hb' (48 + (3 * (i / 24) + i % 24 / 8)) (by omega) (384 + i) (i % 8)
+    show d.get? (a + BitVec.ofNat 64 384 + BitVec.ofNat 64 i) = _
+    rw [addr_add a, hb' (48 + (3 * (i / 24) + i % 24 / 8)) (by omega) (384 + i) (i % 8)
       (by omega) (by omega), show msgG (48 + (3 * (i / 24) + i % 24 / 8)) = 348 + (3 * (i / 24) + i % 24 / 8) by
         rw [mg (48 + (3 * (i / 24) + i % 24 / 8)) (by omega)]; omega]
     have hv := hT (3 * (i / 24) + i % 24 / 8) (by omega)
@@ -128,12 +127,12 @@ theorem msg_words {g : Nat → BitVec 64} {d : DataMem}
     rw [hv, lwk_eq (by omega), List.getElem_ofFn]
   · rw [← hB]
     refine ProverAsm.Bus.X64.usizeAt_of_bytes fun t ht => ?_
-    show d.get? (g 21 + BitVec.ofNat 64 1792 + BitVec.ofNat 64 480 + BitVec.ofNat 64 t) = _
-    rw [addr_add (g 21 + BitVec.ofNat 64 1792)]
+    show d.get? (a + BitVec.ofNat 64 480 + BitVec.ofNat 64 t) = _
+    rw [addr_add a]
     simpa [msgG] using hb' 60 (by decide) (480 + t) t (by omega) ht
   · refine ProverAsm.Bus.X64.usizeAt_of_bytes fun t ht => ?_
-    show d.get? (g 21 + BitVec.ofNat 64 1792 + BitVec.ofNat 64 488 + BitVec.ofNat 64 t) = _
-    rw [addr_add (g 21 + BitVec.ofNat 64 1792)]
+    show d.get? (a + BitVec.ofNat 64 488 + BitVec.ofNat 64 t) = _
+    rw [addr_add a]
     simpa [msgG] using hb' 61 (by decide) (488 + t) t (by omega) ht
 
 
@@ -258,7 +257,9 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
         show 1792 + (8 * q + t) = 1792 + 8 * q + t by omega]
       exact hk
     have hnw : (g 21).toNat + 1792 + 512 ≤ 2 ^ 64 := by omega
-    obtain ⟨hMA, hE⟩ := msg_words hbyte hI hQ.tot hblk hnw
+    obtain ⟨hMA, hE⟩ := msg_words (a := g 21 + BitVec.ofNat 64 1792)
+      (fun q hq t ht => by rw [addr_add, ← Nat.add_assoc]; exact hbyte q hq t ht) hI hQ.tot hblk (by
+        rw [toNat_add_ofNat _ _ (by omega)]; omega)
     have eo : (g 21 + BitVec.ofNat 64 1792).toNat = (g 21).toNat + 1792 := toNat_add_ofNat _ _ (by omega)
     have l8 : (g 21 - 8#64).toNat = (g 21).toNat - 8 :=
       ProverAsm.Commit.X64.toNat_sub_ofNat (n := 8) (by omega)
