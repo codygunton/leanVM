@@ -56,6 +56,25 @@ def s399 : SState :=
         ⟨6, 8, 8, .lit ProverX64V3Clmul.Field.Inv.spillHi⟩] [(strideA, 5, 0)] with
     labels := [(lcpiLabel, 6)], bounds := [(kLo, 64), alignFact 6 16] }
 
+/-- `first[k % 64]` as the code reads it, `184(%rbp,%rax,8)` (EDX `k`). -/
+def firstS : Sym :=
+  .loadx 2 184 (.bin .mul .W64 (.bin .and .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 63)) (.lit 8)) 8
+
+/-- **`g^k`**, the inlined product of the stride (region `5`) and the first power. -/
+def prodS : Sym := ProverX64V3Clmul.Field.Inv.mulT (.load 5 0 8) firstS
+
+/-- The index's slot count (`88(%rbp)`, `g.index.slots.len()`). -/
+def nS : Sym := .load 2 88 8
+
+/-- `Index`'s mix of `g^k`: `(x · 0x9E3779B97F4A7C15) >> 32`. -/
+def mixS : Sym := .bin .shr .W64 (.bin .mul .W64 prodS (.lit 11400714819323198485)) (.lit 32)
+
+/-- The home slot: the mix masked by `n - 1`, in 32 bits. -/
+def homeS : Sym := .bin .and .W32 (.un .trunc .W32 (.bin .add .W64 nS (.lit 18446744073709551615))) mixS
+
+/-- The mix past the slot's bits (`shrx` by `tzcnt n`): its low 3 bits the tag bit. -/
+def tagShS : Sym := .bin .shr .W64 mixS (.un .ctz .W64 nS)
+
 /-- The home slot's tag byte: the tags' pointer (RSI) plus the slot (R15). -/
 def tagA : Sym := .bin .add .W64 (.reg .rsi) (.reg .r15)
 
