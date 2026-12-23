@@ -125,8 +125,7 @@ theorem end_next (P : r.Pre) (hfw : r.fw = fw r.c)
     OpNext r.c (fw r.c) (r.sD.row r.t) (r.c.pc + 1) r.c.fp st.data := by
   obtain ⟨hg, hdf, -⟩ := hA.p
   obtain ⟨b, σc, x, -, RA, OS⟩ := DC.end_facts (T := setT) P hA
-  have e : r.sR = r.sD.row r.t := r.sR_drained.trans (SegMem.row_eq r.sD r.t).symm
-  rw [e] at RA OS
+  rw [r.sR_eq] at RA OS
   have hrs : (RowKit.endCut setT).rs = RowKit.rs0 ++ [] := rfl
   refine ⟨⟨rsp_at hrs rfl hA, hdf, fun p hf hn ↦ end_keep P hfw hA hf hn,
     ((hA.m.regs .r15 _ rfl).trans (hA.fixed.regs .r15)).trans P.mid.r15⟩,
