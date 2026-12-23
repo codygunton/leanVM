@@ -131,6 +131,11 @@ theorem regions_of {B : Cut2} {g' : Nat → BitVec 64} {r : Nat} {b : BitVec 64}
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     exact ⟨p, rfl, h.1, h.2⟩
 
+/-- An alias of a region at its ghost. -/
+theorem al_var [Kraken.Labels] {E : Env} {j r n : Nat} (h : E.regions[r]? = some (E.vars j, n)) :
+    (Sym.var j).eval E = E.base r + BitVec.ofInt 64 0 := by
+  rw [Env.base_eq h]; exact (BitVec.add_zero _).symm
+
 /-- **A cut's aliases at its ghosts**: each `(var j, r, 0)`, region `r` at ghost `j`. -/
 theorem al_of [Host] {k : Nat} {B : Cut2}
     (h : B.aliases.all (fun q => match q.1 with

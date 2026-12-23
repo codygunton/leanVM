@@ -216,12 +216,6 @@ theorem al_G [Kraken.Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h4 : E.vars 
     simp only [alG, s8, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hq ⊢
     rcases hq with (h | h | h | h | h) | h <;> simp only [h, true_or, or_true])
 
-omit [Host] in
-/-- An alias of an element's region at its ghost. -/
-theorem al_var [Kraken.Labels] {E : Env} {j r : Nat} (h : E.regions[r]? = some (E.vars j, 24)) :
-    (Sym.var j).eval E = E.base r + BitVec.ofInt 64 0 := by
-  rw [Env.base_eq h]; exact (BitVec.add_zero _).symm
-
 /-- **The first `sort4_stable`'s comparisons**: from `s8` to `q1`, its picks the ghosts `21` to `24`. -/
 theorem s8_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP k S xs m0 s8 (PS8 rt σ xs m0) g st) :

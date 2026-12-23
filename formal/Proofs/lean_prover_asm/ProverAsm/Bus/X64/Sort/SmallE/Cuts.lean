@@ -267,8 +267,8 @@ def rz : Cut2 where
 def mgW : List Write := pushW ++ [⟨1, 8, 8, .var 5⟩, ⟨1, 48, 8, x32 (.var 4)⟩, ⟨1, 56, 8, .var 4⟩]
 
 /-- The merge's loop: the left run's front (RDX, ghost 43) and back (R13, 45), the right run's front (RCX, 44) and
-back (R8, 46), each a region (2 to 5, read only), the output's front (R9, 47) and back (R10, 48) regions 6 and 7,
-RSI the steps left (49). -/
+back (R8, 46), each a region of the scratch (2 to 5, born, read only), the output's front (R9, 47) and back (R10,
+48) regions 6 and 7 of the slice, RSI the steps left (49). -/
 def mg : Cut2 where
   i := 256
   rs := [fr, loc, (43, 32), (44, 32), (45, 32), (46, 32), (47, 32), (48, 32)]
@@ -276,20 +276,20 @@ def mg : Cut2 where
     (.r10, .var 48), (.rsi, .var 49)]
   words := mgW
   dirty := frD
-  born := [1, 2, 3, 4, 5, 6, 7]
+  born := [1, 2, 3, 4, 5]
   ro := [2, 3, 4, 5]
   aliases := locA ++ [(.var 43, 2, 0), (.var 44, 3, 0), (.var 45, 4, 0), (.var 46, 5, 0), (.var 47, 6, 0),
     (.var 48, 7, 0)]
 
-/-- After the loop: the fronts (regions 2, 3, read only), the output's front (region 4); the backs (R13, R8) one
-element below theirs. -/
+/-- After the loop: the fronts (regions 2, 3 of the scratch, born, read only), the output's front (region 4, of the
+slice); the backs (R13, R8) one element below theirs. -/
 def od : Cut2 where
   i := 279
   rs := [fr, loc, (50, 32), (51, 32), (54, 32)]
   regs := [(.rsp, spS), (.rdx, .var 50), (.rcx, .var 51), (.r13, .var 52), (.r8, .var 53), (.r9, .var 54)]
   words := mgW
   dirty := frD
-  born := [1, 2, 3, 4]
+  born := [1, 2, 3]
   ro := [2, 3]
   aliases := locA ++ elA (.var 50) 2 ++ elA (.var 51) 3 ++ [(.var 54, 4, 0)]
 
