@@ -243,7 +243,7 @@ theorem cp_dx0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         omega) hbr hi, hk2, hsv2⟩,
     fresh2_none (by decide), ?_, ?_, hdf2,
     PR.frame hpre hpr (Base.next (fun _ _ => rfl) hb hdf2) (fun _ _ => rfl) hso hk
-      (fun x h => (hR x h).imp_right (sponge_arg hpre)) hpr.rest fun σ' hp =>
+      (fun x h => (hR x h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hpr.rest fun σ' hp =>
         PsAt.frame hpre hp hso hk hR (hrsi ▸ hfs2), hla, h4⟩
   · rcases h with h | h | h
     · exact .inl (hcl x (.inl h))
@@ -650,7 +650,7 @@ theorem ln_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         · decide
         · fin_cases t <;> decide
         · omega))
-      hso hk (fun y h => (hR y h).imp_right (sponge_arg hpre)) hpr.rest fun σ' hp =>
+      hso hk (fun y h => (hR y h).imp_right (sponge_arg hpre)) (psHdr_not hpre hR) hpr.rest fun σ' hp =>
         PsAt.frame hpre hp hso hk hR hfs'
   have hla' : LanesAt a g' := fun t j => by
     rw [hg _ (by have := t.isLt; have := j.isLt; omega)]
