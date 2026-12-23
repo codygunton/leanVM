@@ -83,8 +83,8 @@ theorem probe (hpl : Placed ExecuteMem.code k) {iT iL iM iF iW iP : Nat} {cT cL 
     (fun P hwf hm hmem hrsp ↦ (P.quiet hwf hm hmem hrsp).1) (rs := [])
     (fs := [⟨[(fC, true), (keyC (.reg kR), true), (emptyC, false)], SL1, .at iF⟩,
       ⟨[(fC, false), (keyC (.reg kR), true), (emptyC, false)], SL2, .at iW⟩])
-    hwT hwL (fun lf hlf ↦ ?_) hT0 hT2 hL0 hL3 P hpc (fun m _ _ hk ↦ (hk kR hkR).trans hkey)
-    hrax hrcx hrdx htR hr12 (by simp) miss
+    hwT hwL (fun lf hlf ↦ ?_) hT0.as ⟨hT2.1.as, hT2.2⟩ hL0 hL3 P hpc
+    (fun m _ _ hk ↦ (hk kR hkR).trans hkey) hrax hrcx hrdx htR hr12 (by simp) miss
     fun lf hlf m _ st' e P' hd hk hwf ⟨hm3, hc, hpc3⟩ hexp he32 hf ↦ ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl <;>

@@ -23,46 +23,35 @@ open ProverX64V3Clmul.Hints.FindProof (Co mixB homeOf kOf probe_loop find_of_emp
 @[expose] public section
 
 /-- **A leaf that writes nothing**, RSP `R`, each register of `ks` as at the start of a walk whose
-state sets the registers `rs`: `rs`'s value, else its own. -/
+state sets the registers `rs`: its own value, or the one `rs` sets. -/
 def QuietAs (S : SState) (rs : List (Reg64 × Sym)) (ks : List Reg64) : Prop :=
-  S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ ks, S.reg r = some ((rs.lookup r).getD (.reg r))
+  S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧
+    ∀ r ∈ ks, S.reg r = some (.reg r) ∨ ∃ p ∈ rs, p.1 = r ∧ S.reg r = some p.2
 
 instance (S : SState) (rs : List (Reg64 × Sym)) (ks : List Reg64) : Decidable (QuietAs S rs ks) := by
   unfold QuietAs; infer_instance
+
+/-- `Quiet` is `QuietAs` with no register set. -/
+theorem Quiet.as {S : SState} {ks : List Reg64} (h : Quiet S ks) : QuietAs S [] ks :=
+  ⟨h.1, h.2.1, fun r hr ↦ .inl (h.2.2 r hr)⟩
 
 end
 
 public section
 
-/-- A key's value in a list of pairs is one of its pairs. -/
-theorem lookup_mem {rs : List (Reg64 × Sym)} {r : Reg64} {v : Sym} (h : rs.lookup r = some v) :
-    (r, v) ∈ rs := by
-  induction rs with
-  | nil => cases h
-  | cons p rs ih =>
-    obtain ⟨a, b⟩ := p
-    by_cases hra : r = a
-    · subst hra
-      simp only [List.lookup, beq_self_eq_true, Option.some.injEq] at h
-      subst h
-      exact List.mem_cons_self
-    · have hb : (r == a) = false := beq_false_of_ne hra
-      simp only [List.lookup, hb] at h
-      exact List.mem_cons_of_mem _ (ih h)
-
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat}
 
 /-- `QuietAs`'s registers keep their values from the walk's start. -/
 theorem QuietAs.keep {S : SState} {rs : List (Reg64 × Sym)} {ks : List Reg64}
-    (hq : ∀ r ∈ ks, S.reg r = some ((rs.lookup r).getD (.reg r))) {m m' : MachineData}
-    {ex : List Region} {ro : List Nat} {ret : BitVec 64} (hm : Match (c.env m ex ro ret) S m')
+    (hq : ∀ r ∈ ks, S.reg r = some (.reg r) ∨ ∃ p ∈ rs, p.1 = r ∧ S.reg r = some p.2)
+    {m m' : MachineData} {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+    (hm : Match (c.env m ex ro ret) S m')
     (hrs : ∀ p ∈ rs, m.regs.get64 p.1 = p.2.eval (c.env m ex ro ret)) :
     ∀ r ∈ ks, reg m' r = reg m r := by
   intro r hr
-  rw [show reg m' r = _ from hm.regs r _ (hq r hr)]
-  cases hl : rs.lookup r with
-  | none => rfl
-  | some v => exact (hrs (r, v) (lookup_mem hl)).symm
+  rcases hq r hr with h | ⟨p, hp, rfl, h⟩
+  · exact hm.regs r _ h
+  · exact (hm.regs _ _ h).trans (hrs p hp).symm
 
 /-- **The probe of the g-power index**, from the tag test (`iT`, `sTag tR .r12 rs`) of the key `y`'s
 home slot under the invariant `I` of the loop at `s`, kept by a leaf that writes nothing: RAX the
@@ -126,7 +115,7 @@ theorem idx_probe (hpl : Placed ExecuteMem.code k) {I : MachineData → Prop}
     with henvT
   obtain ⟨t0mem, t0rsp, t0keep⟩ := hT0
   obtain ⟨⟨t2mem, t2rsp, t2keep⟩, t2rcx⟩ := hT2
-  refine walk_then hpl hwT hwfT ⟨trivial, trivial, trivial⟩ hpc hmT
+  refine walk_then hpl hwT hwfT ⟨trivial, trivial, trivial, trivial⟩ hpc hmT
     ⟨fun st1 ⟨hm1, ⟨hc, _⟩, hpc1⟩ ↦ ?_, fun st1 ⟨_, ⟨hc, _⟩, _⟩ ↦ ?_,
       fun st1 ⟨hm1, ⟨_, hc, _⟩, hpc1⟩ ↦ ?_, trivial⟩
   · -- The tag bit clear: a miss.
@@ -178,32 +167,18 @@ theorem idx_probe (hpl : Placed ExecuteMem.code k) {I : MachineData → Prop}
   have hkS2 : kS.eval envS = y := hkS st2.data _ hd2 k2
   refine walk_cases hpl hwL hwfS (fun lf hlf ↦ ?_) hpc2 hmS fun lf hlf st3 hH0 ↦ ?_
   · -- Every leaf is at a cut.
-    simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton] at hlf
-    rcases hlf with rfl | hlf | rfl
-    · trivial
-    · obtain ⟨-, -, i, hi⟩ := hfs lf hlf
-      rw [hi]; trivial
-    · trivial
+    rcases List.mem_append.mp hlf with hlf | hlf
+    · rcases List.mem_cons.mp hlf with rfl | hlf
+      · trivial
+      · obtain ⟨-, -, i, hi⟩ := hfs lf hlf
+        rw [hi]; trivial
+    · rw [List.mem_singleton.mp hlf]; trivial
   have hH := hH0
   obtain ⟨hm3, hc, hpc3⟩ := hH0
-  simp only [List.cons_append, List.mem_cons, List.mem_append, List.mem_singleton] at hlf
-  rcases hlf with rfl | hlf | rfl
-  · -- An empty slot: a miss.
-    have hc' : emptyC.eval envS = true := hc.1
-    rw [emptyC_eval hkeyS'] at hc'
-    have h0 : (co.t.slots[q]!).1 = 0 := k_eq_zero.mpr (of_decide_eq_true hc')
-    exact miss st3 hpc3 (hIq P2 hwfS hm3 l0mem l0rsp) ((hm3.dmem_eq_ro hwfS l0mem).trans hd2)
-      (fun r hr ↦ (hm3.regs r _ (l0keep r hr)).trans (k2 r hr))
-      (find_of_empty hco.wf hj hfull h0)
-  · -- `y` in the slot: `Index::find` gives its exponent.
-    obtain ⟨hk, hne, -⟩ := hfs lf hlf
-    have hk' : (keyC kS).eval envS = true := mem_of_allOf hc hk
-    have hne' : emptyC.eval envS = false := mem_of_allOf hc hne
-    rw [keyC_eval hkeyS', hkS2] at hk'
-    rw [emptyC_eval hkeyS'] at hne'
-    exact found lf hlf st2.data _ st3 _ P2 hd2 k2 hwfS hH hexp he32
-      (find_of_slot hco.wf hq (of_decide_eq_true hk') (of_decide_eq_false hne'))
+  rcases List.mem_append.mp hlf with hlf | hlf
+  rotate_left
   · -- Another key: the next slot.
+    obtain rfl := List.mem_singleton.mp hlf
     have hk' : (keyC kS).eval envS = false := hc.1
     have hne' : emptyC.eval envS = false := hc.2.1
     rw [keyC_eval hkeyS', hkS2] at hk'
@@ -220,6 +195,22 @@ theorem idx_probe (hpl : Placed ExecuteMem.code k) {I : MachineData → Prop}
     · rw [show reg st3.data .r12 = _ from hm3.regs _ _ l3r12,
         nextS_eval hco hq h2r12 h2ax, ← Nat.add_assoc, Nat.add_mod (homeOf co y + j) 1, ← hqDef]
       rw [show (1 : Nat) % co.n = 1 from Nat.mod_eq_of_lt (by omega)]
+  rcases List.mem_cons.mp hlf with rfl | hlf
+  · -- An empty slot: a miss.
+    have hc' : emptyC.eval envS = true := hc.1
+    rw [emptyC_eval hkeyS'] at hc'
+    have h0 : (co.t.slots[q]!).1 = 0 := k_eq_zero.mpr (of_decide_eq_true hc')
+    exact miss st3 hpc3 (hIq P2 hwfS hm3 l0mem l0rsp) ((hm3.dmem_eq_ro hwfS l0mem).trans hd2)
+      (fun r hr ↦ (hm3.regs r _ (l0keep r hr)).trans (k2 r hr))
+      (find_of_empty hco.wf hj hfull h0)
+  · -- `y` in the slot: `Index::find` gives its exponent.
+    obtain ⟨hk, hne, -⟩ := hfs lf hlf
+    have hk' : (keyC kS).eval envS = true := mem_of_allOf hc hk
+    have hne' : emptyC.eval envS = false := mem_of_allOf hc hne
+    rw [keyC_eval hkeyS', hkS2] at hk'
+    rw [emptyC_eval hkeyS'] at hne'
+    exact found lf hlf st2.data _ st3 _ P2 hd2 k2 hwfS hH hexp he32
+      (find_of_slot hco.wf hq (of_decide_eq_true hk') (of_decide_eq_false hne'))
 
 end
 
