@@ -171,37 +171,47 @@ theorem e1924_1930 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [g33]; exact h31, g35.trans g33.symm, g32.trans h32, g31.trans h33, g34.trans h34,
     hcg.keep fun j hj => hkp j (by simp [cloneG] at hj; omega)⟩
 
-/-- **`memcpy(new, terms, 48 n)`** (1930 to 1931): the copy holds `group[0]`'s terms; the other blocks kept. -/
-theorem e1930_1931 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st)
-    {lf : Leaf} (hok : leafOk c1930 (.callTo copyCall) lf = true) {st1 : MachineState}
-    (hl : lf.Holds (c1930.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 1931) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1931
-      (BaseB rt S σ0 m0 a c1931 Q1931) g' st2) ∨ AtStop st2) st1 := by
+/-- **`memcpy(dst, src, n)`** into the newest block (from a cut `A` with the frame's regions, to `c.B` likewise): the
+destination (ghost `jd`) the head of the blocks `(dst, n) :: L'`, the source (`js`) `n` bytes in a block of `L'`, `n`
+in ghost `jn`. After it the `n` bytes at the destination those at the source, `L'`'s bytes kept, at `c.B` with
+`BaseB c.B Q'` given `Q'` there, or at a stop. -/
+theorem e_copy (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+    {A : Cut2} {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
+    (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st)
+    {c : CallB} (hp7 : c.p = 7) (hcp : c.cp = []) (hcl : c.clim = []) (hws : c.ws = some [⟨0, 0, 8, .retAddr⟩])
+    (hrs : c.B.rs = rsF ++ [])
+    (hbd : c.B.bounds = alignF ++ []) (hal : c.B.aliases = [])
+    {lf : Leaf} (hok : leafOk A (.callTo c) lf = true) {st1 : MachineState}
+    (hl : lf.Holds (A.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" c.B.i) {jd js jn : Nat}
+    (hd : (.rdi, .var jd) ∈ c.args) (hs : (.rsi, .var js) ∈ c.args) (hn : (.rdx, .var jn) ∈ c.args)
+    (hQ : ∀ σ L, Q σ L g st.data → ∃ L', L = (g jd, (g jn).toNat) :: L' ∧ InL L' (g js) (g jn).toNat ∧
+      NoWrap (g js) (g jn).toNat)
+    (hB : ∀ (st2 : MachineState) σ σ' L L', Q σ L g st.data → L = (g jd, (g jn).toNat) :: L' →
+      StateB rt σ0 m0 a σ' L st2.data → Moved st.data.dmem (g js) st2.data.dmem (g jd) (g jn).toNat →
+      (∀ q, InBlk L' q → st2.data.dmem.get? q = st.data.dmem.get? q) →
+      Q' σ' L (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
+      (BaseB rt S σ0 m0 a c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hS : fsz ≤ S := by omega
-  have hσ := leafOk_call_sigma (c := copyCall) rfl hok
   have hm := hl.1
-  have hrdi : reg st1.data .rdi = g 33 := hm.regs .rdi _ (leafOk_call_arg hok (r := .rdi) (v := .var 33) (by simp [copyCall]))
-  have hrsi : reg st1.data .rsi = g 32 := hm.regs .rsi _ (leafOk_call_arg hok (r := .rsi) (v := .var 32) (by simp [copyCall]))
-  have hrdx : reg st1.data .rdx = g 31 := hm.regs .rdx _ (leafOk_call_arg hok (r := .rdx) (v := .var 31) (by simp [copyCall]))
-  have hrsA : c1930.rs = rsF ++ [] := (List.append_nil _).symm
-  have h0 : c1930.rs[0]? = some (17, fsz + 72) := by rw [hrsA, rsF_eq]; rfl
-  have hlen7 : c1930.rs.length = 7 := by rw [hrsA]; rfl
+  have hrdi : reg st1.data .rdi = g jd := hm.regs .rdi _ (leafOk_call_arg hok hd)
+  have hrsi : reg st1.data .rsi = g js := hm.regs .rsi _ (leafOk_call_arg hok hs)
+  have hrdx : reg st1.data .rdx = g jn := hm.regs .rdx _ (leafOk_call_arg hok hn)
+  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, rsF_eq]; rfl
+  have hlen7 : A.rs.length = 7 := by rw [hrsA]; rfl
+  have hlenB : c.B.rs.length = 7 := by rw [hrs]; rfl
   have hrsp1 := call_rsp hA h0 hm (leafOk_call_low hok).2.2.2
-  have hkeep : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 c1930 entryB g L →
+  have hkeep : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L →
       ∀ q, InBlk L q → st1.data.dmem.get? q = st.data.dmem.get? q := fun σ L hs1 hreg =>
     blk_kept h hS hA hreg hs1.2.2.1 hm (leafOk_call_within hok) (limOk_of (leafOk_call_low hok).1)
-      (by unfold limOf; rw [leafOk_call_ws rfl hok]; rfl)
-  -- the copy: the head block, `48 n` bytes
-  have hdst : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → Q1930 σ L g st.data →
-      (g 33, (g 31).toNat) ∈ L ∧ NoWrap (g 33) (g 31).toNat ∧
-        ∀ q, InRange (g 33) (g 31).toNat q → InBlk L q := fun σ L hs1 hq => by
-    obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, -, -, -, -, -, -, -, h31, -, -⟩ := hq
-    have htw := (GS.first hG.1).2.2.2
-    unfold NoWrap at htw
-    have e31 : (g 31).toNat = 48 * (bs.getD 0 default).terms.size := by rw [h31, toNat_ofNat_lt (by omega)]
-    have hmem : (g 33, (g 31).toNat) ∈ L := by rw [hL, e31]; exact List.mem_cons_self
+      (by unfold limOf; rw [leafOk_call_ws hws hok]; rfl)
+  -- the destination: the head block
+  have hdst : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → Q σ L g st.data →
+      (g jd, (g jn).toNat) ∈ L ∧ NoWrap (g jd) (g jn).toNat ∧
+        ∀ q, InRange (g jd) (g jn).toNat q → InBlk L q := fun σ L hs1 hq => by
+    obtain ⟨L', hL, -, -⟩ := hQ σ L hq
+    have hmem : (g jd, (g jn).toNat) ∈ L := by rw [hL]; exact List.mem_cons_self
     have hnw := (hs1.2.2.1.2 _ hmem).2.1.2.1
     refine ⟨hmem, hnw, fun q hq => ?_⟩
     unfold NoWrap at hnw
@@ -212,65 +222,55 @@ theorem e1930_1931 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     fun σ L hs1 q hq hc => by
       obtain ⟨-, hs⟩ := scratch_byte h hSr hrsp1 hc
       exact not_src (stack_entry h hs).1 (stack_entry h hs).2 (blk_byte hs1.2.2.1 hq).1
-  have hrs : copyCall.B.rs = rsF ++ [] := (List.append_nil _).symm
-  have hpos : copyCall.B.rs.all (0 < ·.2) = true := by decide
-  have hborn : (List.range' 7 (copyCall.B.rs.length - 7)).all copyCall.B.born.contains = true := by decide
-  have hbd : copyCall.B.bounds = alignF ++ [] := (List.append_nil _).symm
-  refine (call_stepB h hSr hA hrsA rfl hok hl hstop rfl rfl rfl hrs hpos hborn hbd
+  have hpos : c.B.rs.all (0 < ·.2) = true := by rw [hrs, rsF_eq]; decide
+  have hborn : (List.range' 7 (c.B.rs.length - 7)).all c.B.born.contains = true := by rw [hlenB]; rfl
+  refine call_stepB h hSr hA hrsA hlabA hok hl hstop hp7 hcp (by rw [hcl]; rfl) hrs hpos hborn hbd
     (Pc := fun _ m => MemcpyPre m ∧ StackOk m Sr ∧ m.df = false)
     (Qc := fun _ m m' => UpToScratch Sr MemcpyPost m m' ∧ m'.df = false)
     (fun _ m hp => (hcpy m hp).mono fun _ h => .inl h) ?_
-    (G := fun _ q => InRange (g 33) (g 31).toNat q) ?_ ?_ ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
+    (G := fun _ q => InRange (g jd) (g jn).toNat q) ?_ ?_ ?_
   · -- `memcpy`'s precondition
     intro σ L hs1 hreg hq hpre hdf
     obtain ⟨hmem, hnw, -⟩ := hdst σ L hs1 hq
-    obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, -, -, hn0, -, -, -, h32, h31, -, -⟩ := hq
-    obtain ⟨-, -, hin, htw⟩ := GS.first hG.1
-    have hin' := hin hn0
-    have hn48 : 48 * (bs.getD 0 default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
-    have hdx : (reg st1.data .rdx).toNat = 48 * (bs.getD 0 default).terms.size := by
-      rw [hrdx, h31, toNat_ofNat_lt hn48]
-    have e31 : (g 31).toNat = 48 * (bs.getD 0 default).terms.size := by rw [← hrdx, hdx]
+    obtain ⟨L', hL, hin, htw⟩ := hQ σ L hq
     have hB1 := hs1.2.2.1
-    have hup : ∀ q, InBlk L1 q → InBlk L q := fun q hq => by rw [hL]; exact InBlk.cons (InBlk.cons hq _) _
-    have hap : Apart (g 33) (48 * (bs.getD 0 default).terms.size) (tq 0) (48 * (bs.getD 0 default).terms.size) := by
+    have hup : ∀ q, InBlk L' q → InBlk L q := fun q hq => by rw [hL]; exact InBlk.cons hq _
+    have hap : Apart (g jd) (g jn).toNat (g js) (g jn).toNat := by
       have hpr := hB1.1
       rw [hL, List.pairwise_cons] at hpr
-      exact apart_inL (y := (g 33, 48 * (bs.getD 0 default).terms.size))
-        (fun x hx => hpr.1 x (List.mem_cons_of_mem _ hx)) hin'
-    have hoff := ((sub_regions h hSr hrsp1 hB1 hpre hmem (b := g 33) (n := (g 31).toNat) (Nat.le_refl _)
+      exact apart_inL (y := (g jd, (g jn).toNat)) hpr.1 hin
+    have hoff := ((sub_regions h hSr hrsp1 hB1 hpre hmem (b := g jd) (n := (g jn).toNat) (Nat.le_refl _)
       (Nat.le_refl _)).1 _ (List.mem_singleton_self _)).1.2
     have hS1 := hpre.1.1
     dsimp only at hoff
-    rw [e31] at hnw hoff
     refine ⟨⟨LibcWitness.stackOk_zero hpre.1, fun j hj => ?_, fun j hj => ?_, ?_, ?_, ?_, ?_⟩, hpre.1, hdf⟩
-    · rw [hdx] at hj
+    · rw [hrdx] at hj
       rw [hrdi]
-      exact (blk_byte hB1 (InL.byte ⟨_, hmem, Nat.le_refl _, by rw [e31]⟩ hnw hj)).2.2
-    · rw [hdx] at hj
-      rw [hrsi, h32]
-      exact (blk_byte hB1 (hup _ (InL.byte hin' htw hj))).2.2
+      exact (blk_byte hB1 (InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw hj)).2.2
+    · rw [hrdx] at hj
+      rw [hrsi]
+      exact (blk_byte hB1 (hup _ (InL.byte hin htw hj))).2.2
     · show (reg st1.data .rdi).toNat + (reg st1.data .rdx).toNat ≤ 2 ^ 64
-      rw [hrdi, hdx]
+      rw [hrdi, hrdx]
       exact hnw
     · show (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat ≤ 2 ^ 64
-      rw [hrsi, h32, hdx]
+      rw [hrsi, hrdx]
       exact htw
     · show Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (reg st1.data .rsi) (reg st1.data .rdx).toNat
-      rw [hrdi, hrsi, hdx, h32]
+      rw [hrdi, hrsi, hrdx]
       exact hap
     · show Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (rspOf st1.data) 8
-      rw [hrdi, hdx]
+      rw [hrdi, hrdx]
       unfold Apart at hoff ⊢
       rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS1] at hoff
       omega
-  · -- its return: memory changed only in the copy and the scratch stack
+  · -- its return: memory changed only in the destination and the scratch stack
     rintro σ L d2 hs1 hreg hq ⟨⟨⟨dm, ⟨-, -, hso, hsv⟩, hsc⟩, hk⟩, hdf2⟩
     obtain ⟨-, -, hin⟩ := hdst σ L hs1 hq
     have hpre := callee_rtPre h hSr hrsp1 hs1.2.1 hs1.1
-    have hfr : SameOutside st1.data.dmem d2.dmem (fun q => InRange (g 33) (g 31).toNat q ∨ scratch st1.data Sr q) :=
+    have hfr : SameOutside st1.data.dmem d2.dmem (fun q => InRange (g jd) (g jn).toNat q ∨ scratch st1.data Sr q) :=
       fun q hq => (hsc q fun h => hq (.inr h)).trans (hso q fun h => hq (.inl (by rwa [hrdi, hrdx] at h)))
-    have hnown : ∀ q, InRange (g 33) (g 31).toNat q ∨ scratch st1.data Sr q → ¬σ.own q := fun q hq => by
+    have hnown : ∀ q, InRange (g jd) (g jn).toNat q ∨ scratch st1.data Sr q → ¬σ.own q := fun q hq => by
       rcases hq with hq | hq
       · exact (blk_byte hs1.2.2.1 (hin q hq)).2.1
       · exact hpre.2.2.2.1 q (LibcWitness.scratch_scratchRet hq)
@@ -282,7 +282,7 @@ theorem e1930_1931 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     obtain ⟨hw8, -, hno⟩ := (pre_rt h).2.2.2.2.1.1 l hl
     have hm8 : (m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome := by rw [WordAt.get? hw8 hi]; rfl
     exact not_src hm8 (hno i hi) (blk_byte hs1.2.2.1 (hin _ hq)).1
-  · -- the copy is none of `c1930`'s regions
+  · -- the destination is none of `A`'s regions
     intro σ r b n hr i hi hG
     exfalso
     obtain ⟨-, -, σa, La, hsa, hrega, hqa⟩ := hA.p
@@ -291,44 +291,72 @@ theorem e1930_1931 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     rcases Nat.lt_or_ge r 7 with h7 | h7
     · have hold := old_byte h hS hrega h7 hr i hi
       exact not_src hold.1 hold.2 (blk_byte hsa.2.2.1 (hin _ hG)).1
-    · rw [show (c1930.envAt k g st.data).regions = c1930.regions g from rfl, Cut.regions_get,
+    · rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get,
         List.getElem?_eq_none (by omega)] at hr
       cases hr
-  · -- at 1931
+  · -- at `c.B`
     rintro st2 σ σ' L hs1 hreg hq ⟨⟨⟨dm, ⟨-, hby, hso, -⟩, hsc⟩, -⟩, -⟩ hs2
-    obtain ⟨hmem, hnw, hin⟩ := hdst σ L hs1 hq
+    obtain ⟨hmem, hnw, -⟩ := hdst σ L hs1 hq
     have hk1 := hkeep σ L hs1 hreg
     have hns := hnsc σ L hs1
-    obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, hnz, hal, h35, h32, h31, h34, hcg⟩ := hq
-    have htw := (GS.first hG.1).2.2.2
-    have hn48 : 48 * (bs.getD 0 default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
-    have e31 : (g 31).toNat = 48 * (bs.getD 0 default).terms.size := by rw [h31, toNat_ofNat_lt hn48]
+    obtain ⟨L', hL, hin, htw⟩ := hQ σ L hq
     have hB1 := hs1.2.2.1
-    have hup : ∀ q, InBlk L1 q → InBlk L q := fun q hq => by rw [hL]; exact InBlk.cons (InBlk.cons hq _) _
+    have hup : ∀ q, InBlk L' q → InBlk L q := fun q hq => by rw [hL]; exact InBlk.cons hq _
     have hfr : SameOutside st1.data.dmem st2.data.dmem
-        (fun q => InRange (g 33) (g 31).toNat q ∨ scratch st1.data Sr q) :=
+        (fun q => InRange (g jd) (g jn).toNat q ∨ scratch st1.data Sr q) :=
       fun q hq => (hsc q fun h => hq (.inr h)).trans (hso q fun h => hq (.inl (by rwa [hrdi, hrdx] at h)))
-    -- `L1`'s bytes kept
     have hB1' := hB1
     rw [hL] at hB1'
-    have hk2 : ∀ q, InBlk L1 q → st2.data.dmem.get? q = st.data.dmem.get? q := fun q hq => by
+    have hk2 : ∀ q, InBlk L' q → st2.data.dmem.get? q = st.data.dmem.get? q := fun q hq => by
       refine (hfr q fun hc => ?_).trans (hk1 q (hup q hq))
       rcases hc with hc | hc
       · unfold NoWrap at hnw
         rw [inRange_iff (by omega)] at hc
-        exact not_head hB1' (InBlk.cons hq _) ⟨hc.1, by dsimp only; omega⟩
+        exact not_head hB1' hq ⟨hc.1, by dsimp only; omega⟩
       · exact hns q (hup q hq) hc
-    -- the copy
-    have hG1 := hG.keep (g' := g) (fun _ _ => rfl) fun q hq => hk1 q (hup q hq)
-    obtain ⟨hlb, -, hin0, -⟩ := GS.first hG1.1
-    have hdx : (reg st1.data .rdx).toNat = 48 * (bs.getD 0 default).terms.size := by rw [hrdx, e31]
-    rw [hrdi, hrsi, hdx, h32] at hby
-    have hmov : Moved st1.data.dmem (tq 0) st2.data.dmem (g 33) (48 * (bs.getD 0 default).terms.size) :=
-      fun o ho => by
-        have hq : InBlk L (g 33 + BitVec.ofNat 64 o) :=
-          InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw (by rw [e31]; exact ho)
-        rw [hsc _ (hns _ hq)]
-        exact moved_of_bytes hby (fun j hj => (blk_byte hB1 (hup _ (InL.byte (hin0 hn0) htw hj))).2.2) o ho
+    rw [hrdi, hrsi, hrdx] at hby
+    have hmov : Moved st.data.dmem (g js) st2.data.dmem (g jd) (g jn).toNat := fun o ho => by
+      have hq : InBlk L (g jd + BitVec.ofNat 64 o) := InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw ho
+      have hsq : InBlk L (g js + BitVec.ofNat 64 o) := hup _ (InL.byte hin htw ho)
+      rw [hsc _ (hns _ hq), ← hk1 _ hsq]
+      exact moved_of_bytes hby (fun j hj => (blk_byte hB1 (hup _ (InL.byte hin htw hj))).2.2) o ho
+    exact ⟨fun r b n h7 hb => (no_new hlenB h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new hlenB h7 hb).elim,
+      (fun _ hq => by rw [hal] at hq; cases hq), (fun _ hq => by cases hq),
+      hB st2 σ σ' L L' hq hL hs2 hmov hk2⟩
+
+/-- **`memcpy(new, terms, 48 n)`** (1930 to 1931): the copy holds `group[0]`'s terms; the other blocks kept. -/
+theorem e1930_1931 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st)
+    {lf : Leaf} (hok : leafOk c1930 (.callTo copyCall) lf = true) {st1 : MachineState}
+    (hl : lf.Holds (c1930.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 1931) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1931
+      (BaseB rt S σ0 m0 a c1931 Q1931) g' st2) ∨ AtStop st2) st1 := by
+  have hσ := leafOk_call_sigma (c := copyCall) rfl hok
+  have hd : ((.rdi, .var 33) : Reg64 × Sym) ∈ copyCall.args := List.mem_cons_self
+  have hs : ((.rsi, .var 32) : Reg64 × Sym) ∈ copyCall.args := List.mem_cons_of_mem _ List.mem_cons_self
+  have hn : ((.rdx, .var 31) : Reg64 × Sym) ∈ copyCall.args :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  refine (e_copy (A := c1930) (Q' := Q1931) h hSr hcpy (List.append_nil _).symm rfl hA (c := copyCall) rfl rfl rfl rfl
+    (List.append_nil _).symm (List.append_nil _).symm rfl hok hl hstop hd hs hn ?_ ?_).mono
+    fun _ h => h.imp_left fun h => ⟨_, h⟩
+  · rintro σ L ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, -, -, hn0, -, -, -, h32, h31, -, -⟩
+    obtain ⟨-, -, hin, htw⟩ := GS.first hG.1
+    have hn48 : 48 * (bs.getD 0 default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
+    have e31 : (g 31).toNat = 48 * (bs.getD 0 default).terms.size := by rw [h31, toNat_ofNat_lt hn48]
+    refine ⟨(g 112, 88) :: L1, by rw [hL, e31], ?_, by rw [h32, e31]; exact htw⟩
+    obtain ⟨x, hx, h1, h2⟩ := hin hn0
+    exact ⟨x, List.mem_cons_of_mem _ hx, by rw [h32]; exact h1, by rw [h32, e31]; exact h2⟩
+  · rintro st2 σ σ' L L' ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, hL, hG, h8, h100, hn0, hnz, hal, h35, h32, h31,
+      h34, hcg⟩ hL' hs2 hmov hk'
+    have htw := (GS.first hG.1).2.2.2
+    have hn48 : 48 * (bs.getD 0 default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
+    have e31 : (g 31).toNat = 48 * (bs.getD 0 default).terms.size := by rw [h31, toNat_ofNat_lt hn48]
+    have hL1 : L' = (g 112, 88) :: L1 := by rw [hL, e31] at hL'; exact (List.cons.inj hL').2.symm
+    have hk2 : ∀ q, InBlk L1 q → st2.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
+      hk' q (by rw [hL1]; exact InBlk.cons hq _)
+    obtain ⟨hlb, -, -, -⟩ := GS.first hG.1
+    rw [h32, e31] at hmov
     have hcopy := termbuf_move hlb.1.2 hmov
     set g' := copyCall.ghosts c1930 lf.S (c1930.envAt k g st.data) st2.data with hg'
     have gv : ∀ j, g' j = (sv [(31, .var 34), (32, .var 35)] j).eval (c1930.envAt k g st.data) := fun j => by
@@ -339,9 +367,7 @@ theorem e1930_1931 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl <;> dsimp only <;> omega) _)
     have g32 : g' 32 = g 33 := (gv 32).trans h35
-    refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-      (fun _ hq => by cases hq), (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1,
-      by rw [g32, hkp 112 (by decide)]; exact hL,
+    exact ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, L1, by rw [g32, hkp 112 (by decide)]; exact hL,
       hG.keep (fun j hj => hkp j (by simp [gsG, gsG', gctxG] at hj; omega)) hk2,
       by rw [hkp 112 (by decide)]; exact h8, (hkp 100 (by decide)).trans h100, hn0, by rw [g32]; exact hnz,
       by rw [g32]; exact hal, (gv 31).trans h34, by rw [g32]; exact hcopy,

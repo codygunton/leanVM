@@ -291,27 +291,35 @@ theorem w1985_ok : (run code jumpTargets cutsB c1985.i c1985.S).all (walkB c1985
   rw [w1985]; decide +kernel
 
 theorem w1993_ok : (run code jumpTargets cutsB c1993.i c1993.S).all (walkB c1993
-    [.edge c1995 7]) = true := by
+    [.edge c1995 7 (some [(115, .load 7 0 8), (116, .load 7 8 8)]) (some [])]) = true := by
   rw [w1993]; decide +kernel
 
 theorem w1995_ok : (run code jumpTargets cutsB c1995.i c1995.S).all (walkB c1995
-    [.edge c2023 8, .edge c2007 7]) = true := by
+    [.edge c2023 7 (some [(31, .lit 8), (32, .load 7 16 8), (1029, .ptr 7 0), (1034, .lit 0), (1035, .lit 8)])
+      (some [⟨0, 288, 8, .lit 8⟩, ⟨0, 280, 8, .lit 0⟩, ⟨0, 240, 8, .ptr 7 0⟩]),
+     .edge c2007 7 (some [(31, .lit 8), (32, nbytes (.load 7 16 8)), (33, .load 7 8 8), (34, .load 7 16 8),
+      (35, nbytes (.load 7 16 8)), (36, .ptr 8 0), (1029, .ptr 7 0)]) (some [⟨0, 240, 8, .ptr 7 0⟩])]) = true := by
   rw [w1995]; decide +kernel
 
 theorem w2007_ok : (run code jumpTargets cutsB c2007.i c2007.S).all (walkB c2007
-    [.callTo { B := c2008, p := 7, res := [(.rax, 31)] }]) = true := by
+    [.callTo
+      { B := c2008, p := 7, res := [(.rax, 31)], σ := some [(32, .var 33), (33, .var 34), (34, .var 35),
+          (35, .var 36)], ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 32), (.rsi, .var 31)] }]) = true := by
   rw [w2007]; decide +kernel
 
 theorem w2008_ok : (run code jumpTargets cutsB c2008.i c2008.S).all (walkB c2008
-    [.stop, .edge c2016 7]) = true := by
+    [.stop, .edge c2016 7 (some [(32, .var 34), (33, .var 32), (34, .var 31), (35, .var 33), (36, .var 35),
+      (1034, .var 33), (1035, .var 31)]) (some [⟨0, 288, 8, .var 31⟩, ⟨0, 280, 8, .var 33⟩])]) = true := by
   rw [w2008]; decide +kernel
 
 theorem w2016_ok : (run code jumpTargets cutsB c2016.i c2016.S).all (walkB c2016
-    [.callTo { B := c2017, p := 7, res := [] }]) = true := by
+    [.callTo
+      { B := c2017, p := 7, res := [], σ := some [(32, .var 35), (33, .var 36)],
+        ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 34), (.rsi, .var 33), (.rdx, .var 32)] }]) = true := by
   rw [w2016]; decide +kernel
 
 theorem w2017_ok : (run code jumpTargets cutsB c2017.i c2017.S).all (walkB c2017
-    [.edge c2023 7]) = true := by
+    [.edge c2023 7 (some [(116, .var 33)]) (some [])]) = true := by
   rw [w2017]; decide +kernel
 
 theorem w2023_ok : (run code jumpTargets cutsB c2023.i c2023.S).all (walkB c2023
