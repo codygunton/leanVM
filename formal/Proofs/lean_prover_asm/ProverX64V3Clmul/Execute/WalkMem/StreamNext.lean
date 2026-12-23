@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.DispCount
 taken streams' block (`s.hs.block 40`).
 
 - `Held.stream_off`: a byte of that block is in no other region of the loop's, none of the plan's
-  reads, `TABLE`'s or the read-only data's.
+  reads, `TABLE`'s, the read-only data's or `ExecError::new`'s strings'.
 - `Held.of_run`, `On.of_run`, `Step.of_run`: the loop's state with the run `r'` (its `fp`,
   `next_free` and streams' count the same) after writes in that block and in frame bytes off what
   `Held` reads, the taken streams at the new memory (`TakenAt`).
@@ -38,7 +38,7 @@ theorem Held.stream_off (H : Held c s d) {b : Region} (hb : b ∈ s.hs.block 40)
     (∀ x ∈ s.hm.blocks s.mem ++ s.hc.block 4 ++ rowSetBlocks s.rh ++ s.hk.block lanesBytes,
       ¬ InRange x.1 x.2 p) ∧
     ¬ c.K.reads p ∧ ¬ TableMem s.tb p ∧ ¬ (∃ q ∈ roData, InRange q.1 q.2 p) ∧
-    ¬ (s.hm.t.mask = 0 ∧ InRange s.hm.ctrl 16 p) := by
+    ¬ (s.hm.t.mask = 0 ∧ InRange s.hm.ctrl 16 p) ∧ ¬ InRegions errConstRegions p := by
   have hbR : b ∈ s.regions c := List.mem_append_right _ (LS.mem_blocks.2.1 hb)
   have hnwR : ∀ x ∈ s.regions c, NoWrap x.1 x.2 := H.disj.1
   have hnwb := hnwR b hbR
@@ -52,7 +52,9 @@ theorem Held.stream_off (H : Held c s d) {b : Region} (hb : b ∈ s.hs.block 40)
   have hbAB : b ∈ s.hm.blocks s.mem ++ s.hs.block 40 := List.mem_append_right _ hb
   have inR : ∀ {x : Region}, x ∈ s.blocks → x ∈ s.regions c := fun hx ↦ List.mem_append_right _ hx
   refine ⟨fun x hx ↦ not_inRange_of_apart' hnwb (hnwR x (List.mem_append_left _ hx))
-      (hFB x hx b hbB).symm hp, fun x hx ↦ ?_, fun hr ↦ H.reads p ⟨b, hbR, hp⟩ hr, ?_, ?_, ?_⟩
+      (hFB x hx b hbB).symm hp, fun x hx ↦ ?_, fun hr ↦ H.reads p ⟨b, hbR, hp⟩ hr, ?_, ?_, ?_,
+    fun ⟨r, hr, hpr⟩ ↦ not_inRange_of_apart' hnwb (H.errConsts.2 r hr).1
+      ((H.errConsts.2 r hr).2.2.1 b hbR) hp hpr⟩
   · simp only [List.mem_append] at hx
     rcases hx with ((hx | hx) | hx) | hx
     · exact not_inRange_of_apart' hnwb (hnwR x (inR (LS.mem_blocks.1 hx)))
@@ -104,8 +106,11 @@ theorem Held.of_run (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
     agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))
       fun hb' ↦ (off hb').2.2.1 hp
   have hro : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p := fun p hp ↦
-    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))) fun hb' ↦
-      (off hb').2.2.2.2.1 hp
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))))
+      fun hb' ↦ (off hb').2.2.2.2.1 hp
+  have herr : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p := fun p hp ↦
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))))
+      fun hb' ↦ (off hb').2.2.2.2.2.2 hp
   have hrows : ∀ p, InRange c.rows 192 p → d'.get? p = d.get? p := fun p hp ↦
     agR p (.inr (.inr (.inl hp))) (hfr (o := 1488) (n := 192) (by decide) p hp)
   have hla : ∀ p, InRange c.la 24 p → d'.get? p = d.get? p := fun p hp ↦
@@ -131,7 +136,7 @@ theorem Held.of_run (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
         hob (by simp only [List.mem_append]; exact .inl (.inl (.inl hr))) p hp)
       (fun hm0 ↦ SegWalk.AgreeAt.of_inRange fun p hp ↦
         agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by rw [hm0]; exact hp))))))))) fun hb' ↦
-          (off hb').2.2.2.2.2 ⟨hm0, hp⟩)
+          (off hb').2.2.2.2.2.1 ⟨hm0, hp⟩)
     have hmask := H.mem.mem.links.hdr.mask
     rw [show c.ma + 696#64 + 8#64 = c.ma + 704#64 by rw [BitVec.add_assoc, ← BitVec.ofNat_add],
       hm0] at hmask
@@ -152,7 +157,7 @@ theorem Held.of_run (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
     exact ⟨hnw, ProverX64V3Clmul.Hints.BytesAt.of_agree hbt fun i hi ↦
       agR _ (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by
         rw [hm0]; exact hin i (by simpa using hi)))))))))) fun hb' ↦
-      (off hb').2.2.2.2.2 ⟨hm0, hin i (by simpa using hi)⟩, hown, hgot, hap⟩
+      (off hb').2.2.2.2.2.1 ⟨hm0, hin i (by simpa using hi)⟩, hown, hgot, hap⟩
   exact { H with
     mem := hM
     fp := by
@@ -189,7 +194,8 @@ theorem Held.of_run (H : Held c s d) (hk : Kept d d') {b : Region} (hb : b ∈ s
     jt := fun k hp ↦ jtAt_of_agree (H.jt k hp) hk hro
     wconsts := walkConsts_of_agree H.wconsts hro
     roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2⟩
-    empty := ⟨hemp, H.empty.2⟩ }
+    empty := ⟨hemp, H.empty.2⟩
+    errConsts := ⟨errBytesAt_of_agree H.errConsts.1 herr, H.errConsts.2⟩ }
 
 /-- **The loop's state with the run `r'`**, its `fp`, `next_free` and streams' count the same:
 memory changed only in frame bytes off what `Held` reads and the fixed locals, and in the taken
