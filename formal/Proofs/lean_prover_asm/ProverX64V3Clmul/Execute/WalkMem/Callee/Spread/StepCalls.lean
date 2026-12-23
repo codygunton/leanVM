@@ -65,7 +65,8 @@ theorem frame_shift {W' G G' : BitVec 64 → Prop} (h : Frame rt σ σ' W G m m'
     · exact .inr (.inl h)
     · exact .inr (.inr (hG p h))
 
-/-- **A call on the `Mem`** is a step on its blocks and the untouched blocks `O`. -/
+/-- **A call on the `Mem`** is a step on its blocks and the untouched blocks `O`; its new blocks and
+`TABLE`'s, handed out of the runtime's, unmapped memory or the `Mem`'s blocks only. -/
 theorem BStep.of_memPost {ma : BitVec 64} {hm : MemHdrs} {x x' : Mem GPow} {Wc : BitVec 64 → Prop}
     {eb : List Region} {ret : MemHdrs → MachineData → Prop} {O : List Region}
     (hO : ∀ b ∈ O, b ∈ σ.live ∧ b ∉ hm.blocks x)
@@ -73,14 +74,18 @@ theorem BStep.of_memPost {ma : BitVec 64} {hm : MemHdrs} {x x' : Mem GPow} {Wc :
     ∃ σ' hm' tb', BStep rt S σ (hm.blocks x ++ O) tb
       (fun p ↦ InRange ma memBytes p ∨ scratch m S p ∨ Wc p) σ' (hm'.blocks x' ++ O ++ eb) tb' m m' ∧
       Saved m m' ∧ m'.df = false ∧ MemKept ma m m' ∧ MemHeld σ' m'.dmem ma hm' x' tb' ∧
-      (hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) ∧ ret hm' m' := by
+      (hm'.t.mask = 0 → hm.t.mask = 0 ∧ hm'.ctrl = hm.ctrl) ∧ ret hm' m' ∧
+      (∀ b ∈ hm'.blocks x' ++ eb, b ∈ hm.blocks x ∨
+        Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
+      (∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions (hm.blocks x)) m m' b.1 b.2) ∧
+      RtPost rt S σ σ' (fun p ↦ MemW ma hm x p ∨ Wc p ∨ TableMem tb' p) m m' := by
   obtain ⟨hdf, σ', hm', tb', hrp, hkept, hown, hheld, hts, hmask, hls, hhand, hthand, hret⟩ := hp
   have hB : ∀ {p}, InRegions (hm.blocks x) p → InRegions (hm.blocks x ++ O) p := fun ⟨b, hb, hp⟩ ↦
     ⟨b, List.mem_append_left _ hb, hp⟩
   have hfr : Frame rt σ σ' (scratch m S) _ m m' := Frame.of_post hrp
   refine ⟨σ', hm', tb', ⟨⟨hfr.1, hfr.2.1, hfr.2.2.1, fun p hp ↦ hfr.2.2.2.1 p fun h ↦ hp ?_,
     fun p hp ↦ ?_, hfr.2.2.2.2.2⟩, hts, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_⟩, hrp.1, hdf,
-    hkept, hheld, hmask, hret⟩
+    hkept, hheld, hmask, hret, hhand, hthand, hrp⟩
   · rcases h with h | h | (⟨r, hr, hpr⟩ | h | h) | h
     · exact .inl h
     · exact .inr (.inl (.inr (.inr (.inr (.inl h)))))
