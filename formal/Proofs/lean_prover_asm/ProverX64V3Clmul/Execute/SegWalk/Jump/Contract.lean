@@ -26,8 +26,9 @@ The code, in the model's order (directive ranges in `HANDLERS.md`):
 3. `Machine::row(4)` inlined: the pending counts drained into the fixups (`grow_one<Fixup>`), the
    row pushed to table `4` (`Drow`, a new chunk by `malloc`);
 4. `c ≠ 0`: `g_log_below(d, prog.len())` and `g_log_below(f, MAX_CELLS)` inlined (the shared
-   index's probe, the cache's probe, else `GPow::find` and the cache's `insert`), a miss the
-   `NotAGPower` exit `9580`.
+   index's probe, the cache's probe, else `GPow::find` and the cache's `insert`), a miss
+   (`_1601`, 10066; `_1132`, 10111) `NotAGPower` through `ExecError::new` to the exit
+   `.LBB520_1586` (9580).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Jump

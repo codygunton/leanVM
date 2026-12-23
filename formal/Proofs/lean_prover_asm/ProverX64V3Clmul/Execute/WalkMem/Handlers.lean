@@ -75,8 +75,7 @@ below a call from the loop. A callee entered through its bridge has the stack it
 (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
 `GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`). `F64::inv`
 (`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`, `Stream::pop`
-(the witness hints') with its frame (`popStack`).
-`HeapModelFacts` is the model's `heap_base` facts, `heap_base::<Mem>`'s open hypothesis. -/
+(the witness hints') with its frame (`popStack`). -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
   memGrow : MemGrowSpec rt S
@@ -95,8 +94,7 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendSpec rt Sx ∧ E2.Callee.ExtendStopSpec rt Sx
   logMiss : ∃ Sl, Sl + logMissFrame = S ∧ LogMissSpec rt Sl
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
-  heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh ∧
-    HeapBase.HeapModelFacts
+  heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh
   inv : Spec (Kraken.Labels.label! E3.Xor.invLabel) Field.Inv.InvPre Field.Inv.InvPost
   invStack : Field.Inv.invStack ≤ S
   pop : Spec (Kraken.Labels.label! E2.popLabel) Pop.PopPre Pop.PopPost
@@ -134,8 +132,8 @@ theorem memLogMiss : MemLogMissSpec rt S := by
   exact E2.Callee.memLogMiss_spec hl
 
 theorem memHeapBase : MemHeapBaseSpec rt S := by
-  obtain ⟨k, Sh, hp, rfl, hl, hF⟩ := C.heapBase
-  exact E2.Callee.memHeapBase_spec_of hp hl hF
+  obtain ⟨k, Sh, hp, rfl, hl⟩ := C.heapBase
+  exact E2.Callee.memHeapBase_spec_of hp hl
 
 /-- `KECCAK`'s callees (`E5.KeccakCallees`), from the list. -/
 theorem keccak : E5.KeccakCallees rt S := by

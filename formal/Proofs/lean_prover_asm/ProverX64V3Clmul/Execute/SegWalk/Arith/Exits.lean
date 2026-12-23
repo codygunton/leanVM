@@ -32,10 +32,10 @@ open ProverX64V3Clmul.Execute.SegWalk.Loop
 def exitJt : List (Nat × Nat) :=
   [(9664, 9901), (9908, 10251), (9895, 10251), (9937, 10251), (9818, 10251)]
 
-/-- **An exit's leaf copying from registers**: the result's first word RAX, its `u32` at `8` the
+/-- **An exit's leaf copying from registers**: the result's first word `w`, its `u32` at `8` the
 low bytes of `v`, its bytes `12` on from region `0`'s `212` (`204(%rsp)`); RSP and R15 kept. -/
-abbrev RegExitS (S : SState) (v : Sym) : Prop :=
-  (∀ i < 8, findWrite 1 (0 + i) S.mem = some (.reg .rax, i)) ∧
+abbrev RegExitS (S : SState) (w : Reg64) (v : Sym) : Prop :=
+  (∀ i < 8, findWrite 1 (0 + i) S.mem = some (.reg w, i)) ∧
     (∀ i < 4, findWrite 1 (8 + i) S.mem = some (v, i)) ∧
     WalkMem.copiesAt S.mem 1 12 92 212 = true ∧ writesWithin S [(1, 0, 104)] = true ∧
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15)
@@ -63,9 +63,9 @@ theorem wx9927_leaves : run code exitJt [10251] 9927 hSA = some [⟨[], wx9927.S
 theorem wx9807_leaves : run code exitJt [10251] 9807 hSA = some [⟨[], wx9807.S0, .at 10251⟩] := by
   rw [wx9807]
 
-theorem wx9660_S0 : RegExitS wx9660.S0 (.un .trunc .W32 (.reg .r12)) := by decide +kernel
-theorem wx9884_S0 : RegExitS wx9884.S0 (.un .trunc .W32 (.load 0 56 8)) := by decide +kernel
-theorem wx9927_S0 : RegExitS wx9927.S0 (.un .trunc .W32 (.reg .rbp)) := by decide +kernel
+theorem wx9660_S0 : RegExitS wx9660.S0 .rax (.un .trunc .W32 (.reg .r12)) := by decide +kernel
+theorem wx9884_S0 : RegExitS wx9884.S0 .rax (.un .trunc .W32 (.load 0 56 8)) := by decide +kernel
+theorem wx9927_S0 : RegExitS wx9927.S0 .rax (.un .trunc .W32 (.reg .rbp)) := by decide +kernel
 theorem wx9807_S0 : CopyS wx9807.S0 := by decide +kernel
 
 /-! ## The bytes copied -/
@@ -114,10 +114,10 @@ theorem res_copy (h : On c s m) (hm : Match (c.env m [] [] 0) S m') {o n : Nat}
   rw [hcopy i hi, hb0, show 200 + o + i = 200 + (o + i) by omega, res_addr]
   rfl
 
-/-- **The error copied from registers**: an exit's leaf (`RegExitS`, its `u32` at `8` from `v`),
-the error's first word in RAX, its `u32` at `8` the bytes of `v`. -/
-theorem res_regs (h : On c s m) (hm : Match (c.env m [] [] 0) S m') {v : Sym}
-    (hS : RegExitS S v) (h192 : WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat)
+/-- **The error copied from registers**: an exit's leaf (`RegExitS`, its first word from `w`, its
+`u32` at `8` from `v`), the error's first word in `w`, its `u32` at `8` the bytes of `v`. -/
+theorem res_regs (h : On c s m) (hm : Match (c.env m [] [] 0) S m') {w : Reg64} {v : Sym}
+    (hS : RegExitS S w v) (h192 : WordAt m.dmem (c.R + 192#64) 8 (reg m w).toNat)
     (hv : ∀ i < 4, some (Sym.byteOf (v.eval (c.env m [] [] 0)) i) =
       m.dmem.get? (c.R + 200#64 + BitVec.ofNat 64 i)) :
     ∀ i < errBytes, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
@@ -149,24 +149,24 @@ public section
 variable [Host] {k : Nat}
 
 /-- **The handler's error exits reach the walk's.** -/
-theorem exits_ok (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk k e := by
+theorem exits_ok (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk k e [] := by
   intro e he
   simp only [errExits, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl
   · obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx9660_S0
-    refine exit_of_leaf hpl wx9660_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+    refine exit_of_leaf hpl [] wx9660_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
     obtain ⟨h192, h200⟩ := hregs
     rw [hR] at h192 h200
     exact res_regs h hm wx9660_S0 h192 fun i hi ↦
       ((get_of_wordAt h200 hi).trans (congrArg some (byteOf_trunc32 _ i)).symm).symm
   · obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx9927_S0
-    refine exit_of_leaf hpl wx9927_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+    refine exit_of_leaf hpl [] wx9927_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
     obtain ⟨h192, h200⟩ := hregs
     rw [hR] at h192 h200
     exact res_regs h hm wx9927_S0 h192 fun i hi ↦
       ((get_of_wordAt h200 hi).trans (congrArg some (byteOf_trunc32 _ i)).symm).symm
   · obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx9884_S0
-    refine exit_of_leaf hpl wx9884_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+    refine exit_of_leaf hpl [] wx9884_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
     obtain ⟨h192, v, h200, h48⟩ := hregs
     rw [hR] at h192 h200 h48
     refine res_regs h hm wx9884_S0 h192 fun i hi ↦ ?_
@@ -181,7 +181,7 @@ theorem exits_ok (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk k e := by
     rw [hld, byteOf_trunc32, get_of_wordAt h200 hi, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega : v < 2 ^ 64), Nat.mod_eq_of_lt hv32]
   · obtain ⟨hcp, hww, hrsp, hr15⟩ := wx9807_S0
-    refine exit_of_leaf hpl wx9807_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm i hi ↦ ?_
+    refine exit_of_leaf hpl [] wx9807_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm i hi ↦ ?_
     have := res_copy h hm (o := 0) (n := 104) hcp (by decide) i hi
     rwa [Nat.zero_add] at this
 

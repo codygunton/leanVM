@@ -388,8 +388,7 @@ theorem out_hint (H : HandlerPre c) : ∀ i < hintBytes, ¬ Out c (c.q + BitVec.
     (fun i hi ho ↦ H.hint.notOwned _ ⟨_, List.mem_singleton_self _,
       ProverX64V3Clmul.Hints.inRange_off0 hi⟩ ho)
     (by have := H.hint.stack; unfold Apart at *; omega)
-    (fun r hr ↦ H.hint.seg r (by
-      rcases List.mem_append.1 hr with h | h <;> simp [segRegions, h])) H.hint.table
+    (fun r hr ↦ H.hint.seg r (List.mem_cons_of_mem _ hr)) H.hint.table
 
 theorem out_lookup (H : HFrame c) :
     ∀ i < 16, ¬ Out c (addrOf spillLabel + BitVec.ofNat 64 i) := by
@@ -426,6 +425,30 @@ theorem entry_at (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q o) :
     · exact out_lookup H.toHFrame
   born r hr := by cases hr
   p := ⟨gE_gh H, fun _ ↦ rfl, H.on.df⟩
+
+/-! ## Sub-ranges -/
+
+omit [Host] in
+theorem sub_toNat {b : BitVec 64} {n off n' : Nat} (hnw : NoWrap b n) (hle : off + n' ≤ n)
+    (h0 : 0 < n') : (b + BitVec.ofNat 64 off).toNat = b.toNat + off :=
+  ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hnw; omega)
+
+omit [Host] in
+theorem nw_sub {b : BitVec 64} {n off n' : Nat} (hnw : NoWrap b n) (hle : off + n' ≤ n)
+    (h0 : 0 < n') : NoWrap (b + BitVec.ofNat 64 off) n' := by
+  unfold NoWrap at *; rw [sub_toNat hnw hle h0]; omega
+
+omit [Host] in
+theorem apart_sub' {b X : BitVec 64} {n m off n' : Nat} (hnw : NoWrap b n) (hle : off + n' ≤ n)
+    (h0 : 0 < n') (h : Apart b n X m) : Apart (b + BitVec.ofNat 64 off) n' X m := by
+  unfold Apart at *; rw [sub_toNat hnw hle h0]; omega
+
+theorem not_out_sub {b : BitVec 64} {n off n' : Nat} (hle : off + n' ≤ n)
+    (hbig : ∀ i < n, ¬ Out c (b + BitVec.ofNat 64 i)) :
+    ∀ i < n', ¬ Out c (b + BitVec.ofNat 64 off + BitVec.ofNat 64 i) := by
+  intro i hi
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact hbig _ (by omega)
 
 end
 

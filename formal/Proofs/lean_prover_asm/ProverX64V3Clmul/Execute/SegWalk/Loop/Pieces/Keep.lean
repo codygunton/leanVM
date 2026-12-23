@@ -342,6 +342,44 @@ theorem listsAt_agree (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL
     (le_refl _), hj0, planWord0 hR hag hlr hhp (by simp),
     planWord hR hag hlr (o := 16) hfirst (by simp), hsp⟩
 
+omit [Kraken.Labels] in
+/-- **What the hints point to stays** where memory agrees on the shared reads, the hints' 40 bytes
+among them. -/
+theorem refsOk_agree (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p)
+    (h : RefsOk c.K.reads d c.lp c.plan) : RefsOk c.K.reads d' c.lp c.plan := by
+  intro pc hpc l hl i hi
+  obtain ⟨hr, harm⟩ := h pc hpc l hl i hi
+  have hq : PlanRange c ((c.lp pc).1 + BitVec.ofNat 64 (40 * i), 40) :=
+    .inr (.inr (.inr (.inr ⟨pc, hpc, l, hl, i, hi, .inl rfl⟩)))
+  generalize (c.lp pc).1 + BitVec.ofNat 64 (40 * i) = a at hr harm hq ⊢
+  -- Memory agrees on the hint's 40 bytes.
+  have h40 : ∀ p, InRange a 40 p → d'.get? p = d.get? p := fun p hp ↦ by
+    have e : a + BitVec.ofNat 64 (p - a).toNat = p := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    rw [← e]
+    exact planRange_agree hR hag hq hp
+  have h40' : ∀ p, InRange a 40 p → d.get? p = d'.get? p := fun p hp ↦ (h40 p hp).symm
+  have href : ∀ p, WalkMem.hintRefs d' a l.hints[i].1 p → WalkMem.hintRefs d a l.hints[i].1 p := by
+    intro p hp
+    cases hh : l.hints[i].1
+    case allocArm ptr sel sizes =>
+      rw [hh] at hp
+      obtain ⟨sp, len, h24, h32, hin⟩ := hp
+      exact ⟨sp, len, WordAt.of_agreeIn (o := 24) h24 (by decide) h40',
+        WordAt.of_agreeIn (o := 32) h32 (by decide) h40', hin⟩
+    all_goals (rw [hh] at hp; simp [WalkMem.hintRefs] at hp)
+  refine ⟨fun p hp ↦ hr p (href p hp), fun ptr sel sizes hh ↦ ?_⟩
+  obtain ⟨h4, h8, q, h24, h32, hmap, hnw, hw⟩ := harm ptr sel sizes hh
+  -- Memory agrees on the sizes, which the hint points to.
+  have hsz : ∀ p, InRange q (4 * sizes.length) p → d'.get? p = d.get? p := fun p hp ↦
+    hag p (hr p (by
+      rw [hh]
+      exact ⟨q.toNat, sizes.length, h24, h32, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hp⟩))
+  exact ⟨WordAt.of_agreeIn (o := 4) h4 (by decide) h40, WordAt.of_agreeIn (o := 8) h8 (by decide) h40,
+    q, WordAt.of_agreeIn (o := 24) h24 (by decide) h40, WordAt.of_agreeIn (o := 32) h32 (by decide) h40,
+    fun j hj ↦ by rw [hsz _ (inRange_off0 hj)]; exact hmap j hj, hnw,
+    fun j hj ↦ WordAt.of_agreeIn (hw j hj) (by omega) hsz⟩
+
 /-- A pc's hint list, from `Held` (`listAt_of`). -/
 theorem Held.listAt (H : Held c s d) {pc : Nat} (hpc : pc < c.plan.prog.size)
     {l : ProverAsm.Model.Execute.HintList} (hl : c.plan.lists pc = some l) :
@@ -442,6 +480,7 @@ theorem Held.agreeR (H : Held c s d) (hk : Kept d d')
     plan := H.plan_agree hrd
     lists := listsAt_agree H.plan H.lists H.planReads hrd
     planReads := H.planReads
+    refs := refsOk_agree H.planReads hrd H.refs
     jt := ⟨segJtAt_agree H.jt.1 fun r hr p hp ↦ hag p (.inr (.inr (.inr (.inr (.inl ⟨r, hr, hp⟩))))),
       H.jt.2⟩
     sites := ⟨SitesAt.of_foot H.sites.1 hsites, fun q hq ↦ H.sites.2 q (sitesFoot_of_agree hsites hq)⟩

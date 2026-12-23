@@ -1,0 +1,62 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Cuts
+
+/-!
+# `walk::<Segment>`'s `Jump` handler (x86-64), `cells`: the cuts
+
+`cell_at(fp, oc)?`, `cell_at(fp, od)?`, `cell_at(fp, of)?` (`execute.rs`), inlined as `Xor`/`Mul`'s
+(`Arith.Cells.Cuts`, whose dirty ranges these share): cuts of the cells kit (`CellsKit.mkCut`),
+each cell `fp + o` (`fp` the word at `64(%rsp)`), past `MAX_CELLS` (`2^28`) an `ExecError::new`
+of `OutOfMemory`. Directives of `ProverX64V3Clmul.Execute.SegmentsSegment.code`:
+
+- `4782` (`.LBB520_855`): the entry; `ac = fp + oc` (R8) in RBX;
+- `4800` (`.LBB520_859`): `ad = fp + od` (R13D) in R12;
+- `4816` (`.LBB520_863`): `af = fp + of` (`48(%rsp)`) in R14;
+- `4830` (`.LBB520_866`): the reads' entry;
+- after each `ExecError::new` (`4794`, `4810`, `4826`): the `Ok` niche test (never `-1`) to the
+  error exit `9593` (`.LBB520_1550`, the `u32` in EBX), `9660` (`_1555`, R12D), `10464` (`_1668`,
+  R14D).
+
+The piece writes nothing in the frame on its way to the reads, and only the fault's tag and the
+error on its way to an exit.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Jump.Cells
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (dirtyRs)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (mkCut frameWords siteRegs xWord cellS cellLoS
+  cellHiS)
+
+@[expose] public section
+
+/-- `.LBB520_855`, the entry: R8 `oc`, R13 the op's word at `8`, `48(%rsp)` the op's `of`;
+`ExecError::new` returns to `4794`. -/
+def entry : Cut2 :=
+  mkCut dirtyRs 4782 [(.rsp, .ptr 0 8), (.r8, .var 8), (.r13, .var 13)]
+    (frameWords ++ [xWord 48]) 4794
+
+/-- `.LBB520_859`, `ac` below `MAX_CELLS`: RBX `ac`, the site's arguments; `ExecError::new`
+returns to `4810`. -/
+def cutB : Cut2 :=
+  mkCut dirtyRs 4800 ([(.rsp, .ptr 0 8), (.rbx, cellS 8), (.r13, .var 13)] ++ siteRegs)
+    (frameWords ++ [xWord 48]) 4810
+
+/-- `.LBB520_863`, `ad` too: R12 `ad`; `ExecError::new` returns to `4826`. -/
+def cutC : Cut2 :=
+  mkCut dirtyRs 4816 ([(.rsp, .ptr 0 8), (.rbx, cellS 8), (.r12, cellLoS 13)] ++ siteRegs)
+    (frameWords ++ [xWord 48]) 4826
+
+/-- `.LBB520_866`, the reads' entry: RBX `ac`, R12 `ad`, R14 `af`. -/
+def exitReads : Cut2 :=
+  mkCut dirtyRs 4830 [(.rsp, .ptr 0 8), (.rbx, cellS 8), (.r12, cellLoS 13), (.r14, cellHiS 33)]
+    (frameWords ++ [xWord 48])
+
+/-- The directives the jumps of the piece's paths go to (`jumpTable code`'s entries). -/
+def jt : List (Nat × Nat) :=
+  [(4788, 4800), (4797, 9593), (4804, 4816), (4813, 9660), (4820, 4830), (4829, 10464)]
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk.Jump.Cells

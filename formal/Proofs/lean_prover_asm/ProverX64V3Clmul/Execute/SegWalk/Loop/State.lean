@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Execute.WalkMem.Plan
+public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 
 /-!
@@ -33,7 +34,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Mem Run Plan RHint Op)
+open ProverAsm.Model.Execute (Mem Run Plan RHint Op PlanWF)
 open ProverAsm.Model.Segments (SegMem Segment Stop)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
@@ -62,10 +63,49 @@ structure LoopKit where
   /-- An op's fields lie in its 48 bytes. -/
   opAt_frame : ∀ d d' a op, OpAt d a op →
     (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
+  /-- `FrameAddress`'s offset: the `u32` at `4`. -/
+  hintAt_frameAddress : ∀ d q o, HintAt d q (.frameAddress o) → WordAt d (q + 4#64) 4 o
+  /-- `Alloc`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
+  hintAt_alloc : ∀ d q ptr size, HintAt d q (.alloc ptr size) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
+  /-- `CellAddress`'s fields: `ptr` the `u32` at `4`, `cell` the `u32` at `8`. -/
+  hintAt_cellAddress : ∀ d q ptr cell, HintAt d q (.cellAddress ptr cell) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 cell
+  /-- `AllocDyn`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
+  hintAt_allocDyn : ∀ d q ptr size, HintAt d q (.allocDyn ptr size) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
+  /-- `AllocFrames`' fields: `ptr`, `size`, `end`, `tail` the `u32`s at `4`, `8`, `12`, `16`,
+  `start_inverse`'s lane the word at `24` (`WalkMem.allocFramesFields`). -/
+  hintAt_allocFrames : ∀ d q ptr size stop si tail,
+    HintAt d q (.allocFrames ptr size stop si tail) →
+      WalkMem.allocFramesFields d q ptr size stop si tail
+  /-- `Log2Ceil`'s fields: `dst` at `4`, `nbits` at `8`, `floor` at `12`, the bits' tag and offset
+  at `16` (`WalkMem.log2CeilFields`). -/
+  hintAt_log2Ceil : ∀ d q bits dst nbits floor, HintAt d q (.log2Ceil bits dst nbits floor) →
+    WalkMem.log2CeilFields d q bits dst nbits floor
+  /-- `BitDecompose`'s fields: `value` at `4`, `nbits` at `8`, the bits' tag and offset at `12`
+  (`WalkMem.bitDecomposeFields`). -/
+  hintAt_bitDecompose : ∀ d q value bits nbits, HintAt d q (.bitDecompose value bits nbits) →
+    WalkMem.bitDecomposeFields d q value bits nbits
+  /-- `BitDecomposeExp`'s fields: as `BitDecompose`'s (`WalkMem.bitDecomposeExpFields`). -/
+  hintAt_bitDecomposeExp : ∀ d q value bits nbits,
+    HintAt d q (.bitDecomposeExp value bits nbits) →
+    WalkMem.bitDecomposeExpFields d q value bits nbits
+  /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
+  hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
+    WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
   /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
   the word at `8`. -/
   opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
     WordAt d (q + 4#64) 4 a ∧ WordAt d (q + 8#64) 4 b ∧ WordAt d (q + 12#64) 4 c
+  /-- `Set`'s fields: `o` the `u32` at `4`, `k`'s three lanes the words at `8`, `16`, `24`. -/
+  opAt_set : ∀ d q o (k : E), OpAt d q (.set o k) →
+    WordAt d (q + 4#64) 4 o ∧ WordAt d (q + 8#64) 8 k.c0.lane.toNat ∧
+      WordAt d (q + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (q + 24#64) 8 k.c2.lane.toNat
+  /-- `Jump`'s fields: `oc` the `u32` at `4`, `od` and `of` the low and high `u32`s of the word
+  at `8`. -/
+  opAt_jump : ∀ d q oc od of, OpAt d q (.jump oc od of) →
+    WordAt d (q + 4#64) 4 oc ∧ WordAt d (q + 8#64) 4 od ∧ WordAt d (q + 12#64) 4 of
 
 /-! ## The call -/
 
@@ -91,6 +131,8 @@ structure Ctx where
   /-- Each pc's hint list's pointers, which the prologue's `at` and lists give (`ListPtrs`): the
   hints' and their streams' indices' (`streams + 4 first`). -/
   lp : Nat → BitVec 64 × BitVec 64
+  /-- The plan's hints well formed, none a print hint (`SegWalkPre.planWF`). -/
+  planWF : PlanWF plan
 
 /-- The frame below the entry's RSP: six pushes and `2744` bytes. -/
 abbrev walkFrame : Nat := 2792
@@ -305,6 +347,17 @@ def PlanRange (c : Ctx) (q : BitVec 64 × Nat) : Prop :=
   (∃ pc < c.plan.prog.size, ∃ l, c.plan.lists pc = some l ∧ ∃ i < l.hints.length,
     q = ((c.lp pc).1 + BitVec.ofNat 64 (40 * i), 40) ∨ q = ((c.lp pc).2 + BitVec.ofNat 64 (4 * i), 4))
 
+/-- **What the plan's hints point to**, each pc's list's hints at `lp` (the `i`th's 40 bytes at
+`(lp pc).1 + 40 i`): what a hint's fields point to (`hintRefs`, `AllocArm`'s sizes) among the
+shared reads `reads`, and an `AllocArm`'s fields in full (`allocArmFields`, its sizes past the 40
+bytes `LoopKit.HintAt` states). -/
+def RefsOk (reads : BitVec 64 → Prop) (d : DataMem) (lp : Nat → BitVec 64 × BitVec 64)
+    (plan : Plan) : Prop :=
+  ∀ pc < plan.prog.size, ∀ l, plan.lists pc = some l → ∀ i (hi : i < l.hints.length),
+    (∀ p, WalkMem.hintRefs d ((lp pc).1 + BitVec.ofNat 64 (40 * i)) l.hints[i].1 p → reads p) ∧
+    ∀ ptr sel sizes, l.hints[i].1 = .allocArm ptr sel sizes →
+      WalkMem.allocArmFields d ((lp pc).1 + BitVec.ofNat 64 (40 * i)) ptr sel sizes
+
 /-- **The program's sites** (`SitesAt`, which `ExecError::new` reads): their bytes (`sitesFoot`)
 data memory none of the runtime's, of what the loop writes (its regions, `TABLE`'s memory) or of
 the callees' stack. -/
@@ -361,6 +414,8 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
     ListPtrs c d pc (c.lp pc).1 (c.lp pc).2
   /-- The plan's ranges the loop reads: not wrapping, among the shared reads. -/
   planReads : ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, c.K.reads (q.1 + BitVec.ofNat 64 j)
+  /-- What the hints point to, and `AllocArm`'s sizes. -/
+  refs : RefsOk c.K.reads d c.lp c.plan
   sites : SitesOk c s d
   /-- The jump tables (`SegJtAt`): read-only data, none the runtime's or a GOT slot, apart from
   the loop's regions, `TABLE` and its blocks, and the callees' stack. -/

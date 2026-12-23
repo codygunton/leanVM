@@ -394,8 +394,9 @@ def GPowDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       LiveSwap σ σ' (h.blocks t) [])
 
 /-- `GPow::find(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `findBelow` in EAX:EDX;
-memory changes only on the stack and in the table, which it may build. The `GPow` and its blocks
-stay apart from the table and its blocks, the new ones included (`OffTable`). -/
+memory changes only on the stack and in the table, which it may build: the `GPow` and its blocks
+keep their bytes (`&self`). The `GPow` and its blocks stay apart from the table and its blocks,
+the new ones included (`OffTable`). -/
 def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t tb, SpecOrStop (Kraken.label! gpowFindLabel)
     (fun m ↦ GPowPre rt (S + findFrame) σ h t m ∧ (reg m .rdx).toNat ≤ maxIndex ∧
@@ -405,7 +406,9 @@ def FindSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m .rdi) h h t t (TableMem tb') tb tb'
       m m' ∧ DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
       OffTable tb' ((reg m .rdi, gpowBytes) :: h.blocks t) ∧
-      OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat))
+      OptU32 m' (t.findBelow ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat) ∧
+      ∀ p, InRange (reg m .rdi) gpowBytes p ∨ InRegions (h.blocks t) p →
+        m'.dmem.get? p = m.dmem.get? p)
 
 /-- `GPow::log_miss(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `logMiss`, its
 logarithm in EAX:EDX and its table at `self`. The `GPow` and its blocks, the new ones included,

@@ -25,7 +25,7 @@ reads, the entry's stack): each kind's facts at the entry (`pre_obj_ok`, `pre_pa
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Model.Execute (Plan WalkState)
+open ProverAsm.Model.Execute (Plan WalkState PlanWF)
 open ProverAsm.Model.Segments (SegOut Stop)
 open ProverAsm.Model.Hints (GPow babyTable)
 open ProverX64V3Clmul.Hints
@@ -56,6 +56,7 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
   planAt : PlanAt LK.HintAt LK.OpAt m.dmem (reg m .rsi) ph plan
   planReads : ∀ c : Ctx, c.pl = reg m .rsi → c.ph = ph → c.plan = plan → c.lp = lpOf ph →
     ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, K.reads (q.1 + BitVec.ofNat 64 j)
+  refs : RefsOk K.reads m.dmem (lpOf ph) plan
   gpow : GPowAt m.dmem ga gh x.1.1.g
   inv : x.1.1.g.Inv
   gBlocks : gh.blocks x.1.1.g = K.gBlocks m.dmem ga x.1.1.g
@@ -72,6 +73,7 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
   seg : SegAt m.dmem (reg m .rdx) h.x x.2.2.1
   parts : HeapParts LK m.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) x.2.2.1 x.2.2.2 h.x h rs lb
   hbl : bl = heapBlocks hs hc h rs lb
+  planWF : PlanWF plan
 
 section
 variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
@@ -82,7 +84,7 @@ variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : N
 theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
     (HL : HeapLaws K LK) (SL : SharedLaws K LK) :
     Nonempty (Opened K LK S σ plan x pg pgt ga n bl m) := by
-  obtain ⟨ph, hPA, hPR⟩ := SL.shared_plan _ _ _ _ _ P.shared
+  obtain ⟨ph, hPA, hPR, hRf⟩ := SL.shared_plan _ _ _ _ _ P.shared
   obtain ⟨gh, hG, hinv, hgb, hgd, hgp, hgr⟩ := SL.shared_gpow _ _ _ _ _ P.shared
   obtain ⟨tb, htab⟩ := P.table
   obtain ⟨hs, es, hc, pcs, hrun, hcap, hent⟩ := P.objs.run
@@ -107,6 +109,7 @@ theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
       lb := lb
       planAt := hPA
       planReads := hPR
+      refs := hRf
       gpow := hG
       inv := hinv
       gBlocks := hgb
@@ -119,13 +122,14 @@ theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
       hsCap := hcap
       seg := hseg
       parts := hparts'
-      hbl := hbl }⟩
+      hbl := hbl
+      planWF := P.planWF }⟩
 
 variable (E : Opened K LK S σ plan x pg pgt ga n bl m)
 
 /-- **The loop's call at the entry.** -/
 def Opened.c (rt : Runtime) (stop : ProverAsm.Model.Segments.Stop) : Ctx :=
-  ⟨K, LK, rt, S, m, plan, E.ph, stop, pg, pgt, ga, n, E.gh, lpOf E.ph⟩
+  ⟨K, LK, rt, S, m, plan, E.ph, stop, pg, pgt, ga, n, E.gh, lpOf E.ph, E.planWF⟩
 
 /-- **The loop's state at the entry**: the start's model, the opened headers. -/
 def Opened.s : LS :=

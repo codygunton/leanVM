@@ -1,15 +1,17 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Err
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Walks
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Cell
 import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `cells`: the contract proved
 
-`cells_spec`: from the entry (`entry_at`), each cell's walk: below `MAX_CELLS` on to the next
-cut (`cutB`, `cutC`, then `back`'s entry `exitBack`, `back_pre`), past it `ExecError::new`
-(`err_call`) and the error exit (`err_out`); the `Ok` niche's fall-through is excluded by the
-error's capacity (`FrameAddress.niche_ne`). `ExecError::new`'s contract is a hypothesis.
+`cells_spec`: from the entry (`CellsKit.op_entry`), each cell a step of the cells kit
+(`CellsKit.cell_step`): below `MAX_CELLS` on to the next cut (`cutB`, `cutC`, then `back`'s entry
+`exitBack`, `back_pre`), past it `ExecError::new` and the error exit. `ExecError::new`'s contract
+is a hypothesis.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Cells
@@ -18,53 +20,43 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
-open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH niche_ne wordOfN_lt toNat_ofNat_lt)
+open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (Gh PF CW hiOf vals op_entry op_vars cell_step
+  op_end var_reg frame_word cellS_eval cellLoS_eval cellHiS_eval)
 open ProverAsm.Model.Execute (maxCells)
 
 public section
 
 variable [Host] {k : Nat} {c : OpCtx} {isXor : Bool} {a b c' : Nat}
 
-/-- The ghosts every cut has of the entry: `fp`, R8 (`a`), R13 (the op's word at `8`), the word
-at `48(%rsp)` (`c'`). -/
-theorem cut_vars (H : OpPre c) (hA0 : ArithAt c isXor a b c') {B : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c.toHCtx) NoH B P g st) (hg : Gh c g) :
-    (B.envAt k g st.data).vars 30 = BitVec.ofNat 64 c.fp ∧
-      (B.envAt k g st.data).vars 8 = BitVec.ofNat 64 a ∧
-      (B.envAt k g st.data).vars 13 = BitVec.ofNat 64 (opWord c 8 8) ∧
-      (B.envAt k g st.data).vars 33 = BitVec.ofNat 64 c' := by
-  obtain ⟨-, ha, -, hc⟩ := hA0
-  refine ⟨hg.fp, var_reg hA .r8 (H.regs.r8.trans ha), var_reg hA .r13 H.regs.r13, ?_⟩
-  show g 33 = _
-  rw [hg.hi, hiOf, ← opWord_hi, hc]
-
-/-- The numbers below `2 ^ 32`: `fp`, `a`, `b`, `c'`. -/
-theorem nums (H : OpPre c) (hA0 : ArithAt c isXor a b c') :
-    c.fp < 2 ^ 32 ∧ a < 2 ^ 32 ∧ opWord c 8 8 < 2 ^ 64 ∧ c' < 2 ^ 32 ∧
-      opWord c 8 8 % 2 ^ 32 = b := by
-  obtain ⟨hfp, hx, hw, hhi⟩ := vals H
-  obtain ⟨-, ha, hb, hc⟩ := hA0
-  refine ⟨hfp, ha ▸ hx, hw, ?_, by rw [← opWord_lo, hb]⟩
-  rw [← hc, opWord_hi]
-  exact hhi
+omit [Host] in
+/-- **The tag**, DIL. -/
+theorem tagS_eval [Kraken.Labels] {env : Env} :
+    (tagS.eval env).toNat = (env.vars 5).toNat % 256 := by
+  simp only [tagS, Sym.eval, UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
+  omega
 
 /-- **`back`'s entry**: the cut `exitBack` is `BackPre`, the three cells below `MAX_CELLS`. -/
 theorem back_pre (H : OpPre c) (hA0 : ArithAt c isXor a b c') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 8 (Out c.toHCtx) NoH exitBack (PF c) g st) :
+    {st : MachineState}
+    (hA : At2 k c.m0 8 (Out c.toHCtx) NoH exitBack (PF c.toHCtx (hiOf c) cw) g st) :
     BackPre c isXor (c.fp + a) (c.fp + b) (c.fp + c') st.data := by
   obtain ⟨hg, hdf, hsame⟩ := hA.p
-  obtain ⟨h30, h8, h13, h33⟩ := cut_vars H hA0 hA hg
-  obtain ⟨hfp, hx, hw, hy, hb⟩ := nums H hA0
-  have htag := hA0.1
+  obtain ⟨htag, ha, hb, hc⟩ := hA0
+  obtain ⟨h30, h8, h13, h33⟩ := op_vars H ha hc hA hg
+  obtain ⟨hfp, hx, hw, hy, hb⟩ := vals H ha hb hc
   have h5 : (exitBack.envAt k g st.data).vars 5 = BitVec.ofNat 64 (tagOf isXor) :=
     var_reg hA .rdi (H.regs.rdi.trans htag)
   have htl : tagOf isXor < 256 := by unfold tagOf; split <;> decide
   have hreg : ∀ r v, exitBack.S.reg r = some v →
       reg st.data r = v.eval (exitBack.envAt k g st.data) := fun r v h ↦ hA.m.regs r v h
-  refine { op_end H rfl rfl rfl rfl hA hg hdf with
+  have hE : OpEnd c (fw c) st.data := op_end H.toHFrame (by decide) rfl rfl rfl rfl hA hg hdf
+  refine { hE with
     kept := hA.kept
-    same := hsame
+    same := fun p hp ↦ hsame p fun ⟨q, hq, hin⟩ ↦ hp (by
+      simp only [cw, List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      exacts [.inl hin, .inr hin])
     r10 := ?_
     r12 := ?_
     rbp := ?_
@@ -74,12 +66,15 @@ theorem back_pre (H : OpPre c) (hA0 : ArithAt c isXor a b c') {g : Nat → BitVe
   · rw [hreg .r10 (.var 10) rfl]
     show g 10 = c.sa
     exact (hA.fixed.regs .r10).trans H.r10
-  · rw [hreg .r12 aaS rfl, aaS_eval h8 h30 hx hfp, toNat_ofNat_lt (by omega)]
+  · rw [hreg .r12 (CellsKit.cellS 8) rfl, cellS_eval h8 h30 hx hfp, toNat_ofNat_lt (by omega)]
     omega
-  · rw [hreg .rbp abS rfl, abS_eval h13 h30 hw hfp, toNat_ofNat_lt (by omega), hb]
-  · refine frame_word rfl hA hg (off := 48) List.mem_cons_self ?_ (by omega)
-    rw [acS_eval h33 h30 hy hfp, toNat_ofNat_lt (by omega)]
-  · refine frame_word rfl hA hg (off := 112) (List.mem_cons_of_mem _ List.mem_cons_self) ?_
+  · rw [hreg .rbp (CellsKit.cellLoS 13) rfl, cellLoS_eval h13 h30 hw hfp,
+      toNat_ofNat_lt (by omega), hb]
+  · refine frame_word rfl hA hg (off := 48) (v := CellsKit.cellHiS 33) List.mem_cons_self ?_
+      (by omega)
+    rw [cellHiS_eval h33 h30 hy hfp, toNat_ofNat_lt (by omega)]
+  · refine frame_word rfl hA hg (off := 112) (v := tagS)
+      (List.mem_cons_of_mem _ List.mem_cons_self) ?_
       (by simpa using htl)
     rw [tagS_eval, h5, toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt htl]
   · rw [hreg .rdi (.var 5) rfl]
@@ -87,118 +82,38 @@ theorem back_pre (H : OpPre c) (hA0 : ArithAt c isXor a b c') {g : Nat → BitVe
     rw [show g 5 = (exitBack.envAt k g st.data).vars 5 from rfl, h5, toNat_ofNat_lt (by omega),
       Nat.mod_eq_of_lt htl]
 
-/-- **The niche test after `ExecError::new` falls to the error exit**: the leaf to the next cut
-is excluded. -/
-theorem niche_exit {ret : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c.toHCtx) NoH (afterErr ret) (PE c) g st)
-    (h : niche.eval ((afterErr ret).envAt k g st.data) = false) : False := by
-  unfold niche at h
-  rw [niche_ne (env := (afterErr ret).envAt k g st.data) hA.p.2.2.1] at h
-  exact absurd h (by decide)
-
 /-- **`cells`' contract** (`CellsSpec`), its code placed at `k`. -/
 theorem cells_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
     (hA0 : ArithAt c isXor a b c') : CellsSpec k c isXor a b c' := by
-  obtain ⟨hfp, hx, hw, hy, hb⟩ := nums H hA0
-  have hA := entry_at (k := k) H
-  have hmc : maxCells = 268435456 := rfl
-  have hlt : ∀ {x : Nat}, x < 268435456 → x < maxCells := fun h ↦ by rw [hmc]; exact h
-  have hge : ∀ {x : Nat}, ¬ x < 268435456 → ¬ x < maxCells := fun h ↦ by rw [hmc]; exact h
-  refine hA.walk hp wA ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-  · -- `aa` below `MAX_CELLS`: to `cutB`
-    obtain ⟨hm, hc, hpc⟩ := hl
-    obtain ⟨h30, h8, -, -⟩ := cut_vars H hA0 hA hA.p.1
-    have h0 : (SBool.cmp .ult .W64 aaS (.lit 268435456)).eval (entry.envAt k (gE c) c.m0) =
-        true := hc.1
-    rw [lt_eval (aaS_eval h8 h30 hx hfp) (by omega)] at h0
-    have hka : a + c.fp < 268435456 := of_decide_eq_true h0
-    have hB := next_rs H (A := entry) (B := cutB) rfl rfl rfl rfl hA hm hpc ok_AB.1 ok_AB.2
-      fun q hq ↦ .inl (List.mem_singleton.1 hq)
-    refine hB.walk hp wB ⟨trivial, rfl, trivial⟩ ⟨fun st2 hl ↦ ?_, fun st2 hl ↦ ?_, trivial⟩
-    · -- `ab` below: to `cutC`
-      obtain ⟨hm, hc, hpc⟩ := hl
-      obtain ⟨h30, -, h13, -⟩ := cut_vars H hA0 hB hB.p.1
-      have h0 : (SBool.cmp .ult .W64 abS (.lit 268435456)).eval (cutB.envAt k _ st1.data) =
-          true := hc.1
-      rw [lt_eval (abS_eval h13 h30 hw hfp) (by omega), hb] at h0
-      have hkb : c.fp + b < 268435456 := of_decide_eq_true h0
-      have hC := next_rs H (A := cutB) (B := cutC) rfl rfl rfl rfl hB hm hpc ok_BC.1 ok_BC.2
-        fun q hq ↦ by cases hq
-      refine hC.walk hp wC ⟨trivial, rfl, trivial⟩ ⟨fun st3 hl ↦ ?_, fun st3 hl ↦ ?_, trivial⟩
-      · -- `ac` below: `back`'s entry
-        obtain ⟨hm, hc, hpc⟩ := hl
-        obtain ⟨h30, -, -, h33⟩ := cut_vars H hA0 hC hC.p.1
-        have h0 : (SBool.cmp .ult .W64 acS (.lit 268435456)).eval (cutC.envAt k _ st2.data) =
-            true := hc.1
-        rw [lt_eval (acS_eval h33 h30 hy hfp) (by omega)] at h0
-        have hkc : c.fp + c' < 268435456 := of_decide_eq_true h0
-        have hX := next_rs H (A := cutC) (B := exitBack) rfl rfl rfl rfl hC hm hpc ok_CX.1 ok_CX.2
-          fun q hq ↦ .inr (List.mem_singleton.1 hq)
-        exact .done _ (.inl ⟨hpc, ⟨hlt (by omega), hlt hkb, hlt hkc⟩, back_pre H hA0 hX⟩)
-      · -- `ac` past it
-        obtain ⟨hm, hc, hpc⟩ := hl
-        obtain ⟨h30, -, -, h33⟩ := cut_vars H hA0 hC hC.p.1
-        have h0 : (SBool.cmp .ult .W64 acS (.lit 268435456)).eval (cutC.envAt k _ st2.data) =
-            false := hc.1
-        rw [lt_eval (acS_eval h33 h30 hy hfp) (by omega)] at h0
-        have hno : ¬ CellsOk c.fp a b c' := fun h ↦ hge (of_decide_eq_false h0) h.2.2
-        obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_CErr
-        refine (err_call hE H (A := cutC) (ret := 4560) rfl rfl hC hm hpc hok hlim hcov (by decide)
-          hrsp hrdi hrcx hrsi
-          ok_CErr_tag).bind fun st4 h4 ↦ ?_
-        rcases h4 with hE4 | hs
-        · refine hE4.walk hp wEC ⟨trivial, trivial, trivial⟩
-            ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
-          · obtain ⟨hm, -, hpc⟩ := hl
-            exact .done _ (.inr (.inl ⟨9884, by decide, hpc, hno,
-              err_out H (ret := 4560) (e := 9884) hE4 hm hpc
-                ok_ECExit.1 ok_ECExit.2 (fun q hq ↦ List.mem_singleton.1 hq) ok_ECRegs⟩))
-          · exact (niche_exit hE4 hl.2.1.1).elim
-        · exact .done _ (.inr (.inr hs))
-    · -- `ab` past it
-      obtain ⟨hm, hc, hpc⟩ := hl
-      obtain ⟨h30, -, h13, -⟩ := cut_vars H hA0 hB hB.p.1
-      have h0 : (SBool.cmp .ult .W64 abS (.lit 268435456)).eval (cutB.envAt k _ st1.data) =
-          false := hc.1
-      rw [lt_eval (abS_eval h13 h30 hw hfp) (by omega), hb] at h0
-      have hno : ¬ CellsOk c.fp a b c' := fun h ↦ hge (of_decide_eq_false h0) h.2.1
-      obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_BErr
-      refine (err_call hE H (A := cutB) (ret := 4541) rfl rfl hB hm hpc hok hlim hcov (by decide)
-          hrsp hrdi hrcx hrsi
-        ok_BErr_tag).bind fun st4 h4 ↦ ?_
-      rcases h4 with hE4 | hs
-      · refine hE4.walk hp wEB ⟨trivial, trivial, trivial⟩
-          ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
-        · obtain ⟨hm, -, hpc⟩ := hl
-          exact .done _ (.inr (.inl ⟨9927, by decide, hpc, hno,
-            err_out H (ret := 4541) (e := 9927) hE4 hm hpc
-              ok_EBExit.1 ok_EBExit.2 (fun q hq ↦ by cases hq) ok_EBRegs⟩))
-        · exact (niche_exit hE4 hl.2.1.1).elim
-      · exact .done _ (.inr (.inr hs))
-  · -- `aa` past it
-    obtain ⟨hm, hc, hpc⟩ := hl
-    obtain ⟨h30, h8, -, -⟩ := cut_vars H hA0 hA hA.p.1
-    have h0 : (SBool.cmp .ult .W64 aaS (.lit 268435456)).eval (entry.envAt k (gE c) c.m0) =
-        false := hc.1
-    rw [lt_eval (aaS_eval h8 h30 hx hfp) (by omega)] at h0
-    have hno : ¬ CellsOk c.fp a b c' := fun h ↦ by
-      have := of_decide_eq_false h0
-      have := h.1
-      rw [hmc] at this
-      omega
-    obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, -⟩ := ok_AErr
-    refine (err_call hE H (A := entry) (ret := 4523) rfl rfl hA hm hpc hok hlim hcov (by decide)
-          hrsp hrdi hrcx hrsi
-      ok_AErr_tag).bind fun st4 h4 ↦ ?_
-    rcases h4 with hE4 | hs
-    · refine hE4.walk hp wEA ⟨trivial, trivial, trivial⟩
-        ⟨fun st5 hl ↦ ?_, fun st5 hl ↦ ?_, trivial⟩
-      · obtain ⟨hm, -, hpc⟩ := hl
-        exact .done _ (.inr (.inl ⟨9660, by decide, hpc, hno,
-          err_out H (ret := 4523) (e := 9660) hE4 hm hpc
-            ok_EAExit.1 ok_EAExit.2 (fun q hq ↦ by cases hq) ok_EARegs⟩))
-      · exact (niche_exit hE4 hl.2.1.1).elim
-    · exact .done _ (.inr (.inr hs))
+  obtain ⟨htag, ha, hb, hc⟩ := hA0
+  obtain ⟨hfp, hx, hw, hy, hb'⟩ := vals H ha hb hc
+  have hA : At2 k c.m0 8 (Out c.toHCtx) NoH entry (PF c.toHCtx (hiOf c) cw)
+      (CellsKit.gE c.toHCtx (hiOf c)) ⟨c.m0, Host.addrOf (k + 4510)⟩ :=
+    op_entry H (by decide) (by decide) cw
+  obtain ⟨h30, h8, -, -⟩ := op_vars H ha hc hA hA.p.1
+  -- `aa = fp + a`
+  refine cell_step hp hE H (by decide) rfl rfl rfl rfl rfl hA wA rfl rfl
+    (cellS_eval h8 h30 hx hfp) (by omega) ok_AB ok_AErr wEA ok_EA (by decide) (by decide) rfl
+    (fun hka st1 _ hB ↦ ?_)
+    (fun hno st' hpc hO ↦ .done _ (.inr (.inl ⟨9660, by decide, hpc,
+      fun h ↦ hno (by have := h.1; omega), hO⟩)))
+    (fun st' hs ↦ .done _ (.inr (.inr hs)))
+  -- `ab = fp + b`
+  obtain ⟨h30, -, h13, -⟩ := op_vars H ha hc hB hB.p.1
+  refine cell_step hp hE H (by decide) rfl rfl rfl rfl rfl hB wB rfl rfl
+    (cellLoS_eval h13 h30 hw hfp) (by omega) ok_BC ok_BErr wEB ok_EB (by decide) (by decide) rfl
+    (fun hkb st2 _ hC ↦ ?_)
+    (fun hno st' hpc hO ↦ .done _ (.inr (.inl ⟨9927, by decide, hpc,
+      fun h ↦ hno (by rw [hb']; exact h.2.1), hO⟩)))
+    (fun st' hs ↦ .done _ (.inr (.inr hs)))
+  -- `ac = fp + c`
+  obtain ⟨h30, -, -, h33⟩ := op_vars H ha hc hC hC.p.1
+  refine cell_step hp hE H (by decide) rfl rfl rfl rfl rfl hC wC rfl rfl
+    (cellHiS_eval h33 h30 hy hfp) (by omega) ok_CX ok_CErr wEC ok_EC (by decide) (by decide) rfl
+    (fun hkc st3 hpc hX ↦ .done _ (.inl ⟨hpc, ⟨by omega, by rw [← hb']; exact hkb, hkc⟩,
+      back_pre H ⟨htag, ha, hb, hc⟩ hX⟩))
+    (fun hno st' hpc hO ↦ .done _ (.inr (.inl ⟨9884, by decide, hpc, fun h ↦ hno h.2.2, hO⟩)))
+    (fun st' hs ↦ .done _ (.inr (.inr hs)))
 
 end
 
