@@ -714,17 +714,6 @@ theorem q1_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : uu
   · exact ⟨_, by omega, g24⟩
   · exact ⟨_, by omega, g29⟩
 
-/-- **Into the left half's insertion.** -/
-theorem into_lp {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {Sy : SState} {pre : List T} (hpre : Pre LexLe rt S L σ xs m0) (hS : 848 ≤ S)
-    (hA : AtQ 16 F' k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')])
-    (hAp : Parts 840 xs m0 pre A g) (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + lp.i)) (hok : edgeOk2 (σOf lp Sy) A lp 1 Sy (limOf A) = true) {σc : RtState}
-    {cur : List T} (hP : PLp rt S σ xs m0 σc pre cur (gOf (σOf lp Sy) (A.envAt k g st.data)) st'.data) :
-    AtQ 16 F' k S σ xs m0 (node 1) (fact rt S σ xs m0 1) (gOf (σOf lp Sy) (A.envAt k g st.data)) st' :=
-  to_topc hpre hS hA hA0 hAd hAp hm hpc hok rfl rfl (fun r h1 h2 => by have : (node 1).rs.length = 1 := rfl; omega)
-    rfl (parts_zero rfl _) (hap_zero rfl _) (fun q hq => by cases hq) ⟨σc, pre, cur, hP⟩
-
 /-- **The second `sort4_stable`'s stores**: both halves' first four sorted in the scratch, then the left half's
 insertion from `4`, or (`h = 4`) the left half sorted, the right half's. -/
 theorem q2_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : uu.F ≤ S) {g : Nat → BitVec 64}
