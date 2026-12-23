@@ -199,6 +199,21 @@ theorem runOp_keccak_reads_error [GPowTable T] (plan : Plan) (ks : Array KeccakS
   simp only [keccakCellAt, bind, Except.bind] at h
   simp only [runOp, bind, Except.bind, h, he]
 
+/-- **`keccak_input` failing**: every cell in range, the reads passing, their limbs no lanes
+(`keccakInputOf` none): `KeccakInput`. -/
+theorem runOp_keccak_input_error [GPowTable T] (plan : Plan) (ks : Array KeccakState) (x : Mem T)
+    (r : Run) (mo : Vector Nat 4) (tail b8 cap out : Nat) (xs : Vector Nat 2) (flags : KeccakFlags)
+    (g : Nat → Nat)
+    (hok : ∀ c < 17, keccakCellAt (keccakOffsets mo tail b8 cap out xs) r.fp c = .ok (g c))
+    {reads : List (K × K)} {m1 : Mem T} (hr : keccakReads x ((List.range 17).map g) = .ok (reads, m1))
+    (hn : keccakInputOf flags reads = none) :
+    runOp plan ks x r (.keccak mo tail b8 cap out xs flags) = .error .keccakInput := by
+  have h := mapM_range_ok (fun c ↦ keccakCellAt (keccakOffsets mo tail b8 cap out xs) r.fp c) g
+    17 hok
+  simp only [keccakCellAt, bind, Except.bind] at h
+  simp only [runOp, bind, Except.bind, h, hr, hn]
+  rfl
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E5

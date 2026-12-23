@@ -13,16 +13,16 @@ public meta import Elf.X64.Sym.WalkCmd
 /-!
 # `walk::<Mem>`'s `KECCAK` handler before its inlined `keccak_f` (x86-64): the walks
 
-The handler's walks from its entry (3497) to the inlined `keccak_f` (4237), `States.lean`'s table:
+The handler's walks from its entry (3497) to the reads' loop (3736), `States.lean`'s table:
 
 - `wEnt`: the entry to the cells' loop (3555);
 - `wC0` to `wC16`: cell `c`'s iteration (RBX `4 c`), to the next (3555; the last to 3730), or
   `ExecError::new` for `OutOfMemory` (fault at `1024(%rsp)` into `464`, back at 3570; fault at
   `464` into `752`, back at 3585); `wE1r`, `wE2r` the error's copy and the exit (7658);
-- `w623`: `out` and `place`'s byte spilled, to the reads' loop (3736);
-- the 17 reads (3736 to 4151) are `ReadWalks.lean`'s;
-- `wIn`: `keccak_input`'s call; `wInR`: its result, `Err` (`{closure#20}`, `wInE`) or the push on
-  `keccak_steps` (`grow_one` `wLg` first if full), `wLp` to 4237.
+- `w623`: `out` and `place`'s byte spilled, to the reads' loop (3736).
+
+The 17 reads (3736 to 4151) are `ReadWalks.lean`'s, `keccak_input` and the lanes' push (4151 to
+4237) `InputWalks.lean`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Pre
@@ -32,11 +32,6 @@ open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref (entryOf cellOf)
 
 set_option Elab.async false
-
-/-- The new lanes' element: the `Vec`'s pointer (its `8`) plus `200` RBX. -/
-@[expose] public def laneElA : Sym := .bin .add .W64 (.load 4 8 8) (.bin .mul .W64 (.reg .rbx) (.lit 200))
-
-@[expose] public def sLanePush : SState := handlerS [200] [] [] [] [(laneElA, 5, 0)]
 
 sym_walk wEnt := run code jt [3555] 3497 sEnt
 
@@ -202,12 +197,5 @@ public theorem w623_leaf : writesWithin w623.S0 [(0, 1304, 1312), (0, 2088, 2096
     w623.S0.reg .rsp = some (.ptr 0 8) ∧ w623.S0.reg .r15 = some (.lit 0) ∧
     w623.S0.reg .r14 = some (.lit 272) ∧ w623.S0.reg .r13 = some (.reg .r13) := by
   decide +kernel
-sym_walk wIn := run code jt [] 4151 sNone
-sym_walk wInR := run code jt [7916, 4214, 4217] 4165 sNone
-sym_walk wInE := run code jt [] 7916 sNone
-sym_walk wLg := run code jt [] 4214 sNone
-sym_walk wLp := run code jt [4237] 4217 sLanePush
-
-
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Pre
