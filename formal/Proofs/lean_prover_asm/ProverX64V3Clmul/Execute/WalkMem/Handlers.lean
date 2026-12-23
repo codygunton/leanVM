@@ -130,7 +130,7 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
-  have hXM := E3.Xor.opOk_xorMul_of
+  have hXM : OpOk K rt S 0 ∧ OpOk K rt S 1 := E3.Xor.opOk_xorMul_of
     (E3.Xor.backOk C.execErrorNew C.memGrow C.memConflict C.memSpread babyBlocksPos C.inv
       C.invStack)
     C.malloc C.drowVecGrowOne C.memGrow C.memConflict C.memSpread C.readsGrowOne C.execErrorNew
