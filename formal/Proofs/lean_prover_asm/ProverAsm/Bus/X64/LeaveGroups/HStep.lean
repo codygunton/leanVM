@@ -86,10 +86,18 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ly : Layer} {b : La
 variable (I : Inp rt S σ0 ly b m0)
 include I
 
-/-- The runs' count fits: `16` bytes each, not wrapping. -/
-theorem Inp.len16 : 16 * ly.ones.length ≤ 2 ^ 64 := by
-  have := I.ones_at.1
-  unfold NoWrap at this
+/-- The runs' count fits: `16` bytes each, not wrapping, apart from the state. -/
+theorem Inp.len16 : 16 * ly.ones.length < 2 ^ 64 := by
+  have hnw := I.ones_at.1
+  have hsw := (I.region (state_mem m0 ly b)).1.1
+  have hap : Apart (reg m0 .rdi) 104 b.op (16 * ly.ones.length) := by
+    have h := I.pairwise
+    simp only [preRegs, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil,
+      List.cons_append, List.nil_append, List.pairwise_cons] at h
+    exact h.2.1 _ List.mem_cons_self
+  unfold NoWrap at hnw hsw
+  unfold Apart at hap
+  simp only at hsw
   omega
 
 /-- **Run `j`'s region** at a cut after a leaf that writes nothing: new (`Fresh2`), read-only, not born. -/
