@@ -14,7 +14,8 @@ equality to `keccakRC`, `keccakRho` and `keccakPi`. `scripts/gen-rust-tables.py 
 the sources change. The output and input words' windows (`OUTPUT_WINDOWS`, `INPUT_WINDOWS`) are
 modelled from their `const` loops in `ProverAsm.Model.Layout.Verifier` (`outputWordWindowsRs_eq`,
 `inputWordWindowsRs_eq`, `outputWordsCountRs_eq`, `inputWordsCountRs_eq`); `OUTPUT_WINDOWS`' `const`
-block evaluated here is the model's (`outputWindows_eq`), at most two windows a word.
+block evaluated here is the model's (`outputWindows_eq`), at most two windows a word, and `VALUE_AT`
+evaluated here is the model's `valueAtRs` (`valueAt_eq`).
 -/
 
 namespace ProverAsm.Model.KeccakGkr.Verifier
@@ -115,6 +116,12 @@ theorem outputWindows_eq : outputWordsCountRs = outputWindows.length ∧ ∀ w <
   decide +kernel
 
 theorem outputWindows_two : ∀ ws ∈ outputWindows, ws.length ≤ 2 := by decide +kernel
+
+/-- `VALUE_AT` (`crates/verifier/src/keccak.rs`), evaluated: the input bytes the value slots `x0` and `x1`
+start at. -/
+def valueAt : List Nat := [42, 62]
+
+theorem valueAt_eq : valueAt = valueAtRs := by decide +kernel
 
 end
 

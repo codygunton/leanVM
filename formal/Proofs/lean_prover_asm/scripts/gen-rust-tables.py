@@ -9,7 +9,8 @@ statement's `keccakRC`, `keccakRho` and `keccakPi`, into
 `ProverAsm/Model/KeccakGkr/Verifier/RustTables.lean`. Also `OUTPUT_WINDOWS` from
 `crates/verifier/src/keccak.rs`: its `const` block and the `const fn`s it calls, checked to be the
 text the evaluation here follows, evaluated from `STATE_LANES`, `PIECE_LANE`, `VALUE_BYTES`,
-`PIECE_BITS` and `WINDOW_OFFSETS`, and their equality to the model's `outputWordWindowsRs`.
+`PIECE_BITS` and `WINDOW_OFFSETS`, and their equality to the model's `outputWordWindowsRs`; and
+`VALUE_AT` there, evaluated from `VALUE_BYTES`, and its equality to the model's `valueAtRs`.
 
 Usage, from anywhere:
   scripts/gen-rust-tables.py            # writes RustTables.lean
@@ -236,10 +237,24 @@ def output_windows():
             t[w] += [x for x in value_windows(offsets[w - STATE_LANES - 1]) if x]
         if len(t[w]) > 2:
             fail(f"{rel}: `OUTPUT_WINDOWS` word {w} has {len(t[w])} windows, more than its 2")
-    return rel, t
+    return rel, t, value_at(src, rel, value_bytes)
 
 
-def output_windows_lean(rel, t):
+def value_at(src, rel, value_bytes):
+    """`VALUE_AT`: an array literal whose entries are sums of integers and `VALUE_BYTES`."""
+    body = re.sub(r"\s+", "", const_body(src, "VALUE_AT", rel))
+    if not (body.startswith("[") and body.endswith("]")):
+        fail(f"{rel}: `VALUE_AT` is not an array literal")
+    out = []
+    for e in body[1:-1].split(","):
+        terms = e.split("+")
+        if not all(re.fullmatch(r"\d+|VALUE_BYTES", x) for x in terms):
+            fail(f"{rel}: `VALUE_AT` has an entry `{e}` that is not a sum of integers and `VALUE_BYTES`")
+        out.append(sum(value_bytes if x == "VALUE_BYTES" else int(x) for x in terms))
+    return out
+
+
+def output_windows_lean(rel, t, va):
     rows = ",\n  ".join("[" + ", ".join(f"({a}, {b}, {c}, {d})" for a, b, c, d in ws) + "]" for ws in t)
     return f'''
 /-- `OUTPUT_WINDOWS` (`{rel}`), its `const` block evaluated: per output word its windows
@@ -253,6 +268,12 @@ theorem outputWindows_eq : outputWordsCountRs = outputWindows.length ∧ ∀ w <
   decide +kernel
 
 theorem outputWindows_two : ∀ ws ∈ outputWindows, ws.length ≤ 2 := by decide +kernel
+
+/-- `VALUE_AT` (`{rel}`), evaluated: the input bytes the value slots `x0` and `x1`
+start at. -/
+def valueAt : List Nat := [{", ".join(map(str, va))}]
+
+theorem valueAt_eq : valueAt = valueAtRs := by decide +kernel
 '''
 
 
@@ -296,7 +317,8 @@ equality to `keccakRC`, `keccakRho` and `keccakPi`. `scripts/gen-rust-tables.py 
 the sources change. The output and input words' windows (`OUTPUT_WINDOWS`, `INPUT_WINDOWS`) are
 modelled from their `const` loops in `ProverAsm.Model.Layout.Verifier` (`outputWordWindowsRs_eq`,
 `inputWordWindowsRs_eq`, `outputWordsCountRs_eq`, `inputWordsCountRs_eq`); `OUTPUT_WINDOWS`' `const`
-block evaluated here is the model's (`outputWindows_eq`), at most two windows a word.
+block evaluated here is the model's (`outputWindows_eq`), at most two windows a word, and `VALUE_AT`
+evaluated here is the model's `valueAtRs` (`valueAt_eq`).
 -/
 
 namespace ProverAsm.Model.KeccakGkr.Verifier
