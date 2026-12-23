@@ -23,7 +23,7 @@ lanes (`wLp`) and reaches the inlined `keccak_f` (4237): `PushDone`, from which 
   (`On.of_lanesAt`).
 - `push_ok`: from `InputDone` to `PushDone` at 4237, through `grow_one` (its contract
   `GrowOneSpecFor lanesGrowOneSym 200 8`) or not; `PushDone.roundsPre`, the rounds' precondition;
-  `PushDone.afterRounds`, the loop's state at 4718 from the rounds' postcondition.
+  `PushDone.afterRounds`, the loop's state at 4718 from the rounds' postcondition (`RoundsDone`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Pre
@@ -376,42 +376,82 @@ omit [Host] in
 /-- The rounds' frame ranges are an op handler's spills (`slotFree`). -/
 theorem rounds_slotFree : slotFree [] Rounds.lim0 = true := by decide
 
+/-- **After the inlined `keccak_f`** (4718), from `PushDone` at `m`: the loop at `s`, a `Step` from
+the op's entry `m0`, the fixed locals kept, the slots `752 + 8 i` the permuted lanes, and every
+frame word off the rounds' ranges (`Rounds.lim0`) as at `m`. -/
+structure RoundsDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : List Nat)
+    (f : KeccakFlags) (pb out : Nat) (lanes : KeccakState) (s : LS) (m d : MachineData) : Prop where
+  done : PushDone c s0 L m0 offs f pb out lanes s m
+  on : On c s L d
+  step : Step c s0 s [] m0 d
+  keeps : KeepsSlots c m0 d
+  at752 : ∀ i (h : i < 25), WordAt d.dmem (c.slot (752 + 8 * i)) 8
+    (LeanVM.Semantics.keccakF1600 lanes)[i].toNat
+  keep : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
+    Rounds.lim0.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
+    WordAt m.dmem (c.slot o) n v → WordAt d.dmem (c.slot o) n v
+
 /-- **After the inlined `keccak_f`** (4718, `RoundsPost` from `PushDone`'s machine `m`): the
 rounds wrote only their frame ranges (`Rounds.lim0`), off what `Held` reads and the fixed locals,
-so the loop holds `s` still, a `Step` from the op's entry `m0`, the fixed locals kept, the slots
-`752 + 8 i` the permuted lanes. -/
+so `RoundsDone`. -/
 theorem PushDone.afterRounds {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : KeccakFlags}
     {pb out : Nat} {lanes : KeccakState} {s : LS} {m : MachineData}
     (h0 : On c s0 L m0) (hP : PushDone c s0 L m0 offs fl pb out lanes s m) {st' : MachineState}
     (hR : Rounds.RoundsPost m lanes st') :
-    On c s L st'.data ∧ Step c s0 s [] m0 st'.data ∧ KeepsSlots c m0 st'.data ∧
-      ∀ i (h : i < 25), WordAt st'.data.dmem (c.slot (752 + 8 * i)) 8
-        (LeanVM.Semantics.keccakF1600 lanes)[i].toNat := by
+    RoundsDone c s0 L m0 offs fl pb out lanes s m st'.data := by
   have hon := hP.on
+  have hnw := hon.frame_noWrap
   obtain ⟨hrsp, hdf, hk, hs, hw⟩ := hR
   rw [hon.rsp] at hs hrsp hw
   set env := c.env m [] [] 0 with henv
   have hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes) := rfl
+  have hq0 : ∀ q ∈ Rounds.lim0, q.1 = 0 := by decide
   -- The rounds' writes, as the leaf's ranges of region `0`.
   have hW : ∀ p, Rounds.Wr (c.R - 8#64) p → limW env Rounds.lim0 p := by
     rintro p ⟨q, hq, h1, h2⟩
-    have hq0 : q.1 = 0 := by
-      simp only [Rounds.lim0, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-        rfl | rfl <;> rfl
-    exact ⟨q, hq, _, _, by rw [hq0]; exact hb0, h1, h2⟩
+    exact ⟨q, hq, _, _, by rw [hq0 q hq]; exact hb0, h1, h2⟩
   have hok := hon.spills_okS (ex := []) (ret := 0) rounds_slotFree
   have hs' : SameOutside m.dmem st'.data.dmem (limW env Rounds.lim0) := fun p hp ↦
     hs p fun hw' ↦ hp (hW p hw')
-  refine ⟨hon.of_frame hrsp (hdf.trans hon.df) hk hs' hok,
+  refine ⟨hP, hon.of_frame hrsp (hdf.trans hon.df) hk hs' hok,
     Step.trans h0 hon hP.step (Step.of_fixed hon hk hs' fun p hp ↦ c.frame_or_name (hok p hp).1),
-    fun p hp ↦ (hs' p fun hw' ↦ (hok p hw').2.2 hp).trans (hP.keeps p hp), fun i hi ↦ ?_⟩
-  have := hw i hi
-  rwa [show 760 + 8 * i = (752 + 8 * i) + 8 by omega, slot_eq] at this
+    fun p hp ↦ (hs' p fun hw' ↦ (hok p hw').2.2 hp).trans (hP.keeps p hp), fun i hi ↦ ?_,
+    fun {o n v} hle hn hmiss hword ↦ ?_⟩
+  · have := hw i hi
+    rwa [show 760 + 8 * i = (752 + 8 * i) + 8 by omega, slot_eq] at this
+  · -- A word off the rounds' ranges.
+    refine hword.of_agree fun i hi ↦ hs' _ ?_
+    rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+    have hp := slot_range hnw hle hn (Hints.inRange_off0 (b := c.slot o) hi)
+    have hq' := List.all_eq_true.mp hmiss q hq
+    rw [hq0 q hq, hb0, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hq'
+    omega
+
+/-- **A walk's leaf from `RoundsDone`** that writes nothing, RSP `R`: `RoundsDone` at its machine,
+the fixed locals kept. -/
+theorem RoundsDone.quiet {s0 : LS} {m0 : MachineData} {offs : List Nat} {fl : KeccakFlags}
+    {pb out : Nat} {lanes : KeccakState} {s : LS} {m d d' : MachineData}
+    (h0 : On c s0 L m0) (hD : RoundsDone c s0 L m0 offs fl pb out lanes s m d)
+    {ex : List Region} {ret : BitVec 64} (hwf : (c.env d ex [] ret).WFRo)
+    {S : SState} (hm : Match (c.env d ex [] ret) S d') (hrsp : S.reg .rsp = some (.ptr 0 8))
+    (hw : writesWithin S [] = true) :
+    RoundsDone c s0 L m0 offs fl pb out lanes s m d' := by
+  have hF : frameBytes = 2696 := rfl
+  obtain ⟨hon', hkl, hstep⟩ := hD.on.leaf hwf hm hrsp hw (hl := false) (by decide)
+  have keep : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
+      WordAt d.dmem (c.slot o) n v → WordAt d'.dmem (c.slot o) n v :=
+    fun hle hn hword ↦ hD.on.slot_kept hwf hm hw (by simp) hle hn (by simp) hword
+  exact ⟨hD.done, hon', Step.trans h0 hD.on hD.step hstep,
+    fun p hp ↦ (hkl p (.inl hp)).trans (hD.keeps p hp),
+    fun i hi ↦ keep (by omega) (by decide) (hD.at752 i hi),
+    fun hle hn hmiss hword ↦ keep hle hn (hD.keep hle hn hmiss hword)⟩
 end
 
 #guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.push_ok
 #guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.PushDone.roundsPre
 #guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.PushDone.afterRounds
+#guard_axioms ProverX64V3Clmul.Execute.WalkMem.E5.Pre.RoundsDone.quiet
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Pre
