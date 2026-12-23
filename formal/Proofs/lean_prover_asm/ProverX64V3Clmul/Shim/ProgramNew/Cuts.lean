@@ -85,19 +85,14 @@ def labs : List (Label × Nat) :=
 /-- The label regions' indices. -/
 def labsIdx : List (Label × Nat) := labs.mapIdx fun j q ↦ (q.1, 3 + j)
 
-/-- The jump tables' words: entry `j` of table `t` (region `r`) the offset of its target. -/
-def jtWords : List Write :=
-  (jumpTables.zip [9, 10]).flatMap fun (t, r) ↦
-    t.2.mapIdx fun j l ↦ ⟨r, 4 * j, 4, .bin .sub .W64 (.label l) (.label t.1)⟩
-
 /-- The read-only regions: `compiled`, the GOT slots, the jump tables. -/
 def roBase : List Nat := [2, 3, 4, 5, 6, 7, 9, 10]
 
 /-- **The entry**: the frame, `out` (RDI), `compiled` (RSI), the label regions; `calloc` returns to
-directive `37`. -/
+`label_3Offset + 9`. -/
 def entry : Cut2 :=
   Cut2.entry fsz [(Reg64.rdi.idx, 216), (Reg64.rsi.idx, 128)] labs
-    (gotWords 2 gotSyms ++ jtWords) (label_3Offset + 9) roBase
+    (gotWords 2 gotSyms) (label_3Offset + 9) roBase
 
 /-- The regions of every cut past the entry. -/
 def baseRs : List (Nat × Nat) :=
@@ -110,8 +105,10 @@ def pushW : List Write :=
     ⟨0, 520, 8, .var Reg64.r14.idx⟩, ⟨0, 512, 8, .var Reg64.r13.idx⟩, ⟨0, 504, 8, .var Reg64.r12.idx⟩,
     ⟨0, 496, 8, .var Reg64.rbx.idx⟩]
 
-/-- The words of every cut past the prologue: the pushes, the GOT slots, the jump tables. -/
-def baseW : List Write := pushW ++ gotWords 2 gotSyms ++ jtWords
+/-- The words of every cut past the prologue: the pushes, the GOT slots. The jump tables' words are
+not known words (a known code label's word makes a walk fork on its value): a jump through a table
+reads them from `JumpTablesOk` and the tables' bytes, kept (read-only regions). -/
+def baseW : List Write := pushW ++ gotWords 2 gotSyms
 
 /-- A word of the frame: the local at `X(%rsp)` holding `v`. -/
 def slotW (X : Nat) (v : Sym) : Write := ⟨0, slot X, 8, v⟩
@@ -178,8 +175,15 @@ returns to directive `859`. -/
 def err : Cut2 :=
   mk label_132Offset [] [slotW 152 (.var 31), slotW 232 (.var 36)] (ret := label_132Offset + 6)
 
-/-- **The IV** (`.LBB188_134`, P3's start): the stacked bytecode checked. -/
-def iv : Cut2 := mk label_134Offset [] encW
+/-- **The IV** (`.LBB188_134`, P3's start): the stacked bytecode checked; `48(%rsp)` no longer
+ghost `43` (the check stores its own there). -/
+def iv : Cut2 :=
+  mk label_134Offset []
+    [slotW 8 (.var 40), slotW 24 (.var 41), slotW 40 (.var 42), slotW 56 (.var 44),
+      slotW 72 (.var 45), slotW 80 (.var 46), slotW 120 (.var 47), slotW 128 (.var 48),
+      slotW 136 (.var 49), slotW 152 (.var 31), slotW 160 (.var 50), slotW 168 (.var 51),
+      slotW 208 (.var 52), slotW 216 (.var 53), slotW 224 (.var 30), slotW 232 (.var 36),
+      slotW 288 (.var 54), slotW 408 (.var 55)]
 
 /-- The IV's four words at `456(%rsp)` (ghosts `60` to `63`). -/
 def ivW : List Write := (List.range 4).map fun j ↦ slotW (456 + 8 * j) (.var (60 + j))

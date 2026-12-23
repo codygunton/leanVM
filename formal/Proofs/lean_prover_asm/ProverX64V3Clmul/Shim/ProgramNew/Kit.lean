@@ -1,0 +1,392 @@
+module
+
+public import ProverX64V3Clmul.Shim.ProgramNew.Iface
+
+/-!
+# `Program::new`: the facts every phase uses
+
+From `ProgramNewPre`, for every phase's walk (the phases' modules import this one):
+
+- the stack (`stack_facts`, `stack_ok`, `frame_stack`, `frame_ok`) and the outer memory
+  (`out_cases`, `out_scratch`);
+- the bytes the function only reads (`Mine`): the slot, the compiled program, its blocks `cbl`,
+  the GOT slots (`res_mine`, `cp_mine`, `cbl_mine`, `got_mine`); one is as at the entry at a cut whose
+  dirty ranges are the frame's, `TABLES`' or born regions' (`DirtyOk`, `mine_kept`);
+- the frame's base (`base17`);
+- the runtime along the function (`RtIn`) across writes that miss the runtime's memory, its GOT
+  slots and `TABLES` (`RtIn.frame`), and a callee's `RtPre` at a call (`rtPre_call`).
+-/
+
+namespace ProverX64V3Clmul.Shim.ProgramNew
+
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Build.X64 ProverAsm.Model.End ProverAsm.Model.End.Repr
+open ProverAsm.Model.Execute (Op RHint)
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- A byte the function only reads (until the exit, for the slot): data memory at the entry, not
+the runtime's, not the call's stack. -/
+def Mine (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬scratchRet m0 S a
+
+/-- A cut's dirty ranges are on the frame (region 0, its `fsz + 8` bytes), on `TABLES` (region 8,
+56 bytes) or on born regions, each within its region. -/
+def DirtyOk (c : Cut2) : Bool :=
+  c.rs[0]? == some (17, fsz + 8) && c.rs[8]? == some (23, 56) && c.dirty.all fun q =>
+    (q.1 == 0 || q.1 == 8 || c.born.contains q.1) && decide (q.2.2 ≤ sizeAt c.toCut q.1)
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8} {prog : List Op}
+  {hints : List (Nat × List RHint)} {cbl : List HeapBlock} {m0 : MachineData}
+
+/-- The entry's runtime precondition. -/
+theorem pre_rt (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) : RtPre rt S σ0 m0 := hpre.1
+
+/-- The stack's bounds at the entry. -/
+theorem stack_facts (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) :
+    S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
+  ⟨hpre.1.1.1, hpre.1.1.2.1⟩
+
+/-- The stack's bytes are data memory at the entry and not the runtime's. -/
+theorem stack_ok (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {a : BitVec 64}
+    (h : scratchRet m0 S a) : (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+  refine ⟨?_, (pre_rt hpre).2.2.2.1 a h⟩
+  unfold scratchRet at h
+  rw [inRange_iff (by omega), hlo] at h
+  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
+    (by omega) (by omega)
+  exact (pre_rt hpre).1.2.2 i hi
+
+/-- The frame's `fsz + 8` bytes, from `fsz` below the entry's RSP, are on the call's stack. -/
+theorem frame_stack (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    {a : BitVec 64} (h1 : (rspOf m0).toNat - fsz ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
+    scratchRet m0 S a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  unfold scratchRet
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
+  omega
+
+/-- A frame byte: data memory at the entry, not the runtime's, not outer memory. -/
+theorem frame_ok (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    {a : BitVec 64} (h1 : (rspOf m0).toNat - fsz ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
+    (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬Out σ0 S m0 a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hm, ho⟩ := stack_ok hpre (frame_stack hpre hS h1 h2)
+  refine ⟨hm, ho, fun h => h.elim ho fun h => ?_⟩
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0] at h
+  omega
+
+/-- The outer memory is the runtime's at the entry or on the stack. -/
+theorem out_cases (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {a : BitVec 64}
+    (h : Out σ0 S m0 a) : σ0.own a ∨ scratchRet m0 S a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  refine h.imp id fun h => ?_
+  unfold scratchRet
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
+  omega
+
+/-- The outer memory is the runtime's at the entry or the scratch stack. -/
+theorem out_scratch (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {a : BitVec 64}
+    (h : Out σ0 S m0 a) : σ0.own a ∨ scratch m0 S a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  refine h.imp id fun h => ?_
+  unfold scratch
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
+  omega
+
+/-- A byte the function only reads is not outer memory. -/
+theorem Mine.not_out (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {a : BitVec 64}
+    (h : Mine σ0 S m0 a) : ¬Out σ0 S m0 a := fun ho => (out_cases hpre ho).elim h.2.1 h.2.2
+
+omit [Host] in
+/-- A byte the function only reads is not where the entry had no data memory. -/
+theorem Mine.not_unm {a : BitVec 64} (h : Mine σ0 S m0 a) : ¬Unm m0 a := fun hu => by
+  have := h.1
+  unfold Unm at hu
+  rw [Option.isNone_iff_eq_none.mp hu] at this
+  cases this
+
+omit [Host] in
+/-- A range of bytes at the entry that is data memory, none the runtime's, off the stack. -/
+theorem mine_of_region {b : BitVec 64}
+    {n : Nat} (hmap : Mapped m0.dmem b n)
+    (hoff : ∀ i < n, ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    (hown : ∀ i < n, ¬σ0.own (b + BitVec.ofNat 64 i)) {i : Nat} (hi : i < n) :
+    Mine σ0 S m0 (b + BitVec.ofNat 64 i) :=
+  ⟨hmap i hi, hown i hi, hoff i hi⟩
+
+/-- **A caller object is the function's to read**: the slot, the compiled program, a block of
+`cbl`, their bytes. -/
+theorem obj_mine (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {q : BitVec 64 × Nat}
+    (hq : q ∈ [(reg m0 .rdi, 216), (reg m0 .rsi, 128)] ++ cbl) {i : Nat} (hi : i < q.2) :
+    Mine σ0 S m0 (q.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨hmap, -, hown⟩ := hpre.2.2.2.2.2.2.2.2.2.2.1 q hq
+  exact ⟨hmap i hi, (hown i hi).1, (hown i hi).2⟩
+
+/-- The slot's 216 bytes. -/
+theorem res_mine (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : Nat} (hi : i < 216) :
+    Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
+  obj_mine (q := (reg m0 .rdi, 216)) hpre (by simp) hi
+
+/-- The compiled program's 128 bytes. -/
+theorem cp_mine (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : Nat} (hi : i < 128) :
+    Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) :=
+  obj_mine (q := (reg m0 .rsi, 128)) hpre (by simp) hi
+
+/-- A block of the compiled program's. -/
+theorem cbl_mine (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {b : HeapBlock}
+    (hb : b ∈ cbl) {i : Nat} (hi : i < b.2) : Mine σ0 S m0 (b.1 + BitVec.ofNat 64 i) :=
+  obj_mine hpre (List.mem_append_right _ hb) hi
+
+/-- **A GOT slot of the runtime's is the function's to read.** -/
+theorem got_mine (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) := by
+  have hrt := pre_rt hpre
+  obtain ⟨hw, -, hno⟩ := hrt.2.2.2.2.1.1 l hl
+  exact ⟨hw.1 i hi, hno i hi, hrt.2.2.2.2.2 l hl i hi⟩
+
+/-- A callee's stack, its RSP `fsz` below the entry's, lies in the function's. -/
+theorem scratch_call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {Sc : Nat}
+    (hS : Sc + fsz ≤ S) {d : MachineData} (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
+    {p : BitVec 64} (h : scratchRet d Sc p) : scratchRet m0 S p := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have h1 : (rspOf d).toNat = (rspOf m0).toNat - fsz := by rw [hrsp, toNat_sub_ofNat (by omega)]
+  unfold scratchRet at h ⊢
+  rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)] at h
+  rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
+  omega
+
+/-- **A callee's runtime precondition** at a call from the function: the callee's RSP `fsz`
+below the entry's, `Sc + fsz ≤ S`, data memory kept since the entry. -/
+theorem rtPre_call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {Sc : Nat}
+    (hS : Sc + fsz ≤ S) {σ : RtState} {d : MachineData}
+    (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d) (hk : Kept m0.dmem d.dmem)
+    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) : RtPre rt Sc σ d := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have h1 : (rspOf d).toNat = (rspOf m0).toNat - fsz := by rw [hrsp, toNat_sub_ofNat (by omega)]
+  refine ⟨⟨by omega, by omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun p hp ho => ?_, hrt.2.1.2,
+    fun l hl i hi hs => (pre_rt hpre).2.2.2.2.2 l hl i hi (scratch_call hpre hS hrsp hs)⟩
+  · have hs : scratchRet d Sc (rspOf d - BitVec.ofNat 64 Sc + BitVec.ofNat 64 i) := by
+      have h2 : (rspOf d - BitVec.ofNat 64 Sc).toNat = (rspOf d).toNat - Sc :=
+        toNat_sub_ofNat (by omega)
+      unfold scratchRet
+      rw [inRange_iff (by rw [h2]; omega), h2, toNat_add_ofNat _ _ (by rw [h2]; omega), h2]
+      omega
+    exact hk _ (stack_ok hpre (scratch_call hpre hS hrsp hs)).1
+  · obtain ⟨hm, hno⟩ := stack_ok hpre (scratch_call hpre hS hrsp hp)
+    rcases hrt.2.2 p ho with h | h
+    · exact hno h
+    · unfold Unm at h
+      rw [Option.isNone_iff_eq_none.mp h] at hm
+      cases hm
+
+variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+  {st : MachineState}
+
+/-- The frame's base. -/
+theorem base17 (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) :
+    g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
+  rw [← hA.fixed.base]; bv_omega
+
+/-- **A dirty byte** is on the stack, in `TABLES`' region (region 8), the runtime's at the entry, or
+was not data memory then. -/
+theorem dirty_cases (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (h : InLim (c.envAt k g st.data) c.dirty a) :
+    scratchRet m0 S a ∨ InRange (g 23) 56 a ∨ σ0.own a ∨ Unm m0 a := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  simp only [DirtyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
+    List.contains_eq_mem, decide_eq_true_eq] at hc
+  obtain ⟨⟨hrs, hrs8⟩, hd⟩ := hc
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
+  obtain ⟨hr, hsz⟩ := hd q hq
+  rw [sizeAt_of hb'] at hsz
+  have hnw := hA.wf.noWrap q.1 b sz hb
+  rcases hr with (h0 | h8) | hborn
+  · rw [h0] at hb'
+    rw [Cut.regions_get, hrs] at hb'
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    rw [base17 hA, toNat_sub_ofNat (by omega)] at h1 h2
+    exact .inl (frame_stack hpre hS (by omega) (by omega))
+  · rw [h8] at hb'
+    rw [Cut.regions_get, hrs8] at hb'
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+    obtain ⟨rfl, rfl⟩ := hb'
+    exact .inr (.inl ((inRange_iff hnw).mpr ⟨by omega, by omega⟩))
+  · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+    rcases hA.born q.1 hborn b sz hb' i hi with h | h
+    · exact (out_cases hpre h).elim (fun h => .inr (.inr (.inl h))) .inl
+    · exact .inr (.inr (.inr (by unfold Unm; rw [h]; rfl)))
+
+/-- **A byte the function only reads is as at the entry**, off `TABLES`' region. -/
+theorem mine_kept (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (ha : Mine σ0 S m0 a) (ht : ¬InRange (g 23) 56 a) : st.data.dmem.get? a = m0.dmem.get? a := by
+  refine hA.frame a fun h => ?_
+  rcases h with h | h | h | h
+  · rcases dirty_cases hpre hS hA hc h with h | h | h | h
+    · exact ha.2.2 h
+    · exact ht h
+    · exact ha.2.1 h
+    · exact ha.not_unm h
+  · exact h.elim ha.2.1 ha.not_unm
+  · exact ha.not_out hpre h
+  · exact ha.not_unm h
+
+end
+
+/-! ## `TABLES` across writes -/
+
+/-- The bytes of `F64` words, eight each. -/
+theorem ks_length (xs : List LeanVM.Parameters.K) :
+    (xs.flatMap LeanVM.Parameters.K.toBytes).length = 8 * xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
+    simp only [LeanVM.Parameters.K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.length_map, List.length_range]
+    omega
+
+/-- A word read through bytes that agree. -/
+theorem wordOf_eq {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (he : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    wordOf d' a n = wordOf d a n := by
+  unfold wordOf
+  congr 1
+  apply List.map_congr_left
+  intro i hi
+  rw [he i (List.mem_range.mp hi)]
+
+section
+variable [Kraken.Labels]
+
+/-- A word of `TABLES`' 56 bytes, in memory that agrees on them. -/
+theorem tables_wordAt {d d' : DataMem}
+    (ht : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
+    {o n v : Nat} (hon : o + n ≤ 56) (h : WordAt d (off (addrOf gPowTablesLabel) o) n v) :
+    WordAt d' (off (addrOf gPowTablesLabel) o) n v := by
+  have he : ∀ i < n, d'.get? (off (addrOf gPowTablesLabel) o + BitVec.ofNat 64 i) =
+      d.get? (off (addrOf gPowTablesLabel) o + BitVec.ofNat 64 i) := fun i hi => by
+    simp only [off]
+    rw [ProverAsm.Model.End.Repr.addr_add]
+    exact ht (o + i) (by omega)
+  exact ⟨fun i hi => by rw [he i hi]; exact h.1 i hi, (wordOf_eq he).trans h.2⟩
+
+/-- A `usize` of `TABLES`' 56 bytes, in memory that agrees on them. -/
+theorem tables_usizeAt {d d' : DataMem}
+    (ht : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
+    {o v : Nat} (hon : o + 8 ≤ 56) (h : UsizeAt d (off (addrOf gPowTablesLabel) o) v) :
+    UsizeAt d' (off (addrOf gPowTablesLabel) o) v :=
+  ProverAsm.Bus.X64.UsizeAt.of_eq h fun i hi => by
+    simp only [off]
+    rw [ProverAsm.Model.End.Repr.addr_add]
+    exact ht (o + i) (by omega)
+
+/-- **`TABLES` in memory, across writes** that keep data memory and miss its 56 bytes and its
+buffers (`gPowBlocks`). -/
+theorem gPowTablesMem_frame {Live : BitVec 64 × Nat → Prop} {d d' : DataMem}
+    (h : GPowTablesMem Live d) (hk : Kept d d')
+    (ht : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
+    (hb : ∀ b ∈ gPowBlocks d, ∀ i < b.2,
+      d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
+    GPowTablesMem Live d' := by
+  unfold GPowTablesMem at h ⊢
+  obtain ⟨hmap, hnw, hal, hst⟩ := h
+  refine ⟨fun i hi => hk _ (hmap i hi), hnw, hal, ?_⟩
+  rcases hst with h3 | ⟨h0, hk2⟩
+  · exact .inl (tables_wordAt ht (o := 48) (by omega) h3)
+  · refine .inr ⟨tables_wordAt ht (o := 48) (by omega) h0, fun j hj => ?_⟩
+    obtain ⟨buf, cap, hc, hp, hl, hcap, hlive, hks⟩ := hk2 j hj
+    have hmem : (buf, 8 * cap) ∈ gPowBlocks d := by
+      have hw0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0 := h0.2
+      have hwp := (ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2
+      have hwc := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
+      simp only [gPowBlocks, hw0, ↓reduceIte, List.mem_map, List.mem_range]
+      exact ⟨j, hj, by rw [hwp, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
+    refine ⟨buf, cap, tables_usizeAt ht (by omega) hc, tables_usizeAt ht (by omega) hp,
+      tables_usizeAt ht (by omega) hl, hcap, hlive, hks.1, fun i hi => ?_⟩
+    have hlen := ks_length ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * j) * i))
+    simp only [List.length_map, List.length_range] at hlen
+    rw [hb _ hmem i (show i < 8 * cap by omega)]
+    exact hks.2 i hi
+
+/-- **`TABLES` across writes** that keep data memory and miss its 56 bytes and its buffers. -/
+theorem gPowTablesAt_frame {σ : RtState} {d d' : DataMem} (h : GPowTablesAt σ d)
+    (hk : Kept d d')
+    (ht : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
+    (hb : ∀ b ∈ gPowBlocks d, ∀ i < b.2,
+      d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
+    GPowTablesAt σ d' :=
+  ⟨h.1, gPowTablesMem_frame h.2 hk ht hb⟩
+
+/-- `TABLES`' buffers, read through its 56 bytes. -/
+theorem gPowBlocks_frame {d d' : DataMem}
+    (ht : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) :
+    gPowBlocks d' = gPowBlocks d := by
+  have he : ∀ o n, o + n ≤ 56 → wordOf d' (off (addrOf gPowTablesLabel) o) n =
+      wordOf d (off (addrOf gPowTablesLabel) o) n := fun o n hon => wordOf_eq fun i hi => by
+    simp only [off]
+    rw [ProverAsm.Model.End.Repr.addr_add]
+    exact ht (o + i) (by omega)
+  dsimp only [gPowBlocks]
+  rw [show wordOf d' (addrOf gPowTablesLabel + 48#64) 4 = wordOf d (addrOf gPowTablesLabel + 48#64) 4
+    from he 48 4 (by omega)]
+  split
+  · apply List.map_congr_left
+    intro j hj
+    have hj := List.mem_range.mp hj
+    rw [show wordOf d' (off (addrOf gPowTablesLabel) (24 * j + 8)) 8 =
+        wordOf d (off (addrOf gPowTablesLabel) (24 * j + 8)) 8 from he (24 * j + 8) 8 (by omega),
+      show wordOf d' (off (addrOf gPowTablesLabel) (24 * j)) 8 =
+        wordOf d (off (addrOf gPowTablesLabel) (24 * j)) 8 from he (24 * j) 8 (by omega)]
+  · rfl
+
+end
+
+/-! ## The runtime along the function -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d d' : MachineData}
+  {nb : List HeapBlock}
+
+/-- **`RtIn` across writes** outside `R`, keeping data memory, where `R` holds no byte of the
+runtime's (at the entry's or now), of its GOT slots or of `TABLES`. -/
+theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
+    (hR : ∀ a, R a → ¬σ0.own a ∧ ¬Unm m0 a)
+    (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i))
+    (ht : ∀ i < 56, ¬R (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
+    (hb : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i)) :
+    RtIn rt σ0 m0 nb d' := by
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how⟩ := h
+  have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho =>
+    (hrt.2.2 a ho).elim (hR a hr).1 (hR a hr).2
+  have hsame : ∀ i < 56, d'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => hs _ (ht i hi)
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how⟩
+  · exact gPowTablesAt_frame htab hk hsame fun b hb' i hi => hs _ (hb b hb' i hi)
+  · intro b hb hb0
+    rcases hnl b hb hb0 with h | h
+    · exact .inl h
+    · exact .inr (by rw [gPowBlocks_frame hsame]; exact h)
+
+end
+
+end
+
+end ProverX64V3Clmul.Shim.ProgramNew
