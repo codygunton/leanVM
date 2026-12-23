@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.RL.E.Step
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.RL.E.Step
@@ -44,84 +43,84 @@ sym_walk_shared wC947 := run code jumpTargets stopsE (c947).i (c947).S
 sym_walk_shared wPb := run code jumpTargets stopsE (pb).i (pb).S
 
 theorem okVe : eOk (CD.ve) (run code jumpTargets stopsE (CD.ve).i (CD.ve).S) = true := by
-  heavy_decide
+  rw [wVe]; decide +kernel
 
 theorem okSl : eOk (sl) (run code jumpTargets stopsE (sl).i (sl).S) = true := by
-  heavy_decide
+  rw [wSl]; decide +kernel
 
 theorem okSf : eOk (sf) (run code jumpTargets stopsE (sf).i (sf).S) = true := by
-  heavy_decide
+  rw [wSf]; decide +kernel
 
 theorem okTi0 : eOk (ti0) (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
-  heavy_decide
+  rw [wTi0]; decide +kernel
 
 theorem okTq : eOk (tq) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
-  heavy_decide
+  rw [wTq]; decide +kernel
 
 theorem okPm : eOk (pm) (run code jumpTargets stopsE (pm).i (pm).S) = true := by
-  heavy_decide
+  rw [wPm]; decide +kernel
 
 theorem okZs : eOk (zs) (run code jumpTargets stopsE (zs).i (zs).S) = true := by
-  heavy_decide
+  rw [wZs]; decide +kernel
 
 theorem okZ4 : eOk (z4) (run code jumpTargets stopsE (z4).i (z4).S) = true := by
-  heavy_decide
+  rw [wZ4]; decide +kernel
 
 theorem okZ1 : eOk (z1) (run code jumpTargets stopsE (z1).i (z1).S) = true := by
-  heavy_decide
+  rw [wZ1]; decide +kernel
 
 theorem okZj : eOk (zj) (run code jumpTargets stopsE (zj).i (zj).S) = true := by
-  heavy_decide
+  rw [wZj]; decide +kernel
 
 theorem okTi8535 : eOk (ti 8535) (run code jumpTargets stopsE (ti 8535).i (ti 8535).S) = true := by
-  heavy_decide
+  rw [wTi8535]; decide +kernel
 
 theorem okTi8539 : eOk (ti 8539) (run code jumpTargets stopsE (ti 8539).i (ti 8539).S) = true := by
-  heavy_decide
+  rw [wTi8539]; decide +kernel
 
 theorem okC944 : eOk (c944) (run code jumpTargets stopsE (c944).i (c944).S) = true := by
-  heavy_decide
+  rw [wC944]; decide +kernel
 
 theorem okC967 : eOk (c967) (run code jumpTargets stopsE (c967).i (c967).S) = true := by
-  heavy_decide
+  rw [wC967]; decide +kernel
 
 theorem okC947 : eOk (c947) (run code jumpTargets stopsE (c947).i (c947).S) = true := by
-  heavy_decide
+  rw [wC947]; decide +kernel
 
 theorem okPb : eOk (pb) (run code jumpTargets stopsE (pb).i (pb).S) = true := by
-  heavy_decide
+  rw [wPb]; decide +kernel
 
 /-! ### The walks between `Plain` cuts that write only the stack and `IN_TASK`'s byte (`RL.stackOk`) -/
 
 theorem soTi0 : stackOk ti0 [tq] (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
-  heavy_decide
+  rw [wTi0]; decide +kernel
 
 theorem soTi8535 : stackOk (ti 8535) [c944] (run code jumpTargets stopsE (ti 8535).i (ti 8535).S) = true := by
-  heavy_decide
+  rw [wTi8535]; decide +kernel
 
 theorem soTi8539 : stackOk (ti 8539) [c947] (run code jumpTargets stopsE (ti 8539).i (ti 8539).S) = true := by
-  heavy_decide
+  rw [wTi8539]; decide +kernel
 
 theorem soSf : stackOk sf [sl, cutF 8350] (run code jumpTargets stopsE (sf).i (sf).S) = true := by
-  heavy_decide
+  rw [wSf]; decide +kernel
 
 theorem soZj : stackOk zj [c944] (run code jumpTargets stopsE (zj).i (zj).S) = true := by
-  heavy_decide
+  rw [wZj]; decide +kernel
 
 theorem soC944 : stackOk c944 [c967, c947] (run code jumpTargets stopsE (c944).i (c944).S) = true := by
-  heavy_decide
+  rw [wC944]; decide +kernel
 
 /-! ### The walks with stops and calls (`RL.walkR`, `callR`) -/
 
 theorem weTq : walkR tq [zs] [pm] (fun C => callee C.i) [] eStops (run code jumpTargets stopsE (tq).i (tq).S) = true := by
-  heavy_decide
+  rw [wTq]; decide +kernel
 
 theorem lbTq : lbOk pm "posix_memalign" (run code jumpTargets stopsE (tq).i (tq).S) = true := by
-  heavy_decide
+  rw [wTq]; decide +kernel
 
 theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128), (.rdx, r384 sN)]
     (run code jumpTargets stopsE (tq).i (tq).S) = true := by
-  heavy_decide
+  rw [wTq]; decide +kernel
 
 /-- `tq`'s slots: with none (to `zs`) the capacity `0` and the count `sN`, `0`; at `posix_memalign` the
 count `sN`, not `0`; both at most `slotsMax`. -/
@@ -134,15 +133,15 @@ theorem slTq :
         (run code jumpTargets stopsE (tq).i (tq).S) &&
       cdOk (callN pm.i) (cZero sN, false) (run code jumpTargets stopsE (tq).i (tq).S) &&
       cdOk (callN pm.i) (cMax sN, false) (run code jumpTargets stopsE (tq).i (tq).S)) = true := by
-  heavy_decide
+  rw [wTq]; decide +kernel
 
 /-! ### `pm`: `posix_memalign`'s outcome, to the tags' setup or `handle_alloc_error` -/
 
 theorem wePm : walkR pm [zs] [] (fun C => callee C.i) [] eStops (run code jumpTargets stopsE (pm).i (pm).S) = true := by
-  heavy_decide
+  rw [wPm]; decide +kernel
 
 theorem glPm : glOk glKeep pm [zs] [] (fun C => callee C.i) (run code jumpTargets stopsE (pm).i (pm).S) = true := by
-  heavy_decide
+  rw [wPm]; decide +kernel
 
 /-- `pm` to `zs`: the status `0`, the capacity the count, the count and the block kept. -/
 theorem slPm :
@@ -150,30 +149,30 @@ theorem slPm :
       lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1403 none (run code jumpTargets stopsE (pm).i (pm).S) &&
       lkOk (atN zs.i) (fun l => σOf [] pm zs l.S) 1407 none (run code jumpTargets stopsE (pm).i (pm).S) &&
       cdOk (atN zs.i) (cSt, false) (run code jumpTargets stopsE (pm).i (pm).S)) = true := by
-  heavy_decide
+  rw [wPm]; decide +kernel
 
 /-! ### The walks keep the trees' groups' and the slots' ghosts (`glOk`) -/
 
 theorem glTi0 : glOk eKeep ti0 [tq] [] (fun _ => {}) (run code jumpTargets stopsE (ti0).i (ti0).S) = true := by
-  heavy_decide
+  rw [wTi0]; decide +kernel
 
 theorem glTi8535 : glOk eKeep (ti 8535) [c944] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8535).i (ti 8535).S) = true := by
-  heavy_decide
+  rw [wTi8535]; decide +kernel
 
 theorem glTi8539 : glOk eKeep (ti 8539) [c947] [] (fun _ => {}) (run code jumpTargets stopsE (ti 8539).i (ti 8539).S) = true := by
-  heavy_decide
+  rw [wTi8539]; decide +kernel
 
 theorem glSf : glOk eKeep sf [sl, cutF 8350] [] (fun _ => {}) (run code jumpTargets stopsE (sf).i (sf).S) = true := by
-  heavy_decide
+  rw [wSf]; decide +kernel
 
 theorem glZj : glOk eKeep zj [c944] [] (fun _ => {}) (run code jumpTargets stopsE (zj).i (zj).S) = true := by
-  heavy_decide
+  rw [wZj]; decide +kernel
 
 theorem glC944 : glOk eKeep c944 [c967, c947] [] (fun _ => {}) (run code jumpTargets stopsE (c944).i (c944).S) = true := by
-  heavy_decide
+  rw [wC944]; decide +kernel
 
 theorem glTq : glOk glKeep tq [zs] [pm] (fun C => callee C.i) (run code jumpTargets stopsE (tq).i (tq).S) = true := by
-  heavy_decide
+  rw [wTq]; decide +kernel
 
 end
 
