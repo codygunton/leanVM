@@ -337,6 +337,19 @@ theorem frame_shift [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
       · exact absurd hp h'
       · exact .inr (.inr h)
 
+/-- The blocks of a sound `GPow` hold bytes: the strides' capacity is not zero, and both indices'
+slot counts are powers of two. -/
+theorem GPowAt.blocks_pos {d : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow}
+    (hg : GPowAt d a h t) (hinv : t.Inv) {b : Region} (hb : b ∈ h.blocks t) : 0 < b.2 := by
+  obtain ⟨e, -, hn⟩ := hinv.index_wf.pow
+  obtain ⟨e', -, hn'⟩ := hinv.coarse_wf.pow
+  have p1 : 0 < 2 ^ e := Nat.two_pow_pos e
+  have p2 : 0 < 2 ^ e' := Nat.two_pow_pos e'
+  have hc : h.cap.toNat ≠ 0 := fun h0 ↦ hg.2.1 (BitVec.eq_of_toNat_eq (by simpa using h0))
+  simp only [GPowHdr.blocks, IndexHdr.blocks, List.cons_append, List.nil_append, List.mem_cons,
+    List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl | rfl | rfl | rfl <;> simp only [hn, hn'] <;> omega
+
 end
 
 end ProverX64V3Clmul.Hints

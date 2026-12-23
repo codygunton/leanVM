@@ -2,6 +2,9 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Top
 public import ProverX64V3Clmul.Execute.Ends.Drop
+public import ProverX64V3Clmul.Execute.WalkMem.BabyBlocks
+public import ProverX64V3Clmul.Hints.DlogUnique
+public import ProverX64V3Clmul.Hints.Find.Call
 
 /-!
 # `walk::<Mem>`'s exits: freeing from the loop's frame (x86-64)
@@ -133,7 +136,7 @@ theorem ret_bytes (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
     (hds : ∀ x ∈ ds, x ∈ s.blocks) {mf : MachineData} (hd : mf.dmem = m.dmem) {i : Nat}
     (hi : i < 8) :
     mf.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i) = c.m0.dmem.get? (rspOf c.m0 + BitVec.ofNat 64 i) := by
-  obtain ⟨hN, hT, hmap⟩ := acc.start.2.2
+  obtain ⟨hN, hT, hmap⟩ := acc.start.2.2.1
   have hs : c.R + 2680#64 = rspOf c.m0 := by
     unfold Ctx.R
     exact BitVec.sub_add_cancel _ _
@@ -161,7 +164,7 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
     LiveSwap a.σ0 σ' a.bl0 (bl' ++ eb ++ tableNew a.tb0 s.tb) ∧
     (∀ b ∈ bl' ++ eb ++ tableNew a.tb0 s.tb,
       b ∈ a.bl0 ∨ Handed (c.S + walkFrame) a.σ0 σ' (InRegions a.bl0) c.m0 mf b.1 b.2) := by
-  obtain ⟨hN, hT, -⟩ := acc.start.2.2
+  obtain ⟨hN, hT, -⟩ := acc.start.2.2.1
   have hw : walkFrame = 2688 := rfl
   have hR : c.R.toNat = (rspOf c.m0).toNat - 2680 :=
     toNat_sub_of_le (S := 2680) (by rw [hw] at hN; omega)
@@ -207,6 +210,46 @@ theorem ends_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s 
       · exact .inl (.inl ((hbl b).mpr ⟨hB, hnd⟩))
       · exact .inl (.inr hE)
       · exact .inr hT'
+
+/-- A byte of `TABLE`'s memory is in no region of the loop's. -/
+theorem On.tableMem_not_region (hon : On c s L me) {p : BitVec 64} (ht : TableMem s.tb p)
+    (hr : InRegions (s.regions c) p) : False := by
+  obtain ⟨r, hr, hp⟩ := hr
+  have hnw : NoWrap r.1 r.2 := hon.held.disj.1 r hr
+  obtain ⟨hA, hB⟩ := hon.held.offTable r hr
+  rcases ht with ht | ⟨x, hx, b, hb, hbp⟩
+  · exact not_inRange_of_apart' hnw hon.held.table.2.1 hA hp ht
+  · have htab := hon.held.table
+    unfold Hints.DlogTableAt at htab
+    rw [hx] at htab
+    exact not_inRange_of_apart' hnw (htab.2.2.2.2.2.2.2.1 b hb).2.2 (hB x hx b hb) hp hbp
+
+/-- **`TABLE` at the walk's end**: a state `tb` of `TABLE` at the entry is the start's; at the end
+`TABLE` holds the loop's `s.tb` (the exit's run writes none of its memory), a step from `tb`, whose
+new blocks are `tableNew tb s.tb`, none empty. -/
+theorem table_post (hon : On c s L me) (acc : Acc c a s eb me) (D : Dropping c s X me ds σ' m)
+    (hds : ∀ x ∈ ds, x ∈ s.blocks) {mf : MachineData} (hd : mf.dmem = m.dmem) :
+    ∀ tb, Hints.DlogTableAt a.σ0 c.m0.dmem tb → Hints.DlogTableAt σ' mf.dmem s.tb ∧
+      Hints.TableStep tb s.tb ∧ tableNew a.tb0 s.tb = tableNew tb s.tb ∧
+      ∀ hb, s.tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2 := by
+  intro tb ht
+  obtain rfl : a.tb0 = tb := Hints.dlog_unique acc.start.2.2.2 ht fun _ _ ↦ rfl
+  have hT := Ends.Dropping.dlogTable D hon.rt.2.2.1 hon.held.table
+    (fun p hp hc ↦ ProverX64V3Clmul.Hints.FindProof.tableMem_off_stack hon.rt.1 hon.held.table
+      hon.tableOff.1 hon.tableOff.2 p hp (hon.base.cs_scratch hc))
+    (fun p hp hx ↦ hon.tableMem_not_region hp
+      (let ⟨r, hr, hq⟩ := c.exitW_fixed (D.xw p hx); ⟨r, List.mem_append_left _ hr, hq⟩))
+    (fun p hp ⟨x, hx, hq⟩ ↦ hon.tableMem_not_region hp ⟨x, List.mem_append_right _ (hds x hx), hq⟩)
+    fun x hx b hb hbd ↦ by
+      have hap := (hon.held.offTable b (List.mem_append_right _ (hds b hbd))).2 x hx b hb
+      have := hon.held.pos b (hds b hbd)
+      unfold Apart at hap
+      omega
+  refine ⟨by rw [hd]; exact hT, acc.table, rfl, fun x hx b hb ↦ ?_⟩
+  have htab := hon.held.table
+  unfold Hints.DlogTableAt at htab
+  rw [hx] at htab
+  exact babyBlocksPos x htab.2.2.2.2.2.1.2.1 b hb
 
 end
 

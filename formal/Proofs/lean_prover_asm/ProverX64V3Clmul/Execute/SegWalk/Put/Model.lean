@@ -16,7 +16,8 @@ one of its paths, `x` the slot's cell and `s'` the machine after the slot:
 - `put_new`: not written: `s'.setSlot c {x with word := v, state := .written}`, then the event
   if not own, then `spread` if linked.
 
-`ensure_own`, `ensure_slot`: `ensure` changes neither the own ranges nor the slot.
+`ensure_slot`: `ensure` changes the slot's cell only (`SegMem.ensure_own`, in `Sim.Bump`: nor the own
+ranges).
 -/
 
 namespace ProverAsm.Model.Segments.SegMem
@@ -27,8 +28,6 @@ open ProverAsm.Model.Execute (Cell CellState)
 variable {T : Type} (s : SegMem T) (c : Nat) (v : E)
 
 public section
-
-theorem ensure_own (k : Nat) : (s.ensure c).own k = s.own k := rfl
 
 theorem ensure_used : (s.ensure c).seg.used = max s.seg.used (c + 1) := rfl
 
@@ -55,7 +54,7 @@ theorem put_eq {x : Cell} {s' : SegMem T} (hs : (s.ensure c).slot c = (x, s')) :
         let s4 := if !s.own c && x.state != .written then s3.event (.put c v) else s3
         if x.state == .linked then s4.spread c v else s4 := by
   unfold put store
-  simp only [ensure_own, hs]
+  simp only [show ∀ k, (s.ensure c).own k = s.own k from fun _ ↦ rfl, hs]
   by_cases hw : x.state = .written ∧ x.word ≠ v
   · obtain ⟨h1, h2⟩ := hw
     simp [h1, h2]

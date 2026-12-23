@@ -18,12 +18,6 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 
 @[expose] public section
 
-/-- The fixed locals' ranges `(offset, bytes)` in region `0`: `localRanges` without the
-iteration's. -/
-def slotRanges : List (Nat × Nat) :=
-  slotOffs.map (fun w ↦ (w.1 + 8, w.2)) ++
-    [(1488, 4), (1364, 4), (1800, 8), (2120, 8), (2112, 8), (2640, 56)]
-
 /-- **A head's leaf's writes**: the frame is not read-only; each range of `lim` is in region `0`,
 inside the frame, off `spillRanges` and `slotRanges`, or in the `Mem`'s hint name or pc
 (`Ctx.memScratch`). -/
@@ -34,21 +28,8 @@ def headFree (ro : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
     (q.1 == 2 && (decide (744 ≤ q.2.1) && decide (q.2.2 ≤ 760) ||
       decide (764 ≤ q.2.1) && decide (q.2.2 ≤ 768)))
 
-theorem slotRanges_le : ∀ r ∈ slotRanges, r.1 + r.2 ≤ frameBytes := by decide
-
 section
 variable [Host] {c : Ctx} {s : LS} {L : Nat} {m m' : MachineData}
-
-omit [Host] in
-/-- A fixed local's byte is in the frame, at an offset in a range of `slotRanges`. -/
-theorem slot_range' (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64} (hp : slotBytes c p) :
-    ∃ r ∈ slotRanges, (c.R - 8#64).toNat + r.1 ≤ p.toNat ∧
-      p.toNat < (c.R - 8#64).toNat + r.1 + r.2 := by
-  have hle : ∀ w ∈ slotOffs, w.1 + 8 + w.2 ≤ frameBytes ∧ 0 < w.2 := by decide
-  rcases hp with ⟨w, hw, h⟩ | h | h | h | h | h | h
-  · exact ⟨(w.1 + 8, w.2), List.mem_append_left _ (List.mem_map_of_mem hw),
-      slot_range hnw (hle w hw).1 (hle w hw).2 h⟩
-  all_goals exact ⟨(_, _), by simp [slotRanges], slot_range hnw (by decide) (by decide) h⟩
 
 /-- **A head's leaf's writes**: from the loop's state `s` at `m` (the walk's environment
 `c.env m ex ro ret`), a byte of a range of `lim` that `headFree` passes is a frame byte or one of
@@ -133,7 +114,7 @@ theorem On.headW (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitV
   have hrows : ¬ InRange c.rows 192 p := fun h1 ↦ by
     obtain ⟨r, hr, hr'⟩ := spill_range hnw (.inr (.inr h1)); exact hspill p hp r (.inl hr) hr'
   refine ⟨hW, h92, h956, hrows, fun h1 ↦ ?_, h.not_heldReads hW h92 h956 hrows⟩
-  obtain ⟨r, hr, hr'⟩ := slot_range' hnw h1
+  obtain ⟨r, hr, hr'⟩ := slot_ranges hnw h1
   exact hspill p hp r (.inr hr) hr'
 
 /-- **A walk's leaf that wrote only the head's locals**: from the loop's state `s` at `m` (the

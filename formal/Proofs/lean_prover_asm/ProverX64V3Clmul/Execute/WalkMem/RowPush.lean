@@ -338,7 +338,8 @@ def RowsHdr.withChunk (h : RowsHdr) (o' : VecHdr) (cp : BitVec 64) : RowsHdr :=
 /-- **`Rows::push` into a new chunk** (`n % CHUNK = 0`), from the memory it leaves: the chunks'
 `Vec` `o'` (the old one, or grown), its old chunks' headers full and the new chunk's (`CHUNK` rows
 at `cp`, one of them), the row count `n + 1`, the row's fields at `cp`; memory changed only in the
-table's 32 bytes, the old and the new `Vec`'s blocks and the new chunk; the new `Vec`'s block's
+table's 32 bytes, the old and the new `Vec`'s blocks and the new chunk, of the `RowSet`'s bytes and
+its blocks; the new `Vec`'s block's
 bytes the old one's or apart from the `RowSet` and its blocks, the new chunk's apart. -/
 theorem RowPushed.of_newChunk {d d' : DataMem} {rw : BitVec 64} {rh : List RowsHdr} {j n : Nat}
     {fs : List (Nat × Nat × Nat)} {o' : VecHdr} {cp : BitVec 64} (hrs : RowSetAt d rw rh)
@@ -355,7 +356,8 @@ theorem RowPushed.of_newChunk {d d' : DataMem} {rw : BitVec 64} {rh : List RowsH
       (¬ InRange rw 192 p ∧ ¬ InRegions (rowSetBlocks rh) p))
     (hC' : ∀ p, InRange cp (rowBytes.getD j 0 * chunkRows) p →
       ¬ InRange rw 192 p ∧ ¬ InRegions (rowSetBlocks rh) p)
-    (hsame : ∀ p, ¬ InRange (rw + BitVec.ofNat 64 (32 * j)) 32 p →
+    (hsame : ∀ p, InRange rw 192 p ∨ InRegions (rowSetBlocks rh) p →
+      ¬ InRange (rw + BitVec.ofNat 64 (32 * j)) 32 p →
       ¬ InRegions ((tableHdr rh j).outer.block 24) p → ¬ InRegions (o'.block 24) p →
       ¬ InRange cp (rowBytes.getD j 0 * chunkRows) p → d'.get? p = d.get? p) :
     RowPushed d d' rw rh (rh.set j ((tableHdr rh j).withChunk o' cp)) j fs := by
@@ -395,7 +397,7 @@ theorem RowPushed.of_newChunk {d d' : DataMem} {rw : BitVec 64} {rh : List RowsH
         rw [inRange_nw_iff hbn] at hp
         rw [inRange_nw_iff hbn'] at hp'
         omega
-    refine hsame p (fun h1 ↦ ?_) hnotj (fun h3 ↦ ?_) (fun h4 ↦ ?_)
+    refine hsame p hin (fun h1 ↦ ?_) hnotj (fun h3 ↦ ?_) (fun h4 ↦ ?_)
     · rcases hp with hp | ⟨b, hb, hp⟩
       · unfold NoWrap at hR0
         rw [inRange_off_iff hR0 (by omega)] at hp h1
@@ -459,7 +461,7 @@ theorem RowPushed.of_newChunk {d d' : DataMem} {rw : BitVec 64} {rh : List RowsH
   · rw [hh', hh, hrow]; exact hfs f hf
   · rw [hh] at h2
     rw [hh', hh, hrow] at h3
-    refine hsame p h1 h2 (fun h4 ↦ ?_) (fun h5 ↦ ?_)
+    refine hsame p hp h1 h2 (fun h4 ↦ ?_) (fun h5 ↦ ?_)
     · rcases hO' p h4 with h | ⟨h6, h7⟩
       · exact h2 h
       · rcases hp with h | h
