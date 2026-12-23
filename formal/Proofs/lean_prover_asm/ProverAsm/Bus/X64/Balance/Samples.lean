@@ -37,6 +37,10 @@ def sampW : List Write := baseW ++ entryW ++ [blkW] ++ laysW 2 ++ [⟨7, 0, 8, .
 /-- `40 n` of the push side at `728(%rsp)` (ghost 78). -/
 def r9W : Write := slotW 728 (.var 78)
 
+/-- The word 445 stores at `1104(%rsp)`: the `ProverState`'s sponge, 8 past its `FiatShamirState` (the eighth stack
+argument, ghost 30), which part C reads (5846); every cut from 445 to 3466 keeps it. -/
+def spW : Write := slotW 1104 (.bin .add .W64 (.var 30) (.lit 8))
+
 /-- The regions of the samples' cuts: the `FiatShamirState` (region 7, ghost 30). -/
 def rsS : List (Nat × Nat) := rsF ++ [(30, 240)]
 
@@ -89,7 +93,7 @@ def cS (k : Nat) : Cut2 where
   rs := rsS ++ [(79, 384)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 30), (.r12, .var 79), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2),
     (.rbp, .var 8)]
-  words := sampW ++ [r9W] ++ bufW (k - 1) ++ outW (k - 1)
+  words := sampW ++ [r9W] ++ bufW (k - 1) ++ outW (k - 1) ++ [spW]
   dirty := dirtyF ++ [(7, 0, 240), (8, 0, 384)]
   born := [7, 8]
   bounds := alignS
@@ -107,7 +111,7 @@ def cB : Cut2 where
   rs := rsS ++ [(79, 384)]
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 30), (.r12, .var 79), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2),
     (.rbp, .var 8)]
-  words := sampW ++ [r9W] ++ bufW 16 ++ betaW
+  words := sampW ++ [r9W] ++ bufW 16 ++ betaW ++ [spW]
   dirty := dirtyF ++ [(7, 0, 240), (8, 0, 384)]
   born := [7, 8]
   bounds := alignS
