@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.QsU.Checks
+public import ProverAsm.Contract.Sort.Pcs
 public import ProverAsm.Bus.X64.Sort.QsL.Code
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
@@ -236,10 +237,6 @@ theorem covRcLp : rc.dirty.all (covered (σOf lp wRc.S0) [] rc lp) = true := by 
 
 /-! ## The leaves' facts -/
 
-/-- An edge into the loop's head gives `v`, `n`, the limit `l`, the ancestor pivot `a`, the candidates. -/
-def σLpU (σ : List (Nat × Sym)) (v n l a : Sym) : Bool :=
-  sv σ 20 == v && sv σ 21 == n && sv σ 22 == l && sv σ 23 == a && sv σ 25 == vBOf v n && sv σ 26 == vCOf v n
-
 /-- The pivot's offset as the loop's head computes it below `64` elements: `v[0]`, `v[7 (n / 8)]` or `v[4 (n / 8)]`
 less `v`, by two `cmov`s. -/
 def pick3U (x : Sym) : Bool :=
@@ -268,6 +265,12 @@ theorem fM3Pz (z : Bool) :
   cases z <;> decide +kernel
 theorem fAnPv (b z : Bool) (B : Cut2) (hB : B = an b z) : sv (σOf B wLp.S2) 24 = sv (σOf (an false false) wLp.S2) 24 := by
   subst hB; cases b <;> cases z <;> decide +kernel
+theorem fPzPv (z : Bool) : sv (σOf (pz z) wLp.S2) 24 = sv (σOf (pz false) wLp.S2) 24 := by
+  cases z <;> decide +kernel
+theorem fM3AnPv (b z : Bool) : sv (σOf (an b z) wM3.S0) 24 = sv (σOf (an false false) wM3.S0) 24 := by
+  cases b <;> cases z <;> decide +kernel
+theorem fM3PzPv (z : Bool) : sv (σOf (pz z) wM3.S0) 24 = sv (σOf (pz false) wM3.S0) 24 := by
+  cases z <;> decide +kernel
 
 /-! ## The turns' leaves -/
 
@@ -280,6 +283,38 @@ theorem wT (eq : Bool) (t : TK) (s : Bool) :
     ⟨_, wTe1S, by decide +kernel⟩, ⟨_, wTe2A, by decide +kernel⟩, ⟨_, wTe2S, by decide +kernel⟩,
     ⟨_, wTaEA, by decide +kernel⟩, ⟨_, wTaES, by decide +kernel⟩, ⟨_, wEnEA, by decide +kernel⟩,
     ⟨_, wEnES, by decide +kernel⟩]
+
+/-! ## The pivot's swaps and the partitions' starts -/
+
+theorem wAn (b z : Bool) :
+    ∃ lv, run code jt cuts (an b z).i (an b z).S = some lv ∧ lv.all (anOk b z) = true := by
+  cases b <;> cases z
+  exacts [⟨_, wAnEP, by decide +kernel⟩, ⟨_, wAnEZ, by decide +kernel⟩, ⟨_, wAnBP, by decide +kernel⟩,
+    ⟨_, wAnBZ, by decide +kernel⟩]
+
+theorem wPz (z : Bool) : ∃ lv, run code jt cuts (pz z).i (pz z).S = some lv ∧ lv.all (pzOk z) = true := by
+  cases z
+  exacts [⟨_, wPzP, by decide +kernel⟩, ⟨_, wPzZ, by decide +kernel⟩]
+
+theorem wPs (eq : Bool) : ∃ lv, run code jt cuts (psc eq).i (psc eq).S = some lv ∧ lv.all (psOk eq) = true := by
+  cases eq
+  exacts [⟨_, wPsl, by decide +kernel⟩, ⟨_, wPse, by decide +kernel⟩]
+
+/-! ## The swaps back, the call, the entry -/
+
+theorem wBkE (z : Bool) : ∃ lv, run code jt cuts (bkE z).i (bkE z).S = some lv ∧ lv.all (bkEOk z) = true := by
+  cases z
+  exacts [⟨_, wBkEA, by decide +kernel⟩, ⟨_, wBkEZ, by decide +kernel⟩]
+
+theorem wBkL (z : Bool) : ∃ lv, run code jt cuts (bkL z).i (bkL z).S = some lv ∧
+    lv.all (bkLOk ProverAsm.Contract.Sort.quicksortUsizeLabel z) = true := by
+  cases z
+  exacts [⟨_, wBkLA, by decide +kernel⟩, ⟨_, wBkLZ, by decide +kernel⟩]
+
+theorem wRcOk : ∃ lv, run code jt cuts rc.i rc.S = some lv ∧ lv.all rcOk = true := ⟨_, wRc, by decide +kernel⟩
+
+theorem wEntOk : ∃ lv, run code jt cuts entry.i entry.S = some lv ∧ lv.all entOk = true :=
+  ⟨_, wEntry, by decide +kernel⟩
 
 end
 
