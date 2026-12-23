@@ -28,19 +28,21 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Main
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.LogMiss
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Heap
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.ShuntNext.Spec
 import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s handlers, assembled (x86-64)
 
 - `WalkMemCallees`: the contracts of every callee the walk and its proved handlers call, in one
-  list. `GPow::extend`, `GPow::log_miss`, `heap_base::<Mem>`, `Mem::conflict` and `Mem::spread`
-  enter through their bridges or proofs (`memExtend_spec`, `memLogMiss_spec`,
-  `memHeapBase_spec_of`, `memConflict_spec`, `mem_spread_spec`), each with the stack its own
-  frame leaves.
+  list. `GPow::extend`, `GPow::log_miss`, `heap_base::<Mem>`, `Mem::conflict`, `Mem::spread`,
+  `{closure#20}` and `KECCAK`'s iterator's `next` enter through their bridges or proofs
+  (`memExtend_spec`, `memLogMiss_spec`, `memHeapBase_spec_of`, `memConflict_spec`,
+  `mem_spread_spec`, `keccakFault_spec`, `shuntNext_spec`), each with the stack its own frame
+  leaves; `WalkMemCallees.keccak` gathers `KECCAK`'s (`E5.KeccakCallees`).
 - `OpenHandlers`: what is not proved yet, the open pieces of proved handlers: the witness hints'
   pop failing (`WitnessStack` `6`, `WitnessHeap` `7`: `E2.PopFailOk`, decision 7), and
-  `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
+  `KECCAK`'s handler around its inlined `keccak_f`, from its callees (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `FrameAddress` (`0`),
   `AllocFrames` (`1`), `Alloc` (`2`), `AllocDyn` (`3`), `AllocArm` (`4`), `CellAddress` (`5`),
   `WitnessStack` (`6`), `WitnessHeap` (`7`), `Log2Ceil` (`8`), `BitDecompose` (`9`),
@@ -98,6 +100,15 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   invStack : Field.Inv.invStack ≤ S
   pop : Spec (Kraken.Labels.label! E2.popLabel) Pop.PopPre Pop.PopPost
   popStack : Pop.popFrame ≤ S
+  keccakInput : SegWalk.KeccakInputSpec rt S
+  placeValue : SegWalk.PlaceValueSpec rt S
+  keccakFault : ∃ k Sf, Placed ProverX64V3Clmul.Execute.MemClosure20.code k ∧ Sf + 80 = S ∧
+    ExecErrorNewSpec rt Sf
+  shuntNext : ∃ k Sn, Placed ProverX64V3Clmul.Execute.ExecuteWalkNext.code k ∧ Sn + 224 = S ∧
+    ExecErrorNewSpec rt Sn
+  lanesGrowOne : GrowOneSpecFor E5.Pre.lanesGrowOneSym 200 8 rt S
+  u32Reserve : ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym
+    4 4 true rt S
 
 namespace WalkMemCallees
 
@@ -124,6 +135,16 @@ theorem memLogMiss : MemLogMissSpec rt S := by
 theorem memHeapBase : MemHeapBaseSpec rt S := by
   obtain ⟨k, Sh, hp, rfl, hl, hF⟩ := C.heapBase
   exact E2.Callee.memHeapBase_spec_of hp hl hF
+
+/-- `KECCAK`'s callees (`E5.KeccakCallees`), from the list. -/
+theorem keccak : E5.KeccakCallees rt S := by
+  obtain ⟨kf, Sf, hpf, rfl, hef⟩ := C.keccakFault
+  refine ⟨C.execErrorNew, C.memGrow, C.memConflict, C.memSpread, C.malloc, C.free, C.keccakInput,
+    Closure20.keccakFault_spec hpf hef, C.placeValue, ?_, C.lanesGrowOne, C.u32Reserve,
+    C.drowVecGrowOne⟩
+  obtain ⟨kn, Sn, hpn, hSn, hen⟩ := C.shuntNext
+  rw [← hSn]
+  exact ShuntNext.shuntNext_spec hpn hen
 
 end WalkMemCallees
 
@@ -192,7 +213,7 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
   · show OpOk K rt S t
     match t, ht with
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact hSet | 3, _ => exact hDeref
-    | 4, _ => exact hJump | 5, _ => exact E5.opOk_keccak U.keccak
+    | 4, _ => exact hJump | 5, _ => exact E5.opOk_keccak U.keccak C.keccak
     | _ + 6, h => exact absurd h (by omega)
 
 /-- **`walk::<Mem>` meets its contract**, its code at `k`, from its callees' contracts
