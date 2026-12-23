@@ -12,9 +12,10 @@ public import ProverAsm.Runtime.Bytes
 |---|---|
 | `[0, 0xA000)` | the runtime's reserved bytes (`Rsv`): `TOPOLOGY`'s `Once` word `1` (not complete) |
 | `[0xA000, 0xA060)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
-| `[roBase, roAddr 22)` | the read-only sections of `roSecs` (`roByte`) |
+| `[roBase, roAddr 37)` | the read-only sections of `roSecs` (`roByte`) |
 | `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, twelve live blocks (`blkAddr`), the last the `Mem`'s page from `0x10001620` |
-| `[0x30000000, 0x30001000)` | the walk's objects and the plan (`dataByte`) |
+| `[0x20000000, 0x20400000)` | the segment worker's two pages (zeros) |
+| `[0x30000000, 0x30001000)` | the walk's objects and the plan, the segment worker's from `0x800` (`dataByte`) |
 
 Everything else is `0`; the stack is above `0x40000000`. The bytes that depend on the layout or on
 the model (the jump tables' offsets, the GOT, `FROBENIUS`, `g^i`) are functions of their values,
@@ -85,6 +86,13 @@ def gotByte (k : Nat) : UInt8 :=
 /-- `FROBENIUS`' table `j`'s entry `i`. -/
 def frobW (j i : Nat) : BitVec 64 := ProverAsm.FieldE.frobeniusTable (Field.Inv.sqCount j) i
 
+/-- The bytes of sections `25` to `36`: `Prediction::args`' constants from the static empty group
+and `Prediction::own`'s (`workerConsts`), the pools of `over` and `link`, `Cell::UNWRITTEN`, the
+cache insert's pools, `walk::<Segment>`'s own (`segConsts`). -/
+def workerBytes : List (List UInt8) :=
+  SegRun.workerConsts.map (·.2) ++ [SegWalk.poolBytes, SegWalk.poolBytes, List.replicate 32 0] ++
+    SegWalk.cachePools.map (·.2) ++ SegWalk.segConsts.map (·.2)
+
 /-- Section `j`'s byte `o`: the jump tables' offsets (`jtVal`), the lookups, the Keccak handler's
 tables, `FROBENIUS`, the vtable's `call_mut` word, `TABLE`'s `Once` word `3` (incomplete), the error
 strings; `0`
@@ -102,6 +110,10 @@ def roByte (j o : Nat) : UInt8 :=
   else if j = 19 then (if 656 ≤ o then wb 3 (o - 656) else 0)
   else if j = 20 then (errConsts.getD 0 ("", [])).2.getD o 0
   else if j = 21 then (errConsts.getD 1 ("", [])).2.getD o 0
+  else if j = 22 then (if o < 4 * 16 then wb (segJtVal 0 (o / 4)).toNat (o % 4) else 0)
+  else if j = 23 then (if o < 4 * 6 then wb (segJtVal 1 (o / 4)).toNat (o % 4) else 0)
+  else if j = 24 then (if o < 8 then wb (roAddr 25) o else 0)
+  else if 25 ≤ j ∧ j < 37 then (workerBytes.getD (j - 25) []).getD o 0
   else 0
 
 /-- The links' table's control bytes (hashbrown's, four buckets): bucket `1` full with the `h2`
@@ -154,22 +166,64 @@ def dataWords : List (Nat × Nat) :=
     (0x608, atA), (0x610, 1), (0x620, 8), (0x638, 4), (0x648, progA),
     (0x688, opsA), (0x690, 1), (0x7C0, 1), (0x7C8, valA), (0x7D0, 1), (0x7E0, 3)]
 
+/-! ## The segment worker's objects -/
+
+/-- The worker's environment (`WorkerEnv`): `env`, the `map_collect` closure, the outputs'
+pointer's address, the dispatch closure. -/
+abbrev wkEnvA : Nat := dBase + 0x800
+abbrev wkMcA : Nat := dBase + 0x810
+abbrev wkOpA : Nat := dBase + 0x820
+abbrev wkDcA : Nat := dBase + 0x830
+/-- The bounds' slice. -/
+abbrev wkBpA : Nat := dBase + 0x880
+/-- The prediction (96 bytes). -/
+abbrev wkPrA : Nat := dBase + 0x890
+/-- The page pointers' `Vec`, its two pointers, `par_lo`, the streams' and the counts' `Vec`s. -/
+abbrev wkPvA : Nat := dBase + 0x8F0
+abbrev wkHpA : Nat := dBase + 0x908
+abbrev wkPloA : Nat := dBase + 0x918
+abbrev wkSvA : Nat := dBase + 0x920
+abbrev wkCvA : Nat := dBase + 0x938
+/-- The one stream (40 bytes), its entries' slice (one entry's `Vec<F192>` header) and the entry's
+value (24 bytes of zeros). -/
+abbrev wkStA : Nat := dBase + 0x960
+abbrev wkEsA : Nat := dBase + 0x988
+abbrev wkEvA : Nat := dBase + 0x9A0
+/-- The outputs' slots. -/
+abbrev wkBaseA : Nat := dBase + 0xA00
+/-- The first page; the second follows it. Each is `cellBytes * pageCells` bytes of zeros. -/
+abbrev wkPageA : Nat := 0x20000000
+
+/-- The worker's nonzero words: the environment's, the bounds `2`, `3`; the prediction's `Vec`s'
+dangling pointers, its frame `LOW` (the `u32` at `24`, `next_free` `0` beside it) and its stride
+`1` (the `u32` at `88`); the page pointers' `Vec` (two pages) and its pointers; `par_lo`, `Some(LOW)`;
+the streams' `Vec` (one stream) and the counts' (one count); the stream (its entries' slice of one
+entry, cursor `0`) and its entry's `Vec<F192>` (one value). -/
+def workerWords : List (Nat × Nat) :=
+  [(0x800, wkMcA), (0x810, wkOpA), (0x818, wkDcA), (0x820, wkBaseA),
+    (0x830, wkBpA), (0x838, 2), (0x840, wkPrA), (0x848, wkPvA), (0x850, wkPloA),
+    (0x858, memA + 48), (0x860, wkSvA), (0x868, wkCvA), (0x870, planA),
+    (0x880, 2), (0x888, 3), (0x898, 8), (0x8A8, 0x10000), (0x8B8, 8), (0x8D0, 8), (0x8E8, 1),
+    (0x8F0, 2), (0x8F8, wkHpA), (0x900, 2), (0x908, wkPageA), (0x910, wkPageA + 0x200000),
+    (0x918, 1 + 0x10000 * 2 ^ 32), (0x920, 1), (0x928, wkStA), (0x930, 1), (0x938, 1), (0x940, 4),
+    (0x948, 1), (0x970, wkEsA), (0x978, 1), (0x988, 1), (0x990, wkEvA), (0x998, 1)]
+
 /-- The g-power table's first powers' lanes. -/
 def firstLane (i : Nat) : Nat := (g ^ i).lane.toNat
 
 /-- The objects' byte `o`: the g-power table's first powers, the empty group's `0xFF`s,
-`dataWords`. -/
+`dataWords`, the segment worker's `workerWords`. -/
 def dataByte (o : Nat) : UInt8 :=
   if 0x1B8 ≤ o ∧ o < 0x3B8 then wb (firstLane ((o - 0x1B8) / 8)) ((o - 0x1B8) % 8)
   else if 0x580 ≤ o ∧ o < 0x590 then 0xFF
-  else wordsByte dataWords o
+  else wordsByte (dataWords ++ workerWords) o
 
 /-- **The byte at address `i`.** -/
 def byteAt (i : Nat) : UInt8 :=
   if i < 0xA000 then (if i = 0x8010 then 1 else 0)
   else if i < 0xA060 then gotByte (i - 0xA000)
   else if i < roBase then 0
-  else if i < roAddr 22 then roByte ((i - roBase) / 0x2000) ((i - roBase) % 0x2000)
+  else if i < roAddr 37 then roByte ((i - roBase) / 0x2000) ((i - roBase) % 0x2000)
   else if i < 0x10000000 then 0
   else if i < 0x20000000 then heapByte (i - 0x10000000)
   else if i < dBase then 0
@@ -220,20 +274,20 @@ theorem byteAt_got {k : Nat} (h : k < 0x60) : byteAt (0xA000 + k) = gotByte k :=
   unfold byteAt
   rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
-theorem byteAt_ro {j o : Nat} (hj : j < 22) (ho : o < 0x2000) :
+theorem byteAt_ro {j o : Nat} (hj : j < 37) (ho : o < 0x2000) :
     byteAt (roAddr j + o) = roByte j o := by
   have e1 : (roAddr j + o - roBase) / 0x2000 = j := by simp only [roAddr, roBase]; omega
   have e2 : (roAddr j + o - roBase) % 0x2000 = o := by simp only [roAddr, roBase]; omega
   have c1 : ¬ roAddr j + o < 0xA000 := by simp only [roAddr, roBase]; omega
   have c2 : ¬ roAddr j + o < 0xA060 := by simp only [roAddr, roBase]; omega
   have c3 : ¬ roAddr j + o < roBase := by simp only [roAddr, roBase]; omega
-  have c4 : roAddr j + o < roAddr 22 := by simp only [roAddr, roBase]; omega
+  have c4 : roAddr j + o < roAddr 37 := by simp only [roAddr, roBase]; omega
   unfold byteAt
   rw [ite_eq_right c1, ite_eq_right c2, ite_eq_right c3, ite_eq_left c4, e1, e2]
 
 theorem byteAt_heap {o : Nat} (h : o < 0x10000000) : byteAt (0x10000000 + o) = heapByte o := by
   have c3 : ¬ 0x10000000 + o < roBase := by simp only [roBase]; omega
-  have c4 : ¬ 0x10000000 + o < roAddr 22 := by simp only [roAddr, roBase]; omega
+  have c4 : ¬ 0x10000000 + o < roAddr 37 := by simp only [roAddr, roBase]; omega
   unfold byteAt
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right c3, ite_eq_right c4,
     ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
@@ -242,7 +296,7 @@ theorem byteAt_data {o : Nat} (h : o < 0x1000) : byteAt (dBase + o) = dataByte o
   have c1 : ¬ dBase + o < 0xA000 := by simp only [dBase]; omega
   have c2 : ¬ dBase + o < 0xA060 := by simp only [dBase]; omega
   have c3 : ¬ dBase + o < roBase := by simp only [dBase, roBase]; omega
-  have c4 : ¬ dBase + o < roAddr 22 := by simp only [dBase, roAddr, roBase]; omega
+  have c4 : ¬ dBase + o < roAddr 37 := by simp only [dBase, roAddr, roBase]; omega
   have c5 : ¬ dBase + o < 0x10000000 := by simp only [dBase]; omega
   have c6 : ¬ dBase + o < 0x20000000 := by simp only [dBase]; omega
   have c7 : ¬ dBase + o < dBase := by omega
@@ -265,7 +319,7 @@ theorem heapWord {a : BitVec 64} {o n v : Nat} (ha : a.toNat = 0x10000000 + o)
     rw [ha, Nat.add_assoc, byteAt_heap (by omega), h i hi]
 
 /-- A word of section `j` at offset `o`, from `roByte`. -/
-theorem roWord {a : BitVec 64} {j o n v : Nat} (ha : a.toNat = roAddr j + o) (hj : j < 22)
+theorem roWord {a : BitVec 64} {j o n v : Nat} (ha : a.toNat = roAddr j + o) (hj : j < 37)
     (hon : o + n ≤ 0x2000) (hv : v < 256 ^ n) (h : ∀ i < n, roByte j (o + i) = wb v i) :
     WordAt wmem a n v :=
   wordAt_wmem (by rw [ha]; simp only [roAddr, roBase]; omega) hv fun i hi ↦ by

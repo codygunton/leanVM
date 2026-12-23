@@ -66,9 +66,9 @@ def Spec [Host] (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState) (r 
       (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s',
         runOpS (M := SegMem GPow) plan ks r (.jump oc od of) c.s = .ok ((r', ks), s') ∧
         OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
-      ((∃ e ∈ errExits, st.pc = Host.addrOf (k + e)) ∧ ∃ f,
+      (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f,
         runOpS (M := SegMem GPow) plan ks r (.jump oc od of) c.s = .error f ∧
-        OpErrOut c (fw c) (faultTag f) st.data) ∨ AtStop st)
+        OpErrOut c (fw c) (faultTag f) e st.data) ∨ AtStop st)
     ⟨c.m0, Host.addrOf (k + 4782)⟩
 
 end

@@ -9,8 +9,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # The segment worker (x86-64): the walks from the cuts (`Worker.Cuts`)
@@ -305,7 +303,7 @@ theorem ok_head :
       (covered (σHead ++ σWords alloc1 wHead.S4) (exOf [(.rax, 40)] []) head alloc1) = true ∧
     wHead.S4.reg .rsp = some (.ptr 0 0) ∧
     wHead.S4.reg .rdi = some (.bin .mul .W64 nMinS (.lit 8)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The head's leaves' frame words, as literals, and RSP at its stop calls. -/
 theorem ok_head2 :
@@ -316,7 +314,7 @@ theorem ok_head2 :
       (108, .load 9 28 4), (109, .load 9 92 4), (110, .load 9 24 4), (111, .load 9 88 4)] ∧
     wHead.S0.reg .rsp = some (.ptr 0 8) ∧ wHead.S1.reg .rsp = some (.ptr 0 8) ∧
     wHead.S2.reg .rsp = some (.ptr 0 8) ∧ writesWithin wHead.S4 lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_alloc1 :
     edgeOk2 ((41, .var 40) :: byteσB 40 (.lit 0)) alloc1 vec1 15 wAlloc1.S1 lim0 = true ∧
@@ -326,7 +324,7 @@ theorem ok_alloc1 :
       alloc1 one1 15 wAlloc1.S2 lim0 = true ∧
     (alloc1.dirty ++ lim0).all (covered ((41, .var 40) :: (49, .lit 0) ::
       winσ (.var 47) (.var 48) (.var 40) 50 (.lit 0)) [] alloc1 one1) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_vec1 :
     edgeOk2 (byteσ (.bin .add .W64 (.lit 64) (.var 43))) vec1 vec1 15 wVec1.S0 (limW 64) = true ∧
@@ -337,7 +335,7 @@ theorem ok_vec1 :
       true ∧
     lim0.all (covered (σWords alloc2 wVec1.S2) (exOf [(.rax, 42)] []) vec1 alloc2) = true ∧
     wVec1.S2.reg .rsp = some (.ptr 0 0) ∧ wVec1.S2.reg .rdi = some n8S := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_one1 :
     edgeOk2 ((49, inc 49) :: win1 50 (inc 49)) one1 one1 15 wOne1.S0 (limW 8) = true ∧
@@ -346,7 +344,7 @@ theorem ok_one1 :
       true ∧
     lim0.all (covered (σWords alloc2 wOne1.S1) (exOf [(.rax, 42)] []) one1 alloc2) = true ∧
     wOne1.S1.reg .rsp = some (.ptr 0 0) ∧ wOne1.S1.reg .rdi = some n8S := by
-  heavy_decide
+  decide +kernel
 
 /-- `k - 2` (ghost 30 `k = a`), as the loops compute it. -/
 @[expose] public def kS : Sym := .bin .add .W64 (.var 30) (.lit 18446744073709551614)
@@ -384,11 +382,11 @@ theorem ok_loop1 :
     (∀ i < 8, findWrite 17 i wOne1.S1.mem = some (oneW, i)) ∧
     σWords alloc2 wVec1.S2 = σAlloc2 ∧ σWords alloc2 wOne1.S1 = σAlloc2 ∧
     writesWithin wVec1.S2 (limW 64) = true ∧ writesWithin wOne1.S1 (limW 8) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- RSP at `alloc2`'s stop call. -/
 theorem ok_loop2 : wAlloc2.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_alloc2 :
     edgeOk2 ((53, .lit 0) :: win2 54 (.lit 0)) alloc2 vec2 15 wAlloc2.S1 lim0 = true ∧
@@ -396,7 +394,7 @@ theorem ok_alloc2 :
     edgeOk2 ((57, .lit 0) :: win2 58 (.lit 0)) alloc2 one2 15 wAlloc2.S2 lim0 = true ∧
     (alloc2.dirty ++ lim0).all (covered ((57, .lit 0) :: win2 58 (.lit 0)) [] alloc2 one2) =
       true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_vec2 :
     edgeOk2 ((53, .bin .add .W64 (.lit 8) (.var 53)) :: win2 54 (.bin .add .W64 (.lit 8) (.var 53)))
@@ -407,7 +405,7 @@ theorem ok_vec2 :
     lim0.all (covered [] [] vec2 preArgs) = true ∧
     edgeOk2 ((57, nFloorS) :: win2 58 nFloorS) vec2 one2 15 wVec2.S2 (limW 64) = true ∧
     lim0.all (covered ((57, nFloorS) :: win2 58 nFloorS) [] vec2 one2) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `Prediction::args`' results: the seeds' table's four words at frame offset 192. -/
 @[expose] def argsRes : List (Nat × Nat × Nat) := [(0, 192, 61), (0, 200, 62), (0, 208, 63), (0, 216, 64)]
@@ -421,10 +419,10 @@ theorem ok_preArgs :
     wPreArgs.S0.reg .rsp = some (.ptr 0 0) ∧ wPreArgs.S0.reg .rdi = some (.ptr 0 192) ∧
     wPreArgs.S0.reg .rsi = some (.ptr 9 0) ∧ wPreArgs.S0.reg .rdx = some (.var 30) ∧
     writesWithin wPreArgs.S0 lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_postArgs : loopEdge postArgs group0 wPostArgs.S1 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_own :
     callEdge postArgs postOwn wPostArgs.S0 [] ownRes ownLim &&
@@ -432,7 +430,7 @@ theorem ok_own :
       callEdge mirA postOwn wMirA.S0 [] ownRes ownLim &&
       callEdge bucketB postOwn wBucketB.S0 [] ownRes ownLim &&
       callEdge mirB postOwn wMirB.S0 [] ownRes ownLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The ghosts at `Prediction::own`'s call edges, the table's `growth_left` `gr` and `items` `it`
 (`σCall` of each). -/
@@ -458,7 +456,7 @@ theorem ok_own2 :
     (ownArgs wPostArgs.S0 && ownArgs wBucketA.S0 && ownArgs wMirA.S0 && ownArgs wBucketB.S0 &&
       ownArgs wMirB.S0) = true ∧
     writesWithin wPostArgs.S0 lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The ghosts at `postArgs`' edge to `group0`: the first group's window (ghost 98) at the control
 bytes, the others kept. -/
@@ -470,7 +468,7 @@ bytes, the others kept. -/
     (98, .var 61)]
 
 theorem ok_postArgs2 : σOf postArgs group0 wPostArgs.S1 = σGroup0 := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_retainA :
     loopEdge group0 headA wGroup0.S1 && loopEdge headA bucketA wHeadA.S0 &&
@@ -479,7 +477,7 @@ theorem ok_retainA :
       loopEdge bucketA slotA wBucketA.S3 && loopEdge slotA copyA wSlotA.S0 &&
       loopEdge copyA eraseA wCopyA.S0 && loopEdge eraseA delA wEraseA.S0 &&
       loopEdge delA mirA wDelA.S0 && loopEdge mirA headA wMirA.S1 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_retainB :
     loopEdge group0 headB wGroup0.S0 && loopEdge headB groupB wHeadB.S0 &&
@@ -487,7 +485,7 @@ theorem ok_retainB :
       loopEdge groupB bucketB wGroupB.S1 && loopEdge bucketB headB wBucketB.S1 &&
       loopEdge bucketB eraseB wBucketB.S2 && loopEdge eraseB delB wEraseB.S0 &&
       loopEdge delB mirB wDelB.S0 && loopEdge mirB headB wMirB.S1 = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ### The `retain` loops' ghosts
 
@@ -566,7 +564,7 @@ theorem ok_retainσ :
       SigIs (σOf bucketB headB wBucketB.S1) σBH && SigIs (σOf bucketB eraseB wBucketB.S2) (σE bendS) &&
       SigIs (σOf eraseB delB wEraseB.S0) σED && SigIs (σOf delB mirB wDelB.S0) σDM &&
       SigIs (σOf mirB headB wMirB.S1) σMH) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The `retain` loops' leaves' writes**: the frame's; `copyA`'s the cell (region 17), the
 control byte's stores the byte (region 16). -/
@@ -590,7 +588,7 @@ theorem ok_retainLeaves :
     wDelB.S0.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
     wMirB.S1.mem = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
     wBucketA.S2.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 /-- **The `retain` loops' call leaves' writes** (to `Prediction::own`, after the last full bucket):
 a bucket's the frame's; a mirror's the frame's and the control byte (region 16). -/
@@ -599,7 +597,7 @@ theorem ok_ownLeaves :
       writesWithin wBucketB.S0 lim0 && writesWithin wMirB.S0 (lim0 ++ [(16, 0, 1)])) = true ∧
     wMirA.S0.mem.filter (·.r == 16) = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] ∧
     wMirB.S0.mem.filter (·.r == 16) = [⟨16, 0, 1, .un .trunc .W8 (.var 92)⟩] := by
-  heavy_decide
+  decide +kernel
 
 /-- **The edges into the head**: from the entry when `lo < hi`, from the last cut when `c + 1 < hi`;
 the closures' regions new (from 7), the frame's range covered (the last cut's other dirty range,
@@ -609,7 +607,7 @@ theorem ok_heads :
     (entry.dirty ++ lim0).all (covered σEnt [] entry head0) = true ∧
     edgeOk2 σLoop outW head0 7 wOutW.S0 [] = true ∧
     lim0.all (covered σLoop [] outW head0) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The edges to the return**: from the entry when `lo ≥ hi`, from the last cut when
 `c + 1 = hi`; the return itself. -/
@@ -619,14 +617,14 @@ theorem ok_fin :
     edgeOk2 [] outW fin 7 wOutW.S0 [] = true ∧
     lim0.all (covered [] [] outW fin) = true ∧
     exitOk frameSize fin.toCut wFin.S0 (.var 16) lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_one2 :
     edgeOk2 ((57, inc 57) :: win2 58 (inc 57)) one2 one2 15 wOne2.S0 (limW 8) = true ∧
     lim0.all (covered ((57, inc 57) :: win2 58 (inc 57)) [] one2 one2) = true ∧
     edgeOk2 [] one2 preArgs 15 wOne2.S1 (limW 8) = true ∧
     lim0.all (covered [] [] one2 preArgs) = true := by
-  heavy_decide
+  decide +kernel
 
 
 end
@@ -723,7 +721,7 @@ theorem ok_streams :
       true ∧
     edgeL (σRun (.var 133) (lo32 (.var 147))) callocC atW 16 wCallocC.S1 lim0 = true ∧
     callL [] atW postWalk 16 wAtW.S0 [] walkRes lim0 walkLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The calls' registers in the streams' phase: RSP the frame's base, the sizes. -/
 theorem ok_streams_regs :
@@ -739,12 +737,12 @@ theorem ok_streams_regs :
     wAtW.S0.reg .rsi = some (.var 37) ∧ wAtW.S0.reg .rdx = some (.ptr 0 224) ∧
     wAtW.S0.reg .rcx = some (.ptr 0 496) ∧ wAtW.S0.reg .r8 = some (.ptr 0 96) ∧
     wAtW.S0.reg .r9 = some (.ptr 0 888) := by
-  heavy_decide
+  decide +kernel
 
 /-- **`walk::<Segment>`'s call writes only its return address** (frame `0` to `8`): the call
 leaf's memory is `atW`'s past it. -/
 theorem ok_atW_mem : writesWithin wAtW.S0 [(0, 0, 8)] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The output's edges**: the copies out, the drops, the error's frees, the cursors' frees, the
 slot. -/
@@ -777,7 +775,7 @@ theorem ok_outs :
     callL [] free1 free2 16 wFree1.S0 [] [] retLim [] = true ∧
     edgeL [(166, slotAddr)] free2 slot 16 wFree2.S0 [] = true ∧
     callL [] slot outW 17 wSlot.S0 [] [] (retLim ++ [(16, 0, 8)]) (memcpyLim 539) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The Keccak steps' `Vec` copied** (frame 96 to frame 1448) by the leaves of `mc2` and `mcE2`:
 byte `i` of the 24 the newest write of a word of frame `96 + 8 (i / 8)`. -/
@@ -786,11 +784,11 @@ theorem ok_lanes :
     (∀ i < 24, findWrite 0 (1448 + i) wMc2.S1.mem = some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) ∧
     (∀ i < 24, findWrite 0 (1448 + i) wMcE2.S0.mem =
       some (.load 0 (96 + 8 * (i / 8)) 8, i % 8)) := by
-  heavy_decide
+  decide +kernel
 
 /-- **Output `c`'s tag written** by `slot`'s leaf: the slot's first word the tag (ghost 165). -/
 theorem ok_slotW : ∀ i < 8, findWrite 16 i wSlot.S0.mem = some (.var 165, i) := by
-  heavy_decide
+  decide +kernel
 
 /-- The output's calls' registers: RSP the frame's base; `memcpy`'s and the drops' and `free`'s
 arguments. -/
@@ -814,7 +812,7 @@ theorem ok_outs_regs :
     wSlot.S0.reg .rsp = some (.ptr 0 0) ∧
     wSlot.S0.reg .rdi = some (.bin .add .W64 (.lit 8) slotAddr) ∧
     wSlot.S0.reg .rsi = some (.ptr 0 1472) ∧ wSlot.S0.reg .rdx = some (.lit 576) := by
-  heavy_decide
+  decide +kernel
 
 
 /-- **The streams' copy's leaves**, their writes bounded by the copy's window alone (region 17):
@@ -827,7 +825,7 @@ theorem ok_copyS :
     (∀ i < 8, findWrite 17 (32 + i) wCopyS.S0.mem = some (.load 18 0 8, i)) ∧
     (∀ o ∈ [16, 24], ∀ i < 8, findWrite 17 (o + i) wCopyS.S1.mem = some (.load 16 o 8, i)) ∧
     (∀ i < 8, findWrite 17 (32 + i) wCopyS.S1.mem = some (.load 18 0 8, i)) := by
-  heavy_decide
+  decide +kernel
 
 end
 

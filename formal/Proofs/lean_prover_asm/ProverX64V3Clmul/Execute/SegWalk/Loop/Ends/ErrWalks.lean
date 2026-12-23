@@ -1,9 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.ExitWalks
-public import ProverX64V3Clmul.Execute.WalkMem.EndsErrWalks
+public import ProverX64V3Clmul.Execute.Ends.Drop
 public meta import ProverX64V3Clmul.Execute.SegWalk.Loop.Ends.ExitWalks
-public meta import ProverX64V3Clmul.Execute.WalkMem.EndsErrWalks
+public meta import ProverX64V3Clmul.Execute.Ends.Drop
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 
@@ -29,18 +29,17 @@ body) a chunk's header. Each walk's leaves are checked against shapes (`meets`).
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute.WalkMem (LSpec meets cZ cT cDec)
+open ProverX64V3Clmul.Execute.Ends (LSpec meets cZ cT cDec)
 
 @[expose] public section
 
-/-- **An exit's symbolic state**: the frame and `free`'s GOT slot, RSP `R` (`.ptr 0 8`). -/
-def errS : SState :=
-  initRo [1] [exFrameBytes, 8] [(.rsp, .ptr 0 8)] [(gotLabel "free", 1)]
+/-- **An exit's symbolic state** (`Ends.exitS`): the frame and `free`'s GOT slot, RSP `R`
+(`.ptr 0 8`). -/
+abbrev errS : SState := Ends.exitS exFrameBytes
 
-/-- **At a chunks' loop's body**: also a chunk's header (16 bytes: capacity, pointer) at
-`R12 - 8`. -/
-def chunkS : SState :=
-  initRo [1] [exFrameBytes, 8, 16] [(.rsp, .ptr 0 8), (.r12, .ptr 2 8)] [(gotLabel "free", 1)]
+/-- **At a chunks' loop's body** (`Ends.exitChunkS`): also a chunk's header (16 bytes: capacity,
+pointer) at `R12 - 8`. -/
+abbrev chunkS : SState := Ends.exitChunkS exFrameBytes .r12
 
 /-- Group `g`'s head. -/
 def errH (g : Nat) : Nat := 10251 + 25 * g
@@ -64,10 +63,11 @@ def errN (g : Nat) : Nat := errH g + 25
 def errSlot (g : Nat) : Nat := [1424, 1280, 1248, 1216, 1184, 1152].getD g 0 + 8
 
 /-- The head's shapes: no chunks, on to the outer free; else the loop, R12 eight past the first
-chunk's header; RBX the chunks' pointer, R14 their count. -/
+chunk's header; RBX the chunks' pointer, R14 their count. Every shape of a group keeps R15
+(`free`'s address, which the body calls through). -/
 def headSp (g : Nat) : List LSpec :=
   let o := errSlot g
-  let rs : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbx, .load 0 (o + 8) 8)]
+  let rs : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbx, .load 0 (o + 8) 8), (.r15, .reg .r15)]
   [⟨[(cT (.load 0 (o + 16) 8), true)], .at (errO g), [], rs⟩,
     ⟨[(cT (.load 0 (o + 16) 8), false)], .at (errB g), [],
       rs ++ [(.r14, .load 0 (o + 16) 8), (.r12, .bin .add .W64 (.load 0 (o + 8) 8) (.lit 8))]⟩]
@@ -75,26 +75,28 @@ def headSp (g : Nat) : List LSpec :=
 /-- The body's shapes: a chunk of capacity `0` (never: a chunk has `CHUNK` rows), on to the step;
 or the free of its buffer through R15. -/
 def bodySp (g : Nat) : List LSpec :=
-  [⟨[(cZ (.load 2 0 8), true)], .at (errI g), [], [(.rsp, .ptr 0 8)]⟩,
+  [⟨[(cZ (.load 2 0 8), true)], .at (errI g), [], [(.rsp, .ptr 0 8), (.r15, .reg .r15)]⟩,
     ⟨[(cZ (.load 2 0 8), false)], .callAt (.reg .r15) (errR g), [⟨0, 0, 8, .retAddr⟩],
       [(.rsp, .ptr 0 0), (.rdi, .load 2 8 8), (.rbx, .reg .rbx), (.r14, .reg .r14),
         (.r12, .ptr 2 8), (.r15, .reg .r15)]⟩]
 
-/-- The return's shape: on to the step. -/
+/-- The return's shape: on to the step, the loop's registers kept. -/
 def retSp (g : Nat) : List LSpec :=
-  [⟨[], .at (errI g), [], [(.rsp, .ptr 0 8)]⟩]
+  [⟨[], .at (errI g), [], [(.rsp, .ptr 0 8), (.r15, .reg .r15), (.rbx, .reg .rbx), (.r14, .reg .r14),
+    (.r12, .reg .r12)]⟩]
 
 /-- The step's shapes: the last chunk, on to the outer free; else the next one. -/
 def incSp (g : Nat) : List LSpec :=
   let rs : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbx, .reg .rbx),
-    (.r14, .bin .sub .W64 (.reg .r14) (.lit 1)), (.r12, .bin .add .W64 (.lit 24) (.reg .r12))]
+    (.r14, .bin .sub .W64 (.reg .r14) (.lit 1)), (.r12, .bin .add .W64 (.lit 24) (.reg .r12)),
+    (.r15, .reg .r15)]
   [⟨[(cDec, true)], .at (errO g), [], rs⟩, ⟨[(cDec, false)], .at (errB g), [], rs⟩]
 
 /-- The outer free's shapes: capacity `0`, on; else the free of the buffer at RBX. -/
 def outerSp (g : Nat) : List LSpec :=
-  [⟨[(cZ (.load 0 (errSlot g) 8), true)], .at (errN g), [], [(.rsp, .ptr 0 8)]⟩,
+  [⟨[(cZ (.load 0 (errSlot g) 8), true)], .at (errN g), [], [(.rsp, .ptr 0 8), (.r15, .reg .r15)]⟩,
     ⟨[(cZ (.load 0 (errSlot g) 8), false)], .callAt (.load 1 0 8) (errN g),
-      [⟨0, 0, 8, .retAddr⟩], [(.rsp, .ptr 0 0), (.rdi, .reg .rbx)]⟩]
+      [⟨0, 0, 8, .retAddr⟩], [(.rsp, .ptr 0 0), (.rdi, .reg .rbx), (.r15, .reg .r15)]⟩]
 
 /-- **Group `g`'s walks**, their leaves of the shapes. -/
 structure GroupWalks (g : Nat) : Prop where
@@ -178,28 +180,28 @@ sym_walk wErrEpi := run SegmentsSegment.code exJt [] 10421 errS
 public section
 
 theorem groupWalks0 : GroupWalks 0 :=
-  ⟨⟨_, wErrH0, by heavy_decide⟩, ⟨_, wErrB0, by heavy_decide⟩, ⟨_, wErrR0, by heavy_decide⟩,
-    ⟨_, wErrI0, by heavy_decide⟩, ⟨_, wErrO0, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH0, by decide +kernel⟩, ⟨_, wErrB0, by decide +kernel⟩, ⟨_, wErrR0, by decide +kernel⟩,
+    ⟨_, wErrI0, by decide +kernel⟩, ⟨_, wErrO0, by decide +kernel⟩⟩
 
 theorem groupWalks1 : GroupWalks 1 :=
-  ⟨⟨_, wErrH1, by heavy_decide⟩, ⟨_, wErrB1, by heavy_decide⟩, ⟨_, wErrR1, by heavy_decide⟩,
-    ⟨_, wErrI1, by heavy_decide⟩, ⟨_, wErrO1, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH1, by decide +kernel⟩, ⟨_, wErrB1, by decide +kernel⟩, ⟨_, wErrR1, by decide +kernel⟩,
+    ⟨_, wErrI1, by decide +kernel⟩, ⟨_, wErrO1, by decide +kernel⟩⟩
 
 theorem groupWalks2 : GroupWalks 2 :=
-  ⟨⟨_, wErrH2, by heavy_decide⟩, ⟨_, wErrB2, by heavy_decide⟩, ⟨_, wErrR2, by heavy_decide⟩,
-    ⟨_, wErrI2, by heavy_decide⟩, ⟨_, wErrO2, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH2, by decide +kernel⟩, ⟨_, wErrB2, by decide +kernel⟩, ⟨_, wErrR2, by decide +kernel⟩,
+    ⟨_, wErrI2, by decide +kernel⟩, ⟨_, wErrO2, by decide +kernel⟩⟩
 
 theorem groupWalks3 : GroupWalks 3 :=
-  ⟨⟨_, wErrH3, by heavy_decide⟩, ⟨_, wErrB3, by heavy_decide⟩, ⟨_, wErrR3, by heavy_decide⟩,
-    ⟨_, wErrI3, by heavy_decide⟩, ⟨_, wErrO3, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH3, by decide +kernel⟩, ⟨_, wErrB3, by decide +kernel⟩, ⟨_, wErrR3, by decide +kernel⟩,
+    ⟨_, wErrI3, by decide +kernel⟩, ⟨_, wErrO3, by decide +kernel⟩⟩
 
 theorem groupWalks4 : GroupWalks 4 :=
-  ⟨⟨_, wErrH4, by heavy_decide⟩, ⟨_, wErrB4, by heavy_decide⟩, ⟨_, wErrR4, by heavy_decide⟩,
-    ⟨_, wErrI4, by heavy_decide⟩, ⟨_, wErrO4, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH4, by decide +kernel⟩, ⟨_, wErrB4, by decide +kernel⟩, ⟨_, wErrR4, by decide +kernel⟩,
+    ⟨_, wErrI4, by decide +kernel⟩, ⟨_, wErrO4, by decide +kernel⟩⟩
 
 theorem groupWalks5 : GroupWalks 5 :=
-  ⟨⟨_, wErrH5, by heavy_decide⟩, ⟨_, wErrB5, by heavy_decide⟩, ⟨_, wErrR5, by heavy_decide⟩,
-    ⟨_, wErrI5, by heavy_decide⟩, ⟨_, wErrO5, by heavy_decide⟩⟩
+  ⟨⟨_, wErrH5, by decide +kernel⟩, ⟨_, wErrB5, by decide +kernel⟩, ⟨_, wErrR5, by decide +kernel⟩,
+    ⟨_, wErrI5, by decide +kernel⟩, ⟨_, wErrO5, by decide +kernel⟩⟩
 
 /-- **The six groups' walks.** -/
 theorem groupWalks : ∀ g < 6, GroupWalks g
@@ -211,16 +213,16 @@ theorem groupWalks : ∀ g < 6, GroupWalks g
   | 5, _ => groupWalks5
 
 theorem profWalk : ∃ lv, run SegmentsSegment.code exJt [10409] 10401 errS = some lv ∧
-    meets lv profSp = true := ⟨_, wErrProf, by heavy_decide⟩
+    meets lv profSp = true := ⟨_, wErrProf, by decide +kernel⟩
 
 theorem countsWalk : ∃ lv, run SegmentsSegment.code exJt [10415] 10409 errS = some lv ∧
-    meets lv countsSp = true := ⟨_, wErrCnt, by heavy_decide⟩
+    meets lv countsSp = true := ⟨_, wErrCnt, by decide +kernel⟩
 
 theorem streamsWalk : ∃ lv, run SegmentsSegment.code exJt [10421] 10415 errS = some lv ∧
-    meets lv streamsSp = true := ⟨_, wErrStr, by heavy_decide⟩
+    meets lv streamsSp = true := ⟨_, wErrStr, by decide +kernel⟩
 
 theorem epiWalk : ∃ lv, run SegmentsSegment.code exJt [] 10421 errS = some lv ∧
-    meets lv epiSp = true := ⟨_, wErrEpi, by heavy_decide⟩
+    meets lv epiSp = true := ⟨_, wErrEpi, by decide +kernel⟩
 
 end
 

@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Steps
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Rows
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Err
+public import ProverX64V3Clmul.Execute.SegWalk.OnStep
+import ProverX64V3Clmul.Execute.WalkMem.Disp
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `cells`: the error paths
@@ -114,21 +116,25 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
     rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by
         rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
       ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
-  have key : RtPre c.rt c.S c.σ st1.data ∧ st1.data.df = false ∧
-      (rspOf st1.data).toNat % 16 = 8 ∧ OutOk c.σ st1.data c.S (reg st1.data .rdi) errBytes ∧
-      Mapped st1.data.dmem (reg st1.data .rcx) faultBytes ∧
-      Apart (reg st1.data .rcx) faultBytes (reg st1.data .rdi) errBytes ∧
-      SitesAt st1.data.dmem (reg st1.data .rsi) := by
+  have key : ErrNewPre c.rt c.S c.σ st1.data := by
+    unfold ErrNewPre
     rw [hrdi1, hrcx1, hrsi1]
     refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
-      fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF, ?_,
-      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp⟩
+      fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF,
+      ⟨hfF.1, ?_, fun i hi ho ↦ (frame_byte H.toHFrame (inF _ (inRange_off0 hi))).2.1 ho⟩, ?_,
+      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp,
+      H.toHCore.sitesOff hr1 fun p hp ↦ hw01 p hp, H.toHCore.errConstsAt hr1 fun p hp ↦ hw01 p hp⟩
     · rw [List.mem_singleton.1 hr] at hin
       exact (frame_byte H.toHFrame (inE p hin)).2.1 ho
     · rw [hr1]
       unfold Apart
       right
       rw [e2, eE]
+      omega
+    · rw [hr1]
+      unfold Apart
+      right
+      rw [e2, eF]
       omega
     · unfold Apart
       right
@@ -192,13 +198,30 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
     have hG : ∀ p, Foot c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb p →
         ¬ InRange (c.R + 192#64) errBytes p :=
       fun p hp hin ↦ foot_not_frame H1 H.frame hp (inE p hin)
+    -- The error's blocks, handed out of the runtime's memory or unmapped memory.
+    have hfresh : ∀ b ∈ eb, Handed (c.S + 8) c.σ σ' (fun _ ↦ False) c.m0 st2.data
+        b.1 b.2 := by
+      intro b hb
+      obtain ⟨hmap, hnw, hall⟩ := hha b hb
+      refine ⟨hmap, hnw, fun i hi ↦ ?_⟩
+      obtain ⟨h1, h2, h3⟩ := hall i hi
+      refine ⟨?_, h2, fun hs ↦ ?_⟩
+      · rcases h1 with h | h | h
+        · exact .inl h
+        · exact .inr (.inl (isNone_of_kept hk01 h))
+        · exact h.elim
+      · obtain ⟨hm0, hno, -⟩ := out_window H.toHFrame hr1 hs h3
+        rcases h1 with h | h | h
+        · exact hno h
+        · exact not_isNone_of_isSome (hk01 _ hm0) h
+        · exact h
     refine ⟨⟨rc_frame hA hAborn (fun r b n hb i hi ↦ ?_) chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
       (fun _ h ↦ by cases h), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
       (fun q hq ↦ by cases hq),
       fun a ha ↦ .inl (covered_all (gC_gok [] [] resErr _ _) hcov (ha.elim id False.elim)),
       hgh, hdf2, hcap, σ', eb, ⟨hk01.trans hrt.1.2, hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, fun b hb ↦ ?_, ?_, htagW ?_⟩
+        fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, fun b ↦ ?_, hfresh, ?_, htagW ?_⟩
     · -- the frame, mapped at the entry
       rw [hreg] at hb
       have hr0 : r < 1 := (List.getElem?_eq_some_iff.mp hb).1
@@ -239,23 +262,6 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : OpPre c)
         · rcases List.mem_append.1 hb with hb | hb
           · exact .inl ⟨(H.on.held.live b hb).1, fun h ↦ by cases h⟩
           · exact .inr hb
-    · -- the error's blocks, handed out
-      rw [tableNew_self, List.append_nil] at hb
-      rcases List.mem_append.1 hb with hb | hb
-      · exact .inl hb
-      · obtain ⟨hmap, hnw, hall⟩ := hha b hb
-        refine .inr ⟨hmap, hnw, fun i hi ↦ ?_⟩
-        obtain ⟨h1, h2, h3⟩ := hall i hi
-        refine ⟨?_, h2, fun hs ↦ ?_⟩
-        · rcases h1 with h | h | h
-          · exact .inl h
-          · exact .inr (.inl (isNone_of_kept hk01 h))
-          · exact h.elim
-        · obtain ⟨hm0, hno, -⟩ := out_window H.toHFrame hr1 hs h3
-          rcases h1 with h | h | h
-          · exact hno h
-          · exact not_isNone_of_isSome (hk01 _ hm0) h
-          · exact h
     · -- the error at `192(%rsp)`
       refine ⟨cap, ptr, 6, 0, 0, hcapW, hlt, hptr, htagW fun i _ ↦ addr_add _ 24 i,
         fun h ↦ absurd h (by decide), ?_⟩
@@ -345,22 +351,29 @@ theorem rows_at (H : OpPre c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty = dirty
       rw [hpe] at this
       exact not_isNone_of_isSome this h
 
-/-- **The error exit** from the handler's end, the body and the rows. -/
-theorem opErrOut_of (H : OpPre c) {tag : Nat} {m : MachineData} (hE : OpEnd c (fw c) m)
+/-- **The error exit `e`** from the handler's end, the body, the rows and the exit's registers. -/
+theorem opErrOut_of (H : OpPre c) {tag e : Nat} {m : MachineData} (hE : OpEnd c (fw c) m)
     (hb : ErrBody c.toHCtx tag m)
     (hrows : ∀ σ' : RtState, (∀ b ∈ rowBlocks c.rs, b ∈ σ'.live) →
-      RowsAt σ' m.dmem c.R c.s.seg c.rs) :
-    OpErrOut c (fw c) tag m := by
-  obtain ⟨σ', eb, hfr, hH, hls, hhd, hres⟩ := hb
+      RowsAt σ' m.dmem c.R c.s.seg c.rs) (hR : ErrExitRegs c e m) :
+    OpErrOut c (fw c) tag e m := by
+  obtain ⟨σ', eb, hfr, hH, hls, hfresh, hres⟩ := hb
   have hrl : ∀ b ∈ rowBlocks c.rs, b ∈ c.σ.live := fun b hb ↦ (H.rows.live b hb).1
+  have hpos := ErrAt.pos hres.1
+  have hnot : ∀ b ∈ eb, b ∉ c.h.blocks ++ rowBlocks c.rs ++ tableNew c.tb c.tb :=
+    fresh_not_mem H.on.rt.2.2.1 (fun z hz ↦ by
+      rw [tableNew_self, List.append_nil] at hz
+      rcases List.mem_append.1 hz with hz | hz
+      · exact (H.on.held.live z hz).1
+      · exact hrl z hz) hpos fun b hb p hp ↦ (hfresh b hb).fresh hp
   have hlive' : ∀ b ∈ rowBlocks c.rs, b ∈ σ'.live := fun b hb ↦ by
     rw [hls b]
     by_cases hh : b ∈ c.h.blocks
     · exact .inr (List.mem_append_left _ (List.mem_append_left _ hh))
     · exact .inl ⟨hrl b hb, hh⟩
   refine { hE with err := ⟨σ', c.h, c.s, c.tb, c.rs, eb, ⟨hfr.mono (fun p hp ↦ ?_)
-    (fun p hp ↦ .inl hp), hH, rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_⟩,
-    hrows σ' hlive', hres⟩ }
+    (fun p hp ↦ .inl hp), hH, rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_,
+    fun _ he ↦ he, fun b hb z hz ↦ ?_⟩, hrows σ' hlive', hres.1, hres.2, hnot⟩, regs := hR }
   · rcases hp with h | h | h
     · exact .inl h
     · exact .inr (.inl h)
@@ -388,13 +401,18 @@ theorem opErrOut_of (H : OpPre c) {tag : Nat} {m : MachineData} (hE : OpEnd c (f
     · exact .inl (List.mem_append_left _ hb)
     · rcases List.mem_append.1 hb with hb | hb
       · exact .inl (List.mem_append_right _ hb)
-      · rcases hhd b (by rw [tableNew_self, List.append_nil]; exact List.mem_append_right _ hb)
-          with h | ⟨hm, hnw, hall⟩
-        · exact .inl (List.mem_append_left _ h)
-        · exact .inr ⟨hm, hnw, fun i hi ↦ ⟨((hall i hi).1).imp_right (·.imp_right .inl),
-            (hall i hi).2⟩⟩
+      · obtain ⟨hm, hnw, hall⟩ := hfresh b hb
+        exact .inr ⟨hm, hnw, fun i hi ↦ ⟨((hall i hi).1).imp_right (·.imp_right False.elim),
+          (hall i hi).2⟩⟩
   · rw [tableNew_self] at hb
     cases hb
+  · -- the rows' blocks and the error's apart from the machine's
+    rw [tableNew_self, List.append_nil] at hz
+    rcases List.mem_append.1 hb with hb | hb
+    · exact H.rowsSeg b hb z (mem_segRegions hz)
+    · exact H.on.held.apart_fresh (tb := c.tb) H.on.rt.2.2.1 (o := []) (fun _ h ↦ by cases h)
+        (List.mem_append_left _ hz) (fun _ h ↦ by cases h) (hfresh b hb).2.1 (hpos b hb)
+        fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)
 
 /-! ## The body across the store of `ac` -/
 
@@ -426,7 +444,7 @@ theorem acSlot_frame (H : OpPre c) {p : BitVec 64} (h : acSlot c p) :
 theorem errBody_of_frame (H : OpPre c) {tag : Nat} {m1 m2 : MachineData}
     (h : ErrBody c.toHCtx tag m1) (hk : Kept m1.dmem m2.dmem)
     (he : ∀ p, ¬ acSlot c p → m2.dmem.get? p = m1.dmem.get? p) : ErrBody c.toHCtx tag m2 := by
-  obtain ⟨σ', eb, ⟨hk0, hinv, hla, hso, hown, hgs⟩, hH, hls, hhd,
+  obtain ⟨σ', eb, ⟨hk0, hinv, hla, hso, hown, hgs⟩, hH, hls, hfr,
     ⟨cap, ptr, tg, cap', ptr', h1, h2, h3, h4, h5, h6⟩, hw⟩ := h
   -- `48(%rsp)` is not the runtime's after the call.
   have hXo : ∀ p, acSlot c p → ¬ σ'.own p := fun p hp ho ↦ by
@@ -449,7 +467,7 @@ theorem errBody_of_frame (H : OpPre c) {tag : Nat} {m1 m2 : MachineData}
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside (W := acSlot c) hgs (fun p hp ↦ he p hp)
       fun l hl i hi hx ↦ H.frame.got l hl i hi (acSlot_frame H hx)⟩,
     hH.agree hk fun p hp ↦ he p fun hx ↦ foot_not_frame H.on.held H.frame hp (acSlot_frame H hx),
-    hls, fun b hb ↦ (hhd b hb).imp_right fun hd ↦ ⟨fun i hi ↦ hk _ (hd.1 i hi), hd.2⟩,
+    hls, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hfr b hb).1 i hi), (hfr b hb).2⟩,
     ⟨⟨cap, ptr, tg, cap', ptr', h1.of_agree (hag e192 (by decide) (by decide)), h2,
       h3.of_agree (hag (eo 8) (by decide) (by decide)), h4.of_agree (hag (eo 24) (by decide)
         (by decide)),
@@ -461,14 +479,15 @@ theorem errBody_of_frame (H : OpPre c) {tag : Nat} {m1 m2 : MachineData}
     · exact (he p hx).trans (hso p hp)
 
 /-- **From the cut after `ExecError::new` to its error exit `e`**: the leaf at `e`, its writes
-at most `48(%rsp)`; the handler ends with `OpErrOut`, the error stored. -/
+at most `48(%rsp)`, holding the registers the exit copies from (`exitSyms`); the handler ends
+with `OpErrOut`, the error stored. -/
 theorem err_out (H : OpPre c) {ret e : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 8 (Out c.toHCtx) NoH (afterErr ret) (PE c) g st) {S : SState}
     (hm : Match ((afterErr ret).envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + e))
     {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] (afterErr ret) (exitErr e) 1 S lim = true)
     (hcov : ((afterErr ret).dirty ++ lim).all (covered [] [] (afterErr ret) (exitErr e)) = true)
-    (hlim : ∀ q ∈ lim, q = (0, 56, 64)) :
-    OpErrOut c (fw c) (faultTag .outOfMemory) st'.data := by
+    (hlim : ∀ q ∈ lim, q = (0, 56, 64)) (hS : exitSyms e S = true) :
+    OpErrOut c (fw c) (faultTag .outOfMemory) e st'.data := by
   obtain ⟨hg, hdf, -, hbody⟩ := hA.p
   have hreg : ((afterErr ret).envAt k g st.data).regions = [(c.R - 8#64, frameBytes + 8)] := by
     rw [regions_rs (k := k) rfl, hg.base]
@@ -495,8 +514,73 @@ theorem err_out (H : OpPre c) {ret e : Nat} {g : Nat → BitVec 64} {st st' : Ma
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) hcov
         (ha.elim id False.elim))) hg'
-  exact opErrOut_of H (op_end H rfl rfl rfl hB hg' (hm.df.trans hdf))
-    (errBody_of_frame H hbody (hm.kept_ro hA.wf) hsame) fun σ' hl ↦ rows_at H rfl rfl hB hg' hl
+  -- The registers the exit copies from.
+  set env := (afterErr ret).envAt k g st.data with henv
+  have hreg0 : env.regions[0]? = some (c.R - 8#64, frameBytes + 8) := by rw [hreg]; rfl
+  have hb0 : env.base 0 = c.R - 8#64 := Env.base_eq hreg0
+  -- Bytes of the frame from `192(%rsp)` on are none of `48(%rsp)`'s: kept by the leaf.
+  have hkeep : ∀ {o n : Nat}, 192 ≤ o → o + n ≤ frameBytes → ∀ i < n,
+      st'.data.dmem.get? (c.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
+        st.data.dmem.get? (c.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun ho hn i hi ↦ by
+    rw [addr_add]
+    exact hsame _ (not_acSlot H (by omega) (by omega))
+  -- The error's word at `192(%rsp)`, ghost 40 of the cut.
+  have hw192 : WordAt st'.data.dmem (c.R + 192#64) 8 ((Sym.var 40).eval env).toNat := by
+    have hk := hA.m.known ⟨0, 200, 8, .var 40⟩ (by exact List.mem_singleton_self _)
+    have hw : WordAt st.data.dmem (c.R + 192#64) 8 ((Sym.var 40).eval env).toNat :=
+      wordAt_of_digits (by have := ((Sym.var 40).eval env).isLt; simpa using this) fun i hi ↦ by
+        have e : c.R + 192#64 + BitVec.ofNat 64 i = env.base 0 + BitVec.ofNat 64 (200 + i) := by
+          rw [hb0, ← addr_add, sub8_add _ 200 (by decide)]
+        rw [e]
+        exact (hk i hi).trans (by rw [ProverAsm.Runtime.LibcWitness.byteOf_eq])
+    exact hw.of_agree (hkeep (o := 192) (by decide) (by decide))
+  -- The error's `u32` at `200(%rsp)`.
+  have hf2 := frame_sub H.toHFrame (j := 208) (n := 4) (by decide) (by decide) (by decide)
+  have hw200 : WordAt st'.data.dmem (c.R + 200#64) 4 (env.load 0 208 4).toNat := by
+    have h := WalkMem.wordAt_load (env := env) (r := 0) (o := 208) (n := 4) hb0
+      (by
+        rw [sub8_add _ 208 (by decide)]
+        exact fun i hi ↦ hA.kept _ (frame_byte H.toHFrame (hf2.2.2 _ (inRange_off0 hi))).1)
+      (by decide)
+    rw [sub8_add _ 208 (by decide)] at h
+    exact h.of_agree (hkeep (o := 200) (by decide) (by decide))
+  have hlt : (env.load 0 208 4).toNat < 2 ^ 32 := by
+    rw [← hw200.2]
+    exact ProverX64V3Clmul.Trace.wordOf_lt' _ _ _
+  have hrax : S.reg .rax = some (.var 40) →
+      WordAt st'.data.dmem (c.R + 192#64) 8 (reg st'.data .rax).toNat := fun h ↦ by
+    show WordAt _ _ 8 (st'.data.regs.get64 .rax).toNat
+    rw [hm.regs .rax _ h]
+    exact hw192
+  have hld : ∀ r, S.reg r = some (.load 0 208 4) →
+      WordAt st'.data.dmem (c.R + 200#64) 4 ((reg st'.data r).setWidth 32).toNat := fun r h ↦ by
+    show WordAt _ _ 4 ((st'.data.regs.get64 r).setWidth 32).toNat
+    rw [hm.regs r _ h, BitVec.toNat_setWidth]
+    show WordAt _ _ 4 ((env.load 0 208 4).toNat % 2 ^ 32)
+    rw [Nat.mod_eq_of_lt hlt]
+    exact hw200
+  have h48 : (∀ i < 8, findWrite 0 (56 + i) S.mem = some (.load 0 208 4, i)) →
+      ∃ v, WordAt st'.data.dmem (c.R + 200#64) 4 v ∧ WordAt st'.data.dmem (c.R + 48#64) 8 v :=
+    fun hw ↦ by
+      have hb := hm.bytesAt_write (r := 0) (o := 56) (n := 8) (b := c.R - 8#64)
+        (sz := frameBytes + 8) hreg0 (by decide) hw
+      rw [sub8_add _ 56 (by decide)] at hb
+      exact ⟨_, hw200, ProverAsm.Runtime.LibcWitness.wordAt_of_byteOf hb⟩
+  have hR : ErrExitRegs c e st'.data := by
+    rcases (show e = 9660 ∨ e = 9884 ∨ e = 9927 ∨ (e ≠ 9660 ∧ e ≠ 9884 ∧ e ≠ 9927) by omega)
+      with rfl | rfl | rfl | ⟨h1, h2, h3⟩
+    · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq] at hS
+      exact ⟨hrax hS.1, hld _ hS.2⟩
+    · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range]
+        at hS
+      exact ⟨hrax hS.1, h48 hS.2⟩
+    · simp only [exitSyms, Bool.and_eq_true, beq_iff_eq] at hS
+      exact ⟨hrax hS.1, hld _ hS.2⟩
+    · unfold ErrExitRegs
+      split <;> trivial
+  exact opErrOut_of H (op_end H rfl rfl rfl rfl hB hg' (hm.df.trans hdf))
+    (errBody_of_frame H hbody (hm.kept_ro hA.wf) hsame) (fun σ' hl ↦ rows_at H rfl rfl hB hg' hl)
+    hR
 
 end
 

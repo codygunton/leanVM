@@ -54,7 +54,7 @@ theorem next_leaves : run code nextJt [4470, 256] 250 (handlerS [] [] [] []) =
 theorem next_leaf : wNext.S0.mem = [] ∧ wNext.S0.reg .rsi = some nextI ∧
     wNext.S0.reg .r10 = some (.ptr 4 0) ∧ wNext.S0.reg .rsp = some (.ptr 0 8) ∧
     wNext.S0.reg .r15 = some (.reg .r15) := by
-  heavy_decide
+  decide +kernel
 
 variable [Host] {k : Nat} {c : Ctx} {a : Start}
 

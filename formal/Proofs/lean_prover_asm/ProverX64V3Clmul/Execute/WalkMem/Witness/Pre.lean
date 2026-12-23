@@ -253,7 +253,7 @@ theorem walkMemErrConsts_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
     exact ⟨j, by omega, by omega, hs⟩
   · obtain ⟨r, hr, hin⟩ := hp
     obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
-    have := inSec_toNat hs hj2 hin
+    have := inSec_toNat hs (by omega) hin
     refine ⟨fun hw ↦ ?_, fun hrd ↦ ?_⟩
     · rcases walkW_lo hw with h | h <;> wnum
     · have := wReads_iff.mp hrd

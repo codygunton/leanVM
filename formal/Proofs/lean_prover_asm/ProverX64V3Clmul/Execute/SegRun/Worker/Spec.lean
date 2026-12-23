@@ -26,7 +26,7 @@ public section
 variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {k : Nat}
 
 /-- **The body's steps**: from each cut of a segment's body, nodes `2` to `46`. -/
-def BodySteps (k : Nat) (c : Call T) : Prop :=
+@[expose] def BodySteps (k : Nat) (c : Call T) : Prop :=
   ∀ j, 2 ≤ j → j ≤ 46 → ∀ g st, At2 k c.m0 frameSize c.Out (heap c j) (node j) (fact c j) g st →
     Goal k c j g st
 
@@ -87,13 +87,15 @@ theorem step (hp : Placed code k) {c : Call T} (he : c.Entry) (hmal : MallocSpec
 segment's body stepping (`BodySteps`). -/
 theorem worker_spec_of (hp : Placed code k) {K : WalkKit T} {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S)
-    (hbody : ∀ c : Call T, c.K = K → c.rt = rt → c.S = S → c.Entry → BodySteps k c) :
+    (hbody : ∀ c : Call T, c.K = K → c.rt = rt → c.S = S → c.Entry →
+      WorkerRoom c.plan c.s c.p c.bs c.m0 → BodySteps k c) :
     WorkerSpec K rt S := by
-  intro σ plan s p bs E hc hd ha hp' hs hcv es pcs pg n m0 hpre
+  intro σ plan s p bs E hc hd ha hp' hs hcv es pcs pg n m0 ⟨hpre, hroom⟩
   let c : Call T := ⟨K, rt, S, σ, plan, s, p, bs, E, hc, hd, ha, hp', hs, hcv, es, pcs, pg, n, m0⟩
   have he : c.Entry := hpre
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
-  refine (Cfg.spec2 node (heap c) (fact c) (μ c) (step hp he hmal (hbody c rfl rfl rfl he))
+  refine (Cfg.spec2 node (heap c) (fact c) (μ c)
+    (step hp he hmal (hbody c rfl rfl rfl he hroom))
     (j := 0) (entry_at he)).mono fun st h ↦ ?_
   rcases h with h | h
   · exact .inl h

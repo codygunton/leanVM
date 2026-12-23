@@ -9,8 +9,6 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `Prediction::args` (x86-64): the walks from the cuts (`Args.Cuts`)
@@ -265,62 +263,62 @@ theorem ok_ent :
     edgeOk2 σEmpty entry finish 7 wEnt.S1 lim0 = true ∧
     (entry.dirty ++ lim0).all (covered σEmpty [] entry finish) = true ∧
     wEnt.S2.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_rehashed :
     edgeOk2 σStart rehashed head 7 wRehashed.S0 lim0 = true ∧
     (rehashed.dirty ++ lim0).all (covered σStart [] rehashed head) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_head :
     edgeOk2 σPow1 head cell 8 wHead.S0 lim0 = true ∧
     (head.dirty ++ lim0).all (covered σPow1 [] head cell) = true ∧
     edgeOk2 σPow head powMul 8 wHead.S1 lim0 = true ∧
     (head.dirty ++ lim0).all (covered σPow [] head powMul) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_powMul :
     edgeOk2 [] powMul powSq 8 wPowMul.S0 lim0 = true ∧
     (powMul.dirty ++ lim0).all (covered [] [] powMul powSq) = true ∧
     edgeOk2 σMul powMul powSq 8 wPowMul.S1 lim0 = true ∧
     (powMul.dirty ++ lim0).all (covered σMul [] powMul powSq) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_powSq :
     edgeOk2 σHalf powSq cell 8 wPowSq.S0 lim0 = true ∧
     (powSq.dirty ++ lim0).all (covered σHalf [] powSq cell) = true ∧
     edgeOk2 σHalf powSq powMul 8 wPowSq.S0 lim0 = true ∧
     (powSq.dirty ++ lim0).all (covered σHalf [] powSq powMul) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_cell :
     edgeOk2 σCell cell scaled 7 wCell.S1 lim0 = true ∧
     (cell.dirty ++ lim0).all (covered σCell [] cell scaled) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_scaled :
     edgeOk2 σProbe scaled group 7 wScaled.S0 lim0 = true ∧
     (scaled.dirty ++ lim0).all (covered σProbe [] scaled group) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_group :
     edgeOk2 σLoad group loaded 7 wGroup.S0 lim0 = true ∧
     (group.dirty ++ lim0).all (covered σLoad [] group loaded) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_loaded :
     edgeOk2 σNoHit loaded special 7 wLoaded.S0 lim0 = true ∧
     (loaded.dirty ++ lim0).all (covered σNoHit [] loaded special) = true ∧
     edgeOk2 σHits loaded hits 7 wLoaded.S0 lim0 = true ∧
     (loaded.dirty ++ lim0).all (covered σHits [] loaded hits) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_hits :
     edgeOk2 σNextHit hits hits 7 wHits.S1 lim0 = true ∧
     (hits.dirty ++ lim0).all (covered σNextHit [] hits hits) = true ∧
     edgeOk2 [] hits special 7 wHits.S1 lim0 = true ∧
     (hits.dirty ++ lim0).all (covered [] [] hits special) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_special :
     edgeOk2 σSlotFound special slot 7 wSpecial.S0 lim0 = true ∧
@@ -333,37 +331,37 @@ theorem ok_special :
     (special.dirty ++ lim0).all (covered σSlotNew [] special slot) = true ∧
     edgeOk2 σNextNew special group 7 wSpecial.S4 lim0 = true ∧
     (special.dirty ++ lim0).all (covered σNextNew [] special group) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_slot :
     edgeOk2 σFix slot fixup 7 wSlot.S0 lim0 = true ∧
     (slot.dirty ++ lim0).all (covered σFix [] slot fixup) = true ∧
     edgeOk2 σInsert slot insert 7 wSlot.S1 lim0 = true ∧
     (slot.dirty ++ lim0).all (covered σInsert [] slot insert) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_fixup :
     edgeOk2 σInsertFix fixup insert 7 wFixup.S0 lim0 = true ∧
     (fixup.dirty ++ lim0).all (covered σInsertFix [] fixup insert) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_insert :
     edgeOk2 σMirror insert mirror 7 wInsert.S0 limI = true ∧
     ([(0, 0, frameSize)]).all (covered σMirror [] insert mirror) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_mirror :
     edgeOk2 σDone mirror finish 7 wMirror.S0 limM = true ∧
     ([(0, 0, frameSize)]).all (covered σDone [] mirror finish) = true ∧
     edgeOk2 σNext mirror head 7 wMirror.S0 limM = true ∧
     ([(0, 0, frameSize)]).all (covered σNext [] mirror head) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_finish :
     exitOk frameSize finish.toCut wFinish.S0 (.var 16) limF = true ∧
     (∀ i < 32, findWrite 1 i wFinish.S0.mem =
       some ([Sym.var 34, .var 35, .var 36, .var 37].getD (i / 8) (.lit 0), i % 8)) := by
-  heavy_decide
+  decide +kernel
 
 end
 

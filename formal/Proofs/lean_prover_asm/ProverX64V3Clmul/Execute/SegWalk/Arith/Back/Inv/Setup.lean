@@ -247,8 +247,8 @@ theorem Pre.wrF_frame (P : r.Pre) {p : BitVec 64} (h : r.WrF p) :
   have e : (r.c.R + 1152#64).toNat = r.c.R.toNat + 1152 := by
     rw [show (1152#64 : BitVec 64) = BitVec.ofNat 64 1152 from rfl]
     exact toNat_add_of_lt (by omega)
-  have hw := rowsArea_wide ha
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at hw
+  have ha := rowsArea_wide ha
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at ha
   omega
 
 /-- `WrF` is the handler's frame writes `fw`. -/
@@ -443,14 +443,16 @@ theorem Pre.entry_match (P : r.Pre) : Match (E.envAt k r.gE r.m) E.S r.m := by
   obtain ⟨w0, w1, w2⟩ := P.pre.vcW
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ P.bounds_ok b0 b1 p hp)
-  · simp only [E, Inv.mk, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl
+  · simp only [E, Inv.mk, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · show rspOf r.m = (E.envAt k _ r.m).base 0 + BitVec.ofInt 64 8
       rw [b0, P.pre.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · exact (hfx.regs .r12).symm
     · exact (hfx.regs .rbp).symm
     · exact (hfx.regs .r13).symm
     · exact (hfx.regs .r14).symm
+    · exact (hfx.regs .r15).symm
   · change r.m.dmem.get? ((E.envAt k _ r.m).base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval (E.envAt k _ r.m)) i)
     simp only [E, Inv.mk, vcW, lkW, List.cons_append, List.nil_append, List.mem_cons,

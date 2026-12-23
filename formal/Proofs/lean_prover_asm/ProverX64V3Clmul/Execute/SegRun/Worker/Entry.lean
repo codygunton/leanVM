@@ -62,16 +62,19 @@ theorem entry_clean (he : c.Entry) {r : Nat} {b : BitVec 64} {n : Nat}
 theorem entry_out (he : c.Entry) {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : (entry.regions (gE c))[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬c.Out (b + BitVec.ofNat 64 i) := by
-  refine Call.Entry.not_out (entry_clean he hr) hi ?_
+  have hrc := entry_clean he hr
   rw [entry_regions] at hr
+  refine Call.Entry.not_out hrc hi ?_ ?_ <;>
   match r, hr with
-  | 0, hr => cases hr; exact he.frame_notW hi
-  | 1, hr => cases hr; rw [he.envReg]; exact he.read_notW (.inl ⟨_, Call.env_mem, inRange_of_lt _ hi⟩)
-  | 2, hr => cases hr; exact he.got_notW (by decide) hi
-  | 3, hr => cases hr; exact he.got_notW (by decide) hi
-  | 4, hr => cases hr; exact he.got_notW (by decide) hi
-  | 5, hr => cases hr; exact he.got_notW (by decide) hi
-  | 6, hr => cases hr; exact he.read_notW (.inl ⟨_, Call.empty_mem, inRange_of_lt _ hi⟩)
+  | 0, hr => cases hr; first | exact he.frame_notW hi | exact he.frame_notTab hi
+  | 1, hr => cases hr; rw [he.envReg]; first
+      | exact he.read_notW (.inl ⟨_, Call.env_mem, inRange_of_lt _ hi⟩)
+      | exact he.read_notTab (.inl ⟨_, Call.env_mem, inRange_of_lt _ hi⟩)
+  | 2, hr | 3, hr | 4, hr | 5, hr =>
+    cases hr; first | exact he.got_notW (by decide) hi | exact he.got_notTab (by decide) hi
+  | 6, hr => cases hr; first
+      | exact he.read_notW (.inl ⟨_, Call.empty_mem, inRange_of_lt _ hi⟩)
+      | exact he.read_notTab (.inl ⟨_, Call.empty_mem, inRange_of_lt _ hi⟩)
 
 end
 

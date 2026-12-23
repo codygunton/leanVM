@@ -62,6 +62,10 @@ structure LoopKit where
   /-- An op's fields lie in its 48 bytes. -/
   opAt_frame : ∀ d d' a op, OpAt d a op →
     (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
+  /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
+  the word at `8`. -/
+  opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
+    WordAt d (q + 4#64) 4 a ∧ WordAt d (q + 8#64) 4 b ∧ WordAt d (q + 12#64) 4 c
 
 /-! ## The call -/
 
@@ -363,6 +367,11 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   jt : SegJtAt d ∧ ∀ r ∈ segJtRegions, NoWrap r.1 r.2 ∧ NotOwned s.σ [r] ∧ GotApart r.1 r.2 ∧
     (∀ q ∈ s.regions c, Apart r.1 r.2 q.1 q.2) ∧ OffTable s.tb [r] ∧
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
+  /-- The strings `ExecError::new` reads (`ErrBytesAt`): read-only data, none the runtime's, apart
+  from the loop's regions, `TABLE` and its blocks, and the callees' stack. -/
+  errConsts : ErrBytesAt d ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧ NotOwned s.σ [r] ∧
+    (∀ q ∈ s.regions c, Apart r.1 r.2 q.1 q.2) ∧ OffTable s.tb [r] ∧
+    Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
   live : BlocksLive s.σ d s.blocks
   mapped : ∀ r ∈ c.fixedRegs, Mapped d r.1 r.2
   disj : Disjoint (s.regions c)
@@ -374,9 +383,10 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧ ¬ TableMem s.tb p ∧
     ¬ InRange (c.R - BitVec.ofNat 64 (c.hS + 8)) (c.hS + 16) p
   pos : ∀ b ∈ s.blocks, 0 < b.2
-  /-- The loop's blocks apart from the read-only data its calls read (`RoByte`). The static empty
-  groups are not `RoByte`'s: `emptyOff` states them apart. -/
-  blocksRo : ∀ b ∈ s.blocks, ∀ p, InRange b.1 b.2 p → ¬ SegWalk.RoByte p
+  /-- The fixed regions past the frame and the loop's blocks apart from the read-only data its
+  calls read (`RoByte`): what a step writes there is no constant. The static empty groups are not
+  `RoByte`'s: `emptyOff` states them apart. -/
+  regionsRo : ∀ r ∈ c.fixedRegs.tail ++ s.blocks, ∀ p, InRange r.1 r.2 p → ¬ SegWalk.RoByte p
   stack : ∀ r ∈ s.blocks ++ c.fixedRegs.tail,
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
 
@@ -385,6 +395,16 @@ theorem Held.rowsEmpty [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Hel
     ∀ b ∈ rowBlocks s.rs, ∀ e ∈ emptyCtrls s.h, Apart b.1 b.2 e 16 := fun b hb e he ↦ by
   have := H.emptyOff e he b (List.mem_append_right _ (by simp [LS.blocks, hb]))
   unfold Apart at this ⊢; omega
+
+/-- The loop's blocks apart from the read-only data (`Held.regionsRo`). -/
+theorem Held.blocksRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+    ∀ b ∈ s.blocks, ∀ p, InRange b.1 b.2 p → ¬ SegWalk.RoByte p := fun b hb ↦
+  H.regionsRo b (List.mem_append_right _ hb)
+
+/-- The fixed regions past the frame apart from the read-only data (`Held.regionsRo`). -/
+theorem Held.fixedRo [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem} (H : Held c s d) :
+    ∀ r ∈ c.fixedRegs.tail, ∀ p, InRange r.1 r.2 p → ¬ SegWalk.RoByte p := fun r hr ↦
+  H.regionsRo r (List.mem_append_left _ hr)
 
 /-- **At a state of the loop**: RSP `R` (16-aligned), the direction flag clear, the segment's
 machine on its segment for calls with `hS` bytes of stack (and the return slot) (`SegOn`), the

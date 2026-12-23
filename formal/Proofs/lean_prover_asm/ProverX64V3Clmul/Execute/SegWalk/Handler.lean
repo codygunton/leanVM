@@ -166,6 +166,9 @@ keeps it (`SitesFoot.step`). The sites lie in read-only data; `SitesFoot.of_site
 structure SitesFoot [Kraken.Labels] (c : HCtx) (P : BitVec 64 → Prop) : Prop where
   sites : ∀ d : DataMem, (∀ p, P p → d.get? p = c.m0.dmem.get? p) →
     SitesAt d (BitVec.ofNat 64 c.prog)
+  /-- The sites' bytes (`sitesFoot`) in such memory are among `P`. -/
+  foot : ∀ d : DataMem, (∀ p, P p → d.get? p = c.m0.dmem.get? p) →
+    ∀ q, sitesFoot d (BitVec.ofNat 64 c.prog) q → P q
   mapped : ∀ p, P p → (c.m0.dmem.get? p).isSome
   notOwned : ∀ p, P p → ¬ c.σ.own p
   seg : ∀ p, P p → ¬ SegW c.sa c.h c.s.seg c.pg c.n p
@@ -178,6 +181,15 @@ structure HCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
   r10 : reg c.m0 .r10 = c.sa
   locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   sites : ∃ P, SitesFoot c P
+  /-- The strings `ExecError::new` reads (`ErrBytesAt`): not wrapping, apart from the callees'
+  stack and return slot; none of their bytes the runtime's, the handler's (`c.W`: its callees'
+  stack and the frame), the segment's (`SegW`) or `TABLE`'s, so that a step keeps them
+  (`HCore.errConstsAt_step`). -/
+  errConsts : ErrBytesAt c.m0.dmem ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧
+    Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
+    ∀ i < r.2, ¬ c.σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ c.W (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ SegW c.sa c.h c.s.seg c.pg c.n (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ TableMem c.tb (r.1 + BitVec.ofNat 64 i)
 
 /-- **A hint handler's precondition** at its entry `c.m0`: `HCore`, RDI the hint, the hint's
 40 bytes. -/
@@ -238,36 +250,58 @@ theorem SitesFoot.of_sitesAt (hs : SitesAt c.m0.dmem (BitVec.ofNat 64 c.prog))
     (hap : ∀ q, sitesFoot c.m0.dmem (BitVec.ofNat 64 c.prog) q →
       ¬ c.σ.own q ∧ ¬ SegW c.sa c.h c.s.seg c.pg c.n q ∧ ¬ TableMem c.tb q ∧ ¬ c.W q) :
     SitesFoot c (sitesFoot c.m0.dmem (BitVec.ofNat 64 c.prog)) :=
-  ⟨fun _ he ↦ hs.of_foot he, fun _ hq ↦ hs.foot_mapped hq, fun q hq ↦ (hap q hq).1,
+  ⟨fun _ he ↦ hs.of_foot he, fun _ he _ hq ↦ sitesFoot_of_agree he hq,
+    fun _ hq ↦ hs.foot_mapped hq, fun q hq ↦ (hap q hq).1,
     fun q hq ↦ (hap q hq).2.1, fun q hq ↦ (hap q hq).2.2.1, fun q hq ↦ (hap q hq).2.2.2⟩
+
+/-- **A step from the handler's entry keeps a byte** of data memory that is none of the
+runtime's, the segment's (`SegW`), `TABLE`'s or the step's own writes `W`. -/
+theorem SegStep.keeps_entry {S : Nat} {W : BitVec 64 → Prop} {σ' : RtState} {h' : SegHdrs}
+    {s' : SegMem GPow} {tb' : Option GPowHdr} {m : MachineData}
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ' h' s' tb' c.m0 m)
+    {p : BitVec 64} (hm : (c.m0.dmem.get? p).isSome) (ho : ¬ c.σ.own p)
+    (hseg : ¬ SegW c.sa c.h c.s.seg c.pg c.n p) (htb : ¬ TableMem c.tb p) (hW : ¬ W p) :
+    m.dmem.get? p = c.m0.dmem.get? p := by
+  refine hs.frame.2.2.2.1 p fun h ↦ ?_
+  rcases h with ho' | (hw | ht | hw) | hb | hn
+  · exact ho ho'
+  · exact hseg hw
+  · rcases ht with ht | ⟨x, hx, hin⟩
+    · exact htb (.inl ht)
+    · cases htb' : c.tb with
+      | some y =>
+        rw [hs.table (by rw [htb']; rfl), htb'] at hx
+        exact htb (.inr ⟨x, by rw [htb', hx], hin⟩)
+      | none =>
+        obtain ⟨b, hb, hpb⟩ := hin
+        have hnew : b ∈ tableNew c.tb tb' := by rw [htb', hx]; exact hb
+        rcases (handed_byte (hs.tableHanded b hnew) hpb).1 with ho' | hn | hb'
+        · exact ho ho'
+        · exact absurd hm (by simpa using hn)
+        · exact hseg (segW_of_blocks hb')
+  · exact hW hw
+  · exact hseg (segW_of_blocks hb)
+  · exact absurd hm (by simpa using hn)
+
+/-- **A byte the runtime does not own at the handler's entry** stays not its own across a step,
+if it was data memory and none of the segment's. -/
+theorem SegStep.not_own_entry {S : Nat} {W : BitVec 64 → Prop} {σ' : RtState} {h' : SegHdrs}
+    {s' : SegMem GPow} {tb' : Option GPowHdr} {m : MachineData}
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ' h' s' tb' c.m0 m)
+    {p : BitVec 64} (hm : (c.m0.dmem.get? p).isSome) (ho : ¬ c.σ.own p)
+    (hseg : ¬ SegW c.sa c.h c.s.seg c.pg c.n p) : ¬ σ'.own p := fun ho' ↦ by
+  rcases hs.own ho' with h | h | h
+  · exact ho h
+  · exact absurd hm (by simpa using h)
+  · exact hseg (segW_of_blocks h)
 
 /-- **A step from the handler's entry keeps the sites' bytes**, whatever it writes beside them. -/
 theorem SitesFoot.step (hP : SitesFoot c P) {S : Nat} {W : BitVec 64 → Prop} {σ' : RtState}
     {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr} {m : MachineData}
     (hW : ∀ p, P p → ¬ W p)
     (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb W σ' h' s' tb' c.m0 m)
-    {p : BitVec 64} (hp : P p) : m.dmem.get? p = c.m0.dmem.get? p := by
-  have hseg := hP.seg p hp
-  refine hs.frame.2.2.2.1 p fun h ↦ ?_
-  rcases h with ho | (hw | ht | hw) | hb | hn
-  · exact hP.notOwned p hp ho
-  · exact hseg hw
-  · rcases ht with ht | ⟨x, hx, hin⟩
-    · exact hP.table p hp (.inl ht)
-    · cases htb : c.tb with
-      | some y =>
-        rw [hs.table (by rw [htb]; rfl), htb] at hx
-        exact hP.table p hp (.inr ⟨x, by rw [htb, hx], hin⟩)
-      | none =>
-        obtain ⟨b, hb, hpb⟩ := hin
-        have hnew : b ∈ tableNew c.tb tb' := by rw [htb, hx]; exact hb
-        rcases (handed_byte (hs.tableHanded b hnew) hpb).1 with ho | hn | hb'
-        · exact hP.notOwned p hp ho
-        · exact absurd (hP.mapped p hp) (by simpa using hn)
-        · exact hseg (segW_of_blocks hb')
-  · exact hW p hp hw
-  · exact hseg (segW_of_blocks hb)
-  · exact absurd (hP.mapped p hp) (by simpa using hn)
+    {p : BitVec 64} (hp : P p) : m.dmem.get? p = c.m0.dmem.get? p :=
+  hs.keeps_entry (hP.mapped p hp) (hP.notOwned p hp) (hP.seg p hp) (hP.table p hp) (hW p hp)
 
 /-- **The sites after a step**: in memory that agrees on their bytes with the step's end. -/
 theorem SitesFoot.sitesAt_step (hP : SitesFoot c P) {S : Nat} {W : BitVec 64 → Prop}
@@ -284,6 +318,90 @@ theorem HCore.sitesAt_off (H : HCore c) (d : DataMem)
     SitesAt d (BitVec.ofNat 64 c.prog) :=
   have ⟨_, hP⟩ := H.sites
   hP.sites d fun p hp ↦ hd p fun hin ↦ hP.w p hp (.inr hin)
+
+/-- **The sites' bytes are `ExecError::new`'s to read** at a call (RSP `R - 8`, `S` bytes of
+stack) from memory that agrees with the entry outside the frame (`SitesOff`). -/
+theorem HCore.sitesOff (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
+    SitesOff c.σ m c.S (BitVec.ofNat 64 c.prog) := by
+  obtain ⟨P, hP⟩ := H.sites
+  intro q hq
+  have hPq := hP.foot m.dmem (fun p hp ↦ hd p fun hin ↦ hP.w p hp (.inr hin)) q hq
+  refine ⟨hP.notOwned q hPq, fun hs ↦ hP.w q hPq (.inl ?_)⟩
+  unfold scratchRet at hs ⊢
+  rw [hrsp] at hs
+  rw [H.rsp, show c.R - BitVec.ofNat 64 (c.S + 8) = c.R - 8#64 - BitVec.ofNat 64 c.S by
+    rw [BitVec.ofNat_add]; ring]
+  exact Nat.lt_of_lt_of_le hs (by omega)
+
+/-- **The strings `ExecError::new` reads** at a call (RSP `R - 8`, `S` bytes of stack) from memory
+that agrees with the entry outside the frame (`ErrConstsAt`). -/
+theorem HCore.errConstsAt (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
+    ErrConstsAt c.σ m c.S := by
+  refine ⟨fun pr hpr i hi ↦ (hd _ ?_).trans (H.errConsts.1 pr hpr i hi), fun r hr ↦ ?_⟩
+  · exact fun hf ↦
+      ((H.errConsts.2 (addrOf pr.1, pr.2.length) (List.mem_map_of_mem hpr)).2.2 i hi).2.1 (.inr hf)
+  · obtain ⟨hnw, hap, hb⟩ := H.errConsts.2 r hr
+    exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hb i hi).1⟩
+
+/-- A call's stack and return slot (RSP `R - 8`, `S` bytes) are the handler's (`c.W`). -/
+theorem HCore.w_of_scratch (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    {q : BitVec 64} (hs : scratchRet m c.S q) : c.W q := by
+  left
+  unfold scratchRet at hs ⊢
+  rw [hrsp] at hs
+  rw [H.rsp, show c.R - BitVec.ofNat 64 (c.S + 8) = c.R - 8#64 - BitVec.ofNat 64 c.S by
+    rw [BitVec.ofNat_add]; ring]
+  exact Nat.lt_of_lt_of_le hs (by omega)
+
+section
+variable {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}
+  {m m' : MachineData}
+
+/-- **The sites after a step** from the handler's entry, at a call (RSP `R - 8`) from memory that
+agrees with the step's end outside the frame: `SitesAt`, and their bytes `ExecError::new`'s to
+read under the step's runtime (`SitesOff`). -/
+theorem HCore.sitesOff_step (H : HCore c)
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m)
+    (hrsp : rspOf m' = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
+    SitesAt m'.dmem (BitVec.ofNat 64 c.prog) ∧ SitesOff σ' m' c.S (BitVec.ofNat 64 c.prog) := by
+  obtain ⟨P, hP⟩ := H.sites
+  have hag : ∀ p, P p → m'.dmem.get? p = c.m0.dmem.get? p := fun p hp ↦
+    (hd p fun hin ↦ hP.w p hp (.inr hin)).trans (hP.step hP.w hs hp)
+  refine ⟨hP.sites _ hag, fun q hq ↦ ?_⟩
+  have hPq := hP.foot m'.dmem hag q hq
+  exact ⟨hs.not_own_entry (hP.mapped q hPq) (hP.notOwned q hPq) (hP.seg q hPq),
+    fun hsc ↦ hP.w q hPq (H.w_of_scratch hrsp hsc)⟩
+
+/-- **The strings `ExecError::new` reads after a step** from the handler's entry, at a call (RSP
+`R - 8`) from memory that agrees with the step's end outside the frame (`ErrConstsAt` under the
+step's runtime). -/
+theorem HCore.errConstsAt_step (H : HCore c)
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m)
+    (hrsp : rspOf m' = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
+    ErrConstsAt σ' m' c.S := by
+  -- A string's byte: data memory at the entry, kept by the step and the frame's writes.
+  have hbyte : ∀ r ∈ errConstRegions, ∀ i < r.2,
+      (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome →
+      m'.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ'.own (r.1 + BitVec.ofNat 64 i) := fun r hr i hi hm ↦ by
+    obtain ⟨ho, hw, hseg, htb⟩ := (H.errConsts.2 r hr).2.2 i hi
+    exact ⟨(hd _ fun hf ↦ hw (.inr hf)).trans (hs.keeps_entry hm ho hseg htb hw),
+      hs.not_own_entry hm ho hseg⟩
+  have hmap : ∀ pr ∈ ProverX64V3Clmul.Execute.errConsts, ∀ i < pr.2.length,
+      (c.m0.dmem.get? (addrOf pr.1 + BitVec.ofNat 64 i)).isSome := fun pr hpr i hi ↦ by
+    rw [H.errConsts.1 pr hpr i hi]; rfl
+  refine ⟨fun pr hpr i hi ↦ ?_, fun r hr ↦ ?_⟩
+  · rw [(hbyte _ (List.mem_map_of_mem hpr) i hi (hmap pr hpr i hi)).1]
+    exact H.errConsts.1 pr hpr i hi
+  · obtain ⟨hnw, hap, -⟩ := H.errConsts.2 r hr
+    obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
+    exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hbyte _ hr i hi (hmap pr hpr i hi)).2⟩
+
+end
 
 end
 

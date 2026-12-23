@@ -48,7 +48,7 @@ def Spec [Host] (k : Nat) (c : OpCtx) (o : Nat) (v : E) : Prop :=
     (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧ c.fp + o < maxCells ∧
         OpNext c (fw c) (setMem c.s (c.fp + o) v) (c.pc + 1) c.fp st.data) ∨
       (st.pc = Host.addrOf (k + 10452) ∧ maxCells ≤ c.fp + o ∧
-        OpErrOut c (fw c) (faultTag .outOfMemory) st.data) ∨ AtStop st)
+        OpErrOut c (fw c) (faultTag .outOfMemory) 10452 st.data) ∨ AtStop st)
     ⟨c.m0, Host.addrOf (k + 4650)⟩
 
 end

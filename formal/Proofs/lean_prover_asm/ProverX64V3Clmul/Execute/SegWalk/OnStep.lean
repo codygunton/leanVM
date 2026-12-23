@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Contract
 public import ProverAsm.Model.Hints.Equiv
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.Execute.SegWalk.Locals
+public import ProverX64V3Clmul.Execute.SegWalk.Op
 
 /-!
 # Code on a segment's machine after a step (x86-64)
@@ -22,6 +23,10 @@ old one (`SegStep.empty`).
 
 `OffTable.of_step`: a region off `TABLE` stays off it (the pools, `poolsOff`). `FrameOk.of_step`:
 the loop's frame and the lookups off `TABLE` carry over a step.
+
+Each is proved for an opcode handler's run (`OpStep`, `Op.lean`), which also swaps the rows'
+blocks `rb` for `rb'` as it does the segment's: the read-only data and the stack lie off `rb`. The
+`SegStep` versions are the instance with no rows' blocks (`SegStep.toOpStep`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -58,11 +63,37 @@ theorem tableBlocks_pos {d : DataMem} {a : BitVec 64} {x : GPowHdr}
     List.nil_append, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
 
+/-- The rows' blocks are not empty. -/
+theorem rowBlocks_pos {rs : Nat → RowTable} {b : Region} (hb : b ∈ rowBlocks rs) :
+    0 < b.2 := by
+  simp only [rowBlocks, RowTable.blocks, List.mem_flatMap, List.mem_range, List.mem_append,
+    VecHdr.block] at hb
+  have hr : ∀ t, 0 < rowBytes t := fun t ↦ by unfold rowBytes; split <;> decide
+  obtain ⟨t, -, hb | ⟨ch, -, hb⟩⟩ := hb
+  · split at hb
+    · cases hb
+    · next hc =>
+      simp only [List.mem_singleton] at hb
+      subst hb
+      have : ¬ (_ : BitVec 64).toNat = 0 := fun e ↦ hc (BitVec.eq_of_toNat_eq (by simpa using e))
+      dsimp only
+      omega
+  · split at hb
+    · cases hb
+    · next hc =>
+      simp only [List.mem_singleton] at hb
+      subst hb
+      have : ¬ (_ : BitVec 64).toNat = 0 := fun e ↦ hc (BitVec.eq_of_toNat_eq (by simpa using e))
+      have := hr t
+      dsimp only
+      exact Nat.mul_pos this (by omega)
+
 section
 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m0 m1 : MachineData}
+  {rb rb' : List Region}
   {d : DataMem}
 
 /-- A byte of a page cell is a byte of a page. -/
@@ -118,10 +149,30 @@ theorem SegOn.ro (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitVec 64}
     obtain ⟨hca, hr⟩ := hcp _ hx
     exact ⟨_, hin, fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl, hca, hr⟩
 
-/-- **A step keeps the read-only data**: none of it the runtime's after, its bytes the same. -/
-theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
-    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
-    (hW : ∀ p, W p → ¬ RoByte p) (hT : ∀ p, RoByte p → ¬ TableMem tb p) {p : BitVec 64}
+omit [Kraken.Labels] in
+theorem not_inRegions_nil {p : BitVec 64} : ¬ InRegions [] p := fun ⟨_, hb, _⟩ ↦ by cases hb
+
+/-- **A step on the segment's machine alone** is an opcode handler's run with no rows' blocks. -/
+theorem SegStep.toOpStep (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1) :
+    OpStep rt S σ sa h s pg pgt ga n gh tb W [] σ' h' s' tb' [] m0 m1 where
+  frame := hs.frame.mono (fun _ hp ↦ hp.imp_right (Or.imp_right .inl)) fun _ hp ↦ .inl hp
+  held := hs.held
+  g := hs.g
+  table := hs.table
+  live := by simpa only [List.append_nil] using hs.live
+  handed := fun b hb ↦ by
+    rw [List.append_nil] at hb ⊢
+    exact (hs.handed b hb).imp_right fun hd ↦ Handed.mono_gift hd fun _ h ↦ .inl h
+  tableHanded := fun b hb ↦ Handed.mono_gift (hs.tableHanded b hb) fun _ h ↦ .inl h
+  empty := hs.empty
+  apart := fun _ hb ↦ by cases hb
+
+/-- **A run keeps the read-only data**: none of it the runtime's after, its bytes the same. The
+rows' blocks `rb` hold none of it. -/
+theorem SegOn.ro_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
+    (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ' h' s' tb' rb' m0 m1)
+    (hW : ∀ p, W p → ¬ RoByte p) (hT : ∀ p, RoByte p → ¬ TableMem tb p)
+    (hR : ∀ p, RoByte p → ¬ InRegions rb p) {p : BitVec 64}
     (hp : RoByte p) : ¬ σ'.own p ∧ m1.dmem.get? p = m0.dmem.get? p := by
   have H := O.held
   obtain ⟨x, hin, hm, ⟨hnw, -, hown⟩, hap⟩ := O.ro hp
@@ -132,6 +183,7 @@ theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   have hnotR : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, ¬ InRange r.1 r.2 p := fun r hr ↦
     not_inRange_of_apart' hnw (H.disj.1 r hr) (hap r hr) hin
   have hnotB : ¬ InRegions h.blocks p := fun ⟨b, hb, hpb⟩ ↦ hnotR b (mem_segRegions hb) hpb
+  have hnotG : ¬ (InRegions h.blocks p ∨ InRegions rb p) := fun h ↦ h.elim hnotB (hR p hp)
   -- A byte of a table built in the step was handed: the runtime's, unmapped or the old blocks'.
   have hnotT : ¬ TableMem tb' p := by
     intro ht
@@ -148,13 +200,13 @@ theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
         rcases (handed_byte (hs.tableHanded b hbn) hpb).1 with h1 | h1 | h1
         · exact hno h1
         · exact not_isNone_of_isSome hsome h1
-        · exact hnotB h1
+        · exact hnotG h1
   refine ⟨fun ho ↦ ?_, hs.frame.2.2.2.1 p fun hh ↦ ?_⟩
-  · rcases hs.own ho with h1 | h1 | h1
+  · rcases hs.frame.2.2.2.2.1 p ho with h1 | h1 | h1
     · exact hno h1
     · exact not_isNone_of_isSome hsome h1
-    · exact hnotB h1
-  · rcases hh with h1 | (h1 | h1 | h1) | h1 | h1
+    · exact hnotG h1
+  · rcases hh with h1 | (h1 | h1 | h1 | h1) | h1 | h1
     · exact hno h1
     · rcases h1 with h2 | h2 | h2
       · exact hnotR _ List.mem_cons_self h2
@@ -163,8 +215,16 @@ theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
         exact hnotR r hr hpr
     · exact hnotT h1
     · exact hW p h1 hp
-    · exact hnotB h1
+    · exact hR p hp h1
+    · exact hnotG h1
     · exact not_isNone_of_isSome hsome h1
+
+/-- **A step keeps the read-only data**: none of it the runtime's after, its bytes the same. -/
+theorem SegOn.ro_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
+    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
+    (hW : ∀ p, W p → ¬ RoByte p) (hT : ∀ p, RoByte p → ¬ TableMem tb p) {p : BitVec 64}
+    (hp : RoByte p) : ¬ σ'.own p ∧ m1.dmem.get? p = m0.dmem.get? p :=
+  O.ro_opStep hs.toOpStep hW hT (fun _ _ ↦ not_inRegions_nil) hp
 
 omit [Kraken.Labels] in
 /-- A region whose every byte is not on the call's stack, not wrapping and not empty, is apart
@@ -178,38 +238,71 @@ theorem apart_stack_of_bytes {m : MachineData} {b : Region} (hst : StackOk m S)
 /-- **A read-only region stays apart from the machine's regions after a step**: not wrapping, not
 empty, data memory, none the runtime's and apart from the old regions, it is apart from the old
 blocks a step keeps and from the new ones it hands out. -/
-theorem SegStep.apart_regions (H : SegHeld σ m0.dmem sa h s pg pgt ga n gh tb)
-    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1) {x : Region}
+theorem OpStep.apart_regions (H : SegHeld σ m0.dmem sa h s pg pgt ga n gh tb)
+    (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ' h' s' tb' rb' m0 m1) {x : Region}
     (hxnw : NoWrap x.1 x.2) (hxpos : 0 < x.2) (hm : Mapped m0.dmem x.1 x.2)
     (hown : ∀ i < x.2, ¬ σ.own (x.1 + BitVec.ofNat 64 i))
+    (hrb : ∀ p, InRange x.1 x.2 p → ¬ InRegions rb p)
     (hold : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2) :
     ∀ r ∈ segRegions sa ga pgt n pg h' gh s'.mem.g, Apart x.1 x.2 r.1 r.2 := by
   intro r hr
   have H' := hs.held
   rw [hs.g] at hr
   by_cases hb' : r ∈ h'.blocks
-  · rcases hs.handed r hb' with hold' | hd
-    · exact hold r (mem_segRegions hold')
+  · rcases hs.handed r (List.mem_append_left _ hb') with hold' | hd
+    · rcases List.mem_append.1 hold' with hold' | hold'
+      · exact hold r (mem_segRegions hold')
+      · exact apart_of_bytes hxnw (H'.disj.1 r (mem_segRegions hb')) hxpos (H'.pos r hb')
+          fun p hpx hpr ↦ hrb p hpx ⟨r, hold', hpr⟩
     · refine apart_of_bytes hxnw hd.2.1 hxpos (H'.pos r hb') fun p hpx hpr ↦ ?_
-      rcases (handed_byte hd hpr).1 with h1 | h1 | ⟨b, hb, hpb⟩
+      rcases (handed_byte hd hpr).1 with h1 | h1 | ⟨b, hb, hpb⟩ | h1
       · have := hown _ (show (p - x.1).toNat < x.2 from hpx)
         rw [base_off] at this
         exact this h1
       · exact not_isNone_of_isSome (mapped_byte hm hpx) h1
       · exact not_inRange_of_apart' hxnw (H.disj.1 b (mem_segRegions hb))
           (hold b (mem_segRegions hb)) hpx hpb
+      · exact hrb p hpx h1
   · have : r ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
       simp only [segRegions, List.cons_append, List.mem_cons, List.mem_append] at hr ⊢
       tauto
     exact hold r this
 
+/-- **A read-only region stays apart from the machine's regions after a step** (`OpStep`'s). -/
+theorem SegStep.apart_regions (H : SegHeld σ m0.dmem sa h s pg pgt ga n gh tb)
+    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1) {x : Region}
+    (hxnw : NoWrap x.1 x.2) (hxpos : 0 < x.2) (hm : Mapped m0.dmem x.1 x.2)
+    (hown : ∀ i < x.2, ¬ σ.own (x.1 + BitVec.ofNat 64 i))
+    (hold : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart x.1 x.2 r.1 r.2) :
+    ∀ r ∈ segRegions sa ga pgt n pg h' gh s'.mem.g, Apart x.1 x.2 r.1 r.2 :=
+  hs.toOpStep.apart_regions H hxnw hxpos hm hown (fun _ _ ↦ not_inRegions_nil) hold
+
+/-- **A block handed out of the runtime's memory, unmapped memory or `o` is apart from the
+segment's and `TABLE`'s blocks**, which are live, so none of the runtime's and mapped, and apart
+from `o`. -/
+theorem SegHeld.apart_fresh {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb')
+    (hl : LiveApart σ d) {o : List Region} (ho : ∀ q ∈ o, NoWrap q.1 q.2) {z : Region}
+    (hz : z ∈ h.blocks ++ tableNew tb tb') (hzo : ∀ q ∈ o, Apart z.1 z.2 q.1 q.2) {y : Region}
+    (hy : NoWrap y.1 y.2) (hyp : 0 < y.2) (hf : FreshIn σ d o y) : Apart y.1 y.2 z.1 z.2 := by
+  obtain ⟨hlive, hm, hnw, hpos⟩ : z ∈ σ.live ∧ Mapped d z.1 z.2 ∧ NoWrap z.1 z.2 ∧ 0 < z.2 := by
+    rcases List.mem_append.1 hz with hz | hz
+    · exact ⟨(H.live z hz).1, (H.live z hz).2.1, (H.live z hz).2.2, H.pos z hz⟩
+    · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
+      have hT := H.table
+      rw [hx] at hT
+      exact ⟨(hT.2.2.2.2.2.2.2.1 z hzx).1, (hT.2.2.2.2.2.2.2.1 z hzx).2.1,
+        (hT.2.2.2.2.2.2.2.1 z hzx).2.2, tableBlocks_pos hT.2.2.2.2.2.1 z hzx⟩
+  exact apart_symm (Solid.apart_fresh ⟨hnw, hpos, fun p hp ↦ ⟨not_own_of_live hl hlive hp,
+    mapped_byte hm hp⟩, hzo⟩ ho hy hyp hf)
+
 /-- **A region off `TABLE` stays off it after a step**: not wrapping, not empty, data memory, none
 of it the runtime's or the old tables', it is apart from `TABLE`'s blocks the step builds. -/
-theorem OffTable.of_step (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
-    {x : Region} (hxnw : NoWrap x.1 x.2) (hxpos : 0 < x.2) (hm : Mapped m0.dmem x.1 x.2)
+theorem OffTable.of_opStep
+    (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ' h' s' tb' rb' m0 m1) {x : Region}
+    (hxnw : NoWrap x.1 x.2) (hxpos : 0 < x.2) (hm : Mapped m0.dmem x.1 x.2)
     (hown : ∀ p, InRange x.1 x.2 p → ¬ σ.own p)
-    (hblk : ∀ p, InRange x.1 x.2 p → ¬ InRegions h.blocks p) (hold : OffTable tb [x]) :
-    OffTable tb' [x] := by
+    (hblk : ∀ p, InRange x.1 x.2 p → ¬ (InRegions h.blocks p ∨ InRegions rb p))
+    (hold : OffTable tb [x]) : OffTable tb' [x] := by
   intro r hr
   rw [List.mem_singleton.1 hr]
   obtain ⟨hT, hB⟩ := hold x List.mem_cons_self
@@ -230,6 +323,15 @@ theorem OffTable.of_step (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h'
         · exact hown p hpx h1
         · exact not_isNone_of_isSome (mapped_byte hm hpx) h1
         · exact hblk p hpx h1
+
+/-- **A region off `TABLE` stays off it after a step** (`OffTable.of_opStep`'s). -/
+theorem OffTable.of_step (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
+    {x : Region} (hxnw : NoWrap x.1 x.2) (hxpos : 0 < x.2) (hm : Mapped m0.dmem x.1 x.2)
+    (hown : ∀ p, InRange x.1 x.2 p → ¬ σ.own p)
+    (hblk : ∀ p, InRange x.1 x.2 p → ¬ InRegions h.blocks p) (hold : OffTable tb [x]) :
+    OffTable tb' [x] :=
+  OffTable.of_opStep hs.toOpStep hxnw hxpos hm hown
+    (fun p hp h1 ↦ h1.elim (hblk p hp) not_inRegions_nil) hold
 
 /-- **A pool's region**: not wrapping, not empty, data memory, none of it the runtime's or the
 segment's blocks'. -/
@@ -309,12 +411,14 @@ theorem SegOn.ro_table (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {p : BitV
   · exact pool (List.mem_append_left _ (List.mem_append_right _ hx)) hin
   · exact pool (List.mem_append_right _ hx) hin
 
-/-- **Code on the machine after a step**, at the step's start's RSP: the same stack, the machine
-the step left. The read-only data lies outside the step's own writes `W`. -/
-theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
-    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
+/-- **Code on the machine after a run**, at the run's start's RSP: the same stack, the machine
+the run left. The read-only data lies outside the run's own writes `W` and the rows' blocks `rb`,
+which lie off the stack. -/
+theorem SegOn.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
+    (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ' h' s' tb' rb' m0 m1)
     (hr : rspOf m1 = rspOf m0) (hdf : m1.df = false)
-    (hW : ∀ p, W p → ¬ RoByte p) :
+    (hW : ∀ p, W p → ¬ RoByte p) (hR : ∀ p, RoByte p → ¬ InRegions rb p)
+    (hrbS : ∀ p, InRegions rb p → ¬ scratchRet m0 S p) :
     SegOn rt S σ' sa h' s' pg pgt ga n gh tb' m1 := by
   have hT : ∀ p, RoByte p → ¬ TableMem tb p := fun p hp ↦ O.ro_table hp
   have H := O.held
@@ -326,12 +430,12 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
   have offR : ∀ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, ∀ p, InRange r.1 r.2 p →
       ¬ scratchRet m0 S p := fun r hr p hp ↦
     not_inRange_of_apart' (H.disj.1 r hr) hstN (O.stack r hr) hp
-  have hG : ∀ p, InRegions h.blocks p → ¬ scratchRet m0 (S + 0) p := fun p ⟨b, hb, hpb⟩ ↦
-    offR b (mem_segRegions hb) p hpb
+  have hG : ∀ p, InRegions h.blocks p ∨ InRegions rb p → ¬ scratchRet m0 (S + 0) p :=
+    fun p hp ↦ hp.elim (fun ⟨b, hb, hpb⟩ ↦ offR b (mem_segRegions hb) p hpb) (hrbS p)
   have hrt : RtPre rt S σ' m1 :=
     ProverX64V3Clmul.KeccakGkr.RtPre.at_frame (j := 0) O.rt hs.frame hG (by
       rw [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero])
-  have hro := fun p hp ↦ O.ro_step hs hW hT (p := p) hp
+  have hro := fun p hp ↦ O.ro_opStep hs hW hT hR (p := p) hp
   -- A region apart from the stack at the start is apart from it now.
   have stk : ∀ {a : BitVec 64} {k : Nat}, Apart a k (rspOf m0 - BitVec.ofNat 64 S) (S + 8) →
       Apart a k (rspOf m1 - BitVec.ofNat 64 S) (S + 8) := fun h ↦ by rw [hwin]; exact h
@@ -391,8 +495,11 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
     have hg : s'.mem.g = s.mem.g := hs.g
     rw [hg] at hr
     by_cases hb' : r ∈ h'.blocks
-    · rcases hs.handed r hb' with hold | hd
-      · exact stk (O.stack r (mem_segRegions hold))
+    · rcases hs.handed r (List.mem_append_left _ hb') with hold | hd
+      · rcases List.mem_append.1 hold with hold | hold
+        · exact stk (O.stack r (mem_segRegions hold))
+        · exact stk (apart_stack_of_bytes hst (H'.disj.1 r (mem_segRegions hb')) (H'.pos r hb')
+            fun p hp ↦ hrbS p ⟨r, hold, hp⟩)
       · exact stk (apart_stack_of_bytes hst hd.2.1 (H'.pos r hb')
           fun p hp ↦ (handed_byte hd hp).2.2)
     · have : r ∈ segRegions sa ga pgt n pg h gh s.mem.g := by
@@ -417,7 +524,8 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       have hxpos : 0 < x.2 := by
         simp only [poolRegions, List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl <;> exact Nat.succ_pos _
-      exact hs.apart_regions H hxnw hxpos hm hown hold
+      exact hs.apart_regions H hxnw hxpos hm hown
+        (fun p hp ↦ hR p (.inr (.inr (.inl ⟨x, hx, hp⟩)))) hold
     have hU : (addrOf unwrittenLabel, 32) ∈ poolRegions := by simp [poolRegions]
     refine ⟨fun l hlm ↦ ?_, hbytes hu (fun i hi ↦ rPl _ hU i (by simpa using hi)),
       hca hua (rPl _ hU), hapR _ hU⟩
@@ -441,7 +549,8 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       have hxpos : 0 < q.2.length := by
         simp only [SegWalk.cachePools, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl <;> simp
-      exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown hold
+      exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown
+        (fun p hp ↦ hR p (.inr (.inr (.inr (.inl ⟨_, hx, hp⟩))))) hold
   · -- `walk::<Segment>`'s own constants.
     obtain ⟨hpa, hcp⟩ := O.segConsts
     have rS : ∀ x ∈ HashTable.poolRegions SegWalk.segConsts, ∀ i < x.2,
@@ -456,19 +565,39 @@ theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
       have hxpos : 0 < q.2.length := by
         simp only [SegWalk.segConsts, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl; simp
-      exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown hold
+      exact hs.apart_regions H hxnw hxpos (fun i hi ↦ by rw [(hpa q hq).1 i hi]; rfl) hown
+        (fun p hp ↦ hR p (.inr (.inr (.inr (.inr ⟨_, hx, hp⟩))))) hold
   · -- The pools off `TABLE`.
     obtain ⟨hnw, hpos, hm, hown, hblk⟩ := O.pool_solid hx
-    exact OffTable.of_step hs hnw hpos hm hown hblk
+    have hroP : ∀ p, InRange x.1 x.2 p → RoByte p := fun p hp ↦ by
+      rcases List.mem_append.1 hx with hx | hx
+      · rcases List.mem_append.1 hx with hx | hx
+        · exact .inr (.inr (.inl ⟨x, hx, hp⟩))
+        · exact .inr (.inr (.inr (.inl ⟨x, hx, hp⟩)))
+      · exact .inr (.inr (.inr (.inr ⟨x, hx, hp⟩)))
+    exact OffTable.of_opStep hs hnw hpos hm hown
+      (fun p hp h1 ↦ h1.elim (hblk p hp) (hR p (hroP p hp)))
       (fun r hr ↦ O.poolsOff r (by rw [List.mem_singleton.1 hr]; exact hx)) x List.mem_cons_self
 
+/-- **Code on the machine after a step** (`SegOn.of_opStep`'s), at the step's start's RSP. -/
+theorem SegOn.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0)
+    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1)
+    (hr : rspOf m1 = rspOf m0) (hdf : m1.df = false)
+    (hW : ∀ p, W p → ¬ RoByte p) :
+    SegOn rt S σ' sa h' s' pg pgt ga n gh tb' m1 :=
+  O.of_opStep hs.toOpStep hr hdf hW (fun _ _ ↦ not_inRegions_nil)
+    fun _ h ↦ absurd h not_inRegions_nil
 
-/-- **The frame after a step**: the loop's frame and the lookups apart from `TABLE` carry over a
-step on the segment's machine. -/
-theorem FrameOk.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : BitVec 64}
+
+/-- **The frame after a run**: the loop's frame and the lookups apart from `TABLE` carry over a
+run on the segment's machine and the rows, the frame and the read-only data off the rows' blocks
+`rb`. -/
+theorem FrameOk.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : BitVec 64}
     (hF : FrameOk σ m0.dmem R sa h s pg pgt ga n gh tb)
     (hlk : ∀ l ∈ lookupLabels, OffTable tb [(addrOf l, 16)])
-    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1) :
+    (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W rb σ' h' s' tb' rb' m0 m1)
+    (hR : ∀ p, RoByte p → ¬ InRegions rb p)
+    (hFrb : ∀ p, InRange (frameReg R).1 (frameReg R).2 p → ¬ InRegions rb p) :
     FrameOk σ' m1.dmem R sa h' s' pg pgt ga n gh tb' ∧
       ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)] := by
   have H := O.held
@@ -476,17 +605,19 @@ theorem FrameOk.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : Bit
   have hmF : Mapped m0.dmem (frameReg R).1 (frameReg R).2 := hF.mapped
   have hownF : ∀ p, InRange (frameReg R).1 (frameReg R).2 p → ¬ σ.own p :=
     fun p hp ↦ hF.notOwned p ⟨_, List.mem_singleton_self _, hp⟩
-  have hblkF : ∀ p, InRange (frameReg R).1 (frameReg R).2 p → ¬ InRegions h.blocks p :=
-    fun p hp ⟨b, hb, hpb⟩ ↦ not_inRange_of_apart' hnwF (H.disj.1 b (mem_segRegions hb))
-      (hF.seg b (mem_segRegions hb)) hp hpb
+  have hblkF : ∀ p, InRange (frameReg R).1 (frameReg R).2 p →
+      ¬ (InRegions h.blocks p ∨ InRegions rb p) :=
+    fun p hp h1 ↦ h1.elim (fun ⟨b, hb, hpb⟩ ↦ not_inRange_of_apart' hnwF
+      (H.disj.1 b (mem_segRegions hb)) (hF.seg b (mem_segRegions hb)) hp hpb) (hFrb p hp)
   have hpos : 0 < (frameReg R).2 := Nat.succ_pos _
   -- A lookup's 16 bytes: data memory, not the runtime's, apart from the old regions.
   have hlkS : ∀ l ∈ lookupLabels, NoWrap (addrOf l) 16 ∧ Mapped m0.dmem (addrOf l) 16 ∧
       (∀ p, InRange (addrOf l) 16 p → ¬ σ.own p) ∧
-      ∀ p, InRange (addrOf l) 16 p → ¬ InRegions h.blocks p := fun l hl ↦ by
+      ∀ p, InRange (addrOf l) 16 p → ¬ (InRegions h.blocks p ∨ InRegions rb p) := fun l hl ↦ by
     obtain ⟨hb, -, hnw, -, hown⟩ := O.consts.1 l hl
     refine ⟨hnw, fun i hi ↦ by rw [hb i (by simpa [Field.Inv.spillBytes] using hi)]; rfl,
-      fun p hp ↦ ?_, fun p hp ⟨b, hb', hpb⟩ ↦ ?_⟩
+      fun p hp ↦ ?_, fun p hp h1 ↦ h1.elim (fun ⟨b, hb', hpb⟩ ↦ ?_)
+        (hR p (.inl (.inl ⟨l, hl, hp⟩)))⟩
     · have := hown _ (show (p - addrOf l).toNat < 16 from hp)
       rwa [base_off] at this
     · exact not_inRange_of_apart' hnw (H.disj.1 b (mem_segRegions hb'))
@@ -496,22 +627,33 @@ theorem FrameOk.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : Bit
     noWrap := hF.noWrap
     notOwned := fun p ⟨r, hr, hp⟩ ho ↦ by
       rw [List.mem_singleton.1 hr] at hp
-      rcases hs.own ho with h1 | h1 | h1
+      rcases hs.frame.2.2.2.2.1 p ho with h1 | h1 | h1
       · exact hownF p hp h1
       · exact not_isNone_of_isSome (mapped_byte hmF hp) h1
       · exact hblkF p hp h1
     got := hF.got
     seg := hs.apart_regions H hnwF hpos hmF
-      (fun i hi ↦ hownF _ (inRange_off0 hi)) hF.seg
+      (fun i hi ↦ hownF _ (inRange_off0 hi)) hFrb hF.seg
     empty := fun c hc ↦ hF.empty c (hs.empty c hc)
-    table := OffTable.of_step hs hnwF hpos hmF hownF hblkF hF.table
+    table := OffTable.of_opStep hs hnwF hpos hmF hownF hblkF hF.table
     lookups := hF.lookups
     frob := hF.frob
     vtable := hF.vtable
     pools := hF.pools
     segConsts := hF.segConsts }, fun l hl ↦ ?_⟩
   obtain ⟨hnw, hm, hown, hblk⟩ := hlkS l hl
-  exact OffTable.of_step hs hnw (Nat.succ_pos _) hm hown hblk (hlk l hl)
+  exact OffTable.of_opStep hs hnw (Nat.succ_pos _) hm hown hblk (hlk l hl)
+
+/-- **The frame after a step** (`FrameOk.of_opStep`'s): the loop's frame and the lookups apart
+from `TABLE` carry over a step on the segment's machine. -/
+theorem FrameOk.of_step (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : BitVec 64}
+    (hF : FrameOk σ m0.dmem R sa h s pg pgt ga n gh tb)
+    (hlk : ∀ l ∈ lookupLabels, OffTable tb [(addrOf l, 16)])
+    (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m0 m1) :
+    FrameOk σ' m1.dmem R sa h' s' pg pgt ga n gh tb' ∧
+      ∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)] :=
+  FrameOk.of_opStep O hF hlk hs.toOpStep (fun _ _ ↦ not_inRegions_nil)
+    fun _ _ ↦ not_inRegions_nil
 
 
 /-- **`SegOn`'s `TABLE` facts at `walk::<Segment>`'s entry**: from the walk's precondition

@@ -77,9 +77,9 @@ def Spec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) (r : Run) (a b c' : Nat) : 
       (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s',
         runArithS (M := SegMem GPow) isXor r a b c' c.s = .ok (r', s') ∧
         OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
-      ((∃ e ∈ errExits, st.pc = Host.addrOf (k + e)) ∧ ∃ f,
+      (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f,
         runArithS (M := SegMem GPow) isXor r a b c' c.s = .error f ∧
-        OpErrOut c (fw c) (faultTag f) st.data) ∨ AtStop st)
+        OpErrOut c (fw c) (faultTag f) e st.data) ∨ AtStop st)
     ⟨c.m0, Host.addrOf (k + 4510)⟩
 
 end

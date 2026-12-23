@@ -29,7 +29,7 @@ variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
 /-- **The segment's facts after the runtime took back its blocks `bo`**, a call from the frame's
 base given `G` within them. -/
 theorem Mid.release (he : c.Entry) {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region}
-    {bo rest : List Region} {F : Nat → Cell} {d1 d2 : MachineData}
+    {bo rest : List Region} {F : Option (Nat → Cell)} {d1 d2 : MachineData}
     (h : Mid c cc σ' bl (bo ++ rest) F d1) (h1 : c.lo ≤ cc) (h2 : cc < c.hi)
     (hd : rspOf d1 = c.fr.base) {G : BitVec 64 → Prop} (hG : ∀ q, G q → InRegions bo q)
     (hpost : RtPost c.rt c.S σ' σ'' G d1 d2) (hsw : LiveSwap σ' σ'' bo []) :
@@ -106,7 +106,7 @@ theorem drop_call (he : c.Entry) (hdrop : OutDropSpec c.K c.rt c.S) {A B : Cut2}
     (hok : callL σ A B 16 S [] [] lim [] = true)
     (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InRange c.fr.base frameSize a)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 888))
-    {cc : Nat} {bo rest : List Region} {F : Nat → Cell}
+    {cc : Nat} {bo rest : List Region} {F : Option (Nat → Cell)}
     (hseg : InSeg c g cc (bo ++ rest) F st.data)
     (hgh : Ghosts c (gC σ [] [] (A.envAt k g st.data) st.data) cc)
     (hn : gC σ [] [] (A.envAt k g st.data) st.data 39 = BitVec.ofNat 64 c.nn)
@@ -197,7 +197,7 @@ theorem free_call (he : c.Entry) (hfree : FreeSpec c.rt c.S) {A B : Cut2} {j j' 
     (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → InRange c.fr.base frameSize a)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) {x : Sym} (hrdi : S.reg .rdi = some x)
     {p : BitVec 64} {n : Nat} (hx : x.eval (A.envAt k g st.data) = p) (hp0 : p ≠ 0)
-    {cc : Nat} {rest : List Region} {F : Nat → Cell}
+    {cc : Nat} {rest : List Region} {F : Option (Nat → Cell)}
     (hseg : InSeg c g cc ((p, n) :: rest) F st.data)
     (hgh : Ghosts c (gC σ [] [] (A.envAt k g st.data) st.data) cc)
     (hn : gC σ [] [] (A.envAt k g st.data) st.data 39 = BitVec.ofNat 64 c.nn)

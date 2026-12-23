@@ -77,14 +77,16 @@ theorem entry_at (H : OpPre c) (hB : BackPre c isXor aa ab ac m) (hac : ac < max
       rw [base_rs (k := k) rfl]; exact (gB_gh hB).base
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
       (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-    · simp only [entry, Cells.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl
+    · simp only [entry, Cells.mkCut, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
       · show rspOf m = (entry.envAt k (gB c m ac) m).base 0 + BitVec.ofInt 64 8
         rw [b0, hB.rsp]; exact (BitVec.sub_add_cancel _ _).symm
       · exact (hfx.regs .r12).symm
       · exact (hfx.regs .rbp).symm
       · exact (hfx.regs .rdi).symm
       · exact (hfx.regs .r10).symm
+      · exact (hfx.regs .r15).symm
     · simp only [entry, Cells.mkCut, List.mem_cons, List.not_mem_nil, or_false] at hw
       subst hw
       change m.dmem.get? ((entry.envAt k (gB c m ac) m).base 0 + BitVec.ofNat 64 (56 + i)) =
@@ -119,7 +121,7 @@ theorem back_xor (hp : Placed code k) : BackSpec k c true := by
   refine hA.walk hp wX ⟨trivial, trivial, trivial⟩ ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   · -- the tag zero: `reads`' entry
     obtain ⟨hm, -, hpc⟩ := hl
-    obtain ⟨hW, hrsp, h12, h7, h10⟩ := ok_X
+    obtain ⟨hW, hrsp, h12, h7, h10, h15⟩ := ok_X
     set env := entry.envAt k (gB c m ac) m
     have hv : ∀ r : Reg64, env.vars r.idx = reg m r := fun r ↦ hA.fixed.regs r
     have hR8 : 8 ≤ c.R.toNat := by
@@ -196,6 +198,7 @@ theorem back_xor (hp : Placed code k) : BackSpec k c true := by
     have r12' : reg st.data .r12 = reg m .r12 := (reg_of .r12 12 h12).trans (hv .r12)
     have r7' : reg st.data .rbp = reg m .rbp := (reg_of .rbp 7 h7).trans (hv .rbp)
     have r10' : reg st.data .r10 = reg m .r10 := (reg_of .r10 10 h10).trans (hv .r10)
+    have r15' : reg st.data .r15 = reg m .r15 := (reg_of .r15 15 h15).trans (hv .r15)
     -- Memory since the handler's entry.
     have hk : Kept c.m0.dmem st.data.dmem := fun p hp ↦ hm.kept_ro hA.wf p (hB.kept p hp)
     have hs : SameOutside c.m0.dmem st.data.dmem fun p ↦ cellsW c p ∨
@@ -215,7 +218,7 @@ theorem back_xor (hp : Placed code k) : BackSpec k c true := by
         exact ⟨(96, 8), by simp [frontW],
           (ProverX64V3Clmul.Runtime.inRange_iff hnw).2 (by rw [he]; omega)⟩
     have hmid : Mid c true ac c.s st.data :=
-      mid_of_frame H hF hrsp' (hm.df.trans hB.df) hk hs hX hac acW
+      mid_of_frame H hF hrsp' (hm.df.trans hB.df) (r15'.trans hB.r15) hk hs hX hac acW
         (keepW (o := 48) (by decide) (by decide) (by decide) hB.acW)
         (keepW (o := 112) (by decide) (by decide) (by decide) hB.tag)
     refine .done _ (.inl ⟨hpc, c.s, rfl, { hmid with

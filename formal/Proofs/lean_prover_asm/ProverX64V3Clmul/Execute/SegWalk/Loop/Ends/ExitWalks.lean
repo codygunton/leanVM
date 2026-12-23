@@ -4,10 +4,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.EndsExitWalks
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public meta import ProverX64V3Clmul.Execute.WalkMem.EndsExitWalks
+public meta import ProverX64V3Clmul.Execute.Ends.Basic
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s write-back: its walks (x86-64)
@@ -30,7 +29,8 @@ Region 0 is the frame below the loop's RSP `R` (the return slot, then 2800 bytes
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute.WalkMem (writesWords copiesAt dropLabel)
+open ProverX64V3Clmul.Execute.WalkMem (copiesAt dropLabel)
+open ProverX64V3Clmul.Execute.Ends (writesWords)
 
 @[expose] public section
 
@@ -106,7 +106,7 @@ theorem ex1_S0 : writesWithin wEx1.S0 [(0, 0, 8), (0, 200, 392), (2, 0, 48), (2,
     wEx1.S0.reg .rdi = some (.ptr 2 48) ∧ wEx1.S0.reg .r15 = some (.ptr 2 48) ∧
     wEx1.S0.reg .r14 = some (.ptr 1 0) ∧ wEx1.S0.reg .rbx = some (.reg .rbx) ∧
     wEx1.S0.reg .rsp = some (.ptr 0 0) := by
-  heavy_decide
+  decide +kernel
 
 theorem ex2_leaves : run SegmentsSegment.code exJt [] 10032 ex2S =
     some [⟨[], wEx2.S0, .ret (.load 0 2800 8)⟩] := by
@@ -120,7 +120,7 @@ theorem ex2_S0 : writesWithin wEx2.S0 [(1, 0, 9), (2, 48, 240)] = true ∧
     wEx2.S0.reg .r13 = some (.load 0 2768 8) ∧ wEx2.S0.reg .r14 = some (.load 0 2776 8) ∧
     wEx2.S0.reg .r15 = some (.load 0 2784 8) ∧ wEx2.S0.reg .rbp = some (.load 0 2792 8) ∧
     wEx2.S0.reg .rsp = some (.ptr 0 2808) := by
-  heavy_decide
+  decide +kernel
 
 end
 

@@ -751,7 +751,7 @@ theorem slotA_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {
   have hcW : ∀ n < 32, c.W (cellAddr c.pg key + BitVec.ofNat 64 n) := fun n hn ↦
     .inr ⟨cc, hlo, hhi, key, hkn, hown, inRange_of_lt _ hn⟩
   have hcOut : ∀ n < 32, c.Out (cellAddr c.pg key + BitVec.ofNat 64 n) := fun n hn ↦
-    .inr ⟨cc, hlo, hhi, key, hkn, hown, inRange_of_lt _ hn⟩
+    .inr (.inl ⟨cc, hlo, hhi, key, hkn, hown, inRange_of_lt _ hn⟩)
   have hcH : ∀ n < 32, ¬c.fr.Heapish (cellAddr c.pg key + BitVec.ofNat 64 n) := fun n hn h ↦ by
     rcases h with h | h
     · exact (he.wOk _ (hcW n hn)).2.1 h

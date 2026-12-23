@@ -643,14 +643,22 @@ theorem Inv.rtPre (he : c.Entry) {i : Nat} (hi : i ≤ c.n) {σ' : RtState} {d :
 /-- A byte the drop of output `i` reads is as at the entry. -/
 theorem out_same (he : c.Entry) {i : Nat} (hi : i < c.n) {σ' : RtState} {d : MachineData}
     (hI : Inv c i σ' d) {p : BitVec 64}
-    (hp : InRange (slot c.h.ptr i) outBytes p ∨ InRegions (c.bl i) p ∨ c.K.reads p) :
+    (hp : InRange (slot c.h.ptr i) outBytes p ∨ InRegions (c.bl i) p ∨ c.K.reads p ∨
+      InRegions c.K.ro p) :
     d.dmem.get? p = c.m0.dmem.get? p := by
   refine hI.same p ?_
-  rcases hp with hp | ⟨b, hb, hp⟩ | hp
+  rcases hp with hp | ⟨b, hb, hp⟩ | hp | hp
   · obtain ⟨t, ht, rfl⟩ := inRange_addr hp
     exact he.slot_same hi ht hi.le
   · exact he.bl_same hi hb hp
   · obtain ⟨hm, hown, hscr, hall⟩ := he.reads p hp
+    rintro (h | h | h | h)
+    · exact hown h
+    · exact hscr (Call.scratch_ret h)
+    · exact hall (inRegions_mono (fun b hb ↦ Call.outs_sub_all hi.le hb) h)
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none] at h; rw [h] at hm
+      exact absurd hm (by decide)
+  · obtain ⟨hm, hown, hscr, hall⟩ := he.roOk p hp
     rintro (h | h | h | h)
     · exact hown h
     · exact hscr (Call.scratch_ret h)
@@ -669,9 +677,10 @@ theorem out_at (he : c.Entry) {i : Nat} (hi : i < c.n) {og : ProverAsm.Model.Seg
   obtain ⟨x, hx⟩ := hs
   have hh := he.heap i hi og ho
   have same := fun p hp ↦ out_same he hi hI (p := p) hp
-  refine ⟨⟨x, c.K.out_frame _ _ _ x og (c.bl i) hh hx fun p hp ↦ same p hp⟩, ?_⟩
+  have sameRo := fun p (hp : InRegions c.K.ro p) ↦ same p (.inr (.inr (.inr hp)))
+  refine ⟨⟨x, c.K.out_frame _ _ _ x og (c.bl i) hh hx (fun p hp ↦ same p (by tauto)) sameRo⟩, ?_⟩
   refine c.K.heap_move _ _ _ _ _ _ _ _ _ _ _ _ hh (fun t ht ↦ same _ (.inl (inRange_of_lt _ ?_)))
-    (fun t ht ↦ ?_) (fun t ht ↦ ?_) fun p hp ↦ same p (.inr (.inl hp))
+    (fun t ht ↦ ?_) (fun t ht ↦ ?_) (fun p hp ↦ same p (.inr (.inl hp))) sameRo
   · unfold runBytes at ht; unfold outBytes; omega
   · rw [show slot c.h.ptr i + 288#64 = slot c.h.ptr i + BitVec.ofNat 64 288 from rfl, addr_add]
     exact same _ (.inl (inRange_of_lt _ (by unfold segBytes at ht; unfold outBytes; omega)))

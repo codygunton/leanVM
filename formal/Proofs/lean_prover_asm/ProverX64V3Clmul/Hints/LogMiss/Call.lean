@@ -97,6 +97,11 @@ theorem HandedAll.kept {S : Nat} {σ σ' : RtState} {m m1 m2 : MachineData} {bs 
     (h : HandedAll S σ σ' m m1 bs) (hk : Kept m1.dmem m2.dmem) : HandedAll S σ σ' m m2 bs :=
   fun b hb ↦ ⟨fun i hi ↦ hk _ ((h b hb).1 i hi), (h b hb).2.1, (h b hb).2.2⟩
 
+/-- `bounded_dlog`'s table built: its blocks hold bytes. -/
+theorem table_pos {σ : RtState} {d : DataMem} {g : GPowHdr} (h : TableBuilt σ d g) {b : Region}
+    (hb : b ∈ g.blocks babyTable) : 0 < b.2 :=
+  h.1.blocks_pos DlogProof.babyTable_inv hb
+
 end
 
 /-! ## The table and the stack along the run -/

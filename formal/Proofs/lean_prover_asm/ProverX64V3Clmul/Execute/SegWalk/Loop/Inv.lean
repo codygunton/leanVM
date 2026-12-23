@@ -101,6 +101,9 @@ structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   fpLt : s.r.fp < 2 ^ 32
   /-- Each step counts one pc. -/
   counts : ∀ i, s.r.bytecodeCount i ≤ s.r.steps
+  /-- Room for `30` bumps of each cell per step left (`Loop/Room.lean`): the code's `u32` counts
+  match the model's. -/
+  room : CountsFit (30 * (maxSteps - s.r.steps)) s.mem
 
 /-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
 the entry (`Acc`), the model's part (`ModelOk`). -/
@@ -123,6 +126,7 @@ structure Pass (c : Ctx) (a : Start) (s0 : LS) : Prop where
   pcLt : s0.r.pc < 2 ^ 32
   fpLt : s0.r.fp < 2 ^ 32
   counts : ∀ i, s0.r.bytecodeCount i ≤ s0.r.steps
+  room : CountsFit (30 * (maxSteps - s0.r.steps)) s0.mem
 
 /-- What an opcode handler's model needs of the op's state `s` (`opFrom`'s, the step not yet
 counted): under the step limit, the rows at most the steps (so below `2^32`), the pending counts
@@ -131,6 +135,10 @@ structure OpModel (s : LS) : Prop where
   lim : s.r.steps < maxSteps
   rows : ∀ t, s.mem.seg.rows t ≤ s.r.steps
   drained : Drained s
+  /-- Every cell's count has room for an op's three bumps (the code's counts are `u32`s). -/
+  fit : CountsFit 3 s.mem
+  /-- The next pc a `u32`, as the handlers store it. -/
+  pcNext : s.r.pc + 1 < 2 ^ 32
 
 /-! ## The handlers' obligations -/
 
@@ -164,8 +172,9 @@ def OpRows (s s' : LS) : Prop := (∀ t, s'.mem.seg.rows t ≤ s.mem.seg.rows t 
 
 /-- **A hint handler's end**: at the hint loop's next hint (`.LBB520_30`, 250), the loop in a state
 `s'` whose model is `runHintS`'s, the Keccak steps, the rows and the pending counts kept
-(`HintRows`); or at the error exit (`.LBB520_1616`, 10251) with the error, owning `eb`, written to
-the result and `runHintS` failing; either way a `Step`, the locals kept. -/
+(`HintRows`); or at the error exit (`.LBB520_1616`, 10251) with the error, owning `eb` (none of the
+segment's or the loop's blocks or `TABLE`'s new ones), written to the result and `runHintS`
+failing; either way a `Step`, the locals kept. -/
 def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (h : RHint) (sid : Nat) (m : MachineData)
     (st : MachineState) : Prop :=
   (KeepsLocals c true m st.data ∧
@@ -173,7 +182,7 @@ def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (h : RHint) (sid : Nat) (m : Ma
         runHintS s.r h sid s.mem = .ok (s'.r, s'.mem) ∧ s'.ks = s.ks ∧ HintRows s s') ∨
       (st.pc = Host.addrOf (k + 10251) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
-        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks) ∧ runHintS s.r h sid s.mem = .error f))) ∨
+        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb) ∧ runHintS s.r h sid s.mem = .error f))) ∨
   AtStop st
 
 /-- The kits, the runtime and the stack of a call. -/
@@ -211,7 +220,8 @@ structure OpPre [Kraken.Labels] (c : Ctx) (s : LS) (op : Op) (m : MachineData) :
 /-- **An op handler's end**, the op `op` run from `s`: at the back edge `.LBB520_1545` (9534), the
 loop in `s'` whose model is `runOpS`'s (the step not yet counted), at most one row recorded and the
 pending counts drained (`OpRows`), EBP the next pc, the pc and `fp` `u32`s; or at the error exit
-with `runOpS` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
+with `runOpS` failing, the error owning `eb` (none of the segment's or the loop's blocks or `TABLE`'s
+new ones); each a `Step`, the fixed locals kept (`KeepsSlots`). -/
 def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : MachineData) (st : MachineState) :
     Prop :=
   (KeepsSlots c m st.data ∧
@@ -221,7 +231,7 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (op : Op) (m : MachineData) (st :
         s'.r.fp < 2 ^ 32) ∨
       (st.pc = Host.addrOf (k + 10251) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
         On c s' st.data ∧ Step c s s' eb m st.data ∧ ErrAt st.data.dmem c.res eb ∧
-        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks) ∧
+        (∀ b ∈ eb, b ∉ s'.h.blocks ++ s'.blocks ++ tableNew s.tb s'.tb) ∧
         runOpS c.plan s.ks s.r op s.mem = .error f))) ∨
   AtStop st
 
@@ -319,7 +329,8 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
     On c s st.data ∧ Acc c a s [] st.data ∧ s.r.steps = s0.r.steps ∧
     (reg st.data .rbp).toNat % 2 ^ 32 = s.r.pc ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
     (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own ∧
-    ∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1
+    (∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1) ∧
+    CountsFit (30 * (maxSteps - (s0.r.steps + 1))) s.mem
 
 /-- **At the write-back** (`.LBB520_1592`, 9971): the model's walk from the loop's state `s` returns
 `b` there; EAX the pc, ECX `fp`, BL `b` (`0` from the halt, `1` from the stop). -/
@@ -333,12 +344,12 @@ def ExitSt (st : MachineState) : Prop :=
     (reg st.data .rbx).toNat % 2 ^ 8 = (if b then 1 else 0)
 
 /-- **At the error exit** (`.LBB520_1616`, 10251): the result an error owning `eb`, none of the
-segment's or the loop's blocks, the model's walk from the start failing. -/
+segment's or the loop's blocks or `TABLE`'s new ones, the model's walk from the start failing. -/
 def ErrSt (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 10251) ∧
   ∃ (s : LS) (eb : List Region), On c s st.data ∧ Acc c a s eb st.data ∧
     ErrAt st.data.dmem c.res eb ∧ (∃ e, Walk (segInterp c.plan) c.stop a.x0 (.error e)) ∧
-    ∀ b ∈ eb, b ∉ s.h.blocks ++ s.blocks
+    ∀ b ∈ eb, b ∉ s.h.blocks ++ s.blocks ++ tableNew a.tb0 s.tb
 
 /-- **Returned** from the walk, `SegWalkPost` holding. -/
 def Ret (st : MachineState) : Prop :=

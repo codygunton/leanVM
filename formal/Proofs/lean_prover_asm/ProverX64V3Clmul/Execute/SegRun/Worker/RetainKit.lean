@@ -13,7 +13,7 @@ What the loops' steps (nodes 10 to 24) share:
 - `rcut_*`, `rt_clean`: a loop cut's regions, the first sixteen clean;
 - `fresh_blk`: windows into the seeds' table's block are fresh at an edge;
 - `lim_blk`, `cov_blk`: a loop leaf writes only the frame and the block;
-- `Mid.leaf_blk`, `same_blk`, `BodyAt.congr`, `BodyAt.write1`: `Mid` and the table's body after such
+- `Mid.leaf_inBlk`, `same_blk`, `BodyAt.congr`, `BodyAt.write1`: `Mid` and the table's body after such
   a leaf.
 -/
 
@@ -282,7 +282,7 @@ theorem cov_blk [Host] {A B : Cut2} (hAd : A.dirty = lim0) (hBd : B.dirty = lim0
 variable [GPowTable T] [SharedGPowTable T]
 
 /-- **`Mid` after a loop leaf** that writes the frame and bytes of one of the segment's blocks. -/
-theorem Mid.leaf_blk (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
+theorem Mid.leaf_inBlk (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
     {xb : List Region} {F : Nat → Cell} {d d' : MachineData} (h : Mid c cc σ' bl xb F d)
     (h1 : c.lo ≤ cc) (h2 : cc < c.hi) (hk : Kept d.dmem d'.dmem) {env : Env}
     (h0 : env.regions[0]? = some (c.fr.base, frameSize + 8)) {q : Region} (hq : q ∈ xb)

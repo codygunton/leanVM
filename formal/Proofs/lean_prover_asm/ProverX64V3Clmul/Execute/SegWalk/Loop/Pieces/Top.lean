@@ -12,6 +12,8 @@ public import ProverAsm.Heavy
 import Mathlib.Tactic.IntervalCases
 public meta import ProverAsm.Heavy
 
+-- `segJtTargets`' labels (`s!".LSegmentsSegment_{n}"`), reduced by the kernel.
+import all Init.Data.Repr
 /-!
 # `walk::<Segment>`'s hint loop's body and the hint dispatch (x86-64)
 
@@ -80,14 +82,14 @@ theorem top_leaf : wTop.S0.mem = [⟨0, 40, 8, topHintA⟩, ⟨0, 120, 8, .reg .
     wTop.S0.reg .r14 = some (.load 6 0 4) ∧ wTop.S0.reg .rdi = some topHintA ∧
     wTop.S0.reg .r10 = some (.reg .r10) ∧ wTop.S0.reg .rsp = some (.ptr 0 8) ∧
     wTop.S0.reg .r15 = some (.reg .r15) := by
-  heavy_decide
+  decide +kernel
 
 theorem top_lim : writesWithin wTop.S0 topLim = true ∧ frameFree true [5, 6, 7] topLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **The hint handlers' entries are `.LJTI520_0`'s targets.** -/
 theorem hintEntry_label : ∀ t < 16, SegmentsSegment.code[hintEntry t]? = ((segJtTargets 0)[t]?).map .label := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The pass's facts -/
 
@@ -145,13 +147,8 @@ theorem top_piece (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
   have hqS : PlanRange c (sp + BitVec.ofNat 64 (4 * i), 4) :=
     .inr (.inr (.inr (.inr ⟨pc, hpcLt, l, hl, i, hi, .inr rfl⟩)))
   have hrd : ∀ {q : Region}, PlanRange c q → 0 < q.2 → Mapped st.data.dmem q.1 q.2 ∧
-      NoWrap q.1 q.2 ∧ ∀ r ∈ c.loopRegs, Apart q.1 q.2 r.1 r.2 := by
-    intro q hq hq0
-    obtain ⟨hnw, hr⟩ := H.planReads q hq
-    refine ⟨fun j hj ↦ (H.readsOk _ (hr j hj)).2.1, hnw, fun r hrm ↦ ?_⟩
-    have hrs : r ∈ s.regions c := (c.loopRegs_sublist s).subset hrm
-    exact LoopEnv.apart_of_forall hnw (H.disj.1 r hrs) hq0 (c.loopRegs_pos r hrm)
-      fun j hj hin ↦ H.reads _ ⟨r, c.loopRegs_own s r hrm, hin⟩ (hr j hj)
+      NoWrap q.1 q.2 ∧ ∀ r ∈ c.loopRegs, Apart q.1 q.2 r.1 r.2 :=
+    fun hq hq0 ↦ H.planRange_ex hq hq0
   -- The jump table.
   have hjtR : (addrOf (segJtLabel 0), 64) ∈ segJtRegions := by simp [segJtRegions, segJtTargets]
   obtain ⟨hjnw, -, -, hjap, -, -⟩ := H.jt.2 _ hjtR

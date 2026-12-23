@@ -130,14 +130,16 @@ theorem entry_match (H : OpPre c) : Match (entry.envAt k (gE c) c.m0) entry.S c.
   have L := H.locals
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ by cases hp)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
-  · simp only [entry, mkCut, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl
+  · simp only [entry, mkCut, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · show rspOf c.m0 = (entry.envAt k (gE c) c.m0).base 0 + BitVec.ofInt 64 8
       rw [b0, H.rsp]; exact (BitVec.sub_add_cancel _ _).symm
     · exact (hfx.regs .r8).symm
     · exact (hfx.regs .r13).symm
     · exact (hfx.regs .rdi).symm
     · exact (hfx.regs .r10).symm
+    · exact (hfx.regs .r15).symm
   · simp only [entry, mkCut, frameWords, List.mem_append, List.mem_cons, List.not_mem_nil,
       or_false] at hw
     change c.m0.dmem.get? ((entry.envAt k (gE c) c.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =

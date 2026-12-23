@@ -131,14 +131,24 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
   have hW : writesWithin wFin.S0 lim0 = true := by
     simp only [exitOk, Bool.and_eq_true] at hokX; exact hokX.2
   have hb' := hb.leaf he le_rfl (hm.kept_ro hA.wf) h0 (hm.sameOutside_within hA.wf hW)
-  refine .done _ ⟨e1, e2, σ', bl, ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2⟩,
+  obtain ⟨tb0, tb, ht0, ht1, hst, hnew⟩ := hb'.table
+  -- `TABLE`'s memory at the entry is its memory now
+  have htab : ∀ q, c.TabW q → Hints.TableMem tb q := by
+    rintro q ⟨tb2, ht2, hq⟩
+    rw [← Hints.dlog_unique ht0 ht2 fun _ _ ↦ rfl] at hq
+    rcases hq with hq | ⟨g, rfl, hq⟩
+    · exact .inl hq
+    · exact .inr ⟨g, hst rfl, hq⟩
+  refine .done _ ⟨e1, e2, σ', bl, tb0, tb, ht0, ht1, hst,
+    ⟨e3, hb'.rt.at'.1, hb'.rt.at'.2.1, ?_, ?_, hb'.rt.at'.2.2⟩,
     hm.df.trans hdf, ?_, (fun c' h1 h2 ↦ hb'.done c' h1 (by omega)), fun b ↦ ?_⟩
   · refine hb'.frame.mono fun q h ↦ ?_
-    rcases h with (h | h) | h | ⟨c', h1, h2, h⟩
+    rcases h with (h | h) | h | ⟨c', h1, h2, h⟩ | h
     · exact .inl h
     · exact .inr (.inr (.inr h))
     · exact .inr (.inl h)
-    · exact .inr (.inr (.inl (segW_workerW h1 (by omega) h)))
+    · exact .inr (.inr (.inl (.inl (segW_workerW h1 (by omega) h))))
+    · exact .inr (.inr (.inl (.inr (htab q h))))
   · intro q hq
     rcases hb'.rt.own q hq with h | h
     · exact .inl h
@@ -147,14 +157,16 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
     rcases hb'.rt.own q hq with h | h
     · exact .inl h
     · exact .inr h
-  · rw [hb'.rt.live b, mem_doneBlocks]
+  · rw [hb'.rt.live b, mem_doneBlocks, hnew]
     constructor
-    · rintro (⟨c', h1, h2, h⟩ | h)
-      · exact .inr ⟨c', h1, by omega, h⟩
+    · rintro ((⟨c', h1, h2, h⟩ | h) | h)
+      · exact .inr (.inl ⟨c', h1, by omega, h⟩)
+      · exact .inr (.inr h)
       · exact .inl h
-    · rintro (h | ⟨c', h1, h2, h⟩)
+    · rintro (h | ⟨c', h1, h2, h⟩ | h)
       · exact .inr h
-      · exact .inl ⟨c', h1, by omega, h⟩
+      · exact .inl (.inl ⟨c', h1, by omega, h⟩)
+      · exact .inl (.inr h)
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The writes of a leaf an `edgeOk2` checks. -/

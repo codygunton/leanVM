@@ -44,7 +44,7 @@ def BackSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
         (st.pc = Host.addrOf (k + 8895) ∧ ∃ s1, backRun isXor aa ab ac c.s = .ok ((), s1) ∧
           ReadsPre c isXor aa ab ac s1 st.data) ∨
         (st.pc = Host.addrOf (k + 9807) ∧ ∃ f, backRun isXor aa ab ac c.s = .error f ∧
-          OpErrOut c (fw c) (faultTag f) st.data) ∨ AtStop st)
+          OpErrOut c (fw c) (faultTag f) 9807 st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 4567)⟩
 
 /-- **`reads`' contract**: from 8895 under `ReadsPre`, `put`'s entry (9167) with `read a`,
@@ -68,9 +68,12 @@ def PutSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
 
 /-- **`row`'s contract**: from 9257 under `RowPre`, the back edge (9534) with `put_counted`'s
 count and the row done (`rowOut`), the pc advanced (below `2^32`, as the code's `u32`), `fp`
-kept, or a stop entry. -/
+kept, or a stop entry. The handler's entry `OpPre` gives the loop's pc and `fp` in the frame,
+which the piece reads (`Mid` keeps them). The table's rows below `2^32`: the code stores a
+fixup's row as a `u32`. -/
 def RowSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) : Prop :=
-  c.pc + 1 < 2 ^ 32 → ∀ ac s m, RowPre c isXor ac s m →
+  OpPre c → c.pc + 1 < 2 ^ 32 → c.s.seg.rows (if isXor then 0 else 1) < 2 ^ 32 →
+    ∀ ac s m, RowPre c isXor ac s m →
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = Host.addrOf (k + 9534) ∧
         OpNext c (fw c) (rowOut isXor s ac) (c.pc + 1) c.fp st.data) ∨ AtStop st)

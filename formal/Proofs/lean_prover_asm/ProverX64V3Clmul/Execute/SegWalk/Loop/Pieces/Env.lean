@@ -150,6 +150,16 @@ theorem On.env_wf (h : On c s m) {ex : List Region} {ro : List Nat} {ret : BitVe
     (c.env m ex ro ret).WFRo :=
   LoopEnv.env_wf h.loop_ok (fun _ _ _ _ hij ha hb ↦ h.loop_apart hij ha hb) hex hfx hpair
 
+/-- **A range of the plan's in a piece's environment**: data memory, not wrapping, apart from the
+loop's regions. -/
+theorem Held.planRange_ex {d : DataMem} (H : Held c s d) {q : Region} (hq : PlanRange c q)
+    (hq0 : 0 < q.2) : Mapped d q.1 q.2 ∧ NoWrap q.1 q.2 ∧ ∀ r ∈ c.loopRegs, Apart q.1 q.2 r.1 r.2 := by
+  obtain ⟨hnw, hr⟩ := H.planReads q hq
+  refine ⟨fun j hj ↦ (H.readsOk _ (hr j hj)).2.1, hnw, fun r hrm ↦ ?_⟩
+  have hrs : r ∈ s.regions c := (c.loopRegs_sublist s).subset hrm
+  exact LoopEnv.apart_of_forall hnw (H.disj.1 r hrs) hq0 (c.loopRegs_pos r hrm)
+    fun j hj hin ↦ H.reads _ ⟨r, c.loopRegs_own s r hrm, hin⟩ (hr j hj)
+
 /-- A region's base in the environment. -/
 theorem Ctx.env_base {ex : List Region} {ro : List Nat} {ret : BitVec 64} {j : Nat} {r : Region}
     (hj : c.loopRegs[j]? = some r) : (c.env m ex ro ret).base j = r.1 :=
