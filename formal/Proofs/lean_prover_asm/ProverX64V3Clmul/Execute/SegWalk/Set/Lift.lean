@@ -36,8 +36,9 @@ public section
 theorem setMem_rows (s : SegMem GPow) (c : Nat) (k : E) :
     (∀ t, (setMem s c k).seg.rows t ≤ s.seg.rows t + 1) ∧ (setMem s c k).seg.pending = #[] ∧
       (setMem s c k).seg.nbump = 0 := by
+  rw [setMem_eq]
   refine ⟨fun t ↦ ?_, rfl, rfl⟩
-  simp only [setMem, SegMem.row, ProverAsm.Model.Segments.setAt, Arith.Row.bump_rows,
+  simp only [SegMem.row, ProverAsm.Model.Segments.setAt, Arith.Row.bump_rows,
     SegMem.put_rows]
   by_cases ht : t = 2
   · subst ht
