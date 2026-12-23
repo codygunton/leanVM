@@ -518,7 +518,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hbig := hxd0.big
   have hrt := hB.rt
   have hla := hrt.2.1.1
-  obtain ⟨L, hpr, hLi⟩ := hB.pool
+  obtain ⟨⟨L, hpr, hLi⟩, harr⟩ := hB.pool
   have hnb := hxn.next
   simp only [NextBlk] at hnb
   /- the current level's buffer, a block `BL` tracks -/
@@ -640,14 +640,18 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
       exact hnb.2.2.2.2 b hO j (by omega) hin
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
-  have hpool := PoolNow.dispatch hrt hk0 hpr hLi hk2 hpost.2.2.2.1 (fun q hq hf => by
-      rcases hq with hq | hq | hq | hq
-      · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inl hq)
-      · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inl hq))
-      · exact R.heap_not_pool hpre (hE q hq) hf
-      · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inr hq))) hstep
+  have hW2 : ∀ q, (σ.own q ∨ scratch st1.data Sr q ∨ ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 q) ∨
+      InRange (g 60) (24 * (cur.length / 4)) q) ∨ (st1.data.dmem.get? q).isNone) →
+      ¬PoolFoot T pool wp cell sc q := fun q hq hf => by
+    rcases hq with hq | hq | hq | hq
+    · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inl hq)
+    · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inl hq))
+    · exact R.heap_not_pool hpre (hE q hq) hf
+    · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inr hq))
+  have hpool := PoolNow.dispatch hrt hk0 hpr hLi hk2 hpost.2.2.2.1 hW2 hstep
   have hB2 := hB.rtCallF hpre hSr hlo hr hk0 hpost (fun b hb' hO => hkl b hb' (.inl hO))
-    (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx), hG x hx⟩) hrt2 hpool
+    (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx), hG x hx⟩) hrt2
+    ⟨hpool, ArrKept.keep harr hpost.2.2.2.1 hW2⟩
     (fun _ _ => rfl)
   have hxn2 := hxn.rtCallF hpre hSr hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl)) hG
   /- `next`'s block holds the level's products -/

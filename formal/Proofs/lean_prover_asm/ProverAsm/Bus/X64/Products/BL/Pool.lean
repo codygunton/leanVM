@@ -178,7 +178,7 @@ theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   /- the pool, `POOL`'s word (region 22) -/
   obtain ⟨σ, hB, hxd⟩ := hpb.rt
-  obtain ⟨L, hpr, -⟩ := hB.pool
+  obtain ⟨⟨L, hpr, -⟩, -⟩ := hB.pool
   have h22 : env.base 22 = addrOf poolLabel := hAs.const_base rfl hA.m 12 (by rw [consts_length]; decide)
   have h69 : gOf [(69, .load 22 0 8)] env 69 = pool := by
     show env.load 22 0 8 = pool
