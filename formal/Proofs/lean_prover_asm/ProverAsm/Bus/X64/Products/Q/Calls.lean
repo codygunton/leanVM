@@ -184,20 +184,11 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact ⟨σ', fun _ => False, hpost', fun b hb => hlv ▸ hb, fun _ h => h.elim, fun _ h => h.elim,
         fun b hb => .inl (hlv ▸ hb), hdf2, hfr, hal, hbd, hX'⟩
 
-/-- The live blocks after `coarsen` (`CoarsenPost`'s last conjunct on `prover-fv/a-rlcd` 5919da6e36,
-`Allocated`'s form), the result's block at `p` of capacity `cap` runs. -/
-def CoarsenLive [Kraken.Labels] (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (cap : Nat) :
-    Prop :=
-  (cap = 0 ∧ σ'.live = σ.live) ∨
-    (cap ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧ σ'.live = (p, 16 * cap) :: σ.live)
-
 /-- **`coarsen(out, runs, len)` from a cut of `Q`** (`q_rtcallS`), `out` the local area's slot at
 offset `o` (RDI, 24 bytes), in the leaf's call ranges `clim`: the bytes the call writes are `out`'s,
 which it does not give the runtime (`NoGift`); the result's block, if any, is off the stack
-(`handed_off`). The live blocks after it (`CoarsenLive`) a named hypothesis (`hlv`, from
-`CoarsenPost`'s other conjuncts) until a-rlcd's 5919da6e36, whose `CoarsenPost` states them, is
-merged; the precondition (`hPc`) and, after the call, `B`'s new regions, aliases and bounds and `X'`
-given. -/
+(`handed_off`), the live blocks after it `CoarsenPost`'s (`Allocated`'s form). The precondition
+(`hPc`) and, after the call, `B`'s new regions, aliases and bounds and `X'` given. -/
 theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : ProverAsm.Contract.Bus.Balance.CoarsenSpec rt Sr)
     {A B : Cut2} (hAs : Std A)
@@ -224,10 +215,6 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hoc : ∃ q ∈ clim, q.2.1 ≤ o ∧ o + 24 ≤ q.2.2) {ones : List (Nat × Nat)}
     (hPc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ProverAsm.Contract.Bus.Balance.CoarsenPre rt Sr σr ones st1.data)
-    (hlv : ∀ σr m' σ' p cap, RtPost rt Sr σr σ' (InRange (reg st1.data .rdi) 24) st1.data m' →
-      NoGift σr σ' st1.data → KeepsLive σr σ' →
-      ProverAsm.Statement.Commit.UsizeAt m'.dmem (reg st1.data .rdi) cap →
-      Owned Sr σr σ' (fun _ ↦ False) st1.data m' p (16 * cap) → CoarsenLive Sr σr σ' st1.data m' p cap)
     (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
     (hpost : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
       ∀ (st2 : MachineState),
@@ -272,8 +259,7 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact R.loc_scratch hpre hS hb hi)
     hown hXl (fun σr hrt hx1 => hPc σr hrt hx1) hg fun σr hrt hx1 st2 hq => ?_
   obtain ⟨hfr, hal, hbd, hX'⟩ := hpost σr hrt hx1 st2 hq
-  obtain ⟨σ', p', cap, hdf2, hpost', hng, hkl, -, -, hcap, how⟩ := id hq
-  have hcl := hlv σr st2.data σ' p' cap hpost' hng hkl hcap how
+  obtain ⟨σ', p', cap, hdf2, hpost', hng, hkl, -, -, -, -, hcl⟩ := id hq
   refine ⟨σ', InRange (reg st1.data .rdi) 24, hpost', hkl, fun x hx => ?_, fun x hx ho => ?_,
     fun b hb => ?_, hdf2, hfr, hal, hbd, hX' σ'⟩
   · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx

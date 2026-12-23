@@ -1,10 +1,12 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Q.Kit
-public import ProverAsm.Bus.X64.Products.Q.Walks.V2
+public import ProverAsm.Bus.X64.Products.Q.Walks.V2a
+public import ProverAsm.Bus.X64.Products.Q.Walks.V2b
+public import ProverAsm.Bus.X64.Products.Q.Walks.V2c
 
 /-!
-# `gkr::prove_products_with`: `Q`'s walks' leaves, `Q/Walks/V2`
+# `gkr::prove_products_with`: `Q`'s walks' leaves, `Q/Walks/V2a` to `Q/Walks/V2c`
 
 Generated. Each walk's lemma (`qw…`) from its cut's `QAt` (`PQP` at the cut's pool phase, the cut's own
 facts `Xc A` that writes to the stack keep): a leaf at a cut whose edge's side conditions hold (`edgeQK`) by `q_leafEdge` and
