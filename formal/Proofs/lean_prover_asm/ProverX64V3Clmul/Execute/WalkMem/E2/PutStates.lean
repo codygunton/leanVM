@@ -168,6 +168,13 @@ theorem memR_iff {x : Reg64} {l : List Reg64} : memR x l = true ↔ x ∈ l := b
 /-- The leaf's conditions include `x`. -/
 def hasC (cs : List (SBool × Bool)) (x : SBool × Bool) : Bool := decide (x ∈ cs)
 
+/-- The leaf's conditions say `x` false: `(.not x, true)` (a `jne`) or `(x, false)` (a `je` not
+taken). -/
+def condFalse (cs : List (SBool × Bool)) (x : SBool) : Bool := hasC cs (.not x, true) || hasC cs (x, false)
+
+/-- The leaf's conditions say `x` true: `(.not x, false)` or `(x, true)`. -/
+def condTrue (cs : List (SBool × Bool)) (x : SBool) : Bool := hasC cs (.not x, false) || hasC cs (x, true)
+
 /-- The leaf stops at `st`. -/
 def isStop (lf : Leaf) (st : Stop) : Bool := decide (lf.stop = st)
 
@@ -227,18 +234,17 @@ def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == s
 /-- The registers `rk` kept. -/
 def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
 
-/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored); or
-the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
+/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored; a
+lane's test either polarity, `condFalse`); or the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
 def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
   stopLeaf P.jP lf ||
   (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
-    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ hasC lf.conds (.not (laneC oe.1 oe.2), true)) &&
+    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ condFalse lf.conds (laneC oe.1 oe.2)) &&
     quietLeafM P.mr (P.rs ++ P.rl) lf.S && memAt P lf.S) ||
   (isStop lf (.at P.iA) &&
     (hasC lf.conds (.not stateC, true) ||
-      [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦
-        hasC lf.conds (.not (laneC oe.1 oe.2), false)) &&
+      [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦ condTrue lf.conds (laneC oe.1 oe.2)) &&
     writesWithin lf.S [(6, 0, 24), (6, 28, 29)] &&
     ((List.range 8).all fun i ↦ findWrite 6 (0 + i) lf.S.mem == some (.load 0 (P.q + 8) 8, i)) &&
     ((List.range 8).all fun i ↦ findWrite 6 (8 + i) lf.S.mem == some (.load 0 (P.q + 16) 8, i)) &&
