@@ -292,14 +292,14 @@ def PChunk (cj : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 67 = BitVec.ofNat 64 (16 * r.prog.length - 2 ^ 14 * cj) ∧
     g 68 = g 31 + BitVec.ofNat 64 (8 * (2 ^ 14 * cj))
 
-/-- **At `coll`, block `cj`**: its map built (`TreeAt`; root ghost `69`, height `70`, length `71`),
-the function holding its blocks besides; ghost `67` the words left after it, `72` its end's
-address. -/
+/-- **At `coll`, block `cj`**: its map built (`TreeAt`; root ghost `69`, height `70`, length `71`,
+at most `2^14`, one entry per word of the block at most), the function holding its blocks besides;
+ghost `67` the words left after it, `72` its end's address. -/
 def PColl (cj : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t : Option PNode, BlkG rt r cj (treeBlocks t) g d ∧ cj < nBlk r.prog.length ∧
     g 67 = BitVec.ofNat 64 (16 * r.prog.length - 2 ^ 14 * (cj + 1)) ∧
     g 72 = g 31 + BitVec.ofNat 64 (8 * min (16 * r.prog.length) (2 ^ 14 * (cj + 1))) ∧
-    TreeAt d.dmem (g 69).toNat (g 70).toNat (g 71).toNat t
+    TreeAt d.dmem (g 69).toNat (g 70).toNat (g 71).toNat t ∧ (g 71).toNat ≤ 2 ^ 14
 
 /-- **At `fin`**: every block pushed. -/
 def PFin (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -318,6 +318,14 @@ def coll : Cut2 :=
 
 section
 variable [Host] (rt : Runtime) (S : Nat)
+
+/-- **The instructions' count below `2^56`**: the stacked bytecode's `128 n` bytes then fit a Rust
+allocation (`n >> 57 = 0` and `128 n ≤ isize::MAX - 7`), and P0's capacity check
+(`.LBB188_1` to `handle_error(0, 128 n)`, a capacity overflow, not an environmental failure) is
+dead. `prog`'s buffer (`48 n` bytes in a live block below `2^63`) bounds `n` only by `2^63 / 48`.
+A named hypothesis of `entry_step`, its discharge (an input size bound) the end theorem's owner's. -/
+def ProgLenOk : Prop :=
+  ∀ r : Run, r.Ok rt S → r.prog.length < 2 ^ 56
 
 /-- **P0**: from the entry to the first instruction's arm, or to `err` (no instruction). -/
 def EntryStep : Prop :=

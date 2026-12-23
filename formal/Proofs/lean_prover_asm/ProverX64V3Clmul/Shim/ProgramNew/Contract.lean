@@ -96,11 +96,14 @@ def TablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
     OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8
 
 /-- `Program::new`'s jump tables: `.LJTI188_0` on the `Op`'s tag (`encode`'s arms) and `.LJTI188_1`
-on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`. -/
+on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`;
+the targets by the names the ingestion gives the function's local labels (`.LBB188_19` is
+`.LProgramNew_19`). -/
 def jumpTables : List (Label × List Label) :=
-  [(".LJTI188_0", [".LBB188_19", ".LBB188_27", ".LBB188_34", ".LBB188_39", ".LBB188_46", ".LBB188_53"]),
-   (".LJTI188_1", [".LBB188_102", ".LBB188_102", ".LBB188_104", ".LBB188_126", ".LBB188_102",
-     ".LBB188_121"])]
+  [(".LJTI188_0", [".LProgramNew_19", ".LProgramNew_27", ".LProgramNew_34", ".LProgramNew_39",
+      ".LProgramNew_46", ".LProgramNew_53"]),
+   (".LJTI188_1", [".LProgramNew_102", ".LProgramNew_102", ".LProgramNew_104", ".LProgramNew_126",
+      ".LProgramNew_102", ".LProgramNew_121"])]
 
 /-- **The jump tables** in `d`, as the linker writes them: each table's `4 j` bytes data memory, not
 wrapping around, its `j`th `i32` the offset of target `j`'s address from the table; none of their
@@ -141,8 +144,9 @@ def ProgramNewPre (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (pr
 not (`GPowTablesAt`); by `programNewE prog`:
 
 * a failure: the slot's words `0` and `1` the niche `2^64 - 1` and `bytecodeShape`; memory changed
-  only in the slot, the compiled program, `TABLES` and `cbl` (`RtPostW`); `cbl` no longer live, every
-  other live block kept, the newly live ones `TABLES`';
+  only in the slot, the compiled program, `TABLES` and `cbl` (`RtPost`), the runtime owning only what
+  it owned, what was not data memory, or `cbl`'s bytes (the drop gives `cbl` back); `cbl` no longer
+  live, every other live block kept, the newly live ones `TABLES`';
 * the stacked bytecode `stacked`: the slot's 216 bytes `bs`, word `0` not the niche, the first 124 the
   compiled program's, the rest `StackedAt` read through the restriction to `cbl ++ nbl`, `nbl` the
   blocks it adds (`stackedBlocks`), handed out by the call (`Owned`); memory changed only in the
@@ -155,7 +159,8 @@ def ProgramNewPost (rt : Runtime) (S : Nat) (σ : RtState) (cbs : List UInt8) (p
   ∃ σ', m'.df = false ∧ GPowTablesAt σ' m'.dmem ∧
     match programNewE prog with
     | .error _ =>
-      RtPostW rt S σ σ' (fun p ↦ W p ∨ InRegions cbl p) m m' ∧
+      RtPost rt S σ σ' (fun p ↦ W p ∨ InRegions cbl p) m m' ∧
+        (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions cbl p) ∧
         fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ fieldOf m'.dmem res 1 = bytecodeShape ∧
         (∀ b ∈ cbl, b ∉ σ'.live) ∧ (∀ b ∈ σ.live, b ∉ cbl → b ∈ σ'.live) ∧ NewLiveIn σ σ' m'.dmem []
     | .ok stacked =>
