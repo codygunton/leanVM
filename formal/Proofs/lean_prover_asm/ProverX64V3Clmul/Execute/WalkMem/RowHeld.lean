@@ -260,8 +260,14 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
     agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))) fun hw ↦
       (off hw).2.2.2.2.2.2.2.2.1 hp
   have hro : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p := fun p hp ↦
-    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))) fun hw ↦
-      (off hw).2.2.2.2.2.2.2.2.2.2.1 hp
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))))
+      fun hw ↦ (off hw).2.2.2.2.2.2.2.2.2.2.1 hp
+  have herr : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p := fun p hp ↦
+    agR p (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))))
+      fun hw ↦ by
+        rcases hw with hw | ⟨b, hb, hpb⟩
+        · exact H.err_off (List.mem_append_left _ List.mem_cons_self) (rows_frame hnwF hw).1 hp
+        · exact H.err_off (List.mem_append_right _ (LS.mem_blocks.2.2.2.1 hb)) hpb hp
   have hother : ∀ p, InRegions (s.hs.block 40 ++ s.hc.block 4 ++ s.hk.block lanesBytes) p →
       d'.get? p = d.get? p := fun p hp ↦ by
     obtain ⟨y, hy, hpy⟩ := hp
@@ -331,7 +337,8 @@ theorem Held.of_rows (H : Held c s d) (hk : Kept d d') {rh' : List RowsHdr}
     roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2⟩
     pos := hbls ▸ H.pos
     empty := ⟨hregs ▸ hemp, H.empty.2⟩
-    stack := hbls ▸ H.stack }
+    stack := hbls ▸ H.stack
+    errConsts := ⟨errBytesAt_of_agree H.errConsts.1 herr, hregs ▸ H.errConsts.2⟩ }
 
 /-- **The loop's state after a push in place**: memory changed only in frame bytes off what `Held`
 reads and the fixed locals, and in `RowW`, the rows pushed (`RowsPushed`) to the shape `rh'` of the

@@ -107,13 +107,9 @@ theorem wordAt_val_eq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d
 /-- **The program's sites' bytes are data memory.** -/
 theorem SitesAt.foot_mapped {d : DataMem} {p : BitVec 64} (hs : SitesAt d p) {q : BitVec 64}
     (hq : sitesFoot d p q) : (d.get? q).isSome := by
-  obtain ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, hmf, hml, hn⟩ := hs
-  rcases hq with ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ |
-    ⟨fp', fl', lp', ll', hfp', hfl', hlp', hll', hq⟩
-  · exact hfp.1 j hj
-  · exact hfl.1 j hj
-  · exact hlp.1 j hj
-  · exact hll.1 j hj
+  obtain ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, hmh, -, hmf, -, hml, -, hn⟩ := hs
+  rcases hq with ⟨j, hj, rfl⟩ | ⟨fp', fl', lp', ll', hfp', hfl', hlp', hll', hq⟩
+  · exact hmh j hj
   obtain rfl := wordAt_val_eq hfp' hfp
   obtain rfl := wordAt_val_eq hfl' hfl
   obtain rfl := wordAt_val_eq hlp' hlp
@@ -121,11 +117,11 @@ theorem SitesAt.foot_mapped {d : DataMem} {p : BitVec 64} (hs : SitesAt d p) {q 
   rcases hq with ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ | ⟨i, hi, ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩ | ⟨sp, sl, hsp, hsl, j, hj, rfl⟩⟩
   · exact hmf j hj
   · exact hml j hj
-  · obtain ⟨sp, sl, hsp, -, -, -⟩ := hn i hi
+  · obtain ⟨sp, sl, hsp, -, -, -, -⟩ := hn i hi
     exact hsp.1 j hj
-  · obtain ⟨sp, sl, -, hsl, -, -⟩ := hn i hi
+  · obtain ⟨sp, sl, -, hsl, -, -, -⟩ := hn i hi
     exact hsl.1 j hj
-  · obtain ⟨sp', sl', hsp', hsl', -, hm⟩ := hn i hi
+  · obtain ⟨sp', sl', hsp', hsl', -, hm, -⟩ := hn i hi
     obtain rfl := wordAt_val_eq hsp hsp'
     obtain rfl := wordAt_val_eq hsl hsl'
     exact hm j hj
@@ -133,7 +129,11 @@ theorem SitesAt.foot_mapped {d : DataMem} {p : BitVec 64} (hs : SitesAt d p) {q 
 /-- **The program's sites hold in every memory that agrees on their bytes.** -/
 theorem SitesAt.of_foot {d d' : DataMem} {p : BitVec 64} (hs : SitesAt d p)
     (he : ∀ q, sitesFoot d p q → d'.get? q = d.get? q) : SitesAt d' p := by
-  obtain ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, hmf, hml, hn⟩ := hs
+  obtain ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, hmh, hnh, hmf, hnf, hml, hnl, hn⟩ := hs
+  have hdr : ∀ {o : Nat}, o + 8 ≤ 40 → ∀ j < 8,
+      d'.get? (p + BitVec.ofNat 64 (32 + o) + BitVec.ofNat 64 j) =
+        d.get? (p + BitVec.ofNat 64 (32 + o) + BitVec.ofNat 64 j) :=
+    fun ho j hj ↦ by rw [sites_hdr_off p rfl]; exact he _ (.inl ⟨_, by omega, rfl⟩)
   have foot : ∀ {q}, ((∃ j < 32 * fl, q = BitVec.ofNat 64 fp + BitVec.ofNat 64 j) ∨
       (∃ j < 4 * ll, q = BitVec.ofNat 64 lp + BitVec.ofNat 64 j) ∨
       ∃ i < fl, (∃ j < 8, q = BitVec.ofNat 64 (fp + 32 * i + 8) + BitVec.ofNat 64 j) ∨
@@ -141,21 +141,22 @@ theorem SitesAt.of_foot {d d' : DataMem} {p : BitVec 64} (hs : SitesAt d p)
         ∃ sp sl : Nat, WordAt d (BitVec.ofNat 64 (fp + 32 * i + 8)) 8 sp ∧
           WordAt d (BitVec.ofNat 64 (fp + 32 * i + 16)) 8 sl ∧
           ∃ j < sl, q = BitVec.ofNat 64 sp + BitVec.ofNat 64 j) → d'.get? q = d.get? q :=
-    fun h ↦ he _ (.inr (.inr (.inr (.inr ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, h⟩))))
+    fun h ↦ he _ (.inr ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, h⟩)
   have mapped : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n →
       (∀ j < n, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →
       Mapped d' a n :=
     fun hm he j hj ↦ by rw [he j hj]; exact hm j hj
-  refine ⟨fp, fl, lp, ll, hfp.of_agree fun j hj ↦ he _ (.inl ⟨j, hj, rfl⟩),
-    hfl.of_agree fun j hj ↦ he _ (.inr (.inl ⟨j, hj, rfl⟩)),
-    hlp.of_agree fun j hj ↦ he _ (.inr (.inr (.inl ⟨j, hj, rfl⟩))),
-    hll.of_agree fun j hj ↦ he _ (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩)))),
-    mapped hmf fun j hj ↦ foot (.inl ⟨j, hj, rfl⟩),
-    mapped hml fun j hj ↦ foot (.inr (.inl ⟨j, hj, rfl⟩)), fun i hi ↦ ?_⟩
-  obtain ⟨sp, sl, hsp, hsl, hlt, hm⟩ := hn i hi
+  refine ⟨fp, fl, lp, ll, hfp.of_agree (hdr (o := 0) (by omega)),
+    hfl.of_agree (hdr (o := 8) (by omega)), hlp.of_agree (hdr (o := 24) (by omega)),
+    hll.of_agree (hdr (o := 32) (by omega)),
+    mapped hmh fun j hj ↦ he _ (.inl ⟨j, hj, rfl⟩), hnh,
+    mapped hmf fun j hj ↦ foot (.inl ⟨j, hj, rfl⟩), hnf,
+    mapped hml fun j hj ↦ foot (.inr (.inl ⟨j, hj, rfl⟩)), hnl, fun i hi ↦ ?_⟩
+  obtain ⟨sp, sl, hsp, hsl, hlt, hm, hnw⟩ := hn i hi
   exact ⟨sp, sl, hsp.of_agree fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inl ⟨j, hj, rfl⟩⟩)),
     hsl.of_agree fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inr (.inl ⟨j, hj, rfl⟩)⟩)), hlt,
-    mapped hm fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, hsp, hsl, j, hj, rfl⟩)⟩))⟩
+    mapped hm fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, hsp, hsl, j, hj, rfl⟩)⟩)),
+    hnw⟩
 
 /-- **The program's sites by their bytes `P`** at `c.m0`: `SitesAt` in every memory that agrees
 with `c.m0` on `P`; `P` data memory, not the runtime's, and apart from what a call on the segment
