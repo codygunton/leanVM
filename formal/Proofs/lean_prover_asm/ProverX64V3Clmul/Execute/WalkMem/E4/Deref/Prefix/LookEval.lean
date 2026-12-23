@@ -89,14 +89,14 @@ theorem boundC_false {co : Co} {d : DataMem} (hco : co.At d)
   rw [homeR_eval hco hn x, hn', ult64 (by omega) (by omega), decide_eq_true hlt]
   rfl
 
-/-- **The tag test**: bit `RDX & 7` of the tag byte `b` (region `5`). -/
-theorem clearC_eval (b : UInt8) (hb : env.load 5 0 1 = BitVec.ofNat 64 b.toNat) :
-    clearC.eval env = !(b.toBitVec.setWidth 32).getLsbD (((env.regs .rdx) &&& 7#64).toNat % 32) := by
+/-- **The tag test**: bit `r & 7` of the tag byte `b` (region `5`). -/
+theorem clearC_eval (r : Reg64) (b : UInt8) (hb : env.load 5 0 1 = BitVec.ofNat 64 b.toNat) :
+    (clearC r).eval env = !(b.toBitVec.setWidth 32).getLsbD (((env.regs r) &&& 7#64).toNat % 32) := by
   show (!CmpOp.apply .bit .W32 ((Sym.un (.zext .W8) .W32 (.load 5 0 1)).eval env)
-    ((Sym.bin .and .W32 (.reg .rdx) (.lit 7)).eval env)) = _
+    ((Sym.bin .and .W32 (.reg r) (.lit 7)).eval env)) = _
   congr 1
-  rw [show (Sym.bin .and .W32 (.reg .rdx) (.lit 7)).eval env
-    = BinOp.apply .and .W32 (env.regs .rdx) (BitVec.ofNat 64 7) from rfl]
+  rw [show (Sym.bin .and .W32 (.reg r) (.lit 7)).eval env
+    = BinOp.apply .and .W32 (env.regs r) (BitVec.ofNat 64 7) from rfl]
   simp only [CmpOp.apply, Sym.eval, BinOp.apply, UnOp.apply, low, ext, hb, Width.bits]
   congr 1
   · rw [show b.toNat = b.toBitVec.toNat from rfl, BitVec.ofNat_toNat]
@@ -104,7 +104,7 @@ theorem clearC_eval (b : UInt8) (hb : env.load 5 0 1 = BitVec.ofNat 64 b.toNat) 
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
     interval_cases i <;> simp
-  · generalize env.regs .rdx = z
+  · generalize env.regs r = z
     have h : (((z.setWidth 32 &&& (7#64).setWidth 32).setWidth 64).setWidth 32).setWidth 64 =
         z &&& 7#64 := by
       apply BitVec.eq_of_getLsbD_eq
@@ -132,10 +132,10 @@ theorem emptyC_eval {l : BitVec 64} (h : env.load 5 0 8 = l) : emptyC.eval env =
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   rfl
 
-/-- The slot's key `l` is register `r`'s. -/
-theorem keyC_eval {l : BitVec 64} (h : env.load 5 0 8 = l) (r : Reg64) :
-    (keyC r).eval env = decide (l = env.regs r) := by
-  show CmpOp.apply .eq .W64 (env.load 5 0 8) (env.regs r) = _
+/-- The slot's key `l` is `y`'s value. -/
+theorem keyC_eval {l : BitVec 64} (h : env.load 5 0 8 = l) (y : Sym) :
+    (keyC y).eval env = decide (l = y.eval env) := by
+  show CmpOp.apply .eq .W64 (env.load 5 0 8) (y.eval env) = _
   simp only [CmpOp.apply, low_W64, h]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
 
