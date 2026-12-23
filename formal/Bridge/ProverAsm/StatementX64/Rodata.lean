@@ -12,7 +12,7 @@ public import Bridge.ProverAsm.Statement.Build.X64
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
 assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 121
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1185 labels the
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1183 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -78,6 +78,7 @@ def proverConstants : List (Label × List UInt8) := [
     (".LCPI228_7", [6, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI228_8", [64, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI228_9", [32, 0, 0, 0, 0, 0, 0, 0]),
+    (".LCPI22_0", [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]),
     (".LCPI231_0", [64, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 192, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]),
     (".LCPI231_10", [0, 252, 87, 171, 115, 143, 36, 216, 138, 118, 221, 33, 249, 5, 174, 82, 0, 252, 87, 171, 115, 143, 36, 216, 138, 118, 221, 33, 249, 5, 174, 82]),
     (".LCPI231_11", [0, 255]),
@@ -247,6 +248,7 @@ def proverConstants : List (Label × List UInt8) := [
     (".LCPI584_9", [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4]),
     (".LCPI593_0", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 3, 0]),
     (".LCPI593_1", [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    (".LCPI5_0", [128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128]),
     (".LCPI739_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI740_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI765_0", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
@@ -1723,8 +1725,7 @@ def externRelro : List Label := [
 
 /-- Labels the ingested code reads that no contract states yet: not checked against the binary. -/
 def externUnlisted : List Label := [
-    ".LCPI22_0",
-    ".LCPI5_0" ]
+ ]
 
 /-- The labels the ingested code and `proverRelro` name outside the ingested code, `proverRodata` and
 `proverRelro`. -/
