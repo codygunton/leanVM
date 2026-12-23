@@ -369,6 +369,17 @@ theorem wMgW : writesWithin wMg.S0 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithi
     writesWithin wMg.S2 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S3 [frW, (5, 0, 16), (6, 0, 16)] := by
   decide +kernel
 
+/-! ## The merge's end -/
+
+/-- The left run not spent: its front below its back's end. -/
+abbrev cOdd : SBool := .cmp .ult .W64 (.var 36) (.bin .add .W64 (.lit 16) (.var 39))
+
+/-- For an odd length, the pick to the output's middle (region 3). -/
+theorem cOd : cpB wOd.S1 3 0 16 (fun w => .ite cOdd (ldw 1 0 w) (ldw 2 0 w)) := by decide +kernel
+
+theorem wOdW : writesWithin wOd.S1 [frW, (3, 0, 16)] ∧ writesWithin wOd.S7 [frW] ∧ writesWithin wOd.S1 (limOf od) ∧
+    writesWithin wOd.S7 (limOf od) := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsK.SsRng

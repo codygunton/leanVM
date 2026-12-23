@@ -17,21 +17,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 open ProverAsm.Bus.X64.Sort.Qs ProverAsm.Bus.X64.Sort.QsK.Ss
-open ProverAsm.Bus.X64.Sort.SmallP (hl srcL srcR cpB put_elem ev_iteLoad ev_testc ev_test1 ev_odd od_lists
+open ProverAsm.Bus.X64.Sort.SmallP (hl srcL srcR cpB put_elem ev_iteLoad ev_testc ev_test1 ev_odd ev_step od_lists
   out_sorted_perm out)
 open ProverX64V3Clmul.Std.UsizeUsizeLt6
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- A run's step from a flag: `16` when it is set. -/
-theorem ev_step [Kraken.Labels] {E : Env} (c : SBool) :
-    (Sym.bin .shl .W32 (.bin .merge .W8 (.lit 0) (.ite c (.lit 1) (.lit 0))) (.lit 4)).eval E =
-      if c.eval E then BitVec.ofNat 64 16 else BitVec.ofNat 64 0 := by
-  show BinOp.apply .shl .W32 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
-    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BitVec.ofNat 64 4) = _
-  cases c.eval E <;> decide
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}

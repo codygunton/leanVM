@@ -57,11 +57,11 @@ theorem ev_test1 (x : Sym) :
   simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
   decide
 
-/-- The length's parity, as `test $1`. -/
-theorem ev_odd {j n : Nat} (h4 : E.vars j = BitVec.ofNat 64 n) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval E = decide (n % 2 = 0) := by
-  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (E.vars j) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
-  rw [h4]
+/-- A value's parity, as `test $1`. -/
+theorem ev_oddX {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) :
+    (SBool.cmp .eq .W8 (.bin .and .W8 x (.lit 1)) (.lit 0)).eval E = decide (n % 2 = 0) := by
+  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (x.eval E) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
+  rw [h]
   simp only [BinOp.apply, CmpOp.apply, low, ext]
   by_cases h : n % 2 = 0
   · rw [decide_eq_true h]
@@ -77,6 +77,19 @@ theorem ev_odd {j n : Nat} (h4 : E.vars j = BitVec.ofNat 64 n) :
     simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Width.bits] at this
     rw [show (1 : Nat) % 2 ^ 64 % 2 ^ 8 = 1 from rfl, Nat.and_one_is_mod] at this
     omega
+
+/-- The length's parity, as `test $1`. -/
+theorem ev_odd {j n : Nat} (h4 : E.vars j = BitVec.ofNat 64 n) :
+    (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval E = decide (n % 2 = 0) :=
+  ev_oddX (x := .var j) h4
+
+/-- A run's step from a flag: `16` when it is set. -/
+theorem ev_step (c : SBool) :
+    (Sym.bin .shl .W32 (.bin .merge .W8 (.lit 0) (.ite c (.lit 1) (.lit 0))) (.lit 4)).eval E =
+      if c.eval E then BitVec.ofNat 64 16 else BitVec.ofNat 64 0 := by
+  show BinOp.apply .shl .W32 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
+    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BitVec.ofNat 64 4) = _
+  cases c.eval E <;> decide
 
 end
 
