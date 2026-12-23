@@ -19,6 +19,8 @@ facts for a walk's environment (`On.env_wf`).
 - `Held.rows_le`: a table's `n` rows of `size` bytes fit memory, `size · n ≤ 2^64`.
 - `On.withPc`, `Step.withR`: the loop's state and a step do not read the pc, the run.
 - `Held.rowW_not_slot`: a byte a push writes is off the frame slots below or above the `RowSet`.
+- `PushRun`, `PushPost`: an op handler's state at its push, from its entry, and past it at the back
+  edge; `rows_slot`: table `j`'s 32 bytes are the frame slot `1488 + 32 j`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3
@@ -308,6 +310,37 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.rowEx_ok (h : On c s L m) {j 
   · rw [hrow]
     exact (sub_apart hliveC.2.2 hleC hs0
       (sub_apart (n := 24) hliveO.2.2 hleO (by decide) hOC').symm).symm
+
+/-! ## An op handler's push -/
+
+omit [Host] in
+/-- Table `j`'s 32 bytes, a frame slot. -/
+theorem rows_slot (c : Ctx) (j : Nat) :
+    c.rows + BitVec.ofNat 64 (32 * j) = c.slot (1488 + 32 * j) := by
+  simp only [Ctx.rows, Ctx.slot, BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- **An op handler at its push**, entered at `m0` in `s0`: the loop at `s` (`On`), a step from
+`m0`, the fixed locals kept; the pc's `u32` at `20(%rsp)` and the step count at `1232(%rsp)`; the
+run, the Keccak states, the steps and the rows the entry's. -/
+structure PushRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (s : LS) (m : MachineData) :
+    Prop where
+  on : On c s L m
+  step : Step c s0 s [] m0 m
+  keeps : KeepsSlots c m0 m
+  pc : WordAt m.dmem (c.slot 20) 4 s0.r.pc
+  steps : WordAt m.dmem (c.slot 1232) 8 s0.r.steps
+  same : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ∧ s.rh = s0.rh
+
+/-- **Past an op handler's push**, at the back edge `5720`: the fixed locals kept since the entry;
+the loop at `s'` with the `Mem` `x`, a step from the entry, the run's pc one more, the step `e`
+appended; EDI the pc, the step count's slot. -/
+def PushPost (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData)
+    (e : ProverAsm.Model.Trace.Emit) (x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow)
+    (st : MachineState) : Prop :=
+  st.pc = Host.addrOf (k + 5720) ∧ KeepsSlots c m0 st.data ∧
+    ∃ s' : LS, On c s' L st.data ∧ Step c s0 s' [] m0 st.data ∧ s'.mem = x ∧
+      s'.r = { s0.r with pc := s0.r.pc + 1 } ∧ s'.ks = s0.ks ∧ s'.es = s0.es ++ [e] ∧
+      reg st.data .rdi = BitVec.ofNat 64 s0.r.pc ∧ WordAt st.data.dmem (c.slot 1232) 8 s0.r.steps
 
 end
 

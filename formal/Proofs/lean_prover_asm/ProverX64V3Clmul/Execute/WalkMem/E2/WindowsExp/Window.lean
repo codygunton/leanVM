@@ -23,8 +23,8 @@ open ProverAsm.Model.Execute (Mem maxCells putEach wordBit window)
 open LeanVM.Parameters (E K g ofK)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (trunc_eval shiftCount_W64 alignW_ok)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps pow_run)
-open ProverX64V3Clmul.Pool.GPowers (powAcc kOf_powAcc)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps pow_run powAcc_lane)
+open ProverX64V3Clmul.Pool.GPowers (powAcc)
 
 @[expose] public section
 
@@ -57,17 +57,6 @@ theorem part_lt (v : E) (b : Nat) : ∀ j, part v b j < 2 ^ j
 /-- The window is its bits. -/
 theorem window_eq_part (v : E) (start width t : Nat) :
     window v start width t = part v (start + t * width) width := rfl
-
-/-- **`g_pow`'s loop's result** is `g^e`'s lane. -/
-theorem powAcc_lane (e : Nat) :
-    BitVec.ofNat 64 (ofK (g ^ e)).c0.lane.toNat = powAcc 1#64 2#64 e := by
-  have hk : kOf (powAcc 1#64 2#64 e) = g ^ e := by
-    rw [kOf_powAcc]
-    exact one_mul _
-  show BitVec.ofNat 64 (g ^ e).lane.toNat = _
-  rw [← hk]
-  show BitVec.ofNat 64 (UInt64.ofBitVec _).toNat = _
-  rw [UInt64.toNat_ofBitVec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-! ## The tests -/
 

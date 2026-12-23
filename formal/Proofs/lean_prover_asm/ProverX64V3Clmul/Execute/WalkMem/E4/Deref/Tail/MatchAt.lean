@@ -11,7 +11,8 @@ only the frame: RSP `R`, the fixed regions mapped, the fixed locals' words (`Fra
 fixed regions' layout, which `On` at an earlier machine gives.
 
 - `FrameAt.of_on`, `FrameAt.of_kept`: at the loop's state; and carried to a machine that kept the
-  mapped bytes and the frame above `R` off the `Drow` table's 32 bytes (`FrameKept`).
+  mapped bytes and the frame above `R` off a table's 32 bytes (`FrameKept`, the table the push
+  writes).
 - `On.env_wf_mapped`, `FrameAt.handler_match`: `On.env_wf` and `On.handler_match` from them.
 -/
 
@@ -30,42 +31,39 @@ structure FrameAt (c : Ctx) (s : LS) (L : Nat) (x : MachineData) : Prop where
   mapped : ∀ r ∈ c.fixedRegs, Mapped x.dmem r.1 r.2
   slots : ∀ w ∈ slotWords c s L, WordAt x.dmem (c.slot w.1) w.2.1 w.2.2
 
-/-- The `Drow` table's 32 bytes in the `RowSet` (`1584(%rsp)`). -/
-abbrev tbl3 (c : Ctx) : BitVec 64 := c.slot 1584
-
-/-- **The frame above `R` kept** from `x` to `y`, off the `Drow` table's 32 bytes. -/
-def FrameKept (c : Ctx) (x y : MachineData) : Prop :=
-  ∀ p, InRange c.R walkFrame p → ¬ InRange (tbl3 c) 32 p → y.dmem.get? p = x.dmem.get? p
+/-- **The frame above `R` kept** from `x` to `y`, off table `j`'s 32 bytes in the `RowSet`. -/
+def FrameKept (c : Ctx) (j : Nat) (x y : MachineData) : Prop :=
+  ∀ p, InRange c.R walkFrame p → ¬ InRange (c.rows + BitVec.ofNat 64 (32 * j)) 32 p →
+    y.dmem.get? p = x.dmem.get? p
 
 omit [Host] in
-theorem FrameKept.refl (c : Ctx) (x : MachineData) : FrameKept c x x := fun _ _ _ ↦ rfl
+theorem FrameKept.refl (c : Ctx) (j : Nat) (x : MachineData) : FrameKept c j x x :=
+  fun _ _ _ ↦ rfl
 
 omit [Host] in
-theorem FrameKept.trans {z : MachineData} (h1 : FrameKept c x y) (h2 : FrameKept c y z) :
-    FrameKept c x z := fun p hp ht ↦ (h2 p hp ht).trans (h1 p hp ht)
+theorem FrameKept.trans {j : Nat} {z : MachineData} (h1 : FrameKept c j x y)
+    (h2 : FrameKept c j y z) : FrameKept c j x z := fun p hp ht ↦ (h2 p hp ht).trans (h1 p hp ht)
 
 theorem FrameAt.of_on (h : On c s L m) : FrameAt c s L m :=
   ⟨h.rsp, h.held.mapped, fun _ hw ↦ h.slot hw⟩
 
 omit [Host] in
-/-- The `Drow` table's bytes are the `RowSet`'s. -/
-theorem tbl3_rows {p : BitVec 64} (hp : InRange (tbl3 c) 32 p) : InRange c.rows 192 p := by
-  have e : tbl3 c = c.rows + BitVec.ofNat 64 96 := by
-    simp only [tbl3, Ctx.rows, Ctx.slot, BitVec.add_assoc]; rfl
-  rw [e] at hp
-  exact Hints.inRange_sub (o := 96) (by decide) hp
+/-- Table `j`'s bytes are the `RowSet`'s. -/
+theorem table_rows {j : Nat} (hj : j < 6) {p : BitVec 64}
+    (hp : InRange (c.rows + BitVec.ofNat 64 (32 * j)) 32 p) : InRange c.rows 192 p :=
+  Hints.inRange_sub (o := 32 * j) (by omega) hp
 
 /-- **The frame carried**: from the loop's state at `m`, a machine at RSP `R` that kept the mapped
-bytes and the frame above `R` off the `Drow` table. -/
-theorem FrameAt.of_kept (h : On c s L m) (hrsp : rspOf y = c.R) (hk : Kept m.dmem y.dmem)
-    (hf : FrameKept c m y) : FrameAt c s L y := by
+bytes and the frame above `R` off table `j`. -/
+theorem FrameAt.of_kept (h : On c s L m) {j : Nat} (hj : j < 6) (hrsp : rspOf y = c.R)
+    (hk : Kept m.dmem y.dmem) (hf : FrameKept c j m y) : FrameAt c s L y := by
   have hnw := h.frame_noWrap
   refine ⟨hrsp, fun r hr i hi ↦ hk _ (h.held.mapped r hr i hi), fun w hw ↦ ?_⟩
   refine (h.slot hw).of_agree fun i hi ↦ ?_
   have hs : slotBytes c (c.slot w.1 + BitVec.ofNat 64 i) :=
     .inl ⟨_, slotWords_offs w hw, Hints.inRange_off0 hi⟩
   exact hf _ (local_above (hl := false) hnw (.inl hs))
-    fun ht ↦ (h.held.rowW_off (.inl (tbl3_rows ht))).2.2.2.2.2.2.2.1 hs
+    fun ht ↦ (h.held.rowW_off (.inl (table_rows hj ht))).2.2.2.2.2.2.2.1 hs
 
 /-- **`On.env_wf` at another machine** with the fixed regions mapped. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.env_wf_mapped (h : On c s L m)

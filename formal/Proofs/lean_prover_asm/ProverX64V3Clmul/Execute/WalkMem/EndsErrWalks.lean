@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Execute.WalkMem.EndsDrop
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import ProverX64V3Clmul.Execute.WalkMem.EndsDrop
+public meta import ProverX64V3Clmul.Execute.Ends.Drop
+public meta import ProverX64V3Clmul.Execute.Ends.Basic
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import Elf.X64.Sym.WalkCmd
@@ -28,6 +30,7 @@ the registers a proof reads. `groupWalks g` bundles group `g`'s four.
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.Ends (LSpec meets cZ cT cDec)
 
 @[expose] public section
 
@@ -45,15 +48,6 @@ def errN (g : Nat) : Nat := [7683, 7707, 7731, 7755, 7779, 7803].getD g 0
 
 /-- The frame slot of group `g`'s `Rows` (`R + 1488 + 32 (5 - g)`). -/
 def errSlot (g : Nat) : Nat := 1488 + 32 * (5 - g)
-
-/-- `x = 0`, as `cmp $0, x` tests it. -/
-def cZ (x : Sym) : SBool := .cmp .eq .W64 x (.lit 0)
-
-/-- `x = 0`, as `test x, x` tests it. -/
-def cT (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
-
-/-- `R14 - 1 = 0`. -/
-def cDec : SBool := cZ (.bin .sub .W64 (.reg .r14) (.lit 1))
 
 /-- The head's shapes: no chunks, on to the outer free; else the loop, R15 eight past the first
 chunk's header; RBX the chunks' pointer, R14 their count. -/

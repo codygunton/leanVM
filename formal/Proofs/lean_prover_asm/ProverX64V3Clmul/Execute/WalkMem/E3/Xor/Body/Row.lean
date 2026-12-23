@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.RowLast
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.RowWalks
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.NewChunkCall
 public import ProverX64V3Clmul.Execute.WalkMem.RowChunk
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Row
 import ProverAsm.Heavy
@@ -10,8 +11,9 @@ import ProverAsm.Heavy
 
 From the result's bump (`5590`, `AtBump`) to the back edge (`5720`, `RowPost`): `rB`,
 `Machine::bump` of `ac` (`On.bumpLeaf`), the bounds panic excluded (`ac` covered); then by R15's
-tag the op's table (`rowTable`), its `n` rows a multiple of `CHUNK` (a new chunk, `NewChunkXOk`) or
-not (the last chunk, `push_last`). `rowOk`: `RowOk` from `NewChunkXOk`.
+tag the op's table (`rowTable`), its `n` rows a multiple of `CHUNK` (a new chunk) or not (the last
+chunk). Both pushes are `Deref`'s, at the op's copy (`xorPush`, `mulPush`): `push_inChunkG` and
+`newChunkG` (`rowPush`). `rowOk`: `RowOk` from `malloc`'s and `grow_one<Drow>`'s contracts.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3.Xor
@@ -22,19 +24,44 @@ open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
 open ProverX64V3Clmul.Execute.SegRun (cellAddr pageCells cellBytes)
 open ProverAsm.Model.Execute (Mem maxCells emitOf)
 open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Statement.RawVec (GrowOneSpecFor)
+open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open LeanVM.Semantics (LeanIsaInstruction)
 
 @[expose] public section
 
-/-- **The push into a new chunk** (`5670` for `Xor`, `5620` for `Mul`), past the bump: the op's
-table's `n` rows a multiple of `CHUNK`; the back edge with the row pushed, or a stop (as `Deref`'s
-`NewChunkOk`). -/
-def NewChunkXOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 xp s m n,
-    c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtRow c s0 L m0 isXor a b cc xp s m →
-    RowsAt m.dmem (tableAddr c (rowTable isXor)) (tableHdr s0.rh (rowTable isXor)) n →
-    n % chunkRows = 0 →
-    Eventually (step1 Host.exe) (fun st' ↦ RowPost c k s0 L m0 isXor a b cc xp st' ∨ AtStop st')
-      ⟨m, Host.addrOf (k + if isXor then 5670 else 5620)⟩
+/-- The op's table in the `RowSet`: `Xor`'s `0` (`1488(%rsp)`), `Mul`'s `1` (`1520(%rsp)`). -/
+def rowTable (isXor : Bool) : Nat := if isXor then 0 else 1
+
+/-- **Past the result's bump**: `XRun`, the op, the run as at the entry, the `Mem` `xp` bumped at
+`ac`. -/
+structure AtRow [Host] (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool)
+    (a b cc : Nat) (xp : Mem GPow) (s : LS) (m : MachineData) : Prop where
+  run : XRun c s0 L m0 s m
+  op : XOp c s0 isXor a b cc
+  same : SameRun s0 s
+  mem : s.mem = (xp.bump (s0.r.fp + cc)).2
+
+/-! ## The op's row -/
+
+/-- **The op's row**: its table, three counts, the row's fields `pc`, `fp`, the counts, `br`. -/
+theorem ins_row {isXor : Bool} {a b cc : Nat} {ins : LeanIsaInstruction}
+    (h : OpIns (arithOp isXor a b cc) ins) :
+    tableOf ins = rowTable isXor ∧ countsOf ins = 3 ∧
+      ∀ (e : ProverAsm.Model.Trace.Emit) cs br, e.ins = ins → rowFields e cs br =
+        [(0, 4, e.pc.toNat), (4, 4, e.fp.toNat)] ++
+          (List.range cs.length).map (fun i ↦ (8 + 4 * i, 4, cs.getD i 0)) ++
+          [(8 + 4 * cs.length, 4, br)] := by
+  cases isXor <;> cases ins <;> simp only [arithOp, OpIns, Bool.false_eq_true, ite_true,
+    ite_false] at h <;> exact ⟨rfl, rfl, fun e cs br he ↦ by simp only [rowFields, he]⟩
+
+/-- `emitOf` of the op: the pc, `fp` and the program's instruction. -/
+theorem emit_arith (prog : LeanVM.Semantics.LeanIsaProgram) (x : Mem GPow)
+    (r : ProverAsm.Model.Execute.Run) (isXor : Bool) (a b cc : Nat) :
+    (emitOf prog x r (arithOp isXor a b cc)).pc = UInt32.ofNat r.pc ∧
+      (emitOf prog x r (arithOp isXor a b cc)).fp = UInt32.ofNat r.fp ∧
+      (emitOf prog x r (arithOp isXor a b cc)).ins = ProverAsm.Model.Trace.insAt prog r.pc := by
+  cases isXor <;> exact ⟨rfl, rfl, rfl⟩
 
 /-! ## The tests -/
 
@@ -103,13 +130,66 @@ theorem table_at {s1 : LS} {st1 : MachineData} (hon1 : On c s1 L st1)
     (back 24 n (by simp) hn.2.1))), ?_, slot_load (back 16 _ (by simp) hn.1.2.2.1)⟩
   rw [slot_load (back 8 _ (by simp) hn.1.2.1), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+/-! ## The push -/
+
+/-- **The op's step**: its table, its row of three counts (`RowOf3`), the pc and `fp`. -/
+theorem AtRow.emit {isXor : Bool} {a b cc : Nat} {xp : Mem GPow} {s : LS}
+    (h : AtRow c s0 L m0 isXor a b cc xp s m) :
+    tableOf (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)).ins = rowTable isXor ∧
+      RowOf3 (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)) ∧
+      (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)).pc.toNat = s0.r.pc ∧
+      (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)).fp.toNat = s0.r.fp := by
+  obtain ⟨hEpc, hEfp, hEins⟩ := emit_arith c.prog s0.mem s0.r isXor a b cc
+  obtain ⟨htab, hc3, hrowf⟩ := ins_row h.op.ins
+  have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := h.same.1 ▸ h.run.on.held.fp
+  refine ⟨by rw [hEins]; exact htab, ⟨by rw [hEins]; exact hc3, fun cs br hcs ↦ ?_⟩, ?_, ?_⟩
+  · rw [hrowf _ cs br hEins]
+    match cs, hcs with
+    | [_, _, _], _ => rfl
+  · rw [hEpc]; exact Nat.mod_eq_of_lt (E1.wordAt_lt h.run.pc)
+  · rw [hEfp]; exact Nat.mod_eq_of_lt (E1.wordAt_lt hfpW)
+
+/-- **The op's cut at its push**, past the bump. -/
+theorem AtRow.pushRun {isXor : Bool} {a b cc : Nat} {xp : Mem GPow} {s : LS}
+    (h : AtRow c s0 L m0 isXor a b cc xp s m) : PushRun c s0 L m0 s m :=
+  ⟨h.run.on, h.run.step, h.run.keeps, h.run.pc, h.run.steps, h.same.1, h.same.2.1, h.same.2.2.1,
+    h.same.2.2.2.1⟩
+
+/-- **The op's push** at its copy `D` of `Rows::push` (`D.j` the op's table), past the bump: the
+table's `n` rows a multiple of `CHUNK`, into a new chunk (from `D.iM`, `newChunkG`); else into the
+last chunk (from `D.i0`, R13 the chunks' pointer, RBX their count, `push_inChunkG`); the back edge
+(`RowPost`), or a stop. -/
+theorem rowPush {isXor : Bool} {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D)
+    (hD : rowTable isXor = D.j) (hmal : MallocSpec c.rt c.S)
+    (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
+    (h0 : On c s0 L m0) {a b cc : Nat} {xp : Mem GPow} {s : LS}
+    (h : AtRow c s0 L m0 isXor a b cc xp s m) {n : Nat}
+    (hn : RowsAt m.dmem (tableAddr c D.j) (tableHdr s0.rh D.j) n) :
+    (n % chunkRows = 0 → Eventually (step1 Host.exe)
+      (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AtStop st) ⟨m, Host.addrOf (k + D.iM)⟩) ∧
+    (n % chunkRows ≠ 0 → reg m .r13 = (tableHdr s0.rh D.j).outer.ptr →
+      reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh D.j).chunks.length →
+      Eventually (step1 Host.exe)
+        (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AtStop st) ⟨m, Host.addrOf (k + D.i0)⟩) := by
+  obtain ⟨htab, he3, hepc, hefp⟩ := h.emit
+  have hj : D.j < 6 := by rw [← hD]; cases isXor <;> decide
+  have hsz : rowBytes.getD D.j 0 = 24 := by rw [← hD]; cases isXor <;> rfl
+  have post : ∀ st, PushPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)) s.mem st →
+      RowPost c k s0 L m0 isXor a b cc xp st := fun st hp ↦ by
+    rw [h.mem] at hp; exact hp
+  exact ⟨fun hmod ↦ (newChunkG hNW hRW hj hsz hmal hgo hpl h0 h.pushRun hn hmod (htab.trans hD) he3
+      hepc hefp).mono fun st ↦ Or.imp_left (post st),
+    fun hmod h13 hbx ↦ (push_inChunkG hRW hj hsz hpl h0 h.pushRun (by rw [← tab_slot]; exact hn)
+      hmod h13 hbx (htab.trans hD) he3 hepc hefp).mono fun st ↦ Or.imp_left (post st)⟩
+
 /-! ## The row -/
 
-/-- **The row** (`5590`): the result's bump, then the push into the op's table's last chunk
-(`push_last`) or a new one (`NewChunkXOk`). -/
-theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hnc : NewChunkXOk K rt S) :
-    RowOk K rt S := by
+/-- **The row** (`5590`): the result's bump, then the push into the op's table's last chunk or a
+new one (`rowPush`), from `malloc`'s and `grow_one<Drow>`'s contracts. -/
+theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hgo : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S) : RowOk K rt S := by
   intro k hpl c s0 L isXor a b cc m0 x1 s m hK hrt hS h0 h
+  subst hrt hS
   have hon := h.run.on
   have H := hon.held
   have hnw := hon.frame_noWrap
@@ -196,8 +276,9 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hnc : NewChunkXOk K rt 
     obtain ⟨hA, hfr1⟩ := bumped st1 _ (by simp only [List.mem_cons, true_or]) hm1
     obtain ⟨n, hn, htest, -, -⟩ := table_at hA.run.on hnw hfr1 true (E3.cellEx s.hm ac) [5] 0
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
+    rw [hrh] at hn
     rw [state_eta hpc1]
-    exact hnc k hpl c s0 L true a b cc m0 s.mem _ st1.data n hK hrt hS h0 hA (hrh ▸ hn) hz
+    exact (rowPush newChunkWalks_xor rowWalks_xor rfl hmal hgo hpl h0 hA hn).1 hz
   · -- `Xor`, the last chunk (`5691`).
     have hX : isXor = true := (tag_eval h.tag rfl).symm.trans hc.2.1
     subst hX
@@ -206,8 +287,8 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hnc : NewChunkXOk K rt 
     have hmod : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn hp hl
     rw [state_eta hpc1]
-    exact push_last hpl h0 rowWalks_xor hA hn hmod ((hm1.regs .r13 _ h13X).trans hp)
-      ((hm1.regs .rbx _ hbxX).trans hl)
+    exact (rowPush newChunkWalks_xor rowWalks_xor rfl hmal hgo hpl h0 hA hn).2 hmod
+      ((hm1.regs .r13 _ h13X).trans hp) ((hm1.regs .rbx _ hbxX).trans hl)
   · -- `Mul`, a new chunk (`5620`).
     have hX : isXor = false := by
       have := (tag_eval h.tag rfl).symm.trans hc.2.1; simpa using this
@@ -215,8 +296,9 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hnc : NewChunkXOk K rt 
     obtain ⟨hA, hfr1⟩ := bumped st1 _ (by simp only [List.mem_cons, true_or, or_true]) hm1
     obtain ⟨n, hn, htest, -, -⟩ := table_at hA.run.on hnw hfr1 false (E3.cellEx s.hm ac) [5] 0
     have hz : n % chunkRows = 0 := by have := htest.symm.trans hc.1; simpa using this
+    rw [hrh] at hn
     rw [state_eta hpc1]
-    exact hnc k hpl c s0 L false a b cc m0 s.mem _ st1.data n hK hrt hS h0 hA (hrh ▸ hn) hz
+    exact (rowPush newChunkWalks_mul rowWalks_mul rfl hmal hgo hpl h0 hA hn).1 hz
   · -- `Mul`, the last chunk (`5641`).
     have hX : isXor = false := by
       have := (tag_eval h.tag rfl).symm.trans hc.2.1; simpa using this
@@ -226,8 +308,8 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hnc : NewChunkXOk K rt 
     have hmod : n % chunkRows ≠ 0 := by have := htest.symm.trans hc.1; simpa using this
     rw [hrh] at hn hp hl
     rw [state_eta hpc1]
-    exact push_last hpl h0 rowWalks_mul hA hn hmod ((hm1.regs .r13 _ h13M).trans hp)
-      ((hm1.regs .rbx _ hbxM).trans hl)
+    exact (rowPush newChunkWalks_mul rowWalks_mul rfl hmal hgo hpl h0 hA hn).2 hmod
+      ((hm1.regs .r13 _ h13M).trans hp) ((hm1.regs .rbx _ hbxM).trans hl)
 
 end
 

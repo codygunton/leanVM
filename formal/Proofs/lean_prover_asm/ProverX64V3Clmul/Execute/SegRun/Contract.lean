@@ -86,7 +86,7 @@ return address) and none of them the runtime's. -/
 def OwnArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
     Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
-    Apart (rspOf m - BitVec.ofNat 64 (S + ownFrame)) (S + ownFrame + 8) a n ∧
+    (∀ i < n, ¬ scratchRet m (S + ownFrame) (a + BitVec.ofNat 64 i)) ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **`Prediction::own`'s precondition**, the runtime at `σ`, the prediction `p` (its cursors'
@@ -108,15 +108,14 @@ structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtSta
   outStack : Apart (reg m .rdi) 16 (rspOf m - BitVec.ofNat 64 (S + ownFrame)) (S + ownFrame + 8)
   outOwn : NotOwned σ [(reg m .rdi, 16)]
   outGot : GotApart (reg m .rdi) 16
-  outLive : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .rdi) 16
   predArea : OwnArea S σ m (reg m .rsi) predBytes
   cursArea : OwnArea S σ m hc.ptr (8 * p.at2.cursors.length)
   dcurArea : OwnArea S σ m hd.ptr (8 * p.dcur.length)
   low : OwnArea S σ m (addrOf ownLowLabel) 4
   lowBytes : BytesAt m.dmem (addrOf ownLowLabel) [0, 0, 1, 0]
   outPred : Apart (reg m .rdi) 16 (reg m .rsi) predBytes
-  outCurs : Apart (reg m .rdi) 16 hc.ptr (8 * p.at2.cursors.length)
-  outDcur : Apart (reg m .rdi) 16 hd.ptr (8 * p.dcur.length)
+  outCurs : ∀ i < 8 * p.at2.cursors.length, ¬ InRange (reg m .rdi) 16 (hc.ptr + BitVec.ofNat 64 i)
+  outDcur : ∀ i < 8 * p.dcur.length, ¬ InRange (reg m .rdi) 16 (hd.ptr + BitVec.ofNat 64 i)
   outLow : Apart (reg m .rdi) 16 (addrOf ownLowLabel) 4
   a2 : 2 ≤ (reg m .rdx).toNat
   b2 : 2 ≤ (reg m .rcx).toNat
