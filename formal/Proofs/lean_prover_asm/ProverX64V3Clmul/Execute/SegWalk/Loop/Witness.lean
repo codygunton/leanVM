@@ -30,9 +30,10 @@ theorem lt_of_wordAt4 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 
 
 /-- **The model part at the entry**: the loop's state `s` the start's (its machine the start's
 memory and segment, its run and Keccak steps the segment's), the run in memory, the segment
-fresh. -/
+fresh, the run's counts at most its steps (`SegWalkPre.countsLe`). -/
 theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, a.x0.2.2.1⟩)
-    (hr : s.r = a.x0.2.1) (hk : s.ks = a.x0.2.2.2) (hf : Fresh a.x0) {d : DataMem} {ra : BitVec 64}
+    (hr : s.r = a.x0.2.1) (hk : s.ks = a.x0.2.2.2) (hf : Fresh a.x0)
+    (hcnt : ∀ i, a.x0.2.1.bytecodeCount i ≤ a.x0.2.1.steps) {d : DataMem} {ra : BitVec 64}
     {hs hc : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat} (hrun : RunAt d ra hs es hc pcs a.x0.2.1) :
     ModelOk c a s where
   rel r h := by
@@ -43,6 +44,7 @@ theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, 
   drained := by rw [Drained, hm]; exact hf.2
   pcLt := by rw [hr]; exact lt_of_wordAt4 hrun.pc
   fpLt := by rw [hr]; exact lt_of_wordAt4 hrun.fp
+  counts i := by rw [hr]; exact hcnt i
 
 /-- `segInit`'s segment is fresh. -/
 theorem fresh_segInit (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat) :
@@ -66,6 +68,8 @@ theorem modelOk_segInit (c : Ctx) (σ : RtState) (x : WalkState GPow) (p : Predi
   drained := by rw [Drained, hm]; exact (fresh_segInit x p bs i).2
   pcLt := by rw [hr]; exact hpc
   fpLt := by rw [hr]; exact hfp
+  -- `segInit`'s run counts no pc.
+  counts j := by rw [hr]; exact Nat.zero_le _
 
 end
 

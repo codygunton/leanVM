@@ -149,7 +149,7 @@ theorem Carry.calloc (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 le
     rcases hb with rfl | hb
     · have hmnw := h.memNoWrap
       unfold NoWrap memBytes at hmnw
-      exact apart_of_not_mem (by show 0 < pageBytes; decide) (by decide) hh.2.1 fun i hi hin ↦
+      exact fun _ ↦ apart_of_not_mem (by show 0 < pageBytes; decide) (by decide) hh.2.1 fun i hi hin ↦
         hpm i hi ((inRange_iff (by unfold memBytes; omega)).2 hin)
     · exact c.memLive b hb
 
@@ -227,7 +227,7 @@ theorem Carry.page_not_mem (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0
     {i : Nat} (hi : i < ps.length) {q : BitVec 64} (hq : InRange ps[i] pageBytes q) :
     ¬ InRange (reg m0 .rdi) memBytes q := fun hm ↦
   not_apart_of_inRange (c.fr.2.2.1.2.2 _ (c.pages i hi).1).2.1 h.memNoWrap hq hm
-    (c.memLive _ (c.pages i hi).1)
+    (c.memLive _ (c.pages i hi).1 (by show 0 < pageBytes; decide))
 
 /-- A byte of a page is not in the table's block. -/
 theorem Carry.page_not_blk (c : Carry rt S σ0 h0 len0 m0 n σ hv ps d) {i : Nat} (hi : i < ps.length)
@@ -390,7 +390,7 @@ theorem Carry.regrow (h : GrowPre rt S σ0 h0 len0 m0) (c : Carry rt S σ0 h0 le
       memLive := fun b hb ↦ by
         rw [hl, List.mem_append, mem_foldl_erase hpw] at hb
         rcases hb with hb | hb
-        · exact (hap b hb).1
+        · exact fun _ ↦ (hap b hb).1
         · exact c.memLive b hb.1
       blockStack := fun b hb ↦ (hap b hb).2
       blk := hblk'

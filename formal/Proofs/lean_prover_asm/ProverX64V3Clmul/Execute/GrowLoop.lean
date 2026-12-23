@@ -253,7 +253,7 @@ theorem Carry.growOnePre (h : GrowPre rt S σ0 h0 len0 m0) {d : MachineData}
     (fun b hb ↦ ?_) (fun b hb ↦ ?_)
     block_pairwise, fun q ⟨r, hr', hq⟩ ↦ c.memOwn q ⟨_, List.mem_singleton_self _, ?_⟩,
     fun l hl i hi hq ↦ h.memGot l hl i hi ?_⟩
-  · have := c.memLive b (c.live b hb).1
+  · have := c.memLive b (c.live b hb).1 (block_pos hb)
     unfold Apart at this ⊢
     unfold memBytes at this
     dsimp only
@@ -413,7 +413,7 @@ theorem store_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) {st : 
     simp only [VecHdr.block, hc, ↓reduceIte, List.mem_singleton]
   have hbnw := (c.live _ hbm).2.2
   have hbs := c.blockStack _ hbm
-  have hbmem := c.memLive _ (c.live _ hbm).1
+  have hbmem := c.memLive _ (c.live _ hbm).1 (block_pos hbm)
   unfold NoWrap at hbnw
   unfold Apart at hbs hbmem
   rw [KeccakGkr.toNat_sub_of_le h.T] at hbs
