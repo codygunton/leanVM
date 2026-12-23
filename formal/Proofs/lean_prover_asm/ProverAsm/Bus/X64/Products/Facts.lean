@@ -441,12 +441,12 @@ theorem stack_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 4
 /-! ## The runtime -/
 
 /-- **The runtime at the entry**, as `RtAt` states it. -/
-theorem rtAt_entry (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+theorem rtAt_entry (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     RtAt rt σ0 m0 σ0 m0 :=
   ⟨(pre_rt hpre).2.1, ⟨(pre_rt hpre).2.2.1, (pre_rt hpre).2.2.2.2.1⟩, fun _ h => .inl h⟩
 
 /-- **The runtime across writes to the stack** (the frame, the local area): its state kept. -/
-theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk : Kept d.dmem d'.dmem) (hR : ∀ x, R x → scratchRet m0 S x) : RtAt rt σ0 m0 σ d' := by
   have hst := pre_stack hpre
@@ -465,7 +465,7 @@ theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- A callee entered with RSP the local area's base `l` (`LocOk`) and `Sr` bytes of stack: its
 stack and return address are the function's, below its frame. -/
-theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l)
     {x : BitVec 64} (hx : scratchRet d Sr x) :
     scratchRet m0 S x ∧ x.toNat < (rspOf m0).toNat - 48 := by
@@ -479,7 +479,7 @@ theorem callee_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   omega
 
 /-- A callee's scratch stack is outer memory. -/
-theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l)
     {x : BitVec 64} (hx : scratch d Sr x) : Out σ0 S m0 x := by
   have hs := pre_stack hpre
@@ -491,7 +491,7 @@ theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   exact .inr ((below_iff hs (by omega)).mpr ⟨by omega, by omega⟩)
 
 /-- **A callee's runtime precondition**, entered with RSP the local area's base. -/
-theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
     (hd : rspOf d = l) (hk : Kept m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   have hs := pre_stack hpre
@@ -523,7 +523,7 @@ theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-- Tree `t`'s `ones` (its length at `88 + 96 t`, its buffer at `80 + 96 t`) and the first tree's
 values' length (at `16`), as the `Leaves` hold them. -/
-theorem leaves_words (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (t : Fin 3) :
+theorem leaves_words (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (t : Fin 3) :
     UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (88 + 96 * t.val)) (a.leaves t).ones.length ∧
       UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (80 + 96 * t.val)) (a.bufs t).ones.1.toNat ∧
       UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 16) (a.leaves 0).values.length := by
