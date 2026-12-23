@@ -278,16 +278,39 @@ theorem w1970_ok : (run code jumpTargets cutsB c1970.i c1970.S).all (walkB c1970
     [.edge c1798 7]) = true := by
   rw [w1970]; decide +kernel
 
+def l2186_1971 : LeafB := .edge c1971 7
+  (some [])
+  (some [])
+
+def l1971_1974 : LeafB := .edge c1974 7
+  (some [(40, .var 1261), (41, .bin .mul .W64 (.var 35) (.lit 88)),
+    (113, .bin .add .W64 (.var 1261) (.bin .mul .W64 (.var 35) (.lit 88)))])
+  (some [])
+
+def l1974_1985 : LeafB := .edge c1985 7
+  (some [(1262, .bin .add .W64 (.var 35) (.lit 1))])
+  (some [⟨0, 2104, 8, .bin .add .W64 (.var 35) (.lit 1)⟩, ⟨7, 80, 1, .lit 1⟩, ⟨7, 72, 8, .var 34⟩,
+    ⟨7, 64, 8, .var 1003⟩, ⟨7, 56, 8, .var 1002⟩, ⟨7, 48, 8, .var 1011⟩, ⟨7, 40, 8, .var 1010⟩, ⟨7, 32, 8,
+    .var 1009⟩, ⟨7, 24, 8, .var 1008⟩, ⟨7, 16, 8, .var 33⟩, ⟨7, 8, 8, .var 31⟩, ⟨7, 0, 8, .var 32⟩])
+
+def l1985_1958 : LeafB := .edge c1958 7
+  (some [])
+  (some [⟨0, 616, 8, .bin .add .W64 (.var 1076) (.lit 18446744073709551615)⟩])
+
+def l1985_1993 : LeafB := .edge c1993 7
+  (some [(114, .var 1013), (1076, .bin .add .W64 (.var 1076) (.lit 18446744073709551615))])
+  (some [⟨0, 616, 8, .bin .add .W64 (.var 1076) (.lit 18446744073709551615)⟩])
+
 theorem w1971_ok : (run code jumpTargets cutsB c1971.i c1971.S).all (walkB c1971
-    [.edge c1974 7]) = true := by
+    [l1971_1974]) = true := by
   rw [w1971]; decide +kernel
 
 theorem w1974_ok : (run code jumpTargets cutsB c1974.i c1974.S).all (walkB c1974
-    [.edge c1985 7]) = true := by
+    [l1974_1985]) = true := by
   rw [w1974]; decide +kernel
 
 theorem w1985_ok : (run code jumpTargets cutsB c1985.i c1985.S).all (walkB c1985
-    [.edge c1958 7, .edge c1993 7]) = true := by
+    [l1985_1958, l1985_1993]) = true := by
   rw [w1985]; decide +kernel
 
 theorem w1993_ok : (run code jumpTargets cutsB c1993.i c1993.S).all (walkB c1993
@@ -439,6 +462,41 @@ def l2153_2085 : LeafB := .edge c2085 7
   (some [⟨7, 24, 8, .var 53⟩, ⟨7, 16, 8, .var 52⟩, ⟨7, 8, 8, .var 51⟩, ⟨7, 0, 8, .var 50⟩, ⟨7, 40, 8, .var 57⟩,
     ⟨7, 32, 8, .var 56⟩])
 
+def l2169_2217 : LeafB := .edge c2217 7
+  (some [(32, .load 7 72 8), (33, .lit 8), (34, .load 7 16 8), (1002, .var 32), (1005, .load 7 64 8),
+    (1008, .load 7 24 8), (1009, .load 7 32 8), (1010, .load 7 40 8), (1011, .load 7 48 8)])
+  (some [⟨0, 48, 8, .load 7 64 8⟩, ⟨0, 40, 8, .load 7 56 8⟩, ⟨0, 96, 8, .load 7 48 8⟩, ⟨0, 88, 8, .load 7 40 8⟩,
+    ⟨0, 80, 8, .load 7 32 8⟩, ⟨0, 72, 8, .load 7 24 8⟩, ⟨0, 24, 8, .var 32⟩])
+
+def l2169_2204 : LeafB := .edge c2204 7
+  (some [(32, .lit 8), (33, nbytes (.load 7 16 8)), (34, .ptr 7 0), (35, nbytes (.load 7 16 8)), (36, .load 7 8 8),
+    (37, .load 7 16 8), (1001, .load 7 72 8), (1002, .var 32), (1005, .load 7 64 8), (1008, .load 7 24 8), (1009,
+    .load 7 32 8), (1010, .load 7 40 8), (1011, .load 7 48 8)])
+  (some [⟨0, 16, 8, .load 7 72 8⟩, ⟨0, 48, 8, .load 7 64 8⟩, ⟨0, 40, 8, .load 7 56 8⟩, ⟨0, 96, 8, .load 7 48 8⟩,
+    ⟨0, 88, 8, .load 7 40 8⟩, ⟨0, 80, 8, .load 7 32 8⟩, ⟨0, 72, 8, .load 7 24 8⟩, ⟨0, 24, 8, .var 32⟩])
+
+def l2169_1971 : LeafB := .edge c1971 7
+  (some [(34, .bin .xor .W64 (.load 8 72 8) (.load 9 72 8)), (35, .var 1262),
+    (1002, .bin .xor .W64 (.load 8 56 8) (.load 9 56 8)), (1003, .bin .xor .W64 (.load 8 64 8) (.load 9 64 8)),
+    (1008, .load 8 24 8), (1009, .load 8 32 8), (1010, .load 8 40 8), (1011, .load 8 48 8)])
+  (some [⟨0, 96, 8, .load 8 48 8⟩, ⟨0, 88, 8, .load 8 40 8⟩, ⟨0, 80, 8, .load 8 32 8⟩, ⟨0, 72, 8, .load 8 24 8⟩,
+    ⟨0, 32, 8, .bin .xor .W64 (.load 8 64 8) (.load 9 64 8)⟩, ⟨0, 24, 8,
+    .bin .xor .W64 (.load 8 56 8) (.load 9 56 8)⟩])
+
+def l2169_2185 : LeafB := .edge c2185 7
+  (some [(32, .ptr 0 2088), (33, .var 32), (34, .var 33), (35, .bin .xor .W64 (.load 8 72 8) (.load 9 72 8)),
+    (36, .var 1262), (1002, .bin .xor .W64 (.load 8 56 8) (.load 9 56 8)), (1003,
+    .bin .xor .W64 (.load 8 64 8) (.load 9 64 8)), (1008, .load 8 24 8), (1009, .load 8 32 8), (1010, .load 8 40 8),
+    (1011, .load 8 48 8)])
+  (some [⟨0, 96, 8, .load 8 48 8⟩, ⟨0, 88, 8, .load 8 40 8⟩, ⟨0, 80, 8, .load 8 32 8⟩, ⟨0, 72, 8, .load 8 24 8⟩,
+    ⟨0, 32, 8, .bin .xor .W64 (.load 8 64 8) (.load 9 64 8)⟩, ⟨0, 24, 8,
+    .bin .xor .W64 (.load 8 56 8) (.load 9 56 8)⟩])
+
+def l2185_2186 : LeafB := .callTo
+  { B := c2186, p := 7, res := [], resM := [(0, 2088, 1260), (0, 2096, 1261)], clim := [(0, 2088, 2104)],
+    σ := some [(32, .var 33), (33, .var 34), (34, .var 35), (35, .var 36)],
+    ws := some [⟨0, 0, 8, .retAddr⟩], args := [(.rdi, .var 32)] }
+
 theorem w2023_ok : (run code jumpTargets cutsB c2023.i c2023.S).all (walkB c2023
     [l2023_2168, l2023_2034]) = true := by
   rw [w2023]; decide +kernel
@@ -511,16 +569,15 @@ theorem w2168_ok : (run code jumpTargets cutsB c2168.i c2168.S).all (walkB c2168
   rw [w2168]; decide +kernel
 
 theorem w2169_ok : (run code jumpTargets cutsB c2169.i c2169.S).all (walkB c2169
-    [.edge c2217 8, .edge c2204 7, .edge c1971 7,
-    .edge c2185 7]) = true := by
+    [l2169_2217, l2169_2204, l2169_1971, l2169_2185]) = true := by
   rw [w2169]; decide +kernel
 
 theorem w2185_ok : (run code jumpTargets cutsB c2185.i c2185.S).all (walkB c2185
-    [.callTo { B := c2186, p := 7, res := [] }]) = true := by
+    [l2185_2186]) = true := by
   rw [w2185]; decide +kernel
 
 theorem w2186_ok : (run code jumpTargets cutsB c2186.i c2186.S).all (walkB c2186
-    [.edge c1971 7]) = true := by
+    [l2186_1971]) = true := by
   rw [w2186]; decide +kernel
 
 theorem w2204_ok : (run code jumpTargets cutsB c2204.i c2204.S).all (walkB c2204
