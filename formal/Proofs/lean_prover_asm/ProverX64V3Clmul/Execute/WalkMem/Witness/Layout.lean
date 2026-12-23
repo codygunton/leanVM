@@ -13,7 +13,7 @@ public import ProverAsm.Runtime.Bytes
 | `[0, 0xA000)` | the runtime's reserved bytes (`Rsv`): `TOPOLOGY`'s `Once` word `1` (not complete) |
 | `[0xA000, 0xA060)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
 | `[roBase, roAddr 22)` | the read-only sections of `roSecs` (`roByte`) |
-| `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, six live blocks (`blkAddr`) |
+| `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, eleven live blocks (`blkAddr`), the last the `Mem`'s page from `0x10001420` |
 | `[0x30000000, 0x30001000)` | the walk's objects and the plan (`dataByte`) |
 
 Everything else is `0`; the stack is above `0x40000000`. The bytes that depend on the layout or on
@@ -56,15 +56,21 @@ abbrev progA : Nat := dBase + 0x680
 abbrev atA : Nat := dBase + 0x700
 abbrev opsA : Nat := dBase + 0x740
 
-/-- The live blocks: the g-power table's strides, its indices' slots and tags, the bytecode
-counts. -/
-def blkSize (b : Nat) : Nat := [8, 256, 16, 256, 16, 4].getD b 0
+/-- The live blocks: `0`–`4` the g-power table's strides and its indices' slots and tags, `5` the
+bytecode counts, `6` the `Mem`'s page table, `7` its links' table (four buckets of 32 bytes, then
+the control bytes), `8` the one link's `Vec<u32>`, `9` the unwritten reads' `Vec<u32>`, `10` the
+page (`pageCells` cells of 32 bytes), the last. -/
+def blkSize (b : Nat) : Nat := [8, 256, 16, 256, 16, 4, 8, 148, 4, 4, 0x200000].getD b 0
 
-/-- Block `b`'s address, `0x200` apart from `0x10000020`. -/
+/-- Block `b`'s address, `0x200` apart from `0x10000020`; the page, block `10`, runs on past the
+others' spacing. -/
 abbrev blkAddr (b : Nat) : Nat := 0x10000020 + 0x200 * b
 
-/-- The bump value: past the six blocks. -/
-abbrev heapTop : Nat := 0x10000C20
+/-- The links' table's control bytes: past its four 32-byte buckets. -/
+abbrev ctrlA : Nat := blkAddr 7 + 128
+
+/-- The bump value: past the page. -/
+abbrev heapTop : Nat := 0x10201420
 
 /-! ## Bytes -/
 
@@ -94,25 +100,50 @@ def roByte (j o : Nat) : UInt8 :=
   else if j = 21 then (errConsts.getD 1 ("", [])).2.getD o 0
   else 0
 
-/-- The heap's byte `o`: the bump word, each block's size word below it, the strides' one word `1`;
-`0` elsewhere. -/
+/-- The links' table's control bytes (hashbrown's, four buckets): bucket `1` full with the `h2`
+`0x4F` of key `1`, the others `EMPTY`; bytes `4` to `19` the trailing group, which repeats the
+buckets' from byte `16`. -/
+def ctrlByte (j : Nat) : UInt8 := if j = 1 ∨ j = 17 then 0x4F else 0xFF
+
+/-- The page's two used cells' words, by offset: cell `0` written (the limbs `5`, `7`, `11`, count
+`1`, state byte `2` at `28`), cell `1` linked (state byte `1` at `60`). -/
+def pageWords : List (Nat × Nat) :=
+  [(0, 5), (8, 7), (16, 11), (24, 1 + 2 * 2 ^ 32), (56, 2 ^ 32)]
+
+/-- The page's byte `q`: its first two cells; `0` past them. -/
+def pageByte (q : Nat) : UInt8 := if q < 64 then wordsByte pageWords q else 0
+
+/-- The nonzero words of blocks `6` to `9`, by heap offset: the page table's pointer, the links'
+bucket `1` (key `1`, its `Vec<u32>`'s capacity, pointer and length), the link (cell `2`), the
+unwritten read (cell `1`). -/
+def blkWords : List (Nat × Nat) :=
+  [(0xC20, blkAddr 10), (0xE60, 1), (0xE68, 1), (0xE70, blkAddr 8), (0xE78, 1), (0x1020, 2),
+    (0x1220, 1)]
+
+/-- The heap's byte `o`: the bump word, the page, each block's size word below it, the strides' one
+word `1`, blocks `6` to `9`'s words and control bytes; `0` elsewhere. -/
 def heapByte (o : Nat) : UInt8 :=
   if o < 8 then wb heapTop o
-  else if 0x18 ≤ o ∧ (o - 0x18) / 0x200 < 6 then
+  else if 0x1420 ≤ o then (if o < 0x1420 + 0x200000 then pageByte (o - 0x1420) else 0)
+  else if 0x18 ≤ o ∧ (o - 0x18) / 0x200 < 11 then
     if (o - 0x18) % 0x200 < 8 then wb (blkSize ((o - 0x18) / 0x200)) ((o - 0x18) % 0x200)
     else if (o - 0x18) / 0x200 = 0 ∧ (o - 0x18) % 0x200 < 16 then wb 1 ((o - 0x18) % 0x200 - 8)
+    else if 6 ≤ (o - 0x18) / 0x200 then
+      (if 0xEA0 ≤ o ∧ o < 0xEB4 then ctrlByte (o - 0xEA0) else wordsByte blkWords o)
     else 0
   else 0
 
-/-- The objects' nonzero words, by offset from `dBase`: the `Mem` (the empty vectors' dangling
-pointers, the g-power table's vectors, the empty links' control bytes, the program), the `Run` (its
-vectors, the profile's `None`), the `Vec<Lanes>`, the plan and its program. -/
+/-- The objects' nonzero words, by offset from `dBase`: the `Mem` (the page table's and the
+unwritten reads' vectors, the g-power table's vectors, the links' table, the program, `used`,
+`counts`), the `Run` (one step, its vectors, the profile's `None`), the `Vec<Lanes>`, the plan and
+its program. -/
 def dataWords : List (Nat × Nat) :=
-  [(0x108, 8), (0x120, 4), (0x130, 1), (0x138, blkAddr 0), (0x140, 1),
+  [(0x100, 1), (0x108, blkAddr 6), (0x110, 1), (0x118, 1), (0x120, blkAddr 9), (0x128, 1),
+    (0x130, 1), (0x138, blkAddr 0), (0x140, 1),
     (0x148, 16), (0x150, blkAddr 1), (0x158, 16), (0x160, 16), (0x168, blkAddr 2), (0x170, 16),
     (0x180, 16), (0x188, blkAddr 3), (0x190, 16), (0x198, 16), (0x1A0, blkAddr 4), (0x1A8, 16),
-    (0x3B8, emptyA), (0x3D8, progA),
-    (0x408, 8), (0x418, 1), (0x420, blkAddr 5), (0x428, 1),
+    (0x3B8, ctrlA), (0x3C0, 3), (0x3C8, 2), (0x3D0, 1), (0x3D8, progA), (0x3E0, 2), (0x3F8, 1),
+    (0x408, 8), (0x418, 1), (0x420, blkAddr 5), (0x428, 1), (0x508, 1),
     (0x438, 8), (0x458, 8), (0x478, 8), (0x498, 8), (0x4B8, 8), (0x4D8, 8), (0x4F0, 2 ^ 64 - 1),
     (0x548, 8),
     (0x608, atA), (0x610, 1), (0x620, 8), (0x638, 4), (0x648, progA),
