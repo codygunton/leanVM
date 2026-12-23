@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Drain
 import ProverX64V3Clmul.Execute.SegRun.Own.Entry
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the drain's head
@@ -26,6 +28,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads eq64)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (inLim_range pend_block fixupGrowOneSym)
 
 public section
 
@@ -70,7 +73,7 @@ theorem slot_apart (H : SegHeld σ d sa h s pg pgt ga n gh tb) {i j : Nat}
     Apart (h.x.fixups.ptr + BitVec.ofNat 64 (12 * j)) 12
       (h.x.pending.ptr + BitVec.ofNat 64 (8 * i)) 8 := by
   have hap := pend_fix_apart H (by omega) (by omega)
-  have hpb : (h.x.pending.ptr, 8 * h.x.pending.cap.toNat) ∈ h.blocks := RC.pend_block hi
+  have hpb : (h.x.pending.ptr, 8 * h.x.pending.cap.toNat) ∈ h.blocks := RowKit.pend_block hi
   have hfb : (h.x.fixups.ptr, 12 * h.x.fixups.cap.toNat) ∈ h.blocks := by
     have hf0 : h.x.fixups.cap ≠ 0 := fun e ↦ by rw [e] at hj; simp at hj
     exact fix_block hj

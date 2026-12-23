@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.PushE3
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the row's push
@@ -21,6 +22,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' isNone_of_kept not_isNone
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (add1_64 eq64)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (inLim_range)
 
 public section
 

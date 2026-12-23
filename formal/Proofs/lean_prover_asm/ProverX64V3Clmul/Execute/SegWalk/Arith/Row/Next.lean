@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Inv
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Stop
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Stop
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: a leaf at a cut

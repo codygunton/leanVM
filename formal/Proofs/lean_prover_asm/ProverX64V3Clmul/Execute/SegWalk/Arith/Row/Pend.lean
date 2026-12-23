@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Over
 import ProverAsm.Model.Segments.MemInv
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the pending count
@@ -26,22 +28,13 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads eq64)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (cntS_eval nbumpS_eval patch_in patch_out patch_kept
+  mul8_ofNat over_segOwn over_cell_in over_seg_pending over_ensure_fst pend_block nbByte_eval
+  acByte_eval len1_eval σPend σPendS limOver climOverGrow limPendS cntS nbumpW pendSlotS)
 
 public section
 
 /-! ## The model -/
-
-theorem over_seg_pending {T : Type} (s : SegMem T) (c : Nat) :
-    (s.over c).2.seg.pending = s.seg.pending ∧ (s.over c).2.seg.nbump = s.seg.nbump ∧
-      (s.over c).2.mem = s.mem := by
-  unfold SegMem.over
-  cases s.foreign c <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> split <;>
-    exact ⟨rfl, rfl, rfl⟩
-
-theorem over_ensure_fst {T : Type} (s : SegMem T) {c : Nat} (h : s.own c = false) (i : Nat) :
-    ((s.ensure i).over c).1 = (s.over c).1 := by
-  rw [SegMem.over_fst _ (show (s.ensure i).own c = false from h), SegMem.over_fst _ h]
-  rfl
 
 namespace RC
 
@@ -273,14 +266,6 @@ theorem over_grow (P : r.Pre) (hG : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 r.
       hown, ⟨σ', _, tb', hS2, ?_⟩, l1, l2⟩
     exact hlt
 
-omit [Host] in
-/-- The pending counts' block, with room: a block of the tables. -/
-theorem pend_block {hc : SegHdrs} {n : Nat} (hlt : n < hc.x.pending.cap.toNat) :
-    (hc.x.pending.ptr, 8 * hc.x.pending.cap.toNat) ∈ hc.blocks := by
-  have hcap : hc.x.pending.cap ≠ 0#64 := fun e ↦ by rw [e] at hlt; simp at hlt
-  rw [SegVec.blocks_split .pending hc]
-  simp [SegVec.hdr, SegVec.size, VecHdr.block, hcap]
-
 /-- **`pendCut` to `pendStore`**: the pending counts' pointer, the count's slot. -/
 theorem pend_store (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k pendCut r.qPend g st) (hm : Match (pendCut.envAt k g st.data) wPend.S0 st'.data)
@@ -318,24 +303,6 @@ theorem pend_store (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
   show g' 39 + BinOp.apply .mul .W64 (g' 36) _ = g' 24
   rw [h39, h24, show g' 36 = g 36 from rfl, h36]
   exact congrArg _ (mul8_ofNat _)
-
-/-- `nbump`'s byte, `trunc8 (zext8 nbump)`. -/
-theorem nbByte_eval {env : Env} {b : Nat} (h37 : env.vars 37 = BitVec.ofNat 64 b) (hb : b < 2 ^ 8) :
-    (Sym.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))).eval env = BitVec.ofNat 64 b := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [Sym.eval, h37, UnOp.apply, ext, Sym.low, Width.bits, BitVec.toNat_setWidth,
-    BitVec.toNat_ofNat]
-  omega
-
-/-- The cell's `u32`, `trunc32 ac`. -/
-theorem acByte_eval {env : Env} {a : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
-    (Sym.un .trunc .W32 (.var 30)).eval env = BitVec.ofNat 64 a := by
-  simp only [Sym.eval, h30]; exact trunc32 ha
-
-/-- `len + 1` at 64 bits. -/
-theorem len1_eval {env : Env} {a : Nat} (h36 : env.vars 36 = BitVec.ofNat 64 a) :
-    (Sym.bin .add .W64 (.var 36) (.lit 1)).eval env = BitVec.ofNat 64 (a + 1) := by
-  simp only [Sym.eval, h36]; exact Reads.add1_64 a
 
 /-- **`pendStore` to the table's drain**: the pending count pushed, `nbump` raised:
 `bump(ac)` done (`bump_other`). -/

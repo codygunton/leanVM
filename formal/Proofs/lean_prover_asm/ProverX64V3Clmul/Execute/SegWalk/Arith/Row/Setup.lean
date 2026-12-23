@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Contract
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Model
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Model
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Arith
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Bump
 import Mathlib.Tactic.IntervalCases

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: a table's walks
@@ -28,6 +29,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (fixupGrowOneSym)
 
 @[expose] public section
 

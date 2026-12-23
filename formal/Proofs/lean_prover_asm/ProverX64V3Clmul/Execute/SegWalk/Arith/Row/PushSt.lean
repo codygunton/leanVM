@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Push0
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.PushStep
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushStep
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Frames
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Contract
 

@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the cuts
@@ -41,6 +42,7 @@ The bounds panic (9665) and the allocation failure (10657, `.LBB520_1699`) are s
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (pendSlotS)
 
 @[expose] public section
 
@@ -123,9 +125,6 @@ def overRet : Cut2 := mkCut 9352 [(23, 32)] [(.rax, .ptr 3 0)] acWords (ret := 9
 EBP `nbump` (ghost 37). -/
 def pendCut : Cut2 :=
   mkCut 9363 [] [(.rbx, .var 36), (.rbp, .un (.zext .W8) .W32 (.var 37))] acWords
-
-/-- The pending count's slot, `pending.ptr + 8 len` (`(%rax,%rbx,8)`, RAX the pointer, ghost 39). -/
-def pendSlotS : Sym := mkAdd64 (.var 39) (mkBin .mul .W64 (.var 36) (.lit 8))
 
 /-- The pending count's store (9366): RAX the pending counts' pointer (ghost 39), RDX the segment;
 region 3 the count's slot (ghost 24). -/

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Edge
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: what holds at each cut
@@ -27,13 +28,9 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (OverAt)
 
 @[expose] public section
-
-/-- An overlay bucket of the tables `h` holds cell `c`, its cell at `x`. -/
-def OverAt (h : SegHdrs) (c : Nat) (x : BitVec 64) : Prop :=
-  ∃ i ≤ h.x.over.mask, (h.x.over.ctrl i).toNat < 0x80 ∧ h.x.over.key i = c ∧
-    x = bucketAt h.x.overCtrl i + 8#64
 
 /-- No facts on the tables. -/
 def anyE : RtState → SegHdrs → Option GPowHdr → Prop := fun _ _ _ ↦ True

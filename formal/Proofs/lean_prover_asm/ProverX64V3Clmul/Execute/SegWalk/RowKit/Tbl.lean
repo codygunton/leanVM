@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Leaf
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.Callees
 
 /-!
 # An opcode handler's row (x86-64): a table's facts and walks
@@ -18,7 +18,6 @@ namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (fixupGrowOneSym)
 
 @[expose] public section
 

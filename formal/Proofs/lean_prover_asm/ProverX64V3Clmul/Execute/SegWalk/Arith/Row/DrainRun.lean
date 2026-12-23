@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Body
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the drain
@@ -15,6 +16,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (fixupGrowOneSym)
 
 public section
 

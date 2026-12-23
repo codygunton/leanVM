@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Loop
 import ProverX64V3Clmul.Execute.SegRun.Own.Entry
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: a fixup's store
@@ -25,6 +26,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads eq64 add1_64)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (trunc32 inLim_range pend_block)
 
 public section
 

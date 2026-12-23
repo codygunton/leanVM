@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: its contract
@@ -37,12 +38,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverA
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (fixupGrowOneSym)
 
 @[expose] public section
-
-/-- `RawVec<Fixup>::grow_one` (12 bytes aligned to 4). -/
-def fixupGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments5FixupE8grow_oneBS_"
 
 /-- `RawVec<Vec<Drow>>::grow_one`, a table's chunks' (24 bytes aligned to 8); `XOR`'s and `MUL`'s
 rows share `Drow`'s layout, and rustc one copy. -/

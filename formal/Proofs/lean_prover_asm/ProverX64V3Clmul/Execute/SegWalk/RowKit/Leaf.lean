@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Seg
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.TblCuts
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Next
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Stop
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Stop
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Arith
 import Mathlib.Tactic.IntervalCases
 

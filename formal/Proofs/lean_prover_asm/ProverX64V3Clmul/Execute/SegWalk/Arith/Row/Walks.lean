@@ -9,6 +9,7 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the walks from the cuts
@@ -18,6 +19,8 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (σPend σPendS limCell limOver climOverGrow limPendS
+  usedW cntS countsS nbumpW)
 
 set_option Elab.async false
 
@@ -64,13 +67,6 @@ def σPage : List (Nat × Sym) := [(21, slotAddr)]
 
 /-- `cellCut`'s: the page's pointer, the cell. -/
 def σCell : List (Nat × Sym) := [(31, .load 3 0 8), (22, cellAddrS (.load 3 0 8))]
-
-/-- `pendCut`'s: the pending counts' length, `nbump`. -/
-def σPend : List (Nat × Sym) := [(36, .load 1 64 8), (37, .load 1 265 1)]
-
-/-- `pendStore`'s: the pending counts' pointer, the count's slot. -/
-def σPendS : List (Nat × Sym) :=
-  [(39, .load 1 56 8), (24, mkAdd64 (.load 1 56 8) (mkBin .mul .W64 (.var 36) (.lit 8)))]
 
 /-- `3 n` as `leaq (%r,%r,2)` forms it. -/
 def n3Of (n : Sym) : Sym := .bin .add .W64 n (.bin .mul .W64 n (.lit 2))
@@ -158,22 +154,14 @@ theorem ok_entryOver1 : overLeafOk wEntry.S1 = true := by decide +kernel
 theorem ok_pageCell : edgeOk2 σCell pageCut cellCut 3 wPage.S0 [] = true ∧
     (low pageCut.dirty).all (covered σCell [] pageCut cellCut) = true := by decide +kernel
 
-@[expose] def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
-
 theorem ok_cellTag : ∀ T ∈ [mulT, xorT],
     edgeOk2 [] cellCut (tagCut T) 3 wCell.S0 limCell = true ∧
     (low (cellCut.dirty ++ limCell)).all (covered [] [] cellCut (tagCut T)) = true := by
   decide +kernel
 
-@[expose] def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
-
 theorem ok_overPend : edgeOk2 σPend overRet pendCut 3 wOver.S0 limOver = true ∧
     (low (overRet.dirty ++ limOver)).all (covered σPend [] overRet pendCut) = true := by
   decide +kernel
-
-/-- What `grow_one<(u8, u32)>`'s call may write of the cut's regions: the segment and, the
-overlay cell being in the segment's blocks, region 3. -/
-@[expose] def climOverGrow : List (Nat × Nat × Nat) := [(1, 0, 272), (3, 0, 32)]
 
 theorem ok_overGrow : callOk2 σPend [] [] overRet pendCut 3 wOver.S1 ((0, 0, 8) :: limOver)
       climOverGrow [] = true ∧
@@ -185,8 +173,6 @@ theorem ok_overGrow : callOk2 σPend [] [] overRet pendCut 3 wOver.S1 ((0, 0, 8)
 theorem ok_pendStore : edgeOk2 σPendS pendCut pendStore 3 wPend.S0 [] = true ∧
     (low pendCut.dirty).all (covered σPendS [] pendCut pendStore) = true := by
   decide +kernel
-
-@[expose] def limPendS : List (Nat × Nat × Nat) := [(1, 64, 72), (1, 265, 266), (3, 0, 1), (3, 4, 8)]
 
 theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
     edgeOk2 [] pendStore (tagCut T) 3 wPendS.S0 limPendS = true ∧
@@ -281,26 +267,6 @@ end
 @[expose] public section
 
 /-! ## The leaves' writes -/
-
-/-- `ac + 1`. -/
-def ac1S : Sym := .bin .add .W64 acS (.lit 1)
-
-/-- `used = max(used, ac + 1)`, as `cmova` forms it. -/
-def usedS : Sym :=
-  .ite (.and (.not (.cmp .ult .W64 ac1S (.load 1 248 8))) (.not (.cmp .eq .W64 ac1S (.load 1 248 8))))
-    ac1S (.load 1 248 8)
-
-def usedW : Write := ⟨1, 248, 8, usedS⟩
-
-/-- `counts = max(counts, count + 1)` (`u32`). -/
-def cntS : Sym := .bin .add .W32 (.load 3 24 4) (.lit 1)
-
-def countsS : Sym :=
-  .ite (.and (.not (.cmp .ult .W32 cntS (.load 1 260 4))) (.not (.cmp .eq .W32 cntS (.load 1 260 4))))
-    cntS (.load 1 260 4)
-
-/-- `nbump + 1` (`u8`). -/
-def nbumpW : Write := ⟨1, 265, 1, .bin .add .W8 (.load 1 265 1) (.lit 1)⟩
 
 theorem mem_entryOver0 : wEntry.S0.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by decide +kernel
 theorem mem_entryOver1 : wEntry.S1.mem = [⟨0, 0, 8, .retAddr⟩, usedW] := by decide +kernel

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.DrainRun
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Stop
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: `bump(ac)` and the drain, composed
@@ -21,6 +23,7 @@ open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (own_evals fixupGrowOneSym)
 
 public section
 

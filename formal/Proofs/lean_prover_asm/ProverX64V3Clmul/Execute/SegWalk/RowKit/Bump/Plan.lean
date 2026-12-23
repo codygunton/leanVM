@@ -2,9 +2,9 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Call
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Pend
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Own
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Over
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Model
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
 
 /-!
 # An opcode handler's row piece (x86-64): `bump(c)`, its cuts and what holds at them
@@ -34,7 +34,6 @@ namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Row (anyE OverAt pendSlotS)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Execute (Cell maxCells)
 open ProverAsm.Model.Hints (GPow)
@@ -147,8 +146,8 @@ theorem s1_own (s : SegMem GPow) (c : Nat) : (s1 s c).own c = s.own c := rfl
 theorem sC_pending (s : SegMem GPow) (c : Nat) :
     (sC s c).seg.pending = s.seg.pending ∧ (sC s c).seg.nbump = s.seg.nbump ∧
       (sC s c).seg.own = s.seg.own ∧ (sC s c).mem.g = s.mem.g := by
-  obtain ⟨h1, h2, h3⟩ := Arith.Row.over_seg_pending (s.ensure c) c
-  have ho := Arith.Row.over_segOwn (s.ensure c) c
+  obtain ⟨h1, h2, h3⟩ := RowKit.over_seg_pending (s.ensure c) c
+  have ho := RowKit.over_segOwn (s.ensure c) c
   unfold sC SegMem.setSlot
   split
   · exact ⟨h1, h2, ho, by simp only [ProverAsm.Model.Execute.Mem.setCell]; rw [sO, h3]; rfl⟩
@@ -157,8 +156,8 @@ theorem sC_pending (s : SegMem GPow) (c : Nat) :
 theorem sC_own_g (s : SegMem GPow) (c : Nat) :
     (sC s c).seg.own = (sO s c).seg.own ∧ (sC s c).mem.g = (sO s c).mem.g := by
   obtain ⟨-, -, ho, hg⟩ := sC_pending s c
-  have h1 := Arith.Row.over_segOwn (s.ensure c) c
-  have h2 := (Arith.Row.over_seg_pending (s.ensure c) c).2.2
+  have h1 := RowKit.over_segOwn (s.ensure c) c
+  have h2 := (RowKit.over_seg_pending (s.ensure c) c).2.2
   exact ⟨ho.trans (by rw [sO, h1]; rfl), hg.trans (by rw [sO, h2]; rfl)⟩
 
 /-- **`bump(c)` on another cell**: the overlay cell's count raised (`sC`), the pending count

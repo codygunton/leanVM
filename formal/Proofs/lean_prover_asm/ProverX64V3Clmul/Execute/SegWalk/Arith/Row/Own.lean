@@ -1,7 +1,10 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Bumps
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Leaf
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 import Mathlib.Tactic.IntervalCases
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: `bump` on an own cell
@@ -26,42 +29,14 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (toNat_ofNat_lt)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' toNat_add_of_lt)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (cntS_eval countsS_eval nbumpS_eval inLim_range
+  inLim_one mul8_ofNat mul1_ofNat usedS_eval limCell usedS cntS countsS nbumpW)
 
 public section
 
 /-! ## The values -/
 
-theorem mul8_ofNat (j : Nat) :
-    BinOp.apply .mul .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 8) = BitVec.ofNat 64 (8 * j) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, ext, Sym.low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_mul,
-    BitVec.toNat_ofNat]
-  omega
-
-theorem mul1_ofNat (j : Nat) :
-    BinOp.apply .mul .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 1) = BitVec.ofNat 64 j := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BinOp.apply, ext, Sym.low, Width.bits, BitVec.setWidth_eq, BitVec.toNat_mul,
-    BitVec.toNat_ofNat]
-  omega
-
 variable [Kraken.Labels]
-
-/-- `used = max(used, ac + 1)`, as `cmova` forms it. -/
-theorem usedS_eval {env : Env} {u ac : Nat} (h30 : env.vars 30 = BitVec.ofNat 64 ac)
-    (hu : (Sym.load 1 248 8).eval env = BitVec.ofNat 64 u) (hul : u < 2 ^ 64)
-    (hac : ac + 1 < 2 ^ 64) : usedS.eval env = BitVec.ofNat 64 (max u (ac + 1)) := by
-  have h1 : ac1S.eval env = BitVec.ofNat 64 (ac + 1) := by
-    simp only [ac1S, acS, Sym.eval, h30]; exact add1_64 ac
-  have hu' : env.load 1 248 8 = BitVec.ofNat 64 u := hu
-  simp only [usedS, Sym.eval, SBool.eval, h1, hu', ult64 hac hul, eq64 hac hul]
-  split
-  · next hc =>
-    simp at hc
-    rw [Nat.max_eq_right (by omega)]
-  · next hc =>
-    simp at hc
-    rw [Nat.max_eq_left (by omega)]
 
 /-- The page table's slot of `ac`'s page. -/
 theorem slot_eval {env : Env} {pgt : BitVec 64} {ac : Nat}

@@ -2,7 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.DrainPlan
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.TblW
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Grow
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Grow
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the drain's start
@@ -28,6 +29,8 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads eq64 add1_64)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegWalk.RowKit (inLim_range patch_in patch_out patch_kept mul8_ofNat
+  pend_block)
 
 public section
 

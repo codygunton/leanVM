@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Bumps
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Leaf
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Evals
 import Mathlib.Tactic.IntervalCases
 
 /-!

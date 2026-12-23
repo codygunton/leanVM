@@ -14,11 +14,12 @@ A chunk's `malloc` that returns null goes to `.LBB520_1699` (directive 10657), w
 panic's.
 -/
 
-namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
+namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Execute.SegmentsSegment
 open ProverAsm.Witness.X64.Lanes (Tpl)
 open ProverAsm.Runtime (AtStop stopEntries)
+open ProverX64V3Clmul.Execute.SegWalk.Arith (stT)
 
 set_option Elab.async false
 
@@ -58,4 +59,4 @@ theorem stop10657 (hp : Placed code k) {m : MachineData}
 
 end
 
-end ProverX64V3Clmul.Execute.SegWalk.Arith.Row
+end ProverX64V3Clmul.Execute.SegWalk.RowKit

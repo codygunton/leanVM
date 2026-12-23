@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Next
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Row.Held
+public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Held
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Exit
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
 

@@ -58,47 +58,6 @@ theorem ac_lt (P : r.Pre) : r.ac < 2 ^ 32 := by
 
 end RC
 
-omit [Host] in
-/-- **A write range of a region** as an address range. -/
-theorem inLim_one {env : Env} {j lo hi sz : Nat} {b : BitVec 64}
-    (hb : env.regions[j]? = some (b, sz)) (hnw : NoWrap b sz) (hhi : hi ≤ sz) {a : BitVec 64}
-    (ha : InLim env [(j, lo, hi)] a) : InRange (b + BitVec.ofNat 64 lo) (hi - lo) a := by
-  obtain ⟨q, hq, b', sz', hb', h1, h2⟩ := ha
-  rw [List.mem_singleton] at hq
-  subst hq
-  rw [hb] at hb'
-  simp only [Option.some.injEq, Prod.mk.injEq] at hb'
-  obtain ⟨rfl, rfl⟩ := hb'
-  dsimp only at h1 h2
-  have e : (b + BitVec.ofNat 64 lo).toNat = b.toNat + lo := by
-    unfold NoWrap at hnw
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap at *; rw [e]; omega), e]
-  omega
-
-/-- **The own test's conditions and the page test**, as numbers. -/
-theorem own_evals {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64} {n ac : Nat}
-    (L : SegLoads env hc sc pgt n) (h30 : env.vars 30 = BitVec.ofNat 64 ac) (hac : ac < 2 ^ 32) :
-    (SBool.and (.not (.cmp .ult .W32 (.load 1 224 4) (.var 30)))
-        (.not (.cmp .eq .W32 (.load 1 224 4) (.var 30)))).eval env = decide (ac < sc.seg.own.1.1) ∧
-      (SBool.cmp .ult .W32 (.var 30) (.load 1 228 4)).eval env = decide (ac < sc.seg.own.1.2) ∧
-      (SBool.and (.not (.cmp .ult .W32 (.load 1 232 4) (.var 30)))
-        (.not (.cmp .eq .W32 (.load 1 232 4) (.var 30)))).eval env = decide (ac < sc.seg.own.2.1) ∧
-      (SBool.not (.cmp .ult .W32 (.var 30) (.load 1 236 4))).eval env =
-        decide (sc.seg.own.2.2 ≤ ac) ∧
-      (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.var 30) (.lit 16)) (.load 1 80 8))).eval env =
-        !decide (ac / pageCells < n) := by
-  obtain ⟨l1, l2, l3, l4, -, l6, -, -, -, -, -, -, b1, b2, b3, b4, b5, -⟩ := L
-  have he : NativeRustcX64.Sym.low .W32 ((Sym.var 30).eval env) = BitVec.ofNat 32 ac := by
-    show NativeRustcX64.Sym.low .W32 (env.vars 30) = _
-    rw [h30]; exact low32_ofNat ac
-  refine ⟨below_eval l1 he b1 hac, ?_, below_eval l3 he b3 hac, past_eval l4 he b4 hac, ?_⟩
-  · simp only [SBool.eval]
-    exact ult32 he (by rw [l2]; exact low32_ofNat _) hac b2
-  · have hp := page_eval (e := .var 30) h30 l6 hac b5
-    simp only [SBool.eval] at hp ⊢
-    rw [hp]
-
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.Arith.Row
