@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Execute.WalkMem.Plan
+public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 
 /-!
 # `walk::<Segment>`'s loop (x86-64): the call, the loop's state, its frame
@@ -373,6 +374,9 @@ structure Held [Kraken.Labels] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   readsOk : ∀ p, c.K.reads p → ¬ s.σ.own p ∧ (d.get? p).isSome ∧ ¬ TableMem s.tb p ∧
     ¬ InRange (c.R - BitVec.ofNat 64 (c.hS + 8)) (c.hS + 16) p
   pos : ∀ b ∈ s.blocks, 0 < b.2
+  /-- The loop's blocks apart from the read-only data its calls read (`RoByte`). The static empty
+  groups are not `RoByte`'s: `emptyOff` states them apart. -/
+  blocksRo : ∀ b ∈ s.blocks, ∀ p, InRange b.1 b.2 p → ¬ SegWalk.RoByte p
   stack : ∀ r ∈ s.blocks ++ c.fixedRegs.tail,
     Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16)
 
