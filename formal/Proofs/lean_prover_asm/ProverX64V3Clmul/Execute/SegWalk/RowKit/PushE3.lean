@@ -92,7 +92,8 @@ theorem pushed_hdrS (P : r.Loc) (hTr : r.T = T) (W : DW T)
   set E := (pushedCut T).envAt k g st.data with hE
   have hrs : (pushedCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
@@ -150,7 +151,8 @@ theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have h3 : E.regions[3]? = some (g 28, 24) := by rw [hreg]; rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
@@ -189,7 +191,7 @@ theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
   have hX : ∀ a, InLim E (limHdrS T) a → r.PW a ∨ InRegions (o'.block 24 ++ (r.cBk ++ [(g 48, r.cb)])) a := by
     intro a ha
     rcases hcls a ha with h | h
-    · exact .inl (.inr (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))
+    · exact .inl (pw_tA P (inRange_of_off hnwA (o := 16) (k := 8) (by decide) h))
     · exact .inr ⟨_, hoB, inRange_of_off hnwO (o := 24 * r.L) (k := 24) (by omega) h⟩
   have H' := H.write P hb hk hso hX
   -- the kept bytes: neither `tA + 16` nor the new header

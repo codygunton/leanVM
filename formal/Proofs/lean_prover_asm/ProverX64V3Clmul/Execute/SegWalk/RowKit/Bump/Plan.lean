@@ -101,10 +101,10 @@ structure BPre : Prop where
 
 variable {r c} in
 /-- A bump's precondition holds its own. -/
-theorem BPre.toBLoc [Kraken.Labels] (B : r.BPre c) : r.BLoc c :=
+theorem BPre.toBLoc (B : r.BPre c) : r.BLoc c :=
   ⟨B.pre.toLoc, B.lt, B.fit c, B.nbump⟩
 
-instance [Kraken.Labels] {r : RC} {c : Nat} : Coe (r.BPre c) (r.BLoc c) := ⟨BPre.toBLoc⟩
+instance {r : RC} {c : Nat} : CoeOut (r.BPre c) (r.BLoc c) := ⟨BPre.toBLoc⟩
 
 /-! ## The cuts' facts; ghost 30 the cell at each -/
 

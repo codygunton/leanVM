@@ -113,6 +113,11 @@ structure DT where
   chunksSym : Label
   rowGrowSym : Label
   dirty : List (Nat × Nat × Nat)
+  /-- The drain's `Drain` iterator's frame offset (its end, start, length and tail): `200` in
+  every handler but `KECCAK`, which keeps it at `536`. -/
+  dv : Nat := 200
+  /-- The register that holds the segment at the drain's end. -/
+  dReg : Reg64 := .rdx
 
 /-- The cell's `trunc32` and friends are as `Sym`; the drain's words: the row's index
 (`48(%rsp)`, ghost 45), the pending counts' end (`96(%rsp)`, ghost 44). -/
@@ -144,9 +149,9 @@ def bodyCut : Cut2 :=
     [(T.fl, .var 42), (T.cur, .var 41), (T.n12, .var 43), (T.pl, .var 46), (T.ce, .var 47)]
     drainWords [(.var 41, 3, 8), (fixSlotS, 4, 9)]
 
-/-- The drain's end: the row's index at `48(%rsp)`; RDX the segment. -/
+/-- The drain's end: the row's index at `48(%rsp)`; `T.dReg` the segment. -/
 def drainedCut : Cut2 :=
-  mkCut T.dirty T.drained [] [(.rdx, .ptr 1 0)] [⟨0, 56, 8, .var 45⟩] (ret := T.mret)
+  mkCut T.dirty T.drained [] [(T.dReg, .ptr 1 0)] [⟨0, 56, 8, .var 45⟩] (ret := T.mret)
 
 /-- After `malloc` of a chunk: RAX the block (ghost 48). -/
 def mretCut : Cut2 := mkCut T.dirty T.mret [] [(.rax, .var 48)] [] (ret := T.pushed)
@@ -268,10 +273,12 @@ def nullC : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 48) (.var 48)) (.lit 0)
 def fullC : SBool := (SBool.cmp .eq .W64 (.load 0 (T.off + 24) 8) (.load 0 (T.off + 8) 8)).not
 def rowRoomC : SBool := (SBool.cmp .eq .W64 (.load 3 16 8) (.load 3 0 8)).not
 
-/-- The drain's start's writes, table `T`'s count read at `T.off + 32`. -/
+/-- The drain's start's writes, table `T`'s count read at `T.off + 32`, the `Drain` iterator at
+`T.dv`. -/
 def tagMem : List Write :=
-  [⟨0, 232, 8, .lit 0⟩, ⟨0, 224, 8, T.lenS⟩, ⟨0, 216, 8, .ptr 1 48⟩, ⟨0, 208, 8, endS T⟩,
-    ⟨0, 104, 8, endS T⟩, ⟨1, 64, 8, .lit 0⟩, ⟨0, 56, 8, .load 0 (T.off + 32) 8⟩]
+  [⟨0, T.dv + 32, 8, .lit 0⟩, ⟨0, T.dv + 24, 8, T.lenS⟩, ⟨0, T.dv + 16, 8, .ptr 1 48⟩,
+    ⟨0, T.dv + 8, 8, endS T⟩, ⟨0, 104, 8, endS T⟩, ⟨1, 64, 8, .lit 0⟩,
+    ⟨0, 56, 8, .load 0 (T.off + 32) 8⟩]
 
 /-- A fixup's store, its table's tag `t`. -/
 def bodyMem : List Write :=
@@ -306,7 +313,8 @@ end
 
 @[expose] public section
 
-def limTag : List (Nat × Nat × Nat) := [(0, 56, 64), (0, 104, 112), (0, 208, 240), (1, 64, 72)]
+def limTag (T : DT) : List (Nat × Nat × Nat) :=
+  [(0, 56, 64), (0, 104, 112), (0, T.dv + 8, T.dv + 40), (1, 64, 72)]
 
 def limBody : List (Nat × Nat × Nat) := [(1, 40, 48), (4, 0, 10)]
 
@@ -317,14 +325,14 @@ def limHdrS (T : DT) : List (Nat × Nat × Nat) := [(0, T.off + 24, T.off + 32),
 def limRow (T : DT) : List (Nat × Nat × Nat) :=
   [(0, T.off + 32, T.off + 40), (3, 16, 24), (4, 0, T.rb)]
 
-/-- The drain's and the row's push's checks for table `T`, its walks' states. -/
-def drainChecks (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
-    hdrS hdr0 row : SState) : List Bool := [
+/-- The drain's checks: its start to its end or head, the head to a fixup's store (or through
+`grow_one<Fixup>`), a store to the next head or the end. -/
+def drainDChecks (T : DT) (tag0 tag1 loop0 loop1 grown body : SState) : List Bool := [
   -- the drain's start: nothing to drain, or the head
-  edgeOk2 (σTagDone T) (tagCut T) (drainedCut T) 3 tag0 limTag &&
-    (low ((tagCut T).dirty ++ limTag)).all (covered (σTagDone T) [] (tagCut T) (drainedCut T)),
-  edgeOk2 (σTagLoop T) (tagCut T) (loopCut T) 3 tag1 limTag &&
-    (low ((tagCut T).dirty ++ limTag)).all (covered (σTagLoop T) [] (tagCut T) (loopCut T)),
+  edgeOk2 (σTagDone T) (tagCut T) (drainedCut T) 3 tag0 (limTag T) &&
+    (low ((tagCut T).dirty ++ limTag T)).all (covered (σTagDone T) [] (tagCut T) (drainedCut T)),
+  edgeOk2 (σTagLoop T) (tagCut T) (loopCut T) 3 tag1 (limTag T) &&
+    (low ((tagCut T).dirty ++ limTag T)).all (covered (σTagLoop T) [] (tagCut T) (loopCut T)),
   -- the head: the fixup's room, or `grow_one<Fixup>`
   edgeOk2 (σPc ++ σSlot) (loopCut T) (bodyCut T) 4 loop0 [] &&
     (low (loopCut T).dirty).all (covered (σPc ++ σSlot) [] (loopCut T) (bodyCut T)),
@@ -339,7 +347,10 @@ def drainChecks (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mre
   edgeOk2 σNext (bodyCut T) (loopCut T) 3 body limBody &&
     (low ((bodyCut T).dirty ++ limBody)).all (covered σNext [] (bodyCut T) (loopCut T)),
   edgeOk2 [] (bodyCut T) (drainedCut T) 3 body limBody &&
-    (low ((bodyCut T).dirty ++ limBody)).all (covered [] [] (bodyCut T) (drainedCut T)),
+    (low ((bodyCut T).dirty ++ limBody)).all (covered [] [] (bodyCut T) (drainedCut T))]
+
+/-- The drain's end's checks: `malloc` of a chunk, or the last chunk. -/
+def drainedChecks (T : DT) (drained0 drained1 : SState) : List Bool := [
   -- the end: `malloc` of a chunk, or the last chunk
   callOk2 [] [(.rax, 48)] [] (drainedCut T) (mretCut T) 3 drained0 ((0, 0, 8) :: limDrained) [] [] &&
     writesWithin drained0 ((0, 0, 8) :: limDrained) &&
@@ -348,7 +359,11 @@ def drainChecks (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mre
     drained0.reg .rdi == some (.lit (16384 * T.rb)) &&
     drained0.reg .rsp == some (.ptr 0 0),
   edgeOk2 (σHdr T) (drainedCut T) (hdrCut T) 3 drained1 limDrained &&
-    (low ((drainedCut T).dirty ++ limDrained)).all (covered (σHdr T) [] (drainedCut T) (hdrCut T)),
+    (low ((drainedCut T).dirty ++ limDrained)).all (covered (σHdr T) [] (drainedCut T) (hdrCut T))]
+
+/-- A new chunk's checks after `malloc`: its room in the chunks' `Vec` (or through their
+`grow_one`), its header. -/
+def newChecks (T : DT) (mret1 mret2 pushed hdrS : SState) : List Bool := [
   -- after `malloc`: the chunk's room, or the chunks' `grow_one`
   edgeOk2 (σPushed T) (mretCut T) (pushedCut T) 3 mret1 [] &&
     (low (mretCut T).dirty).all (covered (σPushed T) [] (mretCut T) (pushedCut T)),
@@ -362,12 +377,21 @@ def drainChecks (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mre
   edgeOk2 (σHdrS T) (pushedCut T) (hdrStore T) 3 pushed [] &&
     (low (pushedCut T).dirty).all (covered (σHdrS T) [] (pushedCut T) (hdrStore T)),
   edgeOk2 σHdrN (hdrStore T) (hdrCut T) 3 hdrS (limHdrS T) &&
-    (low ((hdrStore T).dirty ++ limHdrS T)).all (covered σHdrN [] (hdrStore T) (hdrCut T)),
+    (low ((hdrStore T).dirty ++ limHdrS T)).all (covered σHdrN [] (hdrStore T) (hdrCut T))]
+
+/-- The row's checks: the last chunk's room, the row's push. -/
+def rowChecks (T : DT) (hdr0 row : SState) : List Bool := [
   -- the row's room, its push
   edgeOk2 (σRow T) (hdrCut T) (rowCut T) 4 hdr0 [] &&
     (low (hdrCut T).dirty).all (covered (σRow T) [] (hdrCut T) (rowCut T)),
   edgeOk2 [] (rowCut T) (endCut T) 3 row (limRow T) &&
     (low ((rowCut T).dirty ++ limRow T)).all (covered [] [] (rowCut T) (endCut T))]
+
+/-- The drain's and the row's push's checks for table `T`, its walks' states. -/
+def drainChecks (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
+    hdrS hdr0 row : SState) : List Bool :=
+  drainDChecks T tag0 tag1 loop0 loop1 grown body ++ drainedChecks T drained0 drained1 ++
+    newChecks T mret1 mret2 pushed hdrS ++ rowChecks T hdr0 row
 
 /-- All of `drainChecks`. -/
 def drainOk (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed
@@ -375,10 +399,22 @@ def drainOk (T : DT) (tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 m
   (drainChecks T tag0 tag1 loop0 loop1 grown body drained0 drained1 mret1 mret2 pushed hdrS hdr0
     row).all id
 
+/-- The drain's born ranges' checks. -/
+def bornDList (T : DT) : List Bool :=
+  [highBorn (tagCut T) ((tagCut T).dirty ++ limTag T),
+    highBorn (loopCut T) ((loopCut T).dirty ++ []),
+    highBorn (grownCut T) ((grownCut T).dirty ++ []),
+    highBorn (bodyCut T) ((bodyCut T).dirty ++ limBody),
+    highBorn (loopCut T) ((loopCut T).dirty ++ [(0, 0, 8)] ++ [(1, 0, 272), (3, 0, 8)])]
+
+/-- The row's born ranges' checks. -/
+def bornRList (T : DT) : List Bool :=
+  [highBorn (hdrCut T) ((hdrCut T).dirty ++ []), highBorn (rowCut T) ((rowCut T).dirty ++ limRow T)]
+
 /-- **The born ranges' checks** the leaves' `next` needs, a check per instance (`highBorn` reads
 the piece's `dirty`). -/
 def bornList (T : DT) : List Bool :=
-  [highBorn (tagCut T) ((tagCut T).dirty ++ limTag),
+  [highBorn (tagCut T) ((tagCut T).dirty ++ limTag T),
     highBorn (loopCut T) ((loopCut T).dirty ++ []),
     highBorn (grownCut T) ((grownCut T).dirty ++ []),
     highBorn (bodyCut T) ((bodyCut T).dirty ++ limBody),

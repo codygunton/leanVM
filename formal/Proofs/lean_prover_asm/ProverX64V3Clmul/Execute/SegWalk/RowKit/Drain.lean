@@ -235,7 +235,7 @@ theorem tag_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
     (hA : r.At k (tagCut T) Q g st) (hS : r.Seg σc hc r.sD tbc st.data) {S : SState}
     (hmem : S.mem = tagMem T) {d' : MachineData}
     (hm : Match ((tagCut T).envAt k g st.data) S d') {σ : List (Nat × Sym)} {B : Cut2}
-    (hok : edgeOk2 σ (tagCut T) B 3 S limTag = true) :
+    (hok : edgeOk2 σ (tagCut T) B 3 S (limTag T) = true) (hdv : T.dv + 40 ≤ 1160) :
     r.Seg σc hc (r.D 0) tbc d' ∧ PendingAt d'.dmem hc.x.pending.ptr r.P0 := by
   obtain ⟨hg, hdf, -⟩ := hA.p
   have hrs : (tagCut T).rs = rs0 ++ [] := rfl
@@ -244,7 +244,7 @@ theorem tag_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
   have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
   -- The writes: three frame ranges, the pending counts' length.
-  have hcls : ∀ a, InLim ((tagCut T).envAt k g st.data) limTag a →
+  have hcls : ∀ a, InLim ((tagCut T).envAt k g st.data) (limTag T) a →
       InRange (r.c.sa + 64#64) 8 a ∨ r.Fr a := by
     intro a ha
     obtain ⟨q, hq, hin⟩ := inLim_range ha
@@ -252,7 +252,7 @@ theorem tag_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
     rcases hq with rfl | rfl | rfl | rfl <;> dsimp only at hin
     · rw [Env.base_eq h0] at hin; exact .inr (inRange_of_off P.fr.noWrap (by decide) hin)
     · rw [Env.base_eq h0] at hin; exact .inr (inRange_of_off P.fr.noWrap (by decide) hin)
-    · rw [Env.base_eq h0] at hin; exact .inr (inRange_of_off P.fr.noWrap (by decide) hin)
+    · rw [Env.base_eq h0] at hin; exact .inr (inRange_of_off P.fr.noWrap (by omega) hin)
     · rw [Env.base_eq h1] at hin; exact .inl hin
   obtain ⟨hk1, hso1, -, hheld⟩ := held_frame P hS hk (X := InRange (r.c.sa + 64#64) 8)
     (hso.mono hcls)
@@ -267,7 +267,7 @@ theorem tag_seg (P : r.Loc) {T : DT} {g : Nat → BitVec 64}
   have H2 : SegHeld σc d'.dmem r.c.sa hc (r.D 0) r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh tbc :=
     hheld rfl (by rw [e0]; exact H1)
   refine ⟨RC.leaf_seg (sc' := r.D 0) P hrs rsp_mkCut hA hS hm hok
-    (by decide) (fun a ⟨q, hq, _⟩ ↦ by simp [limTag] at hq) rfl rfl H2, ?_⟩
+    (limTag_ok hdv) (fun a ⟨q, hq, _⟩ ↦ by simp [limTag] at hq) rfl rfl H2, ?_⟩
   -- The pending counts' bytes: neither the frame's nor the segment's.
   have hle : r.P0.size ≤ hc.x.pending.cap.toNat := H.full.seg.pending.2.2.2
   refine PendingAt.agree H.full.pending (AgreeAt.of_inRange fun p hp ↦ hso p fun ha ↦ ?_)
@@ -294,7 +294,7 @@ theorem P0_le {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more) {
   exact ⟨L.lt.2.2.2.2.2.2.2.2, by rw [L.pptr, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
 
 /-- **The drain's start to its end**, nothing to drain. -/
-theorem tag_done (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
+theorem tag_done (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DWD T)
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st)
     (hm : Match ((tagCut T).envAt k g st.data) W.tag0 st'.data)
     (hc : CondsOk ((tagCut T).envAt k g st.data) [(lenZ T, true)])
@@ -303,10 +303,10 @@ theorem tag_done (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
   obtain ⟨hg, hdf, ⟨σc, hc', tbc, hS, -⟩, hlen⟩ := hA.p
   have hrs : (tagCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨⟨hok, hcov⟩, -⟩ := hchk
-  obtain ⟨hSeg, -⟩ := tag_seg P hA hS W.mTag.1 hm hok
+  obtain ⟨hSeg, -⟩ := tag_seg P hA hS W.mTag.1 hm hok (hTr ▸ r.Tok.hdv)
   have hle := (P0_le (k := k) hrs hg hS (d := st.data)).1
   have hz : (lenZ T).eval ((tagCut T).envAt k g st.data) = true := hc.1
   rw [lenZ_eval (hTr ▸ hlen) (by have := hc'.x.pending.cap.isLt; omega)] at hz
@@ -322,7 +322,7 @@ theorem tag_done (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
     ⟨⟨σc, hc', tbc, by rw [hN]; exact hSeg, trivial⟩, h45⟩
 
 /-- **The drain's start to its head**, pass `0`. -/
-theorem tag_loop (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
+theorem tag_loop (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DWD T)
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st)
     (hm : Match ((tagCut T).envAt k g st.data) W.tag1 st'.data)
     (hc : CondsOk ((tagCut T).envAt k g st.data) [(lenZ T, false)])
@@ -332,10 +332,10 @@ theorem tag_loop (P : r.Loc) {T : DT} (hTr : r.T = T) (W : DW T)
   have hrs : (tagCut T).rs = rs0 ++ [] := rfl
   set E := (tagCut T).envAt k g st.data with hE
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, ⟨hok, hcov⟩, -⟩ := hchk
-  obtain ⟨hSeg, hpend⟩ := tag_seg P hA hS W.mTag.2 hm hok
+  obtain ⟨hSeg, hpend⟩ := tag_seg P hA hS W.mTag.2 hm hok (hTr ▸ r.Tok.hdv)
   have H := hS.step.held
   obtain ⟨f40, -, -, -⟩ := fix_loads (k := k) (d := st.data) hrs hg H
   obtain ⟨hle, hptr⟩ := P0_le (k := k) hrs hg hS (d := st.data)

@@ -24,7 +24,7 @@ namespace DC
 
 /-- **The drain**: from `tagCut` to `drainedCut`, or a stop entry. -/
 theorem drain_run {T : DT} (P : r.Loc) (hTr : r.T = T)
-    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DW T) (hp : Placed code k)
+    (hrl : r.s.seg.rows r.t < 2 ^ 32) (W : DWD T) (hp : Placed code k)
     (hG : GrowOneSpecFor fixupGrowOneSym 12 4 r.c.rt r.c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At k (tagCut T) (r.qTag k) g st) :
     Eventually (step1 Host.exe)

@@ -196,7 +196,7 @@ theorem EntDone.at_E (H : OpPre c) (hF : DerefFrame c) (hat : DerefAt c o1 o2 o3
     (rc0 c m).At k E ((rc0 c m).qE (c.fp + o1)) ((rc0 c m).gE (xE (c.fp + o1) o3))
       ⟨m, Host.addrOf (k + 4620)⟩ := by
   have P := D.pre H hF
-  have hg := RowKit.RC.gE_gh P (xE (c.fp + o1) o3)
+  have hg := RowKit.RC.gE_gh P.toLoc (xE (c.fp + o1) o3)
   have hfx := RowKit.RC.gE_fixed (r := rc0 c m) (xE (c.fp + o1) o3)
   -- `E` as `entry_at` states its cut
   obtain ⟨b0, b1, -⟩ := RowKit.RC.base_gh (k := k)

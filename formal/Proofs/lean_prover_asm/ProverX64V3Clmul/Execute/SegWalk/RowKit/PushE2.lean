@@ -136,7 +136,8 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
   set E := (mretCut T).envAt k g st.data with hE
   have hrs : (mretCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   have hp0 : g 48 ≠ 0 := nullC_eval hc.2.1
@@ -183,7 +184,8 @@ theorem mret_grow (P : r.Loc) (hTr : r.T = T) (W : DW T)
   have hrs : (mretCut T).rs = rs0 ++ [] := rfl
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainOk, drainChecks, drainDChecks, drainedChecks, newChecks, rowChecks,
+    List.cons_append, List.nil_append, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hrdi⟩, hrsp1⟩, -⟩ := hchk
   have hp0 : g 48 ≠ 0 := nullC_eval hc.2.1
@@ -260,7 +262,7 @@ theorem mret_grow (P : r.Loc) (hTr : r.T = T) (W : DW T)
         unfold stackRegion Apart; rw [hr1, eS]; unfold Apart at this; rw [eS] at this; omega
       · unfold VecHdr.block; split <;> simp
     · rw [List.mem_singleton.1 hq, hrdi1] at hin
-      exact H1.pw_not_own P hb (.inr (inR_mono (by dsimp only; omega) hin)) ho
+      exact H1.pw_not_own P hb (pw_tA P (inR_mono (by dsimp only; omega) hin)) ho
     · rw [hrdi1] at hin
       exact (hb.frameOk P).got l hl i hi (BaseOk.tA_frame P (inR_mono (by decide) hin))
   have hkeep : ∀ {σ' : RtState} {m2 : MachineData}, RtPost r.c.rt r.c.S σc σ'

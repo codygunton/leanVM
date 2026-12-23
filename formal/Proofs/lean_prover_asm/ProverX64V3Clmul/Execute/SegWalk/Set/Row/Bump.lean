@@ -123,7 +123,7 @@ theorem entry_wf (P : r.Pre) {g : Nat → BitVec 64} (hg : r.Gh g) {d : MachineD
     (hmF : Mapped d.dmem (r.c.R - 8#64) 2808) (hmS : Mapped d.dmem r.c.sa 272)
     (hmG : Mapped d.dmem (gotAddr "malloc") 8) : (entry.envAt k g d).WFRo := by
   have hreg := regions_gh (k := k) (B := entry) (more := []) rfl hg (d := d)
-  obtain ⟨-, hgnw, hFG, hSG, -⟩ := got_facts P
+  obtain ⟨-, hgnw, hFG, hSG, -⟩ := got_facts P.toLoc
   have hFS : Apart (r.c.R - 8#64) 2808 r.c.sa 272 := P.fr.seg _ List.mem_cons_self
   refine Env.wf_of_ro (by
     rw [hreg]
@@ -146,10 +146,10 @@ theorem entry_match (P : r.Pre)
     (acW : WordAt r.m.dmem (r.c.R + 64#64) 8 ac) (acW48 : WordAt r.m.dmem (r.c.R + 48#64) 8 ac)
     (ac1W : WordAt r.m.dmem (r.c.R + 96#64) 8 (ac + 1)) :
     Match (entry.envAt k (gEnt r ac) r.m) entry.S r.m := by
-  have hg := gE_gh P (fun _ ↦ BitVec.ofNat 64 ac)
+  have hg := gE_gh P.toLoc (fun _ ↦ BitVec.ofNat 64 ac)
   have hfx : Fixed r.m 8 (gEnt r ac) := gE_fixed _
   obtain ⟨b0, b1, b2⟩ := base_gh (k := k) (B := entry) (more := []) rfl hg (d := r.m)
-  obtain ⟨hgw, -⟩ := got_facts P
+  obtain ⟨hgw, -⟩ := got_facts P.toLoc
   have h30 : gEnt r ac 30 = BitVec.ofNat 64 ac := rfl
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p hp ↦ ?_)
     (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
@@ -212,7 +212,7 @@ theorem entry_at (B : r.BPre ac) (acW : WordAt r.m.dmem (r.c.R + 64#64) 8 ac)
   kept := fun _ h ↦ h
   frame := fun _ _ ↦ rfl
   outer i b n hr _ := by
-    have hreg := regions_gh (k := k) (B := entry) (more := []) rfl (gE_gh B.pre fun _ ↦ BitVec.ofNat 64 ac) (d := r.m)
+    have hreg := regions_gh (k := k) (B := entry) (more := []) rfl (gE_gh B.pre.toLoc fun _ ↦ BitVec.ofNat 64 ac) (d := r.m)
     have hr' : (entry.envAt k (gEnt r ac) r.m).regions[i]? = some (b, n) := hr
     rw [hreg] at hr'
     have hi3 : i < 3 := (List.getElem?_eq_some_iff.mp hr').1

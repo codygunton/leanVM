@@ -102,7 +102,7 @@ structure Pre [Kraken.Labels] (r : RC) : Prop extends Loc r where
   /-- The handler's entry, for chaining the piece's step (`SegStep.trans`). -/
   entry : rspOf r.c.m0 = r.c.R ∧ LiveApart r.c.σ r.c.m0.dmem ∧ BlocksLive r.c.σ r.c.m0.dmem r.c.h.blocks
 
-instance [Kraken.Labels] {r : RC} : Coe r.Pre r.Loc := ⟨Pre.toLoc⟩
+instance [Kraken.Labels] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
 
 /-- **The ghosts every cut keeps**: the frame, the segment, `malloc`'s GOT slot, the pc. -/
 structure Gh [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) : Prop where

@@ -228,7 +228,7 @@ theorem to_body {T : DT} (P : r.Loc) {A : Cut2}
       show BitVec.ofInt 64 9 = BitVec.ofNat 64 9 from rfl, ← BitVec.ofNat_add]
 
 /-- **The drain's head to a fixup's store**, the fixups with room. -/
-theorem loop_body {T : DT} (P : r.Loc) (W : DW T)
+theorem loop_body {T : DT} (P : r.Loc) (W : DWD T)
     {st' : MachineState} (hA : r.At k (loopCut T) (r.qLoop ph i) g st)
     (hm : Match ((loopCut T).envAt k g st.data) W.loop0 st'.data)
     (hc : CondsOk ((loopCut T).envAt k g st.data) [(roomC, true)])
@@ -238,7 +238,7 @@ theorem loop_body {T : DT} (P : r.Loc) (W : DW T)
   obtain ⟨h25, h46, h47⟩ := loop_cell hA
   have hrs : (loopCut T).rs = rs0 ++ [(25, 8)] := rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨-, f24, f32, fle⟩ := fix_loads (k := k) (d := st.data) hrs hg hS.step.held
@@ -249,7 +249,7 @@ theorem loop_body {T : DT} (P : r.Loc) (W : DW T)
     ((gOf_of rfl).trans h46) ((gOf_of rfl).trans h47) hm hpc hok hcov W.hb_loop
 
 /-- **After `grow_one<Fixup>` to a fixup's store.** -/
-theorem grown_body {T : DT} (P : r.Loc) (W : DW T)
+theorem grown_body {T : DT} (P : r.Loc) (W : DWD T)
     {st' : MachineState} (hA : r.At k (grownCut T) (r.qGrown ph i) g st)
     (hm : Match ((grownCut T).envAt k g st.data) W.grown st'.data)
     (hpc : st'.pc = Host.addrOf (k + (bodyCut T).i)) :
@@ -266,7 +266,7 @@ theorem grown_body {T : DT} (P : r.Loc) (W : DW T)
     rw [hL.1, alias8] at e
     exact (add_right_cancel e).symm
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   obtain ⟨-, -, f32, -⟩ := fix_loads (k := k) (d := st.data) hrs hg hS.step.held
@@ -285,7 +285,7 @@ theorem pend_after {hc : SegHdrs} (hp : 0 < hc.x.pending.cap.toNat) :
 
 /-- **The drain's head, the fixups full: `grow_one<Fixup>`**, to `grownCut` with room for the
 fixup, the pending counts' bytes kept, or a stop entry in it. -/
-theorem loop_grow {T : DT} (P : r.Loc) (W : DW T)
+theorem loop_grow {T : DT} (P : r.Loc) (W : DWD T)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor fixupGrowOneSym 12 4 r.c.rt r.c.S)
     {st1 : MachineState} (hA : r.At k (loopCut T) (r.qLoop ph i) g st)
     (hm : Match ((loopCut T).envAt k g st.data) W.loop1 st1.data)
@@ -301,7 +301,7 @@ theorem loop_grow {T : DT} (P : r.Loc) (W : DW T)
   obtain ⟨h0, h1, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   have h3 : E.regions[3]? = some (g 25, 8) := by rw [hreg]; rfl
   have hchk := W.ok
-  simp only [drainOk, drainChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
+  simp only [drainDChecks, List.all_cons, List.all_nil, id_eq, Bool.and_true,
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, ⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hrdi⟩, hrsp1⟩, -⟩ := hchk
   have H := hS.step.held

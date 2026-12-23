@@ -153,7 +153,7 @@ theorem keep_off (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hA : r.At k B Q g st) {p : BitVec 64} {j : Nat} (hj : j < 2808)
     (hpj : p.toNat = r.c.R.toNat - 8 + j) (hoff : B.dirty.all (offOk j) = true) :
     st.data.dmem.get? p = r.m.dmem.get? p := by
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   have hpe : p = r.c.R - 8#64 + BitVec.ofNat 64 j := by
     apply BitVec.eq_of_toNat_eq
     rw [hpj, ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by rw [e8]; omega), e8]
@@ -174,7 +174,7 @@ theorem keep_off (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
       unfold Apart at hap
       rw [e8] at hap
       omega
-    · have hap := (RowKit.RC.got_facts P).2.2.1
+    · have hap := (RowKit.RC.got_facts P.toLoc).2.2.1
       unfold Apart at hap
       rw [e8] at hap
       omega
@@ -191,7 +191,7 @@ theorem keep_word (P : r.Pre) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     (hoff : (List.range n).all (fun i ↦ B.dirty.all (offOk (o + 8 + i))) = true)
     (hw : WordAt r.m.dmem (r.c.R + BitVec.ofNat 64 o) n v) :
     WordAt st.data.dmem (r.c.R + BitVec.ofNat 64 o) n v := by
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   refine hw.of_agree fun i hi ↦ keep_off P hrs hA (j := o + 8 + i) (by omega) ?_
     (List.all_eq_true.1 hoff i (List.mem_range.2 hi))
   rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
@@ -208,7 +208,7 @@ theorem keep_fw (H : OpPre c) (P : r.Pre) (hc : r.c = c) {B : Cut2} (hrs : B.rs 
     (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) (hfw : ¬ fw c p) :
     st.data.dmem.get? p = r.m.dmem.get? p := by
   subst hc
-  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+  obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
   have hnw : NoWrap (r.c.R - 8#64) 2808 := P.fr.noWrap
   have hpn := (ProverX64V3Clmul.Runtime.inRange_iff hnw).1 hp
   rw [e8] at hpn
@@ -249,7 +249,7 @@ theorem leaf_segF (P : r.Pre) {A B : Cut2} (hrs : A.rs = rs0 ++ [])
     rw [hq'.1, h0] at hb
     simp only [Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P
+    obtain ⟨h8, e8, htop⟩ := RowKit.RC.frame_nums P.toLoc
     refine foot_not_frame hS.step.held (RowKit.RC.Seg.frameOk P hS).1 ha ?_
     show InRange (r.c.R - 8#64) 2808 a
     rw [ProverX64V3Clmul.Runtime.inRange_iff (show (r.c.R - 8#64).toNat + 2808 ≤ 2 ^ 64 by

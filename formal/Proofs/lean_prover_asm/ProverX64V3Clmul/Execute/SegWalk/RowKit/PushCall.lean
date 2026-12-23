@@ -67,8 +67,8 @@ theorem stable (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc)
     ¬ σc.own p ∧ ¬ scratch dc r.c.S p ∧ (dc.dmem.get? p).isSome := by
   rcases hp with hp | ⟨y, hy, hin⟩
   · have hf := BaseOk.tA_frame P hp
-    refine ⟨H.pw_not_own P hb (.inr hp), fun hs ↦ frame_not_O P hf (scratch_O hr hs), ?_⟩
-    exact H.frame.1 _ (hb.pw P (.inr hp)).2.1
+    refine ⟨H.pw_not_own P hb (pw_tA P hp), fun hs ↦ frame_not_O P hf (scratch_O hr hs), ?_⟩
+    exact H.frame.1 _ (hb.pw P (pw_tA P hp)).2.1
   · obtain ⟨hm, -, hno⟩ := H.blk hy
     refine ⟨hno p hin, fun hs ↦ ?_, mapped_byte hm hin⟩
     have hsr := RC.scratch_ret P hr hs
@@ -109,7 +109,7 @@ theorem call (P : r.Loc) (hb : r.BaseOk b) (H : r.Push b σc nb dc) (hr : rspOf 
     · exact h
     · exact .inl (.inl (RC.scratch_ret P hr h))
   · rcases hG p hp with h | h
-    · exact .inl (.inr h)
+    · exact .inl (pw_tA P h)
     · exact .inr h
   · rcases hG p hp with h | h
     · exact (hGo p ho hp h).elim
