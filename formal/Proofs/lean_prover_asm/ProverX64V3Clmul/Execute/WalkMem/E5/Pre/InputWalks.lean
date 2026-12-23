@@ -55,6 +55,10 @@ def sLanePush : SState := handlerS [200] [] [] [] [(laneElA, 5, 0)]
 def inLim : List (Nat × Nat × Nat) :=
   [(0, 472, 672), (0, 760, 960), (0, 1032, 1232), (0, 2080, 2088)]
 
+/-- `RawVec<Lanes>::grow_one`, `lean_vm_core`'s (200-byte elements aligned to `8`). -/
+def lanesGrowOneSym : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecAyj19_E8grow_oneCsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
+
 /-- The `Err` exit's frame scratch: the error's copies at `848(%rsp)` and `1024(%rsp)`. -/
 def inErrLim : List (Nat × Nat × Nat) := [(0, 856, 864), (0, 1032, 1136)]
 
@@ -120,5 +124,30 @@ error exit. -/
 public theorem inEr_ok : ∃ lv, run code jt [7658] 7923 (handlerS [] [] [] [] [] [] []) = some lv ∧
     lv.all (exitLeafOk 1680 inErrLim) = true :=
   ⟨_, wInEr, by decide +kernel⟩
+
+/-- `wLg`, its call by name. -/
+public theorem lg_eq :
+    run code jt [] 4214 sNone = some [⟨[], wLg.S0, .call lanesGrowOneSym 4217⟩] := wLg
+
+/-- **`grow_one`'s call** (`wLg`): the return address the only write; RDI the `Vec<Lanes>`, RBX
+kept. -/
+public theorem lg_leaf : writesWithin wLg.S0 [(0, 0, 8)] = true ∧
+    frameFree false [] [(0, 0, 8)] = true ∧ wLg.S0.reg .rsp = some (.ptr 0 0) ∧
+    wLg.S0.reg .rdi = some (.ptr 4 0) ∧ wLg.S0.reg .rbx = some (.reg .rbx) := by
+  decide +kernel
+
+/-- `wLp`, its one leaf. -/
+public theorem lp_eq : run code jt [4237] 4217 sLanePush = some [⟨[], wLp.S0, .at 4237⟩] := wLp
+
+/-- **The push** (`wLp`): the length RBX `+ 1` at the header's `16`, the lanes from `472(%rsp)`
+to the new element (region `5`), nothing else written; RSP `R`. -/
+public theorem lp_leaf : writesWithin wLp.S0 [(4, 16, 24), (5, 0, 200)] = true ∧
+    wLp.S0.reg .rsp = some (.ptr 0 8) ∧
+    (List.range 8).all (fun t ↦
+      decide (findWrite 4 (16 + t) wLp.S0.mem = some (.bin .add .W64 (.reg .rbx) (.lit 1), t))) =
+      true ∧
+    (List.range 25).all (fun l ↦ (List.range 8).all fun t ↦
+      decide (findWrite 5 (8 * l + t) wLp.S0.mem = some (.load 0 (472 + 8 * l) 8, t))) = true := by
+  decide +kernel
 
 end ProverX64V3Clmul.Execute.WalkMem.E5.Pre
