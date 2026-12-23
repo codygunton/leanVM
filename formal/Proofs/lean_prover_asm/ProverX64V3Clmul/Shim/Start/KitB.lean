@@ -381,6 +381,57 @@ theorem utf8At (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty : A.
     rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega), hsb]
     omega
 
+/-- **A born region `6` in a block `start` owns, new at a cut** past phase A whose base regions
+are `A`'s: data memory, not wrapping, apart from the base regions, the outer memory or memory the
+entry did not map. -/
+theorem fresh2_todo (h : SHyp c) {A B : Cut2} (hrsA : A.rs.take 6 = baseRs)
+    (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 fsz c.Out H A P g st) (hrsB : B.rs.take 6 = baseRs) (hlen : B.rs.length = 7)
+    (hborn : 6 ∈ B.born) {g' : Nat → BitVec 64} (hg' : ∀ k, k < 20 → g' k = g k) {d : MachineData}
+    {todo : List HeapBlock} (hb : SBase c todo d) {b : BitVec 64} {n : Nat}
+    (h6 : (B.regions g')[6]? = some (b, n)) (hn : 0 < n) (hnw : NoWrap b n)
+    (hin : ∀ i < n, InTodo todo (b + BitVec.ofNat 64 i)) :
+    Fresh2 c.m0 d c.Out B g' 6 := by
+  obtain ⟨-, ⟨σ, hnow, ht, -⟩, -⟩ := hb
+  have hf : ∀ i < n, c.rc.Fresh (b + BitVec.ofNat 64 i) ∧ (d.dmem.get? (b + BitVec.ofNat 64 i)).isSome :=
+    fun i hi ↦ ⟨(inTodo_facts hnow (TodoOk.self ht) (hin i hi)).2.2.1,
+      (inTodo_facts hnow (TodoOk.self ht) (hin i hi)).2.2.2⟩
+  intro r hr b' n' hb'
+  have hr6 : r = 6 := by
+    by_contra hne
+    rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb'
+    cases hb'
+  subst hr6
+  rw [h6] at hb'
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+  refine ⟨fun i hi ↦ (hf i hi).2, hnw, fun r2 b2 n2 hne hb2 _ ↦ ?_, fun hnb ↦ absurd hborn hnb,
+    fun _ i hi ↦ ?_⟩
+  · have hr2 : r2 < 6 := by
+      by_contra hge
+      have : r2 < 7 := by
+        by_contra h7
+        rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb2
+        cases hb2
+      omega
+    -- `B`'s base region `r2` is `A`'s.
+    have hbA : (A.envAt c.k g st.data).regions[r2]? = some (b2, n2) := by
+      show (A.regions g)[r2]? = _
+      rw [base_region hrsA hr2, ← hb2, base_region hrsB hr2]
+      interval_cases r2 <;> simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero,
+        Option.map_some] <;> rw [hg' _ (by decide)]
+    have hnw2 := hA.wf.1 r2 b2 n2 hbA
+    have hn2 : 0 < n2 := by
+      rw [base_region hrsB hr2] at hb2
+      interval_cases r2 <;> simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero,
+        Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb2 <;> omega
+    refine apart_of_bytes hnw hnw2 hn hn2 fun i hi hin' ↦ ?_
+    obtain ⟨t, ht', he⟩ := ProverX64V3Clmul.Shim.inRange_exists hnw hin'
+    exact (held_base h hrsA hlab hA hr2 hbA hi).not_fresh (he ▸ (hf t ht').1)
+  · rcases (hf i hi).1 with ho | hu
+    · exact .inl (.inl ho)
+    · exact .inr (Option.isNone_iff_eq_none.mp hu)
+
 /-- **A read-only region `6` of the input's areas, new at a cut** past phase A: data memory, not
 wrapping, apart from the frame, `res` and the output, none of the outer memory. -/
 theorem fresh2_R (h : SHyp c) {B : Cut2} (hrs : B.rs.take 6 = baseRs) (hlen : B.rs.length = 7)

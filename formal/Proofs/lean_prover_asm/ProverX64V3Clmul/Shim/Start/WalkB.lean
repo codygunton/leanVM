@@ -703,6 +703,97 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
     · rw [hfield 2 (by decide), show reg s1.data .rdi = out s1.data from rfl, hf2, hsz]
 
 
+/-! ## From `u8R` -/
+
+/-- The buffer's block. -/
+theorem buf_mem {g : Nat → BitVec 64} (hn0 : c.A.names.length ≠ 0) :
+    (g 31, 16 * c.A.names.length) ∈ vecBlock 16 c.A.names.length (g 31).toNat := by
+  simp [vecBlock, hn0]
+
+/-- **Slot `j` of the buffer**: in `start`'s block, not wrapping. -/
+theorem slot_facts {g : Nat → BitVec 64} {d : MachineData} {j : Nat} (hj : j < c.A.names.length)
+    (hb : SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d) :
+    NoWrap (g 31 + BitVec.ofNat 64 (16 * j)) 16 ∧ ∀ i < 16,
+      InTodo (vecBlock 16 c.A.names.length (g 31).toNat)
+        (g 31 + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 i) := by
+  have hn0 : c.A.names.length ≠ 0 := by omega
+  obtain ⟨-, ⟨σ, hn, ht, -⟩, -⟩ := hb
+  have hl := (ht.2 _ (buf_mem hn0)).1
+  have hnw : NoWrap (g 31) (16 * c.A.names.length) := (hn.2.1.2.2 _ hl).2.1
+  unfold NoWrap at hnw
+  have e : (g 31 + BitVec.ofNat 64 (16 * j)).toNat = (g 31).toNat + 16 * j :=
+    toNat_add_ofNat _ _ (by omega)
+  refine ⟨by unfold NoWrap; omega, fun i hi ↦ ⟨_, buf_mem hn0, ?_⟩⟩
+  rw [addr2]
+  exact inRange_of (show NoWrap (g 31) (16 * c.A.names.length) from hnw) (by omega)
+
+/-- The `&str`'s slot: region 6 of `s48`. -/
+def σS : List (Nat × Sym) := [(127, .bin .add .W64 (.var 31) (.var 121))]
+
+/-- **`u8R`'s walk**: `from_utf8`'s `Ok` (its error dead), room for the name (`grow_one` dead), to
+`s48`. -/
+theorem stepU8R (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {j : Nat}
+    (kS : ∀ g s, AtS c s48 (PU8R c j) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hrs : u8R.rs.take 6 = baseRs := rfl
+  obtain ⟨hj, hb, hN, h129, h133, h130, h131, h132, hg⟩ := hA.p
+  have henv : (u8R.envAt c.k g s.data).vars = g := rfl
+  have hn0 : c.A.names.length ≠ 0 := by omega
+  refine At2.walk hp hA wU8R ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- `from_utf8`'s error: dead.
+    exfalso
+    have e : ((SBool.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 130)) (.lit 0)).not).eval
+        (u8R.envAt c.k g s.data) = false := by
+      simp only [SBool.eval, Sym.eval, henv, h130]
+      decide
+    exact absurd (e.symm.trans hc.1) (by decide)
+  · -- To `s48`.
+    have hw : writesWithin wU8R.S1 dirty0 = true := by decide +kernel
+    obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw (by decide +kernel) hb
+    obtain ⟨hnwS, hinS⟩ := slot_facts hj hb1
+    have h127 : gOf σS (u8R.envAt c.k g s.data) 127 = g 31 + BitVec.ofNat 64 (16 * j) := by
+      show BinOp.apply .add .W64 (g 31) (g 121) = _
+      rw [hN.2.2.2.1]
+      simp only [BinOp.apply, low_W64, ext_W64]
+    have hgk : ∀ k, k ≠ 127 → gOf σS (u8R.envAt c.k g s.data) k = g k := fun k hk ↦ by
+      rw [gOfN (lookupNone (by simp [σS]; omega))]
+      rfl
+    refine kS _ s1 (edge_step h hrs hA hb hm hpc (B := s48) (σs := σS) (p := 6) (lim := dirty0)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (fresh2_todo h rfl rfl hA rfl rfl (by decide) (fun k hk ↦ hgk k (by omega)) hb1
+        (b := gOf σS (u8R.envAt c.k g s.data) 127) (n := 16) rfl (by decide)
+        (by rw [h127]; exact hnwS) (by rw [h127]; exact hinS)) (fun q hq ↦ ?_)
+      (fun q hq ↦ by cases hq) fun hb1' _ ↦ ?_)
+    · simp only [s48, mk, List.mem_singleton] at hq
+      subst hq
+      show _ = (s48.envAt c.k (gOf σS (u8R.envAt c.k g s.data)) s1.data).base 6 +
+        BitVec.ofInt 64 0
+      rw [Env.base_eq (n := 16) (b := gOf σS (u8R.envAt c.k g s.data) 127) rfl,
+        show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
+      rfl
+    · have hbuf : AgreeAt s.data.dmem s1.data.dmem (g 31) (16 * j) := fun i hi ↦ by
+        have := todo_same h hrs hA hb (by decide +kernel) hsame (buf_mem hn0) (i := i)
+          (by simp only; omega)
+        exact this
+      refine ⟨hj, hb1', (hN.frame hbuf fun p hp hm0 ↦ by
+          rw [hb1'.2.2.1 p hp hm0, hb.2.2.1 p hp hm0]).congr fun k hk ↦ hgk k (by omega),
+        by rw [hgk 129 (by decide)]; exact h129, by rw [hgk 133 (by decide)]; exact h133,
+        by rw [hgk 130 (by decide)]; exact h130, by rw [hgk 131 (by decide)]; exact h131,
+        by rw [hgk 132 (by decide)]; exact h132, hg.congr fun k h1 h2 ↦ hgk k (by omega)⟩
+  · -- `grow_one`: no room for the name, dead.
+    exfalso
+    have he := condEq hc.1
+    rw [show (Sym.var 120).eval (u8R.envAt c.k g s.data) = g 120 from rfl,
+      show (Sym.var 30).eval (u8R.envAt c.k g s.data) = g 30 from rfl, hN.2.2.1] at he
+    have h30 := hN.1
+    rw [← he, toNat_ofNat_lt (show j < 2 ^ 64 by
+      have := (area_ok h (j := 4) (by decide)).1
+      have : c.A.names.length < 2 ^ 64 := lt64_of_lt32 this
+      omega)] at h30
+    omega
+
 end
 
 end
