@@ -57,17 +57,13 @@ structure Ppd2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
   rows : ∃ v, (vIn inputs (task inputs i).1).data = .rows v ∧ v.size < 128 * (g 31).toNat + 64 ∧
     PadAt d.dmem (g 23) v (128 * (g 31).toNat)
 
-/-- Input group `2 x` of rows, not covered: its rows from `128 x` transposed. -/
-theorem get_rows {x : Vertical.Input} {v : Array E} (hd : x.data = .rows v) {n : Nat}
-    (hnc : Vertical.covered x.ones (16 * (2 * n)) (16 * (2 * n) + 16) = false) :
-    x.get (2 * n) = Vertical.loadRuns fun e => v.getD (128 * n + e) 1 := by
+/-- Input group `n` of rows, not covered: its rows from `m = 64 n` transposed. -/
+theorem get_rows {x : Vertical.Input} {v : Array E} (hd : x.data = .rows v) {n m : Nat} (hm : 64 * n = m)
+    (hnc : Vertical.covered x.ones (16 * n) (16 * n + 16) = false) :
+    x.get n = Vertical.loadRuns fun e => v.getD (m + e) 1 := by
   unfold Vertical.Input.get
   rw [hnc, hd]
-  simp only [Bool.false_eq_true, ↓reduceIte, Vertical.load]
-  congr 2
-  funext e
-  congr 1
-  ring
+  simp only [Bool.false_eq_true, ↓reduceIte, Vertical.load, hm]
 
 theorem getD_of_lt {v : Array E} {e : Nat} (h : e < v.size) : v.getD e 1 = v.toList[e]'(by simpa using h) := by
   simp [Array.getD, h]
@@ -118,7 +114,7 @@ theorem rf2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
     (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl rfl rfl rfl rf2_ok rf2_cv rf2_rows
     (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_)
-    fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd hP.nc).symm)
+    fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd (by ring) hP.nc).symm)
   refine ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf fun u hu => ?_
   rw [Env.base_eq (show (rf2.envAt k g st.data).regions[15]? = some (g 44, 1536) from rfl), h44, addr_add,
     show 3072 * (g 31).toNat + (0 + (24 * e + 8 * c) + u) = 24 * (128 * (g 31).toNat + e) + (8 * c + u) by ring]
@@ -149,7 +145,7 @@ theorem pd2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
   refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
     (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl rfl rfl rfl pd2_ok pd2_cv pd2_rows
     (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_)
-    fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd hP.nc).symm)
+    fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd (by ring) hP.nc).symm)
   refine ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf fun u hu => ?_
   rw [Env.base_eq h8, show 4096 + (24 * e + 8 * c) + u = 4096 + (24 * e + 8 * c + u) by ring]
   exact hpad e he c hc u hu
