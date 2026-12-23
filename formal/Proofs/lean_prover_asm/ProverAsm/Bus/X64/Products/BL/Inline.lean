@@ -545,7 +545,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun x hx => (leaf704 hpre hS t hA hx).imp_right fun e => by rw [e, hpb.task]; exact task_off hpre
   /- the runtime and the loop at the call -/
   obtain ⟨σ, hB0, hxd0⟩ := hpb.rt
-  have hB := hB0.frameT hpre (fun _ _ => rfl) hso1 hk1 hW1
+  have hB := RtB.frameT hpre hB0 (fun _ _ => rfl) hso1 hk1 hW1
   have hxn := hxd0.xn.frameT hpre hB0 (fun _ _ => rfl) hso1 hk1 hW1
   have hbig := hxd0.big
   have hrt := hB.rt

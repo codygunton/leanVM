@@ -209,7 +209,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun y hy h => regions_not_stack hpre (freed_regions hy) (hR1 y h)
   /- the runtime and the loop at the call -/
   obtain ⟨σ, hB0, hxl0⟩ := hpb.rt
-  have hB := hB0.stack hpre (fun _ _ => rfl) hso1 hk1 hR1
+  have hB := RtB.stack hpre hB0 (fun _ _ => rfl) hso1 hk1 hR1
   have hla := hB.rt.2.1.1
   have hlvD : (g 58).toNat ≤ a.D := by have := hxl0.next; have := hxl0.le; omega
   have h58 : (g 58).toNat < 64 := by have := hpb.D64; omega
