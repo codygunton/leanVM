@@ -528,8 +528,6 @@ theorem p7062 : ∀ k < 3, plainOk k (cutAt k 7062) (tgts k) [(next k).i] (run c
   | 2, _ => p7062_2
   | _ + 3, h => absurd h (by omega)
 
-end
-
 /-! ### The `coarsen`s' walks -/
 
 theorem e_win : ∀ t < 3, ∀ i ∈ winI, walkOk t (cutAt t i) (tgts t) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true
@@ -607,5 +605,6 @@ theorem l_pl : ∀ t < 3, ∀ i ∈ plI, lkOk t (cutAt t i) (tgts t) (lkS t i) (
     exacts [l6427_2, l6453_2, l6475_2, l6476_2, l6518_2, l6544_2, l6566_2, l6567_2]
   | _ + 3, h, _, _ => absurd h (by omega)
 
+end
 
 end ProverAsm.Bus.X64.Products.RL.B
