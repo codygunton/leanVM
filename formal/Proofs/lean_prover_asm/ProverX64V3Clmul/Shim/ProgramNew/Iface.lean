@@ -120,15 +120,21 @@ def NewFrom (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
   ∀ b ∈ σ.live, b ∉ σ0.live → ∀ i < b.2,
     σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)
 
+/-- `TABLES`' buffers in `d` are its buffers at the entry or blocks not live then: a block live at
+the entry (the compiled program's, say) never becomes one. -/
+def TabFrom [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
+  ∀ b ∈ gPowBlocks d, b ∈ gPowBlocks m0.dmem ∨ b ∉ σ0.live
+
 /-- **The runtime along the function**, the function holding the blocks `nb`: the direction flag
 clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the blocks live now and
 not then among `nb` or `TABLES`' buffers, all handed out since the entry (`NewFrom`); `nb` handed
-out since the entry, none of them `TABLES`' buffers. -/
+out since the entry, none of them `TABLES`' buffers; `TABLES`' buffers its buffers at the entry or
+new (`TabFrom`). -/
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ, ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
     KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
-    ∀ b ∈ nb, b ∉ gPowBlocks d.dmem
+    (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom σ0 m0 d.dmem
 
 /-! ## `bytecode.blocks`' trees -/
 
@@ -238,11 +244,12 @@ end Run
 section
 variable [Kraken.Labels] (rt : Runtime) (r : Run)
 
-/-- The encode loop's ghosts: `n` (30) positive, below `2^57`; `prog`'s buffer (33); the stacked
-buffer's capacity (36) `16 n`; the multiples of `n` (40 to 55, `encMult`), ghost 48 the stacked
-buffer (31) plus `24 n`. -/
+/-- The encode loop's ghosts: `n` (30) positive, below `2^57`; the stacked buffer (31) 8-byte
+aligned (`calloc`'s); `prog`'s buffer (33); the stacked buffer's capacity (36) `16 n`; the
+multiples of `n` (40 to 55, `encMult`), ghost 48 the stacked buffer plus `24 n`. -/
 def EncG (g : Nat → BitVec 64) : Prop :=
-  0 < r.prog.length ∧ r.prog.length < 2 ^ 57 ∧ g 30 = BitVec.ofNat 64 r.prog.length ∧
+  0 < r.prog.length ∧ r.prog.length < 2 ^ 57 ∧ (g 31).toNat % 8 = 0 ∧
+    g 30 = BitVec.ofNat 64 r.prog.length ∧
     g 33 = BitVec.ofNat 64 (bsWord r.cbs 8 8) ∧ g 36 = BitVec.ofNat 64 (16 * r.prog.length) ∧
     (∀ i (h : i < encMult.length), i ≠ 8 →
       g (40 + i) = BitVec.ofNat 64 (encMult[i] * r.prog.length)) ∧
@@ -281,10 +288,11 @@ def PIv (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- The blocks' loop after `cj` blocks, the function holding `extra` besides: ghost `40` and the
 stacked capacity (36) `16 n`; `bytecode.blocks`' capacity (64) `nBlk n`, buffer (65), length (66)
-`cj`, its shape; the IV's words (60 to 63); the stacked words; the function's blocks the stacked
-buffer, `bytecode.blocks`' and `extra`. -/
+`cj`, its shape; the IV's words (60 to 63); the stacked words, their buffer (31) 8-byte aligned;
+the function's blocks the stacked buffer, `bytecode.blocks`' and `extra`. -/
 def BlkG (cj : Nat) (extra : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   programNewE r.prog = .ok (stackedOf r.prog) ∧ 0 < r.prog.length ∧ r.prog.length < 2 ^ 57 ∧
+    (g 31).toNat % 8 = 0 ∧
     g 40 = BitVec.ofNat 64 (16 * r.prog.length) ∧ g 36 = BitVec.ofNat 64 (16 * r.prog.length) ∧
     g 64 = BitVec.ofNat 64 (nBlk r.prog.length) ∧ g 66 = BitVec.ofNat 64 cj ∧
     (∀ j < 4, g (60 + j) = BitVec.ofNat 64 (bsWord (ivBytes r.prog) (8 * j) 8)) ∧
@@ -326,14 +334,6 @@ def coll : Cut2 :=
 
 section
 variable [Host] (rt : Runtime) (S : Nat)
-
-/-- **The instructions' count below `2^56`**: the stacked bytecode's `128 n` bytes then fit a Rust
-allocation (`n >> 57 = 0` and `128 n ≤ isize::MAX - 7`), and P0's capacity check
-(`.LBB188_1` to `handle_error(0, 128 n)`, a capacity overflow, not an environmental failure) is
-dead. `prog`'s buffer (`48 n` bytes in a live block below `2^63`) bounds `n` only by `2^63 / 48`.
-A named hypothesis of `entry_step`, its discharge (an input size bound) the end theorem's owner's. -/
-def ProgLenOk : Prop :=
-  ∀ r : Run, r.Ok rt S → r.prog.length < 2 ^ 56
 
 /-- **P0**: from the entry to the first instruction's arm, or to `err` (no instruction). -/
 def EntryStep : Prop :=
