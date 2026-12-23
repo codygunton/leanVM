@@ -141,7 +141,7 @@ theorem On.read_cellG (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.
     {cuts : List Nat} {iK iP iO : Nat} {lv : List Leaf} {rl : Reg64} {rm : List Reg64}
     {lim : List (Nat × Nat × Nat)} {tc : Sym} {tm : Leaf → Sym}
     (hwR : run code jt cuts i1 (sCell r) = some lv)
-    (hlv : lv.all (readLeafG iK iP iO (.not (pageLt r)) rl rm lim tc tm) = true)
+    (hlv : lv.all (readLeafG iK iP iO (.not (pageLt r)) rl rm [] [] lim tc tm) = true)
     (htc : ∀ {env : Env} {u : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
       tc.eval env = BitVec.ofNat 64 (u + 1))
     (htm : ∀ lf ∈ lv, lf.stop ≠ .at 8083 → ∀ {env : Env} {u v : Nat}, CondsOk env lf.conds →
@@ -205,10 +205,11 @@ theorem On.read_cellG (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.
   have hloads : CellLoads (c.env st.data (E3.cellEx hm' a) [5] 0) (s.mem.cells a) := by
     have := hon.cellLoads hpg [5] 0
     rwa [show s1.mem.cells a = s.mem.cells a from congrFun (ensure_cells s.mem a) a] at this
-  refine hon.read_stepG hpl hgo hbaby hlt ha32 hcnt1 hm1 hwR hlv hpage htc htm hwO hO hwP hP
+  refine hon.read_stepG hpl hgo hbaby hlt ha32 hcnt1 hm1 hwR hlv hpage htc htm hwO
+    (by rwa [List.append_nil]) hwP hP
     (fun S m1 m' ex ret hlS hmS hl hk hf ↦ hta hm' st.data S m1 m' ex ret hlS hmS hrs hfr hl hk hf)
     hpc rfl hstop
-    fun st' s' m1 S hpc' hmem hr' hks hes hrh hhk hon' hstep hkeep hlS hmS hkr hrm hfa hfr1 ↦ ?_
+    fun st' s' m1 S hpc' hmem hr' hks hes hrh hhk hon' hstep hkeep hlS hmS hkr hrm _ hfa hfr1 ↦ ?_
   exact cont st' s' hm' st.data m1 S hpc' (hmem.trans (by rw [read_ensure hlt])) hr' hks hes hrh hhk
     hon' (Step.trans h hon hst hstep)
     (fun p hp ↦ (hkeep p hp).trans (hfr p (E3.local_above (hl := false) hnw (.inl hp))))
