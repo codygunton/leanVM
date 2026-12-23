@@ -530,4 +530,82 @@ theorem p7062 : ∀ k < 3, plainOk k (cutAt k 7062) (tgts k) [(next k).i] (run c
 
 end
 
+/-! ### The `coarsen`s' walks -/
+
+theorem e_win : ∀ t < 3, ∀ i ∈ winI, walkOk t (cutAt t i) (tgts t) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true
+  | 0, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [e6399_0, e6413_0, e6416_0, e6431_0, e6433_0, e6438_0, e6441_0, e6480_0, e6486_0, e6498_0, e6504_0, e6507_0, e6522_0, e6524_0, e6529_0, e6532_0, e6571_0, e6577_0]
+  | 1, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [e6399_1, e6413_1, e6416_1, e6431_1, e6433_1, e6438_1, e6441_1, e6480_1, e6486_1, e6498_1, e6504_1, e6507_1, e6522_1, e6524_1, e6529_1, e6532_1, e6571_1, e6577_1]
+  | 2, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [e6399_2, e6413_2, e6416_2, e6431_2, e6433_2, e6438_2, e6441_2, e6480_2, e6486_2, e6498_2, e6504_2, e6507_2, e6522_2, e6524_2, e6529_2, e6532_2, e6571_2, e6577_2]
+  | _ + 3, h, _, _ => absurd h (by omega)
+
+theorem e_pl : ∀ t < 3, ∀ i ∈ plI, walkOk t (cutAt t i) (tgts t) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true
+  | 0, _, i, hi => by
+    simp only [plI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [e6427_0, e6453_0, e6475_0, e6476_0, e6518_0, e6544_0, e6566_0, e6567_0]
+  | 1, _, i, hi => by
+    simp only [plI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [e6427_1, e6453_1, e6475_1, e6476_1, e6518_1, e6544_1, e6566_1, e6567_1]
+  | 2, _, i, hi => by
+    simp only [plI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [e6427_2, e6453_2, e6475_2, e6476_2, e6518_2, e6544_2, e6566_2, e6567_2]
+  | _ + 3, h, _, _ => absurd h (by omega)
+
+theorem v_win : ∀ t < 3, ∀ i ∈ winI, winOk (cutAt t i) (tgts t) (wOuts i) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true
+  | 0, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [v6399_0, v6413_0, v6416_0, v6431_0, v6433_0, v6438_0, v6441_0, v6480_0, v6486_0, v6498_0, v6504_0, v6507_0, v6522_0, v6524_0, v6529_0, v6532_0, v6571_0, v6577_0]
+  | 1, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [v6399_1, v6413_1, v6416_1, v6431_1, v6433_1, v6438_1, v6441_1, v6480_1, v6486_1, v6498_1, v6504_1, v6507_1, v6522_1, v6524_1, v6529_1, v6532_1, v6571_1, v6577_1]
+  | 2, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [v6399_2, v6413_2, v6416_2, v6431_2, v6433_2, v6438_2, v6441_2, v6480_2, v6486_2, v6498_2, v6504_2, v6507_2, v6522_2, v6524_2, v6529_2, v6532_2, v6571_2, v6577_2]
+  | _ + 3, h, _, _ => absurd h (by omega)
+
+theorem l_win : ∀ t < 3, ∀ i ∈ winI, lkOk t (cutAt t i) (tgts t) (lkS t i) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true
+  | 0, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [l6399_0, l6413_0, l6416_0, l6431_0, l6433_0, l6438_0, l6441_0, l6480_0, l6486_0, l6498_0, l6504_0, l6507_0, l6522_0, l6524_0, l6529_0, l6532_0, l6571_0, l6577_0]
+  | 1, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [l6399_1, l6413_1, l6416_1, l6431_1, l6433_1, l6438_1, l6441_1, l6480_1, l6486_1, l6498_1, l6504_1, l6507_1, l6522_1, l6524_1, l6529_1, l6532_1, l6571_1, l6577_1]
+  | 2, _, i, hi => by
+    simp only [winI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [l6399_2, l6413_2, l6416_2, l6431_2, l6433_2, l6438_2, l6441_2, l6480_2, l6486_2, l6498_2, l6504_2, l6507_2, l6522_2, l6524_2, l6529_2, l6532_2, l6571_2, l6577_2]
+  | _ + 3, h, _, _ => absurd h (by omega)
+
+theorem l_pl : ∀ t < 3, ∀ i ∈ plI, lkOk t (cutAt t i) (tgts t) (lkS t i) (run code jumpTargets (stops t) (cutAt t i).i (cutAt t i).S) = true
+  | 0, _, i, hi => by
+    simp only [plI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [l6427_0, l6453_0, l6475_0, l6476_0, l6518_0, l6544_0, l6566_0, l6567_0]
+  | 1, _, i, hi => by
+    simp only [plI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [l6427_1, l6453_1, l6475_1, l6476_1, l6518_1, l6544_1, l6566_1, l6567_1]
+  | 2, _, i, hi => by
+    simp only [plI, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [l6427_2, l6453_2, l6475_2, l6476_2, l6518_2, l6544_2, l6566_2, l6567_2]
+  | _ + 3, h, _, _ => absurd h (by omega)
+
+
 end ProverAsm.Bus.X64.Products.RL.B

@@ -20,7 +20,8 @@ third tree `.LBB384_884` (7336) on to part f's `.LBB384_1001` (8474).
 
 Every cut is `RL.cutL`'s; while `IN_TASK` is set (region 24, `cut3`'s byte) `RL.cutD`'s, and after
 `POOL`'s load `RL.cutP`'s (the `Pool` own region 1, born at 6794). A
-loop's element is a fresh own region aliased at its address; a pushed slot is born.
+loop's element is a fresh own region aliased at its address; it and a pushed slot are born (bytes of
+a block the function allocated).
 
 Ghosts 1100 to 1199 and 1700 to 1729 (the trees' states' words): 1101 to 1103 the challenge;
 1110 the groups `⌈n / 8⌉`; 1111 the new block; 1112 to 1125 a `coarsen`'s loop; 1126 to 1131 the two runs' `Vec`s; 1132 the chunks; 1133 to 1144 the message's
@@ -123,7 +124,7 @@ def Co.h1C (c : Co) : Cut2 := cutL c.h1 [(c.bl, v 1112), (c.rn, v 1113), (c.en, 
 
 def Co.b1C (c : Co) : Cut2 :=
   cutL (c.h1 + 3) [(c.bl, v 1112), (c.rn, .ptr (own 1) 0), (c.en, v 1114)] c.words [(1113, 16)]
-    (ro := [own 1])
+    (ro := [own 1]) (born := [own 1])
 
 /-- The kept run, before `malloc(64)`: the walks from here on hold no run of the runs' block. -/
 def Co.mcC (c : Co) : Cut2 :=
@@ -140,6 +141,7 @@ def Co.h2C (c : Co) : Cut2 := cutL c.h2 ((.r15, v 1119) :: c.vec) (c.words ++ w1
 
 def Co.b2C (c : Co) : Cut2 :=
   cutL (c.h2 + 3) ((.r15, .ptr (own 1) 0) :: c.vec) (c.words ++ w128) [(1119, 16)] (ro := [own 1])
+    (born := [own 1])
 
 /-- The run to push and the next, and the length. -/
 def Co.pR (c : Co) : List (Reg64 × Sym) := [(c.plo, v 1116), (c.phi, v 1117), (c.pnx, v 1118), (c.len, v 1121)]
