@@ -351,7 +351,8 @@ area's base (RSP `g 24 - 8`, `Sr` bytes of stack), to `d2` under ghosts `g'` tha
 blocks `PQ` reads among `F` (`hF`); the callee's contract (`hcall`), from the runtime at `σ` along
 the dispatches, gives the runtime at `σ'` (`RtPost`, `RtAtM` and the pool ready now after it)
 keeping the live blocks of `F`, `G` missing them, the blocks it hands out off the stack, and `X'`;
-`G` misses the `ProverState`'s 288 bytes, the round constants and the pool's bytes. The runtime's state `σ` is
+`G` misses the `ProverState`'s 288 bytes, the round constants and the workers' `SCRATCH` cells (the
+pool's other bytes a dispatch may write, as the pool after it is given). The runtime's state `σ` is
 `PQ`'s (`hσ`). A dispatch frees the scratches' old lines, so its `F` is the blocks that are no
 worker's line. -/
 theorem PQ.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
@@ -367,7 +368,7 @@ theorem PQ.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2 ∧ PoolNow σ0 m0 σ' T pool wp cell sc (freedB a) d2.dmem ∧
       X' σ' g' d2)
     (hGa : ∀ x, G x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x))
-    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) :
+    (hGc : ∀ x, G x → ∀ i < T, ¬InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes x) :
     PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X' g' d2 := by
   have hl := h.base.loc
   obtain ⟨hrt, hlive, hlo, hpool, hcl, hpsAt, hly, -⟩ := hσ
@@ -409,12 +410,13 @@ theorem PQ.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       · exact R.blk_not_foot hpre hSr hl hd hla hlv (hnew.mono fun _ => taken_freed) hi' hx
       · exact hGF _ hx _ hlv (hvec t) (inRange_add_self hi'))
     fun i hi o _ ho hx => by
-      have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
-        .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      have hc : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes
+          (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
+        inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))
       obtain ⟨lines, hpr, -⟩ := hpool
       rcases hR _ hx with hx | hx
-      · exact foot_not_pool hpre hSr hl hd hrt hpr hf hx
-      · exact hGp _ hx hf
+      · exact foot_not_pool hpre hSr hl hd hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))) hx
+      · exact hGc _ hx i hi hc
   have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
   refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
     by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
@@ -467,7 +469,8 @@ theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       PoolNow.rtCall hpre hSr h.base.loc hd hσ.1 hσ.2.2.2.1 hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
         (fun _ _ _ _ _ => trivial) hGp, hx'⟩
     (fun x hx h => hGa x hx (h.elim (fun h => ⟨_, List.mem_append_left _ R.ps_mem, h⟩)
-      fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩)) hGp
+      fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩))
+    fun x hx i hi hc => hGp x hx (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
 
 /-- **`PQ` across a dispatch** (`RtStep` from the scratches' lines `L` that `PoolNow` holds at `d1`
 (`hpr`, `hLi`) to `L'`), entered at `d1` from the local area's base with memory kept mapped since
@@ -511,7 +514,8 @@ theorem PQ.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
         · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hf
         · exact hWp q hq hf) hs, hx'⟩
     (fun x hx => hx.elim (fun h hp => R.psRc_not_heap hpre hp (hE x h)) (hWa x)) fun x hx => hx.elim
-      (fun h => R.heap_not_pool hpre (hE x h)) (hWp x)
+      (fun h i hi hc => R.heap_not_pool hpre (hE x h) (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩)))))
+      fun h i hi hc => hWp x h (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
   · rcases hx with ⟨i, hi, hx⟩ | hx
     · by_cases h0 : (L i).2 = 0
       · unfold InRange lineBlock at hx
