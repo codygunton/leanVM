@@ -63,7 +63,7 @@ theorem jt0_facts (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) :
           ((List.range 4).map fun i ↦ (v.toNat / 256 ^ i % 256).toUInt8) ∧
         addrOf ".LJTI188_0" + v.signExtend 64 =
           (Kraken.label! ((jumpTables[0]).2[t]'(by show t < 6; omega))).toBitVec :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 (jumpTables[0]) (List.getElem_mem (by decide))
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (jumpTables[0]) (List.getElem_mem (by decide))
 
 /-- **`.LJTI188_0`'s bytes are as at the entry** at a cut whose dirty ranges are the frame's,
 `TABLES`' or born regions'. -/

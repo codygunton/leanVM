@@ -80,10 +80,10 @@ theorem core_ghosts [Kraken.Labels] {rt : Runtime} {r : Run} {pc j : Nat} {g g' 
     (hws : WordsAt d'.dmem (g 31).toNat
       (stackedUpTo r.prog.length pc (tuplesOf (r.prog.take pc))).toList) :
     Core rt r pc j g' d' := by
-  obtain ⟨hpc, ht, h32, h34, h35, ⟨hn0, hn1, h30, h33, h36, hmul, h48⟩, -, -⟩ := h
+  obtain ⟨hpc, ht, h32, h34, h35, ⟨hn0, hn1, hal, h30, h33, h36, hmul, h48⟩, -, -⟩ := h
   refine ⟨hpc, ht, (hg 32 (by omega) (by omega)).trans h32, (hg 34 (by omega) (by omega)).trans h34,
     by rw [hg 35 (by omega) (by omega), hg 33 (by omega) (by omega)]; exact h35,
-    ⟨hn0, hn1, (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
+    ⟨hn0, hn1, by rw [hg 31 (by omega) (by omega)]; exact hal, (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
       (hg 36 (by omega) (by omega)).trans h36,
       fun i hi h8 => (hg (40 + i) (by omega) (by simp [encMult] at hi; omega)).trans (hmul i hi h8),
       by rw [hg 48 (by omega) (by omega), hg 31 (by omega) (by omega)]; exact h48⟩,
@@ -125,7 +125,7 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
     {nb : List HeapBlock} {d d' : MachineData} (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     (hR : ∀ a, R a → FrameB m0 a ∨ InNb nb a) : RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnb⟩ := h
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf, hnb, htf⟩ := h
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hfr : ∀ {a}, FrameB m0 a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬Out σ0 S m0 a :=
     fun ha => frame_ok hpre hS ha.1 ha.2
@@ -172,7 +172,7 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
         by_cases hbb : b' = b
         · subst hbb; exact hnb b' hbn hb
         · exact live_byte_ne hrt.2.1.1 hlive (how.2 b' hbn).2.1 hbb hi hj he.symm
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_⟩
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf, ?_, ?_⟩
   · exact gPowTablesAt_frame htab hk ht hb
   · intro b hb' hb0
     rcases hnl b hb' hb0 with h | h
@@ -180,6 +180,8 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
     · exact .inr (by rw [gPowBlocks_frame ht]; exact h)
   · rw [gPowBlocks_frame ht]
     exact hnb
+  · rw [TabFrom, gPowBlocks_frame ht]
+    exact htf
 
 /-- A byte of one of `nb`'s blocks is no frame byte. -/
 theorem nb_not_frame (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)
@@ -246,7 +248,7 @@ theorem core_leaf {r : Run} (hpre : ProgramNewPre rt S r.σ0 r.cbs r.prog r.hint
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {pc j : Nat} (hcore : Core rt r pc j g st.data) {g' : Nat → BitVec 64}
     (hg : ∀ i, 30 ≤ i → i < 56 → g' i = g i) : Core rt r pc j g' st'.data := by
-  obtain ⟨hpc, ht, h32, h34, h35, ⟨hn0, hn1, h30, h33, h36, hmul, h48⟩, hrt, hws⟩ := hcore
+  obtain ⟨hpc, ht, h32, h34, h35, ⟨hn0, hn1, hal, h30, h33, h36, hmul, h48⟩, hrt, hws⟩ := hcore
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim (c.envAt k g st.data) lim) :=
     hm.sameOutside_within hA.wf hw
   have hR : ∀ a, InLim (c.envAt k g st.data) lim a → FrameB r.m0 a := fun a ha =>
@@ -256,7 +258,7 @@ theorem core_leaf {r : Run} (hpre : ProgramNewPre rt S r.σ0 r.cbs r.prog r.hint
   have hown := hrt.2.choose_spec.2.2.2.2.1
   refine ⟨hpc, ht, (hg 32 (by omega) (by omega)).trans h32, (hg 34 (by omega) (by omega)).trans h34,
     by rw [hg 35 (by omega) (by omega), hg 33 (by omega) (by omega)]; exact h35,
-    ⟨hn0, hn1, (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
+    ⟨hn0, hn1, by rw [hg 31 (by omega) (by omega)]; exact hal, (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
       (hg 36 (by omega) (by omega)).trans h36,
       fun i hi h8 => (hg (40 + i) (by omega) (by simp [encMult] at hi; omega)).trans (hmul i hi h8),
       by rw [hg 48 (by omega) (by omega), hg 31 (by omega) (by omega)]; exact h48⟩,
