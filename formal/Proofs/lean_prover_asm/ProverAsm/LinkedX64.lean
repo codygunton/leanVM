@@ -29,9 +29,15 @@ theorem linked_of {stackSize : Nat} (hth : Theorems stackSize) : LinkedElfTheore
   intro elfBytes lay hok
   letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
   have hP : AllPlaced := allPlaced_of_verify hok
-  exact ⟨(verifyX64Elf_layout _ elfBytes lay hok).2.1, verifyX64Elf_relro _ elfBytes lay hok,
-    verifyX64Elf_data _ elfBytes lay hok,
-    hth.proveCorrect hP, hth.executeCorrect hP⟩
+  refine ⟨?_, ?_, ?_, hth.proveCorrect hP, hth.executeCorrect hP⟩
+  · -- Unifying `proverX64ElfSpec.rodataSecs` with `proverRodata` unfolds `proverRodata` (the higher
+    -- definition) past the recursion limit; `simp` reduces the projection instead.
+    have hr : proverX64ElfSpec.rodataSecs = proverRodata := by simp only [proverX64ElfSpec]
+    have h := (verifyX64Elf_layout proverX64ElfSpec elfBytes lay hok).2.1
+    rw [hr] at h
+    exact h
+  · exact verifyX64Elf_relro proverX64ElfSpec elfBytes lay hok
+  · exact verifyX64Elf_data proverX64ElfSpec elfBytes lay hok
 
 end
 
