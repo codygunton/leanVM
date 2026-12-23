@@ -161,6 +161,10 @@ theorem okOdCp0 : edgeOk2 (σOf cp wOd.S0) od cp 2 wOd.S0 (limOf od) = true := b
 theorem covOdCp0 : od.dirty.all (covered (σOf cp wOd.S0) [] od cp) = true := by decide +kernel
 theorem okOdCp1 : edgeOk2 (σOf cp wOd.S1) od cp 2 wOd.S1 (limOf od) = true := by decide +kernel
 theorem covOdCp1 : od.dirty.all (covered (σOf cp wOd.S1) [] od cp) = true := by decide +kernel
+theorem regsCpF : wCpF.S0.reg .rdi = some (.var 20) ∧ wCpF.S0.reg .rsi = some (.ptr 0 80) ∧
+    wCpF.S0.reg .rdx = some (.bin .shl .W64 (.var 21) (.lit 3)) ∧ wCpF.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+theorem wwCpF : writesWithin wCpF.S0 [(0, 0, 8)] = true := by decide +kernel
 theorem okCpFCr : callOk2 (σOf cr wCpF.S0) [] [] cpF cr 2 wCpF.S0 (limOf cpF) [] [] = true := by decide +kernel
 theorem okCrRet : exitOk F cr.toCut wCr.S0 (.var 16) (limOf cr) = true := by decide +kernel
 theorem shrT653 : Qs.ShrinkOk t653 F dF = true := by decide +kernel
