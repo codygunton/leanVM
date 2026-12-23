@@ -191,6 +191,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : P.mrPre = true → reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hvS : WordE m1.dmem (c.slot P.qS) v)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
@@ -351,7 +352,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       have h1 : (lf.S.reg p.1 == some p.2) = true := List.all_eq_true.mp hrkS p hp
       rw [show reg st1.data p.1 = p.2.eval env from hm1.regs _ _ (beq_iff_eq.mp h1)]
       exact rkSym_eval (hrkOk p hp).2 hreg h.frame hnw
-    refine ev_at hpc1 (put_after hpl hSp hW hT hst1 ha hrr (memAt_spec hm1 hmA hpre) hv hrkA hlk' ?_)
+    refine ev_at hpc1 (put_after hpl hSp hW hT hst1 ha hrr (memAt_spec hm1 hmA hpre) hvS hrkA hlk' ?_)
     rw [put_store s.mem hlt hnot]
     by_cases hl2 : (s.mem.cells a).state = .linked
     · simp only [hl2, ↓reduceIte, decide_true]; rfl
@@ -378,6 +379,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : P.mrPre = true → reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hvS : WordE m1.dmem (c.slot P.qS) v)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
@@ -430,22 +432,22 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
   have hlt : a < (s.mem.grow a).used := by
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
   refine ev_at hpc3 ((put_look hpl hC hSp hW hT hst3 ha hlt
-    (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv he0 he8 he16).mono
+    (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv hvS he0 he8 he16).mono
       fun st hp ↦ PutPost.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
 /-- **One inlined put, with `rk`** (`PutCellGOk`). -/
 theorem put_cellG : PutCellGOk := by
-  intro k hpl c hG hC hSp P hl hW hT s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
+  intro k hpl c hG hC hSp P hl hW hT s0 s L m0 m1 h a v ha hr hrr hmr hv hvS he0 he8 he16 i hi
   rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge, hWG⟩
-  · exact put_look hpl hC hSp hW hT h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
-  · exact put_growCall hpl hG hC hSp hW hT hWG h ha hge hr hrr hmr hv he0 he8 he16
+  · exact put_look hpl hC hSp hW hT h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv hvS he0 he8 he16
+  · exact put_growCall hpl hG hC hSp hW hT hWG h ha hge hr hrr hmr hv hvS he0 he8 he16
 
 /-- **One inlined put** (`PutCellOk`). -/
 theorem put_cell : PutCellOk := by
-  intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
+  intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv hvS he0 he8 he16 i hi
   exact put_cellG k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 h a v ha hr hrr hmr
-    hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
+    hv hvS he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
 
 #guard_axioms put_cellG
 #guard_axioms put_cell
