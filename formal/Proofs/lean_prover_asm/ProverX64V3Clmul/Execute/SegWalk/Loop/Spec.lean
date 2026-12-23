@@ -69,11 +69,11 @@ theorem walk_spec {kE : Nat} (hpl : Placed SegmentsSegment.code k)
     (hfree : FreeSpec rt (S - (walkFrame + 8)))
     (hmal : MallocSpec rt (S - (walkFrame + 8) - 144)) (hmcp : MemcpySpec (S - (walkFrame + 8) - 144))
     (hfmt : SegWalk.SiteFormatSpec rt (S - (walkFrame + 8) - 144))
-    (hok : ∀ h, HandlerOk K LK rt S h) : SegWalkSpec K rt S := by
+    (hok : ∀ h, HandlerOk K LK rt S h) (hB : ∀ c a, OpBounds c a) : SegWalkSpec K rt S := by
   have hE : ExecErrorNewSpec rt (S - (walkFrame + 8)) := by
     have := ErrNew.execErrorNew_spec hpE hmal hmcp hfmt
     rwa [Nat.sub_add_cancel (by omega)] at this
-  exact walk_spec_of_pieces hpl (by omega) (pieces_of hpl HL SL hdrop hfree hE) hok
+  exact walk_spec_of_pieces hpl (by omega) (pieces_of hpl HL SL hdrop hfree hE) hok hB
 
 end
 

@@ -193,7 +193,7 @@ def ZeroSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
     Eventually (step1 Host.exe)
       (fun st ↦
         (st.pc = Host.addrOf (k + 9807) ∧
-          OpErrOut c (fw c) (faultTag .backSolveThroughZero) st.data) ∨ AtStop st)
+          OpErrOut c (fw c) (faultTag .backSolveThroughZero) 9807 st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 10497)⟩
 
 end

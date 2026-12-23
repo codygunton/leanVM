@@ -77,6 +77,8 @@ theorem ok_EAExit : edgeOk2 [] (afterErr 4523) (exitErr 9660) 1 wEA.S0 [] = true
     (afterErr 4523).dirty.all (covered [] [] (afterErr 4523) (exitErr 9660)) = true := by
   heavy_decide
 
+theorem ok_EARegs : exitSyms 9660 wEA.S0 = true := by decide +kernel
+
 /-! ## `ab` -/
 
 theorem ok_BC : edgeOk2 [] cutB cutC 1 wB.S0 [] = true ∧
@@ -96,6 +98,8 @@ theorem ok_BErr_tag : ∀ i < 4, findWrite 0 (536 + i) wB.S1.mem = some (.lit 6,
 theorem ok_EBExit : edgeOk2 [] (afterErr 4541) (exitErr 9927) 1 wEB.S0 [] = true ∧
     (afterErr 4541).dirty.all (covered [] [] (afterErr 4541) (exitErr 9927)) = true := by
   heavy_decide
+
+theorem ok_EBRegs : exitSyms 9927 wEB.S0 = true := by decide +kernel
 
 /-! ## `ac` -/
 
@@ -117,6 +121,8 @@ theorem ok_CErr_tag : ∀ i < 4, findWrite 0 (536 + i) wC.S1.mem = some (.lit 6,
 theorem ok_ECExit : edgeOk2 [] (afterErr 4560) (exitErr 9884) 1 wEC.S0 limAc = true ∧
     ((afterErr 4560).dirty ++ limAc).all (covered [] [] (afterErr 4560) (exitErr 9884)) = true := by
   heavy_decide
+
+theorem ok_ECRegs : exitSyms 9884 wEC.S0 = true := by decide +kernel
 
 end
 

@@ -219,16 +219,34 @@ structure OpNext [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (s' : Seg
   step : ∃ σ' h' tb' rs', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
     c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s'.seg rs'
 
-/-- **At an error exit** after `ExecError::new`: the handler's end; the machine stepped to some
-`s'` (an error ends the walk, which drops the machine but frees its blocks), the rows' tables in
-place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`, owning the new blocks `eb`,
-which the step hands out as it does the rows'. -/
-structure OpErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat)
+/-- **The registers an error exit `e` copies the error's first 12 bytes from**: each exit after
+`ExecError::new` loads the error's word at `192(%rsp)` into RAX and its `u32` at `200(%rsp)` into
+a register for the `Ok` niche's test, then copies the error to the result from them and from the
+frame's `204..296`. `.LBB520_1555` (9660): RAX and R12D; `.LBB520_1583` (9884): RAX and the `u32`
+stored at `48(%rsp)`; `.LBB520_1587` (9927): RAX and EBP. The other exits copy all 104 bytes from
+the frame. -/
+def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
+  match e with
+  | 9660 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 200#64) 4 ((reg m .r12).setWidth 32).toNat
+  | 9884 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      ∃ v, WordAt m.dmem (c.R + 200#64) 4 v ∧ WordAt m.dmem (c.R + 48#64) 8 v
+  | 9927 => WordAt m.dmem (c.R + 192#64) 8 (reg m .rax).toNat ∧
+      WordAt m.dmem (c.R + 200#64) 4 ((reg m .rbp).setWidth 32).toNat
+  | _ => True
+
+/-- **At the error exit `e`** after `ExecError::new`: the handler's end; the machine stepped to
+some `s'` (an error ends the walk, which drops the machine but frees its blocks), the rows' tables
+in place, the error at `192(%rsp)` (`ErrAt`) with the fault's tag `tag`, owning the new blocks
+`eb`, which the step hands out as it does the rows'; the registers the exit copies from
+(`ErrExitRegs`). -/
+structure OpErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (tag : Nat) (e : Nat)
     (m : MachineData) : Prop extends OpEnd c fw m where
   err : ∃ σ' h' s' tb' rs' eb, OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh
       c.tb c.W (rowBlocks c.rs) σ' h' s' tb' (rowBlocks rs' ++ eb) c.m0 m ∧
     RowsAt σ' m.dmem c.R s'.seg rs' ∧ ErrAt m.dmem (c.R + 192#64) eb ∧
     WordAt m.dmem (c.R + 216#64) 4 tag
+  regs : ErrExitRegs c e m
 
 end
 

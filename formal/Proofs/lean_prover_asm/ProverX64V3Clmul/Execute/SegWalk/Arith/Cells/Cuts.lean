@@ -103,6 +103,17 @@ def afterErr (ret : Nat) : Cut2 := mkCut ret [(.rsp, .ptr 0 8)] [⟨0, 200, 8, .
 /-- The error exit `i`, the error at `192(%rsp)`. -/
 def exitErr (i : Nat) : Cut2 := mkCut i [(.rsp, .ptr 0 8)] [⟨0, 200, 8, .var 40⟩]
 
+/-- **What the exit `e`'s leaf `S` holds of the registers it copies the error from**
+(`ErrExitRegs`): RAX the error's word at `192(%rsp)` (ghost 40, `afterErr`'s), and the `u32` at
+`200(%rsp)` in R12 (9660), at `48(%rsp)` (9884) or in RBP (9927). -/
+def exitSyms (e : Nat) (S : SState) : Bool :=
+  match e with
+  | 9660 => S.reg .rax == some (.var 40) && S.reg .r12 == some (.load 0 208 4)
+  | 9884 => S.reg .rax == some (.var 40) &&
+      (List.range 8).all fun i ↦ findWrite 0 (56 + i) S.mem == some (.load 0 208 4, i)
+  | 9927 => S.reg .rax == some (.var 40) && S.reg .rbp == some (.load 0 208 4)
+  | _ => true
+
 /-- The directives the jumps of the piece's paths go to (`jumpTable code`'s entries). -/
 def jt : List (Nat × Nat) :=
   [(4517, 4531), (4526, 9660), (4535, 4549), (4544, 9927), (4554, 4567), (4564, 9884)]
