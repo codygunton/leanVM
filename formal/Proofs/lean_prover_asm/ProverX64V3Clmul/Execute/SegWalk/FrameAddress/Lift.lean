@@ -94,7 +94,7 @@ theorem hintOk (hI : CacheInsertSpec rt (S - (walkFrame + 8)))
       have : maxCells ≤ s.r.fp + o := hge
       omega
     simp only [frameAddress_step, hge', ↓reduceIte]
-  · exact .inr (.inr hs)
+  · exact .inr (.inr (.inr hs))
 
 end
 
