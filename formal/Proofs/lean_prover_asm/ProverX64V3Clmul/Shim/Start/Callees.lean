@@ -124,17 +124,19 @@ abbrev Hasher := BitVec 64 → BitVec 64 → UInt32 → Nat
 hint map's copy, for a hasher `H`, on the call `start` makes: the empty table (`t.mask = 0`, the
 static group) and `add ≥ 1`. From `TablePre` with the keys in RDX and RCX, RAX `-1` and the table
 grown to hold the same map with room for `add` more (`TablePost`); or another RAX
-(`TryReserveError`), the runtime giving nothing and the table unchanged. -/
+(`TryReserveError`), the runtime giving nothing and the table unchanged. Either way the hole is left
+alone (`HoleKept`). -/
 def HintsRehashSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k0 k1 σ ctrl (t : RawTable UInt32 VecWords) mp,
     Spec (Kraken.label! ProverX64V3Clmul.Isa.IsaRHintClosure0.entryLabel)
       (TablePre 32 hintE (H k0 k1) rehashPools
         (fun m ↦ t.mask = 0 ∧ 1 ≤ (reg m .rsi).toNat ∧ reg m .rdx = k0 ∧ reg m .rcx = k1 ∧
           reg m .r8 = 0#64) rt S σ ctrl t mp)
-      (fun m m' ↦ (reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+      (fun m m' ↦ ((reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
           TablePost 32 hintE (H k0 k1) (reg m .rsi).toNat rt S σ ctrl t mp m m') ∨
         (reg m' .rax ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ m'.df = false ∧ ∃ σ',
-          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live))
+          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live)) ∧
+        HoleKept m m')
 
 /-- **`insert(out, map, key, value)`'s precondition** (RDI, RSI, EDX, RCX), the hint map's copy, for
 a hasher `H`: the runtime's; the map at RSI (its table, then `RandomState`'s keys `k0`, `k1` at

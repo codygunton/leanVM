@@ -59,10 +59,11 @@ def rsAll [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
 /-- `HintsRehashSpec`'s postcondition. -/
 def RPost [Kraken.Labels] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctrl : BitVec 64)
     (t : RawTable UInt32 VecWords) (mp : UInt32 → Option VecWords) (m m' : MachineData) : Prop :=
-  (reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+  ((reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
       TablePost 32 hintE (H k0 k1) (reg m .rsi).toNat rt S σ0 ctrl t mp m m') ∨
     (reg m' .rax ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ m'.df = false ∧ ∃ σ',
-      RtPost rt S σ0 σ' (fun _ ↦ False) m m' ∧ NoGift σ0 σ' m ∧ σ'.live = σ0.live)
+      RtPost rt S σ0 σ' (fun _ ↦ False) m m' ∧ NoGift σ0 σ' m ∧ σ'.live = σ0.live)) ∧
+    HoleKept m m'
 
 /-- The function's return. -/
 def Done [Host] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctrl : BitVec 64)
@@ -70,14 +71,15 @@ def Done [Host] (H : Hasher) (rt : Runtime) (S : Nat) (σ0 : RtState) (k0 k1 ctr
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RPost H rt S σ0 k0 k1 ctrl t mp m0 st.data
 
-/-- At `ov`: the runtime at `σ0`. -/
-def Pov [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem
+/-- At `ov`: the runtime at `σ0`, the hole left alone since the entry `m0`. -/
+def Pov [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  d.df = false ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem ∧ HoleKept m0 d
 
 /-- At `b10`: and the buckets (ghost `20`) hold `add`. -/
 def Pb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  Pov rt σ0 g d ∧ BOk (reg m0 .rsi).toNat (g 20)
+  Pov rt σ0 m0 g d ∧ BOk (reg m0 .rsi).toNat (g 20)
 
 /-- The block's size, `33 · buckets + 16`. -/
 def nbN (b : BitVec 64) : Nat := 33 * b.toNat + 16
@@ -85,7 +87,7 @@ def nbN (b : BitVec 64) : Nat := 33 * b.toNat + 16
 /-- After `malloc`: its result (ghost `21`) null, or a block of `33 · buckets + 16` bytes. -/
 def Ppm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ BOk (reg m0 .rsi).toNat (g 20) ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
+  d.df = false ∧ HoleKept m0 d ∧ BOk (reg m0 .rsi).toNat (g 20) ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
     ((g 21 = 0 ∧ σ1.live = σ0.live) ∨
       (g 21 ≠ 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (nbN (g 20)) ∧
         MallocAligned (nbN (g 20)) (g 21) ∧ σ1.live = (g 21, nbN (g 20)) :: σ0.live))
@@ -93,7 +95,7 @@ def Ppm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineDa
 /-- At `ae`: `malloc` failed. -/
 def Pae [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧ σ1.live = σ0.live
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧ σ1.live = σ0.live
 
 /-- The new control bytes, `block + 32 · buckets`. -/
 def ctrlOf (g : Nat → BitVec 64) : BitVec 64 :=
@@ -102,7 +104,7 @@ def ctrlOf (g : Nat → BitVec 64) : BitVec 64 :=
 /-- After `memset`: the block, its control bytes `EMPTY`; the capacity (ghost `22`). -/
 def Ppz [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ BOk (reg m0 .rsi).toNat (g 20) ∧ g 21 ≠ 0 ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
+  d.df = false ∧ HoleKept m0 d ∧ BOk (reg m0 .rsi).toNat (g 20) ∧ g 21 ≠ 0 ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
     Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (nbN (g 20)) ∧ MallocAligned (nbN (g 20)) (g 21) ∧
     σ1.live = (g 21, nbN (g 20)) :: σ0.live ∧
     BytesAt d.dmem (ctrlOf g) (List.replicate ((g 20).toNat + 16) 0xFF) ∧ g 22 = capB (g 20)
@@ -342,13 +344,40 @@ theorem rtAt_walk (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) {env 
     RtAt rt σ0 m0 [] σ1 d' :=
   hrt.frame hso hk (fun _ hw ↦ inLim_ent h hS he hL hw) (inLim_not_got h hS he hL)
 
+omit [Host] in
+/-- `HoleKept` composes. -/
+theorem holeKept_trans {m m' m'' : MachineData} (h1 : HoleKept m m') (h2 : HoleKept m' m'') :
+    HoleKept m m'' := fun p hp hu ↦ h2 p hp (h1 p hp hu)
+
+omit [Host] in
+/-- **The hole stays alone across writes to mapped bytes**: from `m0` to `d`, then to `d'` changing
+only bytes `R`, each data memory in `m0` or in `d`. -/
+theorem holeKept_frame {m0 d d' : MachineData} {R : BitVec 64 → Prop} (hk : HoleKept m0 d)
+    (hso : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ p, R p → (m0.dmem.get? p).isSome ∨ (d.dmem.get? p).isSome) : HoleKept m0 d' := by
+  intro p hp hu
+  have hud := hk p hp hu
+  rw [hso p fun hr ↦ ?_]
+  · exact hud
+  · rcases hR p hr with hm | hm
+    · rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
+    · rw [Option.isNone_iff_eq_none.mp hud] at hm; cases hm
+
+/-- `HoleKept` across a walk's writes (the function's bytes, data memory at the entry). -/
+theorem holeKept_walk (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) {env : Env}
+    (he : env.regions = rsAll m0) {L : List (Nat × Nat × Nat)} (hL : L.all okq = true)
+    {d d' : MachineData} (hk : HoleKept m0 d) (hso : SameOutside d.dmem d'.dmem (InLim env L)) :
+    HoleKept m0 d' :=
+  holeKept_frame hk hso fun _ hw ↦ .inl (inLim_ent h hS he hL hw).1
+
 /-- `Pov` across a walk's writes. -/
 theorem pov_walk (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) {env : Env}
     (he : env.regions = rsAll m0) {L : List (Nat × Nat × Nat)} (hL : L.all okq = true)
-    {d d' : MachineData} {g g' : Nat → BitVec 64} (hp : Pov rt σ0 g d) (hdf : d'.df = false)
-    (hso : SameOutside d.dmem d'.dmem (InLim env L)) : Pov rt σ0 g' d' :=
+    {d d' : MachineData} {g g' : Nat → BitVec 64} (hp : Pov rt σ0 m0 g d) (hdf : d'.df = false)
+    (hso : SameOutside d.dmem d'.dmem (InLim env L)) : Pov rt σ0 m0 g' d' :=
   ⟨hdf, rt.inv_frame σ0 _ _ hp.2.1 fun a ha ↦ hso a fun hw ↦ (inLim_ent h hS he hL hw).2 (.inl ha),
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hp.2.2 hso (inLim_not_got h hS he hL)⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hp.2.2.1 hso (inLim_not_got h hS he hL),
+    holeKept_walk h hS he hL hp.2.2.2 hso⟩
 
 /-- **A `ret` leaf**: the return, DF clear, the runtime at `σ1`, memory changed as `RtPost` says with
 the gift `G` (the leaf's and the frame's writes on the scratch stack or in `G`). -/

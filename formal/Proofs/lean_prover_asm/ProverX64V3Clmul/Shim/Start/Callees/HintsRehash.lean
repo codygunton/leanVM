@@ -57,11 +57,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
 rehash needs `add = 0`. -/
 theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k) :
     Eventually (step1 Host.exe) (fun st ↦
-      (∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0) g st) ∨
+      (∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st) ∨
       ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) h hS
   have he : (entry.envAt k (g0 m0) m0).regions = rsAll m0 := entry_regions m0
-  have hP0 : Pov rt σ0 (g0 m0) m0 := ⟨h.1, h.2.1.2.1, h.2.1.2.2.2.2.1⟩
+  have hP0 : Pov rt σ0 m0 (g0 m0) m0 := ⟨h.1, h.2.1.2.1, h.2.1.2.2.2.2.1, fun _ _ hu ↦ hu⟩
   have hadd : 1 ≤ (reg m0 .rsi).toNat := h.2.2.2.2.2.2.2.2.2.2.1
   have hx4 : (entry.envAt k (g0 m0) m0).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hxS : xS.eval (entry.envAt k (g0 m0) m0) = reg m0 .rsi := by
@@ -69,7 +69,7 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
   have to_ov : ∀ {S' : SState} {st' : MachineState}, Match (entry.envAt k (g0 m0) m0) S' st'.data →
       st'.pc = Host.addrOf (k + ov.i) → edgeOk2 [] entry ov 4 S' [(0, 0, 112)] = true →
       writesWithin S' [(0, 0, 112)] = true →
-      ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0) g st' := fun hm hpc hok hwl ↦
+      ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st' := fun hm hpc hok hwl ↦
     ⟨_, hA.next hm hpc (σ := []) (p := 4) (lim := [(0, 0, 112)]) hok (fresh2_none (by decide))
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       (fun a ha ↦ .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 112)]) (fun _ _ ↦ rfl)
@@ -133,7 +133,7 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
 /-- **The capacity overflow**: `Err(CapacityOverflow)`, RAX `0`; `panic_fmt` needs R8 `≠ 0`. -/
 theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0) g st) :
+    (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
   have he : (ov.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   have hg8 : g 8 = 0#64 := (hA.fixed.regs .r8).trans h.2.2.2.2.2.2.2.2.2.2.2.2.2
@@ -147,12 +147,13 @@ theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
     rw [show (ov.envAt k g st.data).vars 8 = 0#64 from hg8]
     decide
   · have hrt0 : RtAt rt σ0 m0 [] σ0 st.data :=
-      ⟨hA.p.2.1, ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1.2.2.1 hA.kept, hA.p.2.2,
+      ⟨hA.p.2.1, ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1.2.2.1 hA.kept, hA.p.2.2.1,
         fun a ha ↦ .inl ha⟩
-    obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
+    obtain ⟨h1, h2, hdf', -, hpost, hsoE, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
       (by decide +kernel) (by decide) (G := fun _ ↦ False)
       (fun a ha ↦ scr_of h hS he (by decide) ha) hA.p.1 hrt0
-    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ0, hpost, fun a ha ↦ .inl ha, rfl⟩⟩
+    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ0, hpost, fun a ha ↦ .inl ha, rfl⟩,
+      holeKept_frame hA.p.2.2.2 hsoE fun _ he' ↦ .inl he'.1⟩
     rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 0) rfl]
     simp only [Sym.eval]
     decide
@@ -162,7 +163,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
     (hmal : MallocSpec rt Sc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0) g' st') ∨
+      (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g' st') ∨
       ∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH pm (Ppm rt σ0 S m0) g' st') st := by
   have hS' : 112 ≤ S := by omega
   have hF := pre_fpre h
@@ -180,9 +181,9 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
       exact BitVec.add_zero _
     have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 112)]) (by decide +kernel)
-    have hp1 : Pov rt σ0 g st1.data := pov_walk h hS' he (by decide) hpov (hm.df.trans hpov.1) hso1
+    have hp1 : Pov rt σ0 m0 g st1.data := pov_walk h hS' he (by decide) hpov (hm.df.trans hpov.1) hso1
     have hPc := ProverX64V3Clmul.Shim.Callees.rtpre_callee hF (by omega : Sc + 112 ≤ S) (by decide)
-      hrsp hk1 hp1.2.1 hp1.2.2
+      hrsp hk1 hp1.2.1 hp1.2.2.1
     have h58 := hbok.2.1
     have hrdi : (reg st1.data .rdi).toNat = nbN (g 20) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi nb rfl]
@@ -210,12 +211,13 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
       have hg21 : gC [] [(.rax, 21)] [] (b10.envAt k g st.data) st2.data 21 = reg st2.data .rax := rfl
       unfold Ppm
       rw [hg20, hg21]
-      refine ⟨hdf2, hbok, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, ?_⟩
+      refine ⟨hdf2, holeKept_trans hp1.2.2.2 hal.2.2, hbok, σ1,
+        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha ↦ ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with hx | hx | hx
         · exact .inl hx
         · exact .inr (.inl (unm_of_kept hk1 hx))
         · exact hx.elim
-      · have hal2 := hal.2
+      · have hal2 := hal.2.1
         rw [hrdi] at hal2
         rcases hal2 with ⟨h0, hl⟩ | ⟨h0, hH, hal', hl⟩
         · exact .inl ⟨h0, hl⟩
@@ -223,7 +225,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
             (G := fun _ ↦ False) (G' := fun _ ↦ False) (fun _ hx ↦ hx) (fun _ hx ↦ hx.elim) hk1 hH,
             hal', hl⟩
   · -- the size overflows
-    exact .done _ (.inl ⟨_, next_mid (A := b10) (B := ov) (P' := Pov rt σ0) hA hm hpc (σ := [])
+    exact .done _ (.inl ⟨_, next_mid (A := b10) (B := ov) (P' := Pov rt σ0 m0) hA hm hpc (σ := [])
       (by decide +kernel) (by decide +kernel) (by decide) rfl rfl (by decide +kernel) fun hso _ hdf' ↦
         pov_walk h hS' he (by decide) hpov (hdf'.trans hpov.1) hso⟩)
 
@@ -237,7 +239,7 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
   have hS' : 112 ≤ S := by omega
   have hF := pre_fpre h
   have he : (pm.envAt k g st.data).regions = rsAll m0 := mid_regions hA
-  obtain ⟨hdf, hbok, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hhole, hbok, σ1, hrt, hcase⟩ := hA.p
   have h58 := hbok.2.1
   refine At2.walk hp hA (cuts := [490]) (jt := jumpTable code) wP ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -249,7 +251,8 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
       · exact absurd h0 h21
     exact .done _ (.inl ⟨_, next_mid (A := pm) (B := ae) (P' := Pae rt σ0 m0) hA hm hpc (σ := [])
       (by decide +kernel) (by decide +kernel) (by decide) rfl rfl (by decide +kernel) fun hso hk hdf' ↦
-        ⟨hdf'.trans hdf, σ1, rtAt_walk h hS' he (by decide) hrt hso hk, hlv⟩⟩)
+        ⟨hdf'.trans hdf, holeKept_walk h hS' he (by decide) hhole hso, σ1,
+          rtAt_walk h hS' he (by decide) hrt hso hk, hlv⟩⟩)
   · -- `memset`
     have h21 : g 21 ≠ 0 := of_decide_eq_false (cZero_spec (x := .var 21) hc.1).symm
     obtain ⟨hH, hal, hlv⟩ : Handed S σ0 σ1 (fun _ ↦ False) m0 st.data (g 21) (nbN (g 20)) ∧
@@ -359,7 +362,13 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
             unfold InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by unfold nbN at hnw hj; omega)]
             exact hj
           · exact h.2.1.2.2.2.2.2 l hl i hi (scr_facts h (by omega) hrsp hx).2.2
-      refine ⟨hdf2, hbok, h21, σ1,
+      have hhole2 : HoleKept m0 st2.data :=
+        holeKept_frame (holeKept_walk h hS' he (by decide) hhole hso1) hfr fun p hx ↦ .inr (by
+          rcases hx with hx | hx
+          · obtain ⟨i, hi, rfl⟩ := hin hx
+            exact hk0 _ (hH.1 i hi)
+          · exact hk1 _ (scr_facts h (by omega) hrsp hx).1)
+      refine ⟨hdf2, hhole2, hbok, h21, σ1,
         ⟨rt.inv_frame σ1 _ _ hrt1.1 fun a ha ↦ hfr a fun hx ↦ hx.elim (hrc_own · ha) (hscr_ne · ha),
           ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt1.2.1 hkept, hgot2, hrt1.2.2.2⟩,
         handed_kept hH (hk0.trans hkept), hal, hlv, fun j hj ↦ ?_, rfl⟩
@@ -378,13 +387,14 @@ theorem ae_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
     Eventually (step1 Host.exe) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
   have he : (ae.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   have hg8 : g 8 = 0#64 := (hA.fixed.regs .r8).trans h.2.2.2.2.2.2.2.2.2.2.2.2.2
-  obtain ⟨hdf, σ1, hrt, hlv⟩ := hA.p
+  obtain ⟨hdf, hhole, σ1, hrt, hlv⟩ := hA.p
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wA ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
-  · obtain ⟨h1, h2, hdf', hrt', hpost, -, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
+  · obtain ⟨h1, h2, hdf', hrt', hpost, hsoE, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
       (by decide +kernel) (by decide) (G := fun _ ↦ False)
       (fun a ha ↦ scr_of h hS he (by decide) ha) hdf hrt
-    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ1, hpost, fun a ha ↦ ?_, hlv⟩⟩
+    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ1, hpost, fun a ha ↦ ?_, hlv⟩,
+      holeKept_frame hhole hsoE fun _ he' ↦ .inl he'.1⟩
     · rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 16) rfl]
       simp only [Sym.eval]
       decide
@@ -410,7 +420,7 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
   have hrep := h.2.2.2.1
   have hat := h.2.2.1
   have hdisj := h.2.2.2.2.2.2.1
-  obtain ⟨hdf, hbok, h21, σ1, hrt, hH, hal, hlv, hby, hg22⟩ := hA.p
+  obtain ⟨hdf, hhole, hbok, h21, σ1, hrt, hH, hal, hlv, hby, hg22⟩ := hA.p
   obtain ⟨⟨e, he20, he2⟩, h58, hadd⟩ := hbok
   have hnw : (g 21).toNat + nbN (g 20) ≤ 2 ^ 64 := hH.2.1
   obtain ⟨hct, hcp⟩ := ctrl_eq h58 hnw
@@ -489,7 +499,7 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
   have hrax : reg st'.data .rax = BitVec.ofNat 64 (2 ^ 64 - 1) := by
     rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 18446744073709551615) rfl]; rfl
   refine .done _ ⟨h1, h2, .inl ⟨hrax, hdf', σ1, ctrlOf g, t', rtpost_mono hpost fun _ hx ↦ .inl hx,
-    fun a ha ↦ ?_, hat', hrep', hadd, ?_, ?_, ?_, ?_, ?_⟩⟩
+    fun a ha ↦ ?_, hat', hrep', hadd, ?_, ?_, ?_, ?_, ?_⟩, holeKept_frame hhole hsoE fun _ he' ↦ .inl he'.1⟩
   · rcases hrt'.2.2.2 a ha with hx | hx | ⟨_, hr, _⟩
     · exact .inl hx
     · exact .inr (.inl hx)
