@@ -32,6 +32,9 @@ The cuts, with their directives:
   front (RAX, 35) and back (RSI, 38) (regions 1 to 4, read only), the output's front (RDI, 37) and back (R8, 40)
   (regions 5, 6), the steps left (R12, 41);
 - `od` (711): after the loop, the fronts (regions 1, 2), the output's front (region 3);
+- `s8` (357): from `8` elements, `v[0, 4)`, `v[h, h + 4)` (regions 1, 2), the scratch's `[0, 4)` and `[h, h + 4)`
+  (3, 4); `q1` (418), `q2` (501): the inlined `sort4_stable`s before their fifth comparisons, their picks regions of
+  their own at ghosts (as `SmallP`'s), the nested `cmov`s' choices then a ghost's value;
 - `panicI` (754): `panic_on_ord_violation`'s call; the facts rule it out.
 -/
 
@@ -183,12 +186,62 @@ def od : Cut2 := { top 711 (keepW ++ [(.rax, .var 35), (.rdx, .var 36), (.rdi, .
   ro := [1, 2]
   aliases := [(.var 36, 1, 0), (.var 35, 2, 0), (.var 37, 3, 0)] }
 
+/-! ## From `8` elements: the inlined `sort4_stable`s -/
+
+def t357 : Cut2 := frOnly 357 (keepW ++ [(.r12, .var 31)])
+
+/-- The cut at `357` of the frame's top, from which the edge to `s8` places the scratch. -/
+def top357 : Cut2 := top 357 (keepW ++ [(.r12, .var 31)])
+
+/-- The scratch's words `[0, 4)` at RSP plus a literal: region 3. -/
+def spW4 : List (Sym × Nat × Int) :=
+  (List.range 8).map fun (j : Nat) => (.ptr 0 (-776 + 8 * (j : Int)), 3, 8 * (j : Int))
+
+/-- From `8` elements: `v[0, 4)`, `v[h, h + 4)` (read only), the scratch's `[0, 4)` (16-aligned) and `[h, h + 4)`. -/
+def s8 : Cut2 := { top357 with
+  rs := [fr48, (20, 64), (25, 64), (26, 64), (27, 64)]
+  born := [1, 2, 3, 4]
+  ro := [1, 2]
+  bounds := [alignFact 3 16]
+  aliases := [(.var 20, 1, 0), (.bin .add .W64 (.var 20) (sh4 (.var 31)), 2, 0)] ++ spW4 ++
+    [(spAdd (sh4 (.var 31)), 4, -16)] }
+
+/-- The registers of the cuts in the `sort4_stable`s: `s8`'s, then `x` (ghost `j`) for each `(x, j)`. -/
+def pickW (l : List (Reg64 × Nat)) : List (Reg64 × Sym) := s8.regs ++ l.map fun (x, j) => (x, .var j)
+
+/-- A `sort4_stable`'s picks: each an element of `v` (read only) at its ghost. -/
+def pickR (l : List Nat) : List (Nat × Nat) := l.map (·, 16)
+
+/-- Their aliases, from region `5`. -/
+def pickA (l : List Nat) : List (Sym × Nat × Int) := l.zipIdx.map fun (j, i) => (.var j, i + 5, 0)
+
+/-- The first `sort4_stable` before its fifth comparison: the minimum (RCX, ghost 22), `unknown_left` (RDI, 23),
+`unknown_right` (RSI, 24), the maximum (RAX, 28) of `v[0, 4)` (regions 5 to 8). -/
+def q1 : Cut2 := { s8 with
+  i := 418
+  regs := pickW [(.rcx, 22), (.rdi, 23), (.rsi, 24), (.rax, 28)]
+  rs := s8.rs ++ pickR [22, 23, 24, 28]
+  born := [1, 2, 3, 4, 5, 6, 7, 8]
+  ro := [1, 2, 5, 6, 7, 8]
+  aliases := s8.aliases ++ pickA [22, 23, 24, 28] }
+
+/-- The second before its fifth comparison: the first's maximum (RAX, ghost 28, region 5), the second's minimum (RDI,
+22), `unknown_left` (R10, 23), `unknown_right` (R9, 24), maximum (RSI, 29) (regions 6 to 9); RCX `16 h`. The first's
+three below its maximum are in the scratch. -/
+def q2 : Cut2 := { s8 with
+  i := 501
+  regs := pickW [(.rax, 28), (.rdi, 22), (.r10, 23), (.r9, 24), (.rsi, 29)] ++ [(.rcx, sh4 (.var 31))]
+  rs := s8.rs ++ pickR [28, 22, 23, 24, 29]
+  born := [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  ro := [1, 2, 5, 6, 7, 8, 9]
+  aliases := s8.aliases ++ pickA [28, 22, 23, 24, 29] }
+
 /-- The panic block, `panic_on_ord_violation`'s call: a cut the facts rule out. -/
 def panicI : Nat := 754
 
 /-- The cuts' directives: the quicksort's, then the small sort's. -/
 def cutsS : List Nat :=
-  cuts uu ++ [c26.i, c34.i, s2.i, lp.i, lz.i, la.i, lb.i, rp.i, rz.i, ra.i, rb.i, mg.i, od.i, panicI, 357]
+  cuts uu ++ [c26.i, c34.i, s2.i, lp.i, lz.i, la.i, lb.i, rp.i, rz.i, ra.i, rb.i, mg.i, od.i, panicI, s8.i, q1.i, q2.i]
 
 end
 

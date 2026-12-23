@@ -600,14 +600,17 @@ def loadOne (S : SState) (a : Sym) (n : Nat) : Option Sym :=
     | none => S.loadSlots a n
 
 /-- A load of `n` bytes at `a` (`loadOne`); at a conditional address, the conditional of the
-loads at its branches. -/
-def loadAt (S : SState) (a : Sym) (n : Nat) : Option Sym :=
-  match a.asIte with
-  | some (c, x, y) => do
-    let vx ← S.loadOne x n
-    let vy ← S.loadOne y n
+loads at its branches, themselves conditional addresses down to `d` levels. -/
+def loadIte (S : SState) (n : Nat) : Nat → Sym → Option Sym
+  | d + 1, .ite c x y => do
+    let vx ← S.loadIte n d x
+    let vy ← S.loadIte n d y
     some (mkIte c vx vy)
-  | none => S.loadOne a n
+  | _, a => S.loadOne a n
+
+/-- A load of `n` bytes at `a` (`loadIte`): at a conditional address the conditional of the loads at
+its branches, down to four levels (an inlined `sort4_stable` picks an element by nested `cmov`s). -/
+def loadAt (S : SState) (a : Sym) (n : Nat) : Option Sym := S.loadIte n 4 a
 
 /-- A store of the low `n` bytes of `v` at `a`: at a constant offset in a region, else to the
 slots of an index with a bound (`storeSlots`). Refuses writes to `roRegions`. -/

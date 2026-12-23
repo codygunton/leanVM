@@ -86,6 +86,24 @@ def PS2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt S σ xs m0 σc pre cur d ∧ Gs m0 pre cur g ∧ 2 ≤ cur.length ∧ cur.length < 8 ∧ EAt d (vC m0 pre) cur ∧
     g 31 = BitVec.ofNat 64 (hl cur)
 
+/-- From `8` elements, below `16`: `h` (ghost 31), `v[h]` (25), the scratch (26) and its `[h]` (27). -/
+def PS4 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  Base rt S σ xs m0 σc pre cur d ∧ Gs m0 pre cur g ∧ 8 ≤ cur.length ∧ cur.length < 16 ∧ EAt d (vC m0 pre) cur ∧
+    g 31 = BitVec.ofNat 64 (hl cur) ∧ g 25 = el (vC m0 pre) (hl cur) ∧ g 26 = sp m0 ∧ g 27 = el (sp m0) (hl cur)
+
+/-- The first `sort4_stable`'s picks (ghosts 22, 23, 24, 28). -/
+def PQ1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PS4 rt S σ xs m0 σc pre cur g d ∧ let s := s4 (ltI keyUU cur) 0
+    g 22 = el (vC m0 pre) s.1 ∧ g 23 = el (vC m0 pre) s.2.1 ∧ g 24 = el (vC m0 pre) s.2.2.1 ∧
+      g 28 = el (vC m0 pre) s.2.2.2
+
+/-- The first group's three below its maximum (ghost 28) in the scratch; the second group's picks (22, 23, 24, 29). -/
+def PQ2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PS4 rt S σ xs m0 σc pre cur g d ∧ EAt d (sp m0) ((grp keyUU cur 0).take 3) ∧
+    g 28 = el (vC m0 pre) (s4 (ltI keyUU cur) 0).2.2.2 ∧ let s := s4 (ltI keyUU cur) (hl cur)
+    g 22 = el (vC m0 pre) s.1 ∧ g 23 = el (vC m0 pre) s.2.1 ∧ g 24 = el (vC m0 pre) s.2.2.1 ∧
+      g 29 = el (vC m0 pre) s.2.2.2
+
 /-- The halves presorted: the scratch's first `p0` of the left half and of the right `L`'s and `R`'s, insertion steps
 `p0` of the halves; the presorted count ghost 30, `h` and `n - h` ghosts 31 and 32. -/
 def Pres (g : Nat → BitVec 64) (d : MachineData) (p0 : Nat) (L R : List T) : Prop :=

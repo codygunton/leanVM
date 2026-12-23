@@ -501,25 +501,30 @@ theorem Match.loadOne (hm : Match env S m) (hwf : env.WFRo) {a v : Sym} {n : Nat
       · exact hm.loadSlots hwf h hn
 
 /-- **A symbolic load is Kraken's.** -/
+theorem Match.loadIte (hm : Match env S m) (hwf : env.WFRo) {n : Nat} (hn : n ≤ 8) (d : Nat) :
+    ∀ {a v : Sym}, S.loadIte n d a = some v →
+      Mem.loadInt m.dmem (a.eval env) n = some ((v.eval env).toNat : Int) ∧
+        (v.eval env).toNat < 2 ^ (8 * n) := by
+  induction d with
+  | zero => exact fun h => hm.loadOne hwf h hn
+  | succ d ih =>
+    intro a v h
+    cases a with
+    | ite c x y =>
+      simp only [SState.loadIte, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨vx, hx, vy, hy, rfl⟩ := h
+      rw [eval_mkIte]
+      simp only [Sym.eval]
+      split
+      · exact ih hx
+      · exact ih hy
+    | _ => exact hm.loadOne hwf h hn
+
 theorem Match.loadAt (hm : Match env S m) (hwf : env.WFRo) {a v : Sym} {n : Nat}
     (h : S.loadAt a n = some v) (hn : n ≤ 8) :
     Mem.loadInt m.dmem (a.eval env) n = some ((v.eval env).toNat : Int) ∧
-      (v.eval env).toNat < 2 ^ (8 * n) := by
-  unfold SState.loadAt at h
-  cases ha : a.asIte with
-  | none =>
-    rw [ha] at h
-    exact hm.loadOne hwf h hn
-  | some cxy =>
-    obtain ⟨c, x, y⟩ := cxy
-    rw [ha] at h
-    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨vx, hx, vy, hy, rfl⟩ := h
-    rw [asIte_eq ha, eval_mkIte]
-    simp only [Sym.eval]
-    split
-    · exact hm.loadOne hwf hx hn
-    · exact hm.loadOne hwf hy hn
+      (v.eval env).toNat < 2 ^ (8 * n) :=
+  hm.loadIte hwf hn 4 h
 
 /-! ## Stores -/
 
