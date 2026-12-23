@@ -485,6 +485,35 @@ def walkR (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Callee) (outs ps : L
 `OnceLock` setups never taken (`walkR` with no stop, panic or other call). -/
 abbrev stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool := walkR A Bs [] (fun _ => {}) [] []
 
+/-- The calls of a walk from `A` returning to `C` (`callee`): the ghosts the leaf and the results set
+keep the base ones and miss `rlKeep`'s, the results' are keys, the new regions start past a
+`Plain` cut's 26, the leaf's and the callee's ranges are the stack's, RSP the return address's, the
+registers `regs` as given. -/
+def callR (A C : Cut2) (callee : Cut2 → Callee) (regs : List (Reg64 × Sym)) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .call _ n => n != C.i || (
+        let ex := exOf (callee C).res (callee C).resM
+        let σ := σOf ex A C l.S
+        KeepsBase σ && ex.all keyOk && decide (26 ≤ pOf σ ex A C) && σ.all (fun q => !rlKeep q.1) &&
+          !ex.any rlKeep && (limOf l.S ++ (callee C).clim).all StackLim &&
+          l.S.reg .rsp == some (.ptr 8 (-8)) && regs.all fun q => l.S.reg q.1 == some q.2)
+    | _ => true
+  | none => false
+
+theorem callR_leaf {A C : Cut2} {callee : Cut2 → Callee} {regs : List (Reg64 × Sym)} {lv : List Leaf}
+    (h : callR A C callee regs (some lv) = true)
+    {l : Leaf} (hl : l ∈ lv) {lb : Label} (hs : l.stop = .call lb C.i) :
+    let ex := exOf (callee C).res (callee C).resM
+    let σ := σOf ex A C l.S
+    KeepsBase σ = true ∧ ex.all keyOk = true ∧ 26 ≤ pOf σ ex A C ∧ σ.all (fun q => !rlKeep q.1) = true ∧
+      ex.any rlKeep = false ∧ (∀ q ∈ limOf l.S ++ (callee C).clim, StackLim q = true) ∧
+      l.S.reg .rsp = some (.ptr 8 (-8)) ∧ ∀ q ∈ regs, l.S.reg q.1 = some q.2 := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [hs, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true',
+    beq_iff_eq, List.all_eq_true] at h'
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h'
+  exact ⟨h1, List.all_eq_true.mpr h2, h3, List.all_eq_true.mpr h4, h5, h6, h7, h8⟩
+
 /-- **A walk of `RL` from a `Plain` cut with `PR`** (`walkR`), to what `R` holds of: a leaf at a
 panic's call reaches a stop (`hstop`); one at a stop of `outs` is left to `hout`; one at a `Plain` cut
 `B` of `Bs` is at `B` with `PR`, the part's facts there carried by `hX` from the leaf's conditions
@@ -1142,6 +1171,50 @@ theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     exact ⟨σ', _, (· ≠ (reg st1.data .rdi, n)), hpost, fun x hx => .inr ⟨(hB.1 x hx).2, (hB.1 x hx).1⟩,
       fun x hx _ => (hB.1 x hx).2, fun b hb hne => by rw [hlv]; exact (List.mem_erase_of_ne hne).mpr hb,
       hB.2, hFl, hdf, hX σ σ' st2 hrt hx (.inr hlv)⟩
+
+/-- **A word of the local area as a callee's out parameter** (8 bytes at offset `o` of region 8),
+a call entered from the local area's base (`hr`), memory kept since the cut and the runtime at `σ`
+(`RtAtM`): data memory that does not wrap, none of the runtime's or of the callee's stack, apart
+from the runtime's GOT slots (`posix_memalign`'s premises on `out`). -/
+theorem stack_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st) {d1 : MachineData}
+    (hk1 : Kept st.data.dmem d1.dmem) (hr : rspOf d1 = g 24 - 8#64) {σ : RtState}
+    (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d1) {o : Nat} (ho : o + 8 ≤ 3072) :
+    Mapped d1.dmem (g 24 + BitVec.ofNat 64 o) 8 ∧ NoWrap (g 24 + BitVec.ofNat 64 o) 8 ∧
+      (∀ i < 8, ¬σ.own (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∧
+        ¬scratchRet d1 Sr (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) ∧
+      GotApart (g 24 + BitVec.ofNat 64 o) 8 := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hA.p.1.loc
+  have he : (A.envAt k g st.data).regions[8]? = some (g 24, 3072) := by
+    show (A.regions g)[8]? = _
+    rw [hAs.region g (by omega)]; rfl
+  have hnw : (g 24).toNat + 3072 ≤ 2 ^ 64 := hA.wf.noWrap 8 _ _ he
+  have hb : (g 24 + BitVec.ofNat 64 o).toNat = (g 24).toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hx : ∀ i < 8, g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i = g 24 + BitVec.ofNat 64 (o + i) ∧
+      (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (g 24).toNat + o + i := fun i hi => by
+    have h1 : (g 24 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (g 24).toNat + o + i := by
+      rw [toNat_add_ofNat _ _ (by omega), hb]
+    exact ⟨BitVec.eq_of_toNat_eq (by rw [h1, toNat_add_ofNat _ _ (by omega)]; omega), h1⟩
+  /- the entry's stack -/
+  have hsr : ∀ y : BitVec 64, (g 24).toNat ≤ y.toNat → y.toNat < (g 24).toNat + 3072 → scratchRet m0 S y :=
+    fun y h1 h2 => (scratchRet_iff hs).mpr ⟨by omega, by omega⟩
+  have hk0 : Kept m0.dmem d1.dmem := hA.kept.trans hk1
+  have hs1 := callee_stackOk hpre hSr hA.p.1.loc hr hk0
+  have h8 : (g 24 - 8#64).toNat = (g 24).toNat - 8 := toNat_sub_ofNat (by omega)
+  refine ⟨fun i hi => ?_, by unfold NoWrap; rw [hb]; omega, fun i hi => ⟨fun ho' => ?_, fun hc => ?_⟩, ?_⟩
+  · rw [(hx i hi).1]
+    exact hk1 _ (hA.wf.mapped 8 _ _ he (o + i) (by omega))
+  · exact rtMemT_not_stack hpre (hrt.2.2 _ ho') (hsr _ (by rw [(hx i hi).2]; omega) (by rw [(hx i hi).2]; omega))
+  · rw [scratchRet_iff hs1, hr, h8, (hx i hi).2] at hc
+    omega
+  · intro l hl i hi hin
+    rw [inRange_iff (by rw [hb]; omega), hb] at hin
+    exact (pre_rt hpre).2.2.2.2.2 l hl i hi (hsr _ (by omega) (by omega))
 
 end
 
