@@ -111,15 +111,28 @@ theorem r12_toNat {y x : BitVec 64} (h : y + 8#64 = x * 24#64) (hx : x.toNat < 6
   omega
 
 omit [Host] in
+/-- `below t`'s value: `ptr_t + 24 layer - 8`. -/
+theorem below_eval [Kraken.Labels] (env : Env) (t : Nat) :
+    (BIN.below t).eval env = env.vars (121 + 3 * t) + env.vars 154 := by
+  simp only [BIN.below, BIN.v, Sym.eval, BinOp.apply, low_W64, ext_W64]
+
+omit [Host] in
+/-- The edge's ghost `129 + t`: `below t` less 16. -/
+theorem σLb_val [Kraken.Labels] (env : Env) (t : Fin 3) :
+    gOf σLb env (129 + t.val) = env.vars (121 + 3 * t.val) + env.vars 154 + 18446744073709551600#64 := by
+  have e : sv σLb (129 + t.val) = .bin .add .W64 (BIN.below t.val) (.lit 18446744073709551600) := by
+    fin_cases t <;> rfl
+  show (sv σLb _).eval env = _
+  rw [e]
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, below_eval]
+
+omit [Host] in
 /-- The layer below's `Vec` header of tree `t`: `ptr_t + 24 (layer - 1)`. -/
 theorem σLb_eval [Kraken.Labels] {env : Env} (t : Fin 3) (h154 : env.vars 154 + 8#64 = env.vars 152 * 24#64)
     (hD : (env.vars 152).toNat < 64) (h0 : 0 < (env.vars 152).toNat) :
     gOf σLb env (129 + t.val) = off (env.vars (121 + 3 * t.val)) (24 * ((env.vars 152).toNat - 1)) := by
-  have e : gOf σLb env (129 + t.val) =
-      env.vars (121 + 3 * t.val) + env.vars 154 + 18446744073709551600#64 := by
-    fin_cases t <;> rfl
   have hy := r12_toNat h154 hD h0
-  rw [e, off, BitVec.add_assoc]
+  rw [σLb_val, off, BitVec.add_assoc]
   refine congrArg (_ + ·) ?_
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, hy,
@@ -257,10 +270,9 @@ theorem to_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
         show (BIN.lb.regions _)[own (1 + t.val)]? = _
         rw [Cut.regions_get]
         fin_cases t <;> rfl
-      have e2 : g' (129 + t.val) = env.vars (121 + 3 * t.val) + env.vars 154 + 18446744073709551600#64 := by
-        fin_cases t <;> rfl
-      rw [Env.base_eq e, e2, show BitVec.ofInt 64 16 = 16#64 from rfl, BitVec.add_assoc,
-        show (18446744073709551600#64 : BitVec 64) + 16#64 = 0#64 from rfl, BitVec.add_zero]
+      rw [Env.base_eq e, show g' (129 + t.val) = _ from σLb_val env t, show BitVec.ofInt 64 16 = 16#64 from rfl,
+        BitVec.add_assoc, show (18446744073709551600#64 : BitVec 64) + 16#64 = 0#64 from rfl, BitVec.add_zero,
+        below_eval]
       show g' (121 + 3 * t.val) + g' 154 = _
       rw [hg _ (.inl (by omega)), hg 154 (by decide)]
       rfl
@@ -277,10 +289,8 @@ theorem to_lb (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       rw [List.drop_eq_nil_of_le (by simp [BIN.lb, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)
   · -- the header 16 bytes before `below t`
-    have e2 : g' (129 + t.val) = env.vars (121 + 3 * t.val) + env.vars 154 + 18446744073709551600#64 := by
-      fin_cases t <;> rfl
     show g' (129 + t.val) + 16#64 = g' (121 + 3 * t.val) + g' 154
-    rw [e2, BitVec.add_assoc, show (18446744073709551600#64 : BitVec 64) + 16#64 = 0#64 from rfl, BitVec.add_zero,
+    rw [show g' (129 + t.val) = _ from σLb_val env t, BitVec.add_assoc, show (18446744073709551600#64 : BitVec 64) + 16#64 = 0#64 from rfl, BitVec.add_zero,
       hg _ (.inl (by omega)), hg 154 (by decide)]
     rfl
 

@@ -121,10 +121,10 @@ theorem lp_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   · -- R12: `3 layer · 8 - 8`
     show gOf (srcσ BIN.wkLp.S0 BIN.σLpHd) env 154 + 8#64 = gOf (srcσ BIN.wkLp.S0 BIN.σLpHd) env 152 * 24#64
     rw [h152, BIN.lpHd.1]
-    show (g 152 + g 152 * 2#64) * 8#64 + 18446744073709551608#64 + 8#64 = g 152 * 24#64
+    simp only [gOf, sv, List.lookup, beq_self_eq_true, Option.getD_some, Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [BitVec.add_assoc, show (18446744073709551608#64 : BitVec 64) + 8#64 = 0#64 from rfl, BitVec.add_zero,
-      show (2#64 : BitVec 64) = 2 from rfl, show (8#64 : BitVec 64) = 8 from rfl, show (24#64 : BitVec 64) = 24 from rfl]
-    ring
+      BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add]
+    rfl
 
 end
 
