@@ -83,13 +83,6 @@ def poolWords : List Write := [⟨6, 0, 8, .lit 1⟩, ⟨6, 8, 8, .lit 0⟩, ⟨
 /-- What the label regions hold. -/
 def labWords : List Write := jtWords 4 ".LJTI18_0" jt0 ++ jtWords 5 ".LJTI18_1" jt1 ++ poolWords
 
-/-- The label regions' words but `.LJTI18_0`'s: a jump on the kind is one leaf, its target the
-proof's (`jt0_target`). -/
-def labWords1 : List Write := jtWords 5 ".LJTI18_1" jt1 ++ poolWords
-
-/-- The label regions' words but `.LJTI18_1`'s. -/
-def labWords0 : List Write := jtWords 4 ".LJTI18_0" jt0 ++ poolWords
-
 /-- XMM0's eight lanes, the ghosts `30` to `37`. -/
 def lanes : List Sym := (List.range 8).map fun i ↦ .var (30 + i)
 
@@ -119,15 +112,17 @@ def pushed : List Write :=
     ⟨0, 64, 8, .var Reg64.rbx.idx⟩]
 
 /-- A cut past the pushes at directive `i`: RSP the frame, RBX `out`, R14 the record, and `regs`;
-the frame's words `ws`; the regions `extra` from `8`; its walks' calls return to `ret`. -/
+the frame's words `ws`, the pool's; the regions `extra` from `8`; its walks' calls return to `ret`.
+The jump tables' words are not known: a jump through one is one leaf, its target the proof's
+(`relJt_jump`). -/
 def mk (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write := []) (extra : List (Nat × Nat) := [])
     (vr : List (RegMm × List Sym) := []) (bounds : List (Sym × Nat) := [])
-    (aliases : List (Sym × Nat × Int) := []) (ret : Nat := 0) (lw : List Write := labWords) : Cut2 where
+    (aliases : List (Sym × Nat × Int) := []) (ret : Nat := 0) : Cut2 where
   i := i
   rs := stdRs ++ extra
   regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, .ptr 3 0)] ++ regs
   vregs := vr
-  words := pushed ++ lw ++ ws
+  words := pushed ++ poolWords ++ ws
   bounds := bounds
   aliases := aliases
   ret := ret
@@ -142,7 +137,6 @@ def argRegs : List (Reg64 × Sym) :=
 /-- At the jump on the kind: RAX the kind (ghost `28`), below `16`. -/
 def disp : Cut2 :=
   mk 13 ((.rax, .var 28) :: argRegs) (vr := [(.mm0, lanes)]) (bounds := [(.var 28, 16)])
-    (lw := labWords1)
 
 /-- An arm's block, at directive `i`; `AllocArm`'s calls `vec_with::<u32>`, returning to `66`. -/
 def arm (i : Nat) : Cut2 :=
@@ -181,23 +175,22 @@ def szLoop : Cut2 :=
 def err108 : Cut2 :=
   mk 506 [] [⟨0, 32, 8, .var 48⟩, ⟨0, 40, 8, .var 49⟩] (ret := 513)
 
-/-- The unused words' check past `cmpq $88, %r9` (`290`): R9 the word's offset (ghost `26`, at most
-`80`), R11 the tag (`27`, below `16`), RAX, RCX, RDX, RSI, RDI, R8 the fields (`20` to `25`),
+/-- The unused words' check past `cmpq $88, %r9` (`290`): R9 the word's offset (ghost `28`, at most
+`80`), R11 the tag (`29`, below `16`), RAX, RCX, RDX, RSI, RDI, R8 the fields (`22` to `27`),
 XMM0's lanes. -/
 def chk : Cut2 :=
-  mk 290 [(.rax, .var 20), (.rcx, .var 21), (.rdx, .var 22), (.rsi, .var 23), (.rdi, .var 24),
-      (.r8, .var 25), (.r9, .var 26), (.r11, .var 27)]
-    (vr := [(.mm0, lanes)]) (bounds := [(.var 26, 81), (.var 27, 16), (.un .trunc .W32 (.var 27), 16)])
-    (lw := labWords0)
+  mk 290 [(.rax, .var 22), (.rcx, .var 23), (.rdx, .var 24), (.rsi, .var 25), (.rdi, .var 26),
+      (.r8, .var 27), (.r9, .var 28), (.r11, .var 29)]
+    (vr := [(.mm0, lanes)]) (bounds := [(.var 28, 81), (.var 29, 16), (.un .trunc .W32 (.var 29), 16)])
 
-/-- The fields' registers past the check, as `chk` has them. -/
+/-- The fields' registers past the jump through `.LJTI18_1`, as `chk` has them (RCX the target). -/
 def fieldRegs : List (Reg64 × Sym) :=
-  [(.rax, .var 20), (.rcx, .var 21), (.rdx, .var 22), (.rsi, .var 23), (.rdi, .var 24),
-    (.r8, .var 25)]
+  [(.rax, .var 22), (.rdx, .var 24), (.rsi, .var 25), (.rdi, .var 26), (.r8, .var 27)]
 
 /-- An unused word not zero, `.LJTI18_1`'s targets: `.LBB18_116` (`543`, the return), `.LBB18_64`
-(`300`, a `Vec`'s free), `.LBB18_110` (`514`, `Print`'s label's free). -/
-def jE (i : Nat) : Cut2 := mk i fieldRegs
+(`300`, a `Vec`'s free), `.LBB18_110` (`514`, `Print`'s label's free); the status's word at `out`
+written. -/
+def jE (i : Nat) : Cut2 := { mk i fieldRegs with dirty := [(0, 0, frameSize), (1, 0, 8)] }
 
 /-- After `free` of `AllocArm`'s sizes. -/
 def freed : Cut2 := mk 513 []
