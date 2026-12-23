@@ -62,12 +62,12 @@ theorem filledOf_take_one {bs : List LeafBlock} (h : 0 < bs.length) :
 /-! ## `filled`'s blocks -/
 
 /-- **`filled`'s blocks** `Lf`: its buffer `fp` of capacity `fcap` one of them, holding `fs`; block `j`'s terms at
-`tp`, their capacity `tc` its first word, their buffer one of `Lf` unless `tc = 0`. -/
+`tp`, their capacity `tc` its first word, their buffer one of `Lf` apart from `filled`'s unless `tc = 0`. -/
 def FilledIn (Lf : List (BitVec 64 × Nat)) (d : DataMem) (fp : BitVec 64) (fcap : Nat) (fs : List LeafBlock) :
     Prop :=
   (fp, 88 * fcap) ∈ Lf ∧ fs.length ≤ fcap ∧
     ∀ j (h : j < fs.length), ∃ tp tc, LeafBlockAt d (off fp (88 * j)) tp fs[j] ∧ UsizeAt d (off fp (88 * j)) tc ∧
-      fs[j].terms.size ≤ tc ∧ (tc = 0 ∨ (tp, 48 * tc) ∈ Lf)
+      fs[j].terms.size ≤ tc ∧ (tc = 0 ∨ (tp, 48 * tc) ∈ Lf ∧ Apart tp (48 * tc) fp (88 * fcap))
 
 /-- `filled`'s blocks where memory agrees on their bytes. -/
 theorem FilledIn.keep {Lf : List (BitVec 64 × Nat)} {d d' : DataMem} {fp : BitVec 64} {fcap : Nat}
@@ -86,9 +86,9 @@ theorem FilledIn.keep {Lf : List (BitVec 64 × Nat)} {d d' : DataMem} {fp : BitV
   rcases htc with h0 | htm
   · intro o ho
     omega
-  · have htw := hnw _ htm
-    exact (InL.agree ⟨_, htm, Nat.le_refl _, by dsimp only; omega⟩ (by unfold NoWrap at htw ⊢; dsimp only at htw; omega)
-      hk)
+  · have htw := hnw _ htm.1
+    exact (InL.agree ⟨_, htm.1, Nat.le_refl _, by dsimp only; omega⟩
+      (by unfold NoWrap at htw ⊢; dsimp only at htw; omega) hk)
 
 /-! ## The facts -/
 
@@ -345,7 +345,8 @@ theorem clone_written (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz
     by rw [Nat.mul_zero, off, BitVec.add_zero]; exact hcap, Nat.le_refl _, ?_⟩
   rcases hct with ⟨hz, -, -⟩ | ⟨-, hLt, -⟩
   · exact .inl hz
-  · exact .inr (by rw [hLt]; simp)
+  · have hap := hpr.2.2 _ (by rw [hLt]; exact List.mem_cons_self) _ List.mem_cons_self
+    exact .inr ⟨by rw [hLt]; simp, by rw [Nat.mul_one]; exact hap⟩
 
 /-- The ghosts an edge out of 1936 keeps: the group's and its `Vec`'s capacity. -/
 def keep1936G : List Nat := gsG ++ [1012]
