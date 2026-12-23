@@ -120,7 +120,8 @@ theorem miniElf_rejects_code_flip :
       (mkMiniX64Elf [0x48, 0x8d, 0x05, 0xfa, 0x00, 0x01, 0x00, 0xc3] miniRoBytes) miniLay).isOk = false := by
   decide +kernel
 
-/-- Negative kernel test: VEX prefix (`0xC5`) injection is rejected. -/
+/-- Negative kernel test: an injected VEX instruction (`vzeroupper`, `0xC5 0xF8 0x77`) is rejected: it
+decodes, and it is not the instruction the program has there. -/
 theorem miniElf_rejects_vex :
     (verifyX64Elf miniSpec
       (mkMiniX64Elf [0xc5, 0xf8, 0x77, 0x90, 0x90, 0x90, 0x90, 0xc3] miniRoBytes) miniLay).isOk = false := by
@@ -246,6 +247,13 @@ theorem decodeX64_lock :
     decodesTo [0xf0, 0x4d, 0x0f, 0xc1, 0x0c, 0xc0] ⸨instr| lock xaddq %r9, (%r8,%rax,8) ⸩ 6 = true ∧
     decodesTo [0xf0, 0x48, 0xff, 0x08] ⸨instr| lock decq (%rax) ⸩ 4 = true ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF0, 0x48, 0xFF, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- `vzeroupper` (`0xC5 0xF8 0x77`) decodes to the instruction Kraken parses from its text; with
+`VEX.L = 1` (`vzeroall`) it stays rejected. -/
+theorem decodeX64_vzeroupper :
+    decodesTo [0xc5, 0xf8, 0x77] ⸨instr| vzeroupper ⸩ 3 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xC5, 0xFC, 0x77]) 0 0x1000).isOk = false := by
   decide +kernel
 
 /-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
