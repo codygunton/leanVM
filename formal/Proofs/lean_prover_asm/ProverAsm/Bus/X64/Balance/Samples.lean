@@ -18,7 +18,8 @@ The cuts: `c432` after `check_bus_shape`; `c437` after `malloc`, `w`'s block reg
 `k`-th call of `duplex` (`459 + 20 (k - 1)`, the sixteenth at 759); `cB` after `β`'s (776). The `ProverState`'s
 bytes are outer memory (`Out`: the transcript's calls write them), so its region is born, as `w`'s block. Ghosts: 78 `40 n` of the
 push side (R9, stored at `728(%rsp)`); 80 to 127 the samples' words, sample `j`'s limb `t` ghost `80 + 3 j + t`; 128 to
-130 `β`'s; 131 the ground's tag, the `FiatShamirState`'s first word.
+130 `β`'s. The ground's tag, the `FiatShamirState`'s first word, is `0` at every cut (`ground = none`: `PsPre`, and
+`duplex` keeps the ground), so the walks take no `ground.take()` branch and a call of `duplex` leaves those 8 bytes.
 -/
 
 namespace ProverAsm.Bus.X64.Balance
@@ -30,8 +31,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The words every cut of the samples keeps: the layouts', the ground's tag (ghost 131). -/
-def sampW : List Write := baseW ++ entryW ++ [blkW] ++ laysW 2 ++ [⟨7, 0, 8, .var 131⟩]
+/-- The words every cut of the samples keeps: the layouts', the ground's tag `0`. -/
+def sampW : List Write := baseW ++ entryW ++ [blkW] ++ laysW 2 ++ [⟨7, 0, 8, .lit 0⟩]
 
 /-- `40 n` of the push side at `728(%rsp)` (ghost 78). -/
 def r9W : Write := slotW 728 (.var 78)
@@ -136,18 +137,17 @@ sym_walk wS14 := run code jumpTargets cutsS (cS 14).i (cS 14).S
 sym_walk wS15 := run code jumpTargets cutsS (cS 15).i (cS 15).S
 sym_walk wS16 := run code jumpTargets cutsS (cS 16).i (cS 16).S
 
-/-- Call `k`'s result words (`k < 16`): sample `k` at `272(%rsp)`, the ground's tag. -/
-def resS (k : Nat) : List (Nat × Nat × Nat) :=
-  (List.range 3).map (fun t => (0, 280 + 8 * t, 80 + 3 * k + t)) ++ [(7, 0, 131)]
+/-- Call `k`'s result words (`k < 16`): sample `k` at `272(%rsp)`. -/
+def resS (k : Nat) : List (Nat × Nat × Nat) := (List.range 3).map fun t => (0, 280 + 8 * t, 80 + 3 * k + t)
 
-/-- `β`'s call's result words: `β` at `1216(%rsp)`, the ground's tag. -/
-def resB : List (Nat × Nat × Nat) := (List.range 3).map (fun t => (0, 1224 + 8 * t, 128 + t)) ++ [(7, 0, 131)]
+/-- `β`'s call's result words: `β` at `1216(%rsp)`. -/
+def resB : List (Nat × Nat × Nat) := (List.range 3).map fun t => (0, 1224 + 8 * t, 128 + t)
 
-/-- A call's bytes: its 24 bytes out, the `FiatShamirState`. -/
-def climS : List (Nat × Nat × Nat) := [(0, 280, 304), (7, 0, 240)]
+/-- A call's bytes: its 24 bytes out, the `FiatShamirState` past the ground's tag. -/
+def climS : List (Nat × Nat × Nat) := [(0, 280, 304), (7, 8, 240)]
 
 /-- `β`'s call's bytes. -/
-def climB : List (Nat × Nat × Nat) := [(0, 1224, 1248), (7, 0, 240)]
+def climB : List (Nat × Nat × Nat) := [(0, 1224, 1248), (7, 8, 240)]
 
 /-- The writes of the walk after `malloc`: the frame below the return address, the ground's tag. -/
 def limE7 : List (Nat × Nat × Nat) := [(0, 0, fsz), (7, 0, 8)]
