@@ -15,7 +15,8 @@ verifier's sponge (`Spec/Verifier/Transcript.lean`) after the step the model tak
 `ProverState.intoProof`):
 
 - `duplex(out, fs)` (RDI, RSI): the permutation of the waiting scalars, the challenge at `out`
-  (`DuplexSpec`). `keccak_f` is inlined: no callee.
+  (`DuplexSpec`); on any lanes, as `FiatShamirState::new` calls it (`DuplexRawSpec`). `keccak_f` is
+  inlined: no callee.
 - `observe(fs, &x)` (RDI, RSI): `observed` (`ObserveSpec`). Calls `duplex`.
 - `ProverState::add_scalar(ps, &x)` (RDI, RSI): observe, then the scalar's 24 bytes appended to the
   proof (`AddScalarSpec`). Calls `duplex` and `do_reserve_and_handle` (`ReserveSpec`).
@@ -39,11 +40,11 @@ Each function's stack (`duplexStack`, ...) is its frame, its red zone, and its c
 entered with RSP 8 below a multiple of 16, as the System V ABI has it at a call (`PsCallPre`):
 `add_root` and `grind` move vectors to their frames with aligned moves (`vmovaps`).
 
-`ObserveCorrect` and `AddScalarCorrect` say that the ingested code of the two functions that
-Kraken's pin ingests (`observe`, `add_scalar`), placed on a host, meets its contract given its
-callees' contracts. The others (`duplex`, `add_root`, `into_proof`, the grind closure and `grind`)
-get theirs when the union pin ingests their code; until then their callees' contracts are named
-(`AddRootCallees`, `IntoProofCallees`, `GrindCallees`).
+The `*Correct` statements say that a function's ingested code, placed on a host, meets its contract
+given its callees' contracts (`observe`, `add_scalar`: the code is named; `duplex`, `add_root`,
+`into_proof`, the grind closure and `grind`: a host that `placed` holds of). The callees' contracts
+of `add_root`, `into_proof` and `grind` are also bundled (`AddRootCallees`, `IntoProofCallees`,
+`GrindCallees`).
 -/
 
 @[expose] public section
@@ -100,6 +101,44 @@ def DuplexPost (sponge : Sponge) (m m' : MachineData) : Prop :=
 def DuplexSpec [Host] : Prop :=
   ∀ sponge, Spec (Kraken.label! duplexSym) (DuplexPre sponge) (DuplexPost sponge)
 
+/-! ### `duplex` on raw lanes
+
+`FiatShamirState::new`, inlined at its callers, writes the IV and the public input into the lanes
+and calls `duplex` on a state no sponge's `StateBytes` describes: the rate holds the seed, not
+waiting scalars. `DuplexRawSpec` is `duplex`'s contract on such a state: the 240 bytes are a ground's
+bytes, any 25 lanes and any count (`RawFsAt`), and `duplex` permutes the lanes as they are.
+`DuplexSpec` is its case `lanes := duplexInput sponge`, `n := sponge.pending.length`. -/
+
+/-- The 240 bytes at `a` are a `FiatShamirState` with the ground `ground`, the lanes `lanes` and the
+count `n`, in `StateBytes`'s layout, whatever the lanes. -/
+def RawFsAt (d : DataMem) (a : BitVec 64) (ground : Option E) (lanes : KeccakState) (n : Nat) : Prop :=
+  ∃ spare : List UInt8, spare.length = scalarSize ∧
+    BytesAt d a (groundBytes ground spare ++ lanesBytes lanes ++ wordBytes n.toUInt64)
+
+/-- `duplex(out, fs)`'s precondition on raw lanes: as `DuplexPre`, the state at RSI `RawFsAt`. -/
+def DuplexRawPre [Kraken.Labels] (ground : Option E) (lanes : KeccakState) (n : Nat)
+    (m : MachineData) : Prop :=
+  let out := reg m .rdi; let fs := reg m .rsi
+  m.df = false ∧ StackOk m duplexStack ∧ RcAt m.dmem ∧ RawFsAt m.dmem fs ground lanes n ∧
+    Mapped m.dmem out scalarSize ∧
+    Disjoint [stackRegion m duplexStack, (rcAddr, rcSize), (fs, stateSize), (out, scalarSize)]
+
+/-- `duplex`'s postcondition on raw lanes: the challenge of the permutation of `lanes` at `out`, the
+state at `fs` the sponge of that permutation with nothing waiting and the ground kept, memory
+changed only there and on the scratch stack. -/
+def DuplexRawPost (ground : Option E) (lanes : KeccakState) (m m' : MachineData) : Prop :=
+  let out := reg m .rdi; let fs := reg m .rsi
+  BytesAt m'.dmem out (challengeOf (keccakF1600 lanes)).toBytes ∧
+    FsAt m'.dmem fs { state := keccakF1600 lanes, pending := [], ground := ground } ∧
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ InRange fs stateSize p ∨ InRange out scalarSize p ∨ scratch m duplexStack p) ∧
+    Saved m m' ∧ m'.df = false
+
+/-- **`duplex`'s contract on raw lanes.** -/
+def DuplexRawSpec [Host] : Prop :=
+  ∀ ground lanes n,
+    Spec (Kraken.label! duplexSym) (DuplexRawPre ground lanes n) (DuplexRawPost ground lanes)
+
 /-! ## `observe` -/
 
 /-- `observe(fs, &x)`'s precondition: the stack, the round constants, a state of `sponge` with no
@@ -128,27 +167,30 @@ def ObserveSpec [Host] : Prop :=
 flag clear, RSP 8 below a multiple of 16 (the return address just pushed), the runtime's
 precondition, the state holding `sponge`, `proof` and `openings` in the heap `h`, and the regions
 `extra` the call reads, the stack, the structure and its blocks apart; neither `extra` nor the
-structure the runtime's. -/
-def PsCallPre (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
+structure the runtime's; the structure apart from the runtime's GOT slots. -/
+def PsCallPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (extra : List Region)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt n σ m ∧
     ProverStateAt σ m.dmem ps sponge proof openings h ∧
     Disjoint (stackRegion m n :: extra ++ (ps, psSize) :: h.blocks) ∧
-    NotOwned σ ((ps, psSize) :: extra)
+    NotOwned σ ((ps, psSize) :: extra) ∧ GotApart ps psSize
 
 /-- The return of a call on the `ProverState` at `ps` with `n` bytes of stack that leaves it
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
 only in the structure, the proof's old block and `G` (`RtPost`), and the proof's block is the old
-one or a new one that replaces it among the live blocks. -/
-def ProofGrown (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
+one or a new one that replaces it among the live blocks. What a next call on the same state needs
+again holds: the runtime does not own the structure, and the stack is apart from it and its
+blocks. -/
+def ProofGrown [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
     (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
   ∃ σ' pv, RtPost rt n σ σ' (fun p ↦ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨ G p)
       m m' ∧
     ProverStateAt σ' m'.dmem ps sponge' proof' openings { h with proof := pv } ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
-    m'.df = false
+    NotOwned σ' [(ps, psSize)] ∧
+    Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧ m'.df = false
 
 /-! ### `add_scalar` -/
 
@@ -163,7 +205,7 @@ def AddScalarPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge
 
 /-- `add_scalar`'s postcondition: the state `observed`, the scalar's bytes appended to the proof
 (`addScalar_fs`, `addScalar_proof`). -/
-def AddScalarPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def AddScalarPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (m m' : MachineData) : Prop :=
   ProofGrown rt (addScalarStack S) σ (reg m .rdi) h (fun _ ↦ False) (observed sponge x)
     (proof ++ x.toBytes) openings m m'
@@ -191,7 +233,7 @@ def AddRootPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge :
 
 /-- `add_root`'s postcondition: the root's halves observed, its bytes appended to the proof
 (`addRoot_fs`, `addRoot_proof`). -/
-def AddRootPost (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+def AddRootPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (root : Digest256) (m m' : MachineData) : Prop :=
   ProofGrown rt (addRootStack S) σ (reg m .rdi) h (fun _ ↦ False) (rootObserved sponge root)
     (proof ++ digestBytes root) openings m m'
@@ -205,24 +247,26 @@ def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ### `into_proof` -/
 
 /-- `into_proof(out, ps)`'s precondition: a call on the `ProverState` at RSI, which it consumes, and
-24 bytes at RDI for the result. -/
-def IntoProofPre (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+24 bytes at RDI for the result, apart from the runtime's GOT slots. -/
+def IntoProofPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi
   PsCallPre rt (intoProofStack S) σ ps sponge proof openings h [(out, vecSize)] m ∧
-    Mapped m.dmem out vecSize
+    Mapped m.dmem out vecSize ∧ GotApart out vecSize
 
 /-- `into_proof`'s postcondition: the `Vec<u8>` at `out` holds the proof's bytes, then the openings,
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
 other blocks are taken back. Memory changes only in the result, the consumed state and its blocks
-(`RtPost`). -/
-def IntoProofPost (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
+(`RtPost`). The runtime does not own the result's 24 bytes, and they, the stack and the result's
+block are pairwise apart. -/
+def IntoProofPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi; let n := intoProofStack S
   ∃ σ' v, RtPost rt n σ σ'
       (fun p ↦ InRange out vecSize p ∨ InRange ps psSize p ∨ InRegions h.blocks p) m m' ∧
     BytesVecAt σ' m'.dmem out v (proof ++ openings.reverse.flatten) ∧
     LiveSwap σ σ' h.blocks (v.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (v.block 1) ∧
+    NotOwned σ' [(out, vecSize)] ∧ Disjoint ((out, vecSize) :: stackRegion m n :: v.block 1) ∧
     m'.df = false
 
 /-- **`into_proof`'s contract**: it returns as `IntoProofPost`, or stops when the proof's growth
@@ -232,6 +276,14 @@ def IntoProofSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (IntoProofPre rt S σ sponge proof openings h) (IntoProofPost rt S σ proof openings h)
 
 /-! ## The ingested code meets the contracts -/
+
+/-- `duplex`'s code, on a host that `placed` holds of, meets its contract. -/
+def DuplexCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed), DuplexSpec
+
+/-- `duplex`'s code, on a host that `placed` holds of, meets its contract on raw lanes. -/
+def DuplexRawCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed), DuplexRawSpec
 
 /-- `observe`'s ingested code, placed, meets its contract given `duplex`'s. -/
 def ObserveCorrect : Prop :=
@@ -248,8 +300,18 @@ def AddScalarCorrect : Prop :=
 /-- The contracts `add_root` calls: `duplex`'s and `do_reserve_and_handle`'s. -/
 def AddRootCallees [Host] (rt : Runtime) (S : Nat) : Prop := DuplexSpec ∧ ReserveSpec rt S
 
+/-- `add_root`'s code, on a host that `placed` holds of, meets its contract given its callees'. -/
+def AddRootCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (_hCallees : AddRootCallees rt S),
+    AddRootSpec rt S
+
 /-- The contracts `into_proof` calls: `do_reserve_and_handle`'s and `free`'s. -/
 def IntoProofCallees [Host] (rt : Runtime) (S : Nat) : Prop := ReserveSpec rt S ∧ FreeSpec rt S
+
+/-- `into_proof`'s code, on a host that `placed` holds of, meets its contract given its callees'. -/
+def IntoProofCorrect (placed : ∀ [Host], Prop) : Prop :=
+  ∀ [Host] (_hPlaced : placed) (rt : Runtime) (S : Nat) (_hCallees : IntoProofCallees rt S),
+    IntoProofSpec rt S
 
 end ProverAsm.Statement.TranscriptTier
 

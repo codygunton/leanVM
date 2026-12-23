@@ -50,8 +50,12 @@ in `ProverAsm.Statement.ProveCorrect`'s draft, until the entry points are ingest
 
 The calls that dispatch also write the workers' scratches (`ntt::scratch::SCRATCH`, lane B's `TlsScratch`, part
 of `PoolReady`): every worker's `SCRATCH` at `tbs i + Frames.scratchOff`, the dispatcher's block of thread-local
-storage `tbs 0` the contracts' `tb` (`Scratches`). A dispatch leaves them unstated (lane B's `ScratchFree`, among
-`DispatchMem`).
+storage `tbs 0` the contracts' `tb` (`Scratches`). A dispatch may rewrite them (lane B's `ScratchFree`, among
+`DispatchMem`) and leaves them holding some lines (`DispatchRt`'s `PoolReady`). A thread's first use of its
+`SCRATCH` (state byte `1`) registers the thread's destructor through std's
+`thread_local::destructors::linux_like::register`, which tail-calls `__cxa_thread_atexit_impl` and meets the
+runtime's `CxaThreadAtexitSpec` (`Register.register_spec`, `ProverX64V3Clmul/Code/Runtime/Register.lean`, lane B's
+`d03f8d2d55`).
 
 **Open trust gap.** The parameters of `Theorems` (`placed`, `Frames`, `commitAt`, `oodAt`, `commitLoc`,
 `oodLoc`) are free: `commitLoc.logN := fun _ ↦ 0` or `Frames.standard := 2^64` makes a field vacuous (its
@@ -113,9 +117,10 @@ address. -/
 def OffStack (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
   NoWrap a n ∧ Apart a n (rspOf m - BitVec.ofNat 64 S) (S + 8)
 
-/-- The regions `rs` are pairwise apart, each off the stack and none of the runtime's. -/
-def Regions (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
-  (∀ r ∈ rs, OffStack m S r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (off r.1 i)) ∧
+/-- The regions `rs` are pairwise apart, each off the stack, none of the runtime's and apart from its GOT slots
+(`GotApart`). -/
+def Regions [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
+  (∀ r ∈ rs, OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2) ∧
     rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
 /-- The address `p` is in one of the regions `rs`. -/
@@ -153,7 +158,7 @@ structure Scratches where
 
 /-- The bytes the scratches of `T` workers occupy: their cells and lines. -/
 def Scratches.regions (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
-  (List.range T).flatMap fun i ↦ scratchRegions (scratchCell (sc.tbs i) sc.off) (sc.lines i)
+  (List.range T).flatMap fun i ↦ [(scratchCell (sc.tbs i) sc.off, scratchCellBytes), lineBlock (sc.lines i)]
 
 /-- The heap blocks of the scratches' lines of `T` workers. -/
 def Scratches.blocks (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
@@ -165,6 +170,27 @@ the dispatcher's `WORKER_ID` at `cell` holds some worker; and the `T` workers' s
 def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolAt pool wp T d ∧ (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0) ∧
     TlsScratch σ T sc.tbs sc.off sc.lines d
+
+/-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
+(`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
+dispatcher's `WORKER_ID` (8 bytes at `cell`) and `GLOBAL_PANIC_COUNT` (8 bytes). The pool's memory is none
+of the other four; `TOPOLOGY`'s 20 bytes and `POOL`'s 12 do not wrap around; and no byte read is on the `S`
+bytes of stack or the return address (a callee's frame), the runtime's or a byte of its GOT slots (which
+`malloc`, `free` and the pool's `drain` may write, `RtPost`, `DispatchMem`), in a worker's scratch (which a
+claim may regrow), or in one of the regions `rs` the call writes. Without it a call could overwrite
+`TOPOLOGY`, `POOL`, the pool or the dispatcher's `WORKER_ID`, and the next dispatch read another pool
+(`DispatchRt`). The statics' padding (`TOPOLOGY`'s last 4 bytes, `POOL`'s last 4) is not covered: in the
+whole pinned assembly every reference to `TOPOLOGY` and `POOL` is at a fixed offset within `[0, 20)` and
+`[0, 12)`; the only sites that take their address are the cold `OnceLock::initialize` paths, which run only
+when the `Once` word is not `0`, and `PoolReady` keeps it `0`; so no code reads or writes the padding. -/
+def SharedApart [Kraken.Labels] (σ : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64)
+    (sc : Scratches) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  (∀ q, PoolMem pool wp T m.dmem q →
+      ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+        InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) ∧
+    NoWrap (addrOf topologyLabel) topoBytes ∧ NoWrap (addrOf poolLabel) poolStaticBytes ∧
+    ∀ q, DispatchReads pool wp T cell m.dmem q →
+      ¬ scratchRet m S q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ rs) q
 
 /-- `GLOBAL_PANIC_COUNT`, which the inlined mutex guards read (a nonzero count takes
 `panic_count::is_zero_slow_path`; `PoolAt` holds it at `0`), is apart from the stack and from the regions `rs` the
@@ -185,17 +211,40 @@ def DispatchMem (S : Nat) (σ : RtState) (pool wp : BitVec 64) (T : Nat) (sc : S
   scratch m S p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ PoolMem pool wp T m.dmem p ∨
     ScratchFree σ T sc.tbs sc.off sc.lines m.dmem p
 
-/-- The runtime after a call that dispatches: its invariant holds for `σ'`, the live blocks are apart from its
-memory and from each other, and every live block but the scratches' lines is still live. -/
-def DispatchRt (rt : Runtime) (σ σ' : RtState) (T : Nat) (sc : Scratches) (d : DataMem) : Prop :=
-  rt.Inv σ' d ∧ LiveApart σ' ∧ ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live
+/-- **The runtime and the pool after a call that dispatches**, from `m` to `m'`, the workers' scratches going from
+`sc`'s lines to `lines'`: the runtime's invariant holds for `σ'`, the live blocks are apart from its memory and
+from each other and mapped, its GOT slots hold its functions (`RtAt`); every live block but the scratches' old
+lines and the blocks `freed` the call may hand back is still live; the pool is ready for the next dispatch with
+the scratches holding `lines'` (`PoolReady`: `TOPOLOGY`, the pool between two dispatches, `NoPanic` in it, which
+the join re-establishes, lane B's `PoolAt.of_join`, the dispatcher's `WORKER_ID` word at `cell`, kept:
+`PubPre.of_join`, and `TlsScratch`, which the pool's dispatch gives back); no pool memory that was not the pool's
+before (the workers' array and the parkers' words unchanged), so what was apart from the pool's memory still is;
+the scratches' new lines, and the blocks live after the call that were not before it, in the memory the runtime
+could change (`RtMem`: the runtime's, the unmapped, an old line) or the blocks `freed` (as the pool's `RtStep`),
+so what was apart from those stays apart from them (`ScratchPre`, `SharedApart` at the next dispatch); and the
+runtime owns only what it owned, what was unmapped, the blocks `freed` and the scratches' old lines: the call
+gives it no other byte, so a caller's slot it wrote stays the caller's. -/
+def DispatchRt [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
+    (sc : Scratches) (freed : List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) :
+    Prop :=
+  RtAt rt σ' m'.dmem ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∉ freed → b ∈ σ'.live) ∧
+    PoolReady σ' T pool wp cell { sc with lines := lines' } m'.dmem ∧
+    (∀ q, PoolMem pool wp T m'.dmem q → PoolMem pool wp T m.dmem q) ∧
+    (∀ i < T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
+      RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) ∧
+    ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (freed ++ sc.blocks T) p
 
-/-- **The return of a call into code that dispatches**: the runtime after it (`DispatchRt`), the callee-saved
-registers and the mapped memory kept, and memory `d` up to `DispatchMem` and `W`. -/
-def DispatchPost (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
-    (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
-  DispatchRt rt σ σ' T sc m'.dmem ∧ Saved m m' ∧
-    SameOutside d m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
+/-- **The return of a call into code that dispatches**, its memory stated against `d`: the runtime and the pool
+after it (`DispatchRt`, the scratches holding `lines'`, no block freed), the callee-saved registers and the mapped
+memory kept, the direction flag clear (the caller's next callees, `free` and `memcpy` after `transform`, ask it),
+and memory `d` up to `DispatchMem` and `W`, but for the heap blocks handed out during the call and still live, no
+scratch line (`NewLive`, as the pool's `DrainPost`): their bytes are `d`'s, so that the blocks a claim allocates
+and keeps hold what `d` (its effect) says. -/
+def DispatchPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec 64) (T : Nat)
+    (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (m m' : MachineData) : Prop :=
+  ∃ lines', DispatchRt rt σ σ' pool wp cell T sc [] lines' m m' ∧ Saved m m' ∧ m'.df = false ∧
+    SameOutside d m'.dmem (fun p ↦ (DispatchMem S σ pool wp T sc m p ∧ ¬ NewLive σ σ' T sc.lines lines' p) ∨ W p)
 
 /-! ## `AdditiveNttF64::twiddle` -/
 
@@ -210,6 +259,192 @@ def twiddleTables : List (Label × List UInt8) :=
   [(".LCPI638_0", [0, 1, 2, 3].flatMap wordBytes), (".LCPI638_1", wordBytes 4), (".LCPI638_2", wordBytes 8),
     (".LCPI638_3", wordBytes 12), (".LCPI638_4", wordBytes 63), (".LCPI638_5", wordBytes 16)]
 
+/-- The sixteen bytes `standard` and `F64::inv` read with an aligned 16-byte move (`vmovdqa`): the carry-less
+products of the nibbles `0` to `15` by `0x1b`, the reduction of `x^64 + x^4 + x^3 + x + 1`. -/
+def nibbleReduceBytes : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]
+
+/-- A byte shuffle table of the same reduction, sixteen bytes: one lane of the tables `run_layers`' closures and the
+multilinear evaluations read. -/
+def reduceShuffleBytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
+
+/-- The 32 bytes the closures of `run_layers` read with `vmovdqa`: `reduceShuffleBytes` in both lanes. -/
+def layersShuffleBytes : List UInt8 := reduceShuffleBytes ++ reduceShuffleBytes
+
+/-- The label of `gf2_64::FROBENIUS`, the static `F64::inv` passes to `gf2_64::frobenius`. -/
+def frobeniusLabel : Label := "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS"
+
+/-- The square in `GF(2^64)` modulo `x^64 + x^4 + x^3 + x + 1` of the word `a < 2^64`: bit `i` of `a` at bit `2i`,
+then each bit `64 + i` from the top folded down by `x^64 = x^4 + x^3 + x + 1`. -/
+def gf64Square (a : Nat) : Nat :=
+  let sq := (List.range 64).foldl (fun acc i ↦ if a.testBit i then acc ||| 2 ^ (2 * i) else acc) 0
+  (List.range 64).reverse.foldl
+    (fun acc i ↦ if acc.testBit (64 + i) then acc ^^^ (0x1000000000000001b <<< i) else acc) sq
+
+/-- `frobenius_table(k)`'s basis, as `gf2_64.rs` builds it: word `j < 64` is `x^j` squared `k` times. -/
+def frobeniusBasis (k : Nat) : List Nat :=
+  (List.range 64).map fun j ↦ (List.range k).foldl (fun v _ ↦ gf64Square v) (2 ^ j)
+
+/-- `frobenius_table(k)` flattened, `table[p][n]` at `16 p + n`: the `xor` of the basis words `4p + b` for the
+bits `b < 4` of `n`, the `k`-th Frobenius power of nibble `n` at nibble position `p`. -/
+def frobeniusTable (k : Nat) : List Nat :=
+  let basis := frobeniusBasis k
+  (List.range 256).map fun idx ↦
+    (List.range 4).foldl (fun acc b ↦ if (idx % 16).testBit b then acc ^^^ basis.getD (4 * (idx / 16) + b) 0 else acc) 0
+
+/-- `FROBENIUS`'s 6144 bytes: `frobenius_table(6)`, `(12)` and `(24)`, 256 little-endian words each, as the
+compiler evaluates the `const fn` (`rodata.sh` compares them with the pinned assembly's data). -/
+def frobeniusBytes : List UInt8 :=
+  [6, 12, 24].flatMap fun k ↦ (frobeniusTable k).flatMap fun v ↦ wordBytes v.toUInt64
+
+/-- The tables `F64::inv`, which `standard` calls, reads beside `.LCPI747_0`: `FROBENIUS` (`frobeniusBytes`), whose
+three tables' addresses it passes to `gf2_64::frobenius`; 8-byte aligned in the assembly, read with unaligned moves. -/
+def frobeniusTables : List (Label × List UInt8) := [(frobeniusLabel, frobeniusBytes)]
+
+/-- `standard(dim)`'s constant pools, assembly lines 243153 to 243258 and 310878: the powers `2^0` to `2^47` four
+a table (`.LCPI615_0` to `.LCPI615_11`) and the lane indices `[0, 1, 2, 3]` (`.LCPI615_12`), 32-byte aligned
+(`vmovaps`, `vmovdqa`); the words `1`, `4`, `8`, `12`, `63`, `16` (`.LCPI615_13`, `.LCPI615_14`, `.LCPI615_16` to
+`.LCPI615_19`, `vpbroadcastq`); `nibbleReduceBytes` at `.LCPI615_15` and at `F64::inv`'s product lookup
+`.LCPI747_0` (lane B's `spillBytes`), 16-byte aligned. -/
+def standardPools : List (Label × List UInt8) :=
+  [(".LCPI615_0", [1, 2, 4, 8].flatMap wordBytes), (".LCPI615_1", [16, 32, 64, 128].flatMap wordBytes),
+    (".LCPI615_2", [256, 512, 1024, 2048].flatMap wordBytes),
+    (".LCPI615_3", [4096, 8192, 16384, 32768].flatMap wordBytes),
+    (".LCPI615_4", [65536, 131072, 262144, 524288].flatMap wordBytes),
+    (".LCPI615_5", [1048576, 2097152, 4194304, 8388608].flatMap wordBytes),
+    (".LCPI615_6", [16777216, 33554432, 67108864, 134217728].flatMap wordBytes),
+    (".LCPI615_7", [268435456, 536870912, 1073741824, 2147483648].flatMap wordBytes),
+    (".LCPI615_8", [4294967296, 8589934592, 17179869184, 34359738368].flatMap wordBytes),
+    (".LCPI615_9", [68719476736, 137438953472, 274877906944, 549755813888].flatMap wordBytes),
+    (".LCPI615_10", [1099511627776, 2199023255552, 4398046511104, 8796093022208].flatMap wordBytes),
+    (".LCPI615_11", [17592186044416, 35184372088832, 70368744177664, 140737488355328].flatMap wordBytes),
+    (".LCPI615_12", [0, 1, 2, 3].flatMap wordBytes), (".LCPI615_13", wordBytes 1), (".LCPI615_14", wordBytes 4),
+    (".LCPI615_16", wordBytes 8), (".LCPI615_17", wordBytes 12), (".LCPI615_18", wordBytes 63),
+    (".LCPI615_19", wordBytes 16), (".LCPI615_15", nibbleReduceBytes), (".LCPI747_0", nibbleReduceBytes)]
+
+/-- `standard(dim)`'s read-only data: its constant pools and `F64::inv`'s (`standardPools`), and `FROBENIUS`
+(`frobeniusTables`). -/
+def standardTables : List (Label × List UInt8) := standardPools ++ frobeniusTables
+
+/-- The read-only data of `run_layers` and the code that calls it: `twiddle`'s, and the shuffle table each of
+`run_layers`' three closures reads (`.LCPI635_0`, `.LCPI636_0`, `.LCPI637_0`, 32-byte aligned; assembly lines
+251663, 254753, 256316). -/
+def runLayersTables : List (Label × List UInt8) :=
+  twiddleTables ++ [(".LCPI635_0", layersShuffleBytes), (".LCPI636_0", layersShuffleBytes),
+    (".LCPI637_0", layersShuffleBytes)]
+
+/-- `transform`'s read-only data: `run_layers`', and the eight zero bytes whose address it takes
+(`.Lanon.8452a034753561ef8dfe2924a1481160.106`, assembly line 454101). -/
+def transformTables : List (Label × List UInt8) :=
+  runLayersTables ++ [(".Lanon.8452a034753561ef8dfe2924a1481160.106", List.replicate 8 0)]
+
+/-- `commit_keeping`'s read-only data: `standard`'s and `transform`'s. -/
+def commitTables : List (Label × List UInt8) := standardTables ++ transformTables
+
+/-! ## The vtables -/
+
+/-- The vtables `vs` of the pinned `.data.rel.ro`, each a vtable's label and the function its `call` slot holds:
+the slot holds the function (`VtableSlotAt`). A job's vtable is the one `parallel::drain` calls through
+(`JobAt`), a closure's the one its callee calls through; the rodata gate's `labels` name each vtable a
+contract's code reads. -/
+def VtablesAt [Kraken.Labels] (d : DataMem) (vs : List (Label × Label)) : Prop :=
+  ∀ v ∈ vs, VtableSlotAt d (addrOf v.1) vtableCall (Kraken.label! v.2)
+
+/-- The vtable of `ntt::stage::transpose_lane_major`'s `for_each_chunks_mut` job. -/
+def transposeLaneMajorVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.21"
+
+/-- The vtable of `DeepPass::in_place`'s `for_each_chunks_mut` job. -/
+def deepInPlaceVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.28"
+
+/-- The vtable of `AdditiveNttF64::hand_over`'s `for_each_chunks_mut` job. -/
+def handOverVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.29"
+
+/-- The vtable of `GatheredPass::run`'s job. -/
+def gatheredRunVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.35"
+
+/-- The vtable of `ntt::source::replicate`'s `for_each` job. -/
+def replicateVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.33"
+
+/-- The vtable of `DeepPass::with_message`'s job. -/
+def withMessageVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.34"
+
+/-- The vtables of the jobs `transform` and its callees publish, with their trampolines. -/
+def transformVtables : List (Label × Label) :=
+  [(transposeLaneMajorVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EKj1_NCINvB4_10chunks_mutB13_NCNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt5stage20transpose_lane_major0E0E0E0B3x_"),
+   (deepInPlaceVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64Kj1_NCINvB4_10chunks_mutB13_NCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt4deepNtB2y_8DeepPass8in_place0E0E0E0B2C_"),
+   (handOverVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64Kj1_NCINvB4_10chunks_mutB13_NCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6encodeNtNtB2C_8twiddles14AdditiveNttF649hand_over0E0E0E0B2E_"),
+   (gatheredRunVtableLabel,
+    "_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8gatheredNtB4_12GatheredPass3run0B8_"),
+   (replicateVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicates_0E0BI_"),
+   (withMessageVtableLabel,
+    "_RNCNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt4deepNtB4_8DeepPass12with_messages_0B8_")]
+
+/-- The vtable of `openings::built_rows`' `for_each_chunks_mut` job from `rows`' first closure. -/
+def builtRowsAVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.31"
+
+/-- The vtable of `openings::built_rows`' `for_each_chunks_mut` job from `rows`' second closure. -/
+def builtRowsBVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.32"
+
+/-- The vtable of `openings::Rebuild::run`'s job. -/
+def rebuildRunVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.36"
+
+/-- The vtables of the jobs `rows` and its callees publish, with their trampolines. -/
+def rowsVtables : List (Label × Label) :=
+  [(builtRowsAVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTQSINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64ERSjB30_EKj1_NCINvB4_10chunks_mutB13_NCNCINvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8openings10built_rowsNCINvMB3H_NtNtB3J_8twiddles14AdditiveNttF6413finished_rowsNCNvB4J_4rows0E0Es_0s0_0E0E0E0B3L_"),
+   (builtRowsBVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutTQSINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64ERSjB30_EKj1_NCINvB4_10chunks_mutB13_NCNCINvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8openings10built_rowsNCINvMB3H_NtNtB3J_8twiddles14AdditiveNttF6413finished_rowsNCNvB4J_4rowss0_0E0Es_0s0_0E0E0E0B3L_"),
+   (rebuildRunVtableLabel,
+    "_RNCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt8openingsNtB6_7Rebuild3run0Ba_")]
+
+/-- The vtable of `multilinear::fill_eq_table`'s `for_each_chunks_mut` job. -/
+def fillEqVtableLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.8"
+
+/-- The vtable of the job `fill_eq_table` publishes, with its trampoline. -/
+def fillEqVtables : List (Label × Label) :=
+  [(fillEqVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192EKj1_NCINvB4_10chunks_mutB13_NCNvNtB24_11multilinear13fill_eq_tables_0E0E0E0B24_")]
+
+/-- The vtable of `multilinear::mle_eval_par`'s `map_reduce` job. -/
+def mleEvalVtableLabel : Label := ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.2"
+
+/-- The vtable of the job `mle_eval_par` publishes, with its trampoline. -/
+def mleEvalVtables : List (Label × Label) :=
+  [(mleEvalVtableLabel,
+    "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192NCINvB4_10map_reduceBJ_NCNvNtBP_11multilinear12mle_eval_pars_0NCB29_0NCB29_s0_0E0Es_0BP_")]
+
+/-- The vtable of `commit_keeping`'s sink, the closure `prove_execution`'s commit fragment hands to `transform`. -/
+def commitSinkVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.188"
+
+/-- `commit_keeping`'s sink's vtable, with the closure its `call` slot holds. -/
+def commitVtables : List (Label × Label) :=
+  [(commitSinkVtableLabel,
+    "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_")]
+
+/-- The `dyn FnMut` vtable of the closure `OnceLock::initialize` hands to `Once::call` when
+`MerkleBuilder::absorb` first claims a block (`Progress::claim`'s `get_or_init`): drop, size `8`, align `8`, the
+`FnOnce` shim, and at `32` (`vtableCallMut`) `call_mut`, which `Once::call` calls (`OnceCallSpec`). -/
+def claimOnceVtableLabel : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.54"
+
+/-- The closure the `call_mut` slot of `claimOnceVtableLabel` holds: `call_once_force`'s closure, which
+allocates the flags. -/
+def claimOnceClosureLabel : Label :=
+  "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockINtNtCsgFX3jaOk65H_5alloc5boxed3BoxSINtNtNtCskADBYZwJmSU_4core4sync6atomic6AtomicbEEE10initializeNCINvB1a_11get_or_initNCNvMs0_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB3J_8Progress5claim0E0zE0E0B3L_"
+
+/-- The offset of a `dyn FnMut` vtable's `call_mut` slot. -/
+def vtableCallMut : Nat := 32
+
+/-- The `call_mut` slot of `claimOnceVtableLabel`, 8 bytes. -/
+def claimOnceSlot [Kraken.Labels] : BitVec 64 × Nat :=
+  (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut, 8)
+
+/-- `claimOnceVtableLabel`'s `call_mut` slot holds the closure (`VtableSlotAt`). -/
+def ClaimOnceVtableAt [Kraken.Labels] (d : DataMem) : Prop :=
+  VtableSlotAt d (addrOf claimOnceVtableLabel) vtableCallMut (Kraken.label! claimOnceClosureLabel)
+
 /-- `twiddle(&self, layer, block)`'s entry state: the table of `standard(dim)`, `dim ≤ 63`, at RDI, off the
 stack; `layer < dim` in RSI; `block < 2^layer` in RDX; its read-only data at its labels (`twiddleTables`). -/
 def TwiddlePre [Kraken.Labels] (dim layer block : Nat) (m : MachineData) : Prop :=
@@ -218,10 +453,11 @@ def TwiddlePre [Kraken.Labels] (dim layer block : Nat) (m : MachineData) : Prop 
       ∀ r ∈ nttRegions (reg m .rdi) ev tb dim, OffStack m twiddleStack r.1 r.2) ∧
     dim ≤ 63 ∧ (reg m .rsi).toNat = layer ∧ layer < dim ∧ (reg m .rdx).toNat = block ∧ block < 2 ^ layer
 
-/-- `twiddle`'s return: RAX the twiddle's word; memory as it was but for the stack below the entry RSP. -/
+/-- `twiddle`'s return: RAX the twiddle's word; memory as it was but for the stack below the entry RSP; the
+direction flag as it was. -/
 def TwiddlePost (dim layer block : Nat) (m m' : MachineData) : Prop :=
   reg m' .rax = (twiddleOf dim layer block).lane.toBitVec ∧
-    SameOutside m.dmem m'.dmem (scratch m twiddleStack) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (scratch m twiddleStack) ∧ Saved m m' ∧ m'.df = m.df
 
 /-- **`twiddle`'s contract.** -/
 def TwiddleSpec [Host] : Prop :=
@@ -229,16 +465,24 @@ def TwiddleSpec [Host] : Prop :=
 
 /-! ## `AdditiveNttF64::standard` -/
 
-/-- `standard(dim)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the result's 48 bytes at RDI
-mapped, off the stack and not the runtime's, `1 ≤ dim ≤ 63` in RSI. -/
-def StandardPre (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ Regions σ m S [(reg m .rdi, nttBytes)] ∧
+/-- `standard(dim)`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `malloc`, `memcpy` and `F64::inv` need): the runtime at `σ`, the result's 48 bytes at RDI
+mapped, `1 ≤ dim ≤ 63` in RSI; its read-only data at its labels (`standardTables`). The result and the tables are
+apart, off the stack and not the runtime's. -/
+def StandardPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m : MachineData) : Prop :=
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) nttBytes ∧ TablesAt m S standardTables ∧
+    Regions σ m S ((reg m .rdi, nttBytes) :: tableRegions standardTables) ∧
     (reg m .rsi).toNat = dim ∧ 1 ≤ dim ∧ dim ≤ 63
 
 /-- `standard`'s return: the table of `standard(dim)` at the result, its two buffers fresh heap blocks;
-memory changed only in the result, the runtime's memory, what was unmapped and the stack. -/
-def StandardPost (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ KeepsLive σ σ' ∧
+memory changed only in the result, the runtime's memory, what was unmapped and the stack; the call gives the
+runtime nothing (`NoGift`: `RtPost` alone would let it own the result, which `standard` only writes, and an
+inlining fragment's frame holds the result, which must stay none of the runtime's); the direction flag clear (the
+caller's next callee, `malloc` in `commit_keeping`, asks it). -/
+def StandardPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
+  ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ NoGift σ σ' m ∧ m'.df = false ∧
+    KeepsLive σ σ' ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
     Fresh S σ σ' m m' tb (tableBytes * dim)
 
@@ -270,12 +514,14 @@ def RunLayersArgs.rowsOut (a : RunLayersArgs) : List Nat :=
 of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as long, at RCX, R8 (a null
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
 of rows of the sub-block in order, repeats allowed as `finished_rows` passes them, null for `None`) on the
-stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`).
+stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); the direction
+flag clear (it calls `memcpy`) and RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables apart from the
 buffer. -/
 def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
-  StackOk m S ∧ TablesAt m S twiddleTables ∧ ApartTables a.bufPtr (8 * a.buf.length) twiddleTables ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
     (∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, OffStack m S r.1 r.2) ∧
     ∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
@@ -379,18 +625,34 @@ def SinkJob.Steps (j : SinkJob) : Prop :=
       (∀ g, g ≠ f → ¬ j.Done d g → ¬ j.Done (j.eff f xs d) g) ∧
       ∀ k g n, g ≠ f → j.Fits k g n d → j.Fits k g n (j.eff f xs d)
 
+/-- No scratch lines: the sink neither reads nor regrows a worker's scratch. -/
+def noLines : Nat → BitVec 64 × Nat := fun _ ↦ scratchEmpty
+
 /-- **The sink's contract**, with `S` bytes of stack, for every state `σ` of the runtime `rt`: called on the
-rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv`, it returns with
-memory `eff first xs` up to `Same`, but for its stack, the runtime's invariant kept for some `σ'` that keeps
-every live block (it may allocate: the Merkle builder's `OnceLock`), and the callee-saved registers kept. A
-plain `Spec`, as the pool's `JobSpec`: the calls it panics on are outside its precondition. -/
-def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) : Prop :=
-  ∀ σ k first xs, Spec sink.entry
+rows `xs` from row `first`, a block of `2^k` rows that fits and is not done, with `Inv`, the direction flag clear
+and RSP `8` modulo `16`; with the job's bytes `J` and heap `H` (the ones `transform` hands the pool:
+`TransformPre`, `JobSpec`) off its stack, none of the runtime's and apart from its GOT slots, the heap's
+blocks live, and the rows off its stack, none of the runtime's, apart from its GOT slots and from `J` (as
+`ClaimPre`, `OffRt` and `JobHeap` give the trampoline); it either reaches a stop entry (a failed allocation's
+`handle_error`) or returns to the
+runtime at some `σ'` (`RtAt`) that keeps every live block and owns only what `σ` owned or was unmapped (it may
+allocate: the Merkle builder's `OnceLock`), with memory `eff first xs` up to `Same` but for the pool's frame of
+a claim that calls the runtime (`RtFrame`: its stack, and the runtime's and unmapped memory but for the blocks
+it allocated and keeps), and the callee-saved registers kept; as the pool's `JobSpec` asks of a claim. -/
+def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
+  ∀ σ k first xs, SpecOrStop sink.entry
     (fun m ↦ RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
       (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧
-      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false)
-    (fun m m' ↦ (∃ d, j.Same d (j.eff first xs m.dmem) ∧ SameOutside d m'.dmem (scratch m S)) ∧
-      (∃ σ', rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ KeepsLive σ σ') ∧ Saved m m' ∧ m'.df = false)
+      ¬ j.Done m.dmem first ∧ j.Fits k first xs.length m.dmem ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+      (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, J p → ¬ σ.own p ∧ GotApart p 1) ∧
+      (∀ b ∈ H m.dmem, b ∈ σ.live) ∧
+      OffStack m S (reg m .rdx) (8 * xs.length) ∧ (∀ i < 8 * xs.length, ¬ σ.own (off (reg m .rdx) i)) ∧
+      GotApart (reg m .rdx) (8 * xs.length) ∧ ∀ i < 8 * xs.length, ¬ J (off (reg m .rdx) i))
+    (fun m m' ↦ (∃ σ', (∃ d, j.Same d (j.eff first xs m.dmem) ∧
+        SameOutside d m'.dmem (RtFrame S σ σ' 0 noLines noLines m)) ∧
+      RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
+        Saved m m' ∧ m'.df = false)
 
 /-! ### Admissible over blocks -/
 
@@ -401,16 +663,23 @@ def claimEff (be : Nat → DataMem → DataMem) (c : Claim) (d : DataMem) : Data
 /-- **The sink's calls are admissible for the pool's contract** (`DrainSpec`'s inputs), with claims of blocks
 `be i`: up to `Same` a renaming of the blocks they allocate (`UpToBlocks`), confined to footprints
 (`Confined`) within the job's bytes `J` that write none of the regions `rs`, the sink's invariant `Inv`
-framed by them (`InvFrame`), `Inv` and each claim's readiness `Ready` kept by `Same` (`InvSame`, `ReadySame`), and
+framed by them (`InvFrame`), `Inv` and each claim's readiness `Ready` kept by `Same` (`InvSame`, `ReadySame`) and by
+any change to the memory the dispatch leaves unstated, `Free` (`FreeFrame`: the workers' scratches the transform's
+dispatch passes the pool; the Merkle sink's `Same`, `MerkleSame`, is taken with that same `Free`), the job's
+bytes `J` off the runtime's memory, its GOT slots and the `T` workers' scratches `sc` (`OffRt`, as `drain`'s
+precondition asks), and
 either race-free with commuting concurrent claims, each claim's readiness
 `Ready` framed by the others (`ReadyFrame`), or linearizable from `Pre` with claim-local state
 (`ProverAsm.Runtime.Linearizable`), each claim's readiness kept by the others' steps (`ReadySteps`). -/
-def SinkAdmissible (T : Nat) (cell : BitVec 64) (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
-    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
+def SinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+    (be : Nat → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
+    (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
     (rs : List (BitVec 64 × Nat)) : Prop :=
   ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
     UpToBlocks (claimEff be) Same B P ∧ Confined (claimEff be) W R cell ∧ InvFrame Inv W ∧
-    InvSame Same Inv ∧ ReadySame Same Ready ∧ (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
+    InvSame Same Inv ∧ ReadySame Same Ready ∧ FreeFrame (claimEff be) Inv Ready Free ∧
+    (∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) ∧
+    (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
     ((∃ A, RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧ ReadyFrame Ready W) ∨
       ∃ (L : Type) (steps : Claim → List (DataMem × L → DataMem × L)) (l0 : Claim → L),
         Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Ready steps)
@@ -472,30 +741,41 @@ def TransformArgs.claimReady (a : TransformArgs) (j : SinkJob) (k : Nat) (c : Cl
 def TransformArgs.blockEff (a : TransformArgs) (j : SinkJob) (k i : Nat) : DataMem → DataMem :=
   j.eff (a.firstRow + i * 2 ^ k) (blockRows a.N a.start a.numNtts k a.lane (a.firstRow + i * 2 ^ k))
 
-/-- `transform`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
+/-- `transform`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the
+System V ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`); the result's 48 bytes at RDI; the table of `standard(N)` at RSI; the window at RDX over
 `windowRows` rows, aligned, inside the domain: the whole domain, `2^N` rows, or half of it when the plan
 rebuilds from the lanes (`RebuildsFromLanes`, with the pool's `T` threads), as the callers pass it
 (`encode_interleaved_with` the whole domain; `encode_lane_major` the whole domain, or its halves when it keeps
 nothing and the plan rebuilds from the lanes); `start ≥ 1` in RCX; at R8
 the source `Lanes` (tag `3`) of the message, `0 < nLanes ≤ numNtts`, `2^(N - start)` words a lane; the sink's
-environment in R9 and its vtable in the first stack word, its `call` slot the trampoline; `twiddle`'s tables
-(`run_layers`' closures call it). The sink's job is ready for the window (`SinkJob.Ready`), takes each block of
+environment in R9 and its vtable in the first stack word, its `call` slot the trampoline (`VtableSlotAt`);
+`twiddle`'s tables (`run_layers`' closures call it); the vtables of the jobs it publishes (`transformVtables`).
+The sink's job is ready for the window (`SinkJob.Ready`), takes each block of
 the plan's size `blockLog T` (`Fits`), its bytes `J` are apart from the stack, and its calls on blocks of that
-size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch).
+size are admissible (`SinkAdmissible`, its writes apart from the arguments, the tables and the scratch, its
+thread-local memory `Free` the workers' scratch cells alone, not their lines: an old line is the runtime's
+memory, and a line a claim regrows, or a block a claim allocates and keeps (even at an old line's address),
+is framed by the dispatch's `NewLive`, so it is the sink's effect's).
 `defer_deep`, the second stack word in the Rust, is constant-folded to `true` (both callers, `encode_lane_major`
 and `encode_interleaved_with`, pass `true` where `REBUILD_OVER_STORE`; the call sites store only `(%rsp)` and
 the code reads only entry RSP `+ 8`). No thread has panicked, and the counter is apart from what the call and
 the sink write (`PanicFree`); the tables and the counter are none of the runtime's or the pool's (`RodataSafe`).
-The regions, the tables among them, are apart, off the stack and none of the runtime's. -/
+The pool's memory and the statics a dispatch reads are apart from what the call and the sink write
+(`SharedApart`, the sink's bytes `J`). The regions, the tables among them, are apart, off the stack and none of
+the runtime's. The job's heap `H` (the blocks the sink's claims keep, read from memory) reads only `J` and its
+blocks (`HeapReads`), and is live and off the runtime's state and the stack (`HeapPre`), as the pool's `JobSpec`
+takes them. -/
 def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (m : MachineData) :
+    (sc : Scratches) (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   let k := a.blockLog T
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ j.Ready a.firstRow a.windowRows m.dmem ∧
   (∀ p, scratchRet m S p → ¬ J p) ∧
   (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
-  TablesAt m S twiddleTables ∧
+  TablesAt m S transformTables ∧ VtablesAt m.dmem transformVtables ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
     reg m .rdx = a.win ∧ WindowAt m.dmem a.win a.w (a.windowRows * a.numNtts) a.numNtts a.firstRow ∧
     (reg m .rcx).toNat = a.start ∧ 1 ≤ a.start ∧ a.start ≤ a.N ∧ a.N ≤ 63 ∧
@@ -508,15 +788,18 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     a.nLanes ≤ a.numNtts ∧
     reg m .r9 = a.sink.data ∧ a.sink.data ≠ 0 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧
     stackArg m 1 = a.sink.vtable.toNat ∧
-    ProverAsm.Runtime.WordAt m.dmem (off a.sink.vtable vtableCall) 8 a.sink.entry.toBitVec.toNat ∧
+    VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) ∧
-    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables) ∧
+    Regions σ m S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
+    ScratchPre T sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) ∧
     PanicFree S (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
-    (∀ p, InRange TranscriptTier.panicCountAddr 8 p → ¬ J p) ∧
-    SinkAdmissible T cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
-      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions twiddleTables ++ sc.regions T)
+    RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
+    SharedApart σ S pool wp T cell sc (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables) m ∧
+    (∀ p, InRange TranscriptTier.panicCountAddr 8 p ∨ DispatchShared pool wp T cell m.dmem p → ¬ J p) ∧
+    SinkAdmissible σ T sc cell (a.blockEff j k) j.Same (j.Ready a.firstRow a.windowRows) j.Inv J (a.claimReady j k)
+      (fun p ↦ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p)
+      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++ sc.regions T) ∧
+    HeapReads J H ∧ HeapPre S σ T sc.tbs sc.off sc.lines H m
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
@@ -524,15 +807,16 @@ def TransformPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
 window holding the codeword's rows, or, deferred, their state before the layers from `deep_start`
 (`beforeDeepAt`); the sink called once on each block of `2^k` finished rows of the codeword (`k` the plan's
 `blockLog T`), in some order, and memory those calls' effects up to `Same`, but for the window, the result, and
-what code that dispatches may write. -/
-def TransformPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+what code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
+dispatch (`DispatchPost`'s `DispatchRt`: `commit_keeping` calls `transform` once a window). -/
+def TransformPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : TransformArgs) (j : SinkJob) (m m' : MachineData) : Prop :=
   let len := a.windowRows * a.numNtts
   let res := reg m .rdi
   let k := a.blockLog T
   ∃ σ', ∃ deferred : Bool, ∃ deep maxG bs d, Blocks a.firstRow a.windowRows k bs ∧
     j.Same d (sinkRun j.eff a.N a.start a.numNtts k a.lane bs m.dmem) ∧
-    DispatchPost rt S σ σ' pool wp T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d m m' ∧
+    DispatchPost rt S σ σ' pool wp cell T sc (fun p ↦ InRange res 48 p ∨ InRange a.w (8 * len) p) d m m' ∧
     UsizeAt m'.dmem res a.N ∧ UsizeAt m'.dmem (off res 8) a.numNtts ∧ UsizeAt m'.dmem (off res 16) a.start ∧
     UsizeAt m'.dmem (off res 24) deep ∧ UsizeAt m'.dmem (off res 32) maxG ∧ a.start ≤ deep ∧ deep ≤ a.N ∧
     BytesAt m'.dmem (off res 40) [if deferred = true then 1 else 0] ∧
@@ -544,12 +828,16 @@ def TransformPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : B
 
 /-- **`transform`'s contract**, for a lane-major message and a sink, on a pool of `T` threads whose dispatcher's
 `WORKER_ID` is at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`: for a sink
-that meets its contract (with `Ss` bytes of stack) and whose calls keep its invariant, its done blocks and the other
-blocks' fit (`SinkJob.Steps`). -/
+that meets its contract (with `Ss` bytes of stack, the job's bytes `J` and heap `H`) and whose calls keep its
+invariant, its done blocks and the other blocks' fit (`SinkJob.Steps`). Among `transform`'s obligations toward
+the sink's contract: each call hands the sink its block's rows in the window, off the calling worker's stack,
+none of the runtime's, apart from its GOT slots and from `J` (`SinkSpec`'s rows clauses); the pool's trampoline
+gives the stack, `J` and `H` clauses from its own (`ClaimPre`, `OffRt`, `JobHeap`). -/
 def TransformSpec [Host] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J, sc.tbs 0 = tb → sc.off = off → SinkSpec rt Ss a.sink j →
-    j.Steps → SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J)
-      (TransformPost rt S σ T pool wp sc a j)
+  ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
+    SinkSpec rt Ss a.sink j J H →
+    j.Steps → SpecOrStop (Kraken.label! transformLabel) (TransformPre rt S σ T pool wp cell sc a j J H)
+      (TransformPost rt S σ T pool wp cell sc a j)
 
 /-! ## `AdditiveNttF64::rows` -/
 
@@ -559,33 +847,42 @@ def rowsRegions (m : MachineData) (msgLen nPos : Nat) (ev tb : BitVec 64) (N : N
   [(reg m .rdi, 24), (reg m .rdx, codewordBytes), (reg m .rcx, 8 * msgLen), (reg m .r9, 8 * nPos)] ++
     (CodewordBuf m.dmem (reg m .rdx)).toList ++ nttRegions (reg m .rsi) ev tb N
 
-/-- `rows`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers' scratches
+/-- `rows`'s entry state, with `S` bytes of stack, the direction flag clear and RSP `8` modulo `16` (the System V
+ABI's entry, which `drain` needs): the runtime at `σ`, the pool set up with the workers' scratches
 `sc`; the result's 24 bytes at RDI; the table of `standard(N)` at RSI; at RDX the codeword of an encode on `2^N` positions
 from `start`, `numNtts` lanes a row, of the lanes' messages `lane`; the lane-major message `msg` at RCX, R8; the
 sorted positions, below `2^N` and at least one, at R9 and the first stack word; `twiddle`'s tables, apart from
-the regions, none of the runtime's or the pool's (`RodataSafe`). -/
+the regions; the vtables of the jobs it publishes (`rowsVtables`). No thread has panicked, and the counter is
+apart from what the call writes (`PanicFree`); the tables and the counter are none of the runtime's or the
+pool's (`RodataSafe`); the pool's memory and the statics a dispatch reads are apart from what the call writes
+(`SharedApart`). -/
 def RowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (N start numNtts : Nat) (lane : Nat → Array K) (msg : List K)
     (positions : List Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
   ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb N ∧
     CodewordAt m.dmem (reg m .rdx) N start numNtts lane msg ∧
     (reg m .r8).toNat = msg.length ∧ KsAt m.dmem (reg m .rcx) msg ∧
     stackArg m 1 = positions.length ∧ 0 < positions.length ∧
     (∀ i (h : i < positions.length), UsizeAt m.dmem (off (reg m .r9) (8 * i)) positions[i]) ∧
     positions.Pairwise (· ≤ ·) ∧ (∀ q ∈ positions, q < 2 ^ N) ∧ 0 < numNtts ∧ N ≤ 63 ∧
-    Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S twiddleTables ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables) ∧
-    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables) ∧
-    ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions twiddleTables)
+    Mapped m.dmem (reg m .rdi) 24 ∧ Mapped m.dmem (off (rspOf m) 8) 8 ∧ TablesAt m S runLayersTables ∧
+    VtablesAt m.dmem rowsVtables ∧
+    RodataSafe σ pool wp T m.dmem (tableRegions runLayersTables ++ [(TranscriptTier.panicCountAddr, 8)]) ∧
+    Regions σ m S (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
+    ScratchPre T sc (rowsRegions m msg.length positions.length ev tb N ++ tableRegions runLayersTables) ∧
+    PanicFree S (rowsRegions m msg.length positions.length ev tb N ++ sc.regions T) m ∧
+    SharedApart σ S pool wp T cell sc (rowsRegions m msg.length positions.length ev tb N ++
+      tableRegions runLayersTables) m
 
 /-- `rows`'s return: at the result a `Vec<F64>` in a fresh heap block holding, for each position in order, its
 row's `numNtts` lanes of the codeword; memory changed only in the result and what code that dispatches may
-write. -/
-def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+write; the pool ready for the next dispatch (`DispatchRt`). -/
+def RowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (N start numNtts : Nat) (lane : Nat → Array K) (positions : List Nat) (m m' : MachineData) : Prop :=
   let out := positions.flatMap fun q ↦ (List.range numNtts).map fun l ↦ codewordAt N start lane q l
-  ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp T sc (InRange (reg m .rdi) 24) m.dmem m m' ∧
+  ∃ σ' ptr cap, DispatchPost rt S σ σ' pool wp cell T sc (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange ptr (8 * cap) p)
+      m.dmem m m' ∧
     VecKAt m'.dmem (reg m .rdi) ptr out ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap)
 
@@ -594,7 +891,7 @@ storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
 def RowsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) N start numNtts lane msg positions, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! rowsLabel) (RowsPre rt S σ T pool wp cell sc N start numNtts lane msg positions)
-      (RowsPost rt S σ T pool wp sc N start numNtts lane positions)
+      (RowsPost rt S σ T pool wp cell sc N start numNtts lane positions)
 
 /-! ## The inlined steps: `whir::commit_keeping` and `pcs::ood::ood_sample` -/
 
@@ -618,13 +915,30 @@ abbrev LiveSlots := MachineData → List (BitVec 64 × Nat × Nat)
 def SlotsAt (slots : List (BitVec 64 × Nat × Nat)) (d : DataMem) : Prop :=
   ∀ s ∈ slots, ProverAsm.Runtime.WordAt d s.1 s.2.1 s.2.2
 
+/-- **The enclosing function's frame at a fragment's start**: the `size` bytes from RSP (the frame the
+function's prologue allocated, its slots the fragment reads and writes) are data memory, do not wrap, and
+with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's and in no
+worker's scratch; the pool's memory and the statics a dispatch reads are off the `S` bytes of stack its callees
+may write and the return address, none of the runtime's, and apart from the frame and the regions `rs` the
+fragment writes, and `TOPOLOGY`'s 20 bytes (which `num_threads()` reads, after the fragment's first calls) do
+not wrap (`SharedApart`); the frame holds no byte of the runtime's GOT slots (`GotApart`, which the callees'
+`Regions` ask of the frame's slots they are given); the `S` bytes of stack below RSP and the return address are
+in no worker's scratch (a callee writes them, and the pool's next dispatch reads the scratches, `PoolReady`). -/
+def FragmentFrame [Kraken.Labels] (σ : RtState) (pool wp cell : BitVec 64) (T : Nat) (sc : Scratches)
+    (S size : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+  let f := rspOf m - BitVec.ofNat 64 8
+  8 ≤ (rspOf m).toNat ∧ NoWrap (rspOf m) size ∧ Mapped m.dmem (rspOf m) size ∧
+    (∀ i < size + 8, ¬ σ.own (off f i) ∧ ¬ InRegions (sc.regions T) (off f i)) ∧
+    SharedApart σ S pool wp T cell sc ((f, size + 8) :: rs) m ∧
+    GotApart f (size + 8) ∧ ∀ p, scratchRet m S p → ¬ InRegions (sc.regions T) p
+
 /-- Where `commit_keeping`'s arguments and result are in the inlining function's state at the fragment's start:
 the message's address and word count, `log_n`, `log_inv_rate`, and the result's fields, the commitment's root
 and `ProverData`'s table, codeword, `row_words` and tree; the enclosing frame's slots the fragment clobbers
 (`frame`); the registers live at `stop` with their values (`regs`); the frame's slots the fragment writes
-that the code after it reads, with their values (`slots`); and what the fragment reads of the state before it
-beyond its arguments (`liveIn`: registers and frame words the enclosing function set). `proveCommitLoc` is
-`prove_execution`'s. -/
+that the code after it reads, with their values (`slots`); what the fragment reads of the state before it
+beyond its arguments (`liveIn`: registers and frame words the enclosing function set); and the enclosing frame's
+size from RSP (`frameBytes`). `proveCommitLoc` is `prove_execution`'s. -/
 structure CommitLoc where
   msg : MachineData → BitVec 64
   msgLen : MachineData → Nat
@@ -639,6 +953,7 @@ structure CommitLoc where
   regs : LiveRegs
   slots : LiveSlots
   liveIn : MachineData → Prop
+  frameBytes : Nat
 
 /-- The leaves' row width of a commitment of `nLanes` lanes: whole groups of eight lanes, at most `64`. -/
 def rowWordsOf (nLanes : Nat) : Nat := min ((nLanes + 7) / 8 * 8) 64
@@ -651,36 +966,51 @@ def CommitLoc.results (loc : CommitLoc) (m : MachineData) : List (BitVec 64 × N
   [(loc.root m, 32), (loc.ntt m, nttBytes), (loc.codeword m, codewordBytes), (loc.rowWords m, 8),
     (loc.tree m, cutTreeBytes)]
 
-/-- `commit_keeping`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
-scratches `sc`; the message `msg` of `nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`,
-`1 ≤ ρ`, `logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
-and the result's fields; the live-ins; `twiddle`'s tables; no thread has panicked (`PanicFree`); the tables and
-the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields and the tables are apart,
-off the stack, none of the runtime's. -/
+/-- `commit_keeping`'s entry state, inlined: with `S` bytes of stack, the direction flag clear and RSP `0` modulo
+`16` (the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as
+`drain` needs); the enclosing frame (`FragmentFrame`, of `loc.frameBytes` bytes, apart from the runtime's GOT
+slots, with the pool's memory and the statics a dispatch reads apart from it, the message, the result's fields,
+the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up with the workers' scratches `sc`; the message `msg` of
+`nLanes` whole lane blocks of `2^(logN - 6)` words, `1 ≤ nLanes ≤ 64`, `6 < logN`, `1 ≤ ρ`,
+`logN - 6 + ρ ≤ 63`; the result's fields mapped; the frame's slots mapped and apart from the message
+and the result's fields; the live-ins; `twiddle`'s tables; the vtables of the sink it hands to `transform` and of
+the jobs `transform` publishes (`commitVtables`, `transformVtables`); the `call_mut` slot of the vtable of the closure
+that initializes the Merkle builder's flags, which `absorb` hands to `Once::call` (`ClaimOnceVtableAt`); the round
+constants, which `keccak_f` reads when the fragment hashes the tree (`RcAt`); no thread has panicked
+(`PanicFree`); the tables, the round constants and
+the counter none of the runtime's or the pool's (`RodataSafe`). The message, the fields, the tables and the round
+constants are apart, off the stack, none of the runtime's. -/
 def CommitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m
-  let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions twiddleTables
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S twiddleTables ∧
+  let rs := (loc.msg m, 8 * msg.length) :: loc.results m ++ tableRegions commitTables ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
+  FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S commitTables ∧
+    VtablesAt m.dmem (commitVtables ++ transformVtables) ∧ ClaimOnceVtableAt m.dmem ∧ TranscriptTier.RcAt m.dmem ∧
     KsAt m.dmem (loc.msg m) msg ∧ loc.msgLen m = msg.length ∧ 6 < logN ∧ 1 ≤ ρ ∧ logN - 6 + ρ ≤ 63 ∧
     (∃ nLanes, msg.length = nLanes * 2 ^ (logN - 6) ∧ 1 ≤ nLanes ∧ nLanes ≤ 64) ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.results m, Mapped m.dmem r.1 r.2) ∧
     (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions twiddleTables ++ [(TranscriptTier.panicCountAddr, 8)])
+    RodataSafe σ pool wp T m.dmem (tableRegions commitTables ++
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
 
 /-- `commit_keeping`'s result: the root of the tree of `committedWord` at `root`; at `ntt` the table of
 `standard(logN - 6 + ρ)`; at `codeword` the codeword of the encode from layer `ρ` of the lanes `laneMsg` of
 the message, `rowWords` a row; `rowWords` at `rowWords`; at `tree` the tree of `committedWord`, cut at its
 cut. The result's heap blocks are fresh; memory changes only in the result's fields, the frame's slots and what
-code that dispatches may write; RSP is as at the start, and the live registers and slots hold their values. -/
-def CommitPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+code that dispatches may write; the pool, `TOPOLOGY` and the `WORKER_ID` word at `cell` ready for the next
+dispatch (`DispatchRt`'s `PoolReady`: `ood_sample`'s dispatches follow, `OodPre` asks it); RSP is as at the
+start, and the live registers and slots hold their values. -/
+def CommitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : CommitLoc) (msg : List K) (m m' : MachineData) : Prop :=
   let logN := loc.logN m; let ρ := loc.rate m; let N := logN - 6 + ρ
   let nLanes := msg.length / 2 ^ (logN - 6); let rw := rowWordsOf nLanes
   let word := committedWord logN ρ msg
   ∃ σ' ev tb np, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    DispatchRt rt σ σ' T sc m'.dmem ∧ Kept m.dmem m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [] lines' m m') ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions (loc.results m) p ∨ InRegions (loc.frame m) p) ∧
     DigestsAt m'.dmem (loc.root m) [treeRoot N word] ∧
@@ -699,11 +1029,12 @@ def CommitSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat)
     (loc : CommitLoc) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
-    FragmentOrStop start stop (CommitPre rt S σ T pool wp cell sc loc msg) (CommitPost rt S σ T pool wp sc loc msg)
+    FragmentOrStop start stop (CommitPre rt S σ T pool wp cell sc loc msg)
+      (CommitPost rt S σ T pool wp cell sc loc msg)
 
 /-- Where `ood_sample`'s arguments and result are at the fragment's start: the `ProverState`, the stack's
-address and word count, `log_n`, the claim, the enclosing frame's slots the fragment clobbers, and the
-registers live at `stop` with their values. -/
+address and word count, `log_n`, the claim, the enclosing frame's slots the fragment clobbers, the
+registers live at `stop` with their values, and the enclosing frame's size from RSP (`frameBytes`). -/
 structure OodLoc where
   ps : MachineData → BitVec 64
   stack : MachineData → BitVec 64
@@ -712,6 +1043,7 @@ structure OodLoc where
   claim : MachineData → BitVec 64
   frame : MachineData → List (BitVec 64 × Nat)
   regs : LiveRegs
+  frameBytes : Nat
 
 /-- The `n` challenges a sponge draws one after the other, and the sponge it leaves. -/
 def sampledN : Sponge → Nat → List E × Sponge
@@ -735,41 +1067,61 @@ def OodLoc.regions (loc : OodLoc) (m : MachineData) (buf : BitVec 64) (cap0 stac
     List (BitVec 64 × Nat) :=
   [(loc.ps m, 288), (buf, cap0), (loc.stack m, 8 * stackLen), (loc.claim m, stackClaimBytes)]
 
-/-- `ood_sample`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
-scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge` (`Transcript.Layout`) with no grind's
-challenge waiting and whose proof so far is `proof`, in the live heap block of `cap0` bytes at `buf`; the
-stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes mapped; the frame's slots
-mapped and apart from the arguments; no thread has panicked (`PanicFree`), the counter none of the runtime's or the
-pool's (`RodataSafe`). The arguments are apart, off the stack,
-none of the runtime's. -/
+/-- The read-only data the `ood_sample` fragment's callees read, assembly lines 312272 to 314789 and 460534: the
+reduction's shuffle table, one lane (`.LCPI751_0` of `mle_eval`, `.LCPI756_0` of `mle_eval_par`'s closure,
+`.LCPI758_1` of `fill_eq_doubling`, `.LCPI761_0` of `fold_ladder`; 16-byte aligned) or both
+(`.LCPI758_0` of `fill_eq_doubling`, `.LCPI759_0` of the `for_each_chunks_mut` closure; 32-byte aligned), and the
+24 bytes `fill_eq_doubling` loads, a one and sixteen zero bytes (`.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51`). -/
+def oodTables : List (Label × List UInt8) :=
+  [(".LCPI751_0", reduceShuffleBytes), (".LCPI756_0", reduceShuffleBytes), (".LCPI758_0", layersShuffleBytes),
+    (".LCPI758_1", reduceShuffleBytes), (".LCPI759_0", layersShuffleBytes), (".LCPI761_0", reduceShuffleBytes),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", wordBytes 1 ++ List.replicate 16 0)]
+
+/-- `ood_sample`'s entry state, inlined: with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`
+(the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as `drain`
+needs); the enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from
+it, the arguments, the tables, the round constants and the frame's slots); the runtime at `σ`, the pool set up
+with the workers' scratches `sc`; a `ProverState` at `ps` whose sponge is a state of `sponge`
+(`Transcript.Layout`) with no grind's challenge waiting and whose proof so far is `proof`, in the live heap block
+of `cap0` bytes at `buf`; the stack's words `stack`, at most `2^logN`; `1 ≤ logN ≤ 63`; the claim's 56 bytes
+mapped; the frame's slots mapped and apart from the arguments; its callees' read-only data (`oodTables`) and
+the vtables of the jobs they publish (`mleEvalVtables`, `fillEqVtables`); the round constants, which the
+sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the tables, the round constants and the
+counter none of the runtime's or the pool's (`RodataSafe`). The arguments, the tables and the round constants are
+apart, off the stack, none of the runtime's. -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
-  let rs := loc.regions m buf cap0 stack.length
-  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+  let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ TablesAt m S oodTables ∧
+    VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
     Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧ sponge.ground = none ∧
     ProofBytesAt m.dmem (loc.ps m) buf proof ∧ (buf, cap0) ∈ σ.live ∧ proof.length ≤ cap0 ∧
     KsAt m.dmem (loc.stack m) stack ∧ loc.stackLen m = stack.length ∧ stack.length ≤ 2 ^ loc.logN m ∧
     1 ≤ loc.logN m ∧ loc.logN m ≤ 63 ∧ Mapped m.dmem (loc.claim m) stackClaimBytes ∧
     Regions σ m S rs ∧ (∀ r ∈ loc.frame m, Mapped m.dmem r.1 r.2) ∧ RegionsApart (loc.frame m) rs ∧
     ScratchPre T sc (rs ++ loc.frame m) ∧ PanicFree S (rs ++ loc.frame m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem [(TranscriptTier.panicCountAddr, 8)]
+    RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
+      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)])
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table
 of another size is another polynomial); the sponge after drawing `z` and absorbing the value; the value's bytes
 appended to the proof, whose buffer stays or is regrown (`Regrown`: `realloc` may grow it in place); the claim
 `Point { low_point: z, offset: 0, value }`, its point in a fresh heap block. Memory changes only in the
-arguments' regions but the stack, the frame's slots and what code that dispatches may write; RSP is as at the
-start, and the live registers hold their values. -/
-def OodPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+arguments' regions but the stack, the frame's slots and what code that dispatches may write; the runtime and the
+pool after it as `DispatchRt` states, the proof's old buffer the one block it may free; RSP is as at the start,
+and the live registers hold their values. -/
+def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
     (m m' : MachineData) : Prop :=
   let z := (sampledN sponge (loc.logN m)).1
   let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧
-    rt.Inv σ' m'.dmem ∧ LiveApart σ' ∧ Kept m.dmem m'.dmem ∧
-    (∀ b ∈ σ.live, b ≠ (buf, cap0) → b ∉ sc.blocks T → b ∈ σ'.live) ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m m') ∧ Kept m.dmem m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
     Transcript.X64.StateAt m'.dmem (loc.ps m) (Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
@@ -785,7 +1137,7 @@ def OodSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (s
     Prop :=
   ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
     FragmentOrStop start stop (OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
-      (OodPost rt S σ T pool wp sc loc sponge proof buf cap0 stack)
+      (OodPost rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
 
 /-! ## At `cpu::prove_execution`'s site -/
 
@@ -815,7 +1167,11 @@ at line 104003 (`leaq 960(%rsp), %rdi`, before `add_root`):
 - live-ins: `%rbp` holds `2^61 - 1` (set at line 103563; the bound of a `Vec<F64>`'s length, read at line
   103802 on the path through `.LBB325_527`), `920(%rsp)` holds `2^63 - 8` (set at line 100414; the bound of an
   allocation's bytes, read at line 103804), and `2000(%rsp)` holds the number of lane blocks: line 103592 reads
-  it and the fragment panics unless the message's length is it times `2^(log_n - 6)`. -/
+  it and the fragment panics unless the message's length is it times `2^(log_n - 6)`;
+- the frame: `prove_execution`'s prologue pushes six registers and subtracts `2888` (lines 100219 to 100231), so
+  the frame is the `2888` bytes from RSP (`row_words` at `2880` the last slot), and RSP is `0` modulo `16`;
+- through the GOT: `malloc`, `free`, `memcpy` (calls) and `syscall` (its address loaded into `%r15`), whose slots
+  `GotSlots` holds and `FragmentFrame`'s `GotApart` keeps apart from the frame. -/
 def proveCommitLoc : CommitLoc where
   msg m := BitVec.ofNat 64 (frameWord m 1832)
   msgLen m := frameWord m 1840
@@ -833,6 +1189,7 @@ def proveCommitLoc : CommitLoc where
   slots m := [(frameAt m 120, 8, frameWord m 1992), (frameAt m 160, 8, frameWord m 1832)]
   liveIn m := reg m .rbp = BitVec.ofNat 64 (2 ^ 61 - 1) ∧ frameWord m 920 = 2 ^ 63 - 8 ∧
     frameWord m 1840 = frameWord m 2000 * 2 ^ (frameWord m 1992 - 6)
+  frameBytes := 2888
 
 /-- **`ood_sample` inlined into `cpu::prove_execution`**, from the instruction at line 104009 (`leaq
 320(%rsp), %rdi`, after `add_root`) to the one at line 104083 (`movq 1912(%rsp), %rbx`, after the claim's
@@ -842,7 +1199,7 @@ the claim at `2360(%rsp)`; clobbered slots `320..344` (`sample_vec`'s point), `4
 and the words at `480` and `512` the fragment sets), `1344..1368` (`mle_eval_par`'s value), `2192..2360` (the
 copy of `ProverData`, lines 104071 to 104078), `2416..2432` (`log_n` and `%r13`, lines 104080, 104081); live at
 `stop`: `%rbp` and `%r13`, the words at `1696(%rsp)` and `136(%rsp)` (the proof's growth path, line 107701,
-reloads them from there). -/
+reloads them from there); the frame `prove_execution`'s `2888` bytes, as for `proveCommitLoc`. -/
 def proveOodLoc : OodLoc where
   ps m := frameAt m 960
   stack m := BitVec.ofNat 64 (frameWord m 160)
@@ -851,6 +1208,7 @@ def proveOodLoc : OodLoc where
   claim m := frameAt m 2360
   frame m := [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)].map fun r ↦ (frameAt m r.1, r.2)
   regs := [(.rbp, fun m ↦ BitVec.ofNat 64 (frameWord m 1696)), (.r13, fun m ↦ BitVec.ofNat 64 (frameWord m 136))]
+  frameBytes := 2888
 
 /-! ## The theorems -/
 
@@ -879,19 +1237,20 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `twiddle` is the specification's twiddle. -/
   twiddle : ∀ [Host], placed → TwiddleSpec
   /-- `standard` builds the table of `standard(dim)`. -/
-  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → StandardSpec rt F.standard
+  standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
-  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TransformSpec rt F.transform F.sink cell tb F.scratchOff
   /-- `rows` reads the codeword's rows. -/
-  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell → RowsSpec rt F.rows cell tb F.scratchOff
+  rows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    RowsSpec rt F.rows cell tb F.scratchOff
   /-- `commit_keeping` commits to the stack. -/
-  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  commit : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     CommitSpec rt F.commit cell tb F.scratchOff commitAt.1 commitAt.2 commitLoc
   /-- `ood_sample` takes the commitment's out-of-domain sample. -/
-  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell →
+  ood : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     OodSpec rt F.ood cell tb F.scratchOff oodAt.1 oodAt.2 oodLoc
 
 end

@@ -51,6 +51,21 @@ theorem get?_store_out {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2
     (h : ¬ (p - a).toNat < n) : (store d a v n).get? p = d.get? p := by
   rw [get?_store _ _ _ _ _ hn, ite_eq_right h]
 
+/-- A byte is mapped after a store if the store covers it or it was mapped. -/
+theorem isSome_store_iff {d : DataMem} {a p : BitVec 64} {v n : Nat} (hn : n ≤ 2 ^ 64) :
+    ((store d a v n).get? p).isSome ↔ (p - a).toNat < n ∨ (d.get? p).isSome := by
+  rw [get?_store _ _ _ _ _ hn]
+  by_cases h : (p - a).toNat < n
+  · rw [ite_eq_left h]
+    exact ⟨fun _ ↦ .inl h, fun _ ↦ rfl⟩
+  · rw [ite_eq_right h]
+    exact ⟨.inr, fun h' ↦ h'.resolve_left h⟩
+
+/-- Maps a byte through the stores over it. -/
+macro "mapped_byte" : tactic => `(tactic| repeat (first
+  | (refine (isSome_store_iff (by decide)).2 (Or.inl ?_); bv_omega)
+  | refine (isSome_store_iff (by decide)).2 (Or.inr ?_)))
+
 /-- A store holds its word. -/
 theorem wordAt_store_self (d : DataMem) (a : BitVec 64) {v n : Nat} (hn : n < 2 ^ 64)
     (hv : v < 256 ^ n) : WordAt (store d a v n) a n v :=
@@ -71,9 +86,104 @@ macro "word_at" : tactic => `(tactic| repeat (first
   | exact wordAt_store_self _ _ (by decide) (by decide)
   | refine wordAt_store_other (by decide) (by decide) ?_))
 
-/-- The memory: two 8-byte buffers at `0x1000` (holding `1`) and `0x1008` (holding `0`), and a
-stack of 152 bytes below RSP (`0x1100`) with its return address. -/
-def mem : DataMem := store (store (store ∅ 0x1000#64 1 8) 0x1008#64 0 8) (0x1100#64 - 152#64) 0 160
+/-- Every label at `0x3000`, `TOPOLOGY` and `POOL` there, but the runtime's GOT slots: the `j`-th
+at `8 j`. -/
+def labelAddr (l : Label) : Int64 :=
+  if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l) else 0x3000
+
+instance labels : Kraken.Labels := ⟨fun l ↦ some (labelAddr l)⟩
+
+/-- No runtime function's label is a GOT slot's. -/
+theorem syms_not_got : ∀ l ∈ runtimeSyms, l ∉ gotLabels := by decide
+
+theorem label!_eq {l : Label} (h : l ∉ gotLabels) : Kraken.label! l = 0x3000 :=
+  (Kraken.Labels.label!_of_label? (a := labelAddr l) rfl).trans (ite_eq_right h)
+
+theorem addrOf_eq (l : Label) (h : l ∉ gotLabels) : addrOf l = 0x3000#64 := by
+  rw [addrOf, label!_eq h]; rfl
+
+theorem got_labels : ∀ l ∈ runtimeSyms,
+    (labelAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) ∧
+      runtimeSyms.idxOf l < 13 := by
+  decide
+
+theorem gotAddr_eq {l : Label} (h : l ∈ runtimeSyms) :
+    gotAddr l = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
+  rw [gotAddr, Kraken.Labels.label!_of_label? (a := labelAddr (gotLabel l)) rfl]
+  exact (got_labels l h).1
+
+/-- Byte `i` of a slot is byte `8 j + i` of the GOT. -/
+theorem gotAddr_add {l : Label} (h : l ∈ runtimeSyms) (i : Nat) :
+    gotAddr l + BitVec.ofNat 64 i = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l + i) := by
+  have := (got_labels l h).2
+  rw [gotAddr_eq h]
+  bv_omega
+
+theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) :=
+  gotPairwise_of (base := 0) fun l hl ↦ by
+    have := (got_labels l hl).2
+    rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- The GOT's 13 words, each `0x3000`. -/
+def gotV : Nat := (List.range 13).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0
+
+/-- The GOT: the 13 slots from `0`, each holding every label's address, `0x3000`. -/
+def got : DataMem := store ∅ 0#64 gotV 104
+
+/-- The runtime's GOT slots hold its functions where the 8 bytes at `0` hold `0x3000`, none the
+runtime's. -/
+theorem gotSlots_of {σ : RtState} {d : DataMem}
+    (h : ∀ k < 104, d.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))))
+    (hown : ∀ k < 104, ¬ σ.own (BitVec.ofNat 64 k))
+    (hlive : ∀ b ∈ σ.live, ∀ k < 104, ¬ InRange b.1 b.2 (BitVec.ofNat 64 k)) : GotSlots σ d := by
+  refine ⟨fun l hl ↦ ?_, fun b hb l hl i hi ↦ ?_, got_pairwise⟩
+  · have := (got_labels l hl).2
+    rw [label!_eq (syms_not_got l hl)]
+    refine ⟨wordAt_of_digits (by decide) fun i hi ↦ ?_, ?_, fun i hi ↦ ?_⟩
+    · rw [gotAddr_add hl i, h _ (by omega), show (8 * runtimeSyms.idxOf l + i) % 8 = i by omega]
+      rfl
+    · unfold NoWrap
+      rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      omega
+    · rw [gotAddr_add hl i]
+      exact hown _ (by omega)
+  · have := (got_labels l hl).2
+    rw [gotAddr_add hl i]
+    exact hlive b hb _ (by omega)
+
+theorem got_get {k : Nat} (hk : k < 104) :
+    got.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))) := by
+  have e : (BitVec.ofNat 64 k - 0#64).toNat = k := by bv_omega
+  rw [got, get?_store_in (by decide) (by rw [e]; omega), e]
+  have hv : ∀ k < 104, UInt8.ofNat (gotV / 256 ^ k) = UInt8.ofNat (0x3000 / 256 ^ (k % 8)) := by
+    decide
+  rw [hv k hk]
+
+/-- Reads the GOT's bytes through the stores on top of it. -/
+macro "got_byte" : tactic => `(tactic| (
+  repeat rw [get?_store_out (by decide) (by bv_omega)]
+  exact got_get (by omega)))
+
+/-- The GOT is off a stack below `0x1100` or `0x1108`. -/
+theorem gotOffStack {m : MachineData} {S : Nat} (hS : S ≤ 0x1000)
+    (hr : m.regs.get64 .rsp = 0x1100#64 ∨ m.regs.get64 .rsp = 0x1108#64) :
+    GotOffStack m S := fun _ hl i hi hp ↦ by
+  have := (got_labels _ hl).2
+  rw [gotAddr_add hl i] at hp
+  change ((BitVec.ofNat 64 _) - (m.regs.get64 .rsp - BitVec.ofNat 64 S)).toNat < S + 8 at hp
+  rcases hr with hr | hr <;> rw [hr] at hp <;> bv_omega
+
+/-- The GOT and a thread's scratch as `.tdata` holds it, at `0x1800`: not borrowed, no lines (the
+dangling `0x40`), its state byte `1`, its padding `0`. -/
+def scratchMem : DataMem :=
+  store (store (store (store (store (store got 0x1821#64 0 7) 0x1800#64 0 8) 0x1808#64 0 8)
+    0x1810#64 0x40 8) 0x1818#64 0 8) 0x1820#64 1 1
+
+/-- The memory: the GOT, two 8-byte buffers at `0x1000` (holding `1`) and `0x1008` (holding `0`),
+and a stack of 152 bytes below RSP (`0x1100`) with its return address. -/
+def mem : DataMem :=
+  store (store (store got 0x1000#64 1 8) 0x1008#64 0 8) (0x1100#64 - 152#64) 0 160
 
 /-- RDI and RSI point to the two buffers, RDX is `4`. -/
 def m0 : MachineData where
@@ -109,61 +219,71 @@ theorem memPre : (MemcpyPre m0 ∧ StackOk m0 16) ∧ (MemsetPre m0 ∧ StackOk 
     ⟨s16, h0, h1, ?_, ?_⟩⟩ <;>
     first | (unfold NoWrap; decide) | (unfold Apart; decide) | (unfold Apart rspOf; rw [rsp0]; decide)
 
-/-- The runtime owns the memory from `0x2000`. -/
-def σ0 : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, []⟩
+/-- The runtime owns its own area, `0xA000` to `0xB000`, and nothing else: not the GOT, the pool,
+the job, the stacks or the scratches. -/
+def σ0 : RtState := ⟨fun p ↦ 0xA000 ≤ p.toNat ∧ p.toNat < 0xB000, []⟩
 
 theorem scratch_lt {p : BitVec 64} (hp : scratchRet m0 16 p) : p.toNat < 0x2000 := by
   change (p - (m0.regs.get64 .rsp - BitVec.ofNat 64 16)).toNat < 16 + 8 at hp
   rw [rsp0] at hp
   bv_omega
 
+theorem gotSlots0 : GotSlots σ0 m0.dmem :=
+  gotSlots_of (fun i hi ↦ by change mem.get? _ = _; rw [mem]; got_byte)
+    (fun i hi ↦ by simp only [σ0]; bv_omega) fun _ h ↦ by simp [σ0] at h
+
 /-- A call into the runtime from `m0` meets `RtPre`. -/
 theorem rtPre : RtPre trivialRuntime 16 σ0 m0 :=
-  ⟨stackOk0 (by decide), trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil⟩,
-    fun _ hp ↦ by have := scratch_lt hp; simp only [σ0]; omega⟩
+  ⟨stackOk0 (by decide), trivial,
+    ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
+    fun _ hp ↦ by have := scratch_lt hp; simp only [σ0]; omega, gotSlots0,
+    gotOffStack (by decide) (.inl rsp0)⟩
 
 /-- `realloc`'s precondition holds with the first buffer a live block, mapped. -/
 theorem reallocPre :
     let σ : RtState := ⟨fun p ↦ 0x2000 ≤ p.toNat, [(0x1000#64, 4)]⟩
     RtPre trivialRuntime 16 σ m0 ∧ (reg m0 .rdi, 4) ∈ σ.live ∧ Mapped m0.dmem (reg m0 .rdi) 4 ∧
       NoWrap (reg m0 .rdi) 4 ∧ 0 < (reg m0 .rsi).toNat := by
-  refine ⟨⟨stackOk0 (by decide), trivial, ⟨?_, List.pairwise_singleton _ _⟩, fun _ hp ↦ ?_⟩,
+  refine ⟨⟨stackOk0 (by decide), trivial, ⟨?_, List.pairwise_singleton _ _, fun b hb ↦ ?_⟩,
+    fun _ hp ↦ ?_, gotSlots_of (fun i hi ↦ by change mem.get? _ = _; rw [mem]; got_byte)
+      (fun i hi ↦ by simp only; bv_omega) (fun b hb i hi ↦ by
+        simp only [List.mem_singleton] at hb; subst hb; unfold InRange; bv_omega),
+      gotOffStack (by decide) (.inl rsp0)⟩,
     by decide, mapped0.1, by unfold NoWrap; decide, by decide⟩
   · intro b hb i hi
     simp only [List.mem_singleton] at hb
     subst hb
     simp only at hi ⊢
     bv_omega
+  · simp only [List.mem_singleton] at hb
+    subst hb
+    exact ⟨mapped0.1, by unfold NoWrap; decide, by decide⟩
   · have := scratch_lt hp
     simp only
     omega
-
-/-- Every label at `0x3000`: `TOPOLOGY` and `POOL` there. -/
-instance labels : Kraken.Labels := ⟨fun _ ↦ some 0x3000⟩
-
-theorem addrOf_eq (l : Label) : addrOf l = 0x3000#64 := rfl
 
 /-- A published job: environment `0x5000`, vtable `0x6000` whose `call` slot holds `0x7000`, four
 tasks. -/
 def job : Job := ⟨0x5000#64, 0x6000#64, 4, 0x7000⟩
 
-/-- `TOPOLOGY` with one performance worker, the pool at `0x4000` with its counter at `0` and the job
-published, `WORKER_ID` at `0x8000` holding `0`, and the stack below `0x1100`. -/
+/-- The GOT, a scratch at `0x1800`, `TOPOLOGY` with one performance worker, the pool at `0x4000`
+with its counter at `0` and the job published, `WORKER_ID` at `0x8000` holding `0`, and the stack
+below `0x1108`. -/
 def poolMem : DataMem :=
-  store (store (store (store (store (store (store (store (store (store ∅
+  store (store (store (store (store (store (store (store (store (store scratchMem
     0x3000#64 1 8) 0x3008#64 0 8) 0x3010#64 0 4) 0x4080#64 0 8) 0x4200#64 0x5000 8)
     0x4208#64 0x6000 8) 0x4210#64 4 8) 0x6028#64 0x7000 8) 0x8000#64 0 8)
-    (0x1100#64 - 152#64) 0 160
+    (0x1108#64 - 152#64) 0 160
 
 def m1 : MachineData where
-  regs := { rsp := 0x1100, rdi := 0x4000 }
+  regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem
 
 theorem rdi1 : m1.regs.get64 .rdi = 0x4000#64 := rfl
 
-theorem rsp1 : m1.regs.get64 .rsp = 0x1100#64 := rfl
+theorem rsp1 : m1.regs.get64 .rsp = 0x1108#64 := rfl
 
-theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1100#64 - 152#64)).toNat < 160) :
+theorem poolMem_stack (p : BitVec 64) (h : (p - (0x1108#64 - 152#64)).toNat < 160) :
     (poolMem.get? p).isSome := by
   rw [poolMem, get?_store_in (by decide) h]
   rfl
@@ -176,40 +296,146 @@ from the job's environment word. -/
 theorem drainPre : DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ Mapped m1.dmem 0x4200#64 8 ∧
     ∀ p, scratchRet m1 (16 + drainFrame) p → ¬ InRange 0x4200#64 8 p := by
   refine ⟨?_, ?_, fun p hp ↦ ?_⟩
-  · refine ⟨stackOk1, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, ?_, ⟨by decide, ?_, ?_, ?_, ?_⟩, ?_,
-      by decide, rfl⟩ <;>
-      (try simp only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
+  · refine ⟨stackOk1, by simp only [rspOf, rsp1]; decide, ⟨1, 0, ?_, ?_, ?_, rfl, by decide⟩, by unfold NoWrap; decide, ?_,
+      ⟨by decide, ?_, ?_, ?_, ?_, by unfold NoWrap; decide⟩, ?_, by decide, rfl⟩ <;>
+      (try simp (disch := decide) only [addrOf_eq, reg, rdi1, job, poolCounter, poolJob, vtableCall]) <;>
       (change WordAt poolMem _ _ _; unfold poolMem; word_at)
   · have h : WordAt poolMem 0x4200#64 8 0x5000 := by unfold poolMem; word_at
     exact h.1
   · simp only [scratchRet, InRange, rspOf, rsp1, drainFrame] at hp ⊢
     bv_omega
 
+/-- **`drain`'s precondition with the runtime's state and the workers' scratches**: one state meets
+`DrainPre`, `RtAt` and `TlsScratch` together, one worker with its scratch at `0x1800`, and the job's
+bytes (its environment word) and `drain`'s stack are off the runtime's state (`OffRt`). The same
+`σ0` rejects a dispatch that changes the environment word (`drainPost_rejects`). -/
+theorem drainState :
+    DrainPre 16 1 job 0x8000#64 0 0 m1 ∧ RtAt trivialRuntime σ0 m1.dmem ∧
+      TlsScratch σ0 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1.dmem ∧
+      ∀ p, InRange 0x4200#64 8 p ∨ scratchRet m1 (16 + drainFrame) p →
+        OffRt σ0 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) p := by
+  refine ⟨drainPre.1, ⟨trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
+    gotSlots_of (fun i hi ↦ by change poolMem.get? _ = _; unfold poolMem scratchMem; got_byte)
+      (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h)⟩, fun i hi ↦ ?_,
+    fun p hp ↦ ?_⟩
+  rotate_left
+  · have hr : (0x4200 ≤ p.toNat ∧ p.toNat < 0x4208) ∨ (0x1078 ≤ p.toNat ∧ p.toNat < 0x1110) := by
+      rcases hp with h | h
+      · simp only [InRange] at h; left; bv_omega
+      · change (p - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
+          16 + drainFrame + 8 at h
+        rw [rsp1] at h
+        simp only [drainFrame] at h
+        right; bv_omega
+    refine ⟨by simp only [σ0]; omega, fun l hl i hi h ↦ ?_, fun i hi h ↦ ?_⟩
+    · have := (got_labels _ hl).2
+      rw [gotAddr_add hl i] at h
+      simp only [InRange] at h
+      bv_omega
+    · rcases h with h | h
+      · simp only [scratchCell, InRange, scratchCellBytes] at h
+        bv_omega
+      · simp [lineBlock, scratchEmpty, InRange, lineBytes] at h
+  dsimp only
+  refine ⟨⟨?_, ?_, ?_, ⟨0, ?_, Nat.le_refl _⟩, ⟨1, ?_, .inr rfl⟩, by decide,
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes, scratchEmpty]),
+    fun k hk ↦ by
+      simp only [scratchCell, scratchCellBytes] at hk ⊢
+      change (poolMem.get? _).isSome
+      unfold poolMem scratchMem
+      have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
+        omega
+      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
+      simp only [σ0, scratchCellBytes] at hp ⊢
+      bv_omega⟩ <;>
+    (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
+
+/-- `σ0` with one live block, the job's environment word at `0x4200`, which the job keeps as its
+heap. -/
+def σH : RtState := ⟨σ0.own, [(0x4200#64, 8)]⟩
+
+/-- **A job's heap with one block**: `drain`'s state of `drainState` with the environment word
+live meets `RtAt` and `TlsScratch` with the job's heap `[(0x4200, 8)]` in place and off `drain`'s
+stack (`HeapPre`), which reads nothing (`HeapReads`). -/
+theorem heapState :
+    RtAt trivialRuntime σH m1.dmem ∧
+      TlsScratch σH 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) m1.dmem ∧
+      HeapPre (16 + drainFrame) σH 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty)
+        (fun _ ↦ [(0x4200#64, 8)]) m1 ∧
+      HeapReads (InRange 0x4200#64 8) (fun _ ↦ [(0x4200#64, 8)]) := by
+  obtain ⟨-, ⟨-, -, hg⟩, htls, hoff⟩ := drainState
+  have hb : ∀ b ∈ σH.live, b = (0x4200#64, 8) := fun b hb ↦ List.mem_singleton.1 hb
+  refine ⟨⟨trivial, ⟨fun b hb' i hi ↦ ?_, List.pairwise_singleton _ _, fun b hb' ↦ ?_⟩,
+      hg.1, fun b hb' l hl i hi h ↦ ?_, hg.2.2⟩,
+    fun i hi ↦ ⟨(htls i hi).1, fun h ↦ absurd h (by simp [scratchEmpty]), (htls i hi).2.2.1,
+      (htls i hi).2.2.2⟩,
+    ⟨fun b hb' ↦ ⟨hb', fun p hp ↦ ?_⟩, fun b hb' p hp hs ↦ ?_⟩, fun _ _ _ ↦ rfl⟩
+  · obtain rfl := hb b hb'
+    simp only [σH, σ0]
+    bv_omega
+  · obtain rfl := hb b hb'
+    exact ⟨drainPre.2.1, by unfold NoWrap; decide, by decide, by decide⟩
+  · obtain rfl := hb b hb'
+    have := (got_labels l hl).2
+    rw [gotAddr_add hl i] at h
+    simp only [InRange] at h
+    bv_omega
+  · obtain rfl := hb b hb'
+    exact hoff p (.inl hp)
+  · obtain rfl := hb b hb'
+    exact drainPre.2.2 p hs hp
+
 /-- The memory of `m1` with `TOPOLOGY`'s performance workers `0` and efficiency workers `1`: with
-every Kraken.label! at `0x3000`, `GLOBAL_PANIC_COUNT` is then `0` and the 4 bytes at `POOL + 8` (its `Once`
+every label at `0x3000`, `GLOBAL_PANIC_COUNT` is then `0` and the 4 bytes at `POOL + 8` (its `Once`
 word) `1`, not complete. -/
 def poolMem2 : DataMem := store (store poolMem 0x3008#64 1 8) 0x3000#64 0 8
 
 def m2 : MachineData where
-  regs := { rsp := 0x1100, rdi := 0x4000 }
+  regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem2
 
-theorem rsp2 : m2.regs.get64 .rsp = 0x1100#64 := rfl
+theorem rsp2 : m2.regs.get64 .rsp = 0x1108#64 := rfl
 
 theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
   have e : (addrOf poolLabel + 8#64 + BitVec.ofNat 64 i - 0x3008#64).toNat = i := by
-    rw [addrOf_eq]; bv_omega
-  rw [poolMem2, get?_store_out (by decide) (by rw [addrOf_eq]; bv_omega),
+    rw [addrOf_eq poolLabel (by decide)]; bv_omega
+  rw [poolMem2, get?_store_out (by decide) (by rw [addrOf_eq poolLabel (by decide)]; bv_omega),
     get?_store_in (by decide) (by rw [e]; omega), e]
 
 /-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
-not initialized, and no thread panicking. -/
+not initialized, mapped, not wrapping and off the call's stack, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
-      NoPanic m2.dmem := by
-  refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil⟩, fun p hp ↦ ?_⟩,
-    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_⟩
+      NoPanic m2.dmem ∧ Mapped m2.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m2 16 p) ∧
+      GotApart (addrOf poolLabel) 16 := by
+  have hp0 := addrOf_eq poolLabel (by decide)
+  refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
+    fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
+      change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
+      (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
+      gotOffStack (by decide) (.inr rsp2)⟩,
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_,
+    fun i hi ↦ by
+      rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2
+      by_cases h : i < 8
+      · rw [get?_store_in (by decide) (by bv_omega)]; rfl
+      · rw [get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega)]; rfl,
+    by rw [hp0]; unfold NoWrap; decide,
+    fun p hp h ↦ by
+      rw [hp0] at hp
+      unfold scratchRet InRange at h
+      unfold InRange at hp
+      simp only [rspOf, rsp2] at h
+      bv_omega,
+    fun _ hl i hi h ↦ by
+      have := (got_labels _ hl).2
+      rw [gotAddr_add hl i, hp0] at h
+      change ((BitVec.ofNat 64 _) - 0x3000#64).toNat < 16 at h
+      bv_omega⟩
   · refine ⟨?_, ?_, fun i hi ↦ ?_⟩ <;> simp only [rspOf, rsp2] <;> try bv_omega
     change (poolMem2.get? _).isSome
     rw [poolMem2, get?_store_out (by decide) (by bv_omega),
@@ -219,24 +445,33 @@ theorem poolInitPre :
     rw [rsp2] at hp
     simp only [σ0]
     bv_omega
-  all_goals simp only [NoPanic, addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem
+  all_goals simp (disch := decide) only [NoPanic, addrOf_eq]; change WordAt poolMem2 _ _ _; unfold poolMem2 poolMem
   all_goals word_at
 
-/-- A thread's scratch as `.tdata` holds it, at `0xC000`: not borrowed, no lines (the dangling
-`0x40`), its state byte `1`. -/
+/-- A thread's scratch as `.tdata` holds it, at `0x1800`: not borrowed, no lines (the dangling
+`0x40`), its state byte `1`, its padding `0`. -/
 def tlsMem : DataMem :=
-  store (store (store (store (store ∅ 0xC000#64 0 8) 0xC008#64 0 8) 0xC010#64 0x40 8)
-    0xC018#64 0 8) 0xC020#64 1 1
+  store (store (store (store (store (store ∅ 0x1821#64 0 7) 0x1800#64 0 8) 0x1808#64 0 8)
+    0x1810#64 0x40 8) 0x1818#64 0 8) 0x1820#64 1 1
 
-/-- One worker's scratch: `TlsScratch` holds, with its block of thread-local storage at `0xC000`
+/-- One worker's scratch: `TlsScratch` holds, with its block of thread-local storage at `0x1800`
 and `SCRATCH` at offset `0`. -/
 theorem tlsScratch :
-    TlsScratch σ0 1 (fun _ ↦ 0xC000#64) 0 (fun _ ↦ (0x40#64, 0)) tlsMem := by
+    TlsScratch σ0 1 (fun _ ↦ 0x1800#64) 0 (fun _ ↦ (0x40#64, 0)) tlsMem := by
   intro i hi
   dsimp only
   refine ⟨⟨?_, ?_, ?_, ⟨0, ?_, Nat.le_refl _⟩, ⟨1, ?_, .inr rfl⟩, by decide,
-    by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes])⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij⟩ <;>
+    by unfold NoWrap; decide, fun _ h ↦ absurd h (by simp [lineBytes]),
+    fun k hk ↦ by
+      simp only [scratchCell, scratchCellBytes] at hk ⊢
+      unfold tlsMem
+      have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
+        omega
+      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
+      simp only [σ0, scratchCellBytes] at hp ⊢
+      bv_omega⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
@@ -361,21 +596,32 @@ theorem gPowersHyps :
   simp only [InRange]
   bv_omega
 
-/-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten. -/
-theorem gPowersPost_rejects (gw : Nat → BitVec 64) :
-    ¬ GPowersPost gw 0x10000#64 1 16 m0 m0 := by
+/-- `g_powers`'s postcondition rejects a dispatch that leaves the buffer unwritten: the word at
+`0x1000`, mapped and not the runtime's, holds `1` where the words `gw j = 0` were due. -/
+theorem gPowersPost_rejects :
+    ¬ GPowersPost (fun _ ↦ 0) 0x1000#64 1 16 σ0 1 (fun _ ↦ scratchEmpty) m0 m0 := by
   intro ⟨h, _⟩
-  have hf : ¬ DrainFrame 16 m0 0x10000#64 := by
-    simp only [DrainFrame, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0]
-    decide
+  have hf : ¬ DrainFrame 16 σ0 1 (fun _ ↦ scratchEmpty) m0 0x1000#64 := by
+    simp only [DrainFrame, RtMem, scratch, InRange, reg, rsp0, rspOf, drainFrame, poolCounter, rdi0,
+      σ0, lineBlock, scratchEmpty]
+    refine fun h ↦ ?_
+    rcases h with h | h | h | h | ⟨_, _, h⟩
+    · revert h; decide
+    · revert h; decide
+    · revert h; decide
+    · revert h
+      change ¬ (mem.get? 0x1000#64).isNone
+      rw [mem, get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+        get?_store_in (by decide) (by decide)]
+      decide
+    · revert h; decide
   have e := h _ hf
   rw [ite_eq_left (by simp only [InRange]; decide)] at e
   revert e
-  change ¬ (mem.get? 0x10000#64 = _)
+  change ¬ (mem.get? 0x1000#64 = _)
   rw [mem, get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
-    get?_store_out (by decide) (by decide), Std.ExtHashMap.get?_eq_getElem?,
-    Std.ExtHashMap.getElem?_empty]
-  exact fun h ↦ nomatch h
+    get?_store_in (by decide) (by decide)]
+  decide
 
 /-- `bcmp` rejects a return of `0` on two strings that differ. -/
 theorem bcmpPost_rejects : ¬ BcmpPost 16 m0 { m0 with regs := { rax := 0 } } := by
@@ -408,26 +654,43 @@ theorem runClaims_id {σ : Type} (π : List Claim) (d : σ) : runClaims (fun _ d
   | cons _ _ ih => exact ih d
 
 /-- `drain`'s postcondition rejects a dispatch that changes a byte that no claim writes (the job's
-environment), outside the stack and the counter. -/
+environment word, mapped and not the runtime's), outside the stack, the counter and the memory the
+runtime may change, with the runtime at `drainState`'s `σ0`. -/
 theorem drainPost_rejects :
-    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) m1
-      { m1 with dmem := store poolMem 0x5000#64 7 1 } := by
-  intro ⟨⟨cs, π, d, _, _, hd, hs⟩, _⟩
+    ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0
+      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) m1
+      { m1 with dmem := store poolMem 0x4200#64 7 1 } := by
+  intro ⟨⟨cs, π, d, _, _, _, _, hd, hs, _⟩, _⟩
   subst hd
-  have e := hs 0x5000#64 (by
-    change ¬ ((0x5000#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
-        16 + drainFrame ∨
-      (0x5000#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8 ∨ False)
-    decide)
+  have hm : (poolMem.get? 0x4200#64).isSome := drainPre.2.1 0 (by decide)
+  have e := hs 0x4200#64 (by
+    rintro (h | h | h | ⟨h | h | ⟨_, _, h⟩, -⟩)
+    · revert h
+      change ¬ ((0x4200#64 - (m1.regs.get64 .rsp - BitVec.ofNat 64 (16 + drainFrame))).toNat <
+        16 + drainFrame)
+      decide
+    · revert h
+      change ¬ ((0x4200#64 - (m1.regs.get64 .rdi + BitVec.ofNat 64 poolCounter)).toNat < 8)
+      decide
+    · exact h
+    · revert h
+      simp only [σ0]
+      decide
+    · change (poolMem.get? 0x4200#64).isNone at h
+      rw [Option.isNone_iff_eq_none] at h
+      rw [h] at hm
+      cases hm
+    · revert h
+      simp only [lineBlock, scratchEmpty, InRange]
+      decide)
   rw [runClaims_id] at e
-  change (store poolMem 0x5000#64 7 1).get? 0x5000#64 = poolMem.get? 0x5000#64 at e
+  change (store poolMem 0x4200#64 7 1).get? 0x4200#64 = poolMem.get? 0x4200#64 at e
   rw [get?_store_in (by decide) (by decide)] at e
   unfold poolMem at e
-  rw [get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out,
-    get?_store_out, get?_store_out, get?_store_out, get?_store_out, get?_store_out,
-    Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty] at e
-  · exact absurd e (by decide)
-  all_goals decide
+  rw [get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+    get?_store_out (by decide) (by decide), get?_store_out (by decide) (by decide),
+    get?_store_out (by decide) (by decide), get?_store_in (by decide) (by decide)] at e
+  exact absurd e (by decide)
 
 end
 

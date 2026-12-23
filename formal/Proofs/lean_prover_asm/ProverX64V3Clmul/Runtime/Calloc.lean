@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Calib
 /-- The state at entry: region 0 the 16 bytes below RSP and the return address, region 1 the 24
 bytes at `out` (RDI), region 2 `calloc`'s GOT slot. -/
 def entryS : SState :=
-  (init [24, 24, 8] [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)] [] [] [(.gotSlot "calloc", 2, 0)]).withKnownBytes
+  (init [24, 24, 8] [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)] [] [] [(.label "calloc@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "calloc")
 
 /-- The state at `calloc`'s return: region 0 as at entry, RSP 8 bytes into it, `out` in RBX. -/
@@ -54,7 +54,7 @@ def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineD
 memory changed only there, returned in `m2` with `CallocPost` and a nonzero buffer; `out` holds
 the capacity `15`, the buffer and the length `15`, memory is `m2`'s elsewhere, RAX is `out` and
 the callee-saved registers are the entry's. -/
-def PadPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def PadPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ m1 m2 : MachineData, reg m1 .rdi = 120#64 ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = rspOf m - 16#64 ∧ SameOutside m.dmem m1.dmem (InRange (rspOf m - 16#64) 16) ∧
@@ -185,7 +185,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       (regions := [(rspOf m - 16#64, 24), (reg m .rdi, 24), (gotAddr "calloc", 8)])
       (vars := fun _ ↦ 0) (ret := ret1) (sregions := [24, 24, 8])
       (known := [(.rsp, .ptr 0 16), (.rdi, .ptr 1 0)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "calloc", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+      (aliases := [(.label "calloc@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨(sub_add_16 _).symm, (BitVec.add_zero _).symm, trivial⟩ trivial trivial
       ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hb.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "calloc")
@@ -235,7 +235,7 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
     intro q hq
     refine hso q fun h' ↦ ?_
     rcases h' with h' | h' | h' | h'
-    · refine hrt.2.2.2 q ?_ h'
+    · refine hrt.2.2.2.1 q ?_ h'
       unfold scratchRet InRange at hq ⊢
       bv_omega
     · unfold scratch InRange at h' hq

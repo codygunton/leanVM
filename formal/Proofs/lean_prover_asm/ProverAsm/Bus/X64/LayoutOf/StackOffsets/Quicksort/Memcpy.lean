@@ -25,21 +25,26 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **`memcpy`'s return as the runtime's**: it wrote the destination and its stack, neither the
-runtime's. -/
-theorem rtPost_memcpy {rt : Runtime} {S' : Nat} {σ : RtState} {m m' : MachineData}
+runtime's nor a GOT slot. -/
+theorem rtPost_memcpy [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ : RtState} {m m' : MachineData}
     (hrt : RtPre rt S' σ m)
     (hd : ∀ p, InRange (reg m .rdi) (reg m .rdx).toNat p → ¬σ.own p)
+    (hg : GotApart (reg m .rdi) (reg m .rdx).toNat)
     (h : UpToScratch S' MemcpyPost m m') :
     RtPost rt S' σ σ (InRange (reg m .rdi) (reg m .rdx).toNat) m m' := by
   obtain ⟨⟨d, ⟨-, -, hso1, hsv⟩, hso2⟩, hk⟩ := h
   have hso : SameOutside m.dmem m'.dmem
       fun p => InRange (reg m .rdi) (reg m .rdx).toNat p ∨ scratch m S' p := hso1.trans hso2
-  refine ⟨⟨hsv.1, hk⟩, rt.inv_frame σ _ _ hrt.2.1 fun p hp => hso p fun h => ?_, hrt.2.2.1,
-    hso.mono fun p h => h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inl h),
-    fun p hp => .inl hp⟩
+  have hsr : ∀ p, scratch m S' p → scratchRet m S' p := fun p h => by
+    unfold scratch InRange at h; unfold scratchRet InRange; omega
+  refine ⟨⟨hsv.1, hk⟩, rt.inv_frame σ _ _ hrt.2.1 fun p hp => hso p fun h => ?_,
+    LibcWitness.LiveApart.kept hrt.2.2.1 hk,
+    hso.mono (fun p h => h.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inl h)),
+    (fun p hp => .inl hp), LibcWitness.GotSlots.frame hrt.2.2.2.2.1 fun l hl i hi => hso _ fun h =>
+      h.elim (hg l hl i hi) fun h => hrt.2.2.2.2.2 l hl i hi (hsr _ h)⟩
   rcases h with h | h
   · exact hd p h hp
-  · exact hrt.2.2.2 p (by unfold scratch InRange at h; unfold scratchRet InRange; omega) hp
+  · exact hrt.2.2.2.1 p (hsr p h) hp
 
 /-- **The words copied**: the bytes of `ys` at `s` copied to `t`. -/
 theorem usizes_copy {d d' : DataMem} {s t : BitVec 64} {ys : List Nat} (h : UsizesAt d s ys)
@@ -47,7 +52,7 @@ theorem usizes_copy {d d' : DataMem} {s t : BitVec 64} {ys : List Nat} (h : Usiz
     UsizesAt d' t ys := by
   refine ⟨hnw, fun i hi => ⟨(h.2 i hi).1, fun j hj => ?_⟩⟩
   have hj8 : j < 8 := by
-    simpa only [Coarsen.toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map,
+    simpa only [ProverAsm.Bus.X64.toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map,
       List.length_range] using hj
   have hs := (h.2 i hi).2 j hj
   have hb' := hb (8 * i + j) (by simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]; omega)
@@ -128,7 +133,7 @@ theorem memcpy_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
   have hS' : S - 128 + 128 ≤ S := by omega
   have hrsp1 := rsp_at hA hcA hm hrsp
   have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hrt := callee_rtPre hpre hS' hrsp1 hk01 (inv_leaf hpre hS hA hcA hregA.bornVS hm hww hinv)
+  have hrt := callee_rtPre hpre hS' hrsp1 hk01 (keeps_leaf hpre hS hA hcA hregA.bornVS hm hww) (inv_leaf hpre hS hA hcA hregA.bornVS hm hww hinv)
   have hdf1 := (Coarsen.df_leaf hm).trans hdf
   have hend := v_end hpre
   have hnws := (s_region hpre).1.1
@@ -160,8 +165,8 @@ theorem memcpy_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       simp only at this
       unfold Apart at this ⊢
       rw [toNat_add_ofNat _ _ (by omega)] at this ⊢
-      rw [hrsp1, Coarsen.rsp_sub (by have := (stack_facts hpre).1; omega)]
-      rw [Coarsen.rsp_sub (by have := (stack_facts hpre).1; omega)] at this
+      rw [hrsp1, ProverAsm.Commit.X64.toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)]
+      rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)] at this
       omega
   refine call_at hpre hS hS' hA hcA hcB hdB hbd hm hrsp1 hpc
     (Pc := fun m ↦ MemcpyPre m ∧ StackOk m (S - 128) ∧ m.df = false)
@@ -169,7 +174,8 @@ theorem memcpy_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     (fun m h => (hcpy m h).mono fun _ h => .inl h) hpc' hi hok
     (G := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) hdV
     (fun r b n hr hb i hi _ => hcl r b n hr hb i hi) hclv
-    (fun d2 h => ⟨rtPost_memcpy hrt (fun p hp => (VS.ok hpre (hdV p hp)).1) h.1, h.2⟩) hreg hba hal
+    (fun d2 h => ⟨rtPost_memcpy hrt (fun p hp => (VS.ok hpre (hdV p hp)).1)
+      (fun l hl i hi h' => (got_mine hpre hl hi).2.2.2 (hdV _ h')) h.1, h.2⟩) hreg hba hal
     fun d2 hq hkeep2 _ => ?_
   obtain ⟨⟨d, ⟨-, hby, hso1, -⟩, hso2⟩, -⟩ := hq.1
   have hscr : ∀ a, VS m0 a → ¬scratch st1.data (S - 128) a := fun a ha h =>

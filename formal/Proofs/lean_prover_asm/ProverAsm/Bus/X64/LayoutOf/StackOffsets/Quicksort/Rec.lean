@@ -48,17 +48,10 @@ theorem ev_lim1 [Kraken.Labels] {E : Env} {ℓ : Nat} (h : E.vars 25 = BitVec.of
   omega
 
 /-- Regions apart from each other, appended. -/
-theorem regions_append {σ : RtState} {m : MachineData} {S : Nat} {rs rs' : List (BitVec 64 × Nat)}
+theorem regions_append [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {rs rs' : List (BitVec 64 × Nat)}
     (h : Regions σ m S rs) (h' : Regions σ m S rs')
     (hap : ∀ x ∈ rs, ∀ y ∈ rs', Apart x.1 x.2 y.1 y.2) : Regions σ m S (rs ++ rs') :=
   ⟨fun r hr => (List.mem_append.mp hr).elim (h.1 r) (h'.1 r), List.pairwise_append.mpr ⟨h.2, h'.2, hap⟩⟩
-
-/-- The GOT slots, apart from more ranges. -/
-theorem gotOwn_append [Kraken.Labels] {σ : RtState} {S : Nat} {rs rs' : List (BitVec 64 × Nat)}
-    {syms : List Label} {m : MachineData} (h : GotOwn σ S rs syms m)
-    (hap : ∀ l ∈ syms, ∀ y ∈ rs', Apart (gotAddr l) 8 y.1 y.2) : GotOwn σ S (rs ++ rs') syms m :=
-  ⟨⟨fun l hl => ⟨(h.1.1 l hl).1, (h.1.1 l hl).2.1, (h.1.1 l hl).2.2.1, fun a ha =>
-    (List.mem_append.mp ha).elim ((h.1.1 l hl).2.2.2 a) (hap l hl a)⟩, h.1.2⟩, h.2⟩
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -69,7 +62,7 @@ theorem frame_slot (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 
     (ho : o ≤ 128) :
     (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o).toNat = (rspOf m0).toNat - 128 + o := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  rw [toNat_add_ofNat _ _ (by rw [Coarsen.rsp_sub (by omega)]; omega), Coarsen.rsp_sub (by omega)]
+  rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
 
 /-- **The recursion's frame words**, the stack argument `e` and the ancestor pivot: regions of a
 callee entered at the frame's base, apart from every range off the entry's stack. -/
@@ -81,17 +74,23 @@ theorem slots_regions (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 1
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h8 := frame_slot hpre hS (o := 8) (by omega)
   have h72 := frame_slot hpre hS (o := 72) (by omega)
-  have h128 := Coarsen.rsp_sub (x := rspOf m0) (n := 128) (by omega)
+  have h128 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 128) (by omega)
   have hsub : (rspOf m0 - BitVec.ofNat 64 128 - BitVec.ofNat 64 S').toNat =
-      (rspOf m0).toNat - 128 - S' := by rw [Coarsen.rsp_sub (by rw [h128]; omega), h128]
+      (rspOf m0).toNat - 128 - S' := by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h128]; omega), h128]
   rw [hd]
   have hslot : ∀ o, 8 ≤ o → o ≤ 128 → (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o).toNat =
       (rspOf m0).toNat - 128 + o → OffStack d S' (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) 8 ∧
-        ∀ i < 8, ¬σ.own (off (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) i) := fun o ho8 ho h => by
-    refine ⟨⟨by unfold NoWrap; omega, by unfold Apart; rw [hd, hsub, h]; omega⟩, fun i hi => ?_⟩
-    have ht : (off (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) i).toNat =
-        (rspOf m0).toNat - 128 + o + i := by rw [off, toNat_add_ofNat _ _ (by omega), h]
-    exact (frame_ok hpre hS (by omega) (by omega)).2.2
+        (∀ i < 8, ¬σ.own (off (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) i)) ∧
+        GotApart (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) 8 := fun o ho8 ho h => by
+    refine ⟨⟨by unfold NoWrap; omega, by unfold Apart; rw [hd, hsub, h]; omega⟩, fun i hi => ?_,
+      fun l hl j hj hin => ?_⟩
+    · have ht : (off (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) i).toNat =
+          (rspOf m0).toNat - 128 + o + i := by rw [off, toNat_add_ofNat _ _ (by omega), h]
+      exact (frame_ok hpre hS (a := off (rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o) i)
+        (by omega) (by omega)).2.2
+    · rw [inRange_iff (by omega), h] at hin
+      exact hpre.1.2.2.2.2.2 l hl j hj
+        (frame_ok hpre hS (a := gotAddr l + BitVec.ofNat 64 j) (by omega) (by omega)).1
   refine ⟨⟨fun r hr => ?_, List.pairwise_pair.mpr (by unfold Apart; rw [h8, h72]; omega)⟩,
     fun x hx y hy => ?_⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -100,7 +99,7 @@ theorem slots_regions (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 1
     · exact hslot 72 (by omega) (by omega) h72
   · have hap := hx.2
     unfold Apart at hap ⊢
-    rw [Coarsen.rsp_sub hS0] at hap
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl
     · simp only; rw [h8]; omega
@@ -122,7 +121,6 @@ theorem rec_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     (hpR : ∀ x ∈ R, KeyLe sizes p x) :
     QuicksortPre rt S' σ L' sizes R e c sp d := by
   obtain ⟨-, -, hn, -, -, hms, hk48, h48, -⟩ := pre_parts hpre
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hgot, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlen : (A ++ R ++ B).length = xs.length := hperm.length_eq
   simp only [List.length_append] at hlen
@@ -135,7 +133,7 @@ theorem rec_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     rw [h, show (0 : BitVec 64).toNat = 0 from rfl] at h72; omega
   have hanc : ancRegion (rspOf d + BitVec.ofNat 64 72) = [(rspOf d + BitVec.ofNat 64 72, 8)] := by
     unfold ancRegion; exact ite_eq_right_iff.mpr fun h => absurd h hne
-  obtain ⟨hin, hrs, hpw⟩ := cur_rs hpre h0 hperm
+  obtain ⟨hrs, hpw⟩ := cur_rs hpre h0 hperm
   have hsub : [(reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * R.length),
       (reg m0 .rdx, 8 * (reg m0 .rcx).toNat), (sp, 8 * sizes.length), (e, 8), (c, 16)].Sublist
       ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * R.length) ::
@@ -146,18 +144,12 @@ theorem rec_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
       [a, b, c, d, e, f] ++ [g] = [a, b, c, d, e] ++ [f, g] := fun _ _ _ _ _ _ _ => rfl
   unfold QuicksortPre
   simp only [hrdi, hrsi, hrdx, hrcx, hr9, hanc, hsplit]
-  refine ⟨callee_rtPre hpre hS' hd hk hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
+  refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
     fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk _ (hms i hi),
     by omega, h48, hr8, he, clos_of hpre hkeep, .inr ⟨p, hp, hps, hpR⟩,
     regions_append (callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub))
-      hsl (fun x hx y hy => hsap x (hrs x (hsub.subset hx)).1 y hy),
-    gotOwn_append (got_cur hpre h0 hperm hkeep (got_callee hpre hS' hd) fun x hx => ?_)
-      (fun l hl y hy => hsap (gotAddr l, 8) ⟨(hgot.1 l hl).2.1, (hgot.1 l hl).2.2.1⟩ y hy), hdf, ?_⟩
+      hsl (fun x hx y hy => hsap x (hrs x (hsub.subset hx)).1 y hy), hdf, ?_⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  · rcases List.mem_cons.mp hx with rfl | hx
-    · exact .inl rfl
-    · exact .inr (hin x (List.Sublist.subset (.cons_cons _ (.cons_cons _ (.cons_cons _
-        (.cons_cons _ (List.nil_sublist _))))) hx))
   · have := v_end hpre
     rw [toNat_add_ofNat _ _ (by omega)]
     omega

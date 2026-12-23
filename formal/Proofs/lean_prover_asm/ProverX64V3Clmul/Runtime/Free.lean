@@ -33,27 +33,29 @@ open ProverX64V3Clmul.Calib
 /-- The state at entry: region 0 the return address at RSP, region 1 the 40 bytes of the cell at
 RDI, region 2 `free`'s GOT slot, holding `free`'s address. -/
 def entryS : SState :=
-  (init [8, 40, 8] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)] [] [] [(.gotSlot "free", 2, 0)]).withKnownBytes
+  (init [8, 40, 8] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)]).withKnownBytes
     2 0 8 (.label "free")
 
 /-- The test of the capacity: the branch to the `ret` is taken when it is zero. -/
 def capZero : SBool := .cmp .eq .W64 (.load 1 8 8) (.lit 0)
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S`, its state `σ`, and the
-cell's capacity `cap` and buffer `buf`, a live block of `n` bytes unless `cap` is zero. -/
+cell's capacity `cap` and buffer `buf`, a live block of `n` bytes unless `cap` is zero; no GOT slot
+of the runtime's is the cell's state byte, which the function writes before it calls `free`. -/
 def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
     (m : MachineData) : Prop :=
   let p := reg m .rdi
   RtPre rt S σ m ∧ Mapped m.dmem p 40 ∧ NoWrap p 40 ∧ Apart p 40 (rspOf m) 8 ∧
-    ¬ σ.own (p + 32#64) ∧ GotAt m 0 [(p, 40)] ["free"] ∧
+    ¬ σ.own (p + 32#64) ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ p + 32#64) ∧
+    GotAt m 0 [(p, 40)] ["free"] ∧
     KeccakF.WordAt m.dmem (p + 8#64) cap ∧ KeccakF.WordAt m.dmem (p + 16#64) buf ∧
     (cap = 0 ∨ ((buf, n) ∈ σ.live ∧ Mapped m.dmem buf n ∧ NoWrap buf n)) ∧ m.df = false
 
 /-- The function's postcondition: with capacity `0`, the state byte written and nothing else changed;
 else `free`'s postcondition from a state `m1` at `free`'s entry with the state byte written and the
 buffer in RDI. -/
-def DestroyPost (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
-    (m m' : MachineData) : Prop :=
+def DestroyPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat)
+    (cap buf : BitVec 64) (m m' : MachineData) : Prop :=
   let p := reg m .rdi
   (cap = 0 ∧ SameOutside m.dmem m'.dmem (InRange (p + 32#64) 1) ∧
       m'.dmem.get? (p + 32#64) = some 2 ∧ Saved m m') ∨
@@ -140,7 +142,7 @@ variable [Host] {k : Nat}
 theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} (hfree : FreeSpec rt S)
     (σ : RtState) (n : Nat) (cap buf : BitVec 64) :
     Spec (Kraken.label! entryLabel) (DestroyPre rt S σ n cap buf) (DestroyPost rt S σ n cap buf) := by
-  intro m ⟨hrt, hmap, hnw, hap, hown, hgot, hcap, hbuf, hlive, hdf⟩
+  intro m ⟨hrt, hmap, hnw, hap, hown, hslot, hgot, hcap, hbuf, hlive, hdf⟩
   rw [hp.label entry_at, entry_eq]
   have hst0 : StackOk m 0 := Runtime.StackOk.mono hrt.1 (Nat.zero_le _)
   have hgl : ("free" : Label) ∈ ["free"] := List.mem_singleton_self _
@@ -167,7 +169,7 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       (regions := [(stackBelow m 0, 0 + 8), (reg m .rdi, 40), (gotAddr "free", 8)])
       (vars := fun _ ↦ 0) (ret := 0) (sregions := [8, 40, 8])
       (known := [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]) (labels := []) (bounds := [])
-      (aliases := [(.gotSlot "free", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
+      (aliases := [(.label "free@GOTPCREL", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
       ⟨((frame_rsp (m := m) 0 0).trans (BitVec.add_zero _)).symm, (BitVec.add_zero _).symm, trivial⟩
       trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
     apply hb.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "free")
@@ -187,7 +189,7 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
   obtain ⟨hso1, hbyte1⟩ := state_byte hm1 hwf hb1 head_mem
   by_cases hc : cap = 0
   · -- The capacity is zero: return.
-    replace hpc : st.pc = Kraken.Labels.label! label_1 := by
+    replace hpc : st.pc = Kraken.label! label_1 := by
       split at hpc
       · exact hpc
       · rename_i h
@@ -229,7 +231,8 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       rw [hm2.regs .rdi _ tail_rdi]
       exact KeccakF.load_of_wordAt hbuf
     have hpre : FreePre rt S σ n st2.data := by
-      refine ⟨RtPre.of_same hrt hrsp2 hsv2.2 hso2 fun q hq ↦ ?_, ?_⟩
+      refine ⟨RtPre.of_same hrt hrsp2 hsv2.2 hso2 (fun q hq ↦ ?_)
+        fun l hl i hi hq ↦ hslot l hl i hi (eq_of_inRange_one hq), ?_⟩
       · rw [eq_of_inRange_one hq]
         exact hown
       · rw [hrdi2]

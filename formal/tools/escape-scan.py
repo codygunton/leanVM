@@ -187,8 +187,6 @@ ALLOWED = {
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
         "`sym_block` and `sym_part` expand to an `#eval` from their own quotations",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
@@ -201,6 +199,11 @@ ALLOWED = {
         "parses `sym_walk`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "addDecl"):
         "adds safe literal definitions of the walk's states and a theorem by `Eq.refl`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"):
+        "`sym_walk_shared` builds the states' terms with a memo keyed by the values' addresses (`ptrAddrUnsafe`); "
+        "it only shares the term's subterms, which the kernel checks by `Eq.refl`",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "implemented_by"):
+        "`addWalkThmShared`, the command's elaborator, is the `unsafe` builder; no proof term refers to it",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
         "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
@@ -210,7 +213,28 @@ ALLOWED = {
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
         "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "addDecl"):
+        "the leaf-table generator adds safe definitions (hint `.abbrev`) and theorems whose value is `Eq.refl`, all "
+        "checked by the kernel",
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "#eval"):
+        "the leaf-table generator's commands expand to an `#eval` of its builder, from their own quotations",
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "runParserCategory"):
+        "parses the generator's own term, reprinted, as a term: never a command or an option",
 }
+
+# Allowed words pinned to their number of occurrences in the file's code, comments left out: one more is a
+# hit, so that a new use needs its own review. Each is also in `ALLOWED`, with its reason.
+# `sym_walk_shared`'s builder: five `unsafe` definitions and one `implemented_by`.
+PINNED = {
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"): 5,
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "implemented_by"): 1,
+    # `Trace/Append`'s leaf-table generator: four `addDecl`s, two `#eval`s, one parse.
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "addDecl"): 4,
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "#eval"): 2,
+    ("formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Trace/Append/Leaves.lean", "runParserCategory"): 1,
+}
+if not PINNED.keys() <= ALLOWED.keys():
+    raise SystemExit(f"escape-scan.py: pinned with no reason in ALLOWED: {sorted(PINNED.keys() - ALLOWED.keys())}")
 
 # The characters that Lean and these scans can read differently (see the docstring): the categories `Cc` but the
 # newline, `Cf`, `Zs` but ` `, `Zl` and `Zp` of Unicode 15, and the invisible fillers.
@@ -322,17 +346,31 @@ def scan(path: str, top: str = "") -> list[str]:
     original = text.split("\n")
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
     allowed = {w for f, w in ALLOWED if rel == f}
+    pinned = {w: n for (f, w), n in PINNED.items() if rel == f}
+    counts: dict[str, int] = {}
     seen = set()
     # A match in the stripped text is a match in the raw text at the same place: blanking changes only
     # a comment's characters, and the character beside a code token that is in a comment is the
     # comment's first character (`-` or `/`) after the token, its closing `/` or the line's end before
     # it, which both lookbehinds, the lookahead and `\b` accept. So a text with no raw match has none
     # once stripped.
-    stripped = strip_comments(text) if CODE_PATTERN.search(text) else ""
+    # A pinned word counts where it is code: `strip_comments` keeps each character's place, so the match's
+    # span holds the word in the stripped text exactly when it is outside a comment.
+    stripped = strip_comments(text) if pinned or CODE_PATTERN.search(text) else ""
     for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, stripped)):
         for m in pattern.finditer(source):
             k = text.count("\n", 0, m.start())
-            if m.group(0) not in allowed and k not in seen:
+            w = m.group(0)
+            if source is text and w in pinned:
+                if stripped[m.start():m.end()] != w:
+                    continue
+                counts[w] = counts.get(w, 0) + 1
+                if counts[w] > pinned[w] and k not in seen:
+                    seen.add(k)
+                    hits.append(f"{path}:{k + 1}: `{w}` beyond its {pinned[w]} reviewed occurrences: "
+                                f"{original[k].strip()}")
+                continue
+            if w not in allowed and k not in seen:
                 seen.add(k)
                 hits.append(f"{path}:{k + 1}: {original[k].strip()}")
     return hits
