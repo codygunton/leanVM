@@ -186,6 +186,9 @@ theorem ok_popErr : callOk2 [] [] errRes popRet afterErrP 4 wPopRet.S0 limRet er
 theorem ok_popExit : edgeOk2 [] afterErrP exitPop 4 wAfterErrP.S0 [] = true ∧
     afterErrP.dirty.all (covered [] [] afterErrP exitPop) = true := by decide +kernel
 
+/-- No values: the walk to the next hint writes nothing. -/
+theorem ok_popEmptyW : writesWithin wPopRet.S1 [] = true := by decide +kernel
+
 theorem ok_popEmpty : wPopRet.S1.mem = [] ∧ wPopRet.S1.reg .rsp = some (.ptr 0 8) ∧
     wPopRet.S1.reg .r15 = some (.var 15) := by decide +kernel
 

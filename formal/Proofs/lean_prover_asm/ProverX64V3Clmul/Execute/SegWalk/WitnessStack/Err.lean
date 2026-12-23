@@ -140,8 +140,10 @@ theorem bSym_eval [Kraken.Labels] {env : Env} {fp b : Nat}
   rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)]
   omega
 
-/-- The run's end `b + len`, as the code adds it. -/
-abbrev runSym : Sym := .bin .add .W64 (.un (.bytes 0 4) .W64 (.var 36)) bSym
+/-- The run's end `b + len`, as the code adds it: `fp + base`, then `len`. -/
+abbrev runSym : Sym :=
+  .bin .add .W64 (.bin .add .W64 (.var 30) (.un (.bytes 0 4) .W64 (.var 33)))
+    (.un (.bytes 0 4) .W64 (.var 36))
 
 omit [Host] in
 /-- **The test `b + len ≤ MAX_CELLS`** (`b + len < MAX_CELLS + 1`). -/
@@ -150,16 +152,17 @@ theorem runLt_eval [Kraken.Labels] {env : Env} {fp b l : Nat}
     (h36 : env.vars 36 = BitVec.ofNat 64 l) (hfp : fp < 2 ^ 32) (hb : b < 2 ^ 32)
     (hl : l < 2 ^ 32) :
     (SBool.cmp .ult .W64 runSym (.lit 268435457)).eval env = decide (fp + b + l ≤ maxCells) := by
-  have hl' : Sym.bytesOf (BitVec.ofNat 64 l) 0 4 = BitVec.ofNat 64 l := by
-    unfold Sym.bytesOf
-    rw [toNat_ofNat_lt (by omega), Nat.mul_zero, Nat.pow_zero, Nat.div_one,
-      Nat.mod_eq_of_lt (show l < 2 ^ (8 * 4) by omega)]
+  have hby : ∀ x : Nat, x < 2 ^ 32 → Sym.bytesOf (BitVec.ofNat 64 x) 0 4 = BitVec.ofNat 64 x :=
+    fun x hx ↦ by
+      unfold Sym.bytesOf
+      rw [toNat_ofNat_lt (by omega), Nat.mul_zero, Nat.pow_zero, Nat.div_one,
+        Nat.mod_eq_of_lt (show x < 2 ^ (8 * 4) by omega)]
   have e : runSym.eval env = BitVec.ofNat 64 (fp + b + l) := by
     apply BitVec.eq_of_toNat_eq
-    simp only [Sym.eval, BinOp.apply, UnOp.apply, low, ext, h36, Width.bits,
-      BitVec.setWidth_eq, BitVec.toNat_add, hl']
-    rw [show Sym.eval env bSym = BitVec.ofNat 64 (fp + b) from bSym_eval h30 h33 hfp hb,
-      toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)]
+    simp only [Sym.eval, BinOp.apply, UnOp.apply, low, ext, h30, h33, h36, Width.bits,
+      BitVec.setWidth_eq, BitVec.toNat_add, hby b hb, hby l hl]
+    rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega),
+      toNat_ofNat_lt (by omega)]
     omega
   show CmpOp.apply .ult .W64 (runSym.eval env) (BitVec.ofNat 64 268435457) = _
   rw [e, ult_ofNat (by omega) (by decide)]
