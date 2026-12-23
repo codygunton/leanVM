@@ -44,6 +44,12 @@ sym_walk wG := run code jt [XR.i] G.i G.S
 /-- A call's ranges in the cut's regions: the segment, which a call on it may write whole. -/
 def climS : List (Nat × Nat × Nat) := [(1, 0, 272)]
 
+/-- A call's ranges in a cell's cut: the segment, the cell (`ObsAB.climC`). -/
+def climC : List (Nat × Nat × Nat) := [(1, 0, 272), (2, 0, cellN)]
+
+/-- The event's push's writes: the length, the slot's first 8 bytes (`ObsAB.limEv`). -/
+def limEv : List (Nat × Nat × Nat) := [(1, 16, 24), (2, 0, 8)]
+
 /-- A call's own write: its return slot. -/
 def limR : List (Nat × Nat × Nat) := [(0, 0, 8)]
 
@@ -154,6 +160,43 @@ theorem wr_K1 : (writesWithin wK1.S0 [(1, 264, 265)] = true ∧
       findWrite 1 264 wK1.S0.mem = some (.lit 1, 0)) ∧
     writesWithin wK1.S1 [] = true ∧ writesWithin wK1.S2 [] = true ∧
     writesWithin wK1.S3 [] = true := by heavy_decide
+
+/-! ## The second own range, `over`, the event: facts for `ObsC.Second` -/
+
+theorem K2_ok : ObsAB.CutOk K2 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide,
+    rfl⟩
+theorem G0_ok : ObsAB.CutOk G0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem G_ok : ObsAB.CutOk G [(61, 8)] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide,
+    rfl⟩
+
+/-- The leaves that write nothing. -/
+theorem wr_none2 : writesWithin wK2.S0 [] = true ∧ writesWithin wK2.S1 [] = true ∧
+    writesWithin wK2.S6 [] = true ∧ writesWithin wKO.S1 [] = true ∧
+    writesWithin wKO.S3 [] = true ∧ writesWithin wKO.S4 [] = true ∧
+    writesWithin wKO.S6 [] = true ∧ writesWithin wG0.S0 [] = true ∧
+    writesWithin wP2.S0 [] = true := by heavy_decide
+
+/-- The leaves that give up: the abandoned flag. -/
+theorem wr_flag2 : (writesWithin wK2.S2 [(1, 264, 265)] = true ∧
+      findWrite 1 264 wK2.S2.mem = some (.lit 1, 0)) ∧
+    (writesWithin wKO.S8 [(1, 264, 265)] = true ∧
+      findWrite 1 264 wKO.S8.mem = some (.lit 1, 0)) := by heavy_decide
+
+/-- `grow_one<Event>`'s calls from `KO`, over the cell's region too (`climC`), and the
+call leaves' registers. -/
+theorem ok_KO_grow : callOk2 σlen [] [] KO G0 2 wKO.S2 limR climC [] = true ∧
+    callOk2 σlen [] [] KO G0 2 wKO.S7 limR climC [] = true ∧
+    wKO.S2.reg .rsp = some (.ptr 0 0) ∧ wKO.S2.reg .r12 = some (.var 12) ∧
+    wKO.S2.reg .rbp = some (.var 7) ∧ wKO.S2.reg .rdi = some (.ptr 1 0) ∧
+    wKO.S7.reg .rsp = some (.ptr 0 0) ∧ wKO.S7.reg .r12 = some (.var 12) ∧
+    wKO.S7.reg .rbp = some (.var 7) ∧ wKO.S7.reg .rdi = some (.ptr 1 0) := by heavy_decide
+
+/-- The event's push: the length plus one, the tag `2`, `ac`'s low `u32`. -/
+theorem wr_G : writesWithin wG.S0 limEv = true ∧
+    (∀ i < 8, findWrite 1 (16 + i) wG.S0.mem = some (.bin .add .W64 (.var 66) (.lit 1), i)) ∧
+    (∀ i < 4, findWrite 2 i wG.S0.mem = some (.lit 2, i)) ∧
+    (∀ i < 4, findWrite 2 (4 + i) wG.S0.mem = some (.un .trunc .W32 (.var 58), i)) := by
+  heavy_decide
 
 end
 

@@ -160,7 +160,8 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
       trivial⟩
   · -- linked: given up on, to `reads`' entry
     obtain ⟨hm, hc, hpc⟩ := hl
-    have h0 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 1)).eval (K1.envAt k g st.data) = true :=
+    have h0 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 1)).eval
+        (K1.envAt k g st.data) = true :=
       hc.1
     rw [stLinked_eval hz] at h0
     have hlk : (r.s.slot r.ac).1.state = .linked := of_decide_eq_true h0
@@ -181,9 +182,11 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     exact readsPre_of hB.p (exit_r10 hB XR_ok.rs (gh_of hg.toGh ⟨rfl, rfl, rfl, rfl⟩) hexit.1)
   · -- unwritten: kept, to `reads`' entry
     obtain ⟨hm, hc, hpc⟩ := hl
-    have h2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval (K1.envAt k g st.data) =
+    have h2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval
+        (K1.envAt k g st.data) =
       true := hc.1
-    have h0 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 1)).eval (K1.envAt k g st.data) = false :=
+    have h0 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 1)).eval
+        (K1.envAt k g st.data) = false :=
       hc.2.1
     rw [stWritten_eval hz] at h2
     rw [stLinked_eval hz] at h0
@@ -195,8 +198,10 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     exact .done _ (.inl ⟨hpc, by rw [hobs]; exact hnw, by rw [hobs]; exact readsPre_of hM h10⟩)
   · -- written, `a` past the first own range: 6287
     obtain ⟨hm, hc, hpc⟩ := hl
-    have hp1 : (SBool.cmp .ult .W32 (.var 12) (.var 41)).not.eval (K1.envAt k g st.data) = true := hc.1
-    have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval (K1.envAt k g st.data) =
+    have hp1 : (SBool.cmp .ult .W32 (.var 12) (.var 41)).not.eval (K1.envAt k g st.data) = true :=
+        hc.1
+    have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval
+        (K1.envAt k g st.data) =
       false := hc.2.2.1
     rw [stWritten_eval hz] at hw2
     have hw : (r.s.slot r.ac).1.state = .written := by simpa using hw2
@@ -211,10 +216,13 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     simp
   · -- written, `a` in the first own range: 6275
     obtain ⟨hm, hc, hpc⟩ := hl
-    have hp1 : (SBool.cmp .ult .W32 (.var 12) (.var 41)).not.eval (K1.envAt k g st.data) = false := hc.1
-    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or (SBool.cmp .eq .W32 (.var 40) (.var 12))).eval
+    have hp1 : (SBool.cmp .ult .W32 (.var 12) (.var 41)).not.eval (K1.envAt k g st.data) = false
+        := hc.1
+    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or (SBool.cmp .eq .W32 (.var 40) (.var
+        12))).eval
         (K1.envAt k g st.data) = true := hc.2.1
-    have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval (K1.envAt k g st.data) =
+    have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval
+        (K1.envAt k g st.data) =
       false := hc.2.2.1
     rw [stWritten_eval hz] at hw2
     have hw : (r.s.slot r.ac).1.state = .written := by simpa using hw2
@@ -230,9 +238,11 @@ theorem from_K1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r K1 (QK1 r) g st) 
     rfl
   · -- written, `a` below the first own range: 6287
     obtain ⟨hm, hc, hpc⟩ := hl
-    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or (SBool.cmp .eq .W32 (.var 40) (.var 12))).eval
+    have hl1 : ((SBool.cmp .ult .W32 (.var 40) (.var 12)).or (SBool.cmp .eq .W32 (.var 40) (.var
+        12))).eval
         (K1.envAt k g st.data) = false := hc.1
-    have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval (K1.envAt k g st.data) =
+    have hw2 : (SBool.cmp .eq .W32 (Sym.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval
+        (K1.envAt k g st.data) =
       false := hc.2.1
     rw [stWritten_eval hz] at hw2
     have hw : (r.s.slot r.ac).1.state = .written := by simpa using hw2

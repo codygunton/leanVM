@@ -93,7 +93,8 @@ theorem event_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   have hT : (h.x.events.ptr, 32 * h.x.events.cap.toNat) ∈ ((ga, gpowBytes) :: (pgt, 8 * n) ::
       pageRegs pg n) ++ h.blocks ++ gh.blocks s.mem.g :=
     List.mem_append_left _ (List.mem_append_right _ heb)
-  have hS := (List.pairwise_cons.1 (H.disj.2 : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
+  have hS := (List.pairwise_cons.1 (H.disj.2 : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1
+      b.2)
     ((sa, segBytes) :: (((ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n) ++ h.blocks ++
       gh.blocks s.mem.g)))).1 _ hT
   exact sub_region (H.live _ heb).2.1 (H.disj.1 _ (mem_segRegions heb))
@@ -159,7 +160,8 @@ theorem AtP.toEvent (P : r.Pre) (hA : AtP k r A Q g st) (hQ : QE r s0 g st.data)
 
 /-- **The event pushed**: from the slot's cut (`QS`), a leaf writing the length plus one at
 `16(sa)`, the tag `2` and the cell `x`'s `u32` (`v`) in the slot (`limEv`), to a cut `C` over the
-frame and the segment: `MulMid` at `s0.event (.unwritten x)` there, and the caller's `Q'` from it. -/
+frame and the segment: `MulMid` at `s0.event (.unwritten x)` there, and the caller's `Q'` from it.
+    -/
 theorem AtP.pushEvent (P : r.Pre) (hB : AtP k r B Q g st) (hQ : QS r s0 g st.data)
     (hBk : CutOk B [(61, 8)]) (hCk : CutOk C []) (hal : C.aliases = [])
     (hm : Match (B.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + C.i))
@@ -213,7 +215,8 @@ theorem AtP.pushEvent (P : r.Pre) (hB : AtP k r B Q g st) (hQ : QS r s0 g st.dat
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   rw [h61] at hev
   have hk := leaf_kept' hB hm
-  exact AtP.step hB hm hpc hok hBk hCk (fresh_le (by rw [hCk.rs]; decide)) (by rw [hal]; intro q hq; cases hq)
+  exact AtP.step hB hm hpc hok hBk hCk (fresh_le (by rw [hCk.rs]; decide)) (by rw [hal]; intro q
+      hq; cases hq)
     (gh_of hg hσ) fun hr hdf h12 hbp ↦ hQ' (MulMid.event P.op M hk hcapW hptrW hlt hs hlenW hev hr
       (hdf.trans M.df) h12 hbp)
 
