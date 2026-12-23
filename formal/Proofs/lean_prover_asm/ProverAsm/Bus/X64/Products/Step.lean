@@ -329,30 +329,30 @@ theorem pcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data)
-    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σ res [] A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
-    (hres : (exOf res []).all keyOk = true)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res resM).all keyOk = true)
     (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
-      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
         Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
-        q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
-        (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds.drop 17,
-        (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
-      st2.data.df = false ∧ Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      st2.data.df = false ∧ Q' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
+      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   have hb := hA.p.1
   refine At2.callS hA hm hpc hspec hPc rfl (cp := []) (Rc := Rc) hok fun st2 hq => ?_
   obtain ⟨he, hfr, hal, hbd, hdf, hQ⟩ := hB st2 hq
-  have hgg : ∀ j, BaseG j → gC σ res [] (A.envAt k g st.data) st2.data j = g j :=
+  have hgg : ∀ j, BaseG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j :=
     fun j hj => gC_base hkeys hres hj
   refine ⟨he, fun _ hc => (List.not_mem_nil hc).elim, hfr, std_aliases hBs hgg hb hal,
     std_bounds hpre hAs hBs hgg hb hA.m hbd, fun x h => ?_, hb.next hgg hdf, hQ⟩
