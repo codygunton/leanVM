@@ -609,6 +609,40 @@ theorem halves_bytes [Kraken.Labels] (env : Env) {d : DataMem} {a : BitVec 64} {
       byteOf_shr32, show i - 4 + 4 = i by omega] at this
     exact this
 
+
+theorem wordBytes {d : DataMem} {a x : BitVec 64}
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : wordOf d a 8 = x.toNat :=
+  (LibcWitness.wordAt_of_byteOf (d := d) (a := a) (x := x) fun i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    simp only [List.getElem_map, List.getElem_range]
+    exact h i hi).2
+
+/-- **A word a leaf wrote** in region `r` at `o`: the memory's `fieldOf`. -/
+theorem written_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+    (hm : Match env S m) {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym}
+    (hb : env.regions[r]? = some (b, n)) (hon : o + 8 ≤ n)
+    (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
+    fieldOf m.dmem (b + BitVec.ofNat 64 o) 0 = (v.eval env).toNat := by
+  unfold fieldOf
+  rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  refine wordBytes fun i hi ↦ ?_
+  rw [addr_add, hm.mem r b n hb (o + i) (by omega)]
+  unfold memByte
+  rw [hw i hi]
+
+/-- Adding `-8` (its 64-bit pattern) to `8 k`, `k ≥ 1`. -/
+theorem addNeg8 {k : Nat} (hk : 1 ≤ k) (hk' : 8 * k < 2 ^ 64) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608) (BitVec.ofNat 64 (8 * k)) =
+      BitVec.ofNat 64 (8 * (k - 1)) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [← BitVec.ofNat_add]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  have h8 : (18446744073709551608 : Nat) = 2 ^ 64 - 8 := by decide
+  rw [h8]
+  generalize hN : (2 : Nat) ^ 64 = N at hk' ⊢
+  rw [show N - 8 + 8 * k = N + 8 * (k - 1) by omega, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega),
+    Nat.mod_eq_of_lt (by omega)]
 end
 
 end ProverX64V3Clmul.Shim.Start
