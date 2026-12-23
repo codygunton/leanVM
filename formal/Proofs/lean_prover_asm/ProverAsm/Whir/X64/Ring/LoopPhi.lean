@@ -18,6 +18,7 @@ open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit Pro
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir ProverAsm.Field.Lanes
 open ProverAsm.FieldE (square64)
 open ProverAsm.Whir.X64.FoldRows (cl ch xo add64 xor64)
+open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false
@@ -218,6 +219,174 @@ theorem eF_step (hp : Placed code k)
   exact .done _ ⟨_, hA.next (B := pF) hm hpc hok (fresh2_none (by decide))
     (alias_ok (al := []) rfl rfl rfl h110' h111' fun _ hq => by cases hq)
     (alignT_ok rfl rfl ha110' ha111') (cov_next (by rw [List.append_nil]; exact hcov)) hP⟩
+
+
+omit [Host] in
+/-- `3 w` as the code computes it. -/
+theorem w3_eval {w : Nat} (_hw : w < 192) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 w) (BinOp.apply .mul .W64 (BitVec.ofNat 64 w) (BitVec.ofNat 64 2)) =
+      BitVec.ofNat 64 (3 * w) := by
+  rw [add64, ProverAsm.Whir.X64.FoldRows.mul64]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
+  omega
+
+omit [Host] in
+/-- The weight's slot as the code computes it: `RSP + 5248 + 8 (3 w)`. -/
+theorem slot_eval {w : Nat} (_hw : w < 192) {g0 : BitVec 64} :
+    g0 + BitVec.ofInt 64 5256 + BinOp.apply .mul .W64 (BitVec.ofNat 64 (3 * w)) (BitVec.ofNat 64 8) =
+      g0 + BitVec.ofNat 64 (5256 + 24 * w) := by
+  rw [ProverAsm.Whir.X64.FoldRows.mul64, BitVec.add_assoc, show BitVec.ofInt 64 5256 = BitVec.ofNat 64 5256 from rfl]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
+  omega
+
+omit [Host] in
+/-- The weight's slot's alias: `RSP + 8 (3 w)` is the slot less `5248`. -/
+theorem slot_alias {w : Nat} (_hw : w < 192) {x : BitVec 64} :
+    BinOp.apply .add .W64 (x + BitVec.ofInt 64 8) (BinOp.apply .mul .W64 (BitVec.ofNat 64 (3 * w)) (BitVec.ofNat 64 8)) =
+      x + BitVec.ofNat 64 (5256 + 24 * w) + BitVec.ofInt 64 (-5248) := by
+  have hneg : BitVec.ofInt 64 (-5248) = -BitVec.ofNat 64 5248 := by
+    rw [show (-5248 : Int) = -((5248 : Nat) : Int) from rfl, BitVec.ofInt_neg, BitVec.ofInt_natCast]
+  have hm : BitVec.ofNat 64 (3 * w) * BitVec.ofNat 64 8 = BitVec.ofNat 64 (24 * w) := by
+    rw [← BitVec.ofNat_mul, show 3 * w * 8 = 24 * w by omega]
+  rw [add64, ProverAsm.Whir.X64.FoldRows.mul64, hm, hneg, ← BitVec.sub_eq_add_neg,
+    show 5256 + 24 * w = (8 + 24 * w) + 5248 by omega, BitVec.ofNat_add (8 + 24 * w), ← BitVec.add_assoc,
+    BitVec.add_sub_cancel, show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc,
+    ← BitVec.ofNat_add]
+
+/-- **The weight's slot is new at the store**: frame bytes past the region below the weights, before the frame
+past them, apart from the regions past the frame. -/
+theorem slot_fresh (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS : 8 ≤ S) {g : Nat → BitVec 64} {d : MachineData} (hk : Kept m0.dmem d.dmem) {w : Nat} (hw : w < 192)
+    (hFA : FrameApart m0 g) (h17 : g 17 = fragBase m0) (h160 : g 160 = fragBase m0 + BitVec.ofNat 64 9864)
+    (h144 : g 144 = fragBase m0 + BitVec.ofNat 64 (5256 + 24 * w)) :
+    Fresh2 m0 d (OutR S σ0 b point.length m0) cW g 9 := by
+  have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
+  have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
+  have hmap : Mapped m0.dmem (fragBase m0) 18016 := (h.2.2.2.2.2.2.2.2.2.2.2.2.1).mapped h.1.1 hS
+  have hfb := fragBase_toNat (m := m0) hR8
+  have h144n : (g 144).toNat = (rspOf m0).toNat - 8 + 5256 + 24 * w := by
+    rw [h144, toNat_add_ofNat _ _ (by omega), hfb]; omega
+  intro r hr b' n hb'
+  have hr9 : r = 9 := by
+    rcases Nat.lt_or_ge r 10 with h' | h'
+    · omega
+    · rw [Cut.regions_get, List.getElem?_eq_none (by simp [cW, rsL, rsB, rs0]; omega)] at hb'; cases hb'
+  subst hr9
+  rw [Cut.regions_get] at hb'
+  obtain ⟨rfl, rfl⟩ : b' = g 144 ∧ n = 24 := by
+    simp [cW, rsL, rsB, rs0] at hb'; exact ⟨hb'.1.symm, hb'.2.symm⟩
+  have hin : ∀ i < 24, InFrag m0 18008 (g 144 + BitVec.ofNat 64 i) := fun i hi => by
+    unfold InFrag
+    rw [h144, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_add _ (by omega) (by omega)
+  refine ⟨fun i hi => ?_, by unfold NoWrap; rw [h144n]; omega, fun r2 b2 n2 hne hb2 _ => ?_,
+    fun _ i hi hO => hO.2 (inFrag_out (hin i hi)), fun hb => by simp [cW] at hb⟩
+  · have := (hmap.of_kept hk) (5256 + 24 * w + i) (by omega)
+    rwa [h144, BitVec.add_assoc, ← BitVec.ofNat_add]
+  · rw [Cut.regions_get] at hb2
+    have hr2 : r2 < 9 := by
+      rcases Nat.lt_or_ge r2 9 with h' | h'
+      · exact h'
+      · rw [List.getElem?_eq_none (by simp [cW, rsL, rsB, rs0]; omega)] at hb2; cases hb2
+    have hq : ∀ q ∈ outerRs, Apart (g q.1) q.2 (fragBase m0) 18016 := hFA
+    unfold Apart at hq ⊢
+    rw [h144n]
+    rw [hfb] at hq
+    have q1 := hq (18, 8) (by simp [outerRs])
+    have q2 := hq (19, 8) (by simp [outerRs])
+    have q3 := hq (20, 48) (by simp [outerRs])
+    have q4 := hq (28, 240) (by simp [outerRs])
+    have q5 := hq (26, 1560) (by simp [outerRs])
+    have q6 := hq (110, 16) (by simp [outerRs])
+    have q7 := hq (111, 16) (by simp [outerRs])
+    simp only at q1 q2 q3 q4 q5 q6 q7
+    interval_cases r2 <;> simp [cW, rsL, rsB, rs0] at hb2 <;> obtain ⟨rfl, rfl⟩ := hb2
+    · rw [h17, hfb]; omega
+    all_goals first
+      | (rw [h160, toNat_add_ofNat _ _ (by omega), hfb]; omega)
+      | omega
+
+/-- **`Φ`'s sum**, back to `Φ`'s head at stage `p + 1` or, after the eighth stage, to the weight's store
+(`pF` to `hF` or `cW`). -/
+theorem pF_step (hp : Placed code k)
+    (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
+    (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF (PFp rt σ0 T sc m0 sHat point sponge w p) g st) :
+    Eventually (step1 Host.exe) (fun st' => (p + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
+      (PF rt σ0 T sc m0 sHat point sponge w (p + 1)) g' st') ∨
+      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 T sc m0 sHat point sponge w) g' st')
+      st := by
+  obtain ⟨hWB, hp8, h115, hv, hsum, hc0, hc1, hc2⟩ := hA.p
+  have hWB0 := hWB
+  obtain ⟨-, hFA, h110, h111, -, -, h160, h112, hw192, -⟩ := hWB0
+  have h17 : g 17 = fragBase m0 := base17 hA
+  obtain ⟨t0, t1, -, -⟩ := tab_loads h hA rfl rfl (fun _ _ => rfl) hFA h110 h111
+  obtain ⟨hok, hcov, hwr, hokW, hcovW, hwrW⟩ := wFQ_ok
+  have hst := phiW_succ sponge w hp8
+  refine At2.walk (cuts := cutsL) (jt := jtL) hp hA wFQ ⟨trivial, trivial, trivial⟩
+    ⟨fun st' hh => ?_, fun st' hh => ?_, trivial⟩ <;> obtain ⟨hm, hc, hpc⟩ := hh <;>
+    (set E0 := pF.envAt k g st.data with hE0) <;>
+    (have ht : VecOk E0 tabF tabVec := tabVecOk t0 t1) <;>
+    (have htest := ProverAsm.Bus.X64.LayoutTables.eq_test (env := E0) (.var 115) 192 (cond_not hc)) <;>
+    (rw [show (Sym.var 115).eval E0 = g 115 from rfl, h115] at htest) <;>
+    (have hsum' : ∀ g' : Nat → BitVec 64, g' 120 = (accF 0).eval E0 → g' 121 = (accF 1).eval E0 →
+        g' 119 = accF2.eval E0 → L3 g' 120 121 119 (phiW sponge w (p + 1)).1 := fun g' e0 e1 e2 => by
+      rw [hst]
+      refine ⟨?_, ?_, ?_⟩
+      · rw [e0, accF_eval (j := 0) (by decide) ht, lw0_add, ← hc0, ← hsum.1]; rfl
+      · rw [e1, accF_eval (j := 1) (by decide) ht, lw1_add, ← hc1, ← hsum.2.1]; rfl
+      · rw [e2, accF2_eval ht, lw2_add, ← hc2, ← hsum.2.2]; rfl)
+  · have hp1 : p + 1 < 8 := by
+      rcases Nat.lt_or_ge (p + 1) 8 with h' | h'
+      · exact h'
+      · exact absurd (htest.mpr (by congr 1; omega)) (by decide)
+    have hk : Keeps g (gOf σQ E0) := keeps_gOf (σ := σQ) (by decide) _
+    have hWB' := WB.walk h hS hoff hA rfl hWB hm (lim := []) rfl hwr hk
+    have hWB'0 := hWB'
+    obtain ⟨-, -, h110', h111', ha110', ha111', -⟩ := hWB'0
+    have e115 : gOf σQ E0 115 = BitVec.ofNat 64 (24 * (p + 1)) := h115
+    exact .done _ (.inl ⟨hp1, _, hA.next (B := hF) hm hpc hok (fresh2_none (by decide))
+      (alias_ok (al := [rspAl]) rfl rfl rfl h110' h111'
+        (rspAl_ok rfl rfl (hk.1 17 (by decide) ▸ h17) ((hk.2 160 (by simp)).trans h160)))
+      (fun q hq => (List.mem_append.mp hq).elim (alignT_ok rfl rfl ha110' ha111' q) fun hq => by
+        rw [List.mem_singleton] at hq; subst hq; exact r9_ok hp1 e115)
+      (cov_next (by rw [List.append_nil]; exact hcov))
+      ⟨hWB', hp1, e115, by rw [hst]; exact ⟨hv.1, hv.2.1, hv.2.2⟩, hsum' _ rfl rfl rfl⟩⟩)
+  · have hp1 : p + 1 = 8 := by
+      have := htest.mp rfl
+      have := congrArg BitVec.toNat this
+      simp only [BitVec.toNat_ofNat] at this
+      omega
+    have hk : Keeps g (gOf σW E0) := keeps_gOf (σ := σW) (by decide) _
+    have hWB' := WB.walk h hS hoff hA rfl hWB hm (lim := []) rfl hwrW hk
+    have hWB'0 := hWB'
+    obtain ⟨-, -, h110', h111', -, -, -⟩ := hWB'0
+    have e143 : gOf σW E0 143 = BitVec.ofNat 64 (3 * w) := by
+      rw [show gOf σW E0 143 = BinOp.apply .add .W64 (g 112) (BinOp.apply .mul .W64 (g 112) (BitVec.ofNat 64 2))
+        from rfl, h112, w3_eval hw192]
+    have e144 : gOf σW E0 144 = fragBase m0 + BitVec.ofNat 64 (5256 + 24 * w) := by
+      rw [show gOf σW E0 144 = E0.base 0 + BitVec.ofInt 64 5256 + BinOp.apply .mul .W64 (gOf σW E0 143)
+        (BitVec.ofNat 64 8) from rfl, e143, slot_eval hw192,
+        Env.base_eq (show E0.regions[0]? = some (g 17, 5256) from rfl), h17]
+    have hP : PW rt σ0 T sc m0 sHat point sponge w (gOf σW E0) st'.data := by
+      refine ⟨hWB', ?_, e143, e144⟩
+      rw [weight_eq sponge w hw192, ← hp1]
+      exact hsum' _ rfl rfl rfl
+    exact .done _ (.inr ⟨_, hA.next (B := cW) hm hpc hokW
+      (slot_fresh h hS (hA.kept.trans (hm.kept_ro hA.wf)) hw192 (hk.frameApart hFA (hk.1 26 (by decide)))
+        (hk.1 17 (by decide) ▸ h17) ((hk.2 160 (by simp)).trans h160) e144)
+      (alias_ok (al := [(outS, 9, -5248)]) rfl rfl rfl h110' h111' fun q hq => by
+        rw [List.mem_singleton] at hq; subst hq
+        show BinOp.apply .add .W64 ((cW.envAt k (gOf σW E0) st'.data).base 0 + BitVec.ofInt 64 8)
+          (BinOp.apply .mul .W64 (gOf σW E0 143) (BitVec.ofNat 64 8)) =
+            (cW.envAt k (gOf σW E0) st'.data).base 9 + BitVec.ofInt 64 (-5248)
+        rw [Env.base_eq (show (cW.envAt k (gOf σW E0) st'.data).regions[0]? = some (gOf σW E0 17, 5256) from rfl),
+          Env.base_eq (show (cW.envAt k (gOf σW E0) st'.data).regions[9]? = some (gOf σW E0 144, 24) from rfl),
+          e143, e144, hk.1 17 (by decide), h17, slot_alias hw192])
+      (fun _ hq => by cases hq) (cov_next (by rw [List.append_nil]; exact hcovW)) hP⟩)
 
 end
 
