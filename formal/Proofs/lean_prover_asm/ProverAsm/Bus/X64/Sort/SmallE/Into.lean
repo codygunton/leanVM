@@ -114,14 +114,14 @@ theorem fixed45 (hpre : Pre rt S σ xs m0) {A : Cut2} {P : (Nat → BitVec 64) �
     g 4 = BitVec.ofNat 64 xs.length ∧ g 5 = reg m0 .rdi :=
   ⟨(hA.fixed.regs .rsi).trans (rsi_eq hpre), hA.fixed.regs .rdi⟩
 
-/-- **The locals' ghost** of a cut that has them as region 1, by its alias of RSP. -/
+/-- **The locals' ghost** of a cut that has them as region `r`, by its alias of RSP. -/
 theorem loc_ghost {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP k S xs m0 A P g st) (hA0 : A.rs[0]? = some fr) (h1 : A.rs[1]? = some (18, 64))
-    (hal : A.S.aliases.lookup (.ptr 0 (-1608)) = some (1, 0)) : g 18 = lc m0 := by
+    (hA : AtP k S xs m0 A P g st) (hA0 : A.rs[0]? = some fr) {r : Nat} (h1 : A.rs[r]? = some (18, 64))
+    (hal : A.S.aliases.lookup (.ptr 0 (-1608)) = some (r, 0)) : g 18 = lc m0 := by
   have a := hA.m.aliases _ _ _ hal
-  have r1 : (A.envAt k g st.data).regions[1]? = some (g 18, 64) := by
-    have h : (A.envAt k g st.data).regions[1]? = (A.rs[1]?).map fun (p : Nat × Nat) => (g p.1, p.2) :=
-      Cut.regions_get A.toCut g 1
+  have r1 : (A.envAt k g st.data).regions[r]? = some (g 18, 64) := by
+    have h : (A.envAt k g st.data).regions[r]? = (A.rs[r]?).map fun (p : Nat × Nat) => (g p.1, p.2) :=
+      Cut.regions_get A.toCut g r
     rw [h, h1]; rfl
   rw [z0, Env.base_eq r1, show (Sym.ptr 0 (-1608)) = spS from rfl, ev_spS (env0 hA hA0)] at a
   exact a.symm

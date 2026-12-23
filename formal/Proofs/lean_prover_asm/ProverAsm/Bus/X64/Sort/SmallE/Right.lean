@@ -76,7 +76,7 @@ theorem ra_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1664 ≤ 
   have hh : hl xs = xs.length / 2 := rfl
   rw [srcR_length] at hil
   obtain ⟨e4, e5⟩ := fixed45 hpre hA
-  have g18 : g 18 = lc m0 := loc_ghost hA rfl rfl (by decide +kernel)
+  have g18 : g 18 = lc m0 := loc_ghost hA rfl (r := 1) rfl (by decide +kernel)
   let E := ra.envAt k g st.data
   have h0 := env0 hA (A := ra) rfl (d := st.data)
   obtain ⟨-, r2, r3⟩ := head_regs (k := k) (g' := g) (d := st.data) (B := ra) rfl
@@ -281,7 +281,7 @@ theorem rb_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1664 ≤ 
   have hLl : L.length = xs.length - hl xs := hI.1.trans srcR_length
   have hSLl : SL.length = hl xs := by rw [hSLp.length_eq, srcL_length hpre]
   have hSL0 : EAt st.data (el (sp m0) 0) SL := by rw [el0]; exact hSL
-  have g18 : g 18 = lc m0 := loc_ghost hA rfl rfl (by decide +kernel)
+  have g18 : g 18 = lc m0 := loc_ghost hA rfl (r := 1) rfl (by decide +kernel)
   let E := rb.envAt k g st.data
   have h0 := env0 hA (A := rb) rfl (d := st.data)
   have r1 := loc1 (k := k) (A := rb) (g := g) (d := st.data) rfl g18
@@ -428,7 +428,7 @@ theorem rz_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1664 ≤ 
   obtain ⟨e4, -⟩ := fixed45 hpre hA
   have hSLl : SL.length = hl xs := by rw [hSLp.length_eq, srcL_length hpre]
   have hSL0 : EAt st.data (el (sp m0) 0) SL := by rw [el0]; exact hSL
-  have g18 : g 18 = lc m0 := loc_ghost hA rfl rfl (by decide +kernel)
+  have g18 : g 18 = lc m0 := loc_ghost hA rfl (r := 1) rfl (by decide +kernel)
   have r1 := loc1 (k := k) (A := rz) (g := g) (d := st.data) rfl g18
   obtain ⟨-, r2⟩ := hole_regs (k := k) (g' := g) (d := st.data) (B := rz) rfl
   rw [g35] at r2
