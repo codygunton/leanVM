@@ -117,6 +117,20 @@ def panicC : SBool :=
 (1045 the dispatch lock's, 1062 the panic lock's) when this is false. -/
 def lockC (o : Nat) : SBool := .cmp .eq .W32 (.lit 0) (.load o0 o 4)
 
+/-- A lock's poison flag (the byte at `o` of the pool) set: the walks reach `unwrap_failed` (8704 the
+dispatch lock's at 540, 8722 the panic lock's at 548) when this is true. -/
+def poisonC (o : Nat) : SBool :=
+  .not (.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load o0 o 1)) (.un (.zext .W8) .W32 (.load o0 o 1)))
+    (.lit 0))
+
+/-- No worker (the workers' count at 584 `0`): the walk reaches `slice_index_fail` (8712) when this is
+true. -/
+def zeroT : SBool := .cmp .eq .W64 (.bin .and .W64 (.load o0 584 8) (.load o0 584 8)) (.lit 0)
+
+/-- A panic payload pending (the word at 552 of the pool not `0`): the walks reach `resume_unwind`
+(8911) when this is true. -/
+def payC : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.load o0 552 8) (.load o0 552 8)) (.lit 0))
+
 /-- More than one worker (`24 T ≠ 24`, `T` the workers' count at 584). -/
 def twoC : SBool :=
   .not (.cmp .eq .W64 (.bin .add .W64 (.bin .shl .W64 (.load o0 584 8) (.lit 3))
@@ -153,13 +167,14 @@ def σP : List (Nat × Sym) :=
 /-- A parked worker: its thread (89, the word at `0` of its block) and parker word (83). -/
 def σK : List (Nat × Sym) := [(83, .bin .add .W64 (.load (o0 + 1) 0 8) (.lit 40)), (89, .load (o0 + 1) 0 8)]
 
-/-- **A leaf of the publication** (`c748`): the slow paths refuted by a condition (`lockC`,
-`panicC`), the panics' leaves RSP the local area's base, the edges to `drain` and to the wake loop
-(more than one worker) under the publication's writes. -/
+/-- **A leaf of the publication** (`c748`): the slow paths and the panics refuted by a condition
+(`lockC`, `panicC`, `poisonC`, `zeroT`), the edges to `drain` and to the wake loop (more than one
+worker) under the publication's writes. -/
 def ok748L (t : Nat) (l : Leaf) : Bool :=
   (l.stop != .at 1045 || l.conds.contains (lockC 536, false)) &&
   (l.stop != .at 1052 || l.conds.contains (panicC, true)) &&
-  ((l.stop != .at 8704 && l.stop != .at 8712) || l.S.reg .rsp == some (.ptr 8 0)) &&
+  (l.stop != .at 8704 || l.conds.contains (poisonC 540, true)) &&
+  (l.stop != .at 8712 || l.conds.contains (zeroT, true)) &&
   (l.stop != .at 782 || edgeOk2 [] (c748 t) (c782 t) 26 l.S pubLim) &&
   (l.stop != .at 1013 || (edgeOk2 σP (c748 t) (c1013 t) 26 l.S pubLim && l.conds.head? == some (twoC, true)))
 
@@ -198,13 +213,14 @@ def ok787L (t : Nat) (l : Leaf) : Bool := l.stop != .at 790 || edgeOk2 [] (c787 
 def wrote (r o n : Nat) (v : Sym) (S : SState) : Bool :=
   (List.range n).all fun i => findWrite r (o + i) S.mem == some (v, i)
 
-/-- **A leaf of the join** (`c790`): the slow paths refuted (`lockC`, `panicC`), the panics' leaves
-RSP the local area's base, the edge to `c853` under the join's writes, both locks' futex words and
-the payload's first word `0`. -/
+/-- **A leaf of the join** (`c790`): the slow paths and the panics refuted (`lockC`, `panicC`,
+`poisonC`, `payC`), the edge to `c853` under the join's writes, both locks' futex words and the
+payload's first word `0`. -/
 def ok790L (t : Nat) (l : Leaf) : Bool :=
   (l.stop != .at 1062 || l.conds.contains (lockC 544, false)) &&
   ((l.stop != .at 1068 && l.stop != .at 1100 && l.stop != .at 1109) || l.conds.contains (panicC, true)) &&
-  ((l.stop != .at 8722 && l.stop != .at 8911) || l.S.reg .rsp == some (.ptr 8 0)) &&
+  (l.stop != .at 8722 || l.conds.contains (poisonC 548, true)) &&
+  (l.stop != .at 8911 || l.conds.contains (payC, true)) &&
   (l.stop != .at 853 || (edgeOk2 [] (c790 t) (c853 t) 26 l.S joinLim && wrote o0 536 4 (.lit 0) l.S &&
     wrote o0 544 4 (.lit 0) l.S && wrote o0 552 8 (.lit 0) l.S))
 
