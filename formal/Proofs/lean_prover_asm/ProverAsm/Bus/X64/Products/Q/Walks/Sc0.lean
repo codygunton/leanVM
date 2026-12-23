@@ -651,7 +651,7 @@ theorem okSc0_15_2 :
 
 theorem okSc0_15_3 :
     edgeOk2 (srcσ wkSc0_15.S3 [(268, (.lit (.lit 0)))]) ((sdCs 0).getD 3 qs) ((sdCs 0).getD 5 qs) 27 wkSc0_15.S3
-      [(26, 0, 536), (8, 40, 1448)] = true := by
+      [(8, 40, 1448), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by
   decide +kernel
 
 theorem okCSc0_15_4 :
@@ -666,7 +666,7 @@ theorem okSc0_16_1 :
 
 theorem okSc0_16_2 :
     edgeOk2 (srcσ wkSc0_16.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) ((sdCs 0).getD 4 qs) ((sdCs 0).getD 5 qs) 27 wkSc0_16.S2
-      [(26, 0, 536), (8, 40, 1448)] = true := by
+      [(8, 40, 1448), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by
   decide +kernel
 
 theorem okCSc0_17_0 :
@@ -725,7 +725,7 @@ theorem okSc0_20_0 :
   decide +kernel
 
 theorem okSc0_21_0 :
-    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S0) ((sdCs 0).getD 9 qs) snSc0_21_0 27 wkSc0_21.S0 [(26, 256, 548)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S0) ((sdCs 0).getD 9 qs) snSc0_21_0 27 wkSc0_21.S0 [(26, 544, 548), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCSc0_21_0_0 :
@@ -734,7 +734,7 @@ theorem okCSc0_21_0_0 :
   decide +kernel
 
 theorem okSc0_21_2 :
-    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S2) ((sdCs 0).getD 9 qs) snSc0_21_2 27 wkSc0_21.S2 [(8, 128, 344), (26, 256, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S2) ((sdCs 0).getD 9 qs) snSc0_21_2 27 wkSc0_21.S2 [(8, 128, 344), (26, 552, 560), (26, 544, 548), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCSc0_21_2_0 :
@@ -743,7 +743,7 @@ theorem okCSc0_21_2_0 :
   decide +kernel
 
 theorem okSc0_21_3 :
-    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S3) ((sdCs 0).getD 9 qs) snSc0_21_3 27 wkSc0_21.S3 [(26, 256, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S3) ((sdCs 0).getD 9 qs) snSc0_21_3 27 wkSc0_21.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCSc0_21_3_0 :
@@ -753,11 +753,11 @@ theorem okCSc0_21_3_0 :
 
 theorem okSc0_21_4 :
     edgeOk2 (srcσ wkSc0_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 9 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_21.S4
-      [(26, 256, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okSc0_21_6 :
-    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S5) ((sdCs 0).getD 9 qs) snSc0_21_6 27 wkSc0_21.S5 [(8, 128, 136), (26, 256, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S5) ((sdCs 0).getD 9 qs) snSc0_21_6 27 wkSc0_21.S5 [(8, 128, 136), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCSc0_21_6_0 :
@@ -766,7 +766,7 @@ theorem okCSc0_21_6_0 :
   decide +kernel
 
 theorem okSc0_21_7 :
-    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S3) ((sdCs 0).getD 9 qs) snSc0_21_7 27 wkSc0_21.S3 [(26, 256, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S3) ((sdCs 0).getD 9 qs) snSc0_21_7 27 wkSc0_21.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCSc0_21_7_0 :
@@ -776,7 +776,7 @@ theorem okCSc0_21_7_0 :
 
 theorem okSc0_21_8 :
     edgeOk2 (srcσ wkSc0_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 9 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_21.S4
-      [(26, 256, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okSc0_21_10 :
@@ -813,7 +813,7 @@ theorem okCSc0_22_1_0 :
   decide +kernel
 
 theorem okSc0_22_3 :
-    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S3) ((sdCs 0).getD 10 qs) snSc0_22_3 27 wkSc0_22.S3 [(8, 128, 344), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S3) ((sdCs 0).getD 10 qs) snSc0_22_3 27 wkSc0_22.S3 [(8, 128, 344), (26, 552, 560), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okCSc0_22_3_0 :
@@ -822,7 +822,7 @@ theorem okCSc0_22_3_0 :
   decide +kernel
 
 theorem okSc0_22_4 :
-    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S4) ((sdCs 0).getD 10 qs) snSc0_22_4 27 wkSc0_22.S4 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S4) ((sdCs 0).getD 10 qs) snSc0_22_4 27 wkSc0_22.S4 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_22_4_0 :
@@ -832,11 +832,11 @@ theorem okCSc0_22_4_0 :
 
 theorem okSc0_22_5 :
     edgeOk2 (srcσ wkSc0_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 10 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_22.S5
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_22_7 :
-    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S6) ((sdCs 0).getD 10 qs) snSc0_22_7 27 wkSc0_22.S6 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S6) ((sdCs 0).getD 10 qs) snSc0_22_7 27 wkSc0_22.S6 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_22_7_0 :
@@ -845,7 +845,7 @@ theorem okCSc0_22_7_0 :
   decide +kernel
 
 theorem okSc0_22_8 :
-    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S4) ((sdCs 0).getD 10 qs) snSc0_22_8 27 wkSc0_22.S4 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S4) ((sdCs 0).getD 10 qs) snSc0_22_8 27 wkSc0_22.S4 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_22_8_0 :
@@ -855,7 +855,7 @@ theorem okCSc0_22_8_0 :
 
 theorem okSc0_22_9 :
     edgeOk2 (srcσ wkSc0_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 10 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_22.S5
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_22_11 :
@@ -877,7 +877,7 @@ theorem okCSc0_23_1_0 :
   decide +kernel
 
 theorem okSc0_23_2 :
-    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S2) ((sdCs 0).getD 11 qs) snSc0_23_2 27 wkSc0_23.S2 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S2) ((sdCs 0).getD 11 qs) snSc0_23_2 27 wkSc0_23.S2 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_23_2_0 :
@@ -886,7 +886,7 @@ theorem okCSc0_23_2_0 :
   decide +kernel
 
 theorem okSc0_23_3 :
-    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S3) ((sdCs 0).getD 11 qs) snSc0_23_3 27 wkSc0_23.S3 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S3) ((sdCs 0).getD 11 qs) snSc0_23_3 27 wkSc0_23.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_23_3_0 :
@@ -896,11 +896,11 @@ theorem okCSc0_23_3_0 :
 
 theorem okSc0_23_4 :
     edgeOk2 (srcσ wkSc0_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 11 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_23.S4
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_23_6 :
-    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S5) ((sdCs 0).getD 11 qs) snSc0_23_6 27 wkSc0_23.S5 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S5) ((sdCs 0).getD 11 qs) snSc0_23_6 27 wkSc0_23.S5 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_23_6_0 :
@@ -909,7 +909,7 @@ theorem okCSc0_23_6_0 :
   decide +kernel
 
 theorem okSc0_23_7 :
-    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S3) ((sdCs 0).getD 11 qs) snSc0_23_7 27 wkSc0_23.S3 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S3) ((sdCs 0).getD 11 qs) snSc0_23_7 27 wkSc0_23.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_23_7_0 :
@@ -919,7 +919,7 @@ theorem okCSc0_23_7_0 :
 
 theorem okSc0_23_8 :
     edgeOk2 (srcσ wkSc0_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 11 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_23.S4
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_23_10 :
@@ -932,7 +932,7 @@ theorem okCSc0_23_10_0 :
   decide +kernel
 
 theorem okSc0_24_0 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S0) ((sdCs 0).getD 12 qs) snSc0_24_0 27 wkSc0_24.S0 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S0) ((sdCs 0).getD 12 qs) snSc0_24_0 27 wkSc0_24.S0 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_0_0 :
@@ -941,7 +941,7 @@ theorem okCSc0_24_0_0 :
   decide +kernel
 
 theorem okSc0_24_1 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_1 27 wkSc0_24.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_1 27 wkSc0_24.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_1_0 :
@@ -951,11 +951,11 @@ theorem okCSc0_24_1_0 :
 
 theorem okSc0_24_2 :
     edgeOk2 (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_24.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_24_4 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S3) ((sdCs 0).getD 12 qs) snSc0_24_4 27 wkSc0_24.S3 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S3) ((sdCs 0).getD 12 qs) snSc0_24_4 27 wkSc0_24.S3 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_4_0 :
@@ -964,7 +964,7 @@ theorem okCSc0_24_4_0 :
   decide +kernel
 
 theorem okSc0_24_5 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_5 27 wkSc0_24.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_5 27 wkSc0_24.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_5_0 :
@@ -974,7 +974,7 @@ theorem okCSc0_24_5_0 :
 
 theorem okSc0_24_6 :
     edgeOk2 (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_24.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_24_8 :
@@ -987,7 +987,7 @@ theorem okCSc0_24_8_0 :
   decide +kernel
 
 theorem okSc0_24_9 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S0) ((sdCs 0).getD 12 qs) snSc0_24_9 27 wkSc0_24.S0 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S0) ((sdCs 0).getD 12 qs) snSc0_24_9 27 wkSc0_24.S0 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_9_0 :
@@ -996,7 +996,7 @@ theorem okCSc0_24_9_0 :
   decide +kernel
 
 theorem okSc0_24_10 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_10 27 wkSc0_24.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_10 27 wkSc0_24.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_10_0 :
@@ -1006,11 +1006,11 @@ theorem okCSc0_24_10_0 :
 
 theorem okSc0_24_11 :
     edgeOk2 (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_24.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_24_13 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S3) ((sdCs 0).getD 12 qs) snSc0_24_13 27 wkSc0_24.S3 [(8, 128, 136), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S3) ((sdCs 0).getD 12 qs) snSc0_24_13 27 wkSc0_24.S3 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_13_0 :
@@ -1019,7 +1019,7 @@ theorem okCSc0_24_13_0 :
   decide +kernel
 
 theorem okSc0_24_14 :
-    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_14 27 wkSc0_24.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_14 27 wkSc0_24.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCSc0_24_14_0 :
@@ -1029,7 +1029,7 @@ theorem okCSc0_24_14_0 :
 
 theorem okSc0_24_15 :
     edgeOk2 (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_24.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okSc0_25_0 :
@@ -1042,7 +1042,7 @@ theorem okCSc0_25_0_0 :
   decide +kernel
 
 theorem okSc0_25_1 :
-    edgeOk2 (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S1) ((sdCs 0).getD 13 qs) snSc0_25_1 27 wkSc0_25.S1 [(26, 536, 548)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S1) ((sdCs 0).getD 13 qs) snSc0_25_1 27 wkSc0_25.S1 [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okCSc0_25_1_0 :
@@ -1052,7 +1052,7 @@ theorem okCSc0_25_1_0 :
 
 theorem okSc0_25_2 :
     edgeOk2 (srcσ wkSc0_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 13 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_25.S2
-      [(26, 536, 548)] = true := by
+      [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okSc0_25_4 :
@@ -1065,7 +1065,7 @@ theorem okCSc0_25_4_0 :
   decide +kernel
 
 theorem okSc0_25_5 :
-    edgeOk2 (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S1) ((sdCs 0).getD 13 qs) snSc0_25_5 27 wkSc0_25.S1 [(26, 536, 548)] = true := by
+    edgeOk2 (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S1) ((sdCs 0).getD 13 qs) snSc0_25_5 27 wkSc0_25.S1 [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okCSc0_25_5_0 :
@@ -1075,7 +1075,7 @@ theorem okCSc0_25_5_0 :
 
 theorem okSc0_25_6 :
     edgeOk2 (srcσ wkSc0_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 13 qs) ((sdCs 0).getD 17 qs) 27 wkSc0_25.S2
-      [(26, 536, 548)] = true := by
+      [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okSc0_25_8 :
@@ -1312,6 +1312,63 @@ theorem qkSc0_22_11 : edgeQK (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S7) ((sdCs 0
 theorem qkSc0_23_10 : edgeQK (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S6) ((sdCs 0).getD 11 qs) snSc0_23_10 27 [] = true := by decide +kernel
 theorem qkSc0_26_0 : edgeQK (snapσ ((sdCs 0).getD 14 qs) wkSc0_26.S0) ((sdCs 0).getD 14 qs) snSc0_26_0 27 [(8, 128, 136)] = true := by decide +kernel
 theorem qkSc0_32_5 : edgeQK (snapσ ((sdCs 0).getD 20 qs) wkSc0_32.S5) ((sdCs 0).getD 20 qs) snSc0_32_5 27 [] = true := by decide +kernel
+
+end
+
+/-! ## The edges writing the `Pool` (`edgeW`), decided here on the walks' own states (`q_leafPool`) -/
+
+public section
+
+theorem pwSc0_15_3 : edgeW (srcσ wkSc0_15.S3 [(268, (.lit (.lit 0)))]) ((sdCs 0).getD 3 qs) ((sdCs 0).getD 5 qs) 27 [(8, 40, 1448), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by decide +kernel
+theorem pwSc0_16_2 : edgeW (srcσ wkSc0_16.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) ((sdCs 0).getD 4 qs) ((sdCs 0).getD 5 qs) 27 [(8, 40, 1448), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by decide +kernel
+theorem pwSc0_21_0 : edgeW (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S0) ((sdCs 0).getD 9 qs) snSc0_21_0 27 [(26, 544, 548), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_2 : edgeW (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S2) ((sdCs 0).getD 9 qs) snSc0_21_2 27 [(8, 128, 344), (26, 552, 560), (26, 544, 548), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_3 : edgeW (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S3) ((sdCs 0).getD 9 qs) snSc0_21_3 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_4 : edgeW (srcσ wkSc0_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 9 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_6 : edgeW (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S5) ((sdCs 0).getD 9 qs) snSc0_21_6 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_7 : edgeW (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S3) ((sdCs 0).getD 9 qs) snSc0_21_7 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_8 : edgeW (srcσ wkSc0_21.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 9 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_10 : edgeW (snapσ ((sdCs 0).getD 9 qs) wkSc0_21.S6) ((sdCs 0).getD 9 qs) snSc0_21_10 27 [(26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_21_11 : edgeW (srcσ wkSc0_21.S7 [(275, (.reg .rax)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 9 qs) ((sdCs 0).getD 10 qs) 27 [(26, 256, 264)] = true := by decide +kernel
+theorem pwSc0_22_1 : edgeW (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S1) ((sdCs 0).getD 10 qs) snSc0_22_1 27 [(26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_22_3 : edgeW (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S3) ((sdCs 0).getD 10 qs) snSc0_22_3 27 [(8, 128, 344), (26, 552, 560), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_22_4 : edgeW (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S4) ((sdCs 0).getD 10 qs) snSc0_22_4 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_22_5 : edgeW (srcσ wkSc0_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 10 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_22_7 : edgeW (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S6) ((sdCs 0).getD 10 qs) snSc0_22_7 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_22_8 : edgeW (snapσ ((sdCs 0).getD 10 qs) wkSc0_22.S4) ((sdCs 0).getD 10 qs) snSc0_22_8 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_22_9 : edgeW (srcσ wkSc0_22.S5 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 10 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_1 : edgeW (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S1) ((sdCs 0).getD 11 qs) snSc0_23_1 27 [(8, 128, 344), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_2 : edgeW (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S2) ((sdCs 0).getD 11 qs) snSc0_23_2 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_3 : edgeW (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S3) ((sdCs 0).getD 11 qs) snSc0_23_3 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_4 : edgeW (srcσ wkSc0_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 11 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_6 : edgeW (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S5) ((sdCs 0).getD 11 qs) snSc0_23_6 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_7 : edgeW (snapσ ((sdCs 0).getD 11 qs) wkSc0_23.S3) ((sdCs 0).getD 11 qs) snSc0_23_7 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_23_8 : edgeW (srcσ wkSc0_23.S4 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 11 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_0 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S0) ((sdCs 0).getD 12 qs) snSc0_24_0 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_1 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_1 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_2 : edgeW (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_4 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S3) ((sdCs 0).getD 12 qs) snSc0_24_4 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_5 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_5 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_6 : edgeW (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_8 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S4) ((sdCs 0).getD 12 qs) snSc0_24_8 27 [(8, 128, 344), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_9 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S0) ((sdCs 0).getD 12 qs) snSc0_24_9 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_10 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_10 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_11 : edgeW (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_13 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S3) ((sdCs 0).getD 12 qs) snSc0_24_13 27 [(8, 128, 136), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_14 : edgeW (snapσ ((sdCs 0).getD 12 qs) wkSc0_24.S1) ((sdCs 0).getD 12 qs) snSc0_24_14 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_24_15 : edgeW (srcσ wkSc0_24.S2 [(268, (.lit (.var 268)))]) ((sdCs 0).getD 12 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwSc0_25_0 : edgeW (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S0) ((sdCs 0).getD 13 qs) snSc0_25_0 27 [(8, 128, 136), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_25_1 : edgeW (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S1) ((sdCs 0).getD 13 qs) snSc0_25_1 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_25_2 : edgeW (srcσ wkSc0_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 13 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_25_4 : edgeW (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S3) ((sdCs 0).getD 13 qs) snSc0_25_4 27 [(8, 128, 136), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_25_5 : edgeW (snapσ ((sdCs 0).getD 13 qs) wkSc0_25.S1) ((sdCs 0).getD 13 qs) snSc0_25_5 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_25_6 : edgeW (srcσ wkSc0_25.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 13 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwSc0_26_1 : edgeW (snapσ ((sdCs 0).getD 14 qs) wkSc0_26.S1) ((sdCs 0).getD 14 qs) snSc0_26_1 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwSc0_26_2 : edgeW (srcσ wkSc0_26.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 14 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwSc0_26_4 : edgeW (snapσ ((sdCs 0).getD 14 qs) wkSc0_26.S1) ((sdCs 0).getD 14 qs) snSc0_26_4 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwSc0_26_5 : edgeW (srcσ wkSc0_26.S2 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 14 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwSc0_27_1 : edgeW (srcσ wkSc0_27.S1 [(254, (.word 128)), (268, (.lit (.var 268)))]) ((sdCs 0).getD 15 qs) ((sdCs 0).getD 17 qs) 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwSc0_32_0 : edgeW (snapσ ((sdCs 0).getD 20 qs) wkSc0_32.S0) ((sdCs 0).getD 20 qs) snSc0_32_0 27 [(26, 536, 540)] = true := by decide +kernel
 
 end
 

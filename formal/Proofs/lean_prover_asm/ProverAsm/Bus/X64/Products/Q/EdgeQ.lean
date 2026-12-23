@@ -15,6 +15,7 @@ Apart from `Kit` so that a walk's module can decide them on its own states (rule
 namespace ProverAsm.Bus.X64.Products.Q
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime (poolBytes)
 
 @[expose] public section
 
@@ -60,6 +61,67 @@ def qK (j : Nat) : Bool := (decide (218 ≤ j) && decide (j < 227)) || (decide (
 /-- `edgeQ`, the edge's ghosts none of `qK`'s. -/
 def edgeQK (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   edgeQ σ A B p lim && σ.all (fun q => !qK q.1)
+
+/-- **The pool's phase at directive `i` of `Q`**: `1` from `IN_TASK`'s set to `drain`'s return (a
+dispatch's lock, publication, wake loop and `drain`'s call), `2` from the join's first write to the
+last cut before `IN_TASK`'s clear, `0` elsewhere (between two dispatches). The directives are those
+of the two dispatches' sites, `vertical::message`'s (3528 to 3651, 4840 to 4859, 4900 to 4920,
+4946 to 5041) and `round_message_scalar`'s (3843 to 3965, 4869 to 4887, 4928 to 4938, 4960 to
+5061). -/
+def qPhase (i : Nat) : Nat :=
+  if (3528 ≤ i ∧ i ≤ 3578) ∨ (3843 ≤ i ∧ i ≤ 3893) ∨ (4840 ≤ i ∧ i ≤ 4859) ∨ (4869 ≤ i ∧ i ≤ 4887) ∨
+      (4900 ≤ i ∧ i ≤ 4938) then 1
+  else if (3581 ≤ i ∧ i ≤ 3651) ∨ (3895 ≤ i ∧ i ≤ 3965) ∨ (4946 ≤ i ∧ i ≤ 5061) then 2 else 0
+
+/-- **The `Pool`'s offsets written in phase `p`** (`qPhase`): none between two dispatches, a
+publication's (`PubOff`) up to `drain`'s return, and the join's (`JoinOff`) after. -/
+def PhOff (p i : Nat) : Prop :=
+  match p with
+  | 0 => False
+  | 1 => ProverX64V3Clmul.Runtime.PubOff i
+  | _ + 2 => ProverX64V3Clmul.Runtime.PubOff i ∨ ProverX64V3Clmul.Runtime.JoinOff i
+
+/-- `PhOff` by a check (`phOffB_iff`). -/
+def phOffB (p i : Nat) : Bool :=
+  let pub := decide (i < 8) || (decide (128 ≤ i) && decide (i < 136)) || (decide (256 ≤ i) && decide (i < 264)) ||
+    (decide (384 ≤ i) && decide (i < 392)) || (decide (512 ≤ i) && decide (i < 540))
+  let join := (decide (256 ≤ i) && decide (i < 264)) || (decide (536 ≤ i) && decide (i < 540)) ||
+    (decide (544 ≤ i) && decide (i < 548)) || (decide (552 ≤ i) && decide (i < 560))
+  match p with
+  | 0 => false
+  | 1 => pub
+  | _ + 2 => pub || join
+
+theorem phOffB_iff {p i : Nat} : phOffB p i = true ↔ PhOff p i := by
+  rcases p with _ | _ | p <;>
+    simp [phOffB, PhOff, ProverX64V3Clmul.Runtime.PubOff, ProverX64V3Clmul.Runtime.JoinOff, or_assoc]
+
+/-- **The cuts of `Q` whose own facts may read the `Pool`'s address** (ghost 229, `dcut`'s region):
+a dispatch's, from its slots' setup to `IN_TASK`'s clear. -/
+def qDisp (i : Nat) : Bool :=
+  (decide (3473 ≤ i) && decide (i ≤ 3776)) || (decide (3787 ≤ i) && decide (i ≤ 4091)) ||
+    (decide (4840 ≤ i) && decide (i ≤ 4887)) || (decide (4900 ≤ i) && decide (i ≤ 5061))
+
+/-- **The ghosts the own facts of the cut at directive `i` read**: the trees' states' (`qK`) and,
+at a dispatch's cuts (`qDisp`), the `Pool`'s address (229). An edge whose ghosts are none of them
+keeps the facts (`StableQ`). -/
+def qKc (i j : Nat) : Bool := qK j || (j == 229 && qDisp i)
+
+/-- A range a leaf of `Q` may write in phase `p`: the stack's, `IN_TASK`'s byte, or the `Pool`'s
+(region 26, a dispatch's cut's) at the phase's offsets (`PhOff`). -/
+def limW (p : Nat) (q : Nat × Nat × Nat) : Bool :=
+  StackLim q || q == (24, 0, 1) ||
+    (q.1 == 26 && decide (q.2.2 ≤ poolBytes) && (List.range' q.2.1 (q.2.2 - q.2.1)).all fun i => phOffB p i)
+
+/-- **`edgeQ` for a leaf writing the `Pool`** at a dispatch's cut (region 26 the `Pool`, ghost 229):
+the writes `limW` of `B`'s phase, after a publication, no earlier than `A`'s, the edge's ghosts none
+of those `A`'s own facts read (`qKc`). -/
+def edgeW (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  stdB A && stdB B && KeepsBase σ && σ.all (fun q => !pqgB q.1) && σ.all (fun q => !qKc A.i q.1) &&
+    lim.all (limW (qPhase B.i)) && decide (B.rs.length ≤ p) && aliasOk σ A B && (B.bounds.drop 17).isEmpty &&
+    A.dirty.tail.all (fun q => StackLim q || q == (24, 0, 1)) && B.dirty.contains (24, 0, 1) &&
+    decide (A.rs[24]? = some (taskG, 1)) && decide (B.rs[24]? = some (taskG, 1)) &&
+    decide (A.rs[26]? = some (229, poolBytes)) && decide (qPhase B.i ≠ 0) && decide (qPhase A.i ≤ qPhase B.i)
 
 end
 

@@ -189,6 +189,50 @@ theorem q_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   · exact hAd q hq
   · exact .inl (hlimS q hq)
 
+omit [Host] in
+/-- A byte of the `Pool` is memory a dispatch may write (`Hp`'s `PoolMem`). -/
+theorem hp_pool {g : Nat → BitVec 64} {x : BitVec 64} (h : InRange pool poolBytes x) :
+    Hp S σ0 T pool wp sc a m0 g x :=
+  .inl (.inr (.inr (.inr (.inl (.inl h)))))
+
+/-- **A leaf at the next cut writing the heap**: `q_edge` whose leaf's writes (`lim`) are the stack's,
+off the heap (`BL.OffHeap`: `IN_TASK`'s byte, the wake loop's parker words) or the `Pool`'s
+(`hW`), each a range of `B`'s dirty ones or memory a dispatch may write (`hlim`); the pool after them
+(`hPl`: `PoolMid.write`, `PoolMid.join`) given; `PQP.frameT`. -/
+theorem q_edgeW (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Pl Pl' : RtState → DataMem → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
+    {kr : Script (List E × List E)} {sp : Sponge}
+    {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PQP Pl rt S σ0 m0 T dtpoff sc a kr sp bytes held X g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
+    (hlim : ∀ q ∈ A.dirty.tail ++ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x)
+    (hW : ∀ x, InLim (A.envAt k g st.data) lim x →
+      scratchRet m0 S x ∨ BL.OffHeap σ0 m0 T pool wp cell sc a x ∨ InRange pool poolBytes x)
+    (hPl : ∀ σr, Pl σr st.data.dmem →
+      SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) → Pl' σr st'.data.dmem)
+    (hfr : Fresh2 m0 st'.data (Out σ0 S m0 T sc a) B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases.tail, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds.drop 17,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hg : ∀ j, PQG j → gOf σ (A.envAt k g st.data) j = g j)
+    (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st'.data → X σr g st.data →
+      X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PQP Pl' rt S σ0 m0 T dtpoff sc a kr sp bytes held X' g d)
+      (gOf σ (A.envAt k g st.data)) st' := by
+  have hb := hA.p.1
+  have hso := hm.sameOutside_within hA.wf (E.writes_of_edge hok)
+  have hb' : Base m0 (gOf σ (A.envAt k g st.data)) st'.data :=
+    Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
+  exact pstep hpre hS hAs hBs hA hm hpc hok hkeys hlim hfr hal hbd
+    (PQP.frameT hpre hA.p.2 hb' hg hso (hm.kept_ro hA.wf) hW (fun σr h => hPl σr h hso) hX)
+
 /-- **A call of the runtime** from a cut of `Q` (`l`, its contract at the runtime's state `σ`, which
 may stop at `Stp`, as `SpecOrStop`), entered from the local area's base, the leaf's writes the stack's (`lim`): the call's
 precondition from the runtime at `σ` along the dispatches (`hPc`); after it (`hQc`) the runtime at

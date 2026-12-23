@@ -71,9 +71,11 @@ theorem q_exit (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tl
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr
       spg bytes held (fun σr g d => X σr g d ∧ RL.TreesLive σ0 m0 a σr g d) rl g' st') st := by
   refine hA.walk hp wkS8 (BL.retsOk_retOk (by decide +kernel)) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  refine .done _ (.inr ⟨_, q_next (B := rl) hpre hS hA hm hpc okS8_0 okS8_q fun σr _ hx =>
-    ⟨stableQ_next hpre hS hX hA hm okS8_0 okS8_q okS8_k hx, ?_⟩⟩)
-  exact treesLive_exit (exitTrees_gsS8 _) ((hT σr g st.data hx).kept (hm.kept_ro hA.wf))
+  have h := q_next (B := rl) (X' := fun σr g d => X σr g d ∧ RL.TreesLive σ0 m0 a σr g d) hpre hS
+    (qPl_stack hpre _) hA hm hpc okS8_0 okS8_q fun σr _ hx =>
+    ⟨stableQ_next hpre hS hX hA hm okS8_0 okS8_q okS8_k hx,
+      treesLive_exit (exitTrees_gsS8 _) ((hT σr g st.data hx).kept (hm.kept_ro hA.wf))⟩
+  exact .done _ (.inr ⟨_, { h with p := ⟨h.p.1, h.p.2.pl fun _ _ => QPl.mono (by decide) ⟩ }⟩)
 
 end
 

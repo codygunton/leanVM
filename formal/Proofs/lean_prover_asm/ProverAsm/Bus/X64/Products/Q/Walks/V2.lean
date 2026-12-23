@@ -566,7 +566,7 @@ theorem okV2_14_2 :
 
 theorem okV2_14_3 :
     edgeOk2 (srcσ wkV2_14.S3 [(268, (.lit (.lit 0)))]) (((vd 2).cs id).getD 3 qs) (((vd 2).cs id).getD 5 qs) 27 wkV2_14.S3
-      [(26, 0, 536), (8, 40, 64)] = true := by
+      [(8, 40, 64), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by
   decide +kernel
 
 theorem okCV2_14_4 :
@@ -581,7 +581,7 @@ theorem okV2_15_1 :
 
 theorem okV2_15_2 :
     edgeOk2 (srcσ wkV2_15.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) (((vd 2).cs id).getD 4 qs) (((vd 2).cs id).getD 5 qs) 27 wkV2_15.S2
-      [(26, 0, 536), (8, 40, 64)] = true := by
+      [(8, 40, 64), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by
   decide +kernel
 
 theorem okCV2_16_0 :
@@ -640,7 +640,7 @@ theorem okV2_19_0 :
   decide +kernel
 
 theorem okV2_20_0 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S0) (((vd 2).cs id).getD 9 qs) snV2_20_0 27 wkV2_20.S0 [(26, 256, 548)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S0) (((vd 2).cs id).getD 9 qs) snV2_20_0 27 wkV2_20.S0 [(26, 544, 548), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCV2_20_0_0 :
@@ -649,7 +649,7 @@ theorem okCV2_20_0_0 :
   decide +kernel
 
 theorem okV2_20_2 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S2) (((vd 2).cs id).getD 9 qs) snV2_20_2 27 wkV2_20.S2 [(8, 464, 1448), (26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S2) (((vd 2).cs id).getD 9 qs) snV2_20_2 27 wkV2_20.S2 [(8, 464, 1448), (26, 552, 560), (26, 544, 548), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCV2_20_2_0 :
@@ -658,7 +658,7 @@ theorem okCV2_20_2_0 :
   decide +kernel
 
 theorem okV2_20_3 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S3) (((vd 2).cs id).getD 9 qs) snV2_20_3 27 wkV2_20.S3 [(26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S3) (((vd 2).cs id).getD 9 qs) snV2_20_3 27 wkV2_20.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCV2_20_3_0 :
@@ -668,11 +668,11 @@ theorem okCV2_20_3_0 :
 
 theorem okV2_20_4 :
     edgeOk2 (srcσ wkV2_20.S4 []) (((vd 2).cs id).getD 9 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_20.S4
-      [(26, 256, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okV2_20_6 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S5) (((vd 2).cs id).getD 9 qs) snV2_20_6 27 wkV2_20.S5 [(8, 1440, 1448), (26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S5) (((vd 2).cs id).getD 9 qs) snV2_20_6 27 wkV2_20.S5 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCV2_20_6_0 :
@@ -681,7 +681,7 @@ theorem okCV2_20_6_0 :
   decide +kernel
 
 theorem okV2_20_7 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S3) (((vd 2).cs id).getD 9 qs) snV2_20_7 27 wkV2_20.S3 [(26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S3) (((vd 2).cs id).getD 9 qs) snV2_20_7 27 wkV2_20.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okCV2_20_7_0 :
@@ -691,7 +691,7 @@ theorem okCV2_20_7_0 :
 
 theorem okV2_20_8 :
     edgeOk2 (srcσ wkV2_20.S4 []) (((vd 2).cs id).getD 9 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_20.S4
-      [(26, 256, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by
   decide +kernel
 
 theorem okV2_20_10 :
@@ -728,7 +728,7 @@ theorem okCV2_21_1_0 :
   decide +kernel
 
 theorem okV2_21_3 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S3) (((vd 2).cs id).getD 10 qs) snV2_21_3 27 wkV2_21.S3 [(8, 464, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S3) (((vd 2).cs id).getD 10 qs) snV2_21_3 27 wkV2_21.S3 [(8, 464, 1448), (26, 552, 560), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okCV2_21_3_0 :
@@ -737,7 +737,7 @@ theorem okCV2_21_3_0 :
   decide +kernel
 
 theorem okV2_21_4 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S4) (((vd 2).cs id).getD 10 qs) snV2_21_4 27 wkV2_21.S4 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S4) (((vd 2).cs id).getD 10 qs) snV2_21_4 27 wkV2_21.S4 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_21_4_0 :
@@ -747,11 +747,11 @@ theorem okCV2_21_4_0 :
 
 theorem okV2_21_5 :
     edgeOk2 (srcσ wkV2_21.S5 []) (((vd 2).cs id).getD 10 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_21.S5
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_21_7 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S6) (((vd 2).cs id).getD 10 qs) snV2_21_7 27 wkV2_21.S6 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S6) (((vd 2).cs id).getD 10 qs) snV2_21_7 27 wkV2_21.S6 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_21_7_0 :
@@ -760,7 +760,7 @@ theorem okCV2_21_7_0 :
   decide +kernel
 
 theorem okV2_21_8 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S4) (((vd 2).cs id).getD 10 qs) snV2_21_8 27 wkV2_21.S4 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S4) (((vd 2).cs id).getD 10 qs) snV2_21_8 27 wkV2_21.S4 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_21_8_0 :
@@ -770,7 +770,7 @@ theorem okCV2_21_8_0 :
 
 theorem okV2_21_9 :
     edgeOk2 (srcσ wkV2_21.S5 []) (((vd 2).cs id).getD 10 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_21.S5
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_21_11 :
@@ -792,7 +792,7 @@ theorem okCV2_22_1_0 :
   decide +kernel
 
 theorem okV2_22_2 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S2) (((vd 2).cs id).getD 11 qs) snV2_22_2 27 wkV2_22.S2 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S2) (((vd 2).cs id).getD 11 qs) snV2_22_2 27 wkV2_22.S2 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_22_2_0 :
@@ -801,7 +801,7 @@ theorem okCV2_22_2_0 :
   decide +kernel
 
 theorem okV2_22_3 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S3) (((vd 2).cs id).getD 11 qs) snV2_22_3 27 wkV2_22.S3 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S3) (((vd 2).cs id).getD 11 qs) snV2_22_3 27 wkV2_22.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_22_3_0 :
@@ -811,11 +811,11 @@ theorem okCV2_22_3_0 :
 
 theorem okV2_22_4 :
     edgeOk2 (srcσ wkV2_22.S4 []) (((vd 2).cs id).getD 11 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_22.S4
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_22_6 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S5) (((vd 2).cs id).getD 11 qs) snV2_22_6 27 wkV2_22.S5 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S5) (((vd 2).cs id).getD 11 qs) snV2_22_6 27 wkV2_22.S5 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_22_6_0 :
@@ -824,7 +824,7 @@ theorem okCV2_22_6_0 :
   decide +kernel
 
 theorem okV2_22_7 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S3) (((vd 2).cs id).getD 11 qs) snV2_22_7 27 wkV2_22.S3 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S3) (((vd 2).cs id).getD 11 qs) snV2_22_7 27 wkV2_22.S3 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_22_7_0 :
@@ -834,7 +834,7 @@ theorem okCV2_22_7_0 :
 
 theorem okV2_22_8 :
     edgeOk2 (srcσ wkV2_22.S4 []) (((vd 2).cs id).getD 11 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_22.S4
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_22_10 :
@@ -847,7 +847,7 @@ theorem okCV2_22_10_0 :
   decide +kernel
 
 theorem okV2_23_0 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S0) (((vd 2).cs id).getD 12 qs) snV2_23_0 27 wkV2_23.S0 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S0) (((vd 2).cs id).getD 12 qs) snV2_23_0 27 wkV2_23.S0 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_0_0 :
@@ -856,7 +856,7 @@ theorem okCV2_23_0_0 :
   decide +kernel
 
 theorem okV2_23_1 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_1 27 wkV2_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_1 27 wkV2_23.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_1_0 :
@@ -866,11 +866,11 @@ theorem okCV2_23_1_0 :
 
 theorem okV2_23_2 :
     edgeOk2 (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_23.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_23_4 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S3) (((vd 2).cs id).getD 12 qs) snV2_23_4 27 wkV2_23.S3 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S3) (((vd 2).cs id).getD 12 qs) snV2_23_4 27 wkV2_23.S3 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_4_0 :
@@ -879,7 +879,7 @@ theorem okCV2_23_4_0 :
   decide +kernel
 
 theorem okV2_23_5 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_5 27 wkV2_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_5 27 wkV2_23.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_5_0 :
@@ -889,7 +889,7 @@ theorem okCV2_23_5_0 :
 
 theorem okV2_23_6 :
     edgeOk2 (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_23.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_23_8 :
@@ -902,7 +902,7 @@ theorem okCV2_23_8_0 :
   decide +kernel
 
 theorem okV2_23_9 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S0) (((vd 2).cs id).getD 12 qs) snV2_23_9 27 wkV2_23.S0 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S0) (((vd 2).cs id).getD 12 qs) snV2_23_9 27 wkV2_23.S0 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_9_0 :
@@ -911,7 +911,7 @@ theorem okCV2_23_9_0 :
   decide +kernel
 
 theorem okV2_23_10 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_10 27 wkV2_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_10 27 wkV2_23.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_10_0 :
@@ -921,11 +921,11 @@ theorem okCV2_23_10_0 :
 
 theorem okV2_23_11 :
     edgeOk2 (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_23.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_23_13 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S3) (((vd 2).cs id).getD 12 qs) snV2_23_13 27 wkV2_23.S3 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S3) (((vd 2).cs id).getD 12 qs) snV2_23_13 27 wkV2_23.S3 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_13_0 :
@@ -934,7 +934,7 @@ theorem okCV2_23_13_0 :
   decide +kernel
 
 theorem okV2_23_14 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_14 27 wkV2_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_14 27 wkV2_23.S1 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okCV2_23_14_0 :
@@ -944,7 +944,7 @@ theorem okCV2_23_14_0 :
 
 theorem okV2_23_15 :
     edgeOk2 (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_23.S2
-      [(26, 536, 560)] = true := by
+      [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by
   decide +kernel
 
 theorem okV2_24_0 :
@@ -957,7 +957,7 @@ theorem okCV2_24_0_0 :
   decide +kernel
 
 theorem okV2_24_1 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S1) (((vd 2).cs id).getD 13 qs) snV2_24_1 27 wkV2_24.S1 [(26, 536, 548)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S1) (((vd 2).cs id).getD 13 qs) snV2_24_1 27 wkV2_24.S1 [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okCV2_24_1_0 :
@@ -967,7 +967,7 @@ theorem okCV2_24_1_0 :
 
 theorem okV2_24_2 :
     edgeOk2 (srcσ wkV2_24.S2 []) (((vd 2).cs id).getD 13 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_24.S2
-      [(26, 536, 548)] = true := by
+      [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okV2_24_4 :
@@ -980,7 +980,7 @@ theorem okCV2_24_4_0 :
   decide +kernel
 
 theorem okV2_24_5 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S1) (((vd 2).cs id).getD 13 qs) snV2_24_5 27 wkV2_24.S1 [(26, 536, 548)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S1) (((vd 2).cs id).getD 13 qs) snV2_24_5 27 wkV2_24.S1 [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okCV2_24_5_0 :
@@ -990,7 +990,7 @@ theorem okCV2_24_5_0 :
 
 theorem okV2_24_6 :
     edgeOk2 (srcσ wkV2_24.S2 []) (((vd 2).cs id).getD 13 qs) (((vd 2).cs id).getD 17 qs) 27 wkV2_24.S2
-      [(26, 536, 548)] = true := by
+      [(26, 536, 540), (26, 544, 548)] = true := by
   decide +kernel
 
 theorem okV2_24_8 :
@@ -1152,7 +1152,7 @@ theorem okV2_30_0 :
   decide +kernel
 
 theorem okV2_31_0 :
-    edgeOk2 (snapσ (((vd 2).cs id).getD 20 qs) wkV2_31.S0) (((vd 2).cs id).getD 20 qs) snV2_31_0 27 wkV2_31.S0 [(26, 536, 540), (8, 160, 168)] = true := by
+    edgeOk2 (snapσ (((vd 2).cs id).getD 20 qs) wkV2_31.S0) (((vd 2).cs id).getD 20 qs) snV2_31_0 27 wkV2_31.S0 [(8, 160, 168), (26, 536, 540)] = true := by
   decide +kernel
 
 theorem okCV2_31_0_0 :
@@ -1224,6 +1224,63 @@ theorem qkV2_21_11 : edgeQK (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S7) (((v
 theorem qkV2_22_10 : edgeQK (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S6) (((vd 2).cs id).getD 11 qs) snV2_22_10 27 [] = true := by decide +kernel
 theorem qkV2_25_0 : edgeQK (snapσ (((vd 2).cs id).getD 14 qs) wkV2_25.S0) (((vd 2).cs id).getD 14 qs) snV2_25_0 27 [(8, 1440, 1448)] = true := by decide +kernel
 theorem qkV2_31_5 : edgeQK (snapσ (((vd 2).cs id).getD 20 qs) wkV2_31.S5) (((vd 2).cs id).getD 20 qs) snV2_31_5 27 [(8, 160, 168)] = true := by decide +kernel
+
+end
+
+/-! ## The edges writing the `Pool` (`edgeW`), decided here on the walks' own states (`q_leafPool`) -/
+
+public section
+
+theorem pwV2_14_3 : edgeW (srcσ wkV2_14.S3 [(268, (.lit (.lit 0)))]) (((vd 2).cs id).getD 3 qs) (((vd 2).cs id).getD 5 qs) 27 [(8, 40, 64), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by decide +kernel
+theorem pwV2_15_2 : edgeW (srcσ wkV2_15.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) (((vd 2).cs id).getD 4 qs) (((vd 2).cs id).getD 5 qs) 27 [(8, 40, 64), (26, 0, 8), (26, 256, 264), (26, 384, 392), (26, 128, 136), (26, 528, 536), (26, 520, 528), (26, 512, 520)] = true := by decide +kernel
+theorem pwV2_20_0 : edgeW (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S0) (((vd 2).cs id).getD 9 qs) snV2_20_0 27 [(26, 544, 548), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_2 : edgeW (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S2) (((vd 2).cs id).getD 9 qs) snV2_20_2 27 [(8, 464, 1448), (26, 552, 560), (26, 544, 548), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_3 : edgeW (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S3) (((vd 2).cs id).getD 9 qs) snV2_20_3 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_4 : edgeW (srcσ wkV2_20.S4 []) (((vd 2).cs id).getD 9 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_6 : edgeW (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S5) (((vd 2).cs id).getD 9 qs) snV2_20_6 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_7 : edgeW (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S3) (((vd 2).cs id).getD 9 qs) snV2_20_7 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_8 : edgeW (srcσ wkV2_20.S4 []) (((vd 2).cs id).getD 9 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560), (26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_10 : edgeW (snapσ (((vd 2).cs id).getD 9 qs) wkV2_20.S6) (((vd 2).cs id).getD 9 qs) snV2_20_10 27 [(26, 256, 264)] = true := by decide +kernel
+theorem pwV2_20_11 : edgeW (srcσ wkV2_20.S7 [(275, (.reg .rax)), (268, (.lit (.var 268)))]) (((vd 2).cs id).getD 9 qs) (((vd 2).cs id).getD 10 qs) 27 [(26, 256, 264)] = true := by decide +kernel
+theorem pwV2_21_1 : edgeW (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S1) (((vd 2).cs id).getD 10 qs) snV2_21_1 27 [(26, 544, 548)] = true := by decide +kernel
+theorem pwV2_21_3 : edgeW (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S3) (((vd 2).cs id).getD 10 qs) snV2_21_3 27 [(8, 464, 1448), (26, 552, 560), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_21_4 : edgeW (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S4) (((vd 2).cs id).getD 10 qs) snV2_21_4 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_21_5 : edgeW (srcσ wkV2_21.S5 []) (((vd 2).cs id).getD 10 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_21_7 : edgeW (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S6) (((vd 2).cs id).getD 10 qs) snV2_21_7 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_21_8 : edgeW (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S4) (((vd 2).cs id).getD 10 qs) snV2_21_8 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_21_9 : edgeW (srcσ wkV2_21.S5 []) (((vd 2).cs id).getD 10 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_1 : edgeW (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S1) (((vd 2).cs id).getD 11 qs) snV2_22_1 27 [(8, 464, 1448), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_2 : edgeW (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S2) (((vd 2).cs id).getD 11 qs) snV2_22_2 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_3 : edgeW (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S3) (((vd 2).cs id).getD 11 qs) snV2_22_3 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_4 : edgeW (srcσ wkV2_22.S4 []) (((vd 2).cs id).getD 11 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_6 : edgeW (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S5) (((vd 2).cs id).getD 11 qs) snV2_22_6 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_7 : edgeW (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S3) (((vd 2).cs id).getD 11 qs) snV2_22_7 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_22_8 : edgeW (srcσ wkV2_22.S4 []) (((vd 2).cs id).getD 11 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_0 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S0) (((vd 2).cs id).getD 12 qs) snV2_23_0 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_1 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_1 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_2 : edgeW (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_4 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S3) (((vd 2).cs id).getD 12 qs) snV2_23_4 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_5 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_5 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_6 : edgeW (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_8 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S4) (((vd 2).cs id).getD 12 qs) snV2_23_8 27 [(8, 464, 1448), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_9 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S0) (((vd 2).cs id).getD 12 qs) snV2_23_9 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_10 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_10 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_11 : edgeW (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_13 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S3) (((vd 2).cs id).getD 12 qs) snV2_23_13 27 [(8, 1440, 1448), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_14 : edgeW (snapσ (((vd 2).cs id).getD 12 qs) wkV2_23.S1) (((vd 2).cs id).getD 12 qs) snV2_23_14 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_23_15 : edgeW (srcσ wkV2_23.S2 []) (((vd 2).cs id).getD 12 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548), (26, 552, 560)] = true := by decide +kernel
+theorem pwV2_24_0 : edgeW (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S0) (((vd 2).cs id).getD 13 qs) snV2_24_0 27 [(8, 1440, 1448), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_24_1 : edgeW (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S1) (((vd 2).cs id).getD 13 qs) snV2_24_1 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_24_2 : edgeW (srcσ wkV2_24.S2 []) (((vd 2).cs id).getD 13 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_24_4 : edgeW (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S3) (((vd 2).cs id).getD 13 qs) snV2_24_4 27 [(8, 1440, 1448), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_24_5 : edgeW (snapσ (((vd 2).cs id).getD 13 qs) wkV2_24.S1) (((vd 2).cs id).getD 13 qs) snV2_24_5 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_24_6 : edgeW (srcσ wkV2_24.S2 []) (((vd 2).cs id).getD 13 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540), (26, 544, 548)] = true := by decide +kernel
+theorem pwV2_25_1 : edgeW (snapσ (((vd 2).cs id).getD 14 qs) wkV2_25.S1) (((vd 2).cs id).getD 14 qs) snV2_25_1 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwV2_25_2 : edgeW (srcσ wkV2_25.S2 []) (((vd 2).cs id).getD 14 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwV2_25_4 : edgeW (snapσ (((vd 2).cs id).getD 14 qs) wkV2_25.S1) (((vd 2).cs id).getD 14 qs) snV2_25_4 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwV2_25_5 : edgeW (srcσ wkV2_25.S2 []) (((vd 2).cs id).getD 14 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwV2_26_1 : edgeW (srcσ wkV2_26.S1 []) (((vd 2).cs id).getD 15 qs) (((vd 2).cs id).getD 17 qs) 27 [(26, 536, 540)] = true := by decide +kernel
+theorem pwV2_31_0 : edgeW (snapσ (((vd 2).cs id).getD 20 qs) wkV2_31.S0) (((vd 2).cs id).getD 20 qs) snV2_31_0 27 [(8, 160, 168), (26, 536, 540)] = true := by decide +kernel
 
 end
 
