@@ -16,7 +16,8 @@ pointer, length) at the result. `post_of` turns that into `BlockLanesIntoPost`:
 - `col_of_segDone`: the committed segments are the model's padding block's lanes, word by word
   (`blockLanesInto_col_eq`);
 - `post_of`: the runtime's frame (`RtPost`), nothing given to the runtime (`NoGift`: it owns only
-  what it owned or what was unmapped), the buffer fresh (`Fresh`), the live blocks kept.
+  what it owned or what was unmapped), the buffer fresh (`Fresh`) and the only new live block
+  (`RtNow`'s live list: the two `calloc`'d buffers are freed before the return).
 -/
 
 namespace ProverAsm.Witness.X64.BlockLanes.Into
@@ -100,7 +101,7 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
     have := q_le x; unfold Ctx.len; omega
   refine ⟨σ', buf, x.len, ⟨hsv, hinv, hla, fun p hp ↦ hframe p fun h ↦ hp ?_,
       fun p hp ↦ ?_, hgot⟩, fun p hp ↦ hown p hp,
-    fun b hb ↦ by rw [hlive]; exact List.mem_cons_of_mem _ hb, hdf,
+    hlive, hdf,
     ⟨x.len, usizeAt_of_wordAt hcap, usizeAt_of_wordAt hptr, by
       rw [hlenW]; exact usizeAt_of_wordAt hlen, hlenW.le, hlen63, hbuf0, hal⟩,
     usizeAt_of_wordAt hcap, ⟨⟨hbM, hbW, fun i hi ↦ ?_⟩, hmem, fun h0 ↦ ?_⟩, ?_⟩
