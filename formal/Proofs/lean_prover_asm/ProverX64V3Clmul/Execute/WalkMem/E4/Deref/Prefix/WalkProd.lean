@@ -75,9 +75,9 @@ public theorem prod_leaves :
 the loop (4818) with RCX the slots. -/
 public theorem tag2_leaves :
     run code jt [4818, 4829, 8291] 4809 (sTag .rdi .r12) = some
-      [⟨[(clearC, true)], pTag2.S0, .at 4829⟩,
-       ⟨[(zeroC, true), (clearC, false)], pTag2.S1, .at 8291⟩,
-       ⟨[(zeroC, false), (clearC, false)], pTag2.S2, .at 4818⟩] ∧
+      [⟨[(clearC .rdx, true)], pTag2.S0, .at 4829⟩,
+       ⟨[(zeroC, true), (clearC .rdx, false)], pTag2.S1, .at 8291⟩,
+       ⟨[(zeroC, false), (clearC .rdx, false)], pTag2.S2, .at 4818⟩] ∧
     Quiet pTag2.S0 [.rsi, .rbx, .rbp, .r13, .r15] ∧
     Quiet pTag2.S2 [.rax, .r12, .rsi, .rbx, .rbp, .r13, .r15] ∧
     pTag2.S2.reg .rcx = some (.load 2 80 8) := by
@@ -89,9 +89,9 @@ next slot. -/
 public theorem slot2_leaves :
     run code jt [4818, 4829, 4837, 7833] 4818 (sSlot .rcx .r12) = some
       [⟨[(emptyC, true)], pSlot2.S0, .at 4829⟩,
-       ⟨[(small2C, true), (keyC .rsi, true), (emptyC, false)], pSlot2.S1, .at 4837⟩,
-       ⟨[(small2C, false), (keyC .rsi, true), (emptyC, false)], pSlot2.S1, .at 7833⟩,
-       ⟨[(keyC .rsi, false), (emptyC, false)], pSlot2.S2, .at 4818⟩] ∧
+       ⟨[(small2C, true), (keyC (.reg .rsi), true), (emptyC, false)], pSlot2.S1, .at 4837⟩,
+       ⟨[(small2C, false), (keyC (.reg .rsi), true), (emptyC, false)], pSlot2.S1, .at 7833⟩,
+       ⟨[(keyC (.reg .rsi), false), (emptyC, false)], pSlot2.S2, .at 4818⟩] ∧
     Quiet pSlot2.S0 [.rsi, .rbx, .rbp, .r13, .r15] ∧
     (Quiet pSlot2.S1 [.rsi, .rbx, .rbp, .r13, .r15] ∧ pSlot2.S1.reg .r14 = some (.load 5 8 4) ∧
       ∀ p ∈ ([] : List (Reg64 × Nat)), pSlot2.S1.reg p.1 = some (.load 0 (p.2 + 8) 8)) ∧
