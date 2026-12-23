@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Pool.Fixups.States
 public meta import ProverX64V3Clmul.Pool.Fixups.States
 public meta import Elf.X64.Sym.WalkCmd
-import ProverAsm.Heavy
 
 /-!
 # The fixups trampoline's probe, run by the symbolic executor (x86-64)
@@ -86,22 +85,22 @@ theorem wGrp_eq : run code (jumpTable code) cuts 102 grpS = some
      ⟨[(zE.not, false), (zX, true)], wGrp.S1, .at 102⟩,
      ⟨[(zX, false)], wGrp.S2, .at 109⟩] := by
   rw [wGrp]
-  heavy_decide
+  decide +kernel
 
-theorem wGrp_S0 : wGrp.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wGrp_S0 : wGrp.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem wGrp_S1 : wGrp.S1.reg .rsp = some (.ptr 0 8) ∧
     wGrp.S1.reg .rdi = some (.bin .add .W64 (.lit 16) (.bin .add .W64 (.reg .r14)
       (.bin .and .W64 (.reg .rdi) (.reg .r10)))) ∧
     wGrp.S1.reg .r14 = some (.bin .add .W64 (.lit 16) (.reg .r14)) ∧
     keepsAll wGrp.S1 probeKept = true ∧ wGrp.S1.mem = [] ∧ wGrp.S1.vreg .mm1 = some h2L := by
-  heavy_decide
+  decide +kernel
 
 theorem wGrp_S2 : wGrp.S2.reg .rsp = some (.ptr 0 8) ∧
     wGrp.S2.reg .rdi = some (.bin .and .W64 (.reg .rdi) (.reg .r10)) ∧
     wGrp.S2.reg .r15 = some grpMask ∧ keepsAll wGrp.S2 (.r14 :: probeKept) = true ∧
     wGrp.S2.mem = [] ∧ wGrp.S2.vreg .mm1 = some h2L := by
-  heavy_decide
+  decide +kernel
 
 /-- `wBit`'s leaf: the comparison, R11 the bucket's offset. -/
 theorem wBit_eq : run code (jumpTable code) cuts 109 bitS = some [⟨[], wBit.S0, .at 116⟩] := by
@@ -110,7 +109,7 @@ theorem wBit_eq : run code (jumpTable code) cuts 109 bitS = some [⟨[], wBit.S0
 theorem wBit_S0 : wBit.S0.reg .rsp = some (.ptr 0 8) ∧ wBit.S0.reg .r11 = some bucketOff ∧
     keepsAll wBit.S0 (.rdi :: .r14 :: .r15 :: probeKept) = true ∧ wBit.S0.mem = [] ∧
     wBit.S0.vreg .mm1 = some h2L := by
-  heavy_decide
+  decide +kernel
 
 /-- `wCmp`'s leaves: the hit, the next matching byte, a panic on an `EMPTY` byte, the next group. -/
 theorem wCmp_eq : run code (jumpTable code) cuts 116 cmpS = some
@@ -119,25 +118,25 @@ theorem wCmp_eq : run code (jumpTable code) cuts 116 cmpS = some
      ⟨[(zE2.not, true), (zB, false), (zK, false)], wCmp.S2, .at 298⟩,
      ⟨[(zE2.not, false), (zB, false), (zK, false)], wCmp.S3, .at 102⟩] := by
   rw [wCmp]
-  heavy_decide
+  decide +kernel
 
 theorem wCmp_S0 : wCmp.S0.reg .rsp = some (.ptr 0 8) ∧
     keepsAll wCmp.S0 (.r11 :: probeKept) = true ∧ wCmp.S0.mem = [] ∧
     wCmp.S0.vreg .mm1 = some h2L := by
-  heavy_decide
+  decide +kernel
 
 theorem wCmp_S1 : wCmp.S1.reg .rsp = some (.ptr 0 8) ∧ wCmp.S1.reg .r15 = some clrLow ∧
     keepsAll wCmp.S1 (.rdi :: .r14 :: probeKept) = true ∧ wCmp.S1.mem = [] ∧
     wCmp.S1.vreg .mm1 = some h2L := by
-  heavy_decide
+  decide +kernel
 
-theorem wCmp_S2 : wCmp.S2.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem wCmp_S2 : wCmp.S2.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 theorem wCmp_S3 : wCmp.S3.reg .rsp = some (.ptr 0 8) ∧
     wCmp.S3.reg .rdi = some (.bin .add .W64 (.lit 16) (.bin .add .W64 (.reg .r14) (.reg .rdi))) ∧
     wCmp.S3.reg .r14 = some (.bin .add .W64 (.lit 16) (.reg .r14)) ∧
     keepsAll wCmp.S3 probeKept = true ∧ wCmp.S3.mem = [] ∧ wCmp.S3.vreg .mm1 = some h2L := by
-  heavy_decide
+  decide +kernel
 
 end
 
