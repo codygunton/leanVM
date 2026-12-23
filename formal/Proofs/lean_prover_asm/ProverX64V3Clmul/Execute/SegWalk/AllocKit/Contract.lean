@@ -46,9 +46,9 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- What the three handlers write in their frame: the allocation path's (`Alloc.fw`) and
-`AllocDyn`'s error at `848` (104 bytes). -/
+`AllocDyn`'s errors at `528` and `848` (104 bytes each). -/
 def fw (c : HCtx) (p : BitVec 64) : Prop :=
-  Alloc.fw c p ∨ InRange (c.R + 848#64) 104 p
+  Alloc.fw c p ∨ InRange (c.R + 528#64) 104 p ∨ InRange (c.R + 848#64) 104 p
 
 /-- The registers the handlers keep: R15. -/
 def kept : List Reg64 := [.r15]
@@ -66,19 +66,23 @@ def ErrRes (c : HCtx) (e tag : Nat) (eb : List Region) (m : MachineData) : Prop 
       WordAt m.dmem (c.R + 856#64) 4 ((reg m .r12).setWidth 32).toNat
   | _ => ErrStored c tag eb m
 
-/-- **A handler's contract**, its code placed at `k`, from `entry`, its outcome `out`: the next hint with the outcome's `next_free` and machine, an error exit of
-`exits` with the outcome's fault, or a stop entry. -/
+/-- **Where a handler ends**, its code placed at `k`, its outcome `out`: the next hint with the
+outcome's `next_free` and machine, an error exit of `exits` with the outcome's fault, or a stop
+entry. -/
+def SpecQ [Host] (k : Nat) (exits : List Nat) (c : HCtx) (out : Except Fault (Nat × SegMem GPow))
+    (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + 250) ∧ ∃ nf' s', out = .ok (nf', s') ∧
+    HandlerNext c (fw c) kept s' st.data ∧ Alloc.NextFreeAt c nf' st.data) ∨
+  (∃ e ∈ exits, st.pc = Host.addrOf (k + e) ∧ ∃ (f : Fault) (tag : Nat) (s' : SegMem GPow),
+    out = .error f ∧ s'.seg.rows = c.s.seg.rows ∧
+    ErrOut c (fw c) kept s' (ErrRes c e tag) st.data) ∨
+  AtStop st
+
+/-- **A handler's contract**, its code placed at `k`, from `entry`, its outcome `out`: it ends as
+`SpecQ` says. -/
 def Spec [Host] (k entry : Nat) (exits : List Nat) (c : HCtx)
     (out : Except Fault (Nat × SegMem GPow)) : Prop :=
-  Eventually (step1 Host.exe)
-    (fun st ↦
-      (st.pc = Host.addrOf (k + 250) ∧ ∃ nf' s', out = .ok (nf', s') ∧
-        HandlerNext c (fw c) kept s' st.data ∧ Alloc.NextFreeAt c nf' st.data) ∨
-      (∃ e ∈ exits, st.pc = Host.addrOf (k + e) ∧ ∃ (f : Fault) (tag : Nat) (s' : SegMem GPow),
-        out = .error f ∧ s'.seg.rows = c.s.seg.rows ∧
-        ErrOut c (fw c) kept s' (ErrRes c e tag) st.data) ∨
-      AtStop st)
-    ⟨c.m0, Host.addrOf (k + entry)⟩
+  Eventually (step1 Host.exe) (SpecQ k exits c out) ⟨c.m0, Host.addrOf (k + entry)⟩
 
 /-! ## The hints' fields -/
 

@@ -6,6 +6,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public meta import Elf.X64.Sym.Cfg.Call2
 
 /-!
@@ -78,8 +79,8 @@ def resOver : List (Reg64 × Nat) := [(.rax, 22)]
 /-- The event's push: the length, the slot. -/
 def limEv : List (Nat × Nat × Nat) := [(1, 16, 24), (2, 0, 32)]
 
-/-- `ExecError::new`'s result at `o(%rsp)` (ghosts 60, 61), its 104 bytes. -/
-def resErr (o : Nat) : List (Nat × Nat × Nat) := [(0, o + 8, 60), (0, o + 16, 61)]
+/-- `ExecError::new`'s result at `o(%rsp)` (ghosts 62, 63), its 104 bytes. -/
+def resErr (o : Nat) : List (Nat × Nat × Nat) := [(0, o + 8, 62), (0, o + 16, 63)]
 def climErr (o : Nat) : List (Nat × Nat × Nat) := [(0, o + 8, o + 112)]
 
 /-- The entry's writes: `ptr` at `48`. -/
@@ -174,6 +175,28 @@ theorem ok_missErr : callOk2 [] [] (resErr 848) miss afterErr3 2 wMiss.S0 limFau
 
 theorem ok_err3Exit : edgeOk2 [] afterErr3 exitDyn 2 wAfterErr3.S0 [] = true := by decide +kernel
 
+/-! ## The leaves to the error exit: the error's registers, its copy to `848(%rsp)` -/
+
+theorem ok_err1Leaf : WalkMem.copiesAt wAfterErr1.S0.mem 0 856 104 536 = true ∧
+    wAfterErr1.S0.reg .rax = some (.load 0 536 8) ∧ wAfterErr1.S0.reg .r12 = some (.load 0 544 4) := by
+  decide +kernel
+
+theorem ok_err2Leaf : WalkMem.copiesAt wAfterErr2.S0.mem 0 856 104 200 = true ∧
+    wAfterErr2.S0.reg .rax = some (.load 0 200 8) ∧ wAfterErr2.S0.reg .r12 = some (.load 0 208 8) := by
+  decide +kernel
+
+theorem ok_err3Leaf : wAfterErr3.S0.reg .rax = some (.load 0 856 8) ∧
+    wAfterErr3.S0.reg .r12 = some (.load 0 864 4) := by decide +kernel
+
+/-! ## The calls of `ExecError::new`: the fault's tag, RSI the program -/
+
+theorem ok_errTags : (∀ i < 4, findWrite 0 (1544 + i) wEntry.S0.mem = some (.lit 6, i)) ∧
+    (∀ i < 4, findWrite 0 (1544 + i) wObs.S1.mem = some (.lit 2, i)) ∧
+    (∀ i < 4, findWrite 0 (1544 + i) wMiss.S0.mem = some (.lit 3, i)) ∧
+    wEntry.S0.reg .rsi = some (.var 56) ∧ wObs.S1.reg .rsi = some (.var 56) ∧
+    wMiss.S0.reg .rsi = some (.var 56) := by decide +kernel
+
 end
+
 
 end ProverX64V3Clmul.Execute.SegWalk.AllocDyn
