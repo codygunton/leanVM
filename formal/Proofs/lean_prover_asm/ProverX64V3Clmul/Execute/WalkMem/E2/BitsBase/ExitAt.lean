@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase.Exit
 public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Get
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellCopy
 
 /-!
 # `walk::<Mem>`'s faults (x86-64): to the error exit, from any `ExecError::new` call
@@ -35,10 +36,13 @@ theorem limW_cons {env : Env} {a : Nat × Nat × Nat} {l : List (Nat × Nat × N
   · exact .inr ⟨q, hq, rest⟩
 
 /-- **A leaf of the walk from `ExecError::new`'s return**: at the error exit (7658), slot `o`
-copied to the result, frame scratch `lim2` written besides, RSP `R`; or at a directive under the
+copied to the result (`copiesAt`, or `copiesAt'` when the error went through a frame buffer whose
+moves overlap, as `AllocDyn`'s through slot `752`), frame scratch `lim2` written besides, RSP `R`;
+or at a directive under the
 `Ok` niche's condition (`WalkMem.okAt`, `WalkMem.nicheAt`), which `NewErrAt` rules out. -/
 def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
-  (decide (lf.stop = .at 7658) && copiesAt lf.S.mem 1 0 104 (o + 8) &&
+  (decide (lf.stop = .at 7658) &&
+      (copiesAt lf.S.mem 1 0 104 (o + 8) || E4.Deref.Modes.copiesAt' lf.S.mem 1 0 104 (o + 8)) &&
       writesWithin lf.S ((1, 0, 104) :: lim2) && frameFree true [] lim2 &&
       lf.S.reg .rsp == some (.ptr 0 8)) ||
     ((decide ((okAt o, true) ∈ lf.conds) || decide ((nicheAt o, false) ∈ lf.conds)) &&
@@ -265,7 +269,8 @@ theorem fault_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
       (by have : frameBytes = 2696 := rfl; omega))).1
   have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
       st2.data.dmem.get? (c.slot oo + BitVec.ofNat 64 i) := fun i hi ↦ by
-    have := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
+    have := hcopy.elim (fun h ↦ Match.copy_bytes hm3 h hb1₂ (by decide) hmap i hi)
+      (fun h ↦ Match.copy_bytes' hm3 h hb1₂ (by decide) hmap i hi)
     rw [Nat.zero_add] at this
     rw [this, c.slot_add oo i, Nat.add_assoc, Env.base_eq hb0₂]
     rfl
