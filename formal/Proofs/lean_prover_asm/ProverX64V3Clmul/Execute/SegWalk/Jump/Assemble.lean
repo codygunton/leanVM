@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 `Pieces.lean`) give the handler's `Spec`, along the model: `jump_step` (the cells or
 `OutOfMemory`), then `jumpRun_reads` (`readsE`, the row, `branchE`). The run `r` is the walk's
 (`r.pc`, `r.fp` the frame's), the machine's counts leave room for the three reads (`CountsFit 3`),
-table `4`'s rows are below `2^32` (the reads keep them, `readsE_rows`).
+table `4`'s rows are below `2^32` (the reads keep them, `readsE_rows`), the read-only data is
+outside the rows' blocks (the loop's `regionsRo`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Jump
@@ -48,6 +49,7 @@ variable [Host] {k : Nat} {c : OpCtx} {plan : Plan} {ks : Array KeccakState} {r 
 theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : RowSpec k c)
     (hT : TailSpec k c plan ks r) (hpre : OpPre c) (hfr : JumpFrame c) (hplan : PlanLen c plan)
     (hpcLt : c.pc + 1 < 2 ^ 32) (hrows : c.s.seg.rows 4 < 2 ^ 32) (hfit : CountsFit 3 c.s)
+    (hRo : ∀ p, RoByte p → ¬ InRegions (rowBlocks c.rs) p)
     (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
     Spec k c plan ks r oc od of := by
   have hstep := jump_step plan ks r oc od of c.s
@@ -70,7 +72,7 @@ theorem jump_of_pieces (hC : CellsSpec k c oc od of) (hR : ReadsSpec k c) (hW : 
       dsimp only at hpc2 hRP
       subst hpc2
       have hrows3 : s3.seg.rows 4 < 2 ^ 32 := by rw [readsE_rows hrd]; exact hrows
-      refine Eventually.bind (hW _ _ _ _ d2 hpre hrows3 hRP) fun st h ↦ ?_
+      refine Eventually.bind (hW _ _ _ _ d2 hpre hRo hrows3 hRP) fun st h ↦ ?_
       rcases h with ⟨hpc3, hTP⟩ | hs
       · obtain ⟨d3, pc3⟩ := st
         dsimp only at hpc3 hTP
