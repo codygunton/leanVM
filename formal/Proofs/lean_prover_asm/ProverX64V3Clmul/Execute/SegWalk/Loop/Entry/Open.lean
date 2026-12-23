@@ -25,7 +25,7 @@ reads, the entry's stack): each kind's facts at the entry (`pre_obj_ok`, `pre_pa
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Model.Execute (Plan WalkState)
+open ProverAsm.Model.Execute (Plan WalkState PlanWF)
 open ProverAsm.Model.Segments (SegOut Stop)
 open ProverAsm.Model.Hints (GPow babyTable)
 open ProverX64V3Clmul.Hints
@@ -72,6 +72,7 @@ structure Opened [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) (S : Nat) (σ
   seg : SegAt m.dmem (reg m .rdx) h.x x.2.2.1
   parts : HeapParts LK m.dmem (reg m .rcx) (reg m .rdx) (reg m .r8) x.2.2.1 x.2.2.2 h.x h rs lb
   hbl : bl = heapBlocks hs hc h rs lb
+  planWF : PlanWF plan
 
 section
 variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
@@ -119,13 +120,14 @@ theorem Opened.exists_of (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m)
       hsCap := hcap
       seg := hseg
       parts := hparts'
-      hbl := hbl }⟩
+      hbl := hbl
+      planWF := P.planWF }⟩
 
 variable (E : Opened K LK S σ plan x pg pgt ga n bl m)
 
 /-- **The loop's call at the entry.** -/
 def Opened.c (rt : Runtime) (stop : ProverAsm.Model.Segments.Stop) : Ctx :=
-  ⟨K, LK, rt, S, m, plan, E.ph, stop, pg, pgt, ga, n, E.gh, lpOf E.ph⟩
+  ⟨K, LK, rt, S, m, plan, E.ph, stop, pg, pgt, ga, n, E.gh, lpOf E.ph, E.planWF⟩
 
 /-- **The loop's state at the entry**: the start's model, the opened headers. -/
 def Opened.s : LS :=

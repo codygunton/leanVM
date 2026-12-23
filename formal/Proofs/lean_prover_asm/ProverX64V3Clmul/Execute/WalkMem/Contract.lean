@@ -11,6 +11,7 @@ public import ProverAsm.Model.Segments.SerialInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverAsm.Model.Execute.Plan
 
 /-!
 # `walk::<Mem>`'s contract (x86-64)
@@ -44,7 +45,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError walk walkEmits)
+open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError walk walkEmits PlanWF)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes ErrAt cellBytes pageCells
@@ -296,11 +297,6 @@ def EmptyGroupOk [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (
 `steps ≤ MAX_STEPS` every count fits the code's `u32`. -/
 def CountsOk (x : Mem GPow) (r : Run) : Prop :=
   x.CountsLe ∧ x.counts ≤ 30 * r.steps ∧ ∀ i, r.bytecodeCount i ≤ r.steps
-
-/-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
-range). -/
-def PlanWF (plan : Plan) : Prop :=
-  ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
 
 /-- An op against the program's instruction: the same kind (which picks the step's table and its
 row's shape, `tableOf`, `countsOf`, `rowFields`). -/
