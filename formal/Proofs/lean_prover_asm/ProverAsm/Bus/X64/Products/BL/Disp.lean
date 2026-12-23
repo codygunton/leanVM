@@ -22,6 +22,9 @@ namespace ProverAsm.Bus.X64.Products.BL
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
+open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
+
+set_option Elab.async false
 
 @[expose] public section
 
@@ -81,6 +84,43 @@ theorem known_usize [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVe
     rw [off, addr_add]
     exact this
 
+/-- **At the dispatch** (from `c704` on): the loop's facts with `next`'s block (`XN`), the current
+level of more than `8191` scalars (the code's branch at `c678`). -/
+structure XD (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
+    (a : ProductsArgs) (t : Fin 3) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  xn : XN σ0 m0 T lines a t σ g d
+  big : 8192 ≤ (g 62).toNat
+
+theorem ok678 : ∀ t < 3, ((run code jumpTargets stops (c678 t).i (c678 t).S).getD []).all (fun l =>
+    l.stop != .at 704 || (edgeOk2 (σOf [] (c678 t) (c704 t) l.S) (c678 t) (c704 t) 25 l.S [(8, 992, 2952)] &&
+      (σOf [] (c678 t) (c704 t) l.S).map (·.1) == [85] &&
+      decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
+        (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true
+  | 0, _ => ok678_0
+  | 1, _ => ok678_1
+  | 2, _ => ok678_2
+  | _ + 3, h => absurd h (by omega)
+
+/-- A leaf's last condition holds. -/
+theorem condsOk_last [Kraken.Labels] {env : Env} :
+    ∀ {cs : List (SBool × Bool)} {c : SBool × Bool}, cs.getLast? = some c → CondsOk env cs → c.1.eval env = c.2
+  | [], _, h, _ => by cases h
+  | [_], _, h, hc => by cases h; exact hc.1
+  | _ :: c'' :: cs, _, h, hc => condsOk_last (cs := c'' :: cs) (by simpa [List.getLast?_cons_cons] using h) hc.2
+
+/-- **The dispatch's branch**: `|cur|` (ghost 62) not below `8192`. -/
+theorem big62 [Kraken.Labels] {env : Env}
+    (h : ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or (SBool.cmp .eq .W64 (.var 62) (.lit 8191))).eval env =
+      false) : 8192 ≤ (env.vars 62).toNat := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Bool.or_eq_false_iff] at h
+  obtain ⟨h1, h2⟩ := h
+  simp only [BitVec.ult, decide_eq_false_iff_not, BitVec.toNat_ofNat,
+    show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl] at h1
+  have h3 : (env.vars 62).toNat ≠ 8191 := fun e => by
+    rw [show env.vars 62 = 8191#64 from BitVec.eq_of_toNat_eq e] at h2
+    exact absurd h2 (by decide)
+  omega
+
 /-- An address `o ≤ 3120` bytes into the local area: its value. -/
 theorem loc_off {m0 : MachineData} {l : BitVec 64} (hl : LocOk m0 l) {o : Nat} (ho : o ≤ 3120) :
     (off l o).toNat = l.toNat + o := by
@@ -123,6 +163,91 @@ theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     omega
   dsimp only
   omega
+
+/-- **`XN` across writes to the stack**, under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84). -/
+theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (h : XN σ0 m0 T sc.lines a t σ g d)
+    (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84) → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x) : XN σ0 m0 T sc.lines a t σ g' d' := by
+  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy h => rtMem_not_stack hpre hy (hR y h)
+  have hF : ∀ y, InRegions (freedB a) y → ¬W y := fun y hy h => regions_not_stack hpre (freed_regions hy) (hR y h)
+  have e44 := hg 44 (by omega)
+  have e58 := hg 58 (by omega)
+  have e60 := hg 60 (by omega)
+  have e61 := hg 61 (by omega)
+  have e62 := hg 62 (by omega)
+  have e72 := hg 72 (by omega)
+  have e84 := hg 84 (by omega)
+  have hhdr : hdrL g' = hdrL g := by rw [hdrL, hdrL, e44, e58]
+  have hnew := h.loop.built.2.1
+  have hword : ∀ {o v : Nat}, o + 8 ≤ 24 → UsizeAt d.dmem (off (hdrL g) o) v → UsizeAt d'.dmem (off (hdrL g) o) v :=
+    fun {o v} ho hu => R.UsizeAt.keep hu hs fun i hi => by
+      rw [off, addr_add, (h.loop.hdr (i := o + i) (by omega)).2]
+      exact ((hnew.2.2 _ (h.loop.hdr (i := o + i) (by omega)).1).1).elim (hN _) fun h => hF _ (taken_freed h)
+  have hnb := h.next
+  refine ⟨⟨by rw [e44, e58]; exact h.loop.built.keep hs hk hN hF, by rw [e58]; exact h.loop.even,
+      by rw [e72, e58]; exact h.loop.next, by rw [e72]; exact h.loop.le⟩,
+    ⟨by rw [hhdr, e61]; exact hword (by decide) h.cur.1, by rw [hhdr, e62]; exact hword (by decide) h.cur.2.1,
+      by rw [e84, e62]; exact h.cur.2.2⟩, ?_⟩
+  simp only [NextBlk] at hnb ⊢
+  rw [e60, e61, e62, e84]
+  exact ⟨hnb.1, hnb.2.1.kept hk, hnb.2.2⟩
+
+/-- **`c678 → c704`**, the dispatch's branch (`|cur| > 8191`): the closure's environment written
+(`envW`), `next`'s length (ghost 85); `XD`. -/
+theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c678 t.val)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XN σ0 m0 T sc.lines a t) g d) g st)
+    {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c678 t.val).i (c678 t.val).S).getD [])
+    (hstop : l.stop = .at 704) {st' : MachineState} (hm : Match ((c678 t.val).envAt k g st.data) l.S st'.data)
+    (hc : CondsOk ((c678 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c704 t.val).i)) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d)
+      (gOf (σOf [] (c678 t.val) (c704 t.val) l.S) ((c678 t.val).envAt k g st.data)) st' := by
+  have hb := hA.p.1
+  have hpb := hA.p.2
+  have hAs : Std (c678 t.val) := cB_std
+  have hBs : Std (c704 t.val) := cB_std
+  let env := (c678 t.val).envAt k g st.data
+  have hok' := List.all_eq_true.mp (ok678 t.val t.isLt) l hl
+  rw [hstop] at hok'
+  simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok'
+  obtain ⟨⟨hok, hσ⟩, hcond⟩ := hok'
+  have h85 : ∀ q ∈ σOf [] (c678 t.val) (c704 t.val) l.S, q.1 = 85 := fun q hq =>
+    List.mem_singleton.mp (hσ ▸ List.mem_map_of_mem (f := fun q : Nat × Sym => q.1) hq)
+  have hkeys : KeepsBase (σOf [] (c678 t.val) (c704 t.val) l.S) = true := by
+    unfold KeepsBase
+    rw [List.all_eq_true]
+    intro q hq
+    rw [h85 q hq]
+    rfl
+  have hbig : 8192 ≤ (g 62).toNat := big62 (condsOk_last hcond hc)
+  have hout : ∀ j, j ≠ 85 → gOf (σOf [] (c678 t.val) (c704 t.val) l.S) env j = g j := fun j hj =>
+    gOf_out (fun q hq => by rw [h85 q hq]; exact Ne.symm hj) env
+  have hso := hm.sameOutside_within hA.wf (E.writes_of_edge hok)
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hR : ∀ x, InLim env [(8, 992, 2952)] x → scratchRet m0 S x := fun x h =>
+    E.stackLim_scratch hpre hS hAs hA.fixed hb (by decide) h
+  have hb' : Base m0 (gOf (σOf [] (c678 t.val) (c704 t.val) l.S) env) st'.data :=
+    Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
+  refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_)
+    (fresh2_none (Nat.le_of_eq (rfl : (c704 t.val).rs.length = 25)))
+    (fun q hq => ?_) (fun q hq => ?_)
+    (PB.stack hpre hpb hb' (fun j hj => hout j (by rcases hj with rfl | rfl | ⟨t', rfl⟩ | hj | hj <;>
+        first | decide | (fin_cases t' <;> decide) | omega)) hso hk hR
+      fun σ hxn => ⟨hxn.stack hpre (fun j hj => hout j (by omega)) hso hk hR, by rw [hout 62 (by decide)]; exact hbig⟩)
+  · simp only [show (c678 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
+      List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact .inr fun x h => .inl (R.task_dirty (R.cut3_task g) (R.cut3_task _)
+        (show (24, 0, 1) ∈ [(0, 0, 48), (24, 0, 1)] by simp) (hout taskG (by decide)) h)
+    · exact .inl rfl
+  · simp [c704, dispC, cB, cut3, cut2] at hq
+  · exact absurd hq (by
+      rw [List.drop_eq_nil_of_le (by simp [c704, dispC, cB, cut3, cut2, alignB, constAl, consts_length])]
+      exact List.not_mem_nil)
 
 /-- **The dispatch's view of the current level** at a cut of tree `t` (`XN`) whose words hold the
 closure's environment (`envW`), the level's full rows positive: the level `cur` at ghost 61, of

@@ -15,7 +15,7 @@ Per cut `c` of `c505`, `c528`, `c548`, `c573`, `c574`, `c582`, `c641`, `c603`, `
 returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
 decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
 product's values repeat their subterms. `ok641_2`: the call of `next`'s
-`malloc` from `c641` (`σ641`, RDI `24 capL`), for `BL`'s step.
+`malloc` from `c641` (`σ641`, RDI `24 capL`), for `BL`'s step; `ok678`: the dispatch's branch to `c704`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -92,6 +92,16 @@ under `next`'s block not null (`nz60`). -/
 theorem ok670_2 : ((run code jumpTargets stops (c670 2).i (c670 2).S).getD []).all (fun l =>
     l.stop != .at 678 || (edgeOk2 [] (c670 2) (c678 2) 25 l.S [(8, 160, 168)] &&
       decide (l.conds.head? = some (nz60, true)))) = true := by
+  heavy_decide
+
+
+/-- **`c678 → c704`**, the dispatch's branch: the leaf at `c704` passes `edgeOk2`, its only ghost
+`next`'s length (85), its writes the closure's environment, under `|cur| > 8191`. -/
+theorem ok678_2 : ((run code jumpTargets stops (c678 2).i (c678 2).S).getD []).all (fun l =>
+    l.stop != .at 704 || (edgeOk2 (σOf [] (c678 2) (c704 2) l.S) (c678 2) (c704 2) 25 l.S [(8, 992, 2952)] &&
+      (σOf [] (c678 2) (c704 2) l.S).map (·.1) == [85] &&
+      decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
+        (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true := by
   heavy_decide
 
 end
