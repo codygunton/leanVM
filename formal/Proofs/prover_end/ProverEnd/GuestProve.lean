@@ -25,7 +25,7 @@ The input is the one built from `guestStreams`: the honest pushes grouped by nam
 order, repeats included. The deployed host sorts and deduplicates the signatures before it builds
 its streams; that its input is this one is checked empirically (`guest-diff`,
 `Spec/Guest/Prover.lean`), not proved. What stays a premise: `ProveCorrect` itself (the machine
-code's proof), `placed`, the entry's `EntryPre` (the caller's input layout, buffer, stack and
+code's proof, on a host placing the pinned functions, `AllPlaced`), the entry's `EntryPre` (the caller's input layout, buffer, stack and
 runtime), the node's relation and the deployed limits. Nothing here says the proof is accepted:
 Keccak-f[1600] is a fixed permutation, and `modelCompleteness` bounds the random-permutation
 experiment only.
@@ -65,15 +65,16 @@ deployed limits, at a rate in `1..=4`, the guest's input built from `guestStream
 choice's honest script; and `leanvm_prover_prove` stops at an allocation failure or returns where
 status `OK` means the buffer holds `guestProve`'s bytes, and a proof that fits the buffer gives `OK`
 or `ALLOC_FAILED`. -/
-theorem guestProve_ok {placed : ∀ [Host], Prop} {S Sw frames : Nat}
-    (hP : ProverAsm.Statement.ProveCorrect placed S Sw frames) [Host] (hpl : placed)
+theorem guestProve_ok [Host] {stackSize : Nat}
     {s : NodeStatement} {w : NodeWitness}
     (hrel : NodeRelation (bytecodeWords Guest.guestProgram) (deployedIv Guest.guestProgram) s w)
     (hlim : Guest.DeployedLimits s w) {rho : Nat} (hρ : 1 ≤ rho ∧ rho ≤ 4)
-    {R own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {initState : MachineData}
+    {own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {initState : MachineData}
     {retAddr : Int64}
-    (hpre : ProverAsm.Statement.EntryPre S Sw (S + frames) 1 (guestInput s w rho) R own buf cap
-      initState retAddr) :
+    (hP : ProverAsm.Statement.ValidInput (guestInput s w rho) → (guestInput s w rho).rho < 2 ^ 32 →
+      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap initState
+        retAddr fun m ↦ ProverAsm.Statement.ProveOutcome (guestInput s w rho) (reg initState .rsi)
+          buf cap m.dmem (ProverAsm.Statement.status m)) :
     ∃ t : Execution Guest.guestProgram,
       (guestInput s w rho).execution = .ok t ∧ (choiceOf (guestInput s w rho) t).Valid ∧
       (guestInput s w rho).proof =
@@ -81,7 +82,7 @@ theorem guestProve_ok {placed : ∀ [Host], Prop} {S Sw frames : Nat}
       Id.run (Guest.guestProve (m := Id) keccakF1600 Guest.guestProgram s w rho) =
         Id.run (runModel (m := Id) keccakF1600 Guest.guestProgram (guestInput s w rho).input
           (honestScriptOf (choiceOf (guestInput s w rho) t))) ∧
-      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel (S + frames) 1 own buf cap
+      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap
         initState retAddr fun m ↦
           (ProverAsm.Statement.status m = 0 → ∃ bytes : Proof, BytesAt m.dmem buf bytes ∧
             some bytes =
@@ -98,7 +99,7 @@ theorem guestProve_ok {placed : ∀ [Host], Prop} {S Sw frames : Nat}
     omega
   have hg := guestInput_proof s w rho
   refine ⟨t, hx, hc, hg, hg.symm.trans (inputProof_eq_honestRun hx hc),
-    returns_mono (proveCorrect_bytes hP hpl hvalid hr hpre) fun m hm ↦ ⟨fun h0 ↦ ?_, hm.2⟩⟩
+    returns_mono (proveCorrect_bytes hP hvalid hr) fun m hm ↦ ⟨fun h0 ↦ ?_, hm.2⟩⟩
   obtain ⟨_, bytes, -, -, hb, hp, -⟩ := hm.1 h0
   exact ⟨bytes, hb, hp.symm.trans hg⟩
 

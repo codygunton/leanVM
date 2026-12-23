@@ -8,7 +8,8 @@ import LeanVM.Prover.Witness
 /-!
 # The end statement's bytes on the machine's own inputs
 
-`ProveCorrect` (`Bridge/ProverAsm/Statement/Prove.lean`) is stated per input `x` (a program, an
+`ProveCorrect` (`Bridge/ProverAsm/StatementX64/Prove.lean`, its outcome `ProveOutcome` in
+`Bridge/ProverAsm/Statement/Prove.lean`) is stated per input `x` (a program, an
 advice, a public input and a rate), the bytes of its `OK` status being `Input.proof`: the
 statement's prover over Keccak-f[1600] in `Id`, a fixed permutation. This module reads that
 statement on the execution `Exec.execute` gives the input, without a total map from arbitrary
@@ -27,8 +28,10 @@ completeness choices to machine inputs (an execution need not come from any advi
   of a valid choice, the run of its honest script;
 * `proveOutcome_of_proof`: **success under the existing resources**: where the statement makes a
   proof that fits the buffer, the status is `OK` with those bytes, or `ALLOC_FAILED`;
-* `proveCorrect_bytes`: both, read through `ProveCorrect`'s `Returns` (which also allows a stop at
-  an allocation failure).
+* `proveCorrect_bytes`: both, read through the `Returns` that `ProveCorrect` gives on a valid input
+  (which also allows a stop at an allocation failure). It takes that `Returns` as a function of the
+  input's validity, not `ProveCorrect` itself, so that this package does not import the ingested
+  code that `ProveCorrect`'s module (`AllPlaced`) imports.
 
 None of this says the proof is accepted: the binary's permutation is fixed, and `modelCompleteness`
 bounds the rejection of the random-permutation experiment only.
@@ -175,14 +178,17 @@ allocation failure or returns in a state where status `OK` means the buffer hold
 honest script of the input's valid choice (`proveOutcome_ok`), and where the statement's proof fits
 the buffer, the status is `OK` or `ALLOC_FAILED` (`proveOutcome_of_proof`). It does not give
 `OK`: the run may fail to allocate, and the statement's prover may make no proof (a failed grind of
-Keccak-f[1600]). -/
-theorem proveCorrect_bytes {placed : ∀ [Host], Prop} {S Sw frames : Nat}
-    (hP : ProverAsm.Statement.ProveCorrect placed S Sw frames) [Host] (hpl : placed)
-    {x : ProverAsm.Statement.Input} (hv : ProverAsm.Statement.ValidInput x) (hr : x.rho < 2 ^ 32)
-    {R own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {initState : MachineData}
-    {retAddr : Int64}
-    (hpre : ProverAsm.Statement.EntryPre S Sw (S + frames) 1 x R own buf cap initState retAddr) :
-    ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel (S + frames) 1 own buf cap
+Keccak-f[1600]). `hP` is `ProverAsm.Statement.X64.ProveCorrectOn` at the entry state, applied to
+everything but the input's validity and rate. -/
+theorem proveCorrect_bytes [Host] {stackSize : Nat}
+    {x : ProverAsm.Statement.Input} {own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
+    {initState : MachineData} {retAddr : Int64}
+    (hP : ProverAsm.Statement.ValidInput x → x.rho < 2 ^ 32 →
+      ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap initState
+        retAddr fun m ↦ ProverAsm.Statement.ProveOutcome x (reg initState .rsi) buf cap m.dmem
+          (ProverAsm.Statement.status m))
+    (hv : ProverAsm.Statement.ValidInput x) (hr : x.rho < 2 ^ 32) :
+    ProverAsm.Statement.Returns ProverAsm.Statement.proveLabel stackSize 1 own buf cap
       initState retAddr fun m ↦
         (ProverAsm.Statement.status m = 0 →
           ∃ (t : Execution x.prog) (bytes : Proof), x.execution = .ok t ∧ (choiceOf x t).Valid ∧
@@ -191,7 +197,7 @@ theorem proveCorrect_bytes {placed : ∀ [Host], Prop} {S Sw frames : Nat}
               (honestScriptOf (choiceOf x t)))) ∧
         ∀ bytes : Proof, x.proof = some bytes → bytes.length ≤ cap →
           ProverAsm.Statement.status m = 0 ∨ ProverAsm.Statement.status m = 4 := by
-  refine returns_mono (hP hpl x hv hr R own buf cap initState retAddr hpre) fun m hm ↦
+  refine returns_mono (hP hv hr) fun m hm ↦
     ⟨fun h0 ↦ ?_, fun bytes hp hcap ↦ ?_⟩
   · rw [h0] at hm
     obtain ⟨t, bytes, he, hc, hb, -, hp, heq⟩ := proveOutcome_ok hm
