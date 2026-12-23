@@ -143,6 +143,33 @@ theorem mem_dirtyC (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤
     rw [hB.ret, toNat_sub_ofNat (by omega)] at h1 h2
     exact w_of_stack hpre (by omega) (by omega)
 
+/-- **A call's memory off the task's stack**: as at its cut, given the callee's writes below the
+local area's `o + n` (`stop_call`'s `SameOutside`). -/
+theorem stk_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {c : Cut2}
+    (hc : c.rs.take 10 = baseRs) {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    {Sy : SState} (hA : At2 k m0 48 Out' H c P g st) (hB : Base S inputs dst i m0 g st.data)
+    (hm : Match (c.envAt k g st.data) Sy st1.data) (hlim : writesWithin Sy dirtyC = true) {o n : Nat}
+    (hon : o + n ≤ 8768) {d2 : MachineData}
+    (hout : SameOutside st1.data.dmem d2.dmem
+      (fun a => (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n)) :
+    ∀ a, ¬Stk m0 S a → d2.dmem.get? a = st.data.dmem.get? a := fun a ha => by
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
+  have hsf := stack_facts hpre
+  rw [hout a fun h => ha ⟨h.1, by omega⟩]
+  refine (hm.sameOutside_within hA.wf hlim) a fun h => ha ?_
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  rw [dirtyC, List.mem_append] at hq
+  rcases hq with hq | hq
+  · exact stk_dirty hpre hS hc hA.fixed hB.loc ⟨q, hq, b, sz, hb, h1, h2⟩
+  · simp only [List.mem_singleton] at hq
+    subst hq
+    obtain ⟨-, -, -, h9⟩ := regions_base (k := k) hc g st.data
+    rw [h9] at hb; cases hb
+    dsimp only at h1 h2
+    rw [hB.ret, toNat_sub_ofNat (by omega)] at h1 h2
+    exact ⟨by omega, by omega⟩
+
 /-- A callee's stack, from the local area's return slot. -/
 theorem stackOk_below (hpre : VFoldPre R S inputs r eq dst i inp m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {n : Nat} (h1 : (rspOf m0).toNat - S + n ≤ (rspOf d).toNat) (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) :
@@ -152,11 +179,128 @@ theorem stackOk_below (hpre : VFoldPre R S inputs r eq dst i inp m0) {d : Machin
   exact ⟨by omega, by omega, fun j hj => hk _
     (stack_mapped hpre (b := rspOf d - BitVec.ofNat 64 n) (n := n + 8) (by rw [e]; omega) (by rw [e]; omega) j hj)⟩
 
+/-- **A call from a cut from `f` on writing the local area's `[o, o + n)`** (a callee with the
+scratch stack `Sm` that may stop, `Stp`, whose return `Qc` keeps memory outside RDI's `n` bytes and
+its scratch, and the callee-saved registers), from `A` (its regions 8 and 9 the local area and the
+return slot, born there); at `B`, given `Qc`, `Mem`, and memory as before outside the stack from the
+entry's `S` bytes below to the write's end. -/
+theorem stop_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat} {l : Label}
+    {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop} {Stp : MachineState → Prop}
+    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
+      ⟨m, Kraken.Labels.label! l⟩)
+    (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
+    (hAb : A.born = [8, 9]) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st1 : MachineState} {Sy : SState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st) (hB : Base S inputs dst i m0 g st.data)
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    {o n N : Nat} (hon : o + N ≤ 8768) (hnN : n ≤ N) (hrdi : reg st1.data .rdi = g 23 + BitVec.ofNat 64 o)
+    (hrsp : rspOf st1.data = g 23 - BitVec.ofNat 64 8)
+    (hPc : StackOk st1.data Sm → st1.data.df = false → StackOk st1.data 0 →
+      Mapped st1.data.dmem (reg st1.data .rdi) n → NoWrap (reg st1.data .rdi) n →
+      Apart (reg st1.data .rdi) n (rspOf st1.data) 8 → Pc st1.data)
+    (hQc : ∀ m', Qc st1.data m' → SameOutside st1.data.dmem m'.dmem
+        (fun a => InRange (reg st1.data .rdi) n a ∨ scratch st1.data Sm a) ∧ Kept st1.data.dmem m'.dmem ∧
+      (∀ r, calleeSaved r = true → m'.regs.get64 r = st1.data.regs.get64 r) ∧ m'.df = false)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : callOk2 σ res resM A B p Sy dirtyC [(8, o, o + N)] [] = true)
+    (hcv : (A.dirty ++ dirtyB ++ [(8, o, o + N)]).all (covered σ (exOf res resM) A B) = true)
+    (hnext : ∀ st2 : MachineState, Qc st1.data st2.data → Mem S inputs dst i m0 st2.data → st2.data.df = false →
+      SameOutside st1.data.dmem st2.data.dmem
+        (fun a => (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n) →
+      Fresh2 m0 st2.data (Out S m0) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+      (∀ q ∈ B.aliases,
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      (∀ q ∈ B.bounds,
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨
+        Stp st2) st1 := by
+  have hsf := stack_facts hpre
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
+  obtain ⟨-, -, hl3⟩ := id hB.loc
+  obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) hAc g st.data
+  have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hw : writesWithin Sy dirtyC = true := by
+    simp only [callOk2, Bool.and_eq_true] at hok
+    exact hok.1.1.1.1.2
+  have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS hAc hA hB hm hw
+  have eo : (g 23 + BitVec.ofNat 64 o).toNat = (g 23).toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hPc' : Pc st1.data := by
+    refine hPc (stackOk_below hpre hk0 (n := Sm) (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega))
+      ((hm.df).trans hB.df)
+      (stackOk_below hpre hk0 (n := 0) (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega)) ?_ ?_ ?_
+    · rw [hrdi]
+      intro j hj; rw [addr_add]; exact hk1 _ (hA.wf.mapped 8 (g 23) 8768 h8 (o + j) (by omega))
+    · rw [hrdi]; unfold NoWrap; rw [eo]; omega
+    · rw [hrdi, hrsp]; unfold Apart; rw [eo, l8]; omega
+  have hsc : ∀ {a : BitVec 64}, scratch st1.data Sm a →
+      (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat - 8 := fun h => by
+    unfold scratch at h
+    rw [hrsp] at h
+    have e : (g 23 - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = (g 23).toNat - 8 - Sm := by
+      rw [toNat_sub_ofNat (by rw [l8]; omega), l8]
+    rw [inRange_iff (by rw [e]; omega), e] at h
+    omega
+  have hdst : ∀ {a : BitVec 64}, InRange (reg st1.data .rdi) n a →
+      (g 23).toNat + o ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n := fun h => by
+    rw [hrdi, inRange_iff (by rw [eo]; omega), eo] at h; omega
+  refine At2.callS hA hm hpc hspec hPc' rfl (B := B) (P' := P') (H' := Hv inputs dst i m0) (σ := σ) (res := res)
+    (resM := resM) (p := p) (lim := dirtyC) (clim := [(8, o, o + N)]) (cp := []) (Rc := scratch st1.data Sm)
+    hok fun st2 hq => ?_
+  obtain ⟨hso, hkept, hsaved, hdf2⟩ := hQc _ hq
+  have hch : ∀ a, ¬InRange (reg st1.data .rdi) n a → ¬scratch st1.data Sm a →
+      st2.data.dmem.get? a = st1.data.dmem.get? a := fun a h1 h2 => hso a fun h => h.elim h1 h2
+  have hout : SameOutside st1.data.dmem st2.data.dmem
+      (fun a => (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n) := fun a ha =>
+    hch a (fun h => ha (by have := hdst h; omega)) (fun h => ha (by have := hsc h; omega))
+  have hM2 : Mem S inputs dst i m0 st2.data := fun a ha => by
+    rw [← hM1 a ha]
+    refine hout a fun h => ha (w_of_stack hpre h.1 (by omega))
+  obtain ⟨hfr, hal, hbd, hP⟩ := hnext st2 hq hM2 hdf2 hout
+  refine ⟨⟨fun a ha => hch a (fun h => ha (.inl ⟨_, List.mem_singleton_self _, g 23, 8768, h8,
+      (hdst h).1, by have := (hdst h).2; dsimp only; omega⟩)) (fun h => ha (.inr (.inl h))),
+    fun a h => .inl ((Out_iff hpre (by omega)).mpr (by have := hsc h; omega)), fun r' b n' hr j hj h => ?_,
+    hkept, hsaved⟩, (fun c hc => by cases hc), hfr, hal, hbd, ?_, hP⟩
+  · -- the callee's scratch misses `A`'s regions
+    have hs := hsc h
+    by_cases hb : r' ∈ A.born
+    · rw [hAb] at hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl
+      · rw [h8] at hr; cases hr
+        rw [toNat_add_ofNat _ _ (by omega)] at hs; omega
+      · rw [h9] at hr; cases hr
+        rw [hB.ret, toNat_add_ofNat _ _ (by rw [l8]; omega), l8] at hs; omega
+    · exact hA.outer r' b n' hr hb j hj ((Out_iff hpre (by omega)).mpr (by omega))
+  · intro a h
+    rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
+    · simp only [dirtyC, List.append_assoc, List.mem_append, List.mem_singleton] at hq
+      by_cases h9q : q = (9, 0, 8)
+      · subst h9q
+        rw [h9] at hb; cases hb
+        dsimp only at h1 h2
+        rw [hB.ret, l8] at h1 h2
+        exact .inr (.inr (.inl ((Out_iff hpre (by omega)).mpr (by omega))))
+      · refine .inl (covered_all (gC_gok _ _ _ _ _) hcv ⟨q, ?_, b, sz, hb, h1, h2⟩)
+        simp only [List.append_assoc, List.mem_append, List.mem_singleton]
+        rcases hq with hq | hq | hq | hq
+        · exact .inl hq
+        · exact .inr (.inl hq)
+        · exact absurd hq h9q
+        · exact .inr (.inr hq)
+    · exact .inr (.inl h)
+
+
 /-- **A call writing `n` bytes `bs` to the local area's `o`** (`memcpy`, `memset`: a callee with
 the scratch stack `Sm`, whose postcondition gives the bytes at RDI and keeps the rest), from a cut
-from `f` on (`A`, its regions 8 and 9 the local area and the return slot, born there); at `B`,
-given the bytes, `Mem`, and memory as before outside the stack from the entry's `S` bytes below to
-the write's end. -/
+from `f` on (`stop_call`); at `B`, given the bytes, `Mem`, and memory as before outside the stack
+from the entry's `S` bytes below to the write's end. -/
 theorem dst_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat} {l : Label}
     {Pc : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.label! l) (fun m ↦ Pc m ∧ StackOk m Sm ∧ m.df = false)
@@ -193,89 +337,33 @@ theorem dst_call (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
   have hsf := stack_facts hpre
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
   obtain ⟨-, -, hl3⟩ := id hB.loc
-  obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) hAc g st.data
   have l8 : (g 23 - BitVec.ofNat 64 8).toNat = (g 23).toNat - 8 := toNat_sub_ofNat (by omega)
-  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
-  have hw : writesWithin Sy dirtyC = true := by
-    simp only [callOk2, Bool.and_eq_true] at hok
-    exact hok.1.1.1.1.2
-  have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS hAc hA hB hm hw
   have eo : (g 23 + BitVec.ofNat 64 o).toNat = (g 23).toNat + o := toNat_add_ofNat _ _ (by omega)
-  have hPc' : Pc st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-    refine ⟨hPc (stackOk_below hpre hk0 (n := 0) (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega)) ?_ ?_ ?_,
-      stackOk_below hpre hk0 (n := Sm) (by rw [hrsp, l8]; omega) (by rw [hrsp, l8]; omega),
-      (hm.df).trans hB.df⟩
-    · rw [hrdi]
-      intro j hj; rw [addr_add]; exact hk1 _ (hA.wf.mapped 8 (g 23) 8768 h8 (o + j) (by omega))
-    · rw [hrdi]; unfold NoWrap; rw [eo]; omega
-    · rw [hrdi, hrsp]; unfold Apart; rw [eo, l8]; omega
-  have hsc : ∀ {a : BitVec 64}, scratch st1.data Sm a →
-      (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat - 8 := fun h => by
+  have hsc : ∀ {a : BitVec 64}, scratch st1.data Sm a → a.toNat < (g 23).toNat - 8 := fun h => by
     unfold scratch at h
     rw [hrsp] at h
     have e : (g 23 - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = (g 23).toNat - 8 - Sm := by
       rw [toNat_sub_ofNat (by rw [l8]; omega), l8]
     rw [inRange_iff (by rw [e]; omega), e] at h
     omega
-  have hdst : ∀ {a : BitVec 64}, InRange (reg st1.data .rdi) n a →
-      (g 23).toNat + o ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n := fun h => by
-    rw [hrdi, inRange_iff (by rw [eo]; omega), eo] at h; omega
-  refine At2.call hA hm hpc hspec hPc' rfl (B := B) (P' := P') (H' := Hv inputs dst i m0) (σ := σ) (res := res)
-    (resM := resM) (p := p) (lim := dirtyC) (clim := [(8, o, o + N)]) (cp := []) (Rc := scratch st1.data Sm)
-    hok fun st2 hq => ?_
-  obtain ⟨⟨⟨dm, hq', hscr⟩, hkept⟩, hdf2⟩ := hq
-  obtain ⟨hbytes, hso, hsaved⟩ := hQ _ hq'
-  have hch : ∀ a, ¬InRange (reg st1.data .rdi) n a → ¬scratch st1.data Sm a →
-      st2.data.dmem.get? a = st1.data.dmem.get? a := fun a h1 h2 => by
-    rw [hscr a h2, hso a h1]
-  have hout : SameOutside st1.data.dmem st2.data.dmem
-      (fun a => (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n) := fun a ha =>
-    hch a (fun h => ha (by have := hdst h; omega)) (fun h => ha (by have := hsc h; omega))
-  have hM2 : Mem S inputs dst i m0 st2.data := fun a ha => by
-    rw [← hM1 a ha]
-    refine hout a fun h => ha (w_of_stack hpre h.1 (by omega))
-  have hcp : ∀ j (hj : j < bs.length), st2.data.dmem.get? (g 23 + BitVec.ofNat 64 (o + j)) = some bs[j] :=
-    fun j hj => by
-      have ea : g 23 + BitVec.ofNat 64 (o + j) = reg st1.data .rdi + BitVec.ofNat 64 j := by
-        rw [hrdi, addr_add]
-      rw [ea, hscr _ (fun h => by
-          have := hsc h
-          rw [hrdi, toNat_add_ofNat _ _ (by rw [eo]; omega), eo] at this; omega)]
-      exact hbytes j hj
-  obtain ⟨hfr, hal, hbd, hP⟩ := hnext st2 hM2 hdf2 hcp hout
-  refine ⟨⟨fun a ha => hch a (fun h => ha (.inl ⟨_, List.mem_singleton_self _, g 23, 8768, h8,
-      (hdst h).1, by have := (hdst h).2; dsimp only; omega⟩)) (fun h => ha (.inr (.inl h))),
-    fun a h => .inl ((Out_iff hpre (by omega)).mpr (by have := hsc h; omega)), fun r' b n' hr j hj h => ?_,
-    hkept, hsaved.1⟩, (fun c hc => by cases hc), hfr, hal, hbd, ?_, hP⟩
-  · -- the callee's scratch misses `A`'s regions
-    have hs := hsc h
-    by_cases hb : r' ∈ A.born
-    · rw [hAb] at hb
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-      rcases hb with rfl | rfl
-      · rw [h8] at hr; cases hr
-        rw [toNat_add_ofNat _ _ (by omega)] at hs; omega
-      · rw [h9] at hr; cases hr
-        rw [hB.ret, toNat_add_ofNat _ _ (by rw [l8]; omega), l8] at hs; omega
-    · exact hA.outer r' b n' hr hb j hj ((Out_iff hpre (by omega)).mpr (by omega))
-  · intro a h
-    rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h
-    · simp only [dirtyC, List.append_assoc, List.mem_append, List.mem_singleton] at hq
-      by_cases h9q : q = (9, 0, 8)
-      · subst h9q
-        rw [h9] at hb; cases hb
-        dsimp only at h1 h2
-        rw [hB.ret, l8] at h1 h2
-        exact .inr (.inr (.inl ((Out_iff hpre (by omega)).mpr (by omega))))
-      · refine .inl (covered_all (gC_gok _ _ _ _ _) hcv ⟨q, ?_, b, sz, hb, h1, h2⟩)
-        simp only [List.append_assoc, List.mem_append, List.mem_singleton]
-        rcases hq with hq | hq | hq | hq
-        · exact .inl hq
-        · exact .inr (.inl hq)
-        · exact absurd hq h9q
-        · exact .inr (.inr hq)
-    · exact .inr (.inl h)
+  refine (stop_call hpre hS (Stp := fun _ => False) (Qc := fun m m' => UpToScratch Sm Q m m' ∧ m'.df = false)
+    (fun m h => (hspec m h).mono fun _ h => .inl h) hSm hAc hAb hA hB hm hpc hon hnN hrdi hrsp
+    (fun hs hdf h0 hdm hdn hdr => ⟨hPc h0 hdm hdn hdr, hs, hdf⟩) (fun m' hq => ?_) hok hcv
+    fun st2 hq hM2 hdf2 hout => hnext st2 hM2 hdf2 (fun j hj => ?_) hout).mono
+    fun _ h => h.elim id False.elim
+  · obtain ⟨⟨⟨dm, hq', hscr⟩, hkept⟩, hdf2⟩ := hq
+    obtain ⟨-, hso, hsaved⟩ := hQ _ hq'
+    refine ⟨fun a ha => ?_, hkept, hsaved.1, hdf2⟩
+    rw [hscr a fun h => ha (.inr h)]
+    exact hso a fun h => ha (.inl h)
+  · obtain ⟨⟨⟨dm, hq', hscr⟩, -⟩, -⟩ := hq
+    obtain ⟨hbytes, -, -⟩ := hQ _ hq'
+    have ea : g 23 + BitVec.ofNat 64 (o + j) = reg st1.data .rdi + BitVec.ofNat 64 j := by
+      rw [hrdi, addr_add]
+    rw [ea, hscr _ (fun h => by
+        have := hsc h
+        rw [hrdi, toNat_add_ofNat _ _ (by rw [eo]; omega), eo] at this; omega)]
+    exact hbytes j hj
 
 /-- **`memcpy` from a cut from `f` on** (`dst_call`): `n` bytes from `src` to the local area's `o`;
 at `B`, given the copy. -/
