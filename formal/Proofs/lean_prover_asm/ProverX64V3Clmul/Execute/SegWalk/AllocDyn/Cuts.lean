@@ -141,7 +141,7 @@ def pgO : Cut2 :=
 def offS : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.var 33)) (.lit 5)
 
 /-- The first range's own cell's address, the page's pointer (ghost 48) and its offset. -/
-def cellOSym : Sym := mkAdd64 (mkAdd64 (.var 48) (mkBin .mul .W64 offS (.lit 1))) (.lit 0)
+def cellOSym : Sym := .bin .add .W64 (.var 48) offS
 
 /-- Directive 576, the first range's own cell (region 2, ghost 22, born): RAX the page's pointer,
 RCX the cell's offset in its page (`offS`). -/
@@ -165,7 +165,7 @@ def overR : Cut2 :=
 /-- `.LBB520_565`, the slot's cell (region 2, ghost 22, at RAX, born); BPL the not-own flag. -/
 def cell : Cut2 :=
   mkCut 3232 (rs ++ [(22, 32)]) [(.rsp, .ptr 0 8), (.r12, .var 33), (.rbp, .var 34), (.rax, .ptr 2 0)]
-    words (born := [2])
+    wordsF (born := [2])
 
 /-- `.LBB520_572`, the event `Unwritten(t)`; `grow_one<Event>` returns to 3264. -/
 def ev : Cut2 := mkCut 3256 rs ([(.rsp, .ptr 0 8), (.r12, .var 33)] ++ wordR) wordsF (ret := 3264)
@@ -178,13 +178,13 @@ def evR : Cut2 :=
 (`PutKit.evSlot_leaf`'s). -/
 def evSym : Sym := mkAdd64 (.var 39) (.bin .shl .W64 (.var 38) (.lit 5))
 
-/-- Directive 3269, the new event's 32 bytes (region 2, ghost 23, born): RAX the events' pointer,
-RCX `32 len`, RDX the segment. -/
+/-- Directive 3269, the new event's 32 bytes (region 2, ghost 23, born, not yet written): RAX the
+events' pointer, RCX `32 len`, RDX the segment. -/
 def evS : Cut2 :=
-  mkCut 3269 (rs ++ [(23, 32)])
-    ([(.rsp, .ptr 0 8), (.r12, .var 33), (.rbp, .var 38), (.rax, .var 39),
-      (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)] ++ wordR) wordsF
-    [(evSym, 2, 0)] (born := [2])
+  { mkCut 3269 (rs ++ [(23, 32)])
+      ([(.rsp, .ptr 0 8), (.r12, .var 33), (.rbp, .var 38), (.rax, .var 39),
+        (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)] ++ wordR) wordsF
+      [(evSym, 2, 0)] (born := [2]) with dirty := dirtyRs }
 
 /-- `.LBB520_575`, the observe done: the word in RBX, R14, R13; `ExecError::new` of `NotInK`
 returns at 3290. -/
@@ -196,9 +196,9 @@ def afterErr2 : Cut2 := mkCut 3290 rs [(.rsp, .ptr 0 8)] frameWords
 /-- `.LBB520_606`, `g_log_below`'s copy (`GLog.allocDyn`): RBX the key. -/
 def glog : Cut2 := mkCut 3305 rs ([(.rsp, .ptr 0 8)] ++ wordR) wordsF
 
-/-- `.LBB520_792`, the copy's miss: RBX the key; `ExecError::new` of `NotAGPower` returns at
-4237. -/
-def miss : Cut2 := mkCut 4225 rs [(.rsp, .ptr 0 8), (.rbx, .var 24)] frameWords (ret := 4237)
+/-- `.LBB520_792`, the copy's miss (the key in RBX, which the fault takes, not stated: the cut is
+entered from `g_log_below`'s contract); `ExecError::new` of `NotAGPower` returns at 4237. -/
+def miss : Cut2 := mkCut 4225 rs [(.rsp, .ptr 0 8)] frameWords (ret := 4237)
 
 /-- After `ExecError::new` of `NotAGPower`, its result at `848(%rsp)` (`afterErr1`'s convention). -/
 def afterErr3 : Cut2 := mkCut 4237 rs [(.rsp, .ptr 0 8)] frameWords

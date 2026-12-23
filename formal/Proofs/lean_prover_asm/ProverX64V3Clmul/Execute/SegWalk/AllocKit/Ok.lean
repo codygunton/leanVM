@@ -1,0 +1,42 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.AllocKit.Outcome
+
+/-!
+# `walk::<Segment>`'s `AllocFrames`, `AllocDyn` and `AllocArm` hints: the outcomes past the read
+
+For any machine `s`: the cell below `MAX_CELLS`, its word `x` in `K`, an outcome is its
+continuation at `x` and `observe`'s machine (`cellThen_ok`, `dynE_ok`). A handler's proof rewrites
+with these; it never unfolds `cellThen` at its own machine, whose `g_log_below` the kernel would
+evaluate.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.AllocKit
+
+open LeanVM LeanVM.Parameters
+open ProverAsm.Model.Execute (maxCells Fault inK)
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
+
+public section
+
+/-- **`cellThen` at a cell below `MAX_CELLS` whose word is `x` in `K`**: `then_` at `x` and
+`observe`'s machine. -/
+theorem cellThen_ok {s : SegMem GPow} {fp a : Nat} {x : K}
+    {then_ : K → SegMem GPow → Except Fault (Nat × SegMem GPow)} (h : fp + a < maxCells)
+    (hx : inK (obsW s (fp + a)) = .ok x) : cellThen s fp a then_ = then_ x (obsS s (fp + a)) := by
+  unfold cellThen
+  rw [ite_eq_left_of_eq_true _ _ (eq_true h), hx]
+
+/-- **`dynE` past the cell's read**: `g_log_below(x, MAX_CELLS)` on `observe`'s machine, then the
+allocation. -/
+theorem dynE_ok {s : SegMem GPow} {fp nf ptr size : Nat} {x : K} (h : fp + size < maxCells)
+    (hx : inK (obsW s (fp + size)) = .ok x) :
+    dynE s fp nf ptr size =
+      logThen maxCells (obsS s (fp + size)) x fun n s2 ↦ allocE s2 fp nf ptr n := by
+  unfold dynE
+  exact cellThen_ok h hx
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk.AllocKit

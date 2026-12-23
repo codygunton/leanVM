@@ -91,6 +91,21 @@ theorem logThen_map (N : Nat) (s : SegMem GPow) (x : K) (r : Run)
       (logThen N s x then_).map (withNf r) := by
   rw [gLogOrS_bind, logThen, ← gLogThen_map, funext fun n ↦ funext fun s2 ↦ hf n s2]
 
+/-- `logThen` on `g_log_below`'s logarithm `e` below the bound. -/
+theorem logThen_some {N : Nat} {s s2 : SegMem GPow} {x : K} {e : Nat}
+    {then_ : Nat → SegMem GPow → Except Fault (Nat × SegMem GPow)}
+    (h : s.gLogBelow x N = (some e, s2)) : logThen N s x then_ = then_ e s2 := by
+  rw [logThen, h]; rfl
+
+/-- `logThen` without a logarithm below the bound: `NotAGPower(x)`. -/
+theorem logThen_none {N : Nat} {s : SegMem GPow} {x : K}
+    {then_ : Nat → SegMem GPow → Except Fault (Nat × SegMem GPow)}
+    (h : (s.gLogBelow x N).1 = none) : logThen N s x then_ = .error (.notAGPower x) := by
+  rw [logThen]
+  rcases hp : s.gLogBelow x N with ⟨_ | e, s2⟩
+  · rfl
+  · rw [hp] at h; cases h
+
 end
 
 end ProverX64V3Clmul.Execute.SegWalk.AllocKit

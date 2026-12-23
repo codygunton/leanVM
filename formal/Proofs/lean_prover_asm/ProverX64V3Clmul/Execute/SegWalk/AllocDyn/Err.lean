@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.AllocDyn.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.AllocKit.Exit
+public import ProverX64V3Clmul.Execute.SegWalk.GetKit.Setup
 import ProverX64V3Clmul.Execute.WalkMem.E3.Row
 import Mathlib.Tactic.IntervalCases
 
@@ -17,7 +18,9 @@ the hint's fields `ptr` (ghost 60) and `size` (61), the frame range it writes be
 - `exit_of`: from a cut after `ExecError::new` (`afterErr1`, `afterErr2`, `afterErr3`, the result
   at `eo(%rsp)`), the leaf to 9896 that copies it to `848(%rsp)` is the error exit
   (`AllocKit.errOut_9896`); its niche's branch to 4242 is excluded;
-- `err1_at`: `fp + size ≥ MAX_CELLS`, `ExecError::new` of `OutOfMemory` from the entry.
+- `err1_at`: `fp + size ≥ MAX_CELLS`, `ExecError::new` of `OutOfMemory` from the entry;
+- `err2_at`: the word read not in `K` (`inK_eval`, the test `R13 | R14 = 0`), `ExecError::new` of
+  `NotInK` from the observe's cut `obs`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.AllocDyn
@@ -32,6 +35,7 @@ open ProverX64V3Clmul.Execute.SegWalk.AllocKit (Pre DynAt fw kept ErrRes errOut_
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (maxCells)
+open LeanVM.Parameters (K E)
 
 @[expose] public section
 
@@ -98,6 +102,43 @@ theorem dynE_oom {c : HCtx} {ptr size nf : Nat} (h : ¬ c.fp + size < maxCells) 
     AllocKit.dynE c.s c.fp nf ptr size = .error .outOfMemory := by
   simp only [AllocKit.dynE, AllocKit.cellThen, h, ↓reduceIte]
 
+/-! ## The word not in `K`: `NotInK` -/
+
+theorem dynE_notInK {c : HCtx} {ptr size nf : Nat} (hlt : c.fp + size < maxCells)
+    (hnk : ¬ ((AllocKit.obsW c.s (c.fp + size)).c1 = 0 ∧ (AllocKit.obsW c.s (c.fp + size)).c2 = 0)) :
+    AllocKit.dynE c.s c.fp nf ptr size = .error (.notInK (AllocKit.obsW c.s (c.fp + size))) := by
+  unfold AllocKit.dynE AllocKit.cellThen
+  rw [ite_eq_left_of_eq_true _ _ (eq_true hlt)]
+  have e : ProverAsm.Model.Execute.inK (AllocKit.obsW c.s (c.fp + size)) =
+      .error (.notInK (AllocKit.obsW c.s (c.fp + size))) := ite_eq_right_of_eq_false _ _ (eq_false hnk)
+  rw [e]
+
+theorem or2_eq_zero (p q : BitVec 64) : p ||| q = 0#64 ↔ p = 0#64 ∧ q = 0#64 := by
+  constructor
+  · intro h
+    have hb : ∀ i, (p ||| q).getLsbD i = false := fun i ↦ by rw [h]; simp
+    refine ⟨?_, ?_⟩ <;> apply BitVec.eq_of_getLsbD_eq <;> intro i _ <;>
+      have := hb i <;> simp only [BitVec.getLsbD_or, Bool.or_eq_false_iff] at this <;>
+      simp [this]
+  · rintro ⟨rfl, rfl⟩; rfl
+
+/-- A lane of `K` is zero exactly when its bits are. -/
+theorem k_zero_iff (a : K) : a = 0 ↔ a.lane.toBitVec = 0#64 := by
+  obtain ⟨a⟩ := a
+  show K.ofLane a = K.ofLane 0 ↔ _
+  rw [K.ofLane.injEq]
+  exact ⟨fun h ↦ by rw [h]; rfl, UInt64.toBitVec_inj.1⟩
+
+/-- **The test `in_k`** (`movq %r13, %rax; orq %r14, %rax; je`): lane `2`, lane `1` zero. -/
+theorem inK_eval [Kraken.Labels] {env : Env} {a b : Sym} {v : E}
+    (ha : a.eval env = v.c2.lane.toBitVec) (hb : b.eval env = v.c1.lane.toBitVec) :
+    (SBool.cmp .eq .W64 (.bin .or .W64 a b) (.lit 0)).eval env = decide (v.c1 = 0 ∧ v.c2 = 0) := by
+  simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, ha, hb]
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl]
+  refine Bool.eq_iff_iff.2 ?_
+  rw [beq_iff_eq, decide_eq_true_iff, or2_eq_zero, k_zero_iff, k_zero_iff]
+  exact And.comm
+
 end
 
 public section
@@ -133,14 +174,16 @@ abbrev E0 (k : Nat) (c : HCtx) (ptr size : Nat) : Env :=
 
 /-! ## The error exit -/
 
-/-- **The handler's end at the exit cut**: a dirty frame byte of `exitDyn` is one the handler
+/-- **A dirty frame byte of a cut over `rs` with the dirty ranges `dirtyRs`** is one the handler
 writes. -/
-theorem exit_dirty (H : HFrame c) {g : Nat → BitVec 64} (hg : QE c g) {d : MachineData}
-    {p : BitVec 64} (h : InLim (exitDyn.envAt k g d) exitDyn.dirty p)
+theorem dirty_fw (H : HFrame c) {B : Cut2} (hrs : B.rs = rs) (hd : B.dirty = dirtyRs)
+    {g : Nat → BitVec 64} (hg : QE c g) {d : MachineData}
+    {p : BitVec 64} (h : InLim (B.envAt k g d) B.dirty p)
     (hp : InRange (frameReg c.R).1 (frameReg c.R).2 p) : fw c p := by
   by_contra hfw
+  rw [hd] at h
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  rw [regions_rs (k := k) (B := exitDyn) (rest := []) rfl, hg.1, hg.2] at hb
+  rw [regions_rs (k := k) (B := B) (rest := []) (by rw [hrs]; rfl), hg.1, hg.2] at hb
   have hnwF : NoWrap (c.R - 8#64) 2808 := H.frame.noWrap
   have hnwS : NoWrap c.sa 272 := H.on.held.disj.1 _ List.mem_cons_self
   have hpF : (c.R - 8#64).toNat ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + 2808 :=
@@ -153,8 +196,7 @@ theorem exit_dirty (H : HFrame c) {g : Nat → BitVec 64} (hg : QE c g) {d : Mac
     rw [FrameAddress.sub8_add _ _ hj] at e
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; unfold NoWrap at hnwF; omega), e]
     omega
-  simp only [exitDyn, mkCut, dirtyRs, List.map_nil, List.append_nil, List.mem_cons,
-    List.not_mem_nil, or_false] at hq
+  simp only [dirtyRs, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp only [List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;> dsimp only at h1 h2
@@ -216,7 +258,8 @@ theorem exit_of (H : HFrame c) {A : Cut2} (hArs : A.rs = rs) {eo tag : Nat} {s1 
   have hE := exit_endG (fw := fw c) (kept := kept) H hB
     (by rw [hgB, regions_rs (k := k) (B := exitDyn) (rest := []) rfl, h17]; rfl) rfl
     (fun r hr ↦ by simp only [kept, List.mem_singleton] at hr; subst hr; rfl)
-    (hm.df.trans hdf) fun p hp hpf ↦ exit_dirty H (by rw [hgB]; exact ⟨h17, h20⟩) hp hpf
+    (hm.df.trans hdf) fun p hp hpf ↦
+      dirty_fw (B := exitDyn) H rfl rfl (by rw [hgB]; exact ⟨h17, h20⟩) hp hpf
   -- What the leaf writes: the copy at `848(%rsp)`, or nothing.
   have hnil : lim = [] → ∀ p, st'.data.dmem.get? p = st.data.dmem.get? p := fun hl p ↦
     hm.sameOutside_within hwf (FrameAddress.edgeOk2_lim hok) p fun ⟨q, hq, _⟩ ↦ by
@@ -296,6 +339,20 @@ theorem lim_frame (H : HFrame c) {env : Env}
   rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at h1 h2
   exact FrameAddress.frame_of H (by omega) (by simp only [frameRegBytes]; omega) (by omega)
 
+/-- **A cut over `rs`'s regions** (the frame, the segment) are data memory at the entry. -/
+theorem rs_mapped (H : HFrame c) {B : Cut2} (hrs : B.rs = rs) {g : Nat → BitVec 64}
+    (h17 : g 17 = c.R - 8#64) (h20 : g 20 = c.sa) {d : MachineData} :
+    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) →
+      ∀ i < n, (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
+  intro r b n hb
+  rw [regions_rs (k := k) (B := B) (rest := []) (by rw [hrs]; rfl), h17, h20] at hb
+  have hr : r < 2 := by simpa using (List.getElem?_eq_some_iff.mp hb).1
+  interval_cases r <;>
+    simp only [List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb
+  · exact H.frame.mapped
+  · exact H.on.held.mapped _ List.mem_cons_self
+
 /-- **The step from the entry to a piece's cut**, writing the handler's (`c.W`). -/
 theorem stepped_W (H : HFrame c) {s' : SegMem GPow} {Q : SegHdrs → Prop} {m : MachineData}
     (hst : PutKit.Stepped (X c ptr size) fr s' Q m) :
@@ -371,6 +428,64 @@ theorem err1_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Pre c
         ok_err1Exit.1 ok_err1Exit.2 (.inl ⟨rfl, ok_err1Leaf.1⟩) (n := 4) (by decide)
         ok_err1Leaf.2.1 ok_err1Leaf.2.2⟩))
   · exact .done _ (.inr (.inr h2))
+
+/-- **The word read not in `K`**: from the observe's cut `obs`, the call of `ExecError::new` of
+`NotInK`, then the error exit 9896, or a stop entry in the call. -/
+theorem err2_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Pre c nf)
+    (hlt : c.fp + size < maxCells)
+    (hnk : ¬ ((AllocKit.obsW c.s (c.fp + size)).c1 = 0 ∧ (AllocKit.obsW c.s (c.fp + size)).c2 = 0))
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 8 (Out c) NoH obs (GetKit.OD (X c ptr size) fr) g st) :
+    Eventually (step1 Host.exe) (AllocKit.SpecQ k dynExits c (AllocKit.dynE c.s c.fp nf ptr size))
+      st := by
+  obtain ⟨⟨hg, hdf, hst⟩, hw⟩ := hA.p
+  have ho := ObsKit.ogh hg
+  have hv : AllocKit.obsW c.s (c.fp + size) = (GetKit.sl (X c ptr size)).1.word :=
+    congrArg ProverAsm.Model.Execute.Cell.word (GetKit.observe_fst (X := X c ptr size))
+  obtain ⟨σ1, h1, tb1, hs1, -⟩ := stepped_W H.toHFrame hst
+  have h0 : (obs.envAt k g st.data).regions[0]? = some (c.R - 8#64, 2808) := by
+    rw [regions_rs (k := k) (B := obs) (rest := []) rfl, hg.base]; rfl
+  have hrsp0 : rspOf st.data = c.R := by
+    show st.data.regs.get64 .rsp = _
+    rw [hA.m.regs .rsp _ (rfl : obs.S.reg .rsp = some (.ptr 0 8))]
+    show (obs.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = c.R
+    rw [Env.base_eq h0]
+    exact BitVec.sub_add_cancel _ _
+  refine hA.walk hp wObs ⟨trivial, rfl, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  · -- In `K`: excluded.
+    obtain ⟨-, hc, -⟩ := hl
+    have h : (SBool.cmp .eq .W64 (.bin .or .W64 (.var 26) (.var 25)) (.lit 0)).eval
+        (obs.envAt k g st.data) = true := hc.1
+    rw [inK_eval (env := obs.envAt k g st.data) (a := .var 26) (b := .var 25) hw.2.2 hw.2.1,
+      ← hv] at h
+    exact absurd (of_decide_eq_true h) hnk
+  · obtain ⟨hm, -, hpc⟩ := hl
+    obtain ⟨-, -, -, hrsp, hrdi, hrcx⟩ := ok_obsErr
+    obtain ⟨-, htag, -, -, hrsi, -⟩ := ok_errTags
+    refine (err_callAt (eo := 192) (fo := 1536) (gc := 62) (gp := 63) (tag := 2) (Q := QE c)
+      (A := obs) (B := afterErr2) hE H.toPieceCore (by decide) (by decide) (.inl (by decide)) hA
+      rfl h0 (rs_mapped H.toHFrame (B := obs) rfl hg.base hg.sa) hs1
+      (GetKit.so_seg_own (X := X c ptr size)) hrsp0 hdf hm hpc rfl ok_obsErr.1 ok_obsErr.2.1
+      (lim_frame H.toHFrame h0 (by decide)) ok_obsErr.2.2.1 hrsp
+      (by rw [hrdi]; rfl) (by rw [hrcx]; rfl) ((hm.regs .rsi _ hrsi).trans ho.prog)
+      (fun i hi ↦ htag i hi) rfl (by decide) (by decide) (by decide) rfl
+      (fun _ q hq ↦ by cases hq)
+      (fun d ↦ ⟨(gC_other (by decide) (by decide)).trans hg.base,
+        (gC_other (by decide) (by decide)).trans hg.sa⟩)).bind fun st2 h2 ↦ ?_
+    rcases h2 with hA2 | h2
+    · have h62 : gC [] [] (errResAt 192 62 63) (obs.envAt k g st.data) st2.data 62 =
+          word st2.data.dmem (c.R - 8#64 + BitVec.ofNat 64 (192 + 8)) := by
+        rw [gC_cap, Env.base_eq h0]
+      refine hA2.walk hp wAfterErr2 ⟨trivial, trivial, trivial⟩
+        ⟨fun st' hl ↦ (niche_of rfl (fun _ h ↦ h) hA2 (by decide) h62 hl.2.1.1).elim,
+          fun st' hl ↦ ?_, trivial⟩
+      obtain ⟨hm', -, hpc'⟩ := hl
+      exact .done _ (.inr (.inl ⟨9896, by simp [dynExits], hpc', _, 2, GetKit.so (X c ptr size),
+        dynE_notInK hlt hnk, (Arith.Back.keeps_observe c.s (c.fp + size)).2,
+        exit_of H.toHFrame rfl (fun _ h ↦ h) hA2 (by decide) hm' hpc'
+          ok_err2Exit.1 ok_err2Exit.2 (.inl ⟨rfl, ok_err2Leaf.1⟩) (n := 8) (by decide)
+          ok_err2Leaf.2.1 ok_err2Leaf.2.2⟩))
+    · exact .done _ (.inr (.inr h2))
 
 end
 

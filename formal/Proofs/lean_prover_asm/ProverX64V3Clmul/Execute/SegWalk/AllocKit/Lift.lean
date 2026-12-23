@@ -67,6 +67,20 @@ theorem SegStep.fresh_entry {S : Nat} {W : BitVec 64 → Prop}
         have hnew : b ∈ tableNew c.tb tb1 := by rw [htb', hx]; exact hb
         exact hand (fun _ h ↦ h) (hs.tableHanded b hnew) hpb
 
+/-- **A piece's step after a step from the handler's entry** is one step from the entry, the
+piece writing the handler's (`c.W`), RSP the same. -/
+theorem SegStep.after (H : HFrame c)
+    (hs : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1 s1 tb1
+      c.m0 m1) (hr : rspOf m1 = c.R) (hown : s1.seg.own = c.s.seg.own) {W2 : BitVec 64 → Prop}
+    (hW2 : ∀ p, W2 p → c.W p) {σ2 : RtState} {h2 : SegHdrs} {s2 : SegMem GPow}
+    {tb2 : Option GPowHdr} {m2 : MachineData}
+    (hs2 : SegStep c.rt (c.S + 8) σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 W2 σ2 h2 s2 tb2 m1 m2) :
+    SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ2 h2 s2 tb2 c.m0 m2 :=
+  have hr0 : rspOf m1 = rspOf c.m0 := hr.trans H.rsp.symm
+  (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs (hs2.mono hW2) hown
+    fun p h1 h2 ↦ absurd (by unfold scratchRet at h1 ⊢; rwa [hr0]) h2).mono
+    fun p hp ↦ hp.elim id id
+
 /-- **A piece's next hint is the handler's**: a step from the handler's entry to `m1` (RSP `R`,
 the registers `kept` and the frame's bytes outside `fw` kept), then the piece from `m1` to its
 next hint, writing in the frame only within `fw`. -/
