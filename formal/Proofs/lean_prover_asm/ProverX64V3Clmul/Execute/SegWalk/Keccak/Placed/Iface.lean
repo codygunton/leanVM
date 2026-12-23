@@ -77,14 +77,15 @@ def AtCells (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     Room s ∧ base + placedCells cc ≤ maxCells
 
 /-- **At 7929**, back from `place_value`, the machine after the prior words' reads from `s`:
-`place_value`'s `Vec` at `528` holding `placedWords`, its block a temporary one; RBP `n`. -/
+`place_value`'s `Vec` at `528` holding `placedWords`, its block a temporary one; RBP `n`, RBX the
+segment. -/
 def AtPlaced (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (cc : Fin 8) (base : Nat) (s : SegMem GPow) (m : MachineData) : Prop :=
   ∃ (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr) (hk' : VecHdr) (cp pp : BitVec 64)
       (hv : VecHdr), PAt c la hk ks lanes σ1 h1 (getRun (outs cc base) s).2 tb1 hk'
       (cpBlocks cc cp pp ++ hv.block 16) m ∧
     Hdrs c cc cp pp m.dmem ∧ CellsW cc base cp m.dmem ∧ (reg m .rbp).toNat = placedCells cc ∧
-    VecHdrAt m.dmem (c.R + 528#64) hv (placedCells cc) ∧
+    reg m .rbx = c.sa ∧ VecHdrAt m.dmem (c.R + 528#64) hv (placedCells cc) ∧
     LimbsAt m.dmem hv.ptr (placedWords lanes cc base s) ∧
     Room (getRun (outs cc base) s).2 ∧ base + placedCells cc ≤ maxCells
 
