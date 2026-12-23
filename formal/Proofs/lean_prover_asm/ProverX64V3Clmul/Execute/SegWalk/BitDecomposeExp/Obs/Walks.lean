@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Dlog
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the walks from the cuts
@@ -51,13 +52,15 @@ sym_walk wAfterErrK := run code jt [exitErrK.i] afterErrK.i afterErrK.S
 
 sym_walk wAfterDlog := run code jt [errD.i, hintH.i] afterDlog.i afterDlog.S
 
-sym_walk wHintH := run code jt [errB.i, 250, 3579] hintH.i hintH.S
+sym_walk wHintH := run code jt [errB.i, exitNext.i, headO.i] hintH.i hintH.S
 
 sym_walk wErrD := run code jt [] errD.i errD.S
 
 sym_walk wAfterErrD := run code jt [exitErrD.i] afterErrD.i afterErrD.S
 
-sym_walk wAfterHB := run code jt [errB.i, 250, 3579] afterHB.i afterHB.S
+sym_walk wAfterHB := run code jt [errB.i, reHB.i] afterHB.i afterHB.S
+
+sym_walk wReHB := run code jt [exitNext.i, headO.i] reHB.i reHB.S
 
 sym_walk wErrB := run code jt [] errB.i errB.S
 
@@ -250,6 +253,118 @@ theorem ok_errK_tag : ∀ i < 4, findWrite 0 (536 + i) wErrK.S0.mem = some (.lit
 
 theorem ok_afterErrK : edgeOk2 [] afterErrK exitErrK 2 wAfterErrK.S0 [] = true ∧
     afterErrK.dirty.all (covered [] [] afterErrK exitErrK) = true := by decide +kernel
+
+end
+
+@[expose] public section
+
+/-- The logarithm's lanes at `24(%rsp)` and `48(%rsp)`. -/
+def limN : List (Nat × Nat × Nat) := [(0, 32, 40), (0, 56, 64)]
+
+/-- The bits' base at `1136(%rsp)`; with `nbits` at `32(%rsp)`. -/
+def limBB : List (Nat × Nat × Nat) := [(0, 1144, 1152)]
+def limHd : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 1144, 1152)]
+
+/-- `heap_base`'s fault copied to `848(%rsp)`, the bits' base's slot. -/
+def limHBE : List (Nat × Nat × Nat) := [(0, 856, 920), (0, 1144, 1152)]
+
+/-- The hint's offset, `fp + offset` (stack) or the pointer's cell (heap). -/
+def offH : Sym := .bin .add .W64 (.var 55) (.load 2 16 4)
+
+/-- To the loop's head: `nbits` (ghost 35), the bits' base (ghost 49), from the hint or from
+`heap_base`'s base. -/
+def σHS : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 offH)]
+def σHH : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 (.var 49))]
+
+/-- To the hint read again after `heap_base`: the heap's base, the high `u32` of its result's
+word. -/
+def σBR : List (Nat × Sym) := [(49, .un (.bytes 4 4) .W64 (.var 27))]
+
+/-- `OutOfMemory`'s tag (`6`) or `heap_base`'s fault's, to `errB`. -/
+def σOom : List (Nat × Sym) := [(49, .lit 6)]
+def σHBF : List (Nat × Sym) := [(49, .un (.bytes 0 4) .W64 (.var 27))]
+
+end
+
+public section
+
+/-! ## The word in `K`: `bounded_dlog` -/
+
+theorem ok_obsHintD : edgeOk2 [] obs hintD 2 wObs.S1 [] = true ∧
+    obs.dirty.all (covered [] [] obs hintD) = true := by decide +kernel
+
+theorem ok_dlog : callOk2 [] [] (ObsKit.resD 856) hintD afterDlog 2 wHintD.S0 limCall
+      (ObsKit.climD 856) [] = true ∧
+    writesWithin wHintD.S0 limCall = true ∧
+    (hintD.dirty ++ limCall ++ ObsKit.climD 856).all
+      (covered [] (exOf [] (ObsKit.resD 856)) hintD afterDlog) = true ∧
+    wHintD.S0.reg .rsp = some (.ptr 0 0) ∧ wHintD.S0.reg .rdi = some (.ptr 0 856) ∧
+    wHintD.S0.reg .rsi = some (.var 24) ∧ wHintD.S0.reg .rdx = some (.load 2 8 4) := by
+  decide +kernel
+
+/-! ## `NotAGPower` -/
+
+theorem ok_dlogErrD : edgeOk2 [] afterDlog errD 2 wAfterDlog.S0 [] = true ∧
+    afterDlog.dirty.all (covered [] [] afterDlog errD) = true := by decide +kernel
+
+theorem ok_errD : callOk2 [] [] errRes errD afterErrD 2 wErrD.S0 limErrD errClim [] = true ∧
+    writesWithin wErrD.S0 limErrD = true ∧
+    (errD.dirty ++ limErrD ++ errClim).all (covered [] (exOf [] errRes) errD afterErrD) = true ∧
+    wErrD.S0.reg .rsp = some (.ptr 0 0) ∧ wErrD.S0.reg .rdi = some (.ptr 0 200) ∧
+    wErrD.S0.reg .rcx = some (.ptr 0 536) ∧ wErrD.S0.reg .rsi = some (.var 56) ∧
+    (∀ i < 4, findWrite 0 (536 + i) wErrD.S0.mem = some (.lit 3, i)) := by
+  decide +kernel
+
+theorem ok_afterErrD : edgeOk2 [] afterErrD exitErrD 2 wAfterErrD.S0 [] = true ∧
+    afterErrD.dirty.all (covered [] [] afterErrD exitErrD) = true := by decide +kernel
+
+/-! ## The bits' base -/
+
+theorem ok_dlogHintH : edgeOk2 [] afterDlog hintH 2 wAfterDlog.S1 limN = true ∧
+    (afterDlog.dirty ++ limN).all (covered [] [] afterDlog hintH) = true := by decide +kernel
+
+theorem ok_HE : edgeOk2 σOom hintH errB 2 wHintH.S0 [] = true ∧
+    edgeOk2 σOom hintH errB 2 wHintH.S3 [] = true ∧
+    hintH.dirty.all (covered σOom [] hintH errB) = true := by decide +kernel
+
+theorem ok_HX : edgeOk2 [] hintH exitNext 2 wHintH.S1 limBB = true ∧
+    (hintH.dirty ++ limBB).all (covered [] [] hintH exitNext) = true := by decide +kernel
+
+theorem ok_HH : edgeOk2 σHS hintH headO 2 wHintH.S2 limHd = true ∧
+    (hintH.dirty ++ limHd).all (covered σHS [] hintH headO) = true := by decide +kernel
+
+theorem ok_HB : callOk2 [(35, .load 2 8 4)] [] ObsKit.resHB hintH afterHB 2 wHintH.S4 limCall
+      ObsKit.climHB [] = true ∧ writesWithin wHintH.S4 limCall = true ∧
+    (hintH.dirty ++ limCall ++ ObsKit.climHB).all
+      (covered [(35, .load 2 8 4)] (exOf [] ObsKit.resHB) hintH afterHB) = true ∧
+    wHintH.S4.reg .rsp = some (.ptr 0 0) ∧ wHintH.S4.reg .rdi = some (.ptr 0 200) ∧
+    wHintH.S4.reg .rsi = some (.ptr 1 0) ∧ wHintH.S4.reg .rdx = some offH := by decide +kernel
+
+theorem ok_BErr : edgeOk2 σHBF afterHB errB 2 wAfterHB.S0 limHBE = true ∧
+    (afterHB.dirty ++ limHBE).all (covered σHBF [] afterHB errB) = true := by decide +kernel
+
+theorem ok_BRun : edgeOk2 σOom afterHB errB 2 wAfterHB.S1 [] = true ∧
+    afterHB.dirty.all (covered σOom [] afterHB errB) = true := by decide +kernel
+
+theorem ok_BR : edgeOk2 σBR afterHB reHB 2 wAfterHB.S2 [] = true ∧
+    afterHB.dirty.all (covered σBR [] afterHB reHB) = true := by decide +kernel
+
+theorem ok_RX : edgeOk2 [] reHB exitNext 2 wReHB.S0 limBB = true ∧
+    (reHB.dirty ++ limBB).all (covered [] [] reHB exitNext) = true := by decide +kernel
+
+theorem ok_RH : edgeOk2 σHH reHB headO 2 wReHB.S1 limHd = true ∧
+    (reHB.dirty ++ limHd).all (covered σHH [] reHB headO) = true := by decide +kernel
+
+theorem ok_errB : callOk2 [] [] errRes errB afterErrB 2 wErrB.S0 limErrB errClim [] = true ∧
+    writesWithin wErrB.S0 limErrB = true ∧
+    (errB.dirty ++ limErrB ++ errClim).all (covered [] (exOf [] errRes) errB afterErrB) = true ∧
+    wErrB.S0.reg .rsp = some (.ptr 0 0) ∧ wErrB.S0.reg .rdi = some (.ptr 0 200) ∧
+    wErrB.S0.reg .rcx = some (.ptr 0 536) ∧ wErrB.S0.reg .rsi = some (.var 56) ∧
+    (∀ i < 4, findWrite 0 (536 + i) wErrB.S0.mem = some (.un .trunc .W32 (.var 49), i)) := by
+  decide +kernel
+
+theorem ok_afterErrB : edgeOk2 [] afterErrB exitErrB 2 wAfterErrB.S0 [] = true ∧
+    afterErrB.dirty.all (covered [] [] afterErrB exitErrB) = true := by decide +kernel
 
 end
 

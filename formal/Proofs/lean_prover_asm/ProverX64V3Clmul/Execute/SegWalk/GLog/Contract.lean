@@ -21,15 +21,15 @@ cache's map at `496(%rsp)`):
 A copy (`Copy`) is where it starts, where it reads the key, where it leaves the logarithm, the
 callee-saved registers it keeps, and its join and miss. `Spec` is its contract at a handler's
 context `z` (`HCtx`; an opcode handler's piece gives one at a cut, `RowKit.RC.Seg.hf`): from the
-entry `z.m0`, the model's `z.s.gLogBelow x b`
+entry `z.m0`, the model's `z.s.gLogBelow x b` (`Post`)
 
 - `(some e, s')`: at the join, `e` at the copy's `dst`, the machine `s'` (`GLogEnd`);
 - `none`: at the miss, the machine after `gLogBelow`;
 - or a stop entry, in `GPow::find` or the insert.
 
 `GLogEnd`: RSP `R`, the direction flag clear, the copy's registers kept, the frame's bytes kept
-but the result's slot, and the machine stepped to `s'` (`SegStep`) writing only the callees' stack
-and the result's slot.
+but the calls' return slot and the result's slot, and the machine stepped to `s'` (`SegStep`)
+writing only the callees' stack and the result's slot.
 
 The copies (directives of `ProverX64V3Clmul.Execute.SegmentsSegment.code`, the bound `MAX_CELLS`
 but `jumpD`'s, the program's length in R13, which it loads):
@@ -95,28 +95,30 @@ structure Copy where
   miss : Nat
 
 /-- **After a copy, the machine `s'`**: RSP `R`, the direction flag clear, the copy's registers
-kept, the frame's bytes but the result's as at the entry; the machine stepped to `s'`, writing the
-callees' stack and the result's slot. -/
+kept, the frame's bytes but the calls' return slot (`R - 8`) and the result's as at the entry; the
+machine stepped to `s'`, writing the callees' stack and the result's slot. -/
 structure GLogEnd [Kraken.Labels] (z : HCtx) (cp : Copy) (s' : SegMem GPow) (m : MachineData) :
     Prop where
   rsp : rspOf m = z.R
   df : m.df = false
   saved : ∀ r ∈ cp.kept, reg m r = reg z.m0 r
-  keep : ∀ p, InRange (frameReg z.R).1 (frameReg z.R).2 p → ¬ cp.dst.Bytes z p →
-    m.dmem.get? p = z.m0.dmem.get? p
+  keep : ∀ p, InRange (frameReg z.R).1 (frameReg z.R).2 p → ¬ InRange (z.R - 8#64) 8 p →
+    ¬ cp.dst.Bytes z p → m.dmem.get? p = z.m0.dmem.get? p
   step : ∃ σ' h' tb', SegStep z.rt (z.S + 8) z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb
     (fun p ↦ scratchRet z.m0 (z.S + 8) p ∨ cp.dst.Bytes z p) σ' h' s' tb' z.m0 m
+
+/-- **Where a copy ends**: `g_log_below(x, b)`'s logarithm at the join, its miss at the miss, or a
+stop entry. -/
+def Post [Host] (k : Nat) (cp : Copy) (z : HCtx) (x : K) (b : Nat) (st : MachineState) : Prop :=
+  (st.pc = Host.addrOf (k + cp.join) ∧ ∃ e s', z.s.gLogBelow x b = (some e, s') ∧
+    cp.dst.Res z st.data e ∧ GLogEnd z cp s' st.data) ∨
+  (st.pc = Host.addrOf (k + cp.miss) ∧ (z.s.gLogBelow x b).1 = none ∧
+    GLogEnd z cp (z.s.gLogBelow x b).2 st.data) ∨ AtStop st
 
 /-- **A copy's contract**, its code placed at `k`, the key `x`, the bound `b`: from the entry at
 `z.m0`, `g_log_below(x, b)`'s logarithm at the join, its miss at the miss, or a stop entry. -/
 def Spec [Host] (k : Nat) (cp : Copy) (z : HCtx) (x : K) (b : Nat) : Prop :=
-  Eventually (step1 Host.exe)
-    (fun st ↦
-      (st.pc = Host.addrOf (k + cp.join) ∧ ∃ e s', z.s.gLogBelow x b = (some e, s') ∧
-        cp.dst.Res z st.data e ∧ GLogEnd z cp s' st.data) ∨
-      (st.pc = Host.addrOf (k + cp.miss) ∧ (z.s.gLogBelow x b).1 = none ∧
-        GLogEnd z cp (z.s.gLogBelow x b).2 st.data) ∨ AtStop st)
-    ⟨z.m0, Host.addrOf (k + cp.entry)⟩
+  Eventually (step1 Host.exe) (Post k cp z x b) ⟨z.m0, Host.addrOf (k + cp.entry)⟩
 
 /-! ## The copies -/
 

@@ -4,9 +4,11 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Err
+public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Arith
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Arith
 import Mathlib.Tactic.IntervalCases
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the entry
@@ -27,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt wordAt_lt niche_ne)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF AtP LPre ExOk)
-open ProverX64V3Clmul.Execute.SegWalk.ObsKit (OPre EntryShape Base)
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (OPre EntryShape)
 open ProverAsm.Model.Execute (maxCells)
 open LeanVM.Prover
 
@@ -153,7 +155,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
   have h60 : gE' 60 = BitVec.ofNat 64 value := ho.field 0 (by simp [fs])
   have hlt : (SBool.cmp .ult .W64 cellT (.lit 268435456)).eval (entry.envAt k gE' c.m0) =
       decide (c.fp + value < 268435456) :=
-    Arith.Cells.lt_eval (cellT_eval ho.fp h60 hfp hv) (by omega)
+    CellsKit.cellLt_eval (cellT_eval ho.fp h60 hfp hv) (by omega)
   refine hA.walk hp wEntry ⟨trivial, rfl, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩ <;> obtain ⟨hm, hcd, hpc⟩ := hl <;>
     simp only [CondsOk, AllOf, hlt, decide_eq_true_eq, decide_eq_false_iff_not, and_true] at hcd
@@ -203,5 +205,7 @@ theorem entry_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     · exact .done _ (.inr (.inr h2))
 
 end
+
+#guard_axioms entry_run
 
 end ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs
