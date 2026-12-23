@@ -188,6 +188,7 @@ def loopKit : LoopKit where
   hintAt_frameAddress _ _ _ h := h
   hintAt_alloc _ _ _ _ h := h
   hintAt_cellAddress _ _ _ _ h := h
+  hintAt_log2Ceil _ _ _ _ _ _ h := h
   hintAt_bitDecompose _ _ _ _ _ h := h
   hintAt_bitDecomposeExp _ _ _ _ _ h := h
   hintAt_inverse _ _ _ _ h := h
