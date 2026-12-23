@@ -469,8 +469,8 @@ theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (fun x hx h => hGa x hx (h.elim (fun h => ⟨_, List.mem_append_left _ R.ps_mem, h⟩)
       fun h => ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩)) hGp
 
-/-- **`PQ` across a dispatch** (`RtStep` from the scratches' lines `L` that `PoolNow` holds at `d1`,
-whatever they are, to `L'`), entered at `d1` from the local area's base with memory kept mapped since
+/-- **`PQ` across a dispatch** (`RtStep` from the scratches' lines `L` that `PoolNow` holds at `d1`
+(`hpr`, `hLi`) to `L'`), entered at `d1` from the local area's base with memory kept mapped since
 the entry: the callee-saved registers kept, memory changed only on the callee's stack, in memory the
 runtime may change and in `W`. The blocks `PQ` reads are no worker's line (`hne`), so the dispatch
 keeps them; it gives the runtime the old lines, memory a call may change, and `W`, which misses the
@@ -483,18 +483,18 @@ theorem PQ.dispatch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     (hd : rspOf d1 = g 24 - 8#64) (hk0 : Kept m0.dmem d1.dmem) (hb : Base m0 g' d2)
     (hg : ∀ j, PQG j → g' j = g j) {σ : RtState} (hσ : PQRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1)
     {W : BitVec 64 → Prop}
-    (hstep : ∀ L : Nat → BitVec 64 × Nat, PoolReady σ T pool wp cell { sc with lines := L } d1.dmem →
-      (∀ b, QBlk σ0 m0 T sc a g d1 b → ∀ i < T, b ≠ lineBlock (L i)) ∧
-      ∃ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' d1 d2 ∧ Saved d1 d2 ∧
-        SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ W p) ∧ X' σ' g' d2)
+    {L : Nat → BitVec 64 × Nat} (hpr : PoolReady σ T pool wp cell { sc with lines := L } d1.dmem)
+    (hLi : LinesIn σ0 m0 T sc (freedB a) L) (hne : ∀ b, QBlk σ0 m0 T sc a g d1 b → ∀ i < T, b ≠ lineBlock (L i))
+    (hstep : ∃ σ' L', RtStep rt T sc.tbs sc.off σ L σ' L' d1 d2 ∧ Saved d1 d2 ∧
+      SameOutside d1.dmem d2.dmem (fun p => scratch d1 Sr p ∨ RtMem σ T L d1.dmem p ∨ W p) ∧ X' σ' g' d2)
     (hWa : ∀ x, W x → ¬(InRange (reg m0 .rdx) 288 x ∨ InRange TranscriptTier.rcAddr TranscriptTier.rcSize x))
     (hWp : ∀ x, W x → ¬PoolFoot T pool wp cell sc x)
     (hWF : ∀ x, W x → ∀ b ∈ σ.live, QBlk σ0 m0 T sc a g d1 b → ¬InRange b.1 b.2 x) :
     PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X' g' d2 := by
   have hl := h.base.loc
-  obtain ⟨hrt, -, -, ⟨L, hpr, hLi⟩, -⟩ := id hσ
+  have hrt := hσ.1
   have hla : LiveApart σ d1.dmem := hrt.2.1.1
-  obtain ⟨hne, σ', L', hs, hsv, hso, hx'⟩ := hstep L hpr
+  obtain ⟨σ', L', hs, hsv, hso, hx'⟩ := hstep
   have hpost := RtStep.rtPost hs hsv hso
   /- the old lines' bytes: memory a call may change -/
   have hE : ∀ x, (∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) →
