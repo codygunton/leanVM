@@ -175,32 +175,52 @@ def stopPanic (ps : List (List (SBool × Bool))) (lf : Leaf) : Bool :=
   | .at j => !stopSites.contains j || ps.any fun p => p.all lf.conds.contains
   | _ => true
 
-/-! ## The small fill's ghosts -/
+/-! ## The small fill's edges -/
 
 /-- The memory's four windows' addresses (ghosts 227 to 230), kept by every edge of the small fill. -/
-def gWins : List (Nat × List Sym) := [(227, [.var 227]), (228, [.var 228]), (229, [.var 229]), (230, [.var 230])]
+def gWins : List (Nat × Sym) := [(227, .var 227), (228, .var 228), (229, .var 229), (230, .var 230)]
 
-/-- The cell's address at the small fill's head (`cL4`): `Cell::UNWRITTEN`, or cell `bzhi(i, 16)` of the page. -/
-def cellAddr4 : List Sym :=
-  [.label unwrittenLabel,
-    .bin .add .W64 (.var 232) (.bin .shl .W64 (.bin .bzhi .W64 (.var 233) (.lit 16)) (.lit 5))]
+/-- The memory's length (ghost 24) at least a block of cells (`1024`), the dispatch's side of D4's start; false on
+the small fill's. -/
+def smallC : SBool := .not (.cmp .ult .W64 (.var 24) (.lit 1024))
 
-/-- **The ghosts an edge of the small fill gives** (each one of the listed values, in the source's environment):
-the first page (232) and the cell's index (233) at the head, the pages' buffer (231), the cell (234), its count and
-words (235, 237 to 239), and the windows' addresses kept. -/
-def gx4 (A B : Cut2) : List (Nat × List Sym) :=
-  match A.i, B.i with
-  | 2158, 2165 => (231, [.load 1 8 8]) :: gWins
-  | 2158, 2348 => (232, [.lit 0]) :: (233, [.lit 0]) :: gWins
-  | 2165, 2348 => (232, [.load rN 0 8]) :: (233, [.lit 0]) :: gWins
-  | 2348, 2362 => (232, [.var 232]) :: (233, [.var 233]) :: (234, cellAddr4) :: gWins
-  | 2362, 2370 => (232, [.var 232]) :: (233, [.var 233]) :: (235, [.load rN 24 4]) :: (237, [.load rN 16 8]) ::
-      (238, [.load rN 0 8]) :: (239, [.load rN 8 8]) :: gWins
-  | 2370, 2348 => (232, [.var 232]) :: (233, [.bin .add .W64 (.var 233) (.lit 1)]) :: gWins
-  | _, _ => gWins
+/-- The memory's length (ghost 24) `0`. -/
+def lenZ : SBool := .cmp .eq .W64 (.var 24) (.lit 0)
 
-/-- The small fill's cuts. -/
-def smallCuts : List Nat := [2165, 2348, 2362, 2370, 2382]
+/-- The pages' `Vec`'s length (the execution's word `16`) `0`. -/
+def pagesZ : SBool := .cmp .eq .W64 (.load 1 16 8) (.lit 0)
+
+/-- No first page (ghost 232 `0`). -/
+def pageZ : SBool := .cmp .eq .W64 (.bin .and .W64 (.var 232) (.var 232)) (.lit 0)
+
+/-- The next cell's index (ghost 233 plus one) not the memory's length. -/
+def moreC : SBool := .not (.cmp .eq .W64 (.var 24) (.bin .add .W64 (.var 233) (.lit 1)))
+
+/-- The cell's address in the first page: cell `bzhi(i, 16)`, 32 bytes each. -/
+def pageCell : Sym := .bin .add .W64 (.var 232) (.bin .shl .W64 (.bin .bzhi .W64 (.var 233) (.lit 16)) (.lit 5))
+
+/-- **The small fill's edges from the cut at `i` to the one at `j`**: for each way the walk may take, the conditions
+it takes it under and the ghosts it gives (their values in the source's environment): the pages' buffer (231), the
+first page or `0` (232) and the cell's index (233), the cell's address (234), its count and words (235, 237 to 239),
+and the windows' addresses kept. -/
+def alt4 : Nat → Nat → List (List (SBool × Bool) × List (Nat × Sym))
+  | 2158, 2165 => [([(smallC, false), (pagesZ, false)], (231, .load 1 8 8) :: gWins)]
+  | 2158, 2348 => [([(smallC, false), (pagesZ, true), (lenZ, false)], (232, .lit 0) :: (233, .lit 0) :: gWins)]
+  | 2158, 2382 => [([(smallC, false), (lenZ, true)], gWins)]
+  | 2165, 2348 => [([(lenZ, false)], (232, .load rN 0 8) :: (233, .lit 0) :: gWins)]
+  | 2165, 2382 => [([(lenZ, true)], gWins)]
+  | 2348, 2362 =>
+    [([(pageZ, true)], (232, .var 232) :: (233, .var 233) :: (234, .label unwrittenLabel) :: gWins),
+      ([(pageZ, false)], (232, .var 232) :: (233, .var 233) :: (234, pageCell) :: gWins)]
+  | 2362, 2370 =>
+    [([], (232, .var 232) :: (233, .var 233) :: (235, .load rN 24 4) :: (237, .load rN 16 8) ::
+      (238, .load rN 0 8) :: (239, .load rN 8 8) :: gWins)]
+  | 2370, 2348 => [([(moreC, true)], (232, .var 232) :: (233, .bin .add .W64 (.var 233) (.lit 1)) :: gWins)]
+  | 2370, 2382 => [([(moreC, false)], gWins)]
+  | _, _ => []
+
+/-- The cuts the small fill's walks start from: D4's start, `cP4`, `cL4`, `cC4`, `cG4`. -/
+def smallSrc : List Nat := [2158, 2165, 2348, 2362, 2370]
 
 /-- D4's cuts' directives. -/
 def cutsD4 : List Nat := [2165, 2229, 2232, 2336, 2348, 2362, 2370, 2382, 3447, 3455, 3465] ++ stopSites

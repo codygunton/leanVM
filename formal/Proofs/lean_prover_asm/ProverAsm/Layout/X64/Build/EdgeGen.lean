@@ -165,9 +165,9 @@ theorem rN_le_pGen (B : Cut2) : rN ≤ pGen B := by
   unfold pGen
   split <;> omega
 
-/-- **`σGen`'s ghosts are from `200`** into a cut with S3's regions first and its own ghosts from `200`. -/
-theorem σGen_ge {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 200 ≤ q.1)
-    {p : Nat} (hp : rN ≤ p) (S : SState) : ∀ q ∈ σGen B p S, 200 ≤ q.1 := by
+/-- **`σGen`'s ghosts are from `n ≤ 231`** into a cut with S3's regions first and its own ghosts from `n`. -/
+theorem σGen_ge {n : Nat} (hn : n ≤ 231) {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB)
+    (hBx : ∀ q ∈ exB, n ≤ q.1) {p : Nat} (hp : rN ≤ p) (S : SState) : ∀ q ∈ σGen B p S, n ≤ q.1 := by
   intro q hq
   unfold σGen at hq
   rcases List.mem_append.mp hq with hq | hq
@@ -200,9 +200,9 @@ theorem σGen_ge {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) 
       · cases hw
     · cases hw
 
-/-- **`σAl`'s ghosts are from `200`** into a cut with S3's regions first and its own ghosts from `200`. -/
-theorem σAl_ge {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 200 ≤ q.1)
-    {p : Nat} (hp : rN ≤ p) (σ : List (Nat × Sym)) (A : Cut2) : ∀ q ∈ σAl σ A B p, 200 ≤ q.1 := by
+/-- **`σAl`'s ghosts are from `n`** into a cut with S3's regions first and its own ghosts from `n`. -/
+theorem σAl_ge {n : Nat} {B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, n ≤ q.1)
+    {p : Nat} (hp : rN ≤ p) (σ : List (Nat × Sym)) (A : Cut2) : ∀ q ∈ σAl σ A B p, n ≤ q.1 := by
   intro q hq
   obtain ⟨x, -, hx⟩ := List.mem_filterMap.mp hq
   split at hx
@@ -226,7 +226,18 @@ theorem σE_ge {A B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) 
   rcases List.mem_append.mp hq with hq | hq
   · rcases List.mem_append.mp hq with hq | hq
     · exact σWake_ge A B q hq
-    · exact σGen_ge hBr hBx (rN_le_pGen B) S q hq
+    · exact σGen_ge (by decide) hBr hBx (rN_le_pGen B) S q hq
+  · exact σAl_ge hBr hBx (rN_le_pGen B) _ A q hq
+
+/-- **An edge's ghosts are from `231`** into a cut with S3's regions first and its own ghosts from `231`, past the
+wake loops' (`σWake A B = []`). -/
+theorem σE_ge231 {A B : Cut2} {exB : List (Nat × Nat)} (hBr : B.rs = rs3 ++ exB) (hBx : ∀ q ∈ exB, 231 ≤ q.1)
+    (hw : σWake A B = []) (S : SState) : ∀ q ∈ σE A B S, 231 ≤ q.1 := by
+  intro q hq
+  unfold σE at hq
+  rw [hw, List.nil_append] at hq
+  rcases List.mem_append.mp hq with hq | hq
+  · exact σGen_ge (Nat.le_refl _) hBr hBx (rN_le_pGen B) S q hq
   · exact σAl_ge hBr hBx (rN_le_pGen B) _ A q hq
 
 /-- **`B`'s aliases at offset `0` into its regions from `pGen B` hold** at the edge's ghosts, given `alOk`. -/

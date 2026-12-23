@@ -36,21 +36,38 @@ def callD4 (A : Cut2) (l : Label) (r : Nat) (S : SState) : Bool :=
     S.reg .rdi == some (.lit 202) && S.reg .rdx == some (.lit 129) && callGen [] [] A cWF4 S
   else false
 
-/-- **An edge of the small fill**, from D4's start or one of its cuts: its ghosts as `gx4` lists, and from D4's start
-(whose walks may write the `Pool`) writes only to the frame and `IN_TASK`. -/
-def smallOk (cutOf : Nat → Option Cut2) (A : Cut2) (lf : Leaf) : Bool :=
-  match lf.stop with
-  | .at j => match cutOf j with
-    | some B => !((A.i == 2158 || smallCuts.contains A.i) && smallCuts.contains j) ||
-        ((gx4 A B).all (fun q => q.2.contains (sv (σE A B lf.S) q.1)) &&
-          (A.i != 2158 || writesWithin lf.S lim4))
-    | none => true
-  | _ => true
+/-- The memory's length (ghost 24) at least a block of cells (`1024`): the dispatch's side of D4's start. -/
+def bigC : SBool × Bool := (smallC, true)
+
+/-- **An edge of the small fill to `B`** (at `j`) takes one of `alt4`'s ways: its conditions hold, its ghosts are the
+way's; from D4's start (whose walks may write the `Pool`) it writes only the frame and `IN_TASK`. -/
+def wayOk (A B : Cut2) (j : Nat) (lf : Leaf) : Bool :=
+  (alt4 A.i j).any (fun p => p.1.all lf.conds.contains && p.2.all fun q => sv (σE A B lf.S) q.1 == q.2) &&
+    (A.i != 2158 || writesWithin lf.S lim4)
+
+/-- **A leaf of the small fill** (from one of its cuts, `smallSrc`): a stop, an edge taking one of `alt4`'s ways, or
+a leaf of D4's start under `bigC` (its dispatch). -/
+def pathOk (A : Cut2) (lf : Leaf) : Bool :=
+  !smallSrc.contains A.i || (A.i == 2158 && lf.conds.contains bigC) ||
+    match lf.stop with
+    | .at j => stopSites.contains j || match cutD4 j with
+      | some B => wayOk A B j lf
+      | none => false
+    | _ => false
+
+/-- The slots the small fill writes from `cG4`: word `i` of column `c` (region `rN + 1 + c`) the cell's words `0`,
+`8` and `16` (ghosts 238, 239, 237) and its `g_powers` entry (region `rN`). -/
+def slots4 : List (Nat × Sym) :=
+  [(rN + 1, .var 238), (rN + 2, .var 239), (rN + 3, .var 237), (rN + 4, .load rN 0 8)]
+
+/-- **A leaf of `cG4` holds the four slots' writes** (`slots4`), each whole. -/
+def slotsOk4 (A : Cut2) (lf : Leaf) : Bool :=
+  A.i != 2370 || slots4.all fun q => (List.range 8).all fun i => findWrite q.1 i lf.S.mem == some (q.2, i)
 
 /-- **A leaf of a walk of D4 from `A`**, its edge's aliases holding (`alEdge`), a stop only at a panic
-(`stopPanic`). -/
+(`stopPanic`), the small fill's ways (`pathOk`) and `cG4`'s slots written (`slotsOk4`). -/
 def leafD4Ok (A : Cut2) (lf : Leaf) : Bool :=
-  leafGen cutD4 callD4 [] A lf && alEdge cutD4 A lf && stopPanic (panicsD4 A) lf && smallOk cutD4 A lf
+  leafGen cutD4 callD4 [] A lf && alEdge cutD4 A lf && stopPanic (panicsD4 A) lf && pathOk A lf && slotsOk4 A lf
 
 sym_walk_shared wkD4 := run code jt cutsD4 c5.i c5.S
 sym_walk_shared wkPD4 := run code jt cutsD4 cP4.i cP4.S
