@@ -109,18 +109,22 @@ theorem red_mulSumSpec (formula : Nat → List (List A × List A)) (k : Nat) {c 
 
 variable [DecidableEq A] [Kraken.Labels] {F : List (Nat × Fact A)} {env : Env}
 
-/-- A new accumulator word: the old one and the increment's terms. -/
+omit [Kraken.Labels] in
+theorem accInv_congr {S S' : Nat → E} (h : ∀ k < 4, S k = S' k) (hI : AccInv F g S) : AccInv F g S' :=
+  fun k hk c hc => h k hk ▸ hI k hk c hc
+
+/-- A new accumulator word: the old one and the increment's terms `spec`. -/
 theorem acc_word (hR : R.Ok) (hF : FactsHold R F env.vars)
     (hload : ∀ r off q, R.load r off = some q → env.load r off 8 = lwk q.2.1 (R.val q.1 q.2.2))
-    {formula : Nat → List (List A × List A)} {k c q : Nat} {T : Sym}
-    (h : factOk R F (mulSumSpec R formula) (.acc k c q) T = true) :
+    {spec : Nat → Nat → Nat → List (TermD (Lf A))} {k c q : Nat} {T : Sym}
+    (h : factOk R F spec (.acc k c q) T = true) :
     ∃ j, ghostOf F (.acc k c q) = some j ∧
-      T.eval env = env.vars j ^^^ denD (Lf.val R env.vars) (mulSumSpec R formula k c q) := by
+      T.eval env = env.vars j ^^^ denD (Lf.val R env.vars) (spec k c q) := by
   simp only [factOk] at h
   split at h
   · rename_i l j hlT hj
     refine ⟨j, hj, ?_⟩
-    have := eq_of_isZeroD (v := Lf.val R env.vars) (l := l) (l' := .lin (.word j) :: mulSumSpec R formula k c q) h
+    have := eq_of_isZeroD (v := Lf.val R env.vars) (l := l) (l' := .lin (.word j) :: spec k c q) h
     rw [termsD_eval (leafOf_eval hR hF hload) hlT, this]
     rfl
   · cases h
