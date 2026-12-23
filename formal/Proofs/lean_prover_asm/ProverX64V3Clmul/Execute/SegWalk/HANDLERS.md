@@ -169,7 +169,9 @@ cell past `MAX_CELLS` exits at `.LBB520_1602` (10079, `exit_10079`, RAX and EDX)
 `WindowsExp` (`WindowsExp/Lift.lean`) lifts through `hint_post_hspec`, its fields from
 `LoopKit.hintAt_windowsExp`; its `width ≤ 64` and `WinBound` (`start + width · count < 193`,
 which makes its `assert!` at 10592 and the shift's at 10600 dead) are the plan's `hintWF`
-(`HintPre.wf`). `LoopKit.hintAt_digitDecomposeExp` is there for `DigitDecomposeExp`'s.
+(`HintPre.wf`). `DigitDecomposeExp` (`DigitDecomposeExp/Lift.lean`) lifts the same way, its fields
+from `LoopKit.hintAt_digitDecomposeExp` (the start cell's word at `36`), `nbits < 81` and
+`digitBits ≤ 64` from `hintWF`.
 
 ## Internal panics
 
