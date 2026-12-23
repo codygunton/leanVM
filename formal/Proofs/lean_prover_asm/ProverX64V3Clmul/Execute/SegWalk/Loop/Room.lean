@@ -2,20 +2,26 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
 public import ProverAsm.Model.Segments.MemInv
+public import ProverAsm.Model.Execute.CountBound
+public import ProverAsm.Heavy
 
 /-!
 # How far a step raises the cells' counts
 
 The code keeps each cell's access count (`Cell.count`) in a `u32`, which the model's `Nat` matches
-while no count passes `2^32`. A hint raises no count, and an op raises each cell's at most `30`
-times (`KECCAK`: seventeen reads and thirteen written cells, `ROW_CELLS`; the other ops three). So
-the loop keeps room for `30` bumps per step left (`ModelOk.room`), which gives each op's
-`CountsFit 3`.
+while no count passes `2^32`. A hint raises no count, and an op raises each cell's at most
+`cellBumps` (`10`) times: `KECCAK` reads a cell at most once per operand run and writes it at most
+once (`ProverAsm.Model.Execute.CountBound`), the other ops name three cells. So the loop keeps
+room for `cellBumps` bumps of each cell per step left (`ModelOk.room`), which gives each op's
+`CountsFit 3` and `KECCAK`'s `CountsFit cellBumps` (every prefix of a step's bumps raises a cell at
+most `cellBumps` times too).
 
 - `Grow j s s'`: every cell as the segment sees it (`SegMem.view`, `slot`'s cell) has its count at
   most `j` above `s`'s;
-- `GrowS j x`: `x` raises no count by more than `j` where it succeeds;
-- `runHintS_grow`: a hint raises none; `runOpS_grow`: an op at most `30`; `gGrow_grow`: none.
+- `GrowL l s s'`: each cell's count at most its multiplicity in `l` above `s`'s;
+- `GrowS j x`, `GrowSL l x`: `x` raises the counts so where it succeeds;
+- `runHintS_grow`: a hint raises none; `runOpS_grow`: an op at most `cellBumps`; `gGrow_grow`:
+  none.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -160,6 +166,62 @@ theorem grow_read (s : SegMem T) (c : Nat) : Grow 1 s (s.read c).2.2 := by
   · exact (h1.trans (grow_bump _ c)).mono (by omega)
 
 theorem grow_row (s : SegMem T) (t : Nat) : Grow 0 s (s.row t) := of_view rfl
+
+/-! ### Per cell -/
+
+/-- **Each count at most its multiplicity in `l` higher**: each cell as `s'` sees it (`view`) has
+its count at most `l.count k` above `s`'s. -/
+def GrowL (l : List Nat) (s s' : SegMem T) : Prop :=
+  ∀ k, (s'.view k).count ≤ (s.view k).count + l.count k
+
+namespace GrowL
+
+variable {l l' : List Nat} {s s' s'' : SegMem T}
+
+theorem of_grow0 (h : Grow 0 s s') : GrowL l s s' := fun k ↦ by have := h k; omega
+
+theorem trans (h : GrowL l s s') (h' : GrowL l' s' s'') : GrowL (l ++ l') s s'' := fun k ↦ by
+  have := h k; have := h' k; rw [List.count_append]; omega
+
+theorem mono (h : GrowL l s s') (hl : List.Sublist l l') : GrowL l' s s' := fun k ↦ by
+  have := h k; have := hl.count_le k; omega
+
+/-- Each multiplicity at most `j`: every count at most `j` higher. -/
+theorem grow (h : GrowL l s s') {j : Nat} (hj : ∀ k, l.count k ≤ j) : Grow j s s' := fun k ↦ by
+  have := h k; have := hj k; omega
+
+/-- A step that changes one cell's view, to a count at most one higher. -/
+theorem of_setAt {c : Nat} {x : Cell} (h : s'.view = setAt s.view c x)
+    (hx : x.count ≤ (s.view c).count + 1) : GrowL [c] s s' := fun k ↦ by
+  rw [h]; unfold setAt; split
+  · subst_vars; rw [List.count_singleton_self]; exact hx
+  · exact Nat.le_add_right _ _
+
+end GrowL
+
+theorem growL_bump (s : SegMem T) (c : Nat) : GrowL [c] s (s.bump c).2 := by
+  have hv : (((s.ensure c).slot c).2.setSlot c
+      { ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 }).view =
+      setAt s.view c { ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } := by
+    rw [setSlot_view _ (slot_entered _ _), slot_view, view_ensure]
+  have hx : ({ ((s.ensure c).slot c).1 with count := ((s.ensure c).slot c).1.count + 1 } : Cell).count
+      ≤ (s.view c).count + 1 := by
+    simp [slot_fst]
+  unfold SegMem.bump
+  dsimp only
+  split
+  · exact GrowL.of_setAt hv hx
+  · exact GrowL.of_setAt hv hx
+
+theorem growL_read (s : SegMem T) (c : Nat) : GrowL [c] s (s.read c).2.2 := by
+  have h1 : Grow 0 s ((s.ensure c).slot c).2 :=
+    (of_view (view_ensure c) : Grow 0 s (s.ensure c)).trans (grow_slot _ c)
+  unfold SegMem.read
+  dsimp only
+  split
+  · exact (GrowL.of_grow0 (l := []) (h1.trans
+      (of_view view_abandon : Grow 0 _ ((s.ensure c).slot c).2.abandon))).trans (growL_bump _ c)
+  · exact (GrowL.of_grow0 (l := []) h1).trans (growL_bump _ c)
 
 variable [ProverAsm.Model.Execute.GPowTable T] [ProverAsm.Model.Segments.SharedGPowTable T]
 
@@ -335,6 +397,84 @@ theorem putCountedS (c : Nat) (v : E) : GrowS 1 (putCountedS c v : MachineM (Seg
 
 end GrowS
 
+/-! ### Per cell -/
+
+/-- **`x` raises each count by at most its multiplicity in `l`** where it succeeds. -/
+def GrowSL {α : Type} (l : List Nat) (x : MachineM (SegMem GPow) α) : Prop :=
+  ∀ m a m', x m = .ok (a, m') → GrowL l m m'
+
+namespace GrowSL
+
+variable {α β : Type} {l l' : List Nat}
+
+theorem of_growS0 {x : MachineM (SegMem GPow) α} (h : GrowS 0 x) : GrowSL l x :=
+  fun m a m' hx ↦ GrowL.of_grow0 (h m a m' hx)
+
+theorem toGrowS {x : MachineM (SegMem GPow) α} (h : GrowSL l x) {j : Nat}
+    (hj : ∀ k, l.count k ≤ j) : GrowS j x :=
+  fun m a m' hx ↦ (h m a m' hx).grow hj
+
+theorem mono {x : MachineM (SegMem GPow) α} (h : GrowSL l x) (hl : List.Sublist l l') : GrowSL l' x :=
+  fun m a m' hx ↦ (h m a m' hx).mono hl
+
+theorem of_append_nil {x : MachineM (SegMem GPow) α} (h : GrowSL (l ++ []) x) : GrowSL l x := by
+  rwa [List.append_nil] at h
+
+theorem throw (e : Fault) : GrowSL l (MonadExcept.throw e : MachineM (SegMem GPow) α) := by
+  intro _ _ _ h; cases h
+
+theorem bind {x : MachineM (SegMem GPow) α} {f : α → MachineM (SegMem GPow) β} (hx : GrowSL l x)
+    (hf : ∀ a, GrowSL l' (f a)) : GrowSL (l ++ l') (x >>= f) := by
+  intro m b m' h
+  rw [MachineM.bind_apply] at h
+  cases hxm : x m with
+  | error => rw [hxm] at h; cases h
+  | ok p => rw [hxm] at h; exact (hx m p.1 p.2 hxm).trans (hf p.1 p.2 b m' h)
+
+/-- A first step that raises no count. -/
+theorem bind0 {x : MachineM (SegMem GPow) α} {f : α → MachineM (SegMem GPow) β} (hx : GrowS 0 x)
+    (hf : ∀ a, GrowSL l (f a)) : GrowSL l (x >>= f) :=
+  bind (l := []) (of_growS0 hx) hf
+
+/-- A last step that returns a value. -/
+theorem bind_pure {x : MachineM (SegMem GPow) α} (hx : GrowSL l x) (f : α → β) :
+    GrowSL l (x >>= fun a ↦ Pure.pure (f a)) :=
+  of_append_nil (bind hx fun a ↦ of_growS0 (GrowS.pure (j := 0) (f a)))
+
+/-- A lifted step, whose result the rest may use. -/
+theorem bindLift {x : Except Fault α} {f : α → MachineM (SegMem GPow) β}
+    (hf : ∀ a, x = .ok a → GrowSL l (f a)) :
+    GrowSL l ((MonadLiftT.monadLift x : MachineM (SegMem GPow) α) >>= f) := by
+  intro m b m' h
+  rw [MachineM.bind_apply] at h
+  cases x with
+  | error => cases h
+  | ok a => exact hf a rfl m b m' h
+
+/-- Each element's step raises its cell's count: the list's raise the cells' of the list. -/
+theorem forM {γ : Type} (cell : γ → Nat) {f : γ → MachineM (SegMem GPow) PUnit}
+    (hf : ∀ a, GrowSL [cell a] (f a)) : ∀ l : List γ, GrowSL (l.map cell) (l.forM f)
+  | [] => of_growS0 (GrowS.pure _)
+  | a :: l => bind (hf a) fun _ ↦ forM cell hf l
+
+theorem readS (c : Nat) : GrowSL [c] (Machine.readS c : MachineM (SegMem GPow) E) := by
+  intro m _ m' h; rw [GrowS.snd_eq h]; exact growL_read m c
+
+theorem bumpS (c : Nat) : GrowSL [c] (Machine.bumpS c : MachineM (SegMem GPow) Unit) := by
+  intro m _ m' h; rw [GrowS.snd_eq h]; exact growL_bump m c
+
+theorem putCountedS (c : Nat) (v : E) :
+    GrowSL [c] (Machine.putCountedS c v : MachineM (SegMem GPow) Unit) :=
+  bind0 (GrowS.putS c v) fun _ ↦ bumpS c
+
+end GrowSL
+
+/-- The first components of a zip, a prefix of the first list. -/
+theorem map_fst_zip_sublist {α β : Type} : ∀ (l₁ : List α) (l₂ : List β), List.Sublist ((l₁.zip l₂).map Prod.fst) l₁
+  | [], _ => by simp
+  | _ :: _, [] => by simp
+  | a :: l₁, b :: l₂ => by simpa using (map_fst_zip_sublist l₁ l₂).cons_cons a
+
 /-! ## Hints raise no count -/
 
 section Hints
@@ -438,82 +578,68 @@ theorem runArithS_grow (isXor : Bool) (r : Run) (a b c : Nat) :
     GrowS 3 (runArithS isXor r a b c : MachineM (SegMem GPow) Run) := by
   unfold runArithS; grow
 
-/-- `KECCAK`'s reads: one bump per cell read. -/
-theorem keccakReadsS_grow : ∀ cs : List Nat,
-    GrowS cs.length (keccakReadsS cs : MachineM (SegMem GPow) (List (K × K)))
-  | [] => GrowS.pure _
+/-- `KECCAK`'s reads, per cell: one bump per time a cell is read. -/
+theorem keccakReadsS_growL : ∀ cs : List Nat,
+    GrowSL cs (keccakReadsS cs : MachineM (SegMem GPow) (List (K × K)))
+  | [] => GrowSL.of_growS0 (GrowS.pure _)
   | c :: cs => by
     unfold keccakReadsS
-    rw [List.length_cons]
-    refine GrowS.bind1 (GrowS.readS _) fun _ ↦ ?_
+    refine GrowSL.bind (l := [c]) (l' := cs) (GrowSL.readS _) fun _ ↦ ?_
     dsimp only
     split
-    · exact GrowS.throw _
-    · exact GrowS.bind_pure (keccakReadsS_grow cs) _
+    · exact GrowSL.throw _
+    · exact GrowSL.bind_pure (keccakReadsS_growL cs) _
 
-/-- A lifted `mapM` keeps the list's length. -/
-theorem length_of_mapM {γ δ : Type} {f : γ → Except Fault δ} :
-    ∀ {l : List γ} {r : List δ}, l.mapM f = .ok r → r.length = l.length
-  | [], r, h => by cases h; rfl
-  | a :: l, r, h => by
-    rw [List.mapM_cons] at h
-    cases hfa : f a with
-    | error => rw [hfa] at h; cases h
-    | ok b =>
-      rw [hfa] at h
-      cases hl : l.mapM f with
-      | error => rw [hl] at h; cases h
-      | ok bs => rw [hl] at h; cases h; simp [length_of_mapM hl]
-
-/-- A placed write's cells: at most three. -/
-theorem placedCells_le (c : Fin 8) : placedCells c ≤ 13 := by
-  revert c; decide +kernel
-
-theorem written_le (flags : KeccakFlags) : flags.written ≤ 13 := by
-  unfold KeccakFlagBits.written
-  split
-  · exact placedCells_le _
-  · split <;> omega
-
-/-- `KECCAK`'s writes: one counted put per cell written. -/
-theorem keccakWriteS_grow (base : Nat) (flags : KeccakFlags) (output : KeccakState) :
-    GrowS 13 (keccakWriteS base flags output : MachineM (SegMem GPow) Unit) := by
+/-- `KECCAK`'s writes, per cell: one counted put on each of the consecutive cells written. -/
+theorem keccakWriteS_growL (base : Nat) (flags : KeccakFlags) (output : KeccakState) :
+    GrowSL ((List.range flags.written).map (base + ·))
+      (keccakWriteS base flags output : MachineM (SegMem GPow) Unit) := by
   unfold keccakWriteS
   split
-  · refine GrowS.bindLift fun outs houts ↦ ?_
-    have hlen : outs.length = flags.written := by rw [length_of_mapM houts, List.length_range]
-    refine GrowS.bind0 (GrowS.mapM0 (fun _ ↦ GrowS.getS _) _) fun _ ↦ ?_
-    refine (GrowS.forM (fun _ ↦ GrowS.putCountedS _ _) _).mono ?_
-    have := written_le flags
-    rw [List.length_zip]
-    omega
-  · refine (GrowS.forM (j := 1) (fun _ ↦ GrowS.bindLift fun _ _ ↦ GrowS.putCountedS _ _) _).mono ?_
-    have := written_le flags
-    simp only [List.length_range]
-    omega
+  · refine GrowSL.bindLift fun outs houts ↦ ?_
+    have ho : outs = (List.range flags.written).map (base + ·) :=
+      except_mapM_map (fun _ _ hb ↦ cellAt_ok' hb) houts
+    refine GrowSL.bind0 (GrowS.mapM0 (fun _ ↦ GrowS.getS _) _) fun _ ↦ ?_
+    rw [← ho]
+    refine GrowSL.mono (GrowSL.forM Prod.fst (fun x ↦ ?_) _) (map_fst_zip_sublist _ _)
+    obtain ⟨a, w0, w1⟩ := x
+    exact GrowSL.putCountedS _ _
+  · refine GrowSL.forM (fun j ↦ base + j) (fun j ↦ GrowSL.bindLift fun c hc ↦ ?_) _
+    obtain rfl := cellAt_ok' hc
+    exact GrowSL.putCountedS _ _
 
-/-- **An op raises each count at most `30` times** (`KECCAK`'s seventeen reads and thirteen
-counted writes; `ROW_CELLS`). -/
+/-- **An op raises each count at most `cellBumps` times**: `KECCAK` each cell once per run it
+reads and once written (`keccakReads_count_le`, `range_shift_count_le`), the others three. -/
 theorem runOpS_grow (plan : Plan) (ks : Array KeccakState) (r : Run) (op : Op) :
-    GrowS 30 (runOpS plan ks r op : MachineM (SegMem GPow) (Run × Array KeccakState)) := by
+    GrowS cellBumps (runOpS plan ks r op : MachineM (SegMem GPow) (Run × Array KeccakState)) := by
+  have h3 := three_le_cellBumps
   cases op <;> dsimp only [runOpS]
-  case xor a b c => exact (GrowS.bind_pure (runArithS_grow true r a b c) _).mono (by omega)
-  case mul a b c => exact (GrowS.bind_pure (runArithS_grow false r a b c) _).mono (by omega)
-  case set o k => refine GrowS.mono (j := 30) (i := 1) ?_ (by omega); grow
-  case deref o1 o2 o3 mode => refine GrowS.mono (j := 30) (i := 3) ?_ (by omega); grow
-  case jump oc od of => refine GrowS.mono (j := 30) (i := 3) ?_ (by omega); grow
+  case xor a b c => exact (GrowS.bind_pure (runArithS_grow true r a b c) _).mono h3
+  case mul a b c => exact (GrowS.bind_pure (runArithS_grow false r a b c) _).mono h3
+  case set o k => refine GrowS.mono (i := 1) ?_ (by omega); grow
+  case deref o1 o2 o3 mode => refine GrowS.mono (i := 3) ?_ h3; grow
+  case jump oc od of => refine GrowS.mono (i := 3) ?_ h3; grow
   case keccak mo tail b8 cap out x flags =>
-    refine GrowS.bindLift fun cells hcells ↦ ?_
-    have hlen : cells.length = 17 := by rw [length_of_mapM hcells, List.length_range]
-    refine GrowS.mono (i := 17 + 13) (GrowS.bind (hlen ▸ keccakReadsS_grow cells) fun _ ↦ ?_)
-      (by omega)
-    split
-    · refine GrowS.bindLift fun _ _ ↦ ?_
-      refine GrowS.mono (i := 13 + 0) (GrowS.bind (keccakWriteS_grow _ _ _) fun _ ↦ ?_) le_rfl
-      exact GrowS.bind0 (GrowS.rowS _) fun _ ↦ GrowS.pure _
-    · exact GrowS.throw _
+    refine GrowSL.toGrowS
+      (l := ((List.range 17).map fun c ↦
+          let (o, s) := cellParts (keccakOffsets mo tail b8 cap out x) c; r.fp + o + s) ++
+        (List.range flags.written).map fun j ↦ r.fp + out + j) ?_ fun k ↦ ?_
+    · refine GrowSL.bindLift fun cells hcells ↦ ?_
+      obtain rfl := keccakCellsOf_ok hcells
+      refine GrowSL.bind (keccakReadsS_growL _) fun _ ↦ ?_
+      split
+      · refine GrowSL.bindLift fun base hb ↦ ?_
+        obtain rfl := cellAt_ok' hb
+        refine GrowSL.of_append_nil (GrowSL.bind (keccakWriteS_growL _ _ _) fun _ ↦ ?_)
+        exact GrowSL.of_growS0 (GrowS.bind0 (GrowS.rowS _) fun _ ↦ GrowS.pure _)
+      · exact GrowSL.throw _
+    · rw [List.count_append]
+      exact (Nat.add_le_add (keccakReads_count_le r.fp (keccakOffsets mo tail b8 cap out x) k)
+        (range_shift_count_le (r.fp + out) flags.written k)).trans keccak_le_cellBumps
 
 end Hints
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.runOpS_grow
 
 /-! ## The room the loop keeps -/
 

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Acc
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Model
+public import ProverAsm.Model.Execute.CountBound
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
 /-!
@@ -42,7 +43,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Run Plan RHint Op Fault HintList walkHead maxSteps runHintS runOpS
-  WalkState hintWF)
+  WalkState hintWF cellBumps)
 open ProverAsm.Model.Segments (SegMem SegOut Walk segInterp reached)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
@@ -101,9 +102,9 @@ structure ModelOk (c : Ctx) (a : Start) (s : LS) : Prop where
   fpLt : s.r.fp < 2 ^ 32
   /-- Each step counts one pc. -/
   counts : ∀ i, s.r.bytecodeCount i ≤ s.r.steps
-  /-- Room for `30` bumps of each cell per step left (`Loop/Room.lean`): the code's `u32` counts
-  match the model's. -/
-  room : CountsFit (30 * (maxSteps - s.r.steps)) s.mem
+  /-- Room for `cellBumps` bumps of each cell per step left (`Loop/Room.lean`): the code's `u32`
+  counts match the model's. -/
+  room : CountsFit (cellBumps * (maxSteps - s.r.steps)) s.mem
 
 /-- **The loop's invariant at its head**: the machine at the loop's state (`On`), the run since
 the entry (`Acc`), the model's part (`ModelOk`). -/
@@ -126,7 +127,7 @@ structure Pass (c : Ctx) (a : Start) (s0 : LS) : Prop where
   pcLt : s0.r.pc < 2 ^ 32
   fpLt : s0.r.fp < 2 ^ 32
   counts : ∀ i, s0.r.bytecodeCount i ≤ s0.r.steps
-  room : CountsFit (30 * (maxSteps - s0.r.steps)) s0.mem
+  room : CountsFit (cellBumps * (maxSteps - s0.r.steps)) s0.mem
 
 /-- What an opcode handler's model needs of the op's state `s` (`opFrom`'s, the step not yet
 counted): under the step limit, the rows at most the steps (so below `2^32`), the pending counts
@@ -139,6 +140,9 @@ structure OpModel (s : LS) : Prop where
   fit : CountsFit 3 s.mem
   /-- The next pc a `u32`, as the handlers store it. -/
   pcNext : s.r.pc + 1 < 2 ^ 32
+  /-- Every cell's count has room for the most one step bumps a cell (`cellBumps`): `KECCAK`'s
+  bumps, each cell at most once per run it reads and once written. -/
+  room : CountsFit cellBumps s.mem
 
 /-! ## The handlers' obligations -/
 
@@ -341,7 +345,7 @@ def BackSt (s0 : LS) (st : MachineState) : Prop :=
     (reg st.data .rbp).toNat % 2 ^ 32 = s.r.pc ∧ s.r.pc < 2 ^ 32 ∧ s.r.fp < 2 ^ 32 ∧
     (∀ t, s.mem.seg.rows t ≤ s0.r.steps + 1) ∧ Drained s ∧ s.mem.seg.own = a.x0.2.2.1.own ∧
     (∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1) ∧
-    CountsFit (30 * (maxSteps - (s0.r.steps + 1))) s.mem
+    CountsFit (cellBumps * (maxSteps - (s0.r.steps + 1))) s.mem
 
 /-- **At the write-back** (`.LBB520_1592`, 9971): the model's walk from the loop's state `s` returns
 `b` there; EAX the pc, ECX `fp`, BL `b` (`0` from the halt, `1` from the stop). -/
