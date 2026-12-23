@@ -358,7 +358,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     omega
   have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
-      fun _ h ↦ h.elim⟩
+      fun _ h ↦ h.elim, fun _ _ _ _ ↦ he.smTables 0 (Nat.succ_pos 55)⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]

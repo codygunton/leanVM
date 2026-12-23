@@ -102,7 +102,7 @@ theorem leaf_heap (h : SHyp c) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64
     fun a hne ↦ hlim a (Classical.byContradiction fun hn ↦ hne (hsame a hn))
   have hkeep : ∀ a, ¬ c.Writable a → ¬ InTodo todo a → st1.data.dmem.get? a = st.data.dmem.get? a :=
     fun a h1 h2 ↦ Classical.byContradiction fun hne ↦ (hdiff a hne).elim h1 h2
-  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin, hhole⟩ := hb
+  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin, hhole, hag⟩ := hb
   have hto := TodoOk.self ht
   obtain ⟨hinv, ⟨hlo, hld, hlm⟩, ⟨hgw, hgl, hgp⟩, hown⟩ := hn
   have hn' : RtNow c.rc σ st.data.dmem := ⟨hinv, ⟨hlo, hld, hlm⟩, ⟨hgw, hgl, hgp⟩, hown⟩
@@ -114,7 +114,7 @@ theorem leaf_heap (h : SHyp c) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64
     hkeep _ (fun hw' ↦ hw'.2.1 l hl i hi rfl) fun ht' ↦ (inTodo_facts hn' hto ht').2.1 l hl i hi rfl
   refine ⟨⟨hm.df.trans hdf, ⟨σ, ⟨c.rt.inv_frame σ _ _ hinv hownK, ⟨hlo, hld, fun b hb' ↦ ?_⟩,
       ⟨fun l hl ↦ ?_, hgl, hgp⟩, hown⟩, ⟨ht.1, fun b hb' ↦ ?_⟩, hlv⟩, fun p hp hm0 ↦ ?_,
-      hhole.trans fun p _ hnone ↦ ?_⟩, hA.kept.trans hk, hsame⟩
+      hhole.trans fun p _ hnone ↦ ?_, sBase_agree_step h hag fun a hne ↦ ?_⟩, hA.kept.trans hk, hsame⟩
   · obtain ⟨hmb, hnw, hne⟩ := hlm b hb'
     exact ⟨fun i hi ↦ hk _ (hmb i hi), hnw, hne⟩
   · obtain ⟨⟨hmw, hv⟩, hnw, hno⟩ := hgw l hl
@@ -125,7 +125,7 @@ theorem leaf_heap (h : SHyp c) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64
     exact ⟨hl, hf, fun _ _ ↦ rfl, hpos⟩
   · rw [← hin p hp hm0]
     obtain ⟨hno, -, -⟩ := h.areas p hp
-    refine hkeep p (fun hw' ↦ hw'.2.2 hp) fun ht' ↦ ?_
+    refine hkeep p (fun hw' ↦ hw'.2.2.1 hp) fun ht' ↦ ?_
     exact Ctx.not_fresh hm0 hno (inTodo_facts hn' hto ht').2.2.1
   · -- A byte that changed was data memory: held, or an owned block's.
     by_contra hne
@@ -139,6 +139,9 @@ theorem leaf_heap (h : SHyp c) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64
       · exact (inTodo_facts hn' hto ht').2.2.2
     rw [Option.isNone_iff_eq_none.mp hnone] at hsome
     cases hsome
+  · rcases hdiff a hne with hw' | ht'
+    · exact .inl hw'
+    · exact .inr (.inl (inTodo_facts hn' hto ht').2.2.1)
 
 /-- **A leaf at a cut writing the frame, `res`, the output's words (`limF`, `limOk`) or the blocks
 `start` owns (`limH`)**: `B`'s facts from `SBase` after the leaf. -/
@@ -290,7 +293,7 @@ theorem staticKept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty 
     (hm : (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     s.data.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hr : r ∈ staticRegions := by simp [staticRegions, hro]
-  obtain ⟨-, gb, -, hreg, hown⟩ := h.statics
+  obtain ⟨-, -, hreg, hown⟩ := h.statics
   obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
   obtain ⟨hstk, hobj⟩ := hx i hi
   have hs : ¬ scratchRet c.m0 (c.S + fsz) (r.1 + BitVec.ofNat 64 i) := hstk
@@ -305,7 +308,7 @@ theorem staticKept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty 
       · exact (h.sm _ hw).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
   · exact hH
   · rcases hO with hO | hO | hO
-    · exact hown r hr i hi hO
+    · exact (hown r (List.mem_append_left _ hr)).2 i hi hO
     · exact hs ((stack_scratch h).mp (below_stack h hO))
     · exact (h.sm _ hO).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
   · unfold Unm at hU
@@ -317,7 +320,7 @@ theorem staticNotLim (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : N
     (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
     (hlim : limOk A lim = true) {r : BitVec 64 × Nat} (hr : r ∈ staticRegions) {i : Nat}
     (hi : i < r.2) : ¬ InLim (A.env g d ret) lim (r.1 + BitVec.ofNat 64 i) := fun hl ↦ by
-  obtain ⟨-, gb, -, hreg, -⟩ := h.statics
+  obtain ⟨-, -, hreg, -⟩ := h.statics
   obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
   obtain ⟨hstk, hobj⟩ := hx i hi
   have := h.rsp
@@ -352,7 +355,7 @@ theorem utf8At (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty : A.
   have hlen : utf8WidthBytes.length = 256 := by decide +kernel
   obtain ⟨hc, -⟩ := h.statics
   obtain ⟨hbytes, hal⟩ := hc.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨-, gb, -, hreg, -⟩ := h.statics
+  obtain ⟨-, -, hreg, -⟩ := h.statics
   obtain ⟨hnw, -, hx⟩ := hreg _ (List.mem_append_left _ hr)
   have hsame := (leaf_base h h.got hrs hA hm hw hlim hb).2.2
   have e : ∀ i < 256, s1.data.dmem.get? ((Kraken.label! utf8WidthLabel).toBitVec + BitVec.ofNat 64 i) =

@@ -125,7 +125,7 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
     (hlive : σ'.live = new ++ σ.live) (hnd : new.Nodup)
     (hnew : ∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
-    (hhole : HoleKept c.m0 d2) :
+    (hhole : HoleKept c.m0 d2) (hag : AgreeOn c.m0.dmem d1.dmem (staticsIn c.m0.dmem)) :
     SBase c (todo ++ new) d2 := by
   have hk2 : Kept c.m0.dmem d2.dmem := hk.trans hpost.1.2
   have hfresh : ∀ b ∈ new, FreshB c.rc b := fun b hb i hi ↦
@@ -138,7 +138,11 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
   have hmem : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
     rw [hlive]; exact List.mem_append_right _ hb
   refine ⟨hdf, ⟨σ', hn2, ⟨?_, fun b hb ↦ ?_⟩, ⟨fun b hb ↦ hmem b (hlv.1 b hb), fun b hb ↦ ?_⟩⟩,
-    fun p hp hm ↦ ?_, hhole⟩
+    fun p hp hm ↦ ?_, hhole, agree_post h hn hrsp hpost (fun a hw ↦ (hW a hw).imp (fun hf ↦ by
+      have := h.rsp
+      have hb := SC.base_toNat h
+      obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (by unfold NoWrap; omega) hf
+      exact writable_frame h hi) (hT a)) hag⟩
   · refine List.nodup_append.mpr ⟨ht.1, hnd, fun b hb b' hb' he ↦ ?_⟩
     subst he
     obtain ⟨hl, -, -, -⟩ := ht.2 b hb

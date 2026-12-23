@@ -69,7 +69,8 @@ def StartSMApart [Host] (SM : BitVec 64 → Prop) (σ : RtState) (m : MachineDat
 `x` in `R`, the output naming the buffer `buf` of `cap` bytes, the 296-byte slot, the input, the
 output's struct and the slot apart from each other, from the runtime's memory and from the call's
 stack; the read-only data `start`'s callees read (`StartStatics`); the statics memory `SM` apart
-from those (`StartSMApart`). -/
+from those (`StartSMApart`), holding `TABLES` and its buffers (`Program::new`'s `g_pow` builds
+them). -/
 def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtState) (x : Input)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
@@ -78,7 +79,8 @@ def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtS
     GotApart outp 32 ∧
     (∀ p, R p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange res 296 p ∧ ¬ InRange outp 32 p) ∧
     StartStatics σ m.dmem (ProverAsm.Statement.TranscriptTier.stackRegion m S) [(res, 296), (outp, 32)] ∧
-    StartSMApart SM σ m S res outp R
+    StartSMApart SM σ m S res outp R ∧
+    ∀ r ∈ ProgramNew.tablesRegion :: Build.X64.gPowBlocks m.dmem, ∀ i < r.2, SM (r.1 + BitVec.ofNat 64 i)
 
 /-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot, the
 output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`; the hole left
@@ -251,6 +253,11 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
   statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
+  /-- **A placeholder** until 13(a) gives `start` its statics memory (`StaticsMem M`): `TABLES` in
+  the statics memory `start` gets here, none (`fun _ ↦ False`). It cannot hold, so `entry_spec` is
+  vacuous until 13(a) replaces this field. -/
+  smTables : ∀ i < ProgramNew.tablesRegion.2,
+    (fun _ : BitVec 64 ↦ False) (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 
