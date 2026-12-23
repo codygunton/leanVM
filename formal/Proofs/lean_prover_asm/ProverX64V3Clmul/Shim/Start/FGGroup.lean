@@ -32,7 +32,7 @@ theorem group_core {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c group 
       checkPcs prog.length c.ct.hints none 0 [] = .ok (lists, []) ∧ prog.length < 2 ^ 32 ∧
       FCore c (lo g) s.data names prog [] lists c.ct.armSizes [] ∧
       (g 50).toNat = c.A.hints.length ∧ (g 51).toNat = areaPtr c.pH c.A.hints.length 8 := by
-  obtain ⟨o, names, prog, lists, t, hlead, hcp, hplen, hb, hN, hO, hraw, hrep, hgrow, hAW⟩ := hA.p
+  obtain ⟨o, names, prog, lists, t, hlead, hcp, hplen, hb, hN, hO, hraw, hrep, hctrl, hgrow, hAW⟩ := hA.p
   obtain ⟨a36, a37, a38, a39, a40, a41, a42, a43, a50, a51⟩ := hAW
   -- The map's keys, `RandomState`'s at `640(%rsp)`.
   have hkey : ∀ k j X, k < 6 → X = 608 + 8 * k → slotW X (.var j) ∈ group.words →
@@ -47,7 +47,8 @@ theorem group_core {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c group 
   have hhb := hintsBlocks_empty hraw (items_zero hrep)
   have hF : FCore c g s.data names prog [] lists c.ct.armSizes [] :=
     ⟨by rw [hhb, List.append_nil]; exact hb, hN, hO, ⟨a36, a37, a38, a39, a40, a41⟩,
-      ⟨hmap, by rw [(raw_fields hraw).2.2.2.1]; exact hgrow⟩,
+      ⟨hmap, by rw [(raw_fields hraw).2.2.2.1]; exact hgrow, fun h0 ↦ by
+        rw [(raw_fields hraw).2.1, hctrl (by rw [← (raw_fields hraw).2.2.1]; exact h0)]⟩,
       ⟨a43, 0, Nat.zero_le _, List.drop_zero.symm, by rw [a42, Nat.mul_zero, Nat.add_zero]⟩⟩
   exact ⟨o, names, prog, lists, hlead, hcp, hplen, FCore.congr (fun j _ hj ↦ lo_lt (by omega)) hF,
     a50, a51⟩

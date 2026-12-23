@@ -160,44 +160,6 @@ theorem callOk2_ww {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : 
   simp only [callOk2, Bool.and_eq_true] at h
   exact h.1.1.1.1.2
 
-section
-variable [Host] {c : SC}
-
-/-- **A frame byte a `vec_with` call leaves**: past `out`'s 24 bytes at `24`, off the leaf's
-writes. -/
-theorem vw_frame_keep (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
-    (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
-    (h0 : ∀ q ∈ lim, q.1 = 0) {d1 d2 : DataMem}
-    (hfr : ∀ a, InFrame c a → ¬ InRange (c.base + BitVec.ofNat 64 24) 24 a →
-      ¬ InLim (A.env g d ret) lim a → d2.get? a = d1.get? a)
-    {o : Nat} (ho48 : 48 ≤ o) (ho : o < fsz + 8) (hout : ∀ q ∈ lim, o < q.2.1 ∨ q.2.2 ≤ o) :
-    d2.get? (c.base + BitVec.ofNat 64 o) = d1.get? (c.base + BitVec.ofNat 64 o) := by
-  have := h.rsp
-  have hbt := SC.base_toNat h
-  have hfsz : fsz = 976 := rfl
-  have hx : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
-  refine hfr _ (inFrame_of h (o := o) (n := 1) (by decide) (by omega) ?_) ?_
-    (frame_not_lim h hrs hfx h0 ho hout)
-  · show (c.base + BitVec.ofNat 64 o - (c.base + BitVec.ofNat 64 o)).toNat < 1
-    simp
-  · rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), hx,
-      toNat_add_ofNat _ _ (by omega)]
-    omega
-
-/-- **The hint map's header after a call** that keeps the frame from byte `48` (`vw_frame_keep`). -/
-theorem mapA_agree {d1 d2 : DataMem}
-    (hk : ∀ o, 48 ≤ o → o < fsz + 8 → (∀ q ∈ ([(0, 0, 8)] : List (Nat × Nat × Nat)), o < q.2.1 ∨ q.2.2 ≤ o) →
-      d2.get? (c.base + BitVec.ofNat 64 o) = d1.get? (c.base + BitVec.ofNat 64 o)) :
-    AgreeAt d1 d2 c.mapA 48 := fun i hi ↦ by
-  show d2.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i) =
-    d1.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i)
-  rw [ProverAsm.Model.End.Repr.addr_add]
-  have hfsz : fsz = 976 := rfl
-  exact hk _ (by simp only [slot]; omega) (by simp only [slot]; omega) (by
-    intro q hq; simp only [List.mem_singleton] at hq; subst hq; simp only [slot]; omega)
-
-end
-
 /-! ## The empty hint map -/
 
 theorem raw_fields {d : DataMem} {a ctrl : BitVec 64} {t : RawTable UInt32 VecWords}
@@ -476,6 +438,45 @@ theorem FCore.edge (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g G : N
     rcases hmap q hq with h' | h' <;> simp only [slot] <;> omega)
 
 end
+
+section
+variable [Host] {c : SC}
+
+/-- **A frame byte a `vec_with` call leaves**: past `out`'s 24 bytes at `24`, off the leaf's
+writes. -/
+theorem vw_frame_keep (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
+    (hfx : Fixed c.m0 fsz g) {d : MachineData} {ret : BitVec 64} {lim : List (Nat × Nat × Nat)}
+    (h0 : ∀ q ∈ lim, q.1 = 0) {d1 d2 : DataMem}
+    (hfr : ∀ a, InFrame c a → ¬ InRange (c.base + BitVec.ofNat 64 24) 24 a →
+      ¬ InLim (A.env g d ret) lim a → d2.get? a = d1.get? a)
+    {o : Nat} (ho48 : 48 ≤ o) (ho : o < fsz + 8) (hout : ∀ q ∈ lim, o < q.2.1 ∨ q.2.2 ≤ o) :
+    d2.get? (c.base + BitVec.ofNat 64 o) = d1.get? (c.base + BitVec.ofNat 64 o) := by
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
+  have hx : (c.base + BitVec.ofNat 64 o).toNat = c.base.toNat + o := toNat_add_ofNat _ _ (by omega)
+  refine hfr _ (inFrame_of h (o := o) (n := 1) (by decide) (by omega) ?_) ?_
+    (frame_not_lim h hrs hfx h0 ho hout)
+  · show (c.base + BitVec.ofNat 64 o - (c.base + BitVec.ofNat 64 o)).toNat < 1
+    simp
+  · rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), hx,
+      toNat_add_ofNat _ _ (by omega)]
+    omega
+
+/-- **The hint map's header after a call** that keeps the frame from byte `48` (`vw_frame_keep`). -/
+theorem mapA_agree {d1 d2 : DataMem}
+    (hk : ∀ o, 48 ≤ o → o < fsz + 8 → (∀ q ∈ ([(0, 0, 8)] : List (Nat × Nat × Nat)), o < q.2.1 ∨ q.2.2 ≤ o) →
+      d2.get? (c.base + BitVec.ofNat 64 o) = d1.get? (c.base + BitVec.ofNat 64 o)) :
+    AgreeAt d1 d2 c.mapA 48 := fun i hi ↦ by
+  show d2.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i) =
+    d1.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i)
+  rw [ProverAsm.Model.End.Repr.addr_add]
+  have hfsz : fsz = 976 := rfl
+  exact hk _ (by simp only [slot]; omega) (by simp only [slot]; omega) (by
+    intro q hq; simp only [List.mem_singleton] at hq; subst hq; simp only [slot]; omega)
+
+end
+
 
 end
 

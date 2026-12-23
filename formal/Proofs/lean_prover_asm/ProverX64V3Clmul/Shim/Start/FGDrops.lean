@@ -151,7 +151,7 @@ theorem ins_dropt (h : SHyp c) (hdrop : OptRHintVecDropSpec c.rt c.S) {g : Nat �
     · show RecsAt c prog m (BinOp.apply .add .W64 (g 77) (g 61)) tail lists
       simp only [BinOp.apply, low_W64, ext_W64]
       exact hR
-    · rw [gOf_none rfl, henv]; exact h60
+    · rw [gOf_some rfl]; exact h60
 
 end
 
