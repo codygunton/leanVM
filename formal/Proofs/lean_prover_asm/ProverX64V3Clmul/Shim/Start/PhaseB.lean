@@ -142,7 +142,7 @@ theorem SC.off_succ (c : SC) {j : Nat} (hj : j < c.A.names.length) :
     c.off (j + 1) = c.off j + c.sz j := by
   have hl : j < c.sizes.length := by simpa using hj
   unfold SC.off SC.sz
-  rw [List.take_succ, List.sum_append, List.getElem?_eq_getElem hl, List.getD_eq_getElem _ _ hl]
+  rw [List.take_add_one, List.sum_append, List.getElem?_eq_getElem hl, List.getD_eq_getElem _ _ hl]
   simp
 
 /-- The bytes of the first `j` names and of the others: all of them. -/

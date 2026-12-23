@@ -163,22 +163,30 @@ def l44 : Cut2 :=
     (aliases := [(.bin .add .W64 (.var 109) (.bin .mul .W64 (.var 120) (.lit 8)), 6, 0)])
     (ro := [6]) (ret := 623)
 
-/-- **After `from_utf8`** (623): its result at `16(%rsp)`, the name's byte count at `296(%rsp)`,
-the bytes left past it (ghost 133); slot `j` of the buffer in region 6. -/
+/-- The names' loop past `from_utf8`'s call: name `j`'s byte count at `296(%rsp)`, the bytes left
+past it (ghost 133). -/
+def uW : List Write :=
+  bW ++ [slotW 88 (.var 120), slotW 96 (.var 30), slotW 104 (.var 31), slotW 112 (.var 120),
+    slotW 288 (.var 121), slotW 64 (.var 122), slotW 200 (.var 133), slotW 184 (.var 124),
+    slotW 208 (.var 109), slotW 296 (.var 129)]
+
+/-- **After `from_utf8`** (623): its result at `16(%rsp)` (ghosts 130 to 132). -/
 def u8R : Cut2 :=
-  mk 623 bRegs
-    (bW ++ [slotW 88 (.var 120), slotW 96 (.var 30), slotW 104 (.var 31), slotW 112 (.var 120),
-      slotW 288 (.var 121), slotW 64 (.var 122), slotW 200 (.var 133), slotW 184 (.var 124),
-      slotW 208 (.var 109), slotW 296 (.var 129), slotW 16 (.var 130), slotW 24 (.var 131),
-      slotW 32 (.var 132)]) [(127, 16)]
-    (aliases := [(.bin .add .W64 (.var 31) (.var 121), 6, 0)]) (ret := 633)
+  mk 623 bRegs (uW ++ [slotW 16 (.var 130), slotW 24 (.var 131), slotW 32 (.var 132)]) (ret := 633)
+
+/-- **The name's `&str` to store** (`.LBB19_48`, 595): R15 its pointer, `376(%rsp)` its length;
+slot `j` of the buffer, region 6, `start`'s block. -/
+def s48 : Cut2 :=
+  mk 595 (bRegs ++ [(.r15, .var 131)]) (uW ++ [slotW 376 (.var 132)]) [(127, 16)]
+    (aliases := [(.bin .add .W64 (.var 31) (.var 121), 6, 0)]) (born := [6])
 
 /-- **Phase C's start** (`.LBB19_56`, 215): the names' `Vec`; `vec_with::<Op>` returns to `219`. -/
 def c56 : Cut2 :=
   mk 215 bRegs (bW ++ namesW) (ret := 219)
 
-/-- Phase B's cuts: the failures (`errNames` 193, `retS` 199), `c56`, `fgR`, `x43`, `l44`, `u8R`. -/
-def cutsB : List Nat := [193, 199, 215, 321, 594, 611, 623]
+/-- Phase B's cuts: the failures (`errNames` 193, `retS` 199), `c56`, `fgR`, `x43`, `s48`, `l44`,
+`u8R`. -/
+def cutsB : List Nat := [193, 199, 215, 321, 594, 595, 611, 623]
 
 
 end

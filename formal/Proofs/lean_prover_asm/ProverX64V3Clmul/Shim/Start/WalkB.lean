@@ -41,6 +41,7 @@ sym_walk wFgR := run code jt cutsB fgR.i fgR.S
 sym_walk wX43 := run code jt cutsB x43.i (x43.S.withKnownBytes 0 (slot 104) 8 (.var 31))
 sym_walk wL44 := run code jt cutsB l44.i l44.S
 sym_walk wU8R := run code jt cutsB u8R.i u8R.S
+sym_walk wS48 := run code jt cutsB s48.i s48.S
 
 /-- `finish_grow`'s result's words at `16(%rsp)`: the tag, the block. -/
 def fgM : List (Nat × Nat × Nat) := [(0, 24, 125), (0, 32, 126)]
