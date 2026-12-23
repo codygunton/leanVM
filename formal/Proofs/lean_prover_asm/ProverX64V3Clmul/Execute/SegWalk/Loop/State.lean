@@ -94,6 +94,12 @@ structure LoopKit where
   /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
   hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
     WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
+  /-- `WitnessStack`'s fields: `base`, `len` the `u32`s at `4`, `8`. -/
+  hintAt_witnessStack : ∀ d q nm base len, HintAt d q (.witnessStack nm base len) →
+    WalkMem.witnessStackFields d q base len
+  /-- `WitnessHeap`'s fields: `ptr`, `lo`, `len` the `u32`s at `4`, `8`, `12`. -/
+  hintAt_witnessHeap : ∀ d q nm ptr lo len, HintAt d q (.witnessHeap nm ptr lo len) →
+    WalkMem.witnessHeapFields d q ptr lo len
   /-- `FieldLimbs`' fields: `value`, `base`, `len` the `u32`s at `4`, `8`, `12`. -/
   hintAt_fieldLimbs : ∀ d q value base len, HintAt d q (.fieldLimbs value base len) →
     WalkMem.fieldLimbsFields d q value base len

@@ -161,6 +161,11 @@ mode's exponent, a `u32`), and its fields come from `LoopKit.opAt_deref`. Its mo
 (`deref_ok_eq`) generalizes both `g_log_below` results before it uses their machines.
 `FieldLimbs` (`FieldLimbs/Lift.lean`) lifts through `hint_post_hspec`, its fields from
 `LoopKit.hintAt_fieldLimbs`.
+`WitnessStack` and `WitnessHeap` (`WitnessStack/Lift.lean`, `WitnessHeap/Lift.lean`) lift through
+`hint_post`'s pop branch. Their precondition `WitnessPre` comes from the loop's
+(`Loop/WitnessLift.lean`, `HintPre.toWitness`): the streams in the taken streams' `Vec`, each
+stream's 40 bytes in its block (`streamBlock_ok`), the reads the kit's. `WitnessHeap`'s pointer
+cell past `MAX_CELLS` exits at `.LBB520_1602` (10079, `exit_10079`, RAX and EDX).
 
 ## Internal panics
 
@@ -171,6 +176,8 @@ end theorem; the end theorem's migration plan turns each into an obligation. The
 | handler | site | condition |
 |---|---|---|
 | `FieldLimbs` (`13`) | `.LBB520_1683` (10582), `core::panicking`, from the entry 843 (`Obs/Entry.lean`, `stop10582`) | `len - 1 ≥ 3` as a `u32` (`len = 0` or `len > 3`) |
+| `FieldLimbs` (`13`) | `panic_bounds_check` through `.LBB520_1706` (its return 10686), after the third limb's `put` (`Put/Cuts2.lean`, `exit`) | a fourth limb (`len > 3`), which the entry's test already sends to 10582 |
+| `WitnessStack` (`6`), `WitnessHeap` (`7`) | `.LBB520_1701` (10663; `WitnessHeap`'s `.LBB520_1702`, 10667, joins it), `panic_bounds_check` (`WitnessStack/Panic.lean`, `stop1701`) | the hint's stream id past the streams' count (`sid ≥ streams.len()`) |
 | every handler that reads or writes a cell, `Deref` and `FieldLimbs` among the lifted | `.LBB520_898` (9665), `Option::expect_failed` (`Arith/Stop.lean`, `stop898`; `PutKit.panic_leaf`) | an array index out of bounds: a cell's page past the page table, a row's chunk past its table |
 
 ## The other 20 handlers

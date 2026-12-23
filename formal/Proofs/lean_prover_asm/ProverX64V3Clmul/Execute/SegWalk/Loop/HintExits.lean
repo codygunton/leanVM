@@ -16,6 +16,8 @@ Each copies the error at `192(%rsp)` to the result, then goes on to the walk's e
   `204..296`;
 - `.LBB520_1550` (9593), the allocations', the witness hints' and the bit and limb hints': its
   first word from RAX, its `u32` from EBX, the rest from the frame's `204..296`;
+- `.LBB520_1602` (10079), `WitnessHeap`'s: its first word from RAX, its `u32` from EDX, the rest
+  from the frame's `204..296`;
 - `.LBB520_1586` (9580), the bit and limb hints': all 104 bytes from the frame;
 - `.LBB520_1611` (10190), `BitDecomposeExp`'s and `DigitDecomposeExp`'s: all 104 bytes from the
   frame, from `hSX`, which knows `192(%rsp)` 16-aligned (`vmovaps`, `al200_ok`);
@@ -33,7 +35,7 @@ Each copies the error at `192(%rsp)` to the result, then goes on to the walk's e
   (`vmovaps` from `192(%rsp)`).
 
 `exit_9716`, `exit_9593`, `exit_9580`, `exit_10190`, `exit_9896`, `exit_10233`, `exit_9849`,
-`exit_9874`, `exit_10464`, `exit_10053`: each is `ExitOk`.
+`exit_9874`, `exit_10464`, `exit_10053`, `exit_10079`: each is `ExitOk`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -49,7 +51,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith (RegExitS res_regs res_copy get_of_w
 `.LBB520_1669` (10468 to 9620), and each copy's to `.LBB520_1616` (10251). -/
 def hintExitJt : List (Nat × Nat) := [(9720, 9608), (9615, 10251), (9603, 10251), (9592, 10251),
   (10200, 10251), (9908, 10251), (9861, 10251), (9883, 10251), (10468, 9620), (9627, 10251),
-  (10065, 10251)]
+  (10065, 10251), (10089, 10251)]
 
 /-- `hSA` knowing `192(%rsp)` (region `0`'s `200`) 16-aligned. -/
 def hSX : SState := handlerS [] [] [] [] [] [] [alignFactAt 0 200 16]
@@ -68,6 +70,7 @@ sym_walk wx9849 := run code hintExitJt [10251] 9849 hSA
 sym_walk wx9874 := run code hintExitJt [10251] 9874 hSA
 sym_walk wx10464 := run code hintExitJt [10251] 10464 hSA
 sym_walk wx10053 := run code hintExitJt [10251] 10053 hSX
+sym_walk wx10079 := run code hintExitJt [10251] 10079 hSA
 
 public section
 
@@ -106,7 +109,12 @@ theorem wx10053_leaves :
     run code hintExitJt [10251] 10053 hSX = some [⟨[], wx10053.S0, .at 10251⟩] := by
   rw [wx10053]
 
+theorem wx10079_leaves :
+    run code hintExitJt [10251] 10079 hSA = some [⟨[], wx10079.S0, .at 10251⟩] := by
+  rw [wx10079]
+
 theorem wx10464_S0 : RegExitS wx10464.S0 .rax (.un .trunc .W32 (.reg .r14)) := by decide +kernel
+theorem wx10079_S0 : RegExitS wx10079.S0 .rax (.un .trunc .W32 (.reg .rdx)) := by decide +kernel
 theorem wx10053_S0 : CopyS wx10053.S0 := by decide +kernel
 theorem wx9849_S0 : CopyS wx9849.S0 := by decide +kernel
 theorem wx9874_S0 : CopyS wx9874.S0 := by decide +kernel
@@ -232,6 +240,15 @@ theorem exit_9593 (hpl : Placed code k) : ExitOk k 9593 [] := by
   exact res_regs h hm wx9593_S0 h192 fun i hi ↦
     ((get_of_wordAt h200 hi).trans (congrArg some (byteOf_trunc32 _ i)).symm).symm
 
+/-- **`.LBB520_1602` reaches the walk's error exit.** -/
+theorem exit_10079 (hpl : Placed code k) : ExitOk k 10079 [] := by
+  obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx10079_S0
+  refine exit_of_leaf hpl [] wx10079_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+  obtain ⟨h192, h200⟩ := hregs
+  rw [hR] at h192 h200
+  exact res_regs h hm wx10079_S0 h192 fun i hi ↦
+    ((get_of_wordAt h200 hi).trans (congrArg some (byteOf_trunc32 _ i)).symm).symm
+
 /-- **`.LBB520_1586` reaches the walk's error exit.** -/
 theorem exit_9580 (hpl : Placed code k) : ExitOk k 9580 [] := by
   obtain ⟨hcp, hww, hrsp, hr15⟩ := wx9580_S0
@@ -307,5 +324,6 @@ end
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.exit_9874
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.exit_10464
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.exit_10053
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.exit_10079
 
 end ProverX64V3Clmul.Execute.SegWalk.Loop

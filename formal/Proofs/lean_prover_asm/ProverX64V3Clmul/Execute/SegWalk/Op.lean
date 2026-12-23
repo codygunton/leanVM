@@ -236,11 +236,12 @@ R12D; `.LBB520_1583` (9884): RAX and the `u32` stored at `48(%rsp)`; `.LBB520_15
 EBP; `.LBB520_1667` (10452, `Set`'s): RAX and the `u32` stored at `64(%rsp)`; `.LBB520_1668`
 (10464, `Jump`'s, through `.LBB520_1669`): RAX and R14D; `.LBB520_1567` (9716, the hints'
 `FrameAddress` and `CellAddress`, through `.LBB520_1552`): RCX and EAX; `.LBB520_794` (9896,
-`AllocDyn`'s, the error at `848(%rsp)`, `errOff`): RAX and R12D. The other exits copy all 104
-bytes from the frame. -/
+`AllocDyn`'s, the error at `848(%rsp)`, `errOff`): RAX and R12D; `.LBB520_1602` (10079,
+`WitnessHeap`'s): RAX and EDX. The other exits copy all 104 bytes from the frame. -/
 def ErrExitRegs (c : OpCtx) (e : Nat) (m : MachineData) : Prop :=
   match e with
   | 9593 => ErrRegsR c .rbx m
+  | 10079 => ErrRegsR c .rdx m
   | 9660 => ErrRegsR c .r12 m
   | 9884 => ErrRegsW c 48 m
   | 9927 => ErrRegsR c .rbp m

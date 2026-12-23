@@ -195,6 +195,8 @@ def loopKit : LoopKit where
   hintAt_bitDecomposeExp _ _ _ _ _ h := h
   hintAt_inverse _ _ _ _ h := h
   hintAt_fieldLimbs _ _ _ _ _ h := h
+  hintAt_witnessStack _ _ _ _ _ h := h
+  hintAt_witnessHeap _ _ _ _ _ _ h := h
   opAt_arith _ _ _ _ _ _ h hop := by rcases hop with rfl | rfl <;> exact h
   opAt_set _ _ _ _ h := h
   opAt_jump _ _ _ _ _ h := h
