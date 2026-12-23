@@ -16,6 +16,8 @@ segment's address at `0(%rsp)`, the cache's at `496(%rsp)` and the `GPow`'s at t
 - `sSlot p i`: the index's slot at `p + 16 i`;
 - `sGrp`: the cache's group of 16 control bytes at `RDX + (RCX & RSI)` (`grpAt c m`);
 - `sBkt r`: the cache's bucket, 16 below `r` (`-16(%r9)`).
+
+`Quiet S ks`: a leaf without stores, RSP `R`, the registers `ks` kept.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.GLog
@@ -68,6 +70,13 @@ def sGrp (c : Reg64) : SState := gS [16] raxG [(grpAt c, 3, 0)]
 
 /-- The bucket, 16 below `r`. -/
 def sBkt (r : Reg64) : SState := gS [16] raxG [(.reg r, 3, 16)]
+
+/-- **A quiet leaf**: no store, RSP `R`, the registers `ks` kept. -/
+def Quiet (S : SState) (ks : List Reg64) : Prop :=
+  S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ ks, S.reg r = some (.reg r)
+
+instance (S : SState) (ks : List Reg64) : Decidable (Quiet S ks) := by
+  unfold Quiet; infer_instance
 
 end
 
