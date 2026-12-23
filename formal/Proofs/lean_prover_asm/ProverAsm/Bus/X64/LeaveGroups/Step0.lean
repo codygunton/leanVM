@@ -192,10 +192,9 @@ theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
     have h0 : E.load 1 40 8 = 0 := (zero_test (.load 1 40 8) hc.1).mp rfl
     rw [hl40] at h0
     have hn0 : nG ly = 0 := by
-      rw [show (0 : BitVec 64) = BitVec.ofNat 64 0 from rfl] at h0
       have := congrArg BitVec.toNat h0
-      simp only [BitVec.toNat_ofNat] at this
-      omega
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      exact this.trans rfl
     obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc entry_exit
     have hs := hm.sameOutside_within hA.wf (exitOk_within entry_exit)
     exact .done _ (.inl (.inl ⟨e1, e2, I.noop_post hS e3 (hm.df.trans I.df)
