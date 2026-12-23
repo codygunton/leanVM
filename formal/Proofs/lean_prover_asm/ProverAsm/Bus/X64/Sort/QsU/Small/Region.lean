@@ -97,15 +97,15 @@ theorem to_c (hpre : QsU.Pre rt S L σ xs m0) (hS : F ≤ S) {A : Cut2} {P : (Na
     (hA : AtQ 8 F k S σ xs m0 A P g st) (hA0 : A.rs[0]? = some (17, F + 8)) (hA1 : A.rs[1]? = some (18, 8))
     (hAl : A.labels = labels0) (hAd : ∀ q ∈ A.dirty, q = (0, 0, F)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {B : Cut2} (hpc : st'.pc = Host.addrOf (k + B.i))
-    {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ' A B 2 Sy lim = true)
+    {σ' : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} {p : Nat} (hok : edgeOk2 σ' A B p Sy lim = true)
     (hl : LimOk 8 F xs m0 A g lim) (hB0 : B.rs[0]? = some (17, F + 8)) (hB1 : B.rs[1]? = some (18, 8))
     (hBl : B.labels = labels0) (hBd : B.dirty = [(0, 0, F)]) (hBb : 1 ∉ B.born) (hBbd : B.bounds = [])
     (h2 : ∀ r b n, 2 ≤ r → (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) →
       r = 2 ∧ 2 ∈ B.born ∧ 0 < n ∧ InSl 8 xs m0 b n)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    {P' : (Nat → BitVec 64) → MachineData → Prop} (hP : P' (gOf σ' (A.envAt k g st.data)) st'.data) :
-    AtQ 8 F k S σ xs m0 B P' (gOf σ' (A.envAt k g st.data)) st' := by
+    {P' : (Nat → BitVec 64) → MachineData → Prop} (hP : P' (gOf σ' (A.envAt k g st.data)) st'.data)
+    (hp : 1 ≤ p := by decide) : AtQ 8 F k S σ xs m0 B P' (gOf σ' (A.envAt k g st.data)) st' := by
   have h17 : gOf σ' (A.envAt k g st.data) 17 = g 17 := by
     show (sv _ 17).eval _ = _; rw [QsL.sv_low2 hok (by decide)]; rfl
   have h18 := got_keep hA hA1 hAl hok hB1 hBl
@@ -115,7 +115,7 @@ theorem to_c (hpre : QsU.Pre rt S L σ xs m0) (hS : F ≤ S) {A : Cut2} {P : (Na
       b = gotAddr "memcpy" ∧ n = 8 := fun hb => by
     rw [r1] at hb; obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb); exact ⟨rfl, rfl⟩
   refine to_cut hpre hS hA hA0 hAd hm hpc hok hl hB0 hBd h17 (fun r hr b n hb => ?_)
-    (fun r r2 b n b2 n2 hr hr2 hne hb hb2 _ => ?_) hal (fun q hq => by rw [hBbd] at hq; cases hq) hP
+    (fun r r2 b n b2 n2 hr hr2 hne hb hb2 _ => ?_) hal (fun q hq => by rw [hBbd] at hq; cases hq) hP hp
   · rcases (by omega : r = 1 ∨ 2 ≤ r) with rfl | hr2
     · obtain ⟨rfl, rfl⟩ := one hb; exact got_regOk hpre hBb
     · obtain ⟨rfl, hb2, hn, hin⟩ := h2 r b n hr2 hb; exact regOk_of_sl hpre hin hn hb2
@@ -188,10 +188,10 @@ def gv (g : Nat → BitVec 64) (n : Nat) : List Nat := (List.range n).map fun i 
 def NetAt (net : List (List MM)) (n j : Nat) (s : List Nat) (g : Nat → BitVec 64) : Prop :=
   n ≤ s.length ∧ gv g n = run (net.take (j + 1)) (s.take n)
 
-/-- Insertion step `i` of the region's elements `s` (`len` of them, from ghost 24): its end (ghost 43), `&s[i]` (44),
-`8 i` (45). -/
+/-- Insertion step `i` of the region's elements `s` (`len` of them, from ghost 24), `M[i]` a word: its end (ghost 43),
+`&s[i]` (44), `8 i` (45). -/
 def Step (len : Nat) (s M : List Nat) (i : Nat) (g : Nat → BitVec 64) : Prop :=
-  Ins id s M i ∧ 1 ≤ i ∧ i < len ∧ g 43 = g 24 + BitVec.ofNat 64 (8 * len) ∧ g 44 = g 24 + BitVec.ofNat 64 (8 * i) ∧
+  Ins id s M i ∧ 1 ≤ i ∧ i < len ∧ M.getD i 0 < 2 ^ 64 ∧ g 43 = g 24 + BitVec.ofNat 64 (8 * len) ∧ g 44 = g 24 + BitVec.ofNat 64 (8 * i) ∧
     g 45 = BitVec.ofNat 64 (8 * i)
 
 section
@@ -330,6 +330,12 @@ theorem μ_rk {w : Bool} {c c' : Nat} (hc : c < 15) (h : rk c' < rk c) (g g' : N
     rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
   omega
 
+/-- A step within the same stage. -/
+theorem μ_in {w : Bool} {c c' : Nat} (hc : c < 15) (h : rk c' = rk c) {g g' : Nat → BitVec 64}
+    (hi : inner c' g' < inner c g) (d : MachineData) :
+    ((if w then 0 else 16) + rk c') * 2 ^ 20 + inner c' g' < μ (jOf w c) g d := by
+  rw [μ_jOf w hc, h]; omega
+
 section
 variable [Host]
 
@@ -338,20 +344,18 @@ variable [Host]
 def Exit (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List Nat) (m0 : MachineData) (st : MachineState) : Prop :=
   (∃ g, AtQ 8 F k S σ xs m0 cr (PCr rt S σ xs m0) g st) ∨ ∃ g, AtQ 8 F k S σ xs m0 t653 (PT653 rt S σ xs m0) g st
 
-/-- Where a step from cut `j` ends: an exit, or a cut of smaller measure. -/
-def Next (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List Nat) (m0 : MachineData) (j : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) : MachineState → Prop := fun st' =>
+/-- Where a step ends: an exit, or a cut of measure below `b`, the step's cut's. -/
+def Next (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List Nat) (m0 : MachineData) (b : Nat) :
+    MachineState → Prop := fun st' =>
   Exit k S rt σ xs m0 st' ∨
-    ∃ j' g', AtQ 8 F k S σ xs m0 (node j') (fact rt S σ xs m0 j') g' st' ∧ μ j' g' st'.data < μ j g d
+    ∃ j' g', AtQ 8 F k S σ xs m0 (node j') (fact rt S σ xs m0 j') g' st' ∧ μ j' g' st'.data < b
 
 variable {k S : Nat} {rt : Runtime} {σ : RtState} {xs : List Nat} {m0 : MachineData}
 
 /-- At region `w`'s kind `c`, of smaller measure. -/
-theorem Next.to {j : Nat} {g : Nat → BitVec 64} {d : MachineData} (w : Bool) (c : Nat) (hc : c < 15)
-    {g' : Nat → BitVec 64} {st' : MachineState}
+theorem Next.to {b : Nat} (w : Bool) (c : Nat) (hc : c < 15) {g' : Nat → BitVec 64} {st' : MachineState}
     (h : AtQ 8 F k S σ xs m0 (kind c) (factK rt S σ xs m0 w c) g' st')
-    (hμ : ((if w then 0 else 16) + rk c) * 2 ^ 20 + inner c g' < μ j g d) :
-    Next k S rt σ xs m0 j g d st' :=
+    (hμ : ((if w then 0 else 16) + rk c) * 2 ^ 20 + inner c g' < b) : Next k S rt σ xs m0 b st' :=
   .inr ⟨jOf w c, g', by rw [node_jOf w hc, fact_jOf rt S σ xs m0 w hc]; exact h, by rw [μ_jOf w hc]; exact hμ⟩
 
 

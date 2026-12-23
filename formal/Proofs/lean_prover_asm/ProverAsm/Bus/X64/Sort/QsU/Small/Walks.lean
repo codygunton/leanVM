@@ -90,8 +90,8 @@ theorem okSmN6 : edgeOk2 (σOf n6 wSm.S1) sm n6 2 wSm.S1 (limOf sm) = true := by
 theorem covSmN6 : sm.dirty.all (covered (σOf n6 wSm.S1) [] sm n6) = true := by decide +kernel
 theorem okN6N9 : edgeOk2 (σOf n9 wN6.S0) n6 n9 2 wN6.S0 (limOf n6) = true := by decide +kernel
 theorem covN6N9 : n6.dirty.all (covered (σOf n9 wN6.S0) [] n6 n9) = true := by decide +kernel
-theorem okN6S9 : edgeOk2 (σOf s9 wN6.S1) n6 s9 2 wN6.S1 (limOf n6) = true := by decide +kernel
-theorem covN6S9 : n6.dirty.all (covered (σOf s9 wN6.S1) [] n6 s9) = true := by decide +kernel
+theorem okN6S9 : edgeOk2 (σOf s9 wN6.S0) n6 s9 2 wN6.S0 (limOf n6) = true := by decide +kernel
+theorem covN6S9 : n6.dirty.all (covered (σOf s9 wN6.S0) [] n6 s9) = true := by decide +kernel
 theorem okN6S13 : edgeOk2 (σOf s13 wN6.S1) n6 s13 2 wN6.S1 (limOf n6) = true := by decide +kernel
 theorem covN6S13 : n6.dirty.all (covered (σOf s13 wN6.S1) [] n6 s13) = true := by decide +kernel
 theorem okS13C : edgeOk2 (σOf (c13 0) wS13.S0) s13 (c13 0) 3 wS13.S0 (limOf s13) = true := by decide +kernel
@@ -183,7 +183,7 @@ theorem gSmN6 : gEq (σOf n6 wSm.S1) [(20, .var 20), (21, .var 21), (40, .bin .s
     (25, .ite (.cmp .ult .W64 (.var 21) (.lit 18)) (.var 21) (.bin .shr .W64 (.var 21) (.lit 1))),
     (42, .bin .sub .W64 (.var 21) (.bin .shr .W64 (.var 21) (.lit 1)))] = true := by decide +kernel
 theorem gN6N9 : gEq (σOf n9 wN6.S0) (kR ++ [(39, .lit 1)]) = true := by decide +kernel
-theorem gN6S9 : gEq (σOf s9 wN6.S1) kR = true := by decide +kernel
+theorem gN6S9 : gEq (σOf s9 wN6.S0) kR = true := by decide +kernel
 theorem gN6S13 : gEq (σOf s13 wN6.S1) kR = true := by decide +kernel
 theorem gS13C : gEq (σOf (c13 0) wS13.S0) kR = true := by decide +kernel
 theorem gC13ab : gEq (σOf (c13 1) wC13a.S0) kR = true := by decide +kernel
