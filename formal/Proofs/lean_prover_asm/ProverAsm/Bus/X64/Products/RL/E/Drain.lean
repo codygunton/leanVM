@@ -415,14 +415,14 @@ theorem c967_j969 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
     have hcd := cdC967
     have hli := liC967
     rw [hw] at hok hgl hlb hcr hcd hli
-    refine rl_walkR hp hpre hS c967_plain (by simp [j969_plain]) hA hw hok eStops_sub
+    refine rl_walkR hp hpre hS c967_plain (by simp [j969_plain]) hA hw hok (fun _ h => absurd h List.not_mem_nil)
       (X' := fun B => xeAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
       (fun _ hlf B hB hst _ _ _ _ hg _ hcl hx => by
         simp only [List.mem_singleton] at hB
         subst hB
         exact xeAt_carry (by decide) (by decide) (by decide) (by decide) hg
           (fun _ hj => gOf_keep (glOk_at hgl hlf (List.mem_singleton_self _) hst hj)) hcl (fun _ h => h) hx)
-      (fun _ _ h => .inr h)
+      (fun h => absurd rfl h)
       (fun B hB _ g' h => by simp only [List.mem_singleton] at hB; subst hB; exact .done _ (.inl ⟨g', h⟩))
       ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
     rintro lf hlf lb C hC hs he st1 ⟨hm, hc, hpc⟩
