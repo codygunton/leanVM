@@ -245,6 +245,120 @@ theorem mine_kept (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fs
 
 end
 
+/-! ## The base regions -/
+
+/-- A byte in the `n` bytes from `x` is in no range apart from them. -/
+theorem not_inRange_of_apart {x y : BitVec 64} {n m i : Nat} (hx : NoWrap x n) (hy : NoWrap y m)
+    (hap : Apart x n y m) (hi : i < n) : ¬InRange y m (x + BitVec.ofNat 64 i) := by
+  unfold NoWrap at hx hy
+  unfold Apart at hap
+  rw [inRange_iff hy, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- A byte of an object off the stack is not on it. -/
+theorem not_scratch_of_offStack {m : MachineData} {S : Nat} {a : BitVec 64} {n i : Nat}
+    (hS : S ≤ (rspOf m).toNat) (hS1 : (rspOf m).toNat + 8 ≤ 2 ^ 64) (h : OffStack m S a n)
+    (hi : i < n) : ¬scratchRet m S (a + BitVec.ofNat 64 i) := by
+  obtain ⟨hnw, hap⟩ := h
+  unfold scratchRet
+  have hlo := toNat_sub_ofNat (x := rspOf m) hS
+  exact not_inRange_of_apart hnw (by unfold NoWrap; rw [hlo]; omega) hap hi
+
+/-- A byte of a region apart from `rs`, by its offset. -/
+theorem not_inRegions_of {a : BitVec 64} {n i : Nat} {rs : List (BitVec 64 × Nat)}
+    (h : RegionsApart [(a, n)] rs) (hi : i < n) : ¬InRegions rs (a + BitVec.ofNat 64 i) := by
+  refine h _ ⟨(a, n), List.mem_singleton_self _, ?_⟩
+  show (a + BitVec.ofNat 64 i - a).toNat < n
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+
+/-- A cut's base ghost of a label region is the label's address. -/
+theorem base_ghost {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    [Host] (hA : At2 k m0 fsz Out H c P g st) {l : Label} {r j n : Nat}
+    (hrs : c.rs[r]? = some (j, n)) (hl : c.labels.lookup l = some r) :
+    g j = (Kraken.label! l).toBitVec := by
+  have hb : (c.envAt k g st.data).regions[r]? = some (g j, n) := by
+    show (c.regions g)[r]? = _
+    rw [Cut.regions_get, hrs]
+    rfl
+  rw [← Env.base_eq hb]
+  exact hA.m.labels _ _ hl
+
+/-- A byte the function only reads and none of `cbl`'s: the base regions but the frame. -/
+def Safe (σ0 : RtState) (S : Nat) (m0 : MachineData) (cbl : List HeapBlock) (a : BitVec 64) :
+    Prop :=
+  Mine σ0 S m0 a ∧ ¬InRegions cbl a
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {cbs : List UInt8} {prog : List Op}
+  {hints : List (Nat × List RHint)} {cbl : List HeapBlock} {m0 : MachineData}
+
+/-- The base regions' facts: `cbl`'s blocks live at the entry, the GOT slots apart from them. -/
+theorem cbl_got (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {l : Label}
+    (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+    ¬InRegions cbl (gotAddr l + BitVec.ofNat 64 i) := fun ⟨b, hb, hin⟩ =>
+  (pre_rt hpre).2.2.2.2.1.2.1 b (hpre.2.2.2.2.2.2.2.2.2.1 b hb) l hl i hi hin
+
+/-- A byte of the slot or of the compiled program is none of `cbl`'s. -/
+theorem obj_not_cbl (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {q : BitVec 64 × Nat}
+    (hq : q = (reg m0 .rdi, 216) ∨ q = (reg m0 .rsi, 128)) {i : Nat} (hi : i < q.2) :
+    ¬InRegions cbl (q.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨hnw, hpw⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  rintro ⟨b, hb, hin⟩
+  have hnq : NoWrap q.1 q.2 := hnw q (by rcases hq with rfl | rfl <;> simp)
+  have hnb : NoWrap b.1 b.2 := hnw b (by simp [hb])
+  have hap : Apart q.1 q.2 b.1 b.2 := by
+    simp only [List.cons_append, List.nil_append, List.pairwise_cons] at hpw
+    rcases hq with rfl | rfl
+    · exact hpw.1 b (by simp [hb])
+    · exact hpw.2.1 b hb
+  exact not_inRange_of_apart hnq hnb hap hi hin
+
+/-- `TABLES`' bytes. -/
+theorem tables_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : Nat} (hi : i < 56) :
+    Safe σ0 S m0 cbl (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := by
+  obtain ⟨⟨hown, hmem⟩, hoff, -, hap, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  refine ⟨⟨hmem.1 i hi, hown i hi, not_scratch_of_offStack hS0 hS1 hoff hi⟩, fun h => ?_⟩
+  refine not_inRegions_of hap hi ?_
+  obtain ⟨b, hb, hin⟩ := h
+  exact ⟨b, List.mem_append_right _ hb, hin⟩
+
+/-- A jump table's bytes. -/
+theorem jt_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
+    (ht : t ∈ jumpTables) {i : Nat} (hi : i < 4 * t.2.length) :
+    Safe σ0 S m0 cbl ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
+  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  refine ⟨⟨hmap i hi, hown i hi, not_scratch_of_offStack hS0 hS1 hoff hi⟩, fun h => ?_⟩
+  refine not_inRegions_of hap hi ?_
+  obtain ⟨b, hb, hin⟩ := h
+  exact ⟨b, List.mem_cons_of_mem _ (List.mem_append_right _ hb), hin⟩
+
+
+/-- **A block live at `σ` is off the call's stack**: live at the entry (`StackOffLive`) or handed out
+since (`NewFrom`: the runtime's or not data memory at the entry). -/
+theorem live_off_stack (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {σ : RtState}
+    (hnf : NewFrom σ0 m0 σ) {b : HeapBlock} (hb : b ∈ σ.live) {i : Nat} (hi : i < b.2) :
+    ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  by_cases h0 : b ∈ σ0.live
+  · have hnw := ((pre_rt hpre).2.2.1.2.2 b h0).2.1
+    unfold scratchRet
+    have hlo := toNat_sub_ofNat (x := rspOf m0) hS0
+    exact not_inRange_of_apart hnw (by unfold NoWrap; rw [hlo]; omega) (hpre.2.2.2.1 b h0) hi
+  · intro hs
+    obtain ⟨hm, hno⟩ := stack_ok hpre hs
+    rcases hnf b hb h0 i hi with h | h
+    · exact hno h
+    · unfold Unm at h
+      rw [Option.isNone_iff_eq_none.mp h] at hm
+      cases hm
+
+end
+
 /-! ## `TABLES` across writes -/
 
 /-- The bytes of `F64` words, eight each. -/
@@ -373,12 +487,12 @@ theorem RtIn.frame (h : RtIn rt σ0 m0 nb d) {R : BitVec 64 → Prop}
     (ht : ∀ i < 56, ¬R (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i)) :
     RtIn rt σ0 m0 nb d' := by
-  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how⟩ := h
+  obtain ⟨hdf0, σ, hrt, htab, hkl, hnl, how, hnf⟩ := h
   have hR' : ∀ a, R a → ¬σ.own a := fun a hr ho =>
     (hrt.2.2 a ho).elim (hR a hr).1 (hR a hr).2
   have hsame : ∀ i < 56, d'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => hs _ (ht i hi)
-  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how⟩
+  refine ⟨hdf.trans hdf0, σ, hrt.frame hs hk hR' hg, ?_, hkl, ?_, how, hnf⟩
   · exact gPowTablesAt_frame htab hk hsame fun b hb' i hi => hs _ (hb b hb' i hi)
   · intro b hb hb0
     rcases hnl b hb hb0 with h | h
