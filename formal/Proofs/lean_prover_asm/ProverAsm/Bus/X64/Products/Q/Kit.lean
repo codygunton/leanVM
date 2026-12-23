@@ -183,6 +183,25 @@ def StableQ (m0 : MachineData) (S : Nat) (K : Nat → Bool) (X : RtState → (Na
   ∀ σr g g' d d' (W : BitVec 64 → Prop), (∀ j, K j = true → g' j = g j) → Kept d.dmem d'.dmem →
     SameOutside d.dmem d'.dmem W → (∀ x, W x → scratchRet m0 S x) → X σr g d → X σr g' d'
 
+/-- **The cut's own facts across a leaf at the next cut** (`StableQ`), its side conditions decided
+(`edgeQ`), the edge's ghosts none of `K`. -/
+theorem stableQ_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {K : Nat → Bool}
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : StableQ m0 S K X) {g : Nat → BitVec 64}
+    {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ P g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hq : edgeQ σ A B p lim = true)
+    (hK : σ.all (fun q => !K q.1) = true) {σr : RtState} (hx : X σr g st.data) :
+    X σr (gOf σ (A.envAt k g st.data)) st'.data := by
+  simp only [edgeQ, Bool.and_eq_true, decide_eq_true_eq] at hq
+  exact hX σr _ _ _ _ _ (fun j hj => BL.gOf_out
+    (fun q hq e => by have := List.all_eq_true.mp hK q hq; rw [e, hj] at this; cases this) _)
+    (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf (E.writes_of_edge hok))
+    (fun x h => E.stackLim_scratch hpre hS (std_of hq.1.1.1.1.1.1.1.1.1.1.1) hA.fixed hA.p.1
+      (List.all_eq_true.mp hq.1.1.1.1.1.1.1.2) h) hx
+
 /-- **A leaf of `Q` at the next cut keeping the cut's own facts** (`StableQ`): `q_next`, the edge's
 ghosts none of `K`. -/
 theorem q_nextK (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -197,15 +216,8 @@ theorem q_nextK (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hK : σ.all (fun q => !K q.1) = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d)
-      (gOf σ (A.envAt k g st.data)) st' := by
-  have hq' := hq
-  simp only [edgeQ, Bool.and_eq_true, decide_eq_true_eq] at hq'
-  have hAs := std_of hq'.1.1.1.1.1.1.1.1.1.1.1
-  have hlim := List.all_eq_true.mp hq'.1.1.1.1.1.1.1.2
-  refine q_next hpre hS hA hm hpc hok hq fun σr _ hx => hX σr _ _ _ _ _ (fun j hj => BL.gOf_out
-    (fun q hq e => by have := List.all_eq_true.mp hK q hq; rw [e, hj] at this; cases this) _)
-    (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf (E.writes_of_edge hok))
-    (fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hA.p.1 hlim h) hx
+      (gOf σ (A.envAt k g st.data)) st' :=
+  q_next hpre hS hA hm hpc hok hq fun _ _ hx => stableQ_next hpre hS hX hA hm hok hq hK hx
 
 /-- **At cut `A` of `Q`** under ghosts `g`: `PQ` and the cut's own facts `X`. -/
 abbrev QAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
