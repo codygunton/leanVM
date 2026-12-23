@@ -247,13 +247,6 @@ end
 section
 variable [Kraken.Labels] {m0 : MachineData} {pre cur : List T} {E : Env}
 
-/-- The scratch's word `j`, at RSP plus a literal. -/
-theorem ev_spW {j : Nat} (hj : j < 8) (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56)) :
-    (Sym.ptr 0 (-776 + 8 * (j : Int))).eval E = sp m0 + BitVec.ofInt 64 (8 * (j : Int)) := by
-  rw [ev_ptr h0, ← sp_eq, BitVec.add_assoc]
-  congr 1
-  interval_cases j <;> decide
-
 /-- **`s8`'s aliases**, from its regions: `v[0, 4)`, `v[h, h + 4)`, the scratch's `[0, 4)` and `[h, h + 4)`. -/
 theorem al_s8 {h : Nat} (hh : h < 2 ^ 28) (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
     (h1 : E.base 1 = vC m0 pre) (h2 : E.base 2 = el (vC m0 pre) h) (h3 : E.base 3 = sp m0)
@@ -331,20 +324,6 @@ theorem pair_get {d : DataMem} {a : BitVec 64} {M : List T} (hv : ElemsAt PairAt
     (hi : i < M.length) : PairAt d (el a i) (M.getD i default) := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
   exact hv i hi
-
-/-- **A pair stored as the fifth comparison chooses**: the pair at region `x`'s base if `c`, else at `y`'s. -/
-theorem put_sel [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
-    {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) {c : SBool} {x y : Nat}
-    (hc : SmallP.cpB Sy r o 16 (selW c x y) = true) (hon : o + 16 ≤ n) {X Y : T} {bx b' : BitVec 64} {nx ny : Nat}
-    (hx : E.regions[x]? = some (bx, nx)) (hy : E.regions[y]? = some (b', ny)) (hX : PairAt E.mem0 bx X)
-    (hY : PairAt E.mem0 b' Y) : PairAt d.dmem (b + BitVec.ofNat 64 o) (if c.eval E then X else Y) := by
-  refine SmallP.put_elem pairAt_moves pairAt_mapped hm hr (src := selW c x y) hc hon (r' := if c.eval E then x else y)
-    (o' := 0)
-    (fun w _ => by show (if c.eval E then _ else _) = _; split <;> rfl) ?_
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-  cases c.eval E
-  · show PairAt E.mem0 (E.base y) Y; rw [Env.base_eq hy]; exact hY
-  · show PairAt E.mem0 (E.base x) X; rw [Env.base_eq hx]; exact hX
 
 /-! ## Into `s8` -/
 

@@ -22,10 +22,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- One pair at `a`. -/
-theorem run_one {d : DataMem} {a : BitVec 64} {x : T} (hx : PairAt d a x) : ElemsAt PairAt 16 d a [x] :=
-  run_snoc (M := []) (fun i hi => absurd hi (by simp)) (by simpa [el] using hx)
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}

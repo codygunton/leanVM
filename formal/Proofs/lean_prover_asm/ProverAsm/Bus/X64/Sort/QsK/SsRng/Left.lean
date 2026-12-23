@@ -56,15 +56,15 @@ variable [Host] {k : Nat} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T
 theorem into_rp (hpre : Pre LeR rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16 F' k S σ xs m0 A P g st)
     (hA0 : A.rs[0]? = some fr48) (hAd : A.dirty = [(0, 0, F')]) (hAp : Parts D xs m0 pre A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + rp.i))
-    (hok : edgeOk2 (σOf rp Sy) A rp 1 Sy (limOf A) = true) (hg : gsOk (σOf rp Sy) gRpN = true)
-    {σc : RtState} {cur : List T}
+    (hok : edgeOk2 (σOf rp Sy) A rp 1 Sy (limOf A) = true) {l : List (Nat × Sym)} (hg : gsOk (σOf rp Sy) l = true)
+    (h42 : (42, Sym.ptr 0 (-800)) ∈ l) {σc : RtState} {cur : List T}
     (hP : PRp LeR keyR rt S σ xs m0 σc pre cur (gOf (σOf rp Sy) (A.envAt k g st.data)) st'.data) :
     AtQ 16 F' k S σ xs m0 (node 8) (fact rt S σ xs m0 8) (gOf (σOf rp Sy) (A.envAt k g st.data)) st' := by
   set g' := gOf (σOf rp Sy) (A.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48 := (e17_of hok).trans (base_fr hA)
   have rA : (A.envAt k g st.data).regions[0]? = some (g 17, 56) := by rw [reg_at, hA0]; rfl
   have e42 : g' 42 = sp m0 - BitVec.ofNat 64 24 := by
-    rw [hg', gOf_of hg (j := 42) (x := .ptr 0 (-800)) (by decide), ev_ptr rA, base_fr hA, spill_eq]
+    rw [hg', gOf_of hg h42, ev_ptr rA, base_fr hA, spill_eq]
   have hBp : Parts D xs m0 pre (node 8) g' := parts_of rfl fun q hq => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq
@@ -308,7 +308,8 @@ theorem la_step (hp : Placed code k) (hpre : Pre LeR rt S L σ xs m0) (hS : 848 
     obtain ⟨hperm, hsort⟩ := ins_done hI'
     rw [el_zero, List.take_of_length_le (by omega)] at hsc'
     have gk := fun j (hj : (j, Sym.var j) ∈ gRpN) => gOf_of gLaRp hj E
-    refine .done _ (Next.to 8 (into_rp hpre hS hA rfl rfl hpA hm hpc okLaRp gLaRp ⟨hb', ⟨(gk 20 (by decide)).trans g20,
+    refine .done _ (Next.to 8 (into_rp hpre hS hA rfl rfl hpA hm hpc okLaRp gLaRp (by decide) ⟨hb',
+      ⟨(gk 20 (by decide)).trans g20,
       (gk 21 (by decide)).trans g21, h33⟩, h2, hv', ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide))
       (gk 32 (by decide)) hR'⟩, Lh, hperm, hsort, hsc'⟩) (μ_rank (by decide) _ _ _ _))
   · -- not below: the next element
@@ -412,7 +413,8 @@ theorem left_next (hpre : Pre LeR rt S L σ xs m0) (hS : 848 ≤ S) (hA : AtQ 16
     obtain ⟨hperm, hsort⟩ := ins_done hI'
     rw [el_zero, List.take_of_length_le (by rw [hI'.1]; omega)] at hsc'
     have gk := fun j (hj : (j, Sym.var j) ∈ gRpN) => gOf_of hg hj E
-    exact .done _ (Next.to 8 (into_rp hpre hS hA hA0 hAd hAp hm hpc hok hg ⟨hb', ⟨(gk 20 (by decide)).trans g20,
+    exact .done _ (Next.to 8 (into_rp hpre hS hA hA0 hAd hAp hm hpc hok hg (by decide) ⟨hb',
+      ⟨(gk 20 (by decide)).trans g20,
       (gk 21 (by decide)).trans g21, h33⟩, h2, hv', ⟨p0, R, RPres.mv hR (gk 30 (by decide)) (gk 31 (by decide))
       (gk 32 (by decide)) hR'⟩, L', hperm, hsort, hsc'⟩) (μ_rank (by rw [hn]; decide) _ _ _ _))
   · have gk := fun j (hj : (j, Sym.var j) ∈ gLaN) => gOf_of hg hj E

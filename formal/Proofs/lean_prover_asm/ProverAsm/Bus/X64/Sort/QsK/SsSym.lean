@@ -35,6 +35,9 @@ abbrev sh4w (x : Sym) : Sym := .bin .shl .W32 (.un .trunc .W32 x) (.lit 4)
 /-- Word `w` of an element at byte `o` of region `r`. -/
 abbrev ldw (r o w : Nat) : Sym := .load r (o + 8 * w) 8
 
+/-- Word `w` of the element at region `x`'s base if `c`, else at `y`'s. -/
+abbrev selW (c : SBool) (x y w : Nat) : Sym := .ite c (ldw x 0 w) (ldw y 0 w)
+
 /-- `tmp`'s words, ghosts 26 and 27. -/
 abbrev tmpS (w : Nat) : Sym := if w = 0 then .var 26 else .var 27
 

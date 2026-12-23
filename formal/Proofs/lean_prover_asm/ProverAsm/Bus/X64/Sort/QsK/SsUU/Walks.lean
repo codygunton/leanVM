@@ -334,9 +334,6 @@ theorem gQ2 : gsOk (σOf lp wQ2.S0) (idG [20, 21, 31] ++ [(30, .lit 4), (32, .bi
     gsOk (σOf rp wQ2.S0) (idG [20, 21, 31] ++ [(30, .lit 4), (32, .bin .sub .W64 (.var 21) (.var 31))]) := by
   decide +kernel
 
-/-- Word `w` of the pair at region `x`'s base if `c`, else at `y`'s. -/
-abbrev selW (c : SBool) (x y w : Nat) : Sym := .ite c (ldw x 0 w) (ldw y 0 w)
-
 /-- The first group's three below its maximum stored: the minimum, then the fifth comparison's choices. -/
 theorem cQ1 : cpB wQ1.S0 3 0 16 (ldw 5 0) ∧ cpB wQ1.S0 3 16 16 (selW (c5 7 6) 7 6) ∧
     cpB wQ1.S0 3 32 16 (selW (c5 7 6) 6 7) := by decide +kernel

@@ -38,6 +38,32 @@ theorem run_snoc {d : DataMem} {a : BitVec 64} {M : List T} {x : T} (hv : ElemsA
     obtain rfl : j = 0 := by simp at hj; omega
     simpa [off] using hx⟩
 
+/-- The scratch's word `j`, at RSP plus a literal. -/
+theorem ev_spW [Kraken.Labels] {m0 : MachineData} {E : Env} {j : Nat} (hj : j < 8)
+    (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56)) :
+    (Sym.ptr 0 (-776 + 8 * (j : Int))).eval E = sp m0 + BitVec.ofInt 64 (8 * (j : Int)) := by
+  rw [ev_ptr h0, ← sp_eq, BitVec.add_assoc]
+  congr 1
+  interval_cases j <;> decide
+
+/-- **A pair stored as a comparison chooses**: the pair at region `x`'s base if `c`, else at `y`'s. -/
+theorem put_sel [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
+    {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) {c : SBool} {x y : Nat}
+    (hc : SmallP.cpB Sy r o 16 (selW c x y) = true) (hon : o + 16 ≤ n) {X Y : T} {bx b' : BitVec 64} {nx ny : Nat}
+    (hx : E.regions[x]? = some (bx, nx)) (hy : E.regions[y]? = some (b', ny)) (hX : PairAt E.mem0 bx X)
+    (hY : PairAt E.mem0 b' Y) : PairAt d.dmem (b + BitVec.ofNat 64 o) (if c.eval E then X else Y) := by
+  refine SmallP.put_elem pairAt_moves pairAt_mapped hm hr (src := selW c x y) hc hon (r' := if c.eval E then x else y)
+    (o' := 0)
+    (fun w _ => by show (if c.eval E then _ else _) = _; split <;> rfl) ?_
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  cases c.eval E
+  · show PairAt E.mem0 (E.base y) Y; rw [Env.base_eq hy]; exact hY
+  · show PairAt E.mem0 (E.base x) X; rw [Env.base_eq hx]; exact hX
+
+/-- One pair at `a`. -/
+theorem run_one {d : DataMem} {a : BitVec 64} {x : T} (hx : PairAt d a x) : ElemsAt PairAt 16 d a [x] :=
+  run_snoc (M := []) (fun i hi => absurd hi (by simp)) (by simpa [el] using hx)
+
 /-- A run's element `j` set. -/
 theorem run_set {d d' : DataMem} {a : BitVec 64} {M : List T} {j : Nat} {x : T} (hv : ElemsAt PairAt 16 d a M)
     (hx : PairAt d' (el a j) x) (hnw : a.toNat + 16 * M.length < 2 ^ 64)
