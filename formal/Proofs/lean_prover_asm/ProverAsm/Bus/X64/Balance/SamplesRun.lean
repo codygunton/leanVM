@@ -63,7 +63,7 @@ theorem stepS (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 T 
       some [⟨cs, Sy, .call ProverAsm.Statement.TranscriptTier.duplexSym B.i⟩])
     (hok : callOk2 [] [] (resD o kk) (cS kk) B 9 Sy (limS kk) (climD o) [] = true)
     (hcov : ((cS kk).dirty ++ limS kk ++ climD o).all (covered [] (exOf [] (resD o kk)) (cS kk) B) = true)
-    (hwr : writesWithin Sy (limS kk) = true) (hleaf : leafOk o Sy = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hwr : writesWithin Sy (limS kk) = true) (hleaf : drawOk o Sy = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS kk) (PSm rt σ0 m0 a Q n kk) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSm rt σ0 m0 a Q n (kk + 1)) g' st') st := by
@@ -88,7 +88,7 @@ theorem stepMid (hp : Placed code k) (hD : DuplexSpec) (h : BalancePre rt S σ0 
       some [⟨cs, Sy, .call ProverAsm.Statement.TranscriptTier.duplexSym (cS (kk + 1)).i⟩])
     (he : callOk2 [] [] (resD 280 kk) (cS kk) (cS (kk + 1)) 9 Sy (limS kk) (climD 280) [] = true ∧
       ((cS kk).dirty ++ limS kk ++ climD 280).all (covered [] (exOf [] (resD 280 kk)) (cS kk) (cS (kk + 1))) = true ∧
-      writesWithin Sy (limS kk) = true ∧ leafOk 280 Sy = true) {g : Nat → BitVec 64} {st : MachineState}
+      writesWithin Sy (limS kk) = true ∧ drawOk 280 Sy = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS kk) (PSm rt σ0 m0 a Q n kk) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS (kk + 1)) (PSm rt σ0 m0 a Q n (kk + 1)) g' st') st :=

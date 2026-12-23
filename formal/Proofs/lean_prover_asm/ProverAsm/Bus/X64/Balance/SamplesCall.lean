@@ -98,7 +98,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverAsm.Statement.TranscriptTier.duplexSym B.i))
     (hok : callOk2 [] [] (resD o j) A B p Sy lim (climD o) [] = true)
     (hcov : (A.dirty ++ lim ++ climD o).all (covered [] (exOf [] (resD o j)) A B) = true)
-    (hw : writesWithin Sy lim = true) (hleaf : leafOk o Sy = true) :
+    (hw : writesWithin Sy lim = true) (hleaf : drawOk o Sy = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSm rt σ0 m0 a Q n (j + 1)) g' st2) st1 := by
   have hfz : fsz = 2464 := rfl
@@ -124,7 +124,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
   have hpsnw : NoWrap (psOf m0) 288 := (ps_region h).1.1
   unfold NoWrap at hpsnw
   -- the leaf
-  simp only [leafOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hleaf
+  simp only [drawOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hleaf
   obtain ⟨⟨⟨hrdiS, hrsiS⟩, hrspS⟩, htag⟩ := hleaf
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
