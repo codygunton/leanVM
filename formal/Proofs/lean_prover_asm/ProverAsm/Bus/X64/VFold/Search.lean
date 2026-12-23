@@ -78,9 +78,12 @@ def idxS : Sym :=
     (.ite (.or (.cmp .ult .W64 (.load 15 0 8) (.var 38)) (.cmp .eq .W64 (.load 15 0 8) (.var 38))) (.lit 1) (.lit 0)))
 
 /-- The edge from `f1` to `e1`. -/
-def σE : List (Nat × Sym) :=
-  [(38, .bin .add .W64 (.lit 16) (.var 38)), (43, .bin .shl .W64 idxS (.lit 4)),
+def σEof (t38 : Sym) : List (Nat × Sym) :=
+  [(38, t38), (43, .bin .shl .W64 idxS (.lit 4)),
     (44, .bin .add .W64 (.bin .add .W64 (.var 37) (.bin .shl .W64 idxS (.lit 4))) (.lit 18446744073709551608))]
+
+/-- The edge from `f1` to `e1`: `16 g + 16` as `16 + s`. -/
+def σE : List (Nat × Sym) := σEof (.bin .add .W64 (.lit 16) (.var 38))
 
 /-- At cut `c` with `P`. -/
 def AtC [Host] (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
@@ -337,11 +340,12 @@ theorem probe_step (hP : Probe l buf s g) (hs : Sorted l) (hlen : 16 * l.length 
 end. -/
 theorem last_step (hL : Last l buf s g) (hs : Sorted l) (hlen : 16 * l.length < 2 ^ 64) (hs64 : s + 16 < 2 ^ 64)
     (hst64 : (l.getD (g 39).toNat (0, 0)).1 < 2 ^ 64)
-    (hst : (A.envAt k g d).load 15 0 8 = BitVec.ofNat 64 (l.getD (g 39).toNat (0, 0)).1) :
+    (hst : (A.envAt k g d).load 15 0 8 = BitVec.ofNat 64 (l.getD (g 39).toNat (0, 0)).1) {t38 : Sym}
+    (h38 : t38.eval (A.envAt k g d) = BitVec.ofNat 64 (s + 16)) :
     (CmpOp.apply .eq .W64 (idxS.eval (A.envAt k g d)) (BitVec.ofNat 64 0) = true →
       Vertical.covered l s (s + 16) = false) ∧
     (CmpOp.apply .eq .W64 (idxS.eval (A.envAt k g d)) (BitVec.ofNat 64 0) = false →
-      End l buf s (gOf σE (A.envAt k g d))) := by
+      End l buf s (gOf (σEof t38) (A.envAt k g d))) := by
   let env := A.envAt k g d
   have hbl := hL.lt
   have hpp : pp l s = (g 39).toNat + if (l.getD (g 39).toNat (0, 0)).1 ≤ s then 1 else 0 := bs_final hs hL.inv
@@ -361,13 +365,11 @@ theorem last_step (hL : Last l buf s g) (hs : Sorted l) (hlen : 16 * l.length < 
     have hpos : 0 < pp l s := Nat.pos_of_ne_zero fun e => c (by rw [e])
     have G43 : BinOp.apply .shl .W64 (idxS.eval env) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * pp l s) := by
       rw [ProverAsm.Bus.X64.ProductsInto.bshl _ (by decide), idE, shl4 (by omega)]
-    refine ⟨hL.pb, ?_, hpos, G43, ?_⟩
-    · show BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 38) = _
-      rw [ProverAsm.Bus.X64.ProductsInto.badd, hL.ps, ← BitVec.ofNat_add, Nat.add_comm]
-    · show BinOp.apply .add .W64 (BinOp.apply .add .W64 (g 37) (BinOp.apply .shl .W64 (idxS.eval env)
+    refine ⟨hL.pb, h38, hpos, G43, ?_⟩
+    show BinOp.apply .add .W64 (BinOp.apply .add .W64 (g 37) (BinOp.apply .shl .W64 (idxS.eval env)
         (BitVec.ofNat 64 4))) (BitVec.ofNat 64 18446744073709551608) = _
-      rw [ProverAsm.Bus.X64.ProductsInto.badd, ProverAsm.Bus.X64.ProductsInto.badd, G43, hL.pb]
-      exact end_off _ hpos
+    rw [ProverAsm.Bus.X64.ProductsInto.badd, ProverAsm.Bus.X64.ProductsInto.badd, G43, hL.pb]
+    exact end_off _ hpos
 
 omit [Host] in
 /-- The run before the index is in range. -/
@@ -390,6 +392,12 @@ end
 section
 variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+
+/-- A ghost an edge does not set keeps its value. -/
+theorem gOf_keep (c : Cut2) (σ : List (Nat × Sym)) {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
+    {j : Nat} (h : σ.lookup j = none) : gOf σ (c.envAt k g d) j = g j := by
+  simp only [gOf, sv, h, Option.getD_none]
+  rfl
 
 /-- The task's tree's runs are sorted. -/
 theorem sorted_tRuns (hpre : VFoldPre R S inputs r eq dst i inp m0) : Sorted (vRuns inputs (task inputs i).1) :=
@@ -474,7 +482,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
         (by rw [Env.base_eq (show (f1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hB.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => by interval_cases j <;> rfl) rfl, hp8, G38,
+      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => gOf_keep h σH1 (by interval_cases j <;> rfl)) rfl, hp8, G38,
         hinv, rfl, G44⟩⟩))
   · -- more runs: the first probe
     have c1 := hc.1
@@ -518,7 +526,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
         (by rw [Env.base_eq (show (p1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hB.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => by interval_cases j <;> rfl) rfl, hp8, G38,
+      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => gOf_keep h σH2 (by interval_cases j <;> rfl)) rfl, hp8, G38,
         by rw [e40, e41]; exact bs_init _ (by omega), by rw [e41]; exact hl2,
         by rw [e41]; exact hh, by rw [e40, e41, Nat.zero_add]; exact hh,
         by rw [e40, e41, Nat.zero_add]; exact h16, by rw [e40, e41, Nat.zero_add]; exact G44⟩⟩)
@@ -571,7 +579,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
         (by rw [Env.base_eq (show (p1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => by interval_cases j <;> rfl) rfl,
+      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP1 (by interval_cases j <;> rfl)) rfl,
         hQ⟩⟩)
   · -- one run left: the last probe
     have hQ := hlast hc.1
@@ -587,7 +595,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
         (by rw [Env.base_eq (show (f1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => by interval_cases j <;> rfl) rfl,
+      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP2 (by interval_cases j <;> rfl)) rfl,
         hQ⟩⟩)
 
 /-- **The last probe**: the index 0 (not covered, to `n9`), else to the run's end. -/
@@ -604,6 +612,9 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     rw [Env.base_eq (show env.regions[15]? = some (g 44, 16) from rfl), hP.run]
   obtain ⟨hnone, hend⟩ := last_step (A := f1) (k := k) (d := st.data) hP.toLast (sorted_tRuns hpre) hlen
     (by omega) (run_obj hpre ht3 hbl).2.1.1 ((run_load hpre (by omega) hP.mem rfl ht3 hbl).1 hb15)
+    (t38 := .bin .add .W64 (.lit 16) (.var 38)) (by
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 38) = _
+      rw [ProverAsm.Bus.X64.ProductsInto.badd, hP.ps, ← BitVec.ofNat_add, Nat.add_comm])
   have hM' : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → writesWithin Sy dirtyB = true →
       Mem S inputs dst i m0 st'.data := fun hm hw => mem_dirty hpre hS rfl hA hP.toBase hm hw
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → Kept m0.dmem st'.data.dmem :=
@@ -636,7 +647,7 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
         (by rw [Env.base_eq (show (e1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => by interval_cases j <;> rfl) rfl,
+      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep f1 σE (by interval_cases j <;> rfl)) rfl,
         hQ⟩⟩)
 
 /-- **The run's end**: the group covered goes to the next group (`h`) or, the task's last, to the
