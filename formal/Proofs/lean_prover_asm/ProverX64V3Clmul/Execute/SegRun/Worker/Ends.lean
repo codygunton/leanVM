@@ -135,7 +135,7 @@ theorem fin_step (hp : Placed code k) (he : c.Entry) {g : Nat → BitVec 64} {st
   -- `TABLE`'s memory at the entry is its memory now
   have htab : ∀ q, c.TabW q → Hints.TableMem tb q := by
     rintro q ⟨tb2, ht2, hq⟩
-    rw [← dlog_unique ht0 ht2 fun _ _ ↦ rfl] at hq
+    rw [← Hints.dlog_unique ht0 ht2 fun _ _ ↦ rfl] at hq
     rcases hq with hq | ⟨g, rfl, hq⟩
     · exact .inl hq
     · exact .inr ⟨g, hst rfl, hq⟩

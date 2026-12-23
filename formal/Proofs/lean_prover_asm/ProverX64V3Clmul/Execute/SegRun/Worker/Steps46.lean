@@ -441,7 +441,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
       · exact .inr (.inr hq)
     · rcases hq with hq | hq
       · exact (foot_facts he h2.le hmid.rt hmid.kept hf).2.2 (hq.scratchRet he)
-      · rcases hf with ⟨c', a, b, hf | hf⟩ | ⟨bb, hbb, hin⟩ | hf
+      · rcases hf with ⟨c', a, b, hf | hf⟩ | ⟨bb, hbb, hin⟩ | hf | hf
         · exact absurd (slot_eq he h2 (by omega) hq hf) (by omega)
         · obtain ⟨k', hk', hin⟩ := hf
           obtain ⟨a1, a2⟩ := ownsAt c' a (by omega) k' hk'
@@ -450,6 +450,7 @@ theorem slot_step (he : c.Entry) (hcpy : MemcpySpec c.S) (hp : Placed code k)
           exact slot_not_heapish he h1 h2 hq
             (hmid.rt.heapish (List.mem_append_right _ hbb) i hi)
         · exact he.read_notW (.inr (.inl hf)) (slotW hq)
+        · exact (he.tabW hf).2.2.2 (slotW hq)
     · refine hrt1.keep hso hkept fun a ha ↦ ?_
       rcases ha with ha | ha
       · have hq := dstIn ha

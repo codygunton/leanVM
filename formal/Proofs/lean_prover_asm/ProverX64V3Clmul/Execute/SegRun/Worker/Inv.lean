@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Call
-public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Hints.DlogUnique
 
 /-!
 # The segment worker (x86-64): between two segments
@@ -174,63 +174,6 @@ theorem segW_workerW {c' : Nat} (h1 : c.lo ≤ c') (h2 : c' < c.hi) {q : BitVec 
   · exact .inr ⟨c', h1, h2, h⟩
 
 omit [GPowTable T] [SharedGPowTable T] in
-/-- **`TABLE`'s bytes fix its state**: two states of `bounded_dlog`'s table in memories that agree
-on `TABLE`'s bytes are one. -/
-theorem dlog_unique {σ1 σ2 : RtState} {d1 d2 : DataMem} {tb1 tb2 : Option Hints.GPowHdr}
-    (h1 : Hints.DlogTableAt σ1 d1 tb1) (h2 : Hints.DlogTableAt σ2 d2 tb2)
-    (hag : ∀ p, InRange (addrOf Hints.tableLabel) Hints.tableBytes p → d2.get? p = d1.get? p) :
-    tb1 = tb2 := by
-  set a := addrOf Hints.tableLabel with ha
-  have W : ∀ {o v v' : Nat} {n : Nat}, o + n ≤ Hints.tableBytes →
-      WordAt d1 (a + BitVec.ofNat 64 o) n v → WordAt d2 (a + BitVec.ofNat 64 o) n v' → v = v' :=
-    fun ho w1 w2 ↦ (Hints.WordAt.of_agreeIn w1 ho hag).2.symm.trans w2.2
-  have e : ∀ x y : Nat, a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) :=
-    fun x y ↦ addr_add a x y
-  have e0 : a = a + BitVec.ofNat 64 0 := (BitVec.add_zero a).symm
-  obtain ⟨-, -, -, -, hw1⟩ := h1
-  obtain ⟨-, -, -, -, hw2⟩ := h2
-  have bv : ∀ {x y : BitVec 64}, x.toNat = y.toNat → x = y := BitVec.eq_of_toNat_eq
-  cases tb1 with
-  | none =>
-    cases tb2 with
-    | none => rfl
-    | some h => exact absurd (W (o := 656) (n := 4) (by decide) hw1 hw2.1) (by decide)
-  | some x =>
-    cases tb2 with
-    | none => exact absurd (W (o := 656) (n := 4) (by decide) hw1.1 hw2) (by decide)
-    | some y =>
-      obtain ⟨xc, xs, ⟨xis, xit⟩, ⟨xcs, xct⟩⟩ := x
-      obtain ⟨yc, ys, ⟨yis, yit⟩, ⟨ycs, yct⟩⟩ := y
-      obtain ⟨-, ⟨hv1, -, -, hi1, hc1, -⟩, -⟩ := hw1
-      obtain ⟨-, ⟨hv2, -, -, hi2, hc2, -⟩, -⟩ := hw2
-      have v1 : WordAt d1 (a + BitVec.ofNat 64 0) 8 xc.toNat := by rw [← e0]; exact hv1.1
-      have v2 : WordAt d2 (a + BitVec.ofNat 64 0) 8 yc.toNat := by rw [← e0]; exact hv2.1
-      have p1 : WordAt d1 (a + BitVec.ofNat 64 8) 8 xs.toNat := hv1.2.1
-      have p2 : WordAt d2 (a + BitVec.ofNat 64 8) 8 ys.toNat := hv2.2.1
-      have s1 : WordAt d1 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8 xis.toNat := hi1.1.2.1
-      have s2 : WordAt d2 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8 yis.toNat := hi2.1.2.1
-      have t1 : WordAt d1 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        xit.toNat := hi1.2.1.2.1
-      have t2 : WordAt d2 (a + BitVec.ofNat 64 24 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        yit.toNat := hi2.2.1.2.1
-      have u1 : WordAt d1 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 8) 8 xcs.toNat := hc1.1.2.1
-      have u2 : WordAt d2 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 8) 8 ycs.toNat := hc2.1.2.1
-      have w1 : WordAt d1 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        xct.toNat := hc1.2.1.2.1
-      have w2 : WordAt d2 (a + BitVec.ofNat 64 80 + BitVec.ofNat 64 24 + BitVec.ofNat 64 8) 8
-        yct.toNat := hc2.2.1.2.1
-      rw [e, e] at t1 t2 w1 w2
-      rw [e] at s1 s2 u1 u2
-      have hcap : xc = yc := bv (W (o := 0) (n := 8) (by decide) v1 v2)
-      have hstr : xs = ys := bv (W (o := 8) (n := 8) (by decide) p1 p2)
-      have hxis : xis = yis := bv (W (n := 8) (by decide) s1 s2)
-      have hxit : xit = yit := bv (W (n := 8) (by decide) t1 t2)
-      have hxcs : xcs = ycs := bv (W (n := 8) (by decide) u1 u2)
-      have hxct : xct = yct := bv (W (n := 8) (by decide) w1 w2)
-      subst hcap hstr hxis hxit hxcs hxct
-      rfl
-
-omit [GPowTable T] [SharedGPowTable T] in
 /-- A byte of a range apart from the worker's stack is not on it. -/
 theorem not_scratchRet_of_apart (he : c.Entry) {a q : BitVec 64} {n : Nat}
     (h : Apart a n (rspOf c.m0 - BitVec.ofNat 64 (c.S + workerFrame)) (c.S + workerFrame + 8))
@@ -249,7 +192,7 @@ theorem Call.Entry.tabW (he : c.Entry) {q : BitVec 64} (hq : c.TabW q) :
     (c.m0.dmem.get? q).isSome ∧ ¬c.σ.own q ∧ ¬scratchRet c.m0 (c.S + workerFrame) q ∧ ¬c.W q := by
   obtain ⟨tb, h1, hq⟩ := hq
   obtain ⟨tb0, h0, hst, hbst, -, -, hTW⟩ := he.table
-  rw [← dlog_unique h0 h1 fun _ _ ↦ rfl] at hq
+  rw [← Hints.dlog_unique h0 h1 fun _ _ ↦ rfl] at hq
   have nw : ¬c.W q := fun hw ↦ hTW q hq (.inl hw)
   rcases hq with hin | ⟨h, rfl, b, hb, hin⟩
   · obtain ⟨hm, hnw, hno, -, -⟩ := h0
@@ -270,7 +213,7 @@ theorem Call.Entry.read_notTab (he : c.Entry) {q : BitVec 64}
     ¬c.TabW q := by
   rintro ⟨tb, h1, hT⟩
   obtain ⟨tb0, h0, -, -, -, -, hTW⟩ := he.table
-  rw [← dlog_unique h0 h1 fun _ _ ↦ rfl] at hT
+  rw [← Hints.dlog_unique h0 h1 fun _ _ ↦ rfl] at hT
   rcases hq with ⟨r, hr, hin⟩ | hK | ⟨c', -, -, k, hk, -, -, hin⟩
   · have hoff := he.readsTable tb0 h0 r hr
     have hnw := he.rNoWrap r hr
@@ -308,8 +251,9 @@ theorem TabNow.keep {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region} {
   obtain ⟨tb0, tb, h0, h1, hst, hnew⟩ := h
   have h1' : Hints.DlogTableAt σ' d'.dmem tb :=
     Hints.DlogTableAt.of_agree h1 hk fun p hp ↦ hs p fun hr ↦ hR p hr (TabNow.foot h0 hst hnew hp)
-  refine ⟨tb0, tb, h0, Hints.DlogTableAt.swapσ h1' ?_ ?_, hst, hnew⟩
-  · rintro p ⟨r, hr, hin⟩ ho
+  have hno : ProverAsm.Statement.TranscriptTier.NotOwned σ''
+      [(addrOf Hints.tableLabel, Hints.tableBytes)] := by
+    rintro p ⟨r, hr, hin⟩ ho
     rw [List.mem_singleton.mp hr] at hin
     obtain ⟨hm, -, hno, -, -⟩ := h0
     rcases hrt.own p ho with ho0 | hu
@@ -319,7 +263,8 @@ theorem TabNow.keep {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region} {
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at hm'
       cases hm'
-  · intro g hg b hb
+  have hlive : ∀ g, tb = some g → ∀ b ∈ g.blocks ProverAsm.Model.Hints.babyTable, b ∈ σ''.live := by
+    intro g hg b hb
     refine (hrt.live b).mpr ?_
     cases tb0 with
     | none =>
@@ -328,6 +273,14 @@ theorem TabNow.keep {cc : Nat} {σ' σ'' : RtState} {bl : Nat → List Region} {
       obtain rfl : g = g0 := Option.some.inj (hg.symm.trans (hst rfl))
       obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := h0
       exact .inr (hbl b hb).1
+  refine ⟨tb0, tb, h0, ?_, hst, hnew⟩
+  obtain ⟨hm, hnw, -, hgot, hw⟩ := h1'
+  refine ⟨hm, hnw, hno, hgot, ?_⟩
+  cases tb with
+  | none => exact hw
+  | some g =>
+    obtain ⟨hw0, hg, hgi, hbl, hdj, hco⟩ := hw
+    exact ⟨hw0, hg, hgi, fun b hb ↦ ⟨hlive g rfl b hb, (hbl b hb).2⟩, hdj, hco⟩
 
 omit [GPowTable T] [SharedGPowTable T] in
 /-- `TabNow` reads `bl` at `tabIdx` only. -/
