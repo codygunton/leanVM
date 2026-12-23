@@ -194,7 +194,8 @@ def t357 : Cut2 := frOnly 357 (keepW ++ [(.r12, .var 31)])
 def top357 : Cut2 := top 357 (keepW ++ [(.r12, .var 31)])
 
 /-- The scratch's words `[0, 4)` at RSP plus a literal: region 3. -/
-def spW4 : List (Sym × Nat × Int) := (List.range 8).map fun j => (.ptr 0 (-776 + 8 * (j : Int)), 3, 8 * (j : Int))
+def spW4 : List (Sym × Nat × Int) :=
+  (List.range 8).map fun (j : Nat) => (.ptr 0 (-776 + 8 * (j : Int)), 3, 8 * (j : Int))
 
 /-- From `8` elements: `v[0, 4)`, `v[h, h + 4)` (read only), the scratch's `[0, 4)` (16-aligned) and `[h, h + 4)`. -/
 def s8 : Cut2 := { top357 with

@@ -50,8 +50,8 @@ theorem sp_inStk (hpre : Pre LexLe rt S L σ xs m0) (hS : uu.F ≤ S) {j : Nat} 
 
 omit [Host] in
 /-- `cur`'s element `j` in the slice. -/
-theorem cur_inSl {pre cur : List T} (hlen : pre.length + cur.length = xs.length) {j : Nat} (hj : j < cur.length) :
-    InSl 16 xs m0 (el (vC m0 pre) j) 16 :=
+theorem cur_inSl {pre cur : List T} (hlen : pre.length + cur.length = xs.length) {j n : Nat}
+    (hj : 16 * j + n ≤ 16 * cur.length) : InSl 16 xs m0 (el (vC m0 pre) j) n :=
   ⟨16 * (pre.length + j), by rw [← hlen]; omega, by
     show reg m0 .rdi + BitVec.ofNat 64 (16 * pre.length) + BitVec.ofNat 64 (16 * j) = _
     rw [addr_add, Nat.mul_add]⟩
@@ -104,8 +104,8 @@ theorem to_s2 (hpre : Pre LexLe rt S L σ xs m0) (hS : uu.F ≤ S) {P : (Nat →
     rw [hg', gOf, s27, ev_add, ev_add, rspS, ev_ptr0 h0, ev_sh4 (h := hl cur) (show (Sym.var 31).eval E = _ from e31)
       (by omega), ev_lit, BitVec.add_assoc, BitVec.add_comm (BitVec.ofNat 64 (16 * hl cur)), ← BitVec.add_assoc, rsp_eq]
   have hR : s2.regions g' = [(g' 17, F' + 8), (g' 20, 16), (g' 25, 16), (g' 26, 16), (g' 27, 16)] := rfl
-  have hsl0 := cur_inSl (m0 := m0) hlen (j := 0) (by omega)
-  have hslh := cur_inSl (m0 := m0) hlen (j := hl cur) (by omega)
+  have hsl0 := cur_inSl (m0 := m0) hlen (j := 0) (n := 16) (by omega)
+  have hslh := cur_inSl (m0 := m0) hlen (j := hl cur) (n := 16) (by omega)
   have hF : uu.F = 848 := rfl
   have e0 : sp m0 = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 824) := by
     have := sp_stack (m0 := m0) (S := S) (by omega) hS0 hS1 (j := 0) (by omega)
