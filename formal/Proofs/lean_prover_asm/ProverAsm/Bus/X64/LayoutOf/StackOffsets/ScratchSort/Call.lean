@@ -472,8 +472,8 @@ theorem call_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 
 /-- **A call of `memcpy`** from a cut, copying the `w` words `ys` at `s` to `t`, both ranges of `v`
 or the scratch, apart, to the cut after the call. The call may write the cut's born regions (`clim`,
-in `v` and the scratch). After it, `t` holds `ys`, and every other byte of `v` and the scratch is as
-at the call. -/
+in `v` and the scratch). After it, `t` holds `ys`, and every other byte of `v`, the scratch and the
+frame is as at the call. -/
 theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     (hcpy : MemcpySpec (S - F)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
@@ -498,6 +498,7 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
         (B.envAt k (gOf σ' (A.envAt k g st.data)) d2).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hQ' : ∀ d2 : MachineData, UsizesAt d2.dmem t ys →
       (∀ a, VS m0 a → ¬InRange t (8 * ys.length) a → d2.dmem.get? a = st1.data.dmem.get? a) →
+      (∀ a, FrameByte F m0 a → d2.dmem.get? a = st1.data.dmem.get? a) →
       Keeps σ S m0 d2.dmem → Q' (gOf σ' (A.envAt k g st.data)) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 F (Out F σ S m0) (Hv m0) B (Pq F rt σ S m0 B Q') g' st2) ∨ AtStop st2) st1 := by
@@ -550,7 +551,7 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
   have hscr : ∀ a, VS m0 a → ¬scratch st1.data (S - F) a := fun a ha h =>
     (VS.ok (F := F) hb ha).2.1 (callee_scratch hb hS' hrsp1 h).2.2
   have hd2 : ∀ a, VS m0 a → d2.dmem.get? a = d.get? a := fun a ha => hso2 a (hscr a ha)
-  refine hQ' d2 ?_ (fun a ha hout => (hd2 a ha).trans (hso1 a ?_)) hkeep2
+  refine hQ' d2 ?_ (fun a ha hout => (hd2 a ha).trans (hso1 a ?_)) (fun a ha => ?_) hkeep2
   · rw [hrdi, hrsi, hn] at hby
     refine usizes_copy (d := st1.data.dmem) hys (fun j hj => ?_) (by unfold NoWrap; omega)
     have hj' : j < 8 * ys.length := by
@@ -561,6 +562,12 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
       exact hj'))]
     exact hby j (by simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]; omega)
   · rw [hrdi, hn]; exact hout
+  · obtain ⟨-, -, -, hout⟩ := ha.ok hb hS
+    refine (hso2 a fun h => ?_).trans (hso1 a fun h => hout (.inr (.inr (InVS.vs hb ht ?_))))
+    · have := (callee_scratch hb hS' hrsp1 h).2.1
+      have := ha.1
+      omega
+    · rwa [hrdi, hn] at h
 
 end
 
