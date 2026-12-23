@@ -126,7 +126,7 @@ theorem cellPre_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have hs1 : X2.d.s = cellS1 W.s W.a2 W.a3 := by rw [hd2]; rfl
   rw [hs1, ht2] at hst2 h27
   rw [hs1] at hown2
-  have hsl2 : GetKit.sl X2 = (cellS1 W.s W.a2 W.a3).slot W.a2 := by
+  have hsl2 : GetKit.slAt X2.d.s X2 = (cellS1 W.s W.a2 W.a3).slot W.a2 := by
     show X2.d.s.slot X2.t = _; rw [hs1, ht2]
   have M2 : Mid W.c ((cellS1 W.s W.a2 W.a3).slot W.a2).2 st2.data :=
     mid_step M1 hs2 hra2 hOn2 hF2 hlk2 hro2 hd2 (fr := fr2) (by decide) (rest := []) rfl rspR
@@ -201,7 +201,7 @@ theorem cellPre_spec (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨⟨hg3, hdf3, hst3⟩, hOW3⟩ := hT.p
   have hs2 : X3.d.s = ((cellS1 W.s W.a2 W.a3).slot W.a2).2 := by rw [hd3]; rfl
   rw [hs2, ht3] at hst3 hbr
-  have hsl3 : GetKit.sl X3 = ((cellS1 W.s W.a2 W.a3).slot W.a2).2.slot W.a3 := by
+  have hsl3 : GetKit.slAt X3.d.s X3 = ((cellS1 W.s W.a2 W.a3).slot W.a2).2.slot W.a3 := by
     show X3.d.s.slot X3.t = _; rw [hs2, ht3]
   obtain ⟨ow0, ow1, ow2⟩ := hOW3
   rw [hsl3] at ow0 ow1 ow2
