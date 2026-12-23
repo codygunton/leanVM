@@ -34,7 +34,8 @@ Every cut is `BIN.cutB`'s (R13 `2^59`) with `BIN.wLoop`'s words and the `ProverS
 
 Ghosts: 280 `round`; 281 to 289 the batch's registers; 290 to 292 the round point's length,
 pointer and slot; 293 to 295 `eq_table`'s arguments; 281 to 283 also the `CH` stub's registers;
-300 to 329 the last round's fold; 330 to 345 its dispatch; from 380 a walk's divisions' quotients
+1700 to 1729 the trees' states' words (`wTrees 0`, on the cuts from `rl` to `eqA`; the edges into
+`rl` set them, the others keep them); 300 to 329 the last round's fold; 330 to 345 its dispatch; from 380 a walk's divisions' quotients
 and remainders (`afterDiv`).
 -/
 
@@ -67,46 +68,6 @@ def cutL (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := []) (rs :
     (task : Sym := .lit 0) : Cut2 :=
   cutB i regs (wLoop ++ words) (psR ++ rs) (psA ++ al) ro born (retOf i) dirty task
 
-/-- The round, in RBX. -/
-def rd : Reg64 × Sym := (.rbx, v 280)
-
-/-- `.LCPI384_6`'s two words (region 16), the reduction table. -/
-def lcpi6 : List Sym := ((constW 10).filter (·.r == 16)).map (·.v)
-
-/-- The batch's turn `j`. -/
-def bt (j : Nat) : Cut2 :=
-  { cutL 5277 [rd, (.rcx, .lit (24 * j)), (.rax, v 281)] with
-    vregs := [(.mm0, [v 282, v 283]), (.mm1, [v 284, v 285]), (.mm2, [v 286, v 287]),
-      (.mm3, [v 288, v 289]), (.mm11, lcpi6)] }
-
-/-- After an `add_scalar` of a coefficient (back at `i`). -/
-def asR (i : Nat) : Cut2 := cutL i [rd, (.r14, v 3)]
-
-/-- The challenge at `2256`. -/
-def dx : Cut2 := cutL 5414 [rd]
-
-/-- The round point's pointer and length (`2192`, `2200`), the slot at its end (own region 1, born). -/
-def pu : Cut2 :=
-  cutL 5420 [rd, (.r14, v 290)] [⟨8, 2192, 8, v 291⟩, ⟨8, 2200, 8, v 290⟩] [(292, 24)]
-    [(LayoutTables.Pair.slotAt 291 290, own 1, 0)] (born := [own 1])
-
-/-- After `eq_table` of the point's tail: R12 the tail, R14 its length, R15 `loBits`. -/
-def eqr : Cut2 := cutL 5454 [(.r12, v 293), (.r14, v 294), (.r15, v 295)]
-
-/-- The last round's fold of tree `t`. -/
-def ft (t : Nat) : Cut2 := cutL 5485 [(.rbx, .lit (104 * t))]
-
-/-- The transcript part's stops: its cuts, the next ones, the panic `.LBB384_1109` (9091). -/
-def stopsA : List Nat := [5159, 5277, 5391, 5394, 5397, 5400, 5414, 5420, 5454, 5468, 5485, 6184, 9091]
-
-/-! ### The last round's fold of tree `t` (`tree.fold(challenge)`, `gkr.rs:911`)
-
-`leave_groups`, the new values' block (`__rust_alloc`, 24 bytes a value, `8` when empty), the
-identity's runs halved (`(lo - lo / 2, hi / 2)`, the empty ones dropped: a first loop to the first
-kept run, `malloc(64)`, a second loop pushing onto the `Vec` at `1472`, through
-`__rust_realloc`/`__rust_alloc` when full), `fold_scalar`'s windows (serial below `16384` values,
-else the `chunks_mut` job's dispatch), the four values left over, the old values' and runs' frees. -/
-
 /-- Tree `t`'s state's offset in the local area (`1808 + 104 t`). -/
 def tb (t : Nat) : Nat := 1808 + 104 * t
 
@@ -122,6 +83,48 @@ index of `o` in `stOffs`. -/
 def wTrees (k : Nat) : List Write :=
   ((List.range 3).filter (k ≤ ·)).flatMap fun t =>
     stOffs.zipIdx.map fun (o, i) => ⟨8, tb t + o, 8, v (1700 + 10 * t + i)⟩
+
+/-- The round, in RBX. -/
+def rd : Reg64 × Sym := (.rbx, v 280)
+
+/-- `.LCPI384_6`'s two words (region 16), the reduction table. -/
+def lcpi6 : List Sym := ((constW 10).filter (·.r == 16)).map (·.v)
+
+/-- The batch's turn `j`. -/
+def bt (j : Nat) : Cut2 :=
+  { cutL 5277 [rd, (.rcx, .lit (24 * j)), (.rax, v 281)] (wTrees 0) with
+    vregs := [(.mm0, [v 282, v 283]), (.mm1, [v 284, v 285]), (.mm2, [v 286, v 287]),
+      (.mm3, [v 288, v 289]), (.mm11, lcpi6)] }
+
+/-- After an `add_scalar` of a coefficient (back at `i`). -/
+def asR (i : Nat) : Cut2 := cutL i [rd, (.r14, v 3)] (wTrees 0)
+
+/-- The challenge at `2256`. -/
+def dx : Cut2 := cutL 5414 [rd] (wTrees 0)
+
+/-- The round point's pointer and length (`2192`, `2200`), the slot at its end (own region 1, born). -/
+def pu : Cut2 :=
+  cutL 5420 [rd, (.r14, v 290)] ([⟨8, 2192, 8, v 291⟩, ⟨8, 2200, 8, v 290⟩] ++ wTrees 0) [(292, 24)]
+    [(LayoutTables.Pair.slotAt 291 290, own 1, 0)] (born := [own 1])
+
+
+/-- The last round's fold of tree `t`. -/
+def ft (t : Nat) : Cut2 := cutL 5485 [(.rbx, .lit (104 * t))]
+
+/-- The transcript part's stops: its cuts, the next ones, the panic `.LBB384_1109` (9091). -/
+def stopsA : List Nat := [5159, 5277, 5391, 5394, 5397, 5400, 5414, 5420, 5454, 5468, 5485, 6184, 9091]
+
+/-! ### The last round's fold of tree `t` (`tree.fold(challenge)`, `gkr.rs:911`)
+
+`leave_groups`, the new values' block (`__rust_alloc`, 24 bytes a value, `8` when empty), the
+identity's runs halved (`(lo - lo / 2, hi / 2)`, the empty ones dropped: a first loop to the first
+kept run, `malloc(64)`, a second loop pushing onto the `Vec` at `1472`, through
+`__rust_realloc`/`__rust_alloc` when full), `fold_scalar`'s windows (serial below `16384` values,
+else the `chunks_mut` job's dispatch), the four values left over, the old values' and runs' frees. -/
+
+/-- After `eq_table` of the point's tail: R12 the tail, R14 its length, R15 `loBits`; the trees'
+states (`wTrees 0`, as from `rl` on), which part c's frees read. -/
+def eqr : Cut2 := cutL 5454 [(.r12, v 293), (.r14, v 294), (.r15, v 295)] (wTrees 0)
 
 /-- The values' length after `leave_groups` (304). -/
 def n : Sym := v 304
@@ -426,29 +429,32 @@ def loQ : Sym := .bin .shr .W64 loLen (.lit 3)
 length (`eqr`'s R14) at 160. -/
 def wA : List Write := [⟨8, 224, 8, loLen⟩, ⟨8, 128, 8, loQ⟩, ⟨8, 160, 8, v 294⟩]
 
+/-- Before `leave_groups`: also the trees' states (`wTrees 0`). -/
+def wAT : List Write := wA ++ wTrees 0
+
 /-- `eqr`'s R12, R15: the point's tail and `loBits`. -/
 def eA : List (Reg64 × Sym) := [(.r12, v 293), (.r15, v 295)]
 
 /-- After `posix_memalign` (5468): EAX its status (1001), RBX the `lo` table (1002), the block's
 bytes at 96 (1003). -/
-def pmA : Cut2 := cutL 5468 ([(.rax, v 1001), (.rbx, v 1002)] ++ eA) (wA ++ [⟨8, 96, 8, v 1003⟩])
+def pmA : Cut2 := cutL 5468 ([(.rax, v 1001), (.rbx, v 1002)] ++ eA) (wAT ++ [⟨8, 96, 8, v 1003⟩])
 
 /-- `.LBB384_713` (6189): R14 the block (1004, or none). -/
-def j713 : Cut2 := cutL 6189 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) (wA ++ [⟨8, 96, 8, v 1003⟩])
+def j713 : Cut2 := cutL 6189 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) (wAT ++ [⟨8, 96, 8, v 1003⟩])
 
 /-- The copy loop (`.LBB384_715`, 6194): RAX the turn's end (1005), RCX the turns left (1006); the
 turn's 192 bytes of the table (own region 1, read-only, ghost 1007) and of the block (own region 2,
 born, ghost 1008, 32-aligned: the block is 64-aligned and a turn 192 bytes), each `160` below
 `base + RAX`. -/
 def cpA : Cut2 :=
-  let c := cutL 6194 ([(.rax, v 1005), (.rcx, v 1006), (.rbx, v 1002), (.r14, v 1004)] ++ eA) wA
+  let c := cutL 6194 ([(.rax, v 1005), (.rcx, v 1006), (.rbx, v 1002), (.r14, v 1004)] ++ eA) wAT
     [(1007, 192), (1008, 192)]
     [(.bin .add .W64 (v 1002) (v 1005), own 1, 160), (.bin .add .W64 (v 1004) (v 1005), own 2, 160)]
     [own 1] [own 2]
   { c with bounds := c.bounds ++ [alignFact (own 2) 32] }
 
 /-- `.LBB384_716` (6228): R14 the block (1004, or the dangling `64`). -/
-def j716 : Cut2 := cutL 6228 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) wA
+def j716 : Cut2 := cutL 6228 ([(.rbx, v 1002), (.r14, v 1004)] ++ eA) wAT
 
 /-- The `SplitEq` at 1728: `lo` (the `lo` table's block, the table's pointer, its length), `hi`
 (1009 to 1011, `eq_table`'s), `loBits`, the groups (twice) and the block. -/
@@ -460,7 +466,7 @@ def wSE : List Write :=
 /-- After `eq_table` of the point's head (6237): R12 the `lo` table's block (`1472`, 1012). -/
 def eqA : Cut2 :=
   cutL 6237 [(.rbx, v 1002), (.r12, v 1012), (.r14, v 1004), (.r15, v 295)]
-    (wA ++ [⟨8, 1752, 8, v 1009⟩, ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩])
+    (wAT ++ [⟨8, 1752, 8, v 1009⟩, ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩])
 
 /-- After each `leave_groups` (6359, 6361, 6363). -/
 def lgA (i : Nat) : Cut2 := cutL i [] (wA ++ wSE)
@@ -514,7 +520,7 @@ end RL
 open RL in
 /-- **`RL`'s head** (`.LBB384_589`, directive 5159), `Q`'s exit and the back edge's target: RBX
 `round` (280). -/
-def rl : Cut2 := cutL 5159 [rd]
+def rl : Cut2 := cutL 5159 [rd] (wTrees 0)
 
 end
 

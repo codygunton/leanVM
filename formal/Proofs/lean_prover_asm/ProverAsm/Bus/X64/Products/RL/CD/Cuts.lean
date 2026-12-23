@@ -28,7 +28,8 @@ next tree `k` (1 to 3), a literal, so that its read of the next count (`1416 + 8
 
 Ghosts: tree `t`'s `1200 + 10 t + k`: `k = 0` to `4` its descriptor's words, `5` its halved
 count, `7` its groups' block's pointer (`6` unused), `8` its count before halving; 1230 to 1232
-`posix_memalign`'s status, block and bytes; 1233 a `free`'s block. Part d: 1300 to 1308 the
+`posix_memalign`'s status, block and bytes (1233 unused); `1700 + 10 t + i` tree `t`'s state's words
+(`wSt`; `i = 7`, `8` its groups' `Vec`'s capacity and old block, which its `free` reads). Part d: 1300 to 1308 the
 coarsened runs' `Vec`s, 1309 R13 from the chunks' loop on, 1310 to 1312 the chunks' `Vec`, 1313
 to 1315 the challenge, 1316 and 1317 tree 0's runs at its `coarsen`; the chunks' loop: 1320 the
 block, 1321 the groups left, 1324 the chunk's start, 1325 the length, 1326 the slot's offset plus
@@ -80,46 +81,55 @@ def hR : List (Reg64 × Sym) := [(.r14, g 0 5), (.r13, g 1 5), (.rbx, g 2 5)]
 def pmR : List (Reg64 × Sym) := [(.rax, v 1230), (.r15, v 1232)]
 def pmW : List Write := [⟨8, 672, 8, v 1231⟩]
 
-/-- **Part c's entry** (`.LBB384_719`'s body, 6253), from part a's `eqA`. -/
-def c0 : Cut2 := cutL 6253 [] wSE
+/-- The trees' states (`wTrees 0`) but the groups' `Vec`s (capacity and pointer, `tb t + 48`, `+ 56`)
+of the trees before `k`, whose old blocks are freed or kept by then. -/
+def wSt (k : Nat) : List Write :=
+  (wTrees 0).filter fun w => (List.range k).all fun t => w.off != tb t + 48 && w.off != tb t + 56
+
+/-- **Part c's entry** (`.LBB384_719`'s body, 6253), from part a's `eqA`: the trees' states too
+(`wTrees 0`), which the `free`s read. -/
+def c0 : Cut2 := cutL 6253 [] (wSE ++ wTrees 0)
 
 /-- The counts before halving (`.LBB384_721`, 6312; ghosts `1200 + 10 t + 8`), RSI `2^63`, the
-descriptors written. -/
+descriptors written, the trees' states. -/
 def h721 : Cut2 :=
   cutL 6312 [(.r14, g 0 8), (.r13, g 1 8), (.rbx, g 2 8), (.rsi, .lit 9223372036854775808)]
-    (wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩])
+    (wSE ++ wDesc 0 ++ wDesc 1 ++ wDesc 2 ++ [⟨8, 160, 8, g 0 3⟩, ⟨8, 224, 8, g 0 4⟩] ++ wTrees 0)
 
 /-- Tree 0: after the old block's `free` (`.LBB384_724`, 6335). -/
-def fr0 : Cut2 := withRet (cutL 6335 hR wC0) 6352
+def fr0 : Cut2 := withRet (cutL 6335 hR (wC0 ++ wSt 1)) 6352
 
-/-- The old block's `free` (6334, 7248, 7306), a stop of its own: RDI the block (1233). -/
-def cf0 : Cut2 := withRet (cutL 6334 (hR ++ [(.rdi, v 1233)]) wC0) 6335
+/-- The old block's `free` (6334, 7248, 7306), a stop of its own: RAX the groups' capacity, RDI
+their block, the tree's state's words (ghosts `1700 + 10 t + 7`, `+ 8`). -/
+def cf0 : Cut2 := withRet (cutL 6334 (hR ++ [(.rax, v 1707), (.rdi, v 1708)]) (wC0 ++ wSt 0)) 6335
 
 /-- Tree 0: after `posix_memalign` (6352). -/
-def pm0 : Cut2 := cutL 6352 (hR ++ pmR) (wC0 ++ grp0 0 ++ pmW)
+def pm0 : Cut2 := cutL 6352 (hR ++ pmR) (wC0 ++ grp0 0 ++ pmW ++ wSt 1)
 
 /-- Tree 1: after the old block's `free` (`.LBB384_863`, 7249): R12 tree 0's block. -/
-def fr1 : Cut2 := withRet (cutL 7249 (hR ++ [(.r12, g 0 7)]) (wC0 ++ grp 0)) 7267
+def fr1 : Cut2 := withRet (cutL 7249 (hR ++ [(.r12, g 0 7)]) (wC0 ++ grp 0 ++ wSt 2)) 7267
 
 /-- Tree 1's old block's `free` (7248). -/
-def cf1 : Cut2 := withRet (cutL 7248 (hR ++ [(.r12, g 0 7), (.rdi, v 1233)]) (wC0 ++ grp 0)) 7249
+def cf1 : Cut2 :=
+  withRet (cutL 7248 (hR ++ [(.r12, g 0 7), (.rax, v 1717), (.rdi, v 1718)]) (wC0 ++ grp 0 ++ wSt 1)) 7249
 
 /-- Tree 1: after `posix_memalign` (7267): tree 0's block at 96. -/
-def pm1 : Cut2 := cutL 7267 (hR ++ pmR) (wC0 ++ grp 0 ++ grp0 1 ++ [⟨8, 96, 8, g 0 7⟩] ++ pmW)
+def pm1 : Cut2 := cutL 7267 (hR ++ pmR) (wC0 ++ grp 0 ++ grp0 1 ++ [⟨8, 96, 8, g 0 7⟩] ++ pmW ++ wSt 2)
 
 /-- Tree 2: after the old block's `free` (`.LBB384_878`, 7307): tree 1's block at 48. -/
 def fr2 : Cut2 :=
-  withRet (cutL 7307 (hR ++ [(.r12, g 0 7)]) (wC0 ++ grp 0 ++ grp 1 ++ [⟨8, 48, 8, g 1 7⟩])) 7325
+  withRet (cutL 7307 (hR ++ [(.r12, g 0 7)]) (wC0 ++ grp 0 ++ grp 1 ++ [⟨8, 48, 8, g 1 7⟩] ++ wSt 3)) 7325
 
 /-- Tree 2's old block's `free` (7306). -/
 def cf2 : Cut2 :=
-  withRet (cutL 7306 (hR ++ [(.r12, g 0 7), (.rdi, v 1233)]) (wC0 ++ grp 0 ++ grp 1 ++ [⟨8, 48, 8, g 1 7⟩]))
+  withRet (cutL 7306 (hR ++ [(.r12, g 0 7), (.rax, v 1727), (.rdi, v 1728)])
+    (wC0 ++ grp 0 ++ grp 1 ++ [⟨8, 48, 8, g 1 7⟩] ++ wSt 2))
     7307
 
 /-- Tree 2: after `posix_memalign` (7325). -/
 def pm2 : Cut2 :=
   cutL 7325 (hR ++ pmR)
-    (wC0 ++ grp 0 ++ grp 1 ++ grp0 2 ++ [⟨8, 48, 8, g 1 7⟩, ⟨8, 96, 8, g 0 7⟩] ++ pmW)
+    (wC0 ++ grp 0 ++ grp 1 ++ grp0 2 ++ [⟨8, 48, 8, g 1 7⟩, ⟨8, 96, 8, g 0 7⟩] ++ pmW ++ wSt 3)
 
 /-- The three groups' blocks. -/
 def wG : List Write := grp 0 ++ grp 1 ++ grp 2
@@ -127,7 +137,7 @@ def wG : List Write := grp 0 ++ grp 1 ++ grp 2
 /-- **Part d's entry** (`.LBB384_890`, 7429): R12, RCX, RAX the three blocks, RSI `2^63`. -/
 def d0 : Cut2 := withRet (
   cutL 7429 (hR ++ [(.r12, g 0 7), (.rcx, g 1 7), (.rax, g 2 7), (.rsi, .lit 9223372036854775808)])
-    (wC0 ++ wG)) 7500
+    (wC0 ++ wG ++ wSt 3)) 7500
 
 /-- The chunks' words: the blocks at 2312, the bounds at 160 (`2^60 - 1`) and 224 (`2^63 - 8`). -/
 def wD : List Write :=
@@ -223,9 +233,9 @@ def gsFr1 : List (Nat × Src) := gsH ++ [(1207, .reg .r12)]
 def gsPm1 : List (Nat × Src) := gsH ++ [(1207, .word 96), (1232, .reg .r15)]
 def gsFr2 : List (Nat × Src) := gsH ++ [(1207, .reg .r12), (1217, .word 48)]
 def gsPm2 : List (Nat × Src) := gsH ++ [(1207, .word 96), (1217, .word 48), (1232, .reg .r15)]
-def gsCf0 : List (Nat × Src) := gsH ++ [(1233, .reg .rdi)]
-def gsCf1 : List (Nat × Src) := gsFr1 ++ [(1233, .reg .rdi)]
-def gsCf2 : List (Nat × Src) := gsFr2 ++ [(1233, .reg .rdi)]
+def gsCf0 : List (Nat × Src) := gsH
+def gsCf1 : List (Nat × Src) := gsFr1
+def gsCf2 : List (Nat × Src) := gsFr2
 def gsD0 : List (Nat × Src) := gsH ++ [(1207, .reg .r12), (1217, .reg .rcx), (1227, .reg .rax)]
 
 /-- Into `chA k`, `chL k`, `chG k`, `co0`. -/
