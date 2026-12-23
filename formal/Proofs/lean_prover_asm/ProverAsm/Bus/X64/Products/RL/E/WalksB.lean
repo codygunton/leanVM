@@ -50,6 +50,7 @@ sym_walk_shared wC965 := run code jumpTargets stopsE (c965).i (c965).S
 sym_walk_shared wFw2 := run code jumpTargets stopsE (fw2).i (fw2).S
 sym_walk_shared wJ969 := run code jumpTargets stopsE (j969).i (j969).S
 sym_walk_shared wRd := run code jumpTargets stopsE (rd).i (rd).S
+sym_walk_shared wC975 := run code jumpTargets stopsE (c975).i (c975).S
 
 theorem okLk8544 : eOk (lk 8544) (run code jumpTargets stopsE (lk 8544).i (lk 8544).S) = true := by
   rw [wLk8544]; decide +kernel
@@ -126,27 +127,44 @@ theorem okJ969 : eOk (j969) (run code jumpTargets stopsE (j969).i (j969).S) = tr
 theorem okRd : eOk (rd) (run code jumpTargets stopsE (rd).i (rd).S) = true := by
   rw [wRd]; decide +kernel
 
-/-! ### `j969`: to the slots' reduction (`rd`), the teardown, or `free` of the slots' block -/
+theorem okC975 : eOk (c975) (run code jumpTargets stopsE (c975).i (c975).S) = true := by
+  rw [wC975]; decide +kernel
 
-theorem weJ969 : walkR j969 [cutF 8350] [cutF 8350] (fun C => callee C.i) [rd.i] eStops
-    (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+/-! ### `j969` and the reduction (`zOk`, `zLk`): to `c975`, or the slots' reduction (`rd`) -/
+
+theorem zoJ969 : zOk j969 [c975, rd] (run code jumpTargets stopsE (j969).i (j969).S) = true := by
   rw [wJ969]; decide +kernel
 
-theorem crJ969 : callR j969 (cutF 8350) (fun C => callee C.i) [(.rdi, .var 1407)]
-    (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+theorem zlJ969 : zLk j969 j969Spec (run code jumpTargets stopsE (j969).i (j969).S) = true := by
   rw [wJ969]; decide +kernel
 
-theorem lbJ969 : lbOk (cutF 8350) "free" (run code jumpTargets stopsE (j969).i (j969).S) = true := by
-  rw [wJ969]; decide +kernel
+theorem zoRd : zOk rd [rd, c975] (run code jumpTargets stopsE (rd).i (rd).S) = true := by
+  rw [wRd]; decide +kernel
 
-theorem glJ969 : glOk eKeep j969 [cutF 8350] [cutF 8350] (fun C => callee C.i)
-    (run code jumpTargets stopsE (j969).i (j969).S) = true := by
-  rw [wJ969]; decide +kernel
+theorem zlRd : zLk rd rdSpec (run code jumpTargets stopsE (rd).i (rd).S) = true := by
+  rw [wRd]; decide +kernel
 
-/-- `j969`: to the teardown with the capacity `0`, to `free` with it not. -/
-theorem slJ969 : (cdOk (atN 8350) (cCap, true) (run code jumpTargets stopsE (j969).i (j969).S) &&
-    cdOk (callN 8350) (cCap, false) (run code jumpTargets stopsE (j969).i (j969).S)) = true := by
-  rw [wJ969]; decide +kernel
+/-! ### `c975`: the teardown, or `free` of the slots' block -/
+
+theorem weC975 : walkR c975 [cutF 8350] [cutF 8350] (fun C => callee C.i) [] eStops
+    (run code jumpTargets stopsE (c975).i (c975).S) = true := by
+  rw [wC975]; decide +kernel
+
+theorem crC975 : callR c975 (cutF 8350) (fun C => callee C.i) [(.rdi, .var 1407)]
+    (run code jumpTargets stopsE (c975).i (c975).S) = true := by
+  rw [wC975]; decide +kernel
+
+theorem lbC975 : lbOk (cutF 8350) "free" (run code jumpTargets stopsE (c975).i (c975).S) = true := by
+  rw [wC975]; decide +kernel
+
+theorem glC975 : glOk eKeep c975 [cutF 8350] [cutF 8350] (fun C => callee C.i)
+    (run code jumpTargets stopsE (c975).i (c975).S) = true := by
+  rw [wC975]; decide +kernel
+
+/-- `c975`: to the teardown with the capacity `0`, to `free` with it not. -/
+theorem slC975 : (cdOk (atN 8350) (cCap, true) (run code jumpTargets stopsE (c975).i (c975).S) &&
+    cdOk (callN 8350) (cCap, false) (run code jumpTargets stopsE (c975).i (c975).S)) = true := by
+  rw [wC975]; decide +kernel
 
 end
 

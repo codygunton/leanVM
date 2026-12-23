@@ -118,6 +118,45 @@ theorem weTq : walkR tq [zs] [pm] (fun C => callee C.i) [] eStops (run code jump
 theorem lbTq : lbOk pm "posix_memalign" (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   rw [wTq]; decide +kernel
 
+/-- `c967` (no panic leaf): to `j969` with no chunk, else `drain_into_slots` (the vertical fold's trampoline) on
+the job's view (RDI 1680), all its chunks (RSI `0`, RDX 1401), back at `j969`. -/
+theorem weC967 : walkR c967 [j969] [j969] (fun C => callee C.i) [] []
+    (run code jumpTargets stopsE (c967).i (c967).S) = true := by
+  rw [wC967]; decide +kernel
+
+theorem glC967 : glOk eKeep c967 [j969] [j969] (fun C => callee C.i)
+    (run code jumpTargets stopsE (c967).i (c967).S) = true := by
+  rw [wC967]; decide +kernel
+
+theorem lbC967 : lbOk j969 (trampoline 0) (run code jumpTargets stopsE (c967).i (c967).S) = true := by
+  rw [wC967]; decide +kernel
+
+theorem crC967 : callR c967 j969 (fun C => callee C.i) [(.rdi, .ptr 8 1680), (.rsi, .lit 0), (.rdx, BIN.v 1401)]
+    (run code jumpTargets stopsE (c967).i (c967).S) = true := by
+  rw [wC967]; decide +kernel
+
+theorem cdC967 : cdOk (callN j969.i) (c1401, false) (run code jumpTargets stopsE (c967).i (c967).S) = true := by
+  rw [wC967]; decide +kernel
+
+/-- `sl` (no panic leaf): `vertical::fold`'s task on the chunk (RDX 1402), its environment at 1344 (RSI), its results at
+672 (RDI), back at `sf`. -/
+theorem weSl : walkR sl [] [sf] (fun C => callee C.i) [] [] (run code jumpTargets stopsE (sl).i (sl).S) = true := by
+  rw [wSl]; decide +kernel
+
+theorem glSl : glOk eKeep sl [] [sf] (fun C => callee C.i) (run code jumpTargets stopsE (sl).i (sl).S) = true := by
+  rw [wSl]; decide +kernel
+
+theorem lbSl : lbOk sf vFoldLabel (run code jumpTargets stopsE (sl).i (sl).S) = true := by
+  rw [wSl]; decide +kernel
+
+theorem crSl : callR sl sf (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .ptr 8 1344), (.rdx, BIN.v 1402)]
+    (run code jumpTargets stopsE (sl).i (sl).S) = true := by
+  rw [wSl]; decide +kernel
+
+/-- The leaf at the call writes only its return slot. -/
+theorem liC967 : limIn (callN j969.i) [(9, 0, 8)] (run code jumpTargets stopsE (c967).i (c967).S) = true := by
+  rw [wC967]; decide +kernel
+
 theorem crTq : callR tq pm (fun C => callee C.i) [(.rdi, .ptr 8 672), (.rsi, .lit 128), (.rdx, r384 sN)]
     (run code jumpTargets stopsE (tq).i (tq).S) = true := by
   rw [wTq]; decide +kernel

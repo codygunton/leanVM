@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.RL.E.Cuts
 public import ProverAsm.Bus.X64.Products.Defs
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.Drain
 
 /-!
 # `gkr::prove_products_with`: `RL`'s part e's dispatch sites, the job's words
@@ -16,7 +17,8 @@ The words part e's cuts hold for its three dispatch sites, from the local area's
 
 `envW_ptrs`: the environment's seven pointers (`VFoldEnvAt`'s); `jobY_words`: the view's words;
 `jobY_inv`: `SlotView.Inv` from them and the slots' block's facts, the premise of the job's
-`SlotJobSpec` (`VFoldJobSpec`) at 8040 and 8129.
+`SlotJobSpec` (`VFoldJobSpec`) at 8040 and 8129. `slot_inline`: the dispatcher's own call of a
+`SlotJobSpec` trampoline on one claim of every task (8129), as worker `w0` below the slots' count.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.E
@@ -55,9 +57,6 @@ def wJob : List Write :=
     ⟨8, 1688, 8, .ptr 8 2448⟩, ⟨8, 2448, 8, .ptr 8 2128⟩]
 
 theorem wJob_wQ : ∀ w ∈ wJob, w ∈ wQ := by decide
-
-theorem off_off (a : BitVec 64) (i j : Nat) : off (off a i) j = off a (i + j) := by
-  rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- A byte at `o` of the local area at `l`, its 3072 bytes not wrapping around. -/
 theorem off_toNat {l : BitVec 64} (hl : NoWrap l 3072) {o : Nat} (ho : o < 3072) :
@@ -151,6 +150,39 @@ theorem jobY_words (hA : At2 k m0 fsz Out H c P g st) (hw : ∀ w ∈ wJob, w �
   · simpa [Sym.eval, BitVec.ofInt_ofNat, off] using kw (r := 8) (o := 2448) (s := .ptr 8 2128) (by decide)
 
 end
+
+/-- A `SlotJobSpec` job's invariant: the view's, the constants, the environment read from `inputs`,
+the inputs and the outputs `W` apart from the slots, mapped. -/
+def SlotInv [Kraken.Labels] (y : SlotView) (P : DataMem → Prop) (inputs W : BitVec 64 → Prop) (d : DataMem) : Prop :=
+  y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧ (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧
+    (∀ p, W p → ¬ y.Slots p) ∧ ∀ p, inputs p ∨ W p → (d.get? p).isSome
+
+/-- A `SlotJobSpec` job's bytes: the view's (`SlotView.J`), the constants, the inputs, the outputs. -/
+def SlotJ [Kraken.Labels] (y : SlotView) (cell : BitVec 64) (inputs W : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
+  y.J cell p ∨ RodataBytes p ∨ inputs p ∨ W p
+
+/-- **The dispatcher's own claim of a `SlotJobSpec` job** (trampoline `i`, `tasks` tasks): the
+claim `⟨0, tasks, w0⟩` of every task by worker `w0` below the slots' count `y.T`, from the runtime at
+`σ` and the scratches holding `lines`, the job's bytes and the stack off the runtime's state; no heap
+of the job's own (`heapPre_nil`). It returns with the claim's effect (its tasks' outputs, its slot's
+values, outside `RtFrame`) and the runtime gone to some `σ'` and `lines'` (`RtStep`), or stops. -/
+theorem slot_inline [Host] {rt : Runtime} {S dtp : Nat} {cell : BitVec 64} {i : Fin 6} {y : SlotView}
+    {vt : BitVec 64} {tasks : Nat} {P : DataMem → Prop} {inputs : BitVec 64 → Prop} {val : Nat → List LeanVM.Parameters.E}
+    {out : Nat → DataMem → DataMem} {W : BitVec 64 → Prop}
+    (hj : SlotJobSpec rt S dtp cell i y vt tasks P inputs val out W) (hpos : 0 < tasks) {w0 : Nat}
+    (hw0 : w0 < y.T) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} :
+    SpecOrStop (Kraken.label! (trampoline i))
+      (fun m ↦ ClaimPre S ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell (SlotInv y P inputs W)
+          (SlotJ y cell inputs W) (fun _ _ ↦ True) ⟨0, tasks, w0⟩ m ∧ ProverAsm.Runtime.RtAt rt σ m.dmem ∧
+        TlsScratch σ y.T tbs dtp lines m.dmem ∧
+        ∀ p, SlotJ y cell inputs W p ∨ scratchRet m S p → OffRt σ y.T tbs dtp lines p)
+      (fun m m' ↦ ∃ σ' lines', ClaimPost S (fun c d ↦ y.slotEff val c (loopEff out c d)) Eq σ σ' y.T lines lines'
+          ⟨0, tasks, w0⟩ m m' ∧ RtStep rt y.T tbs dtp σ lines σ' lines' m m') := by
+  intro m hP
+  refine (hj tbs ⟨0, tasks, w0⟩ ⟨hpos, le_rfl, hw0⟩ σ lines m
+    ⟨hP.1, heapPre_nil, hP.2.1, hP.2.2.1, hP.2.2.2⟩).mono fun _ h => h.imp_left ?_
+  rintro ⟨hpc, hsp, σ', lines', hc, hs, -⟩
+  exact ⟨hpc, hsp, σ', lines', hc, hs⟩
 
 end
 

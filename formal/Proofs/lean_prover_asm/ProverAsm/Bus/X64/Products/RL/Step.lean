@@ -378,18 +378,37 @@ theorem rlKeep_PRG {j : Nat} (h : PRG j) : rlKeep j = true := by
   omega
 
 omit [Host] in
-/-- A byte of `IN_TASK`'s range at a `Plain` cut is ghost 41. -/
-theorem Plain.task_eq [Host] {k : Nat} {A : Cut2} (hAp : Plain A) {g : Nat → BitVec 64} {d : MachineData}
-    {x : BitVec 64} (hx : InLim (A.envAt k g d) [(24, 0, 1)] x) : x = g 41 := by
+/-- The regions of a cut of `RL` from `cut3`'s on: `IN_TASK`'s byte at 24, the `ProverState` at 25. -/
+theorem rsP_24 {t : List (Nat × Nat)} : (baseRs ++ constRs ++ (taskG, 1) :: psR ++ t)[24]? = some (41, 1) := by
+  rw [List.append_assoc, List.getElem?_append_right (by rw [baseRs_constRs_length]),
+    baseRs_constRs_length]; rfl
+
+omit [Host] in
+theorem rsP_25 {t : List (Nat × Nat)} : (baseRs ++ constRs ++ (taskG, 1) :: psR ++ t)[25]? = some (3, 288) := by
+  rw [List.append_assoc, List.getElem?_append_right (by rw [baseRs_constRs_length]; omega),
+    baseRs_constRs_length]; rfl
+
+omit [Host] in
+/-- A byte of `IN_TASK`'s range at a cut whose regions start with `RL`'s is ghost 41. -/
+theorem task_eq_rs [Host] {k : Nat} {A : Cut2} (hrs : ∃ t, A.rs = baseRs ++ constRs ++ (taskG, 1) :: psR ++ t)
+    {g : Nat → BitVec 64} {d : MachineData} {x : BitVec 64} (hx : InLim (A.envAt k g d) [(24, 0, 1)] x) :
+    x = g 41 := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hx
   simp only [List.mem_singleton] at hq
   subst hq
+  obtain ⟨t, ht⟩ := hrs
   have e : (A.envAt k g d).regions[24]? = some (g 41, 1) := by
     show (A.regions g)[24]? = _
-    rw [Cut.regions_get, hAp.rs, rs_24]; rfl
+    rw [Cut.regions_get, ht, rsP_24]; rfl
   rw [e] at hb
   obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
   exact BitVec.eq_of_toNat_eq (by dsimp only at h1 h2; omega)
+
+omit [Host] in
+/-- A byte of `IN_TASK`'s range at a `Plain` cut is ghost 41. -/
+theorem Plain.task_eq [Host] {k : Nat} {A : Cut2} (hAp : Plain A) {g : Nat → BitVec 64} {d : MachineData}
+    {x : BitVec 64} (hx : InLim (A.envAt k g d) [(24, 0, 1)] x) : x = g 41 :=
+  task_eq_rs ⟨[], by rw [hAp.rs, List.append_nil]⟩ hx
 
 /-- **A leaf between two `Plain` cuts that writes only the stack and `IN_TASK`'s byte, `PR`
 carried**: its edge's check `hok` on the ranges `lim` (each in the stack, `IN_TASK`'s byte or on a
@@ -965,17 +984,6 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
-
-omit [Host] in
-/-- The regions of a cut of `RL` from `cut3`'s on: `IN_TASK`'s byte at 24, the `ProverState` at 25. -/
-theorem rsP_24 {t : List (Nat × Nat)} : (baseRs ++ constRs ++ (taskG, 1) :: psR ++ t)[24]? = some (41, 1) := by
-  rw [List.append_assoc, List.getElem?_append_right (by rw [baseRs_constRs_length]),
-    baseRs_constRs_length]; rfl
-
-omit [Host] in
-theorem rsP_25 {t : List (Nat × Nat)} : (baseRs ++ constRs ++ (taskG, 1) :: psR ++ t)[25]? = some (3, 288) := by
-  rw [List.append_assoc, List.getElem?_append_right (by rw [baseRs_constRs_length]; omega),
-    baseRs_constRs_length]; rfl
 
 /-- **A cut's regions up to the `ProverState` are no memory a call may change**: the regions of a
 standard cut whose first 26 are `Plain`'s (`hrs`), none born but the local area, the return slot and
