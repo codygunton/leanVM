@@ -9,6 +9,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Ok
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Xor.Body.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Jump.Assemble
+public import ProverX64V3Clmul.Execute.WalkMem.E5.OpOk
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Conflict
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Extend
 public import ProverX64V3Clmul.Execute.WalkMem.E2.Callee.LogMiss
@@ -24,12 +25,13 @@ import ProverAsm.Heavy
   each with the stack its own frame leaves.
 - `OpenHandlers`: what is not proved yet. The handlers with no proof, each typed by its
   `HintOk`/`OpOk` instance: the hints `FrameAddress` to `Log2Ceil` (tags `0`–`8`),
-  `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`), and the op
-  `KECCAK` (`5`). The open pieces of the proved handlers: `XOR`'s and `MUL`'s (`QuotOk`, `QPutOk`,
-  `NewChunkXOk`) and `JUMP`'s (`TakenOk`).
+  `DigitDecomposeExp` (`11`), `Inverse` (`14`), `Print` (`15`). The open pieces of the proved
+  handlers: `XOR`'s and `MUL`'s (`QuotOk`, `QPutOk`, `NewChunkXOk`), `JUMP`'s (`TakenOk`) and
+  `KECCAK`'s around its inlined `keccak_f` (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `BitDecompose` (`9`),
   `BitDecomposeExp` (`10`), `WindowsExp` (`12`), `FieldLimbs` (`13`); `XOR` and `MUL` (`0`, `1`,
-  `opOk_xorMul_of_pieces`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`).
+  `opOk_xorMul_of_pieces`), `SET` (`2`), `DEREF` (`3`), `JUMP` (`4`, `opOk_jump`), `KECCAK` (`5`,
+  `E5.opOk_keccak`).
 - `walk_mem_spec'`: `walk::<Mem>` meets its contract from the callees' list and what is open.
 -/
 
@@ -96,7 +98,8 @@ theorem memHeapBase : MemHeapBaseSpec rt S := by
 end WalkMemCallees
 
 /-- **What is not proved yet**: the handlers with no proof, each its `HintOk`/`OpOk` instance
-(`hintTag`, `opTag`), and the open pieces of `XOR`'s and `MUL`'s handler and of `JUMP`'s. -/
+(`hintTag`, `opTag`), and the open pieces of `XOR`'s and `MUL`'s handler, of `JUMP`'s and of
+`KECCAK`'s. -/
 structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   frameAddress : HintOk K rt S 0
   allocFrames : HintOk K rt S 1
@@ -110,7 +113,7 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
   digitDecomposeExp : HintOk K rt S 11
   inverse : HintOk K rt S 14
   print : HintOk K rt S 15
-  keccak : OpOk K rt S 5
+  keccak : E5.AroundOk K rt S
   quot : E3.Xor.QuotOk K rt S
   qPut : E3.Xor.QPutOk K rt S
   newChunkX : E3.Xor.NewChunkXOk K rt S
@@ -149,7 +152,8 @@ theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees
   · show OpOk K rt S t
     match t, ht with
     | 0, _ => exact hXM.1 | 1, _ => exact hXM.2 | 2, _ => exact hSet | 3, _ => exact hDeref
-    | 4, _ => exact hJump | 5, _ => exact U.keccak | _ + 6, h => exact absurd h (by omega)
+    | 4, _ => exact hJump | 5, _ => exact E5.opOk_keccak U.keccak
+    | _ + 6, h => exact absurd h (by omega)
 
 /-- **`walk::<Mem>` meets its contract**, its code at `k`, from its callees' contracts
 (`WalkMemCallees`) and what is not proved yet (`OpenHandlers`). -/
