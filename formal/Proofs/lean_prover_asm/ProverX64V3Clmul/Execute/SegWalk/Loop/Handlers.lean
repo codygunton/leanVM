@@ -16,6 +16,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Print
 public import ProverX64V3Clmul.Execute.SegWalk.Set.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Jump.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Deref.Lift
+public import ProverX64V3Clmul.Execute.SegWalk.FieldLimbs.Lift
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
 public import ProverX64V3Clmul.Execute.Pop
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Spec
@@ -32,14 +33,14 @@ As `walk::<Mem>`'s (`WalkMem/Handlers.lean`):
   callees' contracts (`malloc`, `memcpy`, `format_inner`) with `144` bytes fewer, its frame.
 - `OpenHandlers`: what is not proved yet, each handler with no proof typed by its
   `HintOk`/`OpOk` instance (`hintTag`, `opTag`): the hints `WitnessStack` (`6`), `WitnessHeap`
-  (`7`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), `FieldLimbs` (`13`), and the op `KECCAK`
-  (`5`).
+  (`7`), `DigitDecomposeExp` (`11`), `WindowsExp` (`12`), and the op `KECCAK` (`5`).
 - `handlersOk`: every handler's obligation. The proved ones: the hints `FrameAddress` (`0`,
   `FrameAddress.hintOk`), `AllocFrames` (`1`, `AllocFrames.hintOk`), `Alloc` (`2`,
   `Alloc.hintOk`), `AllocDyn` (`3`, `AllocDyn.hintOk`), `AllocArm` (`4`, `AllocArm.hintOk`),
   `CellAddress` (`5`, `CellAddress.hintOk`),
   `Log2Ceil` (`8`, `Log2Ceil.hintOk`), `BitDecompose` (`9`,
-  `BitDecompose.hintOk`), `BitDecomposeExp` (`10`, `BitDecomposeExp.hintOk`), `Inverse` (`14`,
+  `BitDecompose.hintOk`), `BitDecomposeExp` (`10`, `BitDecomposeExp.hintOk`), `FieldLimbs`
+  (`13`, `FieldLimbs.hintOk`), `Inverse` (`14`,
   `Inverse.hintOk`) and `Print` (`15`, never entered: `Print.hintOk_print`); `XOR` and `MUL` (`0`,
   `1`, `Arith.arith_ok`); `SET` (`2`, `Set.set_ok`); `DEREF` (`3`, `Deref.deref_ok`) and `JUMP`
   (`4`, `Jump.jump_ok`), both with the program's length law `Jump.PlanLenLaw`.
@@ -171,7 +172,6 @@ structure OpenHandlers (K : WalkKit GPow) (LK : LoopKit) (rt : Runtime) (S : Nat
   witnessHeap : HintOk K LK rt S 7
   digitDecomposeExp : HintOk K LK rt S 11
   windowsExp : HintOk K LK rt S 12
-  fieldLimbs : HintOk K LK rt S 13
   keccak : OpOk K LK rt S 5
 
 /-- **Every handler's obligation**, from the callees' contracts, the program's length law
@@ -201,6 +201,7 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
   have hBE : HintOk K LK rt S 10 :=
     BitDecomposeExp.hintOk C.execErrorNew C.over C.event C.spread C.heapBaseOk hD hSd
+  have hFL : HintOk K LK rt S 13 := FieldLimbs.hintOk C.execErrorNew C.over C.event C.spread
   rintro (⟨t, ht⟩ | ⟨t, ht⟩)
   · show HintOk K LK rt S t
     match t, ht with
@@ -209,7 +210,7 @@ theorem handlersOk {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat}
     | 6, _ => exact U.witnessStack | 7, _ => exact U.witnessHeap | 8, _ => exact hLC
     | 9, _ => exact hBD | 10, _ => exact hBE
     | 11, _ => exact U.digitDecomposeExp | 12, _ => exact U.windowsExp
-    | 13, _ => exact U.fieldLimbs | 14, _ => exact hIv | 15, _ => exact Print.hintOk_print
+    | 13, _ => exact hFL | 14, _ => exact hIv | 15, _ => exact Print.hintOk_print
     | _ + 16, h => exact absurd h (by omega)
   · show OpOk K LK rt S t
     match t, ht with

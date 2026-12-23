@@ -159,6 +159,19 @@ table: `Jump.PlanLenLaw`, a law of the shared objects that `handlersOk` and `wal
 `Deref` (`Deref/Lift.lean`) lifts through `op_post`; the same law bounds its `pc + 2` (the `Pc`
 mode's exponent, a `u32`), and its fields come from `LoopKit.opAt_deref`. Its model step
 (`deref_ok_eq`) generalizes both `g_log_below` results before it uses their machines.
+`FieldLimbs` (`FieldLimbs/Lift.lean`) lifts through `hint_post_hspec`, its fields from
+`LoopKit.hintAt_fieldLimbs`.
+
+## Internal panics
+
+A lifted handler's contract may end at a stop entry the program reaches by its own panic, not a
+callee's or an allocation's failure. User decision 14 (c) excludes such internal panics from the
+end theorem; the end theorem's migration plan turns each into an obligation. The sites:
+
+| handler | site | condition |
+|---|---|---|
+| `FieldLimbs` (`13`) | `.LBB520_1683` (10582), `core::panicking`, from the entry 843 (`Obs/Entry.lean`, `stop10582`) | `len - 1 ≥ 3` as a `u32` (`len = 0` or `len > 3`) |
+| every handler that reads or writes a cell, `Deref` and `FieldLimbs` among the lifted | `.LBB520_898` (9665), `Option::expect_failed` (`Arith/Stop.lean`, `stop898`; `PutKit.panic_leaf`) | an array index out of bounds: a cell's page past the page table, a row's chunk past its table |
 
 ## The other 20 handlers
 

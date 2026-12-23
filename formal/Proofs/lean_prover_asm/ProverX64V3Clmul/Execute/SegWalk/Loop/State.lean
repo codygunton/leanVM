@@ -94,6 +94,9 @@ structure LoopKit where
   /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
   hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
     WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
+  /-- `FieldLimbs`' fields: `value`, `base`, `len` the `u32`s at `4`, `8`, `12`. -/
+  hintAt_fieldLimbs : ∀ d q value base len, HintAt d q (.fieldLimbs value base len) →
+    WalkMem.fieldLimbsFields d q value base len
   /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
   the word at `8`. -/
   opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
