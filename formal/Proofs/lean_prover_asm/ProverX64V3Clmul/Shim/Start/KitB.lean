@@ -641,8 +641,7 @@ theorem addNeg8 {k : Nat} (hk : 1 ≤ k) (hk' : 8 * k < 2 ^ 64) :
   have h8 : (18446744073709551608 : Nat) = 2 ^ 64 - 8 := by decide
   rw [h8]
   generalize hN : (2 : Nat) ^ 64 = N at hk' ⊢
-  rw [show N - 8 + 8 * k = N + 8 * (k - 1) by omega, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega),
-    Nat.mod_eq_of_lt (by omega)]
+  rw [show N - 8 + 8 * k = N + 8 * (k - 1) by omega, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)]
 end
 
 end ProverX64V3Clmul.Shim.Start
