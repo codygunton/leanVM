@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Cuts
 
 /-!
 # `walk::<Segment>`'s `BitDecompose` handler (x86-64), to the loop: the cuts
@@ -25,7 +26,8 @@ shared `ExecError::new` at 10164 to the error exit 9580). Directives of
   (`.LBB520_499`, `evR`); `2890` (`evS`): the new event's slot;
 - `2894` (`.LBB520_500`, `obs`): the observe done, the word's lanes at `48(%rsp)`, `56`, `24`;
   `2896` (`hintR`): the hint read again (RAX, from `32(%rsp)`);
-- `2909` (`afterHB`): back from `heap_base`, its result at `192(%rsp)`;
+- `2909` (`afterHB`): back from `heap_base`, its result at `192(%rsp)`; `2917` (`reHB`): the hint
+  read again;
 - `10165` (`afterErr2`), `9580` (`exitErr2`): after the shared `ExecError::new`, the error exit;
 - `2953`, the loop's head (`Body.head`); `250`, the next hint.
 
@@ -36,37 +38,28 @@ events' length and pointer, `40` to `43` the own ranges, `44` `used`, `45`, `46`
 its length; `21`, `22`, `23` the page's slot, the cell, the new event (region 2). The handler's own
 (from `50`): the hint `q` (`50`, region 2's base where the hint is a region), its value (`51`),
 `nbits` (`52`), the bits' tag and offset (`53`, `54`), `fp` (`55`), the program (`56`) and the pc
-(`57`), the next segment's first frame (`58`, `59`); the page's pointer on the first range's path
-(`48`).
+(`57`), the next segment's first frame (`58`, `59`), the hint's fields at the entry (`60` to `63`,
+`ObsKit`'s: the value, `nbits`, the bits' tag and offset); the page's pointer on the first range's
+path (`48`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.BitDecompose.Obs
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (frameWords segWords hintWords)
 
 @[expose] public section
 
 /-- The frame (ghost 17) and the segment (ghost 20): `PutKit.rs`. -/
 def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
 
-/-- With the hint (ghost 50) as region 2. -/
-def rsH : List (Nat × Nat) := rs ++ [(50, 24)]
+/-- With the hint's first 24 bytes (ghost 50) as region 2: `ObsKit.rsH 24`. -/
+def rsH : List (Nat × Nat) := ObsKit.rsH 24
 
-/-- The loop's locals: the segment (`0(%rsp)`), the hint (`32`), `fp` (`64`), the program (`128`,
-`88`) and the pc (`136`, `12`). -/
-def frameWords : List Write :=
-  [⟨0, 8, 8, .ptr 1 0⟩, ⟨0, 40, 8, .var 50⟩, ⟨0, 72, 8, .var 55⟩, ⟨0, 136, 8, .var 56⟩,
-    ⟨0, 144, 4, .var 57⟩, ⟨0, 96, 8, .var 56⟩, ⟨0, 20, 4, .var 57⟩]
-
-/-- The hint's fields: the value (`4`), `nbits` (`8`), the bits' tag (`12`) and offset (`16`). -/
-def hintWords : List Write :=
-  [⟨2, 4, 4, .var 51⟩, ⟨2, 8, 4, .var 52⟩, ⟨2, 12, 4, .var 53⟩, ⟨2, 16, 4, .var 54⟩]
-
-/-- The segment's words the observe reads: the own ranges, the page table, the next segment's
-first frame. -/
-def segWords : List Write :=
-  [⟨1, 224, 4, .var 40⟩, ⟨1, 228, 4, .var 41⟩, ⟨1, 232, 4, .var 42⟩, ⟨1, 236, 4, .var 43⟩,
-    ⟨1, 72, 8, .var 45⟩, ⟨1, 80, 8, .var 46⟩, ⟨1, 240, 4, .var 58⟩, ⟨1, 244, 4, .var 59⟩]
+/-- The hint's fields `(offset, bytes, value)`: the value (`4`), `nbits` (`8`), the bits' tag
+(`12`) and offset (`16`), ghosts `60` to `63` (`ObsKit.hintWords`). -/
+def fsOf (value nbits tag off : Nat) : List (Nat × Nat × Nat) :=
+  [(4, 4, value), (8, 4, nbits), (12, 4, tag), (16, 4, off)]
 
 /-- Where the handler writes: a callee's return slot, `24(%rsp)` to `48`, the word at `48`, the
 error at `192`, the fault at `528`, `heap_base`'s copy at `848`, the bits' base at `1144`, the
@@ -80,14 +73,15 @@ def frameAligned : List (Sym × Nat) := [alignFactAt 0 56 16]
 
 /-- A cut at `i`. -/
 def mkCut (i : Nat) (r : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : List Write)
-    (al : List (Sym × Nat × Int) := []) (born ro : List Nat := []) (ret : Nat := 0) : Cut2 where
+    (al : List (Sym × Nat × Int) := []) (born ro : List Nat := []) (ret : Nat := 0)
+    (dirty : List (Nat × Nat × Nat) := dirtyRs) : Cut2 where
   i := i
   rs := r
   regs := regs ++ [(.r15, .var 15)]
   words := ws
   aliases := al
   bounds := frameAligned
-  dirty := dirtyRs
+  dirty := dirty
   born := born
   ro := ro
   ret := ret
@@ -98,20 +92,20 @@ def words : List Write := frameWords ++ segWords
 /-- `.LBB520_68`, the handler's entry: RDI the hint, R10 the segment. -/
 def entry : Cut2 :=
   mkCut 467 rsH [(.rsp, .ptr 0 8), (.rdi, .ptr 2 0), (.r10, .ptr 1 0)]
-    (words ++ hintWords) (ro := [2]) (ret := 481)
+    (words ++ hintWords (fsOf 0 0 0 0)) (ro := [2]) (ret := 481)
 
 /-- After `ExecError::new` (the value's cell past `MAX_CELLS`): the error's word (ghost 40) and
 its `u32` at `200(%rsp)` (ghost 42). -/
 def afterErr : Cut2 :=
-  mkCut 481 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 4, .var 42⟩])
+  mkCut 481 rs [(.rsp, .ptr 0 8)] (frameWords ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩])
 
 /-- `.LBB520_1550`, the error exit: RAX the error's word, RBX its `u32`. -/
 def exitErr : Cut2 :=
   mkCut 9593 rs [(.rsp, .ptr 0 8), (.rax, .var 40), (.rbx, .un (.bytes 0 4) .W64 (.var 42))]
-    (frameWords ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 4, .var 42⟩])
+    (frameWords ++ [⟨0, 200, 8, .var 40⟩, ⟨0, 208, 8, .var 42⟩])
 
-/-- `.LBB520_72`: RBX the cell `t`. -/
-def own1 : Cut2 := mkCut 485 rs [(.rsp, .ptr 0 8), (.rbx, .var 33)] words
+/-- `.LBB520_72`: RBX the cell `t`; `Segment::over` returns to 1506. -/
+def own1 : Cut2 := mkCut 485 rs [(.rsp, .ptr 0 8), (.rbx, .var 33)] words (ret := 1506)
 
 /-- The page table's slot's address, `pgt + 8 (t >> 16)` (`PutKit.pg_leaf`'s). -/
 def slotSym : Sym := mkAdd64 (.var 45) (mkBin .mul .W64 (.var 37) (.lit 8))
@@ -139,28 +133,32 @@ def pg2 : Cut2 :=
     [(.rsp, .ptr 0 8), (.rbx, .var 33), (.rbp, .var 34), (.rax, .var 36), (.rcx, .var 37),
       (.rdx, .var 45)] words [(slotSym, 2, 0)] (ro := [2])
 
+/-- The cell's bytes, dirty: `over` may have entered it. -/
+def cellDirty : List (Nat × Nat × Nat) := [(2, 0, 32)]
+
 /-- Directive 1506, back from `Segment::over`: as `cell`. -/
 def overR : Cut2 :=
   mkCut 1506 (rs ++ [(22, 32)])
     [(.rsp, .ptr 0 8), (.rbx, .var 33), (.rbp, .var 34), (.rax, .ptr 2 0)]
-    words (born := [2])
+    frameWords (born := [2]) (dirty := dirtyRs ++ cellDirty)
 
-/-- `.LBB520_323`, the slot's cell (region 2, ghost 22, at RAX, born); BPL the not-own flag. -/
+/-- `.LBB520_323`, the slot's cell (region 2, ghost 22, at RAX, born, dirty); BPL the not-own
+flag. -/
 def cell : Cut2 :=
   mkCut 1831 (rs ++ [(22, 32)])
     [(.rsp, .ptr 0 8), (.rbx, .var 33), (.rbp, .var 34), (.rax, .ptr 2 0)]
-    words (born := [2])
+    frameWords (born := [2]) (dirty := dirtyRs ++ cellDirty)
 
 /-- The word the observe left at `48(%rsp)`, `56`, `24`: ghosts `24`, `25`, `26`. -/
 def valWords : List Write := [⟨0, 56, 8, .var 24⟩, ⟨0, 64, 8, .var 25⟩, ⟨0, 32, 8, .var 26⟩]
 
 /-- `.LBB520_497`, the event `Unwritten(t)`; `grow_one<Event>` returns to 2885. -/
 def ev : Cut2 :=
-  mkCut 2877 rs [(.rsp, .ptr 0 8), (.rbx, .var 33)] (words ++ valWords) (ret := 2885)
+  mkCut 2877 rs [(.rsp, .ptr 0 8), (.rbx, .var 33)] (frameWords ++ valWords) (ret := 2885)
 
 /-- `.LBB520_499`, the events' `Vec` with room: R14 the length (ghost 38). -/
 def evR : Cut2 :=
-  mkCut 2885 rs [(.rsp, .ptr 0 8), (.rbx, .var 33), (.r14, .var 38)] (words ++ valWords)
+  mkCut 2885 rs [(.rsp, .ptr 0 8), (.rbx, .var 33), (.r14, .var 38)] (frameWords ++ valWords)
 
 /-- The new event's address, the events' pointer (ghost 39) and `32 len`
 (`PutKit.evSlot_leaf`'s). -/
@@ -171,24 +169,44 @@ RCX `32 len`, RDX the segment. -/
 def evS : Cut2 :=
   mkCut 2890 (rs ++ [(23, 32)])
     [(.rsp, .ptr 0 8), (.rbx, .var 33), (.r14, .var 38), (.rax, .var 39),
-      (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)] (words ++ valWords)
+      (.rcx, .bin .shl .W64 (.var 38) (.lit 5)), (.rdx, .ptr 1 0)] (frameWords ++ valWords)
     [(evSym, 2, 0)]
     (born := [2])
 
 /-- `.LBB520_500`, the observe done. -/
 def obs : Cut2 := mkCut 2894 rs [(.rsp, .ptr 0 8)] (frameWords ++ valWords)
 
-/-- Directive 2896, the hint (region 2) read again: RAX its address. -/
+/-- Directive 2896, the hint (region 2, new: its fields are read as loads) read again: RAX its
+address. -/
 def hintR : Cut2 :=
-  mkCut 2896 rsH [(.rsp, .ptr 0 8), (.rax, .var 50)] (frameWords ++ valWords ++ hintWords)
+  mkCut 2896 rsH [(.rsp, .ptr 0 8), (.rax, .var 50)] (frameWords ++ valWords)
     [(.var 50, 2, 0)] (ro := [2]) (ret := 2909)
 
-/-- Directive 2909, back from `heap_base`: its result's tag (ghost 27) and value (ghost 28) at
-`192(%rsp)`; RBX `nbits`. -/
+/-- Directive 2909, back from `heap_base`: its result's tag (ghost 27) and base (ghost 47), the
+low `u32`s of the words at `192(%rsp)` and `196` (a call's memory result is a word); RBX `nbits`
+(ghost 29). -/
 def afterHB : Cut2 :=
-  mkCut 2909 rsH [(.rsp, .ptr 0 8), (.rbx, .var 52)]
-    (frameWords ++ valWords ++ hintWords ++ [⟨0, 200, 4, .var 27⟩, ⟨0, 204, 4, .var 28⟩])
+  mkCut 2909 rs [(.rsp, .ptr 0 8), (.rbx, .var 29)]
+    (frameWords ++ valWords ++ [⟨0, 200, 8, .var 27⟩, ⟨0, 204, 8, .var 47⟩]) (ret := 10165)
+
+/-- Directive 2917, the hint (region 2, new) read again after `heap_base`: RAX its address, RDX the
+heap's base (ghost 49). -/
+def reHB : Cut2 :=
+  mkCut 2917 rsH [(.rsp, .ptr 0 8), (.rax, .var 50), (.rdx, .var 49)] (frameWords ++ valWords)
     [(.var 50, 2, 0)] (ro := [2])
+
+/-- `.LBB520_511`, the loop's head (2953) on entry: R13 `0`, the observe's word, `nbits` at
+`32(%rsp)` (ghost 29), the bits' base at `1144(%rsp)` (ghost 49). -/
+def headO : Cut2 :=
+  mkCut 2953 rs [(.rsp, .ptr 0 8), (.r13, .lit 0)]
+    (⟨0, 8, 8, .ptr 1 0⟩ :: valWords ++ [⟨0, 40, 8, .var 29⟩, ⟨0, 1152, 8, .var 49⟩])
+
+/-- `.LBB520_1684`, the `nbits > 192` panic's block (`core::panicking::panic_fmt`). -/
+def panicE : Cut2 := mkCut 10587 rs [(.rsp, .ptr 0 8)] [] (ret := 10599)
+
+/-- `.LBB520_1559`, `OutOfMemory` of the bits' run (or the heap pointer's cell), on its way to the
+shared `ExecError::new` (10164). -/
+def errH : Cut2 := mkCut 9678 rs [(.rsp, .ptr 0 8)] frameWords (ret := 10165)
 
 /-- After the shared `ExecError::new` (10164): the error's word (ghost 40). -/
 def afterErr2 : Cut2 :=
