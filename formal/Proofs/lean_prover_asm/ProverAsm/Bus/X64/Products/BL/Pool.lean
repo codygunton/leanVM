@@ -27,6 +27,23 @@ def XP (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 �
     (t : Fin 3) (pool : BitVec 64) : RtState → (Nat → BitVec 64) → MachineData → Prop :=
   fun σ g d => XD σ0 m0 T lines a t σ g d ∧ g 69 = pool
 
+/-- **Each started worker's parker word apart from the `Pool` and the workers' array** (`d` the
+entry's memory; `PoolPre.parker`'s). `ProductsPre` does not give it, nor `hpw`
+(`Apart pool poolBytes wp (workerBytes * T)`): by user decision 12 the lemmas take both as named
+hypotheses `hpw` and `hpk`, until `PoolReady` states the array and the threads' blocks live. -/
+def ParkerApart [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+  ∀ i < T, WordAt d (wp + BitVec.ofNat 64 (workerBytes * i + workerOnce)) 4 0 → ∀ q,
+    InRange (BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) +
+      BitVec.ofNat 64 threadParker) 4 q →
+      ¬InRange p poolBytes q ∧ ¬InRange wp (workerBytes * T) q
+
+/-- **A started worker's parker word** at the entry is neither a `Pool` byte nor the array's (`hpk`). -/
+theorem ParkerApart.parker [Kraken.Labels] {p wp : BitVec 64} {T : Nat} {d : DataMem} (hpk : ParkerApart p wp T d)
+    (hpa : PoolAt p wp T d) {x : BitVec 64} (h : ParkerW T d x) : ¬InRange p poolBytes x ∧ ¬InRange wp (workerBytes * T) x := by
+  obtain ⟨i, hi, hw, hx⟩ := h
+  rw [workersOf_eq hpa] at hw hx
+  exact hpk i hi hw x hx
+
 /-- `BL`'s GOT slots are the runtime's. -/
 theorem gots_runtime : ∀ l ∈ gots, l ∈ runtimeSyms := by
   intro l hl
@@ -79,21 +96,23 @@ theorem base_not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
 /-- **The pool's bytes are no outer memory**: none of the runtime's, off the stack, in no block the
 call may free nor entry line (`SharedApart`, `heap_not_pool`). -/
 theorem pool_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S)
-    {x : BitVec 64} (hx : InRange pool poolBytes x) : ¬Out σ0 S m0 T sc a x := by
+    (hpk : ParkerApart pool wp T m0.dmem) {x : BitVec 64} (hx : InRange pool poolBytes x) : ¬Out σ0 S m0 T sc a x := by
   have hs := pre_stack hpre
   obtain ⟨hst, hown, -, hrs⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (.inl hx))
-  rintro (h | h | h | h)
+  rintro (h | h | h | h | h)
   · exact hown h
   · rw [below_iff hs hS] at h
     exact hst ((scratchRet_iff hs).mpr ⟨h.1, by omega⟩)
   · exact R.heap_not_pool hpre (.inr h) (.inl hx)
   · obtain ⟨r, hr, hxr⟩ := blocks_regions h
     exact hrs ⟨r, List.mem_append_left _ hr, hxr⟩
+  · exact (hpk.parker hpre.2.2.2.1.2.1 h).1 hx
 
 /-- **The pool's region at a dispatch's cut** `B` (region 25, `pool`, not born; 26 regions), new at
 the edge from `A` (`Fresh2`): data memory now (`hmap`), not wrapping (`PoolAt`), apart from `B`'s base
 regions (`A`'s, `base_not_pool`) and `IN_TASK`'s byte (`task_off`), no outer memory. -/
 theorem pool_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hpk : ParkerApart pool wp T m0.dmem)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -107,7 +126,7 @@ theorem pool_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
   have hpool : ∀ i < poolBytes, InRange pool poolBytes (pool + BitVec.ofNat 64 i) := fun i hi => inRange_add_self hi
   refine ⟨hmap, hpre.2.2.2.1.2.1.2.2.2.1, fun r2 b2 n2 hne hb2 _ => ?_,
-    fun _ i hi => pool_not_out hpre (by omega) (hpool i hi), fun h => absurd h h25⟩
+    fun _ i hi => pool_not_out hpre (by omega) hpk (hpool i hi), fun h => absurd h h25⟩
   have hr2 : r2 < 25 := by have := R.regions_lt hb2; omega
   rcases Nat.lt_or_ge r2 24 with h24 | h24
   · have e : (A.envAt k g st.data).regions[r2]? = some (b2, n2) := (Std.region_eq hAs hBs hgg h24).symm.trans hb2
@@ -130,6 +149,7 @@ theorem pool_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **`c704 → c748`**, the branch to the pool: ghost 69 `POOL`'s word, the pool (`PoolAt`); the
 pool's region new (`pool_fresh`); `IN_TASK`'s byte set (off the heap, `task_off`); `XP`. -/
 theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
       (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
@@ -184,7 +204,7 @@ theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     rcases hj with rfl | rfl | ⟨t', rfl⟩ | hj | hj <;> first | decide | (fin_cases t' <;> decide) | omega)
   have hdirty : (24, 0, 1) ∈ (c748 t.val).dirty := by simp [c748, dispC, cB, cut3, cut2]
   refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_)
-    (pool_fresh hpre hS hAs hBs hA (fun j hj => gOf_base hkeys hj) (R.cut3_task _) (by rw [hout taskG (by decide)]; exact hpb.task) rfl
+    (pool_fresh hpre hS hpk hAs hBs hA (fun j hj => gOf_base hkeys hj) (R.cut3_task _) (by rw [hout taskG (by decide)]; exact hpb.task) rfl
       (by rw [R.regions_some (rfl : (c748 t.val).rs[25]? = some (69, 640)), h69]; rfl)
       (by simp [c748, dispC, cB, cut3, cut2]) fun i hi => hk _ (hpr.2.1.2.2.1 i hi))
     (fun q hq => ?_) (fun q hq => ?_)
