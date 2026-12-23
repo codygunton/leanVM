@@ -410,35 +410,44 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact hG' x h
 
 omit [Host] in
-/-- Memory a call may change at the entry (`RtMem`) or a block it may free (`freedB`) is the outer
-memory's or was not data memory. -/
-theorem rtMem_out {x : BitVec 64} (h : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) :
+/-- Memory a call may change at the entry (`RtMem`) or a block it may free (`taken`, of `freedB`) is
+the outer memory's or was not data memory. -/
+theorem rtMem_out {taken : List (BitVec 64 × Nat)} (htk : taken ⊆ freedB a) {x : BitVec 64}
+    (h : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x) :
     Out σ0 S m0 T sc a x ∨ Unm m0 x := by
-  rcases h with (h | h | h) | h
+  rcases h with (h | h | h) | ⟨r, hr, h⟩
   · exact .inl (.inl h)
   · exact .inr h
   · exact .inl (.inr (.inr (.inr (line_blocks h))))
-  · exact .inl (.inr (.inr (.inl h)))
+  · exact .inl (.inr (.inr (.inl ⟨r, htk hr, h⟩)))
+
+/-- A runtime call's footprint (`RtFoot`) or memory a call may change along the dispatch (`RtMem`,
+the blocks it may free): what a call that frees a block may change besides its ranges. -/
+abbrev RtFootG (σ0 : RtState) (T : Nat) (sc : Scratches) (taken : List (BitVec 64 × Nat)) (m0 : MachineData)
+    (σ : RtState) (Sr : Nat) (d1 : MachineData) (x : BitVec 64) : Prop :=
+  RtFoot σ Sr d1 x ∨ RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x
 
 /-- **A runtime call's effect after a dispatch** (`rt_callEff` over `RtAtM`): the call's footprint
-(`RtFoot`) the outer memory's or not data memory at the entry, the runtime after it at `σ'`; `G`
-in the leaf's ranges `clim`, and what of it the runtime owns after the call memory a call may change
-along the dispatch. -/
+(`RtFootG`) the outer memory's or not data memory at the entry, the runtime after it at `σ'`; `G`
+in the leaf's ranges `clim` or memory a call may change along the dispatch, and what of it the
+runtime owns after the call such memory. -/
 theorem rt_callEffM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState}
-    (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data)
+    (hr : rspOf st1.data = g 24 - 8#64) {taken : List (BitVec 64 × Nat)} (htk : taken ⊆ freedB a) {σ σ' : RtState}
+    (hrt : RtAtM rt σ0 m0 T sc.lines taken σ st1.data)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
-    {clim : List (Nat × Nat × Nat)} (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x)
-    (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x)
+    {clim : List (Nat × Nat × Nat)}
+    (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
+    (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions taken x)
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i))
+      ∀ i < n, ¬RtFootG σ0 T sc taken m0 σ Sr st1.data (b + BitVec.ofNat 64 i))
     {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
-      RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data := by
+    CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (RtFootG σ0 T sc taken m0 σ Sr st1.data)
+      st1.data st2.data ∧
+      RtAtM rt σ0 m0 T sc.lines taken σ' st2.data := by
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
     unfold Unm
@@ -451,14 +460,17 @@ theorem rt_callEffM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
     hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
   · rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · exact .inl (hG x h)
-    · exact .inr (.inl (.inr (.inr h)))
-  · rcases h with h | h | h
-    · exact rtMem_out (hrt.2.2 x h)
+    · exact .inr (.inl (.inl (.inl h)))
+    · exact .inr (.inl (.inl (.inr (.inl h))))
+    · rcases hG x h with h' | h'
+      · exact .inl h'
+      · exact .inr (.inl (.inr h'))
+    · exact .inr (.inl (.inl (.inr (.inr h))))
+  · rcases h with (h | h | h) | h
+    · exact rtMem_out htk (hrt.2.2 x h)
     · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
     · exact .inr (unm x h)
+    · exact rtMem_out htk h
   · rcases hown x h with h' | h' | h'
     · exact hrt.2.2 x h'
     · exact .inl (.inr (.inl (unm x h')))

@@ -217,43 +217,6 @@ begun), R13 the chunks' loop's left-over (1309); its walk's call, `TOPOLOGY`'s i
 returns to 8531. -/
 def ve : Cut2 := withRet (cutD 7659 [(.r13, v 1309)] wVe (task := .lit 0)) 8531
 
-/-! ### The edges' ghosts, read off a leaf (`srcσ`) -/
-
-/-- The halved counts. -/
-def gsH : List (Nat × Src) := [(1205, .reg .r14), (1215, .reg .r13), (1225, .reg .rbx)]
-
-/-- Into `h721`: the descriptors, the counts before halving. -/
-def gs721 : List (Nat × Src) :=
-  ((List.range 3).flatMap fun t => (List.range 5).map fun k => (1200 + 10 * t + k, .word (1216 + 40 * t + 8 * k))) ++
-    [(1208, .reg .r14), (1218, .reg .r13), (1228, .reg .rbx)]
-
-/-- Into `pm0`, `fr1`, `pm1`, `fr2`, `pm2`, `d0`. -/
-def gsPm0 : List (Nat × Src) := gsH ++ [(1232, .reg .r15)]
-def gsFr1 : List (Nat × Src) := gsH ++ [(1207, .reg .r12)]
-def gsPm1 : List (Nat × Src) := gsH ++ [(1207, .word 96), (1232, .reg .r15)]
-def gsFr2 : List (Nat × Src) := gsH ++ [(1207, .reg .r12), (1217, .word 48)]
-def gsPm2 : List (Nat × Src) := gsH ++ [(1207, .word 96), (1217, .word 48), (1232, .reg .r15)]
-def gsCf0 : List (Nat × Src) := gsH
-def gsCf1 : List (Nat × Src) := gsFr1
-def gsCf2 : List (Nat × Src) := gsFr2
-def gsD0 : List (Nat × Src) := gsH ++ [(1207, .reg .r12), (1217, .reg .rcx), (1227, .reg .rax)]
-
-/-- Into `chA k`, `chL k`, `chG k`, `co0`. -/
-def gsAl : List (Nat × Src) := [(1321, .reg .rbx), (1327, .reg .r14)]
-def gsLp : List (Nat × Src) :=
-  [(1320, .reg .rax), (1321, .reg .rbx), (1324, .reg .rdx), (1325, .reg .r8), (1326, .reg .r9), (1327, .reg .r14)]
-def gsGr : List (Nat × Src) :=
-  [(1329, .reg .rbx), (1325, .reg .r12), (1326, .reg .r13), (1321, .word 40), (1324, .word 56), (1320, .word 128)]
-def gsCo : List (Nat × Src) :=
-  [(1309, .reg .r13), (1310, .word 648), (1311, .word 656), (1312, .word 664), (1313, .word 1472),
-    (1314, .word 1504), (1315, .word 1536)]
-
-/-- Into `cc0`: the runs. -/
-def gsCc : List (Nat × Src) := gsCo ++ [(1316, .reg .rsi), (1317, .reg .rdx)]
-
-/-- The ranges the leaves write: the local area, its return slot, a chunk's slot. -/
-def lims : List (Nat × Nat × Nat) := [(8, 0, 3072), (9, 0, 8), (own 1, 0, 16)]
-
 /-- Parts c's and d's cuts. -/
 def cdCuts : List Cut2 := [c0, h721, cf0, fr0, pm0, cf1, fr1, pm1, cf2, fr2, pm2, d0] ++
     ([1, 2, 3].flatMap fun k => [chA k, chB k, chL k, chG k, chN k]) ++ [cc0, co0, co1, co2]
