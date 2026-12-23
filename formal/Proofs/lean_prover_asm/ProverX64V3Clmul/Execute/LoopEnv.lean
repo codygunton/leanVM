@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Execute.SegRun.Repr
 public import Elf.X64.Sym.Cfg.Frame
+public import Elf.X64.Sym.ReplaceLow
 public import ProverX64V3Clmul.Pool.Basic
 
 /-!
@@ -354,20 +355,135 @@ theorem orFlag_eval (y : BitVec 64) (a c : Bool) :
     BinOp.apply .or .W8 (BitVec.ofNat 64 (if a then 1 else 0))
       (BinOp.apply .merge .W8 y (if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) =
       BitVec.ofNat 64 (if c || a then 1 else 0) := by
-  have key : ∀ (v : BitVec 64) (y8 : BitVec 8), BitVec.setWidth 8 (v.replaceLow y8) = y8 := by
-    intro v y8
-    apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-    have h := BitVec.getLsbD_append (x := v.drop 8) (y := y8) (i := i)
-    simp only [hi, ite_true] at h
-    rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-    simp [hi, show i < 64 by omega, h]
   have hm : ∀ z : BitVec 64, low .W8 (BinOp.apply .merge .W8 y z) = low .W8 z :=
-    fun z ↦ key y (low .W8 z)
+    fun z ↦ NativeRustcX64.Sym.setWidth_replaceLow y (low .W8 z)
   simp only [BinOp.apply] at hm ⊢
   rw [hm]
   cases a <;> cases c <;> decide
+
+/-- A value's low 32 bits. -/
+theorem low32_toNat (x : BitVec 64) : (low .W32 x).toNat = x.toNat % 2 ^ 32 := by
+  simp [low, BitVec.toNat_setWidth]
+
+/-- A value's low byte. -/
+theorem low8_toNat (x : BitVec 64) : (low .W8 x).toNat = x.toNat % 2 ^ 8 := by
+  simp [low, BitVec.toNat_setWidth]
+
+/-- `x = y` in 32 bits. -/
+theorem eq32_apply (x y : BitVec 64) :
+    CmpOp.apply .eq .W32 x y = decide (x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32) := by
+  simp only [CmpOp.apply, ← low32_toNat]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_inj]
+
+/-- `x < y` in 32 bits. -/
+theorem ult32_apply (x y : BitVec 64) :
+    CmpOp.apply .ult .W32 x y = decide (x.toNat % 2 ^ 32 < y.toNat % 2 ^ 32) := by
+  simp only [CmpOp.apply, BitVec.ult, low32_toNat]
+
+/-- `x = y` in a byte. -/
+theorem eq8_apply (x y : BitVec 64) :
+    CmpOp.apply .eq .W8 x y = decide (x.toNat % 2 ^ 8 = y.toNat % 2 ^ 8) := by
+  simp only [CmpOp.apply, ← low8_toNat]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_inj]
+
+/-- `x = y` in 64 bits. -/
+theorem eq64_apply (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = decide (x.toNat = y.toNat) := by
+  simp only [CmpOp.apply, low_W64]
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_inj]
+
+/-- `x < y` in 64 bits. -/
+theorem ult64_apply (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
+  simp only [CmpOp.apply, BitVec.ult, low_W64]
+
+/-- `x & x` in 32 bits: `x`'s low half. -/
+theorem and32_self_toNat (x : BitVec 64) : (BinOp.apply .and .W32 x x).toNat = x.toNat % 2 ^ 32 := by
+  simp only [BinOp.apply, BitVec.and_self, ext, BitVec.toNat_setWidth, low32_toNat]
+  omega
+
+/-- `x & x` in 64 bits. -/
+theorem and64_self (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by
+  simp only [BinOp.apply, BitVec.and_self, low_W64, ext_W64]
+
+/-- `x & x` in a byte: `x`'s low byte. -/
+theorem and8_self_toNat (x : BitVec 64) : (BinOp.apply .and .W8 x x).toNat = x.toNat % 2 ^ 8 := by
+  simp only [BinOp.apply, BitVec.and_self, ext, BitVec.toNat_setWidth, low8_toNat]
+  omega
+
+/-- A 32-bit truncation. -/
+theorem trunc32_eval (x : BitVec 64) : UnOp.apply .trunc .W32 x = BitVec.ofNat 64 (x.toNat % 2 ^ 32) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [UnOp.apply, ext, BitVec.toNat_setWidth, low32_toNat, BitVec.toNat_ofNat]
+
+/-- `j - 1` in 64 bits, `j ≥ 1`. -/
+theorem pred_eval {j : Nat} (h1 : 1 ≤ j) (hj : j < 2 ^ 64) :
+    BinOp.apply .sub .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (j - 1) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  simp only [show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
+  omega
+
+/-- `j + (2^64 - 1)` in 64 bits: `j - 1`, `j ≥ 1`. -/
+theorem addM1_eval {j : Nat} (h1 : 1 ≤ j) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 18446744073709551615) =
+      BitVec.ofNat 64 (j - 1) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  simp only [show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
+  omega
+
+/-- `j << 5` in 64 bits. -/
+theorem shl5_eval (j : Nat) :
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * j) := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 5) = 5 := by decide
+  simp only [BinOp.apply, low_W64, ext_W64, hs]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  simp only [show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
+  omega
+
+
+/-- `x >u y` in 32 bits (`ja`). -/
+theorem gt32_apply (x y : BitVec 64) :
+    (!CmpOp.apply .ult .W32 x y && !CmpOp.apply .eq .W32 x y) =
+      decide (y.toNat % 2 ^ 32 < x.toNat % 2 ^ 32) := by
+  rw [ult32_apply, eq32_apply]
+  generalize x.toNat % 2 ^ 32 = p
+  generalize y.toNat % 2 ^ 32 = q
+  by_cases h1 : p < q <;> by_cases h2 : p = q <;> simp [h1, h2] <;> omega
+
+/-- `x >u y` in 64 bits (`ja`). -/
+theorem gt64_apply (x y : BitVec 64) :
+    (!CmpOp.apply .ult .W64 x y && !CmpOp.apply .eq .W64 x y) = decide (y.toNat < x.toNat) := by
+  rw [ult64_apply, eq64_apply]
+  by_cases h1 : x.toNat < y.toNat <;> by_cases h2 : x.toNat = y.toNat <;> simp [h1, h2] <;> omega
+
+/-- `x ≤u y` in 64 bits (`jbe`). -/
+theorem le64_apply (x y : BitVec 64) :
+    (CmpOp.apply .ult .W64 x y || CmpOp.apply .eq .W64 x y) = decide (x.toNat ≤ y.toNat) := by
+  rw [ult64_apply, eq64_apply]
+  by_cases h1 : x.toNat < y.toNat <;> by_cases h2 : x.toNat = y.toNat <;> simp [h1, h2] <;> omega
+
+/-- A byte merged into a register (`movb`, `setcc`): the register's low byte the byte's. -/
+theorem merge8_toNat (x y : BitVec 64) :
+    (BinOp.apply .merge .W8 x y).toNat % 2 ^ 8 = y.toNat % 2 ^ 8 := by
+  rw [← low8_toNat, ← low8_toNat]
+  exact congrArg BitVec.toNat (NativeRustcX64.Sym.setWidth_replaceLow x (low .W8 y))
+
+
+/-- `x - y` in 64 bits, `y ≤ x`. -/
+theorem sub_eval {x y : Nat} (h : y ≤ x) (hx : x < 2 ^ 64) :
+    BinOp.apply .sub .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) = BitVec.ofNat 64 (x - y) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  simp only [show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
+  omega
+
+/-- A 64-bit literal's value. -/
+theorem toNat_ofNat64 {x : Nat} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
 end
 
