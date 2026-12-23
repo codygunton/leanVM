@@ -116,7 +116,7 @@ theorem held_used (P : r.Pre) {σc : RtState} {hc : SegHdrs} {sc : SegMem GPow}
       (by show 0 + 8 ≤ frameRegBytes; decide)
       (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact ha)
   obtain ⟨hk1, hk2⟩ := patch_kept (a := r.c.R - 8#64) (n := 8) hk
-  have H1 := H.ensure hk1 (fun a ha ↦ by
+  have H1 := H.ensure hk1 (fun a _ ha ↦ by
       by_cases h : InRange (r.c.R - 8#64) 8 a
       · exact patch_in h
       · rw [patch_out h]; exact hw a fun h' ↦ h'.elim h ha)

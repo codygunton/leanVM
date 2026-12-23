@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Pieces
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Plan
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 
@@ -23,9 +24,9 @@ its page or any other `over`'s, the pending count pushed for a cell not the segm
 3. the row's 24 bytes pushed to the last chunk, the count raised; EBP the next pc.
 
 The callees' contracts (`Callees`): `Segment::over`, `grow_one` of `(u8, u32)` (the pending
-counts), of `Fixup` and of `Vec<Drow>` (the chunks), `malloc`. `grow_one<Drow>` (a full chunk) is
-never called: a chunk is full only when the count is a multiple of `2^14`, and then the code pushes
-a new one first.
+counts, `Reads.RC.pendGrowLabel`, as `reads`'), of `Fixup` and of `Vec<Drow>` (the chunks),
+`malloc`. `grow_one<Drow>` (a full chunk) is never called: a chunk is full only when the count is
+a multiple of `2^14`, and then the code pushes a new one first.
 
 The contract is `RowSpec` (`Arith/Pieces.lean`).
 -/
@@ -39,10 +40,6 @@ open ProverAsm.Model.Hints (GPow)
 
 @[expose] public section
 
-/-- `RawVec<(u8, u32)>::grow_one`, the pending counts' (8 bytes aligned to 4). -/
-def pendGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecThmEE8grow_oneCsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
-
 /-- `RawVec<Fixup>::grow_one` (12 bytes aligned to 4). -/
 def fixupGrowOneSym : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments5FixupE8grow_oneBS_"
@@ -55,7 +52,7 @@ def chunksGrowOneSym : Label :=
 /-- **The callees' contracts**, with `S` bytes of stack. -/
 structure Callees [Host] (rt : Runtime) (S : Nat) : Prop where
   over : OverSpec rt S
-  pend : GrowOneSpecFor pendGrowOneSym 8 4 rt S
+  pend : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 rt S
   fixup : GrowOneSpecFor fixupGrowOneSym 12 4 rt S
   chunks : GrowOneSpecFor chunksGrowOneSym 24 8 rt S
   malloc : MallocSpec rt S

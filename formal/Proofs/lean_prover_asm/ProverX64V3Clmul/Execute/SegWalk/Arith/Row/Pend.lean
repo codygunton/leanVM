@@ -213,10 +213,10 @@ theorem over_pend (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **`overRet` to `pendCut`, the pending counts full**: the overlay cell's count raised, then
 `grow_one<(u8, u32)>`, or a stop entry in it. -/
-theorem over_grow (P : r.Pre) (hG : GrowOneSpecFor pendGrowOneSym 8 4 r.c.rt r.c.S)
+theorem over_grow (P : r.Pre) (hG : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : r.At k overRet r.qOver g st) (hm : Match (overRet.envAt k g st.data) wOver.S1 st1.data)
-    (hpc : Stop.Ok (overRet.envAt k g st.data) k st1 (.call pendGrowOneSym 9363)) :
+    (hpc : Stop.Ok (overRet.envAt k g st.data) k st1 (.call Reads.RC.pendGrowLabel 9363)) :
     Eventually (step1 Host.exe) (fun st2 ↦
       r.At k pendCut r.qPend (gC σPend [] [] (overRet.envAt k g st.data) st2.data) st2 ∨
         AtStop st2) st1 := by

@@ -73,7 +73,7 @@ theorem panic_leaf (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineSta
 
 /-- **From the overlay cell to the table's drain**: `overRet`, the pending count pushed. -/
 theorem over_tag (P : r.Pre) (hp : Placed code k)
-    (hG : GrowOneSpecFor pendGrowOneSym 8 4 r.c.rt r.c.S) {g : Nat → BitVec 64}
+    (hG : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At k overRet r.qOver g st) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', r.At k (tagCut r.T) r.qTag g' st') ∨ AtStop st') st := by
@@ -127,7 +127,7 @@ theorem page_tag (P : r.Pre) (hp : Placed code k) {g : Nat → BitVec 64} {st : 
 
 /-- **`bump(ac)`**: from the piece's entry to the table's drain start, or a stop entry. -/
 theorem to_tag (P : r.Pre) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
-    (hG : GrowOneSpecFor pendGrowOneSym 8 4 r.c.rt r.c.S) :
+    (hG : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', r.At k (tagCut r.T) r.qTag g' st') ∨ AtStop st')
       ⟨r.m, Host.addrOf (k + 9257)⟩ := by
@@ -174,7 +174,7 @@ theorem to_tag (P : r.Pre) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
 
 /-- **`bump(ac)` and the drain**: from the piece's entry to the drain's end, or a stop entry. -/
 theorem to_drained (P : r.Pre) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
-    (hG : GrowOneSpecFor pendGrowOneSym 8 4 r.c.rt r.c.S)
+    (hG : GrowOneSpecFor Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
     (hF : GrowOneSpecFor fixupGrowOneSym 12 4 r.c.rt r.c.S) (hrl : r.s.seg.rows r.t < 2 ^ 32) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', r.At k (drainedCut r.T) r.qDrained g' st') ∨ AtStop st')

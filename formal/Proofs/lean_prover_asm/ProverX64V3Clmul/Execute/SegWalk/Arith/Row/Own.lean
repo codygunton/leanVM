@@ -136,7 +136,7 @@ theorem entry_page (P : r.Pre) {g : Nat → BitVec 64} {st st' : MachineState}
     hso.mono fun a ha ↦ inLim_one (j := 1) (lo := 248) (hi := 256) h1 hnwS (by decide) ha
   have hSeg : r.Seg σc hc r.s1 tbc st'.data :=
     leaf_seg (sc' := r.s1) P hrs (rsp_cuts _ (by simp [cuts])) hA hS hm hok (by decide)
-      (fun a ⟨q, hq, _⟩ ↦ by simp at hq) rfl rfl (H.ensure hk hw hu)
+      (fun a ⟨q, hq, _⟩ ↦ by simp at hq) rfl rfl (H.ensure hk (fun p _ hp ↦ hw p hp) hu)
   -- The page's slot.
   have hslot : gOf σPage (entry.envAt k g st.data) 21 =
       r.c.pgt + BitVec.ofNat 64 (8 * (r.ac / pageCells)) := slot_eval h30 hacl L.pgt
