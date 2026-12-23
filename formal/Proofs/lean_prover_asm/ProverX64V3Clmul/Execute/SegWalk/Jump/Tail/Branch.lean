@@ -143,7 +143,7 @@ theorem tail_branch (hp : Placed code k) (H : OpPre c) (hpcLt : c.pc + 1 < 2 ^ 3
   have HZ : HFrame z := ⟨T.rsp, hOn, T.align, hF, hlk⟩
   have hA := ErrCall.entry_at (k := k) (fb := 0) (i := 5153) (ret := 0) HZ T.df T.progW (T.pcW H)
   have hb0 : (Tail.T.envAt k (ErrCall.gZ z) m).base 0 = c.R - 8#64 := by
-    rw [Arith.Cells.base_rs (k := k) rfl]
+    rw [CellsKit.base_rs (k := k) rfl]
     exact (ErrCall.gZ_gh HZ).base
   -- RSP at a leaf whose RSP is region 0's `8`.
   have rsp_of : ∀ {S : SState} {d1 : MachineData}, Match (Tail.T.envAt k (ErrCall.gZ z) m) S d1 →
@@ -178,7 +178,7 @@ variable {plan : Plan} {ks : Array KeccakState} {r : Run}
 
 /-- **`tail`'s contract** from the taken branch's. -/
 theorem tail_spec (hp : Placed code k) (hK : TakenSpec k c plan ks r) : TailSpec k c plan ks r := by
-  intro cv d f s m H hplan hsize hpcLt hpc hfp T
+  intro cv d f s m H hplan hpcLt hpc hfp T
   refine (tail_branch hp H hpcLt T).bind fun st h ↦ ?_
   rcases h with ⟨hcv, hpc1, hN⟩ | ⟨hcv, hpc1, T'⟩
   · refine .done _ (.inl ⟨hpc1, { r with pc := r.pc + 1 }, s, ?_, ?_⟩)
@@ -191,7 +191,7 @@ theorem tail_spec (hp : Placed code k) (hK : TakenSpec k c plan ks r) : TailSpec
     subst hpc1
     have hB : branchE plan ks r cv d f s = takenE plan ks r d f s := by
       simp only [branchE, ne_eq, hcv, not_false_eq_true, ↓reduceIte]
-    refine (hK _ _ _ _ _ H hplan hsize hcv T').mono fun st h ↦ ?_
+    refine (hK _ _ _ _ _ H hplan hcv T').mono fun st h ↦ ?_
     rcases h with ⟨h1, r', s', hb, hN⟩ | ⟨h1, e, hb, hE⟩ | hs
     · exact .inl ⟨h1, r', s', hB.trans hb, hN⟩
     · exact .inr (.inl ⟨h1, e, hB.trans hb, hE⟩)
