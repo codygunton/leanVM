@@ -590,6 +590,24 @@ theorem ln_stored {A : Cut2} (hA0 : A.rs[own 0]? = some (3, 288)) {t : Fin 3}
       rw [hla t 2, byteOf_limb _ 2 hu, show 8 * (2 : Fin 3).val + u = 16 + u by simp])
   rwa [BitVec.add_zero, h3, hx] at this
 
+/-- **A lane store's writes** (`lnLim`), at a standard cut `A` whose own region 0 is the
+`ProverState`: the stack, or the `ProverState`'s sponge. -/
+theorem lnLim_scratch (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} (hAs : Std A) (hA0 : A.rs[own 0]? = some (3, 288)) {g : Nat → BitVec 64} {d : MachineData}
+    (hfx : Fixed m0 48 g) (hb : Base m0 g d) :
+    ∀ y, InLim (A.envAt k g d) lnLim y → scratchRet m0 S y ∨ InRange (reg m0 .rdx) 240 y := by
+  have h3 : g 3 = reg m0 .rdx := hfx.regs .rdx
+  have hnw3 : (reg m0 .rdx).toNat + 288 ≤ 2 ^ 64 := (region_ok hpre ps_mem).1
+  intro y hy
+  rcases inLim_append.mp hy with h | h
+  · exact .inl (E.stackLim_scratch hpre hS hAs hfx hb (by decide) h)
+  · obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
+    obtain rfl := List.mem_singleton.mp hq
+    rw [show (A.envAt k g d).regions[own 0]? = _ from regions_some hA0] at hrb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
+    rw [h3] at h1 h2
+    exact .inr ((inRange_iff (by omega)).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩)
+
 /-- **To a push's head** (`P`) from a cut `A` whose `PR` sends `x` next and has room for its 24
 bytes, the leaf writing only the stack and the `ProverState`'s state (`lnLim`) and leaving there the
 sponge that observed `x` (`hfs'`): `PH`; the push's 24 bytes after the proof's (own region 1, born
@@ -626,16 +644,7 @@ theorem to_push (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hreg0 : env.regions[own 0]? = some (g 3, 288) := regions_some hA0
   have hbase0 : env.base (own 0) = reg m0 .rdx := (Env.base_eq hreg0).trans h3
   /- the writes: the stack and the `ProverState`'s state -/
-  have hR : ∀ y, InLim env lnLim y → scratchRet m0 S y ∨ InRange (reg m0 .rdx) 240 y := by
-    intro y hy
-    rcases inLim_append.mp hy with h | h
-    · exact .inl (E.stackLim_scratch hpre hS hAs hfx hb (by decide) h)
-    · obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
-      obtain rfl := List.mem_singleton.mp hq
-      rw [hreg0] at hrb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-      rw [h3] at h1 h2
-      exact .inr ((inRange_iff (by omega)).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩)
+  have hR := lnLim_scratch (k := k) hpre hS hAs hA0 hfx hb
   /- the `ProverState` past its state: kept -/
   have hpsR : ∀ i < 24, ¬InLim env lnLim (reg m0 .rdx + BitVec.ofNat 64 240 + BitVec.ofNat 64 i) := by
     intro i hi hr
