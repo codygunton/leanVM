@@ -65,14 +65,14 @@ def σRs0 : List (Nat × Sym) :=
   [(42, .ptr 17 0), (51, minS (.load 17 8 8)), (41, .bin .merge .W8 (.reg .rdx) (.lit 1)), (48, .lit 0)]
 def σRs1 : List (Nat × Sym) := [(42, .ptr 17 0), (51, minS (.load 17 0 8)), (41, .lit 0)]
 
-theorem eHs0 : edgeOk2 σHs0 h sg 17 wH.S0 limF = true := by heavy_decide
-theorem eHr1 : edgeOk2 σHr1 h rr 17 wH.S1 limF = true := by heavy_decide
-theorem eHs2 : edgeOk2 σHs2 h sg 17 wH.S2 limF = true := by heavy_decide
-theorem eHr3 : edgeOk2 σHr3 h rr 17 wH.S3 limF = true := by heavy_decide
-theorem eRs0 : edgeOk2 σRs0 rr sg 17 wRr.S0 limF = true := by heavy_decide
-theorem eRs1 : edgeOk2 σRs1 rr sg 17 wRr.S1 limF = true := by heavy_decide
-theorem eNm : edgeOk2 [] nx ms 17 wNx.S0 limF = true := by heavy_decide
-theorem eNh : edgeOk2 [] nx h 17 wNx.S0 limF = true := by heavy_decide
+theorem eHs0 : edgeOk2 σHs0 h sg 17 wH.S0 limF = true := by decide +kernel
+theorem eHr1 : edgeOk2 σHr1 h rr 17 wH.S1 limF = true := by decide +kernel
+theorem eHs2 : edgeOk2 σHs2 h sg 17 wH.S2 limF = true := by decide +kernel
+theorem eHr3 : edgeOk2 σHr3 h rr 17 wH.S3 limF = true := by decide +kernel
+theorem eRs0 : edgeOk2 σRs0 rr sg 17 wRr.S0 limF = true := by decide +kernel
+theorem eRs1 : edgeOk2 σRs1 rr sg 17 wRr.S1 limF = true := by decide +kernel
+theorem eNm : edgeOk2 [] nx ms 17 wNx.S0 limF = true := by decide +kernel
+theorem eNh : edgeOk2 [] nx h 17 wNx.S0 limF = true := by decide +kernel
 
 theorem rr_kinds : kindsOk rr (ksL 712 ++ [.rd]) 17 = true := by decide +kernel
 theorem sg_kinds : kindsOk sg (ksL 712) 17 = true := by decide +kernel

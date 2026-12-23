@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Fams.Msg.End.Defs
 public import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
 public import ProverAsm.Bus.X64.Rms.Ctl
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.End.Defs
@@ -25,10 +24,10 @@ sym_walk we2 := run code jumpTargets [c1194.i] c1153.i c1153.S
 
 public section
 
-theorem edgeE2 : edgeOk2 (σE we2.S0 c1194 18 340) c1153 c1194 18 we2.S0 limM = true := by heavy_decide
+theorem edgeE2 : edgeOk2 (σE we2.S0 c1194 18 340) c1153 c1194 18 we2.S0 limM = true := by decide +kernel
 
 theorem factsE2 : factsOk EX (σE we2.S0 c1194 18 340) Fc1153 Fc1194 (fun _ _ _ => []) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

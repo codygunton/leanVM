@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
@@ -21,13 +20,13 @@ sym_walk w9 := run code jumpTargets [h994.i, e1034.i] c759.i c759.S
 
 public section
 
-theorem edge9e : edgeOk2 (σAt w9.S0 e1034 54) c759 e1034 17 w9.S0 limM = true := by heavy_decide
+theorem edge9e : edgeOk2 (σAt w9.S0 e1034 54) c759 e1034 17 w9.S0 limM = true := by decide +kernel
 
-theorem facts9e : factsOk MX (σAt w9.S0 e1034 54) Fc759 Fh0 (accSpec MX) = true := by heavy_decide
+theorem facts9e : factsOk MX (σAt w9.S0 e1034 54) Fc759 Fh0 (accSpec MX) = true := by decide +kernel
 
-theorem edge9 : edgeOk2 (σAt w9.S0 h994 54) c759 h994 17 w9.S0 limM = true := by heavy_decide
+theorem edge9 : edgeOk2 (σAt w9.S0 h994 54) c759 h994 17 w9.S0 limM = true := by decide +kernel
 
-theorem facts9 : factsOk MX (σAt w9.S0 h994 54) Fc759 Fh0 (accSpec MX) = true := by heavy_decide
+theorem facts9 : factsOk MX (σAt w9.S0 h994 54) Fc759 Fh0 (accSpec MX) = true := by decide +kernel
 
 end
 
