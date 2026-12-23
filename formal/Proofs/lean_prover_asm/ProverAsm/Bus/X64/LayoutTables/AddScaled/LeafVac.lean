@@ -116,10 +116,10 @@ abbrev σVacLw : List (Nat × Sym) := [(50, e50S), (59, slotS), (60, .bin .add .
 abbrev σVacLf1 : List (Nat × Sym) := [(57, e57S), (58, e58S), (59, slotS)]
 
 /-- The ghosts `vac → ls0` sets at `i = 5`, `i ≥ 7`, `i = 6`, `i < 5`. -/
-abbrev σLs5 : List (Nat × Sym) := [(62, .var 49), (63, .var 49), (64, .lit 0)]
-abbrev σLs7 : List (Nat × Sym) := [(62, .bin .add .W64 (.lit 18446744073709551609) (.var 49)), (63, .lit 6), (64, .lit 1)]
-abbrev σLs6 : List (Nat × Sym) := [(62, .lit 0), (63, .lit 5), (64, .lit 1)]
-abbrev σLs4 : List (Nat × Sym) := [(62, .var 49), (63, .lit 4), (64, .lit 0)]
+abbrev σVacI5 : List (Nat × Sym) := [(62, .var 49), (63, .var 49), (64, .lit 0)]
+abbrev σVacI7 : List (Nat × Sym) := [(62, .bin .add .W64 (.lit 18446744073709551609) (.var 49)), (63, .lit 6), (64, .lit 1)]
+abbrev σVacI6 : List (Nat × Sym) := [(62, .lit 0), (63, .lit 5), (64, .lit 1)]
+abbrev σVacI4 : List (Nat × Sym) := [(62, .var 49), (63, .lit 4), (64, .lit 0)]
 
 sym_walk wVac := run code jt cuts vac.i vac.S
 
@@ -378,8 +378,8 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have e1 : CmpOp.apply .eq .W64 (g' 49) (BitVec.ofNat 64 5) = true := hcd.1
     have hr := (hroom _ hcd.2.2.1).not.mpr (by simp)
     rw [cmp_eq_lit _ (by decide), decide_eq_true_eq] at e1
-    have hgL : ∀ j, LeafG j → gOf σLs5 (vac.envAt k g' st.data) j = g' j := hLG σLs5 (by simp [LeafG]) _
-    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs5) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
+    have hgL : ∀ j, LeafG j → gOf σVacI5 (vac.envAt k g' st.data) j = g' j := hLG σVacI5 (by simp [LeafG]) _
+    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σVacI5) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (g' 49).toNat = midOld _ ∧ BitVec.ofNat 64 0 = _ ∧ (g' 49).toNat = _
@@ -394,8 +394,8 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     rw [cmp_ult_lit _ (by decide)] at e3
     simp only [Bool.not_eq_true', decide_eq_false_iff_not] at e1 e2 e3
     have hi7 : 7 ≤ i := by omega
-    have hgL : ∀ j, LeafG j → gOf σLs7 (vac.envAt k g' st.data) j = g' j := hLG σLs7 (by simp [LeafG]) _
-    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs7) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
+    have hgL : ∀ j, LeafG j → gOf σVacI7 (vac.envAt k g' st.data) j = g' j := hLG σVacI7 (by simp [LeafG]) _
+    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σVacI7) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (BitVec.ofNat 64 6).toNat = midOld _ ∧ BitVec.ofNat 64 1 = _ ∧
@@ -412,8 +412,8 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hr := (hroom _ hcd.2.2.2.1).not.mpr (by simp)
     rw [cmp_eq_lit _ (by decide)] at e1
     simp only [Bool.not_eq_false', decide_eq_true_eq] at e1
-    have hgL : ∀ j, LeafG j → gOf σLs6 (vac.envAt k g' st.data) j = g' j := hLG σLs6 (by simp [LeafG]) _
-    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs6) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
+    have hgL : ∀ j, LeafG j → gOf σVacI6 (vac.envAt k g' st.data) j = g' j := hLG σVacI6 (by simp [LeafG]) _
+    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σVacI6) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (BitVec.ofNat 64 5).toNat = midOld _ ∧ BitVec.ofNat 64 1 = _ ∧ (BitVec.ofNat 64 0).toNat = _
@@ -424,8 +424,8 @@ theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     have hr := (hroom _ hcd.2.1).not.mpr (by simp)
     rw [cmp_ult_lit _ (by decide)] at e1
     simp only [Bool.not_eq_false', decide_eq_true_eq] at e1
-    have hgL : ∀ j, LeafG j → gOf σLs4 (vac.envAt k g' st.data) j = g' j := hLG σLs4 (by simp [LeafG]) _
-    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σLs4) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
+    have hgL : ∀ j, LeafG j → gOf σVacI4 (vac.envAt k g' st.data) j = g' j := hLG σVacI4 (by simp [LeafG]) _
+    refine .done _ (.inr (.inr ⟨_, next_as hA hm hpc (B := ls0) (σ := σVacI4) (p := 6) (lim := [(0, 16, 24), (0, 24, 28)])
       (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
       (fun q hq => by cases hq) (pls0_of hpre hS hA hm (by decide +kernel) hgL (by omega) ?_), mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩))
     show (BitVec.ofNat 64 4).toNat = midOld _ ∧ BitVec.ofNat 64 0 = _ ∧ (g' 49).toNat = _
