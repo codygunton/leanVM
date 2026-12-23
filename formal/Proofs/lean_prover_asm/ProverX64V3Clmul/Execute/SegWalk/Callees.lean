@@ -372,7 +372,7 @@ def placedBytes : Nat := 56
 
 /-- **`place_value(out, prior, &lanes, o)`** (RDI, RSI:RDX, RCX, R8; `keccak.rs:153`), `o = 2 c`:
 the cells `placeValue` gives, a new `Vec<[u64; 2]>` at `out` (its block, if any, handed out and
-live); memory changed only in the result. A `prior` of another length than the placed cells'
+live); memory changed only in the result, which the runtime does not take. A `prior` of another length than the placed cells'
 panics (a stop). -/
 def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (prior : List (K × K)) (lanes : KeccakState) (c : Fin 8),
@@ -384,6 +384,7 @@ def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       (reg m .r8).toNat = 2 * c.val)
     (fun m m' ↦ m'.df = false ∧ ∃ (σ' : RtState) (hv : VecHdr), let ws := placeValue prior lanes c
       RtPost rt S σ σ' (InRange (reg m .rdi) placedBytes) m m' ∧
+      NotOwned σ' [(reg m .rdi, placedBytes)] ∧
       VecHdrAt m'.dmem (reg m .rdi) hv ws.length ∧ LimbsAt m'.dmem hv.ptr ws ∧
       LiveSwap σ σ' [] (hv.block 16) ∧ HandedAll S σ σ' m m' (hv.block 16))
 
