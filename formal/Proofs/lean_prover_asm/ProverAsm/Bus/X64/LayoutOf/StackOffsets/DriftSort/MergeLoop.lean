@@ -382,8 +382,8 @@ theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPre rt S σ eager sizes xs c sp 
     (hrsi : reg s.data .rsi = reg m0 .rdx + BitVec.ofNat 64 (8 * o))
     (hrdx : reg s.data .rdx = BitVec.ofNat 64 (8 * ys.length)) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st2) ∨
-      AtStop st2) s := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st2 ∧
+        KeepM g g') ∨ AtStop st2) s := by
   have hb := pre_base hpre
   have hend := hb.v_end
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
@@ -440,15 +440,17 @@ theorem to_mf (hS : 816 ≤ S) (hpre : DriftSortPre rt S σ eager sizes xs c sp 
     exact hregA.bornVS q.1 hr b sz hbq i (hsz ▸ hi)
   have hrcx := hA.fixed.regs .rdx
   obtain ⟨hreg, hba⟩ := rs0_regsOk hpre (B := mf) (g := gOf [] (A.envAt k g st.data)) rfl (by decide) rfl e17 hclo
-  refine ScratchSort.memcpy_at hb hS hcpy hA hcA frameCut_mf (by decide) rfl hm hrsp hpc rfl hok hcl hclv
+  refine (ScratchSort.memcpy_at (Q' := fun g' d => PMf m0 sizes xs eager c g' d ∧ KeepM g g')
+    hb hS hcpy hA hcA frameCut_mf (by decide) rfl hm hrsp hpc rfl hok hcl hclv
     hsrc (.inl hWin) hst' hrdi hrsi hrdx hys hreg hba
     (fun d2 hk2 q hq => by
       have hq' : q ∈ clos ++ cAl := hq
       rcases List.mem_append.mp hq' with hq | hq
       · exact clos_al hpre (B := mf) (g := gOf [] (A.envAt k g st.data)) rfl hclo hk2 (hA.fixed.regs .r9) q hq
       · exact cAl_ok (B := mf) rfl hclo h68 q hq)
-    fun d2 hys2 hvs hfr _ => ⟨hclo, hmg, h49, h68, W, P ++ ys ++ T, N, R, rs, ds, ?_, ?_, hW, hhd,
-      stackAt_frame hst hds (by have := hb.stack.1; omega) hfr, hds, hN, hNR, hN49, ?_, h50, ?_, ?_⟩
+    fun d2 hys2 hvs hfr _ => ⟨⟨hclo, hmg, h49, h68, W, P ++ ys ++ T, N, R, rs, ds, ?_, ?_, hW, hhd,
+      stackAt_frame hst hds (by have := hb.stack.1; omega) hfr, hds, hN, hNR, hN49, ?_, h50, ?_, ?_⟩,
+      gOf_none (by decide), gOf_none (by decide)⟩).mono fun _ h => h.imp (fun ⟨g', h⟩ => ⟨g', at2_and h⟩) id
   · have e : W ++ P ++ G ++ T ++ N ++ R = (W ++ P) ++ G ++ (T ++ N ++ R) := by simp only [List.append_assoc]
     rw [e] at hv
     have := UsizesAt.splice (M' := ys) hv (by simpa [Nat.mul_add] using hys2) hG.symm fun t ht hout => by
@@ -474,16 +476,18 @@ theorem mf_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        ToMh g g') ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   obtain ⟨-, -, -, -, hclo, hmg, h49, -, hD⟩ := hA.p
   have hr0 : (mf.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 816, 824) := by
     rw [← ScratchSort.base17 hA]; rfl
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hs⟩ := wMerge_stack
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, s33, s34⟩ := hs
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMf ⟨trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf (σMerged (.lit 1)) (mf.envAt k g st.data), ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf (σMerged (.var 50)) (mf.envAt k g st.data), ?_⟩), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf (σMerged (.lit 1)) (mf.envAt k g st.data), ?_, gOf_none (by decide)⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf (σMerged (.var 50)) (mf.envAt k g st.data), ?_, ⟨gOf_none (by decide), rfl⟩⟩), trivial⟩
   all_goals
     have h1 : (CmpOp.apply .ult .W64 (g 50) (BitVec.ofNat 64 1) ||
       CmpOp.apply .eq .W64 (g 50) (BitVec.ofNat 64 1)) = _ := hc.1

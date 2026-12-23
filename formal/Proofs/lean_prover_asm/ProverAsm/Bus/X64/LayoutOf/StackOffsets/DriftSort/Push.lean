@@ -229,9 +229,12 @@ theorem ps_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 sizes xs eager c)) g' st ∧
+        (g 23).toNat < (g' 23).toNat ∧ (g' 23).toNat ≤ xs.length) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        (g 23).toNat < (g' 23).toNat ∧ (g' 23).toNat ≤ xs.length) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        (g 23).toNat < (g' 23).toNat ∧ (g' 23).toNat ≤ xs.length) ∨
       (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st) ∨
       AtStop st) st := by
   have hb := pre_base hpre
@@ -254,6 +257,17 @@ theorem ps_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
   have hX : (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (g 33) (BitVec.ofNat 64 1)) (g 23)).toNat =
       W.length + N.length := by
     rw [add_toNat] <;> rw [shr_apply_toNat _ (by decide), Nat.shiftRight_eq_div_pow, Nat.pow_one] <;> omega
+  have hmeas : 0 < N.length → W.length + N.length ≤ xs.length →
+      (g 23).toNat < (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (g 33) (BitVec.ofNat 64 1)) (g 23)).toNat ∧
+        (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (g 33) (BitVec.ofNat 64 1)) (g 23)).toNat ≤ xs.length :=
+    fun h1 h2 => by rw [hX, h23]; omega
+  have hNp : W.length < xs.length → 0 < N.length := fun hW => by
+    rcases Nat.eq_zero_or_pos N.length with h | h
+    · have hR := hNR (List.eq_nil_of_length_eq_zero h)
+      subst hR
+      simp only [List.length_nil, Nat.add_zero] at hlen'
+      omega
+    · exact h
   -- Each leaf: `v` kept, the stack pushed.
   have hleaf : ∀ {Sy : SState} {s : MachineState} {B : Cut2} {σ' : List (Nat × Sym)} {p : Nat},
       Match (ps.envAt k g st.data) Sy s.data → edgeOkF 18 σ' ps B p Sy (writable ps) = true →
@@ -320,11 +334,11 @@ theorem ps_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     rw [gt_iff, hX, hn4, decide_eq_true_eq] at hc1
     obtain ⟨hv', hst'⟩ := hleaf hm okPsHd wPs_push.1
     obtain ⟨hreg, hba⟩ := hregs (B := hd) (σ' := σPsHd) rfl (by decide) rfl e17 hclo
-    refine ScratchSort.next_at hb hS hA frameCut_ps frameCut_hd (by decide) hm hpc okPsHd hreg hba
+    refine ⟨ScratchSort.next_at hb hS hA frameCut_ps frameCut_hd (by decide) hm hpc okPsHd hreg hba
       (hal rfl rfl hclo (hA.fixed.regs .r9) hm okPsHd) (fun q hq => by cases hq)
       ⟨hclo, hmg, W ++ N, R, rs ++ [(g 25).toNat], ds ++ [(g 49).toNat],
         ⟨by simpa using hv', by simpa using hperm, runsAt_append.mpr ⟨W, N, rfl, hruns, runsAt_one.mpr hN⟩,
-          hbot' _, hst', hds'⟩, ?_, ?_, by omega, ?_⟩
+          hbot' _, hst', hds'⟩, ?_, ?_, by omega, ?_⟩, hmeas (hNp (by omega)) (by omega)⟩
     · show (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (g 33) (BitVec.ofNat 64 1)) (g 23)).toNat = _
       rw [hX, List.length_append]
     · show (BinOp.apply .sub .W64 (g 4) (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (g 33)
@@ -341,7 +355,11 @@ theorem ps_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     rw [gt_iff, hX, hn4, decide_eq_false_iff_not] at hc1
     rw [ult_toNat, h26'] at h2
     simp only [BitVec.toNat_ofNat, Bool.not_eq_true', decide_eq_false_iff_not] at h2
+    have hc3 : (!(CmpOp.apply .ult .W64 (g 4) (g 23)) && !(CmpOp.apply .eq .W64 (g 4) (g 23))) = true :=
+      hc.2.2.1
+    rw [gt_iff, h23, hn4, decide_eq_true_eq] at hc3
     obtain ⟨hreg, hba⟩ := hregs (B := mh) (σ' := σPsEnd) rfl (by decide) rfl e17 hclo
+    refine ⟨?_, hmeas (hNp (by omega)) (by omega)⟩
     exact ScratchSort.next_at hb hS hA frameCut_ps frameCut_mh (by decide) hm hpc okPsMh hreg hba
       (hal rfl rfl hclo (hA.fixed.regs .r9) hm okPsMh) (fun q hq => by
         simp only [mh, mcut, List.mem_singleton] at hq
@@ -358,7 +376,11 @@ theorem ps_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     rw [gt_iff, hX, hn4, decide_eq_false_iff_not] at hc1
     rw [ult_toNat, h26'] at h2
     simp only [BitVec.toNat_ofNat, Bool.not_eq_false', decide_eq_true_eq] at h2
+    have hc3 : (!(CmpOp.apply .ult .W64 (g 4) (g 23)) && !(CmpOp.apply .eq .W64 (g 4) (g 23))) = true :=
+      hc.2.2.1
+    rw [gt_iff, h23, hn4, decide_eq_true_eq] at hc3
     obtain ⟨hreg, hba⟩ := hregs (B := ps) (σ' := σPsEnd) rfl (by decide) rfl e17 hclo
+    refine ⟨?_, hmeas (hNp (by omega)) (by omega)⟩
     exact ScratchSort.next_at hb hS hA frameCut_ps frameCut_ps (by decide) hm hpc okPsPs hreg hba
       (hal rfl rfl hclo (hA.fixed.regs .r9) hm okPsPs) (fun q hq => by
         simp only [ps, mcut, List.mem_singleton] at hq

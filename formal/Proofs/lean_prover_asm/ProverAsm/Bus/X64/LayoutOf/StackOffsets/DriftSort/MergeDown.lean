@@ -186,7 +186,7 @@ theorem md_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md1 (Pq rt σ S m0 md1 (PMd1 m0 sizes xs eager c sp)) g' st ∧
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md1 (Pq rt σ S m0 md1 (PMd1 m0 sizes xs eager c sp)) g' st ∧ KeepM g g' ∧
         mdLeft g' = mdLeft g) st := by
   have hb := pre_base hpre
   have hend := hb.v_end
@@ -236,7 +236,7 @@ theorem md_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMd ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt L4 hYi)).elim,
       fun s ⟨_, hc, _⟩ => (Quicksort.panic_false hc.1 (hlt L5 hXi)).elim,
-      fun s ⟨hm, hc, hpc⟩ => .done _ ⟨gOf σMd1 E, ?_, ?_⟩, trivial⟩
+      fun s ⟨hm, hc, hpc⟩ => .done _ ⟨gOf σMd1 E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩, ?_⟩, trivial⟩
   · have hctx' := MCtx.next hctx (fun j hj => e j (by omega)) (e66.trans g66) (e67.trans g67) (e68.trans h68)
       (stackAt_leaf hm hr0 sMd hst hds)
     have hmd' := MdAt.keep hpre hmd hlen (fun j _ hj => e j (by omega))
@@ -282,9 +282,9 @@ theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
     (hcpy : MemcpySpec (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) md1 (Pq rt σ S m0 md1 (PMd1 m0 sizes xs eager c sp)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g' st ∧
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g' st ∧ KeepM g g' ∧
         mdLeft g' < mdLeft g) ∨
-      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st ∧ KeepM g g') ∨
       AtStop st) st := by
   have hb := pre_base hpre
   have hend := hb.v_end
@@ -412,8 +412,8 @@ theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
       Sy.reg .rsp = some (.ptr 0 0) → Sy.reg .rdi = some mdRbp → Sy.reg .rsi = some (.var 3) →
       Sy.reg .rdx = some (.bin .sub .W64 mdR13 (.var 3)) → (a' = 0 ∨ b' = 0) →
       Eventually (step1 Host.exe) (fun st =>
-        (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st) ∨
-        AtStop st) s := by
+        (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st ∧
+          KeepM g g') ∨ AtStop st) s := by
     intro s Sy hm hpc hok hsk hw hww hsp hdi hsi hdx h0
     obtain ⟨hv', hscr'⟩ := hmem hm hw hww
     refine to_mf hS hpre hcpy hA frameCut_md1 (j4 := 60) (j5 := 61) (j6 := 58) (L := [(64, 8), (65, 8)]) rfl rfl hm
@@ -433,7 +433,7 @@ theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
       show BinOp.apply .sub .W64 (mdR13.eval E) (g 3) = _
       rw [e59, hg3, sub_base]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMd1 ⟨rfl, trivial, rfl, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σMdN E, ?_, ?_⟩),
+    ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σMdN E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩, ?_⟩),
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the left run done
     have h1 : CmpOp.apply .eq .W64 (mdRbp.eval E) (g 55) = true := hc.1
@@ -479,17 +479,18 @@ theorem md_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S �
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, mdLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g st →
       Eventually (step1 Host.exe) (fun st =>
-        (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st) ∨
+        (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st ∧ KeepM g g') ∨
         AtStop st) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro g st hn hA
-    refine Eventually.bind (md_step hp hS hpre hA) fun s ⟨g1, hB, hl⟩ => ?_
+    refine Eventually.bind (md_step hp hS hpre hA) fun s ⟨g1, hB, e1, hl⟩ => ?_
     refine Eventually.bind (md1_step hp hS hpre hcpy hB) fun s' h => ?_
-    rcases h with ⟨g2, hA2, hl2⟩ | h | h
-    · exact ih _ (by omega) rfl hA2
-    · exact .done _ (.inl h)
+    rcases h with ⟨g2, hA2, e2, hl2⟩ | ⟨g2, h, e2⟩ | h
+    · exact (ih _ (by omega) rfl hA2).mono fun _ h =>
+        h.imp (fun ⟨g3, h3, e3⟩ => ⟨g3, h3, e1.trans (e2.trans e3)⟩) id
+    · exact .done _ (.inl ⟨g2, h, e1.trans e2⟩)
     · exact .done _ (.inr h)
 
 end

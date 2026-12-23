@@ -107,6 +107,18 @@ def PCp [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
     X.Pairwise (KeyLe sizes) ∧ Y.Pairwise (KeyLe sizes) ∧ 0 < Y.length ∧ StartAt m0 g W
 
+/-- The ghosts a merge's steps keep: the scan (23) and the stack's length below the top (50). -/
+abbrev KeepM (g g' : Nat → BitVec 64) : Prop := g' 23 = g 23 ∧ g' 50 = g 50
+
+/-- A merge's end at `mh`: the scan kept, the stack's length (26) the one below the merged top. -/
+abbrev ToMh (g g' : Nat → BitVec 64) : Prop := g' 23 = g 23 ∧ g' 26 = g 50
+
+theorem KeepM.trans {g g1 g2 : Nat → BitVec 64} (h1 : KeepM g g1) (h2 : KeepM g1 g2) : KeepM g g2 :=
+  ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+
+theorem ToMh.keep {g g1 g2 : Nat → BitVec 64} (h1 : KeepM g g1) (h2 : ToMh g1 g2) : ToMh g g2 :=
+  ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
+
 /-- **A merge with one run empty** is done. -/
 theorem Mrg.done {m0 : MachineData} {sizes xs : List Nat} {eager : Bool} {g : Nat → BitVec 64}
     {d : DataMem} {H : List Nat → List Nat → List Nat → Prop} (h : Mrg m0 sizes xs eager g d H)
@@ -263,8 +275,10 @@ theorem mh_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23 ∧ g' 50 = BinOp.apply .sub .W64 (g 26) (BitVec.ofNat 64 1)) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, h49, W, N, R, rs, ds, ⟨hv, hperm, hruns, hhd, hst, hds⟩, hN, hNR, h23,
     h26, hN49, h2⟩ := hA.p
@@ -298,8 +312,8 @@ theorem mh_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
         (ScratchSort.ww_of_edgeOkF hok).1) h9
   obtain ⟨s0, s1, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMh ⟨trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [] (mh.envAt k g st.data), ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf σMh2 (mh.envAt k g st.data), ?_⟩), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [] (mh.envAt k g st.data), ?_, gOf_none (by decide)⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf σMh2 (mh.envAt k g st.data), ?_, ⟨gOf_none (by decide), rfl⟩⟩), trivial⟩
   · -- the top's depth below the next run's: the push
     have hc1 : CmpOp.apply .ult .W8 ((mh.envAt k g st.data).load 0 (173 + (g 26).toNat) 1) (g 49) = true :=
       hc.1
@@ -344,9 +358,12 @@ theorem mh2_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) m51 (Pq rt σ S m0 m51 (PM51 m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) m51 (Pq rt σ S m0 m51 (PM51 m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        ToMh g g') ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, hn, -⟩ := id hpre
   have hend := hb.v_end
@@ -429,10 +446,10 @@ theorem mh2_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
     · exact hY
   obtain ⟨-, -, s6, s7, s8, s9, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMh2 ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σM51 E, ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σM51 E, ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σJoin (.var 50)) E, ?_⟩)),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr ⟨gOf (σJoin (.lit 1)) E, ?_⟩)), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σM51 E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σM51 E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σJoin (.var 50)) E, ?_, ⟨gOf_none (by decide), rfl⟩⟩)),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr ⟨gOf (σJoin (.lit 1)) E, ?_, gOf_none (by decide)⟩)), trivial⟩
   · exact toM51 hm hpc okMh2M s6
   · exact toM51 hm hpc okMh2M1 s7
   all_goals
@@ -622,11 +639,16 @@ theorem m51_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) m51 (Pq rt σ S m0 m51 (PM51 m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) qa (Pq rt σ S m0 qa (PQa m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) qa (Pq rt σ S m0 qa (PQa m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        ToMh g g') ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   have hend := hb.v_end
   obtain ⟨-, -, hn, -⟩ := id hpre
@@ -661,11 +683,11 @@ theorem m51_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S
       Z.Pairwise (KeyLe sizes) := fun h h1 => h.2.1 (by omega)
   obtain ⟨-, -, -, -, -, -, s0, s1, s2, s3, s4, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM51 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σStart E, ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf σStart E, ?_⟩)),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf σStart E, ?_⟩))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr (.inr ⟨gOf (σMerged (.lit 1)) E, ?_⟩)))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr (.inl ⟨gOf (σMerged (.var 50)) E, ?_⟩)))), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf σStart E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf σStart E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩)),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf σStart E, ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr (.inr ⟨gOf (σMerged (.lit 1)) E, ?_, gOf_none (by decide)⟩)))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr (.inl ⟨gOf (σMerged (.var 50)) E, ?_, ⟨gOf_none (by decide), rfl⟩⟩)))), trivial⟩
   · -- the left run unsorted: its `quicksort`
     have h1 : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 51) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = true := hc.1
     rw [and1_eq, decide_eq_true_eq] at h1

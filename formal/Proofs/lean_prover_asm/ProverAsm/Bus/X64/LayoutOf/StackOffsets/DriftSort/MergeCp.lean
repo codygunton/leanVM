@@ -45,9 +45,12 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     (hcpy : MemcpySpec (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        ToMh g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) ∨
       AtStop st) st := by
   have hb := pre_base hpre
   have hend := hb.v_end
@@ -73,8 +76,8 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s20, s21, s22, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wCp
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf (σMerged (.lit 1)) E, ?_⟩))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σMerged (.var 50)) E, ?_⟩)),
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf (σMerged (.lit 1)) E, ?_, gOf_none (by decide)⟩))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σMerged (.var 50)) E, ?_, ⟨gOf_none (by decide), rfl⟩⟩)),
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rotate_left 2
   · -- the scratch too short for the shorter run: refuted
@@ -110,9 +113,12 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
         (if Y.length < X.length then Y else X) = ys →
         reg s.data .rsi = reg m0 .rdi + BitVec.ofNat 64 (8 * P.length) →
         Eventually (step1 Host.exe) (fun st2 =>
-          (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 sizes xs eager c)) g' st2) ∨
-          (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st2) ∨
-          (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st2) ∨
+          (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 sizes xs eager c)) g' st2 ∧
+            KeepM g g') ∨
+          (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st2 ∧
+            ToMh g g') ∨
+          (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st2 ∧
+            g' 23 = g 23) ∨
           AtStop st2) s := by
       intro P ys Q hPQ hys hsel hrsi'
       have hl := congrArg List.length hPQ
@@ -133,7 +139,8 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
         unfold Apart at this ⊢
         simp only at this
         omega
-      refine Eventually.mono (ScratchSort.memcpy_at hb hS hcpy hA frameCut_cp frameCut_mc (by decide) rfl hm hrsp
+      refine Eventually.mono (ScratchSort.memcpy_at (Q' := fun g' d => PMc m0 sizes xs eager c g' d ∧ KeepM g g')
+        hb hS hcpy hA frameCut_cp frameCut_mc (by decide) rfl hm hrsp
         hpc rfl okCpMc (fun r _ _ _ hr => by cases hr) (fun a h => by cases h with | intro q hq => cases hq.1)
         (.inr (.inl hsW)) (.inr htW) hst'
         (by show s.data.regs.get64 .rdi = _; rw [hm.regs .rdi _ hrdi]; exact hA.fixed.regs .rdx) hrsi'
@@ -154,11 +161,11 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
             rw [ScratchSort.base_of (B := mc) (r := 3) (j := 20) (n := 16) rfl,
               show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g68]
             exact hclo.2.2.symm)
-        fun d2 hys2 hvs hfr _ => ?_) fun _ h => h.elim .inl fun h => .inr (.inr (.inr h))
+        fun d2 hys2 hvs hfr _ => ?_) fun _ h => h.elim (fun ⟨g', h⟩ => .inl ⟨g', at2_and h⟩) fun h => .inr (.inr (.inr h))
       rw [← e] at hv1
-      refine ⟨hclo, hmg, h49, g68, W, X, Y, N, R, rs, ds, ?_, hperm, hW, hhd,
+      refine ⟨⟨hclo, hmg, h49, g68, W, X, Y, N, R, rs, ds, ?_, hperm, hW, hhd,
         stackAt_frame hst1 hds (by have := hb.stack.1; omega) hfr, hds, hN, hNR, hN49, h23, h50, h52, h53, h54,
-        hX, hY, by omega, hY0, h55, eshort, e57, by rw [hsel]; exact hys2⟩
+        hX, hY, by omega, hY0, h55, eshort, e57, by rw [hsel]; exact hys2⟩, gOf_none (by decide), gOf_none (by decide)⟩
       refine StackOffsets.UsizesAt.of_eq hv1 fun i hi => hvs _ (.inl ?_) fun h => ?_
       · simp only [List.length_append] at hi
         rw [inRange_iff (by omega), hn, toNat_add_ofNat _ _ (by omega)]

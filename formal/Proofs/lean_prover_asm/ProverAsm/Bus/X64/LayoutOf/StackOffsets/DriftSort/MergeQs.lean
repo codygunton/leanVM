@@ -58,7 +58,8 @@ theorem qa_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) qa (Pq rt σ S m0 qa (PQa m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 sizes xs eager c)) g st) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
       AtStop st) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, h49, hlazy, W, X, Y, N, R, rs, ds, hv, hperm, hW, hhd, hst, hds, hN, hNR,
@@ -82,7 +83,7 @@ theorem qa_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     hclo
   have hp2 : (W ++ (keySort sizes X ++ (Y ++ (N ++ R)))).Perm xs :=
     (((keySort_perm sizes X).append_right _).append_left W).trans (by simpa only [List.append_assoc] using hperm)
-  exact qs_at (Q' := PQl m0 sizes xs eager c) hpre hS hSq (QuicksortSpec.le (hqs hlazy) X.length) hA
+  refine (qs_at (Q' := fun g' d => PQl m0 sizes xs eager c g' d ∧ KeepM g g') hpre hS hSq (QuicksortSpec.le (hqs hlazy) X.length) hA
     frameCut_qa frameCut_ql (by decide) rfl rfl hm hrsp hpc rfl okQaQl (P := W) (Z := X) (R := Y ++ N ++ R)
     (by simpa only [List.append_assoc] using hv') (by simpa only [List.append_assoc] using hperm) le_rfl
     (by show s.data.regs.get64 .rdi = _; rw [hm.regs .rdi _ hrdi]; exact h55)
@@ -95,11 +96,12 @@ theorem qa_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     (fun d2 hk2 => by
       rw [show ql.aliases = clos from rfl]
       exact clos_al hpre rfl hclo hk2 (hA.fixed.regs .r9))
-    fun d2 hv2 hfr _ => ⟨hclo, hmg, h49, W, keySort sizes X, Y, N, R, rs, ds,
+    fun d2 hv2 hfr _ => ⟨⟨hclo, hmg, h49, W, keySort sizes X, Y, N, R, rs, ds,
       by simpa only [List.append_assoc] using hv2, by simpa only [List.append_assoc] using hp2, hW, hhd,
       stackAt_frame hst1 hds (by have := hb.stack.1; omega) hfr, hds, hN, hNR, hN49,
       by rw [length_keySort]; exact h23, h50, by rw [length_keySort]; exact h52, h53,
-      by rw [length_keySort]; exact h54, keySort_sorted sizes X, hY, h55⟩
+      by rw [length_keySort]; exact h54, keySort_sorted sizes X, hY, h55⟩,
+      gOf_none (by decide), gOf_none (by decide)⟩).mono fun _ h => h.imp (fun ⟨g', h⟩ => ⟨g', at2_and h⟩) id
 
 /-- **From `qb`**: the right run's `quicksort`, to `qr` with both runs sorted. -/
 theorem qb_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S σ eager sizes xs c sp m0)
@@ -107,7 +109,8 @@ theorem qb_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 sizes xs eager c)) g st) ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
       AtStop st) st := by
   have hb := pre_base hpre
   have hend := hb.v_end
@@ -137,7 +140,7 @@ theorem qb_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
       reg m0 .rdi + BitVec.ofNat 64 (8 * (W ++ X).length) :=
     (addr_eval (E := qb.envAt k g st.data) (a := .var 55) (i := .var 52) h55 (ofNat_of_toNat h52)).trans
       (by rw [off_add, List.length_append, Nat.mul_add])
-  exact qs_at (Q' := PQr m0 sizes xs eager c) hpre hS hSq (QuicksortSpec.le (hqs hlazy) Y.length) hA
+  refine (qs_at (Q' := fun g' d => PQr m0 sizes xs eager c g' d ∧ KeepM g g') hpre hS hSq (QuicksortSpec.le (hqs hlazy) Y.length) hA
     frameCut_qb frameCut_qr (by decide) rfl rfl hm hrsp hpc rfl okQbQr (P := W ++ X) (Z := Y) (R := N ++ R)
     (by simpa only [List.append_assoc] using hv') (by simpa only [List.append_assoc] using hperm) le_rfl
     (by show s.data.regs.get64 .rdi = _; rw [hm.regs .rdi _ hrdi]; exact hrdi')
@@ -150,11 +153,12 @@ theorem qb_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     (fun d2 hk2 => by
       rw [show qr.aliases = clos from rfl]
       exact clos_al hpre rfl hclo hk2 (hA.fixed.regs .r9))
-    fun d2 hv2 hfr _ => ⟨hclo, hmg, h49, W, X, keySort sizes Y, N, R, rs, ds,
+    fun d2 hv2 hfr _ => ⟨⟨hclo, hmg, h49, W, X, keySort sizes Y, N, R, rs, ds,
       by simpa only [List.append_assoc] using hv2, by simpa only [List.append_assoc] using hp2, hW, hhd,
       stackAt_frame hst1 hds (by have := hb.stack.1; omega) hfr, hds, hN, hNR, hN49,
       by rw [length_keySort]; exact h23, h50, h52, by rw [length_keySort]; exact h53,
-      by rw [length_keySort]; exact h54, hX, keySort_sorted sizes Y, h55⟩
+      by rw [length_keySort]; exact h54, hX, keySort_sorted sizes Y, h55⟩,
+      gOf_none (by decide), gOf_none (by decide)⟩).mono fun _ h => h.imp (fun ⟨g', h⟩ => ⟨g', at2_and h⟩) id
 
 /-- **From `ql`**, the left run sorted: the right run's `quicksort` (`qb`) when it is unsorted; else
 the physical merge (`cp`), or, the right run empty, the merge done. -/
@@ -162,10 +166,14 @@ theorem ql_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        ToMh g g') ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, h49, hM⟩ := hA.p
   have e17 := ScratchSort.base17 hA
@@ -179,10 +187,10 @@ theorem ql_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
       (fun r hr => by cases hr) hm (ScratchSort.ww_of_edgeOkF hok).1) (hA.fixed.regs .r9)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, s13, s14, s15, s16, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQl ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [] (ql.envAt k g st.data), ?_⟩),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr ⟨gOf (σMerged (.lit 1)) (ql.envAt k g st.data), ?_⟩))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf (σMerged (.var 50)) (ql.envAt k g st.data), ?_⟩))),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf [] (ql.envAt k g st.data), ?_⟩)), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [] (ql.envAt k g st.data), ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inr ⟨gOf (σMerged (.lit 1)) (ql.envAt k g st.data), ?_, gOf_none (by decide)⟩))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr (.inl ⟨gOf (σMerged (.var 50)) (ql.envAt k g st.data), ?_, ⟨gOf_none (by decide), rfl⟩⟩))),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf [] (ql.envAt k g st.data), ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩)), trivial⟩
   · -- the right run sorted and not empty: the physical merge
     have h0 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0))) = true := hc.1
     have h1 : (!(CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 25) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0))) =
@@ -230,9 +238,12 @@ theorem qr_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 sizes xs eager c)) g st) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st) ∨
-      (∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st) ∨
-      ∃ g, At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st) st := by
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g' st ∧
+        KeepM g g') ∨
+      (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st ∧
+        ToMh g g') ∨
+      ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g' st ∧
+        g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, hclo, hmg, h49, hM⟩ := hA.p
   have e17 := ScratchSort.base17 hA
@@ -240,9 +251,9 @@ theorem qr_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
     rw [← e17]; rfl
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, s17, s18, s19, -⟩ := wMerge_stack
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQr ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr ⟨gOf (σMerged (.lit 1)) (qr.envAt k g st.data), ?_⟩)),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σMerged (.var 50)) (qr.envAt k g st.data), ?_⟩)),
-      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [] (qr.envAt k g st.data), ?_⟩), trivial⟩
+    ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr ⟨gOf (σMerged (.lit 1)) (qr.envAt k g st.data), ?_, gOf_none (by decide)⟩)),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inr (.inl ⟨gOf (σMerged (.var 50)) (qr.envAt k g st.data), ?_, ⟨gOf_none (by decide), rfl⟩⟩)),
+      fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨gOf [] (qr.envAt k g st.data), ?_, ⟨gOf_none (by decide), gOf_none (by decide)⟩⟩), trivial⟩
   rotate_left 2
   · -- the right run not empty: the physical merge
     have h0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 53) (g 53)) (BitVec.ofNat 64 0) = false := hc.1
