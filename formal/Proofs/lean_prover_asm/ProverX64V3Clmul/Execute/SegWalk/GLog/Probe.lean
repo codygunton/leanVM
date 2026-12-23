@@ -38,20 +38,6 @@ public section
 
 variable [Kraken.Labels] {z : HCtx}
 
-/-- RSP `R`, in a walk's environment. -/
-theorem genv_rsp {m : MachineData} {ex : List Region} {ret : BitVec 64} :
-    (Sym.ptr 0 8).eval (genv z m ex ret) = z.R := by
-  rw [show (Sym.ptr 0 8).eval (genv z m ex ret) = z.R - 8#64 + BitVec.ofNat 64 8 from
-    LoopEnv.env_ptr (show (gRegs z)[0]? = some (z.R - 8#64, frameRegBytes) from rfl) 8]
-  exact BitVec.sub_add_cancel _ _
-
-/-- The `GPow`, in a walk's environment. -/
-theorem genv_gpow {m : MachineData} {ex : List Region} {ret : BitVec 64} :
-    (Sym.ptr 2 0).eval (genv z m ex ret) = z.ga := by
-  rw [show (Sym.ptr 2 0).eval (genv z m ex ret) = z.ga + BitVec.ofNat 64 0 from
-    LoopEnv.env_ptr (show (gRegs z)[2]? = some (z.ga, gpowBytes) from rfl) 0]
-  exact BitVec.add_zero _
-
 /-- **`GI` after a leaf** that stores nothing, RSP `R`, RAX the `GPow`. -/
 theorem GI.quiet {m m' : MachineData} {ex : List Region} {ret : BitVec 64} {S : SState}
     (h : GI z m) (hwf : (genv z m ex ret).WFRo) (hm : Match (genv z m ex ret) S m')
