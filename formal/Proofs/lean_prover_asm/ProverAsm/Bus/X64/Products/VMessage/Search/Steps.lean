@@ -11,7 +11,7 @@ public import ProverAsm.Bus.X64.Products.VMessage.Inv
 or, no run, `sn`; the probe's loop (`p_step`), the last probe (`f_step`), the run's end (`e_step`).
 A covered group goes to the loop's head with the group done (`msgAt_covered`); the others to `sn`.
 
-`lstep`: a leaf of the search at its next cut, `LP` carried with the ghosts below 38 and from 45 on
+`lstep`: a leaf of the loop at its next cut, `LP` carried with the ghosts below 32 and from 300 on
 kept.
 -/
 
@@ -83,38 +83,40 @@ section
 variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
-/-- **A leaf of the search at its next cut**: `LP` carried, the edge setting ghosts 38 to 44 only. -/
+/-- **A leaf of the loop at its next cut**: `LP` carried, the edge setting ghosts 32 to 299 only. -/
 theorem lstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {A B : Cut2}
     {j n n' : Nat} {X X' : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) A
       (fun g d => LP S values ones eq task m0 j n g d ∧ X g) g st)
     (hAr : A.rs.take 8 = baseRs) (hBr : B.rs.take 8 = baseRs)
-    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 6 (-8), 7, 0) :: al) (hBbd : B.bounds = alignB)
+    {al : List (Sym × Nat × Int)} (hBal : B.aliases = (.ptr 6 (-8), 7, 0) :: al)
+    {bs : List (Sym × Nat)} (hBbd : B.bounds = alignB ++ bs)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
     (hok : edgeOk2 σ A B 8 Sy dirtyB = true ∧ (A.dirty ++ dirtyB).all (covered σ [] A B) = true)
-    (hkeys : ∀ q ∈ σ, 38 ≤ q.1 ∧ q.1 < 45)
+    (hkeys : ∀ q ∈ σ, 32 ≤ q.1 ∧ q.1 < 300)
     (ks : List Kd) (hks : kindsOk B ks 8 = true) (hks0 : ks.take 8 = ksB)
     (hnew : ∀ r b len, 8 ≤ r → (B.regions (gOf σ (A.envAt k g st.data)))[r]? = some (b, len) →
       InK S inp (outs m0) labRs m0 (ks.getD r .frm) b len ∧ 0 < len)
     (hal : ∀ q ∈ al, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
         (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ bs, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hn : msgAt values ones eq task n' = msgAt values ones eq task n)
     (hX : X' (gOf σ (A.envAt k g st.data))) :
     At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) B
       (fun g d => LP S values ones eq task m0 j n' g d ∧ X' g) (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨⟨⟨-, hQ⟩, ⟨h22, h21, h19⟩, hI⟩, -⟩ := hA.p
-  have keep : ∀ i, (i < 38 ∨ 45 ≤ i) → gOf σ (A.envAt k g st.data) i = g i := fun i hi =>
+  have keep : ∀ i, (i < 32 ∨ 300 ≤ i) → gOf σ (A.envAt k g st.data) i = g i := fun i hi =>
     gOf_none (lookup_none_of_ne fun q hq e => by have := hkeys q hq; omega)
   have hr := fstep (Q' := fun g' _ => LoopQ values ones eq task m0 j n' g' ∧ BaseG g' ∧
       AccInv accFacts g' (msgN (msgAt values ones eq task n').sums) ∧ X' g')
-    hpre hS hA (fun h => h.1.1.1) hAr hBr hBal (by rw [hBbd, List.append_nil]) hm hpc hok.1
+    hpre hS hA (fun h => h.1.1.1) hAr hBr hBal hBbd hm hpc hok.1
     (List.append_nil _).symm (fun a h => by obtain ⟨q, hq, -⟩ := h; cases hq)
     (List.all_eq_true.mpr fun i hi => by
       rw [beq_iff_eq]
       exact lookup_none_of_ne fun q hq e => by
         have := hkeys q hq; have := List.mem_range.mp hi; omega)
-    (by decide) hok.2 ks hks hks0 hnew (fun _ => hal) (fun q hq => by cases hq)
+    (by decide) hok.2 ks hks hks0 hnew (fun _ => hal) hbd
     ⟨(hQ.congr hn).keep (fun i hi => keep i (by omega)) (fun i hi => keep _ (by omega)),
       ⟨by rw [keep 22 (by omega), keep 21 (by omega)]; exact h22, by rw [keep 21 (by omega)]; exact h21,
         by rw [keep 19 (by omega)]; exact h19⟩,
@@ -173,7 +175,7 @@ theorem l_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       beq_iff_eq] at c
     have hl0 := ofNat_inj (by omega) (by decide) c
     refine .done _ (.inl ⟨_, lstep (B := sn) hpre hS hA rfl rfl rfl rfl hm hpc eL0 (by simp) ksB (by decide) rfl
-      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) rfl ?_⟩)
+      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) (fun q hq => by cases hq) rfl ?_⟩)
     rw [List.eq_nil_of_length_eq_zero hl0]
     rfl
   · -- more runs: the probe
@@ -214,7 +216,7 @@ theorem l_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       (alias8 rfl (by
         show BinOp.apply .add .W64 (gOf σL1 env 31) (gOf σL1 env 43) = _
         rw [badd, hP.pb, hP.mid16, hP.run]))
-      rfl hP⟩))
+      (fun q hq => by cases hq) rfl hP⟩))
   · -- one run: the last probe
     have c1 := hc.1
     change (!CmpOp.apply .eq .W64 (g 28) (BitVec.ofNat 64 1)) = false at c1
@@ -235,7 +237,7 @@ theorem l_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       (alias8 rfl (by
         show BinOp.apply .add .W64 (gOf σL2 env 31) (gOf σL2 env 43) = _
         rw [badd, hL.pb, hL.base16, hL.run]))
-      rfl hL⟩))
+      (fun q hq => by cases hq) rfl hL⟩))
 
 /-- **The probe**: the search halves its range, to the probe again or, one run left, to the last
 probe. -/
@@ -264,7 +266,7 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       (alias8 rfl (by
         show BinOp.apply .add .W64 (gOf (σP1 8 31) env 31) (gOf (σP1 8 31) env 43) = _
         rw [badd, hQ'.pb, hQ'.mid16, hQ'.run]))
-      rfl hQ'⟩)
+      (fun q hq => by cases hq) rfl hQ'⟩)
   · have hL := hlast hc.1
     refine .done _ (.inr ⟨_, lstep (B := sf) hpre hS hA rfl rfl rfl rfl hm hpc eP2 (by simp [σP2]) ksS sf_kinds rfl
       (run_new hpre (i := (gOf (σP2 8 31) env 39).toNat) (o := 0) rfl hL.lt (by decide) (by decide)
@@ -272,7 +274,7 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       (alias8 rfl (by
         show BinOp.apply .add .W64 (gOf (σP2 8 31) env 31) (gOf (σP2 8 31) env 43) = _
         rw [badd, hL.pb, hL.base16, hL.run]))
-      rfl hL⟩)
+      (fun q hq => by cases hq) rfl hL⟩)
 
 /-- **The last probe**: the index 0 (not covered, to `sn`), else to the run's end. -/
 theorem f_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
@@ -294,7 +296,7 @@ theorem f_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
   refine At2.walk hp hA (cuts := scuts) (jt := jt) wF ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl ⟨_, lstep (B := sn) hpre hS hA rfl rfl rfl rfl hm hpc eF0 (by simp) ksB (by decide) rfl
-      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) rfl (hnone hc.1)⟩)
+      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) (fun q hq => by cases hq) rfl (hnone hc.1)⟩)
   · have hE := hend hc.1
     refine .done _ (.inr ⟨_, lstep (B := se) hpre hS hA rfl rfl rfl rfl hm hpc eF1 (by simp [σE]) ksS se_kinds rfl
       (run_new hpre (i := pp ones (16 * j) - 1) (o := 8) rfl hE.lt (by decide) (by decide) hE.run)
@@ -303,7 +305,7 @@ theorem f_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
           (BitVec.ofNat 64 18446744073709551608) = _
         rw [badd, badd, hE.pb, hE.idx, hE.run]
         exact end_off _ hE.pos))
-      rfl hE⟩)
+      (fun q hq => by cases hq) rfl hE⟩)
 
 /-- **The run's end**: covered, to the loop's head with the group done; else to `sn`. -/
 theorem e_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
@@ -327,12 +329,12 @@ theorem e_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
     change (!CmpOp.apply .ult .W64 (env.load 8 0 8) (g 38)) = true at c
     rw [hcov, Bool.not_not] at c
     exact .done _ (.inl ⟨_, lstep (B := head) hpre hS hA rfl rfl rfl rfl hm hpc eE0 (by simp) ksB (by decide) rfl
-      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) (msgAt_covered hQ.lo c) trivial⟩)
+      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) (fun q hq => by cases hq) (msgAt_covered hQ.lo c) trivial⟩)
   · have c := hc.1
     change (!CmpOp.apply .ult .W64 (env.load 8 0 8) (g 38)) = false at c
     rw [hcov, Bool.not_not] at c
     exact .done _ (.inr ⟨_, lstep (B := sn) hpre hS hA rfl rfl rfl rfl hm hpc eE1 (by simp) ksB (by decide) rfl
-      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) rfl c⟩)
+      (fun r b len hr h => (no_new8 rfl hr h).elim) (fun q hq => by cases hq) (fun q hq => by cases hq) rfl c⟩)
 
 end
 
