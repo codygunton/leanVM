@@ -24,10 +24,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **At the stop**: `PA`, the 192 weights stored. -/
-def PZ [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
+/-- **At the stop**: `PA`, the 192 weights stored, the frame past the weights at `9856(%rsp)`. -/
+def PZ [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
     (sHat point : List E) (sponge : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PA rt σ0 T sc m0 sHat point sponge g d ∧ WeightsAt d.dmem m0 (ch16 sponge) 192
+  PA rt σ0 sc m0 sHat point sponge g d ∧ WeightsAt d.dmem m0 (ch16 sponge) 192 ∧
+    g 160 = fragBase m0 + BitVec.ofNat 64 9864
 
 end
 
@@ -82,9 +83,9 @@ theorem hO_bounds (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
 theorem hO_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO (WB rt σ0 T sc m0 sHat point sponge w) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO (WB rt σ0 sc m0 sHat point sponge w) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG
-      (PG rt σ0 T sc m0 sHat point sponge w 0) g' st') st := by
+      (PG rt σ0 sc m0 sHat point sponge w 0) g' st') st := by
   have hWB := hA.p
   have hWB0 := hWB
   obtain ⟨-, -, -, -, -, -, h160, h112, hw192, -⟩ := hWB0
@@ -100,7 +101,7 @@ theorem hO_step (hp : Placed code k)
   obtain ⟨-, -, h110', h111', ha110', ha111', -⟩ := hWB'0
   have hb := fun j (hj : j < 3) => basisS_eval (env := E0) h112 hw192 j hj
   obtain ⟨l0, l1, l2⟩ := lw_basis w
-  have hP : PG rt σ0 T sc m0 sHat point sponge w 0 (gOf σV E0) st'.data :=
+  have hP : PG rt σ0 sc m0 sHat point sponge w 0 (gOf σV E0) st'.data :=
     ⟨hWB', by decide, rfl, ⟨rfl, rfl, rfl⟩,
       ⟨(hb 0 (by decide)).trans l0.symm, (hb 1 (by decide)).trans l1.symm, (hb 2 (by decide)).trans l2.symm⟩⟩
   exact .done _ ⟨_, hA.next (B := hG) hm hpc hok (fresh2_none (by decide))
@@ -114,10 +115,10 @@ theorem hO_step (hp : Placed code k)
 theorem cW_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 T sc m0 sHat point sponge w) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 sc m0 sHat point sponge w) g st) :
     Eventually (step1 Host.exe) (fun st' => (w + 1 < 192 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO
-      (WB rt σ0 T sc m0 sHat point sponge (w + 1)) g' st') ∨
-      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ (PZ rt σ0 T sc m0 sHat point sponge) g' st') st := by
+      (WB rt σ0 sc m0 sHat point sponge (w + 1)) g' st') ∨
+      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ (PZ rt σ0 sc m0 sHat point sponge) g' st') st := by
   have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
   obtain ⟨hWB, hx, h143, h144⟩ := hA.p
@@ -222,10 +223,10 @@ theorem cW_step (hp : Placed code k)
     have hPA' := PA.keepW h hS hoff hPA (hm.df.trans hPA.1.1.1.1.1) hkd hs
       (fun a ha => ⟨(hslot _ a ha).1, by have := (hslot _ a ha).2.2; omega⟩) (g' := gOf [] E0) fun _ _ => rfl
     have hWB'0 := hWB
-    obtain ⟨-, -, h110, h111, -⟩ := hWB'0
+    obtain ⟨-, -, h110, h111, -, -, h160, -⟩ := hWB'0
     exact .done _ (.inr ⟨_, hA.next (B := cZ) hm hpc hokZ (fresh2_none (by decide))
       (alias_ok (al := []) rfl rfl rfl h110 h111 fun _ hq => by cases hq) (fun _ hq => by cases hq)
-      (hcv cZ [] hcovZ) ⟨hPA', hw1 ▸ hWt'⟩⟩)
+      (hcv cZ [] hcovZ) ⟨hPA', hw1 ▸ hWt', h160⟩⟩)
 
 end
 

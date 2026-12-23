@@ -219,6 +219,21 @@ theorem FreshF.post {σ0 σ σ' : RtState} {m0 d d' : MachineData} {b : BitVec 6
     (hla : LiveApart σ' d'.dmem) (hkl : KeepsLive σ σ') : FreshF σ0 σ' m0 b d' :=
   ⟨hkl _ h.1, h.2.1, (hla.2.2 _ (hkl _ h.1)).1, h.2.2.2⟩
 
+/-- **A block handed out along the fragment is `Fresh` from its start**, its runtime's live blocks apart from its
+memory. -/
+theorem FreshF.fresh {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 d : MachineData} {b : BitVec 64 × Nat}
+    (hRt : RtPre rt S σ0 m0) (h : FreshF σ0 σ m0 b d) (hla : LiveApart σ d.dmem) : Fresh S σ0 σ m0 d b.1 b.2 := by
+  refine ⟨⟨h.2.2.1, h.2.2.2.1, fun i hi => ⟨(h.2.2.2.2 i hi).imp_right .inl, hla.1 b h.1 i hi, fun hr => ?_⟩⟩, h.1, h.2.1⟩
+  rcases h.2.2.2.2 i hi with ho | hu
+  · exact hRt.2.2.2.1 _ hr ho
+  · have hS := hRt.1
+    obtain ⟨j, hj, e⟩ := off_of_inRange (by have := hS.1; have := hS.2.1; unfold NoWrap; rw [sub_toNat hS.1]; omega) hr
+    have := hS.2.2 j hj
+    rw [← e] at this
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at this
+    cases this
+
 /-- `GotApart` of a range holds of its sub-ranges. -/
 theorem GotApart.sub {a b : BitVec 64} {n k : Nat} (h : GotApart a n) (hs : ∀ x, InRange b k x → InRange a n x) :
     GotApart b k := fun l hl i hi hr => h l hl i hi (hs _ hr)
@@ -308,10 +323,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtF.walk {cell : BitVec 64} {Sf size : Nat} {rs : List (BitVec 64 × Nat)}
     (hF : FragmentFrame σ0 pool wp cell T sc Sf size rs m0) (hstk : StackOk m0 S) (hS : 8 ≤ S)
-    (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, size + 8)) {σ : RtState}
-    (hrt : RtF rt σ0 T sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, size + 8)) {σ : RtState} {T' : Nat}
+    (hrt : RtF rt σ0 T' sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ size + 8)) = true)
-    (hw : writesWithin S' lim = true) : RtF rt σ0 T sc m0 σ st1.data := by
+    (hw : writesWithin S' lim = true) : RtF rt σ0 T' sc m0 σ st1.data := by
   refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun a ha => ?_
   have hf := inFrag_of_inLim (region0 hA hrs st.data) hF.noWrap hlim ha
   exact ⟨hF.not_own hstk hS (X := fun _ => False) (fun _ h => h.elim)

@@ -36,32 +36,32 @@ abbrev fP (sponge : Sponge) (p : Nat) : E := (ch16 sponge).getD p 0
 
 /-- **At a squaring**, stage `p`, `i < 8` squarings done: EBP `8 - i`, the value `s` squared `i` times, `s`
 saved, `f_p` loaded, the sum `phiAcc`'s. -/
-def PQ (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PQ (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w p i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * p) ∧ i < 8 ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * p) ∧ i < 8 ∧
     g 122 = BitVec.ofNat 64 (8 - i) ∧ L3 g 116 117 118 (sqI (phiW sponge w p).2 i) ∧
     L3 g 134 135 136 (phiW sponge w p).2 ∧ L3 g 137 138 139 (fP sponge p) ∧ L3 g 120 121 119 (phiW sponge w p).1
 
 /-- **At the squarings' end**: the next stage's value. -/
-def PE (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PE (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * p) ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * p) ∧
     L3 g 116 117 118 (sqI (phiW sponge w p).2 8) ∧ L3 g 134 135 136 (phiW sponge w p).2 ∧
     L3 g 137 138 139 (fP sponge p) ∧ L3 g 120 121 119 (phiW sponge w p).1
 
 /-- **At `Φ`'s product's coefficients**: R9 past `f_p`, the coefficients' words reduced `f_p · s`'s limbs. -/
-def PFp (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PFp (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * (p + 1)) ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * (p + 1)) ∧
     L3 g 116 117 118 (sqI (phiW sponge w p).2 8) ∧ L3 g 120 121 119 (phiW sponge w p).1 ∧
     red (g 125) (g 127) = lw0 (fP sponge p * (phiW sponge w p).2) ∧
     red (g 126) (g 128) = lw1 (fP sponge p * (phiW sponge w p).2) ∧
     red (g 129) (g 130) = lw2 (fP sponge p * (phiW sponge w p).2)
 
 /-- **At the weight's store**: the weight `w` in XMM2 and R10, RAX `3 w`, its slot at `5248 + 24 w(%rsp)`. -/
-def PW (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PW (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ L3 g 120 121 119 ((coordinateWeights (ch16 sponge)).getD w 0) ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ L3 g 120 121 119 ((coordinateWeights (ch16 sponge)).getD w 0) ∧
     g 143 = BitVec.ofNat 64 (3 * w) ∧ g 144 = fragBase m0 + BitVec.ofNat 64 (5256 + 24 * w)
 
 end
@@ -116,9 +116,9 @@ theorem fS_eval [Kraken.Labels] {env : Env}
 theorem hF_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS8 : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF (PF rt σ0 T sc m0 sHat point sponge w p) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF (PF rt σ0 sc m0 sHat point sponge w p) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS
-      (PQ rt σ0 T sc m0 sHat point sponge w p 0) g' st') st := by
+      (PQ rt σ0 sc m0 sHat point sponge w p 0) g' st') st := by
   obtain ⟨hWB, hp8, h115, hv, hs⟩ := hA.p
   have hWB0 := hWB
   obtain ⟨hPA, -, -, -, -, -, h160, -⟩ := hWB0
@@ -134,7 +134,7 @@ theorem hF_step (hp : Placed code k)
   have h8 : E0.base 8 = fragBase m0 + BitVec.ofNat 64 9864 := by
     rw [Env.base_eq (show E0.regions[8]? = some (g 160, 8152) from rfl), h160]
   have hf := fun l (hl : l < 3) => fS_eval (env := E0) hPA.2.2 h8 hp8 h115 hl
-  have hP : PQ rt σ0 T sc m0 sHat point sponge w p 0 (gOf σT E0) st'.data := by
+  have hP : PQ rt σ0 sc m0 sHat point sponge w p 0 (gOf σT E0) st'.data := by
     refine ⟨hWB', hp8, (gOf_var E0 (j := 115) (by decide)).trans h115, by decide, rfl, ?_, ?_, ?_, ?_⟩
     · exact ⟨(gOf_var E0 (j := 116) (by decide)).trans hv.1, (gOf_var E0 (j := 117) (by decide)).trans hv.2.1,
         (gOf_var E0 (j := 118) (by decide)).trans hv.2.2⟩
@@ -151,10 +151,10 @@ theorem hS_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS8 : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS (PQ rt σ0 T sc m0 sHat point sponge w p i) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS (PQ rt σ0 sc m0 sHat point sponge w p i) g st) :
     Eventually (step1 Host.exe) (fun st' => (i + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS
-      (PQ rt σ0 T sc m0 sHat point sponge w p (i + 1)) g' st') ∨
-      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF (PE rt σ0 T sc m0 sHat point sponge w p) g' st')
+      (PQ rt σ0 sc m0 sHat point sponge w p (i + 1)) g' st') ∨
+      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF (PE rt σ0 sc m0 sHat point sponge w p) g' st')
       st := by
   obtain ⟨hWB, hp8, h115, hi8, h122, hv, hs, hf, hsum⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hokE, hcovE, -⟩ := wH_ok
@@ -197,9 +197,9 @@ theorem hS_step (hp : Placed code k)
 theorem eF_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF (PE rt σ0 T sc m0 sHat point sponge w p) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF (PE rt σ0 sc m0 sHat point sponge w p) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF
-      (PFp rt σ0 T sc m0 sHat point sponge w p) g' st') st := by
+      (PFp rt σ0 sc m0 sHat point sponge w p) g' st') st := by
   obtain ⟨hWB, hp8, h115, hv, hs, hf, hsum⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wFE_ok
   refine At2.walk (cuts := cutsL) (jt := jtL) hp hA wFE ⟨trivial, trivial⟩ ⟨fun st' hh => ?_, trivial⟩
@@ -211,7 +211,7 @@ theorem eF_step (hp : Placed code k)
   obtain ⟨-, -, h110', h111', ha110', ha111', -⟩ := hWB'0
   have e115 : gOf σE E0 115 = BitVec.ofNat 64 (24 * (p + 1)) := by
     rw [show gOf σE E0 115 = BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 115) from rfl, h115, r9_add]
-  have hP : PFp rt σ0 T sc m0 sHat point sponge w p (gOf σE E0) st'.data := by
+  have hP : PFp rt σ0 sc m0 sHat point sponge w p (gOf σE E0) st'.data := by
     refine ⟨hWB', hp8, e115, ⟨hv.1, hv.2.1, hv.2.2⟩, ⟨hsum.1, hsum.2.1, hsum.2.2⟩, ?_, ?_, ?_⟩
     · exact net_d0 (env := E0) hf.1 hf.2.1 hf.2.2 hs.1 hs.2.1 hs.2.2
     · exact net_d1 (env := E0) hf.1 hf.2.1 hf.2.2 hs.1 hs.2.1 hs.2.2
@@ -314,10 +314,10 @@ theorem slot_fresh (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc 
 theorem pF_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF (PFp rt σ0 T sc m0 sHat point sponge w p) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF (PFp rt σ0 sc m0 sHat point sponge w p) g st) :
     Eventually (step1 Host.exe) (fun st' => (p + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
-      (PF rt σ0 T sc m0 sHat point sponge w (p + 1)) g' st') ∨
-      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 T sc m0 sHat point sponge w) g' st')
+      (PF rt σ0 sc m0 sHat point sponge w (p + 1)) g' st') ∨
+      ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 sc m0 sHat point sponge w) g' st')
       st := by
   obtain ⟨hWB, hp8, h115, hv, hsum, hc0, hc1, hc2⟩ := hA.p
   have hWB0 := hWB
@@ -371,7 +371,7 @@ theorem pF_step (hp : Placed code k)
       rw [show gOf σW E0 144 = E0.base 0 + BitVec.ofInt 64 5256 + BinOp.apply .mul .W64 (gOf σW E0 143)
         (BitVec.ofNat 64 8) from rfl, e143, slot_eval hw192,
         Env.base_eq (show E0.regions[0]? = some (g 17, 5256) from rfl), h17]
-    have hP : PW rt σ0 T sc m0 sHat point sponge w (gOf σW E0) st'.data := by
+    have hP : PW rt σ0 sc m0 sHat point sponge w (gOf σW E0) st'.data := by
       refine ⟨hWB', ?_, e143, e144⟩
       rw [weight_eq sponge w hw192, ← hp1]
       exact hsum' _ rfl rfl rfl

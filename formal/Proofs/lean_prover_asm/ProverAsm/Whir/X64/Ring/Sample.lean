@@ -34,23 +34,23 @@ variable [Kraken.Labels]
 
 /-- **The facts at `dC j`**: `PC`; the sponge after `j` draws, nothing grounding; the challenges drawn; the round
 constants. -/
-def PD (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PD (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PC rt σ0 T sc m0 sHat point g d ∧ FsAt d.dmem (openRingLoc.ps m0) (sampledN sponge j).2 ∧
+  PC rt σ0 sc m0 sHat point g d ∧ FsAt d.dmem (openRingLoc.ps m0) (sampledN sponge j).2 ∧
     (sampledN sponge j).2.ground = none ∧ (∀ i < j, LimbsAt ((sampledN sponge j).1.getD i 0) g (40 + 3 * i)) ∧
     RcAt d.dmem
 
 /-- **The facts after the challenges' copy** (`cA`): `PC`; the sponge after the sixteen draws; their challenges
 at `9888(%rsp)`. -/
-def PA (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PA (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PC rt σ0 T sc m0 sHat point g d ∧ FsAt d.dmem (openRingLoc.ps m0) (sampledN sponge 16).2 ∧
+  PC rt σ0 sc m0 sHat point g d ∧ FsAt d.dmem (openRingLoc.ps m0) (sampledN sponge 16).2 ∧
     BytesAt d.dmem (off (rspOf m0) 9888) ((sampledN sponge 16).1.flatMap E.toBytes)
 
 /-- **The facts at `rC j`**: `PD (j + 1)`, the `ground`'s tag `0`. -/
-def PR (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PR (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PD rt σ0 T sc m0 sHat point sponge (j + 1) g d ∧ g (90 + j) = 0
+  PD rt σ0 sc m0 sHat point sponge (j + 1) g d ∧ g (90 + j) = 0
 
 omit [Kraken.Labels] in
 /-- **Scalars' bytes**, scalar `j` at `a + 24 j`, are their concatenation at `a`. -/
@@ -85,9 +85,9 @@ theorem getD_sampledN_last (sp : Sponge) (n : Nat) :
   rfl
 
 /-- `PC` with other ghosts from `40` on. -/
-theorem PC.congr {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {sHat point : List E}
-    {g g' : Nat → BitVec 64} {d : MachineData} (h : PC rt σ0 T sc m0 sHat point g d) (he : ∀ i < 40, g' i = g i) :
-    PC rt σ0 T sc m0 sHat point g' d := by
+theorem PC.congr {rt : Runtime} {σ0 : RtState} {sc : Scratches} {m0 : MachineData} {sHat point : List E}
+    {g g' : Nat → BitVec 64} {d : MachineData} (h : PC rt σ0 sc m0 sHat point g d) (he : ∀ i < 40, g' i = g i) :
+    PC rt σ0 sc m0 sHat point g' d := by
   obtain ⟨⟨⟨⟨hdf, ⟨h18, h19, h20, h28, hj⟩, h0, hal, σ, hrt, hfr, hxs⟩, hcp⟩, hcase⟩, hst⟩ := h
   have e26 := he 26 (by decide)
   have e27 := he 27 (by decide)
@@ -189,9 +189,9 @@ theorem fresh_not_sampleW (hRt : RtPre rt S σ0 m0) {n : Nat} (hoff : RegionsOff
 fragment. -/
 theorem PC.keep (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64}
-    {d d' : MachineData} (hP : PC rt σ0 T sc m0 sHat point g d) (hdf : d'.df = false)
+    {d d' : MachineData} (hP : PC rt σ0 sc m0 sHat point g d) (hdf : d'.df = false)
     (hs : SameOutside d.dmem d'.dmem (SampleW S m0))
-    (hrtW : ∀ σ, RtF rt σ0 T sc m0 σ d → RtF rt σ0 T sc m0 σ d') : PC rt σ0 T sc m0 sHat point g d' := by
+    (hrtW : ∀ σ, RtF rt σ0 0 sc m0 σ d → RtF rt σ0 0 sc m0 σ d') : PC rt σ0 sc m0 sHat point g d' := by
   have hpsA := ps_apart h hS
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -346,9 +346,9 @@ theorem dC_call (hp : Placed code k)
       some [⟨cs, S', .call Statement.TranscriptTier.duplexSym (rIdx j)⟩])
     (hok : dOk j S' = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC j)
-      (PD rt σ0 T sc m0 sHat point sponge j) g st) :
+      (PD rt σ0 sc m0 sHat point sponge j) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) (rC j) (PR rt σ0 T sc m0 sHat point sponge j) g' st') st := by
+      (fun _ _ => False) (rC j) (PR rt σ0 sc m0 sHat point sponge j) g' st') st := by
   have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
   have hpsA := ps_apart h hS8
   have hrcA := rc_apart h hS8
@@ -446,7 +446,7 @@ theorem dC_call (hp : Placed code k)
         refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_⟩ <;> omega
   have hregs : ((dC j).envAt k g st.data).regions[0]? = some (fragBase m0, 18016) := region0 hA rfl st.data
   refine Eventually.mono (At2.call (B := rC j) (H' := fun _ _ => False)
-    (P' := PR rt σ0 T sc m0 sHat point sponge j) hA hm hpc (hDup (sampledN sponge j).2) hpre rfl (σ := [])
+    (P' := PR rt σ0 sc m0 sHat point sponge j) hA hm hpc (hDup (sampledN sponge j).2) hpre rfl (σ := [])
     (res := []) (resM := resD j) (p := 6) (lim := [(0, 0, 8)]) (clim := climD) (cp := [])
     (Rc := scratch st1.data duplexStack) hok ?_) fun st2 h => ⟨_, h⟩
   rintro st2 ⟨hbytes2, hfs2, hso2, hsv2, hdf2⟩
@@ -561,9 +561,9 @@ theorem rC_step (hp : Placed code k)
       some [⟨cs0, S0, .at (dIdx (j + 1))⟩, ⟨[(.not (.cmp .eq .W64 (.var (90 + j)) (.lit 1)), false)], S1, .at i1⟩])
     (hok : rOk j S0 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC j)
-      (PR rt σ0 T sc m0 sHat point sponge j) g st) :
+      (PR rt σ0 sc m0 sHat point sponge j) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) (dC (j + 1)) (PD rt σ0 T sc m0 sHat point sponge (j + 1)) g' st') st := by
+      (fun _ _ => False) (dC (j + 1)) (PD rt σ0 sc m0 sHat point sponge (j + 1)) g' st') st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -591,7 +591,7 @@ theorem rC_step (hp : Placed code k)
         rcases hq with rfl | rfl
         · exact .inr ⟨rfl, by decide⟩
         · exact .inl ⟨rfl, by dsimp only; omega⟩) ha
-    have hP : PD rt σ0 T sc m0 sHat point sponge (j + 1) g st'.data := by
+    have hP : PD rt σ0 sc m0 sHat point sponge (j + 1) g st'.data := by
       refine ⟨PC.keep h hS8 hoff hPC (hm.df.trans hdf) (hs.mono fun a ha => (hfp a ha).imp_right .inl)
         fun σ hσ => hσ.frame (hm.kept_ro hA.wf) hs fun a ha =>
           sampleW_rt h hS8 hoff hσ.2.2.2.1 ((hfp a ha).imp_left And.left), ?_, hgr, hlimbs, fun i hi => ?_⟩
@@ -670,12 +670,12 @@ theorem cE_step (hp : Placed code k)
     (hS8 : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE
-      (PC rt σ0 T sc m0 sHat point) g st) :
+      (PC rt σ0 sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC 0)
-        (PD rt σ0 T sc m0 sHat point sponge 0) g' st') ∨
+        (PD rt σ0 sc m0 sHat point sponge 0) g' st') ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC 1)
-        (PD rt σ0 T sc m0 sHat point sponge 1) g' st') st := by
+        (PD rt σ0 sc m0 sHat point sponge 1) g' st') st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hfs, hrc⟩ := entry_mem h hS8 hA
   obtain ⟨hRt, h16, -, -, -, -, hst0, -, -, -, -, -, hF, -⟩ := id h
@@ -698,7 +698,7 @@ theorem cE_step (hp : Placed code k)
   have keep : ∀ {lim : List (Nat × Nat × Nat)} {S' : SState} {d : MachineData},
       Match (cE.envAt k g st.data) S' d → writesWithin S' lim = true →
       (∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ 10288) ∨ (q.1 = 4 ∧ q.2.2 ≤ 240)) →
-      PC rt σ0 T sc m0 sHat point g d ∧ RcAt d.dmem := fun {lim S' d} hm hwr hl => by
+      PC rt σ0 sc m0 sHat point g d ∧ RcAt d.dmem := fun {lim S' d} hm hwr hl => by
     have hs := hm.sameOutside_within hA.wf hwr
     have hfp := fun a (ha : InLim (cE.envAt k g st.data) lim a) => inLim_fp h hS8 hA rfl hbase hl ha
     refine ⟨PC.keep h hS8 hoff hPC (hm.df.trans hdf) (hs.mono fun a ha => (hfp a ha).imp_right .inl)
@@ -849,9 +849,9 @@ theorem draws_from (hp : Placed code k)
     (hDS : duplexStack + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hDup : DuplexSpec) :
     ∀ n ≤ 15, ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC (15 - n))
-        (PD rt σ0 T sc m0 sHat point sponge (15 - n)) g st →
+        (PD rt σ0 sc m0 sHat point sponge (15 - n)) g st →
       Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-        (fun _ _ => False) (rC 15) (PR rt σ0 T sc m0 sHat point sponge 15) g' st') st
+        (fun _ _ => False) (rC 15) (PR rt σ0 sc m0 sHat point sponge 15) g' st') st
   | 0, _, _, _, hA => by
     obtain ⟨cs, S', hw, hok⟩ := wD_all 15 (by decide)
     exact dC_call hp h hDS hoff hDup (by decide) hw hok hA
@@ -872,9 +872,9 @@ theorem draws (hp : Placed code k)
     (hDS : duplexStack + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hDup : DuplexSpec)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE
-      (PC rt σ0 T sc m0 sHat point) g st) :
+      (PC rt σ0 sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) (rC 15) (PR rt σ0 T sc m0 sHat point sponge 15) g' st') st := by
+      (fun _ _ => False) (rC 15) (PR rt σ0 sc m0 sHat point sponge 15) g' st') st := by
   have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
   refine Eventually.bind (cE_step (sponge := sponge) hp h hS8 hoff hA) fun st1 h1 => ?_
   rcases h1 with ⟨g1, hA1⟩ | ⟨g1, hA1⟩
@@ -901,9 +901,9 @@ theorem rC15_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC 15)
-      (PR rt σ0 T sc m0 sHat point sponge 15) g st) :
+      (PR rt σ0 sc m0 sHat point sponge 15) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cA (PA rt σ0 T sc m0 sHat point sponge) g' st') st := by
+      (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g' st') st := by
   have hS8 : 8 ≤ S := by omega
   have hpsA := ps_apart h hS8
   have hps_nf := ps_not_frag h hS8

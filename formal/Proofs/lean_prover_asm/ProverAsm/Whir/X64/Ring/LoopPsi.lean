@@ -39,16 +39,16 @@ abbrev fsC (sponge : Sponge) : List E := (ch16 sponge).take 8
 abbrev psiW (sponge : Sponge) (w j : Nat) : E × E := psiAcc (coordinateBasisE w) (gsC sponge) j
 
 /-- **At `Ψ`'s head**, step `j`: R9 `24 j`, the sum and the value `psiAcc`'s. -/
-def PG (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PG (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ j < 8 ∧ g 115 = BitVec.ofNat 64 (24 * j) ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ j < 8 ∧ g 115 = BitVec.ofNat 64 (24 * j) ∧
     L3 g 116 117 118 (psiW sponge w j).1 ∧ L3 g 120 121 119 (psiW sponge w j).2
 
 /-- **At `Ψ`'s product's coefficients**: `PG`, the coefficients' words reduced `g_j · v`'s limbs, `.LCPI648_0`'s
 words. -/
-def PGp (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PGp (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PG rt σ0 T sc m0 sHat point sponge w j g d ∧
+  PG rt σ0 sc m0 sHat point sponge w j g d ∧
     red (g 125) (g 127) = lw0 ((ch16 sponge).getD (8 + j) 0 * (psiW sponge w j).2) ∧
     red (g 126) (g 128) = lw1 ((ch16 sponge).getD (8 + j) 0 * (psiW sponge w j).2) ∧
     red (g 129) (g 130) = lw2 ((ch16 sponge).getD (8 + j) 0 * (psiW sponge w j).2) ∧
@@ -61,18 +61,18 @@ def SpreadAt (g : Nat → BitVec 64) (v : E) : Prop :=
     g 152 = BitVec.pdep (lw2 v) evenBits ∧ g 153 = BitVec.pdep (lw2 v >>> 32) evenBits
 
 /-- **At the value's spread limbs**: the sum after step `j`, the value's spread limbs. -/
-def PGs (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PGs (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ j < 8 ∧ g 115 = BitVec.ofNat 64 (24 * j) ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ j < 8 ∧ g 115 = BitVec.ofNat 64 (24 * j) ∧
     L3 g 145 146 147 (psiW sponge w (j + 1)).1 ∧ SpreadAt g (psiW sponge w j).2
 
 /-- `Φ` of the basis element `w` after `p` stages. -/
 abbrev phiW (sponge : Sponge) (w p : Nat) : E × E := phiAcc (psiW sponge w 8).1 (fsC sponge) p
 
 /-- **At `Φ`'s head**, stage `p`: R9 `24 p`, the stage's value and the sum `phiAcc`'s. -/
-def PF (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PF (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  WB rt σ0 T sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * p) ∧
+  WB rt σ0 sc m0 sHat point sponge w g d ∧ p < 8 ∧ g 115 = BitVec.ofNat 64 (24 * p) ∧
     L3 g 116 117 118 (phiW sponge w p).2 ∧ L3 g 120 121 119 (phiW sponge w p).1
 
 end
@@ -134,9 +134,9 @@ theorem gS_eval [Kraken.Labels] {env : Env} (hb : BytesAt env.mem0 (off (rspOf m
 theorem hG_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG (PG rt σ0 T sc m0 sHat point sponge w j) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG (PG rt σ0 sc m0 sHat point sponge w j) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pG
-      (PGp rt σ0 T sc m0 sHat point sponge w j) g' st') st := by
+      (PGp rt σ0 sc m0 sHat point sponge w j) g' st') st := by
   obtain ⟨hWB, hj, h115, hs1, hv⟩ := hA.p
   have hWB0 := hWB
   obtain ⟨hPA, hFA, h110, h111, -, -, h160, -⟩ := hWB0
@@ -161,7 +161,7 @@ theorem hG_step (hp : Placed code k)
   have h2 := (hgS 2 (by decide)).trans ((limb2 _ _).trans (by rw [hgb]))
   obtain ⟨t0, t1, -, -⟩ := tab_loads h hA rfl rfl (fun _ _ => rfl) hFA h110 h111
   set E0 := hG.envAt k g st.data
-  have hP : PGp rt σ0 T sc m0 sHat point sponge w j (gOf σG E0) st'.data := by
+  have hP : PGp rt σ0 sc m0 sHat point sponge w j (gOf σG E0) st'.data := by
     refine ⟨⟨hWB', hj, (e 115 (by simp)).trans h115, ?_, ?_⟩, net_c0 h0 h1 h2 hv.1 hv.2.1 hv.2.2,
       net_c1 h0 h1 h2 hv.1 hv.2.1 hv.2.2, net_c2 h0 h1 h2 hv.1 hv.2.1 hv.2.2, t0, t1⟩
     · rw [L3, e 116 (by simp), e 117 (by simp), e 118 (by simp)]; exact hs1
@@ -177,9 +177,9 @@ theorem hG_step (hp : Placed code k)
 theorem pG_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pG (PGp rt σ0 T sc m0 sHat point sponge w j) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pG (PGp rt σ0 sc m0 sHat point sponge w j) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) sG
-      (PGs rt σ0 T sc m0 sHat point sponge w j) g' st') st := by
+      (PGs rt σ0 sc m0 sHat point sponge w j) g' st') st := by
   obtain ⟨⟨hWB, hj, h115, hs1, hv⟩, hc0, hc1, hc2, h131, h132⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wGP_ok
   refine At2.walk (cuts := cutsL) (jt := jtL) hp hA wGP ⟨trivial, trivial⟩ ⟨fun st' hh => ?_, trivial⟩
@@ -214,7 +214,7 @@ theorem pG_step (hp : Placed code k)
     rw [show gOf σP E0 147 = (redS2 (.var 118) (.var 129) (.var 130)
       (shufLaneSym tabG [nibS (.var 130), nibS (.var 130)] 0)).eval E0 from rfl, redS2_eval (acc := .var 118) (lo := .var 129) (hi := .var 130) hsh2]
     rfl
-  have hP : PGs rt σ0 T sc m0 sHat point sponge w j (gOf σP E0) st'.data := by
+  have hP : PGs rt σ0 sc m0 sHat point sponge w j (gOf σP E0) st'.data := by
     refine ⟨hWB', hj, (gOf_var E0 (j := 115) (by decide)).trans h115, ?_, ?_⟩
     · rw [hst', psiStep]
       refine ⟨?_, ?_, ?_⟩
@@ -248,11 +248,11 @@ theorem cond_not [Kraken.Labels] {env : Env} {c : SBool} {t : Bool} (h : CondsOk
 theorem sG_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) sG (PGs rt σ0 T sc m0 sHat point sponge w j) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) sG (PGs rt σ0 sc m0 sHat point sponge w j) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG
-      (PG rt σ0 T sc m0 sHat point sponge w (j + 1)) g' st') ∨
+      (PG rt σ0 sc m0 sHat point sponge w (j + 1)) g' st') ∨
       (j + 1 = 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
-        (PF rt σ0 T sc m0 sHat point sponge w 0) g' st')) st := by
+        (PF rt σ0 sc m0 sHat point sponge w 0) g' st')) st := by
   obtain ⟨hWB, hj, h115, hs1, hsp⟩ := hA.p
   have hWB0 := hWB
   obtain ⟨-, -, -, -, -, -, h160, -, -, h113, h114, -⟩ := hWB0
@@ -276,7 +276,7 @@ theorem sG_step (hp : Placed code k)
     have hv1 : (psiW sponge w (j + 1)).1 = (psiAcc (coordinateBasisE w) (gsC sponge) (j + 1)).1 := rfl
     have e115 : gOf σS E0 115 = BitVec.ofNat 64 (24 * (j + 1)) := by
       rw [show gOf σS E0 115 = BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 115) from rfl, h115, r9_add]
-    have hP : PG rt σ0 T sc m0 sHat point sponge w (j + 1) (gOf σS E0) st'.data := by
+    have hP : PG rt σ0 sc m0 sHat point sponge w (j + 1) (gOf σS E0) st'.data := by
       refine ⟨hWB', hj8, e115, ?_, ?_⟩
       · exact ⟨hs1.1, hs1.2.1, hs1.2.2⟩
       · rw [hv2]
@@ -302,7 +302,7 @@ theorem sG_step (hp : Placed code k)
     have hWB'0 := hWB'
     obtain ⟨-, -, h110', h111', ha110', ha111', -⟩ := hWB'0
     have e115 : gOf σF E0 115 = BitVec.ofNat 64 (24 * 0) := rfl
-    have hP : PF rt σ0 T sc m0 sHat point sponge w 0 (gOf σF E0) st'.data := by
+    have hP : PF rt σ0 sc m0 sHat point sponge w 0 (gOf σF E0) st'.data := by
       refine ⟨hWB', by decide, e115, ?_, ?_⟩
       · have e : (phiW sponge w 0).2 = (psiW sponge w (j + 1)).1 := by rw [hj8]; rfl
         rw [e]; exact ⟨hs1.1, hs1.2.1, hs1.2.2⟩

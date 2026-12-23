@@ -28,9 +28,9 @@ theorem psi_run (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS8 : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} :
     ∀ n j, j + n = 8 → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG (PG rt σ0 T sc m0 sHat point sponge w j) g st →
+      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG (PG rt σ0 sc m0 sHat point sponge w j) g st →
       Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
-        (PF rt σ0 T sc m0 sHat point sponge w 0) g' st') st
+        (PF rt σ0 sc m0 sHat point sponge w 0) g' st') st
   | 0, j, hn, _, _, hA => absurd hA.p.2.1 (by omega)
   | n + 1, j, hn, _, _, hA =>
     (hG_step hp h hS8 hoff hA).bind fun _ ⟨_, h1⟩ =>
@@ -43,9 +43,9 @@ theorem sq_run (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS8 : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} :
     ∀ n i, i + n = 8 → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS (PQ rt σ0 T sc m0 sHat point sponge w p i) g st →
+      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS (PQ rt σ0 sc m0 sHat point sponge w p i) g st →
       Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF
-        (PE rt σ0 T sc m0 sHat point sponge w p) g' st') st
+        (PE rt σ0 sc m0 sHat point sponge w p) g' st') st
   | 0, i, hn, _, _, hA => absurd hA.p.2.2.2.1 (by omega)
   | n + 1, i, hn, _, _, hA =>
     (hS_step hp h hS8 hoff hA).bind fun _ h1 => h1.elim
@@ -56,9 +56,9 @@ theorem phi_run (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS8 : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} :
     ∀ n p, p + n = 8 → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF (PF rt σ0 T sc m0 sHat point sponge w p) g st →
+      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF (PF rt σ0 sc m0 sHat point sponge w p) g st →
       Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW
-        (PW rt σ0 T sc m0 sHat point sponge w) g' st') st
+        (PW rt σ0 sc m0 sHat point sponge w) g' st') st
   | 0, p, hn, _, _, hA => absurd hA.p.2.1 (by omega)
   | n + 1, p, hn, _, _, hA =>
     (hF_step hp h hS8 hoff hA).bind fun _ ⟨_, h1⟩ =>
@@ -72,9 +72,9 @@ theorem weights_run (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS8 : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) :
     ∀ n w, w + n = 192 → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO (WB rt σ0 T sc m0 sHat point sponge w) g st →
+      At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO (WB rt σ0 sc m0 sHat point sponge w) g st →
       Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ
-        (PZ rt σ0 T sc m0 sHat point sponge) g' st') st
+        (PZ rt σ0 sc m0 sHat point sponge) g' st') st
   | 0, w, hn, _, _, hA => absurd hA.p.2.2.2.2.2.2.2.2.1 (by omega)
   | n + 1, w, hn, _, _, hA =>
     (hO_step hp h hS8 hoff hA).bind fun _ ⟨_, h1⟩ =>

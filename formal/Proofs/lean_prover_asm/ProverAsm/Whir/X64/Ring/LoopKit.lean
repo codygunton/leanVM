@@ -122,12 +122,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 ghosts it keeps but `w`'s the same. -/
 theorem WB.frame (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g g' : Nat → BitVec 64}
-    {d d' : MachineData} {w : Nat} (hW : WB rt σ0 T sc m0 sHat point sponge w g d) (hdf : d'.df = false)
+    {d d' : MachineData} {w : Nat} (hW : WB rt σ0 sc m0 sHat point sponge w g d) (hdf : d'.df = false)
     (hkd : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hWr : ∀ a, W a → InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 9888) (hk1 : ∀ i < 40, g' i = g i)
     (hk2 : ∀ i ∈ [110, 111, 113, 114, 160], g' i = g i) {w' : Nat} (h112 : g' 112 = BitVec.ofNat 64 w')
     (hw' : w' < 192) (hWt : WeightsAt d'.dmem m0 (ch16 sponge) w') :
-    WB rt σ0 T sc m0 sHat point sponge w' g' d' := by
+    WB rt σ0 sc m0 sHat point sponge w' g' d' := by
   obtain ⟨hPA, hFA, h110, h111, ha110, ha111, h160, -, -, h113, h114, -⟩ := hW
   have hk : Keeps g (Function.update g' 112 (g 112)) :=
     ⟨fun i hi => by rw [Function.update_of_ne (by omega)]; exact hk1 i hi, fun i hi => by
@@ -148,10 +148,10 @@ theorem WB.walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
     (hS : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 8 Out H A P g st)
-    (hrs : A.rs[0]? = some (17, 5256)) {w : Nat} (hW : WB rt σ0 T sc m0 sHat point sponge w g st.data)
+    (hrs : A.rs[0]? = some (17, 5256)) {w : Nat} (hW : WB rt σ0 sc m0 sHat point sponge w g st.data)
     {S' : SState} (hm : Match (A.envAt k g st.data) S' st'.data) {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 5256)) = true) (hw : writesWithin S' lim = true)
-    {g' : Nat → BitVec 64} (hk : Keeps g g') : WB rt σ0 T sc m0 sHat point sponge w g' st'.data := by
+    {g' : Nat → BitVec 64} (hk : Keeps g g') : WB rt σ0 sc m0 sHat point sponge w g' st'.data := by
   have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) :=

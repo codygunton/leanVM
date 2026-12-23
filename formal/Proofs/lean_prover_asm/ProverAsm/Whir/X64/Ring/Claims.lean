@@ -70,23 +70,23 @@ def BaseR (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
 /-- The facts at `cM` and `cN`: the direction flag clear; the regions' ghosts the start's; the runtime along the
 fragment at some `σ`; the states' buffer (ghost 26) null, or `1560` bytes handed out along the fragment and
 aligned as `malloc`'s. -/
-def PM (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64)
+def PM (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ BaseR m0 g ∧ ∃ σ, RtF rt σ0 T sc m0 σ d ∧
+  d.df = false ∧ BaseR m0 g ∧ ∃ σ, RtF rt σ0 0 sc m0 σ d ∧
     (g 26 = 0 ∨ (g 26 ≠ 0 ∧ FreshF σ0 σ m0 (g 26, 1560) d ∧ MallocAligned 1560 (g 26)))
 
 /-- The facts from `cN` on: the direction flag clear; the regions' ghosts the start's; the runtime along the
 fragment at some `σ`; the states' buffer (ghost 26) `1560` bytes handed out along the fragment, aligned as
 `malloc`'s; and so the blocks `xs g`. -/
-def PB (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
+def PB (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
     (xs : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ BaseR m0 g ∧ g 26 ≠ 0 ∧ MallocAligned 1560 (g 26) ∧ ∃ σ, RtF rt σ0 T sc m0 σ d ∧
+  d.df = false ∧ BaseR m0 g ∧ g 26 ≠ 0 ∧ MallocAligned 1560 (g 26) ∧ ∃ σ, RtF rt σ0 0 sc m0 σ d ∧
     FreshF σ0 σ m0 (g 26, 1560) d ∧ ∀ x ∈ xs g, FreshF σ0 σ m0 x d
 
 /-- The facts from `cS` on: `PB`, and the claim's slices `sHat` copied to `10280(%rsp)`. -/
-def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat : List E)
+def PS (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat : List E)
     (xs : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB rt σ0 T sc m0 xs g d ∧ BytesAt d.dmem (off (rspOf m0) 10280) (sHat.flatMap E.toBytes)
+  PB rt σ0 sc m0 xs g d ∧ BytesAt d.dmem (off (rspOf m0) 10280) (sHat.flatMap E.toBytes)
 
 /-- The point's copy (ghost 27) of `24 n` bytes as a block handed out along the fragment: none for an empty
 point or a failed `malloc`. -/
@@ -95,9 +95,9 @@ def copyB (n : Nat) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
 
 /-- The facts at `cP`, after `malloc` of the point's copy (a point of `n > 0` coordinates): `PS` with the copy,
 aligned as `malloc`'s and apart from the states' buffer. -/
-def PP (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat : List E) (n : Nat)
+def PP (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat : List E) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS rt σ0 T sc m0 sHat (copyB n) g d ∧ 0 < n ∧
+  PS rt σ0 sc m0 sHat (copyB n) g d ∧ 0 < n ∧
     (g 27 ≠ 0 → MallocAligned (24 * n) (g 27) ∧ Apart (g 26) 1560 (g 27) (24 * n))
 
 /-- The point's copy (ghost 27) from `cQ` on: `8` for an empty point, else a block of `24 len` bytes, aligned as
@@ -107,20 +107,20 @@ abbrev CopyAt (point : List E) (g : Nat → BitVec 64) (dm : DataMem) : Prop :=
     Apart (g 26) 1560 (g 27) (24 * point.length) ∧ EsAt dm (g 27) point
 
 /-- The facts at `cQ` and `cJ`: `PS` with the point's copy, which holds the point (`CopyAt`). -/
-def PJ (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PJ (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS rt σ0 T sc m0 sHat (copyB point.length) g d ∧ CopyAt point g d.dmem
+  PS rt σ0 sc m0 sHat (copyB point.length) g d ∧ CopyAt point g d.dmem
 
 /-- The facts at `cK`: `PJ`, and the slices' second copy at `5248(%rsp)`. -/
-def PK (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PK (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PJ rt σ0 T sc m0 sHat point g d ∧ BytesAt d.dmem (off (rspOf m0) 5248) (sHat.flatMap E.toBytes)
+  PJ rt σ0 sc m0 sHat point g d ∧ BytesAt d.dmem (off (rspOf m0) 5248) (sHat.flatMap E.toBytes)
 
 /-- The facts at `cB` and at the samples' entry: `PJ`, and the slices in the claim's state, `24` bytes into the
 states' buffer. -/
-def PC (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def PC (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PJ rt σ0 T sc m0 sHat point g d ∧ BytesAt d.dmem (g 26 + BitVec.ofNat 64 24) (sHat.flatMap E.toBytes)
+  PJ rt σ0 sc m0 sHat point g d ∧ BytesAt d.dmem (g 26 + BitVec.ofNat 64 24) (sHat.flatMap E.toBytes)
 
 omit [Kraken.Labels] in
 /-- The point's copy is kept by a change of memory that keeps the copy's bytes. -/
@@ -333,7 +333,7 @@ theorem c0_call (hp : Placed code k)
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cM
-      (PM rt σ0 T sc m0) g' st2) st := by
+      (PM rt σ0 sc m0) g' st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -351,7 +351,7 @@ theorem c0_call (hp : Placed code k)
     rw [hb0] at this
     exact this.trans (BitVec.add_zero _)
   have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hrt1 : RtF rt σ0 T sc m0 σ0 st1.data := RtF.walk hF hstk hS8 hA rfl (rtF_start hRt) hm (by decide) hwr
+  have hrt1 : RtF rt σ0 0 sc m0 σ0 st1.data := RtF.walk hF hstk hS8 hA rfl (rtF_start hRt) hm (by decide) hwr
   have hPc : RtPre rt Sr σ0 st1.data :=
     callee_rtPre hRt hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 fun _ h => .inl h
   have hrdi : (reg st1.data .rdi).toNat = 1560 := by
@@ -399,10 +399,10 @@ theorem c0_call (hp : Placed code k)
 theorem cM_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cM (PM rt σ0 T sc m0) g st) :
+    (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cM (PM rt σ0 sc m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cN
-      (PB rt σ0 T sc m0 fun _ => []) g' st') ∨ AtStop st') st := by
+      (PB rt σ0 sc m0 fun _ => []) g' st') ∨ AtStop st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
   obtain ⟨hdf, hbase, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨hok, hcovB, hwr, hrsp0⟩ := wM_ok
@@ -482,7 +482,7 @@ theorem rsB_off (hRt : RtPre rt S σ0 m0) (hSr : Sr + 8 ≤ S) {n : Nat} (hoff :
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsB) (hbase : BaseR m0 g) {σ : RtState} {d d1 : MachineData}
-    (hrt : RtF rt σ0 T sc m0 σ d1) (hfresh : FreshF σ0 σ m0 (g 26, 1560) d) (hrsp : rspOf d1 = fragBase m0)
+    (hrt : RtF rt σ0 0 sc m0 σ d1) (hfresh : FreshF σ0 σ m0 (g 26, 1560) d) (hrsp : rspOf d1 = fragBase m0)
     (r : Nat) (a : BitVec 64) (n' : Nat) (hr : (A.envAt k g st.data).regions[r]? = some (a, n')) (i : Nat)
     (hi : i < n') : ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ scratch d1 Sr (a + BitVec.ofNat 64 i) := by
   rcases rsB_region (b := b) (n := n) hA hrs hbase hr with h | he
@@ -599,10 +599,10 @@ theorem cN_call (hp : Placed code k)
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cN
-      (PB rt σ0 T sc m0 fun _ => []) g st) :
+      (PB rt σ0 sc m0 fun _ => []) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cT
-      (PB rt σ0 T sc m0 fun _ => []) g' st2) st := by
+      (PB rt σ0 sc m0 fun _ => []) g' st2) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -, -, htm, htnw⟩ := h
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
@@ -645,9 +645,9 @@ theorem cT_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cT
-      (PB rt σ0 T sc m0 fun _ => []) g st) :
+      (PB rt σ0 sc m0 fun _ => []) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cS (PS rt σ0 T sc m0 sHat fun _ => []) g' st') ∨ AtStop st') st := by
+      (fun _ _ => False) cS (PS rt σ0 sc m0 sHat fun _ => []) g' st') ∨ AtStop st') st := by
   have hcl := claimOf_eq h
   have hS8 : 8 ≤ S := by omega
   have hslA : (b.slices, 24 * sHat.length) ∈ openRingLoc.args b point sHat m0 := by simp [RingLoc.args]
@@ -744,7 +744,7 @@ theorem cT_call (hp : Placed code k)
     fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
   have hdst : ∀ a, InRange (off (rspOf m0) 10280) 1536 a → InFrag m0 18008 a := fun a ha =>
     hF.inFrag_slot (o := 10280) (n := 1536) (by omega) ha
-  have hrt2 : RtF rt σ0 T sc m0 σ1 st2.data := hrt1.upTo hPc hk2 hsoS fun a ha =>
+  have hrt2 : RtF rt σ0 0 sc m0 σ1 st2.data := hrt1.upTo hPc hk2 hsoS fun a ha =>
     ⟨hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt1.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) (hdst a ha),
       fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hdst a ha)⟩
@@ -774,12 +774,12 @@ theorem cS_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cS
-      (PS rt σ0 T sc m0 sHat fun _ => []) g st) :
+      (PS rt σ0 sc m0 sHat fun _ => []) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
-        (PP rt σ0 T sc m0 sHat point.length) g' st') ∨
+        (PP rt σ0 sc m0 sHat point.length) g' st') ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
-        (PJ rt σ0 T sc m0 sHat point) g' st') st := by
+        (PJ rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hg22, hg23, h24n⟩ := point_ghosts h hA.p.1.2.1
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
@@ -896,9 +896,9 @@ theorem cP_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
-      (PP rt σ0 T sc m0 sHat point.length) g st) :
+      (PP rt σ0 sc m0 sHat point.length) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cQ (PJ rt σ0 T sc m0 sHat point) g' st') ∨ AtStop st') st := by
+      (fun _ _ => False) cQ (PJ rt σ0 sc m0 sHat point) g' st') ∨ AtStop st') st := by
   have hS8 : 8 ≤ S := by omega
   have harg := arg_walk (k := k) h hS8 (a := b.point) (xs := point) (by simp [RingLoc.args])
   obtain ⟨hg22, hg23, h24n⟩ := point_ghosts h hA.p.1.1.2.1
@@ -973,7 +973,7 @@ theorem cP_call (hp : Placed code k)
   have hsoS : SameOutside st1.data.dmem st2.data.dmem
       (fun a => InRange (g 27) (24 * point.length) a ∨ scratch st1.data Sr a) :=
     fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
-  have hrt2 : RtF rt σ0 T sc m0 σ1 st2.data := hrt1.upTo hPc hk2 hsoS fun a ha =>
+  have hrt2 : RtF rt σ0 0 sc m0 σ1 st2.data := hrt1.upTo hPc hk2 hsoS fun a ha =>
     ⟨fun ho => by
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hfc.2.2.2.1 ha
       exact hrt1.2.1.1 _ hfc.1 i hi ho,
@@ -1002,9 +1002,9 @@ theorem cQ_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cQ
-      (PJ rt σ0 T sc m0 sHat point) g st) :
+      (PJ rt σ0 sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cJ (PJ rt σ0 T sc m0 sHat point) g' st') st := by
+      (fun _ _ => False) cJ (PJ rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
   obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩ := hA.p
@@ -1028,9 +1028,9 @@ theorem cJ_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
-      (PJ rt σ0 T sc m0 sHat point) g st) :
+      (PJ rt σ0 sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cK (PK rt σ0 T sc m0 sHat point) g' st') st := by
+      (fun _ _ => False) cK (PK rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
   have hS8 : 8 ≤ S := by omega
@@ -1096,7 +1096,7 @@ theorem cJ_call (hp : Placed code k)
     fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
   have hdst : ∀ a, InRange (off (rspOf m0) 5248) 1536 a → InFrag m0 18008 a := fun a ha =>
     hF.inFrag_slot (o := 5248) (n := 1536) (by omega) ha
-  have hrt2 : RtF rt σ0 T sc m0 σ1 st2.data := hrt1.upTo hPc hk2 hsoS fun a ha =>
+  have hrt2 : RtF rt σ0 0 sc m0 σ1 st2.data := hrt1.upTo hPc hk2 hsoS fun a ha =>
     ⟨hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt1.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) (hdst a ha),
       fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hdst a ha)⟩
@@ -1130,9 +1130,9 @@ theorem cK_call (hp : Placed code k)
     (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cK
-      (PK rt σ0 T sc m0 sHat point) g st) :
+      (PK rt σ0 sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cB (PC rt σ0 T sc m0 sHat point) g' st') st := by
+      (fun _ _ => False) cB (PC rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
   have hS8 : 8 ≤ S := by omega
@@ -1181,7 +1181,7 @@ theorem cK_call (hp : Placed code k)
       rw [h26, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact .inr ((inRange_iff hnw26).mpr ⟨by omega, by omega⟩)
-  have hrt1 : RtF rt σ0 T sc m0 σ1 st1.data :=
+  have hrt1 : RtF rt σ0 0 sc m0 σ1 st1.data :=
     hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hwr) fun a ha => (hwK a ha).elim
       (fun hf => ⟨hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
         (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf,
@@ -1236,7 +1236,7 @@ theorem cK_call (hp : Placed code k)
   have hsoS : SameOutside st1.data.dmem st2.data.dmem
       (fun a => InRange (g 26 + BitVec.ofNat 64 24) 1536 a ∨ scratch st1.data Sr a) :=
     fun a ha => (hsc a fun h => ha (.inr h)).trans (hsod a fun h => ha (.inl h))
-  have hrt2 : RtF rt σ0 T sc m0 σ1 st2.data :=
+  have hrt2 : RtF rt σ0 0 sc m0 σ1 st2.data :=
     hrt1.upTo hPc hk2 hsoS fun a ha => ⟨(hS5 a (hdst a ha)).1, (hS5 a (hdst a ha)).2.1⟩
   refine ⟨upTo_effOf (outO_below hoff) hstk hSr hrsp (fun r a n hr i hi => ⟨id, (rsB_off hRt hSr hoff hA rfl hbase hrt1 hfresh
       hrsp r a n hr i hi).2⟩) (W := InRange (g 26 + BitVec.ofNat 64 24) 1536) (fun a ha => ?_)
@@ -1299,9 +1299,9 @@ theorem cB_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cB
-      (PC rt σ0 T sc m0 sHat point) g st) :
+      (PC rt σ0 sc m0 sHat point) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cE (PC rt σ0 T sc m0 sHat point) g' st') st := by
+      (fun _ _ => False) cE (PC rt σ0 sc m0 sHat point) g' st') st := by
   obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
   obtain ⟨⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hA.p

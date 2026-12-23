@@ -64,9 +64,9 @@ def Keeps (g g' : Nat → BitVec 64) : Prop :=
 /-- **The facts every loop cut keeps**, at weight `w`: `PA`; the regions past the frame apart from it; the tables at
 their labels, aligned; the frame past the weights at `9856(%rsp)`; `w`; `.LCPI648_1`'s words `3`, `4`; the weights
 before `w` stored. -/
-def WB (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
+def WB (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat point : List E)
     (sponge : Sponge) (w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PA rt σ0 T sc m0 sHat point sponge g d ∧ FrameApart m0 g ∧
+  PA rt σ0 sc m0 sHat point sponge g d ∧ FrameApart m0 g ∧
     g 110 = (Kraken.Labels.label! tabA).toBitVec ∧ g 111 = (Kraken.Labels.label! tabB).toBitVec ∧
     (g 110).toNat % 16 = 0 ∧ (g 111).toNat % 16 = 0 ∧ g 160 = fragBase m0 + BitVec.ofNat 64 9864 ∧
     g 112 = BitVec.ofNat 64 w ∧ w < 192 ∧ g 113 = 3#64 ∧ g 114 = 4#64 ∧ WeightsAt d.dmem m0 (ch16 sponge) w
@@ -172,10 +172,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
 /-- **`PA` is kept by a change of memory in the frame below the challenges' copy.** -/
 theorem PA.keepW (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g g' : Nat → BitVec 64}
-    {d d' : MachineData} (hP : PA rt σ0 T sc m0 sHat point sponge g d) (hdf : d'.df = false)
+    {d d' : MachineData} (hP : PA rt σ0 sc m0 sHat point sponge g d) (hdf : d'.df = false)
     (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 9888) (hg : ∀ i < 40, g' i = g i) :
-    PA rt σ0 T sc m0 sHat point sponge g' d' := by
+    PA rt σ0 sc m0 sHat point sponge g' d' := by
   obtain ⟨hPC, hfs, hch⟩ := hP
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
   have hlen : ((sampledN sponge 16).1.flatMap E.toBytes).length = 384 := by
