@@ -265,17 +265,18 @@ abbrev rsW : List (Nat × Nat) := rsS ++ [(79, 384)]
 theorem lim_cases (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st)
-    (hrs : A.rs = rsW) (h30 : g 30 = psOf m0) (hnw : NoWrap (g 79) 384) {lim : List (Nat × Nat × Nat)}
+    {rest : List (Nat × Nat)} (hrs : A.rs = rsS ++ rest) (h8 : ∀ x, rest[0]? = some x → x = (79, 384))
+    (h30 : g 30 = psOf m0) (hnw : NoWrap (g 79) 384) {lim : List (Nat × Nat × Nat)}
     (hlim : ∀ q ∈ lim, q = (0, 0, fsz) ∨ q = (7, 0, 8) ∨ (q.1 = 8 ∧ q.2.2 ≤ 384)) {d : MachineData}
     {p : BitVec 64} (hp : InLim (A.envAt k g d) lim p) :
     scratchRet m0 S p ∨ InRange (psOf m0) 8 p ∨ InRange (g 79) 384 p := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
-  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs]; rfl
+  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrs, List.getElem?_append_left (by decide)]; rfl
   rcases hlim q hq with rfl | rfl | ⟨hq8, hle⟩
   · exact .inl (frame_lim h hS hA h0 ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩).1
   · have e : (A.envAt k g d).regions[7]? = some (psOf m0, 240) := by
       show (A.regions g)[7]? = _
-      rw [Cut.regions_get, hrs, ← h30]
+      rw [Cut.regions_get, hrs, List.getElem?_append_left (by decide), ← h30]
       rfl
     rw [e, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
@@ -283,12 +284,12 @@ theorem lim_cases (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     unfold NoWrap at hnw'
     simp only at h1 h2
     exact .inr (.inl ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩))
-  · have e : (A.envAt k g d).regions[8]? = some (g 79, 384) := by
-      show (A.regions g)[8]? = _
-      rw [Cut.regions_get, hrs]
-      rfl
-    rw [hq8, e, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
+  · have hb' : (A.regions g)[8]? = some (b, sz) := by rw [← hq8]; exact hb
+    rw [Cut.regions_get, hrs, List.getElem?_append_right (by decide)] at hb'
+    obtain ⟨x, hx, hxe⟩ := Option.map_eq_some_iff.mp hb'
+    rw [h8 x hx] at hxe
+    simp only [Prod.mk.injEq] at hxe
+    obtain ⟨rfl, rfl⟩ := hxe
     exact .inr (.inr ((inRange_iff hnw).mpr ⟨by omega, by omega⟩))
 
 /-- **A sample's call of `duplex`**: from a leaf of a walk from a cut `A` of the samples after `j` draws, the
@@ -297,14 +298,16 @@ challenge's slot at `o` (`272(%rsp)` or `1216(%rsp)`), to `B` after `j + 1` draw
 theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S)
     (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
     (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n j o : Nat} (ho : o = 280 ∨ o = 1224)
-    {A B : Cut2} (hrsA : A.rs = rsW) (hlabA : A.labels = labsF) (hrsB : B.rs = rsW)
+    {A B : Cut2} {rest : List (Nat × Nat)} {p : Nat} (hrsA : A.rs = rsS ++ rest)
+    (hrest : (rest = [(79, 384)] ∧ p = 9) ∨ (rest = [] ∧ p = 8)) (hlabA : A.labels = labsF) (hrsB : B.rs = rsW)
+    (hbnB : B.born = [7, 8])
     (halB : B.aliases = [(.var 30, 7, 0), (.var 79, 8, 0)]) (hbdB : B.bounds = alignS)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) (hP : PSm rt σ0 m0 a Q n j g st.data)
     {lim : List (Nat × Nat × Nat)} (hlim : ∀ q ∈ lim, q = (0, 0, fsz) ∨ q = (7, 0, 8) ∨ (q.1 = 8 ∧ q.2.2 ≤ 384))
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverAsm.Statement.TranscriptTier.duplexSym B.i))
-    (hok : callOk2 [] [] (resD o j) A B 9 Sy lim (climD o) [] = true)
+    (hok : callOk2 [] [] (resD o j) A B p Sy lim (climD o) [] = true)
     (hcov : (A.dirty ++ lim ++ climD o).all (covered [] (exOf [] (resD o j)) A B) = true)
     (hw : writesWithin Sy lim = true) (hleaf : leafOk o Sy = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g',
@@ -325,12 +328,15 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
     apply BitVec.eq_of_toNat_eq
     show (g (23 + 7)).toNat = _
     rw [e, ht, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [← ht]; exact BitVec.isLt _)]
-  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA]; rfl
+  have h0 : A.rs[0]? = some (17, fsz + 72) := by rw [hrsA, List.getElem?_append_left (by decide)]; rfl
   have hb0 := region0 hA h0 (d := st.data)
   have hr7 : (A.envAt k g st.data).regions[7]? = some (psOf m0, 240) := by
     show (A.regions g)[7]? = _
-    rw [Cut.regions_get, hrsA, ← h30]
+    rw [Cut.regions_get, hrsA, List.getElem?_append_left (by decide), ← h30]
     rfl
+  have h8 : ∀ x, rest[0]? = some x → x = (79, 384) := fun x hx => by
+    rcases hrest with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> simp at hx
+    exact hx.symm
   have hpsnw : NoWrap (psOf m0) 288 := (ps_region h).1.1
   unfold NoWrap at hpsnw
   -- the leaf
@@ -354,7 +360,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
   -- the walk: the frame, the ground's tag and `w`'s block
   have hwk := hm.sameOutside_within hA.wf hw
   have hcase := fun {p : BitVec 64} (hp : InLim (A.envAt k g st.data) lim p) =>
-    lim_cases h hS hA hrsA h30 hnbw.2.1 hlim hp
+    lim_cases h hS hA hrsA h8 h30 hnbw.2.1 hlim hp
   have hs1 : SameOutside st.data.dmem st1.data.dmem (SampW m0 S g) := hwk.mono fun p hp => by
     rcases hcase hp with hx | hx | hx
     · exact .inl hx
@@ -409,7 +415,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
     rw [← e]
     exact sampledN_ground (.inr (Nat.succ_pos j))
   refine Eventually.mono (At2.call (B := B) (H' := Hp σ0 m0) (P' := PSm rt σ0 m0 a Q n (j + 1)) hA hm hpc
-    (hD (sampledN a.ps.sponge j).2) hpre rfl (σ := []) (res := []) (resM := resD o j) (p := 9) (lim := lim)
+    (hD (sampledN a.ps.sponge j).2) hpre rfl (σ := []) (res := []) (resM := resD o j) (p := p) (lim := lim)
     (clim := climD o) (cp := []) (Rc := scratch st1.data duplexStack) hok ?_) fun st2 h => ⟨_, h⟩
   rintro st2 ⟨hbytes2, hfs2, hso2, hsv2, hdf2⟩
   simp only [hrdi, hrsi] at hbytes2 hfs2 hso2
@@ -429,7 +435,7 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
     · exact .inl (scratch_below h hDS hrsp hx).1
   have hb2 := psm_keep h hb1 hs2 hsv2.2 hdf2
   refine ⟨⟨fun x hx => ?_, fun x hx => .inl (callee_out h hDS hrsp hx), fun r b m hr i hi hsc => ?_, hsv2.2, hsv2.1⟩,
-    (fun c hc => by cases hc), fresh2_none (by rw [hrsB]; decide), fun q hq => ?_, ?_,
+    (fun c hc => by cases hc), ?_, fun q hq => ?_, ?_,
     fun x hx => hx.elim (fun hx => .inl (covered_all (gC_gok _ _ _ _ _) hcov hx)) (fun hx => .inr (.inl hx)),
     σ, ⟨hb2.congr hQ fun i hi => gC_resD_lt _ _ (by omega), ?_, fun i hi => ?_⟩⟩
   · -- the frame of the call: the tag's bytes `0` before and after
@@ -451,27 +457,74 @@ theorem sample_call (hD : DuplexSpec) (h : BalancePre rt S σ0 T pool wp cell sc
   · -- the cut's regions are off `duplex`'s stack
     obtain ⟨hret, -⟩ := scratch_below h hDS hrsp hsc
     rcases Nat.lt_or_ge r 7 with h7 | h7
-    · exact regs_off7 h hS hDS hA (rest := [(30, 240), (79, 384)]) (by rw [hrsA]; rfl) hlabA hrt1 hrsp r h7 b m hr
-        i hi (.inr hsc)
+    · exact regs_off7 h hS hDS hA (rest := (30, 240) :: rest)
+        (by rw [hrsA, rsS, List.append_assoc]; rfl) hlabA hrt1 hrsp r h7 b m hr i hi (.inr hsc)
     have hrA : (A.regions g)[r]? = some (b, m) := hr
+    rcases hrest with ⟨rfl, -⟩ | ⟨rfl, -⟩
+    swap
+    · rw [Cut.regions_get, hrsA] at hrA
+      rcases Nat.lt_or_ge r 8 with h8' | h8'
+      · interval_cases r
+        simp only [rsS, rsF_eq, List.cons_append, List.nil_append, List.append_nil, List.getElem?_cons_succ,
+          List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrA
+        obtain ⟨rfl, rfl⟩ := hrA
+        rw [h30] at hret
+        exact (ps_facts h (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ hi))).2.1 hret
+      · rw [List.getElem?_eq_none] at hrA
+        · cases hrA
+        · simp only [rsS, rsF_eq, List.length_append, List.length_cons, List.length_nil]; omega
     rw [Cut.regions_get, hrsA] at hrA
     rcases Nat.lt_or_ge r 9 with h9 | h9
     swap
-    · rw [List.getElem?_eq_none (by rw [show rsW.length = 9 from rfl]; omega)] at hrA
-      cases hrA
+    · rw [List.getElem?_eq_none] at hrA
+      · cases hrA
+      · simp only [rsS, rsF_eq, List.length_append, List.length_cons, List.length_nil]; omega
     interval_cases r
-    · simp only [rsW, rsS, rsF_eq, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+    · simp only [rsS, rsF_eq, List.cons_append, List.nil_append, List.getElem?_cons_succ,
         List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrA
       obtain ⟨rfl, rfl⟩ := hrA
       rw [h30] at hret
       exact (ps_facts h (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ hi))).2.1 hret
-    · simp only [rsW, rsS, rsF_eq, List.cons_append, List.nil_append, List.getElem?_cons_succ,
+    · simp only [rsS, rsF_eq, List.cons_append, List.nil_append, List.getElem?_cons_succ,
         List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrA
       obtain ⟨rfl, rfl⟩ := hrA
       obtain ⟨hm', hn'⟩ := ret_entry h hret
       rcases (hnbw.2.2 i hi).1 with ho | hu
       · exact hn' ho
       · unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm'; cases hm'
+  · -- `w`'s region: inherited, or new at the first call
+    rcases hrest with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact fresh2_none (by rw [hrsB]; decide)
+    have hnb2 := hb2.2.2.2.1
+    have e79 : g' 79 = g 79 := gC_resD_lt _ _ (by omega)
+    have hreg : ∀ r < 8, (B.regions g')[r]? = (A.regions g)[r]? := fun r hr => by
+      rw [Cut.regions_get, Cut.regions_get, hrsB, hrsA]
+      interval_cases r <;> simp only [rsW, rsS, rsF_eq, List.cons_append, List.nil_append,
+        List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, hg'] <;>
+        rw [gC_resD_lt _ _ (by omega)] <;> rfl
+    refine fresh2_new (by rw [hrsB]; rfl) (by rw [hbnB]; decide)
+      (show (B.regions g')[8]? = some (g 79, 384) by rw [Cut.regions_get, hrsB, ← e79]; rfl) hnb2.1 hnb2.2.1
+      (fun r2 b2 n2 hne hb2' _ => ?_) fun i hi => ?_
+    · have hr8 : r2 < 8 := by
+        rcases Nat.lt_or_ge r2 9 with h | h
+        · omega
+        · rw [Cut.regions_get, hrsB, List.getElem?_eq_none (by rw [show rsW.length = 9 from rfl]; omega)] at hb2'
+          cases hb2'
+      rw [hreg r2 hr8] at hb2'
+      rcases Nat.lt_or_ge r2 7 with h7 | h7
+      · rw [regions_rsF hA (rest := (30, 240) :: []) (by rw [hrsA, rsS]; rfl) hlabA h7] at hb2'
+        exact new_apart h hS hnb2 (by decide) hb2'
+      · obtain rfl : r2 = 7 := by omega
+        have e7 : (A.regions g)[7]? = some (psOf m0, 240) := hr7
+        rw [e7, Option.some.injEq, Prod.mk.injEq] at hb2'
+        obtain ⟨rfl, rfl⟩ := hb2'
+        refine Classical.byContradiction fun hap => ?_
+        obtain ⟨x, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (by decide) (by decide) hap
+        exact ps_not_new h hnb2 (ps240_in ((inRange_iff (by omega)).mpr ⟨h3, h4⟩))
+          ((inRange_iff hnb2.2.1).mpr ⟨h1, h2⟩)
+    · rcases (hnb2.2.2 i hi).1 with ho | hu
+      · exact .inl (.inl ho)
+      · exact .inr (Option.isNone_iff_eq_none.mp hu)
   · -- the aliases: the `FiatShamirState`'s and `w`'s bases
     rw [halB] at hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq

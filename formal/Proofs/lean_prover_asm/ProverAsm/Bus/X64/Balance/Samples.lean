@@ -14,7 +14,7 @@ inlined: no ground challenge waits (`PsPre`, and `duplex` keeps the ground), so 
 `ProverState`'s `FiatShamirState` at its first 240 bytes (region 7, ghost 30, the eighth stack argument), its 24 bytes
 out at `272(%rsp)`, copied to `w`'s slot. `β`'s call (775) writes its 24 bytes at `1216(%rsp)`.
 
-The cuts: `c432` after `check_bus_shape`; `c437` after `malloc`, `w`'s block region 8 (ghost 79); `cS k` after the
+The cuts: `c432` after `check_bus_shape`; `c437` after `malloc`, `w`'s block in ghost 79, its region 8 from `cS 1` on; `cS k` after the
 `k`-th call of `duplex` (`459 + 20 (k - 1)`, the sixteenth at 759); `cB` after `β`'s (776). The `ProverState`'s
 bytes are outer memory (`Out`: the transcript's calls write them), so its region is born, as `w`'s block. Ghosts: 78 `40 n` of the
 push side (R9, stored at `728(%rsp)`); 80 to 127 the samples' words, sample `j`'s limb `t` ghost `80 + 3 j + t`; 128 to
@@ -59,16 +59,17 @@ def c432 : Cut2 where
   ro := roF
   ret := 437
 
-/-- **After `malloc`** (437): RAX `w`'s block (ghost 79, region 8, born). -/
+/-- **After `malloc`** (437): RAX `w`'s block (ghost 79), null or not: its region (8) is born at the first call of
+`duplex`, past the null check. -/
 def c437 : Cut2 where
   i := 437
-  rs := rsS ++ [(79, 384)]
+  rs := rsS
   regs := [(.rsp, .ptr 0 8), (.rax, .var 79), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2), (.rbp, .var 8)]
   words := sampW ++ [r9W]
-  dirty := dirtyF ++ [(7, 0, 240), (8, 0, 384)]
-  born := [7, 8]
+  dirty := dirtyF ++ [(7, 0, 240)]
+  born := [7]
   bounds := alignS
-  aliases := [(.var 30, 7, 0), (.var 79, 8, 0)]
+  aliases := [(.var 30, 7, 0)]
   labels := labsF
   ro := roF
   ret := 459
@@ -160,7 +161,7 @@ theorem e432 : callOk2 [] [(.rax, 79)] [] c432 c437 8 w432.S0 limE [] [] = true 
     (c432.dirty ++ limE).all (covered [] (exOf [(.rax, 79)] []) c432 c437) = true ∧
     writesWithin w432.S0 limE = true := by decide +kernel
 
-theorem e437 : callOk2 [] [] (resD 280 0) c437 (cS 1) 9 w437.S1 limE7 (climD 280) [] = true ∧
+theorem e437 : callOk2 [] [] (resD 280 0) c437 (cS 1) 8 w437.S1 limE7 (climD 280) [] = true ∧
     (c437.dirty ++ limE7 ++ climD 280).all (covered [] (exOf [] (resD 280 0)) c437 (cS 1)) = true ∧
     writesWithin w437.S1 limE7 = true ∧ leafOk 280 w437.S1 = true := by decide +kernel
 
