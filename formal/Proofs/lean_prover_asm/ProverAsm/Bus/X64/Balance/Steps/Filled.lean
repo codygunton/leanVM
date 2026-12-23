@@ -834,6 +834,116 @@ theorem e1904_1923 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     by rw [hg', hσ]; exact l32, by rw [hg', hσ]; exact l40, by rw [hg', hσ]; exact l56, by rw [hg', hσ]; exact l64,
     by rw [hg', hσ]; exact l72⟩
 
+/-! ## The walks -/
+
+/-- **The group sorted** (`c1884`): `filled`'s `malloc(88)` next. -/
+theorem step_c1884 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1884 (BaseB rt S σ0 m0 a c1884 Q1884) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1886 (BaseB rt S σ0 m0 a c1886 Q1886) g st) st := by
+  have hw := w1884_ok
+  rw [w1884] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1⟩ := hw
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1884 ⟨trivial, trivial⟩
+    ⟨fun st' hl => .done _ ⟨_, e1884_1886 h hS hA h1 hl⟩, trivial⟩
+
+/-- **`filled`'s `malloc(88)`** (`c1886`). -/
+theorem step_c1886 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1886 (BaseB rt S σ0 m0 a c1886 Q1886) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1887 (BaseB rt S σ0 m0 a c1887 Q1887) g st) st := by
+  have hw := w1886_ok
+  rw [w1886] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1⟩ := hw
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1886 ⟨rfl, trivial⟩
+    ⟨fun st' hl => e1886_1887 h hSr hmal hA h1 hl rfl, trivial⟩
+
+/-- **`filled`'s buffer** (`c1887`): null a stop, else `group[0]`'s slot. -/
+theorem step_c1887 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1887 (BaseB rt S σ0 m0 a c1887 Q1887) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1891 (BaseB rt S σ0 m0 a c1891 Q1891) g st) st := by
+  have hw := w1887_ok
+  rw [w1887] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1, h2⟩ := hw
+  have h1' := h1
+  simp only [leafOk, Bool.and_eq_true, beq_iff_eq] at h1'
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1887 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h1'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
+     fun st' hl => .done _ (.inr ⟨_, e1887_1891 h hS hA h2 hl (c_and_ne (c_eq_f hl.2.1.1))⟩), trivial⟩
+
+/-- **`group[0]`'s slot** (`c1891`): `group[0]` read. -/
+theorem step_c1891 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1891 (BaseB rt S σ0 m0 a c1891 Q1891) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1904 (BaseB rt S σ0 m0 a c1904 Q1904) g st) st := by
+  have hw := w1891_ok
+  rw [w1891] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1⟩ := hw
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1891 ⟨trivial, trivial⟩
+    ⟨fun st' hl => .done _ ⟨_, e1891_1904 h hS hA h1 hl⟩, trivial⟩
+
+/-- **`filled`'s `malloc(88)` with one block** (`c1896`). -/
+theorem step_c1896 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1896 (BaseB rt S σ0 m0 a c1896 Q1896) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1897 (BaseB rt S σ0 m0 a c1897 Q1897) g st) st := by
+  have hw := w1896_ok
+  rw [w1896] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1⟩ := hw
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1896 ⟨rfl, trivial⟩
+    ⟨fun st' hl => e1896_1897 h hSr hmal hA h1 hl rfl, trivial⟩
+
+/-- **`filled`'s buffer with one block** (`c1897`): null a stop, else `group[0]` block `j`. -/
+theorem step_c1897 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1897 (BaseB rt S σ0 m0 a c1897 Q1897) g st) :
+    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1904 (BaseB rt S σ0 m0 a c1904 Q1904) g st) st := by
+  have hw := w1897_ok
+  rw [w1897] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1, h2⟩ := hw
+  have h1' := h1
+  simp only [leafOk, Bool.and_eq_true, beq_iff_eq] at h1'
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1897 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' hl => (stop_leaf hp hA (by rfl) hl.1 h1'.2 (by decide) hl.2.2).mono fun _ h => .inl h,
+     fun st' hl => .done _ (.inr ⟨_, e1897_1904 h hS hA h2 hl (c_and_ne (c_eq_f hl.2.1.1))⟩), trivial⟩
+
+/-- **`group[0]`** (`c1904`): without terms its clone ready (1936), with them their copy's `__rust_alloc` (1923). -/
+theorem step_c1904 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
+    (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1904 (BaseB rt S σ0 m0 a c1904 Q1904) g st) :
+    Eventually (step1 Host.exe) (fun st => ∃ g,
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1936 (BaseB rt S σ0 m0 a c1936 Q1936) g st ∨
+      At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c1923 (BaseB rt S σ0 m0 a c1923 Q1923) g st) st := by
+  have hw := w1904_ok
+  rw [w1904] at hw
+  simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true] at hw
+  obtain ⟨-, h1, h2⟩ := hw
+  exact At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w1904 ⟨trivial, trivial, trivial⟩
+    ⟨fun st' hl => .done _ ⟨_, .inl (e1904_1936 h hS hA h1 hl (c_and_eq (c_eq_t hl.2.1.1)))⟩,
+     fun st' hl => .done _ ⟨_, .inr (e1904_1923 h hS hA h2 hl (c_and_ne (c_eq_f hl.2.1.1)))⟩, trivial⟩
+
 end
 
 end
