@@ -42,15 +42,16 @@ theorem PutCode.wf_spec {P : PutCode} (h : P.wf = true) :
   rw [memR_iff.mpr hl] at h11
   cases h11
 
-theorem errCallOk_spec {P : PutCode} {hl : Bool} {S : SState} (h : errCallOk P hl S = true) :
+theorem errCallOk_spec {P : PutCode} {hl : Bool} {o : Nat} {S : SState} (h : errCallOk P hl o S = true) :
     writesWithin S [(0, 0, 8)] = true ∧ frameFree hl [] [(0, 0, 8)] = true ∧
       S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 152) ∧
       (S.reg .rsi = some (.ptr 2 0) ∨ (P.mrKept = true ∧ S.reg .rsi = some (.reg P.mr))) ∧
       (S.reg .rdx = some (.un .trunc .W32 P.rr) ∨ S.reg .rdx = some P.rr) ∧
-      S.reg .rcx = some (.ptr 0 ((P.q + 8 : Nat) : Int)) ∧ keepsRegs P.rs S = true := by
-  simp only [errCallOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+      S.reg .rcx = some (.ptr 0 ((o + 8 : Nat) : Int)) ∧ keepsRegs P.rs S = true ∧
+      248 ≤ o ∧ o + 32 ≤ frameBytes := by
+  simp only [errCallOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
 
 /-! ## The values -/
 
@@ -195,12 +196,12 @@ walk's start `m`: `out` `144(%rsp)`, the `Mem`, the cell `a`, the word's slot; t
 kept. -/
 theorem call_args {P : PutCode} {s0 s : LS} {m0 m1 m : MachineData}
     (h : PutSt c hl s0 L m0 P.rs m1 s m) {ret : BitVec 64} {S : SState} {st1 : MachineData}
-    (hm1 : Match (c.env m [] [] ret) S st1) (hc : errCallOk P hl S = true) {a : Nat}
+    {o : Nat} (hm1 : Match (c.env m [] [] ret) S st1) (hc : errCallOk P hl o S = true) {a : Nat}
     (ha : a < 2 ^ 32) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : P.mrKept = true → reg m P.mr = c.ma) (hrrOk : rrSymOk P P.rr = true) :
     reg st1 .rdi = c.slot 144 ∧ reg st1 .rsi = c.ma ∧ u32Arg st1 .rdx = a ∧
-      reg st1 .rcx = c.slot P.q ∧ ∀ x ∈ P.rs, reg st1 x = reg m x := by
-  obtain ⟨-, -, -, hdi, hsi, hdx, hcx, hk⟩ := errCallOk_spec hc
+      reg st1 .rcx = c.slot o ∧ ∀ x ∈ P.rs, reg st1 x = reg m x := by
+  obtain ⟨-, -, -, hdi, hsi, hdx, hcx, hk, -⟩ := errCallOk_spec hc
   have hb0 : (c.env m [] [] ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hb2 : (c.env m [] [] ret).regions[2]? = some (c.ma, memBytes) := rfl
   have hkeep : ∀ x ∈ P.rs, reg st1 x = reg m x := fun x hx ↦ keeps_reg hm1 hk hx
@@ -210,7 +211,7 @@ theorem call_args {P : PutCode} {s0 s : LS} {m0 m1 m : MachineData}
     · exact u32_trunc ha (hm1.regs .rdx _ hdx) hrrE
     · exact u32_val ha ((hm1.regs .rdx _ hdx).trans hrrE)
   refine ⟨(hm1.regs .rdi _ hdi).trans ((eval_ptr hb0 (144 + 8)).trans (slot_eq c 144)), ?_, hdx',
-    (hm1.regs .rcx _ hcx).trans ((eval_ptr hb0 (P.q + 8)).trans (slot_eq c P.q)), hkeep⟩
+    (hm1.regs .rcx _ hcx).trans ((eval_ptr hb0 (o + 8)).trans (slot_eq c o)), hkeep⟩
   rcases hsi with hsi | hsi
   · exact (hm1.regs .rsi _ hsi).trans ((eval_ptr hb2 0).trans (BitVec.add_zero _))
   · exact (hm1.regs .rsi _ hsi.2).trans (hmr hsi.1)
@@ -357,18 +358,17 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     {P : PutCode} (hW : PutCore P hl) (hT : PutTail P)
     {s0 s s1 : LS} {m0 m1 m : MachineData} (h : PutSt c hl s0 L m0 P.rs m1 s1 m) {a : Nat} {v : E}
     (ha : a < maxCells) (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
-    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.qS) v)
     (hrk : ∀ p ∈ P.rk, reg m p.1 = p.2.eval (c.env m1 [] [] 0)) {lkd : Bool}
     (hlk : CmpOp.apply .eq .W8 (reg m P.lk) (BitVec.ofNat 64 1) = lkd)
     (hput : s.mem.put a v = if lkd then s1.mem.spread a v else .ok s1.mem) :
     Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v)
       ⟨m, Host.addrOf (k + P.iA)⟩ := by
-  obtain ⟨-, -, hrrOk, -, hq, hqF, -, -, -, hcs, -, hrkOk⟩ := PutCode.wf_spec hW.wf
+  obtain ⟨-, -, hrrOk, -, -, -, -, -, -, hcs, -, hrkOk⟩ := PutCode.wf_spec hW.wf
   obtain ⟨lvA, hwA, hcA⟩ := hW.after
   obtain ⟨lvSR, hwSR, hcSR⟩ := hW.spreadRet
   have hnw := h.on.frame_noWrap
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
-  have hvm : WordE m.dmem (c.slot P.q) v := h.frame.wordE hnw (by omega) hqF hv
   have hcsr : ∀ x ∈ P.rs, calleeSaved x = true := fun x hx ↦ hcs x (List.mem_append_left _ hx)
   set env := c.env m [] [] (Host.addrOf (k + P.jS)).toBitVec with henv
   have hwf : env.WFRo :=
@@ -419,7 +419,8 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
   rw [hl0] at hput
   simp only [↓reduceIte] at hput
   rw [hstop] at hpc1
-  obtain ⟨hw1, hff1, hrsp1, -⟩ := errCallOk_spec hcall
+  obtain ⟨hw1, hff1, hrsp1, -, -, -, -, -, hq, hqF⟩ := errCallOk_spec hcall
+  have hvm : WordE m.dmem (c.slot P.qS) v := h.frame.wordE hnw (by omega) hqF hv
   obtain ⟨hrdi, hrsi, hrdx, hrcx, -⟩ := call_args h hm1 hcall ha32 hrr hmr hrrOk
   refine memCallE h.on hwf hm1 hrsp1 hw1 hff1 hpc1 (hSp s1.σ s1.hm s1.mem s1.tb v)
     (fun hrsp hk hs hW0 hpre ↦ ⟨by rw [hrsi]; exact hpre, by
@@ -469,7 +470,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
         simpa [SBool.eval] using this
     rcases hret with ⟨hsp, rfl, -⟩ | ⟨fl, -, f, pc, hnew, -⟩
     · rw [hstop] at hpc3
-      obtain ⟨hst2, hreg2⟩ := h.of_call hm1 (errCallOk_spec hcall).2.2.2.2.2.2.2 (fun x hx ↦ hx)
+      obtain ⟨hst2, hreg2⟩ := h.of_call hm1 (errCallOk_spec hcall).2.2.2.2.2.2.2.1 (fun x hx ↦ hx)
         hcsr hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩ hkeep hsv hfrm (fun p hp ↦ hp) hs
       obtain ⟨hst3, -⟩ := hst2.quiet hwf2 hm3 hq3 (fun x hx ↦ hx)
       exact .done _ (.inr (.inr ⟨.inr hpc3, _, hst3, hput.trans hsp,

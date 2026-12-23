@@ -269,6 +269,12 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
       Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
     (s.hm.t.mask = 0 → Apart s.hm.ctrl 16 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)) ∧
     ∀ q ∈ roData, Apart q.1 q.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
+  /-- The strings `ExecError::new` reads (`ErrBytesAt`, `WalkMemPre.errConsts`): read-only data
+  that does not wrap, none the runtime's, apart from the loop's regions, `TABLE` and its blocks,
+  and the callees' stack. -/
+  errConsts : ErrBytesAt d ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧
+    (∀ i < r.2, ¬ s.σ.own (r.1 + BitVec.ofNat 64 i)) ∧ (∀ q ∈ s.regions c, Apart q.1 q.2 r.1 r.2) ∧
+    OffTable s.tb [r] ∧ Apart r.1 r.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8)
 
 /-- **At a state of the loop**: RSP `R`, the direction flag clear, the runtime's precondition for
 calls with `S` bytes of stack (and the return slot), the constants the hints' callees read
@@ -313,7 +319,7 @@ def KeepsSlots (c : Ctx) (m m' : MachineData) : Prop :=
 
 /-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp + 40 i` in the plan's list
 at the pc, its stream `sid`, the loop in `s`: RSP `R` (`On`), R14 the hint (also at `96`), EBX its
-stream, RBP the `Mem`, EAX the tag, its fields (`hintFields`) and `hintWF`; the iteration's locals
+stream, RBP the `Mem`, EAX the tag, its fields (`hintFields`), `hintWF` and no print; the iteration's locals
 and the hint loop's. -/
 structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVec 64)
     (h : RHint) (sid : Nat) (m : MachineData) : Prop where
@@ -327,6 +333,7 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
   rbp : reg m .rbp = c.ma
   rax : (reg m .rax).toNat = hintTag h
   wf : hintWF h
+  noPrint : h.isPrint = false
   hint : hintFields m.dmem (hp + BitVec.ofNat 64 (40 * i)) h ∧
     WordAt m.dmem (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag h)
   hintMapped : Mapped m.dmem (hp + BitVec.ofNat 64 (40 * i)) 40

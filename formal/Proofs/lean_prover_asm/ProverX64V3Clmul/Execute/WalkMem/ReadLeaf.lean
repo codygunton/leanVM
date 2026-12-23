@@ -275,8 +275,8 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat}
 whose writes lie in frame ranges `lim` (off what `Held` reads and off the fixed locals: `slotFree`;
 the iteration's locals an op handler may reuse) and in the cell's count and state and `counts`:
 the count `tc` (one more, as `htc` evaluates it), the state `2`, `counts` `tm` (their maximum,
-`htm`). The loop holds the `Mem` `readMid`; a step; the fixed locals kept; the frame off `lim`
-kept. -/
+`htm`, in the walk's environment). The loop holds the `Mem` `readMid`; a step; the fixed locals
+kept; the frame off `lim` kept. -/
 theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s.mem.used)
     (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64} {S : SState}
     (hm : Match (c.env m (E3.cellEx s.hm a) [5] ret) S m')
@@ -289,9 +289,9 @@ theorem On.read_leaf {m m' : MachineData} (h : On c s L m) {a : Nat} (ha : a < s
       tc.eval env = BitVec.ofNat 64 (u + 1))
     (hst : findWrite 6 28 S.mem = some (.lit 2, 0))
     (hwm : ∀ i < 4, findWrite 2 (760 + i) S.mem = some (tm, i))
-    (htm : ∀ {env : Env} {u v : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
-      env.load 2 760 4 = BitVec.ofNat 64 v → v < 2 ^ 32 →
-      tm.eval env = BitVec.ofNat 64 (max v (u + 1))) :
+    (htm : ∀ {u v : Nat}, (c.env m (E3.cellEx s.hm a) [5] ret).load 6 24 4 = BitVec.ofNat 64 u →
+      u + 1 < 2 ^ 32 → (c.env m (E3.cellEx s.hm a) [5] ret).load 2 760 4 = BitVec.ofNat 64 v →
+      v < 2 ^ 32 → tm.eval (c.env m (E3.cellEx s.hm a) [5] ret) = BitVec.ofNat 64 (max v (u + 1))) :
     On c { s with mem := readMid s.mem a } L m' ∧
       Step c s { s with mem := readMid s.mem a } [] m m' ∧ KeepsSlots c m m' ∧
       ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ limW (c.env m (E3.cellEx s.hm a) [5] ret) lim p →

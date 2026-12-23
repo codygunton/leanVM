@@ -69,7 +69,7 @@ def wPred : Prediction Arg := ⟨0, 0, ⟨0x10000, 0, []⟩, 1, 0, [], []⟩
 def wBs : List Nat := [2, 3]
 
 /-- The environment's addresses. -/
-def wE : WorkerEnv :=
+def wkE : WorkerEnv :=
   ⟨A wkEnvA, A wkMcA, A wkOpA, A wkBaseA, A wkDcA, A wkBpA, A wkPrA, A wkPvA, A wkPloA, wGa,
     A wkSvA, A wkCvA, A planA⟩
 
@@ -112,7 +112,7 @@ theorem wwm_hi {hi : Nat} (h : hi ≤ 1) : (reg (wwm hi) .rdx).toNat = hi := by
 /-- The addresses' values, unfolded, for `omega`. -/
 macro "waddr" : tactic => `(tactic| ((try simp only [A, dBase, memA, planA, progA, atA, opsA,
   wkEnvA, wkMcA, wkOpA, wkDcA, wkBpA, wkPrA, wkPvA, wkHpA, wkPloA, wkSvA, wkCvA, wkBaseA, wkPageA,
-  wkStA, wkEsA, wkEvA, wEs, wGa, wPg, wE, wHp, wHs, wS_streams_size, wBs, predBytes, List.length_cons, List.length_nil, roAddr, roBase, blkAddr, heapTop, rspA, cellBytes, pageCells, outBytes,
+  wkStA, wkEsA, wkEvA, wEs, wGa, wPg, wkE, wHp, wHs, wS_streams_size, wBs, predBytes, List.length_cons, List.length_nil, roAddr, roBase, blkAddr, heapTop, rspA, cellBytes, pageCells, outBytes,
   workerFrame, tableBytes, gpowBytes, BitVec.toNat_add, BitVec.toNat_ofNat] at *) <;> omega))
 
 /-! ## The model's facts -/
@@ -167,7 +167,7 @@ theorem wWord {a : BitVec 64} {o n v : Nat} (ha : a.toNat = dBase + o) (hon : o 
     (hv : v < 256 ^ n) (h : ∀ i < n, dataByte (o + i) = wb v i) : WordAt ((wwm 0).dmem) a n v :=
   dataWord ha hon hv h
 
-theorem envAt (hi : Nat) : WorkerEnvAt (wwm hi).dmem wE wBs.length := by
+theorem envAt (hi : Nat) : WorkerEnvAt (wwm hi).dmem wkE wBs.length := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact dataWord (o := 0x800) (by waddr) (by omega) (lt256 _) (by decide)
   · exact dataWord (o := 0x810) (by waddr) (by omega) (lt256 _) (by decide)
@@ -245,7 +245,7 @@ theorem streamsAt : VecHdrAt wmem (A wkSvA) wHs wS.2.1.streams.size := by
     dataWord (o := 0x930) (by waddr) (by omega) (by decide) (by decide), by decide⟩
 
 /-- **The stream** at `wkStA`: its entries' slice at `wkEsA`, of one entry, cursor `0`. -/
-theorem streamAt : StreamAt wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) (wEs 0) wSt :=
+theorem wkStreamAt : StreamAt wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) (wEs 0) wSt :=
   ⟨dataWord (o := 0x970) (by waddr) (by omega) (lt256 _) (by decide),
     dataWord (o := 0x978) (by waddr) (by omega) (by decide) (by decide), by decide,
     fun es h ↦ by cases h; rfl, dataWord (o := 0x980) (by waddr) (by omega) (by decide) (by decide)⟩
@@ -407,17 +407,17 @@ theorem dlog_none {tb : Option GPowHdr} (h : DlogTableAt wσ wmem tb) : tb = non
 /-! ## The regions by address -/
 
 /-- The slots `0..hi`, `hi ≤ 1`. -/
-theorem slots_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64} (h : Slots wE.base 0 hi q) :
+theorem slots_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64} (h : Slots wkE.base 0 hi q) :
     dBase + 0xA00 ≤ q.toNat ∧ q.toNat < dBase + 0xC48 := by
   obtain ⟨c, -, hc, hin⟩ := h
   obtain rfl : c = 0 := by omega
-  have := toNat_of_inRange (by simp only [slot, wE]; waddr) hin
-  simp only [slot, wE] at this
+  have := toNat_of_inRange (by simp only [slot, wkE]; waddr) hin
+  simp only [slot, wkE] at this
   waddr
 
 /-- What the worker writes: its slot, if any (from `wkBaseA`), and its segment's own cell. -/
 theorem workerW_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64}
-    (h : WorkerW wS wPred wBs wE.base 0 hi wPg 2 q) :
+    (h : WorkerW wS wPred wBs wkE.base 0 hi wPg 2 q) :
     (dBase + 0xA00 ≤ q.toNat ∧ q.toNat < dBase + 0xC48) ∨
       (∃ k < pageCells * 2, segOwn (seg0 wS wPred wBs 0) k = true ∧
         wkPageA + 32 * k ≤ q.toNat ∧ q.toNat < wkPageA + 32 * k + 32) := by
@@ -432,7 +432,7 @@ theorem workerW_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64}
 
 /-- **The worker's own reads' regions** (`workerReads`): empty ones, those of its objects from
 `dBase + 0x800`, and `emptyTable` and the constants, in sections `24` to `30`. -/
-theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2,
+theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wkE wHd wHd wHd wHp wHs 2,
     (r.2 = 0 ∧ r.1.toNat = 8) ∨ (dBase + 0x800 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ dBase + 0x9B8) ∨
       ∃ j, 24 ≤ j ∧ j < 31 ∧ InSec j r := by
   intro r hr
@@ -472,7 +472,7 @@ theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp
 
 /-- The worker's own reads' bytes. -/
 theorem workerReads_loc {q : BitVec 64}
-    (h : InRegions (workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2) q) :
+    (h : InRegions (workerReads wS wPred wBs wkE wHd wHd wHd wHp wHs 2) q) :
     (dBase + 0x800 ≤ q.toNat ∧ q.toNat < dBase + 0x9B8) ∨
       (roAddr 24 ≤ q.toNat ∧ q.toNat < roAddr 31) := by
   obtain ⟨r, hr, hin⟩ := h
@@ -486,7 +486,7 @@ theorem workerReads_loc {q : BitVec 64}
 /-- **What the worker reads**: its own reads, the shared reads, and the cells its segment reads
 but does not own. -/
 theorem workerR_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64}
-    (h : WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHs 0 hi wPg 2 q) :
+    (h : WorkerR wwKit wS wPred wBs wkE wHd wHd wHd wHp wHs 0 hi wPg 2 q) :
     (dBase + 0x130 ≤ q.toNat ∧ q.toNat < dBase + 0x9B8) ∨
       (roAddr 24 ≤ q.toNat ∧ q.toNat < roAddr 31) ∨ InBlk q ∨
       (∃ k < pageCells * 2, segOwn (seg0 wS wPred wBs 0) k = false ∧
@@ -518,7 +518,7 @@ theorem pages_loc {q : BitVec 64}
 
 /-- **What the worker writes, and the page pointers and the pages.** -/
 theorem workerT_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64}
-    (h : WorkerT wS wPred wBs wE.base 0 hi wPg 2 wHp.ptr q) :
+    (h : WorkerT wS wPred wBs wkE.base 0 hi wPg 2 wHp.ptr q) :
     (dBase + 0x908 ≤ q.toNat ∧ q.toNat < dBase + 0xC48) ∨
       (wkPageA ≤ q.toNat ∧ q.toNat < wkPageA + 0x400000) := by
   rcases h with h | h | h
@@ -540,7 +540,7 @@ shared reads, off `TABLE`. -/
 theorem secOk {S hi : Nat} (hS : S + 8 ≤ 0x40000000) (hhi : hi ≤ 1) {j : Nat} {r : Region}
     (hj : j < 37) (hj' : j ≠ 19) (hr : InSec j r) :
     ConstArea wσ (wwm hi) S r.1 r.2 ∧ GotApart r.1 r.2 ∧
-      (∀ q, InRange r.1 r.2 q → ¬ WorkerT wS wPred wBs wE.base 0 hi wPg 2 wHp.ptr q ∧ ¬ wwReads q) ∧
+      (∀ q, InRange r.1 r.2 q → ¬ WorkerT wS wPred wBs wkE.base 0 hi wPg 2 wHp.ptr q ∧ ¬ wwReads q) ∧
       ∀ tb, DlogTableAt wσ (wwm hi).dmem tb → OffTable tb [r] := by
   have hb := hr
   unfold InSec at hb
@@ -635,7 +635,7 @@ theorem offStk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} 
 
 theorem jt_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : SegJtAt (wwm hi).dmem ∧ ∀ r ∈ segJtRegions, ConstArea wσ (wwm hi) (S + workerFrame) r.1 r.2 ∧
     GotApart r.1 r.2 ∧
-    (∀ q, InRange r.1 r.2 q → ¬ WorkerT wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat
+    (∀ q, InRange r.1 r.2 q → ¬ WorkerT wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat
       (reg (wwm hi) .rdx).toNat wPg 2 wHp.ptr q ∧ ¬ wwKit.reads q) ∧
     ∀ tb, DlogTableAt wσ (wwm hi).dmem tb → OffTable tb [r] := by
   rw [wwm_lo, wwm_hi hhi]
@@ -685,7 +685,7 @@ theorem readsOk_ww {hi : Nat} : ∀ q, wwKit.reads q → (∀ l ∈ runtimeSyms,
     · waddr
     · have := inBlk_toNat h; waddr
 
-theorem gLive_w {hi : Nat} : BlocksLive wσ (wwm hi).dmem (wwKit.gBlocks (wwm hi).dmem wE.ga wS.1.g) := by
+theorem gLive_w {hi : Nat} : BlocksLive wσ (wwm hi).dmem (wwKit.gBlocks (wwm hi).dmem wkE.ga wS.1.g) := by
   show BlocksLive wσ wmem (wwKit.gBlocks wmem wGa wGPow)
   rw [gBlocks_w, gh_blocks]
   intro b hb
@@ -710,7 +710,7 @@ theorem pagesOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat}
     rw [← he] at hg
     waddr
 
-theorem rOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
+theorem rOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerR wwKit wS wPred wBs wkE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
     (reg (wwm hi) .rdx).toNat wPg 2 q →
     ((wwm hi).dmem.get? q).isSome ∧ ¬ wσ.own q ∧ ¬ scratchRet (wwm hi) (S + workerFrame) q := by
   rw [wwm_lo, wwm_hi hhi]
@@ -722,7 +722,7 @@ theorem rOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hh
   · exact ⟨offOwn (.inr (.inr h)), offStk_w hS (by have := inBlk_toNat h; waddr)⟩
   · exact zone_ok hS (by waddr)
 
-theorem rNoWrap_w : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2, NoWrap r.1 r.2 := by
+theorem rNoWrap_w : ∀ r ∈ workerReads wS wPred wBs wkE wHd wHd wHd wHp wHs 2, NoWrap r.1 r.2 := by
   intro r hr
   unfold NoWrap
   rcases workerReads_regs r hr with ⟨h0, h8⟩ | ⟨h1, h2⟩ | ⟨j, h1, h2, hs⟩
@@ -731,7 +731,7 @@ theorem rNoWrap_w : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2,
   · unfold InSec at hs; simp only [roAddr, roBase] at hs; omega
 
 theorem readsTable_w {hi : Nat} : ∀ tb, DlogTableAt wσ (wwm hi).dmem tb →
-    OffTable tb (workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2) := by
+    OffTable tb (workerReads wS wPred wBs wkE wHd wHd wHd wHp wHs 2) := by
   intro tb htb
   rw [dlog_none htb]
   intro r hr
@@ -762,7 +762,7 @@ theorem owned_w {hi : Nat} (hhi : hi ≤ 1) : ∀ c, (reg (wwm hi) .rsi).toNat �
 theorem ownApart_w {hi : Nat} (hhi : hi ≤ 1) : ∀ c, (reg (wwm hi) .rsi).toNat ≤ c → c < (reg (wwm hi) .rdx).toNat →
     ∀ k < pageCells * 2, segOwn (seg0 wS wPred wBs c) k = true → ∀ q,
     InRange (cellAddr wPg k) cellBytes q →
-    ¬ Slots wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat q ∧
+    ¬ Slots wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat q ∧
     ∀ c', (reg (wwm hi) .rsi).toNat ≤ c' → c' < (reg (wwm hi) .rdx).toNat → c' ≠ c →
       ¬ OwnCells (seg0 wS wPred wBs c') wPg 2 q := by
   rw [wwm_lo, wwm_hi hhi]
@@ -775,9 +775,9 @@ theorem ownApart_w {hi : Nat} (hhi : hi ≤ 1) : ∀ c, (reg (wwm hi) .rsi).toNa
   simp only [cellBytes] at hin
   waddr
 
-theorem wOk_ww {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerW wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat
+theorem wOk_ww {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerW wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat
     wPg 2 q →
-    ¬ WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
+    ¬ WorkerR wwKit wS wPred wBs wkE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
       (reg (wwm hi) .rdx).toNat wPg 2 q ∧
     ¬ wσ.own q ∧ ¬ scratchRet (wwm hi) (S + workerFrame) q ∧
     (∀ b ∈ wσ.live, (∃ i < 2, b.1 = wPg i) ∨ ¬ InRange b.1 b.2 q) := by
@@ -800,7 +800,7 @@ theorem wOk_ww {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (h
     waddr
 
 theorem wGot_ww {hi : Nat} (hhi : hi ≤ 1) : ∀ l ∈ runtimeSyms, ∀ i < 8,
-    ¬ WorkerW wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2
+    ¬ WorkerW wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2
       (gotAddr l + BitVec.ofNat 64 i) := by
   rw [wwm_lo, wwm_hi hhi]
   intro l hl i hi hw
@@ -817,7 +817,7 @@ theorem table_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (
     (∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
     OffTable tb [(addrOf Args.emptyGroupLabel, 16)] ∧
     ∀ q, TableMem tb q →
-      ¬ WorkerT wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2 wHp.ptr q := by
+      ¬ WorkerT wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2 wHp.ptr q := by
   rw [wwm_lo, wwm_hi hhi]
   refine ⟨none, dlogTableAt, ?_, ?_, ?_, ?_, fun q hq hw ↦ ?_⟩
   · unfold TableOffStack Apart
@@ -840,7 +840,7 @@ theorem table_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (
 writes. -/
 theorem constOk {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) {r : Region} (hr : r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts) :
     ConstArea wσ (wwm hi) (S + workerFrame) r.1 r.2 ∧ GotApart r.1 r.2 ∧
-      (∀ q, InRange r.1 r.2 q → ¬ WorkerT wS wPred wBs wE.base 0 hi wPg 2 wHp.ptr q ∧ ¬ wwReads q) ∧
+      (∀ q, InRange r.1 r.2 q → ¬ WorkerT wS wPred wBs wkE.base 0 hi wPg 2 wHp.ptr q ∧ ¬ wwReads q) ∧
       ∀ tb, DlogTableAt wσ (wwm hi).dmem tb → OffTable tb [r] := by
   obtain ⟨j, hj, hj', hs⟩ := walkConsts_sec r hr
   exact secOk (by omega) hhi hj hj' hs
@@ -913,17 +913,17 @@ theorem errConsts_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Na
     exact ⟨j, by omega, by omega, hs⟩
 
 theorem roApart_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ r ∈ SegRun.walkConsts ++ HashTable.poolRegions SegWalk.segConsts, ∀ q, InRange r.1 r.2 q →
-    ¬ WorkerT wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2 wHp.ptr q ∧
+    ¬ WorkerT wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat wPg 2 wHp.ptr q ∧
       ¬ wwKit.reads q := by
   rw [wwm_lo, wwm_hi hhi]
   exact fun r hr ↦ (constOk hS hhi hr).2.2.1
 
-theorem sites_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∃ prog : Nat, WordAt (wwm hi).dmem (wE.pl + 72#64) 8 prog ∧
+theorem sites_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∃ prog : Nat, WordAt (wwm hi).dmem (wkE.pl + 72#64) 8 prog ∧
     SegWalk.SitesAt (wwm hi).dmem (BitVec.ofNat 64 prog) ∧
-    ∀ q, (InRange (wE.pl + 72#64) 8 q ∨ SegWalk.sitesFoot (wwm hi).dmem (BitVec.ofNat 64 prog) q) →
-      ¬ wσ.own q ∧ ¬ WorkerT wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat
+    ∀ q, (InRange (wkE.pl + 72#64) 8 q ∨ SegWalk.sitesFoot (wwm hi).dmem (BitVec.ofNat 64 prog) q) →
+      ¬ wσ.own q ∧ ¬ WorkerT wS wPred wBs wkE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat
         wPg 2 wHp.ptr q ∧
-      ¬ InRegions ((wE.ga, gpowBytes) :: wwKit.gBlocks (wwm hi).dmem wE.ga wS.1.g) q ∧
+      ¬ InRegions ((wkE.ga, gpowBytes) :: wwKit.gBlocks (wwm hi).dmem wkE.ga wS.1.g) q ∧
       (∀ tb, DlogTableAt wσ (wwm hi).dmem tb → ¬ TableMem tb q) ∧
       ¬ scratchRet (wwm hi) (S + workerFrame) q := by
   rw [wwm_lo, wwm_hi hhi]
@@ -933,7 +933,7 @@ theorem sites_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (
     rcases hq with h | h
     · have := toNat_of_inRange (by waddr) h
       waddr
-    · exact wReads_iff.mp (wKit_sitesReads wKit_shared q h)
+    · exact wReads_iff.mp (sitesReads wKit_shared q h)
   refine ⟨offOwn (.inr (.inl (by waddr))), fun hw ↦ ?_, fun ⟨r, hr, hin⟩ ↦ ?_, fun tb htb ht ↦ ?_,
     offStk_w hS (by waddr)⟩
   · rcases workerT_loc hhi hw with h | h <;> waddr
@@ -985,7 +985,7 @@ theorem groupPool_w : Apart (addrOf Args.emptyGroupLabel) 16 (addrOf Args.seedsP
 
 /-- **The segment worker's precondition holds** on the witness, for the segments `0..hi`
 (`hi ≤ 1`) and any stack budget `S` the witness's stack holds. -/
-theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHs wHcv
+theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wkE wHd wHd wHd wHp wHs wHcv
     wEs 1 wPg 2 (wwm hi) where
   rt := rtPre' (wwm_dmem hi) (wwm_rsp hi) (by omega)
   df := rfl
@@ -1016,7 +1016,7 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   streams := streamsAt
   stream i hi := by
     obtain rfl : i = 0 := by rw [wS_streams_size] at hi; omega
-    exact ⟨streamAt, entriesAt_w⟩
+    exact ⟨wkStreamAt, entriesAt_w⟩
   counts := countsAt
   countsLow := by decide
   countsLen := by decide
@@ -1054,14 +1054,14 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
 
 /-- **The empty range** (`lo = hi = 0`): `WorkerPre` holds. -/
 theorem workerPre_empty {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) :
-    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
+    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wkE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
       (wwm 0) :=
   workerPre_sat hS (Nat.zero_le _)
 
 /-- **One segment** (`0..1`): `WorkerPre` holds, the range not empty and the segment owning the
 cell `LOW` in the second page, which it writes with its slot. -/
 theorem workerPre_one {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) :
-    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
+    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wkE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
       (wwm 1) :=
   workerPre_sat hS (Nat.le_refl _)
 

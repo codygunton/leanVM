@@ -353,7 +353,7 @@ theorem Held.readsX_not_mem (H : Held c s d) {p : BitVec 64} (hp : HeldReadsX c 
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, Nat.add_zero] at e
     exact other _ hfr (Hints.inRange_sub (o := o + 8) hon (e ▸ hp'))
   unfold HeldReadsX at hp
-  rcases hp with hp | hp | hp | hp | hp | hp | ⟨hm0, hp⟩ | hp | hp | ⟨q, hq, hp⟩
+  rcases hp with hp | hp | hp | hp | hp | hp | ⟨hm0, hp⟩ | hp | hp | ⟨q, hq, hp⟩ | hp
   · exact slot (o := 92) (n := 4) (by decide) hp
   · exact slot (o := 956) (n := 4) (by decide) hp
   · have hle : 1488 + 8 + 192 ≤ frameBytes := by unfold frameBytes walkFrame; omega
@@ -382,13 +382,14 @@ theorem Held.readsX_not_mem (H : Held c s d) {p : BitVec 64} (hp : HeldReadsX c 
       exact not_inRange_of_apart' hnwx (hT.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hbm))
         (hTb hb htb b hbm) hpx hp
   · exact not_inRange_of_apart' hnwx (H.roOk q hq).2.1 (H.ro x hxR q hq) hpx hp
+  · exact H.err_off hxR hpx hp
 
 
 /-- What `Held` reads besides the `Mem` is among what it reads. -/
 theorem heldReadsX_sub {p : BitVec 64} (hp : HeldReadsX c s p) : HeldReads c s p := by
   unfold HeldReadsX at hp
   unfold HeldReads
-  rcases hp with hp | hp | hp | hp | hp | ⟨b, hb, hpb⟩ | ⟨hm0, hp⟩ | hp | hp | hp
+  rcases hp with hp | hp | hp | hp | hp | ⟨b, hb, hpb⟩ | ⟨hm0, hp⟩ | hp | hp | hp | hp
   · exact .inl hp
   · exact .inr (.inl hp)
   · exact .inr (.inr (.inl hp))
@@ -399,7 +400,8 @@ theorem heldReadsX_sub {p : BitVec 64} (hp : HeldReadsX c s p) : HeldReads c s p
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by rw [hm0]; exact hp))))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp))))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp)))))))))))
 
 /-- A byte of the `Mem`'s regions is in none of the frame's locals. -/
 theorem Held.mem_not_slot (H : Held c s d) {p : BitVec 64}

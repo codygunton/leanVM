@@ -11,6 +11,7 @@ public import ProverAsm.Model.Segments.SerialInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverAsm.Model.Execute.Plan
 
 /-!
 # `walk::<Mem>`'s contract (x86-64)
@@ -153,6 +154,10 @@ structure MemWalkKit where
     (∀ p, reads p → d'.get? p = d.get? p) → Shared d' pl plan prog ph
   shared_plan : ∀ d pl plan prog ph, Shared d pl plan prog ph → PlanAt hintFields opFields d pl ph plan
   shared_sites : ∀ d pl plan prog ph, Shared d pl plan prog ph → SegWalk.SitesAt d ph.program
+  /-- The program's sites' bytes (`sitesFoot`), the program's read-only data, are among `reads`, as
+  `SegWalkPre.sites` puts them among `walk::<Segment>`'s; `ExecError::new` reads them. -/
+  shared_sitesReads : ∀ d pl plan prog ph, Shared d pl plan prog ph →
+    ∀ q, SegWalk.sitesFoot d ph.program q → reads q
   shared_hints : ∀ d pl plan prog ph, Shared d pl plan prog ph → ∀ pc l, plan.lists pc = some l →
     ∀ i < l.hints.length, NoWrap (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i)) 40 ∧
       ∀ j < 40, reads (ph.lhp (ph.atv pc - 1) + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
@@ -298,9 +303,10 @@ def CountsOk (x : Mem GPow) (r : Run) : Prop :=
   x.CountsLe ∧ x.counts ≤ 30 * r.steps ∧ ∀ i, r.bytecodeCount i ≤ r.steps
 
 /-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
-range). -/
+range), none a print hint (`Plan.NoPrint`: `Compiled.Good.planNew_noPrint`, from the statement's
+input, whose hints have no print). -/
 def PlanWF (plan : Plan) : Prop :=
-  ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
+  (∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1) ∧ plan.NoPrint
 
 /-- An op against the program's instruction: the same kind (which picks the step's table and its
 row's shape, `tableOf`, `countsOf`, `rowFields`). -/

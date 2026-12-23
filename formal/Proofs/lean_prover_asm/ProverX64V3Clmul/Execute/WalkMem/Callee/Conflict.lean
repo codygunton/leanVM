@@ -227,7 +227,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   -- The `Mem`'s bytes.
   have hmaNW : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
   have hmaS := P.stack _ (List.mem_cons_self (a := (ma, memBytes)))
-  obtain ⟨hout, hvo, hreg, hoff, -, hemp, hapov, -, -, -, R, hsites, hR⟩ := hargs
+  obtain ⟨hout, hvo, hreg, hoff, -, hemp, hapov, -, -, -, hec, R, hsites, -, hR⟩ := hargs
   have hmaM : Mapped m.dmem ma memBytes := H.mapped
   -- The `Mem`'s words the code reads.
   have hptrW : WordAt m.dmem (ma + 8#64) 8 hm.pt.ptr.toNat := hpt.hdr.2
@@ -431,13 +431,13 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
     show BitVec.ofNat 64 (wordOf st1.data.dmem (ma + BitVec.ofNat 64 728) 8) = _
     rw [hd1, hppW.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hpre2 : RtPre rt S σ st2.data ∧ st2.data.df = false ∧ (rspOf st2.data).toNat % 16 = 8 ∧
-      OutOk σ st2.data S (reg st2.data .rdi) errBytes ∧
-      Mapped st2.data.dmem (reg st2.data .rcx) faultBytes ∧
-      Apart (reg st2.data .rcx) faultBytes (reg st2.data .rdi) errBytes ∧
-      SitesAt st2.data.dmem (reg st2.data .rsi) := by
+  -- The sites' bytes are among `R`: none of the runtime's, off the call's stack.
+  have hso : SitesOff σ m (S + 80) pp := fun q hq ↦
+    let h := hR q ((hppS m.dmem fun _ _ ↦ rfl).2 q hq); ⟨h.1, h.2.2.2.2.1⟩
+  obtain ⟨hfc, hso2, hec2⟩ := Closure20.errNew_frame80 hT htop hrt.2.2.2.1 hr2 hs2 hso hec
+  have hpre2 : ErrNewPre rt S σ st2.data := by
     refine ⟨hrt2, hm2'.df.trans (hm1.df.trans P.df), by rw [hr2N]; have := P.align; omega, ?_, ?_,
-      ?_, ?_⟩
+      by rw [hrcx']; exact hfc, ?_, ?_, by rw [hrsi']; exact hso2, hec2⟩
     · rw [hrdi']
       refine ⟨fun i hi ↦ hk2 _ (hom i hi), honw, hoown, hogot, ?_⟩
       unfold Apart
@@ -454,7 +454,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       unfold faultBytes errBytes at *
       omega
     · rw [hrsi']
-      exact hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)
+      exact (hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)).1
   refine call_leafS (env := env2) (Stp := AtStop) hpc2 (he σ) hpre2
     (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
   obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand⟩ := hQ
