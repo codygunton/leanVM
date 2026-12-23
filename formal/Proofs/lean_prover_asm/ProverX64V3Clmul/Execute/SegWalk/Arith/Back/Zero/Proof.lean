@@ -15,7 +15,8 @@ handler ends (`OpErrOut`): the frame's bytes outside `fw` as at `m`, so as at th
 step to `m` and the call composed (`opStep_of_err`); the rows kept by the call, which writes
 none of their bytes.
 
-`ExecError::new` reads the program's sites, which `Mid` keeps (`Mid.sitesAt`).
+`ExecError::new` reads the program's sites and the strings, which `Mid`'s step keeps
+(`HCore.sitesOff_step`, `HCore.errConstsAt_step`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back
@@ -131,7 +132,8 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
   refine hA.walk hp Zero.wZ ⟨rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc1⟩ := hl
   refine (Zero.zero_call (z := z) hE HZ
-    (fun d _ hd ↦ M.sitesAt H fun p hp ↦ hd p fun hf ↦ hp (.inr hf)) hA hm hpc1).bind fun st2 h2 ↦ ?_
+    (fun m' hr hd ↦ ⟨(H.toHCore.sitesOff_step hs0 hr hd).1, (H.toHCore.sitesOff_step hs0 hr hd).2,
+      H.toHCore.errConstsAt_step hs0 hr hd⟩) hA hm hpc1).bind fun st2 h2 ↦ ?_
   rcases h2 with hA2 | hs
   · refine (Zero.zero_exit (z := z) hp HZ hA2).mono fun st3 ⟨hpc3, hO⟩ ↦ .inl ⟨hpc3, ?_⟩
     obtain ⟨σ2, eb, hfr, hH, hls, hhd, hst⟩ := hO.body

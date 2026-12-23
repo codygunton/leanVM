@@ -14,7 +14,8 @@ the segment's machine there, `HFrame z`): the walk stores `BackSolveThroughZero`
 with `ErrBody z 4` and memory changed since `z.m0` only in the cuts' dirty ranges, the callees'
 outer memory and unmapped bytes.
 
-`SitesFrame`: `ExecError::new` reads the program's sites, which the frame's writes keep.
+`ErrReads`: what `ExecError::new` reads besides its arguments (the program's sites, their bytes,
+the strings), which the frame's writes keep.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero
@@ -34,12 +35,14 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (afterErr exitErr limErr climE
 
 @[expose] public section
 
-/-- **The program's sites at `d0`, kept by the frame's writes**: `SitesAt` in every memory that
-keeps `d0`'s mapped bytes and agrees with it outside the frame below `R`. -/
-def SitesFrame [Kraken.Labels] (R : BitVec 64) (prog : Nat) (d0 : DataMem) : Prop :=
-  ∀ d : DataMem, Kept d0 d →
-    (∀ p, ¬ InRange (frameReg R).1 (frameReg R).2 p → d.get? p = d0.get? p) →
-    SitesAt d (BitVec.ofNat 64 prog)
+/-- **What `ExecError::new` reads, kept by the frame's writes**: at a call (RSP `R - 8`) from
+memory that agrees with `z.m0` outside the frame, the program's sites (`SitesAt`), their bytes
+(`SitesOff`) and the strings (`ErrConstsAt`), under `z.σ`. -/
+def ErrReads [Kraken.Labels] (z : HCtx) : Prop :=
+  ∀ m : MachineData, rspOf m = z.R - 8#64 →
+    (∀ p, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 p → m.dmem.get? p = z.m0.dmem.get? p) →
+    SitesAt m.dmem (BitVec.ofNat 64 z.prog) ∧ SitesOff z.σ m z.S (BitVec.ofNat 64 z.prog) ∧
+      ErrConstsAt z.σ m z.S
 
 /-- **The handler's context at `m`**: `c`'s, the runtime `σ1`, the tables `h1`, the machine `s`,
 `TABLE` `tb1` (a step's witnesses at `m`). -/
@@ -176,7 +179,7 @@ theorem inLim_frame (H : HFrame z) {env : Env}
 /-- **The call of `ExecError::new`** from the walk's call leaf: at the cut after it
 (`afterErr 10505`) with `PA`, or a stop entry in the call. -/
 theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
-    (hsites : SitesFrame z.R z.prog z.m0.dmem)
+    (hrd : ErrReads z)
     (hA : At2 k z.m0 8 (Out z) NoH entry (PZ z) (gZ z) ⟨z.m0, Host.addrOf (k + 10497)⟩)
     {st1 : MachineState} (hm : Match (entry.envAt k (gZ z) z.m0) wZ.S0 st1.data)
     (hpc : Stop.Ok (entry.envAt k (gZ z) z.m0) k st1 (.call execErrorNewLabel 10505)) :
@@ -236,21 +239,25 @@ theorem zero_call (hE : ExecErrorNewSpec z.rt z.S) (H : HFrame z)
     rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by
         rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
       ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
-  have key : RtPre z.rt z.S z.σ st1.data ∧ st1.data.df = false ∧
-      (rspOf st1.data).toNat % 16 = 8 ∧ OutOk z.σ st1.data z.S (reg st1.data .rdi) errBytes ∧
-      Mapped st1.data.dmem (reg st1.data .rcx) faultBytes ∧
-      Apart (reg st1.data .rcx) faultBytes (reg st1.data .rdi) errBytes ∧
-      SitesAt st1.data.dmem (reg st1.data .rsi) := by
+  have key : ErrNewPre z.rt z.S z.σ st1.data := by
+    unfold ErrNewPre
     rw [hrdi1, hrcx1, hrsi1]
+    obtain ⟨hsa, hso, hec⟩ := hrd st1.data hr1 fun p hp ↦ hw01 p hp
     refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
-      fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF, ?_,
-      hsites st1.data.dmem hk01 fun p hp ↦ hw01 p hp⟩
+      fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF,
+      ⟨hfF.1, ?_, fun i hi ho ↦ (frame_byte H (inF _ (inRange_off0 hi))).2.1 ho⟩, ?_,
+      hsa, hso, hec⟩
     · rw [List.mem_singleton.1 hr] at hin
       exact (frame_byte H (inE p hin)).2.1 ho
     · rw [hr1]
       unfold Apart
       right
       rw [e2, eE]
+      omega
+    · rw [hr1]
+      unfold Apart
+      right
+      rw [e2, eF]
       omega
     · unfold Apart
       right
