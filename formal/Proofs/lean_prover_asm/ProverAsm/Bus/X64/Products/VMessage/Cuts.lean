@@ -22,7 +22,7 @@ public import ProverAsm.Bus.X64.Products.Closure.KitAbs
   (region 6, its base the realigned RSP), and the 8 bytes below it, the callees' return slot
   (region 7, the alias `ptr 6 (-8)`).
 
-The local area (`localW`): RDI at 712, the last group at 728, the values' count at 248, their
+The local area (`localW`): RDI (region 1's base) at 712, the last group at 728, the values' count at 248, their
 address at 720, the runs' count at 240; the `Message` at 1792 (`Message::flush`'s argument): the
 accumulators' 48 words at `1792 + 8 k` (`accW`), the message's 12 at 2176 (`msgW`), the current
 block at 2272 and the `SplitEq`'s address at 2280; the group's 48 slots at `2304 + 32 s` and the
@@ -78,7 +78,7 @@ def dirtyB : List (Nat × Nat × Nat) := [(0, 0, 48), (6, 0, 5696), (7, 0, 8)]
 
 /-- The local words the loop keeps. -/
 def localW : List Write :=
-  [⟨6, 712, 8, .var 5⟩, ⟨6, 728, 8, .var 25⟩, ⟨6, 248, 8, .var 26⟩, ⟨6, 720, 8, .var 27⟩,
+  [⟨6, 712, 8, .ptr 1 0⟩, ⟨6, 728, 8, .var 25⟩, ⟨6, 248, 8, .var 26⟩, ⟨6, 720, 8, .var 27⟩,
     ⟨6, 240, 8, .var 28⟩, ⟨6, 2272, 8, .var 24⟩, ⟨6, 2280, 8, .var 23⟩]
 
 /-- Four ghost lanes from `g` on. -/
