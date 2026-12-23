@@ -242,7 +242,7 @@ theorem input_at (hpre : VFoldPre S inputs r eq dst i inp m0) {t : Nat} (ht : t 
   have hw := (env_objs hpre (j := 4) (by decide)).2.2
   rw [hv, inA]
   exact ⟨by rw [hi]; exact (htr ⟨t, ht⟩).2.2.1,
-    within_sub hw (show 40 * t + 40 ≤ envSz[4]! by simp [envSz]; omega), (hpre.2.2.2 ⟨t, ht⟩).2.2⟩
+    within_sub hw (show 40 * t + 40 ≤ envSz[4]! by simp [envSz]; omega), (hpre.2.2.2 ⟨t, ht⟩).2.2.1⟩
 
 /-- **Tree `t`'s input's identity runs**: their buffer and count at the entry, the runs there,
 sorted. -/

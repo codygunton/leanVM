@@ -115,7 +115,8 @@ variable [Host]
 theorem vfold_taskSpec {enc : GroupEnc} {S' : Nat} (h : VFoldSpec enc S') {y : SlotView}
     (hk : y.k = 12) {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {dst : Fin 3 → BitVec 64}
     {inp : BitVec 64 → Prop} (hdst : ∀ t, (dst t).toNat % 32 = 0)
-    (hfit : ∀ t, EqFits eq (Vertical.nOutOf inputs t)) (hok : ∀ t, VInputOk (inputs t)) :
+    (hfit : ∀ t, EqFits eq (Vertical.nOutOf inputs t)) (hok : ∀ t, VInputOk (inputs t))
+    (hlo : ∀ t, LoFits eq (Vertical.nOutOf inputs t)) :
     SlotTaskSpec S' vFoldLabel y (vfoldTasks (vNOut inputs)).length
       (fun d ↦ VFoldEnvAt inp d y.env inputs r eq dst) inp
       (fun i ↦ (List.finRange 3).flatMap fun t ↦ List.ofFn (vfoldValue inputs r eq i t))
@@ -127,7 +128,7 @@ theorem vfold_taskSpec {enc : GroupEnc} {S' : Nat} (h : VFoldSpec enc S') {y : S
   · rw [hk] at hpre
     unfold VFoldPre
     rw [hrsi]
-    exact ⟨hpre, hrdx, hi, fun t ↦ ⟨hdst t, hfit t, hok t⟩⟩
+    exact ⟨hpre, hrdx, hi, fun t ↦ ⟨hdst t, hfit t, hok t, hlo t⟩⟩
   · unfold TaskPost at hq ⊢
     rw [hk]
     exact hq
@@ -139,8 +140,8 @@ theorem vfold_jobSpec {enc : GroupEnc} {k : Nat} (hp : Placed VFoldCode.vfoldCod
     (hplt : PltJmp "__tls_get_addr") (hcell : tb + addrOf dtpoff = cell)
     (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 9 ≤ S) (hv : VFoldSpec enc S') :
     VFoldJobSpec enc rt S dtp cell := by
-  intro y vt inputs r eq dst inp hst hk hnw hdst hfit hok
-  have hcl := vfold_taskSpec (inp := inp) (r := r) hv hk hdst hfit hok
+  intro y vt inputs r eq dst inp hst hk hnw hdst hfit hok hlo
+  have hcl := vfold_taskSpec (inp := inp) (r := r) hv hk hdst hfit hok hlo
   rw [← VFoldCode.vfoldCode_cl] at hcl
   exact slot_jobSpec (tc := VFoldCode.vfoldCode) hp VFoldCode.vfoldCode_entry htls hplt hcell hcellNW
     (by rw [VFoldCode.vfoldCode_m3]; exact hS) (by rw [hst, VFoldCode.vfoldCode_stride])

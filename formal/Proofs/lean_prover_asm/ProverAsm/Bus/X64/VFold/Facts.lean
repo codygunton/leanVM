@@ -53,7 +53,8 @@ theorem pre_parts (hpre : VFoldPre S inputs r eq dst i inp m0) :
       (outs inputs dst i m0).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
       (∀ p, inp p → ¬scratchRet m0 S p ∧ ¬InRegions (outs inputs dst i m0) p) ∧
       (reg m0 .rdx).toNat = i ∧ i < (vfoldTasks (vNOut inputs)).length ∧
-      ∀ t, (dst t).toNat % 32 = 0 ∧ EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t) := by
+      ∀ t, (dst t).toNat % 32 = 0 ∧ EqFits eq (Vertical.nOutOf inputs t) ∧ VInputOk (inputs t) ∧
+        LoFits eq (Vertical.nOutOf inputs t) := by
   obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩, h10, h11, h12⟩ := hpre
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
 

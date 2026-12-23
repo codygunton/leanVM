@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Bus.X64.VFold.Fl
 public import ProverAsm.Bus.X64.VFold.Done
-public import ProverAsm.Bus.X64.VFold.P
 public import ProverAsm.Bus.X64.Products.VMessage.Load.Add
 public import ProverAsm.Witness.X64.Tramp.Run.Kit
 public import Elf.X64.Sym.WalkCmd
@@ -14,8 +13,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
 # `vertical::fold`'s task: from the message's block to the `add_message` block
 
 `fl_step`: after `flush` (`fl`) the code stores the new block (ghost 49) at 3712, to `mq`.
-`mq_step`: at `mq` the `eq` factors' index `g mod 2 ^ shift` (`bzhi`) in range goes to the block's
-entry `Add.k0`, the `eq` factors' `F192x8` new read-only region 15; else `panic_bounds_check` (`p37`).
+`mq_step`: at `mq` the `eq` factors' index `g mod 2 ^ shift` (`bzhi`) goes to the block's entry
+`Add.k0`, the `eq` factors' `F192x8` new read-only region 15. It is in range (`lo8_idx_lt`, from
+`LoFits`), so the `panic_bounds_check` (`p37`) is not reached.
 At `k0` the block's facts (`Qk`): `Ph`, the frame's ghosts, the group `n`, the shift, the message's
 block and total `vpreM n`'s, the folded group, the task's other facts `Y`, region 15 the `eq` factors
 of `n`. `VY`: those facts, the groups below `g 31` written and the group not covered.
@@ -82,10 +82,6 @@ public section
 
 theorem fl_mq : edgeOk2 [(33, .var 49)] fl mq 15 wFl.S0 dirtyB = true ∧
     (fl.dirty ++ dirtyB).all (covered [(33, .var 49)] [] fl mq) = true := by
-  decide +kernel
-
-theorem mq_p37 : edgeOk2 [] mqT p37 10 wMq.S0 dirtyB = true ∧
-    (mqT.dirty ++ dirtyB).all (covered [] [] mqT p37) = true := by
   decide +kernel
 
 theorem mq_k0 : edgeOk2 σK mqT Add.k0 15 wMq.S1 dirtyB = true ∧
@@ -227,7 +223,30 @@ theorem fl_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
     rw [h31]
     exact hP.msg.keepB (by rw [G33]; exact hP.nb) rfl rfl fun j _ => hkeep _ (by omega)
 
-/-- **The `eq` factors' index**: in range, to the block's entry `k0` with `Qk`; else the panic. -/
+/-- **The group's index in `lo8` is in range**: below both the tree's groups and `2 ^ (loBits - 3)`,
+which `LoFits` bounds. -/
+theorem lo8_idx_lt (hpre : VFoldPre S inputs r eq dst i inp m0) {g : Nat → BitVec 64} {d : MachineData}
+    (hP : Ph S inputs dst i m0 g d) : (g 31).toNat % 2 ^ shOf eq < eq.lo.size / 8 := by
+  have ht := (task_facts hpre).2.2.2.2.2.2.1
+  have hlo := ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2 ⟨_, ht⟩).2.2.2
+  have e : vNOut inputs (task inputs i).1 = Vertical.nOutOf inputs ⟨_, ht⟩ := dite_eq_left ht
+  have hN : (g 31).toNat < Vertical.nOutOf inputs ⟨_, ht⟩ := by
+    have := hP.lt
+    have : (g 32).toNat ≤ vNOut inputs (task inputs i).1 := by rw [hP.en]; exact Nat.min_le_left _ _
+    omega
+  unfold LoFits at hlo
+  have h1 : (g 31).toNat % 2 ^ shOf eq < 2 ^ shOf eq := Nat.mod_lt _ (Nat.two_pow_pos _)
+  have h2 : (g 31).toNat % 2 ^ shOf eq ≤ (g 31).toNat := Nat.mod_le _ _
+  generalize (g 31).toNat % 2 ^ shOf eq = a at h1 h2 ⊢
+  generalize 2 ^ shOf eq = P at h1 hlo
+  generalize Vertical.nOutOf inputs ⟨_, ht⟩ = N at hN hlo
+  rcases Nat.le_total N P with h | h
+  · rw [Nat.min_eq_left h] at hlo
+    omega
+  · rw [Nat.min_eq_right h] at hlo
+    omega
+
+/-- **The `eq` factors' index**: in range (`lo8_idx_lt`), to the block's entry `k0` with `Qk`. -/
 theorem mq_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {Y : (Nat → BitVec 64) → MachineData → Prop} (hY : YKeep S m0 Y) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) mq
@@ -264,35 +283,31 @@ theorem mq_step (hp : Placed code k) (hpre : VFoldPre S inputs r eq dst i inp m0
     · simp only [mq, mk, List.mem_singleton] at hq
       subst hq
       exact alias_ret rfl hP.ret _
+  let env := mqT.envAt k g st.data
+  have hb10 : env.base 10 = envW m0 1 := by
+    rw [Env.base_eq (show env.regions[10]? = some (g 25, 80) from rfl), hP.eqh]
+  have L64 : env.load 10 64 8 = BitVec.ofNat 64 (eq.lo.size / 8) :=
+    load_now hpre (by omega) hP.mem rfl hb10 u64 (within_sub hw80 (by omega))
+  have hn64 : n < 2 ^ 64 := (g 31).isLt
+  have hlo : BinOp.apply .bzhi .W64 (g 31) (g 48) = BitVec.ofNat 64 jx := by
+    rw [show g 48 = BitVec.ofNat 64 (shOf eq) by rw [ofNat_toNat64 (g 48), hP.sh],
+      bzhi_eq _ (show eq.loBits - 3 < 64 by omega)]
+  have hjle : jx ≤ n := Nat.mod_le _ _
+  have hlen : eq.lo.size / 8 < 2 ^ 64 := by
+    unfold NoWrap at hnwP; omega
+  have hlt : jx < eq.lo.size / 8 := lo8_idx_lt hpre hP.toPh
   refine At2.walk hp hT (cuts := cuts) (jt := jumpTargets) wMq ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · -- `panic_bounds_check`
-    exact Eventually.mono (p37_step hp (hT.next (B := p37) hm hpc (σ := []) (p := 10) (lim := dirtyB)
-      mq_p37.1 (fresh2_none (by decide))
-      (fun q hq => by simp only [p37, pnc, List.mem_singleton] at hq; subst hq; exact alias_ret rfl hP.ret _)
-      (fun q hq => by cases hq)
-      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) mq_p37.2 h)) .inr)
-      (P' := fun _ _ => True) trivial)) fun _ h => .inr h
+    ⟨fun _ ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- `panic_bounds_check`: the index in range, so not reached
+    have c := hc.1
+    change (!CmpOp.apply .ult .W64 (BinOp.apply .bzhi .W64 (g 31) (g 48)) (env.load 10 64 8)) = true at c
+    rw [hlo, L64, bult, toNat_of (by omega), toNat_of hlen] at c
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c
+    exact absurd hlt c
   · -- the block's entry
-    let env := mqT.envAt k g st.data
-    have hb10 : env.base 10 = envW m0 1 := by
-      rw [Env.base_eq (show env.regions[10]? = some (g 25, 80) from rfl), hP.eqh]
     have L56 : env.load 10 56 8 = veqP m0 := by
       rw [load_now hpre (by omega) hP.mem rfl hb10 u56 (within_sub hw80 (by omega))]
       exact (ofNat_toNat64 _).symm
-    have L64 : env.load 10 64 8 = BitVec.ofNat 64 (eq.lo.size / 8) :=
-      load_now hpre (by omega) hP.mem rfl hb10 u64 (within_sub hw80 (by omega))
-    have hn64 : n < 2 ^ 64 := (g 31).isLt
-    have hlo : BinOp.apply .bzhi .W64 (g 31) (g 48) = BitVec.ofNat 64 jx := by
-      rw [show g 48 = BitVec.ofNat 64 (shOf eq) by rw [ofNat_toNat64 (g 48), hP.sh],
-        bzhi_eq _ (show eq.loBits - 3 < 64 by omega)]
-    have hjle : jx ≤ n := Nat.mod_le _ _
-    have hlen : eq.lo.size / 8 < 2 ^ 64 := by
-      unfold NoWrap at hnwP; omega
-    have c := hc.1
-    change (!CmpOp.apply .ult .W64 (BinOp.apply .bzhi .W64 (g 31) (g 48)) (env.load 10 64 8)) = false at c
-    rw [hlo, L64, bult, toNat_of (by omega), toNat_of hlen] at c
-    have hlt : jx < eq.lo.size / 8 := by simpa using c
     have E52 : offS.eval env = BitVec.ofNat 64 (192 * jx) := by
       show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BinOp.apply .bzhi .W64 (g 31) (g 48))
         (BinOp.apply .mul .W64 (BinOp.apply .bzhi .W64 (g 31) (g 48)) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 6) = _
