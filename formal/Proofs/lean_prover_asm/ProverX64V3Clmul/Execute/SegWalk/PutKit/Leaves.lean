@@ -14,7 +14,8 @@ frame words `os`), proves its walks' checks (`edgeOk2`, `callOk2`, the leaves' v
 `decide +kernel`, and dispatches each walk's leaves to these lemmas:
 
 - after `ensure`: `ens_leaf` (from the leaf that stores `used`);
-- the own test: `pg_leaf` (an own cell's page slot), `pgCell_leaf` (the slot's cell), `over_leaf`
+- the own test: `pg_leaf` (an own cell's page slot), `pgCell_leafA`, `pgCell_leaf` (the slot's
+  cell, with or without the cut's aliases), `cell_move` (the cell carried over), `over_leaf`
   (`Segment::over`, any other cell), over any machine `b` with the entry's own ranges (`s0 X` after
   `ensure` in a `put`, the entry's in an `observe`);
 - the store's tests: `store_leaf`, `conflict_leaf`, `same_leaf`;
@@ -374,18 +375,25 @@ theorem pg_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os)
   rw [hg'.pgt, h37', hmul]
 
 /-- **An own cell's place**: a leaf from `A` (the page's slot) at `B` (region 2 the slot's cell,
-ghost 22, born), the cell's address `a22` the page's base plus the cell's offset. -/
-theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
-    (SB : Shape B [(22, 32)] os) (hBa : B.aliases = []) (hBb : B.born = [2])
+ghost 22, born), the cell's address `a22` the page's base plus the cell's offset; the leaf's other
+new ghosts `σx` none of the kept ones nor the not-own flag (ghost 34; an `observe` keeps the page's
+pointer). `B`'s aliases name the cell's place, as the code addresses it (`hBa`). -/
+theorem pgCell_leafA (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
+    (SB : Shape B [(22, 32)] os) (hBb : B.born = [2])
     {g : Nat → BitVec 64} {st : MachineState} {b : SegMem GPow}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PPb X fr b) g st) (hbo : b.seg.own = X.d.s.seg.own)
-    {S : SState} {a22 : Sym}
-    (hok : edgeOk2 [(22, a22)] A B 2 S [] = true)
-    (hcov : A.dirty.all (covered [(22, a22)] [] A B) = true)
+    {S : SState} {a22 : Sym} {σx : List (Nat × Sym)}
+    (hok : edgeOk2 ((22, a22) :: σx) A B 2 S [] = true)
+    (hcov : A.dirty.all (covered ((22, a22) :: σx) [] A B) = true)
     (h22 : a22.eval (A.envAt k g st.data) =
       BinOp.apply .add .W64 ((A.envAt k g st.data).load 2 0 8) (g 36))
     {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PCb X fr b) st' := by
+    (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hBa : ∀ q ∈ B.aliases, q.2.1 = 2 ∧ q.2.2 = 0 ∧
+      q.1.eval (B.envAt k (gOf ((22, a22) :: σx) (A.envAt k g st.data)) st'.data) =
+        a22.eval (A.envAt k g st.data))
+    (hσx : ∀ j ∈ σx.map Prod.fst, j ∉ keptGh ∧ j < 50 ∧ j ≠ 34 := by decide) :
+    AtP k X B (PCb X fr b) st' := by
   obtain ⟨hg, hdf, σ2, h2, tb2, hs, hown, hidx, h21, h36, -, hflag⟩ := hA.p
   have hown0 : b.own X.t = true := by unfold SegMem.own; rw [hbo]; exact hown
   obtain ⟨hpgW, hcellA, hs1⟩ := slot_own hs.held hown0 hidx
@@ -393,9 +401,28 @@ theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
     have := hidx
     rw [Nat.div_lt_iff_lt_mul (by decide)] at this
     rwa [Nat.mul_comm]
-  have hg' : Gh X (gOf [(22, a22)] (A.envAt k g st.data)) :=
-    hg.over H.ex (lookup_none (ks := [22]) rfl (by decide))
-  have h22' : gOf [(22, a22)] (A.envAt k g st.data) 22 = cellAddr X.d.pg X.t := by
+  have hg' : Gh X (gOf ((22, a22) :: σx) (A.envAt k g st.data)) :=
+    hg.over H.ex (lookup_none (ks := 22 :: σx.map Prod.fst) rfl fun j hj ↦ by
+      rcases List.mem_cons.1 hj with rfl | hj
+      · decide
+      · exact ⟨(hσx j hj).1, (hσx j hj).2.1⟩)
+  have h34 : ((22, a22) :: σx).lookup 34 = none := by
+    have : ∀ σ : List (Nat × Sym), (∀ j ∈ σ.map Prod.fst, j ≠ 34) → σ.lookup 34 = none := by
+      intro σ hσ
+      induction σ with
+      | nil => rfl
+      | cons q σ ih =>
+        have hq : (34 == q.1) = false := by
+          rw [beq_eq_false_iff_ne]; exact (hσ q.1 List.mem_cons_self).symm
+        simp only [List.lookup, hq]
+        exact ih fun j hj ↦ hσ j (List.mem_cons_of_mem _ hj)
+    exact this _ fun j hj ↦ by
+      rcases List.mem_cons.1 hj with rfl | hj
+      · exact (by decide : (22 : Nat) ≠ 34)
+      · exact (hσx j hj).2.2
+  have hflag' : Flag X (gOf ((22, a22) :: σx) (A.envAt k g st.data)) :=
+    hflag.of_eq (by simp only [gOf, sv, h34, Option.getD_none]; rfl)
+  have h22' : gOf ((22, a22) :: σx) (A.envAt k g st.data) 22 = cellAddr X.d.pg X.t := by
     show a22.eval _ = _
     rw [h22]
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
@@ -420,7 +447,8 @@ theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
   have hmapP : Mapped X.d.m0.dmem (X.d.pg (X.t / pageCells)) (cellBytes * pageCells) :=
     H.on.held.mapped _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ hpR)))
-  have hfr : Fresh2 X.d.m0 st'.data (Out X.d) B (gOf [(22, a22)] (A.envAt k g st.data)) 2 := by
+  have hfr : Fresh2 X.d.m0 st'.data (Out X.d) B
+      (gOf ((22, a22) :: σx) (A.envAt k g st.data)) 2 := by
     refine fresh3 (B := B) (j := 22) (n := 32) SB.rs hg' ?_ ?_ ?_ ?_
       (fun h ↦ absurd (by rw [hBb]; exact List.mem_singleton_self 2) h) ?_
     all_goals rw [h22']
@@ -434,19 +462,68 @@ theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
   have hcell' : CellAt st'.data.dmem (cellAddr X.d.pg X.t) (b.slot X.t).1 :=
     CellAt.agree hcellA fun i _ ↦ hsame _
   have hstep : Stepped X fr (b.slot X.t).2 (fun h2 ↦
-      CellAt st'.data.dmem (gOf [(22, a22)] (A.envAt k g st.data) 22) (b.slot X.t).1 ∧
-      SlotPlace X h2 (gOf [(22, a22)] (A.envAt k g st.data) 22) ∧
-      Flag X (gOf [(22, a22)] (A.envAt k g st.data))) st'.data := by
+      CellAt st'.data.dmem (gOf ((22, a22) :: σx) (A.envAt k g st.data) 22) (b.slot X.t).1 ∧
+      SlotPlace X h2 (gOf ((22, a22) :: σx) (A.envAt k g st.data) 22) ∧
+      Flag X (gOf ((22, a22) :: σx) (A.envAt k g st.data))) st'.data := by
     have e1 : (b.slot X.t).2 = b := hs1
     rw [e1]
     exact stepped_keep H.toHFrame (Q := fun _ ↦ True) ⟨σ2, h2, tb2, hs, trivial⟩
       (SA.rsp_at hA hg) hk hsame hbo
-      fun _ _ ↦ ⟨by rw [h22']; exact hcell', .inl ⟨hown, h22', hlt⟩, hflag⟩
-  exact ⟨_, hA.next (B := B) (P' := PCb X fr b) (H' := NoH) hm hpc hok hfr
-    (fun q hq ↦ by rw [hBa] at hq; cases hq) (SB.bd H hg')
-    (fun a ha ↦ .inl (covered_all (σ := [(22, a22)]) (ex := []) (fun _ _ ↦ rfl) hcov
+      fun _ _ ↦ ⟨by rw [h22']; exact hcell', .inl ⟨hown, h22', hlt⟩, hflag'⟩
+  refine ⟨_, hA.next (B := B) (P' := PCb X fr b) (H' := NoH) hm hpc hok hfr ?_ (SB.bd H hg')
+    (fun a ha ↦ .inl (covered_all (σ := (22, a22) :: σx) (ex := []) (fun _ _ ↦ rfl) hcov
       (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
     ⟨hg', hm.df.trans hdf, hstep⟩⟩
+  rintro ⟨a, r, o⟩ hq
+  obtain ⟨rfl, rfl, ha⟩ := hBa _ hq
+  show a.eval _ = _ + BitVec.ofInt 64 0
+  rw [base2 (k := k) (B := B) (j := 22) (n := 32) SB.rs, ha,
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  rfl
+
+/-- **An own cell's place** (`pgCell_leafA`), `B` without aliases. -/
+theorem pgCell_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(21, 8)] os)
+    (SB : Shape B [(22, 32)] os) (hBa : B.aliases = []) (hBb : B.born = [2])
+    {g : Nat → BitVec 64} {st : MachineState} {b : SegMem GPow}
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PPb X fr b) g st) (hbo : b.seg.own = X.d.s.seg.own)
+    {S : SState} {a22 : Sym} {σx : List (Nat × Sym)}
+    (hok : edgeOk2 ((22, a22) :: σx) A B 2 S [] = true)
+    (hcov : A.dirty.all (covered ((22, a22) :: σx) [] A B) = true)
+    (h22 : a22.eval (A.envAt k g st.data) =
+      BinOp.apply .add .W64 ((A.envAt k g st.data).load 2 0 8) (g 36))
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i))
+    (hσx : ∀ j ∈ σx.map Prod.fst, j ∉ keptGh ∧ j < 50 ∧ j ≠ 34 := by decide) :
+    AtP k X B (PCb X fr b) st' :=
+  pgCell_leafA H SA SB hBb hA hbo hok hcov h22 hm hpc (fun q hq ↦ by rw [hBa] at hq; cases hq) hσx
+
+/-- **The slot's cell carried over**: a leaf from `A` (the slot's cell) at `B` (the same three
+regions, region 2 the cell, born) that writes nothing and has no new ghost. -/
+theorem cell_move (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
+    (SB : Shape B [(22, 32)] os) (hBa : B.aliases = []) {g : Nat → BitVec 64} {st : MachineState}
+    {b : SegMem GPow} (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PCb X fr b) g st)
+    (hbo : b.seg.own = X.d.s.seg.own) {S : SState} (hok : edgeOk2 [] A B 3 S [] = true)
+    (hcov : A.dirty.all (covered [] [] A B) = true)
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PCb X fr b) st' := by
+  obtain ⟨hg, hdf, σ2, h2, tb2, hs, hcell, hplace, hflag⟩ := hA.p
+  have e : ∀ j, gOf [] (A.envAt k g st.data) j = g j := fun j ↦ by
+    simp only [gOf, sv, List.lookup, Option.getD_none]; rfl
+  have hg' : Gh X (gOf [] (A.envAt k g st.data)) :=
+    hg.over H.ex (lookup_none (ks := []) rfl (by decide))
+  have hsame := same_of_nil hA.wf hm (FrameAddress.edgeOk2_lim hok)
+  have hbo' : (b.slot X.t).2.seg.own = X.d.s.seg.own :=
+    (ProverAsm.Model.Segments.SegMem.slot_ownR b X.t).trans hbo
+  have hst : Stepped X fr (b.slot X.t).2 (fun h2 ↦ CellAt st.data.dmem (g 22) (b.slot X.t).1 ∧
+      SlotPlace X h2 (g 22) ∧ Flag X g) st.data := ⟨σ2, h2, tb2, hs, hcell, hplace, hflag⟩
+  refine ⟨_, hA.next (B := B) (P' := PCb X fr b) (H' := NoH) hm hpc hok
+    (fresh2_none (by rw [SB.rs]; rfl)) (fun q hq ↦ by rw [hBa] at hq; cases hq) (SB.bd H hg')
+    (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) hcov
+      (by rw [List.append_nil] at ha; exact ha.elim id False.elim)))
+    ⟨hg', hm.df.trans hdf, stepped_keep H.toHFrame hst (SA.rsp_at hA hg) (hm.kept_ro hA.wf)
+      hsame hbo' fun _ hq ↦
+        ⟨by rw [e]; exact CellAt.agree hq.1 fun i _ ↦ hsame _, by rw [e]; exact hq.2.1,
+          hq.2.2.of_eq (e 34)⟩⟩⟩
 
 /-- **Through `Segment::over`**: a leaf from `A` (after `ensure`) at `over`'s call (RDI the segment,
 ESI `t`), a cell not own, the not-own flag `a34`; `over`'s contract; at `B` (region 2 the overlay
