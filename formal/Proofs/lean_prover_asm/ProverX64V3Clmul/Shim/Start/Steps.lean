@@ -132,13 +132,14 @@ theorem outp_words (h : SHyp c) {a : BitVec 64} (ha : InRange (at' c.outp 16) 16
   rw [inRange_iff (show NoWrap c.outp 32 from hnw')]
   omega
 
-/-- **A static region's bytes** at a cut past phase A: as at the entry, where they were data
-memory. -/
+/-- **A read-only region's bytes** (`startRo`, apart from the statics memory) at a cut past phase
+A: as at the entry, where they were data memory. -/
 theorem static_kept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtS c A P g s) {r : BitVec 64 × Nat} (hr : r ∈ staticRegions) {i : Nat} (hi : i < r.2)
+    (hA : AtS c A P g s) {r : BitVec 64 × Nat} (hro : r ∈ startRo) {i : Nat} (hi : i < r.2)
     (hm : (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     s.data.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
+  have hr : r ∈ staticRegions := by simp [staticRegions, hro]
   obtain ⟨-, gb, -, hreg, hown⟩ := h.statics
   obtain ⟨-, -, hx⟩ := hreg r (List.mem_append_left _ hr)
   obtain ⟨hstk, hobj⟩ := hx i hi
@@ -149,11 +150,14 @@ theorem static_kept (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty
     rcases dirty0_final h hrs hA.fixed hd with hs' | hw | hw
     · exact hs (inRange_mono hs' (by omega))
     · exact hobj (c.res, 296) List.mem_cons_self hw
-    · exact hobj (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self) (outp_words h hw)
+    · rcases hw with hw | hw
+      · exact hobj (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self) (outp_words h hw)
+      · exact (h.sm _ hw).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
   · exact hH
-  · rcases hO with hO | hO
+  · rcases hO with hO | hO | hO
     · exact hown r hr i hi hO
     · exact hs ((stack_scratch h).mp (below_stack h hO))
+    · exact (h.sm _ hO).2.2.2.2.2.2 r hro (inRange_ofs _ hi)
   · unfold Unm at hU
     rw [Option.isNone_iff_eq_none.mp hU] at hm
     cases hm
@@ -221,6 +225,9 @@ theorem hintsJtAt_congr' [Kraken.Labels] {d d' : DataMem} (h : HintsJtAt d)
   rw [ProverAsm.Model.End.Repr.addr_add, hag _ (by omega), ← ProverAsm.Model.End.Repr.addr_add]
   exact hb i (by simpa using hi)
 
+theorem hintsJt_ro [Kraken.Labels] : ((Kraken.label! hintsJtLabel).toBitVec, 64) ∈ startRo := by
+  simp [startRo]
+
 theorem hintsJt_mem [Kraken.Labels] :
     ((Kraken.label! hintsJtLabel).toBitVec, 64) ∈ staticRegions := by
   simp [staticRegions, startRo]
@@ -234,7 +241,7 @@ theorem hintsJt_at (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) (hdirty 
   have h0 : HintsJtAt c.m0.dmem := h.statics.1.2.2.2.1
   exact hintsJtAt_congr' h0 fun i hi ↦ by
     rw [hsame _ (static_not_lim h hrs hA.fixed hlim hintsJt_mem hi)]
-    exact static_kept h hrs hdirty hA hintsJt_mem hi (h0.1 i hi)
+    exact static_kept h hrs hdirty hA hintsJt_ro hi (h0.1 i hi)
 
 /-- A block of fresh bytes is not one the runtime had live at the entry. -/
 theorem fresh_not_live0 (h : SHyp c) {b : HeapBlock} (hf : ProverX64V3Clmul.Shim.FreshB c.rc b)
