@@ -131,8 +131,9 @@ def loopGhosts : List Nat := blkGhosts ++ [67, 69, 70, 71, 72, 74]
 theorem ploop_ghosts {cj w : Nat} {ns : List FNode} {g g' : Nat → BitVec 64} {d : MachineData}
     (hg : ∀ j ∈ loopGhosts, g' j = g j) (h : PLoop rt r cj w ns g d) : PLoop rt r cj w ns g' d := by
   have e : ∀ j, j ∈ loopGhosts → g' j = g j := hg
-  obtain ⟨hb, h1, h2, h3, h4, h5, h6, hm, h7⟩ := h
-  refine ⟨blkG_ghosts (fun j hj => e j (List.mem_append_left _ hj)) hb, h1, ?_, ?_, h4, h5, ?_, ?_, ?_⟩
+  obtain ⟨hb, h1, h2, h3, h4, h5, h6, hm, h7, h8⟩ := h
+  refine ⟨blkG_ghosts (fun j hj => e j (List.mem_append_left _ hj)) hb, h1, ?_, ?_, h4, h5, ?_, ?_, ?_,
+    h8⟩
   · rw [e 67 (by decide)]; exact h2
   · rw [e 72 (by decide), e 31 (by decide)]; exact h3
   · rw [e 74 (by decide), e 31 (by decide)]; exact h6
@@ -165,7 +166,7 @@ theorem chunk_to_H (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → Bit
       .inr) ?_⟩
   refine ⟨[], ploop_leaf hr hS hA rfl hm (.inl rfl) ww_chunk ?_⟩
   refine ⟨blkG_ghosts (fun j hj => ?_) hb, hcj, ?_, ?_, le_rfl, by simp only [hiW, loW]; omega, ?_,
-    .inl ⟨rfl, rfl, rfl⟩, by show (BitVec.ofNat 64 0).toNat ≤ _; simp⟩
+    .inl ⟨rfl, rfl, rfl⟩, by show (BitVec.ofNat 64 0).toNat ≤ _; simp, fun n hn => by cases hn⟩
   · simp only [blkGhosts, List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · show BinOp.apply .sub .W64 (g 67) (takeS.eval env) = _
@@ -193,7 +194,7 @@ theorem H_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
       (w < hiW r.prog.length cj ∧ r.In S W (PW rt r cj w) st')) st := by
   obtain ⟨ns, hP⟩ := hA.p
   have hP0 := hP
-  obtain ⟨hb, hcj, h67, h72, hlo, hhi, h74, hmap, hlen⟩ := hP0
+  obtain ⟨hb, hcj, h67, h72, hlo, hhi, h74, hmap, hlen, hvo⟩ := hP0
   obtain ⟨hn0, hn⟩ := n_bounds hb
   have hhi' : hiW r.prog.length cj ≤ 16 * r.prog.length := Nat.min_le_left _ _
   have heq : (g 74 == g 72) = decide (w = hiW r.prog.length cj) := by
@@ -213,7 +214,7 @@ theorem H_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
       (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr) ?_⟩)
-    obtain ⟨hb', h1, h2, h3, -, -, -, hm', h7⟩ := ploop_leaf hr hS hA rfl hm (.inr rfl) ww_H hP
+    obtain ⟨hb', h1, h2, h3, -, -, -, hm', h7, -⟩ := ploop_leaf hr hS hA rfl hm (.inr rfl) ww_H hP
     exact pColl_of hb' h1 h2 h3 hm' h7
   · -- a word left
     have hc1 : CmpOp.apply .eq .W64 (g 74) (g 72) = false := hc.1
@@ -256,7 +257,7 @@ theorem W_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
       r.In S W (PW rt r cj (w + 1)) st' ∨ r.In S K (PK rt r cj (w + 1)) st') st := by
   obtain ⟨ns, hP, hw⟩ := hA.p
   have hP0 := hP
-  obtain ⟨hb, hcj, h67, h72, hlo, hhi, h74, hmap, hlen⟩ := hP0
+  obtain ⟨hb, hcj, h67, h72, hlo, hhi, h74, hmap, hlen, hvo⟩ := hP0
   obtain ⟨hn0, hn⟩ := n_bounds hb
   have hhi' : hiW r.prog.length cj ≤ 16 * r.prog.length := Nat.min_le_left _ _
   have hnext : (Sym.ptr 11 8).eval (W.envAt r.k g st.data) =
@@ -284,7 +285,7 @@ theorem W_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
       (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr) ?_⟩)
-    obtain ⟨hb', h1, h2, h3, -, -, -, hm', h7⟩ := ploop_leaf hr hS hA rfl hm (.inr rfl) ww_W0 hP
+    obtain ⟨hb', h1, h2, h3, -, -, -, hm', h7, -⟩ := ploop_leaf hr hS hA rfl hm (.inr rfl) ww_W0 hP
     exact pColl_of hb' h1 h2 h3 hm' (by
       show (g 71).toNat ≤ _
       simp only [loW] at hlo hlen ⊢; omega)
@@ -312,7 +313,7 @@ theorem W_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVe
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr) ?_⟩))
     refine ⟨ns, ploop_next (ploop_leaf hr hS hA rfl hm (.inr rfl) ww_W1 hP) hw (hg σWK (by decide))
-      hnext, by simp only [loW] at hlo ⊢; omega, ?_⟩
+      hnext, by simp only [loW] at hlo ⊢; omega, ?_, hvo.mono (by omega)⟩
     rw [hg σWK (by decide) 71 (by decide)]
     simp only [loW] at hlo hlen ⊢
     omega

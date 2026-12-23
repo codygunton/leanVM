@@ -37,6 +37,14 @@ root, each in memory, their entries `len`. -/
 def MapAt (d : DataMem) (root : BitVec 64) (h len : Nat) (ns : List FNode) : Prop :=
   (root = 0 ∧ ns = [] ∧ len = 0) ∨ (Links ns root h ∧ (∀ n ∈ ns, n.At d) ∧ entries ns = len)
 
+/-- Each entry's `Vec<u16>` of the nodes: at most `L` long, of capacity at most `2^15` (so a
+`grow_one` does not overflow). -/
+def VecsOk (ns : List FNode) (L : Nat) : Prop :=
+  ∀ n ∈ ns, ∀ v ∈ n.vals, v.2.2.2 ≤ L ∧ v.2.1 ≤ 2 ^ 15
+
+theorem VecsOk.mono {ns : List FNode} {L L' : Nat} (h : VecsOk ns L) (hL : L ≤ L') : VecsOk ns L' :=
+  fun n hn v hv => ⟨(h n hn v hv).1.trans hL, (h n hn v hv).2⟩
+
 /-- Block `cj`'s first word. -/
 abbrev loW (cj : Nat) : Nat := 2 ^ 14 * cj
 
@@ -52,7 +60,8 @@ def PLoop (cj w : Nat) (ns : List FNode) (g : Nat → BitVec 64) (d : MachineDat
     g 67 = BitVec.ofNat 64 (16 * r.prog.length - 2 ^ 14 * (cj + 1)) ∧
     g 72 = g 31 + BitVec.ofNat 64 (8 * hiW r.prog.length cj) ∧
     loW cj ≤ w ∧ w ≤ hiW r.prog.length cj ∧ g 74 = g 31 + BitVec.ofNat 64 (8 * w) ∧
-    MapAt d.dmem (g 69) (g 70).toNat (g 71).toNat ns ∧ (g 71).toNat ≤ w - loW cj
+    MapAt d.dmem (g 69) (g 70).toNat (g 71).toNat ns ∧ (g 71).toNat ≤ w - loW cj ∧
+    VecsOk ns (w - loW cj)
 
 /-- **Between two words** (`H`), `w` consumed. -/
 def PH (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -64,7 +73,8 @@ def PW (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **A key** (`K`): the `w`th word consumed, nonzero; the map has room for it within the bound. -/
 def PK (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ ns, PLoop rt r cj w ns g d ∧ loW cj < w ∧ (g 71).toNat + 1 ≤ w - loW cj
+  ∃ ns, PLoop rt r cj w ns g d ∧ loW cj < w ∧ (g 71).toNat + 1 ≤ w - loW cj ∧
+    VecsOk ns (w - 1 - loW cj)
 
 end
 
@@ -153,11 +163,11 @@ theorem ploop_stack (hr : r.Ok rt S) {cj w : Nat} {ns : List FNode} {g : Nat →
     {d d' : MachineData} (h : PLoop rt r cj w ns g d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df)
     (hR : ∀ a, R a → scratchRet r.m0 S a) : PLoop rt r cj w ns g d' := by
-  obtain ⟨hb, h1, h2, h3, h4, h5, h6, hm, h7⟩ := h
+  obtain ⟨hb, h1, h2, h3, h4, h5, h6, hm, h7, h8⟩ := h
   have hrt := hb.2.2.2.2.2.2.2.2.2.2
   have ha := RtIn.agree hr.2 hrt hs hR
   refine ⟨blkG_congr hb ha (RtIn.stack hr.2 hrt hs hk hdf hR), h1, h2, h3, h4, h5, h6,
-    hm.congr (ha.mono fun b hb => ?_), h7⟩
+    hm.congr (ha.mono fun b hb => ?_), h7, h8⟩
   exact List.mem_cons_of_mem _ (List.mem_append_right _ hb)
 
 end
@@ -195,9 +205,9 @@ theorem ploop_next {cj w : Nat} {ns : List FNode} {g g' : Nat → BitVec 64} {d 
     (hg : ∀ j ∈ blkGhosts ++ [67, 69, 70, 71, 72], g' j = g j)
     (h74 : g' 74 = g 31 + BitVec.ofNat 64 (8 * (w + 1))) : PLoop rt r cj (w + 1) ns g' d := by
   have e : ∀ j, j ∈ blkGhosts ++ [67, 69, 70, 71, 72] → g' j = g j := hg
-  obtain ⟨hb, h1, h2, h3, h4, -, -, hm, h7⟩ := h
+  obtain ⟨hb, h1, h2, h3, h4, -, -, hm, h7, h8⟩ := h
   refine ⟨blkG_ghosts (fun j hj => e j (List.mem_append_left _ hj)) hb, h1, ?_, ?_, by omega, hw, ?_,
-    ?_, ?_⟩
+    ?_, ?_, h8.mono (by omega)⟩
   · rw [e 67 (by decide)]; exact h2
   · rw [e 72 (by decide), e 31 (by decide)]; exact h3
   · rw [h74, e 31 (by decide)]
