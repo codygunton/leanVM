@@ -5,7 +5,6 @@ public import ProverAsm.Bus.X64.Products.Defs
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import ProverAsm.Runtime.X64.GotSlots
-public import ProverAsm.Heavy
 public import ProverAsm.Transcript.X64Tier.Common
 public import ProverAsm.Keccak.X64.ScalarCut
 public meta import Bridge.ProverAsm.Statement.Bus.Layout
@@ -537,7 +536,7 @@ omit [Host] in
 /-- The eleven constants' words hold their bytes. -/
 theorem constW_bytes : ∀ t ∈ productsRodata.take 11, ∀ i < t.2.length / 8, ∀ b < 8,
     NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 (wordAt8 t.2 (8 * i))) b = t.2.getD (8 * i + b) 0 := by
-  heavy_decide
+  decide +kernel
 
 omit [Host] in
 theorem consts_take (j : Nat) (h1 : j < consts.length) (h2 : j < (productsRodata.take 11).length) :
