@@ -129,8 +129,8 @@ theorem constArea {S : Nat} (hS : S + 8 ≤ 0x40000000) {a : BitVec 64} {n : Nat
   · unfold Apart
     rw [wm_rsp]
     left
-    have e : (A rspA - BitVec.ofNat 64 S).toNat = rspA - S := by
-      simp only [A, rspA, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+    have e : (A rspA - BitVec.ofNat 64 S).toNat = rspA - S :=
+      toNat_A_sub (by decide) (by simp only [rspA]; omega)
     rw [e]
     simp only [rspA, roAddr, roBase] at *
     omega

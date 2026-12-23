@@ -83,8 +83,7 @@ theorem walkW_lo {p : BitVec 64} (h : WalkW wm wBl p) :
 theorem stk_toNat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
     (rspOf wm - BitVec.ofNat 64 (S + walkFrame)).toNat = rspA - (S + walkFrame) := by
   rw [wm_rsp]
-  simp only [A, rspA, BitVec.toNat_sub, BitVec.toNat_ofNat]
-  omega
+  exact toNat_A_sub (by decide) (by simp only [rspA, walkFrame] at *; omega)
 
 theorem offStk {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) {p : BitVec 64}
     (hp : p.toNat < 0x40000000) : ¬ scratchRet wm (S + walkFrame) p := fun hs ↦ by

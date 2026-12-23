@@ -170,8 +170,8 @@ theorem scratchRet_toNat' {m : MachineData} (hm : rspOf m = A rspA) {n : Nat}
     (h : scratchRet m n p) : 0x40000000 ≤ p.toNat ∧ p.toNat < rspA + 8 := by
   unfold scratchRet at h
   rw [hm] at h
-  have hb : (A rspA - BitVec.ofNat 64 n).toNat = rspA - n := by
-    simp only [A, rspA, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  have hb : (A rspA - BitVec.ofNat 64 n).toNat = rspA - n :=
+    toNat_A_sub (by decide) (by simp only [rspA]; omega)
   have := toNat_of_inRange (by rw [hb]; simp only [rspA]; omega) h
   rw [hb] at this
   simp only [rspA] at *

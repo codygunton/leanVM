@@ -137,6 +137,14 @@ theorem heapZero {a : BitVec 64} {k r n : Nat} (ha : a.toNat = blkAddr k + r) (h
 
 theorem toNat_A {n : Nat} (h : n < 2 ^ 64) : (A n).toNat = n := Nat.mod_eq_of_lt h
 
+/-- `a - n` below an address `a`, by `toNat_sub_of_le`: no `% 2^64` of `n` left for `omega`, which
+the kernel's check of the proof cannot afford. -/
+theorem toNat_A_sub {a n : Nat} (ha : a < 2 ^ 64) (hn : n ≤ a) :
+    (A a - BitVec.ofNat 64 n).toNat = a - n := by
+  have hn' : n < 2 ^ 64 := Nat.lt_of_le_of_lt hn ha
+  have e : (BitVec.ofNat 64 n).toNat = n := Nat.mod_eq_of_lt hn'
+  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, e, toNat_A ha]; exact hn), toNat_A ha, e]
+
 /-- The tactic for an address's value. -/
 macro "addr" : tactic => `(tactic| ((try simp only [A, blkAddr, dBase, resA, memA, runA, lanesA,
   stopA, emptyA, planA, progA, atA, opsA, roAddr, roBase, wGh, indexOff, coarseOff, firstOff, pageA,

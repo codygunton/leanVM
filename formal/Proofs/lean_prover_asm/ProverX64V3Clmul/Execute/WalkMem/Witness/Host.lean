@@ -73,7 +73,12 @@ def lay : X64ElfLayout where
   rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
-theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
+/-- The layout passes `mkX64Host`'s checks. By `heavy_decide`, not `decide +kernel`:
+`witnessSizes`' body is not exposed to the kernel, and the kernel's evaluation of `structuralOk`
+over `ExecuteMem.code`'s directives recurses too deep; a kernel-checkable placement of the host is
+lane A's (the Bridge's). Under `--kernel-checks` this check, and so the witness, does not pass
+until then. -/
+theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
 
 /-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
 instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
@@ -144,15 +149,20 @@ theorem addr_lookup {l : Label} (hl : l ∈ lookupLabels) :
 
 /-! ## The jump tables -/
 
-/-- The targets' labels' numbers (`.LBB484_<n>`, ingested as `.LExecuteMem_<n>`), as `.LJTI484_<t>`
-lists them. -/
-def jtTgtN : Nat → List Nat
-  | 0 => [50, 28, 28, 28, 28, 128, 154, 100, 183, 71, 176, 43, 63, 146, 36, 83]
-  | 1 => [29, 405, 79, 93]
-  | _ => [548, 548, 584, 567, 595, 586]
+/-- The targets' labels (`.LBB484_<n>`, ingested as `.LExecuteMem_<n>`), as `.LJTI484_<t>` lists
+them; literal strings, so the kernel compares them without printing a number. -/
+def jtTgtL : Nat → List Label
+  | 0 =>
+    [".LExecuteMem_50", ".LExecuteMem_28", ".LExecuteMem_28", ".LExecuteMem_28", ".LExecuteMem_28",
+      ".LExecuteMem_128", ".LExecuteMem_154", ".LExecuteMem_100", ".LExecuteMem_183",
+      ".LExecuteMem_71", ".LExecuteMem_176", ".LExecuteMem_43", ".LExecuteMem_63",
+      ".LExecuteMem_146", ".LExecuteMem_36", ".LExecuteMem_83"]
+  | 1 => [".LExecuteMem_29", ".LExecuteMem_405", ".LExecuteMem_79", ".LExecuteMem_93"]
+  | _ => [".LExecuteMem_548", ".LExecuteMem_548", ".LExecuteMem_584", ".LExecuteMem_567",
+      ".LExecuteMem_595", ".LExecuteMem_586"]
 
 /-- Table `t`'s entry `j`'s target's label. -/
-def jtTgt (t j : Nat) : Label := s!".LExecuteMem_{(jtTgtN t).getD j 0}"
+def jtTgt (t j : Nat) : Label := (jtTgtL t).getD j ""
 
 /-- Table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
 def jtVal (t j : Nat) : BitVec 32 :=
@@ -163,10 +173,13 @@ theorem jt_label : ∀ t < 3, ∀ j < jtSize t,
     ExecuteMem.code[jtTarget t j]? = some (Kraken.Directive.label (jtTgt t j)) := by
   decide +kernel
 
-/-- Each entry reaches its target's label from its table. -/
+/-- Each entry reaches its target's label from its table. By `heavy_decide`, not
+`decide +kernel`: the labels' addresses are `mkX64Host`'s, whose body is not exposed to the kernel,
+and `structuralOk_layout` gives no code label's address; a kernel-checkable placement is lane A's
+(the Bridge's). Under `--kernel-checks` this check does not pass until then. -/
 theorem jt_val : ∀ t < 3, ∀ j < jtSize t,
     BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Kraken.label! (jtTgt t j)).toBitVec := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The GOT -/
 
