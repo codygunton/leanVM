@@ -263,7 +263,7 @@ theorem On.constFacts {L : Nat} {m : MachineData} (h : On c s L m) :
 /-- **Blocks apart from what the loop holds** (the handler's temporary blocks `T`, handed out after
 the op's entry): no byte of theirs is one `Held` reads, in a region of the loop's, in a constant's,
 or on the callees' stack. -/
-def TempOff (c : Ctx) (s : LS) (T : List Region) : Prop :=
+@[expose] def TempOff (c : Ctx) (s : LS) (T : List Region) : Prop :=
   ∀ p, InRegions T p → ¬ HeldReads c s p ∧ ¬ InRegions (s.regions c) p ∧
     ¬ InRegions constRegs p ∧ ¬ InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p
 
@@ -276,10 +276,11 @@ the temporary blocks `T` (`TempOff`), writing the callees' stack, the handler's 
 object's bytes `X` (in the fixed regions, none of the locals, none of what `Held` reads off the
 object, `hoff`) and the new blocks `N`, each an old one or fresh; the object `hobj` (the rows, the
 lanes' header and the steps) held after the run wherever memory agrees on what `Held` reads off
-`X` and `Ob`. Then the loop holds `s` with the runtime at `σ'` and the object's new fields, the
-handler's locals kept. -/
+`X` and `Ob`; the run may hand out fresh blocks `E` besides (each byte the runtime's or unmapped),
+which the loop does not hold. Then the loop holds `s` with the runtime at `σ'` and the object's new
+fields, the handler's locals kept. -/
 theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtState}
-    {W X : BitVec 64 → Prop} {Ob N KB T : List Region} {es' : List ProverAsm.Model.Trace.Emit}
+    {W X : BitVec 64 → Prop} {Ob N KB T E : List Region} {es' : List ProverAsm.Model.Trace.Emit}
     {ks' : Array KeccakState} {rh' : List RowsHdr} {hk' : VecHdr}
     (hF : KeccakGkr.Frame c.rt s.σ σ' W (InRegions (Ob ++ T)) m m')
     (hW : ∀ p, W p → InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p ∨ OpScratch c s p ∨
@@ -296,13 +297,15 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hB : s.blocks.Perm (Ob ++ KB))
     (hB' : ({ s with σ := σ', es := es', ks := ks', rh := rh', hk := hk' } : LS).blocks.Perm
       (N ++ KB))
-    (hls : LiveSwap s.σ σ' (Ob ++ T) N)
+    (hls : LiveSwap s.σ σ' (Ob ++ T) (N ++ E))
     (hfresh : ∀ b ∈ N, b ∈ Ob ∨ ∀ i < b.2, s.σ.own (b.1 + BitVec.ofNat 64 i) ∨
       (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions Ob (b.1 + BitVec.ofNat 64 i))
     (hNm : ∀ b ∈ N, Mapped m'.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ 0 < b.2)
     (hNd : N.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2)
     (hNS : ∀ b ∈ N, Apart b.1 b.2 (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8))
-    (hT : TempOff c s T) (hTpos : ∀ b ∈ T, 0 < b.2) :
+    (hT : TempOff c s T) (hTpos : ∀ b ∈ T, 0 < b.2)
+    (hE : ∀ b ∈ E, ∀ i < b.2, s.σ.own (b.1 + BitVec.ofNat 64 i) ∨
+      (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) :
     On c { s with σ := σ', es := es', ks := ks', rh := rh', hk := hk' } L m' ∧
       KeepsLocals c false m m' := by
   have H := h.held
@@ -566,7 +569,7 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
     exact ⟨hnwq, errConstRegions_pos q hq, fun p hp ↦ ⟨mapped_byte (errBytesAt_mapped H.errConsts.1 hq) hp,
       of_byte (P := fun q ↦ ¬ s.σ.own q) hno hp, notOb hnwq hap p hp⟩⟩
   -- The new blocks, live in the runtime's new state, none of their bytes its.
-  have hNlive : ∀ b ∈ N, b ∈ σ'.live := fun b hb ↦ (hls b).2 (.inr hb)
+  have hNlive : ∀ b ∈ N, b ∈ σ'.live := fun b hb ↦ (hls b).2 (.inr (List.mem_append_left _ hb))
   have hNown : ∀ b ∈ N, ∀ p, InRange b.1 b.2 p → ¬ σ'.own p := fun b hb p hp ↦ by
     obtain ⟨i, hi, rfl⟩ := inRange_byte hp
     exact hla'.1 b (hNlive b hb) i hi
@@ -719,7 +722,12 @@ theorem On.of_swap {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtStat
           rcases (hls b).1 hb with ⟨hb, -⟩ | hb
           · exact H.memLiveOff b hb p hpb hpm
           · obtain ⟨a1, a2, a3⟩ := (safeK _ (.inl hMaF)).2.2 p hpm
-            exact hNfresh p a1 a2 a3 ⟨b, hb, hpb⟩
+            rcases List.mem_append.1 hb with hb | hb
+            · exact hNfresh p a1 a2 a3 ⟨b, hb, hpb⟩
+            · obtain ⟨i, hi, rfl⟩ := inRange_byte hpb
+              rcases hE b hb i hi with h' | h'
+              · exact a2 h'
+              · exact not_isNone_of_isSome a1 h'
         roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2.1,
           fun i hi ↦ let f := (hsafeRo q hq).2.2 _ (inRange_off0 hi)
             notOwn' _ f.1 f.2.1 f.2.2 (tHR (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
@@ -899,7 +907,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
     hp.elim .inl fun ⟨b, hb, hpb⟩ ↦ .inr ⟨b, hObR b hb, hpb⟩
   have hF' : KeccakGkr.Frame c.rt s.σ σ' W (InRegions (Ob ++ [])) m m' := by
     rwa [List.append_nil]
-  have hls' : LiveSwap s.σ σ' (Ob ++ []) N := by rwa [List.append_nil]
+  have hls' : LiveSwap s.σ σ' (Ob ++ []) (N ++ []) := by rwa [List.append_nil, List.append_nil]
   obtain ⟨hon, hkeep⟩ := h.of_swap (X := InRange c.rows 192) (es' := s.es ++ [e]) (ks' := s.ks)
     (hk' := s.hk) hF' hW hX (fun p hp hl ↦ (h.local_facts hl).2.2 hp)
     (fun p hp ↦ by
@@ -923,6 +931,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
       exact ⟨hrs', Hints.VecHdrAt.of_agree H.lanes fun p hp ↦ hlanes p (.inl hp),
         c.K.held_rows _ _ _ _ _ _ _ _ _ _ H.held hrp hlanes⟩)
     hrsp hdf hB hB' hls' hfresh hNm hNd hNS tempOff_nil (fun _ hb ↦ absurd hb List.not_mem_nil)
+    (fun _ hb ↦ absurd hb List.not_mem_nil)
   exact ⟨hon, Step.of_swap h hF hW hX hB hB' hls hfresh hNm hNS, hkeep⟩
 
 end

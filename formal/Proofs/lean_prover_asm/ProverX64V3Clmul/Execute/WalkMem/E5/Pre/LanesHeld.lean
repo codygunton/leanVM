@@ -149,7 +149,8 @@ theorem On.of_lanes {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtSta
   have hX : ∀ p, InRange c.la 24 p → InRegions c.fixedRegs p := fun p hp ↦ ⟨_, hLaF, hp⟩
   have hF' : KeccakGkr.Frame c.rt s.σ σ' W (InRegions (Ob ++ [])) m m' := by
     rwa [List.append_nil]
-  have hls' : LiveSwap s.σ σ' (Ob ++ []) (hk'.block lanesBytes) := by rwa [List.append_nil]
+  have hls' : LiveSwap s.σ σ' (Ob ++ []) (hk'.block lanesBytes ++ []) := by
+    rwa [List.append_nil, List.append_nil]
   obtain ⟨hon, hkeep⟩ := h.of_swap (X := InRange c.la 24) (es' := s.es) (rh' := s.rh) hF' hW hX
     (fun p hp hl ↦ not_inRange_of_apart (h.fixed_apart (i := 0) (j := 4) (by decide) rfl rfl)
       h.frame_noWrap (h.fixed_noWrap hLaF) (h.local_facts hl).1 hp)
@@ -175,6 +176,7 @@ theorem On.of_lanes {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : RtSta
       · exact Hints.VecHdrAt.of_agree H.lanes fun p hp ↦ hag p (.inl hp)
       · exact hv)
     hrsp hdf hB hB' hls' hfresh hNm VecHdr.block_pairwise hNS tempOff_nil
+    (fun _ hb ↦ absurd hb List.not_mem_nil)
     (fun _ hb ↦ absurd hb List.not_mem_nil)
   exact ⟨hon, Step.of_swap (X := InRange c.la 24) h hF hW hX hB hB' hls hfresh hNm hNS, hkeep⟩
 
