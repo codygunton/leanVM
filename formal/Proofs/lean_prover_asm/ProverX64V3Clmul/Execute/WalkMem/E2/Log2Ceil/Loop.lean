@@ -31,7 +31,7 @@ open LeanVM.Parameters (E K)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval word_of_lt word_of_ge)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (trunc_eval sNone)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecomposeExp (k_eq_zero)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps)
 
 @[expose] public section
 

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp.Bits
-public import ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp.Digit
+public import ProverX64V3Clmul.Execute.DigitArith
 public import ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp.Loop
 
 /-!
@@ -25,8 +25,9 @@ open ProverAsm.Model.Hints (GPow)
 open LeanVM.Parameters (E K)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (Match.slotWord)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt trunc_eval sHint sNone)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps)
 open ProverX64V3Clmul.Execute.WalkMem.E2.WindowsExp (add32_eval)
+open ProverX64V3Clmul.Execute.DigitArith (mask_apply)
 
 @[expose] public section
 

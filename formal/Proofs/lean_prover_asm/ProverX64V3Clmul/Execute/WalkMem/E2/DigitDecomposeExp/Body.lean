@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
 # `walk::<Mem>`'s `DigitDecomposeExp` handler (x86-64): the loop's body
 
 From the loop's head (`AtLoop t`, 2672): `digit_step` takes `from = s + digit_bits · t`, `n >>> from`
-masked (`Digit`), and `g_pow`'s loop (`ExpPow.pow_run`) to digit `t`'s word in RBP (2731,
+masked (`DigitArith`), and `g_pow`'s loop (`ExpPow.pow_run`) to digit `t`'s word in RBP (2731,
 `AtPut`); `put_step` stages it at `1024(%rsp)` (`0` at `1032` and `1040`), goes to the put's lookup
 (2740, the cell `bb + t` below `used`) or its `Mem::grow` (2795); the inlined put (`put_cell` of
 `putD`) ends in a stop, the error exit, or a continuation (2772, R14 reloaded, or 2811), whose walk
@@ -24,8 +24,10 @@ open LeanVM.Parameters (E K g ofK)
 open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval Match.slotWord)
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (EndAt trunc_eval sHint sNone
   slot_off144 putEach_error_le)
-open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps pow_run powAcc_lane)
+open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (pow_run)
+open ProverX64V3Clmul.Execute.GPowLoop (keeps reg_of_keeps powAcc_lane)
 open ProverX64V3Clmul.Pool.GPowers (powAcc)
+open ProverX64V3Clmul.Execute.DigitArith (shr128_lo shr128_hi notMask_apply and_mask_apply)
 
 @[expose] public section
 
