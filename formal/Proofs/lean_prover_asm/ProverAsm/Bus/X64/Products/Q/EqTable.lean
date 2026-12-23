@@ -296,6 +296,59 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     hpr.2.2.2 hLi hne ⟨σ', L', hs, hsv, hso, hPl, hX' σ' hent.1⟩ hWa hWc hWF
     fun i hi q hc => foot_not_pool hpre hSr hl hr hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
 
+/-- **`q_eqTableS`'s `hout` and `hclimW` at a call site** from the leaf's call ranges `clim`: `out`
+(RDI) the local area's slot at offset `o` inside a range of `clim` on region 8, `IN_TASK`'s byte
+(region 24, `hAt`) a range of `clim`, and with two threads a region of `A` the `Pool` whole in
+`clim`. -/
+theorem eqTable_ranges (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineData} (hb : Base m0 g d)
+    (hAt : (A.regions g)[24]? = some (g taskG, 1)) {clim : List (Nat × Nat × Nat)} {o : Nat}
+    {rdi : BitVec 64} (hrdi : rdi = g 24 + BitVec.ofNat 64 o)
+    (hoc : ∃ q ∈ clim, q.1 = 8 ∧ q.2.1 ≤ o ∧ o + 24 ≤ q.2.2 ∧ q.2.2 ≤ 3072) (htk : (24, 0, 1) ∈ clim)
+    (hpl : 2 ≤ T → ∃ r, (A.regions g)[r]? = some (pool, poolBytes) ∧ (r, 0, poolBytes) ∈ clim) :
+    (∀ x, InRange rdi 24 x → scratchRet m0 S x) ∧
+      ∀ x, InRange rdi 24 x ∨ InRange (g taskG) 1 x ∨ (2 ≤ T ∧ InRange pool poolBytes x) →
+        InLim (A.envAt k g d) clim x := by
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hb.loc
+  obtain ⟨qo, hqo, h8, hlo, hhi, hq3⟩ := hoc
+  have e8 : (A.envAt k g d).regions[8]? = some (g 24, 3072) := (hAs.region g (by omega)).trans rfl
+  have hle : ∀ j, rdi + BitVec.ofNat 64 j = g 24 + BitVec.ofNat 64 (o + j) := fun j => by
+    rw [hrdi, addr_add]
+  refine ⟨fun x hx => ?_, fun x hx => ?_⟩
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    rw [hle]
+    exact R.loc_scratch hpre hS hb (by omega)
+  rcases hx with hx | hx | ⟨hT, hx⟩
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    rw [hle]
+    refine ⟨qo, hqo, g 24, 3072, h8 ▸ e8, ?_, ?_⟩ <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain rfl : j = 0 := by omega
+    refine ⟨(24, 0, 1), htk, g taskG, 1, hAt, ?_, ?_⟩ <;> simp
+  · obtain ⟨r, hr, hrc⟩ := hpl hT
+    have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+    obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    refine ⟨(r, 0, poolBytes), hrc, pool, poolBytes, hr, ?_, ?_⟩ <;> dsimp only <;>
+      rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+
+/-- **`q_eqTableS`'s `hak` at a call site**: the workers' array as at the entry at the cut stays so
+through the leaf, whose writes are the stack's (`lim`), none of `PoolReady`'s bytes. -/
+theorem arrKept_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)} (hok : callOk2 σ res resM A B p Sy lim clim [] = true)
+    (hlimS : ∀ q ∈ lim, StackLim q = true) (h : BL.ArrKept m0 wp T st.data.dmem) :
+    BL.ArrKept m0 wp T st1.data.dmem :=
+  BL.ArrKept.keep (pool := pool) (cell := cell) (sc := sc) h
+    (hm.sameOutside_within hA.wf (E.writes_of_call hok)) fun _ hq hf =>
+      PoolFoot.not_stack hpre (E.stackLim_scratch hpre hS hAs hA.fixed hA.p.1 hlimS hq) hf
+
 end
 
 end
