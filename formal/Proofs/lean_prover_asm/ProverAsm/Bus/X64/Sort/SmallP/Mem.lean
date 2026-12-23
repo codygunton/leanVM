@@ -1,25 +1,78 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.Move
+public import ProverAsm.Bus.X64.Sort.IpnKey.Key
 
 /-!
 # `small_sort_general`'s elements in memory, for any element
 
 What both monomorphs' leaves do with whole elements, for any `At` that moves (`Moves`) over `sz` mapped bytes:
 copy one word by word from another region (`copy_elem`), store one by the leaf's writes (`cpB`, `put_elem`), and
-join two runs of elements (`eat_append`).
+join two runs of elements (`eat_append`); and the symbolic arithmetic and region facts both use.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.SmallP
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Statement.Commit ProverAsm.Contract.Sort
+open ProverAsm.Statement.Commit ProverAsm.Contract.Sort ProverAsm.Bus.X64.Sort.IpnKey
 
 @[expose] public section
 
 /-- An element's first `m` bytes stored at byte `o` of region `r`, word `w` the value `src w`. -/
 def cpB (S : SState) (r o m : Nat) (src : Nat → Sym) : Bool :=
   (List.range m).all fun i => findWrite r (o + i) S.mem == some (src (i / 8), i % 8)
+
+/-! ## Arithmetic and regions -/
+
+section
+variable [Kraken.Labels] {E : Env}
+
+theorem ev_mul (a b : Sym) : (Sym.bin .mul .W64 a b).eval E = a.eval E * b.eval E := by
+  show BinOp.apply .mul .W64 (a.eval E) (b.eval E) = _
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
+  show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+theorem ev_shr1 (a : Sym) : (Sym.bin .shr .W64 a (.lit 1)).eval E = a.eval E >>> 1 := Coarsen.shr1 _
+
+/-- A frame pointer: region 0's base plus `o`. -/
+theorem ev_ptr0 {b : BitVec 64} {n : Nat} (h0 : E.regions[0]? = some (b, n)) (o : Int) :
+    (Sym.ptr 0 o).eval E = b + BitVec.ofInt 64 o := by
+  show E.base 0 + _ = _
+  rw [Env.base_eq h0]
+
+/-- An unsigned comparison of small numbers. -/
+theorem ev_ultN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
+    (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval E = decide (x < y) := by
+  rw [ev_ult, ha, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
+
+end
+
+/-- No byte lies in no range. -/
+theorem noLim0 [Kraken.Labels] {env : Env} {a : BitVec 64} : ¬InLim env [] a := fun ⟨_, hq, _⟩ => by cases hq
+
+theorem z0 (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := BitVec.add_zero x
+
+theorem ww_edge {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState} {lim : List (Nat × Nat × Nat)}
+    (h : edgeOk2 σ' A B p Sy lim = true) : writesWithin Sy lim = true := by
+  simp only [edgeOk2, Bool.and_eq_true] at h; exact h.1.1.2
+
+theorem ww_exit {fsz : Nat} {A : Cut} {Sy : SState} {a : Sym} {lim : List (Nat × Nat × Nat)}
+    (h : exitOk fsz A Sy a lim = true) : writesWithin Sy lim = true := by
+  simp only [exitOk, Bool.and_eq_true] at h; exact h.2
+
+theorem regions_of {B : Cut2} {g' : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
+    (h : (B.regions g')[r]? = some (b, n)) : ∃ p, B.rs[r]? = some p ∧ g' p.1 = b ∧ p.2 = n := by
+  rw [Cut.regions_get] at h
+  cases hp : B.rs[r]? with
+  | none => rw [hp] at h; cases h
+  | some p =>
+    rw [hp] at h
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    exact ⟨p, rfl, h.1, h.2⟩
+
+/-! ## Elements -/
 
 /-- A word copied by `ite`: the word of `r1` or `r2` by the condition. -/
 theorem ev_iteLoad [Kraken.Labels] {E : Env} (c : SBool) (r1 r2 o : Nat) :

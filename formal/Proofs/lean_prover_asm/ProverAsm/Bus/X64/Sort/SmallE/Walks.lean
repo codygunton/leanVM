@@ -56,6 +56,85 @@ sym_walk wMg := run code (jumpTable code) cuts mg.i mg.S
 
 sym_walk wOd := run code (jumpTable code) cuts od.i od.S
 
+/-! ## The `sort4_stable` picks the edges into `q1` and `q2` set -/
+
+theorem wS8_picks : rg wS8.S0 .rdx = minS 1 pa1 pb1 pc1 pd1 ∧ rg wS8.S0 .r15 = ulS 1 pa1 pb1 pc1 pd1 ∧
+    rg wS8.S0 .r9 = urS 1 pa1 pb1 pc1 pd1 ∧ rg wS8.S0 .rcx = maxS 1 pa1 pb1 pc1 pd1 := by decide +kernel
+
+theorem wQ1_picks : rg wQ1.S0 .r10 = minS 2 pa2 pb2 pc2 pd2 ∧ rg wQ1.S0 .r13 = ulS 2 pa2 pb2 pc2 pd2 ∧
+    rg wQ1.S0 .r9 = urS 2 pa2 pb2 pc2 pd2 ∧ rg wQ1.S0 .rax = maxS 2 pa2 pb2 pc2 pd2 := by decide +kernel
+
+/-! ## The leaves' registers -/
+
+theorem rQ20 : toMg wQ2.S0 scH (subL scH 32) = true := by decide +kernel
+theorem rQ21 : toRa wQ2.S1 (.lit 4) (.lit 128) vH scH = true := by decide +kernel
+theorem rQ22 : toLa wQ2.S2 (.lit 4) (.lit 4) (.lit 128) = true := by decide +kernel
+theorem rS20 : toMg wS2.S0 scH (subL scH 32) = true := by decide +kernel
+theorem rS21 : toRa wS2.S1 (.lit 1) (.lit 32) vH scH = true := by decide +kernel
+theorem rS22 : toLa wS2.S2 (.lit 1) (.lit 1) (.lit 32) = true := by decide +kernel
+theorem rLa0 : toMg wLa.S0 scH (subL scH 32) = true := by decide +kernel
+theorem rLa1 : toRa wLa.S1 (.var 31) (.bin .shl .W32 (.un .trunc .W32 (.var 31)) (.lit 5)) vH scH = true := by
+  decide +kernel
+theorem rLa2 : toLa wLa.S2 (.var 31) (addL (.var 32) 1) (addF 32 (.var 33)) = true := by decide +kernel
+theorem rLa3 : toLh wLa.S3 (.load 2 0 8) (.var 33) = true := by decide +kernel
+theorem rLb0 : toLh wLb.S0 (.var 37) (subL (.var 36) 32) = true := by decide +kernel
+theorem rLb1 : toMg wLb.S1 scH (subL scH 32) = true := by decide +kernel
+theorem rLb2 : toRa wLb.S2 (.var 31) (.bin .shl .W32 (.un .trunc .W32 (.var 31)) (.lit 5)) vH scH = true := by
+  decide +kernel
+theorem rLb3 : toLa wLb.S3 (.var 31) (addL (.var 32) 1) (addF 32 (.var 33)) = true := by decide +kernel
+theorem rLz0 : toMg wLz.S0 scH (subL scH 32) = true := by decide +kernel
+theorem rLz1 : toRa wLz.S1 (.var 31) (.bin .shl .W32 (.un .trunc .W32 (.var 31)) (.lit 5)) vH scH = true := by
+  decide +kernel
+theorem rLz2 : toLa wLz.S2 (.var 31) (addL (.var 32) 1) (addF 32 (.var 33)) = true := by decide +kernel
+theorem rRa0 : toMg wRa.S0 (.var 42) (subL (.var 42) 32) = true := by decide +kernel
+theorem rRa1 : toRa wRa.S1 (addL (.var 32) 1) (addF 32 (.var 33)) (.var 41) (.var 42) = true := by decide +kernel
+theorem rRa2 : toRh wRa.S2 (.load 2 0 8) (.var 33) = true := by decide +kernel
+theorem rRb0 : toRh wRb.S0 (.var 37) (subL (.var 36) 32) = true := by decide +kernel
+theorem rRb1 : toMg wRb.S1 (.var 42) (subL (.var 42) 32) = true := by decide +kernel
+theorem rRb2 : toRa wRb.S2 (addL (.var 32) 1) (addF 32 (.var 33)) (.var 41) (.var 42) = true := by decide +kernel
+theorem rRz0 : toMg wRz.S0 (.var 42) (subL (.var 42) 32) = true := by decide +kernel
+theorem rRz1 : toRa wRz.S1 (addL (.var 32) 1) (addF 32 (.var 33)) (.var 41) (.var 42) = true := by decide +kernel
+theorem rMg : (mgStep wMg.S0 && mgStep wMg.S1 && mgStep wMg.S2 && mgStep wMg.S3) = true := by decide +kernel
+
+/-! ## The elements the leaves store -/
+
+theorem cQ1 : (cpE wQ1.S0 3 0 (ldW 5) && cpE wQ1.S0 3 32 (iteW c5q 7 6) && cpE wQ1.S0 3 64 (iteW c5q 6 7)) = true :=
+  by decide +kernel
+theorem cQ20 : (cpE wQ2.S0 3 96 (ldW 8) && cpE wQ2.S0 4 0 (ldW 9) && cpE wQ2.S0 4 32 (iteW c5r 6 7) &&
+    cpE wQ2.S0 4 64 (iteW c5r 7 6) && cpE wQ2.S0 4 96 (ldW 10)) = true := by decide +kernel
+theorem cQ21 : (cpE wQ2.S1 3 96 (ldW 8) && cpE wQ2.S1 4 0 (ldW 9) && cpE wQ2.S1 4 32 (iteW c5r 6 7) &&
+    cpE wQ2.S1 4 64 (iteW c5r 7 6) && cpE wQ2.S1 4 96 (ldW 10)) = true := by decide +kernel
+theorem cQ22 : (cpE wQ2.S2 3 96 (ldW 8) && cpE wQ2.S2 4 0 (ldW 9) && cpE wQ2.S2 4 32 (iteW c5r 6 7) &&
+    cpE wQ2.S2 4 64 (iteW c5r 7 6) && cpE wQ2.S2 4 96 (ldW 10)) = true := by decide +kernel
+theorem cS20 : (cpE wS2.S0 3 0 (ldW 1) && cpE wS2.S0 4 0 (ldW 2)) = true := by decide +kernel
+theorem cS21 : (cpE wS2.S1 3 0 (ldW 1) && cpE wS2.S1 4 0 (ldW 2)) = true := by decide +kernel
+theorem cS22 : (cpE wS2.S2 3 0 (ldW 1) && cpE wS2.S2 4 0 (ldW 2)) = true := by decide +kernel
+theorem cLa0 : cpE wLa.S0 3 32 (ldW 2) = true := by decide +kernel
+theorem cLa1 : cpE wLa.S1 3 32 (ldW 2) = true := by decide +kernel
+theorem cLa2 : cpE wLa.S2 3 32 (ldW 2) = true := by decide +kernel
+theorem cLa3 : cpE wLa.S3 3 32 (ldW 3) = true := by decide +kernel
+theorem cLb0 : cpE wLb.S0 2 32 (ldW 2) = true := by decide +kernel
+theorem cLb1 : cpE wLb.S1 2 32 tmpG = true := by decide +kernel
+theorem cLb2 : cpE wLb.S2 2 32 tmpG = true := by decide +kernel
+theorem cLb3 : cpE wLb.S3 2 32 tmpG = true := by decide +kernel
+theorem cLz0 : cpE wLz.S0 2 0 tmpG = true := by decide +kernel
+theorem cLz1 : cpE wLz.S1 2 0 tmpG = true := by decide +kernel
+theorem cLz2 : cpE wLz.S2 2 0 tmpG = true := by decide +kernel
+theorem cRa0 : cpE wRa.S0 3 32 (ldW 2) = true := by decide +kernel
+theorem cRa1 : cpE wRa.S1 3 32 (ldW 2) = true := by decide +kernel
+theorem cRa2 : cpE wRa.S2 3 32 (ldW 3) = true := by decide +kernel
+theorem cRb0 : cpE wRb.S0 2 32 (ldW 2) = true := by decide +kernel
+theorem cRb1 : cpE wRb.S1 2 32 tmpG = true := by decide +kernel
+theorem cRb2 : cpE wRb.S2 2 32 tmpG = true := by decide +kernel
+theorem cRz0 : cpE wRz.S0 2 0 tmpG = true := by decide +kernel
+theorem cRz1 : cpE wRz.S1 2 0 tmpG = true := by decide +kernel
+theorem cMg0 : (cpE wMg.S0 6 0 (ldW 3) && cpE wMg.S0 7 0 (ldW 4)) = true := by decide +kernel
+theorem cMg1 : (cpE wMg.S1 6 0 (ldW 3) && cpE wMg.S1 7 0 (ldW 5)) = true := by decide +kernel
+theorem cMg2 : (cpE wMg.S2 6 0 (ldW 2) && cpE wMg.S2 7 0 (ldW 4)) = true := by decide +kernel
+theorem cMg3 : (cpE wMg.S3 6 0 (ldW 2) && cpE wMg.S3 7 0 (ldW 5)) = true := by decide +kernel
+theorem cOd1 : cpE wOd.S1 4 0 (iteW cO 2 3) = true := by decide +kernel
+theorem cOd2 : cpE wOd.S2 4 0 (iteW cO 2 3) = true := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okEntryS2 : edgeOk2 σS entry s2 1 wEntry.S1 limF = true := by decide +kernel

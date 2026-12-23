@@ -40,10 +40,6 @@ theorem el_el (b : BitVec 64) (o j : Nat) : el (el b o) j = el b (o + j) := el_a
 section
 variable [Kraken.Labels] {E : Env}
 
-theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
-  show BinOp.apply .sub .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-
 /-- `n - h`. -/
 theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (Sym.bin .sub .W64 (.var 4) hS).eval E = BitVec.ofNat 64 (n - n / 2) := by
@@ -52,11 +48,6 @@ theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
     Nat.mod_eq_of_lt (show n / 2 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n - n / 2 < 2 ^ 64 by omega)]
   omega
-
-/-- An unsigned comparison of small numbers. -/
-theorem ev_ultN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
-    (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval E = decide (x < y) := by
-  rw [ev_ult, ha, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
 /-- An equality of small numbers. -/
 theorem ev_eqN {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
