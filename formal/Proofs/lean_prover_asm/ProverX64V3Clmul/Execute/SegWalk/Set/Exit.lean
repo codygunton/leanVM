@@ -46,9 +46,9 @@ theorem wx10452_S0 : RegExitS wx10452.S0 .rax (.un .trunc .W32 (.load 0 72 8)) :
 variable [Host] {k : Nat}
 
 /-- **`.LBB520_1667` reaches the walk's error exit.** -/
-theorem exit_10452 (hpl : Placed code k) : ExitOk k 10452 := by
+theorem exit_10452 (hpl : Placed code k) : ExitOk k 10452 [] := by
   obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx10452_S0
-  refine exit_of_leaf hpl wx10452_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+  refine exit_of_leaf hpl [] wx10452_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
   obtain ⟨h192, v, h200, h64⟩ := hregs
   rw [hR] at h192 h200 h64
   refine res_regs h hm wx10452_S0 h192 fun i hi ↦ ?_

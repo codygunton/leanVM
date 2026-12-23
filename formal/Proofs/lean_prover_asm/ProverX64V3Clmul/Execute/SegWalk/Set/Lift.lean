@@ -70,8 +70,8 @@ theorem set_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {o : Nat} {v
     have := M.fit x
     omega
   refine (set_spec hpl hC (P.toOp M) hS0 hfr hfit M.pcNext hrows).bind fun st hst ↦
-    op_post (fw := fw (c.opc s m)) (exits := [10452]) P
-      (fun p hw hk ↦ frameW_free (by decide) hnw hw hk)
+    op_post (fw := fw (c.opc s m)) (exits := [10452]) (sc := []) P
+      (fun p hw hk ↦ frameW_free (by decide) hnw hw hk) (by decide)
       (fun e he ↦ by rw [List.mem_singleton.1 he]; exact exit_10452 hpl) (by decide) ?_
   rcases hst with ⟨hpc, hlt, hN⟩ | ⟨hpc, hge, hE⟩ | hs
   · have hlt' : s.r.fp + o < maxCells := hlt

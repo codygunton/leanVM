@@ -47,8 +47,9 @@ both among the shared reads. -/
 structure SharedLaws (K : WalkKit GPow) (LK : LoopKit) : Prop where
   shared_plan : ∀ d pl ga plan g, K.Shared d pl ga plan g → ∃ ph : PlanHdr,
     PlanAt LK.HintAt LK.OpAt d pl ph plan ∧
-    ∀ c : Ctx, c.pl = pl → c.ph = ph → c.plan = plan → c.lp = lpOf ph →
-      ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, K.reads (q.1 + BitVec.ofNat 64 j)
+    (∀ c : Ctx, c.pl = pl → c.ph = ph → c.plan = plan → c.lp = lpOf ph →
+      ∀ q, PlanRange c q → NoWrap q.1 q.2 ∧ ∀ j < q.2, K.reads (q.1 + BitVec.ofNat 64 j)) ∧
+    RefsOk K.reads d (lpOf ph) plan
   shared_gpow : ∀ d pl ga plan g, K.Shared d pl ga plan g → ∃ gh : GPowHdr,
     GPowAt d ga gh g ∧ g.Inv ∧ gh.blocks g = K.gBlocks d ga g ∧ Disjoint (gpowRegions ga gh g) ∧
     (∀ b ∈ gh.blocks g, 0 < b.2) ∧ ∀ r ∈ gpowRegions ga gh g, ∀ p, InRange r.1 r.2 p → K.reads p

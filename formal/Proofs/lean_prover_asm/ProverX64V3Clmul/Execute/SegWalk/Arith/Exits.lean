@@ -149,24 +149,24 @@ public section
 variable [Host] {k : Nat}
 
 /-- **The handler's error exits reach the walk's.** -/
-theorem exits_ok (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk k e := by
+theorem exits_ok (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk k e [] := by
   intro e he
   simp only [errExits, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl
   · obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx9660_S0
-    refine exit_of_leaf hpl wx9660_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+    refine exit_of_leaf hpl [] wx9660_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
     obtain ⟨h192, h200⟩ := hregs
     rw [hR] at h192 h200
     exact res_regs h hm wx9660_S0 h192 fun i hi ↦
       ((get_of_wordAt h200 hi).trans (congrArg some (byteOf_trunc32 _ i)).symm).symm
   · obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx9927_S0
-    refine exit_of_leaf hpl wx9927_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+    refine exit_of_leaf hpl [] wx9927_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
     obtain ⟨h192, h200⟩ := hregs
     rw [hR] at h192 h200
     exact res_regs h hm wx9927_S0 h192 fun i hi ↦
       ((get_of_wordAt h200 hi).trans (congrArg some (byteOf_trunc32 _ i)).symm).symm
   · obtain ⟨-, -, -, hww, hrsp, hr15⟩ := wx9884_S0
-    refine exit_of_leaf hpl wx9884_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
+    refine exit_of_leaf hpl [] wx9884_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm ↦ ?_
     obtain ⟨h192, v, h200, h48⟩ := hregs
     rw [hR] at h192 h200 h48
     refine res_regs h hm wx9884_S0 h192 fun i hi ↦ ?_
@@ -181,7 +181,7 @@ theorem exits_ok (hpl : Placed code k) : ∀ e ∈ errExits, ExitOk k e := by
     rw [hld, byteOf_trunc32, get_of_wordAt h200 hi, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega : v < 2 ^ 64), Nat.mod_eq_of_lt hv32]
   · obtain ⟨hcp, hww, hrsp, hr15⟩ := wx9807_S0
-    refine exit_of_leaf hpl wx9807_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm i hi ↦ ?_
+    refine exit_of_leaf hpl [] wx9807_leaves hrsp hr15 hww fun c s oc m m' hR h hregs hm i hi ↦ ?_
     have := res_copy h hm (o := 0) (n := 104) hcp (by decide) i hi
     rwa [Nat.zero_add] at this
 

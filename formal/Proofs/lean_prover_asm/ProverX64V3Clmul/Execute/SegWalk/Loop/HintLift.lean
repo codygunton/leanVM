@@ -143,6 +143,16 @@ theorem hintKeep_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 6
   omega
 
 omit [Kraken.Labels] in
+/-- **Scratch that `FwFreeIn hintKeepOffs` passes misses `HintKeep`.** -/
+theorem hintKeep_scratch {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs sc = true)
+    (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hk : HintKeep c p) :
+    ∀ r ∈ sc, ¬ InRange (c.slot r.1) r.2 p := fun _ hq hw ↦ by
+  obtain ⟨r, hr, hp⟩ := hintKeep_offs hk
+  have hok := List.all_eq_true.1 hintKeepOffs_ok r hr
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  exact scratch_miss hsc hnw hr hok.1 hok.2 hp hq hw
+
+omit [Kraken.Labels] in
 /-- **A hint handler's frame writes miss `HintKeep`**, given `FwFreeIn hintKeepOffs`. -/
 theorem hintFw_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
     (hl : FwFreeIn hintKeepOffs l = true) (hnw : NoWrap (c.R - 8#64) frameRegBytes)
@@ -444,17 +454,27 @@ theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} 
 
 end
 
+/-- **An error exit's end with a weaker result.** -/
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrOut.mono [Kraken.Labels] {c : HCtx}
+    {fw : BitVec 64 → Prop} {kept : List Reg64} {s' : SegMem GPow}
+    {R R' : List Region → MachineData → Prop} {m : MachineData} (h : ErrOut c fw kept s' R m)
+    (hR : ∀ eb, R eb m → R' eb m) : ErrOut c fw kept s' R' m :=
+  { h with
+    err := let ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := h.err
+      ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, hR eb a10⟩ }
+
 /-! ## The end -/
 
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {m : MachineData} {i n : Nat} {hp sp : BitVec 64}
   {h : RHint} {sid : Nat}
 
 /-- **A hint handler's end lifted to the loop's** (`HintPost`): the next hint by `On.opStep_of`
-and `On.of_opStep`; an error exit by the same (the run's state `s.r`), then `ExitOk`; a stop.
-`kept` holds R15, the frame writes `fw` miss `HintKeep`. -/
+and `On.of_opStep`; an error exit by the same (the run's state `s.r`), then `ExitOk` through
+scratch `sc`; a stop. `kept` holds R15, the frame writes `fw` and `sc` miss `HintKeep`. -/
 theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} {kept : List Reg64}
     (hr15 : Reg64.r15 ∈ kept) (hfw : ∀ p, fw p → ¬ HintKeep c p) {exits : List Nat}
-    (hex : ∀ e ∈ exits, ExitOk k e) {st : MachineState}
+    {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs sc = true)
+    (hex : ∀ e ∈ exits, ExitOk k e sc) {st : MachineState}
     (ho : HintOut k c s (hintAddr hp i) h sid m fw kept exits st) :
     Eventually (step1 Host.exe) (HintPost c k s h sid m) st := by
   have hn := P.on
@@ -514,7 +534,7 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
     refine (hex e he c _ (c.opc s m) st eb rfl hon hpc herr hregs).mono
       fun st' ⟨hpc', hon', hlift, herr', hfr'⟩ ↦ .inl ⟨fun p hp ↦ ?_,
         .inr ⟨hpc', _, eb, f, hon', hlift hstp, herr', fun b hb hin ↦ ?_, hrun⟩⟩
-    · rw [hfr' p (hintKeep_inFrame hnw (locals hp))]
+    · rw [hfr' p (hintKeep_inFrame hnw (locals hp)) (hintKeep_scratch hsc hnw (locals hp))]
       exact hk p (locals hp)
     · have h1 := hnot b hb
       have h2 := hebK b hb
