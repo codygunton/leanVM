@@ -1007,6 +1007,61 @@ theorem rl_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     obtain ⟨σ', G, F, h1, hG, h2⟩ := hQ st2 hq
     exact ⟨σ', G, F, h1, fun x hx => .inl (hG x hx), h2⟩
 
+/-- **`free(p)` between two `Plain` cuts** (`FreeSpec`, the call's label `free`), `PR` carried
+(`rl_callG`): RDI `p` at the call; when `p ≠ 0`, the block of `n` bytes at `p` live, mapped, not
+wrapping, its bytes memory a call may change along the dispatch that `PoolReady` does not read,
+none of the entry's live blocks `PR` keeps nor a line of the pool (`hblk`). After it the part's facts
+`X'` at `σ'` given the runtime's `RtPost` and every other live block kept (`hX`). -/
+theorem rl_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A B : Cut2} (hAp : Plain A)
+    (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hrsp : Sy.reg .rsp = some (.ptr 8 (-8))) {l : Label} (hl : l = "free")
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim : List (Nat × Nat × Nat)} (hok : callOk2 σs res resM A B p Sy lim [] [] = true) (hp : 26 ≤ p)
+    (hkeys : KeepsBase σs = true) (hres : (exOf res resM).all keyOk = true)
+    (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
+    (hlim : ∀ q ∈ lim, StackLim q = true) {n : Nat}
+    (hblk : ∀ σ, RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data → X σ g st.data → reg st1.data .rdi ≠ 0 →
+      (reg st1.data .rdi, n) ∈ σ.live ∧ Mapped st1.data.dmem (reg st1.data .rdi) n ∧
+        NoWrap (reg st1.data .rdi) n ∧
+        (∀ x, InRange (reg st1.data .rdi) n x →
+          (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x) ∧ ¬PoolFoot T pool wp cell sc x) ∧
+        (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ≠ (reg st1.data .rdi, n)) ∧
+        ∀ lines, PoolReady σ T pool wp cell { sc with lines := lines } st1.data.dmem → ∀ i < T,
+          0 < (lines i).2 → lineBlock (lines i) ≠ (reg st1.data .rdi, n))
+    (hX : ∀ σ σ' (G : BitVec 64 → Prop) (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data →
+      X σ g st.data → RtPost rt Sr σ σ' G st1.data st2.data →
+      (∀ b ∈ σ.live, b ≠ (reg st1.data .rdi, n) → b ∈ σ'.live) →
+      X' σ' (gC σs res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (gC σs res resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  subst hl
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAp.std hm hrsp
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  refine rl_callG hpre hS hSr hAp hAb hBp hA hm hrsp hpc hok hp hkeys hres hkeep hex
+    (by rw [List.append_nil]; exact hlim) fun σ hrt hx => ?_
+  refine ⟨_, _, hfree σ n, ⟨⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, ?_⟩, hm.df.trans hA.p.1.df⟩,
+    fun st2 ⟨⟨σ', hσ⟩, hdf⟩ => ?_⟩
+  · by_cases h0 : reg st1.data .rdi = 0
+    · exact .inl h0
+    · obtain ⟨hlv, hmap, hnw, -⟩ := hblk σ hrt hx h0
+      exact .inr ⟨hlv, hmap, hnw⟩
+  rcases hσ with ⟨-, hpost, hlv⟩ | ⟨h0, hpost, hlv⟩
+  · exact ⟨σ', _, fun _ => True, hpost, fun _ h => h.elim, fun _ h => h.elim, fun b hb _ => by rw [hlv]; exact hb,
+      fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
+      hX σ σ' _ st2 hrt hx hpost fun b hb _ => by rw [hlv]; exact hb⟩
+  · obtain ⟨-, -, -, hG, hF0, hFl⟩ := hblk σ hrt hx h0
+    have hkl : ∀ b ∈ σ.live, b ≠ (reg st1.data .rdi, n) → b ∈ σ'.live := fun b hb hne => by
+      rw [hlv]; exact (List.mem_erase_of_ne hne).mpr hb
+    exact ⟨σ', _, (· ≠ (reg st1.data .rdi, n)), hpost, fun x hx => .inr (hG x hx),
+      fun x hx _ => (hG x hx).1, hkl, hF0, hFl, hdf, hX σ σ' _ st2 hrt hx hpost hkl⟩
+
 end
 
 end
