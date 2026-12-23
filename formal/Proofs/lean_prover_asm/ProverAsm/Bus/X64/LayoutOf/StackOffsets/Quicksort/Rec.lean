@@ -199,7 +199,7 @@ theorem rec_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ 
   have hww := (ww_of_callOk2 hok).1
   have hkeep1 := keeps_leaf hpre hS hA hcA hregA.bornVS hm hww
   have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hrsp1 := rsp_at hA hcA hm a1
+  have hrsp1 := ScratchSort.rsp_at hA hcA hm a1
   have rdi1 : reg st1.data .rdi = reg m0 .rdi + BitVec.ofNat 64 (8 * (A ++ lft).length) := by
     rw [show reg st1.data .rdi = (add64 (.var 22) (mul8 (.var 32))).eval E from hm.regs .rdi _ a2,
       ev_add, ev_mul8]
