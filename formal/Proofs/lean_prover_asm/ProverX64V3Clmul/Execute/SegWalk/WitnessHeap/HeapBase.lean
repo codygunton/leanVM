@@ -68,7 +68,7 @@ def HbQ [Kraken.Labels] (c : HCtx) (σ2 : RtState) (h2 : SegHdrs) (tb2 : Option 
   match heapBaseS (M := SegMem GPow) (u32Arg m .rdx) c.s with
   | .ok (b, s') => post s' fun m' ↦
       WordAt m'.dmem (reg m .rdi) 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (reg m .rdi + 4#64) 4 b
-  | .error _ => ∃ s', s'.seg.rows = c.s.seg.rows ∧
+  | .error _ => ∃ s', s'.seg.rows = c.s.seg.rows ∧ s'.seg.own = c.s.seg.own ∧
       post s' fun m' ↦ ∃ t, WordAt m'.dmem (reg m .rdi) 4 t ∧ (t = 2 ∨ t = 3)
 
 /-- **At `heap_base`'s `Ok`**: the entry's ghosts, the cell within `MAX_CELLS`; `heapBaseS`'s
@@ -467,7 +467,7 @@ theorem hb_call (hHB : HeapBaseSpec c.rt c.S) (H : WitnessPre c rd r sp es)
   | error e =>
     rw [hhb] at hQ
     dsimp only at hQ
-    obtain ⟨s', hrows, hQ'⟩ := hQ
+    obtain ⟨s', hrows, -, hQ'⟩ := hQ
     obtain ⟨ce, hdf2, ⟨σ3, h3, tb3, hs3⟩, hw⟩ := post hQ'
     exact ⟨ce, (fun q hq ↦ by cases hq), fresh2_none (by decide),
       (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
