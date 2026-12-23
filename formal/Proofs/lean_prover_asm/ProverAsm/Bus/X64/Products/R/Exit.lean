@@ -271,12 +271,13 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         exact task_not_heapy hpre (.inr (.inr (.inl hx)))
     · have hs := pre_stack hpre
       have hS0 := hs.1
-      rcases hout with h | h | h | h
+      rcases hout with h | h | h | h | h
       · exact regions_not_own hpre (hRr i hi) h
       · rw [below_iff hs (by omega)] at h
         exact regions_not_stack hpre (hRr i hi) ((scratchRet_iff hs).mpr ⟨h.1, by omega⟩)
       · exact hF i hi h
       · exact line_not_regions hpre h hr (inRange_add_self hi)
+      · exact ParkerW.not_regions hpre h hr (inRange_add_self hi)
   · -- the alias: the result's pointer at 2912
     intro q hq
     simp only [cut2, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hq

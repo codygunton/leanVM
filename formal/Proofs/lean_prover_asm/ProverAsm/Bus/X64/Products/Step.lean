@@ -409,7 +409,6 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact .inr (unm x h)
     · exact hG' x h
 
-omit [Host] in
 /-- Memory a call may change at the entry (`RtMem`) or a block it may free (`taken`, of `freedB`) is
 the outer memory's or was not data memory. -/
 theorem rtMem_out {taken : List (BitVec 64 × Nat)} (htk : taken ⊆ freedB a) {x : BitVec 64}
@@ -418,7 +417,7 @@ theorem rtMem_out {taken : List (BitVec 64 × Nat)} (htk : taken ⊆ freedB a) {
   rcases h with (h | h | h) | ⟨r, hr, h⟩
   · exact .inl (.inl h)
   · exact .inr h
-  · exact .inl (.inr (.inr (.inr (line_blocks h))))
+  · exact .inl (Out.line (line_blocks h))
   · exact .inl (.inr (.inr (.inl ⟨r, htk hr, h⟩)))
 
 /-- A runtime call's footprint (`RtFoot`) or memory a call may change along the dispatch (`RtMem`,

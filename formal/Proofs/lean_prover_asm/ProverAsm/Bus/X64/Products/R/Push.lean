@@ -479,7 +479,7 @@ theorem fresh_born (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       · exact .inl (.inl h)
       · exact .inr h
       · exact .inl (.inr (.inr (.inl h)))
-      · exact .inl (.inr (.inr (.inr h)))
+      · exact .inl (Out.line h)
   refine ⟨hm, hnw, fun r2 b2 n2 hne hrb2 _ => ?_, fun h => absurd hrb h, fun _ i hi => ?_⟩
   · rcases Nat.lt_or_ge 24 r2 with h24 | h24
     · exact hown r2 b2 n2 hne h24 hrb2
