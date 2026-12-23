@@ -10,7 +10,7 @@ public import Elf.X64.Frame
 The soundness theorem's axioms; `push`/`pop`, 8-bit and 32-bit register writes, `bswap`,
 `cmp`/`setb`/`cmovb`, shifts and `shrd` by `%cl`, a rotation, a store read back by `movzbl`, and
 `ret` to the address popped; the carry of a shift by a literal, a load at a `cmov`-chosen
-address; a 32-bit shift of a carry bit as an index of 16-byte elements.
+address, also nested; a 32-bit shift of a carry bit as an index of 16-byte elements.
 -/
 
 namespace NativeRustcX64.Sym.Test.Small
@@ -100,6 +100,28 @@ example : (exec blk2 start2).map (fun r => (r.1.reg .rdx, r.1.reg .rbx)) =
       (.ite (.msb .W64 (.bin .shl .W64 (.reg .rdi) (.lit 61))) (.lit 1) (.lit 0))),
       some (.ite (.cmp .eq .W64 (.reg .rsi) (.lit 0)) (.load 1 8 8) (.load 0 8 8))) := by
   rw [blk2_exec]
+  rfl
+
+/-- A load at an address chosen by two `cmov`s, one inside the other. -/
+def blk4 : List Directive := [
+  .label "P",
+  ins (.cmp (R .rsi .W64) (.imm (.int64 0))),
+  ins (.cmovcc .z (.low .rax .W64) (R .rcx .W64)),
+  ins (.cmp (R .rdi .W64) (.imm (.int64 5))),
+  ins (.cmovcc .c (.low .rdx .W64) (R .rax .W64)),
+  ins (.mov (R .rbx .W64) (.regOrMem (.mem ⟨some (.reg .rdx), none, .int64 0⟩))),
+  ins (.ret : Operation .W64)]
+
+/-- RSP 32 bytes into region 0; RAX region 0's start, RCX region 1's, RDX 8 into region 1. -/
+def start4 : SState := init [64, 16] [(.rsp, .ptr 0 32), (.rax, .ptr 0 0), (.rcx, .ptr 1 0), (.rdx, .ptr 1 8)]
+
+sym_block blk4_exec := exec blk4 start4
+
+/-- The load is the conditional of the loads at the branches, the inner conditional's too. -/
+example : (exec blk4 start4).map (fun r => r.1.reg .rbx) =
+    some (some (.ite (.cmp .ult .W64 (.reg .rdi) (.lit 5))
+      (.ite (.cmp .eq .W64 (.reg .rsi) (.lit 0)) (.load 1 0 8) (.load 0 0 8)) (.load 1 8 8))) := by
+  rw [blk4_exec]
   rfl
 
 /-- `off(%rbx,%rax)`, the index unscaled. -/
