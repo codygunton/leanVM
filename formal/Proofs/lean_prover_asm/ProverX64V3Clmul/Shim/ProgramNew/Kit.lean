@@ -330,7 +330,7 @@ theorem tables_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {i : N
 theorem jt_safe (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {t : Label × List Label}
     (ht : t ∈ jumpTables) {i : Nat} (hi : i < 4 * t.2.length) :
     Safe σ0 S m0 cbl ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
+  obtain ⟨hoff, hmap, hap, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine ⟨⟨hmap i hi, hown i hi, not_scratch_of_offStack hS0 hS1 hoff hi⟩, fun h => ?_⟩
   refine not_inRegions_of hap hi ?_
