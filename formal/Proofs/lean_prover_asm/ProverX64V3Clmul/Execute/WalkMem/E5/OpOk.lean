@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Handler
+public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Rounds.Run
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Pre.InputWalks
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.ShuntNextSpec
@@ -40,7 +41,8 @@ variable [Host]
 loop: `ExecError::new`, `Mem::grow`, `Mem::conflict`, `Mem::spread`, `malloc`, `free`,
 `keccak_input`, `{closure#20}` (its fault), `place_value`, the placed write's iterator's `next`,
 `grow_one` for the `Vec<Lanes>` (200-byte elements), the placed cells' `Vec<u32>`
-(`do_reserve_and_handle`, 4-byte elements) and the `Krow` table's chunks' `Vec`. -/
+(`do_reserve_and_handle`, 4-byte elements), the `Krow` table's chunks' `Vec` and the unwritten
+reads' `Vec<u32>` (`Machine::read`'s `grow_one`). -/
 structure KeccakCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
   memGrow : MemGrowSpec rt S
@@ -55,6 +57,7 @@ structure KeccakCallees (rt : Runtime) (S : Nat) : Prop where
   lanesGrowOne : GrowOneSpecFor Pre.lanesGrowOneSym 200 8 rt S
   u32Reserve : ReserveSpecFor coreReserveSym 4 4 true rt S
   drowVecGrowOne : GrowOneSpecFor drowVecGrowOneSym 24 8 rt S
+  readsGrowOne : ReadsGrowOneSpec rt S
 
 /-- **The `KECCAK` handler but its inlined `keccak_f`**, from its callees' contracts: from the
 entry (3497) in `OpPre`, the machine reaches `OpPost` (an error exit or a stop on the way), or
