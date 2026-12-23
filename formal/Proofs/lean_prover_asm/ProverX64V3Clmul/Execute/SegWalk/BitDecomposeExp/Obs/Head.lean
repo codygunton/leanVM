@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs.Cell
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs.Model
-public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Ends
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Front
 import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Observe
 
 /-!
@@ -14,9 +14,11 @@ From the hint read again after `bounded_dlog` (`hintH`, the logarithm `n` at `48
 `nbits = 0` (250), or the shared `ExecError::new` (`errB`, the fault's tag in ghost `49`) and the
 error exit 9580.
 
+The tests and the fault's path are `ObsKit.Front`'s (`bits_run`, `afterHB_run`), this handler's
+cuts and walks their instances (`errPath`, `walkErrB`, `walkAfterErrB`).
+
 - `TCtx`: the handler's facts past the value's cell: its code, its callees, the hint's fields, the
   cell below `MAX_CELLS`, `nbits < 81`;
-- `errB_run`: from `errB`, the error exit 9580;
 - `head_at`, `head_run`: the head's `HeadAt`, then the loop to the next hint;
 - `reHB_run`, `afterHB_run`, `hintH_run`: from the hint read again after `heap_base`, from
   `heap_base`'s return, from the hint read again after `bounded_dlog`: the handler's end (`Done`).
@@ -33,11 +35,9 @@ open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF LPre AtP KeptG regions_
   hintF_leaf lookup_none)
 open ProverX64V3Clmul.Execute.SegWalk.PutEach (errExits kept putEachSeg)
 open ProverX64V3Clmul.Execute.SegWalk.GetKit (OW OD so sl so_seg_own observe_fst)
-open ProverX64V3Clmul.Execute.SegWalk.ObsKit (Done err_done next_done hint_val gOf_nk frame_edge
-  err_leafG err_exit PHB heapBase_leaf heapBase_own heapBase_rows tagC runC zeroC cellC nicheC
-  runHC tagC_eval runC_eval zeroC_eval cellC_eval nicheC_eval runHC_eval offH_eval bytes_eval
-  trunc_toNat bits_stack_ok bits_stack_err bits_heap_cell_err bits_heap_err bits_heap_ok
-  bits_heap_run_err)
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (Done next_done hint_val gOf_nk frame_edge PHB
+  heapBase_leaf tagC runC zeroC cellC tagC_eval runC_eval zeroC_eval cellC_eval offH_eval
+  bitsTag bitsOff bits_stack_ok)
 open ProverAsm.Model.Execute (Fault maxCells bitsBaseS heapBaseS inK)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
@@ -122,73 +122,22 @@ omit [Host] in
 theorem hdirty : ∀ x ∈ dirtyRs, (x.1 = 0 ∧ x.2.2 ≤ 2808) ∨ (x.1 = 1 ∧ x.2.2 ≤ 272) := by
   decide
 
-/-- **The hint's bytes are data memory** at a cut that re-opened it. -/
-theorem hint_mapped (H : HandlerPre c) {B : Cut2} (hrs : B.rs = PutKit.rs ++ [(50, 24)])
-    {g : Nat → BitVec 64} (hq : g 50 = c.q) {d : MachineData} :
-    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) → 2 ≤ r →
-      ∀ i < n, (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
-  intro r b n hb hr i hi
-  rw [regions_rs (k := k) hrs] at hb
-  rcases r with _ | _ | _ | r
-  · omega
-  · omega
-  · simp only [List.map_cons, List.map_nil, List.getElem?_cons_succ, List.getElem?_cons_zero,
-      Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    rw [hq]
-    exact H.hint.mapped i (by simp only [hintBytes]; omega)
-  · simp at hb
-
-/-- A cut over the frame and the segment alone: no region past the segment. -/
-theorem rs_none {B : Cut2} (hrs : B.rs = PutKit.rs) {g : Nat → BitVec 64} {d : MachineData} :
-    ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) → 2 ≤ r →
-      ∀ i < n, (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
-  intro r b n hb hr
-  rw [regions_rs (k := k) (B := B) (rest := []) (by rw [hrs, List.append_nil]),
-    List.getElem?_eq_none (by simp; omega)] at hb
-  cases hb
-
 /-! ## The bits' fault: the error exit 9580 -/
 
-/-- **From `errB`**, the fault's tag `tag` the low `u32` of ghost `49`, the machine stepped to
-`s'`: the shared `ExecError::new`, then the error exit 9580, or a stop entry. -/
-theorem errB_run (T : TCtx k c Sd value bits nbits) {s' : SegMem GPow} {Q : SegHdrs → Prop}
-    (hso : s'.seg.own = c.s.seg.own) {tag : Nat} (htag : tag < 2 ^ 32) (h5 : tag ≠ 5)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c) NoH errB
-      (fun g m ↦ PF XX fr s' Q g m ∧ (g 49).toNat % 2 ^ 32 = tag) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 9580) ∧
-      ErrOut c (fw c) kept s' (ErrStored c tag) st'.data) ∨ AtStop st') st := by
-  obtain ⟨hP, h49⟩ := hA.p
-  obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, htg⟩ := ok_errB
-  refine hA.walk T.hp wErrB ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  refine (err_leafG (os := []) (tag := tag) T.hE T.H.toPieceCore T.L.frIn (A := errB)
-    (B := afterErrB) (restA := []) rfl rfl rfl hA hP hso (rs_none rfl) (ObsKit.ogh hP.1).prog hm
-    hpc hok hlim (by decide) hcov hrsp hrdi hrcx hrsi htg ?_ htag h5 rfl rfl rfl
-    (by decide)).bind fun st2 h2 ↦ ?_
-  · show (UnOp.apply .trunc .W32 (g 49)).toNat % 2 ^ 32 = tag
-    rw [trunc_toNat, Nat.mod_mod]
-    exact h49
-  rcases h2 with h2 | h2
-  · exact h2.walk T.hp wAfterErrB ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _
-      (.inl ⟨hpc3, (err_exit (fwRs := fwRs) (A := afterErrB) (E := exitErrB) T.H.toHFrame h2 hm3
-        hpc3 ok_afterErrB.1 ok_afterErrB.2 rfl rfl rfl rfl rfl dirty_ok).2⟩), trivial⟩
-  · exact .done _ (.inr h2)
+omit [Host] in
+/-- The bits' fault's cuts and checks (`ObsKit.ErrPath`). -/
+theorem errPath : ObsKit.ErrPath errB afterErrB exitErrB wErrB.S0 wAfterErrB.S0 limErrB fwRs :=
+  ⟨rfl, rfl, rfl, ok_errB.1, ok_errB.2.1, by decide, ok_errB.2.2.1, ok_errB.2.2.2.1,
+    ok_errB.2.2.2.2.1, ok_errB.2.2.2.2.2.1, ok_errB.2.2.2.2.2.2.1, ok_errB.2.2.2.2.2.2.2, rfl, rfl,
+    rfl, ok_afterErrB.1, ok_afterErrB.2, rfl, rfl, rfl, rfl, rfl, dirty_ok⟩
 
-/-- **A bits' fault as the handler's end**: the model's fault, the machine with `c.s`'s rows. -/
-theorem errB_done (T : TCtx k c Sd value bits nbits) {s' : SegMem GPow} {Q : SegHdrs → Prop}
-    (hso : s'.seg.own = c.s.seg.own) (hrows : s'.seg.rows = c.s.seg.rows) {f : Fault}
-    (hres : RES = .error f) {tag : Nat} (htag : tag < 2 ^ 32) (h5 : tag ≠ 5)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c) NoH errB
-      (fun g m ↦ PF XX fr s' Q g m ∧ (g 49).toNat % 2 ^ 32 = tag) g st) :
-    Eventually (step1 Host.exe) (Done k c (fw c) RES) st :=
-  (errB_run T hso htag h5 hA).mono fun _ h ↦ h.elim
-    (fun h ↦ err_done (by decide) (by decide) h.1 hres hrows h.2) fun h ↦ .inr (.inr h)
+theorem walkErrB (hp : Placed code k) :
+    ObsKit.CallWalk k c errB wErrB.S0 execErrorNewLabel afterErrB.i :=
+  fun hA K ↦ hA.walk hp wErrB ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ K st1 hm hpc, trivial⟩
 
-/-- `OutOfMemory`'s tag, ghost `49` at `errB` from a leaf that sets it to `6`. -/
-theorem oom49 {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} :
-    (gOf σOom (A.envAt k g d) 49).toNat % 2 ^ 32 = 6 := rfl
+theorem walkAfterErrB (hp : Placed code k) :
+    ObsKit.JumpWalk k c afterErrB wAfterErrB.S0 exitErrB.i :=
+  fun hA K ↦ hA.walk hp wAfterErrB ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm, _, hpc⟩ ↦ K st3 hm hpc, trivial⟩
 
 /-! ## The loop's head -/
 
@@ -261,16 +210,6 @@ theorem next_end (T : TCtx k c Sd value bits nbits) {s' : SegMem GPow} {Q : SegH
     (hpc : st.pc = Host.addrOf (k + 250)) : Done k c (fw c) RES st :=
   .inl ⟨hpc, s', hres, next_done T.H.toHFrame T.L.frIn rfl (by decide) (by decide) dirty_ok hB⟩
 
-omit [Host] in
-/-- A ghost's low half, a `u32` below `2^32`. -/
-theorem trunc_ofNat [Kraken.Labels] {env : Env} {s : Sym} {b : Nat}
-    (h : s.eval env = BitVec.ofNat 64 b) (hb : b < 2 ^ 32) :
-    (Sym.un .trunc .W32 s).eval env = BitVec.ofNat 64 b := by
-  apply BitVec.eq_of_toNat_eq
-  show (UnOp.apply .trunc .W32 (s.eval env)).toNat = _
-  rw [trunc_toNat, h, toNat_ofNat_lt (by omega)]
-  exact Nat.mod_eq_of_lt hb
-
 /-! ## The hint again after `heap_base` -/
 
 /-- **From the hint read again after `heap_base`** (`reHB`), the heap's base `b` (ghost 49), the
@@ -310,12 +249,12 @@ theorem reHB_run (T : TCtx k c Sd value bits nbits) {s'' : SegMem GPow}
       ⟨by rw [gOf_nk (i := 28) rfl]; exact hN.1, by rw [gOf_nk (i := 29) rfl]; exact hN.2⟩
       h8 ?_
     show (Sym.un .trunc .W32 (.var 49)).eval (reHB.envAt k g st.data) = _
-    exact trunc_ofNat h49 (by unfold maxCells at hbb; omega)
+    exact ObsKit.trunc_ofNat h49 (by unfold maxCells at hbb; omega)
 
 /-! ## `heap_base`'s return -/
 
 /-- **Back from `heap_base`** of the pointer's cell `fp + p`, below `MAX_CELLS`: the error exit
-9580 on its fault or the run past `MAX_CELLS`, else the hint read again. -/
+9580 on its fault or the run past `MAX_CELLS`, else the hint read again (`ObsKit.afterHB_run`). -/
 theorem afterHB_run {p : Nat} (T : TCtx k c Sd value (.heap p) nbits) (hp : c.fp + p < maxCells)
     {n : Nat} (hn : n < 2 ^ 128) {x : K}
     (hk : inK (c.s.observe (c.fp + value)).1.word = .ok x)
@@ -325,94 +264,22 @@ theorem afterHB_run {p : Nat} (T : TCtx k c Sd value (.heap p) nbits) (hp : c.fp
       PHB (X c value (.heap p) nbits) fr (so (X c value (.heap p) nbits)) (c.fp + p) g m ∧
         NF n g ∧ g 35 = BitVec.ofNat 64 nbits) g st) :
     Eventually (step1 Host.exe)
-      (Done k c (fw c) (bitDecomposeExpM c.fp value (.heap p) nbits c.s)) st := by
-  obtain ⟨hPHB, hN, h35⟩ := hA.p
-  unfold PHB at hPHB
-  cases hres : heapBaseS (M := SegMem GPow) (c.fp + p) (so (X c value (.heap p) nbits)) with
-  | ok q =>
-    obtain ⟨b, s''⟩ := q
-    rw [hres] at hPHB
-    obtain ⟨hPF, h27, h27b, -⟩ := hPHB
-    have hown : s''.seg.own = c.s.seg.own := (heapBase_own hres).trans so_seg_own
-    have hrows : s''.seg.rows = c.s.seg.rows := (heapBase_rows hres).trans so_rows
-    have hb : b < 2 ^ 32 := by have := (g 27).isLt; rw [← h27b]; omega
-    have hA' := PutKit.at2_withP (P' := fun g m ↦ PF (X c value (.heap p) nbits) fr s''
-      (fun _ ↦ True) g m ∧ NF n g ∧ g 35 = BitVec.ofNat 64 nbits) hA ⟨hPF, hN, h35⟩
-    have hniche : nicheC.eval (afterHB.envAt k g st.data) = false := by
-      rw [nicheC_eval h27]; simp
-    have hrun := runHC_eval (j := 35) (env := afterHB.envAt k g st.data) h27b h35 hb T.nb32
-    refine hA.walk T.hp wAfterHB ⟨trivial, trivial, trivial, trivial⟩
-      ⟨fun st' ⟨_, hcd, _⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_,
-        trivial⟩
-    · have h : nicheC.eval (afterHB.envAt k g st.data) = true := hcd.1
-      rw [hniche] at h
-      cases h
-    · -- The run past `MAX_CELLS`: `errB`, `OutOfMemory`.
-      have h : (runHC 35).eval (afterHB.envAt k g st.data) = true := hcd.1
-      rw [hrun] at h
-      have hres' := bde_err T.ht hk hdl (bits_heap_run_err hp hres (of_decide_eq_true h))
-      have hB := frame_edge (B := errB) (σ := σOom) (P' := fun g m ↦ PF (X c value (.heap p) nbits)
-        fr s'' (fun _ ↦ True) g m ∧ (g 49).toNat % 2 ^ 32 = 6) T.L rfl rfl ⟨rfl, rfl, rfl⟩ rfl
-        hA' (fun h ↦ h.1) hown (lookup_none (ks := [49]) rfl (by decide)) ok_BRun.1
-        (by rw [List.append_nil]; exact ok_BRun.2) (by decide) hm hpc fun h ↦ ⟨h, oom49⟩
-      exact errB_done T hown hrows hres' (by decide) (by decide) hB
-    · -- The hint again.
-      have h : (runHC 35).eval (afterHB.envAt k g st.data) = false := hcd.1
-      rw [hrun] at h
-      have hbb : b + nbits ≤ maxCells := Nat.le_of_not_lt (of_decide_eq_false h)
-      have ho := ObsKit.ogh hPF.1
-      have h49 : gOf σBR (afterHB.envAt k g st.data) 49 = BitVec.ofNat 64 b := by
-        show (Sym.un (.bytes 4 4) .W64 (.var 27)).eval (afterHB.envAt k g st.data) = _
-        rw [bytes_eval]
-        show BitVec.ofNat 64 ((g 27).toNat / 2 ^ (8 * 4) % 2 ^ 32) = _
-        rw [show (8 : Nat) * 4 = 32 from rfl, h27b, Nat.mod_eq_of_lt hb]
-      have hB := hintF_leaf (B := reHB) (σ := σBR) (j := 50) (n := 24)
-        (P' := fun g m ↦ PF (X c value (.heap p) nbits) fr s'' (fun _ ↦ True) g m ∧ NF n g ∧
-          g 49 = BitVec.ofNat 64 b)
-        T.L T.H.toHandlerPre (restA := []) rfl rfl ⟨rfl, rfl, rfl⟩ (by decide) rfl rfl hA'
-        (fun h ↦ h.1) hown (lookup_none (ks := [49]) rfl (by decide))
-        (by rw [gOf_nk rfl]; exact ho.q) ok_BR.1 (by rw [List.append_nil]; exact ok_BR.2)
-        (by decide) hm hpc fun h ↦ ⟨h, ⟨by rw [gOf_nk (i := 28) rfl]; exact hN.1,
-          by rw [gOf_nk (i := 29) rfl]; exact hN.2⟩, h49⟩
-      exact reHB_run T hown hbb hn (bde_ok T.ht hk hdl (bits_heap_ok hp hres hbb)) hB
-  | error f =>
-    rw [hres] at hPHB
-    obtain ⟨s'', hrows0, hown0, hPF, t, ht, ht23⟩ := hPHB
-    have hown : s''.seg.own = c.s.seg.own := hown0.trans so_seg_own
-    have hrows : s''.seg.rows = c.s.seg.rows := hrows0.trans so_rows
-    have hres' := bde_err T.ht hk hdl (bits_heap_err (nbits := nbits) hp hres)
-    have hA' := PutKit.at2_withP (P' := PF (X c value (.heap p) nbits) fr s'' (fun _ ↦ True))
-      hA hPF
-    have hniche : nicheC.eval (afterHB.envAt k g st.data) = true := by
-      rw [nicheC_eval ht]; rcases ht23 with rfl | rfl <;> decide
-    refine hA.walk T.hp wAfterHB ⟨trivial, trivial, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hcd, _⟩ ↦ ?_, fun st' ⟨_, hcd, _⟩ ↦ ?_, trivial⟩
-    · -- `heap_base`'s fault: `errB`, its tag.
-      have h49 : (gOf σHBF (afterHB.envAt k g st.data) 49).toNat % 2 ^ 32 = t := by
-        show ((Sym.un (.bytes 0 4) .W64 (.var 27)).eval (afterHB.envAt k g st.data)).toNat %
-          2 ^ 32 = t
-        rw [bytes_eval]
-        show (BitVec.ofNat 64 ((g 27).toNat / 2 ^ (8 * 0) % 2 ^ 32)).toNat % 2 ^ 32 = t
-        rw [Nat.mul_zero, Nat.pow_zero, Nat.div_one, ht,
-          toNat_ofNat_lt (by rcases ht23 with rfl | rfl <;> decide)]
-        rcases ht23 with rfl | rfl <;> decide
-      have hB := frame_edge (B := errB) (σ := σHBF) (P' := fun g m ↦
-        PF (X c value (.heap p) nbits) fr s'' (fun _ ↦ True) g m ∧ (g 49).toNat % 2 ^ 32 = t)
-        T.L rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA' id hown (lookup_none (ks := [49]) rfl (by decide))
-        ok_BErr.1 ok_BErr.2 (by decide) hm hpc fun h ↦ ⟨h, h49⟩
-      exact errB_done T hown hrows hres' (by rcases ht23 with rfl | rfl <;> decide)
-        (by rcases ht23 with rfl | rfl <;> decide) hB
-    · have h : nicheC.eval (afterHB.envAt k g st.data) = false := hcd.2.1
-      rw [hniche] at h
-      cases h
-    · have h : nicheC.eval (afterHB.envAt k g st.data) = false := hcd.2.1
-      rw [hniche] at h
-      cases h
+      (Done k c (fw c) (bitDecomposeExpM c.fp value (.heap p) nbits c.s)) st :=
+  ObsKit.afterHB_run T.hE T.H.toHandlerPre T.L errPath (walkErrB T.hp) (walkAfterErrB T.hp)
+    (by decide) (by decide) rfl rfl ⟨rfl, rfl, rfl⟩ rfl ⟨rfl, rfl, rfl⟩ rfl rfl ok_BErr.1 ok_BErr.2
+    (by decide) ok_BRun.1 ok_BRun.2 ok_BR.1 ok_BR.2
+    (fun hA k0 k1 k2 ↦ hA.walk T.hp wAfterHB ⟨trivial, trivial, trivial, trivial⟩
+      ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ k0 st' hm hcd.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k1 st' hm hcd.1 hcd.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k2 st' hm hcd.1 hcd.2.1 hpc, trivial⟩)
+    (fun _ h ↦ h) hp T.nb32 so_seg_own so_rows (fun _ hb ↦ bde_err T.ht hk hdl hb)
+    (fun _ _ he hN ↦ ⟨by rw [he 28 (by decide)]; exact hN.1, by rw [he 29 (by decide)]; exact hN.2⟩)
+    (fun _ _ _ _ hbb hown _ hle hB ↦ reHB_run T hown hle hn (bde_ok T.ht hk hdl hbb) hB) hA
 
 /-! ## The hint again after `bounded_dlog` -/
 
 /-- **From the hint read again after `bounded_dlog`** (`hintH`), the logarithm `n`: the stack's
-run or `heap_base`, then the loop, the next hint or the error exit 9580. -/
+run or `heap_base`, then the loop, the next hint or the error exit 9580 (`ObsKit.bits_run`). -/
 theorem hintH_run (T : TCtx k c Sd value bits nbits) {n : Nat} (hn : n < 2 ^ 128) {x : K}
     (hk : inK (c.s.observe (c.fp + value)).1.word = .ok x)
     (hdl : LeanVM.Prover.Exec.boundedDlog x nbits = some n) {g : Nat → BitVec 64}
@@ -433,62 +300,30 @@ theorem hintH_run (T : TCtx k c Sd value bits nbits) {n : Nat} (hn : n < 2 ^ 128
   have h55 : (hintH.envAt k g st.data).vars 55 = BitVec.ofNat 64 c.fp := ho.fp
   have hoff := T.off32
   have hnb := T.nb32
-  have htag := tagC_eval (env := hintH.envAt k g st.data) h12 T.tag32
-  have hrun := runC_eval h55 h16 h8 (by omega)
-  have hzero := zeroC_eval h8 hnb
-  have hcell := cellC_eval h55 h16 (by omega)
-  have stack_of : tagC.eval (hintH.envAt k g st.data) = true → ∃ b, bits = .stack b := fun h ↦ by
-    rw [htag] at h
-    cases bits with
-    | stack b => exact ⟨b, rfl⟩
-    | heap q => exact absurd h (by simp [bitsTag])
-  have heap_of : tagC.eval (hintH.envAt k g st.data) = false → ∃ q, bits = .heap q := fun h ↦ by
-    rw [htag] at h
-    cases bits with
-    | stack b => exact absurd h (by simp [bitsTag])
-    | heap q => exact ⟨q, rfl⟩
-  have toErrB : ∀ {f : Fault}, RES = .error f → ∀ {S : SState} {st' : MachineState},
-      edgeOk2 σOom hintH errB 2 S [] = true → Match (hintH.envAt k g st.data) S st'.data →
-      st'.pc = Host.addrOf (k + errB.i) → Eventually (step1 Host.exe) (Done k c (fw c) RES) st' :=
-    fun {f} hres {S st'} hok hm hpc ↦ errB_done T so_seg_own so_rows hres (by decide) (by decide)
-      (frame_edge (B := errB) (σ := σOom) (P' := fun g m ↦ PF XX fr (so XX) (fun _ ↦ True) g m ∧
-        (g 49).toNat % 2 ^ 32 = 6) T.L rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA (fun h ↦ h.1) so_seg_own
-        (lookup_none (ks := [49]) rfl (by decide)) hok
-        (by rw [List.append_nil]; exact ok_HE.2.2) (by decide) hm hpc fun h ↦ ⟨h, oom49⟩)
-  refine hA.walk T.hp wHintH ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st1 ⟨hm, hcd, hpc⟩ ↦ ?_, trivial⟩
-  · -- A stack run past `MAX_CELLS`: `errB`.
-    obtain ⟨b, rfl⟩ := stack_of hcd.2.1
-    have h : runC.eval (hintH.envAt k g st.data) = true := hcd.1
-    rw [hrun] at h
-    simp only [bitsOff] at h
-    exact toErrB (bde_err T.ht hk hdl (bits_stack_err (of_decide_eq_true h))) ok_HE.1 hm hpc
+  refine ObsKit.bits_run T.hE T.H.toHandlerPre T.L errPath (walkErrB T.hp) (walkAfterErrB T.hp)
+    (by decide) (by decide) ⟨rfl, rfl, rfl⟩ rfl (restA := [(50, 24)]) rfl rfl ok_HE.1 ok_HE.2.1
+    (by rw [List.append_nil]; exact ok_HE.2.2) (Z := exitNext) (Hd := headO) (C := afterHB)
+    (tC := tagC) (rC := runC) (zC := zeroC) (cC := cellC)
+    (fun hA k0 k1 k2 k3 k4 ↦ hA.walk T.hp wHintH ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
+      ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ k0 st' hm hcd.1 hcd.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k1 st' hm hcd.1 hcd.2.1 hcd.2.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k2 st' hm hcd.1 hcd.2.1 hcd.2.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k3 st' hm hcd.1 hcd.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k4 st' hm hcd.1 hcd.2.1 hpc, trivial⟩)
+    (fun _ h ↦ h) so_seg_own so_rows (fun _ hb ↦ bde_err T.ht hk hdl hb) hA (fun h ↦ h.1)
+    (tagC_eval h12 T.tag32) (runC_eval h55 h16 h8 (by omega)) (zeroC_eval h8 hnb)
+    (cellC_eval h55 h16 (by omega)) ?_ ?_ ?_
   · -- `nbits = 0` on the stack: the next hint.
-    obtain ⟨b, rfl⟩ := stack_of hcd.2.2.1
-    have h : runC.eval (hintH.envAt k g st.data) = false := hcd.2.1
-    rw [hrun] at h
-    simp only [bitsOff] at h
-    have hz : zeroC.eval (hintH.envAt k g st.data) = true := hcd.1
-    rw [hzero] at hz
-    have h0 : nbits = 0 := of_decide_eq_true hz
-    have hres := bde_ok T.ht hk hdl (bits_stack_ok (Nat.le_of_not_lt (of_decide_eq_false h)))
+    rintro b rfl h0 hbb st' hm hpc
     have hB := frame_edge (B := exitNext) (σ := [])
       (P' := PF (X c value (.stack b) nbits) fr (so (X c value (.stack b) nbits)) fun _ ↦ True) T.L
       rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA (fun h ↦ h.1) so_seg_own
       (lookup_none (ks := []) rfl (by decide)) ok_HX.1 ok_HX.2 (by decide) hm hpc id
     refine .done _ (next_end T hB ?_ hpc)
-    rw [hres, h0]
+    rw [bde_ok T.ht hk hdl (bits_stack_ok hbb), h0]
     rfl
   · -- The stack's run: the loop.
-    obtain ⟨b, rfl⟩ := stack_of hcd.2.2.1
-    have h : runC.eval (hintH.envAt k g st.data) = false := hcd.2.1
-    rw [hrun] at h
-    simp only [bitsOff] at h
-    have hbb : c.fp + b + nbits ≤ maxCells := Nat.le_of_not_lt (of_decide_eq_false h)
-    have hz : zeroC.eval (hintH.envAt k g st.data) = false := hcd.1
-    rw [hzero] at hz
-    have hn0 : 0 < nbits := Nat.pos_of_ne_zero (of_decide_eq_false hz)
+    rintro b rfl hn0 hbb st' hm hpc
     have hB := frame_edge (B := headO) (σ := σHS)
       (P' := PF (X c value (.stack b) nbits) fr (so (X c value (.stack b) nbits)) fun _ ↦ True) T.L
       rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA (fun h ↦ h.1) so_seg_own
@@ -498,25 +333,12 @@ theorem hintH_run (T : TCtx k c Sd value bits nbits) {n : Nat} (hn : n < 2 ^ 128
       ⟨by rw [gOf_nk (i := 28) rfl]; exact hN.1, by rw [gOf_nk (i := 29) rfl]; exact hN.2⟩
       h8 ?_
     show (Sym.un .trunc .W32 ObsKit.offH).eval (hintH.envAt k g st.data) = _
-    exact trunc_ofNat (offH_eval h55 h16) (by unfold maxCells at hbb; omega)
-  · -- The heap pointer's cell past `MAX_CELLS`: `errB`.
-    obtain ⟨q, rfl⟩ := heap_of hcd.2.1
-    have h : cellC.eval (hintH.envAt k g st.data) = true := hcd.1
-    rw [hcell] at h
-    have hge : maxCells ≤ c.fp + q := by
-      simp only [bitsOff, Bool.not_eq_true'] at h
-      exact Nat.le_of_not_lt (of_decide_eq_false h)
-    exact toErrB (bde_err T.ht hk hdl (bits_heap_cell_err hge)) ok_HE.2.1 hm hpc
+    exact ObsKit.trunc_ofNat (offH_eval h55 h16) (by unfold maxCells at hbb; omega)
   · -- `heap_base`.
-    obtain ⟨q, rfl⟩ := heap_of hcd.2.1
-    have h : cellC.eval (hintH.envAt k g st.data) = false := hcd.1
-    rw [hcell] at h
-    have hq : c.fp + q < maxCells := by
-      simp only [bitsOff, Bool.not_eq_false'] at h
-      exact of_decide_eq_true h
+    rintro q rfl hq st1 hm hpc
     obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrsi, hrdx⟩ := ok_HB
     refine (heapBase_leaf (B := afterHB) (cell := c.fp + q) T.hHB T.L (restA := [(50, 24)]) rfl
-      rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hP so_seg_own (hint_mapped T.H.toHandlerPre rfl ho.q)
+      rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hP so_seg_own (ObsKit.hint_mapped T.H.toHandlerPre rfl ho.q)
       ⟨104, by decide, by decide⟩ (lookup_none (ks := [35]) rfl (by decide)) hok hlim hcov hrsp
       hrdi hrsi hrdx ?_ hm hpc (R := fun g' ↦ NF n g' ∧ g' 35 = BitVec.ofNat 64 nbits)
       fun d2 ↦ ⟨⟨by rw [ObsKit.gC_hb (by decide) (by decide) rfl]; exact hN.1,

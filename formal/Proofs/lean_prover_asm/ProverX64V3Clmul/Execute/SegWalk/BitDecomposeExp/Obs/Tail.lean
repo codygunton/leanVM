@@ -107,7 +107,7 @@ theorem errK_done (T : TCtx k c Sd value bits nbits) {f : Fault} (hres : RES = .
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi⟩ := ok_errK
   refine hA.walk T.hp wErrK ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine (err_leafG (os := []) (tag := 2) T.hE T.H.toPieceCore T.L.frIn (A := errK)
-    (B := afterErrK) (restA := []) rfl rfl rfl hA hP so_seg_own (rs_none rfl)
+    (B := afterErrK) (restA := []) rfl rfl rfl hA hP so_seg_own (ObsKit.rs_none rfl)
     (ObsKit.ogh hP.1).prog hm hpc hok hlim (by decide) hcov hrsp hrdi hrcx hrsi ok_errK_tag rfl
     (by decide) (by decide) rfl rfl rfl (by decide)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
@@ -127,7 +127,7 @@ theorem errD_done (T : TCtx k c Sd value bits nbits) {f : Fault} (hres : RES = .
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrcx, hrsi, htg⟩ := ok_errD
   refine hA.walk T.hp wErrD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine (err_leafG (os := []) (tag := 3) T.hE T.H.toPieceCore T.L.frIn (A := errD)
-    (B := afterErrD) (restA := []) rfl rfl rfl hA hP so_seg_own (rs_none rfl)
+    (B := afterErrD) (restA := []) rfl rfl rfl hA hP so_seg_own (ObsKit.rs_none rfl)
     (ObsKit.ogh hP.1).prog hm hpc hok hlim (by decide) hcov hrsp hrdi hrcx hrsi htg rfl
     (by decide) (by decide) rfl rfl rfl (by decide)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
@@ -190,7 +190,7 @@ theorem hintD_run (T : TCtx k c Sd value bits nbits)
   obtain ⟨hok, hlim, hcov, hrsp, hrdi, hrsi, hrdx⟩ := ok_dlog
   refine hA.walk T.hp wHintD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine (ObsKit.dlog_leaf T.hD T.hSd T.L (A := hintD) (B := afterDlog) (restA := [(50, 24)]) rfl
-    rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hPF so_seg_own (hint_mapped T.H.toHandlerPre rfl ho.q)
+    rfl rfl ⟨rfl, rfl, rfl⟩ rfl hA hPF so_seg_own (ObsKit.hint_mapped T.H.toHandlerPre rfl ho.q)
     (j := 856) (by decide) (by decide) ⟨64, by decide, by decide⟩
     (lookup_none (ks := []) rfl (by decide)) hok hlim hcov hrsp hrdi hrsi hrdx
     (x := (sl XX).1.word.c0) (nbits := nbits) ?_ ?_ hm hpc (R := fun _ ↦ True)

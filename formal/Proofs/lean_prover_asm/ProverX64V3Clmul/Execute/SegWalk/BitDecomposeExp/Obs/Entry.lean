@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Err
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Front
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
 public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Arith
@@ -29,20 +30,11 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH toNat_ofNat_lt wordAt_lt niche_ne)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF AtP LPre ExOk)
-open ProverX64V3Clmul.Execute.SegWalk.ObsKit (OPre EntryShape)
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (OPre EntryShape bitsTag bitsOff)
 open ProverAsm.Model.Execute (maxCells)
 open LeanVM.Prover
 
 @[expose] public section
-
-/-- The bits' destination's tag (`0` stack, `1` heap) and offset, as the hint stores them. -/
-def bitsTag : Exec.BitsDest → Nat
-  | .stack _ => 0
-  | .heap _ => 1
-
-def bitsOff : Exec.BitsDest → Nat
-  | .stack b => b
-  | .heap p => p
 
 /-- **The hint's fields**: the value (`4`, ghost 60), `nbits` (`8`, 61), the bits' tag (`12`, 62)
 and offset (`16`, 63), each a `u32`. -/

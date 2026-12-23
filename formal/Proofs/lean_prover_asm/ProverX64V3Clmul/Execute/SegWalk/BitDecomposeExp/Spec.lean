@@ -21,6 +21,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.BitDecomposeExp.Obs
+open ProverX64V3Clmul.Execute.SegWalk.ObsKit (bitsTag bitsOff)
 open LeanVM.Prover (Exec.BitsDest)
 
 public section
