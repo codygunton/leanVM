@@ -138,6 +138,8 @@ structure PushDone [Host] (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs
   bound : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s0.r.steps + 17 ∧
     s0.r.steps < ProverAsm.Model.Execute.maxSteps
   inr : ∀ i < 17, cellOf offs s0.r.fp i < maxCells
+  fill : WordAt m.dmem (c.slot 2072) 8
+    (ProverAsm.Model.Execute.keccakFill f (readLimbs s0.mem offs s0.r.fp)).lane.toNat
 
 end
 
@@ -307,7 +309,8 @@ theorem push_ok (hpl : Placed ExecuteMem.code k)
           keepW (by decide) (by decide) hent.w1348⟩,
         keepW (by decide) (by decide) hD.out, keepW (by decide) (by decide) hD.pb, hD.reads,
         hD.input, fun i hi ↦ keepW (by omega) (by decide) (hD.at464 i hi),
-        fun i hi ↦ keepW (by omega) (by decide) (hD.at752 i hi), hD.bound, hD.inr⟩
+        fun i hi ↦ keepW (by omega) (by decide) (hD.at752 i hi), hD.bound, hD.inr,
+        keepW (by decide) (by decide) hD.fill⟩
     obtain ⟨h1, h2, h3⟩ := kWords_lay c s0 w hw
     exact keepW (by omega) h2 (hD.words w hw)
   rcases hpc with ⟨hpc, hne⟩ | ⟨hpc, hfull⟩

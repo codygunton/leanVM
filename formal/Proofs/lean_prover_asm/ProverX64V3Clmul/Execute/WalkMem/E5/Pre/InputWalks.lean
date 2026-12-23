@@ -97,8 +97,8 @@ public theorem inR_eq : run code jt [7916, 4214, 4217] 4165 sNone =
   wInR
 
 /-- **The result's leaves**: `Err`'s nothing written, RSP `R`; `Ok`'s the lanes (from `472(%rsp)`)
-to `464(%rsp)` and `752(%rsp)` (and to `1024(%rsp)`, within `inLim`), RBX the `Vec<Lanes>`'s
-length, RAX its address, RSP `R`. -/
+to `464(%rsp)` and `752(%rsp)` (and to `1024(%rsp)`, within `inLim`), the fill (from `672(%rsp)`,
+the result's `208`) to `2072(%rsp)`, RBX the `Vec<Lanes>`'s length, RAX its address, RSP `R`. -/
 public theorem inR_leaves : (writesWithin wInR.S0 [] = true ∧ wInR.S0.reg .rsp = some (.ptr 0 8)) ∧
     (writesWithin wInR.S1 inLim = true ∧ frameFree false [] inLim = true ∧
       wInR.S1.reg .rsp = some (.ptr 0 8) ∧ wInR.S1.reg .rbx = some (.load 4 16 8) ∧
@@ -106,7 +106,9 @@ public theorem inR_leaves : (writesWithin wInR.S0 [] = true ∧ wInR.S0.reg .rsp
       (List.range 25).all (fun l ↦ (List.range 8).all fun t ↦
         decide (findWrite 0 (472 + 8 * l + t) wInR.S1.mem = some (.load 0 (480 + 8 * l) 8, t)) &&
         decide (findWrite 0 (760 + 8 * l + t) wInR.S1.mem = some (.load 0 (480 + 8 * l) 8, t))) =
-        true) := by
+        true ∧
+      (List.range 8).all (fun t ↦
+        decide (findWrite 0 (2080 + t) wInR.S1.mem = some (.load 0 680 8, t))) = true) := by
   decide +kernel
 
 /-- **`{closure#20}`'s call** (`wInE`): the return address the only write; RDI `1680(%rsp)`, RSI

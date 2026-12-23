@@ -167,6 +167,8 @@ structure InputDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (offs : Lis
   inr : ∀ i < 17, cellOf offs s0.r.fp i < maxCells
   rbx : reg m .rbx = BitVec.ofNat 64 s0.ks.size
   rax : reg m .rax = c.la
+  fill : WordAt m.dmem (c.slot 2072) 8
+    (ProverAsm.Model.Execute.keccakFill f (readLimbs s0.mem offs s0.r.fp)).lane.toNat
 
 /-! ## Frame bookkeeping -/
 
@@ -356,7 +358,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     have h4 := wordAt_low (n := 4) (m := 4) hw
     rw [Nat.mod_eq_of_lt (by omega)] at h4
     exact eq32_one_eval (slot_load (o := 464) h4) (by omega)
-  obtain ⟨⟨hmE, hrspE⟩, hwwO, hffO, hrspO, hrbxO, hraxO, hcp⟩ := inR_leaves
+  obtain ⟨⟨hmE, hrspE⟩, hwwO, hffO, hrspO, hrbxO, hraxO, hcp, hcpF⟩ := inR_leaves
   -- The `Ok` leaf: the lanes copied from the result to `464(%rsp)` and `752(%rsp)`.
   have hcopy : ∀ l < 25, ∀ t < 8,
       findWrite 0 (472 + 8 * l + t) wInR.S1.mem = some (.load 0 (480 + 8 * l) 8, t) ∧
@@ -409,7 +411,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
         keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hent.w1348⟩,
       keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hL.out,
       keep3 (by decide) (by decide) (by decide) (by decide) (by decide) hL.pb, hreads, hki,
-      fun l hl ↦ ?_, fun l hl ↦ ?_, hL.bound, hL.inr, ?_, ?_⟩
+      fun l hl ↦ ?_, fun l hl ↦ ?_, hL.bound, hL.inr, ?_, ?_, ?_⟩
     · have hw' := hL.words w hw
       simp only [kWords, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -426,6 +428,17 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     · exact (hm3.regs .rbx _ hrbxO).trans (la_load hlanes.2.2.1)
     · exact (hm3.regs .rax _ hraxO).trans ((eval_ptr
         (c.env_base_fixed st2.data [] [] 0 (j := 4) (r := (c.la, 24)) rfl) 0).trans (by simp))
+    · -- The fill, from the result's `208` (`672(%rsp)`) to `2072(%rsp)`.
+      have hw := hres.2.2
+      rw [hrdi, slot_off] at hw
+      have hv : ((Sym.load 0 680 8).eval env2).toNat =
+          (ProverAsm.Model.Execute.keccakFill fl (readLimbs s0.mem offs s0.r.fp)).lane.toNat := by
+        show (env2.load 0 (672 + 8) 8).toNat = _
+        rw [slot_load (o := 672) hw, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (UInt64.toNat_lt _)]
+      have h := E2.FieldLimbs.Match.slotWord hm3 hb0₂ (o := 2072) (by decide) fun i hi ↦ by
+        have := List.all_eq_true.mp hcpF i (List.mem_range.mpr hi)
+        simpa only [decide_eq_true_eq] using this
+      rwa [hv] at h
   refine walk_then hpl inR_eq hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩

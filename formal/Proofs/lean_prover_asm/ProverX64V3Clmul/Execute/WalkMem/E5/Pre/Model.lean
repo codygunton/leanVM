@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Execute.Model
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Model
+public import ProverAsm.Model.Execute.MemFacts
 
 /-!
 # The model's `KECCAK` step, before the permutation
@@ -171,6 +172,35 @@ theorem keccakReads_err (m : Mem T) (l : List Nat) {j : Nat} (hj : j < l.length)
   split
   · rfl
   · contradiction
+
+/-- **A read's word is the cell's**: reads change the cells' states and counts, not their words. -/
+theorem readsAll_word (x : Mem T) : ∀ (l : List Nat) (i : Nat) (hi : i < l.length),
+    ((readsAll x l).1[i]'(by rw [readsAll_length]; exact hi)).1 = (x.cells l[i]).word
+  | [], i, hi => absurd hi (by simp)
+  | c :: l, 0, _ => read_fst
+  | c :: l, i + 1, hi => by
+    show ((readsAll (x.read c).2.2 l).1[i]'(by rw [readsAll_length]; simpa using hi)).1 = _
+    rw [readsAll_word (x.read c).2.2 l i (by simpa using hi), read_cells]
+    simp only [List.getElem_cons_succ]
+    split <;> simp_all
+
+/-- **The reads' limbs are the words' (`Mem.word`)**, where every cell at or past `used` is
+unwritten (word `0`): `Mem.word` is `0` there, a read (which covers the cell first) the cell's. -/
+theorem readsAll_limbs (x : Mem T) (l : List Nat) (hW : ∀ a, x.used ≤ a → (x.cells a).word = 0) :
+    (readsAll x l).1.map (fun p ↦ (p.1.c0, p.1.c1)) =
+      l.map fun c ↦ ((x.word c).c0, (x.word c).c1) := by
+  apply List.ext_getElem (by simp [readsAll_length])
+  intro i h1 h2
+  simp only [List.getElem_map]
+  have hi : i < l.length := by simpa using h2
+  rw [readsAll_word x l i hi]
+  have e : x.word l[i] = (x.cells l[i]).word := by
+    unfold Mem.word Mem.covered
+    by_cases hu : l[i] < x.used
+    · simp only [hu, ↓reduceIte]
+    · simp only [hu, ↓reduceIte]
+      exact (hW _ (Nat.le_of_not_lt hu)).symm
+  rw [e]
 
 /-! ## The op -/
 
