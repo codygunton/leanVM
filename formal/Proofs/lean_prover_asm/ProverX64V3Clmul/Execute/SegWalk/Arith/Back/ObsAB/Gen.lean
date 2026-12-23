@@ -217,7 +217,7 @@ theorem callOk2_writes {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
 
 /-- **After `over(x)`**, at a cell's cut: `Gh`, `MulMid` at the slot's machine, region 2 (ghost
 63) RAX's cell, holding the slot's cell. -/
-def QO [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
+@[expose] def QO [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (s0.slot x).2 d ∧ g 63 = reg d .rax ∧
     CellAt d.dmem (g 63) (s0.slot x).1
@@ -282,7 +282,7 @@ theorem AtP.callOver (hO : OverSpec r.c.rt r.c.S) (P : r.Pre) (hA : AtP k r A Q 
 /-! ## `grow_one<Event>`'s call -/
 
 /-- **The events' room** at a cut: `Gh`, `MulMid`, the capacity at `0(sa)` above the length. -/
-def QG [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (g : Nat → BitVec 64) (d : MachineData) :
+@[expose] def QG [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac s0 d ∧
     ∃ cap, WordAt d.dmem r.c.sa 8 cap ∧ s0.seg.events.size < cap

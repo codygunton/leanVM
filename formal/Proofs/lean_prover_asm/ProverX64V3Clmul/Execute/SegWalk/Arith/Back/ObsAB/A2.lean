@@ -40,6 +40,10 @@ def QC [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (s0.slot x).2 d ∧ CellAt d.dmem (g 63) (s0.slot x).1 ∧
     low .W8 (g 65) = if !(s0.own x) then 1#8 else 0#8
 
+/-- After `over(aa)` (`OA`, 6299): `QO`, BL `1`, `a` not own. -/
+def QOA [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  QO r r.s r.aa g d ∧ low .W8 (g 65) = 1#8 ∧ r.s.own r.aa = false
+
 end
 
 public section
@@ -86,6 +90,108 @@ theorem from_PA2 (hp : Placed code k) (P : r.Pre) (hA : AtP k r PA2 (QPA2 r) g s
     exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
   · show low .W8 (g 65) = _
     rw [hbl, hown]; rfl
+
+omit [Host] in
+theorem u32_of_lo {v : BitVec 64} {c : Nat} (hc : c < 2 ^ 32)
+    (h : v = BitVec.ofNat 64 c) : ((v.setWidth 32).toNat) = c := by
+  subst h
+  rw [BitVec.toNat_setWidth, toNat_ofNat_lt (by omega)]
+  exact Nat.mod_eq_of_lt hc
+
+/-- **From `E2`**: BL the second range's test; in it, the page's bound and its slot (`PA2`) or the
+bounds panic; outside, `Segment::over` (`OA`). -/
+theorem from_E2 (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
+    (hA : AtP k r E2 (QE2 r) g st) {T : MachineState → Prop}
+    (hstop : ∀ st', AtStop st' → T st')
+    (hPA2 : ∀ {g' st'}, AtP k r PA2 (QPA2 r) g' st' → Eventually (step1 Host.exe) T st')
+    (hOA : ∀ {g' st'}, AtP k r OA (QOA r) g' st' → Eventually (step1 Host.exe) T st') :
+    Eventually (step1 Host.exe) T st := by
+  obtain ⟨hg, M, hout1⟩ := hA.p
+  obtain ⟨σ1, h1, tb1, H, hF⟩ := M.held
+  have W := segWords H
+  have hx : Lo32 ((E2.envAt k g st.data).vars 12) r.aa := lo_aa P hA
+  obtain ⟨hlo, hhi, hlo', hhi'⟩ := own2_loads (k := k) E2_ok hg M
+  have hbl := bl_eval hx (.reg .rax) hlo hhi hlo' hhi'
+  have hblow := bl_low hx (.reg .rax) hlo hhi hlo' hhi'
+  have hown := own_eq (s := r.s) hout1
+  rw [← hown] at hbl hblow
+  have hn := nat_lt_of_wordAt8 W.2.1
+  have hpage := pageLt_eval hx (seg_load (k := k) (A := E2) E2_ok.rs hg W.2.1) hn
+  have hpt : (Sym.load 1 72 8).eval (E2.envAt k g st.data) = r.c.pgt := by
+    rw [seg_load E2_ok.rs hg W.1, ofNat_toNat]
+  refine hA.walk hp wE2 ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
+  · -- own, the page past the table: the bounds panic
+    obtain ⟨hm, -, hpc⟩ := hl
+    exact (panic_leaf hp hA E2_ok.rs hg hF.mapped hF.noWrap hm panic_rsp.2.1 hpc).mono
+      fun _ h ↦ hstop _ h
+  · -- own, the page in range: its slot
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have h0 : (SBool.not (SBool.cmp .ult .W64 (hiS 12) (.load 1 80 8))).eval
+        (E2.envAt k g st.data) = false := hc.1
+    have h1' : (SBool.not (.cmp .eq .W8 (blS 12 (.reg .rax)) (.lit 1))).eval
+        (E2.envAt k g st.data) = true := hc.2.1
+    simp only [SBool.eval] at h0
+    rw [show (CmpOp.apply .ult .W64 ((hiS 12).eval (E2.envAt k g st.data))
+      ((Sym.load 1 80 8).eval (E2.envAt k g st.data))) = decide (r.aa / 65536 < r.c.n)
+      from hpage] at h0
+    have hi : r.aa / 65536 < r.c.n := by simpa using h0
+    have ho : r.s.own r.aa = true := by rw [← hbl]; exact h1'
+    have hsame := leaf_none hA hm wr_none.2.2.2.2.2.1
+    have h60 : gOf ((65, blS 12 (.reg .rax)) :: σslot 12) (E2.envAt k g st.data) 60 =
+        r.c.pgt + BitVec.ofNat 64 (8 * (r.aa / 65536)) := slotS_eval hx hpt
+    refine hPA2 (AtP.toNew hA E2_ok PA2_ok hg hm hpc ok_E2_PA2.1 ⟨rfl, rfl, rfl, rfl⟩ h60
+      (slot_region H hF hi) (slot_alias rfl rfl (by rw [gOf_var rfl]; exact hx) hpt h60)
+      fun hr hdf h12 hbp ↦ ⟨gh_of hg ⟨rfl, rfl, rfl, rfl⟩,
+        MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp,
+        ho, hi, h60, ?_⟩)
+    show low .W8 ((blS 12 (.reg .rax)).eval (E2.envAt k g st.data)) = 0#8
+    rw [hblow, ho]; rfl
+  · -- not own: `Segment::over`
+    obtain ⟨hm, hc, hpc⟩ := hl
+    have h1' : (SBool.not (.cmp .eq .W8 (blS 12 (.reg .rax)) (.lit 1))).eval
+        (E2.envAt k g st.data) = false := hc.1
+    have ho : r.s.own r.aa = false := by rw [← hbl]; exact h1'
+    have hok := ok_E2_OA.1
+    have hrsp := ok_E2_OA.2.2.1
+    have hrdi := ok_E2_OA.2.2.2.1
+    have hrsi := ok_E2_OA.2.2.2.2
+    have hk := call_keep wE2.S2 List.mem_cons_self
+    have hc32 : r.aa < 2 ^ 32 := hx.lt
+    have hsi : u32Arg st1.data .rsi = r.aa :=
+      u32_of_lo hc32 ((hm.regs .rsi _ hrsi).trans (trunc32_eval hx))
+    exact AtP.callOver hO P hA E2_ok OA_ok hg M hm hpc hok ⟨rfl, rfl, rfl, rfl⟩ (by decide)
+      hrsp hk.1 hk.2 hrdi ho hsi rfl
+      (fun st2 hB ↦ hOA (hB.withQ ⟨hB.p, by
+        rw [gC_sv (by decide) rfl, hblow, ho]; rfl, ho⟩))
+      fun st2 h ↦ .done _ (hstop _ h)
+
+/-- **From `OA`**: the cell. -/
+theorem from_OA (hp : Placed code k) (P : r.Pre) (hA : AtP k r OA (QOA r) g st)
+    {T : MachineState → Prop}
+    (hnext : ∀ {g' st'}, AtP k r CA (QC r r.s r.aa) g' st' → Eventually (step1 Host.exe) T st') :
+    Eventually (step1 Host.exe) T st := by
+  have hQ : QOA r g st.data := hA.p
+  obtain ⟨hQO, hbl, ho⟩ := hQ
+  obtain ⟨hg, M, -, hcell⟩ := hQO
+  refine hA.walk hp wOA ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
+  have hsame := leaf_none hA hm wr_none.2.2.2.2.2.2.2.1
+  have hg' : r.Gh (gOf [] (OA.envAt k g st.data)) := gh_of hg ⟨rfl, rfl, rfl, rfl⟩
+  have h63 : gOf [] (OA.envAt k g st.data) 63 = g 63 := gOf_var rfl
+  have h65 : gOf [] (OA.envAt k g st.data) 65 = g 65 := gOf_var rfl
+  have hfr := fresh_le (B := CA) (d := st1.data) (g' := gOf [] (OA.envAt k g st.data))
+    (p := 3) (by decide)
+  have hok : edgeOk2 [] OA CA 3 wOA.S0 OA.dirty = true := ok_OA_CA.1
+  have hB := AtP.step (B := CA) (Q' := QC r r.s r.aa) (σ := []) (p := 3) hA hm hpc hok OA_ok CA_ok hfr
+    (no_alias rfl) hg' fun hr hdf h12 hbp ↦ by
+      refine ⟨hg', ?_, ?_, ?_⟩
+      · exact MulMid.frame P.op M (leaf_kept' hA hm) (fun p _ ↦ hsame p) hr (hdf.trans M.df) h12 hbp
+      · rw [h63]
+        exact ProverX64V3Clmul.Execute.SegWalk.CellAt.agree hcell fun i _ ↦ hsame _
+      · rw [h65, ho]
+        exact hbl
+  exact hnext hB
 
 end
 
