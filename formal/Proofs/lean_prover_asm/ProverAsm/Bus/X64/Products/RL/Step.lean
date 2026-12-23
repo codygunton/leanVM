@@ -357,7 +357,7 @@ under ghosts `σ` that keep the base ones and `PR`'s; the part's own facts carri
 theorem rl_leafT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAp : Plain A) (hBp : Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
@@ -367,7 +367,7 @@ theorem rl_leafT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
     (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff)
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines σr st'.data → X σr g st.data → X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
@@ -435,7 +435,7 @@ theorem load4_zero {env : Env} {r off : Nat} (h : WordAt env.mem0 (env.base r + 
 theorem onceOff_dead {A : Cut2} (hAs : Std A)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {cs : List (SBool × Bool)} (hc : onceOff cs = true) : ¬CondsOk (A.envAt k g st.data) cs := by
   intro hok
   obtain ⟨σ, -, -, ⟨lines, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -⟩, -⟩, -⟩, -, -⟩ := hA.p.2.rt

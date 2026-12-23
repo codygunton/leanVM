@@ -189,12 +189,12 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     · rw [Option.isNone_iff_eq_none.mp h] at hmap
       cases hmap
     · exact hsp _ ⟨lineBlock (sc.lines i), List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-        List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩ ⟨_, hin, hself⟩
+        List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩ ⟨_, List.mem_append_left _ hin, hself⟩
   · rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩
     · exact (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hD).2.2.2
         ⟨_, List.mem_append_right _ (List.mem_append_left _ hin), hself⟩
     · exact hsp _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hc⟩
-        ⟨_, hin, hself⟩
+        ⟨_, List.mem_append_left _ hin, hself⟩
 
 /-- **`PR` at `d'` from `PR` at `d`**: the ghosts `g'` keep `PR`'s (`PRG`), `Base` at `d'`; the
 runtime at `σ` with the entry's live blocks, the pool ready and the trees' states (at the old
