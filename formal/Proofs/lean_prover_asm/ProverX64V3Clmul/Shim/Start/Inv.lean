@@ -146,12 +146,36 @@ def KeysEntry [Host] (c : SC) (tb : BitVec 64) : Prop := KeysPre c.SM tb c.σ₀
 address below. -/
 abbrev hintsDropS (S : Nat) : Nat := S - (Drop.Hints.hF.P + 8)
 
+section
+open ProverAsm.Runtime.X64.FinishGrow (FgPre nbOf old)
+open ProverAsm.Statement.TranscriptTier (InRegions)
+
+/-- **`finish_grow`'s postcondition as `start`'s call needs it**: `FgPost`'s, the live blocks
+unchanged on the error `1` (requested of `FgPost`, as `VwPostAl`'s), the hole left alone
+(`HoleKept`, decision 11). -/
+def FgPostL [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
+    Prop :=
+  let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
+  m'.df = false ∧ HoleKept m m' ∧
+    ∃ σ', RtPost rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a) m m' ∧
+      (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
+      ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
+        (word m'.dmem out = 0#64 ∧ n + 8 ≤ 2 ^ 63 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
+          Handed S σ σ' (InRegions (old size m)) m m' q n ∧
+          σ'.live = (q, n) :: (old size m).foldl List.erase σ.live))
+
+/-- **`finish_grow`'s contract as `start`'s call needs it** (`FgPostL`), at the copy `sym`. -/
+def FgSpecL [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPostL rt S size σ)
+
+end
+
 /-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
 memory `SM`, the thread's block of thread-local storage `tb`. -/
 structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
     (tb : BitVec 64) : Prop where
   /-- The pin's `finish_grow`, for the names' `Vec<&str>` (`vec_with` inlined). -/
-  finishGrow : ProverAsm.Runtime.X64.FinishGrow.FgSpec ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
+  finishGrow : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt S 16
   /-- `vec_with::<Op>`, also the witness's (an identical copy). -/
   vecOp : Callees.VecWith.VwSpec Callees.VecWith.opSym 48 rt S
   vecRHint : Callees.VecWith.VwSpec Callees.VecWith.rhintSym 40 rt S

@@ -103,6 +103,65 @@ theorem toNames_false (h : SHyp c) : Consumes (toNames c.hd c.ct) [false] (.erro
 
 end
 
+/-! ## The machine's names -/
+
+/-- The names' byte counts. -/
+abbrev SC.sizes (c : SC) : List Nat := c.A.names.map (·.toUTF8.size)
+
+/-- The bytes of the first `j` names. -/
+def SC.off (c : SC) (j : Nat) : Nat := (c.sizes.take j).sum
+
+/-- Name `j`'s byte count. -/
+def SC.sz (c : SC) (j : Nat) : Nat := c.sizes.getD j 0
+
+/-- The names' bytes. -/
+abbrev SC.tot (c : SC) : Nat := (ProverAsm.Statement.nameBytes c.A.names).length
+
+section
+variable [Kraken.Labels]
+
+/-- **The names' loop at name `j`**: the buffer's capacity the names' count, room for it; `j`
+(ghost 120, also the length), `16 j`, `8 (n - j)` (ghosts 121, 122), the bytes' pointer past the
+first `j` names (124); the first `j` names stored, their bytes the input's, data memory at the
+entry. -/
+def NamesJ (c : SC) (d : DataMem) (g : Nat → BitVec 64) (j : Nat) : Prop :=
+  (g 30).toNat = c.A.names.length ∧ 16 * c.A.names.length + 8 ≤ 2 ^ 63 ∧
+    g 120 = BitVec.ofNat 64 j ∧ g 121 = BitVec.ofNat 64 (16 * j) ∧
+    g 122 = BitVec.ofNat 64 (8 * (c.A.names.length - j)) ∧
+    g 124 = BitVec.ofNat 64 (c.pNB + c.off j) ∧ NamesAt d (g 31) (c.A.names.take j) ∧
+    ∀ i (h : i < (c.A.names.take j).length), ∀ t < (c.A.names.take j)[i].toUTF8.size,
+      c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * i)) 0) + BitVec.ofNat 64 t) ∧
+        (c.m0.dmem.get? (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * i)) 0) +
+          BitVec.ofNat 64 t)).isSome
+
+/-- **After `finish_grow`** (`fgR`): the names' count `n` not zero; the result's tag (ghost 125)
+the error `1`, no block, or `0` and the block of `16 n` bytes (ghost 126). -/
+def PFgR (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  c.A.names.length ≠ 0 ∧ GA c 8 8 g ∧ ∃ new : List HeapBlock, SBase c new d ∧
+    ((g 125 = 1#64 ∧ new = []) ∨
+      (g 125 = 0#64 ∧ 16 * c.A.names.length + 8 ≤ 2 ^ 63 ∧
+        new = [(g 126, 16 * c.A.names.length)]))
+
+/-- **At the names' loop's head** (`l44`, and `x43` before it): name `j` next, the bytes left past
+the first `j` names (ghost 123). -/
+def PL44 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ j, j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
+    NamesJ c d.dmem g j ∧ g 123 = BitVec.ofNat 64 (c.tot - c.off j) ∧ GA c 8 8 g
+
+/-- **After `from_utf8`** (`u8R`): name `j`'s byte count (ghost 129), the bytes left past it (133),
+`from_utf8`'s `Ok` and the name's `&str` (130 to 132). -/
+def PU8R (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ j, j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
+    NamesJ c d.dmem g j ∧ g 129 = BitVec.ofNat 64 (c.sz j) ∧
+    g 133 = BitVec.ofNat 64 (c.tot - c.off j - c.sz j) ∧ g 130 = 0#64 ∧
+    g 131 = BitVec.ofNat 64 (c.pNB + c.off j) ∧ g 132 = BitVec.ofNat 64 (c.sz j) ∧ GA c 8 8 g
+
+/-- **Phase C's start** (`c56`): the names' `Vec` holding the input's names, its buffer `start`'s. -/
+def PC56 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d ∧ NamesVec c d.dmem g c.A.names ∧ GA c 8 8 g
+
+end
+
 end
 
 end ProverX64V3Clmul.Shim.Start

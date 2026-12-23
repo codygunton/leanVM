@@ -9,7 +9,7 @@ A callee of `start` that returns `RtPost` writing `W` (the frame's bytes it writ
 blocks `start` owns, `T`), owning nothing new but what was not data memory, its live blocks those
 it had and the new ones `new` it handed out:
 
-- `base_call`: `SBase` after the call with the blocks `todo ++ new`;
+- `base_call`: `SBase` after the call with the blocks `todo ++ new`, given the hole left alone;
 - `call_frame`, `call_R`, `call_block`: the frame's bytes outside `W`, the input's areas, and the
   blocks owned apart from `T` are as before the call.
 -/
@@ -124,7 +124,8 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
     (hown : ∀ a, σ'.own a → σ.own a ∨ (d1.dmem.get? a).isNone)
     (hlive : σ'.live = new ++ σ.live) (hnd : new.Nodup)
     (hnew : ∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2,
-      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) :
+      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
+    (hhole : HoleKept c.m0 d2) :
     SBase c (todo ++ new) d2 := by
   have hk2 : Kept c.m0.dmem d2.dmem := hk.trans hpost.1.2
   have hfresh : ∀ b ∈ new, FreshB c.rc b := fun b hb i hi ↦
@@ -137,7 +138,7 @@ theorem base_call (h : SHyp c) {σ σ' : RtState} {W T : BitVec 64 → Prop} {d1
   have hmem : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
     rw [hlive]; exact List.mem_append_right _ hb
   refine ⟨hdf, ⟨σ', hn2, ⟨?_, fun b hb ↦ ?_⟩, ⟨fun b hb ↦ hmem b (hlv.1 b hb), fun b hb ↦ ?_⟩⟩,
-    fun p hp hm ↦ ?_⟩
+    fun p hp hm ↦ ?_, hhole⟩
   · refine List.nodup_append.mpr ⟨ht.1, hnd, fun b hb b' hb' he ↦ ?_⟩
     subst he
     obtain ⟨hl, -, -, -⟩ := ht.2 b hb

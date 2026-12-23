@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Start.Step
+public import ProverX64V3Clmul.Shim.Start.Eval
 
 /-!
 # `start`'s walk: writes into its own blocks, leaf callees
@@ -211,12 +212,45 @@ theorem rtPost_pure (h : SHyp c) {σ : RtState} {d1 d2 : MachineData} (hn : RtNo
 
 end
 
+/-! ## Ghosts and conditions at a leaf -/
+
+theorem gOfN [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
+    (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
+  show (sv σ j).eval env = _
+  unfold sv
+  rw [h]
+  rfl
+
+theorem gOfS [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x : Sym}
+    (h : σ.lookup j = some x) : gOf σ env j = x.eval env := by
+  show (sv σ j).eval env = _
+  unfold sv
+  rw [h]
+  rfl
+
+/-- A ghost's test against `0`. -/
+theorem cnd0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+    (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = b) : env.vars j = 0#64 ↔ b = true := by
+  rw [ev_eqlit0] at h
+  rw [← h]
+  exact decide_eq_true_iff.symm
+
+/-- A ghost's test against `0`, negated. -/
+theorem cnd0n [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+    (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).not.eval env = b) :
+    env.vars j = 0#64 ↔ b = false := by
+  rw [ev_not, ev_eqlit0] at h
+  rw [← h]
+  simp only [Bool.not_eq_false', decide_eq_true_iff]
+  rfl
+
 /-! ## A word in two halves -/
 
 theorem byteOf_trunc32 (x : BitVec 64) {t : Nat} (ht : t < 4) :
     byteOf (BitVec.ofNat 64 (x.toNat % 2 ^ 32)) t = byteOf x t := by
   unfold byteOf
-  rw [BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide : 2 ^ 32 ∣ 2 ^ 64)]
+  have hlt : x.toNat % 2 ^ 32 < 2 ^ 64 := Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide)
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
   apply UInt8.toNat.inj
   simp only [UInt8.toNat_ofNat']
   interval_cases t <;> simp only [Nat.mul_zero, Nat.mul_one, Nat.reducePow, Nat.reduceMul] <;> omega
