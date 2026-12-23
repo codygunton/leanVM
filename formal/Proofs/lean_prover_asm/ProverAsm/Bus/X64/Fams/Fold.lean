@@ -113,8 +113,8 @@ def σH0 : List (Nat × Sym) :=
 theorem eM0 : edgeOk2 [] e1 ms 17 wE1.S0 limF = true := by heavy_decide
 theorem eH0 : edgeOk2 σH0 e1 h 17 wE1.S1 limF = true := by heavy_decide
 
-theorem h_kinds : kindsOk h ksB 17 = true := by decide +kernel
-theorem ms_kinds : kindsOk ms ksB 17 = true := by decide +kernel
+theorem h_kinds : kindsOk h (ksL 712) 17 = true := by decide +kernel
+theorem ms_kinds : kindsOk ms (ksL 712) 17 = true := by decide +kernel
 
 end
 
@@ -283,7 +283,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
     obtain ⟨tq', -⟩ := tq_keep (σ := []) (env := env) rfl (by decide) tq sq
     refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := e1) (B := ms) (locA := 3784) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eM0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-      (by decide) (by decide) (by decide) ksB ms_kinds rfl
+      (by decide) (by decide) (by decide) (ksL 712) ms_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := ms) rfl hj hh) id) (fun hB' => task_alias rfl hB' tq'.2.2)
       (fun q hq => by cases hq) ⟨tq', ?_⟩)⟩
     have hle : (g 33).toNat ≤ 32 * index := by
@@ -350,7 +350,7 @@ theorem e1_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity value
         exact env_word (k := k) (A := e1) (loc := 3784) hpre (by omega) rfl hB hf (j := 4) (by decide)
     refine .done _ ⟨_, .inr (fstep hpre hS hA (fun h => h.1) (A := e1) (B := h) (locA := 3784) (locB := 712)
       rfl rfl ⟨by decide, by decide⟩ rfl rfl hm hpc eH0 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-      (by decide) (by decide) (by decide) ksB h_kinds rfl
+      (by decide) (by decide) (by decide) (ksL 712) h_kinds rfl
       (fun j b len hj hh => absurd (no_new (B := h) rfl hj hh) id)
       (fun hB' => fold_alias rfl hB' tq'.2.2 fa.g63 fa.g64)
       (fun q hq => by cases hq) ⟨tq', fa, by rw [g40], by rw [g40]; exact tq'.2.1 ▸ hlt, ?_, ?_⟩)⟩

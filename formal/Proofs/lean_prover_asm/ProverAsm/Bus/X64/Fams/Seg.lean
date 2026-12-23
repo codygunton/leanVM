@@ -73,9 +73,9 @@ theorem eRs1 : edgeOk2 σRs1 rr sg 17 wRr.S1 limF = true := by heavy_decide
 theorem eNm : edgeOk2 [] nx ms 17 wNx.S0 limF = true := by heavy_decide
 theorem eNh : edgeOk2 [] nx h 17 wNx.S0 limF = true := by heavy_decide
 
-theorem rr_kinds : kindsOk rr ksP 17 = true := by decide +kernel
-theorem sg_kinds : kindsOk sg ksB 17 = true := by decide +kernel
-theorem nx_kinds : kindsOk nx ksB 17 = true := by decide +kernel
+theorem rr_kinds : kindsOk rr (ksL 712 ++ [.rd]) 17 = true := by decide +kernel
+theorem sg_kinds : kindsOk sg (ksL 712) 17 = true := by decide +kernel
+theorem nx_kinds : kindsOk nx (ksL 712) 17 = true := by decide +kernel
 
 /-! ## The flags -/
 
@@ -268,7 +268,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       subst hκ
       refine ⟨_, fstep hpre hS hA (fun h => h.1) (A := h) (B := sg) (locA := 712) (locB := 712) rfl rfl
         ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-        hk18 (by decide) hcov ksB sg_kinds rfl
+        hk18 (by decide) hcov (ksL 712) sg_kinds rfl
         (fun j b len hj hh => absurd (no_new (B := sg) rfl hj hh) id)
         (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
         ⟨tq', fa', ⟨?_, ?_, ?_, ?_, ?_⟩, wq hm hok hk'.1 h40⟩⟩
@@ -306,7 +306,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
       have e42 : gOf σHr1 env 42 = g 42 := rfl
       refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := h) (B := rr) (locA := 712) (locB := 712) rfl rfl
         ⟨by decide, by decide⟩ rfl rfl hm hpc eHr1 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-        (by decide) (by decide) (by decide) ksP rr_kinds rfl (fun j b len hj hh => ?_)
+        (by decide) (by decide) (by decide) (ksL 712 ++ [.rd]) rr_kinds rfl (fun j b len hj hh => ?_)
         (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
         ⟨tq', fa', ⟨h32, hlt, ?_, κ, hκ, hah, h42, h43⟩, wq hm eHr1 rfl rfl⟩)⟩
       · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := rr) rfl hj hh
@@ -365,7 +365,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity values
         BitVec.add_assoc]
     refine .done _ ⟨_, .inl (fstep hpre hS hA (fun h => h.1) (A := h) (B := rr) (locA := 712) (locB := 712) rfl rfl
       ⟨by decide, by decide⟩ rfl rfl hm hpc eHr3 (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
-      (by decide) (by decide) (by decide) ksP rr_kinds rfl (fun j b len hj hh => ?_)
+      (by decide) (by decide) (by decide) (ksL 712 ++ [.rd]) rr_kinds rfl (fun j b len hj hh => ?_)
       (fun hB' => fold_alias rfl hB' tq'.2.2 fa'.g63 fa'.g64) (fun q hq => by cases hq)
       ⟨tq', fa', ⟨h32, hlt, ?_, κ, hκ, hah, by rw [e42, h43], e43⟩, wq hm eHr3 rfl rfl⟩)⟩
     · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := rr) rfl hj hh

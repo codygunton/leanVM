@@ -30,9 +30,13 @@ set_option Elab.async false
 def objN : List Nat := [8, 8, 24, 24, 24, 24, 48]
 
 /-- The kinds of the regions `baseRs`: the frame, the result, the environment, the label regions,
-the local area and the return slot (two bands of the stack), the environment's objects. -/
-def ksB : List Kd :=
-  [.frm, .out 0, .rd, .rd, .rd, .rd, .rd, .stk 48 3832, .stk 3832 3840, .rd, .rd, .rd, .rd, .rd, .rd, .rd, .rd]
+the local area's first `loc` bytes and the return slot (two bands of the stack), the environment's objects. -/
+def ksL (loc : Nat) : List Kd :=
+  [.frm, .out 0, .rd, .rd, .rd, .rd, .rd, .stk (3832 - loc) 3832, .stk 3832 3840, .rd, .rd, .rd, .rd, .rd, .rd,
+    .rd, .rd]
+
+/-- The base regions' kinds, the local area whole. -/
+abbrev ksB : List Kd := ksL 3784
 
 /-- A leaf's write ranges: in the frame, the local area, the return slot or the result. -/
 def limOk (lim : List (Nat × Nat × Nat)) : Bool :=
@@ -155,12 +159,12 @@ theorem base_of {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) {g : Nat
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [baseRs]; omega), Option.getD_some]
   exact Env.base_eq (env := c.envAt k g d) h
 
-/-- **The base regions are of their kinds** (`ksB`). -/
+/-- **The base regions are of their kinds** (`ksL`). -/
 theorem base_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d)
     (hf : Fixed m0 48 g) {c : Cut2} {loc : Nat} (hc : c.rs.take 17 = baseRs loc) (hloc : 0 < loc ∧ loc ≤ 3784) :
     ∀ j < 17, ∀ b len, (c.regions g)[j]? = some (b, len) →
-      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ksB.getD j .frm) b len ∧
+      InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 ((ksL loc).getD j .frm) b len ∧
         0 < len := by
   intro j hj b len h
   have hst := TaskPre.stack hpre.1
@@ -202,7 +206,8 @@ theorem base_inK (hpre : FamsPre S pairs rows identity values r identityPairs eq
   | 6, _, e => obtain ⟨rfl, rfl⟩ : b = g (18 + 3) ∧ len = 24 := e; exact ⟨lab 3 (by decide), by decide⟩
   | 7, _, e =>
     obtain ⟨rfl, rfl⟩ : b = g 22 ∧ len = loc := e
-    exact ⟨inK_stk hpre.1 (by omega) le_rfl (by rw [t22]; omega) (by rw [t22]) (by rw [t22]; omega), hloc.1⟩
+    exact ⟨inK_stk hpre.1 (by omega) (by omega) (by rw [t22]; omega) (by rw [t22]) (by rw [t22]; omega),
+      hloc.1⟩
   | 8, _, e =>
     obtain ⟨rfl, rfl⟩ : b = g 23 ∧ len = 8 := e
     exact ⟨inK_stk hpre.1 (by omega) (by omega) (by rw [t23]; omega) (by rw [t23]) (by rw [t23]; omega), by decide⟩
@@ -331,7 +336,7 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
         InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a)
     (hkeep : (List.range 14).all (fun j => σ.lookup (18 + j) == none) = true)
     (hlim : limOk limB = true) (hcov : (A.dirty ++ limB).all (covered σ [] A B) = true)
-    (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksB)
+    (ks : List Kd) (hks : kindsOk B ks 17 = true) (hks0 : ks.take 17 = ksL locB)
     (hnew : ∀ j b len, 17 ≤ j → (B.regions (gOf σ (A.envAt k g st.data)))[j]? = some (b, len) →
       InK S inp (outs pairs rows identity values r identityPairs eq dst index m0) labRs m0 (ks.getD j .frm) b len ∧ 0 < len)
     (hal : Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 (gOf σ (A.envAt k g st.data))
@@ -367,7 +372,7 @@ theorem fstep (hpre : FamsPre S pairs rows identity values r identityPairs eq ds
       · exact lim_wr hpre hS hAr hB hf hlim h
       · exact (hX a h).1
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hksB : ∀ j < 17, ks.getD j .frm = ksB.getD j .frm := fun j hj => by
+  have hksB : ∀ j < 17, ks.getD j .frm = (ksL locB).getD j .frm := fun j hj => by
     rw [← hks0, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left_iff.mpr (fun h => absurd hj h)]
   refine hA.next (B := B) hm hpc (σ := σ) (p := 17) (lim := lim) hok
     (fresh_by hpre.1 (labs_ok hpre) (by omega) hk ks hks hnew fun j b len hj h => by
