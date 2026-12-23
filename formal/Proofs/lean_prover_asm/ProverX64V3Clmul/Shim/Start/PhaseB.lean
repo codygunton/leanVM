@@ -101,6 +101,18 @@ theorem toNames_false (h : SHyp c) : Consumes (toNames c.hd c.ct) [false] (.erro
   rw [areas_eq h, pure_bind]
   exact Consumes.bind_error Consumes.reserve_false
 
+/-- **The names' allocation refused**: `start` fails with `ALLOC_FAILED`. -/
+theorem leads_names_fail (h : SHyp c) : Leads (start c.hd c.ct) [false] (fail allocFailed) :=
+  fun rest ↦ by
+    rw [start_names]
+    exact (Consumes.bind_error (f := afterNames c.hd c.ct) (toNames_false h)) rest
+
+/-- **The names' allocation granted**: `start` leads to `afterNames` on the input's names. -/
+theorem leads_names (h : SHyp c) :
+    Leads (start c.hd c.ct) [true] (afterNames c.hd c.ct c.A.names) := by
+  rw [start_names]
+  exact Leads.bind (toNames_true h)
+
 end
 
 /-! ## The machine's names -/

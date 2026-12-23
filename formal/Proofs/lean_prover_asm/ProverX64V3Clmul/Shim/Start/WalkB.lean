@@ -47,6 +47,11 @@ def fgM : List (Nat × Nat × Nat) := [(0, 24, 125), (0, 32, 126)]
 /-- The names' `Vec` with no name: capacity `0`, the dangling `8`, length `0`. -/
 def σZ : List (Nat × Sym) := [(30, .lit 0), (31, .lit 8), (32, .lit 0)]
 
+/-- The names' `Vec` made: no name stored, the buffer (ghost 126), its capacity the count. -/
+def σX : List (Nat × Sym) :=
+  [(120, .lit 0), (121, .lit 0), (122, .bin .shl .W64 (.var 108) (.lit 3)), (30, .var 108),
+    (31, .var 126), (123, .var 106), (124, .var 107)]
+
 section
 variable [Host] {c : SC}
 
@@ -104,27 +109,45 @@ theorem b39_fg (h : SHyp c) (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.p
   have hr9 : reg s1.data .r9 = 16#64 := hm.regs .r9 (.lit 16) (by decide +kernel)
   have hlt := cnt_lt h (j := 4) (by decide)
   have hn0 : c.A.names.length ≠ 0 := fun h0 ↦ by
-    have := (cnd0n hc.1).mpr
-    have h108 : g 108 = 0#64 := by rw [g108 hg, h0]; rfl
+    have h108 : g 108 = 0#64 := by rw [g108 hg, h0]
     exact absurd ((cnd0n hc.1).mp h108) (by decide)
   have hold : old 16 s1.data = [] := by
-    unfold old hdr VecHdr.block
+    unfold old hdr ProverAsm.Statement.TranscriptTier.VecHdr.block
     simp [hrsi]
   have hnb : nbOf 16 s1.data = 16 * c.A.names.length := by
     unfold nbOf
-    rw [hrcx, g108 hg, toNat_ofNat_lt hlt]
+    rw [hrcx, g108 hg, toNat_ofNat_lt (show c.A.names.length < 2 ^ 64 from hlt)]
   have := h.rsp
   have hbt := SC.base_toNat h
   have hb0 : (a39.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
   obtain ⟨hmo, hnwo, hapo, hno, hgo⟩ :=
     objFrame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
+  have hpre : FgPre c.rt c.S 16 σ s1.data := by
+    refine ⟨hdf1, rtpre_of h hn hk1 hrsp, ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_,
+      fun r hr ↦ ?_, ?_⟩
+    · rw [hr8]
+      exact ⟨by decide, by decide, .inl rfl⟩
+    · rw [hr9]
+      rfl
+    · rw [hnb]
+      omega
+    · rw [hold] at hr
+      cases hr
+    · rw [hrdi]
+      exact hmo
+    · rw [hrdi]
+      exact hnwo
+    · rw [hrdi]
+      exact hapo
+    · rw [hrdi]
+      exact hno
+    · rw [hold] at hr
+      cases hr
+    · rw [hrdi]
+      exact hgo
   refine call_step h hrs rfl hA (fun r b n h6 hr ↦ absurd (regions_lt hr) (by
       show ¬ r < 6
-      omega)) hm hpc (todo := []) hn hk1 hrsp (hfg σ)
-    ⟨hdf1, rtpre_of h hn hk1 hrsp, by rw [hr8]; exact ⟨by decide, by decide, .inl rfl⟩,
-      by rw [hr9]; rfl, by rw [hnb]; omega, by rw [hold]; intro r hr; cases hr,
-      by rw [hrdi]; exact hmo, by rw [hrdi]; exact hnwo, by rw [hrdi]; exact hapo,
-      by rw [hrdi]; exact hno, by rw [hold]; intro r hr; cases hr, by rw [hrdi]; exact hgo⟩ rfl
+      omega)) hm hpc (todo := []) hn hk1 hrsp (hfg σ) hpre rfl
     (σs := []) (res := []) (resM := fgM) (clim := [(0, 24, 48)]) (G := fun _ ↦ False)
     (fun _ h ↦ h.elim) (by decide +kernel) (by decide) rfl rfl (by decide +kernel)
     fun s2 hq ↦ ?_
@@ -220,6 +243,77 @@ theorem stepB39 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     have hn : c.A.names = [] := (names_nil_iff h hg).mp ((cnd0n hc.2.1).mpr rfl)
     have h0 : g 106 = 0#64 := by rw [g106 hg, tot_nil hn]
     exact absurd ((cnd0 hc.1).mp h0) (by decide)
+
+/-! ## From `fgR` -/
+
+/-- A shift by `3` of a count below `2 ^ 32`. -/
+theorem shl3 {n : Nat} (hn : n < 2 ^ 32) :
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * (n - 0)) := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := by decide
+  have h64 : n < 2 ^ 64 := lt64_of_lt32 hn
+  simp only [BinOp.apply, low_W64, ext_W64, hs]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
+    Nat.mod_eq_of_lt h64, show 8 * (n - 0) = n * 2 ^ 3 by omega]
+
+/-- **`fgR`'s walk**: the error to `retS`, `ALLOC_FAILED`; the block to `x43`, no name stored. -/
+theorem stepFgR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+    (kX : ∀ g s, AtS c x43 (PL44 c) g s → Eventually (step1 Host.exe) Q s)
+    (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c fgR (PFgR c) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hrs : fgR.rs.take 6 = baseRs := rfl
+  obtain ⟨hn0, hg, new, hb, hres⟩ := hA.p
+  have henv : (fgR.envAt c.k g s.data).vars = g := rfl
+  have hlt32 : c.A.names.length < 2 ^ 32 := (area_ok h (j := 4) (by decide)).1
+  have hlt := cnt_lt h (j := 4) (by decide)
+  refine At2.walk hp hA wFgR ⟨trivial, trivial, trivial⟩
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- The block: to `x43`.
+    obtain ⟨h125, hroom, rfl⟩ : g 125 = 0#64 ∧ 16 * c.A.names.length + 8 ≤ 2 ^ 63 ∧
+        new = [(g 126, 16 * c.A.names.length)] := by
+      rcases hres with ⟨h1, -⟩ | h0
+      · have e : ((SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 125)) (.lit 1)).not).eval
+            (fgR.envAt c.k g s.data) = false := by
+          simp only [SBool.eval, Sym.eval, henv, h1]
+          decide
+        exact absurd (e.symm.trans hc.1) (by decide)
+      · exact h0
+    refine kX _ s1 (edge_step h hrs hA hb hm hpc (B := x43) (σs := σX) (p := 6) (lim := dirty0)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (fresh2_none (by decide))
+      (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) fun hb1 _ ↦ ?_)
+    have h30 : gOf σX (fgR.envAt c.k g s.data) 30 = BitVec.ofNat 64 c.A.names.length := g108 hg
+    have h31 : gOf σX (fgR.envAt c.k g s.data) 31 = g 126 := rfl
+    have hv : vecBlock 16 c.A.names.length (gOf σX (fgR.envAt c.k g s.data) 31).toNat =
+        [(g 126, 16 * c.A.names.length)] := by
+      rw [h31]
+      simp [vecBlock, hn0]
+    refine ⟨0, Nat.pos_of_ne_zero hn0, by rw [hv]; exact hb1, ⟨by rw [h30, toNat_ofNat_lt hlt],
+      hroom, rfl, rfl, ?_, ?_, fun j hj ↦ absurd hj (by simp), fun i hi ↦ absurd hi (by simp)⟩,
+      ?_, ga_keep henv (fun j h1 h2 ↦ by interval_cases j <;> rfl) hg⟩
+    · show BinOp.apply .shl .W64 (g 108) (BitVec.ofNat 64 3) = _
+      rw [g108 hg]
+      exact shl3 hlt32
+    · show g 107 = _
+      rw [hg.2 3 (by decide)]
+      rfl
+    · show g 106 = _
+      rw [g106 hg]
+      rfl
+  · -- The error: to `retS`.
+    have hnew : new = [] := by
+      rcases hres with ⟨-, hn⟩ | ⟨h0, -⟩
+      · exact hn
+      · have e : ((SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 125)) (.lit 1)).not).eval
+            (fgR.envAt c.k g s.data) = true := by
+          simp only [SBool.eval, Sym.eval, henv, h0]
+          decide
+        exact absurd (e.symm.trans hc.1) (by decide)
+    subst hnew
+    exact kR _ s1 (edge_step h hrs hA hb hm hpc (B := retS) (σs := [(29, .lit 4)]) (p := 6)
+      (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
+      fun hb1 _ ↦ ⟨[false], allocFailed, leads_names_fail h, rfl, by decide, hb1⟩)
 
 end
 
