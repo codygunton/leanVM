@@ -126,7 +126,7 @@ theorem notK_ret (hp : Placed code k) (P : c.Pre) {σ1 : RtState} {h1 : SegHdrs}
     ∃ t, WordAt m'.dmem c.out 4 t ∧ (t = 2 ∨ t = 3)) fun _ ↦ ⟨2, ht, .inl rfl⟩
   refine .done _ (.inl ⟨h1, h2, ?_⟩)
   rw [heapBase_notK hk]
-  exact ⟨_, (observe_rows c.s c.cell).1, h3⟩
+  exact ⟨_, (observe_rows c.s c.cell).1, (observe_rows c.s c.cell).2.2, h3⟩
 
 /-- **From the call of `GPow::find`** (`193`) to the return: `None`, or `Some e` noted in the
 cache. -/
@@ -176,7 +176,7 @@ theorem find_tail (hp : Placed code k) (P : c.Pre) {T' : Nat} (hT : c.T = T' + f
       ∃ t, WordAt m'.dmem c.out 4 t ∧ (t = 2 ∨ t = 3)) fun _ ↦ ⟨3, ht, .inr rfl⟩
     refine .done _ (.inl ⟨g1, g2, ?_⟩)
     rw [heapBase_find_none hkp hlook hcache hnone]
-    exact ⟨_, (observe_rows c.s c.cell).1, g3⟩
+    exact ⟨_, (observe_rows c.s c.cell).1, (observe_rows c.s c.cell).2.2, g3⟩
   -- `Some e`: the cache's insert.
   have hc' : (!CmpOp.apply .eq .W32 (reg st2.data .rax) (BitVec.ofNat 64 1)) = false := hc.1
   rw [eq1_flag hopt.1] at hc'

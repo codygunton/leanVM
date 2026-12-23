@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.Model
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Observe
 
 /-!
 # `heap_base::<Segment>`'s model, by the code's paths
@@ -101,23 +102,14 @@ theorem heapBase_find_some {p : K} {e : Nat} (h : inK (obsW s c) = .ok p)
   rw [heapBase_inK h, gLogE, gLogBelow_find_some hl hc hf]
   split <;> rfl
 
-/-! ## `observe` keeps the rows and the table -/
+/-! ## `observe` keeps the rows, the table and the own ranges -/
 
-/-- `observe` keeps the rows and memory's table. -/
+/-- `observe` keeps the rows, memory's table and the own ranges (`Arith.Back.keeps_observe`). -/
 theorem observe_rows (s : SegMem GPow) (c : Nat) :
-    (obsS s c).seg.rows = s.seg.rows ∧ (obsS s c).mem.g = s.mem.g := by
-  have hslot : (s.slot c).2.seg.rows = s.seg.rows ∧ (s.slot c).2.mem = s.mem := by
-    unfold SegMem.slot
-    split
-    · exact ⟨rfl, rfl⟩
-    · by_cases hf : s.foreign c = true <;> cases ho : s.seg.overlay c <;>
-        simp [SegMem.over, hf, ho, SegMem.abandon]
-  unfold obsS SegMem.observe
-  obtain ⟨⟨x, t⟩, ht⟩ : ∃ p, s.slot c = p := ⟨_, rfl⟩
-  rw [ht] at hslot ⊢
-  obtain ⟨h1, h2⟩ := hslot
-  dsimp only at h1 h2 ⊢
-  split <;> (try split) <;> simp [SegMem.abandon, SegMem.event, h1, h2]
+    (obsS s c).seg.rows = s.seg.rows ∧ (obsS s c).mem.g = s.mem.g ∧
+      (obsS s c).seg.own = s.seg.own :=
+  have hk := Arith.Back.keeps_observe s c
+  ⟨hk.rows, by unfold obsS; rw [(Arith.Back.observe_keeps s c).2.2.2.2], hk.own⟩
 
 end
 

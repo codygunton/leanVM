@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Walk
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment2
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.States
 
 /-!
 # `heap_base::<Segment>` (x86-64): the cuts and the walks' states
@@ -23,7 +24,8 @@ to cut (directive indices of `code`):
 - `114` (`.LBB538_23`): the shared index's probe (the `GPow` at `184`): the home slot's tag, the
   slots from `139` (`.LBB538_27`); a hit returns `Ok` or `NotAGPower`;
 - `150` (`.LBB538_30`): the cache (`192` of the segment) when it has items: its probe's groups from
-  `164` (`.LBB538_32`), a group's matching bytes from `171` (`.LBB538_38`); a hit returns;
+  `164` (`.LBB538_32`), a group's matching bytes from `171` (`.LBB538_38`), the lowest's bucket at
+  `178`; a hit returns;
 - `193` (`.LBB538_41`): `GPow::find` (back at `197`); `Some` the cache's insert (back at `204`); the
   return of `Ok` or `NotAGPower`.
 
@@ -90,22 +92,27 @@ read-only). -/
 def tagS : SState :=
   bodyS [3, 4] [648, 1] [] [(.reg .rdi, 3, 0), (mkAdd64 (.reg .rsi) (.reg .rax), 4, 0)]
 
-/-- The index's slot RAX at `RSI + (RAX << 4)` (region 3, read-only). -/
+/-- The index's slot RAX at `RSI + (RAX << 4)` (region 4, read-only), the `GPow` region 3
+(read-only). -/
 def loopS : SState :=
-  bodyS [3] [16] [] [(mkAdd64 (.reg .rsi) (.bin .shl .W64 (.reg .rax) (.lit 4)), 3, 0)]
+  bodyS [3, 4] [648, 16] [] [(mkAdd64 (.reg .rsi) (.bin .shl .W64 (.reg .rax) (.lit 4)), 4, 0)]
+
+/-- The cache's probe, before it: RCX `Fold`'s multiplier, as the index's probe leaves it. -/
+def cacheS : SState := bodyS [] [] [(.rcx, .lit 11400714819323198485)]
+
+/-- XMM1 all ones (`vpcmpeqd %xmm1, %xmm1, %xmm1` before the cache's probe), the other vector
+registers their atoms. -/
+def onesX (S : SState) : SState := (withX S).setVReg .mm1 ProverX64V3Clmul.Execute.WalkMem.Spread.onesL
 
 /-- A group of the cache's probe at `RCX + (RAX & RDX)` (region 3, read-only). -/
 def grpS : SState :=
-  withX (bodyS [3] [16] [] [(mkAdd64 (.reg .rcx) (.bin .and .W64 (.reg .rax) (.reg .rdx)), 3, 0)])
+  onesX (bodyS [3] [16] [] [(mkAdd64 (.reg .rcx) (.bin .and .W64 (.reg .rax) (.reg .rdx)), 3, 0)])
 
-/-- The bucket of the lowest matching byte, its end R9 (`RCX - ((RAX + tzcnt R8) & RDX) << 4`). -/
-def r9S : Sym :=
-  .bin .sub .W64 (.reg .rcx)
-    (.bin .shl .W64 (.bin .and .W64 (.bin .add .W64 (.reg .rax) (.un .ctz .W32 (.reg .r8)))
-      (.reg .rdx)) (.lit 4))
+/-- A group's matching bytes (R8), before the lowest's bucket. -/
+def bitS : SState := onesX (bodyS [] [])
 
-/-- A matching byte: its bucket (region 3, read-only), 16 below R9. -/
-def bitS : SState := withX (bodyS [3] [16] [] [(r9S, 3, 16)])
+/-- The lowest matching byte's bucket (region 3, read-only), 16 below R9. -/
+def bktS : SState := onesX (bodyS [3] [16] [] [(.reg .r9, 3, 16)])
 
 /-- After the cache's insert (`204`): the frame, the segment and the result, RSP at the frame's
 offset `8`, R14 the result (R12 the cache, `192` of the segment). -/
@@ -144,9 +151,99 @@ def quietOk (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 8) && S.reg .r14 == some (.ptr 2 0) &&
     S.mem.all (fun w ↦ w.r == 0 && w.off + w.n ≤ 32)
 
+/-- **A quiet leaf of the probes**: `quietOk`, R12 the segment, RDI (the `GPow`) and R13 (the key)
+kept. -/
+def keepC (S : SState) : Bool :=
+  quietOk S && S.reg .r12 == some (.ptr 1 0) && S.reg .rdi == some (.reg .rdi) &&
+    S.reg .r13 == some (.reg .r13)
+
+/-- **A quiet leaf of the index's probe**: `keepC`, RCX (`Fold`'s multiplier) kept. -/
+def keepK (S : SState) : Bool := keepC S && S.reg .rcx == some (.reg .rcx)
+
+/-- **A quiet leaf of the cache's probe**: `keepC`, XMM1 all ones. -/
+def keepX (S : SState) : Bool :=
+  keepC S && S.vreg .mm1 == some ProverX64V3Clmul.Execute.WalkMem.Spread.onesL
+
+/-- An exponent (region `r`'s `u32` at `8`) at most `MAX_CELLS - 1`, as the code tests it
+(`cmpl $268435455; jbe`). -/
+def smallE (r : Nat) : SBool :=
+  (SBool.cmp .ult .W32 (.load r 8 4) (.lit 268435455)).or
+    (SBool.cmp .eq .W32 (.load r 8 4) (.lit 268435455))
+
+/-- An exponent (region `r`'s `u32` at `8`) past `MAX_CELLS - 1` (`cmpl $268435455; ja`). -/
+def bigE (r : Nat) : SBool :=
+  (SBool.cmp .ult .W32 (.load r 8 4) (.lit 268435455)).not.and
+    (SBool.cmp .eq .W32 (.load r 8 4) (.lit 268435455)).not
+
+/-- The cache has no items (the segment's `216`). -/
+def noItems : SBool := .cmp .eq .W64 (.load 1 216 8) (.lit 0)
+
+/-- The cell (EDX) below `own.0`'s start (the segment's `224`). -/
+def belowOwn0 : SBool :=
+  (SBool.cmp .ult .W32 (.load 1 224 4) (.reg .rdx)).not.and
+    (SBool.cmp .eq .W32 (.load 1 224 4) (.reg .rdx)).not
+
+/-- The cell (EDX) at or past `own.0`'s end (the segment's `228`). -/
+def pastOwn0 : SBool := (SBool.cmp .ult .W32 (.reg .rdx) (.load 1 228 4)).not
+
+/-- The cell (EDX) below `own.1`'s start (the segment's `232`): `seta`. -/
+def belowOwn1 : SBool :=
+  (SBool.cmp .ult .W32 (.load 1 232 4) (.reg .rdx)).not.and
+    (SBool.cmp .eq .W32 (.load 1 232 4) (.reg .rdx)).not
+
+/-- The cell (EDX) at or past `own.1`'s end (the segment's `236`): `setae`. -/
+def pastOwn1 : SBool := (SBool.cmp .ult .W32 (.reg .rdx) (.load 1 236 4)).not
+
+/-- **The flag `R15B`**: the cell outside `own.1` (`seta %al; setae %r15b; orb %al, %r15b`). -/
+def flagS : Sym :=
+  .bin .merge .W8 (.bin .merge .W8 (.reg .r15) (.ite pastOwn1 (.lit 1) (.lit 0)))
+    (.bin .or .W8 (.bin .merge .W8 (.reg .r15) (.ite pastOwn1 (.lit 1) (.lit 0)))
+      (.bin .merge .W8 (.reg .rax) (.ite belowOwn1 (.lit 1) (.lit 0))))
+
+/-- The page of the cell (EDX), `c >> 16`. -/
+def pageOf : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rdx)) (.lit 16)
+
+/-- The cell's offset in its page, `(c & 0xFFFF) << 5`. -/
+def offOf : Sym := .bin .shl .W32 (.un (.zext .W16) .W32 (.un .trunc .W32 (.reg .rdx))) (.lit 5)
+
+/-- The page past the page count (the segment's `80`). -/
+def pageOut : SBool := (SBool.cmp .ult .W64 pageOf (.load 1 80 8)).not
+
+/-- The flag not `1`: the cell in `own.1`. -/
+def flagNot1 : SBool := (SBool.cmp .eq .W8 flagS (.lit 1)).not
+
+/-- The cell's word in `K`: its upper limbs (region `3`'s `16`, `8`) zero. -/
+def inKC : SBool := .cmp .eq .W64 (.bin .or .W64 (.load 3 16 8) (.load 3 8 8)) (.lit 0)
+
+/-- The flag `R15B` zero: the cell its own. -/
+def ownC : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .r15) (.reg .r15)) (.lit 0)
+
+/-- The cell's state byte (region `3`'s `28`). -/
+def stateB : Sym := .un (.zext .W8) .W32 (.load 3 28 1)
+
+/-- The cell unwritten (state `0`). -/
+def unwrC : SBool := .cmp .eq .W32 (.bin .and .W32 stateB stateB) (.lit 0)
+
+/-- The cell not linked (state not `1`). -/
+def notLinkC : SBool := (SBool.cmp .eq .W32 stateB (.lit 1)).not
+
+/-- The events' `Vec` full: its length (the segment's `16`) its capacity (`0`). -/
+def fullC : SBool := .cmp .eq .W64 (.load 1 16 8) (.load 1 0 8)
+
+/-- The cell (EDX) below `next`'s start (the segment's `240`). -/
+def belowNext : SBool :=
+  (SBool.cmp .ult .W32 (.load 1 240 4) (.reg .rdx)).not.and
+    (SBool.cmp .eq .W32 (.load 1 240 4) (.reg .rdx)).not
+
+/-- The cell (EDX) at or past `next`'s end (the segment's `244`). -/
+def pastNext : SBool := (SBool.cmp .ult .W32 (.reg .rdx) (.load 1 244 4)).not
+
+/-- The word in `K` from its limbs in RBX, RBP. -/
+def inKR : SBool := .cmp .eq .W64 (.bin .or .W64 (.reg .rbx) (.reg .rbp)) (.lit 0)
+
 /-- The walks' cuts. -/
 def cuts : List Nat :=
-  [21, 24, 34, 47, 59, 60, 84, 99, 114, 131, 139, 150, 164, 171, 193, 237, 240, 245, 249]
+  [21, 24, 34, 47, 59, 60, 84, 99, 114, 131, 139, 150, 164, 171, 178, 193, 237, 240, 245, 249]
 
 end
 

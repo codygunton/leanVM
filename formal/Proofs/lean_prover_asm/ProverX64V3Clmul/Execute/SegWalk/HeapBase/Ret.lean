@@ -29,13 +29,13 @@ open ProverAsm.Model.Segments (SegMem)
 @[expose] public section
 
 /-- **`HeapBaseSpec`'s postcondition for the model's result `r`**: `Ok (b, s')` the machine `s'`
-and `Ok b` at the result; an error some machine of the entry's rows and a fault's tag. -/
+and `Ok b` at the result; an error some machine of the entry's rows and own ranges and a fault's tag. -/
 def Res [Kraken.Labels] (c : Ctx) (m' : MachineData) : Except ProverAsm.Model.Execute.Fault
     (Nat × SegMem GPow) → Prop
   | .ok (b, s') => SegCallPost c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb s'
       (InRange c.out faultBytes) (fun _ m' ↦
         WordAt m'.dmem c.out 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (c.out + 4#64) 4 b) c.m0 m'
-  | .error _ => ∃ s' : SegMem GPow, s'.seg.rows = c.s.seg.rows ∧
+  | .error _ => ∃ s' : SegMem GPow, s'.seg.rows = c.s.seg.rows ∧ s'.seg.own = c.s.seg.own ∧
       SegCallPost c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb s'
         (InRange c.out faultBytes) (fun _ m' ↦ ∃ t, WordAt m'.dmem c.out 4 t ∧ (t = 2 ∨ t = 3))
         c.m0 m'
@@ -198,7 +198,7 @@ theorem res_spec (c : Ctx) (m' : MachineData)
     match ProverAsm.Model.Execute.heapBaseS (M := SegMem GPow) (u32Arg c.m0 .rdx) c.s with
     | .ok (b, s') => post s' fun m' ↦
         WordAt m'.dmem (reg c.m0 .rdi) 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (reg c.m0 .rdi + 4#64) 4 b
-    | .error _ => ∃ s', s'.seg.rows = c.s.seg.rows ∧
+    | .error _ => ∃ s', s'.seg.rows = c.s.seg.rows ∧ s'.seg.own = c.s.seg.own ∧
         post s' fun m' ↦ ∃ t, WordAt m'.dmem (reg c.m0 .rdi) 4 t ∧ (t = 2 ∨ t = 3) := by
   revert h
   show Res c m' (ProverAsm.Model.Execute.heapBaseS (M := SegMem GPow) c.cell c.s) → _
