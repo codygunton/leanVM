@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Products.Closure.Kit
 public import Elf.X64.Sym.Lanes
 public import Elf.X64.Sym.Bytes
 public import ProverAsm.Model.Gkr.Vertical.Model
+import Common.FieldLaws
 
 /-!
 # The closures' lanes as words
@@ -14,6 +15,8 @@ lane `j`'s limb `k`.
 - `regBytes_get`: the bytes of three registers, qword by qword;
 - `x4At_of_words`: twelve words in memory hold the `F192x4` of their lanes;
 - `words_of_x4At`: an `F192x4` in memory is twelve words, its lanes their limbs;
+- `wordsAt_of_writes`: a walk's writes of twelve words, at a leaf;
+- `onesGroup_eq`: the identity group, register 0's words `1`, the others `0`;
 - `groupAt_of_words`: sixteen blocks of twelve words hold a group (`GroupAt`), block `b` lanes
   `4 (b % 2) ..` of its vector `b / 2`.
 -/
@@ -106,6 +109,27 @@ theorem words_of_x4At {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At 
     show _ = E.ofLimbs (K.ofBitVec ((x.regs 0).lane 64 j)) (K.ofBitVec ((x.regs 1).lane 64 j))
       (K.ofBitVec ((x.regs 2).lane 64 j))
     rfl
+
+/-- **The identity group**: in each block, register 0's words `1`, the others `0`. -/
+theorem onesGroup_eq :
+    ProverAsm.Model.Gkr.Vertical.onesGroup = groupOf fun _ k _ => if k.val = 0 then 1#64 else 0#64 := by
+  funext j p
+  show (1 : E) = E.ofLimbs (K.ofBitVec 1#64) (K.ofBitVec 0#64) (K.ofBitVec 0#64)
+  rw [E.one_def]
+  rfl
+
+/-- **A walk's writes of twelve words** (`findWrite`, register `k`'s qword `j` at `o + 32 k + 8 j` of
+region `r`): the words at the leaf. -/
+theorem wordsAt_of_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {r n o : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, n)) (hn : o + 96 ≤ n)
+    {sy : Fin 3 → Fin 4 → Sym}
+    (hfw : ∀ (k : Fin 3) (j : Fin 4) (t : Nat), t < 8 →
+      findWrite r (o + (32 * k.val + 8 * j.val + t)) S.mem = some (sy k j, t)) :
+    WordsAt m.dmem (b + BitVec.ofNat 64 o) fun k j => (sy k j).eval env := by
+  intro k j t ht
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem r b n hb _ (by omega)]
+  unfold memByte
+  rw [hfw k j t ht]
 
 /-- **Sixteen blocks of twelve words hold a group**, block `b` at `96 b`. -/
 theorem groupAt_of_words {d : DataMem} {a : BitVec 64} {w : Fin 16 → Fin 3 → Fin 4 → BitVec 64}
