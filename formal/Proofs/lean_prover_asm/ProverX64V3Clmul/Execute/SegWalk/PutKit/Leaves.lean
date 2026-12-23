@@ -18,7 +18,8 @@ frame words `os`), proves its walks' checks (`edgeOk2`, `callOk2`, the leaves' v
   cell, with or without the cut's aliases), `cell_move` (the cell carried over), `over_leaf`
   (`Segment::over`, any other cell), over any machine `b` with the entry's own ranges (`s0 X` after
   `ensure` in a `put`, the entry's in an `observe`);
-- the store's tests: `store_leaf`, `conflict_leaf`, `same_leaf`;
+- the store's tests: `store_leaf`, `conflict_leaf`, `same_leaf` (`same_leaf0` when the walk
+  rewrites nothing);
 - the event: `own_leaf`, `room_leaf`, `grow_leaf` (`grow_one<Event>`), `gret_leaf`, `evSlot_leaf`,
   `push_leaf`;
 - `spread`: `spread_leaf`; `put` done: `keep_leaf`.
@@ -923,6 +924,39 @@ theorem same_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
           dsimp only at h1 h2
           exact ⟨(2, 0, 32), List.mem_singleton_self _, b, sz, hb, by dsimp only; omega,
             by dsimp only; omega⟩))
+    ⟨hg', hm.df.trans hdf, hstep⟩⟩
+
+/-- **Written, the same word, nothing written: the machine left**, as `same_leaf` for a copy whose
+walk only compares the word's lanes. -/
+theorem same_leaf0 (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
+    (hAb : A.born = [2]) {D : List (Nat × Nat × Nat)} (hAd : A.dirty = D ++ [(2, 0, 32)])
+    (SB : Shape B [] os) (hBa : B.aliases = []) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k X.d.m0 8 (Out X.d) NoH A (PC X fr) g st) (hw : (cx X).state = .written)
+    (heq : (cx X).word = X.v) {S : SState} (hok : edgeOk2 [] A B 2 S [] = true)
+    (hcov : D.all (covered [] [] A B) = true)
+    {st' : MachineState} (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) : AtP k X B (PX X fr) st' := by
+  obtain ⟨hg, hdf, σ2, h2, tb2, hs, -, -, -⟩ := hA.p
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hput : X.d.s.put X.t X.v = s1 X :=
+    ProverAsm.Model.Segments.SegMem.put_same' s1_slot hw heq
+  have hstep : Stepped X fr (X.d.s.put X.t X.v) (fun _ ↦ True) st'.data := by
+    rw [hput]
+    exact stepped_keep H.toHFrame (Q := fun _ ↦ True) ⟨σ2, h2, tb2, hs, trivial⟩
+      (SA.rsp_at hA hg) hk (same_of_nil hA.wf hm (FrameAddress.edgeOk2_lim hok)) s1_seg_own
+      fun _ _ ↦ trivial
+  have hg' : Gh X (gOf [] (A.envAt k g st.data)) :=
+    hg.over H.ex (lookup_none (ks := []) rfl (by decide))
+  exact ⟨_, at2_nextO (B := B) (P' := PX X fr) (H' := NoH) hA hm hpc hok SB.fresh
+    (fun q hq ↦ by rw [hBa] at hq; cases hq) (SB.bd H hg')
+    (cell_cov SA hAb (L := D) hcov hA fun a ha ↦ by
+      rcases inLim_append.1 ha with h | h
+      · rw [hAd] at h
+        rcases inLim_append.1 h with h | h
+        · exact .inl h
+        · exact .inr h
+      · obtain ⟨q, hq, -⟩ := h
+        cases hq)
     ⟨hg', hm.df.trans hdf, hstep⟩⟩
 
 /-! ## The event -/
