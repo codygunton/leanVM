@@ -193,6 +193,11 @@ ALLOWED = {
         "parses the symbolic executor command's own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
         "adds safe literal definitions for `sym_part` and theorems by `Eq.refl`, checked by the kernel",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Witness/X64/Transpose/Table.lean", "#eval"):
+        "`src_table` expands to an `#eval` of `addSrcTab`, from its own quotation",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Witness/X64/Transpose/Table.lean", "addDecl"):
+        "adds one safe literal definition (a transpose stage's source table), data only: no theorem, no axiom, "
+        "no compiled override; every fact about it is a theorem checked by the kernel",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "#eval"):
         "`sym_walk` expands to an `#eval` of `addWalkThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "runParserCategory"):
