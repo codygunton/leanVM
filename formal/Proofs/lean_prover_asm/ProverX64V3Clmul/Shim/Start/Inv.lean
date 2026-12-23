@@ -326,6 +326,12 @@ def PErrNames (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (vecBlock 16 (g 30).toNat (g 31).toNat) d
 
+/-- **At the status's return** (`retS`): for some oracle prefix `o` and status `s` (R15, ghost
+`29`), `start` leads to `fail s`; `start` owns no block. -/
+def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (s : Nat), Leads (start c.hd c.ct) o (fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧
+    SBase c [] d
+
 end
 
 /-- **The run's end** `StartSpecStop` asks of a call of `start` with `S + fsz` bytes of stack: the

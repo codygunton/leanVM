@@ -128,7 +128,7 @@ def NamesJ (c : SC) (d : DataMem) (g : Nat → BitVec 64) (j : Nat) : Prop :=
   (g 30).toNat = c.A.names.length ∧ 16 * c.A.names.length + 8 ≤ 2 ^ 63 ∧
     g 120 = BitVec.ofNat 64 j ∧ g 121 = BitVec.ofNat 64 (16 * j) ∧
     g 122 = BitVec.ofNat 64 (8 * (c.A.names.length - j)) ∧
-    g 124 = BitVec.ofNat 64 (c.pNB + c.off j) ∧ NamesAt d (g 31) (c.A.names.take j) ∧
+    g 124 = BitVec.ofNat 64 (c.aptr 3 + c.off j) ∧ NamesAt d (g 31) (c.A.names.take j) ∧
     ∀ i (h : i < (c.A.names.take j).length), ∀ t < (c.A.names.take j)[i].toUTF8.size,
       c.R (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * i)) 0) + BitVec.ofNat 64 t) ∧
         (c.m0.dmem.get? (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * i)) 0) +
@@ -154,7 +154,7 @@ def PU8R (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ j, j < c.A.names.length ∧ SBase c (vecBlock 16 c.A.names.length (g 31).toNat) d ∧
     NamesJ c d.dmem g j ∧ g 129 = BitVec.ofNat 64 (c.sz j) ∧
     g 133 = BitVec.ofNat 64 (c.tot - c.off j - c.sz j) ∧ g 130 = 0#64 ∧
-    g 131 = BitVec.ofNat 64 (c.pNB + c.off j) ∧ g 132 = BitVec.ofNat 64 (c.sz j) ∧ GA c 8 8 g
+    g 131 = BitVec.ofNat 64 (c.aptr 3 + c.off j) ∧ g 132 = BitVec.ofNat 64 (c.sz j) ∧ GA c 8 8 g
 
 /-- **Phase C's start** (`c56`): the names' `Vec` holding the input's names, its buffer `start`'s. -/
 def PC56 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

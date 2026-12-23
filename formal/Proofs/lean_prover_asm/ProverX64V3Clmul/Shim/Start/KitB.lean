@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.Start.Step
 public import ProverX64V3Clmul.Shim.Start.Eval
+public import ProverX64V3Clmul.Shim.Start.Entry
 
 /-!
 # `start`'s walk: writes into its own blocks, leaf callees

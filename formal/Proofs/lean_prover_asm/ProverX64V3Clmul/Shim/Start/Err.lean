@@ -31,8 +31,6 @@ set_option Elab.async false
 @[expose] public section
 
 
-/-- **The status's return** (`.LBB19_134`, 199): R15 the status. -/
-def retS : Cut2 := mk 199 [(.r15, .var 29)] []
 
 /-- After `errOps`' `free` (580): R15 the status; the names' `Vec`'s capacity and buffer. -/
 def afterOps : Cut2 := mk 580 [(.r15, .var 29)] [slotW 96 (.var 30), slotW 104 (.var 31)]
@@ -51,16 +49,6 @@ sym_walk wAfterOps := run code jt cutsErr afterOps.i afterOps.S
 sym_walk wErrMap := run code jt cutsErr errMap.i errMap.S
 sym_walk wErrWit := run code jt cutsErr errWit.i errWit.S
 sym_walk wAfterWit := run code jt cutsErr afterWit.i afterWit.S
-section
-variable [Kraken.Labels]
-
-/-- What the status's return holds: for some oracle prefix `o` and status `s`, `start` leads to
-`fail s`, R15 (ghost `29`) the status; `start` owns no block. -/
-def PRet (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat), ProverAsm.Model.Shim.Leads (ProverAsm.Model.Shim.start c.hd c.ct) o
-    (ProverAsm.Model.Shim.fail s) ∧ (g 29).toNat = s ∧ s < 2 ^ 32 ∧ SBase c [] d
-
-end
 
 theorem retS_writes : ∀ i < 8, findWrite 1 i wRetS.S0.mem = some (.lit 18446744073709551615, i) := by
   decide +kernel
