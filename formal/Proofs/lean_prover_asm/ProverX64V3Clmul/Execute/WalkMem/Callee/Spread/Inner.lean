@@ -30,7 +30,8 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **A cell of a pass's moved `Vec`**: the head's facts with the stack `todo` (the run's invariant
 holding the stack's and the moved `Vec`'s blocks), the moved `Vec` `mh` holding the cells `ps`
-(each a `u32`), its capacity and pointer in the frame, RBX `4 |ps|`, R13 `4 i`. -/
+(each a `u32`), its capacity and pointer in the frame; with a cell left, RBX `4 |ps|` and R13 `4 i`
+(at the free, the miss and an empty `Vec` leave them unset). -/
 structure Elem [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (mh : VecHdr)
     (ps : List Nat) (i : Nat) (m : MachineData) : Prop where
   inv : SInv c s (th.block 4 ++ mh.block 4) m
@@ -45,8 +46,8 @@ structure Elem [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Na
   ptr : WordAt m.dmem (c.F + 24#64) 8 mh.ptr.toNat
   len : ps.length ≤ mh.cap.toNat ∧ 4 * mh.cap.toNat < 2 ^ 63
   words : ∀ j (hj : j < ps.length), WordAt m.dmem (mh.ptr + BitVec.ofNat 64 (4 * j)) 4 ps[j]
-  rbx : reg m .rbx = BitVec.ofNat 64 (4 * ps.length)
-  r13 : reg m .r13 = BitVec.ofNat 64 (4 * i)
+  rbx : i < ps.length → reg m .rbx = BitVec.ofNat 64 (4 * ps.length)
+  r13 : i < ps.length → reg m .r13 = BitVec.ofNat 64 (4 * i)
   le : i ≤ ps.length
 
 variable [Host]
