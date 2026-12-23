@@ -156,7 +156,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
       fnw (by decide) (by decide), fnw (by decide) (by decide), fnw (by decide) (by decide),
       fnw (by decide) (by decide), fnw (by decide) (by decide), fmap (by decide),
       fmap (by decide)⟩,
-    wtsM_length,
+    ?spsApart, wtsM_length,
     foldBls_nw hr, fun _ hg _ hs ↦ slots_in he hg hs, (nM_facts he).2.1,
     constAt_at he hr hk he.perm, fun N hN ↦ constAt_at he hr hk (he.masks N hN)⟩
   case e =>
@@ -268,6 +268,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     have := fw (o := 272) (v := .var 102) (by simp [c1018, base, wordsHead, wordsDiv, words919,
       foldsWords2]) (by decide) (by decide)
     rwa [show (Sym.var 102).eval (c1018.envAt k g st.data) = g 102 from rfl, h102] at this
+  case spsApart => sorry
   case tns => exact hfl
   case folds =>
     refine ⟨hfbuf, fun i (hi : i < (groupsM c).length) ↦ ?_⟩

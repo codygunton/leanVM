@@ -193,6 +193,19 @@ theorem g_w {g : Nat → BitVec 64} (hv : VG x g) : g 31 = 512#64 := by
   show BitVec.ofNat 64 x.y.w = _
   rw [w_eq hx]
 
+omit [Host] hx in
+/-- `(n | 512) >> 32 = 0`: `n < 2 ^ 32`. -/
+theorem lt32 {n : Nat} (hn : n < 2 ^ 64)
+    (h : BinOp.apply .shr .W64 (BinOp.apply .or .W64 (BitVec.ofNat 64 n) 512#64)
+      (BitVec.ofNat 64 32) = BitVec.ofNat 64 0) : n < 2 ^ 32 := by
+  simp only [BinOp.apply] at h
+  change (BitVec.ofNat 64 n ||| 512#64) >>> 32 = 0#64 at h
+  have h' := congrArg BitVec.toNat h
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at h'
+  have h1 : n ≤ n ||| (512#64).toNat := Nat.left_le_or
+  rw [Nat.shiftRight_eq_div_pow, BitVec.toNat_zero, Nat.div_eq_zero_iff_lt (by decide)] at h'
+  omega
+
 /-- **A task's start**: to `divl` (`n < 2 ^ 32`) or `divq`; the width is not zero. -/
 theorem edge21 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out x.BufH c21 (PL x (L21 x t)) g st) :
@@ -203,20 +216,20 @@ theorem edge21 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Mach
   have hn := g_n hv
   have hw := g_w hx hv
   have hnl := n_lt hx
-  let env := c21.envAt k g st.data
-  have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 31) (.var 31)) (.lit 0)).eval env = false := by
+  have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 31) (.var 31)) (.lit 0)).eval
+      (c21.envAt k g st.data) = false := by
     rw [cond_eq]
-    change (BinOp.apply .and .W64 (g 31) (g 31) == _) = false
+    change (BinOp.apply .and .W64 (g 31) (g 31) == BitVec.ofNat 64 0) = false
     rw [hw]; decide
   have hlim : ∀ q ∈ limF, q.1 = 0 ∧ q.2.2 ≤ fsz + 8 := fun q hq ↦ by
     simp only [limF, List.mem_singleton] at hq; subst hq; exact ⟨rfl, by decide⟩
   refine At2.walk hp hA w21 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, hc, _⟩ ↦ absurd hc.1 (by rw [hz]; decide),
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by have h := hc.1; simp only [hz, Bool.false_eq_true] at h,
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ⟨_, .inl (next0 hx hA rfl hm hpc ok_w21_32.1 hlim
         ok_w21_32.2 (by decide) (by decide) rfl rfl fun hb ↦
           ⟨⟨hL.1, bufAt_congr hL.2 hb⟩, lt32 hnl (by
             have h := hc.1
-            rw [cond_eq] at h
+            simp only [cond_eq] at h
             change (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (g 32) (g 31)) (BitVec.ofNat 64 32) ==
               BitVec.ofNat 64 0) = true at h
             rw [hn, hw] at h
@@ -224,24 +237,6 @@ theorem edge21 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Mach
       fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, .inr (next0 hx hA rfl hm hpc ok_w21_64.1 hlim
         ok_w21_64.2 (by decide) (by decide) rfl rfl fun hb ↦ ⟨hL.1, bufAt_congr hL.2 hb⟩)⟩,
       trivial⟩
-
-omit hx in
-/-- `(n | 512) >> 32 = 0`: `n < 2 ^ 32`. -/
-theorem lt32 {n : Nat} (hn : n < 2 ^ 64)
-    (h : BinOp.apply .shr .W64 (BinOp.apply .or .W64 (BitVec.ofNat 64 n) 512#64)
-      (BitVec.ofNat 64 32) = BitVec.ofNat 64 0) : n < 2 ^ 32 := by
-  simp only [BinOp.apply, low_W64, ext_W64] at h
-  change (BitVec.ofNat 64 n ||| 512#64) >>> 32 = 0#64 at h
-  have h' := congrArg BitVec.toNat h
-  rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, toNat_ofNat_lt hn] at h'
-  simp only [BitVec.toNat_ofNat] at h'
-  have h0 : n >>> 32 = 0 := Nat.eq_of_testBit_eq fun i ↦ by
-    have := congrArg (·.testBit i) h'
-    simp only [Nat.testBit_shiftRight, Nat.testBit_or, Nat.zero_testBit, Bool.or_eq_false_iff] at this
-    simp only [Nat.testBit_shiftRight, Nat.zero_testBit]
-    exact this.1
-  rw [Nat.shiftRight_eq_div_pow] at h0
-  exact (Nat.div_eq_zero_iff_lt (by decide)).mp h0
 
 /-- The quotient and the remainder of `n` by `512`, as `L41` has them. -/
 theorem quot_ghosts : x.y.n / x.y.w = x.y.n / 512 ∧ x.y.n % x.y.w = 0 := by
@@ -273,11 +268,11 @@ theorem div34 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Machi
         ⟨⟨hL.1.1, hL.1.2.1, (setG_ne (by decide)).trans hA1.p.2.1.2.2⟩, hL.2⟩⟩
   have hax : st.data.regs.get64 .rax = BitVec.ofNat 64 x.y.n :=
     (hA2.m.regs .rax _ rfl).trans (by
-      show g' 32 = _
+      show setG (setG g 60 q) 61 r 32 = _
       rw [setG_ne (by decide), setG_ne (by decide)]; exact hn)
   have hdi : st.data.regs.get64 .rdi = 512#64 :=
     (hA2.m.regs .rdi _ rfl).trans (by
-      show g' 31 = _
+      show setG (setG g 60 q) 61 r 31 = _
       rw [setG_ne (by decide), setG_ne (by decide)]; exact hw)
   have hdx : st.data.regs.get64 .rdx = 0#64 := hA2.m.regs .rdx _ rfl
   obtain ⟨d, pc⟩ := st
@@ -285,20 +280,23 @@ theorem div34 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Machi
   subst hpc
   have hnn : (BitVec.ofNat 64 x.y.n).toNat = x.y.n := toNat_ofNat_lt hnl
   refine Eventually.bind (step_div (.inr rfl) (i := 60) (j := 61) (placed_infix hp (i := 34) rfl)
-    hA2.m (by rw [hdx]; rfl) (by rw [hdi]; decide) ?_ ?_) fun s ⟨hps, hms⟩ ↦ .done _ ⟨_, ?_⟩
-  · show g' 60 = _
-    rw [setG_ne (by decide), setG_eq, hax, hdi, udivW, low_W64, low_W64, hnn, w_eq hx]
-    rfl
-  · show g' 61 = _
-    rw [setG_eq, hax, hdi, umodW, low_W64, low_W64, hnn, w_eq hx]
-    rfl
+    hA2.m (by rw [hdx]; rfl) (by rw [hdi]; decide) ?_ ?_) fun s ⟨hps, hms⟩ ↦ .done _ ⟨gOf [] (c34.envAt k g' d), ?_⟩
+  · show setG (setG g 60 q) 61 r 60 = _
+    rw [setG_ne (by decide), setG_eq, hax, hdi, udivW, low_W64, low_W64, hnn]
+    show BitVec.ofNat 64 (x.y.n / x.y.w) = _
+    rw [w_eq hx]; rfl
+  · show setG (setG g 60 q) 61 r 61 = _
+    rw [setG_eq, hax, hdi, umodW, low_W64, low_W64, hnn]
+    show BitVec.ofNat 64 (x.y.n % x.y.w) = _
+    rw [w_eq hx]; rfl
   · have hn' := hA2.nextF (B := c35) (H' := x.BufH) (P' := PL x (L41 x t)) hms
       (by rw [hps, Nat.add_assoc]; rfl) e1 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
       (fun q hq ↦ by cases hq) (covered_cov (fun _ _ ↦ rfl) e2 fun a h ↦ h) ?_
     · exact hn'
-    · have hds : s.data.dmem = d.dmem := hms.dmem_eq hA2.wf rfl
+    · have hds : s.data.dmem = d.dmem := hms.dmem_eq_ro hA2.wf rfl
       refine ⟨⟨hA2.p.1.1, ?_, ?_⟩, ⟨hA2.p.2.1, bufAt_congr hL.2 fun p _ ↦ by rw [hds]⟩,
-        setG_ne (by decide) |>.trans setG_eq, setG_eq⟩
+        by show setG (setG g 60 q) 61 r 60 = q; exact (setG_ne (by decide)).trans setG_eq,
+        by show setG (setG g 60 q) 61 r 61 = r; exact setG_eq⟩
       · exact hms.df.trans hdf
       · rw [hds]; exact hrt
 
@@ -327,13 +325,13 @@ theorem div40 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Machi
         ⟨⟨hL.1.1, hL.1.2.1, (setG_ne (by decide)).trans hA1.p.2.1.1.2.2⟩, hL.2⟩, h32⟩
   have hax : (low .W32 (st.data.regs.get64 .rax)).toNat = x.y.n := by
     rw [hA2.m.regs .rax _ rfl]
-    show (low .W32 (UnOp.apply .trunc .W32 (g' 32))).toNat = _
+    show (low .W32 (UnOp.apply .trunc .W32 (setG (setG g 60 q) 61 r 32))).toNat = _
     rw [setG_ne (by decide), setG_ne (by decide), hn]
     simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
     omega
   have hdi : (low .W32 (st.data.regs.get64 .rdi)).toNat = 512 := by
     rw [hA2.m.regs .rdi _ rfl]
-    show (low .W32 (g' 31)).toNat = _
+    show (low .W32 (setG (setG g 60 q) 61 r 31)).toNat = _
     rw [setG_ne (by decide), setG_ne (by decide), hw]
     rfl
   have hdx : st.data.regs.get64 .rdx = 0#64 := hA2.m.regs .rdx _ rfl
@@ -342,18 +340,23 @@ theorem div40 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Machi
   subst hpc
   refine Eventually.bind (step_div (.inl rfl) (i := 60) (j := 61) (placed_infix hp (i := 40) rfl)
     hA2.m (by rw [hdx]; rfl) (fun h ↦ by rw [h] at hdi; simp at hdi) ?_ ?_)
-    fun s ⟨hps, hms⟩ ↦ .done _ ⟨_, ?_⟩
-  · show g' 60 = _
-    rw [setG_ne (by decide), setG_eq, udivW, hax, hdi, w_eq hx]
-  · show g' 61 = _
-    rw [setG_eq, umodW, hax, hdi, w_eq hx]
+    fun s ⟨hps, hms⟩ ↦ .done _ ⟨gOf [] (c40.envAt k g' d), ?_⟩
+  · show setG (setG g 60 q) 61 r 60 = _
+    rw [setG_ne (by decide), setG_eq, udivW, hax, hdi]
+    show BitVec.ofNat 64 (x.y.n / x.y.w) = _
+    rw [w_eq hx]
+  · show setG (setG g 60 q) 61 r 61 = _
+    rw [setG_eq, umodW, hax, hdi]
+    show BitVec.ofNat 64 (x.y.n % x.y.w) = _
+    rw [w_eq hx]
   · have hn' := hA2.nextF (B := c41) (H' := x.BufH) (P' := PL x (L41 x t)) hms
       (by rw [hps, Nat.add_assoc]; rfl) e1 (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
       (fun q hq ↦ by cases hq) (covered_cov (fun _ _ ↦ rfl) e2 fun a h ↦ h) ?_
     · exact hn'
-    · have hds : s.data.dmem = d.dmem := hms.dmem_eq hA2.wf rfl
+    · have hds : s.data.dmem = d.dmem := hms.dmem_eq_ro hA2.wf rfl
       refine ⟨⟨hA2.p.1.1, ?_, ?_⟩, ⟨hA2.p.2.1.1, bufAt_congr hL.2 fun p _ ↦ by rw [hds]⟩,
-        setG_ne (by decide) |>.trans setG_eq, setG_eq⟩
+        by show setG (setG g 60 q) 61 r 60 = q; exact (setG_ne (by decide)).trans setG_eq,
+        by show setG (setG g 60 q) 61 r 61 = r; exact setG_eq⟩
       · exact hms.df.trans hdf
       · rw [hds]; exact hrt
 

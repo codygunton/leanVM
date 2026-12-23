@@ -91,6 +91,10 @@ theorem ok_w41 : callOk2 σChunk [] [] c41 c69 11 w41.S1 limF climOut [] = true 
     (c41.dirty ++ limF ++ climOut).all (covered σChunk [] c41 c69) = true ∧
     w41.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
+/-- `memset`'s arguments: `out` (frame offset `144`), `0`, `1536`. -/
+theorem ok_w41_args : w41.S1.reg .rdi = some (.ptr 0 144) ∧ w41.S1.reg .rsi = some (.lit 0) ∧
+    w41.S1.reg .rdx = some (.lit 1536) := by decide +kernel
+
 theorem ok_w69_none : edgeOkF 18 [] c69 c15 11 w69.S0 limF = true ∧
     (c69.dirty ++ limF).all (covered [] [] c69 c15) = true := by decide +kernel
 

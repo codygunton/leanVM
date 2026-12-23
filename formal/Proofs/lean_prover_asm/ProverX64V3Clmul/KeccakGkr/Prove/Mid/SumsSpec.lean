@@ -173,6 +173,13 @@ structure SumsMem (y : SumsLayout) (d : DataMem) : Prop where
   memory from their first word (the trampoline's regions). -/
   envNw : NoWrap y.e 8 ∧ NoWrap y.pr 16 ∧ NoWrap y.fr 8 ∧ NoWrap y.f 40 ∧ NoWrap y.view 24 ∧
     NoWrap y.np 8 ∧ NoWrap y.gv 24 ∧ NoWrap y.fv 24 ∧ Mapped d y.gv 8 ∧ Mapped d y.fv 8
+  /-- Each group's slots' array is apart from the data `fold_group` reads for it
+  (`FoldGroup.DataFp` at the group's instance, its `BitFold` and blocks, `committed`): the
+  instance's arguments apart from its data (`FoldGroupPre`). -/
+  spsApart : ∀ i < y.gs.length, ∀ p,
+    InRange (y.sps.getD i 0) (8 * (y.gs.getD i (0, [])).2.length) p →
+      ¬ FoldGroup.DataFp (ProverAsm.Model.KeccakGkr.groupChunks (y.gs.getD i (0, [])).2.length)
+        (y.fp + BitVec.ofNat 64 (56 * i)) (y.tns.getD i (0, 0)).2 y.cp y.committed.size p
   /-- The two weight tables (`[&[F192]; 2]`). -/
   wts : y.wts.length = 2
   /-- The folds' blocks do not wrap around (`fold_group`'s `FoldBitFoldAt`). -/
