@@ -22,6 +22,8 @@ pointer, 206 `3 (layer - 2)` (R15, the index of `layers[t][layer - 2]`'s header 
 header's address; in a tree's padding 208 its values' length, 209, 210 their
 capacity and pointer, 211 the slots the fill writes (region `o0`, born), 212, 213 the fill loops'
 counters, 214 the last slot's index, 216 the padded length; 218 to 226 the three trees' values' capacity, pointer and length.
+691 to 694 the results of the scalar message's two divisions (`afterDiv`, the windows' count and
+rows); 900 on the values a `snap` cut at a call holds that its walk's cut cannot state (`snapσ`).
 
 The local area's words (offsets of `(%rsp)`): the point's `Vec` at 488, the layer at 128,
 `layer - 2` at 2584, `round_count` at 2288; the vector being padded at 1472 (and at 1216 after);
@@ -47,7 +49,7 @@ def retT : List (Nat × Nat) :=
     (2648, 2674), (2773, 2792), (3110, 3155), (3242, 3267), (3283, 4890), (3321, 3327), (3438, 3444),
     (3574, 3578), (3679, 3776), (3890, 3893), (3993, 4091), (4094, 4830), (4622, 4830), (4840, 4859),
     (4869, 4887), (4897, 3410), (3512, 4901), (3651, 3776), (3827, 4904), (3965, 4091), (4913, 4920), (4932, 4938), (5041, 4994), (5061, 5021), (5145, 5151), (3192, 5145),
-    (5151, 5157)]
+    (5151, 5157), (3540, 4913), (3856, 4932)]
 
 /-- A cut of `Q` (`BIN.cutB`): R13 the constant `2^59` throughout (`RL`'s head needs it), the
 layers' loop's words (`BIN.wLoop`: `ps`, `D` (ghost 26), the result, the layers' `Vec`s at 2624, ghosts
@@ -57,19 +59,49 @@ def qcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
     (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0) : Cut2 :=
   BIN.cutB i regs (BIN.wLoop ++ words) (R.psR ++ rs) (R.psA ++ al) ro born ((retT.lookup i).getD 0) [] task
 
+/-- The value of the write at `(r, off)` of `n` bytes, the first of `ws` there (as `findWrite`). -/
+def writeAt (r off n : Nat) (ws : List Write) : Option Sym :=
+  (ws.find? fun w => w.r == r && decide (w.off ≤ off) && decide (off < w.off + w.n)).bind fun w =>
+    if w.off == off && w.n == n then some w.v else none
+
+/-- `e` with each of its subterms that `tbl` names its ghost. -/
+def abst (tbl : List (Sym × Nat)) : Sym → Sym
+  | .bin op w a b => ((tbl.find? (·.1 == .bin op w a b)).map fun q => .var q.2).getD
+      (.bin op w (abst tbl a) (abst tbl b))
+  | .un op w a => ((tbl.find? (·.1 == .un op w a)).map fun q => .var q.2).getD (.un op w (abst tbl a))
+  | e => ((tbl.find? (·.1 == e)).map fun q => .var q.2).getD e
+
+/-- The ghosts of `snap A S i g` (from `g` on) and the leaf's values they stand for: of the values of
+the registers and words that `A`'s ghosts and regions cannot state, those that the others do not state
+either (a value built of another, a ghost, is not one). -/
+def snapσ (A : Cut2) (S : SState) (g : Nat := 900) : List (Nat × Sym) := Id.run do
+  let ok : Sym → Bool := fun e => (tsub [] [] A.toCut A.toCut e).isSome
+  let regs := allRegs.filterMap fun r => if r == .rsp then none else S.reg r
+  let words := ((A.words ++ S.mem).map fun w => (w.r, w.off, w.n)).eraseDups.filterMap fun q =>
+    writeAt q.1 q.2.1 q.2.2 (S.mem ++ S.known)
+  let mut vs : List Sym := []
+  for v in regs ++ words do
+    if !ok v && !vs.contains v then vs := vs ++ [v]
+  for v in vs do
+    let rest := vs.filter (· != v)
+    if ok (abst (rest.map (·, 0)) v) then vs := rest
+  return vs.zipIdx.map fun (v, j) => (g + j, v)
+
 /-- **A cut at a call** (directive `i`, returning to `i + 1`), on a walk from `A` whose leaf there is
-`S`: `A`'s regions and facts, and the registers, vector registers and words of `S` that `A`'s ghosts and
-regions state (those an edge from `A` with no new ghost checks). -/
-def snap (A : Cut2) (S : SState) (i : Nat) : Cut2 :=
+`S`: `A`'s regions and facts, the registers and words of `S`, with the values `A`'s ghosts and regions
+cannot state ghosts from `g` on (`snapσ`, an edge from `A` sets them), and the vector registers `A`
+states. -/
+def snap (A : Cut2) (S : SState) (i : Nat) (g : Nat := 900) : Cut2 :=
+  let tbl := (snapσ A S g).map fun q => (q.2, q.1)
   { A with
     i := i
     ret := i + 1
-    regs := allRegs.filterMap fun r => (S.reg r).bind fun v =>
-      if regOk [] [] A.toCut A.toCut S (r, v) then some (r, v) else none
+    regs := allRegs.filterMap fun r => if r == .rsp then
+        (S.reg r).bind fun v => if regOk [] [] A.toCut A.toCut S (r, v) then some (r, v) else none
+      else (S.reg r).map fun v => (r, abst tbl v)
     vregs := S.vregs.filter (vregOk [] [] A.toCut A.toCut S)
     words := ((A.words ++ S.mem).map fun w => (w.r, w.off, w.n)).eraseDups.filterMap fun q =>
-      let w : Write := ⟨q.1, q.2.1, q.2.2, loadSym (S.mem ++ S.known) q.1 q.2.1 q.2.2⟩
-      if wordOk [] [] A.toCut A.toCut S w then some w else none }
+      (writeAt q.1 q.2.1 q.2.2 (S.mem ++ S.known)).map fun v => ⟨q.1, q.2.1, q.2.2, abst tbl v⟩ }
 
 /-- `e` is at most `n` deep and built of literals, ghosts below 700 (not a `gcut`'s), pointers, labels and
 operations: a term a cut can state. -/
@@ -357,6 +389,9 @@ def c2 : Co := ⟨2, 2556, 2573, 2583, 2586, 2622, 2627, 2634, 2648, .r15, .r14,
 /-- After `memcpy` copied the trees' states to 1808: R14 the layer. -/
 def mc : Cut2 := qcut 2332 [(.r14, .var 201)] (wQ ++ [⟨8, 2288, 8, rc⟩] ++ wTs)
 
+/-- `mc` but the copies (what `memcpy`'s call states; its contract gives the copies). -/
+def mc0 : Cut2 := { mc with words := mc.words.filter fun w ↦ !(decide (1808 ≤ w.off) && decide (w.off < 2120)) }
+
 /-- After `malloc` for the round point (`Vec::with_capacity(round_count)`): RAX its block (247), R14
 the layer. -/
 def rp : Cut2 := qcut 2674 [(.rax, .var 247), (.r14, .var 201)] (wC 3)
@@ -400,10 +435,12 @@ def rE : List (Reg64 × Sym) := [(.rbx, nv), (.r12, .var 205)]
 /-- After the first `eq_table`. -/
 def et1 : Cut2 := qcut 2792 rE wE
 
-/-- After `posix_memalign` (`lo8`'s block, 64-aligned, at 672 (252)): EAX its status (251). -/
+/-- After `posix_memalign` (`lo8`'s block, 64-aligned, at 672 (252)): EAX its status (251); its size
+`64 n8 + 2 · 64 n8` at 160, as the code computes it. -/
 def pa : Cut2 :=
+  let n64 : Sym := .bin .shl .W64 n8 (.lit 6)
   qcut 2807 ((.rax, .var 251) :: (.r14, n8) :: rE)
-    (wE' ++ [⟨8, 160, 8, .bin .mul .W64 n8 (.lit 192)⟩, ⟨8, 672, 8, .var 252⟩])
+    (wE' ++ [⟨8, 160, 8, .bin .add .W64 n64 (.bin .mul .W64 n64 (.lit 2))⟩, ⟨8, 672, 8, .var 252⟩])
 
 /-- `lo8`'s loop (`.LBB384_398`): eight entries of `lo` (region `o0`, 192 bytes, read-only, at `lo`'s
 pointer plus RAX less 160) to one `F192x8` (region `o0 + 1`, born, at the block plus RAX less 160), RAX
@@ -516,6 +553,9 @@ structure Disp where
 
 def Disp.zC (d : Disp) : Cut2 := dcut d.z d.zr d.w
 
+/-- The registers of `regs` a call keeps (all but R8, the slots' block, which is at 224). -/
+def Disp.saved (d : Disp) : List (Reg64 × Sym) := d.regs.filter (·.1 != .r8)
+
 /-- Four tags at once: RSI the fourth slot's (region `o0 + 1`, born, four slots), RCX the slots done
 (646), RDX the slots to do so (647), RAX the slots left over (648). -/
 def Disp.z4C (d : Disp) : Cut2 :=
@@ -571,8 +611,8 @@ def r2 : List (Reg64 × Sym) := [(.rbx, .var 259), (.r14, thr)]
 slots, `D` the directives of `vertical::message`'s. The accumulators of the slots' reduction are
 ghosts 206 to 217, its offset 239 and end 240, the slot 241 (region `o0 + 1`, read-only, 104 bytes). -/
 def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
-  [pcut d (D 3528) d.regs, pcut d (D 4901) d.regs, pcut d (D 4908) d.regs,
-    pcut d (D 4913) (d.regs ++ [p15]) w160, pcut d (D 4920) (d.regs ++ [p15]) w160,
+  [pcut d (D 3528) d.saved, pcut d (D 4901) d.saved, pcut d (D 4908) d.saved,
+    pcut d (D 4913) (d.saved ++ [p15]) w160, pcut d (D 4920) (d.saved ++ [p15]) w160,
     pcut d (D 3574) [p15] wLk,
     pcut d (D 4840) [p15, (.r12, .var 269), (.r14, .var 270), (.rbx, .var 271)] wLk
       (rs := [(272, 24), (273, 48)]) (ro := [(o0 + 1)])
@@ -593,7 +633,8 @@ def Disp.cs (d : Disp) (D : Nat → Nat) : List Cut2 :=
         (.r14, .var 215), (.rsi, .var 216), (.r15, .var 217)])
       [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩] (rs := [(241, 104)]) (ro := [(o0 + 1)])
       (al := [(.bin .add .W64 (.var 645) (.var 239), (o0 + 1), 0)]) (clr := true),
-    pcut d (D 3776) [] (clr := true)]
+    pcut d (D 3776) [] (clr := true),
+    pcut d (D 3540) (d.saved ++ [p15])]
 
 /-- The tree's turn's end (`.LBB384_402`, directive 3192): its message at 1120, 1088, 1152. -/
 def tn (k : Nat) : Cut2 := qcut 3192 [(.r14, loM)] (wM ++ wTurn k)
@@ -638,7 +679,8 @@ def rW (k : Nat) : List (Reg64 × Sym) := [(.rbx, vl k), (.rcx, .var 255), (.r12
 initialization (the job's environment at 1680). -/
 def sp (k : Nat) : Cut2 := qcut 3376 (rW k) (wSk k ++ wR')
 def sp' (k : Nat) : Cut2 :=
-  qcut 4897 (rW k) (wSk k ++ wR' ++ [⟨8, 40, 8, .var 255⟩, ⟨8, 1680, 8, .ptr 8 1728⟩, ⟨8, 1688, 8, .ptr 8 95⟩])
+  qcut 4897 ((rW k).filter (·.1 != .rcx)) (wSk k ++ wR' ++ [⟨8, 40, 8, .var 255⟩, ⟨8, 1680, 8, .ptr 8 1728⟩,
+    ⟨8, 1688, 8, .ptr 8 95⟩])
 
 /-- The serial path (`.LBB384_428`). -/
 def ss (k : Nat) : Cut2 := qcut 3421 (rW k) (wSk k ++ wR')
@@ -675,9 +717,9 @@ def sdCs (k : Nat) : List Cut2 :=
   let w40 : List Write := w216 ++ [⟨8, 40, 4, .var 268⟩]
   let wL : List Write := w216 ++ [⟨8, 1440, 8, pool 536⟩, ⟨8, 464, 8, .var 259⟩, ⟨8, 40, 4, .var 268⟩]
   let r14 : Reg64 × Sym := (.r14, .var 259)
-  [pcut d 3843 d.regs, pcut d 4904 d.regs, pcut d 4928 d.regs w216,
-    pcut d 4932 (d.regs.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
-    pcut d 4938 (d.regs.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
+  [pcut d 3843 d.saved, pcut d 4904 d.saved, pcut d 4928 d.saved w216,
+    pcut d 4932 (d.saved.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
+    pcut d 4938 (d.saved.filter (fun q ↦ q.1 != .r15 && q.1 != .r12) ++ [p15, (.r12, pool 536)]) w216,
     pcut d 3890 [p15] wL,
     pcut d 4869 [p15, (.r14, .var 269), (.rbx, .var 270), (.r12, .var 271)] wL
       (rs := [(272, 24), (273, 48)]) (ro := [o0 + 1])
@@ -698,7 +740,8 @@ def sdCs (k : Nat) : List Cut2 :=
         (.rbx, .var 215), (.r14, .var 216), (.rsi, .var 217)]
       (w40 ++ [⟨8, 160, 8, .var 209⟩, ⟨8, 128, 8, .var 213⟩]) (rs := [(241, 104)]) (ro := [o0 + 1])
       (al := [(.bin .add .W64 (.var 645) (.var 239), o0 + 1, 0)]) (clr := true),
-    pcut d 4091 [] (w40 ++ [⟨8, 160, 8, .var 209⟩]) (clr := true)]
+    pcut d 4091 [] (w40 ++ [⟨8, 160, 8, .var 209⟩]) (clr := true),
+    pcut d 3856 (d.saved.filter (·.1 != .r15) ++ [p15]) w216]
 
 /-! ### The odd tail: `eq.sum(full_pairs..full_pairs + 1, …)` (ghosts 600 on) -/
 

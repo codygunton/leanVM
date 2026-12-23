@@ -7,6 +7,7 @@ public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.Ghosts
@@ -62,6 +63,16 @@ theorem okTa1_1_2 :
 theorem okTa1_2_0 :
     edgeOk2 (srcσ wkTa1_2.S0 []) (tf 1) (tn 1) 26 wkTa1_2.S0
       [] = true := by
+  heavy_decide
+
+theorem okCTa1_0_1 :
+    callOk2 (srcσ wkTa1_0.S1 []) [] [] (ta 1) (tf 1) 26 wkTa1_0.S1
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
+theorem okCTa1_0_3 :
+    callOk2 (srcσ wkTa1_0.S3 []) [] [] (ta 1) (tf 1) 26 wkTa1_0.S3
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 end

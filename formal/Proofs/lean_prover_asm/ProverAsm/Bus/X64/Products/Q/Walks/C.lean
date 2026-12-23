@@ -7,6 +7,7 @@ public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.Ghosts
@@ -118,6 +119,11 @@ theorem okC1_0 :
       [] = true := by
   heavy_decide
 
+theorem okCC1_1 :
+    callOk2 (srcσ wkC1.S1 [(236, (.reg .r14)), (237, (.reg .r12)), (238, (.reg .rcx))]) [(.rax, 235)] [] c0.b1C c0.pmC 26 wkC1.S1
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
 theorem okC2_1 :
     edgeOk2 (srcσ wkC2.S0 [(235, (.lit (.var 235)))]) c0.pmC c0.bkC 26 wkC2.S0
       [] = true := by
@@ -149,11 +155,21 @@ theorem okC5_1 :
   heavy_decide
 
 theorem okC5_3 :
-    edgeOk2 [] c0.b2C snC5_3 27 wkC5.S3 [(8, 40, 104)] = true := by
+    edgeOk2 (snapσ c0.b2C wkC5.S3) c0.b2C snC5_3 27 wkC5.S3 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okCC5_3_0 :
+    callOk2 (srcσ wkC5_3.S0 [(244, (.reg .r15)), (238, (.reg .r14)), (236, (.reg .rbx)), (237, (.reg .r12))]) [(.rax, 243)] [] snC5_3 (c0.grow c0.rb) 26 wkC5_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okC5_4 :
-    edgeOk2 [] c0.b2C snC5_4 27 wkC5.S4 [(8, 40, 104)] = true := by
+    edgeOk2 (snapσ c0.b2C wkC5.S4) c0.b2C snC5_4 27 wkC5.S4 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okCC5_4_0 :
+    callOk2 (srcσ wkC5_4.S0 [(244, (.reg .r15)), (238, (.reg .r14)), (236, (.reg .rbx)), (237, (.reg .r12))]) [(.rax, 243)] [] snC5_4 (c0.grow c0.ra) 26 wkC5_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okC6_0 :
@@ -191,6 +207,11 @@ theorem okC11_0 :
       [] = true := by
   heavy_decide
 
+theorem okCC11_1 :
+    callOk2 (srcσ wkC11.S1 [(236, (.reg .r15)), (237, (.reg .r12)), (238, (.reg .rcx))]) [(.rax, 235)] [] c1.b1C c1.pmC 26 wkC11.S1
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
 theorem okC12_1 :
     edgeOk2 (srcσ wkC12.S0 [(235, (.lit (.var 235)))]) c1.pmC c1.bkC 26 wkC12.S0
       [] = true := by
@@ -222,11 +243,21 @@ theorem okC15_1 :
   heavy_decide
 
 theorem okC15_3 :
-    edgeOk2 [] c1.b2C snC15_3 27 wkC15.S3 [(8, 40, 104)] = true := by
+    edgeOk2 (snapσ c1.b2C wkC15.S3) c1.b2C snC15_3 27 wkC15.S3 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okCC15_3_0 :
+    callOk2 (srcσ wkC15_3.S0 [(244, (.reg .r14)), (238, (.reg .r15)), (236, (.reg .rbx)), (237, (.reg .r12))]) [(.rax, 243)] [] snC15_3 (c1.grow c1.rb) 26 wkC15_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okC15_4 :
-    edgeOk2 [] c1.b2C snC15_4 27 wkC15.S4 [(8, 40, 104)] = true := by
+    edgeOk2 (snapσ c1.b2C wkC15.S4) c1.b2C snC15_4 27 wkC15.S4 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okCC15_4_0 :
+    callOk2 (srcσ wkC15_4.S0 [(244, (.reg .r14)), (238, (.reg .r15)), (236, (.reg .rbx)), (237, (.reg .r12))]) [(.rax, 243)] [] snC15_4 (c1.grow c1.ra) 26 wkC15_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okC16_0 :
@@ -264,6 +295,11 @@ theorem okC21_0 :
       [] = true := by
   heavy_decide
 
+theorem okCC21_1 :
+    callOk2 (srcσ wkC21.S1 [(236, (.reg .r15)), (237, (.reg .r12)), (238, (.reg .rcx))]) [(.rax, 235)] [] c2.b1C c2.pmC 26 wkC21.S1
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
 theorem okC22_1 :
     edgeOk2 (srcσ wkC22.S0 [(235, (.lit (.var 235)))]) c2.pmC c2.bkC 26 wkC22.S0
       [] = true := by
@@ -295,11 +331,21 @@ theorem okC25_1 :
   heavy_decide
 
 theorem okC25_3 :
-    edgeOk2 [] c2.b2C snC25_3 27 wkC25.S3 [(8, 40, 104)] = true := by
+    edgeOk2 (snapσ c2.b2C wkC25.S3) c2.b2C snC25_3 27 wkC25.S3 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okCC25_3_0 :
+    callOk2 (srcσ wkC25_3.S0 [(244, (.reg .r14)), (238, (.reg .r15)), (236, (.reg .rbx)), (237, (.reg .r12))]) [(.rax, 243)] [] snC25_3 (c2.grow c2.rb) 26 wkC25_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okC25_4 :
-    edgeOk2 [] c2.b2C snC25_4 27 wkC25.S4 [(8, 40, 104)] = true := by
+    edgeOk2 (snapσ c2.b2C wkC25.S4) c2.b2C snC25_4 27 wkC25.S4 [(8, 40, 104)] = true := by
+  heavy_decide
+
+theorem okCC25_4_0 :
+    callOk2 (srcσ wkC25_4.S0 [(244, (.reg .r14)), (238, (.reg .r15)), (236, (.reg .rbx)), (237, (.reg .r12))]) [(.rax, 243)] [] snC25_4 (c2.grow c2.ra) 26 wkC25_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okC26_0 :
@@ -325,6 +371,11 @@ theorem okC29_1 :
 theorem okC29_2 :
     edgeOk2 (srcσ wkC29.S1 []) c2.jnC ch 26 wkC29.S1
       [(8, 1192, 2208)] = true := by
+  heavy_decide
+
+theorem okCC29_3 :
+    callOk2 (srcσ wkC29.S2 [(686, (.reg .r8)), (687, (.lit (.var 239))), (688, (.lit (.var 241)))]) [(.rax, 247)] [] c2.jnC rp 26 wkC29.S2
+      [(9, 0, 8), (8, 2088, 2112)] [] [] = true := by
   heavy_decide
 
 end

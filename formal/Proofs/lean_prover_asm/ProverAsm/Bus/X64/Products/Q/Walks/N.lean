@@ -7,6 +7,7 @@ public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.Ghosts
@@ -62,6 +63,11 @@ theorem okN0_1 :
 theorem okN1_0 :
     edgeOk2 (srcσ wkN1.S0 [(216, (.reg .rbx)), (209, (.word 1472)), (210, (.word 1480)), (208, (.word 1488))]) n0.hC n0.jC 26 wkN1.S0
       [(26, 0, 24), (8, 1472, 1496)] = true := by
+  heavy_decide
+
+theorem okCN1_1 :
+    callOk2 (srcσ wkN1.S1 [(208, (.reg .rax)), (215, (.reg .rbx))]) [] [(8, 1472, 209), (8, 1480, 210)] n0.hC n0.rvC 26 wkN1.S1
+      [(9, 0, 8), (8, 224, 1496), (26, 0, 24)] [(8, 1472, 1488)] [] = true := by
   heavy_decide
 
 theorem okN1_2 :
@@ -129,6 +135,11 @@ theorem okN8_0 :
       [(26, 0, 24), (8, 1472, 1496)] = true := by
   heavy_decide
 
+theorem okCN8_1 :
+    callOk2 (srcσ wkN8.S1 [(208, (.reg .rsi)), (215, (.reg .rbx))]) [] [(8, 1472, 209), (8, 1480, 210)] n1.hC n1.rvC 26 wkN8.S1
+      [(9, 0, 8), (8, 160, 1496), (26, 0, 24)] [(8, 1472, 1488)] [] = true := by
+  heavy_decide
+
 theorem okN8_2 :
     edgeOk2 (srcσ wkN8.S2 [(208, (.reg .rax)), (215, (.reg .rbx)), (209, (.word 1472)), (210, (.word 1480))]) n1.hC n1.fC 26 wkN8.S2
       [(26, 0, 24), (8, 1472, 1496)] = true := by
@@ -194,6 +205,11 @@ theorem okN15_0 :
       [(26, 0, 24), (8, 1472, 1496)] = true := by
   heavy_decide
 
+theorem okCN15_1 :
+    callOk2 (srcσ wkN15.S1 [(208, (.reg .rsi)), (215, (.reg .r15))]) [] [(8, 1472, 209), (8, 1480, 210)] n2.hC n2.rvC 26 wkN15.S1
+      [(9, 0, 8), (8, 160, 1496), (26, 0, 24)] [(8, 1472, 1488)] [] = true := by
+  heavy_decide
+
 theorem okN15_2 :
     edgeOk2 (srcσ wkN15.S2 [(208, (.reg .rax)), (215, (.reg .r15)), (209, (.word 1472)), (210, (.word 1480))]) n2.hC n2.fC 26 wkN15.S2
       [(26, 0, 24), (8, 1472, 1496)] = true := by
@@ -247,6 +263,11 @@ theorem okN19_1 :
 theorem okN20_0 :
     edgeOk2 (srcσ wkN20.S0 [(216, (.reg .r15))]) n2.l0C n2.jC 26 wkN20.S0
       [(26, 0, 24)] = true := by
+  heavy_decide
+
+theorem okCN21_0 :
+    callOk2 (srcσ wkN21.S0 [(224, (.lit (.var 209))), (225, (.lit (.var 210))), (226, (.reg .r15))]) [] [] n2.jC mc0 26 wkN21.S0
+      [(9, 0, 8), (8, 880, 1496)] [(8, 1808, 2120)] [] = true := by
   heavy_decide
 
 theorem okN22_0 :

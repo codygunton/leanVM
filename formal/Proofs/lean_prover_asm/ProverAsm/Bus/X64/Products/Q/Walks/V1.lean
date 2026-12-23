@@ -7,6 +7,7 @@ public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.Products.Q.Cuts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.Ghosts
@@ -360,11 +361,31 @@ sym_walk wkV1_27 := run code jumpTargets stops (((vd 1).cs id).getD 16 qs).i (((
 sym_walk wkV1_28 := run code jumpTargets stops (((vd 1).cs id).getD 17 qs).i (((vd 1).cs id).getD 17 qs).S
 sym_walk wkV1_29 := run code jumpTargets stops (((vd 1).cs id).getD 18 qs).i (((vd 1).cs id).getD 18 qs).S
 sym_walk wkV1_30 := run code jumpTargets stops (((vd 1).cs id).getD 19 qs).i (((vd 1).cs id).getD 19 qs).S
+sym_walk wkV1_31 := run code jumpTargets (stops ++ calls) (((vd 1).cs id).getD 20 qs).i (((vd 1).cs id).getD 20 qs).S
+@[expose] public section
+
+def snV1_31_0 : Cut2 := snap (((vd 1).cs id).getD 20 qs) wkV1_31.S0 4919
+
+end
+
+sym_walk wkV1_31_0 := run code jumpTargets stops snV1_31_0.i snV1_31_0.S
+@[expose] public section
+
+def snV1_31_5 : Cut2 := snap (((vd 1).cs id).getD 20 qs) wkV1_31.S5 4912
+
+end
+
+sym_walk wkV1_31_5 := run code jumpTargets stops snV1_31_5.i snV1_31_5.S
 
 public section
 
 theorem okV1_0_0 :
-    edgeOk2 [] (tl 1) snV1_0_0 26 wkV1_0.S0 [(8, 96, 2320)] = true := by
+    edgeOk2 (snapσ (tl 1) wkV1_0.S0) (tl 1) snV1_0_0 26 wkV1_0.S0 [(8, 96, 2320)] = true := by
+  heavy_decide
+
+theorem okCV1_0_0_0 :
+    callOk2 (srcσ wkV1_0_0.S0 []) [] [(8, 992, 242), (8, 1000, 243), (8, 1008, 244)] snV1_0_0 (sc 1 3283) 26 wkV1_0_0.S0
+      [(9, 0, 8)] [(8, 992, 1016)] [] = true := by
   heavy_decide
 
 theorem okV1_0_1 :
@@ -378,7 +399,12 @@ theorem okV1_0_2 :
   heavy_decide
 
 theorem okV1_0_3 :
-    edgeOk2 [] (tl 1) snV1_0_3 26 wkV1_0.S3 [(8, 368, 2144)] = true := by
+    edgeOk2 (snapσ (tl 1) wkV1_0.S3) (tl 1) snV1_0_3 26 wkV1_0.S3 [(8, 368, 2144)] = true := by
+  heavy_decide
+
+theorem okCV1_0_3_0 :
+    callOk2 (srcσ wkV1_0_3.S0 [(257, (.reg .r12))]) [] [] snV1_0_3 (vti 1) 26 wkV1_0_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_0_4 :
@@ -396,6 +422,11 @@ theorem okV1_2_1 :
       [(8, 96, 136)] = true := by
   heavy_decide
 
+theorem okCV1_2_2 :
+    callOk2 (srcσ wkV1_2.S2 [(258, (.reg .r14)), (259, (.reg .rbx)), (260, (.lit (.load 21 0 8)))]) [(.rax, 251)] [(8, 1472, 645)] (vt 1) (vpm 1) 26 wkV1_2.S2
+      [(9, 0, 8), (8, 128, 1480)] [(8, 1472, 1480)] [] = true := by
+  heavy_decide
+
 theorem okV1_3_0 :
     edgeOk2 (srcσ wkV1_3.S0 []) (vti 1) (vt 1) 26 wkV1_3.S0
       [] = true := by
@@ -404,6 +435,11 @@ theorem okV1_3_0 :
 theorem okV1_4_2 :
     edgeOk2 (srcσ wkV1_4.S1 [(261, (.word 96)), (229, (.lit (.var 229)))]) (vpm 1) (vd 1).zC 26 wkV1_4.S1
       [(8, 96, 104)] = true := by
+  heavy_decide
+
+theorem okCV1_5_0 :
+    callOk2 (srcσ wkV1_5.S0 []) [] [] (vs 1 3321) (vs 1 3327) 26 wkV1_5.S0
+      [(9, 0, 8)] [(8, 1472, 1568)] [] = true := by
   heavy_decide
 
 theorem okV1_6_0 :
@@ -456,6 +492,11 @@ theorem okV1_9_1 :
       [(27, 0, 8)] = true := by
   heavy_decide
 
+theorem okCV1_10_0 :
+    callOk2 (srcσ wkV1_10.S0 []) [] [] (vd 1).zjC (((vd 1).cs id).getD 1 qs) 27 wkV1_10.S0
+      [(9, 0, 8), (24, 0, 1), (8, 224, 1496)] [] [] = true := by
+  heavy_decide
+
 theorem okV1_10_1 :
     edgeOk2 (srcσ wkV1_10.S1 []) (vd 1).zjC (((vd 1).cs id).getD 0 qs) 27 wkV1_10.S1
       [(24, 0, 1), (8, 224, 1496)] = true := by
@@ -467,7 +508,12 @@ theorem okV1_11_0 :
   heavy_decide
 
 theorem okV1_11_1 :
-    edgeOk2 [] (((vd 1).cs id).getD 0 qs) snV1_11_1 27 wkV1_11.S1 [] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 0 qs) wkV1_11.S1) (((vd 1).cs id).getD 0 qs) snV1_11_1 27 wkV1_11.S1 [] = true := by
+  heavy_decide
+
+theorem okCV1_11_1_0 :
+    callOk2 (srcσ wkV1_11_1.S0 []) [] [] snV1_11_1 (((vd 1).cs id).getD 17 qs) 27 wkV1_11_1.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_11_2 :
@@ -476,15 +522,35 @@ theorem okV1_11_2 :
   heavy_decide
 
 theorem okV1_11_3 :
-    edgeOk2 [] (((vd 1).cs id).getD 0 qs) snV1_11_3 27 wkV1_11.S3 [] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 0 qs) wkV1_11.S3) (((vd 1).cs id).getD 0 qs) snV1_11_3 27 wkV1_11.S3 [] = true := by
+  heavy_decide
+
+theorem okCV1_11_3_0 :
+    callOk2 (srcσ wkV1_11_3.S0 []) [] [] snV1_11_3 (((vd 1).cs id).getD 17 qs) 27 wkV1_11_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_11_4 :
-    edgeOk2 [] (((vd 1).cs id).getD 0 qs) snV1_11_4 27 wkV1_11.S4 [] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 0 qs) wkV1_11.S4) (((vd 1).cs id).getD 0 qs) snV1_11_4 27 wkV1_11.S4 [] = true := by
+  heavy_decide
+
+theorem okCV1_11_4_0 :
+    callOk2 (srcσ wkV1_11_4.S0 []) [] [] snV1_11_4 (((vd 1).cs id).getD 2 qs) 27 wkV1_11_4.S0
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
+theorem okV1_11_5 :
+    edgeOk2 (srcσ wkV1_11.S5 [(229, (.reg .r15)), (229, (.lit (.load 22 0 8)))]) (((vd 1).cs id).getD 0 qs) (((vd 1).cs id).getD 20 qs) 26 wkV1_11.S5
+      [] = true := by
   heavy_decide
 
 theorem okV1_12_0 :
     edgeOk2 (srcσ wkV1_12.S0 []) (((vd 1).cs id).getD 1 qs) (((vd 1).cs id).getD 0 qs) 27 wkV1_12.S0
+      [] = true := by
+  heavy_decide
+
+theorem okV1_13_0 :
+    edgeOk2 (srcσ wkV1_13.S0 [(229, (.reg .r15)), (229, (.lit (.load 22 0 8)))]) (((vd 1).cs id).getD 2 qs) (((vd 1).cs id).getD 20 qs) 26 wkV1_13.S0
       [] = true := by
   heavy_decide
 
@@ -498,6 +564,11 @@ theorem okV1_14_3 :
       [(26, 0, 536), (8, 40, 64)] = true := by
   heavy_decide
 
+theorem okCV1_14_4 :
+    callOk2 (srcσ wkV1_14.S4 []) [] [] (((vd 1).cs id).getD 3 qs) (((vd 1).cs id).getD 4 qs) 27 wkV1_14.S4
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
 theorem okV1_15_1 :
     edgeOk2 (srcσ wkV1_15.S1 [(269, (.reg .r12)), (270, (.reg .r14)), (271, (.reg .rbx)), (268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1)))))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) (((vd 1).cs id).getD 4 qs) (((vd 1).cs id).getD 6 qs) 27 wkV1_15.S1
       [(26, 0, 536), (8, 40, 64)] = true := by
@@ -506,6 +577,11 @@ theorem okV1_15_1 :
 theorem okV1_15_2 :
     edgeOk2 (srcσ wkV1_15.S2 [(268, (.lit (.un .trunc .W32 (.bin .merge .W8 (.reg .rax) (.bin .xor .W8 (.reg .rax) (.lit 1))))))]) (((vd 1).cs id).getD 4 qs) (((vd 1).cs id).getD 5 qs) 27 wkV1_15.S2
       [(26, 0, 536), (8, 40, 64)] = true := by
+  heavy_decide
+
+theorem okCV1_16_0 :
+    callOk2 (srcσ wkV1_16.S0 []) [] [] (((vd 1).cs id).getD 5 qs) (((vd 1).cs id).getD 8 qs) 27 wkV1_16.S0
+      [(9, 0, 8)] [(26, 0, 640)] [] = true := by
   heavy_decide
 
 theorem okV1_17_0 :
@@ -538,6 +614,11 @@ theorem okV1_17_5 :
       [(28, 40, 44)] = true := by
   heavy_decide
 
+theorem okCV1_17_6 :
+    callOk2 (srcσ wkV1_17.S3 []) [] [] (((vd 1).cs id).getD 6 qs) (((vd 1).cs id).getD 7 qs) 27 wkV1_17.S3
+      [(9, 0, 8), (28, 40, 44)] [] [] = true := by
+  heavy_decide
+
 theorem okV1_18_0 :
     edgeOk2 (srcσ wkV1_18.S0 [(268, (.lit (.var 268)))]) (((vd 1).cs id).getD 7 qs) (((vd 1).cs id).getD 5 qs) 27 wkV1_18.S0
       [] = true := by
@@ -554,15 +635,30 @@ theorem okV1_19_0 :
   heavy_decide
 
 theorem okV1_20_0 :
-    edgeOk2 [] (((vd 1).cs id).getD 9 qs) snV1_20_0 27 wkV1_20.S0 [(26, 256, 548)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 9 qs) wkV1_20.S0) (((vd 1).cs id).getD 9 qs) snV1_20_0 27 wkV1_20.S0 [(26, 256, 548)] = true := by
+  heavy_decide
+
+theorem okCV1_20_0_0 :
+    callOk2 (srcσ wkV1_20_0.S0 []) [] [] snV1_20_0 (((vd 1).cs id).getD 12 qs) 27 wkV1_20_0.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_20_2 :
-    edgeOk2 [] (((vd 1).cs id).getD 9 qs) snV1_20_2 27 wkV1_20.S2 [(8, 464, 1448), (26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 9 qs) wkV1_20.S2) (((vd 1).cs id).getD 9 qs) snV1_20_2 27 wkV1_20.S2 [(8, 464, 1448), (26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_20_2_0 :
+    callOk2 (srcσ wkV1_20_2.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snV1_20_2 (((vd 1).cs id).getD 13 qs) 27 wkV1_20_2.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_20_3 :
-    edgeOk2 [] (((vd 1).cs id).getD 9 qs) snV1_20_3 27 wkV1_20.S3 [(26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 9 qs) wkV1_20.S3) (((vd 1).cs id).getD 9 qs) snV1_20_3 27 wkV1_20.S3 [(26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_20_3_0 :
+    callOk2 (srcσ wkV1_20_3.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_20_3 (((vd 1).cs id).getD 16 qs) 27 wkV1_20_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_20_4 :
@@ -571,11 +667,21 @@ theorem okV1_20_4 :
   heavy_decide
 
 theorem okV1_20_6 :
-    edgeOk2 [] (((vd 1).cs id).getD 9 qs) snV1_20_6 27 wkV1_20.S5 [(8, 1440, 1448), (26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 9 qs) wkV1_20.S5) (((vd 1).cs id).getD 9 qs) snV1_20_6 27 wkV1_20.S5 [(8, 1440, 1448), (26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_20_6_0 :
+    callOk2 (srcσ wkV1_20_6.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snV1_20_6 (((vd 1).cs id).getD 15 qs) 27 wkV1_20_6.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_20_7 :
-    edgeOk2 [] (((vd 1).cs id).getD 9 qs) snV1_20_7 27 wkV1_20.S3 [(26, 256, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 9 qs) wkV1_20.S3) (((vd 1).cs id).getD 9 qs) snV1_20_7 27 wkV1_20.S3 [(26, 256, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_20_7_0 :
+    callOk2 (srcσ wkV1_20_7.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_20_7 (((vd 1).cs id).getD 16 qs) 27 wkV1_20_7.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_20_8 :
@@ -584,7 +690,12 @@ theorem okV1_20_8 :
   heavy_decide
 
 theorem okV1_20_10 :
-    edgeOk2 [] (((vd 1).cs id).getD 9 qs) snV1_20_10 27 wkV1_20.S6 [(26, 256, 264)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 9 qs) wkV1_20.S6) (((vd 1).cs id).getD 9 qs) snV1_20_10 27 wkV1_20.S6 [(26, 256, 264)] = true := by
+  heavy_decide
+
+theorem okCV1_20_10_0 :
+    callOk2 (srcσ wkV1_20_10.S0 []) [] [] snV1_20_10 (((vd 1).cs id).getD 11 qs) 27 wkV1_20_10.S0
+      [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
   heavy_decide
 
 theorem okV1_20_11 :
@@ -603,15 +714,30 @@ theorem okV1_21_0 :
   heavy_decide
 
 theorem okV1_21_1 :
-    edgeOk2 [] (((vd 1).cs id).getD 10 qs) snV1_21_1 27 wkV1_21.S1 [(26, 544, 548)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 10 qs) wkV1_21.S1) (((vd 1).cs id).getD 10 qs) snV1_21_1 27 wkV1_21.S1 [(26, 544, 548)] = true := by
+  heavy_decide
+
+theorem okCV1_21_1_0 :
+    callOk2 (srcσ wkV1_21_1.S0 []) [] [] snV1_21_1 (((vd 1).cs id).getD 12 qs) 27 wkV1_21_1.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_21_3 :
-    edgeOk2 [] (((vd 1).cs id).getD 10 qs) snV1_21_3 27 wkV1_21.S3 [(8, 464, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 10 qs) wkV1_21.S3) (((vd 1).cs id).getD 10 qs) snV1_21_3 27 wkV1_21.S3 [(8, 464, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_21_3_0 :
+    callOk2 (srcσ wkV1_21_3.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snV1_21_3 (((vd 1).cs id).getD 13 qs) 27 wkV1_21_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_21_4 :
-    edgeOk2 [] (((vd 1).cs id).getD 10 qs) snV1_21_4 27 wkV1_21.S4 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 10 qs) wkV1_21.S4) (((vd 1).cs id).getD 10 qs) snV1_21_4 27 wkV1_21.S4 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_21_4_0 :
+    callOk2 (srcσ wkV1_21_4.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_21_4 (((vd 1).cs id).getD 16 qs) 27 wkV1_21_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_21_5 :
@@ -620,11 +746,21 @@ theorem okV1_21_5 :
   heavy_decide
 
 theorem okV1_21_7 :
-    edgeOk2 [] (((vd 1).cs id).getD 10 qs) snV1_21_7 27 wkV1_21.S6 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 10 qs) wkV1_21.S6) (((vd 1).cs id).getD 10 qs) snV1_21_7 27 wkV1_21.S6 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_21_7_0 :
+    callOk2 (srcσ wkV1_21_7.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snV1_21_7 (((vd 1).cs id).getD 15 qs) 27 wkV1_21_7.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_21_8 :
-    edgeOk2 [] (((vd 1).cs id).getD 10 qs) snV1_21_8 27 wkV1_21.S4 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 10 qs) wkV1_21.S4) (((vd 1).cs id).getD 10 qs) snV1_21_8 27 wkV1_21.S4 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_21_8_0 :
+    callOk2 (srcσ wkV1_21_8.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_21_8 (((vd 1).cs id).getD 16 qs) 27 wkV1_21_8.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_21_9 :
@@ -633,19 +769,39 @@ theorem okV1_21_9 :
   heavy_decide
 
 theorem okV1_21_11 :
-    edgeOk2 [] (((vd 1).cs id).getD 10 qs) snV1_21_11 27 wkV1_21.S7 [] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 10 qs) wkV1_21.S7) (((vd 1).cs id).getD 10 qs) snV1_21_11 27 wkV1_21.S7 [] = true := by
+  heavy_decide
+
+theorem okCV1_21_11_0 :
+    callOk2 (srcσ wkV1_21_11.S0 []) [] [] snV1_21_11 (((vd 1).cs id).getD 11 qs) 27 wkV1_21_11.S0
+      [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
   heavy_decide
 
 theorem okV1_22_1 :
-    edgeOk2 [] (((vd 1).cs id).getD 11 qs) snV1_22_1 27 wkV1_22.S1 [(8, 464, 1448), (26, 552, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 11 qs) wkV1_22.S1) (((vd 1).cs id).getD 11 qs) snV1_22_1 27 wkV1_22.S1 [(8, 464, 1448), (26, 552, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_22_1_0 :
+    callOk2 (srcσ wkV1_22_1.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snV1_22_1 (((vd 1).cs id).getD 13 qs) 27 wkV1_22_1.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_22_2 :
-    edgeOk2 [] (((vd 1).cs id).getD 11 qs) snV1_22_2 27 wkV1_22.S2 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 11 qs) wkV1_22.S2) (((vd 1).cs id).getD 11 qs) snV1_22_2 27 wkV1_22.S2 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_22_2_0 :
+    callOk2 (srcσ wkV1_22_2.S0 [(276, (.reg .r12)), (277, (.lit (.var 905)))]) [] [] snV1_22_2 (((vd 1).cs id).getD 14 qs) 27 wkV1_22_2.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_22_3 :
-    edgeOk2 [] (((vd 1).cs id).getD 11 qs) snV1_22_3 27 wkV1_22.S3 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 11 qs) wkV1_22.S3) (((vd 1).cs id).getD 11 qs) snV1_22_3 27 wkV1_22.S3 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_22_3_0 :
+    callOk2 (srcσ wkV1_22_3.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_22_3 (((vd 1).cs id).getD 16 qs) 27 wkV1_22_3.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_22_4 :
@@ -654,11 +810,21 @@ theorem okV1_22_4 :
   heavy_decide
 
 theorem okV1_22_6 :
-    edgeOk2 [] (((vd 1).cs id).getD 11 qs) snV1_22_6 27 wkV1_22.S5 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 11 qs) wkV1_22.S5) (((vd 1).cs id).getD 11 qs) snV1_22_6 27 wkV1_22.S5 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_22_6_0 :
+    callOk2 (srcσ wkV1_22_6.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snV1_22_6 (((vd 1).cs id).getD 15 qs) 27 wkV1_22_6.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_22_7 :
-    edgeOk2 [] (((vd 1).cs id).getD 11 qs) snV1_22_7 27 wkV1_22.S3 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 11 qs) wkV1_22.S3) (((vd 1).cs id).getD 11 qs) snV1_22_7 27 wkV1_22.S3 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_22_7_0 :
+    callOk2 (srcσ wkV1_22_7.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_22_7 (((vd 1).cs id).getD 16 qs) 27 wkV1_22_7.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_22_8 :
@@ -667,15 +833,30 @@ theorem okV1_22_8 :
   heavy_decide
 
 theorem okV1_22_10 :
-    edgeOk2 [] (((vd 1).cs id).getD 11 qs) snV1_22_10 27 wkV1_22.S6 [] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 11 qs) wkV1_22.S6) (((vd 1).cs id).getD 11 qs) snV1_22_10 27 wkV1_22.S6 [] = true := by
+  heavy_decide
+
+theorem okCV1_22_10_0 :
+    callOk2 (srcσ wkV1_22_10.S0 []) [] [] snV1_22_10 (((vd 1).cs id).getD 12 qs) 27 wkV1_22_10.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_0 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_0 27 wkV1_23.S0 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S0) (((vd 1).cs id).getD 12 qs) snV1_23_0 27 wkV1_23.S0 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_0_0 :
+    callOk2 (srcσ wkV1_23_0.S0 [(276, (.reg .r12)), (277, (.lit (.var 905)))]) [] [] snV1_23_0 (((vd 1).cs id).getD 14 qs) 27 wkV1_23_0.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_1 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_1 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S1) (((vd 1).cs id).getD 12 qs) snV1_23_1 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_1_0 :
+    callOk2 (srcσ wkV1_23_1.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_23_1 (((vd 1).cs id).getD 16 qs) 27 wkV1_23_1.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_2 :
@@ -684,11 +865,21 @@ theorem okV1_23_2 :
   heavy_decide
 
 theorem okV1_23_4 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_4 27 wkV1_23.S3 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S3) (((vd 1).cs id).getD 12 qs) snV1_23_4 27 wkV1_23.S3 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_4_0 :
+    callOk2 (srcσ wkV1_23_4.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snV1_23_4 (((vd 1).cs id).getD 15 qs) 27 wkV1_23_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_5 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_5 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S1) (((vd 1).cs id).getD 12 qs) snV1_23_5 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_5_0 :
+    callOk2 (srcσ wkV1_23_5.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_23_5 (((vd 1).cs id).getD 16 qs) 27 wkV1_23_5.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_6 :
@@ -697,15 +888,30 @@ theorem okV1_23_6 :
   heavy_decide
 
 theorem okV1_23_8 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_8 27 wkV1_23.S4 [(8, 464, 1448), (26, 552, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S4) (((vd 1).cs id).getD 12 qs) snV1_23_8 27 wkV1_23.S4 [(8, 464, 1448), (26, 552, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_8_0 :
+    callOk2 (srcσ wkV1_23_8.S0 [(277, (.reg .rdi)), (276, (.reg .rcx))]) [] [] snV1_23_8 (((vd 1).cs id).getD 13 qs) 27 wkV1_23_8.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_9 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_9 27 wkV1_23.S0 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S0) (((vd 1).cs id).getD 12 qs) snV1_23_9 27 wkV1_23.S0 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_9_0 :
+    callOk2 (srcσ wkV1_23_9.S0 [(276, (.reg .r12)), (277, (.lit (.var 905)))]) [] [] snV1_23_9 (((vd 1).cs id).getD 14 qs) 27 wkV1_23_9.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_10 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_10 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S1) (((vd 1).cs id).getD 12 qs) snV1_23_10 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_10_0 :
+    callOk2 (srcσ wkV1_23_10.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_23_10 (((vd 1).cs id).getD 16 qs) 27 wkV1_23_10.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_11 :
@@ -714,11 +920,21 @@ theorem okV1_23_11 :
   heavy_decide
 
 theorem okV1_23_13 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_13 27 wkV1_23.S3 [(8, 1440, 1448), (26, 544, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S3) (((vd 1).cs id).getD 12 qs) snV1_23_13 27 wkV1_23.S3 [(8, 1440, 1448), (26, 544, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_13_0 :
+    callOk2 (srcσ wkV1_23_13.S0 [(276, (.reg .rcx)), (277, (.reg .rdi))]) [] [] snV1_23_13 (((vd 1).cs id).getD 15 qs) 27 wkV1_23_13.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_14 :
-    edgeOk2 [] (((vd 1).cs id).getD 12 qs) snV1_23_14 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 12 qs) wkV1_23.S1) (((vd 1).cs id).getD 12 qs) snV1_23_14 27 wkV1_23.S1 [(26, 536, 560)] = true := by
+  heavy_decide
+
+theorem okCV1_23_14_0 :
+    callOk2 (srcσ wkV1_23_14.S0 [(276, (.reg .r12)), (277, (.reg .r15))]) [] [] snV1_23_14 (((vd 1).cs id).getD 16 qs) 27 wkV1_23_14.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_23_15 :
@@ -727,11 +943,21 @@ theorem okV1_23_15 :
   heavy_decide
 
 theorem okV1_24_0 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_0 27 wkV1_24.S0 [(8, 1440, 1448), (26, 544, 548)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S0) (((vd 1).cs id).getD 13 qs) snV1_24_0 27 wkV1_24.S0 [(8, 1440, 1448), (26, 544, 548)] = true := by
+  heavy_decide
+
+theorem okCV1_24_0_0 :
+    callOk2 (srcσ wkV1_24_0.S0 []) [] [] snV1_24_0 (((vd 1).cs id).getD 14 qs) 27 wkV1_24_0.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_1 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_1 27 wkV1_24.S1 [(26, 536, 548)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S1) (((vd 1).cs id).getD 13 qs) snV1_24_1 27 wkV1_24.S1 [(26, 536, 548)] = true := by
+  heavy_decide
+
+theorem okCV1_24_1_0 :
+    callOk2 (srcσ wkV1_24_1.S0 []) [] [] snV1_24_1 (((vd 1).cs id).getD 16 qs) 27 wkV1_24_1.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_2 :
@@ -740,11 +966,21 @@ theorem okV1_24_2 :
   heavy_decide
 
 theorem okV1_24_4 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_4 27 wkV1_24.S3 [(8, 1440, 1448), (26, 544, 548)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S3) (((vd 1).cs id).getD 13 qs) snV1_24_4 27 wkV1_24.S3 [(8, 1440, 1448), (26, 544, 548)] = true := by
+  heavy_decide
+
+theorem okCV1_24_4_0 :
+    callOk2 (srcσ wkV1_24_4.S0 []) [] [] snV1_24_4 (((vd 1).cs id).getD 15 qs) 27 wkV1_24_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_5 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_5 27 wkV1_24.S1 [(26, 536, 548)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S1) (((vd 1).cs id).getD 13 qs) snV1_24_5 27 wkV1_24.S1 [(26, 536, 548)] = true := by
+  heavy_decide
+
+theorem okCV1_24_5_0 :
+    callOk2 (srcσ wkV1_24_5.S0 []) [] [] snV1_24_5 (((vd 1).cs id).getD 16 qs) 27 wkV1_24_5.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_6 :
@@ -753,11 +989,21 @@ theorem okV1_24_6 :
   heavy_decide
 
 theorem okV1_24_8 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_8 27 wkV1_24.S4 [(8, 1440, 1448), (26, 544, 549)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S4) (((vd 1).cs id).getD 13 qs) snV1_24_8 27 wkV1_24.S4 [(8, 1440, 1448), (26, 544, 549)] = true := by
+  heavy_decide
+
+theorem okCV1_24_8_0 :
+    callOk2 (srcσ wkV1_24_8.S0 []) [] [] snV1_24_8 (((vd 1).cs id).getD 14 qs) 27 wkV1_24_8.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_9 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_9 27 wkV1_24.S5 [(26, 536, 549)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S5) (((vd 1).cs id).getD 13 qs) snV1_24_9 27 wkV1_24.S5 [(26, 536, 549)] = true := by
+  heavy_decide
+
+theorem okCV1_24_9_0 :
+    callOk2 (srcσ wkV1_24_9.S0 []) [] [] snV1_24_9 (((vd 1).cs id).getD 16 qs) 27 wkV1_24_9.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_10 :
@@ -766,11 +1012,21 @@ theorem okV1_24_10 :
   heavy_decide
 
 theorem okV1_24_12 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_12 27 wkV1_24.S7 [(8, 1440, 1448), (26, 544, 549)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S7) (((vd 1).cs id).getD 13 qs) snV1_24_12 27 wkV1_24.S7 [(8, 1440, 1448), (26, 544, 549)] = true := by
+  heavy_decide
+
+theorem okCV1_24_12_0 :
+    callOk2 (srcσ wkV1_24_12.S0 []) [] [] snV1_24_12 (((vd 1).cs id).getD 15 qs) 27 wkV1_24_12.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_13 :
-    edgeOk2 [] (((vd 1).cs id).getD 13 qs) snV1_24_13 27 wkV1_24.S5 [(26, 536, 549)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 13 qs) wkV1_24.S5) (((vd 1).cs id).getD 13 qs) snV1_24_13 27 wkV1_24.S5 [(26, 536, 549)] = true := by
+  heavy_decide
+
+theorem okCV1_24_13_0 :
+    callOk2 (srcσ wkV1_24_13.S0 []) [] [] snV1_24_13 (((vd 1).cs id).getD 16 qs) 27 wkV1_24_13.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_24_14 :
@@ -779,11 +1035,21 @@ theorem okV1_24_14 :
   heavy_decide
 
 theorem okV1_25_0 :
-    edgeOk2 [] (((vd 1).cs id).getD 14 qs) snV1_25_0 27 wkV1_25.S0 [(8, 1440, 1448)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 14 qs) wkV1_25.S0) (((vd 1).cs id).getD 14 qs) snV1_25_0 27 wkV1_25.S0 [(8, 1440, 1448)] = true := by
+  heavy_decide
+
+theorem okCV1_25_0_0 :
+    callOk2 (srcσ wkV1_25_0.S0 []) [] [] snV1_25_0 (((vd 1).cs id).getD 15 qs) 27 wkV1_25_0.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_25_1 :
-    edgeOk2 [] (((vd 1).cs id).getD 14 qs) snV1_25_1 27 wkV1_25.S1 [(26, 536, 540)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 14 qs) wkV1_25.S1) (((vd 1).cs id).getD 14 qs) snV1_25_1 27 wkV1_25.S1 [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okCV1_25_1_0 :
+    callOk2 (srcσ wkV1_25_1.S0 []) [] [] snV1_25_1 (((vd 1).cs id).getD 16 qs) 27 wkV1_25_1.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_25_2 :
@@ -792,7 +1058,12 @@ theorem okV1_25_2 :
   heavy_decide
 
 theorem okV1_25_4 :
-    edgeOk2 [] (((vd 1).cs id).getD 14 qs) snV1_25_4 27 wkV1_25.S1 [(26, 536, 540)] = true := by
+    edgeOk2 (snapσ (((vd 1).cs id).getD 14 qs) wkV1_25.S1) (((vd 1).cs id).getD 14 qs) snV1_25_4 27 wkV1_25.S1 [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okCV1_25_4_0 :
+    callOk2 (srcσ wkV1_25_4.S0 []) [] [] snV1_25_4 (((vd 1).cs id).getD 16 qs) 27 wkV1_25_4.S0
+      [(9, 0, 8)] [] [] = true := by
   heavy_decide
 
 theorem okV1_25_5 :
@@ -800,9 +1071,19 @@ theorem okV1_25_5 :
       [(26, 536, 540)] = true := by
   heavy_decide
 
+theorem okCV1_26_0 :
+    callOk2 (srcσ wkV1_26.S0 []) [] [] (((vd 1).cs id).getD 15 qs) (((vd 1).cs id).getD 16 qs) 27 wkV1_26.S0
+      [(9, 0, 8), (26, 536, 540)] [] [] = true := by
+  heavy_decide
+
 theorem okV1_26_1 :
     edgeOk2 (srcσ wkV1_26.S1 []) (((vd 1).cs id).getD 15 qs) (((vd 1).cs id).getD 17 qs) 27 wkV1_26.S1
       [(26, 536, 540)] = true := by
+  heavy_decide
+
+theorem okCV1_26_3 :
+    callOk2 (srcσ wkV1_26.S2 []) [] [] (((vd 1).cs id).getD 15 qs) (((vd 1).cs id).getD 16 qs) 27 wkV1_26.S2
+      [(9, 0, 8), (26, 536, 541)] [] [] = true := by
   heavy_decide
 
 theorem okV1_26_4 :
@@ -820,6 +1101,11 @@ theorem okV1_28_0 :
       [(8, 128, 1184), (24, 0, 1)] = true := by
   heavy_decide
 
+theorem okCV1_28_1 :
+    callOk2 (srcσ wkV1_28.S1 [(260, (.reg .rbx))]) [] [] (((vd 1).cs id).getD 17 qs) (((vd 1).cs id).getD 19 qs) 27 wkV1_28.S1
+      [(9, 0, 8), (8, 128, 1184), (24, 0, 1)] [] [] = true := by
+  heavy_decide
+
 theorem okV1_28_2 :
     edgeOk2 (srcσ wkV1_28.S2 [(239, (.reg .r12)), (240, (.reg .rcx)), (206, (.reg .rbx)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r11)), (211, (.reg .r9)), (212, (.reg .rdx)), (214, (.reg .r8)), (215, (.reg .r14)), (216, (.reg .rsi)), (217, (.reg .r15)), (209, (.word 160)), (213, (.word 128)), (241, (.lit (.bin .add .W64 (.var 645) (.lit 0))))]) (((vd 1).cs id).getD 17 qs) (((vd 1).cs id).getD 18 qs) 27 wkV1_28.S2
       [(8, 128, 168), (24, 0, 1)] = true := by
@@ -828,6 +1114,11 @@ theorem okV1_28_2 :
 theorem okV1_29_0 :
     edgeOk2 (srcσ wkV1_29.S0 [(260, (.word 128))]) (((vd 1).cs id).getD 18 qs) (((vd 1).cs id).getD 19 qs) 27 wkV1_29.S0
       [(8, 1088, 1184)] = true := by
+  heavy_decide
+
+theorem okCV1_29_1 :
+    callOk2 (srcσ wkV1_29.S1 [(260, (.lit (.var 213)))]) [] [] (((vd 1).cs id).getD 18 qs) (((vd 1).cs id).getD 19 qs) 27 wkV1_29.S1
+      [(9, 0, 8), (8, 1088, 1184)] [] [] = true := by
   heavy_decide
 
 theorem okV1_29_2 :
@@ -840,6 +1131,11 @@ theorem okV1_29_3 :
       [(8, 128, 1184)] = true := by
   heavy_decide
 
+theorem okCV1_29_4 :
+    callOk2 (srcσ wkV1_29.S4 [(260, (.lit (.bin .xor .W64 (.load 27 80 8) (.var 213))))]) [] [] (((vd 1).cs id).getD 18 qs) (((vd 1).cs id).getD 19 qs) 27 wkV1_29.S4
+      [(9, 0, 8), (8, 128, 1184)] [] [] = true := by
+  heavy_decide
+
 theorem okV1_29_5 :
     edgeOk2 (srcσ wkV1_29.S5 [(239, (.reg .r12)), (206, (.reg .rbx)), (207, (.reg .r10)), (208, (.reg .rdi)), (210, (.reg .r11)), (211, (.reg .r9)), (212, (.reg .rdx)), (214, (.reg .r8)), (215, (.reg .r14)), (216, (.reg .rsi)), (217, (.reg .r15)), (209, (.word 160)), (213, (.word 128))]) (((vd 1).cs id).getD 18 qs) (((vd 1).cs id).getD 18 qs) 28 wkV1_29.S5
       [(8, 128, 168)] = true := by
@@ -848,6 +1144,34 @@ theorem okV1_29_5 :
 theorem okV1_30_0 :
     edgeOk2 (srcσ wkV1_30.S0 []) (((vd 1).cs id).getD 19 qs) (tn 1) 26 wkV1_30.S0
       [] = true := by
+  heavy_decide
+
+theorem okV1_31_0 :
+    edgeOk2 (snapσ (((vd 1).cs id).getD 20 qs) wkV1_31.S0) (((vd 1).cs id).getD 20 qs) snV1_31_0 27 wkV1_31.S0 [(26, 536, 540), (8, 160, 168)] = true := by
+  heavy_decide
+
+theorem okCV1_31_0_0 :
+    callOk2 (srcσ wkV1_31_0.S0 []) [] [] snV1_31_0 (((vd 1).cs id).getD 4 qs) 27 wkV1_31_0.S0
+      [(9, 0, 8)] [] [] = true := by
+  heavy_decide
+
+theorem okV1_31_3 :
+    edgeOk2 (srcσ wkV1_31.S3 [(269, (.reg .r12)), (270, (.reg .r14)), (271, (.reg .rbx)), (268, (.lit (.lit 0))), (272, (.lit (.bin .add .W64 (.bin .add .W64 (.load 26 576 8) (.lit 0)) (.lit 24))))]) (((vd 1).cs id).getD 20 qs) (((vd 1).cs id).getD 6 qs) 27 wkV1_31.S3
+      [(26, 0, 540), (8, 40, 168)] = true := by
+  heavy_decide
+
+theorem okV1_31_4 :
+    edgeOk2 (srcσ wkV1_31.S4 [(268, (.lit (.lit 0)))]) (((vd 1).cs id).getD 20 qs) (((vd 1).cs id).getD 5 qs) 27 wkV1_31.S4
+      [(26, 0, 540), (8, 40, 168)] = true := by
+  heavy_decide
+
+theorem okV1_31_5 :
+    edgeOk2 (snapσ (((vd 1).cs id).getD 20 qs) wkV1_31.S5) (((vd 1).cs id).getD 20 qs) snV1_31_5 27 wkV1_31.S5 [(8, 160, 168)] = true := by
+  heavy_decide
+
+theorem okCV1_31_5_0 :
+    callOk2 (srcσ wkV1_31_5.S0 []) [] [] snV1_31_5 (((vd 1).cs id).getD 3 qs) 27 wkV1_31_5.S0
+      [(9, 0, 8)] [(1000, 0, 0)] [] = true := by
   heavy_decide
 
 end
