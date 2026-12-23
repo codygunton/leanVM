@@ -141,9 +141,10 @@ def PSA (cj w i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     n.a = g 80 ∧ n.h = 0 ∧ n.vals.length = 11 ∧ i ≤ 11
 
 /-- The middle entry's `Vec` (`91` capacity, `92` buffer, `93` length): within its capacity, below
-`2^63`, at most `w - 1 - loW cj` long. -/
+`2^63`, at most `w - 1 - loW cj` long, of capacity at most `2^15` (`VecsOk`'s). -/
 def MidOk (cj w : Nat) (g : Nat → BitVec 64) : Prop :=
-  (g 93).toNat ≤ (g 91).toNat ∧ (g 91).toNat < 2 ^ 63 ∧ (g 93).toNat ≤ w - 1 - loW cj
+  (g 93).toNat ≤ (g 91).toNat ∧ (g 91).toNat < 2 ^ 63 ∧ (g 93).toNat ≤ w - 1 - loW cj ∧
+    (g 91).toNat ≤ 2 ^ 15
 
 /-- **At the climb** (`Cl`): the nodes `ns`, the right half `nR` (`95`) detached; the left node
 `nL` (`88`) at height `90`, below the root's, its parent `89`; the key's entry (`80`, `79`); the
