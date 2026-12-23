@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Held
+public import ProverX64V3Clmul.Execute.ErrConsts
 
 /-!
 # `walk::<Segment>`'s callees without a contract elsewhere (x86-64)
@@ -10,7 +11,7 @@ hypotheses of its proof (`Execute/SegWalk/Pieces.lean` lists every callee):
 
 | callee | contract | model |
 |---|---|---|
-| `ExecError::new(out, program, pc, &fault)` | `ExecErrorNewSpec` | an error owning its site's `String` |
+| `ExecError::new(out, program, pc, &fault)` | `ExecErrorNewSpec` | an error owning its site's `String` (proved: `ErrNew.execErrorNew_spec`) |
 | `walk::<Mem>::{closure#20}(out, program, pc, &cells, c)` | `KeccakFaultSpec` | `ExecError::new` of `KeccakInput { cell: cells[c] }` |
 | `Segment::over(self, c)` | `OverSpec` | `SegMem.over` |
 | `Segment::spread(self, c, &v)` | `SpreadSpec` | `SegMem.spread` |
@@ -34,6 +35,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
+open ProverX64V3Clmul.Execute (lineTemplateLabel ErrBytesAt ErrConstsAt)
 open ProverAsm.Model.Execute (Fault heapBaseS inK keccakInputOf placeValue)
 open ProverAsm.Model.Segments (Segment SegMem)
 open ProverAsm.Model.Hints (GPow)
@@ -107,14 +109,85 @@ def ErrNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Nat 
 
 /-! ## `ExecError::new` and `KECCAK`'s fault -/
 
+/-- `alloc::fmt::format::format_inner`, the standard library's `format!`. -/
+def formatInnerLabel : Label := "_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_inner"
+
+/-- `<&T as Display>::fmt` at `T = str`, `format!`'s formatter of a `&str` argument. -/
+def strDisplayLabel : Label :=
+  "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier"
+
+/-- `<u32 as Display>::fmt`. -/
+def u32DisplayLabel : Label := "_RNvXs8_NtNtNtCskADBYZwJmSU_4core3fmt3num3impmNtB9_7Display3fmt"
+
+/-- **`n` bytes at `a` a call reads**, besides its result at `out` (24 bytes): data memory that does
+not wrap around; each byte none of the runtime's, off the call's stack and its return address, and
+not the result's. Stated byte by byte, so that an empty range (a `&str` of length `0`) may lie
+anywhere. -/
+def ReadOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (out : BitVec 64) (r : Region) :
+    Prop :=
+  Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧
+    ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧ ¬ InRange out 24 (r.1 + BitVec.ofNat 64 i)
+
+/-- `format_inner(out, template, args)`'s precondition for `format!("{} (line {})", name, line)`
+(RDI, RSI, RDX), with `S` bytes of stack and the runtime at `σ`: the direction flag clear, RSP
+`8` modulo `16`; RSI the template at `lineTemplateLabel`, its bytes `errConsts`' (`ErrBytesAt`);
+RDX two arguments of 16 bytes each, a value's address and its formatter's: the first's value a
+`&str` (its pointer `q` and length `sl < 2^63`), formatted by `strDisplayLabel`, the second's a
+`u32`, formatted by `u32DisplayLabel`; RDI the 24 bytes of the returned `String` (`OutOk`);
+every byte the call reads `ReadOk`. -/
+def SiteFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let a := reg m .rdx
+  ∃ ps pn q sl : Nat, RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    reg m .rsi = addrOf lineTemplateLabel ∧ ErrBytesAt m.dmem ∧
+    WordAt m.dmem a 8 ps ∧ WordAt m.dmem (a + 8#64) 8 (addrOf strDisplayLabel).toNat ∧
+    WordAt m.dmem (a + 16#64) 8 pn ∧ WordAt m.dmem (a + 24#64) 8 (addrOf u32DisplayLabel).toNat ∧
+    WordAt m.dmem (BitVec.ofNat 64 ps) 8 q ∧ WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl ∧
+    sl < 2 ^ 63 ∧ OutOk σ m S (reg m .rdi) 24 ∧
+    ∀ r ∈ [(reg m .rsi, 13), (a, 32), (BitVec.ofNat 64 ps, 16), (BitVec.ofNat 64 q, sl),
+      (BitVec.ofNat 64 pn, 4)], ReadOk σ m S (reg m .rdi) r
+
+/-- **A new `String`'s words at `out`**: its capacity below `2^63` at `0` and its pointer at `8`;
+it owns the block `eb`, none for capacity `0`. Its content is not stated. -/
+def NewStringAt (d : DataMem) (out : BitVec 64) (eb : List Region) : Prop :=
+  ∃ cap ptr : Nat, WordAt d out 8 cap ∧ cap < 2 ^ 63 ∧ WordAt d (out + 8#64) 8 ptr ∧
+    ((cap = 0 ∧ eb = []) ∨ (cap ≠ 0 ∧ eb = [(BitVec.ofNat 64 ptr, cap)]))
+
+/-- `format_inner`'s postcondition: memory changed only in the result, which the runtime does not
+take, the runtime's memory, the stack and what was unmapped; the result a new `String`
+(`NewStringAt`), its block, if any, handed out and live; the direction flag clear. -/
+def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) :
+    Prop :=
+  m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
+    NotOwned σ' [(reg m .rdi, 24)] ∧ NewStringAt m'.dmem (reg m .rdi) eb ∧ LiveSwap σ σ' [] eb ∧
+    HandedAll S σ σ' m m' eb
+
+/-- **`format_inner`'s contract on `format!("{} (line {})", name, line)`**, standard library code
+(`alloc::fmt`) left as a contract, as lane A's `FormatSpec` on `format!("{}_{}", s, n)`: a fresh
+`String`; its content is not assumed. A failed allocation ends at a stop entry. -/
+def SiteFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
+
+/-- **The program's sites' bytes are a call's to read**: none of the runtime's, none of the call's
+stack or its return address. -/
+def SitesOff [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (p : BitVec 64) : Prop :=
+  ∀ q, sitesFoot m.dmem p q → ¬ σ.own q ∧ ¬ scratchRet m S q
+
+/-- **`ExecError::new`'s precondition** (RDI, RSI, EDX, RCX): `out`'s 104 bytes (`OutOk`); the
+fault's 72 bytes data memory apart from `out` and a `ConstArea` (none of the runtime's, off the
+stack), so that they stay what the error copies; the program's sites (`SitesAt`) and their bytes
+(`SitesOff`); the strings it reads (`ErrConstsAt`). -/
+def ErrNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    OutOk σ m S (reg m .rdi) errBytes ∧ Mapped m.dmem (reg m .rcx) faultBytes ∧
+    ConstArea σ m S (reg m .rcx) faultBytes ∧
+    Apart (reg m .rcx) faultBytes (reg m .rdi) errBytes ∧ SitesAt m.dmem (reg m .rsi) ∧
+    SitesOff σ m S (reg m .rsi) ∧ ErrConstsAt σ m S
+
 /-- **`ExecError::new(out, program, pc, &fault)`** (RDI, RSI, EDX, RCX, `execute.rs:214`): `out`'s
-104 bytes the error (`NewErrAt`) of the program's site at `pc` and the 72 bytes of `fault`, which
-are data memory apart from `out`; the program's sites (`SitesAt`). -/
+104 bytes the error (`NewErrAt`) of the program's site at `pc` and the 72 bytes of `fault`
+(`ErrNewPre`, `ErrNewPost`). -/
 def ExecErrorNewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! execErrorNewLabel)
-    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      OutOk σ m S (reg m .rdi) errBytes ∧ Mapped m.dmem (reg m .rcx) faultBytes ∧
-      Apart (reg m .rcx) faultBytes (reg m .rdi) errBytes ∧ SitesAt m.dmem (reg m .rsi))
+  ∀ σ, SpecOrStop (Kraken.label! execErrorNewLabel) (ErrNewPre rt S σ)
     (fun m m' ↦ ErrNewPost rt S σ (fun i ↦ m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) m m')
 
 /-- `KeccakInput { cell }`'s bytes: the tag `9`, the cell at `4`; the rest is padding. -/
