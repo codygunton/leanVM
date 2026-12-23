@@ -253,7 +253,8 @@ def LinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **`heap_base::<Segment>(out, self, cell, what)`** (RDI, RSI, EDX, RCX:R8; `execute.rs:744`),
 into the `Result<u32, Fault>`'s 72 bytes at `out`: the model's `heapBaseS`. `Ok(b)` is the niche
 `u32::MAX`, then `b`; an error is a fault `NotInK` (`2`) or `NotAGPower` (`3`), and the machine
-is then some state the walk does not go on from. -/
+is then some state the walk does not go on from, its rows the entry's: `heap_base` reads and
+observes cells and `g_log` may give the segment up or record an event, but it records no row. -/
 def HeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, SpecOrStop (Kraken.label! heapBaseLabel)
     (fun m ↦ SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
@@ -266,7 +267,8 @@ def HeapBaseSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       match heapBaseS (M := SegMem GPow) (u32Arg m .rdx) s with
       | .ok (b, s') => post s' fun m' ↦
           WordAt m'.dmem (reg m .rdi) 4 (2 ^ 32 - 1) ∧ WordAt m'.dmem (reg m .rdi + 4#64) 4 b
-      | .error _ => ∃ s', post s' fun m' ↦ ∃ t, WordAt m'.dmem (reg m .rdi) 4 t ∧ (t = 2 ∨ t = 3))
+      | .error _ => ∃ s', s'.seg.rows = s.seg.rows ∧
+          post s' fun m' ↦ ∃ t, WordAt m'.dmem (reg m .rdi) 4 t ∧ (t = 2 ∨ t = 3))
 
 /-- **`{closure#17}(out, self, what, cell)`** (RDI, RSI, RDX:ECX, R8D; `execute.rs:1373`),
 `JUMP`'s read into the `Result<(F64, u32), Fault>` at `out` (32 bytes stated: the tag at `0`, the
