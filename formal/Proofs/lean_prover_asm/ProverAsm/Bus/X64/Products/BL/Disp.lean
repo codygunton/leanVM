@@ -311,10 +311,10 @@ the destination's bytes memory a call may change at the entry or a block it may 
 `next`'s block ends below `2^64` (every live block does, user decision 5); `hdt`: the cut's dirty
 ranges past the frame miss the constants (`E.rodataIn`). -/
 theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
-    {c : Cut2} (hcs : Std c) {t : Fin 3} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState}
+    {c : Cut2} (hcs : Std c) {t : Fin 3} {Pl : RtState → DataMem → Prop}
+    {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val X g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val Pl X g d) g st)
     (hX : ∀ σ, X σ g st.data → XN σ0 m0 T sc.lines a t σ g st.data)
     (henv : ∀ w ∈ envW, w ∈ c.words) (hpos : 0 < (g 62).toNat / 4)
     (hend : (g 60).toNat + 24 * ((g 62).toNat / 4) < 2 ^ 64)

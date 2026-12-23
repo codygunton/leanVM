@@ -194,13 +194,19 @@ def ok782L (t : Nat) (l : Leaf) : Bool :=
 /-- **After `drain`** (`c787`): to the join. -/
 def ok787L (t : Nat) (l : Leaf) : Bool := l.stop != .at 790 || edgeOk2 [] (c787 t) (c790 t) 26 l.S []
 
+/-- The `n` bytes at `o` of region `r` are `v`'s newest write's (`wroteAt`'s check). -/
+def wrote (r o n : Nat) (v : Sym) (S : SState) : Bool :=
+  (List.range n).all fun i => findWrite r (o + i) S.mem == some (v, i)
+
 /-- **A leaf of the join** (`c790`): the slow paths refuted (`lockC`, `panicC`), the panics' leaves
-RSP the local area's base, the edge to `c853` under the join's writes. -/
+RSP the local area's base, the edge to `c853` under the join's writes, both locks' futex words and
+the payload's first word `0`. -/
 def ok790L (t : Nat) (l : Leaf) : Bool :=
   (l.stop != .at 1062 || l.conds.contains (lockC 544, false)) &&
   ((l.stop != .at 1068 && l.stop != .at 1100 && l.stop != .at 1109) || l.conds.contains (panicC, true)) &&
   ((l.stop != .at 8722 && l.stop != .at 8911) || l.S.reg .rsp == some (.ptr 8 0)) &&
-  (l.stop != .at 853 || edgeOk2 [] (c790 t) (c853 t) 26 l.S joinLim)
+  (l.stop != .at 853 || (edgeOk2 [] (c790 t) (c853 t) 26 l.S joinLim && wrote o0 536 4 (.lit 0) l.S &&
+    wrote o0 544 4 (.lit 0) l.S && wrote o0 552 8 (.lit 0) l.S))
 
 /-! ## The refuted stops -/
 
