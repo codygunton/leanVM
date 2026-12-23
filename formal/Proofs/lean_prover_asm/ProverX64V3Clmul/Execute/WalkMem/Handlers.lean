@@ -39,7 +39,7 @@ import ProverAsm.Heavy
   `memHeapBase_spec_of`, `memConflict_spec`, `mem_spread_spec`), each with the stack its own
   frame leaves.
 - `OpenHandlers`: what is not proved yet, the open pieces of proved handlers: the witness hints'
-  pop failing (`WitnessStack` `6`, `WitnessHeap` `7`: `E2.Witness.PopFailOk`, decision 7), and
+  pop failing (`WitnessStack` `6`, `WitnessHeap` `7`: `E2.PopFailOk`, decision 7), and
   `KECCAK`'s handler around its inlined `keccak_f` (`E5.AroundOk`).
 - `handlersOk`: every handler's obligation. The proved ones: `FrameAddress` (`0`),
   `AllocFrames` (`1`), `Alloc` (`2`), `AllocDyn` (`3`), `AllocArm` (`4`), `CellAddress` (`5`),
@@ -130,8 +130,8 @@ end WalkMemCallees
 /-- **What is not proved yet**: the witness hints' pop failing (`PopFailOk`, at the pop's call
 946 and 671) and the open piece of `KECCAK`'s handler. -/
 structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
-  witnessStackFail : E2.Witness.PopFailOk K rt S 6 946
-  witnessHeapFail : E2.Witness.PopFailOk K rt S 7 671
+  witnessStackFail : E2.PopFailOk K rt S 6 946
+  witnessHeapFail : E2.PopFailOk K rt S 7 671
   keccak : E5.AroundOk K rt S
 
 /-- **Every handler's obligation**, from the callees' contracts and what is not proved yet. -/
