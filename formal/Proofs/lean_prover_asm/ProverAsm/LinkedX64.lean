@@ -29,8 +29,11 @@ theorem linked_of {S Sw frames : Nat} (hth : Theorems S Sw frames) : LinkedElfTh
   intro elfBytes lay hok
   letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
   have hP : AllPlaced := allPlaced_of_verify hok
-  exact ⟨(verifyX64Elf_layout _ elfBytes lay hok).2.1, verifyX64Elf_relro _ elfBytes lay hok,
-    verifyX64Elf_data _ elfBytes lay hok,
+  -- `dsimp` reads `rodataSecs` off the spec: matching it against `proverRodata` by unfolding evaluates
+  -- `proverRodata`'s `eraseDups` and exceeds the recursion depth.
+  have hro := (verifyX64Elf_layout proverX64ElfSpec elfBytes lay hok).2.1
+  dsimp only [proverX64ElfSpec] at hro
+  exact ⟨hro, verifyX64Elf_relro _ elfBytes lay hok, verifyX64Elf_data _ elfBytes lay hok,
     hth.proveCorrect hP, hth.executeCorrect hP⟩
 
 end

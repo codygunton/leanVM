@@ -18,12 +18,20 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `Input.FaultsWith`: a status `32..41` whose fault and pc are `Exec.execute`'s (`faultStatus`), or an unwritten read.
 - `faultStatus`: each fault of `Exec.execute` to its `FAULT_*` status, none for an unwritten read or an instruction that does not decode.
 - `status`: the low 32 bits of RAX, the entries' `uint32_t` result.
-- `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place, the runtime's contracts hold (`RuntimeOk`), and the input, output, buffer, stack and runtime's memory are apart.
-- `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
+- `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place (RSP `8` modulo `16`), the runtime's contracts hold (`RuntimeOk`), the input, output, buffer, stack and runtime's memory are apart, and the hole (the `2^62` bytes from `2^62`) is unmapped (`HoleUnmapped`, user decision 11).
+- `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory, the program's statics (`W`) and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
-- `RuntimeOk S Sw`: at the stack budgets `S` and `Sw`, some runtime, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.RuntimeContracts` hold and the entry state meets `RtPre`.
+- `RuntimeOk S Sw tb cell off Img`: at the stack budgets `S` and `Sw`, with the dispatcher's thread-local block `tb`, worker-id cell `cell` and `SCRATCH` `@DTPOFF` `off`, some runtime for which `ProverAsm.Runtime.RuntimeContracts` hold, the entry state meets `RtPre`, and `Img` holds of the runtime's state (`StatementX64/Image.lean`'s `ImageApart` and `StaticsOk`).
 - `allocFailureEntries`, `AtAllocFailure`: the allocation error handler's entries, and the machine at one.
 - `proveLabel`, `executeLabel`: the entries' labels.
+
+## The loaded image and the statics (`../StatementX64/Image.lean`, `Hints.lean`)
+
+- `ImageData`: the read-only tables (`proverRodata`) and the relocated tables (`proverRelro`) hold the loaded binary's bytes and words at the entry.
+- `ImageApart`: the image's regions (and the statics', `proverData`) are mapped, not wrapping, apart from the GOT slots, the stack, the output's struct and buffer and the input's areas, none of the runtime's and in no live heap block.
+- `StaticsOk`: each static fresh (`Fresh`: `proverData`'s initial items) or as an earlier call left it (`TopologyAt`, `PoolUninit`/`PoolReady`, `GPowTablesAt`, `DlogBuilt`, `NoPanic`, `IN_TASK` clear), the memory the statics hold apart from the call's objects (`CallObjects`). The end statements take it at the call and give it at a return.
+- `DlogBuilt`, `GPowAt`, `IndexAt`, `SlotAt`, `GPowHdr`, `IndexHdr`: `bounded_dlog`'s `TABLE` once built, the baby table `GPow::dense(2^17 - 1)` (`dlogBaby`) and the giant step `Exec.giant`, in the pinned build's layout.
+- `Index`, `GPow` and their operations (`Hints.lean`): the model of `cpu::hints`' power table, the Rust step by step.
 
 ## Layouts (`Layout.lean`)
 

@@ -149,17 +149,21 @@ def ExecuteOutcome (x : Input) (outp buf : BitVec 64) (cap : Nat) (d : DataMem) 
 
 /-! ## The host and the runtime -/
 
-/-- What the end statements take from the runtime, at the stack budget `S` its calls use and the
-stack `Sw` a worker thread gives a job: on the host, for some runtime `rt`, thread-local block `tb`,
-worker-id cell `cell` and `@DTPOFF` `off` of the NTT's `SCRATCH` in every thread's block, the
-runtime's contracts hold (`ProverAsm.Runtime.RuntimeContracts`), the entry state `m` meets the runtime's precondition for a ghost
-state `σ` (`RtPre` at `S`), and the runtime owns the memory `own` (`σ.own`). `S` and `Sw` are the end
-statements' parameters, not chosen here: the entries' stack must hold their own frames above `S`. -/
-def RuntimeOk [Host] (S Sw : Nat) (m : MachineData) (own : BitVec 64 → Prop) : Prop :=
-  ∃ (rt : ProverAsm.Runtime.Runtime) (σ : ProverAsm.Runtime.RtState)
-    (tb cell : BitVec 64) (off : Nat),
-    ProverAsm.Runtime.RuntimeContracts rt S Sw tb cell off ∧ ProverAsm.Runtime.RtPre rt S σ m ∧
-      own = σ.own
+/-- What the end statements take from the runtime `rt`, at the stack budget `S` its calls use and the
+stack `Sw` a worker thread gives a job, with the dispatcher's thread-local block `tb`, its worker-id
+cell `cell` and the `@DTPOFF` `off` of the NTT's `SCRATCH` in every thread's block: the runtime's
+contracts hold (`ProverAsm.Runtime.RuntimeContracts`), and for some ghost state `σ` the entry state `m`
+meets the runtime's precondition (`RtPre` at `S`), the runtime owns the memory `own` (`σ.own`), and
+`Img σ m` holds: what the end statements ask of the loaded image and of the program's statics against
+the runtime's state (`ProverAsm.Statement.X64.EntryImg`, which names the ingested code's labels and so
+lives with the end statements). `S` and `Sw` are the end statements' parameters, not chosen here: the
+entries' stack must hold their own frames above `S`. `rt`, `tb`, `cell` and `off` are parameters so that
+a return can state what the next call needs of the same runtime. -/
+def RuntimeOk [Host] (S Sw : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64) (off : Nat)
+    (Img : ProverAsm.Runtime.RtState → MachineData → Prop) (m : MachineData) (own : BitVec 64 → Prop) :
+    Prop :=
+  ProverAsm.Runtime.RuntimeContracts rt S Sw tb cell off ∧
+    ∃ σ : ProverAsm.Runtime.RtState, ProverAsm.Runtime.RtPre rt S σ m ∧ own = σ.own ∧ Img σ m
 
 /-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
 allocation error handler, `rust_oom`, and `raw_vec::handle_error`, which a failed growth of a
@@ -191,27 +195,32 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
-RSP; the runtime's contracts hold at the stack budgets `S` and `Sw`, the runtime owning `own`; and the
-input, the output's struct, the buffer, the stack and `own` are apart. -/
-def EntryPre [Host] (S Sw stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
+RSP, RSP `8` modulo `16` (the System V ABI at a call); the runtime `rt`'s contracts hold at the
+stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`, the runtime owning `own`, and `Img` holds (`RuntimeOk`); the input, the output's
+struct, the buffer, the stack and `own` are apart; and the hole is unmapped
+(`ProverAsm.Runtime.HoleUnmapped`). -/
+def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime) (tb cell : BitVec 64)
+    (off : Nat) (Img : ProverAsm.Runtime.RtState → MachineData → Prop) (x : Input) (R own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
   let inp := reg initState .rdi
   let outp := reg initState .rsi
   let stack := fun p ↦ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p
   InputAt R initState.dmem inp x ∧ OutputAt initState.dmem outp buf cap unit ∧
-    StackOk initState stackSize ∧
+    StackOk initState stackSize ∧ (rspOf initState).toNat % 16 = 8 ∧
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
-    RuntimeOk S Sw initState own ∧
+    RuntimeOk S Sw rt tb cell off Img initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
-    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p)
+    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
+    ProverAsm.Runtime.HoleUnmapped initState.dmem
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped
 memory kept, and memory changed only in the output's written words and buffer, the stack, the
-runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an allocation
-failure. -/
-def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
+runtime's memory, the program's statics `W` (their bytes and the memory they hold:
+`ProverAsm.Statement.X64.StaticsMem`) and memory unmapped at entry (the heap it allocates); or it
+stops at an allocation failure. -/
+def Returns [Host] (entry : Label) (stackSize unit : Nat) (own W : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=
   Eventually (step1 Host.exe)
@@ -220,7 +229,7 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → P
         Saved initState st.data ∧
         SameOutside initState.dmem st.data.dmem (fun p ↦
           OutRegion (reg initState .rsi) buf cap unit p ∨
-            InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨
+            InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨ W p ∨
             (initState.dmem.get? p).isNone)) ∨
       AtAllocFailure st)
     ⟨initState, Kraken.label! entry⟩

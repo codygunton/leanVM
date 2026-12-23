@@ -1,6 +1,7 @@
 module
 
 public import Common.FieldLaws
+public import Bridge.ProverAsm.Statement.Hints
 import Mathlib.Data.Nat.ModEq
 
 /-!
@@ -10,7 +11,7 @@ The model of `Index` in `crates/prover/lean_vm_core/src/cpu/hints.rs`: an open-a
 of `(key, exponent)` slots with linear probing, a key `0` marking an empty slot, and a byte of tag
 bits per home slot that lets most lookups of an absent key stop after one read.
 
-The model follows the Rust step by step: `home` (the multiplicative mix, the slot mask, the tag
+The model (`Bridge.ProverAsm.Statement.Hints`, in the end statements) follows the Rust step by step: `home` (the multiplicative mix, the slot mask, the tag
 bit), `find` (the tag test, then the probe), `insert` (the growth to twice the slots when the
 table would pass half full, re-inserting every key, then the probe to the first empty slot). Two
 departures, neither observable:
@@ -34,62 +35,6 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-! ## The model -/
-
-/-- `Index`: the slots, `(0, 0)` when empty; the tag bits by home slot; the number of keys. -/
-structure Index where
-  slots : Array (K × Nat)
-  tags : Array UInt8
-  len : Nat
-
-/-- `Index::new`: sixteen empty slots. -/
-def Index.new : Index := ⟨Array.replicate 16 (0, 0), Array.replicate 16 0, 0⟩
-
-/-- The mix of `Index::home`: bits `32` to `63` of the lane's wrapping product by
-`0x9E37_79B9_7F4A_7C15`. -/
-def mix (x : K) : Nat := ((x.lane * 0x9E3779B97F4A7C15) >>> 32).toNat
-
-/-- `Index::home` in a table of `n` slots: the home slot of `x` and its tag bit. -/
-def home (n : Nat) (x : K) : Nat × UInt8 :=
-  let m := mix x
-  (m &&& (n - 1), (1 : UInt8) <<< ((m >>> Nat.log2 n) &&& 7).toUInt8)
-
-/-- `Index::find`'s loop from slot `i`, for at most `fuel` slots. -/
-def Index.probe (t : Index) (x : K) : Nat → Nat → Option Nat
-  | 0, _ => none
-  | fuel + 1, i =>
-    let e := t.slots[i]!
-    if e.1 = 0 then none
-    else if e.1 = x then some e.2
-    else t.probe x fuel ((i + 1) &&& (t.slots.size - 1))
-
-/-- `Index::find`: the tag test at the home slot, then the probe from it. -/
-def Index.find (t : Index) (x : K) : Option Nat :=
-  let h := home t.slots.size x
-  if t.tags[h.1]! &&& h.2 = 0 then none else t.probe x t.slots.size h.1
-
-/-- `Index::insert`'s probe from slot `i` for an empty slot, for at most `fuel` slots. -/
-def Index.vacant (slots : Array (K × Nat)) : Nat → Nat → Nat
-  | 0, i => i
-  | fuel + 1, i =>
-    if slots[i]!.1 = 0 then i else Index.vacant slots fuel ((i + 1) &&& (slots.size - 1))
-
-/-- `Index::insert` after its growth check: set the tag bit, store `(x, k)` in the first empty
-slot from the home slot. -/
-def Index.place (t : Index) (x : K) (k : Nat) : Index :=
-  let h := home t.slots.size x
-  let tags := t.tags.modify h.1 (· ||| h.2)
-  ⟨t.slots.set! (Index.vacant t.slots t.slots.size h.1) (x, k), tags, t.len + 1⟩
-
-/-- `Index::insert`: add `x = g^k`, which is not in the index yet; first, if the table would pass
-half full, twice the slots with every key re-inserted. -/
-def Index.insert (t : Index) (x : K) (k : Nat) : Index :=
-  let t := if t.slots.size < 2 * (t.len + 1) then
-      let n := 2 * t.slots.size
-      (t.slots.filter fun e ↦ e.1 != 0).foldl (fun t e ↦ t.place e.1 e.2)
-        ⟨Array.replicate n (0, 0), Array.replicate n 0, 0⟩
-    else t
-  t.place x k
 
 /-! ## The contract -/
 
