@@ -183,11 +183,12 @@ theorem rodataIn (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       · exact hno h
       · rw [Option.isNone_iff_eq_none.mp h] at hmap; cases hmap
     · exact hna h
-  · rcases h with h | h | h | h
+  · rcases h with h | h | h | h | h
     · exact hno h
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
+    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1 h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap
