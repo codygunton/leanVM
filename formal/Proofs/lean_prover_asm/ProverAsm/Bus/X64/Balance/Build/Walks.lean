@@ -91,6 +91,9 @@ sym_walk w1475 := run code jumpTargets cutsC c1475.i c1475.S
 sym_walk w1507 := run code jumpTargets cutsC c1507.i c1507.S
 sym_walk w1549 := run code jumpTargets cutsC c1549.i c1549.S
 
+/-- `count_weights`' `malloc(384)` from `β`'s draw, back at `c779`. -/
+def call776 : CallB := { B := c779, p := 7, res := [(.rax, 31)], args := [(.rdi, .lit 384)] }
+
 /-- The columns' `malloc` from `c781`: `16 (g 25 + g 33)` bytes, back at `c871`. -/
 def call781 : CallB :=
   { B := c871, p := 7, res := [(.rax, 31)],
@@ -100,17 +103,41 @@ def call781 : CallB :=
 def hasG (A B : Cut2) (ex : List Nat) (vs : List (Nat × Sym)) (lf : Leaf) : Bool :=
   vs.all fun q => sv (sigmaOf A B lf.S ex) q.1 == q.2
 
+/-- The ghosts `PA` reads at the cuts from 871 to 1159, which their walks keep: the tuples' block (frame `600`), the
+layouts' words (`1296` to `1384`), the sides' blocks, counts, weights and their counts (`1888 + 64 s`). -/
+def keepA : List Nat := 1075 :: (List.range 12).map (1162 + ·) ++
+  (List.range 3).flatMap fun s => [1236 + 8 * s, 1237 + 8 * s, 1239 + 8 * s, 1240 + 8 * s]
+
+/-- `keepA`, each ghost kept. -/
+def keepV : List (Nat × Sym) := keepA.map fun j => (j, .var j)
+
+/-- The ghosts `count_weights`' cut gets from `β`'s draw: R13 `16`, the bound `2^59 - 1`, the tuples' block and the
+layouts' offsets and counts, R12 `w`'s block, RBP and R15 the pull side's count and slice, the frame's count slice
+and push count and slice. -/
+def wBvs : List (Nat × Sym) :=
+  [(34, .var 40), (1008, .lit 576460752303423487), (1075, .var 33), (1163, .var 43), (1164, .var 44),
+    (1167, .var 47), (1168, .var 48), (1171, .var 51), (1172, .var 52), (33, .var 79), (32, .var 8), (36, .var 2),
+    (1002, .var 9), (1007, .var 3), (1026, .var 4)]
+
+/-- The ghosts the columns' cut gets from `count_weights`' block: the columns and `16`, R13 `16`, the sides' words at
+`1888 + 64 s`, the tuples' block and the layouts' words kept. -/
+def w781vs : List (Nat × Sym) :=
+  [(36, .bin .add .W64 (.var 25) (.var 33)), (34, .var 33), (1236, .var 1026), (1237, .var 1007),
+    (1239, .var 32), (1240, .lit 16), (1244, .var 35), (1245, .var 31), (1247, .var 32), (1248, .lit 16),
+    (1252, .var 1002), (1253, .var 23), (1255, .ptr 7 0), (1256, .lit 16), (1075, .var 1075), (1163, .var 1163),
+    (1164, .var 1164), (1167, .var 1167), (1168, .var 1168), (1171, .var 1171), (1172, .var 1172)]
+
 /-- The leaf writes no region of `X`. -/
 def missesR (X : List Nat) (lf : Leaf) : Bool := (limOf lf.S).all fun q => !X.contains q.1
 
 theorem wB_ok : (run code jumpTargets cutsC cB.i cB.S).all (walkB cB
-    [.callTo { B := c779, p := 7, res := [(.rax, 31)], args := [(.rdi, .lit 384)] }]) = true := by
+    [.callTo call776]) = true := by
   rw [wB]; decide +kernel
 
 /-- `β`'s draw's walk writes no byte of the `FiatShamirState` (region 7, an entry region of `cB`), and gives
-`count_weights`' cut the push side's `16` (40), the bound `2^59 - 1` (1008). -/
+`count_weights`' cut `wBvs`. -/
 theorem wB_chk : (run code jumpTargets cutsC cB.i cB.S).all (fun lv => lv.all fun lf => missesR [7] lf &&
-    hasG cB c779 [31] [(34, .var 40), (1008, .lit 576460752303423487)] lf) = true := by
+    hasG cB c779 [31] wBvs lf) = true := by
   rw [wB]; decide +kernel
 
 theorem w779_ok : (run code jumpTargets cutsC c779.i c779.S).all (walkB c779
@@ -125,25 +152,54 @@ theorem w781_ok : (run code jumpTargets cutsC c781.i c781.S).all (walkB c781
   rw [w781]; decide +kernel
 
 /-- The columns' `malloc`'s leaf (the first) writes no region of `F192::ONE` (8), its size checked against the bound
-(1008), and gives the next cut the size's `16`ths (36). -/
+(1008), and gives the next cut `w781vs`. -/
 theorem w781_chk : (run code jumpTargets cutsC c781.i c781.S).all (fun lv => (lv.take 1).all fun lf =>
     missesR [8] lf && lf.conds.contains (.or (.cmp .ult .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008))
       (.cmp .eq .W64 (.bin .add .W64 (.var 25) (.var 33)) (.var 1008)), true) &&
-    hasG c781 c871 [31] [(36, .bin .add .W64 (.var 25) (.var 33))] lf) = true := by
+    hasG c781 c871 [31] w781vs lf) = true := by
   rw [w781]; decide +kernel
+
+/-- The columns' `memcpy` from `c871`: to the new block (RAX), from `cols` (stack argument 2), `16 cols.len()` bytes;
+back at `c880`. -/
+def call871 : CallB :=
+  { B := c880, p := 7, res := [],
+    args := [(.rdi, .var 31), (.rsi, .var 24), (.rdx, .bin .shl .W64 (.var 25) (.lit 4))] }
+
+/-- The publics' `memcpy` from `c880`: past the columns (RBX + R14), from the tuples' block (`600(%rsp)`), `16 · 16`
+bytes; back at `c888`. -/
+def call880 : CallB :=
+  { B := c888, p := 7, res := [],
+    args := [(.rdi, .bin .add .W64 (.var 35) (.var 31)), (.rsi, .var 1075), (.rdx, .bin .shl .W64 (.var 34) (.lit 4))] }
 
 theorem w871_ok : (run code jumpTargets cutsC c871.i c871.S).all (walkB c871
     [.stop,
-    .callTo { B := c880, p := 7, res := [] }]) = true := by
+    .callTo call871]) = true := by
+  rw [w871]; decide +kernel
+
+/-- The ghosts `c880` gets from `c871`: R14 the columns' bytes, RBX, R13 and R15 kept, `keepV`. -/
+def w871vs : List (Nat × Sym) :=
+  [(35, .bin .shl .W64 (.var 25) (.lit 4)), (31, .var 31), (34, .var 34), (36, .var 36)] ++ keepV
+
+/-- The columns' `memcpy` leaf (the second) has RAX nonzero and gives `c880` `w871vs`. -/
+theorem w871_chk : (run code jumpTargets cutsC c871.i c871.S).all (fun lv => (lv.drop 1).all fun lf =>
+    nzIn lf.conds (.var 31) && hasG c871 c880 [] w871vs lf) = true := by
   rw [w871]; decide +kernel
 
 theorem w880_ok : (run code jumpTargets cutsC c880.i c880.S).all (walkB c880
     [.edge c888 7,
-    .callTo { B := c888, p := 7, res := [] }]) = true := by
+    .callTo call880]) = true := by
+  rw [w880]; decide +kernel
+
+theorem w880_chk : (run code jumpTargets cutsC c880.i c880.S).all (fun lv => lv.all fun lf =>
+    hasG c880 c888 [] keepV lf) = true := by
   rw [w880]; decide +kernel
 
 theorem w888_ok : (run code jumpTargets cutsC c888.i c888.S).all (walkB c888
     [.edge c889 7]) = true := by
+  rw [w888]; decide +kernel
+
+theorem w888_chk : (run code jumpTargets cutsC c888.i c888.S).all (fun lv => lv.all fun lf =>
+    hasG c888 c889 [] ((1402, .label ".LCPI332_2") :: (1403, .label ".LCPI332_3") :: keepV) lf) = true := by
   rw [w888]; decide +kernel
 
 theorem w889_ok : (run code jumpTargets cutsC c889.i c889.S).all (walkB c889
