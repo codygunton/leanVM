@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 import ProverAsm.Heavy
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `walk::<Segment>`'s hints: `ExecError::new` after the machine stepped
@@ -37,7 +38,8 @@ open FrameAddress (frame_byte frame_sub out_window scratch_W Out NoH frameBytes)
 /-- **An error exit's body** at `m`, the machine at `s'` (`ErrOut.err`): the runtime from `c.σ`
 to `σ'`, memory changed only where a call on the segment, `TABLE` or the handler writes; the
 machine held in the tables `h'`; the segment's blocks swapped for `h'`'s, `TABLE`'s and the
-error's `eb`, each new one handed out; the error `Res eb m`. -/
+error's `eb`, each new one handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new
+tables' static empty groups old ones; the error `Res eb m`. -/
 def ErrBodyS [Kraken.Labels] (c : HCtx) (s' : SegMem GPow) (Res : List Region → MachineData → Prop)
     (m : MachineData) : Prop :=
   ∃ σ' h' tb' eb,
@@ -46,9 +48,11 @@ def ErrBodyS [Kraken.Labels] (c : HCtx) (s' : SegMem GPow) (Res : List Region �
       (InRegions c.h.blocks) c.m0 m ∧
     SegHeld σ' m.dmem c.sa h' s' c.pg c.pgt c.ga c.n c.gh tb' ∧ s'.mem.g = c.s.mem.g ∧
     TableStep c.tb tb' ∧ LiveSwap c.σ σ' c.h.blocks (h'.blocks ++ tableNew c.tb tb' ++ eb) ∧
-    (∀ b ∈ h'.blocks ++ tableNew c.tb tb' ++ eb,
+    (∀ b ∈ h'.blocks ++ eb,
       b ∈ c.h.blocks ∨ Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
-    Res eb m
+    (∀ b ∈ tableNew c.tb tb', Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 m b.1 b.2) ∧
+    (∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h) ∧
+    (∀ b ∈ eb, b ∉ h'.blocks ++ tableNew c.tb tb') ∧ Res eb m
 
 end
 
@@ -66,8 +70,8 @@ theorem ErrOut.of_body {fw : BitVec 64 → Prop} {kept : List Reg64} {s' : SegMe
 theorem ErrBodyS.res {s' : SegMem GPow} {Res Res' : List Region → MachineData → Prop}
     {m : MachineData} (hb : ErrBodyS c s' Res m) (h : ∀ eb, Res eb m → Res' eb m) :
     ErrBodyS c s' Res' m := by
-  obtain ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7⟩ := hb
-  exact ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h eb h7⟩
+  obtain ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := hb
+  exact ⟨σ', h', tb', eb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h eb h10⟩
 
 /-- **The handler's writes are no read-only data**: its callees' stack or the frame. -/
 theorem W_ro (H : HFrame c) {p : BitVec 64} (hW : c.W p) : ¬ RoByte p := by
@@ -108,7 +112,7 @@ theorem errBody_call (H : HFrame c) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem 
     (hr1 : rspOf d1 = c.R - 8#64) {σ' : RtState} {eb : List Region}
     (hrt : RtPost c.rt c.S σ1 σ' (InRange (c.R + 192#64) errBytes) d1 d2)
     (hno' : NotOwned σ' [(c.R + 192#64, errBytes)]) (hls : LiveSwap σ1 σ' [] eb)
-    (hha : HandedAll c.S σ1 σ' d1 d2 eb) :
+    (hha : HandedAll c.S σ1 σ' d1 d2 eb) (hpos : ∀ b ∈ eb, 0 < b.2) :
     ErrBodyS c s1 (fun eb' _ ↦ eb' = eb) d2 := by
   have hk01 : Kept c.m0.dmem d1.dmem := hs1.frame.1
   have hk12 : Kept d1.dmem d2.dmem := hrt.1.2
@@ -123,7 +127,10 @@ theorem errBody_call (H : HFrame c) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem 
   -- A block live under `σ'` is not the runtime's.
   have hlive : ∀ b ∈ σ1.live, b ∈ σ'.live := fun b hb ↦ (hls b).2 (.inl ⟨hb, fun h ↦ by cases h⟩)
   refine ⟨σ', h1, tb1, eb, ⟨fun p hp ↦ hk12 p (hk01 p hp), hrt.2.1, hrt.2.2.1, fun p hp ↦ ?_,
-    fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, hs1.g, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_, rfl⟩
+    fun p ho ↦ ?_, hrt.2.2.2.2.2⟩, ?_, hs1.g, hs1.table, fun b ↦ ?_, fun b hb ↦ ?_,
+    fun b hb ↦ ?_, hs1.empty,
+    fresh_not_mem hO1.rt.2.2.1 (fun z hz ↦ (hs1.live z).2 (.inr hz)) hpos
+      fun b hb p hp ↦ (hha b hb).fresh hp, rfl⟩
   · -- memory: the step's writes, then the call's
     have hp' : ¬ (c.σ.own p ∨ (SegW c.sa c.h c.s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) ∨
         InRegions c.h.blocks p ∨ (c.m0.dmem.get? p).isNone) := hp
@@ -165,14 +172,14 @@ theorem errBody_call (H : HFrame c) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem 
         Handed (c.S + 8) c.σ σ' (InRegions c.h.blocks) c.m0 d2 b.1 b.2 := fun hb hd ↦
       handed_later hd hk12 fun p hp ↦ not_own_of_live hrt.2.2.1 (hlive _ hb) hp
     rcases List.mem_append.1 hb with hb | hb
-    · rcases List.mem_append.1 hb with hb | hb
-      · rcases hs1.handed b hb with h | hd
-        · exact .inl h
-        · exact .inr (hlater (hs1.held.live b hb).1 hd)
-      · exact .inr (hlater ((hs1.live b).2 (.inr (List.mem_append_right _ hb)))
-          (hs1.tableHanded b hb))
+    · rcases hs1.handed b hb with h | hd
+      · exact .inl h
+      · exact .inr (hlater (hs1.held.live b hb).1 hd)
     · exact .inr (handed_earlier ((hha b hb).mono_gift fun _ h ↦ h.elim) hs1
         fun p h1 h2 ↦ out_window H hr1 h1 h2)
+  · -- `TABLE`'s new blocks: the step's, kept handed
+    exact handed_later (hs1.tableHanded b hb) hrt.1.2 fun p hp ↦
+      not_own_of_live hrt.2.2.1 (hlive _ ((hs1.live b).2 (.inr (List.mem_append_right _ hb)))) hp
 
 
 end
@@ -195,6 +202,13 @@ def PErr [Kraken.Labels] (c : HCtx) (s1 : SegMem GPow) (tag : Nat) (Q : (Nat →
   Q g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBodyS c s1 (ErrStored c tag) d
 
 end
+
+/-- A value's low four bytes depend only on its low 32 bits. -/
+theorem byteOf_low {x y : BitVec 64} (h : x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32) {i : Nat}
+    (hi : i < 4) : Sym.byteOf x i = Sym.byteOf y i := by
+  apply UInt8.toNat_inj.mp
+  simp only [Sym.byteOf, UInt8.toNat_ofNat']
+  interval_cases i <;> omega
 
 theorem addr_add' (a : BitVec 64) (x z : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 z = a + BitVec.ofNat 64 (x + z) := by
@@ -227,7 +241,8 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {σ1 : RtSta
     (hcov : (A.dirty ++ lim ++ errClim).all (covered [] (exOf [] errRes) A B) = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 0 200))
     (hrcx : S.reg .rcx = some (.ptr 0 536)) (hrsi : reg st1.data .rsi = BitVec.ofNat 64 c.prog)
-    (htag : ∀ i < 4, findWrite 0 (536 + i) S.mem = some (.lit tag, i)) (htagLt : tag < 2 ^ 32)
+    {tv : Sym} (htag : ∀ i < 4, findWrite 0 (536 + i) S.mem = some (tv, i))
+    (htv : (tv.eval (A.envAt k g st.data)).toNat % 2 ^ 32 = tag) (htagLt : tag < 2 ^ 32)
     (htag5 : tag ≠ 5)
     (hBp : B.rs.length ≤ p) (hBal : B.aliases = [])
     (hBbd : ∀ d : MachineData, ∀ q ∈ B.bounds,
@@ -360,12 +375,14 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {σ1 : RtSta
   -- The fault's tag, stored by the walk, copied into the error.
   have htag1 : ∀ i < 4, st1.data.dmem.get? (c.R + 528#64 + BitVec.ofNat 64 i) =
       some (Sym.byteOf (BitVec.ofNat 64 tag) i) := by
-    have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := .lit tag)
+    have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := tv)
       (b := c.R - 8#64) (sz := frameBytes + 8) h0 (by decide) htag
     intro i hi
     rw [show c.R + 528#64 = c.R - 8#64 + BitVec.ofNat 64 536 from
       (FrameAddress.sub8_add _ 536 (by decide)).symm, hbw i (by simpa using hi)]
-    simp only [List.getElem_map, List.getElem_range, Sym.eval]
+    simp only [List.getElem_map, List.getElem_range]
+    exact congrArg some (byteOf_low (by
+      rw [htv, FrameAddress.toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt htagLt]) hi)
   have hf' : ∀ i < 4, st2.data.dmem.get? (c.R + 192#64 + BitVec.ofNat 64 (24 + i)) =
       some (Sym.byteOf (BitVec.ofNat 64 tag) i) := fun i hi ↦ by
     have := hf i (by simp only [faultBytes]; omega)
@@ -391,6 +408,7 @@ theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {σ1 : RtSta
     exact absurd h1 h2
   have hF1 := (FrameOk.of_step H.on H.frame H.lookupsOff hs1).1
   have hbody := errBody_call HF hs1 (fun _ h ↦ h) hPc.toSegOn hF1 hr1 hrt hno' hls hha
+    (fun b hb ↦ by rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩ <;> simp_all; omega)
   refine ⟨⟨FrameAddress.rc_frame hA hAborn hmap0 chg, fun a h ↦ h.out,
       fun r b n hb i hi ↦ FrameAddress.RcIns.apart hb hi, hrt.1.2, fun r hr ↦ hrt.1.1 r hr⟩,
     (fun _ h ↦ by cases h), fresh2_none hBp, (fun q hq ↦ by rw [hBal] at hq; cases hq),
@@ -442,7 +460,8 @@ theorem ErrBodyS.of_same {s' : SegMem GPow} {Res : List Region → MachineData �
     {m1 m2 : MachineData} (h : ErrBodyS c s' Res m1)
     (he : ∀ p, m2.dmem.get? p = m1.dmem.get? p)
     (hres : ∀ eb, Res eb m1 → Res eb m2) : ErrBodyS c s' Res m2 := by
-  obtain ⟨σ', h', tb', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hg, hts, hls, hfr, hr⟩ := h
+  obtain ⟨σ', h', tb', eb, ⟨hk, hinv, hla, hso, hown, hgs⟩, hH, hg, hts, hls, hfr, htf, hem, hnot,
+    hr⟩ := h
   have hk12 : Kept m1.dmem m2.dmem := fun p hp ↦ by rw [he]; exact hp
   exact ⟨σ', h', tb', eb, ⟨fun p hp ↦ hk12 p (hk p hp), c.rt.inv_frame σ' _ _ hinv fun p _ ↦ he p,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk12, fun p hp ↦ (he p).trans (hso p hp), hown,
@@ -450,6 +469,7 @@ theorem ErrBodyS.of_same {s' : SegMem GPow} {Res : List Region → MachineData �
       fun _ _ _ _ h ↦ h⟩,
     hH.agree hk12 fun p _ ↦ he p, hg, hts, hls,
     fun b hb ↦ (hfr b hb).imp_right fun hd ↦ ⟨fun i hi ↦ by rw [he]; exact hd.1 i hi, hd.2⟩,
+    fun b hb ↦ ⟨fun i hi ↦ by rw [he]; exact (htf b hb).1 i hi, (htf b hb).2⟩, hem, hnot,
     hres eb hr⟩
 
 omit [Host] in
