@@ -70,7 +70,7 @@ theorem labG_mine (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec
   have htab : ∀ t ∈ tablesRodata, b = (Kraken.label! t.1).toBitVec → n ≤ t.2.length →
       ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := fun t ht hb' hn i hi => by
     subst hb'
-    obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT t ht
+    obtain ⟨-, hmap, hnw, hap⟩ := hT t ht
     exact mine_of_region hpre hmap ⟨hnw, hap⟩ (hTo t ht) (by omega)
   have hsz : (c.rs.getD r (0, 0)).2 = n := by
     rw [Cut.regions_get] at hb

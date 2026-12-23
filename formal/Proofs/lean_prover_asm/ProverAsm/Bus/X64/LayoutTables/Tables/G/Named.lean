@@ -52,7 +52,7 @@ theorem ro_of_tab (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {l : La
     have hit : i < tn.length := by simp at hi; omega
     have hir : i < rs.length := by omega
     have hm' : tn[i] ∈ namesRod := ht.2.1 _ (List.getElem_mem _)
-    have hbuf := (hT _ hm').2.1
+    have hbuf := (hT _ hm').2
     have hown := hTo _ hm'
     rw [ht.len_get hit hir] at hbuf hown
     exact hro hbuf hown

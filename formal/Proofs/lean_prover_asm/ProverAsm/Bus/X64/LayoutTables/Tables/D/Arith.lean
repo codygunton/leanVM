@@ -70,7 +70,7 @@ theorem flushesConsts_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) 
       (∀ t ∈ L, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i)) → (∀ t ∈ L, 0 < t.2.length) →
       ∀ t ∈ L, ∀ b ∈ frameAreas m0 ws ++ bs, Apart b.1 b.2 (Kraken.label! t.1).toBitVec t.2.length :=
     fun hT hO hp t ht b hb => by
-      obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT t ht
+      obtain ⟨-, hmap, hnw, hap⟩ := hT t ht
       rcases List.mem_append.mp hb with hb | hb
       · obtain ⟨o, h8, ho, he⟩ := harea b hb
         rw [he]
@@ -116,7 +116,7 @@ theorem flushesArithPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S
     refTable_callee hpre hSr hrt hrsp hk0 hrod hRc, refTable_callee hpre hSr hrt hrsp hk0 hrod hRt⟩
   · rw [hrdi, addr_add]
     exact hk0 _ (frame_mine hpre hS (by omega)).1
-  · obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := hT t ht
+  · obtain ⟨-, -, hnw, hap⟩ := hT t ht
     rw [hrdi]
     exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
 
