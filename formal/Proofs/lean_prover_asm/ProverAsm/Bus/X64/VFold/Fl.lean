@@ -156,6 +156,11 @@ theorem foldl_block {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {
       · simp only [Vertical.Message.add, hc, ite_false]
         exact h
 
+/-- A fact `YKeep` keeps, `XKeep` keeps. -/
+theorem YKeep.x {S : Nat} {m0 : MachineData} {Y : (Nat → BitVec 64) → MachineData → Prop} (hY : YKeep S m0 Y) :
+    XKeep S m0 Y :=
+  fun g g' d d' hy h31 _ _ hm => hY g g' d d' hy h31 hm
+
 /-- **The carried facts**: the message `vmsgAt g` and `Y` kept as `XKeep` asks. -/
 theorem xkeep_msg {S : Nat} {m0 : MachineData} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq} {i : Nat}
     {Y : (Nat → BitVec 64) → MachineData → Prop} (hY : YKeep S m0 Y) :
@@ -306,8 +311,8 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
     rw [ec, decide_eq_true_eq] at c
     have hkeep : ∀ j, j ≠ 48 → gOf σMq env j = g j := fun j hj => sv_keep (σMq_none hj)
     refine .done _ (.inr (.inl (to_loop hpre hS rfl rfl rfl hA hP.toPh (σ := σMq) (fun j hj => σMq_none (by omega))
-      (σMq_none (by decide)) rfl rfl rfl fk_mq.1 fk_mq.2 hm hpc (P' := fun G d =>
-        Pmq S inputs r eq dst i m0 G d ∧ Y G d) fun hPh => ⟨⟨⟨hPh, ?_⟩, e48 _ rfl, ?_⟩, ?_⟩)))
+      (σMq_none (by decide)) (fun j hj => σMq_none (by omega)) rfl rfl rfl fk_mq.1 fk_mq.2 hm hpc hY.x hy
+      (P' := Pmq S inputs r eq dst i m0) fun hPh => ⟨⟨hPh, ?_⟩, e48 _ rfl, ?_⟩)))
     · have e : stG (gOf σMq env) 200 = stG g 200 := funext fun v => funext fun kk => funext fun jj =>
         hkeep _ (by omega : 200 + (12 * v.val + 4 * kk.val + jj.val) ≠ 48)
       rw [hkeep 31 (by decide), e]
@@ -316,7 +321,6 @@ theorem fk_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
       have hpm : vpreM inputs r eq i (g 31).toNat = m := by simp [vpreM, m, c]
       rw [hpm]
       exact hQ.keep (hkeep 33 (by decide)) fun j _ => hkeep _ (by omega)
-    · exact hY _ _ _ _ hy (hkeep 31 (by decide)) (stk_leaf hpre hS rfl hA hP.loc hm (edgeOk2_within fk_mq.1))
   · -- `flush`
     have c := hc.1
     change CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (g 31) (shSym.eval env)) (g 33) = false at c

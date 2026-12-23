@@ -129,13 +129,13 @@ variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r 
 
 /-- **An edge to a search's cut** `B` (one region of its own, 15, the run at ghost 44 and `e`,
 `n` bytes, read-only), from a loop's cut `A` with `Ph` (`σ` keeps the ghosts below 37 and `1`): at
-`B` with `P'`, given `Ph`. -/
+`B` with `P'`, given `Ph`, and a kept fact `X` carried. -/
 theorem to_run (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hAc : A.rs.take 10 = baseRs)
     (hAl : A.S.labels.lookup ".LCPI400_1" = some 6) (hA14 : A.rs[14]? = some (29, 40)) {g : Nat → BitVec 64}
     {st st' : MachineState} {Sy : SState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st)
     (hP : Ph S inputs dst i m0 g st.data) {σ : List (Nat × Sym)} (hσ : ∀ j < 37, σ.lookup j = none)
-    (hσ99 : σ.lookup 99 = none) {n : Nat} (hn : 0 < n) (hBr : B.rs = loopRs ++ [(44, n)]) (hBb : B.born = [8, 9])
+    (hσ99 : σ.lookup 99 = none) (hσm : ∀ j < 60, σ.lookup (100 + j) = none) {n : Nat} (hn : 0 < n) (hBr : B.rs = loopRs ++ [(44, n)]) (hBb : B.born = [8, 9])
     (hBro : ∀ x < B.rs.length, x ∉ B.ro → x = 0 ∨ x = 1 ∨ x = 8 ∨ x = 9) (h15 : 15 ∈ B.ro)
     {e : Sym} (hBal : B.aliases = [(.ptr 8 (-8), 9, 0), (e, 15, 0)])
     (hBbd : B.bounds = alignB ++ [alignFact 11 32, alignFact 11 16, (.var 30, 3)])
@@ -144,10 +144,11 @@ theorem to_run (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) 
       Within inp (gOf σ (A.envAt k g st.data) 44) n)
     (hok : edgeOk2 σ A B 15 Sy dirtyB = true) (hcv : (A.dirty ++ dirtyB).all (covered σ [] A B) = true)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) (hx : X g st.data)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : Ph S inputs dst i m0 (gOf σ (A.envAt k g st.data)) st'.data →
       P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' G st' := by
+    ∃ G, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B (fun G d => P' G d ∧ X G d) G st' := by
   obtain ⟨-, -, h21, h17, h5, h30, hM', hk, -⟩ := stage_ctx hpre hS hAc hAl hA14 hA hP
   let G := gOf σ (A.envAt k g st.data)
   have hkeep : ∀ j < 37, G j = g j := fun j hj => sv_keep (hσ j hj)
@@ -167,7 +168,9 @@ theorem to_run (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) 
     (alias_one hc hBal hPh.ret hb15 he)
     (bounds_loop hpre hc hBbd hPh.loc ((hkeep 21 (by decide)).trans h21)
       (by rw [Env.base_eq h11]; exact hPh.chal) (by rw [hkeep 30 (by decide)]; exact h30))
-    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv h)) .inr) (hP' hPh)⟩
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcv h)) .inr)
+    ⟨hP' hPh, hX _ _ _ _ hx (hkeep 31 (by decide)) (hkeep 33 (by decide)) (fun j hj => sv_keep (hσm j hj))
+      (stk_leaf hpre hS hAc hA hP.loc hm (edgeOk2_within hok))⟩⟩
 
 /-- `Q3` from `Pg2` at an edge setting `2 g + 1` and keeping the first input group staged. -/
 theorem q3_of {g G : Nat → BitVec 64} {d d' : MachineData}

@@ -105,6 +105,21 @@ def AtCX [Host] (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 →
       (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
   ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) c (fun g d => P S inputs dst i m0 g d ∧ X g d) g st
 
+/-- A carried fact one group on (the loop's step to the next group, the group covered): `X` held
+at a group `g0` its tree's runs cover; the group (ghost 31) one more, the message's ghosts and memory
+off the task's stack as there. -/
+def XAdv (S : Nat) (inputs : Fin 3 → Vertical.Input) (i : Nat) (m0 : MachineData)
+    (X : (Nat → BitVec 64) → MachineData → Prop) (G : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ g0 d0, X g0 d0 ∧ (G 31).toNat = (g0 31).toNat + 1 ∧
+    Vertical.covered (vRuns inputs (task inputs i).1) (16 * (g0 31).toNat) (16 * (g0 31).toNat + 16) = true ∧
+    G 33 = g0 33 ∧ (∀ j < 60, G (100 + j) = g0 (100 + j)) ∧ ∀ a, ¬Stk m0 S a → d.dmem.get? a = d0.dmem.get? a
+
+/-- An edge's `σ` sets none of the message's ghosts 100 to 159. -/
+def keepsM (σ : List (Nat × Sym)) : Bool := σ.all fun q => q.1 < 100 || 160 ≤ q.1
+
+/-- An edge's `σ` sets none of a carried fact's ghosts: the group (31), the message's (33, 100 to 159). -/
+def keepsX (σ : List (Nat × Sym)) : Bool := keepsM σ && σ.all fun q => q.1 != 31 && q.1 != 33
+
 /-- A search at a probe: the runs' buffer `buf` (ghost 37), the start `s` (38), `base` (40) and
 `size` (41, above 1) keeping `BsInv`, the half (42), the middle (39), `16 mid` (43) and the run
 there (44). -/
@@ -412,6 +427,50 @@ theorem gOf_keep (c : Cut2) (σ : List (Nat × Sym)) {k : Nat} {g : Nat → BitV
   simp only [gOf, sv, h, Option.getD_none]
   rfl
 
+omit [Host] in
+theorem keepsM_none {σ : List (Nat × Sym)} (h : keepsM σ = true) (j : Nat) (hj : j < 60) :
+    σ.lookup (100 + j) = none := by
+  induction σ with
+  | nil => rfl
+  | cons a σ ih =>
+    simp only [keepsM, List.all_cons, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+    rw [List.lookup_cons, show (100 + j == a.1) = false from beq_false_of_ne (by omega)]
+    exact ih h.2
+
+omit [Host] in
+theorem keeps_ne {σ : List (Nat × Sym)} (h : (σ.all fun q => q.1 != 31 && q.1 != 33) = true) {j : Nat}
+    (hj : j = 31 ∨ j = 33) : σ.lookup j = none := by
+  induction σ with
+  | nil => rfl
+  | cons a σ ih =>
+    simp only [List.all_cons, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+    rw [List.lookup_cons, show (j == a.1) = false from beq_false_of_ne (by omega)]
+    exact ih h.2
+
+omit [Host] in
+theorem keepsX_none {σ : List (Nat × Sym)} (h : keepsX σ = true) :
+    σ.lookup 31 = none ∧ σ.lookup 33 = none ∧ ∀ j < 60, σ.lookup (100 + j) = none := by
+  simp only [keepsX, Bool.and_eq_true] at h
+  exact ⟨keeps_ne h.2 (.inl rfl), keeps_ne h.2 (.inr rfl), fun j hj => keepsM_none h.1 j hj⟩
+
+/-- A cut's facts but the carried one. -/
+theorem at2_fst {fsz : Nat} {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P X : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (h : At2 k m0 fsz Out' H c (fun g d => P g d ∧ X g d) g st) : At2 k m0 fsz Out' H c P g st :=
+  { h with p := h.p.1 }
+
+/-- **A kept fact across an edge** from a cut from `f` on whose `σ` keeps its ghosts (`keepsX`). -/
+theorem x_next (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {A : Cut2}
+    (hAc : A.rs.take 10 = baseRs) {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
+    (hA : At2 k m0 48 Out' H A P g st) (hl : LocOk m0 (g 23)) (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hw : writesWithin Sy dirtyB = true) {σ : List (Nat × Sym)} (hσ : keepsX σ = true)
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) (hx : X g st.data) :
+    X (gOf σ (A.envAt k g st.data)) st'.data := by
+  obtain ⟨h31, h33, hmsg⟩ := keepsX_none hσ
+  exact hX _ _ _ _ hx (gOf_keep A σ h31) (gOf_keep A σ h33) (fun j hj => gOf_keep A σ (hmsg j hj))
+    (stk_leaf hpre hS hAc hA hl hm hw)
+
 /-- The task's tree's runs are sorted. -/
 theorem sorted_tRuns (hpre : VFoldPre R S inputs r eq dst i inp m0) : Sorted (vRuns inputs (task inputs i).1) :=
   (runs_facts hpre (task_facts hpre).2.2.2.2.2.2.1).2.2.2.2.1
@@ -427,11 +486,13 @@ theorem g31_lt (hpre : VFoldPre R S inputs r eq dst i inp m0) {g : Nat → BitVe
 
 /-- **The loop's head**: the runs' count 0 (to `n9`), 1 (to `f1`) or more (to `p1`). -/
 theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h (Ph S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 p1 Pp1 st ∨
-      AtC k S inputs dst i m0 f1 Pf1 st ∨ AtC k S inputs dst i m0 n9 Pn9 st) st := by
-  have hB := hA.p
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h
+      (fun g d => Ph S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p1 Pp1 st ∨
+      AtCX k S inputs dst i m0 X f1 Pf1 st ∨ AtCX k S inputs dst i m0 X n9 Pn9 st) st := by
+  have hB := hA.p.1
+  have hx := hA.p.2
   let env := h.envAt k g st.data
   have ht3 : (task inputs i).1 < 3 := (task_facts hpre).2.2.2.2.2.2.1
   have hb13 : env.base 13 = off (envW m0 3) (24 * (task inputs i).1) := by
@@ -455,13 +516,13 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
       beq_iff_eq] at c
     have hl0 := ofNat_inj (by omega) (by decide) c
     have hM' := mem_dirty hpre hS rfl hA hB.toBase hm (by decide +kernel)
-    refine .done _ (.inr (.inr ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := Pn9 S inputs dst i m0) hm hpc (σ := []) (p := 15) (lim := dirtyB)
+    refine .done _ (.inr (.inr ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := fun G d => Pn9 S inputs dst i m0 G d ∧ X G d) hm hpc (σ := []) (p := 15) (lim := dirtyB)
       (by decide +kernel) (fresh2_none (by decide)) ?_
       (bounds_loop hpre (c := n9) (k := k) (G := gOf [] env) (d := st'.data) rfl rfl hB.loc h21
         (by rw [Env.base_eq (show (n9.envAt k (gOf [] env) st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hB.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun _ _ => rfl) rfl, ?_⟩⟩))
+      ⟨⟨hB.keep hM' ((hm.df).trans hB.df) (fun _ _ => rfl) rfl, ?_⟩, x_next hpre hS rfl hA hB.loc hm (by decide +kernel) (by decide) hX hx⟩⟩))
     · intro q hq
       simp only [n9, mk, List.mem_singleton] at hq
       subst hq
@@ -486,7 +547,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
     rw [← G44] at hobj
     have hinv := bs_init (l := vRuns inputs (task inputs i).1) (16 * (g 31).toNat) (by omega)
     rw [hl1] at hinv
-    refine .done _ (.inr (.inl ⟨_, hA.next (B := f1) (H' := Hv inputs dst i m0) (P' := Pf1 S inputs dst i m0) hm hpc (σ := σH1) (p := 15) (lim := dirtyB)
+    refine .done _ (.inr (.inl ⟨_, hA.next (B := f1) (H' := Hv inputs dst i m0) (P' := fun G d => Pf1 S inputs dst i m0 G d ∧ X G d) hm hpc (σ := σH1) (p := 15) (lim := dirtyB)
       (by decide +kernel)
       (fresh_one hpre hS rfl rfl (by decide) rfl (by decide) (by decide) (hk hm) hB.loc hB.ret h17 h5 rfl
         (by decide) hobj)
@@ -495,8 +556,8 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
         (by rw [Env.base_eq (show (f1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hB.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => gOf_keep h σH1 (by interval_cases j <;> rfl)) rfl, hp8, G38,
-        hinv, rfl, G44⟩⟩))
+      ⟨⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => gOf_keep h σH1 (by interval_cases j <;> rfl)) rfl, hp8, G38,
+        hinv, rfl, G44⟩, x_next hpre hS rfl hA hB.loc hm (by decide +kernel) (by decide) hX hx⟩⟩))
   · -- more runs: the first probe
     have c1 := hc.1
     change CmpOp.apply .eq .W64 (env.load 13 16 8) (BitVec.ofNat 64 1) = false at c1
@@ -530,7 +591,7 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
       rw [ProverAsm.Bus.X64.ProductsInto.badd, hp8, h16]
     have hobj := (run_obj hpre ht3 (j := (vRuns inputs (task inputs i).1).length / 2) (by omega)).1
     rw [← G44] at hobj
-    refine .done _ (.inl ⟨_, hA.next (B := p1) (H' := Hv inputs dst i m0) (P' := Pp1 S inputs dst i m0) hm hpc (σ := σH2) (p := 15) (lim := dirtyB)
+    refine .done _ (.inl ⟨_, hA.next (B := p1) (H' := Hv inputs dst i m0) (P' := fun G d => Pp1 S inputs dst i m0 G d ∧ X G d) hm hpc (σ := σH2) (p := 15) (lim := dirtyB)
       (by decide +kernel)
       (fresh_one hpre hS rfl rfl (by decide) rfl (by decide) (by decide) (hk hm) hB.loc hB.ret h17 h5 rfl
         (by decide) hobj)
@@ -539,10 +600,11 @@ theorem h_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
         (by rw [Env.base_eq (show (p1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hB.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => gOf_keep h σH2 (by interval_cases j <;> rfl)) rfl, hp8, G38,
+      ⟨⟨hB.keep hM' ((hm.df).trans hB.df) (fun j hj => gOf_keep h σH2 (by interval_cases j <;> rfl)) rfl, hp8, G38,
         by rw [e40, e41]; exact bs_init _ (by omega), by rw [e41]; exact hl2,
         by rw [e41]; exact hh, by rw [e40, e41, Nat.zero_add]; exact hh,
-        by rw [e40, e41, Nat.zero_add]; exact h16, by rw [e40, e41, Nat.zero_add]; exact G44⟩⟩)
+        by rw [e40, e41, Nat.zero_add]; exact h16, by rw [e40, e41, Nat.zero_add]; exact G44⟩,
+        x_next hpre hS rfl hA hB.loc hm (by decide +kernel) (by decide) hX hx⟩⟩)
 
 /-- The facts a walk from a loop's cut shares: the tree below 3, the runs' count, the group, the
 label, the frame's and the result's bases. -/
@@ -560,11 +622,13 @@ theorem loop_facts (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S
 /-- **The probe**: the search halves its range, to the probe again or, one run left, to the last
 probe. -/
 theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p1 (Pp1 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 p1 Pp1 st ∨
-      AtC k S inputs dst i m0 f1 Pf1 st) st := by
-  have hP := hA.p
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p1
+      (fun g d => Pp1 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p1 Pp1 st ∨
+      AtCX k S inputs dst i m0 X f1 Pf1 st) st := by
+  have hP := hA.p.1
+  have hx := hA.p.2
   let env := p1.envAt k g st.data
   obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
   have hmid := hP.mid_lt
@@ -583,7 +647,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     let G := gOf σP1 env
     have hobj := (run_obj hpre ht3 hQ.mid_lt).1
     rw [← hQ.run] at hobj
-    refine .done _ (.inl ⟨_, hA.next (B := p1) (H' := Hv inputs dst i m0) (P' := Pp1 S inputs dst i m0)
+    refine .done _ (.inl ⟨_, hA.next (B := p1) (H' := Hv inputs dst i m0) (P' := fun G d => Pp1 S inputs dst i m0 G d ∧ X G d)
       hm hpc (σ := σP1) (p := 15) (lim := dirtyB) (by decide +kernel)
       (fresh_one hpre hS rfl rfl (by decide) rfl (by decide) (by decide) (hk hm) hP.loc hP.ret h17 h5 rfl
         (by decide) hobj)
@@ -592,14 +656,14 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
         (by rw [Env.base_eq (show (p1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP1 (by interval_cases j <;> rfl)) rfl,
-        hQ⟩⟩)
+      ⟨⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP1 (by interval_cases j <;> rfl)) rfl,
+        hQ⟩, x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩⟩)
   · -- one run left: the last probe
     have hQ := hlast hc.1
     let G := gOf σP2 env
     have hobj := (run_obj hpre ht3 hQ.lt).1
     rw [← hQ.run] at hobj
-    refine .done _ (.inr ⟨_, hA.next (B := f1) (H' := Hv inputs dst i m0) (P' := Pf1 S inputs dst i m0)
+    refine .done _ (.inr ⟨_, hA.next (B := f1) (H' := Hv inputs dst i m0) (P' := fun G d => Pf1 S inputs dst i m0 G d ∧ X G d)
       hm hpc (σ := σP2) (p := 15) (lim := dirtyB) (by decide +kernel)
       (fresh_one hpre hS rfl rfl (by decide) rfl (by decide) (by decide) (hk hm) hP.loc hP.ret h17 h5 rfl
         (by decide) hobj)
@@ -608,16 +672,18 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
         (by rw [Env.base_eq (show (f1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP2 (by interval_cases j <;> rfl)) rfl,
-        hQ⟩⟩)
+      ⟨⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP2 (by interval_cases j <;> rfl)) rfl,
+        hQ⟩, x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩⟩)
 
 /-- **The last probe**: the index 0 (not covered, to `n9`), else to the run's end. -/
 theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f1 (Pf1 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 n9 Pn9 st ∨
-      AtC k S inputs dst i m0 e1 Pe1 st) st := by
-  have hP := hA.p
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) f1
+      (fun g d => Pf1 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X n9 Pn9 st ∨
+      AtCX k S inputs dst i m0 X e1 Pe1 st) st := by
+  have hP := hA.p.1
+  have hx := hA.p.2
   let env := f1.envAt k g st.data
   obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
   have hbl := hP.toLast.lt
@@ -635,13 +701,14 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the index 0: not covered
-    refine .done _ (.inl ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := Pn9 S inputs dst i m0)
+    refine .done _ (.inl ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := fun G d => Pn9 S inputs dst i m0 G d ∧ X G d)
       hm hpc (σ := []) (p := 15) (lim := dirtyB) (by decide +kernel) (fresh2_none (by decide)) ?_
       (bounds_loop hpre (c := n9) (k := k) (G := gOf [] env) (d := st'.data) rfl rfl hP.loc h21
         (by rw [Env.base_eq (show (n9.envAt k (gOf [] env) st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun _ _ => rfl) rfl, hnone hc.1⟩⟩)
+      ⟨⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun _ _ => rfl) rfl, hnone hc.1⟩,
+        x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩⟩)
     intro q hq
     simp only [n9, mk, List.mem_singleton] at hq
     subst hq
@@ -651,7 +718,7 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     let G := gOf σE env
     have hobj := obj_sub (run_obj hpre ht3 hQ.lt).1 (o := 8) (n' := 8) (by omega) (by decide)
     rw [off_off, ← hQ.run] at hobj
-    refine .done _ (.inr ⟨_, hA.next (B := e1) (H' := Hv inputs dst i m0) (P' := Pe1 S inputs dst i m0)
+    refine .done _ (.inr ⟨_, hA.next (B := e1) (H' := Hv inputs dst i m0) (P' := fun G d => Pe1 S inputs dst i m0 G d ∧ X G d)
       hm hpc (σ := σE) (p := 15) (lim := dirtyB) (by decide +kernel)
       (fresh_one hpre hS rfl rfl (by decide) rfl (by decide) (by decide) (hk hm) hP.loc hP.ret h17 h5 rfl
         (by decide) hobj)
@@ -660,17 +727,19 @@ theorem f1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
         (by rw [Env.base_eq (show (e1.envAt k G st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep f1 σE (by interval_cases j <;> rfl)) rfl,
-        hQ⟩⟩)
+      ⟨⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep f1 σE (by interval_cases j <;> rfl)) rfl,
+        hQ⟩, x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩⟩)
 
 /-- **The run's end**: the group covered goes to the next group (`h`) or, the task's last, to the
 exit (`x0`); not covered, to `n9`. -/
 theorem e1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) e1 (Pe1 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 x0 Px0 st ∨
-      AtC k S inputs dst i m0 h Ph st ∨ AtC k S inputs dst i m0 n9 Pn9 st) st := by
-  have hP := hA.p
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) e1
+      (fun g d => Pe1 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 (XAdv S inputs i m0 X) x0 Px0 st ∨
+      AtCX k S inputs dst i m0 (XAdv S inputs i m0 X) h Ph st ∨ AtCX k S inputs dst i m0 X n9 Pn9 st) st := by
+  have hP := hA.p.1
+  have hx := hA.p.2
   let env := e1.envAt k g st.data
   obtain ⟨ht3, hlen, h31, h21, h17, h5, h30⟩ := loop_facts hpre (by omega) hA rfl rfl hP.toPh
   have hj := hP.toEnd.lt
@@ -695,17 +764,25 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
       Pl S inputs dst i m0 (gOf σN env) st'.data := fun hm hw =>
     hP.toPl.keep (hM' hm hw) ((hm.df).trans hP.df)
       (fun j hj h1 h2 h3 => by interval_cases j <;> first | rfl | contradiction) rfl
+  have hadv : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data → writesWithin Sy dirtyB = true →
+      Vertical.covered (vRuns inputs (task inputs i).1) (16 * (g 31).toNat) (16 * (g 31).toNat + 16) = true →
+      XAdv S inputs i m0 X (gOf σN env) st'.data := fun hm hw hc =>
+    ⟨g, st.data, hx, e31, hc, gOf_keep e1 σN rfl, fun j hj => gOf_keep e1 σN (keepsM_none (by decide) j hj),
+      stk_leaf hpre hS rfl hA hP.loc hm hw⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wE1 ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- covered, the task's last group: the exit
     have c1 := hc.1
     change CmpOp.apply .eq .W64 (gOf σN env 31) (g 32) = true at c1
     rw [ProverAsm.Bus.X64.ProductsInto.beq64, hstep, decide_eq_true_eq] at c1
-    refine .done _ (.inl ⟨_, hA.next (B := x0) (H' := Hv inputs dst i m0) (P' := Px0 S inputs dst i m0)
+    have c2 := hc.2.1
+    change (!(CmpOp.apply .ult .W64 (env.load 15 0 8) (g 38))) = true at c2
+    rw [hcov, Bool.not_not] at c2
+    refine .done _ (.inl ⟨_, hA.next (B := x0) (H' := Hv inputs dst i m0) (P' := fun G d => Px0 S inputs dst i m0 G d ∧ XAdv S inputs i m0 X G d)
       hm hpc (σ := σN) (p := 11) (lim := dirtyB) (by decide +kernel) (fresh2_none (by decide)) ?_
       (alignB_ok hpre (c := x0) (k := k) rfl (keepPl hm (by decide +kernel)).loc h21 st'.data)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨keepPl hm (by decide +kernel), by rw [e31]; exact c1⟩⟩)
+      ⟨⟨keepPl hm (by decide +kernel), by rw [e31]; exact c1⟩, hadv hm (by decide +kernel) c2⟩⟩)
     intro q hq
     simp only [x0, mkX, List.mem_singleton] at hq
     subst hq
@@ -714,14 +791,18 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     have c1 := hc.1
     change CmpOp.apply .eq .W64 (gOf σN env 31) (g 32) = false at c1
     rw [ProverAsm.Bus.X64.ProductsInto.beq64, hstep, decide_eq_false_iff_not] at c1
+    have c2 := hc.2.1
+    change (!(CmpOp.apply .ult .W64 (env.load 15 0 8) (g 38))) = true at c2
+    rw [hcov, Bool.not_not] at c2
     have hPl := keepPl hm (by decide +kernel)
-    refine .done _ (.inr (.inl ⟨_, hA.next (B := h) (H' := Hv inputs dst i m0) (P' := Ph S inputs dst i m0)
+    refine .done _ (.inr (.inl ⟨_, hA.next (B := h) (H' := Hv inputs dst i m0) (P' := fun G d => Ph S inputs dst i m0 G d ∧ XAdv S inputs i m0 X G d)
       hm hpc (σ := σN) (p := 15) (lim := dirtyB) (by decide +kernel) (fresh2_none (by decide)) ?_
       (bounds_loop hpre (c := h) (k := k) (G := gOf σN env) (d := st'.data) rfl rfl hPl.loc h21
         (by rw [Env.base_eq (show (h.envAt k (gOf σN env) st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hPl, by rw [e31]; have := hP.first; omega, by rw [e31]; exact Nat.lt_of_le_of_ne hlt c1, ?_, ?_⟩⟩))
+      ⟨⟨hPl, by rw [e31]; have := hP.first; omega, by rw [e31]; exact Nat.lt_of_le_of_ne hlt c1, ?_, ?_⟩,
+        hadv hm (by decide +kernel) c2⟩⟩))
     · intro q hq
       simp only [h, mk, List.mem_singleton] at hq
       subst hq
@@ -736,13 +817,14 @@ theorem e1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     have c := hc.1
     change (!(CmpOp.apply .ult .W64 (env.load 15 0 8) (g 38))) = false at c
     rw [hcov, Bool.not_not] at c
-    refine .done _ (.inr (.inr ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := Pn9 S inputs dst i m0)
+    refine .done _ (.inr (.inr ⟨_, hA.next (B := n9) (H' := Hv inputs dst i m0) (P' := fun G d => Pn9 S inputs dst i m0 G d ∧ X G d)
       hm hpc (σ := []) (p := 15) (lim := dirtyB) (by decide +kernel) (fresh2_none (by decide)) ?_
       (bounds_loop hpre (c := n9) (k := k) (G := gOf [] env) (d := st'.data) rfl rfl hP.loc h21
         (by rw [Env.base_eq (show (n9.envAt k (gOf [] env) st'.data).regions[11]? = some (g 26, 192) from rfl)];
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun _ _ => rfl) rfl, ?_⟩⟩))
+      ⟨⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun _ _ => rfl) rfl, ?_⟩,
+        x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩⟩))
     · intro q hq
       simp only [n9, mk, List.mem_singleton] at hq
       subst hq

@@ -97,17 +97,18 @@ theorem p2_search (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 
 /-- `p2`'s walk's leaf to the probe again. -/
 theorem p2_again (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (Pp2 S inputs dst i m0) g st)
+    {st st' : MachineState} {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X)
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (fun g d => Pp2 S inputs dst i m0 g d ∧ X g d) g st)
     (hm : Match (p2.envAt k g st.data) wP2.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + p2.i))
     (hQ : Probe (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat))
       (gOf σP1 (p2.envAt k g st.data))) :
-    AtC k S inputs dst i m0 p2 Pp2 st' := by
-  have hP := hA.p
-  obtain ⟨-, h21, h17, h5, h30, hM', hk⟩ := p2_ctx hpre hS hA
+    AtCX k S inputs dst i m0 X p2 Pp2 st' := by
+  have hP := hA.p.1
+  obtain ⟨-, h21, h17, h5, h30, hM', hk⟩ := p2_ctx hpre hS (at2_fst hA)
   obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
   have hobj := (rng_obj hrs hw hQ.mid_lt).1
   rw [← hQ.run] at hobj
-  exact ⟨_, hA.next (B := p2) (H' := Hv inputs dst i m0) (P' := Pp2 S inputs dst i m0)
+  exact ⟨_, hA.next (B := p2) (H' := Hv inputs dst i m0) (P' := fun G d => Pp2 S inputs dst i m0 G d ∧ X G d)
     hm hpc (σ := σP1) (p := 15) (lim := dirtyB) (by decide +kernel)
     (fresh_one hpre hS rfl rfl (by decide +kernel) rfl (by decide) (by decide +kernel) (hk hm) hP.loc hP.ret
       h17 h5 rfl (by decide) hobj)
@@ -117,23 +118,25 @@ theorem p2_again (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
       (by rw [Env.base_eq (show (p2.envAt k (gOf σP1 (p2.envAt k g st.data)) st'.data).regions[11]? =
         some (g 26, 192) from rfl)]; exact hP.chal) h30)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
+    ⟨{toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
         (fun j hj => gOf_keep p2 σP1 (by interval_cases j <;> rfl)) rfl,
-      toProbe := hQ, g47 := hP.g47, rc := hP.rc }⟩
+      toProbe := hQ, g47 := hP.g47, rc := hP.rc },
+      x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hA.p.2⟩⟩
 
 /-- `p2`'s walk's leaf to the last probe. -/
 theorem p2_last (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (Pp2 S inputs dst i m0) g st)
+    {st st' : MachineState} {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X)
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (fun g d => Pp2 S inputs dst i m0 g d ∧ X g d) g st)
     (hm : Match (p2.envAt k g st.data) wP2.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + f2.i))
     (hQ : Last (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat))
       (gOf σP2 (p2.envAt k g st.data))) :
-    AtC k S inputs dst i m0 f2 Pf2 st' := by
-  have hP := hA.p
-  obtain ⟨-, h21, h17, h5, h30, hM', hk⟩ := p2_ctx hpre hS hA
+    AtCX k S inputs dst i m0 X f2 Pf2 st' := by
+  have hP := hA.p.1
+  obtain ⟨-, h21, h17, h5, h30, hM', hk⟩ := p2_ctx hpre hS (at2_fst hA)
   obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
   have hobj := (rng_obj hrs hw hQ.lt).1
   rw [← hQ.run] at hobj
-  exact ⟨_, hA.next (B := f2) (H' := Hv inputs dst i m0) (P' := Pf2 S inputs dst i m0)
+  exact ⟨_, hA.next (B := f2) (H' := Hv inputs dst i m0) (P' := fun G d => Pf2 S inputs dst i m0 G d ∧ X G d)
     hm hpc (σ := σP2) (p := 15) (lim := dirtyB) (by decide +kernel)
     (fresh_one hpre hS rfl rfl (by decide +kernel) rfl (by decide) (by decide +kernel) (hk hm) hP.loc hP.ret
       h17 h5 rfl (by decide) hobj)
@@ -143,21 +146,22 @@ theorem p2_last (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
       (by rw [Env.base_eq (show (f2.envAt k (gOf σP2 (p2.envAt k g st.data)) st'.data).regions[11]? =
         some (g 26, 192) from rfl)]; exact hP.chal) h30)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    { toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
+    ⟨{toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
         (fun j hj => gOf_keep p2 σP2 (by interval_cases j <;> rfl)) rfl,
-      toLast := hQ, g47 := hP.g47, rc := hP.rc }⟩
+      toLast := hQ, g47 := hP.g47, rc := hP.rc },
+      x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hA.p.2⟩⟩
 
 /-- **The first input group's probe**: the search halves its range, to the probe again or, one run
 left, to the last probe. -/
 theorem p2_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (Pp2 S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 p2 Pp2 st ∨
-      AtC k S inputs dst i m0 f2 Pf2 st) st := by
-  obtain ⟨hagain, hlast⟩ := p2_search hpre hS hA
+    {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (fun g d => Pp2 S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p2 Pp2 st ∨
+      AtCX k S inputs dst i m0 X f2 Pf2 st) st := by
+  obtain ⟨hagain, hlast⟩ := p2_search hpre hS (at2_fst hA)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (p2_again hpre hS hA hm hpc (hagain hc.1))),
-      fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (p2_last hpre hS hA hm hpc (hlast hc.1))), trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (p2_again hpre hS hX hA hm hpc (hagain hc.1))),
+      fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (p2_last hpre hS hX hA hm hpc (hlast hc.1))), trivial⟩
 
 end
 

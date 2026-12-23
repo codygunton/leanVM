@@ -89,10 +89,11 @@ variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r 
 /-- **The fold's setup** (`fo`): the challenge's words kept, the folded group's bytes zeroed
 (`memset`), at `fz`. -/
 theorem fo_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hset : MemsetSpec Sm) (hSm : Sm + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) fo (Pfo S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (fun st => AtC k S inputs dst i m0 fz Pfz st) st := by
-  have hP := hA.p
+    {Sm : Nat} (hset : MemsetSpec Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) fo (fun g d => Pfo S inputs dst i m0 g d ∧ X g d) g st) :
+    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X fz Pfz st) st := by
+  have hP := hA.p.1
   obtain ⟨-, -, h21, -, -, h30, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) (c := fo) rfl g st.data
   obtain ⟨rdi, rsi, rdx, rsp⟩ := fo_regs
@@ -103,7 +104,12 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFo ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := fo.envAt k g st.data
-  refine Eventually.mono (zero_call hpre hS hset hSm (A := fo) (B := fz) rfl rfl hA hP.toBase hm hpc
+  have hw : writesWithin wFo.S0 dirtyC = true := by
+    have h := fo_ok.1
+    simp only [callOk2, Bool.and_eq_true] at h
+    exact h.1.1.1.1.2
+  refine Eventually.mono (zero_call hpre hS hset hSm (A := fo) (B := fz)
+    (P' := fun G d => Pfz S inputs dst i m0 G d ∧ X G d) rfl rfl hA hP.toBase hm hpc
     (o := 1664) (n := 1536) (N := 1536) (by decide) le_rfl
     (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi]
         show env.base 8 + BitVec.ofInt 64 1664 = _
@@ -131,7 +137,9 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
       unfold memByte
       rw [noW_get hs (by omega), ← Env.base_eq h8, show o + (8 * q + t) = (o + 8 * q) + t by omega]
       exact hA.m.known _ (sgW_mem hq hws) t ht
-  refine ⟨hfr, hal, hbd, ?_⟩
+  refine ⟨hfr, hal, hbd, ?_, hX _ _ _ _ hA.p.2 (hlow 31 (by decide)) (hlow 33 (by decide))
+    (fun j hj => sv_keep (keepsM_none (by decide) j hj))
+    (stk_call hpre hS rfl hA hP.toBase hm hw (o := 1664) (n := 1536) (by decide) hout)⟩
   refine
     { toPh := hPh,
       ch := fun q hq => ?_,
