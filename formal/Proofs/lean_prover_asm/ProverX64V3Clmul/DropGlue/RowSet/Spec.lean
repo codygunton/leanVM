@@ -836,8 +836,8 @@ theorem rowSetDrop_spec (hp : Placed rsCode k) (hdk : DfKept) (hfree : FreeSpec 
   rw [hp.label l0]
   refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
-      obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
-      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost⟩
+      obtain ⟨hpc, hrsp, σ', hpost, hl, hdf, -⟩ := hd.spec
+      exact .done _ ⟨hpc, hrsp, σ', by rw [← eSS]; exact hpost, hl, hdf⟩
   -- The prologue (`0` to `11`): the pushes, the `RowSet` in RBX, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hrbp1, h14', h15'⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, (reg m0 .rdi, 184)] (fun _ ↦ 0) 0
