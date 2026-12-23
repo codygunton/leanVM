@@ -3,6 +3,7 @@ module
 public import ProverAsm.Model.Execute.Machine
 public import ProverAsm.Model.Segments.GPowTable
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Model
+public import ProverX64V3Clmul.Execute.SegWalk.GLog.Model
 
 /-!
 # `walk::<Segment>`'s `Jump` handler: the model's step
@@ -68,16 +69,6 @@ theorem jump_step (plan : Plan) (ks : Array KeccakState) (r : Run) (oc od of : N
 def readK (s : SegMem GPow) (a : Nat) : Except Fault (K × SegMem GPow) :=
   (inK (s.read a).1).bind fun v ↦ .ok (v, (s.read a).2.2)
 
-/-- A `g_log_below` result: the logarithm and the machine, or the fault. -/
-def gLogRes {M : Type} (p : Option Nat × M) (f : Fault) : Except Fault (Nat × M) :=
-  match p with
-  | (some k, s') => .ok (k, s')
-  | (none, _) => .error f
-
-/-- `g_log_below`'s logarithm and machine, or the fault. -/
-def gLogE (s : SegMem GPow) (x : K) (b : Nat) (f : Fault) : Except Fault (Nat × SegMem GPow) :=
-  gLogRes (s.gLogBelow x b) f
-
 /-- **The jump taken**: `d`'s logarithm below the program's length, then `f`'s below
 `MAX_CELLS`, the new pc and `fp`. -/
 def takenE (plan : Plan) (ks : Array KeccakState) (r : Run) (d f : K) (s : SegMem GPow) :
@@ -89,27 +80,6 @@ def takenE (plan : Plan) (ks : Array KeccakState) (r : Run) (d f : K) (s : SegMe
 def branchE (plan : Plan) (ks : Array KeccakState) (r : Run) (c d f : K) (s : SegMem GPow) :
     Except Fault ((Run × Array KeccakState) × SegMem GPow) :=
   if c ≠ 0 then takenE plan ks r d f s else .ok (({ r with pc := r.pc + 1 }, ks), s)
-
-/-- **`gLogOrS` on any machine**: `gLogBelow`'s logarithm and machine, or the fault. -/
-theorem gLogOrS_apply {M : Type} [Machine M] (x : K) (b : Nat) (f : Fault) (s : M) :
-    Machine.gLogOrS x b f s = gLogRes (Machine.gLogBelow s x b) f := by
-  unfold Machine.gLogOrS Machine.gLogBelowS gLogRes
-  rcases h : Machine.gLogBelow s x b with ⟨_ | k, s'⟩ <;> simp [h]
-
-/-- **`g_log_below` on a segment's machine** is `SegMem.gLogBelow`, through the instance's
-equation: a bare `rfl` makes the kernel unfold `SegMem.gLogBelow` before the instance's
-projection (deep recursion). -/
-theorem gLogBelow_seg (s : SegMem GPow) (x : K) (b : Nat) :
-    Machine.gLogBelow s x b = s.gLogBelow x b :=
-  congrFun (congrFun (congrFun (congrArg (@Machine.gLogBelow (SegMem GPow))
-    (ProverAsm.Model.Segments.instMachineSegMemOfGPowTableOfSharedGPowTable.eq_1 (T := GPow))) s)
-    x) b
-
-/-- **`gLogOrS` on a segment's machine** is `gLogE`. -/
-theorem gLogOrS_seg (x : K) (b : Nat) (f : Fault) (s : SegMem GPow) :
-    Machine.gLogOrS x b f s = gLogE s x b f := by
-  rw [gLogOrS_apply, gLogBelow_seg]
-  rfl
 
 /-- **`jumpRun` on a machine**: the three reads, then the row and the branch. -/
 theorem jumpRun_eq (plan : Plan) (ks : Array KeccakState) (r : Run) (ac ad af : Nat)
