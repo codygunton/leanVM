@@ -72,7 +72,7 @@ theorem cd_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
     Eventually (step1 Host.exe)
       (fun s => (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B X' s) ∨ AtStop s) st :=
   rl_walkR hp hpre hS hAp hBs hA hw hok cdPanics_sites (X' := fun _ => X')
-    (fun _ _ _ _ _ _ σr g' d' hg hk hx => hX σr g' d' hg hk hx) (fun _ _ h => .inr h)
+    (fun _ _ _ _ _ _ σr d' _ hg hk hx => hX σr _ d' hg hk hx) (fun _ _ h => .inr h)
     (fun B hB _ g' h => .done _ (.inl ⟨B, hB, g', h⟩)) (fun _ _ _ _ hC => absurd hC List.not_mem_nil)
     (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
