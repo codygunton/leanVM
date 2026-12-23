@@ -433,6 +433,14 @@ theorem Owns.alloc (h : Owns bk T sc bs σ d) {q : BitVec 64 × Nat} (hq : 0 < q
     rw [hl]
     exact List.mem_cons_of_mem _ (hL _ (h.lines i hi h0) (.inr ⟨i, hi, h0, rfl⟩))
 
+/-- **`Owns` across a reallocation** of one of the blocks, `b`, to the nonempty block `q`, allowed by
+`bk` (the live blocks `q` and `σ`'s but `b`, apart): `Owns.free`, then `Owns.alloc`. -/
+theorem Owns.realloc (h : Owns bk T sc bs σ d) {b q : BitVec 64 × Nat} (hb : b ∈ bs) (hq : 0 < q.2)
+    (hbq : bk q) (hc : CellsKept T sc d d') (hl : σ'.live = q :: σ.live.erase b) (hla : LiveDisjoint σ') :
+    Owns bk T sc (q :: bs.erase b) σ' d' :=
+  (h.free (σ' := { σ with live := σ.live.erase b }) hb hc rfl).alloc hq hbq (fun _ _ _ _ => rfl) hl hla
+    fun _ hb' _ => hb'
+
 theorem vecLive_iff {sz : Nat} {cap ptr : BitVec 64} :
     VecLive bk σ sz cap ptr ↔ ∀ b ∈ vblk sz cap ptr, b ∈ σ.live ∧ bk b := by
   unfold VecLive vblk
