@@ -92,7 +92,6 @@ theorem halves_blocks (a b : BitVec 64) (ks : List KV) (hk : ks.length = 11) {i 
     refine (((hp.cons _).append_left _).cons _).trans ?_
     exact List.perm_iff_count.mpr fun x => by simp only [List.count_cons, List.count_append, List.count_nil]; omega
 
-end
 
 /-! ## The key's slot in the half -/
 
@@ -649,6 +648,8 @@ theorem ls8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       · show g' 69 = _; rw [hmidk]; exact g69
       · show g' 70 = _; rw [hmidk]; exact g70
       · show Limbs _ (g' 81) (g' 82) (g' 83); rw [hmidk]; exact hLimbs
+
+end
 
 end
 
