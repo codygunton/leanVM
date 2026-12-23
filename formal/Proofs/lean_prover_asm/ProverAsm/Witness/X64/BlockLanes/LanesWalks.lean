@@ -5,6 +5,8 @@ public meta import ProverAsm.Witness.X64.Transpose.Stage
 public import ProverAsm.Witness.X64.Lanes.LoopWalks
 public meta import ProverAsm.Witness.X64.Lanes.LoopWalks
 public import ProverAsm.Heavy
+public import ProverAsm.Witness.X64.Transpose.Table
+public meta import ProverAsm.Witness.X64.Transpose.Table
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure1
@@ -191,6 +193,12 @@ end
 
 @[expose] public section
 
+/-- `GSrcAll`'s test of bit `c` of frame word `z` from `128`: its source a bit of a row. -/
+def gOk (S : SState) (z c : Nat) : Bool :=
+  match Transpose.srcOf S (128 + 8 * z) c with
+  | some (r, o', c') => r == rowsRegion && o' % 64 == 0 && decide (o' < 4096) && decide (c' < 64)
+  | none => false
+
 /-- Every bit of the 64 frame words from `128` in the gather's leaf `S` has a source, a row. -/
 def GSrcAll (S : SState) : Bool :=
   (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
@@ -210,6 +218,13 @@ def dstSrcOf (S : SState) (o c : Nat) : Option (Nat × Nat × Nat) :=
   match (bitsOf (loadSym S.mem dstRegion o 8)).at c with
   | [(.load r o' n, c')] => if n = 8 then some (r, o', c') else none
   | _ => none
+
+/-- `DstSrcAll`'s test of bit `c` of the destination run's word `z`. -/
+def dstOk (S : SState) (z c : Nat) : Bool :=
+  match dstSrcOf S (8 * z) c with
+  | some (r, o', c') => r == 0 && decide (128 ≤ o') && decide (o' < 640) &&
+      (o' - 128) % 8 == 0 && decide (c' < 64)
+  | none => false
 
 /-- Every bit of the destination run's 64 words in the fix's leaf `S` has a source, a bit of one of
 the 64 frame words from `128` at the start. -/
@@ -248,6 +263,37 @@ def TransposeOk : Bool :=
 
 end
 
+open Transpose (ChunkOk srcOk look tabOf)
+
+public section
+
+src_table wGTab := tabOf (gatherSrc wG.S0)
+src_table w8Tab := tabOf (srcW w8.S0)
+src_table w4Tab := tabOf (srcW w4.S0)
+src_table w2Tab := tabOf (srcW w2.S0)
+src_table w1Tab := tabOf (srcW w1.S0)
+src_table wFixTab := tabOf (dstSrcW wFix.S2)
+
+end
+
+@[expose] public section
+
+/-- `chainSrc`, each stage read from its table. -/
+def chainSrcT (z c : Nat) : Nat × Nat :=
+  let p := look wFixTab (dstSrcW wFix.S2) (z, c)
+  let p := look w1Tab (srcW w1.S0) p
+  let p := look w2Tab (srcW w2.S0) p
+  let p := look w4Tab (srcW w4.S0) p
+  look w8Tab (srcW w8.S0) p
+
+/-- `TransposeOk` on the tables (`transposeOk_eq`). -/
+def TransposeOkT : Bool :=
+  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
+    decide ((chainSrcT z c).1 < 64) && decide ((chainSrcT z c).2 < 64) &&
+      look wGTab (gatherSrc wG.S0) (chainSrcT z c) == (c, z)
+
+end
+
 public theorem wG_next : Transpose.NextOk blT wG.S0 (stageRegs 384) vregs8 32 640 = true := by
   heavy_decide
 public theorem w8_next : Transpose.NextOk blT w8.S0 (stageRegs 256) [] 128 640 = true := by heavy_decide
@@ -255,14 +301,39 @@ public theorem w4_next : Transpose.NextOk blT w4.S0 (stageRegs 192) [] 128 640 =
 public theorem w2_next : Transpose.NextOk blT w2.S0 (stageRegs 160) [] 128 640 = true := by heavy_decide
 public theorem w1_end : Transpose.EndOk blT w1.S0 128 640 = true := by heavy_decide
 
-public theorem wG_src : GSrcAll wG.S0 = true := by heavy_decide
-public theorem w8_src : Transpose.SrcAll w8.S0 128 128 = true := by heavy_decide
-public theorem w4_src : Transpose.SrcAll w4.S0 128 128 = true := by heavy_decide
-public theorem w2_src : Transpose.SrcAll w2.S0 128 128 = true := by heavy_decide
-public theorem w1_src : Transpose.SrcAll w1.S0 128 128 = true := by heavy_decide
-public theorem wFix_src : DstSrcAll wFix.S2 = true := by heavy_decide
+src_chunks wG_chunks := ChunkOk (gOk wG.S0) (gatherSrc wG.S0) wGTab
+src_chunks w8_chunks := ChunkOk (srcOk w8.S0 128 128) (srcW w8.S0) w8Tab
+src_chunks w4_chunks := ChunkOk (srcOk w4.S0 128 128) (srcW w4.S0) w4Tab
+src_chunks w2_chunks := ChunkOk (srcOk w2.S0 128 128) (srcW w2.S0) w2Tab
+src_chunks w1_chunks := ChunkOk (srcOk w1.S0 128 128) (srcW w1.S0) w1Tab
+src_chunks wFix_chunks := ChunkOk (dstOk wFix.S2) (dstSrcW wFix.S2) wFixTab
 
-public theorem transpose_ok : TransposeOk = true := by heavy_decide
+public theorem wG_src : GSrcAll wG.S0 = true :=
+  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
+    (Transpose.chunks_ok wG_chunks (List.mem_range.mp hz) (List.mem_range.mp hc)).1
+public theorem w8_src : Transpose.SrcAll w8.S0 128 128 = true := Transpose.srcAll_of_chunks w8_chunks
+public theorem w4_src : Transpose.SrcAll w4.S0 128 128 = true := Transpose.srcAll_of_chunks w4_chunks
+public theorem w2_src : Transpose.SrcAll w2.S0 128 128 = true := Transpose.srcAll_of_chunks w2_chunks
+public theorem w1_src : Transpose.SrcAll w1.S0 128 128 = true := Transpose.srcAll_of_chunks w1_chunks
+public theorem wFix_src : DstSrcAll wFix.S2 = true :=
+  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
+    (Transpose.chunks_ok wFix_chunks (List.mem_range.mp hz) (List.mem_range.mp hc)).1
+
+public theorem chainSrcT_eq (z c : Nat) : chainSrcT z c = chainSrc z c := by
+  simp only [chainSrcT, Transpose.look_of_chunks w8_chunks, Transpose.look_of_chunks w4_chunks,
+    Transpose.look_of_chunks w2_chunks, Transpose.look_of_chunks w1_chunks,
+    Transpose.look_of_chunks wFix_chunks]
+  rfl
+
+public theorem transposeOk_eq : TransposeOk = TransposeOkT := by
+  simp only [TransposeOkT, chainSrcT_eq, Transpose.look_of_chunks wG_chunks]
+  rfl
+
+public theorem transposeT_ok : TransposeOkT = true := by heavy_decide
+
+public theorem transpose_ok : TransposeOk = true := by
+  rw [transposeOk_eq]
+  exact transposeT_ok
 
 /-! ## The leaves' registers and writes -/
 
