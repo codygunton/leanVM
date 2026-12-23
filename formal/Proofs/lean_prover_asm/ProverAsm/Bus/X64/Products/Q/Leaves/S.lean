@@ -50,7 +50,7 @@ theorem qwS2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsI
      (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X et1 g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held X [snS2_0, snS2_1]) st :=
-  hA.walk hp wkS2 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okS2_0 (by decide +kernel), fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX hA hm hpc okS2_1 (by decide +kernel), trivial⟩
+  hA.walk hp wkS2 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX hA hm hpc okS2_0 qkS2_0, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX hA hm hpc okS2_1 qkS2_1, trivial⟩
 
 /-- The walk from `snS2_0` (`wkS2_0`): 1 leaves, 1 given. -/
 theorem qwS2_0 (hp : Placed code k)

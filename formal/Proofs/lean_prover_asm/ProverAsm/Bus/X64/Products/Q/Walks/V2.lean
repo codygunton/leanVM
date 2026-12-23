@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Q.Cuts
+public import ProverAsm.Bus.X64.Products.Q.EdgeQ
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import ProverAsm.Bus.X64.Products.Ghosts
 public import Elf.X64.Sym.WalkCmd
@@ -1207,6 +1208,22 @@ theorem rspV2_26_S3 : wkV2_26.S3.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspV2_27_S0 : wkV2_27.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspV2_31_S1 : wkV2_31.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
 theorem rspV2_31_S2 : wkV2_31.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
+/-! ## The edges' side conditions on `snap` cuts (`edgeQK`), decided here on the walks' own states (`q_leafEdge`) -/
+
+public section
+
+theorem qkV2_0_0 : edgeQK (snapσ (tl 2) wkV2_0.S0) (tl 2) snV2_0_0 26 [(8, 96, 2320)] = true := by decide +kernel
+theorem qkV2_0_3 : edgeQK (snapσ (tl 2) wkV2_0.S3) (tl 2) snV2_0_3 26 [(8, 368, 2144)] = true := by decide +kernel
+theorem qkV2_11_1 : edgeQK (snapσ (((vd 2).cs id).getD 0 qs) wkV2_11.S1) (((vd 2).cs id).getD 0 qs) snV2_11_1 27 [] = true := by decide +kernel
+theorem qkV2_11_3 : edgeQK (snapσ (((vd 2).cs id).getD 0 qs) wkV2_11.S3) (((vd 2).cs id).getD 0 qs) snV2_11_3 27 [] = true := by decide +kernel
+theorem qkV2_11_4 : edgeQK (snapσ (((vd 2).cs id).getD 0 qs) wkV2_11.S4) (((vd 2).cs id).getD 0 qs) snV2_11_4 27 [] = true := by decide +kernel
+theorem qkV2_21_11 : edgeQK (snapσ (((vd 2).cs id).getD 10 qs) wkV2_21.S7) (((vd 2).cs id).getD 10 qs) snV2_21_11 27 [] = true := by decide +kernel
+theorem qkV2_22_10 : edgeQK (snapσ (((vd 2).cs id).getD 11 qs) wkV2_22.S6) (((vd 2).cs id).getD 11 qs) snV2_22_10 27 [] = true := by decide +kernel
+theorem qkV2_25_0 : edgeQK (snapσ (((vd 2).cs id).getD 14 qs) wkV2_25.S0) (((vd 2).cs id).getD 14 qs) snV2_25_0 27 [(8, 1440, 1448)] = true := by decide +kernel
+theorem qkV2_31_5 : edgeQK (snapσ (((vd 2).cs id).getD 20 qs) wkV2_31.S5) (((vd 2).cs id).getD 20 qs) snV2_31_5 27 [(8, 160, 168)] = true := by decide +kernel
 
 end
 
