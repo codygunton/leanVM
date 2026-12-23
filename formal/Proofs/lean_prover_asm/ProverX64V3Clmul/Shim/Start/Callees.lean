@@ -70,12 +70,13 @@ abbrev out (m : MachineData) : BitVec 64 := reg m .rdi
 
 /-- **`from_utf8(out, ptr, len)`'s precondition** (RDI, RSI, RDX), on the bytes `bs` at RSI: three
 pushes on a stack of `S` bytes; `out` data memory, not wrapping, apart from the stack; the bytes
-and the width table data memory, off the stack. -/
+and the width table data memory, the bytes off the stack when there are some (an empty name's
+pointer may be the dangling `1`). -/
 def FromUtf8Pre [Kraken.Labels] (S : Nat) (bs : List UInt8) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ 24 ≤ S ∧ Mapped m.dmem (out m) 24 ∧ NoWrap (out m) 24 ∧
     Apart (out m) 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     BytesAt m.dmem (reg m .rsi) bs ∧ bs.length = (reg m .rdx).toNat ∧ NoWrap (reg m .rsi) bs.length ∧
-    Apart (reg m .rsi) bs.length (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    (bs ≠ [] → Apart (reg m .rsi) bs.length (rspOf m - BitVec.ofNat 64 S) (S + 8)) ∧
     ProverAsm.Statement.TablesAt m S [(utf8WidthLabel, utf8WidthBytes)]
 
 /-- **`from_utf8`'s postcondition**: the callee-saved registers kept, memory changed only in `out`

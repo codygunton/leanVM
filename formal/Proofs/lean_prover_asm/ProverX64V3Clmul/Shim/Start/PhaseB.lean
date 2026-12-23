@@ -129,6 +129,58 @@ def SC.sz (c : SC) (j : Nat) : Nat := c.sizes.getD j 0
 /-- The names' bytes. -/
 abbrev SC.tot (c : SC) : Nat := (ProverAsm.Statement.nameBytes c.A.names).length
 
+theorem length_flatMap_names (l : List String) :
+    (l.flatMap (·.toUTF8.toList)).length = (l.map (·.toUTF8.size)).sum := by
+  rw [List.length_flatMap]
+  congr 1
+  apply List.map_congr_left
+  intro x _
+  exact length_toUTF8_toList x
+
+/-- The bytes of the first `j + 1` names: the first `j`'s and name `j`'s. -/
+theorem SC.off_succ (c : SC) {j : Nat} (hj : j < c.A.names.length) :
+    c.off (j + 1) = c.off j + c.sz j := by
+  have hl : j < c.sizes.length := by simpa using hj
+  unfold SC.off SC.sz
+  rw [List.take_succ, List.sum_append, List.getElem?_eq_getElem hl, List.getD_eq_getElem _ _ hl]
+  simp
+
+/-- The bytes of the first `j` names and of the others: all of them. -/
+theorem SC.off_add_drop (c : SC) (j : Nat) : c.off j + (c.sizes.drop j).sum = c.tot := by
+  unfold SC.off SC.tot ProverAsm.Statement.nameBytes
+  rw [List.sum_take_add_sum_drop, length_flatMap_names]
+
+theorem SC.off_len (c : SC) : c.off c.A.names.length = c.tot := by
+  have := c.off_add_drop c.A.names.length
+  rw [List.drop_of_length_le (by simp)] at this
+  simpa using this
+
+theorem SC.off_sz_le (c : SC) {j : Nat} (hj : j < c.A.names.length) : c.off j + c.sz j ≤ c.tot := by
+  rw [← c.off_succ hj, ← c.off_add_drop (j + 1)]
+  omega
+
+theorem SC.sz_eq (c : SC) {j : Nat} (hj : j < c.A.names.length) :
+    c.sz j = c.A.names[j].toUTF8.toList.length := by
+  unfold SC.sz
+  rw [List.getD_eq_getElem _ _ (by simpa using hj), length_toUTF8_toList]
+  simp
+
+/-- **Name `j`'s bytes in the names' bytes**, from the bytes of the first `j`. -/
+theorem nameBytes_get (c : SC) {j t : Nat} (hj : j < c.A.names.length)
+    (ht : t < c.A.names[j].toUTF8.toList.length) :
+    (ProverAsm.Statement.nameBytes c.A.names)[c.off j + t]? = c.A.names[j].toUTF8.toList[t]? := by
+  have hoff : ((c.A.names.take j).flatMap (·.toUTF8.toList)).length = c.off j := by
+    rw [length_flatMap_names, List.map_take]
+    rfl
+  have e : ProverAsm.Statement.nameBytes c.A.names =
+      (c.A.names.take j).flatMap (·.toUTF8.toList) ++
+        (c.A.names[j].toUTF8.toList ++ (c.A.names.drop (j + 1)).flatMap (·.toUTF8.toList)) := by
+    unfold ProverAsm.Statement.nameBytes
+    conv_lhs => rw [← List.take_append_drop j c.A.names]
+    rw [List.flatMap_append, List.drop_eq_getElem_cons hj, List.flatMap_cons]
+  rw [e, List.getElem?_append_right (by omega), hoff, Nat.add_sub_cancel_left,
+    List.getElem?_append_left ht]
+
 section
 variable [Kraken.Labels]
 
