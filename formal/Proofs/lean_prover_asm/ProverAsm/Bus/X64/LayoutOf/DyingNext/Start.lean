@@ -204,7 +204,7 @@ theorem entry_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS
     exact .done _ (.inr ⟨27, _, next_std (B := zf) (P' := PZf rt σ0 m0 .taken) (σ := []) (p := 4)
       (lim := lim0) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide) (fresh2_none (by decide))
       ⟨baseB_leaf hpre hS hm (by heavy_decide) (by heavy_decide) (by heavy_decide)
-        (pre_parts hpre).2.2.2.1.2, fun f hf => by simp [Front.step] at hf, rfl, rfl⟩⟩)
+        (pre_parts hpre).2.2.2.1.2, fun f hf => by simp [Front.step, BTree.Front.step] at hf, rfl, rfl⟩⟩)
   case refine_2.inr.inl => -- [1] an empty leaf root: the climb that frees it
     have hh : h = 0 := by omega
     have hc0 : count n = 0 := by omega
