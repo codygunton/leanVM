@@ -103,10 +103,12 @@ structure ReadOk [Kraken.Labels] (c : HCtx) (a : BitVec 64) (n : Nat) : Prop whe
   stack : Apart a n (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
 
 /-- **`AllocArm { ptr, sel, sizes }` at the hint `c.q`** (`WalkMem.allocArmFields`: `ptr`, `sel`,
-the sizes' slice), the sizes' bytes (`WalkMem.hintRefs`) only read. -/
+the sizes' slice), the sizes' bytes (`WalkMem.hintRefs`) only read when there are any (an empty
+slice's pointer may dangle: the code bounds-checks and never reads it). -/
 def ArmAt [Kraken.Labels] (c : HCtx) (ptr sel : Nat) (sizes : List Nat) : Prop :=
   WalkMem.allocArmFields c.m0.dmem c.q ptr sel sizes ∧
-    ∀ p : BitVec 64, WordAt c.m0.dmem (c.q + 24#64) 8 p.toNat → ReadOk c p (4 * sizes.length)
+    ∀ p : BitVec 64, WordAt c.m0.dmem (c.q + 24#64) 8 p.toNat → 0 < sizes.length →
+      ReadOk c p (4 * sizes.length)
 
 /-- **`AllocFrames { ptr, size, end, start_inverse, tail }` at `q`**: the `u32`s `ptr`, `size`,
 `end`, `tail` at `4`, `8`, `12`, `16`; `start_inverse`'s lane at `24`. -/
