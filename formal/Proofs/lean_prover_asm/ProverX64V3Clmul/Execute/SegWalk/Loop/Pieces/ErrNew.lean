@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
 public import ProverAsm.Heavy
+public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 
 /-!
 # `walk::<Segment>`'s loop after `ExecError::new` (x86-64)
@@ -631,6 +632,195 @@ theorem On.of_errNew (h : On c s m0) (hrsp : rspOf m = c.R - 8#64) (hdf : m.df =
     · exact not_isNone_of_isSome ((hla.2.2 b hbl).1 0 hpos) hu
     · exact hf
   exact ⟨σ', eb, hOn', hStep, hnew, hfresh, hagF⟩
+
+/-- The fixed regions and the segment's machine's are apart from the loop's blocks. -/
+theorem Held.cross {d : DataMem} (H : Held c s d) :
+    ∀ r ∈ c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g,
+      ∀ b ∈ s.blocks, Apart r.1 r.2 b.1 b.2 := by
+  have hp : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
+      ((c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) ++ s.blocks) :=
+    H.disj.2
+  exact (List.pairwise_append.mp hp).2.2
+
+/-- The fixed regions are apart from the segment's machine's. -/
+theorem Held.fixed_seg {d : DataMem} (H : Held c s d) : ∀ r ∈ c.fixedRegs,
+    ∀ x ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g, Apart r.1 r.2 x.1 x.2 := by
+  have hp : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
+      ((c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) ++ s.blocks) :=
+    H.disj.2
+  exact (List.pairwise_append.mp (List.pairwise_append.mp hp).1).2.2
+
+omit [Kraken.Labels] in
+theorem LS.mod_self (s : LS) : s.mod s.r.steps s.mem.seg.abandoned s.r.bytecodeCount = s := rfl
+
+/-- **A byte of a fixed region is none the segment's machine reads.** -/
+theorem On.foot_not_fixed {m : MachineData} (h : On c s m) {b : Region} (hb : b ∈ c.fixedRegs)
+    {p : BitVec 64} (hp : Foot c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb p)
+    (hq : InRange b.1 b.2 p) : False := by
+  have H := h.held
+  have O := h.on.held
+  have hbR : b ∈ c.fixedRegs ++ s.blocks := List.mem_append_left _ hb
+  have hnwb : NoWrap b.1 b.2 := H.disj.1 b (List.mem_append_left _ (List.mem_append_left _ hb))
+  rcases hp with ⟨r, hr, hin⟩ | (hin | ⟨x, hx, b', hb', hin⟩) | ⟨e, he, hin⟩
+  · exact not_inRange_of_apart' hnwb (O.disj.1 r hr) (H.fixed_seg b hb r hr) hq hin
+  · exact not_inRange_of_apart' hnwb O.table.2.1 (H.offTable b hbR).1 hq hin
+  · have ht := O.table
+    rw [hx] at ht
+    exact not_inRange_of_apart' hnwb (ht.2.2.2.2.2.2.2.2.1.1 b' (List.mem_cons_of_mem _ hb'))
+      ((H.offTable b hbR).2 x hx b' hb') hq hin
+  · exact not_inRange_of_apart' hnwb (O.empty e he).1 (H.emptyOff e he b hbR).symm hq hin
+
+/-- **A byte of the result is none of the frame's.** -/
+theorem Held.res_off {d : DataMem} (H : Held c s d) {p : BitVec 64}
+    (hp : InRange c.res walkResBytes p) : ¬ c.inFrame p := fun hf ↦ by
+  have hd := H.disj
+  rw [regions_cons] at hd
+  obtain ⟨hnw, hpw⟩ := hd
+  have hmem : (c.res, walkResBytes) ∈ ([(c.res, walkResBytes), (c.ra, runBytes), (c.la, 24)] ++
+      segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) ++ s.blocks :=
+    List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
+  exact not_inRange_of_apart' (hnw _ List.mem_cons_self) (hnw _ (List.mem_cons_of_mem _ hmem))
+    (List.rel_of_pairwise_cons hpw hmem) hf hp
+
+/-- **The loop after writes in the result**: the loop still at `s`, and every step to `m` a step
+to `m'`. -/
+theorem On.of_res {m m' : MachineData} (h : On c s m) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15) (hk : Kept m.dmem m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem (InRange c.res walkResBytes)) :
+    On c s m' ∧ ∀ {s0 : LS} {eb : List Region} {m0 : MachineData}, Step c s0 s eb m0 m →
+      Step c s0 s eb m0 m' := by
+  have H := h.held
+  have O := h.on
+  have hmem : (c.res, walkResBytes) ∈ c.fixedRegs := List.mem_cons_of_mem _ List.mem_cons_self
+  have hfix : (c.res, walkResBytes) ∈ c.fixedRegs ++ s.blocks := List.mem_append_left _ hmem
+  have F : Frame c.rt s.σ s.σ (InRange c.res walkResBytes) (fun _ ↦ False) m m' :=
+    ProverX64V3Clmul.Execute.SegWalk.Frame.of_safe O.rt.2.1 O.rt.2.2.1 O.rt.2.2.2.2.1 hk hs
+      (fun p hp ↦ H.notOwned p ⟨_, hfix, hp⟩) fun l hl i hi hp ↦ H.got _ hfix l hl i hi hp
+  have hag : ∀ p, ¬ InRange c.res walkResBytes p → m'.dmem.get? p = m.dmem.get? p := hs
+  have hrt : RtPre c.rt (c.hS + 8) s.σ m' :=
+    ProverX64V3Clmul.KeccakGkr.RtPre.at_frame (j := 0) O.rt F (fun _ h ↦ h.elim)
+      (by rw [hrsp, h.rsp, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero])
+  have hro : ∀ p, SegWalk.RoByte p → ¬ s.σ.own p ∧ m'.dmem.get? p = m.dmem.get? p := by
+    intro p hp
+    obtain ⟨x, hin, -, hca, -⟩ := O.ro hp
+    obtain ⟨j, hj, rfl⟩ : ∃ j < x.2, p = x.1 + BitVec.ofNat 64 j :=
+      ⟨(p - x.1).toNat, hin, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; abel⟩
+    exact ⟨hca.2.2 j hj, hag _ fun hr ↦ H.fixedRo _ (List.mem_cons_self) _ hr hp⟩
+  have hSH := O.held.agree hk fun p hp ↦ hag p fun hr ↦ h.foot_not_fixed hmem hp hr
+  have hOn : SegOn c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb m' :=
+    O.of_rt hrt (hrsp.trans h.rsp.symm) hdf hSH hro
+  have hnw : NoWrap c.res walkResBytes := H.disj.1 _ (List.mem_append_left _
+    (List.mem_append_left _ hmem))
+  have hblk : ∀ y ∈ s.blocks, ∀ p, InRange y.1 y.2 p → ¬ InRange c.res walkResBytes p :=
+    fun y hyb p hin hr ↦ not_inRange_of_apart' hnw (H.disj.1 y (List.mem_append_right _ hyb))
+      (H.cross _ (List.mem_append_left _ hmem) y hyb) hr hin
+  have hnwF : NoWrap (c.R - 8#64) frameRegBytes :=
+    (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
+  have hra : (c.ra, runBytes) ∈ c.fixedRegs :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hla : (c.la, 24) ∈ c.fixedRegs :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hd : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2) c.fixedRegs :=
+    (List.pairwise_append.mp (List.pairwise_append.mp H.disj.2).1).1
+  have hd' := List.pairwise_cons.mp (List.pairwise_cons.mp hd).2
+  have hreg : (c.res, walkResBytes) ∈ s.regions c :=
+    List.mem_append_left _ (List.mem_append_left _ hmem)
+  have hnr : ∀ p, heldReads c s m.dmem p → ¬ InRange c.res walkResBytes p := by
+    intro p hp hr
+    rcases hp with hp | ⟨y, hy, hin⟩ | hin | hin | ⟨r, hr', hin⟩ | hq
+    · exact H.reads p ⟨_, c.loopRegs_own s _ (List.mem_append_left _ hmem), hr⟩ hp
+    · exact hblk y (LS.mem_blocks_rest hy) p hin hr
+    · exact not_inRange_of_apart' hnw (H.disj.1 _ (List.mem_append_left _ (List.mem_append_left _
+        hra))) (hd'.1 _ List.mem_cons_self) hr hin
+    · exact not_inRange_of_apart' hnw (H.disj.1 _ (List.mem_append_left _ (List.mem_append_left _
+        hla))) (hd'.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)) hr hin
+    · obtain ⟨hnwr, -, -, hap, -, -⟩ := H.jt.2 r hr'
+      exact not_inRange_of_apart' hnw hnwr (hap _ hreg).symm hr hin
+    · exact (H.sites.2 p hq).2.1 ⟨(c.res, walkResBytes), hreg, hr⟩
+  have hHeld : Held c (s.mod s.r.steps s.mem.seg.abandoned s.r.bytecodeCount) m'.dmem := H.agreeR (n := s.r.steps) (b := s.mem.seg.abandoned)
+    (f := s.r.bytecodeCount) hk (fun p hp ↦ hag p (hnr p hp))
+    (fun p hp ↦ hag p fun hr ↦ H.res_off hr (inFrame_of_keep (st := true) hnwF (.inr (.inl hp))))
+    (H.steps.of_agree fun i hi ↦ hag _ fun hr ↦ H.res_off hr
+      (inFrame_of_keep (st := true) hnwF (.inr (.inr ⟨rfl, inRange_off0 hi⟩))))
+    (H.taken.agree fun p hp ↦ by
+      rcases hp with hp | hp | hp
+      · exact hag p (hnr p (.inr (.inl (inRegions_mono
+          (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) hp))))
+      · obtain ⟨r, hr, hin⟩ := hp
+        exact hag p (hblk r (LS.hc_blocks hr) p hin)
+      · exact hag p (hnr p (.inl hp)))
+  rw [LS.mod_self] at hHeld
+  have hsl : Slots c s m'.dmem := h.slots.agree rfl rfl fun p hp ↦ hag p fun hr ↦
+    H.res_off hr (inFrame_of_keep (st := true) hnwF (.inl hp))
+  have hOn' : On c s m' :=
+    { rsp := hrsp
+      align := h.align
+      df := hdf
+      on := hOn
+      held := hHeld
+      slots := hsl
+      r15 := hr15.trans h.r15 }
+  refine ⟨hOn', fun hst ↦ ?_⟩
+  refine ⟨(ProverX64V3Clmul.KeccakGkr.Frame.trans hst.frame F).mono (fun p hp ↦ ?_)
+    (fun p hp ↦ ?_), hst.live, fun b hb ↦ ?_, hst.table, hst.g, hst.empty, hst.taken⟩
+  · rcases hp with hp | hp
+    · exact hp
+    · exact .inl ⟨_, hmem, hp⟩
+  · rcases hp with hp | hp
+    · exact hp
+    · exact hp.elim
+  · rcases hst.handed b hb with h1 | h1
+    · exact .inl h1
+    · exact .inr ⟨fun i hi ↦ hk _ (h1.1 i hi), h1.2.1, h1.2.2⟩
+
+/-- **The error copied to the result**: from the loop at `s` at `m`, a walk's leaf whose RSP is `R`,
+R15 kept, which wrote only the result's 104 bytes (`writesWithin`), copying them from the frame's
+bytes at `o` (`copiesAt`), where a `NewErrAt` lies whose tag is not `5`: the loop still at `s`,
+every step to `m` a step to the leaf, and the error at the result. -/
+theorem On.err_exit {m m' : MachineData} (h : On c s m) {ex : List Region} {ro : List Nat}
+    {ret : BitVec 64} (hwf : (c.env m ex ro ret).WFRo) {S : NativeRustcX64.Sym.SState}
+    (hm : NativeRustcX64.Sym.Match (c.env m ex ro ret) S m')
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) (hr15 : S.reg .r15 = some (.reg .r15))
+    (hww : NativeRustcX64.Sym.writesWithin S [(1, 0, 104)] = true) {o : Nat}
+    (hcp : WalkMem.copiesAt S.mem 1 0 104 o = true) (ho : o + 104 ≤ frameRegBytes)
+    {out : BitVec 64} (hout : out = c.R - 8#64 + BitVec.ofNat 64 o)
+    {f : Nat → Option UInt8} {pc t : Nat} {eb : List Region} (hnew : NewErrAt m.dmem out f pc eb)
+    (ht : WordAt m.dmem (out + 24#64) 4 t) (h5 : t ≠ 5) :
+    On c s m' ∧ (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
+      Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
+  set env := c.env m ex ro ret with henv
+  have hb1 : env.regions[1]? = some (c.res, walkResBytes) := rfl
+  have hk : Kept m.dmem m'.dmem := hm.kept_ro hwf
+  have hs : SameOutside m.dmem m'.dmem (limW env [(1, 0, 104)]) := hm.sameOutside_within hwf hww
+  have hmem : (c.res, walkResBytes) ∈ c.fixedRegs := List.mem_cons_of_mem _ List.mem_cons_self
+  have hnwR : NoWrap c.res walkResBytes := (h.loop_ok _ (List.mem_append_left _ hmem)).2
+  have hres' : ∀ p, limW env [(1, 0, 104)] p → InRange c.res walkResBytes p := by
+    rintro p ⟨q, hq, b, sz, hb, h1, h2⟩
+    rw [List.mem_singleton.mp hq] at hb h1 h2
+    have hb' : (c.res, walkResBytes) = (b, sz) := Option.some.inj (hb1.symm.trans hb)
+    have hbr : b = c.res := (congrArg Prod.fst hb').symm
+    rw [hbr] at h1 h2
+    have hnwR' := hnwR
+    unfold NoWrap at hnwR'
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnwR']
+    have : walkResBytes = 104 := rfl
+    simp only at h1 h2
+    omega
+  have hrs : rspOf m' = c.R := by
+    have := hm.regs .rsp _ hrsp
+    show m'.regs.get64 .rsp = c.R
+    rw [this]
+    exact (LoopEnv.env_ptr c.loopRegs_frame 8).trans (BitVec.sub_add_cancel _ _)
+  obtain ⟨hon, hst⟩ := h.of_res hrs (hm.df.trans h.df) (hm.regs _ _ hr15) hk (hs.mono hres')
+  have hb0 : env.base 0 = c.R - 8#64 := Ctx.env_base c.loopRegs_frame
+  have hmapF := (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).1
+  have hcopy := WalkMem.Match.copy_bytes hm hcp hb1 (by decide) fun i (hi : i < 104) ↦ by
+    rw [hb0]; exact hmapF (o + i) (show o + i < frameRegBytes by omega)
+  refine ⟨hon, hst, WalkMem.ErrAt.of_copy hnew ht h5 fun i hi ↦ ?_⟩
+  have e := hcopy i hi
+  rw [Nat.zero_add, hb0] at e
+  rw [e, hout, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rfl
 
 /-- **Blocks no live block is are none the loop holds**: neither the segment's, the loop's, nor
 `TABLE`'s (`ErrSt`'s and the handlers' error clause), for any start's table `tb0`. -/

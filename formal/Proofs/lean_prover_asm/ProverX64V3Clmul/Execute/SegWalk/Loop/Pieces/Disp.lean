@@ -75,23 +75,6 @@ theorem wordAt4_of_bytes {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
 section
 variable [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem}
 
-/-- The fixed regions and the segment's machine's are apart from the loop's blocks. -/
-theorem Held.cross (H : Held c s d) :
-    ∀ r ∈ c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g,
-      ∀ b ∈ s.blocks, Apart r.1 r.2 b.1 b.2 := by
-  have hp : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
-      ((c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) ++ s.blocks) :=
-    H.disj.2
-  exact (List.pairwise_append.mp hp).2.2
-
-/-- The fixed regions are apart from the segment's machine's. -/
-theorem Held.fixed_seg (H : Held c s d) : ∀ r ∈ c.fixedRegs,
-    ∀ x ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g, Apart r.1 r.2 x.1 x.2 := by
-  have hp : List.Pairwise (fun a b : Region ↦ Apart a.1 a.2 b.1 b.2)
-      ((c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) ++ s.blocks) :=
-    H.disj.2
-  exact (List.pairwise_append.mp (List.pairwise_append.mp hp).1).2.2
-
 /-- The bytecode counts' block is apart from the loop's other blocks. -/
 theorem Held.hc_apart (H : Held c s d) {b x : Region} (hb : b ∈ s.hc.block 4)
     (hx : x ∈ s.hs.block 40 ++ rowBlocks s.rs ++ s.lb) : Apart b.1 b.2 x.1 x.2 := by
