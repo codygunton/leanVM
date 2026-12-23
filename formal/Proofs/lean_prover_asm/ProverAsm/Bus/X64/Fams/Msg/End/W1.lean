@@ -15,7 +15,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Closure
-open ProverAsm.Bus.X64.Rms (σE redOk Fh0 Fx802 Fk142e Ftot)
+open ProverAsm.Bus.X64.Rms (σE redOk Fh0 Fx802 Fk142e Ftot lkAll keeps)
 open ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0 (code jumpTargets)
 
 set_option Elab.async false
@@ -31,6 +31,13 @@ theorem edgeE0 : edgeOk2 (σE we0.S1 x1121 17 150) e1034 x1121 17 we0.S1 limM = 
 
 /-- Each of `Rms.redAt`'s lanes a reduction of its accumulator's words. -/
 theorem redE0 : redOk (σE we0.S1 x1121 17 150) Fh0 = true := by decide +kernel
+
+/-- The edge to the panic: the ghosts kept, the dirty ranges covered. -/
+theorem f1034_p : fOk (σE we0.S0 p1358 17 150) e1034 p1358 = true := by decide +kernel
+
+/-- The edge to `x1121`: `hi[block]` at `hiAt`, the loops' ghosts kept. -/
+theorem t1034_x : lkAll (σE we0.S1 x1121 17 150) [(105, hiAt)] && keeps (σE we0.S1 x1121 17 150) loopG &&
+    fOk (σE we0.S1 x1121 17 150) e1034 x1121 = true := by decide +kernel
 
 theorem edgeE1 : edgeOk2 (σE we1.S0 c1153 18 300) x1121 c1153 18 we1.S0 limM = true := by decide +kernel
 

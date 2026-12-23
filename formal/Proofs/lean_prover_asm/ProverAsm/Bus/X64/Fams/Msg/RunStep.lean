@@ -119,8 +119,8 @@ theorem to1243 (hpre : FamsPre S pairs rows identity values r identityPairs eq d
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 A P g st)
     (hAr : A.rs.take 17 = baseRs 712) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + f1243.i)) {σ : List (Nat × Sym)} (hok : edgeOk2 σ A f1243 17 Sy limM = true)
-    (hl : lkAll σ [(106, .load 2 56 8)] = true) (hk : keeps σ (lfG ++ totG) = true) (hf : fOk σ A f1243 = true)
-    {M T : Msg} (hT : QF T g st.data) (he : M = T) :
+    (hl : lkAll σ [(106, .load 2 56 8)] = true) (hk : keeps σ lfG = true) (hf : fOk σ A f1243 = true)
+    {M : Msg} (hM : QF M (gOf σ (A.envAt k g st.data)) st'.data) :
     AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243 (QE M m0) (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨hB, tq, mq, -⟩ := hA.p
   have hfx := hA.fixed
@@ -133,7 +133,7 @@ theorem to1243 (hpre : FamsPre S pairs rows identity values r identityPairs eq d
   refine fstep hpre hS hA (fun h => h.1) (A := A) (B := f1243) (locA := 712) (locB := 712) hAr rfl
     ⟨by decide, by decide⟩ rfl rfl hm hpc hok (List.append_nil _).symm (fun _ ⟨_, hq, _⟩ => nomatch hq)
     (fOk.ok hf).1 (by decide) (fOk.ok hf).2 (ksL 712 ++ [.rd]) f1243_kinds rfl (fun j b len hj h => ?_)
-    (fun hB' q hq => ?_) (fun q hq => by cases hq) ⟨tq', mq', ?_, g106⟩
+    (fun hB' q hq => ?_) (fun q hq => by cases hq) ⟨tq', mq', hM, g106⟩
   · obtain ⟨rfl, rfl, rfl⟩ := one_new (B := f1243) rfl hj h
     rw [g106]
     exact ⟨out_inK hpre, by decide⟩
@@ -143,7 +143,6 @@ theorem to1243 (hpre : FamsPre S pairs rows identity values r identityPairs eq d
     subst hq
     rw [out_load hpre (by omega) (A := f1243) rfl hB' hf', ProverAsm.Bus.X64.Rms.base_of (j := 106) (n := 8) rfl,
       g106, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  · rw [he]; exact qf_keep hT rfl (keeps_sub hk (by decide))
 
 /-- Where the runs' head at run `j` and the position `pos` goes. -/
 @[expose] def Head4 (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
@@ -330,8 +329,10 @@ theorem q440_step (hp : Placed code k) (hpre : FamsPre S pairs rows identity val
     have ht := t440_f
     simp only [Bool.and_eq_true, decide_eq_true_eq] at ht
     obtain ⟨⟨hl, hk⟩, hf⟩ := ht
-    exact .done _ ⟨_, .inl (to1243 hpre hS hA rfl hm hpc e440_0 hl hk hf hT (by
-      rw [hmsg, hd, openSum_in (hd ▸ hP) hpos hcov, Nat.min_eq_right hend, openSum_stop le_rfl, add4_eq, add_zero]))⟩
+    have he : rmsWindow 16 pairs identityPairs eq V index = T := by
+      rw [hmsg, hd, openSum_in (hd ▸ hP) hpos hcov, Nat.min_eq_right hend, openSum_stop le_rfl, add4_eq, add_zero]
+    exact .done _ ⟨_, .inl (to1243 hpre hS hA rfl hm hpc e440_0 hl (keeps_sub hk (by decide)) hf
+      (he ▸ qf_keep hT rfl (keeps_sub hk (by decide))))⟩
   · -- covered: the runs' head past the run
     have c2 := hc.2.1
     beta_reduce at c2
