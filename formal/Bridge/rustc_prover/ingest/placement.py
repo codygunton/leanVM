@@ -316,25 +316,29 @@ def relro_tables(cfg, lean, asm, dirs):
     return sorted([(lab, items[lab][0]) for lab in labels] + jts)
 
 
-# The entries of one list literal of a generated table: the elaborator's default `maxRecDepth` reads a longer one of
-# nested literals too deep.
+# The entries of one definition of a generated table: the elaborator's default `maxRecDepth` reads a longer list
+# literal of nested literals too deep.
 CHUNK = 32
 
 
-def chunked(rows):
-    """`List.flatten` of list literals of at most `CHUNK` of `rows` each."""
+def chunked(name, typ, doc, rows):
+    """The definition `name`, `List.flatten` of the definitions `name<k>`, each a list literal of at most `CHUNK` of
+    `rows`."""
     chunks = [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)] or [[]]
-    return "List.flatten [\n" + ",\n".join("  [\n" + ",\n".join(c) + "]" for c in chunks) + " ]"
+    parts = "".join(f"/-- Entries {k * CHUNK} to {k * CHUNK + len(c) - 1} of `{name}`. -/\ndef {name}{k} : {typ} := [\n"
+                    + ",\n".join(c) + " ]\n\n" for k, c in enumerate(chunks))
+    return (parts + f"/-- {doc} -/\ndef {name} : {typ} :=\n  List.flatten ["
+            + ", ".join(f"{name}{k}" for k in range(len(chunks))) + "]")
 
 
 def bytes_row(lab, bs):
     return f"    ({lean_str(lab)}, [{', '.join(str(b) for b in bs)}])"
 
 
-def relro_lean(relro):
+def relro_rows(relro):
     def item(k, v):
         return f".{k} {lean_str(v)}" if k != "bytes" else f".bytes [{', '.join(str(b) for b in v)}]"
-    return chunked([f"    ({lean_str(lab)}, [{', '.join(item(k, v) for k, v in its)}])" for lab, its in relro])
+    return [f"    ({lean_str(lab)}, [{', '.join(item(k, v) for k, v in its)}])" for lab, its in relro]
 
 
 def extern_labels(dirs, cfg, lean, asm, tables, relro):
@@ -420,8 +424,18 @@ def rodata_lean(cfg, lean, asm, dirs):
                       f"{rows} ]\n")
     imp = "".join(f"public import {m}\n" for m in imports)
     flat = ",\n    ".join([names[t] for t in lists] + ["proverConstants", "proverRelroTargets"])
-    target_rows = chunked([bytes_row(lab, bs) for lab, bs in targets])
-    const_rows = chunked([bytes_row(c["label"], bytes.fromhex(c["bytes"])) for c in consts])
+    target_def = chunked("proverRelroTargets", "List (Label × List UInt8)",
+                         "The read-only data only a relative word of `proverRelro` names (`.rel32`), its bytes the "
+                         "assembly's.", [bytes_row(lab, bs) for lab, bs in targets])
+    const_def = chunked("proverConstants", "List (Label × List UInt8)",
+                        "The read-only constants `rodata-contracts.json` states by their bytes (`constants`), each read "
+                        "by an ingested function, its bytes the assembly's.",
+                        [bytes_row(c["label"], bytes.fromhex(c["bytes"])) for c in consts])
+    relro_def = chunked("proverRelro", "List (Label × List RelroItem)",
+                        "The relocated read-only tables: the vtables the contracts state (`labels`), "
+                        "`rodata-contracts.json`'s `relocated` labels and the ingested functions' jump tables, each its "
+                        "bytes, the 8-byte words the loader fills with a symbol's address and the 4-byte words the linker "
+                        "fills with a symbol's address minus the table's, the assembly's.", relro_rows(relro))
     total = sum(len(v) for v in ext.values())
     return f"""module
 
@@ -443,21 +457,15 @@ namespace ProverAsm.Statement.X64
 
 open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
-/-- The read-only constants `rodata-contracts.json` states by their bytes (`constants`), each read by an ingested
-function, its bytes the assembly's. -/
-def proverConstants : List (Label × List UInt8) := {const_rows}
+{const_def}
 
-/-- The read-only data only a relative word of `proverRelro` names (`.rel32`), its bytes the assembly's. -/
-def proverRelroTargets : List (Label × List UInt8) := {target_rows}
+{target_def}
 
 /-- The read-only tables the contracts state, `proverConstants` and `proverRelroTargets`. -/
 def proverRodata : List (Label × List UInt8) := List.eraseDups (List.flatten [
     {flat} ])
 
-/-- The relocated read-only tables: the vtables the contracts state (`labels`) and `rodata-contracts.json`'s
-`relocated` labels, each its bytes, the 8-byte words the loader fills with a symbol's address and the 4-byte words the
-linker fills with a symbol's address minus the table's, the assembly's. -/
-def proverRelro : List (Label × List RelroItem) := {relro_lean(relro)}
+{relro_def}
 
 {chr(10).join(groups)}
 /-- The labels the ingested code and `proverRelro` name outside the ingested code, `proverRodata` and
