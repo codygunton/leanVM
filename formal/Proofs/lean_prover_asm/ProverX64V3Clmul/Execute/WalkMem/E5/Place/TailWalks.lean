@@ -209,12 +209,12 @@ def sBump (j i : Nat) : SState :=
 /-- The bump's frame write: the old count at `2276(%rsp) + 4 i`. -/
 def cntP (i : Nat) : List (Nat × Nat × Nat) := [(0, 2284 + 4 * i, 2288 + 4 * i)]
 
-/-- **The bump's leaves** (`up`: from `6530`, whose test is `ja`): `used ≤` the cell, `Mem::grow` (dead); the page past the table, the
-panic (`8326`, dead); else the bump (the cell's count and the `Mem`'s largest, the old count at
-`2276 + 4 i`), R12 `4 (i + 1)`, RBX `16` on, RCX `16 (j - i - 1)`, RBP the cells' block
+/-- **The bump's leaves** (`up`: from `6530`, whose test is `ja`): `used ≤` the cell, `Mem::grow`
+at `6532` (dead); the page past the table, the panic (`8326`, dead); else the bump (the cell's
+count and the `Mem`'s largest, the old count at `2276 + 4 i`), R12 `4 (i + 1)`, RBX `16` on, RCX `16 (j - i - 1)`, RBP the cells' block
 (`48(%rsp)`), at the head (`6411`) or past the last cell (`6538`). -/
 def bumpPOk (up : Bool) (j i : Nat) (lf : Leaf) : Bool :=
-  usedIs up lf (.reg .rdx) true ||
+  (usedIs up lf (.reg .rdx) true && isStop lf (.at 6532)) ||
   (stopLeaf 8326 lf && condIs lf (pageLtC (.reg .rdx)) false) ||
   ((if i + 1 < j then isStop lf (.at 6411) else isStop lf (.at 6538)) &&
     usedIs up lf (.reg .rdx) false && writesWithin lf.S (bumpLim ++ cntP i) &&
@@ -242,9 +242,10 @@ def freeCall (i : Nat) (rdi : Sym) (lf : Leaf) : Bool :=
     lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rdi == some rdi
 
 /-- **The first free's leaves** (`6538` or `8219`): `place_value`'s block (`720(%rsp)`), back at
-`i`; its capacity `0` (dead): on at `i`. -/
+`i`; its capacity `0`: on at `i`. -/
 def free1Ok (i : Nat) (lf : Leaf) : Bool :=
-  (condIs lf capZ false && freeCall i (.load 0 728 8) lf) || (condIs lf capZ true)
+  (condIs lf capZ false && freeCall i (.load 0 728 8) lf) ||
+    (condIs lf capZ true && isStop lf (.at i))
 
 end
 
@@ -283,12 +284,12 @@ public theorem headP_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6426, 6510] 
   decide +kernel
 
 /-- The bumps from `putP`'s first continuation. -/
-public theorem bumpN_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6411, 6538] 6461 (sBump j i)
+public theorem bumpN_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6411, 6538, 6532] 6461 (sBump j i)
     (bumpPOk false j i) = true := by
   decide +kernel
 
 /-- The bumps from `putP`'s second continuation. -/
-public theorem bumpN2_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6411, 6538] 6530 (sBump j i)
+public theorem bumpN2_ok : ∀ j < 4, 2 ≤ j → ∀ i < j, walkOk [6411, 6538, 6532] 6530 (sBump j i)
     (bumpPOk true j i) = true := by
   decide +kernel
 
