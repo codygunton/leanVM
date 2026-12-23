@@ -13,7 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 Per cut `c` of `c704`, `c748`, `c723`, `c1013`, `c1021`, `c1032`, `c782`, `c787`, `c790`, `c801`, `c1094`, `c853`, the walk `w<c>_1` and the check of its leaves
 (`walkB`): every leaf at a cut of `tgts 1` passes `edgeOk2`, every call leaf `callOk2` and
 returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
-decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
+decided on the compiled walk. `ok704`: `c704`'s inline call and its branch to the pool. The walks' states are shared (`sym_walk_shared`): the tail's
 product's values repeat their subterms.
 -/
 
@@ -75,6 +75,21 @@ theorem e1094_1 : walkB (c1094 1) (tgts 1) (run code jumpTargets stops (c1094 1)
 theorem e853_1 : walkB (c853 1) (tgts 1) (run code jumpTargets stops (c853 1).i (c853 1).S) = true := by
   heavy_decide
 
+
+
+/-- **`c704`'s leaves**: the inline call of the trampoline (`tramp5`, back at `c723`) passes
+`callOk2` with no ghost set, the return slot and `IN_TASK`'s byte its ranges, RSP the return slot,
+RDI the job's data, RSI `0`, RDX the chunks' count; such a leaf exists. The branch to `c748`
+passes `edgeOk2`, its only ghost the pool (69). -/
+theorem ok704_1 : ((run code jumpTargets stops (c704 1).i (c704 1).S).getD []).all (fun l =>
+    (l.stop != .call tramp5 723 || (callOk2 [] [] [] (c704 1) (c723 1) 25 l.S [(9, 0, 8), (24, 0, 1)] [] [] &&
+      l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 992) &&
+      l.S.reg .rsi == some (.lit 0) && l.S.reg .rdx == some tasksS)) &&
+    (l.stop != .at 748 || (edgeOk2 (σOf [] (c704 1) (c748 1) l.S) (c704 1) (c748 1)
+      (pOf (σOf [] (c704 1) (c748 1) l.S) [] (c704 1) (c748 1)) l.S (limOf l.S) &&
+      (σOf [] (c704 1) (c748 1) l.S).map (·.1) == [69]))) &&
+    ((run code jumpTargets stops (c704 1).i (c704 1).S).getD []).any (·.stop == .call tramp5 723) = true := by
+  heavy_decide
 
 end
 
