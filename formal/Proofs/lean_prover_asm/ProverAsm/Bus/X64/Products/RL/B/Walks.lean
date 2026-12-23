@@ -14,7 +14,7 @@ public import ProverAsm.Bus.X64.Products.RL.B.Walks.Disp2
 # `RL`'s scalar message: every walk, for the three trees
 
 Per cut at directive `i` of `turn k`, `e<i>`: the walk from `cutAt k i` passes `walkOk` for `k = 0, 1, 2`
-(the trees' modules `Walks/<part><k>`); `p<i>`: the frees' walks pass `plainOk`.
+(the trees' modules `Walks/<part><k>`); `p<i>`: the allocations' and the frees' walks pass `plainOk`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.B
@@ -424,6 +424,24 @@ theorem e6901 : ∀ k < 3, walkOk k (cutAt k 6901) (tgts k) (run code jumpTarget
   | 0, _ => e6901_0
   | 1, _ => e6901_1
   | 2, _ => e6901_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6371 : ∀ k < 3, plainOk k (cutAt k 6371) (tgts k) [6394, 6399] (run code jumpTargets (stops k) (cutAt k 6371).i (cutAt k 6371).S) = true
+  | 0, _ => p6371_0
+  | 1, _ => p6371_1
+  | 2, _ => p6371_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6476 : ∀ k < 3, plainOk k (cutAt k 6476) (tgts k) [6480] (run code jumpTargets (stops k) (cutAt k 6476).i (cutAt k 6476).S) = true
+  | 0, _ => p6476_0
+  | 1, _ => p6476_1
+  | 2, _ => p6476_2
+  | _ + 3, h => absurd h (by omega)
+
+theorem p6567 : ∀ k < 3, plainOk k (cutAt k 6567) (tgts k) [6571] (run code jumpTargets (stops k) (cutAt k 6567).i (cutAt k 6567).S) = true
+  | 0, _ => p6567_0
+  | 1, _ => p6567_1
+  | 2, _ => p6567_2
   | _ + 3, h => absurd h (by omega)
 
 theorem p7025 : ∀ k < 3, plainOk k (cutAt k 7025) (tgts k) [7035] (run code jumpTargets (stops k) (cutAt k 7025).i (cutAt k 7025).S) = true

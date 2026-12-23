@@ -10,7 +10,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 # `RL`'s scalar message, tree 1: the block and the two inlined `coarsen`s
 
 Per cut at directive `i`, the walk `w<i>_1` from `cutAt 1 i` and the check of its leaves
-(`walkOk`), decided on the compiled walk (`sym_walk_shared`).
+(`walkOk`), decided on the compiled walk (`sym_walk_shared`); `p<i>`: the allocations' walks pass
+`plainOk`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.B
@@ -122,6 +123,15 @@ theorem e6577_1 : walkOk 1 (cutAt 1 6577) (tgts 1) (run code jumpTargets (stops 
 
 theorem e6589_1 : walkOk 1 (cutAt 1 6589) (tgts 1) (run code jumpTargets (stops 1) (cutAt 1 6589).i (cutAt 1 6589).S) = true := by
   rw [w6589_1]; decide +kernel
+
+theorem p6371_1 : plainOk 1 (cutAt 1 6371) (tgts 1) [6394, 6399] (run code jumpTargets (stops 1) (cutAt 1 6371).i (cutAt 1 6371).S) = true := by
+  rw [w6371_1]; decide +kernel
+
+theorem p6476_1 : plainOk 1 (cutAt 1 6476) (tgts 1) [6480] (run code jumpTargets (stops 1) (cutAt 1 6476).i (cutAt 1 6476).S) = true := by
+  rw [w6476_1]; decide +kernel
+
+theorem p6567_1 : plainOk 1 (cutAt 1 6567) (tgts 1) [6571] (run code jumpTargets (stops 1) (cutAt 1 6567).i (cutAt 1 6567).S) = true := by
+  rw [w6567_1]; decide +kernel
 
 end
 
