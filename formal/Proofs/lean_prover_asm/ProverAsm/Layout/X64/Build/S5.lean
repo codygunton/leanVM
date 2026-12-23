@@ -4,7 +4,7 @@ public import ProverAsm.Layout.X64.Build.D5Walks
 public import ProverAsm.Layout.X64.Build.D5Panic
 public import ProverAsm.Layout.X64.Build.EdgeGen
 public import ProverAsm.Layout.X64.Build.D4Defs
-public import ProverAsm.Layout.X64.Build.Spec
+public import ProverAsm.Layout.X64.Build.Seg
 public import ProverAsm.Commit.X64.Absorb.Div
 
 /-!
@@ -534,11 +534,12 @@ theorem cW5_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
 
 /-- **S5's segment**: from `c6` with D4's facts to the dispatch's start `cT5` with the width and the tasks
-(`PT5`), no stop on the way; `T < 2^32` (`hT`) until decision 14(c)'s `TopologyAt` bound. -/
+(`PT5`), no stop on the way, the outer memory S4's (`SegF`); `T < 2^32` (`hT`) until decision 14(c)'s `TopologyAt`
+bound. -/
 theorem s5_seg (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {tk : List (BitVec 64 × Nat)} (hRO : RunOk rt S σs T pool wp cell sc (tb + addrOf inTaskDtpoffLabel) m0 tk R₂)
     (hT : T < 2 ^ 32) :
-    Seg k S σs T pool wp sc tb a m0 c6 (P6 R₂ σs T sc pool wp k tb m0 M a) cT5
+    SegF k S σs T pool wp sc tb a m0 c6 (P6 R₂ σs T sc pool wp k tb m0 M a) cT5
       (PT5 R₂ σs T sc pool wp k tb m0 M a) := fun _ _ hA =>
   (c6_step hp h hS8 hRO hT hA).bind fun _ ⟨_, hA1⟩ => (cW5_step hp h hS8 hRO hA1).mono fun _ h2 => .inl h2
 
