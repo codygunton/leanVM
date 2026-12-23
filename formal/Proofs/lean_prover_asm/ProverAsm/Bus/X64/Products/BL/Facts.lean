@@ -255,15 +255,16 @@ theorem PB.toPRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {d : MachineData} {c p n : BitVec 64}
     (h : PB rt S σ0 m0 T pool wp cell dtpoff sc a 2
       (fun σ _ d => ∃ ls, LayersAt σ0 m0 T sc.lines a σ d c p n ls ∧ LayersOf a.D (a.P 2) ls) g d)
-    (hb : Base m0 g' d) (hg : ∀ j, (j = 26 ∨ j = taskG ∨ ∃ t, j = E.blkG t) → g' j = g j)
+    (hb : Base m0 g' d) (hg : ∀ j, (j = 26 ∨ j = taskG ∨ j = 423 ∨ ∃ t, j = E.blkG t) → g' j = g j)
     (hl : ∀ j, 120 ≤ j → j < 126 → g' j = g (j - 9)) (hc : g' 126 = c) (hp : g' 127 = p) (hn : g' 128 = n)
     (hln : ∀ i < T, ∀ cap q, WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 cap →
-      WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock) :
+      WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock)
+    (hap : R.CallApart T sc a g' d) :
     R.PRt rt S σ0 m0 T pool wp cell dtpoff sc a g' d := by
   obtain ⟨σ, hB, hx⟩ := h.rt
   have hly := hB.layers
   have hcl : ∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g' (E.blkG t)) (a.leaves t).ones := fun t => by
-    rw [hg _ (.inr (.inr ⟨t, rfl⟩))]; exact hB.clones t
+    rw [hg _ (.inr (.inr (.inr ⟨t, rfl⟩)))]; exact hB.clones t
   have hL : ∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g' (120 + 3 * t.val)) (g' (121 + 3 * t.val))
       (g' (122 + 3 * t.val)) ls ∧ LayersOf a.D (a.P t) ls := fun t =>
     match t with
@@ -280,7 +281,8 @@ theorem PB.toPRt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       rw [hc, hp, hn]
       exact hx
   exact ⟨hb, by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [hg taskG (.inr (.inl rfl))]; exact h.task,
-    R.Rest.start a, proofApart_of hpre hB.phdr (fun t => (hL t).imp fun _ h => h.1) hcl hln, σ, hB.rt, hB.live,
+    by rw [hg 423 (.inr (.inr (.inl rfl)))]; exact h.ones.2, R.Rest.start a,
+    proofApart_of hpre hB.phdr (fun t => (hL t).imp fun _ h => h.1) hcl hln, hap, σ, hB.rt, hB.live,
     hB.pool, hcl, hB.ps, hL, trivial⟩
 
 end

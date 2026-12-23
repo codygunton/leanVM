@@ -137,7 +137,8 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hm : Match ((c297 2).envAt k g st.data) w297_2.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + Products.rt.i))
     (hln : ∀ i < T, ∀ cap q, WordAt st'.data.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 cap →
-      WordAt st'.data.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock) :
+      WordAt st'.data.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat → 0 < cap → lineBlock (q, cap) ∉ a.ps.proofBlock)
+    (hap : R.CallApart T sc a (gOf σ297 ((c297 2).envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Products.rt
       (fun g d => Base m0 g d ∧ R.PRt rt S σ0 m0 T pool wp cell dtpoff sc a g d)
       (gOf σ297 ((c297 2).envAt k g st.data)) st' := by
@@ -187,7 +188,7 @@ theorem c297_rt (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
         obtain rfl | rfl | rfl | rfl | rfl | rfl : j = 120 ∨ j = 121 ∨ j = 122 ∨ j = 123 ∨ j = 124 ∨ j = 125 := by
           omega
         all_goals exact (hg _ (by omega)).symm)
-      (d1_eval env) rfl (d1_eval env) hln)
+      (d1_eval env) rfl (d1_eval env) hln hap)
   · simp only [show (c297 2).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl

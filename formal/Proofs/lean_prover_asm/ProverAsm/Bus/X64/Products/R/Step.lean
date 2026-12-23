@@ -612,7 +612,7 @@ theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ RootsAt a g d) g st)
     (hm : Match (hd2.envAt k g st.data) wkHd2.S4 st'.data) (hpc : st'.pc = Host.addrOf (k + cp.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cp
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ LanesAt a g)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ LaneVals a g)
       (gOf rootsσ (hd2.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpr := hA.p.2.1
@@ -639,7 +639,7 @@ theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       hso hk hR
   have h3 : g' 3 = reg m0 .rdx := (hgg 3 (.inl (by omega))).trans (hfx.regs .rdx)
   /- the roots' lanes: loads of the roots at `hd2` -/
-  have hlanes : LanesAt a g' := by
+  have hlanes : LaneVals a g' := by
     intro t j
     have hb3 : env.base (own (3 + t.val)) = g (132 + t.val) := by
       have e : hd2.rs[own (3 + t.val)]? = some (132 + t.val, 24) := by fin_cases t <;> rfl
