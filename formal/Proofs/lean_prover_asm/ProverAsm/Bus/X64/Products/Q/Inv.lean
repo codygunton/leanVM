@@ -1,0 +1,288 @@
+module
+
+public import ProverAsm.Bus.X64.Products.Q.Facts
+public import ProverAsm.Bus.X64.Products.R.Facts
+
+/-!
+# `gkr::prove_products_with`: what every cut of `Q` carries
+
+`Q` runs from `qs` (the quaternary branch of the layers' loop) to `RL`'s head. Its cuts carry `PQ`:
+
+- `R`'s facts from `rt` on (`R.PR`): `Base`, `D` (ghost 26) below `64`, `IN_TASK`'s address (ghost
+  `taskG`), the transcript's run (`Rest`), the proof's block none of the call's (`ProofApart`); at the
+  runtime's `σ` along the dispatches (`RtAtM`) the live blocks kept but those the call may take, the
+  pool ready now (`PoolNow`), the clones of the `ones`, the `ProverState` (`PsAt`) and the three trees'
+  layers (`LayersAt`, ghosts `120 + 3 t` on);
+- the `Leaves`' ghosts (`OnesG`, 420 to 426), which `RL` reads;
+- the layer (ghost 201), even, from `2` to `D`;
+- the layers' contents but the one `QuaternaryLayerState::new` takes (`LayersBut`: level `layer - 2`
+  any, `std::mem::take` leaves it empty);
+- the live blocks off the entry's stack (`LiveOff`);
+- the cut's own facts `X` at the same `σ` (from `mc` on the trees' states, `QTrees`).
+
+`PQ.frame`: across writes to the stack and to arguments' bytes in no block the call may free;
+`PQ.stack`: across writes to the stack; `PQ.rtCall`: across a runtime call (`RtPost`) that keeps the
+live blocks, its given bytes `G` missing the arguments, the pool's bytes and the live blocks, the
+blocks it hands out off the stack.
+-/
+
+namespace ProverAsm.Bus.X64.Products.Q
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Statement ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile
+open R (Rest PsAt ProofApart)
+
+@[expose] public section
+
+/-- **A tree's stored layers but level `L`**: `D + 1` of them, each even level and the root but `L` a
+stored prefix of the product tree's level (`LayersOf` without level `L`). -/
+def LayersBut (L D : Nat) (P : Array E) (ls : List (Array E)) : Prop :=
+  ls.length = D + 1 ∧ ∀ j ≤ D, j ≠ L → (j % 2 = 0 ∨ j = D) →
+    StoresLevel (ls.getD j #[]).toList ((treeLayers D P).getD j #[])
+
+theorem LayersOf.but {L D : Nat} {P : Array E} {ls : List (Array E)} (h : LayersOf D P ls) :
+    LayersBut L D P ls :=
+  ⟨h.1, fun j hj _ hk => h.2 j hj hk⟩
+
+/-- **The live blocks off the entry's stack**: no byte of a block live at `σ` is in the entry's
+scratch stack or its return address (`scratchRet`), so that a call's given bytes in the stack miss
+them. -/
+def LiveOff (m0 : MachineData) (S : Nat) (σ : RtState) : Prop :=
+  ∀ b ∈ σ.live, ∀ i < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i)
+
+/-- **The runtime's part of `PQ`** at its state `σ`: along the dispatches (`RtAtM`), the live blocks
+kept but those the call may take, off the entry's stack (`LiveOff`), the pool ready now (`PoolNow`),
+the clones of the `ones`, the `ProverState` (`PsAt`), each tree's layers (ghosts `120 + 3 t` on) the
+stored ones but level `layer - 2` (`LayersBut`), and `X`. -/
+abbrev PQRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (bytes : List UInt8) (held : Sponge)
+    (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (σ : RtState) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  RtAtM rt σ0 m0 T sc.lines (freedB a) σ d ∧
+    (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧ LiveOff m0 S σ ∧
+    PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem ∧
+    (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
+    PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
+    (∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
+      (g (122 + 3 * t.val)) ls ∧ LayersBut ((g 201).toNat - 2) a.D (a.P t) ls) ∧
+    X σ g d
+
+/-- **At a cut of `Q`**, the transcript the sponge `sp` after `bytes`, `k` left of `productsA`, the
+`ProverState` holding `held`: `R`'s facts (`R.PR`) but the layers' contents, the `Leaves`' ghosts, the
+layer (ghost 201) even and from `2` to `D`, each tree's layers' contents but level `layer - 2`
+(`LayersBut`), and `X` at the runtime's `σ` (`PQRt`). -/
+structure PQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (k : Script (List E × List E))
+    (sp : Sponge) (bytes : List UInt8) (held : Sponge) (X : RtState → (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop where
+  base : Base m0 g d
+  ones : OnesG a g
+  D : (g 26).toNat = a.D
+  D64 : a.D < 64
+  layer : 2 ≤ (g 201).toNat ∧ (g 201).toNat ≤ a.D ∧ (g 201).toNat % 2 = 0
+  task : g taskG = sc.tbs 0 + dtpoff
+  rest : Rest a k sp bytes
+  proofApart : ProofApart m0 T sc a g d
+  rt : ∃ σ, PQRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d
+
+/-- The ghosts `PQ` reads: `D`, `IN_TASK`'s address, the clones' blocks, the layers' `Vec`s, the
+layer and the `Leaves`'. -/
+def PQG (j : Nat) : Prop :=
+  j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 201 ∨ (420 ≤ j ∧ j < 427)
+
+/-- **`Q`'s entry**: `R`'s facts, the `Leaves`' ghosts, the layer even from `2` to `D`, `X` at the
+runtime's `σ`. -/
+theorem PQ.of_PR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {T : Nat}
+    {pool wp cell dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {k : Script (List E × List E)}
+    {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {d : MachineData}
+    (h : R.PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d) (hones : OnesG a g)
+    (hl : 2 ≤ (g 201).toNat ∧ (g 201).toNat ≤ a.D ∧ (g 201).toNat % 2 = 0)
+    (hlo : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → LiveOff m0 S σ)
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d) :
+    PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d :=
+  let ⟨σ, hrt, hlive, hpool, hcl, hps, hly⟩ := h.rt
+  ⟨h.base, hones, h.D, h.D64, hl, h.task, h.rest, h.proofApart, σ, hrt, hlive, hlo σ hrt, hpool, hcl, hps,
+    fun t => let ⟨ls, hls, hof⟩ := hly t; ⟨ls, hls, LayersOf.but hof⟩, hX σ hrt⟩
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+
+omit [Host] in
+theorem onesG_keep {g g' : Nat → BitVec 64} (h : OnesG a g) (hg : ∀ j, 420 ≤ j → j < 427 → g' j = g j) :
+    OnesG a g' := by
+  refine ⟨fun t => ?_, by rw [hg 423 (by omega) (by omega)]; exact h.2⟩
+  rw [hg (420 + t.val) (by omega) (by omega), hg (424 + t.val) (by omega) (by omega)]
+  exact h.1 t
+
+/-- **`PQ` across writes to the stack and to arguments' bytes** in no block the call may free, under
+ghosts `g'` that keep `PQ`'s (`PQG`): `Base`, the run, the `ProverState` and `X` after the writes
+given. -/
+theorem PQ.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} (h : PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d)
+    (hb : Base m0 g' d') (hg : ∀ j, PQG j → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x)
+    (hhdr : ∀ i < 16, ¬W (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
+    (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
+    PQ rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' X' g' d' := by
+  have hN : ∀ y, RtMem σ0 T sc.lines m0.dmem y → ¬W y := fun y hy hr =>
+    (hR y hr).elim (rtMem_not_stack hpre hy) fun h => R.regions_not_rtMem hpre h.1 hy
+  have hF : ∀ y, InRegions (freedB a) y → ¬W y := fun y hy hr =>
+    (hR y hr).elim (regions_not_stack hpre (freed_regions hy)) fun h => h.2 hy
+  obtain ⟨σ, hrt, hlive, hlo, hpool, hcl, hpsAt, hly, hx⟩ := h.rt
+  have hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' :=
+    hrt.frame hs hk (fun x hx ho => (hrt.2.2 x ho).elim (hN x · hx) (hF x · hx)) fun l hl i hi hr => (hR _ hr).elim
+      ((pre_rt hpre).2.2.2.2.2 l hl i hi) fun h => let ⟨r, hr, hxr⟩ := h.1; (region_ok hpre hr).2 l hl i hi hxr
+  have hpa : ProofApart m0 T sc a g' d' := h.proofApart.frame
+    (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h))))) hs hhdr
+    fun t j hj i hi hr => by
+      obtain ⟨ls, ⟨hl, hc, -, hnew, -⟩, -⟩ := hly t
+      rw [off, addr_add] at hr
+      exact (hnew.2.2 _ (by omega)).1.elim (hN _ · hr) fun h => hF _ (taken_freed h) hr
+    fun i hi o _ ho hr => by
+      have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
+        .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      exact (hR _ hr).elim (fun h => PoolFoot.not_stack hpre h hf) fun h => R.PoolFoot.not_regions hpre h.1 hf
+  have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
+  refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
+    by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, hrest, hpa, σ, hrt', hlive, hlo,
+    R.PoolNow.keep hpool hk hs fun q hr hf => (hR q hr).elim
+      (fun h => PoolFoot.not_stack hpre h hf) fun h => R.PoolFoot.not_regions hpre h.1 hf,
+    fun t => ?_, hps σ hpsAt, fun t => ?_, hX σ hrt' hx⟩
+  · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
+    exact (hcl t).keep hk hs (fun x hx _ _ hr => hN x (hx.imp_right .inl) hr) (fun _ h => h) hrt'.2.1.1.1
+  · have ht := t.isLt
+    rw [hg _ (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))),
+      hg (121 + 3 * t.val) (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))),
+      hg (122 + 3 * t.val) (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))), h201]
+    obtain ⟨ls, hl, hof⟩ := hly t
+    exact ⟨ls, R.LayersAt.keep hl hs hk hN hF, hof⟩
+
+/-- **`PQ` across writes to the stack**, under ghosts `g'` that keep `PQ`'s: `Base` and `X` given. -/
+theorem PQ.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
+    {d d' : MachineData} (h : PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d)
+    (hb : Base m0 g' d') (hg : ∀ j, PQG j → g' j = g j)
+    {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, W x → scratchRet m0 S x)
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' → X σ g d → X' σ g' d') :
+    PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X' g' d' :=
+  h.frame hpre hb hg hs hk (fun x hr => .inl (hR x hr)) (R.psHdr_not hpre fun x hr => .inl (hR x hr)) h.rest
+    (fun _ hps => R.PsAt.stack hpre hps hs hk hR) hX
+
+/-! ## Across a runtime call -/
+
+/-- **A clone across a runtime call** (`RtPost`) that keeps the live blocks, `G` missing them,
+entered from the local area's base. -/
+theorem CloneOk.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ σ' : RtState} {d1 d2 : MachineData}
+    (hd : rspOf d1 = l - 8#64) {b : BitVec 64} {ones : List (Nat × Nat)}
+    (h : E.CloneOk σ0 m0 σ d1 b ones) (hla : LiveApart σ d1.dmem) {G : BitVec 64 → Prop}
+    (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ') (hG : ∀ x, G x → ¬InRegions σ.live x) :
+    E.CloneOk σ0 m0 σ' d2 b ones := by
+  rcases h with h | ⟨hne, hlv, ⟨hmp, hnw, hb⟩, hr⟩
+  · exact .inl h
+  refine .inr ⟨hne, hkl _ hlv, ⟨fun i hi => hpost.1.2 _ (hmp i hi), hnw,
+    fun i hi => ⟨(hb i hi).1, hpost.2.2.1.1 _ (hkl _ hlv) i hi⟩⟩, RangesAt.keep hr hpost.2.2.2.1 fun i hi hx => ?_⟩
+  rcases hx with hx | hx | hx | hx
+  · exact hla.1 _ hlv i hi hx
+  · exact new_not_stack hpre (hb i hi).1
+      (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))).1
+  · exact hG _ hx ⟨_, hlv, inRange_add_self hi⟩
+  · have hm := hmp i hi
+    rw [Option.isNone_iff_eq_none.mp hx] at hm
+    cases hm
+
+/-- **`PQ` across a runtime call** entered at `d1` from the local area's base (RSP `g 24 - 8`, `Sr`
+bytes of stack), to `d2` under ghosts `g'` that keep `PQ`'s: the callee's contract (`hcall`), from the
+runtime at `σ` along the dispatches, gives the runtime at `σ'` (`RtPost`, `RtAtM` after it) keeping the
+live blocks, `G` missing them, and `X'`; `G` misses the arguments, the round constants and the pool's
+bytes. The runtime's state `σ` is `PQ`'s (`hσ`), the one the callee's contract was taken at. -/
+theorem PQ.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+    (hSr : Sr + 3200 ≤ S) {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
+    {d1 d2 : MachineData} (h : PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d1)
+    (hd : rspOf d1 = g 24 - 8#64) (hb : Base m0 g' d2) (hg : ∀ j, PQG j → g' j = g j) {G : BitVec 64 → Prop}
+    {σ : RtState} (hσ : PQRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1)
+    (hcall : ∃ σ', RtPost rt Sr σ σ' G d1 d2 ∧ KeepsLive σ σ' ∧ (∀ x, G x → ¬InRegions σ.live x) ∧
+      (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i)) ∧
+      RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2 ∧ X' σ' g' d2)
+    (hGa : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x)
+    (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) :
+    PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X' g' d2 := by
+  have hl := h.base.loc
+  obtain ⟨hrt, hlive, hlo, hpool, hcl, hpsAt, hly, -⟩ := hσ
+  obtain ⟨σ', hpost, hkl, hGl, hnl, hrt', hx'⟩ := hcall
+  have hla := hrt.2.1.1
+  have hR : ∀ x, (σ.own x ∨ scratch d1 Sr x ∨ G x ∨ (d1.dmem.get? x).isNone) →
+      RtFoot σ Sr d1 x ∨ G x := fun x hx => by
+    rcases hx with hx | hx | hx | hx
+    · exact .inl (.inl hx)
+    · exact .inl (.inr (.inl hx))
+    · exact .inr hx
+    · exact .inl (.inr (.inr hx))
+  have hpa : ProofApart m0 T sc a g' d2 := h.proofApart.frame
+    (fun j hj => hg j (hj.elim (fun h => .inr (.inr (.inl h))) fun h => .inr (.inr (.inr (.inl h)))))
+    hpost.2.2.2.1
+    (fun i hi hx => by
+      have hxr : InRange (reg m0 .rdx) 288 (reg m0 .rdx + BitVec.ofNat 64 (240 + i)) :=
+        inRange_add_self (by omega)
+      have hps : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])
+          (reg m0 .rdx + BitVec.ofNat 64 (240 + i)) := ⟨_, List.mem_append_left _ R.ps_mem, hxr⟩
+      rcases hR _ hx with (hx | hx | hx) | hx
+      · exact R.psRc_not_own hpre hrt (.inl hxr) hx
+      · exact regionsRc_not_stack hpre hps
+          (callee_stack hpre hSr hl hd (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))).1
+      · obtain ⟨pv, hP, -, -⟩ := hpsAt
+        have hm := ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP _ (List.mem_cons_self ..) (240 + i)
+          (show 240 + i < 288 by omega)
+        rw [Option.isNone_iff_eq_none.mp hx] at hm
+        cases hm
+      · exact hGa _ hx hps)
+    (fun t j hj i hi hx => by
+      obtain ⟨ls, ⟨hlen, hc, hlv, hnew, -⟩, -⟩ := hly t
+      have hi' : 24 * j + i < 24 * (g (120 + 3 * t.val)).toNat := by omega
+      rw [off, addr_add] at hx
+      rcases hR _ hx with hx | hx
+      · exact R.blk_not_foot hpre hSr hl hd hla hlv (hnew.mono fun _ => taken_freed) hi' hx
+      · exact hGl _ hx ⟨_, hlv, inRange_add_self hi'⟩)
+    fun i hi o _ ho hx => by
+      have hf : PoolFoot T pool wp cell sc (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 o) :=
+        .inr (.inr (.inr (.inr ⟨i, hi, inRange_add_self (Nat.lt_of_lt_of_le ho (by decide))⟩)))
+      obtain ⟨lines, hpr, -⟩ := hpool
+      rcases hR _ hx with hx | hx
+      · exact foot_not_pool hpre hSr hl hd hrt hpr hf hx
+      · exact hGp _ hx hf
+  have h201 := hg 201 (.inr (.inr (.inr (.inr (.inl rfl)))))
+  refine ⟨hb, onesG_keep h.ones fun j h1 h2 => hg j (.inr (.inr (.inr (.inr (.inr ⟨h1, h2⟩))))),
+    by rw [hg 26 (.inl rfl)]; exact h.D, h.D64, by rw [h201]; exact h.layer,
+    by rw [hg taskG (.inr (.inl rfl))]; exact h.task, h.rest, hpa, σ', hrt',
+    fun b hb h1 h2 => hkl b (hlive b hb h1 h2),
+    fun b hb => (hnl b hb).elim (hlo b) id,
+    PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
+      (fun _ _ _ _ _ => trivial) hGp,
+    fun t => ?_, R.PsAt.rtCall hpre hSr hl hd hpsAt hrt hpost hkl fun x hx => ⟨hGa x hx, hGl x hx⟩,
+    fun t => ?_, hx'⟩
+  · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
+    exact CloneOk.rtCall hpre hSr hl hd (hcl t) hla hpost hkl hGl
+  · have ht := t.isLt
+    rw [hg _ (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))),
+      hg (121 + 3 * t.val) (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))),
+      hg (122 + 3 * t.val) (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩)))), h201]
+    obtain ⟨ls, hl', hof⟩ := hly t
+    exact ⟨ls, R.LayersAt.rtCall hpre hSr hl hd hl' hla hpost hkl hGl, hof⟩
+
+end
+
+end
+
+end ProverAsm.Bus.X64.Products.Q
