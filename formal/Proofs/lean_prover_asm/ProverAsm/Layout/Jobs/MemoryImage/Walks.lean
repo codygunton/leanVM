@@ -707,6 +707,169 @@ theorem e3850 : edgeOkF 18 σ3850 c38 c50 8 w38.S0 (limOf w38.S0) = true ∧
   have := e38_50
   rwa [show σOf c38 c50 w38.S0 = σ3850 from rfl, show pOf σ3850 c38 c50 = 8 from rfl] at this
 
+
+/-! ## The copies' leaves, by column
+
+The leaves of column `c`'s copies: after its first `memcpy` to its tail (`wR1t`, the line not aligned) or its
+non-temporal copy (`wR1n`), the non-temporal copy (`wNs`), the tail's call of `memcpy` (`wTs`), the next
+column's first call (`wR2s`). -/
+
+/-- Column `c`'s address, in the columns' addresses (region `6`). -/
+def colS (c : Nat) : Sym := .load 6 (8 * c) 8
+
+/-- Column `c`'s line's first 64-byte boundary, `(col + lo + 63) & -64`. -/
+def alS (c : Nat) : Sym := .bin .and .W64 (.bin .add .W64 (colS c) (.var 37)) (.lit 18446744073709551552)
+
+/-- The tail's start, `A + ((col + lo + 64 - A) & 64)` in 32 bits; `eS3` for column `3`, as its walk writes it. -/
+def eS : Sym :=
+  .bin .add .W64 (.var 49) (.bin .and .W32 (.bin .sub .W32 (.bin .add .W32 (.var 44) (.var 38)) (.var 49)) (.lit 64))
+
+def eS3 : Sym :=
+  .bin .add .W64 (.var 49)
+    (.bin .and .W32 (.bin .sub .W32 (.un .trunc .W32 (.bin .add .W64 (.var 44) (.var 38))) (.var 49)) (.lit 64))
+
+/-- The first `memcpy` copied less than the line (`64 - h`, ghost `46`, has no bit `64`). -/
+def ntC : SBool := .cmp .eq .W8 (.bin .and .W8 (.var 46) (.lit 64)) (.lit 0)
+
+/-- The line was the block's last (RBP, `-64·L`, ghost `45`, less `64` is `-8192`). -/
+def lastC : SBool :=
+  .cmp .eq .W64 (.bin .add .W64 (.lit 18446744073709551552) (.var 45)) (.lit 18446744073709543424)
+
+def wR1t : Nat → SState | 0 => wR1_0.S0 | 1 => wR1_1.S0 | 2 => wR1_2.S0 | _ => wR1_3.S0
+def wR1n : Nat → SState | 0 => wR1_0.S1 | 1 => wR1_1.S1 | 2 => wR1_2.S1 | _ => wR1_3.S1
+def wNs : Nat → SState | 0 => wN0.S0 | 1 => wN1.S0 | 2 => wN2.S0 | _ => wN3.S0
+def wTs : Nat → SState | 0 => wT0.S0 | 1 => wT1.S0 | 2 => wT2.S0 | _ => wT3.S0
+def wR2s : Nat → SState | 0 => wR2_0.S0 | 1 => wR2_1.S0 | _ => wR2_2.S0
+
+theorem wR1_leaves {c : Nat} (hc : c < 4) : run code jt cuts (cR1 c).i (cR1 c).S =
+    some [⟨[(ntC, true)], wR1t c, .at (tAt c)⟩, ⟨[(ntC, false)], wR1n c, .at (nAt c)⟩] := by
+  match c, hc with
+  | 0, _ => exact wR1_0 | 1, _ => exact wR1_1 | 2, _ => exact wR1_2 | 3, _ => exact wR1_3
+
+theorem wN_leaves {c : Nat} (hc : c < 4) : run code jt cuts (cN c).i (cN c).S = some [⟨[], wNs c, .at (tAt c)⟩] := by
+  match c, hc with
+  | 0, _ => exact wN0 | 1, _ => exact wN1 | 2, _ => exact wN2 | 3, _ => exact wN3
+
+theorem wT_leaves {c : Nat} (hc : c < 4) :
+    run code jt cuts (cT c).i (cT c).S = some [⟨[], wTs c, .call "memcpy" (r2At c)⟩] := by
+  match c, hc with
+  | 0, _ => exact wT0 | 1, _ => exact wT1 | 2, _ => exact wT2 | 3, _ => exact wT3
+
+/-- The ghost of column `c + 1`'s call target (`memcpy`): RBX (`44`) after column `0`, RBP (`45`) after the others. -/
+def tgtG (c : Nat) : Nat := if c = 0 then 44 else 45
+
+theorem wR2_leaves {c : Nat} (hc : c < 3) :
+    run code jt cuts (cR2 c).i (cR2 c).S = some [⟨[], wR2s c, .callAt (.var (tgtG c)) (r1At (c + 1))⟩] := by
+  match c, hc with
+  | 0, _ => exact wR2_0 | 1, _ => exact wR2_1 | 2, _ => exact wR2_2
+
+theorem wR2_3_leaves : run code jt cuts (cR2 3).i (cR2 3).S =
+    some [⟨[(lastC, true)], wR2_3.S0, .at 38⟩, ⟨[(lastC, false)], wR2_3.S0, .at 113⟩] := wR2_3
+
+theorem wM7_leaves : run code jt cuts (cM 7).i (cM 7).S = some [⟨[], wM7.S0, .call "memcpy" 355⟩] := wM7
+
+/-! The registers of the calls of `memcpy`: the destination, the source, the count, RSP. -/
+
+/-- Column `c`'s tail's destination and source, as the walks compute them. -/
+def tDst : Nat → Sym
+  | 0 => .bin .add .W64 (.bin .sub .W64 (.bin .add .W64 eS (.var 43)) (.var 44)) (.var 47)
+  | 3 => .bin .add .W64 (.bin .add .W64 (.bin .sub .W64 eS3 (.var 44)) (.var 43)) (.var 48)
+  | _ => .bin .add .W64 (.bin .add .W64 (.var 43) (.bin .sub .W64 eS (.var 44))) (.var 48)
+
+def tSrc : Nat → Sym
+  | 0 => .bin .add .W64 eS (.bin .add .W64 (.var 40) (.bin .add .W64 (.var 30) (.var 48)))
+  | 3 => .bin .add .W64 (.lit 192) (.bin .add .W64 (.bin .add .W64 (.var 30) (.bin .sub .W64 eS3 (.var 44))) (.var 45))
+  | c => .bin .add .W64 (.lit (64 * c)) (.bin .add .W64 (.bin .add .W64 (.var 30) (.bin .sub .W64 eS (.var 44))) (.var 41))
+
+/-- The tail's count, `(64 - h) & 63`. -/
+def tLen : Sym := .bin .and .W32 (.var 46) (.lit 63)
+
+theorem wT_regs {c : Nat} (hc : c < 4) :
+    (wTs c).reg .rdi = some (tDst c) ∧ (wTs c).reg .rsi = some (tSrc c) ∧ (wTs c).reg .rdx = some tLen ∧
+      (wTs c).reg .rsp = some (.ptr 0 0) := by
+  match c, hc with
+  | 0, _ | 1, _ | 2, _ | 3, _ => exact ⟨rfl, rfl, rfl, rfl⟩
+
+/-- Column `c`'s first call's count: the next boundary less the destination, `h`. -/
+def hSym (c : Nat) (v : Sym) : Sym := .bin .sub .W64 (.bin .add .W64 (alS c) v) (colS c)
+
+theorem wR2_regs {c : Nat} (hc : c < 3) :
+    (wR2s c).reg .rdi = some (.bin .add .W64 (colS (c + 1)) (.var 36)) ∧
+      (wR2s c).reg .rsi = some (.ptr 0 ((232 + 64 * c : Nat) : Int)) ∧
+      (wR2s c).reg .rdx = some (hSym (c + 1) (.var (if c = 0 then 45 else 47))) ∧
+      (wR2s c).reg .rsp = some (.ptr 0 0) := by
+  match c, hc with
+  | 0, _ | 1, _ | 2, _ => exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem wM7_regs : wM7.S0.reg .rdi = some (.bin .add .W64 (colS 0) (.var 36)) ∧ wM7.S0.reg .rsi = some (.ptr 0 168) ∧
+    wM7.S0.reg .rdx = some (.bin .sub .W64 (.bin .add .W64 (.bin .add .W64 (.var 40) (.var 35)) (alS 0)) (colS 0)) ∧ wM7.S0.reg .rsp = some (.ptr 0 0) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+/-! The leaves' writes: the frame's scratch bytes, or the non-temporal copy's `64` bytes of region `9`. -/
+
+theorem lim_wR1 {c : Nat} (hc : c < 4) :
+    (limOf (wR1t c)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true ∧
+      (limOf (wR1n c)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  match c, hc with
+  | 0, _ | 1, _ | 2, _ | 3, _ => exact ⟨by decide +kernel, by decide +kernel⟩
+
+theorem lim_wT {c : Nat} (hc : c < 4) : (limOf (wTs c)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  match c, hc with
+  | 0, _ | 1, _ | 2, _ | 3, _ => decide +kernel
+
+theorem lim_wR2 {c : Nat} (hc : c < 3) : (limOf (wR2s c)).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  match c, hc with
+  | 0, _ | 1, _ | 2, _ => decide +kernel
+
+theorem lim_wR2_3 : (limOf wR2_3.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+
+theorem lim_wM7 : (limOf wM7.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+
+/-- The non-temporal copy writes region `9`'s 64 bytes, byte `i` of the line buffer's word `i / 8` of column `c`. -/
+theorem wN_writes {c : Nat} (hc : c < 4) :
+    (limOf (wNs c)).all (fun q ↦ q.1 == 9 && decide (q.2.2 ≤ 64)) = true ∧
+      writesWithin (wNs c) [(9, 0, 64)] = true ∧
+      ∀ i < 64, findWrite 9 i (wNs c).mem = some (.var (50 + 8 * c + i / 8), i % 8) := by
+  match c, hc with
+  | 0, _ | 1, _ | 2, _ | 3, _ => exact ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
+
+/-! ## The copies' edges, by column -/
+
+def σR1T : Nat → List (Nat × Sym) | 0 => [] | 3 => [(45, .var 40)] | _ => [(41, .var 40)]
+def σR1Nc (c : Nat) : List (Nat × Sym) := if c = 0 then σR1N0 else σR1N
+def σNT (c : Nat) : List (Nat × Sym) := if c = 3 then [(45, .var 41)] else []
+def σTc : Nat → List (Nat × Sym) | 0 => σT0 | 3 => σT3 | _ => σT12
+
+theorem eR1T {c : Nat} (hc : c < 4) :
+    edgeOkF 18 (σR1T c) (cR1 c) (cT c) 9 (wR1t c) (limOf (wR1t c)) = true ∧
+      ((cR1 c).dirty ++ limOf (wR1t c)).all (covered (σR1T c) [] (cR1 c) (cT c)) = true := by
+  match c, hc with
+  | 0, _ => exact eR1T0 | 1, _ => exact eR1T1 | 2, _ => exact eR1T2 | 3, _ => exact eR1T3
+
+theorem eR1N {c : Nat} (hc : c < 4) :
+    edgeOkF 18 (σR1Nc c) (cR1 c) (cN c) 9 (wR1n c) (limOf (wR1n c)) = true ∧
+      ((cR1 c).dirty ++ limOf (wR1n c)).all (covered (σR1Nc c) [] (cR1 c) (cN c)) = true := by
+  match c, hc with
+  | 0, _ => exact eR1N0 | 1, _ => exact eR1N1 | 2, _ => exact eR1N2 | 3, _ => exact eR1N3
+
+theorem eNT {c : Nat} (hc : c < 4) :
+    edgeOkF 18 (σNT c) (cN c) (cT c) 9 (wNs c) (limOf (wNs c)) = true ∧
+      (cN c).dirty.all (covered (σNT c) [] (cN c) (cT c)) = true := by
+  match c, hc with
+  | 0, _ => exact eNT0 | 1, _ => exact eNT1 | 2, _ => exact eNT2 | 3, _ => exact eNT3
+
+theorem eTc {c : Nat} (hc : c < 4) :
+    callOk2 (σTc c) [] [] (cT c) (cR2 c) 9 (wTs c) (limOf (wTs c)) [] [] = true ∧
+      ((cT c).dirty ++ limOf (wTs c) ++ []).all (covered (σTc c) [] (cT c) (cR2 c)) = true := by
+  match c, hc with
+  | 0, _ => exact eT0 | 1, _ => exact eT1 | 2, _ => exact eT2 | 3, _ => exact eT3
+
+theorem eR2c {c : Nat} (hc : c < 3) :
+    callOk2 (σR2 c) [] [] (cR2 c) (cR1 (c + 1)) 9 (wR2s c) (limOf (wR2s c)) [] [] = true ∧
+      ((cR2 c).dirty ++ limOf (wR2s c) ++ []).all (covered (σR2 c) [] (cR2 c) (cR1 (c + 1))) = true := by
+  match c, hc with
+  | 0, _ => exact eR2_0 | 1, _ => exact eR2_1 | 2, _ => exact eR2_2
+
 /-! ## Facts of the leaves -/
 
 theorem wLo_rax {j : Nat} (hj : j < 8) : (wLo j).reg .rax = some (.reg .rax) := by
@@ -730,6 +893,17 @@ theorem wLH_rax : wLH.S0.reg .rax = some (.load 5 8 8) ∧ wLH.S2.reg .rax = som
 /-! ## Facts of the leaves
 
 The registers the steps' proofs read, the non-temporal copies' words. -/
+
+/-- The leaves that write only the frame's scratch bytes (region `0`, below `480`), checked here
+because the leaves' states do not reduce in other modules. -/
+theorem lim_wEntry1 : (limOf wEntry.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by
+  decide +kernel
+theorem lim_w50_1 : (limOf w50.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_w50_2 : (limOf w50.S2).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_w61_1 : (limOf w61.S1).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_w38_0 : (limOf w38.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_wLH_0 : (limOf wLH.S0).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
+theorem lim_wLH_2 : (limOf wLH.S2).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true := by decide +kernel
 
 theorem w519_ret : run code jt cuts c519.i c519.S = some [⟨[], w519.S0, .ret (.var 16)⟩] := w519
 

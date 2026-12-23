@@ -32,23 +32,23 @@ section
 variable [Kraken.Labels]
 
 /-- **Block `t`'s head**. -/
-def P50 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t, BlockG x t g ∧ x.MemAt (fun _ ↦ lineOff t 0) d.dmem ∧ d.df = false
+def P50 (x : Ctx) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  BlockG x t g ∧ x.MemAt (fun _ ↦ lineOff t 0) d.dmem ∧ d.df = false
 
 /-- **Block `t`'s page in the pages' buffer** (it exists): its index (`41`), `1024 t` (`42`), its slot
 (`26`). -/
-def P61 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t, BlockG x t g ∧ t / 64 < x.mem.pages.size ∧ g 41 = BitVec.ofNat 64 (t / 64) ∧
+def P61 (x : Ctx) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  BlockG x t g ∧ t / 64 < x.mem.pages.size ∧ g 41 = BitVec.ofNat 64 (t / 64) ∧
     g 42 = BitVec.ofNat 64 (t * 1024) ∧ g 26 = x.y.pb + BitVec.ofNat 64 (8 * (t / 64)) ∧
     x.MemAt (fun _ ↦ lineOff t 0) d.dmem ∧ d.df = false
 
 /-- **Line `L` of block `t`'s head**. -/
-def PLH (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t L, LineG x t L g ∧ x.MemAt (fun _ ↦ lineOff t L) d.dmem ∧ d.df = false
+def PLH (x : Ctx) (t L : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LineG x t L g ∧ x.MemAt (fun _ ↦ lineOff t L) d.dmem ∧ d.df = false
 
 /-- **Block `t`'s end**. -/
-def P38 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t, BlockG x t g ∧ x.MemAt (fun _ ↦ lineOff (t + 1) 0) d.dmem ∧ d.df = false
+def P38 (x : Ctx) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  BlockG x t g ∧ x.MemAt (fun _ ↦ lineOff (t + 1) 0) d.dmem ∧ d.df = false
 
 /-- **The epilogue**: the claim's blocks written. -/
 def P519 (x : Ctx) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -145,7 +145,7 @@ theorem blockG_entry (hx : Ok x) (hc : x.cl.start < x.cl.stop) (hcs : x.cl.stop 
 /-- **From the entry to block `start`'s head**, the claim nonempty. -/
 theorem entry_step (hp : Placed code k) (hx : Ok x) (hc : x.cl.start < x.cl.stop)
     (hcs : x.cl.stop * 1024 ≤ x.cells) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k x.m0 480 x.Out NoH c50 (P50 x) g st)
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k x.m0 480 x.Out NoH c50 (P50 x x.cl.start) g st)
       ⟨x.m0, Kraken.label! memoryImageTrampoline⟩ := by
   have hA := entry_at hp hx (P := fun _ _ ↦ True) trivial
   refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial⟩
@@ -178,12 +178,12 @@ theorem entry_step (hp : Placed code k) (hx : Ok x) (hc : x.cl.start < x.cl.stop
     have hal : ∀ q ∈ c50.aliases, q.1.eval (c50.envAt k (gOf σE50 (entry.envAt k (gE x.m0) x.m0)) st'.data) =
         (c50.envAt k (gOf σE50 (entry.envAt k (gE x.m0) x.m0)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2 :=
       aliases4_ok rfl
-    have hs := leaf_scratch hx (A := entry) rfl hA hm (by decide +kernel)
+    have hs := leaf_scratch hx (A := entry) rfl hA hm lim_wEntry1
     have hcols : x.MemAt (fun _ ↦ lineOff x.cl.start 0) st'.data.dmem :=
       (hx.memAt_scratch (memAt_entry x) hs).congr fun _ _ ↦ by simp [lineOff]
-    have hP : P50 x (gOf σE50 (entry.envAt k (gE x.m0) x.m0)) st'.data :=
-      ⟨x.cl.start, hb, hcols, hm.df.trans hx.df⟩
-    exact .done _ ⟨_, edge (P' := P50 x) hA hm hpc' eE50 hfr hal (fun q hq ↦ by cases hq) hP⟩
+    have hP : P50 x x.cl.start (gOf σE50 (entry.envAt k (gE x.m0) x.m0)) st'.data :=
+      ⟨hb, hcols, hm.df.trans hx.df⟩
+    exact .done _ ⟨_, edge (P' := P50 x x.cl.start) hA hm hpc' eE50 hfr hal (fun q hq ↦ by cases hq) hP⟩
 
 end
 
@@ -208,7 +208,7 @@ theorem toLH (hx : Ok x) {A : Cut2} (hA0 : A.rs[0]? = some (17, 488))
     (hlim : (limOf S).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true) {t L : Nat}
     (hmem : x.MemAt (fun _ ↦ lineOff t L) st.data.dmem) (hdf : st.data.df = false)
     (hline : LineG x t L (gOf σ (A.envAt k g st.data))) :
-    At2 k x.m0 480 x.Out NoH cLH (PLH x) (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k x.m0 480 x.Out NoH cLH (PLH x t L) (gOf σ (A.envAt k g st.data)) st' := by
   have hmem' := hx.memAt_scratch hmem (leaf_scratch hx hA0 hA hm hlim)
   have g17 : gOf σ (A.envAt k g st.data) 17 = x.fr := by
     rw [gOf_keep h17]; exact hA.fixed.base_eq
@@ -227,7 +227,7 @@ theorem toLH (hx : Ok x) {A : Cut2} (hA0 : A.rs[0]? = some (17, 488))
   have hal := aliasesB_ok (k := k) (B := cLH) rfl (g := gOf σ (A.envAt k g st.data)) (d := st'.data)
     (by rw [hline.g22, hline.g21]; exact (hx.pair_words hmem'.1).1)
     (by rw [hline.g22, hline.g25]; exact (hx.pair_words hmem'.1).2)
-  exact edge hA hm hpc hok hfr hal (fun q hq ↦ by cases hq) ⟨t, L, hline, hmem', hm.df.trans hdf⟩
+  exact edge hA hm hpc hok hfr hal (fun q hq ↦ by cases hq) ⟨hline, hmem', hm.df.trans hdf⟩
 
 /-- The environment's facts at a block's head, in the cut's environment. -/
 theorem block_env (hx : Ok x) {A : Cut2} (hrs : A.rs.take 8 = rsB.take 8) {g : Nat → BitVec 64} {d : MachineData}
@@ -314,7 +314,7 @@ theorem lineG_first {t : Nat} {g g' : Nat → BitVec 64} (hb : BlockG x t g) (hb
 
 /-- **The edge to the page's slot** (`c61`): the page's index, `1024 t`, the slot. -/
 theorem step50_61 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 480 x.Out NoH c50 (P50 x) g st) {t : Nat} (hb : BlockG x t g)
+    {t : Nat} (hA : At2 k x.m0 480 x.Out NoH c50 (P50 x t) g st) (hb : BlockG x t g)
     (hmem : x.MemAt (fun _ ↦ lineOff t 0) st.data.dmem) (hdf : st.data.df = false)
     (hm : Match (c50.envAt k g st.data) w50.S2 st'.data) (hpc : st'.pc = Host.addrOf (k + c61.i))
     (hpg : t / 64 < x.mem.pages.size)
@@ -322,10 +322,10 @@ theorem step50_61 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
       (UnOp.apply (.zext .W8) .W32 ((c50.envAt k g st.data).load 4 0 1)) = BitVec.ofNat 64 (t / 64))
     (hshl : BinOp.apply .shl .W64 (g 28) (BitVec.ofNat 64 10) = BitVec.ofNat 64 (t * 1024))
     (e78 : (c50.envAt k g st.data).load 7 8 8 = x.y.pb) :
-    At2 k x.m0 480 x.Out NoH c61 (P61 x) (gOf σ50_61 (c50.envAt k g st.data)) st' := by
+    At2 k x.m0 480 x.Out NoH c61 (P61 x t) (gOf σ50_61 (c50.envAt k g st.data)) st' := by
   generalize hg' : gOf σ50_61 (c50.envAt k g st.data) = g'
   have hg'' := hg'.symm
-  have hmem' := hx.memAt_scratch hmem (leaf_scratch hx rfl hA hm (by decide +kernel))
+  have hmem' := hx.memAt_scratch hmem (leaf_scratch hx rfl hA hm lim_w50_2)
   have hb' : BlockG x t g' := hg' ▸ hb.keep rfl (by decide)
   have g41 : g' 41 = BitVec.ofNat 64 (t / 64) := by rw [hg'', gOf_some rfl]; exact hidx
   have g42 : g' 42 = BitVec.ofNat 64 (t * 1024) := by rw [hg'', gOf_some rfl]; exact hshl
@@ -368,16 +368,16 @@ theorem step50_61 (hx : Ok x) {g : Nat → BitVec 64} {st st' : MachineState}
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [← BitVec.ofNat_mul, h8]
-  have hP : P61 x g' st'.data := ⟨t, hb', hpg, g41, g42, g26, hmem', hm.df.trans hdf⟩
+  have hP : P61 x t g' st'.data := ⟨hb', hpg, g41, g42, g26, hmem', hm.df.trans hdf⟩
   subst hg'
-  exact edge (B := c61) (P' := P61 x) (S := w50.S2) (σ := σ50_61) (p := 8) hA hm hpc e50_61' hfr hal
+  exact edge (B := c61) (P' := P61 x t) (S := w50.S2) (σ := σ50_61) (p := 8) hA hm hpc e50_61' hfr hal
     (fun q hq ↦ by cases hq) hP
 
 /-- **From the page's slot to the first line**. -/
 theorem step61 (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.cells) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 480 x.Out NoH c61 (P61 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 480 x.Out NoH cLH (PLH x) g' st') st := by
-  obtain ⟨t, hb, hpg, g41, g42, g26, hmem, hdf⟩ := hA.p
+    {st : MachineState} {t : Nat} (hA : At2 k x.m0 480 x.Out NoH c61 (P61 x t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 480 x.Out NoH cLH (PLH x t 0) g' st') st := by
+  obtain ⟨hb, hpg, g41, g42, g26, hmem, hdf⟩ := hA.p
   have hne := shl_ne hx hcs hb g42
   refine At2.walk hp hA w61 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -393,7 +393,7 @@ theorem step61 (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.ce
           rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]),
         BitVec.ofNat_toNat, BitVec.setWidth_eq]
     have hb' := hb.keep (σ := σ61LH) (env := c61.envAt k g st.data) rfl (by decide)
-    refine .done _ ⟨_, toLH hx rfl hA hm hpc le_rfl e61LH rfl (by decide +kernel)
+    refine .done _ ⟨_, toLH hx rfl hA hm hpc le_rfl e61LH rfl lim_w61_1
       (hmem.congr fun _ _ ↦ by simp [lineOff]) hdf (lineG_first hb hb' ?_ ?_ ?_ ?_ ?_ ?_ ?_)⟩
     · rw [gOf_some rfl]
       exact (block_env hx (A := c61) (d := st.data) rfl hb.toBaseG hmem.1).2.2.2
@@ -402,9 +402,9 @@ theorem step61 (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.ce
 
 /-- **From block `t`'s head to its first line's head**, through its page's slot when it has a page. -/
 theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.cells) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 480 x.Out NoH c50 (P50 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 480 x.Out NoH cLH (PLH x) g' st') st := by
-  obtain ⟨t, hb, hmem, hdf⟩ := hA.p
+    {st : MachineState} {t : Nat} (hA : At2 k x.m0 480 x.Out NoH c50 (P50 x t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 480 x.Out NoH cLH (PLH x t 0) g' st') st := by
+  obtain ⟨hb, hmem, hdf⟩ := hA.p
   have ht := hb.t1024 hx hcs
   have ht64 : t * 1024 < 18446744073709551616 := by omega
   obtain ⟨e4, e7, e78, e58⟩ := block_env hx (A := c50) (d := st.data) rfl hb.toBaseG hmem.1
@@ -433,7 +433,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x
     rw [hidx, e7, hult] at h2
     have hnp : ¬ t / 64 < x.mem.pages.size := by simpa using h2
     have hb' := hb.keep (σ := σ50LH) (env := c50.envAt k g st.data) rfl (by decide)
-    refine .done _ ⟨_, toLH hx rfl hA hm hpc le_rfl e50LH rfl (by decide +kernel)
+    refine .done _ ⟨_, toLH hx rfl hA hm hpc le_rfl e50LH rfl lim_w50_1
       (hmem.congr fun _ _ ↦ by simp [lineOff]) hdf (lineG_first hb hb' ?_ ?_ ?_ ?_ ?_ ?_ ?_)⟩
     · rw [gOf_some rfl]; exact e58
     · rw [gOf_some rfl]; simp [Ctx.pageW, hnp]; rfl
@@ -455,6 +455,13 @@ end
 section
 variable [Host] {k : Nat} {x : Ctx}
 
+omit [Host] in
+/-- A subtraction in two steps, stated without numerals so the kernel checks it generically. -/
+theorem sub_step (a b c : BitVec 64) : a - b + -c = a - (b + c) := by ring
+
+omit [Host] in
+theorem neg_step (b c : BitVec 64) : -b + -c = -(b + c) := by ring
+
 /-- **The next block's words**. -/
 theorem blockG_next {t : Nat} {g g' : Nat → BitVec 64} (hb : BlockG x t g) (hb0 : BaseG x g')
     (ht : t + 1 < x.cl.stop) (h28 : g' 28 = g 28 + BitVec.ofNat 64 1)
@@ -466,19 +473,21 @@ theorem blockG_next {t : Nat} {g g' : Nat → BitVec 64} (hb : BlockG x t g) (hb
   lo := Nat.le_succ_of_le hb.lo
   hi := ht
   g28 := by rw [h28, hb.g28, ← BitVec.ofNat_add]
-  g30 := by rw [h30, hb.g30, show 8192 * (t + 1) = 8192 * t + 8192 by ring, BitVec.ofNat_add]; ring
-  g31 := by rw [h31, hb.g31, ← BitVec.ofNat_add]; congr 1
-  g32 := by rw [h32, hb.g32, ← BitVec.ofNat_add]; congr 1
-  g33 := by rw [h33, hb.g33, ← BitVec.ofNat_add]; congr 1
-  g34 := by rw [h34, hb.g34, ← BitVec.ofNat_add]; congr 1
-  g35 := by rw [h35, hb.g35, show 8192 * (t + 1) = 8192 * t + 8192 by ring, BitVec.ofNat_add]; ring
+  g30 := by
+    rw [h30, hb.g30, show 8192 * (t + 1) = 8192 * t + 8192 by omega, BitVec.ofNat_add]; exact sub_step _ _ _
+  g31 := by rw [h31, hb.g31, ← BitVec.ofNat_add, show 1024 * t + 7 + 1024 = 1024 * (t + 1) + 7 by omega]
+  g32 := by rw [h32, hb.g32, ← BitVec.ofNat_add, show 8192 * t + 64 + 8192 = 8192 * (t + 1) + 64 by omega]
+  g33 := by rw [h33, hb.g33, ← BitVec.ofNat_add, show 8192 * t + 63 + 8192 = 8192 * (t + 1) + 63 by omega]
+  g34 := by rw [h34, hb.g34, ← BitVec.ofNat_add, show 8192 * t + 8192 = 8192 * (t + 1) by omega]
+  g35 := by
+    rw [h35, hb.g35, show 8192 * (t + 1) = 8192 * t + 8192 by omega, BitVec.ofNat_add]; exact neg_step _ _
 
 /-- **From block `t`'s end**: block `t + 1`'s head, or the epilogue after the claim's last block. -/
 theorem end_step (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.cells) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 480 x.Out NoH c38 (P38 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH c50 (P50 x) g' st') ∨
+    {st : MachineState} {t : Nat} (hA : At2 k x.m0 480 x.Out NoH c38 (P38 x t) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH c50 (P50 x (t + 1)) g' st') ∨
       ∃ g', At2 k x.m0 480 x.Out NoH c519 (P519 x) g' st') st := by
-  obtain ⟨t, hb, hmem, hdf⟩ := hA.p
+  obtain ⟨hb, hmem, hdf⟩ := hA.p
   have hst : x.cl.stop ≤ 2251799813685248 := by have := hx.stop_le hcs; omega
   have hhi := hb.hi
   have g3 : (g 3).toNat = x.cl.stop := by
@@ -504,7 +513,7 @@ theorem end_step (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.
     have h1 : CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 28) (BitVec.ofNat 64 1)) (g 3) = true := hc.1
     rw [heq] at h1
     have hlast : t + 1 = x.cl.stop := by simpa using h1
-    have hmem' := hx.memAt_scratch hmem (hs hm (by decide +kernel))
+    have hmem' := hx.memAt_scratch hmem (hs hm lim_w38_0)
     refine .done _ (.inr ⟨_, edge (B := c519) (P' := P519 x) hA hm hpc e38519 (fresh2_none (by decide))
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) ⟨?_, hm.df.trans hdf⟩⟩)
     rw [← hlast]; exact hmem'
@@ -512,18 +521,18 @@ theorem end_step (hp : Placed code k) (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.
     have h1 : CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 28) (BitVec.ofNat 64 1)) (g 3) = false := hc.1
     rw [heq] at h1
     have hnext : t + 1 < x.cl.stop := by simp at h1; omega
-    have hmem' := hx.memAt_scratch hmem (hs hm (by decide +kernel))
+    have hmem' := hx.memAt_scratch hmem (hs hm lim_w38_0)
     have hb' : BaseG x (gOf σ3850 (c38.envAt k g st.data)) := hb.toBaseG.keep rfl (by decide)
-    have hP : P50 x (gOf σ3850 (c38.envAt k g st.data)) st'.data := by
+    have hP : P50 x (t + 1) (gOf σ3850 (c38.envAt k g st.data)) st'.data := by
       have l1 : ∀ (j n : Nat) (h : σ3850.lookup j = some (.bin .add .W64 (.lit n) (.var j))),
           gOf σ3850 (c38.envAt k g st.data) j = g j + BitVec.ofNat 64 n := fun j n h ↦ by
         rw [gOf_some h]; exact (add_lit (g j) n).1
-      refine ⟨t + 1, blockG_next hb hb' hnext ?_ ?_ (l1 31 1024 rfl) (l1 32 8192 rfl) (l1 33 8192 rfl)
+      refine ⟨blockG_next hb hb' hnext ?_ ?_ (l1 31 1024 rfl) (l1 32 8192 rfl) (l1 33 8192 rfl)
         (l1 34 8192 rfl) ?_, hmem'.congr fun _ _ ↦ rfl, hm.df.trans hdf⟩
       · rw [gOf_some rfl]; exact (add_lit (g 28) 1).2
       · rw [l1 30 18446744073709543424 rfl, lit_m8192]
       · rw [l1 35 18446744073709543424 rfl, lit_m8192]
-    exact .done _ (.inl ⟨_, edge (B := c50) (P' := P50 x) hA hm hpc e3850 (fresh2_none (by decide))
+    exact .done _ (.inl ⟨_, edge (B := c50) (P' := P50 x (t + 1)) hA hm hpc e3850 (fresh2_none (by decide))
       (aliases4_ok rfl) (fun q hq ↦ by cases hq) hP⟩)
 
 /-- **The epilogue returns**: the claim's blocks written, memory changed only on the claim's stack and

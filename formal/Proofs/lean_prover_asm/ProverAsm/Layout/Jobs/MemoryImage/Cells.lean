@@ -37,14 +37,14 @@ variable [Kraken.Labels]
 
 /-- **At cell `j`'s load** (`cL j`): line `L` of block `t`, the buffer's words of the cells below `j`,
 region `9` cell `j`, RAX `gpow`'s `Vec`. -/
-def PL (x : Ctx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t L, LineG x t L g ∧ BufG x t L j g ∧ g 26 = x.cellAddr (cellNo t L j) ∧ reg d .rax = x.y.gp ∧
+def PL (x : Ctx) (t L j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LineG x t L g ∧ BufG x t L j g ∧ g 26 = x.cellAddr (cellNo t L j) ∧ reg d .rax = x.y.gp ∧
     x.MemAt (fun _ ↦ lineOff t L) d.dmem ∧ d.df = false
 
 /-- **After cell `j`'s check** (`cM j`): its count (`41`) below `gpow`'s length, region `10` `gpow`'s
 word of it. -/
-def PM (x : Ctx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t L, LineG x t L g ∧ BufG x t L j g ∧ g 26 = x.cellAddr (cellNo t L j) ∧ reg d .rax = x.y.gp ∧
+def PM (x : Ctx) (t L j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  LineG x t L g ∧ BufG x t L j g ∧ g 26 = x.cellAddr (cellNo t L j) ∧ reg d .rax = x.y.gp ∧
     (x.cellOf (cellNo t L j)).count < x.gpow.size ∧
     g 41 = BitVec.ofNat 64 (x.cellOf (cellNo t L j)).count ∧
     g 27 = x.y.gb + BitVec.ofNat 64 (8 * (x.cellOf (cellNo t L j)).count) ∧
@@ -357,7 +357,7 @@ theorem toL (hx : Ok x) {A : Cut2} (hA0 : A.rs[0]? = some (17, 488)) {P : (Nat �
     {t L : Nat} (hmem : x.MemAt (fun _ ↦ lineOff t L) st.data.dmem) (hdf : st.data.df = false)
     (hline : LineG x t L (gOf σ (A.envAt k g st.data))) (hbuf : BufG x t L j (gOf σ (A.envAt k g st.data)))
     (h26 : gOf σ (A.envAt k g st.data) 26 = x.cellAddr (cellNo t L j)) (hrax : reg st'.data .rax = x.y.gp) :
-    At2 k x.m0 480 x.Out NoH (cL j) (PL x j) (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k x.m0 480 x.Out NoH (cL j) (PL x t L j) (gOf σ (A.envAt k g st.data)) st' := by
   have hmem' := hx.memAt_scratch hmem (leaf_scratch hx hA0 hA hm hlim)
   have g17 : gOf σ (A.envAt k g st.data) 17 = x.fr := by
     rw [gOf_keep h17]; exact hA.fixed.base_eq
@@ -388,7 +388,7 @@ theorem toL (hx : Ok x) {A : Cut2} (hA0 : A.rs[0]? = some (17, 488)) {P : (Nat �
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       exact hrax
   exact edge hA hm hpc hok hfr hal (fun q hq ↦ by cases hq)
-    ⟨t, L, hline, hbuf, h26, hrax, hmem', hm.df.trans hdf⟩
+    ⟨hline, hbuf, h26, hrax, hmem', hm.df.trans hdf⟩
 
 end
 
@@ -427,9 +427,9 @@ theorem line_env (hx : Ok x) {A : Cut2} (hrs : A.rs.take 9 = rsB) {g : Nat → B
 
 /-- **From line `L`'s head to its first cell's load**. -/
 theorem lh_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 480 x.Out NoH cLH (PLH x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH (cL 0) (PL x 0) g' st') ∨ AtStop st') st := by
-  obtain ⟨t, L, hl, hmem, hdf⟩ := hA.p
+    {t L : Nat} (hA : At2 k x.m0 480 x.Out NoH cLH (PLH x t L) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH (cL 0) (PL x t L 0) g' st') ∨ AtStop st') st := by
+  obtain ⟨hl, hmem, hdf⟩ := hA.p
   obtain ⟨e39, e29, e4, e58, -, -⟩ := line_env hx (A := cLH) rfl hl hmem.1 (d := st.data)
   have hz := eval_zc29 (cLH.envAt k g st.data)
   rw [e29] at hz
@@ -446,7 +446,7 @@ theorem lh_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
     have h1 : zc29.eval (cLH.envAt k g st.data) = true := hc.1
     have h0 : x.pageW t = 0 := by rw [hz] at h1; simpa using h1
     have hnp := (hx.pageW_zero).mp h0
-    refine .done _ (.inl ⟨_, toL (j := 0) hx rfl hA hm hpc eLHa rfl (by decide +kernel) hmem hdf (hkeep _) (hbuf _) ?_
+    refine .done _ (.inl ⟨_, toL (j := 0) hx rfl hA hm hpc eLHa rfl lim_wLH_0 hmem hdf (hkeep _) (hbuf _) ?_
       (hrax hm wLH_rax.1)⟩)
     rw [gOf_some rfl, cellAddr_line hl.hL (by decide), ite_eq_right hnp]; rfl
   · exfalso
@@ -457,7 +457,7 @@ theorem lh_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
     have h0 : x.pageW t ≠ 0 := by rw [hz] at h1; simpa using h1
     have hpg : t / 64 < x.mem.pages.size := by
       by_contra h; exact h0 ((hx.pageW_zero).mpr h)
-    refine .done _ (.inl ⟨_, toL (j := 0) hx rfl hA hm hpc eLHb rfl (by decide +kernel) hmem hdf (hkeep _) (hbuf _) ?_
+    refine .done _ (.inl ⟨_, toL (j := 0) hx rfl hA hm hpc eLHb rfl lim_wLH_2 hmem hdf (hkeep _) (hbuf _) ?_
       (hrax hm wLH_rax.2)⟩)
     rw [gOf_some rfl, eval_cellSym (by decide) e39 e4, e29, cellAddr_line hl.hL (by decide), ite_eq_left hpg]
     simp only [Ctx.pageW, ite_eq_left hpg]
@@ -476,9 +476,9 @@ theorem mul8 (a : BitVec 64) (n : Nat) :
 
 /-- **From cell `j`'s load**: its count's check, then `gpow`'s word of it, or a failed check. -/
 theorem l_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hj : j < 8) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 480 x.Out NoH (cL j) (PL x j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH (cM j) (PM x j) g' st') ∨ AtStop st') st := by
-  obtain ⟨t, L, hl, hbuf, h26, hrax, hmem, hdf⟩ := hA.p
+    {t L : Nat} (hA : At2 k x.m0 480 x.Out NoH (cL j) (PL x t L j) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH (cM j) (PM x t L j) g' st') ∨ AtStop st') st := by
+  obtain ⟨hl, hbuf, h26, hrax, hmem, hdf⟩ := hA.p
   set env := (cL j).envAt k g st.data with henv
   obtain ⟨-, -, -, -, e88, e816⟩ := line_env hx (A := cL j) rfl hl hmem.1 (d := st.data)
   set n := (x.cellOf (cellNo t L j)).count with hn
@@ -553,8 +553,8 @@ theorem l_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hj : j < 8) {g : Nat 
         show BinOp.apply .add .W64 (((cM j).envAt k g' st'.data).load 8 8 8)
           (BinOp.apply .mul .W64 (g' 41) (BitVec.ofNat 64 8)) = _
         rw [e88', g41, mul8]
-  exact .done _ (.inl ⟨_, edge (B := cM j) (P' := PM x j) hA hm hpc (eLM hj) hfr hal (fun q hq ↦ by cases hq)
-    ⟨t, L, hl', hbuf', g26, hrax', hlt, g41, g27, hmem', hm.df.trans hdf⟩⟩)
+  exact .done _ (.inl ⟨_, edge (B := cM j) (P' := PM x t L j) hA hm hpc (eLM hj) hfr hal (fun q hq ↦ by cases hq)
+    ⟨hl', hbuf', g26, hrax', hlt, g41, g27, hmem', hm.df.trans hdf⟩⟩)
 
 end
 
@@ -573,33 +573,40 @@ theorem bufG_succ {t L j : Nat} {g g' : Nat → BitVec 64} (hb : BufG x t L j g)
     · obtain rfl : i = j := by omega
       exact hn c hc
 
-/-- **From cell `j`'s check to cell `j + 1`'s load** (`j < 7`): the buffer's words of cell `j`, the next
-cell's address, or a failed check. -/
-theorem m_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hj : j < 7) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 480 x.Out NoH (cM j) (PM x j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH (cL (j + 1)) (PL x (j + 1)) g' st') ∨
-      AtStop st') st := by
-  obtain ⟨t, L, hl, hbuf, h26, hrax, hlt, g41, g27, hmem, hdf⟩ := hA.p
-  set env := (cM j).envAt k g st.data with henv
-  obtain ⟨e39, e29, e4, -, -, -⟩ := line_env hx (A := cM j) rfl hl hmem.1 (d := st.data)
-  obtain ⟨fa, fb, la, lb⟩ := wM_facts hj
-  have hz := eval_zc29 env
-  rw [e29] at hz
-  -- The buffer's words of cell `j`.
+/-- **Cell `j`'s words**, as the walks load them after its check (`bufSym`): the image's. -/
+theorem PM_bufv (hx : Ok x) {j t L : Nat} {g : Nat → BitVec 64} {d : MachineData}
+    (hP : PM x t L j g d) :
+    ∀ c < 4, (bufSym c).eval ((cM j).envAt k g d) = memVal x.mem x.gpow c (cellNo t L j) := by
+  obtain ⟨-, -, h26, -, hlt, -, g27, hmem, -⟩ := hP
+  set env := (cM j).envAt k g d with henv
   have hr9 : (cM j).rs[9]? = some (26, 28) := rfl
   have hr10 : (cM j).rs[10]? = some (27, 8) := rfl
   have limb : ∀ c < 3, env.load 9 (8 * c) 8 = memVal x.mem x.gpow c (cellNo t L j) := fun c hc ↦ by
     rw [load_at (n := 28) hr9 (by rw [h26]; exact hx.limb_at hmem.1 _ hc), BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have gw : env.load 10 0 8 = memVal x.mem x.gpow 3 (cellNo t L j) := by
-    have hw : WordAt st.data.dmem (g 27 + BitVec.ofNat 64 0) 8 (kWord (x.gpow.getD (x.cellOf (cellNo t L j)).count 0)).toNat := by
+    have hw : WordAt d.dmem (g 27 + BitVec.ofNat 64 0) 8 (kWord (x.gpow.getD (x.cellOf (cellNo t L j)).count 0)).toNat := by
       rw [g27, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hx.gpow_in hmem.1 hlt
     rw [load_at (n := 8) hr10 hw, BitVec.ofNat_toNat, BitVec.setWidth_eq, memVal_cell, cellVal_3]
-  have hbufv : ∀ c < 4, (bufSym c).eval env = memVal x.mem x.gpow c (cellNo t L j) := fun c hc ↦ by
-    match c, hc with
-    | 0, _ => exact limb 0 (by decide)
-    | 1, _ => exact limb 1 (by decide)
-    | 2, _ => exact limb 2 (by decide)
-    | 3, _ => exact gw
+  intro c hc
+  match c, hc with
+  | 0, _ => exact limb 0 (by decide)
+  | 1, _ => exact limb 1 (by decide)
+  | 2, _ => exact limb 2 (by decide)
+  | 3, _ => exact gw
+
+/-- **From cell `j`'s check to cell `j + 1`'s load** (`j < 7`): the buffer's words of cell `j`, the next
+cell's address, or a failed check. -/
+theorem m_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hj : j < 7) {g : Nat → BitVec 64} {st : MachineState}
+    {t L : Nat} (hA : At2 k x.m0 480 x.Out NoH (cM j) (PM x t L j) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 480 x.Out NoH (cL (j + 1)) (PL x t L (j + 1)) g' st') ∨
+      AtStop st') st := by
+  obtain ⟨hl, hbuf, -, hrax, -, -, -, hmem, hdf⟩ := hA.p
+  set env := (cM j).envAt k g st.data with henv
+  obtain ⟨e39, e29, e4, -, -, -⟩ := line_env hx (A := cM j) rfl hl hmem.1 (d := st.data)
+  obtain ⟨fa, fb, la, lb⟩ := wM_facts hj
+  have hz := eval_zc29 env
+  rw [e29] at hz
+  have hbufv := PM_bufv (k := k) hx hA.p
   have hne : ∀ i ∈ lineKeys, i ≠ 26 ∧ ∀ c < 4, i ≠ 50 + 8 * c + j := by
     intro i hi; simp only [lineKeys, blockKeys, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hi
     exact ⟨by omega, fun c _ ↦ by omega⟩
@@ -610,7 +617,7 @@ theorem m_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hj : j < 7) {g : Nat 
         ((cM j).dirty ++ limOf S).all (covered (σMx v j) [] (cM j) (cL (j + 1))) = true) →
       (limOf S).all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 480)) = true → S.reg .rax = some (.reg .rax) →
       v.eval env = x.cellAddr (cellNo t L (j + 1)) →
-      At2 k x.m0 480 x.Out NoH (cL (j + 1)) (PL x (j + 1)) (gOf (σMx v j) env) st' := by
+      At2 k x.m0 480 x.Out NoH (cL (j + 1)) (PL x t L (j + 1)) (gOf (σMx v j) env) st' := by
     intro v S st' hm hpc hok hlim hra hv
     have hl' : LineG x t L (gOf (σMx v j) env) := hl.keep rfl fun i hi ↦ by
       rw [lookup_σMx_none v j (hne i hi).1 (hne i hi).2]; rfl

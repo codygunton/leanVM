@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Lemmas
 public import Mathlib.Tactic.Ring
 public import Mathlib.Data.BitVec
+public import Elf.X64.Sym.Bytes
 
 /-!
 # The memory image's closure: the arithmetic of its values
@@ -123,6 +124,47 @@ theorem ule_eval {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   · by_cases h' : a = b
     · simp [h']
     · simp [h, h']; omega
+
+/-- **A line's first 64-byte boundary**: `(D + 63) & -64` of its first byte `D = col + lo` is `D` plus the
+distance to it. -/
+theorem al_eq (col : BitVec 64) (lo : Nat) (hD : (col + BitVec.ofNat 64 lo).toNat + 64 ≤ 2 ^ 64) :
+    BinOp.apply .and .W64 (BinOp.apply .add .W64 col (BitVec.ofNat 64 (lo + 63))) (BitVec.ofNat 64 18446744073709551552) =
+      col + BitVec.ofNat 64 lo + BitVec.ofNat 64 ((64 - (col + BitVec.ofNat 64 lo).toNat % 64) % 64) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [toNat_and_m64]
+  have e : BinOp.apply .add .W64 col (BitVec.ofNat 64 (lo + 63)) = col + BitVec.ofNat 64 lo + BitVec.ofNat 64 63 := by
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [e]
+  generalize col + BitVec.ofNat 64 lo = D at *
+  rw [toNat_add_ofNat D 63 (by omega), toNat_add_ofNat D _ (by omega)]
+  omega
+
+/-- The non-temporal copy's test: bit `64` of `64 - h`, in 8 bits, is clear exactly when `h ≠ 0`. -/
+theorem ntC_eval : ∀ h < 64, CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.ofNat 64 (64 - h)) (BitVec.ofNat 64 64))
+    (BitVec.ofNat 64 0) = decide (h ≠ 0) := by decide
+
+/-- The tail's count, `(64 - h) & 63`: what is left after the first copies. -/
+theorem tLen_eval : ∀ h < 64, BinOp.apply .and .W32 (BitVec.ofNat 64 (64 - h)) (BitVec.ofNat 64 63) =
+    BitVec.ofNat 64 (64 - if h = 0 then 64 else h) := by decide
+
+/-- A 64-bit sum truncated to 32 bits is the 32-bit sum. -/
+theorem trunc_add32 (a b : BitVec 64) : UnOp.apply .trunc .W32 (BinOp.apply .add .W64 a b) = BinOp.apply .add .W32 a b := by
+  simp only [UnOp.apply, BinOp.apply, ext_W64, low, Width.bits, BitVec.setWidth_eq]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_add]
+  omega
+
+/-- `64 - h` as the walks compute it. -/
+theorem sub64 (D : BitVec 64) {h : Nat} (hh : h ≤ 64) :
+    BitVec.ofNat 64 64 + (D - (D + BitVec.ofNat 64 h)) = BitVec.ofNat 64 (64 - h) := by
+  have e : BitVec.ofNat 64 64 = BitVec.ofNat 64 (64 - h) + BitVec.ofNat 64 h := by
+    rw [← BitVec.ofNat_add, Nat.sub_add_cancel hh]
+  rw [e]
+  generalize BitVec.ofNat 64 (64 - h) = A
+  generalize BitVec.ofNat 64 h = B
+  ring
 
 /-- **The tail copy's test**: bit `64` of the line's end less its first aligned byte, in 32 bits,
 is set when the line starts aligned (`h = 0`). -/
