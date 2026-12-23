@@ -207,7 +207,7 @@ theorem put_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     have h112 := FieldLimbs.Match.slotWord hm2 hb0 (o := 112) (by decide) (fun i hi ↦ h120 i hi)
     rw [hv0] at h112
     refine (put_cell k hpl c hG hC hSp allocPut true allocPut_walks.toPutLookWalks s0 s L m0 d2 P2
-      cell v hcell hrbx hr14 (fun h ↦ absurd h (by decide)) hv (E3.slot_load (o := 112) h112) rfl
+      cell v hcell hrbx hr14 (fun h ↦ absurd h (by decide)) hv hv (E3.slot_load (o := 112) h112) rfl
       rfl j hj).bind fun st3 hP ↦ ?_
     rcases hP with hstop | ⟨hpc3, kl3, s', eb, f, hon3, hst3, herr, hfresh, hput, hks, hes⟩ |
       ⟨hpc3, s', P3, hput, -, -, -⟩

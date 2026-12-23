@@ -202,7 +202,7 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewSpec c.rt c
         Eventually (step1 Host.exe) (E2.PutPost c k true s L m putC d1 s1 a v)
           ⟨d1, Host.addrOf (k + j)⟩ := fun hi' ↦
       E2.put_cell k hpl c hG hC hSp putC true putC_walks.toPutLookWalks s s1 L m d1 hPS a v haM
-        hrbx' hrbx' (fun h ↦ absurd h (by decide)) hv hr14' (by rw [e1]; rfl) (by rw [e2]; rfl) _
+        hrbx' hrbx' (fun h ↦ absurd h (by decide)) hv hv hr14' (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putC_walks⟩)
     have hrun : Eventually (step1 Host.exe) (E2.PutPost c k true s L m putC d1 s1 a v)
         ⟨d1, pc1⟩ := by

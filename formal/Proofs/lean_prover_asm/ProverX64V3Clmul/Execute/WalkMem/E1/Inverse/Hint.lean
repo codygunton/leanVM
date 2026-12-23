@@ -149,7 +149,7 @@ theorem put_at (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
       Eventually (step1 Host.exe) (E2.PutPost c k true s L m putI d1 s1 a w)
         ⟨d1, Host.addrOf (k + j)⟩ := fun hi' ↦
     E2.put_cell k hpl c hG hC hSp putI true putI_walks.toPutLookWalks s s1 L m d1 hPS a w ha
-      hrbx hr13 (fun h ↦ absurd h (by decide)) hv h0 h1 h2 _
+      hrbx hr13 (fun h ↦ absurd h (by decide)) hv hv h0 h1 h2 _
       (hi'.imp_right fun h ↦ ⟨h.1, h.2, putI_walks⟩)
   have hrun : Eventually (step1 Host.exe) (E2.PutPost c k true s L m putI d1 s1 a w) ⟨d1, pc1⟩ := by
     rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩

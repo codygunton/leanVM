@@ -11,6 +11,7 @@ public import ProverAsm.Model.Segments.SerialInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverAsm.Model.Execute.Plan
 
 /-!
 # `walk::<Mem>`'s contract (x86-64)
@@ -302,9 +303,10 @@ def CountsOk (x : Mem GPow) (r : Run) : Prop :=
   x.CountsLe ∧ x.counts ≤ 30 * r.steps ∧ ∀ i, r.bytecodeCount i ≤ r.steps
 
 /-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
-range). -/
+range), none a print hint (`Plan.NoPrint`: `Compiled.Good.planNew_noPrint`, from the statement's
+input, whose hints have no print). -/
 def PlanWF (plan : Plan) : Prop :=
-  ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
+  (∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1) ∧ plan.NoPrint
 
 /-- An op against the program's instruction: the same kind (which picks the step's table and its
 row's shape, `tableOf`, `countsOf`, `rowFields`). -/
