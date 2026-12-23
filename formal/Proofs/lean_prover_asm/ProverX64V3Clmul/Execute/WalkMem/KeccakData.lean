@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Spec.Keccak
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
 public import ProverAsm.Model.Execute.Model
+public import ProverAsm.Runtime.Bytes
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler: its read-only data and its lanes' push (x86-64)
@@ -29,31 +30,77 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Semantics (KeccakState)
 open LeanVM.Parameters (keccakRC)
 open ProverAsm.Model.Execute (keccakCells)
+open LeanVM.Protocol.KeccakHash (wordBytes)
 
 @[expose] public section
 
 /-- `cell_parts`' table. -/
 def cellPartsLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.80"
 
-/-- The round constants. -/
-def keccakRcLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142"
-
 /-- The absent cell's word. -/
 def zeroWordLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.58"
 
 /-- The handler's read-only objects and their sizes. -/
 def keccakRoLabels : List (Label × Nat) :=
-  [(cellPartsLabel, 272), (keccakRcLabel, 192), (zeroWordLabel, 24)]
+  [(cellPartsLabel, 272), (ProverAsm.Statement.Keccak.rcLabel, 192), (zeroWordLabel, 24)]
 
 /-- **The handler's read-only data in `d`**: `cell_parts`' 17 entries (`keccakCells`: each its
-operand's index and its step as 8-byte words), the 24 round constants, the absent cell's 24 zero bytes. -/
+operand's index and its step as 8-byte words), the round constants at their label (`RcAt`, the
+bytes of `keccakRC`, which the inlined `keccak_f` reads), the absent cell's 24 zero bytes. -/
 def KeccakConsts [Kraken.Labels] (d : DataMem) : Prop :=
   (∀ c (hc : c < keccakCells.length),
     WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c)) 8 keccakCells[c].1 ∧
       WordAt d (addrOf cellPartsLabel + BitVec.ofNat 64 (16 * c + 8)) 8 keccakCells[c].2) ∧
-    (∀ i (hi : i < keccakRC.length),
-      WordAt d (addrOf keccakRcLabel + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat) ∧
+    RcAt d ∧
     ∀ i < 3, WordAt d (addrOf zeroWordLabel + BitVec.ofNat 64 (8 * i)) 8 0
+
+/-! ## The round constants' words -/
+
+/-- A word's byte `t`, as `wordAt_of_digits` reads it. -/
+theorem wordBytes_getElem (w : UInt64) {t : Nat} (ht : t < (wordBytes w).length) :
+    (wordBytes w)[t] = UInt8.ofNat (w.toNat / 256 ^ t) := by
+  have ht8 : t < 8 := by simpa [wordBytes] using ht
+  simp only [wordBytes, List.getElem_map, List.getElem_range]
+  apply UInt8.toNat_inj.mp
+  rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.toUInt64_eq, UInt64.toNat_ofNat',
+    UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, show 8 * t % 2 ^ 64 % 64 = 8 * t by omega,
+    Nat.pow_mul]
+
+/-- **Words laid out little-endian read back**: the bytes `ws.flatMap wordBytes` from `a` hold
+word `i` of `ws` at `a + 8 i`. -/
+theorem wordAt_of_bytesAt_words {d : DataMem} :
+    ∀ {ws : List UInt64} {a : BitVec 64}, BytesAt d a (ws.flatMap wordBytes) →
+      ∀ i (hi : i < ws.length), WordAt d (a + BitVec.ofNat 64 (8 * i)) 8 ws[i].toNat
+  | [], _, _, i, hi => absurd hi (by simp)
+  | w :: ws, a, h, i, hi => by
+    have hl : (wordBytes w).length = 8 := by simp [wordBytes]
+    rw [List.flatMap_cons] at h
+    cases i with
+    | zero =>
+      refine ProverAsm.Runtime.wordAt_of_digits (by have := w.toNat_lt; simpa using this)
+        fun t ht ↦ ?_
+      have := h t (by rw [List.length_append, hl]; omega)
+      rw [List.getElem_append_left (by rw [hl]; omega), wordBytes_getElem] at this
+      simpa using this
+    | succ i =>
+      have h' : BytesAt d (a + 8#64) (ws.flatMap wordBytes) := fun j hj ↦ by
+        have := h (8 + j) (by rw [List.length_append, hl]; omega)
+        rw [List.getElem_append_right (by rw [hl]; omega)] at this
+        simp only [hl, Nat.add_sub_cancel_left] at this
+        rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+      have := wordAt_of_bytesAt_words h' i (by simpa using hi)
+      rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + 8 * i = 8 * (i + 1) by omega] at this
+
+/-- The round constants' bytes: 24 words. -/
+theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
+  rw [ProverAsm.Statement.Keccak.rcBytes, List.length_flatMap]
+  simp only [show ∀ w : UInt64, (wordBytes w).length = 8 from fun w ↦ by simp [wordBytes]]
+  rfl
+
+/-- **The round constants' words** at their label, from their bytes (`RcAt`). -/
+theorem rcWords_of_rcAt [Kraken.Labels] {d : DataMem} (h : RcAt d) :
+    ∀ i (hi : i < keccakRC.length), WordAt d (rcAddr + BitVec.ofNat 64 (8 * i)) 8 keccakRC[i].toNat :=
+  wordAt_of_bytesAt_words h
 
 /-- **A step's Keccak lanes pushed**, from `d` to `d'`, the `Vec<Lanes>` at `la` going from `hk` and
 `ks` to `hk'` and `ks'`: none (a step other than `KECCAK`: the `Vec`'s 24 bytes and its block

@@ -11,6 +11,7 @@ public import ProverAsm.Model.Segments.SerialInv
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
 public import ProverX64V3Clmul.Execute.WalkMem.Rows
+public import ProverAsm.Model.Execute.Plan
 
 /-!
 # `walk::<Mem>`'s contract (x86-64)
@@ -183,6 +184,10 @@ structure MemWalkKit where
   entries_frame : ∀ d d' e st, Entries d e st → (∀ p, reads p → d'.get? p = d.get? p) →
     Entries d' e st
   entries_next : ∀ d e st k, Entries d e st → Entries d e { st with next := k }
+  /-- A stream's entry `j` is a `Vec<F192>` at `24 j` into the entries' slice, as `Stream::pop`
+  reads it. -/
+  entries_vec : ∀ d e st es, Entries d e st → st.entries = some es → ∀ j (hj : j < es.size),
+    SegWalk.EntryVecAt reads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j]
   Held : DataMem → BitVec 64 → BitVec 64 → List ProverAsm.Model.Trace.Emit →
     Array KeccakState → List Region → Prop
   held_move : ∀ d d' rw rw' la es ks hb, Held d rw la es ks hb →
@@ -294,9 +299,10 @@ def CountsOk (x : Mem GPow) (r : Run) : Prop :=
   x.CountsLe ∧ x.counts ≤ 30 * r.steps ∧ ∀ i, r.bytecodeCount i ≤ r.steps
 
 /-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
-range). -/
+range), none a print hint (`Plan.NoPrint`: `Compiled.Good.planNew_noPrint`, from the statement's
+input, whose hints have no print). -/
 def PlanWF (plan : Plan) : Prop :=
-  ∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1
+  (∀ pc l, plan.lists pc = some l → ∀ x ∈ l.hints, hintWF x.1) ∧ plan.NoPrint
 
 /-- An op against the program's instruction: the same kind (which picks the step's table and its
 row's shape, `tableOf`, `countsOf`, `rowFields`). -/
@@ -381,6 +387,10 @@ structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtSt
     (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ (∀ l ∈ lookupLabels, ¬ InRange (addrOf l) 16 p) ∧
     ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
+  /-- The strings `ExecError::new` reads (`ErrConstsAt`): off `TABLE`, none of what the walk writes
+  or the shared reads. -/
+  errConsts : ErrConstsAt σ m (S + walkFrame) ∧ OffTable tb errConstRegions ∧
+    ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
 
 /-- **`walk::<Mem>`'s postcondition**: the model's `walk` from `x` to `stop` ends in `r`; the runtime
 goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, and it comes to

@@ -182,6 +182,46 @@ structure Compiled.Good (cp : Compiled) : Prop where
   noPrint : ∀ e ∈ cp.hints, ∀ h ∈ e.2, h.isPrint = false
   count : (cp.hints.flatMap (·.2)).length ≤ noMark
 
+/-- **A plan without print hints**: no hint of a `pc`'s list prints. -/
+def Plan.NoPrint (plan : Plan) : Prop :=
+  ∀ pc l, plan.lists pc = some l → ∀ e ∈ l.hints, e.1.isPrint = false
+
+/-- `Plan::new`'s lists are the hint map's: each is an entry's hints. -/
+theorem foldl_listStep_lists (hs : List (Nat × List RHint)) :
+    ∀ (st : List Nat × List (List RHint × Nat) × Nat), ∀ x ∈ (hs.foldl listStep st).2.1,
+      x ∈ st.2.1 ∨ ∃ e ∈ hs, x.1 = e.2 := by
+  induction hs with
+  | nil => intro st x hx; exact .inl hx
+  | cons e t ih =>
+    intro st x hx
+    rcases ih (listStep st e) x hx with h | ⟨e', he', h⟩
+    · obtain ⟨atPc, lists, k⟩ := st
+      simp only [listStep, List.mem_append, List.mem_singleton] at h
+      rcases h with h | rfl
+      · exact .inl h
+      · exact .inr ⟨e, List.mem_cons_self, rfl⟩
+    · exact .inr ⟨e', List.mem_cons_of_mem _ he', h⟩
+
+/-- **`Plan::new` of a good compiled program has no print hint** (`Compiled.Good.noPrint`). -/
+theorem Compiled.Good.planNew_noPrint {cp : Compiled} (h : cp.Good)
+    (w : List (String × List (List E))) : (planNew cp w).1.NoPrint := by
+  intro pc l hl e he
+  unfold planNew at hl
+  generalize hF : cp.hints.foldl listStep (List.replicate cp.prog.size 0, [], 0) = F at hl
+  obtain ⟨atPc, lists, k⟩ := F
+  simp only at hl
+  generalize List.foldl (renumberStep w) ([], [], [], [], false) _ = R at hl
+  obtain ⟨sn, sts, pops, hst, pr⟩ := R
+  simp only at hl
+  split at hl
+  · obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hl
+    have h1 : e.1 ∈ x.1 := (List.of_mem_zip he).1
+    rcases foldl_listStep_lists cp.hints _ x (by rw [hF]; exact List.mem_of_getElem? hx) with
+      h0 | ⟨e', he', hx1⟩
+    · simp at h0
+    · exact h.noPrint e' he' e.1 (hx1 ▸ h1)
+  · cases hl
+
 end
 
 end ProverAsm.Model.Execute

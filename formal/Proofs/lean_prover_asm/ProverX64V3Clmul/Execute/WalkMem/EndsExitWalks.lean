@@ -78,7 +78,7 @@ theorem exStop_S0 : wExStop.S0.mem = [] ∧ wExStop.S0.reg .rsp = some (.ptr 0 8
     wExStop.S0.reg .rbx = some (.bin .merge .W8 (.reg .rbx) (.lit 1)) ∧
     wExStop.S0.reg .rdx = some (.load 0 1364 4) ∧ wExStop.S0.reg .rax = some (.load 0 100 4) ∧
     wExStop.S0.reg .r14 = some (.ptr 3 0) ∧ wExStop.S0.reg .rcx = some (.reg .rcx) := by
-  heavy_decide
+  decide +kernel
 
 theorem ex1_leaves : run ExecuteMem.code jt [] 7396 ex1S =
     some [⟨[], wEx1.S0, .call dropLabel 7454⟩] := by
@@ -92,7 +92,7 @@ theorem ex1_S0 : writesWithin wEx1.S0 [(0, 0, 8), (0, 152, 344), (3, 0, 48), (3,
     copiesAt wEx1.S0.mem 0 152 192 1496 = true ∧ writesWords wEx1.S0.mem ex1Words = true ∧
     wEx1.S0.reg .rdi = some (.ptr 3 48) ∧ wEx1.S0.reg .r14 = some (.ptr 3 48) ∧
     wEx1.S0.reg .rbx = some (.reg .rbx) ∧ wEx1.S0.reg .rsp = some (.ptr 0 0) := by
-  heavy_decide
+  decide +kernel
 
 theorem ex2_leaves : run ExecuteMem.code jt [] 7454 ex2S =
     some [⟨[], wEx2.S0, .ret (.load 0 2688 8)⟩] := by
@@ -106,7 +106,7 @@ theorem ex2_S0 : writesWithin wEx2.S0 [(1, 0, 9), (3, 48, 240)] = true ∧
     wEx2.S0.reg .r13 = some (.load 0 2656 8) ∧ wEx2.S0.reg .r14 = some (.load 0 2664 8) ∧
     wEx2.S0.reg .r15 = some (.load 0 2672 8) ∧ wEx2.S0.reg .rbp = some (.load 0 2680 8) ∧
     wEx2.S0.reg .rsp = some (.ptr 0 2696) := by
-  heavy_decide
+  decide +kernel
 
 end
 

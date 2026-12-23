@@ -101,8 +101,9 @@ variable [Kraken.Labels]
 
 /-- **A body leaf** (`bodyOk`): RSP at the frame's `8`, R12 the `Mem`, R15 `v`. -/
 theorem body_leaf {F ma vp : BitVec 64} {st st' : MachineData} {rs : List (BitVec 64 × Nat)}
-    {ro : List Nat} {S : SState} (hm : Match (senv F ma vp st rs ro) S st')
-    (hb : bodyOk S = true) : rspOf st' = F + 8#64 ∧ reg st' .r12 = ma ∧ reg st' .r15 = vp := by
+    {ro : List Nat} {S : SState} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hm : Match (senv F ma vp st rs ro vars ret) S st') (hb : bodyOk S = true) :
+    rspOf st' = F + 8#64 ∧ reg st' .r12 = ma ∧ reg st' .r15 = vp := by
   simp only [bodyOk, Bool.and_eq_true, beq_iff_eq] at hb
   obtain ⟨⟨hrsp, hr12⟩, hr15⟩ := hb
   refine ⟨?_, ?_, ?_⟩

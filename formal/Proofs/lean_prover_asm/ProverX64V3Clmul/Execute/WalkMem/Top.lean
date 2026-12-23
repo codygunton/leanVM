@@ -90,11 +90,11 @@ theorem top_leaf : wTop.S0.mem = [⟨0, 104, 8, topHintA⟩, ⟨2, 752, 8, topNa
       ⟨2, 744, 8, topNamePtr⟩, ⟨0, 456, 8, .reg .rdx⟩] ∧
     wTop.S0.reg .r14 = some topHintA ∧ wTop.S0.reg .rbx = some (.load 6 0 4) ∧
     wTop.S0.reg .rax = some (.load 5 0 4) ∧ wTop.S0.reg .rbp = some (.ptr 2 0) ∧
-    wTop.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wTop.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The body's writes lie in `topLim`, which the spills allow. -/
 theorem top_lim : writesWithin wTop.S0 topLim = true ∧ frameFree false topRo topLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## Arithmetic -/
 
@@ -382,7 +382,8 @@ theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : Mach
     exact hvt
   refine .done _ (.inl ⟨s, l, hp, sp, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, same,
     ⟨ptrs0, hhp, hsp⟩, ⟨hon', hiter, ⟨w448, ?_, ?_, ?_⟩, ?_, w96, ?_, ?_, ?_, ?_,
-      pass.wf s0.r.pc l hl _ (List.getElem_mem hi), ⟨hfields', htag'⟩, hmap', ⟨hnwH, hrdH⟩,
+      pass.wf.1 s0.r.pc l hl _ (List.getElem_mem hi), pass.wf.2 s0.r.pc l hl _ (List.getElem_mem hi),
+      ⟨hfields', htag'⟩, hmap', ⟨hnwH, hrdH⟩,
       fun p hp' ↦ hrefs' p hp'⟩, acc.step hon hstep, ?_⟩)
   · exact wordAt_keep w1016 (hkeepSlot (by decide) (by decide) (by decide))
   · exact wordAt_keep w744 (hkeepSlot (by decide) (by decide) (by decide))

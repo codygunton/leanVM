@@ -227,7 +227,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
   -- The `Mem`'s bytes.
   have hmaNW : NoWrap ma memBytes := H.disj.1 _ List.mem_cons_self
   have hmaS := P.stack _ (List.mem_cons_self (a := (ma, memBytes)))
-  obtain ⟨hout, hvo, hreg, hoff, -, hemp, hapov, -, R, hsites, hR⟩ := hargs
+  obtain ⟨hout, hvo, hreg, hoff, -, hemp, hapov, -, -, -, R, hsites, hR⟩ := hargs
   have hmaM : Mapped m.dmem ma memBytes := H.mapped
   -- The `Mem`'s words the code reads.
   have hptrW : WordAt m.dmem (ma + 8#64) 8 hm.pt.ptr.toNat := hpt.hdr.2
@@ -561,6 +561,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     show st2.data.dmem.get? (reg st2.data .rcx + BitVec.ofNat 64 i) = some 0
     rw [hrcx', h0 i (by simp; omega)]
     interval_cases i <;> simp [Sym.eval, Sym.byteOf]
+  refine ⟨?_, ?_⟩
   · -- The error's block is new: its first byte was the runtime's or unmapped, none of a block's.
     intro b hb hbm
     have hpos : 0 < b.2 := by
@@ -574,6 +575,19 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     · exact H.notOwned _ ⟨b, List.mem_cons_of_mem _ hbm, h0⟩ ho
     · exact not_isNone_of_isSome (hk2 _ (hmap 0 hpos)) hu
     · exact hf
+  · -- `TABLE`'s `Once` word: `TABLE`'s bytes, which the call does not write.
+    intro w hw
+    refine ProverAsm.Runtime.WordAt.of_agree hw fun i hi ↦ ?_
+    have hin : InRange (addrOf Hints.tableLabel) Hints.tableBytes
+        (addrOf Hints.tableLabel + BitVec.ofNat 64 Hints.onceOff + BitVec.ofNat 64 i) :=
+      Hints.inRange_sub (o := Hints.onceOff) (N := 4) (by decide) (Hints.inRange_off0 hi)
+    obtain ⟨ho, hsr, hmap⟩ := P.foot_ok (.inr (.inl hin))
+    refine hF.get_eq ho (fun hs ↦ hsr ?_) (fun hq ↦ ?_) hmap
+    · unfold scratch at hs
+      unfold scratchRet
+      unfold InRange at hs ⊢
+      omega
+    · exact (H.out_off honw (fun r hr ↦ (hreg r hr).1) hemp hoff _ hq).2 (.inl hin)
 
 end
 

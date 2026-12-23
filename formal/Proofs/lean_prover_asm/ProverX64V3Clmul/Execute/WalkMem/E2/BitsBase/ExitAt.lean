@@ -6,8 +6,9 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose.Get
 /-!
 # `walk::<Mem>`'s faults (x86-64): to the error exit, from any `ExecError::new` call
 
-`fault_exit_at` is `BitsBase.fault_exit` with the call's return `i1` and the walk from there to the
-error exit (7658) given: from `sNone` or with the `vmovaps` slots aligned (`.LBB484_1092`), and
+`fault_exitG` is `BitsBase.fault_exit` with the error's slot `oo`, the fault's slot `of`, the
+call's return `i1` and the walk from there to the error exit (7658) given (`fault_exit_at`: `oo =
+144`, `of = 464`): from `sNone` or with the `vmovaps` slots aligned (`.LBB484_1092`), and
 its leaf may also write frame scratch (`.LBB484_1098` stages the error at `464(%rsp)`), which
 `On.err_exit_scr` (`On.err_exit` with scratch) allows.
 -/
@@ -33,15 +34,28 @@ theorem limW_cons {env : Env} {a : Nat × Nat × Nat} {l : List (Nat × Nat × N
   · exact .inl ⟨q, List.mem_singleton_self _, rest⟩
   · exact .inr ⟨q, hq, rest⟩
 
-/-- **`On.err_exit`, the leaf also writing frame scratch** `lim` (`frameFree`). -/
+/-- **A leaf of the walk from `ExecError::new`'s return**: at the error exit (7658), slot `o`
+copied to the result, frame scratch `lim2` written besides, RSP `R`; or at a directive under the
+`Ok` niche's condition (`WalkMem.okAt`, `WalkMem.nicheAt`), which `NewErrAt` rules out. -/
+def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
+  (decide (lf.stop = .at 7658) && copiesAt lf.S.mem 1 0 104 (o + 8) &&
+      writesWithin lf.S ((1, 0, 104) :: lim2) && frameFree true [] lim2 &&
+      lf.S.reg .rsp == some (.ptr 0 8)) ||
+    ((decide ((okAt o, true) ∈ lf.conds) || decide ((nicheAt o, false) ∈ lf.conds)) &&
+      match lf.stop with
+      | .at _ => true
+      | _ => false)
+
+/-- **`On.err_exit`, the leaf also writing frame scratch** `lim` (`frameFree`), the error at any
+frame slot `oo`. -/
 theorem On.err_exit_scr {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} {S : SState}
     (hm : Match (c.env m [] [] ret) S m') (hrsp : S.reg .rsp = some (.ptr 0 8))
     {lim : List (Nat × Nat × Nat)} (hww : writesWithin S ((1, 0, 104) :: lim) = true)
     (hff : frameFree true [] lim = true) {d0 : DataMem} {f : Nat → Option UInt8}
-    {pc t : Nat} {eb : List Region} (hnew : NewErrAt d0 (c.slot 144) f pc eb)
-    (ht : WordAt d0 (c.slot 144 + 24#64) 4 t) (h5 : t ≠ 5)
+    {pc t oo : Nat} {eb : List Region} (hnew : NewErrAt d0 (c.slot oo) f pc eb)
+    (ht : WordAt d0 (c.slot oo + 24#64) 4 t) (h5 : t ≠ 5)
     (hres : ∀ i < 104, m'.dmem.get? (c.res + BitVec.ofNat 64 i) =
-      d0.get? (c.slot 144 + BitVec.ofNat 64 i)) :
+      d0.get? (c.slot oo + BitVec.ofNat 64 i)) :
     On c s L m' ∧ KeepsLocals c true m m' ∧
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 m →
         Step c s0 s eb0 m0 m') ∧ ErrAt m'.dmem c.res eb := by
@@ -92,27 +106,30 @@ theorem On.err_exit_scr {m m' : MachineData} (h : On c s L m) {ret : BitVec 64} 
     · exact not_inRange_of_apart hapRF hnw hnwR (local_inFrame hnw hp) (hres' p hw)
     · exact (hok p hw).2 hp
 
-/-- **A fault, `ExecError::new`, then the error exit**, the call's return `i1` and the walk to the
-error exit (`hw2`, from `sNone` or `BitDecompose.alignW`, its leaf copying slot `144` to the
-result and writing at most frame scratch `lim2` besides) given: `fault_exit`'s. -/
-theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
+/-- **A fault, `ExecError::new` into frame slot `oo` with the fault at slot `of`, then the error
+exit**: the call's return `i1` and the walk to the error exit (`hw2`, from `sNone` or
+`BitDecompose.alignW`, its leaf copying slot `oo` to the result and writing at most frame scratch
+`lim2` besides) given. -/
+theorem fault_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {i0 : Nat} {S1 : SState} {lim : List (Nat × Nat × Nat)} {tv : Sym}
-    {ft i1 : Nat}
+    {ft i1 oo of : Nat}
+    (hoo : frameFree true [] [(0, oo + 8, oo + 8 + 104)] = true) (hooF : oo + 8 + 104 ≤ frameBytes)
+    (hof : of + 8 + 72 ≤ frameBytes)
+    (hap : oo + 104 ≤ of ∨ of + 72 ≤ oo)
     (hw1 : run ExecuteMem.code jt [] i0 sNone = some [⟨[], S1, .call execErrorNewLabel i1⟩])
-    (h1 : S1.reg .rdi = some (.ptr 0 152) ∧ S1.reg .rcx = some (.ptr 0 472) ∧
+    (h1 : S1.reg .rdi = some (.ptr 0 ((oo + 8 : Nat) : Int)) ∧
+      S1.reg .rcx = some (.ptr 0 ((of + 8 : Nat) : Int)) ∧
       S1.reg .rsi = some (.load 0 48 8) ∧ S1.reg .rsp = some (.ptr 0 0) ∧
       writesWithin S1 lim = true ∧ frameFree true [] lim = true ∧
-      (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S1.mem == some (tv, t)) = true)
+      (List.range 4).all (fun t ↦ findWrite 0 (of + 8 + t) S1.mem == some (tv, t)) = true)
     {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
     (htv : ∀ r, tv.eval (c.env st0.data [] [] r) = BitVec.ofNat 64 ft) (hft : ft < 2 ^ 32)
     (hft5 : ft ≠ 5)
     (hprog : WordAt st0.data.dmem (c.slot 40) 8 c.ph.program.toNat)
-    {bd : List (Sym × Nat)} {S3 : SState} {lim2 : List (Nat × Nat × Nat)}
-    (hbd : bd = [] ∨ bd = BitDecompose.alignW)
-    (hw2 : run ExecuteMem.code jt [7658] i1 (handlerS [] [] [] [] [] [] bd) =
-      some [⟨[], S3, .at 7658⟩])
-    (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 ((1, 0, 104) :: lim2) = true ∧
-      frameFree true [] lim2 = true ∧ S3.reg .rsp = some (.ptr 0 8)) :
+    {bd : List (Sym × Nat)} {lim2 : List (Nat × Nat × Nat)}
+    (hbd : bd = [] ∨ bd = BitDecompose.alignW) {cuts : List Nat} {lv : List Leaf}
+    (hw2 : run ExecuteMem.code jt cuts i1 (handlerS [] [] [] [] [] [] bd) = some lv)
+    (hlv : lv.all (exitLeafOk oo lim2) = true) :
     Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 := by
   have hnw := hon0.frame_noWrap
   set env := c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec with henv
@@ -137,15 +154,15 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.
     rw [hm1.regs .rsp _ hrsp1]
     exact (eval_ptr hb0 0).trans (by simp)
   have hdf1 : st1.data.df = false := hm1.df.trans hon0.df
-  have hrdi : reg st1.data .rdi = c.slot 144 := (hm1.regs .rdi _ hrdi1).trans (hslot 144)
-  have hrcx : reg st1.data .rcx = c.slot 464 := (hm1.regs .rcx _ hrcx1).trans (hslot 464)
+  have hrdi : reg st1.data .rdi = c.slot oo := (hm1.regs .rdi _ hrdi1).trans (hslot oo)
+  have hrcx : reg st1.data .rcx = c.slot of := (hm1.regs .rcx _ hrcx1).trans (hslot of)
   have hrsi : reg st1.data .rsi = c.ph.program := by
     rw [show reg st1.data .rsi = _ from hm1.regs .rsi _ hrsi1]
     show env.load 0 48 8 = _
     rw [load_of_wordAt (o := 48) hb0' (by rw [slot_eq c 40]; exact hprog)]
     simp
   have P := hon0.errNewPre hrsp hdf1 hk1 hs1 (fun p hp ↦ ⟨(hok1 p hp).1.1, (hok1 p hp).1.2.1⟩)
-    (oo := 144) (of := 464) hrdi (by decide) hrcx (by decide) (by decide) hrsi
+    (oo := oo) (of := of) hrdi hooF hrcx hof hap hrsi
   refine call_leafS (env := env) hpc1 (hS s.σ) P (fun st2 hpc2 hrsp2 hpost ↦ ?_)
     fun st' h ↦ .done _ (.inr h)
   -- Back from `ExecError::new`: the loop's state with the runtime's new state.
@@ -154,11 +171,11 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := by
     intro p hp
     rw [hrdi] at hp
-    have hl := limW_of_slot (env := env) hb0 hnw (o := 144) (n := errBytes) (by decide) (by decide) hp
+    have hl := limW_of_slot (env := env) hb0 hnw (o := oo) (n := errBytes) hooF (by decide) hp
     have hok := (hon0.spills_ok (ex := []) (ret := (Host.addrOf (k + i1)).toBitVec)
-      (lim := [(0, 152, 256)]) (hl := true) (by decide) p hl).1
+      (lim := [(0, oo + 8, oo + 8 + 104)]) (hl := true) hoo p hl).1
     have hf : InRange (c.R - 8#64) frameBytes p := by
-      obtain ⟨h1, h2⟩ := slot_range hnw (o := 144) (n := errBytes) (by decide) (by decide) hp
+      obtain ⟨h1, h2⟩ := slot_range hnw (o := oo) (n := errBytes) hooF (by decide) hp
       have hnw' := hnw
       unfold NoWrap at hnw'
       rw [inRange_iff hnw']
@@ -174,28 +191,28 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.
   have kl2 : KeepsLocals c true st1.data st2.data := fun p hp ↦
     hkeep2 p (local_inFrame hnw hp) fun hin ↦ by
       rw [hrdi] at hin
-      have hl := limW_of_slot (env := env) hb0 hnw (o := 144) (n := errBytes) (by decide)
+      have hl := limW_of_slot (env := env) hb0 hnw (o := oo) (n := errBytes) hooF
         (by decide) hin
       exact (hon0.spills_ok (ex := []) (ret := (Host.addrOf (k + i1)).toBitVec)
-        (lim := [(0, 152, 256)]) (hl := true) (by decide) p hl).2 hp
-  -- The fault's tag `ft`, which the walk wrote to slot `464` and `ExecError::new` copied.
-  have htag1 : WordAt st1.data.dmem (c.slot 464) 4 ft := by
+        (lim := [(0, oo + 8, oo + 8 + 104)]) (hl := true) hoo p hl).2 hp
+  -- The fault's tag `ft`, which the walk wrote to slot `of` and `ExecError::new` copied.
+  have htag1 : WordAt st1.data.dmem (c.slot of) 4 ft := by
     refine wordAt_of_digits (by omega) fun t ht ↦ ?_
-    have e : c.slot 464 + BitVec.ofNat 64 t = c.R - 8#64 + BitVec.ofNat 64 (472 + t) := by
-      rw [c.slot_add 464 t]
-    have hf : findWrite 0 (472 + t) S1.mem = some (tv, t) := by
+    have e : c.slot of + BitVec.ofNat 64 t = c.R - 8#64 + BitVec.ofNat 64 (of + 8 + t) := by
+      rw [c.slot_add of t, Nat.add_assoc]
+    have hf : findWrite 0 (of + 8 + t) S1.mem = some (tv, t) := by
       have := List.all_eq_true.mp htag t (List.mem_range.mpr ht)
       simpa using this
-    rw [e, hm1.mem 0 _ _ hb0 (472 + t) (by have : frameBytes = 2696 := rfl; omega)]
+    rw [e, hm1.mem 0 _ _ hb0 (of + 8 + t) (by omega)]
     unfold memByte
     have htv' : tv.eval env = BitVec.ofNat 64 ft := htv _
     rw [hf]
     simp only [htv', Sym.byteOf, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show ft < 2 ^ 64 by omega), Nat.pow_mul]
-  have htag2 : WordAt st2.data.dmem (c.slot 144 + 24#64) 4 ft := by
+  have htag2 : WordAt st2.data.dmem (c.slot oo + 24#64) 4 ft := by
     obtain ⟨-, -, -, -, -, -, hf, -⟩ := hnew
-    have hw := wordAt_copy (d := st1.data.dmem) (d' := st2.data.dmem) (a := c.slot 464)
-      (a' := c.slot 144 + 24#64) (o := 0) (n := 4) (v := ft) (fun i hi ↦ by
+    have hw := wordAt_copy (d := st1.data.dmem) (d' := st2.data.dmem) (a := c.slot of)
+      (a' := c.slot oo + 24#64) (o := 0) (n := 4) (v := ft) (fun i hi ↦ by
         rw [Nat.zero_add, BitVec.add_assoc, ← BitVec.ofNat_add, ← hrdi]
         exact hf i (by have : faultBytes = 72 := rfl; omega) |>.trans (by rw [hrcx]))
       (by rw [BitVec.add_zero]; exact htag1)
@@ -212,25 +229,80 @@ theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.
       · exact fun _ h ↦ absurd h List.not_mem_nil
       · exact BitDecompose.alignW_ok hon2) (fun _ h ↦ absurd h List.not_mem_nil)
       (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
-  obtain ⟨hcopy, hww3, hff3, hrsp3⟩ := h3
-  refine walk_then hpl hw2 hwf2 ⟨trivial, trivial⟩ hpc2 hm2
-    ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ (.inl ⟨hpc3, ?_⟩), trivial⟩
+  have hok : ∀ lf ∈ lv, exitLeafOk oo lim2 lf = true := fun lf hlf ↦ List.all_eq_true.mp hlv lf hlf
+  refine walk_cases hpl hw2 hwf2 (fun lf hlf ↦ ?_) hpc2 hm2 fun lf hlf st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_
+  · have h := hok lf hlf
+    simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+    rcases h with ⟨⟨⟨⟨hs, -⟩, -⟩, -⟩, -⟩ | ⟨-, h⟩
+    · rw [hs]; trivial
+    · revert h; cases lf.stop <;> simp [Stop.RetOk]
+  have h := hok lf hlf
+  simp only [exitLeafOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  rcases h with ⟨⟨⟨⟨hs, hcopy⟩, hww3⟩, hff3⟩, hrsp3⟩ | ⟨hc, -⟩
+  rotate_left
+  · -- `ExecError::new`'s `Ok` niche, which its error's capacity below `2^63` rules out.
+    exfalso
+    obtain ⟨cap, ptr, hcap, hcap63, -⟩ := id hnew
+    have hload : env2.load 0 (oo + 8) 8 = BitVec.ofNat 64 cap :=
+      load_of_wordAt (o := oo + 8) (Env.base_eq hb0₂) (by rw [slot_eq c oo, ← hrdi]; exact hcap)
+    have h1 : (okAt oo).eval env2 = true := by
+      rcases hc with hc | hc
+      · exact mem_of_allOf hc3 hc
+      · have := mem_of_allOf hc3 hc
+        simp only [nicheAt, SBool.eval, Bool.not_eq_false'] at this
+        exact this
+    simp only [okAt, SBool.eval, CmpOp.apply, low_W64, Sym.eval] at h1
+    rw [show env2.load 0 (oo + 8) 8 = _ from hload] at h1
+    have h2 := congrArg BitVec.toNat (beq_iff_eq.mp h1)
+    simp only [BitVec.toNat_ofNat, Width.bits] at h2
+    omega
+  rw [hs] at hpc3
+  refine .done _ (.inl ⟨hpc3, ?_⟩)
   have hmap : ∀ i < 104,
-      (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (152 + i))).isSome := fun i hi ↦ by
+      (env2.mem0.get? (env2.base 0 + BitVec.ofNat 64 (oo + 8 + i))).isSome := fun i hi ↦ by
     rw [Env.base_eq hb0₂]
     exact (hon2.held.frame_mapped (Hints.inRange_off0 (b := c.R - 8#64) (n := frameBytes)
       (by have : frameBytes = 2696 := rfl; omega))).1
   have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
-      st2.data.dmem.get? (c.slot 144 + BitVec.ofNat 64 i) := fun i hi ↦ by
+      st2.data.dmem.get? (c.slot oo + BitVec.ofNat 64 i) := fun i hi ↦ by
     have := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
     rw [Nat.zero_add] at this
-    rw [this, c.slot_add 144 i, Env.base_eq hb0₂]
+    rw [this, c.slot_add oo i, Nat.add_assoc, Env.base_eq hb0₂]
     rfl
   rw [hrdi] at hnew
   obtain ⟨hon3, kl3, hlift, herr⟩ := On.err_exit_scr hon2 hm3 hrsp3 hww3 hff3 hnew htag2 hft5 hres
   exact ⟨kl1.trans (kl2.trans kl3), s2, eb, hon3, hlift hstep2, herr, hfresh, rfl, rfl⟩
 
+/-- **A fault, `ExecError::new` into slot `144` with the fault at slot `464`, then the error
+exit**: `fault_exitG`'s instance. -/
+theorem fault_exit_at (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) {i0 : Nat} {S1 : SState} {lim : List (Nat × Nat × Nat)} {tv : Sym}
+    {ft i1 : Nat}
+    (hw1 : run ExecuteMem.code jt [] i0 sNone = some [⟨[], S1, .call execErrorNewLabel i1⟩])
+    (h1 : S1.reg .rdi = some (.ptr 0 152) ∧ S1.reg .rcx = some (.ptr 0 472) ∧
+      S1.reg .rsi = some (.load 0 48 8) ∧ S1.reg .rsp = some (.ptr 0 0) ∧
+      writesWithin S1 lim = true ∧ frameFree true [] lim = true ∧
+      (List.range 4).all (fun t ↦ findWrite 0 (472 + t) S1.mem == some (tv, t)) = true)
+    {st0 : MachineState} (hon0 : On c s L st0.data) (hpc : st0.pc = Host.addrOf (k + i0))
+    (htv : ∀ r, tv.eval (c.env st0.data [] [] r) = BitVec.ofNat 64 ft) (hft : ft < 2 ^ 32)
+    (hft5 : ft ≠ 5)
+    (hprog : WordAt st0.data.dmem (c.slot 40) 8 c.ph.program.toNat)
+    {bd : List (Sym × Nat)} {S3 : SState} {lim2 : List (Nat × Nat × Nat)}
+    (hbd : bd = [] ∨ bd = BitDecompose.alignW)
+    (hw2 : run ExecuteMem.code jt [7658] i1 (handlerS [] [] [] [] [] [] bd) =
+      some [⟨[], S3, .at 7658⟩])
+    (h3 : copiesAt S3.mem 1 0 104 152 = true ∧ writesWithin S3 ((1, 0, 104) :: lim2) = true ∧
+      frameFree true [] lim2 = true ∧ S3.reg .rsp = some (.ptr 0 8)) :
+    Eventually (step1 Host.exe) (FaultPost c k s L st0.data) st0 :=
+  fault_exitG hpl hS hbaby (oo := 144) (of := 464) (by decide) (by decide) (by decide) (by decide)
+    hw1 h1 hon0 hpc htv hft hft5 hprog (lim2 := lim2) hbd hw2 (by
+      obtain ⟨h1, h2, h3, h4⟩ := h3
+      have h1' : copiesAt S3.mem 1 0 104 (144 + 8) = true := h1
+      simp only [List.all_cons, List.all_nil, Bool.and_true, exitLeafOk, decide_true, h1', h2, h3,
+        h4, beq_self_eq_true, Bool.and_self, Bool.true_or])
+
 #guard_axioms On.err_exit_scr
+#guard_axioms fault_exitG
 #guard_axioms fault_exit_at
 
 end
