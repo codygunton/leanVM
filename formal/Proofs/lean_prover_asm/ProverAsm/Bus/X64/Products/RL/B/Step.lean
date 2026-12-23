@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Bus.GkrProveProductsWith (code)
 theorem panics_sites : ∀ d ∈ panics, d ∈ panicSites := by decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {k t : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A leaf at a panic**: the leaf of a `walkOk` walk from a standard cut at no cut nor overflow
@@ -32,7 +32,7 @@ theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
     {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = none) (hn : n ∉ ovfs)
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + n)) :
     Eventually (step1 Host.exe) AtStop st' := by

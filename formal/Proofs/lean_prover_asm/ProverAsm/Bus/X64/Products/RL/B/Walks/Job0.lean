@@ -38,46 +38,46 @@ sym_walk_shared w7035_0 := run code jumpTargets (stops 0) (cutAt 0 7035).i (cutA
 sym_walk_shared w7050_0 := run code jumpTargets (stops 0) (cutAt 0 7050).i (cutAt 0 7050).S
 sym_walk_shared w7062_0 := run code jumpTargets (stops 0) (cutAt 0 7062).i (cutAt 0 7062).S
 
-theorem e6662_0 : walkOk (cutAt 0 6662) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6662).i (cutAt 0 6662).S) = true := by
+theorem e6662_0 : walkOk 0 (cutAt 0 6662) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6662).i (cutAt 0 6662).S) = true := by
   heavy_decide
 
-theorem e6686_0 : walkOk (cutAt 0 6686) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6686).i (cutAt 0 6686).S) = true := by
+theorem e6686_0 : walkOk 0 (cutAt 0 6686) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6686).i (cutAt 0 6686).S) = true := by
   heavy_decide
 
-theorem e6692_0 : walkOk (cutAt 0 6692) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6692).i (cutAt 0 6692).S) = true := by
+theorem e6692_0 : walkOk 0 (cutAt 0 6692) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6692).i (cutAt 0 6692).S) = true := by
   heavy_decide
 
-theorem e7107_0 : walkOk (cutAt 0 7107) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7107).i (cutAt 0 7107).S) = true := by
+theorem e7107_0 : walkOk 0 (cutAt 0 7107) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7107).i (cutAt 0 7107).S) = true := by
   heavy_decide
 
-theorem e6632_0 : walkOk (cutAt 0 6632) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6632).i (cutAt 0 6632).S) = true := by
+theorem e6632_0 : walkOk 0 (cutAt 0 6632) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6632).i (cutAt 0 6632).S) = true := by
   heavy_decide
 
-theorem e6658_0 : walkOk (cutAt 0 6658) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6658).i (cutAt 0 6658).S) = true := by
+theorem e6658_0 : walkOk 0 (cutAt 0 6658) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6658).i (cutAt 0 6658).S) = true := by
   heavy_decide
 
-theorem e6744_0 : walkOk (cutAt 0 6744) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6744).i (cutAt 0 6744).S) = true := by
+theorem e6744_0 : walkOk 0 (cutAt 0 6744) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6744).i (cutAt 0 6744).S) = true := by
   heavy_decide
 
-theorem e6760_0 : walkOk (cutAt 0 6760) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6760).i (cutAt 0 6760).S) = true := by
+theorem e6760_0 : walkOk 0 (cutAt 0 6760) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6760).i (cutAt 0 6760).S) = true := by
   heavy_decide
 
-theorem e6765_0 : walkOk (cutAt 0 6765) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6765).i (cutAt 0 6765).S) = true := by
+theorem e6765_0 : walkOk 0 (cutAt 0 6765) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6765).i (cutAt 0 6765).S) = true := by
   heavy_decide
 
-theorem e6928_0 : walkOk (cutAt 0 6928) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6928).i (cutAt 0 6928).S) = true := by
+theorem e6928_0 : walkOk 0 (cutAt 0 6928) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 6928).i (cutAt 0 6928).S) = true := by
   heavy_decide
 
-theorem e7025_0 : walkOk (cutAt 0 7025) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7025).i (cutAt 0 7025).S) = true := by
+theorem e7025_0 : walkOk 0 (cutAt 0 7025) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7025).i (cutAt 0 7025).S) = true := by
   heavy_decide
 
-theorem e7035_0 : walkOk (cutAt 0 7035) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7035).i (cutAt 0 7035).S) = true := by
+theorem e7035_0 : walkOk 0 (cutAt 0 7035) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7035).i (cutAt 0 7035).S) = true := by
   heavy_decide
 
-theorem e7050_0 : walkOk (cutAt 0 7050) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7050).i (cutAt 0 7050).S) = true := by
+theorem e7050_0 : walkOk 0 (cutAt 0 7050) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7050).i (cutAt 0 7050).S) = true := by
   heavy_decide
 
-theorem e7062_0 : walkOk (cutAt 0 7062) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7062).i (cutAt 0 7062).S) = true := by
+theorem e7062_0 : walkOk 0 (cutAt 0 7062) (tgts 0) (run code jumpTargets (stops 0) (cutAt 0 7062).i (cutAt 0 7062).S) = true := by
   heavy_decide
 
 end

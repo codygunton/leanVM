@@ -49,79 +49,79 @@ sym_walk_shared w6571_2 := run code jumpTargets (stops 2) (cutAt 2 6571).i (cutA
 sym_walk_shared w6577_2 := run code jumpTargets (stops 2) (cutAt 2 6577).i (cutAt 2 6577).S
 sym_walk_shared w6589_2 := run code jumpTargets (stops 2) (cutAt 2 6589).i (cutAt 2 6589).S
 
-theorem e6371_2 : walkOk (cutAt 2 6371) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6371).i (cutAt 2 6371).S) = true := by
+theorem e6371_2 : walkOk 2 (cutAt 2 6371) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6371).i (cutAt 2 6371).S) = true := by
   heavy_decide
 
-theorem e6394_2 : walkOk (cutAt 2 6394) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6394).i (cutAt 2 6394).S) = true := by
+theorem e6394_2 : walkOk 2 (cutAt 2 6394) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6394).i (cutAt 2 6394).S) = true := by
   heavy_decide
 
-theorem e6399_2 : walkOk (cutAt 2 6399) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6399).i (cutAt 2 6399).S) = true := by
+theorem e6399_2 : walkOk 2 (cutAt 2 6399) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6399).i (cutAt 2 6399).S) = true := by
   heavy_decide
 
-theorem e6413_2 : walkOk (cutAt 2 6413) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6413).i (cutAt 2 6413).S) = true := by
+theorem e6413_2 : walkOk 2 (cutAt 2 6413) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6413).i (cutAt 2 6413).S) = true := by
   heavy_decide
 
-theorem e6416_2 : walkOk (cutAt 2 6416) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6416).i (cutAt 2 6416).S) = true := by
+theorem e6416_2 : walkOk 2 (cutAt 2 6416) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6416).i (cutAt 2 6416).S) = true := by
   heavy_decide
 
-theorem e6431_2 : walkOk (cutAt 2 6431) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6431).i (cutAt 2 6431).S) = true := by
+theorem e6431_2 : walkOk 2 (cutAt 2 6431) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6431).i (cutAt 2 6431).S) = true := by
   heavy_decide
 
-theorem e6433_2 : walkOk (cutAt 2 6433) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6433).i (cutAt 2 6433).S) = true := by
+theorem e6433_2 : walkOk 2 (cutAt 2 6433) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6433).i (cutAt 2 6433).S) = true := by
   heavy_decide
 
-theorem e6438_2 : walkOk (cutAt 2 6438) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6438).i (cutAt 2 6438).S) = true := by
+theorem e6438_2 : walkOk 2 (cutAt 2 6438) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6438).i (cutAt 2 6438).S) = true := by
   heavy_decide
 
-theorem e6441_2 : walkOk (cutAt 2 6441) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6441).i (cutAt 2 6441).S) = true := by
+theorem e6441_2 : walkOk 2 (cutAt 2 6441) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6441).i (cutAt 2 6441).S) = true := by
   heavy_decide
 
-theorem e6475_2 : walkOk (cutAt 2 6475) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6475).i (cutAt 2 6475).S) = true := by
+theorem e6475_2 : walkOk 2 (cutAt 2 6475) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6475).i (cutAt 2 6475).S) = true := by
   heavy_decide
 
-theorem e6476_2 : walkOk (cutAt 2 6476) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6476).i (cutAt 2 6476).S) = true := by
+theorem e6476_2 : walkOk 2 (cutAt 2 6476) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6476).i (cutAt 2 6476).S) = true := by
   heavy_decide
 
-theorem e6480_2 : walkOk (cutAt 2 6480) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6480).i (cutAt 2 6480).S) = true := by
+theorem e6480_2 : walkOk 2 (cutAt 2 6480) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6480).i (cutAt 2 6480).S) = true := by
   heavy_decide
 
-theorem e6486_2 : walkOk (cutAt 2 6486) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6486).i (cutAt 2 6486).S) = true := by
+theorem e6486_2 : walkOk 2 (cutAt 2 6486) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6486).i (cutAt 2 6486).S) = true := by
   heavy_decide
 
-theorem e6498_2 : walkOk (cutAt 2 6498) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6498).i (cutAt 2 6498).S) = true := by
+theorem e6498_2 : walkOk 2 (cutAt 2 6498) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6498).i (cutAt 2 6498).S) = true := by
   heavy_decide
 
-theorem e6504_2 : walkOk (cutAt 2 6504) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6504).i (cutAt 2 6504).S) = true := by
+theorem e6504_2 : walkOk 2 (cutAt 2 6504) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6504).i (cutAt 2 6504).S) = true := by
   heavy_decide
 
-theorem e6507_2 : walkOk (cutAt 2 6507) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6507).i (cutAt 2 6507).S) = true := by
+theorem e6507_2 : walkOk 2 (cutAt 2 6507) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6507).i (cutAt 2 6507).S) = true := by
   heavy_decide
 
-theorem e6522_2 : walkOk (cutAt 2 6522) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6522).i (cutAt 2 6522).S) = true := by
+theorem e6522_2 : walkOk 2 (cutAt 2 6522) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6522).i (cutAt 2 6522).S) = true := by
   heavy_decide
 
-theorem e6524_2 : walkOk (cutAt 2 6524) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6524).i (cutAt 2 6524).S) = true := by
+theorem e6524_2 : walkOk 2 (cutAt 2 6524) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6524).i (cutAt 2 6524).S) = true := by
   heavy_decide
 
-theorem e6529_2 : walkOk (cutAt 2 6529) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6529).i (cutAt 2 6529).S) = true := by
+theorem e6529_2 : walkOk 2 (cutAt 2 6529) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6529).i (cutAt 2 6529).S) = true := by
   heavy_decide
 
-theorem e6532_2 : walkOk (cutAt 2 6532) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6532).i (cutAt 2 6532).S) = true := by
+theorem e6532_2 : walkOk 2 (cutAt 2 6532) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6532).i (cutAt 2 6532).S) = true := by
   heavy_decide
 
-theorem e6566_2 : walkOk (cutAt 2 6566) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6566).i (cutAt 2 6566).S) = true := by
+theorem e6566_2 : walkOk 2 (cutAt 2 6566) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6566).i (cutAt 2 6566).S) = true := by
   heavy_decide
 
-theorem e6567_2 : walkOk (cutAt 2 6567) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6567).i (cutAt 2 6567).S) = true := by
+theorem e6567_2 : walkOk 2 (cutAt 2 6567) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6567).i (cutAt 2 6567).S) = true := by
   heavy_decide
 
-theorem e6571_2 : walkOk (cutAt 2 6571) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6571).i (cutAt 2 6571).S) = true := by
+theorem e6571_2 : walkOk 2 (cutAt 2 6571) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6571).i (cutAt 2 6571).S) = true := by
   heavy_decide
 
-theorem e6577_2 : walkOk (cutAt 2 6577) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6577).i (cutAt 2 6577).S) = true := by
+theorem e6577_2 : walkOk 2 (cutAt 2 6577) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6577).i (cutAt 2 6577).S) = true := by
   heavy_decide
 
-theorem e6589_2 : walkOk (cutAt 2 6589) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6589).i (cutAt 2 6589).S) = true := by
+theorem e6589_2 : walkOk 2 (cutAt 2 6589) (tgts 2) (run code jumpTargets (stops 2) (cutAt 2 6589).i (cutAt 2 6589).S) = true := by
   heavy_decide
 
 end
