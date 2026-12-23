@@ -198,7 +198,8 @@ theorem keccak_post {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vec
         ⟨h.slot (w := (176, 8, (c.sa + 48#64).toNat)) (by simp [slotWords]),
           h.slot (w := (488, 8, (c.sa + 24#64).toNat)) (by simp [slotWords]),
           h.slot (w := (88, 8, c.ph.program.toNat)) (by simp [slotWords]),
-          h.slot (w := (1328, 8, c.la.toNat)) (by simp [slotWords])⟩
+          h.slot (w := (1328, 8, c.la.toNat)) (by simp [slotWords]),
+          h.slot (w := (1808, 8, 2 ^ 60 - 1)) (by simp [slotWords])⟩
       lanes := lanesPre_of h hhdr hlb hcap
       consts := hCo
       readsOff := readsOff_of h fun b hb ↦ by

@@ -60,12 +60,15 @@ def KeccakAt (c : OpCtx) (mo : Vector Nat 4) (tail b8 cap out : Nat) (x : Vector
 
 /-- **The frame's words the handler reads beside `OpPre`'s**, at the entry: the pending counts'
 `RawVec` (`176`, the segment's `48`), the fixups' (`488`, the segment's `24`), the program (`88`),
-`keccak_steps`' address `la` (`1328`). -/
+`keccak_steps`' address `la` (`1328`), `2^60 - 1` (`1808`). -/
 structure Frame (c : OpCtx) (la : BitVec 64) : Prop where
   pendW : WordAt c.m0.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat
   fixW : WordAt c.m0.dmem (c.R + 488#64) 8 (c.sa + 24#64).toNat
   progW : WordAt c.m0.dmem (c.R + 88#64) 8 c.prog
   laW : WordAt c.m0.dmem (c.R + 1328#64) 8 la.toNat
+  /-- `2^60 - 1` (`1808`), `Layout::array`'s bound for 16-byte elements, which the placed write
+  tests (directive 7538). -/
+  capW : WordAt c.m0.dmem (c.R + 1808#64) 8 (2 ^ 60 - 1)
 
 /-- **`keccak_steps` at the entry**: the `Vec<Lanes>` at `la` with header `hk` and the steps `ks`'
 count (`VecHdrAt`), its block below `2^63` bytes (as a `RawVec` keeps it) and live; the 24 bytes
