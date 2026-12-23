@@ -153,7 +153,7 @@ def PC (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ ns nL nR nT v, PBase rt r cj w ns (vecBlock 2 (g 91).toNat (g 92).toNat) g d ∧
     LinksX ns (g 69) (g 70).toNat (g 95) ∧ entries ns = (g 71).toNat ∧
     (∀ m ∈ ns, m.At d.dmem) ∧
-    nT ∈ ns ∧ nT.a = g 80 ∧ nT.vals[(g 79).toNat]? = some v ∧
+    nT ∈ ns ∧ nT.a = g 80 ∧ nT.vals[(g 79).toNat]? = some v ∧ nT.h = 0 ∧
     nL ∈ ns ∧ nL.a = g 88 ∧ nL.h = (g 90).toNat ∧ nL.p = g 89 ∧ g 89 ≠ 0 ∧
     (g 90).toNat < (g 70).toNat ∧
     nR ∈ ns ∧ nR.a = g 95 ∧ nR.h = (g 90).toNat ∧ nR.p = 0 ∧ g 95 ≠ g 69 ∧ MidOk cj w g
@@ -163,7 +163,7 @@ def PNR (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ ns nL nR nT v, PBase rt r cj w ns (vecBlock 2 (g 91).toNat (g 92).toNat) g d ∧
     LinksX ns (g 69) (g 70).toNat (g 95) ∧ entries ns = (g 71).toNat ∧
     (∀ m ∈ ns, m.At d.dmem) ∧
-    nT ∈ ns ∧ nT.a = g 80 ∧ nT.vals[(g 79).toNat]? = some v ∧
+    nT ∈ ns ∧ nT.a = g 80 ∧ nT.vals[(g 79).toNat]? = some v ∧ nT.h = 0 ∧
     nL ∈ ns ∧ nL.a = g 69 ∧ nL.h = (g 90).toNat ∧ g 90 = g 70 ∧
     nR ∈ ns ∧ nR.a = g 95 ∧ nR.h = (g 90).toNat ∧ nR.p = 0 ∧ g 95 ≠ g 69 ∧ MidOk cj w g
 
@@ -240,7 +240,7 @@ theorem climb_end (hc : ClimbStep rt S) (hn : NewRoot rt S) {r : Run} (hr : r.Ok
     · exact .done _ h1
     · exact hn r hr cj w g1 st1 hA1
     · obtain ⟨hp, h90, h70⟩ := hA1.p
-      obtain ⟨_, _, _, _, _, -, -, -, -, -, -, -, -, -, -, -, -, hlt, -⟩ := hp
+      obtain ⟨_, _, _, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt, -⟩ := hp
       exact ih (H - (h + 1)) (by omega) (h + 1) H rfl g1 st1 hA1
 
 /-- **The descent** to its end, by induction on the height left. -/
