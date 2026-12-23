@@ -747,11 +747,12 @@ def blkOf (a : BalanceArgs) (s b : Nat) : ProverAsm.Model.Bus.Balance.Block := (
 
 /-- **After the terms' `malloc`** (1094): `SQ`; the block's facts (RBP, ghost 32, the block; R12, 33, the weights'
 count), region 7 (1412) the block; R15 (35) its coordinates' count `n`, between 1 and `r9max`, R14 (34) `48 n`;
-RAX (31) null or the newest block of `L`, `48 n` bytes. -/
+RAX (31) null or the newest block of `L`, `48 n` bytes, `SQ` on the blocks before it. -/
 def Q1094 (a : BalanceArgs) (s : Nat) : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop :=
   fun _ L g _ => SQ a L g ∧ BF a s 32 33 g ∧ g 1412 = g 1004 ∧
     (g 35).toNat = (blkOf a s (g 32).toNat).coords.length ∧ 1 ≤ (g 35).toNat ∧ (g 35).toNat ≤ r9max ∧
-    g 34 = BitVec.ofNat 64 (48 * (g 35).toNat) ∧ (g 31 = 0 ∨ ∃ L', L = (g 31, 48 * (g 35).toNat) :: L')
+    g 34 = BitVec.ofNat 64 (48 * (g 35).toNat) ∧
+      (g 31 = 0 ∨ ∃ L', L = (g 31, 48 * (g 35).toNat) :: L' ∧ SQ a L' g)
 
 /-- **Block `b`'s coordinates' count**, read through a region at it. -/
 theorem ncoords {env : Env} (hin : a.InputsAt m0 env.mem0) {s b : Nat} (hs : s < 3) (hb : b < len a s) {r : Nat}
@@ -992,7 +993,8 @@ theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     exact alignFact_ok h hS h0B (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
       (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
   · have hn35 : (g' 35).toNat = n := by rw [e35, hnn]
-    refine ⟨(hSQ'.keep hk hlo).app _, ⟨by rw [e32]; exact hb', by rw [e1004, h1412', hk _ hkm.1, e32],
+    have hSQk : SQ a L' g' := hSQ'.keep hk hlo
+    refine ⟨hSQk.app _, ⟨by rw [e32]; exact hb', by rw [e1004, h1412', hk _ hkm.1, e32],
       by rw [hv 33 (.var 34) (by simp [w1065vs1]) (by decide), hk _ hkm.2.2.2.1]; exact h34',
       by rw [hv 1013 (.var 1013) (by simp [w1065vs1]) (by decide), hk _ hkm.2.2.1]; exact h1013',
       by rw [hv 1020 (.var 32) (by simp [w1065vs1]) (by decide)]; exact h32',
@@ -1008,7 +1010,7 @@ theorem e1065_1094 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
       unfold got
       split
       · exact .inl ‹_›
-      · exact .inr ⟨L', rfl⟩
+      · exact .inr ⟨L', rfl, hSQk⟩
 
 
 omit [Host] in

@@ -518,15 +518,15 @@ theorem w1105_2_ok : (run code jumpTargets cutsC (c1105 2).i (c1105 2).S).all (w
   rw [w1105_2]; decide +kernel
 
 theorem w1109_0_ok : (run code jumpTargets cutsC (c1109 0).i (c1109 0).S).all (walkB (c1109 0)
-    [.callTo { B := (c1119 0), p := 7, res := [], clim := [(0, 1400, 1424), (0, 2088, 2112)] }]) = true := by
+    [.callTo { B := (c1119 0), p := 7, res := [], clim := [(0, 1400, 1424), (0, 2088, 2112)], resM := [(0, 1400, 1174), (0, 1408, 1175), (0, 1416, 1176), (0, 2088, 1260), (0, 2096, 1261), (0, 2104, 1262)] }]) = true := by
   rw [w1109_0]; decide +kernel
 
 theorem w1109_1_ok : (run code jumpTargets cutsC (c1109 1).i (c1109 1).S).all (walkB (c1109 1)
-    [.callTo { B := (c1119 1), p := 7, res := [], clim := [(0, 1400, 1424), (0, 2088, 2112)] }]) = true := by
+    [.callTo { B := (c1119 1), p := 7, res := [], clim := [(0, 1400, 1424), (0, 2088, 2112)], resM := [(0, 1400, 1174), (0, 1408, 1175), (0, 1416, 1176), (0, 2088, 1260), (0, 2096, 1261), (0, 2104, 1262)] }]) = true := by
   rw [w1109_1]; decide +kernel
 
 theorem w1109_2_ok : (run code jumpTargets cutsC (c1109 2).i (c1109 2).S).all (walkB (c1109 2)
-    [.callTo { B := (c1119 2), p := 7, res := [], clim := [(0, 1400, 1424), (0, 2088, 2112)] }]) = true := by
+    [.callTo { B := (c1119 2), p := 7, res := [], clim := [(0, 1400, 1424), (0, 2088, 2112)], resM := [(0, 1400, 1174), (0, 1408, 1175), (0, 1416, 1176), (0, 2088, 1260), (0, 2096, 1261), (0, 2104, 1262)] }]) = true := by
   rw [w1109_2]; decide +kernel
 
 theorem w1119_0_ok : (run code jumpTargets cutsC (c1119 0).i (c1119 0).S).all (walkB (c1119 0)
@@ -776,6 +776,10 @@ def keepS2V : List (Nat × Sym) := (keepA ++ [1001, 1081, 1082]).map fun j => (j
 /-- `keepB`, each ghost kept. -/
 def keepBV : List (Nat × Sym) := keepB.map fun j => (j, .var j)
 
+/-- The terms' `Vec` (`1392(%rsp)`: capacity, buffer, length; ghosts 1174 to 1176) and the constant part
+(`2080(%rsp)`, 1260 to 1262), each kept. -/
+def termV : List (Nat × Sym) := [1174, 1175, 1176, 1260, 1261, 1262].map fun j => (j, .var j)
+
 /-- The block's index below layout `s`'s offsets' count (RBP, ghost `b`). -/
 def inOffs (s b : Nat) : SBool := .not (.cmp .ult .W64 (.var b) (.var (1164 + 4 * s)))
 
@@ -783,13 +787,15 @@ def inOffs (s b : Nat) : SBool := .not (.cmp .ult .W64 (.var b) (.var (1164 + 4 
 block's address and `r9max` saved. -/
 def w1065vs0 : List (Nat × Sym) :=
   [(31, .var 31), (32, .var 34), (1004, .ptr 8 0), (1020, .var 32), (1013, .var 1013), (1029, .var 1029),
-    (1411, .var 1411), (1412, .ptr 8 0)] ++ keepSV
+    (1411, .var 1411), (1412, .ptr 8 0), (1174, .lit 0), (1175, .lit 8), (1176, .lit 0), (1260, .var 1142),
+    (1261, .var 1143), (1262, .var 1144)] ++ keepSV
 
 /-- The block's head to the terms' `malloc` (1094): RBP (32) the block, R12 (33) the weights' count, R14 (34) the
 terms' bytes, R15 (35) the coordinates' count. -/
 def w1065vs1 : List (Nat × Sym) :=
   [(32, .var 31), (33, .var 34), (34, mul48 (.load 8 16 8)), (35, .load 8 16 8), (1004, .ptr 8 0), (1020, .var 32),
-    (1013, .var 1013), (1029, .var 1029), (1412, .var 1412)] ++ keepSV
+    (1013, .var 1013), (1029, .var 1029), (1412, .var 1412), (1260, .var 1142), (1261, .var 1143),
+    (1262, .var 1144)] ++ keepSV
 
 /-- The coordinates' count nonzero and at most `r9max` (R9, ghost 32). -/
 def w1065chk (s : Nat) : List (Leaf → Bool) :=
@@ -813,7 +819,8 @@ theorem w1065_chk2 : (run code jumpTargets cutsC (c1065 2).i (c1065 2).S).all (l
 block's coordinates, R15 (36) `32` a coordinate, `192(%rsp)` (1024) the terms' block. -/
 def w1094vs : List (Nat × Sym) :=
   [(31, .lit 18446744073709551615), (32, .var 32), (33, .var 33), (34, .var 1013), (35, .load 7 8 8),
-    (36, .bin .shl .W64 (.var 35) (.lit 5)), (1024, .var 31)] ++ keepBV ++ keepSV
+    (36, .bin .shl .W64 (.var 35) (.lit 5)), (1024, .var 31), (1174, .var 35), (1175, .var 31), (1176, .lit 0),
+    (1260, .var 1260), (1261, .var 1261), (1262, .var 1262)] ++ keepBV ++ keepSV
 
 def w1094chk (s : Nat) : List (Leaf → Bool) :=
   [fun _ => true,
@@ -833,11 +840,11 @@ theorem w1094_chk2 : (run code jumpTargets cutsC (c1094 2).i (c1094 2).S).all (l
 weight. -/
 def w1105vs : List (Nat × Sym) :=
   [(31, .bin .add .W64 (.var 31) (.lit 1)), (1413, .var 34), (34, .var 35), (35, .var 36), (32, .var 32),
-    (33, .var 33), (1024, .var 1024)] ++ keepBV ++ keepSV
+    (33, .var 33), (1024, .var 1024)] ++ termV ++ keepBV ++ keepSV
 
 def w1105chk (s : Nat) : List (Leaf → Bool) :=
-  [fun _ => true,
-   fun lf => condIn (.cmp .eq .W64 (.var 33) (.bin .add .W64 (.var 31) (.lit 1))) false lf &&
+  [fun lf => condIn (.cmp .eq .W64 (.var 33) (.bin .add .W64 (.var 31) (.lit 1))) true lf,
+   fun lf => condIn (.cmp .eq .W64 (.var 33) (.bin .add .W64 (.var 31) (.lit 1))) false lf && frameOnly lf &&
      hasG (c1105 s) (c1109 s) [] w1105vs lf]
 
 theorem w1105_chk0 : (run code jumpTargets cutsC (c1105 0).i (c1105 0).S).all (leavesOk (w1105chk 0)) = true := by
@@ -871,12 +878,12 @@ def left32 : Sym := .bin .add .W64 (.lit 18446744073709551584) (.var 36)
 /-- The next coordinate: R13 on by 24, R14 by 32, R15 down by 32. -/
 def w1119vs0 : List (Nat × Sym) :=
   [(34, .bin .add .W64 (.lit 24) (.var 34)), (35, .bin .add .W64 (.lit 32) (.var 35)), (36, left32), (31, .var 31),
-    (32, .var 32), (33, .var 33), (1024, .var 1024)] ++ keepBV ++ keepSV
+    (32, .var 32), (33, .var 33), (1024, .var 1024)] ++ termV ++ keepBV ++ keepSV
 
 /-- The last coordinate's terms to the `LeafBlock` (1138). -/
 def w1119vs1 (s : Nat) : List (Nat × Sym) :=
   [(31, .var 32), (32, .var 33), (1411, .bin .add .W64 (.var (1163 + 4 * s)) (.bin .mul .W64 (.var 32) (.lit 8))),
-    (1412, .var 1004)] ++ keepBV ++ keepSV
+    (1412, .var 1004)] ++ termV ++ keepBV ++ keepSV
 
 def w1119chk (s : Nat) : List (Leaf → Bool) :=
   [fun lf => condIn (.not (.cmp .eq .W64 (.bin .and .W64 left32 left32) (.lit 0))) true lf &&
