@@ -60,7 +60,7 @@ namespace PC
 theorem gC0_gh (P : r.Pre) : GhC r (gC0 r) where
   toGh := by
     have hg := ObsAB.PC.gE_gh (r := r) P
-    exact ⟨hg.base, hg.sa, hg.aa, hg.ab⟩
+    exact ⟨hg.base, hg.sa, hg.aa, hg.ab, hg.al⟩
   ac := by simp [gC0]
 
 theorem gC0_fixed (P : r.Pre) : Fixed r.m0 8 (gC0 r) := by

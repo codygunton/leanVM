@@ -133,15 +133,15 @@ theorem ok_G_XR : exitOk [] G XR wG.S0 = true := by heavy_decide
 
 /-! ## The cuts' common facts and the leaves' writes -/
 
-theorem C0_ok : ObsAB.CutOk C0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem P1_ok : ObsAB.CutOk P1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem K1_ok : ObsAB.CutOk K1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem XR_ok : ObsAB.CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem X1_ok : ObsAB.CutOk X1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem X2_ok : ObsAB.CutOk X2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem C0_ok : ObsAB.CutOk C0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem P1_ok : ObsAB.CutOk P1 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem K1_ok : ObsAB.CutOk K1 cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem XR_ok : ObsAB.CutOk XR [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem X1_ok : ObsAB.CutOk X1 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem X2_ok : ObsAB.CutOk X2 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
 
-theorem P2_ok : ObsAB.CutOk P2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem KO_ok : ObsAB.CutOk KO cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+theorem P2_ok : ObsAB.CutOk P2 slotR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem KO_ok : ObsAB.CutOk KO cellR := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
 
 /-- `over(c)`'s call leaf keeps R12 and RBP. -/
 theorem ok_C0_KO_regs : wC0.S2.reg .r12 = some (.var 12) ∧ wC0.S2.reg .rbp = some (.var 7) := by
@@ -164,10 +164,10 @@ theorem wr_K1 : (writesWithin wK1.S0 [(1, 264, 265)] = true ∧
 /-! ## The second own range, `over`, the event: facts for `ObsC.Second` -/
 
 theorem K2_ok : ObsAB.CutOk K2 cellR :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
-theorem G0_ok : ObsAB.CutOk G0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
+theorem G0_ok : ObsAB.CutOk G0 [] := ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
 theorem G_ok : ObsAB.CutOk G [(61, 8)] :=
-  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, rfl⟩
+  ⟨rfl, by heavy_decide, by heavy_decide, by heavy_decide, fun _ h ↦ by cases h⟩
 
 /-- The leaves that write nothing. -/
 theorem wr_none2 : writesWithin wK2.S0 [] = true ∧ writesWithin wK2.S1 [] = true ∧
