@@ -86,7 +86,9 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
       ∃ σ' tb', GPowPost rt (S + findFrame) σ σ' (reg m0 .rdi) h h t t (TableMem tb') tb tb' m0
         st'.data ∧ DlogTableAt σ' st'.data.dmem tb' ∧ TableStep tb tb' ∧
         OffTable tb' ((reg m0 .rdi, gpowBytes) :: h.blocks t) ∧
-        OptU32 st'.data (t.findBelow ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat)) ∨
+        OptU32 st'.data (t.findBelow ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat) ∧
+        ∀ p, InRange (reg m0 .rdi) gpowBytes p ∨ InRegions (h.blocks t) p →
+          st'.data.dmem.get? p = m0.dmem.get? p) ∨
       AtStop st') st := by
   set n := S + findFrame
   set a := reg m0 .rdi
@@ -170,7 +172,7 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
   refine exit17 hp hdk (StackOk.mono hrt.1 (by simp only [n, findFrame]; omega)) hat.pc hat.rsp
     hat.map hat.pushed hat.r13 fun st' hpc' hrsp' hsv hd hdf hrax hrdx ↦
       .done _ (.inl ⟨hpc', hrsp', σ', tb', ⟨hdf.trans hat.df, ?_, ?_, ?_, ?_, .inl rfl, ?_⟩,
-        hd ▸ htab', hstep, hofft', ?_⟩)
+        hd ▸ htab', hstep, hofft', ?_, fun p hp ↦ ?_⟩)
   · exact RtPost.of_frame hsv ((hF.congr hd).mono (fun _ h ↦ h) fun _ h ↦ .inr (.inr h))
       fun _ h ↦ h
   · rintro p ⟨R, hR, hin⟩ ho
@@ -229,6 +231,9 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
       · rw [hrdx, hrdx', h32]
         by_cases hvb : v < (reg m0 .rdx).toNat <;> simp [Option.filter, hvb] at hk
         rw [hk]
+  · -- The `GPow` and its blocks keep their bytes.
+    obtain ⟨hown, hmap, hs⟩ := hobj p hp
+    exact (hF.congr hd).get_eq hown hs (hoffT p hp) hmap
 
 
 /-! ## The contract -/
