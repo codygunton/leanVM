@@ -29,12 +29,12 @@ def laysW : Nat → List Write
   | 1 => layW 0 ++ layW 1
   | _ => layW 0 ++ layW 1 ++ layW 2
 
-/-- **After `layout` `l`** (76, 80, 84): RBX and R12 the push blocks' count and address (ghosts 3, 4), R15 and RBP
-the pull blocks' address and count (2, 8); the layouts so far in the frame. -/
+/-- **After `layout` `l`** (76, 80, 84): RBX and R12 the push blocks' count and address (ghosts 3, 4), R13 the
+tuples' count (40), R15 and RBP the pull blocks' address and count (2, 8); the layouts so far in the frame. -/
 def cL (l : Nat) : Cut2 where
   i := 76 + 4 * l
   rs := rsF
-  regs := [(.rsp, .ptr 0 8), (.rbx, .var 3), (.r12, .var 4), (.r15, .var 2), (.rbp, .var 8)]
+  regs := [(.rsp, .ptr 0 8), (.rbx, .var 3), (.r12, .var 4), (.r13, .var 40), (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW ++ [blkW] ++ laysW l
   dirty := dirtyF
   labels := labsF

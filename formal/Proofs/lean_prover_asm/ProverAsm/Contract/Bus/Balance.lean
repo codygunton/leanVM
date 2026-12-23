@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Bus.Equiv
 public import ProverAsm.Model.Bus.Balance.Equiv
+public import ProverAsm.Contract.Bus.JumpTable
 
 /-!
 # The bus balance's machine-code contract, on the model
@@ -64,7 +65,7 @@ def CoordAt (d : DataMem) : BitVec 64 → Coord → Prop
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ CoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ CoordsAt d p cs
 
 /-- The `Coord`s `cs` from `p`, 32 bytes each. -/
 def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
@@ -172,11 +173,11 @@ scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the resul
 in memory, in the bytes `inputs`, apart from the scratches and the pool's memory, which no write of the call may reach (the inputs' predicates
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
 framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked (`PanicFree`); its
-constants in place (`RodataPre`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter and the round constants none of the runtime's or the pool's
+constants in place (`RodataPre`), `push_terms`' jump table among them (`JumpTableAt`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter, the round constants and the jump table none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
 `fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions, the
 stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the tables
-`balanceRodata` and the round constants, which `duplex` reads, are pairwise apart, off the
+`balanceRodata`, the round constants, which `duplex` reads, and `push_terms`' jump table are pairwise apart, off the
 stack, none of the runtime's, and apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
 (`SharedApart`). The
 inputs are a byte predicate, which `SharedApart`'s list of regions cannot take: they are apart from the pool's
@@ -193,11 +194,15 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
     Regions σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+      [jumpTableRegion pushTermsJT pushTermsArms]) ∧
     ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+      [jumpTableRegion pushTermsJT pushTermsArms]) ∧
     SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs) m ∧ PanicFree S (rs ++ sc.regions T) m ∧
-    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
+    ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared ++
+      [jumpTableRegion pushTermsJT pushTermsArms]) ∧
+    JumpTableAt m.dmem pushTermsJT pushTermsArms ∧
     ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
       ¬ PoolMem pool wp T m.dmem p ∧ ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
 

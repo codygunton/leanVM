@@ -85,6 +85,10 @@ of stack below RSP and the return address. -/
 def BufAt (m : MachineData) (n : Nat) (a : BitVec 64) (len : Nat) : Prop :=
   Mapped m.dmem a len ∧ NoWrap a len ∧ Apart a len (stackOf m n) (n + 8)
 
+/-- The table `t` holds its bytes at its label in `d`, aligned to `tableAlign t.1`. -/
+def TableDataAt (d : DataMem) (t : Label × List UInt8) : Prop :=
+  BytesAt d (Kraken.label! t.1).toBitVec t.2 ∧ (Kraken.label! t.1).toBitVec.toNat % tableAlign t.1 = 0
+
 /-- The table `t` holds its bytes at its label, apart from the stack, aligned to
 `tableAlign t.1`. -/
 def TableAt (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
