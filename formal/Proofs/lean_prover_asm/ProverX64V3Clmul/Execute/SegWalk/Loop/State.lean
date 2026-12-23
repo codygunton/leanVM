@@ -74,6 +74,11 @@ structure LoopKit where
   /-- `AllocDyn`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
   hintAt_allocDyn : ∀ d q ptr size, HintAt d q (.allocDyn ptr size) →
     WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
+  /-- `AllocFrames`' fields: `ptr`, `size`, `end`, `tail` the `u32`s at `4`, `8`, `12`, `16`,
+  `start_inverse`'s lane the word at `24` (`WalkMem.allocFramesFields`). -/
+  hintAt_allocFrames : ∀ d q ptr size stop si tail,
+    HintAt d q (.allocFrames ptr size stop si tail) →
+      WalkMem.allocFramesFields d q ptr size stop si tail
   /-- `Log2Ceil`'s fields: `dst` at `4`, `nbits` at `8`, `floor` at `12`, the bits' tag and offset
   at `16` (`WalkMem.log2CeilFields`). -/
   hintAt_log2Ceil : ∀ d q bits dst nbits floor, HintAt d q (.log2Ceil bits dst nbits floor) →

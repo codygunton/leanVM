@@ -512,8 +512,8 @@ theorem obs_end (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
   have E1 : HandlerEnd c (DF c) [.r15] d :=
     exit_endG (fw := DF c) (kept := [.r15]) HF hA h0 rfl
       (fun r hr ↦ by simp only [List.mem_singleton] at hr; subst hr; rfl) hdf
-      fun p hp hpf ↦ fwRs_df HF (ObsKit.dirty_fw (X := X c ptr size stop si tail) HF hreg
-        exit_dirty.2.2.2 hp hpf)
+      fun p hp hpf ↦ fwRs_df HF (ObsKit.dirty_fw HF exit_dirty.2.2.2
+        (by rw [hreg]; rfl) (by rw [hreg]; rfl) hp hpf)
   have hr1 : rspOf d = c.R := E1.rsp
   have hown1 : (GetKit.so (X c ptr size stop si tail)).seg.own = c.s.seg.own :=
     GetKit.so_seg_own (X := X c ptr size stop si tail)
