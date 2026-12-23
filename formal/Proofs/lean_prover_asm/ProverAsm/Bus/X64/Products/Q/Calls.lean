@@ -181,6 +181,109 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact ⟨σ', fun _ => False, hpost', fun b hb => hlv ▸ hb, fun _ h => h.elim, fun _ h => h.elim,
         fun b hb => .inl (hlv ▸ hb), hdf2, hfr, hal, hbd, hX'⟩
 
+/-- The live blocks after `coarsen` (`CoarsenPost`'s last conjunct on `prover-fv/a-rlcd` 5919da6e36,
+`Allocated`'s form), the result's block at `p` of capacity `cap` runs. -/
+def CoarsenLive [Kraken.Labels] (S : Nat) (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (cap : Nat) :
+    Prop :=
+  (cap = 0 ∧ σ'.live = σ.live) ∨
+    (cap ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' p (16 * cap) ∧ σ'.live = (p, 16 * cap) :: σ.live)
+
+/-- **`coarsen(out, runs, len)` from a cut of `Q`** (`q_rtcallS`), `out` the local area's slot at
+offset `o` (RDI, 24 bytes), in the leaf's call ranges `clim`: the bytes the call writes are `out`'s,
+which it does not give the runtime (`NoGift`); the result's block, if any, is off the stack
+(`handed_off`). `CoarsenPost`'s live blocks (`hlv`, `CoarsenLive`) a hypothesis until a-rlcd's
+5919da6e36 is merged; the precondition (`hPc`) and, after the call, `B`'s new regions, aliases and
+bounds and `X'` given. -/
+theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : ProverAsm.Contract.Bus.Balance.CoarsenSpec rt Sr)
+    {A B : Cut2} (hAs : Std A)
+    (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)}
+    {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverAsm.Contract.Bus.Balance.coarsenLabel B.i))
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res resM).all keyOk = true) (hlimS : ∀ q ∈ lim, StackLim q = true)
+    (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+        Hp S σ0 T pool wp sc a m0 g x)
+    (hclim8 : ∀ q ∈ clim, q.1 = 8 ∧ q.2.2 ≤ 3072)
+    (hown : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ r, 25 ≤ r → ∀ b n,
+      (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+        ¬RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+    (hXl : ∀ σr, X σr g st.data → X σr g st1.data)
+    {o : Nat} (hout : reg st1.data .rdi = g 24 + BitVec.ofNat 64 o)
+    (hoc : ∃ q ∈ clim, q.2.1 ≤ o ∧ o + 24 ≤ q.2.2) {ones : List (Nat × Nat)}
+    (hPc : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
+      ProverAsm.Contract.Bus.Balance.CoarsenPre rt Sr σr ones st1.data)
+    (hlv : ∀ σr m', ProverAsm.Contract.Bus.Balance.CoarsenPost rt Sr σr ones st1.data m' →
+      ∃ σ' p cap, m'.df = false ∧ RtPost rt Sr σr σ' (InRange (reg st1.data .rdi) 24) st1.data m' ∧
+        NoGift σr σ' st1.data ∧ KeepsLive σr σ' ∧ CoarsenLive Sr σr σ' st1.data m' p cap)
+    (hg : ∀ st2 : MachineState, ∀ j, PQG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j)
+    (hpost : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → X σr g st1.data →
+      ∀ (st2 : MachineState),
+        ProverAsm.Contract.Bus.Balance.CoarsenPost rt Sr σr ones st1.data st2.data →
+        Fresh2 m0 st2.data (Out σ0 S m0 T sc a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
+        (∀ q ∈ B.aliases.tail,
+          q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+          (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+            BitVec.ofInt 64 q.2.2) ∧
+        (∀ q ∈ B.bounds.drop 17,
+          (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+        ∀ σ', RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
+          X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+  have hb := hA.p.1
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
+  have hs := pre_stack hpre
+  have := hs.1
+  have := hs.2.1
+  obtain ⟨-, hl1, hl2⟩ := hb.loc
+  obtain ⟨qo, hqo, hlo, hhi⟩ := hoc
+  have ho : o + 24 ≤ 3072 := Nat.le_trans hhi (hclim8 qo hqo).2
+  have hle : ∀ i, reg st1.data .rdi + BitVec.ofNat 64 i = g 24 + BitVec.ofNat 64 (o + i) :=
+    fun i => by rw [hout, addr_add]
+  have e8 : (A.envAt k g st.data).regions[8]? = some (g 24, 3072) := (hAs.region g (by omega)).trans rfl
+  have hoA : ∀ i < 24, InLim (A.envAt k g st.data) clim (g 24 + BitVec.ofNat 64 (o + i)) := fun i hi => by
+    refine ⟨qo, hqo, g 24, 3072, (hclim8 qo hqo).1 ▸ e8, ?_, ?_⟩ <;>
+      rw [toNat_add_ofNat _ _ (by omega)] <;> omega
+  have hoO : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ i < 24,
+      ¬σr.own (g 24 + BitVec.ofNat 64 (o + i)) := fun σr hrt i hi h =>
+    rtMemT_not_stack hpre (hrt.2.2 _ h) (R.loc_scratch hpre hS hb (by omega))
+  have hap : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ i < 24,
+      ¬RtFoot σr Sr st1.data (g 24 + BitVec.ofNat 64 (o + i)) := fun σr hrt i hi =>
+    BL.rt_apart hpre hS hSr hAs hAborn hAt hA hA.p.2.task hk1 hr hrt (hown σr hrt) 8 _ _ e8 (o + i) (by omega)
+  refine q_rtcallS hpre hS hSr hAs hBs hAborn hAt hA hm hrsp hpc (fun σr => hco σr ones) hok hkeys hres hlimS
+    hlim (fun x hx => by
+      obtain ⟨i, hi, rfl, -⟩ := clim_loc hAs hclim8 hx
+      exact R.loc_scratch hpre hS hb hi)
+    hown hXl (fun σr hrt hx1 => hPc σr hrt hx1) hg fun σr hrt hx1 st2 hq => ?_
+  obtain ⟨hfr, hal, hbd, hX'⟩ := hpost σr hrt hx1 st2 hq
+  obtain ⟨σ', p', cap, hdf2, hpost', hng, hkl, hcl⟩ := hlv σr st2.data hq
+  refine ⟨σ', InRange (reg st1.data .rdi) 24, hpost', hkl, fun x hx => ?_, fun x hx ho => ?_,
+    fun b hb => ?_, hdf2, hfr, hal, hbd, hX' σ'⟩
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    rw [hle]; exact hoA j hj
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    rw [hle] at ho
+    rcases hng _ ho with h | h
+    · exact hoO σr hrt j hj h
+    · exact hap σr hrt j hj (.inr (.inr h))
+  · rcases hcl with ⟨-, hl⟩ | ⟨-, hH, hl⟩
+    · exact .inl (hl ▸ hb)
+    · rw [hl] at hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact .inr (handed_off hpre hrt hk0 hH)
+      · exact .inl hb
+
 /-- **`memcpy(dst, src, n)` from a cut of `Q`** into the stack (the trees' states' copies at 1808):
 its destination in the leaf's call ranges `clim`, which are the stack's; `pcall` with the callee's
 scratch stack its footprint, `PQ` after it by `PQ.stack`. The leaf's writes the stack's (`lim`),
