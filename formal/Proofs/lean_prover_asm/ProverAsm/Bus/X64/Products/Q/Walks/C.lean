@@ -408,22 +408,4 @@ theorem qkC25_4 : edgeQK (snapσ c2.b2C wkC25.S4) c2.b2C snC25_4 27 [(8, 40, 104
 
 end
 
-/-! ## The blocks to a stop: 8724's from the leaf's state (`q_leafStop`) -/
-
-@[expose] public section
-
-sym_walk wP8724C5_S2 := run code jumpTargets [] 8724 wkC5.S2
-
-theorem frwP8724C5_S2 : stFree none wkC5.S2 = true := by decide +kernel
-
-sym_walk wP8724C15_S2 := run code jumpTargets [] 8724 wkC15.S2
-
-theorem frwP8724C15_S2 : stFree none wkC15.S2 = true := by decide +kernel
-
-sym_walk wP8724C25_S2 := run code jumpTargets [] 8724 wkC25.S2
-
-theorem frwP8724C25_S2 : stFree none wkC25.S2 = true := by decide +kernel
-
-end
-
 end ProverAsm.Bus.X64.Products.Q

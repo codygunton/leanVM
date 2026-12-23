@@ -443,19 +443,142 @@ theorem q_leafPanic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp 
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held Xc Bs) st' :=
   (q_panic_leaf hp hpre hS (std_of hAs) hA hm hrsp hd hpc).mono fun _ h => .inl h
 
-/-- **A leaf at a block whose only leaf calls a stop entry** (8724, `RawVec`'s capacity overflow,
-which stores through the local area's word 640 first), walked from the leaf's state on its own
-(`panic_walk`): a stop. -/
-theorem q_leafStop (hp : Placed code k) {A : Cut2} {Bs : List Cut2} {kr : Script (List E × List E)}
-    {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+/-! ## Calls never taken: the `OnceLock` setups and `panic_count`'s slow path -/
+
+/-- `TOPOLOGY`'s `Once` word (constant region 21, 4 bytes at 16) not `0`: the branch to its setup. -/
+def onceTq : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 21 16 4) (.load 21 16 4)) (.lit 0))
+
+/-- `POOL`'s `Once` word (constant region 22, 4 bytes at 8) not `0`: the branch to its setup. -/
+def oncePq : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.load 22 8 4) (.load 22 8 4)) (.lit 0))
+
+/-- `GLOBAL_PANIC_COUNT` (constant region 23) without its `ALWAYS_ABORT` bit `0`: taken false, the
+branch to `panic_count::is_zero_slow_path`. -/
+def panicZ : SBool :=
+  .cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 23 0 8) (.lit 1)) (.bin .shl .W64 (.load 23 0 8) (.lit 1)))
+    (.lit 0)
+
+/-- **A condition no leaf of `Q` meets**: a `OnceLock` setup's branch (`onceTq`, `oncePq`) or
+`panic_count`'s slow path (`panicZ` false). -/
+def deadC (cs : List (SBool × Bool)) : Bool :=
+  cs.contains (onceTq, true) || cs.contains (oncePq, true) || cs.contains (panicZ, false)
+
+omit [Host] in
+theorem inRange_off {b : BitVec 64} {o i n : Nat} (h : o + i < n) :
+    InRange b n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_assoc, BitVec.add_comm b, BitVec.add_sub_cancel, BitVec.toNat_add, BitVec.toNat_ofNat,
+    BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.lt_of_le_of_lt (Nat.add_le_add (Nat.mod_le _ _) (Nat.mod_le _ _)) h)
+
+omit [Host] in
+/-- **The statics as at a ready pool** in every phase: `TOPOLOGY`'s and `POOL`'s `Once` words `0`,
+no thread panicking. -/
+theorem QPl.statics {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T pool wp cell sc a i σ d) :
+    WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧ NoPanic d := by
+  obtain ⟨h1, -⟩ := h
+  split at h1
+  · obtain ⟨_, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩ := h1
+    exact ⟨ht, hp8, hnp⟩
+  · obtain ⟨d0, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -, -, hst, -⟩ := h1
+    refine ⟨ht.of_agree fun j hj => hst _ (.inr (.inl (.inl (inRange_off (by
+        simp only [ProverX64V3Clmul.Runtime.topoBytes]; omega))))),
+      hp8.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inl (inRange_off (by
+        simp only [ProverX64V3Clmul.Runtime.poolStaticBytes]; omega)))))),
+      hnp.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inr ?_))))⟩
+    rw [show addrOf globalPanicCountLabel + BitVec.ofNat 64 j =
+      addrOf globalPanicCountLabel + BitVec.ofNat 64 0 + BitVec.ofNat 64 j by simp]
+    exact inRange_off (by omega)
+
+omit [Host] in
+/-- A load of `n ≤ 8` bytes holding the word `0`. -/
+theorem load_zero {env : Env} {r off n : Nat} (hn : n ≤ 8)
+    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n 0) : env.load r off n = 0 := by
+  rw [Env.load_of_bytesAt (bs := List.replicate n 0) (by simp) fun i hi => by
+    rw [ProverAsm.Runtime.WordAt.byte h (by simpa using hi)]
+    have : i < n := by simpa using hi
+    rw [List.getElem?_replicate_of_lt this]
+    simp]
+  interval_cases n <;> decide
+
+/-- **A leaf of `Q` under a condition no leaf meets** (`deadC`: a `OnceLock` setup's branch or
+`panic_count`'s slow path) is not taken: the pool's phase keeps the statics as at a ready pool
+(`QPl.statics`). -/
+theorem q_leafDead {A : Cut2} (hAs : stdB A = true) {kr : Script (List E × List E)} {sp : Sponge}
+    {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X A g st)
-    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hS : stFree none Sy = true)
-    {j r : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
-    (hw : run code jumpTargets [] j Sy = some [⟨cs, S', .call l r⟩]) (hl : l ∈ stopEntries)
-    (hpc : st'.pc = Host.addrOf (k + j)) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held Xc Bs) st' :=
-  (panic_walk hp hA.wf hS hw hpc hm).mono fun _ h => .inl ⟨l, hl, h⟩
+    {cs : List (SBool × Bool)} (hc : CondsOk (A.envAt k g st.data) cs) (hd : deadC cs = true) : False := by
+  obtain ⟨σ, hσ⟩ := hA.p.2.rt
+  obtain ⟨ht, hp8, hnp⟩ := QPl.statics hσ.2.2.2.1
+  have hS := std_of hAs
+  have hT := hS.const_base rfl hA.m 11 (by decide)
+  have hP := hS.const_base rfl hA.m 12 (by decide)
+  have hG := hS.const_base rfl hA.m 13 (by decide)
+  have e0 : (A.envAt k g st.data).load 21 16 4 = 0 := load_zero (by decide) (by
+    rw [show (21 : Nat) = 10 + 11 from rfl, hT]; exact ht)
+  have e1 : (A.envAt k g st.data).load 22 8 4 = 0 := load_zero (by decide) (by
+    rw [show (22 : Nat) = 10 + 12 from rfl, hP]; exact hp8)
+  have e2 : (A.envAt k g st.data).load 23 0 8 = 0 := load_zero (by decide) (by
+    rw [show (23 : Nat) = 10 + 13 from rfl, hG, BitVec.add_zero]; exact hnp)
+  simp only [deadC, Bool.or_eq_true, List.contains_iff_mem] at hd
+  rcases hd with (h | h) | h
+  · have := mem_of_allOf hc h
+    simp only [onceTq, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, e0] at this
+    exact absurd this (by decide)
+  · have := mem_of_allOf hc h
+    simp only [oncePq, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, e1] at this
+    exact absurd this (by decide)
+  · have := mem_of_allOf hc h
+    simp only [panicZ, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, e2] at this
+    exact absurd this (by decide)
+
+/-- `coarsen`'s push's new capacity: `1` from an empty `Vec`, else twice its capacity (ghost 240). -/
+def newCap : Sym :=
+  .ite (.cmp .eq .W64 (.bin .and .W64 (.var 240) (.var 240)) (.lit 0)) (.lit 1) (.bin .add .W64 (.var 240) (.var 240))
+
+/-- **`RawVec`'s capacity overflow** (the branch to 8724): the new capacity (`newCap`) at least
+`2^59 - 1`, the most `16`-byte elements a block of `isize::MAX` bytes holds. -/
+def capOver : SBool :=
+  .and (.not (.cmp .ult .W64 newCap (.lit 576460752303423487)))
+    (.not (.cmp .eq .W64 newCap (.lit 576460752303423487)))
+
+omit [Host] in
+/-- **No capacity overflow** with a capacity of at most `2^57`. -/
+theorem capOver_false {env : Env} (h : (env.vars 240).toNat ≤ 2 ^ 57) : capOver.eval env = false := by
+  have hlt : (newCap.eval env).toNat < 576460752303423487 := by
+    simp only [newCap, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+    split
+    · simp
+    · rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]
+      omega
+  have hu : (CmpOp.apply .ult .W64 (newCap.eval env) (BitVec.ofNat 64 576460752303423487)) = true := by
+    simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq]
+    exact hlt
+  simp only [capOver, SBool.eval, Sym.eval]
+  rw [hu]
+  rfl
+
+/-- The `Vec`'s length (ghost 241) not its capacity (240): the push's branch past the growth. -/
+def lenCap : SBool := .not (.cmp .eq .W64 (.var 241) (.var 240))
+
+/-- **A leaf past `RawVec`'s capacity overflow is not taken**: its conditions (`capOver`, then the
+length the capacity, `lenCap` false) fail when `A`'s own facts bound the `Vec`'s length (ghost 241)
+below `2^57` (`hlen`). -/
+theorem q_leafCap {A : Cut2} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
+    {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X A g st)
+    (hlen : ∀ σr g d, X σr g d → (g 241).toNat < 2 ^ 57) {cs : List (SBool × Bool)}
+    (hc : CondsOk (A.envAt k g st.data) ((capOver, true) :: (lenCap, false) :: cs)) : False := by
+  obtain ⟨_, hσ⟩ := hA.p.2.rt
+  have hl := hlen _ _ _ hσ.2.2.2.2.2.2.2
+  have he : g 241 = g 240 := by
+    have h2 := hc.2.1
+    simp only [lenCap, SBool.eval, Sym.eval, CmpOp.apply, low_W64, Bool.not_eq_false',
+      beq_iff_eq] at h2
+    exact h2
+  have h := capOver_false (env := A.envAt k g st.data) (show (g 240).toNat ≤ 2 ^ 57 by rw [← he]; omega)
+  rw [hc.1] at h
+  cases h
 
 end
 

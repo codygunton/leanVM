@@ -47,13 +47,14 @@ def StoresLevel (s : List E) (T : Array E) : Prop :=
 
 /-- **The leaves `l` are those of the product tree of `P`**, `2^D` leaves: `values` stores the leaf level,
 `fours` and `sixteens` the levels two and four above it (`treeLayers`) when the tree has them, and `ones` are
-sorted, disjoint, nonempty runs of leaves that are the identity. -/
+sorted, disjoint, nonempty runs of leaves that are the identity, inside the `2^D` leaf positions (as the Rust
+caller's runs of leaf indices are: a padded block's rows to its end, `leaf.rs`'s `ones`). -/
 def LeavesOf (P : Array E) (D : Nat) (l : LeafVecs) : Prop :=
   P.size = 2 ^ D ∧ StoresLevel l.values P ∧
     (2 ≤ D → StoresLevel l.fours ((treeLayers D P).getD 2 #[])) ∧
     (4 ≤ D → StoresLevel l.sixteens ((treeLayers D P).getD 4 #[])) ∧
     l.ones.Pairwise (fun r r' ↦ r.2 ≤ r'.1) ∧
-    ∀ r ∈ l.ones, r.1 < r.2 ∧ ∀ p, r.1 ≤ p → p < r.2 → P.getD p 1 = 1
+    ∀ r ∈ l.ones, r.1 < r.2 ∧ r.2 ≤ 2 ^ D ∧ ∀ p, r.1 ≤ p → p < r.2 → P.getD p 1 = 1
 
 /-- The batched GKR's run on the trees of the leaves `P 0`, `P 1`, `P 2`, `2^D` each: the point and the leaves'
 values there (`gkrA`'s, without the third root). -/

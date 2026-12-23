@@ -80,7 +80,7 @@ theorem leavesOk_of {P : Array E} {D : Nat} {l : LeafVecs} (h : LeavesOf P D l) 
     ProverAsm.Model.Gkr.LeavesOk P D (toLeaves l) := by
   obtain ⟨hsize, hv, h4, h16, hpw, hones⟩ := h
   refine ⟨hsize, levelRep_of hv, fun hD ↦ ?_, fun hD ↦ ?_, ⟨hpw, fun r hr ↦ (hones r hr).1⟩,
-    fun r hr ↦ (hones r hr).2⟩
+    fun r hr ↦ (hones r hr).2.2⟩
   · have := levelRep_of (h4 hD)
     rwa [ProverAsm.Model.Gkr.getD_treeLayers D P 2 hD] at this
   · have := levelRep_of (h16 hD)
