@@ -16,7 +16,7 @@ step to `m` and the call composed (`opStep_of_err`); the rows kept by the call, 
 none of their bytes.
 
 `ExecError::new` reads the program's sites and the strings, which `Mid`'s step keeps
-(`HCore.sitesOff_step`, `HCore.errConstsAt_step`).
+(`PieceCore.sitesOff_step`, `PieceCore.errConstsAt_step`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back

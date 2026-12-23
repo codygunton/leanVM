@@ -137,30 +137,52 @@ theorem scratchRet_callee (hrsp : rspOf m = c.R) {p : BitVec 64}
   rw [hrsp, c.win_eq, show c.hS + 8 + 8 = c.hS + 16 by omega] at hp
   exact hp
 
-/-- **The loop across a handler's run.** From the loop at `s` at `m` (`On`), a run on the
-segment's machine and the rows' tables (`OpStep`, with `S = hS + 8`, the run's own writes `W` the
-callees' stack or the frame) to `m'`, the rows' tables `rs'` in place there (`RowsAt`), handing out
-the blocks `eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals,
-`next_free` and the step count kept, the run's `fp` at `124`; the run `r'` keeping `next_free`, the
-step count, the streams and the bytecode counts: the loop holds the state after the run, the run
-is a step of the loop handing out `eb`, and no block of `eb` is one the loop keeps (the taken
-streams', the counts', the Keccak steps'). -/
-theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {mem' : SegMem GPow}
+omit [Kraken.Labels] in
+/-- Two different members of a pairwise apart list are apart. -/
+theorem pairwise_apart {l : List Region} (hl : l.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2)
+    {a b : Region} (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : Apart a.1 a.2 b.1 b.2 := by
+  induction l with
+  | nil => cases ha
+  | cons x l ih =>
+    rw [List.pairwise_cons] at hl
+    rcases List.mem_cons.1 ha with ha | ha <;> rcases List.mem_cons.1 hb with hb | hb
+    · exact absurd (ha.trans hb.symm) hne
+    · rw [ha]
+      exact hl.1 b hb
+    · rw [hb]
+      exact Or.symm (hl.1 a ha)
+    · exact ih hl.2 ha hb
+
+/-- **The loop across a handler's run that may also write in the taken streams' block.** From the
+loop at `s` at `m` (`On`), a run on the segment's machine and the rows' tables (`OpStep`, with
+`S = hS + 8`, the run's own writes `W` the callees' stack, the frame or `X`, bytes of the taken
+streams' block) to `m'`, the rows' tables `rs'` in place there (`RowsAt`), handing out the blocks
+`eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals, `next_free` and the
+step count kept, the run's `fp` at `124`; the run `r'` keeping `next_free`, the step count and the
+streams' count; the taken parts (`TakenAt`) at `r'` wherever memory kept the streams' block off
+`X`, the counts' block and the shared reads: the loop holds the state after the run, the run is a
+step of the loop handing out `eb`, and no block of `eb` is one the loop keeps (the taken streams',
+the counts', the Keccak steps'). -/
+theorem On.of_opStepT (h : On c s m) {X W : BitVec 64 → Prop}
+    (hX : ∀ p, X p → InRegions (s.hs.block 40) p) {σ' : RtState} {mem' : SegMem GPow}
     {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
     (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
       (rowBlocks s.rs) σ' h' mem' tb' (rowBlocks rs' ++ eb) m m')
-    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p)
+    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p ∨ X p)
     (hra : RowsAt σ' m'.dmem c.R mem'.seg rs') (heb : ∀ b ∈ eb, 0 < b.2)
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
     (hkeep : ∀ p, slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p →
       m'.dmem.get? p = m.dmem.get? p)
     {r' : Run} (hfp : WordAt m'.dmem (c.slot 124) 4 r'.fp)
-    (hr' : r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
-      r'.bytecodeCount = s.r.bytecodeCount) :
+    (hr' : r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧
+      r'.streams.size = s.r.streams.size)
+    (htk' : (∀ p, (InRegions (s.hs.block 40) p ∧ ¬ X p) ∨ InRegions (s.hc.block 4) p ∨
+      c.K.reads p → m'.dmem.get? p = m.dmem.get? p) →
+      TakenAt c (s.afterOp σ' mem' r' h' tb' rs') m'.dmem) :
     On c (s.afterOp σ' mem' r' h' tb' rs') m' ∧
       Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
       ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
-  obtain ⟨hnf, hst, hstr, hcnt⟩ := hr'
+  obtain ⟨hnf, hst, hsz⟩ := hr'
   set s' := s.afterOp σ' mem' r' h' tb' rs' with hs'
   have H := h.held
   have O := h.on
@@ -197,6 +219,29 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
     rcases List.mem_append.1 hr with hr | hr
     · exact h12' r hr b hb
     · exact (h123 b (List.mem_append_right _ hb) r hr).symm
+  -- The taken streams' block apart from the fixed regions, the counts' and the Keccak steps'
+  -- blocks, so that what `X` writes misses them.
+  have hsApart : ∀ b ∈ s.hs.block 40, ∀ r ∈ c.fixedRegs ++ (s.hc.block 4 ++ s.lb),
+      Apart r.1 r.2 b.1 b.2 := by
+    have e : s.blocks = ((s.hs.block 40 ++ s.hc.block 4) ++ rowBlocks s.rs) ++ s.lb := rfl
+    have hp := hpwB
+    rw [e] at hp
+    obtain ⟨h12, -, h123⟩ := List.pairwise_append.1 hp
+    obtain ⟨h1, -, -⟩ := List.pairwise_append.1 h12
+    obtain ⟨-, -, hx⟩ := List.pairwise_append.1 h1
+    intro b hb r hr
+    rcases List.mem_append.1 hr with hr | hr
+    · exact (List.pairwise_append.1 hpw).2.2 r (List.mem_append_left _ hr) b (LS.hs_blocks hb)
+    rcases List.mem_append.1 hr with hr | hr
+    · exact apart_comm (hx b hb r hr)
+    · exact apart_comm (h123 b (List.mem_append_left _ (List.mem_append_left _ hb)) r hr)
+  have notXa : ∀ {r : Region}, NoWrap r.1 r.2 → (∀ b ∈ s.hs.block 40, Apart r.1 r.2 b.1 b.2) →
+      ∀ p, InRange r.1 r.2 p → ¬ X p := fun hnw hap p hp hx ↦ by
+    obtain ⟨b, hb, hpb⟩ := hX p hx
+    exact not_inRange_of_apart' hnw (hnwR b (hmemB (LS.hs_blocks hb))) (hap b hb) hp hpb
+  have notXr : ∀ p, (∀ q ∈ s.regions c, ¬ InRange q.1 q.2 p) → ¬ X p := fun p hno hx ↦ by
+    obtain ⟨b, hb, hpb⟩ := hX p hx
+    exact hno b (hmemB (LS.hs_blocks hb)) hpb
   -- The segment's regions but its blocks: before them, and the g-power table's after.
   set segA : List Region := (c.sa, segBytes) :: (c.ga, gpowBytes) :: (c.pgt, 8 * c.n) ::
     pageRegs c.pg c.n with hsegA
@@ -316,8 +361,8 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
         exact oldB_not_newB hp ((newK b (hmemT hbn)).2.2 p hpb)
   have keep : ∀ p, OldB s.σ m o p → ¬ InRange c.sa segBytes p →
       (∀ i < c.n, ¬ InRange (c.pg i) (cellBytes * pageCells) p) → ¬ TableMem s.tb p →
-      ¬ c.inFrame p → ¬ c.calleeStack p → m'.dmem.get? p = m.dmem.get? p := by
-    intro p hp hsa hpg hTb hF hS
+      ¬ c.inFrame p → ¬ c.calleeStack p → ¬ X p → m'.dmem.get? p = m.dmem.get? p := by
+    intro p hp hsa hpg hTb hF hS hXp
     refine hs.frame.2.2.2.1 p fun hh ↦ ?_
     rcases hh with h1 | ((h1 | h1 | h1) | h1 | h1 | h1) | h1 | h1
     · exact hp.1 h1
@@ -335,16 +380,17 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
           have := Nat.mod_lt kc (show 0 < pageCells by decide)
           simp only [cellBytes] at *; omega) hin)
     · exact notTab' p hp hTb h1
-    · rcases hW p h1 with h2 | h2
+    · rcases hW p h1 with h2 | h2 | h2
       · exact hS (scratchRet_callee h.rsp h2)
       · exact hF h2
+      · exact hXp h2
     · exact hp.2.2 (inRegions_or (.inr h1))
     · exact hp.2.2 (inRegions_or h1)
     · exact not_isNone_of_isSome hp.2.1 h1
   -- A kept region's bytes: off the segment, the pages, `TABLE`, the frame and the stack.
-  have keepR : ∀ r ∈ c.fixedRegs.tail ++ rest, ∀ p, InRange r.1 r.2 p →
+  have keepR : ∀ r ∈ c.fixedRegs.tail ++ rest, ∀ p, InRange r.1 r.2 p → ¬ X p →
       m'.dmem.get? p = m.dmem.get? p := by
-    intro r hr p hp
+    intro r hr p hp hXp
     have hr' : r ∈ c.fixedRegs ++ s.blocks := by
       rcases List.mem_append.1 hr with hr | hr
       · exact List.mem_append_left _ (List.mem_of_mem_tail hr)
@@ -375,7 +421,7 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
           (hcross q (List.mem_append_right _ hq) r hr').symm hp hpq
     refine keep p hold (hoff _ List.mem_cons_self)
       (fun i hi ↦ hoff (c.pg i, cellBytes * pageCells) ?_) ?_
-      hoffF ?_
+      hoffF ?_ hXp
     · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_append_left _ (List.mem_append_left _
           (List.mem_map.2 ⟨_, List.mem_range.2 hi, rfl⟩)))))
@@ -440,7 +486,9 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
       fun q hq hpq ↦ H.reads p ⟨q, ownSP hq, hpq⟩ hr
     refine keep p (readsOld p hr) (hno _ List.mem_cons_self)
       (fun i hi ↦ hno _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨_, List.mem_range.2 hi, rfl⟩)))
-      (H.readsOk p hr).2.2.1 (H.reads_off hr) (hstk (H.readsOk p hr).2.2.2)
+      (H.readsOk p hr).2.2.1 (H.reads_off hr) (hstk (H.readsOk p hr).2.2.2) fun hx ↦ by
+        obtain ⟨b, hb, hpb⟩ := hX p hx
+        exact H.reads p ⟨b, ownB (LS.hs_blocks hb), hpb⟩ hr
   -- The read-only data: of the old kind.
   have roOld : ∀ p, SegWalk.RoByte p → OldB s.σ m o p := by
     intro p hp
@@ -464,11 +512,13 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
       (H.stack b (List.mem_append_left _ (LS.rows_blocks hb))) hpb (scratchRet_callee h.rsp hsc)
   have hWro : ∀ p, W p → ¬ SegWalk.RoByte p := by
     intro p hw hro
-    rcases hW p hw with h1 | h1
+    rcases hW p hw with h1 | h1 | h1
     · obtain ⟨x, hin, -, ⟨hnw, hst, -⟩, -⟩ := O.ro hro
       have hT1 := O.rt.1
       exact not_inRange_of_apart' hnw (ProverX64V3Clmul.Execute.SegWalk.stack_noWrap hT1) hst hin h1
     · exact h.frame_not_ro h1 hro
+    · obtain ⟨b, hb, hpb⟩ := hX p h1
+      exact H.regionsRo b (List.mem_append_right _ (LS.hs_blocks hb)) p hpb hro
   have hOn : SegOn c.rt (c.hS + 8) σ' c.sa h' mem' c.pg c.pgt c.ga c.n c.gh tb' m' :=
     O.of_opStep hs (hrsp.trans h.rsp.symm) hdf hWro hR hrbS
   obtain ⟨hF', hlk'⟩ := FrameOk.of_opStep O H.frame H.lookupsOff hs hR hFrb
@@ -535,7 +585,7 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
     obtain ⟨hsa, hpg⟩ := offSeg p hno
     exact keep p ⟨(hby p hp).1, (hby p hp).2, oldO p hno⟩ hsa hpg (notTabOf hnw hoT p hp)
       (hno _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
-      (not_inRange_of_apart' hnw hnwW hst hp)
+      (not_inRange_of_apart' hnw hnwW hst hp) (notXr p hno)
   -- `OffTable` across the run, for a region of the old kind.
   have offOld : ∀ {x : Region}, NoWrap x.1 x.2 → 0 < x.2 → Mapped m.dmem x.1 x.2 →
       (∀ p, InRange x.1 x.2 p → OldB s.σ m o p) → OffTable s.tb [x] → OffTable tb' [x] :=
@@ -622,6 +672,7 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
     obtain ⟨hsa, hpg⟩ := offSeg q hno
     exact keep q ⟨h1, SitesAt.foot_mapped H.sites.1 hq, oldO q hno⟩ hsa hpg h3
       (hno _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))) (hstk h4)
+      (notXr q hno)
   have hjtpos : ∀ r ∈ segJtRegions, 0 < r.2 := by
     intro r hr
     simp only [segJtRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -679,8 +730,22 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
     exact not_inRange_of_apart' (H.errConsts.2 r hr).1 (hnwR b hbR)
       ((H.errConsts.2 r hr).2.2.1 b hbR) hp hpb
   -- `Held` after the run.
-  have hraK : ∀ p, InRange c.ra runBytes p → m'.dmem.get? p = m.dmem.get? p :=
-    keepR (c.ra, runBytes) (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  -- A fixed region past the frame, or a counts' or Keccak steps' block: off `X`.
+  have notXf : ∀ {r : Region}, r ∈ c.fixedRegs ++ (s.hc.block 4 ++ s.lb) →
+      ∀ p, InRange r.1 r.2 p → ¬ X p := fun hr ↦
+    notXa (hnwR _ (by
+      rcases List.mem_append.1 hr with hr | hr
+      · exact hmemF hr
+      · rcases List.mem_append.1 hr with hr | hr
+        · exact hmemB (LS.hc_blocks hr)
+        · exact hmemB (LS.lb_blocks hr))) fun b hb ↦ hsApart b hb _ hr
+  have hraM : (c.ra, runBytes) ∈ c.fixedRegs.tail :=
+    List.mem_cons_of_mem _ List.mem_cons_self
+  have hlaM : (c.la, 24) ∈ c.fixedRegs.tail :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hraK : ∀ p, InRange c.ra runBytes p → m'.dmem.get? p = m.dmem.get? p := fun p hp ↦
+    keepR (c.ra, runBytes) (List.mem_append_left _ hraM) p hp
+      (notXf (List.mem_append_left _ (List.mem_of_mem_tail hraM)) p hp)
   have hraw : ∀ {o v : Nat}, o + 8 ≤ runBytes → WordAt m.dmem (c.ra + BitVec.ofNat 64 o) 8 v →
       WordAt m'.dmem (c.ra + BitVec.ofNat 64 o) 8 v := fun hon hw ↦ WordAt.of_agreeIn hw hon hraK
   obtain ⟨p0, p8, p16, p24, p32, p40, prs, p240⟩ := H.places
@@ -699,16 +764,13 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
       fun i hi ↦ absurd hi (by simp [emptyRowTable]),
       fun i hi ↦ absurd hi (by simp [emptyRowTable]),
       hn, hcap⟩
-  have htk0 : TakenAt c s m'.dmem := H.taken.agree fun p hp ↦ by
-    rcases hp with ⟨r, hr, hin⟩ | ⟨r, hr, hin⟩ | hp
+  have htk : TakenAt c s' m'.dmem := htk' fun p hp ↦ by
+    rcases hp with ⟨⟨r, hr, hin⟩, hXp⟩ | ⟨r, hr, hin⟩ | hp
     · exact keepR r (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr)))
-        p hin
+        p hin hXp
     · exact keepR r (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hr)))
-        p hin
+        p hin (notXf (List.mem_append_right _ (List.mem_append_left _ hr)) p hin)
     · exact hrd p hp
-  have htk : TakenAt c s' m'.dmem := by
-    unfold TakenAt at htk0 ⊢
-    simpa only [hs', LS.afterOp, hstr, hcnt] using htk0
   have hHeld : Held c s' m'.dmem :=
     { frame := hF'
       lookupsOff := hlk'
@@ -736,9 +798,10 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
               · exact H.emptyOff e he0 q (List.mem_append_right _ hq)) r (hmemN hr)
       rowsTable := rowsTable'
       lanes := c.LK.lanes_frame _ _ _ _ _ H.lanes fun p hp ↦ hp.elim
-        (keepR (c.la, 24) (List.mem_append_left _
-          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) p)
+        (fun hp ↦ keepR (c.la, 24) (List.mem_append_left _ hlaM) p hp
+          (notXf (List.mem_append_left _ (List.mem_of_mem_tail hlaM)) p hp))
         fun ⟨b, hb, hpb⟩ ↦ keepR b (List.mem_append_right _ (List.mem_append_right _ hb)) p hpb
+          (notXf (List.mem_append_right _ (List.mem_append_right _ hb)) p hpb)
       places := ⟨by simpa using hraw (o := 0) (by decide) (by simpa using p0),
         hraw (o := 8) (by decide) p8, hraw (o := 16) (by decide) p16,
         hraw (o := 24) (by decide) p24, hraw (o := 32) (by decide) p32,
@@ -750,6 +813,7 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
       plan := H.plan_agree hrd
       lists := listsAt_agree H.plan H.lists H.planReads hrd
       planReads := H.planReads
+      refs := refsOk_agree H.planReads hrd H.refs
       sites := ⟨SitesAt.of_foot H.sites.1 hsites, fun q hq ↦ by
         have hq' : sitesFoot m.dmem (BitVec.ofNat 64 c.ph.program.toNat) q :=
           sitesFoot_of_agree hsites hq
@@ -858,7 +922,7 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
               rwa [h.rsp, c.win_eq, show c.hS + 8 + 8 = c.hS + 16 by omega] at this
         · exact H.stack r (List.mem_append_right _ hr) }
   have hsl : Slots c s' m'.dmem :=
-    h.slots.agree (by simp only [hs', LS.afterOp, slotWords, hstr]) rfl fun p hp ↦ hkeep p (.inl hp)
+    h.slots.agree (by simp only [hs', LS.afterOp, slotWords, hsz]) rfl fun p hp ↦ hkeep p (.inl hp)
   have hOn' : On c s' m' :=
     { rsp := hrsp
       align := h.align
@@ -933,11 +997,12 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
   · rcases hp with h1 | h1 | h1 | h1
     · exact .inl (.inr (.inl h1))
     · exact .inl (.inr (.inr (.inl h1)))
-    · rcases hW p h1 with h2 | h2
+    · rcases hW p h1 with h2 | h2 | h2
       · rcases split p h2 with h3 | h3
         · exact .inl (.inr (.inr (.inr h3)))
         · exact .inl (.inl ⟨frameReg c.R, List.mem_cons_self, h3⟩)
       · exact .inl (.inl ⟨frameReg c.R, List.mem_cons_self, h2⟩)
+      · exact .inr (.inr (inRegions_mono (fun _ ↦ LS.hs_blocks) (hX p h2)))
     · exact .inr (.inr (inRegions_mono (fun _ ↦ LS.rows_blocks) h1))
   · constructor
     · intro hb
@@ -972,6 +1037,39 @@ theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {me
         rcases List.mem_append.1 hr with hr | hr
         · exact .inl ⟨r, hr, hpr⟩
         · exact .inr ⟨r, LS.rows_blocks hr, hpr⟩
+
+/-- **The loop across a handler's run.** From the loop at `s` at `m` (`On`), a run on the
+segment's machine and the rows' tables (`OpStep`, with `S = hS + 8`, the run's own writes `W` the
+callees' stack or the frame) to `m'`, the rows' tables `rs'` in place there (`RowsAt`), handing out
+the blocks `eb` beside them; RSP `R`, the direction flag clear, R15 kept; the fixed locals,
+`next_free` and the step count kept, the run's `fp` at `124`; the run `r'` keeping `next_free`, the
+step count, the streams and the bytecode counts: the loop holds the state after the run, the run
+is a step of the loop handing out `eb`, and no block of `eb` is one the loop keeps (the taken
+streams', the counts', the Keccak steps'). `On.of_opStepT` with no write in the streams' block. -/
+theorem On.of_opStep (h : On c s m) {W : BitVec 64 → Prop} {σ' : RtState} {mem' : SegMem GPow}
+    {h' : SegHdrs} {tb' : Option GPowHdr} {rs' : Nat → RowTable} {eb : List Region}
+    (hs : OpStep c.rt (c.hS + 8) s.σ c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb W
+      (rowBlocks s.rs) σ' h' mem' tb' (rowBlocks rs' ++ eb) m m')
+    (hW : ∀ p, W p → scratchRet m (c.hS + 8) p ∨ c.inFrame p)
+    (hra : RowsAt σ' m'.dmem c.R mem'.seg rs') (heb : ∀ b ∈ eb, 0 < b.2)
+    (hrsp : rspOf m' = c.R) (hdf : m'.df = false) (hr15 : reg m' .r15 = reg m .r15)
+    (hkeep : ∀ p, slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p →
+      m'.dmem.get? p = m.dmem.get? p)
+    {r' : Run} (hfp : WordAt m'.dmem (c.slot 124) 4 r'.fp)
+    (hr' : r'.nextFree = s.r.nextFree ∧ r'.steps = s.r.steps ∧ r'.streams = s.r.streams ∧
+      r'.bytecodeCount = s.r.bytecodeCount) :
+    On c (s.afterOp σ' mem' r' h' tb' rs') m' ∧
+      Step c s (s.afterOp σ' mem' r' h' tb' rs') eb m m' ∧
+      ∀ b ∈ eb, b ∉ s.hs.block 40 ++ s.hc.block 4 ++ s.lb := by
+  obtain ⟨hnf, hst, hstr, hcnt⟩ := hr'
+  refine h.of_opStepT (X := fun _ ↦ False) (fun _ hx ↦ hx.elim) hs
+    (fun p hp ↦ (hW p hp).imp_right .inl) hra heb hrsp hdf hr15 hkeep hfp
+    ⟨hnf, hst, by rw [hstr]⟩ fun hag ↦ ?_
+  have htk0 : TakenAt c s m'.dmem := h.held.taken.agree fun p hp ↦ hag p (by
+    rcases hp with hp | hp | hp
+    exacts [.inl ⟨hp, fun hx ↦ hx⟩, .inr (.inl hp), .inr (.inr hp)])
+  unfold TakenAt at htk0 ⊢
+  simpa only [LS.afterOp, hstr, hcnt] using htk0
 
 end
 
