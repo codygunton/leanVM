@@ -14,8 +14,8 @@ The terms `Pow.Walks` names, evaluated:
 - `muS_eval`: `μ = max(ceilLog w, floor)` from the word's halves (ghosts 53, 54) and `floor`
   (ghost 62): `cl = 128 - clz(w - 1)` is `log2 (w - 1) + 1` (`CeilLog.cl_apply`);
 - `cellS_eval`, `cellC_eval`, `zeroC_eval`: the destination's cell, its test, `μ = 0`;
-- `bitC_eval`, `half_eval`, `doneC_eval`, `resS_eval`, `sq_eval`: one turn of `F64::pow`'s loop
-  (`Pool.GPowers.powAcc`), the exponent below `2^64` with a zero high word.
+- `bitC_eval`, `half_eval`, `doneC_eval` (`Execute.GPowLoop`'s), `resS_eval`, `sq_eval`: one turn
+  of `F64::pow`'s loop (`Pool.GPowers.powAcc`), the exponent below `2^64` with a zero high word.
 
 `cl_apply` and the flags' lemmas are `Execute.CeilLog`'s, shared with `walk::<Mem>`'s handler.
 -/
@@ -147,31 +147,21 @@ theorem zeroC_eval {mu : Nat} (h75 : env.vars 75 = BitVec.ofNat 64 mu) (hmu : mu
   simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Nat.and_self]
   omega
 
-/-- **The exponent's low bit is clear** (ghost 24). -/
+/-- **The exponent's low bit is clear** (ghost 24, `GPowLoop.bitT_eval`). -/
 theorem bitC_eval {e : Nat} (h24 : env.vars 24 = BitVec.ofNat 64 e) :
-    bitC.eval env = decide (e % 2 = 0) := by
-  simp only [bitC, SBool.eval, Sym.eval, h24]
-  exact Pool.GPowers.bit0_apply e
+    bitC.eval env = decide (e % 2 = 0) :=
+  GPowLoop.bitT_eval (x := .var 24) h24
 
 /-- **The halving** of an exponent `e < 2 ^ 64` (ghost 24, its high word, ghost 25, zero). -/
 theorem half_eval {e : Nat} (h24 : env.vars 24 = BitVec.ofNat 64 e) (hlt : e < 2 ^ 64)
     (h25 : env.vars 25 = 0#64) :
-    loS.eval env = BitVec.ofNat 64 (e / 2) ∧ hiS.eval env = 0#64 := by
-  have hs : shiftCount .W64 (BitVec.ofNat 64 1) = 1 := rfl
-  refine ⟨?_, ?_⟩
-  · simp only [loS, Sym.eval, h24, h25]
-    rw [Pool.GPowers.shrd_zero, Pool.GPowers.half_apply e hlt]
-  · simp only [hiS, Sym.eval, BinOp.apply, h25, hs, low_W64, ext_W64]
-    rfl
+    loS.eval env = BitVec.ofNat 64 (e / 2) ∧ hiS.eval env = 0#64 :=
+  GPowLoop.half_evalT (x := .var 24) (y := .var 25) h24 hlt h25
 
 /-- **The end test** after halving an exponent `e < 2 ^ 64` (high word zero). -/
 theorem doneC_eval {e : Nat} (h24 : env.vars 24 = BitVec.ofNat 64 e) (hlt : e < 2 ^ 64)
-    (h25 : env.vars 25 = 0#64) : doneC.eval env = decide (e / 2 = 0) := by
-  obtain ⟨hl, hh⟩ := half_eval h24 hlt h25
-  simp only [doneC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hl, hh, low_W64, ext_W64,
-    BitVec.or_zero]
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
-    BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    (h25 : env.vars 25 = 0#64) : doneC.eval env = decide (e / 2 = 0) :=
+  GPowLoop.doneT_eval (x := .var 24) (y := .var 25) h24 hlt h25
 
 /-- **The result after a turn**: times the base (ghost 26) at a set bit. -/
 theorem resS_eval (set : Bool) :
@@ -186,25 +176,6 @@ theorem resS_eval (set : Bool) :
 theorem sq_eval : (ProverX64V3Clmul.Field.Inv.sqT (.var 26)).eval env = square64 (env.vars 26) := by
   rw [ProverX64V3Clmul.Field.Inv.eval_sqT, ProverX64V3Clmul.Field.Inv.sqP_eq]
   rfl
-
-end
-
-/-! ## The power -/
-
-public section
-
-/-- **`g^μ`'s word** is `F64::pow`'s loop from `1` and `2`. -/
-theorem kOf_pow_g (e : Nat) : ProverAsm.FieldE.kOf (powAcc 1#64 2#64 e) = LeanVM.Parameters.g ^ e := by
-  rw [Pool.GPowers.kOf_powAcc]
-  show (1 : LeanVM.Parameters.K) * _ = _
-  rw [one_mul]
-  rfl
-
-/-- **One turn**: at a set low bit the result times the base, the base squared, the exponent
-halved. -/
-theorem powAcc_turn (r b : BitVec 64) {e : Nat} (he : e ≠ 0) :
-    powAcc r b e = powAcc (if e % 2 = 1 then mul64 r b else r) (square64 b) (e / 2) :=
-  Pool.GPowers.powAcc_pos r b he
 
 end
 

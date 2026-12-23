@@ -65,13 +65,6 @@ theorem put_inLim {env : Env} {p : BitVec 64} (h : InLim env Put.exit.dirty p) :
 omit [Host] in
 theorem powDDirty : ObsKit.DirtyIn Pow.powD.dirty fwRs = true := by decide
 
-omit [Host] in
-/-- `g^μ`'s word is `F64::pow`'s loop from `1` and `2`. -/
-theorem lane_pow (mu : Nat) :
-    (ofK (g ^ mu)).c0.lane.toBitVec = ProverX64V3Clmul.Pool.GPowers.powAcc 1#64 2#64 mu := by
-  rw [← Pow.kOf_pow_g]
-  rfl
-
 /-- **From `g^μ`'s end** (`powD`, the cell `fp + dst` below `MAX_CELLS`): `put(fp + dst, g^μ)`,
 the next hint with the machine `s'.put (fp + dst) (ofK (g^μ))`, or a stop entry. -/
 theorem put_done (hp : Placed code k) (hO : OverSpec c.rt c.S)
@@ -120,7 +113,7 @@ theorem put_done (hp : Placed code k) (hO : OverSpec c.rt c.S)
       osOk := fun _ h ↦ by cases h }
   have S : Put.StartAt (putX c dst mu σ1 h1 s' tb1 d) :=
     { rbx := (hA.m.regs .rbx (.var 74) (by decide)).trans ho.cell
-      r14 := (hA.m.regs .r14 (.var 28) (by decide)).trans (h28.trans (lane_pow mu).symm)
+      r14 := (hA.m.regs .r14 (.var 28) (by decide)).trans (h28.trans (PowKit.lane_pow mu).symm)
       segW := hsa
       df := hdf
       ex := rfl

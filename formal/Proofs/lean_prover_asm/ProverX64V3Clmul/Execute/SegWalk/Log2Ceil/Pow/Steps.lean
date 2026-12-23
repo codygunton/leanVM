@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Log2Ceil.Pow.Setup
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Err
 public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Move
+public import ProverX64V3Clmul.Execute.SegWalk.PowKit
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -13,7 +14,7 @@ Over the piece `X c w fl dst` (`Pow.Setup`), the machine stepped to `s'` at ever
 - `ends_run`: from the word's end, the destination's cell `fp + dst` below `MAX_CELLS` and `μ`
   (`mu_at`), or `ExecError::new` (`OutOfMemory`) and the error exit 9593 with the error's first 12
   bytes in RAX and EBX;
-- `powH_run`: the power's loop, by the exponent's size: `F64::pow`'s `powAcc` kept;
+- `powH_run`: the power's loop (`PowKit.pow_run`, `GPowLoop`'s loop over the cut `powH`);
 - `mu_run`: from `μ`, `g^μ`'s word (`powAcc 1 2 μ`) in ghost 28 at the power's end (`powD`).
 -/
 
@@ -216,14 +217,6 @@ theorem ends_run (T : PCtxOk k c w fl dst s') {g : Nat → BitVec 64} {st : Mach
 /-! ## The power -/
 
 omit [Host] in
-theorem σL_none (set : Bool) : ∀ j, KeptG j → (σL set).lookup j = none :=
-  lookup_none (ks := [24, 25, 26, 28]) rfl (by decide)
-
-omit [Host] in
-theorem σO_none (set : Bool) : ∀ j, KeptG j → (σO set).lookup j = none :=
-  lookup_none (ks := [28]) rfl (by decide)
-
-omit [Host] in
 theorem σH0_none : ∀ j, KeptG j → σH0.lookup j = none :=
   lookup_none (ks := [24, 25, 26, 28]) rfl (by decide)
 
@@ -232,98 +225,32 @@ theorem σD0_none : ∀ j, KeptG j → σD0.lookup j = none :=
   lookup_none (ks := [28]) rfl (by decide)
 
 /-- **The power's loop** from its head with the exponent `e > 0` below `2^32`: at the power's end
-with `g^μ`'s word, or a stop entry. -/
+with `g^μ`'s word, or a stop entry (`PowKit.pow_run`). -/
 theorem powH_run (T : PCtxOk k c w fl dst s') {mu : Nat} :
     ∀ e, ∀ {g : Nat → BitVec 64} {st : MachineState}, 0 < e → e < 2 ^ 32 →
       At2 k c.m0 8 (Out c) NoH powH (PH c w fl dst s' mu e) g st →
       Eventually (step1 Host.exe) (fun st' ↦ AtP k (X c w fl dst) powD (PD c w fl dst s' mu) st' ∨
         AtStop st') st := by
-  intro e
-  induction e using Nat.strongRecOn with
-  | ind e ih =>
-  intro g st he0 he hA
+  intro e g st he0 he hA
   obtain ⟨hP, h24, h25, hinv⟩ := hA.p
-  have hg := hP.1
-  have hd := doneC_eval (env := powH.envAt k g st.data) h24 (by omega) h25
-  have hb := bitC_eval (env := powH.envAt k g st.data) h24
-  have hh := half_eval (env := powH.envAt k g st.data) h24 (by omega) h25
-  -- One turn of `powAcc`.
-  have turn : ∀ set : Bool, (set = true ↔ e % 2 = 1) →
-      powAcc ((resS set).eval (powH.envAt k g st.data))
-        ((ProverX64V3Clmul.Field.Inv.sqT (.var 26)).eval (powH.envAt k g st.data)) (e / 2) =
-        powAcc 1#64 2#64 mu := fun set hs ↦ by
-    rw [resS_eval, sq_eval, ← hinv, powAcc_turn (g 28) (g 26) (e := e) (by omega)]
-    show powAcc (if set then mul64 (g 28) (g 26) else g 28) (square64 (g 26)) (e / 2) =
-      powAcc (if e % 2 = 1 then mul64 (g 28) (g 26) else g 28) (square64 (g 26)) (e / 2)
-    by_cases h1 : e % 2 = 1
-    · have hs1 : set = true := hs.2 h1
-      simp only [hs1, h1, ↓reduceIte]
-    · have hs1 : set = false := by
-        cases set
-        · rfl
-        · exact absurd (hs.1 rfl) h1
-      simp only [hs1, h1, Bool.false_eq_true, ↓reduceIte]
-  have hgL : ∀ set, Gh (X c w fl dst) (gOf (σL set) (powH.envAt k g st.data)) :=
-    fun set ↦ hg.over X_exOk (σL_none set)
-  have hgO : ∀ set, Gh (X c w fl dst) (gOf (σO set) (powH.envAt k g st.data)) :=
-    fun set ↦ hg.over X_exOk (σO_none set)
-  -- To the head again: the halved exponent.
-  have toH : ∀ (set : Bool), (set = true ↔ e % 2 = 1) → 0 < e / 2 → ∀ {S : SState}
-      {st' : MachineState}, edgeOk2 (σL set) powH powH 4 S [] = true →
-      powH.dirty.all (covered (σL set) [] powH powH) = true →
-      Match (powH.envAt k g st.data) S st'.data → st'.pc = Host.addrOf (k + powH.i) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtP k (X c w fl dst) powD (PD c w fl dst s' mu) st' ∨
-        AtStop st') st' := fun set hs hpos S st' hok hcov hm hpc ↦
-    ih (e / 2) (by omega) (by omega) (by omega)
-      (PutKit.frame_leaf T.L (A := powH) (B := powH) (restA := [(50, 24), (69, 16)]) rfl rfl hA
-        (P' := PH c w fl dst s' mu (e / 2)) (fun h ↦ h.1) T.own (σ := σL set) (lim := []) (p := 4)
-        hok (by rw [List.append_nil]; exact hcov) (fun q hq ↦ by cases hq) (hgL set) hm hpc
-        (fresh2_none (by decide)) (al_ok rfl rfl) (bd_ok T.H.toHFrame rfl rfl (hgL set))
-        fun hP' ↦ ⟨hP', hh.1, hh.2, turn set hs⟩)
-  -- To the power's end: the exponent halved to `0`.
-  have toD : ∀ (set : Bool), (set = true ↔ e % 2 = 1) → e / 2 = 0 → ∀ {S : SState}
-      {st' : MachineState}, edgeOk2 (σO set) powH powD 2 S [] = true →
-      powH.dirty.all (covered (σO set) [] powH powD) = true →
-      Match (powH.envAt k g st.data) S st'.data → st'.pc = Host.addrOf (k + powD.i) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtP k (X c w fl dst) powD (PD c w fl dst s' mu) st' ∨
-        AtStop st') st' := fun set hs h0 S st' hok hcov hm hpc ↦
-    .done _ (.inl ⟨_, PutKit.frame_leaf T.L (A := powH) (B := powD)
-      (restA := [(50, 24), (69, 16)]) rfl rfl hA (P' := PD c w fl dst s' mu) (fun h ↦ h.1) T.own
-      (σ := σO set) (lim := []) (p := 2) hok (by rw [List.append_nil]; exact hcov)
-      (fun q hq ↦ by cases hq) (hgO set) hm hpc (fresh2_none (by decide))
-      (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) fun hP' ↦ ⟨hP', by
-        have := turn set hs
-        rw [h0, Pool.GPowers.powAcc_zero] at this
-        exact this⟩⟩)
   obtain ⟨hHH0, hHH1, hcH0, hcH1⟩ := ok_powHH
   obtain ⟨hHD0, hHD1, hcD0, hcD1⟩ := ok_powHD
-  refine hA.walk T.hp wPowH ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩ <;>
-    obtain ⟨hm, hcd, hpc⟩ := hl
-  · -- Done, the bit clear.
-    have h1 : doneC.eval (powH.envAt k g st.data) = true := hcd.1
-    have h2 : bitC.eval (powH.envAt k g st.data) = true := hcd.2.1
-    rw [hd] at h1; rw [hb] at h2
-    exact toD false ⟨fun h ↦ absurd h Bool.false_ne_true, fun h ↦ absurd h (by have := of_decide_eq_true h2; omega)⟩ (of_decide_eq_true h1)
-      hHD0 hcD0 hm hpc
-  · -- Not done, the bit clear.
-    have h1 : doneC.eval (powH.envAt k g st.data) = false := hcd.1
-    have h2 : bitC.eval (powH.envAt k g st.data) = true := hcd.2.1
-    rw [hd] at h1; rw [hb] at h2
-    exact toH false ⟨fun h ↦ absurd h Bool.false_ne_true, fun h ↦ absurd h (by have := of_decide_eq_true h2; omega)⟩
-      (by have := of_decide_eq_false h1; omega) hHH0 hcH0 hm hpc
-  · -- Done, the bit set.
-    have h1 : doneC.eval (powH.envAt k g st.data) = true := hcd.1
-    have h2 : bitC.eval (powH.envAt k g st.data) = false := hcd.2.1
-    rw [hd] at h1; rw [hb] at h2
-    exact toD true ⟨fun _ ↦ by have := of_decide_eq_false h2; omega, fun _ ↦ rfl⟩
-      (of_decide_eq_true h1) hHD1 hcD1 hm hpc
-  · -- Not done, the bit set.
-    have h1 : doneC.eval (powH.envAt k g st.data) = false := hcd.1
-    have h2 : bitC.eval (powH.envAt k g st.data) = false := hcd.2.1
-    rw [hd] at h1; rw [hb] at h2
-    exact toH true ⟨fun _ ↦ by have := of_decide_eq_false h2; omega, fun _ ↦ rfl⟩
-      (by have := of_decide_eq_false h1; omega) hHH1 hcH1 hm hpc
+  refine (PowKit.pow_run T.L T.own (R := fun _ ↦ True) (fun _ _ _ h ↦ h) (A := powH) (D := powD)
+    (restA := [(50, 24), (69, 16)]) rfl rfl (S := fun set ↦ if set then wPowH.S1 else wPowH.S0)
+    (pA := 4) (pD := 2) ?_ (fun set ↦ by cases set; exacts [⟨hHH0, hcH0⟩, ⟨hHH1, hcH1⟩])
+    (fun set ↦ by cases set; exacts [⟨hHD0, hcD0⟩, ⟨hHD1, hcD1⟩]) (fresh2_none (by decide))
+    (fresh2_none (by decide)) (al_ok rfl rfl) (fun q hq ↦ by cases hq)
+    (fun hg ↦ bd_ok T.H.toHFrame rfl rfl hg) (by intro _ _ _ q hq; cases hq) e he0 (by omega)
+    (PutKit.at2_withP hA ⟨hP, trivial, h24, h25, hinv⟩)).mono fun st' h ↦ ?_
+  · intro P g st R hA k1 k2
+    refine hA.walk T.hp wPowH ⟨trivial, trivial, trivial, trivial, trivial⟩
+      ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ k1 false st' hm hcd.1 hcd.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k2 false st' hm hcd.1 hcd.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k1 true st' hm hcd.1 hcd.2.1 hpc,
+        fun st' ⟨hm, hcd, hpc⟩ ↦ k2 true st' hm hcd.1 hcd.2.1 hpc, trivial⟩
+  · rcases h with ⟨g', hD⟩ | h
+    · exact .inl ⟨g', PutKit.at2_withP hD ⟨hD.p.1, hD.p.2.2⟩⟩
+    · exact .inr h
 
 /-- **From `μ`** (ghost 75): `g^μ`'s word in ghost 28 at the power's end, or a stop entry. -/
 theorem mu_run (T : PCtxOk k c w fl dst s') {g : Nat → BitVec 64} {st : MachineState}
