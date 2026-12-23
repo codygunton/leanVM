@@ -1,8 +1,7 @@
 module
 
 public import ProverX64V3Clmul.BitFold.Glue
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
+import all ProverX64V3Clmul.BitFold.Entry
 public meta import ProverX64V3Clmul.BitFold.Entry
 import Mathlib.Tactic.IntervalCases
 
@@ -33,7 +32,7 @@ public theorem ok_entry :
     (entry.dirty ++ lim0 ++ []).all (covered σE (exOf [(.rax, 21)] []) entry alloc1) = true ∧
     writesWithin wEntry.S3 lim0 = true ∧
     wEntry.S3.reg .rsp = some (.ptr 0 0) ∧ wEntry.S3.reg .rdi = some tabsSym := by
-  heavy_decide
+  decide +kernel
 
 /-! ## The row's checks -/
 

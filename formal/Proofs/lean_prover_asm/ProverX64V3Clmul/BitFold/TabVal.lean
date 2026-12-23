@@ -1,8 +1,6 @@
 module
 
 public import ProverX64V3Clmul.BitFold.Zero
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.BitFold.Cuts
 
 /-!
@@ -73,7 +71,7 @@ theorem idx_table : ∀ v < 256, v ≠ 0 →
       (lowVal (BitVec.ofNat 64 v)).toNat = 24 * (v ^^^ 2 ^ trailingZeros v) ∧
       (tz3Val (BitVec.ofNat 64 v)).toNat < 22 ∧ (low3Val (BitVec.ofNat 64 v)).toNat < 763 ∧
       trailingZeros v < 8 ∧ v ^^^ 2 ^ trailingZeros v < v := by
-  heavy_decide
+  decide +kernel
 
 theorem eval_tzIdx [Kraken.Labels] (env : Env) : tzIdx.eval env = tzVal (env.vars 40) := rfl
 
