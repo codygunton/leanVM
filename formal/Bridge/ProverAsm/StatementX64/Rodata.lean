@@ -11,8 +11,8 @@ public import Bridge.ProverAsm.Statement.Build.X64
 # The read-only data and the external labels of the x86-64 prover pin
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
-assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 120
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1187 labels the
+assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 121
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1185 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -225,6 +225,8 @@ def proverConstants : List (Label × List UInt8) := [
     (".LCPI546_0", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
     (".LCPI551_0", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
     (".LCPI557_0", [0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]),
+    (".LCPI572_0", [128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128]),
+    (".LCPI573_0", [117, 101, 115, 112, 101, 109, 111, 115, 97, 114, 101, 110, 101, 103, 121, 108, 109, 111, 100, 110, 97, 114, 111, 100, 115, 101, 116, 121, 98, 100, 101, 116]),
     (".LCPI584_0", [211, 211, 211, 211, 211, 211, 211, 211, 211, 211, 211, 211, 211, 211, 211, 211]),
     (".LCPI584_1", [0, 0, 0, 0, 0, 0, 0, 0, 44, 44, 44, 44, 44, 44, 44, 44]),
     (".LCPI584_10", [210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210, 210]),
@@ -247,6 +249,8 @@ def proverConstants : List (Label × List UInt8) := [
     (".LCPI593_1", [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     (".LCPI739_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI740_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
+    (".LCPI765_0", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
+    (".LCPI766_0", [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]),
     (".Lanon.0f363c1c2085502831f1e7e323c26323.194", [48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49, 51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54, 50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52, 48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51, 53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54, 55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48, 56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57, 52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57]),
     (".Lanon.0f363c1c2085502831f1e7e323c26323.199", [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     (".Lanon.1c3fde9392cb6b7d548c96c127253740.145", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]),
@@ -469,6 +473,7 @@ def proverRelro : List (Label × List RelroItem) := [
     (".Lanon.d74135bdccc798679365a46b1d65ca28.10", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtBh_2fs4FileE10initializeNCNvNtNtNtBh_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0INtNtNtB2Y_3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableBh_", .sym "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNtBc_2fs4FileE10initializeNCNvNtNtNtBc_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0Bc_"]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.233", [.sym ".Lanon.d74135bdccc798679365a46b1d65ca28.232", .bytes [18, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0]]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.446", [.sym ".Lanon.d74135bdccc798679365a46b1d65ca28.445", .bytes [67, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.71", [.sym "_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIONS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_", .sym "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind", .sym "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted"]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.74", [.sym ".Lanon.d74135bdccc798679365a46b1d65ca28.73", .bytes [42, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0]]),
     (".Lanon.ede07d033bc2e1c2ddd5b4dfaf459ed7.126", [.sym ".Lanon.ede07d033bc2e1c2ddd5b4dfaf459ed7.125", .bytes [28, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0]]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.10", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], .sym "_RNSNvYNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x84avx25F64x8EANtB1o_5Prod8j3_ENCINvB9_21map_reduce_with_stateBP_B2u_NCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck6expands4_00NCB3p_s_0NCINvB9_21map_reduce_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtB1o_6F192x8EKj2_BP_B2u_B3n_B4A_NCB3p_s0_0INvB3t_3xorKB2H_EE0B6Q_E0Es_0INtNtNtB5l_3ops8function6FnOnceTjjEE9call_once6vtableB3v_", .sym "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x84avx25F64x8EANtB1j_5Prod8j3_ENCINvB4_21map_reduce_with_stateBK_B2p_NCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck6expands4_00NCB3k_s_0NCINvB4_21map_reduce_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtB1j_6F192x8EKj2_BK_B2p_B3i_B4v_NCB3k_s0_0INvB3o_3xorKB2C_EE0B6L_E0Es_0B3q_", .sym "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6f192x84avx25F64x8EANtB1j_5Prod8j3_ENCINvB4_21map_reduce_with_stateBK_B2p_NCNCNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck6expands4_00NCB3k_s_0NCINvB4_21map_reduce_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtB1j_6F192x8EKj2_BK_B2p_B3i_B4v_NCB3k_s0_0INvB3o_3xorKB2C_EE0B6L_E0Es_0B3q_"]),
@@ -1706,22 +1711,20 @@ def externRelro : List Label := [
     "_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockAINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtCs2L9M1WNSt1a_8verifier5field1KEj2_E10initializeNCINvB1f_11get_or_initNCNvNtCsd8h9mZOP97a_3isa7program5g_pow0E0zE0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableB3B_",
     "_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtBh_2fs4FileE10initializeNCNvNtNtNtBh_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0INtNtNtB2Y_3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableBh_",
     "_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtNtBh_6thread6thread6ThreadE10initializeNCINvB1f_11get_or_initNCNvB1f_10try_insert0E0zE0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableCsbEINLP2WzYj_8parallel",
+    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted",
+    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char.278",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char.296",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.277",
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.295",
+    "_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIONS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_",
     "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsd8h9mZOP97a_3isa",
     "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul" ]
 
 /-- Labels the ingested code reads that no contract states yet: not checked against the binary. -/
 def externUnlisted : List Label := [
     ".LCPI22_0",
-    ".LCPI572_0",
-    ".LCPI573_0",
-    ".LCPI5_0",
-    ".LCPI765_0",
-    ".LCPI766_0",
-    ".Lanon.d74135bdccc798679365a46b1d65ca28.71" ]
+    ".LCPI5_0" ]
 
 /-- The labels the ingested code and `proverRelro` name outside the ingested code, `proverRodata` and
 `proverRelro`. -/
