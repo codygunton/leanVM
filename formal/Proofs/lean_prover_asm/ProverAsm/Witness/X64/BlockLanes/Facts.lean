@@ -330,8 +330,7 @@ theorem Ok.gotOffStack (hx : Ok x) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat
 /-- **The runtime now**: `Tramp.RtNow` with no workers' scratches, and the hole kept since the
 entry (`Tramp.HoleNow`). -/
 abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  ProverAsm.Witness.X64.Tramp.RtNow x.rt 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) x.σ0 x.m0 bs d ∧
-    ProverAsm.Witness.X64.Tramp.HoleNow x.m0 d
+  ProverAsm.Witness.X64.Tramp.RtNowH x.rt 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) x.σ0 x.m0 bs d
 
 omit [Kraken.Labels] in
 /-- No workers' scratches. -/
@@ -343,28 +342,21 @@ theorem Ok.rtNow0 (hx : Ok x) : RtNow x [] x.m0.dmem :=
   ⟨⟨x.σ0, hx.rtAt, tls0 _ _, by simp, fun p h ↦ .inl h, fun _ hb ↦ by cases hb⟩,
     ProverAsm.Witness.X64.Tramp.holeNow_refl _⟩
 
-/-- **The runtime survives a write off it** (`Tramp.RtNow.frame`), and so does the hole: the
-written bytes were data memory at the entry. -/
+/-- **The runtime survives a write off it**, and so does the hole (`Tramp.RtNowH.frame`). -/
 theorem RtNow.keep {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : RtNow x bs d)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) p) :
     RtNow x bs d' :=
-  ⟨h.1.frame hk hs hW, h.2.frame hs fun p hp ↦ .inl (hW p hp).2.1⟩
+  ProverAsm.Witness.X64.Tramp.RtNowH.frame h hk hs hW
 
-/-- **The runtime survives a write to the function's blocks** and off it (`Tramp.RtNow.frameBs`),
-and so does the hole: a written byte was data memory at the entry or is in a live block, data
-memory now. -/
+/-- **The runtime survives a write to the function's blocks** and off it, and so does the hole
+(`Tramp.RtNowH.frameBs`). -/
 theorem RtNow.keepBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : RtNow x bs d)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → (¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧
       OffRt x.σ0 0 (fun _ ↦ 0) 0 (fun _ ↦ (0, 0)) p) ∨ ∃ b ∈ bs, InRange b.1 b.2 p) :
-    RtNow x bs d' := by
-  refine ⟨h.1.frameBs (tls0 _ _) hk hs hW, h.2.frame hs fun p hp ↦ ?_⟩
-  rcases hW p hp with hw | ⟨b, hb, hin⟩
-  · exact .inl hw.2.1
-  · obtain ⟨σ, hrt, -, hlive, -, -⟩ := h.1
-    obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hin
-    exact .inr ((hrt.2.1.2.2 b (by rw [hlive]; exact List.mem_append_left _ hb)).1 j hj)
+    RtNow x bs d' :=
+  ProverAsm.Witness.X64.Tramp.RtNowH.frameBs h (tls0 _ _) hk hs hW
 
 /-- **The runtime's precondition at a call**: from the runtime at `σ` in memory, owning only what
 it owned at the entry or what was not data memory then, with RSP the frame less `8`. -/

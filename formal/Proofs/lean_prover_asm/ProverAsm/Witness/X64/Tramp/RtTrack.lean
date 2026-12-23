@@ -290,6 +290,37 @@ omit [Kraken.Labels] in
 /-- At a machine, `HoleNow` is `HoleKept` from `m0`. -/
 theorem HoleNow.holeKept {m : MachineData} (h : HoleNow m0 m.dmem) : HoleKept m0 m := h
 
+/-- **The runtime now, and the hole kept since the entry**: `RtNow` and `HoleNow`, the state a
+trampoline that allocates carries so that its post states `HoleKept` (`ClaimPost`). -/
+abbrev RtNowH (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (σ0 : RtState) (m0 : MachineData)
+    (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  RtNow rt T tbs off lines σ0 m0 bs d ∧ HoleNow m0 d
+
+/-- **Both survive a write off the runtime** (`RtNow.frame`): the written bytes were data memory
+at the entry. -/
+theorem RtNowH.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : RtNowH rt T tbs off lines σ0 m0 bs d) (hk : Kept d d') {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → ¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) :
+    RtNowH rt T tbs off lines σ0 m0 bs d' :=
+  ⟨h.1.frame hk hs hW, h.2.frame hs fun p hp ↦ .inl (hW p hp).2.1⟩
+
+/-- **Both survive a write to the trampoline's blocks** and off the runtime (`RtNow.frameBs`): a
+written byte was data memory at the entry, or is in a live block, data memory now. -/
+theorem RtNowH.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : RtNowH rt T tbs off lines σ0 m0 bs d) (htls0 : TlsScratch σ0 T tbs off lines m0.dmem)
+    (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → (¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) ∨
+      ∃ b ∈ bs, InRange b.1 b.2 p) :
+    RtNowH rt T tbs off lines σ0 m0 bs d' := by
+  refine ⟨h.1.frameBs htls0 hk hs hW, h.2.frame hs fun p hp ↦ ?_⟩
+  rcases hW p hp with hw | ⟨b, hb, hin⟩
+  · exact .inl hw.2.1
+  · obtain ⟨σ, hrt, -, hlive, -, -⟩ := h.1
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+    exact .inr ((hrt.2.1.2.2 b (by rw [hlive]; exact List.mem_append_left _ hb)).1 j hj)
+
 /-- `calloc` leaves the hole alone. -/
 theorem calloc_holeKept {S : Nat} {σ : RtState} {m1 m2 : MachineData}
     (h : CallocPost rt S σ m1 m2) : HoleKept m1 m2 := by

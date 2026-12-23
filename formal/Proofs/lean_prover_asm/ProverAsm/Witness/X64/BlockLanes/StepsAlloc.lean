@@ -196,7 +196,8 @@ theorem c19_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
       rw [hrdi, BitVec.toNat_ofNat]
       have := q_le x
       unfold Ctx.len; omega
-    refine (At2.call hA hm hpc (B := c36) (hms σ) ⟨hx.rtPre hr hk1 hrtσ hown, hm.df.trans hdf⟩
+    refine (At2.call hA hm hpc (B := c36) (hms σ) ⟨hx.rtPre hr hk1 hrtσ hown,
+      by rw [hn]; have := hx.q_pos; unfold Ctx.len; omega, hm.df.trans hdf⟩
       rfl (σ := σ36) (res := [(.rax, 22)]) (resM := []) (p := 7) (lim := L6') (clim := [])
       (cp := []) (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨
         (fun _ : BitVec 64 ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
