@@ -86,9 +86,6 @@ macro "word_at" : tactic => `(tactic| repeat (first
   | exact wordAt_store_self _ _ (by decide) (by decide)
   | refine wordAt_store_other (by decide) (by decide) ?_))
 
-/-- The labels of the runtime's GOT slots (`gotLabel`). -/
-def gotLabels : List Label := runtimeSyms.map gotLabel
-
 /-- Every label at `0x3000`, `TOPOLOGY` and `POOL` there, but the runtime's GOT slots: the `j`-th
 at `8 j`. -/
 def labelAddr (l : Label) : Int64 :=
@@ -107,7 +104,7 @@ theorem addrOf_eq (l : Label) (h : l ∉ gotLabels) : addrOf l = 0x3000#64 := by
 
 theorem got_labels : ∀ l ∈ runtimeSyms,
     (labelAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) ∧
-      runtimeSyms.idxOf l < 12 := by
+      runtimeSyms.idxOf l < 13 := by
   decide
 
 theorem gotAddr_eq {l : Label} (h : l ∈ runtimeSyms) :
@@ -128,18 +125,18 @@ theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (g
     rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
 
-/-- The GOT's 12 words, each `0x3000`. -/
-def gotV : Nat := (List.range 12).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0
+/-- The GOT's 13 words, each `0x3000`. -/
+def gotV : Nat := (List.range 13).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0
 
-/-- The GOT: the 12 slots from `0`, each holding every label's address, `0x3000`. -/
-def got : DataMem := store ∅ 0#64 gotV 96
+/-- The GOT: the 13 slots from `0`, each holding every label's address, `0x3000`. -/
+def got : DataMem := store ∅ 0#64 gotV 104
 
 /-- The runtime's GOT slots hold its functions where the 8 bytes at `0` hold `0x3000`, none the
 runtime's. -/
 theorem gotSlots_of {σ : RtState} {d : DataMem}
-    (h : ∀ k < 96, d.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))))
-    (hown : ∀ k < 96, ¬ σ.own (BitVec.ofNat 64 k))
-    (hlive : ∀ b ∈ σ.live, ∀ k < 96, ¬ InRange b.1 b.2 (BitVec.ofNat 64 k)) : GotSlots σ d := by
+    (h : ∀ k < 104, d.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))))
+    (hown : ∀ k < 104, ¬ σ.own (BitVec.ofNat 64 k))
+    (hlive : ∀ b ∈ σ.live, ∀ k < 104, ¬ InRange b.1 b.2 (BitVec.ofNat 64 k)) : GotSlots σ d := by
   refine ⟨fun l hl ↦ ?_, fun b hb l hl i hi ↦ ?_, got_pairwise⟩
   · have := (got_labels l hl).2
     rw [label!_eq (syms_not_got l hl)]
@@ -155,11 +152,11 @@ theorem gotSlots_of {σ : RtState} {d : DataMem}
     rw [gotAddr_add hl i]
     exact hlive b hb _ (by omega)
 
-theorem got_get {k : Nat} (hk : k < 96) :
+theorem got_get {k : Nat} (hk : k < 104) :
     got.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))) := by
   have e : (BitVec.ofNat 64 k - 0#64).toNat = k := by bv_omega
   rw [got, get?_store_in (by decide) (by rw [e]; omega), e]
-  have hv : ∀ k < 96, UInt8.ofNat (gotV / 256 ^ k) = UInt8.ofNat (0x3000 / 256 ^ (k % 8)) := by
+  have hv : ∀ k < 104, UInt8.ofNat (gotV / 256 ^ k) = UInt8.ofNat (0x3000 / 256 ^ (k % 8)) := by
     decide
   rw [hv k hk]
 
@@ -348,11 +345,12 @@ theorem drainState :
       unfold poolMem scratchMem
       have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
         omega
-      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      rcases this with h | h | h | h | h | h <;> mapped_byte,
+    by unfold NoWrap scratchCellBytes; decide⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega⟩ <;>
+      bv_omega, by simp [lineBlock, scratchEmpty, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
 /-- `σ0` with one live block, the job's environment word at `0x4200`, which the job keeps as its
@@ -409,17 +407,32 @@ theorem poolOnce2 : WordAt poolMem2 (addrOf poolLabel + 8#64) 4 1 := by
     get?_store_in (by decide) (by rw [e]; omega), e]
 
 /-- The pool's setup's precondition holds: a call into the runtime, `num_threads()` `1`, `POOL`
-not initialized, and no thread panicking. -/
+not initialized, mapped, not wrapping and off the call's stack, and no thread panicking. -/
 theorem poolInitPre :
     RtPre trivialRuntime 16 σ0 m2 ∧ TopologyAt 1 m2.dmem ∧ PoolUninit m2.dmem ∧
-      NoPanic m2.dmem ∧ GotApart (addrOf poolLabel) 16 := by
+      NoPanic m2.dmem ∧ Mapped m2.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m2 16 p) ∧
+      GotApart (addrOf poolLabel) 16 := by
   have hp0 := addrOf_eq poolLabel (by decide)
   refine ⟨⟨?_, trivial, ⟨fun _ h ↦ by simp [σ0] at h, .nil, fun _ h ↦ by simp [σ0] at h⟩,
     fun p hp ↦ ?_, gotSlots_of (fun i hi ↦ by
       change poolMem2.get? _ = _; unfold poolMem2 poolMem scratchMem; got_byte)
       (fun i hi ↦ by simp only [σ0]; bv_omega) (fun _ h ↦ by simp [σ0] at h),
       gotOffStack (by decide) (.inr rsp2)⟩,
-    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_, fun _ hl i hi h ↦ by
+    ⟨0, 1, ?_, ?_, ?_, rfl, by decide⟩, ⟨1, poolOnce2, by decide⟩, ?_,
+    fun i hi ↦ by
+      rw [hp0]; change (poolMem2.get? _).isSome; unfold poolMem2
+      by_cases h : i < 8
+      · rw [get?_store_in (by decide) (by bv_omega)]; rfl
+      · rw [get?_store_out (by decide) (by bv_omega), get?_store_in (by decide) (by bv_omega)]; rfl,
+    by rw [hp0]; unfold NoWrap; decide,
+    fun p hp h ↦ by
+      rw [hp0] at hp
+      unfold scratchRet InRange at h
+      unfold InRange at hp
+      simp only [rspOf, rsp2] at h
+      bv_omega,
+    fun _ hl i hi h ↦ by
       have := (got_labels _ hl).2
       rw [gotAddr_add hl i, hp0] at h
       change ((BitVec.ofNat 64 _) - 0x3000#64).toNat < 16 at h
@@ -455,11 +468,12 @@ theorem tlsScratch :
       unfold tlsMem
       have : k < 8 ∨ 8 ≤ k ∧ k < 16 ∨ 16 ≤ k ∧ k < 24 ∨ 24 ≤ k ∧ k < 32 ∨ k = 32 ∨ 32 < k := by
         omega
-      rcases this with h | h | h | h | h | h <;> mapped_byte⟩,
-    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ by
+      rcases this with h | h | h | h | h | h <;> mapped_byte,
+    by unfold NoWrap scratchCellBytes; decide⟩,
+    fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
-      bv_omega⟩ <;>
+      bv_omega, by simp [lineBlock, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 
 /-- A job's hypotheses hold together: the effect that writes nothing, with equality as the
@@ -514,13 +528,13 @@ holds with `Pre` (`drainPre`). -/
 theorem linearizableHyps :
     UpToBlocks (fun _ d ↦ d) Eq (fun _ _ ↦ False) (fun _ ↦ False) ∧
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
-      ReadySteps (L := Unit) (fun _ _ ↦ True) (fun _ ↦ [id]) ∧
+      ReadySteps (L := Unit) (fun _ ↦ True) (fun _ ↦ True) (fun _ ↦ ()) (fun _ _ ↦ True) (fun _ ↦ [id]) 1 ∧
       InvSame Eq (fun _ ↦ True) ∧ ReadySame Eq (fun _ _ ↦ True) ∧
       (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
       Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
         (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
-    readySteps_true _, invSame_eq _, readySame_eq _,
+    readySteps_true _ _ _ _, invSame_eq _, readySame_eq _,
     fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
     linearizable_one fun _ _ ↦ rfl⟩
 
@@ -646,7 +660,7 @@ environment word, mapped and not the runtime's), outside the stack, the counter 
 runtime may change, with the runtime at `drainState`'s `σ0`. -/
 theorem drainPost_rejects :
     ¬ DrainPost 16 1 job 0 (fun _ d ↦ d) Eq (fun _ ↦ False) trivialRuntime σ0
-      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) m1
+      (fun _ ↦ 0x1800#64) 0 (fun _ ↦ scratchEmpty) (fun _ ↦ []) False m1
       { m1 with dmem := store poolMem 0x4200#64 7 1 } := by
   intro ⟨⟨cs, π, d, _, _, _, _, hd, hs, _⟩, _⟩
   subst hd

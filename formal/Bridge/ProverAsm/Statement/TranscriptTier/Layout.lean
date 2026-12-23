@@ -86,6 +86,13 @@ def reserveSym : Label :=
 def panicCountLabel : Label :=
   "_RNvNtNtCs8ZKwes1zzDd_3std9panicking11panic_count18GLOBAL_PANIC_COUNT"
 
+/-- `GLOBAL_PANIC_COUNT`'s address. -/
+abbrev panicCountAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! panicCountLabel).toBitVec
+
+/-- No thread has panicked: `GLOBAL_PANIC_COUNT`'s count (its low 63 bits) is zero. -/
+def NoPanics [Kraken.Labels] (d : DataMem) : Prop :=
+  ∃ v, ProverAsm.Runtime.WordAt d panicCountAddr 8 v ∧ v % 2 ^ 63 = 0
+
 /-- Byte length of the Keccak-f[1600] round constants (`Keccak.rcBytes`). -/
 abbrev rcSize : Nat := 192
 
@@ -191,6 +198,14 @@ def LiveSwap (σ σ' : RtState) (old new : List Region) : Prop :=
 handed out of the runtime's memory, unmapped memory or `old` (`Handed`). -/
 def Moved (S : Nat) (σ σ' : RtState) (m m' : MachineData) (old new : List Region) : Prop :=
   new = old ∨ ∀ b ∈ new, Handed S σ σ' (InRegions old) m m' b.1 b.2
+
+/-- `Moved` across code that dispatches: the block `new` is `old`, or one that a call from `m` to `m'`, with `S`
+bytes of scratch stack and the `T` workers' scratches holding `lines` at the start, handed out of `old` or of the
+memory the runtime could change at the start (`RtMem`: its memory, unmapped memory or a scratch line, which a
+dispatch may give back to the runtime, so a grown `Vec`'s new block may be made of a freed line). -/
+def MovedD (S : Nat) (σ σ' : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData)
+    (old new : List Region) : Prop :=
+  new = old ∨ ∀ b ∈ new, Handed S σ σ' (fun p ↦ InRegions old p ∨ RtMem σ T lines m.dmem p) m m' b.1 b.2
 
 end ProverAsm.Statement.TranscriptTier
 
