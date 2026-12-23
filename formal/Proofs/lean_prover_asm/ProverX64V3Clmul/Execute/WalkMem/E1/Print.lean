@@ -13,6 +13,7 @@ handler's entry in `HintPre` is never one of `Print`'s (`HintPre.noPrint`).
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E1.Print
 
+open ProverAsm.Runtime
 open ProverAsm.Model.Execute (RHint)
 
 /-- **`Print`'s handler** (`RHint`'s tag `15`): no entry meets `HintPre`. -/
