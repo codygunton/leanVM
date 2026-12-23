@@ -107,7 +107,7 @@ theorem XC.free {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ 
   obtain ⟨nb, ho⟩ := h
   have hp : (ownC t g ++ nb).Perm ((stG g t 8, 1536 * (stG g t 7).toNat) :: (ownC (t + 1) g ++ nb)) := by
     have := (ownC_succ g ht).append_right nb
-    rwa [vblk, if_neg h0] at this
+    rwa [vblk, ite_eq_right_of_eq_false _ _ (eq_false h0)] at this
   have ho' := (ho.mono (fun b hb => hp.mem_iff.mpr hb) (hp.nodup_iff.mp ho.nodup)).free
     (List.mem_cons_self ..) hc hl
   rw [List.erase_cons_head] at ho'
@@ -121,7 +121,7 @@ theorem XC.mem {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ :
       NoLine T sc [(stG g t 8, 1536 * (stG g t 7).toNat)] d.dmem := by
   obtain ⟨nb, ho⟩ := h
   have hm : (stG g t 8, 1536 * (stG g t 7).toNat) ∈ ownC t g ++ nb :=
-    List.mem_append_left _ ((ownC_succ g ht).mem_iff.mpr (by rw [vblk, if_neg h0]; simp))
+    List.mem_append_left _ ((ownC_succ g ht).mem_iff.mpr (by rw [vblk, ite_eq_right_of_eq_false _ _ (eq_false h0)]; simp))
   exact ⟨(ho.live _ hm).1, (ho.live _ hm).2, ho.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by
     rw [List.mem_singleton.mp hb]; exact hm⟩
 
@@ -187,7 +187,8 @@ theorem cf_fr (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
     (fun _ h => absurd h List.not_mem_nil) ?_ (fun _ _ _ hn => absurd hn List.not_mem_nil)
   rintro lf hlf lb C' hC' hs he st1 ⟨hm, -, hpc⟩
   simp only [List.mem_singleton] at hC'
-  subst hC'
+  subst C'
+  rw [hs] at hpc
   have hlb : lb = "free" := by
     have h := List.all_eq_true.mp hfr lf hlf
     simp only [hs, bne_self_eq_false, Bool.false_or, beq_iff_eq] at h
