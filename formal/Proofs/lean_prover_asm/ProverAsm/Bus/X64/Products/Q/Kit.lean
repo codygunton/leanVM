@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Products.Q.Step
 public import ProverAsm.Bus.X64.Products.R.Step
 public import ProverAsm.Bus.X64.Products.Q.Stops
 public import ProverAsm.Bus.X64.Products.BL.Edge
+public import Elf.X64.Sym.Cfg.Div
 
 /-!
 # `gkr::prove_products_with`: `Q`'s leaves by a check
@@ -271,6 +272,21 @@ theorem q_leafPanic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp 
     {d : Nat} (hd : d ∈ qSites) (hpc : st'.pc = Host.addrOf (k + d)) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X Bs) st' :=
   (q_panic_leaf hp hpre hS (std_of hAs) hA hm hrsp hd hpc).mono fun _ h => .inl h
+
+/-- **A leaf at a block whose only leaf calls a stop entry** (8724, `RawVec`'s capacity overflow,
+which stores through the local area's word 640 first), walked from the leaf's state on its own
+(`panic_walk`): a stop. -/
+theorem q_leafStop (hp : Placed code k) {A : Cut2} {Bs : List Cut2} {kr : Script (List E × List E)}
+    {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+    {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hS : stFree none Sy = true)
+    {j r : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
+    (hw : run code jumpTargets [] j Sy = some [⟨cs, S', .call l r⟩]) (hl : l ∈ stopEntries)
+    (hpc : st'.pc = Host.addrOf (k + j)) :
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X Bs) st' :=
+  (panic_walk hp hA.wf hS hw hpc hm).mono fun _ h => .inl ⟨l, hl, h⟩
 
 end
 
