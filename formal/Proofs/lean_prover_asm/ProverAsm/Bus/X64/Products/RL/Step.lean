@@ -858,71 +858,6 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
-omit [Host] in
-/-- Memory a call may change at the entry (`RtMem`) or a block it may free (`a.taken`) is the outer
-memory's or was not data memory. -/
-theorem rtMem_out {x : BitVec 64} (h : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x) :
-    Out σ0 S m0 T sc a x ∨ Unm m0 x := by
-  rcases h with (h | h | h) | ⟨r, hr, h⟩
-  · exact .inl (.inl h)
-  · exact .inr h
-  · exact .inl (.inr (.inr (.inr (line_blocks h))))
-  · exact .inl (.inr (.inr (.inl ⟨r, List.mem_append_left _ hr, h⟩)))
-
-/-- A runtime call's footprint (`RtFoot`) or memory a call may change along the dispatch (`RtMem`,
-the blocks it may free): what a call that frees a block may change besides its ranges. -/
-abbrev RtFootG (σ0 : RtState) (T : Nat) (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (σ : RtState)
-    (Sr : Nat) (d1 : MachineData) (x : BitVec 64) : Prop :=
-  RtFoot σ Sr d1 x ∨ RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x
-
-/-- **A runtime call's effect after a dispatch** (`rt_callEff` over `RtAtM`): the call's footprint
-(`RtFootG`) the outer memory's or not data memory at the entry, the runtime after it at `σ'`; `G`
-in the leaf's ranges `clim` or memory a call may change along the dispatch, and what of it the
-runtime owns after the call such memory. -/
-theorem rt_callEffM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
-    (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
-    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
-    {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ st1.data)
-    {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
-    {clim : List (Nat × Nat × Nat)}
-    (hG : ∀ x, G x → InLim (A.envAt k g st.data) clim x ∨ RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x)
-    (hG' : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions a.taken x)
-    (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬RtFootG σ0 T sc a m0 σ Sr st1.data (b + BitVec.ofNat 64 i))
-    {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) (Out σ0 S m0 T sc a) m0 B g' p clim (RtFootG σ0 T sc a m0 σ Sr st1.data)
-      st1.data st2.data ∧
-      RtAtM rt σ0 m0 T sc.lines a.taken σ' st2.data := by
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
-    unfold Unm
-    cases h0 : m0.dmem.get? x
-    · rfl
-    · have := hk1 x (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
-  refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
-    hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
-  · rcases h with h | h | h | h
-    · exact .inr (.inl (.inl (.inl h)))
-    · exact .inr (.inl (.inl (.inr (.inl h))))
-    · rcases hG x h with h' | h'
-      · exact .inl h'
-      · exact .inr (.inl (.inr h'))
-    · exact .inr (.inl (.inl (.inr (.inr h))))
-  · rcases h with (h | h | h) | h
-    · exact rtMem_out (hrt.2.2 x h)
-    · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
-    · exact .inr (unm x h)
-    · exact rtMem_out h
-  · rcases hown x h with h' | h' | h'
-    · exact hrt.2.2 x h'
-    · exact .inl (.inr (.inl (unm x h')))
-    · exact hG' x h' h
-
 /-- **A `Plain` cut's regions miss a runtime call's footprint** (`RtFootG`), the call
 entered from the local area's base (`hr`), memory kept since the cut (`hk1`) and the runtime at `σ`
 (`RtAtM`): its bytes were data memory at the entry and none of the runtime's (`Std.old`, the outer
@@ -936,7 +871,7 @@ theorem Plain.rtApart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     (h41 : g 41 = sc.tbs 0 + dtpoff) {d1 : MachineData} (hr : rspOf d1 = g 24 - 8#64)
     (hk1 : Kept st.data.dmem d1.dmem) {σ : RtState} (hrt : RtAtM rt σ0 m0 T sc.lines a.taken σ d1) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ i < n, ¬RtFootG σ0 T sc a m0 σ Sr d1 (b + BitVec.ofNat 64 i) := by
+      ∀ i < n, ¬RtFootG σ0 T sc a.taken m0 σ Sr d1 (b + BitVec.ofNat 64 i) := by
   intro r b n hb i hi hx
   have hb' : (A.regions g)[r]? = some (b, n) := hb
   have hr26 : r < 26 := by
@@ -1058,7 +993,7 @@ theorem rl_callG (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   obtain ⟨Pc, Qc, hspec, hPc, hQ⟩ := hcall σ hrt hx
   have h41 : g 41 = sc.tbs 0 + dtpoff := hA.p.2.inTask.2
   refine pcall hpre hS hAp.std hBp.std hA hm hpc hspec hPc hok hkeys hres (fun q hq => ?_)
-    (Rc := RtFootG σ0 T sc a m0 σ Sr st1.data) fun st2 hq2 => ?_
+    (Rc := RtFootG σ0 T sc a.taken m0 σ Sr st1.data) fun st2 hq2 => ?_
   · rw [hAp.dirty] at hq
     rcases List.mem_append.mp hq with hq | hq
     · simp only [List.tail_cons, List.mem_singleton] at hq
@@ -1080,7 +1015,8 @@ theorem rl_callG (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   obtain ⟨σ', G, F, hpost, hG, hGo, hkl, hF0, hFl, hdf, hX'⟩ := hQ st2 hq2
   have hgs : ∀ j, PRG j → gC σs res resM (A.envAt k g st.data) st2.data j = g j :=
     fun j hj => gC_keep (hkeep j hj) (hex j hj)
-  refine ⟨(rt_callEffM hpre hSr hA hm hr hrt hpost (fun x hx => (hG x hx).imp_right And.left) hGo
+  refine ⟨(rt_callEffM hpre hSr hA hm hr (List.subset_append_left _ _) hrt hpost
+      (fun x hx => (hG x hx).imp_right And.left) hGo
       (Plain.rtApart hpre hS hSr hAp hAb hA h41 hr hk1 hrt)).1,
     fresh2_none (by rw [hBp.length]; exact hp), hBp.alias _ _,
     fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil, hdf, ?_⟩
