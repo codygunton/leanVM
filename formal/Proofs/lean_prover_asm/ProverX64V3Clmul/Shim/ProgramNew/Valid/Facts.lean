@@ -77,7 +77,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 theorem frame_scratch (hr : r.Ok rt S) (hS : fsz ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S c P g st) (h0 : c.rs[0]? = some (17, fsz + 8)) {d : MachineData}
-    {a : BitVec 64} (h : InLim (c.envAt r.k g d) [(0, 0, fsz + 8)] a) : scratchRet r.m0 S a := by
+    {a : BitVec 64} (h : InLim (c.envAt r.k g d) [(0, 0, fsz)] a) : scratchRet r.m0 S a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   rw [List.mem_singleton] at hq
   subst hq
@@ -136,14 +136,14 @@ theorem pv0_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     {Sy : SState} (hA : r.At S c P g st) (h0 : c.rs[0]? = some (17, fsz + 8))
     (hm : Match (c.envAt r.k g st.data) Sy st'.data)
-    (hlim : writesWithin Sy [(0, 0, fsz + 8)] = true) (hv : PValid0 rt r g st.data) :
+    (hlim : writesWithin Sy [(0, 0, fsz)] = true) (hv : PValid0 rt r g st.data) :
     PValid0 rt r g st'.data := by
   have hpre := hr.2
   obtain ⟨henc, hG, hrt, hw⟩ := hv
   have hso : SameOutside st.data.dmem st'.data.dmem
-      (InLim (c.envAt r.k g st.data) [(0, 0, fsz + 8)]) := hm.sameOutside_within hA.wf hlim
+      (InLim (c.envAt r.k g st.data) [(0, 0, fsz)]) := hm.sameOutside_within hA.wf hlim
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  have hfr : ∀ a, InLim (c.envAt r.k g st.data) [(0, 0, fsz + 8)] a → scratchRet r.m0 S a :=
+  have hfr : ∀ a, InLim (c.envAt r.k g st.data) [(0, 0, fsz)] a → scratchRet r.m0 S a :=
     fun a h => frame_scratch hr hS hA h0 h
   have hrt' := hrt
   obtain ⟨-, σ, -, htab, -, -, -, hnf, -⟩ := hrt'
