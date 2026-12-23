@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Shim.DecodeHint.Arms1
 public import ProverX64V3Clmul.Shim.DecodeHint.Arms2
 public import ProverX64V3Clmul.Shim.DecodeHint.Arms4
+public import ProverX64V3Clmul.Shim.DecodeHint.Arms3.Arm12
+public import ProverX64V3Clmul.Shim.DecodeHint.Arms3.Arm13
 public meta import ProverX64V3Clmul.Shim.DecodeHint.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 
@@ -18,9 +20,11 @@ arms that call out (`ArmFin`: `AllocArm`, the name arms).
 namespace ProverX64V3Clmul.Shim.DecodeHint
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Shim.Start (DecodeHintPre decodeHintJt)
+open ProverX64V3Clmul.Shim.Start (DecodeHintPre)
+open ProverX64V3Clmul.Shim (decodeHintJt)
 open ProverX64V3Clmul.Shim.Callees (NoH RtAt)
 open ProverAsm.Model.Shim (Consumes badInput)
+open ProverAsm.Model.End (fieldOf)
 open ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint (code)
 
 set_option Elab.async false
@@ -61,11 +65,11 @@ theorem armPart_big {rec : List Nat} {names : List String} {arms : List Nat}
   all_goals first | omega | rfl
 
 /-- `.LJTI18_0`'s targets are the arms' labels. -/
-theorem jt0_code : ∀ t < 16, code[armAt.getD t 0]? = some (.label (decodeHintJt.getD t "")) := by
+theorem jt0_code : ∀ t < 16, ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.code[armAt.getD t 0]? = some (.label (decodeHintJt.getD t "")) := by
   decide +kernel
 
 /-- A fact of each of the sixteen kinds. -/
-theorem lt16_cases {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3) (h4 : P 4)
+private theorem lt16_cases {P : Nat → Prop} (h0 : P 0) (h1 : P 1) (h2 : P 2) (h3 : P 3) (h4 : P 4)
     (h5 : P 5) (h6 : P 6) (h7 : P 7) (h8 : P 8) (h9 : P 9) (h10 : P 10) (h11 : P 11) (h12 : P 12)
     (h13 : P 13) (h14 : P 14) (h15 : P 15) : ∀ t < 16, P t
   | 0, _ => h0 | 1, _ => h1 | 2, _ => h2 | 3, _ => h3 | 4, _ => h4 | 5, _ => h5 | 6, _ => h6
@@ -106,6 +110,30 @@ theorem arms_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
 
 /-! ## The jump on the kind -/
 
+omit [Host] in
+/-- `disp`'s kind bound: ghost `28` below `16`. -/
+theorem disp_bound [Kraken.Labels] {e : Env} {Sy : SState} {d : MachineData} (hm : Match e Sy d)
+    (hb : (Sym.var 28, 16) ∈ Sy.bounds) : (e.vars 28).toNat < 16 :=
+  hm.bounds _ _ hb
+
+/-- **The edge to the kind's arm**, its checks for every kind (on literals, at the caller). -/
+theorem disp_next {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
+    (hA : At2 k m0 frameSize (OutD σ0 S m0) NoH disp (DispP rt σ0 m0) g st)
+    (hm : Match (disp.envAt k g st.data) Sy st'.data)
+    (htgt : st'.pc = Host.addrOf (k + armAt.getD (w m0 1) 0)) (hj : w m0 1 < 16)
+    (hbd : ∀ t, ∀ q ∈ (arm (armAt.getD t 0)).bounds,
+      (q.1.eval ((arm (armAt.getD t 0)).envAt k (gOf [] (disp.envAt k g st.data)) st'.data)).toNat <
+        q.2)
+    (hP : ArmP rt σ0 m0 (gOf [] (disp.envAt k g st.data)) st'.data)
+    (hfin : ∀ j < 16, ArmFin rt S σ0 names arms m0 k (armAt.getD j 0) j)
+    (hok : ∀ t < 16, edgeOk2 [] disp (arm (armAt.getD t 0)) 8 Sy [] = true)
+    (hcv : ∀ t < 16, (disp.dirty ++ []).all (covered [] [] disp (arm (armAt.getD t 0))) = true) :
+    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st' :=
+  hfin (w m0 1) hj _ _ rfl (At2.next (B := arm (armAt.getD (w m0 1) 0)) hA hm htgt (σ := [])
+    (p := 8) (lim := []) (hok _ hj) (fresh2_none (Nat.le_of_eq rfl))
+    (fun _ hq ↦ by simp [arm, mk] at hq) (hbd _)
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) (hcv _ hj) fun _ h ↦ h.elim) hP)
+
 /-- **From `disp`**: the jump through `.LJTI18_0` to the kind's arm, then the arm. -/
 theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S) (hfin : ∀ j < 16, ArmFin rt S σ0 names arms m0 k (armAt.getD j 0) j)
@@ -114,12 +142,13 @@ theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, hrt, h28⟩ := hA.p
   have hreg : (disp.envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
-  have hj : w m0 1 < 16 := h28 ▸ hA.m.bounds _ (List.mem_singleton_self _)
+  have hj : w m0 1 < 16 := h28 ▸ disp_bound hA.m (by decide +kernel)
   have hlab : (disp.envAt k g st.data).base 4 = (Kraken.label! ".LJTI18_0").toBitVec :=
     hA.m.labels ".LJTI18_0" 4 rfl
   have hpool : (disp.envAt k g st.data).base 6 = (Kraken.label! ".LCPI18_0").toBitVec :=
     hA.m.labels ".LCPI18_0" 6 rfl
-  refine At2.walk hp hA wDisp ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, -, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walk hp hA wDisp ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+  obtain ⟨hm, -, hpc⟩ := hl
   have hjmp := relJt_jump hpre.2.2.2.2.2.2.2.2.2.2.1 (j := w m0 1) (by exact hj) (by omega) hlab
     (fun i hi ↦ by
       have := ros_kept hpre hS hA hreg rfl (fun _ h ↦ h.elim) (x := (labAddr ".LJTI18_0", 64))
@@ -129,15 +158,10 @@ theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
   have htgt : st'.pc = Host.addrOf (k + armAt.getD (w m0 1) 0) :=
     hpc.trans (hjmp.trans (hp.label (jt0_code _ hj)))
   have hrt' := leaf_rt hpre hS hA hreg hm (lim := []) (by decide +kernel) (by decide) hrt
-  have hedge : ∀ t < 16, edgeOk2 [] disp (arm (armAt.getD t 0)) 8 wDisp.S0 [] = true := by
-    decide +kernel
-  have hcv : ∀ t < 16, (disp.dirty ++ []).all (covered [] [] disp (arm (armAt.getD t 0))) = true := by
-    decide +kernel
-  refine hfin _ hj _ _ rfl (At2.next hA hm htgt (hedge _ hj) (fresh2_none (by decide))
-    (fun _ hq ↦ ?_) (fun q hq ↦ ?_) (covered_cov (fun _ _ ↦ rfl) (hcv _ hj) fun _ h ↦ h.elim)
-    ⟨(hm.df).trans hdf, hrt'⟩)
-  · simp only [arm, mk, List.not_mem_nil] at hq
-  · -- `vmovdqa .LCPI18_0`'s alignment, at `DigitDecomposeExp`'s arm only: the pool's (`PoolsAt`)
+  -- the arm's alignment fact (`vmovdqa .LCPI18_0` at `DigitDecomposeExp`'s): the pool's
+  have hbd : ∀ t, ∀ q ∈ (arm (armAt.getD t 0)).bounds,
+      (q.1.eval ((arm (armAt.getD t 0)).envAt k (gOf [] (disp.envAt k g st.data)) st'.data)).toNat <
+        q.2 := fun t q hq ↦ by
     simp only [arm, mk] at hq
     split at hq
     · rw [List.mem_singleton] at hq
@@ -147,6 +171,8 @@ theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
       rw [hpool]
       exact (hpre.2.2.2.2.2.2.2.2.2.1 _ (List.mem_singleton_self _)).2
     · cases hq
+  exact disp_next hA hm htgt hj hbd ⟨(hm.df).trans hdf, hrt'⟩ hfin (by decide +kernel)
+    (by decide +kernel)
 
 /-! ## The entry -/
 
@@ -158,8 +184,19 @@ theorem entry_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
   have hA := entry_at hpre hS (k := k)
   have hreg : (entry.envAt k (gE m0) m0).regions = regs8 m0 ++ [] := by
     rw [List.append_nil]; exact entry_regions m0
+  -- the record at the entry: the entry's own memory
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval (entry.envAt k (gE m0) m0)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ by
+    have hb : (entry.envAt k (gE m0) m0).base 3 = reg m0 .rsi := by
+      refine Env.base_eq (n := 88) ?_
+      rw [hreg]
+      rfl
+    show ((entry.envAt k (gE m0) m0).load 3 o 8).toNat = _
+    rw [ProverX64V3Clmul.Shim.Callees.load8, hb, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
+    unfold w fieldOf
+    rw [show 8 * (o / 8) = o by omega]
+    rfl
   have hrt : RtAt rt σ0 m0 [] σ0 m0 :=
     ⟨hpre.1.2.1.2.1, hpre.1.2.1.2.2.1, hpre.1.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩
   have hK : ((Sym.load 3 8 8).eval (entry.envAt k (gE m0) m0)).toNat = w m0 1 := hR 8 rfl (by decide)
@@ -169,15 +206,17 @@ theorem entry_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     rintro st' ⟨hm, hc, hpc⟩
     cond_simp hR hc
   -- a kind above `15`: `BAD_INPUT`
-  all_goals try exact .done _ (err_done hpre hS hA hreg hm hpc (by decide +kernel) (by decide +kernel)
+  all_goals try exact .done _ (err_done hpre hS hA hreg hm hpc (lim := [(0, 0, frameSize), (1, 0, 8)])
+    (by decide +kernel) (by decide +kernel)
     (by decide +kernel) hA.p hrt (bad_out hm (by rw [hreg]; rfl) (by decide +kernel))
     (consumes_armPart_fail (armPart_big (by rw [getD_recOf _ (by decide)]; omega))))
   -- else `disp`, the kind in ghost `28`
-  refine disp_final hp hpre hS hfin (At2.next hA hm hpc (σ := σE) (by decide +kernel)
+  refine disp_final hp hpre hS hfin (At2.next hA hm (by exact hpc) (σ := σE) (p := 8)
+    (lim := [(0, 0, frameSize)]) (by decide +kernel)
     (fresh2_none (by decide)) (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun q hq ↦ ?_)
-    (covered_cov (fun _ _ ↦ rfl) (by decide +kernel) fun _ h ↦ h.elim)
-    ⟨(hm.df).trans hA.p, leaf_rt hpre hS hA hreg hm (lim := []) (by decide +kernel) (by decide) hrt,
-      hK⟩)
+    (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel) fun _ h ↦ h.elim)
+    ⟨(hm.df).trans hA.p, leaf_rt hpre hS hA hreg hm (lim := [(0, 0, frameSize)]) (by decide +kernel)
+      (by decide) hrt, hK⟩)
   simp only [disp, mk, List.mem_singleton] at hq
   subst hq
   show ((Sym.load 3 8 8).eval (entry.envAt k (gE m0) m0)).toNat < 16

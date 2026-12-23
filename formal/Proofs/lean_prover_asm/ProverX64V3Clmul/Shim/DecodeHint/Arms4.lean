@@ -34,14 +34,23 @@ public section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {names : List String} {arms : List Nat}
   {m0 : MachineData} {k Sf : Nat} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- `armPart` of `DigitDecomposeExp`, on the facts in context: the start cell `0, 0` or `1, c`
-decided by `simp`, the other cases `armPart_11_bad9`, `armPart_11_bad10`. -/
-macro "part11" hK:ident : tactic => `(tactic| (
+set_option hygiene false in
+/-- `armPart` of `DigitDecomposeExp`, on the facts in context: the start cell's words `0, 0` or
+`1, c` given to `simp` (the match reduces on literals), the other cases `armPart_11_bad9`,
+`armPart_11_bad10`. -/
+local macro "part11" hK:ident : tactic => `(tactic| (
   first
     | exact armPart_11_bad9 $hK:ident (by omega) (by omega)
     | exact armPart_11_bad10 $hK:ident (by omega) (by omega)
-    | simp (disch := omega) only [armPart, getD_recOf, $hK:ident, u32Of_pos, u32Of_neg, bitsDest_eq0,
-        bitsDest_eq1, bitsDest_off, bitsDest_kind, pure_bind, fail_bind, bind_assoc, Nat.reduceAdd]))
+    | (have h9 : w m0 9 = 0 := by omega
+       have h10 : w m0 10 = 0 := by omega
+       simp (disch := omega) only [armPart, getD_recOf, $hK:ident, h9, h10, u32Of_pos, u32Of_neg,
+         bitsDest_eq0, bitsDest_eq1, bitsDest_off, bitsDest_kind, pure_bind, fail_bind, bind_assoc,
+         Nat.reduceAdd])
+    | (have h9 : w m0 9 = 1 := by omega
+       simp (disch := omega) only [armPart, getD_recOf, $hK:ident, h9, u32Of_pos, u32Of_neg,
+         bitsDest_eq0, bitsDest_eq1, bitsDest_off, bitsDest_kind, pure_bind, fail_bind, bind_assoc,
+         Nat.reduceAdd])))
 
 /-- **A `DigitDecomposeExp` leaf**: the hint stored, its destination `dst` and start cell `sc`
 (the word `v32`), and the return. -/
