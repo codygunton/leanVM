@@ -202,7 +202,8 @@ theorem XN.frameF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact ((hnew.2.2 _ (h.loop.hdr (i := o + i) (by omega)).1).1).elim (hN _) fun h => hF _ (taken_freed h)
   have hnb := h.next
   refine ⟨⟨by rw [e44, e58]; exact h.loop.built.keep hs hk hN hF, by rw [e58]; exact h.loop.even,
-      by rw [e72, e58]; exact h.loop.next, by rw [e72]; exact h.loop.le⟩,
+      by rw [e72, e58]; exact h.loop.next, by rw [e72]; exact h.loop.le,
+      XSep.frameT hpre hB h.loop.built h.loop.sep hgo hs hR⟩,
     ⟨by rw [hhdr, e61]; exact hword (by decide) h.cur.1, by rw [hhdr, e62]; exact hword (by decide) h.cur.2.1,
       by rw [e84, e62]; exact h.cur.2.2⟩, ?_⟩
   simp only [NextBlk] at hnb ⊢

@@ -168,7 +168,8 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       exact ((hnew.2.2 _ (hxl.hdr (i := o + i) (by omega)).1).1).elim (hN _) fun h => hF _ (taken_freed h)
   rcases hnb with h0 | hnb
   · exact absurd h0 hnz
-  refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le⟩,
+  refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le,
+      XSep.frameT hpre hBx hxl.built hxl.sep (fun _ _ => rfl) hso fun x h => .inl (hR x h)⟩,
     ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.1.kept hk, hnb.2.2.1,
     hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hBx hxl.built hso (fun x h => .inl (hR x h)) hb)⟩
 
@@ -315,6 +316,31 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have e84 : (gC σ641 [(.rax, 60)] [] env st2.data 84).toNat = if lc.length % 4 = 0 then 0 else 1 := by
     rw [show gC σ641 [(.rax, 60)] [] env st2.data 84 = neL.eval env from rfl, neL_toNat hn, hlenN]
   have e60 : gC σ641 [(.rax, 60)] [] env st2.data 60 = reg st2.data .rax := by simp [gC]
+  have hgo : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120) ∨ j = 44) →
+      gC σ641 [(.rax, 60)] [] env st2.data j = g j := fun j hj => by
+    have : j ≠ 60 ∧ j ≠ 61 ∧ j ≠ 62 ∧ j ≠ 84 := by
+      rcases hj with ⟨t', rfl⟩ | hj | rfl <;> first | omega | (fin_cases t' <;> decide)
+    exact hg' j this.1 this.2.1 this.2.2.1 this.2.2.2
+  /- the headers `BL` reads: off the call's footprint -/
+  have hfr : ∀ x, ¬RtFoot σ Sr st1.data x →
+      ¬(fun p => σ.own p ∨ scratch st1.data Sr p ∨ False ∨ (st1.data.dmem.get? p).isNone) x := fun x h hr => h (by
+    rcases hr with hr | hr | hr | hr
+    exacts [.inl hr, .inr (.inl hr), hr.elim, .inr (.inr hr)])
+  have hlay2 : ∀ t' : Fin 3, t'.val < t.val → ∀ j < (g (113 + 3 * t'.val)).toNat, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch st1.data Sr p ∨ False ∨ (st1.data.dmem.get? p).isNone)
+        (off (g (112 + 3 * t'.val)) (24 * j) + BitVec.ofNat 64 i) := fun t' ht j hj i hi => by
+    obtain ⟨ls, hL, -⟩ := hB.layers t' ht
+    obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
+    rw [e]
+    exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hL.2.2.1 (hL.2.2.2.1.mono fun _ => taken_freed) hlt)
+  have hbl2 : ∀ j ≤ a.D, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch st1.data Sr p ∨ False ∨ (st1.data.dmem.get? p).isNone)
+        (off (g 44) (24 * j) + BitVec.ofNat 64 i) := fun j hj i hi => by
+    rw [off, addr_add]
+    exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (by omega))
+  have hsep2 : XSep a t.val (gC σ641 [(.rax, 60)] [] env st2.data) st2.data :=
+    (XSep.frameT hpre hB0 hxl0.built hxl0.sep (fun _ _ => rfl) hso1 fun x h => .inl (hR1 x h)).frame hgo hso2
+      hlay2 hbl2
   refine ⟨hce, fresh2_none (Nat.le_of_eq (rfl : (c670 t.val).rs.length = 25)), fun q hq => ?_, fun q hq => ?_,
     hdf2, Base.next (fun j hj => gC_base (by decide) (by decide) hj) hb hdf2,
     ⟨fun t' => ?_, ?_⟩, by rw [hg' 26 (by decide) (by decide) (by decide) (by decide)]; exact hpb.D, hpb.D64,
@@ -323,7 +349,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       (PoolNowA.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
         (fun _ _ _ _ _ => trivial) fun _ h => h.elim) (fun j hj => hg' j ?_ ?_ ?_ ?_),
     ⟨⟨by rw [e44, e58]; exact hxl1.rtCall hpre hSr hb.loc hr hla hpost hkl, by rw [e58]; exact hxl0.even,
-      by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le⟩,
+      by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le, hsep2⟩,
       ⟨by rw [ehdr, e61]; exact hword (by decide) h8, by rw [ehdr, e62, hlenN]; exact hword (by decide) h16,
         by rw [e84, e62, hlenN]⟩, ?_⟩⟩
   · simp [c670, cB, cut3, cut2] at hq
@@ -351,31 +377,16 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         fun i hi hin => ?_, fun b hob i hi hin => ?_⟩
       rotate_right
       · /- `next`'s bytes were the runtime's or not data memory: in no live block `BL` tracks -/
-        have hgo : ∀ j, ((∃ t, j = E.blkG t) ∨ (111 ≤ j ∧ j < 120) ∨ j = 44) →
-            gC σ641 [(.rax, 60)] [] env st2.data j = g j := fun j hj => by
-          have : j ≠ 60 ∧ j ≠ 61 ∧ j ≠ 62 ∧ j ≠ 84 := by
-            rcases hj with ⟨t', rfl⟩ | hj | rfl <;> first | omega | (fin_cases t' <;> decide)
-          exact hg' j this.1 this.2.1 this.2.2.1 this.2.2.2
-        have hfr : ∀ x, ¬RtFoot σ Sr st1.data x →
-            ¬(σ.own x ∨ scratch st1.data Sr x ∨ False ∨ (st1.data.dmem.get? x).isNone) := fun x h hr => h (by
-          rcases hr with hr | hr | hr | hr
-          exacts [.inl hr, .inr (.inl hr), hr.elim, .inr (.inr hr)])
-        have hb1 := OldBlk.frame hso2 (fun t' ht j hj i hi => ?_) (fun j hj i hi => ?_) ((OldBlk.congr hgo).mp hob)
-        · have hpos : 0 < b.2 := by unfold InRange at hin; omega
-          have hlvb := OldBlk.live hB hxl1 hb1 hpos
-          obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
-          rcases (hh.2.2 i hi).1 with h | h | h
-          · exact hla.1 _ hlvb j hj (e ▸ h)
-          · have := (hla.2.2 _ hlvb).1 j hj
-            rw [← e, Option.isNone_iff_eq_none.mp h] at this
-            cases this
-          · exact h
-        · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
-          obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
-          rw [e]
-          exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hL.2.2.1 (hL.2.2.2.1.mono fun _ => taken_freed) hlt)
-        · rw [off, addr_add]
-          exact hfr _ (R.blk_not_foot hpre hSr hb.loc hr hla hlv44 (hnew1.mono fun _ => taken_freed) (by omega))
+        have hb1 := OldBlk.frame hso2 hlay2 hbl2 ((OldBlk.congr hgo).mp hob)
+        have hpos : 0 < b.2 := by unfold InRange at hin; omega
+        have hlvb := OldBlk.live hB hxl1 hb1 hpos
+        obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+        rcases (hh.2.2 i hi).1 with h | h | h
+        · exact hla.1 _ hlvb j hj (e ▸ h)
+        · have := (hla.2.2 _ hlvb).1 j hj
+          rw [← e, Option.isNone_iff_eq_none.mp h] at this
+          cases this
+        · exact h
       swap
       · /- the current level's scalars were live: none the runtime's, all data memory -/
         rcases hblk with hc0 | ⟨hlq, -⟩

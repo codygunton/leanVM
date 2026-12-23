@@ -283,14 +283,6 @@ theorem inRange_mono {b x : BitVec 64} {n m : Nat} (h : InRange b n x) (hle : n 
   unfold InRange at *
   omega
 
-omit [Host] in
-/-- **Two different live blocks share no byte** (`LiveDisjoint`). -/
-theorem apart_live {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : BitVec 64 × Nat} (hb : b ∈ σ.live)
-    (hc : c ∈ σ.live) (hne : b ≠ c) {x : BitVec 64} (h1 : InRange b.1 b.2 x) (h2 : InRange c.1 c.2 x) : False :=
-  haveI : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
-  not_both (hla.2.2 b hb).2.1 (hla.2.2 c hc).2.1 (hla.2.1.forall hb hc hne) h1 h2
-
 /-- **`IN_TASK`'s byte is off the heap** (`OffHeap`): `Regions` keeps it apart from the arguments,
 the round constants and the GOT slots, `SharedApart` and `ScratchPre` from `PoolReady`'s bytes. -/
 theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
@@ -441,24 +433,33 @@ theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     fun {o v} ho hu => R.UsizeAt.keep hu hso fun i hi => by
       rw [off, addr_add, (h.loop.hdr (i := o + i) (by omega)).2]
       exact hfr hbl.1 hbl.2.1 hO44 _ (h.loop.hdr (i := o + i) (by omega)).1
+  /- the headers `BL` reads: off the call's frame -/
+  have hlay : ∀ t' : Fin 3, t'.val < t.val → ∀ j < (g (113 + 3 * t'.val)).toNat, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone)
+        (off (g (112 + 3 * t'.val)) (24 * j) + BitVec.ofNat 64 i) :=
+    fun t' ht j hj i hi hw => by
+      beta_reduce at hw
+      obtain ⟨ls, hL, -⟩ := hB.layers t' ht
+      obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
+      rw [e] at hw
+      exact hfr hL.2.2.1 hL.2.2.2.1 (.inr (.inr (.inr (.inl ⟨t', ht, .inl rfl⟩)))) _ hlt hw
+  have hbl' : ∀ j ≤ a.D, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone) (off (g 44) (24 * j) + BitVec.ofNat 64 i) :=
+    fun j hj i hi hw => by
+      beta_reduce at hw
+      rw [off, addr_add] at hw
+      exact hfr hbl.1 hbl.2.1 hO44 _ (by omega) hw
   have hnb := h.next
   simp only [NextBlk] at hnb
   refine ⟨⟨Built.rtCallF hpre hSr hl hd hbl hla hpost (F := OldRd a t.val g d1)
       (fun b hb => hb.elim (fun e => by rw [e]; exact hO44)
         fun ⟨j, hj, c, q, h0, h8, e⟩ => .inr (.inr (.inr (.inr (.inr ⟨j, hj, c, q, h0, h8, e⟩)))))
       (fun b hb hF => hkl b hb (.inr hF)) hG,
-      h.loop.even, h.loop.next, h.loop.le⟩,
+      h.loop.even, h.loop.next, h.loop.le, h.loop.sep.frame (fun _ _ => rfl) hso hlay hbl'⟩,
     ⟨hword (by decide) h.cur.1, hword (by decide) h.cur.2.1, h.cur.2.2⟩, ?_⟩
   simp only [NextBlk]
-  refine ⟨hkn, ⟨fun i hi => hk _ (hnb.2.1.1 i hi), hnb.2.1.2.1, fun i hi => ⟨(hnb.2.1.2.2 i hi).1, hla'.1 _ hkn i hi⟩⟩,
-    hnb.2.2.1, hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frame hso (fun t' ht j hj i hi hw => ?_)
-      (fun j hj i hi hw => ?_) hb)⟩
-  · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
-    obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
-    rw [e] at hw
-    exact hfr hL.2.2.1 hL.2.2.2.1 (.inr (.inr (.inr (.inl ⟨t', ht, .inl rfl⟩)))) _ hlt hw
-  · rw [off, addr_add] at hw
-    exact hfr hbl.1 hbl.2.1 hO44 _ (by omega) hw
+  exact ⟨hkn, ⟨fun i hi => hk _ (hnb.2.1.1 i hi), hnb.2.1.2.1, fun i hi => ⟨(hnb.2.1.2.2 i hi).1, hla'.1 _ hkn i hi⟩⟩,
+    hnb.2.2.1, hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frame hso hlay hbl' hb)⟩
 
 /-- **At `c723`**, after the inline `next_level`: `XN`, `next`'s length (ghost 85, `XD.len`), and `next`'s block holding the level's
 products (`mulPairsA` twice) of the current level `cur`, `build_layers`' stored level. -/

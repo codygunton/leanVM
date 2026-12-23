@@ -197,14 +197,11 @@ theorem OldRd.heapy {t : Nat}
     {x : BitVec 64} (hx : InRange b.1 b.2 x) :
     (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) ∨ InRegions (a.regions m0) x := by
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
-  rcases h with ⟨t', -, hb⟩ | hb | ⟨t', hne, rfl⟩ | ⟨t', ht, hb⟩ | rfl | ⟨j, hj, c, q, h0, h8, rfl⟩
-  · exact .inl (.inr (taken_freed ⟨b, List.mem_flatMap.mpr ⟨t', List.mem_finRange _, hb⟩, hx⟩))
-  · exact .inr ⟨b, by simp [ProductsArgs.regions, PsArgs.regions, hb], hx⟩
-  · rcases hB.clones t' with ⟨h1, -⟩ | ⟨-, -, ⟨-, -, hn⟩, -⟩
-    · exact absurd h1 hne
-    · exact .inl (.inl ((hn i hi).1.elim (fun h => .inl h) fun h => .inr (.inl h)))
-  · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
-    exact .inl (R.LayersAt.blk hL hb hi).1
+  rcases h with h | h | h | h | rfl | ⟨j, hj, c, q, h0, h8, rfl⟩
+  · exact RtRd.heapy hB (.inl h) hx
+  · exact RtRd.heapy hB (.inr (.inl h)) hx
+  · exact RtRd.heapy hB (.inr (.inr (.inl h))) hx
+  · exact RtRd.heapy hB (.inr (.inr (.inr h))) hx
   · exact .inl ((hbl.2.1.2.2 i hi).1.imp_right taken_freed)
   · obtain ⟨l, ⟨cap, q', u0, u8, -, -, -, hblk⟩, -⟩ := hbl.2.2 j hj
     obtain rfl := UsizeAt.unique h0 u0
