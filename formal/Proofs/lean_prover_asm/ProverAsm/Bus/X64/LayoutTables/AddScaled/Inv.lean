@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Cuts
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Measure
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Model
 public import ProverAsm.Bus.X64.LayoutTables.ContractCallees
 public import ProverAsm.Bus.X64.LayoutTables.Frame
