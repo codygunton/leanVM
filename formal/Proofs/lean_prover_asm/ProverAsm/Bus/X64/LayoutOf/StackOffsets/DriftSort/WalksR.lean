@@ -201,6 +201,49 @@ theorem wHd_call : (∀ t < 8, findWrite 0 (8 + t) wHd.S3.mem = some (.var 9, t)
     wHd.S3.reg .r8 = some (.lit 0) ∧ wHd.S3.reg .r9 = some (.lit 0) := by
   decide +kernel
 
+/-- `find_existing_run`'s walks keep the run stack. -/
+theorem wRun_stack : StackKept wF.S1 = true ∧ StackKept wF1.S0 = true ∧ StackKept wF1.S1 = true ∧
+    StackKept wF1.S2 = true ∧ StackKept wA0.S1 = true ∧ StackKept wA1.S0 = true ∧ StackKept wA1.S1 = true ∧
+    StackKept wA1.S2 = true ∧ StackKept wDs0.S1 = true ∧ StackKept wDs1.S0 = true ∧ StackKept wDs1.S1 = true ∧
+    StackKept wDs1.S2 = true ∧ StackKept wRn.S0 = true ∧ StackKept wRn.S1 = true ∧ StackKept wRn.S2 = true ∧
+    StackKept wRn.S3 = true ∧ StackKept wRn.S4 = true ∧ StackKept wRn.S5 = true ∧ StackKept wSw.S0 = true ∧
+    StackKept wSw.S1 = true ∧ StackKept wRv.S0 = true ∧ StackKept wRv.S1 = true ∧ StackKept wRv.S2 = true := by
+  decide +kernel
+
+/-- The eager `quicksort`'s call from the run's end, as from `hd` (`wHd_call`), the run's start in
+RDI. -/
+theorem wRn_call : (∀ t < 8, findWrite 0 (8 + t) wRn.S1.mem = some (.var 9, t)) ∧
+    wRn.S1.reg .rsp = some (.ptr 0 0) ∧ wRn.S1.reg .rdi = some (.var 28) ∧
+    wRn.S1.reg .rsi = some min32 ∧ wRn.S1.reg .rdx = some (.var 3) ∧ wRn.S1.reg .rcx = some (.var 2) ∧
+    wRn.S1.reg .r8 = some (.lit 0) ∧ wRn.S1.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
+/-- A swap: the word `j` (region 4) and its mirror (region 5) exchanged. -/
+def SwapW (Sy : SState) : Prop :=
+  (∀ t < 8, findWrite 4 t Sy.mem = some (.load 5 0 8, t)) ∧ (∀ t < 8, findWrite 5 t Sy.mem = some (.load 4 0 8, t))
+
+instance (Sy : SState) : Decidable (SwapW Sy) := inferInstanceAs (Decidable (_ ∧ _))
+
+theorem wSw_mem : SwapW wSw.S0 ∧ SwapW wSw.S1 := by decide +kernel
+
+/-- Eight swaps: the front's eight words (region 4) and the back's (region 5), each reversed. -/
+def Swap8W (Sy : SState) : Prop :=
+  ∀ w < 8, ∀ u < 8, findWrite 4 (8 * w + u) Sy.mem = some (.load 5 (56 - 8 * w) 8, u) ∧
+    findWrite 5 (8 * w + u) Sy.mem = some (.load 4 (56 - 8 * w) 8, u)
+
+instance (Sy : SState) : Decidable (Swap8W Sy) := inferInstanceAs (Decidable (∀ w < 8, _))
+
+theorem wRv_mem : Swap8W wRv.S0 ∧ Swap8W wRv.S1 ∧ Swap8W wRv.S2 := by decide +kernel
+
+/-- `find_existing_run`'s scans write only the frame. -/
+theorem wRun_frame : writesWithin wF.S1 [(0, 0, 816)] = true ∧ writesWithin wF1.S0 [(0, 0, 816)] = true ∧
+    writesWithin wF1.S1 [(0, 0, 816)] = true ∧ writesWithin wF1.S2 [(0, 0, 816)] = true ∧
+    writesWithin wA0.S1 [(0, 0, 816)] = true ∧ writesWithin wA1.S0 [(0, 0, 816)] = true ∧
+    writesWithin wA1.S1 [(0, 0, 816)] = true ∧ writesWithin wA1.S2 [(0, 0, 816)] = true ∧
+    writesWithin wDs0.S1 [(0, 0, 816)] = true ∧ writesWithin wDs1.S0 [(0, 0, 816)] = true ∧
+    writesWithin wDs1.S1 [(0, 0, 816)] = true ∧ writesWithin wDs1.S2 [(0, 0, 816)] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
