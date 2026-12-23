@@ -8,7 +8,7 @@ public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Block
 
 `LPm`: the loop's facts at a message `m` (`LP` is them at `msgAt n`). `k_step`: from the block
 current `bk` (the message `m`, the group's slots, the shift) the `eq` factors' index `j mod 2^shift`
-in range goes to the block's entry `k0` with `Qk`, else `panic_bounds_check` stops. `a_step`: then
+in range (`LoFits`) goes to the block's entry `k0` with `Qk`; `panic_bounds_check` never. `a_step`: then
 the block (`block_spec`) to the loop's head with the group added (`msgAt_add`: `preM`'s sums, `addTwo`).
 -/
 
@@ -87,7 +87,7 @@ theorem shift_lt (hpre : VMessagePre S values ones eq task inp m0) : shiftOf eq 
   unfold shiftOf
   omega
 
-/-- **The block current** to the block's entry: the `eq` factors' index in range, else the panic. -/
+/-- **The block current** to the block's entry: the `eq` factors' index in range (`LoFits`), never the panic. -/
 theorem k_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {m : Vertical.Message} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
@@ -114,8 +114,23 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task in
   have hlo : BinOp.apply .bzhi .W64 (g 29) (g 32) = BitVec.ofNat 64 (j % 2 ^ shiftOf eq) := by
     rw [show g 32 = BitVec.ofNat 64 (shiftOf eq) by rw [ofNat_toNat64 (g 32), h32], bzhi_eq _ hsh, hQ.grp]
   refine At2.walk hp hA (cuts := gcuts) (jt := jt) wKk ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by simp [stopEntries], hpc.1⟩), fun st' ⟨hm, hc, hpc⟩ => ?_,
-    trivial⟩
+  have hfl : j % 2 ^ shiftOf eq < eq.lo.size / 8 := by
+    have h1 := hpre.2.2.2.2.2.2
+    unfold LoFits at h1
+    have h2 := hQ.hi
+    have h3 : lastG values task ≤ (values.size + 63) / 64 := Nat.min_le_right _ _
+    have h4 := Nat.mod_lt j (Nat.two_pow_pos (shiftOf eq))
+    unfold shiftOf at h4 hjm ⊢
+    generalize j % 2 ^ (eq.loBits - 3) = M at h4 hjm ⊢
+    generalize 2 ^ (eq.loBits - 3) = P at h1 h4
+    omega
+  refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- `panic_bounds_check`: never, the index is below `lo8`'s length (`LoFits`)
+    have c := hc.1
+    change (!CmpOp.apply .ult .W64 (BinOp.apply .bzhi .W64 (g 29) (g 32)) (env.load 8 64 8)) = true at c
+    rw [hlo, L64, bult, toNat_of (by omega), toNat_of (by omega)] at c
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c
+    exact absurd hfl c
   have c := hc.1
   change (!CmpOp.apply .ult .W64 (BinOp.apply .bzhi .W64 (g 29) (g 32)) (env.load 8 64 8)) = false at c
   rw [hlo, L64, bult, toNat_of (by omega), toNat_of (by omega)] at c
@@ -185,7 +200,7 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task in
       accInv_F0 (accInv_ext (fun i hi => keep (300 + i) (by omega)) hI)⟩
 
 /-- **The group added**: from the block current, through the block, to the loop's head with group
-`j` counted; or the panic. -/
+`j` counted. -/
 theorem a_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk

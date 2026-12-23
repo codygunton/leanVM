@@ -7,8 +7,8 @@ public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
 # `vertical::message`'s task: the block current, to the `add_message` block
 
 `k_step`: from `bk` (the block current, the message `m`) the `eq` factors' index `j mod 2^shift` in
-range goes to the block's entry `k0` with `Qk` (the `eq` factors at RAX + RCX, `LoadsOk`), else
-`panic_bounds_check` stops. `QKeep` of `Qk` lets the block run (`block_spec`).
+range goes to the block's entry `k0` with `Qk` (the `eq` factors at RAX + RCX, `LoadsOk`);
+`panic_bounds_check` never (`LoFits`). `QKeep` of `Qk` lets the block run (`block_spec`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.VMessage

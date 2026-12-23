@@ -252,7 +252,7 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task in
   have hb8 : env.base 8 = envW m0 2 + BitVec.ofNat 64 (16 * ((g 40).toNat + (g 41).toNat / 2)) := by
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 16) from rfl), hP.run]
   obtain ⟨hagain, hlast⟩ := probe_step (A := sp) (r := 8) (k := k) (d := st.data) (by decide) hP
-    hpre.2.2.2.2.2 hlen (by omega) (run_lt hpre hmid).1 rfl ((run_load hpre (by omega) hB rfl hmid).1 hb8)
+    hpre.2.2.2.2.2.1 hlen (by omega) (run_lt hpre hmid).1 rfl ((run_load hpre (by omega) hB rfl hmid).1 hb8)
   refine At2.walk hp hA (cuts := scuts) (jt := jt) wP ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hQ' := hagain hc.1
@@ -293,7 +293,7 @@ theorem f_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task in
   have hb8 : env.base 8 = envW m0 2 + BitVec.ofNat 64 (16 * (g 39).toNat) := by
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 16) from rfl), hL.run]
   obtain ⟨hnone, hend⟩ := last_step (A := sf) (r := 8) (k := k) (d := st.data) (by decide) hL
-    hpre.2.2.2.2.2 hlen (by omega) (run_lt hpre hbl).1 rfl ((run_load hpre (by omega) hB rfl hbl).1 hb8)
+    hpre.2.2.2.2.2.1 hlen (by omega) (run_lt hpre hbl).1 rfl ((run_load hpre (by omega) hB rfl hbl).1 hb8)
   refine At2.walk hp hA (cuts := scuts) (jt := jt) wF ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl ⟨_, lstep (B := sn) hpre hS hA rfl rfl rfl rfl hm hpc eF0 (by simp) ksB (by decide) rfl

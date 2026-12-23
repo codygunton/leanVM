@@ -25,7 +25,8 @@ variable [Host]
 /-- **The task's contract on the job's tasks.** -/
 theorem vmsg_taskSpec {S' : Nat} (h : VMessageSpec S') {y : SlotView} (hk : y.k = 4)
     {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq} {inputs : BitVec 64 → Prop}
-    (hsz : 24 * values.size < 2 ^ 63) (hfit : EqFits eq ((values.size + 63) / 64)) (hsort : Sorted ones) :
+    (hsz : 24 * values.size < 2 ^ 63) (hfit : EqFits eq ((values.size + 63) / 64)) (hsort : Sorted ones)
+    (hlo : LoFits eq ((values.size + 63) / 64)) :
     SlotTaskSpec S' vMessageLabel y (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
       (fun d ↦ VMessageEnvAt inputs d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ ↦ []) (fun _ _ ↦ True) := by
@@ -34,7 +35,7 @@ theorem vmsg_taskSpec {S' : Nat} (h : VMessageSpec S') {y : SlotView} (hk : y.k 
   · rw [hk] at hpre
     unfold VMessagePre
     rw [hrsi]
-    exact ⟨hpre, hrdx, mul_le_of_lt_ceil (by decide) hi, hsz, hfit, hsort⟩
+    exact ⟨hpre, hrdx, mul_le_of_lt_ceil (by decide) hi, hsz, hfit, hsort, hlo⟩
   · unfold TaskPost at hq ⊢
     rw [hk]
     exact ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2, trivial⟩
@@ -46,8 +47,8 @@ theorem vmsg_jobSpec {k : Nat} (hp : Placed VMsgCode.vmsgCode.code k) {rt : Runt
     (hplt : PltJmp "__tls_get_addr") (hcell : tb + addrOf dtpoff = cell)
     (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 3 ≤ S) (hv : VMessageSpec S') :
     VMessageJobSpec rt S dtp cell := by
-  intro y vt values ones eq inputs hst hk hsz hfit hsort
-  have hcl := vmsg_taskSpec (inputs := inputs) hv hk hsz hfit hsort
+  intro y vt values ones eq inputs hst hk hsz hfit hsort hlo
+  have hcl := vmsg_taskSpec (inputs := inputs) hv hk hsz hfit hsort hlo
   rw [← VMsgCode.vmsgCode_cl] at hcl
   exact slot_jobSpec (tc := VMsgCode.vmsgCode) hp VMsgCode.vmsgCode_entry htls hplt hcell hcellNW
     (by rw [VMsgCode.vmsgCode_m3]; exact hS) (by rw [hst, VMsgCode.vmsgCode_stride])
