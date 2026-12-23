@@ -52,9 +52,11 @@ theorem copy_call {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
         (B.envAt k (gC σc [] [] (A.envAt k g' st.data) st2.data) st2.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σc [] [] (A.envAt k g' st.data) st2.data) st2.data)).toNat < q.2) ∧
-      P' (gC σc [] [] (A.envAt k g' st.data) st2.data) st2.data) :
+      P' (gC σc [] [] (A.envAt k g' st.data) st2.data) st2.data)
+    {pA pB : Pos} (hμ : ∀ g'' : Nat → BitVec 64, g'' 22 = g' 22 → g'' 103 = g' 103 → μ pB g'' < μ pA g')
+    (h22 : sv σc 22 = .var 22) (h103 : sv σc 103 = .var 103) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
-      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B P' g'' st') st1 := by
+      At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B P' g'' st' ∧ μ pB g'' < μ pA g') st1 := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -82,7 +84,9 @@ theorem copy_call {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
     exact ⟨h1, h2, id⟩
   refine Eventually.mono (At2.call hA hm hpc hcpy hPc rfl (B := B) (σ := σc) (res := []) (resM := [])
     (p := 8) (lim := lim) (clim := [(7, o, o + N)]) (cp := []) (H' := Hp σ0 m0) (P' := P')
-    (Rc := scratch st1.data Sr) hok ?_) fun st2 h => ⟨_, h⟩
+    (Rc := scratch st1.data Sr) hok ?_) fun st2 h => ⟨_, h,
+      hμ _ ((gC_gok σc [] [] _ st2.data 22 (by simp [exOf])).trans (by rw [h22]; rfl))
+        ((gC_gok σc [] [] _ st2.data 103 (by simp [exOf])).trans (by rw [h103]; rfl))⟩
   intro st2 ⟨hq, hdf2⟩
   obtain ⟨hby, hs12, hk12, hsv⟩ := memmove_post hpre hS hSr hrsp (fun x hx => (hwx hbb x hx).2) (o := o)
     (by omega) hrdi hrsi hrdx hq
@@ -214,7 +218,7 @@ theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us3 (PSp rt S σ0 m0 f g tf tg false CHead) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us4
-      (PSp rt S σ0 m0 f g tf tg false (CCopy false)) g'' st') st := by
+      (PSp rt S σ0 m0 f g tf tg false (CCopy false)) g'' st' ∧ μ (.us 4) g'' < μ (.us 3) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 us3 = true := by decide +kernel
@@ -265,7 +269,8 @@ theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (g' 136) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 2))).toNat = _
     rw [(x24_eq (x := g' 136) (by omega)).2, BitVec.toNat_ofNat, g136, Nat.mod_eq_of_lt (by omega)]
   refine copy_call hcpy hSr hpre hA hc hm hpc hrsp hs1 ((df_leaf hm).trans hdf) hWM hk0
-    (B := us4) (P' := PSp rt S σ0 m0 f g tf tg false (CCopy false))
+    (B := us4) (P' := PSp rt S σ0 m0 f g tf tg false (CCopy false)) (pA := .us 3) (pB := .us 4)
+    (hμ := fun _ h22 h103 => mu_cl h22 h103 rfl rfl rfl (by decide) (by decide)) (h22 := rfl) (h103 := rfl)
     (pa := a) (b := g' 130) hpb hbb (apart_symm hap) (by rw [e6, g100]; rfl) e7 rfl (o := 8) (N := 144)
     (by omega) (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx (σc := σUs4)
     (lim := [(0, 0, 8), (0, 160, 168), (0, 56, 64), (0, 88, 96), (0, 40, 48)]) (by decide +kernel)
@@ -317,7 +322,7 @@ theorem us4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us4
       (PSp rt S σ0 m0 f g tf tg false (CCopy false)) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us5
-      (PSp rt S σ0 m0 f g tf tg false (CCopy true)) g'' st') st := by
+      (PSp rt S σ0 m0 f g tf tg false (CCopy true)) g'' st' ∧ μ (.us 5) g'' < μ (.us 4) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 us4 = true := by decide +kernel
@@ -349,7 +354,8 @@ theorem us4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     rw [show reg st1.data .rdx = _ from hm.regs .rdx (.var 139) (by decide +kernel)]
     exact g139
   refine copy_call hcpy hSr hpre hA hc hm hpc hrsp hs1 ((df_leaf hm).trans hdf) hWM hk0
-    (B := us5) (P' := PSp rt S σ0 m0 f g tf tg false (CCopy true))
+    (B := us5) (P' := PSp rt S σ0 m0 f g tf tg false (CCopy true)) (pA := .us 4) (pB := .us 5)
+    (hμ := fun _ h22 h103 => mu_cl h22 h103 rfl rfl rfl (by decide) (by decide)) (h22 := rfl) (h103 := rfl)
     (pa := p.addr) (b := g' 130) hpb hbb (apart_symm hap) (by rw [e6, g100]) e7 rfl (o := 272) (N := 144)
     (by omega) (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx (σc := [])
     (lim := [(0, 0, 8), (0, 16, 24)]) (by decide +kernel) (by decide +kernel) (le_refl _)

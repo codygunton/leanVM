@@ -164,7 +164,7 @@ theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us5
       (PSp rt S σ0 m0 f g tf tg false (CCopy true)) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
-      (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st') st := by
+      (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st' ∧ μ (.us 6) g'' < μ (.us 5) g') st := by
   have hC := ctx hpre hS
   have hc : Std0 us5 = true := by decide +kernel
   obtain ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk, hdf, hs0, hn, hu0,
@@ -260,7 +260,7 @@ theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         (by decide))
   refine .done _ (.inr ⟨_, next_as hA hm hpc (B := us6) (σ := σUs6) (p := 8)
     (lim := limUs5 ++ [(6, 538, 540)]) (by decide +kernel) (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl))
-    (fun q hq => by cases hq) ?_ ?_⟩)
+    (fun q hq => by cases hq) ?_ ?_, mu_cl rfl rfl rfl rfl rfl (by decide) (by decide)⟩)
   · intro q hq
     simp only [us6, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq

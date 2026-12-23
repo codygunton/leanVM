@@ -52,6 +52,18 @@ def PSp (half : Bool) (C : SpC) (g' : Nat → BitVec 64) (d : MachineData) : Pro
 
 end
 
+/-- **A climb step within its level** to a later place, the height (103) and the entries left (22) kept. -/
+theorem mu_cl {p q : Pos} {g g' : Nat → BitVec 64} {x y : Nat} (h22 : g' 22 = g 22) (h103 : g' 103 = g 103)
+    (hr : rank q = rank p) (hq : loc q g' = climbM q g' y) (hp : loc p g = climbM p g x)
+    (hc : climbAt q < climbAt p) (hy : y < QB) : μ q g' < μ p g := by
+  refine mu_loc h22 hr ?_
+  rw [hq, hp]
+  unfold climbM
+  rw [h103]
+  have : (climbAt q + 1) * QB ≤ climbAt p * QB := Nat.mul_le_mul_right _ hc
+  rw [Nat.add_mul] at this
+  omega
+
 /-- The ghosts `PSp` reads but the side's (131, read by its low byte): `Up`'s, the parent's and the halves'
 (100 to 111), the new node (130), the index in the half (132), the middle (133). -/
 def SpG (j : Nat) : Prop := UpG j ∨ (100 ≤ j ∧ j ≤ 111) ∨ j = 130 ∨ j = 132 ∨ j = 133
@@ -202,7 +214,8 @@ parent and the new node regions. -/
 theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g'' st') st := by
+      ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g'' st' ∧
+        μ (.us 2) g'' < μ (.us 1) g') st := by
   have hc : Std0 us1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wUs1 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
@@ -220,7 +233,7 @@ theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     up_ws hpre hS hU hk' (df_leaf hm) (R := fun _ => False) (fun a _ => by rw [hmem]; rfl) (fun _ h => h.elim)
       fun _ _ => rfl
   refine .done _ (.inr ⟨_, next_as hA hm hpc (B := us2) (σ := []) (p := 6) (lim := []) (by decide +kernel)
-    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_⟩)
+    (by decide +kernel) ?_ (fun q hq => by cases hq) ?_ ?_, mu_cl rfl rfl rfl rfl rfl (by decide) (by decide)⟩)
   · rw [hg]
     refine fresh_worldM_rw hpre hS (hk0.trans hk') (worldM_frame hpre hS hk0 hWM hk' (df_leaf hm |>.trans
         hWM.2.1) (R := fun _ => False) (fun a _ => by rw [hmem]; rfl) fun _ h => h.elim) (by decide +kernel) h17 h5
@@ -262,7 +275,7 @@ theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us2 (PUn rt S σ0 m0 f g tf tg) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us3
-        (PSp rt S σ0 m0 f g tf tg false CHead) g'' st') st := by
+        (PSp rt S σ0 m0 f g tf tg false CHead) g'' st' ∧ μ (.us 3) g'' < μ (.us 2) g') st := by
   have hC := ctx hpre hS
   have hc : Std0 us2 = true := by decide +kernel
   obtain ⟨h130, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p
@@ -337,7 +350,7 @@ theorem us2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       exact h.elim this.1 this.2
   refine .done _ (.inr ⟨_, next_as hA hm hpc (B := us3) (σ := σUs3) (p := 8)
     (lim := limUs2 ++ [(7, 538, 540), (7, 0, 8)]) (by decide +kernel) (by decide +kernel)
-    (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) ?_ ?_⟩)
+    (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) ?_ ?_, mu_cl rfl rfl rfl rfl rfl (by decide) (by decide)⟩)
   · intro q hq
     simp only [us3, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl

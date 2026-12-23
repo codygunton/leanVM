@@ -23,11 +23,12 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `us8`: the parent its left part, the new node its right part with no child relinked; the middle key and value,
-the new node's length (141). -/
-abbrev CEdges : SpC := fun p i cx l _ _ g' d =>
-  NodeAt d ((g' 103).toNat + 1) (parOf cx) (hL0 p i l) ∧ LinkAt d (g' 103).toNat none (hR0 (g' 130) p i l) 0 ∧
-    MidKey p i g' ∧ MidVal p i g' ∧ (g' 141).toNat = 10 - midOld i
+/-- The new node's relinks from child `J` on (`us8` from `0`): the parent its left part, the new node its right part
+with its children from `J` on not relinked; the middle key and value, the new node's length (141); the loop's facts
+`E`. -/
+abbrev CNew (J : Nat) (E : Node → Nat → Node → (Nat → BitVec 64) → Prop) : SpC := fun p i cx l _ _ g' d =>
+  NodeAt d ((g' 103).toNat + 1) (parOf cx) (hL0 p i l) ∧ LinkAt d (g' 103).toNat none (hR0 (g' 130) p i l) J ∧
+    MidKey p i g' ∧ MidVal p i g' ∧ (g' 141).toNat = 10 - midOld i ∧ E p i l g'
 
 /-- A node's first keys and edges: their blocks the node's. -/
 theorem blocks_take {a : BitVec 64} {ks : List KV} {es : List Node} {m n : Nat} (hes : es ≠ []) (hn : 1 ≤ n) :
@@ -81,7 +82,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem us6_step (hp : Placed code k)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g' st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
-      (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st') st := by
+      (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st' ∧ μ (.us 7) g'' < μ (.us 6) g') st := by
   have hc : Std0 us6 = true := by decide +kernel
   have hP := hA.p
   obtain ⟨-, p, i, cx, l, kup, r, d1, -, -, -, -, -, -, -, hSI, -, -, -, -, -, -, -, -, -, -, -, g142⟩ := id hP
@@ -91,7 +92,7 @@ theorem us6_step (hp : Placed code k)
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hg : gOf [] (us6.envAt k g' st.data) = g' := funext fun _ => rfl
   refine .done _ (.inr ⟨_, next_as hA hm hpc (B := us7) (σ := []) (p := 8) (lim := []) (by decide +kernel)
-    (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) ?_ ?_⟩)
+    (by decide +kernel) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq) ?_ ?_, mu_cl rfl rfl rfl rfl rfl (by decide) (by decide)⟩)
   · intro q hq
     simp only [us7, mk, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq
@@ -107,7 +108,7 @@ theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g' st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us8
-      (PSp rt S σ0 m0 f g tf tg false CEdges) g'' st') st := by
+      (PSp rt S σ0 m0 f g tf tg false (CNew 0 fun _ _ _ _ => True)) g'' st' ∧ μ (.us 8) g'' < μ (.us 7) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hc : Std0 us7 = true := by decide +kernel
@@ -150,7 +151,8 @@ theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     show (UnOp.apply .trunc .W32 (BinOp.apply .mul .W64 (g' 142) (BitVec.ofNat 64 8))).toNat = _
     rw [e142, c8]
   refine copy_call hcpy hSr hpre hA hc hm hpc hrsp hs1 ((df_leaf hm).trans hdf) hWM hk0
-    (B := us8) (P' := PSp rt S σ0 m0 f g tf tg false CEdges)
+    (B := us8) (P' := PSp rt S σ0 m0 f g tf tg false (CNew 0 fun _ _ _ _ => True)) (pA := .us 7) (pB := .us 8)
+    (hμ := fun _ h22 h103 => mu_cl h22 h103 rfl rfl rfl (by decide) (by decide)) (h22 := rfl) (h103 := rfl)
     (pa := a) (b := b) hpb hbb (apart_symm hap) (by rw [e6, g100]; rfl) e7 rfl (o := 544) (N := 56)
     (by omega) (by omega) (by omega) (by omega) (by omega) hrdi hrsi hrdx (σc := [])
     (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) (le_refl _)
@@ -200,7 +202,7 @@ theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
       rw [inRange_iff hnw544] at h'
       omega
   refine ⟨h130, ⟨a, ks, es⟩, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK, hlen, g111, hSI, hk.trans hk2, hdf2,
-    (hs0.trans hs2).mono fun q hq => ?_, hkeep hsubL hL, ?_, hmk, hmv, g141⟩
+    (hs0.trans hs2).mono fun q hq => ?_, hkeep hsubL hL, ?_, hmk, hmv, g141, trivial⟩
   · rcases hq with h | h | h
     · exact h
     · exact .inl h
