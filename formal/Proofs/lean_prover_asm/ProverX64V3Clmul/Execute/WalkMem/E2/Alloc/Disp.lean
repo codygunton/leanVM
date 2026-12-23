@@ -61,7 +61,7 @@ at `4` and `8`; RBX, RBP, R14 and RSP kept. -/
 theorem disp_leaf : wDisp.S0.mem = [] ∧ wDisp.S0.reg .r15 = some (.load 5 4 4) ∧
     wDisp.S0.reg .r13 = some (.load 5 8 4) ∧ wDisp.S0.reg .rbx = some (.reg .rbx) ∧
     wDisp.S0.reg .rbp = some (.ptr 2 0) ∧ wDisp.S0.reg .r14 = some (.ptr 5 0) ∧
-    wDisp.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wDisp.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The walk's one leaf, a jump through `dispJmp`. -/
 theorem wDisp_eq : run code jt [] 270 dispS = some [⟨[], wDisp.S0, .jmpAt dispJmp⟩] := wDisp
