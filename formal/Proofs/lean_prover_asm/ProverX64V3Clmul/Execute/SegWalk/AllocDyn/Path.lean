@@ -465,7 +465,7 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     GetKit.so_seg_own (X := X c ptr size)
   have hrows1 : (GetKit.so (X c ptr size)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + size)).2
-  have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size)) tb1 d) := HFrame.at HF hs1 hr1 hdf
+  have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size)) tb1 d) := HFrame.at HF hs1 hr1 hdf hown1
   have hloc := locals_keep HF (B := DW c) E1.keep
     (fun j hj ↦ dw_none HF (by omega) (by omega)) H.locals
   -- The key: the word's first lane, in RBX.

@@ -281,7 +281,8 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
       on := H.on.of_step hsT (hr'.trans H.rsp.symm) hdf' hWro
       align := H.align
       frame := (FrameOk.of_step H.on H.frame H.lookupsOff hsT).1
-      lookupsOff := (FrameOk.of_step H.on H.frame H.lookupsOff hsT).2 }
+      lookupsOff := (FrameOk.of_step H.on H.frame H.lookupsOff hsT).2
+      ownPaged := ownPaged_of_own H.ownPaged ho }
   -- The values.
   have hvb : ∀ j < vs.length, ∀ q < 24, ValByte c (valA ptr j + BitVec.ofNat 64 q) :=
     fun j hj q hq ↦ by

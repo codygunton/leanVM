@@ -121,6 +121,7 @@ theorem hframe (H : WPre W) : HFrame (pctx W) where
   align := H.pre.align
   frame := H.frame
   lookupsOff := H.lk
+  ownPaged := ownPaged_of_own H.pre.ownPaged H.pre.own
 
 omit [Host] in
 theorem wEx_ok [Kraken.Labels] : ExOk (px W) := by

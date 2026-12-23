@@ -246,7 +246,7 @@ theorem iter_end {E : Cut2} (hErs : E.rs = PutKit.rs) (hrsp : E.S.reg .rsp = som
       HandlerEnd c (fw c) kept st.data ∧ PutStep c s1 V.base V.f (i + 1) st.data := by
   have HF := L.H.toHFrame
   have HX : HFrame (c.at σ' h' (putEachSeg s1 V.base V.f i) tb' st1.data) :=
-    HFrame.at HF hs S.rsp S.df
+    HFrame.at HF hs S.rsp S.df ((putEachSeg_own i).trans L.own)
   have hown : s1.seg.own = c.s.seg.own := L.own
   have hB' := PutKit.at2_withP hB (hP g st.data hB.p)
   have HE := (ObsKit.next_done (X := Xp c σ' h' (putEachSeg s1 V.base V.f i) tb' st1.data V i) HX
@@ -274,7 +274,7 @@ theorem head_next_of (L : LCtx k c s1 V) (hi : i < V.count) {st1 : MachineState}
     HeadAt k c s1 V (i + 1) st := by
   have HF := L.H.toHFrame
   have HX : HFrame (c.at σ' h' (putEachSeg s1 V.base V.f i) tb' st1.data) :=
-    HFrame.at HF hs S.rsp S.df
+    HFrame.at HF hs S.rsp S.df ((putEachSeg_own i).trans L.own)
   obtain ⟨HE, HC, hstep⟩ := iter_end (E := next) rfl rfl rfl (by decide) L S hs
     (fun _ _ h ↦ h.1) hB
   obtain ⟨⟨hg, -, -⟩, h63⟩ := hB.p
@@ -324,7 +324,7 @@ theorem iter_head (L : LCtx k c s1 V) (hi : i < V.count) {st : MachineState}
   · have S := start_of L hi hS
     obtain ⟨σ', h', tb', hs⟩ := S.step
     have HX : HFrame (c.at σ' h' (putEachSeg s1 V.base V.f i) tb' st1.data) :=
-      HFrame.at HF hs S.rsp S.df
+      HFrame.at HF hs S.rsp S.df ((putEachSeg_own i).trans L.own)
     have LP := lpreP (σ' := σ') (h' := h') (tb' := tb') (m := st1.data) L hi HX (fr := Put.fr)
       (by decide)
     refine (pst_ens L hi LP (pstart_at HX S hpos)).bind fun st2 hN ↦ ?_

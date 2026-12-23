@@ -77,6 +77,8 @@ theorem from_E (H : r.Hyp k) (hP1 : r.From k P1 r.qP1) (hV1 : r.From k V1 r.qV1)
     (Env.base_eq (n := 272) (by rw [regions_gh (k := k) (B := E) (rest := []) rfl hg]; rfl))
   obtain ⟨lt1, lt2, lt3, lt4, ltn, ltu, -, -, -⟩ := L.lt
   have ha32 := aa_lt P
+  have hpo : ∀ t, r.s.own t = true → t < pageCells * r.c.n :=
+    ownPaged_of_own P.pre.ownPaged P.pre.own
   have he : low .W32 ((Sym.var 12).eval (E.envAt k g st.data)) = BitVec.ofNat 32 r.aa :=
     low32_of (ghost_aa P hA) ha32
   have hv : (Sym.var 56).eval (E.envAt k g st.data) = BitVec.ofNat 64 r.aa := hg.aa
@@ -145,7 +147,13 @@ theorem from_E (H : r.Hyp k) (hP1 : r.From k P1 r.qP1) (hV1 : r.From k V1 r.qV1)
       fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
-  · exact stop_goal H (A := E) rfl hA hm hpc rsp_stop.1
+  · -- the first own range, the page past the table: dead
+    obtain ⟨c1, c2, -⟩ := hcs
+    rw [eval_not, page_eval hv L.pages ha32 ltn] at c1
+    rw [ownT_eval _ _ L.lo1 L.hi1 he lt1 lt2 ha32] at c2
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Bool.and_eq_true]
+      at c1 c2
+    exact absurd (ownPaged_page_lt hpo ((own_iff _ _).2 (.inl c2))) c1
   · obtain ⟨c1, c2, -⟩ := hcs
     rw [eval_not, page_eval hv L.pages ha32 ltn] at c1
     rw [ownT_eval _ _ L.lo1 L.hi1 he lt1 lt2 ha32] at c2
@@ -162,7 +170,13 @@ theorem from_E (H : r.Hyp k) (hP1 : r.From k P1 r.qP1) (hV1 : r.From k V1 r.qV1)
     rw [ownT_eval _ _ L.lo1 L.hi1 he lt1 lt2 ha32] at c2
     simp only [decide_eq_true_eq, decide_eq_false_iff_not, Bool.and_eq_false_iff] at c0 c1 c2
     exact toV (own_false (by omega)) wr_E.2.2 ok_E_V1b st1 hm hpc
-  · exact stop_goal H (A := E) rfl hA hm hpc rsp_stop.1
+  · -- the second own range, the page past the table: dead
+    obtain ⟨c1, c0, c3, c2, -⟩ := hcs
+    rw [eval_not, page_eval hv L.pages ha32 ltn] at c1
+    rw [past_eval L.hi2 he lt4 ha32] at c0
+    rw [below_eval L.lo2 he lt3 ha32] at c3
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c1 c0 c3
+    exact absurd (ownPaged_page_lt hpo ((own_iff _ _).2 (.inr ⟨by omega, by omega⟩))) c1
   · obtain ⟨c1, c0, c3, c2, -⟩ := hcs
     rw [eval_not, page_eval hv L.pages ha32 ltn] at c1
     rw [past_eval L.hi2 he lt4 ha32] at c0
@@ -184,6 +198,8 @@ theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2)
   obtain ⟨lt1, lt2, lt3, lt4, ltn, ltu, -, -, -⟩ := L.lt
   -- `sJ` is `s2` but its `nbump`.
   have eo : r.sJ.seg.own = r.s2.seg.own := rfl
+  have hpo : ∀ t, r.s2.own t = true → t < pageCells * r.c.n :=
+    ownPaged_of_own (ownPaged_of_own P.pre.ownPaged P.pre.own) (eo.symm.trans hS.1)
   have eu : r.sJ.seg.used = r.s2.seg.used := rfl
   rw [eo] at lt1 lt2 lt3 lt4
   rw [eu] at ltu
@@ -287,7 +303,13 @@ theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2)
       fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hcs, hpc⟩ := hl
   all_goals dsimp only [CondsOk, AllOf] at hcs
-  · exact stop_goal H (A := J) rfl hA hm hpc rsp_stop.2.1
+  · -- the first own range, the page past the table: dead
+    obtain ⟨c1, c2, -⟩ := hcs
+    rw [eval_not, page_eval hv L.pages hb32 ltn] at c1
+    rw [ownT_eval _ _ Llo1 Lhi1 he lt1 lt2 hb32] at c2
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Bool.and_eq_true]
+      at c1 c2
+    exact absurd (ownPaged_page_lt hpo ((own_iff _ _).2 (.inl c2))) c1
   · obtain ⟨c1, c2, -⟩ := hcs
     rw [eval_not, page_eval hv L.pages hb32 ltn] at c1
     rw [ownT_eval _ _ Llo1 Lhi1 he lt1 lt2 hb32] at c2
@@ -304,7 +326,13 @@ theorem from_J (H : r.Hyp k) (hP2 : r.From k P2 r.qP2) (hV2 : r.From k V2 r.qV2)
     rw [ownT_eval _ _ Llo1 Lhi1 he lt1 lt2 hb32] at c2
     simp only [decide_eq_true_eq, decide_eq_false_iff_not, Bool.and_eq_false_iff] at c0 c1 c2
     exact toV (own_false (by omega)) wr_J.2.2 ok_J_V2b st1 hm hpc
-  · exact stop_goal H (A := J) rfl hA hm hpc rsp_stop.2.1
+  · -- the second own range, the page past the table: dead
+    obtain ⟨c1, c0, c3, c2, -⟩ := hcs
+    rw [eval_not, page_eval hv L.pages hb32 ltn] at c1
+    rw [past_eval Lhi2 he lt4 hb32] at c0
+    rw [below_eval Llo2 he lt3 hb32] at c3
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c1 c0 c3
+    exact absurd (ownPaged_page_lt hpo ((own_iff _ _).2 (.inr ⟨by omega, by omega⟩))) c1
   · obtain ⟨c1, c0, c3, c2, -⟩ := hcs
     rw [eval_not, page_eval hv L.pages hb32 ltn] at c1
     rw [past_eval Lhi2 he lt4 hb32] at c0

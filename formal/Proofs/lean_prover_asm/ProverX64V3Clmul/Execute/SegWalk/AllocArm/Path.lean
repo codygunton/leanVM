@@ -503,7 +503,7 @@ theorem glog_run (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
     GetKit.so_seg_own (X := X c ptr sel)
   have hrows1 : (GetKit.so (X c ptr sel)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + sel)).2
-  have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr sel)) tb1 d) := HFrame.at HF hs1 hr1 hdf
+  have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr sel)) tb1 d) := HFrame.at HF hs1 hr1 hdf hown1
   have hloc := AllocDyn.locals_keep HF (B := DW c) E1.keep
     (fun j hj ↦ AllocDyn.dw_none HF (by omega) (by omega)) H.locals
   -- The word's first lane, in RBX.

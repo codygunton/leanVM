@@ -17,7 +17,7 @@ copied to `p`'s lanes (RBX, `112(%rsp)`, `24(%rsp)`), `used` and the abandoned f
 
 - an own cell below the pages' count: the kit's `entry_page_u`, `page_cell`, then `copy_own`;
 - any other: the kit's `entry_over_u` (`Segment::over`), then `copy_over`;
-- a page past the pages' count: the bounds panic (9665), a stop entry.
+- a page past the pages' count: the bounds panic (9665), dead (`ownPaged_page_lt`).
 
 `to_R0` composes them. The evaluations of the code's values (`T`, `hiS`, `offS`, `usedT`) come
 first.
@@ -391,20 +391,6 @@ omit [Host] in
 theorem O_eq : O = RowKit.overOf readDirty 5288 (keepR ++ [(.r14, T), (.rbx, T1), (.rax, .ptr 3 0)])
     keepW 0 := rfl
 
-/-- A leaf at the bounds panic (9665): a stop entry. -/
-theorem panic_at (hp : Placed code k) {A : Cut2} (hrs : A.rs = rs0 ++ [])
-    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : r.At k A Q g st) {S : SState} (hrsp : S.reg .rsp = some (.ptr 0 8))
-    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 9665))
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st) :
-    Eventually (step1 Host.exe) R st' := by
-  obtain ⟨hg, -⟩ := hA.p
-  obtain ⟨h0, -⟩ := env_gh (k := k) hrs hg (d := st.data)
-  obtain ⟨d', pc'⟩ := st'
-  simp only at hpc hm
-  subst hpc
-  exact (stop_at hA h0 hm hrsp fun m h1 h2 ↦ Arith.stop898 hp h1 h2).mono fun _ h ↦ hR _ h
-
 /-- **From the read's entry to the copy's end** (`R0`), or a stop entry. -/
 theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At k E (r.qE a) g st)
@@ -422,8 +408,10 @@ theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     (v30_low h30) L.lt.1 L.lt.2.1 hacl
   have o5 := Deref.Bumps.page_test L h30 hacl
   obtain ⟨ov0, ov1⟩ := ok_E_O
+  -- The page past the table (the bounds panic) is dead: an own cell's page is one of the `n`.
+  have hpo : ∀ t, r.s.own t = true → t < pageCells * r.c.n := B.pre.hf.ownPaged
   obtain ⟨u0, u1, u2⟩ := used_E
-  obtain ⟨rE, rP, rCo, -, -, -, -, -, -, -, -, -, rwE, -⟩ := rsp_read
+  obtain ⟨rE, rP, rCo, -, -, -, -, -, -, -, -, -, -, -⟩ := rsp_read
   have hu_of : ∀ {S : SState} {d' : MachineData}, UsedT S → Match EE S d' →
       WordAt d'.dmem (r.c.sa + 248#64) 8 (max r.s.seg.used (a + 1)) := fun hw hm ↦
     Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 248) (n := 8) (by decide) (v := usedT) hw
@@ -471,13 +459,13 @@ theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       fun st1 hl ↦ ?_, trivial⟩ <;> obtain ⟨hm, hc, hpc⟩ := hl <;> change CondsOk EE _ at hc <;>
     simp only [CondsOk, AllOf, o0, o3', o4, o5, Bool.and_eq_true, Bool.and_eq_false_iff, decide_eq_true_eq, decide_eq_false_iff_not,
       Bool.not_eq_false', Bool.not_eq_true', and_true, not_lt] at hc
-  · exact panic_at hp rfl hA rwE hm hpc fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
   · exact over ov0 u1 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
   · exact over ov1 u2 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
-  · exact panic_at hp rfl hA rwE hm hpc fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
 
 end

@@ -179,6 +179,7 @@ theorem Mid.of_step (M : Mid c s m)
     step := ⟨σ2, h2, tb2, hst, hra', hOn', hF', hlk', hro'⟩
     entry := M.entry
     own := hown.trans M.own
+    ownPaged := M.ownPaged
     nbump := hnb
     fit := hfit
     rows := by rw [hrows]; exact M.rows

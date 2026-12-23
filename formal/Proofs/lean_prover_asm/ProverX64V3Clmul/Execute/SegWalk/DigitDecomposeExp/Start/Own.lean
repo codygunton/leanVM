@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Observe
 As `Obs.Own`, over the second observe's piece (`X2`) and the machine `b` it observes (the value's
 observe's, with `c.s`'s own ranges, `hbo`): from the own test (`own1`) to the slot's cell
 (`PutKit.PCb … b`) at `cellO` or `cell` (`own_run`). The page table's bound (the bounds panic,
-9665) is a stop entry (`PutKit.panic_leaf`).
+9665) is dead (`ownPaged_page_lt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.DigitDecomposeExp.Start
@@ -154,16 +154,19 @@ theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;> intro st' ⟨hm, hcd, hpc⟩ <;>
     simp only [CondsOk, AllOf, eA, eB, eF, eI, Bool.and_eq_true, Bool.and_eq_false_iff,
       decide_eq_true_eq, decide_eq_false_iff_not, not_not, and_true] at hcd
-  · exact PutKit.panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic.1 hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := (X2 c y t n).t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact pg2_ st' hm hpc (by omega) (by omega) (by omega)
   · exact over_ st' hm hpc (by omega) (by omega)
-  · exact PutKit.panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic.1 hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := (X2 c y t n).t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact pg2_ st' hm hpc (by omega) (by omega) (by omega)
   · exact over_ st' hm hpc (by omega) (by omega)
-  · exact PutKit.panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic.2 hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true1 (t := (X2 c y t n).t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact pgO_ st' hm hpc (by omega) (by omega) (by omega)
 
 end

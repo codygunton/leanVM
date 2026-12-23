@@ -108,7 +108,7 @@ theorem iter_head (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨σ', h', tb', hs⟩ := hA.step
   let X : PCtx := ⟨c.at σ' h' (putEachSeg s1 bb (bitF n) j) tb' st.data, bb + j, bitF n j,
     loopEx nbits bb n j⟩
-  have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df
+  have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df ((PutEach.putEachSeg_own j).trans hown)
   have L : LoopAt X nbits bb n j :=
     { rbp := hA.rbp, segW := hA.segW, nbW := hA.nbW, bbW := hA.bbW, n0 := hA.n0, n1 := hA.n1,
       nlt := hn, df := hA.df, jlt := hj, nb := hnb, bbLt := hbb, t := rfl, v := rfl,

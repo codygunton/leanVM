@@ -12,7 +12,6 @@ an overlay bucket, the pending counts' slot) the heap part `r.OutU`, the facts `
 `Gh`, the direction flag and the cut's own `Q`.
 
 - `next`: a leaf at a cut, from the edge's check (`edgeOk2`, `covered`);
-- `stop`: a leaf at the bounds panic (9665) reaches a stop entry;
 - `gh_of`: the ghosts `Gh` across an edge whose `σ` keeps them;
 - `same_nw`, `Seg.of_same`: a leaf that writes no memory keeps the machine on its segment;
 - `no_al`: a cut without aliases.
@@ -144,31 +143,6 @@ theorem no_al {B : Cut2} (h : B.aliases = []) {P : Sym × Nat × Int → Prop} :
     ∀ q ∈ B.aliases, P q := by
   rw [h]
   exact fun _ hq ↦ nomatch hq
-
-/-- **A leaf at the bounds panic** (9665), RSP the frame's `8`: a stop entry. -/
-theorem stop {A : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hp : Placed code k)
-    (hA : At2 k r.m 8 r.O r.OutU A P' g st) {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ more)
-    (hgb : g 17 = r.c.R - 8#64) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + 9665)) (hrsp : S.reg .rsp = some (.ptr 0 8)) :
-    Eventually (step1 Host.exe) AtStop st' := by
-  obtain ⟨d', pc'⟩ := st'
-  dsimp only at hpc hm
-  subst hpc
-  obtain ⟨b0, -, -⟩ := base_fs (k := k) hrs (g := g) (d := st.data)
-  have hreg : (A.envAt k g st.data).regions[0]? = some (r.c.R - 8#64, 2808) := by
-    rw [regions_fs (k := k) hrs, hgb]; rfl
-  have hr : rspOf d' = r.c.R := by
-    show d'.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hrsp]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
-    rw [b0, hgb]
-    exact BitVec.sub_add_cancel _ _
-  have hk := hm.kept_ro hA.wf
-  have hnw : NoWrap (r.c.R - 8#64) 2808 := hA.wf.noWrap 0 _ _ hreg
-  refine stop898 hp (fun i hi ↦ ?_) (by rw [hr]; unfold NoWrap at *; omega)
-  rw [hr]
-  exact hk _ (hA.wf.mapped 0 _ _ hreg i (by omega))
 
 end RC
 

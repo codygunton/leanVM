@@ -283,9 +283,9 @@ def NlimIn (C : Cuts) (fr : List (Nat × Nat)) : Prop :=
 /-! ## The leaves' kinds -/
 
 /-- **A leaf of the own test** (from `ens`): `Segment::over` for a cell outside both own ranges
-(the not-own flag `a34`); the bounds panic; the page's slot for a cell in the second range (the
-flag `a34`) or the first (the flag zero), its page in the table; each walk also writing the
-copy's `nlim`. -/
+(the not-own flag `a34`); the bounds panic for an own cell, its page past the table (dead:
+`ownPaged_page_lt`); the page's slot for a cell in the second range (the flag `a34`) or the first
+(the flag zero), its page in the table; each walk also writing the copy's `nlim`. -/
 def NLeaf (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .call overLabel C.cell.i ∧
     (∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → ((a || b) && c) = true) ∧
@@ -296,7 +296,8 @@ def NLeaf (C : Cuts) (lf : Leaf) : Prop :=
         (covered [(34, a34)] (exOf [(.rax, 22)] []) C.ens C.cell) = true ∧
       lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (.ptr 1 0) ∧
       lf.S.reg .rsi = some (.un .trunc .W32 (.var 33))) ∨
-  (lf.stop = .at 9665 ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
+  (lf.stop = .at 9665 ∧
+    ∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → ((!c || (!a && !b)) && d) = true) ∨
   (lf.stop = .at C.pgSlot.i ∧ ∃ a34 a36 a37,
     (((∀ a b c d, Consistent (nAtoms a b c d) lf.conds = true → (!c && !d) = true) ∧
         ∃ R, a34 = flagT R) ∨

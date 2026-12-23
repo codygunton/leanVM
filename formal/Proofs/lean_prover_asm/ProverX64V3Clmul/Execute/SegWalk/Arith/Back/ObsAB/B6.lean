@@ -93,17 +93,18 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
       (fun st2 hB ↦ hOB (hB.withQ ⟨hB.p, by rw [gC_sv (by decide) rfl, hblow, h2]; rfl, ho, by
         unfold XJ; rw [gC_var (by decide) rfl]; exact hX'⟩))
       fun st2 h ↦ .done _ (.inr (.inr h))
-  have panic : ∀ {st1 : MachineState} {S : SState}, Match (J.envAt k g st.data) S st1.data →
-      S.reg .rsp = some (.ptr 0 8) → st1.pc = Host.addrOf (k + panicAt) →
-      Eventually (step1 Host.exe) (TX k r) st1 := fun hm hrsp hpc ↦
-    (panic_leaf hp hA J_ok.rs hg hF.mapped hF.noWrap hm hrsp hpc).mono fun _ h ↦ .inr (.inr h)
+  -- The page past the table: dead, an own cell's page is one of the `n`.
+  have hpo := ownPaged_of_own M.ownPaged M.own
   refine hA.walk hp wJ ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
       fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   all_goals obtain ⟨hm, hc, hpc⟩ := hl
   all_goals simp only [CondsOk, AllOf, hbl, hB1, hP1, hpage', decide_eq_true_eq,
     decide_eq_false_iff_not, and_true] at hc
-  · exact panic hm panic_rsp.2.2.1 hpc
+  · obtain ⟨hi, h2, hb⟩ := hc
+    have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = false := by
+      rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
+    exact absurd (ownPaged_page_lt hpo ((hown2 hr1).trans h2)) (by simp only [pageCells]; omega)
   · obtain ⟨hi, h2, hb⟩ := hc
     have hi : r.ab / 65536 < r.c.n := by omega
     have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = false := by
@@ -113,7 +114,10 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toOB hm hpc ((hown2 hr1).trans h2) h2
-  · exact panic hm panic_rsp.2.2.1 hpc
+  · obtain ⟨hi, h2, hpst, hb⟩ := hc
+    have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = false := by
+      rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
+    exact absurd (ownPaged_page_lt hpo ((hown2 hr1).trans h2)) (by simp only [pageCells]; omega)
   · obtain ⟨hi, h2, hpst, hb⟩ := hc
     have hi : r.ab / 65536 < r.c.n := by omega
     have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = false := by
@@ -123,7 +127,10 @@ theorem from_J (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = false := by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
     exact toOB hm hpc ((hown2 hr1).trans h2) h2
-  · exact panic hm panic_rsp.2.2.2 hpc
+  · obtain ⟨hi, hpst, hb⟩ := hc
+    have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = true := by
+      rw [inRange_eq]; simp only [Bool.and_eq_true, decide_eq_true_eq]; omega
+    exact absurd (ownPaged_page_lt hpo (hown1 hr1)) (by simp only [pageCells]; omega)
   · obtain ⟨hi, hpst, hb⟩ := hc
     have hi : r.ab / 65536 < r.c.n := by omega
     have hr1 : inRange (r.s.observe r.aa).2.seg.own.1 r.ab = true := by

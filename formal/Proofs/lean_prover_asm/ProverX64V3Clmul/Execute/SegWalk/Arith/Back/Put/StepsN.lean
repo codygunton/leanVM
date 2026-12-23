@@ -10,9 +10,9 @@ From `ens`, the walk `wN` tests `t` against the own ranges and the page table's 
 
 - `own_false`, `own_true1`, `own_true2`: the model's `own` from the tests' outcomes;
 - `ens_pgSlot`: an own cell, its page one of the `n`: the page table's slot (`pgSlot`);
-- `ens_panic`: the page past the table, the bounds panic, a stop entry.
 
-`Segment::over`'s call (any other cell) is `ens_over` (`StepsO`).
+`Segment::over`'s call (any other cell) is `ens_over` (`StepsO`); the page past the table (the
+bounds panic, 9665) is dead (`ownPaged_page_lt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Put
@@ -52,30 +52,6 @@ theorem nums (H : PPre X) :
   · have := FrameAddress.wordAt_lt hS.pages.2; simpa using this
 
 
-
-/-- **The bounds panic**: from a leaf at 9665 with RSP `R`, a stop entry. -/
-theorem ens_panic (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k X.m 8 (Out (pctx X)) (Hn X) ens (BN X) g st) {S : SState} {st' : MachineState}
-    (hm : Match (ens.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 9665))
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) : Eventually (step1 Host.exe) AtStop st' := by
-  obtain ⟨d, pc⟩ := st'
-  dsimp only at hpc hm
-  subst hpc
-  obtain ⟨hg, -, -⟩ := hA.p
-  have hreg := regions_rs (k := k) (B := ens) (rest := []) rfl (g := g) (d := st.data)
-  rw [hg.base, hg.sa] at hreg
-  have h0 : (ens.envAt k g st.data).regions[0]? = some (X.c.R - 8#64, 2808) := by rw [hreg]; rfl
-  have hr : rspOf d = X.c.R := by
-    show d.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hrsp]
-    show (ens.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
-    rw [Env.base_eq h0]
-    exact BitVec.sub_add_cancel _ _
-  refine stop898 hp (fun i hi ↦ ?_) ?_
-  · rw [hr]
-    exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ h0 i (by omega))
-  · have := hA.wf.noWrap 0 _ _ h0
-    rw [hr]; unfold NoWrap; omega
 
 /-- **An own cell, its page one of the `n`**: the leaf at 8839 is at `pgSlot`. -/
 theorem ens_pgSlot (H : PPre X) (htLt : X.t < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}

@@ -219,7 +219,7 @@ theorem put0_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := L.pc
   have HX : HFrame (c.at σ' h' (putEachSeg s1 b (limb w) 0) tb' d) :=
-    HFrame.at H hs L.fin.rsp L.fin.df
+    HFrame.at H hs L.fin.rsp L.fin.df ((PutEach.putEachSeg_own 0).trans hown)
   have hownj : (putEachSeg s1 b (limb w) 0).seg.own = c.s.seg.own :=
     (PutEach.putEachSeg_own 0).trans hown
   let X := piece c σ' h' (putEachSeg s1 b (limb w) 0) tb' d b len w 0
@@ -293,7 +293,7 @@ theorem put1_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := L.pc
   have HX : HFrame (c.at σ' h' (putEachSeg s1 b (limb w) 1) tb' d) :=
-    HFrame.at H hs L.fin.rsp L.fin.df
+    HFrame.at H hs L.fin.rsp L.fin.df ((PutEach.putEachSeg_own 1).trans hown)
   have hownj : (putEachSeg s1 b (limb w) 1).seg.own = c.s.seg.own :=
     (PutEach.putEachSeg_own 1).trans hown
   let X := piece c σ' h' (putEachSeg s1 b (limb w) 1) tb' d b len w 1
@@ -374,7 +374,7 @@ theorem put2_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := L.pc
   have HX : HFrame (c.at σ' h' (putEachSeg s1 b (limb w) 2) tb' d) :=
-    HFrame.at H hs L.fin.rsp L.fin.df
+    HFrame.at H hs L.fin.rsp L.fin.df ((PutEach.putEachSeg_own 2).trans hown)
   have hownj : (putEachSeg s1 b (limb w) 2).seg.own = c.s.seg.own :=
     (PutEach.putEachSeg_own 2).trans hown
   let X := piece c σ' h' (putEachSeg s1 b (limb w) 2) tb' d b len w 2

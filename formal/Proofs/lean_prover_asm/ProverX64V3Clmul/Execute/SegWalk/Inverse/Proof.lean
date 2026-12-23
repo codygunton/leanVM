@@ -91,7 +91,8 @@ theorem from_vIn (hp : Placed code k) (hO : OverSpec c.rt c.S)
     hsW.mono fun _ h ↦ ObsKit.wp_W H.toHFrame HL.frIn h
   have hr1 : rspOf st.data = c.R := PutKit.cut_rsp (rest := []) rfl rfl hA hg
   have hown : (so (X c value dst)).seg.own = c.s.seg.own := GetKit.so_seg_own
-  have HF1 : HFrame (c.at σ1 h1 (so (X c value dst)) tb1 st.data) := HFrame.at H.toHFrame hs1 hr1 hdf
+  have HF1 : HFrame (c.at σ1 h1 (so (X c value dst)) tb1 st.data) :=
+    HFrame.at H.toHFrame hs1 hr1 hdf hown
   -- The handler's end at `vIn`.
   have hreg := PutKit.regions_eq (k := k) (B := vIn) (rest := []) rfl hg (d := st.data)
   have E1 : HandlerEnd c (fw c) kept st.data :=
@@ -141,7 +142,7 @@ theorem from_vIn (hp : Placed code k) (hO : OverSpec c.rt c.S)
         fun h ↦ VP.ob_not_frame h hp }
   -- The put.
   let X' := putX c value dst σ1 h1 tb1 st2.data
-  have HX : HFrame X'.d := HFrame.at H.toHFrame hs2 hr2 hdf2
+  have HX : HFrame X'.d := HFrame.at H.toHFrame hs2 hr2 hdf2 hown
   have L : PutKit.LPre X' Put.fr alOs :=
     { HX with
       ex := fun _ h ↦ by cases h

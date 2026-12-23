@@ -65,7 +65,7 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X f
     · trivial
     · trivial
   have hk := consistent_of (as := nAtoms _ _ _ _) ⟨eA, eB, eC, eI, trivial⟩ hcd
-  rcases hl lf hlf with ⟨hs, hb, R, a34, rfl, hok, hlim, hcov, hrsp, hrdi, hrsi⟩ | ⟨hs, hrsp⟩ |
+  rcases hl lf hlf with ⟨hs, hb, R, a34, rfl, hok, hlim, hcov, hrsp, hrdi, hrsi⟩ | ⟨hs, hb⟩ |
     ⟨hs, a34, a36, a37, hfl, rfl, rfl, hok, hcov⟩ <;> rw [hs] at hpc
   · have h := hb _ _ _ _ hk
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
@@ -79,7 +79,15 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X f
     exact (over_leafW hO H hC.ens hC.ensB hC.cell hC.cellA hC.cellB hA rfl (own_false h.1 h2) hok
       hlim hnl hcov hrsp hrdi hrsi hfl hm hpc).mono
       fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
-  · exact panic_leaf hp H.toHFrame hC.ens.rs hA hg hrsp hm hpc fun _ h ↦ .inr (.inr h)
+  · -- an own cell, its page past the table: dead, an own cell's page is one of the `n`
+    have h := hb _ _ _ _ hk
+    simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      decide_eq_true_eq, not_not] at h
+    obtain ⟨h1 | h1, h2⟩ := h
+    · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged (own_true2 h1))
+        (by simp only [pageCells]; exact h2)
+    · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged (own_true1 (t := X.t) ⟨by omega, by omega⟩))
+        (by simp only [pageCells]; exact h2)
   · have hoff := offT_eval (env := C.ens.envAt k g st.data) h33 (by omega)
     have hidx := idxT_eval (env := C.ens.envAt k g st.data) h33 (by omega)
     rcases hfl with ⟨hb, R, rfl⟩ | ⟨hb, rfl⟩

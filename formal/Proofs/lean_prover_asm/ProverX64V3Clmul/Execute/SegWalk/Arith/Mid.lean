@@ -66,6 +66,8 @@ structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem 
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   /-- The segment's own ranges, which no step of the model changes. -/
   own : s.seg.own = c.s.seg.own
+  /-- The entry's own cells in its pages (`HFrame.ownPaged`). -/
+  ownPaged : ∀ t, c.s.own t = true → t < pageCells * c.n
   /-- RSP's alignment at the loop (a callee's `SegOn.call`). -/
   align : c.R.toNat % 16 = 0
   /-- The segment's pointer at `0(%rsp)`, which the pieces reload. -/

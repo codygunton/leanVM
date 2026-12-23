@@ -47,6 +47,8 @@ structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : 
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   /-- The segment's own ranges, which no step of the model changes. -/
   own : s.seg.own = c.s.seg.own
+  /-- The entry's own cells in its pages (`HFrame.ownPaged`). -/
+  ownPaged : ∀ t, c.s.own t = true → t < pageCells * c.n
   align : c.R.toNat % 16 = 0
   segW : WordAt m.dmem c.R 8 c.sa.toNat
   pendW : WordAt m.dmem (c.R + 176#64) 8 (c.sa + 48#64).toNat
@@ -142,6 +144,7 @@ theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
       ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩⟩
     entry := ⟨H.rsp, H.on.rt.2.2.1, H.on.held.live⟩
     own := rfl
+    ownPaged := H.ownPaged
     align := H.align
     segW := h0
     pendW := word_kept64 HF hs (o := 176) (by decide) (by decide) (by decide) hF.1
@@ -232,6 +235,7 @@ theorem Mid.of_step (M : Mid c s m)
     step := ⟨σ2, h2, tb2, hst, hra', hOn', hF', hlk', hro'⟩
     entry := M.entry
     own := hown.trans M.own
+    ownPaged := M.ownPaged
     align := M.align
     segW := hsegW
     pendW := hpendW

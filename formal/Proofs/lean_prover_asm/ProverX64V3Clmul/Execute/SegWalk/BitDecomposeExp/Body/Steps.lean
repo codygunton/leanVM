@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx LPre AtP PN PP PC PT PG PV PL PX Gh cx LaneSym
-  own_evals pg_leaf pgCell_leaf over_leaf panic_leaf offT_eval idxT_eval own_lt cell_regions
+  own_evals pg_leaf pgCell_leaf over_leaf offT_eval idxT_eval own_lt cell_regions
   store_leaf conflict_leaf same_leaf flag_eval own_leaf room_leaf grow_leaf gret_leaf evSlot_leaf
   push_leaf put_s3 s3 s3_seg_own keep_leaf spread_leaf)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (outFlag_low own_false own_true1 own_true2
@@ -105,19 +105,22 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : BPre X)
     simp only [CondsOk, AllOf, eA, eB, eC, eI, decide_eq_true_eq, decide_eq_false_iff_not,
       not_not, and_true] at hcd
   · exact over_ st' (by omega) (by omega) hm hpc
-  · exact panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP2.1 ok_NP2.2 off.1 idx.1 (fl0 (by omega))
       (own_true2 (by omega)) (by omega) hm hpc))
   · exact over_ st' (by omega) (by omega) hm hpc
-  · exact panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP2.1 ok_NP2.2 off.1 idx.1 (fl0 (by omega))
       (own_true2 (by omega)) (by omega) hm hpc))
-  · exact panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.2 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true1 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP4.1 ok_NP4.2 off.2 idx.2 fl4
       (own_true1 (by omega)) (by omega) hm hpc))

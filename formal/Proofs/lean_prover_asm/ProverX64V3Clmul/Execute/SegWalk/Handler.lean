@@ -95,6 +95,25 @@ structure HFrame [Kraken.Labels] (c : HCtx) : Prop where
   frame : FrameOk c.σ c.m0.dmem c.R c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
   /-- The lookups apart from `TABLE` and its blocks, which `bounded_dlog` may write. -/
   lookupsOff : ∀ l ∈ lookupLabels, OffTable c.tb [(addrOf l, 16)]
+  /-- The segment's own cells lie in its `n` pages (`HintPre.ownPaged`, `OpPre.ownPaged`). -/
+  ownPaged : ∀ t, c.s.own t = true → t < pageCells * c.n
+
+/-- **An own cell's page is in the page table**: the segment's own cells lying in its `n` pages,
+an own cell's page index is below `n`. Every handler's page table bound (`.LBB520_898`, 9665) is
+reached only for an own cell whose page is past it, so it is dead. -/
+theorem ownPaged_page_lt {s : SegMem GPow} {n t : Nat}
+    (hpg : ∀ t, s.own t = true → t < pageCells * n) (ho : s.own t = true) : t / pageCells < n := by
+  have h := hpg t ho
+  simp only [pageCells] at h ⊢
+  omega
+
+/-- The segment's own cells in its pages, for a machine of the same own ranges. -/
+theorem ownPaged_of_own {s s' : SegMem GPow} {n : Nat}
+    (hpg : ∀ t, s.own t = true → t < pageCells * n) (ho : s'.seg.own = s.seg.own) :
+    ∀ t, s'.own t = true → t < pageCells * n := fun t ht ↦ hpg t (by
+  unfold ProverAsm.Model.Segments.SegMem.own at ht ⊢
+  rw [← ho]
+  exact ht)
 
 /-- What a handler may write beside the segment's machine and `TABLE`: its callees' stack and the
 frame. -/

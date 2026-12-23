@@ -13,7 +13,7 @@ What every copy's steps share, over `PutKit.PCtx` (as `Arith/Put/`'s over its ow
   a slot's cell rewritten in place (`stepped_setSlot`), a call on the segment (`stepped_callW`,
   `seg_callW`: the callee's own frame writes and memory results; `stepped_call`, `seg_call`: none);
 - the cuts: `cut_word`, `cut_rsp`, `Gh.over`, `Gh.of_eq`, `lookup_none`, `regions_eq`, `base2`,
-  `fresh3`, `at2_withP`, `at2_nextO`, `born_out`, `panic_leaf` (the bounds panic, 9665);
+  `fresh3`, `at2_withP`, `at2_nextO`, `born_out`;
 - the model: `s1_slot`, `s1_seg_own`, `s1_own`, `s2_seg_own`, `put_s3`, `own_lt`, `Flag.of_eq`;
   where things lie: `blocks_out`, `out_pgt`.
 -/
@@ -517,16 +517,6 @@ theorem stop_leaf {i : Nat}
     subst hpc
     refine (hstop d' (by rw [hr]; exact fun i hi ↦ hk _ (hmF i (by omega)))
       (by rw [hr]; unfold NoWrap at hnwF ⊢; omega)).mono fun _ h ↦ hR _ h
-
-/-- **A leaf at the bounds panic** (9665), RSP `R`: a stop entry. -/
-theorem panic_leaf (hp : Placed code k) (H : HFrame X.d) {B : Cut2} {rest : List (Nat × Nat)}
-    (hrs : B.rs = rs ++ rest) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k X.d.m0 8 (Out X.d) NoH B P g st) (hg : Gh X g)
-    {S : SState} (hrsp : S.reg .rsp = some (.ptr 0 8)) {st' : MachineState}
-    (hm : Match (B.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 9665))
-    {R' : MachineState → Prop} (hR : ∀ st, AtStop st → R' st) :
-    Eventually (step1 Host.exe) R' st' :=
-  stop_leaf (fun _ ↦ Arith.stop898 hp) H hrs hA hg hrsp hm hpc hR
 
 /-! ## A call on the segment -/
 

@@ -14,7 +14,7 @@ context any `RC` whose machine is the copy's: the own test again, then
   `cell_tag`);
 - any other: `Segment::over` (`entry_over_u`) to `O2`, the overlay cell's count raised, the pending
   counts' `grow_one` if full (`over_pend`, `over_grow`), the push (`pend_store`, `pend_tag_b`);
-- a page past the pages' count: the bounds panic (9665), a stop entry;
+- a page past the pages' count: the bounds panic (9665), dead (`ownPaged_page_lt`);
 
 to `bump(a)`'s end at `X` (5456, `p`'s lanes 1 and 2 zero) or `W` (9938, `p.as_base()`'s
 `WildPointer`), the ghosts `o3` and `p`'s lanes kept (`Kp`). `from_R0` composes the paths.
@@ -220,7 +220,7 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
   have oF := pageT_eval h30 hacl L.pages L.lt.2.2.2.2.1
   obtain ⟨ov0, ov1⟩ := ok_R0_O2
   obtain ⟨k0, k1, k2⟩ := keep_R0
-  obtain ⟨-, -, -, -, rR0, rS2, -, -, -, -, -, -, -, rw2, -⟩ := rsp_read
+  obtain ⟨-, -, -, -, rR0, rS2, -, -, -, -, -, -, -, -, -⟩ := rsp_read
   have hu : ∀ {S : SState} {d' : MachineData} {lim : List (Nat × Nat × Nat)}, Match EE S d' →
       writesWithin S lim = true → (∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 8) →
       WordAt d'.dmem (r.c.sa + 248#64) 8 (max r.s.seg.used (a + 1)) := fun hm hwl hlim ↦ by
@@ -253,6 +253,8 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     · rw [← O2_eq] at h2
       exact from_O2 B hp hG h2 (Kp_gC (by decide) (by decide) (by decide) (by decide) rfl hK)
     · exact .done _ (.inr (.inr h2))
+  -- The page past the table (the bounds panic) is dead: an own cell's page is one of the `n`.
+  have hpo : ∀ t, r.s.own t = true → t < pageCells * r.c.n := B.pre.hf.ownPaged
   -- the leaves: `over` (`S0`, `S1`), 9665, 5324 (`S2`); again; 5324, 9665
   refine hA.walk hp wR0 ⟨rfl, rfl, trivial, trivial, rfl, rfl, trivial, trivial, trivial, trivial,
     trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
@@ -264,16 +266,16 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
   · exact over ov1 k1 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
-  · exact panic_at hp rfl hA rw2 hm hpc fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
   · exact over ov0 k0 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
   · exact over ov1 k1 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
-  · exact panic_at hp rfl hA rw2 hm hpc fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
-  · exact panic_at hp rfl hA rw2 hm hpc fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
 
 end
 

@@ -303,7 +303,7 @@ theorem PieceCore.at (H : PieceCore c)
   have hmap : ∀ pr ∈ ProverX64V3Clmul.Execute.errConsts, ∀ i < pr.2.length,
       (c.m0.dmem.get? (addrOf pr.1 + BitVec.ofNat 64 i)).isSome := fun pr hpr i hi ↦ by
     rw [H.errConsts.1 pr hpr i hi]; rfl
-  refine ⟨H.toHFrame.at hs hr hdf, hloc, ⟨P, fun d hd ↦ hP.sites d fun p hp ↦
+  refine ⟨H.toHFrame.at hs hr hdf hown, hloc, ⟨P, fun d hd ↦ hP.sites d fun p hp ↦
       (hd p hp).trans (hkeep p hp), fun d hd q hq ↦ hP.foot d (fun p hp ↦
       (hd p hp).trans (hkeep p hp)) q hq, fun p hp ↦ ?_, fun p hp ↦ (hfr p hp).1,
       fun p hp ↦ (hfr p hp).2.1, fun p hp ↦ (hfr p hp).2.2, fun p hp ↦ by

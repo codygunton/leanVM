@@ -321,7 +321,7 @@ theorem HintPre.toHandler (P : HintPre c s i n hp sp h sid m) :
     have := ProverX64V3Clmul.Execute.SegWalk.stack_noWrap hn.on.rt.1
     rwa [hn.rsp, c.win_eq] at this
   refine
-    { toHCore := hn.hcore P.iter P.r10 (hintAddr hp i) sid
+    { toHCore := hn.hcore P.iter P.r10 P.ownPaged (hintAddr hp i) sid
       rdi := P.rdi
       hintW := P.w32
       sidR := P.r14

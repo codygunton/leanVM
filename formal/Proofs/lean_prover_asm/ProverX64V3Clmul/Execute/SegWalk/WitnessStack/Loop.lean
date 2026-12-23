@@ -251,7 +251,7 @@ theorem loopAt_of (H : HFrame c) {ptr : BitVec 64} {b : Nat} {vs : List E} (V : 
         (Nat.succ_pos _) (Nat.succ_pos _) fun p hp hq ↦ by
           obtain ⟨q, hq', rfl⟩ := byte_of hp
           exact (V.byte j hj q hq').2.2.1 (.inl hq)
-      valOut := fun q hq ↦ (hB q hq).not_out (HFrame.at H hs hA.rsp hA.df)
+      valOut := fun q hq ↦ (hB q hq).not_out (HFrame.at H hs hA.rsp hA.df hown)
       df := hA.df
       jlt := hj
       nLt := by omega
@@ -271,7 +271,7 @@ theorem iter_head (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨σ', h', tb', hs⟩ := hA.step
   let X : PCtx := ⟨c.at σ' h' (putEachSeg c.s b (valF vs) j) tb' st.data, b + j, valF vs j,
     loopEx vs.length ptr j⟩
-  have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df
+  have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df (putEachSeg_own j)
   have L : LoopAt X vs.length ptr j := loopAt_of Q H V hj hA hs
   have hst : st = ⟨st.data, Host.addrOf (k + Q.i)⟩ := by rw [← hA.pc]
   have hN := frame_num (X := X) HX

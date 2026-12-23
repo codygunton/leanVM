@@ -46,7 +46,7 @@ theorem to_XI (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk A 
   .done _ (exitI (AtP.plain hA hAk XI_ok rfl hg hm hpc hok hσ hQ))
 
 /-- **From `CE`**: the first own range's tests on `c`; the page's bound and the slot (`CO`), or
-the bounds panic; outside, `CT`. -/
+the bounds panic (dead: `ownPaged_page_lt`); outside, `CT`. -/
 theorem from_CE (hp : Placed code k) (P : r.Pre) (hA : AtP k r CE (QCE r ha) g st)
     (hCO : ∀ {g' st'}, AtP k r CO (QCO r ha) g' st' → Eventually (step1 Host.exe) (TG k r ha) st')
     (hCT : ∀ {g' st'}, AtP k r CT (QCT r ha) g' st' → Eventually (step1 Host.exe) (TG k r ha) st') :
@@ -91,7 +91,11 @@ theorem from_CE (hp : Placed code k) (P : r.Pre) (hA : AtP k r CE (QCE r ha) g s
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega)
   · exact toCT hm hpc ok_CE_CT.2 (by
       rw [inRange_eq]; simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega)
-  · exact panic_get hp hA CE_ok hg M hm (exit_leaves.2.2.2 _ (by simp)).1 hpc
+  · -- the page past the table: dead, an own cell's page is one of the `n`
+    have hin : inRange (s1 r ha).seg.own.1 r.ac = true := by
+      rw [inRange_eq]; simp only [Bool.and_eq_true, decide_eq_true_eq]; omega
+    exact absurd (ownPaged_page_lt (ownPaged_of_own M.ownPaged M.own) (t := r.ac)
+      (by simp [SegMem.own, hin])) (by simp only [pageCells]; omega)
   · obtain ⟨hi, h2, h1'⟩ := hc'
     have hi : r.ac / 65536 < r.c.n := by omega
     have hin : inRange (s1 r ha).seg.own.1 r.ac = true := by

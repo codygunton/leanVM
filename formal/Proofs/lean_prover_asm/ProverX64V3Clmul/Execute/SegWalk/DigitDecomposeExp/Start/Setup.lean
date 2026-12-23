@@ -180,7 +180,7 @@ theorem segWords_at (H : HFrame c) {X : PCtx} (hXd : X.d = c) (hfr : PutKit.FrIn
   rcases X with ⟨d0, t, v, ex⟩
   dsimp only at hXd hg hfr hs
   subst hXd
-  have HF := HFrame.at H (hs.mono fun _ h ↦ ObsKit.wp_W H hfr h) hr hdf
+  have HF := HFrame.at H (hs.mono fun _ h ↦ ObsKit.wp_W H hfr h) hr hdf hown
   have hS := HF.on.held.full
   intro w hw i hi
   simp only [ObsKit.segWords, List.mem_cons, List.not_mem_nil, or_false] at hw

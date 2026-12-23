@@ -136,6 +136,7 @@ theorem Pre.hf (P : r.Pre) : HFrame r.ctx where
   align := P.align
   frame := P.fr
   lookupsOff := P.lk
+  ownPaged := ownPaged_of_own P.op.ownPaged P.own
 
 /-- The regions of a cut over the frame, the segment and the GOT slot, then `more`. -/
 theorem regions_rs0 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)

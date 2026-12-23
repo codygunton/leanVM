@@ -177,6 +177,8 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
   have hg : Gh X g := hA.p.1
   have hc : X.t < 2 ^ 28 := ht ▸ H.mid.acLt
   obtain ⟨ho0, ho1, ho2, ho3⟩ := own_lt H
+  have hpg : ∀ t, X.s.own t = true → t < pageCells * X.c.n :=
+    ownPaged_of_own H.mid.ownPaged H.mid.own
   have hn : X.c.n < 2 ^ 64 := by
     have e : (256 : Nat) ^ 8 = 2 ^ 64 := by norm_num
     exact e ▸ FrameAddress.wordAt_lt H.on.held.full.pages.2
@@ -235,17 +237,17 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     simp only [CondsOk, AllOf, eA, eB, eC, eI, decide_eq_true_eq, decide_eq_false_iff_not,
       not_not, and_true] at hcd
   · exact over_ st' (by omega) (by omega) hm hpc
-  · exact panic_leaf hp H (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt hpg (t := X.t) (own_true2 ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H ht hA ok_NP2 ok_N_regs.2.2.1 ok_N_regs.2.2.2.1
       (own_true2 (by omega)) (by omega) (fl0 (by omega)) hm hpc))
   · exact over_ st' (by omega) (by omega) hm hpc
-  · exact panic_leaf hp H (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt hpg (t := X.t) (own_true2 ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H ht hA ok_NP2 ok_N_regs.2.2.1 ok_N_regs.2.2.2.1
       (own_true2 (by omega)) (by omega) (fl0 (by omega)) hm hpc))
-  · exact panic_leaf hp H (B := ens) (rest := []) rfl hA hg ok_Npanic.2 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt hpg (t := X.t) (own_true1 ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H ht hA ok_NP4 ok_N_regs.2.2.2.2.2.1
       ok_N_regs.2.2.2.2.2.2 (own_true1 (by omega)) (by omega) fl4 hm hpc))
 

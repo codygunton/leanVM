@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Leaves
 # `walk::<Segment>`'s `DigitDecomposeExp` handler (x86-64), its `put`: the leaves
 
 The copy's walks dispatched to `PutKit.Leaves`. From `ens`: the own test (the not-own flag in r14), the page table's bound (the
-bounds panic, 9665, a stop entry, `PutKit.panic_leaf`), then an own cell's page slot (`pg_leaf`, `pgSlot_cell`) or any other's
+bounds panic, 9665, dead: `ownPaged_page_lt`), then an own cell's page slot (`pg_leaf`, `pgSlot_cell`) or any other's
 `Segment::over` (`over_leaf`), to the slot's cell (`cell`); the store's tests (`store_leaf`,
 `conflict_leaf`, `same_leaf`); the event (`own_leaf`, `room_leaf`, `grow_leaf`, `evSlot_leaf`,
 `push_leaf`); `spread` (`spread_leaf`, `keep_leaf`). `put_run`: from `ens`, `put` done at `exit`,
@@ -111,19 +111,22 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : PPre X)
     simp only [CondsOk, AllOf, eA, eB, eC, eI, decide_eq_true_eq, decide_eq_false_iff_not,
       not_not, and_true] at hcd
   · exact over_ st' (by omega) (by omega) hm hpc
-  · exact PutKit.panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP2.1 ok_NP2.2 off.1 idx.1 (fl0 (by omega))
       (own_true2 (by omega)) (by omega) hm hpc))
   · exact over_ st' (by omega) (by omega) hm hpc
-  · exact PutKit.panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP2.1 ok_NP2.2 off.1 idx.1 (fl0 (by omega))
       (own_true2 (by omega)) (by omega) hm hpc))
-  · exact PutKit.panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.2 hm hpc
-      fun _ h ↦ .inr (.inr h)
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true1 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP4.1 ok_NP4.2 off.2 idx.2 fl4
       (own_true1 (by omega)) (by omega) hm hpc))

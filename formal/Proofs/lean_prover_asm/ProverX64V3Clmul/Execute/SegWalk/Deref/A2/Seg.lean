@@ -288,6 +288,7 @@ theorem early_of_seg (H : OpPre c) (E : Early c mode s m) (hw : MidStep c s σ1 
     step := ⟨σc, hc, tbc, hst, hra', hOn', hF', hlk', hro'⟩
     entry := E.entry
     own := hK.own.trans E.own
+    ownPaged := H.ownPaged
     nbump := hK.nbump.trans E.nbump
     fit := hK.fit E.fit
     rows := (congrFun hK.rows 3).trans E.rows

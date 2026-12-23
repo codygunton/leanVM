@@ -520,7 +520,7 @@ theorem obs_end (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
   have hrows1 : (GetKit.so (X c ptr size stop si tail)).seg.rows = c.s.seg.rows :=
     (Arith.Back.keeps_observe c.s (c.fp + stop)).2
   have HZ : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size stop si tail)) tb1 d) :=
-    HFrame.at HF hs1 hr1 hdf
+    HFrame.at HF hs1 hr1 hdf hown1
   have hDl := (df_copy HF).2
   have hloc := AllocDyn.locals_keep HF (B := DF c) E1.keep (fun j hj ↦ hDl j (by omega)) H.locals
   have L2 := AllocDyn.locals2_keep HF (B := DF c) E1.keep (fun j hj ↦ hDl j (by omega)) H.locals2
@@ -671,7 +671,7 @@ theorem obs_end (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S)
         df := hdf1
         keep := fun p hp hn ↦ (hsame p).trans (E1.keep p hp hn) }
     have HZ2 : HFrame (c.at σ1 h1 (GetKit.so (X c ptr size stop si tail)) tb1 d1) :=
-      HFrame.at HF hs1d hr1' hdf1
+      HFrame.at HF hs1d hr1' hdf1 hown1
     have hloc1 := AllocDyn.locals_keep HF (B := DF c) E1'.keep (fun j hj ↦ hDl j (by omega))
       H.locals
     have hx : reg d1 .r12 = (v.c0 * si).lane.toBitVec := (hm1.regs .r12 _ hr121).trans eS

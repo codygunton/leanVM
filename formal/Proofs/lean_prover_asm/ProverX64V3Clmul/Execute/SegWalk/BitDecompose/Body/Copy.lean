@@ -85,15 +85,15 @@ theorem walks : Walks cuts jt where
   n := .of wN
     ⟨.inl ⟨rfl, by decide +kernel, _, _, ok_N_regs.1, ok_NO.1, ok_NO.2.1, ok_NO.2.2.1,
         ok_NO.2.2.2.1, ok_NO.2.2.2.2.1, ok_NO.2.2.2.2.2⟩,
-      .inr (.inl ⟨rfl, ok_Npanic.1⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inl ⟨by decide +kernel, _, ok_N_regs.2.1⟩, ok_N_regs.2.2.1,
         ok_N_regs.2.2.2.1, ok_NP2.1, ok_NP2.2⟩),
       .inl ⟨rfl, by decide +kernel, _, _, ok_N_regs.1, ok_NO.1, ok_NO.2.1, ok_NO.2.2.1,
         ok_NO.2.2.2.1, ok_NO.2.2.2.2.1, ok_NO.2.2.2.2.2⟩,
-      .inr (.inl ⟨rfl, ok_Npanic.1⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inl ⟨by decide +kernel, _, ok_N_regs.2.1⟩, ok_N_regs.2.2.1,
         ok_N_regs.2.2.2.1, ok_NP2.1, ok_NP2.2⟩),
-      .inr (.inl ⟨rfl, ok_Npanic.2⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inr ⟨by decide +kernel, ok_N_regs.2.2.2.2.1⟩,
         ok_N_regs.2.2.2.2.2.1, ok_N_regs.2.2.2.2.2.2, ok_NP4.1, ok_NP4.2⟩), trivial⟩
   p := .of wP ⟨⟨rfl, _, ok_P_rax, ok_PC.1, ok_PC.2⟩, trivial⟩

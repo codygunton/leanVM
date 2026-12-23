@@ -140,6 +140,8 @@ structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : 
   /-- The handler's entry, for chaining a piece's step (`SegStep.trans`). -/
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   own : s.seg.own = c.s.seg.own
+  /-- The entry's own cells in its pages (`HFrame.ownPaged`). -/
+  ownPaged : ∀ t, c.s.own t = true → t < pageCells * c.n
   nbump : s.seg.nbump = 1
   fit : CountsFit 2 s
   rows : s.seg.rows 3 = c.s.seg.rows 3

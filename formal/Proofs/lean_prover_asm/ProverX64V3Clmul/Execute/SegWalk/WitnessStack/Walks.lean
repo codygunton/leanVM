@@ -395,15 +395,15 @@ theorem walks : Walks cuts jt where
   n := .of wN
     ⟨.inl ⟨rfl, by decide +kernel, _, _, rfl, (ok_NO _ rfl).1, (ok_NO _ rfl).2.1,
         (ok_NO _ rfl).2.2.1, (ok_NO _ rfl).2.2.2.1, (ok_NO _ rfl).2.2.2.2.1, (ok_NO _ rfl).2.2.2.2.2⟩,
-      .inr (.inl ⟨rfl, ok_Npanic.1⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inl ⟨by decide +kernel, _, ok_N_regs.2.1⟩, ok_N_regs.2.2.1,
         ok_N_regs.2.2.2.1, (ok_NP _ (.inl rfl)).1, (ok_NP _ (.inl rfl)).2⟩),
       .inl ⟨rfl, by decide +kernel, _, _, rfl, (ok_NO _ rfl).1, (ok_NO _ rfl).2.1,
         (ok_NO _ rfl).2.2.1, (ok_NO _ rfl).2.2.2.1, (ok_NO _ rfl).2.2.2.2.1, (ok_NO _ rfl).2.2.2.2.2⟩,
-      .inr (.inl ⟨rfl, ok_Npanic.1⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inl ⟨by decide +kernel, _, ok_N_regs.2.1⟩, ok_N_regs.2.2.1,
         ok_N_regs.2.2.2.1, (ok_NP _ (.inl rfl)).1, (ok_NP _ (.inl rfl)).2⟩),
-      .inr (.inl ⟨rfl, ok_Npanic.2⟩),
+      .inr (.inl ⟨rfl, by decide +kernel⟩),
       .inr (.inr ⟨rfl, _, _, _, .inr ⟨by decide +kernel, ok_N_regs.2.2.2.2.1⟩,
         ok_N_regs.2.2.2.2.2.1, ok_N_regs.2.2.2.2.2.2, (ok_NP _ (.inr rfl)).1,
         (ok_NP _ (.inr rfl)).2⟩), trivial⟩

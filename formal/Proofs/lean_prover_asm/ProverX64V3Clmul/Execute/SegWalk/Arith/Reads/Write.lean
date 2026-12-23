@@ -350,14 +350,6 @@ theorem leaf_rsp {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ mor
   rw [(base_fs (k := k) hrs).1, hA.p.1.base]
   exact BitVec.sub_add_cancel _ _
 
-/-- A leaf at the bounds panic, on to the goal. -/
-theorem stop_goal (H : r.Hyp k) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ more)
-    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : r.At k A Q g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hpc : st'.pc = Host.addrOf (k + 9665)) (hrsp : S.reg .rsp = some (.ptr 0 8)) :
-    Eventually (step1 Host.exe) (r.Goal k) st' :=
-  (stop H.placed hA hrs hA.p.1.base hm hpc hrsp).bind fun _ h ↦ .done _ (.inr h)
-
 end RC
 
 end

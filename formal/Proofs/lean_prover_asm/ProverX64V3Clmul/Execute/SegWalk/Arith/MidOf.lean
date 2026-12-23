@@ -157,6 +157,7 @@ theorem mid_of_frame (H : OpPre c) (hF : ArithFrame c) {m : MachineData}
       ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩⟩
     entry := ⟨H.rsp, H.on.rt.2.2.1, H.on.held.live⟩
     own := rfl
+    ownPaged := H.ownPaged
     align := H.align
     segW := h0 H.locals.seg (by decide) (by decide)
     pendW := word_kept HF hs hX (o := 176) (by decide) (by decide) (by decide) hF.1
@@ -410,6 +411,7 @@ theorem Mid.of_step (M : Mid c isXor ac s m)
     step := ⟨σ2, h2, tb2, hst, hra', hOn', hF', hlk', hro'⟩
     entry := M.entry
     own := hown.trans M.own
+    ownPaged := M.ownPaged
     align := M.align
     segW := hsegW
     pendW := hpendW

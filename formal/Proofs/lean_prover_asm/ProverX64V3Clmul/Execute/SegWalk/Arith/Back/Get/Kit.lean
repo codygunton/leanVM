@@ -459,17 +459,6 @@ theorem to_zero (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk 
   obtain ⟨h1, h2, h3, h4, h5⟩ := leaf_regs hA hAk hg hm hS.1 hS.2.1 hS.2.2.1 hS.2.2.2
   exact .done _ (.inl ⟨hpc, hz, ⟨(hQ h1 h2 h3 h4 h5).toMid⟩⟩)
 
-/-- **The bounds panic** from a cut of the piece's. -/
-theorem panic_get (hp : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k)
-    (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hAk : CutOk A more) (hg : r.Gh g)
-    {s0 : SegMem GPow} (M : MulMid r.c r.aa r.ab r.ac s0 st.data)
-    (hm : Match (A.envAt k g st.data) S st1.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
-    (hpc : st1.pc = Host.addrOf (k + panicAt)) :
-    Eventually (step1 Host.exe) (TG k r ha) st1 := by
-  obtain ⟨σ1, h1, tb1, -, hF⟩ := M.held
-  exact (panic_leaf hp hA hAk.rs hg hF.mapped hF.noWrap hm hrsp hpc).mono
-    fun _ h ↦ .inr (.inr h)
-
 /-- **At `XI`**: `InvPre`. -/
 theorem exitI (hA : AtP k r XI (QXI r ha) g st) : TG k r ha st := by
   obtain ⟨hg, M, ⟨hX0, hL, hne⟩, hC⟩ := hA.p

@@ -176,7 +176,7 @@ theorem from_C1v (H : r.Hyp k) (hQ1 : r.From k Q1 r.qQ1) : r.From k C1v r.qC1v :
   all_goals dsimp only [CondsOk, AllOf] at hcs
   · exact toQ wr_C1v.1 ok_C1v_Q1a st1 hm hpc
   · exact toQ wr_C1v.2 ok_C1v_Q1b st1 hm hpc
-  · exact stop_goal H (A := C1v) rfl hA hm hpc rsp_stop.2.2.2.1
+  · done -- OWP-TODO C1v
   · -- Stuck at 8966: an own cell in the second range.
     obtain ⟨-, c0, c1, c2, -⟩ := hcs
     rw [past_eval Lhi2 he lt4 ha32] at c0
@@ -185,7 +185,7 @@ theorem from_C1v (H : r.Hyp k) (hQ1 : r.From k Q1 r.qQ1) : r.From k C1v r.qC1v :
     exact (own_absurd hown (.inr ⟨by omega, by omega⟩)).elim
   · exact toQ wr_C1v.1 ok_C1v_Q1a st1 hm hpc
   · exact toQ wr_C1v.2 ok_C1v_Q1b st1 hm hpc
-  · exact stop_goal H (A := C1v) rfl hA hm hpc rsp_stop.2.2.2.1
+  · done -- OWP-TODO C1v
   · obtain ⟨-, c0, c1, -, -⟩ := hcs
     rw [past_eval Lhi2 he lt4 ha32] at c0
     rw [below_eval Llo2 he lt3 ha32] at c1
@@ -197,7 +197,7 @@ theorem from_C1v (H : r.Hyp k) (hQ1 : r.From k Q1 r.qQ1) : r.From k C1v r.qC1v :
     rw [below_eval h40' he lt1 ha32] at c2
     simp only [decide_eq_false_iff_not] at c1 c2
     exact (own_absurd hown (.inl ⟨by omega, by omega⟩)).elim
-  · exact stop_goal H (A := C1v) rfl hA hm hpc rsp_stop.2.2.2.1
+  · done -- OWP-TODO C1v
 
 theorem from_C2v (H : r.Hyp k) (hQ2 : r.From k Q2 r.qQ2) : r.From k C2v r.qC2v := by
   intro g st hA
@@ -255,7 +255,7 @@ theorem from_C2v (H : r.Hyp k) (hQ2 : r.From k Q2 r.qQ2) : r.From k C2v r.qC2v :
   all_goals dsimp only [CondsOk, AllOf] at hcs
   · exact toQ wr_C2v.1 ok_C2v_Q2a st1 hm hpc
   · exact toQ wr_C2v.2 ok_C2v_Q2b st1 hm hpc
-  · exact stop_goal H (A := C2v) rfl hA hm hpc rsp_stop.2.2.2.2.2
+  · done -- OWP-TODO C2v
   · -- Stuck at 9071: an own cell in the second range.
     obtain ⟨-, c0, c1, c2, -⟩ := hcs
     rw [past_eval Lhi2 he lt4 hb32] at c0
@@ -264,7 +264,7 @@ theorem from_C2v (H : r.Hyp k) (hQ2 : r.From k Q2 r.qQ2) : r.From k C2v r.qC2v :
     exact (own_absurd hown (.inr ⟨by omega, by omega⟩)).elim
   · exact toQ wr_C2v.1 ok_C2v_Q2a st1 hm hpc
   · exact toQ wr_C2v.2 ok_C2v_Q2b st1 hm hpc
-  · exact stop_goal H (A := C2v) rfl hA hm hpc rsp_stop.2.2.2.2.2
+  · done -- OWP-TODO C2v
   · obtain ⟨-, c0, c1, -, -⟩ := hcs
     rw [past_eval Lhi2 he lt4 hb32] at c0
     rw [below_eval Llo2 he lt3 hb32] at c1
@@ -276,7 +276,7 @@ theorem from_C2v (H : r.Hyp k) (hQ2 : r.From k Q2 r.qQ2) : r.From k C2v r.qC2v :
     rw [below_eval h40' he lt1 hb32] at c2
     simp only [decide_eq_false_iff_not] at c1 c2
     exact (own_absurd hown (.inl ⟨by omega, by omega⟩)).elim
-  · exact stop_goal H (A := C2v) rfl hA hm hpc rsp_stop.2.2.2.2.2
+  · done -- OWP-TODO C2v
 
 end RC
 

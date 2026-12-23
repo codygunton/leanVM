@@ -297,7 +297,8 @@ theorem On.sites_foot (h : On c s m) (q : BitVec 64) (sid : Nat) :
 with the iteration's locals and R10 the segment, `HCore` over the handler's context `Ctx.hctx`,
 for any hint or op address `q` and stream `sid`. -/
 theorem On.hcore (h : On c s m) (hit : IterLocals c s.r.pc s.r.fp m.dmem)
-    (hr10 : reg m .r10 = c.sa) (q : BitVec 64) (sid : Nat) : HCore (c.hctx s q sid m) := by
+    (hr10 : reg m .r10 = c.sa) (hpg : ∀ k, segOwn s.mem.seg k = true → k < pageCells * c.n)
+    (q : BitVec 64) (sid : Nat) : HCore (c.hctx s q sid m) := by
   have H := h.held
   obtain ⟨-, -, i136, i64, i128, i96, i104⟩ := hit
   have hnwW : NoWrap (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) := by
@@ -314,6 +315,7 @@ theorem On.hcore (h : On c s m) (hit : IterLocals c s.r.pc s.r.fp m.dmem)
       align := h.align
       frame := H.frame
       lookupsOff := H.lookupsOff
+      ownPaged := hpg
       r10 := hr10
       locals := ⟨hseg0, i64, lt_of_wordAt4 H.fp, ⟨i96, i104⟩, i128, i136,
         h.slot (w := (496, 8, (c.sa + 192#64).toNat)) (by simp [slotWords])⟩
@@ -353,7 +355,7 @@ theorem OpPre.toOp (P : OpPre c s op m) (M : OpModel s) : SegWalk.OpPre (c.opc s
   have H := P.on.held
   obtain ⟨i12, i184, -, -, -, -, -⟩ := P.iter
   exact
-    { toHCore := P.on.hcore P.iter P.r10 (opAddr c s.r.pc) 0
+    { toHCore := P.on.hcore P.iter P.r10 P.ownPaged (opAddr c s.r.pc) 0
       regs := P.regs
       opLocals := ⟨i12, i184, H.fp, P.cnt⟩
       rows := H.rows

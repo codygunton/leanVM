@@ -90,6 +90,7 @@ theorem hframe (M : Mid c isXor ac s m)
   align := M.align
   frame := hfr
   lookupsOff := hlk
+  ownPaged := ownPaged_of_own M.ownPaged M.own
 
 /-- The regions of a cut over the frame, the segment and the lookup, then `rest`. -/
 theorem regions_fs {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rsFS ++ rest)

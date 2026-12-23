@@ -525,7 +525,7 @@ theorem iter_head (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨σ', h', tb', hs⟩ := hA.step
   let X : PCtx := ⟨c.at σ' h' (log2Word s1 b j).2 tb' st.data, b + j, wordOf 0,
     loopEx nbits b (log2Word s1 b j).1 j⟩
-  have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df
+  have HX : HFrame X.d := HFrame.at H hs hA.rsp hA.df ((log2Word_keeps s1 b j).own.trans hown)
   have hwlt : (log2Word s1 b j).1 < 2 ^ 128 :=
     lt_of_lt_of_le (log2Word_lt s1 b j) (Nat.pow_le_pow_right (by decide) (by omega))
   have L : LoopAt X nbits b (log2Word s1 b j).1 j :=

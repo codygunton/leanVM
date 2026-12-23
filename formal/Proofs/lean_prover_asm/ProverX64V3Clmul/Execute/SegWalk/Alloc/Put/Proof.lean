@@ -139,7 +139,7 @@ theorem put_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
       HandlerNext c (Alloc.fw c) Alloc.kept (s1.put cell v) st.data ∧ NextFreeAt c nf' st.data) ∨
       AtStop st) ⟨m, Host.addrOf (k + 4328)⟩ := by
   let X : PCtx := ⟨c.at σ1 h1 s1 tb1 m, cell, v, nfEx nf'⟩
-  have HX : HFrame X.d := HFrame.at H hs hr hdf
+  have HX : HFrame X.d := HFrame.at H hs hr hdf hown
   have L : LPre X fr [] :=
     { HX with
       ex := fun p hp ↦ by

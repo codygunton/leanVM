@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH wordAt_lt)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF PPb PCb AtP LPre pg_leaf pgCell_leaf
-  pgCell_leafA over_leaf cell_move panic_leaf own_evals offT_eval idxT_eval own_lt at2_withP
+  pgCell_leafA over_leaf cell_move own_evals offT_eval idxT_eval own_lt at2_withP
   lookup_none flag_eval)
 open ProverX64V3Clmul.Execute.SegWalk.GetKit (sl OD OE OG OV keep_leaf abandon_leaf event_leaf
   room_leaf grow_leaf evSlot_leaf push_leaf so_keep so_abandon evNext_of)
@@ -117,7 +117,7 @@ theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have hg : Gh (X c value bits nbits) g := hA.p.1
   have hc : (X c value bits nbits).t < 2 ^ 28 := H.tlt
   obtain ⟨-, -, ho2, ho3⟩ := own_lt H.toHFrame
-  obtain ⟨-, -, -, -, -, hsp0, hsp3⟩ := ok_O_regs
+  obtain ⟨-, -, -, -, -, -, -⟩ := ok_O_regs
   have h33 : (own1.envAt k g st.data).vars 33 = BitVec.ofNat 64 (X c value bits nbits).t := hg.t
   obtain ⟨eA, eB, -, eI⟩ := own_evals H (env := own1.envAt k g st.data) hg (.reg .rbp) (.reg .rax)
   have fl := ObsKit.flag2_low (env := own1.envAt k g st.data) (.reg .rbp) (.reg .rax) h33 hg.own2
@@ -181,16 +181,19 @@ theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;> intro st' ⟨hm, hcd, hpc⟩ <;>
     simp only [CondsOk, AllOf, eA, eB, eF, eI, Bool.and_eq_true, Bool.and_eq_false_iff,
       decide_eq_true_eq, decide_eq_false_iff_not, not_not, and_true] at hcd
-  · exact panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg hsp0 hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := (X c value bits nbits).t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact pg2_ st' hm hpc (by omega) (by omega) (by omega)
   · exact over_ st' hm hpc (by omega) (by omega)
-  · exact panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg hsp0 hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true2 (t := (X c value bits nbits).t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact pg2_ st' hm hpc (by omega) (by omega) (by omega)
   · exact over_ st' hm hpc (by omega) (by omega)
-  · exact panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg hsp3 hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true1 (t := (X c value bits nbits).t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · exact pgO_ st' hm hpc (by omega) (by omega) (by omega)
 
 /-! ## The slot's cell -/

@@ -104,7 +104,7 @@ theorem put_done (hp : Placed code k) (hO : OverSpec c.rt c.S)
   have hpc : pc = Host.addrOf (k + 1542) := hA.pc
   subst hpc
   set mu := max (ceilLog w) fl
-  have HX : HFrame (putX c dst mu σ1 h1 s' tb1 d).d := HFrame.at HF hs E1.rsp hdf
+  have HX : HFrame (putX c dst mu σ1 h1 s' tb1 d).d := HFrame.at HF hs E1.rsp hdf hown
   have L : PutKit.LPre (putX c dst mu σ1 h1 s' tb1 d) Put.fr [] :=
     { HX with
       ex := fun _ h ↦ by cases h

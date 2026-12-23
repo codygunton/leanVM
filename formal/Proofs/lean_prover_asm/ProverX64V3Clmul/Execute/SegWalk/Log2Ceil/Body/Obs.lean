@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH wordAt_lt)
 open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF PPb PCb AtP LPre Flag pg_leaf
-  pgCell_leaf pgCell_leafA over_leafE cell_move panic_leaf frame_leaf own_evals offT_eval idxT_eval
+  pgCell_leaf pgCell_leafA over_leafE cell_move frame_leaf own_evals offT_eval idxT_eval
   own_lt at2_withP lookup_none flag_eval)
 open ProverX64V3Clmul.Execute.SegWalk.GetKit (sl OD OE OG OV keep_leaf abandon_leaf event_leaf
   room_leaf grow_leaf gret_leaf evSlot_leaf push_leaf so_keep so_abandon evNext_of)
@@ -123,8 +123,7 @@ theorem pgA_cell (hp : Placed code k) (H : LPre X fr []) {g : Nat → BitVec 64}
     intro st' ⟨hm, hcd, hpc⟩ <;>
     simp only [CondsOk, AllOf, eI, decide_eq_true_eq, decide_eq_false_iff_not, not_not,
       and_true] at hcd
-  · exact panic_leaf hp H.toHFrame (B := pgA) (rest := []) rfl hA hg ok_pgAPanic hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged hown) (by simp only [pageCells]; omega)
   · obtain ⟨_, hB⟩ := pg_leaf H (A := pgA) (B := pg2) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl rfl hA'
       rfl (a34 := .var 34) (a36 := rg wPgA.S1 .rax) (a37 := rg wPgA.S1 .rcx) ok_pgAPg2.1
       ok_pgAPg2.2.1 (by rw [ok_pgAPg2.2.2.1]; exact offT_eval h33 (by omega))
@@ -209,8 +208,9 @@ theorem own_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr
   · exact second st' hm (.inl hcd.2) (.inr ⟨hpc, by omega⟩)
   · exact second st' hm (.inr hcd.2.1) (.inl ⟨hpc, hcd.1⟩)
   · exact second st' hm (.inr hcd.2.1) (.inr ⟨hpc, by omega⟩)
-  · exact panic_leaf hp H.toHFrame (B := own1) (rest := []) rfl hA hg ok_own1Panic hm hpc
-      fun _ h ↦ .inr h
+  · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged
+      (own_true1 (t := X.t) ⟨by omega, by omega⟩))
+      (by simp only [pageCells]; omega)
   · obtain ⟨_, hB⟩ := pg_leaf H (A := own1) (B := pgO) ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl rfl hA
       rfl (a34 := .lit 0) (a36 := offT) (a37 := rg wOwn1.S2 .rax) ok_own1PgO.1 ok_own1PgO.2.1
       (offT_eval h33 (by omega)) (by rw [ok_own1PgO.2.2]; exact idxT_eval h33 (by omega)) rfl

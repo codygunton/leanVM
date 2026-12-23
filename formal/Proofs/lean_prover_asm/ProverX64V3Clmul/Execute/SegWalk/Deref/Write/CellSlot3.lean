@@ -300,7 +300,7 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
   have ly : Lo32 (a3t.envAt k g st.data) (.var 56) X.t :=
     lo32_var (j := 56) h56 (Nat.mod_eq_of_lt (by omega))
   obtain ⟨-, -, vC, vA⟩ := ok_vals
-  have stop : ∀ st, AtStop st → Tail3 k X x st ∨ AtStop st := fun _ h ↦ .inr h
+  have hpo : ∀ t, X.d.s.own t = true → t < pageCells * X.d.n := HL.toHFrame.ownPaged
   have pg : X.d.s.own X.t = true → X.t / 65536 < X.d.n → ∀ {st' : MachineState},
       Match (a3t.envAt k g st.data) w3.S3 st'.data → st'.pc = Host.addrOf (k + pg3.i) →
       Eventually (step1 Host.exe) (fun st' ↦ Tail3 k X x st' ∨ AtStop st') st' := by
@@ -330,9 +330,9 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
   refine hA.walk hp w3 ⟨retOk_of (A := a3t) rfl, retOk_of (A := a3t) rfl, trivial, trivial,
       trivial, trivial, retOk_of (A := a3t) rfl, retOk_of (A := a3t) rfl, trivial, trivial,
       trivial⟩
-    ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_,
+    ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨_, hcd, _⟩ ↦ ?_,
+      fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨_, hcd, _⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_,
+      fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨_, hcd, _⟩ ↦ ?_,
       fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, trivial⟩
   -- below both ranges' starts
   · have h1 : (belowF (.un (.bytes 0 4) .W64 (.var 42)) (.var 56)).eval
@@ -352,7 +352,17 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
     rw [tbB] at h2
     rw [tbA] at h3
     exact ov (not_own (by unfold OwnP; simp at h1 h2 h3; omega)) (by simp) hm hpc
-  · exact PutKit.panic_leaf hp HL.toHFrame (rest := []) rfl hA hg ok_3panic hm hpc stop
+  · -- the page past the table: dead, an own cell's page is one of the `n`
+    have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = true := hcd.1
+    have h2 : (!(ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 43))).eval
+        (a3t.envAt k g st.data)) = false := hcd.2.1
+    have h3 : (belowF (.un (.bytes 0 4) .W64 (.var 42)) (.var 56)).eval
+        (a3t.envAt k g st.data) = false := hcd.2.2.1
+    rw [tP] at h1
+    rw [tlB] at h2
+    rw [tbB] at h3
+    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+      (by simpa [pageCells] using h1)
   · have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = false := hcd.1
     have h2 : (!(ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 43))).eval
         (a3t.envAt k g st.data)) = false := hcd.2.1
@@ -362,7 +372,17 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
     rw [tlB] at h2
     rw [tbB] at h3
     exact pg (own_of (by unfold OwnP; simp at h2 h3; omega)) (by simpa using h1) hm hpc
-  · exact PutKit.panic_leaf hp HL.toHFrame (rest := []) rfl hA hg ok_3panic hm hpc stop
+  · -- the page past the table: dead, an own cell's page is one of the `n`
+    have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = true := hcd.1
+    have h2 : (ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 41))).eval
+        (a3t.envAt k g st.data) = true := hcd.2.1
+    have h3 : (belowF (.un (.bytes 0 4) .W64 (.var 40)) (.var 56)).eval
+        (a3t.envAt k g st.data) = false := hcd.2.2.1
+    rw [tP] at h1
+    rw [tlA] at h2
+    rw [tbA] at h3
+    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+      (by simpa [pageCells] using h1)
   · have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = false := hcd.1
     have h2 : (ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 41))).eval
         (a3t.envAt k g st.data) = true := hcd.2.1
@@ -389,7 +409,17 @@ theorem slot3 (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (HL : LPre X fr3
     rw [tbB] at h2
     rw [tlA] at h3
     exact ov (not_own (by unfold OwnP; simp at h1 h2 h3; omega)) (by simp) hm hpc
-  · exact PutKit.panic_leaf hp HL.toHFrame (rest := []) rfl hA hg ok_3panic hm hpc stop
+  · -- the page past the table: dead, an own cell's page is one of the `n`
+    have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = true := hcd.1
+    have h2 : (!(ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 43))).eval
+        (a3t.envAt k g st.data)) = false := hcd.2.1
+    have h3 : (belowF (.un (.bytes 0 4) .W64 (.var 42)) (.var 56)).eval
+        (a3t.envAt k g st.data) = false := hcd.2.2.1
+    rw [tP] at h1
+    rw [tlB] at h2
+    rw [tbB] at h3
+    exact absurd (ownPaged_page_lt hpo (own_of (by unfold OwnP; simp at h2 h3; omega)))
+      (by simpa [pageCells] using h1)
   · have h1 : (pageF (.un .trunc .W32 (.var 56))).eval (a3t.envAt k g st.data) = false := hcd.1
     have h2 : (!(ltF (.var 56) (.un (.bytes 0 4) .W64 (.var 43))).eval
         (a3t.envAt k g st.data)) = false := hcd.2.1

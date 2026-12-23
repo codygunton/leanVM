@@ -45,15 +45,17 @@ variable [Host] {c : HCtx} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow}
   {tb' : Option GPowHdr} {m : MachineData}
 
 /-- **The frame at a later machine**: a step from the handler's entry to `m`, RSP `R`, the
-direction flag clear. -/
+direction flag clear, the own ranges kept. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.HFrame.at (H : HFrame c)
     (hs : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb'
-      c.m0 m) (hr : rspOf m = c.R) (hdf : m.df = false) : HFrame (c.at σ' h' s' tb' m) where
+      c.m0 m) (hr : rspOf m = c.R) (hdf : m.df = false) (hown : s'.seg.own = c.s.seg.own) :
+    HFrame (c.at σ' h' s' tb' m) where
   rsp := hr
   on := H.on.of_step hs (hr.trans H.rsp.symm) hdf fun _ h ↦ W_ro H h
   align := H.align
   frame := (FrameOk.of_step H.on H.frame H.lookupsOff hs).1
   lookupsOff := (FrameOk.of_step H.on H.frame H.lookupsOff hs).2
+  ownPaged := ownPaged_of_own H.ownPaged hown
 
 omit [Host] in
 /-- **A handler's end after a piece's**: the handler's end at the piece's entry `m`, then the end of

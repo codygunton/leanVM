@@ -122,10 +122,20 @@ theorem from_E2 (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     rw [seg_load E2_ok.rs hg W.1, ofNat_toNat]
   refine hA.walk hp wE2 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-  · -- own, the page past the table: the bounds panic
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact (panic_leaf hp hA E2_ok.rs hg hF.mapped hF.noWrap hm panic_rsp.2.1 hpc).mono
-      fun _ h ↦ hstop _ h
+  · -- own, the page past the table: dead, an own cell's page is one of the `n`
+    obtain ⟨-, hc, -⟩ := hl
+    have h0 : (SBool.not (SBool.cmp .ult .W64 (hiS 12) (.load 1 80 8))).eval
+        (E2.envAt k g st.data) = true := hc.1
+    have h1' : (SBool.not (.cmp .eq .W8 (blS 12 (.reg .rax)) (.lit 1))).eval
+        (E2.envAt k g st.data) = true := hc.2.1
+    simp only [SBool.eval] at h0
+    rw [show (CmpOp.apply .ult .W64 ((hiS 12).eval (E2.envAt k g st.data))
+      ((Sym.load 1 80 8).eval (E2.envAt k g st.data))) = decide (r.aa / 65536 < r.c.n)
+      from hpage] at h0
+    have hi : ¬ r.aa / 65536 < r.c.n := by simpa using h0
+    have ho : r.s.own r.aa = true := by rw [← hbl]; exact h1'
+    exact absurd (ownPaged_page_lt (ownPaged_of_own M.ownPaged M.own) ho)
+      (by simpa only [pageCells] using hi)
   · -- own, the page in range: its slot
     obtain ⟨hm, hc, hpc⟩ := hl
     have h0 : (SBool.not (SBool.cmp .ult .W64 (hiS 12) (.load 1 80 8))).eval

@@ -17,8 +17,7 @@ What the steps from one cut to the next share:
 - `stepped_keep`: `Stepped` across a walk that wrote nothing;
 - `fresh3`: a cut's third region, new;
 - `Gh.of_eq`: the kept ghosts carried over;
-- `putFr_in`: the piece's frame ranges lie in the frame;
-- `panic_leaf`: a leaf at the bounds panic reaches a stop entry.
+- `putFr_in`: the piece's frame ranges lie in the frame.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Set.Put
@@ -28,7 +27,6 @@ open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH)
-open ProverX64V3Clmul.Execute.SegWalk.Arith (stop898)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -203,30 +201,6 @@ theorem born_out {B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
   rcases hA.born r hr b n hb i hi with h | h
   · exact .inl h
   · exact .inr (by unfold Unm; rw [h]; rfl)
-
-/-- **A leaf at the bounds panic** (9665), RSP `R`: a stop entry. -/
-theorem panic_leaf (hp : Placed code k) (H : PPre X) {B : Cut2} {rest : List (Nat × Nat)}
-    (hrs : B.rs = rs ++ rest) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k X.m 8 (Out (pctx X)) NoH B P g st) (hg : Gh X g)
-    {S : SState} (hrsp : S.reg .rsp = some (.ptr 0 8)) {st' : MachineState}
-    (hm : Match (B.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 9665))
-    {R' : MachineState → Prop} (hR : ∀ st, AtStop st → R' st) :
-    Eventually (step1 Host.exe) R' st' := by
-  have hr : rspOf st'.data = X.c.R := by
-    show st'.data.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hrsp]
-    show (B.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = X.c.R
-    rw [(base_rs (k := k) hrs).1, hg.base]
-    exact BitVec.sub_add_cancel _ _
-  have hk : Kept X.m.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hmF : Mapped X.m.dmem (X.c.R - 8#64) 2808 := H.frame.mapped
-  have hnwF : NoWrap (X.c.R - 8#64) 2808 := H.frame.noWrap
-  cases st' with
-  | mk d' pc' =>
-    dsimp only at hpc hr hk
-    subst hpc
-    refine (stop898 hp (m := d') (by rw [hr]; exact fun i hi ↦ hk _ (hmF i (by omega)))
-      (by rw [hr]; unfold NoWrap at hnwF ⊢; omega)).mono fun _ h ↦ hR _ h
 
 end
 

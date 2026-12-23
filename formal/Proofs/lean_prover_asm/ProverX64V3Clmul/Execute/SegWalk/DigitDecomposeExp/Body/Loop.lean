@@ -124,7 +124,7 @@ theorem iter_head (L : LCtx k c s1 D) (hj : j < D.nd) {st : MachineState}
   obtain ⟨σ', h', tb', hs⟩ := hA.step
   let X : PCtx := ⟨c.at σ' h' (putEachSeg s1 D.bb (digitF D) j) tb' st.data, D.bb + j,
     digitF D j, loopEx D c.q j⟩
-  have HX : HFrame X.d := HFrame.at HF hs hA.rsp hA.df
+  have HX : HFrame X.d := HFrame.at HF hs hA.rsp hA.df ((PutEach.putEachSeg_own j).trans L.own)
   have LA : LoopAt X D j :=
     { rbp := hA.rbp, segW := hA.segW, ndW := hA.ndW, bbW := hA.bbW, stW := hA.stW, n0 := hA.n0,
       n1 := hA.n1, maskW := hA.maskW, hintW := hA.hintW, c27 := hA.c27, dbW := hA.dbW,

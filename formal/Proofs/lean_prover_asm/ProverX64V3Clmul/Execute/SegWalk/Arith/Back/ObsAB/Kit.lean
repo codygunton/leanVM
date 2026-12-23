@@ -17,7 +17,7 @@ cut's facts `Q`. What memory the piece keeps is `Q`'s (`MulMid`, `Back.Step`), n
 - `AtP`, `AtP.mk`, `AtP.next`: a cut, made from the machine; a leaf at the next cut;
 - `entry_at`: the entries 6275 and 6287 are at the cuts `E1`, `E2`;
 - `callEff`: a callee's effect on the cut's regions (`At2.call_result`), from its frame;
-- `panic_leaf`: the bounds panic, a stop entry.
+- `leaf_rsp`: a leaf's RSP.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
@@ -305,7 +305,7 @@ theorem entry_at (P : r.Pre) {B : Cut2} (hB : B = E1 ∨ B = E2)
 
 end PC
 
-/-! ## The bounds panic -/
+/-! ## A leaf's RSP -/
 
 /-- **A leaf's RSP**, the frame's `8`: `R`. -/
 theorem leaf_rsp {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ more) (hg : r.Gh g)
@@ -316,23 +316,6 @@ theorem leaf_rsp {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ more) (hg : r.
   show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = r.c.R
   rw [PC.base0 hrs hg]
   exact BitVec.sub_add_cancel _ _
-
-/-- **The bounds panic** (`.LBB520_898`) from a leaf at RSP `R`, the frame mapped at the cut: a
-stop entry. -/
-theorem panic_leaf (hp : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k)
-    (hA : AtP k r A Q g st) {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ more) (hg : r.Gh g)
-    (hmap : Mapped st.data.dmem (r.c.R - 8#64) 2808) (hnw : NoWrap (r.c.R - 8#64) 2808)
-    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
-    (hpc : st'.pc = Host.addrOf (k + panicAt)) :
-    Eventually (step1 Host.exe) AtStop st' := by
-  have hr := leaf_rsp hrs hg hm hrsp
-  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-  obtain ⟨d, pc⟩ := st'
-  dsimp only at hpc hr hk ⊢
-  subst hpc
-  have e : rspOf d - 8#64 = r.c.R - 8#64 := by rw [hr]
-  exact stop898 hp (by rw [e]; exact fun i hi ↦ hk _ (hmap i (by omega)))
-    (by rw [e]; unfold NoWrap at hnw ⊢; omega)
 
 end
 

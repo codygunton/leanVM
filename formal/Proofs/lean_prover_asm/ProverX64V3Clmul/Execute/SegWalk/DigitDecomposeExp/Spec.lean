@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 `spec`: from the handler's entry (directive 347) under `HandlerPre`, the hint's fields (`HintAt`)
 and the loop's locals (`HintLocals2`), `Spec` (`PutEach.HSpec` of `digitDecomposeExpM`), given its
 callees' contracts and the hint's shape (`nbits < 81`, `digit_bits ≤ 64`). The page table's bounds
-panics (9665, in the two observes and the loop's `put`) end as stop entries (decision 14 (c)):
+panics (9665, in the two observes and the loop's `put`) are dead: an own cell's page is one of the
+`n` (`ownPaged_page_lt`, decision 14 (c)):
 
 - the value's cell past `MAX_CELLS`: the error exit 9593 (`Obs.entry_run`);
 - else the value's observe and `bounded_dlog` (`Obs.front_run`: `NotInK` 10190, `NotAGPower`

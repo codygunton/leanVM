@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB (PC AtP Lo32 gh_of leaf_kept' leaf_none
   fresh_le base2 ult32v ult32v' eq32v' low8_merge low8_ite blS_low pageLt_eval seg_load segWords
-  slot_region cell_region panic_leaf QO)
+  slot_region cell_region QO)
 open ProverAsm.Model.Segments (SegMem inRange)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (maxCells)
@@ -173,7 +173,7 @@ theorem from_P1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r P1 (QP1 r) g st) 
 
 /-- **From `C0`**: `c`'s first own range's test; in it, its page's bound and the slot (`P1`);
 else BL, the second own range's test: in it, the page's bound and the slot (`P2`); else
-`over(c)` (`KO`); a page past the table, the bounds panic. -/
+`over(c)` (`KO`); a page past the table (the bounds panic) is dead (`ownPaged_page_lt`). -/
 theorem from_C0 (hp : Placed code k) (P : r.Pre) (hO : OverSpec r.c.rt r.c.S)
     (hA : AtP k r C0 (QC0 r) g st)
     (hP2 : ∀ {g' st'}, AtP k r P2 (QP2 r) g' st' →
@@ -205,13 +205,25 @@ theorem from_C0 (hp : Placed code k) (P : r.Pre) (hO : OverSpec r.c.rt r.c.S)
   have hbl := bl_eval hx (.load 1 224 4) hlo2 hhi2 (b32 W.2.2.2.2.1) (b32 W.2.2.2.2.2.1)
   have hk0 : ∀ {S : SState} {st1 : MachineState}, Match (C0.envAt k g st.data) S st1.data →
       Kept st.data.dmem st1.data.dmem := fun hm ↦ leaf_kept' hA hm
+  have hpo := ownPaged_of_own M.ownPaged M.own
   refine hA.walk hp wC0 ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
       trivial⟩
-  · -- the second range's page past the table: the bounds panic
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact (panic_leaf hp hA C0_ok.rs hg.toGh hF.mapped hF.noWrap hm ok_C0_panic.1 hpc).mono
-      fun _ h ↦ .inr (.inr h)
+  · -- the second range's page past the table: dead, an own cell's page is one of the `n`
+    obtain ⟨-, hc, -⟩ := hl
+    have h0 : (SBool.cmp .ult .W64 (hiS 58) (.load 1 80 8)).not.eval (C0.envAt k g st.data) =
+      true := hc.1
+    have h2 : (SBool.cmp .eq .W8 (blS 58 (.load 1 224 4)) (.lit 1)).not.eval
+      (C0.envAt k g st.data) = true := hc.2.1
+    simp only [SBool.eval] at h0
+    rw [show (CmpOp.apply .ult .W64 ((hiS 58).eval (C0.envAt k g st.data))
+      ((Sym.load 1 80 8).eval (C0.envAt k g st.data))) = decide (r.ac / 65536 < r.c.n)
+      from hpage] at h0
+    have hi : ¬ r.ac / 65536 < r.c.n := by simpa using h0
+    rw [show blS 58 (.load 1 224 4) = ObsAB.blS 58 (.load 1 224 4) from rfl, hbl] at h2
+    have hin2 : inRange r.s.seg.own.2 r.ac = true := by rw [inRange_eq]; exact h2
+    exact absurd (ownPaged_page_lt hpo (t := r.ac) (by simp [SegMem.own, hin2]))
+      (by simpa only [pageCells] using hi)
   · -- the second own range, the page in range: `P2`
     obtain ⟨hm, hc, hpc⟩ := hl
     have h0 : (SBool.cmp .ult .W64 (hiS 58) (.load 1 80 8)).not.eval (C0.envAt k g st.data) =
@@ -284,10 +296,24 @@ theorem from_C0 (hp : Placed code k) (P : r.Pre) (hO : OverSpec r.c.rt r.c.S)
       show low .W8 ((ObsAB.blS 58 (.load 1 224 4)).eval (C0.envAt k g st.data)) = _
       rw [blS_low hx _ hlo2 hhi2 (b32 W.2.2.2.2.1) (b32 W.2.2.2.2.2.1)]
       rw [← inRange_eq, hin2]; rfl
-  · -- the first range's page past the table: the bounds panic
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact (panic_leaf hp hA C0_ok.rs hg.toGh hF.mapped hF.noWrap hm ok_C0_panic.2 hpc).mono
-      fun _ h ↦ .inr (.inr h)
+  · -- the first range's page past the table: dead, an own cell's page is one of the `n`
+    obtain ⟨-, hc, -⟩ := hl
+    have h0 : (SBool.cmp .ult .W64 (hiS 58) (.load 1 80 8)).not.eval (C0.envAt k g st.data) =
+      true := hc.1
+    have h3 := hc.2.1
+    dsimp only at h3
+    simp only [SBool.eval] at h0
+    rw [show (CmpOp.apply .ult .W64 ((hiS 58).eval (C0.envAt k g st.data))
+      ((Sym.load 1 80 8).eval (C0.envAt k g st.data))) = decide (r.ac / 65536 < r.c.n)
+      from hpage] at h0
+    have hi : ¬ r.ac / 65536 < r.c.n := by simpa using h0
+    rw [hown1] at h3
+    have hin1 : inRange r.s.seg.own.1 r.ac = true := by
+      rw [inRange_eq]
+      revert h3
+      cases (decide (r.s.seg.own.1.1 ≤ r.ac) && decide (r.ac < r.s.seg.own.1.2)) <;> simp
+    exact absurd (ownPaged_page_lt hpo (t := r.ac) (by simp [SegMem.own, hin1]))
+      (by simpa only [pageCells] using hi)
   · -- the first own range, the page in range: `P1`
     obtain ⟨hm, hc, hpc⟩ := hl
     have h0 : (SBool.cmp .ult .W64 (hiS 58) (.load 1 80 8)).not.eval (C0.envAt k g st.data) =

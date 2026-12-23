@@ -366,20 +366,6 @@ theorem page_tag (B : r.BPre a2) (hp : Placed code k) {W : BitVec 64} {g : Nat �
     G_of (σ := [(40, .load 1 64 8)]) (env := cellCut.envAt k _ st1.data) (by decide) (by decide)
       hg1⟩)
 
-/-- A leaf at the bounds panic (9665): a stop entry. -/
-theorem panic_leaf {W : BitVec 64} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : r.At k entry (r.qE a2) g st) {st' : MachineState}
-    (hm : Match (entry.envAt k g st.data) wEntry.S2 st'.data)
-    (hpc : st'.pc = Host.addrOf (k + 9665)) :
-    Eventually (step1 Host.exe) (TagGoal k r a2 W a3) st' := by
-  obtain ⟨hg, -⟩ := hA.p
-  obtain ⟨h0, -⟩ := env_gh (k := k) (B := entry) (more := []) rfl hg (d := st.data)
-  obtain ⟨d', pc'⟩ := st'
-  simp only at hpc hm
-  subst hpc
-  exact (stop_at hA h0 hm rsp_bump.2.2.2.2.2.2 fun m h1 h2 ↦ Arith.stop898 hp h1 h2).mono
-    fun _ h ↦ .inr h
-
 /-- **`bump(a2)`**: from the bumps' entry to its end, ghosts 34 and 38 kept, or a stop entry. -/
 theorem to_tag (B : r.BPre a2) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S) {W : BitVec 64}
@@ -394,6 +380,8 @@ theorem to_tag (B : r.BPre a2) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
   have hG0 : G W a3 (gEnt r a2 W a3) := ⟨rfl, rfl⟩
   have L : SegLoads E hc r.s r.c.pgt r.c.n := loads (more := []) rfl hg hS.step.held
   have hacl := B.c_lt
+  -- The page past the table (the bounds panic) is dead: an own cell's page is one of the `n`.
+  have hpo : ∀ t, r.s.own t = true → t < pageCells * r.c.n := B.pre.hf.ownPaged
   have h30 : E.vars 30 = BitVec.ofNat 64 a2 := rfl
   have hx : Sym.low .W32 ((Sym.var 34).eval E) = BitVec.ofNat 32 a2 := hlow
   obtain ⟨o1, o2, o3, o4⟩ := RowKit.own_evals_of (x := .var 34) L hx hacl
@@ -429,13 +417,13 @@ theorem to_tag (B : r.BPre a2) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       Bool.not_eq_false', Bool.not_eq_true', and_true, not_lt] at hc
   · exact over ov0 u0 st1 hm hpc (Bool.eq_false_iff.2 fun h ↦ by rw [own_iff] at h; omega)
   · exact over ov1 u1 st1 hm hpc (Bool.eq_false_iff.2 fun h ↦ by rw [own_iff] at h; omega)
-  · exact panic_leaf hp hA hm hpc
+  · exact absurd (ownPaged_page_lt hpo (t := a2) ((own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((own_iff _ _).2 (by omega)) (by omega)
-  · exact panic_leaf hp hA hm hpc
+  · exact absurd (ownPaged_page_lt hpo (t := a2) ((own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((own_iff _ _).2 (by omega)) (by omega)
   · exact over ov0 u0 st1 hm hpc (Bool.eq_false_iff.2 fun h ↦ by rw [own_iff] at h; omega)
   · exact over ov1 u1 st1 hm hpc (Bool.eq_false_iff.2 fun h ↦ by rw [own_iff] at h; omega)
-  · exact panic_leaf hp hA hm hpc
+  · exact absurd (ownPaged_page_lt hpo (t := a2) ((own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((own_iff _ _).2 (by omega)) (by omega)
 
 end

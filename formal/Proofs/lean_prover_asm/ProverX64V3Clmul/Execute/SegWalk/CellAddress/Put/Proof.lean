@@ -92,7 +92,8 @@ theorem putOk (hp : Placed code k) (hO : OverSpec c.rt c.S)
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (k + 1453) := hA.pc
   subst hpc
-  have HX : HFrame (putX c ptr cell σ1 h1 tb1 d).d := HFrame.at H.toHFrame hs1 hr hdf
+  have HX : HFrame (putX c ptr cell σ1 h1 tb1 d).d :=
+    HFrame.at H.toHFrame hs1 hr hdf (growPow_own _ _)
   have ht : c.fp + ptr < 2 ^ 28 := by simpa [maxCells] using hpl
   have L : PutKit.LPre (putX c ptr cell σ1 h1 tb1 d) Put.fr [] :=
     { HX with

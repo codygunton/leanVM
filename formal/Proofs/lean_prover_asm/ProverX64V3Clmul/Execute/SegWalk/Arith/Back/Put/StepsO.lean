@@ -210,7 +210,6 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
   have h49 : g 49 = BitVec.ofNat 64 X.t := by obtain ⟨_, _, _, _, h⟩ := hst; exact h
   obtain ⟨n0, n1, n2, n3, nn⟩ := nums H
   obtain ⟨f0, f2, f4, r2a, r2c, r4a, r4c⟩ := ok_N_vals
-  obtain ⟨p1, p3⟩ := ok_Npanic
   -- The tests' outcomes, as numbers.
   have eA := Arith.Put.inRange_eval (env := ens.envAt k g st.data) (.reg .rsi) (.reg .rdx) hg.t
     hg.own2 hg.own3 htLt n2 n3
@@ -223,6 +222,15 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     change (!(SBool.cmp .ult .W64 idxB (.var 46)).eval _) = false at c
     rw [eD] at c
     show X.t / 65536 < X.c.n
+    simpa using c
+  -- The page past the table: dead, an own cell's page is one of the `n`.
+  have hpo : ∀ t, X.s.own t = true → t < pageCells * X.c.n :=
+    ownPaged_of_own H.mid.ownPaged H.mid.own
+  have past : (SBool.cmp .ult .W64 idxB (.var 46)).not.eval (ens.envAt k g st.data) = true →
+      ¬ X.t / pageCells < X.c.n := fun c ↦ by
+    change (!(SBool.cmp .ult .W64 idxB (.var 46)).eval _) = true at c
+    rw [eD] at c
+    show ¬ X.t / 65536 < X.c.n
     simpa using c
   have flag0 : ∀ v : Sym, v = .un .trunc .W32 flagB → X.s.seg.own.2.1 ≤ X.t →
       X.t < X.s.seg.own.2.2 → (v.eval (ens.envAt k g st.data)).setWidth 8 = 0#8 := by
@@ -240,9 +248,13 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     have hl1 : X.t < X.s.seg.own.1.1 := by simpa using c2
     exact (ens_over hO H htLt hA hm hpc (own_false (.inl hl1) hn2) (by
       rw [f0, eF]; simp [hn2])).mono fun _ h ↦ h.elim (.inr ∘ .inl) (.inr ∘ .inr)
-  · -- the page past the table
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact (ens_panic hp hA hm hpc p1).mono fun _ h ↦ .inr (.inr h)
+  · -- the page past the table, below the first own range, in the second: dead
+    obtain ⟨-, hc, -⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1
+    dsimp only at c1 c2
+    rw [eA] at c2
+    have h2 : X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2 := by simpa using c2
+    exact absurd (ownPaged_page_lt hpo (own_true2 h2)) (past c1)
   · -- below the first own range, in the second: the page's slot
     obtain ⟨hm, hc, hpc⟩ := hl
     have c1 := hc.1; have c2 := hc.2.1; have c3 := hc.2.2.1
@@ -260,8 +272,13 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     have hh1 : X.s.seg.own.1.2 ≤ X.t := by simpa using c2
     exact (ens_over hO H htLt hA hm hpc (own_false (.inr hh1) hn2) (by
       rw [f0, eF]; simp [hn2])).mono fun _ h ↦ h.elim (.inr ∘ .inl) (.inr ∘ .inr)
-  · obtain ⟨hm, -, hpc⟩ := hl
-    exact (ens_panic hp hA hm hpc p1).mono fun _ h ↦ .inr (.inr h)
+  · -- the page past the table, above the first own range, in the second: dead
+    obtain ⟨-, hc, -⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1
+    dsimp only at c1 c2
+    rw [eA] at c2
+    have h2 : X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2 := by simpa using c2
+    exact absurd (ownPaged_page_lt hpo (own_true2 h2)) (past c1)
   · -- above the first own range, in the second: the page's slot
     obtain ⟨hm, hc, hpc⟩ := hl
     have c1 := hc.1; have c2 := hc.2.1
@@ -270,8 +287,16 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     have h2 : X.s.seg.own.2.1 ≤ X.t ∧ X.t < X.s.seg.own.2.2 := by simpa using c2
     exact .done _ (.inl (ens_pgSlot H htLt hA hm hpc ok_NP2.1 ok_NP2.2 r2a r2c
       (own_true2 h2) (hpg c1) (flag0 _ f2 h2.1 h2.2)))
-  · obtain ⟨hm, -, hpc⟩ := hl
-    exact (ens_panic hp hA hm hpc p3).mono fun _ h ↦ .inr (.inr h)
+  · -- the page past the table, in the first own range: dead
+    obtain ⟨-, hc, -⟩ := hl
+    have c1 := hc.1; have c2 := hc.2.1; have c3 := hc.2.2.1
+    dsimp only at c1 c2 c3
+    rw [eC] at c2; rw [eB] at c3
+    have h1 : X.s.seg.own.1.1 ≤ X.t ∧ X.t < X.s.seg.own.1.2 := by
+      constructor
+      · simpa using c3
+      · simpa using c2
+    exact absurd (ownPaged_page_lt hpo (own_true1 h1)) (past c1)
   · -- in the first own range: the page's slot
     obtain ⟨hm, hc, hpc⟩ := hl
     have c1 := hc.1; have c2 := hc.2.1; have c3 := hc.2.2.1

@@ -28,7 +28,7 @@ public section
 variable [Host] {k : Nat} {r : PC} {ha : Bool} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From `CT`**: BL the second range's test; in it, the page's bound and the slot (`CS`) or
-the bounds panic; outside, `Segment::over` (`CR`). -/
+the bounds panic (dead: `ownPaged_page_lt`); outside, `Segment::over` (`CR`). -/
 theorem from_CT (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
     (hA : AtP k r CT (QCT r ha) g st)
     (hCS : ∀ {g' st'}, AtP k r CS (QCS r ha) g' st' → Eventually (step1 Host.exe) (TG k r ha) st')
@@ -60,8 +60,10 @@ theorem from_CT (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S) (P : r.Pre)
   all_goals obtain ⟨hm, hc', hpc⟩ := hl
   all_goals simp only [CondsOk, AllOf, hbl, hpage', decide_eq_true_eq, decide_eq_false_iff_not,
     and_true] at hc'
-  · -- own, the page past the table: the bounds panic
-    exact panic_get hp hA CT_ok hg M hm (exit_leaves.2.2.2 _ (by simp)).1 hpc
+  · -- own, the page past the table: dead, an own cell's page is one of the `n`
+    obtain ⟨hi, ho⟩ := hc'
+    exact absurd (ownPaged_page_lt (ownPaged_of_own M.ownPaged M.own) ho)
+      (by simp only [pageCells]; omega)
   · -- own, the page in range: its slot
     obtain ⟨hi, ho⟩ := hc'
     have hi : r.ac / 65536 < r.c.n := by omega

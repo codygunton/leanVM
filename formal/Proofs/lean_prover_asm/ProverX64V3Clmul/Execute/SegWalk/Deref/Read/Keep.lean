@@ -197,6 +197,7 @@ theorem mid_of_seg (P : r.Pre) (hfw : r.fw = fw r.c) {d : MachineData}
     step := ⟨σc, hc, tbc, hst, hra, RowKit.RC.Seg.on P hS hrsp hdf, hF, hlk, hro⟩
     entry := P.entry
     own := hS.own.trans P.own
+    ownPaged := P.op.ownPaged
     nbump := hnb
     fit := hfit
     rows := by rw [hrows]

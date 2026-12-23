@@ -237,6 +237,7 @@ theorem hframe (H : PPre X) : HFrame (pctx X) where
   align := H.mid.align
   frame := H.frame
   lookupsOff := H.lk
+  ownPaged := ownPaged_of_own H.mid.ownPaged H.mid.own
 
 /-- The regions of a cut over `rs`, then `rest`. -/
 theorem regions_rs {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = rs ++ rest)

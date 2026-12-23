@@ -89,7 +89,8 @@ def NLeafL (C : Cuts) (cg : Nat) (R1 R2 Rf : Sym) (lf : Leaf) : Prop :=
         (covered [(34, a34)] (exOf [(.rax, 22)] []) C.ens C.cell) = true ∧
       lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .rdi = some (.ptr 1 0) ∧
       lf.S.reg .rsi = some e) ∨
-  (lf.stop = .at 9665 ∧ lf.S.reg .rsp = some (.ptr 0 8)) ∨
+  (lf.stop = .at 9665 ∧ ∀ a b c d, Consistent (nAtomsL cg R1 R2 a b c d) lf.conds = true →
+    ((!c || (!a && !b)) && d) = true) ∨
   (lf.stop = .at C.pgSlot.i ∧ ∃ a34 a36 a37,
     (((∀ a b c d, Consistent (nAtomsL cg R1 R2 a b c d) lf.conds = true → (!c && !d) = true) ∧
         ∃ R, a34 = flagTL cg R Rf) ∨
@@ -258,7 +259,7 @@ theorem ens_nextL (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X 
     ⟨(atomAL_eq hlo).trans eA, (atomBL_eq hlo).trans eB, (atomCL_eq hlo R1 R2).trans eC,
       (atomIL_eq hlo).trans eI, trivial⟩ hcd
   rcases hl lf hlf with ⟨hs, hb, R, a34, e, rfl, he, hok, hlim, hcov, hrsp, hrdi, hrsi⟩ |
-    ⟨hs, hrsp⟩ | ⟨hs, a34, a36, a37, hfl, rfl, rfl, hok, hcov⟩ <;> rw [hs] at hpc
+    ⟨hs, hb⟩ | ⟨hs, a34, a36, a37, hfl, rfl, rfl, hok, hcov⟩ <;> rw [hs] at hpc
   · have h := hb _ _ _ _ hk
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
     have h2 : ¬ (X.d.s.seg.own.2.1 ≤ X.t ∧ X.t < X.d.s.seg.own.2.2) := h.2
@@ -271,7 +272,15 @@ theorem ens_nextL (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X 
     exact (over_leafL hO H hC.ens hC.ensB hC.cell hC.cellA hC.cellB hA rfl (own_false h.1 h2)
       hok hlim hcov hrsp hrdi hrsi (hL.arg hg hc he rfl) hfl hm hpc).mono
       fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
-  · exact panic_leaf hp H.toHFrame hC.ens.rs hA hg hrsp hm hpc fun _ h ↦ .inr (.inr h)
+  · -- an own cell, its page past the table: dead, an own cell's page is one of the `n`
+    have h := hb _ _ _ _ hk
+    simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      decide_eq_true_eq, not_not] at h
+    obtain ⟨h1 | h1, h2⟩ := h
+    · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged (own_true2 h1))
+        (by simp only [pageCells]; exact h2)
+    · exact absurd (ownPaged_page_lt H.toHFrame.ownPaged (own_true1 (t := X.t) ⟨by omega, by omega⟩))
+        (by simp only [pageCells]; exact h2)
   · have hoff := (offTL_eq hlo).trans (offT_eval (env := C.ens.envAt k g st.data) h33 (by omega))
     have hidx := (idxTL_eq hlo).trans (idxT_eval (env := C.ens.envAt k g st.data) h33 (by omega))
     rcases hfl with ⟨hb, R, rfl⟩ | ⟨hb, rfl⟩

@@ -164,10 +164,17 @@ theorem from_E1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r E1 (QE1 r) g st)
   have hpt : (Sym.load 1 72 8).eval (E1.envAt k g st.data) = r.c.pgt := by
     rw [seg_load E1_ok.rs hg W.1, ofNat_toNat]
   refine hA.walk hp wE1 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-  · -- the page past the table: the bounds panic
-    obtain ⟨hm, -, hpc⟩ := hl
-    exact (panic_leaf hp hA E1_ok.rs hg hF.mapped hF.noWrap hm panic_rsp.1 hpc).mono
-      fun _ h ↦ .inr h
+  · -- the page past the table: dead, an own cell's page is one of the `n`
+    obtain ⟨-, hc, -⟩ := hl
+    have h0 : (SBool.not (SBool.cmp .ult .W64 (hiS 12) (.load 1 80 8))).eval
+        (E1.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval] at h0
+    rw [show (CmpOp.apply .ult .W64 ((hiS 12).eval (E1.envAt k g st.data))
+      ((Sym.load 1 80 8).eval (E1.envAt k g st.data))) = decide (r.aa / 65536 < r.c.n)
+      from hpage] at h0
+    have hi : ¬ r.aa / 65536 < r.c.n := by simpa using h0
+    exact absurd (ownPaged_page_lt (ownPaged_of_own M.ownPaged M.own) hown)
+      (by simpa only [pageCells] using hi)
   · obtain ⟨hm, hc, hpc⟩ := hl
     have h0 : (SBool.not (SBool.cmp .ult .W64 (hiS 12) (.load 1 80 8))).eval
         (E1.envAt k g st.data) = false := hc.1

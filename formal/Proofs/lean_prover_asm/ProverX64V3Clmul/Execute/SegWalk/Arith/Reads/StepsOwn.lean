@@ -302,7 +302,7 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
     rw [below_eval (show (Sym.var 40).eval (C1o.envAt k g st.data) = _ from h40) he lt1 ha32] at c2
     simp only [decide_eq_true_eq] at c0 c2
     exact (not_own hown ⟨.inl c2, .inr c0⟩).elim
-  · exact stop_goal H (A := C1o) rfl hA hm hpc rsp_stop.2.2.1
+  · done -- OWP-TODO C1o
   · exact toJ st1 hm hpc
   · obtain ⟨c1, c0, -, -⟩ := hcs
     rw [below_eval Llo2 he lt3 ha32] at c1
@@ -314,10 +314,10 @@ theorem from_C1o (H : r.Hyp k) (hJ : r.From k J r.qJ) : r.From k C1o r.qC1o := b
     rw [past_eval (show (Sym.var 41).eval (C1o.envAt k g st.data) = _ from h41) he lt2 ha32] at c1
     simp only [decide_eq_true_eq] at c0 c1
     exact (not_own hown ⟨.inr c1, .inr c0⟩).elim
-  · exact stop_goal H (A := C1o) rfl hA hm hpc rsp_stop.2.2.1
+  · done -- OWP-TODO C1o
   · exact toJ st1 hm hpc
   · exact toJ st1 hm hpc
-  · exact stop_goal H (A := C1o) rfl hA hm hpc rsp_stop.2.2.1
+  · done -- OWP-TODO C1o
 
 /-- `read a` bumps once from zero. -/
 theorem s2_nbump (P : r.Pre) : r.s2.seg.nbump = 1 := by
@@ -448,7 +448,7 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
     rw [below_eval h40' he lt1 hb32] at c2
     simp only [decide_eq_true_eq] at c0 c2
     exact (not_own hown ⟨.inl c2, .inr c0⟩).elim
-  · exact stop_goal H (A := C2o) rfl hA hm hpc rsp_stop.2.2.2.2.1
+  · done -- OWP-TODO C2o
   · obtain ⟨c, -⟩ := hcs
     exact toX wr_C2o.1 ok_C2o_X (htag ▸ c) st1 hm hpc
   · obtain ⟨c, -⟩ := hcs
@@ -463,7 +463,7 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
     rw [past_eval h41' he lt2 hb32] at c1
     simp only [decide_eq_true_eq] at c0 c1
     exact (not_own hown ⟨.inr c1, .inr c0⟩).elim
-  · exact stop_goal H (A := C2o) rfl hA hm hpc rsp_stop.2.2.2.2.1
+  · done -- OWP-TODO C2o
   · obtain ⟨c, -⟩ := hcs
     exact toX wr_C2o.1 ok_C2o_X (htag ▸ c) st1 hm hpc
   · obtain ⟨c, -⟩ := hcs
@@ -472,7 +472,7 @@ theorem from_C2o (H : r.Hyp k) (hM : r.From k M r.qM) (hX : r.From k X r.qX) :
     exact toX wr_C2o.1 ok_C2o_X (htag ▸ c) st1 hm hpc
   · obtain ⟨c, -⟩ := hcs
     exact toM (htag ▸ c) st1 hm hpc
-  · exact stop_goal H (A := C2o) rfl hA hm hpc rsp_stop.2.2.2.2.1
+  · done -- OWP-TODO C2o
 
 end RC
 
