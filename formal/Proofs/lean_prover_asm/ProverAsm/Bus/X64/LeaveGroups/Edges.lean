@@ -100,15 +100,15 @@ def σNx : List (Nat × Sym) :=
     (32, .bin .add .W64 (.lit 1536) (.var 32)), (33, .bin .add .W64 (.lit 64) (.var 33)),
     (34, .bin .add .W64 (.lit 1536) (.var 34))]
 
-theorem h_cp : edgeOk2 σCp h cp 6 wH.S0 [(0, 0, 256)] = true := by decide +kernel
-theorem h_b6 : edgeOk2 σH6 h b6 6 wH.S1 [(0, 0, 256)] = true := by decide +kernel
-theorem h_bs : edgeOk2 σHs h bs 6 wH.S2 [(0, 0, 256)] = true := by decide +kernel
-theorem bs_bs : edgeOk2 σBs bs bs 6 wBs.S0 [(0, 0, 256)] = true := by decide +kernel
-theorem bs_b6 : edgeOk2 σB6 bs b6 6 wBs.S1 [(0, 0, 256)] = true := by decide +kernel
-theorem b6_cp : edgeOk2 σCp b6 cp 6 wB6.S0 [(0, 0, 256)] = true := by decide +kernel
-theorem b6_b8 : edgeOk2 σB8 b6 b8 6 wB6.S1 [(0, 0, 256)] = true := by decide +kernel
-theorem b8_on : edgeOk2 σOn b8 on 6 wB8.S1 [(0, 0, 256)] = true := by decide +kernel
-theorem b8_cp : edgeOk2 σCp b8 cp 6 wB8.S2 [(0, 0, 256)] = true := by decide +kernel
+theorem h_cp : edgeOk2 σCp h cp 6 wH.S0 [] = true := by decide +kernel
+theorem h_b6 : edgeOk2 σH6 h b6 6 wH.S1 [] = true := by decide +kernel
+theorem h_bs : edgeOk2 σHs h bs 6 wH.S2 [] = true := by decide +kernel
+theorem bs_bs : edgeOk2 σBs bs bs 6 wBs.S0 [] = true := by decide +kernel
+theorem bs_b6 : edgeOk2 σB6 bs b6 6 wBs.S1 [] = true := by decide +kernel
+theorem b6_cp : edgeOk2 σCp b6 cp 6 wB6.S0 [] = true := by decide +kernel
+theorem b6_b8 : edgeOk2 σB8 b6 b8 6 wB6.S1 [] = true := by decide +kernel
+theorem b8_on : edgeOk2 σOn b8 on 6 wB8.S1 [] = true := by decide +kernel
+theorem b8_cp : edgeOk2 σCp b8 cp 6 wB8.S2 [] = true := by decide +kernel
 theorem cp_cp : edgeOk2 σCp2 cp cp 6 wCp.S8 [(0, 0, 256), (6, 0, 1368)] = true := by decide +kernel
 theorem cp_fr : edgeOk2 σNx cp fr 6 wCp.S9 [(0, 0, 256), (6, 0, 1368)] = true := by decide +kernel
 theorem cp_h : edgeOk2 σNx cp h 6 wCp.S9 [(0, 0, 256), (6, 0, 1368)] = true := by decide +kernel
