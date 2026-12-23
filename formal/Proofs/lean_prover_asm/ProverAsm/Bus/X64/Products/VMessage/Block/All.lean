@@ -47,7 +47,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
 /-- **The block**: from `k0` to the loop's head, the accumulators `acc` become `addTwo`'s. -/
 theorem block_spec (hp : Placed code k) (hQ : QKeep k Q)
     (hQ' : ∀ g g' d d', (∀ j < 300, g' j = g j) → (∀ j < 12, g' (348 + j) = g (348 + j)) →
-      SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → Q g d → Q' g' d')
+      SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → d'.df = d.df → Q g d → Q' g' d')
     (hload : LoadsOk k Q G e) {acc : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 Out (fun _ _ => False) k0 (PB Q G e F0 (msgN acc)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧

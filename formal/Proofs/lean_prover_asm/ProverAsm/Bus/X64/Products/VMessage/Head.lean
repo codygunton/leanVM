@@ -69,7 +69,7 @@ theorem bexit (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
     {G : ProverAsm.Model.Gkr.Vertical.Group} {e : Fin 8 → E} {A : Cut2} (hAr : A.rs = blockRs)
     (hAd : A.dirty = dirtyB)
     (hQ : ∀ g g' d d', (∀ j < 300, g' j = g j) → (∀ j < 12, g' (348 + j) = g (348 + j)) →
-      SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → Q g d → Q' g' d')
+      SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → d'.df = d.df → Q g d → Q' g' d')
     (hload : LoadsOk k Q G e) {F : List (Nat × Fact At)} {S : Nat → E}
     {formula : Nat → List (List At × List At)} {lf : Leaf}
     (hw : run ProverX64V3Clmul.Bus.MessageClosure0.code VMessage.jt [head.i] A.i A.S = some [lf])
@@ -119,7 +119,7 @@ theorem bexit (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
       env.load r off 8 = lwk q.2.1 ((arith 8 G e).val q.1 q.2.2) := fun r off q h => by
     rw [blk_load hAr]; exact hload g st.data hq r off q h
   refine .done _ ⟨_, hlow, hA.next hmt hpc hok (fresh2_none (by decide)) ?_ ?_ (fun a h => ?_)
-    ⟨hQ g _ st.data st'.data hlow hmsg (blk_inLim hAr g st.data ▸ hso) hq, hg',
+    ⟨hQ g _ st.data st'.data hlow hmsg (blk_inLim hAr g st.data ▸ hso) hmt.df hq, hg',
       accInv_step (arith_ok 8 G e) (by rw [factsOk_arith, mulSumSpec_arith]; exact hf) hF hl hI
         (accNew_sound hn) (accHas_sound accHas_accFacts)⟩⟩
   · intro q hq

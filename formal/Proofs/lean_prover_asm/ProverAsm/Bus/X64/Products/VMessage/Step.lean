@@ -57,9 +57,9 @@ def accHas (F' : List (Nat × Fact At)) : Bool :=
     (ghostOf F' (.acc k c w)).isSome
 
 /-- `Q` survives a step of the block: the ghosts below `400` kept, the memory outside the dirty
-ranges the same. -/
+ranges and the direction flag the same. -/
 def QKeep [Host] (k : Nat) (Q : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
-  ∀ g g' d d', (∀ j < 400, g' j = g j) → SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) →
+  ∀ g g' d d', (∀ j < 400, g' j = g j) → SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → d'.df = d.df →
     Q g d → Q g' d'
 
 /-- Under `Q`, the `eq` factors' words (region 8) are `e`'s limbs. -/
@@ -239,7 +239,7 @@ theorem bstep (hp : Placed ProverX64V3Clmul.Bus.MessageClosure0.code k) {m0 : Ma
     rw [blk_load hAr]; exact hload g st.data hq r off q h
   refine .done _ ⟨_, hlow, hA.next hm hpc hok (fresh2_none (by rw [hBr]; decide))
     (blk_alias hBr hBa hg' _) (blk_bounds hBr hBb hg' _) (fun a h => ?_)
-    ⟨hQ g _ st.data st'.data hlow (blk_inLim hAr g st.data ▸ hso) hq, hg',
+    ⟨hQ g _ st.data st'.data hlow (blk_inLim hAr g st.data ▸ hso) hm.df hq, hg',
       factsOk_inv (arith_ok 8 G e) ((factsOk_arith G e σ F F' spec).trans hf) hF hl, hacc env hF hI hl⟩⟩
   rcases h with h | h
   · left

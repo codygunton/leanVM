@@ -188,7 +188,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
 /-- **Walk 33**, the block's exit to the loop's head. -/
 theorem bs33 (hp : Placed code k)
     (hQ : ∀ g g' d d', (∀ j < 300, g' j = g j) → (∀ j < 12, g' (348 + j) = g (348 + j)) →
-      SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → Q g d → Q' g' d')
+      SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → d'.df = d.df → Q g d → Q' g' d')
     (hload : LoadsOk k Q G e) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 Out (fun _ _ => False) c32 (PB Q G e F32 S) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
