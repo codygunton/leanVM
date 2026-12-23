@@ -138,9 +138,10 @@ variable [Kraken.Labels]
 def sumsJob (y : SumsLayout) : Job :=
   ⟨y.e, addrOf sumsVt, y.tasks, Kraken.label! sumsTramp⟩
 
-/-- **The job's memory** `d`: the environment's words, the groups (`GroupsAt`'s words, with the
-slots' pointers `sps`), the folds (`FoldAt`), `committed`; the buffer `48 n` bytes of zeros that do
-not wrap around; the groups those of the tables `wts` (`stepGroups`), `n` positive. -/
+/-- **The job's memory** `d`: the environment's words (not wrapping around), the groups
+(`GroupsAt`'s words, with the slots' pointers `sps`), the folds (`FoldAt`), `committed`; the buffer
+`48 n` bytes of zeros that do not wrap around; the groups those of the tables `wts` (`stepGroups`),
+`n` positive. -/
 structure SumsMem (y : SumsLayout) (d : DataMem) : Prop where
   e : WordAt d y.e 8 y.pr.toNat
   pr : WordAt d y.pr 8 y.fr.toNat ∧ WordAt d (y.pr + 8#64) 8 y.view.toNat
@@ -168,6 +169,10 @@ structure SumsMem (y : SumsLayout) (d : DataMem) : Prop where
       (y.tns.getD i (0, 0)).1 (y.tns.getD i (0, 0)).2
   committed : SliceAt 8 8 (KAt fun _ ↦ True) d y.cp.toNat y.committed.toList
   buf : BytesAt d y.buf (List.replicate (48 * y.n) 0) ∧ NoWrap y.buf (48 * y.n)
+  /-- The environment's words do not wrap around, and `groups`' and `folds`' `Vec`s are data
+  memory from their first word (the trampoline's regions). -/
+  envNw : NoWrap y.e 8 ∧ NoWrap y.pr 16 ∧ NoWrap y.fr 8 ∧ NoWrap y.f 40 ∧ NoWrap y.view 24 ∧
+    NoWrap y.np 8 ∧ NoWrap y.gv 24 ∧ NoWrap y.fv 24 ∧ Mapped d y.gv 8 ∧ Mapped d y.fv 8
   /-- The two weight tables (`[&[F192]; 2]`). -/
   wts : y.wts.length = 2
   /-- The folds' blocks do not wrap around (`fold_group`'s `FoldBitFoldAt`). -/

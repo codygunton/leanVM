@@ -139,8 +139,24 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   have hgrM := groupsAt_keep hp883.groups hp883.groupsLen.2 hg fun i hi ↦
     slotsAgree h0 h1 hp883.slots0.2 hp883.slots1.2 _
   obtain ⟨hfl, h107, hfbuf, hfold⟩ := hf.keep (d' := { st.data with dmem := m }) hblF
+  -- The environment's words are the frame's: they do not wrap around.
+  have hbnw : c.base.toNat + 2016 ≤ 2 ^ 64 := hA.wf.noWrap 0 _ _ hb0
+  have fnw : ∀ {o n : Nat}, o + n ≤ 2016 → 0 < n → NoWrap (c.base + BitVec.ofNat 64 o) n :=
+      fun {o n} h hn ↦ by
+    unfold NoWrap
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+  have fmap : ∀ {o n : Nat}, o + n ≤ 2016 → Mapped m (c.base + BitVec.ofNat 64 o) n :=
+      fun {o n} h i hi ↦ by
+    rw [add_add_ofNat]
+    exact hk.kept _ (hA.wf.mapped 0 _ _ hb0 (o + i) (by omega))
   refine ⟨?e, ⟨?pr1, ?pr2⟩, ?fr, ⟨?f1, ?f2, ?f3, ?f4, ?f5⟩, ⟨?v1, ?v2, ?v3⟩, ?np, ?npos,
-    ⟨?gv1, ?gv2⟩, rfl, ?sps, ?groups, ⟨?fv1, ?fv2⟩, ?tns, ?folds, ?committed, ?buf, wtsM_length,
+    ⟨?gv1, ?gv2⟩, rfl, ?sps, ?groups, ⟨?fv1, ?fv2⟩, ?tns, ?folds, ?committed, ?buf,
+    ⟨fnw (by decide) (by decide), fnw (by decide) (by decide), fnw (by decide) (by decide),
+      fnw (by decide) (by decide), fnw (by decide) (by decide), fnw (by decide) (by decide),
+      fnw (by decide) (by decide), fnw (by decide) (by decide), fmap (by decide),
+      fmap (by decide)⟩,
+    wtsM_length,
     foldBls_nw hr, fun _ hg _ hs ↦ slots_in he hg hs, (nM_facts he).2.1,
     constAt_at he hr hk he.perm, fun N hN ↦ constAt_at he hr hk (he.masks N hN)⟩
   case e =>

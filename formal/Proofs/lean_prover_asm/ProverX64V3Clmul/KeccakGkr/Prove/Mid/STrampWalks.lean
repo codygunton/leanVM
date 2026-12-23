@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.STrampCuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
+public import Elf.X64.Sym.Div
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.STrampCuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
@@ -151,6 +153,42 @@ theorem ok_w170_task : edgeOkF 18 [] c170 c15 11 w170.S1 limX = true ∧
     (c170.dirty ++ limF).all (covered [] [] c170 c15) = true := by decide +kernel
 
 theorem ok_w192 : exitOk fsz c192.toCut w192.S0 (.var 16) [] = true := by decide +kernel
+
+end
+
+/-! ## The block's XORs, written down -/
+
+@[expose] public section
+
+/-- Word `j` of entry `stepOf q`'s half XORed with word `j` of row `q`: region `11`'s word at
+`48 stepOf q + 8 j` and `out`'s at frame offset `144 + 24 q + 8 j`. -/
+def xorV (q j : Nat) : Sym :=
+  .bin .xor .W64 (.load 11 (48 * ProverAsm.Model.KeccakGkr.stepOf q + 8 * j) 8)
+    (.load 0 (144 + 24 * q + 8 * j) 8)
+
+/-- **The block's XORs in a leaf's writes**: each of the `64` entries' half (`48 stepOf q`, its
+three words) the XOR of its words and row `q`'s, and the other bytes of region `11` unwritten. -/
+def xorOk (S : SState) : Bool :=
+  ((List.range 64).all fun q ↦ (List.range 3).all fun j ↦ (List.range 8).all fun i ↦
+    decide (findWrite 11 (48 * ProverAsm.Model.KeccakGkr.stepOf q + 8 * j + i) S.mem =
+      some (xorV q j, i))) &&
+  (List.range 3048).all fun o ↦ decide (o % 48 < 24) || (findWrite 11 o S.mem).isNone
+
+end
+
+public section
+
+theorem xor_w170 : xorOk w170.S0 = true ∧ xorOk w170.S1 = true := by decide +kernel
+
+/-! ## The divisions' edges -/
+
+theorem ok_div34 : edgeOkF 18 [] c34 c35 11 (afterDiv 60 61 c34.S) [] = true ∧
+    (c34.dirty ++ []).all (covered [] [] c34 c35) = true ∧
+    stFree (some 60) c34.S = true ∧ stFree (some 61) c34.S = true := by decide +kernel
+
+theorem ok_div40 : edgeOkF 18 [] c40 c41 11 (afterDiv 60 61 c40.S) [] = true ∧
+    (c40.dirty ++ []).all (covered [] [] c40 c41) = true ∧
+    stFree (some 60) c40.S = true ∧ stFree (some 61) c40.S = true := by decide +kernel
 
 end
 
