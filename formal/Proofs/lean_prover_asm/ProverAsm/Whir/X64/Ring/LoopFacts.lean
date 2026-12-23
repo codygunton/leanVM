@@ -164,7 +164,7 @@ end
 
 /-! ## Memory -/
 
-section
+public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex : BitVec 64} {sc : Scratches} {sponge : Sponge} {b : RingBufs} {offset : Nat}
   {point sHat : List E} {m0 : MachineData}

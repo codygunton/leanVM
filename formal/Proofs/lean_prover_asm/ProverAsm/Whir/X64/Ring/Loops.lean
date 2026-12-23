@@ -316,10 +316,13 @@ sym_walk wW := run code jtL cutsL cW.i cW.S
 /-- The weight's slot. -/
 def limW : List (Nat × Nat × Nat) := [(9, 0, 24)]
 
-/-- **The weight's store**, to the next weight's head (`w + 1`) or the stop: the slot written. -/
+/-- **The weight's store**, to the next weight's head (`w + 1`) or the stop: the slot written, the weight's words. -/
 theorem wW_ok : edgeOk2 [(112, .bin .add .W64 (.var 112) (.lit 1))] cW hO 9 wW.S0 limW = true ∧
     cW.dirty.all (covered [(112, .bin .add .W64 (.var 112) (.lit 1))] [] cW hO) = true ∧
-    edgeOk2 [] cW cZ 9 wW.S0 limW = true ∧ cW.dirty.all (covered [] [] cW cZ) = true := by
+    edgeOk2 [] cW cZ 9 wW.S0 limW = true ∧ cW.dirty.all (covered [] [] cW cZ) = true ∧
+    (List.range 8).all (fun i => findWrite 9 i wW.S0.mem == some (.var 120, i) &&
+      findWrite 9 (8 + i) wW.S0.mem == some (.var 121, i) && findWrite 9 (16 + i) wW.S0.mem == some (.var 119, i)) =
+      true := by
   decide +kernel
 
 

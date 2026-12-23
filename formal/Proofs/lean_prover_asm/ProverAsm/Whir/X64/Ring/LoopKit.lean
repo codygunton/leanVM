@@ -118,6 +118,31 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tlsIndex : BitVec 64} {sc : Scratches} {sponge : Sponge} {b : RingBufs} {offset : Nat}
   {point sHat : List E} {m0 : MachineData}
 
+/-- **`WB` across a change of memory** in the frame below the challenges' copy, the weights stored `w'`, the
+ghosts it keeps but `w`'s the same. -/
+theorem WB.frame (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
+    (hS : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g g' : Nat → BitVec 64}
+    {d d' : MachineData} {w : Nat} (hW : WB rt σ0 T sc m0 sHat point sponge w g d) (hdf : d'.df = false)
+    (hkd : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hWr : ∀ a, W a → InFrag m0 18008 a ∧ a.toNat < (rspOf m0).toNat + 9888) (hk1 : ∀ i < 40, g' i = g i)
+    (hk2 : ∀ i ∈ [110, 111, 113, 114, 160], g' i = g i) {w' : Nat} (h112 : g' 112 = BitVec.ofNat 64 w')
+    (hw' : w' < 192) (hWt : WeightsAt d'.dmem m0 (ch16 sponge) w') :
+    WB rt σ0 T sc m0 sHat point sponge w' g' d' := by
+  obtain ⟨hPA, hFA, h110, h111, ha110, ha111, h160, -, -, h113, h114, -⟩ := hW
+  have hk : Keeps g (Function.update g' 112 (g 112)) :=
+    ⟨fun i hi => by rw [Function.update_of_ne (by omega)]; exact hk1 i hi, fun i hi => by
+      by_cases e : i = 112
+      · subst e; rw [Function.update_self]
+      · rw [Function.update_of_ne e]
+        exact hk2 i (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hi ⊢; omega)⟩
+  have hFA' : FrameApart m0 g' := fun q hq => by
+    have := hk.frameApart hFA (by rw [Function.update_of_ne (by decide)]; exact hk1 26 (by decide)) q hq
+    simp only [outerRs, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simpa using this
+  refine ⟨PA.keepW h hS hoff hPA hdf hkd hs hWr hk1, hFA', ?_, ?_, ?_, ?_, ?_, h112, hw', ?_, ?_, hWt⟩ <;>
+    simp only [hk2 110 (by simp), hk2 111 (by simp), hk2 113 (by simp), hk2 114 (by simp), hk2 160 (by simp)] <;>
+    assumption
+
 /-- **A walk writing the frame below the weights keeps `WB`.** -/
 theorem WB.walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hS : 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {Out : BitVec 64 → Prop}
@@ -129,17 +154,14 @@ theorem WB.walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
     {g' : Nat → BitVec 64} (hk : Keeps g g') : WB rt σ0 T sc m0 sHat point sponge w g' st'.data := by
   have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
-  obtain ⟨hPA, hFA, h110, h111, ha110, ha111, h160, h112, hw192, h113, h114, hWt⟩ := hW
   have hs : SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) :=
     hm.sameOutside_within hA.wf hw
   have hby := fun a (ha : InLim (A.envAt k g st.data) lim a) => lim0_byte hA hrs hR8 hRnw hl ha
-  have e : ∀ i ∈ [110, 111, 112, 113, 114, 160], g' i = g i := hk.2
-  refine ⟨PA.keepW h hS hoff hPA (hm.df.trans hPA.1.1.1.1.1) (hm.kept_ro hA.wf) hs
-      (fun a ha => ⟨(hby a ha).1, by have := (hby a ha).2; omega⟩) hk.1,
-    hk.frameApart hFA (hk.1 26 (by decide)), ?_, ?_, ?_, ?_, ?_, ?_, hw192, ?_, ?_,
-    weightsAt_keep hWt hw192.le hRnw hs fun a ha => .inl (hby a ha).2⟩ <;>
-    simp only [e 110 (by simp), e 111 (by simp), e 112 (by simp), e 113 (by simp), e 114 (by simp),
-      e 160 (by simp)] <;> assumption
+  exact hW.frame h hS hoff (hm.df.trans hW.1.1.1.1.1.1) (hm.kept_ro hA.wf) hs
+    (fun a ha => ⟨(hby a ha).1, by have := (hby a ha).2; omega⟩) hk.1
+    (fun i hi => hk.2 i (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hi ⊢; omega))
+    ((hk.2 112 (by simp)).trans hW.2.2.2.2.2.2.2.1) hW.2.2.2.2.2.2.2.2.1
+    (weightsAt_keep hW.2.2.2.2.2.2.2.2.2.2.2 hW.2.2.2.2.2.2.2.2.1.le hRnw hs fun a ha => .inl (hby a ha).2)
 
 /-- **An edge's frame**, its dirty ranges and writes covered, the weights the heap part on both sides. -/
 theorem cov_next {A B : Cut2} {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
