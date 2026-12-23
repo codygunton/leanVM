@@ -91,12 +91,12 @@ theorem dispGrow_S0 : wDispGrow.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wDispGrow
     wDispGrow.S0.reg .rsi = some dUpto ∧ wDispGrow.S0.reg .rsp = some (.ptr 0 0) ∧
     wDispGrow.S0.reg .rbx = some (.load 0 440 8) ∧ wDispGrow.S0.reg .r13 = some dPc2 ∧
     writesWithin wDispGrow.S0 [(0, 0, 8)] = true ∧ frameFree true [] [(0, 0, 8)] = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The covered stride: nothing written; RBX the pc, R13 `pc + 2`. -/
 theorem dispGrow_S1 : wDispGrow.S1.mem = [] ∧ wDispGrow.S1.reg .rsp = some (.ptr 0 8) ∧
     wDispGrow.S1.reg .rbx = some (.load 0 440 8) ∧ wDispGrow.S1.reg .r13 = some dPc2 := by
-  heavy_decide
+  decide +kernel
 
 /-- **`wDispBack`**: to 3262, nothing written, RBX and R13 kept. -/
 theorem dispBack_leaves : run ExecuteMem.code jt [3262] 6636 (handlerS [] [] [] []) =
@@ -105,7 +105,7 @@ theorem dispBack_leaves : run ExecuteMem.code jt [3262] 6636 (handlerS [] [] [] 
 
 theorem dispBack_S0 : wDispBack.S0.mem = [] ∧ wDispBack.S0.reg .rsp = some (.ptr 0 8) ∧
     wDispBack.S0.reg .rbx = some (.reg .rbx) ∧ wDispBack.S0.reg .r13 = some (.reg .r13) := by
-  heavy_decide
+  decide +kernel
 
 /-- **`wDispCnt`'s leaves**: the two bounds' panics, and the jump by the op's tag. -/
 theorem dispCnt_leaves : run ExecuteMem.code jt [] 3262 dCntS =
@@ -128,7 +128,7 @@ theorem dispCnt_S2 : wDispCnt.S2.mem = [⟨5, 0, 4, .bin .add .W32 (.load 5 0 4)
     wDispCnt.S2.reg .r13 = some (.reg .r13) ∧ wDispCnt.S2.reg .rsp = some (.ptr 0 8) ∧
     writesWithin wDispCnt.S2 [(0, 1272, 1280), (5, 0, 4)] = true ∧
     frameFree true [6, 7, 8] [(0, 1272, 1280)] = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

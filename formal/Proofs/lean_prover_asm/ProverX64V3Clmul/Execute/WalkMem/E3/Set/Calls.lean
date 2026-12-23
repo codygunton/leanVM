@@ -193,7 +193,7 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
     rw [hrsi, hrdi] at hpost
     obtain ⟨σ'', hhd⟩ := hpost.eb_handed
     exact ⟨s'.mem, eb, hpost.ret_mono fun hm' m'' ⟨f, pc, hnew, _, h0, hnot⟩ ↦
-      ⟨rfl, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot⟩⟩
+      ⟨rfl, ⟨f, pc, hnew, h0⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot.1⟩⟩
   -- Back at 6696: the error (its capacity below `2^63`, not `Ok`'s niche) staged.
   obtain ⟨rfl, ⟨f, pc, hnew, h0⟩, hfresh⟩ := hret
   set s2 : LS := { s' with σ := σ', mem := s'.mem, hm := hm', tb := tb' } with hs2

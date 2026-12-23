@@ -57,21 +57,29 @@ def storeLeafB (lim : List (Nat × Nat × Nat)) (tc tm : Sym) (S : SState) : Boo
     (List.range 4).all (fun i ↦ decide (findWrite 2 (760 + i) S.mem = some (tm, i))) &&
     decide (S.reg .rsp = some (.ptr 0 8))
 
-/-- **A store walk's leaf** (see the module doc); the not-written ones with the unwritten reads'
-length (the `Mem`'s `40`) in `rl`; the written ones with the `Mem`'s pointer in `rm`. -/
-def readLeafB (iK iP iO : Nat) (pageC : SBool) (rl : Reg64) (rm : List Reg64)
-    (lim : List (Nat × Nat × Nat)) (tc tm : Sym) (lf : Leaf) : Bool :=
+/-- **A store walk's leaf** (see the module doc), `counts` written as `tm lf` (a store walk that
+takes their maximum by a branch writes a different value on each side); the not-written ones with
+the unwritten reads' length (the `Mem`'s `40`) in `rl`; the written ones with the `Mem`'s pointer
+in `rm`. -/
+def readLeafG (iK iP iO : Nat) (pageC : SBool) (rl : Reg64) (rm : List Reg64)
+    (lim : List (Nat × Nat × Nat)) (tc : Sym) (tm : Leaf → Sym) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i =>
     if i = 8083 then decide ((pageC, true) ∈ lf.conds)
-    else if i = iK then decide ((stC, true) ∈ lf.conds) && storeLeafB lim tc tm lf.S &&
+    else if i = iK then decide ((stC, true) ∈ lf.conds) && storeLeafB lim tc (tm lf) lf.S &&
       rm.all (fun r ↦ decide (lf.S.reg r = some (.ptr 2 0)))
     else if i = iP then decide ((stC, false) ∈ lf.conds) && decide ((roomC, true) ∈ lf.conds) &&
-      storeLeafB lim tc tm lf.S && decide (lf.S.reg rl = some (.load 2 40 8))
+      storeLeafB lim tc (tm lf) lf.S && decide (lf.S.reg rl = some (.load 2 40 8))
     else if i = iO then decide ((stC, false) ∈ lf.conds) && decide ((roomC, false) ∈ lf.conds) &&
-      storeLeafB lim tc tm lf.S && decide (lf.S.reg rl = some (.load 2 40 8))
+      storeLeafB lim tc (tm lf) lf.S && decide (lf.S.reg rl = some (.load 2 40 8))
     else false
   | _ => false
+
+/-- **A store walk's leaf**, `counts` written as `tm` at every leaf (`readLeafG`'s constant
+instance). -/
+def readLeafB (iK iP iO : Nat) (pageC : SBool) (rl : Reg64) (rm : List Reg64)
+    (lim : List (Nat × Nat × Nat)) (tc tm : Sym) (lf : Leaf) : Bool :=
+  readLeafG iK iP iO pageC rl rm lim tc (fun _ ↦ tm) lf
 
 /-- **`grow_one`'s call leaf**: only the return address written, RSP `R - 8`, RDI the unwritten
 reads' `Vec` (the `Mem`'s `24`); `rl` and `keep` kept, callee-saved. -/
@@ -137,21 +145,23 @@ loop at `s` at `m`, the cell `a` below `used` (its count below `u32::MAX`), the 
 `Sin` at `i1` in the cell's environment, whose page check `pageC` fails: at `iK` the loop at the
 `Mem` `(s.mem.read a).2.2` (the runtime, the `Mem`'s headers and `TABLE` perhaps the callee's), a
 step from `m`, the fixed locals kept, the registers `rm` the `Mem`'s pointer, and a store leaf `S` at `m1` whose registers `keep` and frame
-above `R` the machine still holds; `m1` changed the frame only in `lim`. -/
-theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt c.S)
+above `R` the machine still holds; `m1` changed the frame only in `lim`. `counts` is written
+per leaf (`readLeafG`), `tm lf` their maximum where the leaf's conditions hold. -/
+theorem On.read_stepG (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {m : MachineData} (h : On c s L m) {a : Nat} (ha : a < s.mem.used)
     (ha32 : a < 2 ^ 32) (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32)
     {cuts : List Nat} {i1 iK iP iO : Nat} {Sin : SState} {lv : List Leaf} {pageC : SBool}
-    {rl : Reg64} {rm : List Reg64} {lim : List (Nat × Nat × Nat)} {tc tm : Sym}
+    {rl : Reg64} {rm : List Reg64} {lim : List (Nat × Nat × Nat)} {tc : Sym} {tm : Leaf → Sym}
     (hm : Match (c.env m (E3.cellEx s.hm a) [5] 0) Sin m)
     (hwR : run ExecuteMem.code jt cuts i1 Sin = some lv)
-    (hlv : lv.all (readLeafB iK iP iO pageC rl rm lim tc tm) = true)
+    (hlv : lv.all (readLeafG iK iP iO pageC rl rm lim tc tm) = true)
     (hpage : pageC.eval (c.env m (E3.cellEx s.hm a) [5] 0) = false)
     (htc : ∀ {env : Env} {u : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
       tc.eval env = BitVec.ofNat 64 (u + 1))
-    (htm : ∀ {env : Env} {u v : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
+    (htm : ∀ lf ∈ lv, lf.stop ≠ .at 8083 → ∀ {env : Env} {u v : Nat}, CondsOk env lf.conds →
+      env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
       env.load 2 760 4 = BitVec.ofNat 64 v → v < 2 ^ 32 →
-      tm.eval env = BitVec.ofNat 64 (max v (u + 1)))
+      (tm lf).eval env = BitVec.ofNat 64 (max v (u + 1)))
     {SO SP : SState} {keep : List Reg64} {ta : Sym}
     (hwO : run ExecuteMem.code jt [] iO (handlerS [] [] [] []) =
       some [⟨[], SO, .call u32GrowOneLabel iP⟩])
@@ -215,13 +225,14 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
   obtain ⟨gw, gfree, grsp, grdi, gregs⟩ := growLeafB_spec hO
   obtain ⟨pw, pwl, pws, prsp, pregs, pma⟩ := pushLeafB_spec hP
   -- The store, from a leaf: `On` at `readMid`.
-  have store : ∀ {S : SState} {m1 : MachineData}, Match env S m1 → storeLeafB lim tc tm S = true →
+  have store : ∀ {lf : Leaf} {m1 : MachineData}, lf ∈ lv → lf.stop ≠ .at 8083 →
+      CondsOk env lf.conds → Match env lf.S m1 → storeLeafB lim tc (tm lf) lf.S = true →
       On c { s with mem := readMid s.mem a } L m1 ∧
         Step c s { s with mem := readMid s.mem a } [] m m1 ∧ KeepsSlots c m m1 ∧
         ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ limW env lim p →
-          m1.dmem.get? p = m.dmem.get? p := fun hm1 hb ↦ by
+          m1.dmem.get? p = m.dmem.get? p := fun hlf hne hc hm1 hb ↦ by
     obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := storeLeafB_spec hb
-    exact h.read_leaf ha hcnt hm1 h7 h1 h2 h3 h4 htc h5 h6 htm
+    exact h.read_leaf ha hcnt hm1 h7 h1 h2 h3 h4 htc h5 h6 (htm _ hlf hne hc)
   -- The push, from `iP` at the state `s2` (the `Mem` `readMid`), the length in `rl`.
   have push : ∀ {S : SState} {m1 : MachineData} (s2 : LS) (st2 : MachineState),
       (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) → Match env S m1 →
@@ -259,13 +270,13 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
   subst hst
   have hat : ∀ lf ∈ lv, ∃ i, lf.stop = .at i := fun lf hlf ↦ by
     have hb := List.all_eq_true.mp hlv lf hlf
-    unfold readLeafB at hb
+    unfold readLeafG at hb
     revert hb; cases lf.stop <;> simp
   refine walk_cases hpl hwR hwf (fun lf hlf ↦ ?_) hpc hm fun lf hlf st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_
   · obtain ⟨i, hs⟩ := hat lf hlf
     rw [hs]; trivial
   have hb := List.all_eq_true.mp hlv lf hlf
-  unfold readLeafB at hb
+  unfold readLeafG at hb
   obtain ⟨i, hs⟩ := hat lf hlf
   · rw [hs] at hb hpc1
     dsimp only at hb
@@ -282,7 +293,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       have hw : (s.mem.cells a).state = .written := by
         have := (mem_of_allOf hc1 hcw).symm.trans hstE
         exact (stateCode_eq_two _).1 (of_decide_eq_true this.symm)
-      obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
+      obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hlf (by rw [hs]; simpa using h1) hc1 hm1 hb
       exact cont st1 { s with mem := readMid s.mem a } st1.data lf.S hpc1 (hW hw) rfl rfl rfl rfl rfl hon1 hstep1 hkeep1
         (hlS h1) hm1 (fun _ _ ↦ rfl)
         (fun r hr ↦ E4.Deref.Tail.reg_ma hm1 (by simpa using List.all_eq_true.mp hrm r hr))
@@ -297,7 +308,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       have hne : s.mem.unwrittenReads.size ≠ s.hm.rd.cap.toNat := by
         have := (mem_of_allOf hc1 hcr).symm.trans hroomE
         simpa using this
-      obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
+      obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hlf (by rw [hs]; simpa using h1) hc1 hm1 hb
       exact push { s with mem := readMid s.mem a } st1 (hlS h1) hm1 hfr1 hnw rfl rfl rfl rfl rfl rfl hon1 hstep1 hkeep1 hpc1
         ((hm1.regs rl _ hrl).trans hl40) (by show _ < s.hm.rd.cap.toNat; omega)
         (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
@@ -311,7 +322,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       have he : s.mem.unwrittenReads.size = s.hm.rd.cap.toNat := by
         have := (mem_of_allOf hc1 hcr).symm.trans hroomE
         simpa using this
-      obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hm1 hb
+      obtain ⟨hon1, hstep1, hkeep1, hfr1⟩ := store hlf (by rw [hs]; simpa using h1) hc1 hm1 hb
       set s1 : LS := { s with mem := readMid s.mem a } with hs1
       set env1 := c.env st1.data [] [] (Host.addrOf (k + iP)).toBitVec with henv1
       have hwf1 : env1.WFRo := hon1.env_wf (by simp) (by simp) (by simp)
@@ -343,6 +354,57 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
         (fun p hp ↦ (hfa p (E3.local_above (hl := false) hnwF (.inl hp))).trans (hkeep1 p hp)) hpc3
         ((hcs rl List.mem_cons_self).trans ((hm1.regs rl _ hrl).trans hl40)) hlt
         (fun r hr ↦ hcs r (List.mem_cons_of_mem _ hr)) hfa
+
+/-- **A covered cell's read, from its store walk to the push's end** (see the module doc): from the
+loop at `s` at `m`, the cell `a` below `used` (its count below `u32::MAX`), the store walk from
+`Sin` at `i1` in the cell's environment, whose page check `pageC` fails: at `iK` the loop at the
+`Mem` `(s.mem.read a).2.2` (the runtime, the `Mem`'s headers and `TABLE` perhaps the callee's), a
+step from `m`, the fixed locals kept, the registers `rm` the `Mem`'s pointer, and a store leaf `S` at `m1` whose registers `keep` and frame
+above `R` the machine still holds; `m1` changed the frame only in `lim`. `counts` is written as
+`tm` at every leaf (`On.read_stepG`'s constant instance). -/
+theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) {m : MachineData} (h : On c s L m) {a : Nat} (ha : a < s.mem.used)
+    (ha32 : a < 2 ^ 32) (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32)
+    {cuts : List Nat} {i1 iK iP iO : Nat} {Sin : SState} {lv : List Leaf} {pageC : SBool}
+    {rl : Reg64} {rm : List Reg64} {lim : List (Nat × Nat × Nat)} {tc tm : Sym}
+    (hm : Match (c.env m (E3.cellEx s.hm a) [5] 0) Sin m)
+    (hwR : run ExecuteMem.code jt cuts i1 Sin = some lv)
+    (hlv : lv.all (readLeafB iK iP iO pageC rl rm lim tc tm) = true)
+    (hpage : pageC.eval (c.env m (E3.cellEx s.hm a) [5] 0) = false)
+    (htc : ∀ {env : Env} {u : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
+      tc.eval env = BitVec.ofNat 64 (u + 1))
+    (htm : ∀ {env : Env} {u v : Nat}, env.load 6 24 4 = BitVec.ofNat 64 u → u + 1 < 2 ^ 32 →
+      env.load 2 760 4 = BitVec.ofNat 64 v → v < 2 ^ 32 →
+      tm.eval env = BitVec.ofNat 64 (max v (u + 1)))
+    {SO SP : SState} {keep : List Reg64} {ta : Sym}
+    (hwO : run ExecuteMem.code jt [] iO (handlerS [] [] [] []) =
+      some [⟨[], SO, .call u32GrowOneLabel iP⟩])
+    (hO : growLeafB rl keep SO = true)
+    (hwP : run ExecuteMem.code jt [iK] iP (pushS rl) = some [⟨[], SP, .at iK⟩])
+    (hP : pushLeafB rl keep rm ta SP = true)
+    (hta : ∀ (S : SState) (m1 m' : MachineData) (ex : List Region) (ret : BitVec 64),
+      (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) →
+      Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 →
+      (∀ p, InRange (c.R - 8#64) frameBytes p →
+        ¬ limW (c.env m (E3.cellEx s.hm a) [5] 0) lim p → m1.dmem.get? p = m.dmem.get? p) →
+      (∀ r ∈ keep, reg m' r = reg m1 r) →
+      (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
+      ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i1)) (hst : st.data = m)
+    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
+    (cont : ∀ (st' : MachineState) (s' : LS) (m1 : MachineData) (S : SState),
+      st'.pc = Host.addrOf (k + iK) → s'.mem = (s.mem.read a).2.2 → s'.r = s.r → s'.ks = s.ks →
+      s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
+      On c s' L st'.data → Step c s s' [] m st'.data → KeepsSlots c m st'.data →
+      (∃ lf ∈ lv, lf.S = S ∧ lf.stop ≠ .at 8083) → Match (c.env m (E3.cellEx s.hm a) [5] 0) S m1 →
+      (∀ r ∈ keep, reg st'.data r = reg m1 r) → (∀ r ∈ rm, reg st'.data r = c.ma) →
+      (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
+      (∀ p, InRange (c.R - 8#64) frameBytes p →
+        ¬ limW (c.env m (E3.cellEx s.hm a) [5] 0) lim p → m1.dmem.get? p = m.dmem.get? p) →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  h.read_stepG hpl hgo hbaby ha ha32 hcnt hm hwR hlv hpage htc
+    (fun _ _ _ {_} {_} {_} _ h1 h2 h3 h4 ↦ htm h1 h2 h3 h4) hwO hO hwP hP hta hpc hst hstop cont
 
 end
 

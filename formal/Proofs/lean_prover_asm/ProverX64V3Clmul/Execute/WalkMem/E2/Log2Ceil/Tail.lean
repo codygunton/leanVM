@@ -83,12 +83,12 @@ end
 variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
   {m : MachineData}
 
-/-- **The put** (from 2359): `Inv` at `s1`, RBP the `Mem`, R13 the cell `a`, R14 `g^μ`'s lane;
+/-- **The put** (from 2359): `HintInv` at `s1`, RBP the `Mem`, R13 the cell `a`, R14 `g^μ`'s lane;
 `EndAt` of `s1`'s `put`. -/
 theorem put_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     (hG : MemGrowSpec c.rt c.S) (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     (hon0 : On c s L m) {h : BitVec 64} {s1 : LS} {a mu : Nat} (ha : a < maxCells)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2359)) (hI : Inv c s L m h s1 st.data)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2359)) (hI : HintInv c s L m h s1 st.data)
     (hrbp : reg st.data .rbp = c.ma) (h13 : reg st.data .r13 = BitVec.ofNat 64 a)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 (ofK (g ^ mu)).c0.lane.toNat) :
     Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a (ofK (g ^ mu)))) st := by
