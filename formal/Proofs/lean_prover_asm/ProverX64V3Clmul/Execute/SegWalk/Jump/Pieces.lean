@@ -1,0 +1,81 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.Jump.Mid
+public import ProverX64V3Clmul.Execute.SegWalk.Jump.Cells.Contract
+
+/-!
+# `walk::<Segment>`'s `Jump` handler (x86-64): the pieces' contracts
+
+After `cells` (`CellsSpec`, `Cells/Contract.lean`), each piece runs from its entry cut under its
+precondition to the next piece's entry under the next precondition (`Mid.lean`'s table), along
+the model's `jumpRun` (`jumpRun_reads`):
+
+- `reads` (`ReadsSpec`, 4830 to 4868): `{closure#17}` ×3 (`read` then `inK`), `readsE`; a fault
+  through `ExecError::new` to the exit 10053;
+- `row` (`RowSpec`, 4868 to 5153): `Machine::row(4)` inlined, the pending counts drained into the
+  fixups, the row pushed to table `4`;
+- `tail` (`TailSpec`, 5153 to the back edge 9534): `c = 0`, the pc advanced; else the two
+  logarithms inlined (the shared index's probe, the cache's, `GPow::find` and the cache's insert),
+  `branchE`; a miss through `ExecError::new` to the exit 9580.
+
+Each may also end at a stop entry. Composed, they give the handler's `Spec` (`Assemble.lean`).
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Jump
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
+open LeanVM LeanVM.Parameters LeanVM.Semantics
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Execute (maxCells Fault Plan Run)
+
+@[expose] public section
+
+/-- **The program's length**, the word at the program's `16` (`ops.len()`), which `g_log_below`'s
+bound reads. -/
+def PlanLen (c : OpCtx) (plan : Plan) : Prop :=
+  WordAt c.m0.dmem (BitVec.ofNat 64 c.prog + 16#64) 8 plan.prog.size
+
+/-- **`reads`' contract**, the code placed at `k`: from the reads' entry (4830) under `CellsDone`,
+the handler's entry under `OpPre` and `JumpFrame`, the cells below `MAX_CELLS`, the machine's
+counts `3` below `2^32`: the row's entry (4868) with the three words in `K` and the machine after
+(`readsE`), the error exit (10053) with a read's fault, or a stop entry. -/
+def ReadsSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
+  ∀ ac ad af m, OpPre c → JumpFrame c → ac < maxCells → ad < maxCells → af < maxCells →
+    CountsFit 3 c.s → CellsDone c ac ad af m →
+    Eventually (step1 Host.exe)
+      (fun st ↦
+        (st.pc = Host.addrOf (k + 4868) ∧ ∃ cv d f s3, readsE c.s ac ad af = .ok ((cv, d, f), s3) ∧
+          RowPre c cv d f s3 st.data) ∨
+        (st.pc = Host.addrOf (k + 10053) ∧ ∃ e, readsE c.s ac ad af = .error e ∧
+          OpErrOut c (fw c) (faultTag e) 10053 st.data) ∨ AtStop st)
+      ⟨m, Host.addrOf (k + 4830)⟩
+
+/-- **`row`'s contract**: from 4868 under `RowPre`, the table's rows below `2^32` (the code stores
+a fixup's row as a `u32`): 5153 with `row(4)` done and the row pushed (`Tail`), or a stop
+entry. -/
+def RowSpec [Host] (k : Nat) (c : OpCtx) : Prop :=
+  ∀ cv d f s m, OpPre c → s.seg.rows 4 < 2 ^ 32 → RowPre c cv d f s m →
+    Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = Host.addrOf (k + 5153) ∧ Tail c cv d f (s.row 4) st.data) ∨ AtStop st)
+      ⟨m, Host.addrOf (k + 4868)⟩
+
+/-- **`tail`'s contract**: from 5153 under `Tail`, the program's length at the entry, the pc's
+successor below `2^32`, the run `r` the walk's (its pc and `fp` the frame's): the back edge (9534)
+with `branchE`'s machine and run, the error exit (9580) with `NotAGPower`, or a stop entry. -/
+def TailSpec [Host] (k : Nat) (c : OpCtx) (plan : Plan) (ks : Array KeccakState) (r : Run) :
+    Prop :=
+  ∀ cv d f s m, OpPre c → PlanLen c plan → c.pc + 1 < 2 ^ 32 → r.pc = c.pc → r.fp = c.fp →
+    Tail c cv d f s m →
+    Eventually (step1 Host.exe)
+      (fun st ↦
+        (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s', branchE plan ks r cv d f s = .ok ((r', ks), s') ∧
+          OpNext c (fw c) s' r'.pc r'.fp st.data) ∨
+        (st.pc = Host.addrOf (k + 9580) ∧ ∃ e, branchE plan ks r cv d f s = .error e ∧
+          OpErrOut c (fw c) (faultTag e) 9580 st.data) ∨ AtStop st)
+      ⟨m, Host.addrOf (k + 5153)⟩
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk.Jump
