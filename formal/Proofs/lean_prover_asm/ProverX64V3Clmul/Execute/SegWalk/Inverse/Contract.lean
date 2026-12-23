@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.PutEach.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Inverse.Model
 
 /-!
@@ -18,7 +19,9 @@ the handler's entry `.LBB520_38` (directive 310) under `HandlerPre`, with `a = f
 - or a stop entry, in a callee or at the page table's bounds check.
 
 The error's first 12 bytes are in RAX and EBX at `9593` (`CellAddress.ErrIn`). The handler writes
-in its frame what `FrameAddress` does (`FrameAddress.fw`).
+in its frame (`fw`) a callee's return slot, `32(%rsp)` and `48(%rsp)` (the norm's factor `m`, the
+inverse's lane 1, `F64::inv`'s operands), the error or the inverse at `192(%rsp)`, the fault's tag
+at `528(%rsp)`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Inverse
@@ -26,7 +29,8 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Inverse
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverAsm.Model.Execute (maxCells)
-open FrameAddress (fw outOfMemoryTag)
+open FrameAddress (outOfMemoryTag)
+open PutEach (frameW)
 open CellAddress (ErrIn)
 
 @[expose] public section
@@ -34,6 +38,12 @@ open CellAddress (ErrIn)
 /-- **The hint at `q` is `Inverse { value, dst }`**: `value`'s `u32` at `4`, `dst`'s at `8`. -/
 def HintAt (d : DataMem) (q : BitVec 64) (value dst : Nat) : Prop :=
   WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
+
+/-- What the handler writes in its frame, offsets from `R`. -/
+def fwRs : List (Nat × Nat) := [(32, 8), (48, 16), (192, errBytes), (528, 4)]
+
+/-- What the handler writes in its frame. -/
+def fw (c : HCtx) : BitVec 64 → Prop := frameW c fwRs
 
 /-- The registers `Inverse` keeps: R15. -/
 def kept : List Reg64 := [.r15]
