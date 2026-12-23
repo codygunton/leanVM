@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCall.Cuts
 public import ProverX64V3Clmul.Execute.SegWalk.ErrCall.Step
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Err
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Err
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.MidOf
 import ProverAsm.Heavy
 
@@ -19,6 +19,8 @@ there, `HFrame z`).
 - `err_call`: the call, to the cut after it (`afterErr ret`) with `PA z t`: the error stored,
   its fault's tag `t` copied;
 - `err_exit`: from there to the exit (`ExitOk`), `ZOut fb z t`;
+- `opErrOut_of_out`: the handler's `OpErrOut` at an exit after `ExecError::new`, from the state
+  between its pieces, for any path's dirty bytes `Dy` (`DEREF`'s `a3` through `CellsKit`);
 - `err_spec`: the handler's `OpErrOut` at the exit, from the state between its pieces (the
   handler's end so far for its writes `W`, which hold the path's dirty bytes; a step from the
   handler's entry) and the instance's walk (`CallOk`).
@@ -41,18 +43,9 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH ErrBody RcIns rc_fra
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff frame_range frame_in rowsArea_frame)
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (climErr resErr regions_rs frameBytes)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (climErr resErr regions_rs frameBytes ErrReads)
 
 @[expose] public section
-
-/-- **What `ExecError::new` reads, kept by the frame's writes**: at a call (RSP `R - 8`) from
-memory that agrees with `z.m0` outside the frame, the program's sites (`SitesAt`), their bytes
-(`SitesOff`) and the strings (`ErrConstsAt`), under `z.σ`. -/
-def ErrReads [Kraken.Labels] (z : HCtx) : Prop :=
-  ∀ m : MachineData, rspOf m = z.R - 8#64 →
-    (∀ p, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 p → m.dmem.get? p = z.m0.dmem.get? p) →
-    SitesAt m.dmem (BitVec.ofNat 64 z.prog) ∧ SitesOff z.σ m z.S (BitVec.ofNat 64 z.prog) ∧
-      ErrConstsAt z.σ m z.S
 
 /-- **The handler's context at `m`**: `c`'s, the runtime `σ1`, the tables `h1`, the machine `s`,
 `TABLE` `tb1` (a step's witnesses at `m`). -/
@@ -138,7 +131,7 @@ theorem gZ_fixed (H : HFrame z) : Fixed z.m0 8 (gZ z) where
     rw [this, H.rsp, BitVec.sub_add_cancel]
 
 /-- **A cut over the frame alone is well formed** where the frame is mapped. -/
-theorem wf_rs (H : HFrame z) {B : Cut2} (hrs : B.rs = Arith.Cells.rs) {g : Nat → BitVec 64}
+theorem wf_rs (H : HFrame z) {B : Cut2} (hrs : B.rs = CellsKit.rs) {g : Nat → BitVec 64}
     (hg : Gh z g) {d : MachineData} (hmap : Mapped d.dmem (z.R - 8#64) (frameBytes + 8)) :
     (B.envAt k g d).WFRo := by
   have hreg := regions_rs (k := k) hrs (g := g) (d := d)
@@ -163,7 +156,7 @@ theorem entry_at (H : HFrame z) (hdf : z.m0.df = false) {i ret : Nat}
     have hg := gZ_gh H
     have hfx := gZ_fixed H
     have b0 : ((entry fb i ret).envAt k (gZ z) z.m0).base 0 = z.R - 8#64 := by
-      rw [Arith.Cells.base_rs (k := k) rfl]; exact hg.base
+      rw [CellsKit.base_rs (k := k) rfl]; exact hg.base
     refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw j hj ↦ ?_) (fun p hp ↦ by cases hp)
       (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp) (fun p hp ↦ by cases hp)
     · simp only [entry, mkCut, List.cons_append, List.nil_append, List.mem_cons,
@@ -523,6 +516,135 @@ theorem dirty_lt (hfb : fb ≤ 32) {R p : BitVec 64} (hp : DirtyN fb R p) :
   simp only [dirtyE, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2 <;> omega
 
+/-- **The handler's `OpErrOut` at an error exit** `x`, from the state `m` between its pieces (the
+handler's end so far for its writes `W`; the machine `s` stepped from the handler's entry, its rows
+in place and apart, on its segment): at `d` after `ExecError::new` (`ErrBody` at the context
+`zctx` of `m`), RSP `R`, R15 `m`'s, memory changed since `m` only in `Dy` (frame bytes below
+`R - 8 + 568`, all `W`'s), the callees' outer memory and unmapped bytes. -/
+theorem opErrOut_of_out (H : OpPre c) {W Dy : BitVec 64 → Prop} (hdW : ∀ p, Dy p → W p)
+    (hDy : ∀ p, Dy p → c.R.toNat - 8 ≤ p.toNat ∧ p.toNat < c.R.toNat - 8 + 568)
+    {s : SegMem GPow} {m : MachineData}
+    (hO : OpEnd c W m) {σ1 : RtState} {h1 : SegHdrs} {tb1 : Option GPowHdr}
+    (hs0 : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
+      σ1 h1 s tb1 c.m0 m) (hra : RowsAt σ1 m.dmem c.R s.seg c.rs)
+    (hOn : SegOn c.rt (c.S + 8) σ1 c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1 m)
+    (hFr : FrameOk σ1 m.dmem c.R c.sa h1 s c.pg c.pgt c.ga c.n c.gh tb1)
+    (hlk : ∀ l ∈ lookupLabels, OffTable tb1 [(addrOf l, 16)]) (hro : RowsOff c h1 s tb1)
+    (hent : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks)
+    (hown : s.seg.own = c.s.seg.own) {t x : Nat} {d : MachineData} (hrsp : rspOf d = c.R)
+    (hdf : d.df = false) (hr15 : reg d .r15 = reg m .r15)
+    (hbody : ErrBody (zctx c σ1 h1 s tb1 m) t d)
+    (hsame : SameOutside m.dmem d.dmem
+      fun p ↦ Dy p ∨ Out (zctx c σ1 h1 s tb1 m) p ∨ Unm m p)
+    (hR : ErrExitRegs c x d) : OpErrOut c W t x d := by
+  set z := zctx c σ1 h1 s tb1 m with hz
+  have HZ : HFrame z := ⟨hO.rsp, hOn, H.align, hFr, hlk⟩
+  have hT := H.on.rt.1.1
+  rw [H.rsp] at hT
+  have e8 : (c.R - 8#64).toNat = c.R.toNat - 8 :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
+  obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hbody
+  have hpos := ErrAt.pos hst.1
+  have hlv : ∀ z ∈ h1.blocks ++ rowBlocks c.rs ++ tableNew c.tb tb1, z ∈ σ1.live := by
+    intro z hz
+    rcases List.mem_append.1 hz with hz | hz
+    · rcases List.mem_append.1 hz with hz | hz
+      · exact (hOn.held.live z hz).1
+      · exact (hra.live z hz).1
+    · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
+      exact SegHeld.table_live (hx ▸ hOn.held) hzx
+  have hnot := fresh_not_mem hOn.rt.2.2.1 hlv hpos fun b hb p hp ↦ (hfresh b hb).fresh hp
+  -- A frame byte the path did not dirty: as at `m`.
+  have frameByte : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ Dy p →
+      d.dmem.get? p = m.dmem.get? p := fun p hpF hnd ↦ by
+    have hpe : c.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p := base_off _ _
+    have hi : (p - (c.R - 8#64)).toNat < frameBytes + 8 := hpF
+    refine hsame p fun h ↦ ?_
+    rcases h with h | h | h
+    · exact hnd h
+    · exact out_frame HZ _ hi (by
+        rw [show z.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p from hpe]; exact h)
+    · have hmF := hFr.mapped _ hi
+      rw [show (frameReg c.R).1 = c.R - 8#64 from rfl, hpe] at hmF
+      exact not_isNone_of_isSome hmF h
+  -- A row block: none of the bytes the path changed.
+  have rowByte : ∀ b ∈ rowBlocks c.rs, ∀ p, InRange b.1 b.2 p →
+      d.dmem.get? p = m.dmem.get? p := fun b hb p hpb ↦ by
+    obtain ⟨hσ, hmap, hnw⟩ := hra.live b hb
+    have hpe : b.1 + BitVec.ofNat 64 (p - b.1).toNat = p := base_off _ _
+    have hi : (p - b.1).toNat < b.2 := hpb
+    refine hsame p fun h ↦ ?_
+    rcases h with h | h | h
+    · have hd := hDy p h
+      have hpF : InRange (frameReg c.R).1 (frameReg c.R).2 p := by
+        have hnw' : NoWrap (c.R - 8#64) frameRegBytes := hFr.noWrap
+        show InRange (c.R - 8#64) frameRegBytes p
+        rw [ProverX64V3Clmul.Runtime.inRange_iff hnw', e8]
+        unfold frameRegBytes
+        omega
+      exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnw hFr.noWrap
+        (hra.frame b hb) hpb hpF
+    · refine not_out HZ hnw (fun j hj ho ↦ not_own_of_live hOn.rt.2.2.1 hσ
+          (inRange_off0 hj) ho)
+        (by
+          have := hro.stack b hb
+          show Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S
+          unfold Apart at *; omega)
+        (fun r hr ↦ hro.seg b hb r (by
+          have hr' : r ∈ pageRegs c.pg c.n ++ h1.blocks := hr
+          rcases List.mem_append.1 hr' with h | h <;> simp [segRegions, h]))
+        (fun r hr ↦ by rw [List.mem_singleton.1 hr]; exact hro.table b hb) _ hi
+        (by rw [show b.1 + BitVec.ofNat 64 (p - b.1).toNat = p from hpe]; exact h)
+    · have := hmap _ hi
+      rw [hpe] at this
+      exact not_isNone_of_isSome this h
+  -- A row block is no table's.
+  have notTab : ∀ {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr},
+      RowsOff c h' s' tb' → ∀ b ∈ rowBlocks c.rs, b ∉ h'.blocks := fun ho b hb hbh ↦ by
+    have := apart_self_pos (ho.seg b hb b (mem_segRegions hbh))
+    have := rowBlocks_pos hb
+    omega
+  have hrows : RowsAt σ2 d.dmem c.R s.seg c.rs :=
+    hra.agree (fun p hp ↦ hp.elim (fun ha ↦ frameByte p (rowsArea_frame ha) fun hd ↦ by
+        have := hDy _ hd
+        have := frame_in H.toHFrame (o := 1152) (k := 304) (by decide) (by decide)
+          (rowsArea_wide ha)
+        omega) fun ⟨b, hb, hpb⟩ ↦ rowByte b hb p hpb)
+      fun b hb ↦ (hls b).2 (.inl ⟨(hra.live b hb).1, notTab hro b hb⟩)
+  have hfr' : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
+      (fun p ↦ SegW c.sa h1 s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) (InRegions h1.blocks)
+      m d :=
+    ProverX64V3Clmul.KeccakGkr.Frame.mono hfr (fun p hp ↦ by
+      rcases hp with hp | hp | hp | hp
+      · exact .inl hp
+      · exact .inr (.inl hp)
+      · refine .inr (.inr (.inl ?_))
+        have e : rspOf m = rspOf c.m0 := hO.rsp.trans hent.1.symm
+        have hp' : InRange (rspOf m - BitVec.ofNat 64 (c.S + 8)) (c.S + 8 + 8) p := hp
+        rw [e] at hp'
+        exact hp'
+      · exact .inr (.inr (.inr hp))) fun _ h ↦ h
+  have hstep := opStep_of_err hent.2.1 hent.2.2 hs0 hown (by rw [hO.rsp, hent.1]) hfr'
+    hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim)) (rb := rowBlocks c.rs)
+    (fun b hb ↦ ⟨(H.rows.live b hb).1, notTab ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
+      b hb, rowBlocks_pos hb⟩) fun b hb z hz ↦ by
+      rcases List.mem_append.1 hb with hb | hb
+      · rcases List.mem_append.1 hz with hz | hz
+        · exact hro.seg b hb z (mem_segRegions hz)
+        · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
+          exact (hro.table b hb).2 x hx z hzx
+      · exact hOn.held.apart_fresh hOn.rt.2.2.1 (o := []) (fun _ h ↦ by cases h) hz
+          (fun _ h ↦ by cases h) (hfresh b hb).2.1 (hpos b hb)
+          fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)
+  exact {
+    rsp := hrsp
+    df := hdf
+    r15 := hr15.trans hO.r15
+    keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (hdW p hd)).trans
+      (hO.keep p hpF hfw)
+    err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2, hnot⟩
+    regs := hR }
+
 /-- **The handler's fault path to its error exit** `x`: from the state `m` between the handler's
 pieces (the handler's end so far for its writes `W`, which hold the path's dirty bytes; the
 machine `s` stepped from the handler's entry, its rows in place and apart, on its segment; the
@@ -569,114 +691,16 @@ theorem err_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : OpPr
       H.toHCore.errConstsAt_step hs0 hr hd⟩) hfb ho1 ho2 ht ht5 hA hok hm hpc1 htag1).bind
     fun st2 h2 ↦ ?_
   rcases h2 with hA2 | hs
-  · refine (err_exit (z := z) hp HZ hX hA2).mono fun st3 ⟨hpc3, hO3⟩ ↦ .inl ⟨hpc3, ?_⟩
-    obtain ⟨σ2, eb, hfr, hH, hls, hfresh, hst⟩ := hO3.body
-    have hpos := ErrAt.pos hst.1
-    have hlv : ∀ z ∈ h1.blocks ++ rowBlocks c.rs ++ tableNew c.tb tb1, z ∈ σ1.live := by
-      intro z hz
-      rcases List.mem_append.1 hz with hz | hz
-      · rcases List.mem_append.1 hz with hz | hz
-        · exact (hOn.held.live z hz).1
-        · exact (hra.live z hz).1
-      · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
-        exact SegHeld.table_live (hx ▸ hOn.held) hzx
-    have hnot := fresh_not_mem hOn.rt.2.2.1 hlv hpos fun b hb p hp ↦ (hfresh b hb).fresh hp
-    -- A frame byte the path did not dirty: as at `m`.
-    have frameByte : ∀ p, InRange (frameReg c.R).1 (frameReg c.R).2 p → ¬ DirtyN fb c.R p →
-        st3.data.dmem.get? p = m.dmem.get? p := fun p hpF hnd ↦ by
-      have hpe : c.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p := base_off _ _
-      have hi : (p - (c.R - 8#64)).toNat < frameBytes + 8 := hpF
-      refine hO3.same p fun h ↦ ?_
-      rcases h with h | h | h
-      · exact hnd h
-      · exact out_frame HZ _ hi (by
-          rw [show z.R - 8#64 + BitVec.ofNat 64 (p - (c.R - 8#64)).toNat = p from hpe]; exact h)
-      · have hmF := hFr.mapped _ hi
-        rw [show (frameReg c.R).1 = c.R - 8#64 from rfl, hpe] at hmF
-        exact not_isNone_of_isSome hmF h
-    -- A row block: none of the bytes the path changed.
-    have rowByte : ∀ b ∈ rowBlocks c.rs, ∀ p, InRange b.1 b.2 p →
-        st3.data.dmem.get? p = m.dmem.get? p := fun b hb p hpb ↦ by
-      obtain ⟨hσ, hmap, hnw⟩ := hra.live b hb
-      have hpe : b.1 + BitVec.ofNat 64 (p - b.1).toNat = p := base_off _ _
-      have hi : (p - b.1).toNat < b.2 := hpb
-      refine hO3.same p fun h ↦ ?_
-      rcases h with h | h | h
-      · have hd := dirty_lt hfb (R := c.R) h
-        have hpF : InRange (frameReg c.R).1 (frameReg c.R).2 p := by
-          have hnw' : NoWrap (c.R - 8#64) frameRegBytes := hFr.noWrap
-          show InRange (c.R - 8#64) frameRegBytes p
-          rw [ProverX64V3Clmul.Runtime.inRange_iff hnw', e8]
-          unfold frameRegBytes
-          omega
-        exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnw hFr.noWrap
-          (hra.frame b hb) hpb hpF
-      · refine not_out HZ hnw (fun j hj ho ↦ not_own_of_live hOn.rt.2.2.1 hσ
-            (inRange_off0 hj) ho)
-          (by
-            have := hro.stack b hb
-            show Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) c.S
-            unfold Apart at *; omega)
-          (fun r hr ↦ hro.seg b hb r (by
-            have hr' : r ∈ pageRegs c.pg c.n ++ h1.blocks := hr
-            rcases List.mem_append.1 hr' with h | h <;> simp [segRegions, h]))
-          (fun r hr ↦ by rw [List.mem_singleton.1 hr]; exact hro.table b hb) _ hi
-          (by rw [show b.1 + BitVec.ofNat 64 (p - b.1).toNat = p from hpe]; exact h)
-      · have := hmap _ hi
-        rw [hpe] at this
-        exact not_isNone_of_isSome this h
-    -- A row block is no table's.
-    have notTab : ∀ {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr},
-        RowsOff c h' s' tb' → ∀ b ∈ rowBlocks c.rs, b ∉ h'.blocks := fun ho b hb hbh ↦ by
-      have := apart_self_pos (ho.seg b hb b (mem_segRegions hbh))
-      have := rowBlocks_pos hb
-      omega
-    have hrows : RowsAt σ2 st3.data.dmem c.R s.seg c.rs :=
-      hra.agree (fun p hp ↦ hp.elim (fun ha ↦ frameByte p (rowsArea_frame ha) fun hd ↦ by
-          have := dirty_lt hfb hd
-          have := frame_in H.toHFrame (o := 1152) (k := 304) (by decide) (by decide)
-            (rowsArea_wide ha)
-          omega) fun ⟨b, hb, hpb⟩ ↦ rowByte b hb p hpb)
-        fun b hb ↦ (hls b).2 (.inl ⟨(hra.live b hb).1, notTab hro b hb⟩)
-    have hfr' : ProverX64V3Clmul.KeccakGkr.Frame c.rt σ1 σ2
-        (fun p ↦ SegW c.sa h1 s.seg c.pg c.n p ∨ TableMem tb1 p ∨ c.W p) (InRegions h1.blocks)
-        m st3.data :=
-      ProverX64V3Clmul.KeccakGkr.Frame.mono hfr (fun p hp ↦ by
-        rcases hp with hp | hp | hp | hp
-        · exact .inl hp
-        · exact .inr (.inl hp)
-        · refine .inr (.inr (.inl ?_))
-          have e : rspOf m = rspOf c.m0 := hO.rsp.trans hent.1.symm
-          have hp' : InRange (rspOf m - BitVec.ofNat 64 (c.S + 8)) (c.S + 8 + 8) p := hp
-          rw [e] at hp'
-          exact hp'
-        · exact .inr (.inr (.inr hp))) fun _ h ↦ h
-    have hstep := opStep_of_err hent.2.1 hent.2.2 hs0 hown (by rw [hO.rsp, hent.1]) hfr'
-      hH hls (fun b hb ↦ .inr ((hfresh b hb).mono_gift fun _ h ↦ h.elim)) (rb := rowBlocks c.rs)
-      (fun b hb ↦ ⟨(H.rows.live b hb).1, notTab ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
-        b hb, rowBlocks_pos hb⟩) fun b hb z hz ↦ by
-        rcases List.mem_append.1 hb with hb | hb
-        · rcases List.mem_append.1 hz with hz | hz
-          · exact hro.seg b hb z (mem_segRegions hz)
-          · obtain ⟨-, x, hx, hzx⟩ := mem_tableNew hz
-            exact (hro.table b hb).2 x hx z hzx
-        · exact hOn.held.apart_fresh hOn.rt.2.2.1 (o := []) (fun _ h ↦ by cases h) hz
-            (fun _ h ↦ by cases h) (hfresh b hb).2.1 (hpos b hb)
-            fun p hp ↦ ((hfresh b hb).fresh hp).elim .inl (.inr ∘ .inl)
-    exact {
-      rsp := hO3.rsp
-      df := hO3.df
-      r15 := hO3.r15.trans hO.r15
-      keep := fun p hpF hfw ↦ (frameByte p hpF fun hd ↦ hfw (hdW p hd)).trans
-        (hO.keep p hpF hfw)
-      err := ⟨σ2, h1, s, tb1, c.rs, eb, hstep, hrows, hst.1, hst.2, hnot⟩
-      regs := hR _ }
+  · refine (err_exit (z := z) hp HZ hX hA2).mono fun st3 ⟨hpc3, hO3⟩ ↦ .inl ⟨hpc3,
+      opErrOut_of_out H hdW (fun p h ↦ dirty_lt hfb h) hO hs0 hra hOn hFr hlk hro hent hown hO3.rsp
+        hO3.df hO3.r15 hO3.body hO3.same (hR _)⟩
   · exact .done _ (.inr hs)
 
 end
 
 #guard_axioms err_call
 #guard_axioms err_exit
+#guard_axioms opErrOut_of_out
 #guard_axioms err_spec
 #guard_axioms tag_kept
 

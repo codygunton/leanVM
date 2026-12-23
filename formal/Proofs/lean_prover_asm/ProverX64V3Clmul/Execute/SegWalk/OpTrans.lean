@@ -201,8 +201,30 @@ theorem OpStep.trans_seg (hl : LiveApart σ m.dmem) (hb : BlocksLive σ m.dmem h
       · exact hs1.apart b hb' r (List.mem_append_right _ hr)
       · exact hap b hb' r (List.mem_append_right _ hr)
 
+/-- **A run's writes grow.** -/
+theorem OpStep.mono (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
+    (hW : ∀ p, W1 p → W2 p) : OpStep rt S σ sa h s pg pgt ga n gh tb W2 rb σ1 h1 s1 tb1 rb1 m m1 :=
+  { hs with
+    frame := ProverX64V3Clmul.KeccakGkr.Frame.mono hs.frame
+      (fun p hp ↦ hp.imp_right (Or.imp_right (Or.imp_left (hW p)))) fun _ h ↦ h }
+
+/-- **A run to a machine of the same memory.** -/
+theorem OpStep.congr' (hs : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m1)
+    (hd : m2.dmem = m1.dmem) : OpStep rt S σ sa h s pg pgt ga n gh tb W1 rb σ1 h1 s1 tb1 rb1 m m2 where
+  frame := ProverX64V3Clmul.KeccakGkr.Frame.congr hs.frame hd
+  held := hd ▸ hs.held
+  g := hs.g
+  table := hs.table
+  live := hs.live
+  handed b hb := (hs.handed b hb).imp id fun h ↦ ⟨hd ▸ h.1, h.2⟩
+  tableHanded b hb := ⟨hd ▸ (hs.tableHanded b hb).1, (hs.tableHanded b hb).2⟩
+  empty := hs.empty
+  apart := hs.apart
+
 end
 
 #guard_axioms OpStep.trans_seg
+#guard_axioms OpStep.congr'
+#guard_axioms OpStep.mono
 
 end ProverX64V3Clmul.Execute.SegWalk

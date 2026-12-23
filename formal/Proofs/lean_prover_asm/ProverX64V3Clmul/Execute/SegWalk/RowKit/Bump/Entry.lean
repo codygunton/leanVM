@@ -212,9 +212,10 @@ theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
     rw [e, Env.base_eq (by rw [hreg]; rfl), ← hslot, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
 
-/-- **The entry's call of `Segment::over(self, c)`**, `c` not own: to the overlay cell's cut with
-the overlay cell in its bucket, or a stop entry in `over`. -/
-theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+/-- **The entry's call of `Segment::over(self, c)`**, `c` not own, its `u32` argument ESI the low
+32 bits of `x`: to the overlay cell's cut with the overlay cell in its bucket, or a stop entry in
+`over`. -/
+theorem entry_over_of (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {io : Nat}
     {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
@@ -227,8 +228,9 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hcov : (low (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
       (covered [] (exOf [(.rax, 23)] []) A (overOf D io regs ws ret)) = true)
     (hhb : highBorn A (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)]) = true)
-    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
-    (hrsi : S.reg .rsi = some (.var 30))
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0)) {x : Sym}
+    (hrsi : S.reg .rsi = some x)
+    (hx : NativeRustcX64.Sym.low .W32 (x.eval (A.envAt k g st.data)) = BitVec.ofNat 32 c)
     (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
     (hown : r.s.own c = false) :
     Eventually (step1 Host.exe) (fun st2 ↦
@@ -265,11 +267,11 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     rw [Env.base_eq h1]
     exact BitVec.add_zero _
   have hu32 : u32Arg st1.data .rsi = c := by
-    have e : reg st1.data .rsi = BitVec.ofNat 64 c := (hm.regs .rsi _ hrsi).trans h30
+    have e : reg st1.data .rsi = x.eval E := hm.regs .rsi _ hrsi
+    have h2 := congrArg BitVec.toNat hx
+    simp only [Sym.low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at h2
     unfold u32Arg
-    rw [e, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
-      Nat.mod_mod_of_dvd _ (show 2 ^ 32 ∣ 2 ^ 64 from Nat.pow_dvd_pow 2 (by decide)),
-      Nat.mod_eq_of_lt hacl]
+    rw [e, BitVec.toNat_setWidth, h2, Nat.mod_eq_of_lt hacl]
   -- `over`'s contract at this call.
   have hspec : SpecOrStop (Kraken.label! overLabel)
       (fun m ↦ SegCallPre r.c.rt r.c.S σc r.c.sa hc (s1 r.s c) r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
@@ -306,6 +308,33 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
         simp [overOf, mkCut] at hq, h30', hown, ⟨σ', h', tb', hS2, i, hi, hfull, hkey, ?_⟩, ?_⟩
     · rw [h23, hrax]
     · rw [h23]; exact hcell
+
+/-- **The entry's call of `Segment::over(self, c)`**, `c` not own, ESI ghost 30. -/
+theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+    (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
+    {D : List (Nat × Nat × Nat)} {io : Nat}
+    {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel io))
+    (hcall : callOk2 [] [(.rax, 23)] [] A (overOf D io regs ws ret) 3 S [(0, 0, 8), (1, 248, 256)]
+      [(1, 0, 272)] [] = true)
+    (hwl : writesWithin S [(0, 0, 8), (1, 248, 256)] = true)
+    (hcov : (low (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
+      (covered [] (exOf [(.rax, 23)] []) A (overOf D io regs ws ret)) = true)
+    (hhb : highBorn A (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)]) = true)
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hrsi : S.reg .rsi = some (.var 30))
+    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
+    (hown : r.s.own c = false) :
+    Eventually (step1 Host.exe) (fun st2 ↦
+      r.At k (overOf D io regs ws ret) (r.qOver c)
+        (gC [] [(.rax, 23)] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+  obtain ⟨-, -, h30, -⟩ := hA.p
+  refine entry_over_of B hO hrsA hrspA hA hm hpc hcall hwl hcov hhb hrsp1 hrdi hrsi ?_ hw hown
+  show NativeRustcX64.Sym.low .W32 (g 30) = _
+  rw [h30]
+  exact Arith.Reads.low32_ofNat c
 
 end RC
 

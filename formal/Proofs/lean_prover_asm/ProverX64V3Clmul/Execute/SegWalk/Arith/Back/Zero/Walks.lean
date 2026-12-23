@@ -2,8 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero.Cuts
 public meta import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero.Cuts
-public import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Walks
-public meta import ProverX64V3Clmul.Execute.SegWalk.Arith.Cells.Walks
+public import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Cuts
+public meta import ProverX64V3Clmul.Execute.SegWalk.CellsKit.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -23,7 +23,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Zero
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
-open ProverX64V3Clmul.Execute.SegWalk.Arith.Cells (climErr resErr)
+open ProverX64V3Clmul.Execute.SegWalk.CellsKit (climErr resErr)
 open ProverX64V3Clmul.Execute.SegWalk.ErrCall (afterErr exitErr limE)
 
 set_option Elab.async false

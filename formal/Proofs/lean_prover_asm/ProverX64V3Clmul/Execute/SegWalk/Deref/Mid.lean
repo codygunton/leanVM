@@ -163,7 +163,7 @@ structure Early [Kraken.Labels] (c : OpCtx) (mode : DerefMode) (s : SegMem GPow)
 
 /-- **At `a2`'s entry** (directive 5456, `.LBB520_982`, `GLog.derefA`'s entry), after the read:
 `p`'s base coordinate `pAddr` in RBX, its other two at `112(%rsp)` and `24(%rsp)` (the
-`WildPointer`'s payload), `o2` in R13D, `o3` at `48(%rsp)`, the segment in RDI. -/
+`WildPointer`'s payload), `o2` in R13D, `o3` (the op's `u32`) at `48(%rsp)`, the segment in RDI. -/
 structure A2Pre [Kraken.Labels] (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pAddr : K) (p : E)
     (s : SegMem GPow) (m : MachineData) : Prop extends Early c mode s m where
   rbx : reg m .rbx = pAddr.lane.toBitVec
@@ -171,15 +171,18 @@ structure A2Pre [Kraken.Labels] (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pA
   c2W : WordAt m.dmem (c.R + 24#64) 8 p.c2.lane.toNat
   r13 : (reg m .r13).toNat % 2 ^ 32 = o2
   o3W : WordAt m.dmem (c.R + 48#64) 8 o3
+  o3Lt : o3 < 2 ^ 32
   rdi : reg m .rdi = c.sa
 
 /-- **At `a3`'s entry** (directive 6485, `.LBB520_1050`, `GLog.derefB`'s join): `a2` at
-`32(%rsp)` (a `u32`), below `MAX_CELLS`; `o3` at `48(%rsp)`. -/
+`32(%rsp)` (a `u32`), below `MAX_CELLS`; `o3` (a `u32`, which `a3`'s 64-bit sum `fp + o3`
+needs) at `48(%rsp)`. -/
 structure A3Pre [Kraken.Labels] (c : OpCtx) (o3 : Nat) (mode : DerefMode) (a2 : Nat)
     (s : SegMem GPow) (m : MachineData) : Prop extends Early c mode s m where
   a2Lt : a2 < maxCells
   a2W : WordAt m.dmem (c.R + 32#64) 4 a2
   o3W : WordAt m.dmem (c.R + 48#64) 8 o3
+  o3Lt : o3 < 2 ^ 32
 
 /-- **At the write's entry** (directive 6503, `.LBB520_1053`): `a2` at `32(%rsp)` (a `u32`),
 `a3` at `48(%rsp)`, both below `MAX_CELLS`. -/

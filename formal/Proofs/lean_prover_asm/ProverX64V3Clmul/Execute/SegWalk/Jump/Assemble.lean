@@ -10,9 +10,9 @@ import ProverAsm.Heavy
 `jump_of_pieces`: the four pieces' contracts (`CellsSpec`, `ReadsSpec`, `RowSpec`, `TailSpec`,
 `Pieces.lean`) give the handler's `Spec`, along the model: `jump_step` (the cells or
 `OutOfMemory`), then `jumpRun_reads` (`readsE`, the row, `branchE`). The run `r` is the walk's
-(`r.pc`, `r.fp` the frame's), the machine's counts leave room for the three reads (`CountsFit 3`),
-table `4`'s rows are below `2^32` (the reads keep them, `readsE_rows`), the read-only data is
-outside the rows' blocks (the loop's `regionsRo`).
+(`r.pc`, `r.fp` the frame's), the program's length is in memory (`PlanLen`), the machine's counts
+leave room for the three reads (`CountsFit 3`), table `4`'s rows are below `2^32` (the reads keep
+them, `readsE_rows`), the read-only data is outside the rows' blocks (the loop's `regionsRo`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Jump
@@ -31,6 +31,7 @@ public section
 theorem readsE_rows {s s3 : SegMem GPow} {ac ad af : Nat} {x : K × K × K}
     (h : readsE s ac ad af = .ok (x, s3)) : s3.seg.rows = s.seg.rows := by
   unfold readsE readK at h
+  simp only [kRes_eq] at h
   rcases h1 : ProverAsm.Model.Execute.inK (s.read ac).1 with e | cv
   · simp [h1] at h
   rcases h2 : ProverAsm.Model.Execute.inK ((s.read ac).2.2.read ad).1 with e | dv

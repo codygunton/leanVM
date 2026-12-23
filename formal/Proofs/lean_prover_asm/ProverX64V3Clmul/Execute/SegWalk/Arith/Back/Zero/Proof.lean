@@ -115,7 +115,7 @@ theorem zero_spec (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) :
     (fun env d hreg _ _ hm ↦ ?_) (.inr ⟨_, _, _, Zero.wZE, Zero.ok_ZExit⟩) fun _ ↦ trivial
   -- The tag `4`, stored by the walk at `528(%rsp)`.
   have hbw := hm.bytesAt_write (r := 0) (o := 536) (n := 4) (v := .lit 4)
-    (b := c.R - 8#64) (sz := Cells.frameBytes + 8) (by rw [hreg]; rfl) (by decide)
+    (b := c.R - 8#64) (sz := CellsKit.frameBytes + 8) (by rw [hreg]; rfl) (by decide)
     Zero.ok_ZErr_tag
   show WordAt d.dmem (c.R + BitVec.ofNat 64 528) 4 4
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
