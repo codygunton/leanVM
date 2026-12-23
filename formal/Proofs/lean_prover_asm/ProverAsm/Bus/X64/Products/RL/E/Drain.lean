@@ -391,11 +391,13 @@ theorem loc_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 `c967` (`c967_view`), its inputs from `VSite` (`hsite`), across the dispatch by `rl_dispatchS`:
 the claim's effect in the slots and the trees' output groups (`vfold_eff_same`), blocks part e holds;
 `XS` after it by `xs_dispatch`. The entry's live blocks are nonempty (`h0`); the constants are apart
-from the GOT slots (`hgot`). -/
+from the GOT slots (`rodata_got`). -/
 theorem c967_j969 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (h0 : ∀ b ∈ σ0.live, 0 < b.2) {Rp : LaneReps}
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S)
+    -- ← RtPre LiveMapped (4b83a712b9)
+    (h0 : ∀ b ∈ σ0.live, 0 < b.2) {Rp : LaneReps}
     {enc : GroupEnc Rp} (hjob : VFoldJobSpec Rp enc rt Sr sc.off cell)
-    (hgot : ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2)
+    -- ← a-workertls f2ca2f91e7
     (hwid : ∀ σ sc' d, PoolReady σ T pool wp cell sc' d → ∃ w0, WordAt d cell 8 w0 ∧ w0 < T)
     (hsite : ∀ (g : Nat → BitVec 64) (d : MachineData) σ L, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d →
       PoolReady σ T pool wp cell { sc with lines := L } d.dmem →
@@ -613,10 +615,10 @@ theorem c967_j969 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
         omega
       · exact ⟨(htc p (.inl ht)).1, (htc p (.inl ht)).2.1, (htc p (.inl ht)).2.2.1⟩
       · exact ⟨(htc p (.inr hc')).1, (htc p (.inr hc')).2.1, (htc p (.inr hc')).2.2.1⟩
-      · exact BL.offRt_rodata hpre hrt hLi hgot hro'
+      · exact BL.offRt_rodata hpre hrt hLi (rodata_got hpre) hro'
       · obtain ⟨-, -, hloc' | hro' | hh⟩ := hinp p hi'
         · exact BL.offRt_stack hpre hrt hLi (loc_stack hpre hS hl hloc')
-        · exact BL.offRt_rodata hpre hrt hLi hgot hro'
+        · exact BL.offRt_rodata hpre hrt hLi (rodata_got hpre) hro'
         · exact (hheld p hh).2.2.2.1
       · exact (hheld p (hW p hw')).2.2.2.1
       · exact BL.offRt_stack hpre hrt hLi (callee_stack hpre hSr hl hr hsr).1

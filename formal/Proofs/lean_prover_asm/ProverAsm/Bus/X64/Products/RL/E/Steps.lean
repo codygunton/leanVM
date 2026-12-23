@@ -244,7 +244,7 @@ theorem c975_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
     have hxe : ∀ {σ g' d'}, XS T sc (Blk σ0 m0 T pool wp cell sc a) σ g' d' → g' 1408 = 0 →
         XE T sc (Blk σ0 m0 T pool wp cell sc a) σ g' d' := fun ⟨cap, hcap, _, _, _, ho⟩ h0 =>
       ⟨cap, hcap, by rw [vblk_zero h0, List.nil_append] at ho; exact ho⟩
-    refine rl_walkR hp hpre hS c975_plain (by simp [cutF_plain]) hA hw hok eStops_sub
+    refine rl_walkR hp hpre hS c975_plain (by simp [cutF_plain]) hA hw hok (fun _ h => absurd h List.not_mem_nil)
       (X' := fun B => xeAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
       (fun lf hlf B hB hst hc _ _ _ hg _ hcl hx => ?_) (fun _ _ h => .inr h)
       (fun B hB _ g' h => by simp only [List.mem_singleton] at hB; subst hB; exact .done _ (.inl ⟨g', h⟩))

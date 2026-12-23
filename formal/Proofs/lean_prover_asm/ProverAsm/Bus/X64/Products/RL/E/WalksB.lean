@@ -146,7 +146,7 @@ theorem zlRd : zLk rd rdSpec (run code jumpTargets stopsE (rd).i (rd).S) = true 
 
 /-! ### `c975`: the teardown, or `free` of the slots' block -/
 
-theorem weC975 : walkR c975 [cutF 8350] [cutF 8350] (fun C => callee C.i) [] eStops
+theorem weC975 : walkR c975 [cutF 8350] [cutF 8350] (fun C => callee C.i) [] []
     (run code jumpTargets stopsE (c975).i (c975).S) = true := by
   rw [wC975]; decide +kernel
 
