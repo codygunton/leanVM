@@ -164,6 +164,33 @@ theorem SitesAt.of_foot {d d' : DataMem} {p : BitVec 64} (hs : SitesAt d p)
     mapped hm fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, hsp, hsl, j, hj, rfl⟩)⟩)),
     hnw⟩
 
+/-- **The program's sites' bytes in `d'`** are their bytes in `d`, where memory agrees on these. -/
+theorem sitesFoot_of_agree {d d' : DataMem} {p q : BitVec 64}
+    (hag : ∀ q, sitesFoot d p q → d'.get? q = d.get? q) (h : sitesFoot d' p q) : sitesFoot d p q := by
+  rcases h with h | ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, h⟩
+  · exact .inl h
+  have back : ∀ {a : BitVec 64} {v : Nat}, WordAt d' a 8 v →
+      (∀ j < 8, sitesFoot d p (a + BitVec.ofNat 64 j)) → WordAt d a 8 v := fun hw hf ↦
+    hw.of_agree fun j hj ↦ (hag _ (hf j hj)).symm
+  have hdr : ∀ {k o : Nat}, k = 32 + o → o + 8 ≤ 40 → ∀ j < 8,
+      sitesFoot d p (p + BitVec.ofNat 64 k + BitVec.ofNat 64 j) :=
+    fun hk ho j hj ↦ .inl ⟨_, by omega, sites_hdr_off p hk⟩
+  have hfp' := back hfp (hdr (o := 0) rfl (by omega))
+  have hfl' := back hfl (hdr (o := 8) rfl (by omega))
+  have hlp' := back hlp (hdr (o := 24) rfl (by omega))
+  have hll' := back hll (hdr (o := 32) rfl (by omega))
+  refine .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', ?_⟩
+  rcases h with h | h | ⟨i, hi, h | h | ⟨sp, sl, hsp, hsl, hj⟩⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨i, hi, .inl h⟩)
+  · exact .inr (.inr ⟨i, hi, .inr (.inl h)⟩)
+  · refine .inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, back hsp fun j hj ↦ ?_, back hsl fun j hj ↦ ?_,
+      hj⟩)⟩)
+    · exact .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', .inr (.inr ⟨i, hi, .inl ⟨j, hj, rfl⟩⟩)⟩
+    · exact .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll',
+        .inr (.inr ⟨i, hi, .inr (.inl ⟨j, hj, rfl⟩)⟩)⟩
+
 /-- **The program's sites by their bytes `P`** at `c.m0`: `SitesAt` in every memory that agrees
 with `c.m0` on `P`; `P` data memory, not the runtime's, and apart from what a call on the segment
 (`SegW`, the segment's blocks among it), `TABLE` and the handler (`c.W`) write, so that a step
@@ -172,6 +199,9 @@ keeps it (`SitesFoot.step`). The sites lie in read-only data; `SitesFoot.of_site
 structure SitesFoot [Kraken.Labels] (c : HCtx) (P : BitVec 64 → Prop) : Prop where
   sites : ∀ d : DataMem, (∀ p, P p → d.get? p = c.m0.dmem.get? p) →
     SitesAt d (BitVec.ofNat 64 c.prog)
+  /-- The sites' bytes (`sitesFoot`) in such memory are among `P`. -/
+  foot : ∀ d : DataMem, (∀ p, P p → d.get? p = c.m0.dmem.get? p) →
+    ∀ q, sitesFoot d (BitVec.ofNat 64 c.prog) q → P q
   mapped : ∀ p, P p → (c.m0.dmem.get? p).isSome
   notOwned : ∀ p, P p → ¬ c.σ.own p
   seg : ∀ p, P p → ¬ SegW c.sa c.h c.s.seg c.pg c.n p
@@ -184,6 +214,12 @@ structure HCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
   r10 : reg c.m0 .r10 = c.sa
   locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   sites : ∃ P, SitesFoot c P
+  /-- The strings `ExecError::new` reads (`ErrBytesAt`): not wrapping, apart from the callees'
+  stack and return slot, none of their bytes the runtime's or the frame's. -/
+  errConsts : ErrBytesAt c.m0.dmem ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧
+    Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
+    ∀ i < r.2, ¬ c.σ.own (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ InRange (frameReg c.R).1 (frameReg c.R).2 (r.1 + BitVec.ofNat 64 i)
 
 /-- **A hint handler's precondition** at its entry `c.m0`: `HCore`, RDI the hint, the hint's
 40 bytes. -/
@@ -244,7 +280,8 @@ theorem SitesFoot.of_sitesAt (hs : SitesAt c.m0.dmem (BitVec.ofNat 64 c.prog))
     (hap : ∀ q, sitesFoot c.m0.dmem (BitVec.ofNat 64 c.prog) q →
       ¬ c.σ.own q ∧ ¬ SegW c.sa c.h c.s.seg c.pg c.n q ∧ ¬ TableMem c.tb q ∧ ¬ c.W q) :
     SitesFoot c (sitesFoot c.m0.dmem (BitVec.ofNat 64 c.prog)) :=
-  ⟨fun _ he ↦ hs.of_foot he, fun _ hq ↦ hs.foot_mapped hq, fun q hq ↦ (hap q hq).1,
+  ⟨fun _ he ↦ hs.of_foot he, fun _ he _ hq ↦ sitesFoot_of_agree he hq,
+    fun _ hq ↦ hs.foot_mapped hq, fun q hq ↦ (hap q hq).1,
     fun q hq ↦ (hap q hq).2.1, fun q hq ↦ (hap q hq).2.2.1, fun q hq ↦ (hap q hq).2.2.2⟩
 
 /-- **A step from the handler's entry keeps the sites' bytes**, whatever it writes beside them. -/
@@ -290,6 +327,31 @@ theorem HCore.sitesAt_off (H : HCore c) (d : DataMem)
     SitesAt d (BitVec.ofNat 64 c.prog) :=
   have ⟨_, hP⟩ := H.sites
   hP.sites d fun p hp ↦ hd p fun hin ↦ hP.w p hp (.inr hin)
+
+/-- **The sites' bytes are `ExecError::new`'s to read** at a call (RSP `R - 8`, `S` bytes of
+stack) from memory that agrees with the entry outside the frame (`SitesOff`). -/
+theorem HCore.sitesOff (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
+    SitesOff c.σ m c.S (BitVec.ofNat 64 c.prog) := by
+  obtain ⟨P, hP⟩ := H.sites
+  intro q hq
+  have hPq := hP.foot m.dmem (fun p hp ↦ hd p fun hin ↦ hP.w p hp (.inr hin)) q hq
+  refine ⟨hP.notOwned q hPq, fun hs ↦ hP.w q hPq (.inl ?_)⟩
+  unfold scratchRet at hs ⊢
+  rw [hrsp] at hs
+  rw [H.rsp, show c.R - BitVec.ofNat 64 (c.S + 8) = c.R - 8#64 - BitVec.ofNat 64 c.S by
+    rw [BitVec.ofNat_add]; ring]
+  exact Nat.lt_of_lt_of_le hs (by omega)
+
+/-- **The strings `ExecError::new` reads** at a call (RSP `R - 8`, `S` bytes of stack) from memory
+that agrees with the entry outside the frame (`ErrConstsAt`). -/
+theorem HCore.errConstsAt (H : HCore c) {m : MachineData} (hrsp : rspOf m = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m.dmem.get? p = c.m0.dmem.get? p) :
+    ErrConstsAt c.σ m c.S := by
+  refine ⟨fun pr hpr ↦ BytesAt.of_agree (H.errConsts.1 pr hpr) fun i hi ↦ hd _ ?_, fun r hr ↦ ?_⟩
+  · exact ((H.errConsts.2 (addrOf pr.1, pr.2.length) (List.mem_map_of_mem hpr)).2.2 i hi).2
+  · obtain ⟨hnw, hap, hb⟩ := H.errConsts.2 r hr
+    exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hb i hi).1⟩
 
 end
 

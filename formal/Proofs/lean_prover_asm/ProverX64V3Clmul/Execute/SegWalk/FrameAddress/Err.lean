@@ -195,21 +195,25 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
   have e2 : (c.R - 8#64 - BitVec.ofNat 64 c.S).toNat = c.R.toNat - 8 - c.S := by
     rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]; omega),
       ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)]
-  have key : RtPre c.rt c.S c.σ st1.data ∧ st1.data.df = false ∧
-      (rspOf st1.data).toNat % 16 = 8 ∧ OutOk c.σ st1.data c.S (reg st1.data .rdi) errBytes ∧
-      Mapped st1.data.dmem (reg st1.data .rcx) faultBytes ∧
-      Apart (reg st1.data .rcx) faultBytes (reg st1.data .rdi) errBytes ∧
-      SitesAt st1.data.dmem (reg st1.data .rsi) := by
+  have key : ErrNewPre c.rt c.S c.σ st1.data := by
+    unfold ErrNewPre
     rw [hrdi1, hrcx1, hrsi1]
     refine ⟨hPc.rt, hPc.df, hPc.align, ⟨hmapE inE, nwE, fun p ⟨r, hr, hin⟩ ho ↦ ?_,
-      fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF, ?_,
-      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp⟩
+      fun l hl i hi hin ↦ H.frame.got l hl i hi (inE _ hin), ?_⟩, hmapE inF,
+      ⟨hfF.1, ?_, fun i hi ho ↦ (frame_byte H.toHFrame (inF _ (inRange_off0 hi))).2.1 ho⟩, ?_,
+      H.toHCore.sitesAt_off st1.data.dmem fun p hp ↦ hw01 p hp,
+      H.toHCore.sitesOff hr1 fun p hp ↦ hw01 p hp, H.toHCore.errConstsAt hr1 fun p hp ↦ hw01 p hp⟩
     · rw [List.mem_singleton.1 hr] at hin
       exact (frame_byte H.toHFrame (inE p hin)).2.1 ho
     · rw [hr1]
       unfold Apart
       right
       rw [e2, eE]
+      omega
+    · rw [hr1]
+      unfold Apart
+      right
+      rw [e2, eF]
       omega
     · unfold Apart
       right
