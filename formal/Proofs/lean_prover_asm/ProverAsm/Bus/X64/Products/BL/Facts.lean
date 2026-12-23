@@ -312,11 +312,15 @@ def CurW (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (g 84).toNat = if (g 62).toNat % 4 = 0 then 0 else 1
 
 /-- **`next`'s block** (ghost 60) for the level of length ghost 62: live and handed out during the
-call, of the code's capacity `capS` (the word at 96): `⌈(⌊|cur| / 4⌋ + tail) / 4⌉ · 4` scalars. -/
+call, of the code's capacity `capS` (the word at 96): `⌈(⌊|cur| / 4⌋ + tail) / 4⌉ · 4` scalars;
+`malloc`'s alignment; apart from the current level's scalars (ghost 61, `24 |cur|` bytes), which
+were live when `malloc` handed it out. -/
 def NextBlk (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (a : ProductsArgs) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   let cap := ((g 62).toNat / 4 + (g 84).toNat + 3) / 4 * 4
-  (g 60, 24 * cap) ∈ σ.live ∧ NewBlkM σ0 m0 T lines a.taken σ d (g 60) (24 * cap)
+  (g 60, 24 * cap) ∈ σ.live ∧ NewBlkM σ0 m0 T lines a.taken σ d (g 60) (24 * cap) ∧
+    MallocAligned (24 * cap) (g 60) ∧
+    ∀ i < 24 * cap, ¬InRange (g 61) (24 * (g 62).toNat) (g 60 + BitVec.ofNat 64 i)
 
 /-- **At `c670`**, after `next`'s `malloc`: the loop's facts, the current level (`CurW`), `next`'s
 block null (the walk then stops at `handle_alloc_error`) or `NextBlk`. -/
