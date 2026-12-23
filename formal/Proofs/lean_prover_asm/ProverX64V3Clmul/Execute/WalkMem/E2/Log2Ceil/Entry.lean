@@ -38,18 +38,11 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.ExpPow (keeps reg_of_keeps)
 
 /-! ## The states -/
 
-/-- **The loop at `s1`**, from the entry `m` at `s`: a `Step` from `m`, the locals kept, the run
-and the rest of `s`, the hint `h` at slot `96`. -/
-def Inv [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) (h : BitVec 64) (s1 : LS)
-    (d : MachineData) : Prop :=
-  On c s1 L d ∧ Step c s s1 [] m d ∧ KeepsLocals c true m d ∧ s1.r = s.r ∧ Same s s1 ∧
-    WordAt d.dmem (c.slot 96) 8 h.toNat
-
-/-- **What the word's loop and `cl`'s block keep**: `Inv` at a state `s1` holding `x0`
+/-- **What the word's loop and `cl`'s block keep**: `HintInv` at a state `s1` holding `x0`
 (`bits_base`'s `Mem`), RBP the `Mem`. -/
 def Kept [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) (x0 : Mem GPow) (h : BitVec 64)
     (d : MachineData) : Prop :=
-  ∃ s1 : LS, s1.mem = x0 ∧ Inv c s L m h s1 d ∧ reg d .rbp = c.ma
+  ∃ s1 : LS, s1.mem = x0 ∧ HintInv c s L m h s1 d ∧ reg d .rbp = c.ma
 
 /-- **At the word's loop's setup** (`.LBB484_204`, 1241): RAX the base `b`, RBX `nb`. -/
 def AtSetup [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (x0 : Mem GPow)
