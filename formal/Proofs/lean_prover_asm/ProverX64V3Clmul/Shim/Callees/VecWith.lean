@@ -450,7 +450,7 @@ theorem entry_step (hp : Placed code k)
       refine ⟨hdf2, hn0, σ1, hrt, ?_⟩
       rw [hg20, hg21]
       rcases hres with h | ⟨h0, hb, hq, hma, hH, -, hlv⟩
-      · exact .inl h
+      · exact .inl ⟨h.1, h.2.1⟩
       · rw [hnb, hr8] at hb
         rw [hnb] at hma hH hlv
         rw [hold, List.foldl_nil] at hlv
