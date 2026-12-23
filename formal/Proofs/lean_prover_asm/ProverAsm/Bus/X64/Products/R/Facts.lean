@@ -941,6 +941,25 @@ theorem CallBlk.live {σ : RtState} {g : Nat → BitVec 64} {d : MachineData} {t
     obtain rfl : q = (lines i).1 := BitVec.eq_of_toNat_eq (h16.2.symm.trans w16.2)
     exact hlv hcap
 
+omit [Host] in
+/-- **A byte of a block handed out during the call** (`Handed` since the entry, the call's blocks
+given) is memory a call may change at the entry or in a block it may free, off the stack. -/
+theorem handed_heap {σ : RtState}
+    {d : MachineData} {p : BitVec 64} {n : Nat} (hh : Handed S σ0 σ (a.freed T sc) m0 d p n) {i : Nat} (hi : i < n) :
+    (RtMem σ0 T sc.lines m0.dmem (p + BitVec.ofNat 64 i) ∨ InRegions (freedB a) (p + BitVec.ofNat 64 i)) ∧
+      ¬scratchRet m0 S (p + BitVec.ofNat 64 i) := by
+  obtain ⟨h1, -, h3⟩ := hh.2.2 i hi
+  refine ⟨?_, h3⟩
+  rcases h1 with h | h | ⟨r, hr, hxr⟩
+  · exact .inl (.inl h)
+  · exact .inl (.inr (.inl h))
+  · simp only [List.mem_append] at hr
+    rcases hr with (hr | hr) | hr
+    · exact .inr ⟨r, List.mem_append_left _ hr, hxr⟩
+    · exact .inr ⟨r, List.mem_append_right _ hr, hxr⟩
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+      exact .inl (.inr (.inr ⟨j, List.mem_range.mp hj, hxr⟩))
+
 /-- **A byte of the proof's block** (the entry's, or one handed out during the call, `PsAt`) is
 memory a call may change at the entry or in a block it may free, off the stack. -/
 theorem proof_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
@@ -953,17 +972,7 @@ theorem proof_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   · have hy' : InRegions (freedB a) y := ⟨b, List.mem_append_right _ (he ▸ hb), hyb⟩
     exact ⟨.inr hy', regions_not_stack hpre (freed_regions hy')⟩
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hyb
-  obtain ⟨h1, -, h3⟩ := (hh b hb).2.2 i hi
-  refine ⟨?_, h3⟩
-  rcases h1 with h | h | ⟨r, hr, hxr⟩
-  · exact .inl (.inl h)
-  · exact .inl (.inr (.inl h))
-  · simp only [List.mem_append] at hr
-    rcases hr with (hr | hr) | hr
-    · exact .inr ⟨r, List.mem_append_left _ hr, hxr⟩
-    · exact .inr ⟨r, List.mem_append_right _ hr, hxr⟩
-    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-      exact .inl (.inr (.inr ⟨j, List.mem_range.mp hj, hxr⟩))
+  exact handed_heap (hh b hb) hi
 
 omit [Host] in
 /-- **A byte of the proof's block**, as the proof's header at `240(ps)` in `d` names it. -/
@@ -982,19 +991,24 @@ theorem ProofBlk.block {d : MachineData} {y : BitVec 64} (h : ProofBlk m0 d y) {
   have e : hv'.block 1 = pv.block 1 := by unfold TranscriptTier.VecHdr.block; rw [hcap, hptr]
   rwa [e] at hy
 
-/-- **`PR` across writes to the stack, to arguments' bytes in no block the call may free, and to
-the proof's block** (`ProofBlk`), under ghosts `g'` that keep `PR`'s: `Base`, the run (`Rest`) and
-the `ProverState` after the writes given. Every other byte `PR` reads is memory a call may change
-at the entry (`regions_not_rtMem`), a `Leaves`' block's, a GOT slot's or one `PoolReady` reads
-(`PoolFoot.not_regions`), or in a block of the call's (`CallBlk`), live, apart from the proof's
-(`ProofApart`). -/
-theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+/-- **`PR` across writes to the stack, to arguments' bytes in no block the call may free, to the
+proof's block** (`ProofBlk`) **and to the blocks `bs`** (live, handed out during the call, none of
+the call's, as `hbs` says at `PR`'s runtime state), under ghosts `g'` that keep `PR`'s: `Base`, the
+run (`Rest`) and the `ProverState` after the writes given. Every other byte `PR` reads is memory a
+call may change at the entry (`regions_not_rtMem`), a `Leaves`' block's, a GOT slot's or one
+`PoolReady` reads (`PoolFoot.not_regions`), or in a block of the call's (`CallBlk`), live, apart from
+the proof's (`ProofApart`) and from `bs`' (`LiveDisjoint`). -/
+theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
-    (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x)
+    {bs : List (BitVec 64 × Nat)}
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x ∨
+      InRegions bs x)
+    (hbs : ∀ σ, X σ g d → ∀ c ∈ bs, c ∈ σ.live ∧ Handed S σ0 σ (a.freed T sc) m0 d c.1 c.2 ∧
+      ∀ b, CallBlk T sc a g d b → b ∈ σ.live → b ≠ c)
     (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
     (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
@@ -1004,32 +1018,53 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   obtain ⟨pv, hP, hprov, -⟩ := id hpsAt
   have hpf := hP.2.1
   have hla : LiveApart σ d.dmem := hrt.2.1.1
-  have hpb : ∀ x, R x → InRegions (pv.block 1) x ∨ scratchRet m0 S x ∨
-      (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) := fun x hx =>
-    (hR x hx).elim (fun h => .inr (.inl h)) fun h => h.elim (fun h => .inr (.inr h)) fun h => .inl (h.block hpf.1)
-  /- a byte of the heap of a call, written: the proof's block's -/
-  have hH : ∀ y, R y → (RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y) → InRegions (pv.block 1) y :=
+  have hbs' := hbs σ hx
+  /- the written blocks: the proof's and `bs`, live, of heap bytes -/
+  let W := pv.block 1 ++ bs
+  have hWl : ∀ c ∈ W, c ∈ σ.live := fun c hc => (List.mem_append.mp hc).elim (fun h => (hpf.2.1 c h).1)
+    fun h => (hbs' c h).1
+  have hWh : ∀ y, InRegions W y → RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y := fun y ⟨c, hc, hy⟩ =>
+    (List.mem_append.mp hc).elim (fun h => (proof_heap hpre hprov ⟨c, h, hy⟩).1) fun h => by
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
+      exact (handed_heap (hbs' c h).2.1 hi).1
+  have hpb : ∀ x, R x → InRegions W x ∨ scratchRet m0 S x ∨
+      (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) := fun x hx => by
+    rcases hR x hx with h | h | h | ⟨c, hc, hxc⟩
+    · exact .inr (.inl h)
+    · exact .inr (.inr h)
+    · obtain ⟨c, hc, hxc⟩ := h.block hpf.1
+      exact .inl ⟨c, List.mem_append_left _ hc, hxc⟩
+    · exact .inl ⟨c, List.mem_append_right _ hc, hxc⟩
+  /- a byte of the heap of a call, written: a written block's -/
+  have hH : ∀ y, R y → (RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y) → InRegions W y :=
     fun y hr hy => by
       rcases hpb y hr with h | h | h
       · exact h
       · exact absurd h (rtMemT_not_stack hpre hy)
       · exact absurd hy fun hy => hy.elim (regions_not_rtMem hpre h.1) h.2
-  /- a live block of the call's: apart from the proof's -/
-  have hcb : ∀ b, CallBlk T sc a g d b → b ∈ σ.live → ∀ y, InRange b.1 b.2 y → ¬InRegions (pv.block 1) y :=
-    fun b hb hl y hy ⟨c0, hc0, hyc⟩ => not_both (hpf.2.1 c0 hc0).2.2 (hla.2.2 b hl).2.1
-      (ProofApart.apart h.proofApart hla hpf.1 hpf.2.1 hb hl c0 hc0) hyc hy
+  /- a live block of the call's: apart from the written ones -/
+  have hcb : ∀ b, CallBlk T sc a g d b → b ∈ σ.live → ∀ y, InRange b.1 b.2 y → ¬InRegions W y :=
+    fun b hb hl y hy ⟨c0, hc0, hyc⟩ => by
+      rcases List.mem_append.mp hc0 with hc0 | hc0
+      · exact not_both (hpf.2.1 c0 hc0).2.2 (hla.2.2 b hl).2.1
+          (ProofApart.apart h.proofApart hla hpf.1 hpf.2.1 hb hl c0 hc0) hyc hy
+      · have hne := (hbs' c0 hc0).2.2 b hb hl
+        have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
+          ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
+        exact not_both (hla.2.2 c0 (hWl c0 (List.mem_append_right _ hc0))).2.1 (hla.2.2 b hl).2.1
+          (hla.2.1.forall (hWl c0 (List.mem_append_right _ hc0)) hl fun e => hne e.symm) hyc hy
   have hpool' : ∀ q, R q → ¬PoolFoot T pool wp cell sc q := fun q hr hf => by
     rcases hpb q hr with h | h | h
-    · exact heap_not_pool hpre (proof_heap hpre hprov h).1 hf
+    · exact heap_not_pool hpre (hWh q h) hf
     · exact PoolFoot.not_stack hpre h hf
     · exact PoolFoot.not_regions hpre h.1 hf
   have hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d' := by
     refine hrt.frame hs hk (fun x hx ho => ?_) fun l hl i hi hr => ?_
     · obtain ⟨c0, hc0, hxc⟩ := hH x hx (hrt.2.2 x ho)
       obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxc
-      exact hla.1 c0 (hpf.2.1 c0 hc0).1 j hj ho
+      exact hla.1 c0 (hWl c0 hc0) j hj ho
     · rcases hpb _ hr with ⟨c0, hc0, hxc⟩ | h | h
-      · exact hrt.2.1.2.2.1 c0 (hpf.2.1 c0 hc0).1 l hl i hi hxc
+      · exact hrt.2.1.2.2.1 c0 (hWl c0 hc0) l hl i hi hxc
       · exact (pre_rt hpre).2.2.2.2.2 l hl i hi h
       · obtain ⟨r, hr, hxr⟩ := h.1
         exact (region_ok hpre hr).2 l hl i hi hxr
@@ -1065,6 +1100,23 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     obtain ⟨ls, hl, hof⟩ := hly t
     refine ⟨ls, LayersAt.keepF hl hs hk fun b hb hlv i hi hr => ?_, hof⟩
     exact hcb b (.inl ⟨t, hb.imp_right .inl⟩) hlv _ (inRange_add_self hi) (hH _ hr (LayersAt.blk hl hb hi).1)
+
+/-- **`PR` across writes to the stack, to arguments' bytes in no block the call may free, and to
+the proof's block** (`ProofBlk`): `PR.frameB` with no other block. -/
+theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
+    {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
+    (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 423) → g' j = g j)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
+    (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x)
+    (hhdr : ∀ i < 16, ¬R (reg m0 .rdx + BitVec.ofNat 64 (240 + i))) (hrest : Rest a k' sp' bytes')
+    (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
+    (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
+      X σ g d → X σ g' d' := by intros; trivial) :
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X :=
+  h.frameB hpre hb hg hs hk (bs := []) (fun x hx => (hR x hx).imp_right (Or.imp_right .inl))
+    (fun _ _ _ hc => absurd hc List.not_mem_nil) hhdr hrest hps hX
 
 /-- **`PR` across writes to the stack and to arguments' bytes** in no block the call may free
 (`freedB`): `PR.frameP`. -/
