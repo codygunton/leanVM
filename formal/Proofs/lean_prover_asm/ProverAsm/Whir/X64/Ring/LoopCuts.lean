@@ -38,9 +38,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 def jtL : List (Nat × Nat) := [(1495, 1390), (1563, 1508), (1619, 1500), (1626, 1374)]
 
 /-- The loops' cuts: the tables' loads (1372), the heads of `.LBB648_198`, `.LBB648_199`, `.LBB648_201`,
-`.LBB648_202`, `Ψ`'s product's coefficients (1423) and its value's spread limbs (1457), the weight's store (1622)
-and the stop (1627). -/
-def cutsL : List Nat := [1372, 1374, 1390, 1423, 1457, 1500, 1508, 1622, 1627]
+`.LBB648_202`, `Ψ`'s product's coefficients (1423) and its value's spread limbs (1457), the stage's squarings'
+end (1564) and `Φ`'s product's coefficients (1594), the weight's store (1622) and the stop (1627). -/
+def cutsL : List Nat := [1372, 1374, 1390, 1423, 1457, 1500, 1508, 1564, 1594, 1622, 1627]
 
 /-- The tables' labels. -/
 def tabA : Label := ".LCPI648_0"
@@ -137,6 +137,22 @@ def hS : Cut2 :=
       (.r15, .var 139)]
     [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121]), (.mm3, [.var 137, .var 138])]
     (keepL ++ [⟨0, 32, 8, .var 136⟩]) alignT
+
+/-- **The stage's squarings' end** (1564): the next stage's value in RBX, RDI, R8 (116 to 118); the stage's value
+saved in R11, R14 and `24(%rsp)` (134 to 136), `f_p` in XMM3 and R15 (137 to 139). -/
+def eF : Cut2 :=
+  loopC 1564 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
+      (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119), (.r11, .var 134), (.r14, .var 135), (.r15, .var 139)]
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121]), (.mm3, [.var 137, .var 138])]
+    (keepL ++ [⟨0, 32, 8, .var 136⟩]) alignT
+
+/-- **`Φ`'s product's coefficients** (1594): `f_p · s` unreduced, the low words of `c0`, `c1` in XMM4 (125, 126),
+their high words in XMM5 (127, 128), `c2`'s in XMM3 (129, 130); R9 past `f_p`. -/
+def pF : Cut2 :=
+  loopC 1594 [(.rsp, .ptr 0 8), (.rdx, .lit 0x5555555555555555), (.r9, .var 115), (.rbx, .var 116),
+      (.rdi, .var 117), (.r8, .var 118), (.r10, .var 119)]
+    [xmm0Z, xmm1T, (.mm2, [.var 120, .var 121]), (.mm4, [.var 125, .var 126]), (.mm5, [.var 127, .var 128]),
+      (.mm3, [.var 129, .var 130])] keepL alignT
 
 /-- The weight's address less `5248`: `RSP + 8 (3 w)`. -/
 def outS : Sym := .bin .add .W64 (.ptr 0 8) (.bin .mul .W64 (.var 143) (.lit 8))

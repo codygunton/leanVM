@@ -18,6 +18,10 @@ tables' loads (`cL`), the tables placed by their labels' aliases, and from there
 indexed loads at `10080 + R9(%rsp)` and `v`'s the head's ghosts, XORed into the three coefficients' words
 (`netC0`, `netC1`, `netC2` of `cl` the low words, `ch` the high); reduced, they are the product's limbs
 (`net_c0`, `net_c1`, `net_c2`, by `Field.Lanes.mul_c0` and its siblings).
+
+`Φ`'s stage (`hF` to `hS` to `eF` to `pF` and back to `hF`): the stage's value saved, squared eight times by the
+scalar code (`sqS0` to `sqS2`, `wH_ok`), then `f_p` times the saved value (`netD0`, `netD1`, `netC2`, reduced by
+`net_d0`, `net_d1`, `net_c2`) added to the sum (`accF`, `accF2`, `wQ_ok`).
 -/
 
 namespace ProverAsm.Whir.X64.Ring
@@ -182,6 +186,101 @@ theorem net_c1 : red ((netC1 cl a0 a1 a2 v0 v1 v2).eval env) ((netC1 ch a0 a1 a2
 theorem net_c2 : red ((netC2 cl a0 a1 a2 v0 v1 v2).eval env) ((netC2 ch a0 a1 a2 v0 v1 v2).eval env) = lw2 (a * v) := by
   simp only [netC2, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, h0, h1, h2, k0, k1, k2]
   rw [mul_c2]
+  congr 1 <;> ac_rfl
+
+end
+
+
+sym_walk wH := run code jtL cutsL hS.i hS.S
+sym_walk wE := run code jtL cutsL eF.i eF.S
+sym_walk wQ := run code jtL cutsL pF.i pF.S
+
+/-! ## `Φ`'s squarings and product -/
+
+/-- A limb's square folded, from its spread high half's fold `u` and its spread low half `lo`. -/
+def sqRow (u lo : Sym) : Sym :=
+  xo (xo (xo (.bin .shl .W64 u (.lit 4)) (.bin .mul .W64 u (.lit 8))) (xo (.bin .add .W64 u u) lo)) u
+
+/-- The square of the value in ghosts 116 to 118, limb by limb as the scalar code computes it: `v0²`, `v2²`,
+`v1² + v2²`. -/
+def sqS0 : Sym := sqRow (uR (spHi (.var 116))) (spLo (.var 116))
+
+def sqS1 : Sym :=
+  let u := uR (spHi (.var 118))
+  xo (xo (xo (.bin .shl .W64 u (.lit 4)) (spLo (.var 118))) (xo (.bin .add .W64 u u) (.bin .mul .W64 u (.lit 8)))) u
+
+def sqS2 : Sym := sqRow (uR (xo (spHi (.var 117)) (spHi (.var 118)))) (xo (spLo (.var 117)) (spLo (.var 118)))
+
+/-- The edge of a squaring: the square, EBP one less. -/
+def σH : List (Nat × Sym) :=
+  [(116, sqS0), (117, sqS1), (118, sqS2), (122, .bin .sub .W32 (.var 122) (.lit 1))]
+
+/-- **A squaring**, to the next (`S0`) or, after the eighth, to the squarings' end (`S1`): no write. -/
+theorem wH_ok : edgeOk2 σH hS hS 9 wH.S0 [] = true ∧ hS.dirty.all (covered σH [] hS hS) = true ∧
+    writesWithin wH.S0 [] = true ∧ edgeOk2 σH hS eF 9 wH.S0 [] = true ∧
+    hS.dirty.all (covered σH [] hS eF) = true ∧ writesWithin wH.S0 [] = true := by
+  decide +kernel
+
+/-- `c0`'s words of `f · s` as `Φ`'s code computes them: `p12 + p0 + p2 + p1`. -/
+def netD0 (f : Sym → Sym → Sym) (a0 a1 a2 v0 v1 v2 : Sym) : Sym :=
+  xo (xo (f (xo a2 a1) (xo v2 v1)) (f a0 v0)) (xo (f a2 v2) (f a1 v1))
+
+/-- `c1`'s: `p12 + p0 + p01`. -/
+def netD1 (f : Sym → Sym → Sym) (a0 a1 a2 v0 v1 v2 : Sym) : Sym :=
+  xo (xo (f (xo a2 a1) (xo v2 v1)) (f a0 v0)) (f (xo a1 a0) (xo v0 v1))
+
+/-- `Φ`'s product's words at `pF`, `f_p` in ghosts 137 to 139, the stage's value in 134 to 136; R9 past `f_p`. -/
+def σE : List (Nat × Sym) :=
+  let n := fun (N : (Sym → Sym → Sym) → Sym → Sym → Sym → Sym → Sym → Sym → Sym) f =>
+    N f (.var 137) (.var 138) (.var 139) (.var 134) (.var 135) (.var 136)
+  [(115, .bin .add .W64 (.lit 24) (.var 115)), (125, n netD0 cl), (126, n netD1 cl), (127, n netD0 ch),
+    (128, n netD1 ch), (129, n netC2 cl), (130, n netC2 ch)]
+
+/-- **`Φ`'s product**: no write. -/
+theorem wE_ok : edgeOk2 σE eF pF 9 wE.S0 [] = true ∧ eF.dirty.all (covered σE [] eF pF) = true ∧
+    writesWithin wE.S0 [] = true := by
+  decide +kernel
+
+/-- `.LCPI648_0`'s lanes as `Φ`'s code loads them. -/
+def tabF : List Sym := [.load 6 0 8, .load 6 8 8]
+
+/-- `Φ`'s sum's limb `j < 2` plus the product's: the reduction of `c_j`'s words (125 + j, 127 + j) but for `z`, and
+`z`. -/
+def accF (j : Nat) : Sym :=
+  xo (xo (xo (.var (125 + j)) (shufLaneSym tabF [shr60 (.var 127), shr60 (.var 128)] j))
+      (.bin .shl .W64 (zS (.var (127 + j))) (.lit 3)))
+    (xo (.var (120 + j)) (zS (.var (127 + j))))
+
+/-- `Φ`'s sum's limb 2 plus the product's. -/
+def accF2 : Sym :=
+  xo (xo (xo (xo (.var 129) (.var 119)) (shufLaneSym tabF [nibS (.var 130), nibS (.var 130)] 0))
+    (.bin .mul .W64 (zS (.var 130)) (.lit 8))) (zS (.var 130))
+
+/-- The edge from `pF` back to `Φ`'s head: the sum plus `f_p` times the stage's value. -/
+def σQ : List (Nat × Sym) := [(119, accF2), (120, accF 0), (121, accF 1)]
+
+/-- **`Φ`'s sum**, back to its head (`S0`): no write. -/
+theorem wQ_ok : edgeOk2 σQ pF hF 9 wQ.S0 [] = true ∧ pF.dirty.all (covered σQ [] pF hF) = true ∧
+    writesWithin wQ.S0 [] = true := by
+  decide +kernel
+
+
+section
+variable [Kraken.Labels] {env : Env} {a v : E} {a0 a1 a2 v0 v1 v2 : Sym}
+  (h0 : a0.eval env = lw0 a) (h1 : a1.eval env = lw1 a) (h2 : a2.eval env = lw2 a)
+  (k0 : v0.eval env = lw0 v) (k1 : v1.eval env = lw1 v) (k2 : v2.eval env = lw2 v)
+include h0 h1 h2 k0 k1 k2
+
+/-- **`Φ`'s `c0` reduced** is limb 0 of `a · v`. -/
+theorem net_d0 : red ((netD0 cl a0 a1 a2 v0 v1 v2).eval env) ((netD0 ch a0 a1 a2 v0 v1 v2).eval env) = lw0 (a * v) := by
+  simp only [netD0, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, h0, h1, h2, k0, k1, k2]
+  rw [mul_c0]
+  congr 1 <;> ac_rfl
+
+/-- **`Φ`'s `c1` reduced** is limb 1 of `a · v`. -/
+theorem net_d1 : red ((netD1 cl a0 a1 a2 v0 v1 v2).eval env) ((netD1 ch a0 a1 a2 v0 v1 v2).eval env) = lw1 (a * v) := by
+  simp only [netD1, cl, ch, xo, Sym.eval, xor64, clmul64, clmulhi64, h0, h1, h2, k0, k1, k2]
+  rw [mul_c1]
   congr 1 <;> ac_rfl
 
 end
