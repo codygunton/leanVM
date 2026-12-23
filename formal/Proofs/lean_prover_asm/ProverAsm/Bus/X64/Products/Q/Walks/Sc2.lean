@@ -1265,4 +1265,37 @@ theorem okCSc2_32_5_0 :
 
 end
 
+/-! ## RSP at the panics: the local area's base (`q_leafPanic`) -/
+
+public section
+
+theorem rspSc2_0_S1 : wkSc2_0.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_1_S0 : wkSc2_1.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_2_S1 : wkSc2_2.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_3_S0 : wkSc2_3.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_7_S0 : wkSc2_7.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_7_S1 : wkSc2_7.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_15_S0 : wkSc2_15.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_15_S1 : wkSc2_15.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_16_S0 : wkSc2_16.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_16_S3 : wkSc2_16.S3.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_21_S1 : wkSc2_21.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_21_S4 : wkSc2_21.S4.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_22_S2 : wkSc2_22.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_22_S5 : wkSc2_22.S5.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_23_S0 : wkSc2_23.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_23_S4 : wkSc2_23.S4.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_24_S2 : wkSc2_24.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_24_S5 : wkSc2_24.S5.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_25_S2 : wkSc2_25.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_25_S6 : wkSc2_25.S6.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_26_S2 : wkSc2_26.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_27_S1 : wkSc2_27.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_27_S3 : wkSc2_27.S3.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_28_S0 : wkSc2_28.S0.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_32_S1 : wkSc2_32.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
+theorem rspSc2_32_S2 : wkSc2_32.S2.reg .rsp = some (.ptr 8 0) := by decide +kernel
+
+end
+
 end ProverAsm.Bus.X64.Products.Q
