@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
 public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Dlog
+public import ProverX64V3Clmul.Execute.SegWalk.ObsKit.Tests
 
 /-!
 # `walk::<Segment>`'s `BitDecomposeExp` handler (x86-64), to the loop: the walks from the cuts
@@ -268,12 +269,9 @@ def limHd : List (Nat × Nat × Nat) := [(0, 40, 48), (0, 1144, 1152)]
 /-- `heap_base`'s fault copied to `848(%rsp)`, the bits' base's slot. -/
 def limHBE : List (Nat × Nat × Nat) := [(0, 856, 920), (0, 1144, 1152)]
 
-/-- The hint's offset, `fp + offset` (stack) or the pointer's cell (heap). -/
-def offH : Sym := .bin .add .W64 (.var 55) (.load 2 16 4)
-
 /-- To the loop's head: `nbits` (ghost 35), the bits' base (ghost 49), from the hint or from
 `heap_base`'s base. -/
-def σHS : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 offH)]
+def σHS : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 ObsKit.offH)]
 def σHH : List (Nat × Sym) := [(35, .load 2 8 4), (49, .un .trunc .W32 (.var 49))]
 
 /-- To the hint read again after `heap_base`: the heap's base, the high `u32` of its result's
@@ -338,7 +336,8 @@ theorem ok_HB : callOk2 [(35, .load 2 8 4)] [] ObsKit.resHB hintH afterHB 2 wHin
     (hintH.dirty ++ limCall ++ ObsKit.climHB).all
       (covered [(35, .load 2 8 4)] (exOf [] ObsKit.resHB) hintH afterHB) = true ∧
     wHintH.S4.reg .rsp = some (.ptr 0 0) ∧ wHintH.S4.reg .rdi = some (.ptr 0 200) ∧
-    wHintH.S4.reg .rsi = some (.ptr 1 0) ∧ wHintH.S4.reg .rdx = some offH := by decide +kernel
+    wHintH.S4.reg .rsi = some (.ptr 1 0) ∧ wHintH.S4.reg .rdx = some ObsKit.offH := by
+  decide +kernel
 
 theorem ok_BErr : edgeOk2 σHBF afterHB errB 2 wAfterHB.S0 limHBE = true ∧
     (afterHB.dirty ++ limHBE).all (covered σHBF [] afterHB errB) = true := by decide +kernel
