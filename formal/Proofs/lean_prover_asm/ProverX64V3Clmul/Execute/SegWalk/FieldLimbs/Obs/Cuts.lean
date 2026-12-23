@@ -50,10 +50,12 @@ abbrev frameWords : List Write := ObsKit.frameWords
 /-- The hint's fields: `value` (`4`, ghost 60), `base` (`8`, 61), `len` (`12`, 62). -/
 def hintWords : List Write := ObsKit.hintWords [(4, 4, 0), (8, 4, 0), (12, 4, 0)]
 
-/-- Where the handler writes (`Contract.fwRs`, offsets from `R - 8`); the segment. -/
+/-- Where the handler writes (`Contract.fwRs`, offsets from `R - 8`); the segment. The bounds
+panics' spills of `panic_bounds_check`'s arguments (`184`, `480`, `776`) lead only to a stop
+entry, so no cut states them. -/
 def dirtyRs : List (Nat × Nat × Nat) :=
-  [(0, 0, 8), (0, 32, 40), (0, 56, 64), (0, 192, 200), (0, 488, 496), (0, 784, 792),
-    (0, 200, 304), (0, 536, 624), (0, 856, 920), (1, 0, 272)]
+  [(0, 0, 8), (0, 32, 40), (0, 56, 64), (0, 200, 304), (0, 536, 624), (0, 856, 920),
+    (1, 0, 272)]
 
 /-- A born region 2 of 32 bytes (the slot's cell, the new event), dirty whole. -/
 def cellDirty : List (Nat × Nat × Nat) := [(2, 0, 32)]

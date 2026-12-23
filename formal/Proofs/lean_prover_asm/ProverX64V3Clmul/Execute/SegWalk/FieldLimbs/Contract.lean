@@ -32,7 +32,7 @@ def HintAt (d : DataMem) (q : BitVec 64) (value : Nat) (base : Nat) (len : Nat) 
     WordAt d (q + 12#64) 4 len
 
 /-- What the handler writes in its frame, offsets from `R`. -/
-def fwRs : List (Nat × Nat) := [(24, 8), (48, 8), (184, 8), (480, 8), (776, 8), (192, 104), (528, 88), (848, 64)]
+def fwRs : List (Nat × Nat) := [(24, 8), (48, 8), (192, 104), (528, 88), (848, 64)]
 
 /-- What the handler writes in its frame. -/
 def fw (c : HCtx) : BitVec 64 → Prop := frameW c fwRs
