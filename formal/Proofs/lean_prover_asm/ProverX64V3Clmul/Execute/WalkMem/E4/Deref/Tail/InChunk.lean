@@ -52,7 +52,7 @@ bytes each) not a multiple of `CHUNK`, R13 its chunks' pointer, RBX their count,
 theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     (hsz : rowBytes.getD D.j 0 = 24) (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     {s' : LS} (hb : PushRun c s0 L m0 s' m) {n : Nat}
-    (hn : RowsAt m.dmem (tableAddr c D.j) (tableHdr s0.rh D.j) n) (hmod : n % chunkRows ≠ 0)
+    (hn : RowsAt m.dmem (c.slot D.t) (tableHdr s0.rh D.j) n) (hmod : n % chunkRows ≠ 0)
     (h13 : reg m .r13 = (tableHdr s0.rh D.j).outer.ptr)
     (hbx : reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh D.j).chunks.length)
     {e : ProverAsm.Model.Trace.Emit} (htab : tableOf e.ins = D.j) (he3 : RowOf3 e)
@@ -63,6 +63,8 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have H := hon.held
   obtain ⟨hr, hks, hes, hrh⟩ := hb.same
   rw [← hrh] at hn h13 hbx
+  have hta : c.rows + BitVec.ofNat 64 (32 * D.j) = c.slot D.t := rows_slot c D.j
+  rw [← hta] at hn
   set T := tableHdr s'.rh D.j with hT
   have hl : s'.rh.length = 6 := H.rows.1
   have hT3 : T = s'.rh[D.j] := by simp [hT, tableHdr, List.getD_eq_getElem?_getD, hl, hj]
@@ -92,7 +94,7 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have hCx : C ∈ (s'.rh[D.j]).chunks.flatMap (·.block (rowBytes.getD D.j 0)) := by
     rw [← hT3, hsz]
     exact List.mem_flatMap.mpr ⟨ch, List.getElem_mem hkl, by
-      simp only [VecHdr.block, hcc0, ite_false, hC, List.mem_singleton]; rfl⟩
+      simp only [VecHdr.block, hcc0, ite_false, hC, List.mem_singleton]⟩
   have hOr : O ∈ rowSetBlocks s'.rh :=
     mem_rowSetBlocks hl hj (List.mem_append_left _ hOx)
   have hCr : C ∈ rowSetBlocks s'.rh :=
@@ -117,7 +119,6 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have hnwR : NoWrap row 24 := sub_noWrap hliveC.2.2 hleC (by decide)
   have hHR : Apart hdr 24 row 24 := sub_apart hliveO.2.2 hleO (by decide)
     (sub_apart hliveC.2.2 hleC (by decide) hOC.symm).symm
-  have hta : tableAddr c D.j = c.slot D.t := rows_slot c D.j
   have hcnt8 : WordAt m.dmem (c.slot (D.t + 24)) 8 n := by
     rw [c.slot_shift, ← hta]; exact hn24
   have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := hr ▸ H.fp
@@ -132,12 +133,11 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have hnwF : NoWrap (c.R - 8#64) frameBytes := hon.frame_noWrap
   have hF : c.frameReg ∈ c.fixedRegs := List.mem_cons_self
   have hrows : c.rows = c.R - 8#64 + BitVec.ofNat 64 1496 := R_add c.R 1496 1488 rfl
-  have hrows96 : c.rows + BitVec.ofNat 64 (32 * D.j) = c.slot D.t := hta
   have hA1 : c.rows + BitVec.ofNat 64 (32 * D.j) + 24#64 = c.slot (D.t + 24) := by
-    rw [hrows96, c.slot_shift]; rfl
+    rw [hta, c.slot_shift]
   have hA1r : c.slot (D.t + 24) = c.rows + BitVec.ofNat 64 (32 * D.j + 24) := by
     simp only [PushCode.t, Ctx.rows, Ctx.slot, BitVec.add_assoc, ← BitVec.ofNat_add]
-    congr 2; omega
+    congr 2
   have hra : rowAddr T (rowBytes.getD D.j 0) n = row := by
     rw [hsz]
     show (T.chunks.getD (n / chunkRows) ⟨0, 0⟩).ptr + BitVec.ofNat 64 (24 * (n % chunkRows)) = row
@@ -173,7 +173,7 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have hrp : RowPushed m.dmem st3.data.dmem c.rows s'.rh s'.rh D.j (rowFields e cs br) :=
     RowPushed.of_inChunk H.rows hj hn0 hmod hdisj
       (by rw [hA1]; exact hcntW) hclenW (by rw [hra]; exact hfs)
-      fun p h1 h2 h3 ↦ hsame p (by rw [← hA1]; exact h1) h2 (fun h ↦ h3 (by rw [hra]; exact h))
+      fun p h1 h2 h3 ↦ hsame p (by rw [← hA1]; exact h1) h2 (fun h ↦ h3 (by rw [hra, hsz]; exact h))
   have hrps : RowsPushed m.dmem st3.data.dmem c.rows s'.rh s'.rh e :=
     ⟨cs, br, by rw [he3.1]; exact hcs, by rw [htab]; exact hrp⟩
   have hon3 := hon.of_rows hrsp3 hdf3 hk3 hs3 (fun p hw ↦ .inr (hW p hw)) hrps rfl
@@ -189,6 +189,7 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     wordAt_keep hb.steps fun p hp ↦ hs3 p fun hw ↦
       H.rowW_not_slot (o := 1232) (n := 8) (by decide) (by decide) (by decide) (hW p hw) hp⟩)
 
+omit [Host] in
 /-- `Deref`'s step: its row's three counts, on the `Drow` table (`3`). -/
 theorem emit_deref3 {o1 o2 o3 : Nat} {mode : DerefMode}
     (hins : OpIns (.deref o1 o2 o3 mode) (ProverAsm.Model.Trace.insAt c.prog s0.r.pc)) :
@@ -227,9 +228,9 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s s' 
   obtain ⟨-, hepc, hefp⟩ := emit_deref (c := c) (s0 := s0) hins (E1.wordAt_lt hb.run.iter.1)
     (E1.wordAt_lt hfpW)
   obtain ⟨htab, he3⟩ := emit_deref3 (c := c) (s0 := s0) hins
-  rw [← hb.mem]
-  exact push_inChunkG rowWalks_deref (by decide) rfl hpl h0 hb.pushRun (by rw [rows_slot]; exact hn)
-    hmod h13 hbx htab he3 hepc hefp
+  have H := push_inChunkG rowWalks_deref (by decide) rfl hpl h0 hb.pushRun hn hmod h13 hbx htab he3
+    hepc hefp
+  rwa [hb.mem] at H
 
 end
 

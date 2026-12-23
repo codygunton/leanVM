@@ -122,10 +122,12 @@ theorem hdrFinish {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
   have hnw := hon.frame_noWrap
   have htl : 1488 ≤ D.t := by unfold PushCode.t; omega
   have hr : s'.r = s0.r := hb.same.1
-  obtain ⟨-, -, hCm, hCnw, hCap, -⟩ := hon.malloc_ret hsl1 hce1 hal hrax (by decide)
+  obtain ⟨-, -, hCm, hCnw, hCap, -⟩ := hon.malloc_ret hsl1 hce1 hal hrax (by rw [hsz]; decide)
+  have hOC := hO.2.2.2
+  simp only [hsz] at hCm hCnw hCap hOC
   have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := hr ▸ hon.held.fp
-  refine atHdr hNW hRW hj hsz hpl h0 hb hn hrsp hdf hk hfk hraw hcnt hlt hO.1 hO.2.1 hO.2.2.1 (fun i hi ↦ hk2 _ (hCm i hi)) hCnw
-    (fun r hr ↦ hCap r (List.mem_append_left _ hr)) hO.2.2.2 hbx h15
+  refine atHdr hNW hRW hj hsz hpl h0 hb hn hrsp hdf hk hfk hraw hcnt hlt hO.1 hO.2.1 hO.2.2.1
+    (fun i hi ↦ hk2 _ (hCm i hi)) hCnw (fun r hr ↦ hCap r (List.mem_append_left _ hr)) hOC hbx h15
     (hfk.slotWord hj hnw (o := 20) (by decide) (by decide) (by omega) hb.pc)
     (hfk.slotWord hj hnw (o := 92) (by decide) (by decide) (by omega) hfpW) he3 hepc hefp
     fun cs br m' hcs hrsp' hdf' hk' hvec hag hnewH hcnt' hfs hchg ↦ ?_
@@ -270,7 +272,7 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
           rw [VecHdr.block, ite_eq_right_of_eq_false _ _ (eq_false hc0)]
           exact List.mem_singleton_self _)))
     have hliveO := H.live _ hOb
-    obtain ⟨-, -, -, -, hCap, -⟩ := hon.malloc_ret hsl1 hce1 hal hrax (by decide)
+    obtain ⟨-, -, -, -, hCap, -⟩ := hon.malloc_ret hsl1 hce1 hal hrax (by rw [hsz]; decide)
     have hfixO : ∀ r ∈ c.fixedRegs, Apart T.outer.ptr (24 * T.outer.cap.toNat) r.1 r.2 := by
       intro r hr
       have hp := H.disj.2
@@ -304,7 +306,7 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
       fun st h ↦ .done _ (.inr h)
     have hrsp4' : rspOf st4.data = c.R := by rw [hrsp4, hce3.1]; exact BitVec.sub_add_cancel _ _
     obtain ⟨hfr43, o', hraw, hcap', hOm, hOnw, hOfix, hOC⟩ :=
-      hon.grow_ret hsl1 hal hrax (by decide) hsl3 hce3 hrdi3 hpost
+      hon.grow_ret hsl1 hal hrax (by rw [hsz]; decide) hsl3 hce3 hrdi3 hpost
     have hpost' := hpost
     obtain ⟨_, _, hrt2, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
     have hsv : ∀ r : Reg64, calleeSaved r = true → reg st4.data r = reg sA.data r :=
@@ -346,7 +348,7 @@ theorem newChunkOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec 
     (E1.wordAt_lt hfpW)
   obtain ⟨htab, he3⟩ := emit_deref3 (c := c) (s0 := s0) hins
   refine (newChunkG newChunkWalks_deref rowWalks_deref (by decide) rfl hmal hgo hpl h0 hb.pushRun
-    (by rw [tableAddr_three]; exact hrows) hmod htab he3 hepc hefp).mono fun st h ↦ ?_
+    (by show RowsAt _ (tableAddr c 3) _ _; rw [tableAddr_three]; exact hrows) hmod htab he3 hepc hefp).mono fun st h ↦ ?_
   rw [hb.mem] at h
   exact h
 

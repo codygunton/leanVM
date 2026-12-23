@@ -90,8 +90,8 @@ the frame: a spill leaf from `x`, the frame above `R` kept. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.retSpill {L : Nat} (h : On c s L m)
     {x : MachineData} {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     (hwf : (c.env x ex ro ret).WFRo) {S : SState} {st : MachineData}
-    (hm : Match (c.env x ex ro ret) S st) (hw : writesWithin S [(0, 0, 8)] = true) :
-    SpillLeaf c s x st ∧ FrameKept c x st := by
+    (hm : Match (c.env x ex ro ret) S st) (hw : writesWithin S [(0, 0, 8)] = true) {j : Nat} :
+    SpillLeaf c s x st ∧ FrameKept c j x st := by
   have hnw := h.frame_noWrap
   have hs := hm.sameOutside_within hwf hw
   refine ⟨⟨hm.kept_ro hwf, LeafW c x ex ro ret [(0, 0, 8)], hs, fun p hp ↦ ?_⟩,
