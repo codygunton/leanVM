@@ -196,7 +196,8 @@ theorem head_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcallo
     simp only [Sym.eval, BitVec.toNat_ofNat]
     unfold pageBytes
     norm_num
-  refine call_leaf (env := headEnv k m0 st.data) hpc (hcalloc σ) ⟨h.rtPre c1.fr hr1, hdf1⟩
+  refine call_leaf (env := headEnv k m0 st.data) hpc (hcalloc σ)
+    ⟨h.rtPre c1.fr hr1, by rw [hn]; decide, hdf1⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ', hal, hz⟩, hdf2⟩ ↦ .done _ ?_
   have hreg : ∀ r, calleeSaved r = true → reg st2.data r = reg st.data r := fun r hr ↦
     (hal.1.1.1 r hr).trans (hsv1.1 r hr)

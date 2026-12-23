@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Entry.Words
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s prologue (x86-64)

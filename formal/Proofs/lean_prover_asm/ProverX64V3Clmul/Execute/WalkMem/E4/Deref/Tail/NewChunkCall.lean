@@ -199,9 +199,10 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
   -- `newChunkPushOk`'s call premises; its row's counts are the push's, `[0, 0, 0]` stands in.
   obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s' L m st1.data D.j n e [0, 0, 0] 0 rfl rfl hon
     hj htab (by rw [he3.1]; rfl) hn hmod hsl1 hce1 hrdi1'
-  refine call_leaf hpc1 (hmal s'.σ) hpre fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   have hN : (reg st1.data .rdi).toNat = rowBytes.getD D.j 0 * chunkRows := by
     rw [hrdi1', hsz]; decide
+  refine call_leaf hpc1 (hmal s'.σ) ⟨hpre.1, by rw [hN, hsz]; decide, hpre.2⟩
+    fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [hN] at hal
   have hrK2 : reg st2.data D.rK = reg m D.rK := (hal.1.1.1 D.rK hcs).trans (reg_kept hm1 hK1)
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hce1.1]; exact BitVec.sub_add_cancel _ _

@@ -447,11 +447,12 @@ theorem to_alloc2 (he : c.Entry) (hmal : MallocSpec c.rt c.S) {A : Cut2} {w sz :
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrspM,
       show (Sym.ptr 0 0 : Sym) = Sym.ptr 0 ((0 : Nat) : Int) from rfl, eval_ptr h0]
     exact BitVec.add_zero _
-  have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false :=
-    ⟨he.ok.rtPre_call hmid1'.rt hbase hmid1'.kept, hm.df.trans hdf⟩
   have hrdi : (reg st1.data .rdi).toNat = c.blk := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdiM, eval_n8 e39 hn60]
+  have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+    ⟨he.ok.rtPre_call hmid1'.rt hbase hmid1'.kept, by rw [hrdi]; simp only [Call.blk]; omega,
+      hm.df.trans hdf⟩
   set σ := σWords alloc2 S with hσ
   have hK : KeepsG σ = true := by rw [hσA]; rfl
   have hEb : E.base 9 = c.E.pr := by
