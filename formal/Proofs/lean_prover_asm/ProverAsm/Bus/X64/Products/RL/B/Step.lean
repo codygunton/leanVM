@@ -238,7 +238,7 @@ theorem b_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
 blocks, and the ranges `bdS t i` hold. -/
 def XB (t : Nat) (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (i : Nat) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Owns bk T sc (blks g (bsS t i)) σ d.dmem ∧ BdOk g (bdS t i) ∧ ValsFit g
+  Owns bk T sc (blks g (bsS t i)) σ d.dmem ∧ BdOk g (bdS t i) ∧ FitOk g (fS t i)
 
 /-- **Part b's facts along a leaf at a cut** (`walkOk`'s `edgeBlk`), to memory that keeps the
 scratches' cells (writes off `PoolReady`'s bytes: `CellsKept.of_pool`). -/
@@ -248,7 +248,7 @@ theorem xb_edge {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs
     {bk : BitVec 64 × Nat → Prop} {σr : RtState} (hkc : CellsKept T sc d.dmem d'.dmem)
     (hx : XB t T sc bk A.i σr g d) : XB (tB t B.i) T sc bk B.i σr (gOf (σOf [] A B l.S) (A.envAt k g d)) d' :=
   ⟨(edgeBlk_owns basesOf_envAt hc (walkOk_edgeBlk hw hl hs hB).1 hx.1).keep hkc fun _ h => h,
-    bndOk_sound (walkOk_edgeBlk hw hl hs hB).2.1 hx.2.1 hc, vfOk_gOf (walkOk_edgeBlk hw hl hs hB).2.2 hx.2.2⟩
+    bndOk_sound (walkOk_edgeBlk hw hl hs hB).2.1 hx.2.1 hc, fitOk_gOf (walkOk_edgeBlk hw hl hs hB).2.2 hx.2.2 hx.2.1 hc⟩
 
 /-- **A leaf's `free`** of the block RDI points to, between two `Plain` cuts (`rl_free`), part b's
 facts carried (`callBlk_free`); the call's leaf's other facts given (`hp`, `hrsp`, `hkeep`, `hex`,
@@ -285,7 +285,7 @@ theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (hx.1.live _ hmem).2, hx.1.noLine.keep (fun _ _ _ _ => rfl) fun b hb => by
         rw [List.mem_singleton.mp hb]; exact hmem⟩)
     fun σ σ' st2 _ hx hlv hkc => ⟨Owns.subperm ?_ (hrest st2.data), callBnd_sound hbd hx.2.1 hc st2.data,
-      vfOk_gC hvf hx.2.2 st2.data⟩
+      fitOk_gC hvf hx.2.2 hx.2.1 hc st2.data⟩
   rcases hlv with hlv | hlv
   · exact (hx.1.keep hkc fun b hb => by rw [hlv]; exact hb).sub (List.erase_sublist ..)
   · exact hx.1.free hmem hkc hlv
@@ -304,22 +304,22 @@ a scratch's line, the scratches' lines live (`owns_liveBlocks`); and the ranges.
 theorem xb_LS {i : Nat} (hi : bsS t i = LS) {bk : BitVec 64 × Nat → Prop} {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} :
     XB t T sc bk i σ g d ↔ ((TreesLive bk σ g ∧ SplitEqLive bk σ g) ∧ TreesApart g ∧
-      NoLine T sc (liveBlocks g) d.dmem ∧ LinesLive T sc σ d.dmem) ∧ BdOk g (bdS t i) ∧ ValsFit g := by
+      NoLine T sc (liveBlocks g) d.dmem ∧ LinesLive T sc σ d.dmem) ∧ BdOk g (bdS t i) ∧ FitOk g (fS t i) := by
   rw [XB, hi, blks_LS, owns_liveBlocks]
 
 omit [Host] in
 /-- **Part b's facts at a tree's turn** from the trees' and the `SplitEq`'s `Vec`s held (`xb_LS`) and
-the values' fit (`ValsFit`): the ranges (`bdS`, the values' lengths from this tree on below `2^59`)
+the values' and runs' fits (`ValsFit`, `RunsFit`): the ranges (`bdS`, the values' lengths from this tree on below `2^59`)
 follow, a length no more than its capacity, a nonempty values' block live (`TreesLive`) and so of
 `24 · cap < 2^63` bytes (`LiveMapped`). -/
 theorem xb_turn {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g : Nat → BitVec 64} {d : MachineData}
     (hd : LiveMapped σ d.dmem)
     (h : (TreesLive bk σ g ∧ SplitEqLive bk σ g) ∧ TreesApart g ∧ NoLine T sc (liveBlocks g) d.dmem ∧
-      LinesLive T sc σ d.dmem) (hvf : ValsFit g) : XB t T sc bk 6371 σ g d := by
-  refine (xb_LS rfl).mpr ⟨h, fun q hq => ?_, hvf⟩
+      LinesLive T sc σ d.dmem) (hvf : ValsFit g) (hrf : RunsFit g) (ht : t < 3) : XB t T sc bk 6371 σ g d := by
+  refine (xb_LS rfl).mpr ⟨h, fun q hq => ?_, by rw [fS_LS t ht 6371 (by decide)]; exact fitOk_base.mpr ⟨hvf, hrf⟩⟩
   simp only [bdS, List.mem_append, List.mem_map, List.mem_filter, List.mem_range] at hq
   rcases hq with hq | ⟨u, ⟨hu, -⟩, rfl⟩
-  · simp at hq
+  · simp [grI, coI] at hq
   · have hl := hvf u hu
     unfold stG at hl
     rw [show 1700 + 10 * u + 2 = 1702 + 10 * u by omega, Nat.add_zero] at hl

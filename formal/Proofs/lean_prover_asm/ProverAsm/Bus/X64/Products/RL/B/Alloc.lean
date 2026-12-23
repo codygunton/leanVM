@@ -183,7 +183,7 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   obtain ⟨hcb, hbd, hvf⟩ := walkOk_callBlk hw hl hs hB
   rw [hlb, show frees "posix_memalign" = false from rfl, nNew_6658, hi, tB_ne (by decide), bsS_6658,
     List.drop_one, List.tail_cons] at hcb
-  rw [hi, tB_ne (by decide)] at hbd
+  rw [hi, tB_ne (by decide)] at hbd hvf
   simp only [σB, callee_6658 t ht] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
   simp only [callE] at hcall
   simp only [pmOk, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hok
@@ -221,9 +221,9 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     exact GT.eval_congr _ fun j hj => gC_gOf (by
       simp only [ZTg, GT.vars, List.mem_append, List.mem_singleton] at hj
       rcases hj with rfl | rfl <;> rfl)
-  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ FitOk g' (fS (tB t B.i) B.i)
   rw [hi, tB_ne (by decide)]
-  refine ⟨?_, callBnd_sound hbd hx'.2.1 hc st2.data, vfOk_gC hvf hx'.2.2 st2.data⟩
+  refine ⟨?_, callBnd_sound hbd hx'.2.1 hc st2.data, fitOk_gC hvf hx'.2.2 hx'.2.1 hc st2.data⟩
   rw [bsS_6658]
   show Owns _ T sc (blk g' ZTg ++ blks g' (R2 :: R1 :: VV :: LS)) σ' st2.data.dmem
   rcases hout with ⟨q, hrax, hwq, hlv, hld, hblk⟩ | ⟨hrax, hlv⟩
@@ -288,12 +288,12 @@ theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     exact hxb.2.1
   obtain ⟨Y, rest, j, r, hY, hrdi, hYg, hYp, hYv, hres, hresM, hcl, hn1, hn6, hrsi, hsz, hpos⟩ :=
     allocChk_size hok hbA hc
-  rw [hi] at hY hres hresM hcl hn1 hn6 hbd
+  rw [hi] at hY hres hresM hcl hn1 hn6 hbd hvf
   have hcal : callee t n = { res := [(.rax, j)] } := by
     cases hcn : callee t n; rw [hcn] at hres hresM hcl; simp only at hres hresM hcl; rw [hres, hresM, hcl]
   rw [hlb, show frees rustAllocLabel = false from rfl, hn1, hi, tB_ne hn6, hY, List.drop_one,
     List.tail_cons] at hcb
-  rw [tB_ne hn6] at hbd
+  rw [tB_ne hn6] at hbd hvf
   simp only [σB, hcal] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
   simp only [callE] at hcall
   have hrdi' : reg st1.data .rdi = r.eval e := hm.regs .rdi _ hrdi
@@ -303,9 +303,9 @@ theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx.1
   set σs := σOf (exOf [(.rax, j)] []) A B l.S
   set g' := gC σs [(.rax, j)] [] e st2.data
-  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ FitOk g' (fS (tB t B.i) B.i)
   rw [hi, tB_ne hn6]
-  refine ⟨?_, callBnd_sound hbd hx.2.1 hc st2.data, vfOk_gC hvf hx.2.2 st2.data⟩
+  refine ⟨?_, callBnd_sound hbd hx.2.1 hc st2.data, fitOk_gC hvf hx.2.2 hx.2.1 hc st2.data⟩
   rw [hY]
   show Owns _ T sc (blk g' Y ++ blks g' rest) σ' st2.data.dmem
   have hcap : Y.cap.eval g' = (Y.cap.sub σs).eval e := by
@@ -417,12 +417,12 @@ theorem b_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     cases h : bsS t B.i with
     | nil => rw [h] at hY; cases hY
     | cons Y rest => rw [h] at hY; cases hY; exact ⟨rest, rfl⟩
-  rw [hi] at hY' hres hresM hcl hn1 hn6 hbd
+  rw [hi] at hY' hres hresM hcl hn1 hn6 hbd hvf
   have hcal : callee t n = { res := [(.rax, 1115)] } := by
     cases hcn : callee t n; rw [hcn] at hres hresM hcl; simp only at hres hresM hcl; rw [hres, hresM, hcl]
   rw [hlb, show frees "malloc" = false from rfl, hn1, hi, tB_ne hn6, hY', List.drop_one,
     List.tail_cons] at hcb
-  rw [tB_ne hn6] at hbd
+  rw [tB_ne hn6] at hbd hvf
   simp only [σB, hcal] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
   simp only [callE] at hcall
   set e := A.envAt k g st.data
@@ -433,9 +433,9 @@ theorem b_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx.1
   set σs := σOf (exOf [(.rax, 1115)] []) A B l.S
   set g' := gC σs [(.rax, 1115)] [] e st2.data
-  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ FitOk g' (fS (tB t B.i) B.i)
   rw [hi, tB_ne hn6]
-  refine ⟨?_, callBnd_sound hbd hx.2.1 hc st2.data, vfOk_gC hvf hx.2.2 st2.data⟩
+  refine ⟨?_, callBnd_sound hbd hx.2.1 hc st2.data, fitOk_gC hvf hx.2.2 hx.2.1 hc st2.data⟩
   rw [hY']
   show Owns _ T sc (blk g' MMg ++ blks g' rest) σ' st2.data.dmem
   have hj : g' 1115 = reg st2.data .rax := by
@@ -500,12 +500,12 @@ theorem b_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
   obtain ⟨hal, hold⟩ := hok
   obtain ⟨Y, rest, j, r, hY, hrcx, hYg, hYp, hYv, hres, hresM, hcl, hn1, hn6, hrdx, hsz, hpos⟩ :=
     allocChk_size hal hbA hc
-  rw [hi] at hY hres hresM hcl hn1 hn6 hbd
+  rw [hi] at hY hres hresM hcl hn1 hn6 hbd hvf
   have hcal : callee t n = { res := [(.rax, j)] } := by
     cases hcn : callee t n; rw [hcn] at hres hresM hcl; simp only at hres hresM hcl; rw [hres, hresM, hcl]
   rw [hlb, show frees rustReallocLabel = true from rfl, hn1, hi, tB_ne hn6, hY, List.drop_one,
     List.tail_cons] at hcb
-  rw [tB_ne hn6] at hbd
+  rw [tB_ne hn6] at hbd hvf
   simp only [σB, hcal] at hp hkeep hex hcb hbd hvf hk hr hcall ⊢
   simp only [callE] at hcall
   obtain ⟨s, x, hs', hx, hmem, hsub⟩ := callBlk_free basesOf_envAt hc hm hcb
@@ -540,9 +540,9 @@ theorem b_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
   rw [hrsi σ hrt hx'] at hout
   set σs := σOf (exOf [(.rax, j)] []) A B l.S
   set g' := gC σs [(.rax, j)] [] e st2.data
-  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ ValsFit g'
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i) ∧ FitOk g' (fS (tB t B.i) B.i)
   rw [hi, tB_ne hn6]
-  refine ⟨?_, callBnd_sound hbd hx'.2.1 hc st2.data, vfOk_gC hvf hx'.2.2 st2.data⟩
+  refine ⟨?_, callBnd_sound hbd hx'.2.1 hc st2.data, fitOk_gC hvf hx'.2.2 hx'.2.1 hc st2.data⟩
   rw [hY]
   show Owns _ T sc (blk g' Y ++ blks g' rest) σ' st2.data.dmem
   have hcap : Y.cap.eval g' = (Y.cap.sub σs).eval e := by

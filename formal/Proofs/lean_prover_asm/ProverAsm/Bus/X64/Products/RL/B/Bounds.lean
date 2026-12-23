@@ -90,11 +90,20 @@ def bndOk (bsA : List SBd) (σ : List (Nat × Sym)) (cs : List (SBool × Bool)) 
 /-- A range's ghosts. -/
 def SBd.vars (q : SBd) : List Nat := q.1.vars
 
+/-- The cuts of a `coarsen`'s growth, after its capacity overflow check: the new capacity (1124). -/
+def grI : List Nat := [6475, 6476, 6480, 6566, 6567, 6571]
+
+/-- The cuts of a `coarsen`'s second loop holding its `Vec`'s capacity (1122): the head, the body,
+the run to push into a full `Vec`, the growth, the push. -/
+def coI : List Nat := [6438, 6441, 6453, 6486, 6529, 6532, 6544, 6577] ++ grI
+
 /-- **The ranges tree `t`'s cut at directive `i` holds**: the later trees' values' lengths (and its
-own at its turn: a leaf into the next tree's turn brings that tree's, `tB`) below `2^59`; after a `coarsen`'s capacity overflow check (its `__rust_alloc`,
-6476 and 6567) the new capacity (1124) from `4` to below `2^59`. -/
+own at its turn: a leaf into the next tree's turn brings that tree's, `tB`) below `2^59`; in a
+`coarsen`'s second loop its `Vec`'s capacity (1122) below `2^59`, and after its capacity overflow
+check the new capacity (1124) from `4` to below `2^59`. -/
 def bdS (t i : Nat) : List SBd :=
-  (if i == 6476 || i == 6567 then [(.var 1124, 4, 2 ^ 59)] else []) ++
+  (if grI.contains i then [(.var 1124, 4, 2 ^ 59)] else []) ++
+    (if coI.contains i then [(.var 1122, 0, 2 ^ 59)] else []) ++
     ((List.range 3).filter fun u => t < u || (u == t && i == 6371)).map fun u => (.var (1702 + 10 * u), 0, 2 ^ 59)
 
 /-- The tree whose facts a leaf of tree `k` brings to a cut at directive `n`: the next tree's at its
@@ -322,6 +331,226 @@ theorem callBnd_sound {bsA bsB : List SBd} {σ : List (Nat × Sym)} {res : List 
   exact bndOk_sound h.2 hA hc q hq
 
 end
+
+/-! ## The lengths within their capacities -/
+
+/-- A fit a cut holds: `(x, y, s)`, the term `x` over its ghosts at most `y` (below it when `s`). -/
+abbrev SFit := GT × GT × Bool
+
+/-- A `Vec`'s length within its capacity, ghosts `len` and `cap`. -/
+def lc (len cap : Nat) : SFit := (.var len, .var cap, false)
+
+/-- Each tree's values' and runs' lengths within their capacities. -/
+def fBase : List SFit :=
+  (List.range 3).flatMap fun u => [lc (1702 + 10 * u) (1700 + 10 * u), lc (1705 + 10 * u) (1703 + 10 * u)]
+
+/-- **The fits tree `t`'s cut at directive `i` holds**: each tree's values' and runs' lengths within
+their capacities (`ValsFit`, `RunsFit`); in a `coarsen`'s second loop its `Vec`'s length (1121)
+within its capacity (1122; below it at the push, equal to it for the growth, below the new capacity
+1124 in the growth); the first runs' (1128 within 1126) while part b holds them (`R1`). -/
+def fS (t i : Nat) : List SFit :=
+  fBase ++
+    (if [6438, 6441, 6453, 6529, 6532, 6544].contains i then [lc 1121 1122] else []) ++
+    (if [6453, 6544].contains i then [lc 1122 1121] else []) ++
+    (if [6486, 6577].contains i then [(.var 1121, .var 1122, true)] else []) ++
+    (if grI.contains i then [(.var 1121, .var 1124, true)] else []) ++
+    (if (bsS t i).contains R1 then [lc 1128 1126] else [])
+
+/-- The fit `(x, y, s)` at ghosts `g`. -/
+def FitG (g : Nat → BitVec 64) (q : SFit) : Prop :=
+  if q.2.2 then (q.1.eval g).toNat < (q.2.1.eval g).toNat else (q.1.eval g).toNat ≤ (q.2.1.eval g).toNat
+
+/-- A cut's fits at ghosts `g`. -/
+def FitOk (g : Nat → BitVec 64) (fs : List SFit) : Prop := ∀ q ∈ fs, FitG g q
+
+/-- A `coarsen`'s new capacity from `c`: `max(c ? 2 c : 1, 4)`. -/
+def growS (c : Sym) : Sym :=
+  let d : Sym := .ite (.cmp .eq .W64 (.bin .and .W64 c c) (.lit 0)) (.lit 1) (.bin .add .W64 c c)
+  .ite (.not (.cmp .ult .W64 d (.lit 5))) d (.lit 4)
+
+/-- **A fit of `B` from `A`'s** (`A`'s fits `fA`, ranges `bA`; the leaf's ghosts `σ` and branch `cs`),
+`x'`, `y'` `B`'s terms under `σ`: both `A`'s fit's (below when `A`'s is, or by the branch `x' ≠ y'`);
+the same term; `x'` one more than `A`'s strict fit's; by the ranges (`rng`); or `y'` a `coarsen`'s
+new capacity from `A`'s `x' ≤ c`, `c` below `2^59`. -/
+def fitOne (fA : List SFit) (bA : List SBd) (σ : List (Nat × Sym)) (cs : List (SBool × Bool)) (q : SFit) :
+    Bool :=
+  let x := q.1.sub σ
+  let y := q.2.1.sub σ
+  let R := rng (symBd bA) cs 4
+  fA.any (fun p => x == p.1.toSym && y == p.2.1.toSym &&
+      (!q.2.2 || p.2.2 || cs.contains (.not (.cmp .eq .W64 x y), true))) ||
+    (x == y && !q.2.2) ||
+    fA.any (fun p => p.2.2 && x == .bin .add .W64 p.1.toSym (.lit 1) && y == p.2.1.toSym && !q.2.2) ||
+    decide ((R x).2 ≤ (R y).1 + (if q.2.2 then 0 else 1)) ||
+    fA.any (fun p => !p.2.2 && x == p.1.toSym && y == growS p.2.1.toSym && decide ((R p.2.1.toSym).2 ≤ 2 ^ 59))
+
+/-- **The check of a leaf's fits**: `B`'s `fB` from `A`'s (`fitOne`), reading no result (`ex`). -/
+def fitOk (fA : List SFit) (bA : List SBd) (σ : List (Nat × Sym)) (ex : List Nat) (cs : List (SBool × Bool))
+    (fB : List SFit) : Bool :=
+  fB.all fun q => (q.1.vars ++ q.2.1.vars).all (fun j => !ex.contains j) && fitOne fA bA σ cs q
+
+section
+variable [Kraken.Labels]
+
+omit [Kraken.Labels] in
+theorem cmpEq64 (a b : BitVec 64) : CmpOp.apply .eq .W64 a b = decide (a = b) := by
+  by_cases h : a = b <;> simp [CmpOp.apply, low, h]
+
+omit [Kraken.Labels] in
+theorem cmpUlt64 (a b : BitVec 64) : CmpOp.apply .ult .W64 a b = decide (a.toNat < b.toNat) := by
+  simp [CmpOp.apply, low, BitVec.ult]
+
+/-- `growS c` above every `x ≤ c`, `c` below `2^59`. -/
+theorem growS_gt {e : Env} {c : Sym} {x : BitVec 64} (hc : (c.eval e).toNat < 2 ^ 59)
+    (hx : x.toNat ≤ (c.eval e).toNat) : x.toNat < ((growS c).eval e).toNat := by
+  have hand : BinOp.apply .and .W64 (c.eval e) (c.eval e) = c.eval e := by
+    simp [BinOp.apply, low, ext]
+  have hadd : (BinOp.apply .add .W64 (c.eval e) (c.eval e)).toNat = 2 * (c.eval e).toNat := by
+    simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add]
+    rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+  simp only [growS, Sym.eval, SBool.eval, hand, cmpEq64, cmpUlt64]
+  by_cases h0 : c.eval e = 0
+  · have hx0 : x.toNat = 0 := by rw [h0] at hx; simpa using hx
+    have hz : decide (c.eval e = BitVec.ofNat 64 0) = true := decide_eq_true h0
+    rw [hz, hx0]
+    simp only [↓reduceIte]
+    split <;> decide
+  · have hz : decide (c.eval e = BitVec.ofNat 64 0) = false := decide_eq_false h0
+    have hpos : 0 < (c.eval e).toNat := by
+      rcases Nat.eq_zero_or_pos (c.eval e).toNat with h | h
+      · exact absurd (BitVec.eq_of_toNat_eq (by rw [h]; rfl)) h0
+      · exact h
+    rw [hz]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    cases hb : decide ((BinOp.apply .add .W64 (c.eval e) (c.eval e)).toNat < (BitVec.ofNat 64 5).toNat)
+    · simp only [Bool.not_false, ↓reduceIte]
+      rw [hadd]; omega
+    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      have := of_decide_eq_true hb
+      rw [hadd] at this
+      have h5 : (BitVec.ofNat 64 5).toNat = 5 := rfl
+      have h4 : (BitVec.ofNat 64 4).toNat = 4 := rfl
+      rw [h4]; rw [h5] at this; omega
+
+/-- **A leaf's fit** (`fitOne`): `B`'s under the leaf's ghosts, given `A`'s fits and ranges. -/
+theorem fitOne_sound {fA : List SFit} {bA : List SBd} {σ : List (Nat × Sym)} {cs : List (SBool × Bool)}
+    {q : SFit} (h : fitOne fA bA σ cs q = true) {e : Env} (hF : FitOk e.vars fA) (hA : BdOk e.vars bA)
+    (hc : CondsOk e cs) : FitG (gOf σ e) q := by
+  obtain ⟨x, y, s⟩ := q
+  have hR := rng_sound (As := symBd bA) (fun q' hq' => by
+    obtain ⟨q'', hq'', rfl⟩ := List.mem_map.mp hq'
+    rw [GT.eval_toSym]; exact hA q'' hq'') hc 4
+  have hfa : ∀ p ∈ fA, FitG e.vars p := hF
+  unfold FitG
+  dsimp only
+  rw [← GT.eval_sub, ← GT.eval_sub]
+  simp only [fitOne, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true',
+    decide_eq_true_eq] at h
+  rcases h with (((⟨p, hp, ⟨⟨hx, hy⟩, hs⟩⟩ | ⟨he, hs⟩) | ⟨p, hp, ⟨⟨⟨hs', hx⟩, hy⟩, hs⟩⟩) | hr) |
+      ⟨p, hp, ⟨⟨hs', hx⟩, hy⟩, hr⟩
+  · have hpf := hfa p hp
+    unfold FitG at hpf
+    rw [hx, hy, GT.eval_toSym, GT.eval_toSym]
+    rcases s
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      split at hpf <;> omega
+    · simp only [↓reduceIte]
+      rcases hs with (hs | hs) | hs
+      · cases hs
+      · rw [hs] at hpf; simpa using hpf
+      · have hne := mem_of_allOf hc (List.contains_iff_mem.mp hs)
+        simp only [SBool.eval, cmpEq64, Bool.not_eq_true', decide_eq_false_iff_not] at hne
+        rw [hx, hy, GT.eval_toSym, GT.eval_toSym] at hne
+        have hne' : (p.1.eval e.vars).toNat ≠ (p.2.1.eval e.vars).toNat := fun h' => hne (BitVec.eq_of_toNat_eq h')
+        split at hpf <;> omega
+  · rw [he]; rcases s
+    · simp
+    · cases hs
+  · have hpf := hfa p hp
+    unfold FitG at hpf
+    rw [hs'] at hpf
+    simp only [↓reduceIte] at hpf
+    rcases s
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [hx, hy, GT.eval_toSym]
+      simp only [Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add,
+        GT.eval_toSym, BitVec.toNat_ofNat]
+      have := (p.2.1.eval e.vars).isLt
+      rw [Nat.mod_eq_of_lt (by omega : 1 < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+      omega
+    · cases hs
+  · have hx := hR (x.sub σ)
+    have hy := hR (y.sub σ)
+    unfold InR at hx hy
+    rcases s <;> simp only [Bool.false_eq_true, ↓reduceIte] at hr ⊢ <;> omega
+  · have hpf := hfa p hp
+    unfold FitG at hpf
+    rw [hs'] at hpf
+    simp only [Bool.false_eq_true, ↓reduceIte] at hpf
+    have hc' := hR p.2.1.toSym
+    unfold InR at hc'
+    rw [GT.eval_toSym] at hc'
+    have hg := growS_gt (e := e) (c := p.2.1.toSym) (x := p.1.eval e.vars) (by rw [GT.eval_toSym]; omega)
+      (by rw [GT.eval_toSym]; exact hpf)
+    rw [hx, hy, GT.eval_toSym]
+    rcases s <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+
+/-- **A leaf's fits** (`fitOk`): `B`'s under the leaf's ghosts. -/
+theorem fitOk_gOf {fA fB : List SFit} {bA : List SBd} {σ : List (Nat × Sym)} {ex : List Nat}
+    {cs : List (SBool × Bool)} (h : fitOk fA bA σ ex cs fB = true) {e : Env} (hF : FitOk e.vars fA)
+    (hA : BdOk e.vars bA) (hc : CondsOk e cs) : FitOk (gOf σ e) fB := fun q hq => by
+  have h' := List.all_eq_true.mp h q hq
+  simp only [Bool.and_eq_true] at h'
+  exact fitOne_sound h'.2 hF hA hc
+
+end
+
+section
+variable [Host]
+
+/-- **A call's fits** (`fitOk`, reading no result): `B`'s after it. -/
+theorem fitOk_gC {fA fB : List SFit} {bA : List SBd} {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+    {resM : List (Nat × Nat × Nat)} {cs : List (SBool × Bool)} (h : fitOk fA bA σ (exOf res resM) cs fB = true)
+    {e : Env} (hF : FitOk e.vars fA) (hA : BdOk e.vars bA) (hc : CondsOk e cs) (d2 : MachineData) :
+    FitOk (gC σ res resM e d2) fB := fun q hq => by
+  have h' := List.all_eq_true.mp h q hq
+  simp only [Bool.and_eq_true] at h'
+  have hk : ∀ j ∈ q.1.vars ++ q.2.1.vars, gC σ res resM e d2 j = gOf σ e j := fun j hj => gC_gOf (by
+    have := List.all_eq_true.mp h'.1 j hj
+    simpa using this)
+  have h1 : q.1.eval (gC σ res resM e d2) = q.1.eval (gOf σ e) :=
+    GT.eval_congr _ fun j hj => hk j (List.mem_append_left _ hj)
+  have h2 : q.2.1.eval (gC σ res resM e d2) = q.2.1.eval (gOf σ e) :=
+    GT.eval_congr _ fun j hj => hk j (List.mem_append_right _ hj)
+  have := fitOne_sound h'.2 hF hA hc
+  unfold FitG at this ⊢
+  rw [h1, h2]
+  exact this
+
+end
+
+/-- **`fBase`'s fits**: each tree's values and runs within their capacities. -/
+theorem fitOk_base {g : Nat → BitVec 64} : FitOk g fBase ↔ ValsFit g ∧ RunsFit g := by
+  have ev : ∀ u, FitG g (lc (1702 + 10 * u) (1700 + 10 * u)) ↔ (stG g u 2).toNat ≤ (stG g u 0).toNat := fun u => by
+    simp [FitG, lc, GT.eval, stG, show 1700 + 10 * u + 2 = 1702 + 10 * u by omega]
+  have er : ∀ u, FitG g (lc (1705 + 10 * u) (1703 + 10 * u)) ↔ (stG g u 5).toNat ≤ (stG g u 3).toNat := fun u => by
+    simp [FitG, lc, GT.eval, stG, show 1700 + 10 * u + 5 = 1705 + 10 * u by omega,
+      show 1700 + 10 * u + 3 = 1703 + 10 * u by omega]
+  constructor
+  · intro h
+    refine ⟨fun u hu => (ev u).mp (h _ ?_), fun u hu => (er u).mp (h _ ?_)⟩ <;>
+      exact List.mem_flatMap.mpr ⟨u, List.mem_range.mpr hu, by simp⟩
+  · rintro ⟨hv, hr⟩ q hq
+    obtain ⟨u, hu, hq⟩ := List.mem_flatMap.mp hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact (ev u).mpr (hv u (List.mem_range.mp hu))
+    · exact (er u).mpr (hr u (List.mem_range.mp hu))
+
+/-- The fits at the cuts holding the trees' and the `SplitEq`'s `Vec`s only (a turn's head, after
+the second runs' `free`, part f's head): `fBase`'s. -/
+theorem fS_LS : ∀ t < 3, ∀ i ∈ [6371, 7062, 8474], fS t i = fBase := by decide
 
 end
 

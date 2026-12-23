@@ -64,14 +64,6 @@ def retOk (A : Cut2) (l : Leaf) : Bool :=
 /-- A call that frees a block: `free`, `__rust_realloc`. -/
 def frees (lb : Label) : Bool := lb == "free" || lb == ProverAsm.Runtime.rustReallocLabel
 
-/-- **The values' fit along a leaf** (ghosts `σ`, results `ex`): each tree's values' capacity and
-length both kept, or both the same term (a `Vec` stored with its length its capacity). -/
-def vfOk (σ : List (Nat × Sym)) (ex : List Nat) : Bool :=
-  (List.range 3).all fun u =>
-    !ex.contains (1700 + 10 * u) && !ex.contains (1702 + 10 * u) &&
-      ((Cfg.sv σ (1700 + 10 * u) == .var (1700 + 10 * u) && Cfg.sv σ (1702 + 10 * u) == .var (1702 + 10 * u)) ||
-        Cfg.sv σ (1700 + 10 * u) == Cfg.sv σ (1702 + 10 * u))
-
 /-- The `Vec`s a leaf of tree `k` from `A` holds at a cut `B` of `Bs`: under the leaf's ghosts part of
 `A`'s; after a call, but those it hands out (`nNew`), `A`'s but the block it frees. And `B`'s ranges
 (`bdS`) from `A`'s (`bndOk`, `callBnd`). -/
@@ -79,7 +71,8 @@ def blocksOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
   match l.stop with
   | .at n => match Bs.find? (·.i == n) with
     | some B => edgeBlk A (σOf [] A B l.S) l.conds (bsS k A.i) (bsS (tB k B.i) B.i) &&
-        bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) && vfOk (σOf [] A B l.S) []
+        bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) &&
+        fitOk (fS k A.i) (bdS k A.i) (σOf [] A B l.S) [] l.conds (fS (tB k B.i) B.i)
     | none => true
   | .call lb n => match Bs.find? (·.i == n) with
     | some B =>
@@ -88,7 +81,8 @@ def blocksOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
         ((bsS (tB k B.i) B.i).drop (nNew n)) &&
       callBnd (bdS k A.i) (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
         (exOf (callee k n).res (callee k n).resM) l.conds (bdS (tB k B.i) B.i) &&
-      vfOk (σOf (exOf (callee k n).res (callee k n).resM) A B l.S) (exOf (callee k n).res (callee k n).resM)
+      fitOk (fS k A.i) (bdS k A.i) (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
+        (exOf (callee k n).res (callee k n).resM) l.conds (fS (tB k B.i) B.i)
     | none => true
   | _ => true
 
@@ -268,7 +262,8 @@ theorem walkOk_ret (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ l
 theorem walkOk_edgeBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {n : Nat}
     (hs : l.stop = .at n) {B : Cut2} (hB : Bs.find? (·.i == n) = some B) :
     edgeBlk A (σOf [] A B l.S) l.conds (bsS k A.i) (bsS (tB k B.i) B.i) = true ∧
-      bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) = true ∧ vfOk (σOf [] A B l.S) [] = true := by
+      bndOk (bdS k A.i) (σOf [] A B l.S) l.conds (bdS (tB k B.i) B.i) = true ∧
+      fitOk (fS k A.i) (bdS k A.i) (σOf [] A B l.S) [] l.conds (fS (tB k B.i) B.i) = true := by
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, Bool.and_eq_true] at h'
   have h2 := h'.2
@@ -283,49 +278,13 @@ theorem walkOk_callBlk (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l �
       ((bsS (tB k B.i) B.i).drop (nNew n)) = true ∧
     callBnd (bdS k A.i) (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
       (exOf (callee k n).res (callee k n).resM) l.conds (bdS (tB k B.i) B.i) = true ∧
-    vfOk (σOf (exOf (callee k n).res (callee k n).resM) A B l.S) (exOf (callee k n).res (callee k n).resM) = true := by
+    fitOk (fS k A.i) (bdS k A.i) (σOf (exOf (callee k n).res (callee k n).resM) A B l.S)
+      (exOf (callee k n).res (callee k n).resM) l.conds (fS (tB k B.i) B.i) = true := by
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, Bool.and_eq_true] at h'
   have h2 := h'.2
   simp only [blocksOk, hs, hB, Bool.and_eq_true] at h2
   exact ⟨h2.1.1, h2.1.2, h2.2⟩
-
-end
-
-public section
-variable [Host]
-
-/-- **The values' fit along a leaf** (`vfOk`): `A`'s at its ghosts `e.vars` gives `B`'s at the
-leaf's (`gOf σ e`). -/
-theorem vfOk_gOf {σ : List (Nat × Sym)} {ex : List Nat} (h : vfOk σ ex = true) {e : Env}
-    (hA : ValsFit e.vars) : ValsFit (gOf σ e) := fun t ht => by
-  have hu := List.all_eq_true.mp h t (List.mem_range.mpr ht)
-  simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hu
-  have e2 : 1700 + 10 * t + 2 = 1702 + 10 * t := by omega
-  unfold stG
-  rw [Nat.add_zero, e2]
-  show ((Cfg.sv σ (1702 + 10 * t)).eval e).toNat ≤ ((Cfg.sv σ (1700 + 10 * t)).eval e).toNat
-  rcases hu.2 with ⟨h0, h2⟩ | heq
-  · rw [h0, h2]
-    have := hA t ht
-    unfold stG at this
-    rw [Nat.add_zero, e2] at this
-    exact this
-  · rw [heq]
-
-/-- **The values' fit along a call's leaf** (`vfOk`, its results `ex` none of the trees' values'
-ghosts): `A`'s gives `B`'s at the ghosts after the call (`gC`). -/
-theorem vfOk_gC {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
-    (h : vfOk σ (exOf res resM) = true) {e : Env} (hA : ValsFit e.vars) (d2 : MachineData) :
-    ValsFit (gC σ res resM e d2) := fun t ht => by
-  have hu := List.all_eq_true.mp h t (List.mem_range.mpr ht)
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hu
-  have hg := vfOk_gOf h hA t ht
-  unfold stG at hg ⊢
-  rw [show 1700 + 10 * t + 2 = 1702 + 10 * t by omega] at hg ⊢
-  rw [Nat.add_zero] at hg ⊢
-  rw [gC_gOf hu.1.2, gC_gOf hu.1.1]
-  exact hg
 
 end
 

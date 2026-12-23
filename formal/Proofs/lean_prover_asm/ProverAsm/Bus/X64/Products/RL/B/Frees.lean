@@ -117,11 +117,11 @@ theorem b_frees (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
   exact step (e7062 t ht) (p7062 t ht) (tgts_next t ht) h
 
 /-- **Part b's facts at its exit** (part f's `.LBB384_1001`, 8474): the trees' and the `SplitEq`'s
-`Vec`s held (`xb_LS`), each tree's values within their capacity (`ValsFit`). -/
+`Vec`s held (`xb_LS`), each tree's values and runs within their capacities (`ValsFit`, `RunsFit`). -/
 def XF (T : Nat) (sc : Scratches) (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ((TreesLive bk σ g ∧ SplitEqLive bk σ g) ∧ TreesApart g ∧ NoLine T sc (liveBlocks g) d.dmem ∧
-    LinesLive T sc σ d.dmem) ∧ ValsFit g
+    LinesLive T sc σ d.dmem) ∧ ValsFit g ∧ RunsFit g
 
 /-- **After tree `t`'s message**: from after the slots' `free` (7025) at the next tree's turn with
 its facts (`t < 2`), at part f's `.LBB384_1001` (8474) with `XF` after the third (`t = 2`), or at a
@@ -142,16 +142,17 @@ theorem b_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
     · exact .inl ⟨by decide, g, h⟩
     · refine .inr (.inl ⟨rfl, g, h.mapP fun ⟨hb, hpr⟩ => ⟨hb, hpr.imp fun σ hx => ?_⟩⟩)
       have hx' := (xb_LS (t := 2) (i := 8474) rfl).mp hx
-      exact ⟨hx'.1, hx'.2.2⟩
+      rw [fS_LS 2 (by decide) 8474 (by decide)] at hx'
+      exact ⟨hx'.1, fitOk_base.mp hx'.2.2⟩
   · exact .inr (.inr h)
 
 /-- **Part b's facts at a tree's turn from `XF`** (what part b leaves at its exit, and takes at its
 first tree's turn): the values' ranges from their fit and the live blocks (`xb_turn`). -/
-theorem _root_.ProverAsm.Bus.X64.Products.RL.PR.xbTurn {t : Nat} {bk : BitVec 64 × Nat → Prop} {g : Nat → BitVec 64} {d : MachineData}
-    (h : PR rt σ0 m0 T pool wp cell dtpoff sc a (XF T sc bk) g d) :
+theorem _root_.ProverAsm.Bus.X64.Products.RL.PR.xbTurn {t : Nat} (ht : t < 3) {bk : BitVec 64 × Nat → Prop}
+    {g : Nat → BitVec 64} {d : MachineData} (h : PR rt σ0 m0 T pool wp cell dtpoff sc a (XF T sc bk) g d) :
     PR rt σ0 m0 T pool wp cell dtpoff sc a (XB t T sc bk 6371) g d :=
   let ⟨_, hrt, hl, hp, hx⟩ := h.rt
-  h.at h.base (fun _ _ => rfl) hrt hl hp (xb_turn hrt.2.1.1.2.2 hx.1 hx.2)
+  h.at h.base (fun _ _ => rfl) hrt hl hp (xb_turn hrt.2.1.1.2.2 hx.1 hx.2.1 hx.2.2 ht)
 
 end
 
