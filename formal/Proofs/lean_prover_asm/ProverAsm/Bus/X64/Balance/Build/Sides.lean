@@ -14,9 +14,9 @@ to the next side's head; after the last side, the levels' cut `c1195` with `QL s
 framework blocks having made the `Vec` nonempty.
 
 - `e889`: the `Vec` empty at side 0's head;
-- `e915_next`, `e915_955`, `e915_1026`, `e915_1052`: a side's head's leaves;
-- `e955_955`, `e955_1052`, `e955_1026`, `e1026_1026`, `e1026_1052`, `e1052_1052`, `e1052_1065`: the loops, each
-  measured by the blocks it has left (R8, `-RDX`, RDX).
+- `edge_in7`: an edge whose one new region (7) is a range of a side's blocks.
+
+The heads' and the loops' steps are in `Build/Sizes.lean`.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.Steps
