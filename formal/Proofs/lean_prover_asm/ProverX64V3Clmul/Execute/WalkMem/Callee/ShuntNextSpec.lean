@@ -28,10 +28,10 @@ calls `next` only while it is `Ok`, which the contract assumes.
 namespace ProverX64V3Clmul.Execute.WalkMem.Callee
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute (ErrConstsAt)
+open ProverX64V3Clmul.Execute (ErrConstsAt errConstRegions)
 open ProverX64V3Clmul.Hints (HandedAll)
 open ProverX64V3Clmul.Execute.SegWalk (u32Arg OutOk NewErrAt errBytes SitesAt SitesOff
-  SitesOffStack)
+  SitesOffStack sitesFoot)
 
 @[expose] public section
 
@@ -44,7 +44,10 @@ def shuntNextLabel : Label :=
 the program `prog` and the pc at `env`, `base` at `bp`, the residual `Ok`; the two words `next`
 writes (`start`, the residual's 104 bytes) a call's output (`OutOk`), apart; the program's sites
 (`SitesOffStack`, `SitesOff`) and the strings `ExecError::new` reads (`ErrConstsAt`), as its
-precondition asks. -/
+precondition asks; the iterator's 32 bytes, the program's pointer and the pc (12 bytes at `env`)
+and `base` memory that does not wrap around, apart from the stack, the last two apart from the
+iterator; `start`, which `next` writes before it calls `ExecError::new`, apart from the sites'
+bytes and from the strings. -/
 def ShuntNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (env bp res : BitVec 64)
     (prog : BitVec 64) (pc base j n : Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -55,7 +58,13 @@ def ShuntNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (env bp
     WordAt m.dmem res 8 (2 ^ 64 - 1) ∧
     OutOk σ m S (reg m .rdi + 16#64) 4 ∧ OutOk σ m S res errBytes ∧
     Apart (reg m .rdi + 16#64) 4 res errBytes ∧
-    SitesOffStack m S prog ∧ SitesOff σ m S prog ∧ ErrConstsAt σ m S
+    SitesOffStack m S prog ∧ SitesOff σ m S prog ∧ ErrConstsAt σ m S ∧
+    NoWrap (reg m .rdi) 32 ∧ Apart (reg m .rdi) 32 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    NoWrap env 12 ∧ Apart env 12 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    Apart (reg m .rdi) 32 env 12 ∧
+    NoWrap bp 4 ∧ Apart bp 4 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart (reg m .rdi) 32 bp 4 ∧
+    (∀ q, sitesFoot m.dmem prog q → ¬ InRange (reg m .rdi + 16#64) 4 q) ∧
+    ∀ r ∈ errConstRegions, Apart r.1 r.2 (reg m .rdi + 16#64) 4
 
 /-- **`next`'s postcondition**: memory changed only in `start` and the residual, which the runtime
 does not take; the blocks `eb` handed out and live; and either the range done (`n ≤ j`, EAX `0`,
