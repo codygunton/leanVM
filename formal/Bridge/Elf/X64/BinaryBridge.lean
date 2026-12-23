@@ -40,6 +40,13 @@ open NativeRustcX64
 
 @[expose] public section
 
+/-- An item of a relocated read-only table (`X64ElfSpec.relroSecs`): bytes the file holds, or an
+8-byte word the loader fills with a label's address (`R_X86_64_RELATIVE`). -/
+inductive RelroItem where
+  | bytes (bs : List UInt8)
+  | sym (l : Label)
+  deriving Repr, BEq, DecidableEq
+
 /-- Specification of the x86-64 functions, `.rodata` tables, and GOT slots to verify in a linked ELF. -/
 structure X64ElfSpec where
   /-- Code functions `(symbolName, provedProgram)`. -/
@@ -52,6 +59,9 @@ structure X64ElfSpec where
   hiddenSyms : List String
   /-- Predicate for dead unreachable panic/message labels allowed to remain external. -/
   allowExt   : Label → Bool := fun _ => false
+  /-- Read-only tables that hold relocated words, such as vtables `(label, items)`: each item bytes
+  the file holds, or an 8-byte word the loader fills with a label's address (`RelroItem`). -/
+  relroSecs  : List (Label × List RelroItem) := []
 
 /-- Concrete virtual-address and instruction-size layout of an x86-64 ELF binary. -/
 structure X64ElfLayout where
@@ -63,6 +73,8 @@ structure X64ElfLayout where
   rodataAddrs : List Nat
   /-- Verified `(symbol, gotSlotVaddr)` pairs. -/
   gotAddrs    : List (Label × Nat)
+  /-- Virtual address of each table in `spec.relroSecs` (same order). -/
+  relroAddrs  : List Nat := []
   deriving Repr, BEq, DecidableEq
 
 /-- Build a `FlatSec` for one x86-64 code function. -/
@@ -87,13 +99,31 @@ def x64GotFlatSec (sym : Label) (vaddr : Nat) : FlatSec Instr ConstExpr where
   dirSizes := [1, 1]
   byteLen  := 8
 
-/-- Unsorted code, `.rodata` and GOT sections from `spec` and `lay`. -/
+/-- The directive of a relocated table's item: its bytes, or the 8-byte word of a label. -/
+def RelroItem.directive : RelroItem → Directive
+  | .bytes bs => .byteArray ⟨bs.toArray⟩
+  | .sym l => .word 8 (.label l)
+
+/-- The bytes a relocated table's item takes. -/
+def RelroItem.size : RelroItem → Nat
+  | .bytes bs => bs.length
+  | .sym _ => 8
+
+/-- Build a `FlatSec` for one relocated read-only table: its label, then its items. -/
+def x64RelroFlatSec (lbl : Label) (items : List RelroItem) (vaddr : Nat) : FlatSec Instr ConstExpr where
+  vaddr    := vaddr
+  prog     := .label lbl :: items.map RelroItem.directive
+  dirSizes := 1 :: items.map fun _ => 1
+  byteLen  := (items.map RelroItem.size).sum
+
+/-- Unsorted code, `.rodata`, GOT and relocated-table sections from `spec` and `lay`. -/
 def X64ElfLayout.rawSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).map
     (fun ((fn, va), szs) => x64CodeFlatSec va fn.2 szs) ++
   ((spec.rodataSecs.zip lay.rodataAddrs).map
     (fun (rd, va) => x64RodataFlatSec rd.1 rd.2 va) ++
-  lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va))
+  (lay.gotAddrs.map (fun (sym, va) => x64GotFlatSec sym va) ++
+  (spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => x64RelroFlatSec rt.1 rt.2 va)))
 
 /-- Address-sorted code and `.rodata` sections from `spec` and `lay`. -/
 def X64ElfLayout.sortedSections (spec : X64ElfSpec) (lay : X64ElfLayout) : List (FlatSec Instr ConstExpr) :=
@@ -132,7 +162,8 @@ def X64ElfLayout.labelTable (spec : X64ElfSpec) (lay : X64ElfLayout) : List (Lab
   ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).flatMap
     (fun ((fn, va), szs) => x64ProgramLabels va fn.2 szs) ++
   (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => (rd.1, va)) ++
-  lay.gotAddrs.map (fun (sym, va) => (gotLabel sym, va))
+  lay.gotAddrs.map (fun (sym, va) => (gotLabel sym, va)) ++
+  (spec.relroSecs.zip lay.relroAddrs).map (fun (rt, va) => (rt.1, va))
 
 /-- Lookup a GOT slot virtual address in `lay.gotAddrs`. -/
 def X64ElfLayout.lookupGot (lay : X64ElfLayout) (l : Label) : Option Nat :=
@@ -146,6 +177,7 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
   decide (lay.codeAddrs.length = spec.codeFns.length) &&
   decide (lay.instrSizes.length = spec.codeFns.length) &&
   decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+  decide (lay.relroAddrs.length = spec.relroSecs.length) &&
   decide ((flattenDirSizes secs).length ≤ 1048576) &&
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
@@ -192,6 +224,39 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
       | throw s!"rodata section `{lbl}` at {hexNat vaddr} ({expectedBytes.length} B) not in any PT_LOAD segment"
     if slice.data.toList != expectedBytes then
       throw s!"rodata byte mismatch for `{lbl}` at {hexNat vaddr}"
+  for ((lbl, items), vaddr) in spec.relroSecs.zip lay.relroAddrs do
+    let size := (items.map RelroItem.size).sum
+    let some flags := elf.vaddrFlags vaddr size
+      | throw s!"relocated table `{lbl}` at {hexNat vaddr} ({size} B) not in any PT_LOAD segment"
+    if (flags &&& PF_R) == 0 || (flags &&& PF_X) != 0 then
+      throw s!"relocated table `{lbl}` at {hexNat vaddr} is not PF_R && !PF_X"
+    if (flags &&& PF_W) != 0 then
+      if elf.runsWithoutLoader then
+        throw s!"relocated table `{lbl}` of an executable without PT_INTERP is in a writable PT_LOAD segment"
+      if !elf.inRelro vaddr size then
+        throw s!"writable relocated table `{lbl}` at {hexNat vaddr} is not covered by PT_GNU_RELRO"
+      if elf.lazyBindWords.any fun w => !decide (w + 8 ≤ vaddr ∨ vaddr + size ≤ w) then
+        throw s!"relocated table `{lbl}` at {hexNat vaddr} overlaps a word that lazy binding writes"
+    let mut off := vaddr
+    for item in items do
+      match item with
+      | .bytes bs =>
+        if !elf.noRelasInRange off bs.length then
+          throw s!"dynamic relocation overlaps the bytes of relocated table `{lbl}` at {hexNat off}"
+        let some slice := elf.vaddrToSlice off bs.length
+          | throw s!"failed to read relocated table `{lbl}` at {hexNat off}"
+        if slice.data.toList != bs then
+          throw s!"byte mismatch in relocated table `{lbl}` at {hexNat off}"
+      | .sym sym =>
+        let resolved ← elf.resolveGotSlot off
+        match lookupLabel sym with
+        | some target =>
+          if resolved != target then
+            throw s!"word {hexNat off} of relocated table `{lbl}` resolves to {hexNat resolved}, expected `{sym}` at {hexNat target}"
+        | none =>
+          if !spec.allowExt sym then
+            throw s!"word {hexNat off} of relocated table `{lbl}` names `{sym}`, neither placed nor allowed external"
+      off := off + item.size
   for sym in spec.gotSyms do
     let some slotVaddr := lay.lookupGot sym
       | throw s!"missing GOT slot address for `{sym}`"
@@ -476,7 +541,11 @@ def discoverX64ElfLayout (spec : X64ElfSpec) (elfBytes : ByteArray)
     | some (_, va) => pure va
     | none => throw s!"could not locate x86-64 rodata section `{lbl}`"
   let gotAddrs := gotMap.reverse
-  pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs }
+  let relroAddrs ← spec.relroSecs.mapM fun (lbl, _) =>
+    match roMap.find? (fun p => p.1 == lbl) with
+    | some (_, va) => pure va
+    | none => throw s!"could not locate x86-64 relocated table `{lbl}`"
+  pure { codeAddrs, instrSizes, rodataAddrs, gotAddrs, relroAddrs }
 
 /-- Discover and certify a linked x86-64 ELF binary against `spec`. -/
 def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
@@ -652,7 +721,18 @@ private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
 
 private theorem mem_rawSections_got (spec : X64ElfSpec) (lay : X64ElfLayout) {sym : Label}
     {va : Nat} (h : (sym, va) ∈ lay.gotAddrs) : x64GotFlatSec sym va ∈ lay.rawSections spec :=
-  List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨(sym, va), h, rfl⟩))
+  List.mem_append_right _ (List.mem_append_right _
+    (List.mem_append_left _ (List.mem_map.mpr ⟨(sym, va), h, rfl⟩)))
+
+private theorem mem_rawSections_relro (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hlenT : lay.relroAddrs.length = spec.relroSecs.length)
+    {j : Nat} (hj : j < spec.relroSecs.length) :
+    x64RelroFlatSec spec.relroSecs[j].1 spec.relroSecs[j].2 lay.relroAddrs[j] ∈ lay.rawSections spec := by
+  refine List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ ?_))
+  have hj' : j < (spec.relroSecs.zip lay.relroAddrs).length := by
+    simp [List.length_zip, hlenT, hj]
+  refine List.mem_map.mpr ⟨(spec.relroSecs.zip lay.relroAddrs)[j], List.getElem_mem hj', ?_⟩
+  simp [List.getElem_zip]
 
 private theorem mem_of_lookupGot {lay : X64ElfLayout} {l : Label} {a : Nat}
     (h : lay.lookupGot l = some a) : (l, a) ∈ lay.gotAddrs := by
@@ -712,7 +792,7 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
   dsimp only
   have hst' := hst
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
-  obtain ⟨⟨⟨⟨⟨hlenC, hlenS⟩, hlenR⟩, _⟩, hflatOk⟩, _⟩ := hst'
+  obtain ⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, hlenR⟩, _⟩, _⟩, hflatOk⟩, _⟩ := hst'
   have hnodup := mkX64Host_nodup spec lay hst
   let host := mkX64Host spec lay hst
   let secs := lay.sortedSections spec
@@ -743,6 +823,33 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
       (rest := [_]) rfl
   · exact label_of_headSec spec lay hst
       ((mem_sortByVaddr _ _).mpr (mem_rawSections_got spec lay (mem_of_lookupGot hl))) (rest := [_]) rfl
+
+/-- **The relocated tables of a structurally checked layout.** If `lay.structuralOk spec`, the `Host`
+that `mkX64Host` builds from `spec` and `lay` resolves the label of every table of `spec.relroSecs`
+to its address in `lay.relroAddrs`. -/
+theorem X64ElfLayout.structuralOk_relro (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) :
+    ∀ j (hj : j < spec.relroSecs.length),
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) spec.relroSecs[j].1 =
+        Int64.ofNat (lay.relroAddrs.getD j 0) := by
+  have hst' := hst
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
+  obtain ⟨⟨⟨⟨_, hlenT⟩, _⟩, _⟩, _⟩ := hst'
+  intro j hj
+  have hgetD : lay.relroAddrs.getD j 0 = lay.relroAddrs[j] := by
+    have hj' : j < lay.relroAddrs.length := by omega
+    simp [List.getD, hj']
+  rw [hgetD]
+  exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_relro spec lay hlenT hj))
+    (rest := _) rfl
+
+/-- **The relocated tables of an accepted layout** (`X64ElfLayout.structuralOk_relro`). -/
+theorem verifyX64Elf_relro (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    ∀ j (hj : j < spec.relroSecs.length),
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay (verifyX64Elf_structuralOk hok)))
+        spec.relroSecs[j].1 = Int64.ofNat (lay.relroAddrs.getD j 0) :=
+  X64ElfLayout.structuralOk_relro spec lay (verifyX64Elf_structuralOk hok)
 
 /-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
 `mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`),
