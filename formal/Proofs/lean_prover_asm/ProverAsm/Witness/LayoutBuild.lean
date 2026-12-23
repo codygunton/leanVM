@@ -518,7 +518,7 @@ theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x
       (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)],
     r.1.toNat + r.2 ≤ 2 ^ 64 ∧ ∀ i < r.2,
       entsB.any (fun e ↦ decide (e.1.toNat ≤ r.1.toNat + i ∧ r.1.toNat + i < e.1.toNat + e.2.2.length)) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- A region whose every byte is in a region of the memory is data memory. -/
 theorem mapped_in {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
@@ -661,7 +661,7 @@ theorem nColumns_210 : ProverAsm.Model.Layout.Verifier.nColumnsRs = 210 := by de
 theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
     (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 8 := by
-  heavy_decide
+  decide +kernel
 
 /-- The layout: no block, the placements `pls`, every height and row count `0`. -/
 def layout0 : ProverAsm.Model.Layout.LayoutRs :=
@@ -962,9 +962,11 @@ theorem pls_some {c : Nat} {p : LeanVM.Protocol.Verifier.Placement} (h : pls.get
   · simp [pls] at h
   · simp only [pls, List.getD_eq_getElem?_getD] at h; cases h; exact ⟨.inr rfl, rfl⟩
   · simp [pls] at h
-  · simp only [pls, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp : 4 ≤ c + 4),
-      List.getElem?_replicate] at h
-    split at h <;> simp at h
+  · have h4 : pls.getD (c + 4) none = none := by
+      simp only [pls, List.getD_eq_getElem?_getD]
+      rw [List.getElem?_append_right (by simp), List.getElem?_replicate]
+      split <;> rfl
+    exact absurd (h.symm.trans h4) (Option.some_ne_none _)
 
 /-- The layout's shifts fit in 64 bits. -/
 theorem shiftsFitB : ShiftsFit argsB.layout :=
@@ -972,7 +974,7 @@ theorem shiftsFitB : ShiftsFit argsB.layout :=
 
 /-- No table column is placed. -/
 theorem tableVarsB : TableVars argsB.layout := fun t ht i _ _ h => by
-  have hb : 6 ≤ globalColumnBases.getD t 0 := by
+  have hb : 6 ≤ LeanVM.Protocol.Verifier.globalColumnBases.getD t 0 := by
     rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
       decide
   rcases (pls_some h).1 with h0 | h0 <;> omega
@@ -1027,6 +1029,12 @@ theorem fillRodataPlacedB : FillRodataPlaced := by
   rw [addr_gpt] at hin
   exact regionsApart_of _ _ hb _ ⟨r, hr, inRange_add hi⟩ ⟨_, List.mem_cons_self, hin⟩
 
+/-- The empty trace's rows fit every height. -/
+theorem rowsFitB : RowsFitTaus argsB := fun t _ => by
+  show fillRows _ trace0 ≤ _
+  generalize ProverAsm.Model.Witness.Tables.tables.getD t .set = k
+  cases k <;> simp [fillRows, trace0]
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `136` bytes of stack, on one
 started thread. -/
 theorem build_pre :
@@ -1055,11 +1063,12 @@ theorem build_pre :
     by rw [addr_gpt]; exact gotApart_at gotAddr_B (by decide) (by decide) (Or.inl (by decide)), shiftsFitB,
     tableVarsB, carveOkB, fun p h ↦ by
       change pls.getD 4 none = some p at h
-      cases h.symm.trans (rfl : pls.getD 4 none = none), fun i hi ↦ by
+      exact absurd (h.symm.trans (rfl : pls.getD 4 none = none) : some p = none) (Option.some_ne_none _),
+      fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
       decide, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide, fillRodataPlacedB, placementsB⟩
+      decide +revert, fillRodataPlacedB, rowsFitB, placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
