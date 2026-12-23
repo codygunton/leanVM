@@ -33,12 +33,14 @@ infeasible calls. -/
 def refuted : List Nat := [403, 536] ++ infeasible
 
 /-- The callees, by their return directive: `malloc`'s block in RAX (`layers`' 44, `next`'s 60, the
-root's 77); the others' results unused, their ranges none of the cut's. -/
+root's 77); `drain` (787) writes the pool's counter; the others' results unused, their ranges none of
+the cut's. -/
 def callee : Nat → Callee
   | 339 => { res := [(.rax, 44)] }
   | 670 => { res := [(.rax, 60)] }
   | 616 => { res := [(.rax, 77)] }
   | 1130 => { res := [(.rax, 77)] }
+  | 787 => { clim := [(o0, 128, 136)] }
   | _ => {}
 
 /-- A walk's calls return to `A`'s `ret`. -/
@@ -102,6 +104,103 @@ def nz60 : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.var 60) (.var 60)) (.l
 
 /-- `next_level`'s trampoline (`for_each_chunks_mut`'s `for_each`, `gkrVtables`' sixth). -/
 def tramp5 : Label := (ProverAsm.Statement.Bus.X64.gkrVtables.getD 5 ("", "")).2
+
+/-! ## The pool's path -/
+
+/-- A thread panicking (`GLOBAL_PANIC_COUNT`, region 23, shifted out of its top bit): the walks reach
+`is_zero_slow_path` (1052, 1068, 1100, 1109) when this is true. -/
+def panicC : SBool :=
+  .not (.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 23 0 8) (.lit 1)) (.bin .shl .W64 (.load 23 0 8) (.lit 1)))
+    (.lit 0))
+
+/-- The `cmpxchg` from `0` of the futex word at `o` of the pool: the walks reach `lock_contended`
+(1045 the dispatch lock's, 1062 the panic lock's) when this is false. -/
+def lockC (o : Nat) : SBool := .cmp .eq .W32 (.lit 0) (.load o0 o 4)
+
+/-- More than one worker (`24 T ≠ 24`, `T` the workers' count at 584). -/
+def twoC : SBool :=
+  .not (.cmp .eq .W64 (.bin .add .W64 (.bin .shl .W64 (.load o0 584 8) (.lit 3))
+    (.bin .mul .W64 (.bin .shl .W64 (.load o0 584 8) (.lit 3)) (.lit 2))) (.lit 24))
+
+/-- The wake loop's end: the next worker's offset (`81` plus `24`) the end (`71`). -/
+def endC : SBool := .cmp .eq .W64 (.var 71) (.bin .add .W64 (.lit 24) (.var 81))
+
+/-- A worker's `Once` word (at `8` of its block, region `o0 + 1`) not `0`: not started. -/
+def onceC : SBool :=
+  .not (.cmp .eq .W32 (.bin .and .W32 (.load (o0 + 1) 8 4) (.load (o0 + 1) 8 4)) (.lit 0))
+
+/-- The publication's writes: the generation, the counter, `entry`, `exited`, the job, the dispatch
+lock (`PubOff`), the frame's words. -/
+def pubLim : List (Nat × Nat × Nat) :=
+  [(8, 304, 392), (o0, 0, 8), (o0, 128, 136), (o0, 256, 264), (o0, 384, 392), (o0, 512, 540)]
+
+/-- The join's writes: `entry`, the two locks' futex words, the payload's first word (`JoinOff`). -/
+def joinLim : List (Nat × Nat × Nat) := [(o0, 256, 264), (o0, 536, 540), (o0, 544, 548), (o0, 552, 560)]
+
+/-- The wake loop's next worker: the offset `81` plus `24`, its block `82` (`wAddr`'s). -/
+def σW : List (Nat × Sym) :=
+  [(82, .bin .add .W64 (.bin .add .W64 (.var 70) (.bin .add .W64 (.lit 24) (.var 81))) (.lit 24)),
+    (81, .bin .add .W64 (.lit 24) (.var 81))]
+
+/-- From the publication to the wake loop: the workers (70, `Pool::workers`), the end (71,
+`24 (T - 1)`), the first worker's offset (81, `0`) and block (82). -/
+def σP : List (Nat × Sym) :=
+  [(82, .bin .add .W64 (.bin .add .W64 (.load o0 576 8) (.lit 0)) (.lit 24)),
+    (71, .bin .add .W64 (.lit 18446744073709551592) (.bin .add .W64 (.bin .shl .W64 (.load o0 584 8) (.lit 3))
+      (.bin .mul .W64 (.bin .shl .W64 (.load o0 584 8) (.lit 3)) (.lit 2)))),
+    (81, .lit 0), (70, .load o0 576 8)]
+
+/-- A parked worker: its thread (89, the word at `0` of its block) and parker word (83). -/
+def σK : List (Nat × Sym) := [(83, .bin .add .W64 (.load (o0 + 1) 0 8) (.lit 40)), (89, .load (o0 + 1) 0 8)]
+
+/-- **A leaf of the publication** (`c748`): the slow paths refuted by a condition (`lockC`,
+`panicC`), the panics' leaves RSP the local area's base, the edges to `drain` and to the wake loop
+(more than one worker) under the publication's writes. -/
+def ok748L (t : Nat) (l : Leaf) : Bool :=
+  (l.stop != .at 1045 || l.conds.contains (lockC 536, false)) &&
+  (l.stop != .at 1052 || l.conds.contains (panicC, true)) &&
+  ((l.stop != .at 8704 && l.stop != .at 8712) || l.S.reg .rsp == some (.ptr 8 0)) &&
+  (l.stop != .at 782 || edgeOk2 [] (c748 t) (c782 t) 26 l.S pubLim) &&
+  (l.stop != .at 1013 || (edgeOk2 σP (c748 t) (c1013 t) 26 l.S pubLim && l.conds.head? == some (twoC, true)))
+
+/-- **A leaf of the wake loop's head** (`c1013`): past the last worker to `drain`, else the next
+worker or, started and parked, its parker word. -/
+def ok1013L (t : Nat) (l : Leaf) : Bool :=
+  (l.stop != .at 782 || (edgeOk2 [] (c1013 t) (c782 t) 26 l.S [] && l.conds.head? == some (endC, true))) &&
+  (l.stop != .at 1013 || (edgeOk2 σW (c1013 t) (c1013 t) 26 l.S [] && l.conds.head? == some (endC, false))) &&
+  (l.stop != .at 1021 || (edgeOk2 σK (c1013 t) (c1021 t) 26 l.S [] && l.conds.head? == some (onceC, false)))
+
+/-- **A leaf of a parked worker** (`c1021`): its parker word exchanged with `1`, then the next worker,
+`drain`, or a futex wake (`syscall(202, parker, 129, 1)`). -/
+def ok1021L (t : Nat) (l : Leaf) : Bool :=
+  (l.stop != .at 782 || (edgeOk2 [] (c1021 t) (c782 t) 26 l.S [(o0 + 1, 0, 4)] && l.conds.head? == some (endC, true))) &&
+  (l.stop != .at 1013 ||
+    (edgeOk2 σW (c1021 t) (c1013 t) 26 l.S [(o0 + 1, 0, 4)] && l.conds.head? == some (endC, false))) &&
+  (l.stop != .call "syscall" 1032 ||
+    (callOk2 [] [] [] (c1021 t) (c1032 t) 26 l.S [(9, 0, 8), (o0 + 1, 0, 4)] [] [] &&
+      l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.lit 202) && l.S.reg .rdx == some (.lit 129)))
+
+/-- **A leaf after a futex wake** (`c1032`): the next worker or `drain`. -/
+def ok1032L (t : Nat) (l : Leaf) : Bool :=
+  (l.stop != .at 782 || (edgeOk2 [] (c1032 t) (c782 t) 26 l.S [] && l.conds.head? == some (endC, true))) &&
+  (l.stop != .at 1013 || (edgeOk2 σW (c1032 t) (c1013 t) 26 l.S [] && l.conds.head? == some (endC, false)))
+
+/-- **`drain`'s call** (`c782`): RDI the pool, its counter the call's range. -/
+def ok782L (t : Nat) (l : Leaf) : Bool :=
+  l.stop != .call "_RNvCsbEINLP2WzYj_8parallel5drain" 787 ||
+    (callOk2 [] [] [] (c782 t) (c787 t) 26 l.S [(9, 0, 8)] [(o0, 128, 136)] [] &&
+      l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.var 69))
+
+/-- **After `drain`** (`c787`): to the join. -/
+def ok787L (t : Nat) (l : Leaf) : Bool := l.stop != .at 790 || edgeOk2 [] (c787 t) (c790 t) 26 l.S []
+
+/-- **A leaf of the join** (`c790`): the slow paths refuted (`lockC`, `panicC`), the panics' leaves
+RSP the local area's base, the edge to `c853` under the join's writes. -/
+def ok790L (t : Nat) (l : Leaf) : Bool :=
+  (l.stop != .at 1062 || l.conds.contains (lockC 544, false)) &&
+  ((l.stop != .at 1068 && l.stop != .at 1100 && l.stop != .at 1109) || l.conds.contains (panicC, true)) &&
+  ((l.stop != .at 8722 && l.stop != .at 8911) || l.S.reg .rsp == some (.ptr 8 0)) &&
+  (l.stop != .at 853 || edgeOk2 [] (c790 t) (c853 t) 26 l.S joinLim)
 
 /-! ## The refuted stops -/
 

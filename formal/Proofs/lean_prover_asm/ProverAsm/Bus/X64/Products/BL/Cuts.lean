@@ -303,17 +303,34 @@ def envW : List Write :=
     ⟨8, 1816, 8, .lit 512⟩, ⟨8, 1808, 8, .var 60⟩, ⟨8, 2944, 8, .ptr 8 1728⟩, ⟨8, 1736, 8, nL⟩, ⟨8, 1728, 8, .var 61⟩]
 
 /-- A dispatch's cut: `IN_TASK`'s byte `task` (set but at `c704`), with `pool` the pool (`o0`, 69,
-dirty: the dispatch's shared memory, `Hp`'s, neither the outer memory nor the runtime's) and a
-worker's bytes `ex` (`o0 + 1`). -/
+dirty: the dispatch's shared memory, `Hp`'s, neither the outer memory nor the runtime's), its words
+`pw` and a worker's bytes `ex` (`o0 + 1`, born `exB`). -/
 def dispC (t i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (pool : Bool := true)
-    (ex : List (Nat × Nat) := []) (exA : List (Sym × Nat × Int) := []) (ret : Nat := 0)
-    (task : Sym := .lit 1) : Cut2 :=
-  cB t i regs (lvN ++ envW ++ ws) (rs := (if pool then [(69, 640)] else []) ++ ex)
-    (al := (if pool then [(.var 69, o0, 0)] else []) ++ exA)
+    (pw : List Write := []) (ex : List (Nat × Nat) := []) (exA : List (Sym × Nat × Int) := [])
+    (exB : List Nat := []) (ret : Nat := 0) (task : Sym := .lit 1) : Cut2 :=
+  cB t i regs (lvN ++ envW ++ ws ++ pw) (rs := (if pool then [(69, 640)] else []) ++ ex)
+    (al := (if pool then [(.var 69, o0, 0)] else []) ++ exA) (born := exB)
     (dirty := if pool then [(o0, 0, 640)] else []) (ret := ret) (task := task)
 
 /-- The dispatch's frame words: the pool, its dispatch lock, the poison flag. -/
 def dW : List Write := [⟨8, 336, 8, .var 69⟩, ⟨8, 384, 8, .bin .add .W64 (.var 69) (.lit 536)⟩, ⟨8, 304, 4, .lit 0⟩]
+
+/-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call, R15 on the pool's path). -/
+def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
+
+/-- The published job (`Pool::job`): the closure's data (the local area's 992), `next_level`'s
+vtable, the chunks' count. -/
+def jobW : List Write :=
+  [⟨o0, 512, 8, .ptr 8 992⟩, ⟨o0, 520, 8, .label ".Lanon.fa7bb112913a791c48da4d7d7df50f96.20"⟩, ⟨o0, 528, 8, tasksS⟩]
+
+/-- The pool after the publication: the job, the counter, `entry` and `exited` `0`, the dispatch
+lock taken. -/
+def pubW : List Write :=
+  jobW ++ [⟨o0, 128, 8, .lit 0⟩, ⟨o0, 256, 8, .lit 0⟩, ⟨o0, 384, 8, .lit 0⟩, ⟨o0, 536, 4, .lit 1⟩]
+
+/-- The pool after `drain` (which moves the counter): the job, `entry` and `exited` `0`, the
+dispatch lock taken. -/
+def joinW : List Write := jobW ++ [⟨o0, 256, 8, .lit 0⟩, ⟨o0, 384, 8, .lit 0⟩, ⟨o0, 536, 4, .lit 1⟩]
 def kD : List (Reg64 × Sym) := [(.r12, nxS), (.r13, nL)]
 
 /-- The dispatch (`c678`'s `≥ 8192` branch, directive 704): RAX `IN_TASK`'s address, its byte clear. -/
@@ -321,8 +338,6 @@ def c704 (t : Nat) : Cut2 :=
   dispC t 704 [(.rax, .ptr 24 0), (.r12, nxS), (.r13, nL), (.r14, .var 44)] [] (pool := false) (ret := 723)
     (task := .lit 0)
 
-/-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call, R15 on the pool's path). -/
-def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
 
 /-- After `POOL`'s word is read (`.LBB384_93`): RDX the pool (69), R15 the chunks' count. -/
 def c748 (t : Nat) : Cut2 := dispC t 748 ([(.rdx, .var 69), (.r14, .var 44), (.r15, tasksS)] ++ kD) []
@@ -333,26 +348,27 @@ def c723 (t : Nat) : Cut2 := dispC t 723 ((.r14, .var 44) :: kD) [] (pool := fal
 /-- The wake loop's head (`.LBB384_124`): RBX the workers (70), R14 the offset (81), R15 the end
 (71), the worker `R14 / 24 + 1` (`o0 + 1`, 82). -/
 def c1013 (t : Nat) : Cut2 :=
-  dispC t 1013 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71)] ++ kD) dW
+  dispC t 1013 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71)] ++ kD) dW (pw := pubW)
     (ex := [(82, 17)]) (exA := [(.bin .add .W64 (.var 70) (.var 81), o0 + 1, -24)])
 
 /-- A parked, started worker: its thread (89), its parker word (`o0 + 1`, 83). -/
 def c1021 (t : Nat) : Cut2 :=
-  dispC t 1021 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71), (.rsi, .var 89)] ++ kD) dW
-    (ex := [(83, 4)]) (exA := [(.var 89, o0 + 1, -40)]) (ret := 1032)
+  dispC t 1021 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71), (.rsi, .var 89)] ++ kD) dW (pw := pubW)
+    (ex := [(83, 4)]) (exA := [(.var 89, o0 + 1, -40)]) (exB := [o0 + 1]) (ret := 1032)
 
 /-- After the futex wake. -/
-def c1032 (t : Nat) : Cut2 := dispC t 1032 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71)] ++ kD) dW
+def c1032 (t : Nat) : Cut2 :=
+  dispC t 1032 ([(.rbx, .var 70), (.r14, .var 81), (.r15, .var 71)] ++ kD) dW (pw := pubW)
 
 /-- `.LBB384_98`: `drain` of the pool's jobs (its call at 786). -/
-def c782 (t : Nat) : Cut2 := dispC t 782 kD dW (ret := 787)
+def c782 (t : Nat) : Cut2 := dispC t 782 kD dW (pw := pubW) (ret := 787)
 
 /-- After `drain`. -/
-def c787 (t : Nat) : Cut2 := dispC t 787 ((.r14, .var 69) :: kD) dW
+def c787 (t : Nat) : Cut2 := dispC t 787 ((.r14, .var 69) :: kD) dW (pw := joinW)
 
-/-- The pending count's loop (`.LBB384_100`): RAX its last value (108). -/
+/-- The join (`.LBB384_100`, closing `entry`): RAX `entry`, `0` after `drain` (`joinW`). -/
 def c790 (t : Nat) : Cut2 :=
-  dispC t 790 ([(.rax, .var 108), (.rdx, two63), (.r14, .var 69)] ++ kD) dW (ret := 1094)
+  dispC t 790 ([(.rax, .lit 0), (.rdx, two63), (.r14, .var 69)] ++ kD) dW (pw := joinW) (ret := 1094)
 
 /-- The wait for the workers (`.LBB384_102`): RAX the claims (86). -/
 def c801 (t : Nat) : Cut2 := dispC t 801 ([(.rax, .var 86), (.r14, .var 69)] ++ kD) dW (ret := 1094)

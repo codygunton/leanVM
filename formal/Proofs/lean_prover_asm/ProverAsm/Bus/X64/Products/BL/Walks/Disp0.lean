@@ -90,6 +90,18 @@ theorem ok704_0 : ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).a
     ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).any (·.stop == .call tramp5 723) = true := by
   decide +kernel
 
+/-- **The pool's path's leaves** (`ok748L` to `ok790L`): the publication, the wake loop, `drain`
+and the join, each leaf's edge or refuted slow path. -/
+theorem okPool_0 :
+    ((run code jumpTargets stops (c748 0).i (c748 0).S).getD []).all (ok748L 0) &&
+    ((run code jumpTargets stops (c1013 0).i (c1013 0).S).getD []).all (ok1013L 0) &&
+    ((run code jumpTargets stops (c1021 0).i (c1021 0).S).getD []).all (ok1021L 0) &&
+    ((run code jumpTargets stops (c1032 0).i (c1032 0).S).getD []).all (ok1032L 0) &&
+    ((run code jumpTargets stops (c782 0).i (c782 0).S).getD []).all (ok782L 0) &&
+    ((run code jumpTargets stops (c787 0).i (c787 0).S).getD []).all (ok787L 0) &&
+    ((run code jumpTargets stops (c790 0).i (c790 0).S).getD []).all (ok790L 0) = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Products.BL

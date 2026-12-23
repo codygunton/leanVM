@@ -589,10 +589,11 @@ theorem LayersAt.hdr {lines : Nat → BitVec 64 × Nat} {σ : RtState} {d : Mach
 /-- **`OldBlk` across writes to the stack and off the heap** (`OffHeap`), from a cut's runtime facts
 (`RtB`) and `layers`' block (`Built`): the headers it reads are in the heap. -/
 theorem OldBlk.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Nat}
-    {σ : RtState} {g : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t σ g d)
+    {Pl : RtState → DataMem → Prop} {σ : RtState} {g : Nat → BitVec 64} {d d' : MachineData}
+    (hB : RtBP rt S σ0 m0 T sc a t Pl σ g d)
     {P : Array LeanVM.Parameters.E} {level : Nat} (hbl : Built σ0 m0 T sc.lines a σ d P a.D level (g 44))
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
-    (hR : ∀ x, W x → scratchRet m0 S x ∨ OffHeap σ0 m0 T pool wp cell sc a x)
+    (hR : ∀ x, W x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x)
     {b : BitVec 64 × Nat} (h : OldBlk σ0 T sc.lines a t g d' b) : OldBlk σ0 T sc.lines a t g d b := by
   have hH : ∀ y, (RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y) → ¬W y := fun y hy hr =>
     (hR y hr).elim (rtMemT_not_stack hpre hy) fun ho => ho.not_heap hy

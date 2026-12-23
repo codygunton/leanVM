@@ -184,7 +184,7 @@ theorem claim704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     exact hxd.big
   obtain ⟨cur, hlen, hst, hnok, hinv, hheap⟩ := disp_view hpre hS hAs hA (fun σ h => h.xn)
     (fun w hw => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hw))))))
+      (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hw)))))))
     (by omega) hend (task_not_rodata hpre rfl (R.cut3_task g) hpb.task)
   obtain ⟨w, hw, hwT⟩ := hw0
   have hl := hb.loc
