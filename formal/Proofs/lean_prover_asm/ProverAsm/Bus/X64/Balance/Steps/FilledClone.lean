@@ -210,7 +210,7 @@ theorem clone_loads {g : Nat → BitVec 64} {d : MachineData} {L1 Lf : List (Bit
       LeafBlockAt d.dmem (BitVec.ofNat 64 (xs.getD (j + 1) 0)) (tq (j + 1)) (bs.getD (j + 1) default) := by
   intro env
   have hrsA : c2169.rs = rsF ++ [(121, 88), (122, 88), (1029, 88)] := rfl
-  have hb := hW.1.2
+  have hb := hW.1.2.1
   have hj := hW.2.2.2.2.1
   have hxl : bs.length = xs.length := hb.1
   obtain ⟨hlb, hin, -, hti, htw⟩ := hb.2 (j + 1) (by omega)
@@ -354,7 +354,7 @@ theorem e2204_2205 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have hσ := leafOk_call_sigma rfl hok
   have hws := leafOk_call_ws rfl hok
   obtain ⟨-, -, -, -, -, -, w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, -, hC, -, hn0, h32, h33, -⟩ := hA.p
-  have htw := (hC.1.2.2 (j + 1) (by have := hC.1.2.1; have := hC.2.2.2.2.1; omega)).2.2.2.2
+  have htw := (hC.1.2.1.2 (j + 1) (by have := hC.1.2.1.1; have := hC.2.2.2.2.1; omega)).2.2.2.2
   rw [← getD_lt default (show j + 1 < bs.length from hC.2.2.2.2.1)] at htw
   unfold NoWrap at htw
   have hrdi : (reg st1.data .rdi).toNat = (g 33).toNat := by
@@ -396,7 +396,7 @@ theorem e2204_2205 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have g31 : g' 31 = reg st2.data .rax := gC_rax _ 31 _ _
   obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, hL, hC, hD, hn0, -, h33, h34, h35, h36, h37, h1001⟩ :=
     hq
-  have htw := (hC.1.2.2 (j + 1) (by have := hC.1.2.1; have := hC.2.2.2.2.1; omega)).2.2.2.2
+  have htw := (hC.1.2.1.2 (j + 1) (by have := hC.1.2.1.1; have := hC.2.2.2.2.1; omega)).2.2.2.2
   rw [← getD_lt default (show j + 1 < bs.length from hC.2.2.2.2.1)] at htw
   unfold NoWrap at htw
   have e33 : (g 33).toNat = 48 * (bs.getD (j + 1) default).terms.size := by rw [h33, toNat_ofNat_lt (by omega)]
@@ -481,7 +481,7 @@ theorem e2211_2212 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     fun _ h => h.imp_left fun h => ⟨_, h⟩
   · rintro σ L ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, hL, hC, -, hn0, -, -, h32, h33, -⟩
     have hjb : j + 1 < bs.length := hC.2.2.2.2.1
-    obtain ⟨-, hin, -, hti, htw⟩ := hC.1.2.2 (j + 1) hjb
+    obtain ⟨-, hin, -, hti, htw⟩ := hC.1.2.1.2 (j + 1) hjb
     rw [← getD_lt default hjb] at hti htw
     have hn48 : 48 * (bs.getD (j + 1) default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
     have e32 : (g 32).toNat = 48 * (bs.getD (j + 1) default).terms.size := by rw [h32, toNat_ofNat_lt hn48]
@@ -491,7 +491,7 @@ theorem e2211_2212 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   · rintro st2 σ σ' L L' ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, hL, hC, hD, hn0, hnz, h8, h32,
       h33, h35, h36, h37, h1001⟩ hL' hs2 hmov hk'
     have hjb : j + 1 < bs.length := hC.2.2.2.2.1
-    obtain ⟨hlb, -, -, -, htw⟩ := hC.1.2.2 (j + 1) hjb
+    obtain ⟨hlb, -, -, -, htw⟩ := hC.1.2.1.2 (j + 1) hjb
     rw [← getD_lt default hjb] at hlb htw
     have hn48 : 48 * (bs.getD (j + 1) default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
     have e32 : (g 32).toNat = 48 * (bs.getD (j + 1) default).terms.size := by rw [h32, toNat_ofNat_lt hn48]
@@ -566,7 +566,7 @@ theorem e2212_2217 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hup : ∀ {Y : List (BitVec 64 × Nat)}, (∀ y ∈ Y, y ∈ Lc ++ Ld ++ Lf ++ L1) → ∀ q, InBlk Y q →
       st'.data.dmem.get? q = st.data.dmem.get? q := fun hs q hq => hk q (inBlk_sub hs hq)
   have g121 : g' 121 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by rw [hg', hσ]; exact h32
-  obtain ⟨-, hin1, -, -, -⟩ := hC.1.2.2 (j + 1) hC.2.2.2.2.1
+  obtain ⟨-, hin1, -, -, -⟩ := hC.1.2.1.2 (j + 1) hC.2.2.2.2.1
   refine ⟨fun r b n h7 hb' => ?_, fun r r2 _ _ _ _ h7 h72 hne hb1 hb2 _ =>
       absurd ((only7 rfl h7 hb1).trans (only7 rfl h72 hb2).symm) hne, (fun _ hq => by cases hq),
     (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lc, Ld, Lf, L1, j, rfl,
@@ -592,7 +592,7 @@ theorem clone_onto {g : Nat → BitVec 64} {d : MachineData} {L1 Lf : List (BitV
     (hC : CloneC L1 Lf g d w i Ln ns p ks cap xs bs tq j) (h121 : g 121 = BitVec.ofNat 64 (xs.getD (j + 1) 0)) :
     (Sym.un (.zext .W8) .W32 (.load 7 80 1)).eval (c2217.envAt k g d) = ontoW (bs.getD (j + 1) default) := by
   have hjb : j + 1 < bs.length := hC.2.2.2.2.1
-  obtain ⟨hlb, -⟩ := hC.1.2.2 (j + 1) hjb
+  obtain ⟨hlb, -⟩ := hC.1.2.1.2 (j + 1) hjb
   rw [← getD_lt default hjb] at hlb
   refine onto_zext (show (c2217.envAt k g d).regions[7]? = some (g 121, 88) from region7 rfl g) ?_
   rw [h121]

@@ -36,12 +36,6 @@ def DeltaF (g : Nat → BitVec 64) (c2 : Nat) (b : LeafBlock) : Prop :=
     (g 1011).toNat = b.rows ∧ g 1002 = BitVec.ofNat 64 (limbW b.constPart 0) ∧
     g 1003 = BitVec.ofNat 64 (limbW b.constPart 1) ∧ g c2 = BitVec.ofNat 64 (limbW b.constPart 2)
 
-/-- A byte of blocks `L'`, all of them blocks of `L`, is a byte of blocks of `L`. -/
-theorem inBlk_sub {L L' : List (BitVec 64 × Nat)} (hs : ∀ x ∈ L', x ∈ L) {q : BitVec 64} (h : InBlk L' q) :
-    InBlk L q := by
-  obtain ⟨x, hx, h1, h2⟩ := h
-  exact ⟨x, hs x hx, h1, h2⟩
-
 /-- Blocks apart pairwise: a block of the middle part apart from those of the others. -/
 theorem apart_mid {A B C : List (BitVec 64 × Nat)} (h : (A ++ B ++ C).Pairwise fun x y => Apart x.1 x.2 y.1 y.2) :
     ∀ x ∈ B, ∀ y ∈ A ++ C, Apart x.1 x.2 y.1 y.2 := by
@@ -274,7 +268,7 @@ theorem pair_loads {g : Nat → BitVec 64} {d : MachineData} {L1 Lf : List (BitV
         ((c2169.envAt k g d).load 9 (56 + 8 * q) 8) = BitVec.ofNat 64 (limbW (deltaOf bs j).constPart q) := by
   set env := c2169.envAt k g d with henv
   have hrsA : c2169.rs = rsF ++ [(121, 88), (122, 88), (1029, 88)] := rfl
-  have hb := hW.1.2
+  have hb := hW.1.2.1
   have hj := hW.2.2.2.2.1
   have h29 := hW.2.2.2.2.2.2
   have hxl : bs.length = xs.length := hb.1

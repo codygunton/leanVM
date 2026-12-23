@@ -58,7 +58,7 @@ theorem DeltaC.nowrap {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} 
     (h : DeltaC L1 Lf g d w i Ln ns p ks cap xs bs tq j t) :
     NoWrap (tq (j + 1)) (48 * (bs.getD (j + 1) default).terms.size) ∧ tq (j + 1) ≠ 0 := by
   obtain ⟨⟨hG, -, -, -, hj, -, -⟩, -⟩ := h
-  obtain ⟨hlb, -, -, -, hnw⟩ := hG.2.2 (j + 1) hj
+  obtain ⟨hlb, -, -, -, hnw⟩ := hG.2.1.2 (j + 1) hj
   obtain ⟨-, -, -, -, -, -, hp0, -⟩ := hlb.1.1
   rw [← getD_lt default hj] at hnw
   exact ⟨hnw, hp0⟩

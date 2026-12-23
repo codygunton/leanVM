@@ -27,7 +27,7 @@ theorem left_lt {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : Machi
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (hG : GS' L g d w i Ln ns p ks cap xs bs tq)
     (j : Nat) : bs.length - j < 2 ^ 64 := by
-  obtain ⟨⟨-, -, -, -, hle, h63, -⟩, hb⟩ := hG
+  obtain ⟨⟨-, -, -, -, hle, h63, -⟩, hb, -⟩ := hG
   have := hb.1
   omega
 
@@ -91,7 +91,7 @@ theorem e1985_1993 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     omega
   have g114 : g' 114 = off (g 1020) (8 * (j + 1)) := by rw [hg', hσ]; exact h13
   -- region 7: `group[j + 1]`'s slot and the next, in the group's buffer
-  obtain ⟨⟨L2, hL1, -, -, hle, h63, hnwb, -⟩, hb⟩ := id hG
+  obtain ⟨⟨L2, hL1, -, -, hle, h63, hnwb, -⟩, hb, -⟩ := id hG
   have hxl := hb.1
   have hb0 : (g 1020, 8 * cap) ∈ L := by rw [hL, hL1]; simp
   unfold NoWrap at hnwb

@@ -252,7 +252,7 @@ theorem WinC.slot {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d :
     {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} {j : Nat}
     (h : WinC L1 Lf g d w i Ln ns p ks cap xs bs tq j) : InL L1 (off (g 1020) (8 * (j + 1))) 8 := by
   obtain ⟨hG, -, -, -, hj, -, -⟩ := h
-  have hxl : bs.length = xs.length := hG.2.1
+  have hxl : bs.length = xs.length := hG.2.1.1
   obtain ⟨L2, hL1, -, -, hle, -, hnwb, -⟩ := hG.1
   unfold NoWrap at hnwb
   exact ⟨(g 1020, 8 * cap), by rw [hL1]; simp, by dsimp only; rw [off_toNat (by omega)]; omega,
@@ -387,7 +387,7 @@ theorem DeltaC.term {L1 Lf : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d
     TermAt d.dmem (off (tq (j + 1)) (48 * t)) (uT bs j t) ∧ InL L1 (off (tq (j + 1)) (48 * t)) 48 := by
   obtain ⟨⟨hG, -, -, -, hj, -, -⟩, -, -, ht, -⟩ := h
   have hj1 : j + 1 < bs.length := hj
-  obtain ⟨hlb, -, -, hti, htw⟩ := hG.2.2 (j + 1) hj1
+  obtain ⟨hlb, -, -, hti, htw⟩ := hG.2.1.2 (j + 1) hj1
   rw [← getD_lt default hj1] at hlb hti htw
   have hu : uT bs j t = (bs.getD (j + 1) default).terms[t] := by
     unfold uT Array.getD

@@ -349,7 +349,7 @@ theorem e1936_1958 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     have := hG.2.2
     rw [h1] at this
     exact (ofNat_inj (by omega) (by omega) this).symm
-  have hb1 : bs.length = 1 := by rw [hG.1.2.1, hx1]
+  have hb1 : bs.length = 1 := by rw [hG.1.2.1.1, hx1]
   have hfo : filledOf bs = [bs.getD 0 default] := by
     rw [← filledOf_take_one (by omega), List.take_of_length_le (by rw [filledOf_length]; omega)]
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
@@ -399,14 +399,14 @@ theorem e1936_1993 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       absurd ((only7 rfl h7 hb).trans (only7 rfl h72 hb2).symm) hne, (fun _ hq => by cases hq),
     (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lt ++ [(g 112, 88)], L1, 0, hL,
     hG.1.keep (fun j hj => hkp j (by simp [keep1936G, gsG]; exact .inl hj)) (fun _ _ => rfl),
-    (hkp 1012 (by simp [keep1936G])).trans hG.2.1, ?_, by rw [hg', hσ]; rfl, by rw [hG.1.2.1]; omega,
+    (hkp 1012 (by simp [keep1936G])).trans hG.2.1, ?_, by rw [hg', hσ]; rfl, by rw [hG.1.2.1.1]; omega,
     by rw [g114, hkp 1020 (by simp [keep1936G, gsG, gsG']), Nat.mul_zero, off, BitVec.add_zero],
-    by rw [hg', hσ]; rfl, by rw [hkp 1076 (by simp [keep1936G, gsG]), hG.2.2, hG.1.2.1]; rfl⟩
+    by rw [hg', hσ]; rfl, by rw [hkp 1076 (by simp [keep1936G, gsG]), hG.2.2, hG.1.2.1.1]; rfl⟩
   · obtain rfl := only7 rfl h7 hb
     rw [region7 hrs, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     exact ⟨(g 1020, 8 * cap), by rw [hL, hL1]; simp, by rw [g114], by rw [g114]; dsimp only; omega⟩
-  · rw [filledOf_take_one (by rw [hG.1.2.1]; omega), show g' 1261 = g 112 by
+  · rw [filledOf_take_one (by rw [hG.1.2.1.1]; omega), show g' 1261 = g 112 by
       rw [hg', hσ]
       show (c1936.envAt k g st.data).base 8 + BitVec.ofInt 64 0 = _
       rw [Env.base_eq (region78 hrsA g).2]
@@ -441,7 +441,7 @@ theorem e1993_1995 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hnwf : ∀ x ∈ Lf, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1
   obtain ⟨hV, hb⟩ := hG
   have hel : ElemsAt UsizeAt 8 st.data.dmem (g 1020) xs := by obtain ⟨-, -, -, -, -, -, -, he⟩ := hV; exact he
-  have hxl : bs.length = xs.length := hb.1
+  have hxl : bs.length = xs.length := hb.1.1
   have hb7 : (c1993.envAt k g st.data).base 7 = off (g 1020) (8 * j) := by
     rw [Env.base_eq (region7 hrsA g), h114]
   have l0 : (c1993.envAt k g st.data).load 7 0 8 = BitVec.ofNat 64 (xs.getD j 0) := by
@@ -455,8 +455,8 @@ theorem e1993_1995 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     exact hel (j + 1) (by omega)
   have g115 : g' 115 = BitVec.ofNat 64 (xs.getD j 0) := by rw [hg', hσ]; exact l0
   have g116 : g' 116 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by rw [hg', hσ]; exact l8
-  obtain ⟨-, hin0, -, -, -⟩ := hb.2 j (by omega)
-  obtain ⟨-, hin1, -, -, -⟩ := hb.2 (j + 1) (by omega)
+  obtain ⟨-, hin0, -, -, -⟩ := hb.1.2 j (by omega)
+  obtain ⟨-, hin1, -, -, -⟩ := hb.1.2 (j + 1) (by omega)
   obtain ⟨e7, e8⟩ := region78 hrs g'
   refine ⟨fun r b n h7 hb' => ?_, fun r r2 b n b2 n2 h7 h72 hne hb1 hb2 hro => ?_, (fun _ hq => by cases hq),
     (fun _ hq => by cases hq), w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, j, hL,
@@ -507,8 +507,8 @@ theorem e1995_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hup1 : ∀ q, InBlk L1 q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hupf : ∀ q, InBlk Lf q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hnwf : ∀ x ∈ Lf, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1
-  have hxl : bs.length = xs.length := hG.2.1
-  obtain ⟨hlb, -, -, -, -⟩ := hG.2.2 j (by omega)
+  have hxl : bs.length = xs.length := hG.2.1.1
+  obtain ⟨hlb, -, -, -, -⟩ := hG.2.1.2 j (by omega)
   have hb7 : (c1995.envAt k g st.data).base 7 = BitVec.ofNat 64 (xs.getD j 0) := by
     rw [Env.base_eq (region78 hrsA g).1, h115]
   rw [← hb7] at hlb
@@ -517,7 +517,7 @@ theorem e1995_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rw [l16] at hz
     obtain ⟨⟨⟨c, -, -, hn, -⟩, -⟩, -⟩ := hlb
     exact ofNat_inj hn.1 (by decide) hz
-  obtain ⟨-, hin1, -, -, -⟩ := hG.2.2 (j + 1) (by omega)
+  obtain ⟨-, hin1, -, -, -⟩ := hG.2.1.2 (j + 1) (by omega)
   have g116 : g' 116 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := (hkp 116 (by simp)).trans h116
   refine ⟨fun r b n h7 hb' => ?_, fun r r2 _ _ _ _ h7 h72 hne hb1 hb2 _ =>
       absurd ((only7 rfl h7 hb1).trans (only7 rfl h72 hb2).symm) hne, (fun _ hq => by cases hq),
@@ -570,9 +570,9 @@ theorem e1995_2007 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hup1 : ∀ q, InBlk L1 q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hupf : ∀ q, InBlk Lf q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hnwf : ∀ x ∈ Lf, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1
-  have hxl : bs.length = xs.length := hG.2.1
+  have hxl : bs.length = xs.length := hG.2.1.1
   have hjb : j < bs.length := by omega
-  obtain ⟨hlb, -, -, -, htw⟩ := hG.2.2 j hjb
+  obtain ⟨hlb, -, -, -, htw⟩ := hG.2.1.2 j hjb
   have hb7 : (c1995.envAt k g st.data).base 7 = BitVec.ofNat 64 (xs.getD j 0) := by
     rw [Env.base_eq (region78 hrsA g).1, h115]
   have hb8 : (c1995.envAt k g st.data).base 8 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by
@@ -615,8 +615,8 @@ theorem e2007_2008 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have hws := leafOk_call_ws rfl hok
   obtain ⟨-, -, -, -, -, -, w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, j, -, hG, -, -, -, hj, -, -, -, hn0, h31,
     h32, -⟩ := hA.p
-  have htw := (hG.2.2 j (by have := hG.2.1; omega)).2.2.2.2
-  rw [← getD_lt default (show j < bs.length by have := hG.2.1; omega)] at htw
+  have htw := (hG.2.1.2 j (by have := hG.2.1.1; omega)).2.2.2.2
+  rw [← getD_lt default (show j < bs.length by have := hG.2.1.1; omega)] at htw
   unfold NoWrap at htw
   have hrdi : (reg st1.data .rdi).toNat = (g 32).toNat := by
     rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _ (leafOk_call_arg hok (r := .rdi) (v := .var 32) (by simp))]
@@ -656,8 +656,8 @@ theorem e2007_2008 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   have g31 : g' 31 = reg st2.data .rax := gC_rax _ 31 _ _
   obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, j, hL, hG, h12, hF, h62, hj, h13, h76, h29, hn0, -, h32, h33,
     h34, h35, h36⟩ := hq
-  have htw := (hG.2.2 j (by have := hG.2.1; omega)).2.2.2.2
-  rw [← getD_lt default (show j < bs.length by have := hG.2.1; omega)] at htw
+  have htw := (hG.2.1.2 j (by have := hG.2.1.1; omega)).2.2.2.2
+  rw [← getD_lt default (show j < bs.length by have := hG.2.1.1; omega)] at htw
   unfold NoWrap at htw
   have e32 : (g 32).toNat = 48 * (bs.getD j default).terms.size := by rw [h32, toNat_ofNat_lt (by omega)]
   have hup1 : ∀ q, InBlk L1 q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
@@ -750,7 +750,7 @@ theorem e2016_2017 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   · rintro σ L ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, j, hL, hG, -, -, -, hj, -, -, -, hn0, -, -, -, -, h33,
       h32, -⟩
     have hjb : j < bs.length := by omega
-    obtain ⟨-, -, -, hin, htw⟩ := hG.2.2 j hjb
+    obtain ⟨-, -, -, hin, htw⟩ := hG.2.1.2 j hjb
     rw [← getD_lt default hjb] at hin htw
     have hn48 : 48 * (bs.getD j default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
     have e32 : (g 32).toNat = 48 * (bs.getD j default).terms.size := by rw [h32, toNat_ofNat_lt hn48]
@@ -760,7 +760,7 @@ theorem e2016_2017 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   · rintro st2 σ σ' L L' ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, j, hL, hG, h12, hF, h62, hj, h13, h76, h29,
       hn0, hnz, h8, h35, h34, h33, h32, h35', h36, h31⟩ hL' hs2 hmov hk'
     have hjb : j < bs.length := by omega
-    obtain ⟨hlb, -, -, -, htw⟩ := hG.2.2 j hjb
+    obtain ⟨hlb, -, -, -, htw⟩ := hG.2.1.2 j hjb
     rw [← getD_lt default hjb] at hlb htw
     have hn48 : 48 * (bs.getD j default).terms.size < 2 ^ 64 := by have := htw; unfold NoWrap at this; omega
     have e32 : (g 32).toNat = 48 * (bs.getD j default).terms.size := by rw [h32, toNat_ofNat_lt hn48]
@@ -822,8 +822,8 @@ theorem e2017_2023 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hupd : ∀ q, InBlk Ld q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hnwf : ∀ x ∈ Lf, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1
   have g116 : g' 116 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by rw [hg', hσ]; exact h33
-  have hxl : bs.length = xs.length := hG.2.1
-  obtain ⟨-, hin1, -, -, -⟩ := hG.2.2 (j + 1) (by omega)
+  have hxl : bs.length = xs.length := hG.2.1.1
+  obtain ⟨-, hin1, -, -, -⟩ := hG.2.1.2 (j + 1) (by omega)
   have hD' : DeltaT Ld st'.data.dmem (g' 1035) (g' 1034).toNat (bs.getD j default).terms := by
     rw [hkp 1035 (by decide), hkp 1034 (by decide)]
     exact hD.keep (fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1) fun q hq => hk q (hupd q hq)

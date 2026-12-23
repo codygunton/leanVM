@@ -30,12 +30,13 @@ def shapesOf (ks : List (Nat × Nat)) : List (Nat × Nat) :=
     fun a b ↦ decide (a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2)))
 
 /-- **At the tasks' first `next`** (2280): the blocks' `(kappa, rows)` at `p` in a block of `L`; the tasks iterator at
-`g 33` over their shapes (each `kappa` below 64) and some groups, the shapes' and groups' buffers in blocks of `L`
-unless empty. -/
+`g 33` over their shapes (each `kappa` below 64) and groups, the shapes' and groups' buffers in blocks of `L`
+unless empty; the blocks the model's `lbs` (`LBsOf`), the groups the model's groups of the shapes. -/
 def Q2280 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ p ks groups it, KRAt d.dmem p ks ∧ InL L p (88 * ks.length) ∧ TasksItAt d.dmem (g 33) (shapesOf ks) groups it ∧
     (∀ sh ∈ shapesOf ks, sh.1 < 64) ∧ (shapesOf ks = [] ∨ InL L it.sp (16 * (shapesOf ks).length)) ∧
-    (groups = [] ∨ InL L it.gp (24 * groups.length))
+    (groups = [] ∨ InL L it.gp (24 * groups.length)) ∧
+    ∃ lbs, LBsOf L d.dmem p ks lbs ∧ groups = (shapesOf ks).map (Model.Bus.Leaves.group lbs)
 
 /-- The shapes of blocks none chunked. -/
 theorem shapesOf_nil {ks : List (Nat × Nat)} (h : ∀ j < ks.length, (ks.getD j (0, 0)).1 < 4) : shapesOf ks = [] := by
@@ -125,8 +126,9 @@ theorem e1584_2280 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hrs : c2280.rs = rsF ++ [] := (List.append_nil _).symm
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs (by decide) (by decide) (bx := []) (List.append_nil _).symm
     hok hl fun σ L hs' hreg hq => ?_
-  obtain ⟨p, ks, i, hsc, -, -, h31, -⟩ := hq
+  obtain ⟨p, ks, i, hsc, -, -, h31, hbg⟩ := hq
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [hm]; simpa using h0)
+  obtain ⟨lbs, hlb⟩ := (hbg.2.2.1.keep hk).lbsOf
   obtain ⟨⟨hnw, hkr⟩, hL, hi, hs⟩ := hsc.keep hk
   unfold NoWrap at hnw
   have hlen : i = ks.length := by
@@ -144,11 +146,12 @@ theorem e1584_2280 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rw [Env.base_eq hb0]
     rfl
   refine ⟨fun r b n h7 hb => (no_new rfl h7 hb).elim, fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new rfl h7 hb).elim,
-    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, [], ⟨BitVec.ofNat 64 8, BitVec.ofNat 64 8, 0, none⟩, ⟨hnw, hkr⟩, hL, ?_, ?_, .inl ?_, .inl rfl⟩
+    (fun _ hq => by cases hq), (fun _ hq => by cases hq), p, ks, [], ⟨BitVec.ofNat 64 8, BitVec.ofNat 64 8, 0, none⟩, ⟨hnw, hkr⟩, hL, ?_, ?_, .inl ?_, .inl rfl, lbs, hlb, ?_⟩
   · rw [hg33, shapesOf_nil hs]
     exact empty_it hl.1 hb0 (by decide) (by rw [hm]; exact hws)
   · rw [shapesOf_nil hs]; intro _ h; cases h
   · exact shapesOf_nil hs
+  · rw [shapesOf_nil hs]; rfl
 
 /-- **From the scan's head** (`c1584`): no bytes left, the tasks' first `next` with no shapes; else block `i` read. -/
 theorem step_c1584 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)

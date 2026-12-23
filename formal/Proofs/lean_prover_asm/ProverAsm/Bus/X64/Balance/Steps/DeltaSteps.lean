@@ -54,8 +54,8 @@ theorem e2023_2168 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hupf : ∀ q, InBlk Lf q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hupd : ∀ q, InBlk Ld q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
-  have hxl : bs.length = xs.length := hG.2.1
-  obtain ⟨hlb, -, -, -, -⟩ := hG.2.2 (j + 1) (by omega)
+  have hxl : bs.length = xs.length := hG.2.1.1
+  obtain ⟨hlb, -, -, -, -⟩ := hG.2.1.2 (j + 1) (by omega)
   have hb7 : (c2023.envAt k g st.data).base 7 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by
     rw [Env.base_eq (region7 hrsA g), h116]
   rw [← hb7] at hlb
@@ -134,9 +134,9 @@ theorem e2023_2034 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hupf : ∀ q, InBlk Lf q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hupd : ∀ q, InBlk Ld q → InBlk L q := fun q ⟨x, hx, h1, h2⟩ => ⟨x, by rw [hL]; simp [hx], h1, h2⟩
   have hnw : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
-  have hxl : bs.length = xs.length := hG.2.1
+  have hxl : bs.length = xs.length := hG.2.1.1
   have hj1 : j + 1 < bs.length := hj
-  obtain ⟨hlb, -, -, hti, htw⟩ := hG.2.2 (j + 1) hj1
+  obtain ⟨hlb, -, -, hti, htw⟩ := hG.2.1.2 (j + 1) hj1
   have hb7 : (c2023.envAt k g st.data).base 7 = BitVec.ofNat 64 (xs.getD (j + 1) 0) := by
     rw [Env.base_eq (region7 hrsA g), h116]
   rw [← hb7] at hlb

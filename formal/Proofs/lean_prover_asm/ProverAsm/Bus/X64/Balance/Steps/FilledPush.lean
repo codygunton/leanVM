@@ -104,7 +104,7 @@ theorem e2168_2169 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   set g' := gOf (sigmaOf c2168 c2169 lf.S) (c2168.envAt k g st.data) with hg'
   have hkp : ∀ q ∈ winCG ++ [31, 1013, 1020], g' q = g q := keepG hσ _ keep2168
   have hnw : ∀ x ∈ Ld ++ Lf ++ L1, NoWrap x.1 x.2 := fun x hx => (hs'.2.2.1.2 x hx).2.1.2.1
-  have hb := hW.1.2
+  have hb := hW.1.2.1
   have hj := hW.2.2.2.2.1
   have h29 := hW.2.2.2.2.2.2
   have hel : ElemsAt UsizeAt 8 st.data.dmem (g 1020) xs := by obtain ⟨-, -, -, -, -, -, -, he⟩ := hW.1.1; exact he

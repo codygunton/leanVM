@@ -67,14 +67,25 @@ def GroupsIn (d : DataMem) (gp : BitVec 64) (Ln : List (BitVec 64 × Nat)) (gs :
     UsizeAt d (off gp (24 * j)) cap ∧ UsizeAt d (off gp (24 * j + 8)) ptr.toNat ∧
     UsizeAt d (off gp (24 * j + 16)) gs[j].length ∧ 0 < gs[j].length ∧ FilledIn Ln d ptr cap gs[j]
 
+/-- **Shape `sh`'s blocks sorted by offset**: the model's group of `sh` before `filled` is built from them. -/
+def sortedOf (lbs : List LeafBlock) (sh : Nat × Nat) : List LeafBlock :=
+  (lbs.filter fun b ↦ (b.kappa, b.rows) = sh).mergeSort fun a b ↦ decide (a.offset ≤ b.offset)
+
+/-- **The model's first `i` groups** of the blocks `lbs` with `(kappa, rows)` `ks`: the groups of their first `i`
+shapes. -/
+def groupsOf (lbs : List LeafBlock) (ks : List (Nat × Nat)) (i : Nat) : List (List LeafBlock) :=
+  ((shapesOf ks).take i).map (Model.Bus.Leaves.group lbs)
+
 /-- **The groups' context**, shape `i` next: the shapes of the blocks `ks` at `p` (`ShapesP`) under the groups'
 blocks `Ln` and buffer, the groups' buffer (ghost 1006, 1143; 8-aligned, not wrapping) of capacity `w` (1142)
-holding the `i` groups before `gs` (`GroupsIn`); `i` (1018) below `w`. -/
+holding the `i` groups before `gs` (`GroupsIn`), the model's first `i` groups of the blocks `lbs` past it
+(`LBsOf`, `groupsOf`); `i` (1018) below `w`. -/
 def GCtx (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)
     (Ln : List (BitVec 64 × Nat)) (ns : List (List LeafBlock)) (p : BitVec 64) (ks : List (Nat × Nat)) : Prop :=
   ShapesP L (Ln ++ [(g 1006, 24 * w)]) g d w p ks ∧ i < w ∧ ns.length = i ∧ GroupsIn d.dmem (g 1006) Ln ns ∧
     NoWrap (g 1006) (24 * w) ∧ (g 1006).toNat % 8 = 0 ∧ g 1143 = g 1006 ∧ g 1142 = BitVec.ofNat 64 w ∧
-    g 1018 = BitVec.ofNat 64 i
+    g 1018 = BitVec.ofNat 64 i ∧ ∃ T lbs, L = Ln ++ [(g 1006, 24 * w)] ++ T ∧ LBsOf T d.dmem p ks lbs ∧
+      ns = groupsOf lbs ks i
 
 /-- The ghosts the groups' context reads. -/
 def gctxG : List Nat := [1006, 1014, 1018, 1023, 1080, 1082, 1083, 1084, 1142, 1143]
@@ -98,11 +109,12 @@ theorem GCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
     {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)}
     (h : GCtx L g d w i Ln ns p ks) (hg : ∀ j ∈ gctxG, g' j = g j)
     (hk : ∀ q, InBlk L q → d'.dmem.get? q = d.dmem.get? q) : GCtx L g' d' w i Ln ns p ks := by
-  obtain ⟨hsh, hi, hn, hgi, hnw, h8, h43, h42, h18⟩ := h
+  obtain ⟨hsh, hi, hn, hgi, hnw, h8, h43, h42, h18, T, lbs, hLT, hlb, hns⟩ := h
   have g1006 := hg 1006 (by decide)
   refine ⟨?_, hi, hn, ?_, by rw [g1006]; exact hnw, by rw [g1006]; exact h8,
     by rw [hg 1143 (by decide), g1006]; exact h43, by rw [hg 1142 (by decide)]; exact h42,
-    by rw [hg 1018 (by decide)]; exact h18⟩
+    by rw [hg 1018 (by decide)]; exact h18, T, lbs, by rw [g1006]; exact hLT,
+    hlb.keep fun q hq => hk q (by rw [hLT]; exact inBlk_sub (fun x hx => by simp [hx]) hq), hns⟩
   · rw [g1006]
     refine hsh.keep (fun j hj => hg j ?_) hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
@@ -182,6 +194,8 @@ theorem e1660_1817 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     show BinOp.apply .add .W64 (g 1084) (BitVec.ofNat 64 0) = g 1084
     rw [add_eq]
     exact BitVec.add_zero _
+  obtain ⟨L0', cap', hL', -, -, -, -, -, -, -, -, -, hbg'⟩ := id hsh'
+  obtain ⟨lbs, hlb⟩ := hbg'.2.2.1.lbsOf
   obtain ⟨L0, cap, hL, -, h63, -, hw0, hc, -, -, h1014, -⟩ := hsh
   have hnw : NoWrap (g 31) (24 * w) := (hs'.2.2.1.2 (g 31, 24 * w) (by rw [hL]; simp)).2.1.2.1
   refine ⟨fun r b n h7 hb => ?_, fun r r2 _ _ _ _ h7 h72 hne hb hb2 _ =>
@@ -189,7 +203,8 @@ theorem e1660_1817 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     w, 0, [], [], p, ks, ⟨by rw [g1006, List.nil_append]; exact hsh', hw0, rfl,
       ⟨fun _ hx => (List.not_mem_nil hx).elim, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, by rw [g1006]; exact hnw,
       by rw [g1006]; exact hal8 h31,
-      by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h1014, by rw [hg', hσ]; rfl⟩, g41,
+      by rw [hg', hσ]; rfl, by rw [hg', hσ]; exact h1014, by rw [hg', hσ]; rfl,
+      _, lbs, by rw [g1006, List.nil_append]; exact hL', hlb.mono fun x hx => List.mem_cons_of_mem _ hx, rfl⟩, g41,
     by rw [g108, g1084]; simp [off], by rw [hg', hσ]; rfl, by rw [show g' 1083 = g 1083 by rw [hg', hσ]; rfl]; exact h83⟩
   · obtain rfl := only7 rfl h7 hb
     rw [region7 rfl, Option.some.injEq, Prod.mk.injEq] at hb

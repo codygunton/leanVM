@@ -48,6 +48,12 @@ theorem InL.byte {L : List (BitVec 64 × Nat)} {b : BitVec 64} {n : Nat} (h : In
   unfold NoWrap at hnw
   exact ⟨x, hx, by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
 
+/-- A byte of blocks `L'`, all of them blocks of `L`, is a byte of blocks of `L`. -/
+theorem inBlk_sub {L L' : List (BitVec 64 × Nat)} (hs : ∀ x ∈ L', x ∈ L) {q : BitVec 64} (h : InBlk L' q) :
+    InBlk L q := by
+  obtain ⟨x, hx, h1, h2⟩ := h
+  exact ⟨x, hs x hx, h1, h2⟩
+
 /-! ## The blocks as the model has them -/
 
 /-- The `n` bytes from `b` in `d'` are those from `a` in `d`. -/
@@ -153,23 +159,65 @@ theorem LBsAt.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64
   obtain ⟨hp, hnw, lbs, tps, hks, hb⟩ := h
   exact ⟨m hp, hnw, lbs, tps, hks, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
 
+open ProverAsm.Contract.Bus.Callees (LeafBlockAt) in
+/-- **The blocks' `LeafBlock`s are `lbs`**: `LBsAt` with the model's blocks named. -/
+def LBsOf (L : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (ks : List (Nat × Nat))
+    (lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock) : Prop :=
+  InL L p (88 * ks.length) ∧ NoWrap p (88 * ks.length) ∧ lbs.map (fun b => (b.kappa, b.rows)) = ks ∧
+    ∃ tps : Nat → BitVec 64, ∀ j (h : j < lbs.length),
+      LeafBlockAt d (off p (88 * j)) (tps j) lbs[j] ∧ (0 < lbs[j].terms.size → InL L (tps j) (48 * lbs[j].terms.size)) ∧
+        NoWrap (tps j) (48 * lbs[j].terms.size)
+
+/-- The blocks' `LeafBlock`s, named. -/
+theorem LBsAt.lbsOf {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
+    (h : LBsAt L d p ks) : ∃ lbs, LBsOf L d p ks lbs := by
+  obtain ⟨hL, hnw, lbs, tps, hks, hb⟩ := h
+  exact ⟨lbs, hL, hnw, hks, tps, hb⟩
+
+theorem LBsOf.lbsAt {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
+    {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs) : LBsAt L d p ks := by
+  obtain ⟨hL, hnw, hks, tps, hb⟩ := h
+  exact ⟨hL, hnw, lbs, tps, hks, hb⟩
+
+theorem LBsOf.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
+    {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs)
+    (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : LBsOf L d' p ks lbs := by
+  obtain ⟨hL, hnw, hks, tps, hb⟩ := h
+  have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
+  refine ⟨hL, hnw, hks, tps, fun j hj => ?_⟩
+  obtain ⟨hlb, hin, hnw'⟩ := hb j hj
+  refine ⟨lb_agree hlb ((hL.agree hnw hk).sub (by rw [← hn]; omega)) ?_, hin, hnw'⟩
+  rcases Nat.eq_zero_or_pos lbs[j].terms.size with h0 | h0
+  · intro _ ho
+    rw [h0] at ho
+    omega
+  · exact (hin h0).agree hnw' hk
+
+theorem LBsOf.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
+    {lbs : List ProverAsm.Model.Bus.Leaves.LeafBlock} (h : LBsOf L d p ks lbs) (hL : ∀ x ∈ L, x ∈ L') :
+    LBsOf L' d p ks lbs := by
+  have m : ∀ {b n}, InL L b n → InL L' b n := fun ⟨x, hx, h1, h2⟩ => ⟨x, hL x hx, h1, h2⟩
+  obtain ⟨hp, hnw, hks, tps, hb⟩ := h
+  exact ⟨m hp, hnw, hks, tps, fun j hj => ⟨(hb j hj).1, fun h0 => m ((hb j hj).2.1 h0), (hb j hj).2.2⟩⟩
+
 /-- **The blocks' `Vec` in the frame**: its buffer `p` at `656(%rsp)` (ghost 1082), its length at `664(%rsp)`
-(1083); the blocks as the model has them, in blocks of `L` (`LBsAt`). -/
+(1083); the blocks as the model has them, in blocks of `L` (`LBsAt`), each `kappa` below 64 (a bounded layout's,
+which `tasks`' `next` needs). -/
 def BlkG (L : List (BitVec 64 × Nat)) (d : DataMem) (g : Nat → BitVec 64) (p : BitVec 64)
     (ks : List (Nat × Nat)) : Prop :=
-  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length ∧ LBsAt L d p ks
+  g 1082 = p ∧ g 1083 = BitVec.ofNat 64 ks.length ∧ LBsAt L d p ks ∧ ∀ x ∈ ks, x.1 < 64
 
 /-- The blocks' `Vec` in the frame, under ghosts that read `1082` and `1083` as they were, where memory agrees on
 the blocks' bytes. -/
 theorem BlkG.keep {L : List (BitVec 64 × Nat)} {d d' : DataMem} {g g' : Nat → BitVec 64} {p : BitVec 64}
     {ks : List (Nat × Nat)} (h : BlkG L d g p ks) (h1 : g' 1082 = g 1082) (h2 : g' 1083 = g 1083)
     (hk : ∀ q, InBlk L q → d'.get? q = d.get? q) : BlkG L d' g' p ks :=
-  ⟨h1.trans h.1, h2.trans h.2.1, h.2.2.keep hk⟩
+  ⟨h1.trans h.1, h2.trans h.2.1, h.2.2.1.keep hk, h.2.2.2⟩
 
 /-- The blocks' `Vec` in the frame, in more blocks. -/
 theorem BlkG.mono {L L' : List (BitVec 64 × Nat)} {d : DataMem} {g : Nat → BitVec 64} {p : BitVec 64}
     {ks : List (Nat × Nat)} (h : BlkG L d g p ks) (hL : ∀ x ∈ L, x ∈ L') : BlkG L' d g p ks :=
-  ⟨h.1, h.2.1, h.2.2.mono hL⟩
+  ⟨h.1, h.2.1, h.2.2.1.mono hL, h.2.2.2⟩
 
 /-- **At the scan's head** (1584): R12 (ghost 32) at block `i`, R13 (33) past the last, RAX (31) the bytes left. -/
 def Q1584 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>

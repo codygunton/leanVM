@@ -29,7 +29,8 @@ the blocks `L0`; `filled` (capacity, buffer, length at `272(%rsp)`, ghosts 1034 
 blocks `bs`, at least one, in the blocks `Lf`. -/
 def Q1798 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ w i Ln ns p ks bs Lf L0, L = Lf ++ L0 ∧ GCtx L0 g d w i Ln ns p ks ∧
-    FilledIn Lf d.dmem (g 1035) (g 1034).toNat (filledOf bs) ∧ g 1036 = BitVec.ofNat 64 bs.length ∧ 0 < bs.length
+    FilledIn Lf d.dmem (g 1035) (g 1034).toNat (filledOf bs) ∧ g 1036 = BitVec.ofNat 64 bs.length ∧ 0 < bs.length ∧
+    GLink L0 d.dmem (Ln ++ [(g 1006, 24 * w)]) ns p ks i bs
 
 /-- **The group's `Vec<&LeafBlock>`'s buffer freed** (1970): as at 1798. -/
 def Q1970 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := Q1798
@@ -39,7 +40,7 @@ def Q1970 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 def Q1969 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ L g d =>
   ∃ w i Ln ns p ks bs Lf L0, L = Lf ++ (g 31, 8 * (g 1012).toNat) :: L0 ∧ GCtx L0 g d w i Ln ns p ks ∧
     FilledIn Lf d.dmem (g 1035) (g 1034).toNat (filledOf bs) ∧ g 1036 = BitVec.ofNat 64 bs.length ∧
-    0 < bs.length ∧ (g 31, 8 * (g 1012).toNat) ∉ Lf
+    0 < bs.length ∧ (g 31, 8 * (g 1012).toNat) ∉ Lf ∧ GLink L0 d.dmem (Ln ++ [(g 1006, 24 * w)]) ns p ks i bs
 
 /-- **The groups' slot `i`** (1803): as at 1798; `filled`'s length in RCX (31), `i` in RDX (32), region 7 (ghost
 107) the groups' buffer's slot `i`, at its buffer (40) plus `24 i` (41 times 8). -/
@@ -47,7 +48,15 @@ def Q1803 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
   ∃ w i Ln ns p ks bs Lf L0, L = Lf ++ L0 ∧ GCtx L0 g d w i Ln ns p ks ∧
     FilledIn Lf d.dmem (g 1035) (g 1034).toNat (filledOf bs) ∧ g 31 = BitVec.ofNat 64 bs.length ∧
     0 < bs.length ∧ g 32 = BitVec.ofNat 64 i ∧ g 40 = g 1006 ∧ g 41 = BitVec.ofNat 64 (3 * i) ∧
-    g 107 = off (g 1006) (24 * i)
+    g 107 = off (g 1006) (24 * i) ∧ GLink L0 d.dmem (Ln ++ [(g 1006, 24 * w)]) ns p ks i bs
+
+/-- **The model's groups, one more**: shape `i`'s group is `filled` of its blocks sorted by offset. -/
+theorem groupsOf_succ (lbs : List LeafBlock) {ks : List (Nat × Nat)} {i : Nat} (hi : i < (shapesOf ks).length) :
+    groupsOf lbs ks (i + 1) = groupsOf lbs ks i ++ [filledOf (sortedOf lbs ((shapesOf ks).getD i (0, 0)))] := by
+  unfold groupsOf
+  rw [List.take_add_one, List.getElem?_eq_getElem hi, Option.toList_some, List.map_append, List.map_singleton,
+    group_eq, getD_lt (0, 0) hi]
+  rfl
 
 /-- The ghosts the groups' context and `filled` read. -/
 def doneG : List Nat := gctxG ++ [1034, 1035, 1036]
@@ -90,8 +99,11 @@ theorem e1958_1969 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine edge_step h hS hA hrs rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, hL, ⟨⟨L0, hL1, hC, hx0, hle, h63, -⟩, hb⟩, h12, hF, h62⟩ :=
-    hq
+  obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lf, L1, hL, ⟨⟨L0, hL1, hC, hx0, hle, h63, -⟩, hb,
+    T, lbs, hLT, hlb, hns, hbs⟩, h12, hF, h62⟩ := hq
+  have hLT0 : L0 = Ln ++ [(g 1006, 24 * w)] ++ T := by
+    rw [hL1] at hLT
+    simpa using hLT
   set g' := gOf (sigmaOf c1958 c1969 lf.S) (c1958.envAt k g st.data) with hg'
   have hkp : ∀ q ∈ gctxG ++ [1012, 1260, 1261, 1262], g' q = g q := keepG hσ _ (by decide)
   have e12 : (g' 1012).toNat = cap := by rw [hkp 1012 (by simp), h12, toNat_ofNat_lt (by omega)]
@@ -107,7 +119,9 @@ theorem e1958_1969 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       rw [show g' 1035 = g 1261 by rw [hg', hσ]; rfl, show g' 1034 = g 1260 by rw [hg', hσ]; rfl]
       exact hF.keep (fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1)
         (hup fun y hy => by rw [hL]; simp [hy]),
-    by rw [show g' 1036 = g 1262 by rw [hg', hσ]; rfl]; exact h62, by rw [hb.1]; exact hx0, fun hm => ?_⟩
+    by rw [show g' 1036 = g 1262 by rw [hg', hσ]; rfl]; exact h62, by rw [hb.1]; exact hx0, fun hm => ?_,
+    T, lbs, by rw [hkp 1006 (by simp [gctxG])]; exact hLT0,
+    hlb.keep (hup fun y hy => by rw [hL, hL1, hLT0]; simp [hy]), hns, hbs⟩
   have hap := hpr.2.2 _ hm _ List.mem_cons_self
   rw [g31, e12] at hm hap
   unfold Apart at hap
@@ -130,7 +144,7 @@ theorem e1969_1970 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     rw [hL]
     simp
   intro st2 σ σ' L hq hs2 hkeep
-  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h36, hpos, hnm⟩ := hq
+  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h36, hpos, hnm, hlk⟩ := hq
   have he : L.erase (g 31, 8 * (g 1012).toNat) = Lf ++ L0 := by
     rw [hL, List.erase_append_right _ hnm, List.erase_cons_head]
   rw [he] at hs2 hkeep ⊢
@@ -143,7 +157,7 @@ theorem e1969_1970 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     by
       rw [hg 1035, hg 1034]
       exact hF.keep (fun x hx => (hs2.2.2.1.2 x (by simp [hx])).2.1.2.1) (hup fun y hy => by simp [hy]),
-    by rw [hg 1036]; exact h36, hpos⟩
+    by rw [hg 1036]; exact h36, hpos, by rw [hg 1006]; exact hlk.keep (hup fun y hy => by simp [hy])⟩
 
 /-- **The group's buffer freed** (1970 to 1798). -/
 theorem e1970_1798 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
@@ -158,7 +172,7 @@ theorem e1970_1798 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine edge_step h hS hA hrs rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h36, hpos⟩ := hq
+  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h36, hpos, hlk⟩ := hq
   have hkp : ∀ q ∈ doneG, gOf (sigmaOf c1970 c1798 lf.S) (c1970.envAt k g st.data) q = g q := keepG hσ _ (by decide)
   have hup : ∀ {Y : List (BitVec 64 × Nat)}, (∀ y ∈ Y, y ∈ L) → ∀ q, InBlk Y q →
       st'.data.dmem.get? q = st.data.dmem.get? q := fun hs q hq => hk q (inBlk_sub hs hq)
@@ -169,7 +183,8 @@ theorem e1970_1798 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
       rw [hkp 1035 (by simp [doneG]), hkp 1034 (by simp [doneG])]
       exact hF.keep (fun x hx => (hs'.2.2.1.2 x (by rw [hL]; simp [hx])).2.1.2.1)
         (hup fun y hy => by rw [hL]; simp [hy]),
-    by rw [hkp 1036 (by simp [doneG])]; exact h36, hpos⟩
+    by rw [hkp 1036 (by simp [doneG])]; exact h36, hpos,
+    by rw [hkp 1006 (by simp [doneG, gctxG])]; exact hlk.keep (hup fun y hy => by rw [hL]; simp [hy])⟩
 
 /-- **The groups' slot `i`** (1798 to 1803): region 7 at the groups' buffer plus `24 i`. -/
 theorem e1798_1803 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
@@ -184,14 +199,16 @@ theorem e1798_1803 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   refine edge_step h hS hA (List.append_nil _).symm rfl hrs (by decide) (by decide) (List.append_nil _).symm hok
     hl fun σ L hs' hreg hq => ?_
   have hk := blk_kept h hS hA hreg hs'.2.2.1 hl.1 hw hlim (by unfold limOf; rw [leafOk_edge_ws hok]; rfl)
-  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h36, hpos⟩ := hq
+  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h36, hpos, hlk⟩ := hq
   set env := c1798.envAt k g st.data with henv
   set g' := gOf (sigmaOf c1798 c1803 lf.S) env with hg'
   have hkp : ∀ q ∈ doneG, g' q = g q := keepG hσ _ (by decide)
   have hup : ∀ {Y : List (BitVec 64 × Nat)}, (∀ y ∈ Y, y ∈ L) → ∀ q, InBlk Y q →
       st'.data.dmem.get? q = st.data.dmem.get? q := fun hs q hq => hk q (inBlk_sub hs hq)
   have hC' := hC.keep (fun q hq => hkp q (List.mem_append_left _ hq)) (hup fun y hy => by rw [hL]; simp [hy])
-  obtain ⟨hsh, hi, hn, -, hnwb, -, -, -, h18⟩ := hC
+  have hlk' := hlk.keep (d' := st'.data.dmem) (hup fun y hy => by rw [hL]; simp [hy])
+  rw [← hkp 1006 (by simp [doneG, gctxG])] at hlk'
+  obtain ⟨hsh, hi, hn, -, hnwb, -, -, -, h18, -⟩ := hC
   obtain ⟨T, hT, hshT⟩ := hsh.tail
   obtain ⟨L00, cap, -, -, h63, hw0, -⟩ := hshT
   have hgb : (g 1006, 24 * w) ∈ L := by rw [hL, hT]; simp
@@ -224,7 +241,7 @@ theorem e1798_1803 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
         (hup fun y hy => by rw [hL]; simp [hy]),
     by rw [show g' 31 = g 1036 by rw [hg', hσ]; rfl]; exact h36, hpos,
     by rw [show g' 32 = g 1018 by rw [hg', hσ]; rfl]; exact h18, by rw [g40, hkp 1006 (by simp [doneG, gctxG])], g41,
-    by rw [o107, hkp 1006 (by simp [doneG, gctxG])]⟩
+    by rw [o107, hkp 1006 (by simp [doneG, gctxG])], hlk'⟩
   rw [show c1803.aliases = [(mkAdd64 (.var 40) (mkBin .mul .W64 (.var 41) (.lit 8)), 7, 0)] from rfl,
     List.mem_singleton] at hq
   subst hq
@@ -248,8 +265,9 @@ theorem e1803_1817 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hrs : c1817.rs = rsF ++ [(108, 16)] := rfl
   refine edge_step h hS hA hrsA rfl hrs (by decide) (by decide) (List.append_nil _).symm hok hl
     fun σ L hs' hreg hq => ?_
-  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h31, hpos, h32, -, -, h107⟩ := hq
-  obtain ⟨hsh, hi, hn, hgi, hnwb, h8, h43, h42, h18⟩ := hC
+  obtain ⟨w, i, Ln, ns, p, ks, bs, Lf, L0, hL, hC, hF, h31, hpos, h32, -, -, h107, T0, lbs, hLT0, hlb, hns,
+    hbs⟩ := hq
+  obtain ⟨hsh, hi, hn, hgi, hnwb, h8, h43, h42, h18, -⟩ := hC
   obtain ⟨T, hT, hshT⟩ := hsh.tail
   obtain ⟨L00, cap, hT0, -, h63, hw0, -, hwc, hpr, -, h1014, -⟩ := id hshT
   set env := c1803.envAt k g st.data with henv
@@ -258,6 +276,9 @@ theorem e1803_1817 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
   have hnwL : ∀ x ∈ L, NoWrap x.1 x.2 := fun x hx => (hB.2 x hx).2.1.2.1
   set gb := (g 1006, 24 * w) with hgbd
   have hLs : L = (Lf ++ Ln ++ [gb]) ++ T := by rw [hL, hT]; simp
+  have hlb' : LBsOf T st.data.dmem p ks lbs := by
+    rw [List.append_cancel_left (hT.symm.trans hLT0)]
+    exact hlb
   have hgb : gb ∈ L := by rw [hLs]; simp
   unfold NoWrap at hnwb
   -- `i + 1` below `w`
@@ -371,7 +392,9 @@ theorem e1803_1817 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     ⟨ShapesP.of_tail (by rw [hLs, k1006]) (hshT.keep (fun q hq => ?_) (hkx fun y hy => by simp [hy])), hi1,
       by rw [List.length_append, hn]; rfl, by rw [k1006]; exact hG, by rw [k1006]; exact hnwb, by rw [k1006]; exact h8,
       by rw [hkp 1143 (by simp [gctxG]) (by decide), k1006]; exact h43,
-      by rw [hkp 1142 (by simp [gctxG]) (by decide)]; exact h42, g1018⟩, g41,
+      by rw [hkp 1142 (by simp [gctxG]) (by decide)]; exact h42, g1018, T, lbs,
+      by rw [hLs, k1006], hlb'.keep (hkx fun y hy => by simp [hy]),
+      by rw [groupsOf_succ lbs (by omega), hns, hbs]⟩, g41,
     by rw [g108, hkp 1084 (by simp) (by decide)],
     (show g' 31 = g 1083 by rw [hg', hσ]; rfl).trans (hkp 1083 (by simp [gctxG]) (by decide)).symm, by rw [hkp 1083 (by simp [gctxG]) (by decide)]; exact h83⟩
   · rw [show c1817.aliases = [(mkAdd64 (.var 1084) (mkBin .mul .W64 (.var 41) (.lit 1)), 7, 0)] from rfl,
