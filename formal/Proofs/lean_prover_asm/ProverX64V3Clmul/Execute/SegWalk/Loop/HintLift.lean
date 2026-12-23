@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.OpLift
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Rows
 public import ProverX64V3Clmul.Execute.SegRun.Frame
+public import ProverX64V3Clmul.Execute.SegWalk.Streams
 import ProverAsm.Heavy
 
 /-!
@@ -279,6 +280,18 @@ theorem hintFw_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact frameW_miss hR hl hnw hw hr hok.1 hok.2 hp
 
+omit [Kraken.Labels] in
+/-- **A hint handler's frame writes touch of `HintKeep` only `next_free`**, given
+`FwFreeIn hintKeepOffsNF` (`hint_postNF`'s `hfw`). -/
+theorem hintFwNF_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
+    (hl : FwFreeIn hintKeepOffsNF l = true) (hnw : NoWrap (c.R - 8#64) frameRegBytes)
+    {p : BitVec 64} (hw : frameW oc l p) (hk : HintKeep c p) : InRange (c.slot 524) 4 p :=
+  (hintKeep_nf hk).resolve_right fun hk' ↦ by
+    obtain ⟨r, hr, hp⟩ := hk'.offs
+    have hok := List.all_eq_true.1 hintKeepOffsNF_ok.1 r hr
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+    exact frameW_miss hR hl hnw hw hr hok.1 hok.2 hp
+
 end
 
 /-! ## The precondition -/
@@ -356,6 +369,13 @@ theorem HintPre.toHandler (P : HintPre c s i n hp sp h sid m) :
       fun p hpq hps ↦ by
         obtain ⟨j, hj, rfl⟩ := inRange_addr hpq
         exact (hro j hj).2.2.2 (by rw [c.win_eq]; exact hps)
+
+/-- **The loop's other copies of the program and the pc** at a hint handler's entry
+(`HintLocals2`, over `Ctx.hctx`): the program among the fixed locals (`88`), the pc among the
+iteration's (`12`). -/
+theorem HintPre.locals2 (P : HintPre c s i n hp sp h sid m) :
+    HintLocals2 m.dmem c.R c.ph.program.toNat s.r.pc :=
+  ⟨P.on.slots.1 (88, 8, c.ph.program.toNat) (by simp [slotWords]), P.iter.1⟩
 
 end
 
@@ -737,6 +757,7 @@ theorem hint_post (P : HintPre c s i n hp sp h sid m) {fw : BitVec 64 → Prop} 
 end
 
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.HintPre.toHandler
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.HintPre.locals2
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.opStep_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.On.rowsAt_of
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Loop.TakenAt.popped

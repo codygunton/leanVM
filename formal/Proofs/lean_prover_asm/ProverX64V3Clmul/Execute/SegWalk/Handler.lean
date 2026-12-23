@@ -106,12 +106,6 @@ theorem wordAt_val_eq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d
     (h' : WordAt d a n v') : v = v' :=
   h.2.symm.trans h'.2
 
-/-- A byte of the sites' header (the 40 bytes from `p + 32`) by its offset from `p`. -/
-theorem sites_hdr_off (p : BitVec 64) {k o j : Nat} (hk : k = 32 + o) :
-    p + BitVec.ofNat 64 k + BitVec.ofNat 64 j = p + 32#64 + BitVec.ofNat 64 (o + j) := by
-  rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, hk,
-    Nat.add_assoc]
-
 /-- **The program's sites' bytes are data memory.** -/
 theorem SitesAt.foot_mapped {d : DataMem} {p : BitVec 64} (hs : SitesAt d p) {q : BitVec 64}
     (hq : sitesFoot d p q) : (d.get? q).isSome := by
@@ -165,33 +159,6 @@ theorem SitesAt.of_foot {d d' : DataMem} {p : BitVec 64} (hs : SitesAt d p)
     hsl.of_agree fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inr (.inl ⟨j, hj, rfl⟩)⟩)), hlt,
     mapped hm fun j hj ↦ foot (.inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, hsp, hsl, j, hj, rfl⟩)⟩)),
     hnw⟩
-
-/-- **The program's sites' bytes in `d'`** are their bytes in `d`, where memory agrees on these. -/
-theorem sitesFoot_of_agree {d d' : DataMem} {p q : BitVec 64}
-    (hag : ∀ q, sitesFoot d p q → d'.get? q = d.get? q) (h : sitesFoot d' p q) : sitesFoot d p q := by
-  rcases h with h | ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, h⟩
-  · exact .inl h
-  have back : ∀ {a : BitVec 64} {v : Nat}, WordAt d' a 8 v →
-      (∀ j < 8, sitesFoot d p (a + BitVec.ofNat 64 j)) → WordAt d a 8 v := fun hw hf ↦
-    hw.of_agree fun j hj ↦ (hag _ (hf j hj)).symm
-  have hdr : ∀ {k o : Nat}, k = 32 + o → o + 8 ≤ 40 → ∀ j < 8,
-      sitesFoot d p (p + BitVec.ofNat 64 k + BitVec.ofNat 64 j) :=
-    fun hk ho j hj ↦ .inl ⟨_, by omega, sites_hdr_off p hk⟩
-  have hfp' := back hfp (hdr (o := 0) rfl (by omega))
-  have hfl' := back hfl (hdr (o := 8) rfl (by omega))
-  have hlp' := back hlp (hdr (o := 24) rfl (by omega))
-  have hll' := back hll (hdr (o := 32) rfl (by omega))
-  refine .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', ?_⟩
-  rcases h with h | h | ⟨i, hi, h | h | ⟨sp, sl, hsp, hsl, hj⟩⟩
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr ⟨i, hi, .inl h⟩)
-  · exact .inr (.inr ⟨i, hi, .inr (.inl h)⟩)
-  · refine .inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, back hsp fun j hj ↦ ?_, back hsl fun j hj ↦ ?_,
-      hj⟩)⟩)
-    · exact .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll', .inr (.inr ⟨i, hi, .inl ⟨j, hj, rfl⟩⟩)⟩
-    · exact .inr ⟨fp, fl, lp, ll, hfp', hfl', hlp', hll',
-        .inr (.inr ⟨i, hi, .inr (.inl ⟨j, hj, rfl⟩)⟩)⟩
 
 /-- **The program's sites by their bytes `P`** at `c.m0`: `SitesAt` in every memory that agrees
 with `c.m0` on `P`; `P` data memory, not the runtime's, and apart from what a call on the segment

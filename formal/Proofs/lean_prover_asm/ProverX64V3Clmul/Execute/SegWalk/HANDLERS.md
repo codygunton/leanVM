@@ -79,8 +79,9 @@ The ingested labels are `.LSegmentsSegment_N`, the assembly's `.LBB520_N`: `_N` 
    `formal/tools/escape-scan.py` on the handler's directory.
 
 Callees with no proof yet are hypotheses of the theorem, stated as `Spec`s in `Callees.lean`
-(`ExecErrorNewSpec`, `OverSpec`, `SpreadSpec`, `LinkSpec`, `HeapBaseSpec`, `ReadKSpec`,
-`KeccakInputSpec`, `PlaceValueSpec`, `KeccakFaultSpec`), `CacheInsertSpec` (`Held.lean`; its
+(`ExecErrorNewSpec`, `OverSpec`, `SpreadSpec`, `LinkSpec`, `ReadKSpec`, `KeccakInputSpec`,
+`PlaceValueSpec`, `KeccakFaultSpec`; `HeapBaseSpec` is proved, `HeapBase.heap_base_spec`, and
+`SegWalkCallees.heapBaseOk` gives it from its callees'), `CacheInsertSpec` (`Held.lean`; its
 `SegCallPost` form is SegCache's, `b-segcache`), `Hints.FindSpec`, `Hints.DlogSpec`, `Pop.pop_spec`,
 `F64::inv`'s `Field/Inv/Contract.lean`, `GrowOneSpecFor`/`ReserveSpecFor` per element type.
 
@@ -147,9 +148,14 @@ contracts (`Arith.Callees`: `over`, `spread`, `F64::inv`, `grow_one`, `malloc`,
   failure is one premise per hint (`PopFailOk`, user decision 7), as walk::<Mem>'s.
 
 The table (`Loop/Handlers.lean`): `SegWalkCallees` (every callee contract once, on the callees'
-stack `S - (walkFrame + 8)`), `OpenHandlers` (one `HintOk`/`OpOk` field per handler not proved
-yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what is open. `Print`
-is closed by `Print.hintOk_print`: the plan has no print hint (`HintPre.noPrint`).
+stack `S - (walkFrame + 8)`; the inlined `g_log_below` copies' `GLog.Spec` take its `find`, on
+`T` with `T + findFrame = S`, and `cacheInsert`), `OpenHandlers` (one `HintOk`/`OpOk` field per
+handler not proved yet), `handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what
+is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
+(`HintPre.noPrint`). `Jump` writes `fp` (`124`), so its lift is `op_post_fp` (the frame's kept
+bytes but `fp`'s; an error exit's run takes `fp` from the frame), and its bound `g_log_below(d,
+prog.len())` needs the program's length at most `MAX_INDEX` and its word apart from the g-power
+table: `Jump.PlanLenLaw`, a law of the shared objects that `handlersOk` and `walk_seg_spec` take.
 
 ## The other 20 handlers
 

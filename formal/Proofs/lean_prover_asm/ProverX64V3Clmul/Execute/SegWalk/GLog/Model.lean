@@ -122,6 +122,21 @@ theorem gLogRes_bind {M β : Type} (p : Option Nat × M) (f : Fault) (g : Nat �
     (gLogRes p f).bind (fun q ↦ g q.1 q.2) = gLogThen p f g := by
   rcases p with ⟨_ | k, s'⟩ <;> rfl
 
+/-- **`gLogThen` of a result with a logarithm** `e`: `g` of it and the machine. Generic in the
+result, so that a proof never reduces `gLogThen` on a concrete `s.gLogBelow x b`. -/
+theorem gLogThen_some {M β : Type} {p : Option Nat × M} {e : Nat} {s' : M} (h : p = (some e, s'))
+    (f : Fault) (g : Nat → M → Except Fault β) : gLogThen p f g = g e s' := by
+  subst h
+  rfl
+
+/-- **`gLogThen` of a result without a logarithm**: the fault. -/
+theorem gLogThen_none {M β : Type} {p : Option Nat × M} (h : p.1 = none) (f : Fault)
+    (g : Nat → M → Except Fault β) : gLogThen p f g = .error f := by
+  obtain ⟨o, s'⟩ := p
+  cases o with
+  | none => rfl
+  | some _ => cases h
+
 /-- **What follows `gLogOrS`** on a segment's machine: `gLogThen` of `g_log_below`'s result. -/
 theorem gLogOrS_bind {β : Type} (x : K) (b : Nat) (f : Fault) (s : SegMem GPow)
     (g : Nat → SegMem GPow → Except Fault β) :
@@ -207,6 +222,20 @@ theorem gLogBelow_snd :
   · split
     · exact .inl rfl
     · exact .inr ⟨_, rfl⟩
+
+/-- **`g_log_below`'s logarithm is below the bound.** -/
+theorem gLogBelow_some_lt {e : Nat} {s' : SegMem T} (h : s.gLogBelow x b = (some e, s')) :
+    e < b := by
+  unfold SegMem.gLogBelow at h
+  split at h
+  · split at h
+    · exact (Option.some.inj (Prod.mk.inj h).1) ▸ ‹_›
+    · cases (Prod.mk.inj h).1
+  · split at h
+    · cases (Prod.mk.inj h).1
+    · split at h
+      · exact (Option.some.inj (Prod.mk.inj h).1) ▸ ‹_›
+      · cases (Prod.mk.inj h).1
 
 theorem gLogBelow_mem : (s.gLogBelow x b).2.mem = s.mem := by
   rcases gLogBelow_snd s x b with h | ⟨k, h⟩ <;> rw [h]

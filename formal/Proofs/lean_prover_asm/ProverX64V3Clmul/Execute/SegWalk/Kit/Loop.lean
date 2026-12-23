@@ -186,9 +186,17 @@ def loopKit : LoopKit where
   hintAt_frame _ _ _ _ h hag := hintAt40_frame h hag
   opAt_frame _ _ _ _ h hag := opFields_frame h hag
   hintAt_frameAddress _ _ _ h := h
+  hintAt_alloc _ _ _ _ h := h
   hintAt_cellAddress _ _ _ _ h := h
+  hintAt_allocDyn _ _ _ _ h := h
+  hintAt_allocFrames _ _ _ _ _ _ _ h := h
+  hintAt_log2Ceil _ _ _ _ _ _ h := h
+  hintAt_bitDecompose _ _ _ _ _ h := h
+  hintAt_bitDecomposeExp _ _ _ _ _ h := h
+  hintAt_inverse _ _ _ _ h := h
   opAt_arith _ _ _ _ _ _ h hop := by rcases hop with rfl | rfl <;> exact h
   opAt_set _ _ _ _ h := h
+  opAt_jump _ _ _ _ _ h := h
 
 end
 

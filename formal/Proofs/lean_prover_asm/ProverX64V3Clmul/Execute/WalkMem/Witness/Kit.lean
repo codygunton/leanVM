@@ -136,6 +136,26 @@ theorem reads_of {a : BitVec 64} {o n : Nat} (ha : a.toNat = dBase + o) (ho1 : 0
   exact ⟨by unfold NoWrap; omega,
     fun j hj ↦ wReads_iff.mpr (by rw [toNat_add_ofNat _ _ (by omega)]; omega)⟩
 
+/-- The program's sites' bytes (`sitesFoot`) are among the plan's: the 40 bytes from `progA + 32`;
+both slices are empty (`MemWalkKit.shared_sitesReads`). -/
+theorem sitesReads {d pl plan prog ph} (hs : wShared d pl plan prog ph) :
+    ∀ q, SegWalk.sitesFoot d ph.program q → wReads q := by
+  obtain ⟨rfl, rfl, rfl, rfl, hd⟩ := hs
+  show ∀ q, SegWalk.sitesFoot d (A progA) q → wReads q
+  have hfl : WordAt d (A progA + 40#64) 8 0 :=
+    planWord hd (o := 0x6A8) (by paddr) (by omega) (by omega) (by decide) (by decide)
+  have hll : WordAt d (A progA + 64#64) 8 0 :=
+    planWord hd (o := 0x6C0) (by paddr) (by omega) (by omega) (by decide) (by decide)
+  have hz : ∀ {fp fl lp ll : Nat}, WordAt d (A progA + 32#64) 8 fp → WordAt d (A progA + 40#64) 8 fl →
+      WordAt d (A progA + 56#64) 8 lp → WordAt d (A progA + 64#64) 8 ll → fl = 0 ∧ ll = 0 :=
+    fun _ h2 _ h4 ↦ ⟨(h2.2.symm.trans hfl.2), (h4.2.symm.trans hll.2)⟩
+  intro q hq
+  rcases hq with ⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, h1, h2, h3, h4, hq⟩
+  · exact wReads_iff.mpr (by
+      simp only [A, progA, planA, dBase, BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
+  · obtain ⟨rfl, rfl⟩ := hz h1 h2 h3 h4
+    rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
+
 /-- **The witness's kit.** -/
 def wKit : MemWalkKit where
   Shared := wShared
@@ -150,6 +170,7 @@ def wKit : MemWalkKit where
   shared_sites := by
     rintro d pl plan prog ph ⟨rfl, rfl, rfl, rfl, hd⟩
     exact sitesAt hd
+  shared_sitesReads _ _ _ _ _ := sitesReads
   shared_hints := by
     rintro d pl plan prog ph ⟨rfl, rfl, rfl, rfl, hd⟩ pc l h
     exact absurd h (by simp [wPlan])
@@ -185,26 +206,6 @@ def wKit : MemWalkKit where
   Held _ _ _ _ _ _ := True
   held_move _ _ _ _ _ _ _ _ _ _ _ := trivial
   held_push _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
-
-/-- The program's sites' bytes (`sitesFoot`) are among the plan's: the 40 bytes from `progA + 32`;
-both slices are empty (`MemWalkKit.shared_sitesReads`). -/
-theorem wKit_sitesReads {d pl plan prog ph} (hs : wKit.Shared d pl plan prog ph) :
-    ∀ q, SegWalk.sitesFoot d ph.program q → wKit.reads q := by
-  obtain ⟨rfl, rfl, rfl, rfl, hd⟩ := hs
-  show ∀ q, SegWalk.sitesFoot d (A progA) q → wReads q
-  have hfl : WordAt d (A progA + 40#64) 8 0 :=
-    planWord hd (o := 0x6A8) (by paddr) (by omega) (by omega) (by decide) (by decide)
-  have hll : WordAt d (A progA + 64#64) 8 0 :=
-    planWord hd (o := 0x6C0) (by paddr) (by omega) (by omega) (by decide) (by decide)
-  have hz : ∀ {fp fl lp ll : Nat}, WordAt d (A progA + 32#64) 8 fp → WordAt d (A progA + 40#64) 8 fl →
-      WordAt d (A progA + 56#64) 8 lp → WordAt d (A progA + 64#64) 8 ll → fl = 0 ∧ ll = 0 :=
-    fun _ h2 _ h4 ↦ ⟨(h2.2.symm.trans hfl.2), (h4.2.symm.trans hll.2)⟩
-  intro q hq
-  rcases hq with ⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, h1, h2, h3, h4, hq⟩
-  · exact wReads_iff.mpr (by
-      simp only [A, progA, planA, dBase, BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
-  · obtain ⟨rfl, rfl⟩ := hz h1 h2 h3 h4
-    rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
 
 /-- The witness's plan is shared. -/
 theorem wKit_shared : wKit.Shared wmem (A planA) wPlan wProg wPh :=

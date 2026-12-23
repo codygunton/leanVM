@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.CellAddress.Steps
+public import ProverX64V3Clmul.Execute.SegWalk.CovKit
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Arith
 import Mathlib.Tactic.IntervalCases
 
@@ -9,7 +10,7 @@ import Mathlib.Tactic.IntervalCases
 
 `cov_at`: the entry walk's leaf at 829, `c < MAX_CELLS` and the table covering `c`, is at the cut
 `cov`: the stride `strides[c / 64]` (region 5, ghost 24) and the first power `first[c % 64]`
-(region 6, ghost 25), read-only, new at the edge (`σCov`), as `FrameAddress.cov_at`'s.
+(region 6, ghost 25), read-only, new at the edge (`σCov`, `CovKit`), as `FrameAddress.cov_at`'s.
 `cov_pw`: their product in R14 is the table's power `pow c` (`pow_of_words`), at `pw`.
 -/
 
@@ -21,7 +22,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverAsm.Model.Execute (maxCells)
 open FrameAddress (Out NoH frameBytes spillLabel kHi kSum kLt_eval cover_eval strideSym firstSym
-  strideSym_eval firstSym_eval stride_facts first_facts load_entry lk_bound strideA firstA
+  strideSym_eval firstSym_eval load_entry lk_bound strideA firstA
   covers_iff pow_of_words edgeOk2_lim toNat_ofNat_lt)
 
 public section
@@ -86,49 +87,12 @@ theorem cov_regions (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
 theorem cov_fresh (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
     (hk : c.fp + cell < 268435456) (hj : (c.fp + cell) / 64 < c.s.mem.g.strides.size)
     {d : MachineData} (hsame : ∀ p, d.dmem.get? p = c.m0.dmem.get? p) :
-    Fresh2 c.m0 d (Out c) cov (gC1 k c ptr cell) 5 := by
-  obtain ⟨hwS, hnS, haSF, haSS, hoS⟩ := stride_facts (o := cell) H hj
-  obtain ⟨hwF, hnF, haFF, haFS, hoF⟩ := first_facts (o := cell) H
-  have hreg : (cov.regions (gC1 k c ptr cell)) = _ := cov_regions (k := k) (d := d) H hh hk
-  have hmap : ∀ {a : BitVec 64} {v : Nat}, WordAt c.m0.dmem a 8 v → Mapped d.dmem a 8 :=
-    fun hw i hi ↦ by rw [hsame]; exact hw.1 i hi
-  intro r hr b n hb
-  rw [hreg] at hb
-  have hr7 : r < 7 := (List.getElem?_eq_some_iff.mp hb).1
-  have hro : ∀ r2, r2 ≠ 0 → r2 ≠ 1 → r2 ∈ cov.ro ∨ 6 < r2 := fun r2 h0 h1 ↦ by
-    rw [cov_ro]; by_cases h : r2 ≤ 6
-    · left; interval_cases r2 <;> simp_all
-    · right; omega
-  have hapart : ∀ {a : BitVec 64}, Apart a 8 (c.R - 8#64) (frameBytes + 8) → Apart a 8 c.sa 272 →
-      ∀ r, 5 ≤ r → r ∈ cov.ro → ∀ r2 b2 n2, r2 ≠ r →
-        (cov.regions (gC1 k c ptr cell))[r2]? = some (b2, n2) →
-        (r ∉ cov.ro ∨ r2 ∉ cov.ro) → Apart a 8 b2 n2 := by
-    intro a h0 h1 r _ hrro r2 b2 n2 _ hb2 hor
-    rw [hreg] at hb2
-    have hr27 : r2 < 7 := (List.getElem?_eq_some_iff.mp hb2).1
-    rcases hor with h | h
-    · exact absurd hrro h
-    by_cases e0 : r2 = 0
-    · subst e0; simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb2
-      obtain ⟨rfl, rfl⟩ := hb2; exact h0
-    by_cases e1 : r2 = 1
-    · subst e1; simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-        Prod.mk.injEq] at hb2
-      obtain ⟨rfl, rfl⟩ := hb2; exact h1
-    rcases hro r2 e0 e1 with h' | h'
-    · exact absurd h' h
-    · omega
-  interval_cases r <;> try omega
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨hmap hwS, hnS, hapart haSF haSS 5 le_rfl (by rw [cov_ro]; decide), fun _ ↦ hoS,
-      fun h ↦ by cases h⟩
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨hmap hwF, hnF, hapart haFF haFS 6 (by decide) (by rw [cov_ro]; decide), fun _ ↦ hoF,
-      fun h ↦ by cases h⟩
+    Fresh2 c.m0 d (Out c) cov (gC1 k c ptr cell) 5 :=
+  CovKit.fresh_cov (B := cov) (g := gC1 k c ptr cell) (pre := [(c.R - 8#64, frameBytes + 8),
+      (c.sa, 272), (c.q, hintRead), (c.ga, 648), (addrOf spillLabel, 16)]) H.toHFrame hj
+    (cov_regions (k := k) (d := d) H hh hk) rfl rfl
+    (fun r h2 h7 ↦ by have h7 : r < 7 := h7; rw [cov_ro]; interval_cases r <;> decide) rfl
+    fun p hp ↦ by rw [hsame]; exact hp
 
 /-- The aliases at the edge: the new regions' bases are the addresses the code forms. -/
 theorem cov_alias (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
@@ -142,18 +106,14 @@ theorem cov_alias (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
       (cov.envAt k (gC1 k c ptr cell) d).base r = b := fun _ _ _ h ↦ Env.base_eq h
   have g30 : (cov.envAt k (gC1 k c ptr cell) d).vars 30 = BitVec.ofNat 64 c.fp := hg.fp
   have g33 : (cov.envAt k (gC1 k c ptr cell) d).vars 33 = BitVec.ofNat 64 cell := hg.cell
-  intro q hq
-  rw [show cov.aliases = [(strideSym, 5, 0), (firstSym, 6, 0)] from rfl] at hq
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl
-  · show strideSym.eval _ = _ + BitVec.ofInt 64 0
-    rw [strideSym_eval g30 g33 hfp hcl hk, hb 5 _ 8 (by rw [hreg]; rfl),
-      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    show gC1 k c ptr cell 35 + _ = _
-    rw [hg.sp]
-  · show firstSym.eval _ = _ + BitVec.ofInt 64 0
-    rw [firstSym_eval g30 g33 hfp hcl hk, hb 6 _ 8 (by rw [hreg]; rfl), hb 3 _ 648
-      (by rw [hreg]; rfl), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  exact CovKit.alias_cov (s1 := strideSym) (s2 := firstSym) (p := 5) rfl
+    (by
+      rw [strideSym_eval g30 g33 hfp hcl hk, hb 5 _ 8 (by rw [hreg]; rfl)]
+      show gC1 k c ptr cell 35 + _ = _
+      rw [hg.sp])
+    (by
+      rw [firstSym_eval g30 g33 hfp hcl hk, hb 6 _ 8 (by rw [hreg]; rfl), hb 3 _ 648
+        (by rw [hreg]; rfl)])
 
 /-- **The edge to the product**: the entry walk's leaf at 829, the table covering `c`, is at
 `cov`. -/
@@ -272,8 +232,8 @@ theorem cov_pw (hp : Placed code k) (H : HandlerPre c) (hh : HintAt c.m0.dmem c.
     Env.base_eq (by rw [hreg]; rfl)
   have hb6 : (cov.envAt k (gC1 k c ptr cell) st.data).base 6 = firstA c cell :=
     Env.base_eq (by rw [hreg]; rfl)
-  have hwS := (stride_facts (o := cell) H hj).1
-  have hwF := (first_facts (o := cell) H).1
+  have hwS := (CovKit.stride_facts H.toHFrame hj).1
+  have hwF := (CovKit.first_facts H.toHFrame (c.fp + cell)).1
   have h41 : gOf (σPow wCov.S0) (cov.envAt k (gC1 k c ptr cell) st.data) 41 =
       (growPow c.s (cc c cell)).1.lane.toBitVec := by
     show (sv (σPow wCov.S0) 41).eval _ = _

@@ -65,9 +65,35 @@ structure LoopKit where
     (∀ i < 48, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → OpAt d' a op
   /-- `FrameAddress`'s offset: the `u32` at `4`. -/
   hintAt_frameAddress : ∀ d q o, HintAt d q (.frameAddress o) → WordAt d (q + 4#64) 4 o
+  /-- `Alloc`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
+  hintAt_alloc : ∀ d q ptr size, HintAt d q (.alloc ptr size) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
   /-- `CellAddress`'s fields: `ptr` the `u32` at `4`, `cell` the `u32` at `8`. -/
   hintAt_cellAddress : ∀ d q ptr cell, HintAt d q (.cellAddress ptr cell) →
     WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 cell
+  /-- `AllocDyn`'s fields: `ptr` the `u32` at `4`, `size` the `u32` at `8`. -/
+  hintAt_allocDyn : ∀ d q ptr size, HintAt d q (.allocDyn ptr size) →
+    WordAt d (q + 4#64) 4 ptr ∧ WordAt d (q + 8#64) 4 size
+  /-- `AllocFrames`' fields: `ptr`, `size`, `end`, `tail` the `u32`s at `4`, `8`, `12`, `16`,
+  `start_inverse`'s lane the word at `24` (`WalkMem.allocFramesFields`). -/
+  hintAt_allocFrames : ∀ d q ptr size stop si tail,
+    HintAt d q (.allocFrames ptr size stop si tail) →
+      WalkMem.allocFramesFields d q ptr size stop si tail
+  /-- `Log2Ceil`'s fields: `dst` at `4`, `nbits` at `8`, `floor` at `12`, the bits' tag and offset
+  at `16` (`WalkMem.log2CeilFields`). -/
+  hintAt_log2Ceil : ∀ d q bits dst nbits floor, HintAt d q (.log2Ceil bits dst nbits floor) →
+    WalkMem.log2CeilFields d q bits dst nbits floor
+  /-- `BitDecompose`'s fields: `value` at `4`, `nbits` at `8`, the bits' tag and offset at `12`
+  (`WalkMem.bitDecomposeFields`). -/
+  hintAt_bitDecompose : ∀ d q value bits nbits, HintAt d q (.bitDecompose value bits nbits) →
+    WalkMem.bitDecomposeFields d q value bits nbits
+  /-- `BitDecomposeExp`'s fields: as `BitDecompose`'s (`WalkMem.bitDecomposeExpFields`). -/
+  hintAt_bitDecomposeExp : ∀ d q value bits nbits,
+    HintAt d q (.bitDecomposeExp value bits nbits) →
+    WalkMem.bitDecomposeExpFields d q value bits nbits
+  /-- `Inverse`'s fields: `value` the `u32` at `4`, `dst` the `u32` at `8`. -/
+  hintAt_inverse : ∀ d q value dst, HintAt d q (.inverse value dst) →
+    WordAt d (q + 4#64) 4 value ∧ WordAt d (q + 8#64) 4 dst
   /-- `Xor`'s and `Mul`'s fields: `a` the `u32` at `4`, `b` and `c` the low and high `u32`s of
   the word at `8`. -/
   opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
@@ -76,6 +102,10 @@ structure LoopKit where
   opAt_set : ∀ d q o (k : E), OpAt d q (.set o k) →
     WordAt d (q + 4#64) 4 o ∧ WordAt d (q + 8#64) 8 k.c0.lane.toNat ∧
       WordAt d (q + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (q + 24#64) 8 k.c2.lane.toNat
+  /-- `Jump`'s fields: `oc` the `u32` at `4`, `od` and `of` the low and high `u32`s of the word
+  at `8`. -/
+  opAt_jump : ∀ d q oc od of, OpAt d q (.jump oc od of) →
+    WordAt d (q + 4#64) 4 oc ∧ WordAt d (q + 8#64) 4 od ∧ WordAt d (q + 12#64) 4 of
 
 /-! ## The call -/
 

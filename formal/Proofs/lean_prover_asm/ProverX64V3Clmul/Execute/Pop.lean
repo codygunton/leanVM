@@ -70,7 +70,7 @@ structure PopPre (m : MachineData) : Prop where
 
 /-- **`Stream::pop`'s postcondition**: the result `Ok` (its first 4 bytes the word `-1`) of the
 entry's buffer and length, the index one more; memory otherwise the same but the frame; the
-callee-saved registers kept. -/
+callee-saved registers kept; the direction flag as at the call. -/
 def PopPost (m m' : MachineData) : Prop :=
   WordAt m'.dmem (reg m .rdi) 4 (2 ^ 32 - 1) ∧
     WordAt m'.dmem (reg m .rdi + 8#64) 8 (wordOf m.dmem (entryOf m + 8#64) 8) ∧
@@ -78,7 +78,7 @@ def PopPost (m m' : MachineData) : Prop :=
     WordAt m'.dmem (reg m .rsi + 32#64) 8 ((nextOf m + 1) % 2 ^ 64) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange (stackBelow m popFrame) popFrame p ∨
       InRange (reg m .rdi) 24 p ∨ InRange (reg m .rsi + 32#64) 8 p) ∧
-    Saved m m'
+    Saved m m' ∧ m'.df = m.df
 
 /-- The next entry's `Vec`, as the code computes it. -/
 def entryA : Sym :=
@@ -209,7 +209,8 @@ theorem pop_spec (hp : Placed code k) : Spec (Kraken.label! entryLabel) PopPre P
         o + n ≤ sz → (∀ i < n, findWrite r (o + i) wPop.S3.mem = some (v, i)) →
         BytesAt st.data.dmem (b + BitVec.ofNat 64 o) ((List.range n).map (byteOf (v.eval env))) :=
       fun o n v r b sz hb hle hf ↦ hm.bytesAt_write hb hle hf
-    refine .done _ ⟨hret, hrsp, ?_, ?_, ?_, ?_, ?_, saved_ro hm0 hm hwf rfl pop_keeps⟩
+    refine .done _ ⟨hret, hrsp, ?_, ?_, ?_, ?_, ?_, saved_ro hm0 hm hwf rfl pop_keeps,
+      hm.df.trans hm0.df.symm⟩
     · have := hw 0 4 (.lit 4294967295) 1 (reg m .rdi) 24 rfl (by decide) fun i hi ↦ by
         rw [pop_mem]; interval_cases i <;> rfl
       rw [add_ofNat_zero'] at this

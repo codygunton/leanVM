@@ -65,9 +65,22 @@ theorem jump_step (plan : Plan) (ks : Array KeccakState) (r : Run) (oc od of : N
   · simp only [cellAt_err ha, ha, false_and, ↓reduceIte]
     rfl
 
+/-- **`inK` of a read's word `v`**, the machine `s'` after the read: the word in `K` and `s'`, or
+`NotInK`. The one matcher on `inK`'s result that `Jump`'s statements use (`Deref`'s `baseRes`
+pattern). -/
+def kRes {M : Type} (v : E) (s' : M) : Except Fault (K × M) :=
+  match inK v with
+  | .ok w => .ok (w, s')
+  | .error e => .error e
+
+/-- `kRes` is `inK` then the machine. -/
+theorem kRes_eq {M : Type} (v : E) (s' : M) : kRes v s' = (inK v).bind fun w ↦ .ok (w, s') := by
+  unfold kRes
+  cases inK v <;> rfl
+
 /-- `read` then `inK`: the word in `K` and the machine after, or `NotInK`. -/
 def readK (s : SegMem GPow) (a : Nat) : Except Fault (K × SegMem GPow) :=
-  (inK (s.read a).1).bind fun v ↦ .ok (v, (s.read a).2.2)
+  kRes (s.read a).1 (s.read a).2.2
 
 /-- **The jump taken**: `d`'s logarithm below the program's length, then `f`'s below
 `MAX_CELLS`, the new pc and `fp`. -/
@@ -75,6 +88,18 @@ def takenE (plan : Plan) (ks : Array KeccakState) (r : Run) (d f : K) (s : SegMe
     Except Fault ((Run × Array KeccakState) × SegMem GPow) :=
   (gLogE s d plan.prog.size (.notAGPower d)).bind fun p ↦
     (gLogE p.2 f maxCells (.notAGPower f)).bind fun q ↦ .ok (({ r with pc := p.1, fp := q.1 }, ks), q.2)
+
+/-- **The jump taken through the one matcher** (`gLogThen`) on each `g_log_below` result, which
+proofs rewrite with `gLogThen_some` and `gLogThen_none`; no proof unfolds `takenE` at a machine. -/
+theorem takenE_eq (plan : Plan) (ks : Array KeccakState) (r : Run) (d f : K) (s : SegMem GPow) :
+    takenE plan ks r d f s =
+      gLogThen (s.gLogBelow d plan.prog.size) (.notAGPower d) fun e1 s1 ↦
+        gLogThen (s1.gLogBelow f maxCells) (.notAGPower f) fun e2 s2 ↦
+          .ok (({ r with pc := e1, fp := e2 }, ks), s2) := by
+  unfold takenE gLogE
+  rw [← gLogRes_bind]
+  exact congrArg (Except.bind _) (funext fun p ↦
+    gLogRes_bind _ _ fun e2 s2 ↦ .ok (({ r with pc := p.1, fp := e2 }, ks), s2))
 
 /-- **The branch** after the row: taken for `c ≠ 0`, else the pc advanced. -/
 def branchE (plan : Plan) (ks : Array KeccakState) (r : Run) (c d f : K) (s : SegMem GPow) :
@@ -87,10 +112,9 @@ theorem jumpRun_eq (plan : Plan) (ks : Array KeccakState) (r : Run) (ac ad af : 
     jumpRun plan ks r ac ad af s =
       (readK s ac).bind fun p1 ↦ (readK p1.2 ad).bind fun p2 ↦ (readK p2.2 af).bind fun p3 ↦
         branchE plan ks r p1.1 p2.1 p3.1 (p3.2.row 4) := by
-  have hread : ∀ (t : SegMem GPow) a, Machine.read t a = t.read a := fun _ _ ↦ rfl
-  have hrow : ∀ (t : SegMem GPow) i, Machine.row t i = t.row i := fun _ _ ↦ rfl
-  simp only [jumpRun, readK, branchE, takenE, Machine.readS, Machine.rowS, MachineM.bind_apply,
-    MachineM.monadLift_apply, MachineM.ite_apply, MachineM.pure_apply, gLogOrS_seg, hread, hrow,
+  simp only [jumpRun, readK, kRes_eq, branchE, takenE, Machine.readS, Machine.rowS,
+    MachineM.bind_apply, MachineM.monadLift_apply, MachineM.ite_apply, MachineM.pure_apply,
+    gLogOrS_seg, read_seg, row_seg,
     ProverAsm.Model.Execute.Except.pure_eq', ProverAsm.Model.Execute.Except.bind_assoc',
     ProverAsm.Model.Execute.Except.ok_bind']
 
