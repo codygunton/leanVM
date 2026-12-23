@@ -45,7 +45,8 @@ theorem area_pass {p n al : Nat} (hn : n < 2 ^ 32) (hp : n ≠ 0 → p ≠ 0 ∧
   by_cases h0 : n = 0
   · simp [h0]
   · have := hp h0
-    simp [show ¬ 2 ^ 32 ≤ n by omega, h0, this.1, this.2]
+    have h32 : ¬ 4294967296 ≤ n := by omega
+    simp [h32, h0, this.1, this.2]
 
 section
 variable [Host] {c : SC}
