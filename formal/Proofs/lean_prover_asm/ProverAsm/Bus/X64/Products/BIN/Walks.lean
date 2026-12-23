@@ -224,6 +224,12 @@ challenge times the nodes' sum, its carry-less network's terms checked against `
 theorem foldChl : foldsOk wkChl.S0 = true := by
   decide +kernel
 
+/-- `chl`'s call of `malloc(24)`: no ghost loaded, RSP below the return address, the leaf writing
+only the stack. -/
+theorem chlCall : srcσ wkChl.S0 [] = [] ∧ wkChl.S0.reg .rsp = some (.ptr 8 (-8)) ∧
+    wkChl.S0.reg .rdi = some (.lit 24) ∧ writesWithin wkChl.S0 R.stk = true := by
+  decide +kernel
+
 theorem callMkFr :
     callOk2 (srcσ wkMk.S1 [(181, .reg .r15)]) [] [] mk fr 26 wkMk.S1 R.lims [] [] = true := by
   decide +kernel
