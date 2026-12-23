@@ -343,12 +343,12 @@ theorem eval_keyC {k : Sym} {y kI : UInt64} (hk : k.eval env = y.toBitVec)
   · have : y.toBitVec ≠ kI.toBitVec := fun e ↦ h (UInt64.toBitVec_inj.mp e).symm
     simp [h, this]
 
-/-- **The bucket's end**: `ctrl - 16 I`. -/
-theorem eval_bucketEnd {c : Reg64} {ctrl : BitVec 64} {pos R mask : Nat}
-    (hc : env.regs c = ctrl) (hp : env.regs .rcx = BitVec.ofNat 64 pos)
-    (hb : env.regs .r8 = BitVec.ofNat 64 R) (hm : env.regs .rsi = BitVec.ofNat 64 mask)
+/-- **The bucket's end**: `ctrl - 16 I`, the position in `p`, the mask in `m`. -/
+theorem eval_bucketEnd {c p m : Reg64} {ctrl : BitVec 64} {pos R mask : Nat}
+    (hc : env.regs c = ctrl) (hp : env.regs p = BitVec.ofNat 64 pos)
+    (hb : env.regs .r8 = BitVec.ofNat 64 R) (hm : env.regs m = BitVec.ofNat 64 mask)
     (hmask : mask < 2 ^ 64) :
-    (Sym.bin .sub .W64 (.reg c) (.bin .shl .W64 (bucketIdxOf .rcx .r8 .rsi) (.lit 4))).eval env =
+    (Sym.bin .sub .W64 (.reg c) (.bin .shl .W64 (bucketIdxOf p .r8 m) (.lit 4))).eval env =
       ctrl - BitVec.ofNat 64 (16 * ((pos + (BitVec.ofNat 32 R).ctz.toNat) &&& mask)) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hc, eval_bucketIdxOf hp hb hm hmask]
   rw [show shiftCount .W64 (BitVec.ofNat 64 4) = 4 from rfl]
