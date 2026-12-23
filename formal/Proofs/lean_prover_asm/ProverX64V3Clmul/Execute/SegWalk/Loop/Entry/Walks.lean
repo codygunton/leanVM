@@ -6,8 +6,6 @@ public import ProverX64V3Clmul.Execute.Ends.Basic
 public meta import ProverX64V3Clmul.Execute.Ends.Basic
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s prologue: its walk (x86-64)
@@ -112,12 +110,12 @@ R15 `free`'s address; the writes in the frame's `8` to `2800` and the `Run`'s fi
 theorem entry_regs : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S0.reg .rbp = some pcS ∧
     wEntry.S0.reg .rax = some (.load 2 276 4) ∧ wEntry.S0.reg .r10 = some (.ptr 4 0) ∧
     wEntry.S0.reg .r15 = some (.load 8 0 8) ∧
-    writesWithin wEntry.S0 [(0, 8, 2800), (2, 0, 248)] = true := by heavy_decide
+    writesWithin wEntry.S0 [(0, 8, 2800), (2, 0, 248)] = true := by decide +kernel
 
 /-- **The words written**: the frame's, the `RowSet` copied, the `Run`'s placeholders. -/
 theorem entry_words : writesWords wEntry.S0.mem entryWords = true ∧
     writesWords wEntry.S0.mem entryRows = true ∧ writesWords wEntry.S0.mem entryPlaces = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
