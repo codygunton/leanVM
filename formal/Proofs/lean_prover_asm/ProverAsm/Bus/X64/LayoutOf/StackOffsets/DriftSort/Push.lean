@@ -185,27 +185,27 @@ theorem lim_lit : ∀ b < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32
     (BinOp.apply .xor .W32 (BitVec.ofNat 64 b) (BitVec.ofNat 64 63))) (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 126 := by
   decide +kernel
 
-/-- **The final `quicksort`'s limit** is at most `126`. -/
-theorem limS_le [Kraken.Labels] (E : Env) : (limS.eval E).toNat % 2 ^ 32 ≤ 126 := by
-  have hor : (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1)).toNat ≠ 0 := by
+/-- **A `quicksort`'s limit** is at most `126`. -/
+theorem limS_le [Kraken.Labels] (j : Nat) (E : Env) : ((limS j).eval E).toNat % 2 ^ 32 ≤ 126 := by
+  have hor : (BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1)).toNat ≠ 0 := by
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_or, BitVec.toNat_ofNat]
-    have : 1 ≤ (E.vars 4).toNat ||| 1 := Nat.right_le_or
+    have : 1 ≤ (E.vars j).toNat ||| 1 := Nat.right_le_or
     simp only [Nat.one_mod_two_pow (by decide : 0 < 64)]
     omega
-  have hne : BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1) ≠ 0 := fun h => hor (by rw [h]; rfl)
-  have hlt : Nat.log2 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1)).toNat < 64 :=
+  have hne : BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1) ≠ 0 := fun h => hor (by rw [h]; rfl)
+  have hlt : Nat.log2 (BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1)).toNat < 64 :=
     (Nat.log2_lt hor).mpr (BitVec.isLt _)
-  have hb : (bsrS (.bin .or .W64 (.var 4) (.lit 1)) (.reg .r8)).eval E =
-      BitVec.ofNat 64 (Nat.log2 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1)).toNat) := by
-    show (if CmpOp.apply .eq .W64 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)
-      = true then _ else UnOp.apply .bsr .W64 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1))) = _
+  have hb : (bsrS (.bin .or .W64 (.var j) (.lit 1)) (.reg .r8)).eval E =
+      BitVec.ofNat 64 (Nat.log2 (BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1)).toNat) := by
+    show (if CmpOp.apply .eq .W64 (BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)
+      = true then _ else UnOp.apply .bsr .W64 (BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1))) = _
     rw [eq_toNat]
     simp only [BitVec.toNat_ofNat, Nat.zero_mod, hor, decide_false, Bool.false_eq_true, ↓reduceIte]
     apply BitVec.eq_of_toNat_eq
     rw [bsr_toNat hne, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   show (BinOp.apply .xor .W32 (BinOp.apply .add .W32
-    (BinOp.apply .xor .W32 ((bsrS (.bin .or .W64 (.var 4) (.lit 1)) (.reg .r8)).eval E) (BitVec.ofNat 64 63))
-    (BinOp.apply .xor .W32 ((bsrS (.bin .or .W64 (.var 4) (.lit 1)) (.reg .r8)).eval E) (BitVec.ofNat 64 63)))
+    (BinOp.apply .xor .W32 ((bsrS (.bin .or .W64 (.var j) (.lit 1)) (.reg .r8)).eval E) (BitVec.ofNat 64 63))
+    (BinOp.apply .xor .W32 ((bsrS (.bin .or .W64 (.var j) (.lit 1)) (.reg .r8)).eval E) (BitVec.ofNat 64 63)))
     (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 126
   rw [hb]
   exact lim_lit _ hlt
@@ -410,7 +410,7 @@ theorem ps_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
       (by show s.data.regs.get64 .rsi = _; rw [hm.regs .rsi _ hrsi]; apply BitVec.eq_of_toNat_eq
           rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hpW.length_eq]; exact hn4)
       (by show s.data.regs.get64 .rdx = _; rw [hm.regs .rdx _ hrdx]; exact hA.fixed.regs .rdx) (by show s.data.regs.get64 .rcx = _; rw [hm.regs .rcx _ hrcx]; exact hA.fixed.regs .rcx)
-      (by show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ 126; rw [hm.regs .r8 _ hr8]; exact limS_le _) (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ hr9]; rfl)
+      (by show (s.data.regs.get64 .r8).toNat % 2 ^ 32 ≤ 126; rw [hm.regs .r8 _ hr8]; exact limS_le 4 _) (by show s.data.regs.get64 .r9 = _; rw [hm.regs .r9 _ hr9]; rfl)
       (by rw [show (reg m0 .r9) = g 9 from (hA.fixed.regs .r9).symm]; exact he) hWk hregX
       (fun r _ _ _ _ _ _ hr => by cases hr) (fun _ _ q hq => by cases hq)
       fun d2 hv2 _ _ => by
