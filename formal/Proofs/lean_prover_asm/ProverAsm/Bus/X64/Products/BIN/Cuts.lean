@@ -48,10 +48,11 @@ def cutB (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List 
   cut3 i (if regs.any (·.1 == .r13) then regs else (.r13, c59) :: regs) words rs al ro born ret dirty task
 
 /-- The loop's words: `ps` and its ground's value and proof's bytes, `D`, the result, the layers'
-`Vec`s' copy (`IN_TASK`'s address is `cut3`'s). -/
+`Vec`s' copy, `1712` the address of the local `1472` (`IN_TASK`'s address is `cut3`'s). -/
 def wLoop : List Write :=
   [⟨8, 64, 8, v 3⟩, ⟨8, 600, 8, .bin .add .W64 (v 3) (.lit 8)⟩,
-    ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩] ++ wCp
+    ⟨8, 592, 8, .bin .add .W64 (v 3) (.lit 240)⟩, ⟨8, 120, 8, v 26⟩, ⟨8, 2912, 8, v 5⟩,
+    ⟨8, 1712, 8, .ptr 8 1472⟩] ++ wCp
 
 /-- In the binary layer: the point's cap and pointer, the layer below. -/
 def wBin : List Write := wLoop ++ [⟨8, 80, 8, v 150⟩, ⟨8, 32, 8, v 151⟩]
@@ -88,6 +89,7 @@ def hdA : List (Sym × Nat × Int) := psA ++ [(below 0, own 1, 16), (below 1, ow
 def nodes (i t : Nat) (regs : List (Reg64 × Sym)) (w : List Write) (ret : Nat := 0) : Cut2 :=
   cutB i ((.rax, .ptr (own 4) 0) :: (.rcx, .ptr (own 5) 0) :: regs) w
     (rs := hdR ++ [(132 + 2 * t, 24), (133 + 2 * t, 24)]) (al := hdA) (ro := [own 1, own 2, own 3, own 4, own 5])
+    (born := [own 1, own 2, own 3, own 4, own 5])
     (ret := ret)
 
 /-- The loop's head after a layer: RAX, R15 the point's cap and pointer, R14 the layer; the
@@ -110,6 +112,7 @@ def dl : Cut2 := cutB 1476 [(.r12, v 154), (.r14, v 152), (.rbx, v 153)] wBin (r
 /-- `.LBB384_182` (1478), the binary layer: the layer below's `Vec`s. -/
 def lb : Cut2 :=
   cutB 1478 [(.r12, v 154), (.r14, v 152)] wBin (rs := hdR) (al := hdA) (ro := [own 1, own 2, own 3])
+    (born := [own 1, own 2, own 3])
 
 /-- Tree 0's nodes (`.LBB384_186`, 1497). -/
 def t0 : Cut2 := nodes 1497 0 [(.r12, v 154)] wBin1
@@ -143,7 +146,7 @@ def Push.rvC (p : Push) : Cut2 := cutB p.rv keep wAll (rs := psR) (al := psA)
 
 /-- The push's head: RSI the proof's length, its 24 bytes after (own region 1). -/
 def Push.hdC (p : Push) : Cut2 :=
-  cutB p.hd ((.rsi, v 145) :: keep) wAll (rs := psR ++ [(146, 24)]) (al := psA ++ [(tail, own 1, 0)])
+  cutB p.hd ((.rsi, v 145) :: keep) wAll (rs := psR ++ [(146, 24)]) (al := psA ++ [(tail, own 1, 0)]) (born := [own 1])
     (ret := p.nx)
 
 /-- The six pushes: tree 0's left and right nodes, tree 1's, tree 2's. -/
