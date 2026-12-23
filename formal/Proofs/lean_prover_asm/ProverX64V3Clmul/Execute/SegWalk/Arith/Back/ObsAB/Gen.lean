@@ -128,10 +128,18 @@ theorem inLim_whole {env : Env} {clim : List (Nat × Nat × Nat)} {q n : Nat} {b
   have := (ProverX64V3Clmul.Runtime.inRange_iff hnw).1 ha
   exact ⟨_, hq, b, n, hb, by dsimp only; omega, by dsimp only; omega⟩
 
+/-- A range of the frame (region 0) a piece writes: the return slot, `64(%rsp)`, `144(%rsp)` to
+`176`, `472`. -/
+@[expose] def FrLim (q : Nat × Nat × Nat) : Prop :=
+  q.2.2 ≤ 8 ∨ (72 ≤ q.2.1 ∧ q.2.2 ≤ 76) ∨ (152 ≤ q.2.1 ∧ q.2.2 ≤ 184) ∨
+    (480 ≤ q.2.1 ∧ q.2.2 ≤ 488)
+
+instance (q : Nat × Nat × Nat) : Decidable (FrLim q) := by unfold FrLim; infer_instance
+
 /-- **A leaf's writes** in `backW`: a range of region 0 inside `R - 8 .. R` or `R + 64 .. R + 68`. -/
 theorem lim_backW (P : r.Pre) (hg : r.Gh g) {more : List (Nat × Nat)} (hrs : A.rs = rsFS ++ more)
     {d : MachineData} {lim : List (Nat × Nat × Nat)}
-    (hl : ∀ q ∈ lim, q.1 = 0 ∧ ((q.2.2 ≤ 8) ∨ (72 ≤ q.2.1 ∧ q.2.2 ≤ 76))) {a : BitVec 64}
+    (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q) {a : BitVec 64}
     (ha : InLim (A.envAt k g d) lim a) : backW r.c a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := ha
   obtain ⟨hq0, hr⟩ := hl q hq
@@ -143,12 +151,22 @@ theorem lim_backW (P : r.Pre) (hg : r.Gh g) {more : List (Nat × Nat)} (hrs : A.
   change (r.c.R - 8#64).toNat + _ ≤ _ at h1
   change _ < (r.c.R - 8#64).toNat + _ at h2
   rw [e8] at h1 h2
-  rcases hr with hr | hr
+  rcases hr with hr | hr | hr | hr
   · refine .inl ?_
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]
     omega
   · refine .inr (.inl ?_)
     have e : (r.c.R + 64#64).toNat = r.c.R.toNat + 64 :=
+      ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
+    omega
+  · refine .inr (.inr (.inl ?_))
+    have e : (r.c.R + 144#64).toNat = r.c.R.toNat + 144 :=
+      ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
+    omega
+  · refine .inr (.inr (.inr ?_))
+    have e : (r.c.R + 472#64).toNat = r.c.R.toNat + 472 :=
       ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e]
     omega
@@ -160,7 +178,7 @@ theorem call_leaf_facts (P : r.Pre) (hA : AtP k r A Q g st) {more : List (Nat ×
     (hm : Match (A.envAt k g st.data) S st1.data) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (h12 : S.reg .r12 = some (.var 12)) (hbp : S.reg .rbp = some (.var 7))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
-    (hl : ∀ q ∈ lim, q.1 = 0 ∧ ((q.2.2 ≤ 8) ∨ (72 ≤ q.2.1 ∧ q.2.2 ≤ 76))) :
+    (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q) :
     Kept st.data.dmem st1.data.dmem ∧ SameOutside st.data.dmem st1.data.dmem (backW r.c) ∧
       rspOf st1.data = r.c.R - 8#64 ∧ st1.data.df = false ∧
       reg st1.data .r12 = reg st.data .r12 ∧ reg st1.data .rbp = reg st.data .rbp := by
@@ -232,7 +250,7 @@ theorem AtP.callOver (hO : OverSpec r.c.rt r.c.S) (P : r.Pre) (hA : AtP k r A Q 
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ [(.rax, 63)] [] A B 2 S lim climS [] = true)
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
-    (hl : ∀ q ∈ lim, q.1 = 0 ∧ ((q.2.2 ≤ 8) ∨ (72 ≤ q.2.1 ∧ q.2.2 ≤ 76)))
+    (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (h12 : S.reg .r12 = some (.var 12))
     (hbp : S.reg .rbp = some (.var 7)) (hrdi : S.reg .rdi = some (.ptr 1 0))
     {x : Nat} (hx : s0.own x = false) (hrsi : u32Arg st1.data .rsi = x)
@@ -268,7 +286,7 @@ theorem AtP.callOver (hO : OverSpec r.c.rt r.c.S) (P : r.Pre) (hA : AtP k r A Q 
     fresh2_3 hBk.rs hg' (by rw [h63]; exact (cellAt_mapped hcell))
       (by rw [h63]; unfold NoWrap at hnw ⊢; unfold cellN; omega)
       (by rw [h63]; unfold Apart at hapF ⊢; unfold cellN; unfold frameReg frameRegBytes at hapF; dsimp only at hapF; omega) (by rw [h63]; unfold Apart at hapS ⊢; unfold cellN; omega),
-    (by rw [hal]; intro q hq; cases hq), (by rw [hBk.bounds]; intro q hq; cases hq),
+    (by rw [hal]; intro q hq; cases hq), bounds_ok hBk hg',
     fun _ _ ↦ .inr (.inl trivial), hg', M2, h63, (by rw [h63]; exact hcell)⟩
   rw [hreg] at hb
   have hq2 : q < 2 := (List.getElem?_eq_some_iff.mp hb).1
@@ -300,7 +318,7 @@ theorem AtP.callGrow {align : Nat}
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 σ [] [] A B 2 S lim climC [] = true)
     (hσ : σ.lookup 17 = none ∧ σ.lookup 20 = none ∧ σ.lookup 56 = none ∧ σ.lookup 57 = none)
-    (hl : ∀ q ∈ lim, q.1 = 0 ∧ ((q.2.2 ≤ 8) ∨ (72 ≤ q.2.1 ∧ q.2.2 ≤ 76)))
+    (hl : ∀ q ∈ lim, q.1 = 0 ∧ FrLim q)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) (h12 : S.reg .r12 = some (.var 12))
     (hbp : S.reg .rbp = some (.var 7)) (hrdi : S.reg .rdi = some (.ptr 1 0))
     (hal : B.aliases = []) {R : MachineState → Prop}
@@ -329,7 +347,7 @@ theorem AtP.callGrow {align : Nat}
   have hreg := PC.regions_gh (k := k) hAk.rs hg (d := st.data)
   refine ⟨callEff (r := r) hsv fun a q b n hb hin hnl ↦ ?_, (fun _ h ↦ by cases h),
     fresh2_none (by rw [hBk.rs]; decide), (by rw [hal]; intro q hq; cases hq),
-    (by rw [hBk.bounds]; intro q hq; cases hq), fun _ _ ↦ .inr (.inl trivial), hg', M2, hroom⟩
+    bounds_ok hBk hg', fun _ _ ↦ .inr (.inl trivial), hg', M2, hroom⟩
   rw [hreg] at hb
   have hq3 : q < 3 := (List.getElem?_eq_some_iff.mp hb).1
   rcases (show q = 0 ∨ q = 1 ∨ q = 2 by omega) with rfl | rfl | rfl <;>
