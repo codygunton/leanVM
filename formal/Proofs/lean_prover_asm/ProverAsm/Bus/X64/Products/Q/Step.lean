@@ -82,7 +82,8 @@ theorem pool_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   rcases List.mem_append.mp hr with hr | hr
   · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ hr))))
-  · exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hr))
+  · obtain rfl := List.mem_singleton.mp hr
+    exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))
 
 /-- **`PQP` across writes to the stack, off the heap (`BL.OffHeap`: `IN_TASK`'s byte, the wake
 loop's parker words) and to the `Pool`** (a publication's, the join's), under ghosts `g'` that keep
