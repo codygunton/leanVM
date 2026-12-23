@@ -155,11 +155,11 @@ theorem entry_at (he : Entry c) :
     · show c.m0.dmem.get? (gotAddr "free" + BitVec.ofNat 64 (0 + i)) =
         some (byteOf (Kraken.Labels.label! "free").toBitVec i)
       rw [Nat.zero_add]
-      exact ProverX64V3Clmul.BitFold.bytes_of_wordAt (he.got.1 "free" (by decide)).1 i hi
+      exact ProverAsm.Runtime.bytes_of_wordAt (he.got.1 "free" (by decide)).1 i hi
     · show c.m0.dmem.get? (gotAddr "memmove" + BitVec.ofNat 64 (0 + i)) =
         some (byteOf (Kraken.Labels.label! "memmove").toBitVec i)
       rw [Nat.zero_add]
-      exact ProverX64V3Clmul.BitFold.bytes_of_wordAt (he.got.1 "memmove" (by decide)).1 i hi
+      exact ProverAsm.Runtime.bytes_of_wordAt (he.got.1 "memmove" (by decide)).1 i hi
     · show c.m0.dmem.get? (poolAddr + BitVec.ofNat 64 (0 + i)) =
         some (byteOf (BitVec.ofNat 64 poolWord) i)
       rw [hpool _ (by simp at hi; omega), byteOf_poolWord (by simpa using hi)]
