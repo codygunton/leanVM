@@ -227,6 +227,13 @@ theorem put_elem [Kraken.Labels] (hmv : Moves At sz) (hmap : ElemMapped At sz) {
   copy_bytes hmv hmap (fun i hi => by
     rw [addr_add, put_bytes hm hr hc hon i hi, hsrc _ (by omega)]) hx
 
+/-- One element. -/
+theorem eat_single {d : DataMem} {a : BitVec 64} {x : β} (h : At d a x) : ElemsAt At sz d a [x] := fun j hj => by
+  obtain rfl : j = 0 := by simp only [List.length_singleton] at hj; omega
+  simp only [List.getElem_singleton, off, Nat.mul_zero]
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  exact h
+
 /-- Elements at `a` and after them. -/
 theorem eat_append {d : DataMem} {a : BitVec 64} {L R : List β} (h1 : ElemsAt At sz d a L)
     (h2 : ElemsAt At sz d (a + BitVec.ofNat 64 (sz * L.length)) R) : ElemsAt At sz d a (L ++ R) := fun j hj => by

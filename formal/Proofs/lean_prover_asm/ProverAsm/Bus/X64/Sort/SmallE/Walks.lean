@@ -138,6 +138,24 @@ theorem cMg3 : (cpE wMg.S3 6 0 (ldW 2) && cpE wMg.S3 7 0 (ldW 5)) = true := by d
 theorem cOd1 : cpE wOd.S1 4 0 (iteW cO 2 3) = true := by decide +kernel
 theorem cOd2 : cpE wOd.S2 4 0 (iteW cO 2 3) = true := by decide +kernel
 
+/-! ## The bytes the insertion and presort leaves write, exactly -/
+
+/-- An insertion leaf: the frame, the locals and one element of region `r` at `o`. -/
+abbrev limI (r o : Nat) : List (Nat × Nat × Nat) := frD ++ [(1, 0, 64), (r, o, o + 32)]
+
+theorem wwLa : (writesWithin wLa.S0 (limI 3 32) && writesWithin wLa.S1 (limI 3 32) &&
+    writesWithin wLa.S2 (limI 3 32) && writesWithin wLa.S3 (limI 3 32)) = true := by decide +kernel
+theorem wwLb : (writesWithin wLb.S0 (limI 2 32) && writesWithin wLb.S1 (limI 2 32) &&
+    writesWithin wLb.S2 (limI 2 32) && writesWithin wLb.S3 (limI 2 32)) = true := by decide +kernel
+theorem wwRa : (writesWithin wRa.S0 (limI 3 32) && writesWithin wRa.S1 (limI 3 32) &&
+    writesWithin wRa.S2 (limI 3 32)) = true := by decide +kernel
+theorem wwRb : (writesWithin wRb.S0 (limI 2 32) && writesWithin wRb.S1 (limI 2 32) &&
+    writesWithin wRb.S2 (limI 2 32)) = true := by decide +kernel
+/-- The second `sort4_stable`'s leaves: the first group's maximum, the second group, the locals. -/
+theorem wwQ2 : (writesWithin wQ2.S0 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)]) &&
+    writesWithin wQ2.S1 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)]) &&
+    writesWithin wQ2.S2 (frD ++ [(3, 96, 128), (4, 0, 128), (5, 0, 64)])) = true := by decide +kernel
+
 /-! ## The edges -/
 
 theorem okEntryS2 : edgeOk2 σS entry s2 1 wEntry.S1 limF = true := by decide +kernel

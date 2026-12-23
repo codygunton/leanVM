@@ -22,13 +22,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- One element. -/
-theorem eat_single {d : MachineData} {a : BitVec 64} {x : T} (h : TripleAt d.dmem a x) : EAt d a [x] := fun j hj => by
-  obtain rfl : j = 0 := by simp only [List.length_singleton] at hj; omega
-  simp only [List.getElem_singleton, off, Nat.mul_zero]
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-  exact h
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
