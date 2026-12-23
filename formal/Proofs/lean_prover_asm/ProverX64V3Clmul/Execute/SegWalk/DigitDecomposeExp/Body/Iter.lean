@@ -330,16 +330,15 @@ theorem pwE_ens (hp : Placed code k) (H : HFrame X.d) (L : LoopAt X D j) {g : Na
     (by decide) hg' h47 hm hpc)
 
 /-- **One iteration's `put`**: from the head, `put(bb + j, digit j)` done at `Put.exit`, or a stop
-entry; an own cell's page in the pages (`hpg`). -/
+entry. -/
 theorem iter_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : HFrame X.d) (L : LoopAt X D j)
-    (hpg : ∀ t, X.d.s.own t = true → t / pageCells < X.d.n) :
+      X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : HFrame X.d) (L : LoopAt X D j) :
     Eventually (step1 Host.exe) (fun st ↦ AtP k X Put.exit (PX X Put.fr) st ∨ AtStop st)
       ⟨X.d.m0, Host.addrOf (k + 4016)⟩ :=
   (head_pwE hp H L).bind fun _ h ↦ h.elim
     (fun ⟨_, hE⟩ ↦ (pwE_ens hp H L hE).bind fun _ hN ↦
-      Put.put_run hp hO hG hSp (L.ppre H) hpg hN)
+      Put.put_run hp hO hG hSp (L.ppre H) hN)
     fun h ↦ .done _ (.inr h)
 
 /-! ## `j + 1` -/

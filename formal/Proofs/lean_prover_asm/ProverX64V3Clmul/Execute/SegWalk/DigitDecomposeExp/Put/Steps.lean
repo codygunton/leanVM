@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Leaves
 # `walk::<Segment>`'s `DigitDecomposeExp` handler (x86-64), its `put`: the leaves
 
 The copy's walks dispatched to `PutKit.Leaves`. From `ens`: the own test (the not-own flag in r14), the page table's bound (the
-bounds panic, 9665, dead: an own cell lies in the pages), then an own cell's page slot (`pg_leaf`, `pgSlot_cell`) or any other's
+bounds panic, 9665, a stop entry, `PutKit.panic_leaf`), then an own cell's page slot (`pg_leaf`, `pgSlot_cell`) or any other's
 `Segment::over` (`over_leaf`), to the slot's cell (`cell`); the store's tests (`store_leaf`,
 `conflict_leaf`, `same_leaf`); the event (`own_leaf`, `room_leaf`, `grow_leaf`, `evSlot_leaf`,
 `push_leaf`); `spread` (`spread_leaf`, `keep_leaf`). `put_run`: from `ens`, `put` done at `exit`,
@@ -54,10 +54,10 @@ theorem pgSlot_cell (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {s
       ok_PC.1 ok_PC.2 (by rw [ok_P_rax]; rfl) hl.1 hl.2.2), trivial⟩
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (`over`'s). The page table's bound (the bounds
-panic, 9665) is dead: an own cell lies in the pages (`hpg`). -/
+cell through `Segment::over` (`cell`), or a stop entry (`over`'s, or the page table's bound: the bounds
+panic, 9665). -/
 theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : PPre X)
-    (hpg : ∀ t, X.d.s.own t = true → t / pageCells < X.d.n) {g : Nat → BitVec 64}
+    {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH ens (PN X fr) g st) :
     Eventually (step1 Host.exe)
@@ -111,22 +111,19 @@ theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : PPre X)
     simp only [CondsOk, AllOf, eA, eB, eC, eI, decide_eq_true_eq, decide_eq_false_iff_not,
       not_not, and_true] at hcd
   · exact over_ st' (by omega) (by omega) hm hpc
-  · have : X.t / pageCells < X.d.n := hpg _ (own_true2 ⟨by omega, by omega⟩)
-    simp only [pageCells] at this
-    omega
+  · exact PutKit.panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
+      fun _ h ↦ .inr (.inr h)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP2.1 ok_NP2.2 off.1 idx.1 (fl0 (by omega))
       (own_true2 (by omega)) (by omega) hm hpc))
   · exact over_ st' (by omega) (by omega) hm hpc
-  · have : X.t / pageCells < X.d.n := hpg _ (own_true2 ⟨by omega, by omega⟩)
-    simp only [pageCells] at this
-    omega
+  · exact PutKit.panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.1 hm hpc
+      fun _ h ↦ .inr (.inr h)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP2.1 ok_NP2.2 off.1 idx.1 (fl0 (by omega))
       (own_true2 (by omega)) (by omega) hm hpc))
-  · have : X.t / pageCells < X.d.n := hpg _ (own_true1 ⟨by omega, by omega⟩)
-    simp only [pageCells] at this
-    omega
+  · exact PutKit.panic_leaf hp H.toHFrame (B := ens) (rest := []) rfl hA hg ok_Npanic.2 hm hpc
+      fun _ h ↦ .inr (.inr h)
   · exact .done _ (.inl (pg_leaf H.toLPre (A := ens) (B := pgSlot) ⟨rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl⟩ rfl rfl hA rfl ok_NP4.1 ok_NP4.2 off.2 idx.2 fl4
       (own_true1 (by omega)) (by omega) hm hpc))
@@ -309,7 +306,7 @@ theorem linked_next (hp : Placed code k) (hSp : SpreadSpec X.d.rt X.d.S) (H : PP
 theorem put_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : PPre X)
-    (hpg : ∀ t, X.d.s.own t = true → t / pageCells < X.d.n) {st : MachineState}
+    {st : MachineState}
     (hN : AtP k X ens (PN X fr) st) :
     Eventually (step1 Host.exe) (fun st ↦ AtP k X exit (PX X fr) st ∨ AtStop st) st := by
   have fromCell : ∀ st, AtP k X cell (PC X fr) st →
@@ -319,7 +316,7 @@ theorem put_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
         (fun ⟨_, hL⟩ ↦ linked_next hp hSp H hL) fun h ↦ .done _ (.inr h))
       fun h ↦ .done _ (.inl h)
   obtain ⟨_, hN⟩ := hN
-  refine (ens_next hp hO H hpg hN).bind fun st h ↦ ?_
+  refine (ens_next hp hO H hN).bind fun st h ↦ ?_
   rcases h with ⟨_, hP⟩ | h | h
   · exact (pgSlot_cell hp H hP).bind fromCell
   · exact fromCell st h

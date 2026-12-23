@@ -47,7 +47,7 @@ open LeanVM.Parameters (K E)
 /-- **The handler's facts past the value's cell**: its code placed, its callees' contracts
 (`bounded_dlog`'s with the stack `Sd` below its frame), the hint's fields, the cell below
 `MAX_CELLS`, `nbits < 81` (`bounded_dlog`'s logarithm a `u128`), `digit_bits ≤ 64` (a digit one
-word), the own cells in the pages, the start cell's word at `36`. -/
+word), the start cell's word at `36`. -/
 structure TCtx [Host] (k : Nat) (c : HCtx) (Sd : Nat) (y : DHint) : Prop where
   hp : Placed code k
   hE : ExecErrorNewSpec c.rt c.S
@@ -62,7 +62,6 @@ structure TCtx [Host] (k : Nat) (c : HCtx) (Sd : Nat) (y : DHint) : Prop where
   ht : c.fp + y.value < maxCells
   hnb : y.nbits < 81
   hdb : y.digitBits ≤ 64
-  hpg : OwnPaged c
   hsc : ∀ cs, y.startCell = some cs → WordAt c.m0.dmem (c.q + 36#64) 4 cs
 
 /-- **The logarithm's lanes** in ghosts `18`, `19`. -/
@@ -282,7 +281,7 @@ theorem front_run (T : TCtx k c Sd y) {R : MachineState → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH own1 (PF XX fr c.s fun _ ↦ True) g st) :
     Eventually (step1 Host.exe) R st :=
-  (obs_done T.hp T.hO T.hpg T.hG T.L hA).bind fun _ h ↦
+  (obs_done T.hp T.hO T.hG T.L hA).bind fun _ h ↦
     h.elim (fun ⟨_, hB⟩ ↦ obs_run T hDone kS hB) fun h ↦ .done _ (hDone _ (.inr (.inr h)))
 
 end

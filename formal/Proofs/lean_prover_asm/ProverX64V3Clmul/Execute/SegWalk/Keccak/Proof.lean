@@ -42,12 +42,14 @@ structure Pieces (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Arra
   placed : PlacedSpec k c la hk ks
   row : RowSpec k c la hk ks
 
-/-- **`Spec`'s end** for the model's result `E`: at the back edge with `Next` and `E` a step, at
-an error exit with `ErrOut` and `E` its fault, or a stop. -/
-def KOut (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+/-- **`Spec`'s end** for the model's result `E` from the run `r`: at the back edge with `Next` and
+`E` a step (the pc advanced, one row recorded, the pending counts drained), at an error exit with
+`ErrOut` and `E` its fault, or a stop. -/
+def KOut (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState) (r : Run)
     (E : Except Fault ((Run × Array KeccakState) × SegMem GPow)) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' ks' s', E = .ok ((r', ks'), s') ∧
-      Next c (fw c) la hk ks ks' s' r'.pc r'.fp st.data) ∨
+      Next c (fw c) la hk ks ks' s' r'.pc r'.fp st.data ∧ r' = { r with pc := r.pc + 1 } ∧
+      (∀ t, s'.seg.rows t ≤ c.s.seg.rows t + 1) ∧ s'.seg.pending = #[] ∧ s'.seg.nbump = 0) ∨
     (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f, E = .error f ∧
       ErrOut c (fw c) la hk ks (faultTag f) e st.data) ∨ AtStop st
 
@@ -61,9 +63,9 @@ theorem ErrAtExit.mono {l l' : List Nat} {f : Fault} {st : MachineState}
   ⟨e, hsub e he, hpc, hO⟩
 
 /-- A piece's fault at one of `errExits`: `KOut`'s error branch. -/
-theorem kout_err {E : Except Fault ((Run × Array KeccakState) × SegMem GPow)} {f : Fault}
-    {st : MachineState} (hE : E = .error f) (h : ErrAtExit k c la hk ks errExits f st) :
-    KOut k c la hk ks E st :=
+theorem kout_err {r : Run} {E : Except Fault ((Run × Array KeccakState) × SegMem GPow)}
+    {f : Fault} {st : MachineState} (hE : E = .error f) (h : ErrAtExit k c la hk ks errExits f st) :
+    KOut k c la hk ks r E st :=
   let ⟨e, he, hpc, hO⟩ := h
   .inr (.inl ⟨e, he, hpc, f, hE, hO⟩)
 
@@ -100,14 +102,21 @@ theorem tailE_some {r : Run} {flags : KeccakFlags} {fp out : Nat} {reads : List 
   unfold tailE
   rw [h]
 
-/-- **`KECCAK`'s contract from its pieces**, at the model's run `r` (its `fp` and pc the
+omit [Host] in
+/-- `Machine::row(t)` records one row of table `t`. -/
+theorem row_rows (s : SegMem GPow) (t u : Nat) : (s.row t).seg.rows u ≤ s.seg.rows u + 1 := by
+  by_cases h : u = t <;> simp [SegMem.row, ProverAsm.Model.Segments.setAt, h]
+
+/-- **`KECCAK`'s end from its pieces** (`KOut`), at the model's run `r` (its `fp` and pc the
 context's). -/
-theorem spec (Pc : Pieces k c la hk ks) {plan : Plan} {r : Run} {mo : Vector Nat 4}
+theorem spec_out (Pc : Pieces k c la hk ks) {plan : Plan} {r : Run} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
     (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp)
     (hpc : r.pc = c.pc) :
-    Spec k c la hk plan ks r mo tail b8 cap out x flags := by
-  show Eventually (step1 Host.exe) (KOut k c la hk ks
+    Eventually (step1 Host.exe) (KOut k c la hk ks r
+      (runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s))
+      ⟨c.m0, Host.addrOf (k + entry)⟩ := by
+  show Eventually (step1 Host.exe) (KOut k c la hk ks r
     (runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s)) _
   rw [keccak_step, hfp]
   refine (Pc.cells mo tail b8 cap out x flags P).bind fun st1 h1 ↦ ?_
@@ -158,15 +167,29 @@ theorem spec (Pc : Pieces k c la hk ks) {plan : Plan} {r : Run} {mo : Vector Nat
   refine (Pc.row mo tail b8 cap out x flags lanes s' d6 P sd hRP).mono fun st7 h7 ↦ ?_
   rcases h7 with ⟨hpc7, hN⟩ | hs
   · refine .inl ⟨hpc7, { r with pc := r.pc + 1 }, ks.push lanes, s'.row 5, rfl, ?_⟩
-    show Next c (fw c) la hk ks (ks.push lanes) (s'.row 5) (r.pc + 1) r.fp st7.data
-    rw [hpc, hfp]
-    exact hN
+    refine ⟨?_, rfl, fun t ↦ ?_, rfl, rfl⟩
+    · show Next c (fw c) la hk ks (ks.push lanes) (s'.row 5) (r.pc + 1) r.fp st7.data
+      rw [hpc, hfp]
+      exact hN
+    · rw [← hRP.rowsEq]
+      exact row_rows s' 5 t
   · exact .inr (.inr hs)
 
-end
+/-- **`KECCAK`'s contract from its pieces**, at the model's run `r` (its `fp` and pc the
+context's). -/
+theorem spec (Pc : Pieces k c la hk ks) {plan : Plan} {r : Run} {mo : Vector Nat 4}
+    {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
+    (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp)
+    (hpc : r.pc = c.pc) :
+    Spec k c la hk plan ks r mo tail b8 cap out x flags :=
+  (spec_out Pc P sd hfp hpc).mono fun _ h ↦
+    h.imp_left fun ⟨hpc', r', ks', s', hE, hN, _⟩ ↦ ⟨hpc', r', ks', s', hE, hN⟩
 
 end
 
+end
+
+#guard_axioms ProverX64V3Clmul.Execute.SegWalk.Keccak.spec_out
 #guard_axioms ProverX64V3Clmul.Execute.SegWalk.Keccak.spec
 
 end ProverX64V3Clmul.Execute.SegWalk.Keccak
