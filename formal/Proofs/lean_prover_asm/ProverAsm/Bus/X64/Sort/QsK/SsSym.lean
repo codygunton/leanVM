@@ -35,6 +35,13 @@ abbrev sh4w (x : Sym) : Sym := .bin .shl .W32 (.un .trunc .W32 x) (.lit 4)
 /-- Word `w` of an element at byte `o` of region `r`. -/
 abbrev ldw (r o w : Nat) : Sym := .load r (o + 8 * w) 8
 
+/-- The bytes the `sort8_stable` calls write, in a frame of `F` bytes: from the scratch, `824` below the entry's
+RSP, to the frame's top. -/
+def clim8 (F : Nat) : List (Nat × Nat × Nat) := [(0, F - 824, F - 48)]
+
+/-- Word `w` of the element at byte `o` plus the index `i` of region `r`. -/
+def kx (r o : Nat) (i : Sym) (w : Nat) : Sym := .loadx r (o + 8 * w) i 8
+
 /-- Word `w` of the element at region `x`'s base if `c`, else at `y`'s. -/
 abbrev selW (c : SBool) (x y w : Nat) : Sym := .ite c (ldw x 0 w) (ldw y 0 w)
 

@@ -310,6 +310,119 @@ theorem pmg_start {Le : T → T → Prop} {rt : Runtime} {S : Nat} {σ : RtState
 
 end
 
+/-- At `ss`, unpacked. -/
+theorem pss_elim [Host] {Le : T → T → Prop} {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List T}
+    {m0 : MachineData} {g : Nat → BitVec 64} (hpre : Pre Le rt S L σ xs m0) {d : MachineData}
+    (h : PSs Le rt S σ xs m0 g d) :
+    ∃ σc pre cur, d.df = false ∧ cur.length < 33 ∧ RtNow 16 rt S σ xs m0 σc d ∧
+      EAt d (reg m0 .rdi) pre ∧ EAt d (SsF.vC m0 pre) cur ∧ (pre ++ cur).Perm xs ∧ Model.Sort.Done Le pre cur ∧
+      g 20 = SsF.vC m0 pre ∧ g 21 = BitVec.ofNat 64 cur.length := by
+  obtain ⟨hdf, h33, σc, pre, cur, hrt, hv, hp, hd, h20, h21⟩ := h
+  have hlb := len_bound hpre
+  have hl : pre.length + cur.length = xs.length := by simpa using hp.length_eq
+  have h33' : cur.length < 33 := by
+    rw [h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h33
+    exact h33
+  obtain ⟨h1, h2⟩ := ElemsAt.append.mp hv
+  exact ⟨σc, pre, cur, hdf, h33', hrt, h1, by simpa [SsF.vC, off] using h2, hp, hd, h20, h21⟩
+
+/-- An insertion step `8`: the first `8` a sorted permutation `Y`. -/
+theorem ins8 {key : T → Nat} {src Y : List T} (h8 : 8 ≤ src.length) (hY : Y.Perm (src.take 8))
+    (hs : Y.Pairwise fun x y => key x ≤ key y) : SmallP.Ins key src (Y ++ src.drop 8) 8 := by
+  have hl : Y.length = 8 := by rw [hY.length_eq, List.length_take]; omega
+  have ht : (Y ++ src.drop 8).take 8 = Y := List.take_left' hl
+  exact ⟨by simp only [List.length_append, hl, List.length_drop]; omega, List.drop_left' hl, by rw [ht]; exact hY,
+    by rw [ht]; exact hs⟩
+
+/-! ## The inlined `sort4_stable`s: their picks by index -/
+
+/-- A pair's words are words. -/
+abbrev Wd (x : T) : Prop := x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64
+
+theorem ev_ite [Kraken.Labels] {E : Env} (c : SBool) (x y : Sym) :
+    (Sym.ite c x y).eval E = if c.eval E then x.eval E else y.eval E := rfl
+
+section
+variable (key : T → Nat)
+
+/-- The indices of `a`, `b`, `c`, `d` of the group from `o`, by the key. -/
+abbrev nA (cur : List T) (o : Nat) : Nat := if SmallP.ltI key cur (o + 1) o then o + 1 else o
+abbrev nB (cur : List T) (o : Nat) : Nat := if SmallP.ltI key cur (o + 1) o then o else o + 1
+abbrev nC (cur : List T) (o : Nat) : Nat := if SmallP.ltI key cur (o + 3) (o + 2) then o + 3 else o + 2
+abbrev nD (cur : List T) (o : Nat) : Nat := if SmallP.ltI key cur (o + 3) (o + 2) then o + 2 else o + 3
+
+/-- `s4`'s picks by the indices of `a` to `d`. -/
+theorem s4_1 (cur : List T) (o : Nat) : (SmallP.s4 (SmallP.ltI key cur) o).1 =
+    if SmallP.ltI key cur (nC key cur o) (nA key cur o) then nC key cur o else nA key cur o := by
+  simp only [SmallP.s4, nA, nC]
+
+theorem s4_2 (cur : List T) (o : Nat) : (SmallP.s4 (SmallP.ltI key cur) o).2.1 =
+    if SmallP.ltI key cur (nC key cur o) (nA key cur o) then nA key cur o else
+      if SmallP.ltI key cur (nD key cur o) (nB key cur o) then nC key cur o else nB key cur o := by
+  simp only [SmallP.s4, nA, nB, nC, nD]
+
+theorem s4_3 (cur : List T) (o : Nat) : (SmallP.s4 (SmallP.ltI key cur) o).2.2.1 =
+    if SmallP.ltI key cur (nD key cur o) (nB key cur o) then nD key cur o else
+      if SmallP.ltI key cur (nC key cur o) (nA key cur o) then nB key cur o else nC key cur o := by
+  simp only [SmallP.s4, nA, nB, nC, nD]
+
+theorem s4_4 (cur : List T) (o : Nat) : (SmallP.s4 (SmallP.ltI key cur) o).2.2.2 =
+    if SmallP.ltI key cur (nD key cur o) (nB key cur o) then nB key cur o else nD key cur o := by
+  simp only [SmallP.s4, nB, nD]
+
+variable {key}
+
+theorem nA_le {cur : List T} {o : Nat} : o ≤ nA key cur o ∧ nA key cur o < o + 4 := by unfold nA; split <;> omega
+theorem nB_le {cur : List T} {o : Nat} : o ≤ nB key cur o ∧ nB key cur o < o + 4 := by unfold nB; split <;> omega
+theorem nC_le {cur : List T} {o : Nat} : o + 2 ≤ nC key cur o ∧ nC key cur o < o + 4 := by
+  unfold nC; split <;> omega
+theorem nD_le {cur : List T} {o : Nat} : o ≤ nD key cur o ∧ nD key cur o < o + 4 := by unfold nD; split <;> omega
+
+end
+
+theorem ite_notB {α : Type} (c : Bool) (a b : α) : (if (!c) = true then a else b) = if c = true then b else a := by
+  cases c <;> rfl
+
+/-- `16 (k - o)` past element `o`. -/
+theorem el_off (v : BitVec 64) {o k : Nat} (h : o ≤ k) : el v o + BitVec.ofNat 64 (16 * (k - o)) = el v k := by
+  rw [addr_add]; congr 2; omega
+
+theorem toNat16 {k : Nat} (hk : k < 4) : (BitVec.ofNat 64 (16 * k)).toNat = 16 * k := by
+  rw [BitVec.toNat_ofNat]; omega
+
+section
+variable [Kraken.Labels] {E : Env} {cur : List T} {v : BitVec 64} {r o nr : Nat}
+  (hb : E.regions[r]? = some (el v o, nr)) (hv : ElemsAt PairAt 16 E.mem0 v cur) (ho : o + 4 ≤ cur.length)
+include hb hv ho
+
+omit [Kraken.Labels] in
+/-- Element `o + j` of a group of `cur` at region `r`, its words. -/
+theorem wd {j : Nat} (hj : j < 4) : E.load r (16 * j) 8 = BitVec.ofNat 64 (cur.getD (o + j) default).1 ∧
+    E.load r (16 * j + 8) 8 = BitVec.ofNat 64 (cur.getD (o + j) default).2 := by
+  refine pair_load hb ?_
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some, addr_add, ← Nat.mul_add]
+  exact hv (o + j) (by omega)
+
+omit [Kraken.Labels] hb in
+theorem wd_lt {i : Nat} (hi : i < o + 4) : Wd (cur.getD i default) := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+  exact pair_lt (hv i (by omega))
+
+/-- The element at an index `i` of the group, from an index sum. -/
+theorem wdx {i : Nat} (hi : o ≤ i) (hi4 : i < o + 4) {c : Nat} {ix : Sym}
+    (hix : (ix.eval E).toNat + c = 16 * (i - o)) :
+    (kx r c ix 0).eval E = BitVec.ofNat 64 (cur.getD i default).1 ∧
+      (kx r c ix 1).eval E = BitVec.ofNat 64 (cur.getD i default).2 := by
+  obtain ⟨w0, w1⟩ := wd hb hv ho (j := i - o) (by omega)
+  rw [show o + (i - o) = i by omega] at w0 w1
+  refine ⟨?_, ?_⟩
+  · show E.load r (c + 8 * 0 + (ix.eval E).toNat) 8 = _
+    rw [show c + 8 * 0 + (ix.eval E).toNat = 16 * (i - o) by omega]; exact w0
+  · show E.load r (c + 8 * 1 + (ix.eval E).toNat) 8 = _
+    rw [show c + 8 * 1 + (ix.eval E).toNat = 16 * (i - o) + 8 by omega]; exact w1
+
+end
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsK.Ss

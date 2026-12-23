@@ -97,9 +97,8 @@ theorem At.of {c : Cut2} {P : RtState → List T → List T → (Nat → BitVec 
   AtQ.withP h.1 ⟨σc, pre, cur, h.1.p, h.2⟩
 
 /-- The scratch `16`-aligned. -/
-theorem sp_align16 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) : (sp m0).toNat % 16 = 0 := by
+theorem sp_align16 (hpre : Pre LeR rt S L σ xs m0) (hS : 848 ≤ S) : (sp m0).toNat % 16 = 0 := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
-  have hF : rng.F = 864 := rfl
   have := pre_align hpre.1.1
   rw [sp_toNat (by omega)]
   omega
@@ -176,7 +175,7 @@ theorem to_s2 (hpre : Pre LeR rt S L σ xs m0) (hS : rng.F ≤ S) {P : (Nat → 
     simp only [s2, top388, top, shrinkC, frOnly, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq
     refine alignR (show (s2.envAt k g' st.data).regions[3]? = some (g' 26, 16) from rfl) ?_
-    rw [g26]; exact sp_align16 hpre hS
+    rw [g26]; exact sp_align16 hpre (le_trans (by decide) hS)
   · exact ⟨hB, ⟨g20, g21, by omega⟩, h2, h8, hv, g31⟩
 
 end

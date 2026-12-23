@@ -17,7 +17,7 @@ elements and the addresses of `a` to `d`.
 namespace ProverAsm.Bus.X64.Sort.QsK.SsUU
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Bus.X64.Sort.QsK.Ss (addL)
+open ProverAsm.Bus.X64.Sort.QsK.Ss (addL kx)
 
 @[expose] public section
 
@@ -39,9 +39,6 @@ def iA (r : Nat) : Sym := z4 (c1 r)
 def iB (r : Nat) : Sym := z4 (.bin .merge .W8 (zx8 (c1 r)) (.bin .xor .W8 (zx8 (c1 r)) (.lit 1)))
 def iC (r : Nat) : Sym := z4 (c2 r)
 def iD (r : Nat) : Sym := .bin .shl .W32 (.bin .xor .W32 (zx8 (c2 r)) (.lit 3)) (.lit 4)
-
-/-- Word `w` of the pair at byte `o` plus the index `i` of region `r`. -/
-def kx (r o : Nat) (i : Sym) (w : Nat) : Sym := .loadx r (o + 8 * w) i 8
 
 /-- The code's compare of two pairs by their words. -/
 def ltK (x y : Nat → Sym) : Sym := InsUU.lessF (x 0) (x 1) (y 0) (y 1)

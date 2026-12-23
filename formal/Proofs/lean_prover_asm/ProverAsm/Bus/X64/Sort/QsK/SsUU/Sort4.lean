@@ -29,9 +29,6 @@ set_option Elab.async false
 
 /-! ## The picks' values -/
 
-/-- A pair's words are words. -/
-abbrev Wd (x : T) : Prop := x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64
-
 /-- The code's compare's byte is the key's order. -/
 theorem lessF_lt [Kraken.Labels] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : Wd x) (hy : Wd y)
     (ha0 : a0.eval E = BitVec.ofNat 64 x.1) (ha1 : a1.eval E = BitVec.ofNat 64 x.2)
@@ -61,9 +58,6 @@ theorem tz_lt [Kraken.Labels] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : Wd x
   · rw [decide_eq_true h, decide_eq_false (fun h' => absurd ((lexLe_key hy.2 hx.2).mp h') (by omega))]; rfl
   · rw [decide_eq_false h, decide_eq_true ((lexLe_key hy.2 hx.2).mpr (by omega))]; rfl
 
-theorem ev_ite [Kraken.Labels] {E : Env} (c : SBool) (x y : Sym) :
-    (Sym.ite c x y).eval E = if c.eval E then x.eval E else y.eval E := rfl
-
 /-- `16` times a byte `0` or `1`. -/
 theorem ev_z4 [Kraken.Labels] {E : Env} {c : Sym} {p : Bool}
     (hc : c.eval E = if p then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) :
@@ -88,43 +82,6 @@ theorem ev_iDz [Kraken.Labels] {E : Env} {c : Sym} {p : Bool}
     (BitVec.ofNat 64 3)) (BitVec.ofNat 64 4) = _
   rw [hc]; cases p <;> decide
 
-/-- The indices of `a`, `b`, `c`, `d`. -/
-abbrev nA (cur : List T) (o : Nat) : Nat := if ltI keyUU cur (o + 1) o then o + 1 else o
-abbrev nB (cur : List T) (o : Nat) : Nat := if ltI keyUU cur (o + 1) o then o else o + 1
-abbrev nC (cur : List T) (o : Nat) : Nat := if ltI keyUU cur (o + 3) (o + 2) then o + 3 else o + 2
-abbrev nD (cur : List T) (o : Nat) : Nat := if ltI keyUU cur (o + 3) (o + 2) then o + 2 else o + 3
-
-/-- `s4`'s picks by the indices of `a` to `d`. -/
-theorem s4_1 (cur : List T) (o : Nat) : (s4 (ltI keyUU cur) o).1 =
-    if ltI keyUU cur (nC cur o) (nA cur o) then nC cur o else nA cur o := by
-  simp only [s4, nA, nC]
-
-theorem s4_2 (cur : List T) (o : Nat) : (s4 (ltI keyUU cur) o).2.1 =
-    if ltI keyUU cur (nC cur o) (nA cur o) then nA cur o else
-      if ltI keyUU cur (nD cur o) (nB cur o) then nC cur o else nB cur o := by
-  simp only [s4, nA, nB, nC, nD]
-
-theorem s4_3 (cur : List T) (o : Nat) : (s4 (ltI keyUU cur) o).2.2.1 =
-    if ltI keyUU cur (nD cur o) (nB cur o) then nD cur o else
-      if ltI keyUU cur (nC cur o) (nA cur o) then nB cur o else nC cur o := by
-  simp only [s4, nA, nB, nC, nD]
-
-theorem s4_4 (cur : List T) (o : Nat) : (s4 (ltI keyUU cur) o).2.2.2 =
-    if ltI keyUU cur (nD cur o) (nB cur o) then nB cur o else nD cur o := by
-  simp only [s4, nB, nD]
-
-theorem ite_notB {α : Type} (c : Bool) (a b : α) : (if (!c) = true then a else b) = if c = true then b else a := by
-  cases c <;> rfl
-
-theorem nA_le {cur : List T} {o : Nat} : o ≤ nA cur o ∧ nA cur o < o + 4 := by unfold nA; split <;> omega
-theorem nB_le {cur : List T} {o : Nat} : o ≤ nB cur o ∧ nB cur o < o + 4 := by unfold nB; split <;> omega
-theorem nC_le {cur : List T} {o : Nat} : o + 2 ≤ nC cur o ∧ nC cur o < o + 4 := by unfold nC; split <;> omega
-theorem nD_le {cur : List T} {o : Nat} : o ≤ nD cur o ∧ nD cur o < o + 4 := by unfold nD; split <;> omega
-
-/-- `16 (k - o)` past element `o`. -/
-theorem el_off (v : BitVec 64) {o k : Nat} (h : o ≤ k) : el v o + BitVec.ofNat 64 (16 * (k - o)) = el v k := by
-  rw [addr_add]; congr 2; omega
-
 /-- The compare of the pairs at two regions' bases. -/
 theorem ev_c5 [Kraken.Labels] {E : Env} {ur ul n n' : Nat} {a b : BitVec 64} {x y : T}
     (hur : E.regions[ur]? = some (a, n)) (hul : E.regions[ul]? = some (b, n')) (hx : PairAt E.mem0 a x)
@@ -136,9 +93,6 @@ theorem ev_c5 [Kraken.Labels] {E : Env} {ur ul n n' : Nat} {a b : BitVec 64} {x 
   rw [tz_lt (a0 := .load ur 0 8) (a1 := .load ur 8 8) (b0 := .load ul 0 8) (b1 := .load ul 8 8) (pair_lt hx)
     (pair_lt hy) x0 x1 y0 y1, Bool.not_not]
 
-theorem toNat16 {k : Nat} (hk : k < 4) : (BitVec.ofNat 64 (16 * k)).toNat = 16 * k := by
-  rw [BitVec.toNat_ofNat]; omega
-
 section
 variable [Kraken.Labels] {E : Env} {cur : List T} {v : BitVec 64} {r o nr : Nat}
   (hb : E.regions[r]? = some (el v o, nr)) (hv : ElemsAt PairAt 16 E.mem0 v cur) (ho : o + 4 ≤ cur.length)
@@ -146,32 +100,6 @@ include hb hv ho
 
 /-- `is_less` on `cur`'s indices. -/
 local notation "lt" => ltI keyUU cur
-
-omit [Kraken.Labels] in
-/-- Element `o + j`, its words. -/
-theorem wd {j : Nat} (hj : j < 4) : E.load r (16 * j) 8 = BitVec.ofNat 64 (cur.getD (o + j) default).1 ∧
-    E.load r (16 * j + 8) 8 = BitVec.ofNat 64 (cur.getD (o + j) default).2 := by
-  refine pair_load hb ?_
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some, addr_add, ← Nat.mul_add]
-  exact hv (o + j) (by omega)
-
-omit [Kraken.Labels] hb in
-theorem wd_lt {i : Nat} (hi : i < o + 4) : Wd (cur.getD i default) := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-  exact pair_lt (hv i (by omega))
-
-/-- The element at an index `i` of the group, from an index sum. -/
-theorem wdx {i : Nat} (hi : o ≤ i) (hi4 : i < o + 4) {c : Nat} {ix : Sym}
-    (hix : (ix.eval E).toNat + c = 16 * (i - o)) :
-    (kx r c ix 0).eval E = BitVec.ofNat 64 (cur.getD i default).1 ∧
-      (kx r c ix 1).eval E = BitVec.ofNat 64 (cur.getD i default).2 := by
-  obtain ⟨w0, w1⟩ := wd hb hv ho (j := i - o) (by omega)
-  rw [show o + (i - o) = i by omega] at w0 w1
-  refine ⟨?_, ?_⟩
-  · show E.load r (c + 8 * 0 + (ix.eval E).toNat) 8 = _
-    rw [show c + 8 * 0 + (ix.eval E).toNat = 16 * (i - o) by omega]; exact w0
-  · show E.load r (c + 8 * 1 + (ix.eval E).toNat) 8 = _
-    rw [show c + 8 * 1 + (ix.eval E).toNat = 16 * (i - o) + 8 by omega]; exact w1
 
 theorem ev_cB {j1 j2 : Nat} (h1 : j1 < 4) (h2 : j2 < 4) :
     (cB r (16 * j1) (16 * j2)).eval E = if lt (o + j1) (o + j2) then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 :=
@@ -185,47 +113,47 @@ theorem ev_c1 : (c1 r).eval E = if lt (o + 1) o then BitVec.ofNat 64 1 else BitV
 theorem ev_c2 : (c2 r).eval E = if lt (o + 3) (o + 2) then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 :=
   ev_cB hb hv ho (j1 := 3) (j2 := 2) (by omega) (by omega)
 
-theorem ev_iA : (iA r).eval E = BitVec.ofNat 64 (16 * (nA cur o - o)) := by
+theorem ev_iA : (iA r).eval E = BitVec.ofNat 64 (16 * (nA keyUU cur o - o)) := by
   rw [iA, ev_z4 (ev_c1 hb hv ho)]; unfold nA; split <;> simp
 
-theorem ev_iB : (iB r).eval E = BitVec.ofNat 64 (16 * (nB cur o - o)) := by
+theorem ev_iB : (iB r).eval E = BitVec.ofNat 64 (16 * (nB keyUU cur o - o)) := by
   rw [iB, ev_iBz (ev_c1 hb hv ho)]; unfold nB; split <;> simp
 
-theorem ev_iC : (iC r).eval E = BitVec.ofNat 64 (16 * (nC cur o - o - 2)) := by
+theorem ev_iC : (iC r).eval E = BitVec.ofNat 64 (16 * (nC keyUU cur o - o - 2)) := by
   rw [iC, ev_z4 (ev_c2 hb hv ho)]; unfold nC; split <;> simp
 
-theorem ev_iD : (iD r).eval E = BitVec.ofNat 64 (16 * (nD cur o - o)) := by
+theorem ev_iD : (iD r).eval E = BitVec.ofNat 64 (16 * (nD keyUU cur o - o)) := by
   rw [iD, ev_iDz (ev_c2 hb hv ho)]; unfold nD; split <;> simp
 
-theorem ev_c3 : (c3 r).eval E = lt (nC cur o) (nA cur o) := by
-  obtain ⟨a1, a2⟩ := nA_le (cur := cur) (o := o)
-  obtain ⟨c1', c2'⟩ := nC_le (cur := cur) (o := o)
-  have kc := wdx hb hv ho (i := nC cur o) (c := 32) (ix := iC r) (by omega) (by omega)
+theorem ev_c3 : (c3 r).eval E = lt (nC keyUU cur o) (nA keyUU cur o) := by
+  obtain ⟨a1, a2⟩ := nA_le (key := keyUU) (cur := cur) (o := o)
+  obtain ⟨c1', c2'⟩ := nC_le (key := keyUU) (cur := cur) (o := o)
+  have kc := wdx hb hv ho (i := nC keyUU cur o) (c := 32) (ix := iC r) (by omega) (by omega)
     (by rw [ev_iC hb hv ho, toNat16 (by omega)]; omega)
-  have ka := wdx hb hv ho (i := nA cur o) (c := 0) (ix := iA r) (by omega) (by omega)
+  have ka := wdx hb hv ho (i := nA keyUU cur o) (c := 0) (ix := iA r) (by omega) (by omega)
     (by rw [ev_iA hb hv ho, toNat16 (by omega)]; omega)
   show (!(tz (InsUU.lessF (kx r 32 (iC r) 0) (kx r 32 (iC r) 1) (kx r 0 (iA r) 0) (kx r 0 (iA r) 1))).eval E) = _
   rw [tz_lt (wd_lt hv ho c2') (wd_lt hv ho a2) kc.1 kc.2 ka.1 ka.2, Bool.not_not]
   rfl
 
-theorem ev_c4n : (c4n r).eval E = !lt (nD cur o) (nB cur o) := by
-  obtain ⟨b1, b2⟩ := nB_le (cur := cur) (o := o)
-  obtain ⟨d1, d2⟩ := nD_le (cur := cur) (o := o)
-  have kd := wdx hb hv ho (i := nD cur o) (c := 0) (ix := iD r) (by omega) (by omega)
+theorem ev_c4n : (c4n r).eval E = !lt (nD keyUU cur o) (nB keyUU cur o) := by
+  obtain ⟨b1, b2⟩ := nB_le (key := keyUU) (cur := cur) (o := o)
+  obtain ⟨d1, d2⟩ := nD_le (key := keyUU) (cur := cur) (o := o)
+  have kd := wdx hb hv ho (i := nD keyUU cur o) (c := 0) (ix := iD r) (by omega) (by omega)
     (by rw [ev_iD hb hv ho, toNat16 (by omega)]; omega)
-  have kb := wdx hb hv ho (i := nB cur o) (c := 0) (ix := iB r) (by omega) (by omega)
+  have kb := wdx hb hv ho (i := nB keyUU cur o) (c := 0) (ix := iB r) (by omega) (by omega)
     (by rw [ev_iB hb hv ho, toNat16 (by omega)]; omega)
   show (tz (InsUU.lessF (kx r 0 (iD r) 0) (kx r 0 (iD r) 1) (kx r 0 (iB r) 0) (kx r 0 (iB r) 1))).eval E = _
   rw [tz_lt (wd_lt hv ho d2) (wd_lt hv ho b2) kd.1 kd.2 kb.1 kb.2]
   rfl
 
-theorem ev_c4 : (c4 r).eval E = lt (nD cur o) (nB cur o) := by
+theorem ev_c4 : (c4 r).eval E = lt (nD keyUU cur o) (nB keyUU cur o) := by
   show (!(c4n r).eval E) = _
   rw [ev_c4n hb hv ho, Bool.not_not]
 
 /-- **The picks** are `s4`'s, from the addresses of `a` to `d`. -/
-theorem ev_picks {pa pb pc pd : Sym} (ha : pa.eval E = el v (nA cur o)) (hb' : pb.eval E = el v (nB cur o))
-    (hc : pc.eval E = el v (nC cur o)) (hd : pd.eval E = el v (nD cur o)) :
+theorem ev_picks {pa pb pc pd : Sym} (ha : pa.eval E = el v (nA keyUU cur o)) (hb' : pb.eval E = el v (nB keyUU cur o))
+    (hc : pc.eval E = el v (nC keyUU cur o)) (hd : pd.eval E = el v (nD keyUU cur o)) :
     (minU r pa pc).eval E = el v (s4 lt o).1 ∧ (ulU r pa pb pc).eval E = el v (s4 lt o).2.1 ∧
       (urU r pb pc pd).eval E = el v (s4 lt o).2.2.1 ∧ (maxU r pb pd).eval E = el v (s4 lt o).2.2.2 := by
   have e3 := ev_c3 hb hv ho
@@ -552,9 +480,9 @@ theorem s8_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : uu
   have ho : 0 + 4 ≤ cur.length := by omega
   have ad : ∀ {kk : Nat} {ix : Sym}, ix.eval E = BitVec.ofNat 64 (16 * (kk - 0)) →
       (Sym.bin .add .W64 (.var 20) ix).eval E = el (vC m0 pre) kk := fun h => by rw [ev_add, v20, h, Nat.sub_zero]
-  have adC : pC1.eval E = el (vC m0 pre) (nC cur 0) := by
-    have := nC_le (cur := cur) (o := 0)
-    rw [pC1, addL, ev_add, ev_lit, ad (kk := nC cur 0 - 2) (by rw [ev_iC r1 hv ho, Nat.sub_zero, Nat.sub_zero]), addr_add]
+  have adC : pC1.eval E = el (vC m0 pre) (nC keyUU cur 0) := by
+    have := nC_le (key := keyUU) (cur := cur) (o := 0)
+    rw [pC1, addL, ev_add, ev_lit, ad (kk := nC keyUU cur 0 - 2) (by rw [ev_iC r1 hv ho, Nat.sub_zero, Nat.sub_zero]), addr_add]
     congr 2; omega
   obtain ⟨p1, p2, p3, p4⟩ := ev_picks r1 hv ho (ad (ev_iA r1 hv ho)) (ad (ev_iB r1 hv ho)) adC (ad (ev_iD r1 hv ho))
   obtain ⟨l1, l2, l3, l4⟩ := s4_lt (ltI keyUU cur) 0
@@ -653,17 +581,17 @@ theorem q1_step (hp : Placed code k) (hpre : Pre LexLe rt S L σ xs m0) (hS : uu
   obtain ⟨b25, b26, b27⟩ := ev_gB4 (E := E) (h := hl cur) (by omega) h0 e20 e31
   have ad : ∀ {kk : Nat} {ix : Sym}, ix.eval E = BitVec.ofNat 64 (16 * (kk - hl cur)) → hl cur ≤ kk →
       (Sym.bin .add .W64 vHs ix).eval E = el (vC m0 pre) kk := fun h hk => by rw [ev_add, b25, h, el_off _ hk]
-  obtain ⟨a1, -⟩ := nA_le (cur := cur) (o := hl cur)
-  obtain ⟨bb1, -⟩ := nB_le (cur := cur) (o := hl cur)
-  obtain ⟨cc1, -⟩ := nC_le (cur := cur) (o := hl cur)
-  obtain ⟨d1, -⟩ := nD_le (cur := cur) (o := hl cur)
-  have adC : pC2.eval E = el (vC m0 pre) (nC cur (hl cur)) := by
-    have h32 : BitVec.ofNat 64 (16 * (nC cur (hl cur) - hl cur - 2)) + BitVec.ofNat 64 32 =
-        BitVec.ofNat 64 (16 * (nC cur (hl cur) - hl cur)) := by
+  obtain ⟨a1, -⟩ := nA_le (key := keyUU) (cur := cur) (o := hl cur)
+  obtain ⟨bb1, -⟩ := nB_le (key := keyUU) (cur := cur) (o := hl cur)
+  obtain ⟨cc1, -⟩ := nC_le (key := keyUU) (cur := cur) (o := hl cur)
+  obtain ⟨d1, -⟩ := nD_le (key := keyUU) (cur := cur) (o := hl cur)
+  have adC : pC2.eval E = el (vC m0 pre) (nC keyUU cur (hl cur)) := by
+    have h32 : BitVec.ofNat 64 (16 * (nC keyUU cur (hl cur) - hl cur - 2)) + BitVec.ofNat 64 32 =
+        BitVec.ofNat 64 (16 * (nC keyUU cur (hl cur) - hl cur)) := by
       rw [← BitVec.ofNat_add]; congr 1; omega
     rw [pC2, addL, ev_add, ev_lit, ev_add, BitVec.add_comm ((iC 2).eval E), b25, ev_iC r2 hv hh4, BitVec.add_assoc, h32,
       el_off _ (by omega)]
-  have adD : pD2.eval E = el (vC m0 pre) (nD cur (hl cur)) := by
+  have adD : pD2.eval E = el (vC m0 pre) (nD keyUU cur (hl cur)) := by
     rw [pD2, ev_add, BitVec.add_comm, b25, ev_iD r2 hv hh4, el_off _ d1]
   obtain ⟨p1, p2, p3, p4⟩ := ev_picks r2 hv hh4 (ad (ev_iA r2 hv hh4) a1) (ad (ev_iB r2 hv hh4) bb1) adC adD
   obtain ⟨m1, m2, m3, m4⟩ := s4_lt (ltI keyUU cur) (hl cur)

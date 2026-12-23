@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Sort.QsK.SsRng.Cuts
+public import ProverAsm.Bus.X64.Sort.QsK.SsRng.Picks
 public import ProverAsm.Bus.X64.Sort.QsK.Edges
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure05
@@ -65,9 +65,6 @@ sym_walk wMg := run code rngJt cutsS mg.i mg.S
 
 sym_walk wOd := run code rngJt cutsS od.i od.S
 
-/-- The bytes the `sort8_stable` calls write: the frame below its pushes, past RSP's `32`. -/
-def clim8 : List (Nat × Nat × Nat) := [(0, 40, 816)]
-
 /-! ## The checks, by the kernel on the walks' states -/
 
 theorem okSsT388 : edgeOk2 (σOf t388 wSs.S1) (ss rng) t388 1 wSs.S1 (limOf (ss rng)) = true := by decide +kernel
@@ -76,10 +73,10 @@ theorem okSsT285 : edgeOk2 (σOf t285 wSs.S1) (ss rng) t285 1 wSs.S1 (limOf (ss 
 
 theorem okSsRet : exitOk rng.F (ss rng).toCut wSs.S0 (.var 16) (limOf (ss rng)) = true := by decide +kernel
 
-theorem okSs26 : callOk2 (σOf c26 wSs.S2) [] [] (ss rng) c26 1 wSs.S2 (limOf (ss rng)) clim8 [] = true := by
+theorem okSs26 : callOk2 (σOf c26 wSs.S2) [] [] (ss rng) c26 1 wSs.S2 (limOf (ss rng)) (clim8 rng.F) [] = true := by
   decide +kernel
 
-theorem ok2634 : callOk2 (σOf c34 w26.S0) [] [] c26 c34 1 w26.S0 (limOf c26) clim8 [] = true := by
+theorem ok2634 : callOk2 (σOf c34 w26.S0) [] [] c26 c34 1 w26.S0 (limOf c26) (clim8 rng.F) [] = true := by
   decide +kernel
 
 theorem ok34Lp : edgeOk2 (σOf tLp w34.S0) c34 tLp 1 w34.S0 (limOf c34) = true := by decide +kernel
@@ -368,6 +365,66 @@ theorem cMg : cpB wMg.S0 5 0 16 (ldw 2 0) ∧ cpB wMg.S0 6 0 16 (ldw 3 0) ∧ cp
 theorem wMgW : writesWithin wMg.S0 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S1 [frW, (5, 0, 16), (6, 0, 16)] ∧
     writesWithin wMg.S2 [frW, (5, 0, 16), (6, 0, 16)] ∧ writesWithin wMg.S3 [frW, (5, 0, 16), (6, 0, 16)] := by
   decide +kernel
+
+/-! ## From `ss` to the frame's top: the registers the calls read, the bytes the leaves write -/
+
+/-- The first `sort8_stable` call: `v` to the scratch's `[0]`, its scratch at `[n]`. -/
+theorem regsSs26 : wSs.S2.reg .rsp = some (.ptr 0 0) ∧ wSs.S2.reg .rdi = some (.var 20) ∧
+    wSs.S2.reg .rsi = some (.ptr 0 40) ∧
+    wSs.S2.reg .rdx = some (.bin .add .W64 (.lit 32) (.bin .add .W64 (.ptr 0 8) (sh4 (.var 21)))) := by
+  decide +kernel
+
+/-- The second: `v + 16 h` to the scratch's `[h]`, its scratch at `[n + 8]`. -/
+theorem regs2634 : w26.S0.reg .rsp = some (.ptr 0 0) ∧ w26.S0.reg .rdi = some (.bin .add .W64 (.var 20) (sh4 hS)) ∧
+    w26.S0.reg .rsi = some (.bin .add .W64 (.lit 32) (.bin .add .W64 (.ptr 0 8) (sh4 hS))) ∧
+    w26.S0.reg .rdx = some (.bin .add .W64 (.lit 160) (.bin .add .W64 (.ptr 0 8) (sh4 (.var 21)))) := by
+  decide +kernel
+
+/-- The calls' leaves write the return address only; the others nothing. -/
+theorem wwSs26 : writesWithin wSs.S2 [(0, 0, 8)] = true := by decide +kernel
+
+theorem ww2634 : writesWithin w26.S0 [(0, 0, 8)] = true := by decide +kernel
+
+theorem ww34 : writesWithin w34.S0 [] = true := by decide +kernel
+
+theorem wwSsT : writesWithin wSs.S1 [] = true := by decide +kernel
+
+theorem wwSsRet : writesWithin wSs.S0 [] = true := by decide +kernel
+
+theorem shrLp : Qs.ShrinkOk tLp rng.F dF = true := by decide +kernel
+
+theorem shrRp : Qs.ShrinkOk tRp rng.F dF = true := by decide +kernel
+
+theorem shrT388 : Qs.ShrinkOk t388 rng.F dF = true := by decide +kernel
+
+theorem shrT285 : Qs.ShrinkOk t285 rng.F dF = true := by decide +kernel
+
+/-! ## The inlined `sort4_stable`s: the ghosts their edges set, the elements their leaves store -/
+
+/-- Into `q1`: the first group's picks, `v + 16 h` and the scratch. -/
+theorem gS8Q1 : gsOk (σOf q1 wS8.S0) (idG [20, 21, 31] ++ [(33, minU 1 pA1 pC1), (34, ulU 1 pA1 pB1 pC1),
+    (35, urU 1 pB1 pC1 pD1), (36, maxU 1 pB1 pD1), (25, vHs), (26, .ptr 0 (-776))]) := by decide +kernel
+
+/-- Into `q2`: the second group's picks, the scratch and its `[h]`. -/
+theorem gQ1Q2 : gsOk (σOf q2 wQ1.S0) (idG [20, 21, 31, 36] ++ [(37, minU 1 pA2 pC2), (38, maxU 1 pB2 pD2),
+    (39, urU 1 pB2 pC2 pD2), (40, ulU 1 pA2 pB2 pC2), (26, .ptr 0 (-776)),
+    (27, addL (spAdd (sh4 (.var 31))) 32)]) := by decide +kernel
+
+/-- The first group's three below its maximum (the minimum, then the fifth comparison's choices) to the scratch's
+`[0, 3)` (region 2). -/
+theorem cQ1 : cpB wQ1.S0 2 0 16 (ldw 3 0) ∧ cpB wQ1.S0 2 16 16 (selW (c5 5 4) 5 4) ∧
+    cpB wQ1.S0 2 32 16 (selW (c5 5 4) 4 5) := by decide +kernel
+
+/-- The first group's maximum to the scratch's `[3]` (region 1), the second group to its `[h, h + 4)` (region 2). -/
+theorem cQ2 : cpB wQ2.S0 1 48 16 (ldw 3 0) ∧ cpB wQ2.S0 2 0 16 (ldw 4 0) ∧
+    cpB wQ2.S0 2 16 16 (selW (c5 6 7) 6 7) ∧ cpB wQ2.S0 2 32 16 (selW (c5 6 7) 7 6) ∧
+    cpB wQ2.S0 2 48 16 (ldw 5 0) := by decide +kernel
+
+theorem wS8w : writesWithin wS8.S0 [] := by decide +kernel
+
+theorem wQ1w : writesWithin wQ1.S0 [(2, 0, 48)] := by decide +kernel
+
+theorem wQ2w : writesWithin wQ2.S0 [(1, 48, 64), (2, 0, 64)] := by decide +kernel
 
 /-! ## The merge's end -/
 
