@@ -301,8 +301,8 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       · have := condFalse_of hcs hc
         rw [hL16] at this; simp at this
     obtain ⟨fl, hput⟩ := put_conflict s.mem hlt ⟨hw, hne⟩
-    obtain ⟨hst1, -⟩ := h.quietM (E3.On.cell_wf h.on hpg _) hm1 hq' (hmrK fun _ hx ↦ hx)
-      (fun x hx ↦ List.mem_append_left _ hx)
+    obtain ⟨hst1, -⟩ := h.quietM (E3.On.cell_wf h.on hpg _) hm1 hq'
+      (hmrK fun _ hx ↦ List.mem_append_left _ hx) (fun _ hx ↦ hx)
     exact ev_at hpc1 (put_conf hpl hC hW hT hst1 ha hlt hrr (memAt_spec hm1 hmA hpre) hv hput)
   · -- The store.
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hnc⟩, hww⟩, h0⟩, h8⟩, h16⟩, hcnt⟩, hst⟩, hrsp⟩, hlk⟩, hk⟩, hmA⟩,

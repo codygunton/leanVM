@@ -248,14 +248,15 @@ def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == s
 /-- The registers `rk` kept. -/
 def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
 
-/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored; a
-lane's test either polarity, `condFalse`); or the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
+/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored, the
+registers `rs` kept, the lookup's `rl` free; a lane's test either polarity, `condFalse`); or the
+store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
 def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
   stopLeaf P.jP lf ||
   (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
     ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ condFalse lf.conds (laneC oe.1 oe.2)) &&
-    quietLeafM P.mr (P.rs ++ P.rl) lf.S && memAt P lf.S) ||
+    quietLeafM P.mr P.rs lf.S && memAt P lf.S) ||
   (isStop lf (.at P.iA) &&
     (hasC lf.conds (.not stateC, true) ||
       [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦ condTrue lf.conds (laneC oe.1 oe.2)) &&
