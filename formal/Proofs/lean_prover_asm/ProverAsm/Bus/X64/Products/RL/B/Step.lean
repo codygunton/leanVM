@@ -127,7 +127,8 @@ theorem inLim_one {e : Env} {lim : List (Nat × Nat × Nat)} {x : BitVec 64} (h 
 `b_edge` with each of the leaf's ranges the stack's or, at `PR`'s `σ` with the part's facts `X`,
 `IN_TASK`'s byte or bytes of a live block that `PoolReady` does not read (`hnew`: a `Blk`), and
 `PR`'s ghosts kept (`hkeep`); the dirty ranges on the heap regions in the heap part (`hH`); `B`'s
-new regions, extra aliases and bounds and the part's own facts (`hX`) given. -/
+new regions, extra aliases and bounds and the part's own facts (`hX`, given that the writes miss
+`PoolReady`'s bytes) given. -/
 theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -150,6 +151,7 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data →
+      (∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x) →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
@@ -160,13 +162,25 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   have hb := hA.p.1
   have hb' : Base m0 (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data :=
     hb.next (fun j hj => gOf_base hkb hj) (hm.df.trans hb.df)
-  refine b_edge hpre hS hAs hBs hA hw hl hs hB hm hpc hH hfr hal hbd
-    (PR.fresh hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf)
-      (hm.sameOutside_within hA.wf (E.writes_of_edge hok)) (fun σr hrt hx x hR => ?_) hX)
-  obtain ⟨q, hq, hx1⟩ := inLim_one hR
-  cases hst : StackLim q
-  · exact .inr (hnew σr hrt hx q hq hst x hx1)
-  · exact .inl (E.stackLim_scratch hpre hS hAs hA.fixed hb (by simpa using hst) hx1)
+  have hR : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st.data → X σr g st.data → ∀ x,
+      InLim (A.envAt k g st.data) (limOf l.S) x → scratchRet m0 S x ∨ x = sc.tbs 0 + dtpoff ∨
+        (InRegions σr.live x ∧ ¬PoolFoot T pool wp cell sc x) := fun σr hrt hx x hR => by
+    obtain ⟨q, hq, hx1⟩ := inLim_one hR
+    cases hst : StackLim q
+    · exact .inr (hnew σr hrt hx q hq hst x hx1)
+    · exact .inl (E.stackLim_scratch hpre hS hAs hA.fixed hb (by simpa using hst) hx1)
+  have hso := hm.sameOutside_within hA.wf (E.writes_of_edge hok)
+  /- the writes miss `PoolReady`'s bytes -/
+  have hc : ∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x := by
+    obtain ⟨σr, hrt, -, -, hx⟩ := hA.p.2.rt
+    refine fun x hf => hso x fun hw => ?_
+    rcases hR σr hrt hx x hw with h | rfl | ⟨-, h⟩
+    · exact PoolFoot.not_stack hpre h hf
+    · exact (task_off hpre).2.1 hf
+    · exact h hf
+  exact b_edge hpre hS hAs hBs hA hw hl hs hB hm hpc hH hfr hal hbd
+    (PR.fresh hpre hA.p.2 hb' (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hso hR
+      fun σr h1 h2 => hX σr h1 h2 hc)
 
 /-- **A leaf at a cut that writes only the stack, `PR` carried**: `b_fresh` with the leaf's ranges
 the stack's (`hstk`); `A`'s own dirty ranges on the heap regions in the heap part (`hH`). -/
@@ -190,6 +204,7 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hbd : ∀ q ∈ B.bounds.drop 17,
       (q.1.eval (B.envAt k (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines a.taken σr st'.data → X σr g st.data →
+      (∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x) →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
