@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
 
 Input group `2 g` of rows, not covered: its sixty-four rows within the table (`rf2`, region 15 the
 group's 1536 bytes) or padded with the identity at 4096 (`pd2`); both transposed to 1664 and copied
-to 5632 (`rows_g2`).
+to 5632 (`rows_copy`).
 -/
 
 namespace ProverAsm.Bus.X64.VFold
@@ -115,9 +115,10 @@ theorem rf2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
   obtain ⟨v, hd, hsz, h44⟩ := hP.rows
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRf2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  refine rows_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl rfl (σ := [])
-    (fun _ _ _ _ _ => rfl) hP.g47 hP.rb hP.rc rf2_ok rf2_cv rf2_rows (src := fun e => v.getD (128 * (g 31).toNat + e) 1)
-    (fun e he c hc => ?_) (get_rows hd hP.nc)
+  refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
+    (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl rfl rfl rfl rf2_ok rf2_cv rf2_rows
+    (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_)
+    fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd hP.nc).symm)
   refine ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf fun u hu => ?_
   rw [Env.base_eq (show (rf2.envAt k g st.data).regions[15]? = some (g 44, 1536) from rfl), h44, addr_add,
     show 3072 * (g 31).toNat + (0 + (24 * e + 8 * c) + u) = 24 * (128 * (g 31).toNat + e) + (8 * c + u) by ring]
@@ -145,9 +146,10 @@ theorem pd2_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
   obtain ⟨-, -, h8, -⟩ := regions_base (k := k) (c := pd2) rfl g st.data
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wPd2 ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  refine rows_g2 hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc rfl rfl rfl rfl (σ := [])
-    (fun _ _ _ _ _ => rfl) hP.g47 hP.rb hP.rc pd2_ok pd2_cv pd2_rows (src := fun e => v.getD (128 * (g 31).toNat + e) 1)
-    (fun e he c hc => ?_) (get_rows hd hP.nc)
+  refine rows_copy (B := g2) (P' := Pg2 S inputs dst i m0) hpre hS hcpy hSm rfl rfl rfl rfl hA hP.toPh hm hpc (od := 5632) (b := 400) (by decide) (by decide)
+    (by decide) rfl rfl rfl rfl (σ := []) (fun _ _ => rfl) rfl rfl rfl rfl pd2_ok pd2_cv pd2_rows
+    (src := fun e => v.getD (128 * (g 31).toNat + e) 1) (fun e he c hc => ?_)
+    fun G d hPh hG hst => pg2_mk hPh hG rfl hP.g47 hP.rb hP.rc (hst.trans (get_rows hd hP.nc).symm)
   refine ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf fun u hu => ?_
   rw [Env.base_eq h8, show 4096 + (24 * e + 8 * c) + u = 4096 + (24 * e + 8 * c + u) by ring]
   exact hpad e he c hc u hu
