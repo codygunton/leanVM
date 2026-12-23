@@ -221,6 +221,23 @@ theorem cZero : cpB wLz.S0 1 0 16 tmpS ∧ cpB wRz.S0 1 0 16 tmpS ∧ cpB wRz.S1
 /-- Below `8` elements, `v[0]` and `v[h]` into the scratch's `[0]` and `[h]`. -/
 theorem cS2 : cpB wS2.S0 3 0 16 (ldw 1 0) ∧ cpB wS2.S0 4 0 16 (ldw 2 0) := by decide +kernel
 
+/-- The bytes each leaf of the frame's top writes: the frame's top and the element it stores. -/
+abbrev frW : Nat × Nat × Nat := (0, 0, 48)
+
+theorem wHead : writesWithin wLa.S0 [frW, (2, 16, 32)] ∧ writesWithin wLa.S1 [frW, (2, 16, 32)] ∧
+    writesWithin wRa.S0 [frW, (2, 16, 32)] ∧ writesWithin wRa.S1 [frW, (2, 16, 32)] ∧
+    writesWithin wRa.S2 [frW, (2, 16, 32)] := by decide +kernel
+
+theorem wHole : writesWithin wLb.S0 [frW, (1, 32, 48)] ∧ writesWithin wLb.S1 [frW, (1, 32, 48)] ∧
+    writesWithin wLb.S2 [frW, (1, 16, 48)] ∧ writesWithin wRb.S0 [frW, (1, 32, 48)] ∧
+    writesWithin wRb.S1 [frW, (1, 32, 48)] ∧ writesWithin wRb.S2 [frW, (1, 16, 48)] ∧
+    writesWithin wRb.S3 [frW, (1, 16, 48)] := by decide +kernel
+
+theorem wZero : writesWithin wLz.S0 [frW, (1, 0, 16)] ∧ writesWithin wRz.S0 [frW, (1, 0, 16)] ∧
+    writesWithin wRz.S1 [frW, (1, 0, 16)] := by decide +kernel
+
+theorem wS2w : writesWithin wS2.S0 [frW, (3, 0, 16), (4, 0, 16)] := by decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.Sort.QsK.SsUU
