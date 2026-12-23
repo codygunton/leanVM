@@ -321,7 +321,7 @@ theorem rows_slot (c : Ctx) (j : Nat) :
 
 /-- **An op handler at its push**, entered at `m0` in `s0`: the loop at `s` (`On`), a step from
 `m0`, the fixed locals kept; the pc's `u32` at `20(%rsp)` and the step count at `1232(%rsp)`; the
-run, the Keccak states, the steps and the rows the entry's. -/
+run, the Keccak states, the steps, the rows and the hints the entry's. -/
 structure PushRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (s : LS) (m : MachineData) :
     Prop where
   on : On c s L m
@@ -329,7 +329,7 @@ structure PushRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (s : LS) (m :
   keeps : KeepsSlots c m0 m
   pc : WordAt m.dmem (c.slot 20) 4 s0.r.pc
   steps : WordAt m.dmem (c.slot 1232) 8 s0.r.steps
-  same : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ∧ s.rh = s0.rh
+  same : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ∧ s.rh = s0.rh ∧ s.hk = s0.hk
 
 /-- **Past an op handler's push**, at the back edge `5720`: the fixed locals kept since the entry;
 the loop at `s'` with the `Mem` `x`, a step from the entry, the run's pc one more, the step `e`

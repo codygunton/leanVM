@@ -177,12 +177,13 @@ def newHdrA (t : Nat) : Sym :=
 /-- At the new chunk's header (`5322`), the table at slot `t`: region `5` the header. -/
 def s5322 (t : Nat) : SState := handlerS [24] [] [] [] [(newHdrA t, 5, 0)]
 
-/-- The end of the chunks' headers: R13 the chunks' pointer, RBP `3 n`. -/
-def endA : Sym := .bin .add .W64 (.reg .r13) (.bin .mul .W64 (.reg .rbp) (.lit 8))
+/-- The end of the chunks' headers: `rP` the chunks' pointer, `rN` `3 n` (R13 and RBP for
+`Deref`). -/
+def endA (rP rN : Reg64) : Sym := .bin .add .W64 (.reg rP) (.bin .mul .W64 (.reg rN) (.lit 8))
 
 /-- At the last chunk's capacity test (`5335`): RBX the last chunk's header, region `5` (the end of
-the headers `24` past it). -/
-def s5335 : SState := handlerS [24] [] [(.rbx, .ptr 5 0)] [] [(endA, 5, 24)]
+the headers `24` past it, `endA rP rN`). -/
+def s5335 (rP rN : Reg64) : SState := handlerS [24] [] [(.rbx, .ptr 5 0)] [] [(endA rP rN, 5, 24)]
 
 /-- The row: the last chunk's pointer plus `24` times its length R15. -/
 def rowA : Sym :=
@@ -190,8 +191,9 @@ def rowA : Sym :=
     (.bin .mul .W64 (.bin .add .W64 (.reg .r15) (.bin .mul .W64 (.reg .r15) (.lit 2))) (.lit 8))
 
 /-- At the row (`5340`): RBX the last chunk's header, region `5` (the end of the headers `24` past
-it); region `6` the row. -/
-def s5340 : SState := handlerS [24, 24] [] [(.rbx, .ptr 5 0)] [] [(endA, 5, 24), (rowA, 6, 0)]
+it, `endA rP rN`); region `6` the row. -/
+def s5340 (rP rN : Reg64) : SState :=
+  handlerS [24, 24] [] [(.rbx, .ptr 5 0)] [] [(endA rP rN, 5, 24), (rowA, 6, 0)]
 
 /-- After `ExecError::new` for a wild pointer (`7347`): the error read at `144(%rsp)`, aligned. -/
 def s7347 : SState := handlerS [] [] [] [] [] [] [alignFactAt 0 152 16]
