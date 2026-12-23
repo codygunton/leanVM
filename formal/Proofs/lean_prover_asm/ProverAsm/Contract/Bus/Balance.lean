@@ -209,13 +209,13 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-! ## `gkr::coarsen` -/
 
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
-the runs `ones` at RSI, RDX; the direction flag clear (it calls `malloc`). The pinned code has the shift folded in,
-`1` (it reads no RCX). -/
+the runs `ones` at RSI, RDX (a region only when there is a run: an empty `Vec`'s pointer is dangling); the direction
+flag clear (it calls `malloc`). The pinned code has the shift folded in, `1` (it reads no RCX). -/
 def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m : MachineData) : Prop :=
   m.df = false ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 16 * ones.length)]
+    Regions σ m S ((reg m .rdi, 24) :: if ones.length = 0 then [] else [(reg m .rsi, 16 * ones.length)])
 
 /-- `coarsen`'s return: at the result a `Vec<Range<usize>>` of the model's `coarsen` by one level, in a fresh heap
 block; the direction flag clear. It gives the runtime nothing (`NoGift`). -/
