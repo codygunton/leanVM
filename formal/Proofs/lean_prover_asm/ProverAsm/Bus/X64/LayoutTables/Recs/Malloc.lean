@@ -126,17 +126,20 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
 
 /-- **The block `malloc` handed out, region `p` of `B`**: from a cut `A` whose `malloc` result (ghost `j`) is
 nonzero, a step that writes nothing to `B`, `A`'s regions and the block: the facts with the block among the blocks
-the code is filling. -/
-theorem held_blk (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs = A.rs ++ [(j, sz)])
-    (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = []) (hpos : ∀ q ∈ A.rs, 0 < q.2) (hsz : 0 < sz)
+the code is filling. A region of `A` with no bytes is apart from the block (`hpos`); `A`'s born regions lie in the
+blocks the code is filling or the records' (`hbl`). -/
+theorem held_blkG (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs = A.rs ++ [(j, sz)])
+    (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = []) {g : Nat → BitVec 64}
+    (hpos : ∀ q ∈ A.rs, 0 < q.2 ∨ Apart (g j) sz (g q.1) q.2) (hsz : 0 < sz)
     {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
-    {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+    {pad : List (BitVec 64 × Nat)} {st : MachineState}
     (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
-    (hF : HMal rt σ0 m0 F P r pad j sz g st.data) (hnz : g j ≠ 0) (hbl : BlkIn N A g pad)
+    (hF : HMal rt σ0 m0 F P r pad j sz g st.data) (hnz : g j ≠ 0)
+    (hbl : ∀ s, GAt r st.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s → BlkIn N A g (pad ++ s.blocks r))
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 [] A B A.rs.length Sy [] = true)
     (hw : writesWithin Sy [] = true)
-    (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
+    (hcv : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ []) a → InLim (B.envAt k g st'.data) B.dirty a)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf [] (A.envAt k g st.data)) st'.data)).toNat < q.2) :
     At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B (Held rt σ0 m0 F P r (pad ++ [(g j, sz)]))
       (gOf [] (A.envAt k g st.data)) st' := by
@@ -162,16 +165,22 @@ theorem held_blk (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs 
       exact hnew
     have hin : InRegions [(g j, sz)] (g j + BitVec.ofNat 64 i) :=
       ⟨_, List.mem_singleton_self _, (inRange_iff hnew.2.1).mpr (range_of_addr hnew.2.1 hi)⟩
-    rcases region_cases (k := k) (d := st.data) hstd hbl hb2 hi2 with ⟨-, rfl, hj⟩ | hmn | ⟨x, hx, hxa⟩
+    rcases region_cases (k := k) (d := st.data) hstd (hbl s hat) hb2 hi2 with ⟨-, rfl, hj⟩ | hmn | ⟨x, hx, hxa⟩
     · exact frame_not_new hC hnb' hj (he ▸ hin)
     · exact mine_not_new hnb' hmn (he ▸ hin)
     · have hp := List.pairwise_append.mp hpw
+      have hx' : x ∈ pad ++ [(g j, sz)] ++ s.blocks r := by
+        rcases List.mem_append.mp hx with hx | hx
+        · exact List.mem_append_left _ (List.mem_append_left _ hx)
+        · exact List.mem_append_right _ hx
       have hap : Apart (g j) sz x.1 x.2 := by
-        have := (List.pairwise_append.mp hp.1).2.2 x hx (g j, sz) (List.mem_singleton_self _)
-        dsimp only at this
-        unfold Apart at this ⊢
-        omega
-      exact apart_ne (x := (g j, sz)) hap hnew.2.1 (hnb x (List.mem_append_left _ (List.mem_append_left _ hx))).2.1
+        rcases List.mem_append.mp hx with hx | hx
+        · have := (List.pairwise_append.mp hp.1).2.2 x hx (g j, sz) (List.mem_singleton_self _)
+          dsimp only at this
+          unfold Apart at this ⊢
+          omega
+        · exact hp.2.2 (g j, sz) (List.mem_append_right _ (List.mem_singleton_self _)) x hx
+      exact apart_ne (x := (g j, sz)) hap hnew.2.1 (hnb x hx').2.1
         ((inRange_iff hnew.2.1).mpr (range_of_addr hnew.2.1 hi)) (he ▸ hxa)
   refine hA.next hm hpc hok (fresh2_new (by rw [hBr]; simp) hBborn (by rw [hg]; exact hbp)
       (fun i hi => hk _ (hnew.1 i hi)) hnew.2.1 (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_)
@@ -189,13 +198,36 @@ theorem held_blk (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs 
     rw [Cut.regions_get] at hb2'
     obtain ⟨q, hq, hqe⟩ := Option.map_eq_some_iff.mp hb2'
     cases hqe
-    exact apart_of_pt hsz (hpos q (List.mem_of_getElem? hq)) (hout r2 _ _ hb2)
+    rcases hpos q (List.mem_of_getElem? hq) with hn2 | hap
+    · exact apart_of_pt hsz hn2 (hout r2 _ _ hb2)
+    · exact hap
   · rcases (hnew.2.2 i hi).1 with h | h
     · exact .inl (.inl h)
     · exact .inr (Option.isNone_iff_eq_none.mp h)
   · rcases h with h | h
-    · exact .inl (covered_all (ex := []) (fun _ _ => rfl) hcv h)
+    · exact .inl (hcv a h)
     · exact .inr h
+
+/-- **The block `malloc` handed out**, every region of `A` with some bytes and `A`'s born regions in the blocks the
+code is filling: `held_blkG`. -/
+theorem held_blk (hC : Ctx F S [] σ0 m0) {A B : Cut2} {j sz : Nat} (hBr : B.rs = A.rs ++ [(j, sz)])
+    (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = []) (hpos : ∀ q ∈ A.rs, 0 < q.2) (hsz : 0 < sz)
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → Prop} {r : GRecs}
+    {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) A P0 g st) (hstd : RegsOk F N σ0 S m0 A g)
+    (hF : HMal rt σ0 m0 F P r pad j sz g st.data) (hnz : g j ≠ 0) (hbl : BlkIn N A g pad)
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) (hok : edgeOk2 [] A B A.rs.length Sy [] = true)
+    (hw : writesWithin Sy [] = true)
+    (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf [] (A.envAt k g st.data)) st'.data)).toNat < q.2) :
+    At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B (Held rt σ0 m0 F P r (pad ++ [(g j, sz)]))
+      (gOf [] (A.envAt k g st.data)) st' :=
+  held_blkG hC hBr hBborn hBal (fun q hq => .inl (hpos q hq)) hsz hA hstd hF hnz
+    (fun _ _ j hj b sz hb => (hbl j hj b sz hb).imp_right fun h i hi => by
+      obtain ⟨x, hx, hxa⟩ := h i hi
+      exact ⟨x, List.mem_append_left _ hx, hxa⟩)
+    hm hpc hok hw (fun _ h => covered_all (ex := []) (fun _ _ => rfl) hcv h) hbd
 
 end
 
