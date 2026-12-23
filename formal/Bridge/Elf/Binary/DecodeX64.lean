@@ -15,7 +15,9 @@ Decodes raw linked x86-64 machine-code bytes directly into Kraken's `Instr` AST
   `0x66 0x90`, `0x0F 0x1F`, `0x66 [0x2E] 0x0F 0x1F`), and the scalar forms of the ingested
   functions of the `x86v3clmul` prover pin: `lock`, `xchg` with memory, `div`, `ud2`, `pause`,
   `sfence`, `tzcnt`, `lzcnt`, `popcnt`, `bsr`, `bt` with an immediate, `movslq` and 16-bit forms.
-- Explicitly rejects VEX/EVEX/SSE/AVX/x87/address-size-override (`0x67`)/unknown encodings.
+- Decodes the VEX-encoded BMI1 and BMI2 forms of those functions (`decodeVexBmi`).
+- Explicitly rejects every other VEX form, EVEX, legacy SSE, x87, address-size-override (`0x67`)
+  and unknown encodings.
   Rejecting `0x67` and requiring exact RIP-relative memory forms for `@GOTPCREL` operands
   automatically rejects linker `GOTPCRELX` relaxations (`movq@GOTPCREL -> leaq`,
   `callq *@GOTPCREL -> addr32 call`).
@@ -347,7 +349,8 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
   targetLen > 0 && go off targetLen targetLen
 
 /-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`.
-Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes.
+Returns `(decodedInstr, byteLen)`. Rejects EVEX, legacy SSE, x87, `addr32` (`0x67`), unknown opcodes
+and the VEX forms `decodeVexBmi` does not decode.
 The legacy prefixes it accepts are `0xF3` (the string moves, `pause`, `tzcnt`, `lzcnt`, `popcnt`),
 `0xF0` (`lock` `cmpxchg`, `xadd`, `inc`, `dec` to memory) and `0x66` (the NOPs and the listed 16-bit
 forms). `F3 0F BC/BD/B8` decode as TZCNT/LZCNT/POPCNT. On a CPU without BMI1/LZCNT, the bytes
@@ -376,7 +379,14 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
   if fb == 0x67 || fb == 0x66 || fb == 0xF0 || fb == 0xF2 || fb == 0xF3 ||
      fb == 0x26 || fb == 0x2E || fb == 0x36 || fb == 0x3E || fb == 0x64 || fb == 0x65 then
     err s!"disallowed prefix byte {hexNat fb}"
-  -- Explicitly reject VEX (0xC4, 0xC5) and EVEX (0x62)
+  -- VEX (0xC4, 0xC5), without a legacy prefix: the BMI1 and BMI2 forms (`decodeVexBmi`); reject
+  -- EVEX (0x62) and every other VEX form
+  if (fb == 0xC4 || fb == 0xC5) && posP == off then
+    let some (v, pos) := parseVex bs off | err "truncated VEX prefix"
+    match decodeVexBmi v bs off pos with
+    | .ok (some r) => return r
+    | .ok none => err s!"unsupported VEX instruction (map {v.map}, pp {v.pp})"
+    | .error e => err e
   if fb == 0xC4 || fb == 0xC5 || fb == 0x62 then
     err s!"VEX/EVEX SIMD prefix {hexNat fb} rejected"
 
