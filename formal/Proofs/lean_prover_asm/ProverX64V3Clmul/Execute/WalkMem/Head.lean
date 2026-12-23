@@ -20,7 +20,7 @@ assembly (`head_piece`, `Pieces.head`) `HeadPass.lean`'s.
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Model.Execute (Mem Run Plan Stop walk walkEmits walkHead maxSteps)
+open ProverAsm.Model.Execute (Mem Run Plan Stop walk walkEmits walkHead maxSteps PlanWF)
 
 @[expose] public section
 

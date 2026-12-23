@@ -42,7 +42,7 @@ namespace ProverX64V3Clmul.Execute.SegWalk.Loop
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Run Plan RHint Op Fault HintList walkHead maxSteps runHintS runOpS
-  WalkState)
+  WalkState hintWF)
 open ProverAsm.Model.Segments (SegMem SegOut Walk segInterp reached)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
@@ -148,7 +148,7 @@ def hintAddr (hp : BitVec 64) (i : Nat) : BitVec 64 := hp + BitVec.ofNat 64 (40 
 /-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp` (`hintAddr`), its stream
 `sid`, the loop in `s`: RSP `R` (`On`), RDI the hint (also at `32(%rsp)`), R14D its stream, R10 the
 segment; the iteration's locals and the hint loop's; the hint's tag and fields (`LK.HintAt`), its
-40 bytes the shared reads. -/
+40 bytes the shared reads; `hintWF` and not a print hint. -/
 structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec 64) (h : RHint)
     (sid : Nat) (m : MachineData) : Prop where
   on : On c s m
@@ -160,6 +160,10 @@ structure HintPre [Kraken.Labels] (c : Ctx) (s : LS) (i n : Nat) (hp sp : BitVec
   r10 : reg m .r10 = c.sa
   hint : WordAt m.dmem (hintAddr hp i) 4 (hintTag h) ∧ c.LK.HintAt m.dmem (hintAddr hp i) h
   hintReads : NoWrap (hintAddr hp i) 40 ∧ ∀ j < 40, c.K.reads (hintAddr hp i + BitVec.ofNat 64 j)
+  /-- The hint one the code computes as the model does (`Ctx.planWF`'s `hintWF`). -/
+  wf : hintWF h
+  /-- Not a print hint (`Ctx.planWF`'s `Plan.NoPrint`): `Print`'s handler is never entered. -/
+  noPrint : h.isPrint = false
 
 /-- A hint keeps the segment's rows and pending counts: it records no row and bumps no count (the
 handler's `RowsAt` in `On` and its machine trace show it). -/
