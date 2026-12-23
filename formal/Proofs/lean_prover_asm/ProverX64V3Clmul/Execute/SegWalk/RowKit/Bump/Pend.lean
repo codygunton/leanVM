@@ -327,8 +327,8 @@ theorem pend_store (B : r.BPre c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = 
 
 /-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,
 `bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. The count's cell is the
-low 32 bits of `x` (`trunc32 x` stored). -/
-theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+low 32 bits of `x` (`trunc32 x` stored); `nbump`'s byte any `nb` of its value. -/
+theorem pend_tag_b (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
     {wss wst : List Write}
     (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -338,8 +338,10 @@ theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sy
     (hok : EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] (pendSOf D is regss wss)
       (tagOf D it regt wst) 3 S limPendS = true)
     (hwl : ∀ i < 8, findWrite 1 (64 + i) S.mem = some (.bin .add .W64 (.var 36) (.lit 1), i))
-    (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem =
-      some (.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37)), i))
+    {nb : Sym} (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem = some (nb, i))
+    (hnbE : ∀ b, (Sym.var 37).eval ((pendSOf D is regss wss).envAt k g st.data) =
+      BitVec.ofNat 64 b → b < 2 ^ 8 → nb.eval ((pendSOf D is regss wss).envAt k g st.data) =
+        BitVec.ofNat 64 b)
     {x : Sym} (hwc : ∀ i < 4, findWrite 3 (4 + i) S.mem = some (.un .trunc .W32 x, i))
     (hx : Sym.low .W32 (x.eval ((pendSOf D is regss wss).envAt k g st.data)) = BitVec.ofNat 32 c)
     (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i)) :
@@ -383,7 +385,7 @@ theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sy
       (len1_eval h36) (by have := hc.x.pending.cap.isLt; show _ < 256 ^ 8; omega) (by decide)
   have wNb : WordAt st'.data.dmem (g 24 + BitVec.ofNat 64 0) 1 (sC r.s c).seg.nbump :=
     Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 0) (n := 1) (by decide) hwb
-      (nbByte_eval h37 (by omega)) (by show _ < 256 ^ 1; omega) (by decide)
+      (hnbE _ h37 (by omega)) (by show _ < 256 ^ 1; omega) (by decide)
   have wCell : WordAt st'.data.dmem (g 24 + BitVec.ofNat 64 4) 4 c :=
     Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 4) (n := 4) (by decide) hwc
       (trunc_eval_of hx hacl) (by show c < 256 ^ 4; omega) (by decide)
@@ -458,6 +460,29 @@ theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sy
     (fresh2_none (by simp [tagOf, mkCut, rs0])) (fun q hq ↦ by simp [tagOf, mkCut] at hq) (by rfl)
     ⟨h40, σc, hc, tbc, hSeg, trivial⟩
 
+
+/-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,
+`bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. The count's cell is the
+low 32 bits of `x` (`trunc32 x` stored). -/
+theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+    {wss wst : List Write}
+    (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : r.At k (pendSOf D is regss wss) (r.qPendS c) g st) {S : SState}
+    (hm : Match ((pendSOf D is regss wss).envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + it))
+    (hok : EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] (pendSOf D is regss wss)
+      (tagOf D it regt wst) 3 S limPendS = true)
+    (hwl : ∀ i < 8, findWrite 1 (64 + i) S.mem = some (.bin .add .W64 (.var 36) (.lit 1), i))
+    (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem =
+      some (.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37)), i))
+    {x : Sym} (hwc : ∀ i < 4, findWrite 3 (4 + i) S.mem = some (.un .trunc .W32 x, i))
+    (hx : Sym.low .W32 (x.eval ((pendSOf D is regss wss).envAt k g st.data)) = BitVec.ofNat 32 c)
+    (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i)) :
+    r.At k (tagOf D it regt wst) (r.qTag c)
+      (gOf [(40, .bin .add .W64 (.var 36) (.lit 1))] ((pendSOf D is regss wss).envAt k g st.data))
+      st' :=
+  pend_tag_b B hrspA hA hm hpc hok hwl hwb (fun _ h hb ↦ nbByte_eval h hb) hwc hx hwn
 
 /-- **The pending count's store to `bump(c)`'s end**, the count's cell ghost 30's `trunc32`. -/
 theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}

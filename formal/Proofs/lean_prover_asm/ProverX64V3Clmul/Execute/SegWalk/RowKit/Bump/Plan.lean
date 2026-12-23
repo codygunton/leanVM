@@ -148,6 +148,12 @@ def FrameLim (fl : List (Nat × Nat × Nat)) : Prop := ∀ q ∈ fl, q.1 = 0 ∧
 
 theorem FrameLim.nil : FrameLim [] := fun _ h ↦ by cases h
 
+/-- One frame range below the rows' area. -/
+theorem FrameLim.one {o e : Nat} (he : e ≤ 1160) : FrameLim [(0, o, e)] := fun q hq ↦ by
+  simp only [List.mem_singleton] at hq
+  subst hq
+  exact ⟨rfl, he⟩
+
 theorem limOk_overAt {o : Nat} {fl : List (Nat × Nat × Nat)} (ho : o + 8 ≤ 1160)
     (hfl : FrameLim fl) : limOk (limOverAt o fl) = true := by
   refine List.all_eq_true.2 fun q hq ↦ ?_
