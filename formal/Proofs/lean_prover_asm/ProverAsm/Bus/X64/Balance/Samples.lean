@@ -155,77 +155,99 @@ def limE7 : List (Nat × Nat × Nat) := [(0, 0, fsz), (7, 0, 8)]
 /-- The writes of the walk after call `k` (`k ≥ 1`): the ground's tag, sample `k - 1`'s slot in the block. -/
 def limS (k : Nat) : List (Nat × Nat × Nat) := [(0, 0, fsz), (7, 0, 8), (8, 24 * (k - 1), 24 * k)]
 
+/-- A sample's call of `duplex` as the walk leaves it: RDI the frame's slot at `o` of region 0, RSI the
+`FiatShamirState` (ghost 30), RSP the frame's base, the ground's tag written `0`. -/
+def leafOk (o : Nat) (S : SState) : Bool :=
+  S.reg .rdi == some (.ptr 0 o) && S.reg .rsi == some (.var 30) && S.reg .rsp == some (.ptr 0 0) &&
+    (List.range 8).all fun t => findWrite 7 t S.mem == some (.lit 0, t)
+
 theorem e432 : callOk2 [] [(.rax, 79)] [] c432 c437 8 w432.S0 limE [] [] = true ∧
     (c432.dirty ++ limE).all (covered [] (exOf [(.rax, 79)] []) c432 c437) = true ∧
     writesWithin w432.S0 limE = true := by decide +kernel
 
 theorem e437 : callOk2 [] [] (resS 0) c437 (cS 1) 9 w437.S1 limE7 climS [] = true ∧
     (c437.dirty ++ limE7 ++ climS).all (covered [] (exOf [] (resS 0)) c437 (cS 1)) = true ∧
-    writesWithin w437.S1 limE7 = true := by decide +kernel
+    writesWithin w437.S1 limE7 = true ∧ leafOk 280 w437.S1 = true := by decide +kernel
 
 theorem eS1 : callOk2 [] [] (resS 1) (cS 1) (cS 2) 9 wS1.S0 (limS 1) climS [] = true ∧
     ((cS 1).dirty ++ limS 1 ++ climS).all (covered [] (exOf [] (resS 1)) (cS 1) (cS 2)) = true ∧
-    writesWithin wS1.S0 (limS 1) = true := by decide +kernel
+    writesWithin wS1.S0 (limS 1) = true ∧ leafOk 280 wS1.S0 = true := by
+    decide +kernel
 
 theorem eS2 : callOk2 [] [] (resS 2) (cS 2) (cS 3) 9 wS2.S0 (limS 2) climS [] = true ∧
     ((cS 2).dirty ++ limS 2 ++ climS).all (covered [] (exOf [] (resS 2)) (cS 2) (cS 3)) = true ∧
-    writesWithin wS2.S0 (limS 2) = true := by decide +kernel
+    writesWithin wS2.S0 (limS 2) = true ∧ leafOk 280 wS2.S0 = true := by
+    decide +kernel
 
 theorem eS3 : callOk2 [] [] (resS 3) (cS 3) (cS 4) 9 wS3.S0 (limS 3) climS [] = true ∧
     ((cS 3).dirty ++ limS 3 ++ climS).all (covered [] (exOf [] (resS 3)) (cS 3) (cS 4)) = true ∧
-    writesWithin wS3.S0 (limS 3) = true := by decide +kernel
+    writesWithin wS3.S0 (limS 3) = true ∧ leafOk 280 wS3.S0 = true := by
+    decide +kernel
 
 theorem eS4 : callOk2 [] [] (resS 4) (cS 4) (cS 5) 9 wS4.S0 (limS 4) climS [] = true ∧
     ((cS 4).dirty ++ limS 4 ++ climS).all (covered [] (exOf [] (resS 4)) (cS 4) (cS 5)) = true ∧
-    writesWithin wS4.S0 (limS 4) = true := by decide +kernel
+    writesWithin wS4.S0 (limS 4) = true ∧ leafOk 280 wS4.S0 = true := by
+    decide +kernel
 
 theorem eS5 : callOk2 [] [] (resS 5) (cS 5) (cS 6) 9 wS5.S0 (limS 5) climS [] = true ∧
     ((cS 5).dirty ++ limS 5 ++ climS).all (covered [] (exOf [] (resS 5)) (cS 5) (cS 6)) = true ∧
-    writesWithin wS5.S0 (limS 5) = true := by decide +kernel
+    writesWithin wS5.S0 (limS 5) = true ∧ leafOk 280 wS5.S0 = true := by
+    decide +kernel
 
 theorem eS6 : callOk2 [] [] (resS 6) (cS 6) (cS 7) 9 wS6.S0 (limS 6) climS [] = true ∧
     ((cS 6).dirty ++ limS 6 ++ climS).all (covered [] (exOf [] (resS 6)) (cS 6) (cS 7)) = true ∧
-    writesWithin wS6.S0 (limS 6) = true := by decide +kernel
+    writesWithin wS6.S0 (limS 6) = true ∧ leafOk 280 wS6.S0 = true := by
+    decide +kernel
 
 theorem eS7 : callOk2 [] [] (resS 7) (cS 7) (cS 8) 9 wS7.S0 (limS 7) climS [] = true ∧
     ((cS 7).dirty ++ limS 7 ++ climS).all (covered [] (exOf [] (resS 7)) (cS 7) (cS 8)) = true ∧
-    writesWithin wS7.S0 (limS 7) = true := by decide +kernel
+    writesWithin wS7.S0 (limS 7) = true ∧ leafOk 280 wS7.S0 = true := by
+    decide +kernel
 
 theorem eS8 : callOk2 [] [] (resS 8) (cS 8) (cS 9) 9 wS8.S0 (limS 8) climS [] = true ∧
     ((cS 8).dirty ++ limS 8 ++ climS).all (covered [] (exOf [] (resS 8)) (cS 8) (cS 9)) = true ∧
-    writesWithin wS8.S0 (limS 8) = true := by decide +kernel
+    writesWithin wS8.S0 (limS 8) = true ∧ leafOk 280 wS8.S0 = true := by
+    decide +kernel
 
 theorem eS9 : callOk2 [] [] (resS 9) (cS 9) (cS 10) 9 wS9.S0 (limS 9) climS [] = true ∧
     ((cS 9).dirty ++ limS 9 ++ climS).all (covered [] (exOf [] (resS 9)) (cS 9) (cS 10)) = true ∧
-    writesWithin wS9.S0 (limS 9) = true := by decide +kernel
+    writesWithin wS9.S0 (limS 9) = true ∧ leafOk 280 wS9.S0 = true := by
+    decide +kernel
 
 theorem eS10 : callOk2 [] [] (resS 10) (cS 10) (cS 11) 9 wS10.S0 (limS 10) climS [] = true ∧
     ((cS 10).dirty ++ limS 10 ++ climS).all (covered [] (exOf [] (resS 10)) (cS 10) (cS 11)) = true ∧
-    writesWithin wS10.S0 (limS 10) = true := by decide +kernel
+    writesWithin wS10.S0 (limS 10) = true ∧ leafOk 280 wS10.S0 = true := by
+    decide +kernel
 
 theorem eS11 : callOk2 [] [] (resS 11) (cS 11) (cS 12) 9 wS11.S0 (limS 11) climS [] = true ∧
     ((cS 11).dirty ++ limS 11 ++ climS).all (covered [] (exOf [] (resS 11)) (cS 11) (cS 12)) = true ∧
-    writesWithin wS11.S0 (limS 11) = true := by decide +kernel
+    writesWithin wS11.S0 (limS 11) = true ∧ leafOk 280 wS11.S0 = true := by
+    decide +kernel
 
 theorem eS12 : callOk2 [] [] (resS 12) (cS 12) (cS 13) 9 wS12.S0 (limS 12) climS [] = true ∧
     ((cS 12).dirty ++ limS 12 ++ climS).all (covered [] (exOf [] (resS 12)) (cS 12) (cS 13)) = true ∧
-    writesWithin wS12.S0 (limS 12) = true := by decide +kernel
+    writesWithin wS12.S0 (limS 12) = true ∧ leafOk 280 wS12.S0 = true := by
+    decide +kernel
 
 theorem eS13 : callOk2 [] [] (resS 13) (cS 13) (cS 14) 9 wS13.S0 (limS 13) climS [] = true ∧
     ((cS 13).dirty ++ limS 13 ++ climS).all (covered [] (exOf [] (resS 13)) (cS 13) (cS 14)) = true ∧
-    writesWithin wS13.S0 (limS 13) = true := by decide +kernel
+    writesWithin wS13.S0 (limS 13) = true ∧ leafOk 280 wS13.S0 = true := by
+    decide +kernel
 
 theorem eS14 : callOk2 [] [] (resS 14) (cS 14) (cS 15) 9 wS14.S0 (limS 14) climS [] = true ∧
     ((cS 14).dirty ++ limS 14 ++ climS).all (covered [] (exOf [] (resS 14)) (cS 14) (cS 15)) = true ∧
-    writesWithin wS14.S0 (limS 14) = true := by decide +kernel
+    writesWithin wS14.S0 (limS 14) = true ∧ leafOk 280 wS14.S0 = true := by
+    decide +kernel
 
 theorem eS15 : callOk2 [] [] (resS 15) (cS 15) (cS 16) 9 wS15.S0 (limS 15) climS [] = true ∧
     ((cS 15).dirty ++ limS 15 ++ climS).all (covered [] (exOf [] (resS 15)) (cS 15) (cS 16)) = true ∧
-    writesWithin wS15.S0 (limS 15) = true := by decide +kernel
+    writesWithin wS15.S0 (limS 15) = true ∧ leafOk 280 wS15.S0 = true := by
+    decide +kernel
 
 theorem eS16 : callOk2 [] [] resB (cS 16) cB 9 wS16.S0 (limS 16) climB [] = true ∧
     ((cS 16).dirty ++ limS 16 ++ climB).all (covered [] (exOf [] resB) (cS 16) cB) = true ∧
-    writesWithin wS16.S0 (limS 16) = true := by decide +kernel
+    writesWithin wS16.S0 (limS 16) = true ∧ leafOk 1224 wS16.S0 = true := by
+    decide +kernel
 
 end
 
