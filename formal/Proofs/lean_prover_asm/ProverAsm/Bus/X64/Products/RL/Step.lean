@@ -799,7 +799,8 @@ regions miss `PoolReady`'s bytes. -/
 theorem Blk.freed (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {b : BitVec 64 × Nat}
     (hb : b ∈ freedB a) : Blk σ0 m0 T pool wp cell sc a b := by
   have hin : b ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] :=
+      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (freed_mem hb)))
   refine ⟨fun x hx => ⟨fun hf => ?_, .inr ⟨_, hb, hx⟩⟩, fun b' _ hb' _ he => hb' (he ▸ hb)⟩
   rcases PoolFoot.reads (d := m0.dmem) hf with hD | ⟨i, hi, hc⟩

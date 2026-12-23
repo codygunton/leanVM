@@ -29,12 +29,6 @@ set_option Elab.async false
 
 public section
 
-/-- The exit edge's side conditions (`edgeQ`). -/
-theorem okS8_q : edgeQ (srcσ wkS8.S0 gsS8) (fin 5157) rl 26 [] = true := by decide +kernel
-
-/-- The exit edge's ghosts are none of `qK`'s. -/
-theorem okS8_k : (srcσ wkS8.S0 gsS8).all (fun q => !qK q.1) = true := by decide +kernel
-
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pl wp cell tlsIndex dtpoff : BitVec 64} {scr : Scratches} {a : ProductsArgs} {m0 : MachineData}
   {kr : Script (List E × List E)} {spg : Sponge} {bytes : List UInt8} {held : Sponge}
