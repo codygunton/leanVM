@@ -212,7 +212,7 @@ theorem from_ent3 (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st 
   have hN := pre_len hpre
   obtain ⟨⟨hn0, h30, h40, h55⟩, hB, h35, h36, hn0', htag⟩ := hA.p
   have ht6 := opTag_lt (r.prog[0]'hn0')
-  have hjmp := arm_dispatch hr.1 hpre hS hA (by decide) rfl (by decide) (by decide) ht6 htag
+  have hjmp := arm_dispatch hr hS hA (by decide) rfl (by decide) (by decide) ht6 htag
   refine At2.walk hr.1 hA wEnt3 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hpc' : st'.pc = Host.addrOf (r.k + (arm (opTag (r.prog[0]'hn0'))).i) := hpc.trans hjmp
   obtain ⟨h0, hal, hrin, hws⟩ := buf_leaf hr hS hA (by decide) hm wArm hB
