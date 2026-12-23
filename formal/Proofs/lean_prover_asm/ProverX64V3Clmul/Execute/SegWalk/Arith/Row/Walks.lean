@@ -193,6 +193,10 @@ theorem ok_pendTag : ∀ T ∈ [mulT, xorT],
     (low (pendStore.dirty ++ limPendS)).all (covered [] [] pendStore (tagCut T)) = true := by
   heavy_decide
 
+/-- RSP at the leaves that end at a stop entry: the bounds panic, the allocation failure. -/
+theorem rsp_stops : wEntry.S2.reg .rsp = some (.ptr 0 8) ∧ wMretM.S0.reg .rsp = some (.ptr 0 8) ∧
+    wMretX.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+
 /-! ## The drain, per table -/
 
 @[expose] def limTag : List (Nat × Nat × Nat) :=
