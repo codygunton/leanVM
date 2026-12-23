@@ -68,6 +68,10 @@ structure LoopKit where
   the word at `8`. -/
   opAt_arith : ∀ d q op a b c, OpAt d q op → (op = .xor a b c ∨ op = .mul a b c) →
     WordAt d (q + 4#64) 4 a ∧ WordAt d (q + 8#64) 4 b ∧ WordAt d (q + 12#64) 4 c
+  /-- `Set`'s fields: `o` the `u32` at `4`, `k`'s three lanes the words at `8`, `16`, `24`. -/
+  opAt_set : ∀ d q o (k : E), OpAt d q (.set o k) →
+    WordAt d (q + 4#64) 4 o ∧ WordAt d (q + 8#64) 8 k.c0.lane.toNat ∧
+      WordAt d (q + 16#64) 8 k.c1.lane.toNat ∧ WordAt d (q + 24#64) 8 k.c2.lane.toNat
 
 /-! ## The call -/
 
