@@ -365,13 +365,13 @@ theorem chalf_init (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
     (hg : ∀ j, NewG j → g'' j = g' j) (h159 : g'' 159 = g' 143) (h160 : g'' 160 = g' 144)
     (h161 : g'' 161 = g' 145) {E' : HFacts}
     (hE : ∀ p i cx l kup r, CNew K E p i cx l kup r g' d.dmem → SplitI i g' → g' 100 = p.addr →
-      p.keys.length = 11 → p.edges.length = 12 → E' (halfN (g' 130) p i l) (halfIdx i) g'')
+      p.keys.length = 11 → p.edges.length = 12 → i ≤ 11 → E' (halfN (g' 130) p i l) (halfIdx i) g'')
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) :
     PSp rt S σ0 m0 f g tf tg false (CHalf m0 S false false false false false E') g'' d' := by
   obtain ⟨h130, p, i, cx, l, kup, r, d1, hU, g100, g101, g102, hK', hlen, g111, hSI, hk1, hdf1, hs1, hCC⟩ := hP
-  obtain ⟨-, hel, -⟩ := up_head hU
+  obtain ⟨hie, hel, -⟩ := up_head hU
   have he12 : p.edges.length = 12 := by omega
-  have hE' := hE p i cx l kup r hCC hSI g100 hlen he12
+  have hE' := hE p i cx l kup r hCC hSI g100 hlen he12 (by omega)
   obtain ⟨hL, hLk, hMK, ⟨hm', hv⟩, -, hRl, hEp⟩ := hCC
   rw [hK p i l hEp, ← hRl] at hLk
   have hRn : NodeAt d.dmem ((g' 103).toNat + 1) none (hR0 (g' 130) p i l) := link_done hLk
@@ -424,7 +424,7 @@ theorem link_step' {d d' : DataMem} {h : Nat} {par : Option (BitVec 64 × Nat)} 
 up's off its 640 bytes and the stack, the key going up in its buffer. -/
 def HSide (d : DataMem) (H : Node) (j : Nat) (kup : KV) : Prop :=
   H.keys.length ≤ 6 ∧ j ≤ H.keys.length ∧ H.edges.length = H.keys.length + 1 ∧ NoWrap H.addr 640 ∧
-    (∀ x < 640, (d.get? (H.addr + BitVec.ofNat 64 x)).isSome ∧ ¬scratchRet m0 S (H.addr + BitVec.ofNat 64 x)) ∧
+    (∀ q, InRange H.addr 640 q → (d.get? q).isSome ∧ ¬scratchRet m0 S q) ∧
     (∀ q, InBufs H.keys q → ¬InRange H.addr 640 q ∧ ¬scratchRet m0 S q) ∧ KeyBuf d kup ∧
     (∀ q, InRange kup.1.ptr (8 * kup.2.1.length) q → ¬InRange H.addr 640 q ∧ ¬scratchRet m0 S q)
 
@@ -473,8 +473,8 @@ theorem chalf_step (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
   have hkupB := kup_kept hpre hS hU hs1
   have hmemP : ∀ kv ∈ H.keys, kv ∈ (insP H j l kup r).keys := fun kv hkv => (List.mem_insertIdx hjL).mpr (.inr hkv)
   have hside : HSide (m0 := m0) (S := S) d.dmem H j kup := by
-    refine ⟨hH6, hjL, hHe, hnwH, fun x hx => ?_, fun q ⟨k, hk', hq⟩ => ?_, hkupB, fun q hq => ?_⟩
-    · have := worldM_byte hpre hS hk0 hWM (.inr ⟨_, hHbl, Clone.inRange_add hx⟩)
+    refine ⟨hH6, hjL, hHe, hnwH, fun q hq => ?_, fun q ⟨k, hk', hq⟩ => ?_, hkupB, fun q hq => ?_⟩
+    · have := worldM_byte hpre hS hk0 hWM (.inr ⟨_, hHbl, hq⟩)
       exact ⟨this.1, this.2.2⟩
     · have hcap : H.keys[k].2.1.length ≤ H.keys[k].1.cap := ((hHA.1 k hk').1).1.2.2.2.1
       exact hkeyP _ (hmemP _ (List.getElem_mem hk')) q hq hcap
