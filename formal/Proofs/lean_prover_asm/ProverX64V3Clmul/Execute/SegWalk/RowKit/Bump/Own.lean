@@ -154,7 +154,7 @@ theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
   have hcell : CellAt st.data.dmem (cellAddr r.c.pg c) ((s1 r.s c).mem.cells c) :=
     H.cells c hacn (by simp only [segReads, Bool.or_eq_true]; exact .inl hown)
   have hfit : (r.s.mem.cells c).count + 1 < 2 ^ 32 := by
-    have := B.fit c
+    have := B.fit
     simp only [SegMem.slot, hown, ↓reduceIte] at this
     exact this
   have hload : (Sym.load 3 24 4).eval (A.envAt k g st.data) =

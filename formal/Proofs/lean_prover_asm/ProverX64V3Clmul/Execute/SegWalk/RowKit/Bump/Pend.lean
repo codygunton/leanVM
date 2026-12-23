@@ -33,7 +33,7 @@ namespace RC
 
 /-- The overlay cell's count below `2^32` after one more. -/
 theorem x0_fit (B : r.BLoc c) (hown : r.s.own c = false) : (x0 r.s c).count + 1 < 2 ^ 32 := by
-  have := B.fit c
+  have := B.fit
   rw [show r.s.slot c = r.s.over c by simp [SegMem.slot, hown]] at this
   rw [x0, over_ensure_fst _ hown]
   exact this

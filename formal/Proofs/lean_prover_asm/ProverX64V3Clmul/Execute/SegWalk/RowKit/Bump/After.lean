@@ -225,7 +225,7 @@ theorem BLoc.next {c : Nat} (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {i : N
     ∃ σc hc tbc, (r.after (sB r.s c) st.data σc hc tbc).BLoc c' := by
   obtain ⟨-, -, -, σc, hc, tbc, hS, -⟩ := hA.p
   refine ⟨σc, hc, tbc, ⟨B.pre.after rfl hrsp hr15 (fun w hw ↦ List.mem_append_left _ hw) hA hfw hS
-    (sB_rows r.s c), hlt, fit_bump hfit c, ?_⟩⟩
+    (sB_rows r.s c), hlt, fit_bump hfit c c', ?_⟩⟩
   show (sB r.s c).seg.nbump + 1 < 2 ^ 8
   rw [sB_nbump]
   omega
