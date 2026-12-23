@@ -306,22 +306,46 @@ theorem e_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   e_step hpre hS hAs hBp.std hA hm hpc hok hkeys hL hH (fresh2_none (le_of_eq hBp.length))
     (hBp.alias _ _) (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil) hQ
 
-/-- `PR`'s ghosts: `D`, `IN_TASK`'s address, the `Leaves`', the trees' states. -/
-def PRG (j : Nat) : Prop := j = 26 ∨ j = 40 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)
+/-- `PR`'s ghosts: `D`, `IN_TASK`'s address and region, the `Leaves`', the trees' states. -/
+def PRG (j : Nat) : Prop := j = 26 ∨ j = 40 ∨ j = 41 ∨ (420 ≤ j ∧ j < 427) ∨ (1700 ≤ j ∧ j < 1730)
+
+/-- The ghosts no leaf of `RL` between its cuts sets: `PR`'s, `IN_TASK`'s byte's (41), the
+`SplitEq`'s (`loBits` at 295, its tables at 1000 to 1012). -/
+def rlKeep (j : Nat) : Bool :=
+  j == 26 || j == 40 || j == 41 || j == 295 || (420 ≤ j && j < 427) || (1000 ≤ j && j < 1013) ||
+    (1700 ≤ j && j < 1730)
+
+omit [Host] in
+theorem rlKeep_lookup {σ : List (Nat × Sym)} (h : σ.all (fun q => !rlKeep q.1) = true) {j : Nat}
+    (hj : rlKeep j = true) : σ.lookup j = none := by
+  induction σ with
+  | nil => rfl
+  | cons q σ ih =>
+    obtain ⟨u, s⟩ := q
+    simp only [List.all_cons, Bool.and_eq_true, Bool.not_eq_true'] at h
+    have : (j == u) = false := by
+      rw [beq_eq_false_iff_ne]; rintro rfl; rw [hj] at h; exact absurd h.1 (by decide)
+    simp only [List.lookup_cons, this]
+    exact ih h.2
+
+omit [Host] in
+theorem rlKeep_PRG {j : Nat} (h : PRG j) : rlKeep j = true := by
+  simp only [PRG] at h
+  simp only [rlKeep, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  omega
 
 /-- **A leaf between two `Plain` cuts that writes only the stack, `PR` carried**: its edge's check
 `hok` on the ranges `lim` (each in the stack or on a region whose bytes are the heap part's, `hlim`;
-their bytes the entry's stack, `hR`), under ghosts `σ` that keep the base ones, `PR`'s and
-`IN_TASK`'s byte's; the part's own facts carried by `hX`. -/
+their bytes the entry's stack, `hR`), under ghosts `σ` that keep the base ones and `PR`'s; the part's own facts carried by `hX`. -/
 theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAp : Plain A) (hBp : Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σ A B 26 Sy lim = true) (hkeys : KeepsBase σ = true)
-    (hkeep : ∀ j, PRG j → σ.lookup j = none) (h41 : σ.lookup taskG = none)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk2 σ A B p Sy lim = true) (hp : 26 ≤ p) (hkeys : KeepsBase σ = true)
+    (hkeep : ∀ j, PRG j → σ.lookup j = none)
     (hlim : ∀ q ∈ lim, StackLim q = true ∨
       ∀ x, InLim (A.envAt k g st.data) [q] x → Hp S σ0 T pool wp sc a m0 g x)
     (hR : ∀ x, InLim (A.envAt k g st.data) lim x → scratchRet m0 S x)
@@ -340,10 +364,66 @@ theorem rl_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       rcases List.mem_append.mp hq with hq | hq
       · simp only [List.tail_cons, List.mem_singleton] at hq
         subst hq
-        exact .inr fun x hx => .inl (hAp.task_dirty hBp h41 hx)
+        exact .inr fun x hx => .inl (hAp.task_dirty hBp (hkeep 41 (by simp [PRG])) hx)
       · exact (hlim q hq).imp_right fun h x hx => .inr (h x hx))
-    (fresh2_none (le_of_eq hBp.length)) (hBp.alias _ _)
+    (fresh2_none (by rw [hBp.length]; exact hp)) (hBp.alias _ _)
     (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil) hPR
+
+/-- Every leaf of a walk from `A` at a cut of `Bs`, writing only the stack: its edge's check
+(`edgeE`), its ghosts keep the base ones and `rlKeep`'s, it inherits every region of `A`'s up to
+the `ProverState`. -/
+def stackOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
+  | some lv => lv.all fun l => match l.stop with
+    | .at n => match Bs.find? (·.i == n) with
+      | some B => edgeE A B l.S && KeepsBase (σOf [] A B l.S) &&
+          (σOf [] A B l.S).all (fun q => !rlKeep q.1) && decide (26 ≤ pOf (σOf [] A B l.S) [] A B) &&
+          (limOf l.S).all StackLim
+      | none => false
+    | _ => false
+  | none => false
+
+/-- **A walk between `Plain` cuts that writes only the stack** (`stackOk`): `PR` at one of `Bs`, the
+part's facts carried by `hX` under the ghosts `rlKeep` keeps. -/
+theorem rl_walk {code : List Directive} {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
+    (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
+    {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+    {lv : List Leaf} (hw : run code jt stops A.i A.S = some lv) (hok : stackOk A Bs (some lv) = true)
+    (hX : ∀ σr (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
+      Kept st.data.dmem d'.dmem → X σr g st.data → X' σr g' d') :
+    Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, ∃ g', At2 k m0 48 (Out σ0 S m0 a)
+      (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d) g' st')
+      st := by
+  have hleaf : ∀ lf ∈ lv, ∃ B, lf.stop = .at B.i ∧ B ∈ Bs ∧ edgeE A B lf.S = true ∧
+      KeepsBase (σOf [] A B lf.S) = true ∧ (σOf [] A B lf.S).all (fun q => !rlKeep q.1) = true ∧
+      26 ≤ pOf (σOf [] A B lf.S) [] A B ∧ (limOf lf.S).all StackLim = true := by
+    intro lf hlf
+    have h := List.all_eq_true.mp hok lf hlf
+    cases hs : lf.stop with
+    | «at» n =>
+      simp only [hs] at h
+      cases hf : Bs.find? (·.i == n) with
+      | none => rw [hf] at h; cases h
+      | some B =>
+        rw [hf] at h
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        have hBn : B.i = n := by simpa using List.find?_some hf
+        exact ⟨B, by rw [hBn], List.mem_of_find?_eq_some hf, h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+    | _ => simp [hs] at h
+  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => by
+      obtain ⟨B, hst, -⟩ := hleaf lf hlf; rw [hst]; trivial)
+    (allOf_of_forall fun lf hlf st' ⟨hm, _, hpc⟩ => ?_)
+  obtain ⟨B, hst, hB, he, hkeys, hkp, hp26, hstk⟩ := hleaf lf hlf
+  rw [hst] at hpc
+  have hok' : edgeOk2 (σOf [] A B lf.S) A B (pOf (σOf [] A B lf.S) [] A B) lf.S (limOf lf.S) = true := he
+  have hkeep : ∀ j, rlKeep j = true → (σOf [] A B lf.S).lookup j = none := fun j hj => rlKeep_lookup hkp hj
+  have hstk' : ∀ q ∈ limOf lf.S, StackLim q = true := fun q hq => List.all_eq_true.mp hstk q hq
+  refine Eventually.done _ ⟨B, hB, _, rl_leaf hpre hS hAp (hBs B hB) hA hm hpc hok' hp26 hkeys
+    (fun j hj => hkeep j (rlKeep_PRG hj)) (fun q hq => .inl (hstk' q hq))
+    (fun x hx => E.stackLim_scratch hpre hS hAp.std hA.fixed hA.p.1 hstk' hx)
+    (fun σr _ hx => hX σr _ _ (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hx)⟩
 
 end
 
