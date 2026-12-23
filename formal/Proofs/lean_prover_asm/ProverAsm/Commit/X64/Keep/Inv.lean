@@ -87,7 +87,7 @@ theorem RtK.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : Bi
   ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
     LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2.1,
     h.2.2.2.2.1, PoolReady.of_agree h.2.2.2.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq)
-      (fun _ hb => hb) (fun _ hb => hb) fun _ ho => .inl ho,
+      (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => h.2.2.2.2.2.2.1 q (poolMem_back h.2.2.2.2.2.1 hs hP hq), h.2.2.2.2.2.2.2⟩
 
 omit [Kraken.Labels] in

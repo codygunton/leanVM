@@ -459,19 +459,14 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
         rw [hn] at this
         cases this
       · exact hL i hi hl
-    -- A block `drain` handed out holds no pool byte: those were neither the runtime's, unmapped, nor
-    -- in an old line, which was live and so off the pool's memory (`PoolOffLive`).
-    have hpoff : PoolOffLive p wp T σ' d5 :=
-      PoolOffLive.of_new h.ready.2.2.2.2 PP.own (fun q hq ↦ hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hq)
-        (fun q hq ↦ (poolMem_congr harr5 q).mp hq) fun b hb hnb q hq hin ↦ by
-          rcases rtMem03 q (hnew b hb hnb q hin) with ho | hn | ⟨i, hi, hl⟩
-          · exact .inl ho
-          · exact .inr hn
-          · exact absurd hl (h.ready.2.2.2.2 q hq _
-              ((h.ready.2.2.2.1 i hi).2.1 (by
-                have : 0 < (lineBlock (sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hl
-                unfold lineBlock at this
-                exact Nat.pos_of_mul_pos_left this)))
+    -- The pool's blocks stay live (`PoolLive`): a block holding a pool byte is no scratch line, the pool's
+    -- memory being off the lines (`reads_off`), and `drain` keeps every live block but the lines.
+    obtain ⟨-, -, -, -, hcl, hcnw, hpl⟩ := h.ready
+    have hT : 0 < T := by
+      obtain ⟨_, _, -, -, -, -, h1⟩ := h.ready.1
+      omega
+    have hlv5 : PoolLive σ' p wp T d5 := hpl.of_agree hT harr5 fun b hb ⟨q, hqb, hq⟩ ↦
+      hlive b hb fun i hi he ↦ (reads_off h (.inl (.inl hq))).2.2 i hi (by rw [he]; exact hqb)
     refine ⟨RtAt.of_same hrt4 hk45 hs45 (fun q hq ↦ hpown q (.inl hq))
       (fun l hl i hi hq ↦ PP.got l hl i hi (.inl hq)),
       fun b hb hnb _ ↦ hlive b hb fun i hi he ↦ hnb (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, he.symm⟩),
@@ -481,7 +476,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
             rw [hj5 i hi hJ, poolKeep4 i hi (by unfold PubOff at hP; omega), hP13 _ (pIn i hi)]
             exact hl1.poolKeep i hi hP)
           harr5 hst5 hl5 hpl5 hpay5) harr5 hpown,
-        ⟨w0, hw0.of_agree hcell5, hlt⟩, htls5, hpoff⟩,
+        ⟨w0, hw0.of_agree hcell5, hlt⟩, htls5, hcl, hcnw, hlv5⟩,
       fun q hq ↦ (poolMem_congr harr5 q).mp hq,
       fun i hi q hq ↦ .inl (rtMem03 q (hln i hi q hq)),
       fun b hb hnb q hq ↦ .inl (rtMem03 q (hnew b hb hnb q hq)),
