@@ -500,6 +500,7 @@ def callR (A C : Cut2) (callee : Cut2 → Callee) (regs : List (Reg64 × Sym)) :
     | _ => true
   | none => false
 
+omit [Host] in
 theorem callR_leaf {A C : Cut2} {callee : Cut2 → Callee} {regs : List (Reg64 × Sym)} {lv : List Leaf}
     (h : callR A C callee regs (some lv) = true)
     {l : Leaf} (hl : l ∈ lv) {lb : Label} (hs : l.stop = .call lb C.i) :
@@ -512,12 +513,13 @@ theorem callR_leaf {A C : Cut2} {callee : Cut2 → Callee} {regs : List (Reg64 �
   simp only [hs, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true',
     beq_iff_eq, List.all_eq_true] at h'
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h'
-  exact ⟨h1, List.all_eq_true.mpr h2, h3, List.all_eq_true.mpr h4, h5, h6, h7, h8⟩
+  exact ⟨h1, List.all_eq_true.mpr h2, h3, List.all_eq_true.mpr fun x hx => by simpa using h4 x hx, h5, h6, h7,
+    h8⟩
 
 /-- **A walk of `RL` from a `Plain` cut with `PR`** (`walkR`), to what `R` holds of: a leaf at a
 panic's call reaches a stop (`hstop`); one at a stop of `outs` is left to `hout`; one at a `Plain` cut
-`B` of `Bs` is at `B` with `PR`, the part's facts there carried by `hX` from the leaf's conditions
-under the ghosts `rlKeep` keeps (`hnext`); a call of a `OnceLock` setup is never taken, one returning
+`B` of `Bs` is at `B` with `PR`, the part's facts there given by `hX` from the leaf's conditions and
+state (`Match`) at the edge's ghosts (`gOf`, which keep `rlKeep`'s; `hnext`); a call of a `OnceLock` setup is never taken, one returning
 to a cut of `Cs` is left to `hcall` with its check. -/
 theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
     (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -529,8 +531,9 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
     {lv : List Leaf} (hw : run code jt stops A.i A.S = some lv) {outs ps : List Nat}
     (hok : walkR A Bs Cs callee outs ps (some lv) = true) (hps : ∀ n ∈ ps, n ∈ panicSites)
     (hX : ∀ lf ∈ lv, ∀ B ∈ Bs, lf.stop = .at B.i → CondsOk (A.envAt k g st.data) lf.conds →
-      ∀ σr (g' : Nat → BitVec 64) (d' : MachineData), (∀ j, rlKeep j = true → g' j = g j) →
-      Kept st.data.dmem d'.dmem → X σr g st.data → X' B σr g' d')
+      ∀ σr (d' : MachineData), Match (A.envAt k g st.data) lf.S d' →
+      (∀ j, rlKeep j = true → gOf (σOf [] A B lf.S) (A.envAt k g st.data) j = g j) →
+      Kept st.data.dmem d'.dmem → X σr g st.data → X' B σr (gOf (σOf [] A B lf.S) (A.envAt k g st.data)) d')
     {R : MachineState → Prop} (hstop : ps ≠ [] → ∀ s, AtStop s → R s)
     (hnext : ∀ B ∈ Bs, ∀ s (g' : Nat → BitVec 64), At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (X' B) g d) g' s →
@@ -590,7 +593,7 @@ theorem rl_walkR {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k
       (fun h => .inr (by
         subst h
         rw [hAp.task_eq ⟨_, List.mem_singleton_self _, hx⟩]; exact hA.p.2.inTask.2)))
-    (fun σr _ hx => hX lf hlf B hB hst hc σr _ _ (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hx))
+    (fun σr _ hx => hX lf hlf B hB hst hc σr _ hm (fun j hj => gOf_keep (hkeep j hj)) (hm.kept_ro hA.wf) hx))
 
 /-- **A walk between `Plain` cuts that writes only the stack and `IN_TASK`'s byte** (`stackOk`):
 `PR` at one of `Bs`, the part's facts carried by `hX` under the ghosts `rlKeep` keeps (`rl_walkR`). -/
@@ -607,7 +610,7 @@ theorem rl_walk {jt : List (Nat × Nat)} {stops : List Nat} (hp : Placed code k)
       (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d) g' st')
       st :=
   rl_walkR hp hpre hS hAp hBs hA hw hok (fun _ h => absurd h List.not_mem_nil)
-    (X' := fun _ => X') (fun _ _ _ _ _ _ σr g' d' hg hk hx => hX σr g' d' hg hk hx)
+    (X' := fun _ => X') (fun _ _ _ _ _ _ σr d' _ hg hk hx => hX σr _ d' hg hk hx)
     (fun h => absurd rfl h) (fun B hB _ g' h => .done _ ⟨B, hB, g', h⟩)
     (fun _ _ _ _ hC => absurd hC List.not_mem_nil) (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
