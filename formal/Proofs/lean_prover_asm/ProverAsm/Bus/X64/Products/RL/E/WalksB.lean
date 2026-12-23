@@ -132,16 +132,16 @@ theorem okC975 : eOk (c975) (run code jumpTargets stopsE (c975).i (c975).S) = tr
 
 /-! ### `j969` and the reduction (`zOk`, `zLk`): to `c975`, or the slots' reduction (`rd`) -/
 
-theorem zoJ969 : zOk j969 [c975, rd] (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+theorem zoJ969 : zOk eWs eKeep hsOf j969 [c975, rd] (run code jumpTargets stopsE (j969).i (j969).S) = true := by
   rw [wJ969]; decide +kernel
 
-theorem zlJ969 : zLk j969 j969Spec (run code jumpTargets stopsE (j969).i (j969).S) = true := by
+theorem zlJ969 : zLk eWs j969 j969Spec (run code jumpTargets stopsE (j969).i (j969).S) = true := by
   rw [wJ969]; decide +kernel
 
-theorem zoRd : zOk rd [rd, c975] (run code jumpTargets stopsE (rd).i (rd).S) = true := by
+theorem zoRd : zOk eWs eKeep hsOf rd [rd, c975] (run code jumpTargets stopsE (rd).i (rd).S) = true := by
   rw [wRd]; decide +kernel
 
-theorem zlRd : zLk rd rdSpec (run code jumpTargets stopsE (rd).i (rd).S) = true := by
+theorem zlRd : zLk eWs rd rdSpec (run code jumpTargets stopsE (rd).i (rd).S) = true := by
   rw [wRd]; decide +kernel
 
 /-! ### `c975`: the teardown, or `free` of the slots' block -/

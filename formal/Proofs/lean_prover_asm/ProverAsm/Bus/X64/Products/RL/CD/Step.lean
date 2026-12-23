@@ -366,8 +366,8 @@ theorem chEdge_parts {A B : Cut2} {S : SState} (h : chEdge A B S = true) :
       ∀ q ∈ A.dirty.tail ++ limOf S, q.1 = 26 → q.2.2 ≤ sizeAt A.toCut 26 := by
   simp only [chEdge, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
-  exact ⟨h1, h2, fun j hj => E.lookup_none_of_all (p := fun j => rlKeep j || cdKeep j) h3 (by simp [hj]),
-    fun j hj => E.lookup_none_of_all (p := fun j => rlKeep j || cdKeep j) h3 (by simp [hj]), h4,
+  exact ⟨h1, h2, fun j hj => lookup_none_of_all (p := fun j => rlKeep j || cdKeep j) h3 (by simp [hj]),
+    fun j hj => lookup_none_of_all (p := fun j => rlKeep j || cdKeep j) h3 (by simp [hj]), h4,
     fun q hq => by simpa using List.all_eq_true.mp h5 q hq,
     fun q hq h26 => by simpa [h26] using List.all_eq_true.mp h6 q hq⟩
 

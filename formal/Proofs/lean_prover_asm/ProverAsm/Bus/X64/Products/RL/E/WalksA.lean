@@ -200,22 +200,22 @@ theorem slPm :
 
 /-! ### The slots' tags (`zOk`, `zLk`) -/
 
-theorem zoZs : zOk zs [zj, z4, z1] (run code jumpTargets stopsE (zs).i (zs).S) = true := by
+theorem zoZs : zOk eWs eKeep hsOf zs [zj, z4, z1] (run code jumpTargets stopsE (zs).i (zs).S) = true := by
   rw [wZs]; decide +kernel
 
-theorem zoZ4 : zOk z4 [zj, z4, z1] (run code jumpTargets stopsE (z4).i (z4).S) = true := by
+theorem zoZ4 : zOk eWs eKeep hsOf z4 [zj, z4, z1] (run code jumpTargets stopsE (z4).i (z4).S) = true := by
   rw [wZ4]; decide +kernel
 
-theorem zoZ1 : zOk z1 [zj, z1] (run code jumpTargets stopsE (z1).i (z1).S) = true := by
+theorem zoZ1 : zOk eWs eKeep hsOf z1 [zj, z1] (run code jumpTargets stopsE (z1).i (z1).S) = true := by
   rw [wZ1]; decide +kernel
 
-theorem zlZs : zLk zs zsSpec (run code jumpTargets stopsE (zs).i (zs).S) = true := by
+theorem zlZs : zLk eWs zs zsSpec (run code jumpTargets stopsE (zs).i (zs).S) = true := by
   rw [wZs]; decide +kernel
 
-theorem zlZ4 : zLk z4 z4Spec (run code jumpTargets stopsE (z4).i (z4).S) = true := by
+theorem zlZ4 : zLk eWs z4 z4Spec (run code jumpTargets stopsE (z4).i (z4).S) = true := by
   rw [wZ4]; decide +kernel
 
-theorem zlZ1 : zLk z1 z1Spec (run code jumpTargets stopsE (z1).i (z1).S) = true := by
+theorem zlZ1 : zLk eWs z1 z1Spec (run code jumpTargets stopsE (z1).i (z1).S) = true := by
   rw [wZ1]; decide +kernel
 
 /-! ### The walks keep the trees' groups' and the slots' ghosts (`glOk`) -/

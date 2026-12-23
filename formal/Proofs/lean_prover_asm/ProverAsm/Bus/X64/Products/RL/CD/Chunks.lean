@@ -26,8 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProveProductsWith
-open ProverAsm.Bus.X64.Products.RL.E (eBlocks XE glKeep glOk_at xe_carry eBlocks_carry caps_carry regs26
-  rsP_ghost psA_alias)
+open ProverAsm.Bus.X64.Products.RL.E (eBlocks XE glKeep glOk_at xe_carry eBlocks_carry caps_carry)
 open R BIN RL
 
 set_option Elab.async false

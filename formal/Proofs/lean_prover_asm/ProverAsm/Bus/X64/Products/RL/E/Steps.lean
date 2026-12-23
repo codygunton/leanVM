@@ -362,7 +362,7 @@ theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
 
 /-! ### The slots' tags -/
 
-/-- **A walk of the tags' loops** (`zOk`): each leaf at a cut of `Bs` (`zj`, `z4` or `z1`) by `z_edge`,
+/-- **A walk of the tags' loops** (`zOk`): each leaf at a cut of `Bs` (`zj`, `z4` or `z1`) by `zE_edge`,
 the tags' facts there given by `hnext` from the leaf's edge and conditions, which also goes on from
 there. -/
 theorem z_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
@@ -370,12 +370,12 @@ theorem z_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 T pool wp cell dtpoff sc a A.i) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsE A.i A.S = some lv)
-    (hok : zOk A Bs (some lv) = true) {R : MachineState → Prop}
-    (hnext : ∀ lf ∈ lv, ∀ B ∈ Bs, lf.stop = .at B.i → zEdge A B lf.S = true →
+    (hok : zOk eWs eKeep hsOf A Bs (some lv) = true) {R : MachineState → Prop}
+    (hnext : ∀ lf ∈ lv, ∀ B ∈ Bs, lf.stop = .at B.i → zEdge eWs eKeep hsOf A B lf.S = true →
       CondsOk (A.envAt k g st.data) lf.conds →
-      (ZS g → 384 * (g 1403).toNat < 2 ^ 63 → zInv A.i g → zInv B.i (gOf (zσ A B lf.S) (A.envAt k g st.data))) ∧
+      (ZS g → 384 * (g 1403).toNat < 2 ^ 63 → zInv A.i g → zInv B.i (gOf (zσ eWs A B lf.S) (A.envAt k g st.data))) ∧
       ∀ st', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-        (PE rt σ0 m0 T pool wp cell dtpoff sc a B.i) (gOf (zσ A B lf.S) (A.envAt k g st.data)) st' →
+        (PE rt σ0 m0 T pool wp cell dtpoff sc a B.i) (gOf (zσ eWs A B lf.S) (A.envAt k g st.data)) st' →
         Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf st' ⟨hm, hc, hpc⟩ => ?_)
@@ -384,7 +384,7 @@ theorem z_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
   · obtain ⟨B, hB, hst, he⟩ := zOk_leaf hok hlf
     rw [hst] at hpc
     obtain ⟨hz, hR⟩ := hnext lf hlf B hB hst he hc
-    exact hR st' (z_edge hpre hS hA3 (hBs B hB) hA hm hpc he hz)
+    exact hR st' (zE_edge hpre hS hA3 (hBs B hB) hA hm hpc he hz)
 
 theorem envAt_vars {c : Cut2} {g : Nat → BitVec 64} {d : MachineData} : (c.envAt k g d).vars = g := rfl
 
@@ -399,8 +399,8 @@ theorem ztgt3 {B : Cut2} (h : B = zj ∨ B = z4 ∨ B = z1) : ZTgt B := by
   exacts [.inl rfl, .inr (.inl rfl), .inr (.inr (.inl rfl))]
 
 /-- The slots' block's ghosts (1403, 1407) along the tags' walks (`zEdge`: `eKeep`'s kept). -/
-theorem zg_keep {A B : Cut2} {S : SState} (he : zEdge A B S = true) {g : Nat → BitVec 64} {d : MachineData} :
-    gOf (zσ A B S) (A.envAt k g d) 1403 = g 1403 ∧ gOf (zσ A B S) (A.envAt k g d) 1407 = g 1407 :=
+theorem zg_keep {A B : Cut2} {S : SState} (he : zEdge eWs eKeep hsOf A B S = true) {g : Nat → BitVec 64} {d : MachineData} :
+    gOf (zσ eWs A B S) (A.envAt k g d) 1403 = g 1403 ∧ gOf (zσ eWs A B S) (A.envAt k g d) 1407 = g 1407 :=
   ⟨gOf_keep ((zEdge_parts he).2.2.2.1 1403 (by decide)), gOf_keep ((zEdge_parts he).2.2.2.1 1407 (by decide))⟩
 
 /-- **`zs` to `zj`, `z4` or `z1`**: the tags' setup. -/

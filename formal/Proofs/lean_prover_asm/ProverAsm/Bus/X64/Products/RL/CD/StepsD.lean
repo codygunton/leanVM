@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProveProductsWith
-open ProverAsm.Bus.X64.Products.RL.E (eBlocks XE glKeep glOk_at lookup_none_of_all xe_carry eBlocks_carry
+open ProverAsm.Bus.X64.Products.RL.E (eBlocks XE glKeep glOk_at xe_carry eBlocks_carry
   caps_carry vrB treeE vblk_ne)
 open ProverAsm.Contract.Bus.Balance (CoarsenSpec coarsenLabel)
 

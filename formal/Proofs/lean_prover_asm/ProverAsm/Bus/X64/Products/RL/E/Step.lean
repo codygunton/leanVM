@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Products.RL.Step
+public import ProverAsm.Bus.X64.Products.RL.Z
 public import ProverAsm.Bus.X64.Products.RL.E.Cuts
 
 /-!
@@ -128,18 +128,6 @@ def glOk (p : Nat → Bool) (A : Cut2) (Bs Cs : List Cut2) (callee : Cut2 → Ca
         (σOf ex A C l.S).all (fun q => !p q.1) && !ex.any p
     | _ => true
   | none => false
-
-theorem lookup_none_of_all {p : Nat → Bool} {σ : List (Nat × Sym)} (h : σ.all (fun q => !p q.1) = true)
-    {j : Nat} (hj : p j = true) : σ.lookup j = none := by
-  induction σ with
-  | nil => rfl
-  | cons q σ ih =>
-    obtain ⟨u, s⟩ := q
-    simp only [List.all_cons, Bool.and_eq_true, Bool.not_eq_true'] at h
-    have : (j == u) = false := by
-      rw [beq_eq_false_iff_ne]; rintro rfl; rw [hj] at h; exact absurd h.1 (by decide)
-    simp only [List.lookup_cons, this]
-    exact ih h.2
 
 /-- An edge of a walk `glOk p` checks sets none of `p`'s ghosts. -/
 theorem glOk_at {p : Nat → Bool} {A : Cut2} {Bs Cs : List Cut2} {callee : Cut2 → Callee} {lv : List Leaf}
@@ -453,11 +441,6 @@ theorem sN_T {A : Cut2} (hAs : Std A) {X : RtState → (Nat → BitVec 64) → M
 
 end
 
-/-- A leaf at directive `n`. -/
-def atN (n : Nat) : Stop → Bool
-  | .at m => m == n
-  | _ => false
-
 /-- A leaf at a call returning to directive `n`. -/
 def callN (n : Nat) : Stop → Bool
   | .call _ m => m == n
@@ -519,73 +502,9 @@ theorem eOk.lims {A : Cut2} {w : Option (List Leaf)} (h : eOk A w = true) :
 
 /-! ### The slots' tags (`zs`, `z4`, `z1`) and their reduction (`rd`) -/
 
-/-- Ghosts `σ` with the window's ghost `w` the sum of ghosts `a` and `b` after them. -/
-def winσ (w a b : Nat) (σ : List (Nat × Sym)) : List (Nat × Sym) :=
-  (w, .bin .add .W64 (sv σ a) (sv σ b)) :: σ.filter (·.1 != w)
-
-/-- The ghosts of an edge of the tags' loops or the reduction from `A` to `B`: `σOf`'s, and into
-`z1` its tag's window (1412) at the slot (1413) plus the offset (1414), into `rd` its slot's window
-(1429) at the block (1407) plus the offset (1426), as their aliases place them (`σOf` keeps a
-region of `A` on the window's ghost instead). -/
-def zσ (A B : Cut2) (S : SState) : List (Nat × Sym) :=
-  if B.i = 7989 then winσ 1412 1413 1414 (σOf [] A B S)
-  else if B.i = 8184 then winσ 1429 1407 1426 (σOf [] A B S)
-  else σOf [] A B S
-
-/-- An edge of the tags' loops or the reduction from `A` to `B`: `edgeOk2` under `zσ` with `B`'s regions from 26 on
-new, its ghosts none of the base ones, `rlKeep`'s or `eKeep`'s, its ranges `limsE`'s with `hsOf`, its
-writes the stack's, the window's (region 26) or `IN_TASK`'s byte, the ranges on region 26 inside it. -/
-def zEdge (A B : Cut2) (S : SState) : Bool :=
-  edgeOk2 (zσ A B S) A B 26 S (limOf S) && KeepsBase (zσ A B S) &&
-    (zσ A B S).all (fun q => !(rlKeep q.1 || eKeep q.1)) && limsE (zσ A B S) [] A B (hsOf A.i) (limOf S) &&
-    (limOf S).all (fun q => StackLim q || q.1 == 26 || q == (24, 0, 1)) &&
-    (A.dirty.tail ++ limOf S).all fun q => q.1 != 26 || decide (q.2.2 ≤ sizeAt A.toCut 26)
-
-/-- A walk of the tags' loops or the reduction from `A`: every leaf at a cut of `Bs`, by `zEdge`. -/
-def zOk (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
-  | some lv => lv.all fun l => match l.stop with
-    | .at n => Bs.any fun B => B.i == n && zEdge A B l.S
-    | _ => false
-  | none => false
-
-theorem zOk_leaf {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (h : zOk A Bs (some lv) = true) {l : Leaf}
-    (hl : l ∈ lv) : ∃ B ∈ Bs, l.stop = .at B.i ∧ zEdge A B l.S = true := by
-  have h' := List.all_eq_true.mp h l hl
-  cases hs : l.stop with
-  | «at» n =>
-    simp only [hs, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h'
-    obtain ⟨B, hB, hi, he⟩ := h'
-    exact ⟨B, hB, by rw [hi], he⟩
-  | _ => simp [hs] at h'
-
-theorem zEdge_parts {A B : Cut2} {S : SState} (h : zEdge A B S = true) :
-    edgeOk2 (zσ A B S) A B 26 S (limOf S) = true ∧ KeepsBase (zσ A B S) = true ∧
-      (∀ j, rlKeep j = true → (zσ A B S).lookup j = none) ∧ (∀ j, eKeep j = true → (zσ A B S).lookup j = none) ∧
-      limsE (zσ A B S) [] A B (hsOf A.i) (limOf S) = true ∧ (∀ q ∈ limOf S, StackLim q = true ∨ q.1 = 26 ∨ q = (24, 0, 1)) ∧
-      ∀ q ∈ A.dirty.tail ++ limOf S, q.1 = 26 → q.2.2 ≤ sizeAt A.toCut 26 := by
-  simp only [zEdge, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
-  exact ⟨h1, h2, fun j hj => lookup_none_of_all (p := fun j => rlKeep j || eKeep j) h3 (by simp [hj]),
-    fun j hj => lookup_none_of_all (p := fun j => rlKeep j || eKeep j) h3 (by simp [hj]), h4,
-    fun q hq => by simpa [or_assoc] using List.all_eq_true.mp h5 q hq,
-    fun q hq h26 => by simpa [h26] using List.all_eq_true.mp h6 q hq⟩
-
-/-- The tags' walks' conditions and ghosts: each leaf at a target `B` of `spec` holds `B`'s conditions
-and sets (`zσ`) `B`'s ghosts as `spec` gives (`none`: keeps it). -/
-def zLk (A : Cut2) (spec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym))) :
-    Option (List Leaf) → Bool
-  | some lv => lv.all fun l => spec.all fun p => !atN p.1.i l.stop ||
-      (p.2.1.all fun c => l.conds.contains c) && p.2.2.all fun q => (zσ A p.1 l.S).lookup q.1 == q.2
-  | none => false
-
-theorem zLk_leaf {A : Cut2} {spec : List (Cut2 × List (SBool × Bool) × List (Nat × Option Sym))}
-    {lv : List Leaf} (h : zLk A spec (some lv) = true) {l : Leaf} (hl : l ∈ lv) {B : Cut2}
-    {cs : List (SBool × Bool)} {ls : List (Nat × Option Sym)} (hp : (B, cs, ls) ∈ spec) (hs : l.stop = .at B.i) :
-    (∀ c ∈ cs, c ∈ l.conds) ∧ ∀ q ∈ ls, (zσ A B l.S).lookup q.1 = q.2 := by
-  have h' := List.all_eq_true.mp (List.all_eq_true.mp h l hl) _ hp
-  simp only [hs, atN, BEq.rfl, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true,
-    List.contains_iff_mem, beq_iff_eq] at h'
-  exact h'
+/-- The windows part e's aliases place: into `z1` its tag's window (1412) at the slot (1413) plus
+the offset (1414), into `rd` its slot's window (1429) at the block (1407) plus the offset (1426). -/
+def eWs : List ZWin := [(7989, 1412, 1413, 1414), (8184, 1429, 1407, 1426)]
 
 /-- The setup's test: `TOPOLOGY`'s counts' sum less one at least `3` (four slots or more). -/
 def cz3 : SBool := .not (.cmp .ult .W64 (.bin .sub .W64 (.bin .add .W64 (v 1404) (v 1405)) (.lit 1)) (.lit 3))

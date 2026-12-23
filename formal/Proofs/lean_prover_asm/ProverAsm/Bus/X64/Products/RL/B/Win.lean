@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.RL.B.WinOk
 public import ProverAsm.Bus.X64.Products.RL.B.Step
-public import ProverAsm.Bus.X64.Products.RL.E.Tags
+public import ProverAsm.Bus.X64.Products.RL.Z
 
 /-!
 # `RL`'s scalar message (part b): an edge into or out of a window
@@ -24,41 +24,6 @@ open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open R BIN
 
 @[expose] public section
-
-/-- **A window in a block**: `C`'s region 26 (`n` bytes from the ghost `u`), if it has one, within a
-live block that `bk` allows, at ghosts `g`. -/
-def WinIn (bk : BitVec 64 × Nat → Prop) (σ : RtState) (g : Nat → BitVec 64) (C : Cut2) : Prop :=
-  ∀ u n, C.rs[26]? = some (u, n) →
-    ∃ b ∈ σ.live, bk b ∧ b.1.toNat ≤ (g u).toNat ∧ (g u).toNat + n ≤ b.1.toNat + b.2
-
-/-- A cut with no window has its block. -/
-theorem winIn_none {bk : BitVec 64 × Nat → Prop} {σ : RtState} {g : Nat → BitVec 64} {C : Cut2}
-    (h : C.rs.length ≤ 26) : WinIn bk σ g C := fun _ _ hr => by
-  rw [List.getElem?_eq_none h] at hr; cases hr
-
-/-- **A byte of the window**: a byte of a range of `A`'s region 26 within its size is in its block. -/
-theorem winIn_byte [Host] {k : Nat} {bk : BitVec 64 × Nat → Prop} {σ : RtState} {A : Cut2}
-    {g : Nat → BitVec 64} {d : MachineData} (hw : WinIn bk σ g A) (hnw : ∀ b ∈ σ.live, NoWrap b.1 b.2)
-    {q : Nat × Nat × Nat} (hq1 : q.1 = 26) (hq : q.2.2 ≤ sizeAt A.toCut 26) {x : BitVec 64}
-    (hxq : InLim (A.envAt k g d) [q] x) : ∃ b ∈ σ.live, bk b ∧ InRange b.1 b.2 x := by
-  obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := hxq
-  rw [List.mem_singleton] at hq'
-  subst hq'
-  have hb' : (A.regions g)[q'.1]? = some (b, sz) := hb
-  rw [hq1, Cut.regions_get] at hb'
-  cases hr : A.rs[26]? with
-  | none => rw [hr] at hb'; cases hb'
-  | some p =>
-    rw [hr] at hb'
-    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
-    obtain ⟨rfl, rfl⟩ := hb'
-    have e : sizeAt A.toCut 26 = p.2 := by
-      unfold sizeAt; rw [show A.toCut.rs = A.rs from rfl, hr]; rfl
-    rw [e] at hq
-    obtain ⟨c, hlv, hbk, hlo, hhi⟩ := hw p.1 p.2 hr
-    have hn := hnw c hlv
-    unfold NoWrap at hn
-    exact ⟨c, hlv, hbk, (inRange_iff hn).mpr (by omega)⟩
 
 section
 variable [Host] {k t : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -155,7 +120,7 @@ theorem b_win (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
         rw [hBrs, List.getElem?_append_right (by rw [hl26]), hl26]; rfl
       obtain ⟨b, hlv, hbk, hlo, hhi⟩ := hwB σ1 _ hnw1 hxB hal2 u n' h26'
       exact fresh2_win hpre hS hAs hArs hAb hA h41 hBrs hb26
-        (E.regs26 hArs ⟨_, hBrs⟩ fun p hp => (E.rsP_ghost hp).elim (fun h => gOf_base hkeys h)
+        (regs26 hArs ⟨_, hBrs⟩ fun p hp => (rsP_ghost hp).elim (fun h => gOf_base hkeys h)
           fun h => by rw [h]; exact gOf_keep (prgFree_lookup hprg (by simp [PRG])))
         hbk (fun i hi => hk1 _ ((hrt1.2.1.1.2.2 _ hlv).1 i hi)) (hnw1 b hlv) hn ⟨hlo, hhi⟩ r (le_trans h26 hr)
   · /- `B`'s aliases -/
@@ -163,7 +128,7 @@ theorem b_win (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     intro q hq'
     rw [hal, List.cons_append, List.tail_cons] at hq'
     rcases List.mem_append.mp hq' with hq' | hq'
-    · exact E.psA_alias hBrs' _ _ q hq'
+    · exact psA_alias hBrs' _ _ q hq'
     · exact alOk_alias hal1 q (by rw [hal]; exact hq')
 
 end

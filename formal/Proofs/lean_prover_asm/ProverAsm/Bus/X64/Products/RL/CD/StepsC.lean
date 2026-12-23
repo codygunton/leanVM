@@ -17,8 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProveProductsWith
-open ProverAsm.Bus.X64.Products.RL.E (vrB grpE seB treeE eBlocks XE glKeep vrB_carry seB_carry
-  lookup_none_of_all)
+open ProverAsm.Bus.X64.Products.RL.E (vrB grpE seB treeE eBlocks XE glKeep vrB_carry seB_carry)
 
 set_option Elab.async false
 
