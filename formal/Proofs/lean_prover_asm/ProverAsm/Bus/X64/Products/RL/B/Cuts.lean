@@ -357,13 +357,10 @@ def cutAt (k i : Nat) : Cut2 := ((turn k).find? (·.i == i)).getD (hd k)
 
 /-- The panics part b reaches, stops of its walks: calls of stop entries (`Products.panicSites`),
 the blocks' heads when they touch no memory (`.LBB384_1065`, 1120, 1127, 1151, 1153, 1156, 1157),
-else the calls themselves (`handle_error` at 8879 and 8889 after `.LBB384_1154`/`1155`, at 8896;
-`unwrap_failed` at 9151 and 9169). -/
+else the calls themselves (`handle_error` at 8879 and 8889, after the `coarsen`s' capacity
+overflows `.LBB384_1074`/`1076` and `.LBB384_1154`/`1155`, which store through the word at 1712, and
+at 8896; `unwrap_failed` at 9151 and 9169). -/
 def panics : List Nat := [8829, 8879, 8889, 8896, 9118, 9151, 9153, 9169, 9282, 9292, 9309, 9312]
-
-/-- The `coarsen`s' capacity overflows (`.LBB384_1074`, `.LBB384_1076`): their blocks store
-through the word at 1712, which the cuts do not hold. -/
-def ovfs : List Nat := [8871, 8881]
 
 /-- The cut after tree `k`: the next tree's turn, or part f's `.LBB384_1001` (8474) after the third. -/
 def next (k : Nat) : Cut2 := if k < 2 then cutAt (k + 1) 6371 else cutF 8474
@@ -371,8 +368,8 @@ def next (k : Nat) : Cut2 := if k < 2 then cutAt (k + 1) 6371 else cutF 8474
 /-- The cuts tree `k`'s walks end at: its own but its turn, and `next k`. -/
 def tgts (k : Nat) : List Cut2 := (turn k).tail ++ [next k]
 
-/-- Tree `k`'s walks' stops: its cuts, the next one, the panics and the overflows. -/
-def stops (k : Nat) : List Nat := ((turn k).map (fun c : Cut2 => c.i) ++ [8474] ++ panics ++ ovfs).dedup
+/-- Tree `k`'s walks' stops: its cuts, the next one, the panics. -/
+def stops (k : Nat) : List Nat := ((turn k).map (fun c : Cut2 => c.i) ++ [8474] ++ panics).dedup
 
 end RL.B
 
