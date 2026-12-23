@@ -248,6 +248,62 @@ theorem objFrame (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc 
     omega
   · exact h.rtpre.2.2.2.2.2 l hl i hi (frame_scratch h (inFrameOf h hn0 hon hin))
 
+/-- **A read-only region `6` of the input's areas, new at a cut** past phase A: data memory, not
+wrapping, apart from the frame, `res` and the output, none of the outer memory. -/
+theorem fresh2_R (h : SHyp c) {B : Cut2} (hrs : B.rs.take 6 = baseRs) (hlen : B.rs.length = 7)
+    (hro : 6 ∈ B.ro) (hro' : 2 ∈ B.ro ∧ 4 ∈ B.ro ∧ 5 ∈ B.ro) (hborn : 6 ∉ B.born)
+    {g' : Nat → BitVec 64} (hfx : Fixed c.m0 fsz g')
+    {d : MachineData} (hk : Kept c.m0.dmem d.dmem) {b : BitVec 64} {n : Nat}
+    (h6 : (B.regions g')[6]? = some (b, n)) (hn : 0 < n) (hnw : NoWrap b n)
+    (hR : ∀ i < n, c.R (b + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome) :
+    Fresh2 c.m0 d c.Out B g' 6 := by
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
+  have hnwF : NoWrap c.base (fsz + 8) := by unfold NoWrap; omega
+  -- No byte of the region is the frame's, `res`' or the output's.
+  have hoff : ∀ {b2 : BitVec 64} {n2 : Nat}, NoWrap b2 n2 → 0 < n2 →
+      (∀ p, InRange b2 n2 p → c.R p → False) → Apart b n b2 n2 := fun hnw2 hn2 hx ↦
+    apart_of_bytes hnw hnw2 hn hn2 fun i hi hin ↦ by
+      obtain ⟨j, hj, he⟩ := ProverX64V3Clmul.Shim.inRange_exists hnw hin
+      exact hx _ (inRange_of hnw2 hi) (he ▸ (hR j hj).1)
+  intro r hr b' n' hb'
+  have hr6 : r = 6 := by
+    by_contra hne
+    rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb'
+    cases hb'
+  subst hr6
+  rw [h6] at hb'
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+  refine ⟨fun i hi ↦ hk _ (hR i hi).2, hnw, fun r2 b2 n2 hne hb2 hro'' ↦ ?_, fun _ i hi hout ↦ ?_,
+    fun hb ↦ absurd hb hborn⟩
+  · have hr2 : r2 < 6 := by
+      by_contra hge
+      have : r2 < 7 := by
+        by_contra h7
+        rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb2
+        cases hb2
+      omega
+    rw [base_region hrs hr2] at hb2
+    rcases hro'' with h' | h'
+    · exact absurd hro h'
+    interval_cases r2 <;> simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero,
+      Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb2 <;> obtain ⟨rfl, rfl⟩ := hb2
+    · rw [hfx.base_eq]
+      exact hoff hnwF (by decide) fun p hp hRp ↦ (h.areas p hRp).2.1 (frame_scratch h hp)
+    · rw [hfx.regs .rdi]
+      exact hoff (nw_res h) (by decide) fun p hp hRp ↦ (h.areas p hRp).2.2.1 hp
+    · exact absurd hro'.1 h'
+    · rw [hfx.regs .rdx]
+      exact hoff (nw_outp h) (by decide) fun p hp hRp ↦ (h.areas p hRp).2.2.2 hp
+    · exact absurd hro'.2.1 h'
+    · exact absurd hro'.2.2 h'
+  · obtain ⟨hRp, -⟩ := hR i hi
+    rcases hout with ho | hb | hsm
+    · exact (h.areas _ hRp).1 ho
+    · exact (h.areas _ hRp).2.1 ((stack_scratch h).mp (below_stack h hb))
+    · exact (h.sm _ hsm).2.2.2.2.1 hRp
+
 end
 
 /-! ## Ghosts and conditions at a leaf -/
@@ -309,6 +365,43 @@ theorem byteOf_shr32 (x : BitVec 64) (t : Nat) :
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.div_div_eq_div_mul, ← Nat.pow_add]
   congr 3
   omega
+
+
+theorem ev_trunc32 [Kraken.Labels] (env : Env) (v : Sym) :
+    (Sym.un .trunc .W32 v).eval env = BitVec.ofNat 64 ((v.eval env).toNat % 2 ^ 32) := by
+  show UnOp.apply .trunc .W32 (v.eval env) = _
+  apply BitVec.eq_of_toNat_eq
+  have hlt : (v.eval env).toNat % 2 ^ 32 < 2 ^ 64 := Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide)
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
+  show (ext .W32 (low .W32 (v.eval env))).toNat = _
+  rw [toNat_ext, toNat_low]
+  rfl
+
+theorem ev_shr32 [Kraken.Labels] (env : Env) (v : Sym) :
+    (Sym.bin .shr .W64 v (.lit 32)).eval env = BitVec.ofNat 64 ((v.eval env).toNat / 2 ^ 32) := by
+  have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
+  show BinOp.apply .shr .W64 (v.eval env) (BitVec.ofNat 64 32) = _
+  simp only [BinOp.apply, low_W64, ext_W64, hs]
+  apply BitVec.eq_of_toNat_eq
+  have hlt : (v.eval env).toNat / 2 ^ 32 < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (v.eval env).isLt
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.shiftRight_eq_div_pow]
+
+/-- **A word from its halves**: the low half's four bytes (a 32-bit truncation) and the high
+half's (the word shifted right by `32`, truncated) are the word's eight. -/
+theorem halves_bytes [Kraken.Labels] (env : Env) {d : DataMem} {a : BitVec 64} {v : Sym}
+    (hlo : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) =
+      some (byteOf ((Sym.un .trunc .W32 v).eval env) i))
+    (hhi : ∀ i < 4, d.get? (a + BitVec.ofNat 64 (4 + i)) =
+      some (byteOf ((Sym.un .trunc .W32 (.bin .shr .W64 v (.lit 32))).eval env) i)) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (v.eval env) i) := by
+  intro i hi
+  by_cases h4 : i < 4
+  · rw [hlo i h4, ev_trunc32, byteOf_trunc32 _ h4]
+  · have := hhi (i - 4) (by omega)
+    rw [show 4 + (i - 4) = i by omega, ev_trunc32, ev_shr32, byteOf_trunc32 _ (by omega),
+      byteOf_shr32, show i - 4 + 4 = i by omega] at this
+    exact this
 
 end
 
