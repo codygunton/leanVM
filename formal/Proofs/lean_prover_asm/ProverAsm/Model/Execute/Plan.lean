@@ -191,12 +191,13 @@ def Plan.NoPrint (plan : Plan) : Prop :=
 steps as `1u64 << (nbits - 17)`, which wraps from `81` bits on (`Hints.boundedDlog_eq`), so
 `nbits < 81` (the compiler emits at most `MAX_EXPONENT_BITS = 40`); `DigitDecomposeExp`'s digit is
 a `u128` mask cast to `usize` (`digit_bits ≤ 64`), `WindowsExp`'s window a `usize`
-(`width ≤ 64`). -/
+(`width ≤ 64`) and its windows in the word (`start + width * count ≤ 192`, the code's
+`assert!`, an internal panic otherwise). -/
 def hintWF : RHint → Prop
   | .log2Ceil _ _ nbits _ => nbits ≤ 128
   | .bitDecomposeExp _ _ nbits => nbits < 81
   | .digitDecomposeExp _ _ nbits _ digitBits _ _ => nbits < 81 ∧ digitBits ≤ 64
-  | .windowsExp _ _ _ _ width _ => width ≤ 64
+  | .windowsExp _ _ _ start width count => width ≤ 64 ∧ start + width * count < 193
   | _ => True
 
 /-- **The plan's hints are ones the code computes as the model does** (`hintWF`: the shifts in
