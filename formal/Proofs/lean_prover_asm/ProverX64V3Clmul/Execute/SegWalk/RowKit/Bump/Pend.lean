@@ -137,7 +137,7 @@ variable {ip : Nat} {regsp : List (Reg64 × Sym)} {wsp : List Write}
 
 /-- **The overlay cell's cut to the pending count's room**, the pending counts not full: the
 overlay cell's count raised, spilled to the frame's `o` (`32(%rsp)` by default). -/
-theorem over_pend (B : r.BPre c) {o : Nat}
+theorem over_pend (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st) {S : SState}
@@ -145,10 +145,11 @@ theorem over_pend (B : r.BPre c) {o : Nat}
     (hc : CondsOk ((overOf D io regs ws ret).envAt k g st.data)
       [((SBool.cmp .eq .W64 (.load 1 64 8) (.load 1 48 8)).not, true)])
     (hpc : st'.pc = Host.addrOf (k + ip))
-    (hok : EdgeChk σPend (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S (limOverAt o) =
+    (hok : EdgeChk σPend (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S (limOverAt o fl) =
       true)
     (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i'))
-    (ho : o + 8 ≤ 1160 := by decide) :
+    (ho : o + 8 ≤ 1160 := by decide)
+    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil) :
     r.At k (pendOf D ip regsp wsp) (r.qPend c)
       (gOf σPend ((overOf D io regs ws ret).envAt k g st.data)) st' := by
   have P := B.pre
@@ -161,14 +162,16 @@ theorem over_pend (B : r.BPre c) {o : Nat}
   have h3 : ((overOf D io regs ws ret).envAt k g st.data).regions[3]? = some (g 23, 32) := by
     rw [hreg]; rfl
   have H1 := count_over B hA hS hi hf hkey h23 hown hm (FrameAddress.edgeOk2_lim hok)
-    (limOverAt_cls ho) hw
+    (limOverAt_cls ho hfl) hw
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
   have hSeg : r.Seg σc (hc'.setOver i { x0 r.s c with count := (x0 r.s c).count + 1 })
       (sC r.s c) tbc st'.data :=
-    leaf_seg (sc' := sC r.s c) P hrs hrspA hA hS hm hok (limOk_overAt ho)
+    leaf_seg (sc' := sC r.s c) P hrs hrspA hA hS hm hok (limOk_overAt ho hfl)
       (fun a ha ↦ by
         obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
-        have hq' : q = (3, 24, 28) := by simpa [limOverAt] using hq
+        have hq' : q = (3, 24, 28) := by
+          obtain ⟨hq, h3⟩ := List.mem_filter.1 hq
+          exact limOverAt_high hfl hq (by simpa using h3)
         subst hq'
         rw [h3] at hb
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
@@ -189,7 +192,7 @@ theorem over_pend (B : r.BPre c) {o : Nat}
 /-- **The overlay cell's cut to the pending count's room**, the pending counts full: the overlay
 cell's count raised (spilled to the frame's `o`), then `grow_one<(u8, u32)>`, or a stop entry in
 it. -/
-theorem over_grow (B : r.BPre c) {o : Nat}
+theorem over_grow (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -198,15 +201,17 @@ theorem over_grow (B : r.BPre c) {o : Nat}
     (hpc : Stop.Ok ((overOf D io regs ws ret).envAt k g st.data) k st1
       (.call Arith.Reads.RC.pendGrowLabel ip))
     (hcall : callOk2 σPend [] [] (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S
-      ((0, 0, 8) :: limOverAt o) climOverGrow [] = true)
-    (hwl : writesWithin S ((0, 0, 8) :: limOverAt o) = true)
-    (hcov : (low ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o ++ climOverGrow)).all
+      ((0, 0, 8) :: limOverAt o fl) climOverGrow [] = true)
+    (hwl : writesWithin S ((0, 0, 8) :: limOverAt o fl) = true)
+    (hcov : (low ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o fl ++
+      climOverGrow)).all
       (covered σPend [] (overOf D io regs ws ret) (pendOf D ip regsp wsp)) = true)
     (hhb : highBorn (overOf D io regs ws ret)
-      ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o ++ climOverGrow) = true)
+      ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o fl ++ climOverGrow) = true)
     (hrdi : S.reg .rdi = some (.ptr 1 48)) (hrsp1 : S.reg .rsp = some (.ptr 0 0))
     (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i'))
-    (ho : o + 8 ≤ 1160 := by decide) :
+    (ho : o + 8 ≤ 1160 := by decide)
+    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil) :
     Eventually (step1 Host.exe) (fun st2 ↦
       r.At k (pendOf D ip regsp wsp) (r.qPend c)
         (gC σPend [] [] ((overOf D io regs ws ret).envAt k g st.data) st2.data) st2 ∨
@@ -220,7 +225,7 @@ theorem over_grow (B : r.BPre c) {o : Nat}
     rw [hreg]; rfl
   have h3 : ((overOf D io regs ws ret).envAt k g st.data).regions[3]? = some (g 23, 32) := by
     rw [hreg]; rfl
-  have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (limOverAt_cls0 ho) hw
+  have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (limOverAt_cls0 ho hfl) hw
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
   obtain ⟨l1, l2, -, -⟩ := over_loads hA hS
   have hnw3 : NoWrap (g 23) 32 := hA.wf.noWrap 3 _ _ h3
@@ -233,10 +238,14 @@ theorem over_grow (B : r.BPre c) {o : Nat}
     rfl
   refine callSeg (sc1 := sC r.s c) (sc' := sC r.s c) (ret := fun _ h' _ ↦ GrownVec .pending
       (hc'.setOver i { x0 r.s c with count := (x0 r.s c).count + 1 }) (sC r.s c).seg h')
-    P hrs hrspA hA hS hm hpc rfl hcall hrsp1 (limOk_overAt0 ho)
+    P hrs hrspA hA hS hm hpc rfl hcall hrsp1 (limOk_overAt0 ho hfl)
     (fun a ha ↦ by
       obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
-      have hq' : q = (3, 24, 28) := by simpa [limOverAt] using hq
+      have hq' : q = (3, 24, 28) := by
+        obtain ⟨hq, h3⟩ := List.mem_filter.1 hq
+        rcases List.mem_cons.1 hq with rfl | hq
+        · simp at h3
+        · exact limOverAt_high hfl hq (by simpa using h3)
       subst hq'
       rw [h3] at hb
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)

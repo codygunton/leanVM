@@ -36,8 +36,10 @@ def limCellAt (o : Nat) : List (Nat × Nat × Nat) :=
 /-- The count spilled to `32(%rsp)`. -/
 def limCell : List (Nat × Nat × Nat) := limCellAt 40
 
-/-- The overlay cell's leaf: the count's spill to the frame's `o`, the overlay cell's count. -/
-def limOverAt (o : Nat) : List (Nat × Nat × Nat) := [(0, o, o + 8), (3, 24, 28)]
+/-- The overlay cell's leaf: the count's spill to the frame's `o`, the frame ranges `fl` (another
+spill, as `Deref`'s read's `nbump`), the overlay cell's count. -/
+def limOverAt (o : Nat) (fl : List (Nat × Nat × Nat) := []) : List (Nat × Nat × Nat) :=
+  (0, o, o + 8) :: fl ++ [(3, 24, 28)]
 
 /-- The count spilled to `32(%rsp)`. -/
 def limOver : List (Nat × Nat × Nat) := limOverAt 40
