@@ -107,28 +107,32 @@ def PRt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **At `hd`, entry `k ≥ 1`**: the front the edge after `k` entries, its leaf (`75`) and index
 (`76`); `32(%rsp)` the entries left. -/
-def PHd (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k, CS rt r cj t h D k [] live g d ∧ 0 < k ∧ k < t.count ∧ g 74 = BitVec.ofNat 64 k ∧
+def PHd (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  ∃ live, CS rt r cj t h D k [] live g d ∧ 0 < k ∧ k < t.count ∧ g 74 = BitVec.ofNat 64 k ∧
     g 78 = BitVec.ofNat 64 (t.count - k) ∧ g 75 = (BTree.frontEdge t k).1 ∧
     g 76 = BitVec.ofNat 64 (BTree.frontEdge t k).2 ∧ Tag g
 
 /-- **At `cl`, the climb** at the path's `j`th node (`75`), RBP `j` (`81`), the first `j` freed. -/
-def PCl (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post j, CS rt r cj t h D k (BTree.freedTo progGeom t k j) live g d ∧
+def PCl (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, CS rt r cj t h D k (BTree.freedTo progGeom t k j) live g d ∧
     Hd1 t k g ∧ BTree.Split progGeom D t h k pre s post ∧ j < pre.length ∧
     g 75 = (BTree.stepAt progGeom t k j).addr ∧ g 81 = BitVec.ofNat 64 j
 
 /-- **At `cc`, its `free`**: RDI the node (`89`), RBX its parent (`88`), R15 the parent's edge
 (`79`), RBP `j + 1`. -/
-def PCc (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post j, CS rt r cj t h D k (BTree.freedTo progGeom t k j) live g d ∧
+def PCc (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, CS rt r cj t h D k (BTree.freedTo progGeom t k j) live g d ∧
     Hd1 t k g ∧ BTree.Split progGeom D t h k pre s post ∧ j < pre.length ∧
     g 89 = (BTree.stepAt progGeom t k j).addr ∧ g 88 = (BTree.stepAt progGeom t k (j + 1)).addr ∧
     g 79 = BitVec.ofNat 64 (BTree.stepAt progGeom t k (j + 1)).idx ∧ g 81 = BitVec.ofNat 64 (j + 1)
 
 /-- **At `ca`, after it**: the first `j + 1` freed. -/
-def PCa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post j, CS rt r cj t h D k (BTree.freedTo progGeom t k (j + 1)) live g d ∧
+def PCa (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, CS rt r cj t h D k (BTree.freedTo progGeom t k (j + 1)) live g d ∧
     Hd1 t k g ∧ BTree.Split progGeom D t h k pre s post ∧ j < pre.length ∧
     g 88 = (BTree.stepAt progGeom t k (j + 1)).addr ∧
     g 79 = BitVec.ofNat 64 (BTree.stepAt progGeom t k (j + 1)).idx ∧ g 81 = BitVec.ofNat 64 (j + 1)
@@ -143,15 +147,17 @@ def BaseN (t : PNode) (h : Nat) (D : DataMem) (live : List HeapBlock) (k : Nat)
     g 81 = BitVec.ofNat 64 pre.length ∧ g 79 = BitVec.ofNat 64 s.idx
 
 /-- **At `nr`**: the edge word (`75`) `climbed - done` loads from the leaf edge. -/
-def PNr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post, BaseN rt r cj t h D live k pre s post g d ∧
+def PNr (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, BaseN rt r cj t h D live k pre s post g d ∧
     (g 83).toNat < (g 82).toNat ∧ (g 82).toNat = pre.length % 8 ∧
     BTree.SlotD (T := PNode) progGeom D (BTree.restBlocks progGeom t k) (pre.map BTree.Step.blk)
       (BTree.frontEdge t (k + 1)) (pre.length - (g 83).toNat) (g 75)
 
 /-- **At `nx j`**: the edge word (`j = 0`) or the node (`75`), `left - j` loads from the leaf edge. -/
-def PNx (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post, BaseN rt r cj t h D live k pre s post g d ∧
+def PNx (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, BaseN rt r cj t h D live k pre s post g d ∧
     8 ∣ (g 82).toNat ∧ 8 ≤ (g 82).toNat ∧
     if j = 0 then BTree.SlotD (T := PNode) progGeom D (BTree.restBlocks progGeom t k) (pre.map BTree.Step.blk)
       (BTree.frontEdge t (k + 1)) (g 82).toNat (g 75)
@@ -160,15 +166,17 @@ def PNx (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **At `st`, entry `k`**: in the node `s` (`84`) at index `s.idx` (`79`), the climbed nodes freed;
 the front the edge after it, its leaf (`75`) and index (`76`). -/
-def PSt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post, CS rt r cj t h D k (pre.map BTree.Step.blk) live g d ∧ Hd1 t k g ∧
+def PSt (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, CS rt r cj t h D k (pre.map BTree.Step.blk) live g d ∧ Hd1 t k g ∧
     BTree.Split progGeom D t h k pre s post ∧ g 84 = s.addr ∧ g 79 = BitVec.ofNat 64 s.idx ∧
     g 75 = (BTree.frontEdge t (k + 1)).1 ∧ g 76 = BitVec.ofNat 64 (BTree.frontEdge t (k + 1)).2
 
 /-- **At `st2`**: `st`'s facts, RAX the value's capacity (`86`), RCX the value (`87`), the `Vec`'s
 slot `k` (`85`). -/
-def PSt2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live k pre s post, CS rt r cj t h D k (pre.map BTree.Step.blk) live g d ∧ Hd1 t k g ∧
+def PSt2 (t : PNode) (h : Nat) (D : DataMem) (k : Nat) (pre : List BTree.Step) (s : BTree.Step)
+    (post : List BTree.Step) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ live, CS rt r cj t h D k (pre.map BTree.Step.blk) live g d ∧ Hd1 t k g ∧
     BTree.Split progGeom D t h k pre s post ∧ g 84 = s.addr ∧ g 79 = BitVec.ofNat 64 s.idx ∧
     g 75 = (BTree.frontEdge t (k + 1)).1 ∧ g 76 = BitVec.ofNat 64 (BTree.frontEdge t (k + 1)).2 ∧
     g 86 = BitVec.ofNat 64 (t.entries.getD k (0, 0, 0, 0)).2.1 ∧
@@ -176,27 +184,31 @@ def PSt2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **At `z`**, every entry moved: the path's `j`th node (`75`), the first `j` freed; the `Vec`'s
 capacity (`106`) its length. -/
-def PZ (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live j, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count j) live g d ∧
+def PZ (t : PNode) (h : Nat) (D : DataMem) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  ∃ live, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count j) live g d ∧
     j < (BTree.path progGeom t t.count).length ∧ g 75 = (BTree.stepAt progGeom t t.count j).addr ∧
     g 106 = g 77
 
 /-- **At `zl`**: the `free` of the path's `j`th node (`89`) below the root, RBX its parent (`88`). -/
-def PZl (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live j, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count j) live g d ∧
+def PZl (t : PNode) (h : Nat) (D : DataMem) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  ∃ live, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count j) live g d ∧
     j + 1 < (BTree.path progGeom t t.count).length ∧
     g 89 = (BTree.stepAt progGeom t t.count j).addr ∧
     g 88 = (BTree.stepAt progGeom t t.count (j + 1)).addr ∧ g 106 = g 77
 
 /-- **At `za`**: after it, the parent (`88`). -/
-def PZa (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live j, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count (j + 1)) live g d ∧
+def PZa (t : PNode) (h : Nat) (D : DataMem) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  ∃ live, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count (j + 1)) live g d ∧
     j + 1 < (BTree.path progGeom t t.count).length ∧
     g 88 = (BTree.stepAt progGeom t t.count (j + 1)).addr ∧ g 106 = g 77
 
 /-- **At `zc`**: the `free` of the root (`89`). -/
-def PZc (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ t h D live j, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count j) live g d ∧
+def PZc (t : PNode) (h : Nat) (D : DataMem) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+    Prop :=
+  ∃ live, CS rt r cj t h D t.count (BTree.freedTo progGeom t t.count j) live g d ∧
     j + 1 = (BTree.path progGeom t t.count).length ∧
     g 89 = (BTree.stepAt progGeom t t.count j).addr ∧ g 106 = g 77
 

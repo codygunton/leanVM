@@ -261,6 +261,44 @@ theorem one_reg {B : Cut2} {j sz : Nat} (hB : B.rs = baseRs ++ [(j, sz)]) (hb : 
     rw [hb]; simp only [List.mem_singleton]; omega
   · exact absurd ((hreg q2 hq2 b2 n2 h2).1.trans (hreg q hq b n h).1.symm) hne
 
+omit [Host] in
+/-- A region past the base of a cut `baseRs ++ L` is `L`'s. -/
+theorem reg_of {B : Cut2} {L : List (Nat × Nat)} (hB : B.rs = baseRs ++ L) {g' : Nat → BitVec 64}
+    {q : Nat} (hq : 11 ≤ q) {b : BitVec 64} {n : Nat} (h : (B.regions g')[q]? = some (b, n)) :
+    ∃ (hi : q - 11 < L.length), b = g' L[q - 11].1 ∧ n = L[q - 11].2 := by
+  have hl : baseRs.length ≤ q := by simp only [baseRs, List.length_cons, List.length_nil]; omega
+  rw [Cut.regions_get, hB, List.getElem?_append_right hl, Option.map_eq_some_iff] at h
+  obtain ⟨a, ha, he⟩ := h
+  simp only [baseRs, List.length_cons, List.length_nil] at ha
+  obtain ⟨hi, hai⟩ := List.getElem?_eq_some_iff.mp ha
+  simp only [Prod.mk.injEq] at he
+  exact ⟨hi, by rw [hai]; exact he.1.symm, by rw [hai]; exact he.2.symm⟩
+
+omit [Host] in
+/-- **The regions past the base** of a cut `baseRs ++ L`, born, each within a block the function
+holds; those not both read-only apart. -/
+theorem regs_of {B : Cut2} {L : List (Nat × Nat)} (hB : B.rs = baseRs ++ L)
+    (hb : ∀ i < L.length, 11 + i ∈ B.born) {g' : Nat → BitVec 64} {nb : List HeapBlock}
+    (hin : ∀ i (hi : i < L.length), 0 < L[i].2 ∧
+      ∃ x ∈ nb, ∃ o, o + L[i].2 ≤ x.2 ∧ g' L[i].1 = x.1 + BitVec.ofNat 64 o)
+    (hsep : ∀ i i2 (hi : i < L.length) (hi2 : i2 < L.length), i2 ≠ i →
+      (11 + i ∉ B.ro ∨ 11 + i2 ∉ B.ro) → Apart (g' L[i].1) L[i].2 (g' L[i2].1) L[i2].2) :
+    (∀ q, 11 ≤ q → ∀ b n, (B.regions g')[q]? = some (b, n) →
+      0 < n ∧ ∃ x ∈ nb, ∃ o, o + n ≤ x.2 ∧ b = x.1 + BitVec.ofNat 64 o) ∧
+    (∀ q, 11 ≤ q → q < B.rs.length → q ∈ B.born) ∧
+    (∀ q q2 b n b2 n2, 11 ≤ q → 11 ≤ q2 → q2 ≠ q → (B.regions g')[q]? = some (b, n) →
+      (B.regions g')[q2]? = some (b2, n2) → (q ∉ B.ro ∨ q2 ∉ B.ro) → Apart b n b2 n2) := by
+  refine ⟨fun q hq b n h => ?_, fun q hq hql => ?_, fun q q2 b n b2 n2 hq hq2 hne h h2 hro => ?_⟩
+  · obtain ⟨hi, rfl, rfl⟩ := reg_of hB hq h
+    exact hin _ hi
+  · rw [hB, List.length_append] at hql
+    have := hb (q - 11) (by simp only [baseRs, List.length_cons, List.length_nil] at hql; omega)
+    rwa [show 11 + (q - 11) = q by omega] at this
+  · obtain ⟨hi, rfl, rfl⟩ := reg_of hB hq h
+    obtain ⟨hi2, rfl, rfl⟩ := reg_of hB hq2 h2
+    exact hsep _ _ hi hi2 (by omega) (by rwa [show 11 + (q - 11) = q by omega,
+      show 11 + (q2 - 11) = q2 by omega])
+
 end
 
 /-! ## Ghosts an edge gives -/

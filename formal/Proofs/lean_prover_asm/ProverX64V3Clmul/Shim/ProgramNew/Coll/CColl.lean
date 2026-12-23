@@ -65,7 +65,7 @@ theorem root_nodeD {D : DataMem} {h : Nat} {t : PNode} (hS : BTree.ShapeAt progG
 theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S coll (PColl rt r cj) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', r.At S pa (PPa rt r cj) g' st') ∨
-      (∃ g', r.At S zf0 (PZf0 rt r cj) g' st') ∨ (∃ g', r.At S z (PZ rt r cj) g' st') ∨
+      (∃ g', r.At S zf0 (PZf0 rt r cj) g' st') ∨ (∃ g' t h D, r.At S z (PZ rt r cj t h D 0) g' st') ∨
       (∃ g', r.At S (zx 0) (PZx rt r cj 0) g' st') ∨ (∃ g', r.At S zd (PZd rt r cj) g' st')) st := by
   obtain ⟨t, hb, hcj, h67, h72, htr, h71⟩ := hA.p
   have hph : PhaseG rt r cj (treeBlocks t) g st.data := ⟨hb, hcj, h67, h72⟩
@@ -198,11 +198,11 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
       rw [gOf_some rfl]; exact h69a
     have hreg := one_reg (B := z) rfl rfl (g' := gOf σLz (coll.envAt r.k g st.data)) hx (by decide)
       (Nat.le_refl _) hj
-    refine .done _ (.inr (.inr (.inl ⟨_, next_c (B := z) (σ := σLz) hr hS hA (by decide +kernel)
+    refine .done _ (.inr (.inr (.inl ⟨_, t0, (g 70).toNat, st.data.dmem, next_c (B := z) (σ := σLz) hr hS hA (by decide +kernel)
       (by decide +kernel) hm hpc e_c_z2 (keys_none (by decide)) (l1 := coll.dirty ++ [(0, 0, fsz)])
       (l2 := []) (List.append_nil _).symm (by decide +kernel) rfl hrt hreg.1 hreg.2.1 hreg.2.2
       (fun q hq => by cases hq) (fun q hq => by cases hq)
-      ⟨t0, (g 70).toNat, st.data.dmem, BTree.nodeBlocks progGeom t0, 0, hcs, (step0 hF).1, ?_, h106⟩⟩)))
+      ⟨BTree.nodeBlocks progGeom t0, hcs, (step0 hF).1, ?_, h106⟩⟩)))
     rw [hj, (step0 hF).2.1, h0]
     rw [h70] at hSh
     rw [((ProverAsm.Bus.X64.BTree.descend hSh).1 rfl).1]
