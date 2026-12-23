@@ -121,7 +121,13 @@ structure MidL [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (∀ l ∈ lookupLabels, OffTable tb' [(addrOf l, 16)]) ∧ RowsOff c h' s tb' ∧
     LanesStep c.m0.dmem m.dmem la hk hk' ks (ks.push lanes) ∧
     BlocksLive σ' m.dmem (hk'.block lanesBytes) ∧
-    ∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks c.rs, Apart b.1 b.2 r.1 r.2
+    (∀ b ∈ hk'.block lanesBytes, ∀ r ∈ rowBlocks c.rs, Apart b.1 b.2 r.1 r.2) ∧
+    (∀ b ∈ (la, 24) :: hk'.block lanesBytes,
+      Apart b.1 b.2 (frameReg c.R).1 (frameReg c.R).2 ∧
+      Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16) ∧
+      (∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h' c.gh s.mem.g, Apart b.1 b.2 r.1 r.2) ∧
+      ∀ e ∈ emptyCtrls h', Apart b.1 b.2 e 16) ∧
+    OffTable tb' ((la, 24) :: hk'.block lanesBytes) ∧ NotOwned σ' [(la, 24)]
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   own : s.seg.own = c.s.seg.own
   rowsEq : s.seg.rows = c.s.seg.rows
