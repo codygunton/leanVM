@@ -3,13 +3,14 @@ module
 public import ProverAsm.Runtime.LibcWitness.Host
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.ErrConsts
+public import Elf.X64.Linear
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
-public meta import ProverAsm.Runtime.LibcWitness.Host
 public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
+public meta import ProverAsm.Runtime.LibcWitness.Host
 public meta import ProverX64V3Clmul.Execute.WalkMem.Contract
 public meta import ProverX64V3Clmul.Execute.ErrConsts
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
@@ -25,13 +26,15 @@ public meta import Bridge.ProverAsm.Statement.Runtime.Pool
 `memset` (`LibcWitness.spec`), `ExecuteMem.code` at `0x400000`, and the read-only objects
 `walk::<Mem>`'s precondition names as sections (`roSecs`): the jump tables, the hints' names'
 tables, the product's lookups, the Keccak handler's tables, the hints' callees' lookups,
-`FROBENIUS`, the closure's vtable and `TABLE`, section `j` at `roAddr j`. The runtime's GOT slots
+`FROBENIUS`, the closure's vtable and `TABLE`, section `j` at `roAddr j`; and the segment worker
+(`ExecuteRunClosure0.code` at `0x500000`), `walk::<Segment>` (`SegmentsSegment.code` at `0x480000`)
+and their read-only sections (`workerSecs`). The runtime's GOT slots
 are `LibcWitness.lay`'s.
 
 The labels' addresses come from the layout (`host_ro`, `host_got`), never from evaluating it. The
 jump tables' entries are offsets the layout fixes: `jtVal t j` is table `t`'s entry `j`, and
 `jt_val` checks that it reaches its target's label, which `jt_label` checks is the directive
-`jtTarget t j` of the code.
+`jtTarget t j` of the code. `walk::<Segment>`'s tables likewise: `segJtVal`, `segJt_val`.
 -/
 
 @[expose] public section
@@ -87,22 +90,19 @@ def spec : X64ElfSpec where
   gotSyms := []
   hiddenSyms := []
 
-/-- `LibcWitness.lay` with `ExecuteMem.code` at `0x400000`, `walk::<Segment>` at `0x480000`, the
-segment worker at `0x500000` and the sections at `roAddr`. -/
+/-- The functions at `0x100000` to `0x400000` (`ExecuteMem.code` the last of these), `walk::<Segment>`
+at `0x480000` and the segment worker at `0x500000`, every instruction,
+alignment and no-op 4 bytes; the sections at `roAddr`; `LibcWitness.lay`'s GOT. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]
-  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]).map
-    fun (f, a) ↦
-    witnessSizes a f.2
+  instrSizes := spec.codeFns.map fun f ↦ (f.2.filter NativeRustc.ElfWitness.sizedByLayout).map fun _ ↦ 4
   rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
-/-- The layout passes `mkX64Host`'s checks. By `heavy_decide`, not `decide +kernel`:
-`witnessSizes`' body is not exposed to the kernel, and the kernel's evaluation of `structuralOk`
-over `ExecuteMem.code`'s directives recurses too deep; a kernel-checkable placement of the host is
-lane A's (the Bridge's). Under `--kernel-checks` this check, and so the witness, does not pass
-until then. -/
-theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
+/-- The layout passes `mkX64Host`'s checks, by the kernel through `structuralOk_of_linear` (each
+section walked once, no radix tree). -/
+theorem lay_structuralOk : lay.structuralOk spec = true := by
+  apply structuralOk_of_linear <;> decide +kernel
 
 /-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
 instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
@@ -188,22 +188,35 @@ def jtTgtL : Nat → List Label
 /-- Table `t`'s entry `j`'s target's label. -/
 def jtTgt (t j : Nat) : Label := (jtTgtL t).getD j ""
 
+/-- Table `t`'s entry `j`'s target's address: `ExecuteMem.code`'s address plus the bytes of the
+directives before the target (`codeOffset`, as `structuralOk_addrOf` places them). -/
+def jtAddr (t j : Nat) : Nat :=
+  lay.codeAddrs.getD 3 0 + codeOffset spec.codeFns[3].2 (lay.instrSizes.getD 3 []) (jtTarget t j)
+
 /-- Table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
 def jtVal (t j : Nat) : BitVec 32 :=
-  ((Kraken.label! (jtTgt t j)).toBitVec - BitVec.ofNat 64 (roAddr t)).setWidth 32
+  (BitVec.ofNat 64 (jtAddr t j) - BitVec.ofNat 64 (roAddr t)).setWidth 32
 
 /-- Each target is its label's directive in the code. -/
 theorem jt_label : ∀ t < 3, ∀ j < jtSize t,
-    ExecuteMem.code[jtTarget t j]? = some (Kraken.Directive.label (jtTgt t j)) := by
+    spec.codeFns[3].2[jtTarget t j]? = some (Kraken.Directive.label (jtTgt t j)) := by
   decide +kernel
 
-/-- Each entry reaches its target's label from its table. By `heavy_decide`, not
-`decide +kernel`: the labels' addresses are `mkX64Host`'s, whose body is not exposed to the kernel,
-and `structuralOk_layout` gives no code label's address; a kernel-checkable placement is lane A's
-(the Bridge's). Under `--kernel-checks` this check does not pass until then. -/
-theorem jt_val : ∀ t < 3, ∀ j < jtSize t,
+/-- Each entry's offset from its table reaches its target's address. -/
+theorem jt_arith : ∀ t < 3, ∀ j < jtSize t,
+    BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Int64.ofNat (jtAddr t j)).toBitVec := by
+  decide +kernel
+
+/-- Each entry reaches its target's label from its table. -/
+theorem jt_val (t : Nat) (ht : t < 3) (j : Nat) (hj : j < jtSize t) :
     BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Kraken.label! (jtTgt t j)).toBitVec := by
-  heavy_decide
+  obtain ⟨k, hP, hA⟩ :=
+    X64ElfLayout.structuralOk_addrOf spec lay lay_structuralOk (i := 3) (by decide)
+  have hl := jt_label t ht j hj
+  have hle : jtTarget t j ≤ spec.codeFns[3].2.length :=
+    Nat.le_of_lt (List.getElem?_eq_some_iff.mp hl).1
+  rw [(Placed.label hP hl).trans (hA _ hle)]
+  exact jt_arith t ht j hj
 
 /-! ## The segment worker -/
 
@@ -248,16 +261,60 @@ theorem addr_cacheRehashPool : addrOf SegWalk.cacheRehashPoolLabel = BitVec.ofNa
 theorem addr_segConst : addrOf ".LCPI520_1" = BitVec.ofNat 64 (roAddr 36) :=
   host_ro (j := 36) (by decide)
 
+/-! ## `walk::<Segment>`'s jump tables -/
+
+/-- `SegRun.segJtTargets t` as literal strings, so the kernel compares them without printing a
+number. -/
+def segJtTgtL : Nat → List Label
+  | 0 =>
+    [".LSegmentsSegment_32", ".LSegmentsSegment_125", ".LSegmentsSegment_76",
+      ".LSegmentsSegment_87", ".LSegmentsSegment_52", ".LSegmentsSegment_132",
+      ".LSegmentsSegment_146", ".LSegmentsSegment_92", ".LSegmentsSegment_180",
+      ".LSegmentsSegment_68", ".LSegmentsSegment_173", ".LSegmentsSegment_45",
+      ".LSegmentsSegment_60", ".LSegmentsSegment_138", ".LSegmentsSegment_38",
+      ".LSegmentsSegment_77"]
+  | _ => [".LSegmentsSegment_809", ".LSegmentsSegment_809", ".LSegmentsSegment_838",
+      ".LSegmentsSegment_829", ".LSegmentsSegment_855", ".LSegmentsSegment_845"]
+
+/-- Table `t`'s entry `j`'s target: the index of its label's directive in `SegmentsSegment.code`
+(`segJt_label` checks it is that label). -/
+def segJtTarget (t j : Nat) : Nat :=
+  SegmentsSegment.code.findIdx fun
+    | .label m => m == (segJtTgtL t).getD j ""
+    | _ => false
+
+/-- Table `t`'s entry `j`'s target's address: `walk::<Segment>`'s address plus the bytes of the
+directives before the target (`codeOffset`, as `structuralOk_addrOf` places them). -/
+def segJtAddr (t j : Nat) : Nat :=
+  lay.codeAddrs.getD 4 0 + codeOffset spec.codeFns[4].2 (lay.instrSizes.getD 4 []) (segJtTarget t j)
+
 /-- `walk::<Segment>`'s table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
 def segJtVal (t j : Nat) : BitVec 32 :=
-  ((Kraken.label! ((SegRun.segJtTargets t).getD j "")).toBitVec -
-    BitVec.ofNat 64 (roAddr (22 + t))).setWidth 32
+  (BitVec.ofNat 64 (segJtAddr t j) - BitVec.ofNat 64 (roAddr (22 + t))).setWidth 32
+
+/-- Each target is its label's directive in the code. -/
+theorem segJt_label : ∀ t < 2, ∀ j < (SegRun.segJtTargets t).length,
+    spec.codeFns[4].2[segJtTarget t j]? =
+      some (Kraken.Directive.label ((SegRun.segJtTargets t).getD j "")) := by
+  decide +kernel
+
+/-- Each entry's offset from its table reaches its target's address. -/
+theorem segJt_arith : ∀ t < 2, ∀ j < (SegRun.segJtTargets t).length,
+    BitVec.ofNat 64 (roAddr (22 + t)) + (segJtVal t j).signExtend 64 =
+      (Int64.ofNat (segJtAddr t j)).toBitVec := by
+  decide +kernel
 
 /-- Each of `walk::<Segment>`'s entries reaches its target's label from its table. -/
-theorem segJt_val : ∀ t < 2, ∀ j < (SegRun.segJtTargets t).length,
+theorem segJt_val (t : Nat) (ht : t < 2) (j : Nat) (hj : j < (SegRun.segJtTargets t).length) :
     BitVec.ofNat 64 (roAddr (22 + t)) + (segJtVal t j).signExtend 64 =
       (Kraken.label! ((SegRun.segJtTargets t).getD j "")).toBitVec := by
-  heavy_decide
+  obtain ⟨k, hP, hA⟩ :=
+    X64ElfLayout.structuralOk_addrOf spec lay lay_structuralOk (i := 4) (by decide)
+  have hl := segJt_label t ht j hj
+  have hle : segJtTarget t j ≤ spec.codeFns[4].2.length :=
+    Nat.le_of_lt (List.getElem?_eq_some_iff.mp hl).1
+  rw [(Placed.label hP hl).trans (hA _ hle)]
+  exact segJt_arith t ht j hj
 
 /-! ## The GOT -/
 
