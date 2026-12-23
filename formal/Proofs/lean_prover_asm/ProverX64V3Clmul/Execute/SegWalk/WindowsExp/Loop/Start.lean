@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.WindowsExp.Loop.Window
+public import ProverX64V3Clmul.Execute.SegWalk.WindowsExp.Put.Steps
+public import ProverX64V3Clmul.Execute.SegWalk.PutKit.Loop
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -81,8 +83,8 @@ theorem frame_word {B : Cut2} {rest : List (Nat × Nat)} (hrs : B.rs = PutKit.rs
   rwa [(base_rs (k := k) hrs).1, hg.base, sub8_add _ _ h8] at this
 
 /-- **At the window's part's end**: `StartAt`. -/
-theorem start_of (L : LCtx k c s1 V) {s : SegMem GPow} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c) NoH start (PS c V i s) g st) : StartAt k c s V i st := by
+theorem start_of (L : LCtx k c s1 V) (hi : i < V.count) {s : SegMem GPow}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH start (PS c V i s) g st) : StartAt k c s V i st := by
   have H := L.H
   have HF := H.toHFrame
   obtain ⟨⟨hg, hdf, σ', h', tb', hsW, -⟩, h28⟩ := hA.p
@@ -93,8 +95,8 @@ theorem start_of (L : LCtx k c s1 V) {s : SegMem GPow} {g : Nat → BitVec 64} {
   rw [hg.base, hg.sa] at hreg
   have h0 : (start.envAt k g st.data).regions[0]? = some (c.R - 8#64, 2808) := by rw [hreg]; rfl
   have h1 : (start.envAt k g st.data).regions[1]? = some (c.sa, 272) := by rw [hreg]; rfl
-  have hfw : ∀ {off n : Nat} {v : Sym}, (⟨0, off, n, v⟩ : Write) ∈ start.words → 8 ≤ off →
-      ∀ {x : Nat}, (v.eval (start.envAt k g st.data)).toNat = x → x < 256 ^ n →
+  have hfw : ∀ {off n : Nat} {v : Sym} {x : Nat}, (⟨0, off, n, v⟩ : Write) ∈ start.words →
+      8 ≤ off → (v.eval (start.envAt k g st.data)).toNat = x → x < 256 ^ n →
       WordAt st.data.dmem (c.R + BitVec.ofNat 64 (off - 8)) n x :=
     fun hw h8 hx hxn ↦ frame_word (X := Xw c V i) (rest := []) rfl hA' hg hw h8 hx hxn
   refine
@@ -103,46 +105,59 @@ theorem start_of (L : LCtx k c s1 V) {s : SegMem GPow} {g : Nat → BitVec 64} {
       df := hdf
       rbp := ?_, r12 := ?_, r14 := ?_, r9 := ?_, r15 := ?_
       segW := ?_
-      iW := hfw (off := 32) (by decide) (by decide) (by show (g 50).toNat = i; rw [ho.i]
-        exact toNat_ofNat_lt (by have := L.cnt32; omega)) (by have := L.cnt32; omega)
-      qW := hfw (off := 40) (by decide) (by decide) (by show (g 56).toNat = _; rw [ho.q])
+      iW := hfw (off := 32) (v := .var 50) (by decide) (by decide)
+        (by
+          show (g 50).toNat = i
+          rw [ho.i]
+          exact toNat_ofNat_lt (by have := L.cnt32; omega))
+        (by have := L.cnt32; omega)
+      qW := hfw (off := 40) (v := .var 56) (by decide) (by decide) (by show (g 56).toNat = _; rw [ho.q])
         (lt_of_lt_of_eq c.q.isLt (by decide))
-      l0W := hfw (off := 56) (by decide) (by decide) (by show (g 51).toNat = _; rw [ho.l0]; rfl)
+      l0W := hfw (off := 56) (v := .var 51) (by decide) (by decide) (by show (g 51).toNat = _; rw [ho.l0]; rfl)
         (lt_of_lt_of_eq (UInt64.toNat_lt _) (by decide))
-      l1W := hfw (off := 64) (by decide) (by decide) (by show (g 52).toNat = _; rw [ho.l1]; rfl)
+      l1W := hfw (off := 64) (v := .var 52) (by decide) (by decide) (by show (g 52).toNat = _; rw [ho.l1]; rfl)
         (lt_of_lt_of_eq (UInt64.toNat_lt _) (by decide))
-      bbW := hfw (off := 152) (by decide) (by decide) (by show (g 54).toNat = _; rw [ho.bb]
-        exact toNat_ofNat_lt (by have := L.cells; unfold maxCells at this; omega))
+      bbW := hfw (off := 152) (v := .var 54) (by decide) (by decide)
+        (by
+          show (g 54).toNat = _
+          rw [ho.bb]
+          exact toNat_ofNat_lt (by have := L.cells; unfold maxCells at this; omega))
         (by have := L.cells; unfold maxCells at this; omega)
-      cntW := hfw (off := 168) (by decide) (by decide) (by show (g 55).toNat = _; rw [ho.cnt]
-        exact toNat_ofNat_lt (by have := L.cnt32; omega)) (by have := L.cnt32; omega)
+      cntW := hfw (off := 168) (v := .var 55) (by decide) (by decide)
+        (by
+          show (g 55).toNat = _
+          rw [ho.cnt]
+          exact toNat_ofNat_lt (by have := L.cnt32; omega))
+        (by have := L.cnt32; omega)
       c27 := ⟨hfw (off := 104) (v := .lit 27) (by decide) (by decide) rfl (by decide),
         hfw (off := 112) (v := .lit 0) (by decide) (by decide) rfl (by decide)⟩
       keep := ?_
       step := ⟨σ', h', tb', hsW.mono fun _ h ↦ ObsKit.wp_W (X := Xw c V i) HF
         (PutKit.frIn_of HF frW_ok) h⟩ }
   · show st.data.regs.get64 .rbp = _
-    rw [hA.m.regs .rbp _ (by decide)]
+    rw [hA.m.regs .rbp (.var 53) (by decide)]
     exact ho.l2
   · show st.data.regs.get64 .r12 = _
-    rw [hA.m.regs .r12 _ (by decide)]
+    rw [hA.m.regs .r12 (u32v 59) (by decide)]
     exact u32_eval (e := .var 59) ho.pos hpos
   · show st.data.regs.get64 .r14 = _
-    rw [hA.m.regs .r14 _ (by decide)]
+    rw [hA.m.regs .r14 (.var 28) (by decide)]
     exact h28
   · show st.data.regs.get64 .r9 = _
-    rw [hA.m.regs .r9 _ (by decide)]
+    rw [hA.m.regs .r9 (.ptr 1 0) (by decide)]
     show (start.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = c.sa
     rw [(base_rs (k := k) (B := start) (rest := []) rfl).2, hg.sa,
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    rfl
   · show st.data.regs.get64 .r15 = _
-    rw [hA.m.regs .r15 _ (by decide)]
+    rw [hA.m.regs .r15 (.var 15) (by decide)]
     exact hA.fixed.regs .r15
   · have := hfw (off := 8) (n := 8) (v := .ptr 1 0) (by decide) (by decide) (x := c.sa.toNat)
       (by
         show ((start.envAt k g st.data).base 1 + BitVec.ofInt 64 0).toNat = _
         rw [(base_rs (k := k) (B := start) (rest := []) rfl).2, hg.sa,
-          show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
+          show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+        rfl)
       (lt_of_lt_of_eq c.sa.isLt (by decide))
     rwa [show BitVec.ofNat 64 (8 - 8) = 0#64 from rfl, BitVec.add_zero] at this
   · intro p hp hn
@@ -191,7 +206,7 @@ theorem pstart_at (H : HFrame (c.at σ' h' s tb' st.data)) (S : StartAt k c s V 
   rw [hst]
   refine
     { pc := rfl
-      fixed := PutKit.gE_fixed
+      fixed := PutKit.gE_fixed (X := X)
       wf := PutKit.wf_rs H rfl hg H.frame.mapped (H.on.held.mapped _ List.mem_cons_self)
       m := ?_
       kept := fun _ h ↦ h
@@ -209,7 +224,8 @@ theorem pstart_at (H : HFrame (c.at σ' h' s tb' st.data)) (S : StartAt k c s V 
       · show st.data.regs.get64 .rbp = gE X 53
         rw [ho.l2]; exact S.rbp
       · show st.data.regs.get64 .r12 = (u32v 59).eval (pstart.envAt k (gE X) st.data)
-        rw [u32_eval (e := .var 59) ho.pos hpos]; exact S.r12
+        rw [u32_eval (env := pstart.envAt k (gE X) st.data) (e := .var 59) ho.pos hpos]
+        exact S.r12
       · show st.data.regs.get64 .r14 = gE X 30
         exact S.r14
       · show st.data.regs.get64 .r9 = (pstart.envAt k _ st.data).base 1 + BitVec.ofInt 64 0
@@ -233,18 +249,23 @@ theorem pstart_at (H : HFrame (c.at σ' h' s tb' st.data)) (S : StartAt k c s V 
         rw [b1, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
         rfl
       · rw [b0]
-        exact known_of_wordAt (F S.iW) (by show (gE X 50).toNat = _; rw [ho.i]
-          exact toNat_ofNat_of_wordAt S.iW le_rfl) j hj
+        exact known_of_wordAt (F S.iW)
+          (by
+            show (gE X 50).toNat = _
+            rw [ho.i]
+            exact toNat_ofNat_of_wordAt S.iW le_rfl) j hj
       · rw [b0]; exact known_of_wordAt (F S.l0W) (by show (gE X 51).toNat = _; rw [ho.l0]; rfl) j hj
       · rw [b0]; exact known_of_wordAt (F S.l1W) (by show (gE X 52).toNat = _; rw [ho.l1]; rfl) j hj
       · rw [b0]
-        exact known_of_wordAt (F S.bbW) (by show (gE X 54).toNat = _; rw [ho.bb]
-          exact toNat_ofNat_of_wordAt S.bbW le_rfl) j hj
+        exact known_of_wordAt (F S.bbW)
+          (by show (gE X 54).toNat = _; rw [ho.bb]
+              exact toNat_ofNat_of_wordAt S.bbW le_rfl) j hj
       · rw [b0]
-        exact known_of_wordAt (F S.cntW) (by show (gE X 55).toNat = _; rw [ho.cnt]
-          exact toNat_ofNat_of_wordAt S.cntW (by decide)) j hj
+        exact known_of_wordAt (F S.cntW)
+          (by show (gE X 55).toNat = _; rw [ho.cnt]
+              exact toNat_ofNat_of_wordAt S.cntW (by decide)) j hj
       · rw [b0]
-        exact known_of_wordAt (F S.qW) (by show (gE X 56).toNat = _; rw [ho.q]; rfl) j hj
+        exact known_of_wordAt (F S.qW) (by show (gE X 56).toNat = _; rw [ho.q]) j hj
       · rw [b0]; exact known_of_wordAt (F S.c27.1) rfl j hj
       · rw [b0]; exact known_of_wordAt (F S.c27.2) rfl j hj
       · rw [b1]
@@ -268,7 +289,7 @@ theorem pstart_at (H : HFrame (c.at σ' h' s tb' st.data)) (S : StartAt k c s V 
           (by show (gE X 43).toNat = _; rw [hg.own3]
               exact toNat_ofNat_of_wordAt hS.seg.own.2.2.2 (by decide)) j hj
       · rw [b1]
-        exact known_of_wordAt hS.pages.1 (by show (gE X 45).toNat = _; rw [hg.pgt]) j hj
+        exact known_of_wordAt hS.pages.1 (by show (gE X 45).toNat = _; rw [hg.pgt]; rfl) j hj
       · rw [b1]
         exact known_of_wordAt hS.pages.2
           (by show (gE X 46).toNat = _; rw [hg.n]

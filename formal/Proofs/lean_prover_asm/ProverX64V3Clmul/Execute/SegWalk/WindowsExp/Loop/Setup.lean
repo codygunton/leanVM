@@ -96,6 +96,7 @@ structure LCtx [Host] (k : Nat) (c : HCtx) (s1 : SegMem GPow) (V : LV) : Prop wh
   startW : WordAt c.m0.dmem (c.q + BitVec.ofNat 64 12) 4 V.start
   widthW : WordAt c.m0.dmem (c.q + BitVec.ofNat 64 16) 4 V.width
   cnt32 : V.count < 2 ^ 32
+  w64 : V.width ≤ 64
   win : WinBound V.start V.width V.count
   cells : V.bb + V.pos + V.count ≤ maxCells
   own : s1.seg.own = c.s.seg.own
@@ -155,6 +156,7 @@ public section
 
 variable [Host] {k : Nat} {c : HCtx} {s1 : SegMem GPow} {V : LV} {i : Nat}
 
+omit [Host] in
 /-- A piece's writes over the whole frame are the window's part's. -/
 theorem wp_frW {X : PCtx} {p : BitVec 64} (h : WP X [(0, 2800)] p) : WP X frW p := by
   rcases h with h | h | ⟨q, hq, hin⟩
@@ -300,10 +302,12 @@ theorem head_at (L : LCtx k c s1 V) {st : MachineState} (hA : HeadAt k c s1 V i 
         exact known_of_wordAt (FrameAddress.frameW hA.iW)
           (by show (gE _ 50).toNat = _; rw [ho.i]
               exact toNat_ofNat_of_wordAt hA.iW le_rfl) j hj
-      · rw [b0]; exact known_of_wordAt (FrameAddress.frameW hA.l0W)
-        (by show (gE _ 51).toNat = _; rw [ho.l0]; rfl) j hj
-      · rw [b0]; exact known_of_wordAt (FrameAddress.frameW hA.l1W)
-        (by show (gE _ 52).toNat = _; rw [ho.l1]; rfl) j hj
+      · rw [b0]
+        exact known_of_wordAt (FrameAddress.frameW hA.l0W)
+          (by show (gE _ 51).toNat = _; rw [ho.l0]; rfl) j hj
+      · rw [b0]
+        exact known_of_wordAt (FrameAddress.frameW hA.l1W)
+          (by show (gE _ 52).toNat = _; rw [ho.l1]; rfl) j hj
       · rw [b0]
         exact known_of_wordAt (FrameAddress.frameW hA.bbW)
           (by show (gE _ 54).toNat = _; rw [ho.bb]

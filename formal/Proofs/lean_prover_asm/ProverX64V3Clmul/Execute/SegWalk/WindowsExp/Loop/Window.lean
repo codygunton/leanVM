@@ -26,7 +26,8 @@ open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH)
-open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF LPre KeptG gE regions_rs lookup_none)
+open ProverX64V3Clmul.Execute.SegWalk.PutKit (PCtx Gh PF LPre KeptG gE regions_rs lookup_none
+  keptGh)
 open ProverX64V3Clmul.Execute.WindowArith (part part_succ part_lt wordBit_lt wordBit_eq idx_eval
   lane_eval laneSel_eval bit_eval orShl_eval more_eval zero_eval mul32_eval add32_eval u32_eval
   zero32_eval)
@@ -111,6 +112,47 @@ omit [Host] in
 theorem limC_ok : ∀ q ∈ limC, q.1 = 0 ∧ 8 ≤ q.2.1 ∧ q.2.2 ≤ 2808 ∧
     (q.2.1 - 8, q.2.2 - q.2.1) ∈ frW := by decide
 
+omit [Host] in
+/-- The loop's ghosts' numbers. -/
+theorem loopKeys_eq [Kraken.Labels] {q : BitVec 64} :
+    (loopEx q V i).map Prod.fst = [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 69] := rfl
+
+/-- **A loop piece's ghosts across an edge** whose new ghosts `ks` are none of the kit's and none
+of the loop's (the bits' loop's `60` to `62`, the next index's `63`, among them). -/
+theorem gh_over {X : PCtx} {q : BitVec 64} (hX : X.ex = loopEx q V i) {g : Nat → BitVec 64}
+    (hg : Gh X g) {σ : List (Nat × Sym)} {ks : List Nat} (hk : σ.map Prod.fst = ks)
+    (hd : ∀ j ∈ ks, j ∉ keptGh ∧ j ∉ [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 69])
+    {B : Cut2} {d : MachineData} : Gh X (gOf σ (B.envAt k g d)) := by
+  have hn : ∀ j, (j ∈ keptGh ∨ j ∈ [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 69]) →
+      σ.lookup j = none := by
+    intro j hj
+    induction σ generalizing ks with
+    | nil => rfl
+    | cons q σ ih =>
+      subst hk
+      have hne : ¬ (j == q.1) = true := fun h ↦ by
+        rw [beq_iff_eq] at h
+        subst h
+        obtain ⟨h1, h2⟩ := hd _ List.mem_cons_self
+        rcases hj with hj | hj
+        · exact h1 hj
+        · exact h2 hj
+      simp only [List.lookup, hne]
+      exact ih rfl fun j' hj' ↦ hd j' (List.mem_cons_of_mem _ hj')
+  have he : ∀ j, (j ∈ keptGh ∨ j ∈ [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 69]) →
+      gOf σ (B.envAt k g d) j = g j := fun j hj ↦ by
+    simp only [gOf, sv, hn j hj, Option.getD_none]
+    rfl
+  exact ⟨(he 17 (.inl (by decide))).trans hg.base, (he 20 (.inl (by decide))).trans hg.sa,
+    (he 30 (.inl (by decide))).trans hg.v0, (he 31 (.inl (by decide))).trans hg.v1,
+    (he 32 (.inl (by decide))).trans hg.v2, (he 33 (.inl (by decide))).trans hg.t,
+    (he 40 (.inl (by decide))).trans hg.own0, (he 41 (.inl (by decide))).trans hg.own1,
+    (he 42 (.inl (by decide))).trans hg.own2, (he 43 (.inl (by decide))).trans hg.own3,
+    (he 44 (.inl (by decide))).trans hg.used, (he 45 (.inl (by decide))).trans hg.pgt,
+    (he 46 (.inl (by decide))).trans hg.n, fun p hp ↦ (he p.1 (.inr (by
+      rw [← loopKeys_eq (q := q) (V := V) (i := i), ← hX]
+      exact List.mem_map.2 ⟨p, hp, rfl⟩))).trans (hg.ex p hp)⟩
+
 /-- **The window's part's facts**: the handler's frame, its ghosts, its writes in the frame. -/
 theorem lpreW (H : HFrame c) : LPre (Xw c V i) frW [] where
   toHFrame := H
@@ -168,7 +210,7 @@ theorem bd_bits (H : HFrame c) {g : Nat → BitVec 64} (hg : Gh (Xw c V i) g) {x
   intro q hq
   simp only [bitsH, mkCutL, List.mem_append, List.mem_singleton] at hq
   rcases hq with (hq | rfl) | rfl
-  · refine PutKit.bounds_ok H.align ?_ (os := [56, 200]) (by decide) q hq
+  · refine PutKit.bounds_ok (X := Xw c V i) H.align ?_ (os := [56, 200]) (by decide) q hq
     rw [(bases (k := k) (B := bitsH) rfl).1, hg.base]
   · have hidx : idxS.eval (bitsH.envAt k g d) = BitVec.ofNat 64 (x + j) :=
       idx_eval (e1 := .var 60) (e2 := .var 61) h60 h61 (by omega)
@@ -188,7 +230,7 @@ variable [Host] {k : Nat} {c : HCtx} {s1 : SegMem GPow} {V : LV} {i : Nat}
 
 /-- **From the head**: `width = 0`, the power `1` at `start`; else the bits' loop at `j = 0`. -/
 theorem head_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GPow}
-    {g' : Nat → BitVec 64} {st : MachineState}
+    (hown : s.seg.own = c.s.seg.own) {g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH head (PF (Xw c V i) frW s fun _ ↦ True) g' st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g, At2 k c.m0 8 (Out c) NoH start (PS c V i s) g st') ∨
@@ -210,7 +252,7 @@ theorem head_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     have hgW : Gh (Xw c V i) (gOf σW0 (head.envAt k g' st.data)) :=
       hg.over L.ex (lookup_none (ks := [28]) rfl (by decide))
     exact .done _ (.inl ⟨_, PutKit.frame_leaf L (A := head) (B := start)
-      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PS c V i s) id rfl (σ := σW0) (lim := [])
+      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PS c V i s) id hown (σ := σW0) (lim := [])
       (p := 2) ok_HS.1 (by rw [List.append_nil]; exact ok_HS.2) (fun q hq ↦ by cases hq) hgW hm
       hpc (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       fun hP' ↦ ⟨hP', by
@@ -222,7 +264,7 @@ theorem head_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     rw [hz] at h0
     have hw0 : 0 < V.width := Nat.pos_of_ne_zero (of_decide_eq_false h0)
     have hgB : Gh (Xw c V i) (gOf σHB (head.envAt k g' st.data)) :=
-      hg.over L.ex (lookup_none (ks := [60, 61, 62]) rfl (by decide))
+      gh_over rfl hg (ks := [60, 61, 62]) rfl (by decide)
     have h60 : gOf σHB (head.envAt k g' st.data) 60 = BitVec.ofNat 64 (V.start + V.width * i) := by
       show baseS.eval (head.envAt k g' st.data) = _
       exact add32_eval (u32_eval (e := .var 57) ho.start B.start32)
@@ -231,7 +273,7 @@ theorem head_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     have h61 : gOf σHB (head.envAt k g' st.data) 61 = BitVec.ofNat 64 0 := rfl
     have hx := B.wi_le
     exact .done _ (.inr ⟨hw0, _, PutKit.frame_leaf L (A := head) (B := bitsH)
-      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PB c V i s 0) id rfl (σ := σHB)
+      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PB c V i s 0) id hown (σ := σHB)
       (lim := []) (p := 4) ok_HB.1 (by rw [List.append_nil]; exact ok_HB.2)
       (fun q hq ↦ by cases hq) hgB hm hpc (fresh2_none (by decide)) (al_rsL rfl rfl)
       (bd_bits H hgB h60 h61 (by omega)) fun hP' ↦ ⟨hP', h60, h61, rfl⟩⟩)
@@ -240,8 +282,9 @@ theorem head_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
 
 /-- **One bit**: from the bits' head after `j < width` bits, the next bit; or the window `0`, the
 power `1` at `start`; or `g_pow`'s loop from the window (`PowKit.PH`). -/
-theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GPow} {j : Nat}
-    (hj : j < V.width) {g' : Nat → BitVec 64} {st : MachineState}
+theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GPow}
+    (hown : s.seg.own = c.s.seg.own) {j : Nat} (hj : j < V.width) {g' : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH bitsH (PB c V i s j) g' st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (j + 1 < V.width ∧ ∃ g, At2 k c.m0 8 (Out c) NoH bitsH (PB c V i s (j + 1)) g st') ∨
@@ -277,7 +320,9 @@ theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     Nat.lt_of_lt_of_le hpart (Nat.pow_le_pow_right (by decide) (by omega))
   have hacc : accS.eval env = BitVec.ofNat 64 (part V.w (V.start + i * V.width) (j + 1)) := by
     rw [show accS = .bin .or .W64 (.var 62) (.bin .shl .W64 bitS (.un .trunc .W32 (.var 61)))
-      from rfl, orShl_eval h62 hbit h61 hplt (wordBit_lt V.w x) (by omega), part_succ]
+      from rfl, orShl_eval (show (Sym.var 62).eval env = _ from h62) hbit
+        (show (Sym.var 61).eval env = _ from h61) hplt
+        (wordBit_lt V.w x) (by omega), part_succ]
     rw [hxd, Nat.mul_comm V.width i]
   have hacc64 : part V.w (V.start + i * V.width) (j + 1) < 2 ^ 64 :=
     Nat.lt_of_lt_of_le (part_lt _ _ _) (Nat.pow_le_pow_right (by decide) (by omega))
@@ -295,21 +340,20 @@ theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     ⟨fun st' hl' ↦ ?_, fun st' hl' ↦ ?_, fun st' hl' ↦ ?_, fun st' hl' ↦ ?_, trivial⟩ <;>
     obtain ⟨hm, hcd, hpc⟩ := hl'
   · -- The bound's panic: dead.
-    have h : (SBool.cmp .ult .W32 idxS (.lit 192)).not.eval env = true := hcd.1
-    simp only [SBool.eval, hbnd] at h
+    have h : !((SBool.cmp .ult .W32 idxS (.lit 192)).eval env) = true := hcd.1
+    rw [hbnd] at h
     cases h
   · -- The next bit.
     have h : (SBool.cmp .eq .W32 (u32v 58) (.bin .add .W32 (.var 61) (.lit 1))).not.eval env =
       true := hcd.1
     rw [hmore] at h
     have hne : V.width ≠ j + 1 := by simpa using h
-    have hgB : Gh (Xw c V i) (gOf σBB env) :=
-      hg.over L.ex (lookup_none (ks := [61, 62]) rfl (by decide))
+    have hgB : Gh (Xw c V i) (gOf σBB env) := gh_over rfl hg (ks := [61, 62]) rfl (by decide)
     have h61' : gOf σBB env 61 = BitVec.ofNat 64 (j + 1) :=
       add32_eval (e1 := .var 61) (e2 := .lit 1) h61 rfl (by omega)
     have h60' : gOf σBB env 60 = BitVec.ofNat 64 (V.start + V.width * i) := h60
     exact .done _ (.inl ⟨by omega, _, PutKit.frame_leaf L (A := bitsH) (B := bitsH)
-      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PB c V i s (j + 1)) (fun h ↦ h.1) rfl
+      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PB c V i s (j + 1)) (fun h ↦ h.1) hown
       (σ := σBB) (lim := limC) (p := 4) ok_BB.1 ok_BB.2 limC_ok hgB hm hpc
       (fresh2_none (by decide)) (al_rsL rfl rfl) (bd_bits H hgB h60' h61' (by omega))
       fun hP' ↦ ⟨hP', h60', h61', hacc⟩⟩)
@@ -321,11 +365,14 @@ theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     have hz : (SBool.cmp .eq .W64 (.bin .and .W64 accS accS) (.lit 0)).eval env = true := hcd.1
     rw [hzero] at hz
     have h0 : window V.w V.start V.width i = 0 := by
-      rw [hwin, he]; exact of_decide_eq_true hz
+      have h' := of_decide_eq_true hz
+      rw [← he] at h'
+      rw [hwin]
+      exact h'
     have hgW : Gh (Xw c V i) (gOf σW0 env) :=
       hg.over L.ex (lookup_none (ks := [28]) rfl (by decide))
     exact .done _ (.inr (.inl ⟨_, PutKit.frame_leaf L (A := bitsH) (B := start)
-      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PS c V i s) (fun h ↦ h.1) rfl
+      (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PS c V i s) (fun h ↦ h.1) hown
       (σ := σW0) (lim := limC) (p := 2) ok_BS.1 ok_BS.2 limC_ok hgW hm hpc
       (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       fun hP' ↦ ⟨hP', by show BitVec.ofNat 64 1 = _; rw [lane_one h0]⟩⟩))
@@ -337,7 +384,10 @@ theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     have hz : (SBool.cmp .eq .W64 (.bin .and .W64 accS accS) (.lit 0)).eval env = false := hcd.1
     rw [hzero] at hz
     have hne : window V.w V.start V.width i ≠ 0 := by
-      rw [hwin, he]; exact of_decide_eq_false hz
+      have h' := of_decide_eq_false hz
+      rw [← he] at h'
+      rw [hwin]
+      exact h'
     have hgP : Gh (Xw c V i) (gOf σBP env) :=
       hg.over L.ex (lookup_none (ks := [24, 25, 26, 28]) rfl (by decide))
     have h24 : gOf σBP env 24 = BitVec.ofNat 64 (window V.w V.start V.width i) := by
@@ -346,13 +396,14 @@ theorem bits_next (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem G
     exact .done _ (.inr (.inr ⟨Nat.pos_of_ne_zero hne, _, PutKit.frame_leaf L (A := bitsH)
       (B := powH) (restA := [(56, 32), (69, 16)]) rfl rfl hA (P' := PowKit.PH (Xw c V i) frW s
         (fun _ ↦ True) (window V.w V.start V.width i) (window V.w V.start V.width i))
-      (fun h ↦ h.1) rfl (σ := σBP) (lim := limC) (p := 4) ok_BP.1 ok_BP.2 limC_ok hgP hm hpc
+      (fun h ↦ h.1) hown (σ := σBP) (lim := limC) (p := 4) ok_BP.1 ok_BP.2 limC_ok hgP hm hpc
       (fresh2_none (by decide)) (al_rsL rfl rfl) (bd_lk H rfl rfl hgP)
       fun hP' ↦ ⟨hP', trivial, h24, rfl, rfl⟩⟩))
 
 /-- **The bits' loop**: from the bits' head after `j < width` bits, `start` with the window `0`'s
 power, or `g_pow`'s loop from the window. -/
-theorem bits_run (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GPow} :
+theorem bits_run (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GPow}
+    (hown : s.seg.own = c.s.seg.own) :
     ∀ d j, V.width - j = d → j < V.width → ∀ {g' : Nat → BitVec 64} {st : MachineState},
       At2 k c.m0 8 (Out c) NoH bitsH (PB c V i s j) g' st →
       Eventually (step1 Host.exe) (fun st' ↦
@@ -364,7 +415,7 @@ theorem bits_run (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GP
   induction d using Nat.strong_induction_on with
   | _ d ih =>
   intro j hd hj g' st hA
-  refine (bits_next hp H B hj hA).bind fun st' h ↦ ?_
+  refine (bits_next hp H B hown hj hA).bind fun st' h ↦ ?_
   rcases h with ⟨hlt, _, hB⟩ | h | h
   · exact ih (V.width - (j + 1)) (by omega) (j + 1) rfl hlt hB
   · exact .done _ (.inl h)
@@ -387,7 +438,7 @@ theorem pow_end (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem GPo
     (restA := [(56, 32), (69, 16)]) rfl rfl (S := fun set ↦ if set then wPow.S1 else wPow.S0)
     (pA := 4) (pD := 2) ?_ ?_ ?_ (fresh2_none (by decide)) (fresh2_none (by decide))
     (al_rsL rfl rfl) (fun q hq ↦ by cases hq) (fun hg ↦ bd_lk H rfl rfl hg)
-    (fun _ q hq ↦ by cases hq) _ he hw hA).mono fun st' h ↦ ?_
+    (by intro _ _ _ q hq; cases hq) _ he hw hA).mono fun st' h ↦ ?_
   · -- The walk's leaves: the bit clear (`S0`), set (`S1`); done or not.
     intro P g st R hA k1 k2
     refine hA.walk hp wPow ⟨trivial, trivial, trivial, trivial, trivial⟩
@@ -411,10 +462,10 @@ theorem window_run (hp : Placed code k) (H : HFrame c) (B : IB V i) {s : SegMem 
     (hA : At2 k c.m0 8 (Out c) NoH head (PF (Xw c V i) frW s fun _ ↦ True) g' st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g, At2 k c.m0 8 (Out c) NoH start (PS c V i s) g st') ∨ AtStop st') st := by
-  refine (head_next hp H B hA).bind fun st1 h1 ↦ ?_
+  refine (head_next hp H B hown hA).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hw0, _, hB⟩
   · exact .done _ (.inl h1)
-  · refine (bits_run hp H B _ 0 rfl hw0 hB).bind fun st2 h2 ↦ ?_
+  · refine (bits_run hp H B hown _ 0 rfl hw0 hB).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | ⟨he, _, hP⟩
     · exact .done _ (.inl h2)
     · exact pow_end hp H B hown he hP
