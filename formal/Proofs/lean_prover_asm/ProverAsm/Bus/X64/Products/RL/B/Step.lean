@@ -62,16 +62,13 @@ theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
   exact panic_leaf hp hpre hS hAs hA hm hrsp (panics_sites n hd) hpc
 
 /-- **A walk of tree `t` from `A`**: its panics reach a stop (`R` holds there, `hR`); a leaf at a cut
-`B` of `tgts t` goes on by `hcut`, a call leaf returning to one by `hcall`. Every call of the walk
-returns to `A`'s return directive (`hret`). -/
+`B` of `tgts t` goes on by `hcut`, a call leaf returning to one by `hcall`. -/
 theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
-    (hw : walkOk t A (tgts t) (some lv) = true)
-    (hret : ∀ l ∈ lv, ∀ lb n, l.stop = .call lb n → n = A.ret)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    (hw : walkOk t A (tgts t) (some lv) = true) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hcut : ∀ l ∈ lv, ∀ n B, l.stop = .at n → (tgts t).find? (·.i == n) = some B →
       ∀ st', Match (A.envAt k g st.data) l.S st'.data → st'.pc = Host.addrOf (k + B.i) →
         Eventually (step1 Host.exe) R st')
@@ -82,7 +79,7 @@ theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
   refine At2.walk hp hA hrun (allOf_of_forall fun l hl => ?_) (allOf_of_forall fun l hl st' ⟨hm, _, hpc⟩ => ?_)
   · rcases walkOk_stops hw hl with ⟨n, hs⟩ | ⟨lb, n, -, hs, -⟩
     · rw [hs]; trivial
-    · rw [hs, hret l hl lb n hs]; rfl
+    · rw [hs, walkOk_ret hw hl hs]; rfl
   · rcases walkOk_stops hw hl with ⟨n, hs⟩ | ⟨lb, n, B, hs, hB⟩
     · rw [hs] at hpc
       cases hB : (tgts t).find? (·.i == n) with

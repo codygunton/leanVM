@@ -50,9 +50,16 @@ def stopRsp (Bs : List Cut2) (l : Leaf) : Bool :=
   | .at n => (Bs.find? (·.i == n)).isSome || l.S.reg .rsp == some (.ptr 8 0)
   | _ => true
 
+/-- A call returns to `A`'s return directive. -/
+def retOk (A : Cut2) (l : Leaf) : Bool :=
+  match l.stop with
+  | .call _ n => n == A.ret
+  | _ => true
+
 /-- A leaf of tree `k` from `A`. -/
 def leafOk (k : Nat) (A : Cut2) (Bs : List Cut2) (l : Leaf) : Bool :=
-  Products.leafOk (callee k) panics A Bs l && leafLims (callee k) A Bs heap l && stopRsp Bs l
+  Products.leafOk (callee k) panics A Bs l && leafLims (callee k) A Bs heap l && stopRsp Bs l &&
+    retOk A l
 
 /-- A walk of tree `k` from `A` whose every leaf is `leafOk`. -/
 def walkOk (k : Nat) (A : Cut2) (Bs : List Cut2) : Option (List Leaf) → Bool
@@ -69,7 +76,7 @@ theorem walkOk_parts (h : walkOk k A Bs (some lv) = true) :
   refine ⟨List.all_eq_true.mpr fun l hl => ?_, List.all_eq_true.mpr fun l hl => ?_⟩ <;>
   · have := h' l hl
     simp only [leafOk, Bool.and_eq_true] at this
-    first | exact this.1.1 | exact this.1.2
+    first | exact this.1.1.1 | exact this.1.1.2
 
 /-- **A leaf at no cut**: of a `walkOk` walk, at a panic, RSP the local area's base. -/
 theorem walkOk_stop (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {n : Nat}
@@ -79,6 +86,13 @@ theorem walkOk_stop (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ 
   have h' := List.all_eq_true.mp h l hl
   simp only [leafOk, stopRsp, hs, hB, Bool.and_eq_true, Option.isSome_none, Bool.false_or,
     beq_iff_eq] at h'
+  exact h'.1.2
+
+/-- **A call leaf returns to `A`'s return directive**, of a `walkOk` walk. -/
+theorem walkOk_ret (h : walkOk k A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv) {lb : Label}
+    {n : Nat} (hs : l.stop = .call lb n) : n = A.ret := by
+  have h' := List.all_eq_true.mp h l hl
+  simp only [leafOk, retOk, hs, Bool.and_eq_true, beq_iff_eq] at h'
   exact h'.2
 
 end
