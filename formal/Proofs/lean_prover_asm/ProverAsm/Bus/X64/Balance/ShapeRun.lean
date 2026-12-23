@@ -254,17 +254,9 @@ theorem step429 (hp : Placed code k) (h : BalancePre rt S σ0 T pool wp cell sc 
 
 end
 
-end
 
 
-/-! ## The scalar loops -/
-
-/-- **At a scalar loop's head** (`cS1 l`): region 9 block `i0`'s count, `N - i0` blocks left (ghost 134), RSI no
-narrower than the blocks before it (and, on the pull side, the push blocks). -/
-def ES (m0 : MachineData) (a : BalanceArgs) (l : Nat) (g : Nat → BitVec 64) : Prop :=
-  ∃ i0, i0 < (sideBs a l).length ∧ g 133 = sideP m0 l + BitVec.ofNat 64 (40 * i0 + 16) ∧
-    (g 134).toNat = (sideBs a l).length - i0 ∧
-    Wide a [138] (if l = 0 then i0 else (sideBs a 0).length) (if l = 0 then 0 else i0) g
+/-! ## A loop's facts -/
 
 theorem dirtyF_ok {born : List Nat} {rs : List (Nat × Nat)} :
     ∀ q ∈ dirtyF, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
@@ -293,25 +285,23 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {n : Nat}
 
-/-- **A count a walk loads**: at a cut whose region 9 lies 16 bytes into block `i0` of side `l`, the word `40 t`
-bytes on is block `i0 + t`'s coordinate count. -/
+/-- **A count a walk loads**: at a cut whose region 9 lies `b9` bytes into side `l`'s blocks, the word at `o` is
+block `i`'s coordinate count when `b9 + o = 40 i + 16`. -/
 theorem cnt_load (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A P g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) (hd : A.dirty = dirtyF) {l : Nat} (hl : l < 2)
-    {i0 t w : Nat} (h9 : (A.regions g)[9]? = some (sideP m0 l + BitVec.ofNat 64 (40 * i0 + 16), w))
-    (hit : i0 + t < (sideBs a l).length) :
-    cntOf a l (i0 + t) ≤ ((Sym.load 9 (40 * t) 8).eval (A.envAt k g st.data)).toNat := by
+    {b9 o i w : Nat} (h9 : (A.regions g)[9]? = some (sideP m0 l + BitVec.ofNat 64 b9, w))
+    (ho : b9 + o = 40 * i + 16) (hit : i < (sideBs a l).length) :
+    cntOf a l i ≤ ((Sym.load 9 o 8).eval (A.envAt k g st.data)).toNat := by
   have hin := side_blocks (pre_inputs h fun p hp =>
     input_kept h hS hA hrs hlab (by rw [hd]; exact dirtyF_ok) hp) (show l < 3 by omega)
-  obtain ⟨⟨p, ⟨cap, -, -, h16, -⟩, -⟩, -⟩ := hin.2 (i0 + t) hit
-  have e : sideP m0 l + BitVec.ofNat 64 (40 * i0 + 16) + BitVec.ofNat 64 (40 * t) =
-      off (off (sideP m0 l) (40 * (i0 + t))) 16 := by
+  obtain ⟨⟨p, ⟨cap, -, -, h16, -⟩, -⟩, -⟩ := hin.2 i hit
+  have e : sideP m0 l + BitVec.ofNat 64 b9 + BitVec.ofNat 64 o = off (off (sideP m0 l) (40 * i)) 16 := by
     simp only [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2
-    omega
   have hv := h16.1
-  show _ ≤ ((A.envAt k g st.data).load 9 (40 * t) 8).toNat
+  show _ ≤ ((A.envAt k g st.data).load 9 o 8).toNat
   rw [ProverAsm.Bus.X64.Coarsen.load_usize h9 (by rw [e]; exact h16), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
   unfold cntOf
   rw [List.getElem?_eq_getElem hit]
@@ -372,19 +362,21 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     {wA : List (Nat × Nat)} {alA : List (Sym × Nat × Int)} (hrsA : A.rs = rsL ++ wA)
     (halA : A.aliases = aliL ++ alA) {lf : Leaf} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat}
     (hok : edgeSh A B p gs os lf = true) (hl : lf.Holds (A.envAt k g st.data) k st') (hp7 : 7 ≤ p)
-    (htB : tabOf B.i = true) {w : Nat} (hrsB : B.rs = rsL ++ [(133, w)]) {alB : List (Sym × Nat × Int)}
+    (htB : tabOf B.i = true) {win : List (Nat × Nat)} (hrsB : B.rs = rsL ++ win) {alB : List (Sym × Nat × Int)}
     (halB : B.aliases = aliL ++ alB) (halB' : ∀ q ∈ alB, q.1 = .var 160 ∧ q.2.1 = 9 ∧ 0 ≤ q.2.2)
-    (hbA : A.bounds = [alignFact 8 16]) (hbB : B.bounds = [alignFact 8 16]) (hroB : B.ro = roF ++ [7, 8, 9]) (hbornB : B.born = [])
-    {l ow : Nat} (hl2 : l < 2) (hw : 0 < w)
-    (h133 : gOf (sigmaOf A B lf.S) (A.envAt k g st.data) 133 = sideP m0 l + BitVec.ofNat 64 ow)
-    (how : ow + w ≤ 40 * (sideBs a l).length) (hE : EB (gOf (sigmaOf A B lf.S) (A.envAt k g st.data))) :
+    (hbA : A.bounds = [alignFact 8 16]) (hbB : B.bounds = [alignFact 8 16]) (hroB : B.ro = roF ++ [7, 8, 9])
+    (hbornB : B.born = [])
+    (hwin : win = [] ∧ alB = [] ∨ ∃ w l ow, win = [(133, w)] ∧ 0 < w ∧ l < 2 ∧
+      gOf (sigmaOf A B lf.S) (A.envAt k g st.data) 133 = sideP m0 l + BitVec.ofNat 64 ow ∧
+      ow + w ≤ 40 * (sideBs a l).length)
+    (hE : EB (gOf (sigmaOf A B lf.S) (A.envAt k g st.data))) :
     At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) B (PSh rt σ0 m0 a n EB)
       (gOf (sigmaOf A B lf.S) (A.envAt k g st.data)) st' := by
   set env := A.envAt k g st.data
   set g' := gOf (sigmaOf A B lf.S) env
   have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hl.1.kept_ro hA.wf)
   have h78 : ∀ j < 78, g' j = g j := fun j hj => gOf_78 (edgeSh_78 hok) _ hj
-  obtain ⟨hlab, hwin⟩ := edgeSh_lab hok
+  obtain ⟨hlab, hwok⟩ := edgeSh_lab hok
   have hlabA := lab_ghosts hA.m hrsA halA rfl
   have hg13 := labOk_g (env := env) hlab htB fun _ => hlabA
   have g131 : g' 131 = (Kraken.Labels.label! ".LCPI332_0").toBitVec := hg13.1
@@ -396,7 +388,6 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     hreg
   have e7 : (B.envAt k g' st'.data).base 7 = g' 131 := Env.base_eq (n := 8) (by rw [hregB, hrsB]; simp [rsL, rsF_eq])
   have e8 : (B.envAt k g' st'.data).base 8 = g' 132 := Env.base_eq (n := 16) (by rw [hregB, hrsB]; simp [rsL, rsF_eq])
-  have e9 : (B.envAt k g' st'.data).base 9 = g' 133 := Env.base_eq (n := w) (by rw [hregB, hrsB]; simp [rsL, rsF_eq])
   have hfr : Fresh2 m0 st'.data (Out σ0 S pool wp T sc a m0) B g' p := by
     refine fresh_safe ?_ ?_ (fun r hr hpr => ?_) (fun r hr hro => ?_) hbornB fun r hr b m hb => ?_
     · rw [hreg, hrsB]; simp only [rsL, rsF_eq, List.cons_append, List.getElem?_cons_zero, Option.map_some]
@@ -404,9 +395,12 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     · rw [hreg, hrsB]; simp only [rsL, rsF_eq, List.cons_append, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.map_some]
       rw [h78 5 (by decide), show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
-    · rw [hrsB] at hr; rw [hroB, hroF]; simp [rsL, rsF_eq] at hr; simp; omega
-    · rw [hrsB] at hr; rw [hroB, hroF] at hro; simp [rsL, rsF_eq] at hr; simp at hro; omega
+    · have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨w, -, -, rfl, -⟩ <;> simp
+      rw [hrsB] at hr; rw [hroB, hroF]; simp [rsL, rsF_eq] at hr; simp; omega
+    · have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨w, -, -, rfl, -⟩ <;> simp
+      rw [hrsB] at hr; rw [hroB, hroF] at hro; simp [rsL, rsF_eq] at hr; simp at hro; omega
     · rw [hreg, hrsB] at hb
+      have hwl : win.length ≤ 1 := by rcases hwin with ⟨rfl, -⟩ | ⟨w, -, -, rfl, -⟩ <;> simp
       have hr' : r = 7 ∨ r = 8 ∨ r = 9 := by
         rcases Nat.lt_or_ge r 10 with h10 | h10
         · omega
@@ -420,10 +414,12 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
         obtain ⟨rfl, rfl⟩ := hb
         rw [g132]
         exact table_safe (t := (".LCPI332_1", wordsLE [2 ^ 63, 2 ^ 63])) h hS hk (by decide) (by decide)
-      · simp [rsL, rsF_eq] at hb
-        obtain ⟨rfl, rfl⟩ := hb
-        rw [h133]
-        exact win_safe h hS hk (by omega) hw how
+      · rcases hwin with ⟨rfl, -⟩ | ⟨w, l, ow, rfl, hw, hl2, h133, how⟩
+        · simp [rsL, rsF_eq] at hb
+        · simp [rsL, rsF_eq] at hb
+          obtain ⟨rfl, rfl⟩ := hb
+          rw [h133]
+          exact win_safe h hS hk (by omega) hw how
   refine shape_edge hA hok hl hfr (fun q hq => ?_) (fun q hq => ?_) hE
   · rw [halB] at hq
     rcases List.mem_append.mp hq with hq | hq
@@ -434,10 +430,14 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
       · show _ = _ + BitVec.ofInt 64 0
         rw [e8, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g132]; rfl
     · obtain ⟨h1, h2, h3⟩ := halB' q hq
+      rcases hwin with ⟨-, rfl⟩ | ⟨w, -, -, rfl, -⟩
+      · cases hq
+      have e9 : (B.envAt k g' st'.data).base 9 = g' 133 :=
+        Env.base_eq (n := w) (by rw [hregB, hrsB]; simp [rsL, rsF_eq])
       obtain ⟨x, r, o⟩ := q
       simp only at h1 h2 h3
       subst h1 h2
-      have hwo := List.all_eq_true.mp hwin _ (by rw [halB]; exact List.mem_append_right _ hq)
+      have hwo := List.all_eq_true.mp hwok _ (by rw [halB]; exact List.mem_append_right _ hq)
       simp only [beq_iff_eq] at hwo
       show g' 160 = _
       rw [e9]
@@ -458,6 +458,8 @@ theorem sh_edge (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ S
     rw [e8, g132]
     rw [e8A, show g 132 = env.vars 132 from rfl, hlabA.2] at hb
     exact hb
+
+end
 
 end
 
