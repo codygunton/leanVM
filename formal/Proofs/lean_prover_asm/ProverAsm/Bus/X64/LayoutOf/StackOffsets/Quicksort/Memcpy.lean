@@ -67,7 +67,7 @@ theorem memcpy_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
   have hnws := (s_region hpre).1.1
   unfold NoWrap at hnws
   refine ScratchSort.memcpy_at (pre_base hpre) hS hcpy hA hcA hcB hdB hbd hm hrsp hpc hi hok hcl hclv
-    (s := reg m0 .rdx) (.inr ⟨le_rfl, by simp only; omega⟩)
+    (s := reg m0 .rdx) (.inr (.inr ⟨le_rfl, by simp only; omega⟩))
     (.inl ⟨by simp only; rw [toNat_add_ofNat _ _ (by omega)]; omega,
       by simp only; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩) ?_ hrdi hrsi hrdx hys hreg hba hal
     fun d2 h1 h2 _ h3 => hQ' d2 h1 h2 h3

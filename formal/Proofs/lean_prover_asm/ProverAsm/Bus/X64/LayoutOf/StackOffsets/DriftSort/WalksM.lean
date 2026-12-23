@@ -258,6 +258,54 @@ theorem wCp_call : wCp.S2.reg .rsp = some (.ptr 0 0) ∧ wCp.S2.reg .rdi = some 
     wCp.S2.reg .rdx = some (.bin .mul .W64 shortS (.lit 8)) := by
   decide +kernel
 
+
+/-- The merge from the end's output word: the left run's (63) when `is_less` of the scratch's and the
+left run's, else the scratch's (62). -/
+def mdOut : Sym := .ite (.not (.cmp .eq .W8 (.bin .and .W8 mdFlag mdFlag) (.lit 0))) (.var 63) (.var 62)
+
+/-- The merge from the start's output word: the right run's (62) when `is_less` of it and the
+scratch's, else the scratch's (63). -/
+def muOut : Sym := .ite (.not (.cmp .eq .W8 (.bin .and .W8 muFlag muFlag) (.lit 0))) (.var 62) (.var 63)
+
+/-- The merge from the start's next scratch word and right run word. -/
+def muR59 : Sym := add64 (.var 59) (.bin .mul .W64 (zx8 (notB (t32 muFlag))) (.lit 8))
+def muR57 : Sym := add64 (.var 57) (.bin .mul .W64 (zx8 muFlag) (.lit 8))
+
+/-- A merge step writes the frame and its output word (region 6). -/
+def lim6 : List (Nat × Nat × Nat) := [(0, 0, 816), (6, 0, 8)]
+
+/-- The merge from the end's steps: the output word, the writes within the frame and it. -/
+theorem wMd1_out : (∀ t < 8, findWrite 6 t wMd1.S0.mem = some (mdOut, t)) ∧
+    (∀ t < 8, findWrite 6 t wMd1.S1.mem = some (mdOut, t)) ∧ (∀ t < 8, findWrite 6 t wMd1.S2.mem = some (mdOut, t)) ∧
+    writesWithin wMd1.S0 lim6 = true ∧ writesWithin wMd1.S1 lim6 = true ∧ writesWithin wMd1.S2 lim6 = true := by
+  decide +kernel
+
+/-- The merge from the start's steps. -/
+theorem wMu1_out : (∀ t < 8, findWrite 6 t wMu1.S0.mem = some (muOut, t)) ∧
+    (∀ t < 8, findWrite 6 t wMu1.S1.mem = some (muOut, t)) ∧ (∀ t < 8, findWrite 6 t wMu1.S2.mem = some (muOut, t)) ∧
+    writesWithin wMu1.S0 lim6 = true ∧ writesWithin wMu1.S1 lim6 = true ∧ writesWithin wMu1.S2 lim6 = true := by
+  decide +kernel
+
+/-- The merge from the end's last `memcpy`: the scratch's rest to the left run's end. -/
+theorem wMd1_call : wMd1.S0.reg .rsp = some (.ptr 0 0) ∧ wMd1.S0.reg .rdi = some mdRbp ∧
+    wMd1.S0.reg .rsi = some (.var 3) ∧ wMd1.S0.reg .rdx = some (.bin .sub .W64 mdR13 (.var 3)) ∧
+    wMd1.S2.reg .rsp = some (.ptr 0 0) ∧ wMd1.S2.reg .rdi = some mdRbp ∧
+    wMd1.S2.reg .rsi = some (.var 3) ∧ wMd1.S2.reg .rdx = some (.bin .sub .W64 mdR13 (.var 3)) := by
+  decide +kernel
+
+/-- The merge from the start's last `memcpy`: the scratch's rest to the output. -/
+theorem wMu1_call : wMu1.S0.reg .rsp = some (.ptr 0 0) ∧ wMu1.S0.reg .rdi = some (add64 (.lit 8) (.var 58)) ∧
+    wMu1.S0.reg .rsi = some muR59 ∧ wMu1.S0.reg .rdx = some (.bin .sub .W64 (.var 60) muR59) ∧
+    wMu1.S2.reg .rsp = some (.ptr 0 0) ∧ wMu1.S2.reg .rdi = some (add64 (.lit 8) (.var 58)) ∧
+    wMu1.S2.reg .rsi = some muR59 ∧ wMu1.S2.reg .rdx = some (.bin .sub .W64 (.var 60) muR59) := by
+  decide +kernel
+
+/-- The merge's walks into a merge step write only the frame. -/
+theorem wMerge_frame : writesWithin wMc.S0 [(0, 0, 816)] = true ∧ writesWithin wMc.S1 [(0, 0, 816)] = true ∧
+    writesWithin wMd.S1 [(0, 0, 816)] = true ∧ writesWithin wMu.S1 [(0, 0, 816)] = true ∧
+    writesWithin wMf.S0 [(0, 0, 816)] = true ∧ writesWithin wMf.S1 [(0, 0, 816)] = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort

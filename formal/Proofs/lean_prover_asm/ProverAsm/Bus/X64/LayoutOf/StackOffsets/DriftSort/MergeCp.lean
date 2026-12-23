@@ -135,7 +135,7 @@ theorem cp_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPre rt S 
         omega
       refine Eventually.mono (ScratchSort.memcpy_at hb hS hcpy hA frameCut_cp frameCut_mc (by decide) rfl hm hrsp
         hpc rfl okCpMc (fun r _ _ _ hr => by cases hr) (fun a h => by cases h with | intro q hq => cases hq.1)
-        (.inl hsW) (.inr htW) hst'
+        (.inr (.inl hsW)) (.inr htW) hst'
         (by show s.data.regs.get64 .rdi = _; rw [hm.regs .rdi _ hrdi]; exact hA.fixed.regs .rdx) hrsi'
         (by
           show s.data.regs.get64 .rdx = _

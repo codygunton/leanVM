@@ -471,7 +471,7 @@ theorem call_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
   · exact .inr (.inl h)
 
 /-- **A call of `memcpy`** from a cut, copying the `w` words `ys` at `s` to `t`, both ranges of `v`
-or the scratch, apart, to the cut after the call. The call may write the cut's born regions (`clim`,
+or the scratch (`s` any address when `ys` is empty), apart, to the cut after the call. The call may write the cut's born regions (`clim`,
 in `v` and the scratch). After it, `t` holds `ys`, and every other byte of `v`, the scratch and the
 frame is as at the call. -/
 theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
@@ -486,7 +486,7 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
     (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born → ∀ i < n,
       InLim (A.envAt k g st.data) clim (b + BitVec.ofNat 64 i))
     (hclv : ∀ a, InLim (A.envAt k g st.data) clim a → VS m0 a)
-    {s t : BitVec 64} {ys : List Nat} (hs : InVS m0 xs (s, 8 * ys.length))
+    {s t : BitVec 64} {ys : List Nat} (hs : ys = [] ∨ InVS m0 xs (s, 8 * ys.length))
     (ht : InVS m0 xs (t, 8 * ys.length)) (hst : Apart t (8 * ys.length) s (8 * ys.length))
     (hrdi : reg st1.data .rdi = t) (hrsi : reg st1.data .rsi = s)
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 (8 * ys.length))
@@ -510,9 +510,12 @@ theorem memcpy_at (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
   have hrt := callee_rtPre hb hS' hrsp1 hk01 (keeps_leaf hb hS hA hcA hregA.bornVS hm hww)
     (inv_leaf hb hS hA hcA hregA.bornVS hm hww hinv)
   have hdf1 := (Coarsen.df_leaf hm).trans hdf
-  obtain ⟨⟨⟨hnws, -⟩, -, -⟩, -, hsm⟩ := InVS.ok hb hs
+  obtain ⟨hnws, hsm⟩ : NoWrap s (8 * ys.length) ∧ Mapped m0.dmem s (8 * ys.length) := by
+    rcases hs with rfl | hs
+    · exact ⟨by unfold NoWrap; have := s.isLt; simp only [List.length_nil]; omega, fun i hi => absurd hi (by simp)⟩
+    · obtain ⟨⟨⟨hnws, -⟩, -, -⟩, -, hsm⟩ := InVS.ok hb hs
+      exact ⟨hnws, hsm⟩
   obtain ⟨⟨⟨hnwt, hto⟩, -, -⟩, -, htm⟩ := InVS.ok hb ht
-  have hnws' : NoWrap s (8 * ys.length) := hnws
   unfold NoWrap at hnws hnwt
   simp only at hnws hnwt hto
   have h8w : 8 * ys.length < 2 ^ 64 := by
