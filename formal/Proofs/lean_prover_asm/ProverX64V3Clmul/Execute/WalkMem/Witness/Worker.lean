@@ -42,16 +42,24 @@ open ProverAsm.Model.Segments (Prediction Arg Segment inRange parLo segInit)
 /-- The g-power table's address: the `Mem`'s at `memA + 48`. -/
 abbrev wGa : BitVec 64 := A memA + 48#64
 
-/-- **The shared reads**: the plan's bytes and the g-power table's regions. -/
+/-- **The shared reads**: the plan's bytes, the g-power table's regions, the stream's entries
+(the entry's `Vec<F192>` header and its value, the 48 bytes from `wkEsA`). -/
 def wwReads (p : BitVec 64) : Prop :=
-  wReads p ∨ InRegions (SegWalk.Loop.gpowRegions wGa wGh wGPow) p
+  wReads p ∨ InRegions (SegWalk.Loop.gpowRegions wGa wGh wGPow) p ∨ InRange (A wkEsA) 0x30 p
 
-/-- **The worker's kit**: `workerKit` of the shared reads, no stream's entries asked. -/
+/-- **The worker's kit**: `workerKit` of the shared reads, nothing asked of the entries beyond
+their `Vec<F192>`s. -/
 noncomputable def wwKit : WalkKit GPow := SegWalk.Kit.workerKit wwReads fun _ _ _ ↦ True
 
+/-- The one stream: one entry, the single value `0`; cursor `0`. -/
+def wSt : ProverAsm.Model.Execute.Stream := ⟨some #[[0]], 0⟩
+
 /-- The run at the first segment's start: `walk::<Mem>`'s witness's `Mem` with two pages, every
-cell unwritten, its `Run`, no Keccak step. -/
-def wS : WalkState GPow := ({ wMem with cells := fun _ ↦ Cell.unwritten, pages := 2 }, wRun, #[])
+cell unwritten; its `Run` with the one stream `wSt`; no Keccak step. -/
+def wS : WalkState GPow :=
+  ({ wMem with cells := fun _ ↦ Cell.unwritten, pages := 2 }, { wRun with streams := #[wSt] }, #[])
+
+theorem wS_streams_size : wS.2.1.streams.size = 1 := rfl
 
 /-- The prediction: pc `0`, stream `0`, iteration 2's frame `LOW`, `next_free` `0`, no cursor;
 stride `1`, no heap step, no argument. -/
@@ -70,6 +78,12 @@ def wHd : VecHdr := ⟨0, 8⟩
 
 /-- The page pointers' header: two pointers at `wkHpA`. -/
 def wHp : VecHdr := ⟨2, A wkHpA⟩
+
+/-- The streams' header: one stream at `wkStA`. -/
+def wHs : VecHdr := ⟨1, A wkStA⟩
+
+/-- The stream's entries' slice: one entry at `wkEsA`. -/
+def wEs (_ : Nat) : BitVec 64 × Nat := (A wkEsA, 1)
 
 /-- The bytecode counts' header: one count, dangling pointer `4`. -/
 def wHcv : VecHdr := ⟨1, 4⟩
@@ -98,7 +112,7 @@ theorem wwm_hi {hi : Nat} (h : hi ≤ 1) : (reg (wwm hi) .rdx).toNat = hi := by
 /-- The addresses' values, unfolded, for `omega`. -/
 macro "waddr" : tactic => `(tactic| ((try simp only [A, dBase, memA, planA, progA, atA, opsA,
   wkEnvA, wkMcA, wkOpA, wkDcA, wkBpA, wkPrA, wkPvA, wkHpA, wkPloA, wkSvA, wkCvA, wkBaseA, wkPageA,
-  wGa, wPg, wE, wHp, wBs, predBytes, List.length_cons, List.length_nil, roAddr, roBase, blkAddr, heapTop, rspA, cellBytes, pageCells, outBytes,
+  wkStA, wkEsA, wkEvA, wEs, wGa, wPg, wE, wHp, wHs, wS_streams_size, wBs, predBytes, List.length_cons, List.length_nil, roAddr, roBase, blkAddr, heapTop, rspA, cellBytes, pageCells, outBytes,
   workerFrame, tableBytes, gpowBytes, BitVec.toNat_add, BitVec.toNat_ofNat] at *) <;> omega))
 
 /-! ## The model's facts -/
@@ -208,7 +222,7 @@ theorem argsAt : ArgsAt wmem (A wkPrA + 56#64) wHd wPred.args :=
   ⟨emptyVec (o := 0x8C8) (by waddr) (by omega) (by decide), fun _ hi ↦ absurd hi (Nat.not_lt_zero _),
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _), fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
-theorem pagesAt : VecHdrAt wmem (A wkPvA) wHp 2 :=
+theorem wkPagesAt : VecHdrAt wmem (A wkPvA) wHp 2 :=
   ⟨dataWord (o := 0x8F0) (by waddr) (by omega) (by decide) (by decide),
     dataWord (o := 0x8F8) (by waddr) (by omega) (lt256 _) (by decide),
     dataWord (o := 0x900) (by waddr) (by omega) (by decide) (by decide), by decide⟩
@@ -224,8 +238,52 @@ theorem parLoAt : ParLoAt wmem (A wkPloA) (parLo wPred wBs) := by
   exact .inl ⟨dataWord (o := 0x918) (by waddr) (by omega) (by decide) (by decide),
     dataWord (o := 0x91C) (by waddr) (by omega) (by decide) (by decide)⟩
 
-theorem streamsAt : VecHdrAt wmem (A wkSvA) wHd wS.2.1.streams.size :=
-  emptyVec (o := 0x920) (by waddr) (by omega) (by decide)
+theorem streamsAt : VecHdrAt wmem (A wkSvA) wHs wS.2.1.streams.size := by
+  rw [wS_streams_size]
+  exact ⟨dataWord (o := 0x920) (by waddr) (by omega) (by decide) (by decide),
+    dataWord (o := 0x928) (by waddr) (by omega) (lt256 _) (by decide),
+    dataWord (o := 0x930) (by waddr) (by omega) (by decide) (by decide), by decide⟩
+
+/-- **The stream** at `wkStA`: its entries' slice at `wkEsA`, of one entry, cursor `0`. -/
+theorem streamAt : StreamAt wmem (A wkStA + BitVec.ofNat 64 (40 * 0)) (wEs 0) wSt :=
+  ⟨dataWord (o := 0x970) (by waddr) (by omega) (lt256 _) (by decide),
+    dataWord (o := 0x978) (by waddr) (by omega) (by decide) (by decide), by decide,
+    fun es h ↦ by cases h; rfl, dataWord (o := 0x980) (by waddr) (by omega) (by decide) (by decide)⟩
+
+/-- A byte of the entries' 48 bytes is a shared read. -/
+theorem ent_reads {p : BitVec 64} (h1 : wkEsA ≤ p.toNat) (h2 : p.toNat < wkEsA + 0x30) : wwReads p :=
+  .inr (.inr (inRange_of (by rw [toNat_A (by decide)]; exact h1) (by rw [toNat_A (by decide)]; exact h2)))
+
+/-- A word of the entries' bytes, in a memory that agrees with `wmem` on the shared reads. -/
+theorem entWord {d : DataMem} (hd : SegWalk.Kit.Agree wwReads d wmem) {a : BitVec 64} {o n v : Nat}
+    (ha : a.toNat = dBase + o) (h1 : 0x988 ≤ o) (h2 : o + n ≤ 0x9B8) (hv : v < 256 ^ n)
+    (h : ∀ i < n, dataByte (o + i) = wb v i) : WordAt d a n v :=
+  wordAt_of_byteAt (by simp only [dBase] at ha; omega)
+    (fun i hi ↦ hd _ (ent_reads (by rw [toNat_add_ofNat _ _ (by simp only [dBase] at ha; omega)]; waddr)
+      (by rw [toNat_add_ofNat _ _ (by simp only [dBase] at ha; omega)]; waddr))) hv
+    fun i hi ↦ by rw [ha, Nat.add_assoc, byteAt_data (by omega), h i hi]
+
+/-- **The stream's entries**, as the kit asks them: the entry a `Vec<F192>` of the one value `0`,
+its header and its value among the shared reads. -/
+theorem entriesAt_w : wwKit.Entries wmem (wEs 0) wSt := by
+  intro d hd
+  refine ⟨trivial, fun es hes j hj ↦ ?_⟩
+  obtain rfl : es = #[[0]] := (Option.some.inj hes).symm
+  obtain rfl : j = 0 := by simp at hj; omega
+  show SegWalk.EntryVecAt wwReads d (A wkEsA + BitVec.ofNat 64 (24 * 0)) [0]
+  refine ⟨⟨1, A wkEvA⟩, ⟨entWord hd (o := 0x988) (by waddr) (by omega) (by omega) (by decide) (by decide),
+    entWord hd (o := 0x990) (by waddr) (by omega) (by omega) (lt256 _) (by decide),
+    entWord hd (o := 0x998) (by waddr) (by omega) (by omega) (by decide) (by decide), by decide⟩,
+    by unfold NoWrap; waddr, fun q hq ↦ ent_reads (by waddr) (by waddr), by unfold NoWrap; waddr,
+    fun v hv ↦ ?_⟩
+  obtain rfl : v = 0 := by simp at hv; omega
+  show SegWalk.WordE d (A wkEvA + BitVec.ofNat 64 (24 * 0)) 0 ∧
+    ∀ q < 24, wwReads (A wkEvA + BitVec.ofNat 64 (24 * 0) + BitVec.ofNat 64 q)
+  refine ⟨⟨entWord hd (o := 0x9A0) (by waddr) (by omega) (by omega) (by decide) (by decide),
+    entWord hd (o := 0x9A8) (by waddr) (by omega) (by omega) (by decide) (by decide),
+    entWord hd (o := 0x9B0) (by waddr) (by omega) (by omega) (by decide) (by decide)⟩,
+    fun q hq ↦ ent_reads (by waddr) (by waddr)⟩
+
 
 theorem countsAt : VecHdrAt wmem (A wkCvA) wHcv 1 :=
   ⟨dataWord (o := 0x938) (by waddr) (by omega) (by decide) (by decide),
@@ -267,12 +325,16 @@ theorem inBlk_of_mem {b : Region} (hb : b ∈ wBl) {p : BitVec 64} (h : InRange 
     omega
   rwa [e] at hp
 
-/-- The shared reads' bytes: the g-power table's header and the plan's in the objects' zone, the
-g-power table's blocks in the heap. -/
+/-- The shared reads' bytes: the g-power table's header, the plan's and the entries' in the
+objects' zone (apart from the worker's other objects), the g-power table's blocks in the heap. -/
 theorem wwReads_loc {p : BitVec 64} (h : wwReads p) :
-    (dBase + 0x130 ≤ p.toNat ∧ p.toNat < dBase + 0x800) ∨ InBlk p := by
-  rcases h with h | ⟨r, hr, hin⟩
+    (dBase + 0x130 ≤ p.toNat ∧ p.toNat < dBase + 0x9B8 ∧
+      ¬ (dBase + 0x800 ≤ p.toNat ∧ p.toNat < dBase + 0x988)) ∨ InBlk p := by
+  rcases h with h | ⟨r, hr, hin⟩ | h
   · have := wReads_iff.mp h
+    left; waddr
+  rotate_left
+  · have := toNat_of_inRange (by waddr) h
     left; waddr
   · simp only [SegWalk.Loop.gpowRegions, gh_blocks, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
@@ -305,8 +367,8 @@ theorem planOk_w {d : DataMem} (hd : SegWalk.Kit.Agree wwReads d wmem) :
 /-- **The g-power table**, in a memory that agrees with `wmem` on the shared reads. -/
 theorem gOk_w {d : DataMem} (hd : SegWalk.Kit.Agree wwReads d wmem) :
     SegWalk.Kit.GOk wwReads d wGa wGPow wGh := by
-  refine ⟨gpowAt.of_agree fun p hp ↦ hd p (.inr ?_), wGPow_inv, ?_, ?_,
-    fun r hr p hp ↦ .inr ⟨r, hr, hp⟩⟩
+  refine ⟨gpowAt.of_agree fun p hp ↦ hd p (.inr (.inl ?_)), wGPow_inv, ?_, ?_,
+    fun r hr p hp ↦ .inr (.inl ⟨r, hr, hp⟩)⟩
   · rcases hp with hp | ⟨r, hr, hp⟩
     · exact ⟨_, List.mem_cons_self .., hp⟩
     · exact ⟨r, List.mem_cons_of_mem _ hr, hp⟩
@@ -370,13 +432,13 @@ theorem workerW_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64}
 
 /-- **The worker's own reads' regions** (`workerReads`): empty ones, those of its objects from
 `dBase + 0x800`, and `emptyTable` and the constants, in sections `24` to `30`. -/
-theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHd 2,
-    (r.2 = 0 ∧ r.1.toNat = 8) ∨ (dBase + 0x800 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ dBase + 0x950) ∨
+theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2,
+    (r.2 = 0 ∧ r.1.toNat = 8) ∨ (dBase + 0x800 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ dBase + 0x9B8) ∨
       ∃ j, 24 ≤ j ∧ j < 31 ∧ InSec j r := by
   intro r hr
   have sec : ∀ {l : Label} {n j : Nat}, addrOf l = A (roAddr j) → 24 ≤ j → j < 31 → n ≤ 0x2000 →
       (r = (addrOf l, n)) → (r.2 = 0 ∧ r.1.toNat = 8) ∨
-        (dBase + 0x800 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ dBase + 0x950) ∨
+        (dBase + 0x800 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ dBase + 0x9B8) ∨
         ∃ j, 24 ≤ j ∧ j < 31 ∧ InSec j r := fun ha h1 h2 hn e ↦ by
     subst e
     rw [ha]
@@ -398,7 +460,7 @@ theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp
   · exact .inr (.inl ⟨by waddr, by waddr⟩)
   · exact .inr (.inl ⟨by waddr, by waddr⟩)
   · exact .inr (.inl ⟨by waddr, by waddr⟩)
-  · exact .inl ⟨by decide, by decide⟩
+  · exact .inr (.inl ⟨by waddr, by waddr⟩)
   · exact .inr (.inl ⟨by waddr, by waddr⟩)
   · exact sec addr_emptyTable (by omega) (by omega) (by omega) e
   · exact sec addr_emptyGroup (by omega) (by omega) (by decide) e
@@ -410,8 +472,8 @@ theorem workerReads_regs : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp
 
 /-- The worker's own reads' bytes. -/
 theorem workerReads_loc {q : BitVec 64}
-    (h : InRegions (workerReads wS wPred wBs wE wHd wHd wHd wHp wHd 2) q) :
-    (dBase + 0x800 ≤ q.toNat ∧ q.toNat < dBase + 0x950) ∨
+    (h : InRegions (workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2) q) :
+    (dBase + 0x800 ≤ q.toNat ∧ q.toNat < dBase + 0x9B8) ∨
       (roAddr 24 ≤ q.toNat ∧ q.toNat < roAddr 31) := by
   obtain ⟨r, hr, hin⟩ := h
   rcases workerReads_regs r hr with ⟨h0, -⟩ | ⟨h1, h2⟩ | ⟨j, h1, h2, hs⟩
@@ -424,8 +486,8 @@ theorem workerReads_loc {q : BitVec 64}
 /-- **What the worker reads**: its own reads, the shared reads, and the cells its segment reads
 but does not own. -/
 theorem workerR_loc {hi : Nat} (hhi : hi ≤ 1) {q : BitVec 64}
-    (h : WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHd 0 hi wPg 2 q) :
-    (dBase + 0x130 ≤ q.toNat ∧ q.toNat < dBase + 0x950) ∨
+    (h : WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHs 0 hi wPg 2 q) :
+    (dBase + 0x130 ≤ q.toNat ∧ q.toNat < dBase + 0x9B8) ∨
       (roAddr 24 ≤ q.toNat ∧ q.toNat < roAddr 31) ∨ InBlk q ∨
       (∃ k < pageCells * 2, segOwn (seg0 wS wPred wBs 0) k = false ∧
         wkPageA + 32 * k ≤ q.toNat ∧ q.toNat < wkPageA + 32 * k + 32) := by
@@ -648,7 +710,7 @@ theorem pagesOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat}
     rw [← he] at hg
     waddr
 
-theorem rOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHd (reg (wwm hi) .rsi).toNat
+theorem rOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
     (reg (wwm hi) .rdx).toNat wPg 2 q →
     ((wwm hi).dmem.get? q).isSome ∧ ¬ wσ.own q ∧ ¬ scratchRet (wwm hi) (S + workerFrame) q := by
   rw [wwm_lo, wwm_hi hhi]
@@ -660,7 +722,7 @@ theorem rOk_w {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hh
   · exact ⟨offOwn (.inr (.inr h)), offStk_w hS (by have := inBlk_toNat h; waddr)⟩
   · exact zone_ok hS (by waddr)
 
-theorem rNoWrap_w : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHd 2, NoWrap r.1 r.2 := by
+theorem rNoWrap_w : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2, NoWrap r.1 r.2 := by
   intro r hr
   unfold NoWrap
   rcases workerReads_regs r hr with ⟨h0, h8⟩ | ⟨h1, h2⟩ | ⟨j, h1, h2, hs⟩
@@ -669,7 +731,7 @@ theorem rNoWrap_w : ∀ r ∈ workerReads wS wPred wBs wE wHd wHd wHd wHp wHd 2,
   · unfold InSec at hs; simp only [roAddr, roBase] at hs; omega
 
 theorem readsTable_w {hi : Nat} : ∀ tb, DlogTableAt wσ (wwm hi).dmem tb →
-    OffTable tb (workerReads wS wPred wBs wE wHd wHd wHd wHp wHd 2) := by
+    OffTable tb (workerReads wS wPred wBs wE wHd wHd wHd wHp wHs 2) := by
   intro tb htb
   rw [dlog_none htb]
   intro r hr
@@ -715,7 +777,7 @@ theorem ownApart_w {hi : Nat} (hhi : hi ≤ 1) : ∀ c, (reg (wwm hi) .rsi).toNa
 
 theorem wOk_ww {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : ∀ q, WorkerW wS wPred wBs wE.base (reg (wwm hi) .rsi).toNat (reg (wwm hi) .rdx).toNat
     wPg 2 q →
-    ¬ WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHd (reg (wwm hi) .rsi).toNat
+    ¬ WorkerR wwKit wS wPred wBs wE wHd wHd wHd wHp wHs (reg (wwm hi) .rsi).toNat
       (reg (wwm hi) .rdx).toNat wPg 2 q ∧
     ¬ wσ.own q ∧ ¬ scratchRet (wwm hi) (S + workerFrame) q ∧
     (∀ b ∈ wσ.live, (∃ i < 2, b.1 = wPg i) ∨ ¬ InRange b.1 b.2 q) := by
@@ -923,8 +985,8 @@ theorem groupPool_w : Apart (addrOf Args.emptyGroupLabel) 16 (addrOf Args.seedsP
 
 /-- **The segment worker's precondition holds** on the witness, for the segments `0..hi`
 (`hi ≤ 1`) and any stack budget `S` the witness's stack holds. -/
-theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHd wHcv
-    (fun _ ↦ (0, 0)) 1 wPg 2 (wwm hi) where
+theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : Nat} (hhi : hi ≤ 1) : WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHs wHcv
+    wEs 1 wPg 2 (wwm hi) where
   rt := rtPre' (wwm_dmem hi) (wwm_rsp hi) (by omega)
   df := rfl
   align := by rw [wwm_rsp]; decide
@@ -944,7 +1006,7 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   offs _ h := by simp [wPred] at h
   fits := by decide
   cursorsFit _ _ x hx := by simp [wPred, Prediction.start] at hx
-  pages := pagesAt
+  pages := wkPagesAt
   pageCount := rfl
   owned := owned_w hhi
   page := pageAt
@@ -952,7 +1014,9 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
   pagesApart i hi j hj hij := by unfold Apart; waddr
   parLo := parLoAt
   streams := streamsAt
-  stream _ hi := absurd hi (Nat.not_lt_zero _)
+  stream i hi := by
+    obtain rfl : i = 0 := by rw [wS_streams_size] at hi; omega
+    exact ⟨streamAt, entriesAt_w⟩
   counts := countsAt
   countsLow := by decide
   countsLen := by decide
@@ -990,14 +1054,14 @@ theorem workerPre_sat {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) {hi : 
 
 /-- **The empty range** (`lo = hi = 0`): `WorkerPre` holds. -/
 theorem workerPre_empty {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) :
-    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHd wHcv (fun _ ↦ (0, 0)) 1 wPg 2
+    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
       (wwm 0) :=
   workerPre_sat hS (Nat.zero_le _)
 
 /-- **One segment** (`0..1`): `WorkerPre` holds, the range not empty and the segment owning the
 cell `LOW` in the second page, which it writes with its slot. -/
 theorem workerPre_one {S : Nat} (hS : S + workerFrame + 8 ≤ 0x40000000) :
-    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHd wHcv (fun _ ↦ (0, 0)) 1 wPg 2
+    WorkerPre wwKit wrt S wσ wPlan wS wPred wBs wE wHd wHd wHd wHp wHs wHcv wEs 1 wPg 2
       (wwm 1) :=
   workerPre_sat hS (Nat.le_refl _)
 

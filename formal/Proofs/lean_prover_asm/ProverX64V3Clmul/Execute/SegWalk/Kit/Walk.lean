@@ -40,6 +40,7 @@ noncomputable def workerKit (reads : BitVec 64 → Prop)
   shared_frame _ _ _ _ _ _ h hag := sharedAt_frame h hag
   entries_frame _ _ _ _ h hag := entriesAt_frame h hag
   entries_next _ _ _ _ h := h
+  entries_vec _ _ _ es h hs := entriesAt_vec h es hs
   ro := walkConsts
   Heap := HeapAt walkConsts
   heap_move _ _ _ _ _ _ _ _ _ _ _ _ H hr hs hl hb hro := heapAt_move H hr hs hl hb hro

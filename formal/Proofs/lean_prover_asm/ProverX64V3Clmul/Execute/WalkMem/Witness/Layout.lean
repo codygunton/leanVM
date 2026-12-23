@@ -179,6 +179,11 @@ abbrev wkHpA : Nat := dBase + 0x908
 abbrev wkPloA : Nat := dBase + 0x918
 abbrev wkSvA : Nat := dBase + 0x920
 abbrev wkCvA : Nat := dBase + 0x938
+/-- The one stream (40 bytes), its entries' slice (one entry's `Vec<F192>` header) and the entry's
+value (24 bytes of zeros). -/
+abbrev wkStA : Nat := dBase + 0x960
+abbrev wkEsA : Nat := dBase + 0x988
+abbrev wkEvA : Nat := dBase + 0x9A0
 /-- The outputs' slots. -/
 abbrev wkBaseA : Nat := dBase + 0xA00
 /-- The first page; the second follows it. Each is `cellBytes * pageCells` bytes of zeros. -/
@@ -187,14 +192,16 @@ abbrev wkPageA : Nat := 0x20000000
 /-- The worker's nonzero words: the environment's, the bounds `2`, `3`; the prediction's `Vec`s'
 dangling pointers, its frame `LOW` (the `u32` at `24`, `next_free` `0` beside it) and its stride
 `1` (the `u32` at `88`); the page pointers' `Vec` (two pages) and its pointers; `par_lo`, `Some(LOW)`;
-the streams' `Vec` (none) and the counts' (one count). -/
+the streams' `Vec` (one stream) and the counts' (one count); the stream (its entries' slice of one
+entry, cursor `0`) and its entry's `Vec<F192>` (one value). -/
 def workerWords : List (Nat × Nat) :=
   [(0x800, wkMcA), (0x810, wkOpA), (0x818, wkDcA), (0x820, wkBaseA),
     (0x830, wkBpA), (0x838, 2), (0x840, wkPrA), (0x848, wkPvA), (0x850, wkPloA),
     (0x858, memA + 48), (0x860, wkSvA), (0x868, wkCvA), (0x870, planA),
     (0x880, 2), (0x888, 3), (0x898, 8), (0x8A8, 0x10000), (0x8B8, 8), (0x8D0, 8), (0x8E8, 1),
     (0x8F0, 2), (0x8F8, wkHpA), (0x900, 2), (0x908, wkPageA), (0x910, wkPageA + 0x200000),
-    (0x918, 1 + 0x10000 * 2 ^ 32), (0x928, 8), (0x938, 1), (0x940, 4), (0x948, 1)]
+    (0x918, 1 + 0x10000 * 2 ^ 32), (0x920, 1), (0x928, wkStA), (0x930, 1), (0x938, 1), (0x940, 4),
+    (0x948, 1), (0x970, wkEsA), (0x978, 1), (0x988, 1), (0x990, wkEvA), (0x998, 1)]
 
 /-- The g-power table's first powers' lanes. -/
 def firstLane (i : Nat) : Nat := (g ^ i).lane.toNat

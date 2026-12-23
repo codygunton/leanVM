@@ -15,7 +15,8 @@ frame lemma per layout.
   (`PlanOk`, `GOk`), each stable;
 - `gBlocksOf`: the g-power table's blocks of a stable `GOk`'s header, a function of the bytes on
   `reads` only;
-- `EntriesAt`: a stream's entries' predicate `E` of its entries, stable.
+- `EntriesAt`: a stream's entries' predicate `E` of its entries, and each entry a `Vec<F192>` in
+  the slice (`EntryVecs`), stable.
 
 `sharedLaws`: `SharedLaws` of any kit whose `Shared`, `gBlocks` and `reads` are these.
 -/
@@ -92,10 +93,17 @@ noncomputable def gBlocksOf (d : DataMem) (ga : BitVec 64) (g : GPow) : List Reg
   if h : ∃ gh, Stable reads (fun d ↦ GOk reads d ga g gh) d then (Classical.choose h).blocks g
   else []
 
-/-- **A stream's entries `e` hold its entries** as `E` says, stably. -/
+/-- **Each entry of `en` is a `Vec<F192>` in the entries' slice `e`** (`EntryVecAt`, entry `j` at
+`24 j`), as `Stream::pop` reads it. -/
+def EntryVecs (d : DataMem) (e : BitVec 64 × Nat)
+    (en : Option (Array (List LeanVM.Parameters.E))) : Prop :=
+  ∀ es, en = some es → ∀ j (hj : j < es.size), EntryVecAt reads d (e.1 + BitVec.ofNat 64 (24 * j)) es[j]
+
+/-- **A stream's entries `e` hold its entries** as `E` says, each entry a `Vec<F192>` in the slice
+(`EntryVecs`), stably. -/
 def EntriesAt (E : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop)
     (d : DataMem) (e : BitVec 64 × Nat) (st : ProverAsm.Model.Execute.Stream) : Prop :=
-  Stable reads (fun d ↦ E d e st.entries) d
+  Stable reads (fun d ↦ E d e st.entries ∧ EntryVecs reads d e st.entries) d
 
 variable {reads}
 
@@ -117,6 +125,11 @@ theorem entriesAt_frame {E : DataMem → BitVec 64 × Nat → Option (Array (Lis
     {d d' : DataMem} {e : BitVec 64 × Nat} {st : ProverAsm.Model.Execute.Stream}
     (h : EntriesAt reads E d e st) (hag : Agree reads d' d) : EntriesAt reads E d' e st :=
   Stable.frame h hag
+
+theorem entriesAt_vec {E : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
+    {d : DataMem} {e : BitVec 64 × Nat} {st : ProverAsm.Model.Execute.Stream}
+    (h : EntriesAt reads E d e st) : EntryVecs reads d e st.entries :=
+  h.now.2
 
 /-- **The shared data's laws**: a kit whose `Shared`, `gBlocks` and `reads` are these, with the
 worker's loop kit. -/

@@ -11,7 +11,8 @@ The plan `wPlan`: one op, `Xor(0, 0, 0)`, no hint list, no stream; its program `
 
 `wKit`: the kit whose `Shared` says that the plan's bytes are `wmem`'s (`wShared`), which keeps
 its frame law by definition and gives the layout (`planAt`) and the sites (`sitesAt`); its
-`Entries` and `Held` hold always (the witness has no stream and pushes no row before the walk).
+`Entries` holds of a stream without entries (the witness has no stream), `Held` always (it pushes no
+row before the walk).
 -/
 
 @[expose] public section
@@ -138,7 +139,7 @@ theorem reads_of {a : BitVec 64} {o n : Nat} (ha : a.toNat = dBase + o) (ho1 : 0
 /-- **The witness's kit.** -/
 def wKit : MemWalkKit where
   Shared := wShared
-  Entries _ _ _ := True
+  Entries _ _ st := st.entries = none
   reads := wReads
   shared_frame := by
     rintro d d' pl plan prog ph ⟨h1, h2, h3, h4, hd⟩ he
@@ -178,8 +179,9 @@ def wKit : MemWalkKit where
   shared_hdr := by
     rintro d pl plan prog ph ⟨rfl, rfl, rfl, rfl, hd⟩
     exact reads_of (o := 0x608) (by paddr) (by omega) (by omega)
-  entries_frame _ _ _ _ _ _ := trivial
-  entries_next _ _ _ _ _ := trivial
+  entries_frame _ _ _ _ h _ := h
+  entries_next _ _ _ _ h := h
+  entries_vec _ _ _ _ h hs := absurd (h.symm.trans hs) (by simp)
   Held _ _ _ _ _ _ := True
   held_move _ _ _ _ _ _ _ _ _ _ _ := trivial
   held_push _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ := trivial
