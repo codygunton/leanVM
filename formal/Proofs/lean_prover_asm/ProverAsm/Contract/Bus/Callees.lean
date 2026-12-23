@@ -239,33 +239,68 @@ def TermAt (d : DataMem) (a : BitVec 64) (t : ProverAsm.Model.Bus.Leaves.Term) :
 def TermsAt (d : DataMem) (a p : BitVec 64) (ts : Array ProverAsm.Model.Bus.Leaves.Term) : Prop :=
   VecAt d a p ts.size ∧ ∀ i (h : i < ts.size), TermAt d (off p (48 * i)) ts[i]
 
-/-- `push_terms`'s entry state: the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI;
-`public` in RDX; the terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k`
-at R8. -/
+/-- `push_terms`' jump table, on the coordinate's discriminant. -/
+def pushTermsJT : Label := ".LJTI383_0"
+
+/-- The jump table's targets, by the discriminant (`Const`, `Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`):
+`.LBB383_11`, `.LBB383_1`, `.LBB383_2`, `.LBB383_3`, `.LBB383_4`, `.LBB383_7`, `.LBB383_8` of the pinned assembly, as
+the ingested code names them. -/
+def pushTermsArms : List Label :=
+  [".LLeafPushTerms_11", ".LLeafPushTerms_1", ".LLeafPushTerms_2", ".LLeafPushTerms_3", ".LLeafPushTerms_4",
+    ".LLeafPushTerms_7", ".LLeafPushTerms_8"]
+
+/-- **A relative jump table in `d`**: entry `i` of the table at `jt` is the 4 bytes of its target `arms[i]`'s
+offset from the table, little-endian (`.long .LBB…-.LJTI…`, which the assembler computes). -/
+def JumpTableAt [Kraken.Labels] (d : DataMem) (jt : Label) (arms : List Label) : Prop :=
+  ∀ i (h : i < arms.length), ∀ j < 4,
+    d.get? ((Kraken.label! jt).toBitVec + BitVec.ofNat 64 (4 * i + j)) =
+      some (UInt8.ofNat (((Kraken.label! arms[i]).toBitVec - (Kraken.label! jt).toBitVec).toNat / 2 ^ (8 * j)))
+
+/-- `push_terms`' constant: `G_SPILL_256`'s first 16 bytes (`.LCPI383_0`), which its `mul_base`s read. -/
+def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
+
+/-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table's seven entries. -/
+def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [((Kraken.label! pushTermsTable.1).toBitVec, 16), ((Kraken.label! pushTermsJT).toBitVec, 4 * pushTermsArms.length)]
+
+/-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
+of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of locals and the callee's return
+address a level; its caller bounds the coordinates' height): the direction flag clear; the runtime at `σ`; the
+coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
+`public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
+terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
+data `pushTermsRodata` in place, none of the runtime's. -/
 def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧
+  let S' := S + 112 * c.height
+  m.df = false ∧ RtPre rt S' σ m ∧ TCoordAt m.dmem (reg m .rdi) c ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → TCoordAt d (reg m .rdi) c) ∧
-    BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧
+    BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧ (∀ s ∈ c.publics, pub + s < 2 ^ 64) ∧
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
-    Regions σ m S [(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ∧
-    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
+    Statement.TableDataAt m.dmem pushTermsTable ∧ JumpTableAt m.dmem pushTermsJT pushTermsArms ∧
+    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
+    ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
 
-/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer kept or grown
-into a fresh one; every other live block kept. The runtime does not own the terms' 24 bytes or the constant's:
-only the old terms' buffer may be freed. -/
+/-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms' buffer of `cap'`
+entries the old one or a fresh one handed out during the call (`Owned`), live; every other live block kept; the
+direction flag clear. The runtime does not own the terms' 24 bytes or the constant's: only the old terms' buffer
+may be freed. -/
 def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.Bus.Leaves.pushTerms pub w c (ts, k)
-  ∃ σ' tp', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
-      InRange tp (48 * cap) p) m m' ∧
+  let S' := S + 112 * c.height
+  ∃ σ' tp' cap', RtPost rt S' σ σ' (fun p ↦ InRange (reg m .rcx) 24 p ∨ InRange (reg m .r8) 24 p ∨
+      InRange tp (48 * cap) p) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ.live, b ≠ (tp, 48 * cap) → b ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rcx, 24), (reg m .r8, 24)] ∧
-    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧ BytesAt m'.dmem (reg m .r8) r.2.toBytes
+    TermsAt m'.dmem (reg m .rcx) tp' r.1 ∧
+    UsizeAt m'.dmem (reg m .rcx) cap' ∧ (cap' = 0 ∨ (tp', 48 * cap') ∈ σ'.live) ∧
+    ((tp', cap') = (tp, cap) ∨ Owned S' σ σ' (InRange tp (48 * cap)) m m' tp' (48 * cap')) ∧
+    BytesAt m'.dmem (reg m .r8) r.2.toBytes
 
 /-- **`push_terms`' contract.** -/
 def PushTermsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
