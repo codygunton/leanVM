@@ -139,11 +139,11 @@ theorem LP.keep [Kraken.Labels] {S : Nat} {values : Array E} {ones : List (Nat �
 /-! ## The environment -/
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **The identity's runs** at the environment's word 2, their count at its word 3. -/
-theorem ones_facts (hpre : VMessagePre R S values ones eq task inp m0) :
+theorem ones_facts (hpre : VMessagePre S values ones eq task inp m0) :
     RangesAt m0.dmem (envW m0 2) ones ∧ Within inp (envW m0 2) (16 * ones.length) ∧
       UsizeAt m0.dmem (off (reg m0 .rsi) 24) ones.length := by
   obtain ⟨g, e, op, vp, -, -, hop, -, -, hl, -, -, -, -, hr, -, -, -, hw, -⟩ := env_m0 hpre
@@ -152,7 +152,7 @@ theorem ones_facts (hpre : VMessagePre R S values ones eq task inp m0) :
   exact ⟨hr, hw, hl⟩
 
 /-- An object within the bytes the task reads, not wrapping, is shorter than memory. -/
-theorem size_lt (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) {a : BitVec 64} {n : Nat}
+theorem size_lt (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) {a : BitVec 64} {n : Nat}
     (hw : Within inp a n) (hnw : NoWrap a n) : n < 2 ^ 64 := by
   by_contra hc
   have hn : n = 2 ^ 64 := by unfold NoWrap at hnw; omega
@@ -168,7 +168,7 @@ theorem size_lt (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤
   omega
 
 /-- The runs' bytes are fewer than memory. -/
-theorem ones_len (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) :
+theorem ones_len (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) :
     16 * ones.length < 2 ^ 64 :=
   size_lt hpre hS (ones_facts hpre).2.1 (ones_facts hpre).1.1
 
@@ -181,7 +181,7 @@ theorem within_sub {a : BitVec 64} {n o len : Nat} (hw : Within inp a n) (h : o 
   exact this
 
 /-- **Run `i`'s bytes `[o, o + n)`**: read-only data of the task's input. -/
-theorem run_obj (hpre : VMessagePre R S values ones eq task inp m0) {i : Nat} (hi : i < ones.length)
+theorem run_obj (hpre : VMessagePre S values ones eq task inp m0) {i : Nat} (hi : i < ones.length)
     {o n : Nat} (ho : o + n ≤ 16) (hn : 0 < n) :
     InK S inp (outs m0) labRs m0 .rd (envW m0 2 + BitVec.ofNat 64 (16 * i + o)) n ∧ 0 < n := by
   obtain ⟨hr, hw, -⟩ := ones_facts hpre
@@ -204,14 +204,14 @@ theorem run_obj (hpre : VMessagePre R S values ones eq task inp m0) {i : Nat} (h
     exact this
 
 /-- Run `i`'s start and end are words. -/
-theorem run_lt (hpre : VMessagePre R S values ones eq task inp m0) {i : Nat} (hi : i < ones.length) :
+theorem run_lt (hpre : VMessagePre S values ones eq task inp m0) {i : Nat} (hi : i < ones.length) :
     (ones.getD i (0, 0)).1 < 2 ^ 64 ∧ (ones.getD i (0, 0)).2 < 2 ^ 64 := by
   obtain ⟨h1, h2⟩ := (ones_facts hpre).1.2 i hi
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
   exact ⟨h1.1, h2.1⟩
 
 /-- **Run `i`'s start and end, loaded** while `Bs` holds. -/
-theorem run_load (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) {g : Nat → BitVec 64}
+theorem run_load (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem) {r i : Nat}
     (hi : i < ones.length) :
     (env.base r = envW m0 2 + BitVec.ofNat 64 (16 * i) →
@@ -226,7 +226,7 @@ theorem run_load (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
     fun hb => load_inp hpre hS hB h0 (by rw [hb, hz, BitVec.add_zero]) (within_sub hw (by omega)) h2⟩
 
 /-- **The rows**: at the environment's word 4, within the bytes the task reads. -/
-theorem vals_facts (hpre : VMessagePre R S values ones eq task inp m0) :
+theorem vals_facts (hpre : VMessagePre S values ones eq task inp m0) :
     EsAt m0.dmem (envW m0 4) values.toList ∧ Within inp (envW m0 4) (24 * values.size) := by
   obtain ⟨g, e, op, vp, -, -, -, -, -, -, hvp, -, -, -, -, hes, -, -, -, hw⟩ := env_m0 hpre
   have : envW m0 4 = vp := ProverAsm.Bus.X64.FoldWindow.ptr_word hvp
@@ -234,7 +234,7 @@ theorem vals_facts (hpre : VMessagePre R S values ones eq task inp m0) :
   exact ⟨hes, hw⟩
 
 /-- **The rows' bytes `[o, o + n)`**: read-only data of the task's input. -/
-theorem vals_obj (hpre : VMessagePre R S values ones eq task inp m0) {o n : Nat}
+theorem vals_obj (hpre : VMessagePre S values ones eq task inp m0) {o n : Nat}
     (ho : o + n ≤ 24 * values.size) (hn : 0 < n) :
     InK S inp (outs m0) labRs m0 .rd (envW m0 4 + BitVec.ofNat 64 o) n ∧ 0 < n := by
   obtain ⟨hes, hw⟩ := vals_facts hpre
@@ -251,7 +251,7 @@ theorem vals_obj (hpre : VMessagePre R S values ones eq task inp m0) {o n : Nat}
   rfl
 
 /-- **A limb of a row, loaded** while `Bs` holds: limb `k` of row `e`. -/
-theorem val_load (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) {g : Nat → BitVec 64}
+theorem val_load (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem) {r o e k : Nat}
     (he : e < values.size) (hk : k < 3)
     (hb : env.base r + BitVec.ofNat 64 o = envW m0 4 + BitVec.ofNat 64 (24 * e + 8 * k)) :
@@ -271,7 +271,7 @@ theorem val_load (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
   rfl
 
 /-- **The `SplitEq`'s header**: at the environment's word 1, 80 bytes the task reads. -/
-theorem eqh_obj (hpre : VMessagePre R S values ones eq task inp m0) :
+theorem eqh_obj (hpre : VMessagePre S values ones eq task inp m0) :
     InK S inp (outs m0) labRs m0 .rd (envW m0 1) 80 ∧ 0 < 80 := by
   obtain ⟨g, e, op, vp, -, he, -, -, -, -, -, -, -, hsp, -, -, -, -, -, -⟩ := env_m0 hpre
   have : envW m0 1 = e := ProverAsm.Bus.X64.FoldWindow.ptr_word he

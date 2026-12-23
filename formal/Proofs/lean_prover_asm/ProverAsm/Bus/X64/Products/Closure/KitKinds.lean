@@ -294,16 +294,64 @@ theorem TaskPre.labsOk (h : TaskPre S inp P outs m0) (hout : ∀ q ∈ outs, 0 <
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
     have hg := h.2.2.2.2.1
     obtain ⟨-, hnw, hap, har⟩ := hg.1 l (hgl l hl)
-    exact ⟨hnw, GotAt.mapped hg (hgl l hl), hap, har⟩
+    exact ⟨hnw, GotAt.mapped hg (hgl l hl), hap, fun q hq _ => har q hq⟩
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
     obtain ⟨htab, hra⟩ := h.2.2.2.1
     obtain ⟨hsub, hpos⟩ := hcs t ht
-    obtain ⟨-, ⟨hm, hnw, hap⟩, -⟩ := htab t hsub
-    refine ⟨hnw, hm, hap, fun q hq => ?_⟩
+    obtain ⟨-, hm, hnw, hap⟩ := htab t hsub
+    refine ⟨hnw, hm, hap, fun q hq _ => ?_⟩
     obtain ⟨-, hqn, -⟩ := h.2.2.2.2.2.2.1 q hq
     by_contra hc
     obtain ⟨a, ha1, ha2⟩ := common_of_not_apart hpos (hout q hq) hc
     exact hra a ⟨_, List.mem_map.mpr ⟨t, hsub, rfl⟩, (inRange_iff hnw).mpr ha1⟩ ⟨_, hq, (inRange_iff hqn).mpr ha2⟩
+
+/-- **`flush`'s table** (`Callees.flushTables`) at a call whose stack of `Sf` bytes is within the
+task's, memory changed only in the task's stack and its outputs: in place, apart from that stack and
+from the 480 bytes of a `Message` on the task's stack at `a`. -/
+theorem TaskPre.flush_tables (h : TaskPre S inp P outs m0) (hout : ∀ q ∈ outs, 0 < q.2) {Sf : Nat}
+    {d : MachineData} (hmem : SameOutside m0.dmem d.dmem (fun a => scratch m0 S a ∨ InRegions outs a))
+    (hk : Kept m0.dmem d.dmem) (hlo : (rspOf m0).toNat - S + Sf ≤ (rspOf d).toNat)
+    (hhi : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) {a : BitVec 64} (ha1 : (rspOf m0).toNat - S ≤ a.toNat)
+    (ha2 : a.toNat + 480 ≤ (rspOf m0).toNat) :
+    TablesAt d Sf Contract.Bus.Callees.flushTables ∧ ApartTables a 480 Contract.Bus.Callees.flushTables := by
+  have hst := TaskPre.stack h
+  have hft : ∀ t ∈ Contract.Bus.Callees.flushTables, t ∈ productsRodata ∧ 0 < t.2.length := fun t ht => by
+    simp only [Contract.Bus.Callees.flushTables, List.mem_singleton] at ht
+    subst ht
+    exact ⟨by simp [productsRodata, gkrRodata], by decide⟩
+  have hL := TaskPre.labsOk h hout (gl := []) (by simp) hft
+  have lab : ∀ t ∈ Contract.Bus.Callees.flushTables, NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
+      Mapped m0.dmem (Kraken.label! t.1).toBitVec t.2.length ∧
+      Apart (Kraken.label! t.1).toBitVec t.2.length (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
+      ∀ q ∈ outs, 0 < q.2 → Apart (Kraken.label! t.1).toBitVec t.2.length q.1 q.2 := fun t ht =>
+    hL _ (List.mem_append_right _ (List.mem_map_of_mem ht))
+  have hS0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := TaskPre.rsp_sub_toNat h le_rfl
+  refine ⟨fun t ht => ?_, fun t ht => ?_⟩
+  · obtain ⟨hnw, hmp, hap, hout'⟩ := lab t ht
+    have htd := (h.2.2.2.1.1 t (hft t ht).1).1
+    unfold NoWrap at hnw
+    unfold Apart at hap
+    rw [hS0] at hap
+    refine ⟨⟨fun i hi => (hmem _ ?_).trans (htd.1 i hi), htd.2⟩, fun i hi => hk _ (hmp i hi), hnw, ?_⟩
+    · have e : ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i).toNat =
+          (Kraken.label! t.1).toBitVec.toNat + i := toNat_add_ofNat _ _ (by omega)
+      rintro (hs | ⟨q, hq, hin⟩)
+      · unfold scratch at hs
+        rw [inRange_iff (by rw [hS0]; omega), hS0] at hs
+        omega
+      · have hq' := hout' q hq (hout q hq)
+        have hqn := (h.2.2.2.2.2.2.1 q hq).2.1
+        unfold NoWrap at hqn
+        rw [inRange_iff hqn] at hin
+        unfold Apart at hq'
+        omega
+    · unfold Apart stackOf
+      rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+      omega
+  · obtain ⟨-, -, hap, -⟩ := lab t ht
+    unfold Apart at hap ⊢
+    rw [hS0] at hap
+    omega
 
 omit [Host] in
 /-- A range of the bytes the task reads. -/

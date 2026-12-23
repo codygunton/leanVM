@@ -66,7 +66,7 @@ variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : Sp
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- **The exit's `memcpy`**: the `Message` copied to 2304, to `xm`. -/
-theorem xm_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem xm_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) ex
       (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ j + 1 = lastG values task) g st) :
@@ -184,8 +184,8 @@ theorem xm_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq 
       rw [hrsi, addr_add, ← Nat.add_assoc, hbyte q hq t ht, Option.getD_some]
 
 /-- **The exit's `flush`** of the copy: its totals the task's message, to `xf`. -/
-theorem xf_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sf : Nat} (hF : FlushSpec lanes Sf) (hSf : Sf + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+theorem xf_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
+    {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) xm
       (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ (CopyW g d ∧ j + 1 = lastG values task)) g st) :
     Eventually (step1 Host.exe) (fun st =>
@@ -221,16 +221,24 @@ theorem xf_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq 
   obtain ⟨hMA, hE⟩ := msg_words hbyte hI hQ.tot hQ.blk (by rw [eo]; omega)
   refine Eventually.mono (vcall (Sc := Sf) (B := xf) (l := flushLabel)
     (P' := fun g d => Bs S m0 g d ∧ TotX values ones eq task g)
-    (Pc := FlushPre lanes Sf eq (msgAt values ones eq task (j + 1)))
-    (Qc := FlushPost lanes Sf eq (msgAt values ones eq task (j + 1))) hpre hS hSf
+    (Pc := FlushPre Sf eq (msgAt values ones eq task (j + 1)))
+    (Qc := FlushPost Sf eq (msgAt values ones eq task (j + 1))) hpre hS hSf
     (fun m hm' => hF eq _ m hm') rfl rfl hA (fun h => h.1.1.1) hm hpc hrsp (o := 2304) (n := 480) (by omega)
     ?_ ?_ eXf.1 eXf.2 ?_) fun st2 h => h.imp_left fun h => ⟨_, h⟩
   · intro hstk hdf hmem
     have hk : ∀ a, inp a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha =>
       hmem a (inp_not_wr hpre (by omega) ha)
-    refine ⟨hstk, by rw [hrdi]; exact hMA, msgAt_block_lt hpre.2.2.1 hpre.2.2.2.2.1
+    have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hr1 : (rspOf st1.data).toNat = (g 21).toNat - 8 := by rw [hrsp, l8]
+    obtain ⟨hnwE, hapE⟩ := splitEq_apart hpre (by omega) (a := g 21 + BitVec.ofNat 64 2304)
+      (by rw [eo]; omega) (by rw [eo]; omega)
+    obtain ⟨htab, haptab⟩ := TaskPre.flush_tables hpre.1 (by simp) (Sf := Sf) hmem hk1 (by rw [hr1]; omega)
+      (by rw [hr1]; omega)
+      (a := g 21 + BitVec.ofNat 64 2304) (by rw [eo]; omega) (by rw [eo]; omega)
+    refine ⟨hstk, by rw [hrdi]; exact hMA, by rw [hrdi, eo]; omega, msgAt_block_lt hpre.2.2.1 hpre.2.2.2.2.1
       (by rw [hlast]; exact Nat.min_le_right _ _),
-      ⟨envW m0 1, by rw [hrdi, ← hQ.e23]; exact hE, (splitEq_keep hpre hk).1, fun p ⟨q, hq, hin⟩ hin2 => ?_⟩, ?_⟩
+      ⟨envW m0 1, by rw [hrdi, ← hQ.e23]; exact hE, (splitEq_keep hpre hk).1, hnwE, by rw [hrdi]; exact hapE,
+        fun p ⟨q, hq, hin⟩ hin2 => ?_⟩, ?_, htab, by rw [hrdi]; exact haptab⟩
     · apply inp_not_wr hpre (by omega) ((splitEq_keep hpre hk).2 q p hq hin)
       left
       rw [scratch_iff hpre]
@@ -271,7 +279,7 @@ theorem xf_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq 
       rfl
 
 /-- **The store and the return**: the totals at the result, the contract's return. -/
-theorem ret_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem ret_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) xf
       (fun g d => Bs S m0 g d ∧ TotX values ones eq task g) g st) :
@@ -312,8 +320,8 @@ theorem ret_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq
   simp only [List.getElem_ofFn]
 
 /-- **The exit**: from `ex`, the contract's return or a stop. -/
-theorem x_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S) {Sf : Nat} (hF : FlushSpec lanes Sf)
+theorem x_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
+    {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S) {Sf : Nat} (hF : FlushSpec Sf)
     (hSf : Sf + 5816 ≤ S) {j : Nat} {st : MachineState}
     (hA : AtL k S values ones eq task m0 ex j (j + 1) (fun _ => j + 1 = lastG values task) st) :
     Eventually (step1 Host.exe) (Done S values ones eq task m0) st := by

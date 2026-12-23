@@ -29,7 +29,7 @@ variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : Sp
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- **The loop's head**: the next group's body, or the exit after the last. -/
-theorem h_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem h_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) head
       (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ True) g st) :

@@ -281,13 +281,21 @@ def VMessageEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64)
 def EqFits (eq : SplitEq) (groups : Nat) : Prop :=
   3 ≤ eq.loBits ∧ eq.loBits < 67 ∧ (groups - 1) / 2 ^ (eq.loBits - 3) < eq.hi.size
 
-/-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups; the
-identity's runs sorted (the code finds a group's run by binary search, `partition_point`). -/
+/-- `lo8` covers the groups' low indices: the message's kernel reads `lo8[j & (2^(loBits - 3) - 1)]`
+for each group `j` (`bzhi`, else `panic_bounds_check`), an index below both the groups and
+`2^(loBits - 3)`. `SplitEq::new` has `2^loBits` entries in `lo`. -/
+def LoFits (eq : SplitEq) (groups : Nat) : Prop :=
+  min groups (2 ^ (eq.loBits - 3)) ≤ eq.lo.size / 8
+
+/-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups, its
+`lo8` covering their low indices; the identity's runs sorted (the code finds a group's run by binary
+search, `partition_point`). -/
 def VMessagePre [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat))
     (eq : SplitEq) (task : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ VMessageEnvAt inputs d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = task ∧ task * Vertical.TASK < (values.size + 63) / 64 ∧
-    24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones
+    24 * values.size < 2 ^ 63 ∧ EqFits eq ((values.size + 63) / 64) ∧ Sorted ones ∧
+    LoFits eq ((values.size + 63) / 64)
 
 /-- **`vertical::message`'s task's contract**: its message at RDI. -/
 def VMessageSpec [Host] (S : Nat) : Prop :=
@@ -534,7 +542,7 @@ def FamsJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
 holding an `Option<[F192; 4]>`. -/
 def VMessageJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : SlotView) vt values ones eq inputs, y.stride = 128 → y.k = 4 → 24 * values.size < 2 ^ 63 →
-    EqFits eq ((values.size + 63) / 64) → Sorted ones →
+    EqFits eq ((values.size + 63) / 64) → Sorted ones → LoFits eq ((values.size + 63) / 64) →
     SlotJobSpec rt S dtp cell 3 y vt (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
       (fun d ↦ VMessageEnvAt inputs d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ d ↦ d) (fun _ ↦ False)

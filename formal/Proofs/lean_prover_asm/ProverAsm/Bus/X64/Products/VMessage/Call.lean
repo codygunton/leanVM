@@ -25,12 +25,12 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- **The callee's stack** from the return slot (RSP 8 below the local area): `Sc` bytes below it
 mapped, within the task's stack, below the return slot. -/
-theorem slot_stack (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {Sc : Nat}
+theorem slot_stack (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {Sc : Nat}
     (hSc : Sc + 5816 ≤ S) {g : Nat → BitVec 64} {d d' : MachineData} (hB : Bs S m0 g d)
     (hk : Kept m0.dmem d'.dmem) (hrsp : rspOf d' = g 21 - 8#64) :
     StackOk d' Sc ∧ (rspOf d').toNat = locTop m0 - 5704 ∧
@@ -51,7 +51,7 @@ theorem slot_stack (hpre : VMessagePre R S values ones eq task inp m0) (hS : 581
 
 /-- **A call from a cut that carries `Bs`**: the callee writes the local area's `[o, o + n)` and its
 own stack; at `B`, given its contract, `Bs`'s memory and flag. -/
-theorem vcall (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {Sc : Nat}
+theorem vcall (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {Sc : Nat}
     (hSc : Sc + 5816 ≤ S) {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ AtStop st)

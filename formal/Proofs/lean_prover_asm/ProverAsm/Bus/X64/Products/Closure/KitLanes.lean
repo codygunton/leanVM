@@ -1,22 +1,24 @@
 module
 
-public import ProverAsm.Bus.X64.Products.Closure.Kit
+public import ProverAsm.Contract.Bus.Callees
 public import Elf.X64.Sym.Lanes
 public import Elf.X64.Sym.Bytes
 public import ProverAsm.Model.Gkr.Vertical.Model
 public import ProverAsm.FieldE.Equiv
 public import ProverAsm.Bus.X64.ProductsInto.Kernel.Stage
 import Common.FieldLaws
+import all ProverAsm.Contract.Bus.Lanes
 
 /-!
 # The closures' lanes as words
 
-An `F192x4` in memory (`lanes`) is twelve words: register `k`'s qword `j` at byte `32 k + 8 j`,
+An `F192x4` in memory (`X4At`) is twelve words: register `k`'s qword `j` at byte `32 k + 8 j`,
 lane `j`'s limb `k`.
 
 - `regBytes_get`: the bytes of three registers, qword by qword;
 - `x4At_of_words`: twelve words in memory hold the `F192x4` of their lanes;
-- `words_of_x4At`: an `F192x4` in memory is twelve words, its lanes their limbs;
+- `words_of_x4At`: an `F192x4` in memory is twelve words, its lanes their limbs; `x4At_mapped`: its
+  bytes data memory;
 - `wordsAt_of_writes`: a walk's writes of twelve words, at a leaf;
 - `onesGroup_eq`: the identity group, register 0's words `1`, the others `0`;
 - `groupAt_of_words`: sixteen blocks of twelve words hold a group (`GroupAt`), block `b` lanes
@@ -90,12 +92,14 @@ theorem idx96 {q : Nat} (hq : q < 96) :
 
 /-- **Twelve words in memory hold the `F192x4` of their lanes.** -/
 theorem x4At_of_words {d : DataMem} {a : BitVec 64} {w : Fin 3 → Fin 4 → BitVec 64} (h : WordsAt d a w) :
-    X4At lanes d a (laneOf w) := by
+    X4At d a (laneOf w) := by
   let r : Fin 3 → BitVec 256 := fun k => BitVec.ofLanes .W256 .W64 (fun i => w k ⟨i.val, i.isLt⟩) (by decide)
   have hr : ∀ k (j : Fin 4), lane64 (r k) j.val = w k j := fun k j =>
     lane64_ofLanes .W256 _ (by decide) (j := j.val) j.isLt
-  refine ⟨regBytes r, regBytes_length r, fun q hq => ?_, ⟨⟨r⟩, rfl, fun j => ?_⟩⟩
-  · rw [regBytes_length] at hq
+  refine ⟨⟨r⟩, fun q hq => ?_, fun j => ?_⟩
+  · change q < (regBytes r).length at hq
+    change d.get? (a + BitVec.ofNat 64 q) = some (regBytes r)[q]
+    rw [regBytes_length] at hq
     have e := idx96 hq
     rw [← Option.some_inj, ← List.getElem?_eq_getElem, e, regBytes_get r _ _ (Nat.mod_lt _ (by decide)), hr,
       ← h _ _ _ (Nat.mod_lt _ (by decide)), ← e]
@@ -104,9 +108,9 @@ theorem x4At_of_words {d : DataMem} {a : BitVec 64} {w : Fin 3 → Fin 4 → Bit
     rfl
 
 /-- **An `F192x4` in memory is twelve words**, its lanes their limbs. -/
-theorem words_of_x4At {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At lanes d a v) :
+theorem words_of_x4At {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At d a v) :
     ∃ w : Fin 3 → Fin 4 → BitVec 64, WordsAt d a w ∧ laneOf w = v := by
-  obtain ⟨bs, -, hb, x, rfl, hx⟩ := h
+  obtain ⟨x, hb, hx⟩ := h
   refine ⟨fun k j => lane64 (x.regs k) j.val, fun k j t ht => ?_, funext fun j => ?_⟩
   · have hq : 32 * k.val + 8 * j.val + t < (regBytes x.regs).length := by
       rw [regBytes_length]; omega
@@ -115,6 +119,13 @@ theorem words_of_x4At {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At 
     show _ = E.ofLimbs (K.ofBitVec ((x.regs 0).lane 64 j)) (K.ofBitVec ((x.regs 1).lane 64 j))
       (K.ofBitVec ((x.regs 2).lane 64 j))
     rfl
+
+/-- **An `F192x4`'s 96 bytes are data memory.** -/
+theorem x4At_mapped {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At d a v) : Mapped d a 96 := by
+  obtain ⟨x, hb, -⟩ := h
+  intro j hj
+  rw [hb j (by rw [regBytes_length]; omega)]
+  rfl
 
 /-- **The identity group**: in each block, register 0's words `1`, the others `0`. -/
 theorem onesGroup_eq :
@@ -140,7 +151,7 @@ theorem wordsAt_of_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineD
 /-- **Sixteen blocks of twelve words hold a group**, block `b` at `96 b`. -/
 theorem groupAt_of_words {d : DataMem} {a : BitVec 64} {w : Fin 16 → Fin 3 → Fin 4 → BitVec 64}
     (h : ∀ b : Fin 16, WordsAt d (a + BitVec.ofNat 64 (96 * b.val)) (w b)) :
-    GroupAt lanes d a (some (groupOf w)) := by
+    GroupAt d a (some (groupOf w)) := by
   intro j
   constructor
   · have hx := x4At_of_words (h ⟨2 * j.val, by omega⟩)
@@ -191,12 +202,14 @@ theorem sum4_limb (r : Fin 3 → BitVec 256) (c : Fin 3) :
 `x`'s limb. -/
 theorem sum4_of_words {d : DataMem} {a : BitVec 64} {w : Fin 3 → Fin 4 → BitVec 64} (h : WordsAt d a w)
     {x : E} (hx : ∀ c : Fin 3, red (w c 0 ^^^ w c 2) (w c 1 ^^^ w c 3) = lwk c.val x) :
-    ∃ bs, bs.length = 96 ∧ BytesAt d a bs ∧ lanes.sum4 bs x := by
+    Sum4At d a x := by
   let r : Fin 3 → BitVec 256 := fun k => BitVec.ofLanes .W256 .W64 (fun i => w k ⟨i.val, i.isLt⟩) (by decide)
   have hr : ∀ k (j : Fin 4), lane64 (r k) j.val = w k j := fun k j =>
     lane64_ofLanes .W256 _ (by decide) (j := j.val) j.isLt
-  refine ⟨regBytes r, regBytes_length r, fun q hq => ?_, ⟨⟨r⟩, rfl, E_eq_of_lwk fun c => ?_⟩⟩
-  · rw [regBytes_length] at hq
+  refine ⟨⟨r⟩, fun q hq => ?_, E_eq_of_lwk fun c => ?_⟩
+  · change q < (regBytes r).length at hq
+    change d.get? (a + BitVec.ofNat 64 q) = some (regBytes r)[q]
+    rw [regBytes_length] at hq
     have e := idx96 hq
     rw [← Option.some_inj, ← List.getElem?_eq_getElem, e, regBytes_get r _ _ (Nat.mod_lt _ (by decide)), hr,
       ← h _ _ _ (Nat.mod_lt _ (by decide)), ← e]
@@ -205,10 +218,10 @@ theorem sum4_of_words {d : DataMem} {a : BitVec 64} {w : Fin 3 → Fin 4 → Bit
 
 /-- **A `Sum4` in memory reducing to `x` is twelve words** whose qwords reduce to `x`'s limbs. -/
 theorem words_of_sum4 {d : DataMem} {a : BitVec 64} {x : E}
-    (h : ∃ bs, bs.length = 96 ∧ BytesAt d a bs ∧ lanes.sum4 bs x) :
+    (h : Sum4At d a x) :
     ∃ w : Fin 3 → Fin 4 → BitVec 64, WordsAt d a w ∧
       ∀ c : Fin 3, red (w c 0 ^^^ w c 2) (w c 1 ^^^ w c 3) = lwk c.val x := by
-  obtain ⟨bs, -, hb, s, rfl, hs⟩ := h
+  obtain ⟨s, hb, hs⟩ := h
   refine ⟨fun k j => lane64 (s.regs k) j.val, fun k j t ht => ?_, fun c => ?_⟩
   · have hq : 32 * k.val + 8 * j.val + t < (regBytes s.regs).length := by
       rw [regBytes_length]; omega
@@ -217,7 +230,7 @@ theorem words_of_sum4 {d : DataMem} {a : BitVec 64} {x : E}
     rfl
 
 /-- **An `F192x4` in memory, byte by byte**: lane `i`'s limb `m` at `32 m + 8 i`. -/
-theorem x4At_byte {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At lanes d a v) {m i t : Nat}
+theorem x4At_byte {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At d a v) {m i t : Nat}
     (hm : m < 3) (hi : i < 4) (ht : t < 8) :
     d.get? (a + BitVec.ofNat 64 (32 * m + 8 * i + t)) = some (byteOf (lwk m (v ⟨i, hi⟩)) t) := by
   obtain ⟨w, hwd, hl⟩ := words_of_x4At h

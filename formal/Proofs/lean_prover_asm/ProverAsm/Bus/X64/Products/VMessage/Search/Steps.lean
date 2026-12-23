@@ -74,11 +74,11 @@ theorem new8 [Kraken.Labels] {B : Cut2} {x n : Nat} (hB : B.rs.drop 8 = [(x, n)]
   | _ + 1, h => simp at h
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- **A leaf of the loop at its next cut**: `LP` carried, the edge setting ghosts 32 to 299 only. -/
-theorem lstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {A B : Cut2}
+theorem lstep (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {A B : Cut2}
     {j n n' : Nat} {X X' : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) A
       (fun g d => LP S values ones eq task m0 j n g d ∧ X g) g st)
@@ -118,7 +118,7 @@ theorem lstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
   exact { hr with p := ⟨⟨⟨hr.p.1, hr.p.2.1⟩, hr.p.2.2.1, hr.p.2.2.2.1⟩, hr.p.2.2.2.2⟩ }
 
 /-- The run's region at a search cut: its bytes `[0, n)` of run `i` from `o`. -/
-theorem run_new (hpre : VMessagePre R S values ones eq task inp m0) {B : Cut2} {n : Nat}
+theorem run_new (hpre : VMessagePre S values ones eq task inp m0) {B : Cut2} {n : Nat}
     (hB : B.rs.drop 8 = [(44, n)]) {g' : Nat → BitVec 64} {i o : Nat} (hi : i < ones.length)
     (ho : o + n ≤ 16) (hn : 0 < n) (h44 : g' 44 = envW m0 2 + BitVec.ofNat 64 (16 * i + o)) :
     ∀ r b len, 8 ≤ r → (B.regions g')[r]? = some (b, len) →
@@ -148,7 +148,7 @@ theorem s38 {g : Nat → BitVec 64} {j : Nat} (h29 : (g 29).toNat = j) (hj : 16 
 
 /-- **The loop's body**: no run (to `sn`, not covered), one (to the last probe), more (to the
 probe). -/
-theorem l_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem l_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) lc
       (fun g d => LP S values ones eq task m0 j j g d ∧ True) g st) :
@@ -235,7 +235,7 @@ theorem l_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
 
 /-- **The probe**: the search halves its range (ghost 41), to the probe again or, one run left, to
 the last probe. -/
-theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem p_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) sp
       (fun g d => LP S values ones eq task m0 j j g d ∧ Probe 31 ones (envW m0 2) (16 * j) g) g st) :
@@ -252,7 +252,7 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
   have hb8 : env.base 8 = envW m0 2 + BitVec.ofNat 64 (16 * ((g 40).toNat + (g 41).toNat / 2)) := by
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 16) from rfl), hP.run]
   obtain ⟨hagain, hlast⟩ := probe_step (A := sp) (r := 8) (k := k) (d := st.data) (by decide) hP
-    hpre.2.2.2.2.2 hlen (by omega) (run_lt hpre hmid).1 rfl ((run_load hpre (by omega) hB rfl hmid).1 hb8)
+    hpre.2.2.2.2.2.1 hlen (by omega) (run_lt hpre hmid).1 rfl ((run_load hpre (by omega) hB rfl hmid).1 hb8)
   refine At2.walk hp hA (cuts := scuts) (jt := jt) wP ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hQ' := hagain hc.1
@@ -278,7 +278,7 @@ theorem p_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       (fun q hq => by cases hq) rfl hL⟩)
 
 /-- **The last probe**: the index 0 (not covered, to `sn`), else to the run's end. -/
-theorem f_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem f_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) sf
       (fun g d => LP S values ones eq task m0 j j g d ∧ Last 31 ones (envW m0 2) (16 * j) g) g st) :
@@ -293,7 +293,7 @@ theorem f_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
   have hb8 : env.base 8 = envW m0 2 + BitVec.ofNat 64 (16 * (g 39).toNat) := by
     rw [Env.base_eq (show env.regions[8]? = some (g 44, 16) from rfl), hL.run]
   obtain ⟨hnone, hend⟩ := last_step (A := sf) (r := 8) (k := k) (d := st.data) (by decide) hL
-    hpre.2.2.2.2.2 hlen (by omega) (run_lt hpre hbl).1 rfl ((run_load hpre (by omega) hB rfl hbl).1 hb8)
+    hpre.2.2.2.2.2.1 hlen (by omega) (run_lt hpre hbl).1 rfl ((run_load hpre (by omega) hB rfl hbl).1 hb8)
   refine At2.walk hp hA (cuts := scuts) (jt := jt) wF ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl ⟨_, lstep (B := sn) hpre hS hA rfl rfl rfl rfl hm hpc eF0 (by simp) ksB (by decide) rfl
@@ -309,7 +309,7 @@ theorem f_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
       (fun q hq => by cases hq) rfl hE⟩)
 
 /-- **The run's end**: covered, to the loop's head with the group done; else to `sn`. -/
-theorem e_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem e_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) se
       (fun g d => LP S values ones eq task m0 j j g d ∧ End 31 ones (envW m0 2) (16 * j) g) g st) :

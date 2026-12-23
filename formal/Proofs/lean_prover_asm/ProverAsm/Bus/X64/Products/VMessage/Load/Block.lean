@@ -7,8 +7,8 @@ public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
 # `vertical::message`'s task: the block current, to the `add_message` block
 
 `k_step`: from `bk` (the block current, the message `m`) the `eq` factors' index `j mod 2^shift` in
-range goes to the block's entry `k0` with `Qk` (the `eq` factors at RAX + RCX, `LoadsOk`), else
-`panic_bounds_check` stops. `QKeep` of `Qk` lets the block run (`block_spec`).
+range goes to the block's entry `k0` with `Qk` (the `eq` factors at RAX + RCX, `LoadsOk`);
+`panic_bounds_check` never (`LoFits`). `QKeep` of `Qk` lets the block run (`block_spec`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.VMessage
@@ -83,16 +83,16 @@ theorem factsHold_F0 {G : Vertical.Group} {e : Fin 8 → E} {g : Nat → BitVec 
     trivial
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- **The `SplitEq`'s `eq` factors** at the entry. -/
-theorem eq8_facts (hpre : VMessagePre lanes S values ones eq task inp m0) :
+theorem eq8_facts (hpre : VMessagePre S values ones eq task inp m0) :
     PtrAt m0.dmem (off (envW m0 1) 56) (eqP m0) ∧ UsizeAt m0.dmem (off (envW m0 1) 64) (eq.lo.size / 8) ∧
       UsizeAt m0.dmem (off (envW m0 1) 72) eq.loBits ∧
       NoWrap (eqP m0) (192 * (eq.lo.size / 8)) ∧ (eqP m0).toNat % 32 = 0 ∧
       Within inp (eqP m0) (192 * (eq.lo.size / 8)) ∧
-      ∀ i < eq.lo.size / 8, X8At lanes m0.dmem (off (eqP m0) (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0 := by
+      ∀ i < eq.lo.size / 8, X8At m0.dmem (off (eqP m0) (192 * i)) fun q ↦ eq.lo.getD (8 * i + q) 0 := by
   obtain ⟨g, e, op, vp, -, he, -, -, -, -, -, -, -, hsp, -, -, -, -, -, -⟩ := env_m0 hpre
   have h1 : envW m0 1 = e := ProverAsm.Bus.X64.FoldWindow.ptr_word he
   obtain ⟨⟨⟨-, -, h72⟩, -, -⟩, -, p, ⟨cap, -, h56, h64, -⟩, hnw, hal, hw, hx⟩ := hsp
@@ -105,7 +105,7 @@ theorem eq8_facts (hpre : VMessagePre lanes S values ones eq task inp m0) :
     h72, hnw, hal, hw, hx⟩
 
 /-- **`Qk` survives a step of the block.** -/
-theorem qkeep (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S) {j : Nat}
+theorem qkeep (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {j : Nat}
     {m : Vertical.Message} : QKeep k (Qk S values ones eq task m0 j m) := by
   rintro g g' d d' hl hso hdf ⟨hB, hf, hQ, h32, hlt, h35⟩
   have hf' : Fixed m0 48 g' := hf.of_low fun i hi => hl i (by omega)
@@ -118,7 +118,7 @@ theorem qkeep (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816
     by rw [hl 32 (by omega)]; exact h32, hlt, by rw [hl 35 (by omega)]; exact h35⟩
 
 /-- **The `eq` factors' words** at the block's entry are `eqF`'s limbs. -/
-theorem loadsOk (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 48 ≤ S) {j : Nat}
+theorem loadsOk (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) {j : Nat}
     {m : Vertical.Message} {G : Vertical.Group} : LoadsOk k (Qk S values ones eq task m0 j m) G (eqF eq j) := by
   rintro g d ⟨hB, -, -, -, hlt, h35⟩ r o q hq
   obtain ⟨-, -, -, hnw, -, hw, hx⟩ := eq8_facts hpre

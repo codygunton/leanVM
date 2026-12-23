@@ -8,7 +8,7 @@ public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Block
 
 `LPm`: the loop's facts at a message `m` (`LP` is them at `msgAt n`). `k_step`: from the block
 current `bk` (the message `m`, the group's slots, the shift) the `eq` factors' index `j mod 2^shift`
-in range goes to the block's entry `k0` with `Qk`, else `panic_bounds_check` stops. `a_step`: then
+in range (`LoFits`) goes to the block's entry `k0` with `Qk`; `panic_bounds_check` never. `a_step`: then
 the block (`block_spec`) to the loop's head with the group added (`msgAt_add`: `preM`'s sums, `addTwo`).
 -/
 
@@ -74,7 +74,7 @@ variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : Sp
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- The `SplitEq`'s header's 80 bytes are among the task's inputs. -/
-theorem eqh_within {R : LaneReps} (hpre : VMessagePre R S values ones eq task inp m0) :
+theorem eqh_within (hpre : VMessagePre S values ones eq task inp m0) :
     Within inp (envW m0 1) 80 := by
   obtain ⟨g, e, op, vp, -, he, -, -, -, -, -, -, -, hsp, -, -, -, -, -, -⟩ := env_m0 hpre
   have : envW m0 1 = e := ProverAsm.Bus.X64.FoldWindow.ptr_word he
@@ -82,13 +82,13 @@ theorem eqh_within {R : LaneReps} (hpre : VMessagePre R S values ones eq task in
   exact hsp.1.2.1
 
 /-- The shift is below 64. -/
-theorem shift_lt {R : LaneReps} (hpre : VMessagePre R S values ones eq task inp m0) : shiftOf eq < 64 := by
+theorem shift_lt (hpre : VMessagePre S values ones eq task inp m0) : shiftOf eq < 64 := by
   have := hpre.2.2.2.2.1.2.1
   unfold shiftOf
   omega
 
-/-- **The block current** to the block's entry: the `eq` factors' index in range, else the panic. -/
-theorem k_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+/-- **The block current** to the block's entry: the `eq` factors' index in range (`LoFits`), never the panic. -/
+theorem k_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {m : Vertical.Message} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
       (fun g d => LPm S values ones eq task m0 j m g d ∧ (Slots G g ∧ (g 32).toNat = shiftOf eq)) g st) :
@@ -114,8 +114,23 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
   have hlo : BinOp.apply .bzhi .W64 (g 29) (g 32) = BitVec.ofNat 64 (j % 2 ^ shiftOf eq) := by
     rw [show g 32 = BitVec.ofNat 64 (shiftOf eq) by rw [ofNat_toNat64 (g 32), h32], bzhi_eq _ hsh, hQ.grp]
   refine At2.walk hp hA (cuts := gcuts) (jt := jt) wKk ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr ⟨_, by simp [stopEntries], hpc.1⟩), fun st' ⟨hm, hc, hpc⟩ => ?_,
-    trivial⟩
+  have hfl : j % 2 ^ shiftOf eq < eq.lo.size / 8 := by
+    have h1 := hpre.2.2.2.2.2.2
+    unfold LoFits at h1
+    have h2 := hQ.hi
+    have h3 : lastG values task ≤ (values.size + 63) / 64 := Nat.min_le_right _ _
+    have h4 := Nat.mod_lt j (Nat.two_pow_pos (shiftOf eq))
+    unfold shiftOf at h4 hjm ⊢
+    generalize j % 2 ^ (eq.loBits - 3) = M at h4 hjm ⊢
+    generalize 2 ^ (eq.loBits - 3) = P at h1 h4
+    omega
+  refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- `panic_bounds_check`: never, the index is below `lo8`'s length (`LoFits`)
+    have c := hc.1
+    change (!CmpOp.apply .ult .W64 (BinOp.apply .bzhi .W64 (g 29) (g 32)) (env.load 8 64 8)) = true at c
+    rw [hlo, L64, bult, toNat_of (by omega), toNat_of (by omega)] at c
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c
+    exact absurd hfl c
   have c := hc.1
   change (!CmpOp.apply .ult .W64 (BinOp.apply .bzhi .W64 (g 29) (g 32)) (env.load 8 64 8)) = false at c
   rw [hlo, L64, bult, toNat_of (by omega), toNat_of (by omega)] at c
@@ -147,20 +162,18 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
   · intro r b len hr8 h
     obtain ⟨rfl, rfl, rfl⟩ := new8 (B := k0) rfl hr8 h
     show InK S inp (outs m0) labRs m0 .rd (gOf σK env 35) 192 ∧ 0 < 192
-    obtain ⟨⟨bs0, hl0, hb0, -⟩, ⟨bs1, hl1, hb1, -⟩⟩ := hx _ hlt
+    obtain ⟨h0, h1⟩ := hx _ hlt
     refine ⟨inK_inp (by unfold NoWrap; rw [t35]; omega) (fun t ht => ?_)
       (by rw [G35]; exact within_sub hw (by omega)), by decide⟩
     rw [G35, addr_add]
     by_cases h96 : t < 96
-    · have := hb0 t (by omega)
+    · have := x4At_mapped h0 t h96
       simp only [off] at this
-      rw [addr_add] at this
-      rw [this]; rfl
-    · have := hb1 (t - 96) (by omega)
+      rwa [addr_add] at this
+    · have := x4At_mapped h1 (t - 96) (by omega)
       simp only [off] at this
-      rw [addr_add, addr_add, show 192 * (j % 2 ^ shiftOf eq) + (96 + (t - 96)) = 192 * (j % 2 ^ shiftOf eq) + t by
+      rwa [addr_add, addr_add, show 192 * (j % 2 ^ shiftOf eq) + (96 + (t - 96)) = 192 * (j % 2 ^ shiftOf eq) + t by
         omega] at this
-      rw [this]; rfl
   · intro _ q hq
     simp only [List.mem_singleton] at hq
     subst hq
@@ -187,8 +200,8 @@ theorem k_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
       accInv_F0 (accInv_ext (fun i hi => keep (300 + i) (by omega)) hI)⟩
 
 /-- **The group added**: from the block current, through the block, to the loop's head with group
-`j` counted; or the panic. -/
-theorem a_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+`j` counted. -/
+theorem a_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
       (fun g d => LPm S values ones eq task m0 j (preM values ones eq task j) g d ∧

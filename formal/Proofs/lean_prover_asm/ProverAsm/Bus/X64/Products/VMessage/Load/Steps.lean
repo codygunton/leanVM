@@ -60,7 +60,7 @@ theorem gv_load (values : Array E) (j v h i : Nat) (hv : v < 8) (hh : h < 2) (hi
   simp only [gv, hv, dite_true, lane8, show 4 * h + i < 8 by omega, Vertical.load, Vertical.loadRuns]
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- The local area's 16-alignment. -/
@@ -79,7 +79,7 @@ theorem al16_ok {c : Cut2} (hc : c.rs.take 8 = baseRs) {g : Nat → BitVec 64} {
   omega
 
 /-- **Not covered**: the group within the table (to `gi`), else past it (to `gp`). -/
-theorem n_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem n_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) sn
       (fun g d => LP S values ones eq task m0 j j g d ∧
@@ -136,7 +136,7 @@ theorem n_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task 
         BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **The group in place** to the block's test: the slots' lanes are the group's. -/
-theorem i_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem i_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) gi
       (fun g d => LP S values ones eq task m0 j j g d ∧ (g 45 = envW m0 4 + BitVec.ofNat 64 (1536 * j) ∧

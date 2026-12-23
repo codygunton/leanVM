@@ -83,7 +83,7 @@ theorem msg_words {g : Nat → BitVec 64} {d : DataMem} {a : BitVec 64}
     {m : Vertical.Message} (hI : AccInv accFacts g (msgN m.sums))
     (hT : ∀ i (h : i < 12), g (348 + i) = lwk (i % 3) (m.total ⟨i / 3, by omega⟩)) (hB : (g 24).toNat = m.block)
     (hnw : a.toNat + 512 ≤ 2 ^ 64) :
-    MessageAt lanes d a m ∧ UsizeAt d (off a 488) (g 23).toNat := by
+    MessageAt d a m ∧ UsizeAt d (off a 488) (g 23).toNat := by
   have hb' : ∀ q < 62, ∀ (o : Nat) t, o = 8 * q + t → t < 8 →
       d.get? (a + BitVec.ofNat 64 o) = some (Sym.byteOf (g (msgG q)) t) := by
     intro q hq o t ho ht
@@ -137,7 +137,7 @@ theorem msg_words {g : Nat → BitVec 64} {d : DataMem} {a : BitVec 64}
 
 
 /-- **`flush`'s return** to the block current: the new block stored. -/
-theorem r_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem r_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {M : Vertical.Message} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) fr (frP S values ones eq task m0 j M G) g st) :
     Eventually (step1 Host.exe) (fun st => ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bk
@@ -177,8 +177,8 @@ theorem r_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
 
 /-- **The block's test**: the group's block the message's, to the block current; else `flush`, then
 to the block current with the new block. The message there is `preM j`. -/
-theorem t_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sf : Nat} (hF : FlushSpec lanes Sf) (hSf : Sf + 5816 ≤ S)
+theorem t_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
+    {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 5816 ≤ S)
     {j : Nat} {G : Vertical.Group} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) bt
       (fun g d => LP S values ones eq task m0 j j g d ∧ Slots G g) g st) :
@@ -265,16 +265,24 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
       ProverAsm.Commit.X64.toNat_sub_ofNat (n := 8) (by omega)
     refine Eventually.bind (vcall (Sc := Sf) (B := fr) (l := flushLabel)
       (P' := frP S values ones eq task m0 j (Vertical.Message.flush eq (msgAt values ones eq task j)) G)
-      (Pc := FlushPre lanes Sf eq (msgAt values ones eq task j))
-      (Qc := FlushPost lanes Sf eq (msgAt values ones eq task j)) hpre hS hSf
+      (Pc := FlushPre Sf eq (msgAt values ones eq task j))
+      (Qc := FlushPost Sf eq (msgAt values ones eq task j)) hpre hS hSf
       (fun m hm' => hF eq _ m hm') rfl rfl hA (fun h => h.1.1.1) hm hpc hrsp (o := 1792) (n := 480) (by omega)
       ?_ ?_ eFl.1 eFl.2 ?_) fun st2 h => ?_
     · intro hstk hdf hmem
       have hk : ∀ a, inp a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha =>
         hmem a (inp_not_wr hpre (by omega) ha)
-      refine ⟨hstk, by rw [hrdi]; exact hMA, msgAt_block_lt hpre.2.2.1 hpre.2.2.2.2.1
+      have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+      have hr1 : (rspOf st1.data).toNat = (g 21).toNat - 8 := by rw [hrsp, l8]
+      obtain ⟨hnwE, hapE⟩ := splitEq_apart hpre (by omega) (a := g 21 + BitVec.ofNat 64 1792)
+        (by rw [eo]; omega) (by rw [eo]; omega)
+      obtain ⟨htab, haptab⟩ := TaskPre.flush_tables hpre.1 (by simp) (Sf := Sf) hmem hk1 (by rw [hr1]; omega)
+        (by rw [hr1]; omega)
+        (a := g 21 + BitVec.ofNat 64 1792) (by rw [eo]; omega) (by rw [eo]; omega)
+      refine ⟨hstk, by rw [hrdi]; exact hMA, by rw [hrdi, eo]; omega, msgAt_block_lt hpre.2.2.1 hpre.2.2.2.2.1
         (by have := hQ.hi; have : lastG values task ≤ (values.size + 63) / 64 := Nat.min_le_right _ _; omega),
-        ⟨envW m0 1, by rw [hrdi, ← hQ.e23]; exact hE, (splitEq_keep hpre hk).1, fun p ⟨q, hq, hin⟩ hin2 => ?_⟩, ?_⟩
+        ⟨envW m0 1, by rw [hrdi, ← hQ.e23]; exact hE, (splitEq_keep hpre hk).1, hnwE, by rw [hrdi]; exact hapE,
+          fun p ⟨q, hq, hin⟩ hin2 => ?_⟩, ?_, htab, by rw [hrdi]; exact haptab⟩
       · apply inp_not_wr hpre (by omega) ((splitEq_keep hpre hk).2 q p hq hin)
         left
         rw [scratch_iff hpre]
@@ -304,7 +312,7 @@ theorem t_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
         have e := resF_find (12 * kk + 4 * c + q) (by omega)
         rw [show 300 + (12 * kk + 4 * c + q) = 300 + 12 * kk + 4 * c + q by omega] at e
         rw [gC_res e, Env.base_eq h6]
-        apply ProverAsm.Bus.X64.word_of_bytes
+        apply ProverAsm.Commit.X64.word_of_bytes
         intro t ht
         have := hw ⟨c, hc⟩ ⟨q, hq⟩ t ht
         simp only [off] at this

@@ -9,7 +9,7 @@ public import ProverAsm.Heavy
 # `vertical::message`'s task's contract
 
 `vmessage_spec`: the ingested `vertical::message::{closure#0}` placed on the host meets
-`VMessageSpec lanes S`, given `memcpy`'s contract with `Sm` bytes of stack, `flush`'s with `Sf`, and
+`VMessageSpec S`, given `memcpy`'s contract with `Sm` bytes of stack, `flush`'s with `Sf`, and
 `Sm + 5816`, `Sf + 5816` bytes for the task. The loop's cuts as a table (`Pt`, kind `c` at group
 `j`), each step strictly decreasing `μ`: `2 ^ 64 + 16` per group left, within a group a rank per cut
 (the probe's by its range, ghost 41). The exit closes with the task's message (`messageTask_eq`).
@@ -68,8 +68,8 @@ variable [Host] {k S Sm Sf : Nat} {values : Array E} {ones : List (Nat × Nat)} 
   {inp : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **Each cut's step**: to the contract's return or a stop, or to a cut of smaller measure. -/
-theorem pt_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
-    (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S) (hF : FlushSpec lanes Sf) (hSf : Sf + 5816 ≤ S)
+theorem pt_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
+    (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S) (hF : FlushSpec Sf) (hSf : Sf + 5816 ≤ S)
     (c j : Nat) (g : Nat → BitVec 64) (st : MachineState) (h : Pt k S values ones eq task m0 c j g st) :
     Eventually (step1 Host.exe) (fun st' => Done S values ones eq task m0 st' ∨
       ∃ c' j' g', Pt k S values ones eq task m0 c' j' g' st' ∧
@@ -134,7 +134,7 @@ theorem pt_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq 
 /-- **`vertical::message`'s task meets its contract**, with `memcpy`'s contract for `Sm` bytes of
 stack, `flush`'s for `Sf`, and `Sm + 5816`, `Sf + 5816` bytes for the task. -/
 theorem vmessage_spec (hp : Placed code k) (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S)
-    (hF : FlushSpec lanes Sf) (hSf : Sf + 5816 ≤ S) : VMessageSpec lanes S := by
+    (hF : FlushSpec Sf) (hSf : Sf + 5816 ≤ S) : VMessageSpec S := by
   intro values ones eq task inputs m0 hpre
   have hS : 5816 ≤ S := by omega
   have hl : Kraken.label! vMessageLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl

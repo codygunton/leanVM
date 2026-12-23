@@ -10,7 +10,8 @@ gives by construction:
 
 - the identity's runs, and those coarsened, are sorted (`sorted_identity`): the runs the leaves
   hold are, and `coarsen` keeps them so (`sorted_coarsen`);
-- a `SplitEq` that `SplitEq::new` builds over at least three variables has `3 ≤ loBits < 67` and its
+- a `SplitEq` that `SplitEq::new` builds over at least three variables has `3 ≤ loBits < 67`, its
+  `lo8` covers any groups' low indices (`LoFits.of_new`), and its
   `hi` table covers every block of groups the vertical kernels flush (`splitEq_shape`).
 -/
 
@@ -45,6 +46,23 @@ theorem splitEq_shape {vars : List LeanVM.Parameters.E} (h3 : 3 ≤ vars.length)
   have hX := Nat.mul_pos hp hq
   generalize 2 ^ (L - 3) * 2 ^ (vars.length - L) = X at hG hX ⊢
   omega
+
+/-- **`SplitEq::new`'s `lo8` covers any groups' low indices** (`LoFits`): over at least three
+variables, `lo` has `2^loBits` entries, `loBits ≥ 3`. Below three variables `loBits` is their count and
+`lo8` is empty, so `LoFits` holds only of no groups. -/
+theorem LoFits.of_new {vars : List LeanVM.Parameters.E} (h3 : 3 ≤ vars.length) (G : Nat) :
+    LoFits (SplitEq.new vars) G := by
+  have hlo := SplitEq.three_le_loBits h3
+  have hs : (SplitEq.new vars).lo.size = 2 ^ (SplitEq.new vars).loBits := by
+    have hle := SplitEq.loBits_le vars
+    simp only [SplitEq.new, size_eqTable, List.length_take] at hle ⊢
+    rw [Nat.min_eq_left hle]
+  unfold LoFits
+  rw [hs]
+  generalize (SplitEq.new vars).loBits = L at hlo ⊢
+  rw [show 2 ^ L = 2 ^ (L - 3) * 8 by rw [show (8 : Nat) = 2 ^ 3 from rfl, ← Nat.pow_add]; congr 1; omega,
+    Nat.mul_div_cancel _ (by decide)]
+  exact Nat.min_le_right _ _
 
 end
 

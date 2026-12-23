@@ -82,7 +82,7 @@ theorem msgAt_first {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   rfl
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 theorem g0_17 : g0 m0 17 = rspOf m0 - BitVec.ofNat 64 48 := by
@@ -109,12 +109,12 @@ theorem entry_regions {d : MachineData} :
   rfl
 
 /-- A range of a label region. -/
-theorem lab_inK (hpre : VMessagePre R S values ones eq task inp m0) {x : BitVec 64 × Nat} (hx : x ∈ labRs)
+theorem lab_inK (hpre : VMessagePre S values ones eq task inp m0) {x : BitVec 64 × Nat} (hx : x ∈ labRs)
     {len : Nat} (hl : len ≤ x.2) : InK S inp (outs m0) labRs m0 .rd x.1 len :=
   inK_lab (labs_ok hpre) hx le_rfl (by omega)
 
 /-- **The entry's regions are of their kinds** (`entryKs`). -/
-theorem entry_inK (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) :
+theorem entry_inK (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) :
     ∀ r b len, (entryT.envAt k (g0 m0) m0).regions[r]? = some (b, len) →
       InK S inp (outs m0) labRs m0 (entryKs.getD r .frm) b len ∧ 0 < len := by
   intro r b len h
@@ -148,7 +148,7 @@ theorem entry_inK (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
   | _ + 6, h => cases h
 
 /-- **At the entry.** -/
-theorem entry_at (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) :
+theorem entry_at (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) :
     At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) entryT (fun _ d => d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hL := labs_ok hpre
@@ -201,12 +201,12 @@ theorem entry_at (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 �
     rw [hv, hb1]
     obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hbyte
     obtain ⟨htab, -⟩ := hpre.1.2.2.2.1
-    rw [(htab (".LCPI396_0", reduceNibbles ++ reduceNibbles) (consts_ok _ (by simp [consts])).1).1 _ hlt, heq]
+    rw [(htab (".LCPI396_0", reduceNibbles ++ reduceNibbles) (consts_ok _ (by simp [consts])).1).1.1 _ hlt, heq]
     rfl
 
 /-- **The environment's word `j`, loaded** from region `r` (the environment's block), in a memory
 that agrees with the entry's on the inputs. -/
-theorem env_load (hpre : VMessagePre R S values ones eq task inp m0) {env : Env}
+theorem env_load (hpre : VMessagePre S values ones eq task inp m0) {env : Env}
     (hk : ∀ a, inp a → env.mem0.get? a = m0.dmem.get? a) {r : Nat} (hb : env.base r = reg m0 .rsi) {j n : Nat}
     (hj : j < 6) (hu : UsizeAt m0.dmem (off (reg m0 .rsi) (8 * j)) n) : env.load r (8 * j) 8 = BitVec.ofNat 64 n := by
   have hw := within_sub (envblk hpre).2.2 (o := 8 * j) (len := 8) (by omega)
@@ -217,7 +217,7 @@ theorem env_load (hpre : VMessagePre R S values ones eq task inp m0) {env : Env}
   exact ⟨hu.1, bytesAt_keep hu.2 fun i hi => hk _ (hw i (by omega))⟩
 
 /-- The environment's pointer word `j`, loaded: `envW m0 j`. -/
-theorem env_ptr (hpre : VMessagePre R S values ones eq task inp m0) {env : Env}
+theorem env_ptr (hpre : VMessagePre S values ones eq task inp m0) {env : Env}
     (hk : ∀ a, inp a → env.mem0.get? a = m0.dmem.get? a) {r : Nat} (hb : env.base r = reg m0 .rsi) {j : Nat}
     (hj : j < 6) {p : BitVec 64} (hp : PtrAt m0.dmem (off (reg m0 .rsi) (8 * j)) p) :
     env.load r (8 * j) 8 = envW m0 j := by
@@ -225,17 +225,17 @@ theorem env_ptr (hpre : VMessagePre R S values ones eq task inp m0) {env : Env}
   exact (ProverAsm.Bus.X64.FoldWindow.ptr_word hp).symm
 
 /-- The local area's base and the table's alignment, from `Bs`. -/
-theorem bs_baseG (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
+theorem bs_baseG (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) : BaseG g := by
   have hlt := locTop_le hpre hS
   obtain ⟨htab, -⟩ := hpre.1.2.2.2.1
-  have htal := (htab (".LCPI396_0", reduceNibbles ++ reduceNibbles) (consts_ok _ (by simp [consts])).1).2.2
+  have htal := (htab (".LCPI396_0", reduceNibbles ++ reduceNibbles) (consts_ok _ (by simp [consts])).1).1.2
   refine ⟨hB.ret, by rw [hB.loc]; omega, ?_⟩
   rw [hB.tab]
   simpa [tableAlign] using htal
 
 /-- `Bs` at `f`: the local area's base the realigned RSP less 5696. -/
-theorem en_bs (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {d : MachineData}
+theorem en_bs (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {d : MachineData}
     (hdf : d.df = false) (hmem : SameOutside m0.dmem d.dmem (Wr S m0)) :
     Bs S m0 (gOf σF (entryT.envAt k (g0 m0) m0)) d := by
   have hlt := locTop_le hpre hS
@@ -257,7 +257,7 @@ theorem en_bs (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
 
 /-- **The prologue** to `f`: the frame pushed, RSP realigned, the local area and the return slot new
 on the stack, the groups' count's word and the `SplitEq`'s header new read-only regions. -/
-theorem en_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) :
+theorem en_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) f (PF S m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
@@ -350,7 +350,7 @@ theorem en_step (hp : Placed code k) (hpre : VMessagePre R S values ones eq task
 
 /-- At `f`: the environment's block, the groups' count's word and the `SplitEq`'s header as regions
 2, 8 and 9; RDX the task. -/
-theorem f_env (hpre : VMessagePre R S values ones eq task inp m0) {g : Nat → BitVec 64} {d : MachineData}
+theorem f_env (hpre : VMessagePre S values ones eq task inp m0) {g : Nat → BitVec 64} {d : MachineData}
     (hf : Fixed m0 48 g) (h36 : g 36 = envW m0 0) (h23 : g 23 = envW m0 1) :
     (f.envAt k g d).base 2 = reg m0 .rsi ∧ (f.envAt k g d).base 8 = envW m0 0 ∧
       (f.envAt k g d).base 9 = envW m0 1 ∧ g 3 = BitVec.ofNat 64 task := by
@@ -361,7 +361,7 @@ theorem f_env (hpre : VMessagePre R S values ones eq task inp m0) {g : Nat → B
   · rw [show g 3 = reg m0 .rdx from hf.regs .rdx, ofNat_toNat64 (reg m0 .rdx), hpre.2.1]
 
 /-- The task's first group and last at `f`. -/
-theorem f_first (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
+theorem f_first (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) (hf : Fixed m0 48 g) (h36 : g 36 = envW m0 0) (h23 : g 23 = envW m0 1) :
     firstS.eval (f.envAt k g d) = BitVec.ofNat 64 (task * 32) ∧
       lastS.eval (f.envAt k g d) = BitVec.ofNat 64 (lastG values task) := by
@@ -387,7 +387,7 @@ theorem f_first (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 �
   split <;> rename_i h <;> simp only [decide_eq_true_eq] at h <;> congr 1 <;> omega
 
 /-- R13 at the first group. -/
-theorem f_r13 (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
+theorem f_r13 (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) (hf : Fixed m0 48 g) (h36 : g 36 = envW m0 0) (h23 : g 23 = envW m0 1) :
     r13S.eval (f.envAt k g d) = envW m0 4 + BitVec.ofNat 64 (1536 * (task * Vertical.TASK) + 1360) := by
   obtain ⟨hb2, -, -, e3⟩ := f_env (k := k) (d := d) hpre hf h36 h23
@@ -410,7 +410,7 @@ theorem f_r13 (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤
   ring
 
 /-- **The loop's words at the first group**: `LoopQ` under the edge from `f`. -/
-theorem f_loopQ (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
+theorem f_loopQ (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) (hf : Fixed m0 48 g) (h36 : g 36 = envW m0 0) (h23 : g 23 = envW m0 1) :
     LoopQ values ones eq task m0 (task * Vertical.TASK) (msgAt values ones eq task (task * Vertical.TASK))
       (gOf (σAt wFt.S1 lc 23) (f.envAt k g d)) := by
@@ -470,7 +470,7 @@ theorem f_acc {env : Env} :
   exact (ProverAsm.Bus.X64.Products.Closure.lwk_zero _).symm
 
 /-- **From `f` to the loop's body** at the task's first group: `LP` with `Message::new`. -/
-theorem ft_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem ft_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) f (PF S m0) g st) :
     Eventually (step1 Host.exe)

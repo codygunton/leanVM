@@ -81,19 +81,19 @@ theorem base_get {c : Cut2} {rs : List (Nat × Nat)} (hc : c.rs.take rs.length =
   exact ⟨h.1.symm, h.2.symm⟩
 
 section
-variable [Host] {R : LaneReps} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
-theorem labs_ok (hpre : VMessagePre R S values ones eq task inp m0) : LabsOk S (outs m0) m0 labRs :=
+theorem labs_ok (hpre : VMessagePre S values ones eq task inp m0) : LabsOk S (outs m0) m0 labRs :=
   TaskPre.labsOk hpre.1 (by simp) (by simp) consts_ok
 
 /-- The environment at the entry. -/
-theorem env_m0 (hpre : VMessagePre R S values ones eq task inp m0) :
-    VMessageEnvAt R inp m0.dmem (reg m0 .rsi) values ones eq :=
+theorem env_m0 (hpre : VMessagePre S values ones eq task inp m0) :
+    VMessageEnvAt inp m0.dmem (reg m0 .rsi) values ones eq :=
   TaskPre.env hpre.1
 
 /-- The environment's block: not wrapping, data memory, within the bytes the task reads. -/
-theorem envblk (hpre : VMessagePre R S values ones eq task inp m0) :
+theorem envblk (hpre : VMessagePre S values ones eq task inp m0) :
     NoWrap (reg m0 .rsi) 48 ∧ Mapped m0.dmem (reg m0 .rsi) 48 ∧ Within inp (reg m0 .rsi) 48 := by
   obtain ⟨g, e, op, vp, hg, he, hop, hnw, -, hl, hvp, hvs, -, -, -, -, hw, -, -, -⟩ := env_m0 hpre
   refine ⟨hnw, ?_, hw⟩
@@ -107,7 +107,7 @@ theorem envblk (hpre : VMessagePre R S values ones eq task inp m0) :
     | 4, _ => ⟨_, hvp⟩
     | 5, _ => ⟨_, hvs⟩
 
-theorem scratch_iff (hpre : VMessagePre R S values ones eq task inp m0) {a : BitVec 64} :
+theorem scratch_iff (hpre : VMessagePre S values ones eq task inp m0) {a : BitVec 64} :
     scratch m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
   have := TaskPre.stack hpre.1
   unfold scratch
@@ -115,7 +115,7 @@ theorem scratch_iff (hpre : VMessagePre R S values ones eq task inp m0) {a : Bit
   omega
 
 /-- An input byte is in no range the task may change. -/
-theorem inp_not_wr (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S) {a : BitVec 64}
+theorem inp_not_wr (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) {a : BitVec 64}
     (h : inp a) : ¬Wr S m0 a := by
   obtain ⟨h1, -, h3⟩ := TaskPre.inp_off hpre.1 hS h
   rintro (h' | h')
@@ -124,27 +124,27 @@ theorem inp_not_wr (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 
     omega
   · exact h3 h'
 
-theorem g17_toNat (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S)
+theorem g17_toNat (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) : (g 17).toNat = (rspOf m0).toNat - 48 := by
   rw [show g 17 = rspOf m0 - BitVec.ofNat 64 48 by rw [← hf.base, BitVec.add_sub_cancel]]
   exact TaskPre.rsp_sub_toNat hpre.1 hS
 
 /-- `locTop` against the stack. -/
-theorem locTop_le (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) :
+theorem locTop_le (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) :
     (rspOf m0).toNat - 48 - 63 ≤ locTop m0 ∧ locTop m0 ≤ (rspOf m0).toNat - 48 ∧ locTop m0 % 64 = 0 ∧
       (rspOf m0).toNat - S + 5704 ≤ locTop m0 := by
   have := (TaskPre.stack hpre.1).1
   unfold locTop
   omega
 
-theorem g22_toNat (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
+theorem g22_toNat (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) : (g 22).toNat = locTop m0 - 5704 := by
   have := locTop_le hpre hS
   rw [hB.ret, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [hB.loc]; omega), hB.loc]
   omega
 
 /-- **The base regions are of their kinds** (`ksB`). -/
-theorem base_inK (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem base_inK (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) (hf : Fixed m0 48 g) {c : Cut2}
     (hc : c.rs.take 8 = baseRs) :
     ∀ j < 8, ∀ b len, (c.regions g)[j]? = some (b, len) →
@@ -195,7 +195,7 @@ theorem base_inK (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 
     exact ⟨inK_loc hpre.1 (by omega) (by rw [t22]; omega) (by rw [t22]) (by rw [t22]; omega), by decide⟩
 
 /-- A leaf's writes, in the ranges `lim` (`limOk`), are in `Wr`. -/
-theorem lim_wr (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem lim_wr (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {A : Cut2} (hA : A.rs.take 8 = baseRs) {g : Nat → BitVec 64} {d : MachineData}
     (hB : Bs S m0 g d) (hf : Fixed m0 48 g) {lim : List (Nat × Nat × Nat)} (hlim : limOk lim = true)
     {a : BitVec 64} (h : InLim (A.envAt k g d) lim a) : Wr S m0 a := by
@@ -241,7 +241,7 @@ theorem load_usize {env : Env} {rr o n : Nat} (hu : UsizeAt env.mem0 (env.base r
   rfl
 
 /-- **A word of an input, loaded at a cut**: the entry's, while `Bs` holds. -/
-theorem load_inp (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S)
+theorem load_inp (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
     {rr o : Nat} {a : BitVec 64} (ha : env.base rr + BitVec.ofNat 64 o = a) (hw : Within inp a 8) {n : Nat}
     (hu : UsizeAt m0.dmem a n) : env.load rr o 8 = BitVec.ofNat 64 n := by
@@ -265,14 +265,14 @@ theorem base_alias {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) 
     show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **The local area's and the table's alignment** at a cut with the base regions, `Bs` holding. -/
-theorem base_bounds (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem base_bounds (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {B : Cut2} (hBr : B.rs.take 8 = baseRs) :
     ∀ q ∈ alignB, (q.1.eval (B.envAt k g d)).toNat < q.2 := by
   intro q hq
   have hlt := locTop_le hpre hS
   obtain ⟨htab, -⟩ := hpre.1.2.2.2.1
   have htal := (htab (".LCPI396_0", reduceNibbles ++ reduceNibbles)
-    (consts_ok _ (by simp [consts])).1).2.2
+    (consts_ok _ (by simp [consts])).1).1.2
   have htal' : (Kraken.label! ".LCPI396_0").toBitVec.toNat % 32 = 0 := by
     simpa [tableAlign] using htal
   have hal' : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).base r = b → b.toNat % 2 ^ n = 0 → n ≤ 6 →
@@ -299,7 +299,7 @@ theorem base_bounds (hpre : VMessagePre R S values ones eq task inp m0) (hS : 58
 /-- **A leaf at the next cut**, `Bs` carried: the ghosts 18 to 22 kept, the leaf's writes in `Wr`,
 the new regions (from 8 on) of the kinds `ks`. The writes' ranges `lim` are the base regions'
 (`limB`, checked) and the others' (`limX`, in `Wr` and `B`'s dirty ranges by the caller). -/
-theorem fstep (hpre : VMessagePre R S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem fstep (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {A B : Cut2} {P Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) A P g st)
     (hP : P g st.data → Bs S m0 g st.data)

@@ -83,7 +83,7 @@ variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : Sp
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- **A `w`-byte load of a `usize`** of the task's input, below `2 ^ (8 w)`, while `Bs` holds. -/
-theorem loadW_inp {R : LaneReps} (hpre : VMessagePre R S values ones eq task inp m0) (hS : 48 ≤ S)
+theorem loadW_inp (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
     {rr o : Nat} {a : BitVec 64} (ha : env.base rr + BitVec.ofNat 64 o = a) (hw : Within inp a 8) {n w : Nat}
     (hu : UsizeAt m0.dmem a n) (hw8 : w ≤ 8) (hn : n < 2 ^ (8 * w)) : env.load rr o w = BitVec.ofNat 64 n := by
@@ -99,7 +99,7 @@ theorem loadW_inp {R : LaneReps} (hpre : VMessagePre R S values ones eq task inp
   exact Nat.mod_eq_of_lt hn
 
 /-- **The shift** at a cut with the `SplitEq`'s header as region 8. -/
-theorem shS_eval (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 48 ≤ S)
+theorem shS_eval (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem)
     (hb8 : env.base 8 = envW m0 1) : shS.eval env = BitVec.ofNat 64 (shiftOf eq) := by
   obtain ⟨-, -, h72, -⟩ := eq8_facts hpre
@@ -182,7 +182,7 @@ theorem word_of_esAt {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a x
     (he : e < xs.length) (hc : c < 3) :
     word d (a + BitVec.ofNat 64 (24 * e + 8 * c)) = lwk c xs[e] := by
   rw [lwk_eq hc]
-  apply ProverAsm.Bus.X64.word_of_bytes
+  apply ProverAsm.Commit.X64.word_of_bytes
   intro t ht
   have hl : (xs.flatMap E.toBytes).length = 24 * xs.length :=
     ProverAsm.Bus.X64.ProductsInto.flatMap_length_uniform _ ProverAsm.Bus.X64.ProductsInto.E.toBytes_length xs
@@ -213,7 +213,7 @@ theorem vecE_keep {d : DataMem} (hk : ∀ a, inp a → d.get? a = m0.dmem.get? a
 
 /-- **The `SplitEq` for `flush`**, in any memory that agrees with the entry's on the inputs: at the
 environment's word 1, its `hi` buffer among the inputs. -/
-theorem splitEq_keep (hpre : VMessagePre lanes S values ones eq task inp m0) {d : DataMem}
+theorem splitEq_keep (hpre : VMessagePre S values ones eq task inp m0) {d : DataMem}
     (hk : ∀ a, inp a → d.get? a = m0.dmem.get? a) :
     SplitEqAt d (envW m0 1) eq ∧ ∀ q p, VecEAt d (off (envW m0 1) 24) q eq.hi.toList →
       InRange q (24 * eq.hi.size) p → inp p := by
@@ -240,6 +240,28 @@ theorem splitEq_keep (hpre : VMessagePre lanes S values ones eq task inp m0) {d 
   rw [inRange_iff (by omega)] at hin
   obtain ⟨i, hi, rfl⟩ := addr_of_range hin.1 hin.2
   exact hwh i (by simpa using hi)
+
+/-- **The `SplitEq`'s 80 bytes for `flush`**: not wrapping, apart from a `Message` on the task's
+stack at `a`. -/
+theorem splitEq_apart (hpre : VMessagePre S values ones eq task inp m0) (hS : 48 ≤ S) {a : BitVec 64}
+    (ha1 : (rspOf m0).toNat - S ≤ a.toNat) (ha2 : a.toNat + 480 ≤ (rspOf m0).toNat) :
+    NoWrap (envW m0 1) 80 ∧ ∀ p, InRange (envW m0 1) 80 p → ¬ InRange a 480 p := by
+  obtain ⟨g, e, op, vp, -, he, -, -, -, -, -, -, -, hsp, -, -, -, -, -, -⟩ := env_m0 hpre
+  have h1 : envW m0 1 = e := ProverAsm.Bus.X64.FoldWindow.ptr_word he
+  have hw := eqh_within hpre
+  rw [h1] at hw ⊢
+  have hnw : NoWrap e 80 := hsp.2.1
+  refine ⟨hnw, fun p hp hpa => ?_⟩
+  unfold NoWrap at hnw
+  rw [inRange_iff (by omega)] at hp
+  obtain ⟨i, hi, rfl⟩ := addr_of_range hp.1 hp.2
+  have hwi := hw i hi
+  simp only [off] at hwi
+  apply inp_not_wr hpre hS hwi
+  left
+  rw [scratch_iff hpre]
+  rw [inRange_iff (by have := TaskPre.stack hpre.1; omega)] at hpa
+  omega
 
 end
 

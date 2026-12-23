@@ -46,11 +46,11 @@ theorem rms_witness :
 theorem vmsg_witness :
     let y := yS 128 4
     y.stride = 128 ∧ y.k = 4 ∧ 24 * (#[] : Array E).size < 2 ^ 63 ∧
-      EqFits eq0 (((#[] : Array E).size + 63) / 64) ∧ Sorted [] ∧
+      EqFits eq0 (((#[] : Array E).size + 63) / 64) ∧ Sorted [] ∧ LoFits eq0 (((#[] : Array E).size + 63) / 64) ∧
       (y.Inv dS ∧ RodataIn dS ∧ Reads inS PS dS ∧
         (∀ p, inS p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ False) ∧ (∀ p, False → ¬ y.Slots p) ∧
         ∀ p, inS p ∨ False → (dS.get? p).isSome) :=
-  ⟨rfl, rfl, by decide, by unfold EqFits eq0; decide, sorted_nil,
+  ⟨rfl, rfl, by decide, by unfold EqFits eq0; decide, sorted_nil, by unfold LoFits eq0; decide,
     slot_inv (by decide) (by decide) fun _ h ↦ h.elim⟩
 
 /-- **`fold_and_message_scalar`'s job**: one row of eight scalars, one pair, its output at

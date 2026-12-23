@@ -64,7 +64,7 @@ variable [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : Sp
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
 /-- A byte of a label region is not one the task may change. -/
-theorem lab_not_wr (hpre : VMessagePre lanes S values ones eq task inp m0) {x : BitVec 64 × Nat}
+theorem lab_not_wr (hpre : VMessagePre S values ones eq task inp m0) {x : BitVec 64 × Nat}
     (hx : x ∈ labRs) {i : Nat} (hi : i < x.2) : ¬Wr S m0 (x.1 + BitVec.ofNat 64 i) := by
   obtain ⟨hnw, -, hap, hout⟩ := labs_ok hpre x hx
   have hst := TaskPre.stack hpre.1
@@ -83,14 +83,14 @@ theorem lab_not_wr (hpre : VMessagePre lanes S values ones eq task inp m0) {x : 
     omega
 
 /-- **The padding's words**: `F192::ONE`'s limbs, the constant's words read while `Bs` holds. -/
-theorem pad_eval (hpre : VMessagePre lanes S values ones eq task inp m0) {g : Nat → BitVec 64}
+theorem pad_eval (hpre : VMessagePre S values ones eq task inp m0) {g : Nat → BitVec 64}
     {d : MachineData} (hB : Bs S m0 g d) {env : Env} (h0 : env.mem0 = d.dmem) (hb5 : env.base 5 = g 20)
     {c : Nat} (hc : c < 3) : (padS c).eval env = lwk c (1 : E) := by
   obtain ⟨o0, o1, o2⟩ := one_limbs
   have hx : ((Kraken.label! oneLabel).toBitVec, (wordsLE [1, 0, 0]).length) ∈ labRs :=
     List.mem_append_right _ (List.mem_map.mpr ⟨(oneLabel, wordsLE [1, 0, 0]), by simp [consts], rfl⟩)
   obtain ⟨htab, -⟩ := hpre.1.2.2.2.1
-  have hby := (htab (oneLabel, wordsLE [1, 0, 0]) (consts_ok _ (by simp [consts])).1).1
+  have hby := (htab (oneLabel, wordsLE [1, 0, 0]) (consts_ok _ (by simp [consts])).1).1.1
   have hlen : (wordsLE [1, 0, 0]).length = 24 := by decide
   have L : ∀ w < 2, env.load 5 (8 * w) 8 = BitVec.ofNat 64 (if w = 0 then 1 else 0) := fun w hw => by
     apply ProverAsm.Bus.X64.ProductsInto.Kernel.load_of_byteOf
@@ -109,7 +109,7 @@ theorem pad_eval (hpre : VMessagePre lanes S values ones eq task inp m0) {g : Na
     rw [o2]
 
 /-- **The group past the table**: padded, its rows in the table copied, to `pc`. -/
-theorem g_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem g_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {Sm : Nat} (hcpy : MemcpySpec Sm) (hSm : Sm + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) gp
       (fun g d => LP S values ones eq task m0 j j g d ∧ ((g 46).toNat = 64 * j ∧ values.size < 64 * j + 64 ∧
@@ -313,7 +313,7 @@ theorem g_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq t
             hpad1 e he c hc t ht, Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega), Option.getD_none]
 
 /-- **The padded copy** to the block's test: the slots' lanes are the group's. -/
-theorem c_step (hp : Placed code k) (hpre : VMessagePre lanes S values ones eq task inp m0) (hS : 5816 ≤ S)
+theorem c_step (hp : Placed code k) (hpre : VMessagePre S values ones eq task inp m0) (hS : 5816 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) pc
       (fun g d => LP S values ones eq task m0 j j g d ∧
