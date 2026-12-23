@@ -136,8 +136,8 @@ theorem over_loads {g : Nat → BitVec 64} {st : MachineState}
 variable {ip : Nat} {regsp : List (Reg64 × Sym)} {wsp : List Write}
 
 /-- **The overlay cell's cut to the pending count's room**, the pending counts not full: the
-overlay cell's count raised. -/
-theorem over_pend (B : r.BPre c)
+overlay cell's count raised, spilled to the frame's `o` (`32(%rsp)` by default). -/
+theorem over_pend (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st) {S : SState}
@@ -145,8 +145,11 @@ theorem over_pend (B : r.BPre c)
     (hc : CondsOk ((overOf D io regs ws ret).envAt k g st.data)
       [((SBool.cmp .eq .W64 (.load 1 64 8) (.load 1 48 8)).not, true)])
     (hpc : st'.pc = Host.addrOf (k + ip))
-    (hok : EdgeChk σPend (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S limOver = true)
-    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i')) :
+    (hok : EdgeChk σPend (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S (limOverAt o fl) =
+      true)
+    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i'))
+    (ho : o + 8 ≤ 1160 := by decide)
+    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil) :
     r.At k (pendOf D ip regsp wsp) (r.qPend c)
       (gOf σPend ((overOf D io regs ws ret).envAt k g st.data)) st' := by
   have P := B.pre
@@ -159,14 +162,16 @@ theorem over_pend (B : r.BPre c)
   have h3 : ((overOf D io regs ws ret).envAt k g st.data).regions[3]? = some (g 23, 32) := by
     rw [hreg]; rfl
   have H1 := count_over B hA hS hi hf hkey h23 hown hm (FrameAddress.edgeOk2_lim hok)
-    (by decide) hw
+    (limOverAt_cls ho hfl) hw
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
   have hSeg : r.Seg σc (hc'.setOver i { x0 r.s c with count := (x0 r.s c).count + 1 })
       (sC r.s c) tbc st'.data :=
-    leaf_seg (sc' := sC r.s c) P hrs hrspA hA hS hm hok (by decide)
+    leaf_seg (sc' := sC r.s c) P hrs hrspA hA hS hm hok (limOk_overAt ho hfl)
       (fun a ha ↦ by
         obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
-        have hq' : q = (3, 24, 28) := by simpa [limOver] using hq
+        have hq' : q = (3, 24, 28) := by
+          obtain ⟨hq, h3⟩ := List.mem_filter.1 hq
+          exact limOverAt_high hfl hq (by simpa using h3)
         subst hq'
         rw [h3] at hb
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
@@ -185,8 +190,10 @@ theorem over_pend (B : r.BPre c)
       ⟨σc, _, tbc, hSeg, by simp at hcond; show _ < hc'.x.pending.cap.toNat; omega⟩, l1, l2⟩
 
 /-- **The overlay cell's cut to the pending count's room**, the pending counts full: the overlay
-cell's count raised, then `grow_one<(u8, u32)>`, or a stop entry in it. -/
-theorem over_grow (B : r.BPre c) (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
+cell's count raised (spilled to the frame's `o`), then `grow_one<(u8, u32)>`, or a stop entry in
+it. -/
+theorem over_grow (B : r.BPre c) {o : Nat} {fl : List (Nat × Nat × Nat)}
+    (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLabel 8 4 r.c.rt r.c.S)
     (hrspA : (overOf D io regs ws ret).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : r.At k (overOf D io regs ws ret) (r.qOver c) g st) {S : SState}
@@ -194,14 +201,17 @@ theorem over_grow (B : r.BPre c) (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLab
     (hpc : Stop.Ok ((overOf D io regs ws ret).envAt k g st.data) k st1
       (.call Arith.Reads.RC.pendGrowLabel ip))
     (hcall : callOk2 σPend [] [] (overOf D io regs ws ret) (pendOf D ip regsp wsp) 3 S
-      ((0, 0, 8) :: limOver) climOverGrow [] = true)
-    (hwl : writesWithin S ((0, 0, 8) :: limOver) = true)
-    (hcov : (low ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOver ++ climOverGrow)).all
+      ((0, 0, 8) :: limOverAt o fl) climOverGrow [] = true)
+    (hwl : writesWithin S ((0, 0, 8) :: limOverAt o fl) = true)
+    (hcov : (low ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o fl ++
+      climOverGrow)).all
       (covered σPend [] (overOf D io regs ws ret) (pendOf D ip regsp wsp)) = true)
     (hhb : highBorn (overOf D io regs ws ret)
-      ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOver ++ climOverGrow) = true)
+      ((overOf D io regs ws ret).dirty ++ (0, 0, 8) :: limOverAt o fl ++ climOverGrow) = true)
     (hrdi : S.reg .rdi = some (.ptr 1 48)) (hrsp1 : S.reg .rsp = some (.ptr 0 0))
-    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i')) :
+    (hw : ∀ i' < 4, findWrite 3 (24 + i') S.mem = some (cntS, i'))
+    (ho : o + 8 ≤ 1160 := by decide)
+    (hfl : FrameLim fl := by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.FrameLim.nil) :
     Eventually (step1 Host.exe) (fun st2 ↦
       r.At k (pendOf D ip regsp wsp) (r.qPend c)
         (gC σPend [] [] ((overOf D io regs ws ret).envAt k g st.data) st2.data) st2 ∨
@@ -215,7 +225,7 @@ theorem over_grow (B : r.BPre c) (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLab
     rw [hreg]; rfl
   have h3 : ((overOf D io regs ws ret).envAt k g st.data).regions[3]? = some (g 23, 32) := by
     rw [hreg]; rfl
-  have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (by decide) hw
+  have H1 := count_over B hA hS hi hf hkey h23 hown hm hwl (limOverAt_cls0 ho hfl) hw
   obtain ⟨eo, eg⟩ := sC_own_g r.s c
   obtain ⟨l1, l2, -, -⟩ := over_loads hA hS
   have hnw3 : NoWrap (g 23) 32 := hA.wf.noWrap 3 _ _ h3
@@ -228,10 +238,14 @@ theorem over_grow (B : r.BPre c) (hG : GrowOneSpecFor Arith.Reads.RC.pendGrowLab
     rfl
   refine callSeg (sc1 := sC r.s c) (sc' := sC r.s c) (ret := fun _ h' _ ↦ GrownVec .pending
       (hc'.setOver i { x0 r.s c with count := (x0 r.s c).count + 1 }) (sC r.s c).seg h')
-    P hrs hrspA hA hS hm hpc rfl hcall hrsp1 (by decide)
+    P hrs hrspA hA hS hm hpc rfl hcall hrsp1 (limOk_overAt0 ho hfl)
     (fun a ha ↦ by
       obtain ⟨q, hq, b, sz, hb, hlo, hhi⟩ := ha
-      have hq' : q = (3, 24, 28) := by simpa [limOver] using hq
+      have hq' : q = (3, 24, 28) := by
+        obtain ⟨hq, h3⟩ := List.mem_filter.1 hq
+        rcases List.mem_cons.1 hq with rfl | hq
+        · simp at h3
+        · exact limOverAt_high hfl hq (by simpa using h3)
       subst hq'
       rw [h3] at hb
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
@@ -312,28 +326,33 @@ theorem pend_store (B : r.BPre c) (hrspA : (pendOf D ip regsp wsp).S.reg .rsp = 
   exact congrArg _ (mul8_ofNat _)
 
 /-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,
-`bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. -/
-theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)} {wss : List Write}
+`bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. The count's cell is the
+low 32 bits of `x` (`trunc32 x` stored); `nbump`'s byte any `nb` of its value. -/
+theorem pend_tag_b (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+    {wss wst : List Write}
     (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : r.At k (pendSOf D is regss wss) (r.qPendS c) g st) {S : SState}
     (hm : Match ((pendSOf D is regss wss).envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + it))
     (hok : EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] (pendSOf D is regss wss)
-      (tagOf D it regt) 3 S limPendS = true)
+      (tagOf D it regt wst) 3 S limPendS = true)
     (hwl : ∀ i < 8, findWrite 1 (64 + i) S.mem = some (.bin .add .W64 (.var 36) (.lit 1), i))
-    (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem =
-      some (.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37)), i))
-    (hwc : ∀ i < 4, findWrite 3 (4 + i) S.mem = some (.un .trunc .W32 (.var 30), i))
+    {nb : Sym} (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem = some (nb, i))
+    (hnbE : ∀ b, (Sym.var 37).eval ((pendSOf D is regss wss).envAt k g st.data) =
+      BitVec.ofNat 64 b → b < 2 ^ 8 → nb.eval ((pendSOf D is regss wss).envAt k g st.data) =
+        BitVec.ofNat 64 b)
+    {x : Sym} (hwc : ∀ i < 4, findWrite 3 (4 + i) S.mem = some (.un .trunc .W32 x, i))
+    (hx : Sym.low .W32 (x.eval ((pendSOf D is regss wss).envAt k g st.data)) = BitVec.ofNat 32 c)
     (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i)) :
-    r.At k (tagOf D it regt) (r.qTag c)
+    r.At k (tagOf D it regt wst) (r.qTag c)
       (gOf [(40, .bin .add .W64 (.var 36) (.lit 1))] ((pendSOf D is regss wss).envAt k g st.data))
       st' := by
   have P := B.pre
   simp only [EdgeChk, Bool.and_eq_true] at hok
   obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
   set A := pendSOf D is regss wss with hAdef
-  obtain ⟨hg, -, h30g, hown, ⟨σc, hc, tbc, hS, hlt, h39⟩, h36, h37⟩ := hA.p
+  obtain ⟨hg, -, -, hown, ⟨σc, hc, tbc, hS, hlt, h39⟩, h36, h37⟩ := hA.p
   have hrs : A.rs = rs0 ++ [(24, 8)] := rfl
   have hreg := regions_gh (k := k) hrs hg (d := st.data)
   obtain ⟨h0, h1, -, -, -⟩ := env_gh (k := k) hrs hg (d := st.data)
@@ -359,7 +378,6 @@ theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
   have hnwB : NoWrap hc.x.pending.ptr (8 * hc.x.pending.cap.toNat) := H.disj.1 _ hmb
   have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
   have hnw3 : NoWrap (g 24) 8 := hA.wf.noWrap 3 _ _ h3
-  have h30 : (A.envAt k g st.data).vars 30 = BitVec.ofNat 64 c := h30g
   -- The words the leaf writes.
   have wLen : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 64) 8
       ((sC r.s c).seg.pending.size + 1) :=
@@ -367,10 +385,10 @@ theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
       (len1_eval h36) (by have := hc.x.pending.cap.isLt; show _ < 256 ^ 8; omega) (by decide)
   have wNb : WordAt st'.data.dmem (g 24 + BitVec.ofNat 64 0) 1 (sC r.s c).seg.nbump :=
     Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 0) (n := 1) (by decide) hwb
-      (nbByte_eval h37 (by omega)) (by show _ < 256 ^ 1; omega) (by decide)
+      (hnbE _ h37 (by omega)) (by show _ < 256 ^ 1; omega) (by decide)
   have wCell : WordAt st'.data.dmem (g 24 + BitVec.ofNat 64 4) 4 c :=
     Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 4) (n := 4) (by decide) hwc
-      (acByte_eval h30 hacl) (by show c < 256 ^ 4; omega) (by decide)
+      (trunc_eval_of hx hacl) (by show c < 256 ^ 4; omega) (by decide)
   have wNb2 : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 265) 1 ((sC r.s c).seg.nbump + 1) :=
     Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 265) (n := 1) (by decide) (v := nbumpW.v)
       hwn (nbumpS_eval L.nbump hnb) (by show _ < 256 ^ 1; omega) (by decide)
@@ -438,9 +456,57 @@ theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
       BitVec.ofNat 64 (sB r.s c).seg.pending.size := by
     show (Sym.bin .add .W64 (.var 36) (.lit 1)).eval (A.envAt k g st.data) = _
     rw [len1_eval (env := A.envAt k g st.data) h36, sB_pending_other r.s hown, (sC_pending r.s c).1]
-  refine next (B := tagOf D it regt) (Q' := r.qTag c) hA hm hpc hok hcov hhi (by decide)
+  refine next (B := tagOf D it regt wst) (Q' := r.qTag c) hA hm hpc hok hcov hhi (by decide)
     (fresh2_none (by simp [tagOf, mkCut, rs0])) (fun q hq ↦ by simp [tagOf, mkCut] at hq) (by rfl)
     ⟨h40, σc, hc, tbc, hSeg, trivial⟩
+
+
+/-- **The pending count's store to `bump(c)`'s end**: the pending count pushed, `nbump` raised,
+`bump(c)` done (`sB_other`); ghost 40 the pending counts' new length. The count's cell is the
+low 32 bits of `x` (`trunc32 x` stored). -/
+theorem pend_tag_of (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+    {wss wst : List Write}
+    (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : r.At k (pendSOf D is regss wss) (r.qPendS c) g st) {S : SState}
+    (hm : Match ((pendSOf D is regss wss).envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + it))
+    (hok : EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] (pendSOf D is regss wss)
+      (tagOf D it regt wst) 3 S limPendS = true)
+    (hwl : ∀ i < 8, findWrite 1 (64 + i) S.mem = some (.bin .add .W64 (.var 36) (.lit 1), i))
+    (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem =
+      some (.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37)), i))
+    {x : Sym} (hwc : ∀ i < 4, findWrite 3 (4 + i) S.mem = some (.un .trunc .W32 x, i))
+    (hx : Sym.low .W32 (x.eval ((pendSOf D is regss wss).envAt k g st.data)) = BitVec.ofNat 32 c)
+    (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i)) :
+    r.At k (tagOf D it regt wst) (r.qTag c)
+      (gOf [(40, .bin .add .W64 (.var 36) (.lit 1))] ((pendSOf D is regss wss).envAt k g st.data))
+      st' :=
+  pend_tag_b B hrspA hA hm hpc hok hwl hwb (fun _ h hb ↦ nbByte_eval h hb) hwc hx hwn
+
+/-- **The pending count's store to `bump(c)`'s end**, the count's cell ghost 30's `trunc32`. -/
+theorem pend_tag (B : r.BPre c) {is it : Nat} {regss regt : List (Reg64 × Sym)}
+    {wss wst : List Write}
+    (hrspA : (pendSOf D is regss wss).S.reg .rsp = some (.ptr 0 8))
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : r.At k (pendSOf D is regss wss) (r.qPendS c) g st) {S : SState}
+    (hm : Match ((pendSOf D is regss wss).envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + it))
+    (hok : EdgeChk [(40, .bin .add .W64 (.var 36) (.lit 1))] (pendSOf D is regss wss)
+      (tagOf D it regt wst) 3 S limPendS = true)
+    (hwl : ∀ i < 8, findWrite 1 (64 + i) S.mem = some (.bin .add .W64 (.var 36) (.lit 1), i))
+    (hwb : ∀ i < 1, findWrite 3 (0 + i) S.mem =
+      some (.un .trunc .W8 (.un (.zext .W8) .W32 (.var 37)), i))
+    (hwc : ∀ i < 4, findWrite 3 (4 + i) S.mem = some (.un .trunc .W32 (.var 30), i))
+    (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i)) :
+    r.At k (tagOf D it regt wst) (r.qTag c)
+      (gOf [(40, .bin .add .W64 (.var 36) (.lit 1))] ((pendSOf D is regss wss).envAt k g st.data))
+      st' := by
+  obtain ⟨-, -, h30, -⟩ := hA.p
+  refine pend_tag_of B hrspA hA hm hpc hok hwl hwb hwc ?_ hwn
+  show Sym.low .W32 (g 30) = _
+  rw [h30]
+  exact Arith.Reads.low32_ofNat c
 
 end RC
 

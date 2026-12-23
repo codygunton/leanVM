@@ -126,16 +126,32 @@ theorem used_word (B : r.BPre c) {A : Cut2} {g : Nat → BitVec 64} {st : Machin
     hw (usedS_eval h30 hL.used hL.lt.2.2.2.2.2.1 (by omega))
     (by have := hL.lt.2.2.2.2.2.1; simp only [Nat.max_def]; split <;> omega) (by decide)
 
-/-- **The entry to the page's cut** (`c` own, its page in range): `ensure`'s `used`. -/
-theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
+/-- `used`'s word after a leaf from a cut of `qE c` whose writes to the segment's `248` are
+`usedS`'s. -/
+theorem used_word_at (B : r.BPre c) {A : Cut2} (hrsA : A.rs = rs0 ++ []) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState} {d' : MachineData}
+    (hm : Match (A.envAt k g st.data) S d')
+    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i)) :
+    WordAt d'.dmem (r.c.sa + 248#64) 8 (max r.s.seg.used (c + 1)) := by
+  obtain ⟨hg, -, h30g, σc, hc, tbc, hS, -⟩ := hA.p
+  obtain ⟨-, h1, -, -, hvars⟩ := env_gh (k := k) hrsA hg (d := st.data)
+  exact used_word B hm h1 ((hvars 30).trans h30g) (loads hrsA hg hS.step.held) hw
+
+/-- **The entry to the page's cut** (`c` own, its page in range), `used`'s word after the leaf
+`max used (c + 1)` (`ensure`'s, written by the leaf or already there). -/
+theorem entry_page_u (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {ip : Nat} {regs : List (Reg64 × Sym)} {ws : List Write}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + ip))
-    (hok : EdgeChk (σPageOf pidx) A (pageOf D ip regs ws pidx) 3 S [(1, 248, 256)] = true)
-    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
+    {σx : List (Nat × Sym)}
+    (hgk : ghKeys.all (fun j ↦ (σPageOf pidx ++ σx).lookup j == none) = true)
+    (h30x : (σPageOf pidx ++ σx).lookup 30 = none)
+    (hok : EdgeChk (σPageOf pidx ++ σx) A (pageOf D ip regs ws pidx) 3 S [(1, 248, 256)] = true)
+    (hu : WordAt st'.data.dmem (r.c.sa + 248#64) 8 (max r.s.seg.used (c + 1)))
     (hown : r.s.own c = true) (hpg : c / pageCells < r.c.n) :
-    r.At k (pageOf D ip regs ws pidx) (r.qPage c) (gOf (σPageOf pidx) (A.envAt k g st.data)) st' := by
+    r.At k (pageOf D ip regs ws pidx) (r.qPage c)
+      (gOf (σPageOf pidx ++ σx) (A.envAt k g st.data)) st' := by
   have P := B.pre
   simp only [EdgeChk, Bool.and_eq_true] at hok
   obtain ⟨⟨hok, hcov⟩, hhi⟩ := hok
@@ -147,24 +163,23 @@ theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
   have h30 : (A.envAt k g st.data).vars 30 = BitVec.ofNat 64 c := (hvars 30).trans h30g
   have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
   obtain ⟨hk, hso⟩ := leaf_same hA hm hok
-  have hu := used_word B hm h1 h30 L hw
   have hw' : SameOutside st.data.dmem st'.data.dmem (InRange (r.c.sa + 248#64) 8) :=
     hso.mono fun a ha ↦ inLim_one (j := 1) (lo := 248) (hi := 256) h1 hnwS (by decide) ha
   have hSeg : r.Seg σc hc (s1 r.s c) tbc st'.data :=
     leaf_seg (sc' := s1 r.s c) P hrsA hrspA hA hS hm hok (by decide)
       (fun a ⟨q, hq, _⟩ ↦ by simp at hq) rfl rfl (H.ensure hk (fun p _ hp ↦ hw' p hp) hu)
   -- The page's slot.
-  have hslot : gOf (σPageOf pidx) (A.envAt k g st.data) 21 =
+  have hslot : gOf (σPageOf pidx ++ σx) (A.envAt k g st.data) 21 =
       r.c.pgt + BitVec.ofNat 64 (8 * (c / pageCells)) := by
     show (slotOf pidx).eval _ = _
     have hp : (Sym.load 1 72 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 r.c.pgt.toNat := L.pgt
     simp only [slotOf, eval_mkAdd64, eval_mkBin]
     rw [hp, hpi _ c hacl h30, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact congrArg _ (mul8_ofNat _)
-  set g' := gOf (σPageOf pidx) (A.envAt k g st.data) with hg'
-  have hg2 : r.Gh g' := gh_of (k := k) (A := A) (d := st.data) (σ := σPageOf pidx) (by rfl) hg
+  set g' := gOf (σPageOf pidx ++ σx) (A.envAt k g st.data) with hg'
+  have hg2 : r.Gh g' := gh_of (k := k) (A := A) (d := st.data) (σ := σPageOf pidx ++ σx) hgk hg
   have h30' : g' 30 = BitVec.ofNat 64 c :=
-    (Arith.Reads.RC.gOf_keep (σ := σPageOf pidx) (j := 30) (by rfl)).trans h30
+    (Arith.Reads.RC.gOf_keep (σ := σPageOf pidx ++ σx) (j := 30) h30x).trans h30
   have H' := hSeg.step.held
   have hx : (r.c.pgt, 8 * r.c.n) ∈ segRegions r.c.sa r.c.ga r.c.pgt r.c.n r.c.pg r.h r.c.gh
       r.s.mem.g := by simp [segRegions]
@@ -173,7 +188,7 @@ theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
   have hin : ∀ i < 8, InRange r.c.pgt (8 * r.c.n)
       (r.c.pgt + BitVec.ofNat 64 (8 * (c / pageCells)) + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_off0 (by omega)
-  refine next (B := pageOf D ip regs ws pidx) (Q' := r.qPage c) hA hm hpc hok hcov hhi (by rfl)
+  refine next (B := pageOf D ip regs ws pidx) (Q' := r.qPage c) hA hm hpc hok hcov hhi hgk
     ?_ ?_ (by rfl)
     ⟨h30', hown, hpg, ⟨σc, hc, tbc, hSeg, trivial⟩, hslot⟩
   · -- the page's slot, read-only, the page table's
@@ -212,9 +227,26 @@ theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
     rw [e, Env.base_eq (by rw [hreg]; rfl), ← hslot, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
 
-/-- **The entry's call of `Segment::over(self, c)`**, `c` not own: to the overlay cell's cut with
-the overlay cell in its bucket, or a stop entry in `over`. -/
-theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+/-- **The entry to the page's cut** (`c` own, its page in range): `ensure`'s `used`, written by
+the leaf (`usedS`). -/
+theorem entry_page (B : r.BPre c) {pidx : Sym} (hpi : PageIdx pidx) {A : Cut2}
+    (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
+    {D : List (Nat × Nat × Nat)} {ip : Nat} {regs : List (Reg64 × Sym)} {ws : List Write}
+    {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + ip))
+    (hok : EdgeChk (σPageOf pidx) A (pageOf D ip regs ws pidx) 3 S [(1, 248, 256)] = true)
+    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
+    (hown : r.s.own c = true) (hpg : c / pageCells < r.c.n) :
+    r.At k (pageOf D ip regs ws pidx) (r.qPage c)
+      (gOf (σPageOf pidx) (A.envAt k g st.data)) st' := by
+  have h := entry_page_u (σx := []) B hpi hrsA hrspA hA hm hpc (by rfl) (by rfl)
+    (by rw [List.append_nil]; exact hok) (used_word_at B hrsA hA hm hw) hown hpg
+  rwa [List.append_nil] at h
+
+/-- **The entry's call of `Segment::over(self, c)`**, `c` not own, its `u32` argument ESI the low
+32 bits of `x`: to the overlay cell's cut with the overlay cell in its bucket, or a stop entry in
+`over`; `used`'s word after the leaf `max used (c + 1)`. -/
+theorem entry_over_u (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
     {D : List (Nat × Nat × Nat)} {io : Nat}
     {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
@@ -227,9 +259,10 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     (hcov : (low (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
       (covered [] (exOf [(.rax, 23)] []) A (overOf D io regs ws ret)) = true)
     (hhb : highBorn A (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)]) = true)
-    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
-    (hrsi : S.reg .rsi = some (.var 30))
-    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0)) {x : Sym}
+    (hrsi : S.reg .rsi = some x)
+    (hx : NativeRustcX64.Sym.low .W32 (x.eval (A.envAt k g st.data)) = BitVec.ofNat 32 c)
+    (hu : WordAt st1.data.dmem (r.c.sa + 248#64) 8 (max r.s.seg.used (c + 1)))
     (hown : r.s.own c = false) :
     Eventually (step1 Host.exe) (fun st2 ↦
       r.At k (overOf D io regs ws ret) (r.qOver c)
@@ -239,11 +272,9 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
   set E := A.envAt k g st.data with hE
   obtain ⟨h0, h1, -, -, hvars⟩ := env_gh (k := k) hrsA hg (d := st.data)
   have H := hS.step.held
-  have L : SegLoads E hc r.s r.c.pgt r.c.n := loads hrsA hg H
   have hacl := B.c_lt
   have h30 : E.vars 30 = BitVec.ofNat 64 c := (hvars 30).trans h30g
   have hnwS : NoWrap r.c.sa 272 := H.disj.1 _ List.mem_cons_self
-  have hu := used_word B hm h1 h30 L hw
   have hso := hm.sameOutside_within hA.wf hwl
   have hk := hm.kept_ro hA.wf
   -- `ensure(c)`: `used`'s word; the return slot is the frame's.
@@ -265,11 +296,11 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
     rw [Env.base_eq h1]
     exact BitVec.add_zero _
   have hu32 : u32Arg st1.data .rsi = c := by
-    have e : reg st1.data .rsi = BitVec.ofNat 64 c := (hm.regs .rsi _ hrsi).trans h30
+    have e : reg st1.data .rsi = x.eval E := hm.regs .rsi _ hrsi
+    have h2 := congrArg BitVec.toNat hx
+    simp only [Sym.low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at h2
     unfold u32Arg
-    rw [e, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
-      Nat.mod_mod_of_dvd _ (show 2 ^ 32 ∣ 2 ^ 64 from Nat.pow_dvd_pow 2 (by decide)),
-      Nat.mod_eq_of_lt hacl]
+    rw [e, BitVec.toNat_setWidth, h2, Nat.mod_eq_of_lt hacl]
   -- `over`'s contract at this call.
   have hspec : SpecOrStop (Kraken.label! overLabel)
       (fun m ↦ SegCallPre r.c.rt r.c.S σc r.c.sa hc (s1 r.s c) r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
@@ -306,6 +337,60 @@ theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
         simp [overOf, mkCut] at hq, h30', hown, ⟨σ', h', tb', hS2, i, hi, hfull, hkey, ?_⟩, ?_⟩
     · rw [h23, hrax]
     · rw [h23]; exact hcell
+
+/-- **The entry's call of `Segment::over(self, c)`**, `c` not own, its `u32` argument ESI the low
+32 bits of `x`: to the overlay cell's cut with the overlay cell in its bucket, or a stop entry in
+`over`. -/
+theorem entry_over_of (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+    (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
+    {D : List (Nat × Nat × Nat)} {io : Nat}
+    {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel io))
+    (hcall : callOk2 [] [(.rax, 23)] [] A (overOf D io regs ws ret) 3 S [(0, 0, 8), (1, 248, 256)]
+      [(1, 0, 272)] [] = true)
+    (hwl : writesWithin S [(0, 0, 8), (1, 248, 256)] = true)
+    (hcov : (low (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
+      (covered [] (exOf [(.rax, 23)] []) A (overOf D io regs ws ret)) = true)
+    (hhb : highBorn A (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)]) = true)
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0)) {x : Sym}
+    (hrsi : S.reg .rsi = some x)
+    (hx : NativeRustcX64.Sym.low .W32 (x.eval (A.envAt k g st.data)) = BitVec.ofNat 32 c)
+    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
+    (hown : r.s.own c = false) :
+    Eventually (step1 Host.exe) (fun st2 ↦
+      r.At k (overOf D io regs ws ret) (r.qOver c)
+        (gC [] [(.rax, 23)] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
+  entry_over_u B hO hrsA hrspA hA hm hpc hcall hwl hcov hhb hrsp1 hrdi hrsi hx
+    (used_word_at B hrsA hA hm hw) hown
+
+/-- **The entry's call of `Segment::over(self, c)`**, `c` not own, ESI ghost 30. -/
+theorem entry_over (B : r.BPre c) (hO : OverSpec r.c.rt r.c.S) {A : Cut2}
+    (hrsA : A.rs = rs0 ++ []) (hrspA : A.S.reg .rsp = some (.ptr 0 8))
+    {D : List (Nat × Nat × Nat)} {io : Nat}
+    {regs : List (Reg64 × Sym)} {ws : List Write} {ret : Nat}
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : r.At k A (r.qE c) g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call overLabel io))
+    (hcall : callOk2 [] [(.rax, 23)] [] A (overOf D io regs ws ret) 3 S [(0, 0, 8), (1, 248, 256)]
+      [(1, 0, 272)] [] = true)
+    (hwl : writesWithin S [(0, 0, 8), (1, 248, 256)] = true)
+    (hcov : (low (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
+      (covered [] (exOf [(.rax, 23)] []) A (overOf D io regs ws ret)) = true)
+    (hhb : highBorn A (A.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)]) = true)
+    (hrsp1 : S.reg .rsp = some (.ptr 0 0)) (hrdi : S.reg .rdi = some (.ptr 1 0))
+    (hrsi : S.reg .rsi = some (.var 30))
+    (hw : ∀ i < 8, findWrite 1 (248 + i) S.mem = some (usedS, i))
+    (hown : r.s.own c = false) :
+    Eventually (step1 Host.exe) (fun st2 ↦
+      r.At k (overOf D io regs ws ret) (r.qOver c)
+        (gC [] [(.rax, 23)] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+  obtain ⟨-, -, h30, -⟩ := hA.p
+  refine entry_over_of B hO hrsA hrspA hA hm hpc hcall hwl hcov hhb hrsp1 hrdi hrsi ?_ hw hown
+  show NativeRustcX64.Sym.low .W32 (g 30) = _
+  rw [h30]
+  exact Arith.Reads.low32_ofNat c
 
 end RC
 

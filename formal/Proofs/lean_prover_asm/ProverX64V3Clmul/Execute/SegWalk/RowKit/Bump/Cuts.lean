@@ -28,9 +28,21 @@ def σPend : List (Nat × Sym) := [(36, .load 1 64 8), (37, .load 1 265 1)]
 def σPendS : List (Nat × Sym) :=
   [(39, .load 1 56 8), (24, mkAdd64 (.load 1 56 8) (mkBin .mul .W64 (.var 36) (.lit 8)))]
 
-def limCell : List (Nat × Nat × Nat) := [(0, 40, 48), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
+/-- An own cell's leaf: the count's spill to the frame's `o` (region 0's), `counts`, `nbump`, the
+cell's count. -/
+def limCellAt (o : Nat) : List (Nat × Nat × Nat) :=
+  [(0, o, o + 8), (1, 260, 264), (1, 265, 266), (3, 24, 28)]
 
-def limOver : List (Nat × Nat × Nat) := [(0, 40, 48), (3, 24, 28)]
+/-- The count spilled to `32(%rsp)`. -/
+def limCell : List (Nat × Nat × Nat) := limCellAt 40
+
+/-- The overlay cell's leaf: the count's spill to the frame's `o`, the frame ranges `fl` (another
+spill, as `Deref`'s read's `nbump`), the overlay cell's count. -/
+def limOverAt (o : Nat) (fl : List (Nat × Nat × Nat) := []) : List (Nat × Nat × Nat) :=
+  (0, o, o + 8) :: fl ++ [(3, 24, 28)]
+
+/-- The count spilled to `32(%rsp)`. -/
+def limOver : List (Nat × Nat × Nat) := limOverAt 40
 
 /-- What `grow_one<(u8, u32)>`'s call may write of the cut's regions: the segment and, the
 overlay cell being in the segment's blocks, region 3. -/
@@ -101,9 +113,11 @@ def pendSOf (D : List (Nat × Nat × Nat)) (i : Nat) (regs : List (Reg64 × Sym)
     Cut2 :=
   mkCut D i [(24, 8)] regs ws [(pendSlotS, 3, 0)]
 
-/-- `bump(c)` done: the pending counts' length in ghost 40. -/
-def tagOf (D : List (Nat × Nat × Nat)) (i : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
-  mkCut D i [] regs []
+/-- `bump(c)` done: the pending counts' length in ghost 40; the words `ws` the code reads after
+it (a second bump's). -/
+def tagOf (D : List (Nat × Nat × Nat)) (i : Nat) (regs : List (Reg64 × Sym))
+    (ws : List Write := []) : Cut2 :=
+  mkCut D i [] regs ws
 
 /-- The edges' ghosts to `pageOf` and `cellOf`. -/
 def σPageOf (pidx : Sym) : List (Nat × Sym) := [(21, slotOf pidx)]
