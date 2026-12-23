@@ -7,7 +7,8 @@ public import ProverAsm.Bus.X64.Sort.IpnKey.Key
 
 What both monomorphs' leaves do with whole elements, for any `At` that moves (`Moves`) over `sz` mapped bytes:
 copy one word by word from another region (`copy_elem`), store one by the leaf's writes (`cpB`, `put_elem`), and
-join two runs of elements (`eat_append`); and the symbolic arithmetic and region facts both use.
+join two runs of elements (`eat_append`); and the symbolic arithmetic and region facts both use, with the flags the
+code tests as bytes (`ev_testc`, `ev_test1`, `ev_odd`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.SmallP
@@ -22,6 +23,62 @@ def cpB (S : SState) (r o m : Nat) (src : Nat → Sym) : Bool :=
   (List.range m).all fun i => findWrite r (o + i) S.mem == some (src (i / 8), i % 8)
 
 /-! ## Arithmetic and regions -/
+
+/-! ## Flags as bytes -/
+
+theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have hi8 : i < 8 := hi
+  simp only [low, BitVec.replaceLow, BitVec.getLsbD_setWidth]
+  change (decide (i < 8) && (decide (i < 64) && ((x.drop 8) ++ y).getLsbD i)) = _
+  rw [BitVec.getLsbD_append]
+  simp [hi8, show i < 64 by omega]
+
+section
+variable [Kraken.Labels] {E : Env}
+
+/-- `setne` into a byte, then `test`: the condition. -/
+theorem ev_testc (x : Sym) (c : SBool) :
+    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))
+      (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))) (.lit 0)).eval E = !c.eval E := by
+  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 (x.eval E)
+    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BinOp.apply .merge .W8 (x.eval E)
+    (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = _
+  simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
+  cases c.eval E <;> decide
+
+/-- A byte set to `1`, then `test`: not zero. -/
+theorem ev_test1 (x : Sym) :
+    (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.lit 1)) (.bin .merge .W8 x (.lit 1))) (.lit 0)).eval E =
+      false := by
+  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BinOp.apply .merge .W8 (x.eval E) (BitVec.ofNat 64 1))
+    (BinOp.apply .merge .W8 (x.eval E) (BitVec.ofNat 64 1))) (BitVec.ofNat 64 0) = _
+  simp only [BinOp.apply, CmpOp.apply, low8_replaceLow]
+  decide
+
+/-- The length's parity, as `test $1`. -/
+theorem ev_odd {j n : Nat} (h4 : E.vars j = BitVec.ofNat 64 n) :
+    (SBool.cmp .eq .W8 (.bin .and .W8 (.var j) (.lit 1)) (.lit 0)).eval E = decide (n % 2 = 0) := by
+  show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (E.vars j) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
+  rw [h4]
+  simp only [BinOp.apply, CmpOp.apply, low, ext]
+  by_cases h : n % 2 = 0
+  · rw [decide_eq_true h]
+    simp only [beq_iff_eq]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Width.bits]
+    rw [show (1 : Nat) % 2 ^ 64 % 2 ^ 8 = 1 from rfl, Nat.and_one_is_mod]
+    omega
+  · rw [decide_eq_false h]
+    simp only [beq_eq_false_iff_ne, ne_eq]
+    intro he
+    have := congrArg BitVec.toNat he
+    simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Width.bits] at this
+    rw [show (1 : Nat) % 2 ^ 64 % 2 ^ 8 = 1 from rfl, Nat.and_one_is_mod] at this
+    omega
+
+end
 
 section
 variable [Kraken.Labels] {E : Env}
