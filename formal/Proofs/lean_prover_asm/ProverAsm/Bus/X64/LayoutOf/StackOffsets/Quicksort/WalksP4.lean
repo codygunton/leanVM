@@ -175,6 +175,19 @@ theorem revX4 : RevW wX4.S0 4 ∧ RevW wX4.S1 4 ∧ RevW wX4.S2 4 ∧ RevW wX4.S
 theorem revX1 : RevW wX1.S0 1 ∧ RevW wX1.S1 1 ∧ RevW wX1.S2 1 ∧ RevW wX1.S3 1 := by
   decide +kernel
 
+/-- **A call of the recursion on the right part**: RDI `v`'s word after the left part, RSI the right
+part's length (ghost 66), the scratch and its length, R8 the limit less one, R9 the pivot's frame word
+(the ancestor), `e` stored as the stack argument; the pivot's frame word not overwritten. -/
+def RecCall (Sy : SState) : Prop :=
+  Args Sy (add64 (.var 22) (mul8 (.var 32))) (.var 66) (.var 3) (.var 2) ∧ Sy.reg .r8 = some lim1S ∧
+    Sy.reg .r9 = some (.ptr 0 72) ∧ WritesW Sy 0 8 (.load 2 0 8) ∧
+    ∀ t < 8, findWrite 0 (72 + t) Sy.mem = none
+
+instance (Sy : SState) : Decidable (RecCall Sy) := inferInstanceAs (Decidable (_ ∧ _))
+
+theorem recCall : RecCall wW16.S3 ∧ RecCall wW4.S3 ∧ RecCall wW1.S3 := by
+  decide +kernel
+
 theorem wrCp1 : writesWithin wCp1.S0 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S1 [(0, 0, 128)] = true ∧
     writesWithin wCp1.S2 [(0, 0, 128)] = true ∧
