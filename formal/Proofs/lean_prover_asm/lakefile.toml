@@ -67,6 +67,7 @@ defaultTargets = [
   "ProverX64V3ClmulShim",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
+  "ProverAsmContractJumpTable",
   "ProverAsmBusX64",
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
@@ -743,6 +744,12 @@ globs = ["ProverAsm.Contract.Whir.+"]
 name = "ProverAsmContractBus"
 roots = []
 globs = ["ProverAsm.Contract.Bus.+"]
+
+# Relative jump tables in data memory (`ProverAsm/Contract/JumpTable.lean`), which the contracts of code that jumps
+# through one assume.
+[[lean_lib]]
+name = "ProverAsmContractJumpTable"
+roots = ["ProverAsm.Contract.JumpTable"]
 # The Merkle builder's x86-64 contracts, run by the symbolic executor's cut framework (`ProverAsm/Commit/X64`),
 # and what its machine proofs share (`Digests`: digests in memory).
 

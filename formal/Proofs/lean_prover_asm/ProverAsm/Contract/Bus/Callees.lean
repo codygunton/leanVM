@@ -5,6 +5,7 @@ public import ProverAsm.Contract.Bus.Lanes
 public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
+public import ProverAsm.Contract.JumpTable
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -249,19 +250,15 @@ def pushTermsArms : List Label :=
   [".LLeafPushTerms_11", ".LLeafPushTerms_1", ".LLeafPushTerms_2", ".LLeafPushTerms_3", ".LLeafPushTerms_4",
     ".LLeafPushTerms_7", ".LLeafPushTerms_8"]
 
-/-- **A relative jump table in `d`**: entry `i` of the table at `jt` is the 4 bytes of its target `arms[i]`'s
-offset from the table, little-endian (`.long .LBB…-.LJTI…`, which the assembler computes). -/
-def JumpTableAt [Kraken.Labels] (d : DataMem) (jt : Label) (arms : List Label) : Prop :=
-  ∀ i (h : i < arms.length), ∀ j < 4,
-    d.get? ((Kraken.label! jt).toBitVec + BitVec.ofNat 64 (4 * i + j)) =
-      some (UInt8.ofNat (((Kraken.label! arms[i]).toBitVec - (Kraken.label! jt).toBitVec).toNat / 2 ^ (8 * j)))
-
-/-- `push_terms`' constant: `G_SPILL_256`'s first 16 bytes (`.LCPI383_0`), which its `mul_base`s read. -/
+/-- `push_terms`' constant: `G_SPILL_256`'s first 16 bytes (`.LCPI383_0`), which its `mul_base`s read; the entry of
+`prove_balance`'s read-only data (`pushTermsTable_mem`). -/
 def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
 
-/-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table's seven entries. -/
+theorem pushTermsTable_mem : pushTermsTable ∈ balanceRodata := by decide
+
+/-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table. -/
 def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  [((Kraken.label! pushTermsTable.1).toBitVec, 16), ((Kraken.label! pushTermsJT).toBitVec, 4 * pushTermsArms.length)]
+  [(addrOf pushTermsTable.1, 16), ProverAsm.Contract.jumpTableRegion pushTermsJT pushTermsArms]
 
 /-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
 of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of locals and the callee's return
@@ -279,7 +276,7 @@ def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Pr
     BytesAt m.dmem (reg m .rsi) w.toBytes ∧ (reg m .rdx).toNat = pub ∧ (∀ s ∈ c.publics, pub + s < 2 ^ 64) ∧
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
-    Statement.TableDataAt m.dmem pushTermsTable ∧ JumpTableAt m.dmem pushTermsJT pushTermsArms ∧
+    Statement.TableDataAt m.dmem pushTermsTable ∧ ProverAsm.Contract.JumpTableAt m.dmem pushTermsJT pushTermsArms ∧
     Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
