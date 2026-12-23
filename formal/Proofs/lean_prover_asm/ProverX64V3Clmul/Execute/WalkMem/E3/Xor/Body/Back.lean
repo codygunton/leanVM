@@ -36,7 +36,7 @@ theorem backOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewSpec 
     (hInv : Spec (Kraken.Labels.label! invLabel) Field.Inv.InvPre Field.Inv.InvPost)
     (hIS : Field.Inv.invStack ≤ S) : BackOk K rt S :=
   backOk_of_pieces testsOk
-    (solveOk_of_pieces (quotOk hS hg hbaby hInv hIS) (qPutOk hg hC hSp hbaby))
+    (solveOk_of_pieces (quotOk hS hg hbaby hInv hIS) (qPutOk hg hC hSp))
 
 end
 
