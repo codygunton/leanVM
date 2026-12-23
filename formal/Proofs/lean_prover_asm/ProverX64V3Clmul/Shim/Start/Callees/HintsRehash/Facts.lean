@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.Start.Callees.HintsRehash.Cuts
 public import ProverX64V3Clmul.Shim.Start.Callees
 public import ProverX64V3Clmul.Shim.Callees.Frame
-public import ProverAsm.Runtime.HashTableRehash
+public import ProverAsm.Model.HashTable.Rehash
 public import Elf.X64.Sym.Cfg.Rt
 
 /-!
