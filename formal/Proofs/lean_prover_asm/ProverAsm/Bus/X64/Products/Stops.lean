@@ -14,10 +14,9 @@ The panics' calls of stop entries (`panicSites`) are stops of the walks of `E`, 
 `BL` and `RL`, since their return addresses are not the cuts' `ret`: `slice_index_fail` (8792,
 8740, 8823, 8925; `BL`'s 8676, 8712; `RL`'s 9251), `assert_failed` (8809), `panic_fmt` (8816, 8749,
 8771; 8684, 8778; 9239; `E`'s 9044), `panic_bounds_check` (9061, 8938; 8857, 8869),
-`handle_alloc_error` (8785, 8930), `result::unwrap_failed` (8704, 8722; 9264, 9274; `RL`'s part b
-9151, 9169), `handle_error` (8862, 8916, 8943; 8951; `E`'s 9106; part b's 8829, 8879, 8889, 8896,
-9282, 9292, 9309) and `resume_unwind` (8911; 9327; part b's 9312); part b's `panic_fmt` 9118 and
-`slice_index_fail` 9153. Some of part b's are the heads of the blocks that set the call's arguments. From a state at one of them
+`handle_alloc_error` (8785, 8930), `result::unwrap_failed` (8704, 8722; 9264, 9274), `handle_error`
+(8862, 8916, 8943; 8951; `E`'s 9106) and `resume_unwind` (8911; 9327); and `RL`'s part b's (8829,
+8879, 8889, 8896, 9118, 9151, 9153, 9169, 9282, 9292, 9309, 9312). From a state at one of them
 whose 8 bytes below RSP are data memory, the call's own walk from `stopS` reaches the stop entry
 (`panic_site`); so does a walk's leaf there, RSP the local area's base (`stop_leaf`, `panic_leaf`).
 -/
