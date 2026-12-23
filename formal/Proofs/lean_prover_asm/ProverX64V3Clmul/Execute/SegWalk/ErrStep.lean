@@ -176,6 +176,79 @@ theorem errBody_call (H : HFrame c) {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem 
 
 end
 
+/-! ## A piece's core -/
+
+@[expose] public section
+
+/-- **What a piece of a handler holds at its entry** `c.m0`: `HCore` but R10 (`HFrame`, the
+loop's locals, the program's sites, the strings `ExecError::new` reads). The allocation path at
+4242 is entered with R10 clobbered (after `GPow::find`); `HCore.toPieceCore` gives it at a
+handler's entry. -/
+structure PieceCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
+  locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
+  sites : ∃ P, SitesFoot c P
+  errConsts : ErrBytesAt c.m0.dmem ∧ ∀ r ∈ errConstRegions, NoWrap r.1 r.2 ∧
+    Apart r.1 r.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
+    ∀ i < r.2, ¬ c.σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ c.W (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ SegW c.sa c.h c.s.seg c.pg c.n (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ TableMem c.tb (r.1 + BitVec.ofNat 64 i)
+
+end
+
+public section
+
+variable [Kraken.Labels] {c : HCtx}
+
+theorem HCore.toPieceCore (H : HCore c) : PieceCore c :=
+  ⟨H.toHFrame, H.locals, H.sites, H.errConsts⟩
+
+variable {S : Nat} {σ' : RtState} {h' : SegHdrs} {s' : SegMem GPow} {tb' : Option GPowHdr}
+  {m m' : MachineData}
+
+/-- As `HCore.sitesOff_step`, R10 aside. -/
+theorem PieceCore.sitesOff_step (H : PieceCore c)
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m)
+    (hrsp : rspOf m' = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
+    SitesAt m'.dmem (BitVec.ofNat 64 c.prog) ∧ SitesOff σ' m' c.S (BitVec.ofNat 64 c.prog) := by
+  obtain ⟨P, hP⟩ := H.sites
+  have hag : ∀ p, P p → m'.dmem.get? p = c.m0.dmem.get? p := fun p hp ↦
+    (hd p fun hin ↦ hP.w p hp (.inr hin)).trans (hP.step hP.w hs hp)
+  refine ⟨hP.sites _ hag, fun q hq ↦ ?_⟩
+  have hPq := hP.foot m'.dmem hag q hq
+  refine ⟨hs.not_own_entry (hP.mapped q hPq) (hP.notOwned q hPq) (hP.seg q hPq),
+    fun hsc ↦ hP.w q hPq (.inl ?_)⟩
+  unfold scratchRet at hsc ⊢
+  rw [hrsp] at hsc
+  rw [H.rsp, show c.R - BitVec.ofNat 64 (c.S + 8) = c.R - 8#64 - BitVec.ofNat 64 c.S by
+    rw [BitVec.ofNat_add]; ring]
+  exact Nat.lt_of_lt_of_le hsc (by omega)
+
+/-- As `HCore.errConstsAt_step`, R10 aside. -/
+theorem PieceCore.errConstsAt_step (H : PieceCore c)
+    (hs : SegStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h' s' tb' c.m0 m)
+    (hrsp : rspOf m' = c.R - 8#64)
+    (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
+    ErrConstsAt σ' m' c.S := by
+  have hbyte : ∀ r ∈ errConstRegions, ∀ i < r.2,
+      (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome →
+      m'.dmem.get? (r.1 + BitVec.ofNat 64 i) = c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ'.own (r.1 + BitVec.ofNat 64 i) := fun r hr i hi hm ↦ by
+    obtain ⟨ho, hw, hseg, htb⟩ := (H.errConsts.2 r hr).2.2 i hi
+    exact ⟨(hd _ fun hf ↦ hw (.inr hf)).trans (hs.keeps_entry hm ho hseg htb hw),
+      hs.not_own_entry hm ho hseg⟩
+  have hmap : ∀ pr ∈ ProverX64V3Clmul.Execute.errConsts, ∀ i < pr.2.length,
+      (c.m0.dmem.get? (addrOf pr.1 + BitVec.ofNat 64 i)).isSome := fun pr hpr i hi ↦ by
+    rw [H.errConsts.1 pr hpr i hi]; rfl
+  refine ⟨fun pr hpr i hi ↦ ?_, fun r hr ↦ ?_⟩
+  · rw [(hbyte _ (List.mem_map_of_mem hpr) i hi (hmap pr hpr i hi)).1]
+    exact H.errConsts.1 pr hpr i hi
+  · obtain ⟨hnw, hap, -⟩ := H.errConsts.2 r hr
+    obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
+    exact ⟨hnw, by rw [hrsp]; exact hap, fun i hi ↦ (hbyte _ hr i hi (hmap pr hpr i hi)).2⟩
+
+end
+
 /-! ## The call from a cut -/
 
 @[expose] public section
@@ -208,7 +281,7 @@ the frame, its regions data memory at the entry, none born) where the machine ha
 (`hs`, RSP `R`), the call leaf `S` (RSP `R - 8`; RDI the error at `192(%rsp)`, RCX the fault at
 `528(%rsp)` whose tag `tag` the leaf stores, RSI the program; its writes in the frame): at the cut
 after it `B` (no new region) with `PErr`, or a stop entry in the call. -/
-theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : HCore c) {σ1 : RtState} {h1 : SegHdrs}
+theorem err_call (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {σ1 : RtState} {h1 : SegHdrs}
     {s1 : SegMem GPow} {tb1 : Option GPowHdr} {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH A P g st) (hAborn : A.born = [])

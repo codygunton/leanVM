@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Streams
+public import ProverX64V3Clmul.Execute.SegWalk.ErrStep
 public import ProverX64V3Clmul.Execute.SegWalk.Alloc.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
@@ -42,22 +43,14 @@ structure AllocLocals (d : DataMem) (R : BitVec 64) (ptr nf : Nat) : Prop where
   ptr : WordAt d (R + 48#64) 4 ptr
   nf : WordAt d (R + 524#64) 4 nf
 
-/-- **The path's precondition** at 4242: `HandlerPre`'s, without the hint (RDI is the hint only
-at a handler's entry): RSP `R`, R12D the size, the machine on the segment, the loop's locals and
-frame, the program and the pc's other copies (`HintLocals2`), the allocation's locals; the lookups apart from `TABLE`; the program's sites. -/
-structure PathPre [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) : Prop where
-  rsp : rspOf c.m0 = c.R
+/-- **The path's precondition** at 4242: a piece's core (`PieceCore`: RSP `R`, the machine on the
+segment, the loop's locals and frame, the lookups apart from `TABLE`, the program's sites, the
+strings `ExecError::new` reads; R10 not the segment after `GPow::find`); R12D the size, the
+program and the pc's other copies (`HintLocals2`), the allocation's locals. -/
+structure PathPre [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) : Prop extends PieceCore c where
   r12 : ((reg c.m0 .r12).setWidth 32).toNat = size
-  on : SegOn c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
-  align : c.R.toNat % 16 = 0
-  locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
   alloc : AllocLocals c.m0.dmem c.R ptr nf
-  frame : FrameOk c.σ c.m0.dmem c.R c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
-  lookupsOff : ∀ l ∈ lookupLabels, OffTable c.tb [(addrOf l, 16)]
-  sites : ∀ d : DataMem, Kept c.m0.dmem d →
-    (∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → d.get? p = c.m0.dmem.get? p) →
-    SitesAt d (BitVec.ofNat 64 c.prog)
 
 /-- What the path and the `Alloc*` handlers write in their frame: a callee's return slot
 (`R - 8`), `24` to `52`, the error at `192`, `524` to `576`, `848` to `864`, `1092`, `1536` to
