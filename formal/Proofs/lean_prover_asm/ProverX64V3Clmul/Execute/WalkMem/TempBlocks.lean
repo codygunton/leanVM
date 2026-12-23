@@ -18,6 +18,9 @@ error's blocks `ef`):
 - `Step.of_tempWrites`: the handler's own writes into the blocks it holds keep the step;
 - `Step.free`: `free` of one of them takes it out of the blocks the step hands out.
 
+- `Step.of_spill`: the handler's spills keep the step;
+- `On.of_free`: the loop after `free` of a temporary block (`On.of_swap`).
+
 - `On.of_malloc`: `malloc` is a call that writes no frame byte and hands out its block, if any
   (`On.of_frameCallW`).
 -/
@@ -119,6 +122,50 @@ theorem Step.free (hon0 : On c s0 L0 m0) (h : Step c s0 s eb m0 m) {b : Region} 
     · exact .inr (handed_later hd hF.1 fun p hp ↦
         (hF.live_off ((hlive b').2 (.inr hb')) hp).1)
 
+/-- **The handler's spills after a step** keep the step: they are frame bytes. -/
+theorem Step.of_spill {L : Nat} (h0 : Step c s0 s eb m0 m) (h : On c s L m) {m1 : MachineData}
+    (hsl : SpillLeaf c s m m1) : Step c s0 s eb m0 m1 := by
+  obtain ⟨W', F, hW'⟩ := h.spill_frame (ProverX64V3Clmul.KeccakGkr.Frame.refl
+    (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
+  refine ⟨(h0.frame.trans F).mono (fun p hp ↦ ?_) (fun p hp ↦ hp.elim id False.elim), h0.live,
+    fun b hb ↦ ?_, h0.table, h0.g⟩
+  · rcases hp with hp | hp
+    · exact hp
+    · exact .inl ⟨_, List.mem_cons_self, (hW' p hp).1⟩
+  · rcases h0.handed b hb with hb0 | hd
+    · exact .inl hb0
+    · exact .inr (handed_later hd F.1 fun p hp ↦ (handed_byte hd hp).2.1)
+
+/-- **The loop after `free` of a temporary block** (`On.of_swap`, nothing swapped, the block taken
+back): from the loop's state `s` at `m`, the handler's spills and the call (RSP `R - 8`), `free`
+gives the block `b` (apart from what the loop holds, `TempOff`) and returns (RSP `R`) with `b` no
+longer live: the loop holds `s` with the runtime's new state, the handler's locals kept. The step
+is `Step.free`'s (after `Step.of_spill`). -/
+theorem On.of_free {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
+    (hrsp : rspOf m1 = c.R - 8#64) {b : Region} (hT : TempOff c s [b]) (hpos : 0 < b.2)
+    {σ' : RtState} (hF : Frame c.rt s.σ σ' (scratch m1 c.S) (InRange b.1 b.2) m1 m')
+    (hl : σ'.live = s.σ.live.erase b) (hrsp' : rspOf m' = c.R) (hdf : m'.df = false) :
+    On c { s with σ := σ' } L m' ∧ KeepsLocals c false m m' := by
+  obtain ⟨W', F1, hW'⟩ := h.spill_frame (ProverX64V3Clmul.KeccakGkr.Frame.refl
+    (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
+  have F : Frame c.rt s.σ σ' (fun p ↦ W' p ∨ scratch m1 c.S p) (InRegions ([] ++ [b])) m m' :=
+    (F1.trans hF).mono (fun _ hp ↦ hp) fun p hp ↦
+      hp.elim False.elim fun hp ↦ ⟨b, List.mem_singleton_self b, hp⟩
+  have hls : LiveSwap s.σ σ' ([] ++ [b]) [] := fun b' ↦ by
+    rw [hl, mem_erase_apart h.rt.2.2.1.2.1 hpos]
+    simp
+  have hnil : ∀ {r : Region}, r ∉ ([] : List Region) := fun hr ↦ absurd hr List.not_mem_nil
+  exact h.of_swap (X := fun _ ↦ False) (Ob := []) (N := []) (KB := s.blocks) (es' := s.es)
+    (ks' := s.ks) (rh' := s.rh) (hk' := s.hk) F
+    (fun p hp ↦ hp.elim (fun hp ↦ .inr (.inl (hW' p hp))) fun hp ↦ .inl (scratch_callee' hrsp hp))
+    (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
+    (fun p hp ↦ (hp.elim id fun ⟨_, hr, _⟩ ↦ hnil hr).elim)
+    (fun ag ↦ let H' := h.held.of_agree F.1 fun p hp ↦ ag p hp id fun ⟨_, hr, _⟩ ↦ hnil hr
+      ⟨H'.rows, H'.lanes, H'.held⟩)
+    hrsp' hdf (by rw [List.nil_append]) (by rw [List.nil_append]; exact List.Perm.refl _) hls
+    (fun _ hr ↦ absurd hr hnil) (fun _ hr ↦ absurd hr hnil) List.Pairwise.nil
+    (fun _ hr ↦ absurd hr hnil) hT fun b' hb' ↦ by rw [List.mem_singleton.1 hb']; exact hpos
+
 /-- **`malloc(n)` from the loop** (`n > 0`): from the loop's state `s` at `m0`, the handler's
 spills (`W0`) and the call (RSP `R - 8`), `malloc` returns (RSP `R`) with RAX the block or null:
 the loop holds the state with the runtime's new state, a `Step` from `m0` handing out the block
@@ -163,5 +210,7 @@ end
 #guard_axioms On.of_malloc
 #guard_axioms Step.of_tempWrites
 #guard_axioms Step.free
+#guard_axioms Step.of_spill
+#guard_axioms On.of_free
 
 end ProverX64V3Clmul.Execute.WalkMem
