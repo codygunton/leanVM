@@ -90,11 +90,11 @@ theorem top_leaf : wTop.S0.mem = [⟨0, 104, 8, topHintA⟩, ⟨2, 752, 8, topNa
       ⟨2, 744, 8, topNamePtr⟩, ⟨0, 456, 8, .reg .rdx⟩] ∧
     wTop.S0.reg .r14 = some topHintA ∧ wTop.S0.reg .rbx = some (.load 6 0 4) ∧
     wTop.S0.reg .rax = some (.load 5 0 4) ∧ wTop.S0.reg .rbp = some (.ptr 2 0) ∧
-    wTop.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
+    wTop.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
 /-- The body's writes lie in `topLim`, which the spills allow. -/
 theorem top_lim : writesWithin wTop.S0 topLim = true ∧ frameFree false topRo topLim = true := by
-  heavy_decide
+  decide +kernel
 
 /-! ## Arithmetic -/
 
