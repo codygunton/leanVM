@@ -195,7 +195,7 @@ theorem start_ens (hp : Placed code k) (H : LPre X fr []) (S : StartAt X nf') {g
         beq_eq_false_iff_ne.2 (show i ≠ 32 by omega), beq_eq_false_iff_ne.2 h47',
         Option.getD_none]
       rfl
-  exact .done _ (ens_leaf H (A := start) (B := ens) (limF := [(0, 200, 224)]) rfl rfl
+  exact .done _ (ens_leaf H (A := start) (B := ens) (rest := []) (limF := [(0, 200, 224)]) rfl rfl
     ⟨rfl, rfl, rfl⟩ rfl (by simp [ens, mkCut, usedW]) hA id ok_SE.1 ok_SE.2 (by decide) hg' h47
     hm hpc)
 
@@ -206,7 +206,8 @@ theorem put_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     Eventually (step1 Host.exe) (fun st ↦ AtP k X exit (PX X fr) st ∨ AtStop st)
       ⟨X.d.m0, Host.addrOf (k + 4328)⟩ :=
   (start_ens hp H S (start_at H.toHFrame S)).bind fun _ hE ↦
-    PutKit.run_ens hp hO hG hSp H cuts_ok walks S.v1 S.v2 hE
+    PutKit.run_ens hp hO hG hSp H cuts_ok walks (PutKit.LaneSym.zero S.v1)
+      (PutKit.LaneSym.zero S.v2) (fun _ ↦ ⟨S.v1, S.v2⟩) hE
 
 end
 
