@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Call
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Contract
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverX64V3Clmul.Execute.LoopEnv
 
 /-!
 # `walk::<Segment>`'s `FrameAddress` handler (x86-64): the error path
@@ -99,18 +100,23 @@ theorem handed_of_fresh {S : Nat} {σ σ' : RtState} {m m' : MachineData} {hs eb
   (List.mem_append.1 hb).imp_right fun he ↦ Handed.mono_gift (h b he) fun _ h ↦ h.elim
 
 /-- **The error exit** from the handler's end and the body. -/
-theorem errOut_of {tag : Nat} {m : MachineData} (hE : HandlerEnd c (fw c) kept m)
+theorem errOut_of (H : HFrame c) {tag : Nat} {m : MachineData} (hE : HandlerEnd c (fw c) kept m)
     (hb : ErrBody c tag m) : ErrOut c (fw c) kept c.s (ErrStored c tag) m := by
   obtain ⟨σ', eb, hfr, hH, hls, hfresh, hres⟩ := hb
+  have hnot : ∀ b ∈ eb, b ∉ c.h.blocks ++ tableNew c.tb c.tb :=
+    fresh_not_mem H.on.rt.2.2.1 (fun z hz ↦ by
+      rw [tableNew_self, List.append_nil] at hz
+      exact (H.on.held.live z hz).1) (ErrAt.pos hres.1) fun b hb p hp ↦ (hfresh b hb).fresh hp
   exact { hE with err := ⟨σ', c.h, c.tb, eb, hfr, hH, rfl, fun _ ↦ rfl, hls,
-    by rw [tableNew_self, List.append_nil]; exact handed_of_fresh hfresh, hres⟩ }
+    handed_of_fresh hfresh, fun b hb ↦ (by rw [tableNew_self] at hb; cases hb), fun _ h ↦ h,
+    hnot, hres⟩ }
 
 /-- **From the cut after `ExecError::new` to the error exit**: the niche test's fall to 286 is
 excluded (the capacity is below `2 ^ 63`), the other leaf is the exit. -/
 theorem err_exit (hp : Placed code k) (H : HandlerPre c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH afterErr (PE c o) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 9716) ∧
-      ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st'.data) st := by
+      ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st'.data ∧ ErrRegs c st'.data) st := by
   obtain ⟨hg, hdf, hcap, hbody⟩ := hA.p
   refine hA.walk hp wAfterErr ⟨trivial, trivial, trivial⟩
     ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
@@ -129,8 +135,43 @@ theorem err_exit (hp : Placed code k) (H : HandlerPre c) {g : Nat → BitVec 64}
         (fun a ha ↦ .inl (covered_all (σ := []) (ex := []) (fun _ _ ↦ rfl) ok_errExit.2
           (ha.elim (fun h ↦ by rw [List.append_nil] at h; exact h) False.elim)))
         hg'
-    refine .done _ ⟨hpc, errOut_of (exit_end H rfl rfl rfl (fun r hr ↦ ?_) hB hg'
-      (hm.df.trans hdf)) (hbody.of_same hsame)⟩
+    -- The registers the exit copies from: RCX the error's word (ghost 40), EAX its `u32` at `8`.
+    obtain ⟨hrcx, hrax⟩ := ok_errExit_regs
+    set env := afterErr.envAt k g st.data with henv
+    have hb0 : env.base 0 = c.R - 8#64 := by
+      rw [(base_rs (k := k) (B := afterErr) rfl).1, hg.base]
+    have hk := hA.m.known ⟨0, 200, 8, .var 40⟩
+      (by exact List.mem_append_right _ (List.mem_singleton_self _))
+    have hw192 : WordAt st.data.dmem (c.R + 192#64) 8 ((Sym.var 40).eval env).toNat :=
+      wordAt_of_digits (by have := ((Sym.var 40).eval env).isLt; simpa using this) fun i hi ↦ by
+        have e : c.R + 192#64 + BitVec.ofNat 64 i = env.base 0 + BitVec.ofNat 64 (200 + i) := by
+          rw [hb0, ← addr_add, sub8_add _ 200 (by decide)]
+        rw [e]
+        exact (hk i hi).trans (by rw [ProverAsm.Runtime.LibcWitness.byteOf_eq])
+    have hf2 := frame_sub H.toHFrame (j := 208) (n := 4) (by decide) (by decide) (by decide)
+    have hw200 : WordAt st.data.dmem (c.R + 200#64) 4 (env.load 0 208 4).toNat := by
+      have h := ProverX64V3Clmul.Execute.LoopEnv.wordAt_load (env := env) (r := 0) (o := 208)
+        (n := 4) hb0
+        (by
+          rw [sub8_add _ 208 (by decide)]
+          exact fun i hi ↦ hA.kept _ (frame_byte H.toHFrame (hf2.2.2 _ (inRange_off0 hi))).1)
+        (by decide)
+      rwa [sub8_add _ 208 (by decide)] at h
+    have hlt : (env.load 0 208 4).toNat < 2 ^ 32 := by
+      rw [← hw200.2]
+      exact ProverX64V3Clmul.Trace.wordOf_lt' _ _ _
+    have hregs : ErrRegs c st'.data := by
+      refine ⟨?_, ?_⟩
+      · show WordAt _ _ 8 (st'.data.regs.get64 .rcx).toNat
+        rw [hm.regs .rcx _ hrcx]
+        exact hw192.of_agree fun i _ ↦ hsame _
+      · show WordAt _ _ 4 ((st'.data.regs.get64 .rax).setWidth 32).toNat
+        rw [hm.regs .rax _ hrax, BitVec.toNat_setWidth]
+        show WordAt _ _ 4 ((env.load 0 208 4).toNat % 2 ^ 32)
+        rw [Nat.mod_eq_of_lt hlt]
+        exact hw200.of_agree fun i _ ↦ hsame _
+    refine .done _ ⟨hpc, errOut_of H.toHFrame (exit_end H rfl rfl rfl (fun r hr ↦ ?_) hB hg'
+      (hm.df.trans hdf)) (hbody.of_same hsame), hregs⟩
     simp only [kept, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · obtain ⟨-, hc, -⟩ := hl
@@ -146,7 +187,8 @@ theorem err_at (hp : Placed code k) (hE : ExecErrorNewSpec c.rt c.S) (H : Handle
     (hm : Match (E0 k c o) wEntry.S2 st1.data)
     (hpc : Stop.Ok (E0 k c o) k st1 (.call execErrorNewLabel 281)) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 9716) ∧
-      ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data) ∨ AtStop st) st1 := by
+      ErrOut c (fw c) kept c.s (ErrStored c outOfMemoryTag) st.data ∧ ErrRegs c st.data) ∨
+      AtStop st) st1 := by
   have hA := entry_at (k := k) H hh
   have hreg := E0_regions (k := k) (o := o) H
   have hwf : (E0 k c o).WFRo := hA.wf
