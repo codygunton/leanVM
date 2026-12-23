@@ -886,7 +886,7 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv B rt S σ m0 st1.data (runRows B m0.dmem (reg m0 .rdi) 0) st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, V.hole_push P⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (hok.1 0 (by decide)).2, sl_len (by omega)] at hpc1
@@ -980,7 +980,7 @@ theorem rowsOk_szM {S : Nat} (h : DropTracePre rt S σ m0) : RowsOk (szM m0) m0.
 theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePre rt S σ m0)
     (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m') : DropTracePost rt S σ m0 m' := by
   rw [runAll_szM hpre] at h
-  obtain ⟨σ', hpost, hl, hdf⟩ := h
+  obtain ⟨σ', hpost, hl, hdf, -⟩ := h
   have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
   have hperm := runAll_perm m0.dmem (reg m0 .rdi)
   have hG : InBlocks (runAllM m0.dmem (reg m0 .rdi)) = InRegions (traceBlocks m0.dmem (reg m0 .rdi)) :=

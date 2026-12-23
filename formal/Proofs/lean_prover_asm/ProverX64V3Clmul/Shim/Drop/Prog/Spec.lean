@@ -58,7 +58,7 @@ end
 
 /-- **The `Program` drop meets its contract** in `Run`'s form, using the hint map's drop's and
 `free`'s (`FreeSpec`, its stack `Sf` within the hint map's drop's callees' `S - 96`): the program at
-RDI well formed, the hint map's jump table placed, its blocks given back. -/
+RDI well formed, the hint map's jump table placed, its blocks given back, the hole left alone. -/
 theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k)
     (hph : Placed Isa.IsaRHintHashMap.code kh) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 96 ≤ S)
     (a : BitVec 64) (σ : RtState) :
@@ -82,7 +82,7 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   have P := V.pushed hwf hm1 q0_find q0_written q0_regs.1
   have C : Cx k kh rt S Sf σ a m0 st1.data := ⟨V, P, hp, hph, hdk, hfree, hS, hrdi, hok, hjt⟩
   have T : Tail pF rt S σ (programBlocks m0.dmem a) m0 st1.data [] st1 :=
-    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, V.hole_push P⟩
   have h13 : st1.data.regs.get64 .r13 = a := by
     rw [hm1.regs _ _ q0_regs.2]
     show a + BitVec.ofInt 64 0 = a
@@ -131,7 +131,7 @@ theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
       · exact (hbk b hb i hi).1
       · exact (hbk b hb i hi).2.1
   have h := prog_spec (S := S - 80) hp hph hdk hfree (by omega) (reg m .rdi) σ m ⟨V, rfl, hok, hjt⟩
-  refine h.mono fun st ⟨h1, h2, σ', hpost, _, hdf'⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf'⟩
+  refine h.mono fun st ⟨h1, h2, σ', hpost, _, hdf', hk⟩ ↦ ⟨h1, h2, ⟨σ', ?_, hk⟩, hdf'⟩
   rw [hS80] at hpost
   rw [hbl]
   exact hpost

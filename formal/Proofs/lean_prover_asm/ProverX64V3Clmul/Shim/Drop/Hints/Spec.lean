@@ -277,7 +277,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
       unfold hintsBlocks; simp only [show fieldOf m0.dmem h 1 = 0 from hm0, ↓reduceIte]
     have P := V.pushed hwf hm1 q0_find q0_written q0_rsp
     have T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 st1.data [] st1 :=
-      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, V.hole_push P⟩
     rw [hnil] at V T ⊢
     exact ret_done V P hdk T (rest := []) (b22_in_code.trans hp.1 (List.cons_ne_nil _ _))
       (q22_exit ▸ q22.run) (wf0 ⟨V.frm_mapped (T.kept P), V.frm_noWrap⟩) (m_n T.rsp 0) q22_mem q22_regs.1
@@ -291,7 +291,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
     have P := V.pushed hwf hm2 q1_find q1_written q1_regs.1
     have C : Cx k rt S Sf σ h m0 st2.data := ⟨V, P, hp, hdk, hfree, hSf, hrdi, htab, hjt, hm0⟩
     have T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 st2.data [] st2 :=
-      ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+      ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, V.hole_push P⟩
     have h8 : LW m0 st2.data.dmem 8 h.toNat := by
       unfold LW
       rw [loc_written hm2 rfl (by decide) q1_find8]

@@ -19,7 +19,11 @@ runtime is in state `σ'` in `m'`.
 - `Frame.get_eq`: a byte outside all of it keeps its value.
 - `RtPre.of_frame`: the runtime's precondition at a later state, with RSP lower.
 - `RtPost.of_frame`: at the function's return, its own `RtPost`.
-- `free_call`: a call of `free` on a live block, as a `Frame` from the call's entry.
+- `free_call`: a call of `free` on a live block, as a `Frame` from the call's entry; `free_call_hole`
+  the same with `free`'s `HoleKept`.
+
+A run leaves the hole `[2^62, 2^63)` alone (`HoleKept`, user decision 11) when each of its calls does
+and its own writes are to data memory: `HoleKept.trans`, `HoleKept.congr`, `HoleKept.of_sameOutside`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr
@@ -132,6 +136,40 @@ theorem Frame.get_eq (h : Frame rt σ σ' W G m m') {a : BitVec 64} (ho : ¬ σ.
     · exact hg h'
     · exact not_isNone_of_isSome hm h'
 
+/-! ## The hole -/
+
+omit [Kraken.Labels] in
+theorem _root_.ProverAsm.Runtime.HoleKept.refl (m : MachineData) : HoleKept m m := fun _ _ h ↦ h
+
+omit [Kraken.Labels] in
+/-- **Two runs in turn** leave the hole alone. -/
+theorem _root_.ProverAsm.Runtime.HoleKept.trans (h1 : HoleKept m m1) (h2 : HoleKept m1 m2) :
+    HoleKept m m2 :=
+  fun p hp hu ↦ h2 p hp (h1 p hp hu)
+
+omit [Kraken.Labels] in
+/-- `HoleKept` to a state with the same memory. -/
+theorem _root_.ProverAsm.Runtime.HoleKept.congr (h : HoleKept m m1) (hd : m2.dmem = m1.dmem) :
+    HoleKept m m2 :=
+  fun p hp hu ↦ by rw [hd]; exact h p hp hu
+
+omit [Kraken.Labels] in
+/-- **Writes to data memory leave the hole alone**: memory changed only in `R`, every byte of which
+was data memory. -/
+theorem _root_.ProverAsm.Runtime.HoleKept.of_sameOutside {R : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → (m.dmem.get? p).isSome = true) :
+    HoleKept m m' := fun p _ hu ↦ by
+  rw [hs p fun h ↦ not_isNone_of_isSome (hR p h) hu]
+  exact hu
+
+omit [Kraken.Labels] in
+/-- The stack below RSP and the return address are data memory. -/
+theorem _root_.NativeRustcX64.StackOk.isSome {m : MachineData} {T : Nat} (h : StackOk m T)
+    {p : BitVec 64} (hp : scratchRet m T p) : (m.dmem.get? p).isSome = true := by
+  unfold scratchRet InRange at hp
+  have := h.2.2 _ hp
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+
 /-! ## Addresses as numbers -/
 
 omit [Kraken.Labels] in
@@ -182,10 +220,8 @@ theorem RtPre.of_frame {T S : Nat} (h : RtPre rt T σ m0) (hf : Frame rt σ σ' 
     rw [scratchRet_iff (by rw [hr]; omega) (by rw [hr]; omega), hr] at hp
     rw [scratchRet_iff hT htop]
     omega
-  have hmap0 : ∀ p, scratchRet m0 T p → (m0.dmem.get? p).isSome = true := fun p hp ↦ by
-    unfold scratchRet InRange at hp
-    have := hmap _ hp
-    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  have hmap0 : ∀ p, scratchRet m0 T p → (m0.dmem.get? p).isSome = true :=
+    fun _ hp ↦ StackOk.isSome ⟨hT, htop, hmap⟩ hp
   refine ⟨⟨by rw [hr]; omega, by rw [hr]; omega, fun i hi ↦ hk _ (hmap0 _ ?_)⟩, hinv, hla,
     fun p hp ho' ↦ ?_, hgs, fun l hl i hi hp ↦ hgo l hl i hi (hin _ hp)⟩
   · rw [scratchRet_iff hT htop, hr, toNat_add_of_lt (by rw [toNat_sub_of_le (by omega)]; omega),
@@ -216,7 +252,25 @@ variable {rt : Runtime} {σ : RtState}
 
 /-- **A call of `free` on a live block**: from `free`'s entry with the runtime's precondition and
 the block live, `free` returns, the callee-saved registers and the direction flag kept, the block
-no longer live, and its effect a `Frame` from the entry with the block given back. -/
+no longer live, its effect a `Frame` from the entry with the block given back, the hole left alone
+(`HoleKept`). -/
+theorem free_call_hole [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
+    {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "free") (hpre : RtPre rt S σ st.data)
+    (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
+    (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
+      Saved st.data st'.data → st'.data.df = false →
+      Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) n) st.data st'.data →
+      σ'.live = σ.live.erase (reg st.data .rdi, n) → HoleKept st.data st'.data →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨hbm, hbw, hb0⟩ := hpre.2.2.1.2.2 _ hlive
+  refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf⟩)
+    fun st' ⟨h1, h2, ⟨σ', hp, hk⟩, h4⟩ ↦ ?_
+  rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
+  · exact absurd h0 hb0.1
+  · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) hl hk
+
+/-- `free_call` without the hole. -/
 theorem free_call [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "free") (hpre : RtPre rt S σ st.data)
     (hdf : st.data.df = false) (hlive : (reg st.data .rdi, n) ∈ σ.live)
@@ -224,13 +278,8 @@ theorem free_call [Host] {S n : Nat} (hfree : FreeSpec rt S) {st : MachineState}
       Saved st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (InRange (reg st.data .rdi) n) st.data st'.data →
       σ'.live = σ.live.erase (reg st.data .rdi, n) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨hbm, hbw, hb0⟩ := hpre.2.2.1.2.2 _ hlive
-  refine Eventually.bind (Spec.apply (hfree σ n) hpc ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf⟩)
-    fun st' ⟨h1, h2, ⟨σ', hp⟩, h4⟩ ↦ ?_
-  rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
-  · exact absurd h0 hb0.1
-  · exact cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost) hl
+    Eventually (step1 Host.exe) R st :=
+  free_call_hole hfree hpc hpre hdf hlive fun st' σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st' σ' h1 h2 h3 h4 h5 h6
 
 end
 
