@@ -1236,16 +1236,12 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
       fun b hb _ => hkl b hb, fun _ _ _ _ => trivial, fun _ _ _ _ _ => trivial, hdf,
       fun hc => hX σ σ' st2 hrt hx hc (.inr ⟨hrax, hlv⟩)⟩
 
-/-- **`__rust_alloc(n, al)` between two `Plain` cuts** (`RustAllocSpec` with the direction flag clear
-before and after, `hal`; the call's label `rustAllocLabel`), `PR` carried (`rl_callG`): `n` (RDI) not
-`0`, `al` (RSI) a power of two. After it the part's facts `X'` at `σ'` given its outcome: RAX `0`,
+/-- **`__rust_alloc(n, al)` between two `Plain` cuts** (`RustAllocSpec`, the call's label
+`rustAllocLabel`), `PR` carried (`rl_callG`): `n` (RDI) not `0`, `al` (RSI) a power of two. After it the part's facts `X'` at `σ'` given its outcome: RAX `0`,
 the live blocks as they were; or RAX a new live `Blk` of `n` bytes, the live blocks apart. -/
 theorem rl_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S)
-    (hal : ∀ σ, Spec (Kraken.label! rustAllocLabel)
-      (fun m ↦ RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
-      (fun m m' ↦ (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-        (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)) {A B : Cut2}
+    (hal : RustAllocSpec rt Sr) {A B : Cut2}
     (hAp : Plain A) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
@@ -1285,23 +1281,14 @@ theorem rl_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
       fun _ _ _ _ _ => trivial, hdf, fun hc => hX σ σ' st2 hrt hx hc (.inr ⟨h0, hlv, hpost.2.2.1.2.1,
         Blk.handed hpre hSr hA.p.1.loc hr hk0 hrt hpool (fun _ h => h.elim) hn hh hpost.2.2.1 hlv hlive⟩)⟩
 
-/-- **`__rust_realloc(p, n0, al, n)` between two `Plain` cuts** (`RustReallocSpec` with the direction
-flag clear before and after, `hral`; the call's label `rustReallocLabel`), `PR` carried (`rl_callG`):
+/-- **`__rust_realloc(p, n0, al, n)` between two `Plain` cuts** (`RustReallocSpec`, the call's label
+`rustReallocLabel`), `PR` carried (`rl_callG`):
 `(p, n0)` (RDI, RSI) a live `Blk`, none of the pool's lines (`hblk`), `al` (RDX) a power of two, `n`
 (RCX) not `0`. After it the part's facts `X'` at `σ'` given its outcome: RAX `0`, the live blocks as
 they were; or RAX a new live `Blk` of `n` bytes in the old one's place, the live blocks apart. -/
 theorem rl_rustRealloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S)
-    (hral : ∀ σ, Spec (Kraken.label! rustReallocLabel)
-      (fun m ↦ RtPre rt Sr σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
-        Mapped m.dmem (reg m .rdi) (reg m .rsi).toNat ∧ NoWrap (reg m .rdi) (reg m .rsi).toNat ∧
-        0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat ∧ m.df = false)
-      (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
-        let q := reg m' .rax
-        (∃ σ', (q = 0 ∧ RtPost rt Sr σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
-          (q ≠ 0 ∧ RtPost rt Sr σ σ' (InRange p n0) m m' ∧ Handed Sr σ σ' (InRange p n0) m m' q n ∧
-            q.toNat % (reg m .rdx).toNat = 0 ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
-            σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ m'.df = false)) {A B : Cut2}
+    (hral : RustReallocSpec rt Sr) {A B : Cut2}
     (hAp : Plain A) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B)
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
