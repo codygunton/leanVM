@@ -61,13 +61,15 @@ structure PMem (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitV
   ok : PartsOk d C.d0 pp C.base c
   nw8 : NoWrap pp (24 * C.L + 8)
 
-/-- **Pending the allocator's strict end bound**: a block the allocator hands out (`Allocated`) ends
-below `2^64`, so that no block holds the address space's last byte. `Allocated` gives `NoWrap`, an
-end at most `2^64`; `RowSet::append` reads the parts' end pointer 8 bytes past their array
-(`PartsFit.ent`), which needs the strict bound. -/
-def AllocEndBound (rt : Runtime) (S : Nat) : Prop :=
-  ∀ (σ σ' : RtState) (m m' : MachineData) (p : BitVec 64) (n : Nat) (align : BitVec 64 → Prop),
-    Allocated rt S σ σ' m m' p n align → p ≠ 0 → p.toNat + n < 2 ^ 64
+/-- **A block the allocator hands out ends below `2^64`** (`Allocated`): it is live after the call, and
+`RtPost`'s `LiveMapped` gives every live block `b.1.toNat + b.2 < 2^64` (user decision 5). `RowSet::append`
+reads the parts' end pointer 8 bytes past their array (`PartsFit.ent`), which needs the strict bound. -/
+theorem allocated_end {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
+    {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align) (hp : p ≠ 0) :
+    p.toNat + n < 2 ^ 64 := by
+  obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, -, -, hl⟩⟩ := h
+  · exact absurd h0 hp
+  · exact (hpost.2.2.1.2.2 (p, n) (by rw [hl]; exact List.mem_cons_self)).2.2.2.2.2
 
 end
 
@@ -666,7 +668,7 @@ open ProverX64V3Clmul.Trace (add_apply mul_apply add_ofNat_apply ofNat_toNat' ad
 `__rust_alloc(24 L, 8)`, a null block to `handle_error` (a stop), the pairs (`parts_pairs`) for two
 outputs or more, the last entry alone for one (`parts_last`). -/
 theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
-    (halloc : RustAllocSpec rt Sa) (hppEnd : AllocEndBound rt Sa) (hL0 : 0 < C.L) {st : MachineState}
+    (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
@@ -760,7 +762,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
   -- The block, when one, the parts with no entry.
   have hpm : pp ≠ 0 → PMem rt C σ' hh pp 0 st2.data.dmem := by
     intro hp0
-    have hend := hppEnd _ _ _ _ _ _ _ hres hp0
+    have hend := allocated_end hres hp0
     obtain ⟨-, hhand, hal, hlv⟩ := hres.2.resolve_left fun e ↦ hp0 e.1
     have hal8 : pp.toNat % 8 = 0 := by
       have : pp.toNat % (reg st1.data .rsi).toNat = 0 := hal

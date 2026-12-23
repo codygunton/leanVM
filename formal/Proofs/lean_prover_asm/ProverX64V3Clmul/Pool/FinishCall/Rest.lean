@@ -387,7 +387,7 @@ loop, the parts, `RowSet::append` and the frees; or a stop. The loop's memory at
 theorem rest_spec (hp : Placed code k) (hdk : DfKept) {it : BitVec 64} {Sa Sap Sw Sd Sf : Nat}
     {tbk rows bp : BitVec 64} {bc nb : Nat} (h : RestPre rt C it Sa Sap Sw Sd Sf tbk rows bp bc nb)
     (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm)
-    (halloc : RustAllocSpec rt Sa) (hppEnd : AllocEndBound rt Sa) (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
+    (halloc : RustAllocSpec rt Sa) (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
     (hfree : FreeSpec rt Sf)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
@@ -431,7 +431,7 @@ theorem rest_spec (hp : Placed code k) (hdk : DfKept) {it : BitVec 64} {Sa Sap S
           WordAt d1 (C.R + BitVec.ofNat 64 o) 8 v := fun ho hw ↦
         word_at hs1 (fun i hi ↦ h.itNe _ (.inl (hF.win_stk ho (by decide) (inRange_add (by decide) hi)))) hw
       exact ⟨fw (by decide) h.pf.wL, fw (by decide) h.pf.wBase, fw (by decide) h.pf.wMask, h.pf.L55, h.pf.sa⟩
-    refine Eventually.bind (parts_spec hp hdk hfix1 pf1 halloc hppEnd hL0 hd2) fun st3 h3 ↦ ?_
+    refine Eventually.bind (parts_spec hp hdk hfix1 pf1 halloc hL0 hd2) fun st3 h3 ↦ ?_
     rcases h3 with hs3 | ⟨hdf3, σ, hh, pp, hfe⟩
     · exact .done _ (.inl hs3)
     unfold FillEnd at hfe

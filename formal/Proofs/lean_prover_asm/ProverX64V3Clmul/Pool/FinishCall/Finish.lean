@@ -293,7 +293,7 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
     {kf kc : Nat} (htrF : Placed Execute.ExecuteRunClosure02.code kf)
     (htrC : Placed Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true rt Sr)
-    (hcpy : MemcpySpec Sm) (hppEnd : AllocEndBound rt Sa) {tbk : BitVec 64}
+    (hcpy : MemcpySpec Sm) {tbk : BitVec 64}
     (happ : RowSetAppendSpec rt Sap Sw Sd tbk)
     (hfree : FreeSpec rt Sf) {R it base rs tot : BitVec 64} {seg : Nat → BitVec 64} {L P T w0 : Nat}
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
@@ -318,7 +318,7 @@ theorem finish_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
   have hce' := hce
   obtain ⟨hpc2, hrsp2, hrax2, hdf2, -⟩ := hce'
   have hrp := rest_pre h rr1 hfw1 hc1 hfb1 hpool1 ho
-  exact (rest_spec hp hdk hrp hres hcpy halloc hppEnd happ hfree hpc2 hrsp2 hrax2 hdf2 rfl).mono fun s3 h3 ↦
+  exact (rest_spec hp hdk hrp hres hcpy halloc happ hfree hpc2 hrsp2 hrax2 hdf2 rfl).mono fun s3 h3 ↦
     h3.imp id fun ⟨hpc3, hr⟩ ↦ ⟨hpc3, s1, s2, σ1, σ2, l1, l2, b, hfe, hc1, hce, ho, hr⟩
 
 /-- **`FinishSpec` holds** under the contracts. -/
@@ -327,10 +327,10 @@ theorem finishSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd S
     {kf kc : Nat} (htrF : Placed Execute.ExecuteRunClosure02.code kf)
     (htrC : Placed Execute.FinishClosure2Closure0.code kc) (hS : 208 ≤ Sd)
     (halloc : RustAllocSpec rt Sa) (hres : ReserveSpecFor coreReserveSym 200 8 true rt Sr)
-    (hcpy : MemcpySpec Sm) (hppEnd : AllocEndBound rt Sa) (happ : ∀ tbk, RowSetAppendSpec rt Sap Sw Sd tbk)
+    (hcpy : MemcpySpec Sm) (happ : ∀ tbk, RowSetAppendSpec rt Sap Sw Sd tbk)
     (hfree : FreeSpec rt Sf) : FinishSpec k rt S Sw Sd Sa Sr Sm Sap Sf :=
   fun _ _ cell _ _ _ _ _ _ _ _ _ _ off _ _ _ _ _ _ _ _ _ tbk _ _ h hpc hrsp hdf ↦
-    finish_spec hp hdk hwake (hdr cell off) htrF htrC hS halloc hres hcpy hppEnd (happ tbk) hfree h hpc hrsp
+    finish_spec hp hdk hwake (hdr cell off) htrF htrC hS halloc hres hcpy (happ tbk) hfree h hpc hrsp
       hdf
 
 end
