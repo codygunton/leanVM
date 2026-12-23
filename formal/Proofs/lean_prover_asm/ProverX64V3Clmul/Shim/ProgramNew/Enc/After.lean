@@ -44,7 +44,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks d2.dmem ∧ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
     (htab' : GPowTablesAt σ' d2.dmem) (hgb : ∀ b ∈ gPowBlocks d1.dmem, b ∈ gPowBlocks d2.dmem)
-    (hnt' : ∀ b ∈ nb, b ∉ gPowBlocks d2.dmem) :
+    (hnt' : ∀ b ∈ nb, b ∉ gPowBlocks d2.dmem) (htf' : TabFrom σ0 m0 d2.dmem) :
     RtIn rt σ0 m0 nb d2 := by
   have hunm : ∀ p, (d1.dmem.get? p).isNone → Unm m0 p := fun p h => by
     unfold Unm
@@ -58,7 +58,7 @@ theorem rtIn_after (hk : Kept m0.dmem d1.dmem) (hdf : d2.df = false)
     h.elim (hrt.2.2 p) fun h => .inr (hunm p h)
   refine ⟨hdf, σ', ⟨hinv, ⟨hla, hgs⟩, fun a ha => hprov a (hown a ha)⟩, htab',
     fun b hb => hkl' b (hkl b hb), fun b hb hb0 => ?_, ⟨how.1, fun b hb => ?_⟩, fun b hb hb0 => ?_,
-    hnt'⟩
+    hnt', htf'⟩
   · by_cases hs : b ∈ σ.live
     · exact (hnl b hs hb0).imp id (hgb b)
     · exact .inr (hnew b hb hs).1

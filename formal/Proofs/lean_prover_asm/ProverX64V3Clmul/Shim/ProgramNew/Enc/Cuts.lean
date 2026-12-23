@@ -176,10 +176,11 @@ def nx : Cut2 :=
   mk nxAt [(.rcx, .ptr 11 0), (.r13, .var 32), (.r9, .var 34)] encW (extra := [(35, 48)])
     (bounds := [(tagSym, 6)]) (ro := [11])
 
-/-- The directive indices the walks stop at: the boundary and inner cuts, and the panics'
-blocks (`.LBB188_26`, `_327`), which the walks show unreachable. -/
+/-- The directive indices the walks stop at: the boundary and inner cuts (`ini`'s too: an arm's
+walk stops before the initializer's call, which returns to `rin`, not to the arm's cut), and the
+panics' blocks (`.LBB188_26`, `_327`), which the walks show unreachable. -/
 def encCuts : List Nat :=
-  armAt ++ tabAt ++ iniAt.map (· + 2) ++
+  armAt ++ tabAt ++ iniAt ++ iniAt.map (· + 2) ++
     ((List.range 6).flatMap fun j ↦ (List.range (nCalls j)).map fun t ↦ callRet j (t + 1)) ++
     [label_73Offset, nxAt, label_87Offset, label_90Offset, label_26Offset, label_327Offset]
 

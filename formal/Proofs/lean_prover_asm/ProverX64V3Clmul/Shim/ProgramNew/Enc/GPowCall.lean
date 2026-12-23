@@ -1,13 +1,16 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Enc.After
+public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Edge
 
 /-!
-# A call of `g_pow` from the encode loop
+# The calls of the encode loop
 
-`gpow_call`: at a call leaf of `g_pow` from an inner cut `A` of the arm of instruction `pc` (`F`,
-`TABLES` built), its argument `e` the tuple's word `x - 80`, the machine reaches the cut `B` after
-the call with that word known (ghost `x`, RAX), or a stop entry (`GPowSpec` is a `SpecOrStop`).
+The loop calls `g_pow` and `TABLES`' initializer, which may build `TABLES` and change memory only
+there (`TabPost`: `gpowPost_tab`, `ginitPost_tab`). `tab_call`: at such a call leaf from an inner
+cut `A` of the arm of instruction `pc` (`Core`), the machine reaches the cut `B` after the call
+with `Core`, `TABLES` built and the callee's result, or a stop entry (the contracts are
+`SpecOrStop`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc
@@ -20,6 +23,7 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverAsm.Model.Shim (gPowWord)
 open ProverAsm.Model.Execute (Op RHint)
 open ProverX64V3Clmul.Shim.ProgramNew
+open ProverAsm.Contract.Layout.GPowInit (GPowInitPost)
 
 set_option Elab.async false
 
@@ -59,54 +63,127 @@ theorem keep_leaf (hr : r.Ok rt S) (hS : fsz ≤ S)
 end
 
 
+/-! ## What the calls give -/
+
+section
+variable [Kraken.Labels]
+
+/-- **A call that may build `TABLES`** from `d1` (the runtime at `σ`) to `d2`: the runtime at some
+`σ'`, owning only what it owned or what was not data memory; memory changed only in `TABLES` (and
+the runtime's memory, the stack and what was not data memory, `RtPost`); every live block kept,
+the new ones `TABLES`' buffers handed out during the call; `TABLES` built; `TABLES`' buffers at
+the call still its buffers, and its buffers after the call its buffers before or blocks not live
+then; the direction flag clear. -/
+def TabPost (rt : Runtime) (Sc : Nat) (σ : RtState) (d1 d2 : MachineData) : Prop :=
+  ∃ σ', d2.df = false ∧ RtPost rt Sc σ σ' (InRange tablesRegion.1 56) d1 d2 ∧
+    (∀ p, σ'.own p → σ.own p ∨ (d1.dmem.get? p).isNone) ∧ KeepsLive σ σ' ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ gPowBlocks d2.dmem ∧ ∀ i < b.2,
+      σ.own (b.1 + BitVec.ofNat 64 i) ∨ (d1.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
+    GPowTablesAt σ' d2.dmem ∧ Built d2 ∧ (∀ b ∈ gPowBlocks d1.dmem, b ∈ gPowBlocks d2.dmem) ∧
+    (∀ b ∈ gPowBlocks d2.dmem, b ∈ gPowBlocks d1.dmem ∨ b ∉ σ.live)
+
+/-- **`g_pow`'s return** from a call with `TABLES` built. -/
+theorem gpowPost_tab {rt : Runtime} {Sc : Nat} {σ : RtState} {e : Nat} {d1 d2 : MachineData}
+    (h : GPowPost rt Sc σ e d1 d2) (hb : Built d1) :
+    TabPost rt Sc σ d1 d2 ∧ (reg d2 .rax).toNat = gPowWord e := by
+  obtain ⟨σ', hdf, ⟨hpost, hown⟩, hkl, hnl, hgbf, hprov, htab, hbw, hsame, hrax⟩ := h
+  have hgb := gPowBlocks_frame (hsame hb)
+  refine ⟨⟨σ', hdf, hpost, hown, hkl, fun b hb hb0 => ⟨?_, hprov b hb hb0⟩, htab, hbw,
+    fun b (h : b ∈ gPowBlocks d1.dmem) => hgb ▸ h, hgbf⟩, hrax⟩
+  rcases hnl b hb hb0 with h | h
+  · cases h
+  · exact h
+
+/-- **`TABLES`' initializer's return** from a call with `TABLES` not built. -/
+theorem ginitPost_tab {rt : Runtime} {Sc : Nat} {σ : RtState} {d1 d2 : MachineData}
+    (h : GPowInitPost rt Sc σ d1 d2)
+    (hn : wordOf d1.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0) : TabPost rt Sc σ d1 d2 := by
+  obtain ⟨σ', hdf, hpost, hkl, ⟨hnew, hnot⟩, htab, hbw⟩ := h
+  have hnil : gPowBlocks d1.dmem = [] := by
+    unfold gPowBlocks
+    dsimp only
+    rw [ite_eq_right_iff.mpr fun h => absurd h hn]
+  refine ⟨σ', hdf, hpost, fun p hp => ?_, hkl, fun b hb hb0 => ⟨(hnew b hb hb0).1, fun i hi => ?_⟩,
+    htab, hbw, fun b (h : b ∈ gPowBlocks d1.dmem) => absurd (hnil ▸ h) List.not_mem_nil,
+    fun b h => .inr (hnot hn b h)⟩
+  · rcases hpost.2.2.2.2.1 p hp with h | h | h
+    · exact .inl h
+    · exact .inr h
+    · have hnw : NoWrap (addrOf gPowTablesLabel) 56 := htab.2.2.1
+      unfold NoWrap at hnw
+      have h' := (inRange_iff hnw).mp h
+      obtain ⟨i, hi, rfl⟩ := addr_of_range h'.1 h'.2
+      exact absurd hp (htab.1 i hi)
+  · rcases ((hnew b hb hb0).2.1.2.2 i hi).1 with h | h | h
+    · exact .inl h
+    · exact .inr h
+    · exact h.elim
+
+end
+
 /-! ## The call -/
 
 section
 variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 
-/-- The ghosts after a call whose only result is RAX, into ghost `x`. -/
-theorem gC_rax_ne {E : Env} {d : MachineData} {x q : Nat} (hq : q ≠ x) :
-    gC [] [(.rax, x)] [] E d q = E.vars q := by
-  have h1 : ([(Reg64.rax, x)].find? fun p => p.2 == q) = none := by simp [Ne.symm hq]
+/-- The ghosts after a call with no memory result, of one of `res` or under `σ`. -/
+theorem gC_of_not_res {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {E : Env}
+    {d : MachineData} {q : Nat} (hq : ∀ p ∈ res, p.2 ≠ q) :
+    gC σ res [] E d q = (sv σ q).eval E := by
+  have h1 : (res.find? fun p => p.2 == q) = none :=
+    List.find?_eq_none.mpr fun p hp he => hq p hp (by simpa using he)
   unfold gC
   rw [h1]
   rfl
 
-theorem gC_rax {E : Env} {d : MachineData} {x : Nat} :
-    gC [] [(.rax, x)] [] E d x = reg d .rax := by
+theorem gC_res {σ : List (Nat × Sym)} {rg : Reg64} {x : Nat} {E : Env} {d : MachineData} :
+    gC σ [(rg, x)] [] E d x = reg d rg := by
   unfold gC
   simp
 
-/-- **A call of `g_pow`** from an inner cut `A` of instruction `pc`'s arm (`F`, `TABLES` built):
-its argument `e` the tuple's word `x - 80`, to the cut `B` after it with that word known (ghost `x`,
-RAX), or a stop entry. `A`'s regions are the base regions and the instruction, and from `12` on
-parts of `TABLES`' buffers. -/
-theorem gpow_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc)
-    {A B : Cut2} {pc j : Nat} {known : List Nat} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : r.At S A (F rt r pc j known true) g st)
-    (hrs : ∀ q < 12, A.rs[q]? = rs12[q]?) (hlab : A.labels = labsIdx) (hdo : DirtyOk A = true)
+/-- The base regions of a cut of the loop, its labels and its dirty ranges (`DirtyOk`). -/
+def CutOk (A : Cut2) : Prop := (∀ q < 12, A.rs[q]? = rs12[q]?) ∧ A.labels = labsIdx ∧ DirtyOk A = true
+
+/-- **A call of the loop that may build `TABLES`** from an inner cut `A` of instruction `pc`'s arm
+(`Core`, its regions from `12` on parts of `TABLES`' buffers), its leaf checked (`callEdgeOk`):
+given the callee's run from its precondition (`hcall`, a `SpecOrStop`), to the cut `B` after it
+with `Core`, `TABLES` built and the callee's result `Res`, or a stop entry. -/
+theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
+    {Pa : (Nat → BitVec 64) → MachineData → Prop} {pc j : Nat} {g : Nat → BitVec 64}
+    {st st1 : MachineState} (hA : r.At S A Pa g st) (hcore : Core rt r pc j g st.data)
+    (hAok : CutOk A)
     (hext : ∀ q b n, 12 ≤ q → (A.regions g)[q]? = some (b, n) → ∀ o < n,
       ∃ blk ∈ gPowBlocks st1.data.dmem, ∃ k < blk.2,
         b + BitVec.ofNat 64 o = blk.1 + BitVec.ofNat 64 k)
-    {Sy : SState} (hm : Match (A.envAt r.k g st.data) Sy st1.data) {i : Nat}
-    (hpc : Stop.Ok (A.envAt r.k g st.data) r.k st1 (.call gPowLabel i))
-    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
-    (hrsp : Sy.reg .rsp = some (.ptr 0 0))
-    {e : Nat} (hrdi : (reg st1.data .rdi).toNat % 2 ^ 32 = e)
-    {x : Nat} (hx : 80 ≤ x ∧ x < 100)
-    (htup : ∀ op, r.prog[pc]? = some op → (tupOf op).getD (x - 80) 0 = gPowWord e)
-    (hBi : B.i = i) (hok : callOk2 [] [(.rax, x)] [] A B 12 Sy lim [(8, 0, 56)] [] = true)
-    (hBlen : B.rs.length ≤ 12) (hBal : B.aliases = []) (hBbd : B.bounds = [])
-    (hcov : (A.dirty ++ lim ++ [(8, 0, 56)]).all (covered [] [x] A B) = true) :
+    {Sy : SState} (hm : Match (A.envAt r.k g st.data) Sy st1.data) {l : Label} {i : Nat}
+    (hpc : Stop.Ok (A.envAt r.k g st.data) r.k st1 (.call l i)) (hBi : B.i = i)
+    {σc : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+    (hok : callEdgeOk σc res A B Sy = true) (hres : ∀ p ∈ res, ¬(30 ≤ p.2 ∧ p.2 < 56))
+    {Res : MachineData → Prop}
+    (hcall : ∀ σ, RtPre rt Sc σ st1.data → st1.data.df = false →
+      (rspOf st1.data).toNat % 16 = 8 →
+      StackOffLive σ (rspOf st1.data - BitVec.ofNat 64 Sc) (Sc + 8) →
+      TablesOk σ st1.data Sc [] → ConstsOk σ st1.data Sc [tablesRegion] →
+      Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf st1.data ∧
+        rspOf st2.data = rspOf st1.data + 8#64 ∧ TabPost rt Sc σ st1.data st2.data ∧
+        Res st2.data) ∨ AtStop st2) ⟨st1.data, Kraken.Labels.label! l⟩)
+    {P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hP : ∀ d2 : MachineData, Core rt r pc j (gC σc res [] (A.envAt r.k g st.data) d2) d2 →
+      Built d2 → Res d2 → P' (gC σc res [] (A.envAt r.k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', r.At S B (F rt r pc j ((x - 80) :: known) true) g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', r.At S B P' g' st2) ∨ AtStop st2) st1 := by
+  obtain ⟨hrs, hlab, hdo⟩ := hAok
+  simp only [callEdgeOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff] at hok
+  obtain ⟨⟨⟨⟨⟨⟨hcok, hcov⟩, hrsp⟩, hBlen⟩, hBal⟩, hBbd⟩, hkc⟩ := hok
+  have hw : writesWithin Sy limF = true := by
+    simp only [callOk2, Bool.and_eq_true] at hcok
+    exact hcok.1.1.1.1.2
+  have hl : FrOnly limF = true := by decide
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hc0 : A.rs[0]? = some (17, fsz + 8) := hrs 0 (by omega)
-  obtain ⟨hcore, hop, htp, hbuilt⟩ := hA.p
   have hcore1 := core_leaf hpre hS' hA hc0 hm hw hl hcore (g' := g) fun _ _ _ => rfl
-  have hb1 : Built st1.data := built_leaf hpre hS' hA hc0 hm hw hl (hbuilt rfl)
   have h23 : g 23 = addrOf gPowTablesLabel :=
     base_ghost hA (hrs 8 (by omega)) (by rw [hlab]; rfl)
   have hkeep := keep_leaf hr hS' hA hdo h23 hc0 hm hw hl
@@ -120,17 +197,18 @@ theorem gpow_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc)
       rw [Cut.regions_get, hc0]; rfl
     rw [Env.base_eq hb0, base17 hA]
     exact BitVec.add_zero _
+  have hcore1' := hcore1
   obtain ⟨hpcl, -, -, -, h35, hencg, hrtin, hws⟩ := hcore1
-  have h33 := hencg.2.2.2.1
-  obtain ⟨hdf1, σ, hrt, htab, hkl, hnl, how, hnf, hnt⟩ := hrtin
+  have h33 := hencg.2.2.2.2.1
+  obtain ⟨hdf1, σ, hrt, htab, hkl, hnl, how, hnf, hnt, htf⟩ := hrtin
   have htok := tablesOk_call hpre hS hrt htab hnf hrsp1 hkeep
-  have hP : GPowPre rt Sc σ e st1.data := by
-    refine ⟨rtPre_call hpre hS hrt hk0 hrsp1, hdf1, ?_, stackOffLive_call hpre hS hrt.2.1.1 hnf hrsp1,
-      hrdi, htok, constsOk_call hpre hS hrt hrsp1 hk0 hkeep⟩
+  have h16 : (rspOf st1.data).toNat % 16 = 8 := by
     have h8 := hpre.2.2.1
     have hf : fsz = 544 := rfl
     rw [hrsp1, toNat_sub_ofNat (by omega)]
     omega
+  have hrun := hcall σ (rtPre_call hpre hS hrt hk0 hrsp1) hdf1 h16
+    (stackOffLive_call hpre hS hrt.2.1.1 hnf hrsp1) htok (constsOk_call hpre hS hrt hrsp1 hk0 hkeep)
   -- a region byte of `A` is the frame's, the function's to read, or a live block's
   have hreg : ∀ q b n, (A.regions g)[q]? = some (b, n) → ∀ o < n,
       RegOk r.σ0 S r.m0 σ (b + BitVec.ofNat 64 o) := fun q b n hb o ho => by
@@ -138,21 +216,22 @@ theorem gpow_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc)
     · exact (base_regOk hr hS' hA hrs hlab hpcl h33 h35 hq hb ho).elim .inl (fun h => .inr (.inl h))
     · obtain ⟨blk, hblk, k, hk, he⟩ := hext q b n (by omega) hb o ho
       exact .inr (.inr ⟨blk, gPowBlocks_live htab hblk, k, hk, he⟩)
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hgp σ e) hP hBi
-    (σ := []) (res := [(.rax, x)]) (resM := []) (p := 12) (lim := lim) (clim := [(8, 0, 56)])
-    (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
-    hok ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  intro st2 hq
-  obtain ⟨σ', hdf2, ⟨hpost, hownW⟩, hkl', hnl', hprov', htab', hbw, hsame, hrax⟩ := hq
-  have hT : ∀ i < 56, st2.data.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
-      st1.data.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := hsame hb1
-  have hgb := gPowBlocks_frame hT
-  have hg' : ∀ q, q ≠ x → gC [] [(.rax, x)] [] (A.envAt r.k g st.data) st2.data q = g q :=
-    fun q hq => gC_rax_ne hq
+  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (Pc := fun m => m = st1.data)
+    (Qc := fun _ d2 => TabPost rt Sc σ st1.data d2 ∧ Res d2)
+    (fun m hm' => by subst hm'; exact hrun.mono fun _ h => h.imp (fun h => ⟨h.1, h.2.1, h.2.2⟩) id)
+    rfl hBi (σ := σc) (res := res) (resM := []) (p := 12) (lim := limF) (clim := climT) (cp := [])
+    (Rc := fun a => σ.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
+    hcok ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
+  intro st2 ⟨hq, hres2⟩
+  obtain ⟨σ', hdf2, hpost, hownW, hkl', hnew, htab', hbw, hgb, hgbf⟩ := hq
   have hb8 : (A.envAt r.k g st.data).regions[8]? = some (g 23, 56) := by
     show (A.regions g)[8]? = _
     rw [Cut.regions_get, hrs 8 (by omega)]; rfl
   have hnwT : NoWrap (addrOf gPowTablesLabel) 56 := (pre_tables hpre).2.1.1
+  have hg' : ∀ q, 30 ≤ q → q < 56 → gC σc res [] (A.envAt r.k g st.data) st2.data q = g q :=
+    fun q h1 h2 => by
+      rw [gC_of_not_res fun p hp he => hres p hp (he ▸ ⟨h1, h2⟩), keepsCore_spec hkc h1 h2]
+      rfl
   refine ⟨CallEff.of_rtpost_in hpost hk0 (fun a h => (hrt.2.2 a h).imp .inl id)
       (fun a h => .inl (scratch_out hr hS hrsp1 h)) (fun a h => ?_)
       (fun q b n hb o ho => hk1 _ (hA.wf.mapped q b n hb o ho))
@@ -161,8 +240,9 @@ theorem gpow_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none hBlen,
     (fun q (hq : q ∈ B.aliases) => absurd (hBal ▸ hq) List.not_mem_nil),
     (fun q (hq : q ∈ B.bounds) => absurd (hBbd ▸ hq) List.not_mem_nil),
-    fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcov h)) (fun h => .inr (.inl h)),
-    ⟨?_, fun op h s hs => (hg' (100 + s) (by omega)).trans (hop op h s hs), ?_, fun _ => hbw⟩⟩
+    fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _)
+      hcov h)) (fun h => .inr (.inl h)),
+    hP st2.data ?_ hbw hres2⟩
   · -- `TABLES`' bytes are region 8's
     have hin : InRange (addrOf gPowTablesLabel) 56 a := h
     unfold NoWrap at hnwT
@@ -175,27 +255,18 @@ theorem gpow_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc)
   · -- the instruction's state after the call
     have hblk : (g 31, 128 * r.prog.length) ∈ σ.live := (how.2 _ (List.mem_singleton_self _)).2.1
     have hnwb := (hrt.2.1.1.2.2 _ hblk).2.1
-    refine core_ghosts hcore (fun q hq1 hq2 => hg' q (by omega))
-      (rtIn_after hk0 hdf2 hrt hkl hnl how hnf hpost.2.1 hpost.2.2.1 hpost.2.2.2.2.2 hownW hkl'
-        (fun b hb hs => ⟨(hnl' b hb hs).resolve_left (by simp), hprov' b hb hs⟩) htab'
-        (fun b hb => by rw [hgb]; exact hb) (fun b hb => by rw [hgb]; exact hnt b hb))
+    refine core_ghosts hcore1' hg' (rtIn_after hk0 hdf2 hrt hkl hnl how hnf hpost.2.1 hpost.2.2.1 hpost.2.2.2.2.2 hownW hkl'
+        hnew htab' hgb (fun b hb hb2 => ?_) (fun b hb => ?_))
       (words_after hpost.2.2.2.1 hrt.2.1.1 hblk
         (fun o ho hsc => regOk_not_scratch hpre hS hnf hrsp1 (.inr (.inr ⟨_, hblk, o, ho, rfl⟩)) hsc)
         (fun o ho => not_inRange_of_apart hnwb hnwT (htok.2.2.2.2.1 _ hblk) ho)
         (by rw [Array.length_toList, size_stackedUpTo]; omega) hws)
-  · intro op hop' q hq
-    rcases List.mem_cons.mp hq with rfl | hq
-    · rw [show 80 + (x - 80) = x by omega, gC_rax, htup op hop']
-      apply BitVec.eq_of_toNat_eq
-      rw [hrax, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [← hrax]; exact BitVec.isLt _)]
-    · by_cases hqx : 80 + q = x
-      · have : q = x - 80 := by omega
-        subst this
-        rw [show 80 + (x - 80) = x by omega, gC_rax, htup op hop']
-        apply BitVec.eq_of_toNat_eq
-        rw [hrax, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [← hrax]; exact BitVec.isLt _)]
-      · rw [hg' _ hqx]
-        exact htp op hop' q hq
+    · rcases hgbf b hb2 with h | h
+      · exact hnt b hb h
+      · exact h ((how.2 b hb).2.1)
+    · rcases hgbf b hb with h | h
+      · exact htf b h
+      · exact .inr fun h0 => h (hkl b h0)
 
 end
 

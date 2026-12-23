@@ -258,7 +258,8 @@ theorem core_leaf {r : Run} (hpre : ProgramNewPre rt S r.σ0 r.cbs r.prog r.hint
   have hown := hrt.2.choose_spec.2.2.2.2.1
   refine ⟨hpc, ht, (hg 32 (by omega) (by omega)).trans h32, (hg 34 (by omega) (by omega)).trans h34,
     by rw [hg 35 (by omega) (by omega), hg 33 (by omega) (by omega)]; exact h35,
-    ⟨hn0, hn1, by rw [hg 31 (by omega) (by omega)]; exact hal, (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
+    ⟨hn0, hn1, by rw [hg 31 (by omega) (by omega)]; exact hal,
+      (hg 30 (by omega) (by omega)).trans h30, (hg 33 (by omega) (by omega)).trans h33,
       (hg 36 (by omega) (by omega)).trans h36,
       fun i hi h8 => (hg (40 + i) (by omega) (by simp [encMult] at hi; omega)).trans (hmul i hi h8),
       by rw [hg 48 (by omega) (by omega), hg 31 (by omega) (by omega)]; exact h48⟩,
