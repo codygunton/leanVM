@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCall
+public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes.CellCopy
 public import ProverX64V3Clmul.Execute.WalkMem.Top
 public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Jt
@@ -250,11 +251,13 @@ def okAt (o : Nat) : SBool := .cmp .eq .W64 (.load 0 (o + 8) 8) (.lit 1844674407
 def nicheAt (o : Nat) : SBool := .not (okAt o)
 
 /-- **A leaf of the walk from `ExecError::new`'s return into slot `o`**: at the error exit (7658),
-slot `o` copied to the result, frame scratch `lim2` written besides (off the locals), RSP `R`; or at
-a directive under the `Ok` niche's condition, in either polarity (`okAt` taken, or `nicheAt` not
-taken), which `NewErrAt` rules out. -/
+slot `o` copied to the result (`copiesAt`, or `E4.Deref.Modes.copiesAt'` when the error went
+through a frame buffer whose moves overlap, as `AllocDyn`'s through slot `752`), frame scratch
+`lim2` written besides (off the locals), RSP `R`; or at a directive under the `Ok` niche's
+condition, in either polarity (`okAt` taken, or `nicheAt` not taken), which `NewErrAt` rules out. -/
 def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
-  (decide (lf.stop = .at 7658) && copiesAt lf.S.mem 1 0 104 (o + 8) &&
+  (decide (lf.stop = .at 7658) &&
+      (copiesAt lf.S.mem 1 0 104 (o + 8) || E4.Deref.Modes.copiesAt' lf.S.mem 1 0 104 (o + 8)) &&
       writesWithin lf.S ((1, 0, 104) :: lim2) && frameFree true [] lim2 &&
       lf.S.reg .rsp == some (.ptr 0 8)) ||
     ((decide ((okAt o, true) ∈ lf.conds) || decide ((nicheAt o, false) ∈ lf.conds)) &&
@@ -270,7 +273,7 @@ theorem exitLeafOk_exit {o : Nat} {lim2 : List (Nat × Nat × Nat)} {S : SState}
     [(⟨[], S, .at 7658⟩ : Leaf)].all (exitLeafOk o lim2) = true := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [List.all_cons, List.all_nil, Bool.and_true, exitLeafOk, decide_true, h1, h2, h3, h4,
-    beq_self_eq_true, Bool.and_self, Bool.true_or]
+    beq_self_eq_true, Bool.and_self, Bool.true_or, Bool.and_true]
 
 /-- **The error exit after a fault**: the error at the result, owning new blocks `eb`, the locals
 kept since `m0`, the loop in a state `s'` of the call's runtime; or a stop. -/
@@ -451,7 +454,8 @@ theorem fault_exitG (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt
       (by have : frameBytes = 2696 := rfl; omega))).1
   have hres : ∀ i < 104, st3.data.dmem.get? (c.res + BitVec.ofNat 64 i) =
       st2.data.dmem.get? (c.slot oo + BitVec.ofNat 64 i) := fun i hi ↦ by
-    have := Match.copy_bytes hm3 hcopy hb1₂ (by decide) hmap i hi
+    have := hcopy.elim (fun h ↦ Match.copy_bytes hm3 h hb1₂ (by decide) hmap i hi)
+      (fun h ↦ Match.copy_bytes' hm3 h hb1₂ (by decide) hmap i hi)
     rw [Nat.zero_add] at this
     rw [this, c.slot_add oo i, Nat.add_assoc, Env.base_eq hb0₂]
     rfl
