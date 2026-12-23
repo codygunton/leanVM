@@ -218,6 +218,21 @@ theorem wPs_call : (∀ t < 8, findWrite 0 (8 + t) wPs.S4.mem = some (.var 9, t)
     wPs.S4.reg .r9 = some (.lit 0) := by
   decide +kernel
 
+/-- The merge loop's walks keep the run stack. -/
+theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ StackKept wMh2.S0 = true ∧
+    StackKept wMh2.S1 = true ∧ StackKept wMh2.S2 = true ∧ StackKept wMh2.S3 = true ∧
+    StackKept wM51.S0 = true ∧ StackKept wM51.S1 = true ∧ StackKept wM51.S2 = true ∧
+    StackKept wM51.S3 = true ∧ StackKept wM51.S4 = true ∧ StackKept wQa.S0 = true ∧
+    StackKept wQb.S0 = true ∧ StackKept wQl.S0 = true ∧ StackKept wQl.S1 = true ∧
+    StackKept wQl.S2 = true ∧ StackKept wQl.S3 = true ∧ StackKept wQr.S0 = true ∧
+    StackKept wQr.S1 = true ∧ StackKept wQr.S2 = true ∧ StackKept wCp.S0 = true ∧
+    StackKept wCp.S1 = true ∧ StackKept wCp.S2 = true ∧ StackKept wMc.S0 = true ∧
+    StackKept wMc.S1 = true ∧ StackKept wMd.S1 = true ∧ StackKept wMd1.S0 = true ∧
+    StackKept wMd1.S1 = true ∧ StackKept wMd1.S2 = true ∧ StackKept wMu.S1 = true ∧
+    StackKept wMu1.S0 = true ∧ StackKept wMu1.S1 = true ∧ StackKept wMu1.S2 = true ∧
+    StackKept wMf.S0 = true ∧ StackKept wMf.S1 = true := by
+  decide +kernel
+
 end
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.DriftSort
