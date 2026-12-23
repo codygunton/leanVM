@@ -186,7 +186,7 @@ theorem pub_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨σ', -, hy⟩ := hA.p.2.rt
-  exact pool_edge hpre hS hpw hpk hAs hBs hA25 hB25 hAd hBd hA24 hB24 (X := PubOff) hA (hYp _ _ _ hy).2 hm hpc
+  exact pool_edge hpre hS hpw hpk hAs hBs hA25 hAd (.inl ⟨hB25, hBd⟩) hA24 hB24 (X := PubOff) hA (hYp _ _ _ hy).2 hm hpc
     hok hkeys (fun q hq => (hlim q hq).elim .inl fun h => .inr (.inr h)) (fun j hj => hg j (hj.imp_right .inl))
     hfr hal hbd fun σr hB hy hW hnarr hRF hso hk =>
       ⟨⟨PoolMid.write hpre hpw hB.pool.1 hk hso hW, fun q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 q hq)⟩,
@@ -260,7 +260,8 @@ theorem c748_c1013 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   have hg : ∀ j, (j = 69 ∨ PBG j ∨ XPG j) → gOf σP env j = g j :=
     fun j hj => gOf_wake (by unfold WakeK; decide) env hj
   have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  refine pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl rfl rfl (fun g => R.cut3_task g) (fun g => R.cut3_task g)
+  refine pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl (.inl ⟨rfl, rfl⟩) (fun g => R.cut3_task g)
+    (fun g => R.cut3_task g)
     (X := PubOff) hA hxp.2 hm hpc hok hkeys (fun q hq => (pubLim_ok q hq).imp_right .inl)
     (fun j hj => hg j (hj.imp_right .inl))
     (blk_fresh hpre hS hpw hpk cB_std cB_std hA (fun j hj => gOf_base hkeys hj) (R.cut3_task _)

@@ -131,16 +131,17 @@ theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   have e : (x - pool).toNat = x.toNat - pool.toNat := by rw [BitVec.toNat_sub]; omega
   exact ⟨(inRange_iff hnw).mpr ⟨by omega, by show x.toNat < pool.toNat + 640; omega⟩, by omega, by omega⟩
 
-/-- **A leaf from a dispatch's cut `A` to the next, `B`**, both with the pool (region 25, ghost
-69, `pool`), their own dirty ranges `IN_TASK`'s byte and the pool's: the leaf's writes (`lim`) the
+/-- **A leaf from a dispatch's cut `A` to the next, `B`**, `A` with the pool (region 25, ghost 69,
+`pool`), its own dirty ranges `IN_TASK`'s byte and the pool's; `B` the same (`hBp`'s first case) or
+without the pool, its only own dirty range `IN_TASK`'s byte (the `Pool`'s bytes `Hp`'s, `PoolMem`): the leaf's writes (`lim`) the
 stack's or the `Pool`'s at offsets `X`; `Base` and `PBP` carried, the pool's state `Pl'` and the
 cut's facts `Y'` after the writes given by `hY` (which gets them as `PoolW`, off the workers' array,
 `SameOutside` and `Kept`); `B`'s new regions, aliases and bounds given. -/
 theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Nat}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
-    (hA25 : A.rs[25]? = some (69, 640)) (hB25 : B.rs[25]? = some (69, 640))
-    (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)]) (hBd : B.dirty.tail = [(24, 0, 1), (25, 0, 640)])
+    (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
+    (hBp : B.rs[25]? = some (69, 640) ∧ B.dirty.tail = [(24, 0, 1), (25, 0, 640)] ∨ B.dirty.tail = [(24, 0, 1)])
     (hA24 : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) (hB24 : ∀ g, (B.regions g)[24]? = some (g taskG, 1))
     {X : Nat → Prop} {Pl Pl' : RtState → DataMem → Prop} {Y Y' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
@@ -206,19 +207,25 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact pool_not_array hpa hpw hin ha
     · exact (hpk.parker hpa hP).2 ha
   have hb' : Base m0 (gOf σ env) st'.data := Base.next (fun j hj => gOf_base hkeys hj) hb (hm.df.trans hb.df)
-  have hBd' : (25, 0, 640) ∈ B.dirty := by
-    obtain ⟨tB, htB⟩ := hBs.dirty
-    rw [htB] at hBd ⊢
-    rw [List.tail_cons] at hBd
-    rw [hBd]
-    simp
   have hBt : (24, 0, 1) ∈ B.dirty := by
     obtain ⟨tB, htB⟩ := hBs.dirty
+    have hBd : B.dirty.tail = [(24, 0, 1), (25, 0, 640)] ∨ B.dirty.tail = [(24, 0, 1)] := hBp.imp_left (·.2)
     rw [htB] at hBd ⊢
     rw [List.tail_cons] at hBd
-    rw [hBd]
-    simp
+    rcases hBd with hBd | hBd <;> (rw [hBd]; simp)
   have hg69 : gOf σ env 69 = g 69 := hg 69 (.inl rfl)
+  /- a write to the pool's region: `B`'s pool's dirty range, or `Hp`'s (`PoolMem`) -/
+  have hpw' : ∀ {lo hi : Nat}, hi ≤ 640 → ∀ x, InLim env [(25, lo, hi)] x →
+      InLim (B.envAt k (gOf σ env) st'.data) B.dirty x ∨ Hp S σ0 T pool wp sc a m0 g x := fun hhi x h => by
+    rcases hBp with ⟨hB25, hBd⟩ | -
+    · have hBd' : (25, 0, 640) ∈ B.dirty := by
+        obtain ⟨tB, htB⟩ := hBs.dirty
+        rw [htB] at hBd ⊢
+        rw [List.tail_cons] at hBd
+        rw [hBd]
+        simp
+      exact .inl (pool_dirty hA25 hB25 hBd' hg69 hhi h)
+    · exact .inr (.inl (.inr (.inr (.inr (.inl (.inl (pool_inRange hpre hA25 h69 hhi h).1))))))
   refine pstep hpre hS hAs hBs hA hm hpc hok hkeys (fun q hq => ?_) hfr hal hbd
     (hpb.frameF hpre hb' (fun j hj => hg j (.inr hj)) hso hk hRF fun σr hB hy => hY σr hB hy hW hnarr hRF hso hk)
   rcases List.mem_append.mp hq with hq | hq
@@ -226,13 +233,13 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
     · exact .inr fun x h => .inl (R.task_dirty (hA24 g) (hB24 _) hBt (hg taskG (.inr (.inr (.inl rfl)))) h)
-    · exact .inr fun x h => .inl (pool_dirty hA25 hB25 hBd' hg69 le_rfl h)
+    · exact .inr fun x h => hpw' le_rfl x h
   · rcases hlim q hq with hs | ⟨h25, hhi, -⟩ | hP
     · exact .inl hs
     · obtain ⟨r, lo, hi⟩ := q
       simp only at h25 hhi
       subst h25
-      exact .inr fun x h => .inl (pool_dirty hA25 hB25 hBd' hg69 hhi h)
+      exact .inr fun x h => hpw' hhi x h
     · exact .inr fun x h => .inr (.inl (.inr (.inr (.inr (.inl (ParkerW.poolMem hpa (hP x h)))))))
 
 /-- **The pool's alias** (`.var 69`, region 25) at a dispatch's cut. -/
@@ -336,8 +343,8 @@ theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rw [hstop] at hok
   simp only [bne_self_eq_false, Bool.false_or] at hok
   obtain ⟨σ, -, hxp⟩ := hA.p.2.rt
-  refine pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl rfl rfl (fun g => R.cut3_task g) (fun g => R.cut3_task g)
-    (X := PubOff) hA hxp.2 hm hpc hok rfl (fun q hq => (pubLim_ok q hq).imp_right .inl) (fun _ _ => rfl)
+  refine pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl (.inl ⟨rfl, rfl⟩) (fun g => R.cut3_task g)
+    (fun g => R.cut3_task g) (X := PubOff) hA hxp.2 hm hpc hok rfl (fun q hq => (pubLim_ok q hq).imp_right .inl) (fun _ _ => rfl)
     (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => ?_)
     (dispC_noBounds (List.drop_eq_nil_of_le (by simp [cB, cut3, cut2, alignB, constAl, consts_length])))
     fun σr hB hy hW hnarr hRF hso hk => ⟨⟨PoolMid.write hpre hpw (PoolMid.of_now hB.pool.1) hk hso hW,

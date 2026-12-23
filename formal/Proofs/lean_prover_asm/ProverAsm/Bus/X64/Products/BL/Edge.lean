@@ -221,7 +221,7 @@ def ok790L (t : Nat) (l : Leaf) : Bool :=
   ((l.stop != .at 1068 && l.stop != .at 1100 && l.stop != .at 1109) || l.conds.contains (panicC, true)) &&
   (l.stop != .at 8722 || l.conds.contains (poisonC 548, true)) &&
   (l.stop != .at 8911 || l.conds.contains (payC, true)) &&
-  (l.stop != .at 853 || (edgeOk2 [] (c790 t) (c853 t) 26 l.S joinLim && wrote o0 536 4 (.lit 0) l.S &&
+  (l.stop != .at 853 || (edgeOk2 [] (c790 t) (c853 t) 25 l.S joinLim && wrote o0 536 4 (.lit 0) l.S &&
     wrote o0 544 4 (.lit 0) l.S && wrote o0 552 8 (.lit 0) l.S))
 
 /-! ## The refuted stops -/

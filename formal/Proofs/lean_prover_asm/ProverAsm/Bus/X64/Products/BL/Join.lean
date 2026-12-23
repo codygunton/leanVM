@@ -11,7 +11,11 @@ payload's first word (`joinLim`, `JoinOff`; `ok790L`'s `wrote` checks): the pool
 (`PoolMid.join`), the workers' array as at the entry.
 
 - `c787_c790`: to the join, no write;
-- `c790_c853`: the join, `PB` after it.
+- `c790_c853`: the join, `PB` after it;
+- `c723_c853`: the inline path to the dispatch's end, no write.
+
+`c853` has no pool region: the inline path never reads `POOL`, and after the join the `Pool`'s
+bytes are `Hp`'s (`PoolMem`), so the join's writes need no region of `c853` (`pool_edge`'s second case).
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -118,17 +122,59 @@ theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hl0 := hw (o := 536) (by decide) (by decide) w536
   have hpl0 := hw (o := 544) (by decide) (by decide) w544
   have hpy0 := hw (o := 552) (by decide) (by decide) w552
-  refine pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl rfl rfl (fun g => R.cut3_task g) (fun g => R.cut3_task g)
+  exact pool_edge hpre hS hpw hpk cB_std cB_std rfl rfl (.inr rfl) (fun g => R.cut3_task g) (fun g => R.cut3_task g)
     (X := fun i => PubOff i ∨ JoinOff i) hA h69 hm hpc hok rfl (fun q hq => (joinLim_ok q hq).imp_right .inl)
-    (fun _ _ => rfl) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => ?_)
+    (fun _ _ => rfl) (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by simp [cB, cut3, cut2] at hq)
     (dispC_noBounds (List.drop_eq_nil_of_le (by simp [cB, cut3, cut2, alignB, constAl, consts_length])))
     fun σr hB hy hW hnarr hRF hso hk => ⟨⟨(PoolMid.write hpre hpw (hB.pool.1.mono fun _ h => .inl h) hk hso hW).join
       (fun _ h => h) hl0 hpl0 hpy0, fun q hq => (hso q fun hl => hnarr q hl hq).trans (hB.pool.2 q hq)⟩,
       hY σr hB hy hso hk hRF⟩
-  change q ∈ [((.var 69 : Sym), 25, (0 : Int))] at hq
-  rw [List.mem_singleton] at hq
-  subst hq
-  exact alias69 rfl _ _
+
+omit [Host] in
+/-- **The inline path's leaves to `c853`** (`ok723_t`). -/
+theorem ok723 : ∀ t < 3, ((run code jumpTargets stops (c723 t).i (c723 t).S).getD []).all (fun l =>
+    l.stop != .at 853 || edgeOk2 [] (c723 t) (c853 t) 25 l.S []) = true
+  | 0, _ => ok723_0
+  | 1, _ => ok723_1
+  | 2, _ => ok723_2
+  | _ + 3, h => absurd h (by omega)
+
+/-- **The inline path to the end of the dispatch** (`c723`'s leaf at `c853`): no write, no ghost
+set; `X723` kept. -/
+theorem c723_c853 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c723 t.val)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t) g d) g st)
+    {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c723 t.val).i (c723 t.val).S).getD [])
+    (hstop : l.stop = .at 853) {st' : MachineState} (hm : Match ((c723 t.val).envAt k g st.data) l.S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + (c853 t.val).i)) :
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c853 t.val)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t) g d)
+      (gOf [] ((c723 t.val).envAt k g st.data)) st' := by
+  have hb := hA.p.1
+  have hpb := hA.p.2
+  have hAs : Std (c723 t.val) := cB_std
+  have hBs : Std (c853 t.val) := cB_std
+  let env := (c723 t.val).envAt k g st.data
+  have hok := List.all_eq_true.mp (ok723 t.val t.isLt) l hl
+  rw [hstop] at hok
+  simp only [bne_self_eq_false, Bool.false_or] at hok
+  have hso := hm.sameOutside_within hA.wf (E.writes_of_edge hok)
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hR : ∀ x, InLim env [] x → scratchRet m0 S x := fun _ h => (not_inLim_nil h).elim
+  have hb' : Base m0 (gOf [] env) st'.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
+  refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_)
+    (fresh2_none (Nat.le_of_eq (rfl : (c853 t.val).rs.length = 25))) (fun q hq => ?_) (fun q hq => ?_)
+    (PB.stack hpre hpb hb' (fun _ _ => rfl) hso hk hR fun σ hB ⟨hxn, cur, hlen, hst, hes⟩ =>
+      ⟨hxn.stack hpre hB (fun _ _ => rfl) hso hk hR, cur, hlen, hst, R.EsAt.keep hes hso fun _ _ => not_inLim_nil⟩)
+  · simp only [show (c723 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.append_nil, List.mem_singleton] at hq
+    subst hq
+    exact .inr fun x h => .inl (R.task_dirty (R.cut3_task g) (R.cut3_task _)
+      (show (24, 0, 1) ∈ [(0, 0, 48), (24, 0, 1)] by simp) rfl h)
+  · simp [c853, dispC, cB, cut3, cut2] at hq
+  · exact absurd hq (by
+      rw [List.drop_eq_nil_of_le (by simp [c853, dispC, cB, cut3, cut2, alignB, constAl, consts_length])]
+      exact List.not_mem_nil)
 
 end
 

@@ -377,8 +377,9 @@ def c801 (t : Nat) : Cut2 := dispC t 801 ([(.rax, .var 86), (.r14, .var 69)] ++ 
 def c1094 (t : Nat) : Cut2 :=
   dispC t 1094 ([(.rbx, .var 109), (.r14, .var 44), (.r15, .var 110)] ++ kD) dW
 
-/-- `.LBB384_113`: the dispatch done. -/
-def c853 (t : Nat) : Cut2 := dispC t 853 ((.r14, .var 44) :: kD) []
+/-- `.LBB384_113`: the dispatch done, inline or joined. No pool region: the inline path never reads
+`POOL`, and after the join the `Pool`'s bytes are `Hp`'s (`PoolMem`). -/
+def c853 (t : Nat) : Cut2 := dispC t 853 ((.r14, .var 44) :: kD) [] (pool := false)
 
 /-! ## The cuts -/
 

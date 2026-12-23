@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 Per cut `c` of `c704`, `c748`, `c723`, `c1013`, `c1021`, `c1032`, `c782`, `c787`, `c790`, `c801`, `c1094`, `c853`, the walk `w<c>_0` and the check of its leaves
 (`walkB`): every leaf at a cut of `tgts 0` passes `edgeOk2`, every call leaf `callOk2` and
 returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
-decided on the compiled walk. `ok704`: `c704`'s inline call and its branch to the pool. The walks' states are shared (`sym_walk_shared`): the tail's
+decided on the compiled walk. `ok704`: `c704`'s inline call and its branch to the pool; `ok723`: the inline path's edge to `c853`. The walks' states are shared (`sym_walk_shared`): the tail's
 product's values repeat their subterms.
 -/
 
@@ -88,6 +88,11 @@ theorem ok704_0 : ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).a
     (l.stop != .at 748 || (σOf [] (c704 0) (c748 0) l.S == [(69, .load 22 0 8)] &&
       edgeOk2 [(69, .load 22 0 8)] (c704 0) (c748 0) 25 l.S [(24, 0, 1)]))) &&
     ((run code jumpTargets stops (c704 0).i (c704 0).S).getD []).any (·.stop == .call tramp5 723) = true := by
+  decide +kernel
+
+/-- **`c723`'s leaves at `c853`**: `edgeOk2` with no ghost set, no new region, no write. -/
+theorem ok723_0 : ((run code jumpTargets stops (c723 0).i (c723 0).S).getD []).all (fun l =>
+    l.stop != .at 853 || edgeOk2 [] (c723 0) (c853 0) 25 l.S []) = true := by
   decide +kernel
 
 /-- **The pool's path's leaves** (`ok748L` to `ok790L`): the publication, the wake loop, `drain`
