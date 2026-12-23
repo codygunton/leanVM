@@ -1,8 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Entry
-public import ProverX64V3Clmul.Runtime.Join
-public import ProverAsm.Runtime.FirstDispatch
 
 /-!
 # `gkr::prove_products_with`: from cut to cut
@@ -273,7 +271,7 @@ theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     (fun x h => std_cov hpre hS hAs hBs hgg hb hlim h) ⟨hb.next hgg (hm.df.trans hb.df), hQ⟩
 
 /-- **A call leaf at the next cut**: the callee's contract (`hspec`), then `B` under `σ` and the
-results `res` (registers); the leaf's and the callee's ranges in the stack or the heap part;
+results `res` (registers) and `resM` (words); the leaf's and the callee's ranges in the stack or the heap part;
 `Base` carried from the callee's direction flag; the callee's effect (`CallEff`), `B`'s new regions,
 extra aliases and bounds and own facts given after the call. -/
 theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -284,30 +282,31 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.Labels.label! l) Pc Qc) (hPc : Pc st1.data)
-    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
-    (hok : callOk2 σ res [] A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
-    (hres : (exOf res []).all keyOk = true)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
+    {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res resM A B p Sy lim clim [] = true) (hkeys : KeepsBase σ = true)
+    (hres : (exOf res resM).all keyOk = true)
     (hlim : ∀ q ∈ A.dirty.tail ++ (lim ++ clim), StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x →
-      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
+      ∀ st2 : MachineState, InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty x ∨
         Hp S σ0 T pool wp sc a m0 g x)
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
-      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
+      CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
         Rc st1.data st2.data ∧
-      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
+      Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res resM (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
-        q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
-        (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+        q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds.drop 17,
-        (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
-      st2.data.df = false ∧ Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
+        (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
+      st2.data.df = false ∧ Q' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   refine At2.call hA hm hpc hspec hPc rfl (cp := []) (Rc := Rc) hok fun st2 hq => ?_
   obtain ⟨he, hfr, hal, hbd, hdf, hQ⟩ := hB st2 hq
-  have hgg : ∀ j, BaseG j → gC σ res [] (A.envAt k g st.data) st2.data j = g j :=
+  have hgg : ∀ j, BaseG j → gC σ res resM (A.envAt k g st.data) st2.data j = g j :=
     fun j hj => gC_base hkeys hres hj
   refine ⟨he, fun _ hc => (List.not_mem_nil hc).elim, hfr, std_aliases hBs hgg hb hal,
     std_bounds hpre hAs hBs hgg hb hA.m hbd, fun x h => ?_, hb.next hgg hdf, hQ⟩
@@ -364,73 +363,80 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact .inr (unm x h)
     · exact hG' x h
 
-
-/-! ## The pool across a leaf or a call -/
-
-/-- The pool's bytes, the workers' array, the statics a dispatch reads, the dispatcher's `WORKER_ID`
-cell and the workers' scratch cells: what `PoolReady` reads. -/
-def PoolFoot [Kraken.Labels] (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (q : BitVec 64) : Prop :=
-  InRange pool poolBytes q ∨ InRange wp (workerBytes * T) q ∨ ProverX64V3Clmul.Runtime.Statics q ∨
-    InRange cell 8 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
-
 omit [Host] in
-/-- **The pool ready across a change of memory** that keeps data memory and its bytes
-(`PoolFoot`), the runtime's state now `σ'`: the scratches' lines still live, their cells still
-none of the runtime's. -/
-theorem PoolReady.keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
-    {sc : Scratches} {d d' : DataMem} (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d')
-    {R : BitVec 64 → Prop} (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬PoolFoot T pool wp cell sc q)
-    (hl : ∀ i < T, 0 < (sc.lines i).2 → lineBlock (sc.lines i) ∈ σ'.live)
-    (ho : ∀ i < T, ∀ p, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p → σ'.own p → σ.own p) :
-    PoolReady σ' T pool wp cell sc d' := by
-  obtain ⟨htop, ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, ⟨w0, hw⟩, htls⟩ := h
-  have ag : ∀ q, PoolFoot T pool wp cell sc q → d'.get? q = d.get? q := fun q hq => hs q fun hr => hR q hr hq
-  have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (pool + BitVec.ofNat 64 o) n v →
-      WordAt d' (pool + BitVec.ofNat 64 o) n v := fun hon hw =>
-    ProverX64V3Clmul.Runtime.wordAt_pool (X := fun _ => False)
-      (fun i hi _ => ag _ (.inl (ProverAsm.Commit.X64.inRange_add _ hi))) hon (fun _ _ h => h) hw
-  have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, ProverX64V3Clmul.Runtime.Statics (a + BitVec.ofNat 64 i)) →
-      WordAt d a n v → WordAt d' a n v := fun ha hw => hw.of_agree fun i hi => ag _ (.inr (.inr (.inl (ha i hi))))
-  refine ⟨ProverX64V3Clmul.Runtime.TopologyAt.of_agree htop fun i hi => ag _ (.inr (.inr (.inl
-      (.inl (ProverAsm.Commit.X64.inRange_add _ hi))))), ⟨hS (fun i hi => .inr (.inl (ProverAsm.Commit.X64.inRange_add _
-      (by unfold ProverX64V3Clmul.Runtime.poolStaticBytes; omega)))) h1, hS (fun i hi => .inr (.inl (by
-        rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverX64V3Clmul.Runtime.add_off]
-        exact ProverAsm.Commit.X64.inRange_add _ (by unfold ProverX64V3Clmul.Runtime.poolStaticBytes; omega)))) h2,
-      fun i hi => hk _ (h3 i hi), h4, hP (by decide) h5, hP (by decide) h6, hP (by decide) h7,
-      hP (by decide) h8, hP (by decide) h9, fun i hi => hk _ (h10 i hi), h11,
-      fun q hq => hk _ (h12 q ((ProverX64V3Clmul.Runtime.poolMem_congr (fun q hq => ag _ (.inr (.inl hq))) q).mp hq)),
-      ProverX64V3Clmul.Runtime.NoPanic.of_agree h13 fun i hi => ag _ (.inr (.inr (.inl
-        (.inr (.inr (ProverAsm.Commit.X64.inRange_add _ hi))))))⟩,
-    ⟨w0, hw.of_agree fun i hi => ag _ (.inr (.inr (.inr (.inl (ProverAsm.Commit.X64.inRange_add _ hi)))))⟩,
-    fun i hi => ⟨(htls i hi).1.of_sameOutside hk hs fun j hj _ hr => hR _ hr
-        (.inr (.inr (.inr (.inr ⟨i, hi, ProverAsm.Commit.X64.inRange_add _ hj⟩)))), hl i hi,
-      (htls i hi).2.2.1, fun p hp hown => (htls i hi).2.2.2 p hp (ho i hi p hp hown)⟩⟩
+/-- The GOT slots' label regions: the `j`th at region `2 + j`. -/
+theorem labs_lookup : ∀ j (h : j < gots.length), (labs ++ constLabs 10).lookup (gotLabel gots[j]) = some (2 + j) := by
+  decide
 
-
-/-- **The pool ready across writes to the stack.** -/
-theorem PoolReady.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    {σ : RtState} {d d' : DataMem}
-    (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d') {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PoolReady σ T pool wp cell sc d' := by
-  refine PoolReady.keep h hk hs (fun q hr hf => ?_) (fun i hi h0 => (h.2.2.2 i hi).2.1 h0) fun _ _ _ _ h => h
-  have hsr := hR q hr
-  have hst := pre_stack hpre
-  have := hst.1
-  have := hst.2.1
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hcells := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hstk : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
-    unfold NoWrap; rw [rsp_sub_toNat hst le_rfl]; omega
-  have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd => (hsa.2.2.2 q hd).1 hsr
-  rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
-  · exact sh (.inl (.inl h))
-  · exact sh (.inl (.inr (.inl h)))
-  · exact sh (.inr (.inl h))
-  · exact sh (.inr (.inr (.inl h)))
-  · exact sh (.inr (.inr (.inr (.inr h))))
-  · exact sh (.inr (.inr (.inr (.inl h))))
-  · have ho := hcells _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩)
-    exact ProverAsm.Commit.X64.not_inRange_of_apart' ho.2 ho.1 hstk h hsr
+/-- **A standard cut's base regions** (the frame, the `Leaves`, the GOT slots, the local area, the
+return slot, the constants), none born but the local area and the return slot: their bytes were
+data memory at the entry and none of the runtime's. -/
+theorem Std.old (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} (hAs : Std A)
+    (hborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 24 ≤ r) {Q : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    {r : Nat} (hr : r < 24) {b : BitVec 64} {n : Nat}
+    (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
+    (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := by
+  have hs := pre_stack hpre
+  have hS0 := hs.1
+  have hS1 := hs.2.1
+  obtain ⟨hl64, hl1, hl2⟩ := hA.p.1.loc
+  have e := hAs.region g hr
+  rw [show A.regions g = (A.envAt k g st.data).regions from rfl, hb] at e
+  /- the local area and the return slot: the stack -/
+  have stk : b.toNat + n ≤ (rspOf m0).toNat - 48 → (rspOf m0).toNat - S ≤ b.toNat → b.toNat + n ≤ 2 ^ 64 →
+      (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b + BitVec.ofNat 64 i) := fun h1 h2 h3 => by
+    have hx : (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ (by omega)
+    refine ⟨by simpa using stack_mapped hs (b := b + BitVec.ofNat 64 i) (n := 1) (by omega) (by omega) 0 (by omega),
+      fun h => (pre_rt hpre).2.2.2.1 _ ((scratchRet_iff hs).mpr ⟨by omega, by omega⟩) h⟩
+  have own : r ≠ 8 → r ≠ 9 → ¬σ0.own (b + BitVec.ofNat 64 i) := fun h8 h9 h =>
+    hA.outer r b n hb (fun hr' => by rcases hborn r hr' with h' | h' | h' <;> omega) i hi (.inl h)
+  have hfx := hA.fixed
+  have hbase : (A.envAt k g st.data).base r = b := by unfold Env.base; rw [hb]; rfl
+  rcases (show r = 0 ∨ r = 1 ∨ r = 8 ∨ r = 9 ∨ (2 ≤ r ∧ r < 8) ∨ 10 ≤ r by omega) with
+    rfl | rfl | rfl | rfl | ⟨h2, h8⟩ | h10
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (e.trans (by rfl : _ = some (g 17, 56))))
+    have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := by rw [← hfx.base]; exact (BitVec.add_sub_cancel _ _).symm
+    have h48 := rsp_sub_toNat hs (n := 48) (by omega)
+    have hx : (g 17 + BitVec.ofNat 64 i).toNat = (g 17).toNat + i := toNat_add_ofNat _ _ (by rw [h17, h48]; omega)
+    exact ⟨(frame_ok hpre (by omega) (by rw [hx, h17, h48]; omega) (by rw [hx, h17, h48]; omega)).1,
+      own (by omega) (by omega)⟩
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (e.trans (by rfl : _ = some (g 4, 288))))
+    exact ⟨by rw [show g 4 = reg m0 .rsi from hfx.regs .rsi]; exact leaves_mapped hpre i hi, own (by omega) (by omega)⟩
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (e.trans (by rfl : _ = some (g 24, 3072))))
+    exact stk (by omega) (by omega) (by omega)
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (e.trans (by rfl : _ = some (g 25, 8))))
+    have h8 : (g 25).toNat = (g 24).toNat - 8 := by rw [hA.p.1.ret, toNat_sub_ofNat (by omega)]
+    exact stk (by omega) (by omega) (by omega)
+  · refine ⟨?_, own (by omega) (by omega)⟩
+    obtain ⟨j, rfl⟩ : ∃ j, r = 2 + j := ⟨r - 2, by omega⟩
+    have hj6 : j < 6 := by omega
+    have hj : j < gots.length := by simp [gots]; omega
+    have hl := hA.m.labels (gotLabel gots[j]) (2 + j) (by
+      rw [show A.S.labels = A.labels from rfl, hAs.labels, labs_lookup j hj])
+    rw [hbase] at hl
+    have hn : n = 8 := by
+      have e' := e.trans (by rw [List.getElem?_append_left (by simp [baseRs]; omega)] :
+        _ = ((baseRs[2 + j]?).map fun p => (g p.1, p.2)))
+      interval_cases j <;> exact ((by simpa [baseRs] using e'.symm : _ = b ∧ 8 = n).2).symm
+    subst hn
+    rw [hl]
+    exact (got_facts hpre).1.mapped (List.getElem_mem _) i hi
+  · refine ⟨?_, own (by omega) (by omega)⟩
+    have hj : r - 10 < consts.length := by rw [consts_length]; omega
+    have hcb := hAs.const_base rfl hA.m (r - 10) hj
+    rw [show 10 + (r - 10) = r by omega, hbase] at hcb
+    have hn : n = consts[r - 10].2 := by
+      rw [List.getElem?_append_right (by simp [baseRs]; omega)] at e
+      simp only [baseRs, List.length_cons, List.length_nil, constRs, List.getElem?_mapIdx,
+        List.getElem?_eq_getElem hj, Option.map_some,
+        Option.some.injEq, Prod.mk.injEq] at e
+      exact e.2
+    subst hn
+    rw [hcb]
+    exact (consts_ok hpre _ (List.getElem_mem _)).mapped i hi
 
 end
 
