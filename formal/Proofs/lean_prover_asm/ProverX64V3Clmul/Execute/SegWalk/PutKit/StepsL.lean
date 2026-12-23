@@ -227,8 +227,8 @@ theorem LowG.arg (hL : LowG X cg) {g : Nat → BitVec 64} (hg : Gh X g) (htl : X
     omega
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`); over `cg`
-and its registers. -/
+cell through `Segment::over` (`cell`), or a stop entry in `over` (a page past the table is
+dead); over `cg` and its registers. -/
 theorem ens_nextL (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os)
     (hL : LowG X cg) (hC : C.Ok os) (W : WalkOf jt C.ens (NLeafL C cg R1 R2 Rf))
     {g : Nat → BitVec 64} {st : MachineState}

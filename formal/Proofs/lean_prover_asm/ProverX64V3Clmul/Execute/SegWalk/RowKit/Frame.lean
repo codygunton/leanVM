@@ -87,6 +87,8 @@ structure Loc [Kraken.Labels] (r : RC) : Prop where
   lk : ∀ l ∈ lookupLabels, OffTable r.tb [(addrOf l, 16)]
   off : RowsOff r.c r.h r.s r.tb
   own : r.s.seg.own = r.c.s.seg.own
+  /-- The entry's own cells in its pages (`OpPre.ownPaged`, `HFrame.ownPaged`). -/
+  ownPaged : ∀ t, r.c.s.own t = true → t < pageCells * r.c.n
   align : r.c.R.toNat % 16 = 0
   segW : WordAt r.m.dmem r.c.R 8 r.c.sa.toNat
   pendW : WordAt r.m.dmem (r.c.R + 176#64) 8 (r.c.sa + 48#64).toNat
@@ -145,7 +147,7 @@ theorem Loc.hf (P : r.Loc) : HFrame r.ctx where
   align := P.align
   frame := P.fr
   lookupsOff := P.lk
-  ownPaged := ownPaged_of_own P.op.ownPaged P.own
+  ownPaged := ownPaged_of_own P.ownPaged P.own
 
 /-- The regions of a cut over the frame, the segment and the GOT slot, then `more`. -/
 theorem regions_rs0 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = rs0 ++ more)

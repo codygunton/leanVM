@@ -78,8 +78,8 @@ theorem pgO_cellO (hp : Placed code k) (H : LPre (X c value base len) fr [])
   rfl
 
 /-- **The own test**: from `own1`, the slot's cell at `cellO` (the first own range) or `cell` (the
-second, or any other cell through `Segment::over`), or a stop entry (the page table's bound,
-`over`). -/
+second, or any other cell through `Segment::over`), or a stop entry in
+`over`; a page past the table is dead (`ownPaged_page_lt`). -/
 theorem own_run (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (H : LPre (X c value base len) fr []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 8 (Out c) NoH own1 (PF (X c value base len) fr c.s fun _ ↦ True) g st) :

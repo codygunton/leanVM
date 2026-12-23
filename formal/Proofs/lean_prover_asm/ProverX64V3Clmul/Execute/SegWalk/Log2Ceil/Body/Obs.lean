@@ -149,8 +149,8 @@ theorem ovC_cell (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X f
   · exact .done _ (.inr h)
 
 /-- **The own test**: from `own1`, the slot's cell at `cellO` (the first own range) or `cell` (the
-second, or any other cell through `Segment::over`), or a stop entry (the page table's bound,
-`over`). -/
+second, or any other cell through `Segment::over`), or a stop entry in
+`over`; a page past the table is dead (`ownPaged_page_lt`). -/
 theorem own_run (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr [])
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH own1 (PF X fr X.d.s fun _ ↦ True) g st) :

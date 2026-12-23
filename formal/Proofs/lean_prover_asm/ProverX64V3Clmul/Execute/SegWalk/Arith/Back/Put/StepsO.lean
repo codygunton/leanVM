@@ -200,7 +200,8 @@ theorem ens_over (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (htLt : X.t < 2 ^ 32)
     exact h2.elim (fun h ↦ .done _ (.inl ⟨_, h⟩)) (fun h ↦ .done _ (.inr h))
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
+cell through `Segment::over` (`cell`), or a stop entry in `over`; a page
+past the table is dead (`ownPaged_page_lt`). -/
 theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     (htLt : X.t < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.m 8 (Out (pctx X)) (Hn X) ens (BN X) g st) :

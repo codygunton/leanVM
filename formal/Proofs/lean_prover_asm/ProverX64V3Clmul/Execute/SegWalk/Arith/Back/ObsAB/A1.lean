@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.Vals
 
 `observe(aa)` from 6275 (`E1`, `a` in the first own range): its page's bound, the page table's
 slot (`PA1`), the cell (`CA1`), then `J` (7620) with the machine `observe` leaves and `a`'s
-state code in ghost 64 (`QJ`), or the bounds panic.
+state code in ghost 64 (`QJ`); the bounds panic is dead (`ownPaged_page_lt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB
@@ -149,7 +149,8 @@ omit [Host] in
 theorem nat_lt_of_wordAt8 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
     v < 2 ^ 64 := lt_of_lt_of_eq (wordAt_lt h) (by norm_num)
 
-/-- **From `E1`**: the page's bound; the page table's slot, or the bounds panic. -/
+/-- **From `E1`**: the page's bound; the page table's slot; the bounds panic is dead
+(`ownPaged_page_lt`). -/
 theorem from_E1 (hp : Placed code k) (P : r.Pre) (hA : AtP k r E1 (QE1 r) g st)
     (hnext : ∀ {g' st'}, AtP k r PA1 (QPA1 r) g' st' → Eventually (step1 Host.exe) (TA k r) st') :
     Eventually (step1 Host.exe) (TA k r) st := by

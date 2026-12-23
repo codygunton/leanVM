@@ -166,7 +166,8 @@ theorem over_leaf (hO : OverSpec X.c.rt X.c.S) (H : PPre X) (ht : X.t = X.ac)
       exact hfl
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
+cell through `Segment::over` (`cell`), or a stop entry in `over`; a page
+past the table is dead (`ownPaged_page_lt`). -/
 theorem ens_next (hp : Placed code k) (hO : OverSpec X.c.rt X.c.S) (H : PPre X)
     (ht : X.t = X.ac)
     {g : Nat → BitVec 64} {st : MachineState}

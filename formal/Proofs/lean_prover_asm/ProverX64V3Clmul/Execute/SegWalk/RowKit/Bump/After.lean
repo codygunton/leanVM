@@ -180,6 +180,7 @@ theorem Loc.after (P : r.Loc) {B : Cut2} (hrs : B.rs = rs0 ++ [])
     lk := hlk
     off := hro
     own := hS.own.trans P.own
+    ownPaged := P.ownPaged
     align := P.align
     segW := hsegW
     pendW := hpendW

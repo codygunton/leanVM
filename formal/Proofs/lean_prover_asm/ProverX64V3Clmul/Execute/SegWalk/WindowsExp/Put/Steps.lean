@@ -53,7 +53,8 @@ theorem pgSlot_cell (hp : Placed code k) (H : PPre X) {g : Nat → BitVec 64} {s
       ok_PC.1 ok_PC.2 (by rw [ok_P_rax]; rfl) hl.1 hl.2.2), trivial⟩
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
+cell through `Segment::over` (`cell`), or a stop entry in `over`; a page
+past the table is dead (`ownPaged_page_lt`). -/
 theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : PPre X)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k X.d.m0 8 (Out X.d) NoH ens (PN X fr) g st) :

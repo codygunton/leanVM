@@ -14,7 +14,8 @@ context any `RC` whose machine is the copy's: the own test again, then
 - any other: `Segment::over` (`entry_over_u`) to `O2`, the overlay cell's count raised, the pending
   counts' `grow_one` if full (`over_pend`, `over_grow`, back at `Gr`), the push (`pend_store`,
   `pend_tag_b`);
-- a page past the pages' count: the bounds panic (9665), a stop entry;
+- a page past the pages' count (the bounds panic, 9665): dead, an own cell's page is one of the
+  `n` (`ownPaged`);
 
 to `bump(a)`'s end at `X` (4969, the read's top limb zero) or `W` (9628, `KeccakInput`), the read's
 lanes and the loop's ghosts kept (`Kq`). `from_R0` composes the paths.
@@ -33,7 +34,7 @@ open ProverX64V3Clmul.Execute.SegWalk.RowKit (RC rs0 σPageOf σCellOf σPend σ
 open ProverX64V3Clmul.Execute.SegWalk.RowKit.RC (env_gh loads)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads (SegLoads)
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.RC (gOf_keep)
-open ProverX64V3Clmul.Execute.SegWalk.Deref.Read (v30_low pageT_eval panic_at)
+open ProverX64V3Clmul.Execute.SegWalk.Deref.Read (v30_low pageT_eval)
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -323,7 +324,8 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
   have oF := pageT_eval h30 hacl L.pages L.lt.2.2.2.2.1
   obtain ⟨ov0, ov1⟩ := ok_R0_R1
   have k2 := keep_R0
-  obtain ⟨-, -, -, -, rR0, rS2, -, -, -, -, -, -, -, rw2, -⟩ := rsp_read
+  obtain ⟨-, -, -, -, rR0, rS2, -⟩ := rsp_read
+  have hpo : ∀ t, r.s.own t = true → t < pageCells * r.c.n := B.pre.hf.ownPaged
   have rR1 : R1.S.reg .rsp = some (.ptr 0 8) := rsp_read.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   have hu : ∀ {S : SState} {d' : MachineData} {lim : List (Nat × Nat × Nat)}, Match EE S d' →
       writesWithin S lim = true → (∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 2808) →
@@ -379,7 +381,7 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
     · rw [← O2_eq] at h3
       exact from_O2 B hp hG h3 (Kq_gC (by decide +kernel) hK1)
     · exact .done _ (.inr (.inr h3))
-  -- the leaves: 5068 (`S0`, `S1`), 9665, 5048 (`S2`); again; 5048, 9665
+  -- the leaves: 5068 (`S0`, `S1`), 9665 (dead), 5048 (`S2`); again; 5048, 9665 (dead)
   refine hA.walk hp wR0 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
       fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
@@ -390,16 +392,19 @@ theorem from_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
   · exact toR1 ov1 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
-  · exact panic_at hp rfl hA rw2 hm hpc fun _ h ↦ .inr (.inr h)
+  · -- 9665: an own cell's page is one of the `n` (`ownPaged`), dead
+    exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
   · exact toR1 ov0 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
   · exact toR1 ov1 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
-  · exact panic_at hp rfl hA rw2 hm hpc fun _ h ↦ .inr (.inr h)
+  · -- 9665: an own cell's page is one of the `n` (`ownPaged`), dead
+    exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
-  · exact panic_at hp rfl hA rw2 hm hpc fun _ h ↦ .inr (.inr h)
+  · -- 9665: an own cell's page is one of the `n` (`ownPaged`), dead
+    exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
 
 end
 

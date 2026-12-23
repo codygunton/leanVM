@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB.B5
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `back` for `MUL`: `written(b)` from `J`
 
 From `J` (7620): `a`'s code stored at `64(%rsp)`, `b`'s own ranges' tests: the first range's slot
-(`PB1`), the second's (`PB2`), `Segment::over` (`OB`), or the bounds panic.
+(`PB1`), the second's (`PB2`), `Segment::over` (`OB`); the bounds panic is dead (`ownPaged_page_lt`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Back.ObsAB

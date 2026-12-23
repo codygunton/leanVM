@@ -13,7 +13,8 @@ low limbs copied to `96(%rsp)` and its top limb to RDI, `used` and the abandoned
 
 - an own cell below the pages' count: the kit's `entry_page_u`, `page_cell`, then `copy_own`;
 - any other: the kit's `entry_over_u` (`Segment::over`), then `copy_over`;
-- a page past the pages' count: the bounds panic (9665), a stop entry.
+- a page past the pages' count (the bounds panic, 9665): dead, an own cell's page is one of the
+  `n` (`ownPaged`).
 
 `to_R0` composes them. The ghosts of the loop (`keepG`: the flags, R12, the counter, the limbs, the
 cells) are kept by every edge (`GV`).
@@ -341,7 +342,8 @@ theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
   have o5 := Deref.Bumps.page_test L h30 hacl
   obtain ⟨ov0, ov1⟩ := ok_E_O
   obtain ⟨u0, u1, u2⟩ := used_E
-  obtain ⟨rE, rP, -, -, -, -, -, -, -, -, -, -, rwE, -⟩ := rsp_read
+  obtain ⟨rE, rP, -⟩ := rsp_read
+  have hpo : ∀ t, r.s.own t = true → t < pageCells * r.c.n := B.pre.hf.ownPaged
   have hul0 := L.lt.2.2.2.2.2.1
   have hu_of : ∀ {S : SState} {d' : MachineData}, UsedW S → Match EE S d' →
       WordAt d'.dmem (r.c.sa + 248#64) 8 (max r.s.seg.used (a + 1)) := fun hw hm ↦
@@ -383,20 +385,22 @@ theorem to_R0 (B : r.BPre a) (hp : Placed code k) (hO : OverSpec r.c.rt r.c.S)
       obtain ⟨hm3, -, hpc3⟩ := hl
       exact .done _ (.inl ⟨_, copy_over B h2 hm3 hpc3 (GV.gC (by decide +kernel) hv)⟩)
     · exact .done _ (.inr h2)
-  -- the leaves: 9665, 5003 (state `S0`), `over` (`S1`, `S2`), 9665, 5003 (`S0`)
+  -- the leaves: 9665 (dead), 5003 (state `S0`), `over` (`S1`, `S2`), 9665 (dead), 5003 (`S0`)
   refine hA.walk hp wE ⟨trivial, trivial, rfl, rfl, trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_,
       fun st1 hl ↦ ?_, trivial⟩ <;> obtain ⟨hm, hc, hpc⟩ := hl <;> change CondsOk EE _ at hc <;>
     simp only [CondsOk, AllOf, o0, o3', o4, o5, Bool.and_eq_true, Bool.and_eq_false_iff,
       decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_false', Bool.not_eq_true', and_true,
       not_lt] at hc
-  · exact Deref.Read.panic_at hp rfl hA rwE hm hpc fun _ h ↦ .inr h
+  · -- 9665: an own cell's page is one of the `n` (`ownPaged`), dead
+    exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
   · exact over ov0 u1 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
   · exact over ov1 u2 st1 hm hpc
       (Bool.eq_false_iff.2 fun h ↦ by rw [Deref.Bumps.own_iff] at h; omega)
-  · exact Deref.Read.panic_at hp rfl hA rwE hm hpc fun _ h ↦ .inr h
+  · -- 9665: an own cell's page is one of the `n` (`ownPaged`), dead
+    exact absurd (ownPaged_page_lt hpo (t := a) ((Deref.Bumps.own_iff _ _).2 (by omega))) (by omega)
   · exact page st1 hm hpc ((Deref.Bumps.own_iff _ _).2 (by omega)) (by omega)
 
 end

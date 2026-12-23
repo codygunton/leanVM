@@ -161,6 +161,7 @@ theorem Mid.rc (P : Pre c mo tail b8 cap out x flags la hk ks) {s : SegMem GPow}
     off := hro
     entry := M.entry
     own := M.own
+    ownPaged := P.toOpPre.ownPaged
     align := M.align
     segW := M.segW
     pendW := kept_word P.toOpPre M.toOpEnd (o := 176) (by decide) (by decide) P.frameW.pendW

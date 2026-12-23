@@ -177,6 +177,7 @@ theorem EntDone.pre (H : OpPre c) (hF : DerefFrame c) {m : MachineData}
     off := ⟨H.rowsSeg, H.rowsEmpty, H.rowsTable, H.rowsStack⟩
     entry := ⟨H.rsp, H.on.rt.2.2.1, H.on.held.live⟩
     own := rfl
+    ownPaged := H.ownPaged
     align := H.align
     segW := hseg
     pendW := D.word H (o := 176) (by decide) (by decide) (by decide) hF.1.1

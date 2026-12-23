@@ -140,7 +140,7 @@ theorem Seg.hf (P : r.Loc) {σc : RtState} {hc : SegHdrs} {sc : ProverAsm.Model.
   align := P.align
   frame := (Seg.frameOk P hS).1
   lookupsOff := (Seg.frameOk P hS).2
-  ownPaged := ownPaged_of_own P.op.ownPaged (hS.own.trans P.own)
+  ownPaged := ownPaged_of_own P.ownPaged (hS.own.trans P.own)
 
 end RC
 

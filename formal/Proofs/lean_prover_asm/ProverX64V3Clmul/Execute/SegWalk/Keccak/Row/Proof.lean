@@ -76,6 +76,7 @@ theorem row_spec (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
       lk := hlk
       off := hoff
       own := M.own
+      ownPaged := HO.ownPaged
       align := M.align
       segW := M.segW
       pendW := keep_word HO M.toOpEnd (by decide) (by decide) hpre.frameW.pendW

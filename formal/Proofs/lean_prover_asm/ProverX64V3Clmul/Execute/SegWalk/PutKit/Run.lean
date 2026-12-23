@@ -39,7 +39,8 @@ variable [Host] {k : Nat} {X : PCtx} {fr : List (Nat × Nat)} {os : List Nat} {C
   {jt : List (Nat × Nat)}
 
 /-- **The own test and the slot**: from `ens`, an own cell's page slot (`pgSlot`), any other's
-cell through `Segment::over` (`cell`), or a stop entry (the page table's bound, `over`). -/
+cell through `Segment::over` (`cell`), or a stop entry in `over`; a page
+past the table is dead (`ownPaged_page_lt`). -/
 theorem ens_next (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S) (H : LPre X fr os)
     (hC : C.Ok os) (hnl : NlimIn C fr) (W : WalkOf jt C.ens (NLeaf C)) {g : Nat → BitVec 64}
     {st : MachineState}

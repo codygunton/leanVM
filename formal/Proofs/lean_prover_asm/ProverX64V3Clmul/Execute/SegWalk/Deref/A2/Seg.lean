@@ -176,6 +176,7 @@ theorem pre_of (H : OpPre c) (M : Mid c s m) (hw : MidStep c s σ1 h1 tb1 m) :
   off := hw.2.2.2.2.2
   entry := M.entry
   own := M.own
+  ownPaged := H.ownPaged
   align := M.align
   segW := M.segW
   pendW := M.pendW

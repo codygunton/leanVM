@@ -110,8 +110,9 @@ theorem pc_word (H : OpPre c) (M : Mid c s m) : WordAt m.dmem (c.R + 12#64) 4 c.
 theorem bpre_of (H : OpPre c) (M : RowPre c ac s m) :
     ∃ σ h tb, (rc c s m σ h tb).BPre ac := by
   obtain ⟨σ, h, tb, hs, hr, hon, hfr, hlk, hoff⟩ := M.step
-  refine ⟨σ, h, tb, ⟨⟨⟨M.toOpEnd, hr, hon, hfr, hlk, hoff, M.own, M.align, M.segW,
-    M.pendW, M.fixW, pc_word H M.toMid⟩, H, hs, M.entry⟩, M.acLt, M.fit, by rw [M.nbump]; decide⟩⟩
+  refine ⟨σ, h, tb, ⟨⟨⟨M.toOpEnd, hr, hon, hfr, hlk, hoff, M.own, H.ownPaged,
+    M.align, M.segW, M.pendW, M.fixW, pc_word H M.toMid⟩, H, hs, M.entry⟩, M.acLt, M.fit,
+    by rw [M.nbump]; decide⟩⟩
 
 variable {k : Nat} {r : RC}
 
