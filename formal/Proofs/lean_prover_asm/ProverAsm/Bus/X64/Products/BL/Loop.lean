@@ -169,7 +169,7 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   rcases hnb with h0 | hnb
   · exact absurd h0 hnz
   refine ⟨⟨hxl.built.keep hso hk hN hF, hxl.even, hxl.next, hxl.le⟩,
-    ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.kept hk⟩
+    ⟨hword (by decide) hcw.1, hword (by decide) hcw.2.1, hcw.2.2⟩, hnb.1, hnb.2.1.kept hk, hnb.2.2⟩
 
 /-- **`c641 → c670`**, `next`'s `malloc(24 cap)` (`cap` the code's capacity off `layers[level]`'s
 length): at `c670` with the current level (`CurW`, ghosts 61, 62, 84 off its header) and `next`'s
@@ -339,14 +339,30 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · rcases hj with ⟨t'', rfl⟩ | hj
       · fin_cases t'' <;> decide
       · omega
-  · rcases hal.2 with ⟨h0, -⟩ | ⟨-, hh, -, hl'⟩
+  · rcases hal.2 with ⟨h0, -⟩ | ⟨-, hh, halg, hl'⟩
     · exact .inl (e60.trans h0)
     · have hc : ((gC σ641 [(.rax, 60)] [] env st2.data 62).toNat / 4 +
           (gC σ641 [(.rax, 60)] [] env st2.data 84).toNat + 3) / 4 * 4 = capN := by rw [e62, hlenN, e84, hcapN]
       refine .inr ?_
       simp only [NextBlk]
-      rw [hc, e60, ← hrdi']
-      refine ⟨by rw [hl']; exact List.mem_cons_self .., hh.1, hh.2.1, fun i hi => ⟨?_, (hh.2.2 i hi).2.1⟩⟩
+      rw [hc, e60, ← hrdi', e61, e62, hlenN]
+      refine ⟨by rw [hl']; exact List.mem_cons_self .., ⟨hh.1, hh.2.1, fun i hi => ⟨?_, (hh.2.2 i hi).2.1⟩⟩, halg,
+        fun i hi hin => ?_⟩
+      swap
+      · /- the current level's scalars were live: none the runtime's, all data memory -/
+        rcases hblk with hc0 | ⟨hlq, -⟩
+        · unfold InRange at hin
+          omega
+        have hx : InRange q (24 * cap) (reg st2.data .rax + BitVec.ofNat 64 i) := by
+          unfold InRange at hin ⊢
+          omega
+        obtain ⟨j, hj, e⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+        rcases (hh.2.2 i hi).1 with h | h | h
+        · exact hla.1 _ hlq j hj (e ▸ h)
+        · have := (hla.2.2 _ hlq).1 j hj
+          rw [← e, Option.isNone_iff_eq_none.mp h] at this
+          cases this
+        · exact h
       rcases (hh.2.2 i hi).1 with h | h | h
       · exact own_taken hB.rt hB.phdr hB.ps h
       · refine .inl (.inr (.inl ?_))

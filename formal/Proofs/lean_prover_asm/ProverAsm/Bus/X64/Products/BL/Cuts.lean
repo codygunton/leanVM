@@ -303,12 +303,13 @@ def envW : List Write :=
     ⟨8, 1816, 8, .lit 512⟩, ⟨8, 1808, 8, .var 60⟩, ⟨8, 2944, 8, .ptr 8 1728⟩, ⟨8, 1736, 8, nL⟩, ⟨8, 1728, 8, .var 61⟩]
 
 /-- A dispatch's cut: `IN_TASK`'s byte `task` (set but at `c704`), with `pool` the pool (`o0`, 69,
-born and dirty: the runtime's) and a worker's bytes `ex` (`o0 + 1`). -/
+dirty: the dispatch's shared memory, `Hp`'s, neither the outer memory nor the runtime's) and a
+worker's bytes `ex` (`o0 + 1`). -/
 def dispC (t i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write) (pool : Bool := true)
     (ex : List (Nat × Nat) := []) (exA : List (Sym × Nat × Int) := []) (ret : Nat := 0)
     (task : Sym := .lit 1) : Cut2 :=
   cB t i regs (lvN ++ envW ++ ws) (rs := (if pool then [(69, 640)] else []) ++ ex)
-    (al := (if pool then [(.var 69, o0, 0)] else []) ++ exA) (born := if pool then [o0] else [])
+    (al := (if pool then [(.var 69, o0, 0)] else []) ++ exA)
     (dirty := if pool then [(o0, 0, 640)] else []) (ret := ret) (task := task)
 
 /-- The dispatch's frame words: the pool, its dispatch lock, the poison flag. -/

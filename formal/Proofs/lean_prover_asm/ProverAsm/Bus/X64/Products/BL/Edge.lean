@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.BL.Cuts
 public import ProverAsm.Bus.X64.Products.R.Cuts
 public import ProverAsm.Bus.X64.Products.WalkOk
+public import Bridge.ProverAsm.Statement.Bus.X64
 
 /-!
 # `BL`'s edges: the check of a walk's leaves
@@ -91,6 +92,14 @@ abbrev σ641 : List (Nat × Sym) := [(61, .load o0 8 8), (62, .load o0 16 8), (8
 
 /-- `next`'s block (ghost 60) not null: the walk from `c670` reaches `c678` under it. -/
 def nz60 : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.var 60) (.var 60)) (.lit 0))
+
+/-! ## `next_level`'s dispatch -/
+
+/-- `next_level`'s trampoline (`for_each_chunks_mut`'s `for_each`, `gkrVtables`' sixth). -/
+def tramp5 : Label := (ProverAsm.Statement.Bus.X64.gkrVtables.getD 5 ("", "")).2
+
+/-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call). -/
+def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
 
 /-! ## The refuted stops -/
 

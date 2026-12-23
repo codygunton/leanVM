@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.BL.Edge
@@ -15,7 +14,7 @@ Per cut `c` of `c505`, `c528`, `c548`, `c573`, `c574`, `c582`, `c641`, `c603`, `
 returns to the cut's `ret`, every other leaf is at a refuted stop or a call of a stop entry,
 decided on the compiled walk. The walks' states are shared (`sym_walk_shared`): the tail's
 product's values repeat their subterms. `ok641_0`: the call of `next`'s
-`malloc` from `c641` (`σ641`, RDI `24 capL`), for `BL`'s step.
+`malloc` from `c641` (`σ641`, RDI `24 capL`), for `BL`'s step; `ok678`: the dispatch's branch to `c704`.
 -/
 
 namespace ProverAsm.Bus.X64.Products.BL
@@ -40,37 +39,37 @@ sym_walk_shared w678_0 := run code jumpTargets stops (c678 0).i (c678 0).S
 sym_walk_shared w737_0 := run code jumpTargets stops (c737 0).i (c737 0).S
 
 theorem e505_0 : walkB (c505 0) (tgts 0) (run code jumpTargets stops (c505 0).i (c505 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e528_0 : walkB (c528 0) (tgts 0) (run code jumpTargets stops (c528 0).i (c528 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e548_0 : walkB (c548 0) (tgts 0) (run code jumpTargets stops (c548 0).i (c548 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e573_0 : walkB (c573 0) (tgts 0) (run code jumpTargets stops (c573 0).i (c573 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e574_0 : walkB (c574 0) (tgts 0) (run code jumpTargets stops (c574 0).i (c574 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e582_0 : walkB (c582 0) (tgts 0) (run code jumpTargets stops (c582 0).i (c582 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e641_0 : walkB (c641 0) (tgts 0) (run code jumpTargets stops (c641 0).i (c641 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e603_0 : walkB (c603 0) (tgts 0) (run code jumpTargets stops (c603 0).i (c603 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e670_0 : walkB (c670 0) (tgts 0) (run code jumpTargets stops (c670 0).i (c670 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e678_0 : walkB (c678 0) (tgts 0) (run code jumpTargets stops (c678 0).i (c678 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e737_0 : walkB (c737 0) (tgts 0) (run code jumpTargets stops (c737 0).i (c737 0).S) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The walk from `c505` reaches directive 536 when the `fours`' capacity (ghost 93) is `2^64 - 1`:
 `stop536` refutes it. -/
@@ -85,14 +84,24 @@ theorem ok641_0 : ((run code jumpTargets stops (c641 0).i (c641 0).S).getD []).a
     l.stop != .call "malloc" 670 ||
       (callOk2 σ641 [(.rax, 60)] [] (c641 0) (c670 0) 25 l.S [(9, 0, 8), (8, 40, 1448)] [] [] &&
         l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (x3 (.bin .mul .W64 capL (.lit 8))))) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- **`c670 → c678`**: the leaf at `c678` passes `edgeOk2` with no ghost set, its write `next`'s slot,
 under `next`'s block not null (`nz60`). -/
 theorem ok670_0 : ((run code jumpTargets stops (c670 0).i (c670 0).S).getD []).all (fun l =>
     l.stop != .at 678 || (edgeOk2 [] (c670 0) (c678 0) 25 l.S [(8, 160, 168)] &&
       decide (l.conds.head? = some (nz60, true)))) = true := by
-  heavy_decide
+  decide +kernel
+
+
+/-- **`c678 → c704`**, the dispatch's branch: the leaf at `c704` passes `edgeOk2`, its only ghost
+`next`'s length (85), its writes the closure's environment, under `|cur| > 8191`. -/
+theorem ok678_0 : ((run code jumpTargets stops (c678 0).i (c678 0).S).getD []).all (fun l =>
+    l.stop != .at 704 || (edgeOk2 (σOf [] (c678 0) (c704 0) l.S) (c678 0) (c704 0) 25 l.S [(8, 992, 2952)] &&
+      (σOf [] (c678 0) (c704 0) l.S).map (·.1) == [85] &&
+      decide (l.conds.getLast? = some ((SBool.cmp .ult .W64 (.var 62) (.lit 8191)).or
+        (SBool.cmp .eq .W64 (.var 62) (.lit 8191)), false)))) = true := by
+  decide +kernel
 
 end
 

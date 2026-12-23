@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Bus.X64.Products.BL.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.BL.Edge
@@ -37,31 +36,31 @@ sym_walk_shared w487_2 := run code jumpTargets stops (c487 2).i (c487 2).S
 sym_walk_shared w494_2 := run code jumpTargets stops (c494 2).i (c494 2).S
 
 theorem e339_2 : walkB (c339 2) (tgts 2) (run code jumpTargets stops (c339 2).i (c339 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e357_2 : walkB (c357 2) (tgts 2) (run code jumpTargets stops (c357 2).i (c357 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e375_2 : walkB (c375 2) (tgts 2) (run code jumpTargets stops (c375 2).i (c375 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e389_2 : walkB (c389 2) (tgts 2) (run code jumpTargets stops (c389 2).i (c389 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e453_2 : walkB (c453 2) (tgts 2) (run code jumpTargets stops (c453 2).i (c453 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e460_2 : walkB (c460 2) (tgts 2) (run code jumpTargets stops (c460 2).i (c460 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e468_2 : walkB (c468 2) (tgts 2) (run code jumpTargets stops (c468 2).i (c468 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e487_2 : walkB (c487 2) (tgts 2) (run code jumpTargets stops (c487 2).i (c487 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e494_2 : walkB (c494 2) (tgts 2) (run code jumpTargets stops (c494 2).i (c494 2).S) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The walk from `c389` reaches directive 403 when `D`'s bits `112` are not `48`: `stop403` refutes it. -/
 theorem w389_403_2 : ∀ lv, run code jumpTargets stops (c389 2).i (c389 2).S = some lv →
