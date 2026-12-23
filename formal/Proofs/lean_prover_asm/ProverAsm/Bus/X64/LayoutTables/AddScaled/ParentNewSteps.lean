@@ -75,16 +75,6 @@ theorem un_in {gB : Nat → BitVec 64} {a b c : BitVec 64} {e n sz : Nat} {bl : 
   · exact ⟨by decide, _, hbb, 538, by dsimp only; omega, h168⟩
   · exact ⟨by decide, _, hcb, 0, by dsimp only; omega, by rw [← off_zero c] at h166; exact h166⟩
 
-/-- **A step in a climb's loop**, its counter smaller, the height and the entries left kept. -/
-theorem mu_loop {p q : Pos} {g g' : Nat → BitVec 64} {x y : Nat} (h22 : g' 22 = g 22) (h103 : g' 103 = g 103)
-    (hr : rank q = rank p) (hc : climbAt q = climbAt p) (hq : loc q g' = climbM q g' y)
-    (hp : loc p g = climbM p g x) (hxy : y < x) : μ q g' < μ p g := by
-  refine mu_loc h22 hr ?_
-  rw [hq, hp]
-  unfold climbM
-  rw [h103, hc]
-  omega
-
 /-- The loops' aliases: their edges from the new node, the lengths' words. -/
 theorem un_al [Host] {k : Nat} {B : Cut2} {gB : Nat → BitVec 64} {D : MachineData} {e : Nat}
     (hB : B.aliases = (at8 (.var 130) (.var 146), 6, -544) :: lensAl 7)
@@ -182,7 +172,7 @@ theorem un0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
       (un_apart hnwp hnwb hap (le_refl _) (by decide) (by decide) hnwc hsz hcB hcA f149 f167 f168 rfl))
     (un_al rfl (base_of rfl) (base_of rfl) (base_of rfl) z146 f149 f167 f168)
     (fun q hq => alignB_bd hpre hS (c := un 0) (by decide +kernel) ((hg 17 (by decide)).trans h17) q hq) hPn,
-    mu_loop rfl rfl rfl rfl rfl rfl (by rw [hg 146 (by decide)]; omega)⟩
+    mu_clx rfl rfl rfl rfl rfl rfl (by rw [hg 146 (by decide)]; omega)⟩
 
 end
 

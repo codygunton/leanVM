@@ -175,13 +175,32 @@ abbrev σUn0 : List (Nat × Sym) :=
   [(147, .bin .and .W32 (.bin .add .W64 (.var 141) (.lit 1)) (.lit 28)),
     (148, .bin .and .W32 (.un .trunc .W32 (.bin .add .W64 (.var 141) (.lit 1))) (.lit 3)), (146, .lit 0),
     (149, .bin .add .W64 (.bin .add .W64 (.var 130) (.bin .mul .W64 (.lit 0) (.lit 8))) (.lit 544)),
-    (167, .bin .add .W64 (.var 100) (.lit 538)), (168, .bin .add .W64 (.var 130) (.lit 538))]
+    (167, .bin .add .W64 (.var 100) (.lit 538)), (168, .bin .add .W64 (.var 130) (.lit 538)),
+    (130, .ptr 7 0), (100, .ptr 6 0)]
 
 sym_walk wUs8 := run code jt cuts us8.i us8.S
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
+
+/-- **A leaf's dirty bytes** at the next cut: those of regions `rs` (each at least `n` bytes) outer memory or
+the heap part; the others the next cut's, as `covered` has them. -/
+theorem regs_cov {A B : Cut2} {d D : MachineData} {σ : List (Nat × Sym)} {lim l : List (Nat × Nat × Nat)}
+    {rs : List Nat} {n : Nat} {O U : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hout : ∀ r ∈ rs, ∀ b sz, (A.envAt k g' d).regions[r]? = some (b, sz) →
+      n ≤ sz ∧ NoWrap b sz ∧ ∀ q, InRange b sz q → O q ∨ H (gOf σ (A.envAt k g' d)) q)
+    (hsplit : ∀ qq ∈ A.dirty ++ lim, (qq.1 ∈ rs ∧ qq.2.2 ≤ n) ∨ qq ∈ l)
+    (hall : l.all (covered σ [] A B) = true) (hH : ∀ q, H g' q → H (gOf σ (A.envAt k g' d)) q) :
+    ∀ q, InLim (A.envAt k g' d) (A.dirty ++ lim) q ∨ H g' q →
+      InLim (B.envAt k (gOf σ (A.envAt k g' d)) D) B.dirty q ∨ H (gOf σ (A.envAt k g' d)) q ∨ O q ∨ U q := by
+  intro q hq
+  rcases hq with ⟨qq, hq, b', sz, hb', h1, h2⟩ | h'
+  · rcases hsplit qq hq with ⟨hr, hn⟩ | hq'
+    · obtain ⟨hsz, hnw, ho⟩ := hout _ hr b' sz hb'
+      exact (ho q (inRange_of hnw (by omega) h2 (by omega))).elim (fun h => .inr (.inr (.inl h))) (.inr ∘ .inl)
+    · exact .inl (covered_all (σ := σ) (ex := []) (fun _ _ => rfl) hall ⟨qq, hq', b', sz, hb', h1, h2⟩)
+  · exact .inr (.inl (hH q h'))
 
 /-- **The new node's relinks begin** (`us8`): four at once (`un0`); its length is at least four. -/
 theorem us8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
@@ -204,9 +223,20 @@ theorem us8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · have hmem := mem_same hm hA.wf (by decide +kernel)
     set g'' := gOf σUn0 env with hg''
-    have hg : ∀ j, j ∉ [147, 148, 146, 149, 167, 168] → g'' j = g' j := fun j hj => by
+    have hg : ∀ j, j ∉ [147, 148, 146, 149, 167, 168, 130, 100] → g'' j = g' j := fun j hj => by
       rw [hg'', gOf, sv_of_not_mem _ (by simp at hj ⊢; omega)]; rfl
-    have hgN : ∀ j, NewG j → g'' j = g' j := fun j hj => hg j (by unfold NewG SpG UpG at hj; simp; omega)
+    have e130 : g'' 130 = g' 130 := by
+      show env.base 7 + BitVec.ofInt 64 0 = _
+      rw [base_of rfl]; exact BitVec.add_zero _
+    have e100 : g'' 100 = g' 100 := by
+      show env.base 6 + BitVec.ofInt 64 0 = _
+      rw [base_of rfl]; exact BitVec.add_zero _
+    have hgN : ∀ j, NewG j → g'' j = g' j := fun j hj => by
+      by_cases h1 : j = 130
+      · subst h1; exact e130
+      by_cases h2 : j = 100
+      · subst h2; exact e100
+      exact hg j (by unfold NewG SpG UpG at hj; simp; omega)
     have g149 : g'' 149 = off (g' 130) 544 := by
       show BinOp.apply .add .W64 (BinOp.apply .add .W64 (g' 130) (BinOp.apply .mul .W64 (BitVec.ofNat 64 0)
         (BitVec.ofNat 64 8))) (BitVec.ofNat 64 544) = _
@@ -233,8 +263,9 @@ theorem us8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         · rw [g149, hgN 130 (by unfold NewG SpG; omega)]
         · rw [g167, hgN 100 (by unfold NewG SpG; omega)]
         · rw [g168, hgN 130 (by unfold NewG SpG; omega)]) hmem (df_leaf hm)
-    refine .done _ ⟨g'', next_as hA hm hpc (B := un0) (σ := σUn0) (p := 6) (lim := []) (by decide +kernel)
-      (by decide +kernel) ?_ ?_ ?_ hPn, mu_cl rfl rfl rfl rfl rfl (by decide) (upC_lt _ 5 4 le_rfl (by decide))⟩
+    refine .done _ ⟨g'', At2.nextOut hA hm hpc (B := un0) (σ := σUn0) (p := 6) (lim := []) (by decide +kernel)
+      ?_ ?_ ?_ (regs_cov (rs := [6, 7]) (n := 640) (l := us8.dirty.filter fun qq => qq.1 != 6 && qq.1 != 7) ?_ (by decide +kernel)
+        (by decide +kernel) fun _ h => h) hPn, mu_cl rfl rfl rfl rfl rfl (by decide) (upC_lt _ 5 4 le_rfl (by decide))⟩
     · refine fresh_parts hpre hS (hk0.trans (hm.kept_ro hA.wf))
         (worldM_frame hpre hS hk0 hWM (hm.kept_ro hA.wf) ((df_leaf hm).trans hWM.2.1) (R := fun _ => False)
           (fun q _ => by rw [hmem]; rfl) fun _ h => h.elim) (by decide +kernel) (L := [(149, 32), (167, 2), (168, 2)])
@@ -280,6 +311,16 @@ theorem us8_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         rw [g168, hgN 130 (by unfold NewG SpG; omega), off, BitVec.add_assoc,
           show BitVec.ofNat 64 538 + BitVec.ofInt 64 (-538) = 0#64 by decide, BitVec.add_zero]
     · exact fun q hq => alignB_bd hpre hS (c := un0) (by decide +kernel) ((hg 17 (by decide)).trans h17) q hq
+    · intro r hr b sz hb
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · have hb' : (g' 100, 640) = (b, sz) := Option.some.inj (hb.symm.trans rfl).symm
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hb'
+        rw [g100]
+        exact ⟨le_rfl, hnwp, fun q hq => worldM_out hWM (inRegions_of hpb hq)⟩
+      · have hb' : (g' 130, 640) = (b, sz) := Option.some.inj (hb.symm.trans rfl).symm
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj hb'
+        exact ⟨le_rfl, hnwb, fun q hq => worldM_out hWM (inRegions_of hbb hq)⟩
   · -- fewer than three: never
     exfalso
     have h' : (!CmpOp.apply .ult .W16 (g' 141) (BitVec.ofNat 64 3)) = false := hcd.1
