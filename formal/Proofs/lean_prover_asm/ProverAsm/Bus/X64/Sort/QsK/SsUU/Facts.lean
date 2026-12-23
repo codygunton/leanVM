@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.QsK.SsUU.Cuts
+public import ProverAsm.Bus.X64.Sort.QsK.SsTop
 public import ProverAsm.Bus.X64.Sort.QsK.Head
 public import ProverAsm.Bus.X64.Sort.SmallP.Lists
 
@@ -9,7 +10,7 @@ public import ProverAsm.Bus.X64.Sort.SmallP.Lists
 
 The quicksort's slice holds `pre ++ cur`, `pre` done; the small sort sorts `cur`, at `v = rdi + 16 |pre|` (ghost 20),
 its `n` elements (ghost 21), `h = n / 2` (ghost 31). The runtime stays at `σc`: the small sort calls nothing but
-`sort8_stable`, whose `RtPost` keeps it. The scratch `sp` is `824` bytes below the entry's RSP (`16(%rsp)`).
+`sort8_stable`, whose `RtPost` keeps it. The scratch is `QsK.sp`, `16(%rsp)`.
 
 On lists, the pairs ordered lexicographically are the naturals `keyUU` (`lexLe_key`): `SmallP`'s lists of any key
 (`SmallP.Lists`, `SmallP.Model`) serve.
@@ -51,15 +52,6 @@ theorem lexLe_key {x y : T} (hx : x.2 < 2 ^ 64) (hy : y.2 < 2 ^ 64) : LexLe x y 
     · have : (y.1 + 1) * 2 ^ 64 ≤ x.1 * 2 ^ 64 := Nat.mul_le_mul_right _ h1
       rw [Nat.succ_mul] at this
       omega
-
-/-- The scratch: `824` bytes below the entry's RSP. -/
-def sp (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 824
-
-/-- Element `i` of an array of pairs at `a`. -/
-abbrev el (a : BitVec 64) (i : Nat) : BitVec 64 := a + BitVec.ofNat 64 (16 * i)
-
-/-- The pairs `L` at `a`. -/
-abbrev EAt (d : MachineData) (a : BitVec 64) (L : List T) : Prop := ElemsAt PairAt 16 d.dmem a L
 
 section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) (σc : RtState)
