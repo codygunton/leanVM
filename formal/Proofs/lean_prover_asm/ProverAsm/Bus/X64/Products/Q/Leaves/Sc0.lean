@@ -32,13 +32,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {kr : Script (List E × List E)} {spg : Sponge} {bytes : List UInt8} {held : Sponge}
   {Xc : Cut2 → RtState → (Nat → BitVec 64) → MachineData → Prop}
 
-/-- The walk from `(sc 0 3283)` (`wkSc0_0`): 4 leaves, 3 given. -/
+/-- The walk from `(sc 0 3283)` (`wkSc0_0`): 4 leaves, 2 given. -/
 theorem qwSc0_0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc (sc 0 3283)) (sc 0 3283) g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [(sc 0 4890)] stops (sc 0 3283) [0, 2, 3] g st) :
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [(sc 0 4890)] stops (sc 0 3283) [2, 3] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [(sc 0 4890)]) st :=
-  hA.walk hp wkSc0_0 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc0_0]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_0_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkSc0_0]; rfl) _ h, fun _ h => hman 3 (by decide) _ (by rw [wkSc0_0]; rfl) _ h, trivial⟩
+  hA.walk hp wkSc0_0 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨_, hc, _⟩ => (q_leafDead (by decide +kernel) hA hc (by decide +kernel)).elim, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_0_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkSc0_0]; rfl) _ h, fun _ h => hman 3 (by decide) _ (by rw [wkSc0_0]; rfl) _ h, trivial⟩
 
 /-- The walk from `(sc 0 4890)` (`wkSc0_1`): 3 leaves, 2 given. -/
 theorem qwSc0_1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
@@ -138,13 +138,13 @@ theorem qwSc0_10 (hp : Placed code k)
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [(sd 0).z1C, (sd 0).zjC]) st :=
   hA.walk hp wkSc0_10 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc0_10]; rfl) _ h, fun _ h => hman 1 (by decide) _ (by rw [wkSc0_10]; rfl) _ h, trivial⟩
 
-/-- The walk from `(sd 0).zjC` (`wkSc0_11`): 2 leaves, 2 given. -/
+/-- The walk from `(sd 0).zjC` (`wkSc0_11`): 2 leaves, 1 given. -/
 theorem qwSc0_11 (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc (sd 0).zjC) (sd 0).zjC g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 1 qs), ((sdCs 0).getD 0 qs)] stops (sd 0).zjC [0, 1] g st) :
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 1 qs), ((sdCs 0).getD 0 qs)] stops (sd 0).zjC [1] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 1 qs), ((sdCs 0).getD 0 qs)]) st :=
-  hA.walk hp wkSc0_11 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc0_11]; rfl) _ h, fun _ h => hman 1 (by decide) _ (by rw [wkSc0_11]; rfl) _ h, trivial⟩
+  hA.walk hp wkSc0_11 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨_, hc, _⟩ => (q_leafDead (by decide +kernel) hA hc (by decide +kernel)).elim, fun _ h => hman 1 (by decide) _ (by rw [wkSc0_11]; rfl) _ h, trivial⟩
 
 /-- The walk from `((sdCs 0).getD 0 qs)` (`wkSc0_12`): 6 leaves, 1 given. -/
 theorem qwSc0_12 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
@@ -195,15 +195,15 @@ theorem qwSc0_14 (hp : Placed code k)
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 20 qs)]) st :=
   hA.walk hp wkSc0_14 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc0_14]; rfl) _ h, trivial⟩
 
-/-- The walk from `((sdCs 0).getD 3 qs)` (`wkSc0_15`): 5 leaves, 2 given. -/
+/-- The walk from `((sdCs 0).getD 3 qs)` (`wkSc0_15`): 5 leaves, 1 given. -/
 theorem qwSc0_15 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc ((sdCs 0).getD 3 qs).i) (Xc ((sdCs 0).getD 3 qs)))
     (hsub : ∀ B ∈ [((sdCs 0).getD 5 qs)], ∀ σr g d, Xc ((sdCs 0).getD 3 qs) σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc ((sdCs 0).getD 3 qs)) ((sdCs 0).getD 3 qs) g st)
     (hpw : Apart pl poolBytes wp (workerBytes * T)) (hpool : ∀ σr g d, Xc ((sdCs 0).getD 3 qs) σr g d → g 229 = pl)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 6 qs), ((sdCs 0).getD 5 qs), ((sdCs 0).getD 4 qs)] stops ((sdCs 0).getD 3 qs) [2, 4] g st) :
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 6 qs), ((sdCs 0).getD 5 qs), ((sdCs 0).getD 4 qs)] stops ((sdCs 0).getD 3 qs) [2] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 6 qs), ((sdCs 0).getD 5 qs), ((sdCs 0).getD 4 qs)]) st :=
-  hA.walk hp wkSc0_15 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_15_S0 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_15_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkSc0_15]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.head _)) hX (hsub _ (.head _)) hpool hA hm hpc okSc0_15_3 pwSc0_15_3, fun _ h => hman 4 (by decide) _ (by rw [wkSc0_15]; rfl) _ h, trivial⟩
+  hA.walk hp wkSc0_15 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_15_S0 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_15_S1 (by decide) hpc, fun _ h => hman 2 (by decide) _ (by rw [wkSc0_15]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.head _)) hX (hsub _ (.head _)) hpool hA hm hpc okSc0_15_3 pwSc0_15_3, fun _ ⟨_, hc, _⟩ => (q_leafDead (by decide +kernel) hA hc (by decide +kernel)).elim, trivial⟩
 
 /-- The walk from `((sdCs 0).getD 4 qs)` (`wkSc0_16`): 4 leaves, 1 given. -/
 theorem qwSc0_16 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
@@ -501,15 +501,15 @@ theorem qwSc0_24_14 (hp : Placed code k)
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [((sdCs 0).getD 16 qs)]) st :=
   hA.walk hp wkSc0_24_14 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkSc0_24_14]; rfl) _ h, trivial⟩
 
-/-- The walk from `((sdCs 0).getD 13 qs)` (`wkSc0_25`): 16 leaves, 6 given. -/
+/-- The walk from `((sdCs 0).getD 13 qs)` (`wkSc0_25`): 16 leaves, 5 given. -/
 theorem qwSc0_25 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc ((sdCs 0).getD 13 qs).i) (Xc ((sdCs 0).getD 13 qs)))
     (hsub : ∀ B ∈ [snSc0_25_0, snSc0_25_1, ((sdCs 0).getD 17 qs), snSc0_25_4, snSc0_25_5], ∀ σr g d, Xc ((sdCs 0).getD 13 qs) σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc ((sdCs 0).getD 13 qs)) ((sdCs 0).getD 13 qs) g st)
     (hpw : Apart pl poolBytes wp (workerBytes * T)) (hpool : ∀ σr g d, Xc ((sdCs 0).getD 13 qs) σr g d → g 229 = pl)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [snSc0_25_0, snSc0_25_1, ((sdCs 0).getD 17 qs), snSc0_25_4, snSc0_25_5, snSc0_25_8, snSc0_25_9, snSc0_25_12, snSc0_25_13] (stops ++ calls) ((sdCs 0).getD 13 qs) [8, 9, 10, 12, 13, 14] g st) :
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [snSc0_25_0, snSc0_25_1, ((sdCs 0).getD 17 qs), snSc0_25_4, snSc0_25_5, snSc0_25_8, snSc0_25_9, snSc0_25_12, snSc0_25_13] (stops ++ calls) ((sdCs 0).getD 13 qs) [8, 9, 10, 13, 14] g st) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [snSc0_25_0, snSc0_25_1, ((sdCs 0).getD 17 qs), snSc0_25_4, snSc0_25_5, snSc0_25_8, snSc0_25_9, snSc0_25_12, snSc0_25_13]) st :=
-  hA.walk hp wkSc0_25 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.head _) hX (hsub _ (.head _)) hpool hA hm hpc okSc0_25_0 pwSc0_25_0, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.head _)) hX (hsub _ (.tail _ (.head _))) hpool hA hm hpc okSc0_25_1 pwSc0_25_1, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.head _))) hX (hsub _ (.tail _ (.tail _ (.head _)))) hpool hA hm hpc okSc0_25_2 pwSc0_25_2, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S2 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.tail _ (.head _)))) hX (hsub _ (.tail _ (.tail _ (.tail _ (.head _))))) hpool hA hm hpc okSc0_25_4 pwSc0_25_4, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))) hX (hsub _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) hpool hA hm hpc okSc0_25_5 pwSc0_25_5, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.head _))) hX (hsub _ (.tail _ (.tail _ (.head _)))) hpool hA hm hpc okSc0_25_6 pwSc0_25_6, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S2 (by decide) hpc, fun _ h => hman 8 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 9 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 10 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S6 (by decide) hpc, fun _ h => hman 12 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 13 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 14 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S6 (by decide) hpc, trivial⟩
+  hA.walk hp wkSc0_25 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.head _) hX (hsub _ (.head _)) hpool hA hm hpc okSc0_25_0 pwSc0_25_0, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.head _)) hX (hsub _ (.tail _ (.head _))) hpool hA hm hpc okSc0_25_1 pwSc0_25_1, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.head _))) hX (hsub _ (.tail _ (.tail _ (.head _)))) hpool hA hm hpc okSc0_25_2 pwSc0_25_2, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S2 (by decide) hpc, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.tail _ (.head _)))) hX (hsub _ (.tail _ (.tail _ (.tail _ (.head _))))) hpool hA hm hpc okSc0_25_4 pwSc0_25_4, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))) hX (hsub _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) hpool hA hm hpc okSc0_25_5 pwSc0_25_5, fun _ ⟨hm, _, hpc⟩ => q_leafPool hpre hS hpw (.tail _ (.tail _ (.head _))) hX (hsub _ (.tail _ (.tail _ (.head _)))) hpool hA hm hpc okSc0_25_6 pwSc0_25_6, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S2 (by decide) hpc, fun _ h => hman 8 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 9 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 10 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S6 (by decide) hpc, fun _ ⟨_, hc, _⟩ => (q_leafDead (by decide +kernel) hA hc (by decide +kernel)).elim, fun _ h => hman 13 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ h => hman 14 (by decide) _ (by rw [wkSc0_25]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspSc0_25_S6 (by decide) hpc, trivial⟩
 
 /-- The walk from `snSc0_25_0` (`wkSc0_25_0`): 1 leaves, 1 given. -/
 theorem qwSc0_25_0 (hp : Placed code k)
