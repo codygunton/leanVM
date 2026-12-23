@@ -176,8 +176,11 @@ theorem wCell_leaf : quietOk wCell.S0 = true ∧ wCell.S0.reg .r12 = some (.ptr 
     wCell.S2.reg .r13 = some (.load 3 0 8) ∧ wCell.S2.reg .rbp = some (.load 3 8 8) ∧
     wCell.S2.reg .rbx = some (.load 3 16 8) := by decide +kernel
 
-/-- `grow_one<Event>`'s call (`237`). -/
-theorem wCallG_leaf : callOk wCallG.S0 = true ∧ wCallG.S0.reg .rdi = some (.reg .rdi) := by
+/-- `grow_one<Event>`'s call (`237`): R12 the segment, RDI, R13, RBP, RBX, R15 kept. -/
+theorem wCallG_leaf : callOk wCallG.S0 = true ∧ wCallG.S0.reg .rdi = some (.reg .rdi) ∧
+    wCallG.S0.reg .r12 = some (.ptr 1 0) ∧ wCallG.S0.reg .r13 = some (.reg .r13) ∧
+    wCallG.S0.reg .rbp = some (.reg .rbp) ∧ wCallG.S0.reg .rbx = some (.reg .rbx) ∧
+    wCallG.S0.reg .r15 = some (.reg .r15) := by
   decide +kernel
 
 /-- Back from `grow_one` (`238`): EDX the cell from the frame's `28`. -/
