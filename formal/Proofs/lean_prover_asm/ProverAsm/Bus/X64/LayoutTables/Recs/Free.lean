@@ -6,7 +6,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Recs.Malloc
 # A frame's records: `free`
 
 A call of `free(p)` from a cut with the facts `Held`, `p` the base of a block the code is filling (region `rb` of the
-cut, `n` bytes): the runtime takes the block back, the blocks the code is filling the others (`held_free`). The cut
+cut, `n` bytes): the runtime takes the block back, the blocks the code is filling the others, named by the ghosts
+after the call (`padF`, `held_free`). The cut
 it returns to has none of the block's bytes among its regions.
 -/
 
@@ -41,10 +42,12 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
     (hcv : (A.dirty ++ lim ++ [(rb, 0, n)]).all (coveredP σs (exOf [] []) A B N) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrec2 : RecsIn F r)
     (hbd : ∀ d2, ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gC σs [] [] (A.envAt k g st.data) d2) d2)).toNat < q.2)
-    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [] [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [] [] (A.envAt k g st.data) d2))
+    {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n)) :
     Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B (Held rt σ0 m0 F Q r (pad.erase (b, n))) g' st2)
-      st1 := by
+      (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
+        (fun g' d => Held rt σ0 m0 F Q r (padF g') g' d) g' st2) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -71,7 +74,7 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
       by rw [hrdi]; exact hnbB.2.1⟩⟩, hdf⟩ rfl
     (σ := σs) (res := []) (resM := []) (p := p0) (lim := lim) (clim := [(rb, 0, n)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ False)
-    (H' := Hp σ0 m0) (P' := Held rt σ0 m0 F Q r (pad.erase (b, n))) hok ?_) fun st2 h => ⟨_, h⟩
+    (H' := Hp σ0 m0) (P' := fun g' d => Held rt σ0 m0 F Q r (padF g') g' d) hok ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hpost'⟩, hdf2⟩
   rw [hrdi] at hpost'
   obtain ⟨hpost, hl2⟩ : RtPost rt Sr σ σ' (InRange b n) st1.data st2.data ∧ σ'.live = σ.live.erase (b, n) := by
@@ -129,8 +132,10 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
   obtain ⟨hce, hfr, hal', hbd', hcov⟩ := held_after hC hSr hBl hBal hA hstd hk1 hrsp1 hrt hpost
     (L := pad ++ s.blocks r) hnb (hbl s hat) (X := fun _ => False) (fun _ h => h.elim)
     (fun _ _ _ _ _ _ h => h) (fun a h => .inl (hGc a h)) hcv (hbd st2.data)
-  refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd', hcov, hdf2, hQ st2.data,
-    fun x hx => hpk x (List.mem_of_mem_erase hx), σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
+  refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd', hcov, ?_⟩
+  show Held rt σ0 m0 F Q r (padF _) _ st2.data
+  rw [hpadF st2.data]
+  refine ⟨hdf2, hQ st2.data, fun x hx => hpk x (List.mem_of_mem_erase hx), σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
   · rw [hl2]
     have h1 := (hperm.trans ((hsplit.append_right σ0.live))).erase (b, n)
     simpa only [List.cons_append, List.erase_cons_head] using h1

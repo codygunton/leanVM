@@ -188,6 +188,28 @@ theorem a_formAdd (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 688 ≤ S)
         rwa [hrdi1] at this
       exact ⟨_, h1, h2 ▸ List.perm_append_comm⟩
 
+/-- **A leaf that moves the forms** to the offsets `ρ` gives them, copying or storing again words the cut knows
+(`movedRe`), then an edge from `A` to `B` (no block being filled). -/
+theorem a_moveRe (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : Cut2} (hAs : Std A = true) {p : Nat}
+    (hBl : B.rs.length ≤ p) (hBal : B.aliases = []) (hBs : Std B = true) (hBb : ∀ q ∈ B.bounds, q ∈ frameAl)
+    {P : (Nat → BitVec 64) → Prop} {r : GRecs} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : AtA k S σ0 m0 A (Held rt σ0 m0 688 P r []) g st) (hbl : BlkIn 9 A g [])
+    {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 [] A B p Sy lim = true)
+    (hw : writesWithin Sy lim = true) (hwo : WriteOk 9 [] A lim = true)
+    (hcv : (A.dirty ++ lim).all (coveredP [] [] A B 9) = true)
+    (hun : (({ r with fs := [] } : GRecs).recs.all fun q => untouched Sy 0 q.1 q.2) = true)
+    (hrec2 : RecsIn 688 { r with fs := [] }) (ρ : Nat → Nat)
+    (hmv : ((r.fs.map Prod.fst).all fun o => movedRe A Sy o (ρ o)) = true)
+    (hfr : ∀ q ∈ r.fs, q.1 + 24 ≤ 696 ∧ ρ q.1 + 24 ≤ 696)
+    (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz) :
+    AtA k S σ0 m0 B (Held rt σ0 m0 688 P (r.reloc ρ) []) g st' := by
+  have hC := ctx h hS
+  have hstd := (std_cut h hC hA hAs).regsOk
+  have hF := Held.leafRe hC hA hA.p hstd hbl hm hw hwo hun hrec2 ρ hmv hfr hz
+  exact held_edge hBl hBal hA (σ := σ0) (L := []) (fun _ h => nomatch h) hbl hm hpc hok hcv
+    (fun q hq => frameAl_ok h hS hBs (base17 hA) q (hBb q hq)) hF
+
 /-- **A leaf that moves the forms** to the offsets `ρ` gives them, then an edge from `A` to `B` (no block being
 filled). -/
 theorem a_move (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : Cut2} (hAs : Std A = true) {p : Nat}
@@ -203,12 +225,9 @@ theorem a_move (h : FlushesArithPre rt S σ0 mul m0) (hS : 688 ≤ S) {A B : Cut
     (hmv : ((r.fs.map Prod.fst).all fun o => movedOk Sy o (ρ o)) = true)
     (hfr : ∀ q ∈ r.fs, q.1 + 24 ≤ 696 ∧ ρ q.1 + 24 ≤ 696)
     (hz : ∀ q ∈ r.fs, ρ q.1 ∈ r.hz → q.1 ∈ r.hz) :
-    AtA k S σ0 m0 B (Held rt σ0 m0 688 P (r.reloc ρ) []) g st' := by
-  have hC := ctx h hS
-  have hstd := (std_cut h hC hA hAs).regsOk
-  have hF := Held.leafMv hC hA hA.p hstd hbl hm hw hwo hun hrec2 ρ hmv hfr hz
-  exact held_edge hBl hBal hA (σ := σ0) (L := []) (fun _ h => nomatch h) hbl hm hpc hok hcv
-    (fun q hq => frameAl_ok h hS hBs (base17 hA) q (hBb q hq)) hF
+    AtA k S σ0 m0 B (Held rt σ0 m0 688 P (r.reloc ρ) []) g st' :=
+  a_moveRe h hS hAs hBl hBal hBs hBb hA hbl hm hpc hok hw hwo hcv hun hrec2 ρ
+    (List.all_eq_true.mpr fun o ho => by simp [movedRe, List.all_eq_true.mp hmv o ho]) hfr hz
 
 end
 

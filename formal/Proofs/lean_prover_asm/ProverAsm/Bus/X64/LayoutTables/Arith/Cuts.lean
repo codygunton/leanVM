@@ -364,9 +364,104 @@ def f6 : Cut2 := fB 766 771
 /-- The third sum at the frame's 400; the leaf moves the three sums to the frame's 40, 64 and 88. -/
 def s3 : Cut2 := sB 771
 
+/-! ## The multiply loop
+
+For each lane `i` of `TOWER_LANES` and each of its terms `t`, `(j, k)` (`laneJK`): a key's buffer (`malloc(16)`,
+region 9, ghost 50) and a leaf (`malloc(544)`, region 10, ghost 51) for `prod(va[j], vb[k], 0)`, built inline at the
+frame's 64; `add_scaled(&acc, &prod)` with the accumulator at the frame's 40; the product's key buffer and leaf
+freed. The accumulator lives in R15 (root), R13 (height) and RBP (length), which the code stores at the frame's 40
+for the call and reloads after it (ghosts 60 to 62 from then on), at a lane's first term `Form::default()` (root
+and length `0`). After a lane its sum goes to the frame's 144, 168 or 192; after the last, the three sums to the
+frame's 40, 64 and 88 (`t0`). The loop's index and its lane's slice are words of the frame (`ctlW`), so that each
+cut is one term's, and the index's bounds checks (`panic_bounds_check`) never taken. -/
+
+/-- The words the tail reads: `fp` (32), `o_c` (392), `cnt_c` (480), the result's address (472). -/
+def tailW : List Write := [⟨0, 32, 8, .var 32⟩, ⟨0, 392, 8, .var 35⟩, ⟨0, 480, 8, .var 38⟩, ⟨0, 472, 8, .var 5⟩]
+
+/-- The words the multiply loop keeps: the tail's, `va`, `vb`. -/
+def lpW : List Write := tailW ++ vaW ++ vbW
+
+/-- Lane `i`'s slice's label and length. -/
+def laneLab (i : Nat) : Label := [lane0, lane1, lane2].getD i lane0
+def laneLen (i : Nat) : Nat := [3, 5, 4].getD i 0
+
+/-- Lane `i`'s term `t`, `(j, k)`: `TOWER_LANES`' words. -/
+def laneJK (i t : Nat) : Nat × Nat :=
+  ([[(0, 0), (1, 2), (2, 1)], [(0, 1), (1, 0), (1, 2), (2, 1), (2, 2)], [(0, 2), (1, 1), (2, 0), (2, 2)]].getD i
+    []).getD t (0, 0)
+
+/-- Lane `i`'s entry of `TOWER_LANES` (RDX, then the frame's 488). -/
+def entS (i : Nat) : Sym :=
+  if i = 0 then .label towerLanesLabel else .bin .add .W64 (.label towerLanesLabel) (.lit (16 * i))
+
+/-- The loop's words at lane `i`, term `t`: the lane (368), the term (376), its entry (488), its slice (496) and
+length (504). -/
+def ctlW (i t : Nat) : List Write :=
+  [⟨0, 368, 8, .lit i⟩, ⟨0, 376, 8, .lit t⟩, ⟨0, 488, 8, entS i⟩, ⟨0, 496, 8, .label (laneLab i)⟩,
+    ⟨0, 504, 8, .lit (laneLen i)⟩]
+
+/-- The accumulator at the frame's 40 (ghosts 60 to 62). -/
+def accW : List Write := [⟨0, 40, 8, .var 60⟩, ⟨0, 48, 8, .var 61⟩, ⟨0, 56, 8, .var 62⟩]
+
+/-- The accumulator's length and height the loop saves at the frame's 16 and 24, and its words at 40, at term `t`:
+at a lane's first, `Form::default()`'s length `0` alone. -/
+def accSvW (t : Nat) : List Write :=
+  if t = 0 then [⟨0, 16, 8, .lit 0⟩] else [⟨0, 16, 8, .var 62⟩, ⟨0, 24, 8, .var 61⟩] ++ accW
+
+/-- The accumulator's root (R13 during a term). -/
+def accR (t : Nat) : Sym := if t = 0 then .lit 0 else .var 60
+
+/-- `malloc`'s and `free`'s addresses, in RBP and R12. -/
+def rMal : List (Reg64 × Sym) := [(.rbp, .label "malloc"), (.r12, .label "free")]
+
+/-- The words of a term's cuts until the call. -/
+def wI (i t : Nat) : List Write := lpW ++ ctlW i t ++ accSvW t
+
+/-- The term's columns `va[j]` (RBX) and `vb[k]` (R15). -/
+def rJK (i t : Nat) : List (Reg64 × Sym) := [(.rbx, .var (40 + (laneJK i t).1)), (.r15, .var (43 + (laneJK i t).2))]
+
+/-- After `malloc(16)` (ghost 50); `handle_alloc_error` returns to 846. -/
+def mA (i t : Nat) : Cut2 := mk 381 846 (rMal ++ rJK i t ++ [(.r13, accR t), (.rax, .var 50)]) (wI i t)
+
+/-- The key's buffer (region 9); `malloc(544)` returns to 392. -/
+def kA (i t : Nat) : Cut2 := mk 383 392 (rMal ++ rJK i t ++ [(.r13, accR t), (.rax, .ptr 9 0)]) (wI i t) [(50, 16)]
+
+/-- The key `[min, max]` (ghosts 55, 56); after `malloc(544)` (ghost 51), `handle_alloc_error` returns to 854. -/
+def mB (i t : Nat) : Cut2 :=
+  mk 392 854 (rMal ++ [(.r14, .ptr 9 0), (.r13, accR t), (.rax, .var 51)]) (wI i t ++ keyW 9 [.var 55, .var 56])
+    [(50, 16)]
+
+/-- The leaf (region 10); `add_scaled` returns to 413. -/
+def kB (i t : Nat) : Cut2 :=
+  mk 394 413 (rMal ++ [(.r14, .ptr 9 0), (.r13, accR t), (.rax, .ptr 10 0)]) (wI i t ++ keyW 9 [.var 55, .var 56])
+    [(50, 16), (51, 544)]
+
+/-- The product at the frame's 64: its form, its leaf (region 10), its key (region 9). -/
+def prodW : List Write := formW 64 10 ++ leafW 10 9 2 ++ keyW 9 [.var 55, .var 56]
+
+/-- After `add_scaled`, the sum at the frame's 40 (ghosts 60 to 62); `free` of the key returns to 443. -/
+def aS (i t : Nat) : Cut2 := mk 413 443 [(.r12, .label "free")] (lpW ++ ctlW i t ++ accW ++ prodW) [(50, 16), (51, 544)]
+
+/-- After `free` of the key: the leaf region 9 (R14), its parent `0`; the accumulator saved at the frame's 384, 24
+and 16; `free` of the leaf returns to 357. -/
+def fK (i t : Nat) : Cut2 :=
+  mk 443 357 [(.r12, .label "free"), (.r14, .ptr 9 0), (.rbx, .lit 1)]
+    (lpW ++ ctlW i t ++ accW ++ [⟨0, 384, 8, .var 60⟩, ⟨0, 24, 8, .var 61⟩, ⟨0, 16, 8, .var 62⟩, ⟨9, 0, 8, .lit 0⟩])
+    [(51, 544)]
+
+/-- After the term: the accumulator in R15, R13, RBP and at the frame's 40; the next `malloc(16)` returns to 381. -/
+def nx (i t : Nat) : Cut2 :=
+  mk 357 381 [(.r12, .label "free"), (.r15, .var 60), (.r13, .var 61), (.rbp, .var 62)] (lpW ++ ctlW i t ++ accW)
+
+/-- Lane `i`'s head; its first `malloc(16)` returns to 381. -/
+def lh (i : Nat) : Cut2 := mk 337 381 [(.rdx, entS i), (.r12, .label "free")] (lpW ++ [⟨0, 368, 8, .lit i⟩])
+
+/-- The multiply loop's cut directives. -/
+def cutsL : List Nat := [337, 357, 381, 383, 392, 394, 413, 443]
+
 /-- The shared tail: the three forms of `memory`'s `values` at the frame's 40, 64 and 88; `malloc(16)` returns to
 795. -/
-def t0 : Cut2 := mk 790 795 [] mainW
+def t0 : Cut2 := mk 790 795 [] tailW
 
 /-- The branch's cut directives. -/
 def cutsB : List Nat :=
