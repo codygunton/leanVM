@@ -13,7 +13,8 @@ scalars (`used`, `parLo`, `counts`, `abandoned`, `nbump`, the segment's bytes `2
 what a run writes most. `SegHeld.scalars`: the machine holds in memory `d'` that agrees with `d` on
 the footprint but the scalars, a machine `s'` whose segment differs from `s`'s only in its scalars
 (`SameBody`), whose scalars `d'` holds (`Scalars`). `SegHeld.agree`: memory that agrees on the
-whole footprint holds the same machine.
+whole footprint holds the same machine. `SegHeld.scalarsT`, `SegHeld.agreeT`: the same with
+`bounded_dlog`'s table changed (a call that may build `TABLE`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -197,12 +198,18 @@ theorem static_ctrl {c : BitVec 64} {mask : Nat} {ctrlB : Nat → UInt8}
   have : (List.replicate 16 (0xFF : UInt8))[j]'(by simpa using hj) = 0xFF := List.getElem_replicate ..
   exact Option.some.inj (h2.trans (congrArg some this))
 
-/-- **The machine where memory agrees on its footprint but the scalars**, with a segment alike but
-for its scalars, which memory holds. -/
-theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
-    (hag : ∀ p, Foot sa h s pg pgt ga n gh tb p → ¬ scalarsAt sa p → d'.get? p = d.get? p)
-    (hmem : s'.mem = s.mem) (hb : SameBody s.seg s'.seg) (hsc : Scalars d' sa s'.seg) :
-    SegHeld σ d' sa h s' pg pgt ga n gh tb := by
+/-- **The machine where memory agrees on its footprint but the scalars and `TABLE`**, with a
+segment alike but for its scalars, which memory holds, and `bounded_dlog`'s table `tb'`, held in
+`d'` and off the machine's regions, its static groups and the vtable's word. -/
+theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
+    (hag : ∀ p, (InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p ∨
+      ∃ c ∈ emptyCtrls h, InRange c 16 p) → ¬ scalarsAt sa p → d'.get? p = d.get? p)
+    (hmem : s'.mem = s.mem) (hb : SameBody s.seg s'.seg) (hsc : Scalars d' sa s'.seg)
+    {tb' : Option GPowHdr} (htab : DlogTableAt σ d' tb')
+    (hoff : OffTable tb' (segRegions sa ga pgt n pg h gh s.mem.g))
+    (hoffE : ∀ c ∈ emptyCtrls h, OffTable tb' [(c, 16)])
+    (hvt : OffTable tb' [(addrOf vtableLabel + 32#64, 8)]) :
+    SegHeld σ d' sa h s' pg pgt ga n gh tb' := by
   have hg : s'.mem.g = s.mem.g := by rw [hmem]
   -- The regions.
   have hdisj := H.disj
@@ -229,7 +236,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
           (by decide) (.inl hok) hp)
   -- The static groups agree.
   have agE : ∀ c ∈ emptyCtrls h, AgreeAt d d' c 16 := fun c hc ↦ AgreeAt.of_inRange fun p hp ↦
-    hag p (.inr (.inr ⟨c, hc, hp⟩)) fun hs ↦ by
+    hag p (.inr ⟨c, hc, hp⟩) fun hs ↦ by
       obtain ⟨hnw, -, -, -, hap, -⟩ := H.empty c hc
       exact not_inRange_of_apart' hnwS hnw (hap _ List.mem_cons_self).symm (hscS p hs) hp
   have hE := fun c hc ↦ (H.empty c hc).2.2.2.2.2.2
@@ -339,10 +346,6 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     pages := ⟨wAgreeLit 72 hF.pages.1 (agS0 248 le_rfl) (by decide),
       wAgreeLit 80 hF.pages.2 (agS0 248 le_rfl) (by decide)⟩
     g := wAgreeLit 184 hF.g (agS0 248 le_rfl) (by decide) }
-  -- Not a scalar: a byte of a region apart from the segment.
-  have notSc : ∀ {b : BitVec 64} {k : Nat} {p : BitVec 64}, NoWrap b k → Apart sa segBytes b k →
-      InRange b k p → ¬ scalarsAt sa p := fun hnw hap hp hs ↦
-    not_inRange_of_apart' hnwS hnw hap (hscS _ hs) hp
   have hpgt : (pgt, 8 * n) ∈ segRegions sa ga pgt n pg h gh s.mem.g := by simp [segRegions]
   refine {
     full := full
@@ -371,28 +374,42 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     inv := H.inv
     gLive := fun b hb' ↦ ⟨(H.gLive b hb').1, fun i hi ↦ hk _ ((H.gLive b hb').2.1 i hi),
       (H.gLive b hb').2.2⟩
-    table := DlogTableAt.of_agree H.table hk fun p hp ↦ hag p (.inr (.inl hp)) fun hs ↦ by
-      have hT := H.table
-      obtain ⟨hTA, hTB⟩ := H.offTable (sa, segBytes) List.mem_cons_self
-      rcases hp with hp | ⟨x, hx, b, hb', hp⟩
-      · exact notSc hT.2.1 hTA hp hs
-      · subst hx
-        obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
-        exact notSc (hdj.1 b (List.mem_cons_of_mem _ hb')) (hTB x rfl b hb') hp hs
+    table := htab
     disj := H.disj
     notOwned := H.notOwned
     got := H.got
-    offTable := H.offTable
+    offTable := hoff
     empty := fun c hc ↦ by
-      obtain ⟨hnw, hm, ho, hgt, hap, hot, hby⟩ := H.empty c hc
-      exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hot,
+      obtain ⟨hnw, hm, ho, hgt, hap, -, hby⟩ := H.empty c hc
+      exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hoffE c hc,
         BytesAt.agree hby (by simpa using agE c hc)⟩
     pos := H.pos
     caps := H.caps
     pagesPos := H.pagesPos
     consts := H.consts
     vtable := H.vtable
-    vtableOff := H.vtableOff }
+    vtableOff := hvt }
+
+/-- **The machine where memory agrees on its footprint but the scalars**, with a segment alike but
+for its scalars, which memory holds. -/
+theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
+    (hag : ∀ p, Foot sa h s pg pgt ga n gh tb p → ¬ scalarsAt sa p → d'.get? p = d.get? p)
+    (hmem : s'.mem = s.mem) (hb : SameBody s.seg s'.seg) (hsc : Scalars d' sa s'.seg) :
+    SegHeld σ d' sa h s' pg pgt ga n gh tb := by
+  have hnwS : NoWrap sa segBytes := H.disj.1 _ List.mem_cons_self
+  have notSc : ∀ {b : BitVec 64} {k : Nat} {p : BitVec 64}, NoWrap b k → Apart sa segBytes b k →
+      InRange b k p → ¬ scalarsAt sa p := fun hnw hap hp hs ↦
+    not_inRange_of_apart' hnwS hnw hap (inRange_of_off (o := 248) (k := 18) hnwS (by decide) hs) hp
+  refine H.scalarsT hk (fun p hp ↦ hag p (hp.elim .inl fun h ↦ .inr (.inr h))) hmem hb hsc
+    (DlogTableAt.of_agree H.table hk fun p hp ↦ hag p (.inr (.inl hp)) fun hs ↦ ?_) H.offTable
+    (fun c hc ↦ (H.empty c hc).2.2.2.2.2.1) H.vtableOff
+  have hT := H.table
+  obtain ⟨hTA, hTB⟩ := H.offTable (sa, segBytes) List.mem_cons_self
+  rcases hp with hp | ⟨x, hx, b, hb', hp⟩
+  · exact notSc hT.2.1 hTA hp hs
+  · subst hx
+    obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
+    exact notSc (hdj.1 b (List.mem_cons_of_mem _ hb')) (hTB x rfl b hb') hp hs
 
 omit [Kraken.Labels] in
 /-- A segment's scalars in memory, from the segment in full. -/
@@ -450,6 +467,27 @@ theorem SegHeld.agree (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d
       WordAt.of_agree sc.counts (hsc 260 4 (by decide)),
       WordAt.of_agree sc.abandoned (hsc 264 1 (by decide)),
       WordAt.of_agree sc.nbump (hsc 265 1 (by decide))⟩
+
+/-- **The machine where memory agrees on its footprint but `TABLE`**, with `bounded_dlog`'s table
+`tb'`, held in `d'` and off the machine's regions, its static groups and the vtable's word. -/
+theorem SegHeld.agreeT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
+    (hag : ∀ p, (InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p ∨
+      ∃ c ∈ emptyCtrls h, InRange c 16 p) → d'.get? p = d.get? p)
+    {tb' : Option GPowHdr} (htab : DlogTableAt σ d' tb')
+    (hoff : OffTable tb' (segRegions sa ga pgt n pg h gh s.mem.g))
+    (hoffE : ∀ c ∈ emptyCtrls h, OffTable tb' [(c, 16)])
+    (hvt : OffTable tb' [(addrOf vtableLabel + 32#64, 8)]) :
+    SegHeld σ d' sa h s pg pgt ga n gh tb' := by
+  have hnwS : NoWrap sa segBytes := H.disj.1 _ List.mem_cons_self
+  have hsc : ∀ o k, o + k ≤ segBytes → AgreeAt d d' (sa + BitVec.ofNat 64 o) k := fun o k hok ↦
+    AgreeAt.of_inRange fun p hp ↦ hag p (.inl ⟨_, List.mem_cons_self, inRange_of_off hnwS hok hp⟩)
+  have sc := Scalars.of_full H.full
+  exact H.scalarsT hk (fun p hp _ ↦ hag p hp) rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ⟨WordAt.of_agree sc.used (hsc 248 8 (by decide)),
+      WordAt.of_agree sc.parLo (hsc 256 4 (by decide)),
+      WordAt.of_agree sc.counts (hsc 260 4 (by decide)),
+      WordAt.of_agree sc.abandoned (hsc 264 1 (by decide)),
+      WordAt.of_agree sc.nbump (hsc 265 1 (by decide))⟩ htab hoff hoffE hvt
 
 end held
 
