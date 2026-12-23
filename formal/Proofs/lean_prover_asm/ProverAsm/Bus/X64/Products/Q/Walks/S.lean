@@ -145,4 +145,13 @@ theorem rspS3_S1 : wkS3.S1.reg .rsp = some (.ptr 8 0) := by decide +kernel
 
 end
 
+/-! ## The edges' side conditions on `snap` cuts (`edgeQK`), decided here on the walks' own states (`q_leafEdge`) -/
+
+public section
+
+theorem qkS2_0 : edgeQK (snapσ et1 wkS2.S0) et1 snS2_0 26 [(8, 128, 296)] = true := by decide +kernel
+theorem qkS2_1 : edgeQK (snapσ et1 wkS2.S1) et1 snS2_1 26 [(8, 128, 680)] = true := by decide +kernel
+
+end
+
 end ProverAsm.Bus.X64.Products.Q
