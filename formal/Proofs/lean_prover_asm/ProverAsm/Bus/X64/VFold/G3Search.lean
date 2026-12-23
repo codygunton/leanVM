@@ -75,7 +75,7 @@ theorem p3_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p3
       (fun g d => Pp3 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p3 Pp3 st ∨
+    Eventually (step1 Host.exe) (fun st => AtCXlt k S inputs dst i m0 X p3 Pp3 (g 41).toNat st ∨
       AtCX k S inputs dst i m0 X f3 Pf3 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -92,9 +92,11 @@ theorem p3_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
   · have hQ := hagain hc.1
     have hobj := (rng_obj hrs hw hQ.mid_lt).1
     rw [← hQ.run] at hobj
-    exact .done _ (.inl (to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σP1) (by decide) rfl (keepsM_none (by decide)) (n := 16)
-      (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj p3_again_ok.1 p3_again_ok.2
-      hm hpc hX hx fun hPh => { toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toProbe := hQ }))
+    obtain ⟨G, hG⟩ := to_run hpre hS rfl rfl rfl hA hP.toPh (σ := σP1) (by decide) rfl (keepsM_none (by decide))
+      (n := 16) (by decide) rfl rfl (by decide +kernel) (by decide +kernel) rfl rfl rfl hobj p3_again_ok.1
+      p3_again_ok.2 hm hpc hX hx (P' := fun G d => Pp3 S inputs dst i m0 G d ∧ (G 41).toNat < (g 41).toNat)
+      fun hPh => ⟨{ toQ3 := hP.toQ3.keep (by decide) rfl rfl hPh, toProbe := hQ }, probe_drop hP.toProbe⟩
+    exact .done _ (.inl ⟨G, { hG with p := ⟨hG.p.1.1, hG.p.2⟩ }, hG.p.1.2⟩)
   · have hQ := hlast hc.1
     have hobj := (rng_obj hrs hw hQ.lt).1
     rw [← hQ.run] at hobj

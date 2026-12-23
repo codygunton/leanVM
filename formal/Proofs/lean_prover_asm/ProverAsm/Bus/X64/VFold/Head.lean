@@ -231,16 +231,70 @@ theorem const_now (hpre : VFoldPre R S inputs r eq dst i inp m0) {d : MachineDat
     unfold Apart at this
     omega
 
-/-- Where `ft`'s walk goes. -/
-def FtOut (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
+/-- The `SplitEq` fits the task's tree: the shift below 64, the blocks of its groups below `hi`'s size. -/
+theorem eq_fits (hpre : VFoldPre R S inputs r eq dst i inp m0) :
+    3 ≤ eq.loBits ∧ eq.loBits < 67 ∧
+      (vNOut inputs (task inputs i).1 - 1) / 2 ^ (eq.loBits - 3) < eq.hi.size := by
+  have ht := (task_facts hpre).2.2.2.2.2.2.1
+  have hf := ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2 ⟨_, ht⟩).2.1
+  have e : vNOut inputs (task inputs i).1 = Vertical.nOutOf inputs ⟨_, ht⟩ := dite_eq_left ht
+  rw [e]
+  exact hf
+
+/-- **A `w`-byte load of a `usize`** the task reads, below `2 ^ (8 w)`, wherever `Mem` holds. -/
+theorem loadW_now (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
+    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {rg o n w : Nat} {a : BitVec 64}
+    (hb : env.base rg = a) (hu : UsizeAt m0.dmem (off a o) n) (hw : Within inp (off a o) 8) (hw8 : w ≤ 8)
+    (hn : n < 2 ^ (8 * w)) : env.load rg o w = BitVec.ofNat 64 n := by
+  have hb' := ProverAsm.Bus.X64.bytes_of_usizeAt (usize_now hpre hS hM hu hw)
+  have hbs : BytesAt env.mem0 (env.base rg + BitVec.ofNat 64 o)
+      ((List.range w).map fun j => Sym.byteOf (BitVec.ofNat 64 n) (0 + j)) := fun j hj => by
+    simp only [List.length_map, List.length_range] at hj
+    rw [hb, h0]
+    exact (hb' j (by omega)).trans (by simp)
+  have en : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu.1]
+  rw [Env.load_of_bytesAt (by simp) hbs, ofBytes_byteOf, BitVec.ofInt_natCast, en]
+  congr 1
+  simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+  exact Nat.mod_eq_of_lt hn
+
+/-- The `SplitEq`'s header at the environment's word 1, as the entry has it. -/
+theorem eq8 (hpre : VFoldPre R S inputs r eq dst i inp m0) : SplitEq8At R inp m0.dmem (envW m0 1) eq := by
+  obtain ⟨tv, e, n, o, i', x, q, tp, -, he, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, hsp, -, -⟩ := env_m0 hpre
+  rw [show envW m0 1 = e by rw [envW, word_of_usizeAt he, BitVec.ofNat_toNat, BitVec.setWidth_eq]]
+  exact hsp
+
+omit [Host] in
+/-- The shift count of the first group's block: `(61 + loBits) & 63`, `loBits - 3`. -/
+theorem blk_sh : ∀ n < 67, 3 ≤ n →
+    shiftCount .W64 (BinOp.apply .merge .W8 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n))
+      (BinOp.apply .add .W8 (BitVec.ofNat 64 61) (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n)))) =
+      shiftCount .W64 (BitVec.ofNat 64 (n - 3)) := by
+  decide
+
+omit [Host] in
+/-- A right shift reads its count's low six bits. -/
+theorem shr_cntV (x : BitVec 64) {y y' : BitVec 64} (h : shiftCount .W64 y = shiftCount .W64 y') :
+    BinOp.apply .shr .W64 x y = BinOp.apply .shr .W64 x y' := by
+  simp only [BinOp.apply, h]
+
+omit [Host] in
+theorem σH_msg : ∀ j < 60, σH.lookup (100 + j) = some (.lit 0) := by
+  decide
+
+/-- Where `ft`'s walk goes: the loop's head at the task's first group, the message `Message::new`:
+its words zero, its block the first group's, the group (ghost 31) the first. -/
+def FtOut (k S : Nat) (inputs : Fin 3 → Vertical.Input) (eq : SplitEq) (dst : Fin 3 → BitVec 64) (i : Nat)
     (m0 : MachineData) (st : MachineState) : Prop :=
-  ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h (Ph S inputs dst i m0) g st
+  ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h (Ph S inputs dst i m0) g st ∧
+    (g 31).toNat = (task inputs i).2 ∧ (∀ j < 60, g (100 + j) = 0#64) ∧ (g 33).toNat = (task inputs i).2 / 2 ^ (eq.loBits - 3)
 
 /-- **At the task's entry.** -/
 theorem ft_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ft (Pft S inputs dst i m0) g st) :
-    Eventually (step1 Host.exe) (FtOut k S inputs dst i m0) st := by
+    Eventually (step1 Host.exe) (FtOut k S inputs eq dst i m0) st := by
   have hB := hA.p
   let env := ft.envAt k g st.data
   obtain ⟨hub, hwb, hnw, hwe, hmap, hu1, ht3, h16⟩ := task_facts hpre
@@ -354,14 +408,14 @@ theorem ft_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
     have obj : ∀ j < 7, NoWrap (envW m0 j) envSz[j]! ∧ Mapped m0.dmem (envW m0 j) envSz[j]! ∧
         Within inp (envW m0 j) envSz[j]! := fun j hj => env_objs hpre hj
-    refine .done _ ⟨_, hA.next (B := h) hm hpc (σ := σH) (p := 10) (lim := dirtyB)
+    refine .done _ ⟨_, (hA.next (B := h) hm hpc (σ := σH) (p := 10) (lim := dirtyB)
       (by decide +kernel) ?_ ?_ ?_
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨⟨⟨hM', (hm.df).trans hB.df, hB.loc, hB.ret⟩, ht30, ht32,
         by show G 36 = _; rw [G36, ht30], G99, G25, G26, G27,
         by show G 28 = _; rw [G28, ht30], by show G 29 = _; rw [G29, ht30]⟩,
         by rw [ht31], by rw [ht31, ht32]; omega,
-        by show G 34 = _; rw [G34, ht31], by show G 35 = _; rw [G35, ht31]⟩⟩
+        by show G 34 = _; rw [G34, ht31], by show G 35 = _; rw [G35, ht31]⟩), ht31, fun j hj => ?_, ?_⟩
     · -- the new regions
       intro r hr b n hb
       have hr15 : r < 15 := by
@@ -397,6 +451,24 @@ theorem ft_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
       exact bounds_loop hpre (c := h) (k := k) (G := G) (d := st'.data) rfl rfl hB.loc h21
         (by rw [Env.base_eq (show (h.envAt k G st'.data).regions[11]? = some (G 26, 192) from rfl), G26])
         (by rw [ht30]; exact ht3)
+    · -- the message's words zero
+      show (sv σH (100 + j)).eval env = 0#64
+      rw [sv, σH_msg j hj]
+      rfl
+    · -- the message's block
+      obtain ⟨⟨⟨-, -, h72⟩, hw80, -⟩, -⟩ := eq8 hpre
+      obtain ⟨h3, h67, -⟩ := eq_fits hpre
+      have hb11 : env.base 11 = envW m0 1 :=
+        (Env.base_eq (show env.regions[11]? = some (g 27, 80) from rfl)).trans (hB.env 1 (by decide))
+      have LB : env.load 11 72 1 = BitVec.ofNat 64 eq.loBits :=
+        loadW_now hpre (by omega) hB.mem rfl hb11 h72 (fun j hj => by
+          have := hw80 (72 + j) (by omega); simpa only [off, addr_add] using this) (by decide)
+          (Nat.lt_of_lt_of_le h67 (by decide))
+      show (BinOp.apply .shr .W64 (env.load 17 8 8) (BinOp.apply .merge .W8
+        (UnOp.apply (.zext .W8) .W32 (env.load 11 72 1))
+        (BinOp.apply .add .W8 (BitVec.ofNat 64 61) (UnOp.apply (.zext .W8) .W32 (env.load 11 72 1))))).toNat = _
+      rw [hF, LB, shr_cntV _ (blk_sh _ h67 h3), ProverAsm.Bus.X64.ProductsInto.bshr _ (by omega),
+        BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, toNat_small (by omega)]
 
 end
 

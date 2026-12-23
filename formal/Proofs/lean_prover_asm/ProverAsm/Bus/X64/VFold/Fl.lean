@@ -121,7 +121,7 @@ theorem accGhostV : ∀ k < 4, ∀ c < 3, ∀ w < 4,
 
 /-- **A `MsgQ` as `msg_words` reads it**: the ghosts renumbered as `vertical::message`'s block's test
 has them (sums and totals from 300, the block 24, the `SplitEq`'s address 23). -/
-def msgGh (g : Nat → BitVec 64) : Nat → BitVec 64 := fun j => if j = 24 then g 33 else if j = 23 then g 25 else g (j - 200)
+@[expose] def msgGh (g : Nat → BitVec 64) : Nat → BitVec 64 := fun j => if j = 24 then g 33 else if j = 23 then g 25 else g (j - 200)
 
 theorem msgGh_acc {m : Vertical.Message} {g : Nat → BitVec 64} (h : MsgQ m g) :
     AccInv Products.VMessage.accFacts (msgGh g) (Products.VMessage.msgN m.sums) := by
@@ -171,16 +171,6 @@ section
 variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
 
-/-- The `SplitEq` fits the task's tree: the shift below 64, the blocks of its groups below `hi`'s size. -/
-theorem eq_fits (hpre : VFoldPre R S inputs r eq dst i inp m0) :
-    3 ≤ eq.loBits ∧ eq.loBits < 67 ∧
-      (vNOut inputs (task inputs i).1 - 1) / 2 ^ (eq.loBits - 3) < eq.hi.size := by
-  have ht := (task_facts hpre).2.2.2.2.2.2.1
-  have hf := ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.2 ⟨_, ht⟩).2.1
-  have e : vNOut inputs (task inputs i).1 = Vertical.nOutOf inputs ⟨_, ht⟩ := dite_eq_left ht
-  rw [e]
-  exact hf
-
 /-- **The message's block is below `hi`'s size**, at a cut with `Ph`. -/
 theorem vmsgAt_block_lt (hpre : VFoldPre R S inputs r eq dst i inp m0) {g : Nat → BitVec 64} {d : MachineData}
     (hP : Ph S inputs dst i m0 g d) : (vmsgAt inputs r eq i (g 31).toNat).block < eq.hi.size := by
@@ -202,29 +192,6 @@ theorem vmsgAt_block_lt (hpre : VFoldPre R S inputs r eq dst i inp m0) {g : Nat 
     · exact h0
   rw [e]
   exact Nat.lt_of_le_of_lt (Nat.div_le_div_right (by omega)) hfit
-
-/-- **A `w`-byte load of a `usize`** the task reads, below `2 ^ (8 w)`, wherever `Mem` holds. -/
-theorem loadW_now (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}
-    (hM : Mem S inputs dst i m0 d) (h0 : env.mem0 = d.dmem) {rg o n w : Nat} {a : BitVec 64}
-    (hb : env.base rg = a) (hu : UsizeAt m0.dmem (off a o) n) (hw : Within inp (off a o) 8) (hw8 : w ≤ 8)
-    (hn : n < 2 ^ (8 * w)) : env.load rg o w = BitVec.ofNat 64 n := by
-  have hb' := ProverAsm.Bus.X64.bytes_of_usizeAt (usize_now hpre hS hM hu hw)
-  have hbs : BytesAt env.mem0 (env.base rg + BitVec.ofNat 64 o)
-      ((List.range w).map fun j => Sym.byteOf (BitVec.ofNat 64 n) (0 + j)) := fun j hj => by
-    simp only [List.length_map, List.length_range] at hj
-    rw [hb, h0]
-    exact (hb' j (by omega)).trans (by simp)
-  rw [Env.load_of_bytesAt (by simp) hbs, ofBytes_byteOf, BitVec.ofInt_natCast, toNat_of hu.1]
-  congr 1
-  simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  exact Nat.mod_eq_of_lt hn
-
-/-- The `SplitEq`'s header at the environment's word 1, as the entry has it. -/
-theorem eq8 (hpre : VFoldPre R S inputs r eq dst i inp m0) : SplitEq8At R inp m0.dmem (envW m0 1) eq := by
-  obtain ⟨tv, e, n, o, i', x, q, tp, -, he, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, hsp, -, -⟩ := env_m0 hpre
-  rw [show envW m0 1 = e from ProverAsm.Bus.X64.FoldWindow.ptr_word he]
-  exact hsp
 
 /-- **The shift** at a cut with the `SplitEq`'s header as region 10. -/
 theorem shSym_eval (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 48 ≤ S) {env : Env} {d : MachineData}

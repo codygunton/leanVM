@@ -10,7 +10,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
 # `vertical::fold`'s task: from the realignment to the task's entry
 
 The walk from `f` (`f_step`): the stack probes, then `panic_bounds_check` when the task is past the
-tasks' end (`p64`), else to `ft` with the task's entry `(t, first)` a new read-only region (17) at
+tasks' end (`p64`, not reached: the entry's task is below the tasks' count), else to `ft` with the task's entry `(t, first)` a new read-only region (17) at
 `16 i` into the tasks' buffer, `t < 3`.
 -/
 
@@ -52,8 +52,7 @@ variable [Host] {R : LaneReps} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r 
 /-- Where `f`'s walk goes. -/
 def FOut (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
     (m0 : MachineData) (st : MachineState) : Prop :=
-  (∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ft (Pft S inputs dst i m0) g st) ∨
-    ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p64 (fun _ _ => True) g st
+  ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ft (Pft S inputs dst i m0) g st
 
 /-- **The tasks' buffer and task `i`'s entry**: the buffer's address a `usize` of the tasks' `Vec`;
 the entry not wrapping, data memory, within the bytes the task reads, its tree below 3. -/
@@ -107,15 +106,31 @@ theorem f_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
   have hB := hA.p
   have h21 := g21_of hA rfl rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wF ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  · -- `panic_bounds_check`
-    exact .done _ (.inr ⟨_, hA.next (B := p64) hm hpc (σ := []) (p := 10) (lim := dirtyB)
-      (by decide +kernel) (fresh2_none (by decide))
-      (fun q hq => by
-        simp only [p64, pnc, List.mem_singleton] at hq; subst hq; exact alias_ret rfl hB.ret _)
-      (fun q hq => by cases hq)
-      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      trivial⟩)
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · -- `panic_bounds_check`: the task below the tasks' count, so not reached
+    have c := hc.1
+    change (!(CmpOp.apply .ult .W64 (g 3) ((f.envAt k g st.data).load 10 16 8))) = true at c
+    obtain ⟨tv, e, n, o, i', x, q, tp, h0, -, -, -, -, -, -, hvec, -, -, -, -, -, -, -, -, -, -, wtv, -,
+      -, -, -, -, -, -, -⟩ := env_m0 hpre
+    obtain ⟨-, -, -, hlen, -⟩ := hvec
+    have hi := (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1
+    have e0 : envW m0 0 = tv := by
+      rw [envW, show off (reg m0 .rsi) (8 * 0) = reg m0 .rsi by simp [off], word_of_usizeAt h0,
+        BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    have hb10 : (f.envAt k g st.data).base 10 = tv :=
+      ((Env.base_eq (show (f.envAt k g st.data).regions[10]? = some (g 25, 24) from rfl)).trans
+        (hB.env 0 (by decide))).trans e0
+    have L : (f.envAt k g st.data).load 10 16 8 = BitVec.ofNat 64 (vfoldTasks (vNOut inputs)).length :=
+      load_usize (by rw [hb10]; exact usize_now hpre (by omega) hB.mem hlen (within_sub wtv (by omega)))
+    have g3 : g 3 = BitVec.ofNat 64 i := by
+      rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs, ← (pre_parts hpre).2.2.2.2.2.2.2.2.2.1,
+        BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    have h16 := (task_facts hpre).2.2.2.2.2.2.2
+    have hlt : (vfoldTasks (vNOut inputs)).length < 2 ^ 64 := hlen.1
+    rw [g3, L, ProverAsm.Bus.X64.ProductsInto.bult, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega), Nat.mod_eq_of_lt hlt] at c
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c
+    exact absurd hi c
   · -- the task's entry
     let env := f.envAt k g st.data
     have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -145,10 +160,10 @@ theorem f_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m
     have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
     obtain ⟨hst, hout, hno⟩ := within_off hpre (by omega) hwe hnw (by decide)
     have e17 : (ft.regions (gOf σT env))[17]? = some (gOf σT env 26, 16) := rfl
-    refine .done _ (.inl ⟨_, hA.next (B := ft) hm hpc (σ := σT) (p := 17) (lim := dirtyB)
+    refine .done _ ⟨_, hA.next (B := ft) hm hpc (σ := σT) (p := 17) (lim := dirtyB)
       (by decide +kernel) ?_ ?_ ?_
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hB', g33, g26⟩⟩)
+      ⟨hB', g33, g26⟩⟩
     · -- the task's entry is new
       intro r hr b n hb
       have h18 : r < 18 := by

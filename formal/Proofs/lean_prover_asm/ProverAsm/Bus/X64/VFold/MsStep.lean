@@ -57,7 +57,8 @@ theorem ms_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
       (fun g d => Pms S inputs dst i m0 g d ∧ Ams inputs r eq dst i g d) g st) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) h
-        (fun g d => Ph S inputs dst i m0 g d ∧ VX inputs r eq dst i g d) g' st) ∨
+        (fun g d => Ph S inputs dst i m0 g d ∧ VX inputs r eq dst i g d) g' st ∧
+          (g' 31).toNat = (g 31).toNat + 1) ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x0
         (fun g d => Px0 S inputs dst i m0 g d ∧ VX inputs r eq dst i g d) g' st) st := by
   obtain ⟨hP, hgrp, hmsg, hdone⟩ := hA.p
@@ -217,7 +218,7 @@ theorem ms_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i 
                show 3072 + (3072 * (g 31).toNat + 1360) = 3072 * ((g 31).toNat + 1) + 1360 by ring],
           by show G 35 = BitVec.ofNat 64 (3072 * (G 31).toNat + 2896)
              rw [hG35, hG31n, hP.r35, ← BitVec.ofNat_add,
-               show 3072 + (3072 * (g 31).toNat + 2896) = 3072 * ((g 31).toNat + 1) + 2896 by ring]⟩, hVX⟩⟩)
+               show 3072 + (3072 * (g 31).toNat + 2896) = 3072 * ((g 31).toNat + 1) + 2896 by ring]⟩, hVX⟩, hG31n⟩)
       · intro q hq
         simp only [h, mk, List.mem_singleton] at hq
         subst hq

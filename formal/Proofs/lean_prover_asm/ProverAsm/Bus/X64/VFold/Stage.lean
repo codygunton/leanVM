@@ -102,7 +102,7 @@ theorem p2_again (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
     (hm : Match (p2.envAt k g st.data) wP2.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + p2.i))
     (hQ : Probe (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat))
       (gOf σP1 (p2.envAt k g st.data))) :
-    AtCX k S inputs dst i m0 X p2 Pp2 st' := by
+    AtCXlt k S inputs dst i m0 X p2 Pp2 (g 41).toNat st' := by
   have hP := hA.p.1
   obtain ⟨-, h21, h17, h5, h30, hM', hk⟩ := p2_ctx hpre hS (at2_fst hA)
   obtain ⟨hrs, hw, -, -⟩ := tOnes_facts hpre (inputs := inputs) (by omega)
@@ -121,7 +121,7 @@ theorem p2_again (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S
     ⟨{toPh := hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df)
         (fun j hj => gOf_keep p2 σP1 (by interval_cases j <;> rfl)) rfl,
       toProbe := hQ, g47 := hP.g47, rc := hP.rc },
-      x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hA.p.2⟩⟩
+      x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hA.p.2⟩, probe_drop hP.toProbe⟩
 
 /-- `p2`'s walk's leaf to the last probe. -/
 theorem p2_last (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
@@ -156,7 +156,7 @@ left, to the last probe. -/
 theorem p2_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (fun g d => Pp2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p2 Pp2 st ∨
+    Eventually (step1 Host.exe) (fun st => AtCXlt k S inputs dst i m0 X p2 Pp2 (g 41).toNat st ∨
       AtCX k S inputs dst i m0 X f2 Pf2 st) st := by
   obtain ⟨hagain, hlast⟩ := p2_search hpre hS (at2_fst hA)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩

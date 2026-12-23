@@ -99,7 +99,7 @@ theorem add_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
         (arith 15 (vFold inputs r (task inputs i).1 n) (eq.lo8 (n % 2 ^ shOf eq)))
         Add.F0 (msgN (vpreM inputs r eq i n).sums)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ms
-      (fun g d => Pms S inputs dst i m0 g d ∧ Ams inputs r eq dst i g d) g' st') st := by
+      (fun g d => Pms S inputs dst i m0 g d ∧ Ams inputs r eq dst i g d) g' st' ∧ (g' 31).toNat = n) st := by
   have ht := (task_facts hpre).2.2.2.2.2.2.1
   let Gf := vFold inputs r (task inputs i).1 n
   let e := eq.lo8 (n % 2 ^ shOf eq)
@@ -126,7 +126,7 @@ theorem add_step (hp : Placed code k) (hpre : VFoldPre lanes S inputs r eq dst i
       simp only [vRuns, ht, ↓reduceDIte, h31] at this
       exact this
     have hG : Gf = Vertical.foldGroup inputs (Vertical.splat r) ⟨_, ht⟩ n := vFold_eq ht n
-    refine ⟨g2, { h2 with p := ⟨hPm, fun ht2 => by rw [hgrp, h31, hG], ?_, hd⟩ }⟩
+    refine ⟨g2, { h2 with p := ⟨hPm, fun ht2 => by rw [hgrp, h31, hG], ?_, hd⟩ }, h31⟩
     rw [h31, vmsgAt_add ht hn hc]
     refine ⟨h33, accInv_congr (fun j hj => ?_) hI, htot⟩
     show msgN (vpreM inputs r eq i n).sums j + mulSumVal (arith 15 Gf e) formulaA j +

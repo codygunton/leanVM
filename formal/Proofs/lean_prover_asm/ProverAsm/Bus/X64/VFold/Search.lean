@@ -92,6 +92,14 @@ def AtC [Host] (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → 
       (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
   ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) c (P S inputs dst i m0) g st
 
+/-- `AtCX` with the search's size (ghost 41) below `n`: a probe's step to the probe again. -/
+def AtCXlt [Host] (k S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64) (i : Nat)
+    (m0 : MachineData) (X : (Nat → BitVec 64) → MachineData → Prop) (c : Cut2)
+    (P : Nat → (Fin 3 → Vertical.Input) → (Fin 3 → BitVec 64) → Nat → MachineData →
+      (Nat → BitVec 64) → MachineData → Prop) (n : Nat) (st : MachineState) : Prop :=
+  ∃ g, At2 k m0 48 (Out S m0) (Hv inputs dst i m0) c (fun g d => P S inputs dst i m0 g d ∧ X g d) g st ∧
+    (g 41).toNat < n
+
 /-- A fact a loop's step keeps: one that reads the group (ghost 31), the message (ghosts 33 and
 100 to 159) and memory off the task's stack. -/
 def XKeep (S : Nat) (m0 : MachineData) (X : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
@@ -364,6 +372,15 @@ theorem probe_step (hP : Probe l buf s g) (hs : Sorted l) (hlen : 16 * l.length 
         off buf (16 * (nbS.eval env).toNat)
       rw [ProverAsm.Bus.X64.ProductsInto.badd, G43, hP.pb, e40]
 
+/-- **The probe's range shrinks**: the new size `size - size / 2` (ghost 41) below `size`. -/
+theorem probe_drop (hP : Probe l buf s g) : (gOf σP1 (A.envAt k g d) 41).toNat < (g 41).toNat := by
+  have h41 := (g 41).isLt
+  have hb := hP.big
+  show (BinOp.apply .sub .W64 (g 41) (g 42)).toNat < _
+  rw [ProverAsm.Bus.X64.ProductsInto.bsub, hP.half,
+    BitVec.toNat_sub_of_le (by rw [BitVec.le_def, toNat_of (by omega)]; omega), toNat_of (by omega)]
+  omega
+
 /-- **The last probe's test** (`bs_final`): the index `pp l s`, 0 (not covered) or the search's
 end. -/
 theorem last_step (hL : Last l buf s g) (hs : Sorted l) (hlen : 16 * l.length < 2 ^ 64) (hs64 : s + 16 < 2 ^ 64)
@@ -625,7 +642,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p1
       (fun g d => Pp1 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X p1 Pp1 st ∨
+    Eventually (step1 Host.exe) (fun st => AtCXlt k S inputs dst i m0 X p1 Pp1 (g 41).toNat st ∨
       AtCX k S inputs dst i m0 X f1 Pf1 st) st := by
   have hP := hA.p.1
   have hx := hA.p.2
@@ -657,7 +674,7 @@ theorem p1_step (hp : Placed code k) (hpre : VFoldPre R S inputs r eq dst i inp 
             exact hP.chal) h30)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨⟨hP.toPh.keep (hM' hm (by decide +kernel)) ((hm.df).trans hP.df) (fun j hj => gOf_keep p1 σP1 (by interval_cases j <;> rfl)) rfl,
-        hQ⟩, x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩⟩)
+        hQ⟩, x_next hpre hS rfl hA hP.loc hm (by decide +kernel) (by decide) hX hx⟩, probe_drop hP.toProbe⟩)
   · -- one run left: the last probe
     have hQ := hlast hc.1
     let G := gOf σP2 env

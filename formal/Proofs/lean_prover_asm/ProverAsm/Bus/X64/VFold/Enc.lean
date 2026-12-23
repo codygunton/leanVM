@@ -73,7 +73,7 @@ theorem groupAt_of_encG {d : DataMem} {a : BitVec 64} {G : Vertical.Group} (h : 
     simp [show 4 + p.val < 8 by omega]
 
 /-- **A group's encoding** with the lanes' meaning `lanes`. -/
-def groupEnc : GroupEnc lanes where
+@[expose] def groupEnc : GroupEnc lanes where
   enc := encG
   length := encG_length
   rep := fun _ _ _ h => groupAt_of_encG h
