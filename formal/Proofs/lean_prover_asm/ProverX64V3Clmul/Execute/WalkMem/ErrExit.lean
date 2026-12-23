@@ -266,6 +266,7 @@ def exitLeafOk (o : Nat) (lim2 : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
       | .at _ => true
       | _ => false)
 
+omit [Host] in
 /-- **A return walk of a single leaf at the error exit** whose leaf copies slot `o` to the result
 satisfies `exitLeafOk`. -/
 theorem exitLeafOk_exit {o : Nat} {lim2 : List (Nat × Nat × Nat)} {S : SState}
