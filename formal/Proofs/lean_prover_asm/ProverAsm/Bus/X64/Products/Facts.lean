@@ -700,6 +700,34 @@ theorem LeavesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {p : BitVec 64} 
   exact ⟨ku (fun j hj => by rw [hoff]; exact hin _ ho _ (by omega)) u0,
     ku (fun j hj => by rw [hoff]; exact hin _ ho _ (by omega)) u8⟩
 
+omit [Host] in
+/-- **Runs across writes** that miss their `16` bytes each. -/
+theorem RangesAt.keep {d d' : DataMem} {R : BitVec 64 → Prop} {b : BitVec 64} {rs : List (Nat × Nat)}
+    (h : RangesAt d b rs) (hs : SameOutside d d' R) (hR : ∀ i < 16 * rs.length, ¬R (b + BitVec.ofNat 64 i)) :
+    RangesAt d' b rs := by
+  have hoff : ∀ k j : Nat, off b k + BitVec.ofNat 64 j = b + BitVec.ofNat 64 (k + j) := fun k j => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+  have ku : ∀ {k n : Nat}, k + 8 ≤ 16 * rs.length → UsizeAt d (off b k) n → UsizeAt d' (off b k) n :=
+    fun hk hu => ⟨hu.1, fun j hj => by
+      have hj8 : j < 8 := by
+        simpa only [toUInt64_eq, NativeRustcX64.Hasher.wordBytes_ofBitVec, List.length_map, List.length_range] using hj
+      exact (hs _ (by rw [hoff]; exact hR _ (by omega))).trans (hu.2 j hj)⟩
+  exact ⟨h.1, fun i hi => ⟨ku (by omega) (h.2 i hi).1, ku (by omega) (h.2 i hi).2⟩⟩
+
+/-- **A byte the runtime owned or that was not data memory at the entry** is off the stack. -/
+theorem new_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : σ0.own x ∨ Unm m0 x) : ¬scratchRet m0 S x := by
+  have hst := pre_stack hpre
+  intro h
+  rcases hx with hx | hx
+  · exact (pre_rt hpre).2.2.2.1 x h hx
+  · obtain ⟨h1, h2⟩ := (scratchRet_iff hst).mp h
+    have hm : (m0.dmem.get? x).isSome := by
+      simpa using stack_mapped hst (b := x) (n := 1) h1 (by omega) 0 (by omega)
+    unfold Unm at hx
+    rw [Option.isNone_iff_eq_none.mp hx] at hm
+    cases hm
+
 /-- **An argument's byte** is none of the runtime's at the entry. -/
 theorem regions_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0) x) : ¬σ0.own x := by
@@ -788,6 +816,29 @@ theorem regionsRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
     rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   exact e ▸ hown _ hxr
 
+/-- **An argument's byte or the round constants'** was data memory at the entry. -/
+theorem regionsRc_mapped (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) :
+    (m0.dmem.get? x).isSome := by
+  obtain ⟨r, hr, hxr⟩ := hx
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  obtain ⟨hP, -, hrc⟩ := hpre.2.2.2.2.2.2.2.2.1
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl
+        · exact hpre.2.2.2.2.1 i hi
+        · exact leaves_mapped hpre i hi
+      · exact ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hP r hr i hi
+    · exact ((pre_rt hpre).2.2.1.2.2 r (hpre.2.2.2.2.2.2.1 r hr)).1 i hi
+  · simp only [List.mem_singleton] at hr
+    subst hr
+    have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize :=
+      ProverAsm.Keccak.X64.Scalar.rcBytes_length
+    rw [hrc i (hlen ▸ hi)]
+    rfl
+
 /-- An argument's byte or the round constants' is off the stack. -/
 theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
     (hx : InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x) : ¬scratchRet m0 S x := by
@@ -805,6 +856,30 @@ theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex
   rw [rsp_sub_toNat hs le_rfl] at hap
   rw [inRange_iff hnw] at hxr
   omega
+
+/-- **No constant's byte was the runtime's or unmapped at the entry** (`RodataSafe`): so none is in a block
+the runtime hands out during the call (`NewBlk`), the inputs of `next_level`'s job among them. -/
+theorem not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+    (hx : σ0.own x ∨ Unm m0 x) : ¬RodataBytes x := by
+  rintro ⟨r, hr, hxr⟩
+  obtain ⟨hm, hno⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 r (List.mem_append_left _ (List.mem_append_left _ hr))
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxr
+  rcases hx with h | h
+  · exact (hno i hi).1 h
+  · have := hm i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    cases this
+
+/-- **`next_level`'s inputs are none of the constants' bytes** when they lie in blocks the runtime handed out
+during the call: the dispatch site's obligation of `NextLevelJobSpec`. -/
+theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+    {d : MachineData} {bs : List (BitVec 64 × Nat)} (hb : ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2)
+    {inputs : BitVec 64 → Prop} (hin : ∀ p, inputs p → InRegions bs p) : ∀ p, inputs p → ¬RodataBytes p := by
+  intro p hp
+  obtain ⟨b, hb', hpb⟩ := hin p hp
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hpb
+  exact not_rodata hpre ((hb b hb').2.2 i hi).1
 
 /-- **The transcript across writes to the stack.** -/
 theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
@@ -838,6 +913,26 @@ structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
   ones : OnesG a g
   leaves : LeavesIn a m0 d.dmem
   ps : PsPre σ0 (reg m0 .rdx) a.ps d.dmem
+
+/-! ## The layers -/
+
+/-- **A layer's `Vec<F192>`** at `x` (cap, pointer, length) holding `l`: empty (cap `0`), or its
+buffer a live block the runtime handed out during the call or one of the `Leaves`' (`a.taken`, the
+leaves' values, `fours` and `sixteens` moved in as layers 0, 2 and 4). -/
+def LayerAt (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (d : MachineData)
+    (x : BitVec 64) (l : List LeanVM.Parameters.E) : Prop :=
+  ∃ cap q, UsizeAt d.dmem x cap ∧ UsizeAt d.dmem (off x 8) q.toNat ∧ UsizeAt d.dmem (off x 16) l.length ∧
+    l.length ≤ cap ∧ EsAt d.dmem q l ∧
+    (cap = 0 ∨ (q, 24 * cap) ∈ σ.live ∧ (NewBlk σ0 m0 σ d q (24 * cap) ∨ (q, 24 * cap) ∈ a.taken))
+
+/-- **A tree's layers' `Vec<Vec<F192>>`** with cap, pointer and length `cap`, `p`, `len` (the words
+at `672 + 24 t`, ghosts `120 + 3 t` on in `R`): `ls`, layer `j` at `p + 24 j`, the buffer a live
+block the runtime handed out during the call. -/
+def LayersAt (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (σ : RtState) (d : MachineData)
+    (cap p len : BitVec 64) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
+  len.toNat = ls.length ∧ ls.length ≤ cap.toNat ∧ (p, 24 * cap.toNat) ∈ σ.live ∧
+    NewBlk σ0 m0 σ d p (24 * cap.toNat) ∧
+    ∀ j (h : j < ls.length), LayerAt σ0 m0 a σ d (off p (24 * j)) ls[j].toList
 
 end
 
