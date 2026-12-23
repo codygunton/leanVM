@@ -31,9 +31,10 @@ open ProverX64V3Clmul.Bus.LeafProveBalance (code)
 @[expose] public section
 
 /-- **The coordinates of side `s`'s block at `blk`** (block `b`): in every memory that keeps the inputs, the block's
-`Vec` of its coordinates at `blk`, their buffer `cp`. -/
+`Vec` of its coordinates at `blk`, their buffer `cp`, not wrapping. -/
 def CoordsIn (a : BalanceArgs) (m0 : MachineData) (s : Nat) (blk : BitVec 64) (b : Nat) (cp : BitVec 64) : Prop :=
-  ∀ d, InputsKept a m0 d → VecAt d blk cp (blkOf a s b).coords.length ∧ CoordsAt d cp (blkOf a s b).coords
+  ∀ d, InputsKept a m0 d → VecAt d blk cp (blkOf a s b).coords.length ∧
+    NoWrap cp (32 * (blkOf a s b).coords.length) ∧ CoordsAt d cp (blkOf a s b).coords
 
 /-- **At the coordinates' loop's head** (1105) of side `s`'s block (RBP, ghost 32; R12, 33, the weights' count),
 past `i` of its `n` coordinates: RBX (31) `i - 1`, R13 (34) weight `i`, R14 (35) coordinate `i` (from the block's
