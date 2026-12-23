@@ -131,10 +131,14 @@ theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
     (hpc : st'.pc = Host.addrOf (k + it))
     (hok : EdgeChk [(40, .load 1 64 8)] (cellOf D ic regs ws coff) (tagOf D it regt wst) 3 S
       (limCellAt o) = true)
-    (hwc : ∀ i < 4, findWrite 3 (24 + i) S.mem = some (cntS, i))
-    (hwt : ∀ i < 4, findWrite 1 (260 + i) S.mem = some (.un .trunc .W32 countsS, i))
+    {vc vt : Sym} (hwc : ∀ i < 4, findWrite 3 (24 + i) S.mem = some (vc, i))
+    (hwt : ∀ i < 4, findWrite 1 (260 + i) S.mem = some (vt, i))
     (hwn : ∀ i < 1, findWrite 1 (265 + i) S.mem = some (nbumpW.v, i))
-    (ho : o + 8 ≤ 1160 := by decide) :
+    (ho : o + 8 ≤ 1160 := by decide)
+    (hvc : CntOk vc :=
+      by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.cntS_ok)
+    (hvt : CountsOk vt :=
+      by exact ProverX64V3Clmul.Execute.SegWalk.RowKit.countsS_ok) :
     r.At k (tagOf D it regt wst) (r.qTag c)
       (gOf [(40, .load 1 64 8)] ((cellOf D ic regs ws coff).envAt k g st.data)) st' := by
   have P := B.pre
@@ -165,14 +169,14 @@ theorem cell_tag (B : r.BLoc c) {D : List (Nat × Nat × Nat)} {ic it : Nat}
   have hnw3 : NoWrap (cellAddr r.c.pg c) 32 := hA.wf.noWrap 3 _ _ h3
   have wCnt : WordAt st'.data.dmem (cellAddr r.c.pg c + BitVec.ofNat 64 24) 4
       (((s1 r.s c).mem.cells c).count + 1) :=
-    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 24) (n := 4) (by decide) (v := cntS)
-      hwc (cntS_eval hload hfit)
+    Pool.Fixups.wordAt_of_write hm h3 (r := 3) (off := 24) (n := 4) (by decide) (v := vc)
+      hwc (hvc _ _ hload hfit)
       (by show (r.s.mem.cells c).count + 1 < 256 ^ 4; omega) (by decide)
   have wCts : WordAt st'.data.dmem (r.c.sa + BitVec.ofNat 64 260) 4
       (max (s1 r.s c).seg.counts (((s1 r.s c).mem.cells c).count + 1)) :=
     Pool.Fixups.wordAt_of_write hm h1 (r := 1) (off := 260) (n := 4) (by decide)
-      (v := .un .trunc .W32 countsS) hwt
-      (countsS_eval hload L.counts hfit L.lt.2.2.2.2.2.2.1)
+      (v := vt) hwt
+      (hvt _ _ _ hload L.counts hfit L.lt.2.2.2.2.2.2.1)
       (by have := L.lt.2.2.2.2.2.2.1
           show max (s1 r.s c).seg.counts ((r.s.mem.cells c).count + 1) < 256 ^ 4
           simp only [Nat.max_def]; split <;> omega) (by decide)
