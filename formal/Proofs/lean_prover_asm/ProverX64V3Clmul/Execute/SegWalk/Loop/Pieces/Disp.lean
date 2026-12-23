@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.DispWalk
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.Top
+public import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.ErrNew
 public import ProverX64V3Clmul.Execute.Word
 public import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Execute.SegWalk.Loop.Pieces.DispWalk
@@ -74,16 +75,6 @@ theorem wordAt4_of_bytes {d : DataMem} {a x : BitVec 64} (hx : x.toNat < 2 ^ 32)
 section
 variable [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem}
 
-omit [Kraken.Labels] in
-/-- A block of the taken streams', rows' or Keccak steps' is a block of the loop's. -/
-theorem LS.mem_blocks_rest {y : Region} (hy : y ∈ s.hs.block 40 ++ rowBlocks s.rs ++ s.lb) :
-    y ∈ s.blocks := by
-  rcases List.mem_append.mp hy with hy | hy
-  · rcases List.mem_append.mp hy with hy | hy
-    · exact LS.hs_blocks hy
-    · exact LS.rows_blocks hy
-  · exact LS.lb_blocks hy
-
 /-- The fixed regions and the segment's machine's are apart from the loop's blocks. -/
 theorem Held.cross (H : Held c s d) :
     ∀ r ∈ c.fixedRegs ++ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g,
@@ -142,45 +133,8 @@ theorem Held.not_reads_of (H : Held c s d) {x : Region} (hx : x ∈ s.regions c)
     exact not_inRange_of_apart' hnw hnwr (hap x hx).symm hp h
   · exact (H.sites.2 p h).2.1 ⟨x, hx, hp⟩
 
-omit [Kraken.Labels] in
-/-- A byte the pieces keep in the frame is the frame's. -/
-theorem inFrame_of_keep (hnw : NoWrap (c.R - 8#64) frameRegBytes) {st : Bool} {p : BitVec 64}
-    (hp : slotBytes c p ∨ heldFrame c p ∨ (st ∧ InRange (c.slot 1384) 8 p)) : c.inFrame p := by
-  obtain ⟨r, hr, h1, h2⟩ := keep_range hnw hp
-  have hle : ∀ r ∈ keepRanges st, r.1 + r.2 ≤ frameRegBytes := by cases st <;> decide
-  have := hle r hr
-  have hnw' := hnw
-  unfold NoWrap at hnw'
-  show InRange (c.R - 8#64) frameRegBytes p
-  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw']
-  omega
-
-variable {m : MachineData}
-
-/-- **A byte of the frame is none of the read-only data's** the segment's calls read. -/
-theorem On.frame_not_ro (h : On c s m) {p : BitVec 64} (hq : c.inFrame p) : ¬ RoByte p := by
-  have O := h.on
-  have hF := h.held.frame
-  have hnwF : NoWrap (frameReg c.R).1 (frameReg c.R).2 := hF.noWrap
-  have off : ∀ {x : Region}, NoWrap x.1 x.2 → Apart x.1 x.2 (frameReg c.R).1 (frameReg c.R).2 →
-      ¬ InRange x.1 x.2 p := fun hnw hap hin ↦ not_inRange_of_apart' hnw hnwF hap hin hq
-  rintro ((⟨l, hl, hin⟩ | hin) | hin | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩ | ⟨x, hx, hin⟩)
-  · exact off (x := (addrOf l, 16)) (O.consts.1 l hl).2.2.1
-      (hF.lookups l hl _ List.mem_cons_self) hin
-  · exact off (x := (addrOf Field.Inv.frobLabel, 6144)) O.consts.2.2.1 hF.frob hin
-  · exact off (x := (addrOf vtableLabel + 32#64, 8)) O.vtable.1.2 hF.vtable hin
-  · refine off ?_ (hF.pools x (List.mem_append_left _ hx)) hin
-    simp only [poolRegions, List.mem_cons, List.not_mem_nil,
-      or_false] at hx
-    rcases hx with rfl | rfl | rfl
-    · exact (O.pools.1 _ (by simp)).2.2.1.1
-    · exact (O.pools.1 _ (by simp)).2.2.1.1
-    · exact O.pools.2.2.1.1
-  · exact off (O.cachePools.2.2 x hx).1.1 (hF.pools x (List.mem_append_right _ hx)) hin
-  · exact off (O.segConsts.2 x hx).1.1 (hF.segConsts x hx) hin
-
 /-- **A byte of a block of the loop's is none the segment's machine reads.** -/
-theorem On.foot_not_block (h : On c s m) {b : Region} (hb : b ∈ s.blocks) {p : BitVec 64}
+theorem On.foot_not_block {m : MachineData} (h : On c s m) {b : Region} (hb : b ∈ s.blocks) {p : BitVec 64}
     (hp : Foot c.sa s.h s.mem c.pg c.pgt c.ga c.n c.gh s.tb p) (hq : InRange b.1 b.2 p) : False := by
   have H := h.held
   have O := h.on.held
