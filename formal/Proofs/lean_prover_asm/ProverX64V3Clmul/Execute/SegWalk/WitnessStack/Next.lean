@@ -33,7 +33,7 @@ open LeanVM.Parameters (E)
 public section
 
 variable [Host] {k : Nat} {c : HCtx} {rd : BitVec 64 → Prop} {r : Run} {sp : BitVec 64}
-  {es : Nat → BitVec 64 × Nat} {base len : Nat}
+  {es : Nat → BitVec 64 × Nat} {base len b : Nat} {s0 : SegMem GPow}
 
 /-! ## The frame's bytes -/
 
@@ -66,12 +66,13 @@ theorem iterW_fw (H : HFrame c) {p : BitVec 64} (h : IterW c.R p) : fw c p := by
     omega
 
 /-- A walk's writes in the frame (region 0 of a cut over `rsH`), by their offsets from `R - 8`. -/
-theorem lim0 (H : WitnessPre c rd r sp es) {B : Cut2} (hrs : B.rs = rsH) {g : Nat → BitVec 64}
-    (hg : Gh c r sp base len g) {d : MachineData} {lim : List (Nat × Nat × Nat)}
+theorem lim0 (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat)}
+    (hrs : B.rs = rsH3 ++ ex) {g : Nat → BitVec 64}
+    (hg : GhR c sp g) {d : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : ∀ q ∈ lim, q.1 = 0) {p : BitVec 64} (h : InLim (B.envAt k g d) lim p) :
     ∃ q ∈ lim, c.R.toNat - 8 + q.2.1 ≤ p.toNat ∧ p.toNat < c.R.toNat - 8 + q.2.2 := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  rw [hl q hq, regions_gh hrs hg] at hb
+  rw [hl q hq, regions_ghx hrs hg] at hb
   simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
   have hT1 := H.on.rt.1.1
@@ -83,10 +84,12 @@ theorem lim0 (H : WitnessPre c rd r sp es) {B : Cut2} (hrs : B.rs = rsH) {g : Na
 abbrev limHd : List (Nat × Nat × Nat) := [(0, 32, 40), (0, 152, 160)]
 
 /-- **What the walk to the loop's head writes is the handler's.** -/
-theorem limH_fw (H : WitnessPre c rd r sp es) {g : Nat → BitVec 64} (hg : Gh c r sp base len g)
-    {d : MachineData} {p : BitVec 64} (h : InLim (popRet.envAt k g d) limHd p) : fw c p := by
+theorem limH_fw (H : WitnessPre c rd r sp es) {B : Cut2} {ex : List (Nat × Nat)}
+    (hrs : B.rs = rsH3 ++ ex) {g : Nat → BitVec 64}
+    (hg : GhR c sp g) {d : MachineData} {p : BitVec 64} (h : InLim (B.envAt k g d) limHd p) :
+    fw c p := by
   have hN := frame_nat H.toHFrame
-  obtain ⟨q, hq, h1, h2⟩ := lim0 H rfl hg (by decide) h
+  obtain ⟨q, hq, h1, h2⟩ := lim0 H hrs hg (by decide) h
   simp only [limHd, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl <;> dsimp only at h1 h2
   · exact Or.inr (Or.inl ((inRange_R hN (o := 24) (n := 16) (by decide)).2 ⟨by omega, by omega⟩))
@@ -106,32 +109,33 @@ theorem len24T_eval [Kraken.Labels] {env : Env} {n : Nat}
     BitVec.toNat_ofNat]
   omega
 
-/-- **The values' count at `popRet`**, ghost 46: the word at `2328(%rsp)`. -/
-theorem len_word {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH popRet P g st)
-    (hg : Gh c r sp base len g) {n : Nat} (hn : WordAt st.data.dmem (c.R + 2328#64) 8 n) :
-    (popRet.envAt k g st.data).vars 46 = BitVec.ofNat 64 n := by
-  have hw := PutKit.cut_word hA (r := 0) (off := 2336) (n := 8) (v := .var 46)
-    (by simp [popRet, mkCutH, wordsH, popWords]) (x := (g 46).toNat) rfl (g 46).isLt
-  have e : c.R - 8#64 + BitVec.ofNat 64 2336 = c.R + BitVec.ofNat 64 2328 :=
-    FrameAddress.sub8_add _ _ (by decide)
-  rw [(base_gh (k := k) (B := popRet) rfl hg).1, e] at hw
+/-- **The values' count at `popRet`**, ghost 46: the word at `ro + 16(%rsp)`. -/
+theorem len_word (Q : PopCode) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH Q.popRet P g st)
+    (hg : GhR c sp g) {n : Nat}
+    (hn : WordAt st.data.dmem (c.R + BitVec.ofNat 64 (Q.ro + 16)) 8 n) :
+    (Q.popRet.envAt k g st.data).vars 46 = BitVec.ofNat 64 n := by
+  have hw := PutKit.cut_word hA (r := 0) (off := Q.ro + 24) (n := 8) (v := .var 46)
+    (by simp [PopAt.popRet, mkCutD, popWordsAt]) (x := (g 46).toNat) rfl (g 46).isLt
+  have e : c.R - 8#64 + BitVec.ofNat 64 (Q.ro + 24) = c.R + BitVec.ofNat 64 (Q.ro + 16) := by
+    rw [FrameAddress.sub8_add _ _ (by omega), show Q.ro + 24 - 8 = Q.ro + 16 by omega]
+  rw [(base_gh (k := k) (B := Q.popRet) rfl hg).1, e] at hw
   have := wordAt_val_eq hw hn
   show g 46 = _
   apply BitVec.eq_of_toNat_eq
   rw [← this, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (g 46).isLt]
 
-/-- **The values' pointer at `popRet`**, ghost 45: the word at `2320(%rsp)`. -/
-theorem ptr_word {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH popRet P g st)
-    (hg : Gh c r sp base len g) {ptr : BitVec 64}
-    (hn : WordAt st.data.dmem (c.R + 2320#64) 8 ptr.toNat) :
-    (popRet.envAt k g st.data).vars 45 = ptr := by
-  have hw := PutKit.cut_word hA (r := 0) (off := 2328) (n := 8) (v := .var 45)
-    (by simp [popRet, mkCutH, wordsH, popWords]) (x := (g 45).toNat) rfl (g 45).isLt
-  have e : c.R - 8#64 + BitVec.ofNat 64 2328 = c.R + BitVec.ofNat 64 2320 :=
-    FrameAddress.sub8_add _ _ (by decide)
-  rw [(base_gh (k := k) (B := popRet) rfl hg).1, e] at hw
+/-- **The values' pointer at `popRet`**, ghost 45: the word at `ro + 8(%rsp)`. -/
+theorem ptr_word (Q : PopCode) {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 8 (Out c) NoH Q.popRet P g st)
+    (hg : GhR c sp g) {ptr : BitVec 64}
+    (hn : WordAt st.data.dmem (c.R + BitVec.ofNat 64 (Q.ro + 8)) 8 ptr.toNat) :
+    (Q.popRet.envAt k g st.data).vars 45 = ptr := by
+  have hw := PutKit.cut_word hA (r := 0) (off := Q.ro + 16) (n := 8) (v := .var 45)
+    (by simp [PopAt.popRet, mkCutD, popWordsAt]) (x := (g 45).toNat) rfl (g 45).isLt
+  have e : c.R - 8#64 + BitVec.ofNat 64 (Q.ro + 16) = c.R + BitVec.ofNat 64 (Q.ro + 8) := by
+    rw [FrameAddress.sub8_add _ _ (by omega), show Q.ro + 16 - 8 = Q.ro + 8 by omega]
+  rw [(base_gh (k := k) (B := Q.popRet) rfl hg).1, e] at hw
   exact BitVec.eq_of_toNat_eq (wordAt_val_eq hw hn)
 
 omit [Host] in
@@ -145,64 +149,72 @@ theorem wordAt_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 
 /-! ## To the next hint -/
 
-/-- **The pop succeeding, from its return**: no values, the next hint as it is; else the values'
-loop (`loop_run`), to the next hint with `WitnessNext`, or a stop entry. -/
+/-- **The pop succeeding, from its return** (a `PopCode`, the values' loop `L` at its head): no
+values, the next hint as it is; else the values' loop (`loop_run`), to the next hint with
+`WitnessNext` (the handler's frame writes `F`: `fw`'s and the cuts' dirty ranges), or a stop
+entry. -/
 theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
-      c.rt c.S) (hSp : SpreadSpec c.rt c.S) (H : WitnessPre c rd r sp es)
-    (hh : HintAt c.m0.dmem c.q base len) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 8 (Out c) NoH popRet (POk c rd r sp es base len) g st) :
+      c.rt c.S) (hSp : SpreadSpec c.rt c.S) (H : WitnessPre c rd r sp es) (Q : PopCode)
+    (L : LoopCode) (hLi : L.i = Q.hd) (ho : s0.seg.own = c.s.seg.own) (hl : len < 2 ^ 32)
+    {F : BitVec 64 → Prop} (hF : ∀ p, fw c p → F p)
+    (hD : ∀ g d p, GhR c sp g → InLim (Q.popRet.envAt k g d) Q.popRet.dirty p →
+      InRange (frameReg c.R).1 (frameReg c.R).2 p → F p)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 8 (Out c) NoH Q.popRet (POk c rd r sp es b len Q.ro s0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 250) ∧
-      c.fp + base + len ≤ maxCells ∧ ∃ vs st0, popStream r.streams c.sid len = .ok (vs, st0) ∧
-        WitnessNext c (fw c) kept (putRunSeg c.s (c.fp + base) vs) sp st0 es st'.data) ∨
+      b + len ≤ maxCells ∧ ∃ vs st0, popStream r.streams c.sid len = .ok (vs, st0) ∧
+        WitnessNext c F kept (putRunSeg s0 b vs) sp st0 es st'.data) ∨
       AtStop st') st := by
   obtain ⟨hg, hdf, hrun, vs, st0, hmod, ptr, hOk, hPtr, hLen, hnwP, hvals, hstr, σ1, h1, tb1,
     hs⟩ := hA.p
   have HF := H.toHFrame
   have hN := frame_nat HF
-  obtain ⟨hfp, hbase, hlen32⟩ := nums H hh
   obtain ⟨hsid, -, -, -, -, hvl, rfl⟩ := popStream_ok hmod
-  have hreg := regions_gh (k := k) (B := popRet) rfl hg (d := st.data)
-  have hb0 : (popRet.envAt k g st.data).base 0 = c.R - 8#64 :=
-    (base_gh (k := k) (B := popRet) rfl hg).1
-  have hrsp0 : rspOf st.data = c.R := popRet_rsp hA hg
+  have hreg := regions_gh (k := k) (B := Q.popRet) rfl hg.toGhR (d := st.data)
+  have hb0 : (Q.popRet.envAt k g st.data).base 0 = c.R - 8#64 :=
+    (base_gh (k := k) (B := Q.popRet) rfl hg.toGhR).1
+  have hrsp0 : rspOf st.data = c.R := cut_rsp rfl rfl hA hg.toGhR
   -- The handler's end at `popRet`.
-  have E0 : HandlerEnd c (fw c) kept st.data :=
+  have E0 : HandlerEnd c F kept st.data :=
     exit_endG HF hA (by rw [hreg]; rfl) rfl
       (fun x hx ↦ by simp only [kept, List.mem_singleton] at hx; subst hx; rfl) hdf
-      (fun p h hp ↦ dirty_fw H rfl rfl hg h hp)
+      (fun p h hp ↦ hD g st.data p hg.toGhR h hp)
   -- The tag is `-1`, an `Ok`.
-  have hT : (SBool.not (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 44))
-      (.lit 18446744073709551615))).eval (popRet.envAt k g st.data) = false := by
-    rw [tagT_eval (tag_word hA hg (t := 2 ^ 32 - 1) hOk)]
+  have hT : tagC.eval (Q.popRet.envAt k g st.data) = false := by
+    rw [tagC, tagT_eval (tag_word Q hA hg.toGhR (t := 2 ^ 32 - 1) hOk)]
     decide
   -- The values' count.
-  have hL46 := len_word hA hg hLen
-  have hEq : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 46) (.var 46)) (.lit 0)).eval
-      (popRet.envAt k g st.data) = decide (vs.length = 0) := by
-    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((popRet.envAt k g st.data).vars 46)
-      ((popRet.envAt k g st.data).vars 46)) (BitVec.ofNat 64 0) = _
+  have hL46 := len_word Q hA hg.toGhR hLen
+  have hEq : eqzC.eval (Q.popRet.envAt k g st.data) = decide (vs.length = 0) := by
+    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Q.popRet.envAt k g st.data).vars 46)
+      ((Q.popRet.envAt k g st.data).vars 46)) (BitVec.ofNat 64 0) = _
     rw [hL46]
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.and_self]
     exact Arith.Put.eq64 (by omega) (by decide)
-  refine hA.walk hp wPopRet ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
+  have hcond : ∀ {lf : Leaf} {sb : SBool × Bool}, CondsOk (Q.popRet.envAt k g st.data) lf.conds →
+      sb ∈ lf.conds → sb.1.eval (Q.popRet.envAt k g st.data) = sb.2 := fun hcd hc ↦
+    PutKit.allOf_mem
+      (P := fun p : SBool × Bool ↦ p.1.eval (Q.popRet.envAt k g st.data) = p.2) hcd hc
+  obtain ⟨cs, lv, hw, hlv⟩ := Q.popW
+  refine hA.walk hp hw (allOf_of_forall fun lf hlf ↦ ?_)
+    (allOf_of_forall fun lf hlf st1 ⟨hm, hcd, hpc⟩ ↦ ?_)
+  · rcases hlv lf hlf with ⟨hl', -⟩ | ⟨hl', -⟩ | ⟨hl', -⟩ <;> rw [hl'] <;> trivial
+  rcases hlv lf hlf with ⟨-, hc, -⟩ | ⟨hl', -, hc, hL⟩ | ⟨hl', -, hc, hL⟩
   · -- an `Err`: not so
-    obtain ⟨-, hc, -⟩ := hl
-    have h0 : (SBool.not (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 44))
-      (.lit 18446744073709551615))).eval (popRet.envAt k g st.data) = true := hc.1
+    have h0 := hcond hcd hc
     rw [hT] at h0
     cases h0
   · -- no values: the next hint
-    obtain ⟨hm, hc, hpc⟩ := hl
-    obtain ⟨-, hrsp, hr15⟩ := ok_popEmpty
-    have h0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 46) (.var 46)) (.lit 0)).eval
-        (popRet.envAt k g st.data) = true := hc.1
+    rw [hl'] at hpc
+    obtain ⟨hnil, hrsp, hr15⟩ := hL
+    have h0 := hcond hcd hc
+    simp only at h0
     rw [hEq] at h0
     have hv0 : vs = [] := List.eq_nil_of_length_eq_zero (of_decide_eq_true h0)
     subst hv0
     have same : ∀ p, st1.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
-      hm.sameOutside_within hA.wf ok_popEmptyW p fun ⟨_, hq, _⟩ ↦ by cases hq
+      hm.sameOutside_within hA.wf hnil p fun ⟨_, hq, _⟩ ↦ by cases hq
     refine .done _ (.inl ⟨hpc, hrun, [], _, hmod,
       { rsp := ?_, saved := ?_, df := hm.df.trans hdf,
         keep := fun p hp hf ↦ (same p).trans (E0.keep p hp hf),
@@ -210,7 +222,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
         streams := fun i hi ↦ streamAt_of_agree (hstr i hi) fun q _ ↦ same _ }⟩)
     · show st1.data.regs.get64 .rsp = _
       rw [hm.regs .rsp _ hrsp]
-      show (popRet.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = c.R
+      show (Q.popRet.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = c.R
       rw [hb0]
       exact BitVec.sub_add_cancel _ _
     · intro x hx
@@ -220,23 +232,23 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
       rw [hm.regs .r15 _ hr15]
       exact hA.fixed.regs .r15
   -- the values' loop
-  obtain ⟨hm, hc, hpc⟩ := hl
-  obtain ⟨hrspH, hr15, hrbx, hr13, hlimW, hptrW⟩ := ok_popHead
-  have h0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 46) (.var 46)) (.lit 0)).eval
-      (popRet.envAt k g st.data) = false := hc.1
+  rw [hl'] at hpc
+  obtain ⟨hrspH, hr15, hrbx, hr13, hlimW, hptrW, hlenW8⟩ := hL
+  have h0 := hcond hcd hc
+  simp only at h0
   rw [hEq] at h0
   have hn0 : 0 < vs.length := Nat.pos_of_ne_zero (of_decide_eq_false h0)
   have hwf := hA.wf
   have hk' : Kept st.data.dmem st1.data.dmem := hm.kept_ro hwf
-  have hwF : SameOutside st.data.dmem st1.data.dmem (fw c) := fun p hp ↦
-    hm.sameOutside_within hwf hlimW p fun hq ↦ hp (limH_fw H hg hq)
+  have hwF : SameOutside st.data.dmem st1.data.dmem F := fun p hp ↦
+    hm.sameOutside_within hwf hlimW p fun hq ↦ hp (hF _ (limH_fw H rfl hg.toGhR hq))
   have hw' : SameOutside st.data.dmem st1.data.dmem
       (InRange (frameReg c.R).1 (frameReg c.R).2) := fun p hp ↦
-    hm.sameOutside_within hwf hlimW p fun hq ↦ hp (lim_frame H rfl hg (by decide) p hq)
+    hm.sameOutside_within hwf hlimW p fun hq ↦ hp (lim_frame H rfl hg.toGhR (by decide) p hq)
   have hr' : rspOf st1.data = c.R := by
     show st1.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrspH]
-    show (popRet.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = c.R
+    show (Q.popRet.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = c.R
     rw [hb0]
     exact BitVec.sub_add_cancel _ _
   have hdf' : st1.data.df = false := hm.df.trans hdf
@@ -248,23 +260,23 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     · exact hno h
     · exact KeccakGkr.not_isNone_of_isSome hmp h
     · exact hnb h
-  have hs2 : SegStep c.rt (c.S + 8) σ1 c.sa h1 c.s c.pg c.pgt c.ga c.n c.gh tb1 c.W σ1 h1 c.s tb1
+  have hs2 : SegStep c.rt (c.S + 8) σ1 c.sa h1 s0 c.pg c.pgt c.ga c.n c.gh tb1 c.W σ1 h1 s0 tb1
       st.data st1.data :=
     SegStep.of_writes hs.frame.2.1 hs.frame.2.2.1 hs.frame.2.2.2.2.2 hs.held.live hk' hw'
       (fun _ hp ↦ .inr (.inr hp)) hnoF (fun l hl i hi hp ↦ H.frame.got l hl i hi hp)
       (hs.held.agree hk' fun p hp ↦ hw' p fun hin ↦ foot_not_frame hs.held F hp hin) rfl
   have hsT : SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
-      (fun p ↦ c.W p ∨ nextBytes sp c.sid p) σ1 h1 c.s tb1 c.m0 st1.data :=
-    (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 rfl fun p h1 h2 ↦ by
+      (fun p ↦ c.W p ∨ nextBytes sp c.sid p) σ1 h1 s0 tb1 c.m0 st1.data :=
+    (SegStep.trans H.on.rt.2.2.1 H.on.held.live hs hs2 ho fun p h1 h2 ↦ by
       unfold scratchRet at h1 h2
       rw [hrsp0, ← H.rsp] at h2
       exact absurd h1 h2).mono fun p hp ↦ hp.elim id .inl
   -- The loop's context, at the head.
   have hWro : ∀ p, c.W p ∨ nextBytes sp c.sid p → ¬ RoByte p := fun p h ↦ h.elim (W_ro HF)
     fun hn ↦ by
-      obtain ⟨i, hi, rfl⟩ := byte_of (next_blk H hn)
-      exact H.block.ro i hi
-  have Hc : HFrame (c.at σ1 h1 c.s tb1 st1.data) :=
+      obtain ⟨i, hi, rfl⟩ := byte_of (next_blk H hsid hn)
+      exact (H.block hsid).ro i hi
+  have Hc : HFrame (c.at σ1 h1 s0 tb1 st1.data) :=
     { rsp := hr'
       on := H.on.of_step hsT (hr'.trans H.rsp.symm) hdf' hWro
       align := H.align
@@ -275,7 +287,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     fun j hj q hq ↦ by
       obtain ⟨ho, hmp, hseg, htb, hW⟩ := H.rdOk _ ((hvals j hj).2 q hq)
       exact ⟨hmp, ho, hseg, htb, hW⟩
-  have V : ValsOk (c.at σ1 h1 c.s tb1 st1.data) ptr (c.fp + base) vs :=
+  have V : ValsOk (c.at σ1 h1 s0 tb1 st1.data) ptr b vs :=
     { nw := hnwP
       word := fun j hj ↦ by
         rw [show valF vs j = vs[j] by
@@ -283,34 +295,36 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
             Option.getD_some]]
         exact wordE_of_agree (hvals j hj).1 fun q hq ↦
           hw' _ fun hf ↦ (hvb j hj q hq).2.2.2.2 (.inr hf)
-      byte := fun j hj q hq ↦ ValByte.step HF hsT rfl hr' (hvb j hj q hq)
+      byte := fun j hj q hq ↦ ValByte.step HF hsT ho hr' (hvb j hj q hq)
       bLt := by omega }
   -- The head at `j = 0`.
   have hsa : WordAt st1.data.dmem c.R 8 c.sa.toNat := by
     have hw := PutKit.cut_word hA (r := 0) (off := 8) (n := 8) (v := .ptr 1 0)
-      (by simp [popRet, mkCutH, wordsH, frameWordsH]) (x := c.sa.toNat)
+      (by simp [PopAt.popRet, mkCutD, frameWordsH]) (x := c.sa.toNat)
       (by
-        show ((popRet.envAt k g st.data).base 1 + BitVec.ofInt 64 0).toNat = _
-        rw [(base_gh (k := k) (B := popRet) rfl hg).2.1, FrameAddress.z0, BitVec.add_zero])
+        show ((Q.popRet.envAt k g st.data).base 1 + BitVec.ofInt 64 0).toNat = _
+        rw [(base_gh (k := k) (B := Q.popRet) rfl hg.toGhR).2.1, FrameAddress.z0,
+          BitVec.add_zero])
       c.sa.isLt
     rw [hb0, show c.R - 8#64 + BitVec.ofNat 64 8 = c.R from BitVec.sub_add_cancel _ _] at hw
     refine hw.of_agree fun i hi ↦ hm.sameOutside_within hwf hlimW _ fun hq ↦ ?_
-    obtain ⟨q, hq, h1, h2⟩ := lim0 H rfl hg (by decide) hq
+    obtain ⟨q, hq, h1, h2⟩ := lim0 H rfl hg.toGhR (by decide) hq
     have e : (c.R + BitVec.ofNat 64 i).toNat = c.R.toNat + i := toNat_add_of_lt (by omega)
     rw [e] at h1 h2
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl <;> dsimp only at h1 h2 <;> omega
   have hptr : WordAt st1.data.dmem (c.R + 24#64) 8 ptr.toNat := by
     have hw := wordAt_write hm (r := 0) (o := 32) (by rw [hreg]; rfl) (by decide) hptrW
-    rw [show (Sym.var 45).eval (popRet.envAt k g st.data) = ptr from ptr_word hA hg hPtr,
+    rw [show (Sym.var 45).eval (Q.popRet.envAt k g st.data) = ptr from
+        ptr_word Q hA hg.toGhR hPtr,
       FrameAddress.sub8_add _ _ (by decide)] at hw
     exact hw
   have hlenW : WordAt st1.data.dmem (c.R + 144#64) 8 (24 * vs.length) := by
-    have hw := wordAt_write hm (r := 0) (o := 152) (by rw [hreg]; rfl) (by decide) ok_popLen
+    have hw := wordAt_write hm (r := 0) (o := 152) (by rw [hreg]; rfl) (by decide) hlenW8
     rw [len24T_eval hL46 (by omega), FrameAddress.sub8_add _ _ (by decide)] at hw
     exact hw
-  have H0 : HeadAt loopCode k (c.at σ1 h1 c.s tb1 st1.data) ptr (c.fp + base) vs 0 st1 :=
-    { pc := hpc
+  have H0 : HeadAt L k (c.at σ1 h1 s0 tb1 st1.data) ptr b vs 0 st1 :=
+    { pc := by rw [hLi]; exact hpc
       rsp := hr'
       df := hdf'
       r13 := by
@@ -319,8 +333,8 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
         rfl
       rbx := by
         show st1.data.regs.get64 .rbx = _
-        rw [hm.regs .rbx _ hrbx]
-        exact bSym_eval (fp := c.fp) (b := base) hg.fp hg.bs hfp hbase
+        rw [hm.regs .rbx _ hrbx, Nat.add_zero]
+        exact hg.b
       r15 := rfl
       segW := hsa
       ptrW := hptr
@@ -333,7 +347,7 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     show st1.data.regs.get64 .r15 = _
     rw [hm.regs .r15 _ hr15]
     exact hA.fixed.regs .r15
-  refine (loop_run loopCode (c := c.at σ1 h1 c.s tb1 st1.data) hp hO hG hSp Hc V hn0 H0).mono
+  refine (loop_run L (c := c.at σ1 h1 s0 tb1 st1.data) hp hO hG hSp Hc V hn0 H0).mono
     fun st2 h ↦ h.imp (fun ⟨hpc2, LE⟩ ↦ ?_) id
   obtain ⟨hr2, hdf2, hr152, hkeep2, σ2, h2, tb2, hsL⟩ := LE
   refine ⟨hpc2, hrun, vs, _, hmod,
@@ -343,10 +357,11 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
     simp only [kept, List.mem_singleton] at hx
     subst hx
     exact hr152.trans hr15'
-  · exact (hkeep2 p hp fun hi ↦ hf (iterW_fw HF hi)).trans ((hwF p hf).trans (E0.keep p hp hf))
+  · exact (hkeep2 p hp fun hi ↦ hf (hF _ (iterW_fw HF hi))).trans
+      ((hwF p hf).trans (E0.keep p hp hf))
   · refine ⟨σ2, h2, tb2, ?_⟩
     rw [putRunSeg_eq]
-    refine (SegStep.trans H.on.rt.2.2.1 H.on.held.live hsT hsL rfl fun p h1 h2 ↦ ?_).mono
+    refine (SegStep.trans H.on.rt.2.2.1 H.on.held.live hsT hsL ho fun p h1 h2 ↦ ?_).mono
       fun p hp ↦ hp.elim id fun hw ↦ .inl (hw.imp_left fun h ↦ ?_)
     · refine absurd ?_ h2
       unfold scratchRet at h1 ⊢
@@ -357,13 +372,13 @@ theorem ok_next (hp : Placed code k) (hO : OverSpec c.rt c.S)
       simpa only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds] using hi
     have B : StreamBlockOk c rd (sp + BitVec.ofNat 64 (40 * i)) := by
       by_cases hie : i = c.sid
-      · subst hie; exact H.block
+      · subst hie; exact H.block hsid
       · exact H.others i hi' hie
     refine streamAt_of_agree (hstr i hi) fun q hq ↦ ?_
     have hv0 := B.keep HF q hq
     have hv : ValByte c (sp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 q) := hv0
-    have hv1 := ValByte.step HF hsT rfl hr' hv
-    exact (ValByte.keep (c := c.at σ1 h1 c.s tb1 st1.data) hsL hv1 hv1.2.2.2.2).trans
+    have hv1 := ValByte.step HF hsT ho hr' hv
+    exact (ValByte.keep (c := c.at σ1 h1 s0 tb1 st1.data) hsL hv1 hv1.2.2.2.2).trans
       (hw' _ fun hf ↦ hv0.2.2.2.2 (.inr hf))
 
 end

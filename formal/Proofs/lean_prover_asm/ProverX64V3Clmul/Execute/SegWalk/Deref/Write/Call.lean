@@ -91,7 +91,7 @@ theorem seg_callKeep (H : HFrame X.d) {fr : List (Nat × Nat)} (hfr : FrIn X fr)
       dsimp only at h1 h2
       unfold NoWrap at hnwF
       exact (ProverX64V3Clmul.Runtime.inRange_iff (by omega)).2 ⟨by omega, h2⟩)
-  obtain ⟨σ2, h2, tb2, hq2, hPc2, hpost⟩ :=
+  obtain ⟨σ2, h2, tb2, hq2, -, hPc2, hpost⟩ :=
     stepped_callW (W' := fun _ ↦ False) H hfr hst hr0 hdf ho hr1 (hm.df.trans hdf) hk1 hw1
       (fun p h ↦ ⟨slot_frame H h, .inr (.inl h)⟩) fun _ h ↦ h.elim
   have hmap0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat),
