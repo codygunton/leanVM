@@ -144,6 +144,18 @@ def lW : List Write :=
     slotW 288 (.var 121), slotW 64 (.var 122), slotW 200 (.var 123), slotW 184 (.var 124),
     slotW 208 (.var 109)]
 
+/-- The buffer's pointer as `.LBB19_43` writes it at `104(%rsp)`: its low and high halves. -/
+def halvesW : List Write :=
+  [⟨0, slot 104, 4, .un .trunc .W32 (.var 31)⟩,
+    ⟨0, slot 108, 4, .un .trunc .W32 (.bin .shr .W64 (.var 31) (.lit 32))⟩]
+
+/-- **The names' `Vec` made** (594, `.LBB19_43`'s jump to the loop): the buffer's pointer in two
+halves (`halvesW`), no name stored. -/
+def x43 : Cut2 :=
+  mk 594 bRegs (bW ++ [slotW 88 (.var 120), slotW 96 (.var 30), slotW 112 (.var 120),
+    slotW 288 (.var 121), slotW 64 (.var 122), slotW 200 (.var 123), slotW 184 (.var 124),
+    slotW 208 (.var 109)] ++ halvesW)
+
 /-- **The names' loop's head** (`.LBB19_44`, 611): byte count `j` in region 7; `from_utf8`
 returns to `623`. -/
 def l44 : Cut2 :=
@@ -165,8 +177,8 @@ def u8R : Cut2 :=
 def c56 : Cut2 :=
   mk 215 bRegs (bW ++ namesW) (ret := 219)
 
-/-- Phase B's cuts: the failures (`errNames` 193, `retS` 199), `c56`, `fgR`, `l44`, `u8R`. -/
-def cutsB : List Nat := [193, 199, 215, 321, 611, 623]
+/-- Phase B's cuts: the failures (`errNames` 193, `retS` 199), `c56`, `fgR`, `x43`, `l44`, `u8R`. -/
+def cutsB : List Nat := [193, 199, 215, 321, 594, 611, 623]
 
 
 end
