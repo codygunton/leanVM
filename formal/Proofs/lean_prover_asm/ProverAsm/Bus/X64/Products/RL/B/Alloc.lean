@@ -29,17 +29,6 @@ set_option Elab.async false
 
 /-! ## The slots' size -/
 
-/-- The slots' overflow branch (to `.LBB384_1153`, 8829): their bytes `x << 7` past `2^63 - 128`,
-or `x` past `2^57 - 1`. -/
-def ovfP (x : Sym) : SBool :=
-  .not (.cmp .eq .W8 (.bin .or .W8
-    (.bin .merge .W8 (.lit 9223372036854775680) (.ite (.and
-      (.not (.cmp .ult .W64 (.bin .shl .W64 x (.lit 7)) (.lit 9223372036854775680)))
-      (.not (.cmp .eq .W64 (.bin .shl .W64 x (.lit 7)) (.lit 9223372036854775680)))) (.lit 1) (.lit 0)))
-    (.bin .merge .W8 (.lit 144115188075855871) (.ite (.and
-      (.not (.cmp .ult .W64 x (.lit 144115188075855871)))
-      (.not (.cmp .eq .W64 x (.lit 144115188075855871)))) (.lit 1) (.lit 0)))) (.lit 0))
-
 section
 variable [Kraken.Labels]
 
@@ -75,6 +64,76 @@ theorem cmp_eq32 (x : BitVec 64) : CmpOp.apply .eq .W32 x (BitVec.ofNat 64 0) = 
 
 end
 
+
+/-! ## The new `Vec`s' sizes -/
+
+section
+variable [Kraken.Labels]
+
+/-- `x << k`. -/
+theorem shl_eval {env : Env} {x : Sym} {k : Nat} (hk : k < 64) :
+    (Sym.bin .shl .W64 x (.lit k)).eval env = x.eval env <<< k := by
+  simp only [Sym.eval, BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq, shc64 hk]
+
+omit [Kraken.Labels] in
+theorem shl_toNat {x : BitVec 64} {k : Nat} (h : x.toNat * 2 ^ k < 2 ^ 64) : (x <<< k).toNat = x.toNat * 2 ^ k := by
+  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt h]
+
+/-- **`allocChk`'s sizes**: RDI's bytes are `Y`'s, not `0`, at the leaf's environment `e` (`A`'s
+ranges there, the leaf's branch). -/
+theorem allocChk_size {t : Nat} {A B : Cut2} {l : Leaf} (h : allocChk t A B l = true) {e : Env}
+    (hA : BdOk e.vars (bdS t A.i)) (hc : CondsOk e l.conds) :
+    ∃ Y rest j r, bsS t B.i = Y :: rest ∧ l.S.reg .rdi = some r ∧ Y.gd = some (.var j, .W64, false) ∧
+      Y.ptr = .var j ∧ j ∉ Y.cap.vars ∧ (callee t B.i).res = [(.rax, j)] ∧ (callee t B.i).resM = [] ∧
+      (callee t B.i).clim = [] ∧ nNew B.i = 1 ∧ B.i ≠ 6371 ∧ l.S.reg .rsi = some (.lit 8) ∧
+      (r.eval e).toNat = Y.sz * ((Y.cap.sub (σOf (exOf [(.rax, j)] []) A B l.S)).eval e).toNat ∧
+      0 < (r.eval e).toNat := by
+  unfold allocChk at h
+  split at h
+  · rename_i Y rest r hY hr
+    split at h
+    · rename_i j j' hg hp
+      simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', List.isEmpty_iff, bne_iff_ne, ne_eq,
+        decide_eq_true_eq] at h
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨hjj, hjv⟩, hres⟩, hresM⟩, hcl⟩, hn1⟩, hn6⟩, hrsi⟩, hsz⟩ := h
+      subst hjj
+      have hR := rng_sound (As := symBd (bdS t A.i)) (fun q hq => by
+        obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
+        rw [GT.eval_toSym]; exact hA q' hq') hc 4
+      have hjv' : j ∉ Y.cap.vars := fun hm => by
+        rw [List.contains_iff_mem.mpr hm] at hjv
+        exact absurd hjv (by decide)
+      refine ⟨Y, rest, j, r, hY, hr, hg, hp, hjv', hres, hresM, hcl, hn1, hn6, hrsi, ?_⟩
+      generalize Y.cap.sub (σOf (exOf [(.rax, j)] []) A B l.S) = c at hsz ⊢
+      simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hsz
+      rcases hsz with ⟨⟨⟨h16, rfl⟩, h1⟩, h2⟩ | hsz
+      · have hc' := hR c
+        rw [shl_eval (by decide), shl_toNat (by unfold InR at hc'; omega), h16]
+        unfold InR at hc'
+        constructor <;> omega
+      · split at hsz
+        · rename_i x
+          simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hsz
+          obtain ⟨⟨⟨h24, rfl⟩, h1⟩, h2⟩ := hsz
+          have hx := hR x
+          unfold InR at hx
+          have hx5 : (x.eval e <<< 5).toNat = (x.eval e).toNat * 32 := shl_toNat (by omega)
+          have hm : ((x.eval e <<< 5) * BitVec.ofNat 64 2).toNat = (x.eval e).toNat * 64 := by
+            rw [BitVec.toNat_mul, hx5, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide : 2 < 2 ^ 64),
+              Nat.mod_eq_of_lt (by omega)]
+            omega
+          have h4 : (x.eval e * BitVec.ofNat 64 4).toNat = (x.eval e).toNat * 4 := by
+            rw [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide : 4 < 2 ^ 64),
+              Nat.mod_eq_of_lt (by omega)]
+          simp only [Sym.eval, BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq, shc64 (by decide : 5 < 64)]
+          rw [BitVec.toNat_add, hm, hx5, Nat.mod_eq_of_lt (by omega), h4, h24]
+          constructor <;> omega
+        · cases hsz
+    · cases h
+  · cases h
+
+end
+
 /-! ## The check of the slots' call -/
 
 /-- The callee of the call returning to 6658: the status in RAX (1161), the block's address in the
@@ -89,17 +148,6 @@ theorem callee_6658 : ∀ t < 3,
 theorem bsS_6658 (t : Nat) : bsS t 6658 = ZTg :: R2 :: R1 :: VV :: LS := rfl
 
 theorem nNew_6658 : nNew 6658 = 1 := rfl
-
-/-- **The slots' `posix_memalign`** (`l`, a call of tree `t` from `A`): returning to 6658, RSP the
-return address's, `out` the word at 1472 (RDI), the alignment 128 (RSI), the bytes `x << 7` (RDX) of
-the slots `x` (`ZTg`'s capacity under the leaf's ghosts), the overflow branch not taken (`ovfP`) and
-the bytes not `0` (the leaf's branch, `holds`). -/
-def pmOk (A B : Cut2) (l : Leaf) : Bool :=
-  let σ := σOf (exOf [(.rax, 1161)] [(8, 1472, 1158)]) A B l.S
-  let x := ZTg.cap.sub σ
-  l.S.reg .rsp == some (.ptr 8 (-8)) && l.S.reg .rdi == some (.ptr 8 1472) &&
-    l.S.reg .rsi == some (.lit 128) && l.S.reg .rdx == some (.bin .shl .W64 x (.lit 7)) &&
-    l.conds.contains (ovfP x, false) && holds A l.conds (.bin .shl .W64 x (.lit 7), .W64, false)
 
 section
 variable [Host] {k t : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -126,16 +174,17 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     (hlim : ∀ q ∈ limOf l.S, StackLim q = true) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
-        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
+        (XB (tB t B.i) T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
       (gC (σB t 6658 A B l.S) (callee t 6658).res (callee t 6658).resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hp' := walkOk_parts hw
   obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
   have hcall := Products.walkOk_call hp'.1 hl hs hB
   have hi : B.i = 6658 := by have h := List.find?_some hB; simpa using h
-  have hcb := walkOk_callBlk hw hl hs hB
-  rw [hlb, show frees "posix_memalign" = false from rfl, nNew_6658, hi, bsS_6658, List.drop_one,
-    List.tail_cons] at hcb
-  simp only [σB, callee_6658 t ht] at hp hkeep hex hcb hk hr hcall ⊢
+  obtain ⟨hcb, hbd⟩ := walkOk_callBlk hw hl hs hB
+  rw [hlb, show frees "posix_memalign" = false from rfl, nNew_6658, hi, tB_ne (by decide), bsS_6658,
+    List.drop_one, List.tail_cons] at hcb
+  rw [hi, tB_ne (by decide)] at hbd
+  simp only [σB, callee_6658 t ht] at hp hkeep hex hcb hbd hk hr hcall ⊢
   simp only [callE] at hcall
   simp only [pmOk, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hok
   obtain ⟨⟨⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩, hov⟩, hnz⟩ := hok
@@ -165,15 +214,17 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
     · exact hlim q hq
     · rw [List.mem_singleton.mp hq]; rfl
   /- the `Vec`s after the call but the slots' -/
-  have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx'
+  have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx'.1
   set g' := gC σs [(.rax, 1161)] [(8, 1472, 1158)] e st2.data
   have hcap : ZTg.cap.eval g' = (ZTg.cap.sub σs).eval e := by
     rw [GT.eval_sub]
     exact GT.eval_congr _ fun j hj => gC_gOf (by
       simp only [ZTg, GT.vars, List.mem_append, List.mem_singleton] at hj
       rcases hj with rfl | rfl <;> rfl)
-  show Owns _ T sc (blks g' (bsS t B.i)) σ' st2.data.dmem
-  rw [hi, bsS_6658]
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i)
+  rw [hi, tB_ne (by decide)]
+  refine ⟨?_, callBnd_sound hbd hx'.2 hc st2.data⟩
+  rw [bsS_6658]
   show Owns _ T sc (blk g' ZTg ++ blks g' (R2 :: R1 :: VV :: LS)) σ' st2.data.dmem
   rcases hout with ⟨q, hrax, hwq, hlv, hld, hblk⟩ | ⟨hrax, hlv⟩
   · have hptr : g' 1158 = q := by
@@ -202,6 +253,138 @@ theorem b_posix (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       rw [hg]; rfl
     rw [hz, List.nil_append]
     exact ho.keep hcl fun b hb => by rw [hlv]; exact hb
+
+/-- **A leaf's `__rust_alloc`** of the new `Vec` `Y` (`allocChk`) from a `Plain` cut `A` to a
+`Plain` cut `B`, part b's facts carried (`rl_rustAlloc`): the `Vec`s after it but `Y` `A`'s
+(`callBlk_keep`), `Y`'s block joining them when RAX is not `0` (`Owns.alloc`), else its guard drops
+it. The call's leaf's other facts given (`hp`, `hrsp`, `hkeep`, `hex`, `hlim`). -/
+theorem b_rustAlloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+    {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hal : RustAllocSpec rt Sr) {A B : Cut2} (hAp : Plain A)
+    (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
+    {lb : Label} {n : Nat} (hs : l.stop = .call lb n) (hB : Bs.find? (·.i == n) = some B)
+    (hlb : lb = rustAllocLabel) (hok : allocChk t A B l = true) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) l.S st1.data) (hc : CondsOk (A.envAt k g st.data) l.conds)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call lb n))
+    (hp : 26 ≤ pOf (σB t n A B l.S) (exOf (callee t n).res (callee t n).resM) A B)
+    (hrsp : l.S.reg .rsp = some (.ptr 8 (-8))) (hkeep : ∀ j, PRG j → (σB t n A B l.S).lookup j = none)
+    (hex : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false)
+    (hlim : ∀ q ∈ limOf l.S, StackLim q = true) :
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB (tB t B.i) T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
+      (gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data) st2) st1 := by
+  have hp' := walkOk_parts hw
+  obtain ⟨hk, hr, -⟩ := limsOk_call hp'.2 hl hs hB
+  have hcall := Products.walkOk_call hp'.1 hl hs hB
+  have hi : B.i = n := by have h := List.find?_some hB; simpa using h
+  obtain ⟨hcb, hbd⟩ := walkOk_callBlk hw hl hs hB
+  set e := A.envAt k g st.data
+  have hbA : BdOk e.vars (bdS t A.i) := by
+    obtain ⟨_, -, -, -, hxb⟩ := hA.p.2.rt
+    exact hxb.2
+  obtain ⟨Y, rest, j, r, hY, hrdi, hYg, hYp, hYv, hres, hresM, hcl, hn1, hn6, hrsi, hsz, hpos⟩ :=
+    allocChk_size hok hbA hc
+  rw [hi] at hY hres hresM hcl hn1 hn6 hbd
+  have hcal : callee t n = { res := [(.rax, j)] } := by
+    cases hcn : callee t n; rw [hcn] at hres hresM hcl; simp only at hres hresM hcl; rw [hres, hresM, hcl]
+  rw [hlb, show frees rustAllocLabel = false from rfl, hn1, hi, tB_ne hn6, hY, List.drop_one,
+    List.tail_cons] at hcb
+  rw [tB_ne hn6] at hbd
+  simp only [σB, hcal] at hp hkeep hex hcb hbd hk hr hcall ⊢
+  simp only [callE] at hcall
+  have hrdi' : reg st1.data .rdi = r.eval e := hm.regs .rdi _ hrdi
+  refine rl_rustAlloc hpre hS hSr hal hAp hAb hBp hA hm hrsp hlb (by rw [hi]; exact hpc) hcall hp hk hr hkeep hex
+    (fun q hq => .inl (hlim q hq)) (by rw [hrdi']; exact hpos)
+    ⟨3, by rw [show reg st1.data .rsi = _ from hm.regs .rsi _ hrsi]; rfl⟩ fun σ σ' st2 _ hx hcl' hout => ?_
+  have ho := callBlk_keep basesOf_envAt hc hcb st2.data hx.1
+  set σs := σOf (exOf [(.rax, j)] []) A B l.S
+  set g' := gC σs [(.rax, j)] [] e st2.data
+  show Owns _ T sc (blks g' (bsS (tB t B.i) B.i)) σ' st2.data.dmem ∧ BdOk g' (bdS (tB t B.i) B.i)
+  rw [hi, tB_ne hn6]
+  refine ⟨?_, callBnd_sound hbd hx.2 hc st2.data⟩
+  rw [hY]
+  show Owns _ T sc (blk g' Y ++ blks g' rest) σ' st2.data.dmem
+  have hcap : Y.cap.eval g' = (Y.cap.sub σs).eval e := by
+    rw [GT.eval_sub]
+    exact GT.eval_congr _ fun i hi' => gC_gOf (by
+      have hne : i ≠ j := fun he => hYv (he ▸ hi')
+      simp [exOf, hne])
+  have hj : g' j = reg st2.data .rax := by
+    show gC σs [(.rax, j)] [] e st2.data j = _
+    simp only [gC, List.find?, beq_self_eq_true]
+  rcases hout with ⟨h0, hlv⟩ | ⟨h0, hlv, hla, hblk⟩
+  · have hz : blk g' Y = [] := by
+      unfold blk
+      rw [hYg]
+      have hg : gdG g' (some (GT.var j, Width.W64, false)) = false := by
+        show (CmpOp.apply .eq .W64 (g' j) (BitVec.ofNat 64 0) == false) = false
+        rw [hj, h0]; decide
+      rw [hg]; rfl
+    rw [hz, List.nil_append]
+    exact ho.keep hcl' fun b hb => by rw [hlv]; exact hb
+  · have hz : blk g' Y = [(reg st2.data .rax, (reg st1.data .rdi).toNat)] := by
+      unfold blk
+      rw [hYg]
+      have hg : gdG g' (some (GT.var j, Width.W64, false)) = true := by
+        show (CmpOp.apply .eq .W64 (g' j) (BitVec.ofNat 64 0) == false) = true
+        rw [hj]; simpa [CmpOp.apply, low] using h0
+      have hc0 : (Y.cap.sub σs).eval e ≠ 0 := fun h0' => by
+        rw [h0'] at hsz; simp at hsz; omega
+      rw [hg]
+      simp only [↓reduceIte, vblk, hYp, GT.eval, hj, hcap, hrdi', hsz, hc0]
+    rw [hz]
+    exact ho.alloc (by rw [hrdi']; exact hpos) hblk hcl' hlv hla fun b hb _ => hb
+
+/-- **A walk of tree `t` between `Plain` cuts writing only the stack** (`plainOk`): from `A` with
+`PR` and part b's facts, at a cut of `tgts t` with index in `outs` with theirs (the next tree's at
+its turn, `tB`) (`b_stack` and `xb_edge` at a cut, `b_free` at a `free`, `b_rustAlloc` at a
+`__rust_alloc`), or at a stop. -/
+theorem b_plainWalk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+    (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) (hal : RustAllocSpec rt Sr)
+    {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+        (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
+    {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
+    (hw : walkOk t A (tgts t) (some lv) = true) {outs : List Nat}
+    (hpl : plainOk t A (tgts t) outs (some lv) = true) :
+    Eventually (step1 Host.exe) (fun s => (∃ n ∈ outs, ∃ B, (tgts t).find? (·.i == n) = some B ∧
+      BAt (tB t B.i) k rt S σ0 T pool wp cell dtpoff sc a m0 B s) ∨ AtStop s) st := by
+  obtain ⟨hAp, hAb, hpl⟩ := plainOk_parts hpl
+  refine b_walk hp hpre hS hAp.std hA hrun hw (fun _ h => .inr h)
+    (fun l hl n B hs hB st' hm hc hpc => ?_) (fun l hl lb n B hs hB st1 hm hc hpc => ?_)
+  · have h := hpl l hl
+    simp only [plainLeaf, hs, hB, Bool.and_eq_true] at h
+    obtain ⟨hst, ⟨⟨hn, hBp⟩, h26⟩, hprg⟩ := h
+    have hBp := isPlain_plain hBp
+    refine .done _ (.inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, b_stack hpre hS hAp.std hBp.std hA hw hl
+      hs hB hm hpc (fun q hq => List.all_eq_true.mp hst q hq) (fun j hj => prgFree_lookup hprg hj)
+      (fun q hq hh => ?_) (fresh2_none (by rw [hBp.length]; exact of_decide_eq_true h26)) (hBp.alias _ _)
+      (fun q hq => by rw [hBp.bounds_drop] at hq; exact absurd hq List.not_mem_nil)
+      fun σr _ hx hpf => xb_edge hw hl hs hB hc (CellsKept.of_pool hpf) hx⟩)
+    rw [hAp.dirty] at hq
+    simp only [List.tail_cons, List.mem_singleton] at hq
+    subst hq
+    exact absurd hh (by decide)
+  · have h := hpl l hl
+    simp only [plainLeaf, hs, hB, Bool.and_eq_true, beq_iff_eq] at h
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨hst, ⟨⟨⟨⟨⟨hn, hBp⟩, hcl⟩, h26⟩, hrsp⟩, hprg⟩, hex⟩ := h
+    have hkeep : ∀ j, PRG j → (σB t n A B l.S).lookup j = none := fun j hj => prgFree_lookup hprg hj
+    have hex' : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false := fun j hj => by
+      rw [Bool.eq_false_iff, Ne, List.contains_iff_mem]; exact prgFree_not hex hj
+    have hlim := fun q hq => List.all_eq_true.mp hst q hq
+    rcases hcl with ⟨⟨hlb, hn0⟩, hcl⟩ | ⟨hlb, hok⟩
+    · exact (b_free hpre hS hSr hfree hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hn0
+        (List.isEmpty_iff.mp hcl) hm hc hpc (of_decide_eq_true h26) hrsp hkeep hex' hlim).mono
+        fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
+    · exact (b_rustAlloc hpre hS hSr hal hAp hAb (isPlain_plain hBp) hA hw hl hs hB hlb hok hm hc hpc
+        (of_decide_eq_true h26) hrsp hkeep hex' hlim).mono
+        fun s h => .inl ⟨n, List.contains_iff_mem.mp hn, B, hB, _, h⟩
 
 end
 
