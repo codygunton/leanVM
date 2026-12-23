@@ -86,15 +86,39 @@ theorem deref_readM {M : Type} [ProverAsm.Model.Execute.Machine M]
   · rfl
   · simp only [ProverAsm.Model.Execute.Except.ok_bind']
 
-/-- **The model's `DEREF` split at the read**, on a segment's machine: `deref_readM` instantiated,
-the instance's fields rewritten (`readM_seg`, `gLogBelow_seg`). -/
+/-- **`DEREF` after the read**, on any machine: `a2Res` of the first `g_log_below` of the base
+coordinate `a`, then `tailM`. A named continuation, so that a chain on `SegMem` rewrites it by
+`contM_seg` instead of reducing a `fun` applied to the read's triple. -/
+def contM {M : Type} [ProverAsm.Model.Execute.Machine M] (ks : Array KeccakState)
+    (r : ProverAsm.Model.Execute.Run) (o2 o3 : Nat) (mode : DerefMode) :
+    K × E × M → Except Fault ((ProverAsm.Model.Execute.Run × Array KeccakState) × M)
+  | (a, p, s') =>
+    (a2Res (ProverAsm.Model.Execute.Machine.gLogBelow s' a maxCells) a o2 p).bind
+      (tailM ks r o3 mode)
+
+/-- **The model's `DEREF` on any machine**: `readM`, then `contM`. -/
+theorem deref_readK {M : Type} [ProverAsm.Model.Execute.Machine M]
+    (plan : ProverAsm.Model.Execute.Plan) (ks : Array KeccakState)
+    (r : ProverAsm.Model.Execute.Run) (o1 o2 o3 : Nat) (mode : DerefMode) (s : M) :
+    ProverAsm.Model.Execute.runOpS plan ks r (.deref o1 o2 o3 mode) s =
+      (readM s r.fp o1).bind (contM ks r o2 o3 mode) := by
+  rw [deref_readM]
+  congr 1
+
+/-- **The model's `DEREF` split at the read**, on a segment's machine: `deref_readK` instantiated,
+the read through `readM_seg`. -/
 theorem deref_read (plan : ProverAsm.Model.Execute.Plan) (ks : Array KeccakState)
     (r : ProverAsm.Model.Execute.Run) (o1 o2 o3 : Nat) (mode : DerefMode) (s : SegMem GPow) :
     ProverAsm.Model.Execute.runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) s =
-      (readE s r.fp o1).bind fun x ↦
-        (a2Res (x.2.2.gLogBelow x.1 maxCells) x.1 o2 x.2.1).bind (tailM ks r o3 mode) := by
-  rw [deref_readM, readM_seg]
-  simp only [gLogBelow_seg]
+      (readE s r.fp o1).bind (contM ks r o2 o3 mode) := by
+  rw [deref_readK, readM_seg]
+
+/-- **`contM` on a segment's machine**, at the read's triple: `gLogBelow_seg`. -/
+theorem contM_seg (ks : Array KeccakState) (r : ProverAsm.Model.Execute.Run) (o2 o3 : Nat)
+    (mode : DerefMode) (pAddr : K) (p : E) (s1 : SegMem GPow) :
+    contM ks r o2 o3 mode (pAddr, p, s1) =
+      (a2Res (s1.gLogBelow pAddr maxCells) pAddr o2 p).bind (tailM ks r o3 mode) := by
+  rw [contM, gLogBelow_seg]
 
 /-- **Between the handler's pieces before the bumps**, at `m`, the segment's machine at `s`: the
 handler's end so far (`OpEnd`); the machine stepped from the entry (`SegStep`), the rows' tables
