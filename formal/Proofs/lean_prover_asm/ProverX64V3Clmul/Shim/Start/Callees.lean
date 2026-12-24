@@ -314,12 +314,13 @@ def DecodeHintPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names
 giving nothing; for some oracle `o` the model's `decodeHint` consumes whole, its result at `out`
 (`StatusRHintAt`, `Consumes`); on success the slice at `arm` advanced past the sizes used (its
 pointer modulo `2^64`), the hint's blocks
-(`rhintBlocks`) handed out and live, and on failure the live blocks unchanged. -/
+(`rhintBlocks`) handed out and live, and on failure the live blocks unchanged. The hole is left
+alone (`HoleKept`: `decode_hint` writes only data memory, and its callees' posts state it). -/
 def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
     (arms : List Nat) (m m' : MachineData) : Prop :=
   let o := reg m .rdi; let arm := reg m .r8
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun p ↦ InRange o 40 p ∨ InRange arm 16 p) m m' ∧
-    NoGift σ σ' m ∧ ∃ (orc : List Bool) (r : Except Nat (RHint × List Nat)),
+    NoGift σ σ' m ∧ HoleKept m m' ∧ ∃ (orc : List Bool) (r : Except Nat (RHint × List Nat)),
       ProverAsm.Model.Shim.Consumes
         (ProverAsm.Model.Shim.decodeHint (recWords m.dmem (reg m .rsi)) names arms) orc r ∧
       match r with

@@ -45,32 +45,39 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : 
 variable {c : Cut2} {ex : List (BitVec 64 × Nat)} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
+omit [Host] in
+/-- A byte of the written objects lies in an object. -/
+theorem wrIn_mem {wr : List Nat} {a : BitVec 64} (h : WrIn objs wr m0 a) :
+    ∃ o ∈ objAddrs objs m0, InRange o.1 o.2 a := by
+  obtain ⟨j, -, o, -, ho, hin⟩ := h
+  exact ⟨(reg m0 o.1, o.2), List.mem_map.mpr ⟨o, List.mem_of_getElem? ho, rfl⟩, hin⟩
+
+/-- **A byte of a cut's dirty ranges**, those in the frame, `out` and `arm`: on the stack or in an
+object. -/
+theorem dirty_byte (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true) {a : BitVec 64}
+    (h : InLim (c.envAt k g st.data) c.dirty a) :
+    scratchRet m0 S a ∨ ∃ o ∈ objAddrs objs m0, InRange o.1 o.2 a :=
+  (Callees.inLim_out (pre_fpre hpre) hS (env := { c.envAt k g st.data with
+    regions := frameRs frameSize objs m0 }) rfl hd (inLim_frame hreg (by decide) hd h)).1.imp_right
+    wrIn_mem
+
 /-- **A record's byte at a cut is the entry's**, given that the cut's heap part misses it. -/
 theorem rec_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
-    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex) (hd : c.dirty = [(0, 0, frameSize)])
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true)
     (hH : ∀ a, H g a → ¬ InRange (reg m0 .rsi) 88 a) {i : Nat} (hi : i < 88) :
     st.data.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 i) =
       m0.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 i) := by
   have hx : (reg m0 .rsi, 88) ∈ ros m0 := List.mem_cons_self ..
   have hent := ros_ent hpre hS hx hi
-  obtain ⟨hnw, -, -⟩ := ros_ok hpre _ hx
-  have hap := ros_apart hpre hS hx (y := (rspOf m0 - BitVec.ofNat 64 frameSize, frameSize + 8))
-    (List.mem_cons_self ..)
   refine hA.frame _ fun hq ↦ ?_
   rcases hq with hq | hq | hq | hq
-  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hq
-    rw [hd, List.mem_singleton] at hq
-    subst hq
-    rw [hreg] at hb
-    simp only [regs8, frameRs, List.cons_append, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, -⟩ := hb
-    unfold Apart at hap
-    unfold NoWrap at hnw
-    simp only at h1 h2 hap hnw
-    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-    omega
+  · rcases dirty_byte hpre hS hreg hd hq with h | ⟨o, ho, hin⟩
+    · exact ((ros_ok hpre _ hx).2.2 i hi).2.1 h
+    · exact ((ros_ok hpre _ hx).2.2 i hi).2.2 o ho hin
   · exact hH _ hq (by
       unfold InRange
       rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -84,7 +91,8 @@ theorem rec_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
 /-- **A load of the record's word `j` at a cut** is the entry's word. -/
 theorem rec_load (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
-    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex) (hd : c.dirty = [(0, 0, frameSize)])
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true)
     (hH : ∀ a, H g a → ¬ InRange (reg m0 .rsi) 88 a) {j : Nat} (hj : j < 11) :
     (Sym.load 3 (8 * j) 8).eval (c.envAt k g st.data) = BitVec.ofNat 64 (w m0 j) := by
   show (c.envAt k g st.data).load 3 (8 * j) 8 = _
@@ -101,7 +109,8 @@ theorem rec_load (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
 
 theorem toNat_rec (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
-    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex) (hd : c.dirty = [(0, 0, frameSize)])
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true)
     (hH : ∀ a, H g a → ¬ InRange (reg m0 .rsi) 88 a) {o : Nat} (ho : o % 8 = 0) (ho' : o < 88) :
     ((Sym.load 3 o 8).eval (c.envAt k g st.data)).toNat = w m0 (o / 8) := by
   have := rec_load hpre hS hA hreg hd hH (j := o / 8) (by omega)
@@ -176,15 +185,15 @@ theorem err_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (hok : exitOk frameSize c.toCut S' (.var 16) lim = true)
     (hL : (c.dirty ++ lim).all (okq frameSize objs [1]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
-    (hdf : st.data.df = false) (hrt : RtAt rt σ0 m0 [] σ0 st.data) {s : Nat}
+    (hdf : st.data.df = false) (hrt : RtH rt σ0 m0 σ0 st.data) {s : Nat}
     (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s))
     (hdec : ProverAsm.Model.Shim.Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms)
       [] (.error s)) :
     Done rt S σ0 names arms m0 st' := by
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL
-    hL' hdf hrt
+  obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok
+    hL hL' hdf hrt
   have hng : NoGift σ0 σ0 m0 := fun a ha ↦ by
-    rcases hrt.2.2.2 a ha with h | h | ⟨_, hr, _⟩
+    rcases hrt.1.2.2.2 a ha with h | h | ⟨_, hr, _⟩
     · exact .inl h
     · exact .inr h
     · cases hr
@@ -193,7 +202,7 @@ theorem err_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rcases h with h | h
     · exact .inl (Callees.wrIn_one.mp h)
     · exact h.elim
-  exact ⟨h1, h2, hdf', σ0, hpost', hng, [], Except.error s, hdec, hout, rfl⟩
+  exact ⟨h1, h2, hdf', σ0, hpost', hng, hrt'.2, [], Except.error s, hdec, hout, rfl⟩
 
 end
 

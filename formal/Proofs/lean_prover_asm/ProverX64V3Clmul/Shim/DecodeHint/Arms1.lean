@@ -54,7 +54,7 @@ theorem arm0_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 17).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 17).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   refine At2.walk hp hA wArm0 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · cond_simp hR hc
@@ -77,7 +77,7 @@ theorem arm2_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 165).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 165).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   refine At2.walk hp hA wArm2 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · cond_simp hR hc
@@ -105,7 +105,7 @@ theorem arm3_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 198).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 198).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   refine At2.walk hp hA wArm3 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · cond_simp hR hc
@@ -133,7 +133,7 @@ theorem arm5_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 266).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 266).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   refine At2.walk hp hA wArm5 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · cond_simp hR hc
@@ -161,7 +161,7 @@ theorem arm14_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 27).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 27).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   refine At2.walk hp hA wArm14 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · cond_simp hR hc

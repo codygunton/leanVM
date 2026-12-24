@@ -88,9 +88,9 @@ theorem exit8 (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ 
     (hok : exitOk frameSize c.toCut S' (.var 16) lim = true)
     (hL : (c.dirty ++ lim).all (okq frameSize objs wr) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
-    (hdf : st.data.df = false) {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 st.data) :
+    (hdf : st.data.df = false) {σ1 : RtState} (hrt : RtH rt σ0 m0 σ1 st.data) :
     st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.df = false ∧
-      RtAt rt σ0 m0 [] σ1 st'.data ∧
+      RtH rt σ0 m0 σ1 st'.data ∧
       RtPost rt S σ0 σ1 (fun a ↦ WrIn objs wr m0 a ∨ H g a) m0 st'.data ∧
       Kept st.data.dmem st'.data.dmem := by
   have hpf := pre_fpre hpre
@@ -108,10 +108,11 @@ theorem exit8 (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ 
   have hin : ∀ {L}, L.all (okq frameSize objs wr) = true → ∀ a, InLim (c.envAt k g st.data) L a →
       Ent σ0 S frameSize m0 [] a := fun hL a h ↦
     inLim_ent hpf hold hS he' hL (inLim_frame hreg hwr hL h)
-  have hrt' := hrt.frame hso (hm.kept_ro hA.wf) (fun a h => hin hlimq a h)
+  have hrt' := hrt.1.frame hso (hm.kept_ro hA.wf) (fun a h => hin hlimq a h)
     (fun l hl i hi h ↦ inLim_not_got hpf hS he' hlimq l hl i hi (inLim_frame hreg hwr hlimq h))
   have hS0 := hpf.2.1.1.1
-  refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h => ?_,
+  refine ⟨h1, h2, hm.df.trans hdf, ⟨hrt', Callees.hole_match hrt.2 hA.wf rfl hm⟩,
+    ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, hm.kept_ro hA.wf⟩
   · rcases h with h | h | h | h
     · rcases (inLim_out hpf hS he' hL (inLim_frame hreg hwr hL h)).2 hL' with h | h
