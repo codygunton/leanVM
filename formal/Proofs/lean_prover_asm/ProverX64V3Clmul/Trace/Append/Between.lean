@@ -1429,7 +1429,7 @@ theorem free_step0 (hfree : FreeSpec rt S) (h : BHyp rt S σ X m) {G : BitVec 64
     rw [KeccakGkr.scratchRet_iff (by rw [hrm]; omega) (by rw [hrm]; omega), hrm]
     omega
   refine KeccakGkr.free_call (n := n) hfree hpc hpre hdf (by rw [hrdi, hlive]; exact hl)
-    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3 hpc3 hsv3 ?_
+    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ cont st3 hpc3 hsv3 ?_
   rw [hrdi] at hf3 hl3
   have hf' := (hf.trans hf3).mono (W' := X.W1 S m) (G' := fun q ↦ G q ∨ InRange b n q)
     (fun q hq ↦ hq.elim id fun h' ↦ .inr (scratch_push (by rw [hrm]; omega) (hrsp.trans (by rw [hrm])) h'))

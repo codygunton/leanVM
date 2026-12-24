@@ -819,7 +819,7 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
       subst hb
       exact (h.svOff q (hsv16 q hin)).1 (hs.own q ho)
   refine call_leafS (env := env) (l := coreReserveSym) hpc1 (hres σ hh) hpre ?_ fun st' hs' ↦ .done _ (.inl hs')
-  rintro st2 hpc2 hrsp2 ⟨σ', h', hrp, hrw, hP, h63', hal, hbl', hby, hlv, hmv, hno, hdj, hdf2⟩
+  rintro st2 hpc2 hrsp2 ⟨σ', h', hrp, hrw, hP, h63', hal, hbl', hby, hlv, hmv, hno, hdj, -, hdf2⟩
   simp only [hrdi] at hrp hrw hno hdj
   obtain ⟨hsv, hinv, hla, hso, hown, hgs⟩ := hrp
   have hrsp2' : reg st2.data .rsp = C.R := by

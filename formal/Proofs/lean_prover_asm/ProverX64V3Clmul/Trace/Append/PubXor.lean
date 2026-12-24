@@ -271,7 +271,7 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
     exact hidx (8 + i) (by omega)
   have hspec := TlsGetAddrSpec.plt htls hplt σ
   refine call_leaf (env := env) hpc1 hspec ⟨hrs1.rtPreW hy hsw hrsp1, by rw [hrdi1]; exact hidxM,
-    by rw [hrdi1]; exact hx.noWrap, hm1.df.trans hdf⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hlive, hrax2⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1]; exact hx.noWrap, hm1.df.trans hdf⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hlive, hrax2, _⟩, hdf2⟩ ↦ ?_
   obtain ⟨hrs2, hk12, hso12⟩ := hrs1.tls hy hsw hrsp1 hpost hlive
   set d2 := st2.data.dmem
   have hsv := hpost.1

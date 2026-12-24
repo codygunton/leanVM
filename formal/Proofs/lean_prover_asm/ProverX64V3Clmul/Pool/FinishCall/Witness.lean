@@ -290,7 +290,7 @@ theorem finishPre_inhabited :
   have hpub : PubPre 1 wIt wCell 0 wσ wmem :=
     { topo := htopo, inTask := by word0_at, cellW := by word0_at, w0 := by decide
       topoNw := by rw [a_topo]; unfold NoWrap; decide, poolNw := by rw [a_pool]; unfold NoWrap; decide
-      panicNw := by rw [a_panic]; unfold NoWrap; decide, itNw := by unfold NoWrap; decide
+      panicNw := by rw [a_panic]; unfold NoWrap; decide
       itStatics := fun h ↦ by have := statics_iff h; simp at this
       itCell := by unfold InRange; decide, itOwn := fun h ↦ h, itGot := gotApart1 (by decide) }
   have hmStk : ∀ q, stk wR 368 q → (wmem.get? q).isSome ∧ ¬ wσ.own q := fun q hq ↦
