@@ -69,9 +69,9 @@ omit [Host] in
 /-- `PR` with other own facts, which follow from `X`'s at the runtime's state. -/
 theorem PR.mapX [Kraken.Labels] {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {d : MachineData} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X L)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d → X' σ g d) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X' := by
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d X' L := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, hx⟩ := h.rt
   exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6,
     hX σ h1 hx⟩

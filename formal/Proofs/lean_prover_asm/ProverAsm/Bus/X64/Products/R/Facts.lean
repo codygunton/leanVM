@@ -155,12 +155,13 @@ the runtime's `σ` the live blocks kept but those the call may take (the `Leaves
 scratches' lines), the pool ready with the scratches' lines now (`PoolNow`), the three clones of
 the `ones`, the `ProverState` (`PsAt`), and
 tree `t`'s layers (ghosts `120 + 3 t`, `121 + 3 t`, `122 + 3 t`: cap, pointer, length) the stored
-layers of the product tree of its leaves (`LayersOf`); and `X` at `σ`, a cut's own facts about the
-runtime's state (none by default). -/
+layers of the product tree of its leaves, all of them (`L` none, the default) or those below `L`
+(`LayersUpTo`); and `X` at `σ`, a cut's own facts about the runtime's state (none by default). -/
 structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (k : Script (List E × List E))
     (sp : Sponge) (bytes : List UInt8) (held : Sponge) (g : Nat → BitVec 64) (d : MachineData)
-    (X : RtState → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ => True) : Prop where
+    (X : RtState → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ => True) (L : Option Nat := none) :
+    Prop where
   base : Base m0 g d
   D : (g 26).toNat = a.D
   D64 : a.D < 64
@@ -175,7 +176,7 @@ structure PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Mach
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
     (∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
-      (g (122 + 3 * t.val)) ls ∧ LayersOf a.D (a.P t) ls) ∧
+      (g (122 + 3 * t.val)) ls ∧ LayersUpTo L a.D (a.P t) ls) ∧
     X σ g d
 
 /-- **At `rt`**, `R`'s entry (`BL`'s exit): `PR` with the transcript as at the entry. -/
@@ -1038,7 +1039,7 @@ the proof's (`ProofApart`) and from `bs`' (`LiveDisjoint`). -/
 theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     {bs : List (BitVec 64 × Nat)}
@@ -1051,7 +1052,7 @@ theorem PR.frameB (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
       X σ g d → X σ g' d' := by intros; trivial) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X := by
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X L := by
   obtain ⟨σ, hrt, hlive, hpool, hcl, hpsAt, hly, hx⟩ := h.rt
   obtain ⟨pv, hP, hprov, -⟩ := id hpsAt
   have hpf := hP.2.1
@@ -1144,7 +1145,7 @@ the proof's block** (`ProofBlk`): `PR.frameB` with no other block. -/
 theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x ∨ (InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x) ∨ ProofBlk m0 d x)
@@ -1152,7 +1153,7 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
       X σ g d → X σ g' d' := by intros; trivial) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X :=
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X L :=
   h.frameB hpre hb hg hs hk (bs := []) (fun x hx => (hR x hx).imp_right (Or.imp_right .inl))
     (fun _ _ _ hc => absurd hc List.not_mem_nil) hhdr hrest (fun σ _ _ => hps σ) hX
 
@@ -1161,7 +1162,7 @@ theorem PR.frameP (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {k k' : Script (List E × List E)} {sp sp' : Sponge} {bytes bytes' : List UInt8} {held held' : Sponge}
     {g g' : Nat → BitVec 64} {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x ∨ InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x)
@@ -1169,22 +1170,39 @@ theorem PR.frame (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hps : ∀ σ, PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d → PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held' bytes' d')
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
       X σ g d → X σ g' d' := by intros; trivial) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X :=
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k' sp' bytes' held' g' d' X L :=
   h.frameP hpre hb hg hs hk (fun x hx => (hR x hx).imp_right .inl) hhdr hrest hps hX
 
 /-- **`PR` across writes to the stack**, under ghosts `g'` that keep `PR`'s: `Base` given. -/
 theorem PR.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
     {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge} {g g' : Nat → BitVec 64}
     {d d' : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L)
     (hb : Base m0 g' d') (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ x, R x → scratchRet m0 S x)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → (∀ b, CallBlk T sc a g' d' b → CallBlk T sc a g d b) →
       X σ g d → X σ g' d' := by intros; trivial) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d' X :=
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d' X L :=
   h.frame hpre hb hg hs hk (fun x hr => .inl (hR x hr)) (psHdr_not hpre fun x hr => .inl (hR x hr)) h.rest
     (fun _ hps => PsAt.stack hpre hps hs hk hR) hX
+
+/-- **`PR` with fewer stored layers' contents** (`LayersUpTo L` to `LayersUpTo L'`). -/
+theorem PR.relax {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
+    {g : Nat → BitVec 64} {d : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {L L' : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L)
+    (hL : ∀ t ls, LayersUpTo L a.D (a.P t) ls → LayersUpTo L' a.D (a.P t) ls) :
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L' := by
+  obtain ⟨σ, h1, h2, h3, h4, h5, h6, hx⟩ := h.rt
+  exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5,
+    fun t => (h6 t).imp fun ls h => ⟨h.1, hL t ls h.2⟩, hx⟩
+
+/-- **`PR` with the layers stored below `L`** from `PR` with all of them. -/
+theorem PR.below {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
+    {g : Nat → BitVec 64} {d : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X) (L : Nat) :
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X (some L) :=
+  h.relax fun _ _ h => LayersOf.below h L
 
 end
 

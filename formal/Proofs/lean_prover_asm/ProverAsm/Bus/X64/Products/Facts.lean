@@ -1143,6 +1143,31 @@ def LayersOf (D : Nat) (P : Array LeanVM.Parameters.E) (ls : List (Array LeanVM.
   ls.length = D + 1 ∧ ∀ j ≤ D, (j % 2 = 0 ∨ j = D) →
     StoresLevel (ls.getD j #[]).toList ((LeanVM.Prover.treeLayers D P).getD j #[])
 
+/-- **A tree's stored layers below `L`**: `LayersOf` for the levels below `L` and the root only. A
+quaternary layer at `L + 2` takes level `L` (`std::mem::take`, so empty after it), and the levels
+above it are spent. -/
+def LayersBelow (L D : Nat) (P : Array LeanVM.Parameters.E) (ls : List (Array LeanVM.Parameters.E)) : Prop :=
+  ls.length = D + 1 ∧ ∀ j ≤ D, (j < L ∨ j = D) → (j % 2 = 0 ∨ j = D) →
+    StoresLevel (ls.getD j #[]).toList ((LeanVM.Prover.treeLayers D P).getD j #[])
+
+/-- **A tree's stored layers, all of them (`none`) or those below `L` (`some L`)**. -/
+def LayersUpTo : Option Nat → Nat → Array LeanVM.Parameters.E → List (Array LeanVM.Parameters.E) → Prop
+  | none, D, P, ls => LayersOf D P ls
+  | some L, D, P, ls => LayersBelow L D P ls
+
+theorem LayersOf.below {D : Nat} {P : Array LeanVM.Parameters.E} {ls : List (Array LeanVM.Parameters.E)}
+    (h : LayersOf D P ls) (L : Nat) : LayersBelow L D P ls :=
+  ⟨h.1, fun j hj _ hk => h.2 j hj hk⟩
+
+theorem LayersBelow.mono {L L' D : Nat} {P : Array LeanVM.Parameters.E} {ls : List (Array LeanVM.Parameters.E)}
+    (h : LayersBelow L D P ls) (hL : L' ≤ L) : LayersBelow L' D P ls :=
+  ⟨h.1, fun j hj hl hk => h.2 j hj (hl.imp_left fun h => by omega) hk⟩
+
+/-- Below `L ≥ D`, every level is stored. -/
+theorem LayersBelow.all {L D : Nat} {P : Array LeanVM.Parameters.E} {ls : List (Array LeanVM.Parameters.E)}
+    (h : LayersBelow L D P ls) (hL : D ≤ L) : LayersOf D P ls :=
+  ⟨h.1, fun j hj hk => h.2 j hj (by omega) hk⟩
+
 end
 
 end ProverAsm.Bus.X64.Products

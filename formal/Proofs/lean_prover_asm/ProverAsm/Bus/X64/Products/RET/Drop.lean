@@ -273,7 +273,7 @@ theorem res_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hm : Match (res.envAt k g st.data) RET.wkRes.S0 st1.data) :
     ResAt m0 s g st1.data ∧
       PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a 0 s) sp bytes sp g st1.data
-        (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) := by
+        (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) (some 0) := by
   have hb := hA.p.1
   obtain ⟨hpr, h80, hv, hnz, hal, hv3⟩ := hA.p.2
   have hfx := hA.fixed

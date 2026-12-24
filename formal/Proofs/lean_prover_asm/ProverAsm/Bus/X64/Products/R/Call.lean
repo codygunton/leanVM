@@ -23,14 +23,14 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile
 def PRRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (bytes : List UInt8) (held : Sponge)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (σ : RtState) (g : Nat → BitVec 64)
-    (d : MachineData) : Prop :=
+    (d : MachineData) (L : Option Nat := none) : Prop :=
   RtAtM rt σ0 m0 T sc.lines (freedB a) σ d ∧
     (∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) ∧
     PoolNow σ0 m0 σ T pool wp cell sc (freedB a) d.dmem ∧
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
     (∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
-      (g (122 + 3 * t.val)) ls ∧ LayersOf a.D (a.P t) ls) ∧
+      (g (122 + 3 * t.val)) ls ∧ LayersUpTo L a.D (a.P t) ls) ∧
     X σ g d
 
 end
@@ -48,7 +48,8 @@ the proof's header, the layers' words and the workers' `SCRATCH` cells' words: t
 theorem rtCall_misses (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {held : Sponge} {bytes : List UInt8} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d1 : MachineData} (hl : LocOk m0 (g 24)) (hd : rspOf d1 = g 24 - 8#64)
-    {G : BitVec 64 → Prop} {σ : RtState} (hσ : PRRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1)
+    {G : BitVec 64 → Prop} {σ : RtState} {L : Option Nat}
+    (hσ : PRRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1 L)
     (hGl : ∀ x, G x → ¬InRegions σ.live x)
     (hGa : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x)
     (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) :
@@ -103,15 +104,15 @@ pool's bytes; the blocks the call hands out off the stack; `X'` after it. -/
 theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d1 d2 : MachineData} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d1 X)
+    {d1 d2 : MachineData} {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d1 X L)
     (hd : rspOf d1 = g 24 - 8#64) (hb : Base m0 g' d2)
     (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
-    {G : BitVec 64 → Prop} {σ σ' : RtState} (hσ : PRRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1)
+    {G : BitVec 64 → Prop} {σ σ' : RtState} (hσ : PRRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1 L)
     (hpost : RtPost rt Sr σ σ' G d1 d2) (hkl : KeepsLive σ σ') (hGl : ∀ x, G x → ¬InRegions σ.live x)
     (hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2) (hx' : X' σ' g' d2)
     (hGa : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x)
     (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d2 X' := by
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d2 X' L := by
   have hl := h.base.loc
   obtain ⟨hhdr, hlay, hcell⟩ := rtCall_misses hpre hSr hl hd hσ hGl hGa hGp
   obtain ⟨hrt, hlive, hpool, hcl, hpsAt, hly, -⟩ := hσ
