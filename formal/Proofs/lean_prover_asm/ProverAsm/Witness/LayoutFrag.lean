@@ -19,7 +19,7 @@ hypotheses on the entry state hold at once, at `prove_execution`'s location (`pr
 The runtime is one whose invariant always holds, owning nothing, with no live block; no worker (the fragment does
 not dispatch). The labels (`labelsF`) are `ProverAsm.Witness.Commit`'s (the runtime's GOT slots the 13 words from
 `0`, `TOPOLOGY` at `0x2000`) but for what `layout_of` reads of the image (`LayoutOfImage`): its read-only tables
-(`imgTabs`, `layoutOfRodata` without repeats) from `0x400000`, `0x100` apart; `E::ONE` and `E::GEN` at `0x480000`
+(`imgTabs`, `layoutOfRodata` without repeats) from `0x400000`, `0x1000` apart; `E::ONE` and `E::GEN` at `0x480000`
 and `0x480020`; `KECCAK_HEAD` at `0x481000` and `JUMP_COLUMNS` at `0x482000`, each name's address and length; the
 tables' vtables from `0x490000`, `0x40` apart, each `56` zero bytes (every function's label is `0`). The memory is
 the bytes of a list of apart regions (`storeAll`).
@@ -53,7 +53,7 @@ def tableVtLabelsF : List Label :=
 /-- `ProverAsm.Witness.Commit`'s labels, but for what `layout_of` reads of the image (see the module's
 docstring). -/
 @[irreducible] def labF (l : Label) : Int64 :=
-    if l ∈ imgTabs.map (·.1) then Int64.ofNat (0x400000 + 0x100 * (imgTabs.map (·.1)).idxOf l)
+    if l ∈ imgTabs.map (·.1) then Int64.ofNat (0x400000 + 0x1000 * (imgTabs.map (·.1)).idxOf l)
     else if l ∈ tableVtLabelsF then Int64.ofNat (0x490000 + 0x40 * tableVtLabelsF.idxOf l)
     else if l = oneLabel then 0x480000
     else if l = genLabel then 0x480020
@@ -77,10 +77,10 @@ theorem addr_panic : addrOf globalPanicCountLabel = (0x6008 : BitVec 64) := by d
 /-- Every table of `layoutOfRodata` is one of `imgTabs`. -/
 theorem imgTabs_all : ∀ t ∈ layoutOfRodata, t ∈ imgTabs := by decide +kernel
 
-/-- Table `i` at `0x400000 + 0x100 i`, at most `0x100` bytes, aligned. -/
+/-- Table `i` at `0x400000 + 0x1000 i`, at most `0x1000` bytes, aligned. -/
 theorem tab_ok : ∀ i (h : i < imgTabs.length),
-    (Kraken.label! imgTabs[i].1).toBitVec = BitVec.ofNat 64 (0x400000 + 0x100 * i) ∧ i < 0x800 ∧
-      imgTabs[i].2.length ≤ 0x100 ∧ (0x400000 + 0x100 * i) % tableAlign imgTabs[i].1 = 0 := by
+    (Kraken.label! imgTabs[i].1).toBitVec = BitVec.ofNat 64 (0x400000 + 0x1000 * i) ∧ i < 0x80 ∧
+      imgTabs[i].2.length ≤ 0x1000 ∧ (0x400000 + 0x1000 * i) % tableAlign imgTabs[i].1 = 0 := by
   decide +kernel
 
 theorem tableVt_ok : ∀ v ∈ tableVtables, tableVtLabelsF.idxOf v.vtable < 5 ∧
@@ -163,7 +163,7 @@ def entsLit : List Ent := [
 def entsL : List Ent := entsLit ++
   (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x490000 + 0x40 * j), 56, z 56)) ++
   (List.range imgTabs.length).map fun i ↦
-    (BitVec.ofNat 64 (0x400000 + 0x100 * i), (imgTabs.getD i default).2.length, (imgTabs.getD i default).2)
+    (BitVec.ofNat 64 (0x400000 + 0x1000 * i), (imgTabs.getD i default).2.length, (imgTabs.getD i default).2)
 
 theorem layOkL : LayOk (entsL.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -179,8 +179,8 @@ theorem holdL (i : Nat) (h : i < entsLit.length) : HoldsAt dmL entsLit[i].1 ents
   holdIn (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem h)))
 
 theorem tabHold (i : Nat) (hi : i < imgTabs.length) :
-    HoldsAt dmL (BitVec.ofNat 64 (0x400000 + 0x100 * i)) imgTabs[i].2 := by
-  have h : HoldsAt dmL (BitVec.ofNat 64 (0x400000 + 0x100 * i)) (imgTabs.getD i default).2 :=
+    HoldsAt dmL (BitVec.ofNat 64 (0x400000 + 0x1000 * i)) imgTabs[i].2 := by
+  have h : HoldsAt dmL (BitVec.ofNat 64 (0x400000 + 0x1000 * i)) (imgTabs.getD i default).2 :=
     holdIn (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
   have hg : imgTabs.getD i default = imgTabs[i] := by simp [List.getD_eq_getElem?_getD, hi]
   rwa [hg] at h
@@ -216,7 +216,8 @@ theorem regionsF (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
 
 /-! ## What `layout_of` reads of the image -/
 
-theorem toNat_img {i : Nat} (hi : i < 0x800) : (BitVec.ofNat 64 (0x400000 + 0x100 * i)).toNat = 0x400000 + 0x100 * i := by
+theorem toNat_img {i : Nat} (hi : i < 0x80) :
+    (BitVec.ofNat 64 (0x400000 + 0x1000 * i)).toNat = 0x400000 + 0x1000 * i := by
   rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
 
 /-- A slice table at `a`, of the names `names`, held at `a`. -/
@@ -264,7 +265,7 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
     simp only [proveLayoutOfLoc, frameAt, off, rsp_sL]; decide
   rw [hlay, hrows]
   refine ⟨fun t ht ↦ ?_, fun _ _ _ _ h ↦ h, fun c hc ↦ ?_, ?_, ?_, fun v hv ↦ ?_, fun v hv ↦ ?_⟩
-  · -- a table: at `0x400000 + 0x100 i`
+  · -- a table: at `0x400000 + 0x1000 i`
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (imgTabs_all t ht)
     obtain ⟨ha, hi8, hlen, hal⟩ := tab_ok i hi
     have hh := tabHold i hi
