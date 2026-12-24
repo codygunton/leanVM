@@ -27,6 +27,9 @@ fillers):
   one `GLOB_DAT` or `JUMP_SLOT` relocation of that undefined symbol, in `PT_GNU_RELRO`, under
   immediate binding (`File.loaderSlotCheck`), and every GOT slot of the layout is of `gotSyms` or
   of `extGotSyms`.
+- `x64PltTable`: the label `sym@PLT` of each symbol of `X64ElfSpec.pltSyms` resolves, for the
+  decoded instructions, to the one `jmp *disp32(%rip)` stub through that symbol's loader-filled GOT
+  slot (`File.pltStubCheck`), so each call or jump to it must reach that stub exactly.
 - `verifyX64Elf_layout`: a layout theorem. From the structural part of an accepted layout
   (`X64ElfLayout.structuralOk`) it proves that the `Host` built by `mkX64Host` holds every code
   function at its address in the layout (`Placed`), resolves every `.rodata` label to its address
@@ -78,6 +81,11 @@ structure X64ElfSpec where
   every GOT slot of the layout must be of a symbol of `gotSyms` or of it (`x64GotEvidenceCheck`).
   Empty by default. -/
   extGotSyms : List Label := []
+  /-- Symbols whose procedure linkage table stub the code calls or jumps to (`sym@PLT`,
+  `x64PltLabel`): the label resolves to the stub that `File.pltStubCheck` finds, a checked
+  `jmp *disp32(%rip)` through the slot that the loader fills with `sym`, and each call or jump to
+  it must reach that stub exactly (`x64PltTable`). Empty by default. -/
+  pltSyms : List Label := []
   /-- Read-only tables that hold relocated words, such as vtables `(label, items)`: each item bytes
   the file holds, or an 8-byte word the loader fills with a label's address (`RelroItem`). -/
   relroSecs  : List (Label × List RelroItem) := []
@@ -283,6 +291,23 @@ and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive i
 pads zero bytes from there. -/
 abbrev functionAlign : Nat := 16
 
+/-- The label of the procedure linkage table stub of `sym`, as Kraken reads `callq sym@PLT`. -/
+def x64PltLabel (sym : Label) : Label := sym ++ "@PLT"
+
+/-- The labels of the stubs of `spec.pltSyms` in the ELF `elf`, each at the stub that
+`File.pltStubCheck` finds; fails when one is missing or ambiguous. Empty for an empty list. -/
+def x64PltTable (spec : X64ElfSpec) (elf : File) : Except String (List (Label × Nat)) :=
+  spec.pltSyms.mapM fun sym => do pure (x64PltLabel sym, ← elf.pltStubCheck sym)
+
+/-- The address of the procedure linkage table stub of `sym` in the ELF `elfBytes`
+(`File.pltStubCheck`), in the coordinates of the layout's addresses; `none` when the file does not
+parse or the check fails. The address that the stub jumps to is the loader's binding of `sym`, read
+from `x64LoaderSlot`. -/
+def x64PltStub (elfBytes : ByteArray) (sym : Label) : Option Nat :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => elf.pltStubCheck sym with
+  | .ok stub => some stub
+  | .error _ => none
+
 /-- The link-time address that the ELF `elfBytes` gives the label `l` outside the checked sections:
 the one address of a symbol named `l` that `.symtab` defines (`File.definedSymAddr?`), in the
 coordinates of the layout's code addresses. `none` when the file does not parse, or when `.symtab`
@@ -356,7 +381,7 @@ def x64FuncExtEdgesCheck (bytes : ByteArray) (vaddr : Nat) (prog : Program) (szs
 /-- Check every external edge of the code of `spec` (`x64FuncExtEdgesCheck`) placed by `lay` in the
 ELF `elf`, against the symbols that `.symtab` defines (`File.definedSymAddr?`). -/
 def x64ExtEdgesCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout) : Except String Unit := do
-  let labels := lay.labelTable spec
+  let labels := lay.labelTable spec ++ (← x64PltTable spec elf)
   let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
   for (((name, prog), vaddr), szs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     let some slice := elf.vaddrToSlice vaddr (szs.foldl (· + ·) 0)
@@ -415,7 +440,7 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
   for sym in spec.hiddenSyms do
     if !elf.notExportedInDynsym sym then
       throw s!"symbol `{sym}` is exported in .dynsym"
-  let labels := lay.labelTable spec
+  let labels := lay.labelTable spec ++ (← x64PltTable spec elf)
   let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     let totalSize := expectedSzs.foldl (· + ·) 0

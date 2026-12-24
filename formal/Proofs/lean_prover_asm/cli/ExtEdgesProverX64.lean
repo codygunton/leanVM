@@ -1,7 +1,7 @@
 module
 
 import Bridge.ProverAsm.StatementX64.Functions
-import Bridge.ProverAsm.StatementX64.Rodata
+import Bridge.ProverAsm.StatementX64.BinaryX64
 import Bridge.ProverAsm.Statement.Runtime.Basic
 import Bridge.Elf.X64.BinaryBridge
 import Kraken.X64.LabelSet
@@ -23,10 +23,13 @@ the two directives `leaq S@TLSLD(%rip), %rdi` and `callq __tls_get_addr@PLT` and
 It counts each call, jump and conditional jump by class: `internal` (the layout's labels resolve
 it), `direct` (a label of `proverExtern` that `.symtab` defines at one address that no other
 defined name has), `alias` (the same, at an address with several defined names), `plt` (a
-`@PLT` label), `ext-missing` (a label of `proverExtern` that `.symtab` does not define at one
+`sym@PLT` label of `pltSyms`, checked by `x64InstrMatches` against the stub `x64PltTable` finds;
+another `@PLT` label counts as `unlisted`), `ext-missing` (a label of `proverExtern` that `.symtab` does not define at one
 address), `unlisted` (a label outside both), `got` (through a `@GOTPCREL` slot), `indirect` (through
 a register or another memory operand). It also counts the other instructions that name a label of
-`proverExtern` (`operand`), and how many of those labels `.symtab` defines (`operand-defined`).
+`proverExtern` (`operand`), and how many of those labels `.symtab` defines (`operand-defined`),
+by kind (`OPERAND` lines: the instruction's form, the sublists of `proverExtern`, `.L` local or
+named, and whether `.symtab` defines the labels).
 
 Usage: `ext-edges-prover-x64 ELF`. It prints a line per edge of an external class (`EDGE`), per
 failure of the check (`FAIL`), the stop entries the code reaches by an edge, and the totals. Exit 0
@@ -111,17 +114,35 @@ public def main (args : List String) : IO UInt32 := do
   let elf ← match NativeRustc.Binary.Elf64.parse (← IO.FS.readBinFile elfPath) with
     | .ok f => pure f
     | .error e => IO.eprintln s!"FAIL {elfPath}: {e}"; return 1
-  let fns := ProverAsm.Statement.X64.proverFunctions
-  let ext : Std.HashMap Label Unit :=
-    ProverAsm.Statement.X64.proverExtern.foldl (fun m l => m.insert l ()) {}
-  let allowExt (l : Label) : Bool := ext.contains l
+  let spec := ProverAsm.Statement.X64.proverX64ElfSpec
+  let fns := spec.codeFns
+  let allowExt := spec.allowExt
+  let mut t : Totals := {}
+  -- The checked PLT stubs (`x64PltTable`) and, apart, the loader-filled slots their symbols bind.
+  let pltTab ← match x64PltTable spec elf with
+    | .ok tab => pure tab
+    | .error e => IO.println s!"PLTSTUB FAIL {e}"; t := { t with fail := t.fail + 1 }; pure []
+  for (l, stub) in pltTab do
+    IO.println s!"PLTSTUB {l} {hexNat stub} slot {(elf.loaderSlotCheck (l.dropEnd 4).toString).toOption.map hexNat}"
+  -- The sublist of `proverExtern` that names each label, for the operand classes.
+  let sub : Std.HashMap Label String := Id.run do
+    let mut m := {}
+    for (n, ls) in [("callee", ProverAsm.Statement.X64.externCallee),
+        ("function", ProverAsm.Statement.X64.externFunction),
+        ("unstated", ProverAsm.Statement.X64.externUnstated),
+        ("panic", ProverAsm.Statement.X64.externPanic),
+        ("relro", ProverAsm.Statement.X64.externRelro),
+        ("unlisted", ProverAsm.Statement.X64.externUnlisted)] do
+      for l in ls do
+        if !m.contains l then m := m.insert l n
+    return m
+  let mut opClasses : Std.HashMap String Nat := {}
   -- The defined names at each address, for the alias class.
   let namesAt : Std.HashMap Nat (List String) := elf.symtab.foldl (fun m s =>
     if s.shndx != SHN_UNDEF && s.shndx < SHN_LORESERVE && s.name != "" then
       let ns := m.getD s.value []
       if ns.contains s.name then m else m.insert s.value (s.name :: ns)
     else m) {}
-  let mut t : Totals := {}
   -- Pass 1: every function's walk and the labels of all ingested functions (the layout's labels).
   let mut walks : Array (String × Program × Nat × ByteArray × List Step) := #[]
   let mut labels : Std.HashMap Label Nat := {}
@@ -140,7 +161,8 @@ public def main (args : List String) : IO UInt32 := do
         for (d, s) in prog.zip steps do
           if let .label l := d then labels := labels.insert l (sym.value + s.off)
         walks := walks.push (name, prog, sym.value, slice, steps)
-  let lookupLabel (l : Label) : Option Nat := labels[l]?
+  let lookupLabel (l : Label) : Option Nat :=
+    labels[l]? <|> (pltTab.find? (·.1 == l)).map (·.2)
   -- Pass 2: the check and the classes.
   let mut stops : Std.HashMap Label Nat := {}
   for (name, prog, va, slice, steps) in walks do
@@ -150,18 +172,27 @@ public def main (args : List String) : IO UInt32 := do
       let pc := va + s.off
       match edgeLabels e with
       | some ls =>
-        if ls.all (lookupLabel · |>.isSome) then
+        if ls.any (fun l => pltTab.any (·.1 == l)) then
+          t := { t with plt := t.plt + 1 }
+          let ok := match decodeX64Instr slice s.off pc with
+            | .ok (dec, _) => x64InstrMatches e dec pc (pc + n) lookupLabel allowExt
+            | .error _ => false
+          IO.println s!"EDGE\tplt\t{hexNat pc}\t{name}\t{ls}\t{ok}"
+          if !ok then
+            IO.println s!"FAIL\t{hexNat pc}\t{name}\tthe call or jump to {ls} does not reach its checked PLT stub"
+            t := { t with fail := t.fail + 1 }
+        else if ls.all (lookupLabel · |>.isSome) then
           t := { t with internal := t.internal + 1 }
         else
           let ext' := ls.filter (lookupLabel · |>.isNone)
           let cls :=
-            if ext'.any (·.endsWith "@PLT") then "plt"
+            if ext'.any (·.endsWith "@PLT") then "plt-unbound"
             else if !ext'.all allowExt then "unlisted"
             else match ext'.mapM elf.definedSymAddr? with
               | none => "ext-missing"
               | some as => if as.any (fun a => (namesAt.getD a []).length > 1) then "alias" else "direct"
           t := match cls with
-            | "plt" => { t with plt := t.plt + 1 }
+            | "plt-unbound" => { t with unlisted := t.unlisted + 1 }
             | "unlisted" => { t with unlisted := t.unlisted + 1 }
             | "ext-missing" => { t with extMissing := t.extMissing + 1 }
             | "alias" => { t with alias := t.alias + 1 }
@@ -177,11 +208,24 @@ public def main (args : List String) : IO UInt32 := do
           let ls := e.usedLabels.filter fun l => (lookupLabel l).isNone && allowExt l
           if !ls.isEmpty then
             t := { t with operand := t.operand + 1 }
-            if ls.all (elf.definedSymAddr? · |>.isSome) then
+            let defined := ls.all (elf.definedSymAddr? · |>.isSome)
+            if defined then
               t := { t with operandDefined := t.operandDefined + 1 }
+            let kind := match e with
+              | .regular _ _ (.lea _ _) => "address(lea)"
+              | .regular _ _ (.mov (.mem _) _) => "store"
+              | .regular _ _ (.mov _ (.regOrMem (.mem _))) => "load(mov)"
+              | .regular _ _ (.mov _ (.imm _)) => "address(imm)"
+              | .regular _ _ _ => "alu-operand"
+              | _ => "avx-operand"
+            let loc := if ls.all (·.startsWith ".L") then ".L-local" else "named"
+            let key := s!"{kind}\t{(ls.map (sub.getD · "?")).eraseDups}\t{loc}\t{if defined then "symtab" else "no-symtab"}"
+            opClasses := opClasses.insert key (opClasses.getD key 0 + 1)
       match x64InstrExtEdgeCheck slice s.off pc (pc + n) lookupLabel elf.definedSymAddr? allowExt e with
       | .ok () => pure ()
       | .error err => IO.println s!"FAIL\t{hexNat pc}\t{name}\t{err}"; t := { t with fail := t.fail + 1 }
+  for (k, c) in opClasses.toList do
+    IO.println s!"OPERAND\t{c}\t{k}"
   for (l, k) in stops.toList do
     IO.println s!"STOP\t{l}\t{k} edges\t{(elf.definedSymAddr? l).map hexNat}"
   IO.println s!"TOTAL functions={fns.length} walked={walks.size} unwalked={t.unwalked} internal={t.internal} direct={t.direct} alias={t.alias} plt={t.plt} ext-missing={t.extMissing} unlisted={t.unlisted} got={t.got} indirect={t.indirect} operand={t.operand} operand-defined={t.operandDefined} tls-skipped={t.tls} fail={t.fail}"

@@ -907,6 +907,37 @@ def File.loaderSlotCheck (f : File) (sym : String) : Except String Nat := do
     throw s!"the GOT slot of `{sym}` at {hexNat slot} is not covered by PT_GNU_RELRO"
   pure slot
 
+/-- The addresses in the `count` bytes from file offset `segOff` (at address `segVa`) of a segment,
+starting at its byte `i`, where the 6 bytes `FF 25 disp32` (`jmp *disp32(%rip)`, no prefix) jump
+through the 8-byte word at `slot`, prepended to `acc`. The caller keeps the 6 bytes in the segment. -/
+def scanRipJmpsAux (bs : ByteArray) (segOff segVa slot : Nat) : Nat → Nat → List Nat → List Nat
+  | 0, _, acc => acc
+  | rem + 1, i, acc =>
+    let o := segOff + i
+    let hit := readU8 bs o == some 0xFF && readU8 bs (o + 1) == some 0x25 &&
+      (readI32LE bs (o + 2)).any fun d => ((segVa + i + 6 : Nat) : Int) + d == (slot : Int)
+    scanRipJmpsAux bs segOff segVa slot rem (i + 1) (if hit then (segVa + i) :: acc else acc)
+
+/-- The procedure linkage table stub of the symbol `sym` that the file imports: the one address in
+the file bytes of an executable `PT_LOAD` segment whose 6 bytes are `jmp *disp32(%rip)` (`FF 25`,
+no prefix) through the GOT slot that the loader fills with `sym` (`loaderSlotCheck`). The 6 bytes
+must lie in a segment with `PF_X` and without `PF_W`, and no relocation may touch them. A call to
+the stub jumps to the address that the loader binds `sym` to. Two such jumps (another stub, or a
+`jmp *sym@GOTPCREL(%rip)` in the code) are rejected as ambiguous. -/
+def File.pltStubCheck (f : File) (sym : String) : Except String Nat := do
+  let slot ← f.loaderSlotCheck sym
+  let stubs := f.execSegments.foldl (init := []) fun acc p =>
+    scanRipJmpsAux f.bytes p.pOffset p.pVaddr slot (p.pFilesz - 5) 0 acc
+  let stub ← match stubs with
+    | [s] => pure s
+    | [] => throw s!"no jmp *disp32(%rip) in an executable segment reads the GOT slot of `{sym}` at {hexNat slot}"
+    | _ => throw s!"several jmp *disp32(%rip) read the GOT slot of `{sym}` at {hexNat slot}: {stubs.map hexNat}"
+  if !f.isExecNonWritable stub 6 then
+    throw s!"the PLT stub of `{sym}` at {hexNat stub} is not PF_X && !PF_W"
+  if !f.noRelasInRange stub 6 then
+    throw s!"a dynamic relocation touches the PLT stub of `{sym}` at {hexNat stub}"
+  pure stub
+
 /-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, outside
 `PT_DYNAMIC` (which glibc's loader writes with no relocation record, `DT_DEBUG` for one), enforcing
 `PT_GNU_RELRO` (with `page`-sized pages) on writable segments, where the slot must not overlap a
