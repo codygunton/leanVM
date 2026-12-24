@@ -1,9 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
-public import ProverAsm.Model.Segments.Glue
-public import ProverAsm.Model.Segments.SegMachine
 public import ProverX64V3Clmul.Execute.SegRun.ErrIs
+public import ProverAsm.Model.Segments.Glue
+public import ProverAsm.Model.Segments.Exec
+public import ProverAsm.Model.Segments.SegMachine
 
 /-!
 # `segments::run`'s contract (x86-64), as `execute_once` calls it
@@ -27,9 +28,11 @@ model theorem, owner SegRowsModel; ExecuteOnceSpec keeps it visible).
 The precondition is `walk::<Mem>`'s (`WalkMemPre`) without the stop, with `segRunFrame` bytes of
 stack for the function and its callees, `NoPrint` (no print hint: `execute_once` takes this path
 only then), and the pool ready for a dispatch with `threads` threads, the caller not a pool task
-(`DispatchEnv.Ok`, which `cpu::prove`'s environment `ProveEnv` instantiates). The postcondition is
-`walk::<Mem>`'s (`WalkMemPost`) with `Loops` in place of the model's `walk`, the pool's memory
-among the writes and the environment kept; on an error, `ErrIs` pins the error's `pc` and fault.
+(`DispatchEnv.Ok`, which `cpu::prove`'s environment `ProveEnv` instantiates), and every stream a pc
+marks long enough for a loop (`may_be_loop`: the code's unchecked `n - 1 - FIRST` and `n - 3`; the
+caller has it from `planNew`'s `mark`). The postcondition is `walk::<Mem>`'s (`WalkMemPost`) with
+`Loops` in place of the model's `walk`, the pool's memory among the writes, the environment kept
+and the hole left alone (`HoleKept`); on an error, `ErrIs` pins the error's `pc` and fault.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -65,8 +68,9 @@ structure DispatchEnv where
 
 /-- **`segments::run`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees
 below `segRunFrame`: `walk::<Mem>`'s (`WalkMemPre`) field for field but the stop's two (R9, which `run`
-builds itself), its stack `segRunFrame`; no print hint; the pool ready on `threads` threads
-(`E.Ok`), none of what it reads written by the run, off the stack. -/
+builds itself), its stack `segRunFrame`; no print hint; every marked stream longer than
+`FIRST + 2 MIN_ITERATIONS` (`mayBeLoop`); the pool ready on `threads` threads (`E.Ok`), none of
+what it reads written by the run, off the stack. -/
 structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat) (σ : RtState)
     (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (tb : Option GPowHdr)
@@ -113,17 +117,15 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   errConsts : ErrConstsAt σ m (S + segRunFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
   noPrint : plan.NoPrint
-  /-- Each marked stream is long enough to be a loop's (`Plan::new` marks only such streams): the
-  code's unchecked `n - 1 - FIRST` and `n - 3` agree with the model's. -/
   marks : ∀ pc l st, plan.lists pc = some l → l.mark = some st →
     ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
   pool : E.Ok σ m threads
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemPost`), the pool's writes
-besides, the hole left alone (`HoleKept`), the pool's environment kept; the model `Loops` from `x` ends in `r`: `Ok(true)` with the
-objects holding `y`, `Ok(false)` with the objects holding some state for the caller's drop, an error
-`e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
+besides, the pool's environment kept, the hole left alone (`HoleKept`); the model `Loops` from `x`
+ends in `r`: `Ok(true)` with the objects holding `y`, `Ok(false)` with the objects holding some
+state for the caller's drop, an error `e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
 def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (threads : Nat) (x : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
