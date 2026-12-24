@@ -372,13 +372,22 @@ def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 performance and efficiency workers (offsets 0 and 8) are `T` workers in all, `1 ≤ T < 2 ^ 32`:
 `num_threads()` is `T`.
 
-The bound `T < 2 ^ 32` is an assumption on the host, not a check in the code: `parallel::topology`
-counts the workers in a `usize` (`default_topology`: the Linux `available_parallelism`, from
-`sched_getaffinity` and the cgroup quota, capped at the physical cores of the affinity mask; no
-efficiency cores on Linux), and nothing in the Rust bounds it below `2 ^ 32`. It holds on every
-Linux machine (the kernel's CPU masks have at most `NR_CPUS` bits, `8192` on x86-64), and it keeps
-the dispatches' slot and worker counts, which the pinned code computes in 32-bit registers, from
-overflowing. `TopologyInitSpec`'s post states it (`TCB-runtime.md`). -/
+The bound `T < 2 ^ 32` is NOT a check in the code. `Topology`'s counts are `usize`
+(`crates/prover/parallel/src/topology.rs:8-13`); `set_num_threads(n: usize)` (`topology.rs:33`)
+takes any `n` and `default_topology` (`topology.rs:57`) any count. Where `T` comes from in the pinned
+prover: its only writer of `TOPOLOGY` is `default_topology` (`OnceLock<Topology>::initialize`,
+`TopologyInitSpec`); `set_num_threads` is not in the pinned assembly, and the entries
+(`leanvm_prover_prove`, `leanvm_prover_execute`) take no thread count. There `T` is
+`perf_cores()` (`topology.rs:76-87`): `available_parallelism` (the affinity mask and the cgroup
+quota), capped at the physical cores of the affinity mask; on Linux no efficiency cores. So the
+bound is an ENVIRONMENTAL restriction (the host has fewer than `2 ^ 32` CPUs; Linux's CPU masks
+have at most `NR_CPUS` bits, `8192` on x86-64), stated by `TopologyInitSpec`'s post
+(`TCB-runtime.md`), and at a call's entry a premise of the end statement through `StaticsOk`'s
+`TopologyAt` (a state an earlier call's `default_topology` left). A host program that links the
+`parallel` crate's `set_num_threads` beside the prover could set any `usize`: that is a CALLER
+restriction, outside the pinned binary (the Node binding checks `threads ≤ u32::MAX`; the C ABI
+`lpq_setup(usize)` and `lean_vm::setup` do not). The bound keeps the dispatches' slot and worker
+counts, which the pinned code computes in 32-bit registers, from overflowing. -/
 def TopologyAt [Kraken.Labels] (T : Nat) (d : DataMem) : Prop :=
   ∃ perf eff, WordAt d (addrOf topologyLabel) 8 perf ∧
     WordAt d (addrOf topologyLabel + 8#64) 8 eff ∧ WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧
@@ -940,8 +949,8 @@ def poolInitLabel : Label :=
 scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`); then
-`num_threads()` is some `T` with `1 ≤ T < 2 ^ 32` (`TopologyAt`; the bound is the host's: fewer
-than `2 ^ 32` cores). These facts about `TOPOLOGY` are hypotheses: it is the program's
+`num_threads()` is some `T` with `1 ≤ T < 2 ^ 32` (`TopologyAt`; the bound is environmental:
+`default_topology` counts the host's cores, and the host has fewer than `2 ^ 32`). These facts about `TOPOLOGY` are hypotheses: it is the program's
 `.bss`, not the runtime's memory, so the runtime's invariant cannot state them. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! topologyInitLabel)
