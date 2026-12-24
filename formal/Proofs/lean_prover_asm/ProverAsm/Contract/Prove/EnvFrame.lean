@@ -185,7 +185,8 @@ theorem GPowTablesAt.frame {σ σ' : RtState} {d d' : DataMem} (h : GPowTablesAt
       (ProverAsm.Bus.X64.wordAt_of_usizeAt hu1).2
     have hwc : wordOf d (ProverAsm.Statement.Commit.off (addrOf gPowTablesLabel) (24 * k)) 8 = cap :=
       (ProverAsm.Bus.X64.wordAt_of_usizeAt hu0).2
-    simp only [gPowBlocks, hw0, ↓reduceIte]
+    have htb : TablesBuilt d := hw0
+    simp only [gPowBlocks, htb, ↓reduceIte]
     exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk2, by rw [hwb, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
   have hlen : ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)).length = 2 ^ 16 := by
     simp
@@ -199,6 +200,12 @@ theorem GPowTablesAt.frame {σ σ' : RtState} {d d' : DataMem} (h : GPowTablesAt
   rw [hag _ (.inr ⟨_, hblk, inR hi'⟩)]
   exact hks.2 i hi
 
+/-- **A block apart from the read-only data** (`proveRo`), as `ProveState` asks of a block that
+becomes live: apart from each region (`Apart`), and holding none of its bytes (`RodataSafe`'s form,
+which needs no `NoWrap`). -/
+def RoFresh (b : BitVec 64 × Nat) : Prop :=
+  ∀ r ∈ proveRo, Apart r.1 r.2 b.1 b.2 ∧ ∀ i < r.2, ¬ InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i)
+
 /-- What `ProveState` and `ProveStateUninit` share (`IN_TASK`, `TABLES`, the read-only data, the
 hole), in memory that keeps the bytes it reads and the workers' array (`PoolMem`). -/
 private theorem tail_frame {σ σ' : RtState} {T : Nat} {pool wp tb : BitVec 64} {m m' : MachineData}
@@ -208,7 +215,7 @@ private theorem tail_frame {σ σ' : RtState} {T : Nat} {pool wp tb : BitVec 64}
     (hag : ∀ q, (InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ InRange (addrOf gPowTablesLabel) 56 q ∨
       InRegions (gPowBlocks m.dmem) q ∨ InRange wp (workerBytes * T) q) → m'.dmem.get? q = m.dmem.get? q)
     (hkeep : ∀ b ∈ σ.live, (∃ q, InRegions (gPowBlocks m.dmem) q ∧ InRange b.1 b.2 q) → b ∈ σ'.live)
-    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ r ∈ proveRo, Apart r.1 r.2 b.1 b.2)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → RoFresh b)
     (hown : ∀ q, (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions proveRo q) → σ'.own q →
       σ.own q ∨ (m.dmem.get? q).isNone) (hhole : HoleKept m m') :
     WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
@@ -217,18 +224,22 @@ private theorem tail_frame {σ σ' : RtState} {T : Nat} {pool wp tb : BitVec 64}
   refine ⟨hin.of_agree fun i hi ↦ hag _ (.inl (inR hi)),
     GPowTablesAt.frame hg (fun q hq ↦ hag q (.inr (hq.elim .inl fun h ↦ .inr (.inl h)))) hkeep
       fun q hq ↦ hown q (.inl hq),
-    fun r hr ↦ ⟨fun i hi ↦ hk _ ((hrs r hr).1 i hi), fun i hi ↦ ⟨fun ho ↦ ?_, fun hp ↦ ?_⟩⟩,
+    fun r hr ↦ ⟨fun i hi ↦ hk _ ((hrs r hr).1 i hi), (hrs r hr).2.1,
+      fun i hi ↦ ⟨fun ho ↦ ?_, fun hp ↦ ?_, fun b hb hin ↦ ?_⟩⟩,
     fun r hr b hb ↦ ?_, HoleUnmapped.of_kept hhu hhole⟩
   · have hm := (hrs r hr).1 i hi
     rcases hown _ (.inr ⟨r, hr, inR hi⟩) ho with h | h
-    · exact ((hrs r hr).2 i hi).1 h
+    · exact ((hrs r hr).2.2 i hi).1 h
     · rw [Option.isNone_iff_eq_none.mp h] at hm
       exact absurd hm (by decide)
-  · exact ((hrs r hr).2 i hi).2
+  · exact ((hrs r hr).2.2 i hi).2.1
       ((ProverX64V3Clmul.Runtime.poolMem_congr (fun q hq ↦ hag q (.inr (.inr (.inr hq)))) _).mp hp)
   · by_cases hb' : b ∈ σ.live
+    · exact ((hrs r hr).2.2 i hi).2.2 b hb' hin
+    · exact (hnew b hb hb' r hr).2 i hi hin
+  · by_cases hb' : b ∈ σ.live
     · exact hap r hr b hb'
-    · exact hnew b hb hb' r hr
+    · exact (hnew b hb hb' r hr).1
 
 /-- `TABLES`' buffers in memory that keeps `TABLES`' 56 bytes. -/
 theorem gPowBlocks_congr {d d' : DataMem}
@@ -236,13 +247,16 @@ theorem gPowBlocks_congr {d d' : DataMem}
   have hw : ∀ {o n : Nat}, o + n ≤ 56 → wordOf d' (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n =
       wordOf d (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n := fun hon ↦
     ProverAsm.Runtime.wordOf_congr fun i hi ↦ h _ (inR_off (by omega))
+  have hb : TablesBuilt d' ↔ TablesBuilt d := by
+    unfold TablesBuilt
+    rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, hw (o := 48) (n := 4) (by omega)]
   simp only [gPowBlocks, ProverAsm.Statement.Commit.off]
-  rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, hw (o := 48) (n := 4) (by omega)]
-  split
-  · refine List.map_congr_left fun k hk ↦ ?_
+  by_cases ht : TablesBuilt d
+  · simp only [hb.mpr ht, ht, ↓reduceIte]
+    refine List.map_congr_left fun k hk ↦ ?_
     rw [List.mem_range] at hk
     rw [hw (o := 24 * k + 8) (n := 8) (by omega), hw (o := 24 * k) (n := 8) (by omega)]
-  · rfl
+  · simp only [mt hb.mp ht, ht, ↓reduceIte]
 
 /-- **What `ProveState` reads is fixed by those bytes**: in memory that agrees on them, it reads the
 same bytes. -/
@@ -273,7 +287,7 @@ theorem ProveState.frame {σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 
     (hag : ∀ q, ProveStateReads T pool wp cell tb sc m.dmem q → m'.dmem.get? q = m.dmem.get? q)
     (hkeep : ∀ b ∈ σ.live, ((∃ q, ProveStateReads T pool wp cell tb sc m.dmem q ∧ InRange b.1 b.2 q) ∨
       b ∈ sc.blocks T) → b ∈ σ'.live)
-    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ r ∈ proveRo, Apart r.1 r.2 b.1 b.2)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → RoFresh b)
     (hown : ∀ q, ProveStateReads T pool wp cell tb sc m.dmem q → σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone)
     (hhole : HoleKept m m') :
     ProveState σ' T pool wp cell tb sc m' := by
@@ -306,7 +320,7 @@ theorem ProveStateUninit.frame {S S' : Nat} {σ σ' : RtState} {T : Nat} {pool w
     (harr : ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q)
     (hscr : ∀ p, scratchRet m' S' p → scratchRet m S p)
     (hkeep : ∀ b ∈ σ.live, (∃ q, ProveUninitReads tb m.dmem q ∧ InRange b.1 b.2 q) → b ∈ σ'.live)
-    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ r ∈ proveRo, Apart r.1 r.2 b.1 b.2)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → RoFresh b)
     (hown : ∀ q, ProveUninitReads tb m.dmem q → σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone)
     (hhole : HoleKept m m') :
     ProveStateUninit S' σ' T pool wp tb sc m' := by

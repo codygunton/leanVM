@@ -231,7 +231,7 @@ theorem hjt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
   · rw [inRange_iff (by omega)] at h
     omega
   · -- The table is read-only data `start` reads, so not the statics memory.
-    exact (he.sm _ h).2.2.2.2.1 (c.hjt, 64) (by unfold Ctx.hjt; simp [Start.startRo])
+    exact (he.sm _ h).2.2.2.2.1 (c.hjt, 64) (by unfold Ctx.hjt; simp [ProverX64V3Clmul.Shim.startRo])
       (inRange_of he.hintsJt.2.1 hi)
   · have : (c.m0.dmem.get? (c.hjt + BitVec.ofNat 64 i)).isSome := he.hintsJt.1 i hi
     unfold Unm at h

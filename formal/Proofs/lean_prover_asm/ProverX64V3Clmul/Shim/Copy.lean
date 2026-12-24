@@ -107,7 +107,7 @@ theorem base_not_buf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseR
 
 /-- A byte of the callees' stack is calm. -/
 theorem below_calm (he : EntryHyp c x R) {a : BitVec 64} (h : c.Below a) : c.Calm a :=
-  ⟨below_not_fresh he h, fun _ hl _ hi he' ↦ (held_got he hl hi).2.2 (he' ▸ h)⟩
+  ⟨below_not_fresh he h, fun _ hl _ hi he' ↦ (held_got he hl hi).2.2.1 (he' ▸ h)⟩
 
 /-- A byte of the buffer is calm. -/
 theorem buf_calm (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap a) : c.Calm a := by
