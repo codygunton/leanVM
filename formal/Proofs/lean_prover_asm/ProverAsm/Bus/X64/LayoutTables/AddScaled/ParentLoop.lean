@@ -326,7 +326,7 @@ theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         fun u hu => ?_, Clone.esAt_congr hs hv fun t ht => hoff _ _ (by omega) (by omega) (by omega)⟩
       obtain ⟨b, hb, hin⟩ := keyBuf_in kb1 (Clone.inRange_add hu)
       obtain ⟨hbl, hap⟩ := hhalves b (by simp [hb])
-      exact hout _ fun h => Clone.not_apart_of h hin hnw (worldM_nowrap hpre hWM hbl) hap
+      exact hout _ fun h => not_apart_of h hin hnw (worldM_nowrap hpre hWM hbl) hap
     have hegap' : EGap st'.data.dmem p.addr (p.edges.set i l) (i + 1) true := fun j hj => by
       have hj' : j < L + 1 := by simp at hj; omega
       have hsl : slot true (i + 1) j ≠ i + 1 ∧ slot true (i + 1) j ≤ L + 1 := by

@@ -163,7 +163,7 @@ theorem split_off (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
     · exact ⟨x, hP.mem_iff.mpr (List.mem_append_left _ hx), hr⟩
     · exact ⟨x, hP.mem_iff.mpr (List.mem_append_right _ (List.mem_append_right _ hx)), hr⟩
   refine ⟨(worldM_byte hpre hS hk0 hWM (.inr ⟨x, hbl x (List.mem_append_left _ hx), hr⟩)).2.2, fun hb => ?_⟩
-  exact Clone.not_apart_of hr hb (hbo.2 x (List.mem_append_left _ hx)) (hbo.2 _ (List.mem_append_right _ (List.mem_singleton_self _)))
+  exact not_apart_of hr hb (hbo.2 x (List.mem_append_left _ hx)) (hbo.2 _ (List.mem_append_right _ (List.mem_singleton_self _)))
     ((List.pairwise_append.mp hbo.1).2.2 x hx (b, 640) (List.mem_singleton_self _))
 
 /-- **The parent's and the new node's blocks**: the world's, apart. -/

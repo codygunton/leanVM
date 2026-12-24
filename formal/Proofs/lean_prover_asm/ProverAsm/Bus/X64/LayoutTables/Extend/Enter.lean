@@ -105,7 +105,7 @@ theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   have hlen : 0 < fs.length := List.length_pos_iff.mpr hne
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .lit 0) (e32 := slotS) rfl rfl rfl rfl
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
-    ⟨(df_leaf hm).trans hdf, hlen, rfl, ?_, ?_, b', [], ?_, hH', ?_⟩
+    ⟨(df_leaf hm).trans hdf, hlen, rfl, ?_, ?_, b', [], ?_, hH', ?_, TreeHts.nil⟩
   · show (A.envAt k g st.data).load 1 16 8 = _
     rw [h16, Nat.add_zero]
   · show e34.eval (A.envAt k g st.data) = _
@@ -141,7 +141,7 @@ theorem start_done (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   subst hnil
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
-    ⟨(df_leaf hm).trans hdf, ?_, b', [], hH', ⟨rfl, fun i hi => absurd hi (by simp)⟩⟩
+    ⟨(df_leaf hm).trans hdf, ?_, b', [], hH', ⟨rfl, fun i hi => absurd hi (by simp)⟩, TreeHts.nil⟩
   show (A.envAt k g st.data).load 1 16 8 = _
   rw [h16, List.length_nil, Nat.add_zero]
 

@@ -56,6 +56,12 @@ def FlushesConstsAt (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (
       (∀ b ∈ areas, Statement.ApartTables b.1 b.2 ts) ∧
       ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
 
+/-- `FlushesConstsAt` apart from fewer areas. -/
+theorem FlushesConstsAt.sub {σ : RtState} {S : Nat} {areas areas' : List (BitVec 64 × Nat)} {m : MachineData}
+    (h : FlushesConstsAt σ S areas m) (hs : ∀ r ∈ areas', r ∈ areas) : FlushesConstsAt σ S areas' m :=
+  ⟨fun c hc => ⟨(h.1 c hc).1, (h.1 c hc).2.1, fun r hr => (h.1 c hc).2.2.1 r (hs r hr), (h.1 c hc).2.2.2⟩,
+    fun ts hts => ⟨(h.2 ts hts).1, fun b hb => (h.2 ts hts).2.1 b (hs b hb), (h.2 ts hts).2.2⟩⟩
+
 /-- A `Flushes` at `a`: `push` with buffer `bP` and `lP` rows, `pull` with buffer `bL` and `lL` rows, each
 buffer's block below `2^63` bytes and live. -/
 def SelfAt (σ : RtState) (d : DataMem) (a : BitVec 64) (bP bL : Buf) (lP lL : Nat) : Prop :=
@@ -202,13 +208,16 @@ section
 variable [Kraken.Labels]
 
 /-- `Flushes::memory_cols(&mut self, address, count, columns)`'s precondition: as `MemoryPre`, with RSI the address,
-RDX `count`, RCX and R8 the slice `columns` (`cs`). -/
+RDX `count`, RCX and R8 the slice `columns` (`cs`), one to three of them. The pinned assembly reads `columns[0]`
+with no test of the length (`movq (%r12), %r14`), builds limb 1 only when the length is at least 2
+(`cmpq $2, %r13; jb .LBB1194_25`) and limb 2 only when it is 3 (`cmpq $3, %r13; jne .LBB1194_35`). -/
 def MemoryColsPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fA : FormRs)
     (tA : Option Node) (cs : List Nat) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .rsi, 24), (reg m .rcx, 8 * cs.length)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ FormAt m.dmem (reg m .rsi) fA tA ∧
     HeightsAt m.dmem (reg m .rsi) 1 H ∧ NatsAt m.dmem (reg m .rcx) cs ∧ (reg m .r8).toNat = cs.length ∧
+    0 < cs.length ∧ cs.length ≤ 3 ∧
     ArgsOk σ S bP bL rs (formBlocks tA) m ∧ FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
 
 /-- `memory_cols`' postcondition: `RowsPost` with the row `memory_cols` appends, the address's tree freed. -/
@@ -242,14 +251,18 @@ variable [Kraken.Labels]
 
 /-- `Flushes::bytecode(&mut self, pc, count, opcode, operands)`'s precondition: as `MemoryPre`, with RSI `pc`, RDX
 `count`, RCX `opcode`, R8 the 24 bytes of the `Vec<Form>` `operands` moved in, holding `ops` in the blocks `so`,
-each operand's height at most `H`. -/
+each operand nonempty and of height at most `H`. The code passes `[constant(gpow(opcode))] ++ operands`, cloned by
+`concat`, to `counted` as its suffix, whose heights `counted` reads: `spec_extend` (`.LBB1200_9`/`_10`) gives an
+empty form's clone a stale height word, so only a nonempty operand's height carries. Every caller passes `col` and
+`constant` forms (`Model/Layout/Verifier/Tables.lean`), each one term. The constants (`FlushesConstsAt`) are apart
+from the operands' blocks too: the code reads them after it frees the operands. -/
 def BytecodePre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (ops : List FormRs)
     (so : FormsShape) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .r8, 24)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ FormsAt m.dmem (reg m .r8) ops so ∧
-    HeightsAt m.dmem so.buf.ptr ops.length H ∧ ArgsOk σ S bP bL rs so.blocks m ∧
-    FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
+    (∀ f ∈ ops, f.terms ≠ []) ∧ HeightsAt m.dmem so.buf.ptr ops.length H ∧ ArgsOk σ S bP bL rs so.blocks m ∧
+    FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24 ++ so.blocks) m
 
 /-- `bytecode`'s postcondition: `RowsPost` with the row `bytecode` appends, the operands' vector freed. -/
 def BytecodePost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (ops : List FormRs)
@@ -262,10 +275,11 @@ end
 section
 variable [Host]
 
-/-- **`Flushes::bytecode`'s contract**: a failed allocation ends at a stop entry. -/
+/-- **`Flushes::bytecode`'s contract**, its operands of height `0` (every caller's are `col` and `constant` leaves):
+a failed allocation ends at a stop entry. -/
 def BytecodeSpec (rt : Runtime) (Sr : Nat) : Prop :=
-  ∀ S H σ bP bL lP lL ops so, bytecodeStack Sr H ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
-    (BytecodePre rt S H σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
+  ∀ S σ bP bL lP lL ops so, bytecodeStack Sr 0 ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
+    (BytecodePre rt S 0 σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
 
 end
 

@@ -209,7 +209,7 @@ theorem hg_of {g'' : Nat → BitVec 64} {H : Node} {j : Nat} (hL : H.keys.length
 /-- A byte of a block apart from the half's is not in the half's slots from `32`. -/
 theorem dst_out1 {H Y q : BitVec 64} {m j L : Nat} (hL : L ≤ 6) (hj : j ≤ L) (hnwH : NoWrap H 640) (hnwY : NoWrap Y m)
     (hap : Apart Y m H 640) (hq : InRange Y m q) : ¬InRange (off H (32 + 24 * j)) (24 * (L - j)) q := fun hr =>
-  Clone.not_apart_of hq (Clone.inRange_sub hr (by omega) (by decide)) hnwY hnwH hap
+  not_apart_of hq (Clone.inRange_sub hr (by omega) (by decide)) hnwY hnwH hap
 
 /-- A byte of the half's from `176` is not in its slots from `32`. -/
 theorem dst_out2 {H : BitVec 64} {j L o : Nat} (hL : L ≤ 6) (hj : j ≤ L) (ho : 176 ≤ o) (ho' : o < 640) :

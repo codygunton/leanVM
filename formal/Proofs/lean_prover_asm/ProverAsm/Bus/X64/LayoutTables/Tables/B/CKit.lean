@@ -151,7 +151,7 @@ theorem g_memoryL (hmem : MemorySpec rt Sr) {H : Nat} (hSr : memoryStack Sr H + 
       st1.data
     unfold MemoryPre
     rw [hrdi1, hrsi1, hrcx1]
-    exact ⟨hE, hSelf, hfA, hslice, hHa, hHv, hArgs, hCon⟩
+    exact ⟨hE, hSelf, hfA, hslice, hHa, hHv, hArgs, hCon.sub fun r hr => List.mem_append_left _ hr⟩
   · -- `memory`'s postcondition, its row
     simp only [MemoryPost, hrdx, hrdi1] at hq
     exact hq

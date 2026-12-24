@@ -164,7 +164,7 @@ theorem apart_bytes {A B : List (BitVec 64 × Nat)}
     (hpw : (A ++ B).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) (hnw : ∀ b ∈ A ++ B, NoWrap b.1 b.2)
     {p : BitVec 64} (hA : InRegions A p) : ¬InRegions B p := fun ⟨y, hy, h2⟩ => by
   obtain ⟨x, hx, h1⟩ := hA
-  exact Clone.not_apart_of h1 h2 (hnw x (List.mem_append_left _ hx)) (hnw y (List.mem_append_right _ hy))
+  exact not_apart_of h1 h2 (hnw x (List.mem_append_left _ hx)) (hnw y (List.mem_append_right _ hy))
     ((List.pairwise_append.mp hpw).2.2 x hx y hy)
 
 section
@@ -322,7 +322,7 @@ theorem up_parent (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
       rcases List.mem_append.mp hy with hy | hy
       · exact (List.pairwise_append.mp (List.pairwise_append.mp (List.pairwise_append.mp hpw).1).1).2.2 b hb y hy
       · exact (List.pairwise_append.mp hpw).2.2 b (by simp [hb]) y hy
-    exact Clone.not_apart_of hq' hq (hnw b (by simp [hb])) (hnw y (by
+    exact not_apart_of hq' hq (hnw b (by simp [hb])) (hnw y (by
       rcases List.mem_append.mp hy with hy | hy <;> simp [hy])) hap
   refine nodeAt_setEdge hi hn0 hbo hnl hla hs1 fun q hq => ?_
   have hnT : ¬InRegions (formBlocks (some T)) q → ¬InRegions ((Node.mk a ks es).setEdge i o).blocks q :=

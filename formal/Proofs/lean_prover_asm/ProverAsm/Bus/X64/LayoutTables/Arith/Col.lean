@@ -66,7 +66,7 @@ theorem c3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 688 ≤ 
     (by decide) (fun _ q hq => by cases hq) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf hrdi => colPreA h hC hSr hrsp hk0 hrt hkm hdf (by omega) (by omega) hrdi
       hrdx.le)
-    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, _, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
     (Q := GA 15) fun _ => hF.2.1) fun _ h => h
   have hrdi : reg st1.data .rdi = frB 688 m0 + BitVec.ofNat 64 144 := (hm.regs .rdi _ hr2).trans (hstd.ptr 144)
   rw [hrsi, hrdx, hrdi] at hform
