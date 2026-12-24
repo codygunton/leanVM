@@ -9,7 +9,7 @@ At the placement loop's head (`cL2`) at pair `t` of `placedOrder` (`XL2 t`) the 
 176, the pairs' end at 177, and the windows in memory `carve`'s on the first `t` pairs (`CarveAt`). At the
 placements' end (`c1038`, `XEnd`) the pairs are freed and the windows `carve`'s on all of them.
 
-- `CarveAt`, `XL2`, `XEnd`, `Blks.sub`, `Blks.keep'`, `X919.congr`, `X907.pairsB`, `ne_of_apart`;
+- `CarveAt`, `XL2`, `XEnd`, `Blks.sub`, `Blks.keep'`, `X919.congr`, `X907.pairsB`;
 - `sortEnd_eval`: the pairs' end; `edge_parts`: a leaf's edge;
 - `hregLo`: a region of a cut of the windows below `rD + 3`, the start's bytes or one of the `Vec`s' buffers;
 - `cWinV12_cL2`: the windows' last turn on to the placement loop, with pairs;
@@ -293,12 +293,6 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     simp
   · rw [hlow 173 (by omega), hlow 95 (by omega)]
     exact winsAt_init hwins
-
-omit [Host] in
-/-- A block of some byte apart from another is not it. -/
-theorem ne_of_apart {x y : BitVec 64 × Nat} (hx : 0 < x.2) (h : BlockApart x y) : x ≠ y := by
-  rintro rfl
-  exact h x.1 (by unfold InRange; simpa using hx) (by unfold InRange; simpa using hx)
 
 /-- `Blks` across a step that keeps the blocks handed out and `TABLES`' buffers, each block still live. -/
 theorem Blks.keep' {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
