@@ -22,6 +22,8 @@ callee's label (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, 
   `RtPost` frame a call that may write the runtime's memory.
 - The stop entries: `stopEntries` lists the panic and abort entries, from which control never comes
   back to the caller, and `SpecOrStop` is a contract whose run may end at one of them.
+- The allocation failure's entries (namespace `ProverAsm.Statement`): `allocFailureEntries`, and
+  `AtAllocFailure`, the machine at one of them.
 -/
 
 namespace ProverAsm.Runtime
@@ -266,3 +268,26 @@ def SpecOrStop [Host] (entry : Int64) (P : MachineData → Prop)
 end
 
 end ProverAsm.Runtime
+
+namespace ProverAsm.Statement
+
+open NativeRustcX64
+
+@[expose] public section
+
+/-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
+allocation error handler, `rust_oom`, and `raw_vec::handle_error`, which a failed growth of a
+`Vec` reaches. -/
+def allocFailureEntries : List Label := [
+    "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
+    "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler",
+    "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom",
+    "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"]
+
+/-- The machine is at an allocation failure's entry. -/
+def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
+  ∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l
+
+end
+
+end ProverAsm.Statement

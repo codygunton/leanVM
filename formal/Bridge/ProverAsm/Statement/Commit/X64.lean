@@ -5,7 +5,6 @@ public import Bridge.ProverAsm.Statement.Transcript.X64
 public import Bridge.ProverAsm.Statement.Runtime
 public import Bridge.ProverAsm.Statement.Tables
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
-public import Bridge.ProverAsm.Statement.Prove
 public import Spec.Prover.Prove
 
 /-!
@@ -1451,10 +1450,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
     (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
-    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧
-    ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    ProverAsm.Runtime.WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
-    TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     2 * (proof.length + 24) ≤ 2 ^ 63
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
