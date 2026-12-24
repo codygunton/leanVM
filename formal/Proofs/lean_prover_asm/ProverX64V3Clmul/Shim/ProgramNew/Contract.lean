@@ -67,6 +67,22 @@ def compiledDropLabel : Label :=
 def programNewE (prog : List Op) : Except Nat (Array Nat) :=
   (ProverAsm.Model.Shim.programNew prog).run' []
 
+/-- **`Program::new` succeeds only on a power of two of at most `2^30` instructions**, the stacked
+bytecode `2^BUS_BITS` words per instruction (`Bytecode::new`'s length check,
+`ProverAsm.Model.Shim.programNew_ok_len`): what refutes `log2_strict_usize`'s panic on the program's
+length downstream. -/
+theorem programNewE_ok_len {prog : List Op} {s : Array Nat} (h : programNewE prog = .ok s) :
+    prog.length.isPowerOfTwo ∧ prog.length ≤ 2 ^ 30 ∧
+      s.size = prog.length <<< ProverAsm.Model.Shim.busBits := by
+  unfold programNewE at h
+  rw [StateT.run'_eq] at h
+  cases hr : (ProverAsm.Model.Shim.programNew prog).run [] with
+  | error e => rw [hr] at h; cases h
+  | ok p =>
+    rw [hr] at h
+    cases h
+    exact ProverAsm.Model.Shim.programNew_ok_len hr
+
 /-- `VerifierError::BytecodeShape`'s discriminant, word `1` of a failed result. -/
 def bytecodeShape : Nat := 24
 
