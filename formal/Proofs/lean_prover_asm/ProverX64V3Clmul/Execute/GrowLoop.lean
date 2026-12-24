@@ -206,7 +206,7 @@ theorem head_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcallo
     H.len, H.more, fun p hp ↦ hal.1.1.2 _ (c1.fr.1 p hp), ?_⟩
   by_cases hp0 : reg st2.data .rax = 0
   · exact .inl hp0
-  · rcases hal.2 with ⟨h0', -⟩ | ⟨-, hh, -, hl⟩
+  · rcases hal.2.1 with ⟨h0', -⟩ | ⟨-, hh, -, hl⟩
     · exact absurd h0' hp0
     · rw [hn] at hh hl
       have hz' := (hz hp0).2
@@ -361,7 +361,7 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
     have hdf3 : st1.data.df = false := hm.df.trans C.df
     refine call_leafS (env := postEnv k m0 st.data) (Stp := AtStop) hpc (hgrow σ hv)
       (c3.growOnePre h hr3 hrdi3 hdf3) (fun st4 hpc4 hrsp4 hpost ↦ ?_) fun st' hs ↦ .done _ (.inl hs)
-    obtain ⟨σ', h', hrt, hhdr, hcapEq, hcap, -, hlive, hcopy, hl, hmv, hown, -, hdf4⟩ := hpost
+    obtain ⟨σ', h', hrt, hhdr, hcapEq, hcap, -, hlive, hcopy, hl, hmv, hown, -, -, hdf4⟩ := hpost
     rw [hrdi3] at hrt hhdr hown
     have c4 := c3.regrow h hr3 hrt hhdr (by rw [hcapEq]; omega) hcap hlive hcopy hl hmv hown
     have hreg : ∀ r, calleeSaved r = true → reg st4.data r = reg st1.data r := fun r hr ↦

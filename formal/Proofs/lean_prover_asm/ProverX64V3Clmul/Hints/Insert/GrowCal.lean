@@ -247,7 +247,7 @@ theorem cal_edge (hcal : CallocSpec rt S) {g : Nat → BitVec 64} {st st1 : Mach
     ok_w14_C fun st2 ⟨hcp, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩
   obtain ⟨σ', hal, hzr⟩ := hcp
   rw [hrdi, hrsi, Nat.mul_one] at hal hzr
-  obtain ⟨hpost, hcase⟩ := hal
+  obtain ⟨hpost, hcase, hhkC⟩ := hal
   refine ⟨gc_eff rfl (by decide) hB h5 gc1 ha hr1 hpost (fun _ h ↦ h.elim) (fun _ _ _ _ _ _ h ↦ h),
     (fun c hcp ↦ by cases hcp), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
     (fun q hq ↦ by cases hq), fun a h ↦ ?_, ?_⟩
@@ -284,7 +284,7 @@ theorem cal_edge (hcal : CallocSpec rt S) {g : Nat → BitVec 64} {st st1 : Mach
       fun q hq ↦ gc_keep gc1 ha hr1 hpost hq id
     have hIB : indexBytes = 56 := rfl
     have G := z.gc.geo
-    refine ⟨gc_after gc1 ha hr1 hpost hdf2 (fun _ h ↦ h.elim) (fun x ↦ ?_) ?_
+    refine ⟨gc_after (hh := hhkC) gc1 ha hr1 hpost hdf2 (fun _ h ↦ h.elim) (fun x ↦ ?_) ?_
         (gc_no_after gc1 ha hpost fun _ _ h ↦ h) (fun q hq ↦ ?_) ?_
         (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (fun _ _ h ↦ h),
       fun i hi ↦ SlotAt.of_agree (hz1 i hi) fun jj hjj ↦ hkeep _ (.inr ⟨_, List.mem_cons_self ..,

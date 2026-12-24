@@ -126,6 +126,19 @@ def Saved [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
     (reg c.m0 savedRegs[i]).toNat) ∧
   WordAt d (c.R + 2440#64) 8 (wordOf c.m0.dmem (rspOf c.m0) 8)
 
+/-- The caller's objects: the result, the `Mem`, the `Run`, the Keccak steps' `Vec`. -/
+def objRegions [Kraken.Labels] (c : Ctx) : List Region :=
+  [(c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)]
+
+/-- **The bytes the call writes itself**: its stack (`scratch`), the objects, the live blocks
+`lv`. -/
+def Wable [Kraken.Labels] (c : Ctx) (lv : List Region) (p : BitVec 64) : Prop :=
+  scratch c.m0 (c.S + segRunFrame) p ∨ InRegions (objRegions c ++ lv) p
+
+/-- `p` is none of the runtime's GOT slots' bytes. -/
+def OffGot [Kraken.Labels] (p : BitVec 64) : Prop :=
+  ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i
+
 /-- **So far as the postcondition allows**: from `m0` and `σ0` to memory `d` and the runtime at `σ`,
 memory changed only in the runtime's memory, the scratch stack (the frame among it), the writes
 `W`, `TABLE`'s memory and unmapped bytes, and stays mapped; the runtime's invariant, its live
@@ -152,6 +165,26 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   /-- No live block on the call's stack (`SegRunPre.stackLive`): a block handed out since is off
   it (`Handed`). -/
   stackLive : StackOffLive σ (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8)
+  /-- The runtime's precondition for the call's stack (`SegRunPre.rt`, kept): what a callee's
+  `RtPre` at `R - 8` is built from. -/
+  rtPre : RtPre c.rt (c.S + segRunFrame) σ (c.virt d)
+  /-- A live block that is not the caller's is the call's own: not live at the entry, not one the
+  pool needs, apart from `TABLE` and from what the pool reads; so the call may free it. -/
+  fresh : ∀ b ∈ lv, (b ∉ c.bl0 → b ∉ c.σ0.live) ∧ ¬ c.E.needs (c.virt d) b ∧ OffTable tb [b] ∧
+    ∀ q, c.E.reads (c.virt d) q → ¬ InRange b.1 b.2 q
+  /-- The objects are off the call's stack (an entry fact). -/
+  objsOff : ∀ r ∈ objRegions c, Apart r.1 r.2 (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame))
+    (c.S + segRunFrame + 8)
+  /-- The objects are apart from every live block. -/
+  objsLive : ∀ r ∈ objRegions c, ∀ x ∈ σ.live, Apart r.1 r.2 x.1 x.2
+  /-- What the pool reads is data memory, neither the runtime's nor on the call's stack: a callee
+  keeps it. -/
+  reads : ∀ q, c.E.reads (c.virt d) q → ¬ σ.own q ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧
+    (d.get? q).isSome
+  /-- What the call writes itself (`Wable`) is data memory, not the runtime's, not `TABLE`'s, none
+  of the GOT slots, none the pool reads. -/
+  wOk : ∀ p, Wable c lv p → ¬ σ.own p ∧ ¬ TableMem tb p ∧ ¬ c.E.reads (c.virt d) p ∧ OffGot p ∧
+    (d.get? p).isSome
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
@@ -366,6 +399,24 @@ def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
   ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32 ∧
     ∀ x ∈ (p.start b).cursors, x < 2 ^ 64
 
+/-- **The objects hold `w` while the segments run and merge**: as `WalkMem.ObjsAt`, but the `Mem`
+held with the placeholder table (`MemHeld` of `gless`): the `Run` (`RunAt`, its streams' entries,
+its profile `None`, the `RowSet` at `48`), the `Vec<Lanes>`, the steps `es` (`Held`); `bl` the
+objects' blocks; the links' static empty group, if used, off the call's stack and the live blocks. -/
+def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
+    (w : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) : Prop :=
+  ∃ (hm : MemHdrs) (hs : VecHdr) (ent : Nat → BitVec 64 × Nat) (hc : VecHdr) (pcs : Nat)
+      (rh : List RowsHdr) (hk : VecHdr),
+    WalkMem.MemHeld σ d c.ma hm (gless w.1) tb ∧ RunAt d c.ra hs ent hc pcs w.2.1 ∧
+    (∀ i (hi : i < w.2.1.streams.size), c.K.Entries d (ent i) w.2.1.streams[i]) ∧
+    WordAt d (c.ra + 240#64) 8 (2 ^ 64 - 1) ∧ RowSetAt d (c.ra + 48#64) rh ∧
+    VecHdrAt d c.la hk w.2.2.size ∧
+    c.K.Held d (c.ra + 48#64) c.la es w.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧
+    bl = hm.blocks (gless w.1) ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++
+      hk.block lanesBytes ∧
+    EmptyGroupOk σ d c.ma
+      ((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live)
+
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
 `some w`); the `Mem` at `ma` holds `w`'s with the placeholder table (`MemHeld` of `gless`), the
@@ -409,8 +460,7 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s'
       (gs.take j) = some w ∧
     Fits w.1 w.2.1 (gs.drop j) ∧
-    (∃ hm, WalkMem.MemHeld σ st.data.dmem c.ma hm (gless w.1) tb ∧ hm.blocks (gless w.1) ⊆ bl) ∧
-    (∃ hs es hc pcs, RunAt st.data.dmem c.ra hs es hc pcs w.2.1) ∧
+    ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl ∧
     (∀ i (g : SegOut), gs[i]? = some g →
       let g' : SegOut := if i < j then (g.1, mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads)
         ((Pass.bs n c.threads).length - 1) 0 s' gs).getD i s'.1) g
@@ -430,6 +480,46 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
   disj : Disjoint (bl ++ own)
   /-- The frame (with the return address) and the caller's objects, apart from each other and
   from every block of `bl` and `own`, mapped. -/
+  objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
+      (c.la, 24)] ++ bl ++ own) ∧ Mapped st.data.dmem (c.R - 8#64) 2456 ∧
+    Mapped st.data.dmem c.ma memBytes ∧ Mapped st.data.dmem c.ra runBytes
+
+/-- **`AtFin` (3625, `.LBB485_567`)**: every output merged (`MergeHead`'s facts at `j = L`):
+`mergeAll` of all of `gs` to `some w`, each output `mergedSeg` with its heap and fixups
+(`SegRun.AtCut`, `finish`'s cut facts, beside); the g-power table taken (at `R + 1744`); the
+outputs' `Vec` (base at `24`, end at `104`, length at `16`, capacity at `192`); `finish` next. -/
+structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 3625 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
+  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
+  cut : ∃ it base L fx segBytes, SegRun.AtCut c.plan yp p (Pass.bs n c.threads) c.R it base c.ma
+    c.ra L c.threads fx segBytes st.data.dmem
+  model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (ob : BitVec 64)
+      (obl : Nat → List Region),
+    RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
+    gs.length = segmentCount n c.threads ∧ 0 < gs.length ∧
+    mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s'
+      gs = some w ∧
+    ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl ∧
+    (∀ i (g : SegOut), gs[i]? = some g →
+      let g' : SegOut := (g.1, mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads)
+        ((Pass.bs n c.threads).length - 1) 0 s' gs).getD i s'.1) g
+        (Nat.beq (i + 1) gs.length), g.2.2)
+      (∃ x : OutHdrs, OutAt st.data.dmem (slot ob i) x g') ∧
+      c.KS.Heap st.data.dmem (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1
+        g'.2.2 (obl i) ∧
+      ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
+    WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
+    WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
+    WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧
+    WordAt st.data.dmem (c.R + 192#64) 8 gs.length
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  disj : Disjoint (bl ++ own)
   objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl ++ own) ∧ Mapped st.data.dmem (c.R - 8#64) 2456 ∧
     Mapped st.data.dmem c.ma memBytes ∧ Mapped st.data.dmem c.ra runBytes
@@ -456,7 +546,8 @@ structure Fail [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
 
 /-- **`Tail` (4693, `.LBB485_756`)**: the dispatch is over, merged (EBP `1`, the objects holding
-the merged and finished state `w` with the segments' steps `es''` appended, `Again` next) or not
+the merged and finished state `w` with the placeholder table (`ObjsHeld`), the real one at
+`R + 1744` (`table`), with the segments' steps `es''` appended, `Again` next) or not
 (EBP `0`, `Ret` with `Ok(false)` next). -/
 structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
@@ -466,9 +557,12 @@ structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   slots : ∃ it, HeadSlots c it st.data.dmem
   out : (reg st.data .rbp = 0 ∧ Failed c p n yp) ∨
     (reg st.data .rbp = 1 ∧ ∃ w es'', ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
-      (Pass.bs n c.threads) yp (some w) ∧ WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la w
+      (Pass.bs n c.threads) yp (some w) ∧ ObjsHeld c σ tb st.data.dmem w
         (c.es0 ++ es' ++ es'') bl)
   table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
+  /-- The outputs' `Vec`'s capacity (at `192`) and buffer (at `24`), which the tail frees. -/
+  outs : ∃ (cap : Nat) (ob : BitVec 64), WordAt st.data.dmem (c.R + 192#64) 8 cap ∧
+    WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧ (cap ≠ 0 → (ob, outBytes * cap) ∈ own)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
 
 /-- **`Ret` (4843, `.LBB485_786`)**: the epilogue next; the result written for the model's end `r`

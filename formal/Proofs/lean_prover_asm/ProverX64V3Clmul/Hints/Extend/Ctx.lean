@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Hints.Extend.Ops
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Hints.IndexNew
+public import ProverX64V3Clmul.Hints.Hole
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Model.Hints.Equiv
 
@@ -100,6 +101,7 @@ structure Carry (c : Call) (σ : RtState) (h : GPowHdr) (t : GPow) (d : MachineD
   own : NotOwned σ [(c.a, gpowBytes)]
   swap : LiveSwap c.σ0 σ c.old (h.blocks t)
   fresh : ∀ b ∈ h.blocks t, ∀ j < b.2, FreshB c (b.1 + BitVec.ofNat 64 j)
+  hole : HoleKept c.m0 d
 
 end
 

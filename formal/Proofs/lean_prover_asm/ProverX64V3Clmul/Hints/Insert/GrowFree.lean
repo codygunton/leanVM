@@ -245,7 +245,7 @@ theorem tags_edge (hp : Placed code k) (hfree : FreeSpec rt S) {g : Nat → BitV
         (st'.data.dmem.get? a).isNone)
       ok_wC_F fun st2 ⟨⟨σ', hfp⟩, hdf2⟩ ↦ ?_) fun _ h ↦ .inr ⟨_, h⟩
     rw [hrdi] at hfp
-    rcases hfp with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
+    rcases hfp with ⟨⟨h0, -⟩ | ⟨-, hpost, hl⟩, hhkF⟩
     · exact absurd h0 (hpre1.2.2.1.2.2 _ hlive.1).2.2.1
     have hgT : ∀ q, InRegions (tblk g t :: nblk g t :: hc.blocks t.slots.size) q →
         InRange hc.tags t.slots.size q → InRegions (hc.blocks t.slots.size) q := fun q _ hq ↦
@@ -275,7 +275,7 @@ theorem tags_edge (hp : Placed code k) (hfree : FreeSpec rt S) {g : Nat → BitV
           (by rwa [List.append_nil] at h))
       · exact .inr (.inl h)
     · -- `FI` after the call.
-      refine ⟨h21, h58, h34, h37, gc_after gc1 ha hr1 hpost hdf2
+      refine ⟨h21, h58, h34, h37, gc_after (hh := hhkF) gc1 ha hr1 hpost hdf2
           (fun _ h ↦ .inr (.inr (.inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), h⟩)))
           (fun x ↦ ?_) (gc_live_after ha hpost (fun x hx ↦ ?_) fun x hx ↦ ?_)
           (gc_no_after gc1 ha hpost fun q hq hg ↦ ?_) (fun q ⟨x, hx, hq⟩ ↦ gc1.src q ⟨x, ?_, hq⟩)

@@ -64,9 +64,10 @@ def labs : List (Label × Nat) :=
 /-- The label regions' words: the GOT slots'. -/
 def labWords : List Write := gotWords 5 gotSyms
 
-/-- The read-only regions every cut has. (`TOPOLOGY`, region 12, is not: its `OnceLock`'s
-initialization, called at 1675, writes it.) -/
-def baseRo : List Nat := [2, 6, 7, 8, 9, 10, 11]
+/-- The read-only regions every cut has. (`TOPOLOGY`, region 12, among them: its `OnceLock`'s
+initialization, called at 1675, is not reached, its `Once` word being `0`, `TopologyAt`, from
+`Sofar.pool`.) -/
+def baseRo : List Nat := [2, 6, 7, 8, 9, 10, 11, 12]
 
 /-- The regions every cut has. -/
 def baseRs : List (Nat × Nat) :=
@@ -112,11 +113,9 @@ def spillAligned : List (Sym × Nat) :=
 the objects), whose bytes are the outer memory's complement (`Bridge`). -/
 def baseBorn : List Nat := [2, 6, 7, 8, 9, 10, 11, 12]
 
-/-- The writable regions, whole: every cut's dirty ranges; and `TOPOLOGY`, which the walks never
-write but `TOPOLOGY`'s initialization may (its bytes are outer memory, so the range costs the
-frame nothing). -/
+/-- The writable regions, whole: every cut's dirty ranges. -/
 def writable : List (Nat × Nat × Nat) :=
-  [(0, 0, frameSize + 8), (1, 0, 104), (3, 0, 768), (4, 0, 288), (5, 0, 24), (12, 0, 20)]
+  [(0, 0, frameSize + 8), (1, 0, 104), (3, 0, 768), (4, 0, 288), (5, 0, 24)]
 
 /-- A cut of part (a): directive `i`, RSP in the frame, the registers `regs`, the base's words and
 `words`, the base's regions and `rs` (from 13, all born), aliases `al`, read-only regions of its
