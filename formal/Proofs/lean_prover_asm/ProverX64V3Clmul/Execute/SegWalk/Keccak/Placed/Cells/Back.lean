@@ -192,10 +192,18 @@ theorem nextChk_lim {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
     {lim : List (Nat × Nat × Nat)} (h : nextChk σ A B p S lim = true) :
     edgeOk2 σ A B p S lim = true ∧ writesWithin S lim = true := by
   simp only [nextChk, Bool.and_eq_true] at h
-  refine ⟨h.1.1.1.1, ?_⟩
-  have h1 := h.1.1.1.1
+  refine ⟨h.1.1.1.1.1.1, ?_⟩
+  have h1 := h.1.1.1.1.1.1
   simp only [edgeOk2, Bool.and_eq_true] at h1
   exact h1.1.1.2
+
+omit [Host] in
+/-- A leaf checked by `nextChk`: RSP `R`, R15 kept. -/
+theorem nextChk_regs {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
+    {lim : List (Nat × Nat × Nat)} (h : nextChk σ A B p S lim = true) :
+    S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.var 15) := by
+  simp only [nextChk, Bool.and_eq_true, beq_iff_eq] at h
+  exact ⟨h.1.2, h.2⟩
 
 theorem gOf_nil {env : Env} : gOf [] env = env.vars := rfl
 
@@ -313,6 +321,278 @@ theorem fr_run (K : KOk k q) {g : Nat → BitVec 64} {st : MachineState}
   · rcases h with h | h
     · exact errX_goal h
     · exact .inr (.inr h)
+
+
+end
+
+/-! ## Values and words -/
+
+public section
+
+variable [Kraken.Labels]
+
+/-- **A frame pointer's value**: region `0`'s `o + 8`, the frame from `R - 8`. -/
+theorem ptrF {E : Env} {R : BitVec 64} (hb0 : E.base 0 = R - 8#64) (o : Nat) (i : Int)
+    (hi : i = ((o + 8 : Nat) : Int)) : (Sym.ptr 0 i).eval E = R + BitVec.ofNat 64 o := by
+  subst hi
+  show E.base 0 + BitVec.ofInt 64 ((o + 8 : Nat) : Int) = _
+  rw [hb0, BitVec.ofInt_natCast, FrameAddress.sub8_add _ _ (by omega), Nat.add_sub_cancel]
+
+theorem eval_not' {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) := rfl
+
+omit [Kraken.Labels] in
+/-- A value below `2^64` is its own `toNat` through `BitVec.ofNat 64`. -/
+theorem toNat_ofNat_lt {v : Nat} (h : v < 2 ^ 64) : (BitVec.ofNat 64 v).toNat = v := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+
+omit [Kraken.Labels] in
+theorem lt64 {v : Nat} (h : v < 2 ^ 40) : v < 2 ^ 64 := Nat.lt_of_lt_of_le h (by decide)
+
+omit [Kraken.Labels] in
+theorem p2564 : (256 : Nat) ^ 4 = 4294967296 := rfl
+
+omit [Kraken.Labels] in
+/-- `ones` is not a word below `2^63`. -/
+theorem ne_ones {x : BitVec 64} (h : x.toNat < 2 ^ 63) : x ≠ ones := fun he ↦ by
+  rw [he] at h
+  exact absurd h (by decide)
+
+omit [Kraken.Labels] in
+/-- Two words at the same bytes are equal. -/
+theorem wordAt_uniq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v)
+    (h' : WordAt d a n v') : v = v' := h.2.symm.trans h'.2
+
+omit [Kraken.Labels] in
+/-- **The error's ghosts** from the error `ExecError::new` wrote at `528` and the cut's words. -/
+theorem errG_of_new {d : DataMem} {R : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
+    {eb : List Region} (hN : NewErrAt d (R + 528#64) f pc eb) (h6 : WordAt d (R + 552#64) 4 6)
+    {g : Nat → BitVec 64} (w46 : WordAt d (R + 528#64) 8 (g 46).toNat)
+    (w55 : WordAt d (R + 536#64) 8 (g 55).toNat) (w57 : WordAt d (R + 552#64) 8 (g 57).toNat) :
+    ErrG g eb := by
+  obtain ⟨cap, ptr, hcap, hlt, hptr, hcase, -, -⟩ := hN
+  have e46 : cap = (g 46).toNat := wordAt_uniq hcap w46
+  have e55 : ptr = (g 55).toNat := by
+    rw [BitVec.add_assoc, show (528#64 : BitVec 64) + 8#64 = 536#64 from rfl] at hptr
+    exact wordAt_uniq hptr w55
+  subst e46 e55
+  refine ⟨hlt, ?_, ?_⟩
+  · rcases hcase with ⟨h0, rfl⟩ | ⟨h0, rfl⟩
+    · simp [h0]
+    · simp [h0]
+  · exact (wordAt_uniq h6 (wordAt_low4 w57)).symm
+
+end
+
+public section
+
+variable [Host] {k : Nat} {q : PC}
+
+open RC
+
+/-- **A word of a call leaf's state** (`callChk`'s `pw`, region `0` at `o + 8`) in memory. -/
+theorem pwW {A B : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : q.r.At k A Q g st) {S : SState} {d1 : MachineData}
+    (hm : Match (A.envAt k g st.data) S d1) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+    {resM : List (Nat × Nat × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
+    {pre : List (Reg64 × Sym)} {pw : List Write}
+    (hck : callChk σ res resM A B p S lim clim pre pw = true) {o n : Nat} {v : Sym}
+    (hw : (⟨0, o + 8, n, v⟩ : Write) ∈ pw) (hx : (v.eval (A.envAt k g st.data)).toNat < 256 ^ n) :
+    WordAt d1.dmem (q.r.c.R + BitVec.ofNat 64 o) n (v.eval (A.envAt k g st.data)).toNat :=
+  frame_word (RC.base_gh (k := k) hrs hA.p.1).1 hx fun i hi ↦ pw_bytes hm (pw_ok hck hw) i hi
+
+/-- **A temporary block apart from a runtime GOT slot**: its bytes are the piece's entry's outer
+memory or unmapped then, the slot's neither. -/
+theorem T_apart_got (P : q.r.Loc) {T : List Region} {d : MachineData} (S : q.St T d)
+    {b : Region} (hb : b ∈ T) {l : Label} (hl : l ∈ runtimeSyms) :
+    Apart b.1 b.2 (gotAddr l) 8 := by
+  obtain ⟨σ1, h1, tb1, hk', M, -, hTb⟩ := S
+  obtain ⟨hmap, hnw, hpos⟩ := M.mapped b (mem_L_of_T hb)
+  obtain ⟨hgw, hgnw, -, -, hgO⟩ := gotF_facts P hl
+  refine apart_of_bytes (x := b) (b := (gotAddr l, 8)) hnw hgnw hpos (Nat.succ_pos 7)
+    fun p hp hq ↦ ?_
+  obtain ⟨i, hi, rfl⟩ := addr_of_range ((inRange_toNat hgnw).1 hq).1 ((inRange_toNat hgnw).1 hq).2
+  rcases hTb b hb _ hp with hO | hU
+  · exact hgO i hi hO
+  · exact not_isNone_of_isSome (hgw.1 i hi) hU
+
+/-- **A cut's new region, a temporary block of the state** (`RC.fresh2_at`): `more` the earlier
+regions past the GOT slot, `free`'s GOT slot or other temporary blocks. -/
+theorem freshT (P : q.r.Loc) {B : Cut2} {more : List (Nat × Nat)} {j len : Nat}
+    (hrs : B.rs = rs0 ++ more ++ [(j, len)]) (h2ro : 2 ∈ B.ro)
+    (hborn : (3 + more.length) ∈ B.born) {g' : Nat → BitVec 64} (hg : q.r.Gh g')
+    {T : List Region} {d : MachineData} (S : q.St T d) (hT : (g' j, len) ∈ T)
+    (hM : ∀ x ∈ more, (x = (28, 8) ∧ g' 28 = gotAddr "free") ∨ Apart (g' j) len (g' x.1) x.2) :
+    Fresh2 q.r.m d q.r.O B g' (3 + more.length) := by
+  have S' := S
+  obtain ⟨σ1, h1, tb1, hk', M, -, hTb⟩ := S'
+  obtain ⟨hmap, hnw, -⟩ := M.mapped _ (mem_L_of_T hT)
+  refine RC.fresh2_at hrs h2ro hg hmap hnw (M.off.frame _ (mem_L_of_T hT))
+    (M.off.seg _ (mem_L_of_T hT) _ List.mem_cons_self)
+    (fun _ ↦ T_apart_got P S hT malloc_mem) (fun x hx ↦ ?_) (fun h ↦ absurd hborn h)
+    fun _ i hi ↦ (hTb _ hT _ (inRange_off0 hi)).imp_right Option.isNone_iff_eq_none.mp
+  rcases hM x hx with ⟨rfl, h28⟩ | h
+  · show Apart (g' j) len (g' 28) 8
+    rw [h28]
+    exact T_apart_got P S hT free_mem
+  · exact h
+
+end
+
+
+public section
+
+variable [Host] {k : Nat} {q : PC}
+
+/-! ## Leaf helpers -/
+
+/-- **A leaf at a cut**, no new ghost: `nextM` with the cut's ghosts. -/
+theorem nextM0 {r : RC} {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState} (hA : r.At k A Q g st) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
+    {p : Nat} {lim : List (Nat × Nat × Nat)} (hck : nextChk [] A B p S lim = true)
+    (hfr : Fresh2 r.m st'.data r.O B g p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
+      (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hQ : Q' g st'.data) : r.At k B Q' g st' :=
+  nextM hA hm hpc hck hfr hal hQ
+
+omit [Host] in
+/-- A cut without aliases. -/
+theorem alias_nil [Kraken.Labels] {B : Cut2} (h : B.aliases = []) {P : Sym × Nat × Int → Prop} :
+    ∀ q ∈ B.aliases, P q := fun _ hq ↦ by rw [h] at hq; cases hq
+
+omit [Host] in
+theorem eval_notB [Kraken.Labels] {env : Env} (b : SBool) :
+    (SBool.not b).eval env = !(b.eval env) := rfl
+
+/-- **Region `4` of a cut with the cells' block** (`(28, 8)` then `(47, 16)` past the base
+regions): the block of `T`. -/
+theorem h4_47 {r : RC} {A : Cut2} {more : List (Nat × Nat)}
+    (hrs : A.rs = rs0 ++ (28, 8) :: (47, 16) :: more) {g : Nat → BitVec 64} (hg : r.Gh g)
+    {d : MachineData} {T : List Region} (hT : (g 47, 16) ∈ T) :
+    ∀ b n, (A.envAt k g d).regions[4]? = some (b, n) → (b, n) ∈ T ∧ n = 16 := by
+  intro b n h
+  rw [RC.regions_gh (k := k) hrs hg] at h
+  simp only [List.map_cons, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨hT, rfl⟩
+
+/-- **A cut's regions past `3`, none**: region `4` absent. -/
+theorem h4_none {r : RC} {A : Cut2} (hrs : A.rs = rs0 ++ [(28, 8)]) {g : Nat → BitVec 64}
+    (hg : r.Gh g) {d : MachineData} {T : List Region} :
+    ∀ b n, (A.envAt k g d).regions[4]? = some (b, n) → (b, n) ∈ T ∧ n = 16 := by
+  intro b n h
+  rw [RC.regions_gh (k := k) hrs hg] at h
+  simp at h
+
+/-- **A stop leaf** at directive `i` (RSP `R`): the stop's `Eventually` there is the cells'
+end's. -/
+theorem stop_goal {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = rs0 ++ more)
+    {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : q.r.At k A Q g st) {S : SState} {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) S st1.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {i : Nat}
+    (hpc : st1.pc = Host.addrOf (k + i))
+    (hstop : ∀ m : MachineData, Mapped m.dmem (rspOf m - 8#64) 8 → NoWrap (rspOf m - 8#64) 8 →
+      Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩) :
+    Eventually (step1 Host.exe) (Goal k q) st1 := by
+  obtain ⟨d1, pc1⟩ := st1
+  change pc1 = _ at hpc
+  subst hpc
+  exact (RC.stop_at hA (RC.env_gh (k := k) hrs hA.p.1).1 hm hrsp hstop).mono
+    fun _ h ↦ .inr (.inr h)
+
+/-! ## At 7550 -/
+
+/-- **From 7550**: the prior words' block to 7823, or `handle_error` on null (10709). -/
+theorem mret2_run (K : KOk k q) {n : Nat} (hn : n = placedCells q.cc) {S0 : SState}
+    (hw : run code jt [10709, 7823] (mret2 n).i (mret2 n).S = some
+      [⟨[((SBool.cmp .eq .W64 (.bin .and .W64 (.var 54) (.var 54)) (.lit 0)).not, true)], S0,
+          .at 7823⟩,
+        ⟨[((SBool.cmp .eq .W64 (.bin .and .W64 (.var 54) (.var 54)) (.lit 0)).not, false)], S0,
+          .at 10709⟩])
+    (hck : chkR n S0 = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : q.r.At k (mret2 n) (QR q) g st) : Eventually (step1 Host.exe) (Goal k q) st := by
+  subst hn
+  obtain ⟨hg, -, h28, h47, hle, hcells, hcase⟩ := hA.p
+  have hrs : (mret2 (placedCells q.cc)).rs = rs0 ++ [(28, 8), (47, 16)] := rfl
+  obtain ⟨hrsp, hr15⟩ := nextChk_regs hck
+  obtain ⟨-, hwl⟩ := nextChk_lim hck
+  refine At2.walk K.placed hA hw ⟨trivial, trivial, trivial⟩
+    ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
+  · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+    rw [eval_notB, null_eval] at hc
+    have h54 : g 54 ≠ 0 := by simp at hc; exact hc
+    rcases hcase with ⟨h0, -⟩ | ⟨-, S1⟩
+    · exact absurd h0 h54
+    have S2 := St_leaf K.op hrs rfl hA S1 (h4_47 hrs hg List.mem_cons_self) hm hwl
+      (fun x hx ↦ hx) hrsp hr15
+    have S3 := S2
+    obtain ⟨σ1, h1, tb1, hk', M, -, -⟩ := S3
+    have hap : Apart (g 54) (16 * placedCells q.cc) (g 47) 16 :=
+      ((List.pairwise_cons.1 M.tempsDisj.2).1 _ List.mem_cons_self).symm
+    have hro : 2 ∈ (done (placedCells q.cc)).ro := List.mem_cons_self
+    have hborn : 3 + [(28, 8), (47, 16)].length ∈ (done (placedCells q.cc)).born := by
+      show (5 : Nat) ∈ ((List.range 3).map (3 + ·)).filter (fun j ↦ !([3] : List Nat).contains j)
+      decide
+    have hfr : Fresh2 q.r.m st1.data q.r.O (done (placedCells q.cc)) g 5 :=
+      freshT K.loc (B := done (placedCells q.cc)) (more := [(28, 8), (47, 16)]) rfl hro hborn hg
+        S2 (List.mem_cons_of_mem _ List.mem_cons_self) fun x hx ↦ by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact .inl ⟨rfl, h28⟩
+          · exact .inr hap
+    exact .done _ (done_goal K (nextM0 hA hm hpc hck hfr (alias_nil rfl)
+      (Q' := QD q) ⟨h28, h47, hle, hcells, h54, S2⟩))
+  · obtain ⟨hm, -, hpc⟩ := hl
+    exact stop_goal hrs hA hm hrsp hpc fun m hmap hnw ↦ stop10709 K.placed hmap hnw
+
+/-! ## At 7535 -/
+
+/-- **From 7535**: the prior words' size (`capacity_overflow`, 9713, dead: `cap_cond`), then
+`malloc(16 n)`. -/
+theorem c2_run (K : KOk k q) {n : Nat} (hn : n = placedCells q.cc) {c : SBool} {S0 S1 : SState}
+    (hw : run code jt [9713] (c2 n).i (c2 n).S = some
+      [⟨[(c, true)], S0, .at 9713⟩, ⟨[(c, false)], S1, .call "malloc" 7550⟩])
+    (hc : ∀ env : Env, c.eval env = false) (hck : chkC n S1 = true)
+    (hR : ∀ g st, q.r.At k (mret2 n) (QR q) g st → Eventually (step1 Host.exe) (Goal k q) st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : q.r.At k (c2 n) (QC q) g st) :
+    Eventually (step1 Host.exe) (Goal k q) st := by
+  subst hn
+  obtain ⟨hg, -, h28, h47, hle, hcells, S0'⟩ := hA.p
+  have hrs : (c2 (placedCells q.cc)).rs = rs0 ++ [(28, 8), (47, 16)] := rfl
+  have hn3 := (placedCells_le q.cc).2
+  refine At2.walk K.placed hA hw ⟨trivial, rfl, trivial⟩
+    ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
+  · obtain ⟨-, ⟨hc1, -⟩, -⟩ := hl
+    rw [hc] at hc1
+    simp at hc1
+  obtain ⟨hm, -, hpc⟩ := hl
+  have hrdi : (reg st1.data .rdi).toNat = 16 * placedCells q.cc := by
+    show (st1.data.regs.get64 .rdi).toNat = _
+    rw [hm.regs .rdi _ (pre_reg (v := .lit (16 * placedCells q.cc)) hck (by simp))]
+    exact toNat_ofNat_lt (Nat.lt_of_le_of_lt (show 16 * placedCells q.cc ≤ 48 by omega)
+      (by decide))
+  refine (malloc_call (q := q) K.op K.callees.row.malloc K.loc (A := c2 (placedCells q.cc))
+    (B := mret2 (placedCells q.cc)) (more := [(47, 16)]) rfl rfl hA h28
+    (fun p hp ↦ by rw [List.mem_singleton.1 hp]; exact List.mem_singleton_self _)
+    (h4_47 hrs hg (List.mem_singleton_self _)) S0' hm hpc rfl hck (fun x hx ↦ hx)
+    (pre_reg hck (by simp)) rfl (by have := (placedCells_le q.cc).1; omega) hrdi
+    (Q' := QR q) fun st2 h ↦ ?_).bind fun st2 h ↦ ?_
+  · have keep : ∀ j, j ≠ 54 → gC [] [(.rax, 54)] [] ((c2 (placedCells q.cc)).envAt k g st.data)
+        st2.data j = g j := fun j hj ↦ gC_keepM rfl (by simp [exOf]; omega)
+    have g54 : gC [] [(.rax, 54)] [] ((c2 (placedCells q.cc)).envAt k g st.data) st2.data 54 =
+        reg st2.data .rax := rfl
+    refine ⟨by rw [keep 28 (by decide)]; exact h28, by rw [keep 47 (by decide)]; exact h47, hle,
+      fun i hi ↦ by rw [keep (50 + i) (by omega)]; exact hcells i hi, ?_⟩
+    rw [g54, keep 47 (by decide)]
+    rcases h with ⟨h0, S2⟩ | ⟨h0, S2⟩
+    · exact .inl ⟨h0, S2⟩
+    · exact .inr ⟨h0, S2⟩
+  · rcases h with h | h
+    · exact hR _ _ h
+    · exact .done _ (.inr (.inr h))
 
 end
 

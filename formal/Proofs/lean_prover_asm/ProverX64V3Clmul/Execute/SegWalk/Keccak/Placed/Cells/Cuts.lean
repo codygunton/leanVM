@@ -154,11 +154,13 @@ def limF : List (Nat × Nat × Nat) := (0, 0, 8) :: dK
 def limB : List (Nat × Nat × Nat) := limF ++ [(4, 0, 16)]
 
 /-- **A leaf to the cut `B`** under `σ`, its new regions from `p`, its writes in `lim`: the edge,
-the frame's, the segment's and the GOT slot's ranges covered, the others born, `Gh` kept. -/
+the frame's, the segment's and the GOT slot's ranges covered, the others born, `Gh` kept; RSP `R`
+and R15 kept. -/
 def nextChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState)
     (lim : List (Nat × Nat × Nat)) : Bool :=
   edgeOk2 σ A B p S lim && (low (A.dirty ++ lim)).all (covered σ [] A B) &&
-    highBorn A (A.dirty ++ lim) && [17, 20, 27, 33].all (fun j ↦ σ.lookup j == none) && B.bounds.isEmpty
+    highBorn A (A.dirty ++ lim) && [17, 20, 27, 33].all (fun j ↦ σ.lookup j == none) &&
+    B.bounds.isEmpty && S.reg .rsp == some (.ptr 0 8) && S.reg .r15 == some (.var 15)
 
 /-- **A call leaf to the cut `B`**: `callOk2` with the results `res`, `resM`, the callee's ranges
 `clim`, the arguments `pre` and the words `pw` at the call; the ranges covered, the others born,

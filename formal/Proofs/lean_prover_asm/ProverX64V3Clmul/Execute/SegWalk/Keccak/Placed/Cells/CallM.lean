@@ -117,7 +117,7 @@ theorem nextM {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     r.At k B Q' (gOf σ (A.envAt k g st.data)) st' := by
   simp only [nextChk, Bool.and_eq_true, List.isEmpty_iff] at hck
-  obtain ⟨⟨⟨⟨hok, hcov⟩, hhi⟩, hσ⟩, hbd⟩ := hck
+  obtain ⟨⟨⟨⟨⟨⟨hok, hcov⟩, hhi⟩, hσ⟩, hbd⟩, -⟩, -⟩ := hck
   exact RC.next hA hm hpc hok hcov hhi hσ hfr hal hbd hQ
 
 end
