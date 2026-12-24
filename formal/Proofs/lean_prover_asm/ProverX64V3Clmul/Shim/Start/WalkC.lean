@@ -143,7 +143,7 @@ theorem stepC56 (h : SHyp c) (hp : Placed code c.k)
       (by show ¬ r < 6; omega)) hm hpc (lim := dirty0) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) rfl (σs := []) (res := []) (resM := vrM)
       (by decide +kernel) (by decide) rfl rfl (by decide +kernel)
-      fun d2 new hb2 hfr hblk hout ↦ ?_).bind fun s2 h2 ↦ kV _ s2 h2
+      fun d2 new hb2 hfr hblk _ hout ↦ ?_).bind fun s2 h2 ↦ kV _ s2 h2
   have hgk : ∀ k, k ≠ 120 → k ≠ 121 → k ≠ 122 → gC [] [] vrM (c56.envAt c.k g s.data) d2 k = g k :=
     fun k h1 h2 h3 ↦ by rw [gCsv rfl (by simp [vrM, h1.symm, h2.symm, h3.symm])]; rfl
   have hw : ∀ k o, (0, o, k) ∈ vrM → gC [] [] vrM (c56.envAt c.k g s.data) d2 k =
