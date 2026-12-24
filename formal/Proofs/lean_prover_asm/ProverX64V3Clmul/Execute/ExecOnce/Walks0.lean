@@ -106,7 +106,7 @@ theorem ok_errNew : callOk2 [] [] [] errNew errRet 10 wErrNew.S0 lim0 [(1, 8, 11
   decide +kernel
 
 /-- The leaf before the return writes the frame and the result's first word. -/
-def limR : List (Nat × Nat × Nat) := [(0, 0, frameSize), (1, 0, 8)]
+@[expose] def limR : List (Nat × Nat × Nat) := [(0, 0, frameSize), (1, 0, 8)]
 
 theorem ok_errRet : edgeOk2 [] errRet ret 10 wErrRet.S0 limR = true ∧
     (errRet.dirty ++ limR).all (covered [] [] errRet ret) = true ∧

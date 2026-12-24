@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Glue0
 public import ProverAsm.Model.Shim.Basic
+public import ProverX64V3Clmul.Hints.Words
 
 /-!
 # `execute_once` (x86-64): part P0's steps
@@ -928,14 +929,107 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
     ⟨fun st' h => ?_, trivial⟩
   all_goals (have hc := h.2.1; try simp only [CondsOk] at hc; trace_state; sorry)
 
+omit [Host] in
+/-- `ErrAtRes` reads `112` bytes from its address. -/
+theorem errAtRes_of_agree {a : BitVec 64} {e : ProverAsm.Model.Execute.ExecError} {d d' : DataMem}
+    {bl : List Region} (h : ErrAtRes a e d bl)
+    (hs : ∀ t < 112, d'.get? (a + BitVec.ofNat 64 t) = d.get? (a + BitVec.ofNat 64 t)) :
+    ErrAtRes a e d' bl := by
+  have hw : ∀ {o n v : Nat}, o + n ≤ 112 → WordAt d (a + BitVec.ofNat 64 o) n v →
+      WordAt d' (a + BitVec.ofNat 64 o) n v := fun {o n v} ho hw' => hw'.of_agree fun i hi => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hs _ (by omega)
+  obtain ⟨el, f, ⟨cap, ptr, h1, hcap, h2, heb, hf, hpc⟩, htag, hmsg⟩ := h
+  refine ⟨el, f, ⟨cap, ptr, ?_, hcap, hw (o := 8) (n := 8) (by decide) h2, heb, fun i hi => ?_,
+    hw (o := 96) (n := 4) (by decide) hpc⟩, htag, ?_⟩
+  · have := hw (o := 0) (n := 8) (by decide) (by rw [BitVec.add_zero]; exact h1)
+    rwa [BitVec.add_zero] at this
+  · rw [hs _ (by unfold ProverX64V3Clmul.Execute.SegWalk.faultBytes at hi; omega)]
+    exact hf i hi
+  · revert hmsg
+    split
+    · rintro ⟨sb, ⟨cap', ptr', w1, hc', w2, heb'⟩, hbl⟩
+      have h40 : a + 32#64 + 8#64 = a + BitVec.ofNat 64 40 := by rw [BitVec.add_assoc]; rfl
+      refine ⟨sb, ⟨cap', ptr', hw (o := 32) (n := 8) (by decide) w1, hc', ?_, heb'⟩, hbl⟩
+      rw [h40] at w2 ⊢
+      exact hw (o := 40) (n := 8) (by decide) w2
+    · exact id
+
+/-- A byte of the result from `8` on is outside `errRet`'s writes (the frame, the result's first
+word). -/
+theorem res_out (he : Entry c) {g : Nat → BitVec 64} (h17 : g 17 = c.fr.base)
+    (hrdi : g Reg64.rdi.idx = c.res) {d : MachineData} {t : Nat} (h8 : 8 ≤ t) (ht : t < 296) :
+    ¬InLim (errRet.envAt k g d) limR (c.res + BitVec.ofNat 64 t) := by
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  have hnw : NoWrap c.res 296 := he.res.2.1
+  unfold NoWrap at hnw
+  have ha : (c.res + BitVec.ofNat 64 t).toNat = c.res.toNat + t := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := t) (by omega),
+      Nat.mod_eq_of_lt (by omega)]
+  simp only [limR, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl
+  · rw [env_region0 (more := []) (List.append_nil _).symm, Option.some.injEq, Prod.mk.injEq, h17] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hap := he.ok.area_frame he.res
+    have hF : c.fr.F = frameSize := rfl
+    unfold Apart at hap
+    dsimp only at h1 h2
+    rw [ha] at h1 h2
+    omega
+  · have hb' : (errRet.envAt k g d).regions[1]? = some (c.res, 296) := by
+      show (errRet.regions g)[1]? = _
+      rw [Cut.regions_get]
+      show some (g Reg64.rdi.idx, 296) = _
+      rw [hrdi]
+    rw [hb', Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    dsimp only at h1 h2
+    rw [ha] at h2
+    omega
+
 /-- **`errRet`'s step**: the return's cut, the result holding the error, which `Res` accepts. -/
 theorem errRet_step (hp : Placed code k) (he : Entry c) {Res : DataMem → List Region → Prop}
     (hres : ∀ d bl e, P0Err c e → ErrOut c e d bl → Res d bl)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errRet (PR c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c ret (PRet Res c) g' st') st := by
-  refine At2.walk hp hA wErrRet ⟨trivial, trivial⟩
-    ⟨fun st' h => ?_, trivial⟩
-  all_goals (have hc := h.2.1; try simp only [CondsOk] at hc; trace_state; sorry)
+  have hP : PR c g st.data := hA.p
+  obtain ⟨σ', bl, e, hrt, he0, hea⟩ := hP.rt
+  obtain ⟨hok, hcv, hwr⟩ := ok_errRet
+  refine At2.walk hp hA wErrRet ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hm : Match (errRet.envAt k g st.data) wErrRet.S0 st'.data := hm
+  have hpc : st'.pc = Host.addrOf (k + ret.i) := hpc
+  have hW := edgeOk2_within hok
+  have h17 : g 17 = c.fr.base := hA.fixed.base_eq.trans rfl
+  have hrdi : g Reg64.rdi.idx = c.res := hA.fixed.regs .rdi
+  have hb1 : (errRet.envAt k g st.data).regions[1]? = some (c.res, 296) := by
+    show (errRet.regions g)[1]? = _
+    rw [Cut.regions_get]
+    show some (g Reg64.rdi.idx, 296) = _
+    rw [hrdi]
+  have hw0 : WordAt st'.data.dmem c.res 8 (2 ^ 64 - 2) := by
+    have h := ProverX64V3Clmul.Hints.wordAt_of_kword (hm.bytesAt_write hb1 (o := 0) (n := 8) (by decide) hwr)
+    rw [BitVec.add_zero] at h
+    exact h
+  have hs := hm.sameOutside_within hA.wf hW
+  have hea' : ErrAtRes (c.res + 8#64) e st'.data.dmem bl := errAtRes_of_agree hea fun t ht => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hs _ (res_out he h17 hrdi (by omega) (by omega))
+  have hrt' : c.fr.RtNow σ' bl st'.data := by
+    refine rtNow_leaf hA hrt hm hW fun q hq b n hb => ?_
+    simp only [limR, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact frame_writes he rfl hA hrt _ (List.mem_singleton_self _) b n hb
+    · rw [hb1, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      refine ⟨by decide, fun i hi => ⟨Fr.not_own_clean hrt.own (he.ok.clean_of_area he.res) hi,
+        fun ⟨l, hl, j, hj, heq⟩ => he.resGot l hl j hj ?_⟩⟩
+      rw [← heq]
+      show ((c.res + BitVec.ofNat 64 i) - c.res).toNat < 296
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      omega
+  exact .done _ ⟨_, At2.next hA hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq)
+    (fun q hq => by cases hq) (covered_cov (fun _ _ => rfl) hcv fun _ h => h)
+    ⟨hm.df.trans hP.df, σ', bl, hrt', hres _ bl e he0 ⟨hw0, hea'⟩⟩⟩
 
 /-- **The return**: `ret` to the caller, RSP 8 above the entry's, the callee-saved registers kept,
 memory changed only in the frame, the result, the `Vec`, the heap and the outer memory, the facts of
