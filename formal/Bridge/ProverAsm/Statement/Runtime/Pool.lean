@@ -1297,7 +1297,14 @@ from). `TOPOLOGY` and `POOL` are the program's, not the runtime's memory: the bo
 `TopologyAt`'s premise at the call, not the runtime's, and nothing in the contract keeps `POOL` from
 being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
-address, apart from the GOT slots. -/
+address, apart from the GOT slots.
+
+OUTSIDE THE SEQUENTIAL COVERAGE: each worker's thread, once created, sets its own handle
+(`pool.workers[id].handle.set(std::thread::current())`, an `OnceLock<Thread>` initialized by
+`OnceLock::initialize` on the WORKER's thread, in `worker_main`), concurrently with the dispatcher. No contract
+covers that run: the end statement's sequential view runs only the dispatcher's code. What the contracts use of
+it is stated, not proved: a started worker's `Once` word `0` and its thread block live (`PoolLive`), and the
+parker word the dispatcher's wake writes (`PoolMem`, `PoolPre.parker`); `TCB-runtime.md` lists it. -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
   ∀ σ T, SpecOrStopIn AtEnvStop (Kraken.label! poolInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolFresh S σ m ∧ NoPanic m.dmem ∧
