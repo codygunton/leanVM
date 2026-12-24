@@ -104,7 +104,7 @@ theorem OpAt.frame {a : BitVec 64} {op : Op} (h : AgreeAt d d' a 48)
 theorem OpsVec.frame {g : Nat → BitVec 64} {prog : List Op} (h : OpsVec d g prog)
     (hag : (g 33).toNat ≠ 0 → AgreeAt d d' (BitVec.ofNat 64 (g 34).toNat) (48 * (g 33).toNat)) :
     OpsVec d' g prog :=
-  ⟨h.1, VecBody.frame h.2 hag fun _ _ hae hop ↦ OpAt.frame hae hop⟩
+  ⟨h.1, VecBody.frame h.2.1 hag fun _ _ hae hop ↦ OpAt.frame hae hop, h.2.2⟩
 
 /-! ## The names -/
 

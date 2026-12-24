@@ -29,6 +29,7 @@ open ProverAsm.Model.Shim (encode gPowWord)
 open ProverAsm.Model.Execute (Op RHint)
 open ProverX64V3Clmul.Isa.ProgramNew
 open ProverX64V3Clmul.Shim.ProgramNew
+open ProverX64V3Clmul.Shim.DecodeOp (u32At)
 
 set_option Elab.async false
 

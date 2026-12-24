@@ -23,6 +23,7 @@ open ProverAsm.Model.Shim (flagNat allFlagBits mem_allFlagBits keccakFlagWord_la
   decodeFlags_word gPowWord)
 open ProverAsm.Model.Execute (Op)
 open ProverAsm.Model.End.Repr (byteAt)
+open ProverX64V3Clmul.Shim.DecodeOp (byteAt)
 
 @[expose] public section
 

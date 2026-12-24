@@ -223,7 +223,7 @@ theorem vr_ops0 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} {new : L
   have h32 : (2 : Nat) ^ 32 * 48 + 8 ≤ 2 ^ 63 := by norm_num
   refine ⟨by simp, rfl, by rw [hnb]; exact hb1,
     (hN.frame hag hR).congr fun k h1 h2 ↦ hg' k (by omega),
-    hg.congr fun k h1 h2 ↦ hg' k (by omega), e33, ?_, ⟨by rw [h35, h122]; rfl, ?_⟩, hpl⟩
+    hg.congr fun k h1 h2 ↦ hg' k (by omega), e33, ?_, ⟨by rw [h35, h122]; rfl, ?_, by simp⟩, hpl⟩
   · rcases hv with ⟨h0, -⟩ | ⟨-, -, -, h4, -⟩
     · rw [h0]; norm_num
     · exact h4
@@ -970,11 +970,11 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
       unfold elemAddr
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, Repr.addr_add]
       exact this
-  obtain ⟨hlen', hcap63, hp0, hal8, hel⟩ := hov.2
+  obtain ⟨hlen', hcap63, hp0, hal8, hel⟩ := hov.2.1
   refine ⟨mapM_take_succ hj hmp hd, by simp [hlen], by rw [hnb]; exact hb1,
     hN1.congr fun k h1 h2 ↦ he k (by omega) (by omega),
     hg.congr fun k h1 h2 ↦ he k (by omega) (by omega), by rw [he 33 (by omega) (by omega)]; exact h33,
-    hcap, ⟨?_, ?_⟩, fun i hi ↦ ⟨?_, ?_⟩⟩
+    hcap, ⟨?_, ?_, ?_⟩, fun i hi ↦ ⟨?_, ?_⟩⟩
   · rw [h35', toNat_ofNat_lt (by omega)]
     simp [hlen]
   · rw [he 33 (by omega) (by omega), he 34 (by omega) (by omega)]
@@ -993,6 +993,8 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
       unfold elemAddr
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, hslot i hi, Repr.addr_add, hres i hi]
       rfl
+  · simp only [List.length_append, List.length_singleton]
+    omega
   · rw [he 34 (by omega) (by omega)]
     have hfw152 : ∀ t < 8, findWrite 0 (slot 152 + t) wX80.S0.mem = none := by decide +kernel
     rw [leaf_frame (A := x80) rfl hA hm (by simp only [slot, fsz]; omega) (hfw152 i hi)]

@@ -16,6 +16,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Fin
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Shim.ProgramNew
+open ProverX64V3Clmul.Shim.DecodeOp (u64At)
 
 @[expose] public section
 

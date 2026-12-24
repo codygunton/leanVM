@@ -18,6 +18,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Iv
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement.Commit LeanVM.Parameters
 open ProverX64V3Clmul.Shim.ProgramNew
+open ProverX64V3Clmul.Shim.DecodeOp (u64At)
 
 @[expose] public section
 
@@ -70,7 +71,7 @@ theorem bytesAt_of_wordsAt {d : DataMem} {p : Nat} {ws : List Nat} (h : WordsAt 
   bytesAt_words ws _ fun j hj => by
     refine ⟨(h j hj).1, ?_⟩
     have h2 := (h j hj).2
-    unfold ProverAsm.Model.End.Repr.u64At ProverAsm.Model.End.Repr.elemAddr at h2
+    unfold ProverX64V3Clmul.Shim.DecodeOp.u64At ProverAsm.Model.End.Repr.elemAddr at h2
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h2
 
 /-- Writes that set entries keep an array's size. -/
@@ -100,7 +101,7 @@ theorem WordsAt.frame {d d' : DataMem} {p : Nat} {ws : List Nat} (h : WordsAt d 
     rw [ProverAsm.Model.End.Repr.addr_add]
     exact he _ (by omega)
   refine ⟨fun t ht => by rw [hb t ht]; exact hm t ht, ?_⟩
-  unfold ProverAsm.Model.End.Repr.u64At at hv ⊢
+  unfold ProverX64V3Clmul.Shim.DecodeOp.u64At at hv ⊢
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hv ⊢
   rw [ProverAsm.Model.End.Repr.wordOf_agree hb]
   exact hv

@@ -97,7 +97,7 @@ theorem MapRoom.tableOk [Kraken.Labels] {c : SC} {d : DataMem} {a : BitVec 64} {
 /-! ## Ghosts -/
 
 /-- **An edge's ghosts below `60`**, its substitution of ghosts from `60` or of a ghost by itself. -/
-theorem gOf_low_of_lookup' [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem gOf_lo' [Kraken.Labels] {σ : List (Nat × Sym)}
     (hσ : σ.all (fun q ↦ decide (60 ≤ q.1) || decide (q.2 = .var q.1)) = true)
     {env : Env} {g : Nat → BitVec 64} (henv : env.vars = g) : lo (gOf σ env) = lo g := by
   refine lo_congr fun j hj ↦ ?_
