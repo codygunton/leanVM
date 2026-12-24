@@ -150,7 +150,11 @@ theorem sv_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     have := hs1.2.1
     omega
   refine ⟨Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 fun _ h => .inl h, hdf, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hrsp, Fragment.fragBase_toNat hF.1]
+    have := hF.1
+    have := h.2.1
+    omega
   · rw [hrsi]
     refine ProverAsm.Transcript.X64Tier.ProverStateAt.keep (ps_at h hp) hk hs
       (fun q hq => ⟨fun hin => retSlot_not h hS8 hpsM hin hq, fun ⟨b, hb, hin⟩ => ?_⟩)
@@ -351,7 +355,8 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := [(0, 0, 8)])
     (clim := [(0, 328, 352), (0, 968, 1256)]) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
-    hA hm ⟨hpc, hret⟩ (hsv σ0 sponge proof [] (heap0 buf cap0 p)) hpre rfl hok fun st2 hq => ?_
+    hA hm ⟨hpc, hret⟩ (ProverAsm.Statement.SpecOrAlloc.orStop (hsv σ0 sponge proof [] (heap0 buf cap0 p)))
+    hpre rfl hok fun st2 hq => ?_
   obtain ⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
   rw [hrdx, hrsi] at hps'
   rw [hrdx, hrdi] at hvec
