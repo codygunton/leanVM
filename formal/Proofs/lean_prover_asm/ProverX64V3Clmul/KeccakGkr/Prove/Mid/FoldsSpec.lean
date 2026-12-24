@@ -105,7 +105,8 @@ def foldsJob (y : FoldsLayout) : Job :=
 
 /-- **The job's memory** `d`: the environment's words, the groups (`GroupsAt` with the slots'
 pointers `sps`) and the two weight slices (`F192`s, 24 bytes each); the buffer `56 n` bytes of data
-memory that do not wrap around. -/
+memory that do not wrap around; the groups `step_sums`' (`stepGroups` of the weights), so each has
+`1`, `2`, `4` or `8` slots of a table below `2`, inside its weights. -/
 structure FoldsMem (y : FoldsLayout) (d : DataMem) : Prop where
   e : WordAt d y.e 8 y.clo.toNat
   clo : WordAt d y.clo 8 y.bp.toNat ∧ WordAt d (y.clo + 8#64) 8 y.f.toNat
@@ -125,6 +126,7 @@ structure FoldsMem (y : FoldsLayout) (d : DataMem) : Prop where
       WordAt d (y.wa + BitVec.ofNat 64 (16 * k + 8)) 8 (y.wts.getD k #[]).size ∧
       SliceAt 24 8 (F192At fun _ ↦ True) d (y.wps.getD k 0).toNat (y.wts.getD k #[]).toList
   buf : Mapped d y.buf (56 * y.n) ∧ NoWrap y.buf (56 * y.n)
+  gs : y.gs = ProverAsm.Model.KeccakGkr.stepGroups y.wts
 
 /-- **The job's bytes**: the environment's words, the groups' `Vec`, buffer and slots, the weights'
 fat pointers and elements, and the output's buffer. -/

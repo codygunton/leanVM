@@ -117,7 +117,7 @@ theorem foldsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c746 (P746 
     fun o ↦ add_add_ofNat _ _ _
   have a16 : ∀ o : Nat, c.base + BitVec.ofNat 64 o + 16#64 = c.base + BitVec.ofNat 64 (o + 16) :=
     fun o ↦ add_add_ofNat _ _ _
-  refine ⟨?e, ⟨?c1, ?c2⟩, ?bp, ⟨?f1, ?f2⟩, ⟨?gv1, ?gv2⟩, by simp [yOf], ?groups, ?wts, ?buf⟩
+  refine ⟨?e, ⟨?c1, ?c2⟩, ?bp, ⟨?f1, ?f2⟩, ⟨?gv1, ?gv2⟩, by simp [yOf], ?groups, ?wts, ?buf, rfl⟩
   case e =>
     exact fptr (o := 344) (o' := 256) (by simp [c746, base, d2Words, bufWords]) (by decide)
       (by decide)
