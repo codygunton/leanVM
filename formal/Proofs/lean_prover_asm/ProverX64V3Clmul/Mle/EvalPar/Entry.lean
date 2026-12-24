@@ -206,14 +206,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
   have hag : ∀ q, PoolReads pool wp T cell sc.tbs sc.off m.dmem q → (m.dmem.get? q).isSome →
       m'.dmem.get? q = m.dmem.get? q := fun q hq _ ↦ hso q fun h ↦ by
     have hq' : DispatchReads pool wp T cell m.dmem q ∨
-        ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q := by
-      rcases hq with h | h | h | h | h | h
-      · exact .inl (.inl h)
-      · exact .inl (.inr (.inl h))
-      · exact .inl (.inr (.inr (.inl h)))
-      · exact .inl (.inr (.inr (.inr (.inl h))))
-      · exact .inl (.inr (.inr (.inr (.inr h))))
-      · exact .inr h
+        ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q := hq
     rcases hq' with hq | ⟨i, hi, hq⟩
     · obtain ⟨h1, -, -, h4⟩ := hsa.2.2.2 q hq
       rcases h with hs | hr

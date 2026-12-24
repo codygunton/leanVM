@@ -570,7 +570,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
   -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep⟩, -⟩ := hpost
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep, -⟩, -⟩ := hpost
   have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
     hkeep (ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live (S := Sd) (y := y) (vt := addrOf vtLabel)
       (tbs := X.tbs) (off := X.off) hpT htlsT hpltT hj.cellE hj.cellNW (fun i hi' ↦ (hcell i hi').1) hSt hpE

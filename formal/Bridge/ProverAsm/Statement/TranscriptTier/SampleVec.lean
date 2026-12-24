@@ -32,11 +32,12 @@ variable [Kraken.Labels]
 
 /-- `sample_vec(out, ps, n)`'s precondition, with `N` bytes of stack: the runtime's, the
 transcript at RSI, the round constants, `out`'s 24 bytes apart from the stack, the transcript and
-its blocks and not the runtime's, `n` below `2^59`. -/
+its blocks and not the runtime's, `n` below `2^58`, so that `24 n` fits an `isize` and the function's
+`capacity_overflow` (taken for `n ≥ 384307168202282326`) is not reached. -/
 def SampleVecPre (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   RtPre rt N σ m ∧ m.df = false ∧ TranscriptTier.ProverStateAt σ m.dmem (reg m .rsi) sp pf os h ∧ RcAt m.dmem ∧
-    (reg m .rdx).toNat < 2 ^ 59 ∧
+    (reg m .rdx).toNat < 2 ^ 58 ∧
     Disjoint (stackRegion m N :: (reg m .rdi, 24) :: (rcAddr, rcSize) :: (reg m .rsi, psSize) ::
       h.blocks) ∧
     NotOwned σ [(reg m .rdi, 24), (reg m .rsi, psSize), (rcAddr, rcSize)]

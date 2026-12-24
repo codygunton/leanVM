@@ -10,9 +10,7 @@ public import ProverX64V3Clmul.Mle.MleEval.PathC
 `mleEval_spec`: `MleEvalSpec`, from `mle_eval`'s entry (`head`) through its three paths, no
 coordinate (`pathA`), one or two (`pathB`), three or more (`pathC`), under its callees' contracts
 (`malloc`, `free`, `fold_ladder`, and `packed_eq` for every worker's dispatch), with
-`evalStack Sc` bytes of stack, from a runtime state whose live blocks have a byte (`LivePos`).
-`RtPre` gives `LivePos` once `LiveMapped` states `0 < b.2` (lane A's item A1); until then the
-contract is stated for those states (`mleEval_spec`), not as `MleEvalSpec` itself.
+`evalStack Sc` bytes of stack. Every live block of the entry has a byte: `RtPre`'s `LiveMapped`.
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval
@@ -34,13 +32,14 @@ theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell : Bi
     (hPE : ∀ T pool wp w0 (sc : Scratches), PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) :
-    ∀ σ T pool wp (sc : Scratches) table point, LivePos σ →
+    ∀ σ T pool wp (sc : Scratches) table point,
       SpecOrStop (Kraken.label! ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel)
         (MleEvalPre rt S σ T pool wp cell sc table point)
         (MleEvalParPost rt S σ T pool wp cell sc table point) := by
-  intro σ T pool wp sc table point hpos m0 hpre
+  intro σ T pool wp sc table point m0 hpre
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -, -, -, -, hpl, hle, -⟩ := hpre0
+  have hpos : ∀ b ∈ σ.live, 0 < b.2 := fun b hb ↦ (hrt.2.2.1.2.2 b hb).2.2.2.2.1
   unfold evalStack at hS
   have hst := hrt.1
   have hst160 : StackOk m0 160 := ⟨by have := hst.1; omega, hst.2.1, fun i hi ↦ by

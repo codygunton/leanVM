@@ -229,7 +229,7 @@ theorem sc_not_rs (h : DispParts rt S σ T pool wp cell sc rs ro m) {s r : BitVe
 theorem ro_not_pool (h : DispParts rt S σ T pool wp cell sc rs ro m) {r : BitVec 64 × Nat} (hr : r ∈ ro)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ PoolMem pool wp T m.dmem q := by
   rw [← eq_add_off (a := r.1) (q := q)]
-  exact (h.rodata r hr _ hq).2
+  exact ((h.rodata r hr).2 _ hq).2
 
 /-- A byte of a worker's scratch lines is none of the runtime's or a GOT slot's: the lines are a live block. -/
 theorem line_own (h : DispParts rt S σ T pool wp cell sc rs ro m) {i : Nat} (hi : i < T) {q : BitVec 64}
@@ -496,8 +496,14 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat
     · exact not_isNone_of_isSome (h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq) hu
     · obtain ⟨i, hi, hl⟩ := hG q hg
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
+  -- The pool's blocks stay live: none is a worker's scratch lines.
+  have hpl : PoolLive σ' pool wp T m'.dmem :=
+    PoolLive.of_agree h.ready.2.2.2.2.2.2 (by have := hD.pub.w0; dsimp only [mleDisp] at this; omega) harr'
+      fun b hb ⟨q, hqb, hqp⟩ ↦ hlive b hb fun hbs ↦ by
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hbs
+        exact h.reads_not_sc (.inl hqp) (line_mem sc (List.mem_range.mp hi)) hqb
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, h.ready.2.2.2.2⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
+      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, h.ready.2.2.2.2.1, h.ready.2.2.2.2.2.1, hpl⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)
@@ -561,7 +567,7 @@ theorem fillConst_of_tables {m : MachineData} {S : Nat} (h : TablesAt m S oodTab
     WordAt m.dmem (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 := by
   have ht := h (".LCPI759_0", layersShuffleBytes) (by simp [oodTables])
   have hal : tableAlign ".LCPI759_0" = 32 := by decide
-  exact ⟨wordAt_fillConst ht.1, hal ▸ ht.2.2⟩
+  exact ⟨wordAt_fillConst ht.1.1, hal ▸ ht.1.2⟩
 
 theorem constMem_tables :
     (addrOf fillConst, 32) ∈ tableRegions oodTables :=

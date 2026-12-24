@@ -14,8 +14,7 @@ public import ProverX64V3Clmul.Mle.MleEval.Kit
 (`pool_path`), each ending in the combine and the tail; at the return the run's state gives
 `MleEvalParPost` (`Mid.post`, through `DispParts.post`).
 
-One input is a named hypothesis until the statement provides it: every live block of the entry has
-a byte (`LivePos`, as `mle_eval`'s contract takes it).
+Every live block of the entry has a byte: `RtPre`'s `LiveMapped`, which `mleEval_spec` reads too.
 -/
 
 namespace ProverX64V3Clmul.Mle.EvalPar
@@ -33,10 +32,10 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {T : Nat} {
   {sc : Scratches} {Lc : Nat → BitVec 64 × Nat} {m0 m : MachineData}
 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
-`LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
+`LiveMapped`'s `0 < b.2`): `mle_eval_par`'s (`MleEvalParPost`). -/
 theorem Mid.post {w0 : Nat} {rs ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
     (hP : DispParts rt S σ T pool wp cell sc rs ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
-    (C : Mid rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
+    (C : Mid rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : ∀ b ∈ σ.live, 0 < b.2)
     (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
     (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m0 m := by
@@ -66,7 +65,7 @@ variable [Host] {k : Nat}
 `fill_eq_table` for every dispatch; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc`
 bytes of stack; the trampoline's `__tls_get_addr` with `St`; the pool's `drain` with `Sd`; the futex
 wake with `Sw`), the trampoline and the row evaluation placed, from a runtime state whose live blocks
-have a byte (`LivePos`). -/
+have a byte (`LiveMapped`). -/
 theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
@@ -80,11 +79,12 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecRaceFree rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
-    ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off → LivePos σ →
+    ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
       SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
         (MleEvalParPost rt S σ T pool wp cell sc table point) := by
-  intro σ T pool wp sc table point htb hoff hpos m hpre
+  intro σ T pool wp sc table point htb hoff m hpre
   subst htb hoff
+  have hpos : ∀ b ∈ σ.live, 0 < b.2 := fun b hb ↦ (hpre.parts.rt.2.2.1.2.2 b hb).2.2.2.2.1
   obtain ⟨w0, hw0, hlt⟩ := hpre.parts.worker
   have hb0 := hpre.base hS hw0 hlt
   have hS304 : 304 ≤ S := by unfold stackNeed at hS; omega
