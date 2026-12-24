@@ -37,19 +37,23 @@ open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy)
 
 /-! ## `grow_one` in the `SpecOrAlloc` form -/
 
--- TEMPORARY: AllocForms' GrowOne SpecOrAlloc (lane A, `GrowOneSpecForAlloc` beside `GrowOneSpecFor`,
--- provisional shape from agent 105358). Replace by lane A's definitions on arrival.
-/-- `grow_one`'s precondition with the fit bound that kills `capacity_overflow`: the new capacity's
-bytes at most `isize::MAX`. -/
-def GrowOnePreForAlloc [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
+-- TEMPORARY: AllocForms' GrowOne SpecOrAlloc (lane A's draft of `RawVec.lean`, not committed).
+-- Replace `minCap`, `GrowOnePreForAlloc` and `GrowOneSpecForAlloc` by lane A's on arrival.
+/-- `RawVec`'s smallest nonzero capacity for elements of `size` bytes (`MIN_NON_ZERO_CAP`). -/
+def minCap (size : Nat) : Nat := if size = 1 then 8 else if size ≤ 1024 then 4 else 1
+
+-- TEMPORARY: AllocForms' GrowOne SpecOrAlloc.
+/-- `grow_one`'s precondition with `Layout::array`'s bound: the new capacity's bytes plus the
+alignment at most `2 ^ 63`. -/
+def GrowOnePreForAlloc [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
     (h : VecHdr) (m : MachineData) : Prop :=
-  GrowOnePreFor size rt S σ h m ∧ max (2 * h.cap.toNat) 4 * size ≤ 2 ^ 63 - 1
+  GrowOnePreFor size rt S σ h m ∧ max (2 * h.cap.toNat) (minCap size) * size + align ≤ 2 ^ 63
 
 -- TEMPORARY: AllocForms' GrowOne SpecOrAlloc.
 /-- **`grow_one`'s contract whose only stops are allocation failures.** -/
 def GrowOneSpecForAlloc [Host] (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! sym) (GrowOnePreForAlloc size rt S σ h)
-    (GrowOnePostFor size align rt S σ h)
+  ∀ σ h, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! sym)
+    (GrowOnePreForAlloc size align rt S σ h) (GrowOnePostFor size align rt S σ h)
 
 /-! ## The task's numbering state -/
 
