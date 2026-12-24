@@ -286,18 +286,24 @@ def RandomStatics [Kraken.Labels] (d : DataMem) : Prop :=
     (∃ b ≤ 1, WordAt d (Kraken.label! hrkInsecure).toBitVec 1 b) ∧
     (WordAt d (Kraken.label! hrkDevice).toBitVec 4 3 ∨ WordAt d (Kraken.label! hrkDevice).toBitVec 4 0)
 
+/-- The bytes `hashmap_random_keys` and its callees only read, besides the stack and the runtime's memory:
+the `call_mut` word of `hrkDeviceVtable`, std's OS-error table `hrkOsTable` (24 bytes), and the GOT slots of
+`hrkLibcSyms`. -/
+def hrkReads [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [((Kraken.label! hrkDeviceVtable).toBitVec + 32#64, 8), ((Kraken.label! hrkOsTable).toBitVec, 24)] ++
+    hrkLibcSyms.map fun l ↦ (gotAddr l, 8)
+
 /-- The bytes `hashmap_random_keys` and its callees read or write besides the stack and the runtime's
 memory: what it writes (`hrkWrites`: the three statics, `DEVICE`'s full 8 bytes among them, and
-`OS_FUNCTIONS`), the `call_mut` word of `hrkDeviceVtable`, std's OS-error table `hrkOsTable` (24 bytes), and
-the GOT slots of `hrkLibcSyms`. -/
-def hrkRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  hrkWrites ++ [((Kraken.label! hrkDeviceVtable).toBitVec + 32#64, 8), ((Kraken.label! hrkOsTable).toBitVec, 24)] ++
-    hrkLibcSyms.map fun l ↦ (gotAddr l, 8)
+`OS_FUNCTIONS`) and what it only reads (`hrkReads`). -/
+def hrkRegions [Kraken.Labels] : List (BitVec 64 × Nat) := hrkWrites ++ hrkReads
 
 /-- **`hashmap_random_keys`'s entry state**, with the runtime at `σ` and `S` bytes of stack: the statics
 valid (`RandomStatics`); the `call_mut` word of `hrkDeviceVtable` holding `hrkDeviceClosure`; the word of
 `hrkOsTable` at `16` holding `is_interrupted`; the GOT slot of each of `hrkLibcSyms` holding the function
-the loader binds; and the regions `hrkRegions` pairwise apart, none wrapping, none on the stack or the
+the loader binds; the regions it writes (`hrkWrites`) pairwise apart and apart from every region it reads
+(`hrkReads`; the read-only regions need not be apart from each other: the slots' own layout is the
+loader's, `LoaderImage`), and the regions `hrkRegions` none wrapping, none on the stack or the
 runtime's memory. Facts of the initial image, the loader and the earlier calls, not of the kernel. At a
 NEXT call: `RandomStatics` from the last call's `HrkPost`, carried between calls by `StaticsOk` (the image's
 bytes at the start, `randomStatics_of_fresh`, or as an earlier return left them); the read-only words are not in `hrkWrites` and
@@ -308,7 +314,8 @@ def RandomInit [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop
       (Kraken.label! hrkDeviceClosure).toBitVec.toNat ∧
     WordAt m.dmem ((Kraken.label! hrkOsTable).toBitVec + 16#64) 8 (Kraken.label! hrkIsInterrupted).toBitVec.toNat ∧
     (∀ l ∈ hrkLibcSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) ∧
-    hrkRegions.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    hrkWrites.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    (∀ w ∈ hrkWrites, ∀ r ∈ hrkReads, Apart w.1 w.2 r.1 r.2) ∧
     ∀ r ∈ hrkRegions, NoWrap r.1 r.2 ∧
       ∀ i < r.2, ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧ ¬ σ.own (r.1 + BitVec.ofNat 64 i)
 
