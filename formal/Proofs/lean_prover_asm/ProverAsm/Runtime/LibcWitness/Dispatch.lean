@@ -4,6 +4,8 @@ public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
 public import ProverAsm.Runtime.Mono
 
+open Kraken.X64 (Operation)
+
 /-!
 # `drain` meets its contract
 
