@@ -81,13 +81,14 @@ def oneRow : TableInputData := ⟨0, [[0]], [1], [], 0⟩
 def six : List TableInputData := tall :: List.replicate 5 oneRow
 
 /-- The six tables' shapes, as `TablePre` takes them. -/
-theorem six_shape : ∀ t ∈ six, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧
-    (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length := by
+theorem six_shape : ∀ t ∈ six, t.tau ≤ maxTableTau ∧ t.cols.length < 2 ^ 12 ∧ t.prods.length < 2 ^ 32 ∧
+    t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
+    ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length := by
   intro t ht
   simp only [six, List.mem_cons, List.mem_replicate] at ht
   rcases ht with rfl | ⟨-, rfl⟩
-  · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [tall]
-  · refine ⟨by decide, rfl, ?_, ?_⟩ <;> simp [oneRow]
+  · refine ⟨by decide, by decide +kernel, by decide +kernel, rfl, ?_, ?_⟩ <;> simp [tall]
+  · refine ⟨by decide, by decide +kernel, by decide +kernel, rfl, ?_, ?_⟩ <;> simp [oneRow]
 
 /-- A point of four coordinates. -/
 def zeta4 : List E := List.replicate 4 0
@@ -98,11 +99,12 @@ theorem six_n : (six.map (·.tau)).foldl max 0 ≤ zeta4.length := by
 /-- **Six tables meet `table_sumcheck::prove`'s conditions together**, and their setup at a point of four
 coordinates holds the model's facts. -/
 theorem tables_exist : ∃ (ts : List TableInputData) (zeta : List E), ts.length = 6 ∧
-    (∀ t ∈ ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
+    (∀ t ∈ ts, t.tau ≤ maxTableTau ∧ t.cols.length < 2 ^ 12 ∧ t.prods.length < 2 ^ 32 ∧
+      t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
     (ts.map (·.tau)).foldl max 0 ≤ zeta.length ∧ (setupOf zeta ts).Ok :=
   ⟨six, zeta4, rfl, six_shape, six_n,
-    (setupOf_ok _ six rfl (fun t ht ↦ ⟨(six_shape t ht).2.2.1, (six_shape t ht).2.2.2⟩) six_n).1⟩
+    (setupOf_ok _ six rfl (fun t ht ↦ ⟨(six_shape t ht).2.2.2.2.1, (six_shape t ht).2.2.2.2.2⟩) six_n).1⟩
 
 /-! ## `products_into` -/
 

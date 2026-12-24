@@ -338,10 +338,16 @@ lines. -/
 def TableArgs.freed (a : TableArgs) (T : Nat) (sc : Scratches) : BitVec 64 → Prop :=
   InRegions (a.ps.proofBlock ++ sc.blocks T)
 
+/-- The greatest log-height of a table that `table_sumcheck::prove` takes. With fewer than `2^12` columns (so fewer
+than `2^12` product groups), a table's state, `24 · (1 + 2g) · 2^τ` bytes, and the bus point's `eq` table,
+`24 · 2^(n - 1)` bytes, stay below `isize::MAX`: no allocation's capacity check fails. -/
+def maxTableTau : Nat := 40
+
 /-- `table_sumcheck::prove`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the
 workers' scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 24 bytes at RDI mapped; at
 RSI the six `TableInput`s, input
-`t` at `96·t`, each table of `τ ≤ 61` with a coefficient per column, its columns `2^τ` words each and its products over
+`t` at `96·t`, each table of `τ ≤ maxTableTau`, fewer than `2^12` columns and fewer than `2^32` products (so that no
+allocation's capacity check fails), with a coefficient per column, its columns `2^τ` words each and its products over
 its columns; at RDX, RCX the point, at least `n` scalars; at R8 the `ProverState` (`PsPre`); the constants in place
 (`RodataPre`); the vtables of the jobs it and its callees publish and of `message_small`'s closures (`tableVtables`,
 `fillEqVtables`); no thread panicked (`PanicFree`); the constants, the counter and the round constants none of the
@@ -353,7 +359,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     a.ts.length = 6 ∧ a.bufs.length = 6 ∧
     (∀ i < 6, TableInputAt m.dmem (off (reg m .rsi) (tableInputBytes * i)) (a.bufs.getD i default)
       (a.ts.getD i default)) ∧
-    (∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
+    (∀ t ∈ a.ts, t.tau ≤ maxTableTau ∧ t.cols.length < 2 ^ 12 ∧ t.prods.length < 2 ^ 32 ∧
+      t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
       ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length) ∧
     (reg m .rcx).toNat = a.zeta.length ∧ EsAt m.dmem (reg m .rdx) a.zeta ∧ a.n ≤ a.zeta.length ∧
     PsPre σ (reg m .r8) a.ps m.dmem ∧ RodataPre S tableRodata (a.regions m) m ∧
