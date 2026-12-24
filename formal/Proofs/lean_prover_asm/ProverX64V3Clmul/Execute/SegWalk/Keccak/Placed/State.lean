@@ -78,6 +78,8 @@ structure PAt [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : A
   rbLive : ∀ b ∈ rowBlocks c.rs ++ hk.block lanesBytes, b ∈ c.σ.live
   entry : rspOf c.m0 = c.R ∧ LiveApart c.σ c.m0.dmem ∧ BlocksLive c.σ c.m0.dmem c.h.blocks
   own : s.seg.own = c.s.seg.own
+  /-- The entry's own cells lie in the pages (`Side.ownPaged`). -/
+  ownPaged : ∀ t, c.s.own t = true → t < pageCells * c.n
   rowsEq : s.seg.rows = c.s.seg.rows
   align : c.R.toNat % 16 = 0
   segW : WordAt m.dmem c.R 8 c.sa.toNat
@@ -374,6 +376,7 @@ theorem PAt.of_step (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     rbLive := M.rbLive
     entry := M.entry
     own := hown.trans M.own
+    ownPaged := M.ownPaged
     rowsEq := hrows.trans M.rowsEq
     align := M.align
     segW := hsegW }

@@ -149,8 +149,8 @@ contracts (`Arith.Callees`: `over`, `spread`, `F64::inv`, `grow_one`, `malloc`,
 
 The table (`Loop/Handlers.lean`): `SegWalkCallees` (every callee contract once, on the callees'
 stack `S - (walkFrame + 8)`; the inlined `g_log_below` copies' `GLog.Spec` take its `find`, on
-`T` with `T + findFrame = S`, and `cacheInsert`), `OpenHandlers` (what is not proved yet),
-`handlersOk`, and `walk_seg_spec`, `walk_spec` with the callees and what is open. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
+`T` with `T + findFrame = S`, and `cacheInsert`), `handlersOk`, and `walk_seg_spec`, `walk_spec`
+with the callees. `Print` is closed by `Print.hintOk_print`: the plan has no print hint
 (`HintPre.noPrint`). `Jump` writes `fp` (`124`), so its lift is `op_post_fp` (the frame's kept
 bytes but `fp`'s; an error exit's run takes `fp` from the frame), and its bound `g_log_below(d,
 prog.len())` needs the program's length at most `MAX_INDEX` and its word apart from the g-power
@@ -176,15 +176,16 @@ eight obligations of `Cuts.lean`, `Pieces`) and lifted by `Keccak.keccak_ok` (`L
 precondition from the loop's (`keccak_steps`' header and block from `LoopKit.lanes_block`,
 `lanesPre_of`; `readsOff_of`), its end by `On.of_opStepL`, the general form of `On.of_opStepT`
 in which a run may also swap the Keccak steps' blocks and push one more state (`LoopKit.lanes_step`),
-and each error exit by `Keccak.exits_ok`. Proved pieces, from the callees' contracts
+and each error exit by `Keccak.exits_ok`. Every piece is proved, from the callees' contracts
 (`Keccak.SegKeccakCallees`, built from `SegWalkCallees` by `SegWalkCallees.keccak`;
-`OpenPieces.pieces`): the cells (`Cells.cells_spec`), the reads (`Reads.reads_spec`), the input
-(`Input.input_spec`), the base (`Base.base_spec`), the row (`Row.row_spec`); and, with no callee,
+`Keccak.pieces`): the cells (`Cells.cells_spec`), the reads (`Reads.reads_spec`), the input
+(`Input.input_spec`), the base (`Base.base_spec`), the unplaced cells' write
+(`Unplaced.unplaced_spec`), the placed cells' (`Placed.placed_spec`: the prior words, K9, and the
+put, K10), the row (`Row.row_spec`); and, with no callee,
 the rounds (`Rounds.rounds_spec`: `keccak_f` inlined, one iteration of two rounds proved on the
 executor's normal forms against `ProverAsm.Model.Keccak.round`, the twelve by induction). The
 read-only data at every entry (`Keccak.consts_of`, `Pre.constsOff`) comes from the loop's invariant
-(`Held.kconsts`), which the entry takes from `SegWalkPre.keccakConsts`. What stays open
-(`OpenHandlers`): the unplaced cells' and the placed cells' obligations (`Keccak.OpenPieces`).
+(`Held.kconsts`), which the entry takes from `SegWalkPre.keccakConsts`.
 
 ## Internal panics
 

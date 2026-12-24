@@ -65,6 +65,7 @@ theorem PAt.ofMidL {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2
       · exact (L.live b hb).1
     entry := M.entry
     own := M.own
+    ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
     segW := M.segW }⟩
@@ -90,6 +91,7 @@ theorem PAt.toMidL (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' [] m) : MidL c la 
         rw [List.mem_singleton.1 hb]; exact List.mem_cons_self), hp⟩⟩
     entry := M.entry
     own := M.own
+    ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
     segW := M.segW }

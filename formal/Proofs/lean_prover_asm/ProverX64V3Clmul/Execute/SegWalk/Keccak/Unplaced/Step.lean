@@ -110,6 +110,7 @@ theorem MidW.hframe (M : MidL c la hk ks lanes s m) {σ1 : RtState} {h1 : SegHdr
   align := M.align
   frame := W.2.2.2.1
   lookupsOff := W.2.2.2.2.1
+  ownPaged := ownPaged_of_own M.ownPaged M.own
 
 /-- **`MidL` across the handler's own writes to its frame**: memory changed only in frame bytes
 the handler writes (`fw`) off the rows' area; RSP, the direction flag and R15 kept. -/

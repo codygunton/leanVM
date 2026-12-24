@@ -91,6 +91,7 @@ theorem cells_ok (hp : Placed code k) {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
       lk := M0.lookups
       off := M0.rowsOff
       own := M0.own
+      ownPaged := M0.ownPaged
       align := M0.align
       segW := M0.segW
       pendW := kw (o := 176) (by decide) (by decide) (by decide) P.frameW.pendW

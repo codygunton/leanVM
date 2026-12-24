@@ -179,6 +179,7 @@ theorem loc_of (H : OpPre c) (Fr : Frame c la) (M : PAt c la hk ks lanes σ1 h1 
   lk := M.lookups
   off := M.rowsOff
   own := M.own
+  ownPaged := M.ownPaged
   align := M.align
   segW := M.segW
   pendW := Row.keep_word H M.toOpEnd (by decide) (by decide) Fr.pendW

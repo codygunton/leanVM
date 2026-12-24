@@ -50,7 +50,7 @@ variable [Host] {c : OpCtx} {la : BitVec 64} {hk hk' : VecHdr} {ks : Array Kecca
 /-- **The handler's frame at the state's machine.** -/
 theorem PAt.hframe (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) :
     HFrame (zAt c σ1 h1 s tb1 m) :=
-  ⟨M.rsp, M.on, M.align, M.frame, M.lookups⟩
+  ⟨M.rsp, M.on, M.align, M.frame, M.lookups, ownPaged_of_own M.ownPaged M.own⟩
 
 /-- **No byte of `keccak_steps`' 24 bytes, its block or `T` is the runtime's.** -/
 theorem PAt.L_not_own (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {b : Region}
@@ -213,6 +213,7 @@ theorem PAt.of_writes (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     rbLive := M.rbLive
     entry := M.entry
     own := M.own
+    ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
     segW := hsegW }

@@ -649,6 +649,7 @@ theorem PAt.call (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m)
     rbLive := M.rbLive
     entry := M.entry
     own := M.own
+    ownPaged := M.ownPaged
     rowsEq := M.rowsEq
     align := M.align
     segW := hsegW }

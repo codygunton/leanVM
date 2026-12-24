@@ -64,11 +64,11 @@ theorem malloc_call (H : OpPre q.r.c) (hM : MallocSpec q.r.c.rt q.r.c.S) (P : q.
     obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hb
     exact hmore p hp
   refine callRtM P hrs hA hm hpc hi hck (specOrStop_rsp (specOrStop_of' (hM σ1)))
-    ⟨SC.rt, SC.df⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
+    ⟨SC.rt, by rw [hrdi]; exact hsz, SC.df⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
   · obtain ⟨⟨⟨σ2, hal2⟩, hdf2⟩, -⟩ := hq
     exact ⟨hdf2, hal2.1.1, chg_rt M hown hA.kept hk1 hr1 hal2.1 hreg hmore' (fun _ h ↦ h.elim)⟩
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
-  obtain ⟨⟨⟨σ2, hrt, hcase⟩, hdf2⟩, hrsp2⟩ := hq
+  obtain ⟨⟨⟨σ2, hrt, hcase, -⟩, hdf2⟩, hrsp2⟩ := hq
   rw [hrdi] at hcase
   rcases hcase with ⟨h0, hlv⟩ | ⟨hne, hd, -, hlv⟩
   · refine .inl ⟨h0, ?_⟩
