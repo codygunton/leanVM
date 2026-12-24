@@ -26,11 +26,11 @@ variable [Kraken.Labels] {env : Env}
 
 omit [Kraken.Labels] in
 /-- A 64-bit value's low 64 bits are itself. -/
-theorem low64 (x : BitVec 64) : low .W64 x = x := BitVec.setWidth_eq x
+private theorem low64 (x : BitVec 64) : low .W64 x = x := BitVec.setWidth_eq x
 
 omit [Kraken.Labels] in
 /-- A 64-bit value zero-extended is itself. -/
-theorem ext64 (x : BitVec 64) : ext .W64 x = x := BitVec.setWidth_eq x
+private theorem ext64 (x : BitVec 64) : ext .W64 x = x := BitVec.setWidth_eq x
 
 /-- **`bzhi(i, 16)` is never above `65535`.** -/
 theorem bzhi_false : ¬ (∀ c ∈ pBzhi, c.1.eval env = c.2) := fun h => by
