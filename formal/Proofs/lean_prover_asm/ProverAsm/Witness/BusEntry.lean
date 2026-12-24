@@ -229,6 +229,11 @@ def balStack : List Ent := [(rspB, 72, stackB), (resB, 120, z 120)]
 /-- `FROBENIUS`'s region. -/
 def frobEntE : Ent := (0x85000, 6144, frobW)
 
+/-- The first `vtableCall` bytes of the gkr vtables (`gkrVtables`, the first six of `vtE`), before their `call`
+slots: with them each vtable's whole object is data memory (`vtableRegions`). -/
+def vtHeadsE : List Ent :=
+  (List.range gkrVtables.length).map fun i ↦ (BitVec.ofNat 64 (0x92000 + 0x40 * i), vtableCall, z vtableCall)
+
 /-- The regions. -/
 def entsE : List Ent := [
   -- `TOPOLOGY`, `POOL`, the pool and its worker, `WORKER_ID`, as `ProverAsm.Witness.Commit`'s: 0 to 7.
@@ -299,8 +304,8 @@ def entsE : List Ent := [
   (0x91000, 104, gotE),
   -- `IN_TASK`'s `tls_index` and the thread's `IN_TASK` (at the scratch's block plus `0x2000`), clear.
   (0x38000, 16, z 16), (0x39000, 1, [0])] ++
-  -- The vtables' `call` slots.
-  vtEnts 0x92000 vtE ++
+  -- The gkr vtables' heads and the vtables' `call` slots.
+  (vtHeadsE ++ vtEnts 0x92000 vtE) ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
   ([frobEntE] ++ balConsts ++ balStack ++ inEnts)
 
@@ -415,6 +420,35 @@ theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.
 theorem holdM' (e : Ent) (he : e ∈ entsE) : HoldsAt dmE e.1 e.2.2 := by
   rw [dmE_eq]; exact holdsAt_storeAll entsE {} entsE_len layOkE _ he
 
+/-- **The gkr vtables are data memory**: each its head (`vtHeadsE`) and its `call` slot (`vtEnts`). -/
+theorem mappedVtE : ∀ r ∈ vtableRegions (dispatchVtables gkrVtables), Mapped dmE r.1 r.2 := by
+  have hv : ∀ i < gkrVtables.length, Mapped dmE (BitVec.ofNat 64 (0x92000 + 0x40 * i)) (vtableCall + 8) := by
+    intro i hi
+    have hh := holdM' _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) :
+      (BitVec.ofNat 64 (0x92000 + 0x40 * i), vtableCall, z vtableCall) ∈ entsE)
+    have hs := holdM' _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
+      (List.mem_map.mpr ⟨i, List.mem_range.mpr (by simp only [vtE, List.length_append]; omega), rfl⟩))) :
+      _ ∈ entsE)
+    intro j hj
+    by_cases hj40 : j < vtableCall
+    · rw [hh j (by simpa using hj40)]
+      rfl
+    · have := hs (j - vtableCall) (by
+        simp only [NativeRustc.length_wordBytes]; simp only [vtableCall] at hj hj40 ⊢; omega)
+      rw [← BitVec.ofNat_add, show 0x92000 + 0x40 * i + vtableCall + (j - vtableCall) = 0x92000 + 0x40 * i + j by
+        omega, BitVec.ofNat_add] at this
+      rw [this]
+      rfl
+  intro r hr
+  simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map, Function.comp] at hr
+  obtain ⟨v, hv', rfl⟩ := hr
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv'
+  have ha : ∀ i (h : i < gkrVtables.length), addrOf gkrVtables[i].1 = BitVec.ofNat 64 (0x92000 + 0x40 * i) := by
+    decide +kernel
+  rw [ha i hi]
+  exact hv i hi
+
 theorem gotSlotsE : GotSlots σE dmE := by
   have h := holdM' (0x91000, 104, gotE) (by decide +kernel)
   exact gotSlots_at (g := 0x91000) (v := 0x90000) (by decide +kernel) (by decide +kernel)
@@ -423,7 +457,7 @@ theorem gotSlotsE : GotSlots σE dmE := by
 /-- The vtables `vtE` hold their functions. -/
 theorem vtablesAtE_vtE : VtablesAt dmE vtE :=
   vtablesAt_ents (by decide) (by decide +kernel) fun e he ↦
-    holdM' e (List.mem_append_left _ (List.mem_append_right _ he))
+    holdM' e (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ he)))
 
 theorem vtablesAtE_products : VtablesAt dmE (gkrVtables ++ fillEqVtables) :=
   vtablesAt_sub vtablesAtE_vtE fun _ h ↦ by simp only [vtE, List.mem_append] at h ⊢; tauto
@@ -682,7 +716,8 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 0x38000 0x200
     fun _ h ↦ h, by decide, psPreE, ⟨htb, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables htb) mappedSharedE)
+    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables htb)
+        (mapped_regions_append mappedSharedE mappedVtE))
       fun r hr ↦ by
         obtain rfl : r = (0x38000, 16) := by simpa [tlsIndexRegions] using hr
         exact mapped_of ht 16 (by decide)),

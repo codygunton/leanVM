@@ -92,7 +92,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List (Nat × Na
 theorem pre_parts (hpre : CoarsenPre rt S σ0 ones m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧
       (reg m0 .rdx).toNat = ones.length ∧ RangesAt m0.dmem (reg m0 .rsi) ones ∧
-      Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] ∧
+      Regions σ0 m0 S ((reg m0 .rdi, 24) :: if ones.length = 0 then [] else [(reg m0 .rsi, 16 * ones.length)]) ∧
       GotAt m0 S [(reg m0 .rdi, 24)] coarsenGot ∧
       ∀ l ∈ coarsenGot, ∀ i < 8, ¬ σ0.own (off (gotAddr l) i) := by
   obtain ⟨hdf, hrt, hmap, hlen, hr, hreg⟩ := hpre
@@ -103,6 +103,12 @@ theorem pre_parts (hpre : CoarsenPre rt S σ0 ones m0) :
 /-- The entry state's runtime precondition. -/
 theorem pre_rt (hpre : CoarsenPre rt S σ0 ones m0) : RtPre rt S σ0 m0 :=
   (pre_parts hpre).2.1
+
+/-- The entry's regions with a run: the result's and the runs'. -/
+theorem pre_runs (hpre : CoarsenPre rt S σ0 ones m0) (h0 : ones.length ≠ 0) :
+    Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] := by
+  have h := (pre_parts hpre).2.2.2.2.2.1
+  simpa only [h0, ↓reduceIte] using h
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hpre : CoarsenPre rt S σ0 ones m0) :
@@ -237,8 +243,8 @@ theorem ranges_mapped {d : DataMem} {a : BitVec 64} {rs : List (Nat × Nat)} (h 
 /-- **The runs are the function's to read**: their bytes. -/
 theorem ones_mine (hpre : CoarsenPre rt S σ0 ones m0) {i : Nat} (hi : i < 16 * ones.length) :
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, hr, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
+  obtain ⟨-, -, -, -, hr, -⟩ := pre_parts hpre
+  obtain ⟨hoff, hown, -⟩ := (pre_runs hpre (by omega)).1 (reg m0 .rsi, 16 * ones.length) (by simp)
   exact mine_of_region hpre (ranges_mapped hr) hoff hown hi
 
 /-- **The result is the function's** until the exit: its 24 bytes. -/

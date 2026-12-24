@@ -209,7 +209,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun y hy h => regions_not_stack hpre (freed_regions hy) (hR1 y h)
   /- the runtime and the loop at the call -/
   obtain ⟨σ, hB0, hxl0⟩ := hpb.rt
-  have hB := hB0.stack hpre (fun _ _ => rfl) hso1 hk1 hR1
+  have hB := RtB.stack hpre hB0 (fun _ _ => rfl) hso1 hk1 hR1
   have hla := hB.rt.2.1.1
   have hlvD : (g 58).toNat ≤ a.D := by have := hxl0.next; have := hxl0.le; omega
   have h58 : (g 58).toNat < 64 := by have := hpb.D64; omega
@@ -320,7 +320,7 @@ theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     ⟨fun t' => ?_, ?_⟩, by rw [hg' 26 (by decide) (by decide) (by decide) (by decide)]; exact hpb.D, hpb.D64,
     by rw [hg' taskG (by decide) (by decide) (by decide) (by decide)]; exact hpb.task, σ',
     RtB.rtCall hpre hSr hb.loc hr hk0 hB hpost hkl hrt2
-      (PoolNow.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
+      (PoolNowA.rtCall hpre hSr hb.loc hr hB.rt hB.pool hpost (F := fun _ => True) (fun b hb' _ => hkl b hb')
         (fun _ _ _ _ _ => trivial) fun _ h => h.elim) (fun j hj => hg' j ?_ ?_ ?_ ?_),
     ⟨⟨by rw [e44, e58]; exact hxl1.rtCall hpre hSr hb.loc hr hla hpost hkl, by rw [e58]; exact hxl0.even,
       by rw [e72, e58]; exact hxl0.next, by rw [e72]; exact hxl0.le⟩,

@@ -118,7 +118,8 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (exit_frame hpre hS hA rfl rfl (by decide +kernel) e4) hrt
       (fun b hb => by rw [hl]; exact List.mem_cons_of_mem _ hb) w0 w8 w16
       (by rw [← hlen, hout]) hle (by omega) h0 h8.1 (hout ▸ hr)
-      (owned_of_newBlk hpre hnb (by rw [hl]; exact List.mem_cons_self))⟩))
+      (owned_of_newBlk hpre hnb (by rw [hl]; exact List.mem_cons_self))
+      (live_of_newBlk hpre (by have := h8.2; omega) hnb hl)⟩))
   · -- a run left
     have hne : g 20 ≠ g 19 := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64, envAt_vars] using this

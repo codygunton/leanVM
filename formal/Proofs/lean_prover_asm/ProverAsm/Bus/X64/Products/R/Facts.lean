@@ -396,7 +396,7 @@ theorem PoolFoot.not_regions (hpre : ProductsPre rt S σ0 T pool wp cell tlsInde
     {q : BitVec 64} (hx : InRegions (a.regions m0) q) (hf : PoolFoot T pool wp cell sc q) : False := by
   obtain ⟨r, hr, hxr⟩ := hx
   have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
-      [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] :=
+      (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
   have sh : DispatchReads pool wp T cell m0.dmem q → False := fun hd =>
     (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 q hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
@@ -554,9 +554,9 @@ theorem PsAt.frameW (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     · exact hWrc i hi h
     · have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
         (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
-          List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_singleton_self _)
+          List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_cons_self ..)
       obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
-        (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+        (List.mem_append_right _ (List.mem_cons_self ..))
       exact not_both hnw hnwr hP (show _ < 288 from Nat.lt_of_lt_of_le h (by decide)) (inRange_add_self hi)
 
 /-- **The `ProverState` across writes to the stack, to its sponge's 240 bytes and off the heap** (none
@@ -623,9 +623,9 @@ theorem rc_not_regions (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
   rintro ⟨r, hr, hxr⟩
   have hP := (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
     (show r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
-      List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_singleton_self _)
+      List.mem_append_left _ (List.mem_append_left _ hr)) _ (List.mem_cons_self ..)
   obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
-    (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+    (List.mem_append_right _ (List.mem_cons_self ..))
   exact not_both (region_ok hpre hr).1 hnwr hP hxr hx
 
 /-- **The `ProverState`'s 288 bytes and the round constants' are in the heap of no call**: not
@@ -645,7 +645,7 @@ theorem psRc_not_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
   · exact hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 x (blocks_regions (line_blocks ⟨i, hi, h⟩))
-      ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)), hx⟩
+      ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)), hx⟩
   · exact rc_not_regions hpre hx (freed_regions h)
 
 /-- **The `ProverState`'s 288 bytes and the round constants' are none of the runtime's** along the

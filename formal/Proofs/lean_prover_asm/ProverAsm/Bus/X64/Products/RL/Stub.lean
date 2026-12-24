@@ -3,7 +3,6 @@ module
 public import ProverAsm.Bus.X64.Products.CH.Cuts
 public import ProverAsm.Bus.X64.Products.RL.Cuts
 public import ProverAsm.Bus.X64.Products.Ghosts
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.Ghosts
@@ -39,12 +38,12 @@ sym_walk wkMc1034 := run code jumpTargets stubStops mc1034.i mc1034.S
 theorem okMcCh368 :
     edgeOk2 (srcσ wkMc1034.S0 [(150, .reg .rbx), (151, .reg .r12)]) mc1034 ch368 25 wkMc1034.S0
       stubLims = true := by
-  heavy_decide
+  decide +kernel
 
 /-- Back at `CH`'s `.LBB384_369`: no block to free. -/
 theorem okMcCh369 :
     edgeOk2 (srcσ wkMc1034.S0 [(151, .reg .r12)]) mc1034 ch369 25 wkMc1034.S0 stubLims = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

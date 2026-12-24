@@ -463,10 +463,11 @@ def wSE : List Write :=
     ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩, ⟨8, 1800, 8, v 295⟩, ⟨8, 1776, 8, loQ⟩,
     ⟨8, 1784, 8, v 1004⟩, ⟨8, 1792, 8, loQ⟩]
 
-/-- After `eq_table` of the point's head (6237): R12 the `lo` table's block (`1472`, 1012). -/
+/-- After `eq_table` of the point's head (6237): R12 the `lo` table's block (`1472`, 1012), the `hi`
+table `eq_table`'s `Vec` at 672 (1009 to 1011), which part a then copies to the `SplitEq` at 1752. -/
 def eqA : Cut2 :=
   cutL 6237 [(.rbx, v 1002), (.r12, v 1012), (.r14, v 1004), (.r15, v 295)]
-    (wAT ++ [⟨8, 1752, 8, v 1009⟩, ⟨8, 1760, 8, v 1010⟩, ⟨8, 1768, 8, v 1011⟩])
+    (wAT ++ [⟨8, 672, 8, v 1009⟩, ⟨8, 680, 8, v 1010⟩, ⟨8, 688, 8, v 1011⟩])
 
 /-- After each `leave_groups` (6359, 6361, 6363). -/
 def lgA (i : Nat) : Cut2 := cutL i [] (wA ++ wSE)

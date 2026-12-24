@@ -103,9 +103,6 @@ def nz60 : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.var 60) (.var 60)) (.l
 /-- `next_level`'s trampoline (`for_each_chunks_mut`'s `for_each`, `gkrVtables`' sixth). -/
 def tramp5 : Label := (ProverAsm.Statement.Bus.X64.gkrVtables.getD 5 ("", "")).2
 
-/-- The chunks' count, `⌈⌊|cur| / 4⌋ / 512⌉` (RDX of the inline call). -/
-def tasksS : Sym := .bin .shr .W64 (.bin .add .W64 (.bin .shr .W64 (.var 62) (.lit 2)) (.lit 511)) (.lit 9)
-
 /-! ## The refuted stops -/
 
 /-- `D`'s bits `112` are `48`: the walk from `c389` reaches 403 when this is false. -/

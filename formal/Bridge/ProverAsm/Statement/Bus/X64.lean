@@ -237,15 +237,16 @@ thread panicked (`PanicFree`); the constants, the counter and the round constant
 entry, which `drain` needs); the thread's `tls_index` at `tlsIndex` (offset `0`, local-dynamic) and its `IN_TASK` at
 `tb + dtpoff` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`), which the code reaches through
 `__tls_get_addr` after its allocations. The regions, the `tls_index`, `IN_TASK`'s byte and the round constants with them,
-are apart, off the stack, none of the runtime's; the workers' scratches are apart from them and from the constants,
-and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
+are apart, off the stack, none of the runtime's; so are the vtables of the jobs it publishes (`vtableRegions`, which
+`drain` reads after the call's allocations), none of the pool's either (`RodataSafe`); the workers' scratches are
+apart from them and from the constants, and off the stack. The pool's memory and the statics a dispatch reads are safe from the call's other
 writes, the arguments and the constants among them (`SharedApart`, which also says the bytes of `TOPOLOGY` and `POOL`
 that a dispatch reads do not wrap around).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
   let rs := a.regions m ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
-    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
+    (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables)
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) productsBytes ∧
     (∀ t : Fin 3, LeavesAt m.dmem (off (reg m .rsi) (leavesBytes * t.val)) (a.bufs t) (a.leaves t) ∧
       LeavesOf (a.P t) a.D (a.leaves t)) ∧
@@ -253,7 +254,7 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     PsPre σ (reg m .rdx) a.ps m.dmem ∧ RodataPre S productsRodata (a.regions m ++ [(sc.tbs 0 + dtpoff, 1)]) m ∧
     VtablesAt m.dmem (gkrVtables ++ fillEqVtables) ∧
     PanicFree S (a.regions m ++ sc.regions T) m ∧
-    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++
+    RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ (busShared ++ vtableRegions (dispatchVtables gkrVtables)) ++
       ProverAsm.Statement.tlsIndexRegions [tlsIndex]) ∧
     Regions σ m S rs ∧ ScratchPre T sc (rs ++ tableRegions productsRodata) ∧
     (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧

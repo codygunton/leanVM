@@ -12,7 +12,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 Each of `Q`'s panics but 8724 (`qSites`) reads and writes the local area before it calls a stop entry: from
 a state there whose 3080 bytes from 8 below RSP are data memory, its walk from `stopL` (the return
 slot and the local area, one region) reaches the stop (`stop_callL`, `q_panic_site`); so does a
-walk's leaf there, RSP the local area's base (`q_panic_leaf`).
+walk's leaf there, RSP the local area's base (`q_panic_leaf`). 8724, `RawVec`'s capacity overflow in
+the inlined `coarsen`, is not taken (`Kit`'s `q_leafCap`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.Q
@@ -25,8 +26,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- `Q`'s panics but 8724, `RawVec`'s capacity overflow in the inlined `coarsen`, which stores through
-`640(%rsp)` before its call (the cuts refute it). -/
+/-- `Q`'s panics but 8724, `RawVec`'s capacity overflow in the inlined `coarsen`, which is not taken
+(`Kit`'s `q_leafCap`). -/
 def qSites : List Nat :=
   [9125, 9128, 9131, 8686, 9114, 9179, 8918, 9185, 8751, 8753, 8758, 8760, 8953, 8959, 8966, 8973, 8975, 8981,
     8994, 9005, 9013, 9020, 9030, 9108, 9171, 9195, 9199]

@@ -141,6 +141,11 @@ theorem stack_mapped (hs : StackOk m0 S) {b : BitVec 64} {n : Nat}
 
 end
 
+/-- A member of `[x]` is one of `x :: l`. -/
+theorem mem_cons_of_singleton {α : Type} {x r : α} {l : List α} (h : r ∈ [x]) : r ∈ x :: l := by
+  rw [List.mem_singleton.mp h]
+  exact List.mem_cons_self ..
+
 /-- `a + i` is in the `n` bytes from `a`, `i < n`. -/
 theorem inRange_add_self {a : BitVec 64} {n i : Nat} (hi : i < n) :
     InRange a n (a + BitVec.ofNat 64 i) := by
@@ -195,7 +200,8 @@ theorem parker_shared (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
     (hx : ParkerW T m0.dmem x) :
     ¬scratchRet m0 S x ∧ ¬σ0.own x ∧ GotApart x 1 ∧
       ¬InRegions (sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-        ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+        ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+        (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) ++
         tableRegions productsRodata)) x :=
   hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (ParkerW.poolMem hpre.2.2.2.1.2.1 hx))
 
@@ -452,8 +458,8 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     dsimp only
     omega
   · have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ sc.regions T ++ (a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-        tlsIndexRegions [tlsIndex] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
-          tableRegions productsRodata) :=
+        tlsIndexRegions [tlsIndex] ++ (TranscriptTier.rcAddr, TranscriptTier.rcSize) ::
+          vtableRegions (dispatchVtables gkrVtables) ++ tableRegions productsRodata) :=
       List.mem_append_right _ (List.mem_append_left _ (by simp [ProductsArgs.regions]))
     have := apart_of_bytes (lo := (reg m0 .rsi).toNat) (hi := (reg m0 .rsi).toNat + 288) hnw hn (by omega) fun i hi h =>
       (hsa _ (hd i hi)).2.2.2 ⟨_, hlr, (inRange_iff (by unfold leavesBytes; omega)).mpr ⟨h.1, h.2⟩⟩
@@ -998,7 +1004,8 @@ theorem regionsRc_not_own (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
   obtain ⟨r, hr, hxr⟩ := hx
   rcases List.mem_append.mp hr with hr | hr
   · exact regions_not_own hpre ⟨r, hr, hxr⟩
-  obtain ⟨-, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_right _ hr)
+  obtain ⟨-, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r
+    (List.mem_append_right _ (mem_cons_of_singleton hr))
   have e : off r.1 (x - r.1).toNat = x := by
     rw [off, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   exact e ▸ hown _ hxr
@@ -1032,7 +1039,8 @@ theorem regionsRc_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex
   obtain ⟨r, hr, hxr⟩ := hx
   rcases List.mem_append.mp hr with hr | hr
   · exact regions_not_stack hpre ⟨r, hr, hxr⟩
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r (List.mem_append_right _ hr)
+  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r
+    (List.mem_append_right _ (mem_cons_of_singleton hr))
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1

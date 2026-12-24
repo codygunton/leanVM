@@ -517,11 +517,11 @@ theorem duplex_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   obtain ⟨σ, -, -, -, -, hpsAt, -⟩ := hpr.rt
   obtain ⟨pv, -, -, hrc1⟩ := PsAt.frame hpre hpsAt hso1 hk1 hR1 hfs1
   obtain ⟨⟨hnwr, -⟩, -, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _
-    (List.mem_append_right _ (List.mem_singleton_self (TranscriptTier.rcAddr, TranscriptTier.rcSize)))
+    (List.mem_append_right _ (List.mem_cons_self ..))
   have hrcps : Apart (reg m0 .rdx) TranscriptTier.psSize TranscriptTier.rcAddr TranscriptTier.rcSize :=
     (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
       (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
-        List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_singleton_self _)
+        List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_cons_self ..)
   have hrcS : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
     fun i hi => regionsRc_not_stack hpre ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩
   have hpsS : ∀ i < 240, ¬scratchRet m0 S (reg m0 .rdx + BitVec.ofNat 64 i) :=

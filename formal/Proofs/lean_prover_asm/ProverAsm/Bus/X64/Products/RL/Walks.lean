@@ -5,7 +5,6 @@ public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
 public import Elf.X64.Sym.Cfg.Call2
 public import ProverAsm.Bus.X64.Products.Ghosts
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -49,7 +48,7 @@ public section
 /-- `pu` to `eqr` over `eq_table`, which writes its `Vec` at 1472. -/
 theorem okPuEqr :
     callOk2 (srcσ wPu.S2 gsEqr) [] [] pu eqr 26 wPu.S2 puLims [(8, 1472, 1496)] [] = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

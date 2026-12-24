@@ -401,8 +401,16 @@ def rp : Cut2 := qcut 2674 [(.rax, .var 247), (.r14, .var 201)] (wC 3)
 /-- The round point's `Vec` (`with_capacity(round_count)`, its block 247, also at 1192). -/
 def wR : List Write := [⟨8, 2184, 8, .var 689⟩, ⟨8, 2192, 8, .var 247⟩, ⟨8, 2200, 8, .lit 0⟩, ⟨8, 1192, 8, .var 247⟩]
 
-/-- `SplitEq::new`'s start (`.LBB384_352`, directive 2773): the layer not the root-most. -/
-def se : Cut2 := qcut 2773 [] (wC 3 ++ wR)
+/-- A cut of a dispatch, or of `SplitEq::new`'s calls (`eq_table` may dispatch): `IN_TASK`'s byte
+`task` (shared region 24), the `Pool` (region `o0`, ghost 229, `poolBytes`, its address read from
+`POOL`'s word), then the regions `rs` (from `o0 + 1`). -/
+def dcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
+    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0) : Cut2 :=
+  qcut i regs words ((229, 640) :: rs) ((.var 229, o0, 0) :: al) ro born task
+
+/-- `SplitEq::new`'s start (`.LBB384_352`, directive 2773): the layer not the root-most; the `Pool`
+for `eq_table`'s call. -/
+def se : Cut2 := dcut 2773 [] (wC 3 ++ wR)
 
 /-- The point's length less one, the variables'. -/
 def nv : Sym := .bin .add .W64 (.var 200) (.lit 18446744073709551615)
@@ -432,25 +440,27 @@ def wE' : List Write := drop wE 672 984 [128, 160] ++ wE2
 /-- The registers through `SplitEq::new`: RBX the variables' count, R12 the point's pointer. -/
 def rE : List (Reg64 × Sym) := [(.rbx, nv), (.r12, .var 205)]
 
-/-- After the first `eq_table`. -/
-def et1 : Cut2 := qcut 2792 rE wE
+/-- After the first `eq_table`, the `Pool` for the second's call. -/
+def et1 : Cut2 := dcut 2792 rE wE
 
 /-- After `posix_memalign` (`lo8`'s block, 64-aligned, at 672 (252)): EAX its status (251); its size
 `64 n8 + 2 · 64 n8` at 160, as the code computes it. -/
 def pa : Cut2 :=
   let n64 : Sym := .bin .shl .W64 n8 (.lit 6)
-  qcut 2807 ((.rax, .var 251) :: (.r14, n8) :: rE)
+  dcut 2807 ((.rax, .var 251) :: (.r14, n8) :: rE)
     (wE' ++ [⟨8, 160, 8, .bin .add .W64 n64 (.bin .mul .W64 n64 (.lit 2))⟩, ⟨8, 672, 8, .var 252⟩])
 
-/-- `lo8`'s loop (`.LBB384_398`): eight entries of `lo` (region `o0`, 192 bytes, read-only, at `lo`'s
-pointer plus RAX less 160) to one `F192x8` (region `o0 + 1`, born, at the block plus RAX less 160), RAX
-the offset (253), RCX the turns left (254). -/
+/-- `lo8`'s loop (`.LBB384_398`): the `Pool` (region `o0`, for the second `eq_table`'s call), eight
+entries of `lo` (region `o0 + 1`, 192 bytes, read-only, at `lo`'s pointer plus RAX less 160) to one
+`F192x8` (region `o0 + 2`, born, at the block plus RAX less 160), RAX the offset (253), RCX the turns
+left (254). -/
 def l8 : Cut2 :=
-  let c := qcut 3110 ([(.rax, .var 253), (.rcx, .var 254), (.rdx, .var 249), (.r15, .var 252)] ++ rE)
+  let c := dcut 3110 ([(.rax, .var 253), (.rcx, .var 254), (.rdx, .var 249), (.r15, .var 252)] ++ rE)
     wE' (rs := [(255, 192), (256, 192)])
-    (al := [(.bin .add .W64 (.var 249) (.var 253), o0, 160), (.bin .add .W64 (.var 252) (.var 253), (o0 + 1), 160)])
-    (ro := [o0]) (born := [(o0 + 1)])
-  { c with bounds := c.bounds ++ [(.bin .and .W64 (.ptr (o0 + 1) 0) (.lit 31), 1)] }
+    (al := [(.bin .add .W64 (.var 249) (.var 253), o0 + 1, 160),
+      (.bin .add .W64 (.var 252) (.var 253), (o0 + 2), 160)])
+    (ro := [o0 + 1]) (born := [(o0 + 2)])
+  { c with bounds := c.bounds ++ [(.bin .and .W64 (.ptr (o0 + 2) 0) (.lit 31), 1)] }
 
 /-- After the second `eq_table` (`hi`, at 672: 263 to 265): R12 `lo`'s capacity, R14 `lo_bits`, R15
 `lo8`'s block (252, `64` when empty). -/
@@ -527,12 +537,6 @@ def vpm (k : Nat) : Cut2 :=
     (wVk k ++ [⟨8, 1472, 8, .var 645⟩, ⟨8, 128, 8, .var 260⟩])
 
 /-! ### A dispatch: `map_reduce`'s slots, `IN_TASK`, the pool -/
-
-/-- A cut of a dispatch: `IN_TASK`'s byte `task` (shared region 24), the `Pool` (region `o0`, ghost 229,
-`poolBytes`, its address read from `POOL`'s word), then the regions `rs` (from `o0 + 1`). -/
-def dcut (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat) := [])
-    (al : List (Sym × Nat × Int) := []) (ro born : List Nat := []) (task : Sym := .lit 0) : Cut2 :=
-  qcut i regs words ((229, 640) :: rs) ((.var 229, o0, 0) :: al) ro born task
 
 /-- The slots' words: the block (645) at 224, its capacity at 96 (261), the first count at 128. -/
 def wSl : List Write := [⟨8, 224, 8, .var 645⟩, ⟨8, 96, 8, .var 261⟩, ⟨8, 128, 8, .var 260⟩]
