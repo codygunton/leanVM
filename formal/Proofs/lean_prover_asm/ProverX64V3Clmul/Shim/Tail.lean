@@ -20,7 +20,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -30,7 +31,8 @@ variable {Trace Block : Type}
 /-- **The facts at the drop loops' cuts**: the runtime with the blocks `todo` to give back, the
 direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (100 to 126)
 the run's, the output's words (66, 67) and the status (29, or `0` in the first loop) and the
-buffer's bytes `W`'s. -/
+buffer's bytes `W`'s; where the entry runs the executor, the callees' run one the model
+allows. -/
 structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (st : Bool) (todo : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rt : Rt c todo r.dh d.dmem
@@ -44,6 +46,7 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   lt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64
   status : if st then (g 29).toNat % 2 ^ 32 = (r.W C c x).status else (r.W C c x).status = 0
   bytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt d.dmem c.buf bs
+  rel : RunsExecutor x c.buf c.cap → ExecRelAt C x r.program
 
 section
 variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
@@ -57,7 +60,7 @@ theorem dropped_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   refine exit_final he hr hA rfl rfl rfl (by decide) hm hpc (by heavy_decide) hA.p.len hA.p.fpc
-    hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
+    hA.p.lt ?_ (fun bs h ↦ (hA.p.bytes bs h).2) hA.p.rel
   have hs := hA.p.status
   simp only [Bool.false_eq_true, ite_false] at hs
   rw [hs]
@@ -73,7 +76,7 @@ theorem dropped_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
     Eventually (step1 Host.exe) (Final C c x) st := by
   refine At2.walk hp hA wDropped2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   refine exit_final he hr hA rfl rfl rfl (by decide) hm hpc (by heavy_decide) hA.p.len hA.p.fpc
-    hA.p.lt ?_ fun bs h ↦ (hA.p.bytes bs h).2
+    hA.p.lt ?_ (fun bs h ↦ (hA.p.bytes bs h).2) hA.p.rel
   have hs := hA.p.status
   simp only [ite_true] at hs
   rw [← hs]
@@ -344,7 +347,7 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
   refine Eventually.mono (At2.call hA hm hpc (hdrop σ r.program r.bl) hpre hdi (σ := [])
     (res := []) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := Rc c σ (fun a ↦ ∃ b ∈ r.bl, InRange b.1 b.2 a) s1.data) hok ?_) fun s2 h ↦ ⟨_, h⟩
-  intro s2 ⟨⟨σ', hpost⟩, hdf2⟩
+  intro s2 ⟨⟨σ', hpost⟩, hdf2, _⟩
   have hfreshG : ∀ a, (∃ b ∈ r.bl, InRange b.1 b.2 a) → c.Fresh a := fun a ⟨b, hb, hin⟩ ↦ by
     obtain ⟨hl, hf, -⟩ := ht1.2 b (by simpa using hb)
     obtain ⟨j, hj, rfl⟩ := inRange_exists (hn1.2.1.2.2 b hl).2.1 hin
@@ -358,7 +361,7 @@ theorem wfreed_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
   have hp := hA.p
   have hrtn := rtNow_post hpost hn1.2.2.2 hk1 fun a _ h _ _ ↦ hfreshG a h
   refine ⟨⟨σ', hrtn, List.nodup_nil, fun b hb ↦ by cases hb⟩, hdf2, hp.wptr, hp.wlen, hp.wcap,
-    hp.prog, hp.len, hp.fpc, hp.lt, hp.status, fun bs hbs ↦ ?_⟩
+    hp.prog, hp.len, hp.fpc, hp.lt, hp.status, (fun bs hbs ↦ ?_), hp.rel⟩
   obtain ⟨hlen, hb⟩ := hp.bytes bs hbs
   refine ⟨hlen, buf_post he hpost hn1.2.2.2 hk1 hrsp1 (fun i hi hG ↦ ?_) hlen
     (buf_leaf he hrs hA.fixed (by rfl) hsame hlen hb)⟩

@@ -12,7 +12,8 @@ public meta import ProverX64V3Clmul.Shim.Start
 # `leanvm_prover_prove`: the entry
 
 **`entry_spec`**: from its entry state (`EntryHyp`), with its callees' contracts (`Hyps`), the
-entry reaches its end (`Final`): the return with `EntryPost` (`ProverAsm.Model.End`), its status,
+entry reaches its end (`FinalX`: `Final` for `cpu::prove`'s callees with `execute_with` the run it
+made): the return with `EntryPost` (`ProverAsm.Model.End`), its status,
 the output's words and the buffer's bytes those `start`'s and `cpu::prove`'s results give, the
 callee-saved registers kept and memory changed only in the output, the stack, the runtime's memory
 and memory that was not data memory; or an allocation failure.
@@ -35,7 +36,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -299,7 +301,7 @@ theorem stack_of_frame (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameS
 /-- **From the entry to `started`**: the call of `start` (`StartSpec`), or an allocation
 failure. -/
 theorem entry_final (G : Hyps PR C c x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
+    Eventually (step1 Host.exe) (FinalX C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
   have he := G.he
   have hA := entry_at he
   refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -445,12 +447,12 @@ theorem entry_final (G : Hyps PR C c x R) :
     · exact h.elim
   · rcases h with h | h
     · exact started_final G h
-    · exact .done _ (.inr h)
+    · exact .done _ (FinalX.of (.inr h))
 
 /-- **`leanvm_prover_prove`'s machine proof**: from its entry state, with its callees'
-contracts, the entry returns with `EntryPost` (`Final`) or reaches an allocation failure. -/
+contracts, the entry returns with `EntryPost` (`FinalX`) or reaches an allocation failure. -/
 theorem entry_spec (G : Hyps PR C c x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (step1 Host.exe) (FinalX C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
   entry_final G
 
 end

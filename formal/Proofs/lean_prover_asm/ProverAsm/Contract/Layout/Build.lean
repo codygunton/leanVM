@@ -483,15 +483,17 @@ def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Ma
     ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
 
 /-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
-memory changed only in them, the runtime's memory and the stack; the direction flag clear. -/
+memory changed only in them, the runtime's memory and the stack; the hole left alone (`HoleKept`: its frees'
+posts); the direction flag clear. -/
 def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
-  ∃ σ', RtPost rt S σ σ' (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false
+  ∃ σ', RtPost rt S σ σ' (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ HoleKept m m' ∧
+    m'.df = false
 
 /-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
-`536(%rsp)`). -/
+`536(%rsp)`). It always returns: the drop only frees (`Spec`, no stop; decision 14 (c)). -/
 def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
 
 /-- **`layout::build` and `drop(exec)` inlined into `cpu::prove_execution`**, from `.LBB325_19` (directive `118`,
 assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, line 102975), with the state
