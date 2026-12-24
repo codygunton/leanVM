@@ -538,7 +538,7 @@ theorem GA.congr {g g' : Nat → BitVec 64} (hg : GA c 8 8 g)
 
 /-- **`l44`'s walk**: name `j`'s byte count within the bytes left (the other side dead);
 `from_utf8` on its bytes, to `u8R`. -/
-theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S)
+theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
     {Q : MachineState → Prop} {j : Nat}
     (kU : ∀ g s, AtS c u8R (PU8R c j) g s → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c l44 (PL44 c j) g s → Eventually (step1 Host.exe) Q s := by
@@ -596,8 +596,9 @@ theorem stepL44 (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS
     have hsz := c.sz_eq hj
     have hpre : FromUtf8Pre c.S c.A.names[j].toUTF8.toList s1.data := by
       have hout : out s1.data = c.base + BitVec.ofNat 64 24 := hrdi
-      refine ⟨hdf1, (rtpre_of h hn hk1 hrsp).1, hS24, by rw [hout]; exact hmo, by rw [hout]; exact hnwo,
+      refine ⟨hdf1, (rtpre_of h hn hk1 hrsp).1, by omega, by rw [hout]; exact hmo, by rw [hout]; exact hnwo,
         by rw [hout]; exact hapo, fun t htl ↦ ?_, by rw [hrdx, toNat_ofNat_lt hszlt, hsz],
+        by rw [← hsz]; omega,
         by rw [hrsi, ← hsz]; exact hnwb, fun hne ↦ ?_,
         utf8At h hrs rfl hA hb hm hw (by decide +kernel) hrsp⟩
       · rw [hrsi]
@@ -1078,7 +1079,7 @@ theorem stepS48 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
 
 /-- **The names' loop from name `j`**, `k` names left: each name's walk (`l44`, `u8R`, `s48`), to
 `c56` past the last. -/
-theorem loopB (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S)
+theorem loopB (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
     {Q : MachineState → Prop} (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ k j, c.A.names.length - j = k → ∀ g s, AtS c l44 (PL44 c j) g s →
       Eventually (step1 Host.exe) Q s := by
@@ -1086,18 +1087,18 @@ theorem loopB (h : SHyp c) (hp : Placed code c.k) (hu8 : FromUtf8Spec c.S) (hS24
   induction k with
   | zero => exact fun j hk g s hA ↦ absurd hA.p.1 (by omega)
   | succ k ih =>
-    exact fun j hk ↦ stepL44 h hp hu8 hS24 (stepU8R h hp (stepS48 h hp
+    exact fun j hk ↦ stepL44 h hp hu8 hS (stepU8R h hp (stepS48 h hp
       (fun g s hA ↦ ih (j + 1) (by omega) g s hA) kC))
 
 /-- **Phase B**: from `a39`, the names' `Vec` made and filled, to `c56`; its allocation refused,
 to `retS` (`ALLOC_FAILED`). -/
 theorem phaseB (h : SHyp c) (hp : Placed code c.k)
     (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym c.rt c.S 16)
-    (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S) {Q : MachineState → Prop}
+    (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S) {Q : MachineState → Prop}
     (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s)
     (kR : ∀ g s, AtS c retS (PRet c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (step1 Host.exe) Q s :=
-  stepB39 h hp kC (stepFgR h hp (stepX43 h hp (loopB h hp hu8 hS24 kC _ 0 rfl)) kR) hfg
+  stepB39 h hp kC (stepFgR h hp (stepX43 h hp (loopB h hp hu8 hS kC _ 0 rfl)) kR) hfg
 
 end
 

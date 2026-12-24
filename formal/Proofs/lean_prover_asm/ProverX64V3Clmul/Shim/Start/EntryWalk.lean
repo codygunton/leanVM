@@ -42,10 +42,10 @@ theorem phaseA (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
 the run's end. -/
 theorem toC56 (h : SHyp c) (hp : Placed code c.k)
     (hfg : FgSpecL ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym c.rt c.S 16)
-    (hu8 : FromUtf8Spec c.S) (hS24 : 24 ≤ c.S)
+    (hu8 : FromUtf8Spec c.S) (hS : 88 ≤ c.S)
     (kC : ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) (Final c) s) :
     Eventually (step1 Host.exe) (Final c) ⟨c.m0, Host.addrOf c.k⟩ :=
-  phaseA h hp (phaseB h hp hfg hu8 hS24 kC (retS_final h hp))
+  phaseA h hp (phaseB h hp hfg hu8 hS kC (retS_final h hp))
 
 end
 
