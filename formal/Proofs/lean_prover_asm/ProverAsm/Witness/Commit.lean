@@ -1101,9 +1101,10 @@ theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink
     ⟨fun _ ↦ rfl, fun _ _ h ↦ h.symm, fun _ _ _ h h' ↦ h.trans h', fun _ _ _ h ↦ h ▸ rfl,
       fun _ _ h _ _ _ _ ↦ h ▸ rfl⟩,
     ⟨fun c d p hp ↦ ?_, fun c d d' h p hp ↦ ?_, fun _ i hi ↦ ⟨hcell i hi, id⟩⟩,
-    fun _ _ h ↦ h.elim, fun d d' h hk _ ↦ hI d d' h hk, fun _ _ h hi ↦ h ▸ hi, fun _ _ _ h hr ↦ h ▸ hr,
+    fun _ _ h ↦ h.elim, fun _ _ h ↦ h.elim, fun d d' h hk _ ↦ hI d d' h hk, fun _ _ h hi ↦ h ▸ hi,
+    fun _ _ _ h hr ↦ h ▸ hr,
     ⟨fun d d' h hk _ ↦ hI d d' h hk, fun c d d' h hk _ ↦ hR c d d' h hk, fun c d d' hs p hp ↦ ?_⟩,
-    hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
+    hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩, fun _ h ↦ h.elim,
     Or.inl ⟨fun p ↦ InRange 0x61000 8 p, fun _ _ h ↦ h, fun _ _ _ p hp _ ↦ ?_, fun p hp ↦ ?_, fun c c' _ d ↦ ?_,
       fun c d d' h hk _ ↦ hR c d d' h hk⟩⟩
   · rw [claimEff_wr_get]
@@ -1489,7 +1490,15 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     (hign : HeapIgnores H (InRegions (transformWrites sTr aTr scr))) (hjmap : ∀ p, J p → (dm.get? p).isSome)
     (hwh : ∀ i < 8 * (aTr.windowRows * aTr.numNtts), ∀ b ∈ H dm, ¬ InRange b.1 b.2 (off aTr.w i))
     (hpool : ∀ b ∈ H dm, ∀ p, InRange b.1 b.2 p → ¬ PoolMem 0x4000 0x5000 1 dm p)
-    (hfresh : ∀ p, RtMem σ 1 scr.lines dm p → j.Fresh p) :
+    (hfresh : ∀ p, RtMem σ 1 scr.lines dm p → j.Fresh p)
+    (hfoff : ∀ p, (dm.get? p).isSome → scratchRet sTr 0 p ∨ InRegions ((off (rspOf sTr) 8, 8) :: (aTr.sink.vtable + BitVec.ofNat 64 vtableCall, 8) ::
+        (aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb ++ tableRegions transformTables ++
+          (inlineDispatchRegions scr transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]))) p ∨
+      PoolReads 0x4000 0x5000 1 0x6000 scr.tbs scr.off dm p → ¬ j.Fresh p)
+    (hjrs : ∀ p, InRegions ((off (rspOf sTr) 8, 8) :: (aTr.sink.vtable + BitVec.ofNat 64 vtableCall, 8) ::
+        (aTr.regions (reg sTr .rdi) (reg sTr .rsi) nttEv nttTb ++ tableRegions transformTables ++
+          (inlineDispatchRegions scr transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]))) p →
+      ¬ J p ∧ ∀ b ∈ H dm, ¬ InRange b.1 b.2 p) :
     TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
@@ -1516,7 +1525,7 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     scratchTls_m, scratchDtpoff_scr, cxaLinked,
     sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide)) ?_, hshared,
     by rw [aTr_regions]; exact hadm, hreads, hheap, hign, stackOffLive_of (by decide), hjmap, hwh, hpool, hfresh,
-    by decide⟩
+    hfoff, hjrs, by decide⟩
   · rw [aTr_regions]; exact regions_of _ _ _ (by decide) (by decide) (by decide)
   · rw [aTr_regions]; exact scratchPre _ (by decide)
   · rw [aTr_regions]

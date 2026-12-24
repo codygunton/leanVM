@@ -79,8 +79,8 @@ theorem Pre.kstk_iff (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fsz = 640) (w
 
 /-- `TransformPre`'s regions. -/
 abbrev Call.rs (c : Call) (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
-  (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-    tableRegions transformTables ++ trInl c.sc)
+  (off (rspOf c.m0) 8, 8) :: (c.a.sink.vtable + BitVec.ofNat 64 vtableCall, 8) ::
+    (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables ++ trInl c.sc)
 
 /-- **A byte a dispatch reads** is data memory at the entry, off the stack, none of the runtime's, no GOT slot's, no
 scratch's. -/

@@ -1014,8 +1014,11 @@ tasks' claims in the states a run invariant covers (`ReadySteps`), its claims sy
 accesses to the aligned words `L` (and `Once` words `O`), and the sink's code realizing those steps call by
 call (`SinkStepsRealized`: in the laid out program `exe`, the sink `sink` of job `j`, with `Ss` bytes of
 stack, on block `i` handed the rows `blk (first + i * 2^k)`), from which the dispatching function's proof
-builds `drain`'s `StepsRealized`, and `Inv` framed by the footprints and the blocks the claims allocate
-(`InvFrameB`). The race-free route allocates no block (`B` empty): `drain`'s race-free
+builds `drain`'s `StepsRealized`, the blocks the claims allocate in `j.Fresh` (in every memory), and `Inv` framed by the footprints and the blocks the claims allocate
+(`InvFrameB`); the pointer words that `Same` may rename (`UpToBlocks`'s `P`) are the sink's bytes, `Fresh` or
+the thread-local memory `Free` (so a renaming changes no byte the dispatching function keeps); each STEP of a claim, as the whole claim, writes only the claim's footprint and the blocks of its
+result, and the heap after a step holds only bytes of the heap before it or of `j.Fresh` (the dispatching
+function's own invariant, which the steps must keep, reads none of them). The race-free route allocates no block (`B` empty): `drain`'s race-free
 contract takes `Confined`. -/
 def SinkAdmissible [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sink : Sink) (j : SinkJob)
     (first k : Nat)
@@ -1026,15 +1029,17 @@ def SinkAdmissible [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) 
     Prop :=
   ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
     UpToBlocks (claimEff be) Same B P ∧ ConfinedB (claimEff be) W R B cell ∧
-    (∀ d p, B d p → ∃ b ∈ H d, InRange b.1 b.2 p) ∧ InvFrame Inv W ∧
+    (∀ d p, B d p → ∃ b ∈ H d, InRange b.1 b.2 p) ∧ (∀ d p, B d p → j.Fresh p) ∧ InvFrame Inv W ∧
     InvSame Same Inv ∧ ReadySame Same Ready ∧ FreeFrame (claimEff be) Inv Ready Free ∧
     (∀ p, J p → OffRt σ T sc.tbs sc.off sc.lines p) ∧
-    (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧
+    (∀ c p, W c p → J p ∧ ¬ InRegions rs p) ∧ (∀ p, P p → J p ∨ j.Fresh p ∨ Free p) ∧
     ((∃ A, (∀ d p, ¬ B d p) ∧ RaceFree W R A ∧ AtomicWords A ∧ CommuteUpTo Same (claimEff be) ∧
         ReadyFrame Ready W) ∨
       ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
         (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)),
         Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n ∧ InvFrameB Inv W B ∧
+          (∀ c, ∀ f ∈ steps c, ∀ s, SameOutside s.1 (f s).1 (fun p ↦ W c p ∨ B (f s).1 p)) ∧
+          (∀ c, ∀ f ∈ steps c, ∀ s p, HeapAt H (f s).1 p → HeapAt H s.1 p ∨ j.Fresh p) ∧
           (∀ d, AlignedWords (L d)) ∧ AlignedWords O ∧
           SinkStepsRealized exe rt Ss sink j J H T n first k blk L O steps l0 Pre Same)
 
@@ -1138,6 +1143,10 @@ The stack argument's word at entry RSP `+ 8` is among the regions too (the list'
 857), the passes' writes to the window and the dispatches' and `replicate`'s writes to the runtime's, the
 pool's and the scratches' memory. No other stack word is read: the code addresses no other offset at or
 above `624(%rsp)` and takes no address there.
+The sink's `call` slot (the 8 bytes at `vtableCall` in the sink's vtable, which `VtableSlotAt` maps) is among the
+regions too (the list's second entry): the hand-over's inlined loop (directives 1356 to 1413) and the jobs that
+call the sink read it while the dispatches run. So it is none of the runtime's, off the stack, apart from the GOT
+slots, the other regions and `IN_TASK`, in no worker's scratch, and none of the bytes a dispatch reads.
 The bytes a dispatch reads (`DispatchReads`, `GLOBAL_PANIC_COUNT` among them) are apart from what the call and
 the sink write (`SharedApart`, the sink's bytes `J`). `J` may hold the statics' padding, `TOPOLOGY + 20` to `+ 23`
 and `POOL + 12` to `+ 15` (the pinned assembly's `.size … TOPOLOGY, 24` and `.size … POOL, 16`): no dispatch
@@ -1152,7 +1161,14 @@ blocks are live (`PoolLive`), and a dispatch writes them, so a heap block must b
 runtime could hand out at the entry, the workers' scratch lines
 among it (`RtMem`), is among the sink's `Fresh`: every runtime state of the dispatch hands out only memory
 the runtime owned at the entry, memory unmapped there, or a scratch line, so each sink call gets
-`SinkSpec`'s `Fresh` clause from this one. A row is at most `4096` words, the transpose's tile
+`SinkSpec`'s `Fresh` clause from this one. `Fresh` holds no mapped byte of `transform`'s stack, of the regions
+(the sink's `call` slot among them), of the bytes `PoolReady` reads (`PoolReads`: the bytes a dispatch reads and the workers'
+`SCRATCH` cells)
+(an unmapped byte is the runtime's to hand out, so in `Fresh`): a block a claim allocates is in `Fresh`, and the
+dispatch writes the pool's memory and reads the statics and the cells while the claims run. The sink's
+bytes `J` and the heap's blocks hold no byte of the regions: the jobs `transform` dispatches with the
+sink (the deep pass's, the hand-over's) read them while the sink's steps run.
+A row is at most `4096` words, the transpose's tile
 (`transpose_lane_major`'s `assert!(row_words <= TILE_WORDS)`, which the transpose reaches when the plan does not
 read the lanes); `commit` passes at most `2^INITIAL_FOLDING_FACTOR = 64`. -/
 def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) (σ : RtState) (T : Nat)
@@ -1167,7 +1183,11 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
   (∀ p, scratchRet m S p → ¬ J p) ∧ (∀ p, InRegions (transformWrites m a sc) p → ¬ J p) ∧
   (∀ i < a.windowRows / 2 ^ k, j.Fits k (a.firstRow + i * 2 ^ k) (2 ^ k * a.numNtts) m.dmem) ∧
   TablesAt m S transformTables ∧ VtablesAt m.dmem transformVtables ∧
-  ∃ ev tb, NttAt m.dmem (reg m .rsi) ev tb a.N ∧
+  ∃ ev tb,
+    let rs : List (BitVec 64 × Nat) := (off (rspOf m) 8, 8) :: (a.sink.vtable + BitVec.ofNat 64 vtableCall, 8) ::
+      (a.regions (reg m .rdi) (reg m .rsi) ev tb ++ tableRegions transformTables ++
+        (inlineDispatchRegions sc transformVtables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel]))
+    NttAt m.dmem (reg m .rsi) ev tb a.N ∧
     reg m .rdx = a.win ∧ WindowAt m.dmem a.win a.w (a.windowRows * a.numNtts) a.numNtts a.firstRow ∧
     (reg m .rcx).toNat = a.start ∧ 1 ≤ a.start ∧ a.start ≤ a.N ∧ a.N ≤ 63 ∧
     (a.windowRows = 2 ^ a.N ∨ a.windowRows = 2 ^ (a.N - 1) ∧ RebuildsFromLanes T a.N a.numNtts a.start) ∧
@@ -1181,22 +1201,14 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     stackArg m 1 = a.sink.vtable.toNat ∧
     VtableSlotAt m.dmem a.sink.vtable vtableCall a.sink.entry ∧
     Mapped m.dmem (reg m .rdi) 48 ∧
-    Regions σ m S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
-    ScratchPre T sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) ∧
-    PanicFree S ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel])) ++ sc.regions T) m ∧
+    Regions σ m S rs ∧
+    ScratchPre T sc rs ∧
+    PanicFree S (rs ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions transformTables ++ [(TranscriptTier.panicCountAddr, 8)] ++
       tlsIndexRegions [addrOf scratchTlsIndexLabel]) ∧
     InlineDispatchPre S σ T pool wp sc transformVtables m ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧
     ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked ∧
-    SharedApart σ S pool wp T cell sc ((off (rspOf m) 8, 8) :: (a.regions (reg m .rdi) (reg m .rsi) ev tb ++
-      tableRegions transformTables ++ (inlineDispatchRegions sc transformVtables ++
-      tlsIndexRegions [addrOf scratchTlsIndexLabel]))) m ∧
+    SharedApart σ S pool wp T cell sc rs m ∧
     (∀ p, DispatchReads pool wp T cell m.dmem p → ¬ J p) ∧
     SinkAdmissible exe rt Ss a.sink j a.firstRow k blk σ T sc cell (a.blockEff j k) j.Same
       (j.Ready a.firstRow a.windowRows k blk) j.Inv J H (a.claimReady j k)
@@ -1208,7 +1220,10 @@ def TransformPre [Kraken.Labels] (exe : Executable) (rt : Runtime) (S Ss : Nat) 
     (∀ p, J p → (m.dmem.get? p).isSome) ∧
     (∀ i < 8 * (a.windowRows * a.numNtts), ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 (off a.w i)) ∧
     (∀ b ∈ H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ PoolMem pool wp T m.dmem p) ∧
-    (∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p) ∧ a.numNtts ≤ 4096
+    (∀ p, RtMem σ T sc.lines m.dmem p → j.Fresh p) ∧
+    (∀ p, (m.dmem.get? p).isSome → scratchRet m S p ∨ InRegions rs p ∨
+      PoolReads pool wp T cell sc.tbs sc.off m.dmem p → ¬ j.Fresh p) ∧
+    (∀ p, InRegions rs p → ¬ J p ∧ ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 p) ∧ a.numNtts ≤ 4096
 
 /-- `transform`'s return, its result `(Plan, bool)` at RDI: the plan's `log_d`, `num_ntts`, `start`,
 `deep_start`, `max_g` at `0` to `32`, with `start ≤ deep_start ≤ N` (the thread count chooses `deep_start` and
