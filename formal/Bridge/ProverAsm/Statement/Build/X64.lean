@@ -242,6 +242,17 @@ def countColumnsTables : List (Label × List UInt8) :=
 the words `8, 8, 0, 8`. -/
 def offsetCoordsTables : List (Label × List UInt8) := [(".LCPI469_0", [8, 8, 0, 8].flatMap wordBytes)]
 
+/-- `cpu::layout::offset_coords`' jump table (`.LJTI469_0`, assembly line 178128), its `match` on a coordinate's tag
+less one: six `.long` entries, each its target's offset from the table. -/
+def offsetCoordsJT : Label := ".LJTI469_0"
+
+/-- The jump table's targets, by the tag less one (`Col`, `Scaled`, `Prod`, `Index`, `Public`, `Sum`): `.LBB469_5`,
+`.LBB469_6`, `.LBB469_7`, `.LBB469_3`, `.LBB469_3`, `.LBB469_8` of the pinned assembly, as the ingested code names
+them. `rodata-closure.py --check` compares them with the table's relocations. -/
+def offsetCoordsArms : List Label :=
+  [".LLayoutOffsetCoords_5", ".LLayoutOffsetCoords_6", ".LLayoutOffsetCoords_7", ".LLayoutOffsetCoords_3",
+    ".LLayoutOffsetCoords_3", ".LLayoutOffsetCoords_8"]
+
 /-- What `layout_of`'s own code and its callees but `verifier::layout::tables` and `stack_offsets` read: its
 constants, `tables::tables()`' data, the `count_columns` slices and `offset_coords`' constant. -/
 def layoutOfTables : List (Label × List UInt8) :=

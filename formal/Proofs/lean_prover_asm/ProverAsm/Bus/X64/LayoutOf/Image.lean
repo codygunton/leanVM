@@ -57,7 +57,7 @@ theorem vt_mem : ∀ v ∈ Statement.Build.X64.tableVtables, (v.vtable, 56) ∈ 
 
 theorem mem_tail {r : BitVec 64 × Nat}
     (hr : r ∈ [(addrOf oneLabel, 24), (addrOf genLabel, 24), (addrOf keccakHeadLabel, 16 * keccakHeadNames.length),
-      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)]) :
+      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length), offsetCoordsJTRegion]) :
     r ∈ layoutOfImageRegions :=
   List.mem_append_right _ hr
 
@@ -84,6 +84,40 @@ theorem refTable_callee {σ σ' : RtState} {S S' n : Nat} {m m' : MachineData} {
     exact ⟨⟨hlt1, fun j hj => (hb _ (by omega) j (by simpa [NativeRustc.length_wordBytes] using hj)).trans (hb1 j hj)⟩,
       ⟨hlt2, fun j hj => (hb _ (by omega) j (by simpa [NativeRustc.length_wordBytes] using hj)).trans (hb2 j hj)⟩⟩
 
+/-- **`offset_coords`' jump table at a callee**, `n` bytes further down the stack with `S' + n ≤ S` bytes, its bytes
+as at `m`, the runtime owning none of its mapped bytes it did not own, the areas some of `m`'s. -/
+theorem offsetCoordsJT_callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : List (BitVec 64 × Nat)}
+    {m m' : MachineData}
+    (hj : ProverAsm.Contract.Bus.JumpTableAt m.dmem Statement.Build.X64.offsetCoordsJT
+      Statement.Build.X64.offsetCoordsArms)
+    (hoff : OffStack m S offsetCoordsJTRegion.1 offsetCoordsJTRegion.2)
+    (hap : ∀ r ∈ areas, Apart offsetCoordsJTRegion.1 offsetCoordsJTRegion.2 r.1 r.2)
+    (hno : ∀ i < offsetCoordsJTRegion.2, ¬ σ.own (off offsetCoordsJTRegion.1 i))
+    (hS : S ≤ (rspOf m).toNat) (hn : S' + n ≤ S) (hrsp : rspOf m' = rspOf m - BitVec.ofNat 64 n)
+    (hsame : ∀ i < offsetCoordsJTRegion.2, m'.dmem.get? (offsetCoordsJTRegion.1 + BitVec.ofNat 64 i) =
+      m.dmem.get? (offsetCoordsJTRegion.1 + BitVec.ofNat 64 i))
+    (hown : ∀ p, (m.dmem.get? p).isSome → ¬ σ.own p → ¬ σ'.own p) (hareas : ∀ r ∈ areas', r ∈ areas) :
+    OffsetCoordsJTAt σ' S' areas' m' := by
+  have hlen : offsetCoordsJTRegion.2 = 24 := rfl
+  have hbase : offsetCoordsJTRegion.1 = addrOf Statement.Build.X64.offsetCoordsJT := rfl
+  -- entry `j`'s bytes are the table's bytes `4 j` to `4 j + 3`
+  have hent : ∀ j < 6, ∀ i < 4, addrOf Statement.Build.X64.offsetCoordsJT + BitVec.ofNat 64 (4 * j) +
+      BitVec.ofNat 64 i = offsetCoordsJTRegion.1 + BitVec.ofNat 64 (4 * j + i) := fun j _ i _ => by
+    rw [hbase, BitVec.add_assoc, ← BitVec.ofNat_add]
+  have hmap : ∀ i < offsetCoordsJTRegion.2, (m.dmem.get? (offsetCoordsJTRegion.1 + BitVec.ofNat 64 i)).isSome :=
+    fun i hi => by
+      rw [hlen] at hi
+      obtain ⟨v, hw, -⟩ := hj (i / 4) (by simp [Statement.Build.X64.offsetCoordsArms]; omega)
+      have := hw.1 (i % 4) (Nat.mod_lt _ (by decide))
+      rwa [hent (i / 4) (by omega) (i % 4) (Nat.mod_lt _ (by decide)), Nat.div_add_mod] at this
+  refine ⟨fun j hj' => ?_, ⟨hoff.1, apart_below hoff.2 hS hn hrsp⟩, fun r hr => hap r (hareas r hr),
+    fun i hi => hown _ (hmap i hi) (hno i hi)⟩
+  obtain ⟨v, hw, hv⟩ := hj j hj'
+  have hj6 : j < 6 := by simpa [Statement.Build.X64.offsetCoordsArms] using hj'
+  refine ⟨v, WordAt.of_agree hw fun i hi => ?_, hv⟩
+  rw [hent j hj6 i hi]
+  exact hsame _ (by rw [hlen]; omega)
+
 /-- **`LayoutOfImage` at a callee**, `n` bytes further down the stack with `S' + n ≤ S` bytes: the image's bytes
 as at `m`, the runtime owning only what it owned or what was not data memory at `m`, the areas some of `m`'s. -/
 theorem LayoutOfImage.callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : List (BitVec 64 × Nat)}
@@ -92,7 +126,7 @@ theorem LayoutOfImage.callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : L
     (hsame : ∀ p, InRegions layoutOfImageRegions p → m'.dmem.get? p = m.dmem.get? p)
     (hown : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hareas : ∀ r ∈ areas', r ∈ areas) :
     LayoutOfImage σ' S' areas' m' := by
-  obtain ⟨htab, hnot, hcon, hkh, hjc, hvt, hvo⟩ := h
+  obtain ⟨htab, hnot, hcon, hkh, hjc, hvt, hjt, hvo⟩ := h
   -- a byte of the image mapped at `m` is none of the runtime's at `m'`
   have hown' : ∀ p, (m.dmem.get? p).isSome → ¬ σ.own p → ¬ σ'.own p := fun p hs hno ho =>
     (hown p ho).elim hno fun hu => by rw [Option.isNone_iff_eq_none.mp hu] at hs; cases hs
@@ -100,7 +134,7 @@ theorem LayoutOfImage.callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : L
       (m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome := fun t ht i hi =>
     (htab t ht).2.1 i hi
   refine ⟨tablesAt_below htab hS hn hrsp fun t ht i hi => hsame _ (inImage (mem_tables ht) hi),
-    fun t ht i hi => hown' _ (hmapT t ht i hi) (hnot t ht i hi), ?_, ?_, ?_, ?_, ?_⟩
+    fun t ht i hi => hown' _ (hmapT t ht i hi) (hnot t ht i hi), ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- `tables()`' constants
     intro c hc
     obtain ⟨⟨hnw, hby⟩, hoff, hap, hno⟩ := hcon c hc
@@ -130,6 +164,10 @@ theorem LayoutOfImage.callee {σ σ' : RtState} {S S' n : Nat} {areas areas' : L
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hsame _ (inImage hvs (by simp [Statement.Build.X64.tableCountColumns]; omega))
     exact ⟨WordAt.of_agree ⟨hmp, hw⟩ hb, hnw⟩
+  · -- `offset_coords`' jump table
+    obtain ⟨hj, hoff, hap, hno⟩ := hjt
+    exact offsetCoordsJT_callee hj hoff hap hno hS hn hrsp
+      (fun i hi => hsame _ (inImage (mem_tail (by simp)) hi)) hown' hareas
   · -- the vtables: data memory, off the stack, none of the runtime's
     intro v hv
     obtain ⟨hmp, hoff, hno⟩ := hvo v hv

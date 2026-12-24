@@ -6,6 +6,7 @@ public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
 public import ProverAsm.Bus.X64.LayoutTables.Contract
+public import ProverAsm.Contract.Bus.JumpTable
 public import Bridge.ProverAsm.Statement.Build.X64
 
 /-!
@@ -138,12 +139,25 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
 def layoutOfRodata : List (Label × List UInt8) :=
   Statement.Build.X64.layoutOfTables ++ clmulRodata ++ squareRodata ++ tablesRodata
 
+/-- `offset_coords`' jump table's region: `.LJTI469_0`'s six entries, 24 bytes. -/
+def offsetCoordsJTRegion [Kraken.Labels] : BitVec 64 × Nat :=
+  jumpTableRegion Statement.Build.X64.offsetCoordsJT Statement.Build.X64.offsetCoordsArms
+
+/-- **`offset_coords`' jump table**, with `S` bytes of stack, apart from the caller's `areas`: its entries are its
+arms' offsets (`JumpTableAt`), its 24 bytes off the stack, apart from `areas`, none of them the runtime's. -/
+def OffsetCoordsJTAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (m : MachineData) :
+    Prop :=
+  JumpTableAt m.dmem Statement.Build.X64.offsetCoordsJT Statement.Build.X64.offsetCoordsArms ∧
+    OffStack m S offsetCoordsJTRegion.1 offsetCoordsJTRegion.2 ∧
+    (∀ r ∈ areas, Apart offsetCoordsJTRegion.1 offsetCoordsJTRegion.2 r.1 r.2) ∧
+    ∀ i < offsetCoordsJTRegion.2, ¬ σ.own (off offsetCoordsJTRegion.1 i)
+
 /-- **What `layout_of` and its callees read of the image**, with `S` bytes of stack, apart from the caller's
 `areas`: the read-only data (`layoutOfRodata`) at their labels, off the stack (`TablesAt`), none of it the
 runtime's; `tables()`' constants `1` and `g` (`ConstsAt`, apart from `areas`) and its two slice tables
 (`RefTableAt`: `KECCAK_HEAD`'s and the `JUMP` columns' names); the `dyn Table` vtables' `count_columns` slots
-(`TableCountVtablesAt`), the five vtables (`tableVtableSizes`) data memory, off the stack and none of them the
-runtime's. -/
+(`TableCountVtablesAt`); `offset_coords`' jump table (`OffsetCoordsJTAt`); the five vtables (`tableVtableSizes`)
+data memory, off the stack and none of them the runtime's. -/
 def LayoutOfImage [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop :=
   Statement.TablesAt m S layoutOfRodata ∧
@@ -152,16 +166,16 @@ def LayoutOfImage [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec
       (genLabel, ProverAsm.Model.Layout.Verifier.eGen)] m ∧
     RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
     RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
-    Statement.Build.X64.TableCountVtablesAt m.dmem ∧
+    Statement.Build.X64.TableCountVtablesAt m.dmem ∧ OffsetCoordsJTAt σ S areas m ∧
     ∀ v ∈ Statement.Build.X64.tableVtableSizes, Mapped m.dmem (addrOf v.1) v.2 ∧ OffStack m S (addrOf v.1) v.2 ∧
       ∀ i < v.2, ¬ σ.own (off (addrOf v.1) i)
 
-/-- The regions `LayoutOfImage` reads: the read-only data, the vtables, `tables()`' two constants (24 bytes each)
-and its two slice tables (16 bytes a slice). -/
+/-- The regions `LayoutOfImage` reads: the read-only data, the vtables, `tables()`' two constants (24 bytes each),
+its two slice tables (16 bytes a slice) and `offset_coords`' jump table. -/
 def layoutOfImageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
   Statement.tableRegions layoutOfRodata ++ Statement.vtableRegions Statement.Build.X64.tableVtableSizes ++
     [(addrOf oneLabel, 24), (addrOf genLabel, 24), (addrOf keccakHeadLabel, 16 * keccakHeadNames.length),
-      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length)]
+      (addrOf jumpColumnsLabel, 16 * jumpColumnNames.length), offsetCoordsJTRegion]
 
 /-- `layout_of`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 208 bytes at RDI;
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's

@@ -41,6 +41,10 @@ false at the real call site. A table whose data is relocated (`.quad SYMBOL`) ca
 the field `f` (but `vtable`) names the function whose relocation the vtable at the label `vtable` holds at the offset
 `table<F>` (a `def table<F> : Nat := <n>`, `f` capitalized), within the vtable's `.size`; a mismatch fails the check
 (with `--fail-on-missing`), so the `VtableSlotAt`s the contracts state from these structures are the pinned image's.
+Likewise each relative jump table of the Statement (`def <x>JT : Label := ".LJTI…"` with `def <x>Arms : List Label`):
+entry `j` of the assembly's table (`.long .LBBn_k-.LJTI…`) must name `<x>Arms[j]`, the target as the ingested code
+names it (`.L<prefix>_k`, the prefix of the `ingest_x64_prover` line of the function that defines `.LBBn_k`), so the
+`JumpTableAt`s the contracts state are the pinned image's.
 
 A config entry has `name`, an entry (`entry` a symbol, `entry_def` a Lean `Label` definition, or `entry_match` a unique
 suffix or substring), `tables` (list names), and optionally `rcat` (the contract states the round constants, `RcAt`,
@@ -71,6 +75,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LEAN = os.path.join(HERE, "..", "..", "ProverAsm", "Statement")
+INGESTED = os.path.join(HERE, "..", "..", "ProverX64V3Clmul", "Code")
 
 LABEL = re.compile(r"(\.L(?:CPI\d+_\d+|anon\.[0-9a-f]+\.\d+|switch\.table\.[A-Za-z0-9_$.]+?))(?:[+-]\d+)?\(%rip\)")
 FUNC_REF = re.compile(r"(_R[A-Za-z0-9_$.]+)(?:[+-]\d+)?\(%rip\)")
@@ -156,6 +161,8 @@ class Asm:
         # symbols `.type`d `@object`, and the `_R…(%rip)` operands of each function, kept until the objects are known
         self.objects: set[str] = set()
         self.symrefs: dict[str, list] = collections.defaultdict(list)
+        # relative jump tables: `.LJTI…` -> the target of each `.long T-.LJTI…` entry, in order
+        self.jtables: dict[str, list[str]] = {}
         self._parse(path)
         for func, refs in self.symrefs.items():
             for sym, kind, nd, op, n in refs:
@@ -172,6 +179,7 @@ class Asm:
         align = 1  # the last `.p2align` of the section, with `off` the bytes emitted since it
         off = 0
         label = None
+        jt = None  # the jump table whose entries follow
         with open(path, encoding="utf-8", errors="replace") as f:
             for n, raw in enumerate(f, 1):
                 line = raw.rstrip("\n")
@@ -181,7 +189,13 @@ class Asm:
                     parts = line[1:].split("\t", 1)
                     op = parts[0]
                     arg = parts[1] if len(parts) > 1 else ""
+                    if jt is not None and op == ".long":
+                        tgt, sep, base = arg.partition("-")
+                        if sep and base.strip() == jt:
+                            self.jtables[jt].append(tgt.strip())
+                            continue
                     if op == ".section":
+                        jt = None
                         section = arg.split(",")[0].strip('"')
                         align, off = 1, 0
                         func = None if not section.startswith(".text") else func
@@ -211,6 +225,12 @@ class Asm:
                         off += len(self.data[label]["bytes"]) - before
                     elif func is not None and section.startswith(".text") and not op.startswith("."):
                         self._insn(func, op, arg, n)
+                    continue
+                jt = None
+                if line.startswith(".LJTI") and line.endswith(":"):
+                    jt = line[:-1]
+                    self.jtables[jt] = []
+                    label = None
                     continue
                 if func is not None and line.startswith(".LBB") and line.endswith(":"):
                     self.locals[func][line[:-1]] = len(self.code[func])
@@ -406,6 +426,7 @@ class Lean:
         self.consts: dict[str, str] = {}  # `def n : Label := "…"`
         self.nats: dict[str, int] = {}  # `def n : Nat := <literal>`
         self.vtables: dict[str, dict[str, str]] = {}  # `def n : TableVtable where f := …`: field -> literal or name
+        self.label_lists: dict[str, list[str]] = {}  # `def n : List Label := […]`: its string literals
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
         self.root = root
@@ -440,6 +461,8 @@ class Lean:
             sig_flat = " ".join(sig.split())
             if re.search(r":\s*Nat\s*$", sig_flat) and re.fullmatch(r"\s*\d+\s*", rhs):
                 self.nats[name] = int(rhs)
+            if re.search(r":\s*List\s+Label\s*$", sig_flat):
+                self.label_lists[name] = re.findall(r'"([^"]*)"', rhs)
             if re.search(r":\s*Label\s*$", sig_flat):
                 lit = re.search(r'"([^"]*)"', rhs)
                 if lit:
@@ -694,6 +717,49 @@ def check_vtables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
     return lines, [f"vtable {b}" for b in bad]
 
 
+def ingest_prefixes() -> dict[str, str]:
+    """Each ingested function's local labels' prefix: the fourth string of its `ingest_x64_prover` line."""
+    pre: dict[str, str] = {}
+    for dp, _, fs in os.walk(INGESTED):
+        for f in fs:
+            if f.endswith(".lean"):
+                with open(os.path.join(dp, f), encoding="utf-8") as h:
+                    for m in re.finditer(r'^ingest_x64_prover\s+"[^"]*"\s+"([^"]+)"\s+"[^"]*"\s+"([^"]+)"', h.read(), re.M):
+                        pre[m.group(1)] = m.group(2)
+    return pre
+
+
+def check_jumptables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
+    """The lines of the check of the Lean jump tables (`def <x>JT : Label` with `def <x>Arms : List Label`) against
+    the assembly's `.LJTI` tables, and the mismatches among them: entry `j`'s target `.LBBn_k`, in the function that
+    defines it, is the ingested label `.L<prefix>_k` that `<x>Arms[j]` names."""
+    lines, bad = [], []
+    owner = {lab: fn for fn, ls in asm.locals.items() for lab in ls}
+    pre = ingest_prefixes()
+    for name, jt in sorted(lean.consts.items()):
+        if not (name.endswith("JT") and jt.startswith(".LJTI")):
+            continue
+        arms = lean.label_lists.get(name[:-2] + "Arms")
+        tgts = asm.jtables.get(jt)
+        if arms is None:
+            bad.append(f"`{name}`: no `def {name[:-2]}Arms : List Label`")
+            continue
+        if tgts is None:
+            bad.append(f"`{name}`: no jump table `{jt}` in the assembly")
+            continue
+        if len(arms) != len(tgts):
+            bad.append(f"`{name}`: {len(arms)} arms in Lean, {len(tgts)} entries in `{jt}`")
+            continue
+        for j, (t, a) in enumerate(zip(tgts, arms)):
+            fn = owner.get(t)
+            want = f".L{pre[fn]}_{t.rsplit('_', 1)[1]}" if fn in pre else None
+            if want != a:
+                bad.append(f"`{name}` entry {j}: Lean `{a}`, assembly `{t}` (ingested `{want}`)")
+            else:
+                lines.append(f"- `{name}` entry {j}: `{t}` is `{a}`")
+    return lines, [f"jump table {b}" for b in bad]
+
+
 def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, fail: bool) -> int:
     with open(config, encoding="utf-8") as f:
         cfg = json.load(f)
@@ -741,6 +807,10 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     bad += vt_bad
     bodies += ["## `TableVtable` slots against the assembly's vtables", "",
                f"{len(vt_bad)} mismatches.", ""] + vt_lines + [f"- **MISMATCH** {b}" for b in vt_bad] + [""]
+    jt_lines, jt_bad = check_jumptables(asm, lean)
+    bad += jt_bad
+    bodies += ["## Jump tables against the assembly's", "",
+               f"{len(jt_bad)} mismatches.", ""] + jt_lines + [f"- **MISMATCH** {b}" for b in jt_bad] + [""]
     byte_bad: list[str] = []
     if lean.dump:
         names = sorted(lean.dump)  # every list the dump holds, the config's among them
