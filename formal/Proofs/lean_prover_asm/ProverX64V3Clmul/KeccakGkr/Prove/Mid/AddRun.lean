@@ -67,6 +67,22 @@ theorem ground_none_of_load {env : Env} {r : Nat} {s : Sponge} (h : FsAt env.mem
     rw [NativeRustcProverX64.Transcript.load_word h8] at h0
     exact absurd h0 (by decide)
 
+/-- **A sponge with no grind's challenge waiting** has its tag load as `0`. -/
+theorem load_of_ground_none {env : Env} {r : Nat} {s : Sponge} (h : FsAt env.mem0 (env.base r) s)
+    (hg : s.ground = none) : env.load r 0 8 = 0 := by
+  obtain ⟨B, hB, hat⟩ := h
+  have ht : B.take 8 = wordBytes 0 := by
+    obtain ⟨_, spare, _, rfl⟩ := hB
+    rw [hg, NativeProver.Transcript.groundBytes_none, List.append_assoc, List.append_assoc,
+      List.take_left' (length_wordBytes 0)]
+  have h8 : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 0) (B.take 8) := fun i hi ↦ by
+    rw [List.length_take] at hi
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, List.getElem_take]
+    exact hat i (by omega)
+  rw [ht] at h8
+  rw [NativeRustcProverX64.Transcript.load_word h8]
+  rfl
+
 end
 
 end

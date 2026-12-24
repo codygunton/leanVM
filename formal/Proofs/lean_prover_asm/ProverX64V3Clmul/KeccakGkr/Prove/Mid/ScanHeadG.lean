@@ -57,6 +57,30 @@ theorem grp_sz {env : Env} {S : SState} {r : Reg64} {rbp rr : Sym} (hb : S.reg .
   rw [regOf_eq hb, regOf_eq hr]
   exact push_size h71 hn hn64 hbr
 
+/-- **A group's size is at most the slots left** (`2^log2 n ≤ n`): the code's bounds checks on the
+slice of the group (stop site `2086`) never fail, from `n` slots left, `n > 0`. -/
+theorem grp_bounds {env : Env} {n : Nat} (h71 : env.vars 71 = BitVec.ofNat 64 n) (hn : 0 < n)
+    (hn64 : n < 2 ^ 64) :
+    (SBool.cmp .ult .W64 (.var 71) sizeS).eval env = false ∧
+      ((SBool.cmp .ult .W64 (.var 71) (.lit 8)).eval env = true →
+        (SBool.cmp .ult .W64 sizeS (.lit 8)).eval env = true) := by
+  have hx : BitVec.ofNat 64 n ≠ 0 := fun h0 ↦ by
+    have := congrArg BitVec.toNat h0
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64] at this
+    simp only [BitVec.ofNat_eq_ofNat, BitVec.toNat_zero] at this
+    omega
+  have hs := gsize_eval h71 hx
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64] at hs
+  have hle : 2 ^ Nat.log2 n ≤ n := Nat.log2_self_le (by omega)
+  have hlt : 2 ^ Nat.log2 n < 2 ^ 64 := by omega
+  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, h71, hs, BitVec.ult, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hn64, Nat.mod_eq_of_lt hlt, decide_eq_false_iff_not, decide_eq_true_eq]
+  constructor
+  · omega
+  · intro h8
+    rw [Nat.mod_eq_of_lt (show 8 < 2 ^ 64 by decide)] at h8 ⊢
+    omega
+
 omit [Kraken.Labels] in
 /-- **Fewer slots left** after a group: `n - grpSize n < n`. -/
 theorem left_lt {a b : BitVec 64} {n : Nat} (ha : a = BitVec.ofNat 64 n) (hn : 0 < n)
@@ -117,7 +141,7 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hA : At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g' st' ∧ (g' 71).toNat < (g 71).toNat) st := by
-  obtain ⟨r0, r3, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w616_ok
+  obtain ⟨-, -, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w616_ok
   obtain ⟨b1, s1, b2, s2, b4, s4, b5, s5, n2, n5⟩ := w616_regs
   have hE : OnEntry c616 := ⟨rfl, rfl⟩
   obtain ⟨-, hpr, j, gs, -, hj, h71⟩ := hA.p
@@ -163,9 +187,9 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact hdec hsz
     · exact .done _ (.inl h)
   refine At2.walk hp hA w616s ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (grp_bounds h71 (by omega) hn64).1 (by decide)).elim,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.2.1 ((grp_bounds h71 (by omega) hn64).2 hc.1) (by decide)).elim,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hsz := grp_sz (env := c616.envAt k g st.data) b1 s1 (.inl ⟨rfl, rfl, hc.2.2.1⟩)
     exact .done _ (.inr ⟨_, loop_push (B := c605) he (t := 0) (by decide) hA hE hm hpc w1 wm1 e616_605S1
@@ -190,7 +214,7 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hA : At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g' st' ∧ (g' 71).toNat < (g 71).toNat) st := by
-  obtain ⟨r0, r3, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w684_ok
+  obtain ⟨-, -, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w684_ok
   obtain ⟨b1, s1, b2, s2, b4, s4, b5, s5, n2, n5⟩ := w684_regs
   have hE : OnEntry c684 := ⟨rfl, rfl⟩
   obtain ⟨-, hpr, j, gs, -, hj, h71⟩ := hA.p
@@ -234,9 +258,9 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact hdec hsz
     · exact .done _ (.inl h)
   refine At2.walk hp hA w684s ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (grp_bounds h71 (by omega) hn64).1 (by decide)).elim,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.2.1 ((grp_bounds h71 (by omega) hn64).2 hc.1) (by decide)).elim,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hsz := grp_sz (env := c684.envAt k g st.data) b1 s1 (.inl ⟨rfl, rfl, hc.2.2.1⟩)
     exact .done _ (.inr ⟨_, loop_push (B := c673) he (t := 1) (by decide) hA hE hm hpc w1 wm1

@@ -89,20 +89,6 @@ theorem gt_cond {env : Env} {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.of
     simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
     omega
 
-/-- `x & x = 0`, as the code tests it (`test`). -/
-theorem zero_cond {env : Env} {x : Sym} {a : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
-    (ha : a < 2 ^ 64) :
-    (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval env = decide (a = 0) := by
-  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, hx,
-    BitVec.and_self]
-  rw [Bool.eq_iff_iff]
-  simp only [beq_iff_eq, decide_eq_true_eq]
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha] at this
-    simpa using this
-  · intro h; subst h; rfl
 
 /-! ## `memcpy`'s precondition -/
 

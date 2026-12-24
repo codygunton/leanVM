@@ -433,6 +433,25 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
   rw [hn] at hres
   exact hres
 
+/-- `log2_ceil(q)` as the code forms it from the quotient `q = 24 / depth` (ghost `j`),
+`64 - lzcnt(q - 1)`: the segment's variables. -/
+theorem segQ_eval (he : Entry c) {env : Env} {j : Nat}
+    (hj : env.vars j = BitVec.ofNat 64 (24 / c.w.shape.depth)) :
+    (Sym.bin .sub .W64 (.lit 64)
+      (.un .clz .W64 (.bin .sub .W64 (.un (.zext .W8) .W32 (.var j)) (.lit 1)))).eval env =
+      BitVec.ofNat 64 (segN c) := by
+  obtain ⟨hd0, -, hdvd⟩ := depth_facts he
+  unfold segN ProverAsm.Model.KeccakGkr.Shape.segLog ProverAsm.Model.KeccakGkr.Shape.segments
+  simp only [Sym.eval, hj]
+  generalize c.w.shape.depth = d at hd0 hdvd
+  have : d ≤ 24 := Nat.le_of_dvd (by decide) hdvd
+  interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
+
+/-- The segment's length (ghost `37`) is its variables, `segN`. -/
+theorem g37_segN {bl : List Region} {g : Nat → BitVec 64} {d : MachineData} (h : PK c bl g d) :
+    g 37 = BitVec.ofNat 64 (segN c) := by
+  rw [h.len, length_sampledN]
+
 /-- **From `c170`**: the third division (`depth` at most `12`), the `mu` table's `malloc`, or a
 stop (an assertion of `first_claim`). -/
 theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
@@ -445,7 +464,7 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
   obtain ⟨hG, h44, h43, hV⟩ := hP
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hw63 := (weights_vec he).choose_spec.2.2.2
-  obtain ⟨w0, r1, r2, r3, rd3, wW3⟩ := w170_ok
+  obtain ⟨w0, -, -, r3, rd3, wW3⟩ := w170_ok
   let env := c170.envAt k g st.data
   have h30 : g 30 = BitVec.ofNat 64 c.w.shape.depth := hV.pk.g30
   have hle : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
@@ -454,8 +473,22 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
   have h44e : (Sym.var 44).eval env = BitVec.ofNat 64 c.output.weights.length := h44
   refine At2.walk hp hA w170 ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (ne_cond_self (by
+          have h24 : c.w.shape.depth = 24 := by
+            have h2 := hc.2.1
+            simp only at h2
+            rw [hle, decide_eq_false_iff_not] at h2
+            revert hdvd h2 hd24
+            generalize c.w.shape.depth = d
+            intro hd24 hdvd h2
+            interval_cases d <;> first | rfl | (exfalso; revert hdvd; decide)
+          show BinOp.apply .add .W64 (g 37) _ = _
+          rw [g37_segN hV.pk, segN_24 h24]
+          simp only [BinOp.apply, low_W64, ext_W64]
+          exact BitVec.zero_add _))
+        (by decide)).elim,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (ne1600_cond h44e (by omega))
+        (by rw [he.wLen]; decide)).elim,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the third division
     have h1 := hc.1
@@ -501,12 +534,16 @@ theorem c182_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st := by
   obtain ⟨hP, -⟩ := hA.p
   have hw63 := (weights_vec he).choose_spec.2.2.2
-  obtain ⟨r0, r1, r2, rd2, wW2⟩ := w182_ok
+  obtain ⟨-, -, r2, rd2, wW2⟩ := w182_ok
   have h44e : (Sym.var 44).eval (c182.envAt k g st.data) =
       BitVec.ofNat 64 c.output.weights.length := hP.2.1
   refine At2.walk hp hA w182 ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (ne_cond_self (by
+          show BinOp.apply .add .W64 (g 37) _ = BinOp.apply .add .W64 (Sym.eval _ _) _
+          rw [g37_segN hP.2.2.2.pk, segQ_eval he hA.p.2]))
+        (by decide)).elim,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (ne1600_cond h44e (by omega))
+        (by rw [he.wLen]; decide)).elim,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h1 := hc.1
   simp only at h1

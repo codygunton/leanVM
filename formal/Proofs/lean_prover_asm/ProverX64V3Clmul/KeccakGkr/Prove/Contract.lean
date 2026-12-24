@@ -183,6 +183,9 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   /-- The shape `prove` asserts: a valid one, the instance's variables, the whole block. -/
   shape : w.shape.Valid
   inst : output.instance.length = w.shape.nLog
+  /-- `first_claim`'s assertion: one weight per bit of the Keccak state (`BITS = 1600`), as
+  `keccak_output_claim` gives them. -/
+  wLen : output.weights.length = 1600
   /-- The output claim's `block_weights`, one per slot and bit of the committed block:
   `64 · 2^slot_log` of them. The caller's producer `keccak_output_claim`
   (`lean_vm_core/src/cpu/mod.rs`) gives `input_weights`, `64 (QKECCAK_SLOTS + QKECCAK_SPARE)` long
@@ -191,6 +194,8 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   bws : output.blockWeights.size = 64 * 2 ^ LeanVM.log2Ceil (25 * (24 / w.shape.depth))
   block : committed.size = 2 ^ (w.shape.nLog + LeanVM.log2Ceil (25 * (24 / w.shape.depth)))
   ps : ProverStateAt σ m.dmem (reg m .rdx) sp pf os h
+  /-- No grind's challenge waits in the transcript's sponge: `add_scalar` asserts it. -/
+  ground : sp.ground = none
   witness : WitnessMAt Rd m.dmem (reg m .rsi) w
   committed : (reg m .r8).toNat = committed.size ∧
     SliceAt 8 8 (KAt Rd) m.dmem (reg m .rcx).toNat committed.toList

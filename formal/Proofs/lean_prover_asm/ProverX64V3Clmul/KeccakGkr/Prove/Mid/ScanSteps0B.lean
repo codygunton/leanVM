@@ -34,10 +34,13 @@ theorem c347_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g' st' ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
-  obtain ⟨r0, r1, wm2⟩ := w347_ok
+  have hP := hA.p
+  obtain ⟨-, -, wm2⟩ := w347_ok
   refine At2.walk hp hA w347s ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (slotBnd_cond (n := (cwM c).size) (show g 64 = _ by simp) hP.sk.cwLen.1 hP.lt
+        (by have := hP.sk.cwLen.2; omega)).1 (by decide)).elim,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (slotBnd_cond (n := (cwM c).size) (show g 64 = _ by simp) hP.sk.cwLen.1 hP.lt
+        (by have := hP.sk.cwLen.2; omega)).2.1 (by decide)).elim,
       fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (inner0B (B := c361) he (t := 0) (by decide) hA rfl rfl
         rfl rfl rfl hm hpc wm2 e347_361 e347_361_cov)), trivial⟩
 

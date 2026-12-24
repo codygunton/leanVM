@@ -18,6 +18,61 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 public section
 
+variable [Kraken.Labels]
+
+/-- **A slot below the table's slots is not past its end**: the code's check that slot `s` (ghost
+`64`) is not `(n + 64) / 64` (stop site `2185`), from `s < n / 64`, the table's `n` weights in
+ghost `j`. -/
+theorem slotEnd_cond {env : Env} {j s n : Nat} (h64 : env.vars 64 = BitVec.ofNat 64 s)
+    (hj : env.vars j = BitVec.ofNat 64 n) (hs : s < n / 64) (hn : n < 2 ^ 63) :
+    (SBool.cmp .eq .W64 (.var 64)
+      (.bin .shr .W64 (.bin .add .W64 (.var j) (.lit 64)) (.lit 6))).eval env = false := by
+  rw [eq_cond (x := .var 64) h64 (shr6_eval (add_eval (x := .var j) 64 hj) (by omega)) (by omega) (by omega),
+    decide_eq_false_iff_not]
+  omega
+
+/-- **A slot's `64` weights are in the table**: the code's bounds checks on the slot's slice
+(stop site `2135`) never fail, from `s < n / 64`, the table's `n` weights in ghost `j`. -/
+theorem slotBnd_cond {env : Env} {j s n : Nat} (h64 : env.vars 64 = BitVec.ofNat 64 s)
+    (hj : env.vars j = BitVec.ofNat 64 n) (hs : s < n / 64) (hn : n < 2 ^ 63) :
+    (SBool.cmp .ult .W64 (.var j) (.bin .shl .W64 (.var 64) (.lit 6))).eval env = false ∧
+      (SBool.or (.cmp .ult .W64 (.bin .sub .W64 (.var j) (.bin .shl .W64 (.var 64) (.lit 6)))
+          (.lit 63))
+        (.cmp .eq .W64 (.bin .sub .W64 (.var j) (.bin .shl .W64 (.var 64) (.lit 6)))
+          (.lit 63))).eval env = false ∧
+      (SBool.cmp .ult .W64 (.bin .sub .W64 (.var j) (.bin .shl .W64 (.var 64) (.lit 6)))
+        (.lit 64)).eval env = false := by
+  have hle : 64 * s + 64 ≤ n := by omega
+  have hsh : (Sym.bin .shl .W64 (.var 64) (.lit 6)).eval env = BitVec.ofNat 64 (64 * s) := by
+    have h6 : shiftCount .W64 (BitVec.ofNat 64 6) = 6 := by decide
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, h64, h6]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
+      Nat.mod_eq_of_lt (a := s) (by simp only [Width.bits]; omega), Nat.mul_comm]
+  have hsub : (Sym.bin .sub .W64 (.var j) (.bin .shl .W64 (.var 64) (.lit 6))).eval env =
+      BitVec.ofNat 64 (n - 64 * s) := by
+    show BinOp.apply .sub .W64 (env.vars j) (Sym.eval env _) = _
+    rw [hj, hsh]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by
+        rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := n) (by omega),
+          Nat.mod_eq_of_lt (a := 64 * s) (by omega)]
+        omega),
+      BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := n) (by omega),
+      Nat.mod_eq_of_lt (a := 64 * s) (by omega), Nat.mod_eq_of_lt (a := n - 64 * s) (by simp only [Width.bits]; omega)]
+  refine ⟨?_, ?_, ?_⟩
+  · rw [ult_cond (x := .var j) hj hsh (by omega) (by omega), decide_eq_false_iff_not]
+    omega
+  · rw [le_cond hsub (by omega) (by decide), decide_eq_false_iff_not]
+    omega
+  · rw [ult_cond hsub (y := .lit 64) rfl (by omega) (by decide), decide_eq_false_iff_not]
+    omega
+
+end
+
+public section
+
 variable [Host] {k : Nat} {c : Call}
 
 /-- Where table `0`'s scan leaves: a stop, table `1`'s first slot, table `0`'s groups, or the
@@ -32,9 +87,11 @@ theorem c289_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
-  obtain ⟨r0, wm1⟩ := w289_ok
+  obtain ⟨-, wm1⟩ := w289_ok
   refine At2.walk hp hA w289s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (slotEnd_cond (n := (cwM c).size)
+        (show g 64 = _ by simp) hP.sk.cwLen.1 hP.lt (by have := hP.sk.cwLen.2; omega))
+        (by decide)).elim,
       fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c289.envAt k g st.data
   have hb0 := region0 hA (A := c289) rfl

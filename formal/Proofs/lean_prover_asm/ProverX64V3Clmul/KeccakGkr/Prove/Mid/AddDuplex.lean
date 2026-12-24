@@ -205,7 +205,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
     (hA : At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st') st := by
-  obtain ⟨r16, cWm1, cWm2⟩ := w1598_mu
+  obtain ⟨-, cWm1, cWm2⟩ := w1598_mu
   obtain ⟨r8, rdi8, rsi8, cW1, cW2⟩ := w1598_ok
   have hP := hA.p
   let env := c1598.envAt k g st.data
@@ -216,7 +216,8 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
   have hcount : env.load 3 232 8 = BitVec.ofNat 64 (sp1 c).pending.length := load_count hfs
   have hle4 := fsAt_count_le hfs
   refine At2.walk hp hA w1598 ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (load_of_ground_none hfs (sp1_ground he))
+        (ne_of_cmpNot (x := .load 3 0 8) hc.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- fewer than four scalars waiting
     have h4 := ne_of_cmpNot hc.1

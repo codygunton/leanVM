@@ -83,9 +83,11 @@ theorem c457_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
-  obtain ⟨r0, wm1⟩ := w457_ok
+  obtain ⟨-, wm1⟩ := w457_ok
   refine At2.walk hp hA w457s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (slotEnd_cond (n := c.output.blockWeights.size)
+        (show g 64 = _ by simp) hP.sk.bwLen hP.lt (by have := hP.sk.bw.2.2.1; simp only [Array.length_toList] at this; omega))
+        (by decide)).elim,
       fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c457.envAt k g st.data
   have hb0 := region0 hA (A := c457) rfl

@@ -90,6 +90,59 @@ theorem le_cond [Kraken.Labels] {env : Env} {x : Sym} {d n : Nat}
     · exact .inl h
     · exact .inr (by rw [h])
 
+/-- `x & x = 0`, as the code tests it (`test`). -/
+theorem zero_cond [Kraken.Labels] {env : Env} {x : Sym} {a : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
+    (ha : a < 2 ^ 64) :
+    (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval env = decide (a = 0) := by
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, hx,
+    BitVec.and_self]
+  rw [Bool.eq_iff_iff]
+  simp only [beq_iff_eq, decide_eq_true_eq]
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha] at this
+    simpa using this
+  · intro h; subst h; rfl
+
+/-- The code's `x = y`. -/
+theorem eq_cond [Kraken.Labels] {env : Env} {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
+    (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (SBool.cmp .eq .W64 x y).eval env = decide (a = b) := by
+  simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy]
+  rw [Bool.eq_iff_iff]
+  simp only [beq_iff_eq, decide_eq_true_eq]
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
+  · rintro rfl
+    rfl
+
+/-- The code's `x < y`, unsigned. -/
+theorem ult_cond [Kraken.Labels] {env : Env} {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
+    (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (SBool.cmp .ult .W64 x y).eval env = decide (a < b) := by
+  simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy, BitVec.ult, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+/-- A path condition that two evaluations give different values: the path is not taken. -/
+theorem cond_absurd [Kraken.Labels] {env : Env} {b : SBool} {v w : Bool} (h : b.eval env = v)
+    (h' : b.eval env = w) (hne : v ≠ w) : False :=
+  hne (h.symm.trans h')
+
+/-- The code's `x ≠ y` of two terms with one value: false. -/
+theorem ne_cond_self [Kraken.Labels] {env : Env} {x y : Sym} (h : x.eval env = y.eval env) :
+    (SBool.not (.cmp .eq .W64 x y)).eval env = false := by
+  simp [SBool.eval, CmpOp.apply, h]
+
+/-- The code's `x ≠ y`. -/
+theorem ne_cond [Kraken.Labels] {env : Env} {x y : Sym} {a b : Nat}
+    (hx : x.eval env = BitVec.ofNat 64 a) (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64)
+    (hb : b < 2 ^ 64) : (SBool.not (.cmp .eq .W64 x y)).eval env = !decide (a = b) := by
+  rw [← eq_cond hx hy ha hb]
+  rfl
+
 theorem low8_merge (x y : BitVec 64) :
     low .W8 (BinOp.apply .merge .W8 x y) = low .W8 y := by
   apply BitVec.eq_of_getLsbD_eq
@@ -209,6 +262,28 @@ theorem region0 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   rw [Cut.regions_get, h0]
   simp only [Option.map_some, hA.fixed.base_eq]
 
+/-- The 8 bytes below a leaf's RSP, `16` into the frame's region, are data memory that does not
+wrap around: where a call pushes its return address. -/
+theorem leaf_push {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    {m : MachineData} (hA : At2 k c.m0 2008 (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 2016))
+    {S : SState} (hm : Match (A.envAt k g st.data) S m) (hrsp : S.reg .rsp = some (.ptr 0 16)) :
+    Mapped m.dmem (rspOf m - 8#64) 8 ∧ NoWrap (rspOf m - 8#64) 8 := by
+  have hb0 := region0 hA h0
+  have hnw := hA.wf.noWrap 0 _ _ hb0
+  have hr : rspOf m - 8#64 = c.base + 8#64 := by
+    rw [show rspOf m = _ from hm.regs .rsp _ hrsp]
+    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 16 - 8#64 = _
+    rw [Env.base_eq hb0, show BitVec.ofInt 64 16 = 8#64 + 8#64 from rfl, ← BitVec.add_assoc,
+      BitVec.add_sub_cancel]
+  refine ⟨fun j hj ↦ ?_, ?_⟩
+  · rw [hr, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hb0 (8 + j) (by omega))
+  · rw [hr]
+    unfold NoWrap
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+
 /-- **A leaf at a stop site** (`stopSites`), RSP `16` into the frame's region: the run stops. -/
 theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
@@ -216,23 +291,25 @@ theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) AtStop st' := by
-  have hb0 := region0 hA h0
-  have hnw := hA.wf.noWrap 0 _ _ hb0
-  have hr : rspOf st'.data - 8#64 = c.base + 8#64 := by
-    rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
-    show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 16 - 8#64 = _
-    rw [Env.base_eq hb0, show BitVec.ofInt 64 16 = 8#64 + 8#64 from rfl, ← BitVec.add_assoc,
-      BitVec.add_sub_cancel]
+  obtain ⟨hmap, hnw⟩ := leaf_push hA h0 hm hrsp
   obtain ⟨d, pc⟩ := st'
   simp only at hpc
   subst hpc
-  refine stop_at hp hi (fun j hj ↦ ?_) ?_
-  · rw [hr, BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hb0 (8 + j) (by omega))
-  · rw [hr]
-    unfold NoWrap
-    rw [toNat_add_ofNat _ _ (by omega)]
-    omega
+  exact stop_at hp hi hmap hnw
+
+/-- **A leaf at an allocation site** (`allocSites`), RSP `16` into the frame's region: the run
+reaches an allocation failure's entry. -/
+theorem alloc_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16))
+    {i : Nat} (hi : i ∈ allocSites) (hpc : st'.pc = Host.addrOf (k + i)) :
+    Eventually (step1 Host.exe) ProverAsm.Statement.AtAllocFailure st' := by
+  obtain ⟨hmap, hnw⟩ := leaf_push hA h0 hm hrsp
+  obtain ⟨d, pc⟩ := st'
+  simp only at hpc
+  subst hpc
+  exact alloc_at hp hi hmap hnw
 
 /-- The frame's region is `16`-aligned. -/
 theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016)) :
@@ -276,6 +353,13 @@ theorem entry_loads (he : Entry c) :
   exact ⟨load_of_wordAt (by rw [hb]) (wordAt_of_natAt he.witness.2.2.2.1),
     load_of_wordAt (by rw [hb]) (wordAt_of_natAt he.witness.2.2.1)⟩
 
+/-- The output claim's instance length at the entry (`R9 + 16`): `n_log` (`ProvePre.inst`). -/
+theorem entry_instLen (he : Entry c) :
+    (Sym.load 4 16 8).eval (entryC.envAt k (gE c) c.m0) = BitVec.ofNat 64 c.w.shape.nLog := by
+  obtain ⟨-, -, -, -, hl, -⟩ := he.output.1
+  rw [← he.inst]
+  exact load_of_wordAt (a := ProverAsm.Statement.at' (reg c.m0 .r9) 16) rfl (wordAt_of_natAt hl)
+
 /-- **The entry's step**: a stop entry, or the first division. -/
 theorem entry_step (hp : Placed code k) (he : Entry c) :
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
@@ -283,17 +367,21 @@ theorem entry_step (hp : Placed code k) (he : Entry c) :
   have hA := entry_at (k := k) he
   obtain ⟨hdep, hnl⟩ := entry_loads (k := k) he
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
-  obtain ⟨r0, r1, r3, hW, hz⟩ := wEntry_ok
+  obtain ⟨-, -, -, hW, hz⟩ := wEntry_ok
+  have h59 := he.nLog59
   have hle : ∀ {n : Nat}, n < 2 ^ 64 →
       (SBool.or (.cmp .ult .W64 (.load 2 72 8) (.lit n))
         (.cmp .eq .W64 (.load 2 72 8) (.lit n))).eval (entryC.envAt k (gE c) c.m0) =
         decide (c.w.shape.depth ≤ n) :=
     fun hn ↦ le_cond hdep (by omega) hn
   refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1
+        (ne_cond (entry_instLen he) hnl (by omega) (by omega)) (by simp)).elim,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (zero_cond hdep (by omega))
+        (by rw [ne_eq, eq_comm, decide_eq_true_eq]; omega)).elim,
       fun st' ⟨hm, _, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.2.1 (hle (by decide))
+        (by rw [ne_eq, eq_comm, decide_eq_false_iff_not, not_not]; exact hd24)).elim,
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · let env := entryC.envAt k (gE c) c.m0
     have hb0 : (c32.envAt k (gOf σ32 env) st'.data).regions[0]? = some (c.base, 2016) := by
