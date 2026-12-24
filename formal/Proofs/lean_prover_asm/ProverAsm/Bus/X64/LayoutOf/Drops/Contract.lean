@@ -86,15 +86,20 @@ def DropOut (rt : Runtime) (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat
     Prop :=
   ∃ σ', RtPost rt S σ σ' (InRegions bs) m m' ∧ σ.live.Perm (bs ++ σ'.live) ∧ m'.df = false ∧ HoleKept m m'
 
+/-- **Every tuple of the flushes has a coordinate**: each `Vec<Form>` a drop hands to
+`drop_glue::<[Form]>` is then a slice inside its buffer's block (the buffer of an empty `Vec` is a
+dangling pointer, which the slice's precondition cannot place). `tablesRs` meets it. -/
+def RowsFull (f : FlushesRs) : Prop := ∀ r ∈ f.push ++ f.pull, r ≠ []
+
 /-- `drop_glue::<Table>(t)`'s precondition: RDI a `Table` holding `t` with memory `s`. -/
 def DropTablePre (rt : Runtime) (S : Nat) (σ : RtState) (t : TableRs) (s : TableShape) (m : MachineData) :
     Prop :=
-  TableAt m.dmem (reg m .rdi) t s ∧ DropIn rt S σ [(reg m .rdi, 104)] s.blocks m
+  TableAt m.dmem (reg m .rdi) t s ∧ RowsFull t.flushes ∧ DropIn rt S σ [(reg m .rdi, 104)] s.blocks m
 
 /-- `drop_glue::<Flushes>(f)`'s precondition: RDI a `Flushes` holding `f` with memory `s`. -/
 def DropFlushesPre (rt : Runtime) (S : Nat) (σ : RtState) (f : FlushesRs) (s : FlushesShape)
     (m : MachineData) : Prop :=
-  FlushesAt m.dmem (reg m .rdi) f s ∧ DropIn rt S σ [(reg m .rdi, 48)] s.blocks m
+  FlushesAt m.dmem (reg m .rdi) f s ∧ RowsFull f ∧ DropIn rt S σ [(reg m .rdi, 48)] s.blocks m
 
 /-- `drop_glue::<[Table]>(ptr, len)`'s precondition: RSI the length of `ts`, RDI the slice, each table
 `ts[i]` at `104 · i` with memory `ss[i]`. -/
@@ -102,14 +107,15 @@ def DropTablesPre (rt : Runtime) (S : Nat) (σ : RtState) (ts : List TableRs) (s
     (m : MachineData) : Prop :=
   (reg m .rsi).toNat = ts.length ∧ ss.length = ts.length ∧
     (∀ i (h : i < ts.length) (h' : i < ss.length), TableAt m.dmem (off (reg m .rdi) (104 * i)) ts[i] ss[i]) ∧
-    DropIn rt S σ [(reg m .rdi, 104 * ts.length)] (ss.flatMap TableShape.blocks) m
+    (∀ t ∈ ts, RowsFull t.flushes) ∧ DropIn rt S σ [(reg m .rdi, 104 * ts.length)] (ss.flatMap TableShape.blocks) m
 
 /-- `drop_glue::<Vec<Table>>(v)`'s precondition: RDI a `Vec<Table>` holding `ts` with memory `s`. -/
 def DropTableVecPre (rt : Runtime) (S : Nat) (σ : RtState) (ts : List TableRs) (s : TablesShape)
     (m : MachineData) : Prop :=
-  TablesAt m.dmem (reg m .rdi) ts s ∧ DropIn rt S σ [(reg m .rdi, 24)] s.blocks m
+  TablesAt m.dmem (reg m .rdi) ts s ∧ (∀ t ∈ ts, RowsFull t.flushes) ∧ DropIn rt S σ [(reg m .rdi, 24)] s.blocks m
 
-/-- `drop_glue::<Vec<Form>>(v)`'s precondition: RDI a `Vec<Form>` holding `fs` with memory `s`. -/
+/-- `drop_glue::<Vec<Form>>(v)`'s precondition: RDI a `Vec<Form>` holding `fs` with memory `s`. (Its
+`[Form]` drop is inlined, so an empty `Vec` reads nothing of its buffer.) -/
 def DropFormVecPre (rt : Runtime) (S : Nat) (σ : RtState) (fs : List FormRs) (s : FormsShape)
     (m : MachineData) : Prop :=
   FormsAt m.dmem (reg m .rdi) fs s ∧ DropIn rt S σ [(reg m .rdi, 24)] s.blocks m

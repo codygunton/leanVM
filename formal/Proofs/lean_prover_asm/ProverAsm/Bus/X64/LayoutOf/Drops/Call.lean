@@ -270,15 +270,15 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
       Agree m0.dmem st1.data.dmem L →
       (∀ a, Mine xs σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a) →
       Pc st1.data ∧ ∀ d2, Qc st1.data d2 → DropOut rt Sr σ ys st1.data d2)
-    (hi : B.i = i) {p : Nat} {res : List (Reg64 × Nat)}
-    (hres : ∀ q ∈ res, Sy.reg q.1 = some (.var q.2) ∧ calleeSaved q.1 = true)
-    (hok : callOk2 [] res [] A B p Sy [(0, 0, 8)] [] [] = true)
-    (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf res []) A B) = true)
+    (hi : B.i = i) {p : Nat} {σ : List (Nat × Sym)}
+    (hok : callOk2 σ [] [] A B p Sy [(0, 0, 8)] [] [] = true)
+    (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered σ (exOf [] []) A B) = true)
     (hal : B.aliases = []) (hbd : B.bounds = [])
-    (hfresh : ∀ d2 : MachineData, Kept m0.dmem d2.dmem → Fresh2 m0 d2 (Out F xs σ0 S m0) B g p)
-    (hP' : ∀ d2 : MachineData, Mem rt σ0 m0 xs L' d2 → P' g d2) :
+    (hfresh : ∀ d2 : MachineData, Kept m0.dmem d2.dmem →
+      Fresh2 m0 d2 (Out F xs σ0 S m0) B (gOf σ (A.envAt k g st.data)) p)
+    (hP' : ∀ d2 : MachineData, Mem rt σ0 m0 xs L' d2 → P' (gOf σ (A.envAt k g st.data)) d2) :
     Eventually (step1 Host.exe)
-      (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B P' g st2) st1 := by
+      (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st2) st1 := by
   have hS : F ≤ S := by omega
   have hC := ctx h hS
   obtain ⟨hS0, hS1⟩ := hC.stack
@@ -292,7 +292,7 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
     rw [Env.base_eq r0]
     exact BitVec.add_zero _
   have hM1 := mem_leaf h hS hA hA0 hm hww (by simp [LimF]; omega) hM
-  obtain ⟨Fr, hdf1, hp, ⟨σ, σr, hrt, h0, h1⟩, hkeep1, hhole1⟩ := id hM1
+  obtain ⟨Fr, hdf1, hp, ⟨σm, σr, hrt, h0, h1⟩, hkeep1, hhole1⟩ := id hM1
   have hLx : ∀ {y}, y ∈ L → y ∈ xs := fun hy => hp.mem_iff.mp (List.mem_append_left _ hy)
   have hL'L : ∀ {y}, y ∈ L' → y ∈ L := fun hy => hLy.mem_iff.mpr (List.mem_append_right _ hy)
   have hyL : ∀ {y}, y ∈ ys → y ∈ L := fun hy => hLy.mem_iff.mpr (List.mem_append_left _ hy)
@@ -304,7 +304,7 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
       exact hm.sameOutside_within hA.wf hww a fun h' =>
         ha.2.2.1 (scratch_ret (lim_frame h hS hA hA0 (lim := [(0, 0, 8)])
           (by simp [LimF]; omega) h').2.2.2.2)
-  obtain ⟨hPc, hQ⟩ := hcall σ (fun cr hcr hcp => callee_in h hSr hLy hrsp hk0 hdf1 hp hrt h1 hcr hcp)
+  obtain ⟨hPc, hQ⟩ := hcall σm (fun cr hcr hcp => callee_in h hSr hLy hrsp hk0 hdf1 hp hrt h1 hcr hcp)
     (fun a ⟨y, hy, hin⟩ => by
       have hnw := (blk_facts h (hLx hy)).2.2.1
       have hin' := (inRange_iff hnw).mp hin
@@ -312,7 +312,7 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
       exact hkeep1 y hy j hj) hmine1
   -- a byte of the cut's regions is not in the callee's footprint
   have hfr : ∀ a, (rspOf m0).toNat - F ≤ a.toNat → a.toNat < (rspOf m0).toNat + 8 →
-      ¬(σ.own a ∨ scratch st1.data Sr a ∨ InRegions ys a) := fun a h1' h2' h' => by
+      ¬(σm.own a ∨ scratch st1.data Sr a ∨ InRegions ys a) := fun a h1' h2' h' => by
     obtain ⟨hm', ho, hout⟩ := frame_ok hC h1' h2'
     rcases h' with h' | h' | h'
     · rcases rtF_own hp hrt h' with h' | h' | h'
@@ -321,10 +321,10 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
       · exact hout (.inr (.inr h'))
     · obtain ⟨-, hlt, -⟩ := callee_out hC hSr hrsp h'; omega
     · exact hout (.inr (.inr (by obtain ⟨y, hy, hin⟩ := h'; exact ⟨y, hLx (hyL hy), hin⟩)))
-  have hσL : ∀ {y}, y ∈ L → y ∈ σ.live := fun hy => h1.mem_iff.mpr (List.mem_append_left _ hy)
+  have hσL : ∀ {y}, y ∈ L → y ∈ σm.live := fun hy => h1.mem_iff.mpr (List.mem_append_left _ hy)
   have hfree' : ("free" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
   have hreg' : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
-      ∀ j < n, ¬(σ.own (b + BitVec.ofNat 64 j) ∨ scratch st1.data Sr (b + BitVec.ofNat 64 j) ∨
+      ∀ j < n, ¬(σm.own (b + BitVec.ofNat 64 j) ∨ scratch st1.data Sr (b + BitVec.ofNat 64 j) ∨
         InRegions ys (b + BitVec.ofNat 64 j)) := fun r b n hr j hj => by
     rcases Nat.lt_or_ge r 2 with hr2 | hr2
     · match r, hr2 with
@@ -352,37 +352,21 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
             subst he'
             exact (List.nodup_append.mp hnd).2.2 y hy y ho rfl
           exact blk_not_in h (hLx (hyL hy)) (hLx (hL'L ho)) hne hj' hin'
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc hi (σ := []) (res := res) (resM := []) (p := p)
+  refine Eventually.mono (At2.call hA hm hpc hspec hPc hi (σ := σ) (res := []) (resM := []) (p := p)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
-    (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions ys a ∨ (st1.data.dmem.get? a).isNone)
-    (P' := fun g' d => P' g d ∧ g' = g) hok ?_) fun st2 h' => by
-      obtain ⟨hp'', he⟩ := h'.p
-      rw [he] at h'
-      exact { h' with p := hp'' }
+    (Rc := fun a => σm.own a ∨ scratch st1.data Sr a ∨ InRegions ys a ∨ (st1.data.dmem.get? a).isNone)
+    (P' := P') hok ?_) fun st2 h' => h'
   intro st2 hq
   obtain ⟨σ', hrp, hlive, hdf2, hhole2⟩ := hQ st2.data hq
   have hk2 : Kept m0.dmem st2.data.dmem := hk0.trans hrp.1.2
-  have hgC : gC [] res [] (A.envAt k g st.data) st2.data = g := by
-    funext j
-    unfold gC
-    split
-    · rename_i q hq'
-      obtain ⟨hq1, -⟩ := List.find?_eq_some_iff_append.mp hq'
-      have hqm : q ∈ res := List.mem_of_find?_eq_some hq'
-      obtain ⟨hr, hcs⟩ := hres q hqm
-      simp only [beq_iff_eq] at hq1
-      rw [hrp.1.1 q.1 hcs, hm.regs q.1 _ hr, ← hq1]
-      rfl
-    · rfl
-  rw [hgC]
   refine ⟨CallEff.of_rtpost hrp hk0 (fun a h' => ?_) (fun a h' => .inl (callee_out hC hSr hrsp h').1)
       (fun a ⟨y, hy, hin⟩ => .inl (.inr (.inr ⟨y, hLx (hyL hy), hin⟩)))
       (fun r b n hr j hj => hk1 _ (hA.wf.mapped r b n hr j hj)) hreg',
     (fun c hc => by cases hc), hfresh _ hk2, (fun q hq' => by rw [hal] at hq'; cases hq'),
     (fun q hq' => by rw [hbd] at hq'; cases hq'),
-    fun a h' => h'.elim (fun h' => .inl (covered_all (ex := exOf res []) (fun _ _ => rfl) hcov h'))
+    fun a h' => h'.elim (fun h' => .inl (covered_all (gC_gok _ _ _ _ _) hcov h'))
       (fun h' => .inr (.inl h')),
-    ⟨hP' _ (mem_drop h hSr hLy hrsp hk0 hkeep1 hhole1 hp hrt h0 h1 hrp hlive hdf2 hhole2), rfl⟩⟩
+    hP' _ (mem_drop h hSr hLy hrsp hk0 hkeep1 hhole1 hp hrt h0 h1 hrp hlive hdf2 hhole2)⟩
   rcases rtF_own hp hrt h' with h' | h' | h'
   · exact .inl (.inl h')
   · exact .inr h'
