@@ -99,7 +99,7 @@ theorem rounds_follows (zeta : List E) : ∀ (left : Nat) (d : Table.Driver) (cl
     obtain ⟨x, y, w, hw⟩ := roundPoly_wire zeta m d
     have hround : Table.rounds zeta (m + 1) d = Script.send x ((Script.sendList [y, w]).bind
         fun _ ↦ Script.sample fun rk ↦ Table.rounds zeta m (Table.nextDriver zeta m d rk)) := by
-      simp only [Table.rounds, Table.round_eq, hw, LeanVM.Prover.Script.bind_assoc]
+      simp only [Table.rounds, Table.round_eq, hw, ProverAsm.Script.bind_assoc]
       rfl
     rw [hround, List.replicate_succ]
     show FollowsUpTo _ (((VerifierProgram.readScalar).bind fun c ↦
@@ -115,7 +115,7 @@ theorem rounds_follows (zeta : List E) : ∀ (left : Nat) (d : Table.Driver) (cl
     refine .sample fun rk ↦ ?_
     set d1 := Table.nextDriver zeta m d rk
     have hlen1 : d1.chi.length = d.chi.length := by simp [d1, Table.nextDriver]
-    rw [← LeanVM.Prover.Script.bind_ret (Table.rounds zeta m d1)]
+    rw [← ProverAsm.Script.bind_ret (Table.rounds zeta m d1)]
     refine (rounds_follows zeta m d1 _ (by omega)).bind fun r d' h ↦ .ret ?_
     obtain ⟨h1, h2, h3, h4⟩ := h
     have hchi1 : d1.chi = d.chi.set m rk := rfl
@@ -202,7 +202,7 @@ theorem prove_follows (taus : List Nat) (htaus : taus.length = 6) (cols : Array 
     rw [← h1, List.take_of_length_le (by rw [h3]; simp [d0])]
   obtain ⟨challenges, claim⟩ := r
   simp only at hchi ⊢
-  rw [← hchi, ← LeanVM.Prover.Script.bind_ret (Table.claimsOf d'.chi d'.tables)]
+  rw [← hchi, ← ProverAsm.Script.bind_ret (Table.claimsOf d'.chi d'.tables)]
   -- the rows the verifier reads, against the model's tables
   have hkey : d'.tables.map tkey = inputs.map fun i ↦ (i.tau, i.cols) := by
     rw [h4]; simp [d0, Table.initTables, tkey]
