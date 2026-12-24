@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import ProverAsm.Model.Segments.Glue
 public import ProverAsm.Model.Segments.SegMachine
+public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 
 /-!
 # `segments::run`'s contract (x86-64), as `execute_once` calls it
@@ -113,11 +114,15 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   errConsts : ErrConstsAt σ m (S + segRunFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
   noPrint : plan.NoPrint
+  /-- Each marked stream is long enough to be a loop's (`Plan::new` marks only such streams): the
+  code's unchecked `n - 1 - FIRST` and `n - 3` agree with the model's. -/
+  marks : ∀ pc l st, plan.lists pc = some l → l.mark = some st →
+    ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
   pool : E.Ok σ m threads
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemPost`), the pool's writes
-besides, the pool's environment kept; the model `Loops` from `x` ends in `r`: `Ok(true)` with the
+besides, the hole left alone (`HoleKept`), the pool's environment kept; the model `Loops` from `x` ends in `r`: `Ok(true)` with the
 objects holding `y`, `Ok(false)` with the objects holding some state for the caller's drop, an error
 `e` with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
 def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
@@ -125,7 +130,7 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),
     RtPost rt (S + segRunFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p ∨ E.writes m p) m m' ∧
-    m'.df = false ∧ E.Ok σ' m' threads ∧
+    m'.df = false ∧ HoleKept m m' ∧ E.Ok σ' m' threads ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
     LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧
     (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + segRunFrame) σ σ' (InRegions bl) m m' b.1 b.2) ∧
