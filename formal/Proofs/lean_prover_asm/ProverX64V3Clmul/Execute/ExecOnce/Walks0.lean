@@ -118,6 +118,9 @@ theorem ok_ret : exitOk frameSize ret.toCut wRet.S0 (.var 16) lim0 = true := by
 
 /-! ## The calls' arguments -/
 
+/-- `fmt`'s leaf writes only the fault's tag at `1496`. -/
+theorem fmt_writes : writesWithin wFmt.S0 [(0, 1496, 1500)] = true := by decide +kernel
+
 theorem bcmp_rsp : wHeadJ.S2.reg .rsp = some (.ptr 0 0) := by decide +kernel
 theorem bcmp_rdi : wHeadJ.S2.reg .rdi = some (.load 11 8 8) := by decide +kernel
 theorem bcmp_rsi : wHeadJ.S2.reg .rsi = some (.load 10 8 8) := by decide +kernel

@@ -865,13 +865,60 @@ theorem cmp_step (hp : Placed code k) (he : Entry c) (hfmt : TwiceFormatSpec c.r
   · trace_state
     sorry
 
+/-- A byte of the frame outside `[lo, hi)` is outside the cut's range `(0, lo, hi)`. -/
+theorem frame_out (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {g : Nat → BitVec 64} (h17 : g 17 = c.fr.base) {d : MachineData} {lo hi t : Nat}
+    (ht : t < frameSize + 8) (hout : t < lo ∨ hi ≤ t) :
+    ¬InLim (B.envAt k g d) [(0, lo, hi)] (c.fr.base + BitVec.ofNat 64 t) := by
+  rintro ⟨q, hq, b, sz, hb, h1, h2⟩
+  rw [List.mem_singleton] at hq
+  subst hq
+  rw [env_region0 hrs, Option.some.injEq, Prod.mk.injEq, h17] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  have hfn : NoWrap c.fr.base (frameSize + 8) := he.ok.frame_clean.1
+  unfold NoWrap at hfn
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := t) (by omega),
+    Nat.mod_eq_of_lt (by omega)] at h1 h2
+  dsimp only at h1 h2
+  omega
+
+/-- A word of the frame at `o`, `n` bytes clear of `[lo, hi)`, survives a leaf writing only there. -/
+theorem frame_word (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {g : Nat → BitVec 64} (h17 : g 17 = c.fr.base) {d d' : DataMem} {e : MachineData} {lo hi : Nat}
+    (hs : SameOutside d d' (InLim (B.envAt k g e) [(0, lo, hi)])) {o n v : Nat}
+    (ho : o + n ≤ frameSize + 8) (hout : o + n ≤ lo ∨ hi ≤ o)
+    (hw : WordAt d (c.fr.base + BitVec.ofNat 64 o) n v) :
+    WordAt d' (c.fr.base + BitVec.ofNat 64 o) n v :=
+  hw.of_agree fun i hi' => by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hs _ (frame_out he hrs h17 (by omega) (by omega))
+
 /-- **`fmt`'s step**: `errNew` with the `Witness` fault. -/
 theorem fmt_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c fmt (PF c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c errNew (PE c) g' st') st := by
-  refine At2.walk hp hA wFmt ⟨trivial, trivial⟩
-    ⟨fun st' h => ?_, trivial⟩
-  all_goals (have hc := h.2.1; try simp only [CondsOk] at hc; trace_state; sorry)
+  have hF : PF c g st.data := hA.p
+  obtain ⟨σ', eb, hrt, cap, ptr, hw1, hcap, hw2, heb⟩ := hF.rt
+  refine At2.walk hp hA wFmt ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hm : Match (fmt.envAt k g st.data) wFmt.S0 st'.data := hm
+  have hpc : st'.pc = Host.addrOf (k + errNew.i) := hpc
+  have hrs : fmt.rs = baseRs ++ [] := (List.append_nil _).symm
+  have h17 : g 17 = c.fr.base := hA.fixed.base_eq.trans rfl
+  have hs := hm.sameOutside_within hA.wf fmt_writes
+  have hrt' := rtNow_leaf hA hrt hm (edgeOk2_within ok_fmt) (frame_writes he rfl hA hrt)
+  have h8 : c.fr.base + 1504#64 + 8#64 = c.fr.base + BitVec.ofNat 64 1512 := by
+    rw [BitVec.add_assoc]; rfl
+  have hw1' := frame_word he hrs h17 hs (o := 1504) (n := 8) (by decide) (by decide) hw1
+  have hw2' := frame_word he hrs h17 hs (o := 1512) (n := 8) (by decide) (by decide) (h8 ▸ hw2)
+  have hw2'' : WordAt st'.data.dmem (c.fr.base + 1504#64 + 8#64) 8 ptr := by rw [h8]; exact hw2'
+  have hns : ProverX64V3Clmul.Execute.SegWalk.NewStringAt st'.data.dmem (c.fr.base + 1504#64) eb := ⟨cap, ptr, hw1', hcap, hw2'', heb⟩
+  have h29 : gOf [(29, .lit 5)] (fmt.envAt k g st.data) 29 = 5#64 := rfl
+  have hPE : PE c (gOf [(29, .lit 5)] (fmt.envAt k g st.data)) st'.data :=
+    ⟨hm.df.trans hF.df, σ', eb, hrt', .inr ⟨h29, hF.mf, hF.twice, hns⟩⟩
+  exact .done _ ⟨_, At2.next hA hm hpc ok_fmt (fresh2_none (by decide)) (fun q hq => by cases hq)
+    (fun q hq => by cases hq)
+    (frame_cov (B := errNew) (g := g) (g' := gOf [(29, .lit 5)] (fmt.envAt k g st.data)) (mA := [])
+      (mB := []) hrs (List.append_nil _).symm rfl rfl rfl) hPE⟩
 
 /-- **`errNew`'s step**: `ExecError::new`'s return at `errRet`, or a stop. -/
 theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec c.rt c.S)
