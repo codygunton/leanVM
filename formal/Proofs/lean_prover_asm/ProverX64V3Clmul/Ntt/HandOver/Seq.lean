@@ -12,7 +12,8 @@ its own stack; each call leaves memory as its effect up to the sink's `Same`, bu
 to call, `G` the bytes the calls so far left unstated: the memory `m` is the calls' effects `E` but
 for `G` (`SinkRel`); `G` lies in the claim's frame (`RtFrame` of the claim, from `σ0` at its start to
 the runtime's state `σ` now) and is apart from the sink's bytes and its heap's blocks; the runtime
-went from `σ0` to `σ` as a claim may take it.
+went from `σ0` to `σ` as a claim may take it, and the hole is as it was at the claim's start
+(`hole`: the closure writes only its stack, data memory, and each call leaves the hole alone).
 
 - `acc_start`: the claim's start; `acc_stack`: the closure's own writes, on its stack; `acc_call`: one
   more call of the sink, from the facts of its return (`SinkPost`); `acc_rt`: a call into the runtime

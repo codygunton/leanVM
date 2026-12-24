@@ -54,8 +54,8 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
     (fun p hp ↦ ⟨(hoff p (.inr hp)).1, (hoff p (.inr hp)).2.1⟩)
     (fun p hp ↦ ⟨fun h ↦ hJ p hp (by rw [hrel (a := y.data) (p := p)]; exact words_inJ hwd h),
       fun h ↦ hJ p hp (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩) hrt hdf)
-    fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, σ', hinv', hlive', hgot', hkl,
-      hown'⟩ ↦ ?_
+    fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hH1, hdf1, σ', hinv', hlive', hgot',
+      hkl, hown'⟩ ↦ ?_
   let dT := st1.data.dmem
   -- To the epilogue: the first row by the slot's tag bit, then the loop.
   have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 := by

@@ -331,7 +331,8 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
       rspOf st.data = fb m + 16#64 ∧ reg st.data .rbx = reg m .rdx ∧
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.s ∧
-      reg st.data .rax = tb ∧ MemOk S σ (fun _ ↦ False) m st.data.dmem ∧ st.data.df = false ∧
+      reg st.data .rax = tb ∧ MemOk S σ (fun _ ↦ False) m st.data.dmem ∧ HoleKept m st.data ∧
+      st.data.df = false ∧
       ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
         σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
       ⟨m, Kraken.label! mleTrampoline⟩ := by
@@ -455,7 +456,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have htlsFr : ∀ i < 16, ¬ InRange (fb m) 152 (addrOf mleTlsIndex + BitVec.ofNat 64 i) :=
     fun i hi h ↦ (hJ _ (hframe _ h)).2 (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
   have hdf1 : st1.data.df = false := hm1.df.trans hdf
-  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
+  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.pltHole htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
     by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
