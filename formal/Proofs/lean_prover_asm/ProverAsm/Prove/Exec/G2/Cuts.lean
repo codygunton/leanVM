@@ -172,8 +172,8 @@ def c2950 : Cut2 := mk 2950 [(.r8, .var 50), (.r9, .ptr 2 0), (.rbp, .ptr 1 0)] 
 def sizeW : List Write := [⟨0, 904, 8, .var 50⟩]
 
 /-- **After `FiatShamirState::new`'s `duplex`** (2982), as the call leaves it: the state's count (`712`) and
-ground (`480`) its memory results (ghosts 60, 61). -/
-def c2982r : Cut2 := mk 2982 [] (sizeW ++ [⟨0, 720, 8, .var 60⟩, ⟨0, 488, 8, .var 61⟩])
+ground (`480`) its memory results (ghosts 60, 61); it returns where `c2982` does, so that `At2.recut` refines it. -/
+def c2982r : Cut2 := mk 2982 [] (sizeW ++ [⟨0, 720, 8, .var 60⟩, ⟨0, 488, 8, .var 61⟩]) (ret := 6935)
 
 /-- **After `FiatShamirState::new`'s `duplex`** (2982): nothing waiting, no ground (`c2982r` with its ghosts `0`);
 the first append grows the proof, `do_reserve_and_handle` returns to 6935. -/
@@ -215,9 +215,10 @@ def cA (k : Nat) : Cut2 :=
     (ret := if k = 3 then 3146 else resRet (k + 1)) (extra := [(62, 24)]) (aliases := appAl k) (born := [6])
 
 /-- **After the fifth scalar's `duplex`** (3146), as the call leaves it: the count (`1192`) and the ground
-(`960`) its memory results (ghosts 60, 61). -/
+(`960`) its memory results (ghosts 60, 61); it returns where `c3146` does. -/
 def c3146r : Cut2 :=
   mk 3146 (scalR 4) (sizeW ++ [⟨0, 200, 8, .var 36⟩, ⟨0, 968, 8, .var 61⟩, ⟨0, 1200, 8, .var 60⟩] ++ lenW 4)
+    (ret := 6963)
 
 /-- **After the fifth scalar's `duplex`** (3146): nothing waiting, no ground; the growth returns to 6963. -/
 def c3146 : Cut2 := mk 3146 (scalR 4) (stW 0 ++ lenW 4) (ret := 6963)

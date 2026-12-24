@@ -140,10 +140,10 @@ def c4854 : Cut2 := mk 4854 [(.rbx, .ptr 4 0)] (ret := 4868)
 def c4868 : Cut2 := mk 4868 [(.rbx, .ptr 4 0)] (ret := 4873)
 
 /-- **After `powers`**, as the call leaves it: the buffer (region 5, ghost 22) and the count (ghost 24) its memory
-results. -/
+results; it returns where `c4873` does, so that `At2.recut` refines it. -/
 def c4873r : Cut2 :=
-  mk 4873 [(.rbx, .ptr 4 0)] [⟨0, 312, 8, .ptr 5 0⟩, ⟨0, 320, 8, .var 24⟩] (extra := [(22, 72)]) (born := [5])
-    (dirty := [(5, 0, 72)])
+  mk 4873 [(.rbx, .ptr 4 0)] [⟨0, 312, 8, .ptr 5 0⟩, ⟨0, 320, 8, .var 24⟩] (ret := 4875) (extra := [(22, 72)])
+    (born := [5]) (dirty := [(5, 0, 72)])
 
 /-- **After `powers`** (4873): the count `3` (`c4873r` with ghost 24 `3`); `malloc` returns to 4875. -/
 def c4873 : Cut2 :=
