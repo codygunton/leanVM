@@ -96,7 +96,7 @@ def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (bP bL : Bu
 /-- A function returning a `Form` at `a`: the runtime goes to some `σ'`, memory changes only in the result, the
 runtime's memory, the stack and what was unmapped; the result holds `f`, its tree `n`'s blocks the call's new live
 blocks; its height word at most `1` (the result is insert-built with at most 25 entries, and an insert-built
-`BTreeMap` (B = 6, nodes split into halves of at least 5 keys) with at most 71 entries has height ≤ 1); the result
+`BTreeMap` (B = 6, nodes split into halves of at least 5 keys) with at most 70 entries has height ≤ 1); the result
 not the runtime's; the direction flag clear. -/
 def FormPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (f : FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' n, RtPost rt S σ σ' (InRange a 24) m m' ∧ FormAt m'.dmem a f n ∧ NewBlocks S σ σ' m m' (formBlocks n) ∧
@@ -153,21 +153,21 @@ end
 def memoryIfAnyLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13memory_if_any"
 
 /-- `memory_if_any`'s stack: its 912 bytes (the return address, six pushes, 856 bytes of locals) and its callees',
-the counter, a sum of at most 143 terms, of height at most `1`. -/
+the counter, a sum of at most 69 terms, of height at most `1`. -/
 def memoryIfAnyStack (Sr H : Nat) : Nat := countedClosureStack Sr (H + 1) + 912
 
 section
 variable [Kraken.Labels]
 
 /-- `Flushes::memory_if_any(&mut self, flags, address, count, values)`'s precondition: as `MemoryPre`, with RSI
-and RDX the slice `flags` (`fl`, at most 71 of them, so the counter's `2 · fl.length + 1` terms fit a tree of
-height `1`), RCX the address, R8 `count`, R9 the values. -/
+and RDX the slice `flags` (`fl`, at most 34 of them: the counter's `2 · fl.length + 1 ≤ 69` terms, and an
+insert-built tree of at most 70 entries has height ≤ 1), RCX the address, R8 `count`, R9 the values. -/
 def MemoryIfAnyPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fl : List Nat)
     (fA : FormRs) (tA : Option Node) (vs : Vector FormRs 3) (tv : List (Option Node)) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .rsi, 8 * fl.length), (reg m .rcx, 24), (reg m .r9, 72)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ NatsAt m.dmem (reg m .rsi) fl ∧
-    (reg m .rdx).toNat = fl.length ∧ fl.length ≤ 71 ∧ FormAt m.dmem (reg m .rcx) fA tA ∧
+    (reg m .rdx).toNat = fl.length ∧ fl.length ≤ 34 ∧ FormAt m.dmem (reg m .rcx) fA tA ∧
     FormSliceAt m.dmem (reg m .r9) vs.toList tv ∧ HeightsAt m.dmem (reg m .rcx) 1 H ∧
     HeightsAt m.dmem (reg m .r9) 3 H ∧ ArgsOk σ S bP bL rs (formBlocks tA ++ tv.flatMap formBlocks) m ∧
     FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
@@ -461,7 +461,7 @@ runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the r
 `keccakPlacedRs place base k`, its tree's blocks handed out of the runtime's memory, unmapped memory or `base`'s
 tree, pairwise apart, replacing `base`'s tree's among the live blocks; its height word at most `1` (the result is
 insert-built with at most 25 entries, and an insert-built `BTreeMap` (B = 6, nodes split into halves of at least 5
-keys) with at most 71 entries has height ≤ 1); the result not the runtime's; the direction flag clear. -/
+keys) with at most 70 entries has height ≤ 1); the result not the runtime's; the direction flag clear. -/
 def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tb
