@@ -100,18 +100,26 @@ def strRehashLabel : Label := ProverX64V3Clmul.Execute.ExecuteFoldClosure0.entry
 /-- The names' `reserve_rehash` constant pools. -/
 def strPools : List (Label × List UInt8) := [(".LCPI273_0", List.replicate 16 HashTable.ctrlDeleted)]
 
+/-- No control byte of a table is `DELETED`. -/
+def NoDeleted {K V : Type} (t : HashTable.RawTable K V) : Prop :=
+  t.count (some HashTable.ctrlDeleted) = 0
+
 /-- **The names' `reserve_rehash` contract**: one more entry, for the 24-byte entries of
 `(&str, u32)` hashed by `Fold` over the name's bytes, the keys' bytes in a region `R` the copy
 neither writes nor hands back (`strRehashExtra`): it copies each entry's 24 bytes as they are, so
 the keys still name their bytes in `R`; `HashTable.RehashSpecFor`'s pre and post with an
-allocation failure's entry its only stop, the hole left alone (`HoleKept`). -/
+allocation failure's entry its only stop, the hole left alone (`HoleKept`). As `next` calls it, the
+table has no room left (`growth_left` `0`) and no `DELETED` byte (the names' map is only inserted
+into), so the copy resizes; the new table has no `DELETED` byte either (`NoDeleted` of every table
+the header names in `m'`). -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (R : BitVec 64 → Prop) σ ctrl (t : HashTable.RawTable String Nat) mp,
     ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! strRehashLabel)
       (HashTable.TablePre 24 (strEntryIn R) strFoldHash strPools
-        (strRehashExtra R σ S ctrl t.mask) rt S σ ctrl t mp)
+        (fun m ↦ strRehashExtra R σ S ctrl t.mask m ∧ t.growth = 0 ∧ NoDeleted t) rt S σ ctrl t mp)
       (fun m m' ↦ HashTable.TablePost 24 (strEntryIn R) strFoldHash 1 rt S σ ctrl t mp m m' ∧
-        HoleKept m m')
+        HoleKept m m' ∧ ∀ (ctrl' : BitVec 64) (t' : HashTable.RawTable String Nat),
+          HashTable.RawTableAtBy 24 (strEntryIn R) m'.dmem (reg m .rdi) ctrl' t' → NoDeleted t')
 
 /-! ## `Plan::new::{closure#0}` -/
 
@@ -132,10 +140,11 @@ namespace PlanEnv
 
 variable (e : PlanEnv)
 
-/-- The captures' words the closure reads, with their values (the environment's word apart). -/
+/-- The words the closure reads, with their values: the environment's word (the captures'
+address), then the captures'. -/
 def words : List (BitVec 64 × Nat) :=
-  [(e.cap, e.outp.toNat), (e.outp, e.slots.toNat), (e.cap + 8#64, e.lp.toNat), (e.lp, e.vec.toNat),
-    (e.vec + 8#64, e.lists.toNat), (e.vec + 16#64, e.n)]
+  [(e.env, e.cap.toNat), (e.cap, e.outp.toNat), (e.outp, e.slots.toNat), (e.cap + 8#64, e.lp.toNat),
+    (e.lp, e.vec.toNat), (e.vec + 8#64, e.lists.toNat), (e.vec + 16#64, e.n)]
 
 /-- Task `t`'s slot: 56 bytes. -/
 def slot (t : Nat) : BitVec 64 := e.slots + BitVec.ofNat 64 (56 * t)
@@ -226,22 +235,25 @@ def planConstRegions [Kraken.Labels] : List Region :=
     ((Kraken.label! ".LCPI273_0").toBitVec, 16)]
 
 /-- **The closure's precondition** on the tasks `[start, stop)` (RSI, RDX), `stop` at most the
-tasks, with `S` bytes of stack: the runtime's; RDI the environment holding the captures' address;
-the captures' words; the lists `ls` (`ListsAt`), their hints fewer than `2^32`; the tasks' slots
+tasks, with `S` bytes of stack: the runtime's; RDI the environment; the words (`PlanEnv.words`: the
+environment's, holding the captures' address, and the captures'), off the stack and the runtime's
+memory (the closure pushes before it reads RDI's word); the lists `ls` (`ListsAt`), their hints
+fewer than `2^32`; the tasks' slots
 data memory, apart from the words, what the closure reads and the stack, none of them the
-runtime's or a GOT slot's; what it reads apart from the stack and not the runtime's. -/
+runtime's or a GOT slot's; what it reads apart from the stack, not the runtime's and data memory. -/
 def PlanClaimPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : PlanEnv)
     (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (start stop : Nat) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     reg m .rdi = e.env ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧
-    stop ≤ e.tasks ∧ WordAt m.dmem e.env 8 e.cap.toNat ∧
+    stop ≤ e.tasks ∧
     (∀ w ∈ e.words, WordAt m.dmem w.1 8 w.2 ∧ NoWrap w.1 8) ∧
     ListsAt m.dmem e ls hp ∧ (ls.flatMap (·.1)).length < 2 ^ 32 ∧ PlanConsts m.dmem ∧
     Disjoint planConstRegions ∧ NotOwned σ planConstRegions ∧
     (∀ p, InRegions planConstRegions p → ¬ e.Slots start stop p ∧ ¬ scratchRet m S p) ∧
     Mapped m.dmem (e.slot start) (56 * (stop - start)) ∧ NoWrap (e.slot start) (56 * (stop - start)) ∧
     GotApart (e.slot start) (56 * (stop - start)) ∧
+    (∀ p, PlanReads m.dmem e ls hp p → (m.dmem.get? p).isSome) ∧
     ∀ p, e.Slots start stop p ∨ PlanReads m.dmem e ls hp p ∨ (∃ w ∈ e.words, InRange w.1 8 p) →
       ¬ σ.own p ∧ ¬ scratchRet m S p ∧
         (e.Slots start stop p → ¬ PlanReads m.dmem e ls hp p ∧ ¬ ∃ w ∈ e.words, InRange w.1 8 p)
