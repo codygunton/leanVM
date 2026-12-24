@@ -156,7 +156,7 @@ theorem dn_pre (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {S' : 
     · obtain ⟨hl, -, hnw, -⟩ := gone_facts hpre (hfg r hr)
       exact ⟨offStack_callee hpre hSr hrsp (objs_offStack hpre (gone_objs (hfg r hr))),
         fun i hi => hrt.1.2.1.1 r (hM.live (hfb r hr)) i hi,
-        hrt.1.2.2.2 r (hM.live (hfb r hr))⟩
+        hrt.1.2.2.2.1 r (hM.live (hfb r hr))⟩
   · refine List.Pairwise.cons (fun r hr => ?_) (List.Pairwise.cons (fun r hr => fo.2.2.2 r (hfg r hr)) hpw)
     rcases List.mem_cons.mp hr with rfl | hr
     · unfold Apart

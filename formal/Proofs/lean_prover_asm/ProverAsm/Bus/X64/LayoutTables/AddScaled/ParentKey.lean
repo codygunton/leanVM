@@ -282,7 +282,7 @@ theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
     intro q hq
     obtain ⟨b, hb, hin⟩ := keyBuf_in kb1 hq
     obtain ⟨hbl, hap⟩ := hhalves b (by simp [hb])
-    exact ⟨⟨b, hbl, hin⟩, fun h => Clone.not_apart_of h hin hnw (worldM_nowrap hpre hWM hbl) hap⟩
+    exact ⟨⟨b, hbl, hin⟩, fun h => not_apart_of h hin hnw (worldM_nowrap hpre hWM hbl) hap⟩
   have hsr : ∀ q, InRegions bl q → ¬scratchRet m0 S q := fun q hq => (worldM_byte hpre hS hk0 hWM (.inr hq)).2.2
   have hpq : ∀ q, InRange p.addr 640 q → InRegions bl q := fun q h => ⟨_, hpb, h⟩
   -- the key's words, now

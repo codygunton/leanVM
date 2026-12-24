@@ -341,7 +341,7 @@ theorem fmt_pair_pre (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c :
   · rw [hrdx1, hoff]; exact u24
   · exact u928
   · rw [hoff]; exact u936
-  · exact BytesAt.rod hrod hI.1 fun i hi => rod_of_buf hpre hI.2.1 hiown hi
+  · exact BytesAt.rod hrod hI.1.1 fun i hi => rod_of_buf hpre hI.2 hiown hi
   · exact u200
   intro r hr
   rw [hrdi1]

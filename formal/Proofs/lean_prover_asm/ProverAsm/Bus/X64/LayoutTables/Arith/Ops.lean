@@ -92,7 +92,7 @@ theorem flushesArgsA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ
     EntryOk rt Sr σ d1 ∧
       SelfAt σ d1.dmem (frB 688 m0 + BitVec.ofNat 64 fo) sh.push.buf sh.pull.buf f.push.length f.pull.length ∧
       ArgsOk σ Sr sh.push.buf sh.pull.buf (frameAreas 688 m0 ws) bl d1 ∧
-      FlushesConstsAt σ Sr (frameAreas 688 m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24) d1 := by
+      FlushesConstsAt σ Sr (frameAreas 688 m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl) d1 := by
   have hpos' : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl, 0 < x.2 := fun x hx => by
     rcases List.mem_append.mp hx with hx | hx
     · rcases List.mem_append.mp hx with hx | hx
@@ -101,11 +101,10 @@ theorem flushesArgsA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ
   have hnb : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2 ∧
       0 < x.2 := fun x hx => ⟨(hbl x hx).1, (hbl x hx).2, hpos' x hx⟩
   obtain ⟨hA1, hA2, hA3, hA4⟩ := callee_env hC hSr hrsp hrt hk0 hw hwp hnb (Kept.refl _) hbp
-  have hbuf : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24, NewBlk σ0 m0 σ d1 x.1 x.2 ∧ 0 < x.2 :=
-    fun x hx => (hnb x (List.mem_append_left _ hx)).2
   have hws : ∀ w ∈ ws, 0 < w.2 ∧ w.1 + w.2 ≤ 696 := fun w hw' => ⟨(hw w hw').2.2, (hw w hw').2.1⟩
   obtain ⟨hR, h16, hret⟩ := frame_callee h hC hSr hrsp hk0 hrt
-  have hc := constsA h hC hSr hrsp hrt hkm hws hbuf
+  have hc := constsA h hC hSr hrsp hrt hkm hws (bl := sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl)
+    fun x hx => (hnb x hx).2
   refine ⟨⟨hR, hdf, h16, hret⟩, ⟨hfl.1.1, hfl.2.1, hcap.1, hcap.2, fun x hx => hA3 x (List.mem_append_left _ hx)⟩,
     ⟨hA1, hA2, fun x hx => hA3 x (List.mem_append_right _ hx), hA4⟩,
     by simpa only [List.append_assoc] using hc, fun ts hts => ?_⟩
@@ -113,7 +112,8 @@ theorem flushesArgsA (h : FlushesArithPre rt S σ0 mul m0) (hC : Ctx 688 S [] σ
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hts
     rcases hts with rfl | rfl | rfl | rfl
     exacts [clmul_pos, square_pos, sdRodata_pos, flushesRodata_pos]
-  obtain ⟨hT, hTa, hTo⟩ := tablesA h hC hSr hrsp hrt hkm hts hp hws hbuf
+  obtain ⟨hT, hTa, hTo⟩ := tablesA h hC hSr hrsp hrt hkm hts hp hws
+    (bl := sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl) fun x hx => (hnb x hx).2
   exact ⟨hT, fun b hb => hTa b (by simpa only [List.append_assoc] using hb), hTo⟩
 
 /-- **`bytecode(pc, cnt, op, operands)`**, from a cut `A` to `B` (no block being filled): the records `r0` (the
@@ -140,7 +140,7 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     (hrdx : (reg st1.data .rdx).toNat = cnt) (hrcx : (reg st1.data .rcx).toNat = op)
     (hun : (({ r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] } : GRecs).recs.all
       fun q => untouched Sy 0 q.1 q.2) = true)
-    (hrecA : RecsIn 688 { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] })
+    (hrecA : RecsIn 688 { r0 with vs := [(oV, ops)], hz := r0.hz ++ [oV] }) (hne : ∀ f ∈ ops, f.terms ≠ [])
     (hrec : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, ∀ w ∈ [(r0.fo, 48), (oV, 24)],
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : RecsIn 688 { r0 with fl := none })
@@ -171,7 +171,7 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
     (fun s hat => ?_) (fun s _ => blkIn_mono hbl fun x hx => nomatch hx) (fun w hw' => (hw w hw').2.1) hok hcv
     hrsp hrec hrec2 (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_)
     (fun σ s d2 hq => ?_) hP) fun _ h => h
@@ -215,7 +215,7 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     rw [hge]
     unfold BytecodePre
     rw [hrdi1, hr81]
-    exact ⟨hE, hSelf, hfv, hH, hArgs, hCon⟩
+    exact ⟨hE, hSelf, hfv, hne, hH, hArgs, hCon⟩
   · -- `bytecode`'s postcondition, its row
     simp only [BytecodePost, hrsi, hrdx, hrcx, hrdi1] at hq
     exact hq
@@ -249,7 +249,8 @@ theorem a_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688
     (hrec : ∀ q ∈ ({ r0 with fl := none, fs := fs0 } : GRecs).recs,
       ∀ w ∈ [(r0.fo, 48), (oa, 24)], q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : RecsIn 688 { r0 with fl := none, fs := fs0 })
-    (hQ : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2)) :
+    (hQ : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2))
+    (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 Q { r0 with fl := some (f.memoryCols fA cnt cs), fs := fs0 } []) g' st2) st1 := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
@@ -325,7 +326,8 @@ theorem a_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 688
       cs st1.data
     unfold MemoryColsPre
     rw [hrdi1, hrsi1, hrcx1]
-    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hArgs, hCon⟩
+    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hlen.1, hlen.2, hArgs,
+      hCon.sub fun r hr => List.mem_append_left _ hr⟩
     obtain rfl : i = 0 := by omega
     rw [Term.off_add]
     exact hH

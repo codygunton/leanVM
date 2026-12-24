@@ -128,7 +128,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem world_blk_ne {σ : RtState} {fc : FormRs} {n : Option Node} {xs : List (BitVec 64 × Nat)} {d : MachineData}
     (hW : World rt σ0 m0 tf σ fc n xs d) {b : BitVec 64 × Nat} (hb : b ∈ formBlocks n ++ xs) : b.1 ≠ 0 := by
   obtain ⟨⟨⟨-, ⟨-, -, hmap⟩, -⟩, -⟩, -, -, -, ⟨r, -, hl⟩, -⟩ := hW
-  exact (hmap _ (hl.symm.mem_iff.mp (List.mem_append_left _ hb))).2.2
+  exact (hmap _ (hl.symm.mem_iff.mp (List.mem_append_left _ hb))).2.2.1
 
 /-- **The key's slot in the half** (`ls8`): the halves around the middle key; the leaf's parent word none,
 the root split (`rp0`), else the climb (`u`) with the parent loaded. -/

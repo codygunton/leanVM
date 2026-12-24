@@ -167,7 +167,8 @@ theorem g_memory (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
       st1.data
     unfold MemoryPre
     rw [hrdi1, hrsi1, hrcx1]
-    refine ⟨hE, hSelf, hfA, hslice, fun i hi => ⟨0, ?_, le_refl _⟩, hhts, hArgs, hCon⟩
+    refine ⟨hE, hSelf, hfA, hslice, fun i hi => ⟨0, ?_, le_refl _⟩, hhts, hArgs,
+      hCon.sub fun r hr => List.mem_append_left _ hr⟩
     obtain rfl : i = 0 := by omega
     rw [Term.off_add]
     exact hH

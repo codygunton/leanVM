@@ -249,8 +249,7 @@ theorem post_mem (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' 
     refine ⟨h, UsizeAt.move hu fun j hj => ?_, hle⟩
     rw [off, addr_add]
     exact objs_same hpre hoff rsi_objs (24 * i + 8 + j) (by simp; omega)
-  · rw [addr_add]
-    exact objs_same hpre hoff rsi_objs j (by simp; omega)
+  · exact objs_same hpre hoff rsi_objs j (by simp; omega)
 
 /-- `post`'s regions at the entry's ghosts: the frame, `other`, the GOT slot, the result, `self`. -/
 theorem post_regions :

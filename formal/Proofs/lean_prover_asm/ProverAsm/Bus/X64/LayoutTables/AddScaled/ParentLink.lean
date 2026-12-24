@@ -53,7 +53,7 @@ theorem blocks_parts {a : BitVec 64} {ks : List KV} {es : List Node} (hbo : Bloc
   have hC : ∀ j (hj : j < es.length), ∀ b ∈ es[j].blocks, b ∈ (es.map Node.blocks).flatten := fun j hj b hb =>
     List.mem_flatten.mpr ⟨_, List.mem_map_of_mem (List.getElem_mem hj), hb⟩
   refine ⟨fun q ⟨x, hx, h1⟩ j hj ⟨y, hy, h2⟩ => ?_, fun j J hj hJ hne q ⟨x, hx, h1⟩ ⟨y, hy, h2⟩ => ?_⟩
-  · exact Clone.not_apart_of h1 h2 (hnw' x (List.mem_append_left _ hx))
+  · exact not_apart_of h1 h2 (hnw' x (List.mem_append_left _ hx))
       (hnw' y (List.mem_append_right _ (hC j hj y hy))) (hp.2.2 x hx y (hC j hj y hy))
   · have hpf := (List.pairwise_flatten.mp hp.2.1).2
     rw [List.pairwise_iff_getElem] at hpf
@@ -62,10 +62,10 @@ theorem blocks_parts {a : BitVec 64} {ks : List KV} {es : List Node} (hbo : Bloc
     rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
     · have := hpf j J (by simpa using hj) (by simpa using hJ) hlt
       simp only [List.getElem_map] at this
-      exact Clone.not_apart_of h1 h2 hx' hy' (this x hx y hy)
+      exact not_apart_of h1 h2 hx' hy' (this x hx y hy)
     · have := hpf J j (by simpa using hJ) (by simpa using hj) hlt
       simp only [List.getElem_map] at this
-      exact Clone.not_apart_of h2 h1 hy' hx' (this y hy x hx)
+      exact not_apart_of h2 h1 hy' hx' (this y hy x hx)
 
 /-- A byte of a child's link words is the child's. -/
 theorem inW_child {c : Node} (hnw : NoWrap c.addr (Node.size c.edges)) {q : BitVec 64}

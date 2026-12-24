@@ -140,10 +140,13 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: (sa.blocks ++ sb.blocks))
 
 /-- `concat`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
-unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), the call's new
-live blocks; the result not the runtime's; the direction flag clear. -/
-def ConcatFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
+unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), when every form
+is nonempty each of height at most `H` (a nonempty form's copy has its source's height word; an empty form's copy
+a stale one, `spec_extend`'s `.LBB1200_9`/`_10`), the call's new live blocks; the result not the runtime's; the
+direction flag clear. -/
+def ConcatFormsPost (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧
+    ((∀ f ∈ fa ++ fb, f.terms ≠ []) → HeightsAt m'.dmem sh.buf.ptr (fa ++ fb).length H) ∧
     NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
@@ -154,7 +157,7 @@ variable [Host]
 /-- **`[a, b].concat()`'s contract**: a capacity overflow or a failed allocation ends at a stop entry. -/
 def ConcatFormsSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ fa fb sa sb, concatFormsStack Sr H ≤ S → SpecOrStop (Kraken.label! concatFormsLabel)
-    (ConcatFormsPre rt S H σ fa fb sa sb) (ConcatFormsPost rt S σ fa fb)
+    (ConcatFormsPre rt S H σ fa fb sa sb) (ConcatFormsPost rt S H σ fa fb)
 
 end
 
