@@ -56,7 +56,8 @@ bytes. -/
 theorem fgPost8_of_al {al : Nat} (hal : al ≤ 8) (h17 : nbOf 2 m ≤ 2 ^ 17)
     (h : FgPostAl al rt S 2 σ m m') : FgPostAl 8 rt S 2 σ m m' := by
   obtain ⟨hdf, σ', hpost, hown, hcase⟩ := h
-  exact ⟨hdf, σ', hpost, hown, hcase.imp (fun ⟨h1, hl, he⟩ => ⟨h1, hl, fun _ => he (by omega)⟩)
+  exact ⟨hdf, σ', hpost, hown, hcase.imp
+    (fun ⟨h1, hl, he, hk⟩ => ⟨h1, hl, fun _ => he (by omega), hk⟩)
     fun ⟨h0, _, hrest⟩ => ⟨h0, by omega, hrest⟩⟩
 
 end
