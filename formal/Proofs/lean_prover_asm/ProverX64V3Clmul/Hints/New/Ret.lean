@@ -147,10 +147,19 @@ theorem copy_ret (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hcpy : Memcpy
       (fun l hl i hi hq ↦ hq.elim (C.heap.2.2.2.2 l hl i hi) fun hq ↦ C.rtpre.2.2.2.2.2 l hl i hi (by
         rw [scratch_iff (by rw [ersp1]; omega), ersp1] at hq
         rw [C.stk_iff]; omega))).congr hd3).mono (fun _ h ↦ h) fun _ h ↦ h.elim
+  have hhk : HoleKept c.m0 st3.data := fun p hp hn ↦ by
+    rw [hd3]
+    refine (cr1.hole.trans (HoleKept.of_sameOutside hfw fun q hq ↦ ?_)) p hp hn
+    rcases hq with hq | hq
+    · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+      exact cr1.fr.1 _ (C.heap.2.1 i hi)
+    · refine cr1.stk_mapped C ?_
+      rw [scratch_iff (by rw [ersp1]; omega), ersp1] at hq
+      rw [C.stk_iff]; omega
   refine ⟨hpc3.trans ?_, ?_, hdf3.trans hdf2, σ, h, IndexNewProof.rtPost_of_frame hsv hfr fun q hq ↦ ?_,
     fun q hq ↦ cr1.out_not_own C ?_, by rw [hd3]; exact hgp2, cr1.swap, fun b hb' ↦ ?_,
-    fun b hb' ↦ cr1.disj.1 b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb')),
-    (List.pairwise_cons.mp (List.pairwise_cons.mp cr1.disj.2).2).2⟩
+    ⟨fun b hb' ↦ cr1.disj.1 b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb')),
+      (List.pairwise_cons.mp (List.pairwise_cons.mp cr1.disj.2).2).2⟩, hhk⟩
   · exact load_ret (rest := []) (ProverX64V3Clmul.Runtime.StackOk.mono C.rtpre.1
       (S' := gpowNewFrame) (by simp only [gpowNewFrame]; omega)) hret2
   · show st3.data.regs.get64 .rsp = _

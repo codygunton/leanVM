@@ -78,6 +78,7 @@ structure NCarry (c : NCall) (σ : RtState) (B : List Region) (d : MachineData) 
   swap : LiveSwap c.σ0 σ [] B
   fresh : ∀ b ∈ B, ∀ j < b.2, Fresh0 c (b.1 + BitVec.ofNat 64 j)
   pos : ∀ b ∈ B, 0 < b.2
+  hole : HoleKept c.m0 d
 
 end
 
@@ -296,7 +297,9 @@ theorem write (C : NCtx c) (cr : NCarry c σ B d) {d' : MachineData} (hk : Kept 
       omega)
     fun h ↦ cr.blk_not_stk C h hq
   exact ⟨hfr, hs, hr, fun b hb' ↦ ⟨(cr.live b hb').1, fun i hi ↦ hk _ ((cr.live b hb').2.1 i hi),
-    (cr.live b hb').2.2⟩, cr.disj, cr.swap, cr.fresh, cr.pos⟩
+    (cr.live b hb').2.2⟩, cr.disj, cr.swap, cr.fresh, cr.pos,
+    cr.hole.trans (HoleKept.of_sameOutside hso fun q hq ↦ hq.elim (fun hq ↦ cr.stk_mapped C (hin q hq))
+      fun ⟨b, hb', h1⟩ ↦ (cr.live b hb').2.1.isSome_of_inRange h1)⟩
 
 /-- **The runtime's precondition at a call** from the frame's base. -/
 theorem rtPre (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) : RtPre c.rt c.S σ d := by
@@ -325,8 +328,8 @@ theorem call (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
     (hpost : RtPost c.rt c.S σ σ' G d d')
     (hG : ∀ q, G q → (InLoc c q ∧ ¬ σ'.own q) ∨ InRegions O q) (hbl : B = P ++ O ++ Q)
     (hlive : BlocksLive σ' d'.dmem N) (hswap : LiveSwap σ σ' O N) (hmv : Moved c.S σ σ' d d' O N)
-    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hNpos : ∀ b ∈ N, 0 < b.2) :
-    NCarry c σ' (P ++ N ++ Q) d' := by
+    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hNpos : ∀ b ∈ N, 0 < b.2)
+    (hhk : HoleKept d d') : NCarry c σ' (P ++ N ++ Q) d' := by
   have hT := C.T
   have htop := C.top
   have hb := C.base_toNat
@@ -426,7 +429,8 @@ theorem call (C : NCtx c) (cr : NCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
       · exact .inr hb'
       · exact .inl (.inr hb')
   refine
-    { fr := hfr
+    { hole := cr.hole.trans hhk
+      fr := hfr
       saves := hsaves
       ret := hret
       live := fun b hb' ↦ by

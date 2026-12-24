@@ -139,7 +139,7 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
   swap
   · exact .done _ (hstop _ hs)
   rw [e_rdi, hkk] at hpost
-  obtain ⟨hdf2, hrp, hown, hgp, hswap, hmv, -, hco, hdj⟩ := hpost
+  obtain ⟨hdf2, hrp, hown, hgp, hswap, hmv, -, hco, hdj, hhk⟩ := hpost
   have hsv := hrp.1
   have cr2 := cr1.callBlocks (P := []) (O := c.h0.blocks c.t0) (N := h'.blocks (c.t0.extend kk))
     (Q := []) C e_rsp hrp (fun q hq ↦ by
@@ -147,7 +147,7 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
       · exact .inl hq
       · exact .inr hq
       · exact hq.elim) hown (by simp) (by simp) hgp hinv
-    (by simpa [tableNew] using hswap) hmv hdj hco
+    (by simpa [tableNew] using hswap) hmv hdj hco hhk
   refine cont st2 σ' h' ⟨by rw [hpc2, hret1, Nat.add_assoc, b16_next], by rw [hrsp2, e_rsp],
     (hsv.1 .rbx rfl).trans ((hk1' .rbx (by simp)).trans hst.rbx),
     (hsv.1 .r12 rfl).trans ((hk1' .r12 (by simp)).trans hst.r12),

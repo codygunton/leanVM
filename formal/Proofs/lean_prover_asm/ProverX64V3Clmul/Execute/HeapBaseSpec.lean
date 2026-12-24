@@ -83,8 +83,11 @@ theorem HeapCore.ret_run (H : HeapCore rt S σ0 h t tb m0) {st : MachineState} (
     ProverX64V3Clmul.Hints.FindProof.tableMem_off_stack H.rt.1 H.table H.tableStack H.tableBlocks
   refine ⟨σ0, h, tb, ⟨R.df, ?_, H.heap.2.2.2.1, ?_, ?_, .inl rfl, ?_,
     ⟨fun r hr ↦ H.constsOff r (List.mem_cons_of_mem _ hr),
-      fun r hr ↦ H.heap.2.2.1.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)),
-      (List.pairwise_cons.1 (List.pairwise_cons.1 H.heap.2.2.1.2).2).2⟩⟩, ?_, fun _ ↦ rfl,
+      ⟨fun r hr ↦ H.heap.2.2.1.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)),
+        (List.pairwise_cons.1 (List.pairwise_cons.1 H.heap.2.2.1.2).2).2⟩,
+      HoleKept.of_sameOutside R.same fun p hp ↦ hp.elim
+        (fun hw ↦ rt_stack_mapped H.rt (H.push_win hw).1) fun hw ↦ (H.out_off hw).2.1⟩⟩, ?_,
+    fun _ ↦ rfl,
     H.offTable, fun p hp ↦ .inl hp⟩
   · refine ProverX64V3Clmul.Hints.IndexNewProof.rtPost_of_frame R.saved
       (F.mono (fun _ h ↦ h) fun _ h ↦ h.elim) fun p hp ↦ ?_

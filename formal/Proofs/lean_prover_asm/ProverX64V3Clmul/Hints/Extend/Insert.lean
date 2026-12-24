@@ -166,7 +166,7 @@ theorem insert (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.
   have e : c.Si + insertFrame = c.S := C.hS.symm
   unfold InsertPost at hpost
   rw [hrdi, e] at hpost
-  obtain ⟨hdf', σ', hc, hrt, hown, hidx, hswap, -, hmv⟩ := hpost
+  obtain ⟨hdf', σ', hc, hrt, hown, hidx, hswap, -, hmv, hhk⟩ := hpost
   set u := t.coarse.insert (keyOf d) (expOf d)
   set O := h.coarse.blocks t.coarse.slots.size
   set P := (h.strides, 8 * h.cap.toNat) :: h.index.blocks t.index.slots.size
@@ -211,7 +211,7 @@ theorem insert (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.
     (fun q hq ha ho ↦ hq.elim (fun hq ↦ hown q ⟨_, List.mem_singleton_self _, hq⟩ ho)
       fun ⟨b, hb, hq⟩ ↦ not_inRange_of_apart hanw (hda.1 b (List.mem_cons_of_mem _ (hOm b hb)))
         (hgO b hb) ha hq)
-    (coarse_suffix h t) (by simp [GPowHdr.blocks, P, N]) ?_ hinv hlive hswap hmv hNp
+    (coarse_suffix h t) (by simp [GPowHdr.blocks, P, N]) ?_ hinv hlive hswap hmv hNp hhk
   refine GPowAt.recoarse cr.gp ⟨fun r hr' ↦ cr.disj.1 r (List.mem_cons_of_mem _ hr'),
     (List.pairwise_cons.mp cr.disj.2).2⟩ ?_ hidx
   · intro q hq80 hq

@@ -85,6 +85,7 @@ structure CCarry (c : CCall) (σ : RtState) (B : List Region) (d : MachineData) 
   swap : LiveSwap c.σ0 σ [] B
   fresh : ∀ b ∈ B, ∀ j < b.2, Fresh0 c (b.1 + BitVec.ofNat 64 j)
   pos : ∀ b ∈ B, 0 < b.2
+  hole : HoleKept c.m0 d
 
 end
 
@@ -302,6 +303,15 @@ theorem stk_mapped (C : CCtx c) (cr : CCarry c σ B d) {q : BitVec 64} (hq : scr
 theorem g_not_own (C : CCtx c) (cr : CCarry c σ B d) {q : BitVec 64} (hq : Gc c q) :
     ¬ σ.own q := fun ho ↦ C.g_not_fresh hq (cr.own_fresh ho)
 
+/-- The slot and `TABLE`'s first `giantOff + 8` bytes are data memory along the run. -/
+theorem g_mapped (C : CCtx c) (cr : CCarry c σ B d) {q : BitVec 64} (hq : Gc c q) :
+    (d.dmem.get? q).isSome := by
+  rcases hq with hq | hq
+  · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+    exact cr.fr.1 _ (C.heap.2.1 i hi)
+  · obtain ⟨i, hi, rfl⟩ := inRange_elim hq
+    exact cr.fr.1 _ (C.tab_map i (by simp only [giantOff, tableBytes] at hi ⊢; omega))
+
 /-- A byte of the blocks is not the runtime's. -/
 theorem blk_not_own (cr : CCarry c σ B d) {q : BitVec 64} (hq : InRegions B q) : ¬ σ.own q := by
   obtain ⟨b, hb, hq⟩ := hq
@@ -374,7 +384,9 @@ theorem write (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData} (hk : Kept 
       omega)
     fun h ↦ h.elim (fun h ↦ cr.blk_not_stk C h hq) fun h ↦ C.g_not_stk h hq
   exact ⟨hfr, hs, hr, fun b hb' ↦ ⟨(cr.live b hb').1, fun i hi ↦ hk _ ((cr.live b hb').2.1 i hi),
-    (cr.live b hb').2.2⟩, cr.disj, cr.swap, cr.fresh, cr.pos⟩
+    (cr.live b hb').2.2⟩, cr.disj, cr.swap, cr.fresh, cr.pos,
+    cr.hole.trans (HoleKept.of_sameOutside hso fun q hq ↦ hq.elim (fun hq ↦ cr.stk_mapped C (hin q hq))
+      fun hq ↦ hq.elim (fun ⟨b, hb', h1⟩ ↦ (cr.live b hb').2.1.isSome_of_inRange h1) (cr.g_mapped C))⟩
 
 /-- The run's facts at a state with the same memory. -/
 theorem congr (C : CCtx c) (cr : CCarry c σ B d) {d' : MachineData} (hd : d'.dmem = d.dmem) :
@@ -408,8 +420,8 @@ theorem call (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
     (hpost : RtPost c.rt c.S σ σ' G d d')
     (hG : ∀ q, G q → (InLoc c q ∧ ¬ σ'.own q) ∨ InRegions O q) (hbl : B = P ++ O ++ Q)
     (hlive : BlocksLive σ' d'.dmem N) (hswap : LiveSwap σ σ' O N) (hmv : Moved c.S σ σ' d d' O N)
-    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hNpos : ∀ b ∈ N, 0 < b.2) :
-    CCarry c σ' (P ++ N ++ Q) d' := by
+    (hNp : N.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hNpos : ∀ b ∈ N, 0 < b.2)
+    (hhk : HoleKept d d') : CCarry c σ' (P ++ N ++ Q) d' := by
   have hT := C.T
   have htop := C.top
   have hb := C.base_toNat
@@ -516,7 +528,8 @@ theorem call (C : CCtx c) (cr : CCarry c σ B d) (hr : rspOf d = c.base) {σ' : 
       · exact .inr hb'
       · exact .inl (.inr hb')
   refine
-    { fr := hfr
+    { hole := cr.hole.trans hhk
+      fr := hfr
       saves := hsaves
       ret := hret
       live := fun b hb' ↦ by
