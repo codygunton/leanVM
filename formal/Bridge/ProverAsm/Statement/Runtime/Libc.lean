@@ -236,13 +236,27 @@ def getrandomStatics [Kraken.Labels] : List (BitVec 64 × Nat) :=
     ((Kraken.label! "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom19GETRANDOM_AVAILABLE.0").toBitVec, 1),
     ((Kraken.label! "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom23GRND_INSECURE_AVAILABLE.0").toBitVec, 1)]
 
-/-- `getrandom`'s statics mapped, not wrapping, off the stack `S` and none of the runtime's memory. -/
+/-- `core::io::error::os_functions::OS_FUNCTIONS` (8 bytes, `.data`): the table of the OS error
+functions, which `hashmap_random_keys` sets to std's (`hrkOsTable`) on its read-failure path. -/
+def hrkOsFunctions : Label := "_RNvNtNtNtCskADBYZwJmSU_4core2io5error12os_functions12OS_FUNCTIONS"
+/-- std's OS-error table (`.data.rel.ro`), whose word at `16` is `is_interrupted`, which the read-failure
+path calls after setting `OS_FUNCTIONS` to it. -/
+def hrkOsTable : Label := ".Lanon.d74135bdccc798679365a46b1d65ca28.71"
+def hrkIsInterrupted : Label := "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix14is_interrupted"
+
+/-- **What `hashmap_random_keys` writes** besides the stack and the runtime's memory: `getrandom`'s statics
+and `OS_FUNCTIONS`. -/
+def hrkWrites [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  getrandomStatics ++ [((Kraken.label! hrkOsFunctions).toBitVec, 8)]
+
+/-- The bytes `hrkWrites` names mapped, not wrapping, off the stack `S` and none of the runtime's memory. -/
 def HrkStatics [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  ∀ r ∈ getrandomStatics, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
+  ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
     ∀ i < r.2, ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧ ¬ σ.own (r.1 + BitVec.ofNat 64 i)
 
-/-- The C library's functions `hashmap_random_keys` calls through a GOT slot. -/
-def hrkLibcSyms : List Label := ["getrandom", "__errno_location", "read"]
+/-- The C library's functions `hashmap_random_keys` calls through a GOT slot (`syscall`, for the
+`getrandom` system call when the C library has no `getrandom`, is also one of `runtimeSyms`). -/
+def hrkLibcSyms : List Label := ["getrandom", "__errno_location", "read", "syscall"]
 
 /-- The labels of `getrandom::DEVICE`, `GETRANDOM_AVAILABLE` and `GRND_INSECURE_AVAILABLE` (`getrandomStatics`). -/
 def hrkDevice : Label := "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE"
@@ -258,32 +272,40 @@ def hrkDeviceClosure : Label :=
 
 /-- **`hashmap_random_keys`'s statics hold valid values**, for this call and for any next one:
 - `GETRANDOM_AVAILABLE` and `GRND_INSECURE_AVAILABLE` each a `bool` (`0` or `1`; std starts them at `1`);
-- `DEVICE` (a `OnceLock<File>`, 8 bytes: the `Once` word, then the file's descriptor, an `i32`) either not
-  opened, its word `3` (the image's value), or opened by an earlier call of the sequential run, its word
-  `0`; then its descriptor is any `i32`: one that is not an open `/dev/urandom` makes `read` fail, and std
-  stops at `unwrap_failed` (`hrkSite41`). Never the word `1` (another thread opening it, outside the
-  sequential view: `Once::call` waits) nor the poisoned `2`. -/
+- `DEVICE` (a `OnceLock<File>`, 8 bytes: the `Once` word, then a descriptor, an `i32`) either not opened,
+  its word `3` (the image's value), or opened by an earlier call, its word `0`. Never the word `1`
+  (another thread opening it, outside the sequential view) nor the poisoned `2`. The descriptor's value is
+  not constrained, and what it names (a file, a pipe, nothing) is the kernel's state, OUTSIDE the modeled
+  memory: no clause here or in `RtPost` says it is `/dev/urandom` or even open. The contract's progress
+  assumption (A2) covers every read on it, whatever it names.
+`OS_FUNCTIONS` needs no value: the read-failure path compares it with `hrkOsTable`, writes `hrkOsTable` if
+it differs, and reads it only after that; it is in `hrkWrites`, as that path can go on to a normal return
+(an `EINTR` retried). -/
 def RandomStatics [Kraken.Labels] (m : MachineData) : Prop :=
   (∃ b ≤ 1, WordAt m.dmem (Kraken.label! hrkAvail).toBitVec 1 b) ∧
     (∃ b ≤ 1, WordAt m.dmem (Kraken.label! hrkInsecure).toBitVec 1 b) ∧
     (WordAt m.dmem (Kraken.label! hrkDevice).toBitVec 4 3 ∨ WordAt m.dmem (Kraken.label! hrkDevice).toBitVec 4 0)
 
 /-- The bytes `hashmap_random_keys` and its callees read or write besides the stack and the runtime's
-memory: the three statics (`getrandomStatics`, `DEVICE`'s full 8 bytes among them), the `call_mut` word of
-`hrkDeviceVtable`, and the GOT slots of `hrkLibcSyms`. -/
+memory: what it writes (`hrkWrites`: the three statics, `DEVICE`'s full 8 bytes among them, and
+`OS_FUNCTIONS`), the `call_mut` word of `hrkDeviceVtable`, std's OS-error table `hrkOsTable` (24 bytes), and
+the GOT slots of `hrkLibcSyms`. -/
 def hrkRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
-  getrandomStatics ++ [((Kraken.label! hrkDeviceVtable).toBitVec + 32#64, 8)] ++
+  hrkWrites ++ [((Kraken.label! hrkDeviceVtable).toBitVec + 32#64, 8), ((Kraken.label! hrkOsTable).toBitVec, 24)] ++
     hrkLibcSyms.map fun l ↦ (gotAddr l, 8)
 
 /-- **`hashmap_random_keys`'s entry state**, with the runtime at `σ` and `S` bytes of stack: the statics
-valid (`RandomStatics`); the `call_mut` word of `hrkDeviceVtable` holding `hrkDeviceClosure`; the GOT slot
-of each of `hrkLibcSyms` holding the function the loader binds; and the regions `hrkRegions` pairwise
-apart, none wrapping, none on the stack or the runtime's memory. Facts of the initial image, the loader
-and the earlier calls, not of the kernel. -/
+valid (`RandomStatics`); the `call_mut` word of `hrkDeviceVtable` holding `hrkDeviceClosure`; the word of
+`hrkOsTable` at `16` holding `is_interrupted`; the GOT slot of each of `hrkLibcSyms` holding the function
+the loader binds; and the regions `hrkRegions` pairwise apart, none wrapping, none on the stack or the
+runtime's memory. Facts of the initial image, the loader and the earlier calls, not of the kernel. At a
+NEXT call: `RandomStatics` from the last call's `HrkPost`; the read-only words are not in `hrkWrites` and
+apart from it, so the last call kept them; the stack and ownership clauses are the next caller's. -/
 def RandomInit [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RandomStatics m ∧
     WordAt m.dmem ((Kraken.label! hrkDeviceVtable).toBitVec + 32#64) 8
       (Kraken.label! hrkDeviceClosure).toBitVec.toNat ∧
+    WordAt m.dmem ((Kraken.label! hrkOsTable).toBitVec + 16#64) 8 (Kraken.label! hrkIsInterrupted).toBitVec.toNat ∧
     (∀ l ∈ hrkLibcSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) ∧
     hrkRegions.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     ∀ r ∈ hrkRegions, NoWrap r.1 r.2 ∧
@@ -302,28 +324,29 @@ def AtHrkStop [Kraken.Labels] (st : MachineState) : Prop :=
   ProverAsm.Statement.AtEnvSite st hrkSite46 ∨ ProverAsm.Statement.AtEnvSite st hrkSite41
 
 /-- `hashmap_random_keys`'s return: memory changed only in the runtime's memory, the scratch stack and
-the statics (`RtPost` with `G` the statics), the statics still valid for the next call
+`hrkWrites` (`RtPost` with `G` those bytes), the statics still valid for the next call
 (`RandomStatics`), the runtime given nothing, its live blocks unchanged, the hole left alone
 (`HoleKept`), the direction flag clear. RAX and RDX are any two words. -/
 def HrkPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  (∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ getrandomStatics, InRange r.1 r.2 p) m m' ∧
+  (∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ hrkWrites, InRange r.1 r.2 p) m m' ∧
     NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ RandomStatics m') ∧ m'.df = false
 
 /-- **`hashmap_random_keys`'s contract** (ASSUMED, a conjunct of `RuntimeOk`): with the runtime's
-precondition, the statics mapped, off the call's stack and none of the runtime's memory (`HrkStatics`),
-and in a valid entry state (`RandomInit`), it returns as `HrkPost` says, or stops at one of its own two
-sites (`AtHrkStop`). It does NOT assume that the randomness source succeeds. What it assumes of the C
-library and the kernel, by name:
-- (A1) each call of `getrandom`, `read`, `open` and `__errno_location` returns (no call blocks for good);
-- (A2) progress: no run of `getrandom` (or of `read` on `/dev/urandom`) returns forever an error std
-  retries (`EINTR`, `EAGAIN` after its fallbacks) or a zero count: each eventually returns a positive count
-  or an error std does not retry;
-- (A3) `getrandom` and `read` return `-1` or at most the count asked and write only the buffer;
-  `__errno_location` returns the thread's `errno` word; their other writes (`errno`, the C library's own
-  state, the descriptor `open` makes) are the runtime's memory (`σ'.own`, `RtPost`). A C library that
-  breaks (A3) (a count above the buffer's: std's `slice_index_fail`) is outside the contract.
-None of (A1)-(A3) is derived from a semantics of the C library or the kernel: they are this contract's
-trust. `DEVICE`'s initializer runs `Once::call` with its closure; the closure's `open` is under (A1)-(A3). -/
+precondition, `hrkWrites` mapped, off the call's stack and none of the runtime's memory (`HrkStatics`), and
+in a valid entry state (`RandomInit`), it returns as `HrkPost` says (RAX and RDX any two words: no claim
+that they are random, nor that any read succeeded), or stops at one of its own two sites (`AtHrkStop`).
+What it assumes of the C library and the kernel, by name, none derived from a semantics of either:
+- (A1) each call of `getrandom`, of `syscall` (number `318`), of `read`, of `open` (in `DEVICE`'s
+  initializer) and of `__errno_location` returns;
+- (A2) progress, for EVERY such call the run makes, whatever `DEVICE`'s descriptor names: no run of them
+  returns forever a result std retries (`EINTR`, an `EAGAIN` it retries, a zero count from `getrandom`);
+  each run eventually returns a positive count, a descriptor, or an error or end of file std does not
+  retry (`EINVAL` is retried once, the flag then cleared);
+- (A3) `getrandom`, `syscall` and `read` return `-1` or at most the count asked, writing only the buffer;
+  `__errno_location` returns the thread's `errno` word, which with the C library's other memory is the
+  runtime's (`σ'.own`, `RtPost`); descriptors are kernel state, not memory. A C library that breaks (A3) (a
+  count above the buffer's: std's `slice_index_fail`) is outside the contract.
+`DEVICE`'s initializer runs `Once::call` with its closure; the closure's `open` is under (A1)-(A3). -/
 def HashmapRandomKeysSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStopIn AtHrkStop (Kraken.label! hashmapRandomKeysLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ HrkStatics S σ m ∧ RandomInit S σ m)
