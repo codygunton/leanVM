@@ -100,13 +100,13 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have hn1 : n + 1 < 2 ^ 64 := Nat.lt_of_lt_of_le (by omega : n + 1 < 24 * n) hbound
   -- The chunks' `Vec`'s block `O` and the last chunk's `C`, blocks of the loop.
   set O : Region := (T.outer.ptr, 24 * T.outer.cap.toNat) with hO
-  set C : Region := (ch.ptr, 24 * ch.cap.toNat) with hC
+  set C : Region := (ch.ptr, 24 * ch.cap.toNat) with hCd
   have hOx : O ∈ (s'.rh[D.j]).outer.block 24 := by
     rw [← hT3]; simp only [VecHdr.block, hoc0, ite_false, hO, List.mem_singleton]
   have hCx : C ∈ (s'.rh[D.j]).chunks.flatMap (·.block (rowBytes.getD D.j 0)) := by
     rw [← hT3, hsz]
     exact List.mem_flatMap.mpr ⟨ch, List.getElem_mem hkl, by
-      simp only [VecHdr.block, hcc0, ite_false, hC, List.mem_singleton]⟩
+      simp only [VecHdr.block, hcc0, ite_false, hCd, List.mem_singleton]⟩
   have hOr : O ∈ rowSetBlocks s'.rh :=
     mem_rowSetBlocks hl hj (List.mem_append_left _ hOx)
   have hCr : C ∈ rowSetBlocks s'.rh :=
@@ -124,7 +124,7 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
   have hliveO := H.live O (LS.mem_blocks.2.2.2.1 hOr)
   have hliveC := H.live C (LS.mem_blocks.2.2.2.1 hCr)
   have hleO : 24 * kk + 24 ≤ O.2 := by simp only [hO]; omega
-  have hleC : 24 * (n % chunkRows) + 24 ≤ C.2 := by simp only [hC]; rw [hcapk]; omega
+  have hleC : 24 * (n % chunkRows) + 24 ≤ C.2 := by simp only [hCd]; rw [hcapk]; omega
   set hdr := T.outer.ptr + BitVec.ofNat 64 (24 * kk) with hhdr
   set row := ch.ptr + BitVec.ofNat 64 (24 * (n % chunkRows)) with hrow
   have hnwH : NoWrap hdr 24 := sub_noWrap hliveO.2.2 hleO (by decide)
@@ -224,6 +224,7 @@ theorem emit_deref3 {o1 o2 o3 : Nat} {mode : DerefMode}
   match cs, hcs with
   | [x, y, z], _ => rfl
 
+omit [Host] in
 /-- `Deref`'s row's counts' frame word, `720(%rsp)`, lies below the `RowSet`. -/
 theorem derefPush_low : derefPush.Low := ⟨by decide, fun o h ↦ by simp [derefPush] at h⟩
 

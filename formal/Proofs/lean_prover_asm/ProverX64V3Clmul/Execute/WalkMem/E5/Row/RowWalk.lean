@@ -63,7 +63,8 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
     (hlen : WordAt y.dmem (P + BitVec.ofNat 64 (24 * kk) + 16#64) 8 r)
     (hcnt : WordAt y.dmem (c.slot 1672) 8 n)
     {pc fp fv : Nat} (hpc : WordAt y.dmem (c.slot 20) 4 pc) (hfp : WordAt y.dmem (c.slot 92) 4 fp)
-    (hfill : WordAt y.dmem (c.slot 2072) 8 fv)
+    (hfill : WordAt y.dmem (c.slot 2072) 8 fv) {ub : Nat}
+    (hbc : WordAt y.dmem (c.slot 1264) 8 ub) (hub : ub < 2 ^ 32)
     {g : Nat → Nat} (hst : ∀ i < 19, WordAt y.dmem (c.slot (464 + 8 * i)) 8 (g i))
     (h14 : reg y .r14 = P) (hbx : reg y .rbx = BitVec.ofNat 64 (kk + 1)) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5720) → rspOf st.data = c.R →
@@ -77,6 +78,7 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
       WordAt st.data.dmem (Q + BitVec.ofNat 64 (176 * r) + BitVec.ofNat 64 152) 8 fv →
       WordAt st.data.dmem (Q + BitVec.ofNat 64 (176 * r) + BitVec.ofNat 64 160) 4 pc →
       WordAt st.data.dmem (Q + BitVec.ofNat 64 (176 * r) + BitVec.ofNat 64 164) 4 fp →
+      WordAt st.data.dmem (Q + BitVec.ofNat 64 (176 * r) + BitVec.ofNat 64 168) 4 ub →
       reg st.data .rdi = BitVec.ofNat 64 pc → reg st.data .r13 = reg y .r13 →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + 6596)⟩ := by
@@ -84,7 +86,7 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
   obtain ⟨S1, S1', l, w1, hmem2, hrsp2, h15b, hbxb, h14b, hbpb, hK2⟩ := k1_ok
   obtain ⟨S2, w2, hrow⟩ := row_ok
   simp only [rowOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at hrow
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hw8, hw152⟩, hw160⟩, hw164⟩, hwc⟩, hwl⟩, hw3⟩, hrsp3⟩, hrdi3⟩, hK3⟩ := hrow
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hw8, hw152⟩, hw160⟩, hw164⟩, hwc⟩, hwl⟩, hw3⟩, hrsp3⟩, hrdi3⟩, hK3⟩, hw168⟩ := hrow
   have spec8 : ∀ {r o : Nat} {v : Sym}, wordAtR S2 r o v = true →
       ∀ i < 8, findWrite r (o + i) S2.mem = some (v, i) := fun hw i hi ↦ by
     have := List.all_eq_true.mp hw i (List.mem_range.mpr hi); simpa using this
@@ -251,6 +253,13 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
     have := wordAt_of_write hm3 hb6r (o := 164) (n := 4) (by decide) (spec4 hw164)
       (by rw [hv4, E1.toNat_ofNat_lt (by omega)]; exact hfp32)
     rwa [hv4, E1.toNat_ofNat_lt (by omega)] at this
+  have hbcW : WordAt st3.data.dmem (row + BitVec.ofNat 64 168) 4 ub := by
+    have hl : (Sym.load 0 1272 8).eval env2 = BitVec.ofNat 64 ub := slot_load (o := 1264) (hdm ▸ hbc)
+    have hv : ((Sym.un .trunc .W32 (.load 0 1272 8)).eval env2).toNat = ub := by
+      rw [E3.Set.trunc_eval, hl, E1.toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt hub]
+    have := wordAt_of_write hm3 hb6r (o := 168) (n := 4) (by decide) (spec4 hw168)
+      (by rw [hv]; exact hub)
+    rwa [hv] at this
   -- What the leaf wrote.
   have hs3 := hm3.sameOutside_within hwf2 hw3
   have hsame : ∀ p, ¬ InRange (c.slot 1672) 8 p → ¬ InRange (hdr + 16#64) 8 p →
@@ -272,7 +281,7 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
   exact cont st3 hpc3 (rsp_R hm3 hrsp3) (hm3.df.trans (hm2.df.trans (hm1'.df.trans
       (hm1.df.trans hdf))))
     (fun p hp ↦ hm3.kept_ro hwf2 p (show (st2.data.dmem.get? p).isSome by rw [hdm]; exact hp))
-    hsame hcntW hclenW hrows hfW hpcW hfpW ((hm3.regs .rdi _ hrdi3).trans hv0)
+    hsame hcntW hclenW hrows hfW hpcW hfpW hbcW ((hm3.regs .rdi _ hrdi3).trans hv0)
     ((reg_kept hm3 hK3).trans ((reg_kept hm2 hK2).trans (reg_kept hm1 hK1)))
 
 end

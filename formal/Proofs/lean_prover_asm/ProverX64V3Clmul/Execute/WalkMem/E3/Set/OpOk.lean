@@ -135,7 +135,7 @@ theorem set_store (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.rt c
     rw [rowCounts_one (a := s.r.fp + o) (by simp [emitOf, hI, countsOf]) rfl, ← hpre.rows.1,
       ← ProverAsm.Model.Execute.Mem.cnt_put hput2, h14, E1.toNat_ofNat_lt (by omega),
       Nat.mod_eq_of_lt (by omega)]
-    try rfl
+    rfl
   refine set_bump hpl hB hcnt fun st3 hbr hP h14 ↦ ?_
   -- At the back edge: `OpPost`'s first branch.
   have fin : ∀ st, PushPost c k s L m (emitOf c.prog s.mem s.r (.set o kv))

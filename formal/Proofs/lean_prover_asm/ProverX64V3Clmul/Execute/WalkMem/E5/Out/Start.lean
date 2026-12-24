@@ -141,7 +141,8 @@ theorem start_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8
     (hlt : s0.r.fp + out < maxCells)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) {R : MachineState → Prop}
     (hgo : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 5940) →
-      LoopAt c s0 L m0 s (LeanVM.Semantics.keccakF1600 lanes) fl.outOdd fl.written (s0.r.fp + out)
+      LoopAt c s0 L m0 s (LeanVM.Semantics.keccakF1600 lanes) fl.outOdd
+        (E5.Pre.rcOf s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp) fl.written (s0.r.fp + out)
         (keccakFill fl (readLimbs s0.mem (keccakOffsets mo tail b8 cap out xs) s0.r.fp)).lane.toNat
         0 s st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -227,7 +228,7 @@ theorem start_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8
   refine hgo st1 hpc1 ⟨hx1, ⟨hP.same.1, rfl, hP.same.2.2.1, hP.same.2.2.2, rfl⟩, rfl,
     ⟨hP.bound.1, ?_⟩,
     hP.bound.2.2, ⟨Nat.zero_le _, hwle⟩, hlt, fun i hi ↦ ?_, ?_, ?_,
-    keep1 (by decide) (by decide) (by decide) hfill, ?_, ?_, ?_⟩
+    keep1 (by decide) (by decide) (by decide) hfill, ?_, ?_, ?_, fun i hi ↦ ?_, fun t ht ↦ ?_, rfl⟩
   · have := hP.bound.2.1; omega
   · -- Cell `i`'s limbs at `480 + 16 i`, `488 + 16 i`.
     have hci := List.all_eq_true.mp hcells i (List.mem_range.mpr hi)
@@ -246,6 +247,16 @@ theorem start_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8
     exact (eval_ptr hb0 (488 + 8)).trans (WalkMem.slot_eq c 488)
   · have hc : (Sym.reg .rcx).eval env = BitVec.ofNat 64 (s0.r.fp + out) := hrcx
     exact (hm1.regs .rcx _ hrcx1).trans (trunc32_eval hc (by omega))
+  · -- The reads' counts and the written cells' zeros, kept from 5750.
+    exact keep1 (by have : frameBytes = 2696 := rfl; omega) (by decide)
+      (by simp only [limSt, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
+        Bool.or_eq_true, decide_eq_true_eq]; omega) (hD.cn i (by omega))
+  · have h := hD.cn (17 + t) (by omega)
+    rw [getD_of_length_le _ (by rw [E5.Pre.rcOf_length]; omega),
+      show 2208 + 4 * (17 + t) = 2276 + 4 * t by omega] at h
+    exact keep1 (by have : frameBytes = 2696 := rfl; omega) (by decide)
+      (by simp only [limSt, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
+        Bool.or_eq_true, decide_eq_true_eq]; omega) h
 
 end
 

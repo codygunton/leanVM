@@ -34,17 +34,35 @@ open LeanVM.Semantics (KeccakFlags KeccakState)
 
 /-! ## The words kept -/
 
-/-- The frame words the placed write keeps, `(offset, bytes)`: the pc (`20`, `80`), the program
+/-- The frame words the put loop keeps, `(offset, bytes)`: the pc (`20`, `80`), the program
 (`72`), the steps (`1232`), the count (`1264`), the placed byte (`1296`), the fill (`2072`), the
-lanes (`752 + 8 l`). -/
-def keepOffs : List (Nat × Nat) :=
+lanes (`752 + 8 l`), the row's counts' slots but the first three written cells' (`2208 + 4 i`, the
+reads'; `2288 + 4 t`). -/
+def keepOffsQ : List (Nat × Nat) :=
   [(20, 4), (72, 8), (80, 4), (1232, 8), (1264, 8), (1296, 8), (2072, 8)] ++
-    (List.range 25).map fun l ↦ (752 + 8 * l, 8)
+    ((List.range 25).map fun l ↦ (752 + 8 * l, 8)) ++
+    ((List.range 17).map fun i ↦ (2208 + 4 * i, 4)) ++ (List.range 10).map fun t ↦ (2288 + 4 * t, 4)
+
+/-- The first three written cells' counts' slots (`2276 + 4 t`), which the put loop writes. -/
+def cwOffs : List (Nat × Nat) := (List.range 3).map fun t ↦ (2276 + 4 * t, 4)
+
+/-- The frame words the placed write keeps from 5750 to its put loop: `keepOffsQ` and `cwOffs`. -/
+def keepOffs : List (Nat × Nat) := keepOffsQ ++ cwOffs
 
 theorem keepOffs_frame : ∀ w ∈ keepOffs, w.1 + 8 + w.2 ≤ frameBytes ∧ 0 < w.2 := by decide
 
 theorem keepOffs_lane {l : Nat} (hl : l < 25) : (752 + 8 * l, 8) ∈ keepOffs :=
-  List.mem_append_right _ (List.mem_map.2 ⟨l, List.mem_range.2 hl, rfl⟩)
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map.2 ⟨l, List.mem_range.2 hl, rfl⟩))))
+
+theorem keepOffsQ_read {i : Nat} (hi : i < 17) : (2208 + 4 * i, 4) ∈ keepOffsQ :=
+  List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))
+
+theorem keepOffsQ_past {t : Nat} (ht : t < 10) : (2288 + 4 * t, 4) ∈ keepOffsQ :=
+  List.mem_append_right _ (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)
+
+theorem keepOffs_cw {t : Nat} (ht : t < 3) : (2276 + 4 * t, 4) ∈ keepOffs :=
+  List.mem_append_right _ (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)
 
 /-- **The words `keepOffs` kept** from `m` to `m'`. -/
 def KeepsP (c : Ctx) (m m' : MachineData) : Prop :=
@@ -52,6 +70,16 @@ def KeepsP (c : Ctx) (m m' : MachineData) : Prop :=
 
 theorem KeepsP.trans {c : Ctx} {m1 m2 m3 : MachineData} (h1 : KeepsP c m1 m2) (h2 : KeepsP c m2 m3) :
     KeepsP c m1 m3 := fun w hw v h ↦ h2 w hw v (h1 w hw v h)
+
+/-- **The words `keepOffsQ` kept** from `m` to `m'`. -/
+def KeepsQ (c : Ctx) (m m' : MachineData) : Prop :=
+  ∀ w ∈ keepOffsQ, ∀ v, WordAt m.dmem (c.slot w.1) w.2 v → WordAt m'.dmem (c.slot w.1) w.2 v
+
+theorem KeepsQ.trans {c : Ctx} {m1 m2 m3 : MachineData} (h1 : KeepsQ c m1 m2) (h2 : KeepsQ c m2 m3) :
+    KeepsQ c m1 m3 := fun w hw v h ↦ h2 w hw v (h1 w hw v h)
+
+theorem KeepsP.q {c : Ctx} {m m' : MachineData} (h : KeepsP c m m') : KeepsQ c m m' :=
+  fun w hw ↦ h w (List.mem_append_left _ hw)
 
 /-- A placed byte's cells: `(pb + 35) >> 4` in 32 bits. -/
 theorem nP_eval [Kraken.Labels] {env : Env} {pb : Nat}
@@ -975,7 +1003,7 @@ theorem cells_run (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.r
   refine start_call hpl C hbaby h0 hD hpc hx hpbP hlt hrcx
     (fun st' s' hpc' hr hsame hkp w1968 w1976 w1984 w1988 w1992 w1484 w464 hax hdx ↦ ?_) hstop
   exact first_cell hpl C hmal hbaby h0 hn hlt hpc' hr hsame hkp w1968 w1976 w1984 w1988 w1992
-    w1484 w464 (hkp (80, 4) (by simp [keepOffs]) _ h80) hax hdx
+    w1484 w464 (hkp (80, 4) (by simp [keepOffs, keepOffsQ]) _ h80) hax hdx
     (fun st2 s2 cb hpc2 cl ↦ cells_loop hpl C hbaby h0 (fun st3 s3 j hpc3 ca ↦ hcol st3 s3 cb j hpc3 ca)
       hstop _ 1 rfl hpc2 cl)
     (fun st2 s2 cb hpc2 ca ↦ hcol st2 s2 cb 1 hpc2 ca) hstop

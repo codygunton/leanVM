@@ -10,7 +10,7 @@ public import ProverAsm.Model.Execute.Ops
 The model's reads and bumps against `cntBump`, the counts a row's reads take (`Rows.lean`'s
 `rowCounts`):
 
-- `read_count`, `bump_count`: a read or a bump returns its cell's count before it;
+- `read_count_cnt`, `bump_count`: a read or a bump returns its cell's count before it;
 - `read_cnt`, `bump_cnt`: the counts after it are `cntBump`'s;
 - `runOp_bc`: an instruction keeps the bytecode counts (the pass advances its pc's before the
   instruction, `opFrom`).
@@ -30,7 +30,7 @@ open LeanVM.Semantics (KeccakState)
 variable {T : Type}
 
 /-- A read returns its cell's count before it. -/
-theorem read_count (m : Mem T) (c : Nat) : (m.read c).2.1 = m.cnt c :=
+theorem read_count_cnt (m : Mem T) (c : Nat) : (m.read c).2.1 = m.cnt c :=
   congrFun (ProverAsm.Model.Execute.Mem.cnt_ensure (m := m) c) c
 
 /-- A read advances its cell's count. -/

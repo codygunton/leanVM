@@ -42,6 +42,7 @@ open ProverAsm.Model.Execute (Op Mem maxCells maxSteps Fault)
 open ProverAsm.Model.Hints (GPow)
 open LeanVM.Semantics (KeccakFlags KeccakState cellsOfState)
 open LeanVM.Parameters (E K)
+open ProverAsm.Model.Trace (readCountsN)
 
 @[expose] public section
 
@@ -99,13 +100,26 @@ def missAll (lim : List (Nat × Nat × Nat)) (ex : List Nat) (o n : Nat) : Bool 
 entry's pc, program, steps and count. -/
 def loopOffs : List (Nat × Nat) :=
   [(112, 8), (128, 8), (2072, 8), (20, 4), (72, 8), (1232, 8), (1264, 8)] ++
-    (List.range 13).flatMap fun i ↦ [(480 + 16 * i, 8), (488 + 16 * i, 8)]
+    ((List.range 13).flatMap fun i ↦ [(480 + 16 * i, 8), (488 + 16 * i, 8)]) ++
+    (List.range 17).map fun i ↦ (2208 + 4 * i, 4)
+
+theorem loopOffs_read {i : Nat} (hi : i < 17) : (2208 + 4 * i, 4) ∈ loopOffs :=
+  List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)
+
+/-- The head's writes miss the written cells' counts' slots. -/
+theorem head_miss_cw : ∀ t < 13, missAll [(0, 1328, 1352)] [] (2276 + 4 * t) 4 = true := by
+  decide
+
+/-- The bump of cell `j` writes no other written cell's count's slot. -/
+theorem bump_miss_cw : ∀ j < 13, ∀ t < 13, t ≠ j →
+    missAll (bumpLim ++ cntLim j) [8, 32] (2276 + 4 * t) 4 = true := by
+  decide
 
 theorem loopOffs_cell {i : Nat} (hi : i < 13) :
     (480 + 16 * i, 8) ∈ loopOffs ∧ (488 + 16 * i, 8) ∈ loopOffs := by
-  simp only [loopOffs, List.mem_append, List.mem_flatMap, List.mem_range, List.mem_cons,
-    List.not_mem_nil, or_false]
-  exact ⟨.inr ⟨i, hi, .inl rfl⟩, .inr ⟨i, hi, .inr rfl⟩⟩
+  refine ⟨List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.2
+    ⟨i, List.mem_range.2 hi, by simp⟩)), List.mem_append_left _ (List.mem_append_right _
+    (List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, by simp⟩))⟩
 
 /-- The head's put stage writes miss the loop's words. -/
 theorem head_miss : ∀ w ∈ loopOffs, missAll [(0, 1328, 1352)] [] w.1 w.2 = true := by decide
@@ -135,9 +149,11 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat}
 (its `Mem` the reads'), the output `ys` in the layout `odd`, `n` cells from `base`: `XRun` from the
 entry; the run, the hints and the rows the entry's, the lanes and their `Vec` `sP`'s; the first `j`
 cells written (`unplacedWrite`) and the counts' bound; the cells' limbs at `480 + 16 i`, `n` at
-`112`, `base` at `128`, the fill `fv` at `2072`; RBP `j`, R13 `488(%rsp) + 16 j`, RCX `base`. -/
+`112`, `base` at `128`, the fill `fv` at `2072`; RBP `j`, R13 `488(%rsp) + 16 j`, RCX `base`; the
+reads' counts `rc` at `2208 + 4 i`, the first `j` cells' counts (from `sP`'s, `readCountsN`) at
+`2276 + 4 t` and zeros past them; the counts after the first `j` bumps (`bumps`). -/
 structure LoopAt (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (sP : LS) (ys : KeccakState)
-    (odd : Bool) (n base fv j : Nat) (s : LS) (m : MachineData) : Prop where
+    (odd : Bool) (rc : List Nat) (n base fv j : Nat) (s : LS) (m : MachineData) : Prop where
   run : XRun c s0 L m0 s m
   same : s.r = s0.r ∧ s.ks = sP.ks ∧ s.es = s0.es ∧ s.rh = s0.rh ∧ s.hk = sP.hk
   mem : unplacedWrite base ys odd sP.mem j = .ok s.mem
@@ -154,6 +170,10 @@ structure LoopAt (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (sP : LS) (ys 
   rbp : reg m .rbp = BitVec.ofNat 64 j
   r13 : reg m .r13 = c.slot (488 + 16 * j)
   rcx : reg m .rcx = BitVec.ofNat 64 base
+  cr : ∀ i < 17, WordAt m.dmem (c.slot (2208 + 4 * i)) 4 (rc.getD i 0)
+  cw : ∀ t < 13, WordAt m.dmem (c.slot (2276 + 4 * t)) 4
+    ((readCountsN ((List.range j).map (base + ·)) sP.mem.cnt).getD t 0)
+  mcnt : s.mem.cnt = bumps ((List.range j).map (base + ·)) sP.mem.cnt
 
 /-- A frame word kept by a leaf that misses it (`missAll`). -/
 theorem LoopAt.keepW {s : LS} {m m' : MachineData} (hon : On c s L m) {ex : List Region}
@@ -222,14 +242,14 @@ theorem KeepsLoop.trans {m1 m2 m3 : MachineData} (h1 : KeepsLoop c m1 m2) (h2 : 
 theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hG : MemGrowSpec c.rt c.S) (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {s0 : LS} {m0 : MachineData} (h0 : On c s0 L m0) {op : Op} {sP : LS}
-    {ys : KeccakState} {odd : Bool} {n base fv : Nat}
+    {ys : KeccakState} {odd : Bool} {rc : List Nat} {n base fv : Nat}
     (hop : ∀ e, unplacedWrite base ys odd sP.mem n = .error e →
       ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r op = .error e)
     {j : Nat} (hj : j < n) {s : LS} {m : MachineData}
-    (h : LoopAt c s0 L m0 sP ys odd n base fv j s m) :
+    (h : LoopAt c s0 L m0 sP ys odd rc n base fv j s m) :
     Eventually (step1 Host.exe) (fun st ↦
       ((st.pc = Host.addrOf (k + 5940) ∧ j + 1 < n ∨ st.pc = Host.addrOf (k + 6073) ∧ j + 1 = n) ∧
-        ∃ s', LoopAt c s0 L m0 sP ys odd n base fv (j + 1) s' st.data) ∨
+        ∃ s', LoopAt c s0 L m0 sP ys odd rc n base fv (j + 1) s' st.data) ∨
       OpPost c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
   have hx := h.run
   have hon := hx.on
@@ -443,7 +463,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   simp only [Bool.or_eq_true, Bool.and_eq_true, isStop, hasC, decide_eq_true_eq, beq_iff_eq,
     List.all_eq_true, List.mem_range] at hl2
   rcases hl2 with (⟨-, hgrow⟩ | hstop) |
-    ⟨⟨⟨⟨⟨⟨⟨⟨⟨hst2, -⟩, hww2⟩, h6⟩, h2⟩, hrsp2⟩, hrbp2⟩, hr132⟩, hrcx2⟩, -⟩
+    ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst2, -⟩, hww2⟩, h6⟩, h2⟩, hcw4⟩, hrsp2⟩, hrbp2⟩, hr132⟩, hrcx2⟩, -⟩
   · exact absurd ((E2.cond_of hcs2 hgrow).symm.trans hnoGrow) (by decide)
   · unfold stopLeaf at hstop
     split at hstop
@@ -469,6 +489,22 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     hx1.next' h0 hon2 hPS'.step hPS'.keeps (kpS (by simp [loopOffs]) hx.count)
   have hx3 : XRun c s0 L m0 { s' with mem := (s'.mem.bump a).2 } st2.data :=
     hx2.next' h0 hon3 hst3 hkl3 (kp (by simp [loopOffs]) hx.count)
+  -- The written cells' counts: cell `j`'s, the count before the bump, to `2276 + 4 j`; the others
+  -- kept.
+  have hcj : WordAt st2.data.dmem (c.slot (2276 + 4 * j)) 4 (s'.mem.cells a).count := by
+    have hc6 : (Sym.load 6 24 4).eval envB = BitVec.ofNat 64 (s'.mem.cells a).count :=
+      hon2.cell_count hlt _
+    have := E3.wordAt_of_write hm2 hb0B (o := 2276 + 4 * j + 8) (n := 4)
+      (by have : frameBytes = 2696 := rfl; omega)
+      (fun i hi ↦ by rw [show 2276 + 4 * j + 8 + i = 2284 + 4 * j + i by omega]; exact hcw4 i hi)
+      (by rw [hc6, E1.toNat_ofNat_lt (by omega)]; omega)
+    rwa [hc6, E1.toNat_ofNat_lt (by omega), WalkMem.slot_eq] at this
+  have kcw : ∀ t < 13, t ≠ j → ∀ v, WordAt m.dmem (c.slot (2276 + 4 * t)) 4 v →
+      WordAt st2.data.dmem (c.slot (2276 + 4 * t)) 4 v := fun t ht hne v hv ↦ by
+    have hle : 2276 + 4 * t + 8 + 4 ≤ frameBytes := by have : frameBytes = 2696 := rfl; omega
+    have h1 := LoopAt.keepW hon hwf hm1 hww (by simp) hle (by decide) (head_miss_cw t ht) hv
+    have h2' := hPS'.frame.wordAt hnw hle (Or.inr (show 1024 + 104 ≤ 2276 + 4 * t by omega)) h1
+    exact LoopAt.keepW hon2 hwfB hm2 hww2 (by simp) hle (by decide) (bump_miss_cw j hj13 t ht hne) h2'
   have hn : WordAt st.data.dmem (c.slot 112) 8 n := kpS (by simp [loopOffs]) h.wn
   have hnlt : n < 2 ^ 64 := by have := h.le; omega
   have hme : (moreC j).eval envB = !decide (n = j + 1) :=
@@ -476,7 +512,8 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
   refine .done _ (.inl ⟨?_, { s' with mem := (s'.mem.bump a).2 }, ⟨hx3, ?_, ?_, ?_, h.steps,
     ⟨by omega, h.le.2⟩, h.hbase, fun i hi ↦ ⟨kp (loopOffs_cell hi).1 (h.cells i hi).1,
       kp (loopOffs_cell hi).2 (h.cells i hi).2⟩, kp (by simp [loopOffs]) h.wn,
-    kp (by simp [loopOffs]) h.wbase, kp (by simp [loopOffs]) h.fill, ?_, ?_, ?_⟩⟩)
+    kp (by simp [loopOffs]) h.wbase, kp (by simp [loopOffs]) h.fill, ?_, ?_, ?_,
+    fun i hi ↦ kp (loopOffs_read hi) (h.cr i hi), ?_, ?_⟩⟩)
   · rcases hst2 with ⟨hs, hc⟩ | ⟨hs, hc⟩
     · rw [hs] at hpc2
       have h1 := (E2.cond_of hcs2 hc).symm.trans hme
@@ -506,6 +543,28 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
     exact hptr _ hb0B
   · refine (hm2.regs .rcx _ hrcx2).trans ?_
     exact slot_load (o := 128) (kpS (by simp [loopOffs]) h.wbase)
+  · -- Cell `j`'s count appended: the counts after the first `j` bumps at `base + j`.
+    have hl : (readCountsN ((List.range j).map (base + ·)) sP.mem.cnt).length = j := by
+      rw [readCountsN_length, List.length_map, List.length_range]
+    have hcnt' : s'.mem.cnt = s.mem.cnt := ProverAsm.Model.Execute.Mem.cnt_put hputO
+    intro t ht
+    rw [List.range_succ, List.map_append, List.map_singleton, readCountsN_snoc, getD_append, hl]
+    by_cases htj : t = j
+    · subst htj
+      rw [ite_eq_right (by omega), Nat.sub_self]
+      show WordAt _ _ _ (bumps ((List.range t).map (base + ·)) sP.mem.cnt (base + t))
+      rw [← h.mcnt, ← hcnt']
+      exact hcj
+    · rcases Nat.lt_or_gt_of_ne htj with hlt' | hgt
+      · rw [ite_eq_left hlt']
+        exact kcw t ht htj _ (h.cw t ht)
+      · rw [ite_eq_right (by omega), getD_of_length_le _ (by simp; omega)]
+        have := h.cw t ht
+        rw [getD_of_length_le _ (by rw [hl]; omega)] at this
+        exact kcw t ht htj _ this
+  · show (s'.mem.bump a).2.cnt = _
+    rw [List.range_succ, List.map_append, List.map_singleton, bumps_snoc, bump_cnt,
+      ProverAsm.Model.Execute.Mem.cnt_put hputO, h.mcnt]
 
 
 /-- **The loop run to its end**: from the head, cell `j` next with `j + d + 1 = n` cells, at
@@ -513,13 +572,13 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
 theorem loop_run (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c.S)
     (hG : MemGrowSpec c.rt c.S) (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S)
     (hbaby : BabyBlocksPos) {s0 : LS} {m0 : MachineData} (h0 : On c s0 L m0) {op : Op} {sP : LS}
-    {ys : KeccakState} {odd : Bool} {n base fv : Nat}
+    {ys : KeccakState} {odd : Bool} {rc : List Nat} {n base fv : Nat}
     (hop : ∀ e, unplacedWrite base ys odd sP.mem n = .error e →
       ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r op = .error e) :
     ∀ d j, j + d + 1 = n → ∀ {s : LS} {m : MachineData},
-      LoopAt c s0 L m0 sP ys odd n base fv j s m →
+      LoopAt c s0 L m0 sP ys odd rc n base fv j s m →
       Eventually (step1 Host.exe) (fun st ↦
-        (st.pc = Host.addrOf (k + 6073) ∧ ∃ s', LoopAt c s0 L m0 sP ys odd n base fv n s' st.data) ∨
+        (st.pc = Host.addrOf (k + 6073) ∧ ∃ s', LoopAt c s0 L m0 sP ys odd rc n base fv n s' st.data) ∨
         OpPost c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
   intro d
   induction d with

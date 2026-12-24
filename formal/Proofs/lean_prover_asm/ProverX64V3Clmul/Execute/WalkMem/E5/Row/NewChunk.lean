@@ -14,7 +14,7 @@ From `6575` (the `Krow` table's `n` rows a multiple of `CHUNK`): `malloc(CHUNK �
 
 It is `Deref`'s push into a new chunk (`E4/Deref/Tail/NewChunk.lean`, `NewChunkCall.lean`: `atHdr`,
 `hdrFinish`, `newChunkG`) for `KECCAK`'s copy (`kPush`, `kNewChunkWalks`) and its 176-byte rows,
-whose counts and bytecode count are whatever the stores left (`krow_fields`).
+whose counts and bytecode count are `KPushRun`'s, the steps' (`krow_fields`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Row
@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E3
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
 open ProverAsm.Statement.RawVec (GrowOneSpecFor GrowOnePostFor RawVecAt)
 open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
-open ProverAsm.Model.Trace (Emit)
+open ProverAsm.Model.Trace (Emit esCnt esBc rowCounts rowCounts_length)
 
 @[expose] public section
 
@@ -89,15 +89,16 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
     (hpcW : WordAt x.dmem (c.slot 20) 4 s0.r.pc) (hfpW : WordAt x.dmem (c.slot 92) 4 s0.r.fp)
     (hstW : ∀ i < 19, WordAt x.dmem (c.slot (464 + 8 * i)) 8 (g i))
     (hfillW : WordAt x.dmem (c.slot 2072) 8 e.fill.toNat)
-    (fin : ∀ (cs : List Nat) (br : Nat) (m' : MachineData), cs.length = countsOf e.ins →
-      rspOf m' = c.R → m'.df = false → Kept x.dmem m'.dmem →
+    (hbcW : WordAt x.dmem (c.slot 1264) 8 (esBc s0.es s0.r.pc))
+    (fin : ∀ m' : MachineData, rspOf m' = c.R → m'.df = false → Kept x.dmem m'.dmem →
       VecHdrAt m'.dmem (tableAddr c 5) o' ((tableHdr s.rh 5).chunks.length + 1) →
       (∀ i < 16, m'.dmem.get? (tableAddr c 5 + BitVec.ofNat 64 i) =
         x.dmem.get? (tableAddr c 5 + BitVec.ofNat 64 i)) →
       VecHdrAt m'.dmem (o'.ptr + BitVec.ofNat 64 (24 * (tableHdr s.rh 5).chunks.length))
         ⟨BitVec.ofNat 64 chunkRows, cp⟩ 1 →
       WordAt m'.dmem (tableAddr c 5 + 24#64) 8 (n + 1) →
-      (∀ f ∈ rowFields e cs br, WordAt m'.dmem (cp + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
+      (∀ f ∈ rowFields e (rowCounts e (esCnt s.es)) (esBc s.es e.pc.toNat),
+        WordAt m'.dmem (cp + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
       (∀ p, m'.dmem.get? p ≠ x.dmem.get? p → OpScratch c s p ∨ InRange (tableAddr c 5) 32 p ∨
         InRange (o'.ptr + BitVec.ofNat 64 (24 * (tableHdr s.rh 5).chunks.length)) 24 p ∨
         InRange cp (rowBytes.getD 5 0 * chunkRows) p) →
@@ -241,6 +242,7 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
   have hpc6 := hslot6 (o := 20) (by decide) (by decide) (by omega) hpcW
   have hfp6 := hslot6 (o := 92) (by decide) (by decide) (by omega) hfpW
   have hfill6 := hslot6 (o := 2072) (by decide) (by decide) (by omega) hfillW
+  have hbc6 := hslot6 (o := 1264) (by decide) (by decide) (by omega) hbcW
   have hst6 : ∀ i < 19, WordAt st6.data.dmem (c.slot (464 + 8 * i)) 8 (g i) := fun i hi ↦
     hslot6 (by omega) (by decide) (by omega) (hstW i hi)
   have h176 : cp + BitVec.ofNat 64 (176 * 0) = cp := by simp
@@ -248,14 +250,17 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
   refine krowWalk hpl hon hF6 hdf6 (P := o'.ptr) (Q := cp) (kk := len) (r := 0) (n := n) hk64 hn1
     (by decide) hnwH (fun i hi ↦ hk6 _ (hmapH i hi)) hfixH (by rw [h176]; exact hnwR)
     (by rw [h176]; exact fun i hi ↦ hk6 _ (hmapR i hi)) (by rw [h176]; exact hfixR)
-    (by rw [h176]; exact hHR) hcap6 hcp6 hz6 hcnt6 hpc6 hfp6 hfill6 hst6 hr14_6 hrbx6
-    fun st3 hpc3 hrsp3 hdf3 hk3 hW5 hcntW hclenW hrows hfW hpcW3 hfpW3 hrdi _ ↦ ?_
-  rw [h176] at hW5 hrows hfW hpcW3 hfpW3
+    (by rw [h176]; exact hHR) hcap6 hcp6 hz6 hcnt6 hpc6 hfp6 hfill6 hbc6 hb.bcLt hst6 hr14_6 hrbx6
+    fun st3 hpc3 hrsp3 hdf3 hk3 hW5 hcntW hclenW hrows hfW hpcW3 hfpW3 hbrW3 hrdi _ ↦ ?_
+  rw [h176] at hW5 hrows hfW hpcW3 hfpW3 hbrW3
   have hkx3 : Kept x.dmem st3.data.dmem := fun p hp ↦ hk3 p (hk6 p hp)
   have hmapR3 : Mapped st3.data.dmem cp 176 := fun i hi ↦ hkx3 _ (hmapR i hi)
-  obtain ⟨cs, br, hcs, hfs⟩ := krow_fields (d := st3.data.dmem) hb.tab hmapR3
-    (fun i hi ↦ by rw [← hb.placed i hi]; exact hrows i (by omega)) hfW
-    (by rw [hb.epc]; exact hpcW3) (by rw [hb.efp]; exact hfpW3)
+  have hes : s.es = s0.es := hb.same.2.1
+  have hfs := krow_fields (d := st3.data.dmem) (cs := rowCounts e (esCnt s.es))
+    (br := esBc s.es e.pc.toNat) hb.tab (by rw [rowCounts_length, countsOf_tab5 hb.tab])
+    (fun i hi ↦ by rw [← hb.placed i hi]; exact hrows i (by omega))
+    (fun i hi ↦ by rw [hes, ← hb.cnts i hi]; exact krow_count (hrows (4 + i / 2) (by omega))) hfW
+    (by rw [hb.epc]; exact hpcW3) (by rw [hb.efp]; exact hfpW3) (by rw [hes, hb.epc]; exact hbrW3)
   -- Where the push wrote: the `Krow` table, the new header, the new chunk.
   have hchunk : ∀ {p : BitVec 64}, InRange cp 176 p →
       InRange cp (rowBytes.getD 5 0 * chunkRows) p :=
@@ -332,8 +337,7 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
     by_contra hc
     simp only [not_or] at hc
     exact hne (hsame3 p hc.2.1 hc.2.2.1 hc.2.2.2)
-  obtain ⟨σ', hon', hst', hloc⟩ := fin cs br st3.data hcs hrsp3 hdf3 hkx3 hvec hagT hnewH hcnt3
-    hfs hchg
+  obtain ⟨σ', hon', hst', hloc⟩ := fin st3.data hrsp3 hdf3 hkx3 hvec hagT hnewH hcnt3 hfs hchg
   obtain ⟨hsr, hses, -⟩ := hb.same
   refine .done _ (.inl ⟨hpc3, fun p hp ↦ (hloc p (.inl hp)).trans (hb.keeps p hp),
     _, hon'.withPc (s0.r.pc + 1), Step.trans h0 hon hb.step (hst'.withR _), rfl,
@@ -388,9 +392,10 @@ theorem hdrFinishK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emi
     (frameKept_slot5 hnw hfk (o := 92) (by decide) (by decide) (by omega) hfpW)
     (fun i hi ↦ frameKept_slot5 hnw hfk (by omega) (by decide) (by omega) (hb.staged i hi))
     (frameKept_slot5 hnw hfk (o := 2072) (by decide) (by decide) (by omega) hb.fill)
-    fun cs br m' hcs hrsp' hdf' hk' hvec hag hnewH hcnt' hfs hchg ↦ ?_
-  obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s L m m1 5 n e cs br rfl rfl hon (by decide) hb.tab
-    hcs hn hmod hsl1 hce1 hrdi1
+    (frameKept_slot5 hnw hfk (o := 1264) (by decide) (by decide) (by omega) hb.bc)
+    fun m' hrsp' hdf' hk' hvec hag hnewH hcnt' hfs hchg ↦ ?_
+  obtain ⟨-, hNC⟩ := newChunkPushOk c.rt c.S c s L m m1 5 n e rfl rfl hon (by decide) hb.tab
+    hn hmod hsl1 hce1 hrdi1
   exact (hNC σ1 m2 hal hrax hrsp2 hdf2).2 M5 m' hM5 hrsp' hdf' (by rw [← hd]; exact hk') o' hvec
     (fun i hi ↦ by rw [← hd]; exact hag i hi) hnewH hcnt' hfs (fun p hp ↦ hchg p (by rwa [hd]))
 
@@ -448,10 +453,9 @@ theorem push_newChunkK (hmal : MallocSpec c.rt c.S)
   have hs1 : SameOutside m.dmem st1.data.dmem
       (LeafW c m [(gotAddr "malloc", 8)] [5] ret1 [(0, 0, 8)]) :=
     hm1.sameOutside_within hwf hw1
-  -- `newChunkPushOk`'s call premises; its row's counts are the push's, zeros stand in.
-  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s L m st1.data 5 n e
-    (List.replicate (countsOf e.ins) 0) 0 rfl rfl hon (by decide) hb.tab (by simp) hn
-    hmod hsl1 hce1 hrdi1'
+  -- `newChunkPushOk`'s call premises.
+  obtain ⟨hpre, hNC⟩ := newChunkPushOk c.rt c.S c s L m st1.data 5 n e rfl rfl hon (by decide)
+    hb.tab hn hmod hsl1 hce1 hrdi1'
   refine call_leaf hpc1 (hmal s.σ) ⟨hpre.1, by rw [hrdi1', hsz]; decide, hpre.2⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   have hN : (reg st1.data .rdi).toNat = rowBytes.getD 5 0 * chunkRows := by
     rw [hrdi1', hsz]; decide

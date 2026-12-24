@@ -143,16 +143,16 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
   have hm32 : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
   rw [hm32] at hst
   have hu0 : (s0.mem.read (s0.r.fp + oc)).2.1 < 2 ^ 32 := by
-    rw [read_count]; have := hle (s0.r.fp + oc); show (s0.mem.cells (s0.r.fp + oc)).count < _; omega
+    rw [read_count_cnt]; have := hle (s0.r.fp + oc); show (s0.mem.cells (s0.r.fp + oc)).count < _; omega
   have hu1 : (readD s0.mem (s0.r.fp + oc) (s0.r.fp + od)).2.1 < 2 ^ 32 := by
     show ((s0.mem.read (s0.r.fp + oc)).2.2.read (s0.r.fp + od)).2.1 < _
-    rw [read_count]
+    rw [read_count_cnt]
     have := hle1 (s0.r.fp + od)
     show ((s0.mem.read (s0.r.fp + oc)).2.2.cells (s0.r.fp + od)).count < _
     omega
   have hu2 : (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).2.1 < 2 ^ 32 := by
     show (((s0.mem.read (s0.r.fp + oc)).2.2.read (s0.r.fp + od)).2.2.read (s0.r.fp + of)).2.1 < _
-    rw [read_count]
+    rw [read_count_cnt]
     have := hle2 (s0.r.fp + of)
     show (((s0.mem.read (s0.r.fp + oc)).2.2.read (s0.r.fp + od)).2.2.cells (s0.r.fp + of)).count <
       _
@@ -176,7 +176,7 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
       (readF s0.mem (s0.r.fp + oc) (s0.r.fp + od) (s0.r.fp + of)).2.1] =
       rowCounts (emitOf c.prog s0.mem s0.r (.jump oc od of)) (esCnt s0.es) := by
     rw [← hpre.rows.1, rowCounts_three he3.1 rfl]
-    simp only [readF, readD, read_count, read_cnt]
+    simp only [readF, readD, read_count_cnt, read_cnt]
   have hbrE : s0.r.bytecodeCount s0.r.pc - 1 =
       esBc s0.es (emitOf c.prog s0.mem s0.r (.jump oc od of)).pc.toNat := by
     rw [hepc]; exact hpre.bc_prev.1

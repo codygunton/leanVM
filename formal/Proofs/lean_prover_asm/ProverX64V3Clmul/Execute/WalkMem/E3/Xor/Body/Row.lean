@@ -256,7 +256,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
         [s0.r.fp + a, s0.r.fp + b, s0.r.fp + cc] := by cases isXor <;> rfl
     rw [← hpre.rows.1, rowCounts_three h3 hcells, ← hx1, ← hsc]
     show [(x1.read _).2.1, ((x1.read _).2.2.read _).2.1, _] = _
-    rw [read_count, read_count, read_cnt]
+    rw [read_count_cnt, read_count_cnt, read_cnt]
     rfl
   have hpg : ac < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : ac / pageCells < s.mem.pages := by
@@ -310,7 +310,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
   -- The row's counts' sources past `rB`, below `2^32`.
   have hm32 : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
   have hu0 : (readA x1 (s0.r.fp + a)).2.1 < 2 ^ 32 := by
-    rw [read_count]
+    rw [read_count_cnt]
     have h1 := h.solved.2.1 (s0.r.fp + a)
     have h2 := h.solved.2.2
     have h3 := h.op.cnt.2.1
@@ -320,7 +320,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
     omega
   have hu1 : (readB x1 (s0.r.fp + a) (s0.r.fp + b)).2.1 < 2 ^ 32 := by
     show ((x1.read _).2.2.read _).2.1 < _
-    rw [read_count]
+    rw [read_count_cnt]
     have h1 := (h.solved.2.1.read (s0.r.fp + a)) (s0.r.fp + b)
     have h2 := counts_le_read h.solved.2.1 (s0.r.fp + a)
     have h3 := h.solved.2.2
@@ -337,7 +337,7 @@ theorem rowOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
         (s.mem.cells ac).count (s0.r.bytecodeCount s0.r.pc - 1) := by
     intro D st1 S' h0' h1' hK' hS' hm1 hfr1
     obtain ⟨-, -, h14, h12⟩ := rB_leaves S' hS'
-    refine ⟨?_, fun _ ↦ ?_, fun o ho ↦ by rw [h1'] at ho; cases ho, ?_, ?_, hu0, hu1, hu2,
+    refine ⟨?_, fun _ ↦ ?_, (fun o ho ↦ by rw [h1'] at ho; cases ho), ?_, ?_, hu0, hu1, hu2,
       hpre.bc_prev.2⟩
     · rw [h0']
       exact wordAt_keep h.cntA fun p hp ↦ hfr1 p (slot_above hnw (by decide) (by decide) hp)

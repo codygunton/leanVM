@@ -37,7 +37,7 @@ theorem tail_rows {c : Ctx} {s0 s : LS} {L : Nat} {m0 : MachineData} {o1 o2 o3 :
       rowCounts (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) (esCnt s0.es) := by
   subst htg ha3
   obtain ⟨-, he3⟩ := emit_deref3 (c := c) (s0 := s0) hpre.ins
-  rw [← hpre.rows.1, rowCounts_three he3.1 rfl, read_count, ← hmc, ← bump_cnt]
+  rw [← hpre.rows.1, rowCounts_three he3.1 rfl, read_count_cnt, ← hmc, ← bump_cnt]
   rfl
 
 /-- **The tail**: the bumps, then the push into the last chunk or a new one. -/
@@ -51,7 +51,7 @@ theorem tailOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
     (fun st h ↦ .done _ (.inr h)) fun st n hrows hpc s' hb hw h14 h12 ↦ ?_
   -- The row's counts in place: their sources (`CountsAt`), the steps' (`tail_rows`, `bc_prev`).
   have hu0 : (s0.mem.read (a1Of s0 o1)).2.1 < 2 ^ 32 := by
-    rw [read_count]
+    rw [read_count_cnt]
     have h1 := hpre.cnt.1 (a1Of s0 o1)
     have h2 := hpre.cnt.2.1
     have h3 := hpre.cnt.2.2.2

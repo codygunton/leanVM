@@ -10,8 +10,9 @@ import ProverAsm.Heavy
 
 From `6596` (the `Krow` table's `n` rows not a multiple of `CHUNK`: the last chunk has room), the
 row's walks (`krowWalk`) push the step's row in place (`RowPushed.of_inChunk`, `On.of_rows`) and
-reach the back edge `5720` (`push_inChunkK`, `KPushPost`). The row's counts and bytecode count are
-whatever the stores left (`krow_fields`): `RowsPushed` asks for some.
+reach the back edge `5720` (`push_inChunkK`, `KPushPost`). The row's counts are the staged words'
+halves (`krow_count`), which `KPushRun` has as the steps' (`rowCounts` of `esCnt`); its bytecode count
+`1264(%rsp)`'s, the steps' `esBc`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Row
@@ -20,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3 (sub_mapped)
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail (FrameAt)
-open ProverAsm.Model.Trace (Emit rowCells)
+open ProverAsm.Model.Trace (Emit rowCells esCnt esBc rowCounts rowCounts_length)
 
 @[expose] public section
 
@@ -41,7 +42,9 @@ def KPushPost (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Em
 /-- **`KECCAK` at its push** (past the staging), entered at `m0` in `s0`: the loop at `s` (`On`), a
 step from `m0`, the fixed locals kept; the pc's `u32` at `20(%rsp)` and the step count at
 `1232(%rsp)`; the run, the steps and the rows the entry's; the staged words `g i` at
-`464(%rsp) + 8 i`, the first four the step `e`'s placed fills; `e`'s fill at `2072(%rsp)`. -/
+`464(%rsp) + 8 i`, the first four the step `e`'s placed fills, the next fifteen its `30` counts as
+`u32` pairs (the steps' `rowCounts`); `e`'s fill at `2072(%rsp)`; the bytecode count before the step
+(`esBc`) at `1264(%rsp)`. -/
 structure KPushRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Emit) (g : Nat → Nat)
     (s : LS) (m : MachineData) : Prop where
   on : On c s L m
@@ -56,6 +59,10 @@ structure KPushRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Emit) (
   tab : tableOf e.ins = 5
   epc : e.pc.toNat = s0.r.pc
   efp : e.fp.toNat = s0.r.fp
+  bc : WordAt m.dmem (c.slot 1264) 8 (esBc s0.es s0.r.pc)
+  bcLt : esBc s0.es s0.r.pc < 2 ^ 32
+  cnts : ∀ i < 30, g (4 + i / 2) / 2 ^ (32 * (i % 2)) % 2 ^ 32 =
+    (rowCounts e (esCnt s0.es)).getD i 0
 
 omit [Host] in
 /-- The `Krow` table, table `5`, at `1648(%rsp)`. -/
@@ -139,9 +146,9 @@ theorem push_inChunkK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : 
     (fun r hr' ↦ E3.sub_apart hliveO.2.2 hleO (by decide) (hfixB hOr r hr'))
     hnwR (E3.sub_mapped hliveC.2.1 hleC)
     (fun r hr' ↦ E3.sub_apart hliveC.2.2 hleC (by decide) (hfixB hCr r hr')) hHR
-    (by rw [← hcapk]; exact hhdrk.1) hhdrk.2.1 hhdrk.2.2.1 hcnt8 hb.pc hfpW hb.fill hb.staged h14
+    (by rw [← hcapk]; exact hhdrk.1) hhdrk.2.1 hhdrk.2.2.1 hcnt8 hb.pc hfpW hb.fill hb.bc hb.bcLt hb.staged h14
     (by rw [← hlenk]; exact hbx)
-    fun st3 hpc3 hrsp3 hdf3 hk3 hsame hcntW hclenW hrows hfW hpcW hfpW' hrdi _ ↦ ?_
+    fun st3 hpc3 hrsp3 hdf3 hk3 hsame hcntW hclenW hrows hfW hpcW hfpW' hbrW hrdi _ ↦ ?_
   -- The push, in place.
   have hnwF : NoWrap (c.R - 8#64) frameBytes := hon.frame_noWrap
   have hF : c.frameReg ∈ c.fixedRegs := List.mem_cons_self
@@ -184,15 +191,19 @@ theorem push_inChunkK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : 
     · exact H.disj.1 r ((E3.rowSet_sublist c s).subset hr')
   have hmapR3 : Mapped st3.data.dmem row 176 := fun i hi ↦
     hk3 _ (E3.sub_mapped hliveC.2.1 hleC i hi)
-  obtain ⟨cs, br, hcs, hfs⟩ := krow_fields (d := st3.data.dmem) hb.tab hmapR3
-    (fun i hi ↦ by rw [← hb.placed i hi]; exact hrows i (by omega)) hfW
-    (by rw [hb.epc]; exact hpcW) (by rw [hb.efp]; exact hfpW')
-  have hrp : RowPushed m.dmem st3.data.dmem c.rows s.rh s.rh 5 (rowFields e cs br) :=
+  have hfs := krow_fields (d := st3.data.dmem) (cs := rowCounts e (esCnt s0.es))
+    (br := esBc s0.es e.pc.toNat) hb.tab (by rw [rowCounts_length, countsOf_tab5 hb.tab])
+    (fun i hi ↦ by rw [← hb.placed i hi]; exact hrows i (by omega))
+    (fun i hi ↦ by rw [← hb.cnts i hi]; exact krow_count (hrows (4 + i / 2) (by omega))) hfW
+    (by rw [hb.epc]; exact hpcW) (by rw [hb.efp]; exact hfpW') (by rw [hb.epc]; exact hbrW)
+  have hrp : RowPushed m.dmem st3.data.dmem c.rows s.rh s.rh 5
+      (rowFields e (rowCounts e (esCnt s0.es)) (esBc s0.es e.pc.toNat)) :=
     RowPushed.of_inChunk H.rows hj hn0 hmod hdisj
       (by rw [hA1]; exact hcntW) hclenW (by rw [hra]; exact hfs)
       fun p h1 h2 h3 ↦ hsame p (by rw [← hA1]; exact h1) h2 (fun h ↦ h3 (by rw [hra, hsz]; exact h))
-  have hrps : RowsPushed m.dmem st3.data.dmem c.rows s.rh s.rh e :=
-    ⟨cs, br, hcs, by rw [hb.tab]; exact hrp⟩
+  have hrps : RowsPushed m.dmem st3.data.dmem c.rows s.rh s.rh (esCnt s.es) (esBc s.es) e := by
+    show RowPushed _ _ _ _ _ (tableOf e.ins) _
+    rw [hb.tab, hes]; exact hrp
   have hon3 := hon.of_rows hrsp3 hdf3 hk3 hs3 (fun p hw ↦ .inr (hW p hw)) hrps rfl
   have hst3 : Step c s { s with es := s.es ++ [e], rh := s.rh } [] m st3.data :=
     Step.of_rows hon hk3 hs3 hreg rfl

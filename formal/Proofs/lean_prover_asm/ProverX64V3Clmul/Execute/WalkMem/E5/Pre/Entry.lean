@@ -353,7 +353,7 @@ theorem ent_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8 c
         rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this, rfl⟩
     have := E3.Xor.word8_of_halves hx8 hx0 (by rw [BitVec.add_assoc]; exact hx1)
     rw [this] at hx8; exact hx8
-  obtain ⟨hww, hff, hwrites, -, hrsp, hrbx0, hr13, hr12, hr15⟩ := ent_leaf
+  obtain ⟨hww, hff, hwrites, hzero, hrsp, hrbx0, hr13, hr12, hr15⟩ := ent_leaf
   have entW : ∀ w ∈ entWords, ∀ t < w.2.1, findWrite 0 (w.1 + t) wEnt.S0.mem = some (w.2.2, t) :=
     fun w hw t ht ↦ by
       have := List.all_eq_true.mp (List.all_eq_true.mp hwrites w hw) t (List.mem_range.mpr ht)
@@ -386,6 +386,24 @@ theorem ent_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8 c
     ent_words wr hrbx hr8 hrbp hr14 (ld hcap) (ld hout) (ld hxw) hm0' hm1' hm2' hm3' ht' hb8'
       hcap' hout' hx0' hx1' hodd (ld hw2) rfl hr9' (by simpa using d0) (by simpa using d1)
       (by simpa using d2)
+  -- The row's counts zeroed: fifteen words at `2208(%rsp)`, so thirty `u32`s.
+  have hz8 : ∀ q < 15, WordAt st'.data.dmem (c.slot (2208 + 8 * q)) 8 0 := fun q hq ↦ by
+    have hq' := List.all_eq_true.mp hzero q (List.mem_range.mpr hq)
+    have hv0 : (Sym.lit 0).eval env = BitVec.ofNat 64 0 := rfl
+    have := E3.wordAt_of_write hm' hb0 (o := 2216 + 8 * q) (n := 8) (v := .lit 0)
+      (by show _ ≤ 2696; omega)
+      (fun t ht ↦ by simpa using List.all_eq_true.mp hq' t (List.mem_range.mpr ht))
+      (by rw [hv0]; decide)
+    rwa [hv0, show 2216 + 8 * q = 2208 + 8 * q + 8 by omega, slot_eq0] at this
+  have hz4 : ∀ i < 30, WordAt st'.data.dmem (c.slot (2208 + 4 * i)) 4 0 := fun i hi ↦ by
+    have h8 := hz8 (i / 2) (by omega)
+    rcases Nat.mod_two_eq_zero_or_one i with h | h
+    · have := wordAt_low (n := 4) (m := 4) h8
+      rw [show 2208 + 4 * i = 2208 + 8 * (i / 2) by omega]
+      simpa using this
+    · have := wordAt_high (n := 4) (m := 4) h8
+      rw [show 2208 + 4 * i = 2208 + 8 * (i / 2) + 4 by omega, c.slot_shift]
+      simpa using this
   refine hgo st' pb hpc' hpbP ⟨⟨hon', hstep, fun p hp ↦ hkl p (.inl hp),
       ⟨kp (by decide) (by decide) (by decide) hit.1, kp (by decide) (by decide) (by decide) hit.2.1,
         kp (by decide) (by decide) (by decide) hit.2.2.1,
@@ -395,7 +413,8 @@ theorem ent_step (hpl : Placed ExecuteMem.code k) {mo : Vector Nat 4} {tail b8 c
         kp (by decide) (by decide) (by decide) hit.2.2.2.2.2.2.1,
         kp (by decide) (by decide) (by decide) hit.2.2.2.2.2.2.2⟩,
       kp (by decide) (by decide) (by decide) h.count⟩, hslots,
-    fun i hi ↦ absurd hi (Nat.not_lt_zero _), fun i hi ↦ absurd hi (Nat.not_lt_zero _), ?_, ?_, ?_, ?_⟩
+    fun i hi ↦ absurd hi (Nat.not_lt_zero _), fun i hi ↦ absurd hi (Nat.not_lt_zero _), ?_, ?_, ?_, ?_,
+    hz4⟩
   · show st'.data.regs.get64 .rbx = _
     rw [hm'.regs .rbx _ hrbx0]; rfl
   · show st'.data.regs.get64 .r12 = _
@@ -468,7 +487,7 @@ theorem cells_done (hpl : Placed ExecuteMem.code k) {m0 : MachineData} (h0 : On 
       keep (by omega) (by omega) (by omega) (by omega) hent.w1344,
       keep (by omega) (by omega) (by omega) (by omega) hent.w1348⟩,
     fun i hi ↦ keep (by omega) (by omega) (by omega) (by omega) (hL.cells i hi), hL.inr, hw12, hw15,
-    ?_, ?_, ?_⟩
+    ?_, ?_, ?_, fun i hi ↦ keep (by omega) (by omega) (by omega) (by omega) (hL.zs i hi)⟩
   · show st'.data.regs.get64 .r15 = _
     rw [hm'.regs .r15 _ hr15]; rfl
   · show st'.data.regs.get64 .r14 = _

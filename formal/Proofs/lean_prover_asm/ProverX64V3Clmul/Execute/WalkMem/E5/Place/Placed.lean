@@ -35,6 +35,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E5.Row (KStageRun KPushPost kpush_ok)
 open ProverAsm.Model.Execute (Op maxCells keccakOffsets keccakFill emitOf placeFillsOf)
 open LeanVM.Semantics (KeccakFlags KeccakState)
 open LeanVM.Parameters (K)
+open ProverAsm.Model.Trace (readCountsN)
 
 @[expose] public section
 
@@ -73,7 +74,7 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat}
 
 /-- **The frees past the put loop** (6538 to 6557): `free` of `place_value`'s block, of the prior
 words' and of the cells'; the run holding none, the loop's state but the runtime's as at 6538, the
-put loop's words kept. -/
+put loop's words and the written cells' counts' slots kept. -/
 theorem tail_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {s0 : LS}
     {m0 : MachineData} (h0 : On c s0 L m0) {md : MachineData} {sP : LS} {base n : Nat}
     {ws : List (K × K)} {fills : Vector UInt64 4} {cb pw pv : BitVec 64} {cap : Nat} {s : LS}
@@ -83,7 +84,9 @@ theorem tail_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {s
     (hgo : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 6557) →
       PRun c s0 L m0 [] s' st'.data →
       s'.mem = s.mem ∧ s'.r = s.r ∧ s'.ks = s.ks ∧ s'.es = s.es ∧ s'.rh = s.rh ∧ s'.hk = s.hk →
-      KeepsPut c st.data st'.data → Eventually (step1 Host.exe) R st') :
+      KeepsPut c st.data st'.data →
+      (∀ t < 3, ∀ v, WordAt st.data.dmem (c.slot (2276 + 4 * t)) 4 v →
+        WordAt st'.data.dmem (c.slot (2276 + 4 * t)) 4 v) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hR := h.run
   have hon := hR.on
@@ -189,7 +192,10 @@ theorem tail_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {s
   refine PRun.free_leaf hfree h0 hR4 hwf4 hm5 hrsp5 hww5 (by decide) hfr0 (by decide) hpc5
     (b := (cb, 16)) (by simp) hrdi5' fun st6 σ6 hpc6 hR6 _ _ keep6 _ _ ↦ ?_
   rw [List.erase_cons_head] at hR6
-  exact hgo st6 _ hpc6 hR6 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (k4.trans (kf keep6))
+  have hfb : frameBytes = 2696 := rfl
+  exact hgo st6 _ hpc6 hR6 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (k4.trans (kf keep6)) fun t ht v hv ↦
+    keep6 (by omega) (by decide) (by simp) (keep4 (by omega) (by decide) (by simp)
+      (keep2 (by omega) (by decide) (by simp) hv))
 
 /-! ## The placed write -/
 
@@ -267,6 +273,10 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (by omega) hpc2 P0
   -- `place_value` (6391 to 6411).
   refine pv_run hpl C.placeValue h0 hpc3 P3 hrdx3 hD.at752 hpbx hP.bound
+    (fun t ht ↦ by
+      have h := hD.cn (17 + t) (by omega)
+      rwa [getD_of_length_le _ (by rw [E5.Pre.rcOf_length]; omega),
+        show 2208 + 4 * (17 + t) = 2276 + 4 * t by omega] at h)
     (fun st4 s4 pv cp hpc4 Q0 ↦ ?_) fun st' h ↦ .done _ (.inr h)
   -- The put loop (6411 to 6538).
   have hws : E5.placedWrite base (ProverAsm.Model.Execute.placeValue
@@ -284,7 +294,7 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     rw [hrun, ← hws, hf]
     rfl
   -- The frees (6538 to 6557).
-  refine tail_run hpl C.free h0 hpc5 Q fun st6 s6 hpc6 hR6 hsame6 k6 ↦ ?_
+  refine tail_run hpl C.free h0 hpc5 Q fun st6 s6 hpc6 hR6 hsame6 k6 kc6 ↦ ?_
   have hon6 := hR6.on
   obtain ⟨hm6, hr6, hks6, hes6, hrh6, hhk6⟩ := hsame6
   -- The row's staging and push (6557).
@@ -294,7 +304,8 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
   have hK : KStageRun c s0 L m0 (emitOf c.prog s0.mem s0.r (.keccak mo tail b8 cap out xs fl)) g
       s6 st6.data := by
     refine ⟨hon6, hR6.step, hR6.keeps, hR6.pc, hR6.steps, ⟨?_, ?_, ?_⟩, fun i hi ↦ ?_,
-      fun i hi ↦ ?_, ?_, htab, hepc, hefp⟩
+      fun i hi ↦ ?_, ?_, htab, hepc, hefp, by rw [← hpre.bc_prev.1]; exact hR6.count,
+      by rw [← hpre.bc_prev.1]; exact hpre.bc_prev.2, fun i hi ↦ ?_⟩
     · rw [hr6, Q.same.1, hsr]
     · rw [hes6, Q.same.2.2.1, hses]
     · rw [hrh6, Q.same.2.2.2.1, hsrh]
@@ -307,8 +318,40 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     · simp only [hg, hi, ↓reduceDIte, heplaced, hwr]
       rw [hprior', getElem!_pos _ i hi]
     · rw [hefill]
-      exact k6 (2072, 8) (keepOffs_put _ (by simp [keepOffs])) _
-        (Q.keep (2072, 8) (by simp [keepOffs]) _ h2072)
+      exact k6 (2072, 8) (keepOffs_put _ (by simp [keepOffsQ])) _
+        (Q.keep (2072, 8) (by simp [keepOffsQ]) _ h2072)
+    · -- The counts: the slots' `u32`s, the reads' then the written cells' (`keccak_rowCounts`).
+      have h4 : ¬ (4 + i / 2 < 4) := by omega
+      simp only [hg, h4, ↓reduceDIte]
+      have hfb : frameBytes = 2696 := rfl
+      have hslot : WordAt st6.data.dmem (c.slot (2208 + 4 * i)) 4
+          ((E5.Pre.rcOf s0.mem offs s0.r.fp ++ readCountsN
+            ((List.range fl.written).map (s0.r.fp + out + ·)) s.mem.cnt).getD i 0) := by
+        rw [getD_append, E5.Pre.rcOf_length]
+        split_ifs with h17
+        · exact k6 _ (keepOffs_put _ (keepOffsQ_read h17)) _
+            (Q.keep _ (keepOffsQ_read h17) _ (hD.cn i hi))
+        · by_cases h20 : i - 17 < 3
+          · have hw := kc6 (i - 17) h20 _ (Q.cw (i - 17) h20)
+            rw [show 2276 + 4 * (i - 17) = 2208 + 4 * i by omega] at hw
+            rw [hwr]
+            exact hw
+          · have hl : (readCountsN ((List.range fl.written).map (s0.r.fp + out + ·))
+                s.mem.cnt).length ≤ i - 17 := by
+              rw [readCountsN_length, List.length_map, List.length_range, hwr]; omega
+            rw [getD_of_length_le _ hl]
+            have hz := hD.cn i hi
+            rw [getD_of_length_le _ (by rw [E5.Pre.rcOf_length]; omega),
+              show 2208 + 4 * i = 2288 + 4 * (i - 20) by omega] at hz
+            have hq := keepOffsQ_past (t := i - 20) (by omega)
+            have := k6 _ (keepOffs_put _ hq) _ (Q.keep _ hq _ hz)
+            rwa [show 2288 + 4 * (i - 20) = 2208 + 4 * i by omega] at this
+      have hw8 := E5.Row.wordAt_self (d := st6.data.dmem) (a := c.slot (2176 + 8 * (4 + i / 2)))
+        (n := 8) (hon6.slot_mapped (by omega))
+      have hu := E5.Row.wordAt_u32 hw8 (o := i % 2) (Nat.mod_lt _ (by decide))
+      rw [← c.slot_shift, show 2176 + 8 * (4 + i / 2) + 4 * (i % 2) = 2208 + 4 * i by omega] at hu
+      rw [wordAt_unique hu hslot, ← hpre.rows.1,
+        E5.Pre.keccak_rowCounts (E5.Row.countsOf_tab5 htab) hi, ← keccakReads_mem _ _ hP.reads]
   refine ev_at hpc6 ((kpush_ok C.malloc C.drowVecGrowOne hpl h0 hK).mono ?_)
   rintro st7 (⟨hpc7, hks7, s7, hon7, hst7, hmem7, hr7, hks7', hhk7, hes7, hrdi7, h12327⟩ | hstop)
   swap

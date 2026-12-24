@@ -63,9 +63,9 @@ theorem CollectAt.prun {s0 : LS} {m0 md : MachineData} {sP : LS} {base n pc j : 
     (h1232 : WordAt md.dmem (c.slot 1232) 8 s0.r.steps)
     (h1264 : WordAt md.dmem (c.slot 1264) 8 (s0.r.bytecodeCount s0.r.pc - 1)) :
     PRun c s0 L m0 [(cb, 16)] s m :=
-  ⟨hC.on, hst, hC.keeps, hC.keep (20, 4) (by simp [keepOffs]) _ h20,
-    hC.keep (72, 8) (by simp [keepOffs]) _ h72, hC.keep (1232, 8) (by simp [keepOffs]) _ h1232,
-    hC.keep (1264, 8) (by simp [keepOffs]) _ h1264,
+  ⟨hC.on, hst, hC.keeps, hC.keep (20, 4) (by simp [keepOffs, keepOffsQ]) _ h20,
+    hC.keep (72, 8) (by simp [keepOffs, keepOffsQ]) _ h72, hC.keep (1232, 8) (by simp [keepOffs, keepOffsQ]) _ h1232,
+    hC.keep (1264, 8) (by simp [keepOffs, keepOffsQ]) _ h1264,
     fun b hb ↦ by rw [List.mem_singleton.1 hb]; exact hC.temp,
     fun b hb ↦ by rw [List.mem_singleton.1 hb]; exact hC.nowrap, List.pairwise_singleton _ _⟩
 
@@ -306,7 +306,7 @@ theorem alloc_run (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S) 
   have hkp : KeepsP c md st5.data :=
     (hC.keep.trans (KeepsP.of_above hon hfrA)).trans (KeepsP.of_lim keep5 malLim_keep)
   have hpb5 : WordAt st4.data.dmem (c.slot 1296) 8 pb :=
-    (hC.keep.trans (KeepsP.of_above hon hfrA)) (1296, 8) (by simp [keepOffs]) _ hpb
+    (hC.keep.trans (KeepsP.of_above hon hfrA)) (1296, 8) (by simp [keepOffs, keepOffsQ]) _ hpb
   have hcells : ∀ i' < n, WordAt st5.data.dmem (cb + BitVec.ofNat 64 (4 * i')) 4 (base + i') :=
     fun i' hi' ↦ by
       refine wordAt_keep (hC.cells i' (by omega)) fun p hp ↦ ?_

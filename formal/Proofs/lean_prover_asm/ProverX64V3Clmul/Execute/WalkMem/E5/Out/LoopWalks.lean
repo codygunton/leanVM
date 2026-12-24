@@ -148,6 +148,7 @@ def bumpLeafOk (j : Nat) (lf : Leaf) : Bool :=
     hasC lf.conds (usedLe .r15, false) && writesWithin lf.S (bumpLim ++ cntLim j) &&
     ((List.range 4).all fun i ↦ findWrite 6 (24 + i) lf.S.mem == some (E3.Set.cntS, i)) &&
     ((List.range 4).all fun i ↦ findWrite 2 (760 + i) lf.S.mem == some (E3.Set.maxS, i)) &&
+    ((List.range 4).all fun i ↦ findWrite 0 (2284 + 4 * j + i) lf.S.mem == some (.load 6 24 4, i)) &&
     lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rbp == some (.lit (j + 1)) &&
     lf.S.reg .r13 == some (.ptr 0 ((512 + 16 * j : Nat) : Int)) &&
     lf.S.reg .rcx == some (.load 0 136 8) && lf.S.reg .r12 == some (.ptr 2 0))

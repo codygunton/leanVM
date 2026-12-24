@@ -29,6 +29,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame isNone_of_kept)
 open ProverAsm.Model.Execute (maxCells maxSteps placeValue placeFillsOf)
 open LeanVM.Semantics (KeccakState)
 open LeanVM.Parameters (K)
+open ProverAsm.Model.Trace (readCountsN)
 
 @[expose] public section
 
@@ -178,10 +179,11 @@ variable {k : Nat} {L : Nat}
 /-- **At the put loop's head** (6411), cell `i` of `n` next: the run holding the cells' block `cb`,
 the prior words' `pw` and `place_value`'s `pv` (`16 cap` bytes); the run, the hints, the rows and the
 lanes as at 5750 (`sP`); the first `i` placed words put and counted (`placedWrite`) and the counts'
-bound; `keepOffs` kept from `md`; the cells in `cb`, the words `ws` in `pv`; `n` at `424(%rsp)`,
+bound; `keepOffsQ` kept from `md`; the cells in `cb`, the words `ws` in `pv`; `n` at `424(%rsp)`,
 `pw` at `448(%rsp)`, `4` at `744(%rsp)`, `cb` at `48(%rsp)`, `pv` at `720(%rsp)`, `cap` at
 `968(%rsp)`, the fills at `2176(%rsp)`; RBP `cb`, RBX `pv + 16 i`, R12 `4 i`, R13 `4 n`, RCX
-`16 (n - i)`. -/
+`16 (n - i)`; the first `i` cells' counts (from `sP`'s, `readCountsN`) at `2276 + 4 t`, zeros past
+them; the counts after the first `i` bumps (`bumps`). -/
 structure PutAt (c : Ctx) (s0 : LS) (L : Nat) (m0 md : MachineData) (sP : LS)
     (base n : Nat) (ws : List (K × K)) (fills : Vector UInt64 4) (i : Nat) (cb pw pv : BitVec 64)
     (cap : Nat) (s : LS) (m : MachineData) : Prop where
@@ -190,7 +192,7 @@ structure PutAt (c : Ctx) (s0 : LS) (L : Nat) (m0 md : MachineData) (sP : LS)
   mem : E5.placedWrite base ws sP.mem i = .ok s.mem
   cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s0.r.steps + 17 + i
   steps : s0.r.steps < maxSteps
-  keep : KeepsP c md m
+  keep : KeepsQ c md m
   le : i ≤ n ∧ 2 ≤ n ∧ n ≤ 3 ∧ n ≤ cap
   hb : base + n ≤ maxCells
   wlen : ws.length = n
@@ -208,6 +210,9 @@ structure PutAt (c : Ctx) (s0 : LS) (L : Nat) (m0 md : MachineData) (sP : LS)
   r12 : reg m .r12 = BitVec.ofNat 64 (4 * i)
   r13 : reg m .r13 = BitVec.ofNat 64 (4 * n)
   rcx : reg m .rcx = BitVec.ofNat 64 (16 * (n - i))
+  cw : ∀ t < 3, WordAt m.dmem (c.slot (2276 + 4 * t)) 4
+    ((readCountsN ((List.range i).map (base + ·)) sP.mem.cnt).getD t 0)
+  mcnt : s.mem.cnt = bumps ((List.range i).map (base + ·)) sP.mem.cnt
 
 
 omit [Host] in
@@ -248,6 +253,7 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
     (hys : ∀ l (hl : l < 25), WordAt md.dmem (c.slot (752 + 8 * l)) 8 (ys[l]'hl).toNat)
     {x : Fin 8} (hpbx : pb = 2 * x.val)
     (hbound : sP.mem.CountsLe ∧ sP.mem.counts ≤ 30 * s0.r.steps + 17 ∧ s0.r.steps < maxSteps)
+    (hz : ∀ t < 3, WordAt md.dmem (c.slot (2276 + 4 * t)) 4 0)
     {R : MachineState → Prop}
     (hgo : ∀ (st' : MachineState) (s' : LS) (pv : BitVec 64) (cap : Nat),
       st'.pc = Host.addrOf (k + 6411) →
@@ -492,7 +498,7 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
     rw [P.same.1]; rfl
   refine hgo st5 s4 pv cap hpc5 ⟨hR5, ⟨P.same.2.1, P.same.2.2.1, P.same.2.2.2.1,
     P.same.2.2.2.2.1, P.same.2.2.2.2.2⟩, hmem0, ⟨by rw [P.same.1]; exact hbound.1,
-      by rw [P.same.1]; omega⟩, hbound.2.2, hkp, ⟨Nat.zero_le _, P.le.2.1, P.le.2.2, hcapN⟩, P.hb,
+      by rw [P.same.1]; omega⟩, hbound.2.2, hkp.q, ⟨Nat.zero_le _, P.le.2.1, P.le.2.2, hcapN⟩, P.hb,
     hwlen, hcells5, hwords5,
     kf5 (by decide) (by decide) (by decide) (by decide) P.w424,
     kf5 (by decide) (by decide) (by decide) (by decide) P.w448,
@@ -500,7 +506,9 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
     leaf_word hm5' (o := 48) (by decide) w56 (by
       show reg st4.data .rbp = _; rw [hrbp4, BitVec.ofNat_toNat, BitVec.setWidth_eq]) cb.isLt,
     leaf_word hm5' (o := 720) (by decide) w728 hptrL pv.isLt,
-    leaf_word hm5' (o := 968) (by decide) w976 hcapL hv.cap.isLt, hfills5, ?_, ?_, ?_, ?_, ?_⟩
+    leaf_word hm5' (o := 968) (by decide) w976 hcapL hv.cap.isLt, hfills5, ?_, ?_, ?_, ?_, ?_,
+    fun t ht ↦ by simpa [readCountsN] using hkp _ (keepOffs_cw ht) _ (hz t ht),
+    by rw [P.same.1]; rfl⟩
   · exact (hm5'.regs .rbp _ hrbp5).trans hrbp4
   · show st5.data.regs.get64 .rbx = _
     rw [hm5'.regs .rbx _ hrbx5, hpvE, Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl,

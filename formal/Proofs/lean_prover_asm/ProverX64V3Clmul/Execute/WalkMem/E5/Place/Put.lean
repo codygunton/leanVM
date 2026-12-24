@@ -32,6 +32,7 @@ open ProverX64V3Clmul.Execute.SegRun (ErrAt pageCells walkResBytes)
 open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome)
 open ProverAsm.Model.Execute (Mem maxCells maxSteps Fault)
 open LeanVM.Parameters (E K)
+open ProverAsm.Model.Trace (readCountsN)
 
 @[expose] public section
 
@@ -92,11 +93,11 @@ theorem usedIs_eval [Kraken.Labels] {env : Env} {lf : Leaf} (hcs : CondsOk env l
 theorem retOk_at {env : Env} {lf : Leaf} {i : Nat} (h : lf.stop = .at i) : lf.stop.RetOk env k := by
   rw [h]; trivial
 
-/-- The frame words the put loop carries, `(offset, bytes)`: `keepOffs`, then `n` (`424`), the
+/-- The frame words the put loop carries, `(offset, bytes)`: `keepOffsQ`, then `n` (`424`), the
 prior words' pointer (`448`), the cells' capacity `4` (`744`), the cells' pointer (`48`),
 `place_value`'s pointer (`720`) and capacity (`968`), the fills (`2176 + 8 t`). -/
 def putOffs : List (Nat × Nat) :=
-  keepOffs ++ [(424, 8), (448, 8), (744, 8), (48, 8), (720, 8), (968, 8)] ++
+  keepOffsQ ++ [(424, 8), (448, 8), (744, 8), (48, 8), (720, 8), (968, 8)] ++
     (List.range 4).map fun t ↦ (2176 + 8 * t, 8)
 
 omit [Host] in
@@ -124,16 +125,22 @@ theorem bump_miss : ∀ i < 3, putOffs.all (fun w ↦ missAll (bumpLim ++ cntP i
   decide +kernel
 
 omit [Host] in
+/-- The bump of cell `i` writes no other written cell's count's slot. -/
+theorem bump_miss_cw : ∀ i < 3, ∀ t < 3, t ≠ i →
+    missAll (bumpLim ++ cntP i) [8, 32] (2276 + 4 * t) 4 = true := by
+  decide
+
+omit [Host] in
 theorem cntP_ff : ∀ i < 3, frameFree false [5] (cntP i) = true := by decide
 
 omit [Host] in
 theorem putOffs_mem : (424, 8) ∈ putOffs ∧ (448, 8) ∈ putOffs ∧ (744, 8) ∈ putOffs ∧
     (48, 8) ∈ putOffs ∧ (720, 8) ∈ putOffs ∧ (968, 8) ∈ putOffs ∧ (20, 4) ∈ putOffs ∧
     (72, 8) ∈ putOffs ∧ (1232, 8) ∈ putOffs ∧ (1264, 8) ∈ putOffs := by
-  simp [putOffs, keepOffs]
+  simp [putOffs, keepOffsQ]
 
 omit [Host] in
-theorem keepOffs_put : ∀ w ∈ keepOffs, w ∈ putOffs := fun _ hw ↦
+theorem keepOffs_put : ∀ w ∈ keepOffsQ, w ∈ putOffs := fun _ hw ↦
   List.mem_append_left _ (List.mem_append_left _ hw)
 
 /-- **The words `putOffs` kept** from `m` to `m'`. -/
@@ -648,7 +655,7 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     refine walk_cases hpl hwB hwfB (fun lf hlf ↦ ?_) hpcB hmB fun lf hlf st3 ⟨hm3, hcs3, hpc3⟩ ↦ ?_
     · have h := hokB' lf hlf
       simp only [bumpPOk, Bool.or_eq_true, Bool.and_eq_true, isStop, decide_eq_true_eq] at h
-      rcases h with (⟨-, h1⟩ | ⟨h1, -⟩) | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩
+      rcases h with (⟨-, h1⟩ | ⟨h1, -⟩) | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩
       · exact retOk_at h1
       · unfold stopLeaf at h1
         split at h1
@@ -661,7 +668,8 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     simp only [bumpPOk, Bool.or_eq_true, Bool.and_eq_true, isStop, decide_eq_true_eq, beq_iff_eq,
       List.all_eq_true, List.mem_range] at hl2
     rcases hl2 with (⟨hgrow, -⟩ | ⟨-, hpgc⟩) |
-      ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst3, hnog⟩, hww2⟩, h6⟩, h2⟩, hrsp2⟩, hr122⟩, hr132⟩, hrcx2⟩, hrbx2⟩, hrbp2⟩
+      ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst3, hnog⟩, hww2⟩, h6⟩, h2⟩, hcw4⟩, hrsp2⟩, hr122⟩, hr132⟩, hrcx2⟩, hrbx2⟩,
+        hrbp2⟩
     · -- `Mem::grow`: dead, the cell below `used`.
       exact absurd ((usedIs_eval hcs3 hgrow).symm.trans hus2) (by decide)
     · -- The page past the table: dead.
@@ -692,6 +700,23 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       hon2.slot_kept hwfB hm3 hww2 (by simp) (putOffs_frame w hw').1 (putOffs_frame w hw').2.1
         (List.all_eq_true.1 (bump_miss i hi3) w hw') hv
     have kAll : KeepsPut c st.data st3.data := (kHead.trans kPut).trans kBump
+    -- The written cells' counts: cell `i`'s, the count before the bump, to `2276 + 4 i`; the
+    -- others kept.
+    have hcj : WordAt st3.data.dmem (c.slot (2276 + 4 * i)) 4 (s'.mem.cells a).count := by
+      have hc6 : (Sym.load 6 24 4).eval envB = BitVec.ofNat 64 (s'.mem.cells a).count :=
+        hon2.cell_count hlt _
+      have := E3.wordAt_of_write hm3 (show envB.regions[0]? = some (c.R - 8#64, frameBytes) from rfl)
+        (o := 2276 + 4 * i + 8) (n := 4) (by have : frameBytes = 2696 := rfl; omega)
+        (fun t ht ↦ by rw [show 2276 + 4 * i + 8 + t = 2284 + 4 * i + t by omega]; exact hcw4 t ht)
+        (by rw [hc6, E1.toNat_ofNat_lt (by omega)]; omega)
+      rwa [hc6, E1.toNat_ofNat_lt (by omega), WalkMem.slot_eq] at this
+    have kcw : ∀ t < 3, t ≠ i → ∀ v, WordAt st.data.dmem (c.slot (2276 + 4 * t)) 4 v →
+        WordAt st3.data.dmem (c.slot (2276 + 4 * t)) 4 v := fun t ht hne v hv ↦ by
+      have hle : 2276 + 4 * t + 8 + 4 ≤ frameBytes := by have : frameBytes = 2696 := rfl; omega
+      have h1 := keep1 hle (by decide) (by simp only [List.all_cons, List.all_nil,
+        Bool.and_true, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]; omega) hv
+      have h2' := hPS'.frame.wordAt hnw hle (Or.inr (show 464 + 104 ≤ 2276 + 4 * t by omega)) h1
+      exact hon2.slot_kept hwfB hm3 hww2 (by simp) hle (by decide) (bump_miss_cw i hi3 t ht hne) h2'
     have hR3 : PRun c s0 L m0 [(cb, 16), (pw, 16 * n), (pv, 16 * cap)]
         { s' with mem := (s'.mem.bump a).2 } st3.data :=
       hR2.next h0 hon3 hst3' (fun p hp ↦ hkl3 p (.inl hp)) (kBump _ m20 _ hR2.pc)
@@ -713,7 +738,7 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       kAll _ m744 _ h.w744, kAll _ m48 _ h.w48, kAll _ m720 _ h.w720,
       kAll _ m968 _ h.w968,
       fun t ht ↦ kAll _ (List.mem_append_right _ (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)) _
-        (h.fills t ht), ?_, ?_, hm3.regs .r12 _ hr122, hm3.regs .r13 _ hr132, ?_⟩
+        (h.fills t ht), ?_, ?_, hm3.regs .r12 _ hr122, hm3.regs .r13 _ hr132, ?_, ?_, ?_⟩
     · split at hst3
       · rename_i hlt1; rw [of_decide_eq_true hst3] at hpc3; exact .inl ⟨hpc3, hlt1⟩
       · rename_i hlt1; rw [of_decide_eq_true hst3] at hpc3; exact .inr ⟨hpc3, by omega⟩
@@ -751,6 +776,28 @@ theorem put_body (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         show 16 * i + 16 = 16 * (i + 1) by ring]
     · rw [show n - (i + 1) = n - i - 1 by omega]
       exact hm3.regs .rcx _ hrcx2
+    · -- Cell `i`'s count appended: the counts after the first `i` bumps at `base + i`.
+      have hl : (readCountsN ((List.range i).map (base + ·)) sP.mem.cnt).length = i := by
+        rw [readCountsN_length, List.length_map, List.length_range]
+      have hcnt' : s'.mem.cnt = s.mem.cnt := ProverAsm.Model.Execute.Mem.cnt_put hputO
+      intro t ht
+      rw [List.range_succ, List.map_append, List.map_singleton, readCountsN_snoc, getD_append, hl]
+      by_cases hti : t = i
+      · subst hti
+        rw [ite_eq_right (by omega), Nat.sub_self]
+        show WordAt _ _ _ (bumps ((List.range t).map (base + ·)) sP.mem.cnt (base + t))
+        rw [← h.mcnt, ← hcnt']
+        exact hcj
+      · rcases Nat.lt_or_gt_of_ne hti with hlt' | hgt
+        · rw [ite_eq_left hlt']
+          exact kcw t ht hti _ (h.cw t ht)
+        · rw [ite_eq_right (by omega), getD_of_length_le _ (by simp; omega)]
+          have := h.cw t ht
+          rw [getD_of_length_le _ (by rw [hl]; omega)] at this
+          exact kcw t ht hti _ this
+    · show (s'.mem.bump a).2.cnt = _
+      rw [List.range_succ, List.map_append, List.map_singleton, bumps_snoc, bump_cnt,
+        ProverAsm.Model.Execute.Mem.cnt_put hputO, h.mcnt]
   rcases hpc2 with hpc2 | hpc2
   · exact hbump false 6461 hpc2 (bumpN_ok n hn4 hn2 i hi)
   · exact hbump true 6530 hpc2 (bumpN2_ok n hn4 hn2 i hi)

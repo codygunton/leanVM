@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E3 (slot_load)
 open ProverX64V3Clmul.Execute.WalkMem.E2 (hasC isStop)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
 open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
-open ProverAsm.Model.Trace (Emit)
+open ProverAsm.Model.Trace (Emit esCnt esBc rowCounts)
 
 @[expose] public section
 
@@ -66,6 +66,10 @@ structure KStageRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (e : Emit) 
   tab : tableOf e.ins = 5
   epc : e.pc.toNat = s0.r.pc
   efp : e.fp.toNat = s0.r.fp
+  bc : WordAt m.dmem (c.slot 1264) 8 (esBc s0.es s0.r.pc)
+  bcLt : esBc s0.es s0.r.pc < 2 ^ 32
+  cnts : ∀ i < 30, g (4 + i / 2) / 2 ^ (32 * (i % 2)) % 2 ^ 32 =
+    (rowCounts e (esCnt s0.es)).getD i 0
 
 theorem stagedOk_ret {lf : Leaf} (h : stagedOk lf = true) {env : Env} : lf.stop.RetOk env k := by
   cases hs : lf.stop with
@@ -132,7 +136,8 @@ theorem kpush_ok (hmal : MallocSpec c.rt c.S)
       steps := keep (by decide) (by decide) (by omega) hb.steps
       same := ⟨hr, hes, hrh⟩, staged := hstaged, placed := hb.placed
       fill := keep (by decide) (by decide) (by omega) hb.fill
-      tab := hb.tab, epc := hb.epc, efp := hb.efp }
+      tab := hb.tab, epc := hb.epc, efp := hb.efp
+      bc := keep (by decide) (by decide) (by omega) hb.bc, bcLt := hb.bcLt, cnts := hb.cnts }
   -- The `Krow` table's rows and its row count's test.
   obtain ⟨n, hn⟩ := hon1.rowsAt (j := 5) (by decide)
   rw [rows5, hrh] at hn
