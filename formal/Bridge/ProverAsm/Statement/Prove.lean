@@ -177,12 +177,6 @@ def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
     ⟨m, entry⟩
 
-/-- **A contract that stops only on an allocation failure may stop** (`SpecOrStop`). -/
-theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : SpecOrAlloc entry P Q) :
-    ProverAsm.Runtime.SpecOrStop entry P Q :=
-  fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right atStop_of_atAllocFailure
-
 /-- The `prove` entry's label. -/
 def proveLabel : Label := "leanvm_prover_prove"
 
