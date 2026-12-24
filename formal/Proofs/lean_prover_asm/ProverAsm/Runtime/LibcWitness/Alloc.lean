@@ -235,7 +235,8 @@ theorem hashmapRandomKeys_spec (hp : Placed libc k) (hdf : DfKept) : HashmapRand
     rw [hashmapRandomKeysLabel, lbl hp (i := 64) rfl]
     exact Eventually.mono (ret0 hp rfl (by simp [hrk]) e_hrk rfl rfl rfl (by decide)
       (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
-      ⟨h1, h2, σ, rtPost_same hpre.1 h5 h3 _, fun _ h ↦ .inl h, rfl, fun _ _ h ↦ by rw [h3]; exact h⟩
+      ⟨h1, h2, σ, rtPost_same hpre.1 h5 h3 _, fun _ h ↦ .inl h, rfl, fun _ _ h ↦ by rw [h3]; exact h,
+        by have hr := hpre.2.2.2.1; unfold RandomStatics at hr ⊢; first | (rw [h3]; exact hr) | (rw [← h3]; exact hr)⟩
   exact fun m hm ↦ (hs m hm).mono fun _ h ↦ .inl h
 
 omit [Host] in

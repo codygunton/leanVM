@@ -406,9 +406,9 @@ theorem not_hashmapRandomKeysSpecOld (hp : Placed LinuxHashmapRandomKeys.code k)
   fun h ↦ hrk_not_returns hp hP hS h16 hga hgs hes hpw hgr0 hfail herr hpanic hna
     (fun _ h' ↦ ⟨h'.1, h'.2.1⟩) (h σ m hP)
 
-/-- **The failing source ends at an environmental stop**: the state `hrk_reach` reaches is
-`AtEnvStop`'s site of `panic_fmt` after `.LLinuxHashmapRandomKeys_46`, so the fixed contract
-(`SpecOrStopIn AtEnvStop`) admits this run. -/
+/-- **The failing source ends at the contract's own stop**: the state `hrk_reach` reaches is
+`hrkSite46` (`panic_fmt` after `.LLinuxHashmapRandomKeys_46`), so the fixed contract
+(`SpecOrStopIn AtHrkStop`) admits this run. -/
 theorem hrk_envStop (hp : Placed LinuxHashmapRandomKeys.code k) (hP : HrkPreOld rt S σ m) (hS : 112 ≤ S)
     (h16 : (rspOf m).toNat % 16 = 8) (hga : WordAt m.dmem (Kraken.label! gaLabel).toBitVec 1 1)
     (hgs : WordAt m.dmem (gotAddr "getrandom") 8 (Kraken.label! "getrandom").toBitVec.toNat ∧
@@ -418,13 +418,21 @@ theorem hrk_envStop (hp : Placed LinuxHashmapRandomKeys.code k) (hP : HrkPreOld 
       ∀ i < 8, ¬ scratchRet m S (gotAddr "__errno_location" + BitVec.ofNat 64 i))
     (hpw : WordAt m.dmem p 4 61 ∧ NoWrap p 4 ∧ ∀ i < 4, ¬ scratchRet m S (p + BitVec.ofNat 64 i))
     (hgr0 : (Kraken.label! "getrandom").toBitVec ≠ 0) (hfail : GetrandomFails) (herr : ErrnoAt p) :
-    Eventually (step1 Host.exe) ProverAsm.Statement.AtEnvStop ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := by
+    Eventually (step1 Host.exe) AtHrkStop ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := by
   have hl : Kraken.label! ".LLinuxHashmapRandomKeys_46" = Host.addrOf (k + 182) := hp.label (j := 182) rfl
   refine (hrk_reach hp hP hS h16 hga hgs hes hpw hgr0 hfail herr).mono fun t ⟨h1, _, h3⟩ ↦
-    .inr ⟨⟨panicFmt, ".LLinuxHashmapRandomKeys_46", 0⟩, by simp [ProverAsm.Statement.envSites, panicFmt], h1, ?_⟩
+    .inl ⟨h1, ?_⟩
+  show retOf t.data = Kraken.label! ".LLinuxHashmapRandomKeys_46" - Int64.ofNat 0
   rw [h3, hl, show Int64.ofNat 0 = 0 from rfl, Int64.sub_zero]
 
 end Run
+
+/-- `hashmap_random_keys`' own stops are environmental stops (`envSites`). -/
+theorem atEnvStop_of_atHrkStop [Kraken.Labels] {st : MachineState} (h : AtHrkStop st) :
+    ProverAsm.Statement.AtEnvStop st := by
+  rcases h with h | h
+  · exact .inr ⟨hrkSite46, by simp [ProverAsm.Statement.envSites, hrkSite46], h⟩
+  · exact .inr ⟨hrkSite41, by simp [ProverAsm.Statement.envSites, hrkSite41], h⟩
 
 #guard_axioms hrk_reach
 #guard_axioms not_hashmapRandomKeysSpecOld
