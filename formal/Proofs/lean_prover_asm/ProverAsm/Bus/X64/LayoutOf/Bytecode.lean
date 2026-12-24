@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.RawVec
+public import Bridge.ProverAsm.Statement.RawVecAlloc
 public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.GotSlots
@@ -118,7 +119,8 @@ def BlockCoordsAt (d : DataMem) (q : BitVec 64) (cnt : List UInt8) : Prop :=
 /-- `bytecode_block(count)`'s return: memory changed only in the `Block`, the runtime's memory, the
 stack and what was unmapped; the `Block` of 40 bytes at RDI holds its coordinates' `Vec` (capacity
 `cap ≥ 16`, the block `q`, length `16`), `kappa = log_bytecode` and `rows = 2^log_bytecode`; the
-`Vec`'s block, `32 · cap` bytes handed out during the call, is the one new live block. -/
+`Vec`'s block, `32 · cap` bytes handed out during the call, is the one new live block; the hole is left
+alone (`HoleKept`, decision 11). -/
 def BlockPost (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UInt8)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi
@@ -127,12 +129,14 @@ def BlockPost (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UIn
     Handed S σ σ' (fun _ ↦ False) m m' q (32 * cap) ∧
     UsizeAt m'.dmem a cap ∧ UsizeAt m'.dmem (off a 8) q.toNat ∧ UsizeAt m'.dmem (off a 16) 16 ∧
     16 ≤ cap ∧ 32 * cap < 2 ^ 63 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
-    UsizeAt m'.dmem (off a 24) lb ∧ UsizeAt m'.dmem (off a 32) (2 ^ lb) ∧ BlockCoordsAt m'.dmem q cnt
+    UsizeAt m'.dmem (off a 24) lb ∧ UsizeAt m'.dmem (off a 32) (2 ^ lb) ∧ BlockCoordsAt m'.dmem q cnt ∧
+    HoleKept m m'
 
 /-- **`bytecode_block`'s contract**, with `S` bytes of stack: for every runtime state, `log_bytecode` and
-count, from `BlockPre` the run returns with `BlockPost` or reaches a stop entry (an allocation failure). -/
+count, from `BlockPre` the run returns with `BlockPost` or reaches an allocation failure's entry
+(`SpecOrAlloc`: `malloc`'s or `do_reserve_and_handle`'s failure; no other stop, decision 14(c)). -/
 def BlockSpec (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ lb cnt, SpecOrStop (Kraken.label! blockLabel) (BlockPre rt S σ lb cnt) (BlockPost rt S σ lb cnt)
+  ∀ σ lb cnt, SpecOrAlloc (Kraken.label! blockLabel) (BlockPre rt S σ lb cnt) (BlockPost rt S σ lb cnt)
 
 end
 
@@ -148,24 +152,38 @@ def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 /-- No heap memory is dirty. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
-/-- After `malloc`: the runtime at some `σ1`, and RAX (ghost 19) null with the live blocks as they
+/-- **A leaf keeps the hole**: it writes only bytes of its cut's regions, which are data memory, when
+each of its ranges fits in its region. -/
+theorem hole_leaf {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {Sy : SState} (hA : At2 k m0 fsz Out H c P g st) (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hfit : lim.all (fun q => decide (q.2.2 ≤ sizeAt c.toCut q.1)) = true) :
+    HoleKept st.data st'.data :=
+  HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+    have hs : sizeAt c.toCut q.1 = sz := sizeAt_of (g := g) hb
+    have hf := of_decide_eq_true (List.all_eq_true.mp hfit q hq)
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (n := sz) (by omega) (by omega)
+    exact hA.wf.mapped _ _ _ hb i hi
+
+/-- After `malloc` (each cut's fact also keeps the hole since the entry): the runtime at some `σ1`, and RAX (ghost 19) null with the live blocks as they
 were, or the new live block of 96 bytes. -/
 def Ppost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 19 = 0 ∧ σ1.live = σ0.live) ∨
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 19 = 0 ∧ σ1.live = σ0.live) ∨
     (g 19 ≠ 0 ∧ σ1.live = (g 19, 96) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 19) 96))
 
 /-- At `blk`: the new block of 96 bytes at ghost 19. -/
 def Pblk (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 19, 96) :: σ0.live ∧
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 19, 96) :: σ0.live ∧
     NewBlk σ0 m0 σ1 d (g 19) 96
 
 /-- After `do_reserve_and_handle`: the `Vec`'s block of `32 · cap` bytes at ghost 21 (capacity ghost
 20), the one new live block, the count `cnt` at its byte 64. -/
 def Ppost2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cnt : List UInt8) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ σ2.live = (g 21, (g 20).toNat * 32) :: σ0.live ∧
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ σ2.live = (g 21, (g 20).toNat * 32) :: σ0.live ∧
     NewBlk σ0 m0 σ2 d (g 21) ((g 20).toNat * 32) ∧ 16 ≤ (g 20).toNat ∧
     (g 20).toNat * 32 < 2 ^ 63 ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧
     BytesAt d.dmem (g 21 + BitVec.ofNat 64 64) cnt
@@ -437,13 +455,14 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     · exact he.2.2 (scratch_out hpre hS hrsp h)
     · exact h
   · have h19 : gC [] [(.rax, 19)] [] (entry.envAt k (g0 m0) m0) st2.data 19 = reg st2.data .rax := rfl
-    refine ⟨hdf2, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+    refine ⟨hdf2, (hole_leaf hA hm (lim := [(0, 0, 64)]) (by decide +kernel) (by decide +kernel)).trans
+      hal.2.2, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
     · rcases hpost.2.2.2.2.1 a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
       · exact h.elim
     · rw [h19]
-      rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+      rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
       · exact .inl ⟨h0, hl⟩
       · have hrdi : (reg st1.data .rdi).toNat = 96 := by
           rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 96) rfl]; rfl
@@ -506,17 +525,17 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
     (hpre : BlockPre rt S σ0 lb cnt m0) (hS : 64 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ0 S m0) NoH post (Ppost rt σ0 m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => (∃ g', At2 k m0 64 (Out σ0 S m0) NoH blk (Pblk rt σ0 m0) g' st') ∨ AtStop st')
+      (fun st' => (∃ g', At2 k m0 64 (Out σ0 S m0) NoH blk (Pblk rt σ0 m0) g' st') ∨ AtAllocFailure st')
       st := by
   refine At2.walk hp hA (cuts := [12]) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [allocFailureEntries], h⟩))
   · intro st' ⟨hm, hc, hpc⟩
     have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
       (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) a fun ⟨q, hq, _⟩ => by cases hq
     have hg : gOf [] (post.envAt k g st.data) = g := rfl
-    obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
+    obtain ⟨hdf, hh, σ1, hrt, hcase⟩ := hA.p
     have h19 : g 19 ≠ 0 := by
       intro h0
       have hc1 : (SBool.cmp CmpOp.eq Width.W64 (.bin BinOp.and Width.W64 (.var 19) (.var 19))
@@ -549,7 +568,7 @@ theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
         · exact .inl (.inl h)
         · exact .inr (Option.isNone_iff_eq_none.mp h)
     · rw [hg]
-      exact ⟨hm.df.trans hdf, σ1, hrt.of_eq hsame, hl, hnb'⟩
+      exact ⟨hm.df.trans hdf, hh.trans fun p _ hn => by rw [hsame]; exact hn, σ1, hrt.of_eq hsame, hl, hnb'⟩
 
 /-- The runtime owns none of the function's bytes. -/
 theorem RtAt.not_own {σ : RtState} {d : MachineData} (h : RtAt rt σ0 m0 σ d) {a : BitVec 64}
@@ -655,17 +674,18 @@ theorem cnt_copied {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d)
 
 /-- **The call of `do_reserve_and_handle`**: from `blk`, the `Vec` of `3` coordinates in the block grows by
 `13` (`ReserveSpecFor`) to the cut `post2`, its new block born, or the run reaches a stop entry. -/
-theorem blk_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 32 8 true rt Sr)
+theorem blk_step (hp : Placed code k) (hres : ReserveSpecForAlloc coreReserveSym 32 8 true rt Sr)
     (hS : Sr + 64 ≤ S) {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ0 S m0) NoH blk (Pblk rt σ0 m0) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => (∃ g', At2 k m0 64 (Out σ0 S m0) NoH post2 (Ppost2 rt σ0 m0 cnt) g' st') ∨ AtStop st')
+      (fun st' => (∃ g', At2 k m0 64 (Out σ0 S m0) NoH post2 (Ppost2 rt σ0 m0 cnt) g' st') ∨
+        AtAllocFailure st')
       st := by
   have hS64 : 64 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
-  obtain ⟨hdf, σ1, hrt, hlive1, hnb⟩ := hA.p
+  obtain ⟨hdf, hh, σ1, hrt, hlive1, hnb⟩ := hA.p
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; bv_omega
   have hg17 : (g 17).toNat = (rspOf m0).toNat - 64 := by rw [h17, h64]
   have hnw3 : NoWrap (g 19) 96 := hnb.2.1
@@ -813,12 +833,16 @@ theorem blk_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 32 8
     · intro l hl i hi hin
       rw [hrdi, inRange_iff (by rw [hrdin]; omega), hrdin] at hin
       exact hpre.1.2.2.2.2.2 l hl i hi (frame_scr hpre hS64 (by omega) (by omega))
-  refine Eventually.mono (At2.callS hA hm hpc (hres σ1 ⟨BitVec.ofNat 64 3, g 19⟩) hPre rfl
+  have hPreA : ReservePreForAlloc 32 8 true rt Sr σ1 ⟨BitVec.ofNat 64 3, g 19⟩ st1.data := by
+    refine ⟨hPre, ?_⟩
+    rw [hrsi, hrdx]
+    decide +kernel
+  refine Eventually.mono (At2.callS hA hm hpc (hres σ1 ⟨BitVec.ofNat 64 3, g 19⟩) hPreA rfl
     (σ := []) (res := []) (resM := [(0, 16, 20), (0, 24, 21)]) (p := 3)
     (lim := [(0, 0, 64), (3, 0, 96)]) (clim := [(0, 16, 32), (3, 0, 96)]) (cp := [(3, 3, 96)])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hno, _, hdf2⟩
+  intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hno, _, hhole2, hdf2⟩
   rw [hrdi] at hraw hno hpost
   rw [hblk] at hpost hlive hmv
   rw [hrsi, hrdx] at hroom
@@ -954,7 +978,9 @@ theorem blk_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 32 8
            exact (hblk0 i hi).elim (fun h => .inr (.inr (.inl (.inl h)))) fun h => .inr (.inr (.inr h)))
     · exact h.elim
   · -- after the call
-    refine ⟨hdf2, σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hdf2, (hh.trans (hole_leaf hA hm (lim := [(0, 0, 64), (3, 0, 96)]) (by decide +kernel)
+      (by decide +kernel))).trans hhole2, σ',
+      ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rcases hpost.2.2.2.2.1 a h with h' | h' | h' | ⟨r, hr, h'⟩
       · exact hrt.2.2 a h'
       · exact .inr (unm_of_kept hk0 h')
@@ -1049,7 +1075,7 @@ theorem post2_exit (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   have hsub := toNat_sub_ofNat (x := rspOf m0) hS0
-  obtain ⟨hdf, σ2, hrt, hlive, hnb, h16, hcap, h0, h8, hcB⟩ := hA.p
+  obtain ⟨hdf, hh, σ2, hrt, hlive, hnb, h16, hcap, h0, h8, hcB⟩ := hA.p
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; bv_omega
   have hg17 : (g 17).toNat = (rspOf m0).toNat - 64 := by rw [h17, h64]
   have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
@@ -1133,7 +1159,9 @@ theorem post2_exit (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
   have hco := coords_of hm hb3 (by decide +kernel)
   refine ⟨e1, e2, σ2, (g 20).toNat, g 21, ⟨e3, hrt'.1, hrt'.2.1.1, ?_,
     fun a h => (hrt.2.2 a h).imp_right .inl, hrt'.2.1.2⟩, ?_, ?_, w0, w8, w16, h16, ?_, h0, h8,
-    hlb ▸ w24, w32, k0, k8, k32, hcnt', hco⟩
+    hlb ▸ w24, w32, k0, k8, k32, hcnt', hco,
+    hh.trans (hole_leaf hA hm (lim := [(0, 0, 64), (1, 0, 40), (3, 0, 512)]) (by decide +kernel)
+      (by decide +kernel))⟩
   · -- the frame: the scratch stack, the `Block`, the runtime's memory or what was not data memory
     refine e4.mono fun a h => ?_
     rcases h with h | h | h | h
@@ -1168,9 +1196,9 @@ theorem post2_exit (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
 /-! ## The contract -/
 
 /-- **`bytecode_block` meets `BlockSpec`**, given `malloc`'s and `do_reserve_and_handle`'s contracts with
-64 bytes less of stack. -/
+64 bytes less of stack (the latter's `SpecOrAlloc` form: `RawVecAlloc.reserve_core_spec_alloc`). -/
 theorem block_spec (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : ReserveSpecFor coreReserveSym 32 8 true rt Sr) (hS : Sr + 64 ≤ S) : BlockSpec rt S := by
+    (hres : ReserveSpecForAlloc coreReserveSym 32 8 true rt Sr) (hS : Sr + 64 ≤ S) : BlockSpec rt S := by
   intro σ0 lb cnt m0 hpre
   have hS64 : 64 ≤ S := by omega
   have hl : Kraken.label! blockLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
