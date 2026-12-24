@@ -20,6 +20,7 @@ claim's only write (`GrindInv`'s last clause): `DrainInv.frame_reads_return`. Th
 namespace ProverAsm.Transcript.X64Tier.Grind
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+  ProverAsm.Statement.TranscriptTier
 open ProverAsm.Statement.Keccak LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 public section
