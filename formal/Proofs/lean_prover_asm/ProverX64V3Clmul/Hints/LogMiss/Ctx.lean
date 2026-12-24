@@ -119,6 +119,7 @@ structure Carry (c : Call) (σ : RtState) (h : GPowHdr) (t : GPow) (tb : Option 
   hand : HandedAll c.N c.σ0 σ c.m0 d (tableNew c.tb0 tb)
   offt : OffTable tb ((c.a, gpowBytes) :: h.blocks t)
   tbstk : TableBlocksOffStack tb c.m0 c.N
+  hole : HoleKept c.m0 d
 
 end
 
@@ -236,7 +237,7 @@ theorem Carry.post (cr : Carry c σ h t tb d) (hdf : d.df = false)
     (hs : ∀ r, calleeSaved r = true → d.regs.get64 r = c.m0.regs.get64 r) :
     GPowPost c.rt c.N c.σ0 σ c.a c.h0 h c.t0 t (TableMem tb) c.tb0 tb c.m0 d := by
   refine ⟨hdf, ?_, cr.own, cr.gp, cr.swap, .inr fun b hb ↦ ?_, cr.hand, cr.coff,
-    Disjoint.tail (Disjoint.tail cr.disj)⟩
+    Disjoint.tail (Disjoint.tail cr.disj), cr.hole⟩
   · refine RtPost.of_frame hs (Frame.weakenG cr.fr fun p hp ↦ ?_) fun _ h ↦ h
     rcases hp with hp | (hp | hp | hp) | hp
     · exact .inr (.inr (.inl hp))

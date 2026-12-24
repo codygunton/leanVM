@@ -244,7 +244,9 @@ theorem frameWrite (C : Ctx c) (cr : Carry c σ h t tb d) {d' : MachineData} {W 
       step := cr.step
       hand := HandedAll.kept cr.hand hk
       offt := cr.offt
-      tbstk := cr.tbstk }
+      tbstk := cr.tbstk
+      hole := cr.hole.trans (HoleKept.of_sameOutside hso fun q hq ↦
+        (cr.stk C (C.frame_stk (hW q hq)).1).2.2) }
 
 /-- **A call's return slot written**: the run keeps what it kept. -/
 theorem write (C : Ctx c) (cr : Carry c σ h t tb d) {d' : MachineData} (hk : Kept d.dmem d'.dmem)
@@ -313,7 +315,8 @@ theorem Carry.init (C : Ctx c) {d : MachineData} (hk : Kept c.m0.dmem d.dmem)
       step := fun _ ↦ rfl
       hand := by rw [tableNew_self]; exact fun b hb ↦ absurd hb List.not_mem_nil
       offt := C.offt
-      tbstk := C.tbstk }
+      tbstk := C.tbstk
+      hole := holeKept_of_writes C.rtpre hso fun q hq ↦ (C.frame_stk hq).1 }
 
 /-- What the run gave the runtime grows with `bounded_dlog`'s table. -/
 theorem Gg_mono {tb tb' : Option GPowHdr} (h : TableStep tb tb') {q : BitVec 64} (hq : Gg c tb q) :
@@ -350,7 +353,7 @@ theorem callFind (C : Ctx c) (cr : Carry c c.σ0 c.h0 c.t0 c.tb0 d) (hr : rspOf 
     (hswap : LiveSwap c.σ0 σ' c.old (c.old ++ tableNew c.tb0 tb'))
     (hhand : HandedAll c.n c.σ0 σ' d d' (tableNew c.tb0 tb'))
     (htab : DlogTableAt σ' d'.dmem tb') (hstep : TableStep c.tb0 tb')
-    (hofft : OffTable tb' ((c.a, gpowBytes) :: c.old)) :
+    (hofft : OffTable tb' ((c.a, gpowBytes) :: c.old)) (hhk : HoleKept d d') :
     Carry c σ' c.h0 c.t0 tb' d' := by
   -- A byte of a block the table gained was the runtime's or unmapped.
   have hnew : ∀ g, tb' = some g → ∀ b ∈ g.blocks babyTable, c.tb0 = some g ∨
@@ -413,7 +416,8 @@ theorem callFind (C : Ctx c) (cr : Carry c c.σ0 c.h0 c.t0 c.tb0 d) (hr : rspOf 
       step := hstep
       hand := fun b hb ↦ ⟨(hhand b hb).1, (hhand b hb).2.1, fun i hi ↦ ?_⟩
       offt := hofft
-      tbstk := fun g hg b hb ↦ ?_ }
+      tbstk := fun g hg b hb ↦ ?_
+      hole := cr.hole.trans hhk }
   · exact (scratch_iff C.T).mpr (by
       have := C.in_stk hr (scratchRet_of_scratch hq)
       rw [C.stk_iff] at this
@@ -460,7 +464,7 @@ theorem callBlocks (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) {
     (hown : NotOwned σ' [(c.a, gpowBytes)]) (hbl : h.blocks t = P ++ O ++ Q)
     (hbl' : h'.blocks t' = P ++ N ++ Q) (hgp : GPowAt d'.dmem c.a h' t') (hinv : t'.Inv)
     (hswap : LiveSwap σ σ' O N) (hmv : Moved c.n σ σ' d d' O N) (hNd : Disjoint N)
-    (hcoffN : ConstsOff N) : Carry c σ' h' t' tb d' := by
+    (hcoffN : ConstsOff N) (hhk : HoleKept d d') : Carry c σ' h' t' tb d' := by
   have hO : ∀ b ∈ O, b ∈ h.blocks t := fun b hb ↦ by rw [hbl]; simp [hb]
   have hPQ : ∀ b, b ∈ P ∨ b ∈ Q → b ∈ h.blocks t := fun b hb ↦ by
     rw [hbl]; rcases hb with hb | hb <;> simp [hb]
@@ -585,7 +589,8 @@ theorem callBlocks (C : Ctx c) (cr : Carry c σ h t tb d) (hr : rspOf d = c.F) {
       hand := fun b hb ↦ ⟨fun i hi ↦ hpost.1.2 _ ((cr.hand b hb).1 i hi), (cr.hand b hb).2.1,
         fun i hi ↦ ?_⟩
       offt := fun r hr' ↦ ?_
-      tbstk := cr.tbstk }
+      tbstk := cr.tbstk
+      hole := cr.hole.trans hhk }
   · have hT := C.T
     have hF := C.F_toNat
     have := C.in_stk hr (scratchRet_of_scratch hq)
