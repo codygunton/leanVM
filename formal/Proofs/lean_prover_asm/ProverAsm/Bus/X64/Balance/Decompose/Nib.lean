@@ -56,10 +56,12 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
   rw [hlen] at hmap hnw hstk
   have hreg' : Regions σ0 m0 S ((off (rspOf m0) 8, 64) :: (reg m0 .rdi, 120) ::
       (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ (balanceBlocks m0 a ++ (tableRegions balanceRodata ++
-        [(TranscriptTier.rcAddr, TranscriptTier.rcSize)])))) := by
+        [(TranscriptTier.rcAddr, TranscriptTier.rcSize),
+          Contract.Bus.jumpTableRegion Contract.Bus.pushTermsJT Contract.Bus.pushTermsArms])))) := by
     simpa [balanceArgs, List.append_assoc] using hreg
   have hin : (nibAt, 16) ∈ (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8)) ++ (balanceBlocks m0 a ++
-      (tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]))) :=
+      (tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize),
+        Contract.Bus.jumpTableRegion Contract.Bus.pushTermsJT Contract.Bus.pushTermsArms]))) :=
     List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ nib_region))
   have hA : Apart (off (rspOf m0) 8) 64 nibAt 16 :=
     (List.pairwise_cons.mp hreg'.2).1 _ (List.mem_cons_of_mem _ hin)
@@ -82,14 +84,15 @@ theorem nib_facts (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤
     rw [inRange_iff (by rw [hlo]; omega), hlo, toNat_add_ofNat _ _ (by omega)] at hs
     omega
   have hown : ∀ i < 16, ¬σ0.own (nibAt + BitVec.ofNat 64 i) ∧ ¬PoolMem pool wp T m0.dmem (nibAt + BitVec.ofNat 64 i) :=
-    fun i hi => hsafe _ (List.mem_append_left _ nib_region) i hi
+    fun i hi => hsafe _ (List.mem_append_left _ (List.mem_append_left _ nib_region)) i hi
   refine ⟨hby, hmap, hnw, by rw [show tableAlign ".LCPI332_6" = 16 by decide] at hal; exact hal,
     ?_, Or.comm.mp hR, fun i hi => not_out_of (hown i hi).1 (fun hsc => ?_) (hown i hi).2 (fun ⟨x, hx, hr⟩ => ?_)
       (hoff i hi) (hmap i hi)⟩
   · unfold Apart
     rw [hlf]
     omega
-  · exact hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_right _ nib_region), inRange_off hi⟩
+  · exact hscp _ hsc ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ nib_region)),
+      inRange_off hi⟩
   · exact not_apart (hPnw x hx) hnw hr (inRange_off hi) (hP x hx)
 
 end

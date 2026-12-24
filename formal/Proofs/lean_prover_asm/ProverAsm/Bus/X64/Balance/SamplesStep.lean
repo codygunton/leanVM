@@ -128,7 +128,7 @@ theorem psm_keep (h : BalancePre rt S σ0 T pool wp cell sc a m0) {Q : (Nat → 
       d'.dmem.get? (b + BitVec.ofNat 64 i) = d.dmem.get? (b + BitVec.ofNat 64 i) :=
     fun hb hab i hi => hs _ (newBlk_not_sampW h hb hab hnw79 hi)
   have hw79 : ∀ {x : BitVec 64}, InRange (g 79) 384 x → (σ0.own x ∨ Unm m0 x) ∧ ¬σ.own x := fun hx => by
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     exact hnb.2.2 i hi
   refine ⟨⟨hdf, hargs, h33, h16, h27, h40, fun j hj => ?_, ?_, hlv, hnb33.kept hkd, fun l hl => ?_⟩,
     ⟨hk.1, fun p hp hn => ?_⟩, hw, hnb.kept hkd, hap, hq, fun i hi => ?_⟩
