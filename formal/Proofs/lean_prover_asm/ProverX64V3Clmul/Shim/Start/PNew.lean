@@ -431,15 +431,15 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   have hspec := C.programNew σ cbs prog hs cbl
   refine (At2.callS (Stp := AtStop) hA hm hpc
     (Pc := ProgramNew.ProgramNewPre c.rt c.S σ cbs prog hs cbl)
-    (Qc := fun m m' ↦ ProgramNew.ProgramNewPost c.rt c.S σ cbs prog cbl m m' ∧ HoleKept m m')
+    (Qc := ProgramNew.ProgramNewPost c.rt c.S σ cbs prog cbl)
     hspec hpre (B := h694) rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 488, 832)]) (cp := [])
     (Rc := Rc c σ (fun a ↦ InRange ProgramNew.tablesRegion.1 56 a ∨ InRegions cbl a) s1.data)
     (by decide +kernel) fun s2 hq ↦ ?_).bind fun s2 h2 ↦
       h2.elim (fun hA2 ↦ h694e _ s2 hA2) fun hs ↦ .done _ (.inr hs)
+  unfold ProgramNew.ProgramNewPost at hq
+  dsimp only at hq
   obtain ⟨hpost, hH2⟩ := hq
-  unfold ProgramNew.ProgramNewPost at hpost
-  dsimp only at hpost
   rw [hrdi, hrsi] at hpost
   obtain ⟨σ', hdf2, -, hcase⟩ := hpost
   have hgC : gC [] [] [] (hPN.envAt c.k g s.data) s2.data = g := rfl
