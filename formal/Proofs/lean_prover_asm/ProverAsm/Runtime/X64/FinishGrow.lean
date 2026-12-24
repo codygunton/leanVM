@@ -673,16 +673,16 @@ theorem rtpre_callee (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d :
 /-- **The old block is off a callee's stack**: entered with RSP 80 bytes below the entry's, the
 callee's `Sr` bytes and return address are in the function's stack, which the old block is apart
 from. -/
-theorem old_not_scratch (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {r : Region} (hr : r ∈ old size m0) :
+theorem old_not_scratch {F : Nat} (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {r : Region} (hr : r ∈ old size m0) :
     ∀ i < r.2, ¬ scratchRet d Sr (r.1 + BitVec.ofNat 64 i) := by
   intro i hi ha
   have hS0 := hpre.2.1.1.1
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   unfold scratchRet at ha
   rw [hd] at ha
-  have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-      (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+  have h3 : (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr).toNat =
+      (rspOf m0).toNat - F - Sr := by rw [rsp_sub (by omega), hF]
   rw [inRange_iff (by omega), h3] at ha
   have hoff := toNat_off (old_noWrap hpre hr) hi
   exact stack_not_old hpre (a := r.1 + BitVec.ofNat 64 i) (by omega) (by omega) r hr
