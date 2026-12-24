@@ -27,7 +27,7 @@ linked host is NOT ESTABLISHED.
 
 namespace ProverAsm.Statement.X64
 
-open NativeRustc NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
+open NativeRustc NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
 /-- Binary ELF64 specification of the x86-64 prover pin. -/
 def proverX64ElfSpec : X64ElfSpec where
@@ -116,6 +116,49 @@ def proverModelOnlyLabels : List Label :=
 /-- The stop entries the linked ELF imports (undefined in its `.symtab`): the loader binds them. -/
 def proverImportedStops : List Label := ["abort", "_Unwind_Resume"]
 
+/-- The index of the original section of `secs` that directive `k` of `flattenProg _ secs` belongs to;
+`none` for the inter-section fillers. -/
+def flatSecOf (secs : List (FlatSec Instr ConstExpr)) (k : Nat) : Option Nat :=
+  (List.range secs.length).find? fun t ↦
+    match secs[t]? with
+    | some sec => decide (flatOffsetOf secs t ≤ k) && decide (k < flatOffsetOf secs t + sec.prog.length)
+    | none => false
+
+/-- Stop entries own their addresses: every directive of `flattenProg _ secs` at a stop entry's address
+(`addr`), other than a stop entry's label and the inter-section fillers, lies in the SAME original section
+as that entry's label, so at the same local offset. A non-stop instruction or label of another section
+(checked or extension), a trailing stop label followed by the next section's code included, is rejected;
+local labels of the entry's own section at its offset are allowed. -/
+def stopsOwnPCs (stops : List Label) (secs : List (FlatSec Instr ConstExpr)) (addr : Nat → Int64) :
+    Bool :=
+  let prog := flattenProg (.int64 0) secs
+  (List.range prog.length).all fun j ↦
+    match prog[j]? with
+    | some (.label s) =>
+      !stops.contains s || (List.range prog.length).all fun k ↦
+        match flatSecOf secs k with
+        | none => true
+        | some t =>
+          (match prog[k]? with
+            | some (.label l) => stops.contains l
+            | _ => false) ||
+          addr k != addr j || flatSecOf secs j == some t
+    | _ => true
+
+-- A trailing stop label `s` at the end of one section, the next section's label and code at the same
+-- address: rejected.
+example : stopsOwnPCs ["s"]
+    [{ vaddr := 0x10, prog := [.label "a", .byteArray ⟨#[0x90]⟩, .label "s"], dirSizes := [1, 1, 1],
+       byteLen := 1 },
+     { vaddr := 0x11, prog := [.label "b", .byteArray ⟨#[0xc3]⟩], dirSizes := [1, 1], byteLen := 1 }]
+    (fun k ↦ (#[0x10, 0x10, 0x11, 0x11, 0x11, 0x11] : Array Int64).getD k 0) = false := by decide
+
+-- A stop label `s`, a local label of its own section at the same offset, then its code: accepted.
+example : stopsOwnPCs ["s"]
+    [{ vaddr := 0x10, prog := [.label "s", .label ".Lx", .byteArray ⟨#[0xc3]⟩], dirSizes := [1, 1, 1],
+       byteLen := 1 }]
+    (fun k ↦ (#[0x10, 0x10, 0x10] : Array Int64).getD k 0) = true := by decide
+
 /-- **The concrete instantiation obligation**: `X` is an instance of the actual linked process of `elfBytes`
 at the accepted layout `lay`, judged against that same ELF and layout. Each of `proverLinkedExtLabels`
 (every external reference, the stop entries and the labels that appear only in premises included) is
@@ -131,10 +174,9 @@ its class:
   `GotSlots` states that the slot holds the model's `label! l`; neither ties `label! l` to the address the
   loader resolves). That external correspondence is a NAMED MISSING OBLIGATION (ledger: "F2 external
   correspondence of loader-bound labels"), and the claim here is narrowed to it.
-No label of `X` other than a stop entry is at a stop entry's address, and the only instruction at a stop
-entry's address is the first one after that entry's own label, with only assembler-local labels (`.L…`)
-between (so no checked or extension non-stop instruction is a spurious stop, a trailing zero-byte stop label
-at the next section's start included). The statement does not take it as a premise: it is what a
+Stop entries own their addresses (`stopsOwnPCs` over the union's sorted sections): any directive at a stop
+entry's address other than a stop label lies in that entry's own original section, so no checked or
+extension non-stop code or label is a spurious stop. The statement does not take it as a premise: it is what a
 non-vacuity witness and the correspondence claim must meet. MISSING: its proof of consumption (that an `X`
 meeting it with the joint witness's state satisfies `LinkedElfTheorems`' premises at the ELF's real
 targets), and the coverage lemma that every label the ingested code references is checked or in
@@ -152,10 +194,7 @@ def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List 
   (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X →
     x64ExtTargets proverX64ElfSpec elfBytes lay l = none →
       l ∈ ProverAsm.Runtime.runtimeSyms ∨ l ∈ proverImportedStops ∨ l ∈ proverModelOnlyLabels) ∧
-  (∀ l ∈ extensionLabels X, ∀ s ∈ proverStops, l ∉ proverStops → Kraken.label! l ≠ Kraken.label! s) ∧
-  ∀ s ∈ proverStops, ∀ k (i : Instr), Host.prog[k]? = some (.instr i) → Host.addrOf k = Kraken.label! s →
-    ∃ j < k, Host.prog[j]? = some (.label s) ∧
-      ∀ i', j < i' → i' < k → ∃ l', Host.prog[i']? = some (.label l') ∧ l'.startsWith ".L"
+  stopsOwnPCs proverStops (lay.sortedSectionsExt proverX64ElfSpec X) Host.addrOf = true
 
 end ProverAsm.Statement.X64
 
