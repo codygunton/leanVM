@@ -5,6 +5,7 @@ public import ProverAsm.Model.OrchA.BusFollows.Gkr
 public import Common.Log2Ceil
 public meta import Spec.Verifier.Layout
 public import ProverAsm.Model.Layout.Stack
+import ProverAsm.Model.Layout.LayoutOf
 
 /-!
 # The bus's sizes
@@ -62,7 +63,21 @@ def flushCountsOK : Bool :=
   tables.all fun t ↦ t.flushes.pull.length == t.flushes.push.length &&
     decide (t.countColumns.length ≤ t.flushes.push.length)
 
-theorem flushCountsOK_true : flushCountsOK = true := by decide +kernel
+private theorem all_zip_map {α β : Type} (f : α → β) (g : α × β → Bool) :
+    ∀ l : List α, (l.zip (l.map f)).all g = l.all fun a ↦ g (a, f a)
+  | [] => rfl
+  | a :: l => by simp only [List.map_cons, List.zip_cons_cons, List.all_cons, all_zip_map f g l]
+
+theorem flushCountsOK_true : flushCountsOK = true := by
+  -- the count columns' names are read by `simp` (`countColumnsRs_eq`), the rest by the kernel
+  have hc : tables.map (fun t ↦ t.countColumns.length) =
+      ProverAsm.Model.Layout.countColumnsRs.map List.length := by
+    rw [ProverAsm.Model.Layout.countColumnsRs_eq, List.map_map]; rfl
+  have h : (tables.zip (ProverAsm.Model.Layout.countColumnsRs.map List.length)).all (fun p ↦
+      p.1.flushes.pull.length == p.1.flushes.push.length &&
+        decide (p.2 ≤ p.1.flushes.push.length)) = true := by decide +kernel
+  rw [← hc, all_zip_map] at h
+  exact h
 
 theorem total_append (a b : List Nat) : total (a ++ b) = total a + total b := by
   simp [total]
