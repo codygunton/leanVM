@@ -282,6 +282,100 @@ theorem entry_words (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
       rw [hwr, hreg hlab]
       exact litsW_bytes (env := env) hb (lcpi_lits q hqm) w hw i hi
 
+omit [Host] in
+/-- The low five bits of a word. -/
+theorem and31_toNat (x : BitVec 64) :
+    (BinOp.apply .and .W64 x (BitVec.ofNat 64 31)).toNat = x.toNat % 32 := by
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod x.toNat 5
+
+/-- **At the entry** for `cell = c`, with the facts `P`. -/
+theorem entry_at (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
+    (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hC : Ctx 640 S [] σ0 m0) {c : Nat} (hcell : cell = c)
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (g0 m0 cp high.toNat val inOdd fill) m0) :
+    AtL k S σ0 m0 (entry c) P (g0 m0 cp high.toNat val inOdd fill) ⟨m0, Host.addrOf k⟩ := by
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  have hS := hC.hS
+  set g := g0 m0 cp high.toNat val inOdd fill with hg
+  set env := (entry c).env g m0 (Host.addrOf (k + (entry c).ret)).toBitVec with henv
+  have hreg : ∀ {r : Nat} {b : BitVec 64} {n : Nat},
+      ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[r]? = some (b, n) → env.base r = b := fun hr =>
+    Env.base_eq (env := env) (n := _) (by show ((entry c).toCut.regions _)[_]? = _; rw [entry_regs]; exact hr)
+  have hb17 : g 17 + BitVec.ofNat 64 640 = rspOf m0 := by rw [hg, g0_17]; exact BitVec.sub_add_cancel _ _
+  have hfix : Fixed m0 640 g :=
+    ⟨fun r => g0_reg r, by rw [hg, g0, gE_low (by decide), entryG_low (by decide)]; rfl, hb17⟩
+  have hro := rest_ok h hcp
+  refine ⟨rfl, hfix, entry_wf h hcp hC, Cut2.match_of (fun p hp => ?_) (entry_words h hcp hC hcell)
+    (fun p hp => ?_) (fun p hp => ?_) (fun p hp => by cases hp) (fun p hp => ?_), Kept.refl _,
+    SameOutside.refl _ _, fun r b n hr _ i hi => ?_, fun r hr => (by cases hr), hP⟩
+  · -- the registers
+    simp only [entry, List.mem_map] at hp
+    obtain ⟨r, -, rfl⟩ := hp
+    by_cases hr1 : r = .rsp
+    · subst hr1
+      show rspOf m0 = env.base 0 + BitVec.ofInt 64 ((640 : Nat) : Int)
+      rw [hreg (r := 0) rfl, BitVec.ofInt_natCast]
+      exact (BitVec.sub_add_cancel _ _).symm
+    by_cases hr2 : r = .rsi
+    · subst hr2
+      show m0.regs.get64 .rsi = env.base 1 + BitVec.ofInt 64 (-8)
+      rw [hreg (r := 1) rfl, off, BitVec.add_assoc,
+        show BitVec.ofNat 64 8 + BitVec.ofInt 64 (-8) = 0#64 by decide, BitVec.add_zero]
+    · simp only [show (r == Reg64.rsp) = false by cases r <;> first | rfl | exact absurd rfl hr1,
+        show (r == Reg64.rsi) = false by cases r <;> first | rfl | exact absurd rfl hr2, Bool.false_eq_true, ite_false]
+      exact (g0_reg r).symm
+  · -- the labels
+    simp only [entry, Cut2.entry, List.mem_mapIdx] at hp
+    obtain ⟨j, hj, rfl⟩ := hp
+    rw [labs_len] at hj
+    show env.base (1 + 6 + j) = _
+    rw [show 1 + 6 + j = 7 + j by omega]
+    have hl : ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[7 + j]? =
+        some ((Kraken.Labels.label! (labs[j]'(by rw [labs_len]; exact hj)).1).toBitVec,
+          (labs[j]'(by rw [labs_len]; exact hj)).2) := by
+      rw [List.getElem?_append_right (by simp [capRegs]), show 7 + j - ((frB 640 m0, 648) :: capRegs m0 cp).length = j
+        by simp [capRegs]]
+      simp [labRegs, List.getElem?_map, List.getElem?_eq_getElem (show j < labs.length by rw [labs_len]; exact hj)]
+    exact hreg hl
+  · -- the alias: `high`'s byte past the frame
+    simp only [entry, List.mem_singleton] at hp
+    subst hp
+    show env.base 0 + BitVec.ofInt 64 ((648 : Nat) : Int) = env.base 6 + BitVec.ofInt 64 0
+    rw [hreg (r := 0) rfl, hreg (r := 6) (b := off (rspOf m0) 8) (n := 1) rfl, BitVec.ofInt_natCast,
+      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, off]
+    show rspOf m0 - BitVec.ofNat 64 640 + BitVec.ofNat 64 648 = _
+    rw [BitVec.sub_eq_add_neg, BitVec.add_assoc, show -BitVec.ofNat 64 640 + BitVec.ofNat 64 648 = BitVec.ofNat 64 8 by
+      decide]
+  · -- the bounds
+    simp only [entry, Cut2.entry, bd0, List.mem_cons, List.mem_append, List.mem_map, List.mem_range,
+      List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | ⟨j, hj, rfl⟩
+    · show (g 41).toNat < 256
+      rw [show g 41 = BitVec.ofNat 64 high.toNat by rw [hg]; simp [gE]]
+      cases high <;> decide
+    · show (BinOp.apply .and .W64 (env.base (9 + j) + BitVec.ofInt 64 0) (BitVec.ofNat 64 31)).toNat < 1
+      have hjl : j < lcpi.length := hj
+      have hq := List.getElem_mem hjl
+      obtain ⟨hT, -, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2 flushesRodata (by simp)
+      have hal := (hT _ (lcpi_mem _ hq)).1.2
+      rw [lcpi_align _ hq] at hal
+      have hlab : ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[9 + j]? =
+          some ((Kraken.Labels.label! lcpi[j].1).toBitVec, 32) := by
+        rw [List.getElem?_append_right (by simp [capRegs]; omega), show 9 + j - ((frB 640 m0, 648) :: capRegs m0 cp).length =
+          j + 2 by simp [capRegs]; omega]
+        simp only [labRegs, List.getElem?_map]
+        rw [labs_lcpi j hj, List.getElem?_eq_getElem hjl]
+        rfl
+      rw [and31_toNat, hreg hlab, BitVec.ofInt_ofNat, BitVec.add_zero]
+      exact Nat.lt_one_iff.mpr hal
+  · -- the regions are not outer memory
+    rw [show (entry c).toCut.regions g = _ from entry_regs] at hr
+    match r, hr with
+    | 0, hr =>
+      cases hr
+      exact (frame_ok hC (frame_in hC hi).1 (frame_in hC hi).2).2.2
+    | j + 1, hr => exact (labOk_mine hC (hro _ (List.mem_of_getElem? hr)) hi).not_out hC
+
 end
 
 end
