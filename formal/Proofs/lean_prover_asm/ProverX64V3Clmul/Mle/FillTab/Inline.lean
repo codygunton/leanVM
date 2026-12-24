@@ -9,7 +9,7 @@ public meta import ProverX64V3Clmul.Mle.FillTab.Exec
 # `fill_eq_table`'s inline path (x86-64)
 
 With fewer than two tasks or threads (`AtDisp 271`), the dispatcher calls the trampoline itself on
-the tasks `[0, n)` (`inline_spec` under `fillTrampoline_spec`), then the tail (`tail_spec`):
+the tasks `[0, n)` (`inline_spec_alloc` under `fillTrampoline_alloc`), then the tail (`tail_spec`):
 `inline_path`.
 
 `AtDisp.claims` holds what both paths share after the claims: from the machine's memory `M1` at
@@ -143,7 +143,7 @@ theorem inline_path (hp : Placed code k)
     have := hpre.rsp16
     rw [hrsp1, hfb]
     omega
-  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off
+  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_alloc hpT hdk rt X.tbs X.off
     (S := Sc) (T := X.T) (by omega) y (addrOf vtLabel) X.cell (fun _ _ ↦ True)
   have hpreJ : ClaimPre Sc (fillJob y (addrOf vtLabel)) X.cell (FillInv y) (FillJ y) (fun _ _ ↦ True)
       ⟨0, (fillJob y (addrOf vtLabel)).tasks, X.w0⟩ st1.data :=
@@ -154,7 +154,7 @@ theorem inline_path (hp : Placed code k)
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1
   subst hpc1
-  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 htpos σc linesc d1
+  refine Eventually.bind (inline_spec_alloc hjob hdisp.pub.w0 htpos σc linesc d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1,
       fun p hp ↦ hp.elim (fun hJ ↦ h.offRt hpre (.inl hJ))
         fun hs ↦ h.offRt hpre (.inr (hpre.callee_scratchRet hrsp1 hT hs))⟩) fun st2 h2 ↦ ?_

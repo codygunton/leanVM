@@ -182,11 +182,6 @@ public theorem entry_writes : (∀ w ∈ wEntry.S2.mem, w.r = 0 ∧ w.off + w.n 
     ∀ w ∈ wEntry.S3.mem, w.r = 0 ∧ w.off + w.n ≤ 240 := by
   decide +kernel
 
-public theorem entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧
-    wEntry.S1.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
-
-
 /-! ## The tables' walks' facts -/
 
 /-- `low`'s `fill_eq_doubling(r, 10, low, 1024)`: RAX the block, the return slot written. -/
@@ -514,17 +509,10 @@ public theorem unlockFacts : wUnlock.S4.reg .rsp = some (.ptr 0 8) ∧
     ProverX64V3Clmul.Trace.writesIn [1] wUnlock.S4 = true := by
   decide +kernel
 
-/-! The blocks that call a stop entry, each walked to its call. -/
+/-! The blocks that call `handle_error` after a failed `malloc`, each walked to its call: `low`'s
+(445) and `high`'s (449). The other stop blocks are dead. -/
 
-sym_walk wStop55 := run code (jumpTable code) [] 55 stopS
-sym_walk wStop266 := run code (jumpTable code) [] 266 stopS
-sym_walk wStop328 := run code (jumpTable code) [] 328 stopS
-sym_walk wStop335 := run code (jumpTable code) [] 335 stopS
-sym_walk wStop343 := run code (jumpTable code) [] 343 stopS
-sym_walk wStop348 := run code (jumpTable code) [] 348 stopS
-sym_walk wStop384 := run code (jumpTable code) [] 384 stopS
 sym_walk wStop445 := run code (jumpTable code) [] 445 stopS
 sym_walk wStop449 := run code (jumpTable code) [] 449 stopS
-sym_walk wStop452 := run code (jumpTable code) [] 452 stopS
 
 end ProverX64V3Clmul.Mle.FillTab

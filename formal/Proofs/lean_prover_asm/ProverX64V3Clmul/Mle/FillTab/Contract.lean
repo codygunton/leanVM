@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Runtime.Publish
 public import ProverAsm.Runtime.Sites.FillEqTableSite
 public import ProverX64V3Clmul.Runtime.Live
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # `fill_eq_table`'s contract (x86-64)
@@ -202,9 +203,10 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
       (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
       NewLiveIn σ σ' X.T lines lines' []
 
-/-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
+/-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`, it returns
+as `FillTabPost` or stops on an allocation failure (`SpecOrAlloc`). -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines r, SpecOrStop (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
+  ∀ S σ lines r, ProverAsm.Statement.SpecOrAlloc (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
     (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
 
 end

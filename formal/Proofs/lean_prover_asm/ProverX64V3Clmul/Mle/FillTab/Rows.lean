@@ -7,7 +7,7 @@ public meta import ProverX64V3Clmul.Mle.FillTab.Exec
 /-!
 # `fill_eq_table`'s rows and `IN_TASK`'s address (x86-64)
 
-From the recursive call's return (`AtRows`): `TOPOLOGY` (`32T`, a stop when it is `0`), the rows
+From the recursive call's return (`AtRows`): `TOPOLOGY` (`32T`, not `0` as `1 ≤ T < 2^32`), the rows
 `R = min(H, max(⌈H / 32T⌉, 64))` by a 64- or a 32-bit `div`, the closure's words in the frame, the
 width `W = R · 1024`, the task count `⌈2^n / W⌉` by a second `div`, and `__tls_get_addr` on
 `IN_TASK`'s `tls_index` (`rows_spec`), to `AtTask`: the frame holds the dispatch's fifteen words of
@@ -137,33 +137,6 @@ theorem eq0_apply {x : Nat} (hx : x < 2 ^ 64) :
 
 end
 
-/-! ## A stop from the frame -/
-
-public section
-
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
-  {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
-
-/-- **A block that calls a stop entry**, reached from the frame (RSP `F`), memory mapped as at a
-state of the run. -/
-theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
-    (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
-    (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩]) (hl : l ∈ stopEntries)
-    (hmid : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = fb m0 + 8#64)
-    (hk : Kept m.dmem st.data.dmem) : Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
-  obtain ⟨hS, -, hR, hR8, hfb, -⟩ := hpre.geo
-  unfold levelBytes at hS
-  have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
-  have hr : reg st.data .rsp - 8#64 = fb m0 := by rw [hrsp, BitVec.add_sub_cancel]
-  have hmap : Mapped st.data.dmem (fb m0) 8 :=
-    EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid.fb_mapped hpre i hi)) le_rfl (by omega)
-      (by rw [hfb]; omega)
-  rw [← hr] at hmap
-  exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h
-
-end
-
 /-! ## Tables across memory that agrees on them -/
 
 public section
@@ -187,9 +160,10 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
-/-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, a stop or
-`AtTask`. -/
-theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
+/-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, `AtTask`;
+the divisions' panics are dead. `hT32` is TEMPORARY: `TopologyAt`'s `T < 2 ^ 32` (b-topo32
+3e6cc7daff); at that merge it is deleted for `hmid.disp.pub.topo.lt`. -/
+theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb) (hT32 : X.T < 2 ^ 32)
     (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {st : MachineState} (h : AtRows k rt S σ X lines r m0 σc linesc lo hi st)
@@ -278,11 +252,6 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have hwidthE : ∀ (_ : 0 < Tp), widthS.eval env = BitVec.ofNat 64 W := fun hT0 ↦ by
     show BinOp.apply .mul .W64 (rowsS.eval env) (env.load 0 64 8) = _
     rw [hrowsE hT0, hLL, Pool.FillEq.mul_apply]
-  have hrsp8 : ∀ {S' : SState} {m : MachineData}, Match env S' m → S'.reg .rsp = some (.ptr 0 8) →
-      reg m .rsp = fb m0 + 8#64 := fun {S' m} hm hs ↦ by
-    show m.regs.get64 .rsp = _
-    rw [hm.regs _ _ hs]
-    rfl
   -- `__tls_get_addr`'s call, on either path: `AtTask` after it.
   have tlsLeaf : ∀ S' ∈ [wTlsAA.S0, wTlsAB.S0], ∀ st' : MachineState, Match env S' st'.data →
       st'.pc = Kraken.label! "__tls_get_addr@PLT" → retOf st'.data = Host.addrOf (k + 145) →
@@ -414,11 +383,19 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       st'.pc = Host.addrOf (k + i) → Match env S0 st'.data →
       Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st' := by
     intro i S0 hw hT0 st' hpc hm
-    obtain ⟨hax2, hcx2, hdx2, hax1, hcx1, hdx1, hsp0, -⟩ := rowsABFacts
+    obtain ⟨hax2, hcx2, hdx2, hax1, hcx1, hdx1, -⟩ := rowsABFacts
     refine walk_then hp (hw.trans wRowsA) hwf (by simp [AllOf, Stop.RetOk]) hpc hm
-      ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
-    · -- A zero width: `panic`.
-      exact stop_at hp wStop343 (by simp [stopEntries]) hmid hpre hpc3 (hrsp8 hm3 hsp0) (hm3.kept_ro hwf)
+      ⟨fun _ ⟨_, hc3, _⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+    · -- A zero width's `panic`: dead, as `0 < W`.
+      exfalso
+      obtain ⟨hc1, -⟩ := hc3
+      change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (widthS.eval env) (widthS.eval env))
+        (BitVec.ofNat 64 0) = true at hc1
+      rw [hwidthE hT0] at hc1
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self] at hc1
+      rw [eq0_apply hW64] at hc1
+      have := of_decide_eq_true hc1
+      omega
     · -- `len` and the width below `2^32`: a 32-bit `div`.
       obtain ⟨hc1, -⟩ := hc3
       change CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (env.regs .rbx)
@@ -470,7 +447,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
         (if CmpOp.apply .ult .W64 (env.vars 3) (BitVec.ofNat 64 1) then BitVec.ofNat 64 1
           else BitVec.ofNat 64 0) = _
       rw [hv2, hv3, cnt_apply (by omega) hWpos]
-  obtain ⟨hax3, hcx3, hdx3, hax2, hcx2, hdx2, hsp0, hsp1⟩ := rowsFacts
+  obtain ⟨hax3, hcx3, hdx3, hax2, hcx2, hdx2, -⟩ := rowsFacts
   have hTp0 : ∀ {c : SBool}, c = .cmp .eq .W64 topoTS (.lit 0) → c.eval env = false → 0 < Tp :=
     fun {c} hc h ↦ by
       subst hc
@@ -479,7 +456,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       have := of_decide_eq_false h
       omega
   refine walk_then hp wRows hwf (by simp [AllOf, Stop.RetOk]) h.pc hm0
-    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
+    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
       fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · -- `TOPOLOGY` uninitialized: it is.
     obtain ⟨hc1, -⟩ := hc
@@ -487,8 +464,14 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       (BitVec.ofNat 64 0)) = true at hc1
     rw [hL16] at hc1
     exact absurd hc1 (by decide)
-  · -- No thread: a division by zero.
-    exact stop_at hp wStop452 (by simp [stopEntries]) hmid hpre hpc1 (hrsp8 hm1 hsp1) (hm1.kept_ro hwf)
+  · -- The division by `32 T = 0`: dead, as `1 ≤ T < 2^32`.
+    exfalso
+    obtain ⟨hc1, -⟩ := hc
+    change CmpOp.apply .eq .W64 (topoTS.eval env) (BitVec.ofNat 64 0) = true at hc1
+    rw [htS, eq0_apply hTp64] at hc1
+    have h0 := of_decide_eq_true hc1
+    rw [hTp, Nat.mod_eq_of_lt (by omega : 32 * (eff + perf) < 2 ^ 64)] at h0
+    omega
   · -- `H` and `32T` below `2^32`: a 32-bit `div`.
     obtain ⟨hc1, hc2, -⟩ := hc
     have hT0 := hTp0 rfl hc2

@@ -373,7 +373,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   refine Eventually.bind (hFill (S - 304) σ2 linesc (pt.drop (lvOf pt)) d6 hpre6) fun st7 h7 ↦ ?_
   rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop7
   swap
-  · exact .done _ (hR _ hstop7)
+  · exact .done _ (hR _ (ProverAsm.Statement.atStop_of_atAllocFailure hstop7))
   obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
   have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 (fun q hq ↦ by
       rcases hq with hq | hq | hq

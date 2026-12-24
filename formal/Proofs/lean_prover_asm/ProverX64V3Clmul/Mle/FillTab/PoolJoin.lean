@@ -9,8 +9,8 @@ public meta import ProverX64V3Clmul.Mle.FillTab.Exec
 
 `pool_path`: from `POOL`'s test (directive 159, `AtDisp`) with two tasks and two threads, the lock
 and the job's words (`pool_lock`), the wake loop (`pool_wake`), `drain(pool)` (directive 199) under
-the pool's contract for race-free jobs (`DrainSpecRaceFree`, the trampoline's contract
-`fillTrampoline_spec`), then the join: `entry`'s read (202), `CLOSED` set (204; the `Pool` as
+the pool's contract for race-free jobs stopping only on an allocation failure (`DrainStopsAlloc`,
+the trampoline's contract `fillTrampoline_alloc`), then the join: `entry`'s read (202), `CLOSED` set (204; the `Pool` as
 `JoinAt` gives it, so the `cmpxchg` succeeds and `exited` is the joined count `0`), both locks taken
 and released without a wake and no payload (220), to the frees (278), and `claims_tail` to `Goal`.
 -/
@@ -31,7 +31,7 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Dis
 
 /-- **The pool's path**: from `POOL`'s test with two tasks and two threads, to `Goal`. -/
 theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
-    (hdk : DfKept) (hfree : FreeSpec rt Sc) {Sd Sw : Nat} (hd : DrainSpecRaceFree rt Sd X.cell X.off)
+    (hdk : DfKept) (hfree : FreeSpec rt Sc) {Sd Sw : Nat} (hd : DrainStopsAlloc rt Sd X.cell X.off)
     (hSd : Sd + drainFrame ≤ Sc) (h24 : 24 ≤ Sd) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {R : Nat} {dz : DataMem} {st : MachineState} (hT : 2 ≤ X.T)
@@ -122,8 +122,8 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       M1.get? q = dz.get? q := fun q hs hnp hqi ↦ hM1.agree q hqi (hnPB q hs hnp)
   have hkd1 : Kept dz M1 := hM1.kept
   -- `drain`'s precondition.
-  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_spec hpT hdk rt X.tbs X.off
-    (S := Sd) (T := X.T) h24 y (addrOf vtLabel) X.cell (fun _ _ ↦ True)
+  have hjob := (ProverX64V3Clmul.Pool.FillEq.fillTrampoline_alloc hpT hdk rt X.tbs X.off
+    (S := Sd) (T := X.T) h24 y (addrOf vtLabel) X.cell (fun _ _ ↦ True)).jobSpec
   have he := fill_commute fieldMul hok hcell
   have hscD : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q := fun hq ↦
     hpre.callee_scratchRet hrspm hTd hq
@@ -188,7 +188,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       ∀ p, scratchRet m (Sd + drainFrame) p → ¬ FillJ y p :=
     ⟨hDP, hinv1, allReady_true _ _ _ _, heapPre_nil, hrt1, htls1,
       fun q hq ↦ h.offRt hpre (hq.imp_right hscD), fun q hq ↦ h.stack_not_J hpre hrspm hTd hq⟩
-  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
+  have hspec := hd.1 X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
     (hjob.in _) (fun _ _ _ ↦ rfl) (fill_confined fieldMul hok hcell) (fill_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (fill_raceFree hok) (fun _ h ↦ h.elim)
     he.upTo m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,

@@ -11,8 +11,8 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Proof
 
 `eq_table_spec`: `eq_table` meets `EqTableSpec`, given `fill_eq_table`'s contract (`FillTabSpec`)
 and `malloc`'s. The run: the entry's pushes (`wEntry`, the frame `F` 64 below the entry's RSP), the
-check `n & 63 < 59` (else `capacity_overflow`), `malloc(24 · 2^n)` from `m1`, the null check (else
-`handle_error`, `wAlloc`), `fill_eq_table(r, n, buf, 2^n)` from `m3`, and the `Vec`'s stores, the
+check `n & 63 < 59` (`capacity_overflow` dead: `EqTabPre.len`), `malloc(24 · 2^n)` from `m1`, the
+null check (else `handle_error`, an allocation failure, `wAlloc`), `fill_eq_table(r, n, buf, 2^n)` from `m3`, and the `Vec`'s stores, the
 pops and `ret` (`wExit`) from `m4`.
 
 The runtime goes `σ` (entry) to `σ1` (`malloc`, which hands `buf` out) to `σ2` (`fill_eq_table`,
@@ -90,19 +90,19 @@ theorem RtPre.of_frame_below {S T d : Nat} (h : RtPre rt S σ m0) (hf : Frame rt
 
 end
 
-/-! ## A call of a stop entry -/
+/-! ## A call that ends the run -/
 
 public section
 
 variable [Host] {k : Nat}
 
-/-- **A walk to a call of a stop entry** ends at the stop. -/
+/-- **A walk to a call of `l`** ends at `l`'s entry. -/
 theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
-    (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, st.pc = Kraken.label! l → R st) : Eventually (step1 Host.exe) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -119,7 +119,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
         rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel], trivial⟩
       trivial trivial trivial
   exact walk_then hp hw hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
-    ⟨fun st' h ↦ .done _ (hR _ (h.2.2.call_stop fun st hpc ↦ ⟨l, hl, hpc⟩)), trivial⟩
+    ⟨fun st' h ↦ .done _ (h.2.2.call_stop hR), trivial⟩
 
 end
 
@@ -134,7 +134,7 @@ theorem nS_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.regs .rdx = BitVe
     (hn : n < 64) : nS.eval env = BitVec.ofNat 64 n :=
   ProverX64V3Clmul.Mle.EqTabSer.nS_eval h hn
 
-/-- **`eq_table` meets its contract**, or stops. -/
+/-- **`eq_table` meets its contract**, or stops on an allocation failure. -/
 theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : FillTabSpec rt Sc X) :
     EqTableSpec rt Sc X := by
   intro S σ lines D r m0 hpre
@@ -204,15 +204,15 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       Nat.zero_add, hGw.byte hi]
     rw [Sym.eval, Sym.byteOf, Nat.pow_mul]
   refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
-    ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
+    ⟨fun st1 h ↦ ?_, fun _ h ↦ ?_, trivial⟩
   rotate_left
-  · -- `n & 63 ≥ 59`: `capacity_overflow`.
-    obtain ⟨hm1, -, hpc1⟩ := h
-    have hsp : reg st1.data .rsp = F + 8#64 := hm1.regs _ _ entryCap
-    refine stop_of_walk hp wCap (by simp [stopEntries]) hpc1 ?_ ?_ fun st h ↦ .inr h
-    · rw [hsp, BitVec.add_sub_cancel]
-      exact Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) (hm1.kept_ro hwf0)
-    · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
+  · -- `n & 63 ≥ 59`'s `capacity_overflow`: dead, as `n < 59`.
+    exfalso
+    obtain ⟨-, ⟨hc, -⟩, -⟩ := h
+    change CmpOp.apply .ult .W64 (nS.eval env0) (BitVec.ofNat 64 59) = false at hc
+    rw [nS_eval hpre.rdx (by omega), ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide)] at hc
+    simp only [decide_eq_false_iff_not] at hc
+    exact hc hn
   -- `malloc(24 · 2^n)` from `m1`, RSP the frame's base.
   obtain ⟨hm1, hc1, hpc1⟩ := h
   obtain ⟨hmem1, hsp1, hdi1, hbx1, hbp1, h141, h151⟩ := entryMalloc
@@ -284,7 +284,8 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   · -- `malloc` failed: `handle_error`.
     obtain ⟨hm3, -, hpc3⟩ := h
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine stop_of_walk hp wErr (by simp [stopEntries]) hpc3 ?_ ?_ fun st h ↦ .inr h
+    refine stop_of_walk hp wErr hpc3 ?_ ?_
+      fun st h ↦ .inr ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) k02)
         (hm3.kept_ro hwf2)

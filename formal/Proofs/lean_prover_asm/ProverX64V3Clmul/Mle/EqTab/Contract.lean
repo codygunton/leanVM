@@ -10,9 +10,9 @@ public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTable
 `eq_table(r) -> Vec<F192>` (`primitives::multilinear`, the parallel table): the `Vec`'s 24 bytes
 `out` at RDI, `r` at RSI with its length `n` in RDX. It allocates `24 · 2^n` bytes by `malloc`
 through its GOT slot, fills them by `fill_eq_table(r, buf)` (`FillTab.FillTabSpec`), then writes
-`(capacity, pointer, length) = (2^n, buf, 2^n)` at `out`. Its panics (`capacity_overflow` for
-`n & 63 ≥ 59`, `handle_error` when `malloc` fails, `fill_eq_table`'s) are stop entries, so the
-contract is a `SpecOrStop`.
+`(capacity, pointer, length) = (2^n, buf, 2^n)` at `out`. It stops only on an allocation failure
+(`SpecOrAlloc`): `handle_error` when `malloc` fails, or `fill_eq_table`'s; `capacity_overflow`, for
+`n & 63 ≥ 59`, is dead below `n < 59`.
 
 `EqTabPre rt S Sc σ X lines D r`: the runtime's precondition with `S` bytes below the entry's RSP,
 `64` for the function's own frame and `fill_eq_table`'s (`FillTab.stackFor`) below; RSP `8` modulo
@@ -90,9 +90,9 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
       NewLiveIn σ σ' X.T lines lines' [(buf, 24 * N)]
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes
-`D` the dispatch may write, and `r`. -/
+`D` the dispatch may write, and `r`, it returns as `EqTabPost` or stops on an allocation failure. -/
 def EqTableSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines D r, SpecOrStop (Kraken.label! Field.MultilinearEqTable.entryLabel)
+  ∀ S σ lines D r, ProverAsm.Statement.SpecOrAlloc (Kraken.label! Field.MultilinearEqTable.entryLabel)
     (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X lines D r)
 
 end

@@ -411,7 +411,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     disp := hdisp3
     stack := fun q hq hs ↦ hpre.stack q (hstk3 q hq) ((hsh3 q).mp hs) }
   refine call_leafS hpc3 (hfill S' σ1 lines r) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
-    fun st h ↦ .done _ (.inr h)
+    fun st h ↦ .done _ (.inr (ProverAsm.Statement.atStop_of_atAllocFailure h))
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
   obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4, hnew24⟩ := hpost4
