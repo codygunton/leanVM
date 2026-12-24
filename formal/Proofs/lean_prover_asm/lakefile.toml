@@ -84,6 +84,7 @@ defaultTargets = [
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirPcsOpen",
   "ProverAsmWhirRecDrain",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
@@ -785,3 +786,9 @@ globs = ["ProverAsm.Bus.X64.VFold.+"]
 name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
+
+# `lean_vm_core::pcs::open`'s machine code against `PcsOpenSpec` (`ProverAsm/Whir/X64/PcsOpen*`).
+[[lean_lib]]
+name = "ProverAsmWhirPcsOpen"
+roots = []
+globs = ["ProverAsm.Whir.X64.PcsOpen.+"]
