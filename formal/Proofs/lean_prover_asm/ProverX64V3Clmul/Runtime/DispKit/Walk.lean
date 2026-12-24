@@ -15,6 +15,13 @@ The conditions are the ones the three dispatches' code tests, in the walks' regi
 (`lockBad`: region `1` `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool`), the join's
 `CLOSED` loop (`closeBad`: region `0` the `Pool`) and the locks' release (`unlockBad`: region `2`
 the `Pool`, `3` `GLOBAL_PANIC_COUNT`).
+
+The dispatch's stop calls are on these slow paths, so a site's cuts end its walks there and the
+checks refute them: `Result::unwrap_failed` on the dispatch lock poisoned (`cPoison 3 540`, the
+lock's walk) and on the panic lock poisoned (`cPoison 2 548`, the release's), `slice_index_fail`
+with no worker (`cLen0`, the lock's), `resume_unwind` of a worker's payload (`cNp` false, the
+release's, also past the dispatch lock's contended wake `cL2`). For `SET`'s fill these are
+directives 503, 534, 511 and 388.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -45,10 +52,13 @@ def cOnce : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 1 8 4) (.load 1 
 /-- The dispatch lock's `cmpxchg` succeeded (region `3` the `Pool`). -/
 def cLock : SBool := .cmp .eq .W32 (.lit 0) (.load 3 536 4)
 
+/-- No panic in progress (region `r` `GLOBAL_PANIC_COUNT`). -/
+def cGpc0 (r : Nat) : SBool :=
+  .cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load r 0 8) (.lit 1))
+    (.bin .shl .W64 (.load r 0 8) (.lit 1))) (.lit 0)
+
 /-- A panic in progress (region `r` `GLOBAL_PANIC_COUNT`). -/
-def cGpc (r : Nat) : SBool :=
-  (SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load r 0 8) (.lit 1))
-    (.bin .shl .W64 (.load r 0 8) (.lit 1))) (.lit 0)).not
+def cGpc (r : Nat) : SBool := (cGpc0 r).not
 
 /-- A lock poisoned: the byte at region `r`'s `o`. -/
 def cPoison (r o : Nat) : SBool :=
@@ -87,9 +97,11 @@ def cL2 : SBool := .cmp .eq .W32 (.load 2 536 4) (.lit 2)
 def cNp : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 2 552 8) (.load 2 552 8)) (.lit 0)
 
 /-- The locks' release's slow paths (region `2` the `Pool`, `3` `GLOBAL_PANIC_COUNT`): a panic, the
-panic lock poisoned or taken, the dispatch lock contended, a payload (the test either way round). -/
+panic lock poisoned or taken, the dispatch lock contended, a payload (the panic's and the payload's
+tests either way round). -/
 def unlockBad : List (SBool × Bool) :=
-  [(cGpc 3, true), (cPoison 2 548, true), (cPl, false), (cL2, true), (cNp, false), (cNp.not, true)]
+  [(cGpc 3, true), (cPoison 2 548, true), (cPl, false), (cL2, true), (cNp, false), (cNp.not, true),
+    (cGpc0 3, false)]
 
 end
 
