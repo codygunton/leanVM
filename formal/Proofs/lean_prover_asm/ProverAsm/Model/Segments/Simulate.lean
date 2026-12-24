@@ -349,16 +349,17 @@ end SimS
 
 /-! ## The interpreter simulates itself -/
 
-section Pieces
+/-! The tactic `sim`, scoped to `SimTac` so that `sim` stays an identifier elsewhere; a file that
+simulates more of the interpreter opens it and extends `sim_step` with its own rules. Its rules name
+the simulation `hS`. -/
 
-variable [Machine M] [Machine N] {Esc : N → Prop} {R : M → N → Prop} (hS : Simulates Esc R)
-include hS
+namespace SimTac
 
 /-- One step of `sim`: a primitive, a combinator, a split, or a result's relation. -/
-local syntax "sim_step" : tactic
+scoped syntax "sim_step" : tactic
 
 set_option hygiene false in
-local macro_rules | `(tactic| sim_step) => `(tactic| first
+scoped macro_rules | `(tactic| sim_step) => `(tactic| first
   | (intro _ _ h; subst h)
   | dsimp only [Run.shift_pc, Run.shift_fp, Run.shift_nextFree, Run.shift_streams]
   | split
@@ -388,7 +389,17 @@ local macro_rules | `(tactic| sim_step) => `(tactic| first
   | with_reducible rfl)
 
 /-- Close a goal `SimS Esc R Q x y` by the computations' common structure. -/
-local macro "sim" : tactic => `(tactic| repeat' sim_step)
+scoped macro "sim" : tactic => `(tactic| repeat' sim_step)
+
+
+end SimTac
+
+open scoped SimTac
+
+section Pieces
+
+variable [Machine M] [Machine N] {Esc : N → Prop} {R : M → N → Prop} (hS : Simulates Esc R)
+include hS
 
 theorem putCountedS_sim (c : Nat) (v : E) :
     SimS Esc R Eq (putCountedS c v : MachineM M Unit) (putCountedS c v) := by
