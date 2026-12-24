@@ -35,11 +35,12 @@ The contract is `RowSpec` (`Arith/Pieces.lean`).
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
+open ProverAsm.Runtime.X64.GrowOneCopies (fixupGrowOneSym)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Hints (GPow)
-open ProverX64V3Clmul.Execute.SegWalk.RowKit (fixupGrowOneSym)
 
 @[expose] public section
 

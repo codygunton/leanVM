@@ -47,6 +47,9 @@ abbrev L : Nat := r.xT.chunks.length
 /-- A chunk's block, `2^14` rows. -/
 abbrev cb : Nat := chunkRows * rowBytes r.t
 
+/-- A chunk's block is not empty (`malloc`'s request). -/
+theorem cb_pos : 0 < r.cb := Nat.mul_pos (by decide) (rowBytes_bounds r.t).1
+
 /-- The table's chunks' blocks at the drain's end. -/
 abbrev cBk : List Region := r.xT.chunks.flatMap fun ch ↦ ch.1.block (rowBytes r.t)
 

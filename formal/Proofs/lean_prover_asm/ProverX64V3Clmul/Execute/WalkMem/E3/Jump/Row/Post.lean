@@ -26,7 +26,7 @@ open LeanVM.Semantics (LeanIsaInstruction)
 open ProverAsm.Model.Execute (emitOf Mem maxCells)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 
 @[expose] public section
 

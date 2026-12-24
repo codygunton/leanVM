@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3.Jump
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 
 @[expose] public section
 

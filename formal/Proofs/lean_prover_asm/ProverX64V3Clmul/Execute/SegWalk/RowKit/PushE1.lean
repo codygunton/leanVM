@@ -171,7 +171,7 @@ theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
     rw [BitVec.toNat_ofNat, r.Tok.hrb, Nat.mod_eq_of_lt (by have := (rowBytes_bounds r.T.t).2; omega)]
   have hspec := specOrStop_of (hM σ1)
   refine callRt P (by rw [hrs]; rfl) hA hm hpc rfl hcall hspec
-    ⟨H0.rtPre P hb hr1, hm.df.trans hdf⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
+    ⟨H0.rtPre P hb hr1, by rw [hrdi1]; exact r.cb_pos, hm.df.trans hdf⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
     W.hb_drainedC (by decide) rfl
     fun st2 hq ↦ ⟨fresh2_none (by simp [mretCut, mkCut, rs0]),
       fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod, fun hp0 ↦ ?_⟩
@@ -184,10 +184,10 @@ theorem drained_mret (P : r.Loc) (hTr : r.T = T) (W : DW T)
   · obtain ⟨⟨σ', hal⟩, -⟩ := hq
     have h48 : gC [] [(.rax, 48)] [] E st2.data 48 = reg st2.data .rax := by simp [gC]
     rw [h48] at hp0 ⊢
-    rcases hal.2 with ⟨h0, -⟩ | ⟨-, hd, -, hl⟩
+    rcases hal.2.1 with ⟨h0, -⟩ | ⟨-, hd, -, hl⟩
     · exact absurd h0 hp0
     rw [hrdi1] at hd hl
-    refine ⟨b, σ', hb, Push.malloc P hb H0 hr1 hal.1 hd hl (Nat.mul_pos (by decide) (rowBytes_bounds r.t).1), ?_⟩
+    refine ⟨b, σ', hb, Push.malloc P hb H0 hr1 hal.1 hd hl r.cb_pos, ?_⟩
     refine rowTableAt_agree (t := r.t) hTa fun p hp ↦ hal.1.2.2.2.1 p fun hc ↦ ?_
     obtain ⟨n1, n2, n3⟩ := H0.stable P hb hr1 hp
     rcases hc with h | h | h | h

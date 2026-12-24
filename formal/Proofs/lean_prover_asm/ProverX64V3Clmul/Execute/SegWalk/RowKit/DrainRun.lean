@@ -12,6 +12,8 @@ in `grow_one<Fixup>`. The loop is an induction on the pending counts left, `P0.s
 
 namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 
+open ProverAsm.Runtime.X64.GrowOneCopies (fixupGrowOneSym)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)

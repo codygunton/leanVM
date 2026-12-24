@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 
 @[expose] public section
 

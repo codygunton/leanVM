@@ -109,8 +109,8 @@ def Consts [Kraken.Labels] (c : OpCtx) : Prop :=
 
 /-- **`KECCAK`'s precondition** at its entry `c.m0`: an op handler's (`OpPre`, with RAX plus RCX
 the op's address, `OpRegs.q`); the op's fields (`KeccakAt`); R15 `free`'s address; the frame's
-words (`Frame`); `keccak_steps` (`LanesPre`); the read-only data (`Consts`); what
-`ExecError::new` reads off the blocks the run writes (`readsOff`). -/
+words (`Frame`); `keccak_steps` (`LanesPre`); the read-only data (`Consts`), off the blocks the
+run writes (`constsOff`); what `ExecError::new` reads off them (`readsOff`). -/
 structure Pre [Kraken.Labels] (c : OpCtx) (mo : Vector Nat 4) (tail b8 cap out : Nat)
     (x : Vector Nat 2) (flags : KeccakFlags) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) : Prop extends OpPre c where
@@ -125,6 +125,11 @@ structure Pre [Kraken.Labels] (c : OpCtx) (mo : Vector Nat 4) (tail b8 cap out :
   /-- What `ExecError::new` reads lies off `keccak_steps`' 24 bytes, the rows' blocks and
   `keccak_steps`' block, which the run before an error exit may write. -/
   readsOff : ReadsOff c.toHCtx ((la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes)
+  /-- The read-only data lies off `keccak_steps`' 24 bytes, the rows' blocks and `keccak_steps`'
+  block, which the run before the rounds may write: the round constants are still there when the
+  rounds read them. -/
+  constsOff : ∀ o ∈ WalkMem.keccakRoLabels, ∀ b ∈ (la, 24) :: rowBlocks c.rs ++ hk.block lanesBytes,
+    Apart (addrOf o.1) o.2 b.1 b.2
 
 /-- The frame's ranges `(offset, bytes)` the handler writes, itself or through its callees'
 results: its scratch (`24` to `472`; the rounds' state at `184` to `464`, its spills at `472`,

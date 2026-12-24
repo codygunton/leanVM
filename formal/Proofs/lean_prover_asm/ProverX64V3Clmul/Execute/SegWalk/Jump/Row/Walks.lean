@@ -35,6 +35,8 @@ chunk's header R13, its length R14. A row is 24 bytes (`Drow`), table `4`'s at `
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Jump.Row
 
+open ProverAsm.Runtime.X64.GrowOneCopies (drowGrowOneSym)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment
 open ProverX64V3Clmul.Execute.SegWalk.RowKit

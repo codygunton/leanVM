@@ -272,7 +272,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
   have cr3 := cr2.call (P := []) (O := []) (N := h.blocks (tAt 0)) (Q := []) C ersp2 hrt
     (fun q hq ↦ .inl ⟨hinR q hq, hown q ⟨_, List.mem_singleton_self _, hq⟩⟩) (by simp) hlive
     (by simpa using hswap) (.inr fun b hb ↦ handed_mono (hhand b hb) fun _ h ↦ h.elim) hdj.2
-    fun b hb ↦ LogMissProof.blocks_pos hgp hinv hb
+    fun b hb ↦ hgp.blocks_pos hinv hb
   simp only [List.nil_append, List.append_nil] at cr3
   have hslot3 : WordAt st3.data.dmem c.slot 8 0 := hslot2.of_agree fun i hi ↦
     cr2.agree_g C ersp2 hrt (.inl (inRange_off0 hi)) fun hq ↦ by

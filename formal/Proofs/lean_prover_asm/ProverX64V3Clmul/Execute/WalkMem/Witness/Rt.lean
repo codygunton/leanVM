@@ -9,8 +9,8 @@ public import ProverAsm.Runtime.LibcWitness.Heap
 `wm`: RSP at `0x80000008` (`8` modulo `16`, the stack below it), RDI the result, RSI the plan, RDX
 the `Mem`, RCX the `Run`, R8 the `Vec<Lanes>`, R9 the stop; memory `wmem`.
 
-`wσ`: the witness runtime's state (`LibcWitness.wrt`): it owns its reserved bytes (`Rsv`) and the
-heap but the eleven live blocks `wBl`; the bump value is past them (`heapInv`). `rtPre`: the
+`wσ`: the witness runtime's state (`LibcWitness.wrt`): it owns the heap but the eleven live blocks
+`wBl`; the bump value is past them (`heapInv`). `rtPre`: the
 runtime's precondition for any stack of at most `0x40000000 - 8` bytes.
 -/
 
@@ -51,14 +51,13 @@ theorem wm_dmem : wm.dmem = wmem := rfl
 def InBlk (p : BitVec 64) : Prop :=
   ∃ k < 11, blkAddr k ≤ p.toNat ∧ p.toNat < blkAddr k + blkSize k
 
-/-- **The runtime's state**: its reserved bytes, the heap but the live blocks; the live blocks
-`wBl`. -/
+/-- **The runtime's state**: the heap but the live blocks; the live blocks `wBl`. -/
 def wσ : RtState :=
-  ⟨fun p ↦ Rsv p ∨ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p), wBl⟩
+  ⟨fun p ↦ 0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p, wBl⟩
 
-/-- The runtime owns only its reserved bytes and the heap. -/
+/-- The runtime owns only heap bytes. -/
 theorem own_toNat {p : BitVec 64} (h : wσ.own p) :
-    p.toNat < 0x9298 ∨ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p) := h
+    p.toNat < 0x9298 ∨ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000 ∧ ¬ InBlk p) := .inr h
 
 theorem inBlk_of_wBl {b : Region} (hb : b ∈ wBl) {i : Nat} (hi : i < b.2) :
     InBlk (b.1 + BitVec.ofNat 64 i) := by
@@ -95,13 +94,13 @@ theorem toNat_rsvAdd {b : BitVec 64} {i : Nat} (hb : b.toNat + i < 2 ^ 64) :
 /-- **The heap with the eleven blocks live.** -/
 theorem heapInv : HeapInv wσ wmem heapTop := by
   refine ⟨heapWord (o := 0) (by decide) (by decide) (by decide) (by decide), by decide, by decide,
-    by decide, fun i hi ↦ .inr ?_, fun p h1 h2 ↦ ?_, fun b hb ↦ ?_, ?_⟩
+    by decide, fun i hi ↦ ?_, fun p h1 h2 ↦ ?_, fun b hb ↦ ?_⟩
   · have e : (bumpW + BitVec.ofNat 64 i).toNat = 0x10000000 + i := by
       rw [toNat_rsvAdd (by simp [bumpW, bumpAddr]; omega)]; rfl
     exact ⟨by omega, by omega, not_inBlk (by rw [e]; omega)⟩
   · have h1' : heapTop ≤ p.toNat := h1
     have h2' : p.toNat < 0x20000000 := h2
-    exact ⟨.inr ⟨by simp only [heapTop] at h1'; omega, h2', not_inBlk (.inr h1')⟩, by
+    exact ⟨⟨by simp only [heapTop] at h1'; omega, h2', not_inBlk (.inr h1')⟩, by
       rw [wmem_get]; rfl⟩
   · obtain ⟨k, hk, rfl⟩ := mem_wBl hb
     have hs := blkSize_le hk
@@ -109,7 +108,7 @@ theorem heapInv : HeapInv wσ wmem heapTop := by
       simp only [A, blkAddr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
     refine ⟨by simp only [A, blkAddr, BitVec.toNat_ofNat, heapStart]; omega,
       by simp only [A, blkAddr, BitVec.toNat_ofNat, heapTop]; omega,
-      heapWord e (by omega) (lt_of_le_of_lt hs.2 (by decide)) fun i hi ↦ ?_, fun i hi ↦ .inr ?_⟩
+      heapWord e (by omega) (lt_of_le_of_lt hs.2 (by decide)) fun i hi ↦ ?_, fun i hi ↦ ?_⟩
     · unfold heapByte
       rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
         ite_eq_left (by omega),
@@ -119,31 +118,14 @@ theorem heapInv : HeapInv wσ wmem heapTop := by
         rw [toNat_rsvAdd (by rw [e]; omega), e]; simp only [blkAddr]; omega
       refine ⟨by rw [e']; simp only [blkAddr]; omega, by rw [e']; simp only [blkAddr]; omega,
         not_inBlk_hdr hk (by rw [e']; omega) (by rw [e']; simp only [blkAddr]; omega)⟩
-  · have rsv : ∀ a : BitVec 64, ∀ n i : Nat, a.toNat + n ≤ 0x9298 → i < n →
-        wσ.own (a + BitVec.ofNat 64 i) ∧ (wmem.get? (a + BitVec.ofNat 64 i)).isSome :=
-      fun a n i h hi ↦ ⟨.inl (by unfold Rsv; rw [toNat_rsvAdd (by omega)]; omega),
-        by rw [wmem_get]; rfl⟩
-    have ht : (topoW + 16#64).toNat = 0x8010 := by decide
-    refine ⟨fun i hi ↦ rsv _ 24 i (by decide) hi,
-      .inl ⟨1, wordAt_wmem (by rw [ht]; decide) (by decide) fun i hi ↦ ?_, by decide⟩,
-      fun i hi ↦ rsv _ 16 i (by decide) hi, fun _ i hi ↦ rsv _ areaBytes i (by decide) hi⟩
-    rw [ht, byteAt_rsv (by omega)]
-    have : i < 4 := hi
-    match i, this with
-    | 0, _ | 1, _ | 2, _ | 3, _ => decide
 
 /-- The live blocks are apart from the runtime's memory and from each other, and mapped. -/
 theorem liveApart : LiveApart wσ wmem := by
   refine ⟨fun b hb i hi ho ↦ ?_, by unfold LiveDisjoint wσ wBl Apart; decide, fun b hb ↦ ?_⟩
   · have hin := inBlk_of_wBl hb hi
-    rcases ho with ho | ⟨-, -, hn⟩
-    · obtain ⟨k, hk, h1, -⟩ := hin
-      unfold Rsv at ho
-      simp only [blkAddr] at h1
-      omega
-    · exact hn hin
+    exact ho.2.2 hin
   · obtain ⟨k, hk, rfl⟩ := mem_wBl hb
-    have := blkSize_le hk
+    have hs := blkSize_le hk
     have e : (A (blkAddr k)).toNat = blkAddr k := toNat_A (by simp only [blkAddr]; omega)
     exact ⟨wmem_mapped _ _, by unfold NoWrap; rw [e]; simp only [blkAddr]; omega, by
       intro h
@@ -151,11 +133,11 @@ theorem liveApart : LiveApart wσ wmem := by
       have h0 : (0 : BitVec 64).toNat = 0 := rfl
       rw [e] at h'
       simp only [blkAddr] at h'
-      omega, by omega⟩
+      omega, by omega, hs.1, by rw [e]; simp only [blkAddr]; omega⟩
 
 /-- The GOT's slots, `runtimeSyms` in order. -/
 theorem runtimeSyms_idx : ∀ l ∈ runtimeSyms,
-    runtimeSyms.idxOf l < 12 ∧ runtimeSyms.getD (runtimeSyms.idxOf l) "" = l := by
+    runtimeSyms.idxOf l < 13 ∧ runtimeSyms.getD (runtimeSyms.idxOf l) "" = l := by
   decide
 
 theorem gotAddr_toNat {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :

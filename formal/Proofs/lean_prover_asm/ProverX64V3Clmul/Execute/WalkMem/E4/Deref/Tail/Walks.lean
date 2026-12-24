@@ -9,7 +9,7 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.States
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Runtime.X64.GrowOneDrowVec
+public import ProverAsm.Runtime.X64.GrowOneCopies
 
 /-!
 # `walk::<Mem>`'s `Deref` handler (x86-64): the tail's walks
@@ -215,7 +215,7 @@ throughout. -/
   (∃ S0 S1 S2, run code jt [8304, P.iH] P.iR sNone = some [⟨[(nullC, true)], S0, .at 8304⟩,
       ⟨[(roomC P.t, true), (nullC, false)], S1, .at P.iH⟩,
       ⟨[(roomC P.t, false), (nullC, false)], S2,
-        .call ProverAsm.Runtime.X64.GrowOneDrowVec.drowVecGrowOneSym P.iH⟩] ∧
+        .call ProverAsm.Runtime.X64.GrowOneCopies.drowVecGrowOneSym P.iH⟩] ∧
     S0.mem = [] ∧ S0.reg .rsp = some (.ptr 0 8) ∧
     S1.mem = [] ∧ S1.reg .rsp = some (.ptr 0 8) ∧
     S1.reg .rbx = some (.load 0 (P.t + 16 + 8) 8) ∧ S1.reg .r15 = some (.reg .rax) ∧

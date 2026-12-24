@@ -33,11 +33,12 @@ def FrOff (c : OpCtx) (L : List (Nat × Nat)) (p : BitVec 64) : Prop :=
     ∃ q ∈ L, c.R.toNat - 8 + q.1 ≤ p.toNat ∧ p.toNat < c.R.toNat - 8 + q.2
 
 /-- Each range of `L` is the return slot or inside one of `fwOffs`, off the rows' area (from
-`R + 1152` to `R + 1456`). -/
+`R + 1152` to `R + 1312` and from `R + 1424` to `R + 1456`, `rowsArea`). -/
 def fwOk (L : List (Nat × Nat)) : Bool :=
   L.all fun q ↦ (decide (q.2 ≤ 8) ||
       fwOffs.any fun f ↦ decide (f.1 + 8 ≤ q.1) && decide (q.2 ≤ f.1 + 8 + f.2)) &&
-    (decide (q.2 ≤ 1160) || decide (1464 ≤ q.1))
+    (decide (q.2 ≤ 1160) || decide (1320 ≤ q.1) && decide (q.2 ≤ 1432) ||
+      decide (1464 ≤ q.1))
 
 /-- The word of `n` bytes at `R + o` misses every range of `L`. -/
 def avoids (L : List (Nat × Nat)) (o n : Nat) : Bool :=
@@ -101,9 +102,13 @@ theorem fr_sound (H : OpPre c) {L : List (Nat × Nat)} (hL : fwOk L = true) {p :
         H.rsp]
       omega
     · exact .inr ((inFrame_iff H).2 ⟨by omega, h2⟩)
-  have hrows : p.toNat < c.R.toNat + 1152 ∨ c.R.toNat + 1456 ≤ p.toNat → ¬ rowsArea c.R p :=
-    fun h hr ↦ by
-      have := (inRange_R H (o := 1152) (n := 304) (by decide) (by decide)).1 (rowsArea_wide hr)
+  have hrows : p.toNat < c.R.toNat + 1152 ∨
+      (c.R.toNat + 1312 ≤ p.toNat ∧ p.toNat < c.R.toNat + 1424) ∨ c.R.toNat + 1456 ≤ p.toNat →
+      ¬ rowsArea c.R p := fun h hr ↦ by
+    rcases hr with hr | hr
+    · have := (inRange_R H (o := 1152) (n := 160) (by decide) (by decide)).1 hr
+      omega
+    · have := (inRange_R H (o := 1424) (n := 32) (by decide) (by decide)).1 hr
       omega
   have hret : c.R.toNat - 8 ≤ p.toNat → p.toNat < c.R.toNat → fw c p := fun h1 h2 ↦ by
     refine .inl ?_
@@ -118,7 +123,9 @@ theorem fr_sound (H : OpPre c) {L : List (Nat × Nat)} (hL : fwOk L = true) {p :
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at hq'
     obtain ⟨hin, hout⟩ := hq'
     have hfw : ∀ f ∈ fwOffs, 0 < f.2 ∧ f.1 + f.2 ≤ 2800 := by decide
-    have hro : p.toNat < c.R.toNat + 1152 ∨ c.R.toNat + 1456 ≤ p.toNat := by
+    have hro : p.toNat < c.R.toNat + 1152 ∨
+        (c.R.toNat + 1312 ≤ p.toNat ∧ p.toNat < c.R.toNat + 1424) ∨
+        c.R.toNat + 1456 ≤ p.toNat := by
       clear hin; omega
     rcases hin with h | ⟨f, hf, h3, h4⟩
     · have hlo : c.R.toNat - 8 - c.S ≤ p.toNat := by omega

@@ -239,7 +239,8 @@ theorem cal_edge (hcal : CallocSpec rt S) {g : Nat → BitVec 64} {st st1 : Mach
     rw [← hb1, show (l14C.envAt k g st.data).base 1 =
       (l14C.envAt k g st.data).base 1 + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm] at h
     rw [load_of_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine Eventually.mono (At2.call hA hm hpc (hcal σc) ⟨hpre1, hm.df.trans z.gc.df⟩ rfl (σ := σC)
+  refine Eventually.mono (At2.call hA hm hpc (hcal σc)
+    ⟨hpre1, by rw [hrdi, hrsi]; omega, hm.df.trans z.gc.df⟩ rfl (σ := σC)
     (res := [(.rax, 33)]) (resM := []) (p := 5) (lim := limCal) (clim := []) (cp := [])
     (H' := HG S σ m0 hc t) (P' := PC rt S σ hc t m0)
     (Rc := fun a ↦ σc.own a ∨ scratch st1.data S a ∨ False ∨ (st1.data.dmem.get? a).isNone)

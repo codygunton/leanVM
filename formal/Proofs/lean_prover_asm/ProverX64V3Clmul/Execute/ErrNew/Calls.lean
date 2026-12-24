@@ -297,7 +297,8 @@ theorem mal_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : S' + 
     (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
   have hrdi : reg st1.data .rdi = g 25 := hm.regs .rdi (.var 25) rfl
   refine Eventually.bind (At2.call hA hm hpc (hmal σ0)
-    ⟨callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2, hP1.1⟩ rfl (σ := [])
+    ⟨callee_rtpre hpre hS hrsp hk1 hP1.2.1 hP1.2.2,
+      by rw [hrdi]; exact Nat.pos_of_ne_zero fun h ↦ hne (BitVec.eq_of_toNat_eq h), hP1.1⟩ rfl (σ := [])
     (res := [(.rax, 26)]) (resM := []) (p := 4) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h ↦ hnext _ _ h

@@ -10,8 +10,8 @@ public import ProverAsm.Runtime.Bytes
 
 | zone | bytes |
 |---|---|
-| `[0, 0xA000)` | the runtime's reserved bytes (`Rsv`): `TOPOLOGY`'s `Once` word `1` (not complete) |
-| `[0xA000, 0xA060)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
+| `[0, 0xA000)` | the statics: `TOPOLOGY`'s `Once` word `1` (not complete) |
+| `[0xA000, 0xA068)` | the GOT: slot `j` the address of the `j`-th of `runtimeSyms` (`gotByte`) |
 | `[roBase, roAddr 37)` | the read-only sections of `roSecs` (`roByte`) |
 | `[0x10000000, 0x20000000)` | the heap (`heapByte`): the bump word, eleven live blocks (`blkAddr`), the last the `Mem`'s page from `0x10001420` |
 | `[0x20000000, 0x20400000)` | the segment worker's two pages (zeros) |
@@ -216,7 +216,7 @@ def dataByte (o : Nat) : UInt8 :=
 /-- **The byte at address `i`.** -/
 def byteAt (i : Nat) : UInt8 :=
   if i < 0xA000 then (if i = 0x8010 then 1 else 0)
-  else if i < 0xA060 then gotByte (i - 0xA000)
+  else if i < 0xA068 then gotByte (i - 0xA000)
   else if i < roBase then 0
   else if i < roAddr 37 then roByte ((i - roBase) / 0x2000) ((i - roBase) % 0x2000)
   else if i < 0x10000000 then 0
@@ -265,7 +265,7 @@ theorem bytesAt_wmem {a : BitVec 64} {bs : List UInt8} (hnw : a.toNat + bs.lengt
 theorem byteAt_rsv {i : Nat} (h : i < 0xA000) : byteAt i = if i = 0x8010 then 1 else 0 := by
   unfold byteAt; rw [ite_eq_left h]
 
-theorem byteAt_got {k : Nat} (h : k < 0x60) : byteAt (0xA000 + k) = gotByte k := by
+theorem byteAt_got {k : Nat} (h : k < 0x68) : byteAt (0xA000 + k) = gotByte k := by
   unfold byteAt
   rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
@@ -274,7 +274,7 @@ theorem byteAt_ro {j o : Nat} (hj : j < 37) (ho : o < 0x2000) :
   have e1 : (roAddr j + o - roBase) / 0x2000 = j := by simp only [roAddr, roBase]; omega
   have e2 : (roAddr j + o - roBase) % 0x2000 = o := by simp only [roAddr, roBase]; omega
   have c1 : ¬ roAddr j + o < 0xA000 := by simp only [roAddr, roBase]; omega
-  have c2 : ¬ roAddr j + o < 0xA060 := by simp only [roAddr, roBase]; omega
+  have c2 : ¬ roAddr j + o < 0xA068 := by simp only [roAddr, roBase]; omega
   have c3 : ¬ roAddr j + o < roBase := by simp only [roAddr, roBase]; omega
   have c4 : roAddr j + o < roAddr 37 := by simp only [roAddr, roBase]; omega
   unfold byteAt
@@ -289,7 +289,7 @@ theorem byteAt_heap {o : Nat} (h : o < 0x10000000) : byteAt (0x10000000 + o) = h
 
 theorem byteAt_data {o : Nat} (h : o < 0x1000) : byteAt (dBase + o) = dataByte o := by
   have c1 : ¬ dBase + o < 0xA000 := by simp only [dBase]; omega
-  have c2 : ¬ dBase + o < 0xA060 := by simp only [dBase]; omega
+  have c2 : ¬ dBase + o < 0xA068 := by simp only [dBase]; omega
   have c3 : ¬ dBase + o < roBase := by simp only [dBase, roBase]; omega
   have c4 : ¬ dBase + o < roAddr 37 := by simp only [dBase, roAddr, roBase]; omega
   have c5 : ¬ dBase + o < 0x10000000 := by simp only [dBase]; omega

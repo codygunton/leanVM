@@ -40,9 +40,11 @@ The bounds panic (9665) and the allocation failure (10657, `.LBB520_1699`) are s
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Arith.Row
 
+open ProverAsm.Runtime.X64.GrowOneCopies (drowGrowOneSym)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegWalk.RowKit (DT entryOf pageOf cellOf overOf pendOf pendSOf
-  n3Of drowGrowOneSym)
+  n3Of)
 
 @[expose] public section
 

@@ -193,8 +193,6 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       rw [rsp_of entry_rs hA hm hrsp]; exact BitVec.add_zero _
     have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hrt1 : RtNow c c.σ [] st1.data := RtNow.leaf hA hrt0 hm hW (frame_writes he entry_rs hA hrt0)
-    have hPc : RtPre c.rt c.S c.σ st1.data ∧ st1.data.df = false :=
-      ⟨he.rtPre_call hrt1 hb hk1, hm.df.trans hdf⟩
     have hrdi' : (reg st1.data .rdi).toNat = c.blk := by
       show (st1.data.regs.get64 .rdi).toNat = _
       rw [hm.regs .rdi _ hrdi]
@@ -206,6 +204,8 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       rw [Nat.mod_eq_of_lt (by omega : c.nn < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64),
         Nat.mod_eq_of_lt (by omega)]
       omega
+    have hPc : RtPre c.rt c.S c.σ st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+      ⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk]; omega, hm.df.trans hdf⟩
     refine (At2.call hA hm hpc (hmal c.σ) hPc rfl (σ := σEnt) (res := [(.rax, 21)]) (resM := [])
       (p := 6) (lim := lim0) (clim := []) (cp := [])
       (Rc := rtFoot c c.σ st1.data (fun _ ↦ False)) hok

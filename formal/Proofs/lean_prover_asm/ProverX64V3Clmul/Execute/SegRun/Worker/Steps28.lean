@@ -233,7 +233,7 @@ theorem cntS_step (hp : Placed code k) (he : c.Entry) (hcal : CallocSpec c.rt c.
     refine (At2.call (P' := fun g2 d2 ↦ (∀ i < 32,
         d2.dmem.get? (c.seedsA + BitVec.ofNat 64 i) =
           st.data.dmem.get? (c.seedsA + BitVec.ofNat 64 i)) → PcC c g2 d2) hA hm hpc
-      (hcal σ') hPc rfl (σ := σ) (res := [(.rax, 133)]) (resM := []) (p := 16) (lim := lim0)
+      (hcal σ') ⟨hPc.1, by rw [hn]; omega, hPc.2⟩ rfl (σ := σ) (res := [(.rax, 133)]) (resM := []) (p := 16) (lim := lim0)
       (clim := []) (cp := []) (Rc := c.fr.rtFoot σ' st1.data (fun _ ↦ False)) hokC.1
       fun st2 ⟨hcp, hdf2⟩ ↦ ?_).mono fun st2 hB ↦
         .inr ⟨29, _, At2.hdr hA hB rfl rfl (hdr_post (B := cntS) rfl)

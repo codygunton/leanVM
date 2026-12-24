@@ -17,6 +17,8 @@ public import ProverX64V3Clmul.Execute.SegWalk.Callees
 
 namespace ProverX64V3Clmul.Execute.SegWalk.RowKit
 
+open ProverAsm.Runtime.X64.GrowOneCopies (fixupGrowOneSym)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsSegment (code)
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints

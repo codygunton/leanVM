@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.Push
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.ChunkCall
-public import ProverAsm.Runtime.X64.GrowOneDrowVec
+public import ProverAsm.Runtime.X64.GrowOneCopies
 
 /-!
 # `walk::<Mem>`'s `Set` handler (x86-64): the row pushed into a new chunk
@@ -23,7 +23,7 @@ namespace ProverX64V3Clmul.Execute.WalkMem.E3.Set
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverAsm.Statement.RawVec (GrowOneSpecFor RawVecAt)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 open ProverAsm.Model.Execute (Op emitOf)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 open LeanVM.Parameters (E)

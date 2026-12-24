@@ -50,7 +50,7 @@ open ProverX64V3Clmul.Hints (ExtendSpec LogMissSpec DlogSpec extendFrame logMiss
 open ProverX64V3Clmul.Execute.WalkMem.E2.BitsBase (MemHeapBaseSpec)
 open ProverX64V3Clmul.Execute.HeapBase (budget)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 
 @[expose] public section
 
@@ -62,7 +62,8 @@ below a call from the loop. A callee entered through its bridge has the stack it
 `conflict`'s), `GPow::extend` (`extendFrame`), `GPow::log_miss` (`logMissFrame`), `bounded_dlog`
 (`dlogFrame`), `heap_base::<Mem>` (`budget`); the bridged code placed somewhere.
 `GPow::extend` comes with its assertion's stop past `MAX_INDEX` (`ExtendStopSpec`). `F64::inv`
-(`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`. -/
+(`XOR`'s and `MUL`'s back-solve) is called with its stack (`invStack`) within `S`.
+`HeapModelFacts` is the model's `heap_base` facts, `heap_base::<Mem>`'s open hypothesis. -/
 structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   execErrorNew : ExecErrorNewSpec rt S
   memGrow : MemGrowSpec rt S
@@ -81,7 +82,8 @@ structure WalkMemCallees (rt : Runtime) (S : Nat) : Prop where
   extend : ∃ Sx, Sx + extendFrame = S ∧ ExtendSpec rt Sx ∧ E2.Callee.ExtendStopSpec rt Sx
   logMiss : ∃ Sl, Sl + logMissFrame = S ∧ LogMissSpec rt Sl
   dlog : ∃ Sd, Sd + dlogFrame = S ∧ DlogSpec rt Sd
-  heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh
+  heapBase : ∃ k Sh, Placed ExecuteMem2.code k ∧ budget Sh = S ∧ LogMissSpec rt Sh ∧
+    HeapBase.HeapModelFacts
   inv : Spec (Kraken.Labels.label! E3.Xor.invLabel) Field.Inv.InvPre Field.Inv.InvPost
   invStack : Field.Inv.invStack ≤ S
 
@@ -108,8 +110,8 @@ theorem memLogMiss : MemLogMissSpec rt S := by
   exact E2.Callee.memLogMiss_spec hl
 
 theorem memHeapBase : MemHeapBaseSpec rt S := by
-  obtain ⟨k, Sh, hp, rfl, hl⟩ := C.heapBase
-  exact E2.Callee.memHeapBase_spec_of hp hl
+  obtain ⟨k, Sh, hp, rfl, hl, hF⟩ := C.heapBase
+  exact E2.Callee.memHeapBase_spec_of hp hl hF
 
 end WalkMemCallees
 
@@ -130,7 +132,7 @@ structure OpenHandlers (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop where
 theorem handlersOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (C : WalkMemCallees rt S)
     (U : OpenHandlers K rt S) : ∀ h, HandlerOk K rt S h := by
   obtain ⟨Sd, hSd, hD⟩ := C.dlog
-  have hXM : OpOk K rt S 0 ∧ OpOk K rt S 1 := E3.Xor.opOk_xorMul_of
+  have hXM := E3.Xor.opOk_xorMul_of (K := K)
     (E3.Xor.backOk C.execErrorNew C.memGrow C.memConflict C.memSpread babyBlocksPos C.inv
       C.invStack)
     C.malloc C.drowVecGrowOne C.memGrow C.memConflict C.memSpread C.readsGrowOne C.execErrorNew
