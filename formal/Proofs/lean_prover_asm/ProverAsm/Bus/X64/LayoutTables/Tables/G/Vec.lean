@@ -228,7 +228,7 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
     EntryOk rt Sr σ d1 ∧
       SelfAt σ d1.dmem (fr0 m0 + BitVec.ofNat 64 fo) sh.push.buf sh.pull.buf f.push.length f.pull.length ∧
       ArgsOk σ Sr sh.push.buf sh.pull.buf (frameAreas m0 ws) bl d1 ∧
-      FlushesConstsAt σ Sr (frameAreas m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24) d1 := by
+      FlushesConstsAt σ Sr (frameAreas m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl) d1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hT1 : Statement.TablesAt m0 S (clmulRodata ++ squareRodata) := hpre.2.2.2.2.2.2.2.1
@@ -246,8 +246,6 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
     · rcases List.mem_append.mp hx with hx | hx
       exacts [Buf.block_pos (by decide) hx, Buf.block_pos (by decide) hx]
     · exact hpos x hx
-  have hbuf : ∀ x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24,
-      x ∈ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl := fun x hx => List.mem_append_left _ hx
   -- each of the ranges: the frame's bytes at `o`
   have harea : ∀ r ∈ frameAreas m0 ws, ∃ o, 8 ≤ o ∧ o + r.2 ≤ 2064 ∧ r = (fr0 m0 + BitVec.ofNat 64 o, r.2) :=
     fun r hr => by
@@ -258,18 +256,16 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
   -- the tables apart from the ranges and the buffers
   have hapT : ∀ {L : List (Label × List UInt8)}, Statement.TablesAt m0 S L →
       (∀ t ∈ L, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i)) → (∀ t ∈ L, 0 < t.2.length) →
-      ∀ t ∈ L, ∀ b ∈ frameAreas m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24,
+      ∀ t ∈ L, ∀ b ∈ frameAreas m0 ws ++ sh.push.buf.block 24 ++ sh.pull.buf.block 24 ++ bl,
         Apart b.1 b.2 (Kraken.label! t.1).toBitVec t.2.length := fun hT hO hp t ht b hb => by
     obtain ⟨-, hmap, hnw, hap⟩ := hT t ht
+    rw [List.append_assoc, List.append_assoc] at hb
     rcases List.mem_append.mp hb with hb | hb
-    · rcases List.mem_append.mp hb with hb | hb
-      · obtain ⟨o, h8, ho, he⟩ := harea b hb
-        rw [he]
-        exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
-      · exact apart_symm (newBlk_apart_entry (hbl b (hbuf b (List.mem_append_left _ hb))).2
-          (hpos' b (hbuf b (List.mem_append_left _ hb))) (hp t ht) hmap (hO t ht))
-    · exact apart_symm (newBlk_apart_entry (hbl b (hbuf b (List.mem_append_right _ hb))).2
-        (hpos' b (hbuf b (List.mem_append_right _ hb))) (hp t ht) hmap (hO t ht))
+    · obtain ⟨o, h8, ho, he⟩ := harea b hb
+      rw [he]
+      exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
+    · rw [← List.append_assoc] at hb
+      exact apart_symm (newBlk_apart_entry (hbl b hb).2 (hpos' b hb) (hp t ht) hmap (hO t ht))
   have hsub : ∀ ts ∈ [clmulRodata, squareRodata, stateDerivedRodata, flushesRodata], ∀ t ∈ ts,
       t ∈ clmulRodata ++ squareRodata ∨ t ∈ stateDerivedRodata ++ flushesRodata := fun ts hts t ht => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hts
@@ -288,14 +284,11 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
   · obtain ⟨h1, h2, h3, h4⟩ := hc c hc'
     obtain ⟨hes, -, -, hown⟩ := hpre.2.2.2.2.2.2.1 c hc'
     refine ⟨h1, h2, fun r hr => ?_, h4⟩
+    rw [List.append_assoc, List.append_assoc] at hr
     rcases List.mem_append.mp hr with hr | hr
-    · rcases List.mem_append.mp hr with hr | hr
-      · exact h3 r hr
-      · exact newBlk_apart_entry (hbl r (hbuf r (List.mem_append_left _ hr))).2
-          (hpos' r (hbuf r (List.mem_append_left _ hr))) (l := 24) (by decide)
-          (fun i hi => esAt_mapped hes i (by simpa using hi)) hown
-    · exact newBlk_apart_entry (hbl r (hbuf r (List.mem_append_right _ hr))).2
-        (hpos' r (hbuf r (List.mem_append_right _ hr))) (l := 24) (by decide)
+    · exact h3 r hr
+    · rw [← List.append_assoc] at hr
+      exact newBlk_apart_entry (hbl r hr).2 (hpos' r hr) (l := 24) (by decide)
         (fun i hi => esAt_mapped hes i (by simpa using hi)) hown
   · rcases hsub ts hts t ht with h | h
     · exact hapT hT1 hO1 rodata_pos t h b hb

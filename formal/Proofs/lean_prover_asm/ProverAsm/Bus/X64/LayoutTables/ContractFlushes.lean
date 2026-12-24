@@ -175,9 +175,11 @@ def SpecExtendPre (rt : Runtime) (S H : Nat) (σ : RtState) (b : Buf) (l : Nat) 
 /-- `spec_extend`'s postcondition: the runtime goes to some `σ'`, memory changes only in the `Vec`, the old buffer's
 block, the runtime's memory, the stack and what was unmapped (`RtPost`); the `Vec` has buffer `b'` and `l +
 fs.length` elements, the old elements' bytes then a clone of each form (`ts'`: the copy `clone_subtree` builds,
-none for an empty form); the new buffer the old one or handed out of the runtime's memory, unmapped memory or the
-old block; the live blocks the old ones with the old buffer replaced by the new and the clones' blocks added, those
-handed out of the runtime's memory, unmapped memory or the old block. The old block (`Handed`'s `G`) gives bytes
+none for an empty form), each nonempty form's clone with its source's height word (offset `8`; an empty form's clone
+has the root `0` and the length `0`, its height word a stale stack word, `.LBB1200_9`/`_10`); the new buffer the old
+one or handed out of the runtime's memory, unmapped memory or the old block; the live blocks the old ones with the
+old buffer replaced by the new and the clones' blocks added, those handed out of the runtime's memory, unmapped
+memory or the old block. The old block (`Handed`'s `G`) gives bytes
 only once it is no longer live in `σ'`: the runtime takes it back when the buffer grows. While it stays the buffer
 (`b' = b`), the clones' blocks are pairwise apart from it, so none of their bytes is one of its. The new buffer
 and the clones' blocks are pairwise apart; the `Vec` is not the runtime's; the direction flag is clear. -/
@@ -187,6 +189,8 @@ def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (
   ∃ σ' b' ts', RtPost rt S σ σ' (fun a ↦ InRange v 24 a ∨ InRegions (b.block 24) a) m m' ∧
     VecHdrAt m'.dmem v b' (l + fs.length) ∧ 24 * b'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem b'.ptr (bytesOf m.dmem b.ptr (24 * l)) ∧ FormSliceAt m'.dmem (off b'.ptr (24 * l)) fs ts' ∧
+    (∀ i (h : i < fs.length), fs[i].terms ≠ [] → ∃ v, UsizeAt m.dmem (off (reg m .rsi) (24 * i + 8)) v ∧
+      UsizeAt m'.dmem (off (off b'.ptr (24 * l)) (24 * i + 8)) v) ∧
     BlocksLive σ' m'.dmem (b'.block 24) ∧ SwapLive σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
     (b' = b ∨ ∀ x ∈ b'.block 24, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
     (∀ x ∈ ts'.flatMap formBlocks, Handed S σ σ' (InRegions (b.block 24)) m m' x.1 x.2) ∧
