@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.KeccakGkr.Layer
 
 /-!
 # The contracts `Witness::prove`'s tail takes of its callees (x86-64)
@@ -90,8 +91,9 @@ def claimBlocks (pb wb : BitVec 64 × Nat) : List Region :=
   (if pb.2 = 0 then [] else [vecBlock pb]) ++ (if wb.2 = 0 then [] else [vecBlock wb])
 
 /-- **`prover::Scratch` at `a`**, 48 bytes: `table` and `pads`, each a `Vec<u64>` (capacity, buffer,
-length) whose buffer is the block `tb` (`pb`) of `8` bytes a word. Their contents are dead between
-two layers (each pass writes what the next reads), so the layout states none. -/
+length) whose buffer is the block `tb` (`pb`) of `8` bytes a word. The table's contents are dead
+between two layers (each pass writes what the next reads), so the layout states none; the padding
+rows' are stated where a layer reads them (`PadsOk`). -/
 def ScratchAt (d : DataMem) (a : BitVec 64) (tb pb : BitVec 64 × Nat) : Prop :=
   WordAt d a 8 tb.2 ∧ WordAt d (a + 8#64) 8 tb.1.toNat ∧ WordAt d (a + 16#64) 8 tb.2 ∧
     WordAt d (a + 24#64) 8 pb.2 ∧ WordAt d (a + 32#64) 8 pb.1.toNat ∧
@@ -171,10 +173,46 @@ def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
 
 /-! ## `prove_layer` -/
 
+/-- **`prove_layer`'s stack**, one constant: its own frame, `74552` bytes (the return address, six
+pushes, the 32-byte alignment, `32 + 73728 + 704` bytes of locals, the probe loop `.LBB228_1`
+touching each page), and `32768` for its deepest callee (a dispatch's trampoline on the calling
+thread, `PolyEval::new`, `Round::add`, `eq_table` and the runtime below them). -/
+def proveLayerFrame : Nat := 74552 + 32768
+
+/-- `ROW`: the words of a table row, three per bit position. -/
+def rowWords : Nat := 3 * LeanVM.Protocol.Verifier.keccakBits
+
+/-- `Shape::y_vars`: the pack index's variables, then the segment's. -/
+def yVars (sh : ProverAsm.Model.KeccakGkr.Witness.Shape) : Nat :=
+  sh.nLog - 4 + LeanVM.log2Ceil sh.segments
+
+/-- **The scratch's sizes**, as `Scratch::new(shape)` makes them (`prover.rs`): the table
+`rows · ROW + rows · ROW / 2` words for `rows = 2^(y_vars - SKIP)`, the padding rows
+`ROW · 2^seg_log` words. -/
+def ScratchSized (sh : ProverAsm.Model.KeccakGkr.Witness.Shape) (tb pb : BitVec 64 × Nat) : Prop :=
+  tb.2 = 2 ^ (yVars sh - 4) * rowWords + 2 ^ (yVars sh - 4) * rowWords / 2 ∧
+    pb.2 = rowWords * 2 ^ LeanVM.log2Ceil sh.segments
+
+/-- **The padding rows a layer may read**: a witness with a padding block has them rewritten by
+`Layer::table` before any read; one without never writes them, so they hold `Scratch::new`'s zeros
+(`vec![0u64; …]`). -/
+def PadsOk (d : DataMem) (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (pb : BitVec 64 × Nat) :
+    Prop :=
+  w.written < w.shape.nBlocks ∨ ∀ i < 8 * pb.2, d.get? (pb.1 + BitVec.ofNat 64 i) = some 0
+
+/-- **The claims `prove_layer` takes and returns**: `y_vars` coordinates, a weight per bit
+position, `PACK` instance weights. -/
+def ClaimShape (sh : ProverAsm.Model.KeccakGkr.Witness.Shape) (cl : KeccakClaim) : Prop :=
+  cl.point.length = yVars sh ∧ cl.weights.length = LeanVM.Protocol.Verifier.keccakBits ∧
+    cl.mu.length = 16
+
 /-- **`prove_layer(out, ps, witness, scratch, step, claim)`'s precondition** (RDI, RSI, RDX, RCX,
 R8, R9), with `N` bytes of stack: `TCallPre` on the regions it touches (the result's 456 bytes,
 the scratch's 48 and its blocks, the claim's 456 and its blocks); the witness `w` in read bytes
-`Rd` (none touched, none shared); `step` below `depth`; the claim's blocks and the scratch's live. -/
+`Rd` (none touched, none shared); `step` below `depth`; the claim's blocks and the scratch's live;
+the shape valid, the scratch's sizes, its padding rows (`PadsOk`), the claim's shape; the
+function's constants (`proveLayerTables`, aligned by `tableAlign`) and its four dispatches' vtables
+(`proveLayerVtables`) in place, read bytes; `proveLayerFrame` bytes of stack. -/
 def ProveLayerPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (Rd : BitVec 64 → Prop)
     (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (cl : KeccakClaim) (pb wb tb pdb : BitVec 64 × Nat)
@@ -188,12 +226,18 @@ def ProveLayerPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
       ¬InRegions h.blocks p ∧ ¬X.Shared lines m.dmem p ∧ GotApart p 1) ∧
     (reg m .r8).toNat < w.shape.depth ∧ Mapped m.dmem (reg m .rdi) 456 ∧
     ScratchAt m.dmem (reg m .rcx) tb pdb ∧ ClaimAt (fun _ ↦ True) m.dmem (reg m .r9) pb wb cl ∧
-    ∀ b ∈ scratchBlocks tb pdb ++ claimBlocks pb wb, b ∈ σ.live
+    (∀ b ∈ scratchBlocks tb pdb ++ claimBlocks pb wb, b ∈ σ.live) ∧
+    w.shape.Valid ∧ ScratchSized w.shape tb pdb ∧ PadsOk m.dmem w pdb ∧ ClaimShape w.shape cl ∧
+    TablesAt m N ProverAsm.Statement.KeccakGkr.proveLayerTables ∧
+    (∀ p, InRegions (tableRegions ProverAsm.Statement.KeccakGkr.proveLayerTables) p → Rd p) ∧
+    (∀ v ∈ ProverAsm.Statement.KeccakGkr.proveLayerVtables, ProveVt Rd m.dmem v.1 v.2) ∧
+    proveLayerFrame ≤ N
 
 /-- **`prove_layer`'s postcondition**: `drive` of the model's layer `pl w step claim` returns the
 next claim `cl'` and the transcript `sp'`, `pf'`; the next claim at RDI, in its 456 bytes and its
-blocks, which `TCallPost` hands out, apart; the result's 456 bytes and the scratch's blocks
-written. -/
+blocks, which `TCallPost` hands out, apart, of the shape the next layer takes (`ClaimShape`); the
+result's 456 bytes and the scratch's blocks written, its padding rows still `PadsOk`; the hole kept
+unmapped (`HoleKept`, decision 11). -/
 def ProveLayerPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim)
@@ -205,13 +249,23 @@ def ProveLayerPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
     ClaimAt (fun p ↦ InRange (reg m .rdi) 456 p ∨ InRegions (claimBlocks pb' wb') p) m'.dmem
       (reg m .rdi) pb' wb' cl' ∧
     (claimBlocks pb' wb').Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
+    ClaimShape w.shape cl' ∧ PadsOk m'.dmem w pdb ∧ HoleKept m m' ∧
     TCallPost rt N σ X lines (reg m .rsi) os h
       (fun p ↦ InRange (reg m .rdi) 456 p ∨ InRegions (scratchBlocks tb pdb) p) []
       (claimBlocks pb' wb') sp' pf' σ' m m'
 
 end
 
-/-- **`prove_layer`'s contract**, with `N` bytes of stack, for the model's layer prover `pl`. -/
+/-- **`prove_layer`'s contract**, with `N` bytes of stack, for the model's layer prover `pl`
+(`ProverAsm.Model.End.keccakLayerW` at composition). A `SpecOrStop`: the function's own panics
+(its bounds checks, slice indexing, `unwrap`s, divisions, `PowerField::new`'s `expect`, the
+dispatches' "nested parallel dispatch" assertion and `resume_unwind`) are proved unreachable, and
+it stops only where a callee's contract does: an allocation's failure (`malloc`, `calloc`,
+`posix_memalign` and `raw_vec::handle_error`'s allocation arm), and the stops `eq_table`,
+`ProverState::add_scalar`, `FiatShamirState::duplex`, `RawVec::grow_one`, `PolyEval::new`,
+`Round::add`, `bind`, `mu_at`, `Witness::layer`, `F64::inv`, `E::mul`, `E::square`, `drain` and the
+four dispatched jobs' contracts admit (decision 14(c): those contracts are not yet narrowed to the
+environment's failures). -/
 def ProveLayerSpec [Host] (rt : Runtime) (N : Nat) (X : Disp)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
     Prop :=
