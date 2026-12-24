@@ -93,9 +93,11 @@ theorem limbPre_of (hpre : TablesPre rt S σ0 m0) (hSr : keccakLimbStack Sr + 20
   have hoff : ∀ x y : Nat, off (fr0 m0 + BitVec.ofNat 64 x) y = fr0 m0 + BitVec.ofNat 64 (x + y) := fun x y => by
     rw [off, addr_add]
   have hq : ∀ a n : Nat, 8 ≤ a → a + n ≤ 2064 → (a + n ≤ o ∨ o + 24 ≤ a) →
+      OffStack d1 (keccakLimbStack Sr) (fr0 m0 + BitVec.ofNat 64 a) n ∧
       Apart (fr0 m0 + BitVec.ofNat 64 a) n (fr0 m0 + BitVec.ofNat 64 o) 24 ∧
         ∀ i < n, ¬σ.own (off (fr0 m0 + BitVec.ofNat 64 a) i) := fun a n ha han hap =>
-    ⟨frameB_apart hpre hS (by omega) (by omega) hap, fun i hi => by
+    ⟨((frame_regions hpre hSr hrt hrsp ha han).1 _ List.mem_cons_self).1,
+      frameB_apart hpre hS (by omega) (by omega) hap, fun i hi => by
       rw [hoff]
       exact (frame_mine hpre hS (by omega)).not_own hrt⟩
   unfold KeccakLimbPre
