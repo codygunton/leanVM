@@ -12,10 +12,11 @@ frame's words are the loop's (`loopW`), the word's index at `288(%rsp)` and R15'
 
 - `M0` (`.LBB188_150 + 4`): the empty map's `malloc(368)` returned, RAX (`81`);
   `MB` (`+ 6`): the new root, region `11`.
-- `DL`, `DLF`, `DI`, `DIF` (`.LBB188_143`): the descent at a leaf (`368` bytes), a full leaf, an
-  internal node (`464`), a full internal node; RAX the height left (`83`). A walk from one knows the
-  node's length (`Match.withKnownBytes`). A non-full leaf's insert calls `memmove`, which returns to
-  `.LBB188_155 + 13`; a full one's `malloc(368)`, which returns to `.LBB188_163 + 4`.
+- `DL`, `DI` (`.LBB188_143`): the descent at a leaf (`368` bytes) or an internal node (`464`); RAX
+  the height left (`83`). A walk from one knows the node's length (`Match.withKnownBytes`).
+- `LI` (`.LBB188_152`): a leaf's insert at index `79`, the leaf's length `85`. A non-full leaf's
+  insert calls `memmove`, which returns to `.LBB188_155 + 13`; a full one's `malloc(368)`, which
+  returns to `.LBB188_163 + 4`.
 - `LM1 i`, `LM2 i` (`.LBB188_155 + 13`, `+ 22`): the leaf's keys, then its values, moved up from `i`;
   R13 `i`, R12 the keys' bytes moved (`84`), R15 the length (`85`).
 - `SA i` (`.LBB188_163 + 4`): a full leaf split for a key at `i`: `malloc(368)` returned (RAX `81`).
@@ -51,19 +52,23 @@ def MB : Cut2 :=
   mk (label_150Offset + 6) ((.rax, .ptr 11 0) :: (.r14, .var 78) :: keepR) insW
     (extra := [(81, 368)]) (born := [11])
 
-/-- The descent at a node of `sz` bytes, its walks' calls returning to `ret`. -/
-def D (sz ret : Nat) : Cut2 :=
+/-- **The descent** at a node of `sz` bytes (`.LBB188_143`): RDI the node (region `11`, born, at
+`80`), RAX the height left (`83`). A walk from it knows the node's length (`withKnownBytes`). -/
+def D (sz : Nat) : Cut2 :=
   mk label_143Offset ((.rdi, .ptr 11 0) :: (.rax, .var 83) :: (.r14, .var 78) :: keepR) insW
-    (extra := [(80, sz)]) (born := [11]) (ret := ret)
+    (extra := [(80, sz)]) (born := [11])
 
 /-- The descent at a leaf. -/
-def DL : Cut2 := D 368 (label_155Offset + 13)
-/-- The descent at a full leaf. -/
-def DLF : Cut2 := D 368 (label_163Offset + 4)
+def DL : Cut2 := D 368
 /-- The descent at an internal node. -/
-def DI : Cut2 := D 464 (label_155Offset + 13)
-/-- The descent at a full internal node. -/
-def DIF : Cut2 := D 464 (label_163Offset + 4)
+def DI : Cut2 := D 464
+
+/-- **A leaf's insert** (`.LBB188_152`): the leaf (region `11`), the key's index `79` (R10), the
+leaf's length `85` (R15), its keys' address (R8). -/
+def LI : Cut2 :=
+  mk label_152Offset [(.rdi, .ptr 11 0), (.r10, .var 79), (.r15, .var 85), (.r8, .ptr 11 8),
+    (.r14, .var 78), (.rbx, .var 69), (.r13, .var 67), (.rbp, .var 74)] insW
+    (extra := [(80, 368)]) (born := [11])
 
 /-- A leaf's insert at `i`: the node at `40(%rsp)`, R13's at `48(%rsp)`. -/
 def lmW : List Write := insW ++ [slotW 40 (.ptr 11 0), slotW 48 (.var 67)]
@@ -135,7 +140,8 @@ def stopAt : Nat := label_329Offset
 
 /-- The insert's cuts' directives. -/
 def cuts : List Nat :=
-  [label_138Offset, label_150Offset + 4, label_150Offset + 6, label_143Offset, label_155Offset + 13,
+  [label_138Offset, label_150Offset + 4, label_150Offset + 6, label_143Offset, label_152Offset,
+    label_155Offset + 13,
     label_155Offset + 22, label_163Offset + 4, label_224Offset, label_226Offset,
     label_329Offset]
 
