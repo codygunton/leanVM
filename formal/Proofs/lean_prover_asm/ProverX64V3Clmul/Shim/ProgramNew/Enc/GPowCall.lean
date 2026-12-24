@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Enc.After
 public import ProverX64V3Clmul.Shim.ProgramNew.Enc.Edge
+public import ProverAsm.Contract.Layout.GPowInit
 
 /-!
 # The calls of the encode loop
@@ -11,6 +12,7 @@ there (`TabPost`: `gpowPost_tab`; the initializer's call `GInitCall`, from its p
 `TABLES` not built). `tab_call`: at such a call leaf from an inner cut `A` of the arm of
 instruction `pc` (`Core`), the machine reaches the cut `B` after the call with `Core`, `TABLES`
 built and the callee's result, or a stop entry (the contracts are `SpecOrStop`).
+`gInitCall_of_gPowInitSpec`: the initializer's call from lane A's contract of it.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Enc
@@ -124,6 +126,40 @@ theorem ginit_call (hi : GInitCall rt Sc) {d : MachineData}
       rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧ True) ∨ AtStop st2)
       ⟨d, Kraken.Labels.label! gInitLabel⟩ :=
   (hi σ d ⟨h, hn⟩).mono fun _ h => h.imp (fun ⟨a, b, c⟩ => ⟨a, b, c, trivial⟩) id
+
+/-- **`TABLES`' initializer's contract with the hole left alone**: lane A's `GPowInitSpec`, its post
+with `HoleKept` (decision 11). Temporary: `GPowInitPost` gains `HoleKept` on lane A's line, and then
+this is `GPowInitSpec`. -/
+def GPowInitSpecH (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecOrStop (Kraken.label! ProverAsm.Contract.Layout.GPowInit.gPowInitializeLabel)
+    (ProverAsm.Contract.Layout.GPowInit.GPowInitPre rt S σ)
+    (fun m m' ↦ ProverAsm.Contract.Layout.GPowInit.GPowInitPost rt S σ m m' ∧ HoleKept m m')
+
+/-- **The loop's call of `TABLES`' initializer from its contract**: `CallPre` holds its
+precondition, and from `TABLES` not built its return is `TabPost` (the newly live blocks its fresh
+buffers, none live at the call, `TABLES`' 56 bytes none of the runtime's). -/
+theorem gInitCall_of_gPowInitSpec (h : GPowInitSpecH rt Sc) : GInitCall rt Sc := by
+  intro σ m ⟨⟨hrt, hdf, h16, -, htok, hcok⟩, hn⟩
+  obtain ⟨htab, hoff, hgot, -, -, hvt, hvoff, -, -, -⟩ := htok
+  obtain ⟨hta, hra, hsafe⟩ := hcok _ (List.mem_cons_self ..)
+  have hl : gInitLabel = ProverAsm.Contract.Layout.GPowInit.gPowInitializeLabel := rfl
+  have h0 : gPowBlocks m.dmem = [] := by simp [gPowBlocks, TablesBuilt, hn]
+  rw [hl]
+  refine (h σ m ⟨hrt, hdf, h16, htab, hoff, hgot, hvt, hvoff, hta, fun p hp hp' => hra p hp' hp,
+    hsafe⟩).mono fun st hq => hq.imp (fun ⟨hpc, hrsp, ⟨σ', hdf', hpost, hkl, ⟨hnew, hfr⟩, htab', hw⟩,
+      hhk⟩ => ⟨hpc, hrsp, σ', hdf', hpost, fun p ho => ?_, hkl, fun b hb hb0 => ⟨(hnew b hb hb0).1,
+        fun i hi => ?_⟩, htab', hw, fun b hb => by rw [h0] at hb; cases hb,
+        fun b hb => .inr (hfr hn b hb), hhk⟩) id
+  · rcases hpost.2.2.2.2.1 p ho with h | h | h
+    · exact .inl h
+    · exact .inr h
+    · exfalso
+      have hnw := htab'.2.2.1
+      unfold NoWrap at hnw
+      rw [inRange_iff hnw] at h
+      obtain ⟨i, hi, rfl⟩ := addr_of_range h.1 h.2
+      exact htab'.1 i hi ho
+  · exact ((hnew b hb hb0).2.1.2.2 i hi).1.imp_right fun h => h.resolve_right id
 
 /-- The call of `g_pow` on `e` with `TABLES` built, in `tab_call`'s form: RAX `g^e`'s word. -/
 theorem gpow_call (hg : GPowSpec rt Sc) {d : MachineData} (hb : Built d) {e : Nat}

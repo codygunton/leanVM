@@ -458,8 +458,8 @@ theorem gPowBlocks_frame {d d' : DataMem}
     rw [ProverAsm.Model.End.Repr.addr_add]
     exact ht (o + i) (by omega)
   dsimp only [gPowBlocks, TablesBuilt]
-  rw [show wordOf d' (addrOf gPowTablesLabel + 48#64) 4 = wordOf d (addrOf gPowTablesLabel + 48#64) 4
-    from he 48 4 (by omega)]
+  simp only [show wordOf d' (addrOf gPowTablesLabel + 48#64) 4 =
+    wordOf d (addrOf gPowTablesLabel + 48#64) 4 from he 48 4 (by omega)]
   split
   · apply List.map_congr_left
     intro j hj
