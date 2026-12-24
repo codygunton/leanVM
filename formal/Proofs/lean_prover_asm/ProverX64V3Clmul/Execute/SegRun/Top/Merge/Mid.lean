@@ -219,11 +219,12 @@ abbrev bnd (n threads j : Nat) : Nat := (Pass.bs n threads).getD (j + 1) 0
 abbrev lastOf (j L : Nat) : Bool := Nat.beq (j + 1) L
 
 /-- **`Mid` (2767, `.LSegmentsRun_410`)**: output `j`'s checks passed, its deltas set, memory
-ensured; the links' move next. `MergeEnv` with `end`'s block `ab`; memory holds `ensured w.1 g`
-(with the placeholder table), the `Run` `w`'s with the segment's steps; output `j` holds
+ensured; the links' move next. `MergeEnv` with `end`'s block `ab`; the objects hold (`ObjsHeld`)
+memory `ensured w.1 g` (with the placeholder table), `w`'s run with the segment's steps and `w`'s
+Keccak steps, with the steps `es0 ++ es'`; output `j` holds
 `midSeg`; the model's merge of `j` is `mergeRest` from there. -/
 structure Mid [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
-    (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   env : MergeEnv c 2767 s t yp p n bl own ab σ tb st
   aEnd : AEnd c p (bnd n c.threads j) ab st.data.dmem
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut)
@@ -233,17 +234,15 @@ structure Mid [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n
     segMerge w g p (bnd n c.threads j) (lastOf j gs.length) =
       mergeRest (ensured w.1 g) { w.2.1 with steps := w.2.1.steps + g.1.steps } w.2.2
         (midSeg w.1 g (lastOf j gs.length)) p (bnd n c.threads j) (lastOf j gs.length) ∧
-    (∃ hm, WalkMem.MemHeld σ st.data.dmem c.ma hm (gless (ensured w.1 g)) tb ∧
-      hm.blocks (gless (ensured w.1 g)) ⊆ bl) ∧
-    (∃ hs es hc pcs, RunAt st.data.dmem c.ra hs es hc pcs
-      { w.2.1 with steps := w.2.1.steps + g.1.steps })
+    ObjsHeld c σ tb st.data.dmem
+      (ensured w.1 g, { w.2.1 with steps := w.2.1.steps + g.1.steps }, w.2.2) (c.es0 ++ es') bl
 
 /-- **A failed check of output `j`** at `4339` (`FailA`, `xb = ab`) or `4332` (`FailB`,
 `xb = ab ++ bb`, `start_of(r)`'s block `bb` in R12, its length in R14): the merge is `none`;
-memory as at `MergeHead` (nothing written before `ensure`); the `Run` some run (its steps may be
-written); output `j` some out (its deltas may be half written). -/
+the objects as at `MergeHead` (`ObjsHeld`, nothing written before `ensure`) but the `Run`, some
+run (its steps may be written); output `j` some out (its deltas may be half written). -/
 structure MergeFailed [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg)
-    (n j : Nat) (bl own ab xb : List Region) (σ : RtState) (tb : Option GPowHdr)
+    (n j : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own ab xb : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own xb σ tb st
   aEnd : AEnd c p (bnd n c.threads j) ab st.data.dmem
@@ -251,20 +250,20 @@ structure MergeFailed [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : 
       (ob : BitVec 64) (obl : Nat → List Region),
     MergeOuts c yp p n j own s' gs w g ob obl gj st.data.dmem ∧
     segMerge w g p (bnd n c.threads j) (lastOf j gs.length) = none ∧
-    (∃ hm, WalkMem.MemHeld σ st.data.dmem c.ma hm (gless w.1) tb ∧ hm.blocks (gless w.1) ⊆ bl) ∧
-    (∃ hs es hc pcs r, RunAt st.data.dmem c.ra hs es hc pcs r)
+    ∃ r : Run, ObjsHeld c σ tb st.data.dmem (w.1, r, w.2.2) (c.es0 ++ es') bl
 
 /-- **`4339`**: a failed check with `end`'s block live. -/
 abbrev FailA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
-    (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop :=
-  MergeFailed c 4339 s t yp p n j bl own ab ab σ tb st
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop :=
+  MergeFailed c 4339 s t yp p n j es' bl own ab ab σ tb st
 
 /-- **`4332`**: a failed check with `end`'s and `start_of(r)`'s blocks live: `start_of`'s,
 `8 len` bytes at R12 (`len` in R14), the list `bb` (none for `len = 0`). -/
 structure FailB [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
-    (bl own ab bb : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop
-    where
-  failed : MergeFailed c 4332 s t yp p n j bl own ab (ab ++ bb) σ tb st
+    (es' : List ProverAsm.Model.Trace.Emit) (bl own ab bb : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  failed : MergeFailed c 4332 s t yp p n j es' bl own ab (ab ++ bb) σ tb st
   b : (reg st.data .r14 = 0#64 → bb = []) ∧
     (reg st.data .r14 ≠ 0#64 → bb = [(reg st.data .r12, 8 * (reg st.data .r14).toNat)])
 
