@@ -3,13 +3,12 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Cols.Facts
 
 /-!
-# `cols`: the loads, the tests and the edges into the cuts
+# `cols`: the loads and the tests
 
 At an outer head the column's `&str` (region 2) holds its pointer and length (`hdr_loads`); at an inner head the two
 bytes (regions 2 and 3) are byte `k` of the column and of the name (`byte_loads`): the memory off the frame is as at
 the entry (`keep_range`). Each test of the walks reads as a statement on numbers (`zero_min`, `found_O`, `found_I`,
-`loop_t`, `cont_t`, `byte_t`). An edge into an outer head (`to_O`), an inner head (`to_I`) or the stores (`to_D`)
-needs only its invariant: its new regions are data memory apart from the frame and the result, its aliases the bases.
+`loop_t`, `cont_t`, `byte_t`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Cols

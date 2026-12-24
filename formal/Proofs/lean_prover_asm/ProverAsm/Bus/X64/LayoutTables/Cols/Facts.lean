@@ -13,8 +13,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Leaf
 `PI j i k`, at the inner head, adds column `i`'s length and pointer, the shorter length, the bytes below `k` equal.
 `PD` after the last name: every index found. Each keeps memory as at the entry off the scratch stack.
 
-From `ColsPre`: the columns' and the names' bytes and `&str`s apart from the frame and the result (`col_hdr`,
-`col_bytes`, `name_bytes`), and as at the entry at each cut, whose writes are the frame's (`keep`).
+From `ColsPre`: the ranges it names apart from the result and off the stack (`pre_cs`, `pre_ns`, `pre_col`,
+`pre_name`), each `&str`'s words and bytes (`strs_at`); memory off the frame as at the entry at each cut, whose
+writes are the frame's (`keep`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Cols

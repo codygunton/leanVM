@@ -8,7 +8,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Cols.Edge
 A leaf that meets an edge's checks (`edgeOk2`, its writes the frame's) is at an outer head (`to_O`), an inner head
 (`to_I`) or the stores (`to_D`) once it meets the cut's invariant. The new regions: column `i`'s `&str` inside the
 columns' table, byte `k` of the column and of the name inside their bytes, each data memory apart from the frame and
-the result; the aliases are the bases the invariant gives.
+the result; the aliases are the bases the invariant gives. A leaf that writes only the frame keeps memory off the
+scratch stack (`same_leaf`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Cols
