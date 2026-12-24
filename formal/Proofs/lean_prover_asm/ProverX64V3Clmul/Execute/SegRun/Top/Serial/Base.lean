@@ -102,9 +102,9 @@ def headW : List Write :=
 only at the entry, into the frame, `headW`.) -/
 def baseW : List Write := frameWords ++ headW ++ labWords
 
-/-- The 16-byte aligned accesses (`vmovdqa`): the frame's spills at body offsets `128`, `480`,
-`896`, `912`, `1744` (the base is `8` modulo `16`), the constants `.LCPI485_0` and `.LCPI485_1`
-(regions 10, 11, `RunEnv.runRo`). -/
+/-- The frame's 16-byte spills (`vmovdqa`): body offsets `128`, `480`, `896`, `912`, `1744` are
+multiples of 16 (the base is `8` modulo `16`); `.LCPI485_0` and `.LCPI485_1` (regions 10, 11) are
+16-aligned. -/
 def spillAligned : List (Sym × Nat) :=
   [alignFactAt 0 136 16, alignFactAt 0 488 16, alignFactAt 0 904 16, alignFactAt 0 920 16,
     alignFactAt 0 1752 16, alignFact 10 16, alignFact 11 16]
@@ -119,18 +119,19 @@ def writable : List (Nat × Nat × Nat) :=
 
 /-- A cut of part (a): directive `i`, RSP in the frame, the registers `regs`, the base's words and
 `words`, the base's regions and `rs` (from 13, all born), aliases `al`, read-only regions of its
-own; the writable regions dirty. -/
+own; the writable regions dirty; facts `bnds` of its own (a window's alignment). -/
 def sc (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := [])
     (rs : List (Nat × Nat) := []) (al : List (Sym × Nat × Int) := []) (ro born : List Nat := [])
-    (vregs : List (RegMm × List Sym) := []) (ret : Nat := 0) : Cut2 where
+    (vregs : List (RegMm × List Sym) := []) (ret : Nat := 0) (labs : List (Label × Nat) := [])
+    (bnds : List (Sym × Nat) := []) : Cut2 where
   i := i
   rs := baseRs ++ rs
   regs := (.rsp, .ptr 0 8) :: regs
   vregs := vregs
   words := baseW ++ words
-  bounds := spillAligned
+  bounds := spillAligned ++ bnds
   aliases := al
-  labels := baseLabels
+  labels := baseLabels ++ labs
   ro := baseRo ++ ro
   born := baseBorn ++ (List.range rs.length).map (13 + ·) ++ born
   dirty := writable
