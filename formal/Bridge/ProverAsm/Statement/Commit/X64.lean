@@ -866,6 +866,14 @@ def JobByte (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (
     Prop :=
   J q ∨ ∃ b ∈ H d, InRange b.1 b.2 q
 
+/-- **A lazily initialized shared word**: the byte `q` is in a word of `L` in the memory `M'` after another
+claim's step, was in no word of `L` in the memory `M` before it, and is of the job's `Fresh` memory. Another
+claim's allocation turns fresh bytes into atomic words, after which a claim accesses them only atomically, so
+its access sets may lose them (`SinkCodeSteps.keep`). -/
+def NewAtomicFresh (L : DataMem → List (BitVec 64 × Nat)) (M M' : DataMem) (j : SinkJob) (q : BitVec 64) :
+    Prop :=
+  InWords (L M') q ∧ ¬ InWords (L M) q ∧ j.Fresh q
+
 /-- **The sink's code realizes its claims' steps, call by call**: the sink-level form of the pool's
 `CodeSteps`, from which the proof of the dispatching function (`transform`) builds `StepsRealized` for its
 own trampoline, a claim's run being its blocks' sink calls between its own code on its rows. A claim `c`
@@ -892,13 +900,21 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
   or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`),
   every block the heap gained off the call's stack and rows;
-- `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and the runtime's or
-  unmapped memory. The confined walks' write sets grant the call's frame region, return slot included, though
+- `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and bytes of the
+  job's `Fresh` that are not in a block of its heap in the model's state (`HeapAt`): the memory the runtime gives
+  to the call. Three facts make this runtime part safe: `Fresh` holds no byte of `J`; `Fresh` is apart from the
+  blocks that are live at the dispatch, so no other caller has them; and the condition excludes the live heap
+  of the job, whose bytes `JobByte` holds. The confined walks' write sets grant the call's frame region, return slot included, though
   no walk stores there; absorb's edges write within `limF`. A walk whose write set is each edge's
   `writesWithin` limit, not its regions' writability, would narrow this to `scratch`;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
   model state, a byte of the job's one may write the other may neither read nor write, but for the
-  `Once` words `O`, and the access sets survive the others' steps;
+  `Once` words `O`, and the access sets survive the others' steps, but for a byte that `NewAtomicFresh` gives
+  (`keep`, from the boundary's memory `M` to the memory `M'` at which the call stays at that boundary after
+  the other step): a lazily initialized shared word. Another claim's allocation turns fresh bytes into atomic
+  words, after which this claim accesses them only atomically. This weakening will be mirrored in `Pool.lean`'s
+  `CodeSteps.keep` (lane B's change, when `drain`'s `StepsRealized` is built from `SinkStepsRealized`), and the
+  check of that consumer is owed then;
 - `atomicOnly`: no access set holds a byte of a word of `L` (in the boundary's memory): the call
   accesses those words only by the atomic instruction that ends a segment;
 - `done`: at the last boundary the call returns to `m0`'s return address with RSP `8` above, the
@@ -937,14 +953,16 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
         (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
   wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
-    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ σ.own q ∨ (m0.dmem.get? q).isNone
+    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)
   excl : ∀ c c' i i' σ σ' m0 m0' b b' st st' s q, Concurrent c c' →
     At c i σ m0 b st s → At c' i' σ' m0' b' st' s → Wr c i σ m0 b s q → JobByte J H s.1 q →
     ¬ InWords O q → ¬ Rd c' i' σ' m0' b' s q ∧ ¬ Wr c' i' σ' m0' b' s q
   atomicOnly : ∀ c i σ m0 b st s q, At c i σ m0 b st s → Rd c i σ m0 b s q ∨ Wr c i σ m0 b s q →
     ¬ InWords (L st.data.dmem) q
-  keep : ∀ c i σ m0 b st s s' q, At c i σ m0 b st s → OtherStep T n steps c s s' →
-    (Rd c i σ m0 b s q → Rd c i σ m0 b s' q) ∧ (Wr c i σ m0 b s q → Wr c i σ m0 b s' q)
+  keep : ∀ c i σ m0 b st s s' M' q, At c i σ m0 b st s → OtherStep T n steps c s s' →
+    At c i σ m0 b ⟨{ st.data with dmem := M' }, st.pc⟩ s' →
+    (Rd c i σ m0 b s q → Rd c i σ m0 b s' q ∨ NewAtomicFresh L st.data.dmem M' j q) ∧
+      (Wr c i σ m0 b s q → Wr c i σ m0 b s' q ∨ NewAtomicFresh L st.data.dmem M' j q)
   stable : ∀ c i σ m0 b st s s' M', At c i σ m0 b st s → OtherStep T n steps c s s' → Rep M' s' →
     Kept st.data.dmem M' →
     (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q →
