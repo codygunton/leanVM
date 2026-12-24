@@ -15,8 +15,11 @@ hypotheses), the labels the ingested code, the relocated tables and the statics 
 unresolved
 (`proverExtern`), each direct call, jump and conditional jump of the ingested code to one of these
 labels checked to reach the address of the symbol of that name that the ELF's `.symtab` defines
-(`checkExtTargets`). `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against
-it, the `Host` that `mkX64Host` builds puts each table's label at its address in the layout, and the
+(`checkExtTargets`), the GOT slots the ingested code reads each the one the loader fills with its
+symbol (`extGotSyms`), and each call of `_Unwind_Resume@PLT` checked to reach the stub that jumps
+through `_Unwind_Resume`'s loader-filled slot (`pltSyms`). `LinkedElfTheorems`: for every raw ELF64
+file that `verifyX64Elf` accepts against it, the `Host` that `mkX64Host` builds puts each table's
+label at its address in the layout, and the
 end statements hold there with their placement hypothesis discharged.
 -/
 
@@ -46,6 +49,7 @@ def proverX64ElfSpec : X64ElfSpec where
   allowExt := fun l ↦ proverExtern.contains l
   checkExtTargets := true
   extGotSyms := proverGotSyms
+  pltSyms := ["_Unwind_Resume"]
   relroSecs := proverRelro
   dataSecs := proverData
 
