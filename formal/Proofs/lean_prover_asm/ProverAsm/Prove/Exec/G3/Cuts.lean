@@ -25,7 +25,8 @@ namespace ProverAsm.Prove.Exec.G3
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
-open ProverAsm.Prove.Exec.G0 (frameSize keepWords)
+open ProverAsm.Prove.Exec (frameSize)
+open ProverAsm.Prove.Exec.G0 (keepWords)
 
 set_option Elab.async false
 
@@ -66,6 +67,11 @@ proof's `Vec`); the walk writes the return slot. -/
 theorem w3673_ok : w3673.S0.reg .rdi = some (.ptr 0 968) ∧ w3673.S0.reg .rsi = some (.ptr 0 2696) ∧
     w3673.S0.reg .rsp = some (.ptr 0 0) ∧
     callOk2 [] [] [] c3673 c3677 1 w3673.S0 [(0, 0, 8)] [(0, 968, 1256)] [] = true := by
+  decide +kernel
+
+/-- `add_root`'s call leaf covers its writes: the frame's dirty bytes, the return slot, the `ProverState`. -/
+theorem c3673_cov : (c3673.dirty ++ [(0, 0, 8)] ++ [(0, 968, 1256)]).all (covered [] (exOf [] []) c3673 c3677) =
+    true := by
   decide +kernel
 
 end

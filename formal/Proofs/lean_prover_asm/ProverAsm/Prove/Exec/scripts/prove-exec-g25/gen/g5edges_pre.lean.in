@@ -1,0 +1,73 @@
+
+/-! ## The edge checks
+
+Each leaf against its target cut, in the walks' module (the kernel does not unfold another module's walk
+states). A cut's register ghosts (60 on), XMM3's lanes (73, 74) and a loop's region bases (75, 76) are, at each
+edge into it, the leaf's own values (`σOf`, `σV`, `σS`): what they are is the next stage's. The leaves' writes lie
+in the frame, the powers, the inputs and a loop's written region (`limG`). The calls: `scaled` writes its result
+at `1344(%rsp)` (72 bytes), its capacity a memory result (ghost 25); `do_reserve_and_handle` the products'
+`RawVecInner` at `344(%rsp)`; `free` and `memcpy` none of the regions (`memcpy` writes the products' buffer, the
+heap); `duplex` the state at `960(%rsp)` and `ξ` at `928`; `powers` its `Vec` at `296(%rsp)` and the new buffer;
+`malloc` the inputs' buffer (RAX, ghost 23). Not checked here, the dead leaves: the panics and `handle_error`
+(each the next stage's to rule out, or an allocation failure's stop) and the `None` of a `scaled` (`-1` at
+`1344(%rsp)`, a capacity no `Vec` has). -/
+
+/-- A leaf's register `r` (`0` if unknown). -/
+def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
+
+/-- Lane `i` of a leaf's vector register `m`. -/
+def lane (S : SState) (m : RegMm) (i : Nat) : Sym := ((S.vreg m).getD []).getD i (.lit 0)
+
+/-- The ghosts of `B`'s registers (from 60) and vector lanes, the leaf `S`'s values. -/
+def σOf (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  (B.regs.filterMap fun p => match p.2 with
+    | .var j => if 60 ≤ j then some (j, rg S p.1) else none
+    | _ => none) ++
+  (B.vregs.flatMap fun p => (p.2.mapIdx fun i x => (i, x)).filterMap fun q => match q.2 with
+    | .var j => some (j, lane S p.1 q.1)
+    | _ => none)
+
+/-- Into a vector loop's cut: also the regions' bases, RAX + R9 and R13 + R9. -/
+def σV (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  σOf B S ++ [(75, .bin .add .W64 (rg S .rax) (rg S .r9)), (76, .bin .add .W64 (rg S .r13) (rg S .r9))]
+
+/-- Into a scalar loop's cut: also the regions' bases, RSI and RDX − 24. -/
+def σS (B : Cut2) (S : SState) : List (Nat × Sym) :=
+  σOf B S ++ [(75, rg S .rsi), (76, .bin .sub .W64 (rg S .rdx) (.lit 24))]
+
+/-- The leaves' writes: the frame, the powers, the inputs, a loop's written region. -/
+def limG : List (Nat × Nat × Nat) := [(0, 0, 2944), (5, 0, 72), (6, 0, 576), (7, 0, 96)]
+
+/-- **`ξ`**: the ground's value moved to `928(%rsp)`, or `duplex(928(%rsp), 960(%rsp))`. -/
+theorem w4854_ok : w4854.S0.reg .rdi = some (.ptr 0 936) ∧ w4854.S0.reg .rsi = some (.ptr 0 968) ∧
+    callOk2 [] [] [] c4854 c4868 5 w4854.S0 limG [(0, 936, 960), (0, 968, 1208)] [] = true ∧
+    edgeOk2 [] c4854 c4868 5 w4854.S1 limG = true := by
+  decide +kernel
+
+/-- **`powers(296(%rsp), &ξ, 3)`**: its buffer and count the `Vec`'s memory results. -/
+theorem w4868_ok : w4868.S0.reg .rdi = some (.ptr 0 304) ∧ w4868.S0.reg .rsi = some (.ptr 0 936) ∧
+    w4868.S0.reg .rdx = some (.lit 3) ∧
+    callOk2 [] [] [(0, 312, 22), (0, 320, 24)] c4868 c4873r 5 w4868.S0 limG [(0, 304, 328)] [] = true := by
+  decide +kernel
+
+/-- **`malloc(576)`**, RAX its result (ghost 23). -/
+theorem w4873_ok : w4873.S0.reg .rdi = some (.lit 576) ∧
+    callOk2 [] [(.rax, 23)] [] c4873 c4875 6 w4873.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **To the first table's head** (the result not null; null calls `handle_error`). -/
+theorem w4875_ok : edgeOk2 [] c4875 h0 6 w4875.S1 limG = true := by
+  decide +kernel
+
+/-- **The powers' buffer freed** (its capacity not `0`), or not. -/
+theorem w5274_ok : edgeOk2 [] c5274 c5282 7 w5274.S0 limG = true ∧
+    callOk2 [] [] [] c5274 c5282 7 w5274.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **The call of `table_sumcheck::prove(1712(%rsp), inputs, 6, point, 960(%rsp))`**: the inputs' `Vec` (`6`, the
+inputs, `6`) at `1344(%rsp)`, the bus's point (its buffer and length at `512` and `520`). -/
+theorem w5282_args : w5282.S0.reg .rdi = some (.ptr 0 1720) ∧ w5282.S0.reg .rsi = some (.ptr 6 0) ∧
+    w5282.S0.reg .rdx = some (.load 0 520 8) ∧ w5282.S0.reg .rcx = some (.load 0 528 8) ∧
+    w5282.S0.reg .r8 = some (.ptr 0 968) ∧ w5282.S0.reg .rsp = some (.ptr 0 0) := by
+  decide +kernel
+

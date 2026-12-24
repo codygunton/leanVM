@@ -54,7 +54,8 @@ namespace ProverAsm.Prove.Exec.G2
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
-open ProverAsm.Prove.Exec.G0 (frameSize keepWords)
+open ProverAsm.Prove.Exec (frameSize)
+open ProverAsm.Prove.Exec.G0 (keepWords)
 
 set_option Elab.async false
 

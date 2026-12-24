@@ -1,0 +1,395 @@
+/-- Table 0: `h0` (directive 4935). -/
+def h0 : Cut2 := it 4935 [(.r15, .lit 0), (.rbx, .ptr 4 0), (.rdi, .ptr 5 0), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ret := 4959)
+
+/-- Table 0: `a10` (directive 4959). -/
+def a10 : Cut2 := it 4959 [(.r15, .lit 0), (.rbx, .lit 15), (.rbp, .lit 6), (.r14, .var 40), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 4983)
+
+/-- Table 0: `a20` (directive 4983). -/
+def a20 : Cut2 := it 4983 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5077)
+
+/-- Table 0: `v10` (directive 5035). -/
+def v10 : Cut2 := it 5035 [(.r15, .lit 0), (.rbp, .lit 6), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 0: `s10` (directive 5057). -/
+def s10 : Cut2 := it 5057 [(.r15, .lit 0), (.rbp, .lit 6), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 0: `j10` (directive 5069). -/
+def j10 : Cut2 := it 5069 [(.r15, .lit 0), (.rbp, .lit 6), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5077)
+
+/-- Table 0: `f10` (directive 5077). -/
+def f10 : Cut2 := it 5077 [(.r15, .lit 0), (.rbp, .lit 6), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)]
+
+/-- Table 0: `k10` (directive 5078). -/
+def k10 : Cut2 := it 5078 [(.r15, .lit 0), (.rbp, .lit 6), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5258)
+
+/-- Table 0: `r10` (directive 5258). -/
+def r10 : Cut2 := it 5258 [(.r15, .lit 0), (.rbp, .lit 6), (.r12, .var 70)]
+
+/-- Table 0: `c10` (directive 5090). -/
+def c10 : Cut2 := it 5090 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5099)
+
+/-- Table 0: `m10` (directive 5099). -/
+def m10 : Cut2 := it 5099 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5107)
+
+/-- Table 0: `f20` (directive 5107). -/
+def f20 : Cut2 := it 5107 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.rbx, .var 61)] (ret := 5125)
+
+/-- Table 0: `a30` (directive 5125). -/
+def a30 : Cut2 := it 5125 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.r12, .ptr 0 856), (.rbx, .var 61)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5219)
+
+/-- Table 0: `v20` (directive 5176). -/
+def v20 : Cut2 := it 5176 [(.r15, .lit 0), (.rbp, .lit 6), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 0: `s20` (directive 5198). -/
+def s20 : Cut2 := it 5198 [(.r15, .lit 0), (.rbp, .lit 6), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 0: `j20` (directive 5210). -/
+def j20 : Cut2 := it 5210 [(.r15, .lit 0), (.rbp, .lit 6), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5219)
+
+/-- Table 0: `f30` (directive 5219). -/
+def f30 : Cut2 := it 5219 [(.r15, .lit 0), (.rbp, .lit 6), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71)]
+
+/-- Table 0: `k20` (directive 5221). -/
+def k20 : Cut2 := it 5221 [(.r15, .lit 0), (.rbp, .lit 6), (.r14, .label "free"), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5270)
+
+/-- Table 0: `r20` (directive 5270). -/
+def r20 : Cut2 := it 5270 [(.r15, .lit 0), (.rbp, .lit 6), (.r12, .var 70)]
+
+/-- Table 0: `c20` (directive 5232). -/
+def c20 : Cut2 := it 5232 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5241)
+
+/-- Table 0: `m20` (directive 5241). -/
+def m20 : Cut2 := it 5241 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5249)
+
+/-- Table 0: `f40` (directive 5249). -/
+def f40 : Cut2 := it 5249 [(.r15, .lit 0), (.rbp, .lit 6), (.r13, .ptr 0 1352)]
+
+/-- Table 1: `h1` (directive 4935). -/
+def h1 : Cut2 := it 4935 [(.r15, .lit 1), (.rbx, .ptr 4 0), (.rdi, .ptr 5 0), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ret := 4959)
+
+/-- Table 1: `a11` (directive 4959). -/
+def a11 : Cut2 := it 4959 [(.r15, .lit 1), (.rbx, .lit 15), (.rbp, .lit 21), (.r14, .var 41), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 4983)
+
+/-- Table 1: `a21` (directive 4983). -/
+def a21 : Cut2 := it 4983 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5077)
+
+/-- Table 1: `v11` (directive 5035). -/
+def v11 : Cut2 := it 5035 [(.r15, .lit 1), (.rbp, .lit 21), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 1: `s11` (directive 5057). -/
+def s11 : Cut2 := it 5057 [(.r15, .lit 1), (.rbp, .lit 21), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 1: `j11` (directive 5069). -/
+def j11 : Cut2 := it 5069 [(.r15, .lit 1), (.rbp, .lit 21), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5077)
+
+/-- Table 1: `f11` (directive 5077). -/
+def f11 : Cut2 := it 5077 [(.r15, .lit 1), (.rbp, .lit 21), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)]
+
+/-- Table 1: `k11` (directive 5078). -/
+def k11 : Cut2 := it 5078 [(.r15, .lit 1), (.rbp, .lit 21), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5258)
+
+/-- Table 1: `r11` (directive 5258). -/
+def r11 : Cut2 := it 5258 [(.r15, .lit 1), (.rbp, .lit 21), (.r12, .var 70)]
+
+/-- Table 1: `c11` (directive 5090). -/
+def c11 : Cut2 := it 5090 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5099)
+
+/-- Table 1: `m11` (directive 5099). -/
+def m11 : Cut2 := it 5099 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5107)
+
+/-- Table 1: `f21` (directive 5107). -/
+def f21 : Cut2 := it 5107 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.rbx, .var 61)] (ret := 5125)
+
+/-- Table 1: `a31` (directive 5125). -/
+def a31 : Cut2 := it 5125 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.r12, .ptr 0 856), (.rbx, .var 61)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5219)
+
+/-- Table 1: `v21` (directive 5176). -/
+def v21 : Cut2 := it 5176 [(.r15, .lit 1), (.rbp, .lit 21), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 1: `s21` (directive 5198). -/
+def s21 : Cut2 := it 5198 [(.r15, .lit 1), (.rbp, .lit 21), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 1: `j21` (directive 5210). -/
+def j21 : Cut2 := it 5210 [(.r15, .lit 1), (.rbp, .lit 21), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5219)
+
+/-- Table 1: `f31` (directive 5219). -/
+def f31 : Cut2 := it 5219 [(.r15, .lit 1), (.rbp, .lit 21), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71)]
+
+/-- Table 1: `k21` (directive 5221). -/
+def k21 : Cut2 := it 5221 [(.r15, .lit 1), (.rbp, .lit 21), (.r14, .label "free"), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5270)
+
+/-- Table 1: `r21` (directive 5270). -/
+def r21 : Cut2 := it 5270 [(.r15, .lit 1), (.rbp, .lit 21), (.r12, .var 70)]
+
+/-- Table 1: `c21` (directive 5232). -/
+def c21 : Cut2 := it 5232 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5241)
+
+/-- Table 1: `m21` (directive 5241). -/
+def m21 : Cut2 := it 5241 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5249)
+
+/-- Table 1: `f41` (directive 5249). -/
+def f41 : Cut2 := it 5249 [(.r15, .lit 1), (.rbp, .lit 21), (.r13, .ptr 0 1352)]
+
+/-- Table 2: `h2` (directive 4935). -/
+def h2 : Cut2 := it 4935 [(.r15, .lit 2), (.rbx, .ptr 4 0), (.rdi, .ptr 5 0), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ret := 4959)
+
+/-- Table 2: `a12` (directive 4959). -/
+def a12 : Cut2 := it 4959 [(.r15, .lit 2), (.rbx, .lit 8), (.rbp, .lit 36), (.r14, .var 42), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 4983)
+
+/-- Table 2: `a22` (directive 4983). -/
+def a22 : Cut2 := it 4983 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5077)
+
+/-- Table 2: `v12` (directive 5035). -/
+def v12 : Cut2 := it 5035 [(.r15, .lit 2), (.rbp, .lit 36), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 2: `s12` (directive 5057). -/
+def s12 : Cut2 := it 5057 [(.r15, .lit 2), (.rbp, .lit 36), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 2: `j12` (directive 5069). -/
+def j12 : Cut2 := it 5069 [(.r15, .lit 2), (.rbp, .lit 36), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5077)
+
+/-- Table 2: `f12` (directive 5077). -/
+def f12 : Cut2 := it 5077 [(.r15, .lit 2), (.rbp, .lit 36), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)]
+
+/-- Table 2: `k12` (directive 5078). -/
+def k12 : Cut2 := it 5078 [(.r15, .lit 2), (.rbp, .lit 36), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5258)
+
+/-- Table 2: `r12` (directive 5258). -/
+def r12 : Cut2 := it 5258 [(.r15, .lit 2), (.rbp, .lit 36), (.r12, .var 70)]
+
+/-- Table 2: `c12` (directive 5090). -/
+def c12 : Cut2 := it 5090 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5099)
+
+/-- Table 2: `m12` (directive 5099). -/
+def m12 : Cut2 := it 5099 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5107)
+
+/-- Table 2: `f22` (directive 5107). -/
+def f22 : Cut2 := it 5107 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.rbx, .var 61)] (ret := 5125)
+
+/-- Table 2: `a32` (directive 5125). -/
+def a32 : Cut2 := it 5125 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.r12, .ptr 0 856), (.rbx, .var 61)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5219)
+
+/-- Table 2: `v22` (directive 5176). -/
+def v22 : Cut2 := it 5176 [(.r15, .lit 2), (.rbp, .lit 36), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 2: `s22` (directive 5198). -/
+def s22 : Cut2 := it 5198 [(.r15, .lit 2), (.rbp, .lit 36), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 2: `j22` (directive 5210). -/
+def j22 : Cut2 := it 5210 [(.r15, .lit 2), (.rbp, .lit 36), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5219)
+
+/-- Table 2: `f32` (directive 5219). -/
+def f32 : Cut2 := it 5219 [(.r15, .lit 2), (.rbp, .lit 36), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71)]
+
+/-- Table 2: `k22` (directive 5221). -/
+def k22 : Cut2 := it 5221 [(.r15, .lit 2), (.rbp, .lit 36), (.r14, .label "free"), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5270)
+
+/-- Table 2: `r22` (directive 5270). -/
+def r22 : Cut2 := it 5270 [(.r15, .lit 2), (.rbp, .lit 36), (.r12, .var 70)]
+
+/-- Table 2: `c22` (directive 5232). -/
+def c22 : Cut2 := it 5232 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5241)
+
+/-- Table 2: `m22` (directive 5241). -/
+def m22 : Cut2 := it 5241 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5249)
+
+/-- Table 2: `f42` (directive 5249). -/
+def f42 : Cut2 := it 5249 [(.r15, .lit 2), (.rbp, .lit 36), (.r13, .ptr 0 1352)]
+
+/-- Table 3: `h3` (directive 4935). -/
+def h3 : Cut2 := it 4935 [(.r15, .lit 3), (.rbx, .ptr 4 0), (.rdi, .ptr 5 0), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ret := 4959)
+
+/-- Table 3: `a13` (directive 4959). -/
+def a13 : Cut2 := it 4959 [(.r15, .lit 3), (.rbx, .lit 15), (.rbp, .lit 44), (.r14, .var 43), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 4983)
+
+/-- Table 3: `a23` (directive 4983). -/
+def a23 : Cut2 := it 4983 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5077)
+
+/-- Table 3: `v13` (directive 5035). -/
+def v13 : Cut2 := it 5035 [(.r15, .lit 3), (.rbp, .lit 44), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 3: `s13` (directive 5057). -/
+def s13 : Cut2 := it 5057 [(.r15, .lit 3), (.rbp, .lit 44), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 3: `j13` (directive 5069). -/
+def j13 : Cut2 := it 5069 [(.r15, .lit 3), (.rbp, .lit 44), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5077)
+
+/-- Table 3: `f13` (directive 5077). -/
+def f13 : Cut2 := it 5077 [(.r15, .lit 3), (.rbp, .lit 44), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)]
+
+/-- Table 3: `k13` (directive 5078). -/
+def k13 : Cut2 := it 5078 [(.r15, .lit 3), (.rbp, .lit 44), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5258)
+
+/-- Table 3: `r13` (directive 5258). -/
+def r13 : Cut2 := it 5258 [(.r15, .lit 3), (.rbp, .lit 44), (.r12, .var 70)]
+
+/-- Table 3: `c13` (directive 5090). -/
+def c13 : Cut2 := it 5090 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5099)
+
+/-- Table 3: `m13` (directive 5099). -/
+def m13 : Cut2 := it 5099 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5107)
+
+/-- Table 3: `f23` (directive 5107). -/
+def f23 : Cut2 := it 5107 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.rbx, .var 61)] (ret := 5125)
+
+/-- Table 3: `a33` (directive 5125). -/
+def a33 : Cut2 := it 5125 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.r12, .ptr 0 856), (.rbx, .var 61)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5219)
+
+/-- Table 3: `v23` (directive 5176). -/
+def v23 : Cut2 := it 5176 [(.r15, .lit 3), (.rbp, .lit 44), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 3: `s23` (directive 5198). -/
+def s23 : Cut2 := it 5198 [(.r15, .lit 3), (.rbp, .lit 44), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 3: `j23` (directive 5210). -/
+def j23 : Cut2 := it 5210 [(.r15, .lit 3), (.rbp, .lit 44), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5219)
+
+/-- Table 3: `f33` (directive 5219). -/
+def f33 : Cut2 := it 5219 [(.r15, .lit 3), (.rbp, .lit 44), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71)]
+
+/-- Table 3: `k23` (directive 5221). -/
+def k23 : Cut2 := it 5221 [(.r15, .lit 3), (.rbp, .lit 44), (.r14, .label "free"), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5270)
+
+/-- Table 3: `r23` (directive 5270). -/
+def r23 : Cut2 := it 5270 [(.r15, .lit 3), (.rbp, .lit 44), (.r12, .var 70)]
+
+/-- Table 3: `c23` (directive 5232). -/
+def c23 : Cut2 := it 5232 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5241)
+
+/-- Table 3: `m23` (directive 5241). -/
+def m23 : Cut2 := it 5241 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5249)
+
+/-- Table 3: `f43` (directive 5249). -/
+def f43 : Cut2 := it 5249 [(.r15, .lit 3), (.rbp, .lit 44), (.r13, .ptr 0 1352)]
+
+/-- Table 4: `h4` (directive 4935). -/
+def h4 : Cut2 := it 4935 [(.r15, .lit 4), (.rbx, .ptr 4 0), (.rdi, .ptr 5 0), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ret := 4959)
+
+/-- Table 4: `a14` (directive 4959). -/
+def a14 : Cut2 := it 4959 [(.r15, .lit 4), (.rbx, .lit 14), (.rbp, .lit 59), (.r14, .var 44), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 4983)
+
+/-- Table 4: `a24` (directive 4983). -/
+def a24 : Cut2 := it 4983 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5077)
+
+/-- Table 4: `v14` (directive 5035). -/
+def v14 : Cut2 := it 5035 [(.r15, .lit 4), (.rbp, .lit 59), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 4: `s14` (directive 5057). -/
+def s14 : Cut2 := it 5057 [(.r15, .lit 4), (.rbp, .lit 59), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 4: `j14` (directive 5069). -/
+def j14 : Cut2 := it 5069 [(.r15, .lit 4), (.rbp, .lit 59), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5077)
+
+/-- Table 4: `f14` (directive 5077). -/
+def f14 : Cut2 := it 5077 [(.r15, .lit 4), (.rbp, .lit 59), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)]
+
+/-- Table 4: `k14` (directive 5078). -/
+def k14 : Cut2 := it 5078 [(.r15, .lit 4), (.rbp, .lit 59), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5258)
+
+/-- Table 4: `r14` (directive 5258). -/
+def r14 : Cut2 := it 5258 [(.r15, .lit 4), (.rbp, .lit 59), (.r12, .var 70)]
+
+/-- Table 4: `c14` (directive 5090). -/
+def c14 : Cut2 := it 5090 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5099)
+
+/-- Table 4: `m14` (directive 5099). -/
+def m14 : Cut2 := it 5099 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5107)
+
+/-- Table 4: `f24` (directive 5107). -/
+def f24 : Cut2 := it 5107 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.rbx, .var 61)] (ret := 5125)
+
+/-- Table 4: `a34` (directive 5125). -/
+def a34 : Cut2 := it 5125 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.r12, .ptr 0 856), (.rbx, .var 61)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5219)
+
+/-- Table 4: `v24` (directive 5176). -/
+def v24 : Cut2 := it 5176 [(.r15, .lit 4), (.rbp, .lit 59), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 4: `s24` (directive 5198). -/
+def s24 : Cut2 := it 5198 [(.r15, .lit 4), (.rbp, .lit 59), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 4: `j24` (directive 5210). -/
+def j24 : Cut2 := it 5210 [(.r15, .lit 4), (.rbp, .lit 59), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5219)
+
+/-- Table 4: `f34` (directive 5219). -/
+def f34 : Cut2 := it 5219 [(.r15, .lit 4), (.rbp, .lit 59), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71)]
+
+/-- Table 4: `k24` (directive 5221). -/
+def k24 : Cut2 := it 5221 [(.r15, .lit 4), (.rbp, .lit 59), (.r14, .label "free"), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5270)
+
+/-- Table 4: `r24` (directive 5270). -/
+def r24 : Cut2 := it 5270 [(.r15, .lit 4), (.rbp, .lit 59), (.r12, .var 70)]
+
+/-- Table 4: `c24` (directive 5232). -/
+def c24 : Cut2 := it 5232 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5241)
+
+/-- Table 4: `m24` (directive 5241). -/
+def m24 : Cut2 := it 5241 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5249)
+
+/-- Table 4: `f44` (directive 5249). -/
+def f44 : Cut2 := it 5249 [(.r15, .lit 4), (.rbp, .lit 59), (.r13, .ptr 0 1352)]
+
+/-- Table 5: `h5` (directive 4935). -/
+def h5 : Cut2 := it 4935 [(.r15, .lit 5), (.rbx, .ptr 4 0), (.rdi, .ptr 5 0), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ret := 4959)
+
+/-- Table 5: `a15` (directive 4959). -/
+def a15 : Cut2 := it 4959 [(.r15, .lit 5), (.rbx, .lit 137), (.rbp, .lit 73), (.r14, .var 45), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 4983)
+
+/-- Table 5: `a25` (directive 4983). -/
+def a25 : Cut2 := it 4983 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.r12, .ptr 0 856)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5077)
+
+/-- Table 5: `v15` (directive 5035). -/
+def v15 : Cut2 := it 5035 [(.r15, .lit 5), (.rbp, .lit 73), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 5: `s15` (directive 5057). -/
+def s15 : Cut2 := it 5057 [(.r15, .lit 5), (.rbp, .lit 73), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 5: `j15` (directive 5069). -/
+def j15 : Cut2 := it 5069 [(.r15, .lit 5), (.rbp, .lit 73), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5077)
+
+/-- Table 5: `f15` (directive 5077). -/
+def f15 : Cut2 := it 5077 [(.r15, .lit 5), (.rbp, .lit 73), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)]
+
+/-- Table 5: `k15` (directive 5078). -/
+def k15 : Cut2 := it 5078 [(.r15, .lit 5), (.rbp, .lit 73), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5258)
+
+/-- Table 5: `r15` (directive 5258). -/
+def r15 : Cut2 := it 5258 [(.r15, .lit 5), (.rbp, .lit 73), (.r12, .var 70)]
+
+/-- Table 5: `c15` (directive 5090). -/
+def c15 : Cut2 := it 5090 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5099)
+
+/-- Table 5: `m15` (directive 5099). -/
+def m15 : Cut2 := it 5099 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5107)
+
+/-- Table 5: `f25` (directive 5107). -/
+def f25 : Cut2 := it 5107 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.rbx, .var 61)] (ret := 5125)
+
+/-- Table 5: `a35` (directive 5125). -/
+def a35 : Cut2 := it 5125 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.r12, .ptr 0 856), (.rbx, .var 61)] (ws := [⟨0, 1352, 8, .var 25⟩]) (ret := 5219)
+
+/-- Table 5: `v25` (directive 5176). -/
+def v25 : Cut2 := it 5176 [(.r15, .lit 5), (.rbp, .lit 73), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.rdi, .var 65), (.r8, .var 66), (.r9, .var 67), (.r10, .var 68), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 96), (76, 96)]) (aliases := idxAl 60 67 7 ++ idxAl 71 67 8) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 5: `s25` (directive 5198). -/
+def s25 : Cut2 := it 5198 [(.r15, .lit 5), (.rbp, .lit 73), (.rax, .var 60), (.rbx, .var 61), (.rcx, .var 62), (.rdx, .var 63), (.rsi, .var 64), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (extra := [(75, 24), (76, 24)]) (aliases := [(.var 64, 7, 0), (.var 63, 8, 24)]) (loopRw := true) (vregs := [(.mm3, [.var 73, .var 74])])
+
+/-- Table 5: `j25` (directive 5210). -/
+def j25 : Cut2 := it 5210 [(.r15, .lit 5), (.rbp, .lit 73), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70), (.r13, .var 71), (.r14, .var 72)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5219)
+
+/-- Table 5: `f35` (directive 5219). -/
+def f35 : Cut2 := it 5219 [(.r15, .lit 5), (.rbp, .lit 73), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70), (.r13, .var 71)]
+
+/-- Table 5: `k25` (directive 5221). -/
+def k25 : Cut2 := it 5221 [(.r15, .lit 5), (.rbp, .lit 73), (.r14, .label "free"), (.rbx, .var 61), (.r11, .var 69), (.r12, .var 70)] (vregs := [(.mm3, [.var 73, .var 74])]) (ret := 5270)
+
+/-- Table 5: `r25` (directive 5270). -/
+def r25 : Cut2 := it 5270 [(.r15, .lit 5), (.rbp, .lit 73), (.r12, .var 70)]
+
+/-- Table 5: `c25` (directive 5232). -/
+def c25 : Cut2 := it 5232 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5241)
+
+/-- Table 5: `m25` (directive 5241). -/
+def m25 : Cut2 := it 5241 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352), (.r14, .label "free"), (.rbx, .var 61), (.r12, .var 70)] (ret := 5249)
+
+/-- Table 5: `f45` (directive 5249). -/
+def f45 : Cut2 := it 5249 [(.r15, .lit 5), (.rbp, .lit 73), (.r13, .ptr 0 1352)] (ret := 5282)

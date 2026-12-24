@@ -38,7 +38,9 @@ is `BusForm.At` (`Model/Orch/Stages.lean`, the statement's `BusFormAt`), so the 
 namespace ProverAsm.Contract.Bus.Scaled
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64
-open ProverAsm.Model.Orch ProverAsm.Model.End ProverX64V3Clmul.Shim (SpecOrAlloc)
+open ProverAsm.Model.Orch ProverAsm.Model.End
+open ProverAsm.Statement.Bus (scaledTables)
+open ProverX64V3Clmul.Shim (RtPostW)
 
 @[expose] public section
 

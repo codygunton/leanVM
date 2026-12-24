@@ -1,0 +1,163 @@
+module
+
+public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.WalkCmd
+public meta import Elf.X64.Sym.Cfg.Got
+public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Prove.Exec.G0.Cuts
+public meta import ProverAsm.Prove.Exec.G0.Cuts
+public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+
+/-!
+# The bus's `ξ` and `table_inputs` in `cpu::prove_execution` (B2.7, piece G5)
+
+From `prove_balance`'s return (directive 4854, assembly line 105210; the `BusProof` at `480(%rsp)`: its forms'
+`Vec`s at `528`, `552`, `576`, the point at `504`) to the call of `table_sumcheck::prove(1712(%rsp), inputs, 6,
+point, 960(%rsp))` (5289, line 105658). On the way:
+
+- `ps.sample()` (4854 to 4867): the ground's value if one waits, else `duplex(928(%rsp), 960(%rsp))`; `ξ` at
+  `928`;
+- `powers(296(%rsp), &ξ, 3)` (4872): the `Vec<F192>` `[1, ξ, ξ²]` at `296`;
+- `malloc(576)` (4874): the six `TableInput`s' buffer (96 bytes each), at `80(%rsp)`;
+- for each table `t` (`r15`, `0` to `5`, the loop's head `.LBB325_774`, 4935): its span `(start, n)` from the
+  spans at `96(%rsp)` (`tableSpans`, constants), `cols[start..start + n]` checked against the columns' count at
+  `144(%rsp)` (else `slice_index_fail`), `tau` from the layout's `taus` at `2008(%rsp)`; then
+  `BusForm::sum` of the three sides' forms `bus.forms[s][t].scaled(pows[s])` (`BusForm::scaled` into `1344(%rsp)`
+  at 4958, 4982, 5124; the bounds checks on `bus.forms[s]`, a `panic_bounds_check`): the first copied to
+  `320(%rsp)`, each next one's coefficients added (`assert_eq!` on the lengths, `assert_failed` at 6812; a
+  12-lane vector loop `.LBB325_788`/`.LBB325_810` and a scalar loop `.LBB325_791`/`.LBB325_813`), its constant
+  added, its products appended (`do_reserve_and_handle` on the products' `Vec` at `344(%rsp)` when short, then
+  `memcpy`), its two buffers freed; the `TableInput` (the form, `cols`, `n`, `tau`) stored at `96 t` of the
+  inputs (`.LBB325_773`);
+- the powers' buffer freed (5281).
+
+The loop is unrolled into one set of cuts per table (`it k`), so that each table's span, its `taus` word and the
+inputs' offset are literals in its walks.
+
+Regions: `0` the frame (2952 bytes from ghost `17`, slot `o(%rsp)` at offset `o + 8`, as `G0`); `1` to `3` the
+GOT slots of `free`, `malloc`, `memcpy`; `4` the spans (96 bytes, read-only, born: `G4` allocates them); from
+`powers`' return `5`, the powers' buffer (72 bytes, born); from the loop on `6`, the inputs (576 bytes, born); in
+a loop's cut `7` the 96 (or 24) bytes of the sum's coefficients it adds into and `8` those it adds (read-only),
+born.
+
+Ghosts past the entry's: `18` to `21` the label regions' and the spans' bases; `22` the powers' buffer, `23` the
+inputs', `24` the powers' count (`powers`' memory result, `3`), `25` a `scaled` result's coefficients' capacity
+(its memory result; `-1` would be `None`); `40` to `45` the layout's `taus`; a register's ghost in a loop's cuts:
+`60` + its number in `rax, rbx, rcx, rdx, rsi, rdi, r8, r9, r10, r11, r12, r13, r14`; `73`, `74` XMM3's lanes
+(the added form's constant's low limbs); `75`, `76` the loop regions' bases. A ghost a cut does not pin is the
+leaf's value at each edge into it (`σ` from the leaf, `rg`, `lane`): what it is, is the next stage's.
+-/
+
+namespace ProverAsm.Prove.Exec.G5
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Prove.CpuProveExecution (code)
+open ProverAsm.Prove.Exec.G0 (frameSize keepWords)
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- The jumps G5's walks take (`jumpTable code` restricted to the piece's directives and the cold blocks it
+reaches). -/
+def jt : List (Nat × Nat) :=
+  JTLIST
+
+/-- The GOT slots G5 calls through. -/
+def syms : List Label := ["free", "malloc", "memcpy"]
+
+/-- The spans `(start, n)` of the six tables (`tableSpans`, `.LCPI325_5` to `.LCPI325_7`). -/
+def spans : List (Nat × Nat) := [(6, 15), (21, 15), (36, 8), (44, 15), (59, 14), (73, 137)]
+
+/-- The spans' words. -/
+def spanW : List Write :=
+  (List.range 6).flatMap fun t => [⟨4, 16 * t, 8, .lit (spans.getD t (0, 0)).1⟩, ⟨4, 16 * t + 8, 8, .lit (spans.getD t (0, 0)).2⟩]
+
+/-- The layout's `taus` (`2008(%rsp)`), ghosts 40 to 45. -/
+def tausW : List Write := (List.range 6).map fun t => ⟨0, 2016 + 8 * t, 8, .var (40 + t)⟩
+
+/-- The frame, the GOT slots, the spans. -/
+def rs0 : List (Nat × Nat) := [(17, frameSize + 8), (18, 8), (19, 8), (20, 8), (21, 96)]
+
+/-- The words every cut keeps: the pushes, the GOT slots, the spans and their address at `96(%rsp)`, `taus`. -/
+def words0 : List Write := keepWords ++ gotWords 0 syms ++ spanW ++ [⟨0, 104, 8, .ptr 4 0⟩] ++ tausW
+
+/-- From `powers`' return: the powers' `Vec` at `296(%rsp)` (buffer region 5, count `3`). -/
+def powW : List Write := [⟨0, 312, 8, .ptr 5 0⟩, ⟨0, 320, 8, .lit 3⟩]
+
+/-- From the loop on: the inputs at `80(%rsp)`; the powers at `464`, `472` (`+ 24`) and `1256` (`+ 48`); their count
+at `920`. -/
+def loopW : List Write :=
+  powW ++ [⟨0, 88, 8, .ptr 6 0⟩, ⟨0, 472, 8, .ptr 5 0⟩, ⟨0, 480, 8, .ptr 5 24⟩, ⟨0, 1264, 8, .ptr 5 48⟩,
+    ⟨0, 928, 8, .lit 3⟩]
+
+/-- The frame slots G5 moves with `vmovdqa`/`vmovaps` (RSP is 16-aligned past the pushes): `928` (`ξ`), `848`
+(the power `scaled` takes), `1680` (XMM3 across `free`), `368` (the sum's constant). -/
+def alignB : List (Sym × Nat) := [936, 856, 1688, 376].map fun o => alignFactAt 0 o 16
+
+/-- A cut of G5: `rs0` and `extra`, RSP and `regs`, `words0` and `ws`. -/
+def mk (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write := []) (ret : Nat := 0)
+    (extra : List (Nat × Nat) := []) (born : List Nat := []) (ro : List Nat := [])
+    (aliases : List (Sym × Nat × Int) := []) (vregs : List (RegMm × List Sym) := [])
+    (dirty : List (Nat × Nat × Nat) := []) : Cut2 where
+  i := i
+  ret := ret
+  rs := rs0 ++ extra
+  regs := (.rsp, .ptr 0 8) :: regs
+  vregs := vregs
+  words := words0 ++ ws
+  dirty := [(0, 0, 2944)] ++ dirty
+  born := 4 :: born
+  labels := gotLabs syms |>.mapIdx fun j q => (q.1, 1 + j)
+  ro := [1, 2, 3, 4] ++ ro
+  bounds := alignB
+  aliases := aliases
+
+/-- `x + y`, an address `(%x,%y)` as the executor forms it (the index's scale `1` dropped). -/
+def addIdx (x y : Nat) : Sym := .bin .add .W64 (.var x) (.var y)
+
+/-- The vector loop's address `(%x,%y)` at region `r`'s base. -/
+def idxAl (x y r : Nat) : List (Sym × Nat × Int) := [(addIdx x y, r, 0)]
+
+/-- A cut of the loop over the tables: regions 5 (the powers) and 6 (the inputs), `loopW` and `ws`; a loop's cut
+(`loopRw`) adds regions 7 (written) and 8 (read). -/
+def it (i : Nat) (regs : List (Reg64 × Sym)) (ws : List Write := []) (ret : Nat := 0)
+    (extra : List (Nat × Nat) := []) (aliases : List (Sym × Nat × Int) := []) (loopRw : Bool := false)
+    (vregs : List (RegMm × List Sym) := []) : Cut2 :=
+  mk i regs (loopW ++ ws) ret ([(22, 72), (23, 576)] ++ extra) ([5, 6] ++ if loopRw then [7, 8] else [])
+    (if loopRw then [8] else []) aliases vregs
+    ([(5, 0, 72), (6, 0, 576)] ++ if loopRw then [(7, 0, (extra.getD 0 (0, 0)).2)] else [])
+
+/-! ## `ξ`, the powers, the inputs' buffer -/
+
+/-- **`prove_balance`'s return** (4854): RBX the spans; `duplex` returns to 4868. -/
+def c4854 : Cut2 := mk 4854 [(.rbx, .ptr 4 0)] (ret := 4868)
+
+/-- **`ξ` sampled** (`.LBB325_767`, 4868); `powers` returns to 4873. -/
+def c4868 : Cut2 := mk 4868 [(.rbx, .ptr 4 0)] (ret := 4873)
+
+/-- **After `powers`**, as the call leaves it: the buffer (region 5, ghost 22) and the count (ghost 24) its memory
+results. -/
+def c4873r : Cut2 :=
+  mk 4873 [(.rbx, .ptr 4 0)] [⟨0, 312, 8, .ptr 5 0⟩, ⟨0, 320, 8, .var 24⟩] (extra := [(22, 72)]) (born := [5])
+    (dirty := [(5, 0, 72)])
+
+/-- **After `powers`** (4873): the count `3` (`c4873r` with ghost 24 `3`); `malloc` returns to 4875. -/
+def c4873 : Cut2 :=
+  mk 4873 [(.rbx, .ptr 4 0)] powW (ret := 4875) (extra := [(22, 72)]) (born := [5]) (dirty := [(5, 0, 72)])
+
+/-- **After `malloc(576)`** (4875): RAX its result (ghost 23). -/
+def c4875 : Cut2 :=
+  mk 4875 [(.rbx, .ptr 4 0), (.rax, .var 23)] powW (extra := [(22, 72)]) (born := [5]) (dirty := [(5, 0, 72)])
+
+/-- **The inputs' `Vec` built** (`.LBB325_826`, 5274): R14 the inputs; `free` (the powers' buffer) returns to
+5282. -/
+def c5274 : Cut2 := it 5274 [(.r14, .ptr 6 0), (.rdi, .ptr 5 0)] (ret := 5282)
+
+/-- **The call of `table_sumcheck::prove`** (`.LBB325_828`, 5282), R14 the inputs. -/
+def c5282 : Cut2 := it 5282 [(.r14, .ptr 6 0)] (ret := 5290)
+
+/-! ## The loop over the tables, one set of cuts per table -/
+

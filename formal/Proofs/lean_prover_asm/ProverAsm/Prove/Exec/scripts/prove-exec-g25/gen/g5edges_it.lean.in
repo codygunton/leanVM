@@ -1,0 +1,791 @@
+/-- **`h0`'s leaves** (table 0, from 4935); not checked: a panic (back at 7560), a panic (back at 8015). -/
+theorem wh0_ok :
+    callOk2 (σOf a10 wh0.S2) [] [(0, 1352, 25)] h0 a10 7 wh0.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a10`'s leaves** (table 0, from 4959); not checked: a panic (back at 7590), a panic (back at 8023). -/
+theorem wa10_ok :
+    callOk2 (σOf a20 wa10.S2) [] [(0, 1352, 25)] a10 a20 7 wa10.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a20`'s leaves** (table 0, from 4983); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa20_ok :
+    edgeOk2 (σOf j10 wa20.S2) a20 j10 7 wa20.S2 limG = true ∧
+    edgeOk2 (σS s10 wa20.S3) a20 s10 7 wa20.S3 limG = true ∧
+    edgeOk2 (σV v10 wa20.S4) a20 v10 7 wa20.S4 limG = true ∧
+    edgeOk2 (σS s10 wa20.S5) a20 s10 7 wa20.S5 limG = true := by
+  decide +kernel
+
+/-- **`v10`'s leaves** (table 0, from 5035). -/
+theorem wv10_ok :
+    edgeOk2 (σV v10 wv10.S0) v10 v10 7 wv10.S0 limG = true ∧
+    edgeOk2 (σOf j10 wv10.S1) v10 j10 7 wv10.S1 limG = true ∧
+    edgeOk2 (σS s10 wv10.S2) v10 s10 7 wv10.S2 limG = true := by
+  decide +kernel
+
+/-- **`s10`'s leaves** (table 0, from 5057). -/
+theorem ws10_ok :
+    edgeOk2 (σOf j10 ws10.S0) s10 j10 7 ws10.S0 limG = true ∧
+    edgeOk2 (σS s10 ws10.S1) s10 s10 7 ws10.S1 limG = true ∧
+    edgeOk2 (σOf j10 ws10.S1) s10 j10 7 ws10.S1 limG = true := by
+  decide +kernel
+
+/-- **`j10`'s leaves** (table 0, from 5069). -/
+theorem wj10_ok :
+    edgeOk2 (σOf k10 wj10.S0) j10 k10 7 wj10.S0 limG = true ∧
+    callOk2 (σOf f10 wj10.S1) [] [] j10 f10 7 wj10.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f10`'s leaves** (table 0, from 5077). -/
+theorem wf10_ok :
+    edgeOk2 (σOf k10 wf10.S0) f10 k10 7 wf10.S0 limG = true := by
+  decide +kernel
+
+/-- **`k10`'s leaves** (table 0, from 5078). -/
+theorem wk10_ok :
+    callOk2 (σOf r10 wk10.S0) [] [] k10 r10 7 wk10.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m10 wk10.S1) k10 m10 7 wk10.S1 limG = true ∧
+    edgeOk2 (σOf c10 wk10.S1) k10 c10 7 wk10.S1 limG = true := by
+  decide +kernel
+
+/-- **`r10`'s leaves** (table 0, from 5258). -/
+theorem wr10_ok :
+    edgeOk2 (σOf c10 wr10.S0) r10 c10 7 wr10.S0 limG = true := by
+  decide +kernel
+
+/-- **`c10`'s leaves** (table 0, from 5090). -/
+theorem wc10_ok :
+    callOk2 (σOf m10 wc10.S0) [] [] c10 m10 7 wc10.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m10`'s leaves** (table 0, from 5099). -/
+theorem wm10_ok :
+    edgeOk2 (σOf f20 wm10.S0) m10 f20 7 wm10.S0 limG = true ∧
+    callOk2 (σOf f20 wm10.S1) [] [] m10 f20 7 wm10.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f20`'s leaves** (table 0, from 5107); not checked: a panic (back at 7590). -/
+theorem wf20_ok :
+    callOk2 (σOf a30 wf20.S1) [] [(0, 1352, 25)] f20 a30 7 wf20.S1 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a30`'s leaves** (table 0, from 5125); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa30_ok :
+    edgeOk2 (σOf j20 wa30.S2) a30 j20 7 wa30.S2 limG = true ∧
+    edgeOk2 (σS s20 wa30.S3) a30 s20 7 wa30.S3 limG = true ∧
+    edgeOk2 (σV v20 wa30.S4) a30 v20 7 wa30.S4 limG = true ∧
+    edgeOk2 (σS s20 wa30.S5) a30 s20 7 wa30.S5 limG = true := by
+  decide +kernel
+
+/-- **`v20`'s leaves** (table 0, from 5176). -/
+theorem wv20_ok :
+    edgeOk2 (σV v20 wv20.S0) v20 v20 7 wv20.S0 limG = true ∧
+    edgeOk2 (σOf j20 wv20.S1) v20 j20 7 wv20.S1 limG = true ∧
+    edgeOk2 (σS s20 wv20.S2) v20 s20 7 wv20.S2 limG = true := by
+  decide +kernel
+
+/-- **`s20`'s leaves** (table 0, from 5198). -/
+theorem ws20_ok :
+    edgeOk2 (σOf j20 ws20.S0) s20 j20 7 ws20.S0 limG = true ∧
+    edgeOk2 (σS s20 ws20.S1) s20 s20 7 ws20.S1 limG = true ∧
+    edgeOk2 (σOf j20 ws20.S1) s20 j20 7 ws20.S1 limG = true := by
+  decide +kernel
+
+/-- **`j20`'s leaves** (table 0, from 5210). -/
+theorem wj20_ok :
+    edgeOk2 (σOf k20 wj20.S0) j20 k20 7 wj20.S0 limG = true ∧
+    callOk2 (σOf f30 wj20.S1) [] [] j20 f30 7 wj20.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f30`'s leaves** (table 0, from 5219). -/
+theorem wf30_ok :
+    edgeOk2 (σOf k20 wf30.S0) f30 k20 7 wf30.S0 limG = true := by
+  decide +kernel
+
+/-- **`k20`'s leaves** (table 0, from 5221). -/
+theorem wk20_ok :
+    callOk2 (σOf r20 wk20.S0) [] [] k20 r20 7 wk20.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m20 wk20.S1) k20 m20 7 wk20.S1 limG = true ∧
+    edgeOk2 (σOf c20 wk20.S1) k20 c20 7 wk20.S1 limG = true := by
+  decide +kernel
+
+/-- **`r20`'s leaves** (table 0, from 5270). -/
+theorem wr20_ok :
+    edgeOk2 (σOf c20 wr20.S0) r20 c20 7 wr20.S0 limG = true := by
+  decide +kernel
+
+/-- **`c20`'s leaves** (table 0, from 5232). -/
+theorem wc20_ok :
+    callOk2 (σOf m20 wc20.S0) [] [] c20 m20 7 wc20.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m20`'s leaves** (table 0, from 5241). -/
+theorem wm20_ok :
+    edgeOk2 [] m20 h1 7 wm20.S0 limG = true ∧
+    callOk2 (σOf f40 wm20.S1) [] [] m20 f40 7 wm20.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f40`'s leaves** (table 0, from 5249). -/
+theorem wf40_ok :
+    edgeOk2 [] f40 h1 7 wf40.S0 limG = true := by
+  decide +kernel
+
+/-- **`h1`'s leaves** (table 1, from 4935); not checked: a panic (back at 7560), a panic (back at 8015). -/
+theorem wh1_ok :
+    callOk2 (σOf a11 wh1.S2) [] [(0, 1352, 25)] h1 a11 7 wh1.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a11`'s leaves** (table 1, from 4959); not checked: a panic (back at 7590), a panic (back at 8023). -/
+theorem wa11_ok :
+    callOk2 (σOf a21 wa11.S2) [] [(0, 1352, 25)] a11 a21 7 wa11.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a21`'s leaves** (table 1, from 4983); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa21_ok :
+    edgeOk2 (σOf j11 wa21.S2) a21 j11 7 wa21.S2 limG = true ∧
+    edgeOk2 (σS s11 wa21.S3) a21 s11 7 wa21.S3 limG = true ∧
+    edgeOk2 (σV v11 wa21.S4) a21 v11 7 wa21.S4 limG = true ∧
+    edgeOk2 (σS s11 wa21.S5) a21 s11 7 wa21.S5 limG = true := by
+  decide +kernel
+
+/-- **`v11`'s leaves** (table 1, from 5035). -/
+theorem wv11_ok :
+    edgeOk2 (σV v11 wv11.S0) v11 v11 7 wv11.S0 limG = true ∧
+    edgeOk2 (σOf j11 wv11.S1) v11 j11 7 wv11.S1 limG = true ∧
+    edgeOk2 (σS s11 wv11.S2) v11 s11 7 wv11.S2 limG = true := by
+  decide +kernel
+
+/-- **`s11`'s leaves** (table 1, from 5057). -/
+theorem ws11_ok :
+    edgeOk2 (σOf j11 ws11.S0) s11 j11 7 ws11.S0 limG = true ∧
+    edgeOk2 (σS s11 ws11.S1) s11 s11 7 ws11.S1 limG = true ∧
+    edgeOk2 (σOf j11 ws11.S1) s11 j11 7 ws11.S1 limG = true := by
+  decide +kernel
+
+/-- **`j11`'s leaves** (table 1, from 5069). -/
+theorem wj11_ok :
+    edgeOk2 (σOf k11 wj11.S0) j11 k11 7 wj11.S0 limG = true ∧
+    callOk2 (σOf f11 wj11.S1) [] [] j11 f11 7 wj11.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f11`'s leaves** (table 1, from 5077). -/
+theorem wf11_ok :
+    edgeOk2 (σOf k11 wf11.S0) f11 k11 7 wf11.S0 limG = true := by
+  decide +kernel
+
+/-- **`k11`'s leaves** (table 1, from 5078). -/
+theorem wk11_ok :
+    callOk2 (σOf r11 wk11.S0) [] [] k11 r11 7 wk11.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m11 wk11.S1) k11 m11 7 wk11.S1 limG = true ∧
+    edgeOk2 (σOf c11 wk11.S1) k11 c11 7 wk11.S1 limG = true := by
+  decide +kernel
+
+/-- **`r11`'s leaves** (table 1, from 5258). -/
+theorem wr11_ok :
+    edgeOk2 (σOf c11 wr11.S0) r11 c11 7 wr11.S0 limG = true := by
+  decide +kernel
+
+/-- **`c11`'s leaves** (table 1, from 5090). -/
+theorem wc11_ok :
+    callOk2 (σOf m11 wc11.S0) [] [] c11 m11 7 wc11.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m11`'s leaves** (table 1, from 5099). -/
+theorem wm11_ok :
+    edgeOk2 (σOf f21 wm11.S0) m11 f21 7 wm11.S0 limG = true ∧
+    callOk2 (σOf f21 wm11.S1) [] [] m11 f21 7 wm11.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f21`'s leaves** (table 1, from 5107); not checked: a panic (back at 7590). -/
+theorem wf21_ok :
+    callOk2 (σOf a31 wf21.S1) [] [(0, 1352, 25)] f21 a31 7 wf21.S1 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a31`'s leaves** (table 1, from 5125); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa31_ok :
+    edgeOk2 (σOf j21 wa31.S2) a31 j21 7 wa31.S2 limG = true ∧
+    edgeOk2 (σS s21 wa31.S3) a31 s21 7 wa31.S3 limG = true ∧
+    edgeOk2 (σV v21 wa31.S4) a31 v21 7 wa31.S4 limG = true ∧
+    edgeOk2 (σS s21 wa31.S5) a31 s21 7 wa31.S5 limG = true := by
+  decide +kernel
+
+/-- **`v21`'s leaves** (table 1, from 5176). -/
+theorem wv21_ok :
+    edgeOk2 (σV v21 wv21.S0) v21 v21 7 wv21.S0 limG = true ∧
+    edgeOk2 (σOf j21 wv21.S1) v21 j21 7 wv21.S1 limG = true ∧
+    edgeOk2 (σS s21 wv21.S2) v21 s21 7 wv21.S2 limG = true := by
+  decide +kernel
+
+/-- **`s21`'s leaves** (table 1, from 5198). -/
+theorem ws21_ok :
+    edgeOk2 (σOf j21 ws21.S0) s21 j21 7 ws21.S0 limG = true ∧
+    edgeOk2 (σS s21 ws21.S1) s21 s21 7 ws21.S1 limG = true ∧
+    edgeOk2 (σOf j21 ws21.S1) s21 j21 7 ws21.S1 limG = true := by
+  decide +kernel
+
+/-- **`j21`'s leaves** (table 1, from 5210). -/
+theorem wj21_ok :
+    edgeOk2 (σOf k21 wj21.S0) j21 k21 7 wj21.S0 limG = true ∧
+    callOk2 (σOf f31 wj21.S1) [] [] j21 f31 7 wj21.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f31`'s leaves** (table 1, from 5219). -/
+theorem wf31_ok :
+    edgeOk2 (σOf k21 wf31.S0) f31 k21 7 wf31.S0 limG = true := by
+  decide +kernel
+
+/-- **`k21`'s leaves** (table 1, from 5221). -/
+theorem wk21_ok :
+    callOk2 (σOf r21 wk21.S0) [] [] k21 r21 7 wk21.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m21 wk21.S1) k21 m21 7 wk21.S1 limG = true ∧
+    edgeOk2 (σOf c21 wk21.S1) k21 c21 7 wk21.S1 limG = true := by
+  decide +kernel
+
+/-- **`r21`'s leaves** (table 1, from 5270). -/
+theorem wr21_ok :
+    edgeOk2 (σOf c21 wr21.S0) r21 c21 7 wr21.S0 limG = true := by
+  decide +kernel
+
+/-- **`c21`'s leaves** (table 1, from 5232). -/
+theorem wc21_ok :
+    callOk2 (σOf m21 wc21.S0) [] [] c21 m21 7 wc21.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m21`'s leaves** (table 1, from 5241). -/
+theorem wm21_ok :
+    edgeOk2 [] m21 h2 7 wm21.S0 limG = true ∧
+    callOk2 (σOf f41 wm21.S1) [] [] m21 f41 7 wm21.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f41`'s leaves** (table 1, from 5249). -/
+theorem wf41_ok :
+    edgeOk2 [] f41 h2 7 wf41.S0 limG = true := by
+  decide +kernel
+
+/-- **`h2`'s leaves** (table 2, from 4935); not checked: a panic (back at 7560), a panic (back at 8015). -/
+theorem wh2_ok :
+    callOk2 (σOf a12 wh2.S2) [] [(0, 1352, 25)] h2 a12 7 wh2.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a12`'s leaves** (table 2, from 4959); not checked: a panic (back at 7590), a panic (back at 8023). -/
+theorem wa12_ok :
+    callOk2 (σOf a22 wa12.S2) [] [(0, 1352, 25)] a12 a22 7 wa12.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a22`'s leaves** (table 2, from 4983); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa22_ok :
+    edgeOk2 (σOf j12 wa22.S2) a22 j12 7 wa22.S2 limG = true ∧
+    edgeOk2 (σS s12 wa22.S3) a22 s12 7 wa22.S3 limG = true ∧
+    edgeOk2 (σV v12 wa22.S4) a22 v12 7 wa22.S4 limG = true ∧
+    edgeOk2 (σS s12 wa22.S5) a22 s12 7 wa22.S5 limG = true := by
+  decide +kernel
+
+/-- **`v12`'s leaves** (table 2, from 5035). -/
+theorem wv12_ok :
+    edgeOk2 (σV v12 wv12.S0) v12 v12 7 wv12.S0 limG = true ∧
+    edgeOk2 (σOf j12 wv12.S1) v12 j12 7 wv12.S1 limG = true ∧
+    edgeOk2 (σS s12 wv12.S2) v12 s12 7 wv12.S2 limG = true := by
+  decide +kernel
+
+/-- **`s12`'s leaves** (table 2, from 5057). -/
+theorem ws12_ok :
+    edgeOk2 (σOf j12 ws12.S0) s12 j12 7 ws12.S0 limG = true ∧
+    edgeOk2 (σS s12 ws12.S1) s12 s12 7 ws12.S1 limG = true ∧
+    edgeOk2 (σOf j12 ws12.S1) s12 j12 7 ws12.S1 limG = true := by
+  decide +kernel
+
+/-- **`j12`'s leaves** (table 2, from 5069). -/
+theorem wj12_ok :
+    edgeOk2 (σOf k12 wj12.S0) j12 k12 7 wj12.S0 limG = true ∧
+    callOk2 (σOf f12 wj12.S1) [] [] j12 f12 7 wj12.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f12`'s leaves** (table 2, from 5077). -/
+theorem wf12_ok :
+    edgeOk2 (σOf k12 wf12.S0) f12 k12 7 wf12.S0 limG = true := by
+  decide +kernel
+
+/-- **`k12`'s leaves** (table 2, from 5078). -/
+theorem wk12_ok :
+    callOk2 (σOf r12 wk12.S0) [] [] k12 r12 7 wk12.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m12 wk12.S1) k12 m12 7 wk12.S1 limG = true ∧
+    edgeOk2 (σOf c12 wk12.S1) k12 c12 7 wk12.S1 limG = true := by
+  decide +kernel
+
+/-- **`r12`'s leaves** (table 2, from 5258). -/
+theorem wr12_ok :
+    edgeOk2 (σOf c12 wr12.S0) r12 c12 7 wr12.S0 limG = true := by
+  decide +kernel
+
+/-- **`c12`'s leaves** (table 2, from 5090). -/
+theorem wc12_ok :
+    callOk2 (σOf m12 wc12.S0) [] [] c12 m12 7 wc12.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m12`'s leaves** (table 2, from 5099). -/
+theorem wm12_ok :
+    edgeOk2 (σOf f22 wm12.S0) m12 f22 7 wm12.S0 limG = true ∧
+    callOk2 (σOf f22 wm12.S1) [] [] m12 f22 7 wm12.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f22`'s leaves** (table 2, from 5107); not checked: a panic (back at 7590). -/
+theorem wf22_ok :
+    callOk2 (σOf a32 wf22.S1) [] [(0, 1352, 25)] f22 a32 7 wf22.S1 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a32`'s leaves** (table 2, from 5125); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa32_ok :
+    edgeOk2 (σOf j22 wa32.S2) a32 j22 7 wa32.S2 limG = true ∧
+    edgeOk2 (σS s22 wa32.S3) a32 s22 7 wa32.S3 limG = true ∧
+    edgeOk2 (σV v22 wa32.S4) a32 v22 7 wa32.S4 limG = true ∧
+    edgeOk2 (σS s22 wa32.S5) a32 s22 7 wa32.S5 limG = true := by
+  decide +kernel
+
+/-- **`v22`'s leaves** (table 2, from 5176). -/
+theorem wv22_ok :
+    edgeOk2 (σV v22 wv22.S0) v22 v22 7 wv22.S0 limG = true ∧
+    edgeOk2 (σOf j22 wv22.S1) v22 j22 7 wv22.S1 limG = true ∧
+    edgeOk2 (σS s22 wv22.S2) v22 s22 7 wv22.S2 limG = true := by
+  decide +kernel
+
+/-- **`s22`'s leaves** (table 2, from 5198). -/
+theorem ws22_ok :
+    edgeOk2 (σOf j22 ws22.S0) s22 j22 7 ws22.S0 limG = true ∧
+    edgeOk2 (σS s22 ws22.S1) s22 s22 7 ws22.S1 limG = true ∧
+    edgeOk2 (σOf j22 ws22.S1) s22 j22 7 ws22.S1 limG = true := by
+  decide +kernel
+
+/-- **`j22`'s leaves** (table 2, from 5210). -/
+theorem wj22_ok :
+    edgeOk2 (σOf k22 wj22.S0) j22 k22 7 wj22.S0 limG = true ∧
+    callOk2 (σOf f32 wj22.S1) [] [] j22 f32 7 wj22.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f32`'s leaves** (table 2, from 5219). -/
+theorem wf32_ok :
+    edgeOk2 (σOf k22 wf32.S0) f32 k22 7 wf32.S0 limG = true := by
+  decide +kernel
+
+/-- **`k22`'s leaves** (table 2, from 5221). -/
+theorem wk22_ok :
+    callOk2 (σOf r22 wk22.S0) [] [] k22 r22 7 wk22.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m22 wk22.S1) k22 m22 7 wk22.S1 limG = true ∧
+    edgeOk2 (σOf c22 wk22.S1) k22 c22 7 wk22.S1 limG = true := by
+  decide +kernel
+
+/-- **`r22`'s leaves** (table 2, from 5270). -/
+theorem wr22_ok :
+    edgeOk2 (σOf c22 wr22.S0) r22 c22 7 wr22.S0 limG = true := by
+  decide +kernel
+
+/-- **`c22`'s leaves** (table 2, from 5232). -/
+theorem wc22_ok :
+    callOk2 (σOf m22 wc22.S0) [] [] c22 m22 7 wc22.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m22`'s leaves** (table 2, from 5241). -/
+theorem wm22_ok :
+    edgeOk2 [] m22 h3 7 wm22.S0 limG = true ∧
+    callOk2 (σOf f42 wm22.S1) [] [] m22 f42 7 wm22.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f42`'s leaves** (table 2, from 5249). -/
+theorem wf42_ok :
+    edgeOk2 [] f42 h3 7 wf42.S0 limG = true := by
+  decide +kernel
+
+/-- **`h3`'s leaves** (table 3, from 4935); not checked: a panic (back at 7560), a panic (back at 8015). -/
+theorem wh3_ok :
+    callOk2 (σOf a13 wh3.S2) [] [(0, 1352, 25)] h3 a13 7 wh3.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a13`'s leaves** (table 3, from 4959); not checked: a panic (back at 7590), a panic (back at 8023). -/
+theorem wa13_ok :
+    callOk2 (σOf a23 wa13.S2) [] [(0, 1352, 25)] a13 a23 7 wa13.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a23`'s leaves** (table 3, from 4983); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa23_ok :
+    edgeOk2 (σOf j13 wa23.S2) a23 j13 7 wa23.S2 limG = true ∧
+    edgeOk2 (σS s13 wa23.S3) a23 s13 7 wa23.S3 limG = true ∧
+    edgeOk2 (σV v13 wa23.S4) a23 v13 7 wa23.S4 limG = true ∧
+    edgeOk2 (σS s13 wa23.S5) a23 s13 7 wa23.S5 limG = true := by
+  decide +kernel
+
+/-- **`v13`'s leaves** (table 3, from 5035). -/
+theorem wv13_ok :
+    edgeOk2 (σV v13 wv13.S0) v13 v13 7 wv13.S0 limG = true ∧
+    edgeOk2 (σOf j13 wv13.S1) v13 j13 7 wv13.S1 limG = true ∧
+    edgeOk2 (σS s13 wv13.S2) v13 s13 7 wv13.S2 limG = true := by
+  decide +kernel
+
+/-- **`s13`'s leaves** (table 3, from 5057). -/
+theorem ws13_ok :
+    edgeOk2 (σOf j13 ws13.S0) s13 j13 7 ws13.S0 limG = true ∧
+    edgeOk2 (σS s13 ws13.S1) s13 s13 7 ws13.S1 limG = true ∧
+    edgeOk2 (σOf j13 ws13.S1) s13 j13 7 ws13.S1 limG = true := by
+  decide +kernel
+
+/-- **`j13`'s leaves** (table 3, from 5069). -/
+theorem wj13_ok :
+    edgeOk2 (σOf k13 wj13.S0) j13 k13 7 wj13.S0 limG = true ∧
+    callOk2 (σOf f13 wj13.S1) [] [] j13 f13 7 wj13.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f13`'s leaves** (table 3, from 5077). -/
+theorem wf13_ok :
+    edgeOk2 (σOf k13 wf13.S0) f13 k13 7 wf13.S0 limG = true := by
+  decide +kernel
+
+/-- **`k13`'s leaves** (table 3, from 5078). -/
+theorem wk13_ok :
+    callOk2 (σOf r13 wk13.S0) [] [] k13 r13 7 wk13.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m13 wk13.S1) k13 m13 7 wk13.S1 limG = true ∧
+    edgeOk2 (σOf c13 wk13.S1) k13 c13 7 wk13.S1 limG = true := by
+  decide +kernel
+
+/-- **`r13`'s leaves** (table 3, from 5258). -/
+theorem wr13_ok :
+    edgeOk2 (σOf c13 wr13.S0) r13 c13 7 wr13.S0 limG = true := by
+  decide +kernel
+
+/-- **`c13`'s leaves** (table 3, from 5090). -/
+theorem wc13_ok :
+    callOk2 (σOf m13 wc13.S0) [] [] c13 m13 7 wc13.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m13`'s leaves** (table 3, from 5099). -/
+theorem wm13_ok :
+    edgeOk2 (σOf f23 wm13.S0) m13 f23 7 wm13.S0 limG = true ∧
+    callOk2 (σOf f23 wm13.S1) [] [] m13 f23 7 wm13.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f23`'s leaves** (table 3, from 5107); not checked: a panic (back at 7590). -/
+theorem wf23_ok :
+    callOk2 (σOf a33 wf23.S1) [] [(0, 1352, 25)] f23 a33 7 wf23.S1 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a33`'s leaves** (table 3, from 5125); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa33_ok :
+    edgeOk2 (σOf j23 wa33.S2) a33 j23 7 wa33.S2 limG = true ∧
+    edgeOk2 (σS s23 wa33.S3) a33 s23 7 wa33.S3 limG = true ∧
+    edgeOk2 (σV v23 wa33.S4) a33 v23 7 wa33.S4 limG = true ∧
+    edgeOk2 (σS s23 wa33.S5) a33 s23 7 wa33.S5 limG = true := by
+  decide +kernel
+
+/-- **`v23`'s leaves** (table 3, from 5176). -/
+theorem wv23_ok :
+    edgeOk2 (σV v23 wv23.S0) v23 v23 7 wv23.S0 limG = true ∧
+    edgeOk2 (σOf j23 wv23.S1) v23 j23 7 wv23.S1 limG = true ∧
+    edgeOk2 (σS s23 wv23.S2) v23 s23 7 wv23.S2 limG = true := by
+  decide +kernel
+
+/-- **`s23`'s leaves** (table 3, from 5198). -/
+theorem ws23_ok :
+    edgeOk2 (σOf j23 ws23.S0) s23 j23 7 ws23.S0 limG = true ∧
+    edgeOk2 (σS s23 ws23.S1) s23 s23 7 ws23.S1 limG = true ∧
+    edgeOk2 (σOf j23 ws23.S1) s23 j23 7 ws23.S1 limG = true := by
+  decide +kernel
+
+/-- **`j23`'s leaves** (table 3, from 5210). -/
+theorem wj23_ok :
+    edgeOk2 (σOf k23 wj23.S0) j23 k23 7 wj23.S0 limG = true ∧
+    callOk2 (σOf f33 wj23.S1) [] [] j23 f33 7 wj23.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f33`'s leaves** (table 3, from 5219). -/
+theorem wf33_ok :
+    edgeOk2 (σOf k23 wf33.S0) f33 k23 7 wf33.S0 limG = true := by
+  decide +kernel
+
+/-- **`k23`'s leaves** (table 3, from 5221). -/
+theorem wk23_ok :
+    callOk2 (σOf r23 wk23.S0) [] [] k23 r23 7 wk23.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m23 wk23.S1) k23 m23 7 wk23.S1 limG = true ∧
+    edgeOk2 (σOf c23 wk23.S1) k23 c23 7 wk23.S1 limG = true := by
+  decide +kernel
+
+/-- **`r23`'s leaves** (table 3, from 5270). -/
+theorem wr23_ok :
+    edgeOk2 (σOf c23 wr23.S0) r23 c23 7 wr23.S0 limG = true := by
+  decide +kernel
+
+/-- **`c23`'s leaves** (table 3, from 5232). -/
+theorem wc23_ok :
+    callOk2 (σOf m23 wc23.S0) [] [] c23 m23 7 wc23.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m23`'s leaves** (table 3, from 5241). -/
+theorem wm23_ok :
+    edgeOk2 [] m23 h4 7 wm23.S0 limG = true ∧
+    callOk2 (σOf f43 wm23.S1) [] [] m23 f43 7 wm23.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f43`'s leaves** (table 3, from 5249). -/
+theorem wf43_ok :
+    edgeOk2 [] f43 h4 7 wf43.S0 limG = true := by
+  decide +kernel
+
+/-- **`h4`'s leaves** (table 4, from 4935); not checked: a panic (back at 7560), a panic (back at 8015). -/
+theorem wh4_ok :
+    callOk2 (σOf a14 wh4.S2) [] [(0, 1352, 25)] h4 a14 7 wh4.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a14`'s leaves** (table 4, from 4959); not checked: a panic (back at 7590), a panic (back at 8023). -/
+theorem wa14_ok :
+    callOk2 (σOf a24 wa14.S2) [] [(0, 1352, 25)] a14 a24 7 wa14.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a24`'s leaves** (table 4, from 4983); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa24_ok :
+    edgeOk2 (σOf j14 wa24.S2) a24 j14 7 wa24.S2 limG = true ∧
+    edgeOk2 (σS s14 wa24.S3) a24 s14 7 wa24.S3 limG = true ∧
+    edgeOk2 (σV v14 wa24.S4) a24 v14 7 wa24.S4 limG = true ∧
+    edgeOk2 (σS s14 wa24.S5) a24 s14 7 wa24.S5 limG = true := by
+  decide +kernel
+
+/-- **`v14`'s leaves** (table 4, from 5035). -/
+theorem wv14_ok :
+    edgeOk2 (σV v14 wv14.S0) v14 v14 7 wv14.S0 limG = true ∧
+    edgeOk2 (σOf j14 wv14.S1) v14 j14 7 wv14.S1 limG = true ∧
+    edgeOk2 (σS s14 wv14.S2) v14 s14 7 wv14.S2 limG = true := by
+  decide +kernel
+
+/-- **`s14`'s leaves** (table 4, from 5057). -/
+theorem ws14_ok :
+    edgeOk2 (σOf j14 ws14.S0) s14 j14 7 ws14.S0 limG = true ∧
+    edgeOk2 (σS s14 ws14.S1) s14 s14 7 ws14.S1 limG = true ∧
+    edgeOk2 (σOf j14 ws14.S1) s14 j14 7 ws14.S1 limG = true := by
+  decide +kernel
+
+/-- **`j14`'s leaves** (table 4, from 5069). -/
+theorem wj14_ok :
+    edgeOk2 (σOf k14 wj14.S0) j14 k14 7 wj14.S0 limG = true ∧
+    callOk2 (σOf f14 wj14.S1) [] [] j14 f14 7 wj14.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f14`'s leaves** (table 4, from 5077). -/
+theorem wf14_ok :
+    edgeOk2 (σOf k14 wf14.S0) f14 k14 7 wf14.S0 limG = true := by
+  decide +kernel
+
+/-- **`k14`'s leaves** (table 4, from 5078). -/
+theorem wk14_ok :
+    callOk2 (σOf r14 wk14.S0) [] [] k14 r14 7 wk14.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m14 wk14.S1) k14 m14 7 wk14.S1 limG = true ∧
+    edgeOk2 (σOf c14 wk14.S1) k14 c14 7 wk14.S1 limG = true := by
+  decide +kernel
+
+/-- **`r14`'s leaves** (table 4, from 5258). -/
+theorem wr14_ok :
+    edgeOk2 (σOf c14 wr14.S0) r14 c14 7 wr14.S0 limG = true := by
+  decide +kernel
+
+/-- **`c14`'s leaves** (table 4, from 5090). -/
+theorem wc14_ok :
+    callOk2 (σOf m14 wc14.S0) [] [] c14 m14 7 wc14.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m14`'s leaves** (table 4, from 5099). -/
+theorem wm14_ok :
+    edgeOk2 (σOf f24 wm14.S0) m14 f24 7 wm14.S0 limG = true ∧
+    callOk2 (σOf f24 wm14.S1) [] [] m14 f24 7 wm14.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f24`'s leaves** (table 4, from 5107); not checked: a panic (back at 7590). -/
+theorem wf24_ok :
+    callOk2 (σOf a34 wf24.S1) [] [(0, 1352, 25)] f24 a34 7 wf24.S1 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a34`'s leaves** (table 4, from 5125); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa34_ok :
+    edgeOk2 (σOf j24 wa34.S2) a34 j24 7 wa34.S2 limG = true ∧
+    edgeOk2 (σS s24 wa34.S3) a34 s24 7 wa34.S3 limG = true ∧
+    edgeOk2 (σV v24 wa34.S4) a34 v24 7 wa34.S4 limG = true ∧
+    edgeOk2 (σS s24 wa34.S5) a34 s24 7 wa34.S5 limG = true := by
+  decide +kernel
+
+/-- **`v24`'s leaves** (table 4, from 5176). -/
+theorem wv24_ok :
+    edgeOk2 (σV v24 wv24.S0) v24 v24 7 wv24.S0 limG = true ∧
+    edgeOk2 (σOf j24 wv24.S1) v24 j24 7 wv24.S1 limG = true ∧
+    edgeOk2 (σS s24 wv24.S2) v24 s24 7 wv24.S2 limG = true := by
+  decide +kernel
+
+/-- **`s24`'s leaves** (table 4, from 5198). -/
+theorem ws24_ok :
+    edgeOk2 (σOf j24 ws24.S0) s24 j24 7 ws24.S0 limG = true ∧
+    edgeOk2 (σS s24 ws24.S1) s24 s24 7 ws24.S1 limG = true ∧
+    edgeOk2 (σOf j24 ws24.S1) s24 j24 7 ws24.S1 limG = true := by
+  decide +kernel
+
+/-- **`j24`'s leaves** (table 4, from 5210). -/
+theorem wj24_ok :
+    edgeOk2 (σOf k24 wj24.S0) j24 k24 7 wj24.S0 limG = true ∧
+    callOk2 (σOf f34 wj24.S1) [] [] j24 f34 7 wj24.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f34`'s leaves** (table 4, from 5219). -/
+theorem wf34_ok :
+    edgeOk2 (σOf k24 wf34.S0) f34 k24 7 wf34.S0 limG = true := by
+  decide +kernel
+
+/-- **`k24`'s leaves** (table 4, from 5221). -/
+theorem wk24_ok :
+    callOk2 (σOf r24 wk24.S0) [] [] k24 r24 7 wk24.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m24 wk24.S1) k24 m24 7 wk24.S1 limG = true ∧
+    edgeOk2 (σOf c24 wk24.S1) k24 c24 7 wk24.S1 limG = true := by
+  decide +kernel
+
+/-- **`r24`'s leaves** (table 4, from 5270). -/
+theorem wr24_ok :
+    edgeOk2 (σOf c24 wr24.S0) r24 c24 7 wr24.S0 limG = true := by
+  decide +kernel
+
+/-- **`c24`'s leaves** (table 4, from 5232). -/
+theorem wc24_ok :
+    callOk2 (σOf m24 wc24.S0) [] [] c24 m24 7 wc24.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m24`'s leaves** (table 4, from 5241). -/
+theorem wm24_ok :
+    edgeOk2 [] m24 h5 7 wm24.S0 limG = true ∧
+    callOk2 (σOf f44 wm24.S1) [] [] m24 f44 7 wm24.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f44`'s leaves** (table 4, from 5249). -/
+theorem wf44_ok :
+    edgeOk2 [] f44 h5 7 wf44.S0 limG = true := by
+  decide +kernel
+
+/-- **`h5`'s leaves** (table 5, from 4935); not checked: a panic (back at 7560), a panic (back at 8015). -/
+theorem wh5_ok :
+    callOk2 (σOf a15 wh5.S2) [] [(0, 1352, 25)] h5 a15 7 wh5.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a15`'s leaves** (table 5, from 4959); not checked: a panic (back at 7590), a panic (back at 8023). -/
+theorem wa15_ok :
+    callOk2 (σOf a25 wa15.S2) [] [(0, 1352, 25)] a15 a25 7 wa15.S2 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a25`'s leaves** (table 5, from 4983); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa25_ok :
+    edgeOk2 (σOf j15 wa25.S2) a25 j15 7 wa25.S2 limG = true ∧
+    edgeOk2 (σS s15 wa25.S3) a25 s15 7 wa25.S3 limG = true ∧
+    edgeOk2 (σV v15 wa25.S4) a25 v15 7 wa25.S4 limG = true ∧
+    edgeOk2 (σS s15 wa25.S5) a25 s15 7 wa25.S5 limG = true := by
+  decide +kernel
+
+/-- **`v15`'s leaves** (table 5, from 5035). -/
+theorem wv15_ok :
+    edgeOk2 (σV v15 wv15.S0) v15 v15 7 wv15.S0 limG = true ∧
+    edgeOk2 (σOf j15 wv15.S1) v15 j15 7 wv15.S1 limG = true ∧
+    edgeOk2 (σS s15 wv15.S2) v15 s15 7 wv15.S2 limG = true := by
+  decide +kernel
+
+/-- **`s15`'s leaves** (table 5, from 5057). -/
+theorem ws15_ok :
+    edgeOk2 (σOf j15 ws15.S0) s15 j15 7 ws15.S0 limG = true ∧
+    edgeOk2 (σS s15 ws15.S1) s15 s15 7 ws15.S1 limG = true ∧
+    edgeOk2 (σOf j15 ws15.S1) s15 j15 7 ws15.S1 limG = true := by
+  decide +kernel
+
+/-- **`j15`'s leaves** (table 5, from 5069). -/
+theorem wj15_ok :
+    edgeOk2 (σOf k15 wj15.S0) j15 k15 7 wj15.S0 limG = true ∧
+    callOk2 (σOf f15 wj15.S1) [] [] j15 f15 7 wj15.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f15`'s leaves** (table 5, from 5077). -/
+theorem wf15_ok :
+    edgeOk2 (σOf k15 wf15.S0) f15 k15 7 wf15.S0 limG = true := by
+  decide +kernel
+
+/-- **`k15`'s leaves** (table 5, from 5078). -/
+theorem wk15_ok :
+    callOk2 (σOf r15 wk15.S0) [] [] k15 r15 7 wk15.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m15 wk15.S1) k15 m15 7 wk15.S1 limG = true ∧
+    edgeOk2 (σOf c15 wk15.S1) k15 c15 7 wk15.S1 limG = true := by
+  decide +kernel
+
+/-- **`r15`'s leaves** (table 5, from 5258). -/
+theorem wr15_ok :
+    edgeOk2 (σOf c15 wr15.S0) r15 c15 7 wr15.S0 limG = true := by
+  decide +kernel
+
+/-- **`c15`'s leaves** (table 5, from 5090). -/
+theorem wc15_ok :
+    callOk2 (σOf m15 wc15.S0) [] [] c15 m15 7 wc15.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m15`'s leaves** (table 5, from 5099). -/
+theorem wm15_ok :
+    edgeOk2 (σOf f25 wm15.S0) m15 f25 7 wm15.S0 limG = true ∧
+    callOk2 (σOf f25 wm15.S1) [] [] m15 f25 7 wm15.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f25`'s leaves** (table 5, from 5107); not checked: a panic (back at 7590). -/
+theorem wf25_ok :
+    callOk2 (σOf a35 wf25.S1) [] [(0, 1352, 25)] f25 a35 7 wf25.S1 limG [(0, 1352, 1424)] [] = true := by
+  decide +kernel
+
+/-- **`a35`'s leaves** (table 5, from 5125); not checked: a panic (back at 6813), the `None` of `scaled` (dead). -/
+theorem wa35_ok :
+    edgeOk2 (σOf j25 wa35.S2) a35 j25 7 wa35.S2 limG = true ∧
+    edgeOk2 (σS s25 wa35.S3) a35 s25 7 wa35.S3 limG = true ∧
+    edgeOk2 (σV v25 wa35.S4) a35 v25 7 wa35.S4 limG = true ∧
+    edgeOk2 (σS s25 wa35.S5) a35 s25 7 wa35.S5 limG = true := by
+  decide +kernel
+
+/-- **`v25`'s leaves** (table 5, from 5176). -/
+theorem wv25_ok :
+    edgeOk2 (σV v25 wv25.S0) v25 v25 7 wv25.S0 limG = true ∧
+    edgeOk2 (σOf j25 wv25.S1) v25 j25 7 wv25.S1 limG = true ∧
+    edgeOk2 (σS s25 wv25.S2) v25 s25 7 wv25.S2 limG = true := by
+  decide +kernel
+
+/-- **`s25`'s leaves** (table 5, from 5198). -/
+theorem ws25_ok :
+    edgeOk2 (σOf j25 ws25.S0) s25 j25 7 ws25.S0 limG = true ∧
+    edgeOk2 (σS s25 ws25.S1) s25 s25 7 ws25.S1 limG = true ∧
+    edgeOk2 (σOf j25 ws25.S1) s25 j25 7 ws25.S1 limG = true := by
+  decide +kernel
+
+/-- **`j25`'s leaves** (table 5, from 5210). -/
+theorem wj25_ok :
+    edgeOk2 (σOf k25 wj25.S0) j25 k25 7 wj25.S0 limG = true ∧
+    callOk2 (σOf f35 wj25.S1) [] [] j25 f35 7 wj25.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f35`'s leaves** (table 5, from 5219). -/
+theorem wf35_ok :
+    edgeOk2 (σOf k25 wf35.S0) f35 k25 7 wf35.S0 limG = true := by
+  decide +kernel
+
+/-- **`k25`'s leaves** (table 5, from 5221). -/
+theorem wk25_ok :
+    callOk2 (σOf r25 wk25.S0) [] [] k25 r25 7 wk25.S0 limG [(0, 352, 368)] [] = true ∧
+    edgeOk2 (σOf m25 wk25.S1) k25 m25 7 wk25.S1 limG = true ∧
+    edgeOk2 (σOf c25 wk25.S1) k25 c25 7 wk25.S1 limG = true := by
+  decide +kernel
+
+/-- **`r25`'s leaves** (table 5, from 5270). -/
+theorem wr25_ok :
+    edgeOk2 (σOf c25 wr25.S0) r25 c25 7 wr25.S0 limG = true := by
+  decide +kernel
+
+/-- **`c25`'s leaves** (table 5, from 5232). -/
+theorem wc25_ok :
+    callOk2 (σOf m25 wc25.S0) [] [] c25 m25 7 wc25.S0 limG [] [] = true := by
+  decide +kernel
+
+/-- **`m25`'s leaves** (table 5, from 5241). -/
+theorem wm25_ok :
+    edgeOk2 [] m25 c5274 7 wm25.S0 limG = true ∧
+    callOk2 (σOf f45 wm25.S1) [] [] m25 f45 7 wm25.S1 limG [] [] = true := by
+  decide +kernel
+
+/-- **`f45`'s leaves** (table 5, from 5249). -/
+theorem wf45_ok :
+    edgeOk2 [] f45 c5274 7 wf45.S0 limG = true := by
+  decide +kernel

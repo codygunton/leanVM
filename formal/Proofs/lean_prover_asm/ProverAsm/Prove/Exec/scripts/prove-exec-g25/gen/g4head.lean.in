@@ -1,0 +1,111 @@
+module
+
+public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.Got
+public meta import Elf.X64.Sym.Cfg.Call2
+public import ProverAsm.Prove.Exec.G0.Cuts
+public meta import ProverAsm.Prove.Exec.G0.Cuts
+public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+
+/-!
+# `Committed`, `bus_wiring` and `w.columns()` in `cpu::prove_execution` (B2.7, piece G4): the cuts
+
+From the OOD fragment's stop (directive 3748, assembly line 104083) to the call of `leaf::prove_balance` (4853, line
+105208). On the way, the inlined code of:
+
+- the claim's point `Vec<F192>` of three (`malloc(48)` twice: at `1264(%rsp)` and `1712(%rsp)`; a failed
+  allocation calls `handle_alloc_error`, `handle_error`);
+- `bus_wiring` (3783 to 4352): `verifier::layout::tables()` into `480(%rsp)`; for each `Table` (104 bytes, the
+  loop `.LBB325_577`, 3801) its flushes' owners appended to the two owners' `Vec`s at `1264` and `1712`
+  (`do_reserve_and_handle` when short, then 16-entry, 4-entry and 1-entry fill loops), its pull flushes counted
+  by name (`bcmp` against a 3-byte name, the loop `.LBB325_618`/`.LBB325_620`) and as many owners appended to the
+  third `Vec` at `320`; the flushes' names freed (`.LBB325_650`), `drop_glue::<Flushes>`; then
+  `drop_glue::<[Table]>`, the tables' buffer freed; the three owners' `Vec`s concatenated (`malloc`, three
+  `memcpy`s, `do_reserve_and_handle` when short) and freed;
+- the owners as `[Vec<Option<(usize, usize)>>; 3]` (4352 to 4555): three loops over the concatenation, each
+  entry's slot `s ≥ 2` mapped through the table `.Lanon.…222` (the span starts `6, 21, 36, 44, 59, 73`, a
+  `panic_bounds_check` past it), each into a `__rust_alloc`ed buffer;
+- the spans (`malloc(96)`, the constants `.LCPI325_5` to `.LCPI325_7`);
+- `w.columns()` (4566 to 4831): `malloc(16 n)` for the `n` columns' slices (`n` the layout's entries at
+  `1976(%rsp)`, at least `6` else `panic_bounds_check`; the entry `5`'s flag else `expect_failed`), each column
+  a window of `w.q` (the loop `.LBB325_733`, `slice_index_fail` past it), then the words' and the inputs' columns
+  (`.LBB325_749`/`.LBB325_751`, `.LBB325_759`/`.LBB325_761`; `panic_bounds_check` past `116` and `152`);
+- the arguments of `prove_balance` (4831 to 4853).
+
+Regions: `0` the frame (2952 bytes from ghost `17`, slot `o(%rsp)` at offset `o + 8`, as `G0`); `1` to `4` the GOT
+slots of `free`, `malloc`, `memcpy`, `bcmp`; `5` to `7` the spans' constants `.LCPI325_5` to `.LCPI325_7`; `8`
+`.Lanon.…222`; `9` the program (`224(%rsp)`); `10` the layout's entries (`1976(%rsp)`, the first six, 144 bytes). A cut's own regions follow: a callee's result (`malloc`'s, ghosts `90`, `91`) and the heap bytes a
+loop reads or writes at its cursor (ghosts `92`, `93`, `alias` the cursor's register(s) minus the window's
+offset), born.
+
+Ghosts: `60` to `74` a register's value at a cut (RAX, RBX, RCX, RDX, RSI, RDI, RBP, R8 to R15), `100` to `107`
+YMM0's and YMM1's lanes. A cut does not pin them: at each edge they are the leaf's own values (the edge's `σ`);
+what they are is the next stage's.
+-/
+
+namespace ProverAsm.Prove.Exec.G4
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Prove.Exec.G0 (frameSize keepWords)
+
+@[expose] public section
+
+/-- The jumps G4's walks take (`jumpTable code` restricted to the piece's directives and the cold blocks it
+reaches). -/
+def jt : List (Nat × Nat) :=
+  JTLIST
+
+/-- The GOT slots G4 calls through. -/
+def syms : List Label := ["free", "malloc", "memcpy", "bcmp"]
+
+/-- `.Lanon.…222`, the span starts. -/
+def startsL : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.222"
+
+/-- The label regions. -/
+def labs : List (Label × Nat) :=
+  [(gotLabel "free", 1), (gotLabel "malloc", 2), (gotLabel "memcpy", 3), (gotLabel "bcmp", 4), (".LCPI325_5", 5),
+    (".LCPI325_6", 6), (".LCPI325_7", 7), (startsL, 8)]
+
+/-- The constants' words: the spans `(6, 15), (21, 15), (36, 8), (44, 15), (59, 14), (73, 137)` in `.LCPI325_5` to
+`.LCPI325_7`, the starts in `.Lanon.…222`. -/
+def constW : List Write :=
+  ([6, 15, 21, 15].mapIdx fun i v => ⟨5, 8 * i, 8, .lit v⟩) ++ ([36, 8, 44, 15].mapIdx fun i v => ⟨6, 8 * i, 8, .lit v⟩) ++
+    ([59, 14, 73, 137].mapIdx fun i v => ⟨7, 8 * i, 8, .lit v⟩) ++
+    ([6, 21, 36, 44, 59, 73].mapIdx fun i v => ⟨8, 8 * i, 8, .lit v⟩)
+
+/-- The frame, the label regions, the program, the layout's first six entries. -/
+def rsFix : List (Nat × Nat) :=
+  [(17, frameSize + 8), (18, 8), (19, 8), (20, 8), (21, 8), (22, 32), (23, 32), (24, 32), (25, 48), (26, 216),
+    (27, 144)]
+
+/-- The words every cut keeps: the pushes, the GOT slots, the constants, the program at `224(%rsp)`, the layout's
+entries at `1976(%rsp)`. -/
+def words0 : List Write :=
+  keepWords ++ gotWords 0 syms ++ constW ++ [⟨0, 232, 8, .ptr 9 0⟩, ⟨0, 1984, 8, .ptr 10 0⟩]
+
+/-- A cut of G4: `rsFix` and `rs`, RSP and `regs`, `words0`; the label regions and the program read-only, the
+entries too. -/
+def mk (i : Nat) (regs : List (Reg64 × Sym)) (ret : Nat := 0) (rs : List (Nat × Nat) := [])
+    (born : List Nat := []) (ro : List Nat := []) (dirty : List (Nat × Nat × Nat) := [])
+    (aliases : List (Sym × Nat × Int) := []) (vregs : List (RegMm × List Sym) := []) : Cut2 where
+  i := i
+  ret := ret
+  rs := rsFix ++ rs
+  regs := (.rsp, .ptr 0 8) :: regs
+  vregs := vregs
+  words := words0
+  dirty := [(0, 0, 2944)] ++ dirty
+  born := born
+  labels := labs
+  ro := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] ++ ro
+  bounds := [alignFact 5 32, alignFact 6 32, alignFact 7 32]
+  aliases := aliases
+
+/-- A leaf's register `r` (`0` if unknown): an edge's ghost for a cut's register. -/
+def rg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.lit 0)
+
+/-- Lane `i` of a leaf's vector register `m`. -/
+def lane (S : SState) (m : RegMm) (i : Nat) : Sym := ((S.vreg m).getD []).getD i (.lit 0)
+

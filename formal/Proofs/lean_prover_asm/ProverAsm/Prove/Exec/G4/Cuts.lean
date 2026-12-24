@@ -48,7 +48,8 @@ what they are is the next stage's.
 namespace ProverAsm.Prove.Exec.G4
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Prove.Exec.G0 (frameSize keepWords)
+open ProverAsm.Prove.Exec (frameSize)
+open ProverAsm.Prove.Exec.G0 (keepWords)
 
 @[expose] public section
 

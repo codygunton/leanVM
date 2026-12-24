@@ -1,0 +1,28 @@
+
+/-! ## The owners' slot lookups, by the slot's value
+
+At `.Lanon.…222`'s load (4411, 4475, 4544: `movq -16(%r8,%rsi,8), %rsi`) the slot `s` (RSI) is the entry's word,
+between `2` and `7` by the branches before it; the executor reads a label region only at a known offset, so the
+walk from the loop's head stops there and goes on once for each slot (`split k`). -/
+
+/-- The stuck state `S` with RSI the slot `k`. -/
+def split (S : SState) (k : Nat) : SState := S.setReg .rsi (some (.lit k))
+
+sym_walk w4411_2 := run code jt cuts 4411 (split w4401.S3 2)
+sym_walk w4411_3 := run code jt cuts 4411 (split w4401.S3 3)
+sym_walk w4411_4 := run code jt cuts 4411 (split w4401.S3 4)
+sym_walk w4411_5 := run code jt cuts 4411 (split w4401.S3 5)
+sym_walk w4411_6 := run code jt cuts 4411 (split w4401.S3 6)
+sym_walk w4411_7 := run code jt cuts 4411 (split w4401.S3 7)
+sym_walk w4475_2 := run code jt cuts 4475 (split w4465.S3 2)
+sym_walk w4475_3 := run code jt cuts 4475 (split w4465.S3 3)
+sym_walk w4475_4 := run code jt cuts 4475 (split w4465.S3 4)
+sym_walk w4475_5 := run code jt cuts 4475 (split w4465.S3 5)
+sym_walk w4475_6 := run code jt cuts 4475 (split w4465.S3 6)
+sym_walk w4475_7 := run code jt cuts 4475 (split w4465.S3 7)
+sym_walk w4544_2 := run code jt cuts 4544 (split w4534.S3 2)
+sym_walk w4544_3 := run code jt cuts 4544 (split w4534.S3 3)
+sym_walk w4544_4 := run code jt cuts 4544 (split w4534.S3 4)
+sym_walk w4544_5 := run code jt cuts 4544 (split w4534.S3 5)
+sym_walk w4544_6 := run code jt cuts 4544 (split w4534.S3 6)
+sym_walk w4544_7 := run code jt cuts 4544 (split w4534.S3 7)
