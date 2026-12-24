@@ -220,23 +220,26 @@ its class:
   slot the loader fills in the same image (`x64LoaderSlot elfBytes l`), which is the layout's slot that the
   code reads (`lay.lookupGot l`, as `x64GotEvidenceOk` checks).
 - `_Unwind_Resume`: the CALL target of the 293 landing pads' `callq _Unwind_Resume@PLT` is the checked
-  procedure linkage table entry (`x64PltEntry elfBytes "_Unwind_Resume"`, lane A's PLT check, held: the
-  entry whose `jmpq *slot(%rip)` reads exactly `x64LoaderSlot elfBytes "_Unwind_Resume"`); the STOP target
+  procedure linkage table stub (`x64PltStub elfBytes "_Unwind_Resume"`, lane A's PLT check: the one
+  `jmpq *disp32(%rip)` in executable bytes whose slot is exactly `x64LoaderSlot elfBytes "_Unwind_Resume"`;
+  the decoder checks each of the 293 call targets against it, `pltSyms`). The stub is a check, not a
+  section of `lay`: `X` supplies it at that address, labelled `_Unwind_Resume@PLT`; the STOP target
   is the resolved function, `label! "_Unwind_Resume"`, the loader's binding; one step through that exact
   slot joins them (`PltJmp "_Unwind_Resume"`), not a blanket `allowExt`.
 The GOT symbols (26, `proverGotSyms`): the eleven of `runtimeSyms` (contracts trusted, `RuntimeOk`) and
-`proverGotStdSyms` (fifteen, behaviour UNVERIFIED). The other operands of the ingested code that name an
-`allowExt` label and are not a call, jump or conditional jump (2455 on the link c6576248…: 83 name a
-`.symtab` symbol, the rest assembler locals) are NOT verified against the binary; their split by kind is
-DecoderExt3's census (ledger). PRESERVED to the point of use: in the real process by the trust assumption;
+`proverGotStdSyms` (fifteen, behaviour UNVERIFIED). The other instructions of the ingested code that name
+an `allowExt` label (2455 on the link c6576248…, DecoderExt3's census) are all `lea` address constants, NOT
+verified against the binary: 2265 of panic locations' and messages' assembler locals (`externPanic`), 107 of
+unstated constants' locals (`externUnstated`), and 83 of named functions (function pointers,
+`externFunction`, each defined once in `.symtab`). No load, store, immediate or jump table names one. PRESERVED to the point of use: in the real process by the trust assumption;
 in the model, that no store of either run writes a loader slot is OWED with the proof of consumption.
 The stop entries are apart (`StopsApart` over the union's sorted sections: no non-stop callable at a stop
 address, and every other directive there in the stop's own section). The statement does not take it as a premise: it is what a
 non-vacuity witness and the correspondence claim must meet. MISSING: its proof of consumption (that an `X`
 meeting it, with an entry state satisfying `LoaderImage` at either entry, satisfies `LinkedElfTheorems`'
 premises there, `GotSlots` included), and the coverage lemma that every label the ingested code references
-is checked or in `proverExtern` (from `x64ExtEdgesOk` and the decoder's `allowExt` rule). `x64PltEntry` is
-lane A's held PLT check (DecoderExt3), not yet in this base. -/
+is checked or in `proverExtern` (from `x64ExtEdgesOk` and the decoder's `allowExt` rule). `x64PltStub` is
+lane A's held PLT check (DecoderExt3, 84da29c413). -/
 def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
     (hX : lay.structuralOkExt proverX64ElfSpec X = true) (bias : Nat) (loaded : Label → Nat) : Prop :=
   letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
@@ -254,7 +257,7 @@ def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List 
   (∀ l ∈ proverLoaderSyms, Kraken.Labels.label? l = some (Int64.ofNat (modelAddr bias (loaded l)))) ∧
   (∀ l ∈ proverGotSyms, ∃ s, x64LoaderSlot elfBytes l = some s ∧ lay.lookupGot l = some s ∧
     Kraken.Labels.label? (gotLabel l) = some (Int64.ofNat s)) ∧
-  (∃ p s, x64PltEntry elfBytes "_Unwind_Resume" = some p ∧
+  (∃ p s, x64PltStub elfBytes "_Unwind_Resume" = some p ∧
     x64LoaderSlot elfBytes "_Unwind_Resume" = some s ∧
     Kraken.Labels.label? "_Unwind_Resume@PLT" = some (Int64.ofNat p) ∧
     Kraken.Labels.label? (gotLabel "_Unwind_Resume") = some (Int64.ofNat s) ∧
