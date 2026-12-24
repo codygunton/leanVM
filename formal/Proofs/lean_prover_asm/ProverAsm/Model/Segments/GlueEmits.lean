@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Segments.LoopsEmits
+public import ProverAsm.Model.Segments.LoopsCounts
 public import ProverAsm.Model.Segments.Glue
 
 /-!
@@ -23,20 +24,20 @@ open ProverAsm.Model.Execute (WalkState Plan Run Mem GPowTable LawfulGPowTable E
 variable {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T]
   [LawfulSharedGPowTable T]
 
-/-- **`execute_once` with segments pushes the serial run's emits.** On a program of fewer than
-`2^30` instructions, from a plan of its tabulated program, where `Exec.execute` gives an execution:
-the emits of a run with segments from the memory `execute_once` builds are the serial run's. -/
-theorem executeOnceSeg_emits {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
+omit [SharedGPowTable T] [LawfulSharedGPowTable T] in
+/-- **`execute_once`'s start, tracked**: on a program of fewer than `2^30` instructions, from a plan
+of its tabulated program, where `Exec.execute` gives an execution, the memory `execute_once`
+builds and `run0` are related to a statement state whose run succeeds, with nothing past `used`
+and serial counts and links. -/
+theorem executeOnceSeg_start {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
     {adv : Exec.Advice} {C : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok C)
     {names : Array String} {plan : Plan} (hP : PlanRel names plan C)
     (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
     {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e)
-    {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m)
-    {threads : Nat} {y : WalkState T} {es : List Trace.Emit}
-    (h : LoopsEmits plan prog threads (m, run0 plan, #[]) y es) :
-    es = walkEmits plan prog .never #[] m (run0 plan) := by
-  have hg := Execute.gInj
-  have A := Execute.arms T
+    {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m) :
+    plan.prog.size ≤ 2 ^ 29 ∧ 0 < plan.prog.size ∧
+      ∃ σ0, StRelG names C m (run0 plan) σ0 ∧ m.SerialOk ∧ (∃ σf, specRun C σ0 = .ok σf) ∧
+        m.cnt = fun _ ↦ 0 := by
   have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Execute.Ctx.of_size hC)
   have hsz : plan.prog.size ≤ 2 ^ 29 := by
     rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega)
@@ -112,7 +113,88 @@ theorem executeOnceSeg_emits {prog : LeanIsaProgram} {pi : PublicInput} (hlog : 
     rcases hr : specRun C σ0 with err | σf
     · rw [hr] at hex; cases hex
     · exact ⟨σf, rfl⟩
-  exact loopsEmits_eq hg A hP hsz hpos prog h hst hc2 hok (Nat.zero_le _)
+  have hcnt : m.cnt = fun _ ↦ 0 := by
+    rw [hstart] at hm
+    rcases h1 : ((Mem.new (GPowTable.new (max (plan.prog.size + 2) adv.mainFrame) : T)).ensure
+        (max adv.mainFrame 2 - 1)).put 0 pi.word0 with e | m1
+    · rw [h1] at hm; cases hm
+    · rw [h1] at hm
+      change Except.mapError _ (m1.put 1 pi.word1) = Except.ok m at hm
+      rcases h2 : m1.put 1 pi.word1 with e | m2
+      · rw [h2] at hm; cases hm
+      · rw [h2] at hm
+        cases hm
+        rw [Execute.Mem.cnt_put h2, Execute.Mem.cnt_put h1, Execute.Mem.cnt_ensure]
+        rfl
+  exact ⟨hsz, hpos, σ0, hst, hc2, hok, hcnt⟩
+
+/-- **`execute_once` with segments pushes the serial run's emits.** On a program of fewer than
+`2^30` instructions, from a plan of its tabulated program, where `Exec.execute` gives an execution:
+the emits of a run with segments from the memory `execute_once` builds are the serial run's. -/
+theorem executeOnceSeg_emits {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
+    {adv : Exec.Advice} {C : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok C)
+    {names : Array String} {plan : Plan} (hP : PlanRel names plan C)
+    (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
+    {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e)
+    {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m)
+    {threads : Nat} {y : WalkState T} {es : List Trace.Emit}
+    (h : LoopsEmits plan prog threads (m, run0 plan, #[]) y es) :
+    es = walkEmits plan prog .never #[] m (run0 plan) := by
+  obtain ⟨hsz, hpos, σ0, hst, hc2, hok, -⟩ := executeOnceSeg_start hlog hC hP hstr hmf hex hm
+  exact loopsEmits_eq Execute.gInj (Execute.arms T) hP hsz hpos prog h hst hc2 hok (Nat.zero_le _)
+
+/-- **`execute_once` with segments pushes the serial run's rows**, with their counts: as
+`executeOnceSeg_emits`, the rows a run with segments leaves, after `finish`'s fixups and offsets
+(`LoopsRows`), are `Trace.countRows` of the serial run's emits from zero counts, and the run's final
+bytecode counts are the serial emits' (`Trace.esBc`). -/
+theorem executeOnceSeg_rows {prog : LeanIsaProgram} {pi : PublicInput} (hlog : prog.logSize < 30)
+    {adv : Exec.Advice} {C : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok C)
+    {names : Array String} {plan : Plan} (hP : PlanRel names plan C)
+    (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
+    {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e)
+    {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m)
+    {threads : Nat} {y : WalkState T} {rows : List Trace.CountRow}
+    (h : LoopsRows plan prog threads (m, run0 plan, #[]) y rows) :
+    rows = Trace.countRows (walkEmits plan prog .never #[] m (run0 plan)) (fun _ ↦ 0)
+      (fun _ ↦ 0) ∧
+    y.2.1.bytecodeCount = Trace.esBc (walkEmits plan prog .never #[] m (run0 plan)) := by
+  obtain ⟨hsz, hpos, σ0, hst, hc2, hok, hcnt⟩ := executeOnceSeg_start hlog hC hP hstr hmf hex hm
+  obtain ⟨h1, h2⟩ :=
+    loopsRows_eq Execute.gInj (Execute.arms T) hP hsz hpos prog h hst hc2 hok (Nat.zero_le _)
+  refine ⟨by rw [h1, hcnt]; rfl, ?_⟩
+  rw [h2]
+  funext i
+  exact Nat.zero_add _
+
+/-- **The trace of a run with segments is `Trace.record`'s of the serial run**: as
+`executeOnceSeg_rows`, where the serial emits' pcs lie below `2^logSize`, their cells below `2^κ`
+and no count reaches `2^32`, the rows the run leaves pushed on empty rows (`pushRow`) are the rows
+`Trace.record` makes of the serial emits from empty rows and zero counters of `2^logSize` and
+`2^κ` entries (`OrchA.serialInit`), and its final bytecode counts are that record's. -/
+theorem executeOnceSeg_record {prog : LeanIsaProgram} {pi : PublicInput}
+    (hlog : prog.logSize < 30) {adv : Exec.Advice} {C : Exec.Ctx} (hC : Exec.Ctx.of prog adv = .ok C)
+    {names : Array String} {plan : Plan} (hP : PlanRel names plan C)
+    (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
+    {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e)
+    {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m)
+    {threads : Nat} {y : WalkState T} {rows : List Trace.CountRow}
+    (h : LoopsRows plan prog threads (m, run0 plan, #[]) y rows) {logSize κ : Nat}
+    (hpcs : ∀ e ∈ walkEmits plan prog .never #[] m (run0 plan), e.pc.toNat < 2 ^ logSize)
+    (hcells : ∀ e ∈ walkEmits plan prog .never #[] m (run0 plan), ∀ c ∈ e.cells, c < 2 ^ κ)
+    (hcnt : ∀ c, Trace.esCnt (walkEmits plan prog .never #[] m (run0 plan)) c < 2 ^ 32)
+    (hbc : ∀ i, Trace.esBc (walkEmits plan prog .never #[] m (run0 plan)) i < 2 ^ 32) :
+    (Trace.record (walkEmits plan prog .never #[] m (run0 plan))
+        ⟨Trace.RowSet.new, Array.replicate (2 ^ logSize) 0, Array.replicate (2 ^ κ) 0⟩).rows =
+      rows.foldl Trace.pushRow Trace.RowSet.new ∧
+    (Trace.record (walkEmits plan prog .never #[] m (run0 plan))
+        ⟨Trace.RowSet.new, Array.replicate (2 ^ logSize) 0,
+          Array.replicate (2 ^ κ) 0⟩).bytecodeCount.size = 2 ^ logSize ∧
+    ∀ i, ((Trace.record (walkEmits plan prog .never #[] m (run0 plan))
+        ⟨Trace.RowSet.new, Array.replicate (2 ^ logSize) 0,
+          Array.replicate (2 ^ κ) 0⟩).bytecodeCount.getD i 0).toNat = y.2.1.bytecodeCount i := by
+  obtain ⟨h1, h2⟩ := executeOnceSeg_rows hlog hC hP hstr hmf hex hm h
+  obtain ⟨r1, r2, r3⟩ := Trace.record_zero _ logSize κ hpcs hcells hcnt hbc
+  exact ⟨by rw [r1, h1], r2, fun i ↦ by rw [r3 i, h2]⟩
 
 end
 
