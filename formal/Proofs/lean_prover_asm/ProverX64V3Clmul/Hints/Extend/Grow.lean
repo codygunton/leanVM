@@ -221,7 +221,7 @@ theorem grow (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0
     ∃ σ' h', Carry c σ' h' t d' ∧ h'.cap.toNat = max (2 * h.cap.toNat) 4 ∧
       h'.index = h.index ∧ h'.coarse = h.coarse := by
   unfold GrowOnePostFor GrownPost at hpost
-  obtain ⟨σ', vh', hrt, hraw, hcap, -, -, hlive, hcopy, hl, hmv, hown, -, -⟩ := hpost
+  obtain ⟨σ', vh', hrt, hraw, hcap, -, -, hlive, hcopy, hl, hmv, hown, -, hhk, -⟩ := hpost
   simp only at hcap hcopy
   rw [hrdi] at hrt hraw hown
   have hc' : vh'.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap; omega
@@ -252,7 +252,7 @@ theorem grow (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0
         rw [List.mem_singleton] at hb; subst hb
         exact not_inRange_of_apart hanw hsnw has ha hq)
     (by rw [blocks_eq]; rfl) (by rw [blocks_eq]; rfl) ?_ cr.inv hlive ?_ hmv
-    (List.pairwise_singleton _ _), hcap, rfl, rfl⟩
+    (List.pairwise_singleton _ _) hhk, hcap, rfl, rfl⟩
   · refine GPowAt.regrow cr.gp hda hraw (by rw [hcap]; omega) hc' hcopy fun q h16 hq ↦
       hrt.2.2.2.1 q fun h' ↦ ?_
     have hstk : ¬ InRange (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 q := fun hs ↦ by

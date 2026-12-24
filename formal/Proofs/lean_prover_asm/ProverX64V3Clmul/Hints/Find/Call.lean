@@ -103,7 +103,7 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     (hs01 : SameOutside m0.dmem d1 (InRange (rspOf m0 - 40#64) 40)) (hk01 : Kept m0.dmem d1)
     (hstop : ∀ st, AtStop st → R st)
     (cont : ∀ st' σ' g, Frame rt σ σ' (scratch m0 (Sd + dlogFrame + findFrame)) (TableMem (some g))
-      m0 st'.data → DlogTableAt σ' st'.data.dmem (some g) → TableStep tb (some g) →
+      m0 st'.data → HoleKept m0 st'.data → DlogTableAt σ' st'.data.dmem (some g) → TableStep tb (some g) →
       LiveSwap σ σ' [] (tableNew tb (some g)) →
       HandedAll (Sd + dlogFrame + findFrame) σ σ' m0 st'.data (tableNew tb (some g)) →
       AtRet k m0 bound s ((boundedDlog (kOf x) (log2CeilUsize bound.toNat)).map (· % 2 ^ 64)) st' →
@@ -261,7 +261,7 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
   rcases h6 with ⟨hpc6, hrsp6, hpost⟩ | hstop6
   swap
   · exact .done _ (hstop _ hstop6)
-  obtain ⟨hdf6, σ', g, hrp, htab6, hstep, hswap, hhand, hnout, htag6, -, hval6⟩ := hpost
+  obtain ⟨hdf6, σ', g, hrp, htab6, hstep, hswap, hhand, hnout, htag6, -, hval6, hhk56⟩ := hpost
   rw [e_rdi5] at hrp hnout htag6 hval6
   have hsv56 := hrp.1
   have hF56 := Frame.of_post hrp
@@ -349,7 +349,9 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
       · refine .inl ⟨hnout p ⟨_, List.mem_singleton_self _, h⟩, ?_⟩
         rw [hoR] at h; rw [hsc]; omega
       · exact .inr h
-  refine cont st7 σ' g hF (hd7 ▸ htab6) hstep hswap ?_ ⟨?_, ?_, ?_, ?_, hd7 ▸ hmap6, hd7 ▸ hpu6,
+  have hhk : HoleKept m0 st7.data := fun p hp hn ↦ by
+    rw [hd7]; exact ((holeKept_of_writes hrt hs05 hW05).trans hhk56) p hp hn
+  refine cont st7 σ' g hF hhk (hd7 ▸ htab6) hstep hswap ?_ ⟨?_, ?_, ?_, ?_, hd7 ▸ hmap6, hd7 ▸ hpu6,
     hdf7.trans hdf6, ?_, ?_⟩
   · -- The table's new blocks, handed out from the entry's point of view.
     intro b hb

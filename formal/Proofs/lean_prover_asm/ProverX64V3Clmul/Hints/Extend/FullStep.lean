@@ -216,7 +216,7 @@ theorem full_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Insert
     (fun st4 hpc4 hrsp4 hpost ↦ ?_) fun st' hs ↦ .done _ (.inl (.inr hs))
   have hpost' := hpost
   unfold GrowOnePostFor GrownPost at hpost'
-  obtain ⟨σ'', vh, hrt, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
+  obtain ⟨σ'', vh, hrt, -, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
   rw [ha3, cr3.strides_blk] at hrt
   obtain ⟨σ', h', cr4, hcap', -, -⟩ := cr3.grow C hr3 ha3 hpost
   have hroom' : c.len0 + i < h'.cap.toNat := by rw [hcap']; omega

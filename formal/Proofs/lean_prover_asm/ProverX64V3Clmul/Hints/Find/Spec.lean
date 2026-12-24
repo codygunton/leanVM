@@ -76,6 +76,7 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
     (hofft : OffTable tb ((reg m0 .rdi, gpowBytes) :: h.blocks t))
     (hlk : ConstsOff ((reg m0 .rdi, gpowBytes) :: h.blocks t))
     (hF : Frame rt σ σ' (scratch m0 (S + findFrame)) (TableMem tb') m0 st.data)
+    (hhk : HoleKept m0 st.data)
     (htab' : DlogTableAt σ' st.data.dmem tb') (hstep : TableStep tb tb')
     (hswap : LiveSwap σ σ' [] (tableNew tb tb'))
     (hhand : HandedAll (S + findFrame) σ σ' m0 st.data (tableNew tb tb'))
@@ -199,8 +200,8 @@ theorem finish (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} {σ 
       · exact .inl (hlive b h').1
       · exact .inr h'
   · refine ⟨fun b hb ↦ ?_, fun R hR ↦ hlk R (List.mem_cons_of_mem _ hR),
-      fun R hR ↦ hdis.1 R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hR)),
-      hdis.2.of_cons.of_cons⟩
+      ⟨fun R hR ↦ hdis.1 R (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hR)),
+        hdis.2.of_cons.of_cons⟩, fun p hp hn ↦ by rw [hd]; exact hhk p hp hn⟩
     obtain ⟨h1, h2, h3⟩ := hhand b hb
     exact ⟨by rw [hd]; exact h1, h2, h3⟩
   · -- `findBelow` in EAX:EDX.
@@ -277,7 +278,11 @@ theorem find_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
       ((Frame.of_writes hrt hk01 hs01 fun p hp ↦ by
         have := hW p hp; rw [scratch_iff hT] at this; rw [hsr]; omega).congr hf.mem).mono hW
         fun _ h ↦ h.elim
-    refine finish (r := some r) hp hdk hrt hg hinv hheap hofft hlk hF
+    have hhk : HoleKept m0 st'.data := fun p hp hn ↦ by
+      rw [hf.mem]
+      exact holeKept_of_writes hrt hs01 (fun p hp ↦ by
+        have := hW p hp; rw [scratch_iff hT] at this; rw [hsr]; omega) p hp hn
+    refine finish (r := some r) hp hdk hrt hg hinv hheap hofft hlk hF hhk
       (DlogTableAt.of_agree htab (hf.mem ▸ hk01) fun p hp ↦ by
         rw [hf.mem]
         exact hs01 p fun h ↦ hTo p hp (by
@@ -289,8 +294,8 @@ theorem find_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     simp only [GPow.findBelow, hres, Option.orElse_some]
   · -- A miss: `bounded_dlog`.
     refine call_dlog hp hdk hdlog hrt h16 hcs htab htoff hvt hvoff hct htboff hin' hpu hs01 hk01
-      (fun st h ↦ .inr h) fun st'' σ' g hF htab' hstep hswap hhand hat ↦ ?_
-    refine finish hp hdk hrt hg hinv hheap hofft hlk hF htab' hstep hswap hhand hat ?_ ?_
+      (fun st h ↦ .inr h) fun st'' σ' g hF hhk htab' hstep hswap hhand hat ↦ ?_
+    refine finish hp hdk hrt hg hinv hheap hofft hlk hF hhk htab' hstep hswap hhand hat ?_ ?_
     · intro v hv
       obtain ⟨w, -, rfl⟩ := Option.map_eq_some_iff.mp hv
       exact Nat.mod_lt _ (by decide)

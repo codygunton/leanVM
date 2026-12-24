@@ -185,7 +185,10 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
       fun hq ↦ .inr (.inr (.inl hq))) fun _ h ↦ h
   have cr1 : CCarry c c.σ0 [] st1.data := by
     refine ⟨hfr1, fun x hx ↦ ?_, fun j hj ↦ hso1 _ ?_, fun _ h ↦ absurd h List.not_mem_nil, C.disj0,
-      fun b ↦ by simp, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
+      fun b ↦ by simp, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil,
+      HoleKept.of_sameOutside hso1 fun q hq ↦ hq.elim
+        (fun hq ↦ C.rtpre.1.2.2.isSome_of_inRange (ExtendProof.scratchRet_of_scratch (hpush q hq)))
+        fun hq ↦ by obtain ⟨i, hi, rfl⟩ := inRange_elim hq; exact C.heap.2.1 i hi⟩
     · have hx' : x.1 + 8 ≤ 1384 := by
         simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
@@ -257,7 +260,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
     fun st' hs ↦ .done _ (.inl hs)
   unfold GPowNewPost at hpost
   rw [e, erdi2, ersi2] at hpost
-  obtain ⟨hdf3, σ1, h, hrt, hown, hgp, hswap, hhand, hdj⟩ := hpost
+  obtain ⟨hdf3, σ1, h, hrt, hown, hgp, hswap, hhand, hdj, hhk3⟩ := hpost
   have ht : GPow.new (BitVec.ofNat 64 131071).toNat = tAt 0 := by rw [tAt_zero]; rfl
   rw [ht] at hgp hswap hhand hdj
   have hinv := (tAt_inv 0 (by decide)).1
@@ -272,7 +275,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hnew : GPow
   have cr3 := cr2.call (P := []) (O := []) (N := h.blocks (tAt 0)) (Q := []) C ersp2 hrt
     (fun q hq ↦ .inl ⟨hinR q hq, hown q ⟨_, List.mem_singleton_self _, hq⟩⟩) (by simp) hlive
     (by simpa using hswap) (.inr fun b hb ↦ handed_mono (hhand b hb) fun _ h ↦ h.elim) hdj.2
-    fun b hb ↦ hgp.blocks_pos hinv hb
+    (fun b hb ↦ hgp.blocks_pos hinv hb) hhk3
   simp only [List.nil_append, List.append_nil] at cr3
   have hslot3 : WordAt st3.data.dmem c.slot 8 0 := hslot2.of_agree fun i hi ↦
     cr2.agree_g C ersp2 hrt (.inl (inRange_off0 hi)) fun hq ↦ by

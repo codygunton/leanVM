@@ -102,9 +102,9 @@ theorem RtI.step (hpre : RtPre rt (S + insertFrame) σ m0) (hrun : RtI rt S σ m
     (hsrc : ∀ p, InRegions bs p → σ.own p ∨ Unm m0 p ∨ InRegions old p)
     (hWG : ∀ p, WrI S m0 p → ¬ GI m0 old p) (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem X)
-    (hX : ∀ q, X q → WrI S m0 q ∨ InRange (aOf m0) indexBytes q ∨ InRegions bs q) :
-    RtI rt S σ m0 old Q bs d' := by
-  obtain ⟨σc, hQ, hF, hbl, hno⟩ := hrun
+    (hX : ∀ q, X q → WrI S m0 q ∨ InRange (aOf m0) indexBytes q ∨ InRegions bs q)
+    (hh : HoleKept d d') : RtI rt S σ m0 old Q bs d' := by
+  obtain ⟨σc, hQ, hF, hbl, hno, hhk⟩ := hrun
   have hla : LiveApart σc d.dmem := hF.2.2.1
   have hgs : GotSlots σc d.dmem := hF.2.2.2.2.2
   have hblk : ∀ q, InRegions bs q →
@@ -130,7 +130,7 @@ theorem RtI.step (hpre : RtPre rt (S + insertFrame) σ m0) (hrun : RtI rt S σ m
       · exact hgot l hl i hi hq
       · exact (hblk _ hq).2.2 l hl i hi rfl
   exact ⟨σc, hQ, hF', fun b hb ↦ ⟨(hbl b hb).1, fun i hi ↦ hk _ ((hbl b hb).2.1 i hi),
-    (hbl b hb).2.2⟩, hno⟩
+    (hbl b hb).2.2⟩, hno, hhk.trans hh⟩
 
 /-- **A callee's run after the function's**: its `RtPost` from the call `m1`, RSP `80` below the
 entry's, its scratch stack in the function's, its gifts `Gc` absorbed. -/
