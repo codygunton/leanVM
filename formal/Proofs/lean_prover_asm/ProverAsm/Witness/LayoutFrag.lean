@@ -20,8 +20,8 @@ The runtime is one whose invariant always holds, owning nothing, with no live bl
 not dispatch). The labels (`labelsF`) are `ProverAsm.Witness.Commit`'s (the runtime's GOT slots the 13 words from
 `0`, `TOPOLOGY` at `0x2000`) but for what `layout_of` reads of the image (`LayoutOfImage`): its read-only tables
 (`imgTabs`, `layoutOfRodata` without repeats) from `0x400000`, `0x100` apart; `E::ONE` and `E::GEN` at `0x480000`
-and `0x480020`; `KECCAK_HEAD` at `0x481000` and `JUMP_COLUMNS` at `0x482000`, each name's address and length; the
-tables' vtables from `0x490000`, `0x40` apart, each `56` zero bytes (every function's label is `0`). The memory is
+and `0x480020`; `KECCAK_HEAD` at `0x481000` and `JUMP_COLUMNS` at `0x482000`, each name's address and length;
+`offset_coords`' jump table at `0x4A0000`, each entry `-0x4A0000` (every arm's label is `0`); the tables' vtables from `0x490000`, `0x40` apart, each `56` zero bytes (every function's label is `0`). The memory is
 the bytes of a list of apart regions (`storeAll`).
 -/
 
@@ -59,6 +59,7 @@ docstring). -/
     else if l = genLabel then 0x480020
     else if l = keccakHeadLabel then 0x481000
     else if l = jumpColumnsLabel then 0x482000
+    else if l = offsetCoordsJT then 0x4A0000
     else (ProverAsm.Witness.Commit.labels.label? l).getD 0
 
 /-- The labels: `labF`, irreducible so that elaboration never evaluates it (the kernel's checks do). -/
@@ -96,6 +97,15 @@ theorem addr_one : (Kraken.Labels.label! oneLabel).toBitVec = BitVec.ofNat 64 0x
 theorem addr_gen : (Kraken.Labels.label! genLabel).toBitVec = BitVec.ofNat 64 0x480020 := by decide +kernel
 theorem addr_kh : addrOf keccakHeadLabel = BitVec.ofNat 64 0x481000 := by decide +kernel
 theorem addr_jc : addrOf jumpColumnsLabel = BitVec.ofNat 64 0x482000 := by decide +kernel
+
+/-- `offset_coords`' jump table at `0x4A0000`, its region 24 bytes. -/
+theorem jtRegion_eq : offsetCoordsJTRegion = ((0x4A0000 : BitVec 64), 24) := by decide +kernel
+
+/-- Every arm of `offset_coords`' jump table at `0`. -/
+theorem arms_zero : ∀ l ∈ offsetCoordsArms, (Kraken.label! l).toBitVec = 0 := by decide +kernel
+
+/-- The jump table's entries: each `-0x4A0000` as an `i32`, the arms' offset from the table. -/
+def jtBytes : List UInt8 := (List.replicate 6 ([0, 0, 0xB6, 0xFF] : List UInt8)).flatten
 
 /-- What `layout_of` reads of the image lies in `[0x400000, 0x500000)`. -/
 theorem img_bound : ∀ r ∈ layoutOfImageRegions, 0x400000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x500000 := by
@@ -157,7 +167,8 @@ def entsLit : List Ent := [
   (0x480000, 24, (ProverAsm.Model.Layout.Verifier.eNew 1 0 0).toBytes),
   (0x480020, 24, ProverAsm.Model.Layout.Verifier.eGen.toBytes),
   (0x481000, 16 * keccakHeadNames.length, (refWs (strRefs keccakHeadNames)).flatMap w),
-  (0x482000, 16 * jumpColumnNames.length, (refWs (strRefs jumpColumnNames)).flatMap w)]
+  (0x482000, 16 * jumpColumnNames.length, (refWs (strRefs jumpColumnNames)).flatMap w),
+  (0x4A0000, 24, jtBytes)]
 
 /-- The regions: `entsLit`, the tables' vtables, the read-only tables. -/
 def entsL : List Ent := entsLit ++
@@ -263,7 +274,7 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
   have hrows : proveLayoutOfLoc.rowsArg sL = 0x1001E0 := by
     simp only [proveLayoutOfLoc, frameAt, off, rsp_sL]; decide
   rw [hlay, hrows]
-  refine ⟨fun t ht ↦ ?_, fun _ _ _ _ h ↦ h, fun c hc ↦ ?_, ?_, ?_, fun v hv ↦ ?_, fun v hv ↦ ?_⟩
+  refine ⟨fun t ht ↦ ?_, fun _ _ _ _ h ↦ h, fun c hc ↦ ?_, ?_, ?_, fun v hv ↦ ?_, ?_, fun v hv ↦ ?_⟩
   · -- a table: at `0x400000 + 0x100 i`
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (imgTabs_all t ht)
     obtain ⟨ha, hi8, hlen, hal⟩ := tab_ok i hi
@@ -310,6 +321,25 @@ theorem imageL : LayoutOfImage σL 0 [(proveLayoutOfLoc.layout sL, 208), (proveL
     unfold NoWrap
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show tableCountColumns = 32 from rfl]
     omega
+  · -- `offset_coords`' jump table: each entry `-0x4A0000`, every arm at `0`
+    have hh : HoldsAt dmL (0x4A0000 : BitVec 64) jtBytes := holdL 9 (by decide)
+    unfold OffsetCoordsJTAt
+    rw [jtRegion_eq]
+    refine ⟨fun j hj ↦ ⟨0xFFB60000#32, ?_, ?_⟩, ⟨by decide, ?_⟩, fun r hr ↦ ?_, fun _ _ h ↦ h⟩
+    · have hj6 : j < 6 := by simpa [offsetCoordsArms] using hj
+      have ha : addrOf offsetCoordsJT = (0x4A0000 : BitVec 64) := congrArg Prod.fst jtRegion_eq
+      rw [ha]
+      refine ⟨mapped_at hh (4 * j) 4 (by simp [jtBytes]; omega), ?_⟩
+      rw [show sL.dmem = dmL from rfl, wordOf_at hh (4 * j) 4 (by simp [jtBytes]; omega)]
+      interval_cases j <;> decide
+    · have ha : addrOf offsetCoordsJT = (0x4A0000 : BitVec 64) := congrArg Prod.fst jtRegion_eq
+      rw [ha, arms_zero _ (List.getElem_mem hj)]
+      decide
+    · unfold Apart; rw [rsp_sL]
+      have : (rspL - BitVec.ofNat 64 0).toNat = 0x100000 := by decide
+      rw [this]; decide
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl <;> decide
   · -- a vtable: data memory, off the stack, none of the runtime's
     obtain ⟨hj, ha, h56⟩ := vtSizes_ok v hv
     rw [ha, h56]
