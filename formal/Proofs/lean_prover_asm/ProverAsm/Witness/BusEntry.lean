@@ -765,7 +765,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     tablesAt_append (tablesAtE _ rfl tableConsts (by unfold Apart; decide)) (frobeniusAtE _ rfl (by unfold Apart; decide))
   have htl := holdM' (0x38000, 16, z 16) (by decide +kernel)
   have hin := holdM' (0x39000, 1, [0]) (by decide +kernel)
-  have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide
+  have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sT 56 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 57 (by decide)) 24 (by decide), rfl, rfl, fun i hi ↦ ?_, six_shape, rfl,
     ⟨noWrap_of (by decide), holdE 58 (by decide)⟩, six_n, psPreE,
@@ -780,7 +780,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
     regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     sharedApartE 0 sT rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
-    by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
+    by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide +kernel]
        exact ⟨mapped_of hin 1 (by decide), (wordOf_base hin 1 (by decide)).trans (by decide)⟩⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
   · exact tallAt
