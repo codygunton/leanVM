@@ -16,7 +16,7 @@ code reads them (the offsets of `ProverAsm.Model.End.Repr`'s table, and `walk::<
 own bytes or its heap blocks. The instance for the pinned build's representation proves the laws
 from its layout.
 
-* `OpsIn`: `prog: Vec<Op>` at `0` (pointer `8`, length `16`), each `Op` 48 bytes, its tag byte and
+* the ops: `prog: Vec<Op>` at `0` (pointer `8`, length `16`), each `Op` 48 bytes, its tag byte and
   its fields (`opFields`).
 * `HintMapIn`: `hints: HashMap<u32, Vec<RHint>>` at `72` (control bytes `72`, items `96`), as
   `Plan::new`'s loop iterates it: the control bytes 16-aligned, read in groups of 16 up to `n`; a
@@ -29,8 +29,9 @@ from its layout.
 * `ElemIn`: the witness element `(String, Vec<Vec<F192>>)`, its name's `&str` at `8`, its columns'
   `Vec` at `24`, each column a `Vec<F192>`, each value its three lanes.
 
-The order of the hint map's iteration is a permutation of the model's (`Decoded.hints`, the
-insertion order): the model has no hash.
+The hint map iterates exactly `p.decoded.hints`: the program the contracts take is the one in
+memory, whose hints' list `start`'s post orders as the map's buckets (`HintPerm`: a permutation of
+the decoded insertion order), so that `Plan::new`'s model (`planOf`) numbers what the code numbers.
 -/
 
 namespace ProverAsm.Model.End
@@ -102,13 +103,13 @@ def HintMapIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
           WordAt d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 4 hs[t].1 ∧
           VecIn R d (bucketOf ctrl ((fullPos d ctrl n).getD t 0) + 8#64) 40 (HintIn R d) hs[t].2)
 
-/-- **The `Program` at `a` holds `p`**, on the reads `R`: its ops (`OpsIn`, at `0`), its hint map
-iterating a permutation `hs` of `p`'s hints (`HintMapIn`), `main_frame` the `u32` at `120`, its
+/-- **The `Program` at `a` holds `p`**, on the reads `R`: its ops (`VecIn` of `OpIn`, at `0`), its
+hint map iterating `p`'s hints in their order (`HintMapIn`), `main_frame` the `u32` at `120`, its
 sites (`SitesAt`) and their bytes among `R`. -/
 def ProgramIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (p : ProverAsm.Model.Shim.Program) : Prop :=
   VecIn R d a 48 (OpIn d) p.decoded.prog ∧
-    (∃ hs : List (Nat × List RHint), hs.Perm p.decoded.hints ∧ HintMapIn R d a hs) ∧
+    HintMapIn R d a p.decoded.hints ∧
     WordAt d (a + 120#64) 4 p.decoded.mainFrame ∧ ReadsIn R (a + 120#64) 4 ∧
     ProverX64V3Clmul.Execute.SegWalk.SitesAt d a ∧
     ∀ q, ProverX64V3Clmul.Execute.SegWalk.sitesFoot d a q → R q
