@@ -83,11 +83,11 @@ def mk (i : Nat) (regs : List (Reg64 × Sym)) (dirty : List (Nat × Nat × Nat))
   ro := [4]
   aliases := aliases
 
-/-- The frame below the pushes. -/
-def dFrame : List (Nat × Nat × Nat) := [(0, 0, 2896)]
+/-- The frame below the return address: the locals and the pushes. -/
+def dFrame : List (Nat × Nat × Nat) := [(0, 0, 2944)]
 
 /-- The frame and the result's tag and `Vec<u32>` (32 bytes). -/
-def dRes : List (Nat × Nat × Nat) := [(0, 0, 2896), (1, 0, 32)]
+def dRes : List (Nat × Nat × Nat) := [(0, 0, 2944), (1, 0, 32)]
 
 /-- R14 the run, R15 the unconstrained reads' length (ghost 20). -/
 def runR : List (Reg64 × Sym) := [(.r14, .ptr 2 0), (.r15, .var 20)]
@@ -122,8 +122,8 @@ def c56 : Cut2 := mk 56 [(.r14, .ptr 2 0)] dRes (ret := 60)
 def c60 : Cut2 := mk 60 [] dRes
 
 /-- **`.LBB325_13`** (69): the `layout_of` fragment's start, RDI the run's `unconstrained_reads` (`exec + 32`), R14
-the result, R15 `0`. -/
-def c69 : Cut2 := mk 69 [(.rdi, .ptr 2 32), (.r14, .ptr 1 0), (.r15, .lit 0)] dFrame
+the result, R15 the unconstrained reads' length (ghost 20, `0` here). -/
+def c69 : Cut2 := mk 69 [(.rdi, .ptr 2 32), (.r14, .ptr 1 0), (.r15, .var 20)] dFrame
 
 /-- The cuts of G0's walks. -/
 def cuts : List Nat := [25, 28, 36, 40, 48, 56, 60, 69]
