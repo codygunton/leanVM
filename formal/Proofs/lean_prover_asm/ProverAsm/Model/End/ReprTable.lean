@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.HashTable
 
 `Repr.HintsAt` states the hint map's control bytes as hashbrown 0.17.1 lays them out. The hint map's
 `insert` and `reserve_rehash` contracts (`HintsInsertSpec`, `HintsRehashSpec`, through
-`RawTableAtBy`, `RawTable.Rep` and the table's block live, `BlocksLive`) already give that layout:
+`RawTableAtBy`, `RawTable.Rep` and the table's block not wrapping, from `BlocksLive`) already give that layout:
 `hintsLayout_of_table` reads it off them, for a table of more than one bucket. `bucketAt_eq`: the
 two modules' buckets of `32` bytes are the same.
 -/
@@ -16,7 +16,6 @@ two modules' buckets of `32` bytes are the same.
 namespace ProverAsm.Model.End.Repr
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.HashTable
-open ProverAsm.Statement.TranscriptTier (BlocksLive)
 
 @[expose] public section
 
@@ -53,14 +52,15 @@ theorem ctrl_bounds {ctrl : BitVec 64} {mask : Nat}
 
 /-- **The hint map's layout from its table**: a table of `32`-byte buckets held at `a` with control
 bytes `ctrl` (`RawTableAtBy`), holding a map under hashbrown's invariant (`RawTable.Rep`), its block
-live (`BlocksLive`), more than one bucket: the buckets a power of two, the control bytes 16-aligned
+not wrapping (as `BlocksLive` gives, before or after `insert`, which keeps the block), more than one
+bucket: the buckets a power of two, the control bytes 16-aligned
 with the buckets below, the `mask + 16` a group load reads data memory and not wrapping, the bytes
 after the buckets up to `16` `EMPTY`; the full buckets by index (`fullIdx`) are the table's full
 buckets, `items` of them. -/
 theorem hintsLayout_of_table {K V : Type} [DecidableEq K] {E : DataMem → BitVec 64 → K → V → Prop}
     {hash : K → Nat} {d : DataMem} {a ctrl : BitVec 64} {t : RawTable K V} {mp : K → Option V}
-    {σ : RtState} (ht : RawTableAtBy 32 E d a ctrl t) (hr : t.Rep hash mp)
-    (hl : BlocksLive σ d (block 32 ctrl t.mask)) (hm0 : t.mask ≠ 0) :
+    (ht : RawTableAtBy 32 E d a ctrl t) (hr : t.Rep hash mp)
+    (hl : ∀ b ∈ block 32 ctrl t.mask, NoWrap b.1 b.2) (hm0 : t.mask ≠ 0) :
     (∃ k, t.mask + 1 = 2 ^ k) ∧ ctrl.toNat % 16 = 0 ∧ 32 * (t.mask + 1) ≤ ctrl.toNat ∧
       Mapped d (BitVec.ofNat 64 ctrl.toNat) (t.mask + 16) ∧
       NoWrap (BitVec.ofNat 64 ctrl.toNat) (t.mask + 16) ∧
@@ -78,7 +78,7 @@ theorem hintsLayout_of_table {K V : Type} [DecidableEq K] {E : DataMem → BitVe
   have hmem : (ctrl - BitVec.ofNat 64 (ctrlOff 32 (t.mask + 1)),
       ctrlOff 32 (t.mask + 1) + t.mask + 1 + 16) ∈ block 32 ctrl t.mask := by
     simp only [block, hm0, ↓reduceIte]; exact List.mem_singleton_self _
-  have key := ctrl_bounds (hl _ hmem).2.2
+  have key := ctrl_bounds (hl _ hmem)
   rw [ofNat_toNat_eq]
   refine ⟨hr.pow2, ht.align, key.1, fun j hj ↦ by rw [ht.ctrlBytes j hj]; rfl, key.2, ?_, ?_, ?_⟩
   · intro j h1 h2
