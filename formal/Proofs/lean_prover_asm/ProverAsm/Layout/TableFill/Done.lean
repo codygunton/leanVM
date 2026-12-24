@@ -119,7 +119,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
   have hrt2 := atDone_dispatchRt hI h0 hA (fun q hq ↦ by
       have hc : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨
           ∃ i < c.T, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q := by
-        rcases hq with h | h | h | h | h | h
+        rcases hq with (h | h | h | h | h) | h
         · exact .inl (.inl ((poolMem_head he hd q).mp h))
         · exact .inl (.inr (.inl h))
         · exact .inl (.inr (.inr (.inl h)))
@@ -146,9 +146,11 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
       exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
         ⟨_, List.mem_append_left _ (cell_mem hi), h⟩)
     (by show c.tb + _ = c.sc.tbs 0 + _; rw [htb])
+    (fun i hi q hl hpm ↦ (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
+      ⟨_, List.mem_append_left _ (line_mem hi), hl⟩)
   have hrt1 : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d0 :=
     DispatchRt.of_agree hI.rt he.ready hd.1 (fun q hq _ ↦ by
-      rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
+      rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
       · exact keep_dr he hd (.inl h)
       · exact keep_dr he hd (.inr (.inl h))
       · exact keep_dr he hd (.inr (.inr (.inl h)))
