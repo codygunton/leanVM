@@ -163,10 +163,11 @@ def labelAtD (l : Label) : Int64 :=
   else ProverAsm.Witness.EntryImg.labelAt l
 
 /-- The witness's labels, the stop entries apart. -/
-def labelsD : Kraken.Labels := ⟨fun l ↦ some (labelAtD l)⟩
+@[instance_reducible] def labelsD : Kraken.Labels := ⟨fun l ↦ some (labelAtD l)⟩
 
 /-- On those labels the stop entries are apart. -/
 theorem labelsD_distinct : @DistinctEntries labelsD := by
+  unfold DistinctEntries
   decide +kernel
 
 /-- **Negative check on the witness with distinct labels.** -/
