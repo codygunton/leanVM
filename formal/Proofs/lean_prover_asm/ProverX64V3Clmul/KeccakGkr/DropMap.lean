@@ -1225,7 +1225,7 @@ theorem tail_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
       · exact (V.sp.out h0).2.2.2
     refine free_call (n := nOut) hfree hpc2 hpre (hdf2.trans (hdf1.trans B.df))
       (by rw [erdi, hl0]; exact mem_eraseAll (V.outLive hc) hOd)
-      fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
+      fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
         (fun r hr ↦ (hsv3.1 r hr).trans (hsaved hm2 q15_regs.2.2 r hr))
         ((hf2.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩
     · rw [hpc3]
