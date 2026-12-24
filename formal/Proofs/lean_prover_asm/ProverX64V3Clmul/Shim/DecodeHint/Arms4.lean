@@ -40,17 +40,17 @@ set_option hygiene false in
 `armPart_11_bad10`. -/
 local macro "part11" hK:ident : tactic => `(tactic| (
   first
-    | exact armPart_11_bad9 $hK:ident (by omega) (by omega)
-    | exact armPart_11_bad10 $hK:ident (by omega) (by omega)
+    | (refine armPart_11_bad9 $hK:ident ?_ ?_ <;> omega)
+    | (refine armPart_11_bad10 $hK:ident ?_ ?_ <;> omega)
     | (have h9 : w m0 9 = 0 := by omega
        have h10 : w m0 10 = 0 := by omega
        simp (disch := omega) only [armPart, getD_recOf, $hK:ident, h9, h10, u32Of_pos, u32Of_neg,
          bitsDest_eq0, bitsDest_eq1, bitsDest_off, bitsDest_kind, pure_bind, fail_bind, bind_assoc,
-         Nat.reduceAdd])
+         Nat.reduceAdd]; done)
     | (have h9 : w m0 9 = 1 := by omega
        simp (disch := omega) only [armPart, getD_recOf, $hK:ident, h9, u32Of_pos, u32Of_neg,
          bitsDest_eq0, bitsDest_eq1, bitsDest_off, bitsDest_kind, pure_bind, fail_bind, bind_assoc,
-         Nat.reduceAdd])))
+         Nat.reduceAdd]; done)))
 
 /-- **A `DigitDecomposeExp` leaf**: the hint stored, its destination `dst` and start cell `sc`
 (the word `v32`), and the return. -/
@@ -118,7 +118,7 @@ theorem arm11_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 37).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 37).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   -- the start cell's word: `0` for `None`, `1` and the cell for `Some`
   have hnone : OptF (((Sym.lit 0).eval ((arm 37).envAt k g st.data)).toNat % 2 ^ 32)
       (((Sym.lit 0).eval ((arm 37).envAt k g st.data)).toNat / 2 ^ 32 % 2 ^ 32) none := rfl
@@ -133,8 +133,9 @@ theorem arm11_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
   all_goals
     rintro st' ⟨hm, hc, hpc⟩
     cond_simp hR hc
-  all_goals try exact .done _ (arm_err hpre hS hA hreg hm hpc (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by part11 hK))
+  -- the error leaves, each check at the tactic level so that a store leaf is left
+  all_goals try (refine .done _ (arm_err hpre hS hA hreg hm hpc ?_ ?_ ?_ ?_ ?_) <;>
+    first | decide +kernel | part11 hK)
   -- the four stores: the start cell `None` or `Some`, the destination on the heap or the stack
   · exact .done _ (arm11_ret hpre hS hA hR (dst := .heap (w m0 4)) (sc := none) (by omega)
       ⟨by omega, rfl⟩ hnone (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)

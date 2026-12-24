@@ -152,7 +152,7 @@ theorem disp_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
   obtain ⟨hm, -, hpc⟩ := hl
   have hjmp := relJt_jump hpre.2.2.2.2.2.2.2.2.2.2.1 (j := w m0 1) (by exact hj) (by omega) hlab
     (fun i hi ↦ by
-      have := ros_kept hpre hS hA hreg rfl (fun _ h ↦ h.elim) (x := (labAddr ".LJTI18_0", 64))
+      have := ros_kept hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) (x := (labAddr ".LJTI18_0", 64))
         (by simp [ros]) (i := 4 * w m0 1 + i) (by show _ < 64; omega)
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add])
     (x := .var 28) h28

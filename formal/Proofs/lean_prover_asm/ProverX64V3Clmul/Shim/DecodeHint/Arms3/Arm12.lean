@@ -41,7 +41,7 @@ theorem arm12_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
   have hreg : ((arm 101).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hR : ∀ o, o % 8 = 0 → o < 88 → ((Sym.load 3 o 8).eval ((arm 101).envAt k g st.data)).toNat =
-      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg rfl (fun _ h ↦ h.elim) h1 h2
+      w m0 (o / 8) := fun o h1 h2 ↦ toNat_rec hpre hS hA hreg (by decide) (fun _ h ↦ h.elim) h1 h2
   refine At2.walk hp hA wArm12 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩

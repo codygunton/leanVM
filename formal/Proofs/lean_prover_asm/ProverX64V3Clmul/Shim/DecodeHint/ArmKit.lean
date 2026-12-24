@@ -186,7 +186,7 @@ theorem arm_ret (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (hm : Match (c.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     (hok : exitOk frameSize c.toCut Sy (.var 16) [(1, 0, 40)] = true)
-    (hL : (c.dirty ++ [(1, 0, 40)]).all (okq frameSize objs [1]) = true)
+    (hL : (c.dirty ++ [(1, 0, 40)]).all (okq frameSize objs [1, 2]) = true)
     (hL' : (c.dirty ++ [(1, 0, 40)]).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
     {f : Flds} {h : ProverAsm.Model.Execute.RHint} {used : Nat}
     (hst : Stored st'.data.dmem (reg m0 .rdi) f) (hh : HintAt f st.data.dmem h) (hnil : blkOf f = [])
@@ -199,7 +199,7 @@ theorem arm_ret (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     have := consumes_armPart_ok (o := []) (x := (h, used, arms)) (by rw [hpart]; exact Consumes.pure _)
     dsimp only at this
     simpa only [hz, ite_true] using this
-  exact ok_done hpre hS hA (fun _ h ↦ h.elim) hreg hm hpc hok hL hL' hdf hrt (fun _ h ↦ .inl h) hst hh
+  exact ok_done hpre hS hA (fun _ h ↦ h.elim) hreg hm hpc hok hL hL' (by decide) hdf hrt (fun _ h ↦ .inl h) hst hh
     ⟨by rw [hnil]; rfl, by rw [hnil]; intro b hb; cases hb⟩
     (armAt_entry hpre fun i hi ↦ arm_kept hpre hS hA hreg hd (fun _ h ↦ h.elim) hi) hdec
 

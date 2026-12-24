@@ -175,13 +175,11 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {names : List String} {
 the entry. -/
 theorem ros_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
-    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex) (hd : c.dirty = [(0, 0, frameSize)])
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true)
     (hH : ∀ a, H g a → Unm m0 a) {x : BitVec 64 × Nat} (hx : x ∈ ros m0) {i : Nat} (hi : i < x.2) :
     st.data.dmem.get? (x.1 + BitVec.ofNat 64 i) = m0.dmem.get? (x.1 + BitVec.ofNat 64 i) := by
   have hent := ros_ent hpre hS hx hi
-  obtain ⟨hnw, -, -⟩ := ros_ok hpre _ hx
-  have hap := ros_apart hpre hS hx (y := (rspOf m0 - BitVec.ofNat 64 frameSize, frameSize + 8))
-    (List.mem_cons_self ..)
   have hunm : ¬ Unm m0 (x.1 + BitVec.ofNat 64 i) := fun hq ↦ by
     have h1 : (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome := hent.1
     unfold Unm at hq
@@ -189,18 +187,9 @@ theorem ros_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     cases h1
   refine hA.frame _ fun hq ↦ ?_
   rcases hq with hq | hq | hq | hq
-  · obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hq
-    rw [hd, List.mem_singleton] at hq
-    subst hq
-    rw [hreg] at hb
-    simp only [regs8, frameRs, List.cons_append, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, -⟩ := hb
-    unfold Apart at hap
-    unfold NoWrap at hnw
-    simp only at h1 h2 hap hnw
-    rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-    omega
+  · rcases dirty_byte hpre hS hreg hd hq with h | ⟨o, ho, hin⟩
+    · exact ((ros_ok hpre _ hx).2.2 i hi).2.1 h
+    · exact ((ros_ok hpre _ hx).2.2 i hi).2.2 o ho hin
   · exact hunm (hH _ hq)
   · exact hent.2 hq
   · exact hunm hq
@@ -319,24 +308,36 @@ theorem same_nil (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
     st'.data.dmem.get? a = st.data.dmem.get? a :=
   hm.sameOutside_within hA.wf hwl a fun ⟨_, hq, _⟩ ↦ by cases hq
 
+omit [Host] in
+/-- **A byte of `out` or `arm`**, the objects `wr` written. -/
+theorem wrIn12 {wr : List Nat} (hwr : ∀ j ∈ wr, j = 1 ∨ j = 2) {a : BitVec 64}
+    (h : WrIn objs wr m0 a) : InRange (reg m0 .rdi) 40 a ∨ InRange (reg m0 .r8) 16 a := by
+  obtain ⟨j, hj, o, -, ho, hin⟩ := h
+  rcases hwr j hj with rfl | rfl
+  · obtain rfl : o = (.rdi, 40) := by simpa using ho.symm
+    exact .inl hin
+  · obtain rfl : o = (.r8, 16) := by simpa using ho.symm
+    exact .inr hin
+
 /-- `exit8`'s `RtPost` over `out` and `arm`, the heap part not data memory at the entry. -/
-theorem post_of {σ1 : RtState} {d : MachineData} (hH : ∀ a, H g a → Unm m0 a)
-    (h : RtPost rt S σ0 σ1 (fun a ↦ WrIn objs [1] m0 a ∨ H g a) m0 d) :
+theorem post_of {σ1 : RtState} {d : MachineData} {wr : List Nat} (hH : ∀ a, H g a → Unm m0 a)
+    (h : RtPost rt S σ0 σ1 (fun a ↦ WrIn objs wr m0 a ∨ H g a) m0 d)
+    (hwr : ∀ j ∈ wr, j = 1 ∨ j = 2 := by decide) :
     RtPost rt S σ0 σ1 (fun p ↦ InRange (reg m0 .rdi) 40 p ∨ InRange (reg m0 .r8) 16 p) m0 d :=
-  rtPost_unm (rtpost_mono h fun a h ↦ h.elim (fun h ↦ .inl (.inl (Callees.wrIn_one.mp h)))
-    fun h ↦ .inr (hH a h))
+  rtPost_unm (rtpost_mono h fun a h ↦ h.elim (fun h ↦ .inl (wrIn12 hwr h)) fun h ↦ .inr (hH a h))
 
 /-- **A tail-call leaf**: RSP and the return address the entry's, the runtime at `σ1`, `RtPost`
-over `out`. -/
+over `out` and `arm`. -/
 theorem tail_post (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st) (hH : ∀ a, H g a → Unm m0 a)
     (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hok : tailOk frameSize c.toCut Sy lim = true)
-    (hL : (c.dirty ++ lim).all (okq frameSize objs [1]) = true)
+    (hL : (c.dirty ++ lim).all (okq frameSize objs [1, 2]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
     {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 st.data) :
     rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ RtAt rt σ0 m0 [] σ1 st'.data ∧
-      RtPost rt S σ0 σ1 (InRange (reg m0 .rdi) 40) m0 st'.data := by
+      RtPost rt S σ0 σ1 (fun p ↦ InRange (reg m0 .rdi) 40 p ∨ InRange (reg m0 .r8) 16 p) m0
+        st'.data := by
   have hpf := pre_fpre hpre
   have hold := Callees.oldOk_nil S objs m0
   obtain ⟨e1, e2, e3, e4⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm hok
@@ -344,7 +345,7 @@ theorem tail_post (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     simp only [tailOk, Bool.and_eq_true] at hok
     exact hok.1.2
   have hso := hm.sameOutside_within hA.wf hwl
-  have hlimq : lim.all (okq frameSize objs [1]) = true := by
+  have hlimq : lim.all (okq frameSize objs [1, 2]) = true := by
     rw [List.all_eq_true] at hL ⊢
     exact fun q hq => hL q (List.mem_append_right _ hq)
   have he' : ({ c.envAt k g st.data with regions := frameRs frameSize objs m0 } : Env).regions =
@@ -359,7 +360,7 @@ theorem tail_post (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
   · rcases h with h | h | h | h
     · rcases (inLim_out hpf hS he' hL (inLim_frame hreg (by decide) hL h)).2 hL' with h | h
       · exact .inr (.inl h)
-      · exact .inr (.inr (.inl (Callees.wrIn_one.mp h)))
+      · exact .inr (.inr (.inl (wrIn12 (by decide) h)))
     · exact .inr (.inr (.inr (hH a h)))
     · rcases h with h | h | h
       · exact .inl h
@@ -381,7 +382,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st) (hH : ∀ a, H g a → Unm m0 a)
     (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hok : tailOk frameSize c.toCut Sy lim = true)
-    (hL : (c.dirty ++ lim).all (okq frameSize objs [1]) = true)
+    (hL : (c.dirty ++ lim).all (okq frameSize objs [1, 2]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
     (hpc : st'.pc = Kraken.Labels.label! "free") (hdf : st'.data.df = false)
     {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 st.data) (hng : NoGift σ0 σ1 m0)
@@ -446,7 +447,7 @@ theorem free_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
     · exact h.elim
   have hpost' := rtPost_trans hpost hpost2 hrsp hSf (fun a h ↦ .inr (hblk a h)) hS0
   refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], hdf2, σ2,
-    rtpost_mono hpost' fun a h ↦ .inl h, fun a ha ↦ ?_, orc, .error s, hdec, ?_, ?_⟩
+    hpost', fun a ha ↦ ?_, orc, .error s, hdec, ?_, ?_⟩
   · rcases hpost2.2.2.2.2.1 a ha with h | h | h
     · exact hng a h
     · exact .inr (unm_of_kept hk h)

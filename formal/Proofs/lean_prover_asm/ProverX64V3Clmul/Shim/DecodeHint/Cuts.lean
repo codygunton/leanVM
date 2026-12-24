@@ -28,7 +28,8 @@ The cuts (directive indices of `code`):
 - `szLoop` (`89`): `AllocArm`'s loop on the sizes, RBP `8 ·` the next one's index, R15 `8 ·` the
   count, the `Vec`'s words at `24`, region `8` the size read, region `9` the `u32` slot written;
 - `chk` (`292`): the check of the unused words, R9 the next one's offset (at most `80`), R11 the
-  tag, RAX to R8 and XMM0 the hint's fields as `.LBB18_65` stores them;
+  tag, RAX to R8 and XMM0 the hint's fields as `.LBB18_65` stores them; `arm` among its dirty
+  ranges (`AllocArm` advances the sizes' slice before it);
 - `freed` (`515`): after `free` of `AllocArm`'s sizes.
 -/
 
@@ -144,10 +145,12 @@ def arm (i : Nat) : Cut2 :=
     (bounds := if i = 37 then [alignFact 6 16] else [])
 
 /-- A name's `&str` read at directive `i`: RAX `16 ·` the index (ghost `39`), RDX the slice
-(ghost `40`), region `8` the 16 bytes at their sum; the call of `string_of` returns to `i + 4`. -/
+(ghost `40`), region `8` the 16 bytes at their sum, read-only; the call of `string_of` returns to
+`i + 4`. -/
 def nm (i : Nat) : Cut2 :=
-  mk i [(.rax, .var 39), (.rdx, .var 40)] (extra := [(41, 16)])
-    (aliases := [(.bin .add .W64 (.var 40) (.var 39), 8, 0)]) (ret := i + 4)
+  { mk i [(.rax, .var 39), (.rdx, .var 40)] (extra := [(41, 16)])
+      (aliases := [(.bin .add .W64 (.var 40) (.var 39), 8, 0)]) (ret := i + 4) with
+    ro := roRs ++ [8] }
 
 /-- After `string_of`: its result's words, the ghosts `42` to `44`. -/
 def strRet (i : Nat) : Cut2 :=
@@ -179,9 +182,10 @@ def err108 : Cut2 :=
 `80`), R11 the tag (`29`, below `16`), RAX, RCX, RDX, RSI, RDI, R8 the fields (`22` to `27`),
 XMM0's lanes. -/
 def chk : Cut2 :=
-  mk 290 [(.rax, .var 22), (.rcx, .var 23), (.rdx, .var 24), (.rsi, .var 25), (.rdi, .var 26),
-      (.r8, .var 27), (.r9, .var 28), (.r11, .var 29)]
-    (vr := [(.mm0, lanes)]) (bounds := [(.var 28, 81), (.var 29, 16), (.un .trunc .W32 (.var 29), 16)])
+  { mk 290 [(.rax, .var 22), (.rcx, .var 23), (.rdx, .var 24), (.rsi, .var 25), (.rdi, .var 26),
+        (.r8, .var 27), (.r9, .var 28), (.r11, .var 29)]
+      (vr := [(.mm0, lanes)]) (bounds := [(.var 28, 81), (.var 29, 16), (.un .trunc .W32 (.var 29), 16)])
+    with dirty := [(0, 0, frameSize), (2, 0, 16)] }
 
 /-- The fields' registers past the jump through `.LJTI18_1`, as `chk` has them (RCX the target). -/
 def fieldRegs : List (Reg64 × Sym) :=
@@ -189,8 +193,8 @@ def fieldRegs : List (Reg64 × Sym) :=
 
 /-- An unused word not zero, `.LJTI18_1`'s targets: `.LBB18_116` (`543`, the return), `.LBB18_64`
 (`300`, a `Vec`'s free), `.LBB18_110` (`514`, `Print`'s label's free); the status's word at `out`
-written. -/
-def jE (i : Nat) : Cut2 := { mk i fieldRegs with dirty := [(0, 0, frameSize), (1, 0, 8)] }
+written, `arm` as at `chk`. -/
+def jE (i : Nat) : Cut2 := { mk i fieldRegs with dirty := [(0, 0, frameSize), (1, 0, 8), (2, 0, 16)] }
 
 /-- After `free` of `AllocArm`'s sizes. -/
 def freed : Cut2 := mk 513 []

@@ -15,7 +15,7 @@ error returns store the status as two `u32` (`status_u32`).
 namespace ProverX64V3Clmul.Shim.DecodeHint
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Shim.Callees (FPre Out Ent objAddrs frameRs NoH RtAt)
+open ProverX64V3Clmul.Shim.Callees (FPre Out Ent objAddrs frameRs NoH RtAt okq)
 open ProverX64V3Clmul.Shim.Start (DecodeHintPre StatusRHintAt namesRegions)
 open ProverX64V3Clmul.Shim (decodeHintPools)
 open ProverAsm.Model.End (fieldOf)
@@ -88,27 +88,26 @@ theorem out_scr {a : BitVec 64}
 data memory at the entry. -/
 theorem listed_kept (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) H c P g st)
-    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex) (hd : c.dirty = [(0, 0, frameSize)])
+    (hreg : (c.envAt k g st.data).regions = regs8 m0 ++ ex)
+    (hd : c.dirty.all (okq frameSize objs [1, 2]) = true)
     (hH : ∀ a, H g a → Unm m0 a) {x : BitVec 64 × Nat} (hx : x ∈ ListedR names arms m0)
     {i : Nat} (hi : i < x.2) (hmap : (m0.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome) :
     st.data.dmem.get? (x.1 + BitVec.ofNat 64 i) = m0.dmem.get? (x.1 + BitVec.ofNat 64 i) := by
   obtain ⟨-, hb⟩ := hpre.2.2.2.2.2.2.2.2.1 x hx
-  obtain ⟨hown, hscr, -, -⟩ := hb i hi
+  obtain ⟨hown, hscr, hout, harm⟩ := hb i hi
   have hunm : ¬ Unm m0 (x.1 + BitVec.ofNat 64 i) := fun hq ↦ by
     unfold Unm at hq
     rw [Option.isNone_iff_eq_none.mp hq] at hmap
     cases hmap
   refine hA.frame _ fun hq ↦ ?_
   rcases hq with hq | hq | hq | hq
-  · obtain ⟨q, hq, b, sz, hb', h1, h2⟩ := hq
-    rw [hd, List.mem_singleton] at hq
-    subst hq
-    rw [hreg] at hb'
-    simp only [regs8, frameRs, List.cons_append, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb'
-    obtain ⟨rfl, -⟩ := hb'
-    simp only at h1 h2
-    exact hscr (frame_scr hpre hS (by omega) (by omega))
+  · rcases dirty_byte hpre hS hreg hd hq with h | ⟨o, ho, hin⟩
+    · exact hscr h
+    · simp only [objAddrs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at ho
+      rcases ho with rfl | rfl
+      · exact hout hin
+      · exact harm hin
   · exact hunm (hH _ hq)
   · exact hscr (out_scr hq hown)
   · exact hunm hq
