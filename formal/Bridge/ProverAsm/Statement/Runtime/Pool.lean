@@ -546,20 +546,19 @@ def DrainStops [Kraken.Labels] (Stp : MachineState → Prop) : Prop :=
 /-- **The pool's counter kept apart from the dispatch**, at `drain`'s entry `m` (the `Pool` at RDI), for a
 dispatch of `n` tasks among `T` workers: no byte of the counter is one of the job's bytes `J`, memory the runtime
 may change (`RtMem` of `σ` and `lines`), a byte of the running thread's `WORKER_ID` (its 8 bytes at `cell`), a
-byte of a block of the job's heap `H` in any memory meeting the job's invariant `Inv`, in the footprint (`W`,
-`R`) of a claim the dispatch can make (`ClaimOf`), in a block the renaming moves (`B`) or a pointer word it
-rewrites (`P`); and the job's invariant and the readiness of every claim the dispatch can make survive a change
-of the counter alone that keeps mapped memory mapped.
+byte of a block of the job's heap `H` at `m`, in the footprint (`W`, `R`) of a claim the dispatch can make
+(`ClaimOf`), in a block the renaming moves (`B`) or a pointer word it rewrites (`P`); and the job's invariant and
+the readiness of every claim the dispatch can make survive a change of the counter alone that keeps mapped
+memory mapped.
 
 Why each clause. `drain` adds to the counter (`lock xaddq`) before each claim and reads it back after each claim
 returns, so the counter's value must survive every claim: a claim writes only its footprint up to the renaming
 outside `RtFrame` (`ClaimPost`), and the runtime's memory stays off the counter across the claim's `RtStep`
 (the counter stays mapped and is no new scratch line). The increments must not disturb what the claims and the
 job read: the job's bytes, the claims' footprints, `WORKER_ID` (each claim's `ClaimPre` reads its worker there)
-and the job's heap. The heap clause is stated at every memory meeting `Inv`, not only at `m`: the heap `H d`
-after a claim is read from that claim's memory, and `JobHeap` alone (live, off the runtime's state) does not keep
-it off the `Pool`, itself a live block off the runtime's state; each claim starts from memory meeting `Inv`
-(`ClaimPre`). A fact of the dispatch's caller: the `Pool` is a live block of the runtime's heap that the job's
+and the job's heap. The heap clause is stated at `m` only: a block a claim adds to the heap was not live (so
+the runtime's changeable memory, which holds no byte of the counter) or an old scratch line (the same), as long
+as each claim's heap gains only such blocks. A fact of the dispatch's caller: the `Pool` is a live block of the runtime's heap that the job's
 memory does not reach. -/
 def CounterSep [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (W R : Claim → BitVec 64 → Prop)
@@ -567,10 +566,22 @@ def CounterSep [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (li
     (Ready : Claim → DataMem → Prop) (m : MachineData) : Prop :=
   (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
     ¬ J p ∧ ¬ RtMem σ T lines m.dmem p ∧ (∀ i < 8, p ≠ cell + BitVec.ofNat 64 i) ∧
-      (∀ d, Inv d → ∀ b ∈ H d, ¬ InRange b.1 b.2 p) ∧
+      (∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 p) ∧
       (∀ c, ClaimOf T n c → ¬ W c p ∧ ¬ R c p) ∧ (∀ d, ¬ B d p) ∧ ¬ P p) ∧
     ∀ d d', Kept d d' → SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) →
       (Inv d → Inv d') ∧ ∀ c, ClaimOf T n c → Ready c d → Ready c d'
+
+/-- `MAX_CLAIM_BATCH` (`crates/prover/parallel/src/lib.rs`): the most tasks one fetch of the counter takes. -/
+def claimBatchMax : Nat := 4096
+
+/-- **Room for the pool's counter** in a dispatch of `n` tasks among `T` workers from the counter's value `c`:
+`c ≤ n`, and `n + (T + 1) * claimBatchMax < 2 ^ 64`. `drain`'s `lock xaddq` adds to the counter modulo
+`2 ^ 64`. Each fetch takes at most `claimBatchMax` tasks; a fetch whose start is below `n` ends below
+`n + claimBatchMax`, and each of the at most `T` threads that drain makes at most one fetch at or past `n`
+(it then stops: `if start >= task_count { break; }`), so the counter never exceeds
+`n - 1 + (T + 1) * claimBatchMax` and never wraps: no task is claimed twice. Without the bound a counter near
+`2 ^ 64` wraps on a stale worker's overshoot and a later fetch claims a task again. -/
+def CounterRoom (T n c : Nat) : Prop := c ≤ n ∧ n + (T + 1) * claimBatchMax < 2 ^ 64
 
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
@@ -582,8 +593,8 @@ up to that renaming, and whose thread-local memory `Free` neither the invariant,
 the claims' other writes depend on, `drain`, entered with memory meeting the invariant and every
 claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
 (`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), its
-own stack and return address apart from the job's bytes, and the pool's counter kept apart from the
-dispatch (`CounterSep`), meets `DrainPre` and either returns with
+own stack and return address apart from the job's bytes, the pool's counter kept apart from the
+dispatch (`CounterSep`) with room to count past the job's tasks (`CounterRoom`), meets `DrainPre` and either returns with
 `DrainPost` or reaches the job's stops `Stp`, any stop entry or only an allocation failure
 (`DrainStops`); for a job whose claims keep the live blocks
 (`KeepsLiveJob`), `drain` hands out no block of its own and moves no scratch line, so each block
@@ -609,7 +620,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
           (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
-          CounterSep T job.tasks cell σ lines J H W R B P Inv Ready m ∧
+          CounterSep T job.tasks cell σ lines J H W R B P Inv Ready m ∧ CounterRoom T job.tasks c ∧
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPost S T job c eff Same Free rt σ tbs off lines H
           (KeepsLiveJobOr Stp rt S T tbs off job cell Inv J Ready eff Same H))
@@ -897,9 +908,9 @@ readiness nor the claims' other writes depend on, `drain`, entered with memory i
 invariant and every claim's readiness, the job's heap in place and off its stack, the runtime's
 state, the workers' scratches in place, the job's bytes and its stack off them, its own stack
 and return address apart from the job's bytes and the pool's counter off them, off the memory the
-runtime may change, off the running thread's `WORKER_ID` and off the job's heap blocks in every memory
-meeting the invariant (a claim's runtime calls write only `RtMem`, its code never the counter:
-`CodeSteps`' `accPool`; as `CounterSep` explains), and with the
+runtime may change, off the running thread's `WORKER_ID` and off the job's heap blocks (a claim's
+runtime calls write only `RtMem`, its code never the counter: `CodeSteps`' `accPool`; as `CounterSep`
+explains), room for the counter (`CounterRoom`), and with the
 trampoline's code realizing the steps (`StepsRealized`), meets `DrainPre` and either returns with
 `DrainPostAnyOrder` or reaches a stop entry. With the memory the runtime could hand out at `drain`'s
 entry among `Fresh`, the trampoline's contract need hold only on claims from runtime states with the
@@ -943,7 +954,8 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
           (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
           (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ J p ∧
             ¬ RtMem σ T lines m.dmem p ∧ (∀ i < 8, p ≠ cell + BitVec.ofNat 64 i) ∧
-            ∀ d, Inv d → ∀ b ∈ H d, ¬ InRange b.1 b.2 p) ∧
+            ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 p) ∧
+          CounterRoom T job.tasks c ∧
           StepsRealized rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m ∧
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H)
