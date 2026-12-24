@@ -8,6 +8,7 @@ public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
@@ -976,6 +977,221 @@ theorem blk_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 32 8
       rw [← addr_add, hcopy i hi]
       rfl
 
+/-! ## The return -/
+
+omit [Host] in
+/-- `1 << κ` for each shift below `64`. -/
+theorem shl_one_table : ∀ κ : Fin 64,
+    BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 κ.val) = BitVec.ofNat 64 (2 ^ κ.val) := by
+  decide +kernel
+
+omit [Host] in
+/-- `1 << x` is `2 ^ x` for a shift below `64`. -/
+theorem shl_one_toNat {x : BitVec 64} (h : x.toNat < 64) :
+    (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) x).toNat = 2 ^ x.toNat := by
+  obtain ⟨κ, rfl⟩ : ∃ κ : Fin 64, x = BitVec.ofNat 64 κ.val := ⟨⟨x.toNat, h⟩, by simp⟩
+  have hκ := κ.isLt
+  rw [shl_one_table κ, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := κ.val) (by omega),
+    Nat.mod_eq_of_lt (a := 2 ^ κ.val) (Nat.pow_lt_pow_right (by decide) (by omega))]
+
+/-- A `usize` a cut knows and a leaf did not overwrite. -/
+theorem usize_kept {env : Env} {Sc Sy : SState} {d m : MachineData}
+    (hc : Match env Sc d) (hm : Match env Sy m) {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym}
+    (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n) (hw : (⟨r, off, 8, v⟩ : Write) ∈ Sc.known)
+    (hn : ∀ t < 8, findWrite r (off + t) Sy.mem = none) :
+    UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=
+  usizeAt_of_bytes fun t ht => by
+    rw [addr_add, hm.mem r b n hb (off + t) (by omega)]
+    unfold memByte
+    rw [hn t ht]
+    have := hc.known _ hw t ht
+    rw [Env.base_eq hb] at this
+    exact this
+
+/-- Bytes a leaf did not overwrite: bytes `64` to `96` of region 3. -/
+theorem bytes_kept {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {b : BitVec 64}
+    {n : Nat} (hb : E.regions[3]? = some (b, n)) (hn : 96 ≤ n)
+    (hw : ∀ i < 32, findWrite 3 (64 + i) Sy.mem = none) {cnt : List UInt8} (hlen : cnt.length = 32)
+    (hc : BytesAt E.mem0 (b + BitVec.ofNat 64 64) cnt) : BytesAt d.dmem (b + BitVec.ofNat 64 64) cnt := by
+  intro i hi
+  have hi' : i < 32 := hlen ▸ hi
+  rw [addr_add, hm.mem 3 b n hb (64 + i) (by omega)]
+  unfold memByte
+  rw [hw i hi']
+  have := hc i hi
+  rw [addr_add] at this
+  exact this
+
+/-- The coordinates `Public(3)` to `Public(15)` a leaf writes from byte `96` of region 3. -/
+theorem coords_of {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {b : BitVec 64}
+    (hb : E.regions[3]? = some (b, 512))
+    (hw : ∀ s < 13, ∀ t < 8, findWrite 3 (96 + 32 * s + t) Sy.mem = some (.lit 5, t) ∧
+      findWrite 3 (104 + 32 * s + t) Sy.mem = some (.lit (3 + s), t)) :
+    ∀ s < 13, UsizeAt d.dmem (off b (96 + 32 * s)) 5 ∧ UsizeAt d.dmem (off b (104 + 32 * s)) (3 + s) := by
+  intro s hs
+  have h1 := usizeAt_of_bytes
+    (word_at hm hb (off := 96 + 32 * s) (v := .lit 5) (by omega) fun t ht => (hw s hs t ht).1)
+  have h2 := usizeAt_of_bytes
+    (word_at hm hb (off := 104 + 32 * s) (v := .lit (3 + s)) (by omega) fun t ht => (hw s hs t ht).2)
+  have e : ((Sym.lit (3 + s)).eval E).toNat = 3 + s := by
+    show (BitVec.ofNat 64 (3 + s)).toNat = _
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rw [e] at h2
+  exact ⟨h1, h2⟩
+
+/-- **The return**: from `post2`, the closure writes the coordinates `Public(3)` to `Public(15)`, the
+`Block` (its `Vec`, `kappa`, `rows`), and returns with `BlockPost`. -/
+theorem post2_exit (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
+    (hpre : BlockPre rt S σ0 lb cnt m0) (hS : 64 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 64 (Out σ0 S m0) NoH post2 (Ppost2 rt σ0 m0 cnt) g st) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      BlockPost rt S σ0 lb cnt m0 st'.data) st := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  have h64 := toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
+  have hsub := toNat_sub_ofNat (x := rspOf m0) hS0
+  obtain ⟨hdf, σ2, hrt, hlive, hnb, h16, hcap, h0, h8, hcB⟩ := hA.p
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; bv_omega
+  have hg17 : (g 17).toNat = (rspOf m0).toNat - 64 := by rw [h17, h64]
+  have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
+  have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
+  obtain ⟨hnwR, heR⟩ := fixed_ent hpre hS hA.fixed (b := g 5) (n := 40) (.inr (.inl rfl))
+  rw [h5] at hnwR heR
+  have hnbi : ∀ i < 512, (σ0.own (g 21 + BitVec.ofNat 64 i) ∨ Unm m0 (g 21 + BitVec.ofNat 64 i)) ∧
+      ¬σ2.own (g 21 + BitVec.ofNat 64 i) := fun i hi => hnb.2.2 i (by omega)
+  refine At2.walk hp hA (cuts := [12]) (jt := jumpTable code) wPost2 ⟨trivial, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, _hc, hpc⟩ => .done _ ?_, trivial⟩
+  have hb1 : (post2.envAt k g st.data).regions[1]? = some (g 5, 40) := rfl
+  have hb0 : (post2.envAt k g st.data).regions[0]? = some (g 17, 72) := rfl
+  have hb3 : (post2.envAt k g st.data).regions[3]? = some (g 21, 512) := rfl
+  obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(0, 0, 64), (1, 0, 40), (3, 0, 512)])
+    (by decide +kernel)
+  have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
+  have hso : SameOutside st.data.dmem st'.data.dmem
+      (InLim (post2.envAt k g st.data) [(0, 0, 64), (1, 0, 40), (3, 0, 512)]) :=
+    hm.sameOutside_within hA.wf (by decide +kernel)
+  -- a byte of the ranges: the frame's 64 bytes, the `Block`, the coordinates' first 512 bytes
+  have hlimE : ∀ {l : List (Nat × Nat × Nat)} (a : BitVec 64),
+      (∀ q ∈ l, q = (0, 0, 64) ∨ q = (1, 0, 40) ∨ q = (3, 0, 512)) →
+      InLim (post2.envAt k g st.data) l a →
+      ((rspOf m0).toNat - 64 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) ∨ InRange (reg m0 .rdi) 40 a ∨
+        ∃ i < 512, a = g 21 + BitVec.ofNat 64 i := by
+    rintro l a hl ⟨q, hq, b, sz, hb, h1, h2⟩
+    rcases hl q hq with rfl | rfl | rfl <;> dsimp only at hb h1 h2
+    · rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inl ⟨by omega, by omega⟩
+    · rw [hb1, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      rw [h5] at h1 h2
+      exact .inr (.inl ((inRange_iff hnwR).mpr ⟨by omega, by omega⟩))
+    · rw [hb3, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact .inr (.inr (addr_of_range (by omega) (by omega)))
+  have hrt' : RtAt rt σ0 m0 σ2 st'.data := by
+    refine hrt.frame hso hk (fun a ha => ?_) fun l hl i hi ha => ?_
+    · rcases hlimE a (by simp) ha with ⟨h1, h2⟩ | h | ⟨i, hi, rfl⟩
+      · exact RtAt.not_own hrt (frame_ent hpre hS (by omega) (by omega))
+      · obtain ⟨i, hi, rfl⟩ := addr_of_range ((inRange_iff hnwR).mp h).1 ((inRange_iff hnwR).mp h).2
+        exact RtAt.not_own hrt (heR i hi)
+      · exact (hnbi i hi).2
+    · rcases hlimE _ (by simp) ha with ⟨h1, h2⟩ | h | ⟨j, hj, he⟩
+      · exact hpre.1.2.2.2.2.2 l hl i hi (frame_scr hpre hS (by omega) (by omega))
+      · exact (hpre.2.2.2.2.2.2.2.2.1.1 (reg m0 .rdi, 40) (by simp)).2.2 l hl i hi h
+      · have hga := hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self)
+        refine hga l hl i hi ?_
+        rw [he, inRange_iff hnb.2.1]
+        have := range_of_addr hnb.2.1 (i := j) (by omega)
+        omega
+  -- the `Block`'s words
+  have w0 := usizeAt_of_bytes (word_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel))
+  have w8 := usizeAt_of_bytes (word_at hm hb1 (off := 8) (v := .ptr 3 0) (by decide) (by decide +kernel))
+  have w16 := usizeAt_of_bytes (word_at hm hb1 (off := 16) (v := .lit 16) (by decide) (by decide +kernel))
+  have w24 := usizeAt_of_bytes (word_at hm hb1 (off := 24) (v := .var 4) (by decide) (by decide +kernel))
+  have w32 := usizeAt_of_bytes (word_at hm hb1 (off := 32) (v := .bin .shl .W64 (.lit 1) (.var 4))
+    (by decide) (by decide +kernel))
+  have e30 : (Sym.ptr 3 0).eval (post2.envAt k g st.data) = g 21 := by
+    show (post2.envAt k g st.data).base 3 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq hb3]; exact BitVec.add_zero _
+  have hlb : (g 4).toNat = lb := by rw [h4]; exact hpre.2.2.1
+  have hshl : ((Sym.bin .shl .W64 (.lit 1) (.var 4)).eval (post2.envAt k g st.data)).toNat = 2 ^ lb := by
+    show (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (g 4)).toNat = _
+    rw [shl_one_toNat (by rw [hlb]; exact hpre.2.2.2.1), hlb]
+  rw [e30] at w8
+  rw [hshl] at w32
+  rw [BitVec.add_zero] at w0
+  rw [h5] at w0 w8 w16 w24 w32
+  -- the coordinates' words
+  have k0 := usize_kept hA.m hm hb3 (off := 0) (v := .lit 0) (by decide)
+    (List.mem_of_getElem? (i := 7) rfl) (by decide +kernel)
+  have k8 := usize_kept hA.m hm hb3 (off := 8) (v := .lit 4) (by decide)
+    (List.mem_of_getElem? (i := 8) rfl) (by decide +kernel)
+  have k32 := usize_kept hA.m hm hb3 (off := 32) (v := .lit 4) (by decide)
+    (List.mem_of_getElem? (i := 9) rfl) (by decide +kernel)
+  rw [BitVec.add_zero] at k0
+  have hcnt' : BytesAt st'.data.dmem (g 21 + BitVec.ofNat 64 64) cnt :=
+    bytes_kept hm hb3 (by decide) (by decide +kernel) hpre.2.2.2.2.1 hcB
+  have hco := coords_of hm hb3 (by decide +kernel)
+  refine ⟨e1, e2, σ2, (g 20).toNat, g 21, ⟨e3, hrt'.1, hrt'.2.1.1, ?_,
+    fun a h => (hrt.2.2 a h).imp_right .inl, hrt'.2.1.2⟩, ?_, ?_, w0, w8, w16, h16, ?_, h0, h8,
+    hlb ▸ w24, w32, k0, k8, k32, hcnt', hco⟩
+  · -- the frame: the scratch stack, the `Block`, the runtime's memory or what was not data memory
+    refine e4.mono fun a h => ?_
+    rcases h with h | h | h | h
+    · rcases hlimE a (fun q hq => by
+        have hq' : q ∈ [(0, 0, 64), (3, 0, 512), (0, 0, 64), (1, 0, 40), (3, 0, 512)] := hq
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
+        rcases hq' with rfl | rfl | rfl | rfl | rfl <;> simp) h with ⟨h1, h2⟩ | h | ⟨i, hi, rfl⟩
+      · refine .inr (.inl ?_)
+        unfold scratch
+        rw [inRange_iff (by rw [hsub]; omega), hsub]
+        omega
+      · exact .inr (.inr (.inl h))
+      · exact (hnbi i hi).1.elim .inl fun h => .inr (.inr (.inr h))
+    · exact h.elim
+    · rcases h with h | h
+      · exact .inl h
+      · refine .inr (.inl ?_)
+        unfold scratch
+        rw [inRange_iff (by rw [hsub]; omega), hsub] at h ⊢
+        omega
+    · exact .inr (.inr (.inr h))
+  · rw [hlive, Nat.mul_comm]
+  · -- the coordinates' block, handed out during the call
+    refine ⟨fun i hi => hk _ (hnb.1 i (by omega)), by have := hnb.2.1; unfold NoWrap at this ⊢; omega,
+      fun i hi => ?_⟩
+    obtain ⟨h1, h2⟩ := hnb.2.2 i (by omega)
+    refine ⟨h1.imp_right .inl, h2, fun hs => ?_⟩
+    obtain ⟨hm', ho⟩ := stack_mine hpre hs
+    exact not_mine h1 hm' ho
+  · omega
+
+/-! ## The contract -/
+
+/-- **`bytecode_block` meets `BlockSpec`**, given `malloc`'s and `do_reserve_and_handle`'s contracts with
+64 bytes less of stack. -/
+theorem block_spec (hp : Placed code k) (hmal : MallocSpec rt Sr)
+    (hres : ReserveSpecFor coreReserveSym 32 8 true rt Sr) (hS : Sr + 64 ≤ S) : BlockSpec rt S := by
+  intro σ0 lb cnt m0 hpre
+  have hS64 : 64 ≤ S := by omega
+  have hl : Kraken.label! blockLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  rw [hl, Nat.add_zero]
+  have hA0 : At2 k m0 64 (Out σ0 S m0) NoH entry (fun _ _ => True) (g0 m0) ⟨m0, Host.addrOf k⟩ :=
+    At2.entry2 (entry_wf hpre hS64) (entryGot_words fun l hl i hi => by
+        have hl' : l ∈ runtimeSyms := by simp at hl; simp [hl, runtimeSyms]
+        rw [WordAt.byte (hpre.1.2.2.2.2.1.1 l hl').1 hi, byteOf,
+          show 256 ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]])
+      (fun r b n hr i hi => ((entry_region_ent (k := k) (d := m0) hpre hS64 hr).2 i hi).2.2) trivial
+  refine Eventually.bind (entry_call hp hmal hS hpre hA0) fun st1 ⟨g1, hA1⟩ => ?_
+  refine Eventually.bind (post_step hp hpre hS64 hA1) fun st2 h2 => ?_
+  rcases h2 with ⟨g2, hA2⟩ | hstop
+  · refine Eventually.bind (blk_step hp hres hS hpre hA2) fun st3 h3 => ?_
+    rcases h3 with ⟨g3, hA3⟩ | hstop
+    · exact Eventually.mono (post2_exit hp hpre hS64 hA3) fun _ h => .inl h
+    · exact .done _ (.inr hstop)
+  · exact .done _ (.inr hstop)
+
 end
+
+#guard_axioms block_spec
 
 end ProverAsm.Bus.X64.LayoutOf.Bytecode
