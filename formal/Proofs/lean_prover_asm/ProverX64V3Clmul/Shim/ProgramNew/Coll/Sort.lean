@@ -550,13 +550,6 @@ theorem da_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
       (sortG_stack hr hs (hm.sameOutside_within hA.wf (by decide +kernel)) (hm.kept_ro hA.wf) hm.df
         fun a ha => lim0_scratch hr.2 hS hA rfl ha)) hp⟩⟩
 
-/-- An allocation failure's entry is a stop entry. -/
-private theorem atStop_of_alloc {st : MachineState} (h : ProverAsm.Statement.AtAllocFailure st) :
-    AtStop st := by
-  obtain ⟨l, hl, hpc⟩ := h
-  have hsub : ∀ l ∈ ProverAsm.Statement.allocFailureEntries, l ∈ stopEntries := by decide +kernel
-  exact ⟨l, hsub l hl, hpc⟩
-
 /-- **From `srt`**: `psh` below two entries; the insertion sort from 2 to 20; `driftsort_main`
 from 21, which may stop on an allocation failure. -/
 theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S)
@@ -631,7 +624,7 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
       (Rc := fun a => σ1.own a ∨ scratch st1.data Sd a ∨ InRange (g 73) (32 * es.length) a ∨
         (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)
       fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h⟩))) fun h => .inr (.inr (.inr
-        (atStop_of_alloc h)))
+        (ProverAsm.Statement.atStop_of_atAllocFailure h)))
     intro st2 ⟨σ2, es', hdf2, ⟨hpost, hng⟩, hkl, hlv, hperm, hbytes2⟩
     rw [hrdi, List.length_map] at hpost
     rw [hrdi] at hbytes2
