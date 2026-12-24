@@ -10,7 +10,7 @@ public import ProverAsm.Witness.X64.Tramp.Run.Kit
 
 - `dmem_nil`: a leaf that writes nothing keeps data memory;
 - `nameOpBlocks_eq`: the names' and instructions' blocks read ghosts `30`, `31`, `33`, `34` only;
-- `gOf_low`: an edge's ghost below `60` that its substitution leaves;
+- `gOf_low_of_lookup`: an edge's ghost below `60` that its substitution leaves;
 - `status_alloc`, `bytesOf04`: `ALLOC_FAILED`'s status bytes, read as the low half of a word;
 - `MapRoom.tableOk`: the hint map's table well formed.
 -/
@@ -38,7 +38,7 @@ theorem nameOpBlocks_eq {g g' : Nat → BitVec 64} (h30 : g' 30 = g 30) (h31 : g
   rw [h30, h31, h33, h34]
 
 /-- An edge's ghost `j < 60` that its substitution leaves: the ghost below `60` before it. -/
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
+theorem gOf_low_of_lookup [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
     (henv : env.vars = g) {j : Nat} (hσ : σ.lookup j = none) (hj : j < 60) :
     gOf σ env j = lo g j := by
   rw [gOf_none hσ, henv, lo_lt hj]
@@ -48,8 +48,8 @@ theorem nameOpBlocks_gOf [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g
     (henv : env.vars = g) (h30 : σ.lookup 30 = none) (h31 : σ.lookup 31 = none)
     (h33 : σ.lookup 33 = none) (h34 : σ.lookup 34 = none) :
     nameOpBlocks (gOf σ env) = nameOpBlocks (lo g) :=
-  nameOpBlocks_eq (gOf_low henv h30 (by decide)) (gOf_low henv h31 (by decide))
-    (gOf_low henv h33 (by decide)) (gOf_low henv h34 (by decide))
+  nameOpBlocks_eq (gOf_low_of_lookup henv h30 (by decide)) (gOf_low_of_lookup henv h31 (by decide))
+    (gOf_low_of_lookup henv h33 (by decide)) (gOf_low_of_lookup henv h34 (by decide))
 
 /-- `ALLOC_FAILED`'s status bytes `4, 0, 0, 0`: the low half of the word there. -/
 theorem status_alloc {d : DataMem} {a : BitVec 64} (h : BytesAt d a [4, 0, 0, 0]) :
@@ -97,7 +97,7 @@ theorem MapRoom.tableOk [Kraken.Labels] {c : SC} {d : DataMem} {a : BitVec 64} {
 /-! ## Ghosts -/
 
 /-- **An edge's ghosts below `60`**, its substitution of ghosts from `60` or of a ghost by itself. -/
-theorem gOf_lo' [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem gOf_low_of_lookup' [Kraken.Labels] {σ : List (Nat × Sym)}
     (hσ : σ.all (fun q ↦ decide (60 ≤ q.1) || decide (q.2 = .var q.1)) = true)
     {env : Env} {g : Nat → BitVec 64} (henv : env.vars = g) : lo (gOf σ env) = lo g := by
   refine lo_congr fun j hj ↦ ?_
