@@ -139,7 +139,7 @@ def GPowInitSpecH (rt : Runtime) (S : Nat) : Prop :=
 precondition, and from `TABLES` not built its return is `TabPost` (the newly live blocks its fresh
 buffers, none live at the call, `TABLES`' 56 bytes none of the runtime's). -/
 theorem gInitCall_of_gPowInitSpec (h : GPowInitSpecH rt Sc) : GInitCall rt Sc := by
-  intro σ m ⟨⟨hrt, hdf, h16, -, htok, hcok⟩, hn⟩
+  rintro σ m ⟨⟨hrt, hdf, h16, -, htok, hcok⟩, hn⟩
   obtain ⟨htab, hoff, hgot, -, -, hvt, hvoff, -, -, -⟩ := htok
   obtain ⟨hta, hra, hsafe⟩ := hcok _ (List.mem_cons_self ..)
   have hl : gInitLabel = ProverAsm.Contract.Layout.GPowInit.gPowInitializeLabel := rfl
