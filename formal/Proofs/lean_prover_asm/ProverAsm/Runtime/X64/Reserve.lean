@@ -28,7 +28,9 @@ positive size and every alignment that divides `8` from `finish_grow`'s contract
 The proof shows more (`reserve_spec_relabel_he`, `SpecOrHe`): the run stops only at
 `handle_error`, and with an `AllocError` there (RDI not `0`) when the new block passes
 `Layout::array`'s test (`BR`), which also refutes the overflow of `len + additional`.
-`ReserveSpecFor` follows (`SpecOrHe.toStop`), and `ReserveSpecForAlloc` too (`RawVecAlloc.lean`).
+The new capacity is also at most `max (len + additional) (max (2 · cap) (minCapR size))`
+(`ReservePostR`). `ReserveSpecFor` follows (`SpecOrHe.toStop`), and `ReserveSpecForAlloc` too
+(`RawVecAlloc.lean`).
 
 The proof serves every copy of the function whose code is `lean_vm_core`'s with its labels and its
 call of `finish_grow` renamed (`reserve_spec_relabel`): its walks are the original's with the calls'
@@ -109,6 +111,12 @@ theorem SpecOrHe.toStop [Host] {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {B : MachineData → Prop} (h : SpecOrHe entry P Q B) :
     SpecOrStop entry P Q := fun m hm =>
   (h m hm).mono fun _ h' => h'.imp_right AtHandleError.stop
+
+/-- **A weaker postcondition.** -/
+theorem SpecOrHe.post_mono [Host] {entry : Int64} {P : MachineData → Prop}
+    {Q Q' : MachineData → MachineData → Prop} {B : MachineData → Prop} (h : SpecOrHe entry P Q B)
+    (hQ : ∀ m m', Q m m' → Q' m m') : SpecOrHe entry P Q' B := fun m hm =>
+  (h m hm).mono fun _ h' => h'.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2, hQ _ _ h3⟩
 
 /-- A walk of a copy: the original's leaves, the direct calls' targets renamed (`callName`). -/
 theorem walk_copy {ρ : Label → Label} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
@@ -280,6 +288,28 @@ theorem wordAt_of_bytes {d : DataMem} {a x : BitVec 64}
 /-! ## The contract's parts -/
 
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
+
+/-- `do_reserve_and_handle`'s postcondition with the bound the code gives above the new capacity:
+as `ReservePostFor`, the new capacity also at most `max (len + additional) (max (2 · cap)
+(minCapR size))`. -/
+@[expose] def ReservePostR [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat)
+    (σ : RtState) (h : VecHdr) (m m' : MachineData) : Prop :=
+  GrownPost size align rt S σ h (fun c ↦ (reg m .rsi).toNat + (reg m .rdx).toNat ≤ c ∧
+      c ≤ max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) (minCapR size)))
+    (reg m .rsi).toNat m m'
+
+/-- **`GrownPost` for a weaker property of the new capacity.** -/
+theorem GrownPost.mono [Kraken.Labels] {size align : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+    {h : VecHdr} {P P' : Nat → Prop} {keep : Nat} {m m' : MachineData} (hP : ∀ c, P c → P' c)
+    (hg : GrownPost size align rt S σ h P keep m m') : GrownPost size align rt S σ h P' keep m m' :=
+  let ⟨σ', h', h1, h2, h3, h4⟩ := hg
+  ⟨σ', h', h1, h2, hP _ h3, h4⟩
+
+/-- `ReservePostR` gives `ReservePostFor`. -/
+theorem ReservePostR.toFor [Kraken.Labels] {size align : Nat} {rt : Runtime} {S : Nat}
+    {σ : RtState} {h : VecHdr} {m m' : MachineData} (hq : ReservePostR size align rt S σ h m m') :
+    ReservePostFor size align rt S σ h m m' :=
+  GrownPost.mono (fun _ hc => hc.1) hq
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sf size align : Nat} {la : Bool} {σ0 : RtState}
@@ -891,7 +921,7 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleError
     (hS48 : 48 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQ rt σ0 S size align h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
-      rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st'.data) ∨
+      rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostR size align rt S σ0 h m0 st'.data) ∨
       AtHandleError (BR size align h m0) st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
@@ -921,7 +951,7 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleError
       revert hc1
       decide
   intro st' ⟨hm, hc, hpc⟩
-  obtain ⟨hdf, hn1, hn4, -, htag⟩ := hA.p
+  obtain ⟨hdf, hn1, hn4, hnle, htag⟩ := hA.p
   have h21 : g 21 ≠ 1#64 := fun h1 => by
     have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
         (post.envAt k g st.data) = false := hc.1
@@ -958,7 +988,7 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleError
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsR hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
+    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, ⟨by show _ ≤ (g 20).toNat; omega, hnle⟩,
     by show size * (g 20).toNat < 2 ^ 63; omega,
     Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
     hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
@@ -1048,7 +1078,7 @@ theorem reserve_spec_relabel_he [Host] (ρ : Label → Label) {k : Nat}
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8) (h0 : 0 < align) (σ0 : RtState)
     (h : VecHdr) :
     SpecOrHe (Kraken.label! (ρ coreReserveSym)) (ReservePreFor size align true rt S σ0 h)
-      (ReservePostFor size align rt S σ0 h) (BR size align h) := by
+      (ReservePostR size align rt S σ0 h) (BR size align h) := by
   intro m0 hpre
   rw [show Kraken.label! (ρ coreReserveSym) = Host.addrOf k from hp.label (j := 0) rfl]
   rw [← callName_direct (ρ := ρ) (code := code) (i := 24) (l := FinishGrow.fgSym) (by rfl)] at hfg
@@ -1064,7 +1094,8 @@ theorem reserve_spec_relabel [Host] (ρ : Label → Label) {k : Nat}
     (hfg : FgSpec (ρ FinishGrow.fgSym) rt Sf size) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor (ρ coreReserveSym) size align true rt S := fun σ0 h =>
-  (reserve_spec_relabel_he ρ hp hfg hhe hS hsize hdvd h0 σ0 h).toStop
+  ((reserve_spec_relabel_he ρ hp hfg hhe hS hsize hdvd h0 σ0 h).post_mono
+    fun _ _ => ReservePostR.toFor).toStop
 
 /-- **`do_reserve_and_handle` of `lean_vm_core` meets `ReserveSpecFor`** for elements of any
 positive size aligned to a divisor of `8`, given `finish_grow`'s contract with 48 bytes less of
@@ -1083,7 +1114,7 @@ theorem reserve_core_spec_he [Host] {k kf : Nat} (hp : Placed code k)
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 0 < size)
     {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr) :
     SpecOrHe (Kraken.label! coreReserveSym) (ReservePreFor size align true rt S σ0 h)
-      (ReservePostFor size align rt S σ0 h) (BR size align h) :=
+      (ReservePostR size align rt S σ0 h) (BR size align h) :=
   reserve_spec_relabel_he id (by rwa [map_relabel_id]) (fg_spec hpf hmal hre (S := Sr + 80)
     (Nat.le_refl _)) rfl (by omega) hsize hdvd h0 σ0 h
 
@@ -1094,7 +1125,8 @@ theorem reserve_core_spec [Host] {k kf : Nat} (hp : Placed code k)
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 0 < size)
     {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor coreReserveSym size align true rt S := fun σ0 h =>
-  (reserve_core_spec_he hp hpf hmal hre hS hsize hdvd h0 σ0 h).toStop
+  ((reserve_core_spec_he hp hpf hmal hre hS hsize hdvd h0 σ0 h).post_mono
+    fun _ _ => ReservePostR.toFor).toStop
 
 /-! ## `isa`'s copy -/
 
@@ -1121,7 +1153,7 @@ theorem reserve_isa_spec_he [Host] {k kf : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 0 < size)
     {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr) :
     SpecOrHe (Kraken.label! isaReserveSym) (ReservePreFor size align true rt S σ0 h)
-      (ReservePostFor size align rt S σ0 h) (BR size align h) := by
+      (ReservePostR size align rt S σ0 h) (BR size align h) := by
   obtain ⟨hc, hr, hf, hh⟩ := isa_copy
   rw [← hr]
   exact reserve_spec_relabel_he _ (hc ▸ hp)
@@ -1134,7 +1166,8 @@ theorem reserve_isa_spec [Host] {k kf : Nat} (hp : Placed ProverX64V3Clmul.Runti
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) (hsize : 0 < size)
     {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecFor isaReserveSym size align true rt S := fun σ0 h =>
-  (reserve_isa_spec_he hp hpf hmal hre hS hsize hdvd h0 σ0 h).toStop
+  ((reserve_isa_spec_he hp hpf hmal hre hS hsize hdvd h0 σ0 h).post_mono
+    fun _ _ => ReservePostR.toFor).toStop
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.GrowOne
+public import ProverAsm.Runtime.X64.ReserveFs
 public import Bridge.ProverAsm.Statement.RawVecAlloc
 
 /-!
@@ -11,7 +12,9 @@ stop only at `raw_vec::handle_error`, and there with an `AllocError` (RDI not `0
 block passes `Layout::array`'s test (`SpecOrHe`, `AtHandleError`). `handle_error` is an allocation
 failure's entry (`AtAllocFailure`), so the contracts `GrowOneSpecForAlloc` and `ReserveSpecForAlloc`
 follow (`SpecOrHe.toAlloc`), and `GrowOneSpecFor` and `ReserveSpecFor` follow from the same proofs
-(`SpecOrHe.toStop`): one postcondition.
+(`SpecOrHe.toStop`). The proofs of `do_reserve_and_handle` (`Reserve.lean`, `ReserveFs.lean` for
+`fiat_shamir_prover`'s copy) also bound the new capacity above (`Reserve.ReservePostR`), which
+gives `ReservePostForAlloc` for elements of at most `1024` bytes.
 
 `SpecOrHe.toAlloc` asks that the contract's precondition give the bound `B` of `SpecOrHe` though it
 does not use it now: once `AtAllocFailure`'s `handle_error` member asks RDI ≠ 0 (decision 14(c),
@@ -22,7 +25,7 @@ namespace ProverAsm.Runtime.X64.RawVecAlloc
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement
   ProverAsm.Statement.RawVec
-open ProverAsm.Runtime.X64.Reserve (AtHandleError SpecOrHe handleErrorSym minCapR BR)
+open ProverAsm.Runtime.X64.Reserve (AtHandleError SpecOrHe handleErrorSym minCapR BR ReservePostR)
 
 public section
 
@@ -46,14 +49,23 @@ most `1024` bytes. -/
 theorem minCapR_eq {size : Nat} (hsz : size ≤ 1024) : minCapR size = minCap size := by
   simp [minCapR, minCap, hsz]
 
+/-- **`ReservePostForAlloc` from `ReservePostR`**, for elements of at most `1024` bytes. -/
+theorem ReservePostR.toAlloc [Kraken.Labels] {size align : Nat} {rt : Runtime} {S : Nat}
+    {σ : RtState} {h : TranscriptTier.VecHdr} {m m' : MachineData} (hsz : size ≤ 1024)
+    (hq : ReservePostR size align rt S σ h m m') : ReservePostForAlloc size align rt S σ h m m' := by
+  unfold ReservePostR at hq
+  unfold ReservePostForAlloc
+  rwa [← minCapR_eq hsz]
+
 /-- **`ReserveSpecForAlloc` from `do_reserve_and_handle`'s proof**
 (`Reserve.reserve_spec_relabel_he`), for elements of at most `1024` bytes. -/
 theorem reserveSpecForAlloc_of_he [Host] {sym : Label} {size align : Nat} {la : Bool} {rt : Runtime}
     {S : Nat} (hsz : size ≤ 1024)
     (h : ∀ σ h, SpecOrHe (Kraken.label! sym) (ReservePreFor size align la rt S σ h)
-      (ReservePostFor size align rt S σ h) (BR size align h)) :
+      (ReservePostR size align rt S σ h) (BR size align h)) :
     ReserveSpecForAlloc sym size align la rt S := fun σ hv =>
-  SpecOrHe.toAlloc (h σ hv) fun _ ⟨hp, hb⟩ => ⟨hp, by unfold BR; rwa [minCapR_eq hsz]⟩
+  SpecOrHe.toAlloc ((h σ hv).post_mono fun _ _ => ReservePostR.toAlloc hsz) fun _ ⟨hp, hb⟩ =>
+    ⟨hp, by unfold BR; rwa [minCapR_eq hsz]⟩
 
 /-- **A copy of `grow_one` that passes the alignment in R8 and the size in R9 meets
 `GrowOneSpecForAlloc`** (`GrowOne.grow_one_fg_he`). -/
@@ -87,6 +99,16 @@ theorem reserve_isa_spec_alloc [Host] {k kf : Nat}
     (hsz : size ≤ 1024) {align : Nat} (hdvd : align ∣ 8) (h0 : 0 < align) :
     ReserveSpecForAlloc Reserve.isaReserveSym size align true rt S :=
   reserveSpecForAlloc_of_he hsz (Reserve.reserve_isa_spec_he hp hpf hmal hre hS hsize hdvd h0)
+
+/-- **`do_reserve_and_handle` of `fiat_shamir_prover` meets `ReserveSpecForAlloc`** for bytes, from
+the allocator's contracts (`ReserveFs.reserve_fs_spec_he`): the transcript's `ReserveSpec` when
+only an allocation failure may stop it. -/
+theorem reserve_fs_spec_alloc [Host] {k kf : Nat}
+    (hp : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code k)
+    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) {rt : Runtime}
+    {S Sr : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
+    ReserveSpecForAlloc TranscriptTier.reserveSym 1 1 false rt S :=
+  reserveSpecForAlloc_of_he (by decide) (ReserveFs.reserve_fs_spec_he hp hpf hmal hre hS)
 
 end
 
