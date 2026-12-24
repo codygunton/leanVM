@@ -130,7 +130,7 @@ theorem low32_four {d : DataMem} {a x : BitVec 64}
 
 /-- **`c56`'s walk**: `vec_with::<Op>` for the instructions' count, its return at `vR`. -/
 theorem stepC56 (h : SHyp c) (hp : Placed code c.k)
-    (hvw : VwSpecL Callees.VecWith.opSym 8 48 c.rt c.S) {Q : MachineState → Prop}
+    (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S) {Q : MachineState → Prop}
     (kV : ∀ g s, AtS c vR (PVR c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s := by
   intro g s hA

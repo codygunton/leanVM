@@ -32,7 +32,7 @@ variable [Host] {c : SC}
 /-- **Phases A to E**: `EntryWalk` from the phases' walks. -/
 theorem entryWalk (h : SHyp c) (hp : Placed code c.k) (hl : Kraken.label! startLabel = Host.addrOf c.k)
     {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb)
-    (hvw : VwSpecL Callees.VecWith.opSym 8 48 c.rt c.S) (hS : 88 ≤ c.S) (hke : KeysEntry c tb) :
+    (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S) (hS : 88 ≤ c.S) (hke : KeysEntry c tb) :
     EntryWalk c := by
   intro kG kM kO kN
   rw [hl]
@@ -46,7 +46,7 @@ end
 the walks of phases F and G and of phase H. -/
 theorem start_spec [Host] {rt : Runtime} {S : Nat} {H : Hasher} {SM : BitVec 64 → Prop} {k : Nat}
     {tb : BitVec 64} (hp : Placed code k) (hl : Kraken.label! startLabel = Host.addrOf k)
-    (C : StartCallees rt S H SM tb) (hvw : VwSpecL Callees.VecWith.opSym 8 48 rt S) (hS : 88 ≤ S)
+    (C : StartCallees rt S H SM tb) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 rt S) (hS : 88 ≤ S)
     (hw : ∀ c : SC, c.k = k → c.rt = rt → c.S = S → c.H = H → c.SM = SM → SHyp c →
       KeysEntry c tb ∧ FGWalk c ∧ TailWalk c) :
     StartSpecStop shimRepr rt (S + fsz) SM :=
