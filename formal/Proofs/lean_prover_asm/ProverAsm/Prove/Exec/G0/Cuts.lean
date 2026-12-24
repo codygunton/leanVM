@@ -7,6 +7,8 @@ public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public import ProverAsm.Prove.Exec.Frame
+public meta import ProverAsm.Prove.Exec.Frame
 
 /-!
 # `cpu::prove_execution`'s entry and its unconstrained reads' exit: the cuts (B2.7, piece G0)
@@ -39,14 +41,12 @@ index, `23` the pages' count.
 namespace ProverAsm.Prove.Exec.G0
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Prove.Exec (frameSize)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- The frame's size: the callees' return slot, the 2888-byte frame and the six pushes. -/
-abbrev frameSize : Nat := 2944
 
 /-- The jumps G0's walks take (`jumpTable code` restricted to directives `0` to `117`). -/
 def jt : List (Nat × Nat) :=
