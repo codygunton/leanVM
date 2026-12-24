@@ -543,6 +543,24 @@ stop entry (`resume_unwind`), and a worker's allocation failure ends the process
 def DrainStops [Kraken.Labels] (Stp : MachineState → Prop) : Prop :=
   Stp = AtStop ∨ Stp = AtAllocFailure
 
+/-- **The pool's counter kept apart from the dispatch**, at `drain`'s entry `m` (the `Pool` at RDI): no byte of
+the counter is one of the job's bytes `J`, memory the runtime may change (`RtMem` of `σ` and `lines`), a byte of
+a block of the job's heap `H`, in any claim's footprint (`W`, `R`), in a block the renaming moves (`B`) or a
+pointer word it rewrites (`P`); and the job's invariant and every claim's readiness survive a change of the
+counter alone. `drain` adds to the counter (`lock xaddq`) before each claim and reads it back after each claim
+returns, so the counter's value must survive every claim (`ClaimPost` writes only `eff`'s footprint up to the
+renaming, outside `RtFrame`), and the increments must not disturb what the claims and the job read. A fact of
+the dispatch's caller: the `Pool` is a live block of the runtime's heap that the job's memory does not
+reach. -/
+def CounterSep [Kraken.Labels] (T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (J : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (W R : Claim → BitVec 64 → Prop) (B : DataMem → BitVec 64 → Prop)
+    (P : BitVec 64 → Prop) (Inv : DataMem → Prop) (Ready : Claim → DataMem → Prop) (m : MachineData) : Prop :=
+  (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
+    ¬ J p ∧ ¬ RtMem σ T lines m.dmem p ∧ (∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 p) ∧
+      (∀ c, ¬ W c p ∧ ¬ R c p) ∧ (∀ d, ¬ B d p) ∧ ¬ P p) ∧
+    ∀ d d', Kept d d' → SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) →
+      (Inv d → Inv d') ∧ ∀ c, Ready c d → Ready c d'
+
 /-- **The pool's dispatch contract for race-free jobs**: for every job whose trampoline meets its
 contract from the job's invariant, the claim's readiness and a stack apart from the job's bytes,
 with a heap that reads only the job's bytes and its own blocks (`HeapReads`), with an effect up to a
@@ -552,8 +570,9 @@ free of data races between concurrent claims but for atomic words, whose concurr
 up to that renaming, and whose thread-local memory `Free` neither the invariant, the readiness nor
 the claims' other writes depend on, `drain`, entered with memory meeting the invariant and every
 claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
-(`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
-own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
+(`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), its
+own stack and return address apart from the job's bytes, and the pool's counter kept apart from the
+dispatch (`CounterSep`), meets `DrainPre` and either returns with
 `DrainPost` or reaches the job's stops `Stp`, any stop entry or only an allocation failure
 (`DrainStops`); for a job whose claims keep the live blocks
 (`KeepsLiveJob`), `drain` hands out no block of its own and moves no scratch line, so each block
@@ -579,6 +598,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
           (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
+          CounterSep T σ lines J H W R B P Inv Ready m ∧
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPost S T job c eff Same Free rt σ tbs off lines H
           (KeepsLiveJobOr Stp rt S T tbs off job cell Inv J Ready eff Same H))
@@ -865,7 +885,9 @@ the run of whole claims in some order), whose thread-local memory `Free` neither
 readiness nor the claims' other writes depend on, `drain`, entered with memory in `Pre`, meeting the
 invariant and every claim's readiness, the job's heap in place and off its stack, the runtime's
 state, the workers' scratches in place, the job's bytes and its stack off them, its own stack
-and return address apart from the job's bytes and the pool's counter off them, and with the
+and return address apart from the job's bytes and the pool's counter off them, off the memory the
+runtime may change and off the job's heap blocks (a claim's runtime calls write only `RtMem`, its code
+never the counter: `CodeSteps`' `accPool`), and with the
 trampoline's code realizing the steps (`StepsRealized`), meets `DrainPre` and either returns with
 `DrainPostAnyOrder` or reaches a stop entry. With the memory the runtime could hand out at `drain`'s
 entry among `Fresh`, the trampoline's contract need hold only on claims from runtime states with the
@@ -907,7 +929,8 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
           (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
           (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
-          (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ J p) ∧
+          (∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → ¬ J p ∧
+            ¬ RtMem σ T lines m.dmem p ∧ ∀ b ∈ H m.dmem, ¬ InRange b.1 b.2 p) ∧
           StepsRealized rt S T tbs off job cell L O steps l0 Same Inv J Ready Free σ lines H m ∧
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H)
