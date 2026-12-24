@@ -334,9 +334,10 @@ def ValueColumnArgs (f t a : Nat) : Prop :=
   t ≤ f ∨ (f % 8 = 0 ∧ t = f + 8 ∧ a = 0) ∨ (f, t, a) ∈ valueWordsRs
 
 /-- `value_column`'s precondition, with `S` bytes of stack: RDI, RSI and RDX `from`, `to` and `at`, in
-`ValueColumnArgs`. -/
-def ValueColumnPre (S : Nat) (m : MachineData) : Prop :=
-  StackOk m S ∧ ValueColumnArgs (reg m .rdi).toNat (reg m .rsi).toNat (reg m .rdx).toNat
+`ValueColumnArgs`; its jump table's bytes (`valueColumnRodata`) at its label, apart from the stack. -/
+def ValueColumnPre [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+  StackOk m S ∧ ValueColumnArgs (reg m .rdi).toNat (reg m .rsi).toNat (reg m .rdx).toNat ∧
+    Statement.TablesAt m S valueColumnRodata
 
 /-- `value_column`'s postcondition: the callee-saved registers kept; RAX the discriminant of
 `valueColumnRs from to at` and, for `Some`, RDX its column; memory changed only on the scratch stack; the direction
@@ -420,7 +421,7 @@ below 13), `val`, `in_odd` and `fill`; RDX and RCX `e`, R8 and R9 `o`; the byte 
 closure, the captures and `high` off the stack (limb's frame, six pushes and 568 bytes of locals, is below its entry
 RSP, and it reads the captures after its calls), not the runtime's and apart from the result; `FlushesConstsAt` apart
 from the result; `keccakInRs` plus each lane below `2^64`, because the code adds `keccakInRs` to a lane with a 64-bit
-wrap. -/
+wrap; `value_column`'s jump table (`valueColumnRodata`), not the runtime's. -/
 def KeccakLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill : Nat) (e o : Option Nat) (high : Bool)
     (m : MachineData) : Prop :=
   let c := reg m .rsi
@@ -434,7 +435,9 @@ def KeccakLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill :
     OptIs (reg m .rdx) (reg m .rcx) e ∧ OptIs (reg m .r8) (reg m .r9) o ∧
     (∀ n ∈ e, keccakInRs + n < 2 ^ 64) ∧ (∀ n ∈ o, keccakInRs + n < 2 ^ 64) ∧
     WordAt m.dmem (off (rspOf m) 8) 1 high.toNat ∧
-    Mapped m.dmem r 24 ∧ Regions σ m S [(r, 24)] ∧ FlushesConstsAt σ S [(r, 24)] m
+    Mapped m.dmem r 24 ∧ Regions σ m S [(r, 24)] ∧ FlushesConstsAt σ S [(r, 24)] m ∧
+    Statement.TablesAt m S valueColumnRodata ∧
+    (∀ t ∈ valueColumnRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i))
 
 /-- `limb`'s postcondition: `FormPost` with `keccakLimbRs cell in_odd val fill e o high`. -/
 def KeccakLimbPost (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill : Nat) (e o : Option Nat)

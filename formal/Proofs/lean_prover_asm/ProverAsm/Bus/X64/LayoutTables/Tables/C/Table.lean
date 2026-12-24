@@ -275,7 +275,7 @@ theorem phaseC (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec
   · exact .done _ (.inl h)
   refine Eventually.bind (cZ_step hp hset hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (cS_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (cL_step hp hkf hSk hpre hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (cL_step hp hkf hSk hpre hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (cK1_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
   exact Eventually.mono (cKo_step hp hpre hS hA) fun _ h => .inr h
 

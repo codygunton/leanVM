@@ -57,7 +57,7 @@ theorem cap_res (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
 /-- **The label regions are apart from the result.** -/
 theorem lab_res (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) :
     ∀ q ∈ labRegs, ∀ i < q.2, ¬InRange (reg m0 .rdi) 24 (q.1 + BitVec.ofNat 64 i) := by
-  have hcon := h.2.2.2.2.2.2.2.2.2.2
+  have hcon := h.2.2.2.2.2.2.2.2.2.2.1
   have hnwr := (res_facts h).2.2.2.2
   intro q hq
   simp only [labRegs, labs, gotLabs, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
@@ -200,7 +200,7 @@ theorem formAddPreR (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
   have hR := callee_rtPre hC' hSr hrsp' hk0 hrt
   obtain ⟨h16, -⟩ := ret_callee hC' h.1.2.2.1 (by decide) hrt hrsp'
   have hc := fconsts_callee h hC' hSr hrsp' hrt hkm hws hbn
-  have hcon := h.2.2.2.2.2.2.2.2.2.2
+  have hcon := h.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨⟨hnwr, hapr⟩, hownr, hgotr, hmapr, -⟩ := res_facts h
   have hfa : [(reg d1 .rsi, 24), (reg d1 .rdx, 24)] = frameAreas (640 - 16) m0 [(os - 16, 24), (ox - 16, 24)] := by
     simp only [frameAreas, List.map_cons, List.map_nil, hrsi, hrdx, hfr os (by omega), hfr ox (by omega)]

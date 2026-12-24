@@ -54,7 +54,7 @@ theorem fconsts_callee (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high 
     (hkm : KeptMine σ0 S m0 d1) {ws : List (Nat × Nat)} (hws : ∀ w ∈ ws, 0 < w.2 ∧ w.1 + w.2 ≤ F + 8)
     {bl : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ bl, NewBlk σ0 m0 σ d0 x.1 x.2 ∧ 0 < x.2) :
     FlushesConstsAt σ Sr (frameAreas F m0 ws ++ bl) d1 := by
-  have hcon := h.2.2.2.2.2.2.2.2.2.2
+  have hcon := h.2.2.2.2.2.2.2.2.2.2.1
   exact ⟨consts_callee hC hSr hrsp hrt hkm hcon.1 hws hnb, fun ts hts =>
     tables_callee hC hSr hrsp hrt hkm (hcon.2 ts hts).1 (hcon.2 ts hts).2.2 (rod_pos ts hts) hws hnb⟩
 

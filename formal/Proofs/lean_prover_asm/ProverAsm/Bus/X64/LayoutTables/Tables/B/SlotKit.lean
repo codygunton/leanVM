@@ -106,13 +106,22 @@ theorem f_valColL (hp : Placed code k) (hvc : ValueColumnSpec Sr) (hSr : Sr + 20
   have h1 := hlit .rdi f hrdi hft.1
   have h2 := hlit .rsi t hrsi hft.2.1
   have h3 := hlit .rdx a hrdx hft.2.2
+  have hrsp1 : rspOf st1.data = fr0 m0 := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
+    show ((cutB iA regsA wA [] retA).envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq (frame_region hA hA0)]
+    exact BitVec.add_zero _
+  have hrod := rod_leaf hpre hS hA hA0 hd hm (callOk2_within hok) (by simp [LimG])
+  have hjt : Statement.TablesAt st1.data Sr valueColumnRodata :=
+    tablesAt_below hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (stack_facts hpre).1 hSr hrsp1 fun t ht _ hi =>
+      hrod _ (rod_of_buf hpre (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t ht).2 (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 t ht) hi)
   have hres : ∀ d2, gC [] [(.rax, ja), (.rdx, jd)] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 ja =
         reg d2 .rax ∧
       gC [] [(.rax, ja), (.rdx, jd)] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 jd = reg d2 .rdx :=
     fun d2 => by simp [gC, hja]
   refine Eventually.mono (g_pure (l := valueColumnLabel) hvc hSr hpre hA0 hB0 (n := c)
     (r := { r0 with fs := fs }) hAl rfl rfl rfl hA1 hm hpc hok hcv hrsp
-    (fun hk => ⟨hk, by rw [h1, h2, h3]; exact hargs⟩) (fun m' ⟨hsv, _, hso, hdf⟩ => ⟨hsv, hso, hdf⟩) hun hrec2 hg
+    (fun hk => ⟨hk, by rw [h1, h2, h3]; exact hargs, hjt⟩) (fun m' ⟨hsv, _, hso, hdf⟩ => ⟨hsv, hso, hdf⟩) hun hrec2 hg
     (Q := fun g' => OptIs (g' ja) (g' jd) (valueColumnRs f t a))
     (fun d2 ⟨_, hopt, _, _⟩ => by rw [(hres d2).1, (hres d2).2]; rw [h1, h2, h3] at hopt; exact hopt)
     (cutG_take10.trans (congrArg rsGb hbuf.symm)) rfl) fun st2 ⟨g', hB⟩ => ⟨g', ?_⟩

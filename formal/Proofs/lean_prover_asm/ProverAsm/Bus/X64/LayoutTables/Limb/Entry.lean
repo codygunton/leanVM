@@ -247,7 +247,7 @@ theorem entry_words (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     · obtain rfl : i = 0 := by omega
       rw [hreg (r := 6) rfl, hl, Nat.zero_add, WordAt.byte hh (by decide)]
       exact congrArg some (high_byte high)
-  · have hcon := h.2.2.2.2.2.2.2.2.2.2
+  · have hcon := h.2.2.2.2.2.2.2.2.2.2.1
     simp only [labW, List.mem_append] at hw
     rcases hw with (hw | hw) | hw
     · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
@@ -352,7 +352,7 @@ theorem entry_at (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     · show (BinOp.apply .and .W64 (env.base (9 + j) + BitVec.ofInt 64 0) (BitVec.ofNat 64 31)).toNat < 1
       have hjl : j < lcpi.length := hj
       have hq := List.getElem_mem hjl
-      obtain ⟨hT, -, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2 flushesRodata (by simp)
+      obtain ⟨hT, -, -⟩ := h.2.2.2.2.2.2.2.2.2.2.1.2 flushesRodata (by simp)
       have hal := (hT _ (lcpi_mem _ hq)).1.2
       rw [lcpi_align _ hq] at hal
       have hlab : ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[9 + j]? =

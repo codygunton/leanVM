@@ -107,7 +107,7 @@ theorem limbPre_of (hpre : TablesPre rt S σ0 m0) (hSr : keccakLimbStack Sr + 20
       fr0 m0 + BitVec.ofNat 64 1384, by rw [hoff]; exact h1, by rw [hoff]; exact h2, by rw [hoff]; exact h3,
       by rw [hoff]; exact h4, hc, hv, hi, hf, fun q hq' => ?_⟩, he, he', hle, hle', hh, fun i hi => ?_,
     frame_regions hpre hSr hrt hrsp (by omega) (by omega), fconsts_of hpre hSr hrt hrsp hrod (ws := [(o, 24)])
-      fun w hw => by rw [List.mem_singleton.mp hw]; omega⟩
+      fun w hw => by rw [List.mem_singleton.mp hw]; omega, tables_callee hpre hSr hrt hrsp hrod hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
     rcases hq' with rfl | rfl | rfl | rfl | rfl | rfl
     · rw [hoff]; exact hq 1040 32 (by omega) (by omega) (by omega)

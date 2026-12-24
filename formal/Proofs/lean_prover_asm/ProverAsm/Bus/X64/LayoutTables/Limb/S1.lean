@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Limb.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Limb.Off
 public import ProverAsm.Bus.X64.LayoutTables.Limb.WE0
 public import ProverAsm.Bus.X64.LayoutTables.Limb.WE1
+public import ProverAsm.Bus.X64.LayoutTables.Recs.Callee
 
 /-!
 # `limb`: from `value_column`'s return to `layout_limb`
@@ -88,11 +89,15 @@ theorem entry_call (hp : Placed code k) {Sv : Nat} (hvc : ValueColumnSpec Sv) (h
   have hrsi := hlit .rsi t hr2 hft.2.1
   have hrdx := hlit .rdx a hr3 hft.2.2
   obtain ⟨σ, s, hrt, -⟩ := hF.2.2.2
+  have hkm : KeptMine σ0 S m0 st1.data := keptMine_leaf hC hA rfl hm (callOk2_within hok) rfl
+  have hjt := (tables_callee (ctx_sub hC (d := 16) (by decide)) (show Sv + (640 - 16) ≤ S by omega)
+    (hrsp1.trans (frB_add hC (by decide))) hrt hkm h.2.2.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2.2.2
+    vcRodata_pos (ws := []) (fun w hw => nomatch hw) (d0 := st1.data) (bl := []) (fun x hx => nomatch hx)).1
   refine held_pureD (l := valueColumnLabel) hvc hC (d := 16) (by decide) (by omega) (B := cV) (p := 21) (by decide)
     rfl hA hstd hm hpc hF (fun _ _ => blkIn21 (by rfl) rfl) hok hcv hr0 (by decide)
     (fun q hq => by simp [GRecs.recs] at hq) (fun _ q hq => by cases hq)
     ⟨(callee_rtPre (ctx_sub hC (d := 16) (by decide)) (show Sv + (640 - 16) ≤ S by omega)
-      (hrsp1.trans (frB_add hC (by decide))) hk1 hrt).1, by rw [hrdi, hrsi, hrdx]; exact hargs⟩
+      (hrsp1.trans (frB_add hC (by decide))) hk1 hrt).1, by rw [hrdi, hrsi, hrdx]; exact hargs, hjt⟩
     (fun d2 hq => ⟨hq.1, hq.2.2.1, hq.2.2.2⟩) fun d2 hq => ⟨(gk0 (high := high)).keep fun j hj => ?_, ?_⟩
   · simp only [gkJ, List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl

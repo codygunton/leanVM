@@ -128,7 +128,7 @@ theorem lab_ok (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) :
   have hgo := (pre_rt h).2.2.2.2.2
   have hS0 := (pre_rt h).1.1
   have hS1 := (pre_rt h).1.2.1
-  have hcon := h.2.2.2.2.2.2.2.2.2.2
+  have hcon := h.2.2.2.2.2.2.2.2.2.2.1
   have hgot : ∀ l ∈ runtimeSyms, LabOk σ0 S m0 (gotAddr l, 8) := fun l hl => by
     obtain ⟨hw, hnw, hown⟩ := hgs.1 l hl
     refine ⟨fun i hi => by rw [GotSlots.byte hgs hl hi]; rfl, ⟨hnw, ?_⟩, fun i hi ho => hown i hi ho⟩
