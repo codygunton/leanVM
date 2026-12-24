@@ -1604,7 +1604,7 @@ theorem X64ElfLayout.structuralOk_data (spec : X64ElfSpec) (lay : X64ElfLayout)
   exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_data spec lay hlenD hj))
     (rest := _) rfl
 
-private theorem mem_rawSections_dtpoff (spec : X64ElfSpec) (lay : X64ElfLayout) {l : Label} {va : Nat}
+theorem mem_rawSections_dtpoff (spec : X64ElfSpec) (lay : X64ElfLayout) {l : Label} {va : Nat}
     (h : (l, va) ∈ lay.dtpoffAddrs) : x64DtpoffFlatSec l va ∈ lay.rawSections spec :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨(l, va), h, rfl⟩)))))
