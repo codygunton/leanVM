@@ -306,12 +306,14 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (fun m ↦ DrainPre S T (grindJob data) cell 0 w0 m ∧ GrindInv data e tmpl pos bits w m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, GrindJ e data p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ GrindJ e data p)
+        (∀ p, scratchRet m (S + drainFrame) p → ¬ GrindJ e data p) ∧
+        ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
+          ¬ GrindJ e data p ∧ ¬ RtMem σ T lines m.dmem p)
       (DrainPost S T (grindJob data) 0 (grindEff (windowPred tmpl pos bits w) e.best) Eq
         (fun _ ↦ False) rt σ tbs off lines (fun _ ↦ [])
         (KeepsLiveJob rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
           (fun _ _ ↦ True) (grindEff (windowPred tmpl pos bits w) e.best) Eq (fun _ ↦ []))) := by
-  intro m ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
+  intro m ⟨hpre, hinv, hrt, htls, hoff, hJ, hctr⟩
   have hbJ : ∀ q, InRange e.best 8 q → GrindJ e data q := fun q hq ↦ ⟨_, List.mem_cons_self .., hq⟩
   refine hd ProverAsm.Runtime.AtStop (.inl rfl) T (grindJob data) 0 w0 _ Eq _ _ (grindW e.best) (fun _ ↦ GrindJ e data)
     (InRange e.best 8) _ _ (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True)
@@ -323,9 +325,23 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (fun c c' _ q hq _ ↦ hq)
     (fun q hq ↦ ⟨e.best, hal, hq, fun i hi ↦ inRange_add (by decide) hi⟩)
     (grindEff_commute _ _).upTo m
-    ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, fun _ _ ↦ trivial⟩
-  rw [get?_grindEff_in _ _ _ _ hq, get?_grindEff_in _ _ _ _ hq,
-    wordOf_congr (d' := d') fun i hi ↦ hdd _ (.inr (inRange_add (by decide) hi))]
+    ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, ?_, fun _ _ ↦ trivial⟩
+  · rw [get?_grindEff_in _ _ _ _ hq, get?_grindEff_in _ _ _ _ hq,
+      wordOf_congr (d' := d') fun i hi ↦ hdd _ (.inr (inRange_add (by decide) hi))]
+  · -- `CounterSep` for the grind job (512 claims): its footprint `best` and reads are the job's bytes,
+    -- which hold no byte of the counter; no block is renamed; its heap is empty; its invariant reads
+    -- only the job's bytes; its readiness is `True`
+    refine ⟨fun p hp ↦ ⟨(hctr p hp).1, (hctr p hp).2, fun b hb ↦ absurd hb List.not_mem_nil,
+      fun _ ↦ ⟨fun hw ↦ (hctr p hp).1 (hbJ _ hw), (hctr p hp).1⟩, fun _ h ↦ h, fun h ↦ h⟩,
+      fun d d' hk hs ↦ ⟨fun hi ↦ grindInv_of_agree hi hk fun r hr i hi' ↦ hs _ fun hc ↦
+        (hctr _ hc).1 ⟨r, ?_, ?_⟩, fun _ _ _ ↦ trivial⟩⟩
+    · unfold grindJobRegions
+      rcases List.mem_append.mp hr with hr | hr
+      · exact List.mem_append_left _ (List.mem_cons_of_mem _ hr)
+      · exact List.mem_append_right _ hr
+    · show (r.1 + BitVec.ofNat 64 i - r.1).toNat < r.2
+      rw [BitVec.add_sub_cancel_left, BitVec.toNat_ofNat]
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi'
 
 end
 
