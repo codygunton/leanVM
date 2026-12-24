@@ -187,14 +187,6 @@ def HintsDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
       (fun m ↦ Drop.Pre Drop.Hints.hF rt S σ (Drop.Hints.objs h) all m ∧ Drop.Hints.HX h all m)
       (fun m m' ↦ Drop.Post Drop.Hints.hF rt S σ all m m' ∧ HoleKept m m')
 
-/-- **`Program::new`'s contract with the hole left alone**: `ProgramNewSpec`'s, and `HoleKept`
-(decision 11). A caller-side wrapper until `ProgramNewSpec` states `HoleKept` itself (owed by
-`Program::new`'s proof). -/
-def ProgramNewSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ cbs prog hints cbl, SpecOrStop (Kraken.label! ProgramNew.programNewLabel)
-    (ProgramNew.ProgramNewPre rt S σ cbs prog hints cbl)
-    (fun m m' ↦ ProgramNew.ProgramNewPost rt S σ cbs prog cbl m m' ∧ HoleKept m m')
-
 /-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
 memory `SM`, the thread's block of thread-local storage `tb`. -/
 structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
@@ -230,8 +222,8 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   /-- The hint map's drop, the hole left alone (owed: the drop's proof, from `free`'s
   `HoleKept`). -/
   hintsDrop : HintsDropSpecH rt (hintsDropS S)
-  /-- `Program::new`, the hole left alone (owed: `ProgramNewSpec`'s `HoleKept`). -/
-  programNew : ProgramNewSpecH rt S
+  /-- `Program::new` (`ProgramNew.program_new_spec_all` proves it from its callees'). -/
+  programNew : ProgramNew.ProgramNewSpec rt S
   free : FreeSpec rt S
 
 /-! ## What the cuts hold -/
