@@ -278,7 +278,7 @@ theorem mret_grow (P : r.Loc) (hTr : r.T = T) (W : DW T)
     W.hb_mretC (by rfl) rfl
     fun st2 hq ↦ ?_
   · obtain ⟨σ', h', hrt, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq
-    refine ⟨hdf2, hrt.1, fun a ha ↦ ?_⟩
+    refine ⟨hdf2.2, hrt.1, fun a ha ↦ ?_⟩
     rcases Push.chg hb H1 hr1 hrt (X := InRange (reg st1.data .rdi) 16)
       (fun q hq ↦ hq.imp id fun ⟨y, hy, hin⟩ ↦ ⟨y, List.mem_append_left _ hy, hin⟩) ha
       with h | h | h

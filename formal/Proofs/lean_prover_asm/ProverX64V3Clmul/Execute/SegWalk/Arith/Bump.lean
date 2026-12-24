@@ -983,7 +983,7 @@ theorem SegOn.growOne_post (v : SegVec) {align : Nat} (O : SegOn rt S σ sa h s 
       rcases hp with hp | ⟨q, hq, hpq⟩
       · rw [hrdi] at hp; exact .inl (hhdrS (by omega) hp)
       · exact .inr (.inl ⟨q, oR q hq, hpq⟩)
-  refine ⟨hdf, σ', v.setHdr h y, tb,
+  refine ⟨hdf.2, σ', v.setHdr h y, tb,
     ⟨hs, hinv, hla, fun p hp ↦ hso p fun hh ↦ hp ?_, fun p hp ↦ ?_, hgs⟩, fun p hp ↦ ?_, held,
     rfl, fun _ ↦ rfl, fun b ↦ ?_, fun b hbm ↦ ?_, by simp [htn],
     fun c hc ↦ by rwa [SegVec.emptyCtrls_setHdr] at hc,
