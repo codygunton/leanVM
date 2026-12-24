@@ -129,29 +129,30 @@ def EnvReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scrat
     (q : BitVec 64) : Prop :=
   ProveStateReads T pool wp cell tb sc d q ∨ ProveUninitReads tb d q
 
-/-- **The environment apart from a call's writes**: every byte it reads in `d` (`EnvReads`) is off
-the `S` bytes of stack below `m`'s RSP and the return address, and off the call's written objects
-`rs`, so the call's and its callees' stack writes and its writes to `rs` keep it. -/
-def EnvApart [Kraken.Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (T : Nat) (pool wp cell tb : BitVec 64)
-    (sc : Scratches) (m : MachineData) (d : DataMem) : Prop :=
-  ∀ q, EnvReads T pool wp cell tb sc d q → ¬ scratchRet m S q ∧ ¬ InRegions rs q
+/-- **The environment apart from a call's writes**: every byte it reads in `d` (`EnvReads`) is none
+of the runtime's at `σ`, off the `S` bytes of stack below `m`'s RSP and the return address, and off
+the call's written objects `rs`, so the runtime's, the call's and its callees' stack writes and its
+writes to `rs` keep it. -/
+def EnvApart [Kraken.Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (σ : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (m : MachineData) (d : DataMem) : Prop :=
+  ∀ q, EnvReads T pool wp cell tb sc d q → ¬ σ.own q ∧ ¬ scratchRet m S q ∧ ¬ InRegions rs q
 
 /-- **The environment a call leaves reads only what it read or what was the runtime's**: a byte
 the environment reads at the return `d'` (`EnvReads`, the pool and `TABLES` perhaps set up since)
-was read at the entry `m`, the runtime's at `σ`, or not data memory. A post that states it
-re-establishes `EnvApart` for any stack and objects that were data memory and not the runtime's at
-the entry (`EnvApart.of_grown`). -/
-def EnvGrown [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
+is none of the runtime's at `σ'`, and was read at the entry `m`, the runtime's at `σ`, or not data
+memory. A post that states it re-establishes `EnvApart` for any stack and objects that were data
+memory and not the runtime's at the entry (`EnvApart.of_grown`). -/
+def EnvGrown [Kraken.Labels] (σ σ' : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (m : MachineData) (d' : DataMem) : Prop :=
-  ∀ q, EnvReads T pool wp cell tb sc d' q →
-    EnvReads T pool wp cell tb sc m.dmem q ∨ σ.own q ∨ (m.dmem.get? q).isNone
+  ∀ q, EnvReads T pool wp cell tb sc d' q → ¬ σ'.own q ∧
+    (EnvReads T pool wp cell tb sc m.dmem q ∨ σ.own q ∨ (m.dmem.get? q).isNone)
 
 /-- **`prove_execution`'s environment** at its entry `m`, the call writing the objects `rs`:
-`ProveFrame` and `ProveState`, the bytes they read off the `S` bytes of stack below RSP, the
-return address and `rs` (`EnvApart`). -/
+`ProveFrame` and `ProveState`, the bytes they read none of the runtime's and off the `S` bytes of
+stack below RSP, the return address and `rs` (`EnvApart`). -/
 def ProveEnv [Kraken.Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (m : MachineData) : Prop :=
-  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m ∧ EnvApart S rs T pool wp cell tb sc m m.dmem
+  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m ∧ EnvApart S rs σ T pool wp cell tb sc m m.dmem
 
 end
 

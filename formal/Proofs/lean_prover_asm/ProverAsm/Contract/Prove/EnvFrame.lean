@@ -339,18 +339,20 @@ theorem ProveStateReads.topo {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scrat
 
 /-! ### `EnvApart` across a call and a change of memory -/
 
-/-- **`EnvApart` at a call's return** (`EnvGrown`), for a stack and objects that were data memory
-and not the runtime's at the entry. -/
-theorem EnvApart.of_grown {S : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
-    {pool wp cell tb : BitVec 64} {sc : Scratches} {m : MachineData} {d' : DataMem}
-    (h : EnvApart S rs T pool wp cell tb sc m m.dmem)
-    (hg : EnvGrown σ T pool wp cell tb sc m d')
-    (hfr : ∀ q, scratchRet m S q ∨ InRegions rs q → ¬ σ.own q ∧ (m.dmem.get? q).isSome) :
-    EnvApart S rs T pool wp cell tb sc m d' := fun q hq ↦ by
-  rcases hg q hq with h' | h' | h'
-  · exact h q h'
+/-- **`EnvApart` at a call's return** (`EnvGrown`), for a stack (`m0`'s) and objects that were data
+memory and not the runtime's at the call `m1`. -/
+theorem EnvApart.of_grown {S : Nat} {rs : List (BitVec 64 × Nat)} {σ σ' : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {m0 m1 : MachineData} {d' : DataMem}
+    (h : EnvApart S rs σ T pool wp cell tb sc m0 m1.dmem)
+    (hg : EnvGrown σ σ' T pool wp cell tb sc m1 d')
+    (hfr : ∀ q, scratchRet m0 S q ∨ InRegions rs q → ¬ σ.own q ∧ (m1.dmem.get? q).isSome) :
+    EnvApart S rs σ' T pool wp cell tb sc m0 d' := fun q hq ↦ by
+  obtain ⟨hno, hor⟩ := hg q hq
+  refine ⟨hno, ?_⟩
+  rcases hor with h' | h' | h'
+  · exact (h q h').2
   · exact ⟨fun hs ↦ (hfr q (.inl hs)).1 h', fun hr ↦ (hfr q (.inr hr)).1 h'⟩
-  · have hn : m.dmem.get? q = none := Option.isNone_iff_eq_none.mp h'
+  · have hn : m1.dmem.get? q = none := Option.isNone_iff_eq_none.mp h'
     refine ⟨fun hs ↦ ?_, fun hr ↦ ?_⟩
     · have := (hfr q (.inl hs)).2
       rw [hn] at this
@@ -361,13 +363,14 @@ theorem EnvApart.of_grown {S : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState
 
 /-- **`EnvApart` for a callee** entered below the caller's RSP with a stack of its own inside the
 caller's, writing objects among the caller's or on the caller's stack. -/
-theorem EnvApart.callee {S Sc : Nat} {rs rsc : List (BitVec 64 × Nat)} {T : Nat}
+theorem EnvApart.callee {S Sc : Nat} {rs rsc : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {m d : MachineData} {d0 : DataMem}
-    (h : EnvApart S rs T pool wp cell tb sc m d0)
+    (h : EnvApart S rs σ T pool wp cell tb sc m d0)
     (hscr : ∀ p, scratchRet d Sc p → scratchRet m S p)
     (hrs : ∀ p, InRegions rsc p → scratchRet m S p ∨ InRegions rs p) :
-    EnvApart Sc rsc T pool wp cell tb sc d d0 := fun q hq ↦
-  ⟨fun hs ↦ (h q hq).1 (hscr q hs), fun hr ↦ (hrs q hr).elim (h q hq).1 (h q hq).2⟩
+    EnvApart Sc rsc σ T pool wp cell tb sc d d0 := fun q hq ↦
+  ⟨(h q hq).1, fun hs ↦ (h q hq).2.1 (hscr q hs),
+    fun hr ↦ (hrs q hr).elim (h q hq).2.1 (h q hq).2.2⟩
 
 end
 

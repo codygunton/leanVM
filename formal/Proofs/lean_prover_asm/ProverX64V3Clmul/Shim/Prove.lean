@@ -193,7 +193,7 @@ theorem frame_held (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize 
 block `tb`, the scratches at offset `off`), the plan of `start`'s program well formed (`PW`), and,
 at the call (RSP the frame's base, the entry's data memory kept, the runtime at `σ`), the
 environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes they
-read off the call's stack and the result slot at `48(%rsp)`: `EnvApart`) and the process's
+read none of the runtime's, off the call's stack and the result slot at `48(%rsp)`: `EnvApart`) and the process's
 environment as the executor takes it (`NP`). The last four are the entry's statics'
 (decision 13 (a)), named here for the end theorem to discharge. -/
 def CpuCall (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) :
@@ -206,7 +206,7 @@ def CpuCall (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx) 
       ∃ T pool wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, sc.off = off ∧ ProverAsm.Contract.Prove.ProveFrame c.S d ∧
         (ProverAsm.Contract.Prove.ProveState σ T pool wp cell tb sc d ∨
           ProverAsm.Contract.Prove.ProveStateUninit c.S σ T pool wp tb sc d) ∧
-        ProverAsm.Contract.Prove.EnvApart c.S [(c.base + BitVec.ofNat 64 48, 296)] T pool wp cell tb sc d
+        ProverAsm.Contract.Prove.EnvApart c.S [(c.base + BitVec.ofNat 64 48, 296)] σ T pool wp cell tb sc d
           d.dmem ∧ NP σ d.dmem
 
 /-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuCall`), to `afterProve`

@@ -117,7 +117,7 @@ live and off the call's stack, the witness slice of `program`'s witness in block
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
 input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots;
 the environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes
-they read off the call's stack and the slot: `EnvApart`), the plan
+they read none of the runtime's, off the call's stack and the slot: `EnvApart`), the plan
 `Plan::new` builds well formed (`PW`), the process's environment as the executor takes it (`NP`).
 -/
 def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
@@ -129,7 +129,7 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
   RtPre rt S σ m ∧ m.df = false ∧ ProverAsm.Contract.Prove.ProveFrame S m ∧
     (ProverAsm.Contract.Prove.ProveState σ T pool wp cell tb sc m ∨
       ProverAsm.Contract.Prove.ProveStateUninit S σ T pool wp tb sc m) ∧
-    ProverAsm.Contract.Prove.EnvApart S [(res, 296)] T pool wp cell tb sc m m.dmem ∧
+    ProverAsm.Contract.Prove.EnvApart S [(res, 296)] σ T pool wp cell tb sc m m.dmem ∧
     PW (ProverAsm.Contract.Prove.planOf program) ∧ NP σ m.dmem ∧
     PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧

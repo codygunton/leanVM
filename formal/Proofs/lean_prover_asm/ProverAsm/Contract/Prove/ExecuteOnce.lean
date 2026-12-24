@@ -29,7 +29,7 @@ namespace ProverAsm.Contract.Prove
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement ProverX64V3Clmul.Shim
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.ExecOrch (toOrch blocksOf)
-open ProverAsm.Statement.Commit.X64 (Scratches)
+open ProverAsm.Statement.Commit.X64 (Scratches InRegions)
 
 @[expose] public section
 
@@ -62,7 +62,7 @@ def ExecuteOncePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8; let v := reg m .r9
   RtPre rt S σ m ∧ m.df = false ∧ ProveFrame S m ∧
     (ProveState σ T pool wp cell tb sc m ∨ ProveStateUninit S σ T pool wp tb sc m) ∧
-    EnvApart S [(res, 296), (v, 24), (rspOf m + 8#64, 1)] T pool wp cell tb sc m m.dmem ∧
+    EnvApart S [(res, 296), (v, 24), (rspOf m + 8#64, 1)] σ T pool wp cell tb sc m m.dmem ∧
     PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
@@ -83,7 +83,8 @@ scratches' new lines `sc'`); every live block still live but the `Vec`'s buffer 
 `kbl`, the old one, live, or handed out since the call; the slot holds `None` (the niche `-1`, no
 block), the error (the niche `-2`, `ResultAt`'s `ProveError::Execution` one word further) or the
 execution `r` with some trace (`execAt`, its first word neither niche, its trace's `bytecode_count`
-one count per instruction) and `ks` its lanes; the slot's blocks `ebl` handed out since the call. -/
+one count per instruction) and `ks` its lanes; the slot's blocks `ebl` handed out since the call;
+no block of the slot's or the `Vec`'s holding a byte the environment reads. -/
 def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (x : Input) (NP : RtState → DataMem → Prop) (program : ProverAsm.Model.Shim.Program)
@@ -93,9 +94,10 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
     HoleKept m m' ∧ NP σ' m'.dmem ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
     (∃ sc', sc'.tbs = sc.tbs ∧ sc'.off = sc.off ∧ ProveState σ' T pool wp cell tb sc' m') ∧
-    EnvGrown σ T pool wp cell tb sc m m'.dmem ∧ (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
+    EnvGrown σ σ' T pool wp cell tb sc m m'.dmem ∧ (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
     ∃ o, OnceRel T x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
       Owned σ m σ' (ebl ++ kbl.filter (· ∉ kbl0)) ∧ (∀ b ∈ kbl, b ∈ kbl0 → b ∈ σ'.live) ∧
+      (∀ q, EnvReads T pool wp cell tb sc m'.dmem q → ¬ InRegions (ebl ++ kbl) q) ∧
       match o with
       | .ok none => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ ebl = []
       | .ok (some r) => ks = blocksOf r ∧ fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧
