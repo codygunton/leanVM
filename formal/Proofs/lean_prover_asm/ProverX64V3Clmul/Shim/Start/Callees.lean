@@ -236,8 +236,9 @@ def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
               (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
                 BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))))
 
-/-- **`string_of`'s contract with the hole left alone**: `StringOfSpec`'s, and `HoleKept` (decision
-11; `stringOf_spec` proves `StringOfSpec`, its `HoleKept` owed). -/
+/-- **`string_of`'s contract as `start`'s walk takes it**: `StringOfSpec`'s, with the hole left
+alone (`HoleKept`, decision 11) and a new buffer's pointer not `0`, as StartCallees' `stringOf_spec`
+proves it (`b-startcallees-wip8` 0f53461938; this wrapper goes when that lands). -/
 def StringOfSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (bs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel)
     (fun m ↦ Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) bs ∧
@@ -245,14 +246,13 @@ def StringOfSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
       ∀ i < bs.length, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧
         ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i))
     (fun m m' ↦ let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
-      m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
+      m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
         ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧ u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
             σ'.live = σ.live) ∨
           (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
             ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-              (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
-                BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))) ∧
-        HoleKept m m')
+              (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
+                BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))))
 
 /-! ## `decode_hint` -/
 

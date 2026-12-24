@@ -284,6 +284,12 @@ theorem GFail.frame {g : Nat → BitVec 64} {d d' : MachineData} {more more' : L
   obtain ⟨hW', hweq⟩ := WitVec.frame hW fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi
   exact ⟨o, s, w, hlead, h29, hlt, by rw [hHB, hweq]; exact hb, hok', hW'⟩
 
+/-- The hint map's table well formed, from `MapHolds`. -/
+theorem MapHolds.tableOk {d : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
+    (h : MapHolds c d a byPc) : HintsTableOk d a := by
+  obtain ⟨_, _, _, _, _, hok, _⟩ := h
+  exact hok
+
 /-! ## The failures' shared lemma -/
 
 /-- The witness's words at `errWit`: its capacity, pointer and length (ghosts `52` to `54`). -/
