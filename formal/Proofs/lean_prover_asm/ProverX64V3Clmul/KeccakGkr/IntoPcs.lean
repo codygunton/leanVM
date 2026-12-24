@@ -40,11 +40,11 @@ def IntoPcsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Mach
 
 /-- The postcondition: a block `b` of 48 bytes handed out and live, holding the `Opening`'s bytes;
 the result `(1, b, 1, offset)`; memory changed in the result, none of whose bytes the runtime owns
-after the call, and as the allocator may. -/
+after the call, and as the allocator may; the hole left alone (`HoleKept`, decision 11). -/
 def IntoPcsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) :
     Prop :=
   let res := reg m .rdi
-  ∃ σ' b, RtPostW rt S σ σ' (InRange res 32) m m' ∧ (∀ i < 32, ¬ σ'.own (res + BitVec.ofNat 64 i)) ∧
+  ∃ σ' b, RtPostW rt S σ σ' (InRange res 32) m m' ∧ HoleKept m m' ∧ (∀ i < 32, ¬ σ'.own (res + BitVec.ofNat 64 i)) ∧
     m'.df = false ∧
     Handed S σ σ' (fun _ ↦ False) m m' b 48 ∧ b ≠ 0 ∧ b.toNat % 16 = 0 ∧
     σ'.live = (b, 48) :: σ.live ∧ BytesAt m'.dmem b (bytesOf m.dmem (reg m .rsi) 48) ∧
