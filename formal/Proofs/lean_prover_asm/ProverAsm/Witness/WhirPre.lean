@@ -1118,11 +1118,15 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
     simp only [RingLoc.args, ps_G, ring_G]
     rfl
   have hfm : Mapped dm rspF 18008 := fun i hi ↦ frameMapped i (by omega)
-  refine ⟨rtPre mG rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkG, by decide, rfl, rcAt,
-    tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht,
-    by rw [ringRodata_eq]; exact rodataSafe_of _ (by decide +kernel), ?_, ?_, rfl,
+  have htab : TablesAt mG S0 openTables := tablesAt_of mG rfl (by decide) _ fun _ ht ↦ List.mem_append_left _ ht
+  have hmro : ∀ r ∈ ringRodata, Mapped dm r.1 r.2 :=
+    ProverAsm.Witness.Commit.mapped_regions_append (ProverAsm.Witness.Commit.mapped_tables htab) fun r hr ↦ by
+      rw [List.mem_singleton] at hr
+      exact hr ▸ ProverAsm.Witness.Commit.mapped_rc rcAt
+  refine ⟨rtPre mG rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkG, by decide, rfl, rcAt, htab,
+    by rw [ringRodata_eq] at hmro ⊢; exact rodataSafe_of _ (by decide +kernel) hmro, ?_, ?_, rfl,
     hfm.shift (o := 232) (n' := 24) (by decide), hfm.shift (o := 5248) (n' := 4608) (by decide), ?_, ?_, ?_,
-    ⟨?_, ?_⟩, mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide), noWrap_of (by decide)⟩
+    ⟨?_, ?_, ?_, ?_⟩, mapped_of (hold 16 (by decide) 2 (by decide)) 16 (by decide), noWrap_of (by decide)⟩
   · rw [ps_G]; exact psAt.1
   · rw [ring_G]; exact ringAt
   · rw [hregs, ringRodata_eq]; exact regions_of mG S0 _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -1133,8 +1137,8 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
       sharedApart_w S0 mG rfl _ (by decide +kernel) (by decide +kernel),
       ProverAsm.Witness.Commit.gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide)
         (Or.inl (by decide)),
-      fun p hp ↦ regionsApart_of [(rspOf mG - BitVec.ofNat 64 S0, S0 + 8)] (scW.regions 1) (by decide) p
-        ⟨_, List.mem_singleton_self _, hp⟩, by unfold StackOffLive Apart; decide +kernel⟩
+      fun r hr ↦ (show ∀ r ∈ scW.regions 1, ProverAsm.Witness.Commit.OffStackD mG S0 r.1 r.2 by decide +kernel) r hr,
+      by unfold StackOffLive Apart; decide +kernel⟩
     have hj' : j < 18016 := hj
     simp only [InRange, off]
     bv_omega
@@ -1146,6 +1150,13 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
   · show (1 : BitVec 64).toNat = wordOf dm (off (BitVec.ofNat 64 (frameWord mG 18072)) 16) 8
     rw [frameWord_G 18072 10 aRing.toNat (by decide) rfl rfl (by decide)]
     exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (usz 7 (by decide) 2 (by decide) rfl rfl (by decide))).2.symm
+  · show wordOf dm (off (BitVec.ofNat 64 (frameWord mG 104)) 16) 8 < 64
+    rw [frameWord_G 104 6 aRingClaim.toNat (by decide) rfl rfl (by decide), BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, (ProverAsm.Bus.X64.wordAt_of_usizeAt
+        (usz 7 (by decide) 6 (by decide) (a := off aRingClaim 16) rfl rfl (by decide))).2]
+    decide
+  · -- the witness's `q_keccak` part is empty: R13 and R14 are `0`
+    exact Nat.le_trans (by decide : (reg mG .r13 - reg mG .r14).toNat ≤ 0) (Nat.zero_le _)
 
 /-! ## `whir_lanes::fold_rows` -/
 

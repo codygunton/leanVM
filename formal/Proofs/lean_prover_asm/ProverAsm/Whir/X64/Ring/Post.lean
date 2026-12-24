@@ -62,7 +62,7 @@ theorem cZ_post (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
   have hlen : sHat.length = 64 := h.2.2.2.2.2.2.2.2.1
   have hRt := h.1
   have h17 : g 17 = fragBase m0 := base17 hA
-  obtain ⟨⟨⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hrt, hfresh, hxs⟩, -⟩, hcp⟩, hst⟩, hfs, -⟩, hWt, h160⟩ := hA.p
+  obtain ⟨⟨⟨⟨⟨⟨hdf, hbase, h0, hal, σ1, hrt, hfresh, hxs, hhk⟩, -⟩, hcp⟩, hst⟩, hfs, -⟩, hWt, h160⟩ := hA.p
   obtain ⟨-, hp23, hp24⟩ := point_ghosts h hbase
   set E := cZ.envAt k g st.data
   have e0 : E.regions[0]? = some (g 17, 5256) := rfl
@@ -90,7 +90,7 @@ theorem cZ_post (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc spo
   have hsfr : Fresh S σ0 σ1 m0 st.data (g 26) 1560 := FreshF.fresh hRt hfresh hrt.2.1
   have hnw26 : (g 26).toNat + 1560 ≤ 2 ^ 64 := hfresh.2.2.2.1
   refine ⟨σ1, g 26, g 27, 1, point.length, ?_, fun _ h => absurd h List.not_mem_nil, hdf, hrt.1, hrt.2.1,
-    hrt.2.2.1, fun b hb => hrt.2.2.2.2 b hb (by simp [Scratches.blocks]), hA.kept, ?_, hfs, ?_, ?_, hsfr,
+    hrt.2.2.1, fun b hb => hrt.2.2.2.2 b hb (by simp [Scratches.blocks]), hA.kept, hhk, ?_, hfs, ?_, ?_, hsfr,
     ⟨⟨point.length, ?_, ?_, ?_, le_rfl, len_lt63 hp24, hp27.1, hp27.2.1⟩, hp27.2.2⟩, ?_, fun hpos => ?_, ?_, ?_⟩
   · -- RSP
     have := hA.m.regs .rsp (.ptr 0 8) rfl

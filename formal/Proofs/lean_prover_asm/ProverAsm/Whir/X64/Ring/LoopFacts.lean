@@ -27,7 +27,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverAsm.Runtime ProverAsm.Runtime.Fragment ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Contract.Whir ProverAsm.Field.Lanes
-open ProverAsm.Commit.X64.Keep (inRange_add)
 open ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked
 
 set_option Elab.async false
@@ -227,7 +226,7 @@ theorem tab_bytes (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
   have hi' : i < 16 := hl ▸ hi
   have hx : ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i).toNat =
       (Kraken.Labels.label! t.1).toBitVec.toNat + i := toNat_add_ofNat _ _ (by omega)
-  refine (hA.frame _ fun hw => ?_).trans (hT.1 i hi)
+  refine (hA.frame _ fun hw => ?_).trans (hT.1.1 i hi)
   rcases hw with hw | hw | hw | hw
   · obtain ⟨q, hq, b', sz, hb', h1, h2⟩ := hw
     rw [hd] at hq
@@ -255,9 +254,9 @@ theorem tab_bytes (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
     rw [fragBase_toNat hR8] at hap
     omega
   · exact hw.2 ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)),
-      by rw [hl]; exact inRange_add _ hi' (by omega)⟩
+      by rw [hl]; exact inRange_add hi'⟩
   · unfold Unm at hw
-    rw [hT.1 i hi] at hw
+    rw [hT.1.1 i hi] at hw
     cases hw
 
 /-- **A loop cut's region 0** is the frame below the weights. -/

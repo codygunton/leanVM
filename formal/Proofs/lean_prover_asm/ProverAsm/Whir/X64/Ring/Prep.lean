@@ -31,7 +31,7 @@ theorem to_cA (hp : Placed code k)
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) (hDup : DuplexSpec) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)
-      (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st) ∨ AtStop st)
+      (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st) ∨ ProverAsm.Statement.AtAllocFailure st)
       ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : 8 ≤ S := by omega
   have h0 := start_at (k := k) h hS (Out := OutR S σ0 b point.length m0) (H := fun _ _ => False)
@@ -44,7 +44,7 @@ theorem to_cA (hp : Placed code k)
   have toJ : ∀ {g st}, At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
       (PJ rt σ0 sc m0 sHat point) g st →
       Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)
-        (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st) ∨ AtStop st) st := fun hJ =>
+        (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st) ∨ ProverAsm.Statement.AtAllocFailure st) st := fun hJ =>
     (cJ_call hp h hSr hoff hmc hJ).bind fun _ ⟨_, hK⟩ =>
     (cK_call hp h hSr hoff hmc hK).bind fun _ ⟨_, hB⟩ =>
     (cB_step hp h hS hoff hB).bind fun _ ⟨_, hE⟩ =>
