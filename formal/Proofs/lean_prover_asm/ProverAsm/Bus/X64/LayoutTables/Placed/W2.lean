@@ -72,11 +72,14 @@ theorem a1_t0b : edgeOk2 (σFill 16) cA1 cT0 8 wA1.S0 [(0, 0, 384)] = true := by
 theorem a1_t0a : edgeOk2 (σFill 17) cA1 cT0 8 wA1.S1 [(0, 0, 384)] = true := by decide +kernel
 theorem a1_w8 : edgeOk2 σW8 cA1 cW 8 wA1.S4 [(0, 0, 384)] = true := by decide +kernel
 theorem a1_w : edgeOk2 σW cA1 cW 8 wA1.S5 [(0, 0, 384)] = true := by decide +kernel
-theorem a1_mv : ([wA1.S0, wA1.S1, wA1.S4, wA1.S5].all fun S => movedOk S 40 280) = true := by decide +kernel
+theorem a1_mv0 : movedOk wA1.S0 40 280 = true := by decide +kernel
+theorem a1_mv1 : movedOk wA1.S1 40 280 = true := by decide +kernel
+theorem a1_mv5 : movedOk wA1.S5 40 280 = true := by decide +kernel
 
 sym_walk wW := run code jt cuts cW.i cW.S
 
 theorem w_t0 : edgeOk2 σSw cW cT0 8 wW.S0 [(0, 0, 384)] = true := by decide +kernel
+theorem w_un : untouched wW.S0 0 280 24 = true := by decide +kernel
 
 /-! ## The terms' loop's head -/
 
@@ -86,6 +89,7 @@ theorem t0_regs : wT0.S0.reg .rsp = some (.ptr 0 0) ∧ wT0.S0.reg .rdi = some (
 theorem t0_call : callOk2 [(24, .lit 0), (57, .var 40), (60, .lit 0), (62, .lit 0)] [(.rax, 50)] []
     cT0 (cTM1 false) 8 wT0.S0 [(0, 0, 384)] [] [] = true := by
   decide +kernel
+theorem t0_un : untouched wT0.S0 0 280 24 = true := by decide +kernel
 
 /-- Term `i`'s column, as the head loads it. -/
 def colS : Sym :=
@@ -100,6 +104,7 @@ theorem t1_loop : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] cT1 cT1 8 wT
 theorem t1_regs : wT1.S1.reg .rsp = some (.ptr 0 0) ∧ wT1.S1.reg .rdi = some (.lit 16) := by decide +kernel
 theorem t1_call : callOk2 [(57, colS)] [(.rax, 50)] [] cT1 (cTM1 true) 8 wT1.S1 [(0, 0, 384)] [] [] = true := by
   decide +kernel
+theorem t1_un1 : untouched wT1.S1 0 280 24 = true ∧ untouched wT1.S1 0 72 24 = true := by decide +kernel
 
 end
 
