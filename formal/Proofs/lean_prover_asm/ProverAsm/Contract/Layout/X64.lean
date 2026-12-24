@@ -108,31 +108,33 @@ def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (poo
     LayoutOfImage σ S [(loc.layout m, 208), (loc.rowsArg m, 48)] m ∧
     RegionsApart layoutOfImageRegions [(rspOf m - BitVec.ofNat 64 8, loc.frameBytes + 8)]
 
-/-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
-from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none
-of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), its `mu` at most
-`MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
+/-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, in its
+208 bytes and heap blocks `bl` handed out during the fragment (`LayoutBlocks`: fresh and live, none of the
+runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs; the blocks its drop frees), its
+`mu` at most `MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
 the frame's clobbered slots and where `layout_of` may write (`FragRt`); the hole left alone (`HoleKept`); the
 direction flag clear. -/
 def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
-  ∃ σ' bs, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
+  ∃ σ' bl, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
     SlotsAt (loc.okSlots m) m'.dmem ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn m'.dmem (loc.layout m) bs (loc.layoutRs m) ∧
+    LayoutBlocks S σ σ' m m' m'.dmem (loc.layout m) (loc.layoutRs m) bl ∧
     (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack ∧ HoleKept m m' ∧ m'.df = false
 
 /-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: both lengths powers of two, the model's
-`layoutOf` at `loc.layout`, its `mu` above `MAX_STACKED_LOG`, and the result
+`layoutOf` at `loc.layout` in heap blocks `bl` handed out during the fragment (`LayoutBlocks`, which the drop
+frees), its `mu` above `MAX_STACKED_LOG`, and the result
 `Err(ProveError::WitnessOutOfRange { log_committed: mu })`; the live registers hold their values; memory changed
 only in the frame's clobbered slots, the result and where `layout_of` may write; the hole left alone; the direction
 flag clear. -/
 def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
-  ∃ σ', FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
+  ∃ σ' bl, FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
     RegsAt loc.errRegs m m' ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    LayoutAt m'.dmem (loc.layout m) (loc.layoutRs m) ∧ Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
+    LayoutBlocks S σ σ' m m' m'.dmem (loc.layout m) (loc.layoutRs m) bl ∧
+    Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (loc.result m) witnessOutOfRangeTag ∧
     UsizeAt m'.dmem (off (loc.result m) 8) (loc.layoutRs m).shape.mu ∧ HoleKept m m' ∧ m'.df = false
 

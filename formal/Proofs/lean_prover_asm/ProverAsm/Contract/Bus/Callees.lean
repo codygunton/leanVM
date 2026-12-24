@@ -7,6 +7,7 @@ public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import Bridge.ProverAsm.Statement.Build.X64
+public import ProverAsm.Contract.Bus.LayoutDrop
 
 /-!
 # The machine-code contracts of `layout_of` and the bus's small callees, on the models
@@ -191,23 +192,33 @@ def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc l
     m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ LayoutOfImage σ S [(reg m .rdi, 208), (reg m .rcx, 48)] m
 
 /-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
-buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
-there. -/
+buffers, each block's coordinates' buffers, the placements' buffer): in every memory `d'` that agrees with `d`
+there, it is `L`, its drop frees the blocks `bs` in order (`LayoutDrop.layoutFree`) and reads only inside them
+(`LayoutDrop.layoutReads`). -/
 def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs) :
     Prop :=
-  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) → LayoutAt d' a L
+  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) →
+    LayoutAt d' a L ∧ bs.map (·.1) = LayoutDrop.layoutFree L d' a ∧
+      ∀ r ∈ LayoutDrop.layoutReads L d' a, ∃ b ∈ bs, LayoutDrop.Within r.1 r.2 b.1 b.2
 
-/-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
-fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
-take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
-stack; the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`, decision 11: its allocations hand out
-no byte of the hole); the direction flag clear. -/
+/-- **The heap blocks `bl` of the `Layout` at `a` holding `L`** in `d`, from `m` with the runtime at `σ` to `m'`
+with it at `σ'`: distinct, each handed out since `m` and live (`Fresh`: none of the runtime's after it, off the
+stack), the layout in them and its 208 bytes, its drop freeing exactly them, in order, and reading only inside
+them (`LayoutIn`). So the caller may take the layout's bytes as its own, and later drop it
+(`drop_glue::<Layout>`'s contract). -/
+def LayoutBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (d : DataMem) (a : BitVec 64)
+    (L : ProverAsm.Model.Layout.LayoutRs) (bl : List (BitVec 64 × Nat)) : Prop :=
+  bl.Nodup ∧ (∀ b ∈ bl, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn d a bl L
+
+/-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bl` handed out during the call
+(`LayoutBlocks`); memory changed only in the result, the runtime's memory and the stack; the runtime given nothing
+(`NoGift`); the hole left alone (`HoleKept`, decision 11: its allocations hand out no byte of the hole); the
+direction flag clear. -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
-  ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
-    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows) ∧ HoleKept m m' ∧
-    m'.df = false
+  ∃ σ' bl, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
+    LayoutBlocks S σ σ' m m' m'.dmem (reg m .rdi) (ProverAsm.Model.Layout.layoutOf logBc logMem rows) bl ∧
+    HoleKept m m' ∧ m'.df = false
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
