@@ -172,7 +172,7 @@ theorem randomWords_of_post {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Mach
 theorem hrkWrites_pairwise (h : ProverAsm.Statement.X64.ImageSectionsApart) :
     hrkWrites.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) := by
   have hD := h.2.2.2
-  have A : ∀ i j r r', (ProverAsm.Statement.X64.relroRegions ProverAsm.Statement.X64.proverData)[i]? = some r →
+  have A : ∀ (i j : Nat) (r r' : BitVec 64 × Nat), (ProverAsm.Statement.X64.relroRegions ProverAsm.Statement.X64.proverData)[i]? = some r →
       (ProverAsm.Statement.X64.relroRegions ProverAsm.Statement.X64.proverData)[j]? = some r' → i < j →
       Apart r.1 r.2 r'.1 r'.2 := by
     intro i j r r' hi hj hij
