@@ -126,7 +126,8 @@ def EmptyTableAt [Kraken.Labels] (d : DataMem) : Prop :=
   WordAt d t 8 g.toNat ∧ BytesAt d (t + 8#64) (List.replicate 24 0) ∧
     BytesAt d g (List.replicate 16 0xFF) ∧ g.toNat % 16 = 0
 
-/-- The read-only regions of `StartStatics` besides `Program::new`'s. -/
+/-- The read-only regions of `StartStatics` besides `Program::new`'s; the last, `KEYS`' `tls_index`,
+which `RandomState::new`'s keys read through. -/
 def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
     ((Kraken.label! ".LJTI18_1").toBitVec, 64),
@@ -135,7 +136,8 @@ def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
     ((Kraken.label! utf8WidthLabel).toBitVec, 256), ((Kraken.label! emptyTableLabel).toBitVec, 32),
     ((Kraken.label! emptyGroupLabel).toBitVec, 16)] ++
   ProgramNew.jumpTables.map (fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ++
-  HashTable.poolRegions (rehashPools ++ insertPools ++ decodeHintPools)
+  HashTable.poolRegions (rehashPools ++ insertPools ++ decodeHintPools) ++
+  [(addrOf keysTlsIndexLabel, 16)]
 
 /-- Memory `d'` agrees with `d` on the regions `rs`. -/
 def AgreeOn (d d' : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=

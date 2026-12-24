@@ -204,12 +204,12 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   randomState : RandomStateSpec rt S SM tb
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
-  decodeHint : DecodeHintSpec rt S
-  stringOf : StringOfSpec rt S
+  decodeHint : DecodeHintSpecH rt S
+  stringOf : StringOfSpecH rt S
   extend : ExtendLimbsSpec rt S
-  pushRHint : PushMutSpec ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S
-  pushCol : PushMutSpec ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 rt S
-  pushElem : PushMutSpec ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S
+  pushRHint : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S
+  pushCol : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 rt S
+  pushElem : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S
   optRHintVecDrop : OptRHintVecDropSpec rt S
   rhintVecDrop : RHintVecDropSpec rt S
   f192VecVecDrop : F192VecVecDropSpec rt S
@@ -276,7 +276,8 @@ def AreasW (c : SC) (g : Nat → BitVec 64) : Prop :=
 instructions `prog` and the count of lists `lists` (`checkPcs`'s), `start` leads to phase F's loop
 head on the empty map (`leads_group`), fewer than `2 ^ 32` instructions (the map's keys are `u32`); the names', the instructions' and the table's blocks
 `start`'s; the hint map an empty table (the static one, or one `reserve_rehash` grew) with room for
-`lists` entries, under the keys at `640(%rsp)`; the areas' words. -/
+`lists` entries, under the keys at `640(%rsp)`, its control bytes the static group when it is
+the empty singleton; the areas' words. -/
 def PGroup (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (names : List String) (prog : List Op) (lists : Nat)
     (t : RawTable UInt32 VecWords),
@@ -285,6 +286,7 @@ def PGroup (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     SBase c (nameOpBlocks g ++ block 32 (g 44) t.mask) d ∧
     NamesVec c d.dmem g names ∧ OpsVec d.dmem g prog ∧
     RawTableAtBy 32 hintE d.dmem c.mapA (g 44) t ∧ t.Rep (c.H (g 48) (g 49)) (fun _ ↦ none) ∧
+    (t.mask = 0 → g 44 = (Kraken.label! emptyGroupLabel).toBitVec) ∧
     lists ≤ t.growth ∧ AreasW c g
 
 /-- **The hint map at `a` holds the entries `byPc`** (its table at `a`, `RandomState`'s keys at

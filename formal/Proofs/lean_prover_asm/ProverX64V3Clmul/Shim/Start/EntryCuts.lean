@@ -123,9 +123,9 @@ the bytes left checked, to `c56`.
 -/
 
 /-- The callee-saved registers of phases B and C: the instructions' count and pointer, the hint
-records' count and pointer. -/
+records' count and pointer, the arm sizes' count (`group` reads it in R14). -/
 def bRegs : List (Reg64 × Sym) :=
-  [(.rbp, .var 100), (.r13, .var 101), (.rbx, .var 102), (.r12, .var 103)]
+  [(.rbp, .var 100), (.r13, .var 101), (.rbx, .var 102), (.r12, .var 103), (.r14, .var 104)]
 
 /-- The streams' and values' words and the arm sizes' slice, as `a39` holds them. -/
 def bW : List Write :=
@@ -188,6 +188,135 @@ def c56 : Cut2 :=
 `u8R`. -/
 def cutsB : List Nat := [193, 199, 215, 321, 594, 595, 611, 623]
 
+
+
+/-! ## Phase C: the instructions
+
+From `c56`: `vec_with::<Op>` for the instructions' count (RBP), its result at `16(%rsp)` (`vR`, ghosts
+`120` to `122`): `ALLOC_FAILED` to `errNames`; else the `Vec<Op>` copied to `144(%rsp)` (the pointer
+and length by the 12-byte copy, `Shim/Start/Copy12.lean`), no instruction to `c63`, else the loop's
+head `l59` (`.LBB19_59`): record `j` (R13, ghost 123), the bytes left `96 (n - j)` (RAX, 124), the
+`Vec`'s capacity word (ghost `33`), its pointer's and length's bytes (ghosts `34`, `35`) facts of the
+cut's (the 12-byte copy's pieces, which no word check reads). `decode_op` returns at `dR` (262) its
+48-byte result at `16(%rsp)` (ghosts `125` to `130`): the error to `errOps` (`.LBB19_60`,
+`.LBB19_61`); else, room for the `Op` (`grow_one` dead: `j` < the capacity), its bytes copied into
+the frame, to `x80` (`.LBB19_80`, 235): the `Op` stored at slot `j` (region 6), `j + 1`, to `l59` or
+past the last record to `c63` (`.LBB19_63`, 283).
+-/
+
+/-- **After `vec_with::<Op>`** (219): its result's three words at `16(%rsp)`. -/
+def vR : Cut2 :=
+  mk 219 bRegs (bW ++ namesW ++ [slotW 16 (.var 120), slotW 24 (.var 121), slotW 32 (.var 122)])
+
+/-- The `Vec<Op>`'s capacity and length words. -/
+def opsCL : List Write := [slotW 144 (.var 33), slotW 160 (.var 35)]
+
+/-- **The instructions' loop head** (`.LBB19_59`, 256): record `j` at R13, the bytes left at RAX;
+the `Vec`'s capacity word; `decode_op` returns to `262`. -/
+def l59 : Cut2 :=
+  mk 256 [(.r13, .var 123), (.rbx, .var 102), (.r12, .var 103), (.r14, .var 104), (.rax, .var 124)]
+    (bW ++ namesW ++ [slotW 144 (.var 33)]) (ret := 262)
+
+/-- `decode_op`'s result's six words at `16(%rsp)`. -/
+def resW : List Write :=
+  [slotW 16 (.var 125), slotW 24 (.var 126), slotW 32 (.var 127), slotW 40 (.var 128),
+    slotW 48 (.var 129), slotW 56 (.var 130)]
+
+/-- **After `decode_op`** (262): its result at `16(%rsp)`, the bytes left at `208(%rsp)`;
+`grow_one::<Op>` returns to `282`. -/
+def dR : Cut2 :=
+  mk 262 [(.r13, .var 123), (.rbx, .var 102), (.r12, .var 103), (.r14, .var 104)]
+    (bW ++ namesW ++ opsCL ++ [slotW 208 (.var 124)] ++ resW) (ret := 282)
+
+/-- `48 j` as `.LBB19_80` computes it from the length `j` (R15): `(j + 2 j) << 4`. -/
+def off48 : Sym := .bin .shl .W64 (.bin .add .W64 (.var 35) (.bin .mul .W64 (.var 35) (.lit 2))) (.lit 4)
+
+/-- The `Op`'s bytes as `dR`'s walk copies them into the frame: byte `0` in RBP, bytes `1`, `2` at
+`12(%rsp)`, `3` at `14(%rsp)`, `4` to `7` at `64(%rsp)`, `8` to `47` at `432(%rsp)`. -/
+def opCopyW : List Write :=
+  [⟨0, slot 12, 2, .un .trunc .W16 (.un (.zext .W16) .W32 (.un (.bytes 1 2) .W64 (.var 125)))⟩,
+    ⟨0, slot 14, 1, .un .trunc .W8 (.un (.zext .W8) .W32 (.un (.bytes 3 1) .W64 (.var 125)))⟩,
+    ⟨0, slot 64, 4, .un (.bytes 4 4) .W64 (.var 125)⟩, slotW 432 (.var 126), slotW 440 (.var 127),
+    slotW 448 (.var 128), slotW 456 (.var 129), slotW 464 (.var 130)]
+
+/-- **The `Op` to store** (`.LBB19_80`, 235): its bytes in RBP and the frame (`opCopyW`), the
+length at R15; slot `j` of the `Vec<Op>`'s buffer (region 6, ghost 131, born). -/
+def x80 : Cut2 :=
+  mk 235 [(.r13, .var 123), (.rbx, .var 102), (.r12, .var 103), (.r14, .var 104),
+      (.rbp, .un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var 125))), (.r15, .var 35)]
+    (bW ++ namesW ++ opsCL ++ [slotW 208 (.var 124)] ++ resW ++ opCopyW) [(131, 48)]
+    (aliases := [(.bin .add .W64 (.var 34) off48, 6, 0)]) (born := [6])
+
+/-- **The instructions decoded** (`.LBB19_63`, 283): the `Vec`'s capacity word, its pointer's and
+length's bytes facts of the cut's, as at `l59`. -/
+def c63 : Cut2 :=
+  mk 283 [(.rbx, .var 102), (.r12, .var 103), (.r14, .var 104)] (bW ++ namesW ++ [slotW 144 (.var 33)])
+
+/-- Phase C's cuts: the failures (`errNames` 193, `errOps` 574), `vR`, `x80`, `l59`, `dR`, `c63`. -/
+def cutsC : List Nat := [193, 219, 235, 256, 262, 283, 574]
+
+/-! ## Phases D and E: the `pc`s' check, the hint map
+
+From `c63`: no hint record to `e65` (`.LBB19_65`, 327) with no list; else record `0`'s `pc`
+checked against the instructions' count (RAX, the `Vec`'s length at `160(%rsp)`), the status `1`
+in R15 for a failure (to `errOps`); one record to `e65` with one list, else the loop's head `d73`
+(`.LBB19_73`, 296): record `i`'s `pc` (at `88 i` past R12) checked below the count and not below
+the last one's (RCX), a new list counted where it differs, past the last record to `e65`.
+
+From `e65`: `RandomState::new`'s keys (`kR`, 330), the empty table and the keys stored at
+`608(%rsp)`; no list to `group`, else `reserve_rehash` for the lists (`rR`, 758): its failure to
+`errMap` with `ALLOC_FAILED`, else to `group`.
+
+| ghost | value | where |
+| --- | --- | --- |
+| 140 | the lists counted | R13 |
+| 141, 142 | `88 i`, `88 n` | RSI, RDX |
+| 143 | the last record's `pc` | RCX |
+| 144, 145 | `RandomState`'s keys | RAX, RDX (`640`, `648(%rsp)`) |
+| 146 | `reserve_rehash`'s result | RAX |
+| 147 | the record's first word (region 6) | |
+-/
+
+/-- The registers of phases D and E: the hint records' count and pointer, the arm sizes' count. -/
+def dRegs : List (Reg64 × Sym) := [(.rbx, .var 102), (.r12, .var 103), (.r14, .var 104)]
+
+/-- **Record `0`'s `pc` to check** (286): the record's first word, region 6 (ghost 147). -/
+def d0 : Cut2 :=
+  mk 286 dRegs (bW ++ namesW ++ [slotW 144 (.var 33)]) [(147, 8)] (aliases := [(.var 103, 6, 0)])
+    (ro := [6])
+
+/-- **The `pc`s' loop head** (`.LBB19_73`, 296): record `i`'s first word, region 6 (ghost 147). -/
+def d73 : Cut2 :=
+  mk 296 (dRegs ++ [(.r13, .var 140), (.rsi, .var 141), (.rdx, .var 142), (.rax, .var 35),
+      (.rcx, .var 143), (.r15, .lit 1)]) (bW ++ namesW ++ [slotW 144 (.var 33)]) [(147, 8)]
+    (aliases := [(.bin .add .W64 (.var 103) (.var 141), 6, 0)]) (ro := [6])
+
+/-- **The `pc`s checked** (`.LBB19_65`, 327): the lists counted; `RandomState::new`'s keys return
+to `330`. -/
+def e65 : Cut2 :=
+  mk 327 (dRegs ++ [(.r13, .var 140)]) (bW ++ namesW ++ [slotW 144 (.var 33)]) (ret := 330)
+
+/-- **After `RandomState::new`'s keys** (330): the keys in RAX and RDX; `reserve_rehash` returns to
+`758`. -/
+def kR : Cut2 :=
+  mk 330 (dRegs ++ [(.r13, .var 140), (.rax, .var 144), (.rdx, .var 145)])
+    (bW ++ namesW ++ [slotW 144 (.var 33)])
+
+/-- **The map to reserve** (`.LBB19_67`, 751): the lists counted (some), the keys, the empty table
+and the keys stored at `608(%rsp)`; `reserve_rehash` returns to `758`. -/
+def r67 : Cut2 :=
+  mk 751 (dRegs ++ [(.r13, .var 140), (.rax, .var 144), (.rdx, .var 145)])
+    (bW ++ namesW ++ [slotW 144 (.var 33), ⟨0, slot 608, 8, .label emptyGroupLabel⟩,
+      ⟨0, slot 616, 8, .lit 0⟩, ⟨0, slot 624, 8, .lit 0⟩, ⟨0, slot 632, 8, .lit 0⟩,
+      slotW 640 (.var 144), slotW 648 (.var 145)]) (ret := 758)
+
+/-- **After `reserve_rehash`** (758): its result in RAX, the table's words, the keys. -/
+def rR : Cut2 :=
+  mk 758 (dRegs ++ [(.rax, .var 146)]) (bW ++ namesW ++ [slotW 144 (.var 33)] ++ mapW)
+
+/-- Phases D and E's cuts: the failures (`errMap` 570, `errOps` 574), `c63`, `d0`, `d73`, `e65`, `kR`,
+`r67`, `rR`, `group` (337). -/
+def cutsDE : List Nat := [283, 286, 296, 327, 330, 337, 570, 574, 751, 758]
 
 end
 
