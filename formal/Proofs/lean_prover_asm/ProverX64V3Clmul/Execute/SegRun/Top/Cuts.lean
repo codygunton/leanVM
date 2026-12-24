@@ -53,7 +53,9 @@ open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Execute.SegRun (SegDone slot OutAt OutHdrs mergedSeg mergeMems MemAt PredAt ArgsAt
-  RunAt outBytes ErrAt ErrIs)
+  RunAt outBytes ErrAt ErrIs WalkKit)
+open ProverAsm.Runtime (SegFixupsAt)
+open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel emptyGroupLabel seedsPoolLabel)
 open ProverAsm.Statement.RawVec
 
 @[expose] public section
@@ -64,6 +66,8 @@ open ProverAsm.Statement.RawVec
 entry and the code's place `k`. -/
 structure Ctx where
   K : MemWalkKit
+  /-- The segment workers' kit (`WorkerSpec`'s): what an output's blocks hold (`Heap`). -/
+  KS : WalkKit GPow
   E : DispatchEnv
   rt : Runtime
   S : Nat
@@ -186,12 +190,53 @@ structure HeadSlots [Kraken.Labels] (c : Ctx) (it : BitVec 64) (d : DataMem) : P
   anon : WordAt d (c.R + 432#64) 8
     (addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331").toNat
 
-/-- **The plan marks only long streams** (`may_be_loop`, `planNew`'s `mark`): a stream a pc marks
-has more than `FIRST + 2 MIN_ITERATIONS` entries, so the code's unchecked `n - 1 - FIRST` and
-`n - 3` are the model's. -/
-def MarksLong (plan : Plan) (s : WalkState GPow) : Prop :=
-  ∀ pc l st, plan.lists pc = some l → l.mark = some st →
-    ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen s st) = true
+/-! ## The environment the calls need -/
+
+/-- The `Mem` with the placeholder `GPow::new(0)` for its g-power table: what the `Mem` holds while
+the segments run and merge (`dispatch` takes the table out, `segments.rs:298`). -/
+def gless (m : Mem GPow) : Mem GPow := { m with g := GPow.new 0 }
+
+/-- `n` bytes at `a` that the call's callees read: data memory, not wrapping, off the call's
+stack and none of them the runtime's. -/
+def Area [Host] (c : Ctx) (σ : RtState) (d : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
+  Mapped d a n ∧ NoWrap a n ∧
+    (∀ i < n, ¬ scratchRet (c.virt d) (c.S + segRunFrame) (a + BitVec.ofNat 64 i)) ∧
+    ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
+
+/-- **The environment of `segments::run`'s callees**, the runtime at `σ`, `TABLE` at `tb`, memory
+`d`: `SegRunPre`'s facts that are about no object's contents (the plan shared, the shared reads,
+the jump tables, the module's constants and read-only data, `TABLE`, the error strings, the GOT
+slots), on the entry's machine with memory `d`. -/
+structure RunEnv [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
+  shared : ∃ ph, c.K.Shared d c.pl c.plan c.prog ph ∧ WordAt d (c.ma + 728#64) 8 ph.program.toNat
+  readsOk : ∀ p, c.K.reads p → (d.get? p).isSome ∧ ¬ σ.own p ∧
+    ¬ scratchRet (c.virt d) (c.S + segRunFrame) p ∧ ¬ TableMem tb p
+  jt : ∀ k, Placed ExecuteMem.code k → JtAt d k
+  wconsts : WalkConsts d
+  roTable : OffTable tb roData
+  constsTable : OffTable tb constRegs
+  ro : ∀ r ∈ roData, Area c σ d r.1 r.2
+  consts : HintsConsts σ (c.virt d) (c.S + segRunFrame) ∧ VtableAt d ∧
+    VtableOffStack σ (c.virt d) (c.S + segRunFrame) ∧ ConstsOffTable
+  table : DlogTableAt σ d tb ∧ TableOffStack (c.virt d) (c.S + segRunFrame) ∧
+    TableBlocksOffStack tb (c.virt d) (c.S + segRunFrame)
+  errConsts : ErrConstsAt σ (c.virt d) (c.S + segRunFrame) ∧ OffTable tb errConstRegions
+
+/-- **What `Prediction::args`' calls need beyond their registers** (`ArgsPre`'s `table`,
+`tableWords`, `consts`, `groupPool`): hashbrown's `RawTable::NEW` and the 16-byte constants, in
+place, off the stack, none of them the runtime's. -/
+structure ArgsEnv [Host] (c : Ctx) (σ : RtState) (d : DataMem) : Prop where
+  table : Area c σ d (addrOf emptyTableLabel) 32
+  tableWords : WordAt d (addrOf emptyTableLabel) 8 (addrOf emptyGroupLabel).toNat ∧
+    ∀ i < 3, WordAt d (addrOf emptyTableLabel + BitVec.ofNat 64 (8 * (i + 1))) 8 0
+  consts : ∀ q ∈ argsConsts, Area c σ d (addrOf q.1) 16 ∧ BytesAt d (addrOf q.1) q.2 ∧
+    (addrOf q.1).toNat % 16 = 0
+  groupPool : Apart (addrOf emptyGroupLabel) 16 (addrOf seedsPoolLabel) 16
+
+/-- **The prediction's arguments fit** `Prediction::args`' `u32` cells at every bound, without
+two at one offset (`ArgsPre`'s `nodup`, `fits`). -/
+def ArgsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
+  (p.args.map (·.1)).Nodup ∧ ∀ b ∈ bs, ∀ a ∈ p.args, (p.start b).fp + a.1 < 2 ^ 32
 
 /-! ## The cuts -/
 
@@ -206,7 +251,6 @@ structure Head [Host] (c : Ctx) (s : WalkState GPow)
   pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads s (c.es0 ++ es') bl tb
     (c.virt st.data.dmem)
   slots : ∃ it, HeadSlots c it st.data.dmem
-  marks : MarksLong c.plan s
   cont : Cont c s
 
 /-- **`Again` (1589 and 4753)**: `continue 'loops` with `Head`'s facts at `s`, and `frame1`'s
@@ -315,34 +359,65 @@ def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
 
 /-- **`MergeHead j` (2241, `.LBB485_319`)**: the merge of output `j` next. The segments ran
 (`RunSegs` to `some (s', gs)`, `L` of them) and the first `j` merged (`mergeAll` of `gs.take j` to
-`some w`); the `Mem` at `ma` holds `w`'s but its table (`MemAt`, `GPow::new(0)` in its place), the
+`some w`); the `Mem` at `ma` holds `w`'s with the placeholder table (`MemHeld` of `gless`), the
 `Run` at `ra` holds `w`'s; outputs below `j` are merged (`mergedSeg`), the rest as they ran, each
-with its fixups (`SegFixupsAt`); the frame's merge words (`24` base, `104` end, `16` and `72` `L`,
-`112`/`80` the bounds, `424` `L`, `240` `j`, `176` output `j`). -/
+owning its blocks `obl i` (`KS.Heap`) and holding its fixups (`SegFixupsAt`, of the overlay of its
+`OutAt`); the merge's frame words (`24` the outputs' base, `104` their end, `16`, `72`, `424` `L`,
+`240` `j`, `176` output `j`; the prediction at `328`, its copies at `480`, `256`, `224`, `312`,
+`952`, `248`, `896`, `696`, `700`, `692`; the bounds at `112`, `80`); the callees' environment
+(`RunEnv`, `ArgsEnv`). -/
 structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   base : Base c 2241 σ (bl ++ own) tb st
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   slots : ∃ it, HeadSlots c it st.data.dmem
-  model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (ob : BitVec 64),
+  env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
+  fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)
+  pred : ∃ hc hd ha, PredAt st.data.dmem (c.R + 328#64) hc hd p ∧
+    ArgsAt st.data.dmem (c.R + 384#64) ha p.args ∧
+    hc.block 8 ⊆ own ∧ hd.block 8 ⊆ own ∧ ha.block 48 ⊆ own ∧
+    WordAt st.data.dmem (c.R + 480#64) 8 hc.ptr.toNat ∧ WordAt st.data.dmem (c.R + 256#64) 8 hd.ptr.toNat
+  setup : let nn := min p.at2.cursors.length p.dcur.length
+    nn < 2 ^ 60 ∧ WordAt st.data.dmem (c.R + 224#64) 8 nn ∧
+    WordAt st.data.dmem (c.R + 312#64) 8 (8 * nn) ∧
+    WordAt st.data.dmem (c.R + 952#64) 8 (nn &&& 1152921504606846968) ∧
+    WordAt st.data.dmem (c.R + 248#64) 8 ((8 * nn) &&& 9223372036854775744) ∧
+    WordAt st.data.dmem (c.R + 896#64) 4 p.at2.fp ∧ WordAt st.data.dmem (c.R + 696#64) 4 p.at2.nextFree ∧
+    WordAt st.data.dmem (c.R + 700#64) 4 p.stride ∧ WordAt st.data.dmem (c.R + 692#64) 4 p.dnf
+  bounds : ∃ bp : BitVec 64,
+    WordAt st.data.dmem (c.R + 112#64) 8 bp.toNat ∧
+    WordAt st.data.dmem (c.R + 80#64) 8 (segmentCount n c.threads + 1) ∧
+    (∀ i < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * i)) 8
+      ((Pass.bs n c.threads).getD i 0)) ∧
+    (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
+    WordAt st.data.dmem (c.R + 424#64) 8 (segmentCount n c.threads) ∧
+    WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
+  model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (ob : BitVec 64)
+      (obl : Nat → List Region),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
-    gs.length = segmentCount n c.threads ∧ j ≤ gs.length ∧
+    gs.length = segmentCount n c.threads ∧ j < gs.length ∧
     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s'
       (gs.take j) = some w ∧
-    Fits w.1 w.2.1 (gs.drop j) ∧ StartsFit p (Pass.bs n c.threads) ∧
-    (∃ h pg ctrl tt, MemAt st.data.dmem c.ma h pg ctrl tt w.1) ∧
+    Fits w.1 w.2.1 (gs.drop j) ∧
+    (∃ hm, WalkMem.MemHeld σ st.data.dmem c.ma hm (gless w.1) tb ∧ hm.blocks (gless w.1) ⊆ bl) ∧
     (∃ hs es hc pcs, RunAt st.data.dmem c.ra hs es hc pcs w.2.1) ∧
-    (∀ i g, gs[i]? = some g → ∃ x : OutHdrs, OutAt st.data.dmem (slot ob i) x
-      (if i < j then (g.1, mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads)
+    (∀ i (g : SegOut), gs[i]? = some g →
+      let g' : SegOut := if i < j then (g.1, mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads)
         ((Pass.bs n c.threads).length - 1) 0 s' gs).getD i s'.1) g
-        (Nat.beq (i + 1) gs.length), g.2.2) else g)) ∧
+        (Nat.beq (i + 1) gs.length), g.2.2) else g
+      (∃ x : OutHdrs, OutAt st.data.dmem (slot ob i) x g') ∧
+      c.KS.Heap st.data.dmem (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1
+        g'.2.2 (obl i) ∧
+      ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx) ∧
+    (ob, outBytes * gs.length) ∈ own ∧ (∀ i < gs.length, obl i ⊆ own) ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧
     WordAt st.data.dmem (c.R + 240#64) 8 j ∧
     WordAt st.data.dmem (c.R + 176#64) 8 (slot ob j).toNat
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  disj : Disjoint (bl ++ own)
 
 /-- **The dispatch failed** (`Dispatch … none`): a segment's walk did not stop where it should
 (`RunSegs` to `none`), or a merge's check failed (`mergeAll` to `none`). -/

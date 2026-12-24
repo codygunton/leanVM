@@ -179,13 +179,16 @@ section Cut
 
 variable {T : Type} [GPowTable T] [SharedGPowTable T]
 
-/-- **Segment `g`'s overlay after its merge** into memory `m` (`segments.rs:399-403`): each
-overlay cell's `delta` is what memory's count is past the count the segment found, but in the
-next segment's first frame (`held`), which the merge skips. -/
+/-- **Segment `g` after its merge** into memory `m` (`segments.rs:399-411`): each overlay cell's
+`delta` is what memory's count is past the count the segment found, but in the next segment's
+first frame (`held`), which the merge skips; its links taken into memory (`mem::take`, which
+leaves `RawTable::NEW`). -/
 def mergedSeg (m : Mem T) (g : SegOut) (last : Bool) : Segment :=
   let held := if last then (0, 0) else g.2.1.next
-  { g.2.1 with overlay := fun c ↦ (g.2.1.overlay c).map fun o ↦
-      if inRange held c then o else { o with delta := (memCell m c).count - o.init } }
+  { g.2.1 with
+    overlay := fun c ↦ (g.2.1.overlay c).map fun o ↦
+      if inRange held c then o else { o with delta := (memCell m c).count - o.init }
+    links := fun _ ↦ [] }
 
 /-- The memories the merges start from: `ms[0]` the shared memory after the segments, `ms[c+1]`
 the memory after merging segment `c`. -/
