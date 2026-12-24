@@ -698,17 +698,17 @@ end
 
 public section
 
-theorem code_1780 : WitnessProve.code[1780]? = some (divbDir .rdx) := by heavy_decide
-theorem code_1953 : WitnessProve.code[1953]? = some (divbDir .rdx) := by heavy_decide
+theorem code_1780 : WitnessProve.code[1780]? = some (divbDir .rdx) := by decide +kernel
+theorem code_1953 : WitnessProve.code[1953]? = some (divbDir .rdx) := by decide +kernel
 
 theorem e1781 [Kraken.Labels] : edgeOkF 18 [] c1780 c1781 8 (afterDivb c1780.S 100) [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e1781_cov [Kraken.Labels] : (c1780.dirty ++ []).all (covered [] [] c1780 c1781) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1954 [Kraken.Labels] : edgeOkF 18 [] c1953 c1954 8 (afterDivb c1953.S 102) [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e1954_cov [Kraken.Labels] : (c1953.dirty ++ []).all (covered [] [] c1953 c1954) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
