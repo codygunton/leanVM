@@ -26,6 +26,9 @@ those bytes (`Safe`, `apart_of_fresh`).
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt not_isNone_of_isSome isNone_of_kept)
 open ProverX64V3Clmul.Hints (TableMem inRange_off0 tableLabel tableBytes)

@@ -18,6 +18,9 @@ The model's reads and bumps against `cntBump`, the counts a row's reads take (`R
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
+
 open ProverAsm.Model.Execute (Mem Run Plan Op runOp OkP okP_bind okP_any okP_pure okP_throw
   GPowTable)
 open LeanVM.Semantics (KeccakState)

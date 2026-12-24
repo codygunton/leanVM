@@ -2,7 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import Bridge.ProverAsm.Statement.Runtime.Basic
-public import ProverAsm.Model.Trace.Equiv
+public import ProverAsm.Model.Trace.Counts
 
 /-!
 # `walk`'s rows in memory (x86-64)
@@ -61,7 +61,9 @@ def RowSetAt (d : DataMem) (a : BitVec 64) (rh : List RowsHdr) : Prop :=
 
 /-! ## A step's row -/
 
-open ProverAsm.Model.Trace (Emit rowCells)
+open ProverAsm.Model.Trace (Emit)
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
 open LeanVM.Semantics (LeanIsaInstruction)
 
 /-- The table a step's instruction pushes its row on, in the `RowSet`'s order. -/
@@ -72,12 +74,6 @@ def tableOf : LeanIsaInstruction → Nat
   | .deref .. => 3
   | .jump .. => 4
   | .keccak .. => 5
-
-/-- The access counts a step's row holds: three, `SET`'s one, `KECCAK`'s `rowCells`. -/
-def countsOf : LeanIsaInstruction → Nat
-  | .setConstant .. => 1
-  | .keccak .. => rowCells
-  | _ => 3
 
 /-- **A step's row's fields**, `(offset, bytes, value)`, the step `e` with access counts `cs` and
 bytecode count `br`, in rustc's layout: `Xrow`, `Drow`, `Jrow` (24 bytes) and `Srow` (16) `pc`, `fp`,
@@ -92,50 +88,6 @@ def rowFields (e : Emit) (cs : List Nat) (br : Nat) : List (Nat × Nat × Nat) :
   | _ =>
     [(0, 4, e.pc.toNat), (4, 4, e.fp.toNat)] ++
       (List.range cs.length).map (fun i ↦ (8 + 4 * i, 4, cs.getD i 0)) ++ [(8 + 4 * cs.length, 4, br)]
-
-/-! ## A step's row's counts -/
-
-/-- The cells' access counts after the steps `es`: the times each cell is among their reads. -/
-def esCnt (es : List Emit) (c : Nat) : Nat := (es.flatMap (·.cells)).count c
-
-/-- The pcs' execution counts after the steps `es`. -/
-def esBc (es : List Emit) (i : Nat) : Nat := es.countP (·.pc.toNat = i)
-
-/-- The counts `mc` with the cell `c`'s one more. -/
-def cntBump (mc : Nat → Nat) (c : Nat) : Nat → Nat := fun i ↦ if i = c then mc c + 1 else mc i
-
-/-- The access counts of reads of `cells` from the counts `mc`, in order (`Trace.readCounts` over
-`Nat`): each read gets its cell's count, which then advances. -/
-def readCountsN : List Nat → (Nat → Nat) → List Nat
-  | [], _ => []
-  | c :: cs, mc => mc c :: readCountsN cs (cntBump mc c)
-
-/-- **A step's row's access counts**, from the cells' counts `mc` before it: its reads'
-(`readCountsN`), `countsOf` of them, zero past the reads (as `Trace.Rec.step`'s `k j`). -/
-def rowCounts (e : Emit) (mc : Nat → Nat) : List Nat :=
-  (List.range (countsOf e.ins)).map fun j ↦ (readCountsN e.cells mc).getD j 0
-
-theorem rowCounts_length (e : Emit) (mc : Nat → Nat) : (rowCounts e mc).length = countsOf e.ins := by
-  simp [rowCounts]
-
-theorem esCnt_append (es : List Emit) (e : Emit) (c : Nat) :
-    esCnt (es ++ [e]) c = esCnt es c + e.cells.count c := by
-  simp [esCnt, List.flatMap_append, List.count_append]
-
-theorem esBc_append (es : List Emit) (e : Emit) (i : Nat) :
-    esBc (es ++ [e]) i = esBc es i + if e.pc.toNat = i then 1 else 0 := by
-  simp only [esBc, List.countP_append, List.countP_singleton, decide_eq_true_eq]
-
-/-- A step reading one cell `a` (`SET`): its count. -/
-theorem rowCounts_one {e : Emit} {a : Nat} (h1 : countsOf e.ins = 1) (hc : e.cells = [a])
-    (mc : Nat → Nat) : rowCounts e mc = [mc a] := by
-  simp [rowCounts, h1, hc, readCountsN]
-
-/-- A step reading three cells `a`, `b`, `c'`: each's count, after the reads before it. -/
-theorem rowCounts_three {e : Emit} {a b c' : Nat} (h3 : countsOf e.ins = 3)
-    (hc : e.cells = [a, b, c']) (mc : Nat → Nat) :
-    rowCounts e mc = [mc a, cntBump mc a b, cntBump (cntBump mc a) b c'] := by
-  simp [rowCounts, h3, hc, readCountsN, List.range_succ]
 
 /-- Table `j`'s shape in `rh`. -/
 def tableHdr (rh : List RowsHdr) (j : Nat) : RowsHdr := rh.getD j ⟨⟨0, 8⟩, []⟩
