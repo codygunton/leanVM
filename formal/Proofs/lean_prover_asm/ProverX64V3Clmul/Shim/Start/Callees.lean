@@ -219,10 +219,11 @@ def HintsInsertSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`string_of(out, ptr, len)`'s contract** (RDI, RSI, RDX) on the bytes `bs` at RSI: the frame's
 precondition with `out` (24 bytes); the bytes data memory, off the stack and the runtime's memory.
-After: memory changed in `out` (`RtPost`), the runtime giving nothing; `out` the status
+After: the hole left alone (`HoleKept`, decision 11); memory changed in `out` (`RtPost`), the
+runtime giving nothing; `out` the status
 `ALLOC_FAILED` (word `0` all ones, the `u32` `4` at `8`, the live blocks unchanged), or the `String`
-of `bs`: capacity and length `len`, its bytes `bs` in a new block of `len` bytes (none, the pointer
-`1`, for `len = 0`). -/
+of `bs`: capacity and length `len` (below `2 ^ 63`), its bytes `bs` in a new block of `len` bytes at a
+nonzero address (none, the pointer `1`, for `len = 0`). -/
 def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (bs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel)
     (fun m ↦ Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) bs ∧
@@ -230,12 +231,12 @@ def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       ∀ i < bs.length, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧
         ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i))
     (fun m m' ↦ let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
-      m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
+      m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
         ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧ u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
             σ'.live = σ.live) ∨
           (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
             ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-              (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
+              (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
                 BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))))
 
 /-- **`string_of`'s contract with the hole left alone**: `StringOfSpec`'s, and `HoleKept` (decision

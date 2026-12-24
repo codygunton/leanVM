@@ -19,7 +19,8 @@ returns `out`, or `0` when `posix_memalign` fails.
 library's contracts, `MallocSpec` with the same stack and `PosixMemalignSpec` with 16 bytes less
 (the pushed slot and the return address). `malloc`'s block is aligned to each power of two up to
 `16` and at most the size (`MallocAligned`), so to `align`; `posix_memalign`'s to `max(align, 8)`,
-a multiple of `align`.
+a multiple of `align`. Both callees take the size unchanged, so `RustAllocSpec`'s `0 < size` is
+their positive size.
 
 The proof follows `FinishGrow.lean`: the cuts `entry` (the frame of 16 bytes, the GOT slots of
 `malloc` and `posix_memalign`) and `post`, after the call of `posix_memalign`.
@@ -431,12 +432,12 @@ def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : 
     Prop :=
   rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
 
-/-- After `posix_memalign`: DF clear, the runtime at some `σ1`; RAX's low half (ghost 20) is `0`
-and `out` (ghost 21) a block of `size` bytes handed out, aligned to `align` and live, or it is not
-`0` and the live blocks are as they were. -/
+/-- After `posix_memalign`: DF clear, the hole as at the entry, the runtime at some `σ1`; RAX's low
+half (ghost 20) is `0` and `out` (ghost 21) a block of `size` bytes handed out, aligned to `align`
+and live, or it is not `0` and the live blocks are as they were. -/
 def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
     (((g 20).setWidth 32 = 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (reg m0 .rdi).toNat ∧
         (g 21).toNat % (reg m0 .rsi).toNat = 0 ∧
         σ1.live = (g 21, (reg m0 .rdi).toNat) :: σ0.live) ∨
@@ -452,9 +453,9 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : Machi
 theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 64} {n : Nat}
     {A A' : BitVec 64 → Prop} (hd : d.dmem = m.dmem) (hr : rspOf d = rspOf m) (hs : Saved m d)
     (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A) : Allocated rt S σ σ' m m' p n A' := by
-  obtain ⟨⟨hsv, hinv, hla, hso, hown, hgs⟩, hres⟩ := h
+  obtain ⟨⟨hsv, hinv, hla, hso, hown, hgs⟩, hres, hhk⟩ := h
   have hsc : scratch d S = scratch m S := ProverX64V3Clmul.Runtime.scratch_congr hr
-  refine ⟨⟨hs.trans hsv, hinv, hla, ?_, ?_, hgs⟩, ?_⟩
+  refine ⟨⟨hs.trans hsv, hinv, hla, ?_, ?_, hgs⟩, ?_, fun p hp hn => hhk p hp (by rw [hd]; exact hn)⟩
   · rw [hd, hsc] at hso
     exact hso
   · rw [hd] at hown
@@ -474,7 +475,7 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
     (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
-  obtain ⟨hdf, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hcase⟩ := hA.p
   have hS0 := hpre.1.1
   have hlo := rsp_sub (x := rspOf m0) hS0
   -- the return, either leaf: no write, the frame and the outer memory as `RtPost` allows
@@ -483,13 +484,15 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
       st'.pc = Int64.ofBitVec ((Sym.var 16).eval (post.envAt k g st.data)) →
       exitOk 16 post.toCut S' (.var 16) [] = true → S'.mem = [] →
       st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.df = false ∧
-        RtPost rt S σ0 σ1 (fun _ ↦ False) m0 st'.data ∧ Kept st.data.dmem st'.data.dmem := by
+        RtPost rt S σ0 σ1 (fun _ ↦ False) m0 st'.data ∧ Kept st.data.dmem st'.data.dmem ∧
+        HoleKept m0 st'.data := by
     intro S' st' hm hpc hok hmem
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
     have hk : Kept st.data.dmem st'.data.dmem := by rw [hd]; exact fun _ h => h
+    have hhk' : HoleKept m0 st'.data := fun p hp hn => by rw [hd]; exact hhk p hp hn
     refine ⟨h1, h2, hm.df.trans hdf, ⟨h3, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
-      h4.mono fun a h => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩, hk⟩
+      h4.mono fun a h => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩, hk, hhk'⟩
     · rcases h with h | h | h | h
       · exact .inr (.inl (inLim_scratch hS0 hS hreg (L := [(0, 0, 16)]) rfl
           (by simpa [post] using h)).1)
@@ -508,7 +511,7 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
   refine ⟨?_, ?_, trivial⟩
   · -- the failure: RAX `0`
     intro st' ⟨hm, hc, hpc⟩
-    obtain ⟨h1, h2, hdf', hpost, -⟩ := hret hm hpc (by decide +kernel) rfl
+    obtain ⟨h1, h2, hdf', hpost, -, hhk'⟩ := hret hm hpc (by decide +kernel) rfl
     have hz : cZ.eval (post.envAt k g st.data) = false := by
       have := hc.1
       simp only [SBool.eval, Bool.not_eq_true'] at this
@@ -517,10 +520,10 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
     have hrax : reg st'.data .rax = 0 := hm.regs .rax (.lit 0) rfl
     rcases hcase with ⟨h0, -⟩ | ⟨-, hl⟩
     · exact absurd h0 h20
-    exact .done _ ⟨h1, h2, ⟨σ1, hpost, .inl ⟨hrax, hl⟩⟩, hdf'⟩
+    exact .done _ ⟨h1, h2, ⟨σ1, hpost, .inl ⟨hrax, hl⟩, hhk'⟩, hdf'⟩
   · -- the block
     intro st' ⟨hm, hc, hpc⟩
-    obtain ⟨h1, h2, hdf', hpost, hk⟩ := hret hm hpc (by decide +kernel) rfl
+    obtain ⟨h1, h2, hdf', hpost, hk, hhk'⟩ := hret hm hpc (by decide +kernel) rfl
     have hz : cZ.eval (post.envAt k g st.data) = true := by
       have := hc.1
       simp only [SBool.eval, Bool.not_eq_false'] at this
@@ -529,7 +532,7 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
     have hrax : reg st'.data .rax = g 21 := hm.regs .rax (.var 21) rfl
     rcases hcase with ⟨-, hH, hal, hl⟩ | ⟨h0, -⟩
     · have hne : g 21 ≠ 0 := (hla1.2.2 _ (by rw [hl]; exact List.mem_cons_self ..)).2.2.1
-      refine .done _ ⟨h1, h2, ⟨σ1, hpost, .inr ⟨by rw [hrax]; exact hne, ?_, ?_, ?_⟩⟩, hdf'⟩
+      refine .done _ ⟨h1, h2, ⟨σ1, hpost, .inr ⟨by rw [hrax]; exact hne, ?_, ?_, ?_⟩, hhk'⟩, hdf'⟩
       · rw [hrax]
         exact ⟨fun i hi => hk _ (hH.1 i hi), hH.2.1, hH.2.2⟩
       · rw [hrax]; exact hal
@@ -539,7 +542,8 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
 /-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
 return after it. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
-    (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hdf : m0.df = false) {j : Nat}
+    (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
+    (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hS16 : 16 ≤ S := by omega
@@ -589,9 +593,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
     have hPre : (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
         RtPre rt Sp σ0 m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
           (∀ i < 8, ¬ σ0.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m Sp (out + BitVec.ofNat 64 i)) ∧
-          GotApart out 8 ∧ m.df = false) st1.data := by
+          GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false) st1.data := by
       refine ⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, hm.df.trans hdf⟩
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hpos, hm.df.trans hdf⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)
@@ -616,7 +620,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
       (lim := [(0, 0, 16)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 hA2 => post_step hp hpre hS16 hA2
-    rintro st2 ⟨⟨σ', hres⟩, hdf2⟩
+    rintro st2 ⟨⟨σ', hres, hhk2⟩, hdf2⟩
+    have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
+      (inLim_ent hpre hS16 hreg (L := [(0, 0, 16)]) rfl h).1
     have hpost : RtPost rt Sp σ0 σ' (InRange (reg st1.data .rdi) 8) st1.data st2.data := by
       rcases hres with ⟨-, q, h, -⟩ | ⟨-, h, -⟩
       · exact h
@@ -663,7 +669,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · -- `PostP`
-      refine ⟨hdf2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
+      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
       rw [hg20, hg21]
       rcases hres with ⟨h0, q, -, -, hw, hH, hal, hlv⟩ | ⟨h0, -, hlv⟩
       · have hq : word st2.data.dmem (reg st1.data .rdi) = q := by
@@ -707,10 +713,12 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
       ProverX64V3Clmul.Runtime.RtPre.of_same hpre hrsp (by rw [hd]; exact fun _ h => h)
         (W := fun _ => False) (by rw [hd]; exact fun _ _ => rfl) (fun _ h => h.elim)
         (fun _ _ _ _ h => h)
+    have hpos' : 0 < (reg st.data .rdi).toNat := by rw [hrdi]; exact hpos
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine Eventually.mono (hmal σ0 d ⟨hPc, hm.df.trans hdf⟩) fun st' ⟨h1, h2, ⟨σ', hal⟩, hdf'⟩ =>
+    refine Eventually.mono (hmal σ0 d ⟨hPc, hpos', hm.df.trans hdf⟩)
+      fun st' ⟨h1, h2, ⟨σ', hal⟩, hdf'⟩ =>
       ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp fun i _ => by rw [hd]), by
         rw [h2, hrsp], ⟨σ', ?_⟩, hdf'⟩
     rw [hrdi] at hal
@@ -724,9 +732,9 @@ end
 theorem rust_alloc_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
     (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hS : Sp + 16 ≤ S) :
     RustAllocSpec rt S := by
-  rintro σ0 m0 ⟨hpre, -, ⟨j, hj⟩, hdf⟩
+  rintro σ0 m0 ⟨hpre, hpos, ⟨j, hj⟩, hdf⟩
   rw [show Kraken.label! rustAllocLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  exact Eventually.mono (entry_step hp hmal hpm hS hpre hdf hj) fun _ h => h
+  exact Eventually.mono (entry_step hp hmal hpm hS hpre hpos hdf hj) fun _ h => h
 
 end
 
