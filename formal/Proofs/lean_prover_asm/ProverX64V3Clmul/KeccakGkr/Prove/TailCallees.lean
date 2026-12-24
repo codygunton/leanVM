@@ -204,6 +204,7 @@ def ClaimShape (sh : ProverAsm.Model.KeccakGkr.Witness.Shape) (cl : KeccakClaim)
 R8, R9), with `N` bytes of stack: `TCallPre` on the regions it touches (the result's 456 bytes,
 the scratch's 48 and its blocks, the claim's 456 and its blocks); the witness `w` in read bytes
 `Rd` (none touched, none shared); `step` below `depth`; the claim's blocks and the scratch's live;
+the witness's 88 bytes read data that does not wrap (as `ProvePre.objs`);
 the shape valid, the scratch's sizes, its padding rows (`PadsOk`), the claim's shape; the
 function's constants (`proveLayerTables`, aligned by `tableAlign`) and its four dispatches' vtables
 (`proveLayerVtables`) in place, read bytes; `proveLayerFrame` bytes of stack. -/
@@ -216,6 +217,8 @@ def ProveLayerPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
     scratchBlocks tb pdb ++ claimBlocks pb wb
   TCallPre rt N σ X lines (reg m .rsi) sp pf os h rs m ∧
     WitnessMAt Rd m.dmem (reg m .rdx) w ∧
+    (NoWrap (reg m .rdx) 88 ∧ ∀ i < 88, Rd (reg m .rdx + BitVec.ofNat 64 i) ∧
+      (m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)).isSome) ∧
     (∀ p, Rd p → ¬σ.own p ∧ ¬scratchRet m N p ∧ ¬InRegions rs p ∧ ¬InRange (reg m .rsi) psSize p ∧
       ¬InRegions h.blocks p ∧ ¬X.Shared lines m.dmem p ∧ GotApart p 1) ∧
     (reg m .r8).toNat < w.shape.depth ∧ Mapped m.dmem (reg m .rdi) 456 ∧

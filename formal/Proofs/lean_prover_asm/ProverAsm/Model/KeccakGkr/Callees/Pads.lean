@@ -19,6 +19,7 @@ weights (`mu_at`), which `prove_layer`'s next call needs.
 namespace ProverAsm.Model.KeccakGkr.Callees
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
+open ProverAsm.Model.KeccakGkr.Clmul ProverAsm.Model.KeccakGkr.Power
 open ProverAsm.Model.KeccakGkr.Layer (RoundData LayerWitness skipVars)
 
 public section
@@ -27,10 +28,10 @@ public section
 
 /-- `Layer::table`'s padding rows do not read the scratch's rows when the witness has a padding
 block. -/
-theorem tablePadsW_of_lt {W : LayerWitness} (h : W.written < W.shape.nBlocks)
-    (tb : ℕ → ℕ → Limbs) (s : E) (rounds : List ℕ) (challenges : List E) (p q : Array WRow) :
+theorem tablePadsW_of_lt {W : LayerWitness} (h : W.written < W.shape.nBlocks) (p q : Array WRow)
+    (tb : ℕ → ℕ → Limbs) (s : E) (rounds : List ℕ) (challenges : List E) :
     tablePadsW tb s W rounds challenges p = tablePadsW tb s W rounds challenges q := by
-  simp only [tablePadsW, h, if_true]
+  simp only [tablePadsW, h, ↓reduceIte]
 
 /-- `Layer::table` on words does not read the scratch's rows when the witness has a padding block. -/
 theorem tablePassW_of_lt {W : LayerWitness} (h : W.written < W.shape.nBlocks) (p q : Array WRow)
@@ -38,16 +39,20 @@ theorem tablePassW_of_lt {W : LayerWitness} (h : W.written < W.shape.nBlocks) (p
     (layout : Layer.Rows) :
     tablePassW tb s W rounds rd challenges point layout p =
       tablePassW tb s W rounds rd challenges point layout q := by
-  simp only [tablePassW, tablePadsW_of_lt h tb s rounds challenges p q]
+  simp only [tablePassW, tablePadsW_of_lt h p q]
 
 /-- **`prove_layer` on words does not read the scratch's padding rows** when the witness has a
 padding block. -/
 theorem proveLayerW_pads {W : LayerWitness} (h : W.written < W.shape.nBlocks) (p q : Array WRow)
     (step : ℕ) (claim : KeccakClaim) :
     proveLayerW W p step claim = proveLayerW W q step claim := by
-  simp only [proveLayerW, packPhaseW, tablePassW_of_lt h p q]
+  simp only [proveLayerW, packPhaseW, tablePassW, tablePadsW_of_lt h p q]
 
 /-! ## The claim a layer returns -/
+
+/-- A returned value of `ret a` is `a`. -/
+theorem returns_ret_eq {α : Type} {a b : α} (h : Script.Returns (Script.ret a) b) : b = a := by
+  cases h; rfl
 
 /-- The bit-level rounds add one coordinate per round. -/
 theorem returns_skipRounds (point : List E) :
@@ -57,8 +62,8 @@ theorem returns_skipRounds (point : List E) :
   | i :: is, ⟨sums, v, pt⟩, st', h => by
     simp only [Layer.skipRounds] at h
     obtain ⟨⟨c, v'⟩, -, h⟩ := Script.returns_bind h
-    rw [returns_skipRounds point is _ _ h, List.length_append, List.length_cons]
-    simp only [List.length_singleton]
+    rw [returns_skipRounds point is _ _ h]
+    simp only [List.length_append, List.length_cons, List.length_nil]
     omega
 
 /-- The tail's rounds add one coordinate per round. -/
@@ -72,8 +77,8 @@ theorem returns_tailRoundsW (tb : ℕ → ℕ → Limbs) (s : E) (rd : RoundData
     have key : ∀ st₁ : TailStateW, st₁.point = st.point ++ [ch] →
         Script.Returns (tailRoundsW tb s rd pads rest st₁) st' →
           st'.point.length = st.point.length + (r :: rest).length := fun st₁ hp h ↦ by
-      rw [returns_tailRoundsW tb s rd pads rest st₁ st' h, hp, List.length_append, List.length_cons,
-        List.length_singleton]
+      rw [returns_tailRoundsW tb s rd pads rest st₁ st' h, hp]
+      simp only [List.length_append, List.length_cons, List.length_nil]
       omega
     split at h
     · split at h
@@ -109,16 +114,21 @@ theorem returns_proveLayerW_shape {W : LayerWitness} {pads : Array WRow} {step :
     cases hpk
     have h1 := returns_skipRounds _ _ _ _ hsk
     have h2 := returns_tailRoundsW _ _ _ _ _ _ _ hst
-    simp only [List.length_nil, List.length_range, skipVars] at h1
-    rw [h2, h1, List.length_drop]
+    simp only [List.length_nil, List.length_range, skipVars, Nat.zero_add] at h1
+    rw [h2]
+    simp only [h1, List.length_drop, skipVars]
     simp only [skipVars] at hc
     omega
   simp only [Layer.finishLayer] at h
   obtain ⟨_, -, h⟩ := Script.returns_bind h
   obtain ⟨_, -, h⟩ := Script.returns_bind h
   obtain ⟨_, -, h⟩ := Script.returns_bind h
-  cases h
-  exact ⟨hpt, linearTranspose_length _, muAt_length _⟩
+  obtain rfl := returns_ret_eq h
+  refine ⟨?_, ?_, ?_⟩
+  · exact hpt
+  · dsimp only
+    rw [linearTranspose_length]
+  · exact muAt_length _
 
 end
 
