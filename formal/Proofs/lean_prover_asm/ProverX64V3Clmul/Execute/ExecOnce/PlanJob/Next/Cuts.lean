@@ -216,15 +216,14 @@ def hits : Cut2 :=
   bodyCut 139 [(61, 24)] ((.rax, .var 44) :: (.rbp, .var 46) :: probeRegs)
     (hintWords ++ spillWords)
     (aliases := [(bucketEndS, 7, 24)]) (ro := [7]) (born := [7])
-    (vregs := probeVregs ++ [(.mm3, [.var 42, .var 43])])
+    (vregs := probeVregs ++ [(.mm3, [.var 42, .var 43])]) (ret := 157)
 
 /-- After `bcmp` (157): RBX the bucket's end, the matches left at 48. -/
 def compared : Cut2 :=
   bodyCut 157 [(61, 24)] ((.rbx, bucketEndS) :: (.rbp, .var 46) :: (.r12, .ptr 1 0) ::
       (.r13, .var 32) :: (.r14, .var 31) :: (.r15, .var 38) :: [])
     (hintWords ++ spillWords ++ [⟨0, 48, 8, .var 44⟩]) (aliases := [(bucketEndS, 7, 24)]) (ro := [7])
-    (born := [7])
-    (rdi := false)
+    (born := [7]) (ret := 261) (rdi := false)
 
 /-! ## The name's count -/
 
@@ -241,14 +240,19 @@ def found : Cut2 :=
 def insRegs : List (Reg64 × Sym) :=
   [(.r10, .var 22), (.r11, .var 31), (.r8, .var 32), (.r9, .var 36), (.r13, h2S)]
 
-/-- `.LBB557_29`: the key not in the map. -/
+/-- `.LBB557_29`: the key not in the map (its call of `reserve_rehash` returns to 281). -/
 def absent : Cut2 :=
-  bodyCut 204 [] insRegs hintWords
+  bodyCut 204 [] insRegs hintWords (ret := 281)
 
 /-- After `reserve_rehash` (281). -/
 def rehashed : Cut2 :=
   bodyCut 281 [] [(.rbp, .var 36), (.r12, .var 32), (.r15, .var 31), (.r14, .var 22),
     (.rbx, .ptr 1 0), (.r13, h2S)] hintWords (rdi := false)
+
+/-- `.LBB557_32`: the names' `Vec` full (its length, ghost 49, in R14), before `grow_one` (its
+call returns to 297). -/
+def growCall : Cut2 :=
+  bodyCut 290 [] ((.r12, .var 23) :: (.r14, .var 49) :: insRegs) hintWords (ret := 297)
 
 /-- After `grow_one` (297): the names' `Vec` grown. -/
 def grown : Cut2 :=
@@ -334,12 +338,13 @@ def mirror : Cut2 :=
   bodyCut 238 [(69, 1), (61, 24)] ((.rdx, .var 53) :: (.rsi, .var 54) :: (.rax, .var 38) ::
       (.rdi, mirrorS) :: (.r14, r14S) ::
       (slotRegs.filter (fun q => q.1 != .r14 && q.1 != .r9))) insWords
-    (aliases := [(.bin .add .W64 (.var 38) mirrorS, 7, -16), (bucketEnd2S, 8, 24)]) (born := [7, 8]) (rdi := false)
+    (aliases := [(.bin .add .W64 (.var 38) mirrorS, 7, -16), (bucketEnd2S, 8, 24)]) (born := [7, 8])
+    (ret := 261) (rdi := false)
 
 /-- The cuts of the walks. -/
 def cuts : List Nat :=
-  [16, 22, 27, 50, 89, 105, 113, 125, 139, 157, 190, 204, 211, 219, 226, 234, 238, 263, 281, 297,
-    302, 306]
+  [16, 22, 27, 50, 89, 105, 113, 125, 139, 157, 190, 204, 211, 219, 226, 234, 238, 263, 281, 290,
+    297, 302, 306]
 
 end
 

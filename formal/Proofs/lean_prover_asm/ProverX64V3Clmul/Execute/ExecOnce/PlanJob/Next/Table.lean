@@ -86,7 +86,8 @@ def node : Nat → Cut2
   | 20 => fixup
   | 21 => fixByte
   | 22 => store
-  | _ => mirror
+  | 23 => mirror
+  | _ => growCall
 
 /-- Each cut's facts. -/
 def fact (c : NC) : Nat → (Nat → BitVec 64) → MachineData → Prop
@@ -115,7 +116,8 @@ def fact (c : NC) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 20 => fun g d ↦ ∃ s, PushedP c g d s (FixG g s)
   | 21 => fun g d ↦ ∃ s, PushedP c g d s (FixByteG g s)
   | 22 => fun g d ↦ ∃ s, PushedP c g d s (StoreG g s)
-  | _ => MirrorP c
+  | 23 => MirrorP c
+  | _ => fun g d ↦ ∃ s, FullP c g d s
 
 /-- Every cut's heap part: the bytes an allocator may hand out or the state's old blocks
 (`Kit.Heapish`), so that the writes to the blocks' windows need no dirty range. -/
@@ -148,8 +150,8 @@ def μ (_ : NC) : Nat → (Nat → BitVec 64) → MachineData → Nat
   | 10, g, _ => 5 * T + grpW g + 2 * ((g 44).toNat % 2 ^ 17) + 2
   | 11, g, _ => 5 * T + grpW g + 2 * ((g 44).toNat % 2 ^ 17) + 1
   | 12, _, _ => 0
-  | 13, _, _ => 4 * T + 3
-  | 14, _, _ => 4 * T + 2
+  | 13, _, _ => 4 * T + 4
+  | 14, _, _ => 4 * T + 3
   | 15, _, _ => 4 * T + 1
   | 16, _, _ => 4 * T
   | 17, _, _ => 3 * T + 2 ^ 67
@@ -158,7 +160,8 @@ def μ (_ : NC) : Nat → (Nat → BitVec 64) → MachineData → Nat
   | 20, _, _ => 2 * T + 2
   | 21, _, _ => 2 * T + 1
   | 22, _, _ => 2 * T
-  | _, _, _ => T
+  | 23, _, _ => T
+  | _, _, _ => 4 * T + 2
 
 /-- The return `NextSpec` asks for, or an allocation failure. -/
 def Q (c : NC) (st : MachineState) : Prop :=

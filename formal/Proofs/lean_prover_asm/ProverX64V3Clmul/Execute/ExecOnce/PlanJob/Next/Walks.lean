@@ -239,6 +239,7 @@ sym_walk wCompared := run code ExecutePlanNext.jumpTargets cuts compared.i compa
 sym_walk wFound := run code ExecutePlanNext.jumpTargets cuts found.i found.S
 sym_walk wAbsent := run code ExecutePlanNext.jumpTargets cuts absent.i absent.S
 sym_walk wRehashed := run code ExecutePlanNext.jumpTargets cuts rehashed.i rehashed.S
+sym_walk wGrowCall := run code ExecutePlanNext.jumpTargets cuts growCall.i growCall.S
 sym_walk wGrown := run code ExecutePlanNext.jumpTargets cuts grown.i grown.S
 sym_walk wPush := run code ExecutePlanNext.jumpTargets cuts push.i push.S
 sym_walk wSlot0 := run code ExecutePlanNext.jumpTargets cuts slot0.i slot0.S
@@ -348,17 +349,22 @@ theorem ok_compared :
 theorem ok_absent :
     callOk2 [] [] [] absent rehashed 7 wAbsent.S0 lim0 [(4, 0, 32)] [] = true ∧
     (absent.dirty ++ lim0 ++ [(4, 0, 32)]).all (covered [] (exOf [] []) absent rehashed) = true ∧
-    callOk2 ([(49, .load 5 16 8)]) [] [] absent grown 7 wAbsent.S1 lim0 [(5, 0, 16)] [] = true ∧
-    (absent.dirty ++ lim0 ++ [(5, 0, 16)]).all (covered ([(49, .load 5 16 8)]) (exOf [] []) absent grown) = true ∧
-    edgeOk2 (σPush (.load 5 16 8)) absent push 7 wAbsent.S2 lim0 = true ∧
+    edgeOk2 [(49, .load 5 16 8)] absent growCall 7 wAbsent.S1 lim0 = true ∧
+    (absent.dirty ++ lim0).all (covered [(49, .load 5 16 8)] [] absent growCall) = true ∧
+    edgeOk2 (σPush (.load 5 16 8)) absent push 7 wAbsent.S1 lim0 = true ∧
     (absent.dirty ++ lim0).all (covered (σPush (.load 5 16 8)) [] absent push) = true := by
   decide +kernel
 
 theorem ok_rehashed :
     edgeOk2 (σPush (.load 5 16 8)) rehashed push 7 wRehashed.S0 lim0 = true ∧
     (rehashed.dirty ++ lim0).all (covered (σPush (.load 5 16 8)) [] rehashed push) = true ∧
-    callOk2 ([(49, .load 5 16 8)]) [] [] rehashed grown 7 wRehashed.S1 lim0 [(5, 0, 16)] [] = true ∧
-    (rehashed.dirty ++ lim0 ++ [(5, 0, 16)]).all (covered ([(49, .load 5 16 8)]) (exOf [] []) rehashed grown) = true := by
+    edgeOk2 [(49, .load 5 16 8)] rehashed growCall 7 wRehashed.S0 lim0 = true ∧
+    (rehashed.dirty ++ lim0).all (covered [(49, .load 5 16 8)] [] rehashed growCall) = true := by
+  decide +kernel
+
+theorem ok_growCall :
+    callOk2 [] [] [] growCall grown 7 wGrowCall.S0 lim0 [(5, 0, 16)] [] = true ∧
+    (growCall.dirty ++ lim0 ++ [(5, 0, 16)]).all (covered [] (exOf [] []) growCall grown) = true := by
   decide +kernel
 
 theorem ok_grown :

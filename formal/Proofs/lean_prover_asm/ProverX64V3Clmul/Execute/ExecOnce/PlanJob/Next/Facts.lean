@@ -252,6 +252,12 @@ structure InsS (c : NC) (g : Nat → BitVec 64) (d : MachineData) (s : String) (
 def PreP (c : NC) (g : Nat → BitVec 64) (d : MachineData) (s : String) : Prop :=
   ∃ σ' hn ctrl t, InsS c g d s σ' hn c.names ctrl t ∧ 1 ≤ t.growth
 
+/-- **The names full** (`.LBB557_32`): the table with room for one more, ghost 49 the names'
+length, their `Vec`'s capacity. -/
+def FullP (c : NC) (g : Nat → BitVec 64) (d : MachineData) (s : String) : Prop :=
+  ∃ σ' hn ctrl t, InsS c g d s σ' hn c.names ctrl t ∧ 1 ≤ t.growth ∧
+    c.names.length = hn.cap.toNat ∧ g 49 = BitVec.ofNat 64 c.names.length
+
 /-- **At the push** (`.LBB557_33`): the names' `Vec` with room, ghost 49 its length. -/
 def PushP (c : NC) (g : Nat → BitVec 64) (d : MachineData) (s : String) : Prop :=
   ∃ σ' hn ctrl t, InsS c g d s σ' hn c.names ctrl t ∧ 1 ≤ t.growth ∧
