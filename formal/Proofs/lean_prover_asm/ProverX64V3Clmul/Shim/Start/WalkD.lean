@@ -38,6 +38,7 @@ sym_walk wD0 := run code jt cutsDE d0.i (withPL d0)
 sym_walk wD73 := run code jt cutsDE d73.i (withPL d73)
 sym_walk wE65 := run code jt cutsDE e65.i (withPL e65)
 sym_walk wKR := run code jt cutsDE kR.i (withPL kR)
+sym_walk wR67 := run code jt cutsDE r67.i (withPL r67)
 sym_walk wRR := run code jt cutsDE rR.i (withPL rR)
 
 /-- Into `d0` from `c63`: record `0`'s first word. -/
@@ -56,7 +57,7 @@ def σAreas : List (Nat × Sym) :=
     (42, .var 105)]
 
 /-- Into `group` from `kR` (no list): the empty table, the keys, the areas. -/
-def σKG : List (Nat × Sym) := σOf group wKR.S1 ++ σAreas
+def σKG : List (Nat × Sym) := σOf group wKR.S0 ++ σAreas
 
 /-- Into `group` from `rR`: the areas. -/
 def σRG : List (Nat × Sym) := σOf group wRR.S0 ++ σAreas
@@ -697,12 +698,12 @@ end
 
 /-! ## The leaves' frame words, checked here (a walk's state reduces only in its own module) -/
 
-theorem kG_w608 : ∀ t < 8, findWrite 0 (slot 608 + t) wKR.S1.mem = some (.label emptyGroupLabel, t) := by
+theorem kG_w608 : ∀ t < 8, findWrite 0 (slot 608 + t) wKR.S0.mem = some (.label emptyGroupLabel, t) := by
   decide +kernel
-theorem kG_w616 : ∀ t < 8, findWrite 0 (slot 616 + t) wKR.S1.mem = some (.lit 0, t) := by decide +kernel
-theorem kG_w624 : ∀ t < 8, findWrite 0 (slot 624 + t) wKR.S1.mem = some (.lit 0, t) := by decide +kernel
-theorem kG_w632 : ∀ t < 8, findWrite 0 (slot 632 + t) wKR.S1.mem = some (.lit 0, t) := by decide +kernel
-theorem kG_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wKR.S1.mem = none := by decide +kernel
+theorem kG_w616 : ∀ t < 8, findWrite 0 (slot 616 + t) wKR.S0.mem = some (.lit 0, t) := by decide +kernel
+theorem kG_w624 : ∀ t < 8, findWrite 0 (slot 624 + t) wKR.S0.mem = some (.lit 0, t) := by decide +kernel
+theorem kG_w632 : ∀ t < 8, findWrite 0 (slot 632 + t) wKR.S0.mem = some (.lit 0, t) := by decide +kernel
+theorem kG_pl : ∀ o < 16, findWrite 0 (slot 152 + o) wKR.S0.mem = none := by decide +kernel
 theorem kG_sv : sv σKG 44 = .label emptyGroupLabel ∧ sv σKG 36 = .var 111 ∧ sv σKG 37 = .var 110 ∧
     sv σKG 38 = .var 113 ∧ sv σKG 39 = .var 112 ∧ sv σKG 40 = .var 115 ∧ sv σKG 41 = .var 114 ∧
     sv σKG 42 = .var 105 ∧ sv σKG 43 = .var 104 ∧ sv σKG 50 = .var 102 ∧ sv σKG 51 = .var 103 := by
@@ -721,9 +722,10 @@ example : edgeOk2 σLL d73 d73 6 wD73.S2 dirty0 = true := by decide +kernel
 example : edgeOk2 (σOf e65 wD73.S2) d73 e65 6 wD73.S2 dirty0 = true := by decide +kernel
 example : callOk2 [] [(.rax, 144), (.rdx, 145)] [] e65 kR 6 wE65.S0 dirty0 [] [] = true := by
   decide +kernel
-example : callOk2 (σOf rR wKR.S0) [(.rax, 146)] rrM kR rR 6 wKR.S0 dirty0 [(0, 616, 32)] [] = true := by
+example : edgeOk2 (σOf r67 wKR.S0) kR r67 6 wKR.S0 dirty0 = true := by decide +kernel
+example : callOk2 (σOf rR wR67.S0) [(.rax, 146)] rrM r67 rR 6 wR67.S0 dirty0 [(0, 616, 32)] [] = true := by
   decide +kernel
-example : edgeOk2 σKG kR group 6 wKR.S1 dirty0 = true := by decide +kernel
+example : edgeOk2 σKG kR group 6 wKR.S0 dirty0 = true := by decide +kernel
 example : edgeOk2 (σOf errMap wRR.S0) rR errMap 6 wRR.S0 dirty0 = true := by decide +kernel
 example : edgeOk2 σRG rR group 6 wRR.S0 dirty0 = true := by decide +kernel
 end checks
@@ -1162,6 +1164,128 @@ theorem areasW_of (h : SHyp c) {g g' : Nat → BitVec 64} (hg : GA c 8 8 g)
 theorem emptyTable_at (h : SHyp c) {d : DataMem} (hag : AgreeOn c.m0.dmem d (staticsIn c.m0.dmem)) :
     EmptyTableAt d :=
   StaticsContent.emptyTable (h.statics.2.1 d hag)
+
+
+/-! ## From `kR`: no list to `group`, else to `r67` -/
+
+/-- **The map to reserve** (`r67`): the `pc`s checked, some list. -/
+def PR67 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PE65 c g d ∧ g 140 ≠ 0#64
+
+/-- **Into `group` from `kR`** with no list: the empty map. -/
+theorem kR_group (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c kR (PKR c) g s)
+    {s1 : MachineState} (hm : Match (kR.envAt c.k g s.data) wKR.S0 s1.data)
+    (hpc : s1.pc = Host.addrOf (c.k + group.i)) (h0 : g 140 = 0#64) :
+    AtS c group (PGroup c) (gOf σKG (kR.envAt c.k g s.data)) s1 := by
+  obtain ⟨hJ, lists, hle, hchk, h140⟩ := hA.p
+  have hJ0 := hJ
+  obtain ⟨prog, hmp, hplen, hb⟩ := prog_len hJ
+  obtain ⟨-, -, -, -, -, -, hg, -, -, -, -⟩ := hJ
+  have hlt := hints_lt h
+  have hl0 : lists = 0 := by
+    rw [h140] at h0
+    exact (ofNat_eq0_iff (by omega)).mp h0
+  subst hl0
+  have hchk' : checkPcs prog.length c.ct.hints none 0 = pure 0 := by rw [hplen]; exact hchk
+  obtain ⟨e44, e36, e37, e38, e39, e40, e41, e42, e43, e50, e51⟩ := kG_sv
+  have hσ := kG_low
+  refine edge_step (A := kR) (B := group) h rfl hA hb hm hpc (σs := σKG) (p := 6) (lim := dirty0)
+    (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
+    fun hb1 hsame ↦ ?_
+  have hJ1 := pc63_leaf h rfl rfl hA hJ0 hm (by decide +kernel) kG_pl hsame hb1 (g' := g) fun _ _ ↦ rfl
+  obtain ⟨prog', hmp', -, hlen', -, hN', -, -, -, hov', -⟩ := hJ1
+  obtain rfl : prog = prog' := by rw [hmp] at hmp'; exact Except.ok.inj hmp'
+  have hgl : ∀ k, k < 36 → gOf σKG (kR.envAt c.k g s.data) k = g k := fun k hk ↦ gOf_low hσ hk
+  have hnb : nameOpBlocks (gOf σKG (kR.envAt c.k g s.data)) = nameOpBlocks g := by
+    unfold nameOpBlocks
+    rw [hgl 30 (by omega), hgl 31 (by omega), hgl 33 (by omega), hgl 34 (by omega)]
+  have h44 : gOf σKG (kR.envAt c.k g s.data) 44 = (Kraken.label! emptyGroupLabel).toBitVec := by
+    show (sv σKG 44).eval _ = _
+    rw [e44]
+    rfl
+  have hag1 := hb1.2.2.2.2
+  have het := emptyTable_at h hag1
+  have hw : ∀ (X : Nat) (v : Sym), slot X + 8 ≤ fsz + 8 →
+      (∀ t < 8, findWrite 0 (slot X + t) wKR.S0.mem = some (v, t)) →
+      WordAt s1.data.dmem (c.base + BitVec.ofNat 64 (slot X)) 8 (v.eval (kR.envAt c.k g s.data)).toNat :=
+    fun X v hX hfw ↦ leaf_word rfl hA hm hX hfw
+  have hma : ∀ o, c.mapA + BitVec.ofNat 64 o = c.base + BitVec.ofNat 64 (slot (608 + o)) := fun o ↦ by
+    unfold SC.mapA
+    rw [Repr.addr_add, show slot 608 + o = slot (608 + o) by simp only [slot]; omega]
+  refine ⟨[true, true, true], c.A.names, prog, 0, emptyRT, leads_group' h hmp hchk',
+    by rw [hchk']; rfl, by rw [hplen]; exact instrs_lt h, ?_, ?_, ?_, ?_, emptyRT_rep _,
+    fun _ ↦ h44, Nat.zero_le _, ?_⟩
+  · rw [hnb, show ProverAsm.Runtime.HashTable.block 32 _ emptyRT.mask = [] from rfl, List.append_nil]
+    exact hb1
+  · exact hN'.congr fun k h1 h2 ↦ hgl k (by omega)
+  · unfold OpsVec at hov' ⊢
+    rw [hgl 33 (by omega), hgl 34 (by omega), hgl 35 (by omega)]
+    exact hov'
+  · rw [h44]
+    refine ⟨?_, ?_, ?_, ?_, het.2.2.2, fun j hj ↦ ?_, fun i _ hf ↦ absurd hf emptyRT_full⟩
+    · have := hw 608 (.label emptyGroupLabel) (by decide) kG_w608
+      exact this
+    · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, hma]
+      exact hw 616 (.lit 0) (by decide) kG_w616
+    · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, hma]
+      exact hw 624 (.lit 0) (by decide) kG_w624
+    · rw [show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, hma]
+      exact hw 632 (.lit 0) (by decide) kG_w632
+    · have := het.2.2.1 j (by simpa [ProverAsm.Runtime.HashTable.ctrlLen, emptyRT] using hj)
+      rw [this, List.getElem_replicate]
+      rfl
+  · refine areasW_of h hg ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      first
+      | (show (sv σKG 36).eval _ = _; rw [e36]; rfl)
+      | (show (sv σKG 37).eval _ = _; rw [e37]; rfl)
+      | (show (sv σKG 38).eval _ = _; rw [e38]; rfl)
+      | (show (sv σKG 39).eval _ = _; rw [e39]; rfl)
+      | (show (sv σKG 40).eval _ = _; rw [e40]; rfl)
+      | (show (sv σKG 41).eval _ = _; rw [e41]; rfl)
+      | (show (sv σKG 42).eval _ = _; rw [e42]; rfl)
+      | (show (sv σKG 43).eval _ = _; rw [e43]; rfl)
+      | (show (sv σKG 50).eval _ = _; rw [e50]; rfl)
+      | (show (sv σKG 51).eval _ = _; rw [e51]; rfl)
+
+/-- **`kR`'s walk**: no list to `group` (the empty map), else to `r67`. -/
+theorem stepKR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s)
+    (kM : ∀ g s, AtS c r67 (PR67 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c kR (PKR c) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hJ := hA.p.1
+  obtain ⟨-, -, -, hb⟩ := prog_len hJ
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hpl⟩ := hJ
+  have hb0 : (kR.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+  have hm0 : Match (kR.envAt c.k g s.data) (withPL kR) s.data :=
+    (hA.m.withKnownBytes fun i hi ↦ by rw [hb0]; exact (hpl i hi).1).withKnownBytes
+      fun i hi ↦ by rw [hb0]; exact (hpl i hi).2
+  have e0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 140) (.var 140)) (.lit 0)).eval
+      (kR.envAt c.k g s.data) = decide (g 140 = 0#64) := ev_eq0 _ _
+  refine walk_then hp wKR hA.wf ⟨trivial, trivial, trivial⟩ hA.pc hm0
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- Some list: to `r67`.
+    have e : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 140) (.var 140)) (.lit 0)).not.eval
+        (kR.envAt c.k g s.data) = true := hc.1
+    rw [ev_not, e0] at e
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at e
+    have hσ : (List.range 144).all (fun k ↦ decide (sv (σOf r67 wKR.S0) k = .var k)) = true := by
+      decide +kernel
+    refine kM _ s1 (edge_step (A := kR) (B := r67) h rfl hA hb hm hpc (σs := σOf r67 wKR.S0) (p := 6)
+      (lim := dirty0) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
+      (fun q hq ↦ by cases hq) fun hb1 hsame ↦ ?_)
+    obtain ⟨hJ', lists, hle, hchk, h140⟩ := hA.p
+    refine ⟨⟨pc63_leaf h rfl rfl hA hJ' hm (by decide +kernel) (by decide +kernel) hsame hb1
+      fun k hk ↦ gOf_low hσ (by omega), lists, hle, hchk, by rw [gOf_low hσ (by omega)]; exact h140⟩,
+      by rw [gOf_low hσ (by omega)]; exact e⟩
+  · -- No list: to `group`.
+    have e : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 140) (.var 140)) (.lit 0)).not.eval
+        (kR.envAt c.k g s.data) = false := hc.1
+    rw [ev_not, e0] at e
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e
+    exact kG _ s1 (kR_group h hA hm hpc e)
 
 end
 

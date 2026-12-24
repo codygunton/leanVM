@@ -300,15 +300,23 @@ def e65 : Cut2 :=
 `758`. -/
 def kR : Cut2 :=
   mk 330 (dRegs ++ [(.r13, .var 140), (.rax, .var 144), (.rdx, .var 145)])
-    (bW ++ namesW ++ [slotW 144 (.var 33)]) (ret := 758)
+    (bW ++ namesW ++ [slotW 144 (.var 33)])
+
+/-- **The map to reserve** (`.LBB19_67`, 751): the lists counted (some), the keys, the empty table
+and the keys stored at `608(%rsp)`; `reserve_rehash` returns to `758`. -/
+def r67 : Cut2 :=
+  mk 751 (dRegs ++ [(.r13, .var 140), (.rax, .var 144), (.rdx, .var 145)])
+    (bW ++ namesW ++ [slotW 144 (.var 33), ⟨0, slot 608, 8, .label emptyGroupLabel⟩,
+      ⟨0, slot 616, 8, .lit 0⟩, ⟨0, slot 624, 8, .lit 0⟩, ⟨0, slot 632, 8, .lit 0⟩,
+      slotW 640 (.var 144), slotW 648 (.var 145)]) (ret := 758)
 
 /-- **After `reserve_rehash`** (758): its result in RAX, the table's words, the keys. -/
 def rR : Cut2 :=
   mk 758 (dRegs ++ [(.rax, .var 146)]) (bW ++ namesW ++ [slotW 144 (.var 33)] ++ mapW)
 
 /-- Phases D and E's cuts: the failures (`errMap` 570, `errOps` 574), `c63`, `d0`, `d73`, `e65`, `kR`,
-`rR`, `group` (337). -/
-def cutsDE : List Nat := [283, 286, 296, 327, 330, 337, 570, 574, 758]
+`r67`, `rR`, `group` (337). -/
+def cutsDE : List Nat := [283, 286, 296, 327, 330, 337, 570, 574, 751, 758]
 
 end
 
