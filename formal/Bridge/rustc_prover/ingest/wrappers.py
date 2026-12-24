@@ -49,7 +49,17 @@ RUNTIME = [
     ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
      "ECsd8h9mZOP97a_3isa", "ReserveIsa"),
     ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa", "FinishGrowIsa"),
+    ("_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+     "ECs2L9M1WNSt1a_8verifier", "ReserveVerifier"),
 ]
+# Component functions whose `short_name` another directory's function has (`VecVec`), which would give that function's
+# labels the directory in front: symbol and Lean name.
+NAMED = {
+    "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort6stable14driftsort_mainTjyENCINvMNtCsgFX3jaOk65H_5alloc5sliceSBZ_7sort_by"
+    "NCINvXs1o_NtNtNtB1b_11collections5btree3mapINtB1X_8BTreeMapjyEINtNtNtNtB8_4iter6traits7collect12FromIteratorBZ_E9"
+    "from_iterINtNtNtB2U_8adapters3zip3ZipINtNtNtB1b_3vec9into_iter8IntoIterjEIB4e_yEEE0E0INtB4i_3VecBZ_EECs2L9M1WNSt1a_"
+    "8verifier": "PairDriftsortMain",
+}
 
 
 def camel(word: str) -> str:
@@ -178,7 +188,7 @@ def main() -> None:
         elif comps.get(sym) not in DIRS:
             continue
         else:
-            d, base = DIRS[comps[sym]], short_name(demangled[sym], comps[sym])
+            d, base = DIRS[comps[sym]], NAMED.get(sym) or short_name(demangled[sym], comps[sym])
         name, k = base, 1
         while (d, name) in taken:
             k += 1

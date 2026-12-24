@@ -37,6 +37,11 @@ table the config names is compared byte for byte with the assembly's data under 
 `.quad`, `.zero`, `.ascii`, up to the next label or section): a wrong size or byte makes the contract's precondition
 false at the real call site. A table whose data is relocated (`.quad SYMBOL`) cannot be compared and is reported.
 
+`--check` also compares each `TableVtable` of the Statement (`def <name> : TableVtable where …`) with the assembly:
+the field `f` (but `vtable`) names the function whose relocation the vtable at the label `vtable` holds at the offset
+`table<F>` (a `def table<F> : Nat := <n>`, `f` capitalized), within the vtable's `.size`; a mismatch fails the check
+(with `--fail-on-missing`), so the `VtableSlotAt`s the contracts state from these structures are the pinned image's.
+
 A config entry has `name`, an entry (`entry` a symbol, `entry_def` a Lean `Label` definition, or `entry_match` a unique
 suffix or substring), `tables` (list names), and optionally `rcat` (the contract states the round constants, `RcAt`,
 which stand for `keccakFTables`), `lines` (a fragment: only the entry's reads and calls at these assembly lines, a
@@ -244,7 +249,15 @@ class Asm:
                 width = {".short": 2, ".value": 2, ".word": 2, ".2byte": 2, ".long": 4, ".int": 4, ".4byte": 4,
                          ".quad": 8, ".8byte": 8}[op]
                 for v in arg.split(","):
-                    b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
+                    try:
+                        b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
+                    except ValueError:
+                        # a symbol operand: a relocation, kept by its offset (a vtable's slot) with zero bytes in
+                        # its place so that the offsets after it stay right
+                        d.setdefault("relocs", {})[len(b)] = v.strip()
+                        b.extend(bytes(width))
+                        d["unknown"] = True
+                        d["cls"] = "reloc"
             elif op in (".ascii", ".asciz", ".string"):
                 s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1", "replace")
                 # a named object's bytes, and bytes that are not text, are data the compiler printed as a string
@@ -396,6 +409,8 @@ BLOCK_END = re.compile(r"^(?:/--|/-!|-/|def |abbrev |theorem |lemma |structure |
 class Lean:
     def __init__(self, root: str, extra: list[str] = ()) -> None:
         self.consts: dict[str, str] = {}  # `def n : Label := "…"`
+        self.nats: dict[str, int] = {}  # `def n : Nat := <literal>`
+        self.vtables: dict[str, dict[str, str]] = {}  # `def n : TableVtable where f := …`: field -> literal or name
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
         self.root = root
@@ -428,12 +443,20 @@ class Lean:
             if not rhs:
                 continue
             sig_flat = " ".join(sig.split())
+            if re.search(r":\s*Nat\s*$", sig_flat) and re.fullmatch(r"\s*\d+\s*", rhs):
+                self.nats[name] = int(rhs)
             if re.search(r":\s*Label\s*$", sig_flat):
                 lit = re.search(r'"([^"]*)"', rhs)
                 if lit:
                     self.consts[name] = lit.group(1)
             elif "List (Label × List UInt8)" in sig_flat and "(" not in sig_flat.split(name, 1)[1].split(":")[0]:
                 self.lists[name] = dict(rhs=rhs, file=rel)
+        for m in re.finditer(r"^def\s+(\w+)\s*:\s*TableVtable\s+where(.*?)(?=^\S)", code + "\n.", re.M | re.S):
+            self.vtables[m.group(1)] = dict(re.findall(r'(\w+)\s*:=\s*("[^"]*"|\w+)', m.group(2)))
+
+    def label(self, v: str) -> str:
+        """A field's label: a string literal's text, or the `Label` constant it names."""
+        return v[1:-1] if v.startswith('"') else self.consts.get(v, v)
 
     def _table_align(self, path: str) -> None:
         with open(path, encoding="utf-8") as f:
@@ -669,6 +692,41 @@ def check_jump_tables(asm: Asm, tables: list[dict]) -> tuple[list[str], list[str
     return lines, bad
 
 
+def check_vtables(asm: Asm, lean: Lean) -> tuple[list[str], list[str]]:
+    """The lines of the check of the Lean `TableVtable`s (`Statement/Build/X64.lean`) against the assembly's vtables,
+    and the mismatches among them: each field `f` but `vtable` names the function at the slot `table<F>` (a `Nat`
+    constant, `f` capitalized: `nCommitted` at `tableNCommitted`) of the vtable at the label `vtable`, which the
+    assembly's relocation at that offset must name, the slot within the vtable's `.size`. A `VtableSlotAt` the
+    contracts state from these structures is then the pinned image's, not trusted text."""
+    lines, bad = [], []
+    for name, fields in sorted(lean.vtables.items()):
+        if "vtable" not in fields:
+            bad.append(f"`{name}`: no `vtable` field")
+            continue
+        vt = lean.label(fields["vtable"])
+        d = asm.data.get(vt)
+        if d is None:
+            bad.append(f"`{name}`: no data under `{vt}` in the assembly")
+            continue
+        relocs = d.get("relocs", {})
+        for f, v in sorted(fields.items()):
+            if f == "vtable":
+                continue
+            slot = "table" + f[0].upper() + f[1:]
+            off = lean.nats.get(slot)
+            want = lean.label(v)
+            if off is None:
+                bad.append(f"`{name}.{f}`: no `def {slot} : Nat` for its offset")
+            elif d["size"] is not None and off + 8 > d["size"]:
+                bad.append(f"`{name}.{f}`: slot {off} past `{vt}`'s {d['size']} bytes")
+            elif relocs.get(off) != want:
+                bad.append(f"`{name}.{f}`: Lean `{short(want)}`, assembly `{short(str(relocs.get(off)))}` at "
+                           f"`{vt}` + {off}")
+            else:
+                lines.append(f"- `{name}.{f}`: `{vt}` + {off} is `{short(want, 60)}`")
+    return lines, [f"vtable {b}" for b in bad]
+
+
 def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, fail: bool) -> int:
     with open(config, encoding="utf-8") as f:
         cfg = json.load(f)
@@ -716,6 +774,10 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
     if jt_lines:
         bodies += ["## Jump tables against the assembly", ""] + jt_lines + [""]
     bad += jt_bad
+    vt_lines, vt_bad = check_vtables(asm, lean)
+    bad += vt_bad
+    bodies += ["## `TableVtable` slots against the assembly's vtables", "",
+               f"{len(vt_bad)} mismatches.", ""] + vt_lines + [f"- **MISMATCH** {b}" for b in vt_bad] + [""]
     byte_bad: list[str] = []
     if lean.dump:
         names = sorted(lean.dump)  # every list the dump holds, the config's among them
