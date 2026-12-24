@@ -299,7 +299,7 @@ theorem insertByVaddr_mem {Instr Const : Type} (s : FlatSec Instr Const) :
     split
     · simp
     · simp only [List.mem_cons, insertByVaddr_mem s ys x]
-      tauto
+      exact or_left_comm
 
 /-- `sortByVaddr` keeps exactly its sections. -/
 theorem sortByVaddr_mem {Instr Const : Type} :
@@ -340,6 +340,7 @@ theorem X64ElfLayout.structuralOkExt_nil (spec : X64ElfSpec) (lay : X64ElfLayout
   simp [X64ElfLayout.structuralOkExt, X64ElfLayout.structuralOk, X64ElfLayout.sortedSectionsExt,
     X64ElfLayout.rawSectionsExt, X64ElfLayout.flatLayoutExt, X64ElfLayout.flatLayout,
     X64ElfLayout.flatProgExt, X64ElfLayout.flatProg, X64ElfLayout.sortedSections]
+  rfl
 
 /-- Under `structuralOkExt`, every section of the union, checked or of `X`, has one size per directive. -/
 theorem X64ElfLayout.sortedSectionsExt_dirSizes {spec : X64ElfSpec} {lay : X64ElfLayout}
