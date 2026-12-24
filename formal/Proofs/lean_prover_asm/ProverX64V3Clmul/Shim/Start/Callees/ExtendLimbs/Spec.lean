@@ -88,7 +88,7 @@ theorem fin_exit (F : Facts rt S σ vs m0) (hp : Placed code k) {g : Nat → Bit
         rw [hreg] at this
         cases this) (by decide) h
   refine At2.walk hp hA wFin ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
-  have hok : exitOk 48 fin.toCut wFin.S0 (.var 16) [(1, 16, 24)] = true := by decide +kernel
+  have hok := finExitOk
   obtain ⟨h1, h2, h3, -, hpost, -, -⟩ := exit_rt (wr := [1]) F.fpre F.oldOk (by have := F.hS; omega)
     hA hreg hm hpc hok (by decide) (by decide) hdf hrt'
   have hwl : writesWithin wFin.S0 [(1, 16, 24)] = true := by
@@ -102,7 +102,7 @@ theorem fin_exit (F : Facts rt S σ vs m0) (hp : Placed code k) {g : Nat → Bit
   dsimp only at hob
   have hnV : NoWrap (vecA m0) 24 := hob.2.1
   -- the `Vec`'s first 16 bytes, as at the entry
-  have hx1 : ∀ i < 16, findWrite 1 i wFin.S0.mem = none := by decide +kernel
+  have hx1 := finW1
   have hvb : ∀ i < 16, st'.data.dmem.get? (vecA m0 + BitVec.ofNat 64 i) =
       m0.dmem.get? (vecA m0 + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [hm.mem 1 _ 24 hb1 i (by omega)]
@@ -110,7 +110,7 @@ theorem fin_exit (F : Facts rt S σ vs m0) (hp : Placed code k) {g : Nat → Bit
     rw [hx1 i hi]
     exact vec_at F hA hd (by omega)
   -- the length
-  have hxl : ∀ t < 8, findWrite 1 (16 + t) wFin.S0.mem = some (.var 24, t) := by decide +kernel
+  have hxl := finWl
   have hw := wordAt_leaf hm hb1 (off := 16) (by decide) hxl
   -- the destination's bytes, kept by the return
   have hR : ∀ a, InLim (fin.envAt k g st.data) [(1, 16, 24)] a → InRange (frm m0) 48 a ∨
@@ -186,24 +186,24 @@ theorem extendLimbs_spec (hp : Placed code k) (hS : 48 ≤ S) : ExtendLimbsSpec 
       (Nat.lt_of_le_of_lt (Nat.sub_le _ _) (wordOf_lt _ _)), toNat_ofNat_lt (x := nOf vs) (by omega)] at h
     exact dead_call_arith h F.room
   · -- no triples
-    obtain ⟨g1, hA1⟩ := entry_fin F hA hm hpc (by decide +kernel)
+    obtain ⟨g1, hA1⟩ := entry_fin F hA hm hpc entryFinOk
       (nil_of_eq F ((eqv_test _ _ hc.1).mp rfl))
     exact fin_exit F hp hA1
   · -- fewer than eight
-    obtain ⟨g1, hA1⟩ := entry_one F hA hm hpc (by decide +kernel) (hne hc.2.1 rfl)
+    obtain ⟨g1, hA1⟩ := entry_one F hA hm hpc entryOneOk (hne hc.2.1 rfl)
     exact from_one F hp hA1
   · -- eight or more, the ranges apart
     have h8 : 192 ≤ vs.length := by
       have := (ult_test _ 192 (by decide) hc.2.1).not.mp Bool.false_ne_true
       rw [sub_eval F, toNat_ofNat_lt (by omega)] at this
       omega
-    obtain ⟨R, g1, hA1⟩ := entry_four F hA hm hpc (by decide +kernel) h8
+    obtain ⟨R, g1, hA1⟩ := entry_four F hA hm hpc entryFourOk h8
     refine Eventually.bind (four_loop F hp _ 0 g1 st1 rfl hA1) fun st2 h2 ↦ ?_
     rcases h2 with ⟨g2, hA2⟩ | ⟨g2, hA2⟩
     · exact from_one F hp hA2
     · exact fin_exit F hp hA2
   · -- eight or more, the ranges overlapping (they do not): by one
-    obtain ⟨g1, hA1⟩ := entry_one F hA hm hpc (by decide +kernel) (hne hc.2.2.1 rfl)
+    obtain ⟨g1, hA1⟩ := entry_one F hA hm hpc entryOneOk' (hne hc.2.2.1 rfl)
     exact from_one F hp hA1
 
 end

@@ -81,8 +81,7 @@ def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8
   Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) vs ∧
     reg m .rdx = reg m .rsi + BitVec.ofNat 64 vs.length ∧ vs.length % 24 = 0 ∧
     len + vs.length / 24 ≤ cap ∧ 24 * cap < 2 ^ 63 ∧ (cap ≠ 0 → (ptr, 24 * cap) ∈ σ.live) ∧
-    (vs.length ≠ 0 → Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24),
-      stackRegion m S]) ∧
+    (vs.length ≠ 0 → Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24), stackRegion m S]) ∧
     NotOwned σ [(reg m .rsi, vs.length)]
 
 /-- What the precondition gives, in numbers. -/
@@ -95,13 +94,15 @@ structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : Li
   room : lenN m0 + vs.length / 24 ≤ capN m0
   cap : 24 * capN m0 < 2 ^ 63
   live : capN m0 ≠ 0 → (ptrB m0, 24 * capN m0) ∈ σ.live
-  nwS : NoWrap (srcB m0) vs.length
-  nwB : NoWrap (ptrB m0) (24 * capN m0)
-  aSB : Apart (srcB m0) vs.length (ptrB m0) (24 * capN m0)
-  aSV : Apart (srcB m0) vs.length (vecA m0) 24
-  aSS : Apart (srcB m0) vs.length (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
-  aBV : Apart (ptrB m0) (24 * capN m0) (vecA m0) 24
-  aBS : Apart (ptrB m0) (24 * capN m0) (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
+  -- the regions' layout, for a nonempty source (an empty one may sit anywhere, even at the
+  -- dangling `8` with a buffer of none)
+  nwS : vs.length ≠ 0 → NoWrap (srcB m0) vs.length
+  nwB : vs.length ≠ 0 → NoWrap (ptrB m0) (24 * capN m0)
+  aSB : vs.length ≠ 0 → Apart (srcB m0) vs.length (ptrB m0) (24 * capN m0)
+  aSV : vs.length ≠ 0 → Apart (srcB m0) vs.length (vecA m0) 24
+  aSS : vs.length ≠ 0 → Apart (srcB m0) vs.length (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
+  aBV : vs.length ≠ 0 → Apart (ptrB m0) (24 * capN m0) (vecA m0) 24
+  aBS : vs.length ≠ 0 → Apart (ptrB m0) (24 * capN m0) (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
   nown : NotOwned σ [(srcB m0, vs.length)]
   hS : 48 ≤ S
 
@@ -109,11 +110,20 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {vs : List UInt8} {m0 : MachineData}
 
 theorem facts (h : Pre rt S σ vs m0) (hS : 48 ≤ S) : Facts rt S σ vs m0 := by
-  obtain ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, ⟨hnw, hpw⟩, hno⟩ := h
-  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-    List.pairwise_cons, List.Pairwise.nil, and_true] at hnw hpw
-  obtain ⟨⟨hSB, hSV, hSS⟩, ⟨hBV, hBS⟩, -, -⟩ := hpw
-  exact ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, hnw.1, hnw.2.1, hSB, hSV, hSS, hBV, hBS, hno,
+  obtain ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, hdis, hno⟩ := h
+  have hd : vs.length ≠ 0 → (NoWrap (srcB m0) vs.length ∧ NoWrap (ptrB m0) (24 * capN m0)) ∧
+      (Apart (srcB m0) vs.length (ptrB m0) (24 * capN m0) ∧ Apart (srcB m0) vs.length (vecA m0) 24 ∧
+        Apart (srcB m0) vs.length (rspOf m0 - BitVec.ofNat 64 S) (S + 8)) ∧
+      Apart (ptrB m0) (24 * capN m0) (vecA m0) 24 ∧
+        Apart (ptrB m0) (24 * capN m0) (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := fun hN ↦ by
+    obtain ⟨hnw, hpw⟩ := hdis hN
+    simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+      List.pairwise_cons, List.Pairwise.nil, and_true] at hnw hpw
+    obtain ⟨⟨hSB, hSV, hSS⟩, ⟨hBV, hBS⟩, -, -⟩ := hpw
+    exact ⟨⟨hnw.1, hnw.2.1⟩, ⟨hSB, hSV, hSS⟩, hBV, hBS⟩
+  exact ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, fun h ↦ (hd h).1.1, fun h ↦ (hd h).1.2,
+    fun h ↦ (hd h).2.1.1, fun h ↦ (hd h).2.1.2.1, fun h ↦ (hd h).2.1.2.2, fun h ↦ (hd h).2.2.1,
+    fun h ↦ (hd h).2.2.2, hno,
     hS⟩
 
 namespace Facts
@@ -136,7 +146,7 @@ theorem n_lt : vs.length / 24 < 2 ^ 59 := by have := F.room; have := F.cap; omeg
 
 /-- The destination's address, in numbers. -/
 theorem dst_toNat (hN : vs.length ≠ 0) : (dstB m0).toNat = (ptrB m0).toNat + 24 * lenN m0 := by
-  have h1 := F.nwB
+  have h1 := F.nwB hN
   have h2 := F.room
   have h3 := F.n_pos hN
   unfold NoWrap at h1
@@ -154,21 +164,21 @@ theorem dst_lt (hN : vs.length ≠ 0) : (dstB m0).toNat + vs.length < 2 ^ 64 := 
   omega
 
 theorem nwD (hN : vs.length ≠ 0) : NoWrap (dstB m0) vs.length := by
-  have := F.dst_end hN; have := F.nwB; unfold NoWrap at *; omega
+  have := F.dst_end hN; have := F.nwB hN; unfold NoWrap at *; omega
 
 theorem dst_in (hN : vs.length ≠ 0) {p : BitVec 64} (h : InRange (dstB m0) vs.length p) :
     InRange (ptrB m0) (24 * capN m0) p :=
-  inRange_mono (F.nwD hN) F.nwB (by rw [F.dst_toNat hN]; omega) (F.dst_end hN) h
+  inRange_mono (F.nwD hN) (F.nwB hN) (by rw [F.dst_toNat hN]; omega) (F.dst_end hN) h
 
 theorem aSD (hN : vs.length ≠ 0) : Apart (srcB m0) vs.length (dstB m0) vs.length := by
-  have := F.aSB; have := F.dst_end hN; have := F.dst_toNat hN; unfold Apart at *; omega
+  have := F.aSB hN; have := F.dst_end hN; have := F.dst_toNat hN; unfold Apart at *; omega
 
 theorem aDS (hN : vs.length ≠ 0) :
     Apart (dstB m0) vs.length (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
-  have := F.aBS; have := F.dst_end hN; have := F.dst_toNat hN; unfold Apart at *; omega
+  have := F.aBS hN; have := F.dst_end hN; have := F.dst_toNat hN; unfold Apart at *; omega
 
 theorem aDV (hN : vs.length ≠ 0) : Apart (dstB m0) vs.length (vecA m0) 24 := by
-  have := F.aBV; have := F.dst_end hN; have := F.dst_toNat hN; unfold Apart at *; omega
+  have := F.aBV hN; have := F.dst_end hN; have := F.dst_toNat hN; unfold Apart at *; omega
 
 /-- Byte `i` of the destination: a live block's, data memory, none of the runtime's. -/
 theorem dst_byte (hN : vs.length ≠ 0) {i : Nat} (hi : i < vs.length) :
@@ -239,12 +249,12 @@ theorem oldOk : OldOk S [(.rdi, 24)] (olds m0 vs.length) m0 := by
 /-- The source's bytes are not outer memory. -/
 theorem src_not_out {i : Nat} (hi : i < vs.length) :
     ¬Out σ S 48 m0 (olds m0 vs.length) (srcB m0 + BitVec.ofNat 64 i) := by
-  have hin := inRange_add F.nwS hi
   have hN : vs.length ≠ 0 := by omega
+  have hin := inRange_add (F.nwS hN) hi
   have hstk := F.stk
   have hS := F.hS
-  have hss := F.aSS
-  have hnw := F.nwS
+  have hss := F.aSS hN
+  have hnw := F.nwS hN
   rintro (h | h | h)
   · exact F.nown _ ⟨_, List.mem_singleton_self _, hin⟩ h
   · unfold Apart at hss
@@ -252,7 +262,7 @@ theorem src_not_out {i : Nat} (hi : i < vs.length) :
     rw [inRange_iff (by rw [rsp_sub hstk.1]; omega), rsp_sub hstk.1, toNat_off hnw hi] at h
     rw [rsp_sub hstk.1] at hss
     omega
-  · exact not_in_apart F.nwS (F.nwD hN) (F.aSD hN) hin ((Facts.inOlds).mp h)
+  · exact not_in_apart (F.nwS hN) (F.nwD hN) (F.aSD hN) hin ((Facts.inOlds).mp h)
 
 end Facts
 
@@ -266,9 +276,6 @@ theorem ofNat_neg_lit {k : Nat} (hk : k < 2 ^ 64) :
     BitVec.ofNat 64 (2 ^ 64 - k) = -(BitVec.ofNat 64 k) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_neg, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk]
-
-/-- The mask `andq $0x0ffffffffffffffc` of the four-element loop's count. -/
-abbrev mask4 : Nat := 1152921504606846972
 
 /-- **The four-element loop's count** `R = n & mask4`, for `8 ≤ n < 2^60`: at most `n`, a multiple
 of `4`, positive. -/
@@ -342,8 +349,8 @@ theorem src_at (F : Facts rt S σ vs m0) {c : Cut2} {P : (Nat → BitVec 64) →
   have hno := F.src_not_out hi
   have hstk := F.stk
   have hS := F.hS
-  have hss := F.aSS
-  have hnw := F.nwS
+  have hss := F.aSS hN
+  have hnw := F.nwS hN
   rw [untouched hA hd (fun h ↦ ?_) (fun h ↦ hno (.inr (.inr ((Facts.inOlds).mpr h))))
     (fun h ↦ hno (.inl h)) (fun h ↦ hno (.inr (.inl h))) (by rw [F.bytes i hi]; rfl)]
   · exact F.bytes i hi
@@ -397,17 +404,17 @@ theorem fresh_chunks (F : Facts rt S σ vs m0) {B : Cut2} {g' : Nat → BitVec 6
   have hstk := F.stk
   have hS := F.hS
   have hfr := frm_toNat F
-  have hss := F.aSS
-  have hsv := F.aSV
+  have hss := F.aSS hN
+  have hsv := F.aSV hN
   have hsd := F.aSD hN
   have hds := F.aDS hN
   have hdv := F.aDV hN
-  have hnS := F.nwS
+  have hnS := F.nwS hN
   have hnD := F.nwD hN
   unfold NoWrap at hnS hnD
   unfold Apart at hss hsv hsd hds hdv
   rw [rsp_sub hstk.1] at hss hds
-  have eS : (srcB m0 + BitVec.ofNat 64 o).toNat = (srcB m0).toNat + o := toNat_off F.nwS (by omega)
+  have eS : (srcB m0 + BitVec.ofNat 64 o).toNat = (srcB m0).toNat + o := toNat_off (F.nwS hN) (by omega)
   have eD : (dstB m0 + BitVec.ofNat 64 o).toNat = (dstB m0).toNat + o := toNat_off (F.nwD hN) (by omega)
   intro r hr b n hb
   rw [hreg] at hb

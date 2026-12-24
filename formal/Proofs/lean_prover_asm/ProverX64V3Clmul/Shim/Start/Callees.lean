@@ -324,10 +324,12 @@ def DecodeHintSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`Vec<F192>::extend_trusted(vec, begin, end)`'s contract** (RDI, RSI, RDX) over the value
 triples `[u64; 3]` from RSI to RDX (`F192::from_limbs`, their 24 bytes as they are), the `Vec`
-holding room for them: the `vec`'s 24 bytes data memory, its buffer `(ptr, 24 · cap)` live and,
-for a nonempty source, apart from it, the stack and the triples; the triples none of the runtime's memory. After: the triples' bytes copied after the `len`
-elements, the length `len + n`; memory changed in the `Vec` and its buffer; no allocation; the
-hole left alone (`HoleKept`). -/
+holding room for them: the `vec`'s 24 bytes data memory, its buffer `(ptr, 24 · cap)` live; for a
+nonempty source, the triples, the buffer, the `vec` and the stack apart (an empty source and a
+buffer of none may both be the dangling `8`); the triples none of the runtime's memory (the
+function only reads them). After: the triples' bytes copied after the `len` elements, the length
+`len + n`; memory changed in the `Vec` and its buffer; no allocation; the hole left alone
+(`HoleKept`). -/
 def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (vs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.DecodeClosure7Map.entryLabel)
     (fun m ↦ let v := reg m .rdi; let cap := fieldOf m.dmem v 0
@@ -335,8 +337,7 @@ def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) vs ∧
         reg m .rdx = reg m .rsi + BitVec.ofNat 64 vs.length ∧ vs.length % 24 = 0 ∧
         len + vs.length / 24 ≤ cap ∧ 24 * cap < 2 ^ 63 ∧ (cap ≠ 0 → (ptr, 24 * cap) ∈ σ.live) ∧
-        (vs.length ≠ 0 → Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24),
-          stackRegion m S]) ∧
+        (vs.length ≠ 0 → Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24), stackRegion m S]) ∧
         NotOwned σ [(reg m .rsi, vs.length)])
     (fun m m' ↦ let v := reg m .rdi; let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1)
         let len := fieldOf m.dmem v 2

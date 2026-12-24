@@ -69,19 +69,13 @@ theorem four_step (F : Facts rt S σ vs m0) (hp : Placed code k) {R j : Nat} {g 
     show g 21 ≠ g 25 ↔ _
     rw [h21, h25]
     exact not_congr ⟨fun h ↦ ofNat_inj (by omega) (by omega) h, fun h ↦ by rw [h]⟩
-  have hx : ∀ t < 96, findWrite 3 t wFour.S1.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
-    decide +kernel
+  have hx := fourW1
   refine At2.walk hp hA wFour ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc1, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc1, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc1, hpc⟩ ↦ ?_, trivial⟩
   · -- more quadruples
     have e := (hlast hc1.1).mp rfl
-    have hok : edgeOk2 [(26, .bin .add .W64 (.lit 96) (.var 26)),
-        (28, .bin .add .W64 (.lit 18446744073709551612) (.var 28)),
-        (22, .bin .add .W64 (.var 22) (.lit 96)), (23, .bin .add .W64 (.var 23) (.lit 96))]
-        four four 2 wFour.S0 [(3, 0, 96)] = true := by
-      decide +kernel
-    have hx0 : ∀ t < 96, findWrite 3 t wFour.S0.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
-      decide +kernel
+    have hok := fourFourOk
+    have hx0 := fourFourW
     refine .done _ (.inl ⟨_, into_four F hA hm hpc hok (fun a h ↦ loop_cov F hr hc (by decide) h)
       ⟨loop_copy F hA hr hc (by decide) hC hm (lim_of hok) hx0 (by omega), by omega, hR, hR4, h20,
         h21, h25, h24, ?_, h27, ?_, ?_, ?_⟩⟩)
@@ -109,9 +103,7 @@ theorem four_step (F : Facts rt S σ vs m0) (hp : Placed code k) {R j : Nat} {g 
     have e2 : R - 4 * j = 4 := by
       by_contra hne
       exact Bool.false_ne_true ((hlast hc1.2.1).mpr hne)
-    have hok : edgeOk2 [(22, elemAt (.var 4) (.var 25)), (23, elemAt (.var 20) (.var 24))]
-        four one 2 wFour.S1 [(3, 0, 96)] = true := by
-      decide +kernel
+    have hok := fourOneOk
     refine .done _ (.inr (.inl ⟨_, into_one F hA hm hpc hok (fun a h ↦ loop_cov F hr hc (by decide) h)
       ⟨loop_copy F hA hr hc (by decide) hC hm (lim_of hok) hx (by omega), by omega, by omega, h20,
         h21, h24, h25, ?_, ?_⟩⟩))
@@ -130,8 +122,7 @@ theorem four_step (F : Facts rt S σ vs m0) (hp : Placed code k) {R j : Nat} {g 
     have e2 : R - 4 * j = 4 := by
       by_contra hne
       exact Bool.false_ne_true ((hlast hc1.2.1).mpr hne)
-    have hok : edgeOk2 [] four fin 2 wFour.S1 [(3, 0, 96)] = true := by
-      decide +kernel
+    have hok := fourFinOk
     refine .done _ (.inr (.inr ⟨_, into_fin F hA hm hpc hok (fun a h ↦ loop_cov F hr hc (by decide) h)
       ⟨loop_copy F hA hr hc (by decide) hC hm (lim_of hok) hx (by omega), ?_⟩⟩))
     rw [e1]

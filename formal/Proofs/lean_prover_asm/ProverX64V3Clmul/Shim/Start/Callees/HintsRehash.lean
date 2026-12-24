@@ -498,8 +498,9 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
   have hnwo : NoWrap (reg m0 .rdi) 32 := hdisj.1 _ (List.mem_cons_self ..)
   have hrax : reg st'.data .rax = BitVec.ofNat 64 (2 ^ 64 - 1) := by
     rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 18446744073709551615) rfl]; rfl
+  have hhole' : HoleKept m0 st'.data := holeKept_frame hhole hsoE fun _ he' ↦ .inl he'.1
   refine .done _ ⟨h1, h2, .inl ⟨hrax, hdf', σ1, ctrlOf g, t', rtpost_mono hpost fun _ hx ↦ .inl hx,
-    fun a ha ↦ ?_, hat', hrep', hadd, ?_, ?_, ?_, ?_, ?_⟩, holeKept_frame hhole hsoE fun _ he' ↦ .inl he'.1⟩
+    fun a ha ↦ ?_, hat', hrep', hadd, ?_, ?_, ?_, ?_, ?_, hhole'⟩, hhole'⟩
   · rcases hrt'.2.2.2 a ha with hx | hx | ⟨_, hr, _⟩
     · exact .inl hx
     · exact .inr (.inl hx)

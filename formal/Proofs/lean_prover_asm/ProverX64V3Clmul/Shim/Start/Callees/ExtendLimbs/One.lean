@@ -155,10 +155,7 @@ theorem one_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i : Nat} {g : N
   · -- `n` even, more to come: `two` at `i`, nothing copied
     have e1 : nOf vs ≠ i + 1 := fun h ↦ absurd ((hc1 hc.1).mpr h) Bool.false_ne_true
     have e2 := (hc2 hc.2.1).mp rfl
-    have hok : edgeOk2 [(26, elemAt (.var 4) (.var 25)), (27, elemAt (.var 20) (.var 24)),
-        (28, .lit 40), (29, .lit 0), (25, .bin .sub .W64 (.var 25) (.var 21)),
-        (22, elemAt (.var 4) (.var 25)), (23, elemAt (.var 20) (.var 24))] one two 2 wOne.S1 [] = true := by
-      decide +kernel
+    have hok := oneTwoOk
     refine .done _ (.inl ⟨i, _, into_two F hA hm hpc hok (fun a h ↦ one_cov F hA (by decide) h)
       ⟨one_keep F hA hm (lim_of hok), by omega, by omega, h21, h24, ?_, ?_, ?_, rfl, ?_, ?_, ?_⟩⟩)
     · show BinOp.apply .sub .W64 (g 25) (g 21) = _
@@ -184,10 +181,8 @@ theorem one_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i : Nat} {g : N
       rw [Nat.mul_zero, Nat.add_zero, h20, h24, dst_elem]
   · -- `n` odd, the last: element `i` copied, `fin`
     have e1 := (hc1 hc.1).mp rfl
-    have hok : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] one fin 2 wOne.S2 [(3, 0, 24)] = true := by
-      decide +kernel
-    have hx : ∀ t < 24, findWrite 3 t wOne.S2.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
-      decide +kernel
+    have hok := oneFinOk
+    have hx := oneFinW
     refine .done _ (.inr ⟨_, into_fin F hA hm hpc hok (fun a h ↦ one_cov F hA (by decide) h)
       ⟨by rw [e1]; exact one_copy F hA hm (lim_of hok) hx, ?_⟩⟩)
     show BinOp.apply .add .W64 (g 24) (BitVec.ofNat 64 1) = _
@@ -196,15 +191,8 @@ theorem one_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i : Nat} {g : N
   · -- `n` odd, more to come: element `i` copied, `two` at `i + 1`
     have e1 : nOf vs ≠ i + 1 := fun h ↦ absurd ((hc1 hc.1).mpr h) Bool.false_ne_true
     have e2 : nOf vs % 2 ≠ 0 := fun h ↦ absurd ((hc2 hc.2.1).mpr h) Bool.false_ne_true
-    have hok : edgeOk2 [(26, elemAt (.var 4) (.bin .add .W64 (.var 25) (.lit 1))),
-        (27, elemAt (.var 20) (.bin .add .W64 (.var 24) (.lit 1))), (28, .lit 40), (29, .lit 0),
-        (25, .bin .sub .W64 (.bin .add .W64 (.var 25) (.lit 1)) (.var 21)),
-        (24, .bin .add .W64 (.var 24) (.lit 1)),
-        (22, elemAt (.var 4) (.bin .add .W64 (.var 25) (.lit 1))),
-        (23, elemAt (.var 20) (.bin .add .W64 (.var 24) (.lit 1)))] one two 2 wOne.S3 [(3, 0, 24)] = true := by
-      decide +kernel
-    have hx : ∀ t < 24, findWrite 3 t wOne.S3.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
-      decide +kernel
+    have hok := oneTwoOk'
+    have hx := oneTwoW'
     have h25' : (Sym.bin .add .W64 (.var 25) (.lit 1)).eval (one.envAt k g st.data) =
         BitVec.ofNat 64 (i + 1) := by
       show BinOp.apply .add .W64 (g 25) (BitVec.ofNat 64 1) = _
