@@ -75,8 +75,10 @@ theorem hintsLayout_of_table {K V : Type} [DecidableEq K] {E : DataMem → BitVe
     rw [ofNat_toNat_eq]
     exact List.filter_congr fun i hi ↦ by
       rw [hbyte i (by simp only [List.mem_range] at hi; omega)]
-  obtain ⟨-, -, hnw⟩ := hl _ (by simp [block, hm0])
-  have key := ctrl_bounds hnw
+  have hmem : (ctrl - BitVec.ofNat 64 (ctrlOff 32 (t.mask + 1)),
+      ctrlOff 32 (t.mask + 1) + t.mask + 1 + 16) ∈ block 32 ctrl t.mask := by
+    unfold block; rw [if_neg hm0]; exact List.mem_singleton_self _
+  have key := ctrl_bounds (hl _ hmem).2.2
   rw [ofNat_toNat_eq]
   refine ⟨hr.pow2, ht.align, key.1, fun j hj ↦ by simp [ht.ctrlBytes j hj], key.2, ?_, ?_, ?_⟩
   · intro j h1 h2
