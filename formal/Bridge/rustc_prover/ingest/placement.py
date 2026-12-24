@@ -4,7 +4,9 @@
 Usage: placement.py [--report FILE] [--state LABELS_FILE] [--check]
 
 Reads `prover-names.txt` (`wrappers.sh`), `rodata-contracts.json`, `callees.txt` and the pinned assembly
-(`../build.sh` writes it), and writes, from `formal/`:
+(`../build.sh` writes it), and writes, from `formal/`, the files below. A function whose row has a fifth column (a cut
+label: `ingest_x64_prover_cut`) is ingested up to that label: its code is the ingested prefix, and the closures below
+(its calls, taken addresses, reads, statics and jump tables) read only the prefix's instructions (`prefix_asm`).
 
 - `Bridge/ProverAsm/StatementX64/Functions.lean`: one list per code directory (`busFns`, ...), each function as its
   entry label and its ingested code, their list `proverDirs`, `proverFunctions` their concatenation, and `AllPlaced`,
@@ -42,6 +44,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAL = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -62,6 +65,9 @@ MAX_DIR = 90
 # The unlisted labels' readers, for the report (`report_unlisted`).
 UNLISTED: dict[str, list[str]] = {}
 
+# The functions ingested up to a label (`prover-names.txt`'s fifth column): symbol -> the cut label.
+CUTS: dict[str, str] = {}
+
 _spec = importlib.util.spec_from_file_location("rodata_closure", os.path.join(HERE, "rodata-closure.py"))
 rc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rc)
@@ -69,19 +75,52 @@ _spec.loader.exec_module(rc)
 
 def read_names():
     """The ingested functions by directory, sorted by directory, in `prover-names.txt`'s order within one:
-    [(dir, [(symbol, short), ...])]."""
+    [(dir, [(symbol, short), ...])]. A row's fifth column, the label a cut function's ingested prefix ends at
+    (`ingest_x64_prover_cut`), goes to `CUTS`."""
     dirs = {}
     with open(NAMES) as f:
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
-            sym, short, d, ingested = line.split()
+            cols = line.split()
+            if len(cols) not in (4, 5):
+                sys.exit(f"placement.py: prover-names.txt: `{line.strip()[:80]}` has {len(cols)} columns, not 4 or 5")
+            sym, short, d, ingested = cols[:4]
             if ingested == "1":
                 dirs.setdefault(d, []).append((sym, short))
+                if len(cols) == 5:
+                    CUTS[sym] = cols[4]
     for d, fns in dirs.items():
         if len(fns) > MAX_DIR:
             sys.exit(f"placement.py: directory {d} has {len(fns)} functions, above {MAX_DIR}: split its list")
     return sorted(dirs.items())
+
+
+def prefix_asm(path, cuts):
+    """The assembly at `path` with each function of `cuts` ending at its cut label: the lines after the label up to
+    the function's `.Lfunc_end<n>:` dropped, so that its instructions, labels and reads are those of the ingested
+    prefix. The label must open a line of the function once. Written to a temporary file, whose path is returned."""
+    lines = open(path, encoding="utf-8", errors="replace").read().split("\n")
+    out, fn, skip, found = [], None, False, {}
+    for line in lines:
+        if line.startswith("\t.type\t") and line.rstrip().endswith("@function"):
+            fn = line.split("\t")[2].split(",")[0].strip()
+        if skip:
+            if re.match(r"\.Lfunc_end\d+:$", line):
+                skip = False
+                out.append(line)
+            continue
+        out.append(line)
+        if fn in cuts and line == f"{cuts[fn]}:":
+            found[fn] = found.get(fn, 0) + 1
+            skip = True
+    for sym, lab in cuts.items():
+        if found.get(sym) != 1:
+            sys.exit(f"placement.py: {sym}: the cut label {lab} opens {found.get(sym, 0)} lines of the function, not one")
+    fd, tmp = tempfile.mkstemp(prefix="placement-prefix-", suffix=".s")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(out))
+    return tmp
 
 
 def list_name(d):
@@ -246,9 +285,10 @@ def relro_items(path, labels):
     return out
 
 
-def jump_tables(dirs):
+def jump_tables(dirs, asm):
     """Each relative jump table (`.LJTI<n>_<m>`) of an ingested function, with its words' targets under the names the
-    ingestion gives them (`.LBB<n>_<b>` to `.L<prefix>_<b>`, the wrapper's fourth string)."""
+    ingestion gives them (`.LBB<n>_<b>` to `.L<prefix>_<b>`, the wrapper's fourth string); of a cut function, only
+    the tables its ingested prefix reads."""
     prefix = {}
     code = os.path.join(FORMAL, "Bridge", "ProverX64V3Clmul", "Code")
     for root, _, files in os.walk(code):
@@ -273,7 +313,7 @@ def jump_tables(dirs):
     for lab in sorted(tables):
         n = lab[len(".LJTI"):].split("_")[0]
         sym = index.get(n)
-        if sym not in ingested:
+        if sym not in ingested or (sym in CUTS and not any(lab in arg for _, arg in asm.code.get(sym, []))):
             continue
         its, size, _ = items[lab]
         if size is not None or any(k != "rel32" or not v.startswith(f".LBB{n}_") for k, v in its) or not its:
@@ -337,7 +377,7 @@ def relro_tables(cfg, lean, asm, dirs):
             bad.append(f"{lab}: no ingested function reads it")
     if bad:
         sys.exit("placement.py: relocated tables:\n  " + "\n  ".join(bad))
-    jts = jump_tables(dirs)
+    jts = jump_tables(dirs, asm)
     have = {lab for lab, _ in jts}
     read = {m for f in ingested for _, arg in asm.code.get(f, []) for m in re.findall(r"\.LJTI\d+_\d+", arg)}
     if read - have:
@@ -654,7 +694,14 @@ def main():
         cfg = json.load(f)
     roots = sorted({r for c in cfg["contracts"] for r in c.get("lean", [])})
     lean = rc.Lean(rc.DEFAULT_LEAN, [os.path.join(HERE, r) for r in roots])
-    asm = rc.Asm(ASM)
+    if CUTS:
+        tmp = prefix_asm(ASM, CUTS)
+        try:
+            asm = rc.Asm(tmp)
+        finally:
+            os.remove(tmp)
+    else:
+        asm = rc.Asm(ASM)
     if state:
         with open(state) as f:
             state_constants([l.split()[0] for l in f if l.strip()], cfg, asm, dirs)
