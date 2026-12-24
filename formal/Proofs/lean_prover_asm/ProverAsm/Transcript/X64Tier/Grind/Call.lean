@@ -104,7 +104,7 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T 
     {openings : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
     (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ := by
-  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp⟩, hrc, htab, htg, hgr, hnp,
+  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp, -⟩, hrc, htab, htg, hgr, hnp,
     hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
     hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩

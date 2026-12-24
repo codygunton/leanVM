@@ -1030,9 +1030,9 @@ theorem build_pre :
         simp [pls] at hm
         rcases hm with rfl | rfl <;> decide⟩, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide, fun i hi ↦ by
+      decide +revert, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide, fun p h ↦ by
+      decide +revert, fun p h ↦ by
       change pls.getD 4 none = some p at h
       cases h.symm.trans (rfl : pls.getD 4 none = none)⟩
   all_goals rw [traceBlocksB]

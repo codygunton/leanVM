@@ -6,7 +6,7 @@ public import ProverAsm.Transcript.X64Tier.AddScalar.Store
 # `add_scalar`: the growth of the proof's block
 
 `reserve_leaf`: with fewer than 24 bytes free, the call of `do_reserve_and_handle` stops or returns
-as `ReserveSpec` says, to `grown`, the new block apart from what the runtime did not own
+as `ReserveSpecAlloc` says, to `grown`, the new block apart from what the runtime did not own
 (`Entry.apart`).
 -/
 
@@ -39,9 +39,9 @@ abbrev Rres (c : Call) (m : MachineData) (p : BitVec 64) : Prop :=
     (InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p) ∨ (m.dmem.get? p).isNone
 
 /-- **Without room**: from the store's leaf at the call of `do_reserve_and_handle`, the call
-stops, or grows the proof's block (`ReserveSpec`) and returns to `grown`, region 3 the 24 bytes
+stops, or grows the proof's block (`ReserveSpecAlloc`) and returns to `grown`, region 3 the 24 bytes
 after the proof's in the new block. -/
-theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize join (X c) (Pj c) g st)
     {cc : Nat} (hcc : (g 18).toNat = cc) {S : SState} {st1 : MachineState}
     (hm : Match (join.envAt k g st.data) S st1.data)
@@ -49,7 +49,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     (hok : retOk [] [22] join grown 3 S limCall = true) (hlimOk : writesWithin S limCall = true)
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
     (hrdx : S.reg .rdx = some (.lit 24)) (hrsp : S.reg .rsp = some (.ptr 0 296))
-    (hfw : ∀ j < 240, findWrite 1 j S.mem = storedAt cc j) :
+    (hfw : ∀ j < 240, findWrite 1 j S.mem = storedAt cc j)
+    (hfull : full.eval (join.envAt k g st.data) = true) :
     Eventually (step1 Host.exe) (Done c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
@@ -73,7 +74,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     · exact .inr (h5 ▸ inLim_single rfl nwS5 h)
   obtain ⟨hk, hso, hfs1, hvecSt, hvec1, hopen1, hlimbs⟩ :=
     stored_facts he hA hcc hm hlimOk hlim1 hfw
-  obtain ⟨-, -, hlen⟩ := vec_loads (E := join.envAt k g st.data) hvecSt h5
+  obtain ⟨hcap, -, hlen⟩ := vec_loads (E := join.envAt k g st.data) hvecSt h5
   have hle := hvecSt.1.2.2.2
   have hcapLt := c.h.proof.cap.isLt
   -- The registers at the call.
@@ -182,8 +183,13 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hst : st1 = ⟨st1.data, Kraken.Labels.label! reserveSym⟩ := by
     rw [← hpc.1]
   rw [hst]
-  refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
+  -- The room test failed: the capacity is below the length after the scalar.
+  have hgrow : c.h.proof.cap.toNat < c.proof.length + scalarSize :=
+    grow_of_full hvecSt.1.2.2.2 hcap hlen hfull
+  have hpreA : ReservePreForAlloc 1 1 false c.rt c.S c.σ c.h.proof st1.data :=
+    ⟨hpre, reserve_bound (by rw [hrsi1, hrdx1]) hgrow he.room⟩
+  refine Eventually.bind (hR c.σ c.h.proof st1.data hpreA) fun st2 h2 => ?_
+  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, ⟨hroom, hub⟩, -, -, hbl2,
     hby2, hlive2, hmoved, hvno, -, hhk2, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
@@ -273,6 +279,9 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       simpa only [Nat.one_mul] using h
   have hMid : Mid c σ' pv st2.data := {
     hole := (he.stk_hole hso).trans hhk2
+    cap := .inr (by
+      rw [List.length_append, length_toBytes]
+      exact cap_of_grown (by rw [hrsi1, hrdx1]) hgrow.le hub)
     inv := hinv
     liveApart := hla
     got := hgot

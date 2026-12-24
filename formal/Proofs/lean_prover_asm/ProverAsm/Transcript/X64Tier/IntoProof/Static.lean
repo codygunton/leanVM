@@ -133,7 +133,7 @@ theorem Ctx.gotAt_own : GotAt m0 (intoProofStack S)
     rcases List.mem_cons.mp hx with rfl | hx
     · exact ⟨hc.disj.1 _ (by simp), show 0 < vecSize by decide, hc.2.2⟩
     rcases List.mem_cons.mp hx with rfl | hx
-    · exact ⟨hc.disj.1 _ (by simp), show 0 < psSize by decide, hc.1.2.2.2.2.2.2⟩
+    · exact ⟨hc.disj.1 _ (by simp), show 0 < psSize by decide, hc.1.2.2.2.2.2.2.1⟩
     · exact ⟨hc.disj.1 _ (by simp [hx]), blockPos x hx, hc.gotSlots.2.1 x (hc.blocksLive x hx)⟩
 
 theorem Ctx.got : GotAt m0 (intoProofStack S)
@@ -228,7 +228,7 @@ theorem Ctx.got_not_ours {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i 
   rintro (h1 | h1 | h1)
   · exact hc.rtPre.2.2.2.2.2 l hl i hi h1
   · exact hc.2.2 l hl i hi h1
-  · exact hc.1.2.2.2.2.2.2 l hl i hi h1
+  · exact hc.1.2.2.2.2.2.2.1 l hl i hi h1
 
 /-- **The function's own memory is not where the runtime's memory or the proof's new blocks come
 from**, nor a block's. -/

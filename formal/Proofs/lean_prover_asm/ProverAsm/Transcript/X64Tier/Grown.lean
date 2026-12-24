@@ -10,7 +10,10 @@ public import NativeRustcX64.Hasher.Bytes
 `Vec<u8>`: the live blocks after the call (`liveSwap_of_grown`, the old block taken off the list
 by `List.erase`, which takes off its one occurrence among pairwise apart blocks,
 `mem_erase_iff_of_apart`), and the `Vec<u8>` holding the same bytes in the new block
-(`bytesVecAt_of_grown`).
+(`bytesVecAt_of_grown`). A call that grows the proof with its capacity below `T` bytes and its
+length and the bytes it asks for within `T`, `2 · T ≤ 2^63` (`PsCallPre`'s bound, `T` the length after the call's
+bytes): the new block passes `Layout::array`'s test (`reserve_bound`, `ReservePreForAlloc`'s), and
+the new capacity is at most `max 8 (2 · T)` (`cap_of_grown`, from `ReserveSpecForAlloc`'s post).
 -/
 
 namespace ProverAsm.Transcript.X64Tier
@@ -90,6 +93,26 @@ theorem bytesVecAt_of_grown {σ' : RtState} {d d' : DataMem} {a : BitVec 64} {h 
     BytesVecAt σ' d' a h' bytes := by
   rw [Nat.one_mul, NativeRustcX64.Hasher.bytesOf_of_bytesAt hold] at hb
   exact ⟨⟨hr.1, hr.2, hw, hle⟩, hl, hb⟩
+
+/-- **The growth of a `Vec<u8>` passes `Layout::array`'s test**: called with the length (RSI) and
+the count of bytes to add (RDX) at most `T` together, its capacity below `T`, and `2 · T ≤ 2^63`. -/
+theorem reserve_bound {m : MachineData} {h : VecHdr} {T : Nat}
+    (hsum : (reg m .rsi).toNat + (reg m .rdx).toNat ≤ T) (hcap : h.cap.toNat < T)
+    (hroom : 2 * T ≤ 2 ^ 63) :
+    max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) (minCap 1)) * 1 + 1 ≤
+      2 ^ 63 := by
+  have h9 : 9 ≤ 2 ^ 63 := Nat.le_trans (by decide : 9 ≤ 2 ^ 4) (Nat.pow_le_pow_right (by decide) (by decide))
+  rw [show minCap 1 = 8 from rfl, Nat.mul_one]
+  generalize (2 : Nat) ^ 63 = N at *
+  omega
+
+/-- **The new capacity after such a growth** is at most `max 8 (2 · T)`. -/
+theorem cap_of_grown {m : MachineData} {h : VecHdr} {T c : Nat}
+    (hsum : (reg m .rsi).toNat + (reg m .rdx).toNat ≤ T) (hcap : h.cap.toNat ≤ T)
+    (hub : c ≤ max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) (minCap 1))) :
+    c ≤ max 8 (2 * T) := by
+  rw [show minCap 1 = 8 from rfl] at hub
+  omega
 
 end
 

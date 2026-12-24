@@ -43,6 +43,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   rc : RcAt c.m0.dmem
   ground : c.sponge.ground = none
   x : BytesAt c.m0.dmem (reg c.m0 .rsi) c.x.toBytes
+  room : 2 * (c.proof.length + scalarSize) ≤ 2 ^ 63
 
 namespace Entry
 

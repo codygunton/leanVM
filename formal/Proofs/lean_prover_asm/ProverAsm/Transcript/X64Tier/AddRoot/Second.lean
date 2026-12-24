@@ -51,7 +51,7 @@ theorem half2_limbs {c : Call} {g : Nat → BitVec 64} (hl : Lanes c.bs g) :
     fun _ ht => (half2_getD c.root ht).2.2⟩
 
 /-- **The second half's store** at lane `4 c`, from `join2`, to `obs2`. -/
-theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join2 (X c) (Pj c c.s1 c.h2) g st) {cc : Nat}
     (hcc : (g 18).toNat = cc) {S : SState} {st' : MachineState}
@@ -71,7 +71,7 @@ theorem store2_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserve
     (fun a h => h.elim id fun h => lim0_X he rfl hA h) ⟨hfs, hfine, hm.df.trans hA.p.2.2.2.2⟩)
 
 /-- **From `join2`**: the bound check passes, the second half is stored at lane `4 c`, `obs2`. -/
-theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join2 (X c) (Pj c c.s1 c.h2) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
@@ -119,7 +119,7 @@ theorem join2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveS
           (by decide +kernel), trivial⟩
 
 /-- **After the second `duplex`**: the count, zero, reloaded, then `join2`. -/
-theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex2 (X c) (Pd c c.s1) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
@@ -149,7 +149,7 @@ theorem afterDuplex2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : R
 /-- **From `obs1`**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex`, else `join2`. -/
 theorem obs1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : ReserveSpecAlloc c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize obs1 (X c) (Po c) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨hfs, hlen, hl, hfine, hdf⟩ := hA.p

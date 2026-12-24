@@ -29,17 +29,18 @@ open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists)
 
 variable [Kraken.Labels]
 
-/-- `PsCallPre` of the call `c`, with `n` bytes of stack and the regions `extra`. -/
-abbrev PsPre (c : PsCall) (n : Nat) (extra : List Region) : Prop :=
-  PsCallPre c.rt n c.σ c.ps c.sponge c.proof c.openings c.h extra c.m0
+/-- `PsCallPre` of the call `c`, with `n` bytes of stack, `nq` bytes to append and the regions
+`extra`. -/
+abbrev PsPre (c : PsCall) (n nq : Nat) (extra : List Region) : Prop :=
+  PsCallPre c.rt n c.σ c.ps c.sponge c.proof c.openings c.h nq extra c.m0
 
 namespace PsPre
 
-variable {c : PsCall} {n : Nat} {extra : List Region} (he : PsPre c n extra)
+variable {c : PsCall} {n nq : Nat} {extra : List Region} (he : PsPre c n nq extra)
 include he
 
 /-- The stack region. -/
-abbrev stk (_ : PsPre c n extra) : Region := stackRegion c.m0 n
+abbrev stk (_ : PsPre c n nq extra) : Region := stackRegion c.m0 n
 
 theorem df : c.m0.df = false := he.1
 
@@ -81,7 +82,10 @@ theorem psNO : ∀ i < psSize, ¬c.σ.own (c.ps + BitVec.ofNat 64 i) := fun _ hi
 theorem extraNO {q : Region} (hq : q ∈ extra) : ∀ i < q.2, ¬c.σ.own (q.1 + BitVec.ofNat 64 i) :=
   fun _ hi => he.2.2.2.2.2.1 _ ⟨_, List.mem_cons_of_mem _ hq, inRange_add q.1 hi⟩
 
-theorem gotPs : GotApart c.ps psSize := he.2.2.2.2.2.2
+theorem gotPs : GotApart c.ps psSize := he.2.2.2.2.2.2.1
+
+/-- Twice the proof's length after the call's bytes is at most `2^63`. -/
+theorem room : 2 * (c.proof.length + nq) ≤ 2 ^ 63 := he.2.2.2.2.2.2.2
 
 /-- The `ProverState`'s blocks are apart from it. -/
 theorem psBlocks : ∀ b ∈ c.h.blocks, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.1 b.2 := fun b hb =>
@@ -281,7 +285,7 @@ theorem PushMid.congr [Kraken.Labels] {c : PsCall} {n : Nat} {s' : Sponge} {nb :
 abbrev Fine (c : PsCall) (n : Nat) (p : BitVec 64) : Prop := scratch c.m0 n p ∨ InRange c.ps stateSize p
 
 section
-variable {c : PsCall} {n : Nat} {extra : List Region} {s' : Sponge} {nb : Nat}
+variable {c : PsCall} {n nq : Nat} {extra : List Region} {s' : Sponge} {nb : Nat}
 
 omit [Kraken.Labels] in
 /-- Part of a range is apart from what the range is apart from. -/
@@ -300,7 +304,7 @@ theorem PsCall.oblock_mem {c : PsCall} {q : Region} (hq : q ∈ c.oblocks) : q �
   · exact .inr hq
 
 /-- What `Fine` covers is neither of the `ProverState`'s two `Vec` headers nor in its blocks. -/
-theorem PsPre.not_fine (he : PsPre c n extra) {p : BitVec 64} (hp : Fine c n p) :
+theorem PsPre.not_fine (he : PsPre c n nq extra) {p : BitVec 64} (hp : Fine c n p) :
     ¬InRange (c.ps + BitVec.ofNat 64 proofOff) vecSize p ∧
       ¬InRange (c.ps + BitVec.ofNat 64 openingsOff) vecSize p ∧
       ∀ b ∈ c.h.blocks, ¬InRange b.1 b.2 p := by
@@ -325,7 +329,7 @@ theorem PsPre.not_fine (he : PsPre c n extra) {p : BitVec 64} (hp : Fine c n p) 
       fun b hb => not_inRange_of_apart (he.psBlocks b hb).1 nP (he.psBlocks b hb).2 (by omega)⟩
 
 /-- What `Fine` covers is data memory at the entry. -/
-theorem PsPre.fine_mapped (he : PsPre c n extra) {p : BitVec 64} (hp : Fine c n p) :
+theorem PsPre.fine_mapped (he : PsPre c n nq extra) {p : BitVec 64} (hp : Fine c n p) :
     (c.m0.dmem.get? p).isSome := by
   rcases hp with hp | hp
   · exact he.stk_mapped (PsPre.scratch_stk hp)
@@ -334,7 +338,7 @@ theorem PsPre.fine_mapped (he : PsPre c n extra) {p : BitVec 64} (hp : Fine c n 
 
 /-- **Before the proof grows**: where memory changed only where `Fine`, the runtime at the entry's
 state, the proof's `Vec` and the openings as at the entry. -/
-theorem PsPre.fine (he : PsPre c n extra) {d : DataMem} (hk : Kept c.m0.dmem d)
+theorem PsPre.fine (he : PsPre c n nq extra) {d : DataMem} (hk : Kept c.m0.dmem d)
     (hso : SameOutside c.m0.dmem d (Fine c n)) :
     c.rt.Inv c.σ d ∧ LiveApart c.σ d ∧ GotSlots c.σ d ∧
       BytesVecAt c.σ d (c.ps + BitVec.ofNat 64 proofOff) c.h.proof c.proof ∧ OpenAt c c.σ d := by
@@ -354,7 +358,7 @@ theorem PsPre.fine (he : PsPre c n extra) {d : DataMem} (hk : Kept c.m0.dmem d)
     exact he.psNO j (by simp only [stateSize, psSize] at hj ⊢; omega) hp
 
 /-- The proof's header is none of the runtime's. -/
-theorem PsPre.vecNO (he : PsPre c n extra) : NotOwned c.σ [(c.ps + BitVec.ofNat 64 proofOff, 16)] :=
+theorem PsPre.vecNO (he : PsPre c n nq extra) : NotOwned c.σ [(c.ps + BitVec.ofNat 64 proofOff, 16)] :=
   fun p ⟨r, hr, hin⟩ hown => by
     rw [List.mem_singleton] at hr
     subst hr
@@ -364,7 +368,7 @@ theorem PsPre.vecNO (he : PsPre c n extra) : NotOwned c.σ [(c.ps + BitVec.ofNat
 
 /-- **With room**: memory changed only where `Fine`, the state of `s'`, and `nb` bytes free; the
 runtime and the proof's `Vec` as at the entry. -/
-theorem push_room (he : PsPre c n extra) {d : MachineData} (hk : Kept c.m0.dmem d.dmem)
+theorem push_room (he : PsPre c n nq extra) {d : MachineData} (hk : Kept c.m0.dmem d.dmem)
     (hso : SameOutside c.m0.dmem d.dmem (Fine c n)) (hfs : FsAt d.dmem c.ps s')
     (hroom : c.proof.length + nb ≤ c.h.proof.cap.toNat) :
     PushMid c n s' nb c.σ c.h.proof d := by
@@ -396,7 +400,7 @@ theorem push_room (he : PsPre c n extra) {d : MachineData} (hk : Kept c.m0.dmem 
 /-- **The call of `do_reserve_and_handle`** on the proof's `Vec` (RDI its `RawVecInner`, RSI the
 proof's length), from `d1`, where memory changed only where `Fine`, with `Sr` bytes of stack inside
 the caller's: its precondition. -/
-theorem reserve_pre (he : PsPre c n extra) {Sr : Nat} {d1 : MachineData}
+theorem reserve_pre (he : PsPre c n nq extra) {Sr : Nat} {d1 : MachineData}
     (hk : Kept c.m0.dmem d1.dmem) (hso : SameOutside c.m0.dmem d1.dmem (Fine c n))
     (hdf : d1.df = false) (h1 : Sr ≤ (rspOf d1).toNat) (h2 : (rspOf d1).toNat + 8 ≤ 2 ^ 64)
     (hin : ∀ p, scratchRet d1 Sr p → InRange (stackRegion c.m0 n).1 (stackRegion c.m0 n).2 p)
@@ -468,7 +472,7 @@ theorem reserve_pre (he : PsPre c n extra) {Sr : Nat} {d1 : MachineData}
 
 /-- **After `do_reserve_and_handle`** (`ReservePostFor`) called as `reserve_pre` says, asked for
 `nb` bytes (RDX), with the state of `s'`: the run with room for them. -/
-theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
+theorem push_grow (he : PsPre c n nq extra) {Sr : Nat} {d1 d2 : MachineData}
     (hk : Kept c.m0.dmem d1.dmem) (hso : SameOutside c.m0.dmem d1.dmem (Fine c n))
     (hfs : FsAt d1.dmem c.ps s')
     (hsc0 : ∀ p, scratch d1 Sr p → scratch c.m0 n p)
@@ -652,7 +656,7 @@ theorem PushMid.handed {σ' : RtState} {pv : VecHdr} {d : MachineData}
   · exact fun b hb i hi => ((hh b hb).2.2 i hi).1
 
 /-- **The proof's block after the run is apart from a region clear of the runtime.** -/
-theorem PushMid.apart_clear (he : PsPre c n extra) {σ' : RtState} {pv : VecHdr} {d : MachineData}
+theorem PushMid.apart_clear (he : PsPre c n nq extra) {σ' : RtState} {pv : VecHdr} {d : MachineData}
     (hm : PushMid c n s' nb σ' pv d) {q : Region} (hq : Clear c q) (hq0 : 0 < q.2) :
     ∀ b ∈ pv.block 1, Apart b.1 b.2 q.1 q.2 := fun b hb => by
   have hnw : NoWrap b.1 b.2 := (hm.vec.2.1 b hb).2.2
@@ -667,14 +671,15 @@ abbrev TailW (c : PsCall) (n : Nat) (pv : VecHdr) (nb : Nat) (p : BitVec 64) : P
 /-- **The bytes pushed**: from the run with room for `bs`, the tail stores `bs` after the proof's
 bytes and the length increased by `|bs|`, writing only `TailW`, and returns with the callee-saved
 registers: the proof grown by `bs` (`ProofGrown`). -/
-theorem PushMid.done (he : PsPre c n extra) {bs : List UInt8} {σ' : RtState} {pv : VecHdr}
+theorem PushMid.done (he : PsPre c n nq extra) {bs : List UInt8} {σ' : RtState} {pv : VecHdr}
     {d d' : MachineData} (hm : PushMid c n s' bs.length σ' pv d) (hnb : 0 < bs.length)
     (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (TailW c n pv bs.length))
     (hlen : WordAt d'.dmem (c.ps + BitVec.ofNat 64 proofOff + 16#64) 8 (c.proof ++ bs).length)
     (hbs : BytesAt d'.dmem (pv.ptr + BitVec.ofNat 64 c.proof.length) bs)
     (hreg : ∀ r, calleeSaved r = true → d'.regs.get64 r = c.m0.regs.get64 r)
     (hdf : d'.df = false) :
-    ProofGrown c.rt n c.σ c.ps c.h (fun _ ↦ False) s' (c.proof ++ bs) c.openings c.m0 d' := by
+    ProofGrown c.rt n c.σ c.ps c.h (fun _ ↦ False) s' (c.proof ++ bs) c.openings (fun _ ↦ True) c.m0
+      d' := by
   have nP := he.nP
   have nS := he.stk_apart.1
   have hPS : psSize = 288 := rfl
@@ -788,7 +793,7 @@ theorem PushMid.done (he : PsPre c n extra) {bs : List UInt8} {σ' : RtState} {p
         BytesAt.append (BytesAt.keep hbytes hso fun i hi h => ?_) hbs⟩,
       hopen.1, hopen.2.1, hm.slotsLen, hopen.2.2, hm.disj⟩,
     hm.swap, hm.moved.imp id fun hh b hb => ⟨fun i hi => hk _ ((hh b hb).1 i hi), (hh b hb).2⟩,
-    ?_, ?_, hhole, hdf⟩
+    ?_, ?_, hhole, trivial, hdf⟩
   · -- what the run wrote
     rcases hp with hp | h | h | h
     · exact hp

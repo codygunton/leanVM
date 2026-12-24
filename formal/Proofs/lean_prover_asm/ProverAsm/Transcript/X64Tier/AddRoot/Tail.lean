@@ -21,6 +21,7 @@ namespace ProverAsm.Transcript.X64Tier.AddRoot
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open ProverAsm.Commit.X64 (Apart.symm InRange.exists)
+open ProverAsm.Statement (AtAllocFailure)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript
 open NativeRustcProverX64.Transcript.Observe (getD_memByte)
@@ -39,7 +40,8 @@ variable [Host] {k : Nat}
 /-- `add_root` returned from the entry as `AddRootSpec` says, or stopped. -/
 def Done (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data) ∨ AtStop st
+    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data) ∨
+    AtAllocFailure st
 
 /-- The ranges the walk from `slot` writes: the proof's length, the root's bytes. -/
 abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
@@ -168,7 +170,8 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     ?got⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW, ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh,
     BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
     mid.swap, ?moved, ?no, ?sdisj, mid.hole.trans fun p _ hn =>
-      Option.isNone_iff_eq_none.mpr (NoNew.of_match (NoNew.refl st.data) hwf rfl hm p hn), hm.df.trans hdf⟩
+      Option.isNone_iff_eq_none.mpr (NoNew.of_match (NoNew.refl st.data) hwf rfl hm p hn), mid.cap,
+    hm.df.trans hdf⟩
   case got =>
     refine LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_
     rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
@@ -320,6 +323,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
   slots := by rw [h]; exact hm.slots
   disj := hm.disj
   stkApart := hm.stkApart
+  cap := hm.cap
 
 omit [Host] in
 /-- The proof's pointer and length, as an environment over the `ProverState` (region 1) loads

@@ -114,6 +114,29 @@ theorem vec_loads {c : Call} {σ : RtState} {hv : VecHdr} [Kraken.Labels] {E : E
   · rw [load_of_wordAt h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+omit [Host] in
+/-- **The room test failed** (`full`): the capacity is below the length after the scalar. -/
+theorem grow_of_full [Kraken.Labels] {E : Env} {cap : BitVec 64} {len : Nat} (hle : len ≤ cap.toNat)
+    (hcap : E.load 1 240 8 = cap) (hlen : E.load 1 256 8 = BitVec.ofNat 64 len)
+    (hfull : full.eval E = true) : cap.toNat < len + scalarSize := by
+  have hcapLt := cap.isLt
+  have hlenN : (BitVec.ofNat 64 len).toNat = len := by rw [BitVec.toNat_ofNat]; omega
+  have hd : (cap - BitVec.ofNat 64 len).toNat = cap.toNat - len := by
+    rw [BitVec.toNat_sub, hlenN]
+    omega
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcap, hlen,
+    Bool.or_eq_true] at hfull
+  simp only [scalarSize]
+  rcases hfull with h | h
+  · have h := of_decide_eq_true h
+    rw [hd] at h
+    change _ < (23 : Nat) % 2 ^ 64 at h
+    omega
+  · have h := congrArg BitVec.toNat (beq_iff_eq.mp h)
+    rw [hd] at h
+    change _ = (23 : Nat) % 2 ^ 64 at h
+    omega
+
 /-- The ghosts at `slot` from a store leaf: region 3 the block's pointer plus the length, ghost 23
 the length. -/
 abbrev σRoom : List (Nat × Sym) :=
@@ -277,7 +300,8 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       slotsLen := he.ps.2.2.2.2.1
       slots := hopen.2.2
       disj := he.ps.2.2.2.2.2.2
-      stkApart := fun b hb => (aB b (Entry.old_mem b hb)).1 }
+      stkApart := fun b hb => (aB b (Entry.old_mem b hb)).1
+      cap := .inl rfl }
 
 end
 

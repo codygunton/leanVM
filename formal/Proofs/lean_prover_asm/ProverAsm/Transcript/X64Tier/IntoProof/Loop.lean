@@ -233,7 +233,7 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
   -- the edge to `c3` keeps the ghosts and the memory
   have to3 : ∀ {S' : SState} {st' : MachineState}, Match (c1.envAt k g st.data) S' st'.data →
       st'.pc = Host.addrOf (k + c3.i) → edgeOk2 [] c1 c3 4 S' [] = true →
-      HeapE rt σ0 proof h m0 st.data (pushed O c) →
+      HeapE rt σ0 proof O h m0 st.data (pushed O c) →
       ∃ g', At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
         μ O h 1 g' st'.data < μ O h 0 g st.data := by
     intro S' st' hm hpc hok hH
@@ -256,7 +256,7 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
       have := hcnd.1
       simp [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] at this
       exact this
-    suffices hH : HeapE rt σ0 proof h m0 st.data (pushed O c) by
+    suffices hH : HeapE rt σ0 proof O h m0 st.data (pushed O c) by
       obtain ⟨g', h1⟩ := to3 hm hpc (by decide +kernel) hH
       exact .done _ ⟨g', .inl h1⟩
     rcases hcase with ⟨rfl, -, hH⟩ | ⟨hcN', j, hj0, hjl, h22, -, hH⟩
@@ -303,7 +303,7 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
       have := hcnd.1
       simp [SBool.eval, CmpOp.apply, Sym.eval] at this
       exact this
-    suffices hH : HeapE rt σ0 proof h m0 st.data (pushed O c) by
+    suffices hH : HeapE rt σ0 proof O h m0 st.data (pushed O c) by
       obtain ⟨g', h1⟩ := to3 hm hpc (by decide +kernel) hH
       exact .done _ ⟨g', .inl h1⟩
     rcases hcase with ⟨-, h22, -⟩ | ⟨hcN', j, hj0, hjl, h22, h23, hH⟩

@@ -14,6 +14,7 @@ the state's blocks other than the proof's taken back.
 namespace ProverAsm.Transcript.X64Tier.IntoProof
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Transcript
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
@@ -113,18 +114,21 @@ theorem mem_freedTo {h : PsHeap} {i : Nat} {r : Region} (hr : r ∈ freedTo h i)
   exact List.mem_flatMap.mpr ⟨v, List.mem_of_mem_take hv, hr⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {T : Nat}
   {freed : List Region} {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState}
   {hp : VecHdr}
 
 /-- **The `Vec` moved**: its header copied to `b`, the runtime's memory, the block and the GOT slots
 kept. -/
-theorem HeapAt.move (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {d' : DataMem} {b : BitVec 64}
+theorem HeapAt.move (hH : HeapAt rt σ0 h m0 T freed d a bytes σ' hp) {d' : DataMem} {b : BitVec 64}
     (hk : Kept d d') (he : ∀ p, σ'.own p ∨ InRegions (hp.block 1) p → d'.get? p = d.get? p)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8,
       d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i))
-    (hv : VecHdrAt d' b hp bytes.length) : HeapAt rt σ0 h m0 freed d' b bytes σ' hp :=
+    (hv : VecHdrAt d' b hp bytes.length)
+    (hn : ∀ p, (m0.dmem.get? p).isNone → (d.get? p).isNone → (d'.get? p).isNone) :
+    HeapAt rt σ0 h m0 T freed d' b bytes σ' hp :=
   { hH with
+    hole := fun p hp h0 => hn p h0 (hH.hole p hp h0)
     inv := rt.inv_frame σ' d d' hH.inv fun p hp' => he p (.inl hp')
     apart := LibcWitness.LiveApart.kept hH.apart hk
     got := LibcWitness.GotSlots.frame hH.got hg
@@ -139,7 +143,7 @@ end
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
-  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
+  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData} {T : Nat}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 include hc
@@ -231,7 +235,7 @@ theorem pushed_zero (O : List (List UInt8)) : pushed O 0 = O.reverse.flatten := 
 openings, every block of the state but the proof's among the blocks taken back. -/
 theorem Ctx.post_of {m' : MachineData} {freed : List Region} {σ' : RtState} {hp : VecHdr}
     (hsv : Saved m0 m') (hso : SameOutside m0.dmem m'.dmem (PostR S σ0 h m0))
-    (hH : HeapAt rt σ0 h m0 freed m'.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
+    (hH : HeapAt rt σ0 h m0 (proof ++ pushed O 0).length freed m'.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
     (hf : ∀ r ∈ freed, r ∈ h.blocks) (hall : ∀ b ∈ h.blocks, b ∈ h.proof.block 1 ∨ b ∈ freed)
     (hdf : m'.df = false) : IntoProofPost rt S σ0 proof O h m0 m' := by
   -- The result's block: none of its bytes the function's own memory.
@@ -241,7 +245,8 @@ theorem Ctx.post_of {m' : MachineData} {freed : List Region} {σ' : RtState} {hp
       hc.ours_not_src (freed := []) (by simp) (hO _ hin) (hH.origin b hb i hi)
   have hsO := hc.disj
   refine ⟨σ', hp, ⟨hsv, hH.inv, hH.apart, hso, fun p ho => ?_, hH.got⟩, ?_, fun b => ?_,
-    .inr fun b hb => ?_, ?no, ?disj, hdf⟩
+    .inr fun b hb => ?_, ?no, ?disj, fun p hp h0 => hH.hole p hp h0,
+    by rw [← pushed_zero]; exact hH.cap, hdf⟩
   case no =>
     rintro p ⟨r, hr, hin⟩ ho
     rw [List.mem_singleton] at hr
@@ -372,7 +377,7 @@ scratch stack among what the function may change. -/
 theorem Ctx.rtPre_of {d : MachineData} {o : Nat} (ho : o ≤ 80)
     (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o) (hk : Kept m0.dmem d.dmem) {freed : List Region}
     (hf : ∀ r ∈ freed, r ∈ h.blocks) {a : BitVec 64} {bytes : List UInt8} {σ' : RtState}
-    {hp : VecHdr} (hH : HeapAt rt σ0 h m0 freed d.dmem a bytes σ' hp) :
+    {hp : VecHdr} (hH : HeapAt rt σ0 h m0 (proof ++ pushed O 0).length freed d.dmem a bytes σ' hp) :
     RtPre rt S σ' d ∧ ∀ p, scratch d S p → scratch m0 (intoProofStack S) p := by
   obtain ⟨s1, s2⟩ := hc.stack_toNat
   obtain ⟨hst1, hst2, hmap⟩ := hc.stack
@@ -428,7 +433,7 @@ theorem Ctx.blocks_cases {b : Region} (hb : b ∈ h.blocks) :
 /-- **The end by `ret`**, the openings' block empty. -/
 theorem Ctx.end_ret {d : MachineData} {σ' : RtState} {hp : VecHdr} (hsv : Saved m0 d)
     (hso : SameOutside m0.dmem d.dmem (PostR S σ0 h m0))
-    (hH : HeapAt rt σ0 h m0 (freedTo h O.length) d.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
+    (hH : HeapAt rt σ0 h m0 (proof ++ pushed O 0).length (freedTo h O.length) d.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
     (hcap : h.openings.cap = 0) (hdf : d.df = false) : IntoProofPost rt S σ0 proof O h m0 d :=
   hc.post_of hsv hso hH freed_blocks (fun b hb => by
     rcases hc.blocks_cases hb with h1 | h1 | h1
@@ -443,12 +448,12 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
     (hpc : st'.pc = Kraken.label! "free") (hrsp : rspOf st'.data = rspOf m0)
     (hret : retOf st'.data = retOf m0) (hsv : Saved m0 st'.data)
     (hso : SameOutside m0.dmem st'.data.dmem (PostR S σ0 h m0)) {σ' : RtState} {hp : VecHdr}
-    (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st'.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
+    (hH : HeapAt rt σ0 h m0 (proof ++ pushed O 0).length (freedTo h O.length) st'.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
       σ' hp)
     (hrdi : reg st'.data .rdi = h.openings.ptr) (hcap : h.openings.cap ≠ 0)
     (hdf : st'.data.df = false) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      IntoProofPost rt S σ0 proof O h m0 st.data) ∨ AtStop st) st' := by
+      IntoProofPost rt S σ0 proof O h m0 st.data) ∨ AtAllocFailure st) st' := by
   let blk : Region := (h.openings.ptr, vecSize * h.openings.cap.toNat)
   have hblk : blk ∈ h.openings.block vecSize := by
     rw [block_eq hcap]
@@ -506,10 +511,10 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
   rw [hst]
   refine (hF σ' blk.2 st'.data hfp).mono fun st2 ⟨hpc2, hsp2, hpost, hdf2⟩ =>
     .inl ⟨hpc2.trans hret, by rw [hsp2, hrsp], ?_⟩
-  obtain ⟨σ'', ⟨h0, -⟩ | ⟨-, hR, hl⟩⟩ := hpost
+  obtain ⟨σ'', ⟨h0, -⟩ | ⟨-, hR, hl⟩, hhkF⟩ := hpost
   · exact absurd (hrdi.symm.trans h0) (hc.nonNull blk hbB)
   rw [hrdi] at hR hl
-  have hH2 := hH.free hk hpos hR hl hnb hsafe
+  have hH2 := hH.free hk hpos hR hl hhkF hnb hsafe
   refine hc.post_of ⟨fun r hr => (hR.1.1 r hr).trans (hsv.1 r hr), hk.trans hR.1.2⟩
     ((hso.trans hR.2.2.2.1).mono fun p hp' => ?_) hH2 (fun r hr => ?_) (fun b hb => ?_) hdf2
   · rcases hp' with h1 | h1 | h1 | h1 | h1

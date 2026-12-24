@@ -134,7 +134,8 @@ def Pj (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **The run with room for the scalar**: the runtime at `σ'`, the proof's `Vec` (capacity and
 pointer `pv`) holding the proof with 24 bytes free, the state `observed`, the rest of the
 `ProverState` as at the entry; the runtime's GOT slots in place, the proof's header none of the
-runtime's, the proof's block apart from the stack; the hole left alone. -/
+runtime's, the proof's block apart from the stack; the hole left alone; the capacity the old one or
+at most twice the length after the scalar (`CapGrown`). -/
 structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
   hole : HoleKept c.m0 d
   inv : c.rt.Inv σ' d.dmem
@@ -156,6 +157,7 @@ structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : Mach
       c.openings[i]
   disj : Disjoint ((c.ps, psSize) :: { c.h with proof := pv }.blocks)
   stkApart : ∀ b ∈ pv.block 1, Apart c.stk.1 c.stk.2 b.1 b.2
+  cap : CapGrown c.h (c.proof ++ c.x.toBytes).length pv
 
 /-- At `grown`: `Mid`, region 3 the 24 bytes after the proof's, the limbs, the direction flag
 clear. -/

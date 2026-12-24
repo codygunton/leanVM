@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.IntoProof.Loop
+public import Elf.X64.Sym.Cfg.NoNew
 public meta import ProverAsm.Transcript.X64Tier.IntoProof.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateIntoProof
@@ -16,6 +17,7 @@ the growth, to `c8`) and `Ctx.from8` (the byte written, back at the loop's head 
 namespace ProverAsm.Transcript.X64Tier.IntoProof
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Transcript
 open ProverAsm.Statement.RawVec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
@@ -113,6 +115,22 @@ abbrev rdx6 : Sym := .bin .add .W64 (.bin .sub .W64 (.var 23) (.ptr 4 1)) (.lit 
 theorem r6_rdx : w6.S1.reg .rdx =
     some (.ite (.cmp .eq .W64 rdx6 (.lit 0)) (.lit 18446744073709551615) rdx6) := by decide +kernel
 
+/-- `x`, or `-1` where `x` is `0`: `x` when it is not `0`. -/
+theorem ite_of_ne [Kraken.Labels] (env : Env) (e : Sym) (h : e.eval env ≠ 0) :
+    (Sym.ite (.cmp .eq .W64 e (.lit 0)) (.lit 18446744073709551615) e).eval env = e.eval env := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64]
+  split
+  · rename_i h0
+    exact absurd (by simpa using h0) h
+  · rfl
+
+/-- The openings from `c` on are a prefix of all of them, the last first. -/
+theorem pushed_len_le (O : List (List UInt8)) (c : Nat) : (pushed O c).length ≤ (pushed O 0).length := by
+  unfold pushed
+  conv_rhs => rw [List.drop_zero, ← List.take_append_drop c O]
+  rw [List.reverse_append, List.flatten_append, List.length_append]
+  omega
+
 /-- `x`, or `-1` where `x` is `0`: at least `1`. -/
 theorem one_le_ite [Kraken.Labels] (env : Env) (e : Sym) :
     1 ≤ ((Sym.ite (.cmp .eq .W64 e (.lit 0)) (.lit 18446744073709551615) e).eval env).toNat := by
@@ -163,12 +181,12 @@ theorem take_succ_getD {l : List UInt8} {j : Nat} (hj : j < l.length) :
   rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {freed : List Region}
+variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {T : Nat} {freed : List Region}
   {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
 
 /-- **The proof's header, loaded**: at an environment whose region 1 is `ps` and whose memory
 holds the heap. -/
-theorem HeapAt.loads {ps : BitVec 64} (hH : HeapAt rt σ0 h m0 freed d (ps + BitVec.ofNat 64 proofOff) bytes σ' hp)
+theorem HeapAt.loads {ps : BitVec 64} (hH : HeapAt rt σ0 h m0 T freed d (ps + BitVec.ofNat 64 proofOff) bytes σ' hp)
     {env : Env} (hb : env.base 1 = ps) (hd : env.mem0 = d) :
     env.load 1 240 8 = hp.cap ∧ env.load 1 248 8 = hp.ptr ∧
       env.load 1 256 8 = BitVec.ofNat 64 bytes.length := by
@@ -183,7 +201,7 @@ theorem HeapAt.loads {ps : BitVec 64} (hH : HeapAt rt σ0 h m0 freed d (ps + Bit
   · exact load_eq (by rw [hb, hd, show (256 : Nat) = 240 + 16 from rfl, e]; exact w16.2)
 
 /-- A byte of the block: a source of the heap, data memory, not wrapping. -/
-theorem HeapAt.byte (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {i : Nat}
+theorem HeapAt.byte (hH : HeapAt rt σ0 h m0 T freed d a bytes σ' hp) {i : Nat}
     (hi : i < hp.cap.toNat) :
     OwnSrc σ0 h m0 [] (hp.ptr + BitVec.ofNat 64 i) ∧ (d.get? (hp.ptr + BitVec.ofNat 64 i)).isSome ∧
       NoWrap (hp.ptr + BitVec.ofNat 64 i) 1 := by
@@ -202,7 +220,7 @@ end
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
-  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
+  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData} {T : Nat}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 include hc
@@ -245,10 +263,18 @@ theorem Ctx.hdr_inLim {E : Env} (hE : E.regions[1]? = some (reg m0 .rsi, 288)) {
   exact ⟨(1, 240, 256), List.mem_singleton_self _, _, _, hE, by dsimp only; omega,
     by dsimp only; omega⟩
 
+/-- **Twice the proof's final length is at most `2^63`** (`PsCallPre`'s bound): the proof and every
+opening. -/
+theorem Ctx.room : 2 * (proof ++ pushed O 0).length ≤ 2 ^ 63 := by
+  have e : (pushed O 0).length = O.flatten.length := by
+    simp only [pushed, List.drop_zero, List.length_flatten, List.map_reverse, List.sum_reverse]
+  rw [List.length_append, e]
+  exact hc.1.2.2.2.2.2.2.2
+
 /-- **The `Vec`, the callee's stack and the block, apart**: `do_reserve_and_handle`'s
 precondition. -/
 theorem Ctx.disj_reserve {d : DataMem} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
-    (hH : HeapAt rt σ0 h m0 [] d (reg m0 .rsi + BitVec.ofNat 64 proofOff) bytes σ' hp) :
+    (hH : HeapAt rt σ0 h m0 T [] d (reg m0 .rsi + BitVec.ofNat 64 proofOff) bytes σ' hp) :
     Disjoint ((reg m0 .rsi + BitVec.ofNat 64 proofOff, 16) ::
       (rspOf m0 - BitVec.ofNat 64 (intoProofStack S), S + 8) :: hp.block 1) := by
   have hpn := hc.psNw
@@ -300,7 +326,7 @@ theorem Ctx.fresh_pbyte {B : Cut2} (hrs : B.rs = rs0 ++ [(26, 1)]) (hborn : 4 �
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 80) (h4 : g' 4 = reg m0 .rsi)
     (h5 : g' 5 = reg m0 .rdi) (h18 : g' 18 = gotAddr freeSym) {freed : List Region}
     {a : BitVec 64} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
-    (hH : HeapAt rt σ0 h m0 freed d.dmem a bytes σ' hp) (hi : bytes.length < hp.cap.toNat)
+    (hH : HeapAt rt σ0 h m0 T freed d.dmem a bytes σ' hp) (hi : bytes.length < hp.cap.toNat)
     (h26 : g' 26 = hp.ptr + BitVec.ofNat 64 bytes.length) :
     Fresh2 m0 d (Out S σ0 h m0) B g' 4 := by
   obtain ⟨hsrc, hmap, hnw⟩ := hH.byte hi
@@ -324,7 +350,7 @@ end
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
-  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
+  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData} {T : Nat}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 include hc
@@ -332,7 +358,7 @@ include hc
 /-- Where `c6`, `cr` and `c8` may go: a stop entry, or `cr` or `c8` at a smaller measure. -/
 def To8 (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List (List UInt8))
     (h : PsHeap) (m0 : MachineData) (k : Nat) (n : Nat) (st' : MachineState) : Prop :=
-  AtStop st' ∨ ∃ g',
+  AtAllocFailure st' ∨ ∃ g',
     (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g' st' ∧
       μ O h 4 g' st'.data < n) ∨
     (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g' st' ∧
@@ -340,11 +366,12 @@ def To8 (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List 
 
 /-- **The call of `do_reserve_and_handle`** from `c6`: it stops, or grows the proof's block and
 returns to `cr`. -/
-theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 64}
+theorem Ctx.reserve_leaf (hR : ReserveSpecAlloc rt S) {k : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st)
     {st1 : MachineState} (hm : Match (c6.envAt k g st.data) w6.S1 st1.data)
-    (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56)) :
+    (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56))
+    (hfull : (c6.envAt k g st.data).load 1 256 8 = (c6.envAt k g st.data).load 1 240 8) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -356,7 +383,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     omega
   have hb1E : (c6.envAt k g st.data).base 1 = reg m0 .rsi := (base1 (c := c6.toCut) rfl).trans h4
   have hE1 : (c6.envAt k g st.data).regions[1]? = some (reg m0 .rsi, 288) := by rw [← h4]; rfl
-  obtain ⟨-, -, l256⟩ := hH.loads hb1E rfl
+  obtain ⟨l240, -, l256⟩ := hH.loads hb1E rfl
   have hb4 : (c6.envAt k g st.data).base 4 = g 22 := base4 rfl
   have e25 : byteOf ((c6.envAt k g st.data).load 4 0 1) 0 = (O.getD c []).getD j 0 :=
     byteOf_load1 (by rw [hb4, h22]; exact hc.byte_at hrd hcN hj)
@@ -393,9 +420,50 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     show ((c6.envAt k g st.data).load 1 256 8).toNat = _
     rw [l256]
     exact ofNat_toNat_of_le (hH.vec.1.2.2.2.trans (le_refl _))
-  have rdx1 : 1 ≤ (reg st1.data .rdx).toNat := by
-    rw [show reg st1.data .rdx = _ from hm.regs .rdx _ r6_rdx]
-    exact one_le_ite _ _
+  -- RDX: the opening's bytes left, the one read included
+  have hj1 : j + 1 ≤ lenAt O c := hj
+  have hv6 : rdx6.eval (c6.envAt k g st.data) = BitVec.ofNat 64 (lenAt O c - j) := by
+    show BinOp.apply .add .W64 (BinOp.apply .sub .W64 (g 23)
+      ((Sym.ptr 4 1).eval (c6.envAt k g st.data))) (BitVec.ofNat 64 1) = _
+    rw [e22, h23]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [← BitVec.sub_sub, BitVec.add_comm (slotPtr h c), BitVec.add_sub_cancel]
+    have tL : (BitVec.ofNat 64 (lenAt O c)).toNat = lenAt O c := by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen]
+    have tJ : (BitVec.ofNat 64 (j + 1)).toNat = j + 1 := by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    have e3 : (BitVec.ofNat 64 (lenAt O c) - BitVec.ofNat 64 (j + 1)).toNat = lenAt O c - (j + 1) := by
+      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, tL, tJ]; omega), tL, tJ]
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_add_ofNat _ _ (by rw [e3]; omega), e3, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by simp only [Width.bits]; omega)]
+    omega
+  have rdxE : (reg st1.data .rdx).toNat = lenAt O c - j := by
+    have hne : rdx6.eval (c6.envAt k g st.data) ≠ 0 := fun h0 => by
+      rw [hv6] at h0
+      have := congrArg BitVec.toNat h0
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      simp only [show ∀ n, (0 : BitVec n).toNat = 0 from fun _ => rfl] at this
+      omega
+    rw [show reg st1.data .rdx = _ from hm.regs .rdx _ r6_rdx, ite_of_ne _ _ hne, hv6,
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  -- the proof's length, its capacity (the block full), and the bytes asked, within the total
+  have hsumT : (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j)).length + (lenAt O c - j) ≤
+      (proof ++ pushed O 0).length := by
+    have l := pushed_len_le O c
+    rw [pushed_succ hcN] at l
+    have hj' : j < (O.getD c []).length := hj
+    simp only [List.length_append, List.length_take, lenAt] at l ⊢
+    omega
+  have capE : hpv.cap.toNat = (proof ++ (pushed O (c + 1) ++ (O.getD c []).take j)).length := by
+    rw [← l240, ← hfull, l256]
+    exact ofNat_toNat_of_le hH.vec.1.2.2.2
+  have hsum : (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat ≤ (proof ++ pushed O 0).length := by
+    rw [rsi1, rdxE]
+    exact hsumT
+  have hcapT : hpv.cap.toNat < (proof ++ pushed O 0).length := by
+    rw [capE]
+    omega
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false rt S σ' hpv st1.data := by
     refine ⟨hm.df.trans hbase.2.2, ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
@@ -443,11 +511,11 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     · exact hH1.not_block h1 h4
     · rw [Option.isNone_iff_eq_none.mp h4] at h3
       cases h3
-  refine (At2.callS (Stp := AtStop) (σ := σ6r) (res := []) (resM := []) (p := 4) (lim := limR)
+  refine (At2.callS (Stp := AtAllocFailure) (σ := σ6r) (res := []) (resM := []) (p := 4) (lim := limR)
     (clim := climR) (cp := []) (Rc := Rc) (B := cr) (H' := Hp S σ0 h m0)
-    (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv) hpre rfl chk6_r
+    (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv) ⟨hpre, reserve_bound hsum hcapT hc.room⟩ rfl chk6_r
     fun st2 hq => ?_).mono fun st2 h2 => ?_
-  · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, -, hdf2⟩ := hq
+  · obtain ⟨σ'', hv', hRt, hraw, ⟨hroom, hub⟩, -, -, hbl, hby, hlive, hmv, hno, -, hhk2, hdf2⟩ := hq
     rw [rdi1] at hRt hraw hno
     rw [rsi1] at hby hroom
     -- a byte of the openings' blocks: kept by the call
@@ -545,7 +613,8 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
         (H' := Hp S σ0 h m0 (gC σ6r [] [] (c6.envAt k g st.data) st2.data)) (fun _ h => h) a ha).elim
         .inl fun h => .inr (.inl h)
     · refine ⟨⟨hbase.1, hbase.2.1, hdf2⟩, fun p hp' => (keep p hp').trans (hrd1 p hp'), c, j, hcN,
-        hj, h21, e22, h23, ?_, σ'', hv', HeapAt.reserve hc hH1 hk01 hRt hv hsw hmv hno,
+        hj, h21, e22, h23, ?_, σ'', hv', HeapAt.reserve hc hH1 hk01 hRt hv hsw hmv hno hhk2
+          (.inr (cap_of_grown hsum hcapT.le hub)),
         by omega, l256, trivial⟩
       show byteOf (UnOp.apply .trunc .W8
         (UnOp.apply (.zext .W8) .W32 ((c6.envAt k g st.data).load 4 0 1))) 0 = _
@@ -563,7 +632,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
 
 /-- **From `c6`**: to `c8` when the proof has room for the byte, else through the call of
 `do_reserve_and_handle` to `cr`, or a stop. -/
-theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
+theorem Ctx.from6 (hR : ReserveSpecAlloc rt S) {k : Nat} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
@@ -586,7 +655,8 @@ theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
     rw [hb4, h22, BitVec.add_assoc, show BitVec.ofInt 64 1 = BitVec.ofNat 64 1 by decide,
       ← BitVec.ofNat_add]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w6 ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => hc.reserve_leaf hR hA hm hpc,
+  refine ⟨fun st' ⟨hm, hcnd, hpc⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => hc.reserve_leaf hR hA hm hpc
+    (by have := hc1.1; simp only [SBool.eval, CmpOp.apply, Sym.eval] at this; simpa using this),
     trivial⟩
   -- room: the byte goes in the block
   have hne : ¬(c6.envAt k g st.data).load 1 256 8 = (c6.envAt k g st.data).load 1 240 8 := by
@@ -765,6 +835,7 @@ theorem Ctx.from8 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
     (fun l hl i hi => hkeep _ (fun h3 => hc.got_not_ours hl hi (.inr (.inr h3))) fun h3 => by
       obtain ⟨b, hb, hin⟩ := inBlock_of_lt (hv := hpv) hroom
       exact hH.got.2.1 b (hH.blockLive b hb) l hl i hi (by rw [h3, e26]; exact hin))
+    fun p _ hn => Option.isNone_iff_eq_none.mpr (NoNew.of_match (NoNew.refl st.data) hA.wf rfl hm p hn)
   have hrd' : Rd h m0 st'.data := fun p hp' => by
     obtain ⟨hns, hno, -⟩ := hc.rd_not_src hp'
     rw [hkeep p (fun h3 => hno (.inr (.inr h3))) fun h3 => hns (by rw [h3, e26]; exact hsrc)]

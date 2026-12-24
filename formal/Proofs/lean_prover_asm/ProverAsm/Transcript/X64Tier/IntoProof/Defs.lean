@@ -12,7 +12,8 @@ below the frame, and the state's blocks. `HeapAt freed d a bytes σ' hp`: the ru
 `d`, its live blocks mapped and its GOT slots in place, owning only what it owned, what was unmapped, the proof's old block and
 the blocks freed so far (`freed`); the `Vec<u8>` at `a` holds `bytes` in the block `hp`, which is
 the old one or one handed out of those bytes (`origin`); the live blocks are the entry's but the
-proof's old one and `freed`, and `hp`'s.
+proof's old one and `freed`, and `hp`'s; a byte of the hole unmapped at the entry is still unmapped
+(`hole`); `hp`'s capacity the old one or at most `max 8 (2 · T)`, `T` the bytes at the end (`cap`).
 -/
 
 namespace ProverAsm.Transcript.X64Tier.IntoProof
@@ -69,8 +70,8 @@ def OwnSrc (freed : List Region) (p : BitVec 64) : Prop :=
   σ0.own p ∨ Unm m0 p ∨ InRegions (h.proof.block 1) p ∨ InRegions freed p
 
 /-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, the `Vec<u8>` at `a` holding
-`bytes` in `hp`. -/
-structure HeapAt [Kraken.Labels] (freed : List Region) (d : DataMem) (a : BitVec 64)
+`bytes` in `hp`, of capacity the old one or at most `max 8 (2 · T)`; the hole left alone. -/
+structure HeapAt [Kraken.Labels] (T : Nat) (freed : List Region) (d : DataMem) (a : BitVec 64)
     (bytes : List UInt8) (σ' : RtState) (hp : VecHdr) : Prop where
   inv : rt.Inv σ' d
   apart : LiveApart σ' d
@@ -79,6 +80,8 @@ structure HeapAt [Kraken.Labels] (freed : List Region) (d : DataMem) (a : BitVec
   vec : BytesVecAt σ' d a hp bytes
   swap : LiveSwap σ0 σ' (h.proof.block 1 ++ freed) (hp.block 1)
   origin : ∀ b ∈ hp.block 1, ∀ i < b.2, OwnSrc σ0 h m0 [] (b.1 + BitVec.ofNat 64 i)
+  hole : ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
+  cap : CapGrown h T hp
 
 end
 

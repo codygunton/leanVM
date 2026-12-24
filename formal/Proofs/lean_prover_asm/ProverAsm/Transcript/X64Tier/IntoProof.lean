@@ -31,7 +31,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
 include hc
 
 /-- **Each cut's step**: to the end or another cut at a smaller measure. -/
-theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
+theorem Ctx.step (hR : ReserveSpecAlloc rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j) (fact rt σ0 proof O h m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ j' g',
@@ -69,7 +69,7 @@ theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Pl
       h1.elim .inl fun ⟨g', h2⟩ => .inr ⟨7, g', h2⟩
 
 /-- **The function from its entry.** -/
-theorem Ctx.run (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
+theorem Ctx.run (hR : ReserveSpecAlloc rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) :
     Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) ⟨m0, Host.addrOf k⟩ :=
   (hc.fromEntry hp).bind fun _ ⟨_, hA⟩ =>
     Cfg.spec2 node (fun _ => Hp S σ0 h m0) (fact rt σ0 proof O h m0) (μ O h)
@@ -79,7 +79,7 @@ end
 
 /-- **`into_proof` meets its contract** given `do_reserve_and_handle`'s and `free`'s. -/
 theorem intoProof_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hR : ReserveSpec rt S) (hF : FreeSpec rt S) : IntoProofSpec rt S := by
+    (hR : ReserveSpecAlloc rt S) (hF : FreeSpec rt S) : IntoProofSpec rt S := by
   intro σ sponge proof openings h m0 hpre
   have hl : Kraken.label! intoProofSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]

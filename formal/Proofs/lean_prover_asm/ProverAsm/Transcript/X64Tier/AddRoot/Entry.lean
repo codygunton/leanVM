@@ -84,12 +84,13 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   rc : RcAt c.m0.dmem
   ground : c.sponge.ground = none
   root : BytesAt c.m0.dmem c.ra c.bs
+  room : 2 * (c.proof.length + digestSize) ≤ 2 ^ 63
 
 /-- The entry's facts from the precondition. -/
 theorem Entry.of [Kraken.Labels] {c : Call}
     (h : AddRootPre c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0) : Entry c :=
-  let ⟨⟨hdf, hal, ⟨hs, hi, hl, hscr, hgot, hoff⟩, hps, hd, hno, hgps⟩, hrc, hg, hr⟩ := h
-  ⟨hdf, hal, hs, hi, hl, hscr, hgot, hoff, hgps, hps, hd, hno, hrc, hg, hr⟩
+  let ⟨⟨hdf, hal, ⟨hs, hi, hl, hscr, hgot, hoff⟩, hps, hd, hno, hgps, hroom⟩, hrc, hg, hr⟩ := h
+  ⟨hdf, hal, hs, hi, hl, hscr, hgot, hoff, hgps, hps, hd, hno, hrc, hg, hr, hroom⟩
 
 namespace Entry
 

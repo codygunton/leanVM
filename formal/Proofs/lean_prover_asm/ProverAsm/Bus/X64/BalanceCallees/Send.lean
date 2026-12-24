@@ -176,7 +176,7 @@ def Ps [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) (g : Nat → Bit
 
 /-- The call: `SendPre`'s facts on the `PsCall` `c`, the words `bs`. -/
 structure Entry [Kraken.Labels] (c : PsCall) (S : Nat) (bs : List UInt8) : Prop where
-  pre : PsPre c S [(reg c.m0 .rsi, 24)]
+  pre : PsPre c S 24 [(reg c.m0 .rsi, 24)]
   len : bs.length = 24
   words : BytesAt c.m0.dmem (reg c.m0 .rsi) bs
   hS : 48 ≤ S

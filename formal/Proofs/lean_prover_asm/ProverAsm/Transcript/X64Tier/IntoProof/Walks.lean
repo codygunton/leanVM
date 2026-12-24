@@ -24,7 +24,7 @@ def Frame (m0 : MachineData) (p : BitVec 64) : Prop := InRange (rspOf m0 - BitVe
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
-  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
+  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData} {T : Nat}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 include hc
@@ -51,10 +51,10 @@ theorem Ctx.frame_not_ps {p : BitVec 64} (hp : Frame m0 p) :
 /-- **A walk that writes only the frame keeps the heap**, for a `Vec` in `ps` or `out`. -/
 theorem Ctx.heap_frame {freed : List Region} (hf : ∀ r ∈ freed, r ∈ h.blocks) {d d' : DataMem}
     {a : BitVec 64} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
-    (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp)
+    (hH : HeapAt rt σ0 h m0 T freed d a bytes σ' hp)
     (ha : ∀ p, InRange a 24 p → InRange (reg m0 .rsi) psSize p ∨ InRange (reg m0 .rdi) vecSize p)
     (hs : SameOutside d d' (Frame m0)) (hk : Kept d d') :
-    HeapAt rt σ0 h m0 freed d' a bytes σ' hp :=
+    HeapAt rt σ0 h m0 T freed d' a bytes σ' hp :=
   hH.transport hk (fun p hp' => hs p fun hfr => by
     have ho := hc.frame_ours hfr
     rcases hp' with h1 | h1 | h1
@@ -63,7 +63,10 @@ theorem Ctx.heap_frame {freed : List Region} (hf : ∀ r ∈ freed, r ∈ h.bloc
       · exact (hc.frame_not_ps hfr).1 h2
       · exact (hc.frame_not_ps hfr).2 h2
     · exact hH.not_block (hc.ours_not_src (by simp) ho) h1)
-    fun l hl i hi => hs _ fun hfr => hc.got_not_ours hl hi (hc.frame_ours hfr)
+    (fun l hl i hi => hs _ fun hfr => hc.got_not_ours hl hi (hc.frame_ours hfr))
+    fun p h0 hn => by
+      rw [hs p fun hfr => hc.ours_mapped (hc.frame_ours hfr) h0]
+      exact hn
 
 /-- A walk that writes only the frame keeps the openings' blocks. -/
 theorem Ctx.rd_frame {d d' : MachineData} (hr : Rd h m0 d) (hs : SameOutside d.dmem d'.dmem (Frame m0)) :

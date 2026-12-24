@@ -31,7 +31,7 @@ theorem apart_sub {a b c : BitVec 64} {n k m : Nat} (h : Apart a n c m) (h1 : a.
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
-  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
+  {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData} {T : Nat}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
 /-- The entry's ghosts. -/
@@ -192,10 +192,11 @@ theorem Ctx.at_entry {k : Nat} :
     exact hc.got_not_out hi
 
 /-- **The proof's `Vec` at the entry.** -/
-theorem Ctx.heap0 : HeapAt rt σ0 h m0 [] m0.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) proof
+theorem Ctx.heap0 : HeapAt rt σ0 h m0 T [] m0.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) proof
     σ0 h.proof := by
   have hv := hc.psAt.2.1
-  refine ⟨hc.rtPre.2.1, hc.rtPre.2.2.1, hc.gotSlots, fun p hp => .inl hp, hv, fun b => ?_, ?_⟩
+  refine ⟨hc.rtPre.2.1, hc.rtPre.2.2.1, hc.gotSlots, fun p hp => .inl hp, hv, fun b => ?_, ?_,
+    fun _ _ h0 => h0, .inl rfl⟩
   · simp only [List.append_nil]
     constructor
     · intro hb

@@ -110,12 +110,12 @@ abbrev ColumnClaimGrowOneSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def SendPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (bs : List UInt8) (m : MachineData) : Prop :=
   let xa := reg m .rsi
-  PsCallPre rt S σ (reg m .rdi) sponge proof openings h [(xa, 24)] m ∧ bs.length = 24 ∧ BytesAt m.dmem xa bs
+  PsCallPre rt S σ (reg m .rdi) sponge proof openings h 24 [(xa, 24)] m ∧ bs.length = 24 ∧ BytesAt m.dmem xa bs
 
 /-- `send`'s postcondition: the bytes appended to the proof, the sponge as it was. -/
 def SendPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (bs : List UInt8) (m m' : MachineData) : Prop :=
-  ProofGrown rt S σ (reg m .rdi) h (fun _ ↦ False) sponge (proof ++ bs) openings m m'
+  ProofGrown rt S σ (reg m .rdi) h (fun _ ↦ False) sponge (proof ++ bs) openings (fun _ ↦ True) m m'
 
 /-- **`send`'s contract**: it returns as `SendPost`, or stops when the proof's growth fails. -/
 def SendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

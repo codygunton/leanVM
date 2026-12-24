@@ -56,19 +56,19 @@ variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List 
 
 /-- The proof's `Vec` holds the proof and `bytes`. -/
 def HeapE (d : MachineData) (bytes : List UInt8) : Prop :=
-  ∃ σ' hp, HeapAt rt σ0 h m0 [] d.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) (proof ++ bytes) σ' hp
+  ∃ σ' hp, HeapAt rt σ0 h m0 (proof ++ pushed O 0).length [] d.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) (proof ++ bytes) σ' hp
 
 /-- The proof's `Vec` holds the proof and `bytes`, with room for one more byte; its length is
 ghost 24 (and, `Q`, more of its header). -/
 def HeapR (g : Nat → BitVec 64) (d : MachineData) (bytes : List UInt8) (Q : VecHdr → Prop) :
     Prop :=
-  ∃ σ' hp, HeapAt rt σ0 h m0 [] d.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) (proof ++ bytes) σ' hp ∧
+  ∃ σ' hp, HeapAt rt σ0 h m0 (proof ++ pushed O 0).length [] d.dmem (reg m0 .rsi + BitVec.ofNat 64 proofOff) (proof ++ bytes) σ' hp ∧
     (proof ++ bytes).length < hp.cap.toNat ∧ g 24 = BitVec.ofNat 64 (proof ++ bytes).length ∧ Q hp
 
 /-- The result at `out` holds the proof and the openings, the blocks of the openings below `i`
 freed. -/
 def HeapF (d : MachineData) (i : Nat) : Prop :=
-  ∃ σ' hp, HeapAt rt σ0 h m0 (freedTo h i) d.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp
+  ∃ σ' hp, HeapAt rt σ0 h m0 (proof ++ pushed O 0).length (freedTo h i) d.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp
 
 /-- The openings' block and the openings' blocks as at the entry. -/
 def Rd (d : MachineData) : Prop :=
@@ -86,45 +86,45 @@ def Base (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- At `c1`. -/
 def F1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base h g d ∧ Rd h m0 d ∧ ∃ c, c ≤ O.length ∧ g 21 = hdrAt h c ∧
-    ((c = O.length ∧ g 22 = 0 ∧ HeapE rt σ0 proof h m0 d (pushed O c)) ∨
+    ((c = O.length ∧ g 22 = 0 ∧ HeapE rt σ0 proof O h m0 d (pushed O c)) ∨
       (c < O.length ∧ ∃ j, 0 < j ∧ j ≤ lenAt O c ∧ g 22 = slotPtr h c + BitVec.ofNat 64 j ∧
         g 23 = slotPtr h c + BitVec.ofNat 64 (lenAt O c) ∧
-        HeapE rt σ0 proof h m0 d (pushed O (c + 1) ++ (O.getD c []).take j)))
+        HeapE rt σ0 proof O h m0 d (pushed O (c + 1) ++ (O.getD c []).take j)))
 
 /-- At `c3`. -/
 def F3 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base h g d ∧ Rd h m0 d ∧ ∃ c, c ≤ O.length ∧ g 21 = hdrAt h c ∧
-    HeapE rt σ0 proof h m0 d (pushed O c)
+    HeapE rt σ0 proof O h m0 d (pushed O c)
 
 /-- At `c3b`. -/
 def F3b (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base h g d ∧ Rd h m0 d ∧ ∃ c, 0 < c ∧ c ≤ O.length ∧ g 21 = hdrAt h c ∧
-    g 27 = hdrAt h (c - 1) ∧ HeapE rt σ0 proof h m0 d (pushed O c)
+    g 27 = hdrAt h (c - 1) ∧ HeapE rt σ0 proof O h m0 d (pushed O c)
 
 /-- At `c6`. -/
 def F6 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base h g d ∧ Rd h m0 d ∧ ∃ c j, c < O.length ∧ j < lenAt O c ∧ g 21 = hdrAt h c ∧
     g 22 = slotPtr h c + BitVec.ofNat 64 j ∧ g 23 = slotPtr h c + BitVec.ofNat 64 (lenAt O c) ∧
-    HeapE rt σ0 proof h m0 d (pushed O (c + 1) ++ (O.getD c []).take j)
+    HeapE rt σ0 proof O h m0 d (pushed O (c + 1) ++ (O.getD c []).take j)
 
 /-- At `cr`. -/
 def Fr (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base h g d ∧ Rd h m0 d ∧ ∃ c j, c < O.length ∧ j < lenAt O c ∧ g 21 = hdrAt h c ∧
     g 22 = slotPtr h c + BitVec.ofNat 64 (j + 1) ∧
     g 23 = slotPtr h c + BitVec.ofNat 64 (lenAt O c) ∧ byteOf (g 25) 0 = (O.getD c []).getD j 0 ∧
-    HeapR rt σ0 proof h m0 g d (pushed O (c + 1) ++ (O.getD c []).take j) fun _ => True
+    HeapR rt σ0 proof O h m0 g d (pushed O (c + 1) ++ (O.getD c []).take j) fun _ => True
 
 /-- At `c8`. -/
 def F8 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base h g d ∧ Rd h m0 d ∧ ∃ c j, c < O.length ∧ j < lenAt O c ∧ g 21 = hdrAt h c ∧
     g 22 = slotPtr h c + BitVec.ofNat 64 (j + 1) ∧
     g 23 = slotPtr h c + BitVec.ofNat 64 (lenAt O c) ∧ byteOf (g 25) 0 = (O.getD c []).getD j 0 ∧
-    HeapR rt σ0 proof h m0 g d (pushed O (c + 1) ++ (O.getD c []).take j)
+    HeapR rt σ0 proof O h m0 g d (pushed O (c + 1) ++ (O.getD c []).take j)
       fun hp => g 26 = hp.ptr + g 24
 
 /-- At `c10`. -/
 def F10 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Base h g d ∧ Rd h m0 d ∧ HeapE rt σ0 proof h m0 d (pushed O 0)
+  Base h g d ∧ Rd h m0 d ∧ HeapE rt σ0 proof O h m0 d (pushed O 0)
 
 /-- At `c12`. -/
 def F12 (g : Nat → BitVec 64) (d : MachineData) : Prop :=

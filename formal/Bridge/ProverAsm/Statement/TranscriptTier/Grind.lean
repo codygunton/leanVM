@@ -92,12 +92,13 @@ structure GrindEnv where
 lane `pos` and the bits `bits` (a byte). -/
 def GrindEnvAt (d : DataMem) (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState)
     (pos bits w : Nat) : Prop :=
-  WordAt d data 8 e.best.toNat ∧ WordAt d (data + 8#64) 8 e.ctx.toNat ∧
-    WordAt d e.ctx 8 e.inner.toNat ∧ WordAt d (e.ctx + 8#64) 8 e.window.toNat ∧
-    WordAt d e.window 8 w ∧
-    WordAt d e.inner 8 e.template.toNat ∧ WordAt d (e.inner + 8#64) 8 e.lane.toNat ∧
-    WordAt d (e.inner + 16#64) 8 e.bits.toNat ∧
-    BytesAt d e.template (lanesBytes tmpl) ∧ WordAt d e.lane 8 pos ∧ WordAt d e.bits 1 bits
+  ProverAsm.Runtime.WordAt d data 8 e.best.toNat ∧ ProverAsm.Runtime.WordAt d (data + 8#64) 8 e.ctx.toNat ∧
+    ProverAsm.Runtime.WordAt d e.ctx 8 e.inner.toNat ∧ ProverAsm.Runtime.WordAt d (e.ctx + 8#64) 8 e.window.toNat ∧
+    ProverAsm.Runtime.WordAt d e.window 8 w ∧
+    ProverAsm.Runtime.WordAt d e.inner 8 e.template.toNat ∧ ProverAsm.Runtime.WordAt d (e.inner + 8#64) 8 e.lane.toNat ∧
+    ProverAsm.Runtime.WordAt d (e.inner + 16#64) 8 e.bits.toNat ∧
+    BytesAt d e.template (lanesBytes tmpl) ∧ ProverAsm.Runtime.WordAt d e.lane 8 pos ∧
+    ProverAsm.Runtime.WordAt d e.bits 1 bits
 
 /-- The regions the closure reads, but for `best`. -/
 def GrindEnv.reads (e : GrindEnv) (data : BitVec 64) : List Region :=
@@ -143,13 +144,13 @@ def GrindClaimPre [Kraken.Labels] (e : GrindEnv) (tmpl : KeccakState) (pos bits 
   m.df = false ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧ stop ≤ 512 ∧
     StackOk m grindClaimStack ∧
     (∀ p, scratchRet m grindClaimStack p → ¬ GrindJ e data p) ∧
-    GrindInv data e tmpl pos bits w m.dmem ∧ WordAt m.dmem e.best 8 b
+    GrindInv data e tmpl pos bits w m.dmem ∧ ProverAsm.Runtime.WordAt m.dmem e.best 8 b
 
 /-- The closure's postcondition: `best` holds its scan of the tasks (`findScan`), each task `i` the
 batch `w + i`; memory changes only there and on the scratch stack. -/
 def GrindClaimPost (e : GrindEnv) (tmpl : KeccakState) (pos bits w b start stop : Nat)
     (m m' : MachineData) : Prop :=
-  WordAt m'.dmem e.best 8
+  ProverAsm.Runtime.WordAt m'.dmem e.best 8
       (findScan (fun i ↦ batchHits tmpl pos (grindMask bits) (w + i))
         (List.range' start (stop - start)) b) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange e.best 8 p ∨ scratch m grindClaimStack p) ∧
@@ -188,9 +189,9 @@ def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell : BitVec 6
   DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
     InRange (addrOf inTaskTlsIndexLabel) 16 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
 
-/-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
-challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
-reads too), which hold none of the runtime's GOT slots (`GotApart`: the dispatch's job reads them,
+/-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI that appends 24 bytes
+(`PsCallPre`) with no grind's challenge waiting, reading `first_nonce`'s tables (the round
+constants among them, which `duplex` reads too), which hold none of the runtime's GOT slots (`GotApart`: the dispatch's job reads them,
 and `drain` asks its job's bytes off the runtime's state); no panics so far; the pool ready
 (`PoolReady`: the topology of `T` threads, the pool at `p`, workers at `wp`, between two
 dispatches, the `T` workers' scratches `sc` holding their lines,
@@ -206,7 +207,7 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
-  PsCallPre rt n σ ps sponge proof openings h (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
+  PsCallPre rt n σ ps sponge proof openings h 24 (tableRegions firstNonceTables) m ∧ RcAt m.dmem ∧
     TablesAt m n firstNonceTables ∧
     (∀ t ∈ firstNonceTables, GotApart (Kraken.label! t.1).toBitVec t.2.length) ∧
     sponge.ground = none ∧ NoPanics m.dmem ∧ PoolReady σ T p wp cell sc m.dmem ∧
@@ -216,7 +217,8 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     ScratchPre T sc (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks) ∧
     VtableSlotAt m.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ NoWrap (addrOf inTaskTlsIndexLabel) 16 ∧
-    WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧ WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     ¬ PoolReads p wp T cell sc.tbs sc.off m.dmem (tb + addrOf inTaskDtpoffLabel) ∧
     GotApart (tb + addrOf inTaskDtpoffLabel) 1 ∧
     Commit.X64.RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)]
@@ -252,7 +254,7 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ
     SameOutside m.dmem m'.dmem (fun q ↦ DispatchMem n σ p wp T sc m q ∨ InRange ps psSize q ∨
       InRegions (h.proof.block 1) q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) ∧
     (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧ MovedD n σ σ' T sc.lines m m' (h.proof.block 1) (pv.block 1) ∧
-    WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ m'.df = false ∧
+    ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ m'.df = false ∧
     NotOwned σ' [(ps, psSize)] ∧
     (∀ q, PoolMem p wp T m'.dmem q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q → ¬ σ'.own q) ∧
     Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧

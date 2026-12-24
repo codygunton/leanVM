@@ -456,16 +456,16 @@ theorem observe_pre : ObservePre sponge0 0 mO :=
 
 theorem add_scalar_pre : AddScalarPre trivialRuntime 16 σ1 sponge0 [] [] h0 0 mO :=
   ⟨⟨rfl, by rw [mO_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
-    gotApart_ps⟩, rcAt, rfl, holdsIdx 21 rfl⟩
+    gotApart_ps, by decide⟩, rcAt, rfl, holdsIdx 21 rfl⟩
 
 theorem add_root_pre :
     AddRootPre trivialRuntime 16 σ1 sponge0 [] [] h0 (Vector.replicate 4 0) mR :=
   ⟨⟨rfl, by rw [mR_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
-    gotApart_ps⟩, rcAt, rfl, holdsIdx 22 rfl⟩
+    gotApart_ps, by decide⟩, rcAt, rfl, holdsIdx 22 rfl⟩
 
 theorem into_proof_pre : IntoProofPre trivialRuntime 16 σ1 sponge0 [] [] h0 mI :=
   ⟨⟨rfl, by rw [mI_rsp]; rfl, rtPre _ rfl rfl (by decide), proverStateAt, by disj, fun _ _ h ↦ h,
-    gotApart_ps⟩, outMapped, gotApart_above (a := outA) (by decide) (by decide)⟩
+    gotApart_ps, by decide⟩, outMapped, gotApart_above (a := outA) (by decide) (by decide)⟩
 
 /-- The grind closure's environment in `dm`. -/
 def env0 : GrindEnv :=
@@ -954,7 +954,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       (reg (mG e) .rdi, psSize) :: h0.blocks = grindForb := by
     rw [stackRegion, mG_rsp, mG_rdi]; rfl
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPreG he _ rfl rfl (by decide), proverStateAt, by disj,
-    fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
+    fun _ _ h ↦ h, gotApart_ps, by decide⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
     ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
       by unfold NoWrap; decide, poolLive_w he⟩, fun _ ↦ poolPre_w he,

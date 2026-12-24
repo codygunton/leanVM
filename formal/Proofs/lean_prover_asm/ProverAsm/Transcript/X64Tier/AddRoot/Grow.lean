@@ -115,6 +115,23 @@ theorem vec_loads {c : Call} {σ : RtState} {hv : VecHdr} [Kraken.Labels] {E : E
   · rw [load_of_wordAt h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
+omit [Host] in
+/-- **The room test failed** (`full`): the capacity is below the length after the root. -/
+theorem grow_of_full [Kraken.Labels] {E : Env} {cap : BitVec 64} {len : Nat} (hle : len ≤ cap.toNat)
+    (hcap : E.load 1 240 8 = cap) (hlen : E.load 1 256 8 = BitVec.ofNat 64 len)
+    (hfull : full.eval E = true) : cap.toNat < len + digestSize := by
+  have hcapLt := cap.isLt
+  have hlenN : (BitVec.ofNat 64 len).toNat = len := by rw [BitVec.toNat_ofNat]; omega
+  have hd : (cap - BitVec.ofNat 64 len).toNat = cap.toNat - len := by
+    rw [BitVec.toNat_sub, hlenN]
+    omega
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcap, hlen] at hfull
+  have h := of_decide_eq_true hfull
+  rw [hd] at h
+  change _ < (32 : Nat) % 2 ^ 64 at h
+  simp only [digestSize]
+  omega
+
 /-- The ghosts at `slot` from `obs2`: region 3 the block's pointer plus the length, ghost 25 the
 length. -/
 abbrev σRoom : List (Nat × Sym) :=
@@ -270,7 +287,8 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       slotsLen := he.ps.2.2.2.2.1
       slots := hopen.2.2
       disj := he.ps.2.2.2.2.2.2
-      stkApart := fun b hb => (aB b (Entry.old_mem b hb)).1 }
+      stkApart := fun b hb => (aB b (Entry.old_mem b hb)).1
+      cap := .inl rfl }
 
 /-- The range the walk from `obs2` to the call of `do_reserve_and_handle` writes: the call's
 return address. -/
@@ -282,15 +300,17 @@ abbrev Rres (c : Call) (m : MachineData) (p : BitVec 64) : Prop :=
     (InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p) ∨ (m.dmem.get? p).isNone
 
 /-- **Without room**: from `obs2`'s leaf at the call of `do_reserve_and_handle`, the call stops,
-or grows the proof's block (`ReserveSpec`) and returns to `grown`, region 3 the 32 bytes after the
+or grows the proof's block (`ReserveSpecAlloc`) and returns to `grown`, region 3 the 32 bytes after the
 proof's in the new block. -/
-theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c)
+    (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st)
     {S : SState} {st1 : MachineState} (hm : Match (obs2.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (obs2.envAt k g st.data) k st1 (.call reserveSym 77))
     (hok : retOk [] [24] obs2 grown 3 S limCall = true) (hlimOk : writesWithin S limCall = true)
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
-    (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296)) :
+    (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296))
+    (hfull : full.eval (obs2.envAt k g st.data) = true) :
     Eventually (step1 Host.exe) (Done c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
@@ -322,8 +342,11 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       (Nat.zero_le _) hi
   obtain ⟨hvecSt, -, -, -⟩ := he.fine_facts hA.kept hfine
   obtain ⟨hvec1, hopen1, hroot1, -⟩ := he.fine_facts hk hfine1
-  obtain ⟨-, -, hlen⟩ := vec_loads (E := obs2.envAt k g st.data) hvecSt h5
+  obtain ⟨hcap, -, hlen⟩ := vec_loads (E := obs2.envAt k g st.data) hvecSt h5
   have hle := hvecSt.1.2.2.2
+  -- The room test failed: the capacity is below the length after the root.
+  have hgrow : c.h.proof.cap.toNat < c.proof.length + digestSize :=
+    grow_of_full hle hcap hlen hfull
   have hcapLt := c.h.proof.cap.isLt
   -- The registers at the call.
   have hrsp1 : rspOf st1.data = g 17 + BitVec.ofNat 64 296 :=
@@ -431,8 +454,10 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hst : st1 = ⟨st1.data, Kraken.Labels.label! reserveSym⟩ := by
     rw [← hpc.1]
   rw [hst]
-  refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
+  have hpreA : ReservePreForAlloc 1 1 false c.rt c.S c.σ c.h.proof st1.data :=
+    ⟨hpre, reserve_bound (by rw [hrsi1, hrdx1]) hgrow he.room⟩
+  refine Eventually.bind (hR c.σ c.h.proof st1.data hpreA) fun st2 h2 => ?_
+  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, ⟨hroom, hub⟩, -, -, hbl2,
     hby2, hlive2, hmoved, hvno, -, hhk2, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
@@ -531,6 +556,9 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
       simpa only [Nat.one_mul] using h
   have hMid : Mid c σ' pv st2.data := {
     hole := (he.fine_hole hfine1).trans hhk2
+    cap := .inr (by
+      rw [List.length_append, length_digestBytes]
+      exact cap_of_grown (by rw [hrsi1, hrdx1]) hgrow.le hub)
     inv := hinv
     liveApart := hla
     got := hgot
@@ -666,12 +694,13 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
 
 
 /-- **From `obs2`**: the proof's room tested, then `slot` or the growth of the proof's block. -/
-theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c)
+    (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) :
     Eventually (step1 Host.exe) (Done c) st :=
   At.walk hp hA wObs2 (by simp [AllOf, Stop.RetOk]; rfl)
-    ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
-      (by decide +kernel) rfl rfl rfl rfl,
+    ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
+      (by decide +kernel) rfl rfl rfl rfl hc1.1,
     fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hm1 hpc1 hc1.1 (by decide +kernel), trivial⟩
 
 end

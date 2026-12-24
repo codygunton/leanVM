@@ -13,7 +13,7 @@ public meta import ProverAsm.Transcript.X64Tier.AddScalar.Cuts
 # `ProverState::add_scalar` of the x86v3clmul tier
 
 **`add_scalar_correct`**: the ingested `add_scalar(ps, &x)`, placed, meets `AddScalarSpec` given
-`DuplexSpec` and `ReserveSpec`.
+`DuplexSpec` and `ReserveSpecAlloc`.
 
 The function, by its cuts (`Elf.X64.Sym.Cfg`), its frame the 368 bytes from `frameSize` below the
 entry's RSP (region 0: the scratch stack, `duplex`'s output at 304, the four pushed registers from
@@ -70,7 +70,7 @@ variable [Host] {k : Nat}
 
 /-- **From `join`**: the bound check passes, the scalar is stored at lane `4 c`, then the proof's
 block has room (`room_leaf`) or is grown (`reserve_leaf`). -/
-theorem join_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem join_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize join (X c) (Pj c) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
   have hc4 := hA.p.2.1
@@ -101,31 +101,31 @@ theorem join_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSp
     match cc, hc4 with
     | 0, _ =>
       exact walk_then hp wStore0 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel) hc1.1,
         fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 1, _ =>
       exact walk_then hp wStore1 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel) hc1.1,
         fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 2, _ =>
       exact walk_then hp wStore2 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel) hc1.1,
         fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel), trivial⟩
     | 3, _ =>
       exact walk_then hp wStore3 hA.wf (by simp [AllOf, Stop.RetOk]; rfl) hpc hm'
-        ⟨fun st1 ⟨hm1, _, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
-          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel),
+        ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hc hm1 hpc1 (by decide +kernel)
+          (by decide +kernel) rfl rfl rfl rfl (by decide +kernel) hc1.1,
         fun st1 ⟨hm1, hc1, hpc1⟩ => room_leaf hp he hA hc hm1 hpc1 hc1.1 (by decide +kernel)
           (by decide +kernel), trivial⟩
 
 /-- **After `duplex`**: the count, zero, reloaded, then `join` on the `duplexed` sponge. -/
-theorem afterDuplex_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem afterDuplex_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : ReserveSpecAlloc c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex (X c) (Pd c) g st) (h4 : c.sponge.pending.length = 4) :
     Eventually (step1 Host.exe) (Done c) st := by
@@ -164,7 +164,7 @@ abbrev σLimbs : List (Nat × Sym) := [(19, .load 2 0 8), (20, .load 2 8 8), (21
 /-- **From the entry**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex` (`afterDuplex`), else `join`; the scalar's limbs read into R14, R15 and R12. -/
 theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) : Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
+    (hR : ReserveSpecAlloc c.rt c.S) : Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
   let g := fixedG c.m0 frameSize
   have hfix : Fixed c.m0 frameSize g := ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩
   have h5 : g 5 = c.ps := fixedG_reg _ _ .rdi
@@ -323,13 +323,13 @@ end
 
 /-- **`add_scalar` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s. -/
 theorem add_scalar_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddScalarSpec rt S := by
+    (hD : DuplexSpec) (hR : ReserveSpecAlloc rt S) : AddScalarSpec rt S := by
   intro σ sponge proof openings h x m0
-    ⟨⟨hdf, _, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩
+    ⟨⟨hdf, _, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps, hroom⟩, hrc, hg, hx⟩
   have hl : Kraken.label! addScalarSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]
   exact entry_spec hp (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩)
-    ⟨hdf, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD hR
+    ⟨hdf, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx, hroom⟩ hD hR
 
 /-- **`AddScalarCorrect`.** -/
 theorem add_scalar_correct : AddScalarCorrect :=

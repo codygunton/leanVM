@@ -11,7 +11,7 @@ public meta import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 # `ProverState::add_root` of the x86v3clmul tier
 
 **`add_root_correct`**: `add_root(ps, &root)`, placed, meets `AddRootSpec` given `DuplexSpec` and
-`ReserveSpec` (`AddRootCallees`).
+`ReserveSpecAlloc` (`AddRootCallees`).
 
 The function, by its cuts (`AddRoot/Cuts.lean`): the root's halves observed in turn, as
 `observe` does (`entry` to `obs1` here, `obs1` to `obs2` in `AddRoot/Second.lean`), then its 32
@@ -66,7 +66,7 @@ abbrev σCount : List (Nat × Sym) := [(18, .bin .add .W64 (.load 1 232 8) (.lit
 
 /-- **The first half's store** at lane `4 c`, from `join1`, to `obs1`. -/
 theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : ReserveSpecAlloc c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) {cc : Nat}
     (hcc : (g 18).toNat = cc) {S : SState} {st' : MachineState}
     (hm : Match (join1.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + obs1.i))
@@ -97,7 +97,7 @@ theorem store1_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexS
 
 /-- **From `join1`**: the bound check passes, the first half is stored at lane `4 c`, `obs1`. -/
 theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : ReserveSpecAlloc c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize join1 (X c) (Pj c c.sponge c.h1) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
   have hc4 := hA.p.2.1
@@ -145,7 +145,7 @@ theorem join1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSp
 
 /-- **After the first `duplex`**: the first half and the count, zero, reloaded, then `join1`. -/
 theorem afterDuplex1_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hR : ReserveSpecAlloc c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex1 (X c) (Pd c c.sponge) g st) :
     Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨hfs, h4, hl, hfine, hdf⟩ := hA.p
@@ -180,7 +180,7 @@ abbrev entry0 : Cut :=
 /-- **From the entry**: the tag of `ground` is zero, then with four scalars waiting the call of
 `duplex` (`afterDuplex1`), else `join1`. -/
 theorem entry_spec (hp : Placed code k) {c : Call} (he : Entry c) (hD : DuplexSpec)
-    (hR : ReserveSpec c.rt c.S) : Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
+    (hR : ReserveSpecAlloc c.rt c.S) : Eventually (step1 Host.exe) (Done c) ⟨c.m0, Host.addrOf k⟩ := by
   let g := fixedG c.m0 frameSize
   have hfix : Fixed c.m0 frameSize g := ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩
   have h5 : g 5 = c.ps := fixedG_reg _ _ .rdi
@@ -279,7 +279,7 @@ end
 
 /-- **`add_root` meets its contract** given `duplex`'s and `do_reserve_and_handle`'s. -/
 theorem add_root_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat)
-    (hD : DuplexSpec) (hR : ReserveSpec rt S) : AddRootSpec rt S := by
+    (hD : DuplexSpec) (hR : ReserveSpecAlloc rt S) : AddRootSpec rt S := by
   intro σ sponge proof openings h root m0 hpre
   have hl : Kraken.label! addRootSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]

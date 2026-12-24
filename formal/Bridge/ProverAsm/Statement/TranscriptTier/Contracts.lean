@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
+public import Bridge.ProverAsm.Statement.RawVecAlloc
 public import Bridge.ProverAsm.Statement.Transcript.Spec
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateObserve
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
@@ -9,7 +10,8 @@ public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
 # Contracts of the transcript's functions in the pinned prover
 
 The out-of-line functions of `fiat_shamir_prover` in the pinned prover (`x86v3clmul`), each a
-`NativeRustcX64.Spec` (or `SpecOrStop`, for those that allocate) at its symbol, its post-state the
+`NativeRustcX64.Spec` (or `SpecOrAlloc`, for those that allocate: only an allocation failure
+ends a run early, decision 14(c)) at its symbol, its post-state the
 verifier's sponge (`Spec/Verifier/Transcript.lean`) after the step the model takes
 (`ProverAsm.Model.Transcript`: `holds_observe`, `holds_duplex`, `addScalar_*`, `addRoot_*`,
 `ProverState.intoProof`):
@@ -19,7 +21,7 @@ verifier's sponge (`Spec/Verifier/Transcript.lean`) after the step the model tak
   inlined: no callee.
 - `observe(fs, &x)` (RDI, RSI): `observed` (`ObserveSpec`). Calls `duplex`.
 - `ProverState::add_scalar(ps, &x)` (RDI, RSI): observe, then the scalar's 24 bytes appended to the
-  proof (`AddScalarSpec`). Calls `duplex` and `do_reserve_and_handle` (`ReserveSpec`).
+  proof (`AddScalarSpec`). Calls `duplex` and `do_reserve_and_handle` (`ReserveSpecAlloc`).
 - `ProverState::add_root(ps, &root)` (RDI, RSI): observe the root's two halves, append its 32 bytes
   (`AddRootSpec`). Calls `duplex` and `do_reserve_and_handle`.
 - `ProverState::into_proof(out, ps)` (RDI, RSI, the state moved in by reference): the proof's bytes,
@@ -52,6 +54,8 @@ of `add_root`, `into_proof` and `grind` are also bundled (`AddRootCallees`, `Int
 namespace ProverAsm.Statement.TranscriptTier
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Transcript
+open ProverAsm.Statement (SpecOrAlloc)
+open ProverAsm.Statement.RawVec (ReserveSpecForAlloc)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
 
@@ -163,35 +167,51 @@ def ObserveSpec [Host] : Prop :=
 
 /-! ## `ProverState`'s methods -/
 
+/-- **`do_reserve_and_handle`'s contract for the proof's bytes when only an allocation failure may
+stop it** (`ReserveSpecForAlloc`, `RawVecAlloc.lean`): `ReserveSpec`'s copy, elements of size `1`
+and alignment `1`. -/
+abbrev ReserveSpecAlloc [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ReserveSpecForAlloc reserveSym 1 1 false rt S
+
 /-- A call on the `ProverState` at `ps` with `n` bytes of stack, the runtime at `σ`: the direction
 flag clear, RSP 8 below a multiple of 16 (the return address just pushed), the runtime's
 precondition, the state holding `sponge`, `proof` and `openings` in the heap `h`, and the regions
 `extra` the call reads, the stack, the structure and its blocks apart; neither `extra` nor the
-structure the runtime's; the structure apart from the runtime's GOT slots. -/
+structure the runtime's; the structure apart from the runtime's GOT slots. The call appends `nb`
+bytes to the proof, and twice the proof's length after them is at most `2^63`: the proof's block
+then always passes `Layout::array`'s test (its size at most `isize::MAX`) when the call grows it,
+since a call grows the block only when its capacity is below the length after the bytes, to
+`max (len + nb) (max (2 · cap) 8)` bytes (`grow_amortized`). No `CapacityOverflow` panic. -/
 def PsCallPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (sponge : Sponge)
-    (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (extra : List Region)
+    (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (nb : Nat) (extra : List Region)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt n σ m ∧
     ProverStateAt σ m.dmem ps sponge proof openings h ∧
     Disjoint (stackRegion m n :: extra ++ (ps, psSize) :: h.blocks) ∧
-    NotOwned σ ((ps, psSize) :: extra) ∧ GotApart ps psSize
+    NotOwned σ ((ps, psSize) :: extra) ∧ GotApart ps psSize ∧ 2 * (proof.length + nb) ≤ 2 ^ 63
 
 /-- The return of a call on the `ProverState` at `ps` with `n` bytes of stack that leaves it
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
 only in the structure, the proof's old block and `G` (`RtPost`), and the proof's block is the old
 one or a new one that replaces it among the live blocks. What a next call on the same state needs
 again holds: the runtime does not own the structure, and the stack is apart from it and its
-blocks. The hole is left alone (`HoleKept`). -/
+blocks. The hole is left alone (`HoleKept`). The proof's new `Vec` header satisfies `C`. -/
 def ProofGrown [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
-    (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
+    (openings : List (List UInt8)) (C : VecHdr → Prop) (m m' : MachineData) : Prop :=
   ∃ σ' pv, RtPost rt n σ σ' (fun p ↦ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨ G p)
       m m' ∧
     ProverStateAt σ' m'.dmem ps sponge' proof' openings { h with proof := pv } ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
     NotOwned σ' [(ps, psSize)] ∧
     Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧
-    HoleKept m m' ∧ m'.df = false
+    HoleKept m m' ∧ C pv ∧ m'.df = false
+
+/-- **The proof's capacity after a growth to `len'` bytes**: the old one, or at most
+`max 8 (2 · len')` (a growth takes `max (len') (max (2 · cap) 8)` with `cap < len'`). A caller keeps
+`cap ≤ max 8 (2 · len)` across the calls from it. -/
+def CapGrown (h : PsHeap) (len' : Nat) (pv : VecHdr) : Prop :=
+  pv.cap = h.proof.cap ∨ pv.cap.toNat ≤ max 8 (2 * len')
 
 /-! ### `add_scalar` -/
 
@@ -201,7 +221,8 @@ def AddScalarPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (x : E) (m : MachineData) :
     Prop :=
   let ps := reg m .rdi; let xa := reg m .rsi
-  PsCallPre rt (addScalarStack S) σ ps sponge proof openings h [(rcAddr, rcSize), (xa, scalarSize)] m ∧
+  PsCallPre rt (addScalarStack S) σ ps sponge proof openings h scalarSize
+      [(rcAddr, rcSize), (xa, scalarSize)] m ∧
     RcAt m.dmem ∧ sponge.ground = none ∧ BytesAt m.dmem xa x.toBytes
 
 /-- `add_scalar`'s postcondition: the state `observed`, the scalar's bytes appended to the proof
@@ -209,12 +230,12 @@ def AddScalarPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge
 def AddScalarPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (m m' : MachineData) : Prop :=
   ProofGrown rt (addScalarStack S) σ (reg m .rdi) h (fun _ ↦ False) (observed sponge x)
-    (proof ++ x.toBytes) openings m m'
+    (proof ++ x.toBytes) openings (CapGrown h (proof ++ x.toBytes).length) m m'
 
-/-- **`add_scalar`'s contract**: it returns as `AddScalarPost`, or stops when the proof's growth
-fails. -/
+/-- **`add_scalar`'s contract**: it returns as `AddScalarPost`, or stops on an allocation failure
+of the proof's growth. -/
 def AddScalarSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h x, SpecOrStop (Kraken.label! addScalarSym)
+  ∀ σ sponge proof openings h x, SpecOrAlloc (Kraken.label! addScalarSym)
     (AddScalarPre rt S σ sponge proof openings h x) (AddScalarPost rt S σ sponge proof openings h x)
 
 /-! ### `add_root` -/
@@ -229,7 +250,8 @@ def AddRootPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge :
     (proof : List UInt8) (openings : List (List UInt8)) (h : PsHeap) (root : Digest256)
     (m : MachineData) : Prop :=
   let ps := reg m .rdi; let ra := reg m .rsi
-  PsCallPre rt (addRootStack S) σ ps sponge proof openings h [(rcAddr, rcSize), (ra, digestSize)] m ∧
+  PsCallPre rt (addRootStack S) σ ps sponge proof openings h digestSize
+      [(rcAddr, rcSize), (ra, digestSize)] m ∧
     RcAt m.dmem ∧ sponge.ground = none ∧ BytesAt m.dmem ra (digestBytes root)
 
 /-- `add_root`'s postcondition: the root's halves observed, its bytes appended to the proof
@@ -237,12 +259,12 @@ def AddRootPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge :
 def AddRootPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (root : Digest256) (m m' : MachineData) : Prop :=
   ProofGrown rt (addRootStack S) σ (reg m .rdi) h (fun _ ↦ False) (rootObserved sponge root)
-    (proof ++ digestBytes root) openings m m'
+    (proof ++ digestBytes root) openings (CapGrown h (proof ++ digestBytes root).length) m m'
 
-/-- **`add_root`'s contract**: it returns as `AddRootPost`, or stops when the proof's growth
-fails. -/
+/-- **`add_root`'s contract**: it returns as `AddRootPost`, or stops on an allocation failure of
+the proof's growth. -/
 def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h root, SpecOrStop (Kraken.label! addRootSym)
+  ∀ σ sponge proof openings h root, SpecOrAlloc (Kraken.label! addRootSym)
     (AddRootPre rt S σ sponge proof openings h root) (AddRootPost rt S σ sponge proof openings h root)
 
 /-! ### `into_proof` -/
@@ -252,14 +274,16 @@ def AddRootSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def IntoProofPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi
-  PsCallPre rt (intoProofStack S) σ ps sponge proof openings h [(out, vecSize)] m ∧
+  PsCallPre rt (intoProofStack S) σ ps sponge proof openings h openings.flatten.length
+      [(out, vecSize)] m ∧
     Mapped m.dmem out vecSize ∧ GotApart out vecSize
 
 /-- `into_proof`'s postcondition: the `Vec<u8>` at `out` holds the proof's bytes, then the openings,
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
 other blocks are taken back. Memory changes only in the result, the consumed state and its blocks
 (`RtPost`). The runtime does not own the result's 24 bytes, and they, the stack and the result's
-block are pairwise apart. -/
+block are pairwise apart. The hole is left alone (`HoleKept`), and the result's capacity is the
+proof's old one or at most twice its length, or `8` (`CapGrown`). -/
 def IntoProofPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi; let n := intoProofStack S
@@ -268,12 +292,12 @@ def IntoProofPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (proof
     BytesVecAt σ' m'.dmem out v (proof ++ openings.reverse.flatten) ∧
     LiveSwap σ σ' h.blocks (v.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (v.block 1) ∧
     NotOwned σ' [(out, vecSize)] ∧ Disjoint ((out, vecSize) :: stackRegion m n :: v.block 1) ∧
-    m'.df = false
+    HoleKept m m' ∧ CapGrown h (proof ++ openings.reverse.flatten).length v ∧ m'.df = false
 
-/-- **`into_proof`'s contract**: it returns as `IntoProofPost`, or stops when the proof's growth
-fails. -/
+/-- **`into_proof`'s contract**: it returns as `IntoProofPost`, or stops on an allocation failure of
+the proof's growth. -/
 def IntoProofSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h, SpecOrStop (Kraken.label! intoProofSym)
+  ∀ σ sponge proof openings h, SpecOrAlloc (Kraken.label! intoProofSym)
     (IntoProofPre rt S σ sponge proof openings h) (IntoProofPost rt S σ proof openings h)
 
 /-! ## The ingested code meets the contracts -/
@@ -295,11 +319,12 @@ def ObserveCorrect : Prop :=
 `do_reserve_and_handle`'s. -/
 def AddScalarCorrect : Prop :=
   ∀ [Host] {k : Nat} (_hPlaced : Placed ProverX64V3Clmul.Transcript.ProverStateAddScalar.code k)
-    (rt : Runtime) (S : Nat) (_hDuplex : DuplexSpec) (_hReserve : ReserveSpec rt S),
-    AddScalarSpec rt S
+    (rt : Runtime) (S : Nat) (_hDuplex : DuplexSpec)
+    (_hReserve : ReserveSpecAlloc rt S), AddScalarSpec rt S
 
 /-- The contracts `add_root` calls: `duplex`'s and `do_reserve_and_handle`'s. -/
-def AddRootCallees [Host] (rt : Runtime) (S : Nat) : Prop := DuplexSpec ∧ ReserveSpec rt S
+def AddRootCallees [Host] (rt : Runtime) (S : Nat) : Prop :=
+  DuplexSpec ∧ ReserveSpecAlloc rt S
 
 /-- `add_root`'s code, on a host that `placed` holds of, meets its contract given its callees'. -/
 def AddRootCorrect (placed : ∀ [Host], Prop) : Prop :=
@@ -307,7 +332,8 @@ def AddRootCorrect (placed : ∀ [Host], Prop) : Prop :=
     AddRootSpec rt S
 
 /-- The contracts `into_proof` calls: `do_reserve_and_handle`'s and `free`'s. -/
-def IntoProofCallees [Host] (rt : Runtime) (S : Nat) : Prop := ReserveSpec rt S ∧ FreeSpec rt S
+def IntoProofCallees [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ReserveSpecAlloc rt S ∧ FreeSpec rt S
 
 /-- `into_proof`'s code, on a host that `placed` holds of, meets its contract given its callees'. -/
 def IntoProofCorrect (placed : ∀ [Host], Prop) : Prop :=
