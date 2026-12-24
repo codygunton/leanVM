@@ -673,7 +673,7 @@ theorem rtpre_callee (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d :
 /-- **The old block is off a callee's stack**: entered with RSP 80 bytes below the entry's, the
 callee's `Sr` bytes and return address are in the function's stack, which the old block is apart
 from. -/
-theorem old_not_scratch (hpre : FgPre rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : MachineData}
+theorem old_not_scratch (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {r : Region} (hr : r ∈ old size m0) :
     ∀ i < r.2, ¬ scratchRet d Sr (r.1 + BitVec.ofNat 64 i) := by
   intro i hi ha
