@@ -94,9 +94,9 @@ def PVwS (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (c.A.streams[k]!).1 < names.length ∧ (g 87).toNat = (c.A.streams[k]!).2 ∧
     ke + (c.A.streams[k]!).2 ≤ c.A.entries.length ∧
     (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
-    (g 38).toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
     kv ≤ c.A.values.length ∧ (g 41).toNat = c.A.values.length - kv ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * kv ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧
     NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
     ((AllocFailedAt c g d 69 ∧ GCore c g d names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat)) ∨
       (NewVecAt g 24 (c.A.streams[k]!).2 ∧
@@ -113,7 +113,7 @@ def EntryCore (c : SC) (g : Nat → BitVec 64) (d : MachineData) (names : List S
     ke + (c.A.streams[k]!).2 ≤ c.A.entries.length ∧ es.length = j ∧
     (g 87).toNat = (c.A.streams[k]!).2 ∧ (g 92).toNat = 8 * j ∧
     (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
-    (g 38).toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
     NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
     (g 95).toNat = (c.A.streams[k]!).2 ∧ g 96 ≠ 0#64 ∧ (g 96).toNat % 8 = 0 ∧
     24 * (c.A.streams[k]!).2 + 8 ≤ 2 ^ 63 ∧
@@ -144,7 +144,7 @@ def PVwE (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     LE c o names prog byPc w k ke es (len :: lens) kv ∧ lensOf c k ke j = len :: lens ∧
     (g 98).toNat = len ∧ kv + len ≤ c.A.values.length ∧
     (g 41).toNat = c.A.values.length - (kv + len) ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * kv ∧ (g 97).toNat = j ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧ (g 97).toNat = j ∧
     ((AllocFailedAt c g d 69 ∧ EntryCore c g d names prog byPc w k ke j es []) ∨
       (NewVecAt g 24 len ∧ EntryCore c g d names prog byPc w k ke j es (vecBlock 24 (g 69).toNat (g 70).toNat)))
 
@@ -159,7 +159,7 @@ def PExt (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
       (kv + len) ∧
     lensOf c k ke j = len :: lens ∧ kv + len ≤ c.A.values.length ∧
     (g 41).toNat = c.A.values.length - (kv + len) ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * (kv + len) ∧ (g 97).toNat = j ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * (kv + len)) % 2 ^ 64 ∧ (g 97).toNat = j ∧
     (g 69).toNat = len ∧ (g 99).toNat = len ∧ g 70 ≠ 0#64 ∧
     ColAt d.dmem (c.base + BitVec.ofNat 64 360) ((c.ct.values.drop kv |>.take len).map eOf) ∧
     EntryCore c g d names prog byPc w k ke j es (vecBlock 24 (g 69).toNat (g 70).toNat)
@@ -171,12 +171,12 @@ def PPushE (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (w : List (String × List (List E))) (k ke kv j : Nat) (es : List (List E)),
     LE c o names prog byPc w k ke es (lensOf c k ke (j + 1)) kv ∧
     j < (c.A.streams[k]!).2 ∧ kv ≤ c.A.values.length ∧ (g 41).toNat = c.A.values.length - kv ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * kv ∧ (g 97).toNat = j + 1 ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧ (g 97).toNat = j + 1 ∧
     (SPos c g k ∧ (c.A.streams[k]!).1 < names.length ∧
       ke + (c.A.streams[k]!).2 ≤ c.A.entries.length ∧ es.length = j + 1 ∧
       (g 87).toNat = (c.A.streams[k]!).2 ∧ (g 92).toNat = 8 * j ∧
       (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
-      (g 38).toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke ∧
+      (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
       NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
       (g 95).toNat = (c.A.streams[k]!).2 ∧ g 96 ≠ 0#64 ∧ (g 96).toNat % 8 = 0 ∧
       24 * (c.A.streams[k]!).2 + 8 ≤ 2 ^ 63 ∧
@@ -192,9 +192,9 @@ def PPushW5 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     LS c o names prog byPc w (k + 1) (ke + (c.A.streams[k]!).2) kv ∧ SPos c g k ∧
     (g 87).toNat = (c.A.streams[k]!).2 ∧ ke + (c.A.streams[k]!).2 ≤ c.A.entries.length ∧
     (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
-    (g 38).toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
     kv ≤ c.A.values.length ∧ (g 41).toNat = c.A.values.length - kv ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * kv ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧
     GCore c g d names prog byPc w []
 
 /-- **A failure in phase G with the witness and `more`**: `start` failing with the status `s` (R15,

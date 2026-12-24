@@ -88,13 +88,12 @@ theorem entry5_copyWords : ∀ w ∈ entry5.words, w ∉ entry5S.words →
   decide
 
 /-- **Value count `ke`'s address**, the first of the stream's. -/
-theorem ent_addr (h : SHyp c) {x : BitVec 64} {ke : Nat} (hke : ke < c.A.entries.length)
-    (hx : x.toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke) :
+theorem ent_addr {x : BitVec 64} {ke : Nat} (hke : ke < c.A.entries.length)
+    (hx : x.toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64) :
     x = BitVec.ofNat 64 (c.pE + 8 * ke) := by
   have hne : c.A.entries.length ≠ 0 := by omega
-  have hend := (ent_word h hke).2.2
   apply BitVec.eq_of_toNat_eq
-  rw [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rw [hx, BitVec.toNat_ofNat]
   unfold areaPtr
   rw [ite_eq_right hne]
 
@@ -136,7 +135,7 @@ theorem vwS_entry5 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     rfl
   have g92 : (gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 92 = BitVec.ofNat 64 0 := by rw [gOf_some rfl]; rfl
   have g94 : (gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 94 = BitVec.ofNat 64 (c.pE + 8 * ke) := by
-    rw [gOf_some rfl]; exact ent_addr h hke h38
+    rw [gOf_some rfl]; exact ent_addr hke h38
   have g95 : (gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 95 = g 69 := by rw [gOf_some rfl]; rfl
   have g96 : (gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 96 = g 70 := by rw [gOf_some rfl]; rfl
   have g97 : (gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 97 = g 71 := by rw [gOf_some rfl]; rfl
@@ -149,7 +148,7 @@ theorem vwS_entry5 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
       subst hq
       show BinOp.apply .add .W64 ((gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 38) ((gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) 92) = (entry5S.envAt c.k (gOf σVwS2_entry5 (vwS.envAt c.k g s.data)) d).base 6 + BitVec.ofInt 64 0
       rw [Env.base_eq (n := 8) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, g92,
-        hk' 38 (by decide) (by decide) (by decide) (by decide) (by decide), g94, ent_addr h hke h38]
+        hk' 38 (by decide) (by decide) (by decide) (by decide) (by decide), g94, ent_addr hke h38]
       simp only [BinOp.apply, low_W64, ext_W64, BitVec.add_zero]
   obtain ⟨hok, hlim, hcv⟩ := ckVwS2_entry5
   have hA4 := edge_step h rfl hA hG.base hm hpc (B := entry5S) (P' := PEntry5 c)

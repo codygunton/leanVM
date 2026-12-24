@@ -172,9 +172,9 @@ count; `176(%rsp)`, `38`, the next one's address) and the values from the `kv`th
 def LeftAt (c : SC) (g : Nat → BitVec 64) (ke kv : Nat) : Prop :=
   ke ≤ c.A.entries.length ∧ kv ≤ c.A.values.length ∧
     (g 39).toNat = c.A.entries.length - ke ∧
-    (g 38).toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
     (g 41).toNat = c.A.values.length - kv ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * kv
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64
 
 /-- **Phase G's shared facts**: `SBase` with the names', the instructions', the hint map's, the
 witness's blocks and `more`; the names `names`, the instructions `prog`, the hint map holding `byPc`,
@@ -228,9 +228,9 @@ def PEntry5 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (g 87).toNat = (c.A.streams[k]!).2 ∧ (g 92).toNat = 8 * j ∧
     g 84 = BitVec.ofNat 64 (c.pS + 16 * k) ∧ g 85 = BitVec.ofNat 64 (c.pS + 16 * c.A.streams.length) ∧
     (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
-    (g 38).toNat = areaPtr c.pE c.A.entries.length 8 + 8 * ke ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
     kv ≤ c.A.values.length ∧ (g 41).toNat = c.A.values.length - kv ∧
-    (g 40).toNat = areaPtr c.pV c.A.values.length 8 + 24 * kv ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧
     NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
     (g 95).toNat = (c.A.streams[k]!).2 ∧ (g 97).toNat = j ∧ g 96 ≠ 0#64 ∧ (g 96).toNat % 8 = 0 ∧
     24 * (c.A.streams[k]!).2 + 8 ≤ 2 ^ 63 ∧

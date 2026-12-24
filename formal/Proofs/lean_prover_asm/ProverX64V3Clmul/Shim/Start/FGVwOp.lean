@@ -328,9 +328,9 @@ theorem vwOp_streams (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     refine ⟨o, names, prog, m, [], 0, 0, 0, by simpa only [List.drop_zero] using hlead, rfl, hpos, h84,
       h85, ⟨Nat.zero_le _, Nat.zero_le _, ?_, ?_, ?_, ?_⟩, hG⟩
     · rw [hlow 39 (by decide), a39]; rfl
-    · rw [hlow 38 (by decide), a38]; rfl
+    · rw [hlow 38 (by decide), Nat.mul_zero, Nat.add_zero, ← a38, Nat.mod_eq_of_lt (g 38).isLt]
     · rw [hlow 41 (by decide), a41]; rfl
-    · rw [hlow 40 (by decide), a40]; rfl
+    · rw [hlow 40 (by decide), Nat.mul_zero, Nat.add_zero, ← a40, Nat.mod_eq_of_lt (g 40).isLt]
 
 end
 
