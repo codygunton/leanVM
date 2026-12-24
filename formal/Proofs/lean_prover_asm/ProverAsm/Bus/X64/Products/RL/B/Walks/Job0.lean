@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.RL.B.Edge
+public import ProverAsm.Bus.X64.Products.RL.B.TagCuts
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.RL.B.Edge
@@ -11,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 
 Per cut at directive `i`, the walk `w<i>_0` from `cutAt 0 i` and the check of its leaves
 (`walkOk`), decided on the compiled walk (`sym_walk_shared`); the frees' walks `p<i>_0` between `Plain`
-cuts (`plainOk`).
+cuts (`plainOk`); the slots' walks' checks (`TagCuts`: `tiOk`, `winOk` and `lkOk`, `zOk` and `zLk`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.RL.B
@@ -91,6 +92,27 @@ theorem p7050_0 : plainOk 0 (cutAt 0 7050) (tgts 0) [7062] (run code jumpTargets
 
 theorem p7062_0 : plainOk 0 (cutAt 0 7062) (tgts 0) [(next 0).i] (run code jumpTargets (stops 0) (cutAt 0 7062).i (cutAt 0 7062).S) = true := by
   rw [w7062_0]; decide +kernel
+
+theorem ti6632_0 : tiOk 0 (cutAt 0 6632) (run code jumpTargets (stops 0) (cutAt 0 6632).i (cutAt 0 6632).S) = true := by
+  rw [w6632_0]; decide +kernel
+
+theorem wo6658_0 : winOk (cutAt 0 6658) (tgts 0) [6765, 6744, 6760] (run code jumpTargets (stops 0) (cutAt 0 6658).i (cutAt 0 6658).S) = true := by
+  rw [w6658_0]; decide +kernel
+
+theorem lk6658_0 : lkOk 0 (cutAt 0 6658) (tgts 0) paSp (run code jumpTargets (stops 0) (cutAt 0 6658).i (cutAt 0 6658).S) = true := by
+  rw [w6658_0]; decide +kernel
+
+theorem zo6744_0 : zOk bWs zKeep zHs (cutAt 0 6744) [cutAt 0 6765, cutAt 0 6744, cutAt 0 6760] (run code jumpTargets (stops 0) (cutAt 0 6744).i (cutAt 0 6744).S) = true := by
+  rw [w6744_0]; decide +kernel
+
+theorem zl6744_0 : zLk bWs (cutAt 0 6744) (z4Sp 0) (run code jumpTargets (stops 0) (cutAt 0 6744).i (cutAt 0 6744).S) = true := by
+  rw [w6744_0]; decide +kernel
+
+theorem zo6760_0 : zOk bWs zKeep zHs (cutAt 0 6760) [cutAt 0 6765, cutAt 0 6760] (run code jumpTargets (stops 0) (cutAt 0 6760).i (cutAt 0 6760).S) = true := by
+  rw [w6760_0]; decide +kernel
+
+theorem zl6760_0 : zLk bWs (cutAt 0 6760) (z1Sp 0) (run code jumpTargets (stops 0) (cutAt 0 6760).i (cutAt 0 6760).S) = true := by
+  rw [w6760_0]; decide +kernel
 
 end
 
