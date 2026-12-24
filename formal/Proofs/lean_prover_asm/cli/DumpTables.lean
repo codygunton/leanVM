@@ -3,6 +3,7 @@ import Bridge.ProverAsm.Statement.Commit.X64
 import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
 import Bridge.ProverAsm.Statement.Build.X64
+import Bridge.ProverAsm.Statement.KeccakGkr.Layer
 import ProverX64V3Clmul.KeccakGkr.Skip.Tables
 
 /-!
@@ -63,6 +64,7 @@ def main : IO UInt32 := do
   dump "tableFillTables" Build.X64.tableFillTables
   dump "keccakPaddingTables" Build.X64.keccakPaddingTables
   dump "keccakWindowsTables" Build.X64.keccakWindowsTables
+  dump "proveLayerTables" KeccakGkr.proveLayerTables
   -- A runtime site's contract outside the statement: its alignments are the contract's own.
   dumpAligned "skipTables" ProverX64V3Clmul.KeccakGkr.Skip.skipTables
     ProverX64V3Clmul.KeccakGkr.Skip.skipTableAlign
