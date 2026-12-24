@@ -37,7 +37,8 @@ theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, 
     (hcnt : ∀ i, a.x0.2.1.bytecodeCount i ≤ a.x0.2.1.steps)
     (hroom : CountsFit (cellBumps * (maxSteps - a.x0.2.1.steps)) ⟨a.x0.1.1, a.x0.2.2.1⟩)
     {d : DataMem} {ra : BitVec 64}
-    {hs hc : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat} (hrun : RunAt d ra hs es hc pcs a.x0.2.1) :
+    {hs hc : VecHdr} {es : Nat → BitVec 64 × Nat} {pcs : Nat} (hrun : RunAt d ra hs es hc pcs a.x0.2.1)
+    (hown : ∀ k, segOwn a.x0.2.2.1 k = true → k < pageCells * c.n) :
     ModelOk c a s where
   rel r h := by
     have hx : xOf a s = a.x0 := by unfold xOf; rw [hm, hr, hk]
@@ -49,6 +50,7 @@ theorem modelOk_entry {c : Ctx} {a : Start} {s : LS} (hm : s.mem = ⟨a.x0.1.1, 
   fpLt := by rw [hr]; exact lt_of_wordAt4 hrun.fp
   counts i := by rw [hr]; exact hcnt i
   room := by rw [hm, hr]; exact hroom
+  ownPaged := hown
 
 /-- `segInit`'s segment is fresh. -/
 theorem fresh_segInit (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat) :
@@ -63,7 +65,8 @@ theorem modelOk_segInit (c : Ctx) (σ : RtState) (x : WalkState GPow) (p : Predi
     (hroom : CountsFit (cellBumps * maxSteps) ⟨(segInit x p bs i).1.1, (segInit x p bs i).2.2.1⟩)
     (s : LS)
     (hm : s.mem = ⟨(segInit x p bs i).1.1, (segInit x p bs i).2.2.1⟩)
-    (hr : s.r = (segInit x p bs i).2.1) (hk : s.ks = (segInit x p bs i).2.2.2) :
+    (hr : s.r = (segInit x p bs i).2.1) (hk : s.ks = (segInit x p bs i).2.2.2)
+    (hown : ∀ k, segOwn (segInit x p bs i).2.2.1 k = true → k < pageCells * c.n) :
     ModelOk c ⟨σ, segInit x p bs i, [], none⟩ s where
   rel r h := by
     have hx : xOf ⟨σ, segInit x p bs i, [], none⟩ s = segInit x p bs i := by
@@ -78,6 +81,7 @@ theorem modelOk_segInit (c : Ctx) (σ : RtState) (x : WalkState GPow) (p : Predi
   counts j := by rw [hr]; exact Nat.zero_le _
   -- and takes no step.
   room := by rw [hm, hr]; exact hroom
+  ownPaged := hown
 
 end
 

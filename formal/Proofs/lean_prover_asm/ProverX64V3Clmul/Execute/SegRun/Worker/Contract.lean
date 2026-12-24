@@ -418,6 +418,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   keeps them off what the walk writes and the shared reads (`walkConsts`). -/
   errConsts : ErrConstsAt σ m S ∧
     ∀ tb, Hints.DlogTableAt σ m.dmem tb → Hints.OffTable tb errConstRegions
+  /-- The segment's own cells lie in the `n` pages: the page index of an own cell is in the page
+  table (its bounds check, `.LBB520_898`, is dead). -/
+  ownPaged : ∀ k, segOwn x.2.2.1 k = true → k < pageCells * n
   /-- `bounded_dlog`'s `TABLE` in a state `tb` (`DlogTableAt`): off the stack, the built table's
   blocks not empty, apart from the static empty group, its bytes and blocks none of what the walk
   writes, the page pointers or the pages (`WalkT`). -/
