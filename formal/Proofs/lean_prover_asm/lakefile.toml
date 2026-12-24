@@ -68,6 +68,10 @@ defaultTargets = [
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
   "ProverX64V3ClmulShim",
+  "ProverX64V3ClmulExecute",
+  "ProverX64V3ClmulHints",
+  "ProverX64V3ClmulHash",
+  "ProverAsmRuntimeX64",
   "ProverAsmContractWhir",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
@@ -81,7 +85,6 @@ defaultTargets = [
   "ProverAsmBusRms",
   "ProverAsmBusBalanceCallees",
   "ProverAsmBusBalance",
-  "ProverAsmRuntimeX64",
   "ProverAsmBusFlush",
   "ProverAsmMerkleFinishX64",
   "ProverAsmMerkleAbsorbX64",
@@ -503,7 +506,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.WriteSafe", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.HashTableProbe", "ProverAsm.Runtime.HashTableInsert", "ProverAsm.Runtime.HashTableRehash", "ProverAsm.Runtime.HashTableErase", "ProverAsm.Runtime.HashTableEraseMem", "ProverAsm.Runtime.HashTableSeg", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",
@@ -760,11 +763,32 @@ name = "ProverAsmWitnessX64"
 roots = []
 globs = ["ProverAsm.Witness.X64.+"]
 
+# The machine proofs of `cpu::execute`'s serial executor (`execute_once`, `walk::<Mem>` and their
+# callees) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulExecute"
+roots = []
+globs = ["ProverX64V3Clmul.Execute.+"]
+
 # The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]
 name = "ProverX64V3ClmulShim"
 roots = []
 globs = ["ProverX64V3Clmul.Shim.+"]
+
+# The machine proofs of `cpu::hints` (`GPow`, `Index`, `bounded_dlog`) against the model
+# `ProverAsm.Model.Hints`.
+[[lean_lib]]
+name = "ProverX64V3ClmulHints"
+roots = []
+globs = ["ProverX64V3Clmul.Hints.+"]
+
+# hashbrown's `reserve_rehash` and `HashMap::insert` copies on `RawTable`'s contracts
+# (`ProverAsm.Runtime.HashTable`): the walks of their machine code.
+[[lean_lib]]
+name = "ProverX64V3ClmulHash"
+roots = []
+globs = ["ProverX64V3Clmul.Hash.+"]
 
 [[lean_lib]]
 name = "ProverAsmContractWhir"

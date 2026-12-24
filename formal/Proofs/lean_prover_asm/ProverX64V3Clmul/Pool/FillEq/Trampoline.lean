@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Pool.FillEq.Task
 public import ProverX64V3Clmul.Pool.FillEq.Ends
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
 public import ProverX64V3Clmul.Pool.FillEq.Group
+import ProverAsm.Runtime.Hole
+import ProverX64V3Clmul.Pool.Hole
 
 /-!
 # `fill_eq_table`'s trampoline (x86-64)
@@ -330,7 +332,11 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept
   have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
-      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The claim writes only the output and its stack, both mapped: the hole stays unmapped.
+  · refine holeKept_of_eff hst hso (R := FInTasks y c.start c.stop) (fun p hp ↦ ?_)
+      fun p h ↦ NativeRustcX64.Mapped.isSome_of_inRange hinv.out_mapped h.out
+    rw [get?_fillEff fieldMul hinv.ok, ite_eq_right hp]
   -- Memory changed only in the output and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ FillJ y p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
