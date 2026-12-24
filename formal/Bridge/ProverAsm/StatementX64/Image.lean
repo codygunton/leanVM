@@ -202,7 +202,8 @@ call left it:
   that does not wrap around;
 - `hashmap_random_keys`' statics valid (`RandomStatics`: `getrandom`'s two flags `0` or `1`, `DEVICE`'s
   `Once` word `3` or `0`): the image's bytes (both flags `1`, the word `3`) or as an earlier call left them,
-  never mid-initialization. `OS_FUNCTIONS` needs no value: that call overwrites it before reading it.
+  never mid-initialization. `OS_FUNCTIONS` needs no particular value: that call reads it only to compare it
+  with std's table, sets it to that table if it differs, and only then calls through it.
 
 `M` holds the dispatcher's thread-locals (`IN_TASK`, `WORKER_ID`, `SCRATCH`, `KEYS`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
