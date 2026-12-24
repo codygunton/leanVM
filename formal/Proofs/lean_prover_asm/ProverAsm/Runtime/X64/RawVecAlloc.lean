@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.GrowOne
 public import ProverAsm.Runtime.X64.ReserveFs
+public import ProverAsm.Runtime.X64.ReserveVerifier
 public import Bridge.ProverAsm.Statement.RawVecAlloc
 
 /-!
@@ -109,6 +110,21 @@ theorem reserve_fs_spec_alloc [Host] {k kf : Nat}
     {S Sr : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S) :
     ReserveSpecForAlloc TranscriptTier.reserveSym 1 1 false rt S :=
   reserveSpecForAlloc_of_he (by decide) (ReserveFs.reserve_fs_spec_he hp hpf hmal hre hS)
+
+/-- **`do_reserve_and_handle` of `verifier` when only an allocation failure may stop it**, from the
+allocator's contracts (`ReserveVerifier.reserve_verifier_spec_he`), for elements of `2` to `1024`
+bytes aligned to `8`: `ReservePreForAlloc` with RCX the size, `ReservePostForAlloc`. -/
+theorem reserve_verifier_spec_alloc [Host] {k kf : Nat}
+    (hp : Placed ProverX64V3Clmul.Runtime.ReserveVerifier.code k)
+    (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf) {rt : Runtime}
+    {S Sr size : Nat} (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S)
+    (hsize : 2 ≤ size) (hsz : size ≤ 1024) (σ : RtState) (h : TranscriptTier.VecHdr) :
+    SpecOrAlloc (Kraken.label! ReserveVerifier.verifierReserveSym)
+      (fun m ↦ ReservePreForAlloc size 8 false rt S σ h m ∧ (reg m .rcx).toNat = size)
+      (ReservePostForAlloc size 8 rt S σ h) :=
+  SpecOrHe.toAlloc ((ReserveVerifier.reserve_verifier_spec_he hp hpf hmal hre hS hsize σ h).post_mono
+      fun _ _ => ReservePostR.toAlloc hsz)
+    fun _ ⟨⟨hpre, hb⟩, hc⟩ => ⟨⟨hpre, hc⟩, by unfold BR; rwa [minCapR_eq hsz]⟩
 
 end
 
