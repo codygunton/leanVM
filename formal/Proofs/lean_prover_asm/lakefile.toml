@@ -480,7 +480,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Word", "ProverAsm.Runtime
   "ProverAsm.Runtime.Sites.FillEqTableModel", "ProverAsm.Runtime.Sites.MleEvalParModel",
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
-  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
+  "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt", "ProverAsm.Runtime.TlsAccess",
   "ProverX64V3Clmul.Runtime.+"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
