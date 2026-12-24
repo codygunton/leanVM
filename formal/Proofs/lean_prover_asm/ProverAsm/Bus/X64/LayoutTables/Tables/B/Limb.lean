@@ -60,7 +60,7 @@ theorem fconsts_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt :
     · exact .inr (List.mem_append_right _ ht)
   have hapT : ∀ {L : List (Label × List UInt8)}, Statement.TablesAt m0 S L → ∀ t ∈ L,
       ∀ b ∈ frameAreas m0 ws, Apart b.1 b.2 (Kraken.label! t.1).toBitVec t.2.length := fun hT t ht b hb => by
-    obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := hT t ht
+    obtain ⟨-, -, hnw, hap⟩ := hT t ht
     unfold frameAreas at hb
     obtain ⟨w, hw', rfl⟩ := List.mem_map.mp hb
     have := hw w hw'

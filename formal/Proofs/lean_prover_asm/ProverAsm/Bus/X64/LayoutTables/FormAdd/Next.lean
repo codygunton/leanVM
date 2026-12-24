@@ -179,7 +179,7 @@ def σK : List (Nat × Sym) :=
 /-- **A live node of `other`'s is not at `0`.** -/
 theorem node_ne (hpre : FormAddPre rt S σ0 f g tf tg m0) {b : BitVec 64 × Nat} (hb : b ∈ gone tf tg) :
     b.1 ≠ 0 :=
-  (hpre.1.2.2.1.2.2 _ (gone_facts hpre hb).1).2.2
+  (hpre.1.2.2.1.2.2 _ (gone_facts hpre hb).1).2.2.1
 
 /-- **To `key`**: the entry `j` of `other`'s tree `n` handed out. -/
 theorem to_key (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S)

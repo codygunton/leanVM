@@ -146,7 +146,7 @@ theorem u_malloc {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
       rw [g165, g101, show (Node.mk la lks les).addr = la from rfl, off, addr_add]
       exact Clone.inRange_add (by omega)
   have hPc := callee_rtPre hC hSr hrsp hk01 hrt
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, up_df hU1⟩ rfl (B := us1)
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; decide, up_df hU1⟩ rfl (B := us1)
     (σ := σc) (res := [(.rax, 130)]) (resM := []) (p := 7) (lim := lim) (clim := []) (cp := [])
     (H' := Hp σ0 m0) (P' := PUs1 rt S σ0 m0 f g tf tg)
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

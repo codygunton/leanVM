@@ -46,7 +46,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem tg_addr (hpre : FormAddPre rt S σ0 f g tf tg m0) {n : Node} (hn : tg = some n) : n.addr ≠ 0 := by
   obtain ⟨sz, hb⟩ := root_mem n
   have hg : (n.addr, sz) ∈ gone tf tg := tg_gone (by rw [hn]; exact hb)
-  exact (hpre.1.2.2.1.2.2 _ (gone_facts hpre hg).1).2.2
+  exact (hpre.1.2.2.1.2.2 _ (gone_facts hpre hg).1).2.2.1
 
 /-- `post`'s regions: the frame, `other`, the GOT slot, the result, `self`. -/
 theorem post_regs (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) post P gh st) :

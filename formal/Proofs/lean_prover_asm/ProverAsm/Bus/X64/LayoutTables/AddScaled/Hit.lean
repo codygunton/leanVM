@@ -158,7 +158,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
     have hxl : x ∈ σ.live := by
       obtain ⟨r, hr⟩ := swapLive_spare hW1.2.2.2.2.1
       exact hr.mem_iff.mpr (List.mem_cons_self ..)
-    have hx0 : x.1 ≠ 0 := (hW1.1.1.2.1.2.2 x hxl).2.2
+    have hx0 : x.1 ≠ 0 := (hW1.1.1.2.1.2.2 x hxl).2.2.1
     have hPc : FreePre rt Sr σ (8 * m.length) st1.data ∧ st1.data.df = false :=
       ⟨⟨callee_rtPre hC hSr hrsp hk01 hW1.1, .inr ⟨by rw [hrdi]; exact hxl,
         by rw [hrdi]; exact (hSp1 x (List.mem_singleton_self x)).1,

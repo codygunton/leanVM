@@ -218,7 +218,7 @@ theorem lw_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     · rw [hCl.2.2.2.1 (List.eq_nil_of_length_eq_zero hm0)]; decide
     · obtain ⟨r, hr⟩ := swapLive_spare hW.2.2.2.2.1
       rw [hxs1 hm0] at hr
-      exact (hW.1.1.2.1.2.2 _ (hr.mem_iff.mpr List.mem_cons_self)).2.2
+      exact (hW.1.1.2.1.2.2 _ (hr.mem_iff.mpr List.mem_cons_self)).2.2.1
   have hcw : ∀ j (hj : j < m.length), UsizeAt st'.data.dmem (off (g' 28) (8 * j)) m[j] := fun j hj => by
     have hx : (g' 28, 8 * m.length) ∈ xs := by rw [hxs1 (by omega)]; exact List.mem_cons_self
     refine usizeAt_congr hs (hCl.2.1 j hj) fun t ht => ?_

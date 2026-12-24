@@ -31,11 +31,23 @@ theorem knownCp_re [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz Out H c P g st) {Sy : SState}
     {d1 : MachineData} (hm : Match (c.envAt k g st.data) Sy d1) {fr : BitVec 64} {nf : Nat}
-    (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, nf)) {os od : Nat} (hod : od + 24 ≤ nf) (hc : knownCp c Sy os od = true) :
+    (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, nf)) {os od : Nat} (hos : os + 24 ≤ nf) (hod : od + 24 ≤ nf)
+    (hc : knownCp c Sy os od = true) :
     Same st.data.dmem d1.dmem (fr + BitVec.ofNat 64 os) (fr + BitVec.ofNat 64 od) 24 := by
   intro i hi
   obtain ⟨j, t, ht, rfl⟩ : ∃ j t, t < 8 ∧ i = 8 * j + t := ⟨i / 8, i % 8, Nat.mod_lt _ (by decide), by omega⟩
-  obtain ⟨w, hw, hwc⟩ := List.any_eq_true.mp (List.all_eq_true.mp hc j (List.mem_range.mpr (by omega)))
+  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp hc j (List.mem_range.mpr (by omega))) with hcp | hk
+  · -- the word copied from the frame's `os + 8 j`
+    have hmap : Mapped (c.envAt k g st.data).mem0 ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 (os + 8 * j))
+        (8 * 1) := fun i' hi' => by
+      rw [Env.base_eq hb0, addr_add]
+      exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
+    have hs := copy_same hm hb0 (od := od + 8 * j) (by omega) hcp hmap t (by omega)
+    rw [Env.base_eq hb0, addr_add, addr_add] at hs
+    rw [addr_add, addr_add, show os + (8 * j + t) = os + 8 * j + t by omega,
+      show od + (8 * j + t) = od + 8 * j + t by omega]
+    exact hs
+  obtain ⟨w, hw, hwc⟩ := List.any_eq_true.mp hk
   simp only [Bool.and_eq_true, beq_iff_eq] at hwc
   obtain ⟨⟨⟨hr, ho⟩, hn⟩, hwr⟩ := hwc
   have h1 := bytes_at hm hb0 (off := od + 8 * j) (w := 8) (by omega) (wrote_spec hwr) t ht
@@ -86,7 +98,7 @@ theorem Held.leafRe (hC : Ctx F S [] σ0 m0) {c : Cut2} {P0 : (Nat → BitVec 64
     have hs := copy_same hm hb0 (od := ρ q.1) (by omega) hcp hmap
     rw [Env.base_eq hb0] at hs
     exact hs
-  · exact knownCp_re hA hm hb0 (by omega) hkn
+  · exact knownCp_re hA hm hb0 (by omega) (by omega) hkn
 
 /-- **The facts across a leaf that moves forms**: `Held.leaf`, each form's bytes left alone or copied to the offset
 `ρ` gives it (`hmv`), the other records' frame bytes left alone. -/

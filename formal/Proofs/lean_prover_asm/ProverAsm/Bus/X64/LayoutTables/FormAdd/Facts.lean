@@ -202,7 +202,7 @@ theorem got_mine (hpre : FormAddPre rt S σ0 f g tf tg m0) {i : Nat} (hi : i < 8
   have hgs := hpre.1.2.2.2.2.1
   have hm : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   refine ⟨by rw [GotSlots.byte hgs hm hi]; rfl, fun h => h.elim ((hgs.1 _ hm).2.2 i hi) fun ⟨b, hb, hin⟩ =>
-    hgs.2 b (gone_facts hpre hb).1 _ hm i hi hin, hpre.1.2.2.2.2.2 _ hm i hi, fun ⟨x, hx, hin⟩ => ?_⟩
+    hgs.2.1 b (gone_facts hpre hb).1 _ hm i hi hin, hpre.1.2.2.2.2.2 _ hm i hi, fun ⟨x, hx, hin⟩ => ?_⟩
   have hx3 : x ∈ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := by
     simp only [xs, List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto
   exact ((pre_parts hpre).2.2.2.2.2.2.1 x hx3).2 _ hm i hi hin

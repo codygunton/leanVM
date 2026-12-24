@@ -293,7 +293,7 @@ theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   have hrsp := rsp_leaf hA hc hm (by decide +kernel)
   have hrdi : reg st1.data .rdi = BitVec.ofNat 64 544 := hm.regs .rdi (.lit 544) (by decide +kernel)
   have hPc := callee_rtPre hC hSr hrsp hk01 hW1.1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, hW1.2.1⟩ rfl (B := ls1) (σ := [])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; decide, hW1.2.1⟩ rfl (B := ls1) (σ := [])
     (res := [(.rax, 65)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (H' := Hp σ0 m0) (P' := PLs1 rt σ0 m0 f g tf tg false)
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

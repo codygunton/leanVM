@@ -152,8 +152,8 @@ theorem tables_call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : 
   intro ts hts'
   obtain ⟨hT, hA, hown⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2 ts hts'
   refine ⟨tablesAt_below hT hS0 hSr hrsp fun t ht i hi => hoff _ fun hs => ?_, fun b hb => hA b ?_, hown⟩
-  · have hap := (hT t ht).2.1.2.2
-    have hnw := (hT t ht).2.1.2.1
+  · have hap := (hT t ht).2.2.2
+    have hnw := (hT t ht).2.2.1
     unfold Apart Statement.stackOf at hap
     unfold NoWrap at hnw
     unfold scratchRet at hs
@@ -210,7 +210,7 @@ theorem post_mem (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' 
   have hsi : (reg m0 .rsi, 24) ∈ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := by simp
   refine ⟨hdf, σ', n, rest, [], ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_⟩, hrest, ?_,
     by simp, fun b hb i hi => ?_, hF, ⟨fun b hb => ⟨(hH b hb).1, (hH b hb).2.1, fun i hi => ?_⟩, hpw⟩,
-    fun h1 h2 => hht (fun i hi => ?_) h2⟩
+    fun h1 h2 => hht (h1.imp (fun h1 i hi => ?_) fun h => ⟨UsizeAt.move h.1 fun j hj => ?_, h.2⟩) h2⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h | h
     · exact .inl (.inl h)
     · exact .inr (unm_of_kept hk h)
@@ -249,6 +249,8 @@ theorem post_mem (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' 
     refine ⟨h, UsizeAt.move hu fun j hj => ?_, hle⟩
     rw [off, addr_add]
     exact objs_same hpre hoff rsi_objs (24 * i + 8 + j) (by simp; omega)
+  · rw [addr_add]
+    exact objs_same hpre hoff rsi_objs j (by simp; omega)
 
 /-- `post`'s regions at the entry's ghosts: the frame, `other`, the GOT slot, the result, `self`. -/
 theorem post_regions :

@@ -176,7 +176,7 @@ theorem to_er {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S) (hpre 
     rw [gC_gok σ28 [(.rax, 39)] [] _ st2.data 22 (by simp [exOf]),
       sv_of_not_mem σ28 fun q hq e => absurd (e.symm.trans (h28 q hq)) (by decide)]
     rfl
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, hW1.2.1⟩ rfl (σ := σ28) (res := [(.rax, 39)])
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; decide, hW1.2.1⟩ rfl (σ := σ28) (res := [(.rax, 39)])
     (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := []) (cp := []) (H' := Hp σ0 m0)
     (P' := PEr rt σ0 m0 f g tf tg false)
     (Rc := fun a => σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) hok ?_)

@@ -163,8 +163,19 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
   have hrt1 : RtOk rt σ0 m0 σ0 st1.data :=
     rtOk_leaf hC hA hstd hm (lim := [(0, 0, 80)]) (by decide +kernel) (by decide +kernel) hrt
       fun r hr b n hb => (hno r (by omega) b n hb).elim
+  have h3 : (g0 m0 3).toNat = cs.length := by
+    rw [show g0 m0 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hn
+  have hrdi : (reg st1.data .rdi).toNat = 24 * cs.length := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rfl]
+    show (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g0 m0 3) (BitVec.ofNat 64 8))
+      (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (g0 m0 3) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2))).toNat = _
+    simp only [add_eq, mul_eq, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, h3]
+    rw [Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 2 < 2 ^ 64),
+      Nat.mod_eq_of_lt (by omega : cs.length * 8 < 2 ^ 64), Nat.mod_eq_of_lt (by omega : cs.length * 8 * 2 < 2 ^ 64),
+      Nat.mod_eq_of_lt (by omega : cs.length * 8 + cs.length * 8 * 2 < 2 ^ 64)]
+    omega
   have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -178,17 +189,6 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       (by decide +kernel) h)) (fun h => .inr (.inl h)), hdf2, σ1, hrt2, ?_⟩
   have h20 : gC [] [(.rax, 20)] [] (entry.envAt k (g0 m0) m0) st2.data 20 = reg st2.data .rax := rfl
   rw [h20]
-  have h3 : (g0 m0 3).toNat = cs.length := by
-    rw [show g0 m0 3 = reg m0 .rdx from hA.fixed.regs .rdx]; exact hn
-  have hrdi : (reg st1.data .rdi).toNat = 24 * cs.length := by
-    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rfl]
-    show (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g0 m0 3) (BitVec.ofNat 64 8))
-      (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (g0 m0 3) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2))).toNat = _
-    simp only [add_eq, mul_eq, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, h3]
-    rw [Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 2 < 2 ^ 64),
-      Nat.mod_eq_of_lt (by omega : cs.length * 8 < 2 ^ 64), Nat.mod_eq_of_lt (by omega : cs.length * 8 * 2 < 2 ^ 64),
-      Nat.mod_eq_of_lt (by omega : cs.length * 8 + cs.length * 8 * 2 < 2 ^ 64)]
-    omega
   rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
   · exact .inl ⟨h0, hl⟩
   · rw [hrdi] at hl hH hal8

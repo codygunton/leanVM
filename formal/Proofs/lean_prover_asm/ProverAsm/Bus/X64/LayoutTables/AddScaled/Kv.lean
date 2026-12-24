@@ -188,7 +188,7 @@ theorem kv_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr :
       show (BinOp.apply .mul .W64 ((Sym.loadx 6 24 ixS 8).eval env) (BitVec.ofNat 64 8)).toNat = _
       rw [e29, h8]
     have hPc := callee_rtPre hC hSr hrsp hk01 hW1.1
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, hW1.2.1⟩ rfl (σ := σkc1) (res := [(.rax, 39)])
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, hW1.2.1⟩ rfl (σ := σkc1) (res := [(.rax, 39)])
       (resM := []) (p := 6) (lim := [(0, 0, 320)]) (clim := []) (cp := []) (H' := Hp σ0 m0)
       (P' := PKc rt σ0 m0 f g tf tg false)
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)

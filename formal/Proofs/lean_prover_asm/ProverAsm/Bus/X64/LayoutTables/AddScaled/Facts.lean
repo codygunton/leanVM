@@ -132,7 +132,7 @@ theorem blk_ok (hpre : AddScaledPre rt S σ0 f g tf tg m0) {b : BitVec 64 × Nat
       GotApart b.1 b.2 ∧ b.1 ≠ 0 := by
   obtain ⟨hrt, -, -, -, -, -, hlive, -⟩ := pre_parts hpre
   obtain ⟨hl, hm, hnw⟩ := hlive b hb
-  exact ⟨hl, hm, hnw, hrt.2.2.1.1 b hl, hrt.2.2.2.2.1.2 b hl, (hrt.2.2.1.2.2 b hl).2.2⟩
+  exact ⟨hl, hm, hnw, hrt.2.2.1.1 b hl, hrt.2.2.2.2.1.2.1 b hl, (hrt.2.2.1.2.2 b hl).2.2.1⟩
 
 /-- **The frame's context**: `self` and its tree's blocks are data memory, none of the runtime's, off
 the stack. -/

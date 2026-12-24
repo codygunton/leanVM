@@ -52,7 +52,7 @@ def MemAt (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Optio
     σ.live.Perm (formBlocks n ++ L ++ rest) ∧ (L ++ Fd).Perm (formBlocks tg) ∧
     (∀ b ∈ L, ∀ i < b.2, d.dmem.get? (byteAt b i) = m0.dmem.get? (byteAt b i)) ∧
     FormAt d.dmem a (f.add g) n ∧ ResBlk σ0 S tf m0 σ n d ∧
-    (HeightsAt m0.dmem (reg m0 .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt d.dmem a 1 0)
+    HeightKept m0.dmem d.dmem (reg m0 .rsi) a g (f.add g).terms.length
 
 end
 
@@ -115,11 +115,11 @@ omit [Host] in
 /-- **The result's form across a change** that copies its 24 bytes from `a` to `a'` and keeps its tree's
 blocks. -/
 theorem res_move {a a' : BitVec 64} {n : Option Node} {d d' : MachineData} (hF : FormAt d.dmem a (f.add g) n)
-    (hH : HeightsAt m0.dmem (reg m0 .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt d.dmem a 1 0)
+    (hH : HeightKept m0.dmem d.dmem (reg m0 .rsi) a g (f.add g).terms.length)
     (hs : ∀ i < 24, d'.dmem.get? (a' + BitVec.ofNat 64 i) = d.dmem.get? (a + BitVec.ofNat 64 i))
     (hb : ∀ p, InRegions (formBlocks n) p → d'.dmem.get? p = d.dmem.get? p) :
     FormAt d'.dmem a' (f.add g) n ∧
-      (HeightsAt m0.dmem (reg m0 .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt d'.dmem a' 1 0) :=
+      HeightKept m0.dmem d'.dmem (reg m0 .rsi) a' g (f.add g).terms.length :=
   ⟨hF.move hs hb, fun h1 h2 i hi => by
     obtain ⟨h, hu, hle⟩ := hH h1 h2 i hi
     refine ⟨h, UsizeAt.move hu fun j hj => ?_, hle⟩

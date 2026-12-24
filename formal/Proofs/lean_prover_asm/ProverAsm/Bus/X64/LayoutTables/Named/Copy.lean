@@ -114,7 +114,7 @@ theorem lp_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 �
     obtain ⟨rfl, rfl⟩ := reg_at (show (lp.regions g)[5]? = some (g 22, 24) from rfl) hb
     exact ⟨((slot_newBlk hpos (hbuf.kept hk1)).2.2 t ht).2, newBlk_not_stack hC hslot ht⟩
   have hPc := callee_rtPre hC hSr hrsp hk0 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
     (σ := σM) (res := [(.rax, 25)]) (resM := []) (p := 6) (lim := [(0, 0, 16)])
     (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

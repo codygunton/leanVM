@@ -65,7 +65,7 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
     · rw [h8 (List.eq_nil_of_length_eq_zero h0)]; decide
     · obtain ⟨r, hr⟩ := swapLive_spare hW.2.2.2.2.1
       exact (hW.1.1.2.1.2.2 _ (hr.mem_iff.mpr (List.mem_append_left _
-        (List.mem_cons_of_mem _ (hxm 0 hpos))))).2.2
+        (List.mem_cons_of_mem _ (hxm 0 hpos))))).2.2.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wEr2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σer2 (er2.envAt k g' st.data), ?_, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩, trivial⟩
   have hw : writesWithin wEr2.S0 limEr2 = true := by decide +kernel

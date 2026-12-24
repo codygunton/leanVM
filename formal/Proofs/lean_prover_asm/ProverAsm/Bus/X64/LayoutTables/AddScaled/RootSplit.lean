@@ -137,7 +137,7 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   obtain ⟨σ, bl, hWM1, -, -, hmalU⟩ := up_malloc hpre hSr hU1 hrsp
   have hrt := hWM1.1
   have hPc := callee_rtPre hC hSr hrsp hk01 hrt
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, up_df hU1⟩ rfl (B := rp2)
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; decide, up_df hU1⟩ rfl (B := rp2)
     (σ := [(177, .load 5 8 8)]) (res := [(.rax, 176)]) (resM := []) (p := 6) (lim := [(0, 0, 8)]) (clim := [])
     (cp := []) (H' := Hp σ0 m0) (P' := PRp2 rt S σ0 m0 f g tf tg)
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
