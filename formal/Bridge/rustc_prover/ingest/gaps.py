@@ -42,9 +42,11 @@ OUTSIDE = [
 ]
 # Component, phase, the demangled names of its roots, the outside code it takes: the functions of that outside code
 # (an `OUTSIDE` name) that the roots reach by direct calls, through any function. C13: the verifier's code that
-# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees).
+# `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and their callees). C6:
+# `isa::keccak::place_value`, which `walk`'s `KECCAK` calls for a placed write.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], "rt:verifier"),
+    ("C6", 2, ["isa::keccak::place_value"], "rt:isa"),
 ]
 
 
@@ -84,10 +86,11 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
     return comp
 
 
-def owner_frags(comp: str) -> list[str]:
-    """The path fragments that assign `comp`: its rule's, or its closure's outside code's."""
-    rules = [(c, f) for c, _, f in RULES] + [(c, f) for c, _, _, o in CLOSURES for o_, f in OUTSIDE if o_ == o]
-    return [x for c, f in rules if c == comp for x in f]
+def owner_frags(comp: str) -> tuple[list[str], list[str]]:
+    """The path fragments that assign `comp`: its rules', then its closures' outside code's."""
+    rules = [x for c, _, f in RULES if c == comp for x in f]
+    outside = [x for c, _, _, o in CLOSURES if c == comp for o_, f in OUTSIDE if o_ == o for x in f]
+    return rules, outside
 
 
 def main() -> None:

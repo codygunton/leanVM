@@ -31,9 +31,11 @@ def camel(word: str) -> str:
 
 
 def owner_path(demangled: str, comp: str) -> str:
-    """The path in `demangled` that assigns it `comp` (`gaps.components`), up to the next generic or separator."""
-    frags = owner_frags(comp)
-    start = min(demangled.find(x) for x in frags if x in demangled)
+    """The path in `demangled` that assigns it `comp` (`gaps.components`), up to the next generic or separator: a
+    fragment of `comp`'s rules, or for a function no rule names, of its closures' outside code."""
+    rules, outside = owner_frags(comp)
+    frags = [x for x in rules if x in demangled] or [x for x in outside if x in demangled]
+    start = min(demangled.find(x) for x in frags)
     return re.split(r"[<>, ;\[\]()]", demangled[start:], maxsplit=1)[0]
 
 
