@@ -2,25 +2,26 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsCuts
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsCuts
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
-# `merge`'s seeds check in `segments::run` (x86-64): the walks (`Merge.SeedsCuts`)
+# `merge`'s seeds check` in `segments::run` (x86-64): the walks from its cuts (`Merge.SeedsCuts`)
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
-open NativeRustcX64 NativeRustcX64.Sym
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegmentsRun
 
 set_option Elab.async false
 
-sym_walk wSeeds0 := run code jumpTargets seedCuts 2462 sSeeds0
-sym_walk wScan := run code jumpTargets seedCuts 2476 sScan
-sym_walk wGroup := run code jumpTargets seedCuts 2481 sScan
-sym_walk wBucket := run code jumpTargets seedCuts 2488 sBucket
-sym_walk wPage := run code jumpTargets seedCuts 2499 sPage
-sym_walk wCell := run code jumpTargets seedCuts 2502 sCell
+sym_walk wSeeds0 := run code jumpTargets seedCuts cSeeds0.i cSeeds0.S
+sym_walk wScan := run code jumpTargets seedCuts cScan.i cScan.S
+sym_walk wGroup := run code jumpTargets seedCuts cGroup.i cGroup.S
+sym_walk wBucket := run code jumpTargets seedCuts cBucket.i cBucket.S
+sym_walk wPage := run code jumpTargets seedCuts cPage.i cPage.S
+sym_walk wCell := run code jumpTargets seedCuts cCell.i cCell.S
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Merge
