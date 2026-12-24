@@ -141,6 +141,21 @@ theorem getrandom_mem {r : BitVec 64 × Nat} (hr : r ∈ getrandomStatics) : r �
   · exact static_mem_image (l := hrkAvail) (by decide +kernel)
   · exact static_mem_image (l := hrkInsecure) (by decide +kernel)
 
+/-- What `hashmap_random_keys` writes is the image's. -/
+theorem hrkWrites_mem {r : BitVec 64 × Nat} (hr : r ∈ hrkWrites) : r ∈ imageRegions := by
+  rcases List.mem_append.mp hr with h | h
+  · exact getrandom_mem h
+  · rw [List.mem_singleton] at h
+    subst h
+    exact static_mem_image (l := hrkOsFunctions) (by decide +kernel)
+
+/-- **What `hashmap_random_keys` writes is off `syscall`'s GOT slot** (a runtime slot: `ImageSafe`'s
+`GotApart`). The slots of `getrandom`, `__errno_location` and `read` are not the runtime's: their apartness is
+the loader's layout (`LoaderImage`). -/
+theorem hrkWrites_syscall {σ : RtState} {d : DataMem} (h : ImageSafe σ d) :
+    ∀ r ∈ hrkWrites, ∀ i < 8, ¬ InRange r.1 r.2 (gotAddr "syscall" + BitVec.ofNat 64 i) :=
+  fun r hr i hi ↦ (h.1 r (hrkWrites_mem hr)).2.2.1 "syscall" (by simp [runtimeSyms]) i hi
+
 /-- A static as the image holds it survives a change of memory that keeps the image's bytes. -/
 theorem Fresh.of_agree {d d' : DataMem} {l : Label} (h : Fresh d l)
     (hag : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p) : Fresh d' l := fun t ht hl ↦

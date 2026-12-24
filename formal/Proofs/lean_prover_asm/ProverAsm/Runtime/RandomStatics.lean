@@ -15,7 +15,7 @@ public import ProverAsm.Runtime.Ranges
   (`randomStatics_of_fresh`), survives any change that keeps the three statics' bytes
   (`RandomStatics.of_agree`), and a return gives it again (`HrkPost`).
 - `RandomWords`, the read-only words a call reads (`DEVICE`'s vtable slot, std's `is_interrupted` slot,
-  the GOT slots of `hrkLibcSyms`), lies outside `hrkWrites` (`RandomInit`'s `Pairwise`), none of the
+  the GOT slots of `hrkLibcSyms`), lies outside `hrkWrites` (`RandomInit`: the writes apart from the reads), none of the
   runtime's memory and off the call's stack, so a return keeps it (`randomWords_of_post`).
 
 `RandomInit.of_parts` assembles a next call's `RandomInit` from the two and the next caller's own stack
@@ -82,14 +82,7 @@ theorem RandomStatics.of_agree {d d' : DataMem} (h : RandomStatics d)
 
 /-! ## The read-only words -/
 
-/-- The regions `hashmap_random_keys` reads and does not write (`hrkRegions` after `hrkWrites`). -/
-def hrkReads : List (BitVec 64 × Nat) :=
-  [((Kraken.label! hrkDeviceVtable).toBitVec + 32#64, 8), ((Kraken.label! hrkOsTable).toBitVec, 24)] ++
-    hrkLibcSyms.map fun l ↦ (gotAddr l, 8)
-
-theorem hrkRegions_eq : hrkRegions = hrkWrites ++ hrkReads := by
-  unfold hrkRegions hrkReads
-  rw [List.append_assoc]
+theorem hrkRegions_eq : hrkRegions = hrkWrites ++ hrkReads := rfl
 
 /-- **The read-only words** `RandomInit` asks of a call: `DEVICE`'s vtable slot, std's `is_interrupted`
 slot, and the GOT slots of `hrkLibcSyms`. -/
@@ -118,11 +111,12 @@ theorem RandomWords.of_sameOutside {d d' : DataMem} {X : BitVec 64 → Prop} (h 
 
 /-- `RandomInit` is its statics, its read-only words, and its places (`RandomInit`'s last two clauses). -/
 theorem RandomInit.of_parts {S : Nat} {σ : RtState} {m : MachineData} (hs : RandomStatics m.dmem)
-    (hw : RandomWords m.dmem) (hpw : hrkRegions.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2))
+    (hw : RandomWords m.dmem) (hpw : hrkWrites.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2))
+    (hwr : ∀ w ∈ hrkWrites, ∀ r ∈ hrkReads, Apart w.1 w.2 r.1 r.2)
     (hloc : ∀ r ∈ hrkRegions, NoWrap r.1 r.2 ∧
       ∀ i < r.2, ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧ ¬ σ.own (r.1 + BitVec.ofNat 64 i)) :
     RandomInit S σ m :=
-  ⟨hs, hw.1, hw.2.1, hw.2.2, hpw, hloc⟩
+  ⟨hs, hw.1, hw.2.1, hw.2.2, hpw, hwr, hloc⟩
 
 theorem RandomInit.words {S : Nat} {σ : RtState} {m : MachineData} (h : RandomInit S σ m) :
     RandomWords m.dmem :=
@@ -131,14 +125,14 @@ theorem RandomInit.words {S : Nat} {σ : RtState} {m : MachineData} (h : RandomI
 /-- **A return keeps the read-only words**: `hashmap_random_keys` from a `RandomInit` state to a return
 meeting `HrkPost` leaves `RandomWords` and `RandomStatics` holding. Each read-only byte is mapped, none
 of the runtime's (`RandomInit`), off the scratch stack (off `scratchRet`), and in no region of
-`hrkWrites` (`RandomInit`'s `Pairwise`), so `RtPost`'s frame keeps it. -/
+`hrkWrites` (`RandomInit`: the writes apart from the reads), so `RtPost`'s frame keeps it. -/
 theorem randomWords_of_post {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (hI : RandomInit S σ m) (hP : HrkPost rt S σ m m') :
     RandomWords m'.dmem ∧ RandomStatics m'.dmem := by
   obtain ⟨⟨σ', hpost, -, -, -, hrs⟩, -⟩ := hP
   refine ⟨RandomWords.of_sameOutside hI.words hpost.2.2.2.1 fun r hr i hi ↦ ?_, hrs⟩
-  obtain ⟨-, hv, ho, hg, hpw, hloc⟩ := hI
-  rw [hrkRegions_eq] at hpw hloc
+  obtain ⟨-, hv, ho, hg, -, hwr, hloc⟩ := hI
+  rw [hrkRegions_eq] at hloc
   -- a mapped byte of a region of `hrkReads` is outside `RtPost`'s frame
   have keep : ∀ R ∈ hrkReads, ∀ j < R.2, ∀ q, q = R.1 + BitVec.ofNat 64 j →
       (m.dmem.get? q).isSome → ¬ (σ.own q ∨ scratch m S q ∨ (∃ r' ∈ hrkWrites, InRange r'.1 r'.2 q) ∨
@@ -152,7 +146,7 @@ theorem randomWords_of_post {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Mach
       unfold scratch InRange at h
       unfold scratchRet InRange
       omega
-    · exact not_both_of_apart ((List.pairwise_append.mp hpw).2.2 r' hr' R hR)
+    · exact not_both_of_apart (hwr r' hr' R hR)
         (hloc r' (List.mem_append_left _ hr')).1 hnw h (inRange_add hj)
     · rw [Option.isNone_iff_eq_none.mp h] at hmap
       cases hmap
