@@ -85,6 +85,7 @@ sym_walk wBzE64 := run code jt stopsD 1697 (afterDiv 285 286 wBz.S2)
 sym_walk wBz32a := run code jt stopsD 1703 (afterDiv 285 286 wBz32.S0)
 sym_walk wBz64a := run code jt stopsD 1703 (afterDiv 285 286 wBz64.S0)
 sym_walk wBz32b := run code jt stopsD 1697 (afterDiv 285 286 wBz32.S1)
+sym_walk wBz64b := run code jt stopsD 1697 (afterDiv 285 286 wBz64.S1)
 sym_walk wBl32a := run code jt stopsD 1614 (afterDiv 285 286 wBl32.S0)
 sym_walk wBl32b := run code jt stopsD 1644 (afterDiv 285 286 wBl32.S0)
 sym_walk wBl64a := run code jt stopsD 1614 (afterDiv 285 286 wBl64.S0)
@@ -1190,6 +1191,12 @@ theorem ok_Bz32b :
     (bz.dirty ++ [(0, 0, 2400)]).all (covered σBz32b0 [] bz bw) = true := by
   decide +kernel
 
+/-- `wBz64b`'s leaves at the next cuts. -/
+theorem ok_Bz64b :
+    edgeOk2 σBz32b0 bz bw 13 wBz64b.S0 [(14, 0, 8), (13, 0, 16), (0, 0, 2400)] = true ∧
+    (bz.dirty ++ [(0, 0, 2400)]).all (covered σBz32b0 [] bz bw) = true := by
+  decide +kernel
+
 /-- `wBl32a`'s leaf 0, at `bz`. -/
 def σBl32a0 : List (Nat × Sym) :=
   [(282, (.bin .add .W64 (.lit 2) (.var 282))),
@@ -1268,6 +1275,49 @@ theorem ok_Bl64b :
     (bl.dirty ++ []).all (covered σBl64b0 [] bl bz) = true ∧
     edgeOk2 σBl64b1 bl bl 13 wBl64b.S0 [(13, 0, 16)] = true ∧
     (bl.dirty ++ []).all (covered σBl64b1 [] bl bl) = true := by
+  decide +kernel
+
+/-! ## The divisions' operands
+
+At each division the walk stops (`stuck`) with RAX the dividend, RDX `0`, R8 the segment count
+(ghost 201); `Serial.A2.Div` steps over it. -/
+
+/-- `wBl`'s divisions of `c (n - 6)` (ghost 281): `divl` (leaf 0) and `div` (leaf 1). -/
+theorem wBl_regs :
+    wBl.S0.reg .rax = some (.un .trunc .W32 (.var 281)) ∧ wBl.S0.reg .rdx = some (.lit 0) ∧
+    wBl.S0.reg .r8 = some (.var 201) ∧ wBl.S1.reg .rax = some (.var 281) ∧
+    wBl.S1.reg .rdx = some (.lit 0) ∧ wBl.S1.reg .r8 = some (.var 201) := by
+  decide +kernel
+
+/-- The bounds' loop's second division, of `n - 6 + c (n - 6)`, after either first. -/
+theorem wBl2_regs :
+    wBl32.S0.reg .rax = some (.bin .add .W64 (.var 203) (.var 281)) ∧
+    wBl32.S0.reg .rdx = some (.lit 0) ∧ wBl32.S0.reg .r8 = some (.var 201) ∧
+    wBl64.S0.reg .rax = some (.bin .add .W64 (.var 203) (.var 281)) ∧
+    wBl64.S0.reg .rdx = some (.lit 0) ∧ wBl64.S0.reg .r8 = some (.var 201) := by
+  decide +kernel
+
+/-- `wBz`'s divisions: of `c (n - 6)` for an odd count (leaves 0, 1), of `segs (n - 6)` for an even
+one (leaves 2, 3). -/
+theorem wBz_regs :
+    wBz.S0.reg .rax = some (.bin .mul .W64 (.var 282) (.var 203)) ∧
+    wBz.S0.reg .rdx = some (.lit 0) ∧ wBz.S0.reg .r8 = some (.var 201) ∧
+    wBz.S1.reg .rax = some (.un .trunc .W32 (.bin .mul .W64 (.var 203) (.var 201))) ∧
+    wBz.S1.reg .rdx = some (.lit 0) ∧ wBz.S1.reg .r8 = some (.var 201) ∧
+    wBz.S2.reg .rax = some (.bin .mul .W64 (.var 203) (.var 201)) ∧
+    wBz.S2.reg .rdx = some (.lit 0) ∧ wBz.S2.reg .r8 = some (.var 201) := by
+  decide +kernel
+
+/-- The last bound's division of `segs (n - 6)`, after an odd count's. -/
+theorem wBz2_regs :
+    wBz32.S0.reg .rax = some (.un .trunc .W32 (.bin .mul .W64 (.var 203) (.var 201))) ∧
+    wBz32.S0.reg .rdx = some (.lit 0) ∧ wBz32.S0.reg .r8 = some (.var 201) ∧
+    wBz32.S1.reg .rax = some (.bin .mul .W64 (.var 203) (.var 201)) ∧
+    wBz32.S1.reg .rdx = some (.lit 0) ∧ wBz32.S1.reg .r8 = some (.var 201) ∧
+    wBz64.S0.reg .rax = some (.un .trunc .W32 (.bin .mul .W64 (.var 203) (.var 201))) ∧
+    wBz64.S0.reg .rdx = some (.lit 0) ∧ wBz64.S0.reg .r8 = some (.var 201) ∧
+    wBz64.S1.reg .rax = some (.bin .mul .W64 (.var 203) (.var 201)) ∧
+    wBz64.S1.reg .rdx = some (.lit 0) ∧ wBz64.S1.reg .r8 = some (.var 201) := by
   decide +kernel
 
 end
