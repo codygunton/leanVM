@@ -65,7 +65,7 @@ the value is the ELF's own. -/
 theorem scratch_label_of_layout [Kraken.Labels] {elfBytes : ByteArray} (h : LinkedTlsLayout elfBytes) :
     ∃ va memsz al v, x64TlsSegment elfBytes = some (va, memsz, al) ∧
       x64TlsSymValue elfBytes ProverAsm.Runtime.scratchLabel = some v ∧
-      Kraken.Labels.label? ProverAsm.Runtime.scratchDtpoffLabel = some (Int64.ofInt (tlsTpoff v memsz al)) := by
+      Kraken.Labels.label? ProverAsm.Runtime.scratchDtpoffLabel = some (Int64.ofInt (x64TlsTpoff v memsz al)) := by
   obtain ⟨va, memsz, al, hseg, -, hall⟩ := h
   obtain ⟨v, hv, hl⟩ := hall _ scratchTlsIndexLabel_mem
   rw [scratchDtpoffLabel_eq] at hl

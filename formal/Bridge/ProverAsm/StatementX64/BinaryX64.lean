@@ -45,6 +45,9 @@ def proverGotSyms : List Label :=
     "pthread_attr_init", "pthread_attr_setstacksize", "pthread_create", "pthread_detach",
     "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write"]
 
+/-- The thread-local of a `…@TLSLD` operand: the operand without its suffix. -/
+def tlsSymOf (ld : Label) : Label := (ld.dropRight "@TLSLD".length).toString
+
 /-- Binary ELF64 specification of the x86-64 prover pin. -/
 def proverX64ElfSpec : X64ElfSpec where
   codeFns := proverFunctions
@@ -54,6 +57,7 @@ def proverX64ElfSpec : X64ElfSpec where
   allowExt := fun l ↦ proverExtern.contains l
   checkExtTargets := true
   extGotSyms := proverGotSyms
+  tlsSyms := tlsIndexSyms.map tlsSymOf
   pltSyms := ["_Unwind_Resume"]
   relroSecs := proverRelro
   dataSecs := proverData
@@ -314,7 +318,7 @@ it modulo `2 ^ 64`.
 LOADER TRUST (stated, not verified): the loader of the executable sets the thread pointer `TP` (the
 `%fs` base) of every thread so that `%fs:0` holds `TP` itself (the thread control block's self pointer)
 and the thread's TLS block ends at `TP` (x86-64 variant II): the thread-local whose module-relative
-value is `v` is at `TP + tlsTpoff v p_memsz p_align`. No claim is made for a shared object or for any
+value is `v` is at `TP + x64TlsTpoff v p_memsz p_align`. No claim is made for a shared object or for any
 other TLS layout (lane A's check rejects a segment it does not support: a `p_align` that is not a power
 of two, a size that overflows).
 
@@ -331,19 +335,8 @@ compiled code treats the caller-saved registers, the flags and the slot below RS
 call, or (b) an explicit trusted row (`RelaxedTlsEquivalence` in `TCB-runtime.md`). Until one of them
 lands, the linked claim for the thread-local accesses is NOT ESTABLISHED. -/
 
-/-- The thread-local of a `…@TLSLD` operand: the operand without its suffix. -/
-def tlsSymOf (ld : Label) : Label := (ld.dropRight "@TLSLD".length).toString
-
-/-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand. -/
-def dtpoffLabelOf (ld : Label) : Label := tlsSymOf ld ++ "@DTPOFF"
-
-/-- `n` rounded up to the alignment `a` (`a ≤ 1`: `n` itself), for the TLS segments lane A's check
-accepts. -/
-def tlsAlignUp (n a : Nat) : Nat := if a ≤ 1 then n else (n + a - 1) / a * a
-
-/-- The thread-pointer offset (x86-64 variant II, local exec) of the thread-local whose module-relative
-value is `v`, in the TLS segment of size `memsz` and alignment `al`: negative, an `Int`. -/
-def tlsTpoff (v memsz al : Nat) : Int := (v : Int) - (tlsAlignUp memsz al : Int)
+/-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand: lane A's `x64DtpoffLabel` of it. -/
+def dtpoffLabelOf (ld : Label) : Label := x64DtpoffLabel (tlsSymOf ld)
 
 /-- **The linked ELF's thread-local layout**, against the same image: its TLS segment exists, with its
 start aligned (`p_vaddr % p_align = 0`: lane A's check rejects a nonzero residue, for which the offset
@@ -354,7 +347,7 @@ by lane A against the same value. -/
 def LinkedTlsLayout [Kraken.Labels] (elfBytes : ByteArray) : Prop :=
   ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧ (al ≤ 1 ∨ va % al = 0) ∧
     ∀ ld ∈ tlsIndexSyms, ∃ v, x64TlsSymValue elfBytes (tlsSymOf ld) = some v ∧
-      Kraken.Labels.label? (dtpoffLabelOf ld) = some (Int64.ofInt (tlsTpoff v memsz al))
+      Kraken.Labels.label? (dtpoffLabelOf ld) = some (Int64.ofInt (x64TlsTpoff v memsz al))
 
 /-- `SCRATCH`'s offset from the block's base `tb` on the linked host (`tb` the thread pointer): its
 thread-pointer offset modulo `2 ^ 64`, the `Nat` that `scratchCell tb off = tb + BitVec.ofNat 64 off`
@@ -367,7 +360,7 @@ the linked side's resolution is PROVED from `LinkedTlsLayout` (`scratch_label_of
 def linkedScratchOff (elfBytes : ByteArray) : Option Nat := do
   let (_, memsz, al) ← x64TlsSegment elfBytes
   let v ← x64TlsSymValue elfBytes ProverAsm.Runtime.scratchLabel
-  pure ((tlsTpoff v memsz al) % (2 ^ 64 : Int)).toNat
+  pure ((x64TlsTpoff v memsz al) % (2 ^ 64 : Int)).toNat
 
 
 end ProverAsm.Statement.X64
