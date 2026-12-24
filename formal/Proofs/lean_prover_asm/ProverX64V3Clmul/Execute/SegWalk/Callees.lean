@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverAsm.Model.Execute.Emit
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
-public import ProverX64V3Clmul.Shim.Contracts
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # `walk::<Segment>`'s callees without a contract elsewhere (x86-64)
@@ -27,11 +27,12 @@ hypotheses of its proof (`Execute/SegWalk/Pieces.lean` lists every callee):
 A function on the segment is a call on its machine (`SegCallPre`, `SegCallPost`,
 `Execute/SegWalk/Held.lean`) that steps the model's `SegMem GPow`. Each contract is a
 `SpecOrStop` over the stack `S` its proof needs; a panic or an allocation failure ends the run at a
-stop entry (`PlaceValueSpec`, which stops only on an allocation failure, is a `SpecOrAlloc`;
-`SpecOrAlloc.orStop`). The faults' bytes (`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3`
-`NotAGPower`, `5` `Witness`, `9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s
-`Ok` is the tag's niche `u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the
-fault at `24`, the pc (`u32`) at `96`.
+stop entry (`PlaceValueSpec`, which stops only on an allocation failure, is a `SpecOrAlloc`,
+`Statement/Prove.lean`'s, whose `SpecOrAlloc.orStop` makes it a `SpecOrStop`). The faults' bytes
+(`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3` `NotAGPower`, `5` `Witness`,
+`9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s `Ok` is the tag's niche
+`u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the fault at `24`, the pc
+(`u32`) at `96`.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -45,8 +46,7 @@ open ProverAsm.Statement.Keccak (wordsBytes)
 open ProverAsm.Statement (TablesAt)
 open ProverAsm.Model.Segments (Segment SegMem)
 open ProverAsm.Model.Hints (GPow)
-open ProverX64V3Clmul.Shim (SpecOrAlloc)
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (SpecOrAlloc)
 
 @[expose] public section
 
@@ -398,9 +398,8 @@ live), and the fills `[fill_b, part_b, part_a, fill_a]` (`keccak.rs:158-172`, `p
 `prior` holds the placed cells, `(2 c + 35) >> 4` of them (`placed_cells`), so the length assert
 (`keccak.rs:155`) never fails; a failed allocation is a stop. The call reads `prior`, the lanes and
 its pools (`placeValueTables`, `TablesAt`), each `ReadOk` and apart from the result.
-`.LCPI195_0` is read by an aligned move: it is 32-byte aligned, a separate conjunct until
-`.LCPI195_0` joins `tableAlign` (`Statement/Tables.lean`). The run stops only where an allocation
-fails (`SpecOrAlloc`), and leaves the hole alone (`HoleKept`). -/
+`.LCPI195_0`, read by an aligned move, is 32-byte aligned (`tableAlign`). The run stops only where
+an allocation fails (`SpecOrAlloc`), and leaves the hole alone (`HoleKept`). -/
 def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (prior : List (K × K)) (lanes : KeccakState) (c : Fin 8),
     SpecOrAlloc (Kraken.label! placeValueLabel)
@@ -412,7 +411,7 @@ def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       ReadOk σ m S (reg m .rdi) (reg m .rsi, 16 * prior.length) ∧
       (∀ r ∈ placeValueReads (reg m .rcx), ReadOk σ m S (reg m .rdi) r ∧
         Apart (reg m .rdi) placedBytes r.1 r.2) ∧
-      TablesAt m S placeValueTables ∧ (addrOf ".LCPI195_0").toNat % 32 = 0)
+      TablesAt m S placeValueTables)
     (fun m m' ↦ m'.df = false ∧ ∃ (σ' : RtState) (hv : VecHdr), let ws := placeValue prior lanes c
       RtPost rt S σ σ' (InRange (reg m .rdi) placedBytes) m m' ∧
       NotOwned σ' [(reg m .rdi, placedBytes)] ∧ VecHdrAt m'.dmem (reg m .rdi) hv ws.length ∧
@@ -420,19 +419,6 @@ def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       (∀ i (hi : i < 4), WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 (24 + 8 * i)) 8
         (placeFillsOf prior (2 * c.val))[i].toNat) ∧
       LiveSwap σ σ' [] (hv.block 16) ∧ HandedAll S σ σ' m m' (hv.block 16) ∧ HoleKept m m')
-
-/-- An allocation failure's entry is a stop entry. -/
-theorem AtAllocFailure.atStop [Kraken.Labels] {st : MachineState} (h : AtAllocFailure st) :
-    AtStop st := by
-  obtain ⟨l, hl, hpc⟩ := h
-  refine ⟨l, ?_, hpc⟩
-  simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
-  rcases hl with rfl | rfl | rfl | rfl <;> simp [stopEntries]
-
-/-- **A contract that stops only on an allocation failure stops only at a stop entry.** -/
-theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : SpecOrAlloc entry P Q) : SpecOrStop entry P Q :=
-  fun m hm => (h m hm).mono fun _ h => h.imp_right AtAllocFailure.atStop
 
 end
 

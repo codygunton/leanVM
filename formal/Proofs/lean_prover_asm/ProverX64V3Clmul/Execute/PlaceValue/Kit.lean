@@ -504,8 +504,8 @@ theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVe
       (h3 i hi).2.2⟩⟩
 
 /-- The footprint of a call into the runtime at `σ'` from `d1`. -/
-def rtFoot (c : Call) (σ' : RtState) (d1 : MachineData) (G : BitVec 64 → Prop) (a : BitVec 64) :
-    Prop :=
+@[expose] def rtFoot (c : Call) (σ' : RtState) (d1 : MachineData) (G : BitVec 64 → Prop)
+    (a : BitVec 64) : Prop :=
   σ'.own a ∨ scratch d1 c.S a ∨ G a ∨ (d1.dmem.get? a).isNone
 
 /-- **A call into the runtime is a `CallEff`**: from `d1` (RSP the frame's base, `RtNow`), its

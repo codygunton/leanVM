@@ -62,8 +62,12 @@ theorem placeValue_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : Ma
   intro σ prior lanes cc m0 hpre
   let c : Call := ⟨rt, S, σ, prior, lanes, cc, m0⟩
   have he : Entry c := by
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hpre
-    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hpre
+    have h0 : (addrOf ".LCPI195_0").toNat % ProverAsm.Statement.tableAlign ".LCPI195_0" = 0 :=
+      (h12 _ List.mem_cons_self).1.2
+    have hal : ProverAsm.Statement.tableAlign ".LCPI195_0" = 32 := by decide
+    rw [hal] at h0
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h0⟩
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
   exact run hp he hmal hmcp hfree
 

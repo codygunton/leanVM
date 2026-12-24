@@ -54,7 +54,8 @@ theorem allocA_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   have hrt0 : RtNow c σ' [(g 30, c.blk)] st.data := (hrt.resolve_left fun h => ha0 h.1).2
   have hrt1 := RtNow.leaf hA hrt0 hm (edgeOk2_within hok) (frame_writes he hrs hA hrt0)
   have hg : ∀ j, gOf [] E j = g j := fun j => gOf_keep rfl
-  exact hnext _ _ (At2.next hA hm hpc hok (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
+  exact hnext _ _ (At2.next (B := cpy c.cc.val) hA hm hpc hok (fresh2_none (Nat.le_of_eq rfl))
+    (fun q hq => by cases hq)
     (bounds_ok he (by rw [base6 (B := cpy c.cc.val) (more := []) rfl, hg, h21]))
     (covered_cov (fun _ _ => rfl) hcv fun _ h => h)
     ⟨hm.df.trans hP.df, by rw [hg]; exact ha0, σ', by rw [hg]; exact hrt1⟩)
@@ -117,8 +118,9 @@ theorem cpy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     (σ := []) (res := []) (resM := []) (p := 12) (lim := lim0) (clim := []) (cp := [])
     (H' := noH) (P' := Py c)
     (Rc := fun a => InRange (g 30) c.blk a ∨ scratch st1.data c.S a) hok
-    fun st2 ⟨⟨⟨dd, ⟨-, hbytes, hsame, hsaved⟩, hsd⟩, hk12⟩, hdf2⟩ => ?_) fun st2 h => hnext _ _ h
-  rw [hrdi', hrsi', hrdx'] at hbytes hsame
+    fun st2 ⟨⟨⟨dd, ⟨_, hbytes, hsame, hsaved⟩, hsd⟩, hk12⟩, hdf2⟩ => ?_) fun st2 h => hnext _ _ h
+  rw [hrdi', hrsi', hrdx'] at hbytes
+  rw [hrdi', hrdx'] at hsame
   have hg : ∀ j, gC [] [] [] E st2.data j = g j := fun j => gC_keep rfl rfl
   have hso12 : SameOutside st1.data.dmem st2.data.dmem
       (fun a => InRange (g 30) c.blk a ∨ scratch st1.data c.S a) := hsame.trans hsd
@@ -228,9 +230,11 @@ theorem splice_at (he : Entry c) (w : WalkSet c.cc.val) {g : Nat → BitVec 64} 
             (hA.wf.noWrap 0 _ _ (region0 hrs hA)) rest)
         · exact .inr (.inr ⟨_, hq, inRange_of_lim h12 (Nat.le_refl _)
             (hA.wf.noWrap 12 _ _ h12) rest⟩)
+    have hj8 : c.lp + BitVec.ofNat 64 j =
+        c.lp + BitVec.ofNat 64 (8 * (j / 8)) + BitVec.ofNat 64 (j % 8) := by
+      rw [addr_add, Nat.div_add_mod]
     rw [show E.mem0 = st.data.dmem from rfl, same_clean he hA hrt0 hd (lanes_clean he) hlf hlo hj,
-      hlane _ (by omega), show j = 8 * (j / 8) + j % 8 by omega, ← addr_add]
-    rw [show (8 * (j / 8) + j % 8) / 8 = j / 8 by omega, show (8 * (j / 8) + j % 8) % 8 = j % 8 by omega]
+      hlane _ (by omega), hj8]
     exact bytes_of_wordAt (x := c.lanes[j / 8].toBitVec) (he.lanesAt (j / 8) (by omega)) _
       (Nat.mod_lt _ (by decide))
   intro i hi
@@ -402,9 +406,10 @@ theorem allocB_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     simp only [List.cons_append, List.pairwise_cons] at hd
     exact hd.1 _ List.mem_cons_self
   have hso := hm.sameOutside_within hA.wf hW
-  exact hnext _ _ (At2.next hA hm hpc hok
-    (fresh2_new (p := 13) rfl (List.mem_cons_of_mem _ (List.mem_singleton_self 13)) (b := g 31) (n := c.blk) rfl
-      (mapped_kept (hm.kept_ro hA.wf) hH.1) hH.2.1 (fun r2 b2 n2 hne hr2 _ => by
+  exact hnext _ _ (At2.next (B := copyC c.cc.val) hA hm hpc hok
+    (fresh2_new (p := 13) rfl (List.mem_cons_of_mem _ (List.mem_singleton_self 13)) (b := g 31)
+      (n := c.blk) rfl
+      hH.1 hH.2.1 (fun r2 b2 n2 hne hr2 _ => by
         have hr14 : r2 < 14 := by
           refine Classical.byContradiction fun h => ?_
           rw [Cut.regions_get, List.getElem?_eq_none (by
@@ -430,7 +435,7 @@ theorem allocB_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       (more := [(30, 16 * nOf c.cc.val), (31, 16 * nOf c.cc.val)]) rfl, hg, h21]))
     (covered_cov (fun _ _ => rfl) hcv fun _ h => h)
     ⟨hm.df.trans hP.df, by rw [hg]; exact hP.a0, by rw [hg]; exact hb0,
-      by unfold Fills; simp only [hg]; exact hP.fills,
+      by unfold Fills; rw [hg, hg, hg, hg]; exact hP.fills,
       fun i hi => by
         rw [hg, hso _ (not_inLim_frame he hrs hA ((hrt0.heapish hq30) i hi))]
         exact hP.spl i hi,
@@ -505,27 +510,27 @@ theorem copy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
     show (BitVec.ofNat 64 v).toNat = v
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]
   have m3 : (24, Sym.var 35) ∈ outWords c.cc.val :=
-    (List.getElem_mem (l := outWords c.cc.val) (i := 3) (by simp [outWords]) :)
+    (List.getElem_mem (l := outWords c.cc.val) (n := 3) (by simp [outWords]) :)
   have m4 : (32, Sym.var 32) ∈ outWords c.cc.val :=
-    (List.getElem_mem (l := outWords c.cc.val) (i := 4) (by simp [outWords]) :)
+    (List.getElem_mem (l := outWords c.cc.val) (n := 4) (by simp [outWords]) :)
   have m5 : (40, Sym.var 33) ∈ outWords c.cc.val :=
-    (List.getElem_mem (l := outWords c.cc.val) (i := 5) (by simp [outWords]) :)
+    (List.getElem_mem (l := outWords c.cc.val) (n := 5) (by simp [outWords]) :)
   have m6 : (48, Sym.var 34) ∈ outWords c.cc.val :=
-    (List.getElem_mem (l := outWords c.cc.val) (i := 6) (by simp [outWords]) :)
+    (List.getElem_mem (l := outWords c.cc.val) (n := 6) (by simp [outWords]) :)
   have hcap : WordAt st'.data.dmem c.out 8 c.n := by
     have h := word 0 (.lit (nOf c.cc.val))
-      (List.getElem_mem (l := outWords c.cc.val) (i := 0) (by simp [outWords])) (by decide)
+      (List.getElem_mem (l := outWords c.cc.val) (n := 0) (by simp [outWords])) (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, lit _ (by omega)] at h
   have hptr : WordAt st'.data.dmem (c.out + 8#64) 8 (g 31).toNat := by
     have h := word 8 (.ptr 13 0)
-      (List.getElem_mem (l := outWords c.cc.val) (i := 1) (by simp [outWords])) (by decide)
+      (List.getElem_mem (l := outWords c.cc.val) (n := 1) (by simp [outWords])) (by decide)
     have hv : (Sym.ptr 13 0).eval E = g 31 := by
       show E.base 13 + BitVec.ofInt 64 0 = g 31
       rw [Env.base_eq h13, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     rwa [hv] at h
   have hlen : WordAt st'.data.dmem (c.out + 16#64) 8 c.n := by
     have h := word 16 (.lit (nOf c.cc.val))
-      (List.getElem_mem (l := outWords c.cc.val) (i := 2) (by simp [outWords])) (by decide)
+      (List.getElem_mem (l := outWords c.cc.val) (n := 2) (by simp [outWords])) (by decide)
     rwa [lit _ (by omega)] at h
   have hfills : ∀ i (hi : i < 4), WordAt st'.data.dmem (c.out + BitVec.ofNat 64 (24 + 8 * i)) 8
       c.F[i].toNat := by
@@ -548,7 +553,8 @@ theorem copy_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       have h := word 48 (.var 34) m6 (by decide)
       rw [show (Sym.var 34).eval E = g 34 from rfl, e34] at h
       exact h
-  exact hnext _ _ (At2.next hA hm hpc hok (fresh2_none (Nat.le_of_eq rfl)) (fun q hq => by cases hq)
+  exact hnext _ _ (At2.next (B := tailC c.cc.val) hA hm hpc hok (fresh2_none (Nat.le_of_eq rfl))
+    (fun q hq => by cases hq)
     (bounds_ok he (by rw [base6 (B := tailC c.cc.val)
       (more := [(30, 16 * nOf c.cc.val), (31, 16 * nOf c.cc.val)]) rfl, hg, h21]))
     (covered_cov (fun _ _ => rfl) hcv fun _ h => h)

@@ -20,6 +20,7 @@ namespace ProverX64V3Clmul.Execute.PlaceValue
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.KeccakPlaceValue (code)
 open ProverX64V3Clmul.Execute.SegWalk (placedBytes LimbsAt)
+open ProverX64V3Clmul.Execute.SegRun.Outs (tailOk)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono Frame.get_eq RtPre.of_frame
   RtPost.of_frame scratch_iff)
 open ProverAsm.Statement.TranscriptTier (VecHdr VecHdrAt NotOwned LiveSwap InRegions)
@@ -164,7 +165,7 @@ theorem RtNow.free2 {σ' σ'' : RtState} {q1 q : BitVec 64 × Nat} {d1 d2 : Mach
   have hl : σ''.live = [q1] ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.cons_append,
       List.erase_cons_tail (by simpa using hne), List.erase_cons_head, List.cons_append,
-      List.nil_append, List.nil_append]
+      List.nil_append]
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_,
     hrt.hole.trans hhk⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
@@ -194,6 +195,7 @@ theorem out_gift {p : BitVec 64} (h : InRange c.out placedBytes p) : ¬scratchRe
   rw [inRange_iff (by rw [h3]; omega), h3]
   omega
 
+omit he in
 /-- **The runtime's `Frame` from the entry**: to a state with the runtime at `σ'`, whose memory
 changed only in `R` (the function's stack and the result), in heapish bytes, in outer memory or
 where the entry had no data memory. -/
@@ -329,7 +331,7 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
   have hrt1 : RtNow c σ' [(g 31, c.blk), (g 30, c.blk)] st'.data :=
     RtNow.leaf hA hrt0 hm hW (frame_writes he hrs hA hrt0)
   have hf1 : Frame c.rt c.σ σ' (scratch c.m0 c.T) (InRange c.out placedBytes) c.m0 st'.data := by
-    refine frame_of he hrt1 hk1 (R := fun a => scratch c.m0 c.T a ∨ InRange c.out placedBytes a)
+    refine frame_of hrt1 hk1 (R := fun a => scratch c.m0 c.T a ∨ InRange c.out placedBytes a)
       (fun a h => h) (hsame.mono fun a h => ?_)
     rcases h with h | h | h | h
     · rcases inLim_append.mp h with h | h
@@ -387,6 +389,7 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       · exact mapped_kept hk1 he.out_clean.2.1 |>.isSome_of_inRange h
       · exact (hrt1.handed _ hq31).1.isSome_of_inRange h
     rw [Frame.get_eq hf2 ?_ ?_ ?_ hmap, hso _ hnf]
+    · rfl
     · rcases ha with h | h
       · have hnw := he.out_clean.1
         unfold NoWrap at hnw
@@ -413,7 +416,8 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       · have hnw1 := (hrt1.handed _ hq31).2.1
         have hnw0 := (hrt1.handed _ hq30).2.1
         exact not_inRange_both hap hnw1 hnw0 h hg
-  have word : ∀ {a : BitVec 64} {v : Nat}, (∀ i < 8, InRange c.out placedBytes (a + BitVec.ofNat 64 i)) →
+  have word : ∀ {a : BitVec 64} {v : Nat},
+      (∀ i < 8, InRange c.out SegWalk.placedBytes (a + BitVec.ofNat 64 i)) →
       WordAt st.data.dmem a 8 v → WordAt st2.data.dmem a 8 v := fun hin h =>
     ⟨fun i hi => by rw [hkeep _ (.inl (hin i hi))]; exact h.1 i hi, by
       rw [← h.2]
@@ -423,11 +427,14 @@ theorem tail_step (he : Entry c) (w : WalkSet c.cc.val) (hp : Placed code k)
       simp only [List.mem_range] at hi
       rw [hkeep _ (.inl (hin i hi))]⟩
   have outIn : ∀ o, o + 8 ≤ 56 → ∀ i < 8,
-      InRange c.out placedBytes (c.out + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o ho i hi => by
-    rw [addr_add]
-    exact inRange_of_lt _ (show o + i < placedBytes by simp only [placedBytes]; omega)
-  have outIn0 : ∀ i < 8, InRange c.out placedBytes (c.out + BitVec.ofNat 64 i) :=
-    fun i hi => inRange_of_lt _ (show i < placedBytes by simp only [placedBytes]; omega)
+      InRange c.out SegWalk.placedBytes (c.out + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun o ho i hi => by
+      rw [addr_add]
+      exact inRange_of_lt _
+        (show o + i < SegWalk.placedBytes by simp only [SegWalk.placedBytes]; omega)
+  have outIn0 : ∀ i < 8, InRange c.out SegWalk.placedBytes (c.out + BitVec.ofNat 64 i) :=
+    fun i hi => inRange_of_lt _
+      (show i < SegWalk.placedBytes by simp only [SegWalk.placedBytes]; omega)
   have hle : 2 * c.cc.val + keccakValueBytes ≤ 16 * c.prior.length := by
     rw [he.len, hk20]; simp only [Call.n, nOf]; omega
   have hlen : (placeValue c.prior c.lanes c.cc).length = c.n := by
