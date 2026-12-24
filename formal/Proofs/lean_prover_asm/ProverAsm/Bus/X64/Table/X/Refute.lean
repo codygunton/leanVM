@@ -18,7 +18,7 @@ refuted stops (`refuted`) each carry a condition on a word the cut's facts fix (
 | 2839, 2854, 2894, 2907 | `GLOBAL_PANIC_COUNT` shifted left not `0` | `NoPanic` |
 | 5780, 5798 | a lock's poison byte not `0` | `PoolAt.poison`, `JoinAt.panicPoison` |
 | 5788 | no worker | `PoolAt.workers` |
-| 5852 | a panic payload | `JoinAt.payload` |
+| 5852 | a panic payload (the word at `p + 552`, or ghost 115 after a futex wake) | `JoinAt.payload` |
 | 2885 | the dispatch lock's word `2` | `JoinAt.lock` (`1`) |
 
 `refTable` lists each refuted stop with the condition its leaves take first (their conditions'
@@ -131,29 +131,30 @@ def refTable : List (Nat × SBool × Bool) :=
     (2839, gpc (.load 21 0 8), true), (2854, gpc (.load 21 0 8), true),
     (2894, gpc (.load 21 0 8), true), (2907, gpc (.load 21 0 8), true),
     (5780, poison (.load 24 540 1), true), (5798, poison (.load 24 548 1), true),
-    (5788, z64 (.load 24 584 8), true), (5852, z64 (.load 24 552 8), false)]
+    (5788, z64 (.load 24 584 8), true), (5852, z64 (.load 24 552 8), false),
+    (5852, z64 (.var 115), false)]
 
 omit [Kraken.Labels] in
 /-- `refTable` covers `refuted`. -/
-theorem refTable_stops : refTable.map (·.1) |>.Perm refuted := by decide +kernel
+theorem refTable_stops : (refTable.map (·.1)).eraseDups.Perm refuted := by decide +kernel
 
-/-- A walk whose every leaf at a refuted stop takes that stop's condition first. -/
+/-- A walk whose every leaf at a refuted stop takes one of that stop's conditions first. -/
 def refOk : Option (List Leaf) → Bool
   | some lv => lv.all fun l => match l.stop with
-    | .at n => match refTable.find? (·.1 == n) with
-      | some q => decide (l.conds.head? = some q.2)
-      | none => true
+    | .at n => !refuted.contains n || refTable.any fun q => q.1 == n && decide (l.conds.head? = some q.2)
     | _ => true
   | none => false
 
 omit [Kraken.Labels] in
-/-- **A leaf at a refuted stop** takes the stop's condition first. -/
+/-- **A leaf at a refuted stop** takes one of the stop's conditions first. -/
 theorem refOk_head {lv : List Leaf} (h : refOk (some lv) = true) {l : Leaf} (hl : l ∈ lv) {n : Nat}
-    (hs : l.stop = .at n) {q : Nat × SBool × Bool} (hq : refTable.find? (·.1 == n) = some q) :
-    l.conds.head? = some q.2 := by
+    (hs : l.stop = .at n) (hn : n ∈ refuted) : ∃ q ∈ refTable, q.1 = n ∧ l.conds.head? = some q.2 := by
   have h' := List.all_eq_true.mp h l hl
-  simp only [hs, hq, decide_eq_true_eq] at h'
-  exact h'
+  simp only [hs] at h'
+  rw [List.contains_iff_mem.mpr hn, Bool.not_true, Bool.false_or] at h'
+  obtain ⟨q, hq, hq'⟩ := List.any_eq_true.mp h'
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
+    exact ⟨q, hq, hq'.1, hq'.2⟩
 
 end
 
