@@ -130,7 +130,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hDP : DrainPre Sd X.T (fillJob y (addrOf vtLabel)) X.cell 0 X.w0 m := by
     refine ⟨⟨by rw [hrspm, hfb]; omega, by rw [hrspm, hfb]; omega, fun i hi ↦ ?_⟩, by
       rw [hrspm, hfb]; have := hpre.rsp16; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes hpz).2,
-      by rw [hrdi]; exact hM1.counter, ?_, ?_, hdisp.pub.w0, hm2.df.trans h1.df⟩
+      by rw [hrdi]; exact hM1.counter, ?_, ?_, hdisp.pub.w0, hm2.df.trans h1.df, ?_⟩
     · exact hkd1 _ (hmid.stack hpre (hscD (Runtime.inRange_add (by omega) hi))).1
     · exact TopologyAt.of_agree hdisp.pub.topo fun i hi ↦ by
         obtain ⟨h1', h2', h3'⟩ := hStat (.inl (Runtime.inRange_add (by decide) hi))
@@ -158,6 +158,29 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       have hin : InRange X.cell 8 (X.cell + BitVec.ofNat 64 i) := Runtime.inRange_add (by decide) hi
       exact hag1 _ (.inr (.inl (.inr (.inr hin)))) (fun hm ↦ hpp.cellApart i hi hm)
         fun he ↦ hdisp.pub.itCell (he ▸ hin)
+    · -- `DrainApart`: the pool is shared memory and the vtable a shared static, and `drain`'s
+      -- stack (the dispatch's scratch) holds no shared byte; the vtable is off the pool's memory
+      have hnw := (PoolAt.bytes hpz).2
+      have hvnw : NoWrap (addrOf vtLabel) (vtableCall + 8) := hdisp.vt.2
+      unfold NoWrap at hnw hvnw
+      refine ⟨fun q hq hs ↦ (hmid.stack hpre (hscD hs)).2.2.1 (hPMs (.inl (by rwa [hrdi] at hq))),
+        fun q hq ↦ ?_⟩
+      have e40 : (addrOf vtLabel + BitVec.ofNat 64 vtableCall).toNat = (addrOf vtLabel).toNat + vtableCall :=
+        ProverX64V3Clmul.Mle.EqTabSer.toNat_add (by unfold vtableCall at hvnw ⊢; omega)
+      have hin : InRange (addrOf vtLabel) 48 q := by
+        change InRange (addrOf vtLabel + BitVec.ofNat 64 vtableCall) 8 q at hq
+        rw [Runtime.inRange_iff (by rw [e40]; unfold vtableCall at hvnw ⊢; omega), e40] at hq
+        rw [Runtime.inRange_iff (by unfold vtableCall at hvnw; omega)]
+        unfold vtableCall at hq
+        omega
+      refine ⟨fun hs ↦ (hmid.stack hpre (hscD hs)).2.2.1 (.inr (.inr (.inr (.inr (.inl hin))))),
+        fun hc ↦ (hdisp.apart q (.inl ⟨hT, .inl ?_⟩)).2.2.2.2.1 hin⟩
+      have e : (X.p + BitVec.ofNat 64 poolCounter).toNat = X.p.toNat + poolCounter :=
+        ProverX64V3Clmul.Mle.EqTabSer.toNat_add (by unfold poolBytes at hnw; unfold poolCounter; omega)
+      rw [hrdi, Runtime.inRange_iff (by rw [e]; unfold poolBytes at hnw; unfold poolCounter; omega), e] at hc
+      rw [Runtime.inRange_iff hnw]
+      unfold poolBytes poolCounter at *
+      omega
   have hsoz : SameOutside dz M1 (fun q ↦ PB S m0 X dz q ∨ q = X.it) := fun q hq ↦
     hM1.agree q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb)
   have hPBown : ∀ q, PB S m0 X dz q → ¬ σc.own q ∧ GotApart q 1 := fun q hq ↦ hq.elim

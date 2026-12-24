@@ -164,6 +164,46 @@ theorem randomWords_of_post {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Mach
   · exact keep _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l ↦ (gotAddr l, 8)) hl)) i hi _ rfl
       ((hg l hl).1 i hi)
 
+/-! ## The separations the image gives -/
+
+/-- **What `hashmap_random_keys` writes is pairwise apart**, from the image's sections being apart
+(`ImageSectionsApart`: the statics, `proverData`'s regions, pairwise apart). `DEVICE`, the two flags and
+`OS_FUNCTIONS` are `proverData`'s entries `10`, `8`, `9` and `3`. -/
+theorem hrkWrites_pairwise (h : ProverAsm.Statement.X64.ImageSectionsApart) :
+    hrkWrites.Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) := by
+  have hD := h.2.2.2
+  have A : ∀ i j r r', (ProverAsm.Statement.X64.relroRegions ProverAsm.Statement.X64.proverData)[i]? = some r →
+      (ProverAsm.Statement.X64.relroRegions ProverAsm.Statement.X64.proverData)[j]? = some r' → i < j →
+      Apart r.1 r.2 r'.1 r'.2 := by
+    intro i j r r' hi hj hij
+    obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hi
+    obtain ⟨hj', rfl⟩ := List.getElem?_eq_some_iff.mp hj
+    exact List.pairwise_iff_getElem.mp hD i j hi' hj' hij
+  have os_av := A 3 8 _ _ rfl rfl (by decide)
+  have os_in := A 3 9 _ _ rfl rfl (by decide)
+  have os_dv := A 3 10 _ _ rfl rfl (by decide)
+  have av_in := A 8 9 _ _ rfl rfl (by decide)
+  have av_dv := A 8 10 _ _ rfl rfl (by decide)
+  have in_dv := A 9 10 _ _ rfl rfl (by decide)
+  unfold hrkWrites getrandomStatics
+  simp only [List.cons_append, List.nil_append]
+  refine .cons ?_ (.cons ?_ (.cons ?_ (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)))
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · exact av_dv.symm
+    · exact in_dv.symm
+    · exact os_dv.symm
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact av_in
+    · exact os_av.symm
+  · intro r hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl
+    exact os_in.symm
+
 end
 
 end ProverAsm.Runtime

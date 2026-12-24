@@ -197,6 +197,19 @@ theorem call_step (hp : Placed code k)
   have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   have hdf' : st'.data.df = false := hm'.df.trans h.df
   -- `drain`'s precondition.
+  -- `drain`'s stack and return address lie in the call's stack (`Stk`)
+  have hsr : ∀ q, scratchRet st'.data (Sd + drainFrame) q → K.Stk c q := fun q hq ↦ by
+    have e1 : (c.base + 8#64 - BitVec.ofNat 64 (Sd + drainFrame)).toNat =
+        c.base.toNat + 8 - (Sd + drainFrame) := by
+      rw [BitVec.toNat_sub_of_le (by
+          rw [BitVec.le_def, hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold drainFrame at hSd ⊢; omega)]
+          unfold drainFrame at hSd ⊢; omega),
+        hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold drainFrame at hSd ⊢; omega)]
+    unfold scratchRet at hq
+    rw [hrspm, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; unfold drainFrame at hSd ⊢; omega), e1] at hq
+    rw [hf.stk_iff]
+    unfold drainFrame at hSd hq
+    omega
   have hstk : StackOk st'.data (Sd + drainFrame) := by
     refine ⟨by rw [hrspm, hbase]; unfold drainFrame at hSd ⊢; omega,
       by rw [hrspm, hbase]; omega, fun i hi ↦ ?_⟩
@@ -232,10 +245,30 @@ theorem call_step (hp : Placed code k)
         ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
       exact hsh _ (.inr (.inr (.inr hin))) (fun hm ↦ PP.cellApart i hi hm.2)
         fun he' ↦ hI.pub.itCell (he' ▸ hin)
+  -- the pool and the job's `call` slot apart from what `drain` writes first: the pool is shared
+  -- memory, the slot neither shared nor on the call's stack (`HeadInv.vt`), and the stack shares nothing
+  have hap : DrainApart Sd (K.job c n) st'.data := by
+    have hnw := (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2
+    unfold NoWrap at hnw
+    refine ⟨fun q hq hs ↦ hI.stackX q (hsr q hs) (.inl (.inl ⟨hT, .inl (by rwa [hrdim] at hq)⟩)),
+      fun q hq ↦ ?_⟩
+    have hq' : q = addrOf K.vt + BitVec.ofNat 64 vtableCall +
+        BitVec.ofNat 64 (q - (addrOf K.vt + BitVec.ofNat 64 vtableCall)).toNat := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    have h := hvt.2 (q - (addrOf K.vt + BitVec.ofNat 64 vtableCall)).toNat hq
+    rw [← hq'] at h
+    refine ⟨fun hs ↦ h.1 (hsr q hs), fun hc ↦ h.2 (.inl (.inl ⟨hT, .inl ?_⟩))⟩
+    have e : (c.X.p + BitVec.ofNat 64 poolCounter).toNat = c.X.p.toNat + poolCounter :=
+      toNat_add_ofNat _ _ (by unfold poolBytes at hnw; unfold poolCounter; omega)
+    rw [hrdim, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; unfold poolBytes at hnw; unfold poolCounter; omega),
+      e] at hc
+    rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
+    unfold poolBytes poolCounter at *
+    omega
   have hpre : DrainPre Sd c.X.T (K.job c n) c.X.cell 0 c.X.w0 st'.data := by
     refine ⟨hstk, ?_, ProverX64V3Clmul.Runtime.TopologyAt.of_agree hI.pub.topo fun i hi ↦
         hstat _ (.inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)), ?_, ?_, ?_, hcell,
-      hI.pub.w0, hdf'⟩
+      hI.pub.w0, hdf', hap⟩
     · rw [hrspm, hbase]
       omega
     · show NoWrap (reg st'.data .rdi) poolBytes

@@ -312,7 +312,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   refine ⟨?_, ?_, ?_, ?_, fun q hq ↦ ?_, hJnS⟩
   · -- `drain`'s precondition.
     refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.ready.2.1.pool).2,
-      by rw [hrdi]; exact hctr, ?_, ?_, hlt, hdf⟩
+      by rw [hrdi]; exact hctr, ?_, ?_, hlt, hdf, ?_⟩
     · have e : rspOf m - BitVec.ofNat 64 (S + drainFrame) = F - BitVec.ofNat 64 (dispatchStack S) :=
         BitVec.eq_of_toNat_eq (by rw [toNat_subN (by omega), toNat_subN h1, hrspN]; omega)
       refine ⟨by omega, by omega, fun i hi ↦ ?_⟩
@@ -338,6 +338,31 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
     · exact hw0.of_agree fun i hi ↦ keep0 _
         (h.shared _ (.inl (.inr (.inr (.inr (.inl (inRange_add (by decide) hi))))))).2.2
         (h.pool.cellApart i hi)
+    · -- `DrainApart`: `drain`'s stack is in the dispatch's area, which holds no byte the dispatch
+      -- reads (the pool's, the vtable's slot); the slot is off the pool's memory
+      have hnw := (PoolAt.bytes h.ready.2.1.pool).2
+      unfold NoWrap at hnw
+      refine ⟨fun q hq hs ↦ ?_, fun q hq ↦ ?_⟩
+      · have ⟨a, b⟩ := scr q hs
+        exact (h.shared q (.inl (.inl (.inl (by rwa [hrdi] at hq))))).2.2 (hA q a (by omega))
+      · have hq8 : InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q := hq
+        refine ⟨fun hs ↦ ?_, fun hc ↦ ?_⟩
+        · have ⟨a, b⟩ := scr q hs
+          exact (h.shared q (.inr (.inl hq8))).2.2 (hA q a (by omega))
+        · have hj : (q - (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall)).toNat < 8 := hq8
+          have e : q = addrOf grindVtableLabel +
+              BitVec.ofNat 64 (vtableCall + (q - (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall)).toNat) := by
+            rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+              BitVec.add_comm, BitVec.sub_add_cancel]
+          refine h.vtPool _ (by unfold vtableCall; omega) ?_
+          rw [← e]
+          refine .inl ?_
+          have e2 : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + poolCounter :=
+            toNat_addN (by unfold poolBytes at hnw; unfold poolCounter; omega)
+          rw [hrdi, inRange_toNat 8 e2 (by unfold poolBytes at hnw; unfold poolCounter; omega)] at hc
+          rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
+          unfold poolBytes poolCounter at *
+          omega
   · -- The job's invariant.
     refine grindInv_of_agree h.inv hk fun r hr i hi ↦ keepJ _ ⟨r, ?_, ?_⟩
     · unfold grindJobRegions

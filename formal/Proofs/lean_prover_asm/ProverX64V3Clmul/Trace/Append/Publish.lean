@@ -1182,7 +1182,7 @@ theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
   refine .done _ ⟨hpc3, hret3, hrspm, hrdi, ?_, ?_, ?_, ?_, hk03, hkeep⟩
   · -- `drain`'s precondition.
     show DrainPre Sd T _ cell 0 w0 d3
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hpub.w0, hm'.df.trans hdf⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hpub.w0, hm'.df.trans hdf, ?_⟩
     · refine ⟨by rw [hrspm, hrng]; omega, by rw [hrspm, hrng]; omega, fun i hi ↦ ?_⟩
       rw [hrspm]
       exact hk03 _ (hy.lowOk _ (wakeSt_low hF hsd (inRange_off0 hi (by have := F.isLt; omega)))).1
@@ -1201,6 +1201,30 @@ theorem pub_call {k : Nat} (hp : Placed pubSeg k) {rt : Runtime} {S Sw Sd : Nat}
         (fun hl ↦ hy.lowPub _ hl (.inr (.inr (inRange_off0 hi (by decide)))))
         (fun hit ↦ hpub.itCell (eq_of_inRange_one hit ▸ inRange_off0 hi (by decide)))
         (hpre.cellApart i hi))
+    · -- `DrainApart`: `drain`'s stack is the wake's stack at `Sd + drainFrame`, in `low`, which holds
+      -- no byte of the pool and of the vtable's slot; the slot is off the pool's memory
+      have hdlow : ∀ q, scratchRet d3 (Sd + drainFrame) q → low F S q := fun q hq ↦ by
+        unfold scratchRet at hq
+        rw [hrspm] at hq
+        exact wakeSt_low hF hsd hq
+      have hnw := hpb.2
+      unfold NoWrap at hnw
+      refine ⟨fun q hq hs ↦ hPlow q (by rwa [hrdi] at hq) (hdlow q hs), fun q hq ↦ ?_⟩
+      have hq' : q = setVt + BitVec.ofNat 64 vtableCall +
+          BitVec.ofNat 64 (q - (setVt + BitVec.ofNat 64 vtableCall)).toNat := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      have hj : (q - (setVt + BitVec.ofNat 64 vtableCall)).toNat < 8 := hq
+      have hoff := hy.vtOff _ hj
+      have hpo := hpp.vtPool _ hj
+      rw [← hq'] at hoff hpo
+      refine ⟨fun hs ↦ hoff.1 (hdlow q hs), fun hc ↦ hpo (.inl ?_)⟩
+      have e : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + poolCounter :=
+        toNat_add_ofNat _ _ (by unfold poolBytes at hnw; unfold poolCounter; omega)
+      rw [hrdi, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; unfold poolBytes at hnw; unfold poolCounter; omega),
+        e] at hc
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
+      unfold poolBytes poolCounter at *
+      omega
   · exact RtAt.of_same hy.rt hk03 hkeep
       (fun q hq ↦ (hWlow q hq).elim (fun hl ↦ (hy.lowOk q hl).2) fun h ↦ h.elim
         (fun hi ↦ eq_of_inRange_one hi ▸ hpub.itOwn) (hpre.own q))
