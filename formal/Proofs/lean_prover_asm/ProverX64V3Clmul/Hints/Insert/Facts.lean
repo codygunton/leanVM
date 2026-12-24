@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Hints.Insert.Eval
 public import ProverX64V3Clmul.Hints.Insert.Stop
+public import ProverX64V3Clmul.Hints.Hole
 
 /-!
 # `Index::insert`'s invariants (x86-64)
@@ -13,7 +14,7 @@ A run of `Index::insert` from its entry `m0` keeps, at each cut:
   memory or was not data memory at the entry;
 - the runtime's state (`RtI`): a `KeccakGkr.Frame` from the entry, its writes on the function's
   stack (`WrI`) and its gifts the `Index` and the old blocks (`GI`), the table's blocks live and the
-  `Index` not the runtime's.
+  `Index` not the runtime's, the hole left alone since the entry.
 
 The probe (`tC`, `pC`) keeps a well-formed table `tc` with room for the key in the blocks `hc`
 (`TF`, `PF`).
@@ -48,11 +49,11 @@ def GI (m0 : MachineData) (old : List Region) (p : BitVec 64) : Prop :=
   InRange (aOf m0) indexBytes p ∨ InRegions old p
 
 /-- **The runtime at a cut**: in a state `σc` with `Q σc`, a `Frame` from the entry, the blocks `bs`
-live, the `Index` not the runtime's. -/
+live, the `Index` not the runtime's, the hole left alone since the entry. -/
 def RtI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (old : List Region) (Q : RtState → Prop) (bs : List Region) (d : MachineData) : Prop :=
   ∃ σc, Q σc ∧ Frame rt σ σc (WrI S m0) (GI m0 old) m0 d ∧ BlocksLive σc d.dmem bs ∧
-    NotOwned σc [(aOf m0, indexBytes)]
+    NotOwned σc [(aOf m0, indexBytes)] ∧ HoleKept m0 d
 
 /-- `t` with `x`'s tag bit set. -/
 def tagged (t : Index) (x : K) : Index :=

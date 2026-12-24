@@ -237,8 +237,15 @@ theorem write (C : Ctx c) (cr : Carry c σ h t d) {d' : MachineData} {W : BitVec
   have hstk : ∀ q, scratchRet c.m0 c.N q → (stackBelow c.m0 extendFrame).toNat + 64 ≤ q.toNat →
       d'.dmem.get? q = d.dmem.get? q := fun q hq hq' ↦
     hout q (by rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]; omega) (C.stk_not_gg hq)
+  have hmapW : ∀ q, W q → (d.dmem.get? q).isSome := fun q hq ↦ by
+    rcases hW q hq with h1 | ⟨b, hb', h1⟩
+    · obtain ⟨i, hi, rfl⟩ := inRange_elim h1
+      exact cr.fr.1 _ (C.heap.2.1 i hi)
+    · exact (cr.live b hb').2.1.isSome_of_inRange h1
   refine
-    { fr := hfr
+    { hole := cr.hole.trans (HoleKept.of_sameOutside hso fun q hq ↦
+        hq.elim (fun hq ↦ cr.stk_mapped C (hin q hq)) (hmapW q))
+      fr := hfr
       saves := fun x hx ↦ (cr.saves x hx).of_agree fun i hi ↦ by
         rw [add_off]
         simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
