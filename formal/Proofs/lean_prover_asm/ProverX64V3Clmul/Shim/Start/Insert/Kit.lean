@@ -324,7 +324,7 @@ theorem Facts.grpByte (he : Facts c) {env : Env} (hs : SameOutside c.m0.dmem env
     (ho : o + t < 16) (ht : t < 8) :
     wbyte ((Sym.load 5 o 8).eval env) t = (c.t.ctrl (p + (o + t))).toNat := by
   rw [wbyte_eq]
-  show (byteOf (env.load 5 o 8) t).toNat = _
+  show (NativeRustcX64.Sym.byteOf (env.load 5 o 8) t).toNat = _
   rw [byteOf_load ht (Nat.le_refl 8), hb, BitVec.add_assoc, ← BitVec.ofNat_add,
     he.ctrlByte hs (by omega)]
   rfl

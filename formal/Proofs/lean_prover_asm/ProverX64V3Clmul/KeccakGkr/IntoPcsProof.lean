@@ -356,7 +356,7 @@ theorem scratch_out (hpre : RtPre rt S σ0 m0) (hS : Sm + 80 ≤ S) {d : Machine
 
 /-- The number in 8 bytes holding a value's bytes is the value. -/
 theorem wordOf_of_bytes {d : DataMem} {a v : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf v i)) : wordOf d a 8 = v.toNat :=
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf v i)) : wordOf d a 8 = v.toNat :=
   (LibcWitness.wordAt_of_byteOf fun i hi ↦ by
     simp only [List.length_map, List.length_range] at hi
     simp only [List.getElem_map, List.getElem_range]

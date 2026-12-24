@@ -154,13 +154,13 @@ omit [Host] in
 /-- A relative jump table's entry as a byte of the difference of the labels. -/
 theorem jt_byte [Kraken.Labels] {t tab : BitVec 64} {v : BitVec 32} (hv : tab + v.signExtend 64 = t)
     {i : Nat} (hi : i < 4) :
-    (v.toNat / 256 ^ i % 256).toUInt8 = byteOf (BinOp.apply .sub .W64 t tab) i := by
+    (v.toNat / 256 ^ i % 256).toUInt8 = NativeRustcX64.Sym.byteOf (BinOp.apply .sub .W64 t tab) i := by
   have ht : BinOp.apply .sub .W64 t tab = v.signExtend 64 := by
     show ext .W64 (low .W64 t - low .W64 tab) = _
     rw [low_W64, low_W64, ext_W64, ← hv]
     rw [BitVec.add_comm, BitVec.add_sub_cancel]
   rw [ht]
-  unfold byteOf
+  unfold NativeRustcX64.Sym.byteOf
   apply UInt8.toNat.inj
   simp only [Nat.toUInt8_eq, UInt8.toNat_ofNat']
   have h8 : (2 : Nat) ^ (8 * i) = 256 ^ i := by rw [Nat.pow_mul]
@@ -174,7 +174,7 @@ theorem jt_byte [Kraken.Labels] {t tab : BitVec 64} {v : BitVec 32} (hv : tab + 
 theorem entry_words (h : DecodeHintPre rt S σ0 names arms m0) {k : Nat} :
     ∀ w ∈ labWords, ∀ i < w.n,
       m0.dmem.get? ((entry0.envAt k (gE m0) m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
-        some (byteOf (w.v.eval (entry0.envAt k (gE m0) m0)) i) := by
+        some (NativeRustcX64.Sym.byteOf (w.v.eval (entry0.envAt k (gE m0) m0)) i) := by
   have hb : ∀ j (hj : j < labs.length), (entry0.envAt k (gE m0) m0).base (4 + j) =
       (Kraken.label! labs[j].1).toBitVec := fun j hj ↦ by
     have := entry_label_base (fsz := frameSize)
@@ -186,7 +186,7 @@ theorem entry_words (h : DecodeHintPre rt S σ0 names arms m0) {k : Nat} :
       labs[r - 4].1 = tab → RelJtAt m0.dmem tab ts →
       ∀ w ∈ jtWords r tab ts, ∀ i < w.n,
         m0.dmem.get? ((entry0.envAt k (gE m0) m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
-          some (byteOf (w.v.eval (entry0.envAt k (gE m0) m0)) i) := by
+          some (NativeRustcX64.Sym.byteOf (w.v.eval (entry0.envAt k (gE m0) m0)) i) := by
     intro r tab ts hr h4 hl hrel w hw i hi
     simp only [jtWords, List.mem_mapIdx] at hw
     obtain ⟨j, hj, rfl⟩ := hw
@@ -226,7 +226,7 @@ theorem entry_words (h : DecodeHintPre rt S σ0 names arms m0) {k : Nat} :
     have hw := (hgs "free" (by decide)).1
     rw [hbase, Nat.zero_add]
     rw [show (Kraken.label! labs[3].1).toBitVec = gotAddr "free" from rfl, hw.byte hi]
-    unfold byteOf
+    unfold NativeRustcX64.Sym.byteOf
     congr 2
     rw [Nat.pow_mul]
     rfl

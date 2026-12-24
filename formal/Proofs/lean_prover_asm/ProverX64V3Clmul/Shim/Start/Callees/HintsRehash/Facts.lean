@@ -262,11 +262,11 @@ theorem entry_at (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) :
   have hmask : t.mask = 0 := h.2.2.2.2.2.2.2.2.2.1
   have hz : ∀ {o : Nat} {v : Nat}, WordAt m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 v → v = 0 →
       ∀ i < 8, m0.dmem.get? ((entry.envAt k (g0 m0) m0).base 1 + BitVec.ofNat 64 (o + i)) =
-        some (byteOf ((Sym.lit 0).eval (entry.envAt k (g0 m0) m0)) i) := by
+        some (NativeRustcX64.Sym.byteOf ((Sym.lit 0).eval (entry.envAt k (g0 m0) m0)) i) := by
     intro o v hv hv0 i hi
     subst hv0
     rw [hb1, BitVec.ofNat_add, ← BitVec.add_assoc, hv.get? hi]
-    simp [byteOf, Sym.eval]
+    simp [NativeRustcX64.Sym.byteOf, Sym.eval]
   refine At2.entry2 (P := fun _ d ↦ d.df = false) (rest := [(5, 32)]) (labs := gotLabs syms)
     (lw := gotWords 1 syms ++ [⟨1, 8, 8, .lit 0⟩, ⟨1, 24, 8, .lit 0⟩]) (ret := 0) (ro := gotRo 1 2)
     hwf (fun w hw i hi ↦ ?_) (fun _ _ _ hr i hi ↦ (regions_ent h hS (entry_regions m0) hr).2 i hi |>.2)

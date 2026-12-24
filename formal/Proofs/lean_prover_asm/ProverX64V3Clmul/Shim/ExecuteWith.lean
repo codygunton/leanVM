@@ -1276,6 +1276,12 @@ theorem entry_step (hp : Placed code k) (hone : ExecuteOnceSpec PR XR rt Sc cell
     rw [show rspOf st1.data = reg st1.data .rsp from rfl, hptr (o := 0) (by decide +kernel)]
     exact BitVec.add_zero _
   have hrdi : reg st1.data .rdi = base m0 + BitVec.ofNat 64 328 := hptr (by decide +kernel)
+  have hr9e : reg st1.data .r9 = reg m0 .r9 := by
+    show st1.data.regs.get64 .r9 = _
+    rw [hm.regs .r9 (.ptr 2 0) (by decide +kernel)]
+    show (entry.envAt k (g0 m0) m0).base 2 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq (region2 hreg)]
+    exact BitVec.add_zero _
   have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, frameSize)]) (by decide +kernel)
   have hkeepS : ∀ a, ¬scratchRet m0 S a → st1.data.dmem.get? a = m0.dmem.get? a :=
@@ -1321,7 +1327,7 @@ theorem entry_step (hp : Placed code k) (hone : ExecuteOnceSpec PR XR rt Sc cell
     once_pre hpre hS hrsp hk1 (hm.df.trans hA.p) rfl rfl hrt1 (fun _ h ↦ h) hstate1
       (hea0.frame hagr) hro1 (hNPf σ0 _ _ hnp fun a ho ↦ hkeepS a fun hs ↦ hpre.1.2.2.2.1 a hs ho)
       (fun a _ _ h _ ↦ hkeepS a h) (hvar .rsi (by decide +kernel)) (hvar .rdx (by decide +kernel))
-      (hvar .rcx (by decide +kernel)) (hvar .r8 (by decide +kernel)) (hvar .r9 (by decide +kernel))
+      (hvar .rcx (by decide +kernel)) (hvar .r8 (by decide +kernel)) (hr9e)
       hrdi (by decide) (by decide) ((hvk 2 (by decide)).trans hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1)
       (by rw [hv0']; decide) (fun b hb ↦ by rw [hv0', vecBlock_zero] at hb; cases hb) hflag
   refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
@@ -1336,7 +1342,7 @@ theorem entry_step (hp : Placed code k) (hone : ExecuteOnceSpec PR XR rt Sc cell
   intro st2 hq
   have hq' := hq
   obtain ⟨σ', ⟨hpost, hown'⟩, -⟩ := hq'
-  rw [hrdi, hvar .r9 (by decide +kernel)] at hpost
+  rw [hrdi, hr9e] at hpost
   refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_, hpost.1.2,
       hpost.1.1⟩,
     (fun c hc ↦ by cases hc), fresh2_none (by decide : after1.rs.length ≤ 3),
@@ -1371,7 +1377,7 @@ theorem entry_step (hp : Placed code k) (hone : ExecuteOnceSpec PR XR rt Sc cell
     have := once_post (XR := XR) (g := gC [] [] (resOf 2 0 20 3 ++ resOf 0 328 30 37)
         (entry.envAt k (g0 m0) m0) st2.data) hpre hS hrsp hk1 rfl rfl hrt1 (fun _ h ↦ h)
       (fun q hq ↦ ⟨?_, .inl ((EnvReads.frame hagr q).mp hq)⟩) (hea0.frame hagr) hro1 hh1 hO0
-      (hvar .r9 (by decide +kernel)) hrdi (by decide) trivial hq
+      (hr9e) hrdi (by decide) trivial hq
     · exact OnceP.mono_R (fun _ h ↦ h.1) this
     · exact (hea0 q ((EnvReads.frame hagr q).mp hq)).1
 

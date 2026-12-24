@@ -167,7 +167,7 @@ theorem got_byteT {F : Fr} {os : List Blk} {mp : MachineData} (V : Pre F rt S σ
     (P : Pushed F rt S σ m0 mp) {d : List Blk} {st : MachineState}
     (T : Tail F rt S σ all m0 mp d st) {j : Nat} (hj : j < 8) :
     st.data.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j) := by
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j) := by
   rw [T.get_got V P hj]
   obtain ⟨hm, hw⟩ := (V.pre.2.2.2.2.1.1 "free" (by decide)).1
   rw [Hints.get?_of_wordOf hm hj, hw, LibcWitness.byteOf_eq]
@@ -193,7 +193,7 @@ omit [Host] in
 theorem m_e [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
     (hdi : reg m .rdi = e) (htag : wordOf m.dmem e 4 < 16)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) (ret : BitVec 64) :
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j)) (ret : BitVec 64) :
     Match (FE rF m0 m (R e) ret) eS m :=
   m_got ret (r := 2) (match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
     ⟨hr.trans frm8.symm, hdi.trans (BitVec.add_zero _).symm, trivial⟩ ⟨rfl, trivial⟩
