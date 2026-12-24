@@ -275,6 +275,12 @@ theorem ckDh1_pushed : callOk2 σDh1_pushed [] [(0, 336, 74), (0, 344, 75), (0, 
     wDh.S1.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ wDh.S1.reg .rdi = some (.ptr 0 (336 : Nat)) ∧ wDh.S1.reg .rsi = some (.ptr 0 (888 : Nat)) := by
   decide +kernel
 
+
+/-- `Dh`'s call leaf `S1` copies the hint's five words (ghosts `78` to `82`) to `880(%rsp)`. -/
+theorem cpDh1 : ∀ k < 5, ∀ i < 8,
+    findWrite 0 (888 + 8 * k + i) wDh.S1.mem = some (.var (78 + k), i) := by
+  decide +kernel
+
 /-- `Pushed`'s call leaf `S1`, back at `ins`. -/
 def σPushed1_ins : List (Nat × Sym) := [(60, .var 60), (61, .var 61), (31, .var 31)]
 
