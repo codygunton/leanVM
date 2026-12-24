@@ -15,7 +15,7 @@ dangling buffer `8` (`n = 0`, to `cZ`) or `malloc`'s call (to `cM`); `wM` a null
 `cZ`; `wZ` `__tls_get_addr`'s call (to `cT`, where D1 begins). The facts every cut from `cM` on carries (`PB`): the
 direction flag clear, the regions' ghosts as at the start, the edge ghosts (`σ0`) at their values over the start,
 `g_powers`' length `n` (ghost 26) below `2^61` (`w0`'s bound on `capacity_overflow`'s branch). With them the runtime
-along the fragment and what the start set up (`RunB`: `RtK`, the start's live blocks live, the pool's and the
+along the fragment and what the start set up (`RunB`: `RtB`, the start's live blocks live, the pool's and the
 `tls_index`'s bytes kept, so that the pool is ready, `poolReady_at`) and the buffer (ghost 22): `malloc`'s result
 (`PM`), then `8` when `n = 0` or a block of `8 n` bytes handed out along the fragment (`PZ`); at `cT` ghost 23 is the
 thread's block of thread-local storage `tb` (`PT`).
@@ -25,7 +25,7 @@ namespace ProverAsm.Layout.X64.Build
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Commit.X64.Keep (RtK FreshK unm_of_kept)
+open ProverAsm.Commit.X64.Keep (FreshK unm_of_kept)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false

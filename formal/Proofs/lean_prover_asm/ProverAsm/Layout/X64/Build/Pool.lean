@@ -21,7 +21,7 @@ live the pool is ready again (`poolReady_at`).
 - `ready_off`: a byte of `KeptBytes` (`PoolReads`, the `tls_index`, the tables and constants, `TABLES` and its
   buffers) that was data memory at the start is none of the runtime's, not on the callees' stack and not the frame's;
 - `readyKept_step`: a step whose writes are the runtime's, unmapped, the callees' stack or the frame keeps them;
-- `RunB`: the runtime along the fragment (`RtK`), the start's live blocks live, `KeptBytes` kept; `RunB.walk` across
+- `RunB`: the runtime along the fragment (`RtB`), the start's live blocks live, `KeptBytes` kept; `RunB.walk` across
   a walk that writes the frame, `RunB.call` across a call into the runtime that gives it nothing.
 -/
 
@@ -32,7 +32,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (panicCountAddr)
 open ProverAsm.Statement (vtableRegions tlsIndexRegions)
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Commit.X64.Keep (RtK)
 
 @[expose] public section
 
@@ -45,14 +44,8 @@ def ReadsB (pool wp : BitVec 64) (T : Nat) (cell : BitVec 64) (sc : Scratches) (
   DispatchReads pool wp T cell d q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
 
 theorem readsB_of {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scratches} {d : DataMem}
-    {q : BitVec 64} (h : PoolReads pool wp T cell sc.tbs sc.off d q) : ReadsB pool wp T cell sc d q := by
-  rcases h with h | h | h | h | h | h
-  · exact .inl (.inl h)
-  · exact .inl (.inr (.inl h))
-  · exact .inl (.inr (.inr (.inl h)))
-  · exact .inl (.inr (.inr (.inr (.inl h))))
-  · exact .inl (.inr (.inr (.inr (.inr h))))
-  · exact .inr h
+    {q : BitVec 64} (h : PoolReads pool wp T cell sc.tbs sc.off d q) : ReadsB pool wp T cell sc d q :=
+  h
 
 /-- The bytes the fragment reads of what its start set up: `PoolReads` (`ReadsB`), the `tls_index` at
 `addrOf inTaskTlsIndexLabel` that `__tls_get_addr` reads, the vtables of the jobs and the tables (`buildVtables`,
@@ -107,17 +100,17 @@ section
 variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {d d' : DataMem}
 
-/-- **`PoolReady` across memory that agrees on its bytes**, data memory kept, the scratches' lines kept live, each new
-live block of the runtime's memory or of unmapped bytes (so none holds the pool's memory, `PoolOffLive`), and the
-runtime owning nothing new of the old data memory but `X`, none of the pool's memory and of the cells. -/
+/-- **`PoolReady` across memory that agrees on its bytes**, data memory kept, the scratches' lines and the live blocks
+holding a byte of the pool's memory kept live (`PoolLive`), and the runtime owning nothing new of the old data memory
+but `X`, none of the pool's memory and of the cells. -/
 theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d')
     (hs : ∀ q, ReadsB pool wp T cell sc d q → (d.get? q).isSome → d'.get? q = d.get? q)
     (hkl : ∀ i < T, lineBlock (sc.lines i) ∈ σ.live → lineBlock (sc.lines i) ∈ σ'.live) {X : BitVec 64 → Prop}
     (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone ∨ X q)
     (hX : ∀ q, X q → ¬ PoolMem pool wp T d q ∧ ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
-    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone) :
+    (hpool : ∀ b ∈ σ.live, (∃ q, InRange b.1 b.2 q ∧ PoolMem pool wp T d q) → b ∈ σ'.live) :
     PoolReady σ' T pool wp cell sc d' := by
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, hT1⟩, hpp, ⟨w0, hcell, hw0⟩, hts, hoff⟩ := h
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, hT, hT1⟩, hpp, ⟨w0, hcell, hw0⟩, hts, hcw, hcnw, hpl⟩ := h
   obtain ⟨hp0, hp8, hmp, hnwp, hl1, hl2, hpay, hwk, hwl, hmw, hnww, hiso, hnp⟩ := hpp.pool
   have w : ∀ {a : BitVec 64} {n v : Nat}, WordAt d a n v →
       (∀ i < n, ReadsB pool wp T cell sc d (a + BitVec.ofNat 64 i)) → WordAt d' a n v :=
@@ -181,7 +174,7 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
   refine ⟨⟨perf, eff, w ht0 fun i hi => ?_, w ht8 (topo 8 8 (by decide)), w ht16 (topo 16 4 (by decide)), hT, hT1⟩,
     hpp.of_pool hpool' harr hown',
     ⟨w0, w hcell fun i hi => .inl (.inr (.inr (.inr (.inl (inR _ hi))))), hw0⟩, fun i hi => ?_,
-    fun q hq b hb hin => ?_⟩
+    hcw, hcnw, hpl.of_agree (by omega) harr hpool⟩
   · exact .inl (.inr (.inl (inR _ (by unfold topoBytes; omega))))
   · obtain ⟨hsa, hlive, hdisj, hnown⟩ := hts i hi
     refine ⟨hsa.of_sameOutside hk (R := fun q => d'.get? q ≠ d.get? q) (fun q hq => not_not.mp hq)
@@ -194,14 +187,6 @@ theorem PoolReady.transfer (h : PoolReady σ T pool wp cell sc d) (hk : Kept d d
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
     · exact (hX q hx).2 i hi hq
-  · have hq := hpm q hq
-    by_cases hbo : b ∈ σ.live
-    · exact hoff q hq b hbo hin
-    rcases hnew b hb hbo q hin with ho | hn
-    · exact hpp.own q hq ho
-    · have := hiso q hq
-      rw [Option.isNone_iff_eq_none.mp hn] at this
-      cases this
 
 end
 
@@ -337,27 +322,26 @@ of what the start's owned or what was not data memory then, owns only such bytes
 bytes. -/
 theorem poolReady_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {σ : RtState}
     {d : MachineData} (hk : Kept m0.dmem d.dmem) (hK : ReadyKept pool wp T cell sc m0 d)
-    (hkl : KeepsLive σs σ) (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q)
-    (hnew : ∀ b ∈ σ.live, b ∉ σs.live → ∀ q, InRange b.1 b.2 q → σs.own q ∨ Unm m0 q) :
+    (hkl : KeepsLive σs σ) (hσ : ∀ q, σ.own q → σs.own q ∨ Unm m0 q) :
     PoolReady σ T pool wp cell sc d.dmem :=
   PoolReady.transfer h.2.2.2.2.1 hk (fun q hq => hK q (.inl hq)) (fun _ _ hb => hkl _ hb)
-    (X := fun _ => False) (fun q hq => (hσ q hq).imp_right .inl) (fun _ h => h.elim) hnew
+    (X := fun _ => False) (fun q hq => (hσ q hq).imp_right .inl) (fun _ h => h.elim) fun b hb _ => hkl b hb
 
 /-- **The live blocks along the fragment**: the start's still live, each new one of bytes the start's runtime owned
 or that were not data memory then. -/
 def LiveB (σs : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
   KeepsLive σs σ ∧ ∀ b ∈ σ.live, b ∉ σs.live → ∀ q, InRange b.1 b.2 q → σs.own q ∨ Unm m0 q
 
-/-- **The runtime along the fragment and what it set up**: `RtK` at `σ`, the start's live blocks live and the new ones
+/-- **The runtime along the fragment and what it set up**: `RtB` at `σ`, the start's live blocks live and the new ones
 of the runtime's memory then (`LiveB`), `KeptBytes` kept. -/
 def RunB (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  RtK rt σs T sc m0 σ d ∧ LiveB σs m0 σ ∧ ReadyKept pool wp T cell sc m0 d
+  RtB rt σs T sc m0 σ d ∧ LiveB σs m0 σ ∧ ReadyKept pool wp T cell sc m0 d
 
 /-- **The start's `RunB`.** -/
 theorem runB_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
     RunB rt σs T pool wp cell sc m0 σs m0 :=
-  ⟨rtK_start h, ⟨fun _ hb => hb, fun _ hb hn => absurd hb hn⟩, fun _ _ _ => rfl⟩
+  ⟨rtB_start h, ⟨fun _ hb => hb, fun _ hb hn => absurd hb hn⟩, fun _ _ _ => rfl⟩
 
 omit [Kraken.Labels] in
 theorem scratchRet_of_scratch {d : MachineData} {Sr : Nat} {q : BitVec 64} (hs : scratch d Sr q) :
@@ -397,7 +381,7 @@ theorem RunB.walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     (hr : RunB rt σs T pool wp cell sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     (hw : writesWithin S' lim = true) : RunB rt σs T pool wp cell sc m0 σ st1.data :=
-  ⟨RtK.walkB h hS hA hrs hr.1 hm hlim hw, hr.2.1,
+  ⟨RtB.walkB h hS hA hrs hr.1 hm hlim hw, hr.2.1,
     readyKept_step h hS hr.1.2.2.2.1 hr.2.2 hA.kept (hm.sameOutside_within hA.wf hw) fun _ hq =>
       .inr (.inr (.inr (.inl (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) h.frame.noWrap hlim hq))))⟩
 

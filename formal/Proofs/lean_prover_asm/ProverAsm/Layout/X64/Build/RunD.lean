@@ -349,7 +349,7 @@ theorem runD_keep (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hreads : ∀ q, W q → ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem q := fun q hw hq => by
     have hd : DispatchReads pool wp T cell m0.dmem q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off)
         scratchCellBytes q := by
-      rcases hq with hq | hq | hq | hq | hq | hq
+      rcases hq with (hq | hq | hq | hq | hq) | hq
       · exact .inl (.inl (hD.2.2.2.1 q hq))
       · exact .inl (.inr (.inl hq))
       · exact .inl (.inr (.inr (.inl hq)))
@@ -483,7 +483,7 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       · exact h1.elim
   have hready : PoolReady σ' T pool wp cell { sc with lines } d'.dmem :=
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm) (fun _ _ hb => hkl _ hb)
-      (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim) hnewB
+      (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim) fun b hb _ => hkl b hb
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -627,9 +627,12 @@ theorem runD_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm)
       (fun i hi hb => by rw [hlive]; exact (List.mem_erase_of_ne (hne i hi)).mpr hb)
       (fun q ho => hpost.2.2.2.2.1 q ho)
-      (fun q hq => ⟨fun hp => hD.2.2.1.2.2.2.2 q hp b hf.1.1 hq, fun i hi hc =>
+      (fun q hq => ⟨fun hp => src_reads h htk (src_fresh hf hq) (.inl (hD.2.2.2.1 q hp)), fun i hi hc =>
         (fixed_cell h hi hc).not_src htk (src_fresh hf hq)⟩)
-      (fun x hx hn => absurd (hsub x hx) hn)
+      fun x hx ⟨q, hin, hp⟩ => by
+        rw [hlive]
+        exact (List.mem_erase_of_ne fun e => src_reads h htk (src_fresh hf (e ▸ hin))
+          (.inl (hD.2.2.2.1 q hp))).mpr hx
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -847,7 +850,7 @@ theorem runD_ready (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact ⟨(srcAll (none hn)).1, (srcAll (none hn)).2.1, (srcAll (none hn)).2.2, noneB hn⟩
     · have hp0 := hD.2.2.2.1 q hp
       refine ⟨fun hw => fragIt_reads h (.inl hw) (.inl hp0), poolMem_s1 h hp0, fun ⟨r, hr, hin⟩ => ?_,
-        fun b hf hb => hready.2.2.2.2 q hp b hf.1.1 hb⟩
+        fun b hf hb => src_reads h htk (src_fresh hf hb) (.inl hp0)⟩
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
       exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r
         (rodD_ro (List.mem_append_right _ hr))).2 j hj).2 hp0
