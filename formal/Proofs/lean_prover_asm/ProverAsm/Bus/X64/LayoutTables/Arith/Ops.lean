@@ -171,7 +171,7 @@ theorem a_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 688 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hC hSr hBl hBal hfl0 rfl rfl hA hstd hm hpc hF
     (fun s hat => ?_) (fun s _ => blkIn_mono hbl fun x hx => nomatch hx) (fun w hw' => (hw w hw').2.1) hok hcv
     hrsp hrec hrec2 (fun d2 q hq => by rw [hBb] at hq; cases hq) (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_)
     (fun σ s d2 hq => ?_) hP) fun _ h => h

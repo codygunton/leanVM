@@ -273,10 +273,11 @@ end
 section
 variable [Host]
 
-/-- **`Flushes::bytecode`'s contract**: a failed allocation ends at a stop entry. -/
+/-- **`Flushes::bytecode`'s contract**, its operands of height `0` (every caller's are `col` and `constant` leaves):
+a failed allocation ends at a stop entry. -/
 def BytecodeSpec (rt : Runtime) (Sr : Nat) : Prop :=
-  ∀ S H σ bP bL lP lL ops so, bytecodeStack Sr H ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
-    (BytecodePre rt S H σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
+  ∀ S σ bP bL lP lL ops so, bytecodeStack Sr 0 ≤ S → SpecOrStop (Kraken.label! bytecodeLabel)
+    (BytecodePre rt S 0 σ bP bL lP lL ops so) (BytecodePost rt S σ bP bL lP lL ops so)
 
 end
 
