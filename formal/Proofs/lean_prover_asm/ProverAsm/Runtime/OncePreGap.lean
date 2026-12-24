@@ -15,7 +15,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
 # Check: the old `OncePre` admits an entry the pinned `Once::call` never returns from
 
 Untrusted. `OncePreOld` is `OncePre` (`Statement/Runtime/Once.lean`) as it was at f48870b882, before
-its clause `SlotApart` (`oncePre_iff`: `OncePre` is `OncePreOld` and `SlotApart`), and
+its clause `SlotApart` (`oncePre_iff`: `OncePre` is `OncePreOld`, `SlotApart` and the later `__errno_location`
+slot clause, `OnceErrno`), and
 `OnceCallSpecOld` is `OnceCallSpec` with `OncePreOld` in its place.
 
 `not_onceCallSpecOld`: on a host where the pinned `Once::call` is placed (`Placed`), some address
@@ -120,9 +121,10 @@ sym_walk retW := run OnceCall.code OnceCall.jumpTargets [] 95 sRet
 
 public section
 
-/-- `OncePre` is the old precondition and the slot's apartness. -/
+/-- `OncePre` is the old precondition, the slot's apartness and the clause of `__errno_location`'s slot. -/
 theorem oncePre_iff [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {f : Int64} {m : MachineData} :
-    OncePre rt S σ f m ↔ OncePreOld rt S σ f m ∧ SlotApart S m := by
+    OncePre rt S σ f m ↔ OncePreOld rt S σ f m ∧ SlotApart S m ∧
+      (OnceErrnoSlot (S + onceFrame) σ m ∧ Apart (reg m .rdi) 4 (gotAddr "__errno_location") 8) := by
   simp only [OncePre, OncePreOld, SlotApart, and_assoc]
 
 /-! ## The countermodel's state -/
@@ -301,7 +303,7 @@ theorem gap_blocked (h0 : RtPre rt S σ m₀) (hS : 120 ≤ S) : ¬ SlotApart 0 
 
 /-- So the countermodel does not meet the new `OncePre`. -/
 theorem gap_not_oncePre (h0 : RtPre rt S σ m₀) (hS : 120 ≤ S) : ¬ OncePre rt 0 σ f (gapState m₀ a f) :=
-  fun h ↦ gap_blocked h0 hS (oncePre_iff.mp h).2
+  fun h ↦ gap_blocked h0 hS (oncePre_iff.mp h).2.1
 
 end Pre
 

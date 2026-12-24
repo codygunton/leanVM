@@ -201,7 +201,9 @@ leaf count (`absorb` checks `first_leaf + n ≤ num_leaves` with a wrapping add)
 RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place; the `call_mut`
 slot of the vtable `OnceLock::initialize` hands to `Once::call` holding its closure (`ClaimOnceVtableAt`). The
 builder's regions, the rows, the tables and the slot are apart, off the stack, none of the runtime's and apart
-from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. -/
+from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. The GOT slot of
+`__errno_location`, which `Once::call` loads, is data memory off the stack and the runtime's memory
+(`OnceErrnoSlot`) and apart from the builder. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
@@ -214,7 +216,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
     ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) ∧
+    OnceErrnoSlot S σ m ∧ Apart (reg m .rdi) builderBytes (gotAddr "__errno_location") 8
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
@@ -262,7 +265,9 @@ def OnceLockAt (d : DataMem) (q : BitVec 64) (fp : Option (BitVec 64 × Nat)) : 
 /-- `initialize`'s entry state: the runtime at `σ`, the direction flag clear, RSP `8` modulo `16`; the
 `OnceLock`'s 24 bytes at RDI as `fp` says (`OnceLockAt`); the `call_mut` slot of the closure's vtable, which
 `Once::call` calls through, holding the closure (`ClaimOnceVtableAt`); at RSI the closure's capture, the flags'
-count `n > 0`; the three off the stack, apart, none of the runtime's and apart from its GOT slots. The word is `3` or
+count `n > 0`; the three off the stack, apart, none of the runtime's and apart from its GOT slots; the GOT slot of
+`__errno_location`, which `Once::call` loads, data memory off the stack and the runtime's memory
+(`OnceErrnoSlot`) and apart from the `OnceLock`. The word is `3` or
 `0`, never `1` (running): the sequential view of std's `Once::call` (`OnceCallSpec`), whose calls on one `Once`
 linearize at the initializer's store of `0`, so a claim racing another thread's finds the flags initialized by
 it. -/
@@ -270,7 +275,14 @@ def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     OnceLockAt m.dmem (reg m .rdi) fp ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 8), claimOnceSlot] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n
+    Regions σ m S [(reg m .rdi, 24), (reg m .rsi, 8), claimOnceSlot] ∧ UsizeAt m.dmem (reg m .rsi) n ∧ 0 < n ∧
+    OnceErrnoSlot S σ m ∧ Apart (reg m .rdi) 24 (gotAddr "__errno_location") 8
+
+/-- **`OnceErrnoSlot` is kept** from `m` to `m'` when every byte of data memory stays one and the stack of `m'`
+is within that of `m`: the slot's value is not stated, so nothing else is needed. -/
+theorem onceErrnoSlot_frame [Kraken.Labels] {S S' : Nat} {σ : RtState} {m m' : MachineData} (h : OnceErrnoSlot S σ m)
+    (hk : Kept m.dmem m'.dmem) (hs : ∀ p, scratchRet m' S' p → scratchRet m S p) : OnceErrnoSlot S' σ m' :=
+  ⟨fun i hi ↦ hk _ (h.1 i hi), h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1, fun hs' ↦ (h.2.2 i hi).2 (hs _ hs')⟩⟩
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the

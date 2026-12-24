@@ -693,7 +693,8 @@ def step0In [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64
 runtime at `σ` and `S` bytes of stack for the closure: from its entry (`OncePre`, as the contract's),
 the closure at `f` (the vtable's `call_mut` word) running, from every `OnceCallback`, under `step0In`
 with the closure's accesses `Rc` and `Wc` to its return (`OnceReturn`, and `Q`) or a stop entry;
-`Once::call`'s own accesses (the `Once` word, the vtable's word, its stack) and the closure's are
+`Once::call`'s own accesses (the `Once` word, the vtable's word, its stack, and the GOT slots of `syscall`
+and `__errno_location`, which its prologue loads) and the closure's are
 within `Rd` and `Wr`, and every return `OnceCallSpec` allows (`OncePost`, the hole left alone
 included), or a stop entry, reaches `post`. The closure is the prover's code, whose own steps are
 confined (`step1In`); that `Once::call`'s own code accesses only its region and maps and unmaps no
@@ -705,6 +706,7 @@ def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec
     (Q : MachineData → MachineData → MachineData → Prop),
     st.pc = Kraken.label! onceCallLabel ∧ OncePre rt S σ f m ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ InRange (reg m .rdx + 32#64) 8 q ∨
+      InRange (gotAddr "syscall") 8 q ∨ InRange (gotAddr "__errno_location") 8 q ∨
       scratchRet m (S + onceFrame) q ∨ Rc q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (S + onceFrame) q ∨ Wc q → Wr q) ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∀ m1, OnceCallback rt S σ m m1 →

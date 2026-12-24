@@ -71,6 +71,21 @@ def OnceReturn (m m1 m2 : MachineData) : Prop :=
     (∀ p, InRange (rspOf m1) (rspOf m - rspOf m1).toNat p ∨ InRange (reg m .rdi) 4 p →
       m2.dmem.get? p = m1.dmem.get? p) ∧ HoleKept m1 m2
 
+/-- **The GOT slot of `__errno_location`**, which the pinned `Once::call` loads in its prologue
+(`movq __errno_location@GOTPCREL(%rip), %r15`), with the runtime at `σ` and `S` bytes of stack: 8
+bytes of data memory that do not wrap around, none of them the runtime's or on the stack or the return
+address (`scratchRet m S`). Its value is not stated: the code calls through it (`callq *%r15`) only
+after a futex wait fails, and it waits only from the word `1`, which no call starts from in the
+sequential view (module doc); from `3` or `0` the run never reaches the call. A load from bytes that
+are not data memory stops the machine, so the slot must be mapped all the same. It is `Once::call`'s
+own fact, not one of `runtimeSyms`' (`GotSlots`), whose contracts state what their functions do: no
+contract states what `__errno_location` does. The dynamic loader fills the slot before the program runs
+(`__errno_location` is one of the ELF's GOT symbols) and the image keeps it read-only (`PT_GNU_RELRO`). -/
+def OnceErrnoSlot [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  Mapped m.dmem (gotAddr "__errno_location") 8 ∧ NoWrap (gotAddr "__errno_location") 8 ∧
+    ∀ i < 8, ¬ σ.own (gotAddr "__errno_location" + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet m S (gotAddr "__errno_location" + BitVec.ofNat 64 i)
+
 /-- **`Once::call`'s entry**, apart from its closure's, with the runtime at `σ`, `S` bytes of stack
 for the closure and the closure at `f`: RSP `8` modulo `16` (System V), the `Once` word `3` or `0`
 (the sequential view, module doc), data memory the runtime does not own, apart from the stack and
@@ -78,8 +93,9 @@ from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping
 `Once::call`'s stack (its frame and its return address) and off the `Once` word. The pinned code
 pushes its frame and sets the word to `1` before it loads `call_mut` (`callq *32(%rax)`), so a
 `call_mut` word in the frame or on the word would be overwritten first; every pinned call site
-passes a static `.data.rel.ro` vtable. `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share
-it. -/
+passes a static `.data.rel.ro` vtable. The prologue also loads the GOT slot of `__errno_location`, which
+must be data memory, off the stack and the runtime's memory (`OnceErrnoSlot`), and apart from the
+`Once` word. `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
 def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) (m : MachineData) :
     Prop :=
   RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
@@ -88,7 +104,8 @@ def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) 
     (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
     GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
     NoWrap (reg m .rdx + 32#64) 8 ∧
-    (∀ p, InRange (reg m .rdx + 32#64) 8 p → ¬ scratchRet m (S + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p)
+    (∀ p, InRange (reg m .rdx + 32#64) 8 p → ¬ scratchRet m (S + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p) ∧
+    OnceErrnoSlot (S + onceFrame) σ m ∧ Apart (reg m .rdi) 4 (gotAddr "__errno_location") 8
 
 /-- **`Once::call`'s return**, from its entry `m` to `m'`, with the runtime at `σ`, `S` bytes of
 stack for the closure and the closure's own post `Q`: the callee-saved registers kept, the direction

@@ -306,7 +306,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         ⟨(apre_vtable h).1.of_agree fun i hi =>
           mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (slot_mine h hi), (apre_vtable h).2⟩,
         ⟨fun r hr => ?_, .cons (fun r hr => ?_) (.cons (fun r hr => ?_) (List.pairwise_singleton _ _))⟩,
-        hcntU, ?_⟩
+        hcntU, ?_, ?_, ?_⟩
       · rw [hrsp, hrsp0]; have := apre_align h; simp only [fsz] at hS ⊢; omega
       · rw [hrdi]; intro i hi; rw [addr_add]
         exact hk0 _ (apre_pmap h (288 + i) (show 288 + i < 328 by omega))
@@ -372,6 +372,18 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         omega
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
+      · -- `__errno_location`'s slot: kept mapped, and `initialize`'s stack is within `absorb`'s
+        refine onceErrnoSlot_frame (apre_errno h).1 hk0 fun p hp => ?_
+        unfold scratchRet at hp ⊢
+        rw [inRange_iff (by rw [hs1]; omega), hs1] at hp
+        rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
+        omega
+      · have hb := (apre_errno h).2
+        rw [hrdi]
+        unfold Apart at hb ⊢
+        rw [hq]
+        dsimp only [builderBytes] at hb
+        omega
     have hin : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
       intro a ha
       rw [hrdi, inRange_iff (by rw [hq]; omega), hq] at ha
