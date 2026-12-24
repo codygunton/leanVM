@@ -47,7 +47,7 @@ def ClaimPreA (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
 
 /-- The runtime's state in memory: its invariant, its live blocks apart (`prover-fv/a`'s `RtAt`
 without `GotSlots`). -/
-def RtAtA (rt : Runtime) (σ : RtState) (d : DataMem) : Prop := rt.Inv σ d ∧ LiveApart σ
+def RtAtA (rt : Runtime) (σ : RtState) (d : DataMem) : Prop := rt.Inv σ d ∧ LiveApart σ d
 
 /-- `prover-fv/a`'s `RtMem`. -/
 def RtMemA (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (p : BitVec 64) :
