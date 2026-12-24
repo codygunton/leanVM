@@ -21,9 +21,9 @@ claims, against the commitment `commit_keeping` left. Where the verifier's ring 
 stacked opening (`openingProgram`) accepts along the specification's `ringFast` then `openingFast`
 from the sponge and the stack's tree (`Accepts`), its proof is that run's, or `Err` when a
 proof-of-work search finds no nonce. `Accepts` is the protocol's completeness, not an entry
-hypothesis: every entry hypothesis is about the machine's state. Only an allocation failure ends a
-run early (`SpecOrAlloc`): the entry state refutes every assertion of the call (decision 14(c)), and
-the call keeps the hole unmapped (`HoleKept`, decision 11). The call takes the stack and the
+hypothesis: every entry hypothesis is about the machine's state. A run ends early only at an entry of
+`allocFailureEntries` (`SpecOrAlloc`), and the call keeps the hole unmapped (`HoleKept`). The call
+takes the stack and the
 `ProverData` (their heap blocks are freed) and dispatches on the thread pool (`DrainSpec`), writing
 the workers' scratches (`Scratches`, `ScratchPre`) and its `IN_TASK` byte, which it reaches by a
 local-dynamic access (`IN_TASK@TLSLD`, `__tls_get_addr`, `IN_TASK@DTPOFF`) as `grind` does. Its
