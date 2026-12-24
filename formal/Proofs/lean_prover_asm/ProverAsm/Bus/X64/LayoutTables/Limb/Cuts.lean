@@ -74,7 +74,7 @@ def bd0 : List (Sym × Nat) := (List.range 12).map fun j => alignFactAt (9 + j) 
 which the code reads at `624(%rsp)`, as an alias), the label regions. One entry cut per cell and `high` makes the
 table's index and the `value_column` arguments literals. -/
 def entry (c : Nat) (h : Bool) : Cut2 :=
-  { Cut2.entry 640 [(37, 32), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] labs (capW c h ++ labW) 0 roR bd0 with
+  { Cut2.entry 640 [(37, 32), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] labs (capW c h ++ labW) 70 roR bd0 with
     regs := allRegs.map fun r => (r, if r == .rsp then .ptr 0 640 else if r == .rsi then .ptr 1 (-8) else .var r.idx)
     aliases := [(.ptr 0 648, 6, 0)] }
 
@@ -129,9 +129,10 @@ def sW : List Write := eW ++ [⟨0, 40, 8, .var 8⟩, ⟨0, 48, 8, .var 5⟩]
 /-- After `value_column`: RAX and RDX its result (ghosts 46, 47); `malloc(16)` returns to 79. -/
 def cV : Cut2 := mk 70 79 (regsK ++ [(.rax, .var 46), (.rdx, .var 47)]) eW
 
-/-- After `malloc(16)` (ghost 50): R13 `val`, R15 the column. -/
+/-- After `malloc(16)` (ghost 50): R13 `val`, R15 the column; a null block calls `handle_alloc_error`, which
+"returns" to 174. -/
 def cM1 : Cut2 :=
-  mk 79 0 [(.rbx, .var 5), (.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.r13, .var 42), (.r15, .var 47),
+  mk 79 174 [(.rbx, .var 5), (.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.r13, .var 42), (.r15, .var 47),
     (.rax, .var 50)] sW
 
 /-- The key's buffer (region 21); `malloc(544)` returns to 90. -/
@@ -141,7 +142,7 @@ def cN1 : Cut2 :=
 
 /-- After `malloc(544)` (ghost 51), the key `[min, max]` of `val` and the column (ghosts 55, 56) in region 21. -/
 def cM2 : Cut2 :=
-  mk 90 0 [(.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.rbx, .ptr 21 0), (.rax, .var 51)]
+  mk 90 178 [(.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.rbx, .ptr 21 0), (.rax, .var 51)]
     (sW ++ keyW 21 [.var 55, .var 56]) [(50, 16)]
 
 /-- The leaf (region 22). -/
