@@ -93,9 +93,9 @@ theorem g0_lab {j : Nat} (hj : j < 14) :
   simp only [Nat.add_sub_cancel_left]
 
 /-- **The entry's regions**: the frame, the captures, the label regions. -/
-theorem entry_regs {c : Nat} :
-    (entry c).toCut.regions (g0 m0 cp hv vv iv fv) = (frB 640 m0, 648) :: capRegs m0 cp ++ labRegs := by
-  show (entry c).toCut.rs.map (fun p => (g0 m0 cp hv vv iv fv p.1, p.2)) = _
+theorem entry_regs {c : Nat} {high : Bool} :
+    (entry c high).toCut.regions (g0 m0 cp hv vv iv fv) = (frB 640 m0, 648) :: capRegs m0 cp ++ labRegs := by
+  show (entry c high).toCut.rs.map (fun p => (g0 m0 cp hv vv iv fv p.1, p.2)) = _
   have hl : (labs.mapIdx fun j q => (18 + j, q.2)).map (fun p => (g0 m0 cp hv vv iv fv p.1, p.2)) = labRegs := by
     apply List.ext_getElem (by simp [labRegs])
     intro n h1 h2
@@ -106,9 +106,9 @@ theorem entry_regs {c : Nat} :
   rw [g0_17]
   simp [g0, gE, capRegs]
 
-theorem entry_regions {c : Nat} {d : MachineData} :
-    ((entry c).envAt k (g0 m0 cp hv vv iv fv) d).regions = (frB 640 m0, 648) :: capRegs m0 cp ++ labRegs :=
-  entry_regs (c := c)
+theorem entry_regions {c : Nat} {high : Bool} {d : MachineData} :
+    ((entry c high).envAt k (g0 m0 cp hv vv iv fv) d).regions = (frB 640 m0, 648) :: capRegs m0 cp ++ labRegs :=
+  entry_regs (c := c) (high := high)
 
 /-- The ranges besides the frame the entry's regions name: the captures and the label regions. -/
 theorem rest_ok (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
@@ -119,12 +119,12 @@ theorem rest_ok (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
 /-- **The entry's environment is well formed**: only the frame writable. -/
 theorem entry_wf (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hC : Ctx 640 S [] σ0 m0) {c : Nat} :
-    ((entry c).envAt k (g0 m0 cp hv vv iv fv) m0).WFRo := by
+    ((entry c high).envAt k (g0 m0 cp hv vv iv fv) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
   have hlo := rsp_sub (x := rspOf m0) (n := 640) (by omega)
   have hro := rest_ok h hcp
-  have hget : ∀ {r b n}, ((entry c).envAt k (g0 m0 cp hv vv iv fv) m0).regions[r]? = some (b, n) →
+  have hget : ∀ {r b n}, ((entry c high).envAt k (g0 m0 cp hv vv iv fv) m0).regions[r]? = some (b, n) →
       (r = 0 ∧ b = frB 640 m0 ∧ n = 648) ∨ (0 < r ∧ r < 21 ∧ LabOk σ0 S m0 (b, n)) := fun {r b n} hb => by
     rw [entry_regions] at hb
     match r, hb with
@@ -167,13 +167,13 @@ omit [Host] in
 theorem lcpi_align : ∀ q ∈ lcpi, Statement.tableAlign q.1 = 32 := by decide
 
 /-- The entry's region `j + 1`, past the frame. -/
-theorem entry_get {c : Nat} {d : MachineData} {j : Nat} :
-    ((entry c).envAt k (g0 m0 cp hv vv iv fv) d).regions[j + 1]? = (capRegs m0 cp ++ labRegs)[j]? := by
+theorem entry_get {c : Nat} {high : Bool} {d : MachineData} {j : Nat} :
+    ((entry c high).envAt k (g0 m0 cp hv vv iv fv) d).regions[j + 1]? = (capRegs m0 cp ++ labRegs)[j]? := by
   rw [entry_regions]; rfl
 
 /-- The entry's label region `7 + j`. -/
-theorem entry_lab {c : Nat} {d : MachineData} {j : Nat} (hj : j < 14) :
-    ((entry c).envAt k (g0 m0 cp hv vv iv fv) d).regions[7 + j]? =
+theorem entry_lab {c : Nat} {high : Bool} {d : MachineData} {j : Nat} (hj : j < 14) :
+    ((entry c high).envAt k (g0 m0 cp hv vv iv fv) d).regions[7 + j]? =
       some ((Kraken.Labels.label! (labs[j]'(by rw [labs_len]; exact hj)).1).toBitVec,
         (labs[j]'(by rw [labs_len]; exact hj)).2) := by
   rw [show 7 + j = (6 + j) + 1 by omega, entry_get, List.getElem?_append_right (by simp [capRegs]),
@@ -189,16 +189,16 @@ label regions'. -/
 theorem entry_words (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hC : Ctx 640 S [] σ0 m0) {c : Nat} (hcell : cell = c)
     {ret : BitVec 64} :
-    ∀ w ∈ (entry c).words, ∀ i < w.n,
-      m0.dmem.get? (((entry c).env (g0 m0 cp high.toNat val inOdd fill) m0 ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
-        some (byteOf (w.v.eval ((entry c).env (g0 m0 cp high.toNat val inOdd fill) m0 ret)) i) := by
+    ∀ w ∈ (entry c high).words, ∀ i < w.n,
+      m0.dmem.get? (((entry c high).env (g0 m0 cp high.toNat val inOdd fill) m0 ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        some (byteOf (w.v.eval ((entry c high).env (g0 m0 cp high.toNat val inOdd fill) m0 ret)) i) := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, hh, -⟩ := hcp
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
-  set env := (entry c).env (g0 m0 cp high.toNat val inOdd fill) m0 ret with henv
+  set env := (entry c high).env (g0 m0 cp high.toNat val inOdd fill) m0 ret with henv
   have hreg : ∀ {r : Nat} {b : BitVec 64} {n : Nat},
       ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[r]? = some (b, n) → env.base r = b := fun hr =>
-    Env.base_eq (env := env) (n := _) (by show ((entry c).toCut.regions _)[_]? = _; rw [entry_regs]; exact hr)
+    Env.base_eq (env := env) (n := _) (by show ((entry c high).toCut.regions _)[_]? = _; rw [entry_regs]; exact hr)
   have hv : ∀ j, (Sym.var j).eval env = g0 m0 cp high.toNat val inOdd fill j := fun _ => rfl
   have hp : ∀ {r : Nat} {b : BitVec 64} {n : Nat},
       ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[r]? = some (b, n) → (Sym.ptr r 0).eval env = b :=
@@ -245,7 +245,7 @@ theorem entry_words (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     · rw [hreg (r := 5) rfl, hv, Nat.zero_add]
       exact bytes_of_usizeAt h8 i hi
     · obtain rfl : i = 0 := by omega
-      rw [hreg (r := 6) rfl, hv, Nat.zero_add, WordAt.byte hh (by decide)]
+      rw [hreg (r := 6) rfl, hl, Nat.zero_add, WordAt.byte hh (by decide)]
       exact congrArg some (high_byte high)
   · have hcon := h.2.2.2.2.2.2.2.2.2.2
     simp only [labW, List.mem_append] at hw
@@ -293,14 +293,14 @@ theorem and31_toNat (x : BitVec 64) :
 theorem entry_at (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hC : Ctx 640 S [] σ0 m0) {c : Nat} (hcell : cell = c)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (g0 m0 cp high.toNat val inOdd fill) m0) :
-    AtL k S σ0 m0 (entry c) P (g0 m0 cp high.toNat val inOdd fill) ⟨m0, Host.addrOf k⟩ := by
+    AtL k S σ0 m0 (entry c high) P (g0 m0 cp high.toNat val inOdd fill) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
   set g := g0 m0 cp high.toNat val inOdd fill with hg
-  set env := (entry c).env g m0 (Host.addrOf (k + (entry c).ret)).toBitVec with henv
+  set env := (entry c high).env g m0 (Host.addrOf (k + (entry c high).ret)).toBitVec with henv
   have hreg : ∀ {r : Nat} {b : BitVec 64} {n : Nat},
       ((frB 640 m0, 648) :: capRegs m0 cp ++ labRegs)[r]? = some (b, n) → env.base r = b := fun hr =>
-    Env.base_eq (env := env) (n := _) (by show ((entry c).toCut.regions _)[_]? = _; rw [entry_regs]; exact hr)
+    Env.base_eq (env := env) (n := _) (by show ((entry c high).toCut.regions _)[_]? = _; rw [entry_regs]; exact hr)
   have hb17 : g 17 + BitVec.ofNat 64 640 = rspOf m0 := by rw [hg, g0_17]; exact BitVec.sub_add_cancel _ _
   have hfix : Fixed m0 640 g :=
     ⟨fun r => g0_reg r, by rw [hg, g0, gE_low (by decide), entryG_low (by decide)]; rfl, hb17⟩
@@ -347,12 +347,8 @@ theorem entry_at (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     rw [BitVec.sub_eq_add_neg, BitVec.add_assoc, show -BitVec.ofNat 64 640 + BitVec.ofNat 64 648 = BitVec.ofNat 64 8 by
       decide]
   · -- the bounds
-    simp only [entry, Cut2.entry, bd0, List.mem_cons, List.mem_append, List.mem_map, List.mem_range,
-      List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | ⟨j, hj, rfl⟩
-    · show (g 41).toNat < 256
-      rw [show g 41 = BitVec.ofNat 64 high.toNat by rw [hg]; simp [gE]]
-      cases high <;> decide
+    simp only [entry, Cut2.entry, bd0, List.mem_map, List.mem_range] at hp
+    obtain ⟨j, hj, rfl⟩ := hp
     · show (BinOp.apply .and .W64 (env.base (9 + j) + BitVec.ofInt 64 0) (BitVec.ofNat 64 31)).toNat < 1
       have hjl : j < lcpi.length := hj
       have hq := List.getElem_mem hjl
@@ -369,7 +365,7 @@ theorem entry_at (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
       rw [and31_toNat, hreg hlab, BitVec.ofInt_ofNat, BitVec.add_zero]
       exact Nat.lt_one_iff.mpr hal
   · -- the regions are not outer memory
-    rw [show (entry c).toCut.regions g = _ from entry_regs] at hr
+    rw [show (entry c high).toCut.regions g = _ from entry_regs] at hr
     match r, hr with
     | 0, hr =>
       cases hr

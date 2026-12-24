@@ -58,22 +58,23 @@ def litsW (r : Nat) (xs : List Nat) : List Write := xs.zipIdx.map fun (x, i) => 
 def labW : List Write :=
   gotWords 6 ["malloc"] ++ litsW 8 [1, 0, 0] ++ (lcpi.zipIdx.flatMap fun (q, j) => litsW (9 + j) q.2)
 
-/-- The closure's words (its captures' addresses) and the captures' words, `cell` the literal `c`. -/
-def capW (c : Nat) : List Write :=
+/-- The closure's words (its captures' addresses) and the captures' words, `cell` the literal `c`, `high` the
+literal `h`. -/
+def capW (c : Nat) (h : Bool) : List Write :=
   [⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 5 0⟩,
-    ⟨2, 0, 8, .lit c⟩, ⟨3, 0, 8, .var 42⟩, ⟨4, 0, 8, .var 43⟩, ⟨5, 0, 8, .var 44⟩, ⟨6, 0, 1, .var 41⟩]
+    ⟨2, 0, 8, .lit c⟩, ⟨3, 0, 8, .var 42⟩, ⟨4, 0, 8, .var 43⟩, ⟨5, 0, 8, .var 44⟩, ⟨6, 0, 1, .lit h.toNat⟩]
 
 /-- The read-only regions: the closure, the captures, `high`, the label regions. -/
 def roR : List Nat := (List.range 20).map (· + 1)
 
-/-- `high` a byte, the twelve constants 32-byte aligned. -/
-def bd0 : List (Sym × Nat) := [(.var 41, 256)] ++ (List.range 12).map fun j => alignFactAt (9 + j) 0 32
+/-- The twelve constants 32-byte aligned. -/
+def bd0 : List (Sym × Nat) := (List.range 12).map fun j => alignFactAt (9 + j) 0 32
 
-/-- The entry for `cell = c`: the frame, the closure, the captures, `high` (the byte past the frame, which the
-code reads at `624(%rsp)`, as an alias), the label regions. One entry cut per cell makes the table's index a
-literal. -/
-def entry (c : Nat) : Cut2 :=
-  { Cut2.entry 640 [(37, 32), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] labs (capW c ++ labW) 0 roR bd0 with
+/-- The entry for `cell = c` and `high = h`: the frame, the closure, the captures, `high` (the byte past the frame,
+which the code reads at `624(%rsp)`, as an alias), the label regions. One entry cut per cell and `high` makes the
+table's index and the `value_column` arguments literals. -/
+def entry (c : Nat) (h : Bool) : Cut2 :=
+  { Cut2.entry 640 [(37, 32), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] labs (capW c h ++ labW) 0 roR bd0 with
     regs := allRegs.map fun r => (r, if r == .rsp then .ptr 0 640 else if r == .rsi then .ptr 1 (-8) else .var r.idx)
     aliases := [(.ptr 0 648, 6, 0)] }
 
@@ -101,6 +102,9 @@ def rs0 : List (Nat × Nat) :=
 tag and value (R13, R14). -/
 def regsK : List (Reg64 × Sym) := [(.rbx, .var 5), (.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r13, .var 8), (.r14, .var 9)]
 
+/-- The registers the code keeps across `layout_limb` and the `add`s: the result (RBX), the closure (RBP). -/
+def regsL : List (Reg64 × Sym) := [(.rbx, .var 5), (.rbp, .ptr 1 (-8))]
+
 /-- A cut at `pc` with RSP the frame's `sp`, the registers `regs`, the words `words` besides the pushes', the
 captures' and the label regions', the blocks `bl` (base ghost, bytes; regions from 21 on, born); its walk's call
 returns to `ret`. -/
@@ -115,7 +119,6 @@ def mk (pc ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (bl : Li
   born := bl.zipIdx.map fun (_, j) => 21 + j
   labels := labsAt
   ro := roR
-  bounds := bd0
 
 /-- `e`'s tag saved at the frame's 32. -/
 def eW : List Write := [⟨0, 32, 8, .var 3⟩]
@@ -148,18 +151,18 @@ def cN2 : Cut2 :=
 
 /-- Before `layout_limb`, the term built (`t`: RAX `1`, the term a record at the frame's 64) or not (RAX `0`);
 `layout_limb` returns to 130. -/
-def cT (t : Bool) : Cut2 := mk 115 130 (regsK ++ [(.rax, .lit t.toNat), (.rdx, .var 3)]) eW
+def cT (t : Bool) : Cut2 := mk 115 130 (regsK ++ [(.rax, .lit t.toNat), (.rdx, .var 3)]) []
 
 /-- After `layout_limb`, RSP the frame's 8: its result at the frame's 128; the term's tag at the frame's 56 (`t`).
 The first `add` returns to 148, the last to 162. -/
 def cL (t : Bool) : Cut2 :=
-  mk 130 (if t then 148 else 162) regsK (eW ++ [⟨0, 56, 8, .lit t.toNat⟩]) (sp := 8)
+  mk 130 (if t then 148 else 162) regsL [⟨0, 56, 8, .lit t.toNat⟩] (sp := 8)
 
 /-- After the first `add`, the sum at the frame's 152; the last `add` returns to 162. -/
-def cA : Cut2 := mk 148 162 regsK eW
+def cA : Cut2 := mk 148 162 regsL []
 
 /-- After the last `add`. -/
-def cX : Cut2 := mk 162 0 regsK []
+def cX : Cut2 := mk 162 0 regsL []
 
 end
 
