@@ -7,6 +7,8 @@ public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public import ProverAsm.Prove.Exec.Frame
+public meta import ProverAsm.Prove.Exec.Frame
 
 /-!
 # `cpu::prove_execution`'s entry and its unconstrained reads' exit: the cuts (B2.7, piece G0)
@@ -39,14 +41,12 @@ index, `23` the pages' count.
 namespace ProverAsm.Prove.Exec.G0
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Prove.Exec (frameSize)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 set_option Elab.async false
 
 @[expose] public section
-
-/-- The frame's size: the callees' return slot, the 2888-byte frame and the six pushes. -/
-abbrev frameSize : Nat := 2944
 
 /-- The jumps G0's walks take (`jumpTable code` restricted to directives `0` to `117`). -/
 def jt : List (Nat × Nat) :=
@@ -72,7 +72,7 @@ def entry : Cut2 :=
 /-- A cut past the prologue: the regions (and `extra`), `free`'s GOT slot a label region, the pushed registers,
 the return address and the GOT slot's word, `execW`. -/
 def mk (i : Nat) (regs : List (Reg64 × Sym)) (dirty : List (Nat × Nat × Nat)) (ret : Nat := 0)
-    (extra : List (Nat × Nat) := []) (aliases : List (Sym × Nat × Int) := []) : Cut2 where
+    (extra : List (Nat × Nat) := []) (aliases : List (Sym × Nat × Int) := []) (born : List Nat := []) : Cut2 where
   i := i
   ret := ret
   rs := [(17, frameSize + 8), (Reg64.rdi.idx, 296), (Reg64.rdx.idx, 296), (Reg64.rcx.idx, 24), (18, 8)] ++ extra
@@ -82,6 +82,7 @@ def mk (i : Nat) (regs : List (Reg64 × Sym)) (dirty : List (Nat × Nat × Nat))
   labels := [(gotLabel "free", 4)]
   ro := [4]
   aliases := aliases
+  born := born
 
 /-- The frame below the return address: the locals and the pushes. -/
 def dFrame : List (Nat × Nat × Nat) := [(0, 0, 2944)]
@@ -105,7 +106,7 @@ def loopR : List (Reg64 × Sym) :=
 
 /-- **The pages' loop** (`.LBB325_5`, 36): region 5 the page's word at RBX + 8 R12; `free` returns to 40. -/
 def c36 : Cut2 :=
-  mk 36 loopR dRes (ret := 40) (extra := [(24, 8)])
+  mk 36 loopR dRes (ret := 40) (extra := [(24, 8)]) (born := [5])
     (aliases := [(.bin .add .W64 (.var 21) (.bin .mul .W64 (.var 22) (.lit 8)), 5, 0)])
 
 /-- **After a page's `free`** (40), R12 the next index; the end goes on to `free` the pages' buffer (back at

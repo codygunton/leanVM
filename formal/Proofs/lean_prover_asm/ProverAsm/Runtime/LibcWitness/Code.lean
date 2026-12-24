@@ -12,7 +12,7 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
 - `memmove`: a byte loop, forward when the destination is below the source, backward when above;
 - `bcmp`: a byte loop, `0` in EAX when the two strings are equal, `1` at the first difference;
 - `syscall`, `log10` and `__cxa_thread_atexit_impl`: `ret` (the last records no destructor: the
-  witness never ends a thread);
+  witness never ends a thread); `hashmap_random_keys`: `ret`, its keys whatever RAX and RDX hold;
 - `__tls_get_addr`: RAX is `tlsBase` plus the `tls_index`'s offset; its procedure linkage table
   entry `__tls_get_addr@PLT`, at its own address, jumps through its GOT slot;
 - `Once::call`: the word `0` returns; else the word set to `0` and a tail call of the closure;
@@ -379,6 +379,11 @@ def cxa : List Directive := ⸨prog|
 __cxa_thread_atexit_impl:
   retq ⸩
 
+/-- `hashmap_random_keys`: `ret`, the keys whatever RAX and RDX hold. -/
+def hrk : List Directive := ⸨prog|
+_RNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux19hashmap_random_keys:
+  retq ⸩
+
 /-! ## `Once::call` -/
 
 /-- `Once::call(once, data, vtable)`: the word `0` returns at once; else the word set to `0` and a
@@ -416,7 +421,7 @@ abort:
 /-- The blocks, in program order. -/
 def blocks : List (List Directive) :=
   [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, dr3, dr4, cxa,
-    oc0, oc1, oc2, dr3, oc4, tlsp, ab]
+    oc0, oc1, oc2, dr3, oc4, tlsp, ab, hrk]
 
 /-- The witness's C library: every routine but `memcpy` and `memset`. -/
 def libc : List Directive := blocks.flatten

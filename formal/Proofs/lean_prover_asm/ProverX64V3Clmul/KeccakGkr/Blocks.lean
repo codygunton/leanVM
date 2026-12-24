@@ -132,8 +132,8 @@ theorem reg_kept [Kraken.Labels] {env : Env} {S0 S' : SState} {m m' : MachineDat
   exact Match.reg_eq hm hm' hv (h.trans hv)
 
 /-- **A block that calls `free` on a live block**: its only write the call's return address, RDI the
-block. -/
-theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
+block; the hole left alone (`HoleKept`). -/
+theorem block_call_free_hole (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
     {bc : List Directive} {kc : Nat} {st : MachineState} {σ : RtState} {r d : Sym}
     {buf : BitVec 64} {n : Nat} {R : MachineState → Prop}
     (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call "free")) (hwf : env.WF)
@@ -147,7 +147,7 @@ theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S
     (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
       Saved st.data st3.data → st3.data.df = false →
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
-      σ'.live = σ.live.erase (buf, n) → Eventually (step1 Host.exe) R st3) :
+      σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st := by
   refine df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call "free") (Host.addrOf (kc + bc.length)) st') hk hx hwf (fun _ _ ↦ hret) hpc
@@ -171,10 +171,15 @@ theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S
       rw [inRange_num (toNat_sub_of_le (by omega)) (by omega)] at hq
       rw [scratchRet_iff h1 h2]
       omega
-  refine free_call (n := n) hfree hpc2.1 hpre2 (hdf2.trans hdf) (by rw [hrdi2]; exact hl)
-    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3 σ' (by rw [hpc3, hpc2.2])
+  have hk2 : HoleKept st.data st2.data := HoleKept.of_sameOutside hso fun q hq ↦
+    stackOk_mapped hpre.1 (by
+      rw [inRange_num (toNat_sub_of_le (by omega)) (by omega)] at hq
+      rw [scratchRet_iff h1 h2]
+      omega)
+  refine free_call_hole (n := n) hfree hpc2.1 hpre2 (hdf2.trans hdf) (by rw [hrdi2]; exact hl)
+    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 hk3 ↦ cont st3 σ' (by rw [hpc3, hpc2.2])
       (by rw [hrsp3, hrsp2]; exact BitVec.sub_add_cancel _ _) (hsv.trans hsv3) hdf3
-      ((hf1.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (by rw [hl3, hrdi2])
+      ((hf1.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (by rw [hl3, hrdi2]) (hk2.trans hk3)
   · have e2 : (rspOf st2.data).toNat = (rspOf st.data).toNat - 8 := by
       rw [hrsp2, toNat_sub_of_le (by omega)]
     rcases hq with hq | hq
@@ -187,6 +192,26 @@ theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S
   · rcases hq with hq | hq
     · exact hq.elim
     · rwa [hrdi2] at hq
+
+/-- **A block that calls `free` on a live block**: `block_call_free_hole` without the hole. -/
+theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
+    {bc : List Directive} {kc : Nat} {st : MachineState} {σ : RtState} {r d : Sym}
+    {buf : BitVec 64} {n : Nat} {R : MachineState → Prop}
+    (hk : bc.IsInfixAt Host.prog kc) (hx : exec bc S0 = some (S', .call "free")) (hwf : env.WF)
+    (hret : env.ret = (Host.addrOf (kc + bc.length)).toBitVec) (hm : Match env S0 st.data)
+    (hd : st.data.dmem = env.mem0) (hrsp : S'.reg .rsp = some r)
+    (hr : r.eval env = rspOf st.data - 8#64)
+    (hw : ∀ a, Written env S' a → InRange (rspOf st.data - 8#64) 8 a)
+    (hkeep : keeps S0 S' = true) (hrdi : S'.reg .rdi = some d) (hdv : d.eval env = buf)
+    (hpc : st.pc = Host.addrOf kc) (hpre : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
+    (hl : (buf, n) ∈ σ.live)
+    (cont : ∀ st3 σ', st3.pc = Host.addrOf (kc + bc.length) → rspOf st3.data = rspOf st.data →
+      Saved st.data st3.data → st3.data.df = false →
+      Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
+      σ'.live = σ.live.erase (buf, n) → Eventually (step1 Host.exe) R st3) :
+    Eventually (step1 Host.exe) R st :=
+  block_call_free_hole hdk hfree hk hx hwf hret hm hd hrsp hr hw hkeep hrdi hdv hpc hpre hdf hl
+    fun st3 σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st3 σ' h1 h2 h3 h4 h5 h6
 
 end
 

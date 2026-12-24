@@ -21,7 +21,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -34,7 +35,7 @@ structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) 
   he : EntryHyp c x R
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
   hstart : StartSpec PR c.rt c.S (fun _ ↦ False)
-  hcpu : CpuProveSpec PR C c.rt c.S x
+  hcpu : CpuCall PR C c x
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S
   hmemcpy : MemcpySpec c.S
