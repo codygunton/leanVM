@@ -457,10 +457,9 @@ def x64GotEvidenceOk (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLay
   | .ok () => true
   | .error _ => false
 
-/-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
-def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
-    Except String Unit := do
-  let elf ← NativeRustc.Binary.Elf64.parse elfBytes
+/-- Check the ELF header's machine, the `PT_LOAD` segments, a non-executable stack, and that no
+symbol of `spec.hiddenSyms` is exported. -/
+def x64HeaderCheck (spec : X64ElfSpec) (elf : File) : Except String Unit := do
   if elf.ehdr.eMachine != EM_X86_64 then
     throw s!"expected EM_X86_64 (0x3E), got {hexNat elf.ehdr.eMachine.toNat}"
   if !elf.loadSegmentsDisjoint then
@@ -470,21 +469,41 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
   for sym in spec.hiddenSyms do
     if !elf.notExportedInDynsym sym then
       throw s!"symbol `{sym}` is exported in .dynsym"
+
+/-- Check the code function `name` with program `prog` at `vaddr`: aligned, in a `PF_X && !PF_W`
+segment, untouched by dynamic relocations, and its bytes decoded and matched to `prog`
+(`matchX64Program`, under the labels `lookupLabel`) with exactly the instruction sizes
+`expectedSzs`. -/
+def x64CodeSecCheck (spec : X64ElfSpec) (elf : File) (lookupLabel : Label → Option Nat)
+    (name : String) (prog : Program) (vaddr : Nat) (expectedSzs : List Nat) : Except String Unit := do
+  let totalSize := expectedSzs.foldl (· + ·) 0
+  if vaddr % functionAlign != 0 then
+    throw s!"code section `{name}` at {hexNat vaddr} is not {functionAlign}-byte aligned"
+  if !elf.isExecNonWritable vaddr totalSize then
+    throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) is not PF_X && !PF_W"
+  if !elf.noRelasInRange vaddr totalSize then
+    throw s!"dynamic relocation overlaps verified code section `{name}` at {hexNat vaddr}"
+  let some slice := elf.vaddrToSlice vaddr totalSize
+    | throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) not in any PT_LOAD segment"
+  let decodedSzs ← matchX64Program slice vaddr prog lookupLabel spec.allowExt
+  if decodedSzs != expectedSzs then
+    throw s!"instruction-size mismatch in `{name}` at {hexNat vaddr}"
+
+/-- Check each code function of `spec` at its address in `lay`, with its instruction sizes in `lay`
+(`x64CodeSecCheck`). -/
+def x64CodeSecsCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout)
+    (lookupLabel : Label → Option Nat) : Except String Unit := do
+  for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
+    x64CodeSecCheck spec elf lookupLabel name prog vaddr expectedSzs
+
+/-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
+def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
+    Except String Unit := do
+  let elf ← NativeRustc.Binary.Elf64.parse elfBytes
+  x64HeaderCheck spec elf
   let labels := lay.labelTable spec ++ (← x64PltTable spec elf)
   let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
-  for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
-    let totalSize := expectedSzs.foldl (· + ·) 0
-    if vaddr % functionAlign != 0 then
-      throw s!"code section `{name}` at {hexNat vaddr} is not {functionAlign}-byte aligned"
-    if !elf.isExecNonWritable vaddr totalSize then
-      throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) is not PF_X && !PF_W"
-    if !elf.noRelasInRange vaddr totalSize then
-      throw s!"dynamic relocation overlaps verified code section `{name}` at {hexNat vaddr}"
-    let some slice := elf.vaddrToSlice vaddr totalSize
-      | throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) not in any PT_LOAD segment"
-    let decodedSzs ← matchX64Program slice vaddr prog lookupLabel spec.allowExt
-    if decodedSzs != expectedSzs then
-      throw s!"instruction-size mismatch in `{name}` at {hexNat vaddr}"
+  x64CodeSecsCheck spec elf lay lookupLabel
   if spec.checkExtTargets then
     x64ExtEdgesCheck spec elf lay
   for ((lbl, expectedBytes), vaddr) in spec.rodataSecs.zip lay.rodataAddrs do

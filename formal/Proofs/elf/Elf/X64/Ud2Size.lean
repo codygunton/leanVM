@@ -4,12 +4,17 @@ public import Elf.X64.Linear
 public import Bridge.Elf.X64.Ud2
 
 /-!
-# The size of a `ud2` in an accepted layout (DecoderUd2 part 2, in progress)
+# The size of a `ud2` in an accepted layout (DecoderUd2 part 2)
 
-`matchGo_ud2`: the sizes that `matchX64Program` returns give each `ud2` directive of the program the
-size 2 under `instrSizeList` (from `decodeX64Instr_ud2` and `x64InstrMatches_ud2`). The size at the
-actual verified placement (`verifyX64Elf_ud2Size`) also needs that an accepted ELF's
-`matchX64Program` returned the layout's sizes; that step is not here yet.
+- `matchGo_ud2`, `matchX64Program_ud2`: the sizes that `matchX64Program` returns give each `ud2`
+  directive of the program the size 2 under `instrSizeList` (from `decodeX64Instr_ud2` and
+  `x64InstrMatches_ud2`).
+- `verifyX64Elf_ud2Size`: if `verifyX64Elf` accepts an ELF, the `Host` that `mkX64Host` builds
+  places each code function at some `k` with the addresses of `X64ElfLayout.structuralOk_addrOf`,
+  and each `ud2` directive `j` of the function ends 2 bytes after it starts:
+  `Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2`. The proof reads the code check
+  `x64CodeSecsCheck` of `verifyX64ElfBytes`: each function's bytes matched its program with exactly
+  the layout's sizes.
 -/
 
 namespace NativeRustcX64.BinaryBridge
@@ -39,7 +44,7 @@ theorem matchGo_ud2 (bytes : ByteArray) (vaddr : Nat) (lk : _root_.Label → Opt
     ∀ (ds : _root_.Program) (off idx : Nat) (acc res : List Nat),
       matchX64Program.go bytes vaddr lk ae off idx acc ds = .ok res →
       ∃ tail, res = acc.reverse ++ tail ∧
-        ∀ j : Nat, ds[j]? = some (Directive.instr (Instr.regular .W64 .W64 Operation.ud2) : _root_.Directive) →
+        ∀ j : Nat, ds[j]? = some (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive) →
           (instrSizeList ds tail)[j]? = some 2
   | [], off, idx, acc, res, h => by
     rw [matchX64Program.go.eq_def] at h
@@ -96,6 +101,129 @@ theorem matchGo_ud2 (bytes : ByteArray) (vaddr : Nat) (lk : _root_.Label → Opt
             rfl
           | succ j => simpa using hq j (by simpa using hj)
     · cases h
+
+/-- The sizes that `matchX64Program` returns give each `ud2` of the program the size 2. -/
+theorem matchX64Program_ud2 {bytes : ByteArray} {vaddr : Nat} {prog : _root_.Program}
+    {lk : _root_.Label → Option Nat} {ae : _root_.Label → Bool} {szs : List Nat}
+    (h : matchX64Program bytes vaddr prog lk ae = .ok szs) {j : Nat}
+    (hj : prog[j]? = some (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive)) :
+    (instrSizeList prog szs)[j]? = some 2 := by
+  obtain ⟨tail, hres, hq⟩ := matchGo_ud2 bytes vaddr lk ae prog 0 0 [] szs h
+  simp only [List.reverse_nil, List.nil_append] at hres
+  subst hres
+  exact hq j hj
+
+/-- A checked code function's bytes match its program with exactly its sizes in the layout. -/
+theorem x64CodeSecCheck_match {spec : X64ElfSpec} {elf : File} {lk : _root_.Label → Option Nat}
+    {name : String} {prog : _root_.Program} {vaddr : Nat} {szs : List Nat}
+    (h : x64CodeSecCheck spec elf lk name prog vaddr szs = .ok ()) :
+    ∃ slice, matchX64Program slice vaddr prog lk spec.allowExt = .ok szs := by
+  unfold x64CodeSecCheck at h
+  simp only at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · next slice _ =>
+    obtain ⟨dec, hm, h⟩ := bind_ok h
+    refine ⟨slice, ?_⟩
+    rw [hm]
+    split at h
+    · cases h
+    · next hne =>
+      simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hne
+      rw [hne]
+  · cases h
+
+/-- Each code function of an accepted ELF passes `x64CodeSecCheck`. -/
+theorem x64CodeSecsCheck_ok {spec : X64ElfSpec} {elf : File} {lay : X64ElfLayout}
+    {lk : _root_.Label → Option Nat} (h : x64CodeSecsCheck spec elf lay lk = .ok ()) :
+    ∀ x ∈ (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes,
+      x64CodeSecCheck spec elf lk x.1.1.1 x.1.1.2 x.1.2 x.2 = .ok () := by
+  unfold x64CodeSecsCheck at h
+  obtain ⟨u, h, -⟩ := bind_ok h
+  generalize (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes = xs at h ⊢
+  induction xs generalizing u with
+  | nil => simp
+  | cons x xs ih =>
+    obtain ⟨⟨⟨name, prog⟩, vaddr⟩, szs⟩ := x
+    simp only [List.forIn_cons] at h
+    obtain ⟨r, hx, h⟩ := bind_ok h
+    obtain ⟨_, hr, hy⟩ := bind_ok hx
+    simp only [pure, Except.pure, Except.ok.injEq] at hy
+    subst hy
+    intro y hy
+    rcases List.mem_cons.mp hy with rfl | hy
+    · exact hr
+    · exact ih u h y hy
+
+/-- An accepted ELF passes the code check under some ELF and label table. -/
+theorem verifyX64ElfBytes_codeSecs {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (h : verifyX64ElfBytes spec elfBytes lay = .ok ()) :
+    ∃ elf lk, x64CodeSecsCheck spec elf lay lk = .ok () := by
+  unfold verifyX64ElfBytes at h
+  obtain ⟨elf, -, h⟩ := bind_ok h
+  obtain ⟨_, -, h⟩ := bind_ok h
+  obtain ⟨_, -, h⟩ := bind_ok h
+  obtain ⟨_, hc, -⟩ := bind_ok h
+  exact ⟨elf, _, hc⟩
+
+private theorem codeOffset_succ (F : _root_.Program) (szs : List Nat) {j n : Nat} (hj : j < F.length)
+    (hn : (instrSizeList F szs)[j]? = some n) :
+    codeOffset F szs (j + 1) = codeOffset F szs j + directiveBytes F[j] n := by
+  unfold codeOffset
+  rw [List.take_add_one, List.sum_append, List.getElem?_zipWith, List.getElem?_eq_getElem hj, hn]
+  simp
+
+private theorem ofNat_add_two (a : Nat) : Int64.ofNat (a + 2) = Int64.ofNat a + 2 := by
+  apply Int64.toBitVec_inj.mp
+  change BitVec.ofNat 64 (a + 2) = BitVec.ofNat 64 a + BitVec.ofNat 64 2
+  rw [← BitVec.ofNat_add]
+
+/-- **A `ud2` of an accepted ELF takes 2 bytes at its verified placement.** If `verifyX64Elf`
+accepts the ELF, the `Host` that `mkX64Host` builds places code function `i` at some `k`
+(`Placed`), with its directive `j` at the address of `X64ElfLayout.structuralOk_addrOf`, and each
+`ud2` directive `j` of the function ends 2 bytes after it starts. -/
+theorem verifyX64Elf_ud2Size {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) {i : Nat} (hi : i < spec.codeFns.length) :
+    letI : Host := mkX64Host spec lay (verifyX64Elf_structuralOk hok)
+    ∃ k, Placed spec.codeFns[i].2 k ∧
+      (∀ j ≤ spec.codeFns[i].2.length, Host.addrOf (k + j) =
+        Int64.ofNat (lay.codeAddrs.getD i 0 + codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) j)) ∧
+      ∀ j, spec.codeFns[i].2[j]? =
+          some (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive) →
+        Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2 := by
+  have hst := verifyX64Elf_structuralOk hok
+  letI : Host := mkX64Host spec lay hst
+  obtain ⟨k, hP, haddr⟩ := X64ElfLayout.structuralOk_addrOf spec lay hst hi
+  refine ⟨k, hP, haddr, fun j hj => ?_⟩
+  have hst' := hst
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
+  obtain ⟨⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hst'
+  have hjF : j < spec.codeFns[i].2.length := by
+    rcases Nat.lt_or_ge j spec.codeFns[i].2.length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none h] at hj
+      cases hj
+  have hiZ : i < ((spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes).length := by
+    simp [hlenC, hlenS, hi]
+  obtain ⟨elf, lk, hcs⟩ := verifyX64ElfBytes_codeSecs (verifyX64Elf_bytes hok)
+  have hsec := x64CodeSecsCheck_ok hcs _ (List.getElem_mem hiZ)
+  obtain ⟨slice, hm⟩ := x64CodeSecCheck_match hsec
+  simp only [List.getElem_zip] at hm
+  have h2 := matchX64Program_ud2 hm hj
+  have hgetS : lay.instrSizes.getD i [] = lay.instrSizes[i] := by
+    simp [List.getD, show i < lay.instrSizes.length by omega]
+  have hd : spec.codeFns[i].2[j] = Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) := by
+    rw [List.getElem?_eq_getElem hjF, Option.some.injEq] at hj
+    exact hj
+  rw [Nat.add_assoc, haddr (j + 1) hjF, haddr j (Nat.le_of_lt hjF), hgetS, codeOffset_succ _ _ hjF h2, hd,
+    show directiveBytes (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive) 2 = 2
+      from rfl, ← Nat.add_assoc]
+  exact ofNat_add_two _
 
 end
 
