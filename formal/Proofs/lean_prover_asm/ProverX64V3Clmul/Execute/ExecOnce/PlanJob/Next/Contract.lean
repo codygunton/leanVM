@@ -147,9 +147,10 @@ def nextObjs (it : BitVec 64) (a : NumHdr) : List Region :=
 /-- **`next`'s precondition**, with `S` bytes of stack for its callees below its frame: the runtime
 at `σ`; the iterator at RDI at `p` over the lists `ls` (`ListsAt`); the state `(names, printing)`
 in `h` (`NumAt`), its names among the hints' names `R`, fewer than `2 ^ 32` with the hints left;
-the constants; the caller's objects, the blocks, the stack and the constants apart, the objects
+the pops below `2 ^ 64` with the hints left; the constants; the caller's objects, the blocks, the
+stack and the constants apart, the objects
 and the constants none of the runtime's or a GOT slot's; what the function reads (`R`, `rd`)
-apart from all it writes and none of the runtime's. -/
+apart from all it writes (the objects and the blocks) and none of the runtime's. -/
 structure NextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R rd : BitVec 64 → Prop)
     (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (a : NumHdr) (p : IterPos)
     (h : NumHeap) (names : List (String × Nat)) (printing : Bool) (m : MachineData) : Prop where
@@ -160,6 +161,9 @@ structure NextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R rd 
   lists : ListsAt m.dmem e ls hp
   num : NumAt R σ m.dmem a h names printing
   fits : names.length + (p.rem ls).length < 2 ^ 32
+  /-- Each name's pops, with one more per hint left, below `2 ^ 64`: the found path's 8-byte
+  increment of a name's pops never wraps to `0`. -/
+  pops : ∀ x ∈ names, x.2 + (p.rem ls).length < 2 ^ 64
   pools : HashTable.PoolsAt m.dmem nextPools
   apart : Disjoint (stackRegion m (S + nextFrame) :: nextObjs (reg m .rdi) a ++ h.hn.block 24 ++
     HashTable.regions 24 h.ctrl h.t.mask ++ HashTable.poolRegions nextPools)
@@ -174,8 +178,7 @@ structure NextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R rd 
   hints : ∀ i (hi : i < ls.length), ReadsIn rd (hp i) (40 * ls[i].1.length) ∧
     ReadsIn rd (listAddr e i) 32
   rdOk : ∀ q, rd q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (S + nextFrame) q ∧
-    ¬ InRegions (nextObjs (reg m .rdi) a ++ h.hn.block 24 ++ HashTable.regions 24 h.ctrl h.t.mask ++
-      HashTable.poolRegions nextPools) q
+    ¬ InRegions (nextObjs (reg m .rdi) a ++ h.hn.block 24 ++ HashTable.block 24 h.ctrl h.t.mask) q
 
 /-- One hint's numbering: the names and the flag after it, and its stream's number. -/
 def numberOne (names : List (String × Nat)) (printing : Bool) (x : RHint) :
