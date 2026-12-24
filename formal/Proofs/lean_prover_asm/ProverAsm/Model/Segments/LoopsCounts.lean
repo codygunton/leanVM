@@ -243,7 +243,8 @@ private theorem bc_chain {f g h : Nat → Nat} {E1 E2 : List Trace.Emit}
   simp only [esBc, List.countP_append]
   omega
 
-/-- **The run with segments pushes the serial run's rows**, with their counts. From a state the
+/-- **The run with segments pushes the serial run's rows**, with their counts, and its rows'
+emits are the run's emits (`LoopsEmits`). From a state the
 statement's run tracks, with nothing past `used` and serial counts and links (`SerialOk`), where
 the statement's run succeeds, the rows of a run with segments that returns `y`, as `finish` leaves
 them, are the serial run's: `Trace.countRows` of its emits from the start's counts. -/
@@ -254,14 +255,16 @@ theorem loopsRows_eq (prog : LeanIsaProgram) {threads : Nat} {s y : WalkState T}
       rows = countRows (walkEmits plan prog .never s.2.2 s.1 s.2.1) s.1.cnt
         s.2.1.bytecodeCount ∧
       y.2.1.bytecodeCount =
-        fun i ↦ s.2.1.bytecodeCount i + esBc (walkEmits plan prog .never s.2.2 s.1 s.2.1) i := by
+        (fun i ↦ s.2.1.bytecodeCount i + esBc (walkEmits plan prog .never s.2.2 s.1 s.2.1) i) ∧
+      LoopsEmits plan prog threads s y (rows.map (·.emit)) := by
   have hsz' : plan.prog.size ≤ maxIndex := le_trans hsz (Nat.pow_le_pow_right (by decide) (by decide))
   induction h with
   | done hw hrs =>
     intro _ _ hc _ _
     obtain ⟨h1, h2⟩ := walkRows_count hsz hrs hc.1
+    have he := LoopsEmits.done (threads := threads) hw h1
     rw [walkRows_halt hw h1]
-    exact ⟨h2, walk_bc hsz hw hrs hc.1⟩
+    exact ⟨h2, walk_bc hsz hw hrs hc.1, he⟩
   | brk hw hrs hq hrs' =>
     intro σ hσ hc _ _
     have hq' := prep_serial hq
@@ -269,8 +272,10 @@ theorem loopsRows_eq (prog : LeanIsaProgram) {threads : Nat} {s y : WalkState T}
     obtain ⟨h1, h2, h3, h4⟩ := reachRows_count hsz (hrs.reach hw) hc.1
     have hct := walk_clean hw hc.1
     obtain ⟨h5, h6⟩ := walkRows_count hsz hrs' hct
+    have he : LoopsEmits plan prog _ _ _ _ := LoopsEmits.brk hw (walkRows_count hsz hrs hc.1).1 hq h5
+    rw [List.map_append]
     rw [reachRows_walkEmits h1, walkRows_halt hq' h5]
-    exact ⟨countRows_chain h2 h3 h4 h6, bc_chain h4 (walk_bc hsz hq' hrs' hct)⟩
+    exact ⟨countRows_chain h2 h3 h4 h6, bc_chain h4 (walk_bc hsz hq' hrs' hct), he⟩
   | @cont s t u y rs rs' rs'' hw hrs hq hrr _ ih =>
     intro σ hσ hc hok hst
     have hr : Reaches (execInterp plan) s u := hw.reaches.trans hrr.reaches
@@ -278,11 +283,13 @@ theorem loopsRows_eq (prog : LeanIsaProgram) {threads : Nat} {s y : WalkState T}
     obtain ⟨h1, h2, h3, h4⟩ := reachRows_count hsz (hrs.reach hw) hc.1
     have hct := walk_clean hw hc.1
     obtain ⟨h5, h6, h7, h8⟩ := reachRows_count hsz hrr hct
-    obtain ⟨ih1, ih2⟩ := ih hu (reaches_serialOk hr hc) hoku (reaches_steps_le' hr hst)
+    obtain ⟨ih1, ih2, ih3⟩ := ih hu (reaches_serialOk hr hc) hoku (reaches_steps_le' hr hst)
+    have he := LoopsEmits.cont hw (walkRows_count hsz hrs hc.1).1 hq h5 ih3
+    rw [List.map_append, List.map_append]
     rw [reachRows_walkEmits h1, reachRows_walkEmits h5]
-    simp only [List.append_assoc]
+    simp only [List.append_assoc] at he ⊢
     exact ⟨countRows_chain h2 h3 h4 (countRows_chain h6 h7 h8 ih1),
-      bc_chain h4 (bc_chain h8 ih2)⟩
+      bc_chain h4 (bc_chain h8 ih2), he⟩
   | @dispatch s t v w y s' p n gs rs rs' rs'' rows hw hrs hq hrr hd hrsg hsr _ ih =>
     intro σ hσ hc hok hst
     have hrv : Reaches (execInterp plan) s v := hw.reaches.trans hrr.reaches
@@ -302,16 +309,20 @@ theorem loopsRows_eq (prog : LeanIsaProgram) {threads : Nat} {s y : WalkState T}
     have hct := walk_clean hw hc.1
     obtain ⟨h5, h6, h7, h8⟩ := reachRows_count hsz hrr hct
     obtain ⟨h9, h10, h11, h12⟩ := reachRows_count hsz hrows hcv.1
-    obtain ⟨ih1, ih2⟩ := ih hwrel hcw ⟨σf, hf⟩ hstw
+    obtain ⟨ih1, ih2, ih3⟩ := ih hwrel hcw ⟨σf, hf⟩ hstw
+    obtain ⟨prs, hprs, hpe⟩ := hsr.segsRows
+    have he := LoopsEmits.dispatch hw (walkRows_count hsz hrs hc.1).1 hq h5 hd hprs ih3
     -- `w` is `t'` but for its links and Keccak steps: the same counts and run.
     have hwc : w.1.cnt = t'.1.cnt := by funext c; unfold Mem.cnt; rw [hwr.1.cells]
     have hwb : w.2.1.bytecodeCount = t'.2.1.bytecodeCount := by rw [hwr.2]
     rw [reachRows_walkEmits h1, reachRows_walkEmits h5, reachRows_walkEmits h9]
     rw [hwc, hwb, ← hcongr] at ih1
     rw [hwb, ← hcongr] at ih2
-    simp only [List.append_assoc]
+    rw [← hpe] at he
+    rw [List.map_append, List.map_append, List.map_append]
+    simp only [List.append_assoc] at he ⊢
     exact ⟨countRows_chain h2 h3 h4 (countRows_chain h6 h7 h8 (countRows_chain h10 h11 h12 ih1)),
-      bc_chain h4 (bc_chain h8 (bc_chain h12 ih2))⟩
+      bc_chain h4 (bc_chain h8 (bc_chain h12 ih2)), he⟩
 
 end
 
