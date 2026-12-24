@@ -242,13 +242,13 @@ def CountedClosurePre (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64
 runtime's memory, the stack, the counter's tree's blocks and what was unmapped (`RtPost`, the counter's tree given
 back); the result a `Vec<Form>` holding `pre ++ fc :: suf` in the blocks `sh` (a copy of each tree, the counter's
 too), the call's new live blocks, handed out of the runtime's memory or unmapped memory and pairwise apart; the
-counter's tree freed (`SwapLive`); the direction flag clear. -/
+counter's tree freed (`SwapLive`); the result not the runtime's; the direction flag clear. -/
 def CountedClosurePost (rt : Runtime) (S : Nat) (σ : RtState) (pre suf : List FormRs) (fc : FormRs)
     (tc : Option Node) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (fun a ↦ InRange (reg m .rdi) 24 a ∨ InRegions (formBlocks tc) a) m m' ∧
     FormsAt m'.dmem (reg m .rdi) (pre ++ fc :: suf) sh ∧ SwapLive σ σ' (formBlocks tc) sh.blocks ∧
     (∀ b ∈ sh.blocks, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
-    sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false
+    sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
 
