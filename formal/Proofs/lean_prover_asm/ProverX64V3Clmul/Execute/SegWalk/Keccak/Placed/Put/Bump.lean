@@ -40,6 +40,7 @@ open ProverAsm.Model.Segments (SegMem)
 open ProverAsm.Model.Execute (maxCells)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Execute.SegWalk.RowKit (trunc32)
+open LeanVM LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -80,14 +81,15 @@ theorem cntK_eq [Kraken.Labels] (env : Env) : cntK.eval env = cntS.eval env := b
   rw [Nat.mod_mod_of_dvd _ (show 2 ^ 32 ∣ 2 ^ 64 from Nat.pow_dvd_pow 2 (by decide))]
   omega
 
-theorem cntK_ok [Kraken.Labels] : CntOk cntK := fun env x hx h1 ↦
+theorem cntK_ok [Kraken.Labels] : CntOk cntK := fun env _ hx h1 ↦
   (cntK_eq env).trans (RowKit.cntS_eval hx h1)
 
 theorem countsK_eq [Kraken.Labels] (env : Env) :
     countsK.eval env = (Sym.un .trunc .W32 countsS).eval env := by
   simp only [countsK, countsS, Sym.eval, SBool.eval, cntK_eq]
+  rfl
 
-theorem countsK_ok [Kraken.Labels] : CountsOk countsK := fun env x c hx hc h1 hcl ↦
+theorem countsK_ok [Kraken.Labels] : CountsOk countsK := fun env _ _ hx hc h1 hcl ↦
   (countsK_eq env).trans (RowKit.countsS_eval hx hc h1 hcl)
 
 theorem nbK_eval [Kraken.Labels] {env : Env} {b : Nat} (h37 : env.vars 37 = BitVec.ofNat 64 b)
@@ -141,7 +143,7 @@ theorem keepL_refl (g : Nat → BitVec 64) : KeepL g g := fun _ _ ↦ rfl
 theorem KeepL.trans {g g' g'' : Nat → BitVec 64} (h : KeepL g g') (h' : KeepL g' g'') :
     KeepL g g'' := fun j hj ↦ (h' j hj).trans (h j hj)
 
-theorem keepL_gOf [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem keepL_gOf [Host] [Kraken.Labels] (σ : List (Nat × Sym))
     (hσ : loopKeys.all (fun j ↦ σ.lookup j == none) = true) {A : Cut2} {k : Nat}
     {g : Nat → BitVec 64} {d : MachineData} : KeepL g (gOf σ (A.envAt k g d)) := fun j hj ↦ by
   have h := List.all_eq_true.1 hσ j hj
@@ -149,13 +151,16 @@ theorem keepL_gOf [Kraken.Labels] {σ : List (Nat × Sym)}
   simp only [gOf, sv, h, Option.getD_none]
   rfl
 
-theorem keepL_gC [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem keepL_gC [Host] [Kraken.Labels] (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
     (hσ : loopKeys.all (fun j ↦ σ.lookup j == none && res.find? (fun q ↦ q.2 == j) == none) =
       true) {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d d' : MachineData} :
     KeepL g (gC σ res [] (A.envAt k g d) d') := fun j hj ↦ by
   have h := List.all_eq_true.1 hσ j hj
   simp only [Bool.and_eq_true, beq_iff_eq] at h
-  simp only [gC, h.2, h.1, List.find?_nil, sv, Option.getD_none]
+  obtain ⟨h1, h2⟩ := h
+  have h2' : res.find? (fun q ↦ q.2 == j) = none := by
+    revert h2; cases res.find? (fun q ↦ q.2 == j) <;> simp
+  simp only [gC, h2', h1, List.find?_nil, sv, Option.getD_none]
   rfl
 
 /-! ## The piece's context from the placed write's state -/
@@ -185,7 +190,7 @@ variable {r : RC}
 /-- **The machine after `put` is at the cut `bump`**: its registers R13 `4 j`, RBP `4 n`, R12 the
 cell; the loop's words. -/
 theorem bump_at (P : r.Loc) {t j n : Nat} {cc : Fin 8} {cp pp : BitVec 64} {hv : VecHdr}
-    (hn : n = placedCells cc) (hj : j < n) (ht : t < 2 ^ 32)
+    (hn : n = placedCells cc) (hj : j < n)
     (W : BumpW r.c cc cp pp hv j r.m.dmem)
     (r13 : reg r.m .r13 = BitVec.ofNat 64 (4 * j))
     (rbp : reg r.m .rbp = BitVec.ofNat 64 (4 * n)) (r12 : reg r.m .r12 = BitVec.ofNat 64 t) :
@@ -209,13 +214,15 @@ theorem bump_at (P : r.Loc) {t j n : Nat} {cc : Fin 8} {cp pp : BitVec 64} {hv :
   · simp only [loopRegs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · show reg r.m .r13 = r13S.eval _
-      rw [r13_eval (show (bump.envAt k _ r.m).vars 50 = _ from e50), r13]
+    · show reg r.m .r13 = r13S.eval (bump.envAt k (r.gE x) r.m)
+      rw [r13_eval (show (bump.envAt k (r.gE x) r.m).vars 50 = BitVec.ofNat 64 j from e50), r13]
     · show reg r.m .rbp = r.gE x 51
       rw [e51, rbp]
     · show reg r.m .r12 = r.gE x 30
       rw [r12]; rfl
-  · simp only [bWords, keepWords, iterWords, List.cons_append, List.nil_append, List.mem_cons,
+  · change r.m.dmem.get? ((bump.envAt k (r.gE x) r.m).base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (Sym.byteOf (w.v.eval (bump.envAt k (r.gE x) r.m)) i)
+    simp only [bWords, keepWords, iterWords, List.cons_append, List.nil_append, List.mem_cons,
       List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at hi ⊢ <;>
       rw [b0]
@@ -263,13 +270,16 @@ theorem over_tag {ac : Nat} (B : r.BLoc ac) (hp : Placed code k)
       (fun _ h hb ↦ nbK_eval h hb) ms3 (by
         show Sym.low .W32 (g1 30) = _
         obtain ⟨-, -, h30, -⟩ := hS.p
-        rw [h30]; exact low32_ofNat ac) ms4, hg1.trans (keepL_gOf (by decide))⟩)
+        rw [h30]; exact low32_ofNat ac) ms4,
+      hg1.trans (keepL_gOf [(40, .bin .add .W64 (.var 36) (.lit 1))] (by decide))⟩)
   refine hA.walk hp wO ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · obtain ⟨hm, hc, hpc⟩ := hl
     have hP := RowKit.RC.over_pend B rO hA hm hc hpc ok_overPend mo0 (by decide) (hvc := cntK_ok)
     refine hP.walk hp wPd ⟨trivial, trivial⟩ ⟨fun st2 hl ↦ ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
-    exact store _ _ ((hgx.trans (keepL_gOf (by decide))).trans (keepL_gOf (by decide)))
+    exact store _ _
+      ((hgx.trans (keepL_gOf RowKit.σPend (by decide))).trans
+        (keepL_gOf RowKit.σPendS (by decide)))
       (RowKit.RC.pend_store B rP hP hm hpc ps1)
   · obtain ⟨hm, -, hpc⟩ := hl
     refine (RowKit.RC.over_grow B hG rO hA hm hpc cg cw cc ch crd crs mo1 (by decide)
@@ -277,7 +287,9 @@ theorem over_tag {ac : Nat} (B : r.BLoc ac) (hp : Placed code k)
     rcases h2 with h2 | h2
     · refine h2.walk hp wPd2 ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ ?_, trivial⟩
       obtain ⟨hm, -, hpc⟩ := hl
-      exact store _ _ ((hgx.trans (keepL_gC (by decide))).trans (keepL_gOf (by decide)))
+      exact store _ _
+        ((hgx.trans (keepL_gC RowKit.σPend [] (by decide))).trans
+          (keepL_gOf RowKit.σPendS (by decide)))
         (RowKit.RC.pend_store B rP2 h2 hm hpc ps2)
     · exact .done _ (.inr (.inr h2))
 
@@ -295,8 +307,8 @@ theorem page_tag {ac : Nat} (B : r.BLoc ac) (hp : Placed code k) {x : Nat → Bi
   obtain ⟨hm, -, hpc⟩ := hl
   exact .done _ (.inr (.inl ⟨_, RowKit.RC.cell_tag B rC hC hm hpc ok_cellTag mc1 mc2 mc3
     (by decide) cntK_ok countsK_ok,
-    ((hgx.trans (keepL_gOf (by decide))).trans (keepL_gOf (by decide))).trans
-      (keepL_gOf (by decide))⟩))
+    (hgx.trans (keepL_gOf (RowKit.σCellOf cellOffS) (by decide))).trans
+      (keepL_gOf [(40, .load 1 64 8)] (by decide))⟩))
 
 /-- **`bump(c)`**: from the cut `bump` to a tag cut, or a stop entry; the page table's bound is
 dead, the cell's page in the table when it is own (`hpaged`). -/
@@ -326,16 +338,39 @@ theorem to_tag {ac : Nat} (B : r.BLoc ac) (hp : Placed code k) (hO : OverSpec r.
     intro S hok hu st1 hm hpc hown
     simp only [overLeafOk, Bool.and_eq_true, beq_iff_eq] at hok
     obtain ⟨⟨⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hhb⟩, hrsp1⟩, hrdi⟩, hrsi⟩ := hok
+    have hcall' : callOk2 [] [(.rax, 23)] [] bump
+        (RowKit.overOf bDirty 8106 (loopRegs ++ [(.rax, .ptr 3 0), (.r12, .var 30)]) bWords 8117)
+        3 S [(0, 0, 8), (1, 248, 256)] [(1, 0, 272)] [] = true := hcall
+    have hcov' : (RowKit.low (bump.dirty ++ [(0, 0, 8), (1, 248, 256)] ++ [(1, 0, 272)])).all
+        (covered [] (exOf [(.rax, 23)] []) bump
+          (RowKit.overOf bDirty 8106 (loopRegs ++ [(.rax, .ptr 3 0), (.r12, .var 30)]) bWords
+            8117)) = true := hcov
     refine (RowKit.RC.entry_over_of B hO (A := bump) (D := bDirty) (io := 8106)
-      (regs := loopRegs ++ [(.rax, .ptr 3 0), (.r12, .var 30)]) (ws := bWords) (ret := 8117) rfl rE
-      hA hm hpc hcall hwl hcov hhb hrsp1 hrdi hrsi h30x hu hown).bind fun st2 h2 ↦ ?_
+      (regs := loopRegs ++ [(.rax, .ptr 3 0), (.r12, .var 30)]) (ws := bWords) (ret := 8117)
+      (S := S) (st1 := st1) (x := .un .trunc .W32 (.var 30)) ?hrs ?hrsp hA ?hm ?hpc ?hcall
+      ?hwl ?hcov ?hhb ?hrsp1 ?hrdi ?hrsi ?hx ?hw ?hown).bind
+      fun st2 h2 ↦ ?_
+    case hrs => exact rfl
+    case hrsp => exact rE
+    case hm => exact hm
+    case hpc => exact hpc
+    case hcall => exact hcall'
+    case hwl => exact hwl
+    case hcov => exact hcov'
+    case hhb => exact hhb
+    case hrsp1 => exact hrsp1
+    case hrdi => exact hrdi
+    case hrsi => exact hrsi
+    case hx => exact h30x
+    case hw => exact hu
+    case hown => exact hown
     rcases h2 with h2 | h2
-    · exact over_tag B hp hG (keepL_gC (by decide)) h2
+    · exact over_tag B hp hG (keepL_gC [] [(.rax, 23)] (by decide)) h2
     · exact .done _ (.inr (.inr h2))
   have page : ∀ st1, Match E wB.S2 st1.data → st1.pc = Host.addrOf (k + pageCut.i) →
       r.s.own ac = true → ac / pageCells < r.c.n →
       Eventually (step1 Host.exe) (TagGoal k r ac x) st1 :=
-    fun st1 hm hpc hown hpg ↦ page_tag B hp (keepL_gOf (by decide))
+    fun st1 hm hpc hown hpg ↦ page_tag B hp (keepL_gOf (RowKit.σPageOf pageIdx) (by decide))
       (RowKit.RC.entry_page B pageIdx_ok (A := bump) rfl rE hA hm hpc ok_entryPage u2 hown hpg)
   have dead : r.s.own ac = true → ¬ ac / pageCells < r.c.n → False := fun h1 h2 ↦ h2 (hpaged h1)
   refine hA.walk hp wB

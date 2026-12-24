@@ -82,7 +82,7 @@ theorem ok_HE : edgeOk2 ÏƒE head ens 2 wH.S1 (limH ++ [(1, 248, 256)]) = true âˆ
 /-! ## The tag walks -/
 
 /-- A tag walk's leaf to the head or 8125: the old count's store, the next iteration's registers. -/
-def TagLeafOk (S : SState) : Bool :=
+@[expose] def TagLeafOk (S : SState) : Bool :=
   writesWithin S limG && S.reg .rax == some raxN && S.reg .rcx == some rcxN &&
     S.reg .r13 == some r13N && S.reg .rbp == some (.var 51) && S.reg .rbx == some (.ptr 1 0) &&
     S.reg .rsp == some (.ptr 0 8) && S.reg .r15 == some (.var 15)

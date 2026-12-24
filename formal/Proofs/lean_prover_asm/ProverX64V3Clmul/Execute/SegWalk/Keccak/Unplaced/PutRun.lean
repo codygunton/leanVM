@@ -59,7 +59,8 @@ def NLeafK (pa : Nat) (C : Cuts) (lf : Leaf) : Prop :=
   (lf.stop = .call overLabel C.cell.i ∧
     (∀ a b c d, Consistent (nAtomsK a b c d) lf.conds = true → ((a || b) && c) = true) ∧
     ∃ R a34, a34 = flagK R ∧
-      callOk2 [(34, a34)] [(.rax, 22)] [] C.ens C.cell 2 lf.S (limCall ++ C.nlim) climSeg [] = true ∧
+      callOk2 [(34, a34)] [(.rax, 22)] [] C.ens C.cell 2 lf.S (limCall ++ C.nlim) climSeg [] =
+        true ∧
       writesWithin lf.S (limCall ++ C.nlim) = true ∧
       (C.ens.dirty ++ (limCall ++ C.nlim) ++ climSeg).all
         (covered [(34, a34)] (exOf [(.rax, 22)] []) C.ens C.cell) = true ∧
@@ -96,7 +97,7 @@ variable [Host] {k : Nat} {X : PCtx} {fr : List (Nat × Nat)} {os : List Nat} {C
   {jt : List (Nat × Nat)}
 
 /-- **The own cells lie in the pages**, for the cell `t`: an own cell's page is one of the `n`. -/
-def Paged (X : PCtx) : Prop :=
+@[expose] def Paged (X : PCtx) : Prop :=
   (X.d.s.seg.own.1.1 ≤ X.t ∧ X.t < X.d.s.seg.own.1.2) ∨
     (X.d.s.seg.own.2.1 ≤ X.t ∧ X.t < X.d.s.seg.own.2.2) → X.t / 65536 < X.d.n
 
@@ -168,7 +169,8 @@ or a stop entry. -/
 theorem run_ensK (hp : Placed code k) (hO : OverSpec X.d.rt X.d.S)
     (hG : ProverAsm.Statement.RawVec.GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8
       X.d.rt X.d.S) (hSp : SpreadSpec X.d.rt X.d.S) (H : LPre X fr os) (hpaged : Paged X)
-    {pa : Nat} (hC : C.Ok os) (W : WalksK pa C jt) (hl1 : LaneSym X X.v.c1.lane C.w1) (hl2 : LaneSym X X.v.c2.lane C.w2)
+    {pa : Nat} (hC : C.Ok os) (W : WalksK pa C jt) (hl1 : LaneSym X X.v.c1.lane C.w1)
+    (hl2 : LaneSym X X.v.c2.lane C.w2)
     (hz : C.sameRw = true → X.v.c1.lane.toNat = 0 ∧ X.v.c2.lane.toNat = 0)
     {st : MachineState} (hE : AtP k X C.ens (PN X fr) st)
     (hnl : NlimIn C fr := by intro _ h; cases h) :

@@ -44,10 +44,10 @@ omit [Host] in
 theorem fwOffs_le : ∀ f ∈ fwOffs, 0 < f.2 ∧ f.1 + f.2 ≤ 2800 := by decide
 
 /-- **The frame's place as numbers.** -/
-theorem frame_nums (H : HFrame X.d) : 8 ≤ X.d.R.toNat ∧ X.d.R.toNat + 2800 ≤ 2 ^ 64 := by
+theorem frame_nums {d : HCtx} (H : HFrame d) : 8 ≤ d.R.toNat ∧ d.R.toNat + 2800 ≤ 2 ^ 64 := by
   have hT1 := H.on.rt.1.1
   rw [H.rsp] at hT1
-  have hnw : NoWrap (X.d.R - 8#64) 2808 := H.frame.noWrap
+  have hnw : NoWrap (d.R - 8#64) 2808 := H.frame.noWrap
   unfold NoWrap at hnw
   rw [ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)] at hnw
   omega
@@ -91,7 +91,8 @@ theorem wp_mid (H : HFrame X.d) (hR : X.d.R = c.R) (hS : X.d.S = c.S)
     omega
   · right
     obtain ⟨h0, hle⟩ := hfr q hq
-    have hf := PutKit.frIn_of H (fr := fr) (fun q hq ↦ ⟨(hfr q hq).1, by have := (hfr q hq).2; omega⟩)
+    have hf := PutKit.frIn_of H (fr := fr)
+      (fun q hq ↦ ⟨(hfr q hq).1, by have := (hfr q hq).2; omega⟩)
       q hq p hin
     rw [hR] at hf hin
     refine ⟨hf, not_rows htop ?_⟩

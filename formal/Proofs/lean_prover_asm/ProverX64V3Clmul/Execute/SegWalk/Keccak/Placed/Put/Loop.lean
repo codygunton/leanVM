@@ -39,7 +39,7 @@ theorem snot_eval [Kraken.Labels] {env : Env} (b : SBool) :
 
 /-- **A tag cut is at its copy with `j`'s bound**: the edge without steps. -/
 theorem tagB_at {r : RC} {T0 TB : Cut2} (hTB : TB = { T0 with bounds := [(.var 50, 3)] })
-    (hok : edgeOk2 [] T0 TB 3 T0.S [] = true) (hlen : T0.rs.length ≤ 3)
+    (hok : edgeOk2 [] T0 TB 3 T0.S [] = true) (hlen : T0.rs.length ≤ 3) (hal : T0.aliases = [])
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At k T0 Q g st) {j : Nat} (h50 : g 50 = BitVec.ofNat 64 j) (hj : j < 3) :
     At2 k r.m 8 r.O r.OutU TB (fun _ _ ↦ True) g st := by
@@ -47,7 +47,8 @@ theorem tagB_at {r : RC} {T0 TB : Cut2} (hTB : TB = { T0 with bounds := [(.var 5
   have hg : gOf [] (T0.envAt k g st.data) = g := funext fun _ ↦ rfl
   have := hA.next (B := { T0 with bounds := [(.var 50, 3)] }) (σ := []) (p := 3) (lim := [])
     (P' := fun _ _ ↦ True) (H' := r.OutU) hA.m hA.pc hok (fresh2_none hlen) (by
-      intro q hq; cases hq) (by
+      intro q hq
+      exact absurd (show q ∈ T0.aliases from hq) (by rw [hal]; simp)) (by
       intro q hq
       simp only [List.mem_singleton] at hq
       subst hq
@@ -61,16 +62,26 @@ theorem tagB_at {r : RC} {T0 TB : Cut2} (hTB : TB = { T0 with bounds := [(.var 5
       · exact .inr ha) trivial
   rwa [hg] at this
 
+omit [Host] in
+/-- **Sixteen less**, as the code adds `2^64 - 16`: no `2^64`-sized literal is evaluated. -/
+theorem sub16_add (a : Nat) :
+    BitVec.ofNat 64 (2 ^ 64 - 16) + BitVec.ofNat 64 (a + 16) = BitVec.ofNat 64 a := by
+  have h16 : 16 ≤ 2 ^ 64 := Nat.le_of_ble_eq_true rfl
+  have hz : BitVec.ofNat 64 (2 ^ 64) = 0#64 := BitVec.eq_of_toNat_eq (by simp)
+  rw [BitVec.ofNat_add a 16, BitVec.add_comm (BitVec.ofNat 64 a), ← BitVec.add_assoc,
+    ← BitVec.ofNat_add, Nat.sub_add_cancel h16, hz, BitVec.zero_add]
+
 variable {cc : Fin 8} {base : Nat} {ws : List (K × K)} {j : Nat} {cp pp : BitVec 64}
   {hv : VecHdr}
 
 /-- **A tag walk's leaf to the head or 8125**: the old count stored at `2180 + 4 j`; `PAt`, the
 temporary blocks' bytes and the loop's words kept; the next iteration's registers. -/
-theorem tag_leaf {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : TB.rs = rs0 ++ []) {g : Nat → BitVec 64}
+theorem tag_leaf {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : TB.rs = rs0 ++ [])
+    {g : Nat → BitVec 64}
     {st st' : MachineState} (hA : At2 k r.m 8 r.O r.OutU TB (fun _ _ ↦ True) g st)
     (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T st.data) (BW : BumpW c cc cp pp hv j st.data.dmem)
     (hg : r.Gh g) {S : SState} (hm : Match (TB.envAt k g st.data) S st'.data)
-    (hok : TagLeafOk S = true) (h50 : g 50 = BitVec.ofNat 64 j) (hj : j < 3)
+    (hok : TagLeafOk S = true) (h50 : g 50 = BitVec.ofNat 64 j)
     (h51 : g 51 = BitVec.ofNat 64 (4 * placedCells cc))
     (h54 : g 54 = hv.ptr + BitVec.ofNat 64 (16 * j))
     (h56 : g 56 = BitVec.ofNat 64 (16 * (placedCells cc - j))) (hjn : j < placedCells cc)
@@ -87,7 +98,7 @@ theorem tag_leaf {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : TB.rs = rs0 ++ []) 
   obtain ⟨⟨⟨⟨⟨⟨⟨hwl, hrax⟩, hrcx⟩, hr13⟩, hrbp⟩, hrbx⟩, hrsp⟩, hr15⟩ := hok
   obtain ⟨h0, h1', -, -, -⟩ := RC.env_gh (r := r) (k := k) (B := TB) (more := []) hrs hg
     (d := st.data)
-  have hN := Unplaced.frame_num M.hframe
+  have hN := frame_nums M.hframe
   have hso := hm.sameOutside_within hA.wf hwl
   have hk := hm.kept_ro hA.wf
   have hX : ∀ p, InLim (TB.envAt k g st.data) limG p → OwnW r.c T p := fun p hp ↦
@@ -105,7 +116,7 @@ theorem tag_leaf {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : TB.rs = rs0 ++ []) 
       WordAt st'.data.dmem (r.c.R + BitVec.ofNat 64 o) n v := fun hon hoff h ↦
     word_off_lim h0 hN hso hon hoff h
   have hsegW : WordAt st'.data.dmem r.c.R 8 r.c.sa.toNat := by
-    have := keepW (o := 0) (by decide) (by decide)
+    have := keepW (o := 0) (n := 8) (v := r.c.sa.toNat) (by decide) (by decide)
       (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact M.segW)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   refine ⟨M.of_writes hk hso hX hrsp' (hm.df.trans M.df) ?_ hsegW,
@@ -117,28 +128,32 @@ theorem tag_leaf {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : TB.rs = rs0 ++ []) 
       keepW (by decide) (by decide) BW.addrW, keepW (by decide) (by decide) BW.leftW⟩, ?_, ?_, ?_,
     ?_, ?_⟩
   · exact ((hm.regs .r15 _ hr15).trans (hA.fixed.regs .r15)).trans hr15m
-  · rw [hm.regs .rax _ hrax]
+  · show st'.data.regs.get64 .rax = _
+    rw [hm.regs .rax _ hrax]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 54) = _
     rw [h54]
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     rw [Nat.mul_add, Nat.mul_one, BitVec.ofNat_add]
     ring
-  · rw [hm.regs .rcx _ hrcx]
+  · show st'.data.regs.get64 .rcx = _
+    rw [hm.regs .rcx _ hrcx]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 (2 ^ 64 - 16)) (g 56) = _
     rw [h56]
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     have e : 16 * (placedCells cc - j) = 16 * (placedCells cc - (j + 1)) + 16 := by omega
-    rw [e, BitVec.ofNat_add, show BitVec.ofNat 64 (2 ^ 64 - 16) = -BitVec.ofNat 64 16 from rfl]
-    ring
-  · rw [hm.regs .r13 _ hr13]
+    rw [e, sub16_add]
+  · show st'.data.regs.get64 .r13 = _
+    rw [hm.regs .r13 _ hr13]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 4) (r13S.eval (TB.envAt k g st.data)) = _
-    rw [r13_eval (show (TB.envAt k g st.data).vars 50 = _ from h50)]
+    rw [r13_eval (show (TB.envAt k g st.data).vars 50 = BitVec.ofNat 64 j from h50)]
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     rw [Nat.mul_add, Nat.mul_one, BitVec.ofNat_add]
     ring
-  · rw [hm.regs .rbp _ hrbp]
+  · show st'.data.regs.get64 .rbp = _
+    rw [hm.regs .rbp _ hrbp]
     exact h51
-  · rw [hm.regs .rbx _ hrbx]
+  · show st'.data.regs.get64 .rbx = _
+    rw [hm.regs .rbx _ hrbx]
     show (TB.envAt k g st.data).base 1 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq h1', show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
@@ -147,7 +162,7 @@ theorem tag_leaf {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : TB.rs = rs0 ++ []) 
 
 /-- **An iteration's end**: the head after `j + 1` words, or all `n` done at 8125 (`AtPut`), or a
 stop entry. -/
-def IterGoal (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+@[expose] def IterGoal (k : Nat) (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (cc : Fin 8) (base : Nat) (ws : List (K × K)) (s0 : SegMem GPow)
     (j : Nat) (hk' : VecHdr) (cp pp : BitVec 64) (hv : VecHdr) (st : MachineState) : Prop :=
   (j + 1 < placedCells cc ∧ st.pc = Host.addrOf (k + 7965) ∧ ∃ σ h tb,
@@ -176,18 +191,16 @@ theorem tag_cont {s0 : SegMem GPow} {r : RC} (hrc : r.c = c) {TB : Cut2} (hrs : 
     IterGoal k c la hk ks lanes cc base ws s0 j hk' cp pp hv st' := by
   have hn23 := placedCells_le cc
   obtain ⟨M3, kept, BW3, hrax, hrcx, hr13, hrbp, hrbx⟩ :=
-    tag_leaf hrc hrs hA M BW hg hm hok h50 (by omega) h51 h54 h56 hjn hr15m
+    tag_leaf hrc hrs hA M BW hg hm hok h50 h51 h54 h56 hjn hr15m
   have hcap2 : 2 ≤ hv.cap.toNat := by omega
   have hcpT : (cp, 16) ∈ tBlocks cc cp pp hv := List.mem_append_left _ List.mem_cons_self
   have hwT : (hv.ptr, 16 * hv.cap.toNat) ∈ tBlocks cc cp pp hv :=
     List.mem_append_right _ (by rw [block_eq hcap2]; exact List.mem_singleton_self _)
-  have hcnw := (M.mapped _ (mem_L_of_T (la := la) (hk' := hk') hcpT)).2.1
-  have hcells' := cellsW_agree hcells hcnw (kept _ hcpT)
+  have hcells' := cellsW_agree hcells (kept _ hcpT)
   have hwords' := limbsAt_agree hwords (by rw [hws]; omega) (kept _ hwT)
   rcases hpc with ⟨hlt, hpc⟩ | ⟨heq, hpc⟩
-  · exact .inl ⟨hlt, hpc, σ1, h1, tb1, { pat := M3, hdrs := BW3.hdrs, capW := BW3.capW,
-      ptrW := BW3.ptrW, cells := hcells', words := hwords', len := hws, cap := hcap, lt := hlt,
-      rax := hrax, rcx := hrcx, r13 := hr13, rbp := hrbp, rbx := hrbx, room := hroom }⟩
+  · exact .inl ⟨hlt, hpc, σ1, h1, tb1, ⟨M3, BW3.hdrs, BW3.capW, BW3.ptrW, hcells', hwords', hws,
+      hcap, hlt, hrax, hrcx, hr13, hrbp, hrbx, hroom⟩⟩
   · exact .inr (.inl ⟨heq, hpc, σ1, h1, tb1, hk', cp, pp, hv, M3, BW3.hdrs, BW3.capW, BW3.ptrW,
       hrbx⟩)
 

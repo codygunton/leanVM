@@ -134,7 +134,7 @@ omit [Host] in
 theorem block_eq {hv : VecHdr} (h : 2 ≤ hv.cap.toNat) :
     hv.block 16 = [(hv.ptr, 16 * hv.cap.toNat)] := by
   have : hv.cap ≠ 0 := fun h0 ↦ by rw [h0] at h; simp at h
-  rw [VecHdr.block, if_neg this]
+  simp only [VecHdr.block, this, ↓reduceIte]
 
 omit [Host] in
 /-- The loop's ghosts are numbered from `50`, each once. -/
@@ -201,7 +201,8 @@ theorem head_at (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp
     (by show 16 * j + 16 ≤ 16 * hv.cap.toNat; omega) (by decide)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at cM cN cF cS cO
   have hCW : Apart cp 16 (hv.ptr + BitVec.ofNat 64 (16 * j)) 16 := by
-    have hap := ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.pairwise_apart' M.tempsDisj.2 hcpT hwT
+    have hap := ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.pairwise_apart' M.tempsDisj.2
+      hcpT hwT
       (fun h ↦ by have := congrArg Prod.snd h; simp at this; omega)
     have hnwW := (M.mapped _ (mem_L_of_T (la := la) (hk' := hk') hwT)).2.1
     exact (RowKit.apart_sub hnwW (show 16 * j + 16 ≤ 16 * hv.cap.toNat by omega) (by decide)
@@ -216,8 +217,8 @@ theorem head_at (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp
   have hb3 : (head.envAt k (gE X) m).base 3 = hv.ptr + BitVec.ofNat 64 (16 * j) :=
     Env.base_eq (by rw [hreg]; rfl)
   have hS := H.on.held.full
-  refine ⟨rfl, PutKit.gE_fixed, ?_, ?_, fun _ h ↦ h, fun _ _ ↦ rfl, ?_, fun r hr ↦ by cases hr,
-    ⟨hg, M.df, PutKit.stepped_refl H⟩⟩
+  refine ⟨rfl, PutKit.gE_fixed (X := X), ?_, ?_, fun _ h ↦ h, fun _ _ ↦ rfl, ?_,
+    fun r hr ↦ (by cases hr), ⟨hg, M.df, PutKit.stepped_refl H⟩⟩
   · -- well formed
     refine Env.wf_of_ro (by rw [hreg]; exact ⟨hFm, hSm, ⟨cM, cN⟩, ⟨wM, wN⟩, trivial⟩) ?_
     intro i i' b b' n n' _ hne e1 e2
@@ -243,8 +244,8 @@ theorem head_at (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp
         rw [hb3, W.rax, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       · show reg m .rcx = gE X 56
         rw [h56, W.rcx, hlen]
-      · show reg m .r13 = r13S.eval _
-        rw [r13_eval (show (head.envAt k _ m).vars 50 = _ from h50), W.r13]
+      · show reg m .r13 = r13S.eval (head.envAt k (gE X) m)
+        rw [r13_eval (show (head.envAt k (gE X) m).vars 50 = BitVec.ofNat 64 j from h50), W.r13]
       · show reg m .rbp = gE X 51
         rw [h51, W.rbp, hlen]
       · show reg m .rbx = (head.envAt k _ m).base 1 + BitVec.ofInt 64 0
@@ -252,9 +253,9 @@ theorem head_at (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp pp
       · exact ((PutKit.gE_fixed (X := X)).regs .r15).symm
     · change m.dmem.get? ((head.envAt k _ m).base w'.r + BitVec.ofNat 64 (w'.off + i)) =
         some (Sym.byteOf (w'.v.eval (head.envAt k _ m)) i)
-      simp only [head, keepWords, segWords, List.cons_append, List.mem_append, List.mem_cons,
+      simp only [head, keepWords, segWords, List.cons_append, List.nil_append, List.mem_cons,
         List.not_mem_nil, or_false] at hw
-      rcases hw with rfl | (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl | rfl | rfl | rfl |
+      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl <;> dsimp only at hi ⊢
       · rw [hb0]
         refine known_of_wordAt (FrameAddress.frameW (o := 0) (by

@@ -54,7 +54,7 @@ theorem step_kept (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T m) {W : BitVec 64
 omit [Host] in
 /-- **The cells kept** where memory agrees on the cells' block. -/
 theorem cellsW_agree {cc : Fin 8} {base : Nat} {cp : BitVec 64} {d d' : DataMem}
-    (h : CellsW cc base cp d) (hnw : NoWrap cp 16)
+    (h : CellsW cc base cp d)
     (hag : ∀ p, InRange cp 16 p → d'.get? p = d.get? p) : CellsW cc base cp d' := fun j hj ↦
   (h j hj).of_agree fun i hi ↦ hag _ (by
     have := placedCells_le cc
@@ -78,9 +78,11 @@ theorem unframe {R : BitVec 64} (o : Nat) : R - 8#64 + BitVec.ofNat 64 (o + 8) =
     R + BitVec.ofNat 64 o := by
   rw [BitVec.ofNat_add]; ring
 
+omit [Host] in
 /-- **A frame word kept by writes to the frame ranges `lim`** (region 0, offsets from `R - 8`)
 that miss it. -/
-theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64} (hb : E.regions[0]? = some (R - 8#64, 2808))
+theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64}
+    (hb : E.regions[0]? = some (R - 8#64, 2808))
     (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) {lim : List (Nat × Nat × Nat)}
     {d d' : DataMem} (hso : SameOutside d d' (InLim E lim)) {o n v : Nat} (hon : o + n ≤ 2800)
     (hoff : lim.all (fun q ↦ q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)))
@@ -95,9 +97,9 @@ theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64} (hb : E.regions[0
     have e8 : (R - 8#64).toNat = R.toNat - 8 :=
       ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) hR.1
     have ea : (R + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = R.toNat + o + i := by
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)
-    rw [e8, ea] at *
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]
+      exact ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (a := R) (i := o + i) (by omega)
+    rw [e8, ea] at h1 h2
     omega
 
 /-! ## `put`'s end to `PAt` -/
@@ -136,7 +138,9 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
   have hfr : ∀ q ∈ fr, 0 < q.2 ∧ q.1 + q.2 ≤ 1152 := by decide
   have hfr' : ∀ q ∈ fr, 0 < q.2 ∧ q.1 + q.2 ≤ 2800 := fun q hq ↦
     ⟨(hfr q hq).1, by have := (hfr q hq).2; omega⟩
-  have hWc : ∀ p, WP X fr p → c.W p := fun p hp ↦ wp_W H hfr' hp
+  have hWX : ∀ p, WP X fr p → X.d.W p := fun p hp ↦ wp_W H hfr' hp
+  have hWc : ∀ p, WP X fr p → c.W p := fun p hp ↦ (hWX p hp).elim
+    (fun h ↦ .inl ((scratchRet_congr (M.rsp.trans M.entry.1.symm)).1 h)) .inr
   obtain ⟨b0, -⟩ := PutKit.base_rs (k := k) (B := exit) (rest := []) rfl (g := g) (d := st.data)
   rw [hg.base] at b0
   have hrsp : rspOf st.data = c.R := by
@@ -158,7 +162,7 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
       (lt_of_lt_of_eq c.sa.isLt (by norm_num))
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   have M1 := M.of_step hs (fun p hp ↦ wp_mid H rfl rfl M.entry.1 hfr hp)
-    (fun p hp ↦ ProverX64V3Clmul.Execute.SegWalk.W_ro H (hWc p hp))
+    (fun p hp ↦ ProverX64V3Clmul.Execute.SegWalk.W_ro H (hWX p hp))
     (ProverAsm.Model.Segments.SegMem.put_own _ _ _)
     (ProverAsm.Model.Segments.SegMem.put_rows _ _ _) hrsp hE.p.2.1
     ((hE.m.regs .r15 _ rfl).trans (hE.fixed.regs .r15))
@@ -172,7 +176,8 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
   · exact fw' (o := 144) (v := .var 59) (by simp [exit, mkCut, putWords, keepWords])
       (by show (g 59).toNat = _; rw [h59]) hu
   · exact fw' (o := 472) (v := .var 61) (by simp [exit, mkCut, putWords, keepWords])
-      (by show (g 61).toNat = _; rw [h61, hlen]; exact toNat_ofNat_lt (by omega)) (by norm_num; omega)
+      (by show (g 61).toNat = _; rw [h61, hlen]; exact toNat_ofNat_lt (by omega))
+      (by norm_num; omega)
   · exact fw' (o := 512) (v := .var 58) (by simp [exit, mkCut, putWords, keepWords])
       (by show (g 58).toNat = _; rw [h58]) hu
   · exact fw' (o := 160) (v := .var 57) (by simp [exit, mkCut, putWords, keepWords])
@@ -182,12 +187,15 @@ theorem exit_facts (W : HeadW c la hk ks lanes cc base ws sj j σ1 h1 tb1 hk' cp
   · exact fw' (o := 64) (v := .var 56) (by simp [exit, mkCut, putWords, iterWords])
       (by show (g 56).toNat = _; rw [h56, hlen]; exact toNat_ofNat_lt (by omega))
       (by norm_num; omega)
-  · rw [hE.m.regs .r13 _ rfl]
-    exact r13_eval (show (exit.envAt k g st.data).vars 50 = _ from h50)
-  · rw [hE.m.regs .rbp _ rfl]
+  · show st.data.regs.get64 .r13 = _
+    rw [hE.m.regs .r13 _ rfl]
+    exact r13_eval (show (exit.envAt k g st.data).vars 50 = BitVec.ofNat 64 j from h50)
+  · show st.data.regs.get64 .rbp = _
+    rw [hE.m.regs .rbp _ rfl]
     show g 51 = _
     rw [h51, hlen]
-  · rw [hE.m.regs .r12 _ rfl]
+  · show st.data.regs.get64 .r12 = _
+    rw [hE.m.regs .r12 _ rfl]
     exact hg.t
 
 /-! ## The bump's end to `PAt` -/
@@ -211,7 +219,8 @@ theorem tag_fw (P : r.Loc) (H : OpPre r.c) {T0 : Cut2} (hrs : T0.rs = rs0 ++ [])
   rw [hd] at hq
   simp only [RowKit.kitDirty, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl <;> dsimp only at hb hlo hhi
-  all_goals try (rw [h0, Option.some.injEq, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb; rw [e8] at hlo hhi)
+  all_goals try (rw [h0, Option.some.injEq, Prod.mk.injEq] at hb; obtain ⟨rfl, rfl⟩ := hb;
+    rw [e8] at hlo hhi)
   · refine .inl ?_
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e8]; omega), e8]
     omega
@@ -253,9 +262,9 @@ theorem tag_facts (Pre0 : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T 
     rcases h with h | (h | h) | h | h
     · exact hn (tag_fw P Pre0 hrs hd hg hp h)
     · exact P.frame_not_O hp h
-    · exact not_isNone_of_isSome (mapped_byte P.fr.mapped hp) h
+    · exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome (mapped_byte P.fr.mapped hp) h
     · exact P.frame_not_O hp h
-    · exact not_isNone_of_isSome (mapped_byte P.fr.mapped hp) h
+    · exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome (mapped_byte P.fr.mapped hp) h
   have fword : ∀ {o n : Nat} {v : Sym} {y : Nat}, (⟨0, o + 8, n, v⟩ : Write) ∈ T0.words →
       (v.eval (T0.envAt k g' st.data)).toNat = y → y < 256 ^ n →
       WordAt st.data.dmem (c.R + BitVec.ofNat 64 o) n y := fun hw hy hyn ↦
@@ -274,7 +283,10 @@ theorem tag_facts (Pre0 : OpPre c) (M : PAt c la hk ks lanes σ1 h1 s tb1 hk' T 
     hsegW
   have hn23 := placedCells_le cc
   obtain ⟨x52, x54, x56, x57, x58, x59, x61⟩ := hxv
-  have gv : ∀ i ∈ loopKeys, g' i = x i := fun i hi ↦ hx i hi
+  have gv : ∀ i ∈ loopKeys, g' i = x i := fun i hi ↦ by
+    rw [hx i hi]
+    simp only [loopKeys, List.mem_cons, List.not_mem_nil, or_false] at hi
+    rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   have hu : ∀ {y : BitVec 64}, y.toNat < 256 ^ 8 := fun {y} ↦ lt_of_lt_of_eq y.isLt (by norm_num)
   have mem : ∀ w ∈ bWords, w ∈ T0.words := fun w hw ↦ hbw w (List.mem_append_right _ hw)
   refine ⟨σ3, h3, tb3, M3, step_kept M hS.step hWc, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩⟩
