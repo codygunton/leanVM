@@ -16,13 +16,13 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesKeccakClosure6
 assembly's `o(%rsp)` is the frame's `o + 24`. `layout_limb` is entered at the frame's base (RSP the frame's 0, its
 stack arguments at the frame's 8 and 16); `value_column`, `malloc` and `add` are entered at the frame's 16.
 
-Region 1 is the closure (RSI, 40 bytes), regions 2 to 5 the captures `cell`, `val`, `in_odd` and `fill` (8 bytes
-each, at the closure's words 8 to 32), region 6 the byte `high` past the return address; regions 7 to 20 the
+Region 1 is the closure's 32 bytes from RSI + 8 (RSI its base less 8), regions 2 to 5 the captures
+`cell`, `val`, `in_odd` and `fill` (8 bytes each, at the closure's words 8 to 32), region 6 the byte `high` past the return address; regions 7 to 20 the
 read-only label regions: `malloc`'s GOT slot, `E::ONE` and the twelve 32-byte constants `.LCPI1189_*` (the table
 `keccak_cell_lanes(false)`). The blocks the code fills are the regions from 21 on, born.
 
 Ghosts: the fixed ones (registers 0 to 15, the return address 16, the frame's base 17); the label regions' bases
-18 to 31; the captures' addresses 32 to 36; `high` 41, `val` 42, `in_odd` 43, `fill` 44. `cell` is a literal
+18 to 31; the captures' addresses 32 to 36; the closure's 8 37; `high` 41, `val` 42, `in_odd` 43, `fill` 44. `cell` is a literal
 (`entry c`).
 -/
 
@@ -60,7 +60,7 @@ def labW : List Write :=
 
 /-- The closure's words (its captures' addresses) and the captures' words, `cell` the literal `c`. -/
 def capW (c : Nat) : List Write :=
-  [⟨1, 8, 8, .ptr 2 0⟩, ⟨1, 16, 8, .ptr 3 0⟩, ⟨1, 24, 8, .ptr 4 0⟩, ⟨1, 32, 8, .ptr 5 0⟩,
+  [⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 5 0⟩,
     ⟨2, 0, 8, .lit c⟩, ⟨3, 0, 8, .var 42⟩, ⟨4, 0, 8, .var 43⟩, ⟨5, 0, 8, .var 44⟩, ⟨6, 0, 1, .var 41⟩]
 
 /-- The read-only regions: the closure, the captures, `high`, the label regions. -/
@@ -73,7 +73,8 @@ def bd0 : List (Sym × Nat) := [(.var 41, 256)] ++ (List.range 12).map fun j => 
 code reads at `624(%rsp)`, as an alias), the label regions. One entry cut per cell makes the table's index a
 literal. -/
 def entry (c : Nat) : Cut2 :=
-  { Cut2.entry 640 [(4, 40), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] labs (capW c ++ labW) 0 roR bd0 with
+  { Cut2.entry 640 [(37, 32), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] labs (capW c ++ labW) 0 roR bd0 with
+    regs := allRegs.map fun r => (r, if r == .rsp then .ptr 0 640 else if r == .rsi then .ptr 1 (-8) else .var r.idx)
     aliases := [(.ptr 0 648, 6, 0)] }
 
 /-- The cut directives. -/
@@ -86,7 +87,7 @@ def pushW : List Write :=
 
 /-- The closure's and the captures' words after the entry (`cell` no longer read). -/
 def capW1 : List Write :=
-  [⟨1, 8, 8, .ptr 2 0⟩, ⟨1, 16, 8, .ptr 3 0⟩, ⟨1, 24, 8, .ptr 4 0⟩, ⟨1, 32, 8, .ptr 5 0⟩,
+  [⟨1, 0, 8, .ptr 2 0⟩, ⟨1, 8, 8, .ptr 3 0⟩, ⟨1, 16, 8, .ptr 4 0⟩, ⟨1, 24, 8, .ptr 5 0⟩,
     ⟨3, 0, 8, .var 42⟩, ⟨4, 0, 8, .var 43⟩, ⟨5, 0, 8, .var 44⟩, ⟨6, 0, 1, .var 41⟩]
 
 /-- The label regions of every cut. -/
@@ -94,11 +95,11 @@ def labsAt : List (Label × Nat) := labs.zipIdx.map fun (q, j) => (q.1, 7 + j)
 
 /-- The regions every cut has. -/
 def rs0 : List (Nat × Nat) :=
-  [(17, 648), (4, 40), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] ++ labs.zipIdx.map fun (q, j) => (18 + j, q.2)
+  [(17, 648), (37, 32), (32, 8), (33, 8), (34, 8), (35, 8), (36, 1)] ++ labs.zipIdx.map fun (q, j) => (18 + j, q.2)
 
 /-- The registers the code keeps across its calls: the result (RBX), the closure (RBP), `e`'s value (R12), `o`'s
 tag and value (R13, R14). -/
-def regsK : List (Reg64 × Sym) := [(.rbx, .var 5), (.rbp, .ptr 1 0), (.r12, .var 2), (.r13, .var 8), (.r14, .var 9)]
+def regsK : List (Reg64 × Sym) := [(.rbx, .var 5), (.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r13, .var 8), (.r14, .var 9)]
 
 /-- A cut at `pc` with RSP the frame's `sp`, the registers `regs`, the words `words` besides the pushes', the
 captures' and the label regions', the blocks `bl` (base ghost, bytes; regions from 21 on, born); its walk's call
@@ -127,22 +128,22 @@ def cV : Cut2 := mk 70 79 (regsK ++ [(.rax, .var 46), (.rdx, .var 47)]) eW
 
 /-- After `malloc(16)` (ghost 50): R13 `val`, R15 the column. -/
 def cM1 : Cut2 :=
-  mk 79 0 [(.rbx, .var 5), (.rbp, .ptr 1 0), (.r12, .var 2), (.r14, .var 9), (.r13, .var 42), (.r15, .var 47),
+  mk 79 0 [(.rbx, .var 5), (.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.r13, .var 42), (.r15, .var 47),
     (.rax, .var 50)] sW
 
 /-- The key's buffer (region 21); `malloc(544)` returns to 90. -/
 def cN1 : Cut2 :=
-  mk 81 90 [(.rbx, .var 5), (.rbp, .ptr 1 0), (.r12, .var 2), (.r14, .var 9), (.r13, .var 42), (.r15, .var 47),
+  mk 81 90 [(.rbx, .var 5), (.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.r13, .var 42), (.r15, .var 47),
     (.rax, .ptr 21 0)] sW [(50, 16)]
 
 /-- After `malloc(544)` (ghost 51), the key `[min, max]` of `val` and the column (ghosts 55, 56) in region 21. -/
 def cM2 : Cut2 :=
-  mk 90 0 [(.rbp, .ptr 1 0), (.r12, .var 2), (.r14, .var 9), (.rbx, .ptr 21 0), (.rax, .var 51)]
+  mk 90 0 [(.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.rbx, .ptr 21 0), (.rax, .var 51)]
     (sW ++ keyW 21 [.var 55, .var 56]) [(50, 16)]
 
 /-- The leaf (region 22). -/
 def cN2 : Cut2 :=
-  mk 92 0 [(.rbp, .ptr 1 0), (.r12, .var 2), (.r14, .var 9), (.rbx, .ptr 21 0), (.rax, .ptr 22 0)]
+  mk 92 0 [(.rbp, .ptr 1 (-8)), (.r12, .var 2), (.r14, .var 9), (.rbx, .ptr 21 0), (.rax, .ptr 22 0)]
     (sW ++ keyW 21 [.var 55, .var 56]) [(50, 16), (51, 544)]
 
 /-- Before `layout_limb`, the term built (`t`: RAX `1`, the term a record at the frame's 64) or not (RAX `0`);
