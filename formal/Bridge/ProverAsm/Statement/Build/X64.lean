@@ -241,6 +241,28 @@ def keccakWindowsTables : List (Label × List UInt8) :=
     (inputWindowsLabel, wordWindowsBytes LeanVM.Protocol.Verifier.keccakInputWords
       LeanVM.Protocol.Verifier.inputWordWindows)]
 
+/-- `verifier::keccak::weights_of` and the two functions `prove_execution` passes it, `output_word_windows` and
+`input_word_windows`. -/
+def weightsOfLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak10weights_of"
+def outputWordWindowsLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak19output_word_windows"
+def inputWordWindowsLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak18input_word_windows"
+
+/-- `weights_of`'s constants (`.LCPI1159_*`, assembly lines 424135 to 424211), the inlined `E · K` product's: the masks
+of the four classes of bit positions, the byte reversal and the nibble tables of its bit reversal. -/
+def weightsOfRodata : List (Label × List UInt8) :=
+  let c0 : UInt8 := 0x11; let c1 : UInt8 := 0x22; let c2 : UInt8 := 0x44; let c3 : UInt8 := 0x88
+  [(".LCPI1159_0", [c1, c0].flatMap (List.replicate 8)),
+    (".LCPI1159_1", [7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8]), (".LCPI1159_2", List.replicate 16 15),
+    (".LCPI1159_3", [0, 128, 64, 192, 32, 160, 96, 224, 16, 144, 80, 208, 48, 176, 112, 240]),
+    (".LCPI1159_4", [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]),
+    (".LCPI1159_5", [c3, c1].flatMap (List.replicate 8)), (".LCPI1159_6", [c0, c2].flatMap (List.replicate 8)),
+    (".LCPI1159_9", List.replicate 16 c3),
+    (".LCPI1159_7", [c2, c3, c1, c0].flatMap (List.replicate 8)),
+    (".LCPI1159_8", [c0, c1, c3, c2].flatMap (List.replicate 8))]
+
+/-- What `weights_of` and the two window functions read: its constants and the word windows. -/
+def weightsOfTables : List (Label × List UInt8) := weightsOfRodata ++ keccakWindowsTables
+
 /-- What the five tables' `fill`s and their callees read: `clmul`'s constants, the `KECCAK` fill's, `JUMP`'s and
 `F64::inv`'s reduction table (`.LCPI426_0`, `.LCPI747_0`), `FROBENIUS` (`F64::inv`), the word windows. The round
 constants, which the `KECCAK` fill's `keccak_f` reads, are `keccakFTables`'. -/

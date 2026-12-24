@@ -59,4 +59,5 @@ def main : IO UInt32 := do
   dump "tableFillTables" Build.X64.tableFillTables
   dump "keccakPaddingTables" Build.X64.keccakPaddingTables
   dump "keccakWindowsTables" Build.X64.keccakWindowsTables
+  dump "weightsOfTables" Build.X64.weightsOfTables
   return 0
