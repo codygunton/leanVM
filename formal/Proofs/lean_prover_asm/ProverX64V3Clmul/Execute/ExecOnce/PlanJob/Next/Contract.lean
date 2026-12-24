@@ -37,8 +37,10 @@ open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy)
 
 /-! ## `grow_one` in the `SpecOrAlloc` form -/
 
--- TEMPORARY: AllocForms' GrowOne SpecOrAlloc (lane A's draft of `RawVec.lean`, not committed).
--- Replace `minCap`, `GrowOnePreForAlloc` and `GrowOneSpecForAlloc` by lane A's on arrival.
+-- TEMPORARY: AllocForms' GrowOne SpecOrAlloc (lane A's `Statement/RawVecAlloc.lean`, a-allocforms
+-- 75756f5a7a). This base's `GrownPost` predates its `HoleKept` conjunct (a-finishgrow-al df26e6f992),
+-- so the post adds it here. Replace `minCap`, `GrowOnePreForAlloc` and `GrowOneSpecForAlloc` by lane
+-- A's on arrival, and drop the added `HoleKept`.
 /-- `RawVec`'s smallest nonzero capacity for elements of `size` bytes (`MIN_NON_ZERO_CAP`). -/
 def minCap (size : Nat) : Nat := if size = 1 then 8 else if size ≤ 1024 then 4 else 1
 
@@ -53,7 +55,8 @@ def GrowOnePreForAlloc [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Na
 /-- **`grow_one`'s contract whose only stops are allocation failures.** -/
 def GrowOneSpecForAlloc [Host] (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! sym)
-    (GrowOnePreForAlloc size align rt S σ h) (GrowOnePostFor size align rt S σ h)
+    (GrowOnePreForAlloc size align rt S σ h)
+    (fun m m' ↦ GrowOnePostFor size align rt S σ h m m' ∧ HoleKept m m')
 
 /-! ## The task's numbering state -/
 
@@ -182,7 +185,8 @@ def numberOne (names : List (String × Nat)) (printing : Bool) (x : RHint) :
 
 /-- **`next`'s postcondition**: with no hint left, EAX `0`; else EAX `1`, EDX the next hint's
 number (`numberOne`), the iterator past it, the state after it in some heap `h'` whose blocks are
-the old ones or handed out (`Moved`), replacing them among the live blocks. Memory changes as
+old ones or handed out of the runtime's memory, unmapped memory or the old blocks, replacing them
+among the live blocks (`LiveSwap`). Memory changes as
 `RtPost` allows with the caller's objects and the old blocks given, the runtime owning only what
 it owned, what was unmapped or the old blocks; the objects stay apart from the runtime. -/
 def NextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R : BitVec 64 → Prop)
@@ -193,16 +197,16 @@ def NextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (R : BitVec
     (∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions h.blocks q) ∧
     m'.df = false ∧ HoleKept m m' ∧ NotOwned σ' (nextObjs (reg m .rdi) a) ∧
     match p.rem ls with
-    | [] => (reg m' .rax).setWidth 32 = 0#32 ∧ σ' = σ ∧ ∃ p', IterAt m'.dmem (reg m .rdi) a e ls hp p' ∧
-        p'.rem ls = [] ∧ NumAt R σ m'.dmem a h names printing
+    | [] => (reg m' .rax).setWidth 32 = 0#32 ∧ σ'.live = σ.live ∧
+        ∃ p', IterAt m'.dmem (reg m .rdi) a e ls hp p' ∧ p'.rem ls = [] ∧
+          NumAt R σ' m'.dmem a h names printing
     | x :: _ => (reg m' .rax).setWidth 32 = 1#32 ∧
         (reg m' .rdx).setWidth 32 = BitVec.ofNat 32 (numberOne names printing x).2 ∧
         ∃ p' h', IterAt m'.dmem (reg m .rdi) a e ls hp p' ∧ p'.rem ls = (p.rem ls).tail ∧
           NumAt R σ' m'.dmem a h' (numberOne names printing x).1.1 (numberOne names printing x).1.2 ∧
-          Moved (S + nextFrame) σ σ' m m' (h.hn.block 24) (h'.hn.block 24) ∧
-          Moved (S + nextFrame) σ σ' m m' (HashTable.block 24 h.ctrl h.t.mask)
-            (HashTable.block 24 h'.ctrl h'.t.mask) ∧
-          σ'.live = h'.blocks ++ h.blocks.foldl List.erase σ.live
+          (∀ b ∈ h'.blocks, b ∈ h.blocks ∨
+            Handed (S + nextFrame) σ σ' (InRegions h.blocks) m m' b.1 b.2) ∧
+          LiveSwap σ σ' h.blocks h'.blocks
 
 /-- **`next`'s contract.** -/
 def NextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
