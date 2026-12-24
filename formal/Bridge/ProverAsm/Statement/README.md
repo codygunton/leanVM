@@ -42,12 +42,13 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 
 ## Runtime (`Runtime.lean`, `Runtime/`)
 
-- `Contracts`: the runtime's contracts together: the C library's memory functions, the allocator, a futex wake, `__tls_get_addr`, `log10`, and the thread pool's setup and dispatch.
+- `Contracts`: the runtime's contracts together: the C library's memory functions, the allocator, a futex wake, the thread-local accesses (`TlsAccesses`), `log10`, and the thread pool's setup and dispatch.
 - `RtState`, `Runtime`, `LiveApart`, `RtPre`, `RtPost`, `KeepsLive`: the runtime's ghost state, its invariant, and the frame of a call into it.
 - `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.
 - `stopEntries`, `AtStop`, `SpecOrStop`: the panic and abort entries, and a contract whose run may end at one.
 - `MemcpySpec`, `MemsetSpec`, `MemmoveSpec`, `BcmpSpec`, `FutexWakeSpec`, `TlsGetAddrSpec`, `Log10Spec` (with their `Pre`/`Post`): the C library's and loader's contracts.
+- `TlsAccessSpec`, `TlsAccesses`, `tlsPair`, `tlsOff`: a thread-local access (`leaq …@TLSLD(%rip), %rdi; callq __tls_get_addr@PLT`) as one step, from a state with the access's `tls_index` in place (`TlsIndexAt`), whose RAX plus a thread-local's `@DTPOFF` operand is its address in the thread, with no sign or size of the offset. `TlsGetAddrSpec` and `LoaderTls` (the loader's `tls_index`es and the eager binding of `__tls_get_addr`'s GOT slot, at the entry) are the assembly-level host's facts, premises of its end theorem with `PltJmp "__tls_get_addr"`; `Contracts` does not take them.
 - `MallocSpec`, `CallocSpec`, `ReallocSpec`, `PosixMemalignSpec`, `FreeSpec`, `Handed`, `MallocAligned`, `Allocated`: the allocator's contracts; an allocation may fail.
 - `RustAllocSpec`, `RustAllocZeroedSpec`, `RustReallocSpec`, `PowTwo` and their labels: Rust's allocation entries in `GlobalAlloc`'s shape, proved from the C library's, not assumed.
 - `OnceCallSpec`, `OncePre`, `OncePost`, `OnceCallback`, `OnceReturn`: std's `Once::call` for a closure meeting its own contract, linearizable.

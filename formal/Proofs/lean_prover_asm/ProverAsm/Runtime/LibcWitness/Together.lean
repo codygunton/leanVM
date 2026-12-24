@@ -3,12 +3,13 @@ module
 public import ProverAsm.Runtime.LibcWitness.Host
 public import ProverAsm.Runtime.LibcWitness.OnceCall
 public import Bridge.ProverAsm.Statement.Runtime
+public import ProverAsm.Runtime.TlsAccess
 
 /-!
 # The runtime's contracts hold together on the witness host
 
 `contracts_hold`: on `host`, with the witness's runtime `wrt`, the thread block `tlsBase`, every
-stack budget `S`, every `WORKER_ID` cell and every `@DTPOFF` of `SCRATCH`, all eighteen hypotheses of
+stack budget `S`, every `WORKER_ID` cell and every `@DTPOFF` of `SCRATCH`, all seventeen hypotheses of
 `ProverAsm.Runtime.Contracts` hold. `rtPre_inhabited`: the runtime's precondition holds of a
 concrete state (`σ0`, `m0`), so the contracts that take it are not vacuous: the witness's invariant
 is not `False`.
@@ -44,7 +45,8 @@ theorem contracts_hold (S : Nat) (cell : BitVec 64) (off : Nat) :
     memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept,
     calloc_spec hp host_dfKept hmemset, realloc_spec hp host_dfKept hmemcpy,
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
-    tlsGetAddr_spec hp host_dfKept wrt, tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,
+    tlsAccesses_of_call (tlsGetAddr_spec hp host_dfKept wrt) (tlsGetAddr_plt hp), log10_spec hp,
+    cxaThreadAtexit_spec hp host_dfKept,
     topologyInit_spec hp host_topo, poolInit_spec hp host_topo host_pool host_panic,
     drain_spec hp host_dfKept, onceCall_spec hp host_dfKept⟩
 

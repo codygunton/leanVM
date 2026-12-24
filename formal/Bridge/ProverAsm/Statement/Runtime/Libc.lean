@@ -20,6 +20,12 @@ requires at a call and a return:
   dispatch wakes a parked worker so.
 - `__tls_get_addr`: RAX is the thread's block of thread-local storage plus the offset in the
   `tls_index` at RDI. The first call on a thread may allocate the block, in the runtime's memory.
+  It is a fact of the assembly-level host only (`TlsGetAddrSpec`), with the loader's `tls_index`es
+  and `__tls_get_addr`'s GOT slot at the entry (`LoaderTls`).
+- A thread-local access, `leaq …@TLSLD(%rip), %rdi` then `callq __tls_get_addr@PLT` (`tlsPair`):
+  RAX plus a thread-local's `@DTPOFF` operand (`tlsOff`) is that thread-local's address in the
+  thread (`TlsAccessSpec`). The linker can replace the two instructions by one load of the thread
+  pointer; the contract holds for both forms, and says nothing more of RAX.
 - `log10` (the C math library): no effect on memory; the result in XMM0 is not stated.
 - `__cxa_thread_atexit_impl`: records a thread-local's destructor, in the runtime's memory, to run
   at the thread's exit. `std`'s `thread_local::destructors::linux_like::register`, which the first
@@ -29,6 +35,21 @@ requires at a call and a return:
 None of them says anything about the vector registers beyond what its postcondition states, so a
 call keeps none, and the others say nothing about the direction flag.
 -/
+
+namespace ProverAsm.Statement
+
+open NativeRustcX64 ProverAsm.Runtime
+
+@[expose] public section
+
+/-- **A local-dynamic `tls_index` at `t`** in `d` (`tlsIndexRegions`): its 16 bytes data memory, not wrapping
+around, and its offset word (the second) `0`, so `__tls_get_addr` returns the thread's block itself. -/
+abbrev TlsIndexAt (d : DataMem) (t : BitVec 64) : Prop :=
+  Mapped d t 16 ∧ NoWrap t 16 ∧ WordAt d (t + 8#64) 8 0
+
+end
+
+end ProverAsm.Statement
 
 namespace ProverAsm.Runtime
 
@@ -102,7 +123,10 @@ def FutexWakeSpec [Host] (S : Nat) : Prop :=
 points to a `tls_index` (a module id and an offset, 8 bytes each) that does not wrap around; RAX is
 `tb` plus the offset. The call may allocate the block on the thread's first access, in the
 runtime's memory: it becomes the runtime's (`σ'.own`), never a block handed to the program, so the
-live blocks are unchanged, and never in the hole (`HoleKept`). -/
+live blocks are unchanged, and never in the hole (`HoleKept`). It is a fact of the assembly-level
+host only, where the code calls `__tls_get_addr`: `Contracts` does not take it. That host's proof of
+`TlsAccesses` does, with `PltJmp "__tls_get_addr"`. A linked ELF that relaxes every access calls it
+nowhere. -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
@@ -110,6 +134,75 @@ def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
       HoleKept m m') ∧ m'.df = false)
+
+/-- The constant that the code adds to RAX after a thread-local access, at the operand `d`, a
+literal `…@DTPOFF` label of the pinned assembly (`inTaskDtpoffLabel`, `workerIdDtpoffLabel`): the
+value the host's labels give `d`. In the pinned assembly it is the thread-local's offset in its
+module's block of thread-local storage. A link that replaces the access by a load of the thread
+pointer (the local-exec form) makes it the thread-local's offset from the thread pointer, a negative
+number. A proof uses it only through `TlsAccessSpec`'s equation. -/
+def tlsOff [Kraken.Labels] (d : Label) : BitVec 64 := (Kraken.label! d).toBitVec
+
+/-- **The two directives of a thread-local access** in the pinned assembly, as Kraken's parser reads
+them, for the literal `…@TLSLD` label `ld` (`inTaskTlsIndexLabel`, `workerIdTlsIndexLabel`):
+`leaq ld(%rip), %rdi` (the `tls_index` of the thread-local's module) then
+`callq __tls_get_addr@PLT`. -/
+def tlsPair (ld : Label) : List Directive :=
+  [.instr (.regular .W64 .W64 (.lea (.low .rdi .W64)
+      { base := some .rip, idx := none, disp := .sub (.label ld) .after_current_instruction })),
+    .instr (.regular .W64 .W64
+      (.call (.rel (.sub (.label "__tls_get_addr@PLT") .after_current_instruction))))]
+
+/-- **A thread-local access's contract**, through the `…@TLSLD` operand `ld`, on a thread whose
+thread-locals are at `tls` (`tls d` is the address, in this thread, of the thread-local whose
+`@DTPOFF` operand is `d`; the contract does not state it): from `pc`, the first directive of the
+access, with `ld`'s `tls_index` in place (`TlsIndexAt`: read-only data, which the caller's
+precondition keeps off the runtime's memory and apart from what the program writes) and off the
+access's stack, the machine
+inevitably reaches `pc'`, the address after the access, with RSP as it was. The access may use the
+`S` bytes below the return address a call pushes, and it may change the runtime's memory, as
+`__tls_get_addr` may (`TlsGetAddrSpec`). It keeps the callee-saved registers and the live blocks,
+leaves the hole alone (`HoleKept`) and leaves the direction flag clear. RAX is then one value for
+every thread-local: RAX plus the operand
+`d` (`tlsOff d`) is `tls d`, for every label `d`. The program has one module of thread-local storage
+(it is a static executable), so one access serves every thread-local: the code keeps RAX and adds
+another thread-local's operand to it later (the pinned `worker_main` reads `WORKER_ID`, `IN_TASK`,
+`CURRENT` and `ID` through one access). For a label that is no `@DTPOFF` operand the equation only
+names `tls d`.
+
+The contract states neither the sign nor the size of `tlsOff d`, nor anything of RAX beyond the
+equation. The `tls_index` is the assembly-level host's: there the access reads it, and on a linked ELF
+that relaxes the access to the local-exec form, `mov %fs:0, %rax`, the contract holds without reading
+it. The other registers and the flags are not stated. -/
+def TlsAccessSpec [Host] (rt : Runtime) (S : Nat) (tls : Label → BitVec 64) (ld : Label)
+    (pc pc' : Int64) : Prop :=
+  ∀ σ m, RtPre rt (S + 8) σ m → m.df = false →
+    ProverAsm.Statement.TlsIndexAt m.dmem (Kraken.label! ld).toBitVec →
+    (∀ i < 16, ¬ scratchRet m (S + 8) ((Kraken.label! ld).toBitVec + BitVec.ofNat 64 i)) →
+    Eventually (step1 Host.exe)
+    (fun st ↦ st.pc = pc' ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
+      (∃ σ', RtPost rt (S + 8) σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live) ∧
+      HoleKept m st.data ∧ ∀ d, reg st.data .rax + tlsOff d = tls d) ⟨m, pc⟩
+
+/-- **Every thread-local access of the program meets its contract**: each directive `k` that begins
+the two directives of an access (`tlsPair ld`) begins one that meets `TlsAccessSpec` through `ld`, to
+the address after the two. -/
+def TlsAccesses [Host] (rt : Runtime) (S : Nat) (tls : Label → BitVec 64) : Prop :=
+  ∀ k ld, (Host.prog.drop k).take 2 = tlsPair ld →
+    TlsAccessSpec rt S tls ld (Host.addrOf k) (Host.addrOf (k + 2))
+
+/-- **The loader's and the link's thread-local facts on the assembly-level host, at the program's
+entry `m`**, a premise of that host's end theorem: (1) the loader has written each access's
+`tls_index` (the GOT pair the linker makes for its `…@TLSLD` operand: the program's one module, and
+offset `0`, `TlsIndexAt`); (2) the final link binds eagerly (`-z now`), so `__tls_get_addr`'s GOT slot
+holds its address before the program runs. They are facts of one state. That the bytes stay so is
+not stated here: the contracts' preconditions keep them as read-only data, none of the runtime's
+(`RodataSafe`, `GotSlots`) and apart from what the program writes, and every call's `RtPost` keeps
+every byte that is not the runtime's, the call's stack or its `G`. -/
+def LoaderTls [Host] (m : MachineData) : Prop :=
+  (∀ k ld, (Host.prog.drop k).take 2 = tlsPair ld →
+    ProverAsm.Statement.TlsIndexAt m.dmem (Kraken.label! ld).toBitVec) ∧
+  WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat
 
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
 stated. -/
