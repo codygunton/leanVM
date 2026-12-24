@@ -38,6 +38,7 @@ variable [Kraken.Labels]
 def bump (d : DataMem) (a : BitVec 64) (k : Nat) : DataMem :=
   writeBytes d a (fun i ↦ UInt8.ofNat ((k + 1) / 256 ^ i)) 8
 
+omit [Kraken.Labels] in
 /-- **The store changes byte `0`**: it holds `k + 1` there modulo `256`, where `k` was. -/
 theorem bump_byte0 {d : DataMem} {a : BitVec 64} {k : Nat} (hw : WordAt d a 8 k) :
     (bump d a k).get? (a + BitVec.ofNat 64 0) ≠ d.get? (a + BitVec.ofNat 64 0) := by
