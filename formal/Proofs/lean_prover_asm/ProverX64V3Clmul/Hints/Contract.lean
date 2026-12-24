@@ -198,7 +198,9 @@ def ConstsOff [Kraken.Labels] (rs : List Region) : Prop :=
 /-! ## `TABLE` -/
 
 /-- **The baby table built at `TABLE`** in the blocks `h`: `babyTable` at `TABLE`, the giant step
-at `648`, its blocks live and apart from `TABLE` and from the read-only constants. -/
+at `648`, its blocks live and apart from `TABLE` and from the read-only constants. Not
+`ProverAsm.Statement.Build.X64.TablesBuilt`, which is the g-power tables' Once (`TABLES`); this is
+`bounded_dlog`'s `TABLE`. -/
 def TableBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
   let a := addrOf tableLabel
   GPowAt d a h babyTable ∧ WordAt d (a + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧

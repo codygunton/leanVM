@@ -232,7 +232,7 @@ theorem xPutOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
       rw [← c.slot_shift]; exact h.w2
   refine (E2.put_cellG k hpl c hg hC hSp xPut false xPut_walks.toPutCore xPut_walks.tail s s L m m
     hPS (s0.r.fp + cc) (valOf isXor x1 (s0.r.fp + a) (s0.r.fp + b)) h.op.ltC hr hrr
-    (fun hp ↦ absurd hp (by decide)) hv (slot_load (o := 96) h.e0) (slot_load (o := 104) h.e8)
+    (fun hp ↦ absurd hp (by decide)) hv hv (slot_load (o := 96) h.e0) (slot_load (o := 104) h.e8)
     h.e16 xPut.iL (.inl ⟨rfl, h.used⟩)).mono ?_
   rintro st (hstop | ⟨hpc, hkl, s', eb, f, hon', hst, herr, hfresh, hput, -, -⟩ |
     ⟨hpc, s', hPS', hput, hrm, hrk, -⟩)

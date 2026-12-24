@@ -365,7 +365,7 @@ structure PutCore (P : PutCode) (hl : Bool) : Prop where
   look : ∃ lv, run code jt [P.iA, P.iC] P.iL P.lookS = some lv ∧
     lv.all (lookLeafOk P) = true
   conf : ∃ S, run code jt [] P.iC putS0 = some [⟨[], S, .call memConflictLabel P.jC⟩] ∧
-    errCallOk P hl S = true
+    errCallOk P hl P.q S = true
   confRet : ∃ lv, run code jt [P.iCok, P.iSt] P.jC putS0 = some lv ∧ lv.all (confRetOk P hl) = true
   after : ∃ lv, run code jt [P.iN] P.iA putS0 = some lv ∧ lv.all (afterLeafOk P hl) = true
   spreadRet : ∃ lv, run code jt [P.iE, P.iN2] P.jS putS0 = some lv ∧
@@ -438,7 +438,7 @@ def PutCellOk : Prop :=
     ∀ (s0 s : LS) (L : Nat) (m0 m1 : MachineData), PutSt c hl s0 L m0 P.rs m1 s m1 →
     ∀ (a : Nat) (v : E), a < maxCells → P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a →
     P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a → (P.mrPre → reg m1 P.mr = c.ma) →
-    WordE m1.dmem (c.slot P.q) v →
+    WordE m1.dmem (c.slot P.q) v → WordE m1.dmem (c.slot P.qS) v →
     P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat →
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
@@ -454,7 +454,7 @@ def PutCellGOk : Prop :=
     ∀ (s0 s : LS) (L : Nat) (m0 m1 : MachineData), PutSt c hl s0 L m0 P.rs m1 s m1 →
     ∀ (a : Nat) (v : E), a < maxCells → P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a →
     P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a → (P.mrPre → reg m1 P.mr = c.ma) →
-    WordE m1.dmem (c.slot P.q) v →
+    WordE m1.dmem (c.slot P.q) v → WordE m1.dmem (c.slot P.qS) v →
     P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat →
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →

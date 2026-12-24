@@ -94,6 +94,8 @@ structure PutCode where
   iN2 : Nat
   /-- The word's frame slot: its lanes at `q(%rsp)`, `q + 8`, `q + 16` (region `0`'s `q + 8` on). -/
   q : Nat
+  /-- `Mem::spread`'s word slot (its RCX), the same 24 bytes at `qS(%rsp)`. -/
+  qS : Nat := q
   /-- The lookup's cell (`Mem::grow`'s RSI) and `Mem` register. -/
   r : Sym
   mr : Reg64
@@ -168,6 +170,13 @@ theorem memR_iff {x : Reg64} {l : List Reg64} : memR x l = true ↔ x ∈ l := b
 /-- The leaf's conditions include `x`. -/
 def hasC (cs : List (SBool × Bool)) (x : SBool × Bool) : Bool := decide (x ∈ cs)
 
+/-- The leaf's conditions say `x` false: `(.not x, true)` (a `jne`) or `(x, false)` (a `je` not
+taken). -/
+def condFalse (cs : List (SBool × Bool)) (x : SBool) : Bool := hasC cs (.not x, true) || hasC cs (x, false)
+
+/-- The leaf's conditions say `x` true: `(.not x, false)` or `(x, true)`. -/
+def condTrue (cs : List (SBool × Bool)) (x : SBool) : Bool := hasC cs (.not x, false) || hasC cs (x, true)
+
 /-- The leaf stops at `st`. -/
 def isStop (lf : Leaf) (st : Stop) : Bool := decide (lf.stop = st)
 
@@ -227,18 +236,17 @@ def rkSet (P : PutCode) (S : SState) : Bool := P.rk.all fun p ↦ S.reg p.1 == s
 /-- The registers `rk` kept. -/
 def rkKept (P : PutCode) (S : SState) : Bool := keepsRegs (P.rk.map (·.1)) S
 
-/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored); or
-the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
+/-- **The lookup's leaves**: a panic; another word written in the cell (`iC`, nothing stored; a
+lane's test either polarity, `condFalse`); or the store (`iA`): the word's lanes from the frame's `q`, the state `2`, the count untouched, CL the
 old state's `linked`. -/
 def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
   stopLeaf P.jP lf ||
   (isStop lf (.at P.iC) && hasC lf.conds (.not stateC, false) &&
-    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ hasC lf.conds (.not (laneC oe.1 oe.2), true)) &&
+    ([(0, P.e0), (8, P.e8), (16, P.e16)].any fun oe ↦ condFalse lf.conds (laneC oe.1 oe.2)) &&
     quietLeafM P.mr (P.rs ++ P.rl) lf.S && memAt P lf.S) ||
   (isStop lf (.at P.iA) &&
     (hasC lf.conds (.not stateC, true) ||
-      [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦
-        hasC lf.conds (.not (laneC oe.1 oe.2), false)) &&
+      [(0, P.e0), (8, P.e8), (16, P.e16)].all fun oe ↦ condTrue lf.conds (laneC oe.1 oe.2)) &&
     writesWithin lf.S [(6, 0, 24), (6, 28, 29)] &&
     ((List.range 8).all fun i ↦ findWrite 6 (0 + i) lf.S.mem == some (.load 0 (P.q + 8) 8, i)) &&
     ((List.range 8).all fun i ↦ findWrite 6 (8 + i) lf.S.mem == some (.load 0 (P.q + 16) 8, i)) &&
@@ -249,14 +257,15 @@ def lookLeafOk (P : PutCode) (lf : Leaf) : Bool :=
     memAt P lf.S && rkSet P lf.S)
 
 /-- **A call of `Mem::conflict` or `Mem::spread`** (`out`, `self`, `c`, `&v`): the return address
-the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the word's slot. -/
-def errCallOk (P : PutCode) (hl : Bool) (S : SState) : Bool :=
+the only write; RDI `144(%rsp)`, RSI the `Mem`, EDX `rr`'s low half, RCX the word's slot `o`, past
+`144(%rsp)`'s result and in the frame. -/
+def errCallOk (P : PutCode) (hl : Bool) (o : Nat) (S : SState) : Bool :=
   writesWithin S [(0, 0, 8)] && frameFree hl [] [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) &&
     S.reg .rdi == some (.ptr 0 152) &&
     (S.reg .rsi == some (.ptr 2 0) || (P.mrKept && S.reg .rsi == some (.reg P.mr))) &&
     (S.reg .rdx == some (.un .trunc .W32 P.rr) || S.reg .rdx == some P.rr) &&
-    S.reg .rcx == some (.ptr 0 ((P.q + 8 : Nat) : Int)) &&
-    keepsRegs P.rs S
+    S.reg .rcx == some (.ptr 0 ((o + 8 : Nat) : Int)) &&
+    keepsRegs P.rs S && decide (248 ≤ o) && decide (o + 32 ≤ frameBytes)
 
 /-- **`Mem::grow(ma, a)`'s call**: the return address the only write; RDI the `Mem` (`mr`, or
 loaded), RSI `r`. -/
@@ -292,7 +301,7 @@ def ldOk (P : PutCode) (S : SState) : Bool :=
 registers `ld` loaded. -/
 def afterLeafOk (P : PutCode) (hl : Bool) (lf : Leaf) : Bool :=
   (isStop lf (.call memSpreadLabel P.jS) &&
-    (hasC lf.conds (linkC P.lk, true) || hasC lf.conds (.not (linkC P.lk), false)) && errCallOk P hl lf.S &&
+    (hasC lf.conds (linkC P.lk, true) || hasC lf.conds (.not (linkC P.lk), false)) && errCallOk P hl P.qS lf.S &&
     lf.S.mem == [⟨0, 0, 8, .retAddr⟩] && rkKept P lf.S) ||
   (isStop lf (.at P.iN) &&
     (hasC lf.conds (linkC P.lk, false) || hasC lf.conds (.not (linkC P.lk), true)) && quietLeaf P.rs lf.S &&

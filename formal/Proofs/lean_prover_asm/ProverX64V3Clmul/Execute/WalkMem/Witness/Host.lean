@@ -1,37 +1,20 @@
 module
 
-public import ProverAsm.Runtime.LibcWitness.Host
-public import ProverX64V3Clmul.Execute.WalkMem.Contract
-public import ProverX64V3Clmul.Execute.ErrConsts
-public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
-public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
-public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
-public meta import ProverAsm.Runtime.LibcWitness.Host
-public meta import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
-public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
-public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0
-public meta import ProverX64V3Clmul.Execute.WalkMem.Contract
-public meta import ProverX64V3Clmul.Execute.ErrConsts
-public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
-public meta import ProverAsm.Runtime.LibcWitness.Code
-public meta import Bridge.NativeRustcX64.Code.Common.Memcpy
-public meta import Bridge.NativeRustcX64.Code.Common.Memset
-public meta import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostSecs
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostLabels
 
 /-!
 # A host that places `walk::<Mem>`
 
-`whost`: the `Host` that `mkX64Host` builds from the witness's C library, rustc's `memcpy` and
-`memset` (`LibcWitness.spec`), `ExecuteMem.code` at `0x400000`, and the read-only objects
-`walk::<Mem>`'s precondition names as sections (`roSecs`): the jump tables, the hints' names'
-tables, the product's lookups, the Keccak handler's tables, the hints' callees' lookups,
-`FROBENIUS`, the closure's vtable and `TABLE`, section `j` at `roAddr j`. The runtime's GOT slots
-are `LibcWitness.lay`'s.
+`whost`: the `Host` that `mkX64Host` builds from `HostLayout`'s `spec` and `lay`: the witness's C
+library, rustc's `memcpy` and `memset` (`LibcWitness.spec`), `ExecuteMem.code` at `0x400000`, the
+segment worker (`ExecuteRunClosure0.code` at `0x500000`), `walk::<Segment>` (`SegmentsSegment.code`
+at `0x480000`) and the read-only sections, section `j` at `roAddr j`. The runtime's GOT slots are
+`LibcWitness.lay`'s.
 
-The labels' addresses come from the layout (`host_ro`, `host_got`), never from evaluating it. The
-jump tables' entries are offsets the layout fixes: `jtVal t j` is table `t`'s entry `j`, and
-`jt_val` checks that it reaches its target's label, which `jt_label` checks is the directive
-`jtTarget t j` of the code.
+The labels' addresses come from the layout (`host_ro`), never from evaluating it. The jump tables'
+entries are offsets the layout fixes (`jtVal`, `segJtVal`); `HostJt` and `HostSegJt` check that
+they reach their targets' labels, `HostGot` the GOT slots (`host_got`), each in a module of its own.
 -/
 
 @[expose] public section
@@ -41,68 +24,11 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Witness
 open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute
 
-/-- The segment worker's read-only sections (`WorkerPre`'s), sections `22` to `36`: `walk::<Segment>`'s
-jump tables (`segJtLabel`), hashbrown's empty table and its static empty group, the rest of
-`Prediction::args`' constants (`argsConsts`), `Prediction::own`'s (`ownLowLabel`), the pools of
-`over`, `link` and the cache insert, `Cell::UNWRITTEN`, `walk::<Segment>`'s own (`segConsts`). -/
-def workerSecs : List (Label × Nat) :=
-  [(SegRun.segJtLabel 0, 64), (SegRun.segJtLabel 1, 24), (SegRun.Args.emptyTableLabel, 32),
-    (SegRun.Args.emptyGroupLabel, 16), (SegRun.Args.mulLookupLabel, 16),
-    (SegRun.Args.lanesLookupLabel, 16), (SegRun.Args.stepLabel, 16),
-    (SegRun.Args.seedsPoolLabel, 16), (SegRun.ownLowLabel, 4), (SegWalk.overPoolLabel, 16),
-    (SegWalk.linkPoolLabel, 16), (SegWalk.unwrittenLabel, 32), (SegWalk.cachePoolLabel, 16),
-    (SegWalk.cacheRehashPoolLabel, 16), (".LCPI520_1", 16)]
-
-/-- The read-only sections and their sizes: `0`–`2` the jump tables, `3`, `4` the hints' names'
-tables, `5`, `6` the product's lookups, `7`–`9` the Keccak handler's tables, `10`–`16` the hints'
-callees' lookups (`lookupLabels`), `17` `FROBENIUS`, `18` the closure's vtable, `19` `TABLE`,
-`20`, `21` the strings `ExecError::new` reads (`errConsts`), `22` to `36` the segment worker's
-(`workerSecs`). -/
-def roSecs : List (Label × Nat) :=
-  [(jtLabel 0, 64), (jtLabel 1, 16), (jtLabel 2, 24), (hintNamesLabel, 16), (hintNamesRelLabel, 64),
-    (lcpi0Label, 16), (lcpi1Label, 16), (cellPartsLabel, 272),
-    (ProverAsm.Statement.Keccak.rcLabel, 192), (zeroWordLabel, 24)] ++ lookupLabels.map (·, 16) ++
-    [(Field.Inv.frobLabel, 6144), (vtableLabel, 40), (tableLabel, 664), (unknownFnLabel, 12),
-      (lineTemplateLabel, 13)] ++ workerSecs
-
-/-- The first read-only section's address. -/
-abbrev roBase : Nat := 0x600000
-
-/-- Section `j`'s address: `8 KiB` apart. -/
-abbrev roAddr (j : Nat) : Nat := roBase + 0x2000 * j
-
-/-- `TOPOLOGY`, `POOL` and `GLOBAL_PANIC_COUNT`, as in `LibcWitness.spec`. -/
-def staticSecs : List (Label × List UInt8) :=
-  [(topologyLabel, List.replicate 24 0), (poolLabel, List.replicate 16 0),
-    (globalPanicCountLabel, List.replicate 8 0)]
-
-/-- The witness's functions and sections: `LibcWitness.spec`'s, `ExecuteMem.code`, `walk::<Segment>`
-(`SegmentsSegment.code`), the segment worker (`ExecuteRunClosure0.code`), `roSecs`. -/
-def spec : X64ElfSpec where
-  codeFns := [("libc", libc), (Common.Memcpy.entryLabel, Common.Memcpy.code),
-    (Common.Memset.entryLabel, Common.Memset.code), (ExecuteMem.entryLabel, ExecuteMem.code),
-    (SegmentsSegment.entryLabel, SegmentsSegment.code),
-    (ExecuteRunClosure0.entryLabel, ExecuteRunClosure0.code)]
-  rodataSecs := staticSecs ++ roSecs.map fun s ↦ (s.1, List.replicate s.2 0)
-  gotSyms := []
-  hiddenSyms := []
-
-/-- `LibcWitness.lay` with `ExecuteMem.code` at `0x400000`, `walk::<Segment>` at `0x480000`, the
-segment worker at `0x500000` and the sections at `roAddr`. -/
-def lay : X64ElfLayout where
-  codeAddrs := [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]
-  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000, 0x400000, 0x480000, 0x500000]).map
-    fun (f, a) ↦
-    witnessSizes a f.2
-  rodataAddrs := [0x8000, 0x8800, 0x9800] ++ (List.range roSecs.length).map roAddr
-  gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
-
-/-- The layout passes `mkX64Host`'s checks. By `heavy_decide`, not `decide +kernel`:
-`witnessSizes`' body is not exposed to the kernel, and the kernel's evaluation of `structuralOk`
-over `ExecuteMem.code`'s directives recurses too deep; a kernel-checkable placement of the host is
-lane A's (the Bridge's). Under `--kernel-checks` this check, and so the witness, does not pass
-until then. -/
-theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
+/-- The layout passes `mkX64Host`'s checks, through `structuralOk_of_linear` (each section walked
+once, no radix tree): its parts checked by the kernel in `HostSecs` and `HostLabels`. -/
+theorem lay_structuralOk : lay.structuralOk spec = true :=
+  structuralOk_of_linear spec lay (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    lay_flatLen lay_linearSecs lay_labels
 
 /-- **The witness host.** It takes precedence over `LibcWitness.host` where both are imported. -/
 instance (priority := high) whost : Host := mkX64Host spec lay lay_structuralOk
@@ -188,22 +114,14 @@ def jtTgtL : Nat → List Label
 /-- Table `t`'s entry `j`'s target's label. -/
 def jtTgt (t j : Nat) : Label := (jtTgtL t).getD j ""
 
+/-- Table `t`'s entry `j`'s target's address: `ExecuteMem.code`'s address plus the bytes of the
+directives before the target (`codeOffset`, as `structuralOk_addrOf` places them). -/
+def jtAddr (t j : Nat) : Nat :=
+  lay.codeAddrs.getD 3 0 + codeOffset spec.codeFns[3].2 (lay.instrSizes.getD 3 []) (jtTarget t j)
+
 /-- Table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
 def jtVal (t j : Nat) : BitVec 32 :=
-  ((Kraken.label! (jtTgt t j)).toBitVec - BitVec.ofNat 64 (roAddr t)).setWidth 32
-
-/-- Each target is its label's directive in the code. -/
-theorem jt_label : ∀ t < 3, ∀ j < jtSize t,
-    ExecuteMem.code[jtTarget t j]? = some (Kraken.Directive.label (jtTgt t j)) := by
-  decide +kernel
-
-/-- Each entry reaches its target's label from its table. By `heavy_decide`, not
-`decide +kernel`: the labels' addresses are `mkX64Host`'s, whose body is not exposed to the kernel,
-and `structuralOk_layout` gives no code label's address; a kernel-checkable placement is lane A's
-(the Bridge's). Under `--kernel-checks` this check does not pass until then. -/
-theorem jt_val : ∀ t < 3, ∀ j < jtSize t,
-    BitVec.ofNat 64 (roAddr t) + (jtVal t j).signExtend 64 = (Kraken.label! (jtTgt t j)).toBitVec := by
-  heavy_decide
+  (BitVec.ofNat 64 (jtAddr t j) - BitVec.ofNat 64 (roAddr t)).setWidth 32
 
 /-! ## The segment worker -/
 
@@ -248,32 +166,37 @@ theorem addr_cacheRehashPool : addrOf SegWalk.cacheRehashPoolLabel = BitVec.ofNa
 theorem addr_segConst : addrOf ".LCPI520_1" = BitVec.ofNat 64 (roAddr 36) :=
   host_ro (j := 36) (by decide)
 
+/-! ## `walk::<Segment>`'s jump tables -/
+
+/-- Table `t`'s entries' targets: the indices of their labels' directives in `SegmentsSegment.code`,
+the ingestion's offsets of `.LSegmentsSegment_<n>` (`segJt_label` checks them), as literals for the
+kernel (rule 19: no search of the code). -/
+def segJtTargetL : Nat → List Nat
+  | 0 =>
+    [SegmentsSegment.label_32Offset, SegmentsSegment.label_125Offset,
+      SegmentsSegment.label_76Offset, SegmentsSegment.label_87Offset,
+      SegmentsSegment.label_52Offset, SegmentsSegment.label_132Offset,
+      SegmentsSegment.label_146Offset, SegmentsSegment.label_92Offset,
+      SegmentsSegment.label_180Offset, SegmentsSegment.label_68Offset,
+      SegmentsSegment.label_173Offset, SegmentsSegment.label_45Offset,
+      SegmentsSegment.label_60Offset, SegmentsSegment.label_138Offset,
+      SegmentsSegment.label_38Offset, SegmentsSegment.label_77Offset]
+  | _ =>
+    [SegmentsSegment.label_809Offset, SegmentsSegment.label_809Offset,
+      SegmentsSegment.label_838Offset, SegmentsSegment.label_829Offset,
+      SegmentsSegment.label_855Offset, SegmentsSegment.label_845Offset]
+
+/-- Table `t`'s entry `j`'s target: the index of its label's directive in `SegmentsSegment.code`. -/
+def segJtTarget (t j : Nat) : Nat := (segJtTargetL t).getD j 0
+
+/-- Table `t`'s entry `j`'s target's address: `walk::<Segment>`'s address plus the bytes of the
+directives before the target (`codeOffset`, as `structuralOk_addrOf` places them). -/
+def segJtAddr (t j : Nat) : Nat :=
+  lay.codeAddrs.getD 4 0 + codeOffset spec.codeFns[4].2 (lay.instrSizes.getD 4 []) (segJtTarget t j)
+
 /-- `walk::<Segment>`'s table `t`'s entry `j`: its target's offset from the table, as an `i32`. -/
 def segJtVal (t j : Nat) : BitVec 32 :=
-  ((Kraken.label! ((SegRun.segJtTargets t).getD j "")).toBitVec -
-    BitVec.ofNat 64 (roAddr (22 + t))).setWidth 32
-
-/-- Each of `walk::<Segment>`'s entries reaches its target's label from its table. -/
-theorem segJt_val : ∀ t < 2, ∀ j < (SegRun.segJtTargets t).length,
-    BitVec.ofNat 64 (roAddr (22 + t)) + (segJtVal t j).signExtend 64 =
-      (Kraken.label! ((SegRun.segJtTargets t).getD j "")).toBitVec := by
-  heavy_decide
-
-/-! ## The GOT -/
-
-/-- The runtime's GOT slots: the `j`-th of `runtimeSyms` at `gotW + 8 j`. -/
-theorem host_got : ∀ l ∈ runtimeSyms,
-    gotAddr l = gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
-  have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2
-  have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec =
-      gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
-  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by decide +kernel
-  intro l hl
-  obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
-  unfold gotAddr
-  rw [h l a ha]
-  have := hc l hl
-  rwa [ha, Option.getD_some] at this
+  (BitVec.ofNat 64 (segJtAddr t j) - BitVec.ofNat 64 (roAddr (22 + t))).setWidth 32
 
 end ProverX64V3Clmul.Execute.WalkMem.Witness
 

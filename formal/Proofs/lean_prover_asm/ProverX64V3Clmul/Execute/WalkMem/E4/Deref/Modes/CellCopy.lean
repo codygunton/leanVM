@@ -12,8 +12,11 @@ with overlapping moves, and two of the written values are not plain loads: the b
 `load 0 224 8`).
 
 - `byteSrc`: the frame byte (region `0`'s offset) that a written value's byte holds, through
-  loads, `trunc` and `zext` at byte `0`, `bytes j 1` and the merge `b + (y << 8)` of a byte `b`.
-- `copiesAt'`: `copiesAt` with `byteSrc` for each written byte.
+  loads, `trunc` (each byte within its width), `zext` at byte `0`, `bytes j 1` and the merge
+  `b + (y << 8)` of a byte `b`.
+- `copiesAt'`: `copiesAt` with `byteSrc` for each written byte (also `WalkMem.exitLeafOk`'s copy
+  through a second frame buffer, `AllocDyn`'s slot `752`, whose result word `8` is a 32-bit store
+  of a 64-bit load).
 - `Match.copy_bytes'`: its soundness, as `Match.copy_bytes`.
 -/
 
@@ -31,16 +34,16 @@ def isByte : Sym → Bool
 /-- A load's byte `t`: region `0`'s `o + t`, for `t < n ≤ 8`. -/
 def srcLoad (o n t : Nat) : Option Nat := if t < n ∧ n ≤ 8 then some (o + t) else none
 
-/-- `op x`'s byte `t`: of `trunc` and `zext`, byte `0` is `x`'s; of `bytes j 1` (`j < 8`), byte `0`
-is `x`'s byte `j`. -/
-def srcUn (rec : Sym → Nat → Option Nat) (op : UnOp) (x : Sym) (t : Nat) : Option Nat :=
-  if t = 0 then
-    match op with
-    | .trunc => rec x 0
-    | .zext _ => rec x 0
-    | .bytes j n => if n = 1 ∧ j < 8 then rec x j else none
-    | _ => none
-  else none
+/-- `op x`'s byte `t` (`op` at width `w`): of `trunc`, byte `t` within `w` is `x`'s (a 32-bit
+store of a 64-bit load); of `zext`, byte `0` is `x`'s; of `bytes j 1` (`j < 8`), byte `0` is
+`x`'s byte `j`. -/
+def srcUn (rec : Sym → Nat → Option Nat) (op : UnOp) (w : Width) (x : Sym) (t : Nat) :
+    Option Nat :=
+  match op with
+  | .trunc => if 8 * t + 8 ≤ w.bits then rec x t else none
+  | .zext _ => if t = 0 then rec x 0 else none
+  | .bytes j n => if t = 0 ∧ n = 1 ∧ j < 8 then rec x j else none
+  | _ => none
 
 /-- The merge `b + (y << 8)`, `b` a byte: its byte `0` is `b`'s, its byte `t + 1 < 8` `y`'s
 byte `t`. -/
@@ -61,7 +64,7 @@ def srcAdd (rec : Sym → Nat → Option Nat) (b : Sym) : Sym → Nat → Option
 /-- One step of `byteSrc`, `rec` for the operands. -/
 def byteStep (rec : Sym → Nat → Option Nat) : Sym → Nat → Option Nat
   | .load r o n, t => if r = 0 then srcLoad o n t else none
-  | .un op _ x, t => srcUn rec op x t
+  | .un op w x, t => srcUn rec op w x t
   | .bin op w b z, t => if op = .add ∧ w = .W64 then srcAdd rec b z t else none
   | _, _ => none
 
@@ -94,6 +97,19 @@ theorem mod_pow_256 (a : Nat) {k : Nat} (hk : 8 ≤ k) : a % 2 ^ k % 256 = a % 2
     rw [show (256 : Nat) = 2 ^ 8 by norm_num]; exact Nat.pow_dvd_pow 2 hk)
 
 theorem width_bits_ge (w : Width) : 8 ≤ w.bits := by cases w <;> decide
+
+/-- Byte `t` survives reductions modulo `2^b` and `2^c` past it. -/
+theorem mod_mod_byte (a : Nat) {b c t : Nat} (hb : 8 * t + 8 ≤ b) (hc : 8 * t + 8 ≤ c) :
+    a % 2 ^ b % 2 ^ c / 2 ^ (8 * t) % 256 = a / 2 ^ (8 * t) % 256 := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [show (256 : Nat) = 2 ^ 8 by norm_num]
+  simp only [Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
+  by_cases hi : i < 8
+  · have h1 : i + 8 * t < b := by omega
+    have h2 : i + 8 * t < c := by omega
+    simp [hi, h1, h2]
+  · simp [hi]
 
 /-- The merge's bytes past `0`: `(b + 2^8 y) mod 2^64`'s byte `t + 1` is `y`'s byte `t`. -/
 theorem merge_byte {B Y t : Nat} (hB : B < 256) (ht : t < 7) :
@@ -159,43 +175,48 @@ theorem src_load {o n t q : Nat} (h : srcLoad o n t = some q) : Src env (.load 0
   · cases h
 
 theorem src_un {rec : Sym → Nat → Option Nat} (hrec : RecOk env rec) {op : UnOp} {w : Width}
-    {x : Sym} {t q : Nat} (h : srcUn rec op x t = some q) : Src env (.un op w x) t q := by
-  unfold srcUn at h
-  split at h
-  · rename_i ht
-    subst ht
-    unfold Src
-    match op, h with
-    | .trunc, h =>
-      rw [← hrec x 0 q h]
+    {x : Sym} {t q : Nat} (h : srcUn rec op w x t = some q) : Src env (.un op w x) t q := by
+  unfold Src
+  match op, h with
+  | .trunc, h' =>
+    simp only [srcUn] at h'
+    split at h'
+    · rename_i ht
+      rw [← hrec x t q h']
       apply byteOf_eq
       show (UnOp.apply .trunc w (x.eval env)).toNat / _ % 256 = _
-      simp only [UnOp.apply, low, ext, BitVec.toNat_setWidth, Nat.mul_zero, Nat.pow_zero,
-        Nat.div_one, mod_pow_256 _ (show 8 ≤ 64 by decide), mod_pow_256 _ (width_bits_ge w)]
-    | .zext w', h =>
-      rw [← hrec x 0 q h]
+      simp only [UnOp.apply, low, ext, BitVec.toNat_setWidth]
+      have h64 : w.bits ≤ 64 := by cases w <;> decide
+      exact mod_mod_byte _ ht (by omega)
+    · cases h'
+  | .zext w', h' =>
+    simp only [srcUn] at h'
+    split at h'
+    · rename_i ht
+      subst ht
+      rw [← hrec x 0 q h']
       apply byteOf_eq
       show (UnOp.apply (.zext w') w (x.eval env)).toNat / _ % 256 = _
       simp only [UnOp.apply, low, ext, BitVec.toNat_setWidth, Nat.mul_zero, Nat.pow_zero,
         Nat.div_one, mod_pow_256 _ (show 8 ≤ 64 by decide), mod_pow_256 _ (width_bits_ge w),
         mod_pow_256 _ (width_bits_ge w')]
-    | .bytes j n, h =>
-      simp only at h
-      split at h
-      · rename_i hc
-        obtain ⟨rfl, -⟩ := hc
-        rw [← hrec x j q h]
-        apply byteOf_eq
-        show (Sym.bytesOf (x.eval env) j 1).toNat / _ % 256 = _
-        unfold Sym.bytesOf
-        rw [BitVec.toNat_ofNat]
-        simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.mul_one,
-          mod_pow_256 _ (show 8 ≤ 64 by decide)]
-        exact Nat.mod_mod_of_dvd _ (by norm_num)
-      · cases h
-    | .not, h | .neg, h | .bswap, h | .sext _, h | .popcnt, h | .clz, h | .ctz, h | .bsr, h =>
-      cases h
-  · cases h
+    · cases h'
+  | .bytes j n, h' =>
+    simp only [srcUn] at h'
+    split at h'
+    · rename_i hc
+      obtain ⟨rfl, rfl, -⟩ := hc
+      rw [← hrec x j q h']
+      apply byteOf_eq
+      show (Sym.bytesOf (x.eval env) j 1).toNat / _ % 256 = _
+      unfold Sym.bytesOf
+      rw [BitVec.toNat_ofNat]
+      simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.mul_one,
+        mod_pow_256 _ (show 8 ≤ 64 by decide)]
+      exact Nat.mod_mod_of_dvd _ (by norm_num)
+    · cases h'
+  | .not, h | .neg, h | .bswap, h | .sext _, h | .popcnt, h | .clz, h | .ctz, h | .bsr, h =>
+    simp [srcUn] at h
 
 theorem src_merge {rec : Sym → Nat → Option Nat} (hrec : RecOk env rec) {b y : Sym} {t q : Nat}
     (h : srcMerge rec b y t = some q) :

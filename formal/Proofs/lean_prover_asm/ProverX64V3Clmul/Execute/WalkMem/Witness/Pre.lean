@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Witness.Consts
 `walkMemPre_sat`: on the witness host (`whost`), with the witness's runtime (`LibcWitness.wrt`),
 kit (`wKit`) and machine (`wm`), `WalkMemPre` holds of a one-op plan, a `Mem` of one page
 (a written cell, a linked one, a link, an unwritten read), a `Run` of one step, an empty
-`Vec<Lanes>`, `Stop::Never`, the eleven live blocks `wBl` and `TABLE` not built, for every stack
+`Vec<Lanes>`, `Stop::Never`, the twelve live blocks `wBl` and `TABLE` not built, for every stack
 budget `S` the witness's stack holds. So `walk_mem_spec'`'s contract is not vacuous.
 
 Every region is located by address (`Loc`): the read-only sections from `roBase`, the heap's
@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.SegRun (walkResBytes runBytes)
 
 /-- The addresses' values, unfolded, for `omega`. -/
 macro "wnum" : tactic => `(tactic| (simp only [resA, memA, runA, lanesA, stopA, emptyA, planA, progA,
-  atA, opsA, dBase, rspA, roAddr, roBase, heapTop, blkAddr, tableBytes, walkFrame] at *; omega))
+  atA, opsA, entA, valA, dBase, rspA, roAddr, roBase, heapTop, blkAddr, tableBytes, walkFrame] at *; omega))
 
 /-- The objects: the result, the `Mem`, the `Run`, the `Vec<Lanes>`. -/
 theorem objs_eq : [(reg wm .rdi, walkResBytes), (reg wm .rdx, memBytes), (reg wm .rcx, runBytes),
@@ -277,7 +277,7 @@ theorem walkMemPre_sat {S : Nat} (hS : S + walkFrame + 8 ≤ 0x40000000) :
       show (wCells k).count ≤ 1
       unfold wCells; split_ifs <;> decide, by decide, fun _ ↦ Nat.zero_le _⟩
   empty := empty_w
-  objs := objsAt wKit trivial
+  objs := objsAt wKit trivial ⟨rfl, rfl, fun _ _ ↦ rfl⟩
   live b hb := ⟨hb, wmem_mapped _ _, (liveApart.2.2 b hb).2.1⟩
   disj := disj_w
   res := wmem_mapped _ _

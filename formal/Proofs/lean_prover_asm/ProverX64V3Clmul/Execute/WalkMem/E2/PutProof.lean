@@ -136,6 +136,28 @@ theorem slot_plus (c : Ctx) (o n : Nat) : c.slot o + BitVec.ofNat 64 n = c.slot 
   unfold Ctx.slot; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 omit [Host] in
+/-- A test the leaf's conditions say false (`condFalse`). -/
+theorem condFalse_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+    {x : SBool} (hx : condFalse cs x = true) : x.eval env = false := by
+  simp only [condFalse, hasC, Bool.or_eq_true, decide_eq_true_eq] at hx
+  rcases hx with hx | hx
+  · have := cond_of h hx
+    simp only [SBool.eval, Bool.not_eq_true'] at this
+    exact this
+  · exact cond_of h hx
+
+omit [Host] in
+/-- A test the leaf's conditions say true (`condTrue`). -/
+theorem condTrue_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+    {x : SBool} (hx : condTrue cs x = true) : x.eval env = true := by
+  simp only [condTrue, hasC, Bool.or_eq_true, decide_eq_true_eq] at hx
+  rcases hx with hx | hx
+  · have := cond_of h hx
+    simp only [SBool.eval, Bool.not_eq_false'] at this
+    exact this
+  · exact cond_of h hx
+
+omit [Host] in
 /-- Where a lookup's leaf stops. -/
 theorem lookLeafOk_stop {P : PutCode} {lf : Leaf} (h : lookLeafOk P lf = true) :
     stopLeaf P.jP lf = true ∨ lf.stop = .at P.iC ∨ lf.stop = .at P.iA := by
@@ -169,6 +191,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : P.mrPre = true → reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hvS : WordE m1.dmem (c.slot P.qS) v)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
@@ -266,16 +289,13 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     have hne : (s.mem.cells a).word ≠ v := by
       intro hwv
       subst hwv
-      simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq] at hany
+      simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true] at hany
       rcases hany with hc | hc | hc
-      · have := cond_of hcs hc
-        simp only [SBool.eval, Bool.not_eq_true'] at this
+      · have := condFalse_of hcs hc
         rw [hL0] at this; simp at this
-      · have := cond_of hcs hc
-        simp only [SBool.eval, Bool.not_eq_true'] at this
+      · have := condFalse_of hcs hc
         rw [hL8] at this; simp at this
-      · have := cond_of hcs hc
-        simp only [SBool.eval, Bool.not_eq_true'] at this
+      · have := condFalse_of hcs hc
         rw [hL16] at this; simp at this
     obtain ⟨fl, hput⟩ := put_conflict s.mem hlt ⟨hw, hne⟩
     obtain ⟨hst1, -⟩ := h.quietM (E3.On.cell_wf h.on hpg _) hm1 hq' (hmrK fun _ hx ↦ hx)
@@ -292,13 +312,11 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
         simp only [SBool.eval, Bool.not_eq_true'] at this
         rw [hst2] at this
         exact absurd hw (of_decide_eq_false this)
-      · simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
-          decide_eq_true_eq] at hc
+      · simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hc
         obtain ⟨c0, c8, c16⟩ := hc
-        have e0 := cond_of hcs c0
-        have e8 := cond_of hcs c8
-        have e16 := cond_of hcs c16
-        simp only [SBool.eval, Bool.not_eq_false'] at e0 e8 e16
+        have e0 := condTrue_of hcs c0
+        have e8 := condTrue_of hcs c8
+        have e16 := condTrue_of hcs c16
         rw [hL0] at e0; rw [hL8] at e8; rw [hL16] at e16
         exact hne (E3.Set.word_eq (of_decide_eq_true e0) (of_decide_eq_true e8)
           (of_decide_eq_true e16))
@@ -334,7 +352,7 @@ theorem put_look (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
       have h1 : (lf.S.reg p.1 == some p.2) = true := List.all_eq_true.mp hrkS p hp
       rw [show reg st1.data p.1 = p.2.eval env from hm1.regs _ _ (beq_iff_eq.mp h1)]
       exact rkSym_eval (hrkOk p hp).2 hreg h.frame hnw
-    refine ev_at hpc1 (put_after hpl hSp hW hT hst1 ha hrr (memAt_spec hm1 hmA hpre) hv hrkA hlk' ?_)
+    refine ev_at hpc1 (put_after hpl hSp hW hT hst1 ha hrr (memAt_spec hm1 hmA hpre) hvS hrkA hlk' ?_)
     rw [put_store s.mem hlt hnot]
     by_cases hl2 : (s.mem.cells a).state = .linked
     · simp only [hl2, ↓reduceIte, decide_true]; rfl
@@ -361,6 +379,7 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
     (hr : P.r.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : P.mrPre = true → reg m1 P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v)
+    (hvS : WordE m1.dmem (c.slot P.qS) v)
     (he0 : P.e0.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c0.lane.toNat)
     (he8 : P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat)
     (he16 : P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat) :
@@ -413,22 +432,22 @@ theorem put_growCall (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S
   have hlt : a < (s.mem.grow a).used := by
     simp [ProverAsm.Model.Execute.Mem.grow, ProverAsm.Model.Execute.Mem.reserve]
   refine ev_at hpc3 ((put_look hpl hC hSp hW hT hst3 ha hlt
-    (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv he0 he8 he16).mono
+    (fun x hx ↦ (hreg3 x hx).trans (hreg2 x hx)) hr hrr hmr hv hvS he0 he8 he16).mono
       fun st hp ↦ PutPost.congr ?_ hp)
   exact (E2.put_grow s.mem v hge).symm
 
 /-- **One inlined put, with `rk`** (`PutCellGOk`). -/
 theorem put_cellG : PutCellGOk := by
-  intro k hpl c hG hC hSp P hl hW hT s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
+  intro k hpl c hG hC hSp P hl hW hT s0 s L m0 m1 h a v ha hr hrr hmr hv hvS he0 he8 he16 i hi
   rcases hi with ⟨rfl, hlt⟩ | ⟨rfl, hge, hWG⟩
-  · exact put_look hpl hC hSp hW hT h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv he0 he8 he16
-  · exact put_growCall hpl hG hC hSp hW hT hWG h ha hge hr hrr hmr hv he0 he8 he16
+  · exact put_look hpl hC hSp hW hT h ha hlt (fun _ _ ↦ rfl) hr hrr hmr hv hvS he0 he8 he16
+  · exact put_growCall hpl hG hC hSp hW hT hWG h ha hge hr hrr hmr hv hvS he0 he8 he16
 
 /-- **One inlined put** (`PutCellOk`). -/
 theorem put_cell : PutCellOk := by
-  intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv he0 he8 he16 i hi
+  intro k hpl c hG hC hSp P hl hW s0 s L m0 m1 h a v ha hr hrr hmr hv hvS he0 he8 he16 i hi
   exact put_cellG k hpl c hG hC hSp P hl hW.toPutCore hW.tail s0 s L m0 m1 h a v ha hr hrr hmr
-    hv he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
+    hv hvS he0 he8 he16 i (hi.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.toPutGrowWalks⟩)
 
 #guard_axioms put_cellG
 #guard_axioms put_cell
