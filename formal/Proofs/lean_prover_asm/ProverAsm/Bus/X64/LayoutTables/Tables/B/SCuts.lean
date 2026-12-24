@@ -11,7 +11,7 @@ then each limb: `constant(0)` in a new leaf (`malloc(544)`, ghost 144 or 145, re
 `prod(val, c, 0)` built inline, its key (`malloc(16)`, ghost 48) `[81, c]`, its leaf (`malloc(544)`, ghost 49), the
 constant's leaf freed. The first limb is at the frame's 88, the second at 112. The forms move to 872 and 1144,
 `prod(fp, o_x[k / 2], k % 2)` writes the address at 1936 (`sP k`), `constant(0)` (ghost 146) is built at 136 and the
-limbs moved back (`sK k`), then `memory` and `drop_glue` (`sD k`, `sX k`).
+limbs moved back (`sK k`), then `memory` and `drop_glue` (`sDr k`, `sX k`).
 
 The cuts' names: `sV1 k` and `sV2 k` after the `value_column` calls (`sV1v`, `sV2v` with their results the ghosts 140 to
 143); for limb `l` (1 or 2), `sMl` and `sBl` after `malloc(544)` and the block, `sCl` the constant no region, `sKl`
@@ -210,7 +210,7 @@ def sK3 (k : Nat) : Cut2 :=
     (.r15, .lit k)] (sW k ++ [⟨0, 96, 8, .lit 0⟩, ⟨0, 120, 8, .lit 0⟩, ⟨0, 144, 8, .lit 0⟩]) (ret := 1011)
 
 /-- After `memory`; `drop_glue` returns to 1014. -/
-def sD (k : Nat) : Cut2 := cutB 1011 [(.rbx, .lit lenB), (.r14, .ptr 0 88), (.r15, .lit k)] (sW k) (ret := 1014)
+def sDr (k : Nat) : Cut2 := cutB 1011 [(.rbx, .lit lenB), (.r14, .ptr 0 88), (.r15, .lit k)] (sW k) (ret := 1014)
 
 /-- After `drop_glue`; the last slot's `malloc(32)` returns to 1021. -/
 def sX (k : Nat) : Cut2 := cutB 1014 [(.rbx, .lit lenB), (.r15, .lit k)] (sW k) (ret := 1021)

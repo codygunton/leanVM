@@ -146,7 +146,7 @@ theorem slot0_step (hp : Placed code k) {Sv Sr Sf Sp Sm Sd : Nat} (hvc : ValueCo
       ((List.Perm.swap (136, constant 0) (1936, prod 1 13 0) []).cons _).cons _), trivial⟩
   obtain ⟨rsp, rdi, rsi, rcx, rdx, v1, v2, v3, ok, cv, un, a0, dg, lg, bn, al, b0⟩ := SK30_ok
   refine Eventually.bind (f_memS (c := 12) (r0 := (rBQz 0)) (vs := #v[prod 81 94 0, prod 81 95 0, constant 0]) (fA := prod 1 13 0) (ov := 88) (oa := 1936)
-    (cnt := 119) (s1 := .lit 0) (s2 := .lit 0) (Q := (fun _ => True)) (B := sD 0) hp hmem hSm hpre wSK30 rfl (by exact a0) (by exact b0) (by exact dg) (by exact lg) (by exact bn) (by exact al) rfl rfl rfl (fun _ => rfl) rfl
+    (cnt := 119) (s1 := .lit 0) (s2 := .lit 0) (Q := (fun _ => True)) (B := sDr 0) hp hmem hSm hpre wSK30 rfl (by exact a0) (by exact b0) (by exact dg) (by exact lg) (by exact bn) (by exact al) rfl rfl rfl (fun _ => rfl) rfl
     (by decide) (by decide) (by decide) (by exact ok) (by exact cv) (by exact rsp) (by exact rdi) (by exact rsi) (by exact rcx) (by exact rdx) rfl (by exact v1) (by exact v2) (by exact v3) (by exact un) (by decide) (by decide) (by decide)
     (fun _ => ⟨(by decide : (BitVec.ofNat 64 0).toNat ≤ 1), (by decide : (BitVec.ofNat 64 0).toNat ≤ 1)⟩) hA keepG) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h

@@ -283,23 +283,23 @@ theorem SK30_ok : wSK30.S0.reg .rsp = some (.ptr 0 0) ∧ wSK30.S0.reg .rdi = so
     wSK30.S0.reg .rdx = some (.lit 119) ∧ hasWord (sK3 0) wSK30.S0 ⟨0, 88 + 8, 8, .lit 0⟩ = true ∧
     hasWord (sK3 0) wSK30.S0 ⟨0, 88 + 32, 8, .lit 0⟩ = true ∧
     hasWord (sK3 0) wSK30.S0 ⟨0, 88 + 56, 8, .lit 0⟩ = true ∧
-    callOk2 [] [] [] (sK3 0) (sD 0) 50 wSK30.S0 [(0, 0, 2064)]
+    callOk2 [] [] [] (sK3 0) (sDr 0) 50 wSK30.S0 [(0, 0, 2064)]
       ([(1176, 48), (1936, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true ∧
     ((sK3 0).dirty ++ [(0, 0, 2064)] ++ [(1176, 48), (1936, 24)].map fun w : Nat × Nat =>
-      (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) (sK3 0) (sD 0) 50) = true ∧
+      (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) (sK3 0) (sDr 0) 50) = true ∧
     (({ (rBQz 0) with fs := memVals 88 #v[prod 81 94 0, prod 81 95 0, constant 0] ++ [(1936, prod 1 13 0)] } : GRecs).recs.all fun q => untouched wSK30.S0 0 q.1 q.2) = true ∧
     Std0 (sK3 0) = true ∧ DirtyG (sK3 0) = true ∧ LimG (sK3 0) [(0, 0, 2064)] = true ∧
-    BornG (sK3 0) = true ∧ LabsOk (sK3 0) = true ∧ Std0 (sD 0) = true := by
+    BornG (sK3 0) = true ∧ LabsOk (sK3 0) = true ∧ Std0 (sDr 0) = true := by
   decide +kernel
 
-sym_walk wSD0 := run code jt cutsBS (sD 0).i (sD 0).S
+sym_walk wSD0 := run code jt cutsBS (sDr 0).i (sDr 0).S
 
 theorem SD0_ok : wSD0.S0.reg .rsp = some (.ptr 0 0) ∧ wSD0.S0.reg .rdi = some (.ptr 0 88) ∧
     wSD0.S0.reg .rsi = some (.lit 3) ∧
-    callOk2 [] [] [] (sD 0) (sX 0) 50 wSD0.S0 [(0, 0, 2064)] [] [] = true ∧
-    ((sD 0).dirty ++ [(0, 0, 2064)] ++ []).all (coveredP [] (exOf [] []) (sD 0) (sX 0) 50) = true ∧
+    callOk2 [] [] [] (sDr 0) (sX 0) 50 wSD0.S0 [(0, 0, 2064)] [] [] = true ∧
+    ((sDr 0).dirty ++ [(0, 0, 2064)] ++ []).all (coveredP [] (exOf [] []) (sDr 0) (sX 0) 50) = true ∧
     (({ { (rBQz 0) with fl := some ((flSlot 0).memory (prod 1 13 0) 119 #v[prod 81 94 0, prod 81 95 0, constant 0]), fs := [] } with fs := memVals 88 #v[prod 81 94 0, prod 81 95 0, constant 0] } : GRecs).recs.all fun q => untouched wSD0.S0 0 q.1 q.2) = true ∧
-    Std0 (sD 0) = true ∧ BornG (sD 0) = true ∧ LabsOk (sD 0) = true ∧ Std0 (sX 0) = true := by
+    Std0 (sDr 0) = true ∧ BornG (sDr 0) = true ∧ LabsOk (sDr 0) = true ∧ Std0 (sX 0) = true := by
   decide +kernel
 
 sym_walk wSX0 := run code jt cutsBS (sX 0).i (sX 0).S
