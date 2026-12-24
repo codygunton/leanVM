@@ -25,7 +25,7 @@ theorem allPlaced_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}
   exact (verifyX64Elf_layout _ elfBytes lay hok).1 i hi
 
 /-- **The linked-ELF statement from the end statements.** -/
-theorem linked_of {stackSize : Nat} (hth : Theorems stackSize) : LinkedElfTheorems stackSize := by
+theorem linked_of {S Sw frames : Nat} (hth : Theorems S Sw frames) : LinkedElfTheorems S Sw frames := by
   intro elfBytes lay hok
   letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
   have hP : AllPlaced := allPlaced_of_verify hok

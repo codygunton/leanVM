@@ -36,7 +36,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 input) or `cpu::prove`'s call. -/
 theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (FinalX C c x) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
   have he := G.he
   have hrate : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 184 8) (.lit 32)) (.lit 0)).eval
@@ -59,20 +59,21 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigBad [] startOk (lEntry L2 true)) =
         true →
       r.W C c x = ⟨ProverAsm.Model.Shim.statusBadInput, 0, 0, none⟩ →
-      Eventually (step1 Host.exe) (Final C c x) s1 := by
-    intro S s1 hm hpc hok hcv hW
+      ¬ RunsExecutor x c.buf c.cap → Eventually (step1 Host.exe) (FinalX C c x) s1 := by
+    intro S s1 hm hpc hok hcv hW hnr
     obtain ⟨hgw, -, -, -⟩ := start_ghosts he hr hso (σ := sigBad) (fun _ _ h ↦ lookup_append_of h)
       rfl rfl hA hg66 hg67 hd
-    exact ProverX64V3Clmul.Shim.entry2 he hr G.hp G.hfree G.hdrop
+    exact (ProverX64V3Clmul.Shim.entry2 he hr G.hp G.hfree G.hdrop
       (to_entry he rfl hA hrt (fun _ _ _ _ ↦ rfl) hdf hm hpc hok rfl hcv (by rw [hW]; exact hgw)
-        (by rw [hW]; rfl) fun bs h ↦ by rw [hW] at h; cases h)
+        (by rw [hW]; rfl) (fun bs h ↦ by rw [hW] at h; cases h) fun h ↦ absurd h hnr)).mono
+      fun _ h ↦ FinalX.of h
   -- The call of `cpu::prove`.
   have toCall : ∀ {S : SState} {s1 : MachineState}, Match (startOk.envAt c.k g s.data) S s1.data →
       s1.pc = Host.addrOf (c.k + callProve.i) →
       edgeOk2 sigStart startOk callProve 6 S [(0, 0, frameSize)] = true →
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigStart [] startOk callProve) = true →
       x.rho < 2 ^ 32 → ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0) →
-      Eventually (step1 Host.exe) (Final C c x) s1 := by
+      Eventually (step1 Host.exe) (FinalX C c x) s1 := by
     intro S s1 hm hpc hok hcv hrho hbuf
     obtain ⟨hgw, h22, h23, hpub⟩ := start_ghosts he hr hso (σ := sigStart) (fun _ _ h ↦ h) rfl rfl
       hA hg66 hg67 hd
@@ -89,8 +90,9 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     have h := hc.1
     beta_reduce at h
     rw [eval_not, hrate] at h
+    have hr32 : ¬ x.rho < 2 ^ 32 := by simpa using h
     exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
-      (W_rate (by simpa using h))
+      (W_rate (Nat.le_of_not_lt hr32)) fun hR ↦ hr32 (by have := hR.2.1; omega)
   · -- No buffer.
     have h1 := hc.1
     have h2 := hc.2.1
@@ -110,6 +112,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     have hrho : x.rho < 2 ^ 32 := by simpa using h3
     exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
       (W_buf hrho ⟨by simpa using h2, by simpa using h1⟩)
+      fun hR ↦ hR.2.2 ⟨by simpa using h2, by simpa using h1⟩
   · -- The call.
     have h1 := hc.1
     have h3 := hc.2.2.1
@@ -133,11 +136,11 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
       ProverAsm.Model.Shim.AreaOk pS A.streams.length 8 ∧
       ProverAsm.Model.Shim.AreaOk pE A.entries.length 8 ∧
       ProverAsm.Model.Shim.AreaOk pV A.values.length 8)
-    {program : ProverAsm.Model.Shim.Program} {o' : List Bool}
+    {program p' : ProverAsm.Model.Shim.Program} {o' : List Bool}
     (hs : ProverAsm.Model.Shim.start (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
-      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o'))
+      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o')) (hperm : HintPerm program p')
     {bl : List HeapBlock} {bs : List UInt8} (hbl : bs.length = 216) (hbs : BytesAt d c.res bs)
-    (hprog : PR.progOf d bs program bl)
+    (hprog : PR.progOf d bs p' bl) (hpok : ProgramOk d c.res) (hpbl : bl = programBlocks d c.res)
     (hslice : SliceAt 48 8 PR.witnessElem d (fieldOf d c.res 28) program.decoded.witness)
     (hwlen : fieldOf d c.res 29 = program.decoded.witness.length)
     (hle : fieldOf d c.res 29 ≤ fieldOf d c.res 27) (hcap : fieldOf d c.res 27 < 2 ^ 63)
@@ -153,9 +156,11 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
     fresh_of_new hn1 hk1 ((hown.2 b hb).2.2 i hi)
   have htodo : TodoOk c σ'
       (bl ++ wBlocks d (fieldOf d c.res 28) (fieldOf d c.res 29) (fieldOf d c.res 27)) d d :=
-    ⟨hown.1, fun b hb ↦ ⟨(hown.2 b hb).2.1, hfresh b hb, fun _ _ ↦ rfl⟩⟩
-  refine ⟨⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, program, bl, bs, d, fieldOf d c.res 28,
-    fieldOf d c.res 29, fieldOf d c.res 27⟩, ⟨henc, hmf, hareas, ?_, hbl, hprog, hslice, hwlen,
+    ⟨hown.1, fun b hb ↦ ⟨(hown.2 b hb).2.1, hfresh b hb, fun _ _ ↦ rfl, (hown.2 b hb).1⟩⟩
+  rw [← hperm.witness] at hslice hwlen
+  refine ⟨⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, p', bl, bs, d, fieldOf d c.res 28,
+    fieldOf d c.res 29, fieldOf d c.res 27⟩, ⟨henc, hmf, hareas, ⟨program, ?_, hperm⟩, hbl, hprog, hbs, hpok,
+      hpbl, hslice, hwlen,
     ⟨hle, hcap⟩, LibcWitness.wordOf_lt _ _, hshape, hfresh, hown.1⟩,
     ⟨σ', hn2, TodoOk.perm ?_ htodo⟩, rfl, ⟨hbs, rfl, rfl, rfl, h30, hpub⟩⟩
   · show startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
@@ -172,7 +177,7 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
 checks and `cpu::prove`. -/
 theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (step1 Host.exe) (FinalX C c x) s := by
   have he := G.he
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
     hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩ := hA.p
@@ -203,9 +208,9 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
         rw [wordOf_four]
         unfold fieldOf Ctx.res
         rw [addr_add]
-      refine .done _ (exit_with he hA rfl rfl rfl (by decide) hm hpc (by heavy_decide) (L := 0)
-        (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
-          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout)
+      refine .done _ (FinalX.of (exit_with he hA rfl rfl rfl (by decide) hm hpc (by heavy_decide)
+        (L := 0) (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
+          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout))
       show (s1.data.regs.get64 .rax).toNat % 2 ^ 32 = st
       rw [hm.regs .rax (.load 0 56 4) (by heavy_decide), h4]
       show (BitVec.ofNat 64 (fieldOf s.data.dmem c.res 1 % 2 ^ 32)).toNat % 2 ^ 32 = st
@@ -225,10 +230,11 @@ theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     · simp only [hs] at hm0
       exact absurd hm0.1 h0
     simp only [hs] at hm0
-    obtain ⟨-, bl, ⟨bs, hbl, hbs, hprog⟩, hslice, hwlen, hle, hcap, hshape, h30, hpub, hown⟩ := hm0
+    obtain ⟨-, p', bl, hperm, ⟨⟨bs, hbl, hbs, hprog⟩, hpok, hpbl⟩, hslice, hwlen, hle, hcap, hshape, h30, hpub,
+      hown⟩ := hm0
     obtain ⟨r, hr, hrt, hdh, hso⟩ := run_of hn1 hk1 hn2 henc hmf
-      ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs hbl hbs hprog hslice hwlen hle hcap hshape h30 hpub
-      hown
+      ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs hperm hbl hbs hprog hpok hpbl hslice hwlen hle hcap hshape h30
+      hpub hown
     obtain ⟨-, -, hsame⟩ := leaf_rt he rfl hA hm (lim := []) (by heavy_decide) rfl hrt
     have hd : ∀ p, s1.data.dmem.get? p = r.dh.get? p := fun p ↦
       (hsame p not_inLim_nil).trans (by rw [hdh])

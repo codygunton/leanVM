@@ -239,6 +239,55 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
 
+/-! ## The extension host: the checked sections and further sections `X`
+
+A linked ELF's checked code calls functions it does not contain (the C library, the loader's
+`__tls_get_addr`, std's panic and stop functions). `X` is a list of further sections, the code and data
+at those addresses: none of it is checked against `elfBytes`. With `X = []` these are `rawSections`,
+`flatProg`, `flatLayout` and `structuralOk` (the untrusted lemma `structuralOkExt_nil`, owed). -/
+
+/-- `rawSections` with the further sections `X`. -/
+def X64ElfLayout.rawSectionsExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : List (FlatSec Instr ConstExpr) :=
+  lay.rawSections spec ++ X
+
+/-- The address-sorted sections of `rawSectionsExt`. -/
+def X64ElfLayout.sortedSectionsExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : List (FlatSec Instr ConstExpr) :=
+  sortByVaddr (lay.rawSectionsExt spec X)
+
+/-- The one flattened `Program` of the checked sections and `X`, with `.word` gap fillers. -/
+def X64ElfLayout.flatProgExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : Program :=
+  flattenProg (.int64 0) (lay.sortedSectionsExt spec X)
+
+/-- The sizes of Kraken's layout of `flatProgExt`, as `flatLayout`'s. -/
+def X64ElfLayout.flatLayoutExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : Sizes :=
+  let secs := lay.sortedSectionsExt spec X
+  let tree := NatTree.ofList (flattenDirSizes secs)
+  { start := flatStartAddr secs
+    instrSize := fun i => max 1 (tree.get i)
+    instrSize_pos := fun _ => by omega
+    alignSize := fun i => max 1 (tree.get i) }
+
+/-- `structuralOk` over the checked sections and `X` together: the section lengths, the `NatTree` bound,
+no section overlapping or wrapping (so `X` redefines no checked byte), and every label of the union
+distinct (so `X` redefines no checked label). -/
+def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : Bool :=
+  let secs := lay.sortedSectionsExt spec X
+  let l := lay.flatLayoutExt spec X
+  let prog := lay.flatProgExt spec X
+  decide (lay.codeAddrs.length = spec.codeFns.length) &&
+  decide (lay.instrSizes.length = spec.codeFns.length) &&
+  decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+  decide (lay.relroAddrs.length = spec.relroSecs.length) &&
+  decide (lay.dataAddrs.length = spec.dataSecs.length) &&
+  decide ((flattenDirSizes secs).length ≤ 1048576) &&
+  flatSecsOk l secs 0 &&
+  allDistinct ((progLabels prog).map labelKey)
+
 /-- The alignment of every function's entry: rustc's assembly aligns each function's section to it,
 and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive inside a function that
 pads zero bytes from there. -/
@@ -965,6 +1014,23 @@ def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk s
       simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
         (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
+
+/-- A `Host` from the checked sections of an x86-64 layout and the further sections `X`, certified
+together (`structuralOkExt`). -/
+@[instance_reducible]
+def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
+    (hst : lay.structuralOkExt spec X = true) : Host where
+  prog := lay.flatProgExt spec X
+  layout := (lay.flatLayoutExt spec X).toLayout _
+  addr_determines_offset := by
+    rw [Sizes.toLayout_apply]
+    by_cases hne : lay.sortedSectionsExt spec X = []
+    · intro j k _
+      simp [X64ElfLayout.flatProgExt, hne, flattenProg, Sizes.apply, Kraken.Executable.sizeBefore]
+    · have hst' := hst
+      simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hst'
+      exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayoutExt spec X)
+        (.int64 0) (lay.sortedSectionsExt spec X) hne rfl hst'.1.2
 
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :

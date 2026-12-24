@@ -64,7 +64,7 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt hdf hb ↦ by
         rw [hwb, List.nil_append] at hrt
         exact ⟨hrt, hdf, hp'.wptr, hp'.wlen, hp'.wcap, hp'.prog, hp'.len, hp'.fpc, hp'.lt,
-          hp'.status, fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩⟩
+          hp'.status, (fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩), hp'.rel⟩
     rw [gOf_nil] at h
     exact wfreed_final1 he hr hp hdrop h
   · have hnz : g 25 ≠ 0#64 := by
@@ -91,7 +91,7 @@ theorem done_final1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       fun _ h ↦ wfreed_final1 he hr hp hdrop h
     rw [hwb, List.singleton_append, List.erase_cons_head] at hrt
     exact ⟨hrt, hdf, hp'.wptr, hp'.wlen, hp'.wcap, hp'.prog, hp'.len, hp'.fpc, hp'.lt,
-      hp'.status, fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩⟩
+      hp'.status, (fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩), hp'.rel⟩
 
 /-- **Past the elements, the second loop**: `free` of the witness's buffer, the program's drop,
 the return. -/
@@ -117,7 +117,7 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt hdf hb ↦ by
         rw [hwb, List.nil_append] at hrt
         exact ⟨hrt, hdf, hp'.wptr, hp'.wlen, hp'.wcap, hp'.prog, hp'.len, hp'.fpc, hp'.lt,
-          hp'.status, fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩⟩
+          hp'.status, (fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩), hp'.rel⟩
     rw [gOf_nil] at h
     exact wfreed_final2 he hr hp hdrop h
   · have hnz : g 25 ≠ 0#64 := by
@@ -144,7 +144,7 @@ theorem done_final2 (he : EntryHyp c x R) (hr : RunOk PR c x r)
       fun _ h ↦ wfreed_final2 he hr hp hdrop h
     rw [hwb, List.singleton_append, List.erase_cons_head] at hrt
     exact ⟨hrt, hdf, hp'.wptr, hp'.wlen, hp'.wcap, hp'.prog, hp'.len, hp'.fpc, hp'.lt,
-      hp'.status, fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩⟩
+      hp'.status, (fun bs h ↦ let ⟨hl, hb'⟩ := hp'.bytes bs h; ⟨hl, hb bs hl hb'⟩), hp'.rel⟩
 
 end
 

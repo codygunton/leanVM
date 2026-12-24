@@ -10,24 +10,28 @@ public import Bridge.Elf.X64.BinaryBridge
 `proverX64ElfSpec`: the pinned prover's ingested functions (`proverFunctions`), the read-only tables
 the contracts state (`proverRodata`), the relocated read-only tables, the contracts' vtables and the
 ingested functions' jump tables among them (`proverRelro`), the writable statics the ingested code
-names (`proverData`), no GOT slot checked against a symbol (the runtime's slots are `RuntimeOk`'s
-hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
-unresolved
-(`proverExtern`), each direct call, jump and conditional jump of the ingested code to one of these
+names (`proverData`), no GOT slot of `lay` checked against a symbol's address (the slots' contents are
+`RuntimeOk`'s hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
+unresolved (`proverExtern`), each direct call, jump and conditional jump of the ingested code to one of these
 labels checked to reach the address of the symbol of that name that the ELF's `.symtab` defines
-(`checkExtTargets`), the GOT slots the ingested code reads each the one the loader fills with its
-symbol (`extGotSyms`), and each call of `_Unwind_Resume@PLT` checked to reach the stub that jumps
-through `_Unwind_Resume`'s loader-filled slot (`pltSyms`). `LinkedElfTheorems`: for every raw ELF64
-file that `verifyX64Elf` accepts against it, the `Host` that `mkX64Host` builds puts each table's
-label at its address in the layout, and the
-end statements hold there with their placement hypothesis discharged.
+(`checkExtTargets`), and each GOT slot the ingested code reads tied to the dynamic loader's binding of its
+symbol in the same image (`extGotSyms`), and each call of `_Unwind_Resume@PLT` checked to reach the stub
+that jumps through `_Unwind_Resume`'s loader-filled slot (`pltSyms`).
+
+`LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against it and every runtime `X`
+beside its checked sections, the `Host` that `mkX64HostExt` builds puts each table's label at its address in
+the layout, the stop entries are told apart and the environmental sites are the code's actual calls, and the
+end statements hold there with their placement hypothesis discharged. `LinkedRuntimeInstance`: what makes an
+`X` an instance of the actual linked process, against the same ELF and layout (CHECKED versus EXTENSION
+labels, each external label's binding, no spurious stop). Whether the end statements are non-vacuous on the
+linked host is NOT ESTABLISHED.
 -/
 
 @[expose] public section
 
 namespace ProverAsm.Statement.X64
 
-open NativeRustc NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
+open NativeRustc NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
 /-- The C library's functions that the ingested code reads through a GOT slot (`sym@GOTPCREL`), each
 bound by the dynamic loader: the runtime's (`runtimeSyms` but `__cxa_thread_atexit_impl`, which no
@@ -53,27 +57,250 @@ def proverX64ElfSpec : X64ElfSpec where
   relroSecs := proverRelro
   dataSecs := proverData
 
-/-- **The end statements on a linked ELF.** For any ELF64 byte array `elfBytes` and layout `lay` that
-`verifyX64Elf` accepts against `proverX64ElfSpec`, the `Host` that `mkX64Host` builds from the
-ingested functions and `lay` puts each table of `proverRodata` and of `proverRelro`, and each static
-of `proverData`, at its address in `lay`, and `leanvm_prover_prove` and `leanvm_prover_execute` meet `ProveCorrect`'s and
-`ExecuteCorrect`'s conclusions there.
+/-- **The end statements on a linked ELF, for every runtime placed beside it.** For any ELF64 byte array
+`elfBytes` and layout `lay` that `verifyX64Elf` accepts against `proverX64ElfSpec`, and any further
+sections `X` (the runtime's code and data: the C library, the loader's `__tls_get_addr`, std's
+functions the ingested code calls) that fit beside the checked sections without redefining a checked
+byte or label (`structuralOkExt`), the `Host` that `mkX64HostExt` builds puts each table of
+`proverRodata` and of `proverRelro`, and each static of `proverData`, at its address in `lay`, and
+`leanvm_prover_prove` and `leanvm_prover_execute` meet `ProveCorrect`'s and `ExecuteCorrect`'s
+conclusions there.
+
+`X` is quantified universally, once, for both entries. This does NOT verify the actual runtime of the
+linked process: quantifying over `X`, or exhibiting some witness `X`, says nothing of the real C library,
+loader or kernel. The real process is an instance only through `LinkedRuntimeInstance` (each external
+label bound against the same ELF and layout by lane A's executable checks) and the runtime's contracts as
+the trusted assumption about that runtime (`TCB-runtime.md`). With `X = []` the runtime's labels are
+unresolved; that the premises can be met on the linked host is NOT ESTABLISHED (F1 may refute them).
+
+(S) `raw_vec::handle_error`'s address is no other stop entry's, so `AtAllocFailure`'s RDI guard tells its
+`AllocError` arm from every other listed stop; (S*) no ingested function's entry other than a stop entry is
+at a stop entry's address, so no checked call target is a spurious stop; (R) each environmental site is the
+call directive of the placed code that pushes `label! ret − back`, one step from it reaching the site's
+entry (decision 14 (c)).
 
 Its proof uses only the structural part of acceptance (`verifyX64Elf_layout`), as
 `VmAsm.Statement.BinaryX64.LinkedElfVerifyConfined`'s does: that the bytes of `elfBytes` decode to
 these programs at these addresses, and the checks of the tables' bytes, are executable checks of
 `verifyX64ElfBytes` (`check-linked-elf-prover-x64`) that no theorem uses. -/
-def LinkedElfTheorems (stackSize : Nat) : Prop :=
+def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
   ∀ (elfBytes : ByteArray) (lay : X64ElfLayout)
-    (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ()),
-    letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
+    (_hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ())
+    (X : List (FlatSec Instr ConstExpr)) (hX : lay.structuralOkExt proverX64ElfSpec X = true),
+    letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
     (∀ j (hj : j < proverRodata.length),
       Kraken.label! proverRodata[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
     (∀ j (hj : j < proverRelro.length),
       Kraken.label! proverRelro[j].1 = Int64.ofNat (lay.relroAddrs.getD j 0)) ∧
     (∀ j (hj : j < proverData.length),
       Kraken.label! proverData[j].1 = Int64.ofNat (lay.dataAddrs.getD j 0)) ∧
-    ProveCorrectOn stackSize ∧ ExecuteCorrectOn stackSize
+    (∀ l ∈ envStopEntries.tail, Kraken.label! handleErrorLabel ≠ Kraken.label! l) ∧
+    (∀ s ∈ ProverAsm.Runtime.stopEntries ++ envStopEntries, ∀ f ∈ proverFunctions,
+      f.1 ∉ ProverAsm.Runtime.stopEntries ++ envStopEntries → Kraken.label! f.1 ≠ Kraken.label! s) ∧
+    (∀ s ∈ envSites, ∃ k,
+      Host.prog[k]? = some (.instr (.regular .W64 .W64
+        (.call (.rel (.sub (.label s.entry) .after_current_instruction))))) ∧
+      Host.addrOf (k + 1) = Kraken.label! s.ret - Int64.ofNat s.back ∧
+      ∀ st : MachineState, st.pc = Host.addrOf k →
+        8 ≤ (rspOf st.data).toNat → Mapped st.data.dmem (rspOf st.data - 8#64) 8 →
+        step1 Host.exe st (fun st' ↦ AtEnvSite st' s)) ∧
+    ProveCorrectOn S Sw (S + frames) ∧ ExecuteCorrectOn S Sw (S + frames)
+
+/-- The labels a linked prover's host must resolve outside the checked sections: those the ingested
+code and the relocated tables name outside them (`proverExtern`), the runtime's functions the contracts
+name (`runtimeSyms`), and the stop entries, including labels that appear only in premises
+(`stopEntries`, `envStopEntries`). The `tls_index` and `@DTPOFF` labels are not among them: on the linked
+ELF the accesses are relaxed, and their phantom windows (`lay`, decision 20 piece 5) are model-only, not
+targets of the process. -/
+def proverLinkedExtLabels : List Label :=
+  proverExtern ++ ProverAsm.Runtime.runtimeSyms ++ ProverAsm.Runtime.stopEntries ++ envStopEntries ++
+    ["_Unwind_Resume@PLT", "_Unwind_Resume@GOTPCREL"]
+
+/-- The stop entries: the panic and abort entries and the environmental stops. -/
+def proverStops : List Label := ProverAsm.Runtime.stopEntries ++ envStopEntries
+
+/-- The CHECKED labels: those the checked sections define (the ingested code, the tables, the GOT slots of
+`lay`, the statics), at the addresses the accepted ELF gives. -/
+def proverCheckedLabels (lay : X64ElfLayout) : List Label := progLabels (lay.flatProg proverX64ElfSpec)
+
+/-- The EXTENSION labels: those the further sections `X` define. -/
+def extensionLabels (X : List (FlatSec Instr ConstExpr)) : List Label := progLabels (X.flatMap (·.prog))
+
+/-- The MODEL-ONLY labels of a runtime: the unrelaxed thread-local access's `__tls_get_addr`, its
+procedure linkage table stub and its GOT slot. The linked process runs the relaxed form (`mov %fs:0,%rax`)
+and never reaches them; their agreement with it is trusted evidence (the `LoaderTls` row), not a binding. -/
+def proverModelOnlyLabels : List Label :=
+  ["__tls_get_addr", "__tls_get_addr@PLT", gotLabel "__tls_get_addr"]
+
+/-- The stop entries the linked ELF imports (undefined in its `.symtab`): the loader binds them. -/
+def proverImportedStops : List Label := ["abort", "_Unwind_Resume"]
+
+/-- The C library's functions in `proverGotSyms` that are not the runtime's (`runtimeSyms`): the
+standard library's callees (`__errno_location`, `close`, `dlsym`, `getpid`, `getrandom`, the six
+`pthread_*`, `read`, `sched_getaffinity`, `sysconf`, `write`). Their slots are checked against the loader's
+(`extGotSyms`), but no contract states what they do: their behaviour is UNVERIFIED (ledger: F1 "ALSO
+FREE"). The other eleven are the runtime's, whose contracts `RuntimeOk` takes as trusted. -/
+def proverGotStdSyms : List Label := proverGotSyms.filter fun l ↦ !ProverAsm.Runtime.runtimeSyms.contains l
+
+/-- The symbols the dynamic loader binds that the linked process reaches: the C library's functions that
+the ingested code reads through a GOT slot (`proverGotSyms`) and the stop entries the ELF imports
+(`proverImportedStops`: `abort`, whose GLOB_DAT slot no checked instruction reads, and `_Unwind_Resume`,
+reached through its procedure linkage table entry), and `__cxa_thread_atexit_impl`: the `Register` cut's
+prefix of `std`'s `thread_local::destructors::linux_like::register` reads its slot (`cmpq $0` and
+`jmpq *`, `__cxa_thread_atexit_impl@GOTPCREL(%rip)`) on the path `Runtime.Register`'s contract proves, and
+the same checked slot evidence (`x64LoaderSlot`, 0x1a4ec8 on the link c6576248…) validates it. -/
+def proverLoaderSyms : List Label := proverGotSyms ++ ["__cxa_thread_atexit_impl"] ++ proverImportedStops
+
+/-- The MODEL address of the LOADED address `a` in a process loaded at the bias `bias`. The statement's
+addresses are the ELF's link-time ones; the loaded image is the model translated by `bias`, modulo `2 ^ 64`
+(explicit: with `a < 2 ^ 64` and `bias < 2 ^ 64`, nothing else wraps or truncates). -/
+def modelAddr (bias a : Nat) : Nat := (a + 2 ^ 64 - bias) % 2 ^ 64
+
+/-- The bounds of a load of `elfBytes` at the bias `bias` with the loader-bound symbols at the loaded
+addresses `loaded`: the bias and every loaded address below `2 ^ 64`, and EVERY loader-bound symbol, `abort`
+included, has its loader slot in the image (`x64LoaderSlot` succeeds: a missing slot fails, never passes
+vacuously), loaded without wrapping. -/
+def LoaderBounds (elfBytes : ByteArray) (bias : Nat) (loaded : Label → Nat) : Prop :=
+  bias < 2 ^ 64 ∧ ∀ l ∈ proverLoaderSyms, loaded l < 2 ^ 64 ∧
+    ∃ s, x64LoaderSlot elfBytes l = some s ∧ s + bias + 8 ≤ 2 ^ 64
+
+/-- **The loaded image's slots** in a model state `m`: the slot that the loader fills for each
+loader-bound symbol in the same image (`x64LoaderSlot elfBytes l`, link-time, the slot the code reads)
+holds the model address of the symbol's loaded address, which is `label! l`.
+
+**TRUST ASSUMPTION (the dynamic loader binds as stated)**, about the actual process; nothing in Lean
+discharges it: the process that runs `elfBytes` is loaded at ONE bias `bias` (every link-time address `v` of
+the image at `v + bias`), the loader binds each of `proverLoaderSyms` to an address `loaded l` and writes it
+in the loaded slot `x64LoaderSlot elfBytes l + bias` before EITHER entry runs (`BIND_NOW`, which the check
+requires), and the slot keeps it to every use (`PT_GNU_RELRO`, which the check requires, read-only after
+relocation). So the entry state of `leanvm_prover_prove` and that of `leanvm_prover_execute`, translated
+by `−bias`, both satisfy `LoaderImage elfBytes bias loaded` with `LoaderBounds`. It does NOT verify the C
+library, the loader or the kernel (which address each symbol resolves to, over `DT_NEEDED` and
+interposition, is the loader's), and it is NOT complete coverage of the process: only the symbols the
+checked code reaches through a slot and the imported stops. -/
+def LoaderImage [Kraken.Labels] (elfBytes : ByteArray) (bias : Nat) (loaded : Label → Nat)
+    (m : MachineData) : Prop :=
+  ∀ l ∈ proverLoaderSyms, ∃ s, x64LoaderSlot elfBytes l = some s ∧
+    WordAt m.dmem (BitVec.ofNat 64 s) 8 (modelAddr bias (loaded l)) ∧
+    (Kraken.label! l).toBitVec.toNat = modelAddr bias (loaded l)
+
+/-- The procedure linkage table's labels the linked process uses: `_Unwind_Resume@PLT`, the stub the 293
+landing pads call, and `_Unwind_Resume`'s GOT slot, which the stub reads. Neither is a section of `lay`
+(the stub is lane A's check `x64PltStub`, the slot is not one the ingested code reads): `X` places both. -/
+def proverPltLabels : List Label := ["_Unwind_Resume@PLT", gotLabel "_Unwind_Resume"]
+
+/-- `jmpq *l@GOTPCREL(%rip)` as Kraken's parser reads it (the shape of the ingested
+`callq *memcpy@GOTPCREL(%rip)`; the decoder's form of `FF 25 disp32` matches it, `targetMatches`). -/
+def pltStubInstr (l : Label) : Instr :=
+  .regular .W64 .W64 (.jmp (.mem { base := some .rip, idx := none,
+    disp := .sub (.label (gotLabel l)) .after_current_instruction }))
+
+/-- The procedure linkage table stub of `l` at `vaddr`: its label `l@PLT` and `pltStubInstr l`, 6 bytes
+(`FF 25 disp32`). -/
+def pltStubSec (l : Label) (vaddr : Nat) : FlatSec Instr ConstExpr :=
+  x64CodeFlatSec vaddr [.label (l ++ "@PLT"), .instr (pltStubInstr l)] [6]
+
+/-- The CALLABLE labels: those a call or jump may target as a function: the ingested functions' entries and
+the external labels (the runtime's symbols and the external callees included). Assembler-local labels inside
+a function are not callable. -/
+def proverCallables : List Label := proverFunctions.map (·.1) ++ proverLinkedExtLabels
+
+/-- Directive `k` of `flattenProg _ secs` lies in the original section `t` of `secs` (the inter-section
+fillers lie in none). -/
+def InFlatSec (secs : List (FlatSec Instr ConstExpr)) (t k : Nat) : Prop :=
+  ∃ sec, secs[t]? = some sec ∧ flatOffsetOf secs t ≤ k ∧ k < flatOffsetOf secs t + sec.prog.length
+
+/-- **The stop entries are apart** in the host built from the sorted sections `secs`:
+- no CALLABLE label other than a stop entry is at a stop entry's address, whatever its section (so no
+  function, runtime symbol or external callee is a spurious stop, a same-section alias included);
+- every directive at a stop entry's address, other than a stop entry's label, lies in that entry's own
+  original section (so no other section's code or label is there, a trailing stop label followed by the
+  next section included; the entry's own local labels are allowed).
+`raw_vec::handle_error` stays apart from the other stops by `LinkedElfTheorems`' (S), which `AtAllocFailure`'s
+RDI guard needs. Declarative; its efficient evidence (`ProverAsm.Linked.stopsApartB`, untrusted) and that
+evidence's soundness lemma live outside the statement. -/
+def StopsApart [Host] (secs : List (FlatSec Instr ConstExpr)) : Prop :=
+  (∀ l ∈ proverCallables, l ∉ proverStops → ∀ s ∈ proverStops, Kraken.label! l ≠ Kraken.label! s) ∧
+  ∀ s ∈ proverStops, ∀ j, Host.prog[j]? = some (.label s) → ∀ k, Host.addrOf k = Host.addrOf j →
+    (∀ l, Host.prog[k]? = some (.label l) → l ∉ proverStops) →
+    ∀ t, InFlatSec secs t k → InFlatSec secs t j
+
+/-- **The concrete instantiation obligation**: `X` is an instance of the actual linked process of `elfBytes`
+at the accepted layout `lay`, judged against that same ELF and layout. Each of `proverLinkedExtLabels`
+(every external reference, the stop entries and the labels that appear only in premises included) is
+either CHECKED (defined by `lay`'s sections, at the ELF's address) or an EXTENSION label of `X`, bound by
+its class:
+- the ELF defines it (`x64ExtTargets elfBytes l`, lane A: its one `.symtab` address, link-time coordinates, so
+  the one load bias of the PIE moves it with the checked sections): `X` puts it exactly there, below `2^63` (no
+  truncation by `Int64.ofNat`), and the checked edges to it are verified (`x64ExtEdgesOk`: call, jump and
+  conditional-jump targets; RIP-relative data operands remain an unverified class);
+- the ELF does not define it: a loader-bound symbol (`proverLoaderSyms`), the GOT slot label of one of
+  `proverGotSyms`, a runtime symbol, or a model-only label. A loader-bound symbol is at the MODEL address of
+  its LOADED address under the one bias (`modelAddr bias (loaded l)`), by the TRUST ASSUMPTION stated at
+  `LoaderImage` (the loader binds as stated); each slot label `gotLabel l` of `proverGotSyms` is at the
+  slot the loader fills in the same image (`x64LoaderSlot elfBytes l`), which is the layout's slot that the
+  code reads (`lay.lookupGot l`, as `x64GotEvidenceOk` checks).
+- `_Unwind_Resume`: the CALL target of the 293 landing pads' `callq _Unwind_Resume@PLT` is the checked
+  procedure linkage table stub (`x64PltStub elfBytes "_Unwind_Resume"`, lane A's PLT check: the one
+  `jmpq *disp32(%rip)` in executable bytes whose slot is exactly `x64LoaderSlot elfBytes "_Unwind_Resume"`;
+  the decoder checks each of the 293 call targets against it, `pltSyms`). The stub is a check, not a
+  section of `lay`: `X` places EXACTLY that stub there (`pltStubSec`: the decoded `jmpq *disp(%rip)`, 6
+  bytes, its displacement resolved to `gotLabel "_Unwind_Resume"`, which `X` puts at the SAME checked slot
+  `x64LoaderSlot elfBytes "_Unwind_Resume"`), at a PC distinct from the stop's; the STOP target
+  is the resolved function, `label! "_Unwind_Resume"`, the loader's binding; one step through that exact
+  slot joins them, not a blanket `allowExt`: the direct step from the stub, and with it
+  `PltJmp "_Unwind_Resume"`, is DERIVED in untrusted proof (OWED: `pltJmp_of_instance`), not assumed.
+The GOT symbols (26, `proverGotSyms`): the eleven of `runtimeSyms` (contracts trusted, `RuntimeOk`) and
+`proverGotStdSyms` (fifteen, behaviour UNVERIFIED). Two counts, kept apart: the INGESTED GOT reads, 2975
+GOT-indirect instructions of the ingested code (DecoderExt3's census of the 653 functions) through the 26
+slots of `proverGotSyms` (the slots checked by `extGotSyms`, their content the loader row), and the `Register`
+cut's two reads of `__cxa_thread_atexit_impl`'s slot; versus the loader slots the CONTRACTS need, those of
+`GotSlots` over the 13 `runtimeSyms` (eleven in `proverGotSyms`, `__cxa_thread_atexit_impl` here, and
+`__tls_get_addr`, model-only). The other instructions of the ingested code that name an `allowExt` label
+(2455 on the link c6576248…) are all `lea` address constants: the 83 of named functions (function pointers,
+`externFunction`) are VERIFIED with their exact effective addresses against `.symtab` (lane A's held check,
+d25dd7a379); the 2372 of assembler locals (2265 `externPanic`, 107 `externUnstated`) stay OPEN and
+UNVERIFIED, classified by use, one use each: 1892 traced to a panic entry's argument register, 68 to a stack
+store, and 412 that live past the straight line (at a jump 247, a label 153, a conditional jump 11, an
+indirect call 1) are NOT traced. No load, store, immediate or jump table names one. PRESERVED to the point of use: in the real process by the trust assumption;
+in the model, that no store of either run writes a loader slot is OWED with the proof of consumption.
+The stop entries are apart (`StopsApart` over the union's sorted sections: no non-stop callable at a stop
+address, and every other directive there in the stop's own section). The statement does not take it as a premise: it is what a
+non-vacuity witness and the correspondence claim must meet. MISSING: its proof of consumption (that an `X`
+meeting it, with an entry state satisfying `LoaderImage` at either entry, satisfies `LinkedElfTheorems`'
+premises there). `LoaderImage` alone does NOT give `GotSlots` (over the 13 `runtimeSyms`): it gives the
+eleven slots' words of `runtimeSyms ∩ proverGotSyms` (with `gotAddr l = x64LoaderSlot` from this instance and
+`lay`), their `NoWrap` (from `LoaderBounds`) and their pairwise apartness (one relocation per slot, from the
+check; `__cxa_thread_atexit_impl`'s word as well, now loader-bound). The REMAINING premises, by name: the word
+of `__tls_get_addr`'s slot (model-only: `ProverAsm.Runtime.LoaderTls`); `GotSlots`' runtime non-ownership of every slot byte
+(`¬ σ.own`, from the runtime's invariant `rt.Inv` / `RuntimeOk`'s state at entry); its live-block separation
+(`∀ b ∈ σ.live, GotApart b.1 b.2`, with `LiveApart`); and `RtPre`'s `GotOffStack` (the entry stack off the
+slots: `StackOk` with the image's apartness). and the coverage lemma that every label the ingested code references
+is checked or in `proverExtern` (from `x64ExtEdgesOk` and the decoder's `allowExt` rule). `x64PltStub` is
+lane A's held PLT check (DecoderExt3, 84da29c413). -/
+def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
+    (hX : lay.structuralOkExt proverX64ElfSpec X = true) (bias : Nat) (loaded : Label → Nat) : Prop :=
+  letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+  x64ExtEdgesOk proverX64ElfSpec elfBytes lay = true ∧
+  x64GotEvidenceOk proverX64ElfSpec elfBytes lay = true ∧
+  (∀ l ∈ proverLinkedExtLabels, l ∈ proverCheckedLabels lay ∨ l ∈ extensionLabels X) ∧
+  (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X → ∀ a,
+    x64ExtTargets elfBytes l = some a →
+      a < 2 ^ 63 ∧ Kraken.Labels.label? l = some (Int64.ofNat a)) ∧
+  (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X →
+    x64ExtTargets elfBytes l = none →
+      l ∈ proverLoaderSyms ∨ l ∈ proverPltLabels ∨ l ∈ ProverAsm.Runtime.runtimeSyms ∨
+        l ∈ proverModelOnlyLabels) ∧
+  LoaderBounds elfBytes bias loaded ∧
+  (∀ l ∈ proverLoaderSyms, Kraken.Labels.label? l = some (Int64.ofNat (modelAddr bias (loaded l)))) ∧
+  (∀ l ∈ proverGotSyms, ∃ s, x64LoaderSlot elfBytes l = some s ∧ lay.lookupGot l = some s ∧
+    Kraken.Labels.label? (gotLabel l) = some (Int64.ofNat s)) ∧
+  (∃ p s, x64PltStub elfBytes "_Unwind_Resume" = some p ∧
+    x64LoaderSlot elfBytes "_Unwind_Resume" = some s ∧
+    pltStubSec "_Unwind_Resume" p ∈ X ∧
+    Kraken.Labels.label? (gotLabel "_Unwind_Resume") = some (Int64.ofNat s) ∧
+    Int64.ofNat p ≠ Kraken.label! "_Unwind_Resume") ∧
+  StopsApart (lay.sortedSectionsExt proverX64ElfSpec X)
 
 end ProverAsm.Statement.X64
 

@@ -12,7 +12,8 @@ public meta import ProverX64V3Clmul.Shim.Start
 # `leanvm_prover_prove`: the entry
 
 **`entry_spec`**: from its entry state (`EntryHyp`), with its callees' contracts (`Hyps`), the
-entry reaches its end (`Final`): the return with `EntryPost` (`ProverAsm.Model.End`), its status,
+entry reaches its end (`FinalX`: `Final` for `cpu::prove`'s callees with `execute_with` the run it
+made): the return with `EntryPost` (`ProverAsm.Model.End`), its status,
 the output's words and the buffer's bytes those `start`'s and `cpu::prove`'s results give, the
 callee-saved registers kept and memory changed only in the output, the stack, the runtime's memory
 and memory that was not data memory; or an allocation failure.
@@ -35,7 +36,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -299,7 +301,7 @@ theorem stack_of_frame (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameS
 /-- **From the entry to `started`**: the call of `start` (`StartSpec`), or an allocation
 failure. -/
 theorem entry_final (G : Hyps PR C c x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
+    Eventually (step1 Host.exe) (FinalX C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
   have he := G.he
   have hA := entry_at he
   refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -356,8 +358,9 @@ theorem entry_final (G : Hyps PR C c x R) :
     have hs := stack_toNat he
     rw [inRange_iff (by omega)] at h ⊢
     omega
-  have hpre : StartPre c.rt c.S c.σ₀ x R c.buf c.cap s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, fun p hp ↦ ?_⟩
+  have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
+      fun _ h ↦ h.elim, fun _ _ _ _ ↦ he.smTables 0 (Nat.succ_pos 55)⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
@@ -373,21 +376,34 @@ theorem entry_final (G : Hyps PR C c x R) :
         exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
     · rw [hrdi, hrdx]
       exact apart_frame he (o := 48) (n := 296) (by omega) (by omega) hso
+    · -- The slot lies in the stack, apart from the GOT slots.
+      rw [hrdi]
+      exact fun l hl i hi h ↦ he.gotApart _ objs_stack l hl i hi (hres _ h)
+    · rw [hrdx]
+      exact he.gotApart (c.outp, 32) (by simp [Ctx.objs])
     · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp
       rw [hrdi, hrdx]
       exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩
+    · -- The read-only data: apart from the whole stack at the entry, kept by the frame's writes.
+      rw [hrdi, hrdx]
+      refine he.statics.frame hframe (fun p hp ↦ hscr p hp) fun o' ho' p hp ↦ ?_
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
+      rcases ho' with rfl | rfl
+      · exact .inl (hres p hp)
+      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
   -- The call.
   have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
       hA.fixed.base⟩
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := StartPre c.rt c.S c.σ₀ x R c.buf c.cap) (Qc := StartPostM PR c.rt c.S c.σ₀ x)
+    (Pc := StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap)
+    (Qc := StartPostM PR c.rt c.S (fun _ ↦ False) c.σ₀ x)
     (G.hstart c.σ₀ x R c.buf c.cap) hpre rfl (σ := []) (res := []) (resM := resS) (p := 6)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
     (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStarted PR c x)
     (by heavy_decide) ?_) fun s2 h ↦ ?_
   · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost⟩ := hq
+    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost, -⟩ := hq
     rw [hrdi, hrdx] at hrp hpost
     rw [hrdx] at hout2
     have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
@@ -415,7 +431,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
       hk1, hn2, hpost⟩
     -- The call's writes: the slot and the output's `length` and `fault_pc`.
-    rcases h with h | h
+    rcases h with h | h | h
     · refine ⟨(0, 48, 344), by simp, c.base, frameSize + 8, hb0, ?_⟩
       unfold Ctx.res at h
       rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
@@ -428,14 +444,15 @@ theorem entry_final (G : Hyps PR C c x R) :
         toNat_add_ofNat _ _ (by omega)] at h
       dsimp only
       constructor <;> omega
+    · exact h.elim
   · rcases h with h | h
     · exact started_final G h
-    · exact .done _ (.inr h)
+    · exact .done _ (FinalX.of (.inr h))
 
 /-- **`leanvm_prover_prove`'s machine proof**: from its entry state, with its callees'
-contracts, the entry returns with `EntryPost` (`Final`) or reaches an allocation failure. -/
+contracts, the entry returns with `EntryPost` (`FinalX`) or reaches an allocation failure. -/
 theorem entry_spec (G : Hyps PR C c x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (step1 Host.exe) (FinalX C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
   entry_final G
 
 end

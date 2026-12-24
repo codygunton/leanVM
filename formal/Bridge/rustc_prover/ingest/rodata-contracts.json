@@ -51,7 +51,10 @@
     {"name": "layout::flushes_arith", "entry_match": "8verifier6layout13flushes_arith", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "stateDerivedRodata", "flushesRodata", "flushesArithRodata"], "note": "`ARITH_COLUMNS` and `TOWER_LANES` are relocated data, stated as `RefTableAt`", "clean": false},
     {"name": "flushes_keccak::{closure} (limb)", "entry_match": "14flushes_keccaks4_0B5_", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "flushesRodata"], "note": "`E::ONE` is stated as `ConstsAt` (`layoutConsts` gates its bytes)", "clean": true},
     {"name": "flushes_keccak::{closure} (placed)", "entry_match": "14flushes_keccaks6_0B5_", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "flushesRodata"], "note": "`E::ONE` is stated as `ConstsAt` (`layoutConsts` gates its bytes)", "clean": true},
-    {"name": "layout::tables", "entry_match": "8verifier6layout6tables", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "tablesRodata"], "note": "its own constants are `tablesRodata`; its callees' beyond `prod`'s are not stated yet", "clean": false}
+    {"name": "layout::tables", "entry_match": "8verifier6layout6tables", "tables": ["clmulRodata", "squareRodata", "layoutConsts", "tablesRodata", "stateDerivedRodata", "flushesRodata", "keccakFTables"], "note": "its own constants are `tablesRodata`; its callees' are `prod`'s, the `Flushes` methods' (`stateDerivedRodata`, `flushesRodata`) and `keccak_f`'s round constants (`keccakFTables`, which `VerifierKeccakFSpec` states)", "clean": false}
+  ],
+  "jump_tables": [
+    {"label": ".LJTI11_0", "note": "`drop_glue::<HashMap<u32, Vec<RHint>>>` on an `RHint`'s tag: `HintsJtAt` and `hintsJtTargets` (`Proofs/lean_prover_asm/ProverX64V3Clmul/Shim/Contracts.lean`), whose labels are these `.LBB11_<k>` renamed `.LIsaRHintHashMap_<k>`", "targets": [11, 11, 11, 11, 9, 11, 9, 9, 11, 11, 11, 11, 11, 11, 11, 8]}
   ],
   "unstated": [
     {"class": "panic Location", "note": "a panic's `Location` (file, line, column) the analysis does not follow to the panic: spilled to the stack, or passed through a call", "labels": [".Lanon.8452a034753561ef8dfe2924a1481160.72", ".Lanon.8452a034753561ef8dfe2924a1481160.97", ".Lanon.8452a034753561ef8dfe2924a1481160.135", ".Lanon.8452a034753561ef8dfe2924a1481160.180", ".Lanon.8452a034753561ef8dfe2924a1481160.215", ".Lanon.8452a034753561ef8dfe2924a1481160.263", ".Lanon.8452a034753561ef8dfe2924a1481160.289", ".Lanon.8452a034753561ef8dfe2924a1481160.295", ".Lanon.8452a034753561ef8dfe2924a1481160.320", ".Lanon.8452a034753561ef8dfe2924a1481160.367", ".Lanon.8452a034753561ef8dfe2924a1481160.371", ".Lanon.8452a034753561ef8dfe2924a1481160.377", ".Lanon.8452a034753561ef8dfe2924a1481160.386", ".Lanon.8452a034753561ef8dfe2924a1481160.390", ".Lanon.8452a034753561ef8dfe2924a1481160.397", ".Lanon.8452a034753561ef8dfe2924a1481160.457", ".Lanon.b200fe83cd96b2f76967ecd9681daf6d.33", ".Lanon.1c3fde9392cb6b7d548c96c127253740.244", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.146", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.152", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.176", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.179", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.221", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.228", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.360", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.396", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.410", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.415", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.430", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.432", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.437"]},
@@ -365,19 +368,8 @@
     {"label": ".Lanon.607ba1a7bd7acfc380732952602b524f.46", "bytes": "1b2f7379732f646576696365732f73797374656d2f6370752f637075c01e2f746f706f6c6f67792f7468726561645f7369626c696e67735f6c69737400", "readers": ["TopologyPerfCores"]},
     {"label": ".Lanon.607ba1a7bd7acfc380732952602b524f.50", "bytes": "666174616c2072756e74696d65206572726f723a2074687265616420726573756c742070616e69636b6564206f6e2064726f702c2061626f7274696e670a", "readers": ["WriteWriteAll"]},
     {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.199", "bytes": "010000000000000000000000000000000100000000000000", "readers": ["ProverProveLayer"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221", "bytes": "6b5f30", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", "bytes": "6b5f31", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", "bytes": "6b5f32", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.260", "bytes": "76335f30", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.261", "bytes": "76335f31", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.262", "bytes": "76335f32", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.263", "bytes": "636e745f707472", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.264", "bytes": "636e745f746172676574", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", "bytes": "636e745f6c6f63616c", "readers": ["LayoutTables"]},
     {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.284", "bytes": "696e", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.287", "bytes": "2a000000000000003e00000000000000", "readers": ["LayoutTables"]},
     {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.39", "bytes": "c0015fc000", "readers": ["LayoutTables"]},
-    {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", "bytes": "636e74", "readers": ["CpuProveExecution", "LayoutTables"]},
     {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.69", "bytes": "046f75745fc000", "readers": ["LayoutTables"]},
     {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.70", "bytes": "04696e775fc000", "readers": ["LayoutTables"]},
     {"label": ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.71", "bytes": "04636e745fc000", "readers": ["LayoutTables"]},
