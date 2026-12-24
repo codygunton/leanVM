@@ -198,7 +198,7 @@ theorem gPowBlocks_congr [Kraken.Labels] {d d' : DataMem}
     refine List.map_congr_left fun i hi ↦ ?_
     have hi' := List.mem_range.mp hi
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, h _ (by omega)]
-  unfold Build.X64.gPowBlocks
+  unfold Build.X64.gPowBlocks Build.X64.TablesBuilt
   have h48 := hw 48 4 (by omega)
   have hk : ∀ k ∈ List.range 2,
       (BitVec.ofNat 64 (wordOf d' (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k + 8)) 8),

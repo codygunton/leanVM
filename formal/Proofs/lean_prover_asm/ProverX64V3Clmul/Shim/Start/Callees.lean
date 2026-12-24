@@ -239,24 +239,6 @@ def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
               (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
                 BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))))
 
-/-- **`string_of`'s contract with the hole left alone**: `StringOfSpec`'s, and `HoleKept` (decision
-11; `stringOf_spec` proves `StringOfSpec`, its `HoleKept` owed). -/
-def StringOfSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (bs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel)
-    (fun m ↦ Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) bs ∧
-      bs.length = (reg m .rdx).toNat ∧ NoWrap (reg m .rsi) bs.length ∧
-      ∀ i < bs.length, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧
-        ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i))
-    (fun m m' ↦ let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
-      m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
-        ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧ u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
-            σ'.live = σ.live) ∨
-          (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
-            ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-              (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
-                BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))) ∧
-        HoleKept m m')
-
 /-! ## `decode_hint` -/
 
 /-- **The names' `&[&str]`** at `p`: name `j`'s pointer and byte count at `16 j`, its UTF-8 bytes
@@ -337,12 +319,6 @@ def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (name
 def DecodeHintSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ names arms, Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.entryLabel)
     (DecodeHintPre rt S σ names arms) (DecodeHintPost rt S σ names arms)
-
-/-- **`decode_hint`'s contract with the hole left alone**: `DecodeHintSpec`'s, and `HoleKept`
-(decision 11; owed by `decode_hint`'s proof). -/
-def DecodeHintSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ names arms, Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.entryLabel)
-    (DecodeHintPre rt S σ names arms) (fun m m' ↦ DecodeHintPost rt S σ names arms m m' ∧ HoleKept m m')
 
 /-! ## `extend_trusted` and `push_mut` -/
 
