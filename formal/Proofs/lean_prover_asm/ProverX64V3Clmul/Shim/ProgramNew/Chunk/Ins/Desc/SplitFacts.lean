@@ -96,7 +96,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 new node. -/
 abbrev sNb (r : Run) (cj : Nat) (ns : List FNode) (g : Nat → BitVec 64) (d : MachineData) :
     List HeapBlock :=
-  (g 31, 128 * r.prog.length) :: bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+  (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
     (flatBlocks ns ++ [(g 81, 368)])
 
 /-- The leaf's and the new node's blocks. -/
@@ -132,7 +132,7 @@ theorem SCtx.frame (hr : r.Ok rt S) {cj w : Nat} {ns : List FNode} {n : FNode}
   obtain ⟨⟨hb, hcj, h67, h72, hlo, hhi, h74, h71, hvo⟩, hl, he, hat, hn, hna, hh0, h11, h81⟩ := h
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   have hnd : (((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
       (flatBlocks ns ++ [(g 81, 368)])).Nodup := RtIn.nodup hrt
   have hsplit := List.nodup_append.mp hnd
   have hW : ∀ x ∈ sW g, x ∈ sNb r cj ns g d := fun x hx =>
@@ -146,7 +146,7 @@ theorem SCtx.frame (hr : r.Ok rt S) {cj w : Nat} {ns : List FNode} {n : FNode}
   have hrt' := Coll.RtIn.write hr.2 hrt hs hk hdf fun a ha =>
     (hRW a ha).imp id fun ⟨x, hx, hin⟩ => ⟨x, hW x hx, hin⟩
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem := by
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem := by
     intro b hb' t ht
     exact agree_other hr.2 hrt hW hs hRW (b := b) (List.mem_append_left _ hb')
       (fun hbW => hsplit.2.2 b hb' b (hWF b hbW) rfl) b List.mem_cons_self t ht

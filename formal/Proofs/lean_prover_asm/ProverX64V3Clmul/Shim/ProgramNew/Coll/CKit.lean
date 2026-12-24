@@ -60,9 +60,9 @@ the runtime holding them there. -/
 theorem blkG_congr3 {cj : Nat} {ex ex' : List HeapBlock} {g : Nat → BitVec 64} {d d' : MachineData}
     (h : BlkG rt r cj ex g d)
     (ha : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem)
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem)
     (hrt : RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex') d') :
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex') d') :
     BlkG rt r cj ex' g d' := by
   obtain ⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, -⟩ := h
   obtain ⟨hs', heq⟩ := blocks_congr hs (ha.mono fun b hb => List.mem_cons_of_mem _ hb)
@@ -74,7 +74,7 @@ theorem blkG_congr3 {cj : Nat} {ex ex' : List HeapBlock} {g : Nat → BitVec 64}
 theorem blkG_ex {cj : Nat} {ex ex' : List HeapBlock} {g : Nat → BitVec 64} {d : MachineData}
     (h : BlkG rt r cj ex g d)
     (hrt : RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex') d) : BlkG rt r cj ex' g d := by
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex') d) : BlkG rt r cj ex' g d := by
   obtain ⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, -⟩ := h
   exact ⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, hrt⟩
 
@@ -112,7 +112,7 @@ theorem cs_stack (hr : r.Ok rt S) {cj : Nat} {t : PNode} {hh : Nat} {D : DataMem
       simp at hi
     · refine elems_congr he fun i hi => ?_
       have hx := List.mem_append_right ((g 31, 128 * r.prog.length) ::
-        bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (vec_mem (live := live) (t := t)
+        Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (vec_mem (live := live) (t := t)
           (buf := g 73) h0)
       have := hA _ hx i (by simp only [List.length_take, entries_length] at hi; omega)
       rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -120,7 +120,7 @@ theorem cs_stack (hr : r.Ok rt S) {cj : Nat} {t : PNode} {hh : Nat} {D : DataMem
     by_cases h0 : t.count = 0
     · omega
     · have hx := List.mem_append_right ((g 31, 128 * r.prog.length) ::
-        bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (vec_mem (live := live) (t := t)
+        Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (vec_mem (live := live) (t := t)
           (buf := g 73) h0)
       exact hA _ hx i hi
 

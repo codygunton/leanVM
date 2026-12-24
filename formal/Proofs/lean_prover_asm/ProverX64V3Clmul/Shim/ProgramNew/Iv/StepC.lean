@@ -67,8 +67,8 @@ theorem blkBytes_code {X : BitVec 64} {k : Nat} (hX : X = BitVec.ofNat 64 k) (hk
 
 /-- `bytecode.blocks`' blocks, none pushed. -/
 theorem bytecodeBlocks_zero (d : DataMem) {cap : Nat} (hc : cap ≠ 0) (p : BitVec 64) :
-    bytecodeBlocks d cap p.toNat 0 = [(p, 24 * cap)] := by
-  simp [bytecodeBlocks, arrayBlocks, vecBlock, hc]
+    Repr.bytecodeBlocks d cap p.toNat 0 = [(p, 24 * cap)] := by
+  simp [Repr.bytecodeBlocks, Repr.arrayBlocks, vecBlock, hc]
 
 section
 variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
@@ -210,7 +210,7 @@ theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fs
     have hG' : IvG r g st'.data := hG.frame (live_kept_write hpre hB.2.2.2.2.2.1 hsb hso hstk)
     obtain ⟨hok, -, -, -, h36, h40, -, hw, hal⟩ := hG'
     have hnb := nBlk_pos hn0
-    have hblocks : (g 31, 128 * r.prog.length) :: bytecodeBlocks st'.data.dmem (nBlk r.prog.length)
+    have hblocks : (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks st'.data.dmem (nBlk r.prog.length)
         (g 65).toNat 0 ++ [] = [sb r g, (g 65, 24 * nBlk r.prog.length)] := by
       rw [bytecodeBlocks_zero _ (by omega), List.append_nil]
     refine .done _ (.inr ⟨_, hA.next (B := chunk) hm hpc (σ := σA2) (p := 11) (lim := [(0, 0, fsz)])
@@ -220,7 +220,7 @@ theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fs
         (by decide +kernel) h)) .inr) ?_⟩)
     refine ⟨⟨hok, hn0, hn57, hal, h40, h36, h64, rfl, hiv.ghosts fun j hj => by interval_cases j <;> rfl, hw, ⟨Nat.zero_le _, by rw [nBlk_eq]; omega,
       fun j hj => absurd hj (Nat.not_lt_zero _)⟩, ?_⟩, hnb, ?_, ?_⟩
-    · show RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) :: bytecodeBlocks st'.data.dmem
+    · show RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks st'.data.dmem
         (nBlk r.prog.length) (g 65).toNat 0 ++ []) st'.data
       rw [hblocks]
       exact ⟨hm.df.trans hdf, σ, hB'⟩

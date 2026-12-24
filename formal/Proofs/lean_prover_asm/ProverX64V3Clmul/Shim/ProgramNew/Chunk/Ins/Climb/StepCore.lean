@@ -324,7 +324,7 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     unfold FNode.size; simp only [show X.h ≠ 0 by omega, ↓reduceIte]
   have hXf : (X.a, X.size) ∈ flatBlocks ns := node_mem_flat hX
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) with hnb
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) with hnb
   have hXnb : (X.a, X.size) ∈ nb := List.mem_cons_of_mem _ (List.mem_append_right _
     (List.mem_append_left _ hXf))
   have hq : (A.regions g)[rX]? = some (g xb, 464) := by
@@ -483,7 +483,7 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
     unfold FNode.size; simp only [show X.h ≠ 0 by omega, ↓reduceIte]
   have hXf : (X.a, X.size) ∈ flatBlocks ns := node_mem_flat hX
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) with hnb
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) with hnb
   have hflat : ∀ y ∈ flatBlocks ns, y ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
   have hXnb : (X.a, X.size) ∈ nb := hflat _ hXf
@@ -534,7 +534,7 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
     rw [List.mem_singleton] at h
     exact hmX (congrArg Prod.fst h)
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st'.data.dmem := by
     intro b hb' t ht
     have hrt0 := hrt

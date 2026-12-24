@@ -133,7 +133,7 @@ theorem ins_final (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2} (hrs : A.rs.take 
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   have hl := hcx.links
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) with hnb
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) with hnb
   have hflat : ∀ y ∈ flatBlocks ns, y ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
   have hnode : ∀ y ∈ ns, (y.a, y.size) ∈ nb := fun y hy => hflat _ (node_mem_flat hy)
@@ -337,7 +337,7 @@ theorem ins_final (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2} (hrs : A.rs.take 
   have hrt' := Coll.RtIn.write hr.2 hrt hs1 hk hm.df fun a h => (hRW a h).imp id
     fun ⟨y, hy, hin⟩ => ⟨y, hflat y hy, hin⟩
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st'.data.dmem := by
     intro b hb' t ht
     exact agree_other hr.2 hrt hflat hs1 hRW (b := b) (List.mem_append_left _ hb')

@@ -72,10 +72,10 @@ theorem base_ne_nodes [Kraken.Labels] {rt : Runtime} {r : Run} {cj : Nat} {ns : 
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   obtain ⟨-, σ, hrtσ, -, -, -, ⟨hnd, how⟩, -, -⟩ := hrt
   have hyn : (y.a, y.size) ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) :=
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) :=
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ (node_mem_flat hy)))
   have hxn : (c, n) ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) :=
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) :=
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hx))
   have hne : (y.a, y.size) ≠ (c, n) := by
     intro h
@@ -252,7 +252,7 @@ theorem f3_fl (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
     rw [List.mem_range] at ht
     show (st'.data.dmem.get? _).getD 0 = (st.data.dmem.get? _).getD 0
     have hNb : ((c96, 464) : HeapBlock) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
           (flatBlocks ns ++ (vecBlock 2 c91.toNat c92.toNat ++ newBlk c96 464)) :=
       List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _
         (List.mem_append_right _ (by simp only [newBlk, h96, ↓reduceIte, List.mem_singleton]))))

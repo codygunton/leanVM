@@ -111,9 +111,9 @@ theorem blk_addr_ne {cj : Nat} {ex : List HeapBlock} {g : Nat → BitVec 64} {d 
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   obtain ⟨-, σ, hrtσ, -, -, -, ⟨-, how⟩, -, -⟩ := hrt
   have mx := List.mem_cons_of_mem (g 31, 128 * r.prog.length) (List.mem_append_right
-    (bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) hx)
+    (Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) hx)
   have my := List.mem_cons_of_mem (g 31, 128 * r.prog.length) (List.mem_append_right
-    (bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) hy)
+    (Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) hy)
   have hap := ProverAsm.Bus.X64.BTree.apart_of_mem hrtσ.2.1.1.2.1 (how _ mx).2.1 (how _ my).2.1 hne
   have px := (how _ mx).1
   have py := (how _ my).1

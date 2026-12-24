@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Start.PNewFrame
+import ProverX64V3Clmul.Shim.ProgramNew.Kit
 import ProverAsm.Heavy
 
 /-!
@@ -149,14 +150,16 @@ theorem live_pairwise {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) {bl : 
 
 /-- **`Program::new`'s precondition** at its call (RSP the frame's base): RDI the slot at
 `608(%rsp)`, RSI the compiled program's 128 bytes `cbs` at `480(%rsp)`, holding `prog` and `hints`
-through the restriction to their blocks `cbl` (`start`'s); the statics from `StartPre` and the
-entry's facts (D), (B0), (C), (F). -/
+through the restriction to their blocks `cbl` (`start`'s), fewer than `2 ^ 56` instructions; the
+statics from `StartPre` and the entry's facts (D), (B0), (C), (F), (G). -/
 theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
     (hB0 : StackOffLive c.σ₀ (rspOf c.m0 - BitVec.ofNat 64 (c.S + fsz)) (c.S + fsz + 8))
     (hC : ∀ b ∈ c.σ₀.live, Apart b.1 b.2 ProgramNew.tablesRegion.1 56)
     (hF : RegionsApart [ProgramNew.tablesRegion] (tableRegions Bus.clmulRodata ++
       tableRegions Keccak.keccakFTables ++
       ProgramNew.jumpTables.map fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)))
+    (hVt : Apart (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64) 8
+      ProgramNew.tablesRegion.1 56)
     {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem) (hlf : LiveFrom c σ)
     (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) (hdf : d.df = false)
     (hag : AgreeOn c.m0.dmem d.dmem (staticsIn c.m0.dmem)) {cbl : List HeapBlock}
@@ -165,7 +168,7 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
     {hints : List (Nat × List RHint)} (hlen : cbs.length = 128)
     (hbytes : BytesAt d.dmem (c.base + BitVec.ofNat 64 488) cbs)
     (hcb : cbl = Repr.compiledBlocks cbs (Repr.restrict d.dmem cbl))
-    (hca : Repr.CompiledAt (Repr.restrict d.dmem cbl) cbs prog hints) :
+    (hca : Repr.CompiledAt (Repr.restrict d.dmem cbl) cbs prog hints) (hplen : prog.length < 2 ^ 56) :
     ProgramNew.ProgramNewPre c.rt c.S σ cbs prog hints cbl d := by
   have := h.rsp
   have hbt := SC.base_toNat h
@@ -209,12 +212,15 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
       ProgramNew.jumpTables.map fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) p) →
       RegionsApart rs [ProgramNew.tablesRegion] := fun rs hsub p hp hT ↦ hF p hT (hsub p hp)
   have hrsp16 : (rspOf d).toNat % 16 = 8 := by rw [hrsp, hbt]; omega
+  -- `TABLES`' buffers: the entry's, live there.
+  have hgpb : Build.X64.gPowBlocks d.dmem = Build.X64.gPowBlocks c.m0.dmem :=
+    gPowBlocks_congr fun i hi ↦ hag _ hTr i hi
   unfold ProgramNew.ProgramNewPre
   dsimp only
   rw [hrdi, hrsi]
   refine ⟨rtpre_of h hn hk hrsp, hdf, hrsp16, stackOffLive_call h hB0 hn hlf hrsp, hlen, hbytes,
     hcb, hca, hcbl.1, fun b hb ↦ (hcbl.2 b hb).1, ?_, ?_, gotApart_frame h (o := 616) (by omega)
-    (by omega), gotApart_frame h (o := 488) (by omega) (by omega), ?_, ?_, ?_⟩
+    (by omega), gotApart_frame h (o := 488) (by omega) (by omega), ?_, ?_, ?_, ?_, ?_, hplen⟩
   · -- `CallerObjs`.
     intro q hq
     rcases List.mem_append.mp hq with hq | hq
@@ -261,7 +267,8 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
         (List.mem_cons_of_mem _ List.mem_cons_self))))
     refine ⟨⟨fun i hi ↦ hnown _ hTr i hi, GPowTablesMem.mono hcont.1.2 fun b hb ↦ hlf.1 b hb⟩,
       static_offStack h hrsp hTr (by show 0 < 56; decide), hTnw.2, fun p ⟨r, hr, hin⟩ ↦ ?_,
-      fun b hb ↦ ?_, hcont.2.1, static_offStack h hrsp hvt (by show 0 < 8; decide)⟩
+      fun b hb ↦ ?_, hcont.2.1, static_offStack h hrsp hvt (by show 0 < 8; decide),
+      fun i hi ↦ hnown _ hvt i hi, hVt, fun p ⟨r, hr, hin⟩ ↦ ?_⟩
     · simp only [List.mem_singleton] at hr
       subst hr
       exact static_not_objs h hTr hobj p hin
@@ -269,6 +276,22 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
       · exact hC b hb0
       · exact fresh_apart hn hb hfr hTnw.1 (by show 0 < 56; decide) fun i hi ↦
           (static_byte h hTr hi).2.1
+    · simp only [List.mem_singleton] at hr
+      subst hr
+      exact static_not_objs h hvt hobj p hin
+  · -- `cbl`'s blocks are fresh, `TABLES`' buffers static: none of them.
+    intro b hb hg
+    rw [hgpb] at hg
+    obtain ⟨-, hfr, -, hpos⟩ := hcbl.2 b hb
+    exact (static_byte h (List.mem_append_right _ hg) hpos).2.1 (hfr 0 hpos)
+  · -- `TABLES`' buffers are live at the entry, off its stack, the slot among it.
+    intro b hg
+    have hB := hB0 b (ProgramNew.gPowBlocks_live hcont.1 hg)
+    have hl := low_toNat h
+    unfold Apart at hB ⊢
+    rw [← low_eq h, hl] at hB
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
   · -- `ConstsOk`.
     intro ts hts
     have hts' : ts = Bus.clmulRodata ∨ ts = Keccak.keccakFTables := by

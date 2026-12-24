@@ -41,7 +41,7 @@ theorem ph_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
 omit [Host] in
 /-- A node of the tree is a block the function holds. -/
 theorem node_nb {cj : Nat} {t : PNode} {g : Nat → BitVec 64} {d : MachineData} {x : HeapBlock} (hx : x ∈ BTree.nodeBlocks progGeom t) :
-    x ∈ (g 31, 128 * r.prog.length) :: bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+    x ∈ (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
       t.blocks :=
   List.mem_cons_of_mem _ (List.mem_append_right _ ((blocks_perm t).mem_iff.mpr
     (List.mem_append_left _ hx)))
@@ -190,7 +190,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := z) hm ww_c2 [(75, .var 69)] (by decide)
     have hF := frontAt_all hSh t0.count le_rfl
     have hx : (t0.addr, 368) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
       have := root_mem hSh
       rw [h70] at this
       exact node_nb this
@@ -232,7 +232,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := zx 0) hm ww_c3 [(75, .var 69), (82, .var 70)]
       (by decide)
     have hx : (t0.addr, 464) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
       have := root_mem hSh
       simp only [show ¬(g 70).toNat = 0 by omega, ↓reduceIte] at this
       exact node_nb this
@@ -263,7 +263,7 @@ theorem coll_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitV
     obtain ⟨hcs, h106⟩ := hcsZ rfl h0 (B := zd) hm ww_c4
       [(75, .var 69), (83, .lit 0), (82, .bin .and .W64 (.var 70) (.lit 7))] (by decide)
     have hx : (t0.addr, 464) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ treeBlocks (some t0) := by
       have := root_mem hSh
       simp only [show ¬(g 70).toNat = 0 by omega, ↓reduceIte] at this
       exact node_nb this

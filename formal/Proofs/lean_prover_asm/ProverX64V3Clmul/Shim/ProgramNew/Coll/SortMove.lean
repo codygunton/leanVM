@@ -153,7 +153,7 @@ theorem sortG_call (hr : r.Ok rt S) {Sd : Nat} (hSd : Sd + fsz ≤ S) {cj : Nat}
     {es ys ys' : List Ent} {g : Nat → BitVec 64} {d1 d2 : MachineData}
     (hs : SortG rt r cj es ys g d1) (hL0 : 0 < es.length) {σ1 σ2 : RtState}
     (hrt1 : RtInAt rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat)) σ1 d1)
     (hk0 : Kept r.m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf r.m0 - BitVec.ofNat 64 fsz)
     (hpost : RtPost rt Sd σ1 σ2 (InRange (g 73) (32 * es.length)) d1 d2) (hdf : d2.df = false)
@@ -161,7 +161,7 @@ theorem sortG_call (hr : r.Ok rt S) {Sd : Nat} (hSd : Sd + fsz ≤ S) {cj : Nat}
     (hys : ElemsAt d2.dmem (g 73).toNat ys') (hl : ys'.length = es.length) (hh : HoleKept d1 d2) :
     SortG rt r cj es ys' g d2 := by
   obtain ⟨⟨hb, hcj, h67, h72⟩, -, -, h77, hL, hmap, hnw⟩ := hs
-  set nb := (g 31, 128 * r.prog.length) :: bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+  set nb := (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj ++
     (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat) with hnb
   have hrt0 := hrt1
   obtain ⟨-, hrtA, -, -, -, ⟨hnd, how⟩, hnf, -, -⟩ := hrt0
@@ -189,7 +189,7 @@ theorem sortG_call (hr : r.Ok rt S) {Sd : Nat} (hSd : Sd + fsz ≤ S) {cj : Nat}
     · have := (hrtA.2.1.1.2.2 b hlb).1 i hi
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
-  have hnd' : (((g 31, 128 * r.prog.length) :: bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
+  have hnd' : (((g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d1.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
       (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat)).Nodup := hnd
   rw [List.nodup_append] at hnd'
   refine ⟨⟨blkG_congr2 hb (fun b hb' => hag b (List.mem_append_left _ hb') fun he =>

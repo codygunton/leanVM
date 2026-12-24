@@ -47,7 +47,7 @@ theorem sctx_node (hr : r.Ok rt S) {cj w : Nat} {ns : List FNode} {n : FNode}
   have hW := sctx_W h x hx
   have hrt := h.1.1.2.2.2.2.2.2.2.2.2.2.2
   have hxn : x ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ [(g 81, 368)]) :=
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ [(g 81, 368)]) :=
     List.mem_cons_of_mem _ (List.mem_append_right _ hW)
   obtain ⟨σ, hl, hmap, hnw, hlt, -, hown⟩ := nb_block hrt hxn
   have hrt0 := hrt
@@ -66,9 +66,9 @@ theorem sctx_apart {cj w : Nat} {ns : List FNode} {n : FNode}
   have hW := sctx_W h
   obtain ⟨-, σ, hrtσ, -, -, -, ⟨-, how⟩, -, -⟩ := hrt
   have m1 := List.mem_cons_of_mem (g 31, 128 * r.prog.length) (List.mem_append_right
-    (bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (hW (g 80, 368) List.mem_cons_self))
+    (Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (hW (g 80, 368) List.mem_cons_self))
   have m2 := List.mem_cons_of_mem (g 31, 128 * r.prog.length) (List.mem_append_right
-    (bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (hW (g 81, 368) (by simp)))
+    (Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) (hW (g 81, 368) (by simp)))
   exact ProverAsm.Bus.X64.BTree.apart_of_mem hrtσ.2.1.1.2.1 (how _ m1).2.1 (how _ m2).2.1
     fun he => hne (congrArg Prod.fst he)
 

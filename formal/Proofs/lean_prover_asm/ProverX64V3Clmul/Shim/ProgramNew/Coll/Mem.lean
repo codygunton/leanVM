@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.BTree.Live
 # `Program::new`'s collect, sort and push: the phases' facts across memory that agrees
 
 The facts of a phase (`PhaseG`, `VecG`) read memory only in the blocks the function holds: the
-stacked words (`WordsAt`), `bytecode.blocks`' shape and blocks (`BlocksShape`, `bytecodeBlocks`:
+stacked words (`WordsAt`), `bytecode.blocks`' shape and blocks (`BlocksShape`, `Repr.bytecodeBlocks`:
 the outer buffer's slots, each inner buffer's entries) and the `Vec`'s entries (`ElemsAt`). Memory
 that agrees with it on those blocks (`AgreeOn`) has the same facts (`blocks_congr`,
 `words_congr`, `elems_congr`).
@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Coll
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Statement.Build.X64
-
+open ProverX64V3Clmul.Shim.DecodeOp (u64At)
 set_option Elab.async false
 
 @[expose] public section
@@ -65,13 +65,13 @@ theorem mem_vecBlock {size cap ptr : Nat} (hc : cap ≠ 0) :
   simp [vecBlock, hc]
 
 theorem mem_arrayBlocks {size ptr n : Nat} {f : BitVec 64 → List HeapBlock} {j : Nat} (hj : j < n)
-    {b : HeapBlock} (hb : b ∈ f (elemAddr ptr size j)) : b ∈ arrayBlocks size ptr n f :=
+    {b : HeapBlock} (hb : b ∈ f (elemAddr ptr size j)) : b ∈ Repr.arrayBlocks size ptr n f :=
   List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, hb⟩
 
 theorem arrayBlocks_congr {size ptr n : Nat} {f f' : BitVec 64 → List HeapBlock}
     (h : ∀ j < n, f' (elemAddr ptr size j) = f (elemAddr ptr size j)) :
-    arrayBlocks size ptr n f' = arrayBlocks size ptr n f := by
-  unfold arrayBlocks
+    Repr.arrayBlocks size ptr n f' = Repr.arrayBlocks size ptr n f := by
+  unfold Repr.arrayBlocks
   simp only [List.flatMap]
   congr 1
   exact List.map_congr_left fun j hj => h j (List.mem_range.mp hj)
@@ -83,7 +83,7 @@ theorem blocks_congr2 {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d c
       d.get? (elemAddr ptr 24 j + BitVec.ofNat 64 t))
     (hin : ∀ j < len, AgreeOn (vecBlock 32 (u64At d (elemAddr ptr 24 j) 0)
       (u64At d (elemAddr ptr 24 j) 8)) d d') :
-    BlocksShape d' cap ptr len ∧ bytecodeBlocks d' cap ptr len = bytecodeBlocks d cap ptr len := by
+    BlocksShape d' cap ptr len ∧ Repr.bytecodeBlocks d' cap ptr len = Repr.bytecodeBlocks d cap ptr len := by
   unfold BlocksShape at hs ⊢
   obtain ⟨hlc, hcap, hJ⟩ := hs
   have hw : ∀ j < len, ∀ o, o + 8 ≤ 24 → u64At d' (elemAddr ptr 24 j) o = u64At d (elemAddr ptr 24 j) o :=
@@ -106,7 +106,7 @@ theorem blocks_congr2 {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d c
     obtain ⟨hm2, hle2, hlt2⟩ := hk k hk'
     rw [hew j hjl k hk' 8 (by omega), hew j hjl k hk' 24 (by omega)]
     exact ⟨mapped_congr hm2 (helem j hjl k hk'), hle2, hlt2⟩
-  · unfold bytecodeBlocks
+  · unfold Repr.bytecodeBlocks
     refine congrArg (· ++ vecBlock 24 cap ptr) (arrayBlocks_congr fun j hjl => ?_)
     rw [hw j hjl 0 (by omega), hw j hjl 8 (by omega), hw j hjl 16 (by omega)]
     refine congrArg (· ++ vecBlock 32 (u64At d (elemAddr ptr 24 j) 0) (u64At d (elemAddr ptr 24 j) 8))
@@ -115,8 +115,8 @@ theorem blocks_congr2 {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d c
 
 /-- **`bytecode.blocks` in memory that agrees on its blocks**: the same shape and blocks. -/
 theorem blocks_congr {d d' : DataMem} {cap ptr len : Nat} (hs : BlocksShape d cap ptr len)
-    (ha : AgreeOn (bytecodeBlocks d cap ptr len) d d') :
-    BlocksShape d' cap ptr len ∧ bytecodeBlocks d' cap ptr len = bytecodeBlocks d cap ptr len := by
+    (ha : AgreeOn (Repr.bytecodeBlocks d cap ptr len) d d') :
+    BlocksShape d' cap ptr len ∧ Repr.bytecodeBlocks d' cap ptr len = Repr.bytecodeBlocks d cap ptr len := by
   have hlc := hs.1
   refine blocks_congr2 hs (fun j hj t ht => agree_elem ha (cap := cap)
     (List.mem_append_right _ (mem_vecBlock (by omega))) (by omega) ht) fun j hj => ?_
@@ -248,9 +248,9 @@ variable [Kraken.Labels] {rt : Runtime} {r : Run}
 theorem blkG_congr {cj : Nat} {ex : List HeapBlock} {g : Nat → BitVec 64} {d d' : MachineData}
     (h : BlkG rt r cj ex g d)
     (ha : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) d.dmem d'.dmem)
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) d.dmem d'.dmem)
     (hrt : RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) d') :
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) d') :
     BlkG rt r cj ex g d' := by
   obtain ⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, -⟩ := h
   obtain ⟨hs', heq⟩ := blocks_congr hs (ha.mono fun b hb => by simp [hb])

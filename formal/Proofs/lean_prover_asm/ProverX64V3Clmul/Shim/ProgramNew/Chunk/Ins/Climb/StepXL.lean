@@ -108,7 +108,7 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
   have hrt0 := hrt
   obtain ⟨-, σr, hrtσ, -, -, -, ⟨hnd, how⟩, hnf, -⟩ := hrt0
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
       (flatBlocks ns ++ exF c91 c92 c97 c98) with hnb
   have hnode : ∀ y ∈ ns, (y.a, y.size) ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ (node_mem_flat hy)))

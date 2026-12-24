@@ -142,7 +142,7 @@ theorem cs_start (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
   · rw [ProverAsm.Bus.X64.BTree.restBlocks_zero]
     exact ⟨fun h => ⟨h, List.not_mem_nil⟩, fun h => h.1⟩
   · have hx : b ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ t.blocks :=
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ t.blocks :=
       List.mem_cons_of_mem _ (List.mem_append_right _ ((blocks_perm t).mem_iff.mpr
         (List.mem_append_left _ hbn)))
     exact RtIn.agree hr.2 hrt hs (fun _ h => h) b hx i hi

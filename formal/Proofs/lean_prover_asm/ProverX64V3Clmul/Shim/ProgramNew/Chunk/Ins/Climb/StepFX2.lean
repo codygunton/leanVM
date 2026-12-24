@@ -70,7 +70,7 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
   have hm := hm0.withReg h12'
   -- the regions
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
       (flatBlocks ns ++ (vecBlock 2 c91.toNat c92.toNat ++ newBlk c96 464)) with hnb
   have hflat : ∀ y ∈ flatBlocks ns, y ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
@@ -264,7 +264,7 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' := Coll.RtIn.write hr.2 hrt hs1 hk hm.df hRW
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st'.data.dmem := by
     intro b hb' t ht
     exact hbyte b (List.mem_append_left _ hb') t ht fun j hj he =>

@@ -108,7 +108,7 @@ theorem mb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
   have hrt0 := hrt
   obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt0
   have hxnN : ((g 81, 368) : HeapBlock) ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ [(g 81, 368)] :=
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ [(g 81, 368)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
   obtain ⟨-, -, -, hnw, hlt, -, hown⟩ := nb_block hrt hxnN
   dsimp only at hnw hlt hown
@@ -137,7 +137,7 @@ theorem mb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
   have hrt' := Coll.RtIn.write hr.2 hrt hso hk hm.df fun a h => (hR a h).imp id fun ⟨x, hx, hin⟩ =>
     ⟨x, by rw [List.mem_singleton] at hx; subst hx; exact hxnN, hin⟩
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st'.data.dmem := by
     intro b hb' t ht
     refine agree_other hr.2 hrt (W := [((g 81, 368) : HeapBlock)]) (fun x hx => by
@@ -274,7 +274,7 @@ theorem m0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
     have hP := hA.p h81
     have hrt := hP.1.2.2.2.2.2.2.2.2.2.2.2
     have hxnN : ((g 81, 368) : HeapBlock) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ [(g 81, 368)] :=
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ [(g 81, 368)] :=
       List.mem_append_right _ (List.mem_singleton_self _)
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
     refine (mb_step hr hS (hA.next (B := MB) hm hpc (σ := []) (p := 11) (lim := []) ok_eM0B ?_

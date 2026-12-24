@@ -62,7 +62,7 @@ theorem cs_word (hcs : CS rt r cj t hh D k F live g d) {b : HeapBlock}
 /-- A live node is a block the function holds. -/
 theorem cs_nb (hcs : CS rt r cj t hh D k F live g d) {b : HeapBlock}
     (hb : BTree.Live (BTree.restBlocks progGeom t k) F b) :
-    b ∈ (g 31, 128 * r.prog.length) :: bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+    b ∈ (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
       collNb live t t.count (g 73) :=
   List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _
     ((hcs.2.2.2.2.2.1 b).mpr hb)))
@@ -70,7 +70,7 @@ theorem cs_nb (hcs : CS rt r cj t hh D k F live g d) {b : HeapBlock}
 /-- The function's blocks at the collect. -/
 theorem cs_rt (hcs : CS rt r cj t hh D k F live g d) :
     RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73)) d :=
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73)) d :=
   hcs.1.1.2.2.2.2.2.2.2.2.2.2.2
 
 /-- **The collect's state across a leaf that writes nothing**, ghosts kept. -/

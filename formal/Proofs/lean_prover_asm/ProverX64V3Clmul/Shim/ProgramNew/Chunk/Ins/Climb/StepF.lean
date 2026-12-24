@@ -98,7 +98,7 @@ theorem pbase_stack (hr : r.Ok rt S) {cj w : Nat} {ns : List FNode} {ex : List H
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hdf : d'.df = d.df) (hR : ∀ a, R a → scratchRet r.m0 S a) :
     PBase rt r cj w ns ex g d' ∧ AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex))
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex))
       d.dmem d'.dmem := by
   obtain ⟨hb, rest⟩ := h
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
@@ -117,7 +117,7 @@ theorem qf_stack (hr : r.Ok rt S) {cj w : Nat} {c91 c92 c95 c96 : BitVec 64}
   obtain ⟨hpb, hagB⟩ := pbase_stack hr hc.base hs hk hdf hR
   have hin : ∀ y ∈ flatBlocks ns ++ (vecBlock 2 c91.toNat c92.toNat ++ newBlk c96 464),
       y ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+        Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
           (flatBlocks ns ++ (vecBlock 2 c91.toNat c92.toNat ++ newBlk c96 464)) :=
     fun y hy => List.mem_cons_of_mem _ (List.mem_append_right _ hy)
   have hnode : ∀ m ∈ ns, ∀ t < m.size, d'.dmem.get? (m.a + BitVec.ofNat 64 t) =
@@ -249,7 +249,7 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
     have hrt0 := hrt
     obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt0
     set nb := (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         (flatBlocks ns ++ (vecBlock 2 c91.toNat c92.toNat ++ newBlk (g 96) 464)) with hnb
     have hnew : newBlk (g 96) 464 = [(g 96, 464)] := by simp only [newBlk, h96, ↓reduceIte]
     have hxN : ((g 96, 464) : HeapBlock) ∈ nb := List.mem_cons_of_mem _ (List.mem_append_right _

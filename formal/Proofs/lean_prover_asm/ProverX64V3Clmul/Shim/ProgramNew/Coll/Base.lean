@@ -141,7 +141,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 omit [Host] in
 theorem mem_nb_vec {extra : List HeapBlock} {g : Nat → BitVec 64} {d : MachineData} {cj : Nat}
     {b : HeapBlock} (hb : b ∈ extra) :
-    b ∈ (g 31, 128 * r.prog.length) :: bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+    b ∈ (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++
       extra := List.mem_cons_of_mem _ (List.mem_append_right _ hb)
 
 /-- **`PhaseG` across writes on the stack.** -/

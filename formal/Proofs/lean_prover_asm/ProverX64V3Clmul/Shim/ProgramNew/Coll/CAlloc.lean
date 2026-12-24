@@ -49,9 +49,9 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
     by rw [e 71 (by decide)]; exact h71, by unfold Tag; rw [e 79 (by decide)]; exact htag⟩
   · have hvb : vecBlock 32 t.count (g' 73).toNat = [(g' 73, 32 * t.count)] := by
       simp [vecBlock, show t.count ≠ 0 by omega]
-    have hl : (g 31, 128 * r.prog.length) :: bytecodeBlocks st.data.dmem (nBlk r.prog.length)
+    have hl : (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length)
         (g 65).toNat cj ++ (BTree.nodeBlocks progGeom t ++ t.entries.flatMap valBlock) ++
-          [(g' 73, 32 * t.count)] = (g 31, 128 * r.prog.length) :: bytecodeBlocks st.data.dmem
+          [(g' 73, 32 * t.count)] = (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks st.data.dmem
         (nBlk r.prog.length) (g 65).toNat cj ++ collNb (BTree.nodeBlocks progGeom t) t t.count (g' 73) := by
       rw [collNb, hvb]; simp only [List.cons_append, List.append_assoc]
     have hb2 : BlkG rt r cj (collNb (BTree.nodeBlocks progGeom t) t t.count (g' 73)) g d2 :=

@@ -69,7 +69,7 @@ theorem qf_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
   set ex := vecBlock 2 c91.toNat c92.toNat ++ newBlk c96 464 with hex
   have hnew : newBlk c96 464 = [(c96, 464)] := by simp only [newBlk, h96, ↓reduceIte]
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex)
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex)
     with hnb
   have hflat : ∀ y ∈ flatBlocks ns, y ∈ nb := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))

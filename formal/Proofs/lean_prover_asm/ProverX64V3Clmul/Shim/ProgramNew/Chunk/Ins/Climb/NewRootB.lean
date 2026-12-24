@@ -70,7 +70,7 @@ theorem nm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
     have hrt0 := hrt
     obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt0
     set nb := (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         (flatBlocks ns ++ (vecBlock 2 (g 91).toNat (g 92).toNat ++ [(g 96, 464)])) with hnb
     have hxN : ((g 96, 464) : HeapBlock) ∈ nb := List.mem_cons_of_mem _ (List.mem_append_right _
       (List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _))))

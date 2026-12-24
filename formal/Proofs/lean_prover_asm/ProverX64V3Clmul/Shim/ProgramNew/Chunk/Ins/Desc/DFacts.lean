@@ -79,7 +79,7 @@ omit [Host] in
 theorem node_nb {cj : Nat} {ns : List FNode} {ex : List HeapBlock} {g : Nat → BitVec 64}
     {d : MachineData} {n : FNode} (hn : n ∈ ns) :
     (n.a, n.size) ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) :=
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ ex) :=
   List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ (node_mem_flat hn)))
 
 /-- **`PBase` and the nodes' memory across a leaf that writes the frame alone.** -/

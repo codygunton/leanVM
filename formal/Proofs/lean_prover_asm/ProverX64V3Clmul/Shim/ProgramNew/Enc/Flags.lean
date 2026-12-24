@@ -23,6 +23,7 @@ open ProverAsm.Model.Shim (flagNat allFlagBits mem_allFlagBits keccakFlagWord_la
   decodeFlags_word gPowWord)
 open ProverAsm.Model.Execute (Op)
 open ProverAsm.Model.End.Repr (byteAt)
+open ProverX64V3Clmul.Shim.DecodeOp (byteAt)
 
 @[expose] public section
 
@@ -45,7 +46,7 @@ def vOf (f : KeccakFlagBits) : Nat → Option Nat
 
 /-- **The flag bytes** of a `KECCAK` at `a` are `vOf`'s. -/
 theorem vOf_byte {d : DataMem} {a : BitVec 64} {m : Vector Nat 4} {tail b8 cap out : Nat}
-    {x : Vector Nat 2} {f : KeccakFlags} (h : ProverAsm.Model.End.Repr.OpAt d a (.keccak m tail b8 cap out x f))
+    {x : Vector Nat 2} {f : KeccakFlags} (h : ProverX64V3Clmul.Shim.DecodeOp.OpAt d a (.keccak m tail b8 cap out x f))
     {o v : Nat} (hv : vOf f.toKeccakFlagBits o = some v) : byteAt d a o = v := by
   obtain ⟨-, h1, h2, h3, h4, h5, h6, h7, -⟩ := h
   match o, hv with

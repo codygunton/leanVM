@@ -160,7 +160,7 @@ theorem st_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
       exact List.mem_append_right _ this
     have hrt := cs_rt hcs
     have hxvn : (g 73, 32 * t.count) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
           collNb live t t.count (g 73) := List.mem_append_right _ hxv
     have hfront := front_next hcs hd1.1 hsp h75
     obtain ⟨xf, hxfL, hxf1, hxf2⟩ := hfront
@@ -175,7 +175,7 @@ theorem st_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
     have hvy := hvl s.blk ((hcs.2.2.2.2.2.1 _).mpr hsL)
     have hnwv : (g 73).toNat + 32 * t.count < 2 ^ 64 := by
       obtain ⟨-, -, -, -, -, -, h⟩ := nb_facts hrt hxvn; exact h
-    have hap : ∀ y ∈ (g 31, 128 * r.prog.length) :: bytecodeBlocks st.data.dmem (nBlk r.prog.length)
+    have hap : ∀ y ∈ (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length)
         (g 65).toNat cj ++ collNb live t t.count (g 73), y ≠ (g 73, 32 * t.count) → ∀ o n, o + n ≤ y.2 →
         Apart (g 73 + BitVec.ofNat 64 (32 * k)) 32 (y.1 + BitVec.ofNat 64 o) n := by
       intro y hyn hne o n hon
@@ -206,7 +206,7 @@ theorem st_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
         have : st2.born = [11, 12, 13, 14] := rfl
         rw [this]; interval_cases i <;> decide)
       (g' := gOf σSt (Coll.st.envAt r.k g st.data)) (nb := (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73))
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73))
       (fun i hi => by
         simp only [List.length_cons, List.length_nil] at hi
         interval_cases i
@@ -302,7 +302,7 @@ theorem cs_next (hr : r.Ok rt S) {live : List HeapBlock} {g g' : Nat → BitVec 
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
     exact List.mem_append_right _ this
   have hxvn : (g 73, 32 * t.count) ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73) :=
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73) :=
     List.mem_append_right _ hxv
   have hR' : ∀ a, R a → scratchRet r.m0 S a ∨ InRange (g 73) (32 * t.count) a := fun a ha =>
     (hR a ha).imp id (inRange_slot hnw hk)

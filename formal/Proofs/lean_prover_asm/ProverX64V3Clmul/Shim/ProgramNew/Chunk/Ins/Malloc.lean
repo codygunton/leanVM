@@ -77,7 +77,7 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
   let Rc : BitVec 64 → Prop := fun a ↦ σ.own a ∨ scratch st1.data Sc a ∨ (fun _ ↦ False) a ∨
     (st1.data.dmem.get? a).isNone
   have hheld : ∀ x ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex,
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex,
       ∀ t < x.2, ¬Rc (x.1 + BitVec.ofNat 64 t) := by
     intro x hx t ht h
     have hxl := (how x hx).2.1
@@ -107,12 +107,12 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
   have hpost := hal'.1
   -- the function's blocks agree
   have hagN : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) st.data.dmem
       st2.data.dmem := fun x hx t ht =>
     (hpost.2.2.2.1 _ (hheld x hx t ht)).trans (hag1 x hx t ht)
   -- the runtime: the new block, if any
   have hrt2 : RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         (ex ++ newBlk (gC σc [(.rax, j)] [] env st2.data j) n)) st2.data := by
     rw [hj]
     unfold newBlk
@@ -148,7 +148,7 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
       · exact h
     · obtain ⟨x, hx, hin⟩ := hext q b m hge hq i hi
       have hxN : x ∈ (g 31, 128 * r.prog.length) ::
-          bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex :=
+          Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex :=
         List.mem_append_right _ hx
       obtain ⟨t, ht, he⟩ := Coll.off_of_inRange (hrtσ.2.1.1.2.2 x (how x hxN).2.1).2.1 hin
       rw [he] at h

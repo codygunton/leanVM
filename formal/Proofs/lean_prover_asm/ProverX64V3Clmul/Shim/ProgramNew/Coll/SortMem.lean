@@ -111,9 +111,9 @@ there. -/
 theorem blkG_congr2 {cj : Nat} {ex : List HeapBlock} {g : Nat → BitVec 64} {d d' : MachineData}
     (h : BlkG rt r cj ex g d)
     (ha : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem)
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem)
     (hrt : RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) d') :
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex) d') :
     BlkG rt r cj ex g d' := by
   obtain ⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, -⟩ := h
   obtain ⟨hs', heq⟩ := blocks_congr hs (ha.mono fun b hb => List.mem_cons_of_mem _ hb)
@@ -198,7 +198,7 @@ theorem sortG_buf (hr : r.Ok rt S) {cj : Nat} {es ys ys' : List Ent} {g : Nat �
   obtain ⟨-, -, -, -, -, -, ⟨hnd, -⟩, -, -, -⟩ := hrt0
   refine ⟨⟨blkG_congr2 hb (fun b hb' => hag b (List.mem_append_left _ hb') fun he => ?_) hrt', hcj,
     h67, h72⟩, hys, hl, h77, hL, fun i hi => hk _ (hm i hi), hnw⟩
-  have hnd' : (((g 31, 128 * r.prog.length) :: bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
+  have hnd' : (((g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
       (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat)).Nodup := hnd
   rw [List.nodup_append] at hnd'
   exact hnd'.2.2 _ hb' _ (List.mem_append_right _ hxv) he

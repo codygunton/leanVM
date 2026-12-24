@@ -156,7 +156,7 @@ theorem psh_step (hp : Placed code r.k) (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : 
   · -- the slot: a region inside `bytecode.blocks`' buffer
     have hnb : nBlk r.prog.length ≠ 0 := by omega
     have hx : (g 65, 24 * nBlk r.prog.length) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
           (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat) := by
       have := mem_vecBlock (size := 24) (ptr := (g 65).toNat) hnb
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this

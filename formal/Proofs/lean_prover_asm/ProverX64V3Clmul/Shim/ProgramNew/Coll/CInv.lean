@@ -262,7 +262,7 @@ theorem phaseG_write (hr : r.Ok rt S) {cj : Nat} {ex : List HeapBlock} {g : Nat 
   have hrt0 := hrt
   obtain ⟨-, σ0, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt0
   set base := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj with hbase
+    Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj with hbase
   have hR' : ∀ a, R a → scratchRet r.m0 S a ∨ InRegions (base ++ ex) a := fun a ha =>
     (hR a ha).imp_right fun ⟨b, hb, hin⟩ => ⟨b, List.mem_append_right _ hb, hin⟩
   refine ⟨blkG_congr2 hb (fun b hb' i hi => hs _ fun ha => ?_) (RtIn.write hr.2 hrt hs hk hdf hR'),

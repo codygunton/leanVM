@@ -47,7 +47,7 @@ theorem nb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
   have hHlt : H + 1 < 2 ^ 64 := hl.height_lt hat
   have hRh' : nR.h = H := by rw [hRh, h9070]
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
       (flatBlocks ns ++ (vecBlock 2 (g 91).toNat (g 92).toNat ++ [(g 96, 464)])) with hnb
   set xL : HeapBlock := (nL.a, nL.size)
   set xR : HeapBlock := (nR.a, nR.size)
@@ -63,7 +63,7 @@ theorem nb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
     have h2 := (List.nodup_append.mp (List.nodup_cons.mp hnd).2).2.1
     exact (List.nodup_append.mp h2).2.2 y hy _ (List.mem_append_right _ (List.mem_singleton_self _)) he
   have hdB : ∀ b ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj, ∀ y,
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj, ∀ y,
       y ∈ flatBlocks ns ++ (vecBlock 2 (g 91).toNat (g 92).toNat ++ [xN]) → b ≠ y :=
     fun b hb' y hy => (List.nodup_append.mp hnd).2.2 b hb' y hy
   -- the blocks: live, not wrapping, apart
@@ -170,7 +170,7 @@ theorem nb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
     have hrt' := Coll.RtIn.write hr.2 hrt hso hk hm.df fun a h => (hRW a h).imp id fun ⟨y, hy, hin⟩ =>
       ⟨y, hW y hy, hin⟩
     have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
         st'.data.dmem := by
       intro b hb' t ht
       refine agree_other hr.2 hrt hW hso hRW (b := b) (List.mem_append_left _ hb') (fun hbW => ?_)

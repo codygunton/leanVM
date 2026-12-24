@@ -17,7 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Statement.Build.X64
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)
-
+open ProverX64V3Clmul.Shim.DecodeOp (u64At)
 set_option Elab.async false
 
 @[expose] public section
@@ -25,8 +25,8 @@ set_option Elab.async false
 /-! ## Lists of blocks -/
 
 theorem arrayBlocks_succ (size ptr n : Nat) (f : BitVec 64 → List HeapBlock) :
-    arrayBlocks size ptr (n + 1) f = arrayBlocks size ptr n f ++ f (elemAddr ptr size n) := by
-  unfold arrayBlocks
+    Repr.arrayBlocks size ptr (n + 1) f = Repr.arrayBlocks size ptr n f ++ f (elemAddr ptr size n) := by
+  unfold Repr.arrayBlocks
   rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
 
 theorem elemAddr_succ (ptr size j : Nat) :
@@ -37,8 +37,8 @@ theorem elemAddr_succ (ptr size j : Nat) :
   rw [Nat.mul_succ, Nat.add_comm]
 
 theorem arrayBlocks_cons (size ptr n : Nat) (f : BitVec 64 → List HeapBlock) :
-    arrayBlocks size ptr (n + 1) f = f (elemAddr ptr size 0) ++ arrayBlocks size (ptr + size) n f := by
-  unfold arrayBlocks
+    Repr.arrayBlocks size ptr (n + 1) f = f (elemAddr ptr size 0) ++ Repr.arrayBlocks size (ptr + size) n f := by
+  unfold Repr.arrayBlocks
   rw [List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
   congr 1
   simp only [elemAddr_succ]
@@ -53,7 +53,7 @@ theorem elem_words {d : DataMem} {e : BitVec 64} {v : Nat × Nat × Nat × Nat} 
 /-- **The entries' buffers**, read in memory. -/
 theorem elems_blocks {d : DataMem} :
     ∀ (es : List (Nat × Nat × Nat × Nat)) (buf : Nat), ElemsAt d buf es →
-      arrayBlocks 32 buf es.length (fun e ↦ vecBlock 2 (u64At d e 8) (u64At d e 16)) =
+      Repr.arrayBlocks 32 buf es.length (fun e ↦ vecBlock 2 (u64At d e 8) (u64At d e 16)) =
         es.flatMap valBlock
   | [], _, _ => rfl
   | e :: es, buf, h => by
@@ -98,7 +98,7 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
     BlkG rt r (cj + 1) [] g' d' := by
   obtain ⟨⟨⟨h1, h2, h3, h31, h4, h5, h6, -, hiv, hw, hbs, hrt⟩, hcj, -, -⟩, he, -, hL, hm, hnw⟩ := hv
   set n := r.prog.length
-  set nb := (g 31, 128 * n) :: bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj ++
+  set nb := (g 31, 128 * n) :: Repr.bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj ++
     (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat) with hnb
   have hrt0 := hrt
   obtain ⟨-, σ, hrtσ, -, -, -, ⟨hnd, how⟩, hnf, -⟩ := hrt0
@@ -154,26 +154,26 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
           toNat_add_ofNat _ _ (by simp only [hx] at hxlt; omega)] at this
         omega
       omega
-  have hne : ∀ b ∈ bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj, b ∈ nb :=
+  have hne : ∀ b ∈ Repr.bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj, b ∈ nb :=
     fun b hb => List.mem_cons_of_mem _ (List.mem_append_left _ hb)
   -- the first `cj` slots
   obtain ⟨hbs', hbb⟩ := blocks_congr2 hbs hslots fun j hj b hb i hi => by
     refine hagree b (hne b ?_) ?_ i hi
     · exact List.mem_append_left _ (mem_arrayBlocks hj (List.mem_append_right _ hb))
     · intro hbx
-      have hb' : b ∈ bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj :=
+      have hb' : b ∈ Repr.bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj :=
         List.mem_append_left _ (mem_arrayBlocks hj (List.mem_append_right _ hb))
-      have hxv : x ∈ bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj := by
+      have hxv : x ∈ Repr.bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj := by
         have := mem_vecBlock (size := 24) (ptr := (g 65).toNat) hnb0
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
         exact List.mem_append_right _ this
       -- `x` occurs twice in the nodup list of blocks
-      have hnd' : (bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj).Nodup :=
+      have hnd' : (Repr.bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj).Nodup :=
         (List.nodup_cons.mp hnd).2.sublist (List.sublist_append_left _ _)
-      unfold bytecodeBlocks at hnd' hb'
+      unfold Repr.bytecodeBlocks at hnd' hb'
       rw [List.nodup_append] at hnd'
       rw [hbx] at hb
-      have hx1 : x ∈ arrayBlocks 24 (g 65).toNat cj (fun o ↦ arrayBlocks 32 (u64At d.dmem o 8)
+      have hx1 : x ∈ Repr.arrayBlocks 24 (g 65).toNat cj (fun o ↦ Repr.arrayBlocks 32 (u64At d.dmem o 8)
           (u64At d.dmem o 16) (fun e ↦ vecBlock 2 (u64At d.dmem e 8) (u64At d.dmem e 16)) ++
           vecBlock 32 (u64At d.dmem o 0) (u64At d.dmem o 8)) :=
         mem_arrayBlocks hj (List.mem_append_right _ hb)
@@ -207,7 +207,7 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
     have hd2 : nb.Nodup := hnd
     rw [hnb] at hd2
     simp only [List.nodup_cons, List.nodup_append] at hd2
-    have hxb : x ∈ bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj := by
+    have hxb : x ∈ Repr.bytecodeBlocks d.dmem (nBlk n) (g 65).toNat cj := by
       have := mem_vecBlock (size := 24) (ptr := (g 65).toNat) hnb0
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
       exact List.mem_append_right _ this
@@ -221,13 +221,13 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hbufv i hi
   have hm' : Mapped d'.dmem (g 73) (32 * es.length) := mapped_congr hm hbufv
   -- the new blocks
-  have hbb' : bytecodeBlocks d'.dmem (nBlk n) (g 65).toNat (cj + 1) =
-      arrayBlocks 24 (g 65).toNat cj (fun o ↦ arrayBlocks 32 (u64At d.dmem o 8) (u64At d.dmem o 16)
+  have hbb' : Repr.bytecodeBlocks d'.dmem (nBlk n) (g 65).toNat (cj + 1) =
+      Repr.arrayBlocks 24 (g 65).toNat cj (fun o ↦ Repr.arrayBlocks 32 (u64At d.dmem o 8) (u64At d.dmem o 16)
           (fun e ↦ vecBlock 2 (u64At d.dmem e 8) (u64At d.dmem e 16)) ++
           vecBlock 32 (u64At d.dmem o 0) (u64At d.dmem o 8)) ++
         (es.flatMap valBlock ++ vecBlock 32 es.length (g 73).toNat) ++ vecBlock 24 (nBlk n) (g 65).toNat := by
     have hb1 := hbb
-    unfold bytecodeBlocks at hb1 ⊢
+    unfold Repr.bytecodeBlocks at hb1 ⊢
     rw [arrayBlocks_succ, ← List.append_cancel_right hb1, hw0, hw8, hw16, elems_blocks es _ he']
   refine ⟨h1, h2, h3, by rw [hg 31 (by decide)]; exact h31, by rw [hg 40 (by decide)]; exact h4,
     by rw [hg 36 (by decide)]; exact h5,
@@ -264,7 +264,7 @@ theorem push_blkG (hr : r.Ok rt S) {cj : Nat} {es : List (Nat × Nat × Nat × N
   · rw [hg 31 (by decide), hg 65 (by decide), hbb', List.append_nil]
     refine RtIn.perm hrt' ?_
     rw [hnb]
-    unfold bytecodeBlocks
+    unfold Repr.bytecodeBlocks
     simp only [List.cons_append, List.append_assoc]
     refine List.Perm.cons _ (List.Perm.append_left _ ?_)
     rw [List.perm_iff_count]

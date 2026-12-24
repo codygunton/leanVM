@@ -222,7 +222,7 @@ theorem h669_final (h : SHyp c) (hp : Placed code c.k) (hPN' : Ends c hPN (P669 
   · -- `RBX` the niche: the instructions' capacity is below `2^63`.
     exfalso
     have h33 : g 33 = BitVec.ofNat 64 18446744073709551615 := cmpEq_true hc.1
-    have hcap : (g 33).toNat < 2 ^ 63 := hops.2.2.1
+    have hcap : (g 33).toNat < 2 ^ 63 := hops.2.1.2.1
     rw [h33, BitVec.toNat_ofNat] at hcap
     exact absurd hcap (by decide)
   · -- The compiled program built: to 693.
@@ -253,6 +253,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
     (hF : RegionsApart [ProgramNew.tablesRegion] (tableRegions Bus.clmulRodata ++
       tableRegions Keccak.keccakFTables ++
       ProgramNew.jumpTables.map fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)))
+    (hVt : Apart (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64) 8
+      ProgramNew.tablesRegion.1 56)
     (h694e : Ends c h694 (P694 c)) : Ends c hPN (P669 c) := by
   intro g s hA
   obtain ⟨o, prog, byPc, w, hlead, h100, hlt, hb, hops, hmap, hwv, hpi⟩ := hA.p
@@ -384,12 +386,12 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   have hcaS : Repr.CompiledAt (Repr.restrict s.data.dmem cbl) cbs prog hs := by
     refine ⟨by rw [w16]; exact hops.1, ?_, w24, w40, w48, w64, by rw [w72, w80, w96]; exact hHAr⟩
     rw [w0, w8]
-    exact VecBody.frame hops.2 (fun h0 i hi ↦ (hRs _ (List.mem_append_left _ (vecBlock_mem h0)) i hi))
+    exact VecBody.frame hops.2.1 (fun h0 i hi ↦ (hRs _ (List.mem_append_left _ (vecBlock_mem h0)) i hi))
       fun _ _ hae hop ↦ OpAt.frame hae hop
   have hres1 : Repr.restrict s1.data.dmem cbl = Repr.restrict s.data.dmem cbl :=
     Repr.restrict_congr fun b hb' i hi ↦ hsameB b (List.mem_append_left _ hb') i hi
-  have hpre := programNew_pre h hD hB0 hC hF hn1 hlf1 hk1 hrsp1 hdf1 hag1 hcblT hrdi hrsi hlen hbytes1
-    (by rw [hres1]; exact hcbS) (by rw [hres1]; exact hcaS)
+  have hpre := programNew_pre h hD hB0 hC hF hVt hn1 hlf1 hk1 hrsp1 hdf1 hag1 hcblT hrdi hrsi hlen hbytes1
+    (by rw [hres1]; exact hcbS) (by rw [hres1]; exact hcaS) (Nat.lt_trans hops.2.2 (by decide))
   -- The call.
   have hTnw := static_nw h (List.mem_append_left _ tablesRegion_mem)
   have hGT : ∀ a, InRange ProgramNew.tablesRegion.1 56 a → c.SM a := fun a ha ↦ by
@@ -444,7 +446,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   obtain ⟨σ', hdf2, -, hcase⟩ := hpost
   have hgC : gC [] [] [] (hPN.envAt c.k g s.data) s2.data = g := rfl
   -- What both cases give: the call's effect, the witness kept, the runtime after it.
-  have hcommon : ∀ {W : BitVec 64 → Prop}, RtPostW c.rt c.S σ σ' W s1.data s2.data →
+  have hcommon : ∀ {W : BitVec 64 → Prop}, RtPost c.rt c.S σ σ' W s1.data s2.data →
+      (∀ p, σ'.own p → σ.own p ∨ (s1.data.dmem.get? p).isNone ∨ InRegions cbl p) →
       (∀ a, W a → (InRange (c.base + BitVec.ofNat 64 616) 216 a ∨
         InRange (c.base + BitVec.ofNat 64 488) 128 a) ∨ InRange ProgramNew.tablesRegion.1 56 a ∨
         InRegions cbl a) →
@@ -457,21 +460,25 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
         wBlocks s2.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat = wbl ∧
         ∀ b ∈ wbl, ∀ i < b.2, s2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
           s.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := by
-    intro W hrp hW
-    have hce := callEff_rtSM h hrs rfl hA hrp.1 hn1.2.2.2 hk1 hrsp1 (clim := [(0, 488, 832)])
+    intro W hrp hown hW
+    have hce := callEff_rtSM h hrs rfl hA hrp hn1.2.2.2 hk1 hrsp1 (clim := [(0, 488, 832)])
       (G := fun a ↦ InRange ProgramNew.tablesRegion.1 56 a ∨ InRegions cbl a)
       (fun a ha ↦ (hW a ha).elim (fun hf ↦ .inl (hWlim a hf)) .inr) hG
       (fun r _ _ h6 hr ↦ absurd (regions_lt hr) (by show ¬ r < 6; omega)) (B := h694) (g' := g) (p := 6)
     have hwk : ∀ b ∈ wbl, ∀ i < b.2, s2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
         s.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb' i hi ↦ by
-      rw [hkeepW hrp.1 (fun a ha ↦ (hW a ha).elim (fun hf ↦ .inl (hWF a hf)) .inr) b hb' i hi,
+      rw [hkeepW hrp (fun a ha ↦ (hW a ha).elim (fun hf ↦ .inl (hWF a hf)) .inr) b hb' i hi,
         hsameB b (List.mem_append_right _ hb') i hi]
     obtain ⟨hwv2, hWB2⟩ := WitVec.frame hwv fun b hb' i hi ↦ hwk b hb' i hi
-    refine ⟨hce, rtNow_post hrp.1 hn1.2.2.2 hk1 fun a ho _ hno hm ↦ ?_, hk1.trans hrp.1.1.2,
-      areas_kept h hn1 hk1 hrsp1 hrp.1 (fun a ha ↦ ?_) hR1, hH1.trans hH2, hwv2, hWB2, hwk⟩
-    · rcases hrp.2 a ho with h' | h'
+    refine ⟨hce, rtNow_post hrp hn1.2.2.2 hk1 fun a ho _ hno hm ↦ ?_, hk1.trans hrp.1.2,
+      areas_kept h hn1 hk1 hrsp1 hrp (fun a ha ↦ ?_) hR1, hH1.trans hH2, hwv2, hWB2, hwk⟩
+    · rcases hown a ho with h' | h' | ⟨b, hb', hin⟩
       · exact absurd h' hno
       · rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
+      · -- a byte of a block of `cbl`, which the failure gives back: fresh
+        have hbt := htodo b (List.mem_append_left _ hb')
+        obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.Shim.inRange_exists (hn1.2.1.2.2 b hbt.1).2.1 hin
+        exact hbt.2.1 i hi
     · rcases hW a ha with hf | ht | hc
       · exact .inl (hWF a hf)
       · exact .inr (.inl (hGT a ht))
@@ -494,8 +501,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   cases hpe : ProgramNew.programNewE prog with
   | error e =>
     rw [hpe] at hcase
-    obtain ⟨hrp, hniche, -, -, hkeep, -⟩ := hcase
-    obtain ⟨hce, hn2, -, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp fun a ha ↦ by
+    obtain ⟨hrp, hown, hniche, -, -, hkeep, -⟩ := hcase
+    obtain ⟨hce, hn2, -, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp hown fun a ha ↦ by
       rcases ha with (hf | hf | ht) | hc
       · exact .inl (.inl hf)
       · exact .inl (.inr hf)
@@ -512,7 +519,8 @@ theorem hPN_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
   | ok stacked =>
     rw [hpe] at hcase
     obtain ⟨hrp, hne, bs, nbl, hlenb, hbs, htake, hnbl, hst, hown, hkeepL, -⟩ := hcase
-    obtain ⟨hce, hn2, -, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp fun a ha ↦ by
+    obtain ⟨hce, hn2, -, hR2, hH, hwv2, hWB2, hwk⟩ := hcommon hrp.1
+      (fun p hp ↦ (hrp.2 p hp).elim .inl fun h' ↦ .inr (.inl h')) fun a ha ↦ by
       rcases ha with hf | hf | ht
       · exact .inl (.inl hf)
       · exact .inl (.inr hf)
@@ -734,16 +742,19 @@ variable [Host] {c : SC}
 
 /-- **Phase H**: from `tail` to the run's end, given `StartPre`'s facts at the entry that
 `Program::new`'s precondition reads: RSP `8` modulo `16` (D), the stack off the live blocks (B0),
-`TABLES` apart from them (C) and from the read-only tables `Program::new`'s callees read (F). -/
+`TABLES` apart from them (C), from the read-only tables `Program::new`'s callees read (F) and from
+its initializer's vtable slot (G). -/
 theorem tailWalk (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64}
     (C : StartCallees c.rt c.S c.H c.SM tb) (hD : (rspOf c.m0).toNat % 16 = 8)
     (hB0 : StackOffLive c.σ₀ (rspOf c.m0 - BitVec.ofNat 64 (c.S + fsz)) (c.S + fsz + 8))
     (hC : ∀ b ∈ c.σ₀.live, Apart b.1 b.2 ProgramNew.tablesRegion.1 56)
     (hF : RegionsApart [ProgramNew.tablesRegion] (tableRegions Bus.clmulRodata ++
       tableRegions Keccak.keccakFTables ++
-      ProgramNew.jumpTables.map fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length))) :
+      ProgramNew.jumpTables.map fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)))
+    (hVt : Apart (ProverAsm.Runtime.addrOf Build.X64.gPowInitVtableLabel + 32#64) 8
+      ProgramNew.tablesRegion.1 56) :
     TailWalk c :=
-  tailWalk_of h hp C hD (h669_final h hp (hPN_final h hp C hD hB0 hC hF (h694_final h hp C)))
+  tailWalk_of h hp C hD (h669_final h hp (hPN_final h hp C hD hB0 hC hF hVt (h694_final h hp C)))
 
 end
 

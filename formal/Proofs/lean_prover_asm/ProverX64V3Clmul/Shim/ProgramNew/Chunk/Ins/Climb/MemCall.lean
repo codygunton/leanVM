@@ -103,7 +103,7 @@ theorem mem_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz �
   have hrsp1 := Err.rsp_call hA hc0 hm hrsp
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex with hnb
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex with hnb
   -- the regions past the base ones: in held blocks, off the stack
   have hheld : ∀ {q b m}, 11 ≤ q → (A.regions g)[q]? = some (b, m) → ∀ i < m,
       ∃ x ∈ nb, InRange x.1 x.2 (b + BitVec.ofNat 64 i) := fun hq hb' i hi => by
@@ -188,7 +188,7 @@ theorem mem_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz �
       scratchRet r.m0 S a ∨ InRange (bq + BitVec.ofNat 64 od) n a) := fun a ha =>
     (hso2 a fun h => ha (.inr h)).trans (hs1 a fun h => ha (.inl h))
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st2.data.dmem := by
     intro b hb' t ht
     refine agree_other hpre hrt (W := ex) (fun x hx => List.mem_append_right _ hx) hso3

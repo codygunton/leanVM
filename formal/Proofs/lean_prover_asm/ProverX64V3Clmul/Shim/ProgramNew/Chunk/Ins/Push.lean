@@ -245,7 +245,7 @@ theorem pb_step (hr : r.Ok rt S) {cj w : Nat} {g : Nat → BitVec 64}
   have hflat : flatBlocks (setN ns n') = flatBlocks ns := flatBlocks_setN_eq hl.nodup hn rfl hblk
   -- the function's blocks
   have hW : ∀ x ∈ [xn, xv], x ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns := by
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns := by
     intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
@@ -255,7 +255,7 @@ theorem pb_step (hr : r.Ok rt S) {cj w : Nat} {g : Nat → BitVec 64}
     obtain ⟨x, hx, hin⟩ := hinW a h
     exact ⟨x, hW x hx, hin⟩)
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem st'.data.dmem := by
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem st'.data.dmem := by
     intro b hb' t ht
     refine agree_other hr.2 hrt hW hso (fun a h => .inr (hinW a h)) (b := b)
       (List.mem_append_left _ hb') (fun hbW => ?_) b List.mem_cons_self t ht

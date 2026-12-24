@@ -385,7 +385,7 @@ theorem entry_step (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
     · exact .inr ⟨_, List.mem_singleton_self _, ProverAsm.Bus.X64.BTree.inRange_off
         (show t < n.size by omega) (by omega)⟩
   have hW : ∀ y ∈ [((n.a, n.size) : HeapBlock)], y ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ []) :=
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (flatBlocks ns ++ []) :=
     fun y hy => by rw [List.mem_singleton] at hy; subst hy; exact hxN
   have hrt' := Coll.RtIn.write hr.2 hrt hso hk hm.df fun a h =>
     (hR a h).imp id fun ⟨y, hy, hin⟩ => ⟨y, hW y hy, hin⟩
@@ -393,7 +393,7 @@ theorem entry_step (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
   have hflat : flatBlocks (setN ns n') = flatBlocks ns ++ [] := by
     rw [flatBlocks_setN_eq (n' := n') hl.nodup hn rfl hblk, List.append_nil]
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st'.data.dmem := by
     intro y hy t ht
     refine agree_other hr.2 hrt hW hso hR (b := y) (List.mem_append_left _ hy) (fun hyW => ?_) y

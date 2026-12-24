@@ -46,7 +46,7 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverAsm.Model.Shim (encode stackWrites stackBytecode busBits kOf)
 open ProverAsm.Model.Execute (Op RHint)
 open ProverX64V3Clmul.Isa.ProgramNew
-
+open ProverX64V3Clmul.Shim.DecodeOp (u64At)
 set_option Elab.async false
 
 @[expose] public section
@@ -299,7 +299,7 @@ def BlkG (cj : Nat) (extra : List HeapBlock) (g : Nat → BitVec 64) (d : Machin
     WordsAt d.dmem (g 31).toNat (stackedOf r.prog).toList ∧
     BlocksShape d.dmem (nBlk r.prog.length) (g 65).toNat cj ∧
     RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ extra) d
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ extra) d
 
 /-- **At `chunk`, block `cj`**: `cj` blocks pushed, one more to go; ghost `67` the words left, `68`
 the block's first word's address. -/

@@ -147,7 +147,7 @@ theorem kl_pg (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi n : Nat} (hn : n < 11) 
   have hrt0 := hrt
   obtain ⟨-, σ, -, -, -, -, ⟨-, how⟩, -, -⟩ := hrt0
   have hflat : ∀ y ∈ flatBlocks ns, y ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st'.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks st'.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         (flatBlocks ns ++ vecBlock 2 (g 91).toNat (g 92).toNat) := fun y hy =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hy))
   have hnw : ∀ y ∈ flatBlocks ns, NoWrap y.1 y.2 := fun y hy => by

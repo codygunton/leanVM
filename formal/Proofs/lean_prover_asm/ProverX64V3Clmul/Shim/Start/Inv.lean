@@ -265,9 +265,11 @@ def NamesVec (c : SC) (d : DataMem) (g : Nat → BitVec 64) (names : List String
         (c.m0.dmem.get? (BitVec.ofNat 64 (fieldOf d (g 31 + BitVec.ofNat 64 (16 * j)) 0) +
           BitVec.ofNat 64 i)).isSome
 
-/-- The instructions' `Vec<Op>` (ghosts `33` to `35`) holds `prog`. -/
+/-- The instructions' `Vec<Op>` (ghosts `33` to `35`) holds `prog`, fewer than `2 ^ 32` of them
+(the instructions' `area` check; `Program::new`'s precondition reads it). -/
 def OpsVec (d : DataMem) (g : Nat → BitVec 64) (prog : List Op) : Prop :=
-  (g 35).toNat = prog.length ∧ VecBody d 48 8 (DecodeOp.OpAt d) (g 33).toNat (g 34).toNat prog
+  (g 35).toNat = prog.length ∧ VecBody d 48 8 (DecodeOp.OpAt d) (g 33).toNat (g 34).toNat prog ∧
+    prog.length < 2 ^ 32
 
 /-- The names' and the instructions' buffers. -/
 def nameOpBlocks (g : Nat → BitVec 64) : List HeapBlock :=

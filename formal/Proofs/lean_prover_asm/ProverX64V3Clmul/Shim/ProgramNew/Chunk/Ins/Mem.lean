@@ -166,9 +166,9 @@ holding the extra blocks `ex'` there. -/
 theorem blkG_of {cj : Nat} {ex ex' : List HeapBlock} {g : Nat → BitVec 64} {d d' : MachineData}
     (h : BlkG rt r cj ex g d)
     (ha : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem)
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) d.dmem d'.dmem)
     (hrt : RtIn rt r.σ0 r.m0 ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex') d') :
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex') d') :
     BlkG rt r cj ex' g d' := by
   obtain ⟨h1, h2, h3, h31, h4, h5, h6, h7, h8, hw, hs, -⟩ := h
   obtain ⟨hs', heq⟩ := Coll.blocks_congr hs (ha.mono fun b hb => by simp [hb])

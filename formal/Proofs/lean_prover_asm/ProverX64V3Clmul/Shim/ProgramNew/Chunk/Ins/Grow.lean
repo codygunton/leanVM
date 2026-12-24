@@ -219,7 +219,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
       rw [← show (n.a, n.size) = x from he] at hmem
       exact hno hmem
     have hlive : ∀ x ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns,
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns,
         x ∈ σ.live := fun x hx => (how x hx).2.1
     have hLM := hrtσ.2.1.1.2.2
     have hxvB : ∀ x ∈ xv0, x ∈ σ.live ∧ Mapped st1.data.dmem x.1 x.2 ∧ NoWrap x.1 x.2 ∧
@@ -300,7 +300,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
         show n.a.toNat ≤ _ ∧ _ < n.a.toNat + n.size
         omega
     have hxnB := mem_nb_flat (s := (g 31, 128 * r.prog.length))
-      (bc := bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) hxnF
+      (bc := Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) hxnF
     have he16 : NoWrap (g 85) 16 := by unfold NoWrap; rw [he85n]; omega
     have hnode_old : ∀ t < n.size, ¬ProverAsm.Statement.TranscriptTier.InRegions (h0.block 2)
         (n.a + BitVec.ofNat 64 t) := by
@@ -467,15 +467,15 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     rw [hvi] at hp2
     have hnd1 : (n.blocks ++ rest1).Nodup := hp1.nodup_iff.mp (nb_nodup_parts hnd).2
     have hperm : ((g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns).Perm
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns).Perm
         (xv0 ++ ((g 31, 128 * r.prog.length) ::
-          bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (rest2 ++ rest1))) :=
+          Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (rest2 ++ rest1))) :=
       (List.Perm.append_left _ (hp1.trans ((hp2.append_right rest1).trans
         (by rw [List.append_assoc])))).trans (perm_swap3 _ _ _)
     have hperm' : ((g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks (setN ns n')).Perm
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks (setN ns n')).Perm
         (vecBlock 2 h'.cap.toNat h'.ptr.toNat ++ ((g 31, 128 * r.prog.length) ::
-          bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (rest2 ++ rest1))) :=
+          Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ (rest2 ++ rest1))) :=
       (List.Perm.append_left _ (hp1'.trans ((hp2'.append_right rest1).trans
         (by rw [List.append_assoc])))).trans (perm_swap3 _ _ _)
     rw [hnew0, hblk0] at hlive'
@@ -501,12 +501,12 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
         · exact .inr (.inr (.inr (by rw [hblk0]; exact h)))
     -- memory agrees on the function's other blocks
     have hagree : ∀ x ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns,
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ flatBlocks ns,
         x ≠ xn → x ∉ xv0 → ∀ t < x.2, st2.data.dmem.get? (x.1 + BitVec.ofNat 64 t) =
           st.data.dmem.get? (x.1 + BitVec.ofNat 64 t) := fun x hx hxn hxv t ht =>
       (hso _ (hkeep x (hlive x hx) hxn hxv t ht)).trans (hag1 x hx t ht)
     have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
         st2.data.dmem := fun x hx t ht =>
       hagree x (List.mem_append_left _ hx) (fun he => (nb_nodup_parts hnd).1 x hx xn hxnF he)
         (fun hv0 => (nb_nodup_parts hnd).1 x hx x (hxv0F x hv0) rfl) t ht

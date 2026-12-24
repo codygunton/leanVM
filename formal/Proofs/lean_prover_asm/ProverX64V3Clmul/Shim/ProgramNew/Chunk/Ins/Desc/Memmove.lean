@@ -77,7 +77,7 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   -- the block
   set nb := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex with hnb
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ ex with hnb
   have hxN : x ∈ nb := List.mem_append_right _ hx
   have hxl := (how x hxN).2.1
   obtain ⟨hxM, hxW, -, -, -, hxlt⟩ := hrtσ.2.1.1.2.2 x hxl
@@ -176,7 +176,7 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
       (ProverAsm.Bus.X64.BTree.apart_of_mem hrtσ.2.1.1.2.1 hyl hxl hne) ht
       (by rw [he]; exact ProverAsm.Bus.X64.BTree.inRange_off hu (by omega))
   have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
       st2.data.dmem := fun y hy t ht =>
     hkeep y (List.mem_append_left _ hy) t ht (hap y (List.mem_append_left _ hy)
       (fun he' => (List.nodup_append.mp hnd).2.2 y hy x hx he') t ht)

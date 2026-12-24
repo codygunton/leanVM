@@ -143,7 +143,7 @@ theorem rt_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
     front_leaf hcs hd1.1 (kk := r.k) h11
   have hcnd := c_len (env := Coll.rt.envAt r.k g st.data) (x := .lit 0) hl h11'
   have hx : (BTree.stepAt progGeom t 0 0).blk ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         collNb live t t.count (g 73) := cs_nb hcs hL0
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) wRt ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -213,7 +213,7 @@ theorem hd_step (hr : r.Ok rt S) (hS : fsz ≤ S) {t : PNode} {hh : Nat} {D : Da
       (by decide))]
   simp only [Sym.eval, envAt_vars, hidx] at hcnd
   have hx : (BTree.stepAt progGeom t k 0).blk ∈ (g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+      Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
         collNb live t t.count (g 73) := cs_nb hcs hL0
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) wHd
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_

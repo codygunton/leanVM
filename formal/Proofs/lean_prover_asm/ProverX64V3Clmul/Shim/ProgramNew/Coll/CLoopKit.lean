@@ -142,15 +142,15 @@ theorem cs_free {cj : Nat} {t : PNode} {hh : Nat} {D : DataMem} {k : Nat}
     (hF' : ∀ b, BTree.Live (BTree.restBlocks progGeom t k) F' b ↔
       BTree.Live (BTree.restBlocks progGeom t k) F b ∧ b ≠ x)
     (hrt2 : RtIn rt r.σ0 r.m0 (((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73)).erase x) d2)
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73)).erase x) d2)
     (hag : AgreeOn (((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73)).erase x)
+      Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj ++ collNb live t t.count (g 73)).erase x)
       d.dmem d2.dmem) :
     CS rt r cj t hh D k F' (live.erase x) g d2 := by
   obtain ⟨⟨hb, h2⟩, hsh, h77, hL, hk', hlive, hagD, he, hmv, hnw, hnd, hh64⟩ := hcs
   have hrt := cs_rt (r := r) ⟨⟨hb, h2⟩, hsh, h77, hL, hk', hlive, hagD, he, hmv, hnw, hnd, hh64⟩
   obtain ⟨-, σ, -, -, -, -, ⟨hndn, -⟩, -, -⟩ := hrt
-  set base := (g 31, 128 * r.prog.length) :: bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj
+  set base := (g 31, 128 * r.prog.length) :: Repr.bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj
     with hbase
   have hnd2 := List.nodup_append.mp hndn
   have hxc : x ∈ collNb live t t.count (g 73) := List.mem_append_left _ hxl

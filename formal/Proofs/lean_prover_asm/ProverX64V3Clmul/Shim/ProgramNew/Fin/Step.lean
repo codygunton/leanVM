@@ -197,7 +197,7 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
     exact hlow j (Nat.lt_trans hj (by decide)) (by rw [hbl]; exact Nat.lt_trans hj (by decide))
   -- the runtime at the return
   let nbl : List HeapBlock := (g 31, 128 * r.prog.length) ::
-    bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length) ++ []
+    Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length) ++ []
   have hrin' : RtIn rt r.σ0 r.m0 nbl st'.data :=
     Err.RtIn.leaf hpre hS hA rfl hrin hm (by decide) wrFin
   obtain ⟨hdf', σ, hrt, htab, hkl, hnl, how, -, -, -, hhk⟩ := hrin'
@@ -235,11 +235,11 @@ theorem fin_step (hS : fsz ≤ S) : FinStep rt S := by
       fun hb => (how.2 b hb).2.1
   have hsz : ∀ b ∈ r.cbl ++ nbl, b.2 < 2 ^ 64 := fun b hb =>
     Nat.lt_trans (hrt.2.1.1.2.2 b (hlive b hb)).2.2.2.1 (by decide)
-  have hL : ∀ b ∈ bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length),
+  have hL : ∀ b ∈ Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat (nBlk r.prog.length),
       b ∈ r.cbl ++ nbl := fun b hb => by simp [nbl, hb]
   have hsb : (g 31, 128 * r.prog.length) ∈ r.cbl ++ nbl := by simp [nbl]
-  have hbb : bytecodeBlocks (restrict st'.data.dmem (r.cbl ++ nbl)) (nBlk r.prog.length) (g 65).toNat
-      (nBlk r.prog.length) = bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat
+  have hbb : Repr.bytecodeBlocks (restrict st'.data.dmem (r.cbl ++ nbl)) (nBlk r.prog.length) (g 65).toNat
+      (nBlk r.prog.length) = Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat
       (nBlk r.prog.length) := by
     rw [hrr]; exact bytecodeBlocks_restrict hsz hshape hL
   have hsz' : (stackedOf r.prog).size = 16 * r.prog.length := Iv.stackedOf_size r.prog

@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Iface
 
 `Program::new`'s result is read through `restrict d (cbl ++ nbl)` (`ProgramNewPost`): the memory
 restricted to the program's blocks. `bytecode.blocks`' shape (`BlocksShape`) and blocks
-(`bytecodeBlocks`) read only bytes of those blocks, so they read alike through the restriction
+(`Repr.bytecodeBlocks`) read only bytes of those blocks, so they read alike through the restriction
 when the blocks are among the restriction's (`blocksShape_restrict`, `bytecodeBlocks_restrict`);
 so do words in a block (`wordsAt_restrict`).
 -/
@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Fin
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Shim.ProgramNew
-
+open ProverX64V3Clmul.Shim.DecodeOp (u64At)
 @[expose] public section
 
 /-- The `n` bytes from `a` lie in a block of `bl`. -/
@@ -67,12 +67,12 @@ theorem mem_vecBlock {size cap ptr : Nat} (hc : cap ≠ 0) :
 
 /-- A block of an element of an array is the array's. -/
 theorem mem_arrayBlocks {size ptr n : Nat} {f : BitVec 64 → List HeapBlock} {j : Nat} (hj : j < n)
-    {b : HeapBlock} (hb : b ∈ f (elemAddr ptr size j)) : b ∈ arrayBlocks size ptr n f :=
+    {b : HeapBlock} (hb : b ∈ f (elemAddr ptr size j)) : b ∈ Repr.arrayBlocks size ptr n f :=
   List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, hb⟩
 
 /-- **`bytecode.blocks`' shape, through the restriction** to blocks holding its blocks. -/
 theorem blocksShape_restrict (hsz : ∀ b ∈ bl, b.2 < 2 ^ 64) {cap ptr len : Nat}
-    (h : BlocksShape d cap ptr len) (hbl : ∀ b ∈ bytecodeBlocks d cap ptr len, b ∈ bl) :
+    (h : BlocksShape d cap ptr len) (hbl : ∀ b ∈ Repr.bytecodeBlocks d cap ptr len, b ∈ bl) :
     BlocksShape (restrict d bl) cap ptr len := by
   obtain ⟨hlc, hcap, hall⟩ := h
   refine ⟨hlc, hcap, fun j hj => ?_⟩
@@ -97,10 +97,10 @@ theorem blocksShape_restrict (hsz : ∀ b ∈ bl, b.2 < 2 ^ 64) {cap ptr len : N
 
 /-- **`bytecode.blocks`' blocks, through the restriction** to blocks holding them. -/
 theorem bytecodeBlocks_restrict (hsz : ∀ b ∈ bl, b.2 < 2 ^ 64) {cap ptr len : Nat}
-    (h : BlocksShape d cap ptr len) (hbl : ∀ b ∈ bytecodeBlocks d cap ptr len, b ∈ bl) :
-    bytecodeBlocks (restrict d bl) cap ptr len = bytecodeBlocks d cap ptr len := by
+    (h : BlocksShape d cap ptr len) (hbl : ∀ b ∈ Repr.bytecodeBlocks d cap ptr len, b ∈ bl) :
+    Repr.bytecodeBlocks (restrict d bl) cap ptr len = Repr.bytecodeBlocks d cap ptr len := by
   obtain ⟨hlc, -, hall⟩ := h
-  unfold bytecodeBlocks arrayBlocks
+  unfold Repr.bytecodeBlocks Repr.arrayBlocks
   refine congrArg (· ++ vecBlock 24 cap ptr) (List.flatMap_congr fun j hj => ?_)
   have hj := List.mem_range.mp hj
   have hjc : j < cap := Nat.lt_of_lt_of_le hj hlc

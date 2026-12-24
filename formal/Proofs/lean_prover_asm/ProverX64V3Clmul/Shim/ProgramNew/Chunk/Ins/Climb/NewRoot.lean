@@ -175,7 +175,7 @@ theorem nc_nm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
           rw [← hb'.2]; exact hsz nR
     obtain ⟨-, σ, hrtσ, -, -, -, ⟨-, how⟩, -, -⟩ := hb.2.2.2.2.2.2.2.2.2.2.2
     have hxN : (x.a, x.size) ∈ (g 31, 128 * r.prog.length) ::
-        bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
+        Repr.bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++
           (flatBlocks ns ++ (vecBlock 2 (g 91).toNat (g 92).toNat ++ [])) :=
       List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ (node_mem_flat hx)))
     have hnw := (hrtσ.2.1.1.2.2 _ (how _ hxN).2.1).2.2.2.2.2
