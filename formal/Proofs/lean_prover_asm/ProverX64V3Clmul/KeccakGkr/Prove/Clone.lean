@@ -87,7 +87,7 @@ variable [Kraken.Labels] {c : Call}
 
 omit [Kraken.Labels] in
 /-- The third division, `divb %cl`. -/
-theorem code_181 : WitnessProve.code[181]? = some (divbDir .rcx) := by heavy_decide
+theorem code_181 : WitnessProve.code[181]? = some (divbDir .rcx) := by decide +kernel
 
 /-- **The output's weights** at the entry: their buffer at `R9 + 32`, their length at `R9 + 40`,
 read bytes. -/
