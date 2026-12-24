@@ -134,8 +134,10 @@ theorem arm11_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     rintro st' ⟨hm, hc, hpc⟩
     cond_simp hR hc
   -- the error leaves, each check at the tactic level so that a store leaf is left
-  all_goals try (refine .done _ (arm_err hpre hS hA hreg hm hpc ?_ ?_ ?_ ?_ ?_) <;>
-    first | decide +kernel | part11 hK)
+  all_goals try
+    refine .done _ (arm_err hpre hS hA hreg hm hpc ?hok ?hL ?hL' ?hbad ?hf)
+    case hf => part11 hK
+    all_goals decide +kernel
   -- the four stores: the start cell `None` or `Some`, the destination on the heap or the stack
   · exact .done _ (arm11_ret hpre hS hA hR (dst := .heap (w m0 4)) (sc := none) (by omega)
       ⟨by omega, rfl⟩ hnone (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
