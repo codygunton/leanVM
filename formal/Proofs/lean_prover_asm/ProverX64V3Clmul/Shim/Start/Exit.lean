@@ -71,7 +71,7 @@ theorem base1 {A : Cut2} (hA1 : A.rs[1]? = some (Reg64.rdi.idx, 296)) {g : Nat �
 
 omit [Host] in
 /-- Region `3` of a cut past phase A is the output's struct. -/
-theorem base3 {A : Cut2} (hA3 : A.rs[3]? = some (Reg64.rdx.idx, 32)) {g : Nat → BitVec 64}
+theorem region3_outp {A : Cut2} (hA3 : A.rs[3]? = some (Reg64.rdx.idx, 32)) {g : Nat → BitVec 64}
     (hfx : Fixed c.m0 fsz g) (d : MachineData) (ret : BitVec 64) :
     (A.env g d ret).regions[3]? = some (c.outp, 32) := by
   show (A.regions g)[3]? = _
@@ -128,7 +128,7 @@ theorem dirty0_final (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : N
     unfold NoWrap at hnwR
     simp only at h1 h2
     exact .inr (.inl (by rw [inRange_iff hnwR]; omega))
-  · rw [base3 (rs_get hrs (by decide)) hfx, Option.some.injEq, Prod.mk.injEq] at hb
+  · rw [region3_outp (rs_get hrs (by decide)) hfx, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, -⟩ := hb
     unfold NoWrap at hnwO
     simp only at h1 h2
@@ -194,7 +194,7 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
   have hsame : ∀ p, ¬ InRange c.res 296 p → st'.data.dmem.get? p = st.data.dmem.get? p :=
     fun p hp ↦ (hm.sameOutside_within hA.wf hwl) p fun h' ↦ hp (hlimR p h')
   have hb3 : (A.envAt c.k g st.data).base 3 = c.outp :=
-    Env.base_eq (base3 (rs_get hrs (by decide)) hfx st.data _)
+    Env.base_eq (region3_outp (rs_get hrs (by decide)) hfx st.data _)
   -- The output's zeroed words, kept by the leaf.
   have hzero : ∀ o ∈ [16, 24], ∀ i < 8, st'.data.dmem.get? (c.outp + BitVec.ofNat 64 (o + i)) =
       some (byteOf (BitVec.ofNat 64 0) i) := by
