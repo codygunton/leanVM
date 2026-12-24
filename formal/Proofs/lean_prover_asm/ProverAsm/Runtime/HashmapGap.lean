@@ -440,41 +440,4 @@ theorem atEnvStop_of_atHrkStop [Kraken.Labels] {st : MachineState} (h : AtHrkSto
 #guard_axioms not_hashmapRandomKeysSpecOld
 #guard_axioms hrk_envStop
 
-/-! ## The statics at the program's start -/
-
-/-- At the program's start (`Fresh`: the image's bytes, `Rodata.lean`'s `proverData`) `hashmap_random_keys`'
-statics are valid: both flags `1`, `DEVICE`'s `Once` word `3`. -/
-theorem randomStatics_of_fresh [Kraken.Labels] {d : DataMem}
-    (ha : ProverAsm.Statement.X64.Fresh d hrkAvail) (hi : ProverAsm.Statement.X64.Fresh d hrkInsecure)
-    (hd : ProverAsm.Statement.X64.Fresh d hrkDevice) : RandomStatics d := by
-  have at0 : ∀ (a : BitVec 64) (i : Nat), a + BitVec.ofNat 64 i = a + BitVec.ofNat 64 0 + BitVec.ofNat 64 (0 + i) :=
-    fun a i ↦ by rw [add_ofNat_add, Nat.zero_add, Nat.zero_add]
-  refine ⟨⟨1, Nat.le_refl 1, ?_⟩, ⟨1, Nat.le_refl 1, ?_⟩, .inl ?_⟩
-  · have hr := ha (hrkAvail, [NativeRustcX64.BinaryBridge.RelroItem.bytes [1]])
-      (List.mem_of_getElem? (i := 8) rfl) rfl 0 (by decide)
-    refine wordAt_of_digits (by decide) fun i hi ↦ ?_
-    rw [at0]
-    refine (hr (0 + i) (by simp; omega)).trans ?_
-    match i, hi with
-    | 0, _ => rfl
-  · have hr := hi (hrkInsecure, [NativeRustcX64.BinaryBridge.RelroItem.bytes [1]])
-      (List.mem_of_getElem? (i := 9) rfl) rfl 0 (by decide)
-    refine wordAt_of_digits (by decide) fun i hi ↦ ?_
-    rw [at0]
-    refine (hr (0 + i) (by simp; omega)).trans ?_
-    match i, hi with
-    | 0, _ => rfl
-  · have hr := hd (hrkDevice, [NativeRustcX64.BinaryBridge.RelroItem.bytes [3, 0, 0, 0, 0, 0, 0, 0]])
-      (List.mem_of_getElem? (i := 10) rfl) rfl 0 (by decide)
-    refine wordAt_of_digits (by decide) fun i hi ↦ ?_
-    rw [at0]
-    refine (hr (0 + i) (by simp; omega)).trans ?_
-    match i, hi with
-    | 0, _ => rfl
-    | 1, _ => rfl
-    | 2, _ => rfl
-    | 3, _ => rfl
-
-#guard_axioms randomStatics_of_fresh
-
 end ProverAsm.Runtime.HashmapGap

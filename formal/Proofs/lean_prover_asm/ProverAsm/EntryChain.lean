@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.StatementX64.Image
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.RandomStatics
 
 /-!
 # Two calls of the entries in a row
@@ -132,6 +133,14 @@ theorem tables_mem : (addrOf Build.X64.gPowTablesLabel, 56) ∈ imageRegions :=
 theorem dlog_mem : (addrOf Build.X64.dlogTableLabel, 664) ∈ imageRegions :=
   static_mem_image (by decide +kernel)
 
+/-- `hashmap_random_keys`' statics are the image's. -/
+theorem getrandom_mem {r : BitVec 64 × Nat} (hr : r ∈ getrandomStatics) : r ∈ imageRegions := by
+  simp only [getrandomStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl
+  · exact static_mem_image (l := hrkDevice) (by decide +kernel)
+  · exact static_mem_image (l := hrkAvail) (by decide +kernel)
+  · exact static_mem_image (l := hrkInsecure) (by decide +kernel)
+
 /-- A static as the image holds it survives a change of memory that keeps the image's bytes. -/
 theorem Fresh.of_agree {d d' : DataMem} {l : Label} (h : Fresh d l)
     (hag : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p) : Fresh d' l := fun t ht hl ↦
@@ -236,13 +245,13 @@ theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M :
   have himg : ∀ {r}, r ∈ imageRegions → Agree d d' r.1 r.2 := fun hr ↦ agree_of_mem hI (fun _ h ↦ h) hr
   have hMr : ∀ {a n}, (∀ p, InRange a n p → M p) → Agree d d' a n := fun h i hi ↦
     hM _ (h _ (ProverAsm.Runtime.inRange_add hi))
-  obtain ⟨htopo, hpool, htab, htabM, hdlog, hpanic, hin, hkm, hkn, htls⟩ := hS
+  obtain ⟨htopo, hpool, htab, htabM, hdlog, hpanic, hin, hkm, hkn, htls, hrs⟩ := hS
   have hcell : Agree d d' cell 8 := hMr fun p hp ↦ htls p (.inr (.inl hp))
   refine ⟨?_, ?_, GPowTablesAt.of_agree htab hk (himg tables_mem)
       (fun r hr ↦ agree_of_mem hM htabM hr), ?_, ?_,
     wordAt_of_agree hpanic (himg panic_mem),
     wordAt_of_agree hin (hMr fun p hp ↦ htls p (.inr (.inr (.inl hp)))), fun i hi ↦ hk _ (hkm i hi), hkn,
-    htls⟩
+    htls, hrs.of_agree fun r hr i hi ↦ hI _ ⟨r, getrandom_mem hr, ProverAsm.Runtime.inRange_add hi⟩⟩
   · rcases htopo with h | ⟨T, h⟩
     · exact .inl (h.of_agree hI)
     · exact .inr ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.EntryImg.Rodata
 public import ProverAsm.Witness.EntryImg.Relro
 public import ProverAsm.Witness.EntryImg.Hold
+public import ProverAsm.Runtime.RandomStatics
 
 /-!
 # The entries' image premise holds (`EntryImg`)
@@ -227,7 +228,8 @@ theorem staticsOk {lv : List (BitVec 64 × Nat)} :
     by rw [inTask_at]; exact tlsWord 0x60 1 0 (by decide) (by decide),
     by unfold keysCell; rw [keys_at]; exact mapped_at hold_tb 0x80 24 (by rw [length_tlsBlock]; decide),
     by unfold keysCell NoWrap; rw [keys_at]; decide,
-    fun p h ↦ h⟩
+    fun p h ↦ h, randomStatics_of_fresh (fresh_of (by decide +kernel)) (fresh_of (by decide +kernel))
+      (fresh_of (by decide +kernel))⟩
   · simp only [lineBlock, lineBytes, Nat.mul_zero] at h
     unfold InRange at h
     omega
