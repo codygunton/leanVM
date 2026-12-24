@@ -23,6 +23,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64 ProverAsm.Bus.X64.Balance ProverAsm.Bus.X64.Balance.Forms
 open ProverAsm.Bus.X64.LayoutOf.DyingNext (cmp_eq cmp_ult add_eq sub_eq mul_eq)
 open ProverX64V3Clmul.Bus.LeafProveBalance (code)
+open ProverAsm.Commit.X64 (unm_of_kept)
 
 @[expose] public section
 
