@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Bus.LayoutDrop
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunRun
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteCellHashMap
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecErrorResult2
@@ -42,6 +43,8 @@ and `.21`), which no code reaches, `drain` calling slot `40`.
 
 namespace ProverX64V3Clmul.DropGlue
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within ptrOf vecFree)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverX64V3Clmul.KeccakGkr
 
 @[expose] public section
@@ -61,7 +64,7 @@ def GluePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List
     bl.map (·.1) = addrs ∧ bl.Nodup ∧ (∀ b ∈ bl, b ∈ σ.live ∧ 0 < b.2) ∧
     (∀ b ∈ bl, ∀ i < b.2, (∀ o ∈ objs, ¬ InRange o.1 o.2 (b.1 + BitVec.ofNat 64 i)) ∧
       ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
-    ∀ r ∈ reads, ∃ b ∈ bl, Shim.Drop.Within r.1 r.2 b.1 b.2
+    ∀ r ∈ reads, ∃ b ∈ bl, Within r.1 r.2 b.1 b.2
 
 /-- **A drop glue's postcondition**: the runtime takes the blocks `bl` back, memory changing only in
 its memory, the stack and the blocks, the live blocks without them, the direction flag clear. -/
@@ -81,13 +84,6 @@ def GlueSpec [Host] (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 →
     (GluePost rt S σ bl)
 
 /-! ## Layouts: the addresses a drop frees, and what it reads -/
-
-/-- Word `k` of the value at `a`, as an address. -/
-def ptrOf (d : DataMem) (a : BitVec 64) (k : Nat) : BitVec 64 := BitVec.ofNat 64 (fieldOf d a k)
-
-/-- The `Vec` at `a`'s buffer, unless its capacity is `0`. -/
-def vecFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
-  if fieldOf d a 0 = 0 then [] else [ptrOf d a 1]
 
 /-- An `Option<Vec<T>>` at `a` (`None` the capacity `2 ^ 63`): its buffer, if it is `Some` with a
 nonzero capacity (the drop tests the capacity as a signed number). -/

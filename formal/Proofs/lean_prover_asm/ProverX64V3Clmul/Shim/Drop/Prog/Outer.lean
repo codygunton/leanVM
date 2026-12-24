@@ -14,6 +14,8 @@ inner loop `L2` frees its elements' buffers, `b28` to `b30` its buffer, `b19` mo
 
 namespace ProverX64V3Clmul.Shim.Drop.Prog
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverAsm.Model.End ProverX64V3Clmul.Isa.ProgramProgramProgram
 open ProverX64V3Clmul.Shim.Drop.Hints (ups ups_succ ups_zero ups_prefix jtA)

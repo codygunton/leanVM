@@ -491,7 +491,7 @@ theorem frame_word {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8))
     ProverAsm.Runtime.wordOf s.data.dmem (c.base + BitVec.ofNat 64 (slot X)) 8 = (g j).toNat := by
   have hb : (A.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 hA0 hA.fixed s.data _)
   have hk : ∀ i < 8, s.data.dmem.get? (c.base + BitVec.ofNat 64 (slot X) + BitVec.ofNat 64 i) =
-      some (byteOf (g j) i) := fun i hi ↦ by
+      some (Sym.byteOf (g j) i) := fun i hi ↦ by
     have := hA.m.known _ hw i hi
     simp only [slotW] at this
     rw [hb] at this

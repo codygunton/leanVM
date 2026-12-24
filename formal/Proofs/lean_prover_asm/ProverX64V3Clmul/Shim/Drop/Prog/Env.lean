@@ -172,7 +172,7 @@ theorem Cx.p_got : Apart a 216 got.1 got.2 := C.V.apart_og Cx.obj_a within_self 
 /-- `free`'s GOT slot holds `free`'s address, at any state of the run. -/
 theorem Cx.got_byte (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st) {j : Nat}
     (hj : j < 8) : st.data.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j) := by
+      some (Sym.byteOf (Kraken.label! "free").toBitVec j) := by
   rw [T.get_got C.V C.P hj]
   obtain ⟨hm, hw⟩ := (C.V.pre.2.2.2.2.1.1 "free" (by decide)).1
   rw [Hints.get?_of_wordOf hm hj, hw, LibcWitness.byteOf_eq]
@@ -231,7 +231,7 @@ theorem m_p (h13 : m.regs.get64 .r13 = a) : Match (E m0 m [(a, 216)] ret) pS m :
 omit [Host] in
 theorem m_pg (h13 : m.regs.get64 .r13 = a)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [(a, 216), got] ret) pgS m :=
   m_got ret (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
     ⟨hr.trans frm8.symm, h13.trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial
@@ -239,7 +239,7 @@ theorem m_pg (h13 : m.regs.get64 .r13 = a)
 
 omit [Host] in
 theorem m_g (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [got] ret) gS m :=
   m_got ret (r := 0) (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg
@@ -251,7 +251,7 @@ theorem m_b (hbp : m.regs.get64 .rbp = (Kraken.label! "free").toBitVec) : Match 
 omit [Host] in
 theorem m_t (h16 : LW m0 m.dmem 16 a.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [(a, 216), got] ret) tS m :=
   m_got ret (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(load_frame h16).trans (BitVec.add_zero _).symm, (BitVec.add_zero _).symm, trivial⟩) rfl hg

@@ -33,10 +33,12 @@ any `Q`.
 
 namespace ProverX64V3Clmul.Shim.Start
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Model.End ProverAsm.Model.End.Repr ProverAsm.Model.Shim ProverAsm.Model.Execute
 open ProverAsm.Runtime.HashTable (RawTable RawTableAtBy block)
-open ProverX64V3Clmul.Shim.Drop (Within)
+
 open LeanVM.Parameters (E)
 
 @[expose] public section

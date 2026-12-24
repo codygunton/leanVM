@@ -55,7 +55,7 @@ theorem word_eq {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) :
 
 /-- A word's bytes: `byteOf` of the word `wordOf` reads. -/
 theorem byteOf_wordOf {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Nat} (hi : i < 8) :
-    d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 (wordOf d a 8)) i) := by
+    d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf (BitVec.ofNat 64 (wordOf d a 8)) i) := by
   rw [← word_eq hmap]
   exact get?_of_word hmap hi
 
@@ -83,7 +83,7 @@ theorem frame_field {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {off g0 n : Nat} (hw : ∀ w ∈ wordsOf off g0 n, w ∈ A.words) {j : Nat} (hj : j < n) :
     fieldOf s.data.dmem (c.base + BitVec.ofNat 64 off) j = (g (g0 + j)).toNat := by
   have hb : ∀ i < 8, s.data.dmem.get? (c.base + BitVec.ofNat 64 off + BitVec.ofNat 64 (8 * j) +
-      BitVec.ofNat 64 i) = some (byteOf (g (g0 + j)) i) := fun i hi ↦ by
+      BitVec.ofNat 64 i) = some (Sym.byteOf (g (g0 + j)) i) := fun i hi ↦ by
     rw [addr_add, addr_add, frame_words hA0 hA hw (by omega)]
     congr 3 <;> omega
   unfold fieldOf

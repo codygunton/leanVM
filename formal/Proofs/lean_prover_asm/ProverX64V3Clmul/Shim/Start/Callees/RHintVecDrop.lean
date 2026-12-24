@@ -18,9 +18,11 @@ both drops; `rhintVecDrop_spec` and `optRHintVecDrop_spec` are the contracts.
 
 namespace ProverX64V3Clmul.Shim.Start.RHintVecDrop
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within ptrOf vecFree)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Shim.Drop ProverAsm.Model.End
-open ProverX64V3Clmul.DropGlue (arrayFree vecFree ptrOf VecOk)
+open ProverX64V3Clmul.DropGlue (arrayFree VecOk)
 open ProverX64V3Clmul.Shim.DecodeOp (u32At)
 open ProverX64V3Clmul.Shim.Start.RHintDrop (rF XR rhint_run u32_0 word_off rhintFree_eq jtA)
 
@@ -296,7 +298,7 @@ theorem m_nV [Kraken.Labels] {m0 m : MachineData} (hr : rspOf m = rspOf m0 - Bit
 /-- `gS` at a state with RSP the frame's and `free`'s GOT slot holding its address. -/
 theorem m_gV [Kraken.Labels] {m0 m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 vF.P)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (FE vF m0 m [RHintDrop.got] 0) gS m :=
   m_got 0 (r := 0) (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg

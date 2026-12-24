@@ -21,6 +21,8 @@ head (`head_spec`), the extents' buffer (`outer_spec`), `padding` (`end_spec`), 
 
 namespace ProverX64V3Clmul.DropGlue.Witness
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within ptrOf vecFree)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Shim.Drop ProverAsm.Model.End
 open ProverX64V3Clmul.DropGlue.RowSet (tF lS nS Runs Same tz cz lRegs upToL upToL_succ upToL_prefix

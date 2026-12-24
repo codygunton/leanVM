@@ -250,10 +250,10 @@ theorem entry_out (he : EntryHyp c x R) :
 /-- The GOT slots' words at the entry. -/
 theorem entry_words (he : EntryHyp c x R) :
     ∀ w ∈ gotW, ∀ i < w.n, c.m0.dmem.get? ((entry.envAt c.k (gE c) c.m0).base w.r +
-      BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (entry.envAt c.k (gE c) c.m0)) i) := by
+      BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval (entry.envAt c.k (gE c) c.m0)) i) := by
   obtain ⟨-, -, -, -, ⟨hgs, -⟩, -⟩ := he.rt
   have hslot : ∀ l ∈ runtimeSyms, ∀ i < 8, c.m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
-      some (byteOf (Kraken.label! l).toBitVec i) := fun l hl i hi ↦ by
+      some (Sym.byteOf (Kraken.label! l).toBitVec i) := fun l hl i hi ↦ by
     obtain ⟨⟨hm, hv⟩, -, -⟩ := hgs l hl
     rw [byteOf_wordOf hm hi, hv]
     simp

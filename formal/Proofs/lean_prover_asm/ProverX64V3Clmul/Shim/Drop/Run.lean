@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.Calib.Run
@@ -30,6 +31,8 @@ executor runs in an environment whose region 0 is the frame (`frm`):
 -/
 
 namespace ProverX64V3Clmul.Shim.Drop
+
+open ProverAsm.Contract.Bus.LayoutDrop (Within)
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr
@@ -128,34 +131,30 @@ theorem notin_of_pfx {d r l : List Blk} {b : Blk} (h : d ++ r <+: l) (hn : l.Nod
   rw [List.nodup_append] at hn'
   exact fun h' ↦ hn'.2.2 b h' b hb rfl
 
-/-- The `n` bytes from `a` lie within the `m` from `b`. -/
-@[expose] def Within (a : BitVec 64) (n : Nat) (b : BitVec 64) (m : Nat) : Prop :=
-  b.toNat ≤ a.toNat ∧ a.toNat + n ≤ b.toNat + m
-
-theorem Within.apart {a b c : BitVec 64} {n m k : Nat} (h : Within a n b m) (hap : Apart b m c k) :
+theorem _root_.ProverAsm.Contract.Bus.LayoutDrop.Within.apart {a b c : BitVec 64} {n m k : Nat} (h : Within a n b m) (hap : Apart b m c k) :
     Apart a n c k := by
   unfold Within at h; unfold Apart at *; omega
 
-theorem Within.apart' {a b c : BitVec 64} {n m k : Nat} (h : Within a n b m) (hap : Apart c k b m) :
+theorem _root_.ProverAsm.Contract.Bus.LayoutDrop.Within.apart' {a b c : BitVec 64} {n m k : Nat} (h : Within a n b m) (hap : Apart c k b m) :
     Apart c k a n := by
   unfold Within at h; unfold Apart at *; omega
 
-theorem Within.trans {a b c : BitVec 64} {n m p : Nat} (h : Within a n b m) (h' : Within b m c p) :
+theorem _root_.ProverAsm.Contract.Bus.LayoutDrop.Within.trans {a b c : BitVec 64} {n m p : Nat} (h : Within a n b m) (h' : Within b m c p) :
     Within a n c p := by
   unfold Within at *; omega
 
-theorem Within.noWrap {a b : BitVec 64} {n m : Nat} (h : Within a n b m) (hb : NoWrap b m) :
+theorem _root_.ProverAsm.Contract.Bus.LayoutDrop.Within.noWrap {a b : BitVec 64} {n m : Nat} (h : Within a n b m) (hb : NoWrap b m) :
     NoWrap a n := by
   unfold Within at h; unfold NoWrap at *; omega
 
 /-- A byte of an area within `(b, m)` is in it. -/
-theorem Within.inRange {a b : BitVec 64} {n m : Nat} (h : Within a n b m) (hb : NoWrap b m) {i : Nat}
+theorem _root_.ProverAsm.Contract.Bus.LayoutDrop.Within.inRange {a b : BitVec 64} {n m : Nat} (h : Within a n b m) (hb : NoWrap b m) {i : Nat}
     (hi : i < n) : InRange b m (a + BitVec.ofNat 64 i) := by
   unfold Within at h; unfold NoWrap at hb
   rw [Runtime.inRange_iff hb, toNat_add_of_lt (by omega)]
   omega
 
-theorem Within.mapped {d : DataMem} {a b : BitVec 64} {n m : Nat} (h : Within a n b m)
+theorem _root_.ProverAsm.Contract.Bus.LayoutDrop.Within.mapped {d : DataMem} {a b : BitVec 64} {n m : Nat} (h : Within a n b m)
     (hb : NoWrap b m) (hm : ∀ q, InRange b m q → (d.get? q).isSome = true) : Mapped d a n :=
   fun _ hi ↦ hm _ (h.inRange hb hi)
 

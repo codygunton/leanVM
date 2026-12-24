@@ -220,7 +220,7 @@ theorem entry_out (h : SHyp c) :
 
 /-- A word's bytes from `WordAt`. -/
 theorem get?_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (hw : WordAt d a 8 v)
-    {i : Nat} (hi : i < 8) : d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 v) i) := by
+    {i : Nat} (hi : i < 8) : d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf (BitVec.ofNat 64 v) i) := by
   have hget : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) =
       some ((d.get? (a + BitVec.ofNat 64 i)).getD 0) := fun i hi ↦ by
     obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hw.1 i hi)
@@ -237,7 +237,7 @@ theorem get?_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (hw : WordAt d a 
 theorem entry_words (h : SHyp c) :
     ∀ w ∈ gotWords 3 gotSyms ++ tableW, ∀ i < w.n,
       c.m0.dmem.get? ((entry.envAt c.k (gE c) c.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
-        some (byteOf (w.v.eval (entry.envAt c.k (gE c) c.m0)) i) := by
+        some (Sym.byteOf (w.v.eval (entry.envAt c.k (gE c) c.m0)) i) := by
   have hE : (entry.envAt c.k (gE c) c.m0).regions = entry.regions (gE c) := rfl
   have hb4 : (entry.envAt c.k (gE c) c.m0).base 4 = gotAddr "free" :=
     Env.base_eq (n := 8) (by rw [hE, entry_regions]; rfl)
@@ -261,15 +261,15 @@ theorem entry_words (h : SHyp c) :
   · have := hz i (by simp; omega)
     rw [addr_add] at this
     rw [this, List.getElem_replicate]
-    simp [Sym.eval, byteOf]
+    simp [Sym.eval, Sym.byteOf]
   · have := hz (8 + i) (by simp; omega)
     rw [addr_add] at this
     rw [show 16 + i = 8 + (8 + i) by omega, this, List.getElem_replicate]
-    simp [Sym.eval, byteOf]
+    simp [Sym.eval, Sym.byteOf]
   · have := hz (16 + i) (by simp; omega)
     rw [addr_add] at this
     rw [show 24 + i = 8 + (16 + i) by omega, this, List.getElem_replicate]
-    simp [Sym.eval, byteOf]
+    simp [Sym.eval, Sym.byteOf]
 
 /-- **The initial `SBase`**: at the entry, the runtime at `σ₀`, nothing owned. -/
 theorem sbase_entry (h : SHyp c) : SBase c [] c.m0 := by

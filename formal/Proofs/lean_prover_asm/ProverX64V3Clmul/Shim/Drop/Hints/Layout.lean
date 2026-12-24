@@ -18,6 +18,8 @@ them (`Cx.all_eq`).
 
 namespace ProverX64V3Clmul.Shim.Drop.Hints
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverAsm.Model.End ProverX64V3Clmul.Isa.IsaRHintHashMap
 

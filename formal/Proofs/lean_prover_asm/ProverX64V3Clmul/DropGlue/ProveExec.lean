@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverX64V3Clmul.DropGlue.Contract
 public import ProverAsm.Contract.Bus.Callees
 public import ProverAsm.Bus.X64.LayoutTables.Contract
@@ -41,6 +42,8 @@ a `Table` is 104 bytes, its flushes at `48` (`addq $48, %r12`).
 
 namespace ProverX64V3Clmul.DropGlue
 
+open ProverAsm.Contract.Bus.LayoutDrop (layoutFree layoutReads ptrOf vecFree)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End
 open ProverAsm.Statement.Commit (off)
 open ProverAsm.Statement.Commit.X64 (InRegions)
@@ -50,70 +53,6 @@ open ProverAsm.Bus.X64.LayoutTables (FlushesShape FlushesAt TableShape TableAt d
 @[expose] public section
 
 /-! ## `Layout` -/
-
-mutual
-
-/-- The addresses the drop of the `Coord` `c` at `a` frees: a `sum`'s coordinates' `Vec`'s. -/
-def coordFree (d : DataMem) (a : BitVec 64) : ProverAsm.Model.Layout.Coord → List (BitVec 64)
-  | .sum cs => coordsVecFree d (off a 8) cs
-  | _ => []
-
-/-- The addresses the drop of the `Vec<Coord>` at `v` holding `cs` frees: each coordinate's, then its buffer. -/
-def coordsVecFree (d : DataMem) (v : BitVec 64) (cs : List ProverAsm.Model.Layout.Coord) : List (BitVec 64) :=
-  coordsFree d (ptrOf d v 1) cs ++ vecFree d v
-
-/-- The addresses the drops of the `Coord`s `cs` from `p`, 32 bytes apart, free. -/
-def coordsFree (d : DataMem) (p : BitVec 64) : List ProverAsm.Model.Layout.Coord → List (BitVec 64)
-  | [] => []
-  | c :: cs => coordFree d p c ++ coordsFree d (off p 32) cs
-
-end
-
-mutual
-
-/-- The bytes the drop of the `Coord` `c` at `a` reads in heap blocks: a `sum`'s coordinates'. -/
-def coordReads (d : DataMem) (a : BitVec 64) : ProverAsm.Model.Layout.Coord → List HeapBlock
-  | .sum cs => coordsVecReads d (off a 8) cs
-  | _ => []
-
-/-- The bytes the drop of the `Vec<Coord>` at `v` holding `cs` reads in heap blocks: its coordinates, then theirs. -/
-def coordsVecReads (d : DataMem) (v : BitVec 64) (cs : List ProverAsm.Model.Layout.Coord) : List HeapBlock :=
-  (if cs = [] then [] else [(ptrOf d v 1, 32 * cs.length)]) ++ coordsReads d (ptrOf d v 1) cs
-
-/-- The bytes the drops of the `Coord`s `cs` from `p` read in heap blocks. -/
-def coordsReads (d : DataMem) (p : BitVec 64) : List ProverAsm.Model.Layout.Coord → List HeapBlock
-  | [] => []
-  | c :: cs => coordReads d p c ++ coordsReads d (off p 32) cs
-
-end
-
-/-- The addresses the drops of the `Block`s `bs` from `p`, 40 bytes apart, free: each one's `Vec<Coord>`'s. -/
-def blocksFree (d : DataMem) (p : BitVec 64) : List ProverAsm.Model.Layout.Block → List (BitVec 64)
-  | [] => []
-  | b :: bs => coordsVecFree d p b.coords ++ blocksFree d (off p 40) bs
-
-/-- The bytes the drops of the `Block`s `bs` from `p` read in heap blocks. -/
-def blocksReads (d : DataMem) (p : BitVec 64) : List ProverAsm.Model.Layout.Block → List HeapBlock
-  | [] => []
-  | b :: bs => coordsVecReads d p b.coords ++ blocksReads d (off p 40) bs
-
-/-- The addresses the drop of the `Vec<Block>` at `v` holding `bs` frees: each block's, then its buffer. -/
-def blocksVecFree (d : DataMem) (v : BitVec 64) (bs : List ProverAsm.Model.Layout.Block) : List (BitVec 64) :=
-  blocksFree d (ptrOf d v 1) bs ++ vecFree d v
-
-/-- The bytes the drop of the `Vec<Block>` at `v` holding `bs` reads in heap blocks: its blocks, then theirs. -/
-def blocksVecReads (d : DataMem) (v : BitVec 64) (bs : List ProverAsm.Model.Layout.Block) : List HeapBlock :=
-  (if bs = [] then [] else [(ptrOf d v 1, 40 * bs.length)]) ++ blocksReads d (ptrOf d v 1) bs
-
-/-- **The addresses the drop of the `Layout` at `a` holding `L` frees**, in order: `push`'s, `pull`'s, `count`'s,
-the placements' buffer. -/
-def layoutFree (L : ProverAsm.Model.Layout.LayoutRs) (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
-  blocksVecFree d a L.push ++ blocksVecFree d (off a 24) L.pull ++ blocksVecFree d (off a 48) L.count ++
-    vecFree d (off a 72)
-
-/-- The bytes the drop of the `Layout` at `a` holding `L` reads in heap blocks. -/
-def layoutReads (L : ProverAsm.Model.Layout.LayoutRs) (d : DataMem) (a : BitVec 64) : List HeapBlock :=
-  blocksVecReads d a L.push ++ blocksVecReads d (off a 24) L.pull ++ blocksVecReads d (off a 48) L.count
 
 /-- **`drop_glue::<Layout>`'s contract**, the `Layout` at RDI the model's `L` (`ProverAsm.Contract.Bus.Callees.LayoutAt`),
 its 88 bytes read: `GlueSpec`'s, the hole left alone (`HoleKept`, its frees'). It always returns (`Spec`: the drop

@@ -197,7 +197,7 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     Env.base_eq (base3 (rs_get hrs (by decide)) hfx st.data _)
   -- The output's zeroed words, kept by the leaf.
   have hzero : ∀ o ∈ [16, 24], ∀ i < 8, st'.data.dmem.get? (c.outp + BitVec.ofNat 64 (o + i)) =
-      some (byteOf (BitVec.ofNat 64 0) i) := by
+      some (Sym.byteOf (BitVec.ofNat 64 0) i) := by
     intro o ho i hi
     have hk := hA.m.known ⟨3, o, 8, .lit 0⟩
       (hw _ (by simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho

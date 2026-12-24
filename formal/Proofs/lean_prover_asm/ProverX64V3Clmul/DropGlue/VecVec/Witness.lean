@@ -23,8 +23,10 @@ RSP. The runtime is one whose invariant always holds (`rtW`) and which owns noth
 
 namespace ProverX64V3Clmul.DropGlue.VecVec.Witness
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within ptrOf vecFree)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Model.End
-open ProverX64V3Clmul.Shim.Drop (Within)
+
 
 @[expose] public section
 

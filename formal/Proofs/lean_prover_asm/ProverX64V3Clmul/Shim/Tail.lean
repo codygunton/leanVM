@@ -40,7 +40,7 @@ structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x
   wptr : g 21 = BitVec.ofNat 64 r.wptr
   wlen : g 24 = BitVec.ofNat 64 r.wlen
   wcap : g 25 = BitVec.ofNat 64 r.wcap
-  prog : ∀ i < 216, r.pbytes.getD i 0 = byteOf (g (100 + i / 8)) (i % 8)
+  prog : ∀ i < 216, r.pbytes.getD i 0 = Sym.byteOf (g (100 + i / 8)) (i % 8)
   len : g 66 = BitVec.ofNat 64 (r.W C c x).length
   fpc : g 67 = BitVec.ofNat 64 (r.W C c x).faultPc
   lt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64
@@ -92,7 +92,7 @@ theorem frame_words {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g s)
     {off g0 n : Nat} (hw : ∀ w ∈ wordsOf off g0 n, w ∈ A.words) {i : Nat} (hi : i < 8 * n) :
     s.data.dmem.get? (c.base + BitVec.ofNat 64 (off + i)) =
-      some (byteOf (g (g0 + i / 8)) (i % 8)) := by
+      some (Sym.byteOf (g (g0 + i / 8)) (i % 8)) := by
   have hmem : (⟨0, off + 8 * (i / 8), 8, .var (g0 + i / 8)⟩ : Write) ∈ wordsOf off g0 n := by
     simp only [wordsOf, List.mem_map, List.mem_range]
     exact ⟨i / 8, by omega, rfl⟩

@@ -27,6 +27,8 @@ assembles them. `drop_spec_one` restates it for `K = 1`, a `Vec<Vec<T>>` alone.
 
 namespace ProverX64V3Clmul.DropGlue.VecVec
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within ptrOf vecFree)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Shim.Drop ProverAsm.Model.End
 open ProverX64V3Clmul.DropGlue.RowSet (tF lS nS Runs Same tz cz lRegs upToL upToL_zero upToL_succ

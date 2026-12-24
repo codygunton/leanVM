@@ -18,6 +18,8 @@ each element's buffer given back (`vecBlock sz`), the registers `ks` and the loc
 
 namespace ProverX64V3Clmul.Shim.Drop
 
+open ProverAsm.Contract.Bus.LayoutDrop (Within)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverAsm.Model.End
 open ProverX64V3Clmul.Shim.Drop.Hints (ups ups_succ ups_zero ups_prefix)

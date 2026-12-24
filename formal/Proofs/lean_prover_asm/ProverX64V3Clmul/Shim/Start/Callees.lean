@@ -53,10 +53,11 @@ call of `grow_one`, `do_reserve_and_handle` or `reserve_rehash` is dead under it
 
 namespace ProverX64V3Clmul.Shim.Start
 
+open ProverAsm.Contract.Bus.LayoutDrop (ptrOf vecFree)
+
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverAsm.Statement.TranscriptTier (InRegions Disjoint stackRegion BlocksLive NotOwned)
-open ProverX64V3Clmul.DropGlue (GlueSpec GluePre GluePost vecFree ptrOf arrayFree vecVecFree
-  vecVecReads VecOk)
+open ProverX64V3Clmul.DropGlue (GlueSpec GluePre GluePost arrayFree vecVecFree vecVecReads VecOk)
 open ProverAsm.Model.Execute (RHint)
 open ProverX64V3Clmul.Shim.DecodeOp (u32At)
 
