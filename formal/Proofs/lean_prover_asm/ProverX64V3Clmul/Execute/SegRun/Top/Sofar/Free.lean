@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
+public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import ProverAsm.Commit.X64.Mem
@@ -27,8 +27,7 @@ open ProverX64V3Clmul.Hints ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_post Frame.of_writes Frame.trans Frame.mono
   Frame.congr Frame.get_eq isNone_of_kept not_isNone_of_isSome apart_of_pairwise)
-open ProverAsm.Commit.X64 (InRange.exists inRange_sub not_inRange_of_apart' Apart.symm
-  toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (InRange.exists inRange_sub not_inRange_of_apart' Apart.symm)
 
 public section
 
@@ -217,7 +216,7 @@ theorem Sofar.free (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b �
     (hf : Frame c.rt σ σ' (scratch c.m0 (c.S + segRunFrame)) (InRange b.1 b.2) (c.virt d)
       (c.virt d'))
     (hlive : σ'.live = σ.live.erase b) (hhole : HoleKept (c.virt d) (c.virt d'))
-    (hobj : ∀ r ∈ objRegions c, NoWrap r.1 r.2) :
+    (hL : Layout c) :
     Sofar c σ' lv' tb d' := by
   have hla := h.apart
   have hlv0 : ∀ x ∈ lv, x ∈ σ.live := fun x hx ↦ (h.swap x).mpr (.inr hx)
@@ -357,7 +356,7 @@ theorem Sofar.free (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b �
       · exact not_inRange_of_apart' (h.stackLive b hbσ) hbm.2.1 h.stack_noWrap hb'
           (Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _))
       · rcases List.mem_append.mp hr with hr | hr
-        · exact not_inRange_of_apart' (h.objsLive r hr b hbσ) (hobj r hr) hbm.2.1 hpr hb'
+        · exact not_inRange_of_apart' (h.objsLive r hr b hbσ) (hL.objs_noWrap r hr) hbm.2.1 hpr hb'
         · obtain ⟨hrl, hne⟩ := (hlv r).mp hr
           have hrσ := hlv0 r hrl
           exact not_inRange_of_apart' (apart_of_pairwise hla.2.1 hrσ hbσ hne)
@@ -370,7 +369,7 @@ direction flag kept, with `Sofar` for the runtime's new state and the blocks `lv
 `b`, memory changed only on the call's own stack, where the runtime owned it and in `b`
 (`Frame`). -/
 theorem Sofar.free_call (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (h : Sofar c σ lv tb d)
-    (henv : RunEnv c σ tb d) (hobj : ∀ r ∈ objRegions c, NoWrap r.1 r.2) (hb : b ∈ lv)
+    (henv : RunEnv c σ tb d) (hL : Layout c) (hb : b ∈ lv)
     (hlv : ∀ x, x ∈ lv' ↔ x ∈ lv ∧ x ≠ b) {st : MachineState}
     (hpc : st.pc = Kraken.label! "free") (hrsp : rspOf st.data = c.R - 8#64)
     (hdf : st.data.df = false) (hrdi : reg st.data .rdi = b.1) (hk : Kept d st.data.dmem)
@@ -417,7 +416,7 @@ theorem Sofar.free_call (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (h : S
     (HoleKept.of_sameOutside (m := c.virt d) (m' := st.data) hsame
       fun p hp ↦ h.stack_mapped (hsr p (hsc p hp))).trans hhole
   exact cont st' σ' h1 (by rw [h2, hrsp]; exact BitVec.sub_add_cancel _ _) hpost.1 h4
-    (h.free henv hb hlv (F.mono (fun p hp ↦ c.call_scratch hp) fun _ hp ↦ hp) hlive hhole' hobj) F
+    (h.free henv hb hlv (F.mono (fun p hp ↦ c.call_scratch hp) fun _ hp ↦ hp) hlive hhole' hL) F
 
 
 /-! ## A cut's frees, as an exit's (`Ends.Drop`) -/
@@ -619,7 +618,7 @@ returns past the call at RSP `R`, the callee-saved registers as at the leaf, wit
 `lv'` (`lv` without `b`) and the call's `Frame`. -/
 theorem Sofar.free_leaf (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) {m : MachineData}
     (h : Sofar c σ lv tb m.dmem) (henv : RunEnv c σ tb m.dmem)
-    (hobj : ∀ r ∈ objRegions c, NoWrap r.1 r.2)
+    (hL : Layout c)
     (hdf : m.df = false) (hb : b ∈ lv) (hlv : ∀ x, x ∈ lv' ↔ x ∈ lv ∧ x ≠ b)
     {ex : List Region} {ret : BitVec 64} (hwf : (Ends.denv 2456 c.R m ex ret).WFRo) {lf : NativeRustcX64.Sym.Leaf}
     {k i : Nat} {st : MachineState} (hl : lf.Holds (Ends.denv 2456 c.R m ex ret) k st)
@@ -657,7 +656,7 @@ theorem Sofar.free_leaf (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) {m : M
       change q.toNat < (c.R - 8#64).toNat + 0 + 8 at h2
       omega)
   have hpcf : st.pc = Kraken.label! "free" := by rw [hpc.1, ht]; simp
-  exact h.free_call hfree henv hobj hb hlv hpcf hrsp1 (hm.df.trans hdf) ((hm.regs .rdi _ hrdi).trans hx)
+  exact h.free_call hfree henv hL hb hlv hpcf hrsp1 (hm.df.trans hdf) ((hm.regs .rdi _ hrdi).trans hx)
     (hm.kept_ro hwf) hso fun st' σ' hpc' hrsp'' hsv hdf' hS hF ↦
       cont st' σ' (hpc'.trans hpc.2) hrsp'' hsv.1 hdf' hS hF
 
