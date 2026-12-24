@@ -602,11 +602,11 @@ theorem claim_eq : (Kraken.label! grindClaimSym).toBitVec.toNat = 0x1800 := by d
 theorem tls_eq : addrOf inTaskTlsIndexLabel = BitVec.ofNat 64 tlsA := by decide +kernel
 theorem dtp_eq : addrOf inTaskDtpoffLabel = (0 : BitVec 64) := by decide +kernel
 
-theorem topologyAt (e : UInt64) : TopologyAt (1 + e.toNat) (dmT e) := by
+theorem topologyAt {e : UInt64} (he : e.toNat ≤ 1) : TopologyAt (1 + e.toNat) (dmT e) := by
   unfold TopologyAt; rw [topo_eq]
   have h2 := wordAt_of_holdsAt (holdsIdx (e := e) 11 (a := 0x1610#64) (bs := wordBytes 0) rfl)
     (n := 4) (by decide)
-  exact ⟨1, e.toNat, wordIdx 9 rfl rfl, wordIdx 10 rfl rfl, by simpa using h2, rfl, by omega⟩
+  exact ⟨1, e.toNat, wordIdx 9 rfl rfl, wordIdx 10 rfl rfl, by simpa using h2, rfl, by omega, by omega⟩
 
 /-- The stack, the tables and the `ProverState` of `grind`'s call. -/
 abbrev grindForb : List Region :=
@@ -946,7 +946,7 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
   refine ⟨⟨rfl, by rw [mG_rsp]; rfl, rtPreG he _ rfl rfl (by decide), proverStateAt, by disj,
     fun _ _ h ↦ h, gotApart_ps⟩, rcAt, tablesAt rfl mG_rsp (by decide), tablesGot, rfl,
     ⟨0, by rw [panic_eq]; exact wordIdx 12 rfl rfl, rfl⟩,
-    ⟨topologyAt e, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
+    ⟨topologyAt he, poolPre_w he, ⟨0, wordIdx 26 rfl rfl, by omega⟩, tlsScratch_w he, by decide,
       by unfold NoWrap; decide, poolLive_w he⟩, fun _ ↦ poolPre_w he,
     by rw [topo_eq]; unfold NoWrap topoBytes; decide,
     by rw [pool_eq]; unfold NoWrap poolStaticBytes; decide, by rw [gpc_eq]; unfold NoWrap; decide,

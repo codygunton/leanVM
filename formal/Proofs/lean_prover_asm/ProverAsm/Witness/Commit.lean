@@ -800,7 +800,7 @@ theorem poolReady : PoolReady σ 1 0x4000 0x5000 0x6000 scr dm := by
   have honce : ¬ WordAt dm (onceAddr 0x5000 0) 4 0 := by
     rintro ⟨-, hz⟩
     exact absurd ((word 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one ?_ honce (fun _ h ↦ h) addr_topology addr_pool
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _, by decide⟩, poolPre_one ?_ honce (fun _ h ↦ h) addr_topology addr_pool
     (by rw [addr_panic]; decide) gotAddr_dm (by decide) (by decide), ⟨0, ⟨mapped_of (hold 7 (by decide)) 8 (by decide),
     (word0 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratch, by decide,
     by unfold NoWrap; decide, by decide, by decide, fun i hi ho ↦ by

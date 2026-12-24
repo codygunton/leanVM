@@ -128,8 +128,13 @@ theorem TopologyAt.once {T : Nat} {d : DataMem} (h : TopologyAt T d) :
 theorem TopologyAt.counts {T : Nat} {d : DataMem} (h : TopologyAt T d) :
     ∃ perf eff, WordAt d (addrOf topologyLabel) 8 perf ∧ WordAt d (addrOf topologyLabel + 8#64) 8 eff ∧
       T = perf + eff ∧ 1 ≤ T :=
-  let ⟨perf, eff, h1, h2, _, h4, h5⟩ := h
+  let ⟨perf, eff, h1, h2, _, h4, h5, _⟩ := h
   ⟨perf, eff, h1, h2, h4, h5⟩
+
+/-- `num_threads()` is below `2 ^ 32` (`TopologyAt`'s environmental premise; each expression computed from `T`
+is still discharged at its own site). -/
+theorem TopologyAt.lt {T : Nat} {d : DataMem} (h : TopologyAt T d) : T < 2 ^ 32 :=
+  h.choose_spec.choose_spec.2.2.2.2.2
 
 /-- `TOPOLOGY`'s bytes that a dispatch reads are data memory. -/
 theorem TopologyAt.mapped {T : Nat} {d : DataMem} (h : TopologyAt T d) :

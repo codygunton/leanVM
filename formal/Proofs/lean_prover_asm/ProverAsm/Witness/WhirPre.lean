@@ -449,7 +449,7 @@ theorem poolReady : PoolReady σ0 1 0x4000 0x5000 0x6000 scW dm := by
     rintro ⟨-, hz⟩
     exact absurd ((ProverAsm.Witness.Commit.wordOf_at (hold 0 (by decide) 6 (by decide)) 8 4 (by decide)).symm.trans hz)
       (by decide)
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ honce
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _, by decide⟩, ProverAsm.Witness.Commit.poolPre_one (g := 0x6500) ?_ honce
     (fun _ h ↦ h) addr_topology addr_pool
     (by rw [show addrOf globalPanicCountLabel = (0x6200 : BitVec 64) by decide]; decide) (by decide +kernel)
     (by decide) (by decide), ⟨0, ⟨hw 7 (by decide) 8 (by decide),
