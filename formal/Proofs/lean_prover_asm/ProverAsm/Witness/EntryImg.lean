@@ -125,7 +125,7 @@ theorem img_window {p : BitVec 64} (h : InRegions imageRegions p) : 0x1000000 �
   omega
 
 theorem sectionsApart : ImageSectionsApart := by
-  refine ⟨fun p hp hq ↦ ?_, fun p hp hq ↦ ?_, data_disjoint⟩
+  refine ⟨fun p hp hq ↦ ?_, fun p hp hq ↦ ?_, data_disjoint, fun p hp hq ↦ ?_⟩
   · obtain ⟨r, hr, hpr⟩ := hp
     obtain ⟨a1, a2⟩ := ro_reg r hr
     rw [Sym.inRange_iff (by omega)] at hpr
@@ -139,6 +139,13 @@ theorem sectionsApart : ImageSectionsApart := by
       omega
   · obtain ⟨r, hr, hpr⟩ := hp
     obtain ⟨a1, a2⟩ := rel_reg r hr
+    rw [Sym.inRange_iff (by omega)] at hpr
+    obtain ⟨r', hr', hpr'⟩ := hq
+    obtain ⟨b1, b2, -⟩ := dat_reg r' hr'
+    rw [Sym.inRange_iff (by omega)] at hpr'
+    omega
+  · obtain ⟨r, hr, hpr⟩ := hp
+    obtain ⟨a1, a2⟩ := tls_reg r hr
     rw [Sym.inRange_iff (by omega)] at hpr
     obtain ⟨r', hr', hpr'⟩ := hq
     obtain ⟨b1, b2, -⟩ := dat_reg r' hr'

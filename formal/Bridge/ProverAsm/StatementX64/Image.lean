@@ -91,13 +91,15 @@ def imageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
 /-! ## The image against the call's objects and the runtime -/
 
 /-- **The image's sections are apart**: no byte of a read-only table is in a relocated table or a
-static, no byte of a relocated table is in a static, and the statics are pairwise apart. (Two read-only
-tables may share bytes: the linker merges equal constants.) A fact about the link, of `ImageData`'s kind. -/
+static, no byte of a relocated table is in a static, the statics are pairwise apart, and no byte of a
+`tls_index` is in a static. (Two read-only tables may share bytes: the linker merges equal constants.) A
+fact about the link, of `ImageData`'s kind. -/
 def ImageSectionsApart [Kraken.Labels] : Prop :=
   (∀ p, InRegions (tableRegions proverRodata) p →
     ¬ InRegions (relroRegions proverRelro ++ relroRegions proverData) p) ∧
   (∀ p, InRegions (relroRegions proverRelro) p → ¬ InRegions (relroRegions proverData) p) ∧
-  Disjoint (relroRegions proverData)
+  Disjoint (relroRegions proverData) ∧
+  (∀ p, InRegions (tlsIndexRegions (tlsIndexSyms.map addrOf)) p → ¬ InRegions (relroRegions proverData) p)
 
 /-- **The image is safe from the runtime**: its regions are mapped and do not wrap around, apart from the
 runtime's GOT slots, none of the runtime's (`σ`), and in no live heap block; and its sections are apart
