@@ -573,6 +573,63 @@ theorem _root_.ProverAsm.Runtime.StackOffLive.of_dispatchRt {rt : Runtime} {σ �
     ⟨(hD.1.2.1.2.2 b hb).2.2.2.2.1, (hD.1.2.1.2.2 b hb).2.1, fun i hi => hD.2.2.2.2.2.1 b hb hnb _
       (inRange_add (by have := (hD.1.2.1.2.2 b hb).2.2.2; omega) hi)⟩
 
+/-- **Read-only data stays safe across calls into the runtime** (`RodataSafe`): from `σ` and `d` to `σ'` and `d'`,
+when the mapped memory is kept, the pool's memory at `d'` was at `d`, and each byte the runtime owns at `σ'` and each
+byte of a block live at `σ'` and not at `σ` is of `F`, memory that was the runtime's, unmapped or in a live block
+at `σ` (`RtMem` with the scratches' lines live, `Handed`'s bytes, a dispatch's `DispatchRt`). -/
+theorem _root_.ProverAsm.Statement.RodataSafe.keep {σ σ' : RtState} {pool wp : BitVec 64} {T : Nat}
+    {d d' : DataMem} {rs : List (BitVec 64 × Nat)} {F : BitVec 64 → Prop}
+    (h : ProverAsm.Statement.RodataSafe σ pool wp T d rs) (hk : Kept d d')
+    (hpool : ∀ q, PoolMem pool wp T d' q → PoolMem pool wp T d q)
+    (hF : ∀ p, F p → σ.own p ∨ (d.get? p).isNone ∨ ∃ b ∈ σ.live, InRange b.1 b.2 p)
+    (hown : ∀ p, σ'.own p → F p) (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → F p) :
+    ProverAsm.Statement.RodataSafe σ' pool wp T d' rs := by
+  intro r hr
+  obtain ⟨hm, hg, hb⟩ := h r hr
+  refine ⟨fun i hi ↦ hk _ (hm i hi), hg, fun i hi ↦ ?_⟩
+  obtain ⟨ho, hp, hl⟩ := hb i hi
+  have hnF : ¬ F (r.1 + BitVec.ofNat 64 i) := fun hf ↦ by
+    rcases hF _ hf with h1 | h1 | ⟨b, hb, h1⟩
+    · exact ho h1
+    · have h2 := hm i hi
+      rw [Option.isNone_iff_eq_none.mp h1] at h2
+      cases h2
+    · exact hl b hb h1
+  refine ⟨fun h1 ↦ hnF (hown _ h1), fun h1 ↦ hp (hpool _ h1), fun b hb' h1 ↦ ?_⟩
+  by_cases hold : b ∈ σ.live
+  · exact hl b hold h1
+  · exact hnF (hnew b hb' hold _ h1)
+
+/-- **Read-only data stays safe across code that dispatches** (`DispatchRt`, no block freed), the mapped memory
+kept: what the runtime owns after it and the blocks it hands out were the runtime's, unmapped or a scratch's line,
+and each line with a byte is live (`TlsScratch`). -/
+theorem _root_.ProverAsm.Statement.RodataSafe.of_dispatchRt {rt : Runtime} {σ σ' : RtState}
+    {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    {rs : List (BitVec 64 × Nat)} (h : ProverAsm.Statement.RodataSafe σ pool wp T m.dmem rs)
+    (hD : DispatchRt rt σ σ' pool wp cell T sc [] lines' m m') (hk : Kept m.dmem m'.dmem)
+    (hts : TlsScratch σ T sc.tbs sc.off sc.lines m.dmem) :
+    ProverAsm.Statement.RodataSafe σ' pool wp T m'.dmem rs :=
+  h.keep (F := RtMem σ T sc.lines m.dmem) hk hD.2.2.2.1
+    (fun p hp ↦ by
+      rcases hp with h1 | h1 | ⟨j, hj, h1⟩
+      · exact .inl h1
+      · exact .inr (.inl h1)
+      · have hjpos : 0 < (sc.lines j).2 := by
+          have : 0 < (lineBlock (sc.lines j)).2 := by
+            unfold InRange at h1
+            omega
+          unfold lineBlock lineBytes at this
+          omega
+        exact .inr (.inr ⟨_, (hts j hj).2.1 hjpos, h1⟩))
+    (fun p ho ↦ by
+      rcases hD.2.2.2.2.2.2 p ho with h1 | h1 | ⟨r, hr, h1⟩
+      · exact .inl h1
+      · exact .inr (.inl h1)
+      · rw [List.nil_append] at hr
+        obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+        exact .inr (.inr ⟨j, List.mem_range.mp hj, h1⟩))
+    (fun b hb hnb p hp ↦ (hD.2.2.2.2.2.1 b hb hnb p hp).resolve_right fun ⟨_, h1, _⟩ ↦ absurd h1 List.not_mem_nil)
+
 /-- **The enclosing frame stays off the live blocks across code that dispatches** from the fragment's start, the
 blocks `freed` apart from the frame. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive_dispatch {rt : Runtime}

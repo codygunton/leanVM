@@ -1,0 +1,386 @@
+module
+
+public import Bridge.ProverAsm.StatementX64.Image
+public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Bus.X64.Kit
+public import ProverAsm.Runtime.Ranges
+
+/-!
+# Two calls of the entries in a row
+
+The end statements (`ProverAsm.Statement.X64.ProveCorrectOn`, `ExecuteCorrectOn`) take the runtime's
+state, the image and the program's statics at the call (`RuntimeOk`, `EntryImg`), and give at a return
+what the next call needs of them (`LeftForNext`). `entryPre_of_left` is the chain: from a return's
+`LeftForNext` and the runtime's contracts, a next call whose state keeps what the runtime, the statics,
+the image and the GOT hold (`Held`), and whose objects are none of those bytes, meets the entries'
+premise `EntryPre` with its image premise `EntryImg`, for a runtime and statics' memory that again grow
+only from what the runtime held or was unmapped at the first call.
+
+The restriction: the next call's objects (its input's areas, output, buffer and stack) are memory the
+caller held at the first call's entry (`Held`'s complement). A caller that allocates new objects between
+the two calls, from memory the runtime owned, is not covered: that needs the caller's own code between the
+calls to follow the runtime's contracts.
+-/
+
+namespace ProverAsm.Statement.X64
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.TranscriptTier
+open ProverAsm.Model.Hints
+
+public section
+
+/-! ## Bytes that agree -/
+
+/-- The `n` bytes from `a` are the same in `d'` as in `d`. -/
+def Agree (d d' : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
+  ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
+
+theorem Agree.mono {d d' : DataMem} {a : BitVec 64} {n w : Nat} (h : Agree d d' a n) (hw : w ≤ n) :
+    Agree d d' a w := fun i hi ↦ h i (by omega)
+
+theorem Agree.sub {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Agree d d' a n) {k w : Nat}
+    (hk : k + w ≤ n) : Agree d d' (a + BitVec.ofNat 64 k) w := fun i hi ↦ by
+  have := h (k + i) (by omega)
+  rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+
+/-- A region of a list whose bytes all agree agrees. -/
+theorem agree_of_mem {d d' : DataMem} {Q : BitVec 64 → Prop}
+    (hag : ∀ p, Q p → d'.get? p = d.get? p) {rs : List (BitVec 64 × Nat)}
+    (hQ : ∀ p, InRegions rs p → Q p) {r : BitVec 64 × Nat} (hr : r ∈ rs) : Agree d d' r.1 r.2 :=
+  fun _ hi ↦ hag _ (hQ _ ⟨r, hr, ProverAsm.Runtime.inRange_add hi⟩)
+
+theorem BytesAt.of_agree' {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
+    (hag : Agree d d' a bs.length) : BytesAt d' a bs := fun i hi ↦ (hag i hi).trans (h i hi)
+
+theorem wordAt_of_agree {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : ProverAsm.Runtime.WordAt d a n v)
+    (hag : Agree d d' a n) : ProverAsm.Runtime.WordAt d' a n v :=
+  ProverAsm.Runtime.WordAt.of_agree h hag
+
+theorem wordBytes_length' (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := by
+  simp [LeanVM.Protocol.KeccakHash.wordBytes]
+
+theorem usizeAt_of_agree {d d' : DataMem} {a : BitVec 64} {n : Nat}
+    (h : ProverAsm.Statement.Commit.UsizeAt d a n) (hag : Agree d d' a 8) :
+    ProverAsm.Statement.Commit.UsizeAt d' a n :=
+  ⟨h.1, BytesAt.of_agree' h.2 (hag.mono (by rw [wordBytes_length']))⟩
+
+theorem ks_length' (xs : List LeanVM.Parameters.K) :
+    (xs.flatMap LeanVM.Parameters.K.toBytes).length = 8 * xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
+    simp only [LeanVM.Parameters.K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.length_map,
+      List.length_range]
+    omega
+
+/-! ## The image's regions -/
+
+section Labels
+
+variable [Kraken.Labels]
+
+omit [Kraken.Labels] in
+theorem sum_take_add_le {α : Type} (f : α → Nat) :
+    ∀ (l : List α) (k : Nat) (hk : k < l.length), ((l.take k).map f).sum + f l[k] ≤ (l.map f).sum
+  | [], _, hk => absurd hk (by simp)
+  | _ :: _, 0, _ => by simp
+  | a :: l, k + 1, hk => by
+    have := sum_take_add_le f l k (by simp at hk; omega)
+    simp only [List.take_succ_cons, List.map_cons, List.sum_cons, List.getElem_cons_succ]
+    omega
+
+/-- A relocated table survives a change of memory that keeps its bytes. -/
+theorem RelroAt.of_agree {d d' : DataMem} {t : Label × List BinaryBridge.RelroItem} (h : RelroAt d t)
+    (hag : Agree d d' (Kraken.label! t.1).toBitVec (t.2.map BinaryBridge.RelroItem.size).sum) :
+    RelroAt d' t := by
+  simp only [RelroAt] at h ⊢
+  intro k hk
+  have hs := hag.sub (sum_take_add_le BinaryBridge.RelroItem.size t.2 k hk)
+  have hk' := h k hk
+  revert hs hk'
+  generalize t.2[k] = it
+  cases it with
+  | bytes bs => exact fun hs hb ↦ BytesAt.of_agree' hb hs
+  | sym l => exact fun hs hw ↦ wordAt_of_agree hw hs
+  | rel32 l => exact fun hs hw ↦ wordAt_of_agree hw hs
+
+/-- A static's region is one of the image's. -/
+theorem data_mem_image {t : Label × List BinaryBridge.RelroItem} (ht : t ∈ proverData) :
+    ((Kraken.label! t.1).toBitVec, (t.2.map BinaryBridge.RelroItem.size).sum) ∈ imageRegions :=
+  List.mem_append_right _ (List.mem_map_of_mem (f := fun t ↦
+    ((Kraken.label! t.1).toBitVec, (t.2.map BinaryBridge.RelroItem.size).sum)) ht)
+
+theorem static_mem_image {l : Label} {n : Nat}
+    (h : ∃ t ∈ proverData, t.1 = l ∧ (t.2.map BinaryBridge.RelroItem.size).sum = n) :
+    (addrOf l, n) ∈ imageRegions := by
+  obtain ⟨t, ht, rfl, rfl⟩ := h
+  exact data_mem_image ht
+
+theorem topo_mem : (addrOf topologyLabel, 24) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem pool_mem : (addrOf poolLabel, 16) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem panic_mem : (addrOf globalPanicCountLabel, 8) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem tables_mem : (addrOf Build.X64.gPowTablesLabel, 56) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+theorem dlog_mem : (addrOf Build.X64.dlogTableLabel, 664) ∈ imageRegions :=
+  static_mem_image (by decide +kernel)
+
+/-- A static as the image holds it survives a change of memory that keeps the image's bytes. -/
+theorem Fresh.of_agree {d d' : DataMem} {l : Label} (h : Fresh d l)
+    (hag : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p) : Fresh d' l := fun t ht hl ↦
+  (h t ht hl).of_agree (agree_of_mem hag (fun _ h ↦ h) (data_mem_image ht))
+
+/-! ## `bounded_dlog`'s `TABLE` -/
+
+omit [Kraken.Labels] in
+theorem VecHdrAt.of_agree' {d d' : DataMem} {a : BitVec 64} {h : VecHdr} {len : Nat}
+    (hv : VecHdrAt d a h len) (hag : Agree d d' a 24) : VecHdrAt d' a h len :=
+  ⟨wordAt_of_agree hv.1 (hag.mono (by omega)), wordAt_of_agree hv.2.1 (hag.sub (k := 8) (by omega)),
+    wordAt_of_agree hv.2.2.1 (hag.sub (k := 16) (by omega)), hv.2.2.2⟩
+
+omit [Kraken.Labels] in
+theorem IndexAt.of_agree {d d' : DataMem} {a : BitVec 64} {h : IndexHdr} {t : Index}
+    (hI : IndexAt d a h t) (ha : Agree d d' a 56) (hs : Agree d d' h.slots (16 * t.slots.size))
+    (ht : Agree d d' h.tags t.slots.size) : IndexAt d' a h t := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hI
+  refine ⟨VecHdrAt.of_agree' h1 (ha.mono (by omega)), VecHdrAt.of_agree' h2 (ha.sub (k := 24) (by omega)),
+    wordAt_of_agree h3 (ha.sub (k := 48) (by omega)), fun i hi ↦ ?_, h5,
+    BytesAt.of_agree' h6 (ht.mono (by simp [h5]))⟩
+  have hs' := hs.sub (k := 16 * i) (w := 12) (by omega)
+  exact ⟨wordAt_of_agree (h4 i hi).1 (hs'.mono (by omega)),
+    wordAt_of_agree (h4 i hi).2 (hs'.sub (k := 8) (by omega))⟩
+
+omit [Kraken.Labels] in
+theorem GPowAt.of_agree {d d' : DataMem} {a : BitVec 64} {h : GPowHdr} {t : GPow}
+    (hG : GPowAt d a h t) (ha : Agree d d' a 648)
+    (hb : ∀ r ∈ h.blocks t, Agree d d' r.1 r.2) : GPowAt d' a h t := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hG
+  have hcap : t.strides.size ≤ h.cap.toNat := h1.2.2.2
+  have hstr : Agree d d' h.strides (8 * h.cap.toNat) := hb _ List.mem_cons_self
+  have hblk : ∀ r ∈ h.index.blocks t.index.slots.size ++ h.coarse.blocks t.coarse.slots.size,
+      Agree d d' r.1 r.2 := fun r hr ↦ hb r (List.mem_cons_of_mem _ hr)
+  refine ⟨VecHdrAt.of_agree' h1 (ha.mono (by omega)), h2, fun j hj ↦ ?_,
+    IndexAt.of_agree h4 (ha.sub (k := 24) (by omega))
+      (hblk (h.index.slots, 16 * t.index.slots.size) (by simp [IndexHdr.blocks]))
+      (hblk (h.index.tags, t.index.slots.size) (by simp [IndexHdr.blocks])),
+    IndexAt.of_agree h5 (ha.sub (k := 80) (by omega))
+      (hblk (h.coarse.slots, 16 * t.coarse.slots.size) (by simp [IndexHdr.blocks]))
+      (hblk (h.coarse.tags, t.coarse.slots.size) (by simp [IndexHdr.blocks])),
+    h6, fun i hi ↦ wordAt_of_agree (h7 i hi) (ha.sub (k := 136 + 8 * i) (by omega))⟩
+  exact wordAt_of_agree (h3 j hj) (hstr.sub (k := 8 * j) (by omega))
+
+theorem DlogBuilt.of_agree {σ : RtState} {d d' : DataMem} {h : GPowHdr} (hD : DlogBuilt σ d h)
+    (hk : Kept d d') (ha : Agree d d' (addrOf Build.X64.dlogTableLabel) 664)
+    (hb : ∀ r ∈ h.blocks dlogBaby, Agree d d' r.1 r.2) : DlogBuilt σ d' h := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hD
+  exact ⟨wordAt_of_agree h1 (ha.sub (k := 656) (by omega)), h2.of_agree (ha.mono (by omega)) hb,
+    wordAt_of_agree h3 (ha.sub (k := 648) (by omega)),
+    fun b hbm ↦ ⟨(h4 b hbm).1, fun i hi ↦ hk _ ((h4 b hbm).2.1 i hi), (h4 b hbm).2.2⟩, h5⟩
+
+/-! ## `g_pow`'s `TABLES` -/
+
+theorem gPowBlocks_congr {d d' : DataMem} (ha : Agree d d' (addrOf Build.X64.gPowTablesLabel) 56) :
+    Build.X64.gPowBlocks d' = Build.X64.gPowBlocks d := by
+  have hw : ∀ k n, k + n ≤ 56 → wordOf d' (addrOf Build.X64.gPowTablesLabel + BitVec.ofNat 64 k) n =
+      wordOf d (addrOf Build.X64.gPowTablesLabel + BitVec.ofNat 64 k) n := fun k n hkn ↦
+    wordOf_congr fun i hi ↦ ha.sub hkn i hi
+  simp only [Build.X64.gPowBlocks, ProverAsm.Statement.Commit.off]
+  rw [hw 48 4 (by omega)]
+  split
+  · refine List.map_congr_left fun k hk ↦ ?_
+    have hk2 : k < 2 := List.mem_range.mp hk
+    rw [hw (24 * k + 8) 8 (by omega), hw (24 * k) 8 (by omega)]
+  · rfl
+
+theorem GPowTablesAt.of_agree {σ : RtState} {d d' : DataMem} (hG : Build.X64.GPowTablesAt σ d)
+    (hk : Kept d d') (ha : Agree d d' (addrOf Build.X64.gPowTablesLabel) 56)
+    (hb : ∀ r ∈ Build.X64.gPowBlocks d, Agree d d' r.1 r.2) : Build.X64.GPowTablesAt σ d' := by
+  obtain ⟨hown, hmap, hnw, hal, hst⟩ := hG
+  refine ⟨hown, fun i hi ↦ hk _ (hmap i hi), hnw, hal, ?_⟩
+  rcases hst with h3 | ⟨h0, hv⟩
+  · exact .inl (wordAt_of_agree h3 (ha.sub (k := 48) (by omega)))
+  refine .inr ⟨wordAt_of_agree h0 (ha.sub (k := 48) (by omega)), fun k hk2 ↦ ?_⟩
+  obtain ⟨buf, cap, hc, hp, hl, hle, hlive, hks⟩ := hv k hk2
+  have hbuf : ((buf, 8 * cap) : BitVec 64 × Nat) ∈ Build.X64.gPowBlocks d := by
+    simp only [Build.X64.gPowBlocks]
+    split
+    swap
+    · exact absurd h0.2 ‹_›
+    refine List.mem_map.mpr ⟨k, List.mem_range.mpr hk2, ?_⟩
+    have e1 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hp).2
+    have e2 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
+    simp only [ProverAsm.Statement.Commit.off] at e1 e2 ⊢
+    rw [e1, e2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hbk := hb _ hbuf
+  refine ⟨buf, cap, usizeAt_of_agree hc (ha.sub (by omega)), usizeAt_of_agree hp (ha.sub (by omega)),
+    usizeAt_of_agree hl (ha.sub (by omega)), hle, hlive, hks.1, BytesAt.of_agree' hks.2 (hbk.mono ?_)⟩
+  rw [ks_length', List.length_map, List.length_range]
+  omega
+
+/-! ## The statics -/
+
+/-- **The statics survive** a change of memory that keeps their memory `M` and the image. -/
+theorem StaticsOk.of_agree {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
+    {d d' : DataMem} (hS : StaticsOk σ tb cell off M d) (hk : Kept d d')
+    (hag : ∀ p, M p ∨ InRegions imageRegions p → d'.get? p = d.get? p) :
+    StaticsOk σ tb cell off M d' := by
+  have hM : ∀ p, M p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  have hI : ∀ p, InRegions imageRegions p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inr hp)
+  have himg : ∀ {r}, r ∈ imageRegions → Agree d d' r.1 r.2 := fun hr ↦ agree_of_mem hI (fun _ h ↦ h) hr
+  have hMr : ∀ {a n}, (∀ p, InRange a n p → M p) → Agree d d' a n := fun h i hi ↦
+    hM _ (h _ (ProverAsm.Runtime.inRange_add hi))
+  obtain ⟨htopo, hpool, htab, htabM, hdlog, hpanic, hin, hkm, hkn, htls⟩ := hS
+  have hcell : Agree d d' cell 8 := hMr fun p hp ↦ htls p (.inr (.inl hp))
+  refine ⟨?_, ?_, GPowTablesAt.of_agree htab hk (himg tables_mem)
+      (fun r hr ↦ agree_of_mem hM htabM hr), ?_, ?_,
+    wordAt_of_agree hpanic (himg panic_mem),
+    wordAt_of_agree hin (hMr fun p hp ↦ htls p (.inr (.inr (.inl hp)))), fun i hi ↦ hk _ (hkm i hi), hkn,
+    htls⟩
+  · rcases htopo with h | ⟨T, h⟩
+    · exact .inl (h.of_agree hI)
+    · exact .inr ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦
+        himg topo_mem i (by unfold topoBytes at hi; omega)⟩
+  · rcases hpool with ⟨hu, hf, hw, line, hts, hl⟩ | ⟨T, pool, wp, sc, htb, hoff, hpr, hro, hpm⟩
+    · refine .inl ⟨?_, hf.of_agree hI, wordAt_of_agree hw hcell, line, fun i hi ↦ ?_, hl⟩
+      · obtain ⟨s, hs, hs0⟩ := hu
+        exact ⟨s, wordAt_of_agree hs ((himg pool_mem).sub (k := 8) (by omega)), hs0⟩
+      obtain ⟨h1, h2, h3, h4⟩ := hts i hi
+      refine ⟨ProverAsm.Runtime.ScratchAt.of_sameOutside h1 hk (R := fun q ↦ d'.get? q ≠ d.get? q)
+        (fun q hq ↦ not_not.mp hq) fun j hj _ e ↦ e (hM _ (htls _ (.inl ?_))), h2, h3, h4⟩
+      have hi0 : i = 0 := by omega
+      subst hi0
+      exact ProverAsm.Runtime.inRange_add hj
+    · have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
+        hM q (hpm q (.inl (.inr (.inl hq))))
+      have hpmc := ProverX64V3Clmul.Runtime.poolMem_congr (p := pool) harr
+      refine .inr ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReady.of_agree hpr hk ?_
+        (fun b hb ↦ hb) (fun b hb ↦ hb) (fun q hq ↦ .inl hq), ?_, ?_⟩
+      · intro q hq _
+        rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
+        · exact hM q (hpm q (.inl h))
+        · exact hI q ⟨_, topo_mem, by
+            show InRange (addrOf topologyLabel) 24 q
+            unfold InRange topoBytes at *; omega⟩
+        · exact hI q ⟨_, pool_mem, by
+            show InRange (addrOf poolLabel) 16 q
+            unfold InRange poolStaticBytes at *; omega⟩
+        · exact hM q (htls q (.inr (.inl h)))
+        · exact hI q ⟨_, panic_mem, h⟩
+        · refine hM q (hpm q (.inr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩))
+      · intro r hr
+        obtain ⟨hmap, hgot, hb⟩ := hro r hr
+        exact ⟨fun i hi ↦ hk _ (hmap i hi), hgot, fun i hi ↦
+          ⟨(hb i hi).1, fun h ↦ (hb i hi).2.1 ((hpmc _).mp h), (hb i hi).2.2⟩⟩
+      · intro q hq
+        rcases hq with h | h
+        · exact hpm q (.inl ((hpmc q).mp h))
+        · exact hpm q (.inr h)
+  · rw [gPowBlocks_congr (himg tables_mem)]
+    exact htabM
+  · rcases hdlog with h | ⟨h, hD, hDM⟩
+    · exact .inl (h.of_agree hI)
+    · exact .inr ⟨h, hD.of_agree hk (himg dlog_mem) (fun r hr ↦ agree_of_mem hM hDM hr), hDM⟩
+
+/-! ## The chain -/
+
+/-- The bytes that a return leaves to the runtime, the statics, the image and the GOT, from the first
+call's entry state `m0` at which the runtime owned `own`, the statics held `M` and the live heap blocks
+were within `Lv`: what the runtime owned, what was unmapped, what the statics held, the image's regions,
+the runtime's GOT slots, the hole (the `2^62` bytes from `2^62`, which `HoleUnmapped` says are unmapped)
+and the live blocks' bytes. -/
+def Held (own M Lv : BitVec 64 → Prop) (m0 : MachineData) (p : BitVec 64) : Prop :=
+  own p ∨ (m0.dmem.get? p).isNone ∨ M p ∨ InRegions imageRegions p ∨
+    (∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 p) ∨ InHole p ∨ Lv p
+
+omit [Kraken.Labels] in
+theorem scratchRet_widen {m : MachineData} {S S' : Nat} (hst : StackOk m S) (hle : S' ≤ S)
+    {q : BitVec 64} (h : scratchRet m S' q) : scratchRet m S q := by
+  have h1 := hst.1
+  have hr := (rspOf m).isLt
+  unfold scratchRet InRange at *
+  have e : ∀ X, X ≤ S → (rspOf m - BitVec.ofNat 64 X).toNat = (rspOf m).toNat - X := fun X hX ↦ by
+    have hX : X < 2 ^ 64 := by omega
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hX]; omega),
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt hX]
+  rw [BitVec.toNat_sub, e S' hle] at h
+  rw [BitVec.toNat_sub, e S le_rfl]
+  have := q.isLt
+  omega
+
+end Labels
+
+/-- **Two calls in a row.** A return's `LeftForNext` (from the first call's entry `m0`, the runtime
+owning `own`, the statics holding `M` and the live blocks within `Lv`, at the memory `d`), the runtime's
+contracts, and a next entry
+state `m` that keeps `d`'s mapped bytes and the bytes `Held` holds, with the next call's input, output,
+buffer, stack and return address in place and its objects (`CallObjects`) none of `Held`'s bytes, give the
+entries' premise `EntryPre` with `EntryImg`, for a runtime owning `own'`, statics holding `M'` and live
+blocks within `Lv'` that again come only from what the runtime owned, what the statics held (for `M'`),
+what the live blocks held (for `Lv'`), or unmapped memory at `m0`.
+
+Restriction: the next call's objects are memory the caller held at `m0` (none of `Held`'s bytes). A
+caller that allocates new objects between the calls, from memory the runtime owned, is not covered; that
+needs the caller's code between the calls to follow the runtime's contracts. -/
+theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb cell : BitVec 64}
+    {off : Nat} {own M Lv : BitVec 64 → Prop} {m0 : MachineData} {d : DataMem}
+    (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftForNext rt tb cell off own M Lv m0 d)
+    {x : Input} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} {retAddr : Int64}
+    (hk : Kept d m.dmem) (hag : ∀ p, Held own M Lv m0 p → m.dmem.get? p = d.get? p)
+    (hobj : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ Held own M Lv m0 p) (hS : S ≤ stackSize)
+    (hin : InputAt R m.dmem (reg m .rdi) x) (hout : OutputAt m.dmem (reg m .rsi) buf cap unit)
+    (hst : StackOk m stackSize) (halign : (rspOf m).toNat % 16 = 8)
+    (hret : BytesAt m.dmem (rspOf m)
+      (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (hR : ∀ p, R p → ¬ InRange (reg m .rsi) 32 p ∧ ¬ InRange buf (unit * cap) p ∧
+      ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p)
+    (hO : ∀ p, InRange (reg m .rsi) 32 p → ¬ InRange buf (unit * cap) p ∧
+      ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p)
+    (hB : ∀ p, InRange buf (unit * cap) p → ¬ InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p) :
+    ∃ own' M' Lv', EntryPre S Sw stackSize unit rt tb cell off
+        (EntryImg tb cell off M' Lv' stackSize unit R buf cap) x R own' buf cap m retAddr ∧
+      (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone) ∧
+      (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
+      ∀ p, Lv' p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone := by
+  obtain ⟨σ', M', hrt, hsafe, hstat, hMsafe, hown, hM, hlive, htlsl, hgap⟩ := hl
+  have hnown : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ σ'.own p := fun p hp ho ↦
+    hobj p hp (by rcases hown p ho with h | h; exacts [.inl h, .inr (.inl h)])
+  have hnM : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ M' p := fun p hp hm ↦
+    hobj p hp (by rcases hM p hm with h | h | h; exacts [.inr (.inr (.inl h)), .inl h, .inr (.inl h)])
+  have hstk : ∀ p, scratchRet m S p → CallObjects m stackSize unit R buf cap p := fun p hp ↦
+    .inr (.inr (.inr (scratchRet_widen hst hS hp)))
+  have hrt' : RtAt rt σ' m.dmem := ProverX64V3Clmul.Runtime.RtAt.of_same hrt hk
+    (W := fun q ↦ ¬ Held own M Lv m0 q) (fun p hp ↦ hag p (not_not.mp hp))
+    (fun q hq ho ↦ hq (by rcases hown q ho with h | h; exacts [.inl h, .inr (.inl h)]))
+    fun l hl' i hi h ↦ h (.inr (.inr (.inr (.inr (.inl ⟨l, hl', ProverAsm.Runtime.inRange_add hi⟩)))))
+  refine ⟨σ'.own, M', fun p ↦ ∃ b ∈ σ'.live, InRange b.1 b.2 p, ?_, hown, hM,
+    fun p ⟨b, hb, hp⟩ ↦ hlive b hb p hp⟩
+  unfold EntryPre
+  exact ⟨hin, hout, hst, halign, hret, ⟨hc, σ', ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, hrt'.1, hrt'.2.1,
+      fun p hp ↦ hnown p (hstk p hp), hrt'.2.2, fun l hl' i hi hp ↦ hobj _ (hstk _ hp)
+        (.inr (.inr (.inr (.inr (.inl ⟨l, hl', ProverAsm.Runtime.inRange_add hi⟩)))))⟩, rfl,
+      ⟨⟨fun r hr ↦ ⟨fun i hi ↦ hk _ ((hsafe.1 r hr).1 i hi), (hsafe.1 r hr).2⟩, hsafe.2⟩,
+        fun p hp hc ↦ hobj p hc (.inr (.inr (.inr (.inl hp))))⟩,
+      hstat.of_agree hk (fun p hp ↦ hag p (by
+        rcases hp with hp | hp
+        · rcases hM p hp with h | h | h
+          exacts [.inr (.inr (.inl h)), .inl h, .inr (.inl h)]
+        · exact .inr (.inr (.inr (.inl hp))))),
+      hnM, hMsafe, fun b hb p hp ↦ ⟨b, hb, hp⟩, fun p hp ⟨b, hb, hpb⟩ ↦ hobj p (.inr (.inr (.inr hp))) (by
+        rcases hlive b hb p hpb with h | h | h
+        exacts [.inr (.inr (.inr (.inr (.inr (.inr h))))), .inl h, .inr (.inl h)]),
+        fun p hp ⟨b, hb, hpb⟩ ↦ htlsl b hb p hpb hp⟩,
+      fun p hp ↦ ⟨(hR p hp).1, (hR p hp).2.1, (hR p hp).2.2, hnown p (.inl hp)⟩,
+      fun p hp ↦ ⟨(hO p hp).1, (hO p hp).2, hnown p (.inr (.inl hp))⟩,
+      fun p hp ↦ ⟨hB p hp, hnown p (.inr (.inr (.inl hp)))⟩,
+      fun p hp ↦ by rw [hag p (.inr (.inr (.inr (.inr (.inr (.inl hp))))))]; exact hgap p hp⟩
+
+end
+
+end ProverAsm.Statement.X64

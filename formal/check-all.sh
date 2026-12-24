@@ -523,6 +523,14 @@ lean_prover_asm() {
   python3 -I lake-build.py Bridge ProverX64V3ClmulCode || fail "lean_prover_asm: the ingested prover functions do not build"
   step "lean_prover_asm: the ingested prover functions are rustc's (rustc_prover/ingest/faithful.sh)"
   Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip || fail "lean_prover_asm: an ingested prover function is not rustc's (faithful.sh)"
+  step "lean_prover_asm: the placement of the ingested functions (rustc_prover/ingest/placement.py --check)"
+  python3 -I Bridge/rustc_prover/ingest/placement.py --check || fail "lean_prover_asm: a placement module is stale (placement.py)"
+  step "lean_prover_asm: the linked pin places every ingested function (check-linked-elf-prover-x64)"
+  python3 -I lake-build.py Proofs/lean_prover_asm ProverAsmPlacement check-linked-elf-prover-x64 ||
+    fail "lean_prover_asm: the placement or the linked-ELF check does not build"
+  Proofs/lean_prover_asm/run/link-prover.sh "$log/prover.elf" &&
+    Proofs/lean_prover_asm/.lake/build/bin/check-linked-elf-prover-x64 "$log/prover.elf" ||
+    fail "lean_prover_asm: the linked prover pin fails check-linked-elf-prover-x64"
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
     check-transcript-kat dump-tables || fail "lean_prover_asm: an executable"

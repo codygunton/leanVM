@@ -59,7 +59,7 @@ private def lay : X64ElfLayout where
 private theorem flat_bound : (flattenDirSizes (lay.sortedSections vmX64ElfSpec)).length ≤ 65536 := by
   decide +kernel
 
-private theorem linear_ok : VmAsm.Witness.X64.linearSecsOk (lay.sortedSections vmX64ElfSpec) = true := by
+private theorem linear_ok : NativeRustcX64.BinaryBridge.linearSecsOk (lay.sortedSections vmX64ElfSpec) = true := by
   decide +kernel
 
 private theorem labels_unique : allDistinct ((progLabels (lay.flatProg vmX64ElfSpec)).map labelKey) = true := by
@@ -67,7 +67,7 @@ private theorem labels_unique : allDistinct ((progLabels (lay.flatProg vmX64ElfS
   decide +kernel
 
 private theorem lay_ok : lay.structuralOk vmX64ElfSpec = true :=
-  VmAsm.Witness.X64.structuralOk_of_linear vmX64ElfSpec lay
+  NativeRustcX64.BinaryBridge.structuralOk_of_linear vmX64ElfSpec lay
     (by decide +kernel) (by decide +kernel) (by decide +kernel) flat_bound linear_ok labels_unique
 
 instance host : Host := mkX64Host vmX64ElfSpec lay lay_ok
@@ -160,7 +160,7 @@ theorem liveGot :
 HEADER = '''module
 
 import Bridge.VmAsm.Statement.BinaryX64
-import all VmAsm.Witness.X64.Linear
+import Elf.X64.Linear
 import SphincsAsm.Witness.Mem
 
 namespace VmAsm.LiveX64

@@ -541,16 +541,17 @@ theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat))
   rw [PanicFree, hp]
   exact ⟨hoff, hap⟩
 
-/-- Regions of data memory apart from the pool and its one worker (not started: no parker word) are none of the
-runtime's or the pool's. -/
+/-- Regions of data memory apart from the pool and its one worker (not started: no parker word), the GOT slots (the
+13 words from `0x91000`) and the live blocks hold no GOT slot and are none of the runtime's, the pool's or a live block's. -/
 theorem rodataSafeE (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dmE r.1 r.2) :
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat) ∧ (r.1.toNat + r.2 ≤ 0x91000 ∨ 0x91000 + 104 ≤ r.1.toNat) ∧
+      ∀ b ∈ σE.live, (r.1.toNat + r.2 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ r.1.toNat) ∧ b.1.toNat + b.2 ≤ 2 ^ 64) (hm : ∀ r ∈ rs, Mapped dmE r.1 r.2) :
     RodataSafe σE 0x4000 0x5000 1 dmE rs := by
   intro r hr
-  refine ⟨hm r hr, fun i hi ↦ ?_⟩
-  obtain ⟨hno, hp, hw⟩ := h r hr
-  refine ⟨fun h ↦ h, ?_⟩
+  obtain ⟨hno, hp, hw, hg, hl⟩ := h r hr
+  refine ⟨hm r hr, gotApart_at (g := 0x91000) (by decide +kernel) hno (by decide) (by omega), fun i hi ↦ ?_⟩
+  refine ⟨fun h ↦ h, ?_, fun b hb ↦ ProverAsm.Witness.Commit.not_inRange_apart (hl b hb).1 hno (hl b hb).2 hi⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
   · simp only [InRange, poolBytes] at hq; bv_omega
   · simp only [InRange, workerBytes] at hq; bv_omega

@@ -152,10 +152,10 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
       exact inRange_of_lt (by omega)
   · -- `RodataSafe`: the pool's memory is the same.
     intro r hr
-    obtain ⟨hm0, hro'⟩ := hro r ((hroSub.append htls).append_right _ |>.subset hr)
-    refine ⟨fun i hi ↦ hk _ (hm0 i hi), fun i hi ↦ ?_⟩
-    obtain ⟨ho, hp⟩ := hro' i hi
-    exact ⟨ho, fun hpm ↦ hp ((poolMem_congr harr _).mp hpm)⟩
+    obtain ⟨hm0, hg, hro'⟩ := hro r ((hroSub.append htls).append_right _ |>.subset hr)
+    refine ⟨fun i hi ↦ hk _ (hm0 i hi), hg, fun i hi ↦ ?_⟩
+    obtain ⟨ho, hp, hl⟩ := hro' i hi
+    exact ⟨ho, fun hpm ↦ hp ((poolMem_congr harr _).mp hpm), hl⟩
   · -- `Regions`
     rw [hmr]
     unfold Regions

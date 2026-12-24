@@ -1066,16 +1066,26 @@ theorem panicFree (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) (ho
   rw [PanicFree, hp]
   exact ⟨hoff, hap⟩
 
-/-- Regions of data memory apart from the pool and its one worker (not started: no parker word) are none of the
-runtime's or the pool's. -/
+/-- A byte of a region apart from a block, neither wrapping around, is not in the block. -/
+theorem not_inRange_apart {a b : BitVec 64} {n k i : Nat} (h : a.toNat + n ≤ b.toNat ∨ b.toNat + k ≤ a.toNat)
+    (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + k ≤ 2 ^ 64) (hi : i < n) : ¬ InRange b k (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show a.toNat + i < 2 ^ 64 by omega)]
+  have := b.isLt
+  omega
+
+/-- Regions of data memory apart from the pool and its one worker (not started: no parker word), the GOT slots (the
+13 words from `0`) and the live blocks hold no GOT slot and are none of the runtime's, the pool's or a live block's. -/
 theorem rodataSafe (rs : List (BitVec 64 × Nat))
     (h : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ 0x4000 ∨ 0x4000 + 640 ≤ r.1.toNat) ∧
-      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat)) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
+      (r.1.toNat + r.2 ≤ 0x5000 ∨ 0x5000 + 24 ≤ r.1.toNat) ∧ (r.1.toNat + r.2 ≤ 0 ∨ 104 ≤ r.1.toNat) ∧
+      ∀ b ∈ σ.live, (r.1.toNat + r.2 ≤ b.1.toNat ∨ b.1.toNat + b.2 ≤ r.1.toNat) ∧ b.1.toNat + b.2 ≤ 2 ^ 64) (hm : ∀ r ∈ rs, Mapped dm r.1 r.2) :
     RodataSafe σ 0x4000 0x5000 1 dm rs := by
   intro r hr
-  refine ⟨hm r hr, fun i hi ↦ ?_⟩
-  obtain ⟨hno, hp, hw⟩ := h r hr
-  refine ⟨fun h ↦ h, ?_⟩
+  obtain ⟨hno, hp, hw, hg, hl⟩ := h r hr
+  refine ⟨hm r hr, gotApart_at gotAddr_dm hno (by decide) (by omega), fun i hi ↦ ?_⟩
+  refine ⟨fun h ↦ h, ?_, fun b hb ↦ not_inRange_apart (hl b hb).1 hno (hl b hb).2 hi⟩
   rintro (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
   · simp only [InRange, poolBytes] at hq; bv_omega
   · simp only [InRange, workerBytes] at hq; bv_omega

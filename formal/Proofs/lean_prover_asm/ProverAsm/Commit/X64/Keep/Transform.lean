@@ -243,6 +243,20 @@ theorem Prot.not_own {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell :
   · exact not_new_of h.1 h.2.1 (.inr h1)
   · exact h.2.2 (blocks_regions h1)
 
+/-- A protected byte in no block live at the start is in no block live after the dispatches since the start: a
+block handed out since was the runtime's, unmapped or a scratch's line then (`DispatchRt`). -/
+theorem Prot.not_live {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {lines : Nat → BitVec 64 × Nat} {m0 d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    {p : BitVec 64} (h : Prot σ0 T sc m0 p) (h0 : ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 p) :
+    ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p := fun b hb hin => by
+  by_cases hold : b ∈ σ0.live
+  · exact h0 b hold hin
+  rcases hrt.2.2.2.2.2.1 b hb hold p hin with (h1 | h1 | ⟨j, hj, h1⟩) | ⟨r, hr, -⟩
+  · exact h.1 h1
+  · exact not_new_of h.1 h.2.1 (.inr h1)
+  · exact h.2.2 ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
+  · exact absurd hr List.not_mem_nil
+
 /-- A protected byte is in no worker's scratch after the dispatches since the start. -/
 theorem Prot.not_scratch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {lines : Nat → BitVec 64 × Nat} {m0 d : MachineData} (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
@@ -329,7 +343,7 @@ theorem prot_panic (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     (hp : InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 p) : Prot σ0 T sc m0 p := by
   obtain ⟨-, -, -, -, hPR, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, hRO, -⟩ := h
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hPF.1.1 hp
-  exact ⟨((hRO _ (List.mem_append_right _ List.mem_cons_self)).2 i hi).1,
+  exact ⟨((hRO _ (List.mem_append_right _ List.mem_cons_self)).2.2 i hi).1,
     (ProverX64V3Clmul.Runtime.PoolAt.noPanic hPR.2.1.pool).1 i hi,
     fun ⟨r, hr, hin⟩ => hPF.2 _ ⟨_, List.mem_singleton_self _, hp⟩ ⟨r, List.mem_append_right _ hr, hin⟩⟩
 
@@ -699,14 +713,16 @@ theorem call_regions (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
         rw [List.map_append]
         exact List.mem_append_right _ hr
       have hro := hRO r (List.mem_append_left _ (List.mem_append_left _ hc))
-      refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
+      refine ⟨fun i hi => hk _ (hro.1 i hi), hro.2.1, fun i hi => ?_⟩
       have hp := ((rTab r hr).2.2 _ (inRange_add _ hi)).1
-      exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
+      have hb := hro.2.2 i hi
+      exact ⟨hp.not_own hrt, fun hpm => hb.2.1 (hrt.2.2.2.1 _ hpm), hp.not_live hrt hb.2.2⟩
     · obtain rfl := List.mem_singleton.mp hr
       have hro := hRO _ (List.mem_append_right _ List.mem_cons_self)
-      refine ⟨fun i hi => hk _ (hro.1 i hi), fun i hi => ?_⟩
+      refine ⟨fun i hi => hk _ (hro.1 i hi), hro.2.1, fun i hi => ?_⟩
       have hp := prot_panic (msg := msg) h (inRange_add _ hi)
-      exact ⟨hp.not_own hrt, fun hpm => (hro.2 i hi).2 (hrt.2.2.2.1 _ hpm)⟩
+      have hb := hro.2.2 i hi
+      exact ⟨hp.not_own hrt, fun hpm => hb.2.1 (hrt.2.2.2.1 _ hpm), hp.not_live hrt hb.2.2⟩
   · -- the bytes a dispatch reads: the start's, protected, so apart from the regions and the new lines
     have hFF := h.2.2.1
     have hsh := hFF.sharedApart

@@ -576,13 +576,16 @@ theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
   · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
   · rw [addr_gpt]; exact mapped_of h_gpt 56 (by decide)
 
-/-- No byte of the read-only data is the runtime's or the pool's. -/
+/-- No byte of the read-only data is a GOT slot (the 13 words from `0`), the runtime's, the pool's or in the live block
+(at `0x212000`, above it). -/
 theorem rodataB : RodataSafe σB 0x4000 0x5000 1 dmB roB := by
   intro r hr
-  refine ⟨mappedRoB r hr, fun i hi ↦ ?_⟩
   obtain ⟨hw, hb⟩ := ro_bound r hr
+  refine ⟨mappedRoB r hr, gotApart_at gotAddr_B hw (by decide) (Or.inl (by omega)), fun i hi ↦ ?_⟩
   have hq : (r.1 + BitVec.ofNat 64 i).toNat = r.1.toNat + i := toNat_off rfl i (by omega)
-  exact ⟨fun h ↦ h, notPoolB (by omega)⟩
+  refine ⟨fun h ↦ h, notPoolB (by omega), fun b hb' ↦ ?_⟩
+  rw [List.mem_singleton.mp hb']
+  exact notIn (A := 0x212000) rfl (by decide) (by omega)
 
 /-! ## The read-only data and the vtables -/
 

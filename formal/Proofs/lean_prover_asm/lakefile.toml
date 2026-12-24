@@ -185,6 +185,17 @@ name = "dump-tables"
 root = "DumpTables"
 srcDir = "cli"
 
+# The linked-ELF check of the x86-64 prover pin (`run/link-prover.sh` links it), and the placement of its ingested
+# functions (`ProverAsm.Placement`, `ProverAsm.LinkedX64`). Not default targets: they import every ingested function.
+[[lean_exe]]
+name = "check-linked-elf-prover-x64"
+root = "CheckLinkedElfProverX64"
+srcDir = "cli"
+
+[[lean_lib]]
+name = "ProverAsmPlacement"
+roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.Relro", "ProverAsm.EntryChain"]
+
 # The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
 [[lean_exe]]
 name = "check-transcript-kat"
@@ -486,7 +497,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",

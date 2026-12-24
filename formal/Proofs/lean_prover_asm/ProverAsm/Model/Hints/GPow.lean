@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Model.Hints.Index
+public import Bridge.ProverAsm.Statement.Hints
 public import ProverAsm.Model.Hints.ByG
 
 /-!
@@ -36,9 +37,6 @@ open LeanVM.Parameters
 
 /-! ## Constants -/
 
-/-- `STRIDE`: the spacing of the coarse index and the forward strides. -/
-def stride : Nat := 64
-
 /-- `MAX_INDEX`: the exponents the table can cover, `2^MAX_LOG_BYTECODE`. -/
 def maxIndex : Nat := 2 ^ 30
 
@@ -50,50 +48,8 @@ def log2CeilUsize (n : Nat) : Nat := if n ≤ 1 then 0 else Nat.log2 (n - 1) + 1
 
 /-! ## `GPow` -/
 
-/-- `GPow`: the strides `g^(64·j)`, the powers `g^0` to `g^63`, the announced exponents and the
-multiples of `64` covered, each by its power. -/
-structure GPow where
-  strides : Array K
-  first : Array K
-  index : Index
-  coarse : Index
-
-/-- `GPow::pow`: `g^k`, one product. -/
-def GPow.pow (t : GPow) (k : Nat) : K := t.strides[k / stride]! * t.first[k % stride]!
-
 /-- `GPow::covers`: whether `g^k` is covered. -/
 def GPow.covers (t : GPow) (k : Nat) : Bool := k / stride < t.strides.size
-
-/-- `GPow::extend`'s loop, `n` more strides: push `g^(64·j)` and index it in `coarse`. -/
-def GPow.extendLoop (step : K) : Nat → GPow → GPow
-  | 0, t => t
-  | n + 1, t =>
-    let j := t.strides.size
-    let p := t.strides[j - 1]! * step
-    GPow.extendLoop step n
-      { t with strides := t.strides.push p, coarse := t.coarse.insert p (j * stride) }
-
-/-- `GPow::extend`: the strides up to `upto / 64`, by the step `g^64` (`g_pow(STRIDE)`). -/
-def GPow.extend (t : GPow) (upto : Nat) : GPow :=
-  GPow.extendLoop (g ^ stride) (upto / stride + 1 - t.strides.size) t
-
-/-- `GPow::grow_to`: cover index `upto`. -/
-def GPow.growTo (t : GPow) (upto : Nat) : GPow :=
-  if t.strides.size ≤ upto / stride then t.extend upto else t
-
-/-- `GPow::new`: seeded with `g^0 = 1` in `coarse`, grown to cover `upto`, nothing announced. -/
-def GPow.new (upto : Nat) : GPow :=
-  GPow.growTo ⟨#[1], Array.ofFn (fun i : Fin stride ↦ g ^ i.val), Index.new,
-    Index.new.insert 1 0⟩ upto
-
-/-- `GPow::note`: announce `k`, covering it first. -/
-def GPow.note (t : GPow) (k : Nat) : GPow :=
-  let t := t.growTo k
-  let x := t.pow k
-  if (t.index.find x).isNone then { t with index := t.index.insert x k } else t
-
-/-- `GPow::dense`: every exponent up to `upto` announced. -/
-def GPow.dense (upto : Nat) : GPow := (List.range (upto + 1)).foldl GPow.note (GPow.new upto)
 
 /-- `GPow::lookup`: the exponent of `x`, if announced. -/
 def GPow.lookup (t : GPow) (x : K) : Option Nat := t.index.find x

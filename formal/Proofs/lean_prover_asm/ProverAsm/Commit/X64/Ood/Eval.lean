@@ -494,9 +494,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
         · exact List.mem_append_right _ hr
       · rw [List.mem_singleton.mp hr]
         exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
-    obtain ⟨hm0, hown⟩ := hro r hr0
-    exact ⟨fun i hi => hk _ (hm0 i hi), fun i hi => ⟨hnotOwn _ (hm0 i hi) (hown i hi).1,
-      fun hp => (hown i hi).2 (hD.2.2.2.1 _ hp)⟩⟩
+    exact ProverAsm.Statement.RodataSafe.of_dispatchRt hro hD hk hready.2.2.2.1 r hr0
   · -- the regions
     rw [hmr]
     refine ⟨fun r hr => ?_, ?_⟩
@@ -549,7 +547,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
             vtR ++ [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), rcR] ++
             ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] :=
           List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
-        exact hheap _ hZ ((hro _ hr0).1 i hi) ((hro _ hr0).2 i hi).1
+        exact hheap _ hZ ((hro _ hr0).1 i hi) ((hro _ hr0).2.2 i hi).1
       · exact hpf.2 q hp ⟨r', List.mem_append_left _ (List.mem_append_left _ (hkrA hr')), hin'⟩
     · exact hpf.2 q hp ⟨r, List.mem_append_right _ hr, hin⟩
   · -- what a dispatch reads

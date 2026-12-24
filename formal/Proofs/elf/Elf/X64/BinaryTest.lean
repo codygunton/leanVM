@@ -10,7 +10,8 @@ Constructs a minimal synthetic x86-64 `ET_EXEC` ELF64 binary (`ByteArray`) conta
 function (`leaq ro_tbl(%rip), %rax; retq`) and one 8-byte `.rodata` table, proves
 `verifyX64Elf = .ok ()` in the Lean kernel (`decide +kernel`, with no extra axioms), instantiates
 `verifyX64Elf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
-opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
+opcode injection, writable `.rodata`, executable `PT_GNU_STACK`, and a static that overlaps another
+section.
 -/
 
 namespace NativeRustcX64.BinaryTest
@@ -143,6 +144,32 @@ theorem miniElf_rejects_exec_stack :
 /-- Negative kernel test: absent `PT_GNU_STACK` (`PT_NULL = 0`) is rejected. -/
 theorem miniElf_rejects_missing_gnu_stack :
     (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackType := 0)) miniLay).isOk = false := by
+  decide +kernel
+
+/-- `miniSpec` with a relocated table `rt` of 8 bytes and the statics `ds`. -/
+private def staticSpec (ds : List (Label × List RelroItem)) : X64ElfSpec :=
+  { miniSpec with relroSecs := [("rt", [.bytes (List.replicate 8 0)])], dataSecs := ds }
+
+/-- `miniLay` with `rt` at `0x30000` and the statics at `as`. -/
+private def staticLay (as : List Nat) : X64ElfLayout :=
+  { miniLay with relroAddrs := [0x30000], dataAddrs := as }
+
+private def st8 (l : Label) : Label × List RelroItem := (l, [.bytes (List.replicate 8 0)])
+
+/-- The section checks run over the statics: two 8-byte statics clear of each other and of the code,
+`.rodata` and `rt` pass, and a static is rejected that overlaps the code, the `.rodata` table, `rt`
+or another static. -/
+theorem structuralOk_rejects_overlapping_static :
+    (staticLay [0x40000, 0x40008]).structuralOk (staticSpec [st8 "s1", st8 "s2"]) = true ∧
+    (staticLay [0x10104]).structuralOk (staticSpec [st8 "s1"]) = false ∧
+    (staticLay [0x20204]).structuralOk (staticSpec [st8 "s1"]) = false ∧
+    (staticLay [0x30004]).structuralOk (staticSpec [st8 "s1"]) = false ∧
+    (staticLay [0x40000, 0x40004]).structuralOk (staticSpec [st8 "s1", st8 "s2"]) = false := by
+  decide +kernel
+
+/-- A static overlapping the `.rodata` table fails `verifyX64Elf`. -/
+theorem miniElf_rejects_overlapping_static :
+    (verifyX64Elf (staticSpec [st8 "s1"]) miniElf (staticLay [0x20204])).isOk = false := by
   decide +kernel
 
 /-- Negative kernel regression: undocumented `0xF6 /1` (`TEST r/m8, imm8` alias) is rejected. -/

@@ -4,7 +4,8 @@
 # `rodata-contracts.json` marks `clean` has a label its closure reads missing from its lists or an alignment mismatch.
 # The tables' alignments and bytes are the Lean values `dump-tables` prints (`Proofs/lean_prover_asm/cli/DumpTables.lean`,
 # `lake build dump-tables` in the package first, or `DUMP_TABLES=path`); `--check` also fails when a table's bytes or size
-# differ from the assembly's data under its label, and needs the executable.
+# differ from the assembly's data under its label, and needs the executable, and when `constants-lean.py`'s Lean file
+# is stale.
 # Usage, from anywhere: ingest/rodata.sh [--check]
 set -euo pipefail
 
@@ -28,3 +29,4 @@ elif [[ -n ${1:-} ]]; then
   exit 1
 fi
 python3 -B "$here/rodata-closure.py" "$asm" --check "$here/rodata-contracts.json" "${tables[@]}" ${1:+--fail-on-missing}
+[[ -z ${1:-} ]] || python3 -B "$here/constants-lean.py" --check

@@ -4,7 +4,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 
 ## End statements (`Prove.lean`)
 
-- `Theorems placed stackSize`: `ProveCorrect` and `ExecuteCorrect` together, for the hosts that place the pinned functions (`placed`) and the stack bound `stackSize`, both parameters until the ingested code lands.
+- `Theorems S Sw frames` (`StatementX64/Prove.lean`): `ProveCorrect` and `ExecuteCorrect` together, for the hosts that place the pinned functions (`AllPlaced`), with the runtime's contracts at the stack budget `S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. `frames` is a parameter until a proof bounds the entries' frames; the final instance fixes `S` and `Sw` at values `TCB-runtime.md` justifies (`S = 0` would make `RuntimeOk` unsatisfiable).
 - `ProveCorrect`: `leanvm_prover_prove` on an input that spells a valid `x` with a rate below `2^32` returns a status that `ProveOutcome` allows, or stops at an allocation failure's entry.
 - `ExecuteCorrect`: `leanvm_prover_execute` on an input that spells a valid `x` and a buffer of fewer than `2^32` words returns a status that `ExecuteOutcome` allows, or stops at an allocation failure's entry.
 - `ProveOutcome`: the statuses `prove` may return and the output they come with: `OK` with `Input.proof`'s bytes, `BUFFER_TOO_SMALL` with their length, `ALLOC_FAILED`, `INVALID_RATE` exactly for a rate outside `1..4`, `UNCONSTRAINED_READS`, `WITNESS_OUT_OF_RANGE` or `GRIND_FAILED` as the statement's executor and prover fail, a `FAULT_*` as `Input.FaultsWith`; never `BAD_INPUT` or `BAD_PROGRAM`.
@@ -18,12 +18,20 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `Input.FaultsWith`: a status `32..41` whose fault and pc are `Exec.execute`'s (`faultStatus`), or an unwritten read.
 - `faultStatus`: each fault of `Exec.execute` to its `FAULT_*` status, none for an unwritten read or an instruction that does not decode.
 - `status`: the low 32 bits of RAX, the entries' `uint32_t` result.
-- `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place, the runtime's contracts hold (`RuntimeOk`), and the input, output, buffer, stack and runtime's memory are apart, and the hole `[2^62, 2^63)` is unmapped (`HoleUnmapped`, user decision 11).
-- `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
+- `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place (RSP `8` modulo `16`), the runtime's contracts hold (`RuntimeOk`), the input, output, buffer, stack and runtime's memory are apart, and the hole `[2^62, 2^63)` is unmapped (`HoleUnmapped`, user decision 11).
+- `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory, the program's statics (`W`) and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
-- `RuntimeOk`: some runtime, stack budget, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.Contracts` hold and the entry state meets `RtPre`.
+- `RuntimeOk S Sw tb cell off Img`: at the stack budgets `S` and `Sw`, with the dispatcher's thread-local block `tb`, worker-id cell `cell` and `SCRATCH` `@DTPOFF` `off`, some runtime for which `ProverAsm.Runtime.RuntimeContracts` hold, the entry state meets `RtPre`, and `Img` holds of the runtime's state (`StatementX64/Image.lean`'s `ImageApart` and `StaticsOk`).
 - `allocFailureEntries`, `AtAllocFailure`: the allocation error handler's entries, and the machine at one.
 - `proveLabel`, `executeLabel`: the entries' labels.
+
+## The loaded image and the statics (`../StatementX64/Image.lean`, `Hints.lean`)
+
+- `ImageData`: the read-only tables (`proverRodata`) and the relocated tables (`proverRelro`) hold the loaded binary's bytes and words at the entry.
+- `ImageApart`: the image's regions (and the statics', `proverData`) are mapped, not wrapping, apart from the GOT slots, the stack, the output's struct and buffer and the input's areas, none of the runtime's and in no live heap block.
+- `StaticsOk`: each static fresh (`Fresh`: `proverData`'s initial items) or as an earlier call left it (`TopologyAt`, `PoolUninit`/`PoolReady`, `GPowTablesAt`, `DlogBuilt`, `NoPanic`, `IN_TASK` clear), the memory the statics hold apart from the call's objects (`CallObjects`). The end statements take it at the call and give it at a return.
+- `DlogBuilt`, `GPowAt`, `IndexAt`, `SlotAt`, `GPowHdr`, `IndexHdr`: `bounded_dlog`'s `TABLE` once built, the baby table `GPow::dense(2^17 - 1)` (`dlogBaby`) and the giant step `Exec.giant`, in the pinned build's layout.
+- `Index`, `GPow` and their operations (`Hints.lean`): the model of `cpu::hints`' power table, the Rust step by step.
 
 ## Layouts (`Layout.lean`)
 
@@ -43,6 +51,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 ## Runtime (`Runtime.lean`, `Runtime/`)
 
 - `Contracts`: the runtime's contracts together: the C library's memory functions, the allocator, a futex wake, `__tls_get_addr`, `log10`, and the thread pool's setup and dispatch.
+- `RuntimeContracts`: `Contracts` at the budget `S`, `drain`'s at every budget from `S` to the workers' `Sw`, and `Once::call`'s at every budget: what `RuntimeOk` asks.
 - `RtState`, `Runtime`, `LiveApart`, `RtPre`, `RtPost`, `KeepsLive`: the runtime's ghost state, its invariant, and the frame of a call into it.
 - `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.

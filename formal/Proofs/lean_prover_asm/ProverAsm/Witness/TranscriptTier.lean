@@ -963,10 +963,22 @@ theorem grind_pre_of {e : UInt64} (he : e.toNat ≤ 1) :
       exact not_inRegions_of _ hin _ (by decide +kernel) hv,
     fun r hr ↦ by
       rw [List.mem_singleton.mp hr]
-      refine ⟨?_, fun i hi ↦ ⟨fun h ↦ h, vtable_off_pool he i hi⟩⟩
-      show Mapped _ (addrOf grindVtableLabel) (vtableCall + 8)
-      rw [vtable_eq]
-      exact vtMapped,
+      refine ⟨?_, ?_, fun i hi ↦ ⟨fun h ↦ h, vtable_off_pool he i hi, fun b hb hin ↦ ?_⟩⟩
+      · show Mapped _ (addrOf grindVtableLabel) (vtableCall + 8)
+        rw [vtable_eq]
+        exact vtMapped
+      · show GotApart (addrOf grindVtableLabel) (vtableCall + 8)
+        rw [vtable_eq]
+        exact gotApart_below (by decide)
+      · -- The vtable at `0x1500` is below every live block of `σG e`.
+        dsimp only at hin hi
+        rw [vtable_eq] at hin
+        have hi' : i < 48 := hi
+        rcases mem_σG hb with rfl | rfl | ⟨j, hj, rfl⟩
+        · simp only [InRange, poolA, poolBytes] at hin; bv_omega
+        · simp only [InRange, wpA, workerBytes] at hin; bv_omega
+        · obtain rfl | rfl : j = 0 ∨ j = 1 := by omega
+          all_goals simp only [InRange, threadBytes] at hin; bv_omega,
     fun q hq ↦ ⟨fun hf ↦ ?_, fun h ↦ h⟩⟩
   rw [hforb] at hf
   have hf := inRegions_scW (by omega) hf
