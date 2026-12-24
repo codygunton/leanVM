@@ -94,6 +94,19 @@ def ProveState [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVe
     GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
     (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
 
+/-- **`ProveState` before the pool's setup**: `POOL` not initialized, with what `PoolInitSpec` asks
+beyond `RtPre` (`TOPOLOGY` with `T` threads, no thread panicked, `POOL`'s 16 bytes data memory, not
+wrapping, off the scratch stack and the return address, apart from the GOT slots), in place of
+`PoolReady`. `cpu::prove`'s first call that dispatches (`execute_with`) leaves `ProveState`. -/
+def ProveStateUninit [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb : BitVec 64)
+    (sc : Scratches) (m : MachineData) : Prop :=
+  sc.tbs 0 = tb ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+    Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+    (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧ GotApart (addrOf poolLabel) 16 ∧
+    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
+    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
+
 /-- **`prove_execution`'s environment** at its entry `m`: `ProveFrame` and `ProveState`. -/
 def ProveEnv [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (m : MachineData) : Prop :=
