@@ -32,6 +32,7 @@ result), 30 `main_frame`. The cuts:
 - `fmt` (72): after `format_inner`, the fault `Witness` (tag `5`) at `1488`;
 - `errNew` (77, `.LBB475_10`): `ExecError::new(res + 8, program, 0, &fault)` (79);
 - `errRet` (80): after it, `-2` at the result, then the return (`.LBB475_541`, 3023);
+- `ret` (3023, `.LBB475_541`): the epilogue and `ret`, the join of every exit;
 - `ok` (82, `.LBB475_11`): no stream given twice: part P1.
 -/
 
@@ -187,6 +188,17 @@ def ok : Cut2 where
   labels := baseLabels
   ro := baseRo
   dirty := [(0, 0, frameSize)]
+
+/-- `.LBB475_541` (3023): the return, every exit's join. RSP 8 into the frame; the result and the
+`Vec` among the dirty ranges. -/
+def ret : Cut2 where
+  i := 3023
+  rs := baseRs
+  regs := [(.rsp, .ptr 0 8)]
+  words := frameWords ++ gotWs
+  labels := baseLabels
+  ro := baseRo
+  dirty := [(0, 0, frameSize), (1, 0, 296), (4, 0, 24)]
 
 /-- P0's cuts: the cuts above, the dead `slice_index_fail` (2790) and the return (3023). -/
 def cuts0 : List Nat := [35, 52, 59, 72, 77, 80, 82, 2790, 3023]
