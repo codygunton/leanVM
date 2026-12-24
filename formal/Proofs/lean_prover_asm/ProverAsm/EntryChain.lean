@@ -348,7 +348,7 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
       (∀ p, own' p → own p ∨ (m0.dmem.get? p).isNone) ∧
       (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
       ∀ p, Lv' p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone := by
-  obtain ⟨σ', M', hrt, hsafe, hstat, hMsafe, hown, hM, hlive, hgap⟩ := hl
+  obtain ⟨σ', M', hrt, hsafe, hstat, hMsafe, hown, hM, hlive, htlsl, hgap⟩ := hl
   have hnown : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ σ'.own p := fun p hp ho ↦
     hobj p hp (by rcases hown p ho with h | h; exacts [.inl h, .inr (.inl h)])
   have hnM : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ M' p := fun p hp hm ↦
@@ -374,7 +374,8 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
         · exact .inr (.inr (.inr (.inl hp))))),
       hnM, hMsafe, fun b hb p hp ↦ ⟨b, hb, hp⟩, fun p hp ⟨b, hb, hpb⟩ ↦ hobj p (.inr (.inr (.inr hp))) (by
         rcases hlive b hb p hpb with h | h | h
-        exacts [.inr (.inr (.inr (.inr (.inr (.inr h))))), .inl h, .inr (.inl h)])⟩,
+        exacts [.inr (.inr (.inr (.inr (.inr (.inr h))))), .inl h, .inr (.inl h)]),
+        fun p hp ⟨b, hb, hpb⟩ ↦ htlsl b hb p hpb hp⟩,
       fun p hp ↦ ⟨(hR p hp).1, (hR p hp).2.1, (hR p hp).2.2, hnown p (.inl hp)⟩,
       fun p hp ↦ ⟨(hO p hp).1, (hO p hp).2, hnown p (.inr (.inl hp))⟩,
       fun p hp ↦ ⟨hB p hp, hnown p (.inr (.inr (.inl hp)))⟩,

@@ -76,14 +76,14 @@ def tlsIndexSyms : List Label := [
     "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors4list5DTORS@TLSLD"]
 
 /-- **The loaded binary's bytes** at the call: the read-only tables hold their bytes and the relocated
-tables their words (`.rodata`, `.data.rel.ro`), as the loader maps them, and each local-dynamic
-`tls_index` is in place (`TlsIndexAt`, the statement's one, which `OodPre` and `MleEvalParPre` take). -/
+tables their words (`.rodata`, `.data.rel.ro`), as the loader maps them. The local-dynamic `tls_index`
+words' offset word is the loader's (`LoaderTls`, user decision 20 (a)), not part of this. -/
 def ImageData [Kraken.Labels] (m : MachineData) : Prop :=
-  (∀ t ∈ proverRodata, TableDataAt m.dmem t) ∧ (∀ t ∈ proverRelro, RelroAt m.dmem t) ∧
-    ∀ l ∈ tlsIndexSyms, TlsIndexAt m.dmem (addrOf l)
+  (∀ t ∈ proverRodata, TableDataAt m.dmem t) ∧ ∀ t ∈ proverRelro, RelroAt m.dmem t
 
-/-- The image's regions: the `tls_index` words, the read-only tables, the relocated tables and the
-statics (`proverData`). -/
+/-- The image's regions: the `tls_index` words (16 read-only bytes per label: the loader's on the
+assembly-level host, chosen witnesses on a linked ELF, where the linker relaxes the accesses), the
+read-only tables, the relocated tables and the statics (`proverData`). -/
 def imageRegions [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tlsIndexRegions (tlsIndexSyms.map addrOf) ++ tableRegions proverRodata ++ relroRegions proverRelro ++
     relroRegions proverData
@@ -173,6 +173,13 @@ def DlogBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop 
 
 /-! ## The statics' state -/
 
+/-- **The dispatcher's thread-local cells**, with its block of thread-local storage at `tb`, its
+`WORKER_ID` at `cell` and the NTT's `SCRATCH` at `@DTPOFF` `off`: `SCRATCH`'s cell, `WORKER_ID`'s word,
+`IN_TASK`'s byte and `RandomState`'s `KEYS`. -/
+abbrev TlsCells [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
+  InRange (scratchCell tb off) scratchCellBytes p ∨ InRange cell 8 p ∨
+    InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRange (keysCell tb) keysBytes p
+
 /-- A static as the image holds it: its start-of-program items (`proverData`: bytes, `.bss` zeros, or
 relocated words). -/
 def Fresh [Kraken.Labels] (d : DataMem) (l : Label) : Prop :=
@@ -212,8 +219,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     NoPanic d ∧
     ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     Mapped d (keysCell tb) keysBytes ∧ NoWrap (keysCell tb) keysBytes ∧
-    ∀ p, InRange (scratchCell tb off) scratchCellBytes p ∨ InRange cell 8 p ∨
-      InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRange (keysCell tb) keysBytes p → M p
+    ∀ p, TlsCells tb cell off p → M p
 
 /-- **The memory of the program's statics** that a call may write, the statics holding `M`: the statics
 themselves (`proverData`'s regions: `TOPOLOGY`, `POOL`, `TABLES`, `bounded_dlog`'s `TABLE`, …) and the
@@ -236,21 +242,25 @@ def StaticsMemSafe [Kraken.Labels] (σ : RtState) (M : BitVec 64 → Prop) : Pro
 entry state `m`, for a call with `stackSize` bytes of stack, the input's areas `R` and a buffer of `cap`
 units of `unit` bytes at `buf`: the image at the call (`ImageApart`), the statics as `StaticsOk` with
 their memory in `M`, `M` apart from the call's objects and the program's (`StaticsMemSafe`), and the live
-heap blocks' bytes within `Lv`, apart from the stack. -/
+heap blocks' bytes within `Lv`, apart from the stack and from the dispatcher's thread-local cells
+(`TlsCells`). The last is an entry-state premise, not a callee's contract: the main thread's static
+thread-local storage is the dynamic loader's block, set up before the program runs, never a block the
+runtime hands out. -/
 def EntryImg [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (M Lv : BitVec 64 → Prop)
     (stackSize unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (σ : RtState)
     (m : MachineData) : Prop :=
   ImageApart σ m stackSize unit R buf cap ∧ StaticsOk σ tb cell off M m.dmem ∧
     (∀ p, CallObjects m stackSize unit R buf cap p → ¬ M p) ∧ StaticsMemSafe σ M ∧
     (∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p → Lv p) ∧
-    ∀ p, InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p → ¬ Lv p
+    (∀ p, InRange (rspOf m - BitVec.ofNat 64 stackSize) (stackSize + 8) p → ¬ Lv p) ∧
+    ∀ p, TlsCells tb cell off p → ¬ Lv p
 
 /-- **The state a return leaves for the next call**, from the entry state `m0` at which the runtime owned
 `own`, the statics held `M` and the live heap blocks' bytes were within `Lv`: for some runtime state `σ'` and statics' memory `M'`, the runtime's state is
 in memory (`RtAt`), the image safe from it (`ImageSafe`), the statics as `StaticsOk` with their memory in
 `M'`, the program's (`StaticsMemSafe`), and the runtime and the statics hold no byte that the caller held at `m0`: each byte of `σ'.own` and
 of `M'` was the runtime's, the statics' (for `M'`), or unmapped at `m0`; each byte of a live block was
-in `Lv`, the runtime's, or unmapped at `m0`; and the hole is still unmapped
+in `Lv`, the runtime's, or unmapped at `m0`, and none is a thread-local cell (`TlsCells`); and the hole is still unmapped
 (`HoleUnmapped`). A next call whose objects avoid those bytes and the image, and whose state keeps the hole
 as the return left it, meets `EntryImg`, `RuntimeOk` and `EntryPre`'s `HoleUnmapped`
 (`ProverAsm.Statement.X64.entryPre_of_left`). -/
@@ -260,6 +270,7 @@ def LeftForNext [Kraken.Labels] (rt : Runtime) (tb cell : BitVec 64) (off : Nat)
     (∀ p, σ'.own p → own p ∨ (m0.dmem.get? p).isNone) ∧
     (∀ p, M' p → M p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
     (∀ b ∈ σ'.live, ∀ p, InRange b.1 b.2 p → Lv p ∨ own p ∨ (m0.dmem.get? p).isNone) ∧
+    (∀ b ∈ σ'.live, ∀ p, InRange b.1 b.2 p → ¬ TlsCells tb cell off p) ∧
     HoleUnmapped d
 end
 
