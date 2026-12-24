@@ -132,10 +132,11 @@ namespace PlanEnv
 
 variable (e : PlanEnv)
 
-/-- The captures' words the closure reads, with their values (the environment's word apart). -/
+/-- The words the closure reads, with their values: the environment's word (the captures'
+address), then the captures'. -/
 def words : List (BitVec 64 × Nat) :=
-  [(e.cap, e.outp.toNat), (e.outp, e.slots.toNat), (e.cap + 8#64, e.lp.toNat), (e.lp, e.vec.toNat),
-    (e.vec + 8#64, e.lists.toNat), (e.vec + 16#64, e.n)]
+  [(e.env, e.cap.toNat), (e.cap, e.outp.toNat), (e.outp, e.slots.toNat), (e.cap + 8#64, e.lp.toNat),
+    (e.lp, e.vec.toNat), (e.vec + 8#64, e.lists.toNat), (e.vec + 16#64, e.n)]
 
 /-- Task `t`'s slot: 56 bytes. -/
 def slot (t : Nat) : BitVec 64 := e.slots + BitVec.ofNat 64 (56 * t)
@@ -226,22 +227,25 @@ def planConstRegions [Kraken.Labels] : List Region :=
     ((Kraken.label! ".LCPI273_0").toBitVec, 16)]
 
 /-- **The closure's precondition** on the tasks `[start, stop)` (RSI, RDX), `stop` at most the
-tasks, with `S` bytes of stack: the runtime's; RDI the environment holding the captures' address;
-the captures' words; the lists `ls` (`ListsAt`), their hints fewer than `2^32`; the tasks' slots
+tasks, with `S` bytes of stack: the runtime's; RDI the environment; the words (`PlanEnv.words`: the
+environment's, holding the captures' address, and the captures'), off the stack and the runtime's
+memory (the closure pushes before it reads RDI's word); the lists `ls` (`ListsAt`), their hints
+fewer than `2^32`; the tasks' slots
 data memory, apart from the words, what the closure reads and the stack, none of them the
-runtime's or a GOT slot's; what it reads apart from the stack and not the runtime's. -/
+runtime's or a GOT slot's; what it reads apart from the stack, not the runtime's and data memory. -/
 def PlanClaimPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : PlanEnv)
     (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) (start stop : Nat) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     reg m .rdi = e.env ∧ (reg m .rsi).toNat = start ∧ (reg m .rdx).toNat = stop ∧
-    stop ≤ e.tasks ∧ WordAt m.dmem e.env 8 e.cap.toNat ∧
+    stop ≤ e.tasks ∧
     (∀ w ∈ e.words, WordAt m.dmem w.1 8 w.2 ∧ NoWrap w.1 8) ∧
     ListsAt m.dmem e ls hp ∧ (ls.flatMap (·.1)).length < 2 ^ 32 ∧ PlanConsts m.dmem ∧
     Disjoint planConstRegions ∧ NotOwned σ planConstRegions ∧
     (∀ p, InRegions planConstRegions p → ¬ e.Slots start stop p ∧ ¬ scratchRet m S p) ∧
     Mapped m.dmem (e.slot start) (56 * (stop - start)) ∧ NoWrap (e.slot start) (56 * (stop - start)) ∧
     GotApart (e.slot start) (56 * (stop - start)) ∧
+    (∀ p, PlanReads m.dmem e ls hp p → (m.dmem.get? p).isSome) ∧
     ∀ p, e.Slots start stop p ∨ PlanReads m.dmem e ls hp p ∨ (∃ w ∈ e.words, InRange w.1 8 p) →
       ¬ σ.own p ∧ ¬ scratchRet m S p ∧
         (e.Slots start stop p → ¬ PlanReads m.dmem e ls hp p ∧ ¬ ∃ w ∈ e.words, InRange w.1 8 p)
