@@ -287,9 +287,7 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
 entry of `allocFailureEntries` may end it (`ReserveSpecAlloc`), and `drain` (`DrainSpec`, as the
 runtime's `Contracts` state it; a window's job takes its race-free route, `grindJob`). `off` is the
 workers' `SCRATCH` `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch).
-`DrainSpec` lets `drain` reach any stop entry; until decision 14(c) states the pool's contracts with
-`SpecOrAlloc`, the proof of `GrindSpec` also takes that `drain` reaches no stop entry outside
-`allocFailureEntries` (`ProverAsm.Runtime.DrainStopsAlloc`, a named hypothesis). -/
+`DrainSpec` lets `drain` reach any stop entry. -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
     PltJmp "__tls_get_addr" ∧ FutexWakeSpec S ∧ DrainSpec rt S cell off ∧ ReserveSpecAlloc rt S
