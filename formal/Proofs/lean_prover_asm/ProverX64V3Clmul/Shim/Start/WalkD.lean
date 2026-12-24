@@ -490,6 +490,195 @@ theorem stepD0 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
       show BinOp.apply .add .W64 (g 103) (BitVec.ofNat 64 88) = _
       rw [g103 hg hne, add_ofNat]
 
+
+/-- `88 (i + 1)` against `88 n`: the last record exactly when equal. -/
+theorem ev_last (h : SHyp c) {env : Env} {i : Nat} (hi : i < c.A.hints.length)
+    (h141 : env.vars 141 = BitVec.ofNat 64 (88 * i))
+    (h142 : env.vars 142 = BitVec.ofNat 64 (88 * c.A.hints.length)) :
+    (SBool.cmp .eq .W64 (.var 142) (.bin .add .W64 (.lit 88) (.var 141))).eval env =
+      decide (i + 1 = c.A.hints.length) := by
+  have hlt := hints_lt h
+  rw [ev_eqW64]
+  show decide (env.vars 142 = BinOp.apply .add .W64 (BitVec.ofNat 64 88) (env.vars 141)) = _
+  rw [h141, h142, add_ofNat, decide_eq_decide, ofNat_inj (by omega) (by omega)]
+  omega
+
+/-- **`d73`'s walk** at record `i`: its `pc` past the instructions or below the last, to `errOps`;
+else, counted, on to record `i + 1` or past the last to `e65`. -/
+theorem stepD73 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {i : Nat}
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s)
+    (kL : ∀ g s, AtS c d73 (PD73 c (i + 1)) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c d73 (PD73 c i) g s → Eventually (step1 Host.exe) Q s := by
+  intro g s hA
+  have hrs : d73.rs.take 6 = baseRs := rfl
+  obtain ⟨hJ, hi1, hi, lists, hle, hchk, h140, h141, h142, h143, h147⟩ := hA.p
+  have hJ0 := hJ
+  obtain ⟨prog, hmp, hplen, hb⟩ := prog_len hJ
+  obtain ⟨-, -, -, -, -, -, hg, -, -, -, hpl⟩ := hJ
+  have hb0 : (d73.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+  have hm0 : Match (d73.envAt c.k g s.data) (withPL d73) s.data :=
+    (hA.m.withKnownBytes fun i hi ↦ by rw [hb0]; exact (hpl i hi).1).withKnownBytes
+      fun i hi ↦ by rw [hb0]; exact (hpl i hi).2
+  have hlt := hints_lt h
+  have hne : c.A.hints ≠ [] := fun h0 ↦ by rw [h0] at hi; exact Nat.not_lt_zero _ hi
+  have hb6 : (d73.envAt c.k g s.data).base 6 = BitVec.ofNat 64 (c.pH + 88 * i) :=
+    (Env.base_eq (n := 8) (b := g 147) rfl).trans h147
+  have hload := rec_load h hb hi hb6
+  have hult := ev_pc_len h hJ0 hi hload
+  have hprev : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 143)).eval (d73.envAt c.k g s.data) =
+      decide (pcOf (c.A.hints.getD i []) < pcOf (c.A.hints.getD (i - 1) [])) := by
+    rw [ev_ult, show (Sym.load 6 0 8).eval (d73.envAt c.k g s.data) =
+        (d73.envAt c.k g s.data).load 6 0 8 from rfl,
+      show (Sym.var 143).eval (d73.envAt c.k g s.data) = g 143 from rfl, hload, h143,
+      ult_ofNat (hpc_lt h hi) (hpc_lt h (by omega))]
+  have hlast := ev_last h (env := d73.envAt c.k g s.data) hi h141 h142
+  -- The model's step at record `i`.
+  have hdrop : c.A.hints.drop i = c.A.hints[i] :: c.A.hints.drop (i + 1) := List.drop_eq_getElem_cons hi
+  have hpci := pcOf_getD (c := c) hi
+  have hbad : ∀ (hb : c.A.instructions.length ≤ pcOf (c.A.hints.getD i []) ∨
+      pcOf (c.A.hints.getD i []) < pcOf (c.A.hints.getD (i - 1) [])),
+      Leads (start c.hd c.ct) [true, true] (fail badInput) := fun hb ↦ by
+    refine leads_pcs_err h hmp ?_
+    show checkPcs prog.length c.A.hints none 0 = _
+    rw [hplen, hchk, hdrop, checkPcs_err]
+    rw [← hpci]
+    rcases hb with hb | hb
+    · exact .inl hb
+    · exact .inr (by simp only [Option.elim]; exact decide_eq_true hb)
+  -- The count past record `i`.
+  have hcnt : ∀ σs : List (Nat × Sym), sv σs 140 = .bin .add .W64 (.un (.zext .W8) .W32
+      (.bin .merge .W8 (.var 143) (.ite (SBool.cmp .eq .W64 (.load 6 0 8) (.var 143)).not
+        (.lit 1) (.lit 0)))) (.var 140) →
+      gOf σs (d73.envAt c.k g s.data) 140 = BitVec.ofNat 64 (lists +
+        if some (pcOf (c.A.hints.getD (i - 1) [])) = some (pcOf (c.A.hints.getD i [])) then 0 else 1) :=
+    fun σs hs ↦ by
+      show (sv σs 140).eval _ = _
+      rw [hs]
+      show BinOp.apply .add .W64 ((Sym.un (.zext .W8) .W32 _).eval _) (g 140) = _
+      rw [zext_bit, ev_not, ev_eqW64, h140,
+        show (Sym.load 6 0 8).eval (d73.envAt c.k g s.data) = (d73.envAt c.k g s.data).load 6 0 8
+          from rfl, show (Sym.var 143).eval (d73.envAt c.k g s.data) = g 143 from rfl, hload, h143]
+      simp only [ofNat_inj (hpc_lt h hi) (hpc_lt h (show i - 1 < c.A.hints.length by omega)),
+        Option.some.injEq]
+      generalize pcOf (c.A.hints.getD i []) = x
+      generalize pcOf (c.A.hints.getD (i - 1) []) = y
+      by_cases he : y = x
+      · subst he
+        simp only [decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        rw [show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl, add_ofNat, Nat.add_comm]
+      · have h1 : (x = y) = False := propext ⟨fun e ↦ he e.symm, False.elim⟩
+        have h2 : (y = x) = False := propext ⟨he, False.elim⟩
+        simp only [h1, h2, decide_false, Bool.not_false, ↓reduceIte]
+        rw [show (1#64 : BitVec 64) = BitVec.ofNat 64 1 from rfl, add_ofNat, Nat.add_comm]
+  refine walk_then hp wD73 hA.wf ⟨trivial, trivial, trivial, trivial, trivial⟩ hA.pc hm0
+    ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_,
+      fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- Past the instructions.
+    have e : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 35)).not.eval (d73.envAt c.k g s.data) = true :=
+      hc.1
+    rw [ev_not, hult] at e
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not, Nat.not_lt] at e
+    exact kO _ s1 (to_errOps h hrs hA hb hm hpc (σs := σOf errOps wD73.S0) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (hbad (.inl e))
+      (by show ((sv (σOf errOps wD73.S0) 29).eval _).toNat = _
+          rw [show sv (σOf errOps wD73.S0) 29 = .lit 1 by decide +kernel]; rfl) (by decide))
+  · -- Below the last.
+    have e : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 143)).eval (d73.envAt c.k g s.data) = true := hc.1
+    rw [hprev, decide_eq_true_iff] at e
+    exact kO _ s1 (to_errOps h hrs hA hb hm hpc (σs := σOf errOps wD73.S1) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (hbad (.inr e))
+      (by show ((sv (σOf errOps wD73.S1) 29).eval _).toNat = _
+          rw [show sv (σOf errOps wD73.S1) 29 = .lit 1 by decide +kernel]; rfl) (by decide))
+  · -- On to record `i + 1`.
+    have e1 : (SBool.cmp .eq .W64 (.var 142) (.bin .add .W64 (.lit 88) (.var 141))).not.eval
+        (d73.envAt c.k g s.data) = true := hc.1
+    have e2 : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 143)).eval (d73.envAt c.k g s.data) = false :=
+      hc.2.1
+    have e3 : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 35)).not.eval (d73.envAt c.k g s.data) = false :=
+      hc.2.2.1
+    rw [ev_not, hlast] at e1
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at e1
+    rw [hprev, decide_eq_false_iff_not] at e2
+    rw [ev_not, hult] at e3
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e3
+    have hσ : (List.range 120).all (fun k ↦ decide (sv σLL k = .var k)) = true := by decide +kernel
+    have hsv : sv σLL 141 = .bin .add .W64 (.lit 88) (.var 141) ∧ sv σLL 142 = .var 142 ∧
+        sv σLL 143 = .load 6 0 8 ∧
+        sv σLL 147 = .bin .add .W64 (.var 103) (.bin .add .W64 (.lit 88) (.var 141)) := by
+      decide +kernel
+    have hok : ¬ (c.A.instructions.length ≤ c.A.hints[i].getD 0 0 ∨
+        (some (pcOf (c.A.hints.getD (i - 1) []))).elim false (c.A.hints[i].getD 0 0 < ·)) := by
+      simp only [Option.elim, decide_eq_true_eq, Nat.not_le, not_or]
+      rw [← hpci]
+      exact ⟨e3, e2⟩
+    refine kL _ s1 (to_d73 h hrs rfl hA hJ0 hm hpc (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) hσ (i := i + 1)
+      (lists := lists + if some (pcOf (c.A.hints.getD (i - 1) [])) = some (pcOf (c.A.hints.getD i []))
+        then 0 else 1) (by omega) (by omega) (by split <;> omega) ?_
+      (hcnt σLL (by decide +kernel)) ?_ ?_ ?_ ?_)
+    · rw [hchk, hdrop, checkPcs_ok hok, Nat.add_sub_cancel, ← hpci]
+    · show (sv σLL 141).eval _ = _
+      rw [hsv.1]
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 88) (g 141) = _
+      rw [h141, add_ofNat]
+      congr 1
+      omega
+    · show (sv σLL 142).eval _ = _
+      rw [hsv.2.1]
+      exact h142
+    · show (sv σLL 143).eval _ = _
+      rw [hsv.2.2.1, Nat.add_sub_cancel]
+      exact hload
+    · show (sv σLL 147).eval _ = _
+      rw [hsv.2.2.2]
+      show BinOp.apply .add .W64 (g 103) (BinOp.apply .add .W64 (BitVec.ofNat 64 88) (g 141)) = _
+      rw [g103 hg hne, h141, add_ofNat, add_ofNat]
+      congr 1
+      omega
+  · -- Past the last record: to `e65`.
+    have e1 : (SBool.cmp .eq .W64 (.var 142) (.bin .add .W64 (.lit 88) (.var 141))).not.eval
+        (d73.envAt c.k g s.data) = false := hc.1
+    have e2 : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 143)).eval (d73.envAt c.k g s.data) = false :=
+      hc.2.1
+    have e3 : (SBool.cmp .ult .W64 (.load 6 0 8) (.var 35)).not.eval (d73.envAt c.k g s.data) = false :=
+      hc.2.2.1
+    rw [ev_not, hlast] at e1
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e1
+    rw [hprev, decide_eq_false_iff_not] at e2
+    rw [ev_not, hult] at e3
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e3
+    have hok : ¬ (c.A.instructions.length ≤ c.A.hints[i].getD 0 0 ∨
+        (some (pcOf (c.A.hints.getD (i - 1) []))).elim false (c.A.hints[i].getD 0 0 < ·)) := by
+      simp only [Option.elim, decide_eq_true_eq, Nat.not_le, not_or]
+      rw [← hpci]
+      exact ⟨e3, e2⟩
+    have hnil : c.A.hints.drop (i + 1) = [] := List.drop_eq_nil_of_le (by omega)
+    refine kE _ s1 (to_e65 h hrs rfl hA hJ0 hm hpc (σs := σOf e65 wD73.S2) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (lists := lists + if some (pcOf (c.A.hints.getD (i - 1) [])) = some (pcOf (c.A.hints.getD i []))
+        then 0 else 1) (by split <;> omega) ?_ (hcnt _ (by decide +kernel)))
+    rw [hchk, hdrop, checkPcs_ok hok, hnil, checkPcs_nil, ← hpci]
+
+/-- **The `pc`s' loop from record `i`**, `k` records left: to `errOps` or `e65`. -/
+theorem loopD (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ k i, c.A.hints.length - i = k → ∀ g s, AtS c d73 (PD73 c i) g s →
+      Eventually (step1 Host.exe) Q s := by
+  intro k
+  induction k with
+  | zero => exact fun i hk g s hA ↦ absurd hA.p.2.2.1 (by omega)
+  | succ k ih =>
+    exact fun i hk ↦ stepD73 h hp kO kE fun g s hA ↦ ih (i + 1) (by omega) g s hA
+
+/-- **Phase D**: from `c63`, the `pc`s checked, to `e65`; a `pc` refused, to `errOps`. -/
+theorem phaseD (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s) :
+    ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s :=
+  stepC63 h hp kE (stepD0 h hp kO kE (loopD h hp kO kE _ 1 rfl))
+
 end
 
 section checks
