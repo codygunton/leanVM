@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.LibcWitness.Memmove
 
 open Kraken.X64 (Operation)

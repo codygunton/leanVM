@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Contract.Commit.TransformJobs
 public import ProverX64V3Clmul.Runtime.Common
 

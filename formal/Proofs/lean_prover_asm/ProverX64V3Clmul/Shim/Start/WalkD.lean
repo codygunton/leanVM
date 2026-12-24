@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.WalkC
 public import ProverX64V3Clmul.Shim.Start.PhaseD
 import ProverAsm.Heavy

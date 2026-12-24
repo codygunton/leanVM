@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.Callees
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Runtime.X64.OutFrame
