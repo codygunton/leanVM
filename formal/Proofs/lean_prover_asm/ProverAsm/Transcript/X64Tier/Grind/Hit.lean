@@ -66,12 +66,12 @@ abbrev HIt [Kraken.Labels] (c : Call) : (Nat → BitVec 64) → BitVec 64 → Pr
 
 /-- **On the hit path**, the nonce `x` (ghost 38): the direction flag clear, the round constants,
 the proof's old block as at the entry, `IN_TASK` clear, the search's nonce `x`, the `ProverState`
-past its `FiatShamirState` as at the entry, and the runtime and the pool after calls that
-dispatch. -/
+past its `FiatShamirState` as at the entry, the hole left alone, and the runtime and the pool after
+calls that dispatch. -/
 def Qh [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RcAt d.dmem ∧ OldAt c d ∧ WordAt d.dmem c.it 1 0 ∧
     grindFound c.sponge = some (LeanVM.Prover.nonceOf x.toNat) ∧ g 38 = x.toBitVec ∧ TailAt c d ∧
-    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+    HoleKept c.m0 d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the hit** (`hit`): `Qh`, the state as at the entry. -/
 def Ph [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -135,7 +135,7 @@ theorem Qh.keep {x : UInt64} {g g' : Nat → BitVec 64} {d d' : MachineData} (hQ
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ q, W q → InRange c.stk.1 c.stk.2 q ∨ InRange c.ps stateSize q) (h38 : g' 38 = g 38) :
     Qh c x g' d' := by
-  obtain ⟨hdf0, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ := hQ
+  obtain ⟨hdf0, hrc, hold, hit, hfd, hx, htail, hh, σ', lines', hrt⟩ := hQ
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
     refine .inr (.inr (.inr (.inr ?_)))
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
@@ -144,7 +144,9 @@ theorem Qh.keep {x : UInt64} {g g' : Nat → BitVec 64} {d d' : MachineData} (hQ
   have hrcnw : NoWrap Statement.TranscriptTier.rcAddr rcSize :=
     Disjoint.noWrap he.disj _ (List.mem_cons_of_mem _ (rc_rest (c := c)))
   refine ⟨hdf.trans hdf0, BytesAt.keep hrc hs fun i hi h => ?_, fun q hq => ?_,
-    hit.of_agree fun i hi => ?_, hfd, h38.trans hx, fun i h1 h2 => ?_, σ', lines',
+    hit.of_agree fun i hi => ?_, hfd, h38.trans hx, fun i h1 h2 => ?_,
+    holeKept_of_mapped0 hh hs fun q h => he.mapped0 ((hW q h).imp_right fun h =>
+      .inl (InRange.mono (m := psSize) h (by decide))), σ', lines',
     hrt.keep hk hs (fun q h => ?_) fun l hl i hi h => ?_⟩
   · rw [rcBytes_length] at hi
     rcases hW _ h with h | h
@@ -186,7 +188,7 @@ theorem batch_hit (hp : Placed code k) {n i : Nat} {x : UInt64} {g : Nat → Bit
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hP, hf, hx, h37, h38⟩ := hA.p
   have hP' := hP
-  obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, hold, hrt⟩ := hP'
+  obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, hold, hh, hrt⟩ := hP'
   have tag : ∀ {st' : MachineState} {S : SState} {s : Stop} {b : SBool} {v : Bool},
       Leaf.Holds (afterBatch.envAt k g st.data) k ⟨[(b, v),
         (.cmp .eq .W8 (.bin .and .W8 (.var 37) (.lit 1)) (.lit 0), true)], S, s⟩ st' → False :=
@@ -253,7 +255,7 @@ theorem batch_hit (hp : Placed code k) {n i : Nat} {x : UInt64} {g : Nat → Bit
         · unfold Unm at h
           rw [Option.isNone_iff_eq_none] at h
           rw [h] at t4
-          exact absurd t4 (by decide), σ', lines',
+          exact absurd t4 (by decide), hh.trans (holeKept_walk hm hA.wf rfl), σ', lines',
       hrt.keep (hm.kept_ro hA.wf) hs (fun _ h => absurd h not_inLim_nil)
         fun _ _ _ _ h => absurd h not_inLim_nil⟩)
   · rcases h with h | h

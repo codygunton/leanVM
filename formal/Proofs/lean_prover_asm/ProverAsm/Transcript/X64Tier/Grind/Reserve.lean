@@ -11,11 +11,15 @@ public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 # `grind`'s growth of the proof's block
 
 With fewer than 24 bytes free at `ground`, the walk calls `do_reserve_and_handle` on the proof's
-`RawVecInner` (RDI the state's offset 240, RSI the proof's length, RDX `24`). The call stops, or
+`RawVecInner` (RDI the state's offset 240, RSI the proof's length, RDX `24`). The capacity is then
+below the length after the nonce (`grow_of_cond`), so with `PsCallPre`'s bound the new block passes
+`Layout::array`'s test (`grind_reserve_no_overflow`): `ReservePreForAlloc` holds, and the call's
+`CapacityOverflow` arm is not reached. The call reaches an entry of `allocFailureEntries`, or
 returns to `grown` (499) with the block grown (`reserve_call`): the runtime after the hit path's
 dispatches and the swap of the old block for the new one (`DispatchRt.of_swap`, then
 `DispatchRt.trans`), the new block handed out of the runtime's memory, unmapped memory or the old
-block (`MovedD`). From `grown` the walk reloads the proof's length and joins `push` (`grown_push`).
+block (`MovedD`), its capacity at most `max 8 (2 · len')` (`cap_of_grown`), the hole left alone.
+From `grown` the walk reloads the proof's length and joins `push` (`grown_push`).
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -52,6 +56,43 @@ theorem apart_of_inRange {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 <
   rw [BitVec.toNat_sub]
   omega
 
+/-- **The room test failed** (the leaf's condition at `ground`, `cap - len ≤ 23`): the capacity is
+below the length after the nonce's 24 bytes. -/
+theorem grow_of_cond [Kraken.Labels] {E : Env} {cap : BitVec 64} {len : Nat} (hle : len ≤ cap.toNat)
+    (hcap : E.load 1 240 8 = cap) (hlen : E.load 1 256 8 = BitVec.ofNat 64 len)
+    (hc : SBool.eval E (.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
+      (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))) = true) :
+    cap.toNat < len + scalarSize := by
+  have hcapLt := cap.isLt
+  have hlenN : (BitVec.ofNat 64 len).toNat = len := by rw [BitVec.toNat_ofNat]; omega
+  have hd : (cap - BitVec.ofNat 64 len).toNat = cap.toNat - len := by
+    rw [BitVec.toNat_sub, hlenN]
+    omega
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcap, hlen,
+    Bool.or_eq_true] at hc
+  simp only [scalarSize]
+  rcases hc with h | h
+  · have h := of_decide_eq_true h
+    rw [hd] at h
+    change _ < (23 : Nat) % 2 ^ 64 at h
+    omega
+  · have h := congrArg BitVec.toNat (beq_iff_eq.mp h)
+    rw [hd] at h
+    change _ = (23 : Nat) % 2 ^ 64 at h
+    omega
+
+/-- **The proof's growth does not overflow its capacity**: at the call of `do_reserve_and_handle`
+(RSI the proof's length `len`, RDX `24`), with the capacity below `len + 24` (`grow_of_cond`) and
+`PsCallPre`'s bound `2 · (len + 24) ≤ 2^63`, the new block of
+`max (len + 24) (max (2 · cap) 8)` bytes passes `Layout::array`'s test: `ReservePreForAlloc`'s
+bound. So `do_reserve_and_handle`'s `CapacityOverflow` arm is not reached. -/
+theorem grind_reserve_no_overflow {m : MachineData} {h : VecHdr} {len : Nat}
+    (hrsi : (reg m .rsi).toNat = len) (hrdx : (reg m .rdx).toNat = scalarSize)
+    (hcap : h.cap.toNat < len + scalarSize) (hroom : 2 * (len + scalarSize) ≤ 2 ^ 63) :
+    max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) (minCap 1)) * 1 + 1 ≤
+      2 ^ 63 :=
+  reserve_bound (by rw [hrsi, hrdx]) hcap hroom
+
 /-- `Mid` where memory did not change. -/
 theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv : VecHdr}
     {lines' : Nat → BitVec 64 × Nat} {d d' : MachineData} (h : Mid c x σ' pv lines' d)
@@ -72,6 +113,8 @@ theorem Mid.of_agree [Kraken.Labels] {c : Call} {x : UInt64} {σ' : RtState} {pv
   blkReads := fun b hb q hq hr => h.blkReads b hb q hq
     (hr.imp_left (Or.imp_left (ProverX64V3Clmul.Runtime.poolMem_congr (fun q _ => hag q) q).mp))
   blkIt := h.blkIt
+  hole := fun p hp hn => by rw [hag]; exact h.hole p hp hn
+  cap := h.cap
 
 section
 variable [Kraken.Labels] {c : Call} (he : Entry c)
@@ -134,20 +177,22 @@ variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
 
 /-- **The call of `do_reserve_and_handle`** from `ground`'s leaf, with fewer than 24 bytes free: the
-challenge stored as the ground (`fsAt_ground`), then `ReserveSpec` on the runtime after the hit
-path's dispatches. The call stops, or returns to `grown` with `Mid`: the proof's block grown, the
-runtime after the dispatches and the swap (`DispatchRt.of_swap`, `.trans`). -/
-theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVec 64}
+challenge stored as the ground (`fsAt_ground`), then `ReserveSpecAlloc` on the runtime after the hit
+path's dispatches, its precondition's bound from `PsCallPre`'s (`grind_reserve_no_overflow`). The
+call reaches an entry of `allocFailureEntries`, or returns to `grown` with `Mid`: the proof's block
+grown, the runtime after the dispatches and the swap (`DispatchRt.of_swap`, `.trans`). -/
+theorem reserve_call (hR : ReserveSpecAlloc c.rt c.S) {x : UInt64} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st)
     {st1 : MachineState} (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
         wGround.S0, .call reserveSym 499⟩ st1) :
     Eventually (step1 Host.exe)
-      (fun st2 => (∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2) ∨ AtStop st2) st1 := by
-  obtain ⟨hm, -, hpc⟩ := hl
+      (fun st2 => (∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2) ∨ AtAllocFailure st2)
+      st1 := by
+  obtain ⟨hm, hc, hpc⟩ := hl
   obtain ⟨hrdi, hrsi, hrdx, hrsp, hlimS, hok, hcov, hfw⟩ := reserve_leafS
-  obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
+  obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, hh, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
@@ -175,10 +220,14 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
   -- The proof's length the walk loads.
   have hlive0 : ∀ b ∈ c.old, b ∈ σ'.live := fun b hb =>
     hrt.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
-  have hlen := (hdr_loads (E := env) (vec_now he htail hold hA.kept hlive0) (Env.base_eq hb1)).2.2
+  have hvec0 := vec_now he htail hold hA.kept hlive0
+  obtain ⟨hcapL, -, hlen⟩ := hdr_loads (E := env) hvec0 (Env.base_eq hb1)
+  -- The room test failed: the capacity is below the length after the nonce.
+  have hgrow : c.h.proof.cap.toNat < c.proof.length + scalarSize :=
+    grow_of_cond hvec0.1.2.2.2 hcapL hlen hc.1
   -- The runtime, the pool and the proof's `Vec` at the call.
-  obtain ⟨hdf1, -, hold1, hit1, -, -, htail1, σ1, lines1, hrt1⟩ :=
-    Qh.keep he ⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ hk1 hm.df hs1 hW (g' := g) rfl
+  obtain ⟨hdf1, -, hold1, hit1, -, -, htail1, -, σ1, lines1, hrt1⟩ :=
+    Qh.keep he ⟨hdf, hrc, hold, hit, hfd, hx, htail, hh, σ', lines', hrt⟩ hk1 hm.df hs1 hW (g' := g) rfl
   have hlive : ∀ b ∈ c.old, b ∈ σ1.live := fun b hb =>
     hrt1.2.1 b (he.ps.2.1.2.1 b hb).1 (old_not_line he hb) (by simp)
   have hvec1 := vec_now he htail1 hold1 hk01 hlive
@@ -270,14 +319,17 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
     · intro l hl i hi hin
       rw [hrdi1] at hin
       exact he.gotPs l hl i hi (InRange.of_off hin (by decide) he.ps_nw)
-  -- The call: it stops, or returns as `ReservePost` says.
-  refine (At2.callS (Stp := AtStop) hA hm hpc (hR σ1 c.h.proof) hpre rfl (σ := []) (res := [])
+  -- No `CapacityOverflow`: the new block passes `Layout::array`'s test.
+  have hpreA : ReservePreForAlloc 1 1 false c.rt c.S σ1 c.h.proof st1.data :=
+    ⟨hpre, grind_reserve_no_overflow hrsi1 hrdx1 hgrow he.room⟩
+  -- The call: it reaches an entry of `allocFailureEntries`, or returns as `ReservePostForAlloc` says.
+  refine (At2.callS (Stp := AtAllocFailure) hA hm hpc (hR σ1 c.h.proof) hpreA rfl (σ := []) (res := [])
     (resM := []) (p := 2) (lim := limR) (clim := climR) (cp := [])
     (Rc := fun q => σ1.own q ∨ scratch st1.data c.S q ∨ InRegions c.old q ∨
       (st1.data.dmem.get? q).isNone) hok fun st2 hq => ?_).mono
     fun st2 h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ2, pv, ⟨hsv, hinv, hla, hso2, hown2, hgot⟩, hraw2, hroom, -, -, hbl2, hby2, hlive2,
-    hmoved, hvno, -, -, hdf2⟩ := hq
+  obtain ⟨σ2, pv, ⟨hsv, hinv, hla, hso2, hown2, hgot⟩, hraw2, ⟨hroom, hub⟩, -, -, hbl2, hby2, hlive2,
+    hmoved, hvno, -, hhk2, hdf2⟩ := hq
   rw [hrdi1] at hso2 hown2 hraw2 hvno
   rw [hrsi1] at hby2
   rw [hrsi1, hrdx1] at hroom
@@ -503,7 +555,9 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · have := hit1.1 0 (by decide)
         rw [BitVec.add_zero, Option.isNone_iff_eq_none.mp h] at this
         exact absurd this (by decide)
-      · exact (he.old_off h).2.2.1 (by show (c.it - c.it).toNat < 1; rw [BitVec.sub_self]; decide) }
+      · exact (he.old_off h).2.2.1 (by show (c.it - c.it).toNat < 1; rw [BitVec.sub_self]; decide)
+    hole := (hh.trans (holeKept_walk hm hA.wf rfl)).trans hhk2
+    cap := .inr (cap_of_grown (by rw [hrsi1, hrdx1]) hgrow.le hub) }
   have hL : env.regions = [(g 17, 680), (g 5, 288)] := rfl
   refine ⟨⟨hso2.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_, hsv.2, hsv.1⟩,
     (fun cc hc => by cases hc), fresh2_none (by show rsH.length ≤ 2; decide),
@@ -586,11 +640,12 @@ theorem grown_push (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨⟨σ', pv, lines', mid', h41⟩, h40, hx⟩)
 
-/-- **Without room**: from `ground`'s leaf at the call of `do_reserve_and_handle`, the call stops
-(`hstop`), or returns to `grown` and the walk goes on to `push` (`kP`). -/
-theorem reserve_leaf (hp : Placed code k) (hR : ReserveSpec c.rt c.S) {x : UInt64}
+/-- **Without room**: from `ground`'s leaf at the call of `do_reserve_and_handle`, the call reaches
+an entry of `allocFailureEntries` (`hstop`), or returns to `grown` and the walk goes on to `push`
+(`kP`). -/
+theorem reserve_leaf (hp : Placed code k) (hR : ReserveSpecAlloc c.rt c.S) {x : UInt64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st)
-    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st → Eventually (step1 Host.exe) R st)
     (st1 : MachineState) (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))

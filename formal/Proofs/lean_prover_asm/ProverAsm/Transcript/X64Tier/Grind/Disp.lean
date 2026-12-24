@@ -618,8 +618,8 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
       (posOf c.sponge) Whir.queryGrindingBits (512 * n) st st') :
     At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st' := by
   obtain ⟨hpc, hrsp, hr15, hr14, hrbp, hdf', -, ⟨cs, ρ, hti, hre, hbest⟩, ⟨σ'', lines'', hrt2⟩, hkept,
-    hso, harr, -⟩ := hpost
-  obtain ⟨⟨hfs, -, htm, hpos30, h34, hn, h32, h33, hno, hold, -⟩, -⟩ := hA.p
+    hso, harr, -, hhk⟩ := hpost
+  obtain ⟨⟨hfs, -, htm, hpos30, h34, hn, h32, h33, hno, hold, hh, -⟩, -⟩ := hA.p
   obtain ⟨hb0, hFo, hrspF⟩ := win_frame he hA rfl rfl
   have hb0' : (joinW.envAt k g st'.data).base 0 = g 17 := hb0
   have hb3 : (joinW.envAt k g st'.data).base 3 = c.it := (Env.base_eq (b := g 34) (n := 1) rfl).trans h34
@@ -649,7 +649,8 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     (fun a ⟨hw, hna⟩ => ?_) (fun p hp => ?_) (fun w hw => ⟨List.mem_append_left _ hw,
       winWords_eval w hw, fun i hi hW => ?_⟩) (fun p hp => by
         simp only [joinW, disp, List.mem_singleton] at hp ⊢; subst hp; rfl)
-    (fun q hq => by cases hq) (fun q hq => by cases hq) rfl ⟨⟨?_, hdf', ?_, ?_, ?_, hn, ?_, ?_, hno, ?_, ?_⟩, ?_⟩
+    (fun q hq => by cases hq) (fun q hq => by cases hq) rfl
+    ⟨⟨?_, hdf', ?_, ?_, ?_, hn, ?_, ?_, hno, ?_, hh.trans hhk, ?_⟩, ?_⟩
   · -- The dispatch's writes: the frame, outer memory or unmapped at the entry.
     rcases disp_cover he hA hrt hw hna with h | h
     · have := (DispCall.inRange_toNat 672 hb (by omega)).mp h
@@ -709,14 +710,14 @@ theorem join_at {n : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
     exact hbest
 
 /-- **The window's dispatch in the loop** (`loop_spec`'s `kD`): from `disp` with two threads or
-more, `DispatchSpec` from `disp_pre`, to the join (`join_at`) or a stop entry. -/
+more, `DispatchSpec` from `disp_pre`, to the join (`join_at`) or an entry of `allocFailureEntries`. -/
 theorem disp_step (hDS : DispatchSpec k c.rt c.S c.cell) (htb : c.sc.tbs 0 = c.tb)
-    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st) {n : Nat}
+    {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st) {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st)
     (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2
+  obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2.2
   exact (hDS _ _ _ _ _ _ _ _ _ _ _ (disp_pre he htb hA hrt)).bind fun st' h =>
     h.elim (fun hpost => kN g st' (join_at he hA hrt hpost)) fun hs => .done _ (hstop st' hs)
 

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchIface
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.DrainAlloc
 import ProverAsm.Heavy
 
 /-!
@@ -15,10 +16,11 @@ other bytes (`GrindJ`), so concurrent claims race only on `best`, an aligned 8-b
 closure accesses by its `lock cmpxchg` and aligned loads (`RaceFree` with `A` `best`'s bytes); they
 commute because their scans do (`findClaim_commute`, `grindEff_commute`).
 
-- `grind_jobSpec`: the closure's contract (`GrindClaimSpec`) gives the pool's `JobSpec` of the job,
-  the runtime unchanged.
-- `grind_drain`: `DrainSpecRaceFree` gives `drain`'s return on the job (`DrainPost`), with every
-  side condition discharged.
+- `grind_jobSpec`: the closure's contract (`GrindClaimSpec`) gives the pool's `JobSpec` of the job
+  in its form that stops only at an entry of `allocFailureEntries` (`JobSpecAlloc`; the closure never
+  stops), the runtime unchanged.
+- `grind_drain`: `DrainSpecRaceFreeAlloc` gives `drain`'s return on the job (`DrainPost`), with every
+  side condition discharged, or an entry of `allocFailureEntries`.
 - `word_runClaims`: the claims run in any order leave in `best` their scans from its word.
 -/
 
@@ -254,12 +256,13 @@ theorem scratch_mono {m : MachineData} {S S' : Nat} (hst : StackOk m S) (hle : S
   omega
 
 /-- **The grind job's trampoline meets the pool's contract**: the closure's contract, with a
-stack of `S ≥ grindClaimStack` bytes, gives `JobSpec` for the job at `data` with the invariant
-`GrindInv`, the job's bytes `GrindJ` and the effect `grindEff`; the runtime is unchanged. -/
+stack of `S ≥ grindClaimStack` bytes, gives `JobSpecAlloc` for the job at `data` with the invariant
+`GrindInv`, the job's bytes `GrindJ` and the effect `grindEff`: each claim returns, the runtime
+unchanged. -/
 theorem grind_jobSpec (hcl : GrindClaimSpec) {rt : Runtime} {S : Nat} (hS : grindClaimStack ≤ S)
     (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (cell : BitVec 64) (data : BitVec 64)
     (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) :
-    JobSpec rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
+    JobSpecAlloc rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
       (fun _ _ ↦ True) (grindEff (windowPred tmpl pos bits w) e.best) Eq (fun _ ↦ []) := by
   rintro c ⟨-, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, hinv, -, hdf⟩, -, hrt, htls, hoff⟩
   have hdata : reg m .rdi = data := hrdi
@@ -292,17 +295,18 @@ public section
 
 variable [Host]
 
-/-- **`drain` on a window's job**: under the pool's contract for race-free jobs and the closure's,
-with `best` 8-aligned, the job's bytes off the dispatcher's `WORKER_ID`, `drain` entered as
-`DrainPre` with the job's invariant, the runtime's state and the scratches in place, the job's
-bytes and the stack off the runtime's state, and the stack apart from the job's bytes, returns with
-`DrainPost` or stops. -/
+/-- **`drain` on a window's job**: under the pool's contract for race-free jobs that stop only at
+an entry of `allocFailureEntries` (`DrainSpecRaceFreeAlloc`) and the closure's, with `best` 8-aligned,
+the job's bytes off the dispatcher's `WORKER_ID`, `drain` entered as `DrainPre` with the job's
+invariant, the runtime's state and the scratches in place, the job's bytes and the stack off the
+runtime's state, and the stack apart from the job's bytes, returns with `DrainPost` or reaches an
+entry of `allocFailureEntries`. -/
 theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S)
+    (hd : DrainSpecRaceFreeAlloc rt S cell off) (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S)
     {T w0 : Nat} {data : BitVec 64} {e : GrindEnv} {tmpl : KeccakState} {pos bits w : Nat}
     (hal : e.best.toNat % 8 = 0) (hcell : ∀ i < 8, ¬ GrindJ e data (cell + BitVec.ofNat 64 i))
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} :
-    SpecOrStop (Kraken.label! drainLabel)
+    SpecOrAlloc (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (grindJob data) cell 0 w0 m ∧ GrindInv data e tmpl pos bits w m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, GrindJ e data p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
@@ -315,7 +319,7 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hbJ : ∀ q, InRange e.best 8 q → GrindJ e data q := fun q hq ↦ ⟨_, List.mem_cons_self .., hq⟩
   refine hd T (grindJob data) 0 w0 _ Eq _ _ (grindW e.best) (fun _ ↦ GrindJ e data)
     (InRange e.best 8) _ _ (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True)
-    (upToBlocks_eq _) ((grind_jobSpec hcl hS T tbs off cell data e tmpl pos bits w).in (fun _ ↦ rfl) _)
+    (upToBlocks_eq _) ((grind_jobSpec hcl hS T tbs off cell data e tmpl pos bits w).in _)
     (fun _ _ _ ↦ rfl)
     ⟨fun c d ↦ sameOutside_grindEff _ _ c d, fun c d d' hdd q hq ↦ ?_,
       fun c i hi ↦ ⟨fun h ↦ hcell i hi (hbJ _ h), hcell i hi⟩⟩

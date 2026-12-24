@@ -129,7 +129,8 @@ the scan of the claims by `findClaim` from `usize::MAX`. The runtime and the poo
 that dispatches (`DispatchRt`, nothing freed); the mapped memory kept, changed only where code that dispatches may
 write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFrameW`. The workers'
 array (the handles `parkerOf` reads and the `Once` words, so that `PoolPre` holds at the next
-dispatch) and the dispatcher's `WORKER_ID` word are as at the dispatch. -/
+dispatch) and the dispatcher's `WORKER_ID` word are as at the dispatch. The hole is left alone
+(`HoleKept`). -/
 def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st st' : MachineState) : Prop :=
@@ -144,15 +145,16 @@ def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (�
     Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem
       (fun q ↦ DispatchMem (dispatchStack S) σ p wp T sc st.data q ∨ dispatchFrameW F q)
     ∧ (∀ q, InRange wp (workerBytes * T) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∀ j < 8, st'.data.dmem.get? (cell + BitVec.ofNat 64 j) = st.data.dmem.get? (cell + BitVec.ofNat 64 j)
+      (∀ j < 8, st'.data.dmem.get? (cell + BitVec.ofNat 64 j) = st.data.dmem.get? (cell + BitVec.ofNat 64 j)) ∧
+      HoleKept st.data st'.data
 
 /-- **`grind`'s window dispatch meets its interface**: from directive 153 with `DispatchPre`, the
-machine reaches directive 259 with `DispatchPost`, or a stop entry. -/
+machine reaches directive 259 with `DispatchPost`, or an entry of `allocFailureEntries`. -/
 def DispatchSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
   ∀ σ T p wp sc it tmpl pos bits w st,
     DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st →
     Eventually (step1 Host.exe)
-      (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st' ∨ AtStop st') st
+      (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st' ∨ AtAllocFailure st') st
 
 end
 

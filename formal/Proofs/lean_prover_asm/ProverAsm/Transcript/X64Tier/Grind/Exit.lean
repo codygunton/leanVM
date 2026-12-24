@@ -31,11 +31,12 @@ sym_walk wPush := run code (jumpTable code) cuts push.i push.S
 
 @[expose] public section
 
-/-- `grind` returned from the entry as `GrindSpec` says, or stopped. -/
+/-- `grind` returned from the entry as `GrindSpec` says, or reached an entry of
+`allocFailureEntries`. -/
 def Done [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     GrindPost c.rt c.S c.tb c.cell c.σ c.T c.p c.wp c.sc c.sponge c.proof c.openings c.h c.m0
-      st.data) ∨ AtStop st
+      st.data) ∨ AtAllocFailure st
 
 /-- `MovedD` reads the later memory only for the new block's mapping. -/
 theorem MovedD.kept {S : Nat} {σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
@@ -453,7 +454,9 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
     rfl
   exact ⟨hpc', hrsp, σ', pv, lines', hrt', hsaved, hso, fun b hb => (hblk b hb).1, MovedD.kept mid.moved hk, hit',
     hm.df.trans mid.df, mid.psNO, hpoolNO, hdisj, .inr ⟨LeanVM.Prover.nonceOf x.toNat, mid.found, hal,
-      hfs, hvec', hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, mid.disj⟩⟩
+      ⟨hfs, hvec', hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, mid.disj⟩,
+      mid.hole.trans (holeKept_walk hm hA.wf rfl),
+      by rw [List.length_append, length_toBytes]; exact mid.cap⟩⟩
 
 /-- **No nonce found**: after the last window with no hit (`join_spec`'s return leaf), `IN_TASK`
 cleared, AL `1`, the return, the state, the proof and the openings as at the entry: `GrindPost`'s
@@ -469,7 +472,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     Done c st' := by
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hex, hwin, hfw, hdec⟩ := ret_leafS
-  obtain ⟨⟨-, hdf, -, -, h34, -, -, -, -, hold, σ', lines', hrt⟩, -⟩ := hA.p
+  obtain ⟨⟨-, hdf, -, -, h34, -, -, -, -, hold, -, σ', lines', hrt⟩, -⟩ := hA.p
   obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc hex
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]

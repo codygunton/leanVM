@@ -97,6 +97,22 @@ theorem fsAt_copy [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm
     List.getElem?_eq_getElem hi, Option.getD_some] at h
   exact congrArg some h
 
+/-- **A walk leaves the hole alone**: it writes only its regions, which are data memory
+(`Env.WFRo`), so a byte that is not data memory at its start is not after it (as
+`ProverAsm.Commit.X64.holeKept_of_match`). -/
+theorem holeKept_walk [Kraken.Labels] {env : Env} {S : SState} {d m : MachineData}
+    (hm : Match env S m) (hwf : env.WFRo) (he : env.mem0 = d.dmem) : HoleKept d m := by
+  intro a _ ha
+  rw [← he] at ha
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (sz : Nat), env.regions[r]? = some (b, sz) ∧
+      b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + sz
+  · obtain ⟨r, b, sz, hb, h1, h2⟩ := hin
+    have hs := hwf.mapped r b sz hb (a.toNat - b.toNat) (by omega)
+    rw [← Env.addr_in_ro hwf hb h1, Option.isNone_iff_eq_none.mp ha] at hs
+    cases hs
+  · rw [hm.outside a fun r b sz hb hc => hin ⟨r, b, sz, hb, hc⟩]
+    exact ha
+
 /-! ## The frame -/
 
 section

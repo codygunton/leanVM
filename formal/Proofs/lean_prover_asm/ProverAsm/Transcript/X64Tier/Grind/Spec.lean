@@ -14,6 +14,12 @@ batch (`join_call`), the hit (`batch_hit`, `hit_join`), the nonce bound into the
 fewer than 24 bytes free (`reserve_leaf`), and the nonce sent (`push_exit`). With two threads or
 more a window is dispatched (`disp_step`), by `dispatch_spec` from `drain`'s, the closure's and the
 futex wake's contracts.
+
+The run reaches no stop entry but an entry of `allocFailureEntries` (`SpecOrAlloc`): the walks
+refute every panic leaf, the proof's growth does not overflow its capacity
+(`grind_reserve_no_overflow`, from `PsCallPre`'s bound), and `do_reserve_and_handle` and `drain`
+reach no other stop entry (`ReserveSpecAlloc`; `DrainStopsAlloc`, a named hypothesis until decision
+14(c) states the pool's contracts with `SpecOrAlloc`).
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -31,7 +37,7 @@ include he
 
 /-- **From the hit to `grind`'s return**: the hit path to `ground`, then `push` with room or after
 the proof's growth, and the return with the nonce sent. -/
-theorem hit_done (hp : Placed code k) (hD : DuplexSpec) (hR : ReserveSpec c.rt c.S) {x : UInt64}
+theorem hit_done (hp : Placed code k) (hD : DuplexSpec) (hR : ReserveSpecAlloc c.rt c.S) {x : UInt64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st) :
     Eventually (step1 Host.exe) (Done c) st :=
   have kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st →
@@ -41,7 +47,8 @@ theorem hit_done (hp : Placed code k) (hD : DuplexSpec) (hR : ReserveSpec c.rt c
 
 /-- **From window `n`'s join to `grind`'s return**: the next window (`kW`), the return with no
 nonce after the last, or the hit path from the window's first hitting batch. -/
-theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) (hR : ReserveSpec c.rt c.S)
+theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec)
+    (hR : ReserveSpecAlloc c.rt c.S)
     {n : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st)
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c (n + 1)) g st → Eventually (step1 Host.exe) (Done c) st) :
     Eventually (step1 Host.exe) (Done c) st :=
@@ -51,15 +58,17 @@ theorem join_done (hp : Placed code k) (hD : DuplexSpec) (hFN : FirstNonceSpec) 
 
 end
 
-/-- **`grind` meets its contract** on the placed code, given its callees' contracts. -/
+/-- **`grind` meets its contract** on the placed code, given its callees' contracts and that `drain`
+reaches no stop entry outside `allocFailureEntries` (`DrainStopsAlloc`, pending decision 14(c)). The
+proof's growth reaches no `CapacityOverflow` (`grind_reserve_no_overflow`). -/
 theorem grind_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
-    (off : Nat) (hC : GrindCallees rt S tb cell off) :
+    (off : Nat) (hC : GrindCallees rt S tb cell off) (hDA : DrainStopsAlloc rt S cell off) :
     ∀ σ T p wp (sc : Commit.X64.Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
-      SpecOrStop (Kraken.label! grindSym)
+      SpecOrAlloc (Kraken.label! grindSym)
         (GrindPre rt S tb cell σ T p wp sc sponge proof openings h)
         (GrindPost rt S tb cell σ T p wp sc sponge proof openings h) := by
-  obtain ⟨hS, hD, hFN, hcl, hT, hplt, hwake, hdr, hR⟩ := hC
-  have hDS := dispatch_spec hp hdr.1 hcl hS hwake
+  obtain ⟨hS, hD, hFN, hcl, hT, hplt, hwake, -, hR⟩ := hC
+  have hDS := dispatch_spec hp hDA.1 hcl hS hwake
   intro σ T p wp sc sponge proof openings h htb _ m0 hpre
   have hl : Kraken.label! grindSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]

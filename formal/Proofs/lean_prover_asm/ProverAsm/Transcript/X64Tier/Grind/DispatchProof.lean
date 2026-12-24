@@ -10,8 +10,8 @@ import ProverAsm.Runtime.DispatchRt
 # `grind`'s window dispatch meets its interface (x86-64)
 
 `dispatch_spec`: `DispatchSpec`, from `DispatchPre` at directive 153 to `DispatchPost` at directive
-259, given `drain`'s contract for race-free jobs, the closure's and the futex wake's. The segments,
-in order:
+259 or an entry of `allocFailureEntries`, given `drain`'s contract for race-free jobs that stop
+only there (`DrainSpecRaceFreeAlloc`), the closure's and the futex wake's. The segments, in order:
 
 - the lock and the job's words (`Lock.lock_spec`, 153 to 280): memory changed only in the lock
   guard's slots at `F + 12` and the `Pool`;
@@ -24,7 +24,8 @@ in order:
 
 Every byte off the stack below `F`, the lock guard's slots, `best`, the `Pool`, the parker words,
 the runtime's memory and the scratches' lines is as at the dispatch (`keep05`): the frame, the
-workers' array, the statics, `IN_TASK` and `WORKER_ID` among them.
+workers' array, the statics, `IN_TASK` and `WORKER_ID` among them. The hole is left alone: the lock,
+the wake loop and the join write data memory, and `drain`'s post states `HoleKept`.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind
@@ -145,10 +146,11 @@ theorem wctx (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) {m
     exact hl.kept _ (PoolAt.parkerMapped hpool hi ho0 j hj)
 
 /-- **`grind`'s window dispatch meets its interface**: from directive 153 with `DispatchPre`, given
-`drain`'s contract for race-free jobs (with `SCRATCH` at any `@DTPOFF` `off`), the closure's
-contract with a stack of `S ≥ grindClaimStack` bytes and the futex wake's on `S` bytes, the machine
-reaches directive 259 with `DispatchPost`, or a stop entry. -/
-theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree rt S cell off)
+`drain`'s contract for race-free jobs that stop only at an entry of `allocFailureEntries` (with
+`SCRATCH` at any `@DTPOFF` `off`), the closure's contract with a stack of `S ≥ grindClaimStack`
+bytes and the futex wake's on `S` bytes, the machine reaches directive 259 with `DispatchPost`, or
+an entry of `allocFailureEntries`. -/
+theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFreeAlloc rt S cell off)
     (hcl : GrindClaimSpec) (hS : grindClaimStack ≤ S) (hwake : FutexWakeSpec S) :
     DispatchSpec k rt S cell := by
   intro σ T p wp sc it tmpl pos bits w st h
@@ -248,7 +250,7 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
   rcases h4 with ⟨hpc4, hrsp4, hpost⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
-  obtain ⟨⟨cs, π, dd, σ', lines', hti, hre, hdd, hso, hrs, -⟩, hsv, hdf4⟩ := hpost
+  obtain ⟨⟨cs, π, dd, σ', lines', hti, hre, hdd, hso, hrs, -, -, hhk4⟩, hsv, hdf4⟩ := hpost
   subst hdd
   set pred := windowPred tmpl pos bits w
   set d4 := st4.data.dmem with hd4
@@ -422,9 +424,23 @@ theorem dispatch_spec (hp : Placed code k) {off : Nat} (hd : DrainSpecRaceFree r
     obtain ⟨hsa, hl, hdj, ho⟩ := ht i hi
     exact ⟨hsa.of_sameOutside hk45 hs45 fun j hj _ hp' ↦ cell_notPool h hi (inRange_add (by decide) hj) hp',
       hl, hdj, ho⟩
+  -- The hole: the lock, the wake loop and `drain`'s call write the guard's slots, the `Pool`, the
+  -- parker words and the stack below `F`, the join the `Pool`; all data memory at the dispatch.
+  have hhole : HoleKept st.data st5.data := by
+    have hs03' : SameOutside d0 d3.dmem (DispCall.PreW S F p wp T d0) := hs03
+    refine ((HoleKept.of_sameOutside hs03' fun q hq ↦ ?_).trans hhk4).trans
+      (HoleKept.of_sameOutside hs45 fun q hq ↦ hk34 q (hk03 q (mapped_of hpb.1 hq)))
+    rcases hq with h12 | hP | hw
+    · have := b12 q h12
+      exact mapped_of h.frameMapped ((inRange_toNat frameBytes rfl h2).mpr ⟨by omega, by omega⟩)
+    · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q hP
+    · rw [wakeSt_iff (by omega)] at hw
+      have e := toNat_subN (a := F) h1
+      exact mapped_of h.stack.2.2 ((inRange_toNat (dispatchStack S + 8) e (by omega)).mpr
+        ⟨by omega, by omega⟩)
   refine ⟨hpc5, hrsp5, hr15_5.trans ((hsave .r15 rfl).trans ((hv .r15 (by simp [Wake.keep])).trans h.r15)),
     hr14_5, hrbp5, hdf5.trans hdf4, ?_, ⟨cs, π, hti, hre, ?_⟩, ⟨σ', lines', ?_⟩,
-    fun q hq ↦ hk45 q (hk34 q (hk03 q hq)), ?_, ?_, hcell5⟩
+    fun q hq ↦ hk45 q (hk34 q (hk03 q hq)), ?_, ?_, hcell5, hhole⟩
   · -- `IN_TASK`.
     refine h.inTask.of_agree fun i hi ↦ ?_
     obtain rfl : i = 0 := by omega

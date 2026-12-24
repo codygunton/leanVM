@@ -291,12 +291,12 @@ end
 /-! ## `__tls_get_addr` -/
 
 /-- At `afterTls`: the state as at the entry, the direction flag clear, the template at the frame's
-offset 424 and the nonce's lane `4 p` (ghost 30), the thread's block (ghost 31), and the runtime and
-the pool after a call that only read them. -/
+offset 424 and the nonce's lane `4 p` (ghost 30), the thread's block (ghost 31), the hole left
+alone, and the runtime and the pool after a call that only read them. -/
 def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
-    (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧
+    (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧ HoleKept c.m0 d ∧
     ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d
 
 /-- The lane `4 p` the walk stores at the frame's offset 80. -/
@@ -369,7 +369,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     (σ := σLane) (res := [(.rax, 31)]) (resM := []) (p := 3) (lim := [(0, 0, 672)]) (clim := [])
     (cp := []) (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ Unm st1.data a) hok
     (fun st2 hq => ?_) |>.mono fun st2 h => ⟨_, h⟩
-  obtain ⟨⟨σ', ⟨hsv, hinv', hlive', hso, hown', hgot'⟩, hkl, hrax, -⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ', ⟨hsv, hinv', hlive', hso, hown', hgot'⟩, hkl, hrax, hhk⟩, hdf2⟩ := hq
   have hk2 : Kept c.m0.dmem st2.data.dmem := fun q h => hsv.2 _ (hk1 q h)
   have unm1 : ∀ {a : BitVec 64}, Unm st1.data a → Unm c.m0 a := fun {a} h => by
     unfold Unm at h ⊢
@@ -469,7 +469,8 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
         exact absurd this (by decide)
     | r + 3, hr => simp at hr
   · -- The facts at `afterTls`.
-    refine ⟨?_, hdf2, ?_, ?_, ?_, fun q hq => ?_, σ', ?_⟩
+    refine ⟨?_, hdf2, ?_, ?_, ?_, fun q hq => ?_,
+      (HoleKept.of_sameOutside hstk1 fun q h => he.stack.isSome_of_scratch le_rfl h).trans hhk, σ', ?_⟩
     · rw [hg' 5 (by decide) (by decide), hg5]
       exact hps2
     · rw [hg' 17 (by decide) (by decide)]
@@ -670,15 +671,16 @@ end
 
 /-- **In window `n`**: the state as at the entry, the direction flag clear, the template at the
 frame's offset 424 and the nonce's lane, `IN_TASK` region 3 (ghost 34), `1024 - n` windows left
-(ghost 32), the window's first batch `512 n` (ghost 33), no batch before it hit, and the runtime
-and the pool after calls that dispatch. -/
+(ghost 32), the window's first batch `512 n` (ghost 33), no batch before it hit, the hole left
+alone, and the runtime and the pool after calls that dispatch. -/
 def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
     (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
     (∀ b < 512 * n,
       batchHits (tmplOf c.sponge) (posOf c.sponge) (grindMask Whir.queryGrindingBits) b = false) ∧
-    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+    OldAt c d ∧ HoleKept c.m0 d ∧
+    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
 def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -699,7 +701,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
     (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st) {R : MachineState → Prop}
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨hfs, hdf, htm, hpos, h31, hold, σ', hrt⟩ := hA.p
+  obtain ⟨hfs, hdf, htm, hpos, h31, hold, hh, σ', hrt⟩ := hA.p
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have hB := base_toNat he
@@ -800,7 +802,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
       (h.elim id False.elim))) ⟨⟨?_, hm.df.trans hdf, ?_, ?_, h34, by decide, rfl, rfl,
       fun b hb => absurd hb (by omega),
       fun q hq => (hsame q fun h => (he.old_off hq).1 (hfr0 (hlim h))).trans (hold q hq),
-      σ', c.sc.lines, ?_⟩, ?_⟩)
+      hh.trans (holeKept_walk hm hA.wf rfl), σ', c.sc.lines, ?_⟩, ?_⟩)
   · rw [hg' 5 (by decide) (by decide) (by decide)]
     refine FsAt.keep hfs hsame fun i hj => ?_
     have := not_inLim hA.wf (r' := 1) (hi := 240) (lim := [(0, 64, 72)]) rfl (by decide)

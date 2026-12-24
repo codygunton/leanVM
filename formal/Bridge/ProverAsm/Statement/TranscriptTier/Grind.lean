@@ -56,6 +56,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Transcript ProverAsm.S
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Prover
 open ProverAsm.Statement.Commit.X64 (Scratches ScratchPre DispatchMem DispatchRt PoolReady)
+open ProverAsm.Statement (SpecOrAlloc)
 
 /-! ## The search -/
 
@@ -243,7 +244,9 @@ or of the memory the runtime could change at the start, a scratch line a dispatc
 (`MovedD`), and `IN_TASK` clear.
 If the search finds no nonce, AL is `1` (`GrindFailed`) and the state is as it was. If it finds
 `x`, AL is `0`, the state binds `x` (`absorbNonce`, which keeps the permutation's challenge for the
-next `sample`), and the proof ends with `x`'s 24 bytes (`ProverState.grind`). What a next call
+next `sample`), the proof ends with `x`'s 24 bytes (`ProverState.grind`), the hole is left alone
+(`HoleKept`), and the proof's capacity is the old one or at most `max 8 (2 · len')`, with `len'`
+the proof's length after the nonce (`CapGrown`). What a next call
 needs again holds: the runtime owns neither the state, nor the pool, nor `IN_TASK`, and the stack
 is apart from the state and its blocks. -/
 def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
@@ -263,15 +266,18 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ
         ProverStateAt σ' m'.dmem ps sponge proof openings h) ∨
       (∃ x, grindFound sponge = some x ∧ (reg m' .rax).setWidth 8 = 0 ∧
         ProverStateAt σ' m'.dmem ps (Id.run (absorbNonce (m := Id) keccakF1600 sponge x)).2
-          (proof ++ x.toBytes) openings { h with proof := pv }))
+          (proof ++ x.toBytes) openings { h with proof := pv } ∧
+        HoleKept m m' ∧ CapGrown h (proof ++ x.toBytes).length pv))
 
 /-- **`grind`'s contract**, with the thread's block of thread-local storage at `tb` (worker `0`'s
 of the scratches `sc`), its `WORKER_ID` at `cell`, the workers' `SCRATCH` at its `@DTPOFF` `off`,
 and the local-dynamic access to `IN_TASK` through `inTaskTlsIndexLabel` and `inTaskDtpoffLabel`: it
-returns as `GrindPost`, or stops when the proof's growth fails. -/
+returns as `GrindPost`, or the run reaches an entry of `allocFailureEntries` (`SpecOrAlloc`). No
+other stop entry is reached: a panic, an abort or a `CapacityOverflow` of the proof's growth
+(`PsCallPre`'s bound excludes it) does not occur. -/
 def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T p wp (sc : Scratches) sponge proof openings h, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! grindSym)
+    SpecOrAlloc (Kraken.label! grindSym)
       (GrindPre rt S tb cell σ T p wp sc sponge proof openings h)
       (GrindPost rt S tb cell σ T p wp sc sponge proof openings h)
 
@@ -279,12 +285,16 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
 
 /-- **The contracts `grind` calls**, with the thread's block at `tb` and its `WORKER_ID` at `cell`:
 `duplex`, `first_nonce`, the closure (whose stack fits the runtime's budget `S`),
-`__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` (`DrainSpec`, as the
+`__tls_get_addr`, the futex wake, `do_reserve_and_handle` for the proof's bytes when only an
+entry of `allocFailureEntries` may end it (`ReserveSpecAlloc`), and `drain` (`DrainSpec`, as the
 runtime's `Contracts` state it; a window's job takes its race-free route, `grindJob`). `off` is the
-workers' `SCRATCH` `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
+workers' `SCRATCH` `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch).
+`DrainSpec` lets `drain` reach any stop entry; until decision 14(c) states the pool's contracts with
+`SpecOrAlloc`, the proof of `GrindSpec` also takes that `drain` reaches no stop entry outside
+`allocFailureEntries` (`ProverAsm.Runtime.DrainStopsAlloc`, a named hypothesis). -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧
-    PltJmp "__tls_get_addr" ∧ FutexWakeSpec S ∧ DrainSpec rt S cell off ∧ ReserveSpec rt S
+    PltJmp "__tls_get_addr" ∧ FutexWakeSpec S ∧ DrainSpec rt S cell off ∧ ReserveSpecAlloc rt S
 
 /-- The closure's code, on a host that `placed` holds of, meets its contract given `first_nonce`'s. -/
 def GrindClaimCorrect (placed : ∀ [Host], Prop) : Prop :=

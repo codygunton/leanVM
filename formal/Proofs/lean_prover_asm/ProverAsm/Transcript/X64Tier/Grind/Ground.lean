@@ -139,6 +139,8 @@ structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecH
   blkReads : ∀ b ∈ pv.block 1, ∀ q, InRange b.1 b.2 q →
     ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q
   blkIt : ∀ b ∈ pv.block 1, ¬InRange b.1 b.2 c.it
+  hole : HoleKept c.m0 d
+  cap : CapGrown c.h (c.proof.length + scalarSize) pv
 
 /-- At `push`: `Mid`, RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's
 (ghost 41), the nonce (ghost 38). -/
@@ -335,7 +337,7 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
     (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk hp hA wGround (by simp [AllOf, Stop.RetOk]; rfl) ⟨kR, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
+  obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, hh, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
@@ -394,9 +396,9 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
     show BinOp.apply .add .W64 (env.load 1 248 8) (env.load 1 256 8) = _
     rw [hptr, hlen]
     rfl
-  have hQ := Qh.keep he ⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩ hk1 hm.df hs1
+  have hQ := Qh.keep he ⟨hdf, hrc, hold, hit, hfd, hx, htail, hh, σ', lines', hrt⟩ hk1 hm.df hs1
     (fun q h => .inr (InRange.mono (hlim h) (by decide))) (W := InLim env [(1, 0, 32)]) rfl
-  obtain ⟨hdf', -, -, hit', -⟩ := hQ
+  obtain ⟨hdf', -, -, hit', -, -, -, hh', -⟩ := hQ
   have hrt'' : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 st'.data :=
     hrt.keep hk1 hs1 (fun q h => by
       obtain ⟨j, hj, rfl⟩ := InRange.exists (hlim h)
@@ -420,7 +422,7 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
           hq⟩ (he.liveApart.1 b hbl.1 j hj) hrt'' (hbl.2.1 j hj) fun ⟨_, h, _⟩ => by cases h).2,
       fun b hb h => (he.old_off ⟨b, hb, h⟩).2.2.1 (by
         show (c.it - c.it).toNat < 1
-        rw [BitVec.sub_self]; decide)⟩
+        rw [BitVec.sub_self]; decide), hh', .inl rfl⟩
   exact kP _ _ (hA.next (B := push) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
     (by decide +kernel) (push_fresh he mid hg5 hg17 h41) (push_alias mid hg5 h40 h41)
     (fun q hq => by cases hq)

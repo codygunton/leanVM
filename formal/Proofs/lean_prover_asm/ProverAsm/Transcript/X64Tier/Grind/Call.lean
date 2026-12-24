@@ -2,6 +2,7 @@ module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Grind
 public import ProverAsm.Transcript.X64Tier.Common
+public import ProverAsm.Runtime.Hole
 
 /-!
 # A call of `grind`: its parameters and its precondition's facts
@@ -88,6 +89,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   vtRo : RodataSafe c.σ c.p c.wp c.T c.m0.dmem (vtableRegions (dispatchVtables grindVtables))
   shared : ∀ q, GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q →
     ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q
+  room : 2 * (c.proof.length + scalarSize) ≤ 2 ^ 63
 
 namespace Entry
 
@@ -104,10 +106,10 @@ theorem of_pre {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ : RtState} {T 
     {openings : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
     (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openings h m0) :
     Entry ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, tb, cell, T, p, wp, sc⟩ := by
-  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp, -⟩, hrc, htab, htg, hgr, hnp,
-    hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩ := hpre
+  obtain ⟨⟨hdf, hal, ⟨hst, hinv, hla, hsr, hgot, hgo⟩, hps, hdisj, hno, hgp, hroom⟩, hrc, htab, htg, hgr,
+    hnp, hready, hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩ := hpre
   exact ⟨hdf, hal, hst, hinv, hla, hsr, hgot, hgo, hps, hdisj, hno, hgp, hrc, htab, htg, hgr, hnp, hready,
-    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh⟩
+    hpp, htnw, hpnw, hgnw, hscr, hvt, htm, htn, hto, hit, hitt, hitg, hitv, hvp, hsh, hroom⟩
 
 variable {c : Call} (he : Entry c)
 include he
@@ -201,7 +203,29 @@ theorem old_off {q : BitVec 64} (hq : InRegions c.old q) :
   · obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact hmap j hj
 
+/-- **A byte of the stack, the state or `IN_TASK` is data memory at the entry.** -/
+theorem mapped0 {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q ∨ q = c.it) :
+    (c.m0.dmem.get? q).isSome := by
+  rcases hq with hq | hq | rfl
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+    exact he.stack.2.2 j hj
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
+    exact he.psMap j hj
+  · have := he.inTask.1 0 (by decide)
+    rwa [BitVec.add_zero] at this
+
 end Entry
+
+/-- **The hole left alone after a change of memory on bytes mapped at the entry**: a byte of the
+hole unmapped at the entry is unmapped in `d` (`hh`), so off what changed from `d` to `d'`. -/
+theorem holeKept_of_mapped0 {m0 d d' : MachineData} (hh : HoleKept m0 d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → (m0.dmem.get? q).isSome) :
+    HoleKept m0 d' := fun p hp hn => by
+  rw [hs p fun h => by
+    have := hW p h
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    exact absurd this (by decide)]
+  exact hh p hp hn
 
 /-- The proof's old block is among the regions the stack is apart from. -/
 theorem old_rest [Kraken.Labels] {c : Call} {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
