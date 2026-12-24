@@ -24,10 +24,11 @@ public import ProverX64V3Clmul.Execute.SegWalk.RowKit.Bump.Cuts
   returns), `evSlot` (7444), `linked` (7453, `.LBB520_1214`), `afterSpread` (7513), `put` done at
   `bump` (7456, `.LBB520_1215`); the bounds panic is `.LBB520_1682` (10575);
 - `bump(c)`, `RowKit.Bump`'s cuts: `bump` (7456), `pageCut` (7478), `cellCut` (7482), `overRet`
-  (7495), `pendCut` (7319, `.LBB520_1191`) or `pendCut2` (7506, where `grow_one` returns), `pendStore` (7322), `tagCut` (7330, past `nbump`'s
-  increment at `.LBB520_1192`);
-- from `tagCut` the old count stored at `2180 + 4 j`, `j + 1`, R13 plus `16`, `j + 1 = written`
-  to `.LBB520_1225` (7514: `2080..2112` zeroed, on to the row at 8143), else to `head`.
+  (7495), `pendCut` (7319, `.LBB520_1191`) or `pendCut2` (7506, where `grow_one` returns),
+  `pendStore` (7322), `tagCut` (7330, past `nbump`'s increment at `.LBB520_1192`);
+- from `tagB` (`tagCut` with `j`'s bound) the old count stored at `2180 + 4 j`, `j + 1`, R13 plus
+  `16`, `j + 1 = written` to `.LBB520_1225` (7514: `2080..2112` zeroed, on to the row at 8143),
+  else to `head`.
 
 The `put` cuts are `PutKit`'s convention: region 0 the frame (ghost 17), region 1 the segment
 (ghost 20); the kit's ghosts below `50`; the loop's own: `j` (`50`), `base` (`51`), `written`
@@ -218,25 +219,31 @@ def cellCut : Cut2 :=
 def overRet : Cut2 :=
   overOf bDirty 7495 (bRegs ++ [(.rax, .ptr 3 0), (.rbx, .var 30)]) bWords 7506
 
+/-- `nbump` as the code stores it at `48(%rsp)` (`movzbl 265(%rax), %ecx; movb %cl`), ghost 37. -/
+def nbS : Sym := .un .trunc .W8 (.un (.zext .W8) .W32 (.var 37))
+
 /-- The pending count's push (`.LBB520_1191`, 7319), its room: R12 the length (ghost 36), RBX
 the cell, `nbump` at `48(%rsp)` (ghost 37). -/
 def pendCut : Cut2 :=
   pendOf bDirty 7319 (bRegs ++ [(.r12, .var 36), (.rbx, .var 30)])
-    (⟨0, 56, 1, .var 37⟩ :: bWords)
+    (⟨0, 56, 1, nbS⟩ :: bWords)
 
 /-- Where `grow_one<(u8, u32)>` returns (7506, on to `.LBB520_1191`): as `pendCut`. -/
 def pendCut2 : Cut2 :=
   pendOf bDirty 7506 (bRegs ++ [(.r12, .var 36), (.rbx, .var 30)])
-    (⟨0, 56, 1, .var 37⟩ :: bWords)
+    (⟨0, 56, 1, nbS⟩ :: bWords)
 
 /-- The pending count's store (7322): RCX the segment, RAX the pending counts' pointer (ghost 39);
 region 3 the count's slot (ghost 24). -/
 def pendStore : Cut2 :=
   pendSOf bDirty 7322 (bRegs ++ [(.r12, .var 36), (.rbx, .var 30), (.rax, .var 39),
-    (.rcx, .ptr 1 0)]) (⟨0, 56, 1, .var 37⟩ :: bWords)
+    (.rcx, .ptr 1 0)]) (⟨0, 56, 1, nbS⟩ :: bWords)
 
 /-- Directive 7330, past `nbump`'s increment (`.LBB520_1192`): RBX the segment. -/
 def tagCut : Cut2 := tagOf bDirty 7330 (bRegs ++ [(.rbx, .ptr 1 0)]) bWords
+
+/-- `tagCut` with `j`'s bound, for the old count's store at `2180 + 4 j` (indexed by RBP). -/
+def tagB : Cut2 := { tagCut with bounds := [(.var 50, 13)] }
 
 /-! ## The jumps -/
 
