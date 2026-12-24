@@ -369,12 +369,44 @@ def workerIdDtpoffLabel : Label :=
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
-performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`
-is `T`. -/
+performance and efficiency workers (offsets 0 and 8) are `T` workers in all, `1 ≤ T < 2 ^ 32`:
+`num_threads()` is `T`.
+
+Neither bound is a check in the code: `Topology`'s counts are `usize`
+(`crates/prover/parallel/src/topology.rs:8-13`). Both restrict two states, and both restrictions are premises
+the end statement shows: the state `TOPOLOGY`'s initialization leaves (`TopologyInitSpec`'s post), and the
+state at a call's entry (`StaticsOk`'s `TopologyAt`, a state an earlier call's initialization left).
+
+What the pinned prover writes there: its only writer of `TOPOLOGY` is `default_topology`
+(`topology.rs:57-66`, through `OnceLock<Topology>::initialize`); `set_num_threads` is not in the pinned
+assembly, and the entries (`leanvm_prover_prove`, `leanvm_prover_execute`) take no thread count. On x86-64
+Linux `default_topology` returns `efficiency_cores() = 0` efficiency workers (`topology.rs:123-129`), so no
+reserve (`topology.rs:61`), and `perf_cores()` performance workers (`topology.rs:75-87`):
+`min(logical, cores)`, or `logical` when `allowed_cores()` (`topology.rs:92-109`) finds no core, where
+`cores ≥ 1` counts the distinct physical cores of the affinity mask and `logical` is
+`std::thread::available_parallelism()`, or `1` when it fails (`topology.rs:81`). The pinned assembly
+(`parallel::topology::perf_cores`, with `available_parallelism` inlined) computes `logical` as follows, with
+`quota` the cgroup's CPU quota (at least `1`; no cap when there is none):
+- the affinity path: `sched_getaffinity(0, 128, set)` into a 128-byte (1024-CPU) mask; when it succeeds and
+  the mask's count `n` is not `0`, `logical = min(n, quota) ≤ 1024`;
+- the FALLBACK, when that call fails or the count is `0`: `sysconf(_SC_NPROCESSORS_ONLN)`, the C library's
+  count `c` of online CPUs; `logical = min(c, quota)` when `c ≥ 1`, and the error, so `1`, when `c` is `0` or
+  `-1`.
+So `1 ≤ T` on every path, and `T ≤ 1024` on the affinity path. `T < 2 ^ 32` is an ENVIRONMENTAL restriction
+only on the fallback path: there the code bounds `T` by nothing but the C library's online count `c`, and the
+premise is that `c < 2 ^ 32` or the quota is.
+
+OUT OF SCOPE: builds whose caller configures the count, which are not the pinned binary: a host program that
+calls the `parallel` crate's `set_num_threads` (any `usize`), the C ABI's `lpq_setup(usize)`,
+`lean_vm::setup`. The end statement says nothing about them.
+
+The bound does NOT make the arithmetic on `T` safe by itself. Each expression the pinned code computes from
+`T` (`T` times a stride, a slot's offset, a count in a 32-bit register) is discharged at its own site, from
+`T < 2 ^ 32` and that site's other bounds. -/
 def TopologyAt [Kraken.Labels] (T : Nat) (d : DataMem) : Prop :=
   ∃ perf eff, WordAt d (addrOf topologyLabel) 8 perf ∧
     WordAt d (addrOf topologyLabel + 8#64) 8 eff ∧ WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧
-    T = perf + eff ∧ 1 ≤ T
+    T = perf + eff ∧ 1 ≤ T ∧ T < 2 ^ 32
 
 /-- The offset of `Pool::counter`, the next task to claim. -/
 def poolCounter : Nat := 128
@@ -932,8 +964,10 @@ def poolInitLabel : Label :=
 scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`); then
-`num_threads()` is some `T ≥ 1`. These facts about `TOPOLOGY` are hypotheses: it is the program's
-`.bss`, not the runtime's memory, so the runtime's invariant cannot state them. -/
+`num_threads()` is some `T` with `1 ≤ T < 2 ^ 32` (`TopologyAt`, whose docstring says what
+`default_topology` computes on each path; `T < 2 ^ 32` is environmental only on `available_parallelism`'s
+`sysconf` fallback). These facts about `TOPOLOGY` are hypotheses: it is the program's `.bss`, not the
+runtime's memory, so the runtime's invariant cannot state them. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! topologyInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
