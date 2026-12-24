@@ -64,7 +64,11 @@ theorem SHyp.statics (h : SHyp c) : StartStatics c.σ₀ c.m0.dmem
   h.pre.2.2.2.2.2.2.2.2.2.1
 
 theorem SHyp.sm (h : SHyp c) : StartSMApart c.SM c.σ₀ c.m0 (c.S + fsz) c.res c.outp c.R :=
-  h.pre.2.2.2.2.2.2.2.2.2.2
+  h.pre.2.2.2.2.2.2.2.2.2.2.1
+
+theorem SHyp.smTables (h : SHyp c) : ∀ r ∈ ProgramNew.tablesRegion :: Build.X64.gPowBlocks c.m0.dmem,
+    ∀ i < r.2, c.SM (r.1 + BitVec.ofNat 64 i) :=
+  h.pre.2.2.2.2.2.2.2.2.2.2.2
 
 omit [Host] in
 /-- The byte at offset `j < n` of `n` bytes is one of them. -/
@@ -226,11 +230,12 @@ theorem inRange_mono {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hn : n 
 /-- The empty table's 32 bytes are held. -/
 theorem held_table (h : SHyp c) {i : Nat} (hi : i < 32) :
     c.Held ((Kraken.label! emptyTableLabel).toBitVec + BitVec.ofNat 64 i) := by
-  obtain ⟨hc, gb, -, hr, hown⟩ := h.statics
+  obtain ⟨hc, -, hr, hown⟩ := h.statics
   have hmem : ((Kraken.label! emptyTableLabel).toBitVec, 32) ∈ staticRegions := by
     simp [staticRegions, startRo]
   obtain ⟨⟨hw, -⟩, hz, -, -⟩ := StaticsContent.emptyTable hc
-  refine held_of h ?_ (hown _ hmem i hi) ((hr _ (List.mem_append_left _ hmem)).2.2 i hi).1
+  refine held_of h ?_ ((hown _ (List.mem_append_left _ hmem)).2 i hi)
+    ((hr _ (List.mem_append_left _ hmem)).2.2 i hi).1
     fun hsm ↦ (h.sm _ hsm).2.2.2.2.2.2 _
       (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
       (inRange_ofs _ hi)
@@ -589,10 +594,29 @@ theorem lim_cases (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
 
+/-- **A byte of the statics** at the entry (`staticsIn`: `staticRegions`, `TABLES`' buffers). -/
+def SC.Static (c : SC) (a : BitVec 64) : Prop :=
+  ∃ r ∈ staticsIn c.m0.dmem, ∃ i < r.2, a = r.1 + BitVec.ofNat 64 i
+
+/-- **A byte of the statics**: data memory at the entry, not fresh, off the entry's stack, apart
+from `res` and the output's struct. -/
+theorem static_byte (h : SHyp c) {r : BitVec 64 × Nat} (hr : r ∈ staticsIn c.m0.dmem) {i : Nat}
+    (hi : i < r.2) :
+    (c.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome ∧ ¬ c.rc.Fresh (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet c.m0 (c.S + fsz) (r.1 + BitVec.ofNat 64 i) ∧
+      ¬ InRange c.res 296 (r.1 + BitVec.ofNat 64 i) ∧ ¬ InRange c.outp 32 (r.1 + BitVec.ofNat 64 i) := by
+  obtain ⟨-, -, hreg, hown⟩ := h.statics
+  obtain ⟨-, -, hx⟩ := hreg r hr
+  obtain ⟨hstk, hobj⟩ := hx i hi
+  obtain ⟨hmap, hno⟩ := hown r hr
+  exact ⟨hmap i hi, Ctx.not_fresh (hmap i hi) (hno i hi), hstk,
+    hobj (c.res, 296) List.mem_cons_self, hobj (c.outp, 32) (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+
 /-- **The bytes a leaf may write**: the frame's, `res`', the output's words: held, no GOT slot's,
-none of the input's areas. -/
+none of the input's areas, none of the statics. -/
 def SC.Writable (c : SC) (a : BitVec 64) : Prop :=
-  c.Held a ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) ∧ ¬ c.R a
+  c.Held a ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) ∧ ¬ c.R a ∧
+    ¬ c.Static a
 
 /-- A frame byte may be written. -/
 theorem writable_frame (h : SHyp c) {i : Nat} (hi : i < fsz + 8) :
@@ -604,7 +628,7 @@ theorem writable_frame (h : SHyp c) {i : Nat} (hi : i < fsz + 8) :
     rw [← stack_scratch h, inRange_iff (by omega), hl, toNat_add_ofNat _ _ (by omega), hb]
     omega
   refine ⟨held_frame h hi, fun l hl' j hj he ↦ h.rtpre.2.2.2.2.2 l hl' j hj (he ▸ hs),
-    fun hR ↦ (h.areas _ hR).2.1 hs⟩
+    fun hR ↦ (h.areas _ hR).2.1 hs, fun ⟨r, hr, j, hj, he⟩ ↦ (static_byte h hr hj).2.2.1 (he ▸ hs)⟩
 
 /-- A byte of `res` may be written, `res` apart from the GOT slots. -/
 theorem writable_res (h : SHyp c) (hgot : GotApart c.res 296) {i : Nat} (hi : i < 296) :
@@ -612,7 +636,7 @@ theorem writable_res (h : SHyp c) (hgot : GotApart c.res 296) {i : Nat} (hi : i 
   obtain ⟨-, hnw, -⟩ := h.objs (c.res, 296) (by simp [SC.res])
   have hin : InRange c.res 296 (c.res + BitVec.ofNat 64 i) := inRange_of hnw hi
   refine ⟨held_res h hi, fun l hl j hj he ↦ hgot l hl j hj (he ▸ hin),
-    fun hR ↦ (h.areas _ hR).2.2.1 hin⟩
+    fun hR ↦ (h.areas _ hR).2.2.1 hin, fun ⟨r, hr, j, hj, he⟩ ↦ (static_byte h hr hj).2.2.2.1 (he ▸ hin)⟩
 
 /-- A byte of the output's struct may be written, the struct apart from the GOT slots. -/
 theorem writable_outp (h : SHyp c) (hgot : GotApart c.outp 32) {i : Nat} (hi : i < 32) :
@@ -620,7 +644,7 @@ theorem writable_outp (h : SHyp c) (hgot : GotApart c.outp 32) {i : Nat} (hi : i
   obtain ⟨-, hnw, -⟩ := h.objs (c.outp, 32) (by simp [SC.outp])
   have hin : InRange c.outp 32 (c.outp + BitVec.ofNat 64 i) := inRange_of hnw hi
   refine ⟨held_outp h hi, fun l hl j hj he ↦ hgot l hl j hj (he ▸ hin),
-    fun hR ↦ (h.areas _ hR).2.2.2 hin⟩
+    fun hR ↦ (h.areas _ hR).2.2.2 hin, fun ⟨r, hr, j, hj, he⟩ ↦ (static_byte h hr hj).2.2.2.2 (he ▸ hin)⟩
 
 /-- **A byte a leaf writes** (`limOk`) may be written. -/
 theorem writable_lim (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp 32) {A : Cut2}
@@ -631,6 +655,43 @@ theorem writable_lim (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp
   · exact writable_frame h hi
   · exact writable_res h hgot.1 hi
   · exact writable_outp h hgot.2 (by omega)
+
+/-- **The statics kept** (`SBase`'s `AgreeOn`) across a step or a call whose changed bytes a leaf
+may write (`Writable`), are fresh, are the callees' stack's, or were not data memory before it. -/
+theorem sBase_agree_step (h : SHyp c) {d1 d2 : DataMem}
+    (h1 : AgreeOn c.m0.dmem d1 (staticsIn c.m0.dmem))
+    (hX : ∀ a, d2.get? a ≠ d1.get? a →
+      c.Writable a ∨ c.rc.Fresh a ∨ c.Below a ∨ (d1.get? a).isNone) :
+    AgreeOn c.m0.dmem d2 (staticsIn c.m0.dmem) := by
+  intro r hr i hi
+  obtain ⟨hm, hf, hs, -, -⟩ := static_byte h hr hi
+  rw [← h1 r hr i hi]
+  refine Classical.byContradiction fun hne ↦ ?_
+  rcases hX _ hne with hx | hx | hx | hx
+  · exact hx.2.2.2 ⟨r, hr, i, hi, rfl⟩
+  · exact hf hx
+  · exact hs ((stack_scratch h).mp (below_stack h hx))
+  · rw [h1 r hr i hi] at hx
+    rw [Option.isNone_iff_eq_none.mp hx] at hm
+    cases hm
+
+/-- **The statics kept across a call** (RSP the frame's base) that writes `W`: bytes a leaf may
+write or fresh ones. -/
+theorem agree_post (h : SHyp c) {σ σ' : RtState} {W : BitVec 64 → Prop} {d1 d2 : MachineData}
+    (hn : RtNow c.rc σ d1.dmem) (hrsp : rspOf d1 = c.base) (hpost : RtPost c.rt c.S σ σ' W d1 d2)
+    (hW : ∀ a, W a → c.Writable a ∨ c.rc.Fresh a)
+    (h1 : AgreeOn c.m0.dmem d1.dmem (staticsIn c.m0.dmem)) :
+    AgreeOn c.m0.dmem d2.dmem (staticsIn c.m0.dmem) := by
+  refine sBase_agree_step h h1 fun a hne ↦ ?_
+  by_cases hx : σ.own a ∨ scratch d1 c.S a ∨ W a ∨ (d1.dmem.get? a).isNone
+  · rcases hx with hx | hx | hx | hx
+    · exact .inr (.inl (hn.2.2.2 a hx))
+    · unfold scratch at hx
+      rw [hrsp] at hx
+      exact .inr (.inr (.inl hx))
+    · exact (hW a hx).imp id .inl
+    · exact .inr (.inr (.inr hx))
+  · exact absurd (hpost.2.2.2.1 a hx) hne
 
 /-- The blocks owned, read in the memory they are in. -/
 theorem TodoOk.self {σ : RtState} {todo : List HeapBlock} {dh d : DataMem}
@@ -657,12 +718,16 @@ theorem leaf_base (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp 32
     writable_lim h hgot hrs hA.fixed hlim (Classical.byContradiction fun hn ↦ hne (hsame a hn))
   have hcalm : ProverX64V3Clmul.Shim.CalmDiff c.rc st.data.dmem st1.data.dmem := fun a hne ↦
     ⟨(hwr a hne).1.not_fresh, (hwr a hne).2.1⟩
-  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin⟩ := hb
+  obtain ⟨hdf, ⟨σ, hn, ht, hlv⟩, hin, hhole, hag⟩ := hb
+  -- The leaf writes only bytes of the entry's data memory, so it maps no byte of the hole.
+  have hhole1 : HoleKept st.data st1.data :=
+    HoleKept.of_sameOutside (R := InLim (A.envAt c.k g st.data) lim) hsame fun a ha ↦
+      hA.kept a (writable_lim h hgot hrs hA.fixed hlim ha).1.1
   refine ⟨⟨hm.df.trans hdf, ⟨σ, hn.frame hk hcalm, TodoOk.self (ht.frame hcalm), hlv⟩,
-    fun p hp hm0 ↦ ?_⟩,
+    fun p hp hm0 ↦ ?_, hhole.trans hhole1, sBase_agree_step h hag fun a hne ↦ .inl (hwr a hne)⟩,
     hA.kept.trans hk, hsame⟩
   rw [← hin p hp hm0]
-  exact Classical.byContradiction fun hne ↦ (hwr p hne).2.2 hp
+  exact Classical.byContradiction fun hne ↦ (hwr p hne).2.2.1 hp
 
 end
 

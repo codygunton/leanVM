@@ -55,7 +55,8 @@ namespace ProverX64V3Clmul.Shim.Start
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Model.End.Repr
 open ProverAsm.Statement.TranscriptTier (InRegions Disjoint stackRegion BlocksLive NotOwned)
-open ProverX64V3Clmul.DropGlue (GlueSpec vecFree ptrOf arrayFree vecVecFree vecVecReads VecOk)
+open ProverX64V3Clmul.DropGlue (GlueSpec GluePre GluePost vecFree ptrOf arrayFree vecVecFree
+  vecVecReads VecOk)
 open ProverAsm.Model.Execute (RHint)
 open ProverX64V3Clmul.Shim.DecodeOp (u32At)
 
@@ -70,21 +71,22 @@ abbrev out (m : MachineData) : BitVec 64 := reg m .rdi
 
 /-- **`from_utf8(out, ptr, len)`'s precondition** (RDI, RSI, RDX), on the bytes `bs` at RSI: three
 pushes on a stack of `S` bytes; `out` data memory, not wrapping, apart from the stack; the bytes
-and the width table data memory, off the stack. -/
+and the width table data memory, the bytes off the stack when there are some (an empty name's
+pointer may be the dangling `1`). -/
 def FromUtf8Pre [Kraken.Labels] (S : Nat) (bs : List UInt8) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ 24 ≤ S ∧ Mapped m.dmem (out m) 24 ∧ NoWrap (out m) 24 ∧
     Apart (out m) 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
     BytesAt m.dmem (reg m .rsi) bs ∧ bs.length = (reg m .rdx).toNat ∧ NoWrap (reg m .rsi) bs.length ∧
-    Apart (reg m .rsi) bs.length (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    (bs ≠ [] → Apart (reg m .rsi) bs.length (rspOf m - BitVec.ofNat 64 S) (S + 8)) ∧
     ProverAsm.Statement.TablesAt m S [(utf8WidthLabel, utf8WidthBytes)]
 
 /-- **`from_utf8`'s postcondition**: the callee-saved registers kept, memory changed only in `out`
-and the stack; `out`'s word `0` is `0` exactly when `bs` is UTF-8, and then the `&str` `(ptr, len)`
-follows it. -/
+and the stack (the hole left alone, `HoleKept`); `out`'s word `0` is `0` exactly when `bs` is
+UTF-8, and then the `&str` `(ptr, len)` follows it. -/
 def FromUtf8Post (S : Nat) (bs : List UInt8) (m m' : MachineData) : Prop :=
   Saved m m' ∧ m'.df = false ∧
     SameOutside m.dmem m'.dmem
-      (fun a ↦ InRange (out m) 24 a ∨ InRange (rspOf m - BitVec.ofNat 64 S) S a) ∧
+      (fun a ↦ InRange (out m) 24 a ∨ InRange (rspOf m - BitVec.ofNat 64 S) S a) ∧ HoleKept m m' ∧
     (fieldOf m'.dmem (out m) 0 = 0 ↔ (String.fromUTF8? ⟨bs.toArray⟩).isSome) ∧
     (fieldOf m'.dmem (out m) 0 = 0 →
       fieldOf m'.dmem (out m) 1 = (reg m .rsi).toNat ∧ fieldOf m'.dmem (out m) 2 = bs.length)
@@ -96,15 +98,44 @@ def FromUtf8Spec [Host] (S : Nat) : Prop :=
 
 /-! ## `RandomState::new` -/
 
-/-- **`RandomState::new`'s keys** (`LocalKey<Cell<(u64, u64)>>::with`): any two words in RAX and RDX
-(the thread's keys, drawn once and counted up); the runtime from `σ` to some `σ'`, which writes its
-own memory and the statics memory `SM` (the thread-local `KEYS`, `getrandom`'s statics) and gives
-nothing, its live blocks unchanged; the read-only data `start` reads (`StartStatics`) kept. -/
-def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) : Prop :=
+/-- What `RandomState::new`'s keys write besides the runtime's memory and the stack: the thread's
+`KEYS` (24 bytes at `keysCell tb`) and the statics `hashmap_random_keys` writes. -/
+def keysRegions [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  (keysCell tb, keysBytes) :: getrandomStatics
+
+/-- **What `RandomState::new`'s keys need of the statics memory `SM`**, on the thread whose block of
+thread-local storage is at `tb`: `KEYS` reached through its `tls_index` (`TlsSlotAt`), the index not
+wrapping and off the call's stack; `KEYS` and `getrandom`'s statics (`keysRegions`) data memory, not
+wrapping, apart from the GOT slots, inside `SM`, off the call's stack and none of the runtime's
+memory; `StartStatics` kept by any memory that changes only there, in the runtime's memory, on
+the stack or where `m` is not data memory; `KEYS` and `getrandom`'s statics apart from the statics
+`start` reads (`staticsIn`). -/
+def KeysPre [Host] (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m : MachineData)
+    (S : Nat) : Prop :=
+  let idx := addrOf keysTlsIndexLabel
+  TlsSlotAt m.dmem idx (keysCell tb) keysBytes ∧ NoWrap idx 16 ∧
+    (∀ i < 16, ¬ scratchRet m S (idx + BitVec.ofNat 64 i)) ∧
+    (∀ r ∈ keysRegions tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧
+      ∀ i < r.2, SM (r.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+    (∀ σs stk objs, StartStatics σs m.dmem stk objs → ∀ d' : DataMem,
+      (∀ p, ¬ (InRegions (keysRegions tb) p ∨ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone) →
+        d'.get? p = m.dmem.get? p) →
+      StartStatics σs d' stk objs) ∧
+    ∀ p, InRegions (keysRegions tb) p → ¬ InRegions (staticsIn m.dmem) p
+
+/-- **`RandomState::new`'s keys** (`LocalKey<Cell<(u64, u64)>>::with`) on the thread whose block of
+thread-local storage is at `tb`, with `KeysPre`: any two words in RAX and RDX (the thread's keys,
+drawn once and counted up); the runtime from `σ` to some `σ'`, which writes its own memory and the
+statics memory `SM` there (the thread-local `KEYS`, `getrandom`'s statics) and gives nothing, its live
+blocks unchanged, the hole left alone (`HoleKept`); the read-only data `start` reads
+(`StartStatics`) kept. -/
+def RandomStateSpec [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel)
-    (fun m ↦ m.df = false ∧ RtPre rt S σ m)
-    (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' SM m m' ∧ NoGift σ σ' m ∧
-      σ'.live = σ.live ∧ ∀ σs stk objs, StartStatics σs m.dmem stk objs →
+    (fun m ↦ m.df = false ∧ RtPre rt S σ m ∧ KeysPre SM tb σ m S)
+    (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun a ↦ SM a ∧ InRegions (keysRegions tb) a) m m' ∧
+      NoGift σ σ' m ∧
+      σ'.live = σ.live ∧ HoleKept m m' ∧ ∀ σs stk objs, StartStatics σs m.dmem stk objs →
         StartStatics σs m'.dmem stk objs)
 
 /-! ## The hint map -/
@@ -124,18 +155,22 @@ def hintE (d : DataMem) (b : BitVec 64) (k : UInt32) (v : VecWords) : Prop :=
 abbrev Hasher := BitVec 64 → BitVec 64 → UInt32 → Nat
 
 /-- **`reserve_rehash(table, add, k0, k1, Fallible)`'s contract** (RDI, RSI, RDX, RCX, R8 `0`), the
-hint map's copy, for a hasher `H`: from `TablePre` with the keys in RDX and RCX, RAX `-1` and the
-table grown or rehashed to hold the same map with room for `add` more (`TablePost`); or another
-RAX (`TryReserveError`), the runtime giving nothing and the table unchanged. -/
+hint map's copy, for a hasher `H`, on the call `start` makes: the empty table (`t.mask = 0`, the
+static group) and `add ≥ 1`. From `TablePre` with the keys in RDX and RCX, RAX `-1` and the table
+grown to hold the same map with room for `add` more (`TablePost`); or another RAX
+(`TryReserveError`), the runtime giving nothing and the table unchanged. Either way the hole is left
+alone (`HoleKept`). -/
 def HintsRehashSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k0 k1 σ ctrl (t : RawTable UInt32 VecWords) mp,
     Spec (Kraken.label! ProverX64V3Clmul.Isa.IsaRHintClosure0.entryLabel)
       (TablePre 32 hintE (H k0 k1) rehashPools
-        (fun m ↦ reg m .rdx = k0 ∧ reg m .rcx = k1 ∧ reg m .r8 = 0#64) rt S σ ctrl t mp)
-      (fun m m' ↦ (reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+        (fun m ↦ t.mask = 0 ∧ 1 ≤ (reg m .rsi).toNat ∧ reg m .rdx = k0 ∧ reg m .rcx = k1 ∧
+          reg m .r8 = 0#64) rt S σ ctrl t mp)
+      (fun m m' ↦ ((reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
           TablePost 32 hintE (H k0 k1) (reg m .rsi).toNat rt S σ ctrl t mp m m') ∨
         (reg m' .rax ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ m'.df = false ∧ ∃ σ',
-          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live))
+          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live)) ∧
+        HoleKept m m')
 
 /-- **`insert(out, map, key, value)`'s precondition** (RDI, RSI, EDX, RCX), the hint map's copy, for
 a hasher `H`: the runtime's; the map at RSI (its table, then `RandomState`'s keys `k0`, `k1` at
@@ -224,9 +259,8 @@ def StatusRHintAt (d : DataMem) (a : BitVec 64) : Except Nat RHint → Prop
   | .error s => u32At d a 0 = 2 ^ 32 - 1 ∧ u32At d a 4 = s
 
 /-- **`vec_with::<u32>(out, n)`'s contract** (RDI, RSI), `decode_hint`'s for `AllocArm`'s sizes:
-the family `VecWith.VwSpecAl` for elements of `4` bytes aligned to `4`. `finish_grow`'s contract
-(`FinishGrow.FgSpec`, its `AlignOk`) admits the alignment `4` only for an even count of at least
-`2`, so `VecWith.vec_with_gen` does not discharge this instance until that contract is widened. -/
+the family `VecWith.VwSpecAl` for elements of `4` bytes aligned to `4`, proved by
+`VecWith.u32_spec` from `finish_grow`'s contract for every alignment (`FinishGrow.FgSpecAl`). -/
 abbrev VwU32Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
   Callees.VecWith.VwSpecAl ProverX64V3Clmul.Prove.VecWithU32.entryLabel 4 4 rt S
 
@@ -287,7 +321,8 @@ triples `[u64; 3]` from RSI to RDX (`F192::from_limbs`, their 24 bytes as they a
 holding room for them: the `vec`'s 24 bytes data memory, its buffer `(ptr, 24 · cap)` live and
 apart from it, the stack and the triples; the triples none of the runtime's memory nor of its GOT
 slots. After: the triples' bytes copied after the `len`
-elements, the length `len + n`; memory changed in the `Vec` and its buffer; no allocation. -/
+elements, the length `len + n`; memory changed in the `Vec` and its buffer; no allocation; the
+hole left alone (`HoleKept`). -/
 def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (vs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.DecodeClosure7Map.entryLabel)
     (fun m ↦ let v := reg m .rdi; let cap := fieldOf m.dmem v 0
@@ -303,7 +338,7 @@ def ExtendLimbsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
           InRange (ptr + BitVec.ofNat 64 (24 * len)) vs.length p) m m' ∧ NoGift σ σ' m ∧
         σ'.live = σ.live ∧ fieldOf m'.dmem v 0 = fieldOf m.dmem v 0 ∧
         fieldOf m'.dmem v 1 = fieldOf m.dmem v 1 ∧ fieldOf m'.dmem v 2 = len + vs.length / 24 ∧
-        BytesAt m'.dmem (ptr + BitVec.ofNat 64 (24 * len)) vs)
+        BytesAt m'.dmem (ptr + BitVec.ofNat 64 (24 * len)) vs ∧ HoleKept m m')
 
 /-- **`Vec<T>::push_mut(vec, elem)`'s contract** (RDI, RSI) at the copy `sym`, for elements of
 `size` bytes, the element's bytes `e` at RSI, the `Vec` not full: its buffer `(ptr, size · cap)`
@@ -373,18 +408,37 @@ def witnessVecReads (d : DataMem) (a : BitVec 64) : List HeapBlock :=
 def WitnessVecOk (d : DataMem) (a : BitVec 64) : Prop :=
   VecOk d a ∧ ∀ j < fieldOf d a 2, VecOk d (ptrOf d a 1 + BitVec.ofNat 64 (48 * j) + 24#64)
 
+/-- `drop_glue::<RHint>`'s jump table `.LJTI12_0`, its 16 entries' 64 bytes. -/
+abbrev rhintJt [Kraken.Labels] : BitVec 64 × Nat := ((Kraken.label! ".LJTI12_0").toBitVec, 64)
+
 variable [Host]
 
-/-- `drop_glue::<Option<Vec<RHint>>>`; it calls `drop_glue::<RHint>`, which reads `.LJTI12_0`. -/
-def OptRHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel 24
-  (fun d a ↦ (fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a ∧ RHintTagsOk d a) ∧
-    RelJtAt d ".LJTI12_0" rhintDropJt)
+/-- **The contract of a drop glue at `entry` that reads `.LJTI12_0`**: `GlueSpec`'s, with the jump
+table a second caller object apart from the value's `size` bytes, as `ProgramDropPre` makes the
+hint map's table one. A `free` between two reads of the table could otherwise take it. The hole is
+left alone (`HoleKept`). -/
+def JtGlueSpec (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 → Prop)
+    (free : DataMem → BitVec 64 → List (BitVec 64)) (reads : DataMem → BitVec 64 → List HeapBlock)
+    (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! entry)
+    (fun m ↦ ok m.dmem (reg m .rdi) ∧ RelJtAt m.dmem ".LJTI12_0" rhintDropJt ∧
+      Apart (reg m .rdi) size rhintJt.1 rhintJt.2 ∧
+      GluePre rt S σ [(reg m .rdi, size), rhintJt] (free m.dmem (reg m .rdi))
+        (reads m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ GluePost rt S σ bl m m' ∧ HoleKept m m')
+
+/-- `drop_glue::<RHint>` (40 bytes, its tag below 16). -/
+def RHintDropSpec := JtGlueSpec ProverX64V3Clmul.Isa.IsaRHintRHint.entryLabel 40
+  (fun d a ↦ u32At d a 0 < 16) rhintFree fun _ _ ↦ []
+
+/-- `drop_glue::<Option<Vec<RHint>>>`; it calls `drop_glue::<RHint>`. -/
+def OptRHintVecDropSpec := JtGlueSpec ProverX64V3Clmul.Isa.IsaRHintOption.entryLabel 24
+  (fun d a ↦ fieldOf d a 0 ≠ 2 ^ 64 - 1 → VecOk d a ∧ RHintTagsOk d a)
   optRHintVecFree optRHintVecReads
 
-/-- `drop_glue::<Vec<RHint>>`. -/
-def RHintVecDropSpec := GlueSpec ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 24
-  (fun d a ↦ VecOk d a ∧ RHintTagsOk d a ∧ RelJtAt d ".LJTI12_0" rhintDropJt) rhintVecFree
-  rhintVecReads
+/-- `drop_glue::<Vec<RHint>>`; it calls `drop_glue::<RHint>`. -/
+def RHintVecDropSpec := JtGlueSpec ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 24
+  (fun d a ↦ VecOk d a ∧ RHintTagsOk d a) rhintVecFree rhintVecReads
 
 /-- `drop_glue::<Vec<Vec<F192>>>`, the pin's copy. -/
 def F192VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec.entryLabel 24

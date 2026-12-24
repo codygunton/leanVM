@@ -134,7 +134,7 @@ theorem ptr23 {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
   refine ⟨?_, ?_⟩
   · rw [show (A.envAt c.k g d).base 2 = c.inp from base2 hrs hfx d _]
     simp
-  · rw [show (A.envAt c.k g d).base 3 = c.outp from base3 hrs hfx d _]
+  · rw [show (A.envAt c.k g d).base 3 = c.outp from base3A hrs hfx d _]
     simp
 
 omit [Host] in
@@ -362,7 +362,7 @@ theorem leafEntry_7 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec
   dead_leaf h hA hrs hc 1
 
 /-- **The entry's walk**: the input's and the output's checks, the instructions' check; to `a10`. -/
-theorem stepEntry (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepEntry (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c entry (PA c 0 0) g s)
     (k : ∀ g s, AtS c a10 (PA c 2 1) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -464,7 +464,7 @@ theorem leafA10_2 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   area_contra h 1
 
 /-- **`.LBB19_10`**: the hint records' check; to `a13`. -/
-theorem stepA10 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA10 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a10 (PA c 2 1) g s)
     (k : ∀ g s, AtS c a13 (PA c 2 2) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -573,7 +573,7 @@ theorem leafA13_3 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   dead_leaf h hA hrs hc 2
 
 /-- **`.LBB19_13`**: the arm sizes' check; to `a17`. -/
-theorem stepA13 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA13 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a13 (PA c 2 2) g s)
     (k : ∀ g s, AtS c a17 (PA c 3 3) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -682,7 +682,7 @@ theorem leafA17_3 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   exact k _ _ (edgeA h hrs hA hl.1 hpc hok hlim (by decide) hcv rfl rfl hg)
 
 /-- **`.LBB19_17`**: the names' bytes' check; to `a20`. -/
-theorem stepA17 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA17 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a17 (PA c 3 3) g s)
     (k : ∀ g s, AtS c a20 (PA c 4 4) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -791,7 +791,7 @@ theorem leafA20_3 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   exact k _ _ (edgeA h hrs hA hl.1 hpc hok hlim (by decide) hcv rfl rfl hg)
 
 /-- **`.LBB19_20`**: the names' byte counts' check; to `a25`. -/
-theorem stepA20 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA20 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a20 (PA c 4 4) g s)
     (k : ∀ g s, AtS c a25 (PA c 5 5) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -900,7 +900,7 @@ theorem leafA25_3 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   exact k _ _ (edgeA h hrs hA hl.1 hpc hok hlim (by decide) hcv rfl rfl hg)
 
 /-- **`.LBB19_25`**: the stream records' check; to `a30`. -/
-theorem stepA25 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA25 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a25 (PA c 5 5) g s)
     (k : ∀ g s, AtS c a30 (PA c 6 6) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -1009,7 +1009,7 @@ theorem leafA30_3 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   dead_leaf h hA hrs hc 6
 
 /-- **`.LBB19_30`**: the value counts' check; to `a34`. -/
-theorem stepA30 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA30 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a30 (PA c 6 6) g s)
     (k : ∀ g s, AtS c a34 (PA c 7 7) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=
@@ -1118,7 +1118,7 @@ theorem leafA34_3 (h : SHyp c) {Q : MachineState → Prop} {g : Nat → BitVec 6
   exact k _ _ (edgeA h hrs hA hl.1 hpc hok hlim (by decide) hcv rfl rfl hg)
 
 /-- **`.LBB19_34`**: the values' check, the arguments saved; to `a39`. -/
-theorem stepA34 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
+public theorem stepA34 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c a34 (PA c 7 7) g s)
     (k : ∀ g s, AtS c a39 (PA c 8 8) g s → Eventually (step1 Host.exe) Q s) :
     Eventually (step1 Host.exe) Q s :=

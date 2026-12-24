@@ -17,7 +17,9 @@ at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block
 - the C library's memory functions: `memcpy`, `memmove`, `memset`, `bcmp`;
 - the allocator: `malloc`, `calloc`, `realloc`, `posix_memalign`, `free`;
 - a futex wake by `syscall`, `__tls_get_addr` and its procedure linkage table entry (`PltJmp`),
-  `log10`, and the registration of a thread-local's destructor, `__cxa_thread_atexit_impl`;
+  `log10`, the registration of a thread-local's destructor, `__cxa_thread_atexit_impl`, and std's
+  `hashmap_random_keys` (the kernel's randomness, nothing assumed of its values; its source
+  assumed not to fail);
 - the thread pool: its setup (`TOPOLOGY`, `POOL`) and its dispatch (`drain`);
 - std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`).
 
@@ -47,7 +49,8 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧
     CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
+    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S ∧
+    HashmapRandomKeysSpec rt S
 
 /-- **The runtime's contracts at the end statements**: `Contracts` at the budget `S`, `drain`'s at
 every budget from `S` to the workers' `Sw`, and `Once::call`'s at every budget. -/
