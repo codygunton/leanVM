@@ -70,6 +70,11 @@ structure Layout [Kraken.Labels] (c : Ctx) : Prop where
   align : (rspOf c.m0).toNat % 16 = 8
   /-- `.LCPI485_0` and `.LCPI485_1` are 16-aligned (`vmovdqa`; `SegRunPre.runRo`). -/
   lcpi : (addrOf Serial.lcpi0).toNat % 16 = 0 ∧ (addrOf Serial.lcpi1).toNat % 16 = 0
+  /-- The constant pools (`runRoData`) at the entry: data memory, neither the runtime's nor the
+  caller's blocks' (`SegRunPre.runRo`). -/
+  runRo0 : ∀ q ∈ runRoData, ∀ i < 16, ¬ c.σ0.own (addrOf q.1 + BitVec.ofNat 64 i) ∧
+    ¬ InRegions c.bl0 (addrOf q.1 + BitVec.ofNat 64 i) ∧
+    (c.m0.dmem.get? (addrOf q.1 + BitVec.ofNat 64 i)).isSome
 
 /-- **The templates' shared ghosts**: the entry's (`Fixed`), the label regions' bases, the plan's
 words `8`, `16`, `40`, `32` (40 to 43), `IN_TASK`'s address (44). -/
@@ -133,6 +138,25 @@ theorem Layout.objs_noWrap (hL : Layout c) : ∀ r ∈ objRegions c, NoWrap r.1 
   · exact hL.noWrap (c.ma, 768) (by simp [baseRegions])
   · exact hL.noWrap (c.ra, 288) (by simp [baseRegions])
   · exact hL.noWrap (c.la, 24) (by simp [baseRegions])
+
+/-- **A live block of the call holds no constant pool's byte** (`.LCPI485_*`): it is the caller's,
+or was the runtime's or unmapped at the entry (`Sofar.handed`). -/
+theorem Sofar.lv_not_runRo (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+    {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {q : Label × List UInt8}
+    (hq : q ∈ runRoData) {i : Nat} (hi : i < 16) :
+    ¬ InRange b.1 b.2 (addrOf q.1 + BitVec.ofNat 64 i) := by
+  intro hin
+  obtain ⟨h1, h2, h3⟩ := hL.runRo0 q hq i hi
+  rcases h.handed b hb with hb0 | hh
+  · exact h2 ⟨b, hb0, hin⟩
+  · obtain ⟨hj, he⟩ := eq_add_of_inRange hin
+    obtain ⟨hx, -, -⟩ := hh.2.2 _ hj
+    rw [he] at hx
+    rcases hx with hx | hx | hx
+    · exact h1 hx
+    · rw [Option.isNone_iff_eq_none.mp hx] at h3
+      exact absurd h3 (by decide)
+    · exact h2 hx
 
 omit [Kraken.Labels] in
 /-- A byte of two apart ranges is in at most one. -/
@@ -232,8 +256,8 @@ theorem BaseG.g17 (hg : BaseG c it g) : g 17 = c.R - 8#64 := by
 theorem BaseG.regions (hg : BaseG c it g) (i : Nat) (regs : List (Reg64 × Sym))
     (words : List Write) (rs : List (Nat × Nat)) (al : List (Sym × Nat × Int))
     (ro born : List Nat) (vregs : List (RegMm × List Sym)) (ret : Nat)
-    (labs : List (Label × Nat)) (bnds : List (Sym × Nat)) :
-    (Serial.sc i regs words rs al ro born vregs ret labs bnds).regions g =
+    (labs : List (Label × Nat)) (bnds : List (Sym × Nat)) (dty : List (Nat × Nat × Nat)) :
+    (Serial.sc i regs words rs al ro born vregs ret labs bnds dty).regions g =
       baseRegions c ++ rs.map fun p ↦ (g p.1, p.2) := by
   show (Serial.baseRs ++ rs).map (fun p ↦ (g p.1, p.2)) = _
   rw [List.map_append]
@@ -246,8 +270,9 @@ theorem BaseG.regions (hg : BaseG c it g) (i : Nat) (regs : List (Reg64 × Sym))
 /-- A base region's place in a template. -/
 theorem BaseG.region_base (hg : BaseG c it g) {i : Nat} {regs : List (Reg64 × Sym)}
     {words : List Write} {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)}
-    {ro born : List Nat} {vregs : List (RegMm × List Sym)} {ret : Nat} {labs : List (Label × Nat)} {bnds : List (Sym × Nat)} {r : Nat} (hr : r < 13) :
-    ((Serial.sc i regs words rs al ro born vregs ret labs bnds).regions g)[r]? = (baseRegions c)[r]? := by
+    {ro born : List Nat} {vregs : List (RegMm × List Sym)} {ret : Nat} {labs : List (Label × Nat)} {bnds : List (Sym × Nat)}
+    {dty : List (Nat × Nat × Nat)} {r : Nat} (hr : r < 13) :
+    ((Serial.sc i regs words rs al ro born vregs ret labs bnds dty).regions g)[r]? = (baseRegions c)[r]? := by
   rw [hg.regions, List.getElem?_append_left (by rw [baseRegions_length]; exact hr)]
 
 /-- **The ghosts across an edge** that binds none of them (`σ` from 45 on). -/
@@ -375,7 +400,8 @@ theorem at2_of_base {i : Nat} {σ : RtState} {lv : List Region} {tb : Option GPo
     (hs : HeadSlots c it st.data.dmem) {C : Cut2} {regs : List (Reg64 × Sym)}
     {words : List Write} {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)}
     {ro born : List Nat} {vregs : List (RegMm × List Sym)} {ret : Nat}
-    {labs : List (Label × Nat)} {bnds : List (Sym × Nat)} (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds)
+    {labs : List (Label × Nat)} {bnds : List (Sym × Nat)}
+    {dty : List (Nat × Nat × Nat)} (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty)
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hborn : ∀ r ∈ born, r ∉ wIdx)
     (hregs : ∀ p ∈ regs, st.data.regs.get64 p.1 = p.2.eval (C.envAt c.k g st.data))
@@ -395,7 +421,7 @@ theorem at2_of_base {i : Nat} {σ : RtState} {lv : List Region} {tb : Option GPo
     (hP : P g st.data) :
     At2 c.k c.m0 Serial.frameSize (Out c) NoH C P g st := by
   subst hC
-  set C := Serial.sc i regs words rs al ro born vregs ret labs bnds with hCdef
+  set C := Serial.sc i regs words rs al ro born vregs ret labs bnds dty with hCdef
   have hk : Kept c.m0.dmem st.data.dmem := hb.sofar.kept
   have hR : ∀ r, r < 13 → (C.regions g)[r]? = (baseRegions c)[r]? := fun r hr ↦
     hg.region_base hr
@@ -529,7 +555,8 @@ theorem at2_of_base {i : Nat} {σ : RtState} {lv : List Region} {tb : Option GPo
       rw [inRange_iff hnw] at hin
       refine .inl ⟨(r, 0, w.2), ?_, w.1, w.2, ?_, by dsimp only; omega, by dsimp only; omega⟩
       · simp only [wIdx, List.mem_cons, List.not_mem_nil, or_false] at hr
-        show _ ∈ Serial.writable
+        show _ ∈ Serial.writable ++ dty
+        refine List.mem_append_left _ ?_
         rcases hr with rfl | rfl | rfl | rfl | rfl <;> cases hbr' <;> simp [Serial.writable]
       · rw [hE, hR r (wIdx_lt r hr), hbr']
     · exact .inr (.inr (.inl hin))
@@ -566,6 +593,7 @@ variable [Host] {c : Ctx} {it : BitVec 64} {g : Nat → BitVec 64}
   {st : MachineState} {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
   {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)} {ro born : List Nat}
   {vregs : List (RegMm × List Sym)} {ret : Nat} {labs : List (Label × Nat)} {bnds : List (Sym × Nat)}
+    {dty : List (Nat × Nat × Nat)}
 
 /-- The words of a template at a machine. -/
 theorem sc_known {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
@@ -588,12 +616,12 @@ theorem wordAt_frame {d : DataMem} {env : Env} (h0 : env.base 0 = c.R - 8#64) {o
 
 /-- **A template's frame base and RSP**: region 0 at `R - 8`, RSP `R`. -/
 theorem sc_at {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
-    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds) :
+    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) :
     c.At i st ∧ (C.envAt c.k g st.data).base 0 = c.R - 8#64 := by
   subst hC
-  have hb0 : ((Serial.sc i regs words rs al ro born vregs ret labs bnds).envAt c.k g st.data).base 0 =
+  have hb0 : ((Serial.sc i regs words rs al ro born vregs ret labs bnds dty).envAt c.k g st.data).base 0 =
       c.R - 8#64 := by
-    show ((((Serial.sc i regs words rs al ro born vregs ret labs bnds).regions g)[0]?).map (·.1)).getD 0 = _
+    show ((((Serial.sc i regs words rs al ro born vregs ret labs bnds dty).regions g)[0]?).map (·.1)).getD 0 = _
     rw [Cut.regions_get]
     show g 17 = _
     rw [hA.fixed.base_eq]
@@ -603,14 +631,14 @@ theorem sc_at {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
   refine ⟨⟨hA.pc, ?_⟩, hb0⟩
   have := hA.m.regs .rsp (.ptr 0 8) rfl
   rw [show rspOf st.data = st.data.regs.get64 .rsp from rfl, this]
-  show ((Serial.sc i regs words rs al ro born vregs ret labs bnds).envAt c.k g st.data).base 0 +
+  show ((Serial.sc i regs words rs al ro born vregs ret labs bnds dty).envAt c.k g st.data).base 0 +
     BitVec.ofInt 64 8 = _
   rw [hb0]
   exact BitVec.sub_add_cancel _ _
 
 /-- **The frame's saved words** from a template (`Serial.frameWords`). -/
 theorem sc_saved {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
-    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds) (hL : Layout c) :
+    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) (hL : Layout c) :
     Saved c st.data.dmem := by
   have h0 := (sc_at hA hC).2
   have hw : ∀ w ∈ Serial.frameWords, w ∈ C.words := fun w hw ↦ by
@@ -635,7 +663,7 @@ theorem sc_saved {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g 
 
 /-- **`HeadSlots` from a template** (`Serial.headW`), at the ghosts `BaseG`. -/
 theorem sc_headSlots {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
-    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds) (hg : BaseG c it g) :
+    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) (hg : BaseG c it g) :
     HeadSlots c it st.data.dmem := by
   have h0 := (sc_at hA hC).2
   have hw : ∀ w ∈ Serial.headW, w ∈ C.words := fun w hw ↦ by
@@ -647,9 +675,9 @@ theorem sc_headSlots {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C 
   have hp : ∀ r (o : Int) (b : Region), r < 13 → (baseRegions c)[r]? = some b →
       (Sym.ptr r o).eval (C.envAt c.k g st.data) = b.1 + BitVec.ofInt 64 o := fun r o b hr hb ↦ by
     subst hC
-    show ((Serial.sc i regs words rs al ro born vregs ret labs bnds).envAt c.k g st.data).base r + _ = _
+    show ((Serial.sc i regs words rs al ro born vregs ret labs bnds dty).envAt c.k g st.data).base r + _ = _
     rw [Env.base_eq (n := b.2) (by
-      show ((Serial.sc i regs words rs al ro born vregs ret labs bnds).regions g)[r]? = _
+      show ((Serial.sc i regs words rs al ro born vregs ret labs bnds dty).regions g)[r]? = _
       rw [hg.region_base hr, hb])]
   have hv : ∀ j, (Sym.var j).eval (C.envAt c.k g st.data) = g j := fun _ ↦ rfl
   have e0 : ∀ x : BitVec 64, x + BitVec.ofInt 64 0 = x := fun x ↦ BitVec.add_zero x
@@ -690,7 +718,7 @@ theorem sc_headSlots {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C 
 
 /-- **A template's cut**, with the cut's `Sofar` and direction flag: `Base`. -/
 theorem base_of_at2 {C : Cut2} (hA : At2 c.k c.m0 Serial.frameSize (Out c) H C P g st)
-    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds) (hL : Layout c)
+    (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) (hL : Layout c)
     {σ : RtState} {lv : List Region} {tb : Option GPowHdr} (hdf : st.data.df = false)
     (hso : Sofar c σ lv tb st.data.dmem) : Base c i σ lv tb st :=
   ⟨(sc_at hA hC).1, hdf, sc_saved hA hC hL, hso⟩
@@ -749,7 +777,8 @@ instance (q : Nat × Nat × Nat) : Decidable (BaseLim q) := by unfold BaseLim; i
 theorem limGood_base (hg : BaseG c it g) (hL : Layout c) {d : DataMem} (hso : Sofar c σ lv tb d)
     {C : Cut2} {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)}
     {al : List (Sym × Nat × Int)} {ro born : List Nat} {vregs : List (RegMm × List Sym)}
-    {ret : Nat} {labs : List (Label × Nat)} {bnds : List (Sym × Nat)} (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds) {dd : MachineData}
+    {ret : Nat} {labs : List (Label × Nat)} {bnds : List (Sym × Nat)}
+    {dty : List (Nat × Nat × Nat)} (hC : C = Serial.sc i regs words rs al ro born vregs ret labs bnds dty) {dd : MachineData}
     {q : Nat × Nat × Nat} (hq : BaseLim q) : LimGood c lv (C.envAt c.k g dd) q := by
   rintro a ⟨q', hq', b, sz, hb, h1, h2⟩
   rw [List.mem_singleton] at hq'
@@ -758,7 +787,7 @@ theorem limGood_base (hg : BaseG c it g) (hL : Layout c) {d : DataMem} (hso : So
       (baseRegions c)[r]? = some (b, sz) := fun r hr h ↦ by
     subst hC
     rw [← hg.region_base (i := i) (regs := regs) (words := words) (rs := rs) (al := al) (ro := ro)
-      (born := born) (vregs := vregs) (ret := ret) (labs := labs) (bnds := bnds) hr]
+      (born := born) (vregs := vregs) (ret := ret) (labs := labs) (bnds := bnds) (dty := dty) hr]
     exact h
   have hst := hso.rtPre.1
   have hN : c.S + segRunFrame ≤ (rspOf c.m0).toNat := hst.1
