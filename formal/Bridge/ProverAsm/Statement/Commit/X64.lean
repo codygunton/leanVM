@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Transcript.X64
 public import Bridge.ProverAsm.Statement.Runtime
 public import Bridge.ProverAsm.Statement.Tables
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+public import Bridge.ProverAsm.Statement.Prove
 public import Spec.Prover.Prove
 
 /-!
@@ -1196,6 +1197,15 @@ def FragmentOrStop [Host] (start stop : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtStop st) ⟨m, start⟩
 
+/-- **A fragment's contract whose run may stop only on an allocation failure**: from `start`, in any state
+`m` satisfying `P`, the machine inevitably reaches `stop` in a state `m'` with `Q m m'`, or an allocation
+failure's entry (`AtAllocFailure`). Every other stop (a panic, an abort) is excluded: the proof refutes it
+(decision 14(c)), as `SpecOrAlloc` for a function. -/
+def FragmentOrAlloc [Host] (start stop : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtAllocFailure st)
+    ⟨m, start⟩
+
 /-- The registers live at a fragment's `stop`, each with its value as a function of the state at `start`. -/
 abbrev LiveRegs := List (Reg64 × (MachineData → BitVec 64))
 
@@ -1412,7 +1422,9 @@ which `mle_eval_par`'s dispatch path reaches through `__tls_get_addr`; the `tls_
 `WORKER_ID` (`MleEvalParPre`); the workers' scratches off the stack (the callees write it, and a dispatch reads the
 scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables, the round constants and the `tls_index`es
 are apart, off the stack, none of the runtime's; the `tls_index`es none of the runtime's or the pool's
-(`RodataSafe`). -/
+(`RodataSafe`). Twice the proof's length with the value's 24 bytes appended is at most `2^63`: the proof's `Vec`
+grows only when its capacity is below that length, to at most twice its capacity or that length, so the new block
+passes `Layout::array`'s `isize::MAX` check and `do_reserve_and_handle` stops only on an allocation failure. -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
@@ -1438,7 +1450,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
       tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
     (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
+    2 * (proof.length + 24) ≤ 2 ^ 63
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table
@@ -1447,7 +1460,7 @@ appended to the proof, whose buffer stays or is regrown (`Regrown`: `realloc` ma
 `Point { low_point: z, offset: 0, value }`, its point in a fresh heap block. Memory changes only in the
 arguments' regions but the stack, the frame's slots and what code that dispatches may write; the runtime and the
 pool after it as `DispatchRt` states, the proof's old buffer the one block it may free; RSP is as at the start,
-and the live registers hold their values. -/
+the live registers hold their values, and the hole is unmapped where it was (`HoleKept`, decision 11). -/
 def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches)
     (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
@@ -1456,6 +1469,7 @@ def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
   let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m m') ∧ Kept m.dmem m'.dmem ∧
+    HoleKept m m' ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
     Transcript.X64.StateAt m'.dmem (loc.ps m) (Transcript.observed (sampledN sponge (loc.logN m)).2 value) ∧
@@ -1466,11 +1480,12 @@ def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
     UsizeAt m'.dmem (off (loc.claim m) 24) 0 ∧ BytesAt m'.dmem (off (loc.claim m) 32) value.toBytes
 
 /-- **`ood_sample`'s contract**, as a fragment of `cpu::prove_execution`, from `start` to `stop`, the
-dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
+dispatcher's `WORKER_ID` at `cell`, its block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`;
+its run stops only on an allocation failure (decision 14(c)). -/
 def OodSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (start stop : Int64) (loc : OodLoc) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
-    FragmentOrStop start stop (OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
+    FragmentOrAlloc start stop (OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
       (OodPost rt S σ T pool wp cell sc loc sponge proof buf cap0 stack)
 
 /-! ## At `cpu::prove_execution`'s site -/
