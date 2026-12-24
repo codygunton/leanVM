@@ -104,10 +104,10 @@ def MapRoom (c : SC) (d : DataMem) (a : BitVec 64) (m : List (Nat × List RHint)
   MapHolds c d a m ∧ k ≤ fieldOf d a 2 ∧ CtrlStatic d a
 
 /-- **The arm sizes left** `arms`: the input's from the `j`th, their count (ghost `43`) and their
-pointer (ghost `42`), `8 j` past the area's. -/
+pointer (ghost `42`), `8 j` past the area's (modulo `2 ^ 64`, as `decode_hint` advances it). -/
 def ArmsAt (c : SC) (g : Nat → BitVec 64) (arms : List Nat) : Prop :=
   (g 43).toNat = arms.length ∧ ∃ j ≤ c.A.armSizes.length, arms = c.A.armSizes.drop j ∧
-    (g 42).toNat = areaPtr c.pA c.A.armSizes.length 8 + 8 * j
+    (g 42).toNat = (areaPtr c.pA c.A.armSizes.length 8 + 8 * j) % 2 ^ 64
 
 /-- **Phase F's shared facts**, over the ghosts below `60` (`lo`): `SBase` with the names', the
 instructions' and the hint map's blocks and `more`; the names `names`, the instructions `prog`,

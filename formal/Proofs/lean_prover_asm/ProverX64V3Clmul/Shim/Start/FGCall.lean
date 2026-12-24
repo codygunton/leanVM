@@ -7,7 +7,8 @@ public import ProverX64V3Clmul.Shim.Start.FGKit
 
 `plain_call`: a leaf calling a callee whose post is the runtime's `RtPost` writing the call's frame
 ranges or fresh bytes `T`, owning nothing new but what was not data memory, handing out the blocks
-`new`; its return at `B` with `SBase` for the blocks `start` owned and `new`, and what the call kept:
+`new` (a function of the memory after it); its return at `B` with `SBase` for the blocks `start`
+owned and `new`, given `SBase` and the memory at the call, and what the call kept:
 the frame outside its ranges and the leaf's, the blocks outside `T`, the held bytes off the frame.
 -/
 
@@ -64,21 +65,23 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hB6 : B.rs.length ≤ 6) (hBal : B.aliases = []) (hBbd : B.bounds = [])
     (hcv : (A.dirty ++ lim ++ clim).all (covered σs (exOf res resM) A B) = true)
     (hclim : limOk A clim = true) (hclim0 : ∀ q ∈ clim, q.1 = 0)
-    {T : BitVec 64 → Prop} (hT : ∀ a, T a → c.rc.Fresh a)
+    {T : BitVec 64 → Prop} (hT : ∀ a, T a → c.rc.Fresh a) (new : MachineData → List HeapBlock)
     (hPc : ∀ σ, RtNow c.rc σ s1.data.dmem → TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
       RtPre c.rt c.S σ s1.data → s1.data.df = false → Kept c.m0.dmem s1.data.dmem →
       rspOf s1.data = c.base →
       (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
       AgreeOn c.m0.dmem s1.data.dmem (staticsIn c.m0.dmem) →
       Pc σ s1.data ∧ ∀ m', Qc σ s1.data m' → m'.df = false ∧ HoleKept s1.data m' ∧
-        ∃ (σ' : RtState) (W : BitVec 64 → Prop) (new : List HeapBlock),
+        ∃ (σ' : RtState) (W : BitVec 64 → Prop),
           RtPost c.rt c.S σ σ' W s1.data m' ∧
           (∀ a, W a → InLim (A.envAt c.k g s.data) clim a ∨ T a) ∧
           (∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone) ∧
-          σ'.live = new ++ σ.live ∧ new.Nodup ∧
-          (∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2,
+          σ'.live = new m' ++ σ.live ∧ (new m').Nodup ∧
+          (∀ b ∈ new m', 0 < b.2 ∧ ∀ i < b.2,
             σ.own (b.1 + BitVec.ofNat 64 i) ∨ (s1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone))
-    (hP : ∀ (σ : RtState) (d2 : MachineData) (new : List HeapBlock), SBase c (todo ++ new) d2 →
+    (hP : ∀ (σ : RtState) (d2 : MachineData), SBase c todo s1.data →
+      (∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) →
+      SBase c (todo ++ new d2) d2 →
       (∀ a, InFrame c a → ¬ InLim (A.envAt c.k g s.data) clim a →
         ¬ InLim (A.envAt c.k g s.data) lim a → d2.dmem.get? a = s.data.dmem.get? a) →
       (∀ b ∈ todo, ∀ j < b.2, ¬ T (b.1 + BitVec.ofNat 64 j) →
@@ -89,6 +92,7 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨hb1, hk1, hsame⟩ := leaf_base h h.got hrs hA hm hw hlim hb
+  have hb1c := hb1
   have hag1 := hb1.2.2.2.2
   obtain ⟨hdf1, ⟨σ, hn, ht, hlv⟩, hin1, hhole1, -⟩ := hb1
   have hA0 : A.rs[0]? = some (17, fsz + 8) := rs_get hrs (by decide)
@@ -98,13 +102,13 @@ theorem plain_call (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
   obtain ⟨hPc1, hQ⟩ := hPc σ hn ht (rtpre_of h hn hk1 hrsp1) hdf1 hk1 hrsp1 hsame hag1
   refine call_step h hrs hlab hA hheld hm hpc (todo := []) hn hk1 hrsp1 (hspec σ) hPc1 hi
     (G := T) hT hok hB6 hBal hBbd hcv fun s2 hq ↦ ?_
-  obtain ⟨hdf2, hH2, σ', W, new, hrp, hW, hown, hlive, hnd, hnew⟩ := hQ s2.data hq
+  obtain ⟨hdf2, hH2, σ', W, hrp, hW, hown, hlive, hnd, hnew⟩ := hQ s2.data hq
   have hW' : ∀ a, W a → InFrame c a ∨ T a := fun a ha ↦
     (hW a ha).imp (inLim0_frame hrs hA.fixed hclim hclim0 h) id
   refine ⟨σ', W, hrp, hW, hown, fun b hb ↦ (List.not_mem_nil hb).elim, fun _ _ _ ↦ ?_⟩
   have hbase := base_call h hn ht hlv hin1 hk1 hrsp1 hrp hdf2 hW' hT hown hlive hnd hnew
     (hhole1.trans hH2) hag1
-  refine hP σ s2.data new hbase (fun a ha hnc hnl ↦ ?_) (fun b hbm j hj hnT ↦ ?_)
+  refine hP σ s2.data hb1c hsame hbase (fun a ha hnc hnl ↦ ?_) (fun b hbm j hj hnT ↦ ?_)
     (fun a ha hnf hnT hnl ↦ ?_) hq
   · rw [call_frame h hn hk1 hrsp1 hrp ha fun hwa ↦ (hW a hwa).elim hnc fun hTa ↦
       (held_inFrame h ha).not_fresh (hT a hTa)]

@@ -49,7 +49,8 @@ theorem group_core {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c group 
     ⟨by rw [hhb, List.append_nil]; exact hb, hN, hO, ⟨a36, a37, a38, a39, a40, a41⟩,
       ⟨hmap, by rw [(raw_fields hraw).2.2.2.1]; exact hgrow, fun h0 ↦ by
         rw [(raw_fields hraw).2.1, hctrl (by rw [← (raw_fields hraw).2.2.1]; exact h0)]⟩,
-      ⟨a43, 0, Nat.zero_le _, List.drop_zero.symm, by rw [a42, Nat.mul_zero, Nat.add_zero]⟩⟩
+      ⟨a43, 0, Nat.zero_le _, List.drop_zero.symm, by
+        rw [a42, Nat.mul_zero, Nat.add_zero, Nat.mod_eq_of_lt (by rw [← a42]; exact (g 42).isLt)]⟩⟩
   exact ⟨o, names, prog, lists, hlead, hcp, hplen, FCore.congr (fun j _ hj ↦ lo_lt (by omega)) hF,
     a50, a51⟩
 
