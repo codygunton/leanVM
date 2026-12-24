@@ -390,9 +390,9 @@ theorem pushed_ins (h : SHyp c) (hins : HintsInsertSpec c.H c.rt c.S)
     have hTpos : 0 < TBL.2 := by show 0 < 33 * (t.mask + 1) + 16; omega
     obtain ⟨hmA, hnwA, hapA, hnoA, hgA⟩ :=
       obj_frame h hn hkp hrsp (o := 616) (n := 48) (by decide) (by decide) (by decide)
-    obtain ⟨-, hnwO, hapO, hnoO, hgO⟩ :=
+    obtain ⟨hmO, hnwO, hapO, hnoO, hgO⟩ :=
       obj_frame h hn hkp hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
-    obtain ⟨-, hnwV, hapV, hnoV, -⟩ :=
+    obtain ⟨hmV, hnwV, hapV, hnoV, -⟩ :=
       obj_frame h hn hkp hrsp (o := 336) (n := 24) (by decide) (by decide) (by decide)
     have hPL := insert_pool
     have hfT : ∀ j < TBL.2, c.rc.Fresh (TBL.1 + BitVec.ofNat 64 j) := (ht.2 TBL hTBLm).2.1
@@ -404,7 +404,7 @@ theorem pushed_ins (h : SHyp c) (hins : HintsInsertSpec c.H c.rt c.S)
       rw [hrsi, hrdi, hrcx, ← hmapA, regions, ite_eq_right hmask0, block_eq ctrl hmask0,
         insert_poolRegions]
       simp only [List.cons_append, List.nil_append]
-      refine ⟨hdf, hpre, hraw1, hrep, ?_, ?_, ?_, by rw [← hc2]; omega, ?_, ?_, by rw [f0],
+      refine ⟨hdf, hpre, hmA, hmO, hmV, hraw1, hrep, ?_, ?_, ?_, by rw [← hc2]; omega, ?_, ?_, by rw [f0],
         by rw [f1], by rw [f2, h76], ?_, ?_, ?_, ?_⟩
       · rw [hhdr.field (k := 4) (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hlt64 4)]
       · rw [hhdr.field (k := 5) (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (hlt64 5)]
