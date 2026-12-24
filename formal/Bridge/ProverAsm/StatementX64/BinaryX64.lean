@@ -300,6 +300,69 @@ def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List 
     Int64.ofNat p ≠ Kraken.label! "_Unwind_Resume") ∧
   StopsApart (lay.sortedSectionsExt proverX64ElfSpec X)
 
+/-! ## The thread-local layout of the linked ELF (decision 20 piece 5; F2 (b), HELD)
+
+The pinned assembly reaches its thread-locals local-dynamically (`leaq S@TLSLD(%rip), %rdi; callq
+__tls_get_addr@PLT`, then `S@DTPOFF(%rax)`); the linker of an executable relaxes each access to the
+local-exec form (`mov %fs:0, %rax` and padding, then the thread-pointer offset in the displacement). On
+the linked host the `@DTPOFF` labels are therefore the thread-locals' THREAD-POINTER offsets, which are
+negative: `LinkedTlsLayout` ties each to the ELF's own TLS segment and symbol (lane A's
+`x64TlsSegment` / `x64TlsSymValue`, held on `a-tlsdtpoff-held`, which also checks every relaxed site's
+displacement against the same value). Every comparison is in `Int`; only the final `Int64.ofInt` takes
+it modulo `2 ^ 64`.
+
+LOADER TRUST (stated, not verified): the loader of the executable sets the thread pointer `TP` (the
+`%fs` base) of every thread so that `%fs:0` holds `TP` itself (the thread control block's self pointer)
+and the thread's TLS block ends at `TP` (x86-64 variant II): the thread-local whose module-relative
+value is `v` is at `TP + tlsTpoff v p_memsz p_align`. No claim is made for a shared object or for any
+other TLS layout (lane A's check rejects a segment it does not support: a `p_align` that is not a power
+of two, a size that overflows).
+
+SIMULATION OBLIGATION (OPEN): equal addresses do not make the relaxed pair equivalent to the modelled
+one. The model runs `leaq …@TLSLD; callq __tls_get_addr@PLT`: the call pushes a return address below
+RSP, the callee may clobber the caller-saved registers and the flags, and returns RAX = the block's
+base; the process runs `mov %fs:0, %rax` and padding: nothing pushed, nothing else clobbered, RAX = `TP`.
+`TlsAccessSpec` states only what both satisfy (RAX plus every `@DTPOFF` operand is the thread-local's
+address, RSP and the direction flag kept, memory changed only on the scratch stack and the runtime's,
+the hole kept), so the end statement needs either (a) a simulation lemma, the relaxed pair at each site
+meeting `TlsAccessSpec` on the linked host with `TP` for the block's base (`relaxedTls_meets_spec`,
+owed: lane A's decoded relaxed pair and the `%fs` read's semantics), together with the fact that the
+compiled code treats the caller-saved registers, the flags and the slot below RSP as dead after the
+call, or (b) an explicit trusted row (`RelaxedTlsEquivalence` in `TCB-runtime.md`). Until one of them
+lands, the linked claim for the thread-local accesses is NOT ESTABLISHED. -/
+
+/-- The thread-local of a `…@TLSLD` operand: the operand without its suffix. -/
+def tlsSymOf (ld : Label) : Label := (ld.dropRight "@TLSLD".length).toString
+
+/-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand. -/
+def dtpoffLabelOf (ld : Label) : Label := tlsSymOf ld ++ "@DTPOFF"
+
+/-- `n` rounded up to the alignment `a` (`a ≤ 1`: `n` itself), for the TLS segments lane A's check
+accepts. -/
+def tlsAlignUp (n a : Nat) : Nat := if a ≤ 1 then n else (n + a - 1) / a * a
+
+/-- The thread-pointer offset (x86-64 variant II, local exec) of the thread-local whose module-relative
+value is `v`, in the TLS segment of size `memsz` and alignment `al`: negative, an `Int`. -/
+def tlsTpoff (v memsz al : Nat) : Int := (v : Int) - (tlsAlignUp memsz al : Int)
+
+/-- **The linked ELF's thread-local layout**, against the same image: its TLS segment exists, and each
+thread-local the code reaches (`tlsIndexSyms`) has its `@DTPOFF` label at its thread-pointer offset
+there, modulo `2 ^ 64`. -/
+def LinkedTlsLayout [Kraken.Labels] (elfBytes : ByteArray) : Prop :=
+  ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧
+    ∀ ld ∈ tlsIndexSyms, ∃ v, x64TlsSymValue elfBytes (tlsSymOf ld) = some v ∧
+      Kraken.label! (dtpoffLabelOf ld) = Int64.ofInt (tlsTpoff v memsz al)
+
+/-- `SCRATCH`'s offset from the block's base `tb` on the linked host (`tb` the thread pointer): its
+thread-pointer offset modulo `2 ^ 64`, the `Nat` that `scratchCell tb off = tb + BitVec.ofNat 64 off`
+adds. The end composition takes `RuntimeOk`'s `off` and the X64 fields' `scratchOff` to be this value
+(the OFF TIE, owed); every use of `off` in the statements adds it modulo `2 ^ 64` (`scratchCell`). -/
+def linkedScratchOff (elfBytes : ByteArray) : Option Nat := do
+  let (_, memsz, al) ← x64TlsSegment elfBytes
+  let v ← x64TlsSymValue elfBytes (tlsSymOf (tlsIndexSyms.getD 2 ""))
+  pure ((tlsTpoff v memsz al) % (2 ^ 64 : Int)).toNat
+
+
 end ProverAsm.Statement.X64
 
 end
