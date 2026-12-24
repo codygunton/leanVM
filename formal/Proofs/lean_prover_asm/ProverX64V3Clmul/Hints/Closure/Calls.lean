@@ -208,7 +208,7 @@ theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtS
       (Index.find_eq_none_iff hwf).mp hfind⟩
   refine callS_then hpc (hins σ h.index t.index) hpre (fun st' hpc' hrsp' hpost ↦ ?_) hstop
   rw [InsertPost, hrdi, hkk, e] at hpost
-  obtain ⟨hdf2, σ', hi, hrp, hown24, hix', hswap, -, hmv⟩ := hpost
+  obtain ⟨hdf2, σ', hi, hrp, hown24, hix', hswap, -, hmv, hhk⟩ := hpost
   set ti := t.index.insert (FindProof.kOf (reg st.data .rsi)) kk with hti
   have hwf' : ti.WF := (hwf.insert hx0 ((Index.find_eq_none_iff hwf).mp hfind) kk).1
   have hn2 : 2 ≤ ti.slots.size := FindProof.two_le_of_pow hwf'.pow
@@ -229,7 +229,7 @@ theorem insert_call (C : CCtx c) (hins : InsertSpec c.rt (c.U + 1232)) {σ : RtS
     (O := h.index.blocks t.index.slots.size) (N := hi.blocks ti.slots.size)
     (Q := h.coarse.blocks t.coarse.slots.size) C hr hrp
     (fun q hq ↦ hq.imp_left fun hq ↦ ⟨(hin q hq).1, hown24 q ⟨_, List.mem_singleton_self _, hq⟩⟩)
-    hbl hlive hswap hmv hNp hNpos
+    hbl hlive hswap hmv hNp hNpos hhk
   -- The bytes the call keeps.
   have hdisj := cr.disj
   rw [hbl] at hdisj

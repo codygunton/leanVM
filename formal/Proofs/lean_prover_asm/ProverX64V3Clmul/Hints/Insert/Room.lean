@@ -133,7 +133,7 @@ theorem room_edge (hpre : BasePre rt S σ hc t m0)
   have hidx' : IndexAt st'.data.dmem (aOf m0) hc t := IndexAt.of_agree hidx hagree
   have hctx : Ctx rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t g' st'.data := by
     refine ⟨hm.df.trans hdf, h21, by rw [h22], hwf, hroom, hrt.1.1, hx0, hnew, hdisj,
-      fun p hp ↦ .inr (.inr hp), σ, rfl, ?_, ?_, hno⟩
+      fun p hp ↦ .inr (.inr hp), σ, rfl, ?_, ?_, hno, holeKept_of_match hA.wf rfl hm⟩
     · refine (Frame.of_writes hrt hk hso fun p hp ↦ (frame_stack G (hfr p hp).1).1).mono
         (fun p hp ↦ ?_) (fun p hp ↦ hp.elim)
       have := hfr p hp
@@ -297,10 +297,10 @@ theorem post_of_done (hpre : BasePre rt S σ hc t m0) (hroom : 2 * (t.len + 1) �
     {st : MachineState} (h : DoneI rt S σ m0 (hc.blocks t.slots.size) (· = σ) hc t st) :
     (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ InsertPost rt S σ hc t m0 st.data) ∨
       AtStop st := by
-  rcases h with h | ⟨hpc, hsp, hsv, hdf, hidx, σc, rfl, hF, hbl, hno⟩
+  rcases h with h | ⟨hpc, hsp, hsv, hdf, hidx, σc, rfl, hF, hbl, hno, hhk⟩
   · exact .inr h
   refine .inl ⟨hpc, hsp, hdf, σc, hc, RtPost.of_frame hsv.1 hF fun p hp ↦ hp, hno, ?_, ?_,
-    .inr rfl, .inl ?_⟩
+    .inr rfl, ⟨.inl ?_, hhk⟩⟩
   · show IndexAt _ _ _ (t.insert (xOf m0) (kOf m0))
     rw [Index.insert_of_room hroom]; exact hidx
   · intro b

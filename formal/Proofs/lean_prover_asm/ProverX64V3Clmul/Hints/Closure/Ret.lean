@@ -236,7 +236,8 @@ theorem ret_step (hp : Placed code k) (hdk : DfKept) (C : CCtx c) (hcpy : Memcpy
       rw [List.mem_singleton] at hr; subst hr; exact cr5.g_not_own C (.inr hq),
     cr5.swap, fun b hb ↦ ⟨(cr5.live b hb).2.1, (cr5.live b hb).2.2, fun i hi ↦
       ⟨(cr5.fresh b hb i hi).elim .inl fun h' ↦ .inr (.inl h'),
-        cr5.blk_not_own ⟨b, hb, inRange_off0 hi⟩, cr5.blk_not_stk C ⟨b, hb, inRange_off0 hi⟩⟩⟩⟩
+        cr5.blk_not_own ⟨b, hb, inRange_off0 hi⟩, cr5.blk_not_stk C ⟨b, hb, inRange_off0 hi⟩⟩⟩,
+    cr5.hole⟩
   rintro p (h' | h' | h')
   · exact .inl h'
   · exact h'.elim (fun h' ↦ .inr (.inl h')) fun h' ↦ .inr (.inr (.inl h'))

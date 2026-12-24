@@ -115,7 +115,7 @@ theorem mal_edge (hmal : MallocSpec rt S) (hpre : BasePre rt S σ hc t m0)
   have hs : S + insertFrame ≤ (rspOf m0).toNat := hrt.1.1
   have hIF : insertFrame = 80 := rfl
   have GC0 : GC rt S σ hc t m0 (· = σ) (hc.blocks t.slots.size) m0 :=
-    ⟨hpre, hg, hdf, ⟨σ, rfl, Frame.refl hrt, hbl, hno⟩, fun _ h ↦ .inr (.inr h), hdisj,
+    ⟨hpre, hg, hdf, ⟨σ, rfl, Frame.refl hrt, hbl, hno, HoleKept.refl _⟩, fun _ h ↦ .inr (.inr h), hdisj,
       fun i hi ↦ hidx.2.2.2.1 i hi⟩
   have hb1 : (entryC.envAt k (g0 m0) m0).base 1 = aOf m0 := g0_a
   obtain ⟨-, l16, -, -, -⟩ := idx_loads hb1 hidx
@@ -126,8 +126,8 @@ theorem mal_edge (hmal : MallocSpec rt S) (hpre : BasePre rt S σ hc t m0)
   have hso1 : SameOutside m0.dmem st1.data.dmem (InLim (entryC.envAt k (g0 m0) m0) lim0) :=
     hm.sameOutside_within hA.wf wE_S2_writes
   have hrun1 := RtI.step hrt GC0.run hga GC0.src (fun p hp ↦ GC0.wrGI hp) hk1 hso1
-    fun q hq ↦ .inl (frame_wr hr0 hs hq)
-  obtain ⟨σ1, hσ1, hF1, hbl1, hno1⟩ := hrun1
+    (fun q hq ↦ .inl (frame_wr hr0 hs hq)) (holeKept_of_match hA.wf rfl hm)
+  obtain ⟨σ1, hσ1, hF1, hbl1, hno1, hhk1⟩ := hrun1
   rw [hσ1] at hF1 hbl1 hno1
   have hr1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 insertFrame := by
     show st1.data.regs.get64 .rsp = _
@@ -161,7 +161,7 @@ theorem mal_edge (hmal : MallocSpec rt S) (hpre : BasePre rt S σ hc t m0)
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     ok_wE_M fun st2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_) fun _ h ↦ ⟨_, h⟩
   rw [hrdi] at hal
-  obtain ⟨hpost, hcase⟩ := hal
+  obtain ⟨hpost, hcase, hhk2⟩ := hal
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_, hk2,
       hpost.1.1⟩, (fun c hcp ↦ by cases hcp), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
@@ -224,7 +224,7 @@ theorem mal_edge (hmal : MallocSpec rt S) (hpre : BasePre rt S σ hc t m0)
       exact BitVec.sub_add_cancel q _
     have hn2 := two_le_size hwf
     refine ⟨⟨hpre, hg, hdf2, ⟨σ', fun x ↦ ?_, Frame.after_call hF1 hr1 hs hpost fun p h ↦ h.elim,
-        fun x hx ↦ ?_, fun q hq ho ↦ ?_⟩, fun q ⟨x, hx, hq⟩ ↦ ?_, ?_,
+        fun x hx ↦ ?_, fun q hq ho ↦ ?_, hhk1.trans hhk2⟩, fun q ⟨x, hx, hq⟩ ↦ ?_, ?_,
         slots_of_agree GC0.oldS fun q hq ↦ hagree q (.inr ⟨_, List.mem_cons_self .., hq⟩)⟩,
       IndexAt.of_agree hidx hagree⟩
     · rw [hlive]

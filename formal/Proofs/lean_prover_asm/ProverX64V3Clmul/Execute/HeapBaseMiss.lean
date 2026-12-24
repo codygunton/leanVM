@@ -513,8 +513,13 @@ theorem miss_step (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0)
         · rw [scratch_iff hn1, hrsp1N] at hp
           exact .inl ((scratch_iff hT).2 (by simp only [budget, logMissFrame, hbFrame] at hp ⊢; omega))
         · exact .inr (.inr (.inr (.inr (.inr (.inl hp)))))
+    -- The hole: the frame's bytes and the result's are mapped; the callee keeps it.
+    have hhk : HoleKept m0 st3.data :=
+      (HoleKept.of_sameOutside hs01 fun p hp ↦ rt_stack_mapped H.rt (hW01 p hp)).trans
+        (hlk2.2.2.trans (HoleKept.of_sameOutside hs23 fun p hp ↦
+          hrp.1.2 p (hout p hp).2.2.2.2.2))
     refine ⟨hpc3.trans hret, hrsp3, σ', h', tb', ⟨hm3.df.trans hdf2, hrt3, hnown2, ?_, hswap, ?_, ?_,
-      hlk2⟩, ?_, hstep, hoff2, hown3⟩
+      hlk2.1, hlk2.2.1, hhk⟩, ?_, hstep, hoff2, hown3⟩
     · exact GPowAt.of_agree hgpow2 fun p hp ↦ hs23 p fun hin ↦ by
         rcases hp with hp | hp
         · exact (hout p hin).2.1 hp
