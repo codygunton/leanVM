@@ -1004,33 +1004,27 @@ def topoOnceVtableLabel : Label := ".Lanon.607ba1a7bd7acfc380732952602b524f.10"
 def topoOnceClosureLabel : Label :=
   "_RNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtB8_4Once15call_once_forceNCINvMNtBa_9once_lockINtB1b_8OnceLockNtNtCsbEINLP2WzYj_8parallel8topology8TopologyE10initializeNCINvB1a_11get_or_initNvB1I_16default_topologyE0zE0E0B1K_"
 
-/-- The stack the setup's path to the closure takes below its entry's RSP: its own 40 bytes, the
-return address of its call of `Once::call`, and `Once::call`'s frame (`onceFrame`). The closure's own
-frame (`default_topology` and the C library calls it makes) comes below; its measure is not stated
-here. -/
-def topoCallFrame : Nat := 48 + onceFrame
-
-/-- **`TOPOLOGY` at its setup's entry `m`**, with the runtime at `σ`: either fresh, its `Once` word
-(at `16`) `3` (incomplete, as the image holds it) and none of the runtime's (as `Once::call` asks),
-and the vtable's `call_mut` word (at `32`) the closure, data memory that does not wrap around, off the
-setup's call frame (`topoCallFrame`) and off the word; or complete with a valid count
+/-- **`TOPOLOGY` at its setup's entry `m`**, with `S` bytes of stack and the runtime at `σ`: either
+fresh, its `Once` word (at `16`) `3` (incomplete, as the image holds it) and none of the runtime's (as
+`Once::call` asks), and the vtable's `call_mut` word (at `32`) the closure, data memory that does not
+wrap around, off the scratch stack and the return address (which hold the setup's 48 bytes,
+`Once::call`'s frame and the closure's stack) and off the word; or complete with a valid count
 (`TopologyAt`). A complete word over counts that are not valid is neither: the image never holds one,
 and a setup that completes writes valid counts. -/
-def TopoReady [Kraken.Labels] (σ : RtState) (m : MachineData) : Prop :=
+def TopoReady [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   (WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∧
     (∀ p, InRange (addrOf topologyLabel + 16#64) 4 p → ¬ σ.own p) ∧
     WordAt m.dmem (addrOf topoOnceVtableLabel + 32#64) 8
       (Kraken.label! topoOnceClosureLabel).toBitVec.toNat ∧
     NoWrap (addrOf topoOnceVtableLabel + 32#64) 8 ∧
     ∀ p, InRange (addrOf topoOnceVtableLabel + 32#64) 8 p →
-      ¬ scratchRet m topoCallFrame p ∧ ¬ InRange (addrOf topologyLabel + 16#64) 4 p) ∨
+      ¬ scratchRet m S p ∧ ¬ InRange (addrOf topologyLabel + 16#64) 4 p) ∨
     ∃ T, TopologyAt T m.dmem
 
 /-- **`TOPOLOGY`'s setup**: called with `TOPOLOGY` data memory that does not wrap around, off the
 scratch stack and the return address and apart from the runtime's GOT slots, fresh or complete
 (`TopoReady`), the direction flag clear and RSP `8` modulo `16` (System V; the setup calls
-`Once::call`, whose contract asks both), its call frame (`topoCallFrame`) data memory with `TOPOLOGY`
-off it, it reads the C
+`Once::call`, whose contract asks both), it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`); then
 `num_threads()` is some `T` with `1 ≤ T < 2 ^ 32` (`TopologyAt`, whose docstring says what
@@ -1042,9 +1036,7 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
       NoWrap (addrOf topologyLabel) 24 ∧
       (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p) ∧
-      GotApart (addrOf topologyLabel) 24 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      StackOk m topoCallFrame ∧ (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m topoCallFrame p) ∧
-      TopoReady σ m)
+      GotApart (addrOf topologyLabel) 24 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ TopoReady S σ m)
     (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (InRange (addrOf topologyLabel) 24) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m')
 

@@ -183,7 +183,7 @@ theorem topo_not_at (T : Nat) : ¬ TopologyAt T (topoState m₀ a).dmem := by
 
 /-- **The new clause excludes the countermodel**: the word is `0`, not `3`, and the counts are not
 valid. -/
-theorem topo_blocked : ¬ TopoReady σ (topoState m₀ a) := by
+theorem topo_blocked : ¬ TopoReady S σ (topoState m₀ a) := by
   rintro (⟨hw, -⟩ | ⟨T, hT⟩)
   · have z : WordAt (topoState m₀ a).dmem (addrOf topologyLabel + 16#64) 4 0 :=
       wordAt_of_digits (by decide) fun i hi ↦ by rw [add_ofNat_add, topo_byte h0 ht (by omega)]; simp
@@ -210,6 +210,28 @@ theorem topo_pre :
     · exact h0.2.2.2.2.2 l hl i hi (hret _ hw)
 
 end State
+
+/-- The stack `OnceLock<Topology>::initialize`'s path to the closure takes below its entry's RSP:
+its own 40 bytes, the return address of its call of `Once::call`, and `Once::call`'s frame. -/
+def topoCallFrame : Nat := 48 + onceFrame
+
+/-- **The frame `Once::call` needs, from the setup's budget**: with `S ≥ topoCallFrame + Sc` bytes of
+stack at the setup's entry `m`, `Once::call`'s entry `m'` (RSP 48 lower) has its scratch stack and
+return address for a closure budget `Sc` (`scratchRet m' (Sc + onceFrame)`) inside the setup's
+(`scratchRet m S`). So what `TopoReady S` keeps off the setup's stack (the vtable's slot) is off
+`Once::call`'s, as `OncePre` asks; the realization for a concrete `S` is the closure's measured
+budget `Sc` (open). -/
+theorem topo_once_frame {S Sc : Nat} {m m' : MachineData} (hS : topoCallFrame + Sc ≤ S)
+    (hR : S ≤ (rspOf m).toNat) (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64)
+    (hr : rspOf m' = rspOf m - 48#64) {p : BitVec 64} (hp : scratchRet m' (Sc + onceFrame) p) :
+    scratchRet m S p := by
+  have hof : onceFrame = 112 := rfl
+  have hcf : topoCallFrame = 160 := rfl
+  have h48 : (rspOf m').toNat = (rspOf m).toNat - 48 := by
+    rw [hr]; exact ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)
+  rw [scratchRet_iff (by rw [h48]; omega) (by rw [h48]; omega), h48] at hp
+  rw [scratchRet_iff hR htop]
+  omega
 
 /-- The new contract asks more of its entry: the old one implies it. -/
 theorem topologyInitSpec_of_old [Host] {rt : Runtime} {S : Nat} (h : TopologyInitSpecOld rt S) :
