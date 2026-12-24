@@ -50,7 +50,7 @@ end
 
 /-- **`continue 'loops` keeps the continuation**: a pass from `s` whose walk stopped at `t` and
 whose tests left it at `v` (`prep` to `.exit (.cont v)`) goes on from `v`. -/
-public theorem cont_of_prep (c : Ctx) {s t v : WalkState GPow}
+public theorem cont_of_prep [Kraken.Labels] (c : Ctx) {s t v : WalkState GPow}
     (hc : Cont c s) (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t)))
     (hp : prep (execDriver c.plan) c.threads t (.exit (.cont v))) : Cont c v :=
   fun r hr => hc r (Loops.cont hw ⟨_, hp, rfl⟩ hr)
