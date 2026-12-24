@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksCuts
 
 /-!
-# `merge`'s events in `segments::run` (x86-64): the templates
+# `merge`'s events in `segments::run` (x86-64): the cuts
 
 From `3022` (`.LSegmentsRun_451`) the merge replays the segment's events on memory in order
 (`segments.rs:408-428`, the model's `replay`): the `Vec<Event>` at output offset `288` (32-byte
@@ -12,11 +12,13 @@ events: the tag at `0`, the first cell at `4`, `Put`'s word at `8`, `Link`'s sec
 page index past the pages is the panic `5091`/`5094` (dead below `used`), a written cell holding
 another word is a conflict (`Mem::conflict`, its error dropped, the failure `4339` or `4364`), a
 linked one spreads the word (`Mem::spread`; an error is dropped, the failure). A link into the next
-segment's first frame (`held`) checks both ends written alike (the word compare `vptest` at `3231`);
+segment's first frame (`held`) checks both ends written alike (the word compare `vptest` at `3231`,
+which the walk from `3222` steps);
 `Mem::link` links two unwritten cells. Then the counts (`3480`).
 
-The templates here name the registers they need by their atoms (`.reg r`): each cut's facts (the
-part's proof) say what the registers hold. Region 3 is the `Mem`; the windows past it:
+The templates (`sc`, output `j` region `13`) name the registers they need by their atoms
+(`.reg r`): each cut's facts (the part's proof) say what the registers hold. The windows, from
+region `14` (ghosts `46` on):
 
 - `3070` (`.LSegmentsRun_460`): the event, 32 bytes from `R13 - 8`;
 - a page slot (`P`): 8 bytes at `base + 8 · RDI`, the base register as the site has it;
@@ -26,7 +28,8 @@ part's proof) say what the registers hold. Region 3 is the `Mem`; the windows pa
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
-open NativeRustcX64 NativeRustcX64.Sym
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverX64V3Clmul.Execute.SegRun.Top.Serial (sc)
 
 @[expose] public section
 
@@ -35,11 +38,12 @@ open NativeRustcX64 NativeRustcX64.Sym
 def evAligned : List (Sym × Nat) :=
   [alignFactAt 0 712 16, alignFactAt 0 456 16, alignFactAt 0 808 16, alignFactAt 0 536 16]
 
-/-- A template of the events: the regions of the seeds' check and the windows `ws` (sizes, with
-their aliases), those of `ro` read-only, RSP at the frame. -/
-def evT (ro : List Nat) (ws : List (Nat × List (Sym × Int))) : SState :=
-  initRo ro (seedRegions ++ ws.map (·.1)) [(.rsp, .ptr 0 8)] [] evAligned
-    (seedAliases ++ (ws.zipIdx.flatMap fun (w, i) ↦ w.2.map fun (a, o) ↦ (a, 4 + i, o)))
+/-- A cut of the events at `i`: output `j` and the windows `ws` (sizes, with their aliases) from
+region `14`, those of `ro` read-only. -/
+def evT (i : Nat) (ro : List Nat) (ws : List (Nat × List (Sym × Int))) : Cut2 :=
+  sc i [] (rs := outR :: ws.zipIdx.map fun (w, k) ↦ (46 + k, w.1))
+    (al := outAl :: ws.zipIdx.flatMap fun (w, k) ↦ w.2.map fun (a, o) ↦ (a, 14 + k, o)) (ro := ro)
+    (bnds := evAligned)
 
 /-- The page slot at `base + 8 · RDI`. -/
 def pgWin (base : Reg64) : Nat × List (Sym × Int) :=
@@ -49,20 +53,21 @@ def pgWin (base : Reg64) : Nat × List (Sym × Int) :=
 def cellWin (page off : Reg64) : Nat × List (Sym × Int) :=
   (32, [(.bin .add .W64 (.reg page) (.reg off), 0), (.bin .add .W64 (.reg off) (.reg page), 0)])
 
-/-- `3064` (`.LSegmentsRun_459`): the next event. -/
-def sEvNext : SState := evT [] []
+/-- A join of the events at `i` (`3064`, `.LSegmentsRun_459`, the next event; the calls' return
+sites): no window. -/
+def evJ (i : Nat) : Cut2 := evT i [] []
 
 /-- `3070`: the event (read-only) from `R13 - 8`. -/
-def sEv : SState := evT [4] [(32, [(.reg .r13, 8)])]
+def cEv : Cut2 := evT 3070 [14] [(32, [(.reg .r13, 8)])]
 
-/-- A page slot's cut (read-only), the base register `base`. -/
-def sPg (base : Reg64) : SState := evT [4] [pgWin base]
+/-- A page slot's cut at `i` (read-only), the base register `base`. -/
+def evPg (i : Nat) (base : Reg64) : Cut2 := evT i [14] [pgWin base]
 
-/-- A cell's cut. -/
-def sCl (page off : Reg64) : SState := evT [] [cellWin page off]
+/-- A cell's cut at `i`. -/
+def evCl (i : Nat) (page off : Reg64) : Cut2 := evT i [] [cellWin page off]
 
 /-- `3222`: `Link`'s second cell, the first's still at `RCX + RDX`. -/
-def sCl2 : SState := evT [] [cellWin .rcx .rdx, cellWin .rax .rsi]
+def cCl2 : Cut2 := evT 3222 [] [cellWin .rcx .rdx, cellWin .rax .rsi]
 
 /-- The page and cell sites of the events: `(P, base)` and `(C, page, offset)`. -/
 def pgSites : List (Nat × Reg64) :=
@@ -79,7 +84,7 @@ def evJoins : List Nat :=
 
 /-- The cuts of the events. -/
 def evCuts : List Nat :=
-  evJoins ++ [3070, 3222, 3231] ++ pgSites.map (·.1) ++ clSites.map (·.1) ++
+  evJoins ++ [3070, 3222] ++ pgSites.map (·.1) ++ clSites.map (·.1) ++
     [3480, 4339, 4364, 4781, 5091, 5094]
 
 end

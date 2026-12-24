@@ -27,7 +27,8 @@ open ProverX64V3Clmul.Hints ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_post Frame.of_writes Frame.trans Frame.mono
   Frame.congr Frame.get_eq isNone_of_kept not_isNone_of_isSome apart_of_pairwise)
-open ProverAsm.Commit.X64 (InRange.exists inRange_sub not_inRange_of_apart' Apart.symm)
+open ProverAsm.Commit.X64 (InRange.exists inRange_sub not_inRange_of_apart' Apart.symm
+  toNat_sub_ofNat)
 
 public section
 
