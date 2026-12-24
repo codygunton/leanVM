@@ -25,8 +25,9 @@ The cuts (directive indices of `code`):
   slice, region `8` the name's 16-byte `&str` (an alias of their sum);
 - `strRet i` (`187`, `220`, `349`): after `string_of`, its result in the frame's first 24 bytes;
 - `vwRet` (`66`): after `vec_with::<u32>`, its result there, R15 the count, the sizes at `48`;
+- `vwCp` (`76`): the result copied to the `Vec`'s words at `24`;
 - `szLoop` (`89`): `AllocArm`'s loop on the sizes, RBP `8 ·` the next one's index, R15 `8 ·` the
-  count, the `Vec`'s words at `24`, region `8` the size read, region `9` the `u32` slot written;
+  count, region `8` the size read, region `9` the `u32` slot written;
 - `chk` (`292`): the check of the unused words, R9 the next one's offset (at most `80`), R11 the
   tag, RAX to R8 and XMM0 the hint's fields as `.LBB18_65` stores them; `arm` among its dirty
   ranges (`AllocArm` advances the sizes' slice before it);
@@ -157,26 +158,36 @@ def strRet (i : Nat) : Cut2 :=
   mk i [] [⟨0, 8, 8, .var 42⟩, ⟨0, 16, 8, .var 43⟩, ⟨0, 24, 8, .var 44⟩]
 
 /-- After `vec_with::<u32>`: its result's words (ghosts `42` to `44`), R15 the count (`45`), the
-sizes' pointer at `56` (`46`). -/
+sizes' pointer at `56` (`46`); `arm` advanced past the sizes. -/
 def vwRet : Cut2 :=
-  mk 66 [(.r15, .var 45)] [⟨0, 8, 8, .var 42⟩, ⟨0, 16, 8, .var 43⟩, ⟨0, 24, 8, .var 44⟩,
-    ⟨0, 56, 8, .var 46⟩]
+  { mk 66 [(.r15, .var 45)] [⟨0, 8, 8, .var 42⟩, ⟨0, 16, 8, .var 43⟩, ⟨0, 24, 8, .var 44⟩,
+      ⟨0, 56, 8, .var 46⟩] with
+    dirty := [(0, 0, frameSize), (2, 0, 16)] }
+
+/-- After the copy of `vec_with`'s result to `32` (`.LBB18_10`'s `testq`): R15 the count (`45`),
+the sizes' pointer at `56` (`46`); the `Vec`'s words at `32`, `40`, `48` are the proof's (the copy
+writes them in pieces). -/
+def vwCp : Cut2 :=
+  { mk 76 [(.r15, .var 45)] [⟨0, 56, 8, .var 46⟩] with dirty := [(0, 0, frameSize), (2, 0, 16)] }
 
 /-- `AllocArm`'s loop at `.LBB18_16`: RBP `8 ·` the index (ghost `47`), R15 `8 ·` the count
-(`45`); the `Vec`'s capacity, pointer and length at `32`, `40`, `48` (`48` to `50`), the sizes'
-pointer at `56` (`46`); region `8` the size read (at `46 + 47`), region `9` the slot written (at
-`49 + 4 · 50`). Its dead call of `grow_one` returns to `100`. -/
+(`45`), the sizes' pointer at `56` (`46`); region `8` the size read (at `46 + 47`), region `9` the
+slot written (at the `Vec`'s pointer plus `4 ·` its length, the words at `40` and `48`, born: the
+`Vec`'s block). Its dead call of `grow_one` returns to `100`. -/
 def szLoop : Cut2 :=
-  mk 89 [(.r15, .var 45), (.rbp, .var 47)]
-    [⟨0, 32, 8, .var 48⟩, ⟨0, 40, 8, .var 49⟩, ⟨0, 48, 8, .var 50⟩, ⟨0, 56, 8, .var 46⟩]
-    (extra := [(51, 8), (52, 4)])
-    (aliases := [(.bin .add .W64 (.var 46) (.var 47), 8, 0),
-      (.bin .add .W64 (.var 49) (.bin .mul .W64 (.var 50) (.lit 4)), 9, 0)]) (ret := 100)
+  { mk 89 [(.r15, .var 45), (.rbp, .var 47)] [⟨0, 56, 8, .var 46⟩]
+      (extra := [(51, 8), (52, 4)])
+      (aliases := [(.bin .add .W64 (.var 46) (.var 47), 8, 0),
+        (.bin .add .W64 (.load 0 40 8) (.bin .mul .W64 (.load 0 48 8) (.lit 4)), 9, 0)])
+      (ret := 100) with
+    ro := roRs ++ [8]
+    born := [9]
+    dirty := [(0, 0, frameSize), (2, 0, 16)] }
 
-/-- A size not below `2^32`, at `.LBB18_108`: the `Vec`'s capacity and pointer at `32`, `40`
-(ghosts `48`, `49`); the call of `free` returns to `513`. -/
+/-- `BAD_INPUT` past the allocation, at `.LBB18_108`: the `Vec`'s words in the frame (the proof's);
+the call of `free` returns to `513`. -/
 def err108 : Cut2 :=
-  mk 506 [] [⟨0, 32, 8, .var 48⟩, ⟨0, 40, 8, .var 49⟩] (ret := 513)
+  { mk 506 [] (ret := 513) with dirty := [(0, 0, frameSize), (2, 0, 16)] }
 
 /-- The unused words' check past `cmpq $88, %r9` (`290`): R9 the word's offset (ghost `28`, at most
 `80`), R11 the tag (`29`, below `16`), RAX, RCX, RDX, RSI, RDI, R8 the fields (`22` to `27`),
@@ -196,11 +207,11 @@ def fieldRegs : List (Reg64 × Sym) :=
 written, `arm` as at `chk`. -/
 def jE (i : Nat) : Cut2 := { mk i fieldRegs with dirty := [(0, 0, frameSize), (1, 0, 8), (2, 0, 16)] }
 
-/-- After `free` of `AllocArm`'s sizes. -/
-def freed : Cut2 := mk 513 []
+/-- After `free` of `AllocArm`'s sizes: the status at `out` written. -/
+def freed : Cut2 := { mk 513 [] with dirty := [(0, 0, frameSize), (1, 0, 8), (2, 0, 16)] }
 
 /-- The cuts the walks stop at. -/
-def cuts : List Nat := [13, 89, 181, 214, 290, 343, 506] ++ armAt
+def cuts : List Nat := [13, 76, 89, 181, 214, 290, 343, 506] ++ armAt
 
 
 end

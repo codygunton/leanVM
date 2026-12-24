@@ -60,7 +60,7 @@ on the answers `orc`; R9 at word `j`, the words from `2 + used` before it zero; 
 the registers (`fldsOf`), its buffers in memory, its block live. -/
 def ChkP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ1 orc h used rest j, RtAt rt σ0 m0 [] σ1 d ∧ NoGift σ0 σ1 m0 ∧
+  d.df = false ∧ ∃ σ1 orc h used rest j, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     Consumes (armPart (recOf (w m0)) names arms) orc (.ok (h, used, rest)) ∧
     (g 28).toNat = 8 * j ∧ 2 + used ≤ j ∧ j < 11 ∧ (∀ i, 2 + used ≤ i → i < j → w m0 i = 0) ∧
     (g 29).toNat < 16 ∧ (g 24).toNat < 2 ^ 32 ∧ HintAt (fldsOf g) d.dmem h ∧
@@ -73,7 +73,7 @@ def jt1At : List Nat := [543, 543, 543, 543, 300, 543, 300, 300, 543, 543, 543, 
 hint's block live, `t` its tag's target. -/
 def ErrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ1 orc, RtAt rt σ0 m0 [] σ1 d ∧ NoGift σ0 σ1 m0 ∧
+  d.df = false ∧ ∃ σ1 orc, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error badInput) ∧
     StatusRHintAt d.dmem (reg m0 .rdi) (.error badInput) ∧ (g 29).toNat < 16 ∧ (g 24).toNat < 2 ^ 32 ∧
     jt1At.getD (g 29).toNat 0 = t ∧ BlkOk S σ0 σ1 m0 d (fldsOf g)
@@ -243,14 +243,14 @@ theorem ok_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (hL : (c.dirty ++ lim).all (okq frameSize objs [1, 2]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
     (hlimq : lim.all (okq frameSize objs [1]) = true) (hdf : st.data.df = false) {σ1 : RtState}
-    (hrt : RtAt rt σ0 m0 [] σ1 st.data)
+    (hrt : RtH rt σ0 m0 σ1 st.data)
     (hng : NoGift σ0 σ1 m0) {f : Flds} {h : ProverAsm.Model.Execute.RHint} {rest : List Nat}
     {orc : List Bool} (hst : Stored st'.data.dmem (reg m0 .rdi) f)
     (hh : HintAt f st.data.dmem h) (hblk : BlkOk S σ0 σ1 m0 st.data f)
     (harm : ArmAt m0 arms rest st.data.dmem)
     (hdec : Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.ok (h, rest))) :
     Done rt S σ0 names arms m0 st' := by
-  obtain ⟨h1, h2, hdf', -, hpost, hk⟩ := exit8 hpre hS (wr := [1, 2]) (by decide) hA hreg hm hpc hok hL
+  obtain ⟨h1, h2, hdf', hrt', hpost, hk⟩ := exit8 hpre hS (wr := [1, 2]) (by decide) hA hreg hm hpc hok hL
     hL' hdf hrt
   have hwl : writesWithin Sy lim = true := by
     simp only [exitOk, Bool.and_eq_true] at hok
@@ -272,7 +272,7 @@ theorem ok_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     exact restrict_of_mem hb hi (by omega)
   have harm' : ArmAt m0 arms rest st'.data.dmem := harm.congr fun i hi ↦
     keep _ (arm_not_scr hpre hi) (arm_off_out hpre hi)
-  refine ⟨h1, h2, hdf', σ1, post_of hH hpost, hng, orc, .ok (h, rest), hdec, ?_, harm'.1, harm'.2,
+  refine ⟨h1, h2, hdf', σ1, post_of hH hpost, hng, hrt'.2, orc, .ok (h, rest), hdec, ?_, harm'.1, harm'.2,
     ?_, ?_⟩
   · show ProverAsm.Model.End.Repr.RHintAt _ _ h
     rw [hrb]
@@ -317,11 +317,11 @@ theorem j543_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
   obtain ⟨hdf, σ1, orc, hrt, hng, hdec, hout, h27, -, ht, hblk⟩ := hA.p
   have hreg : ((jE 543).envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   refine At2.walk hp hA wJ543 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
+  obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
     hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
   obtain ⟨n4, n6, n7, n15⟩ := jt1At_543 _ h27 ht
   have hnil : blkOf (fldsOf g) = [] := blkOf_nil n4 n6 n7 n15
-  exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, orc, .error badInput, hdec,
+  exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
     status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
 
 /-- **`.LBB18_64`**: a `Vec`'s buffer (`AllocArm`'s sizes, a witness hint's name), freed by the
@@ -369,9 +369,9 @@ theorem j300_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     have hnil : blkOf (fldsOf g) = [] := by
       unfold blkOf vecBlock
       rcases htag with h | h | h <;> (rw [h]; simp only [h0, ↓reduceIte])
-    obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
+    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
       hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
-    exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, orc, .error badInput, hdec,
+    exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
       status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
 
 /-- **`.LBB18_110`**: `Print`'s label, freed by the tail call of `free` when its capacity is not
@@ -402,9 +402,9 @@ theorem j514_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
       unfold blkOf vecBlock
       rw [htag]
       simp only [h0, ↓reduceIte]
-    obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
+    obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
       hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
-    exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, orc, .error badInput, hdec,
+    exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
       status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
   · -- the label's buffer: the tail call of `free`
     have h0 : (fldsOf g).w8 ≠ 0 := fun h ↦ by

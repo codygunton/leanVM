@@ -176,9 +176,9 @@ theorem str_failed (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize
     rcases hout with ⟨-, h4', hlv⟩ | hn
     · exact ⟨h4', hlv⟩
     · exact absurd (hc ▸ StrNew.cap_lt hn) (by decide)
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL hL'
+  obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL hL'
     hdf hrt
-  exact ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, [false], .error allocFailed,
+  exact ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, hrt'.2, [false], .error allocFailed,
     name_failed ha hj,
     status_u32 hm (by rw [hreg]; rfl) h0 h4 (by rw [eval_bytes04, Nat.mod_mod]; exact hA4.1), hA4.2⟩
 
@@ -201,9 +201,9 @@ theorem str_bad_ret (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSiz
     obtain ⟨hc', -, h0 | h1⟩ := hn
     · exact h0.2.2
     · exact absurd (hc'.symm.trans hc) h1.1
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL hL'
+  obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL hL'
     hdf hrt
-  exact ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, [true], .error badInput,
+  exact ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, hrt'.2, [true], .error badInput,
     name_word ha hj (hf hj), bad_out hm (by rw [hreg]; rfl) hbad, hlv⟩
 
 /-- **A word not below `2^32`, the name's block**: the capacity not `0`; `BAD_INPUT`, the tail

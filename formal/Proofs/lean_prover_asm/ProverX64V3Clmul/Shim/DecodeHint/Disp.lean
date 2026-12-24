@@ -39,10 +39,10 @@ sym_walk wDisp := run code (jumpTable code) cuts disp.i disp.S
 def σE : List (Nat × Sym) :=
   (28, .load 3 8 8) :: (List.range 8).map fun i ↦ (30 + i, .vreg .mm0 i)
 
-/-- **At `disp`**: DF clear, the runtime at the entry's `σ0`, ghost `28` the kind. -/
+/-- **At `disp`**: DF clear, the runtime at the entry's `σ0` and the hole as there, ghost `28` the kind. -/
 def DispP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ RtAt rt σ0 m0 [] σ0 d ∧ (g 28).toNat = w m0 1
+  d.df = false ∧ RtH rt σ0 m0 σ0 d ∧ (g 28).toNat = w m0 1
 
 /-- **An arm from its block to `Done`**: arm `i` of kind `j`. -/
 def ArmFin [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
@@ -198,8 +198,8 @@ theorem entry_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
     unfold w fieldOf
     rw [show 8 * (o / 8) = o by omega]
     rfl
-  have hrt : RtAt rt σ0 m0 [] σ0 m0 :=
-    ⟨hpre.1.2.1.2.1, hpre.1.2.1.2.2.1, hpre.1.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩
+  have hrt : RtH rt σ0 m0 σ0 m0 :=
+    ⟨⟨hpre.1.2.1.2.1, hpre.1.2.1.2.2.1, hpre.1.2.1.2.2.2.2.1, fun _ h ↦ .inl h⟩, .refl m0⟩
   have hK : ((Sym.load 3 8 8).eval (entry.envAt k (gE m0) m0)).toNat = w m0 1 := hR 8 rfl (by decide)
   refine At2.walk hp hA wEntry (by simp only [AllOf, Stop.RetOk, and_true]) ?_
   repeat' (first | exact trivial | apply And.intro)

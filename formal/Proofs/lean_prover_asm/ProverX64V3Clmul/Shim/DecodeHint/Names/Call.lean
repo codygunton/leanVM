@@ -27,8 +27,9 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **`string_of`'s contract as `decode_hint` takes it**: `Start.StringOfSpec`'s, its new block's
-pointer not null and its length below `2^63` (`StartCallees6` adds both to `StringOfSpec`, from
-`finish_grow`'s success; this abbreviation is then `StringOfSpec` and goes). -/
+pointer not null and its length below `2^63`, the hole left alone (`HoleKept`). StartCallees7 adds
+these to `StringOfSpec` (from `finish_grow`'s post); this abbreviation is then `StringOfSpec` and
+goes. -/
 abbrev StringOfSpecQ [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (bs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel)
     (fun m ↦ Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) bs ∧
@@ -36,7 +37,7 @@ abbrev StringOfSpecQ [Host] (rt : Runtime) (S : Nat) : Prop :=
       ∀ i < bs.length, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧
         ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i))
     (fun m m' ↦ let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
-      m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
+      m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
         ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧
             ProverX64V3Clmul.Shim.DecodeOp.u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
             σ'.live = σ.live) ∨
@@ -53,7 +54,7 @@ def nameBytes (names : List String) (j : Nat) : List UInt8 := (names.getD j "").
 below the names' count, RAX `16 ·` the index, RDX the names' slice. -/
 def NmP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (names : List String)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ RtAt rt σ0 m0 [] σ0 d ∧ w m0 2 < names.length ∧ (g 39).toNat = 16 * w m0 2 ∧
+  d.df = false ∧ RtH rt σ0 m0 σ0 d ∧ w m0 2 < names.length ∧ (g 39).toNat = 16 * w m0 2 ∧
     g 40 = reg m0 .rdx
 
 /-- **`string_of`'s result** in the words `c`, `p`, `l` (capacity, pointer, length) for the bytes
@@ -74,7 +75,7 @@ def StrOut (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (bs : List UInt8) 
 some `σ1` given nothing, the result in the ghosts `42` to `44` (`StrOut`). -/
 def StrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
     (names : List String) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ w m0 2 < names.length ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧ NoGift σ0 σ1 m0 ∧
+  d.df = false ∧ w m0 2 < names.length ∧ ∃ σ1, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     StrOut S σ0 σ1 m0 d (nameBytes names (w m0 2)) (g 42) (g 43) (g 44)
 
 /-- `string_of`'s symbol. -/
@@ -248,7 +249,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rw [hb0]
     rfl
   have hRt : RtPre rt Ss σ0 st1.data :=
-    Callees.rtpre_callee hpre.1 hSs (by decide) hrsp1 hk1 hrt1.1 hrt1.2.2.1
+    Callees.rtpre_callee hpre.1 hSs (by decide) hrsp1 hk1 hrt1.1.1 hrt1.1.2.2.1
   -- the name's pointer and length, the entry's
   have hw8 : ∀ o, o % 8 = 0 → o + 8 ≤ 16 →
       wordOf st.data.dmem (p + BitVec.ofNat 64 o) 8 = fieldOf m0.dmem p (o / 8) := by
@@ -380,7 +381,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (p := 8) (lim := [(0, 0, 8)]) (clim := [(0, 8, 32)]) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Ss a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h ↦ h
-  intro st2 ⟨hdf2, σ1, hrp, hng, hres⟩
+  intro st2 ⟨hdf2, σ1, hrp, hng, hhole, hres⟩
   -- `out`'s bytes: region `0` from `8` to `32`
   have hgift : ∀ a, InRange (reg st1.data .rdi) 24 a →
       InLim ((nm i).envAt k g st.data) [(0, 8, 32)] a := by
@@ -417,8 +418,8 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `StrP`: the runtime, the result's words
-    have hrt2 : RtAt rt σ0 m0 [] σ1 st2.data := ⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2,
-      fun a ha ↦ (hng a ha).elim .inl fun h ↦ .inr (.inl (unm_of_kept hk1 h))⟩
+    have hrt2 : RtH rt σ0 m0 σ1 st2.data := ⟨⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2,
+      fun a ha ↦ (hng a ha).elim .inl fun h ↦ .inr (.inl (unm_of_kept hk1 h))⟩, hrt1.2.trans hhole⟩
     have hng' : NoGift σ0 σ1 m0 := fun a ha ↦ (hng a ha).imp_right (unm_of_kept hk1)
     set o := reg st1.data .rdi with hodef
     have hmo : Mapped st2.data.dmem o 24 := fun t ht ↦

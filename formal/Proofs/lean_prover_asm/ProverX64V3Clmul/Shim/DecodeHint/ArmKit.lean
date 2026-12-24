@@ -24,10 +24,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **At an arm's block**: DF clear, the runtime at the entry's `σ0`. -/
+/-- **At an arm's block**: DF clear, the runtime at the entry's `σ0` and the hole as there. -/
 def ArmP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ RtAt rt σ0 m0 [] σ0 d
+  d.df = false ∧ RtH rt σ0 m0 σ0 d
 
 end
 

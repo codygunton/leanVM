@@ -185,15 +185,15 @@ theorem err_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (hok : exitOk frameSize c.toCut S' (.var 16) lim = true)
     (hL : (c.dirty ++ lim).all (okq frameSize objs [1]) = true)
     (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ frameSize)) = true)
-    (hdf : st.data.df = false) (hrt : RtAt rt σ0 m0 [] σ0 st.data) {s : Nat}
+    (hdf : st.data.df = false) (hrt : RtH rt σ0 m0 σ0 st.data) {s : Nat}
     (hout : StatusRHintAt st'.data.dmem (reg m0 .rdi) (.error s))
     (hdec : ProverAsm.Model.Shim.Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms)
       [] (.error s)) :
     Done rt S σ0 names arms m0 st' := by
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL
-    hL' hdf hrt
+  obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok
+    hL hL' hdf hrt
   have hng : NoGift σ0 σ0 m0 := fun a ha ↦ by
-    rcases hrt.2.2.2 a ha with h | h | ⟨_, hr, _⟩
+    rcases hrt.1.2.2.2 a ha with h | h | ⟨_, hr, _⟩
     · exact .inl h
     · exact .inr h
     · cases hr
@@ -202,7 +202,7 @@ theorem err_done (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     rcases h with h | h
     · exact .inl (Callees.wrIn_one.mp h)
     · exact h.elim
-  exact ⟨h1, h2, hdf', σ0, hpost', hng, [], Except.error s, hdec, hout, rfl⟩
+  exact ⟨h1, h2, hdf', σ0, hpost', hng, hrt'.2, [], Except.error s, hdec, hout, rfl⟩
 
 end
 
