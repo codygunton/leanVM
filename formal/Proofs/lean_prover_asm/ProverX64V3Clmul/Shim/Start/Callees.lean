@@ -469,6 +469,15 @@ def RHintVecDropSpec := JtGlueSpec ProverX64V3Clmul.Isa.IsaRHintVec.entryLabel 2
 def F192VecVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec.entryLabel 24
   VecOk vecVecFree vecVecReads
 
+/-- **The columns' drop's contract with the hole left alone**: `F192VecVecDropSpec`'s
+(`GlueSpec`), and `HoleKept` (decision 11; owed by the drop glue's proof, from `free`'s). -/
+def F192VecVecDropSpecH (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! ProverX64V3Clmul.Field.Gf264x3F192Vec.entryLabel)
+    (fun m ↦ VecOk m.dmem (reg m .rdi) ∧
+      GluePre rt S σ [(reg m .rdi, 24)] (vecVecFree m.dmem (reg m .rdi))
+        (vecVecReads m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ GluePost rt S σ bl m m' ∧ HoleKept m m')
+
 /-- `drop_glue::<Vec<(String, Vec<Vec<F192>>)>>`, the witness's. -/
 def WitnessVecDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec4.entryLabel 24
   WitnessVecOk witnessVecFree witnessVecReads

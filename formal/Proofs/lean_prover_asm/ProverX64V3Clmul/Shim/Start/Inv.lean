@@ -220,7 +220,9 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   pushElem : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 rt S
   optRHintVecDrop : OptRHintVecDropSpec rt S
   rhintVecDrop : RHintVecDropSpec rt S
-  f192VecVecDrop : F192VecVecDropSpec rt S
+  /-- The columns' drop, the hole left alone (owed: the drop glue's proof, from `free`'s
+  `HoleKept`). -/
+  f192VecVecDrop : F192VecVecDropSpecH rt S
   /-- The witness's drop, the hole left alone (owed: the drop glue's proof, from `free`'s
   `HoleKept`). -/
   witnessVecDrop : WitnessVecDropSpecH rt S

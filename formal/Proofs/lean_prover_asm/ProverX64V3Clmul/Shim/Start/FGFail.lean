@@ -12,7 +12,6 @@ A stream's failure drops what it built: its `Vec<Vec<F192>>` (`dropS`, `.LBB19_1
 frees it), and reaches `errWit` with the witness's blocks alone: `GFail c g d []`, which
 `errWit_of_gfail` (`Shim/Start/FGKitG.lean`) turns into `PErrWit`.
 
-- `F192VecVecDropSpecH`: the columns' drop's contract with the hole left alone (decision 11);
 - `innerBlocks_congr`: the columns' buffers in memory that agrees on their headers;
 - `err639_errWit`, `err639_freeName`: the name's capacity `0` or not;
 - `freeName_step`, `dropS_step`, `err639_step`: the three cuts' walks.
@@ -29,15 +28,6 @@ open ProverX64V3Clmul.DropGlue (vecFree ptrOf arrayFree vecVecFree vecVecReads V
 open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 
 @[expose] public section
-
-/-- **The columns' drop's contract with the hole left alone**: `F192VecVecDropSpec`'s
-(`GlueSpec`), and `HoleKept` (decision 11; owed by the drop glue's proof, from `free`'s). -/
-def F192VecVecDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ bl, Spec (Kraken.label! ProverX64V3Clmul.Field.Gf264x3F192Vec.entryLabel)
-    (fun m ↦ DropGlue.VecOk m.dmem (reg m .rdi) ∧
-      ProverX64V3Clmul.DropGlue.GluePre rt S σ [(reg m .rdi, 24)] (vecVecFree m.dmem (reg m .rdi))
-        (vecVecReads m.dmem (reg m .rdi)) bl m)
-    (fun m m' ↦ ProverX64V3Clmul.DropGlue.GluePost rt S σ bl m m' ∧ HoleKept m m')
 
 /-- **The columns' buffers in memory that agrees on their headers.** -/
 theorem innerBlocks_congr {d d' : DataMem} {v : BitVec 64} {n : Nat} (hag : AgreeAt d d' v (24 * n)) :

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Start.WalkD
 public import ProverX64V3Clmul.Shim.Start.Main
 public import ProverX64V3Clmul.Shim.Start.Err
 public import ProverX64V3Clmul.Shim.Start.PNew
+public import ProverX64V3Clmul.Shim.Start.FGLoopG
 import ProverAsm.Heavy
 
 /-!
@@ -14,7 +15,8 @@ import ProverAsm.Heavy
 
 `start_spec`: `start` meets `StartSpecStop` from its callees' contracts (`StartCallees`), the
 entry's `KEYS` facts (`KeysEntry`), the entry's facts `Program::new`'s precondition reads
-(`TailEntry`, for `tailWalk`), and phases F and G's walk (`FGWalk`), not proved here.
+(`TailEntry`, for `tailWalk`); every phase's walk is proved (`entryWalk`, `fgWalk`, `tailWalk`,
+`errWalk`).
 -/
 
 namespace ProverX64V3Clmul.Shim.Start
@@ -55,20 +57,21 @@ theorem entryWalk (h : SHyp c) (hp : Placed code c.k) (hl : Kraken.label! startL
 end
 
 /-- **`start`'s contract** from its callees' contracts, for every call: the entry's `KEYS` facts,
-`vec_with::<Op>`'s contract with the hole left alone, a callee stack of at least `88` bytes, and
-the entry's facts phase H reads (`TailEntry`), and the walk of phases F and G. -/
+a callee stack of at least `88` bytes, and the entry's facts phase H reads (`TailEntry`). -/
 theorem start_spec [Host] {rt : Runtime} {S : Nat} {H : Hasher} {SM : BitVec 64 → Prop} {k : Nat}
     {tb : BitVec 64} (hp : Placed code k) (hl : Kraken.label! startLabel = Host.addrOf k)
-    (C : StartCallees rt S H SM tb) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 rt S) (hS : 88 ≤ S)
+    (C : StartCallees rt S H SM tb) (hS : 88 ≤ S)
     (hw : ∀ c : SC, c.k = k → c.rt = rt → c.S = S → c.H = H → c.SM = SM → SHyp c →
-      KeysEntry c tb ∧ TailEntry c ∧ FGWalk c) :
+      KeysEntry c tb ∧ TailEntry c) :
     StartSpecStop shimRepr rt (S + fsz) SM :=
   start_spec_of hp hl fun c hk hrt hS' hH hSM h hp' hl' ↦ by
-    obtain ⟨hke, ⟨hD, hB0, hC, hF⟩, hFG⟩ := hw c hk hrt hS' hH hSM h
+    obtain ⟨hke, hD, hB0, hC, hF⟩ := hw c hk hrt hS' hH hSM h
     rw [← hrt, ← hS', ← hH, ← hSM] at C
-    rw [← hrt, ← hS'] at hvw
     rw [← hS'] at hS
-    exact ⟨entryWalk h hp' hl' C hvw hS hke, hFG, tailWalk h hp' C hD hB0 hC hF, errWalk h hp' C⟩
+    exact ⟨entryWalk h hp' hl' C C.vecOp hS hke,
+      fgWalk h hp' C.decodeHint C.pushRHint C.insert C.rhintVecDrop C.optRHintVecDrop C.vecRHint
+        C.vecOp C.stringOf C.vecF192 C.extend C.pushCol C.pushElem C.f192VecVecDrop C.free,
+      tailWalk h hp' C hD hB0 hC hF, errWalk h hp' C⟩
 
 #guard_axioms entryWalk
 #guard_axioms start_spec
