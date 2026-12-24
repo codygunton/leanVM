@@ -250,10 +250,22 @@ theorem cell_notJ (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
   · obtain ⟨r, hr, hq⟩ := ht
     exact hsh.1 ⟨r, List.mem_append_right _ hr, hq⟩
 
+/-- The pool's counter is a byte of the `Pool`, which does not wrap around. -/
+theorem ctr_inPool {p q : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hq : InRange (p + BitVec.ofNat 64 poolCounter) 8 q) : InRange p poolBytes q := by
+  unfold NoWrap at hnw
+  have e2 : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + poolCounter :=
+    toNat_addN (by unfold poolBytes at hnw; unfold poolCounter; omega)
+  rw [inRange_toNat 8 e2 (by unfold poolBytes at hnw; unfold poolCounter; omega)] at hq
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
+  unfold poolBytes poolCounter at *
+  omega
+
 /-- **`grind_drain`'s precondition at `drain`'s entry**: from the dispatch's `DispatchPre` at `st`,
 memory changed only where the lock and the wake loop write (`PreW`) and mapped memory kept, RSP the
 return slot `F - 8`, RDI the `Pool`, the direction flag clear, the job's words and the counter `0`
-in the `Pool`. -/
+in the `Pool`; and the counter off the job's bytes, the runtime's changeable memory (`RtMem`) and
+`WORKER_ID`, as `grind_drain`'s `CounterSep` needs (from `PoolPre` and `DispatchPre`'s separation). -/
 theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) (off : Nat)
     {w0 : Nat} (hw0 : WordAt st.data.dmem cell 8 w0) (hlt : w0 < T) {m : MachineData}
     (hrsp : rspOf m = rspOf st.data - 8#64) (hrdi : reg m .rdi = p) (hdf : m.df = false)
@@ -268,8 +280,11 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
       RtAt rt σ m.dmem ∧ TlsScratch σ T (rebase sc off) off sc.lines m.dmem ∧
       (∀ q, GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data)) q ∨
           scratchRet m (S + drainFrame) q → OffRt σ T (rebase sc off) off sc.lines q) ∧
-      ∀ q, scratchRet m (S + drainFrame) q →
-        ¬ GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data)) q := by
+      (∀ q, scratchRet m (S + drainFrame) q →
+        ¬ GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data)) q) ∧
+      ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q →
+        ¬ GrindJ (frameEnv (rspOf st.data)) (frameData (rspOf st.data)) q ∧
+          ¬ RtMem σ T sc.lines m.dmem q ∧ ∀ i < 8, q ≠ cell + BitVec.ofNat 64 i := by
   set F := rspOf st.data with hF
   set d0 := st.data.dmem with hd0
   have hFn : F.toNat = (rspOf st.data).toNat := rfl
@@ -309,7 +324,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
       · omega
       · exact h.tablesOff q (hA q a (by omega)) ht
   have hPS : ∀ q, PoolMem p wp T d0 q → ¬ Statics q := fun q ↦ h.pool.not_statics (q := q)
-  refine ⟨?_, ?_, ?_, ?_, fun q hq ↦ ?_, hJnS⟩
+  refine ⟨?_, ?_, ?_, ?_, fun q hq ↦ ?_, hJnS, fun q hq ↦ ?_⟩
   · -- `drain`'s precondition.
     refine ⟨?_, by rw [hrspN]; omega, ?_, by rw [hrdi]; exact (PoolAt.bytes h.ready.2.1.pool).2,
       by rw [hrdi]; exact hctr, ?_, ?_, hlt, hdf, ?_⟩
@@ -399,6 +414,22 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
       · exact (h.off q (.inr ht)).1
     · have ⟨a, b⟩ := scr q hS'
       exact (h.off q (.inl (hA q a (by omega)))).1
+  · -- The pool's counter: a byte of the `Pool`, so off the job's bytes (the frame and the tables are none
+    -- of the pool's memory), not the runtime's, mapped, in no scratch line, and none of `WORKER_ID`.
+    rw [hrdi] at hq
+    have hP : PoolMem p wp T d0 q := .inl (ctr_inPool (PoolAt.bytes h.ready.2.1.pool).2 hq)
+    have hsh := h.shared q (.inl (.inl hP))
+    refine ⟨fun hJ ↦ ?_, ?_, fun i hi e ↦ h.pool.cellApart i hi (e ▸ hP)⟩
+    · rcases jFrame h2 hJ with ⟨a, b⟩ | ht
+      · exact (h.off q (.inl (hA q (by omega) b))).2.1 hP
+      · exact (h.off q (.inr ht)).2.1 hP
+    · rintro (ho | hn | ⟨i, hi, hl⟩)
+      · exact hsh.2.1 ho
+      · have hm := hk q (h.pool.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hP)
+        rw [Option.isNone_iff_eq_none.mp hn] at hm
+        cases hm
+      · exact hsh.1 ⟨lineBlock (sc.lines i), List.mem_append_left _ (List.mem_flatMap.mpr
+          ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), hl⟩
 
 end
 

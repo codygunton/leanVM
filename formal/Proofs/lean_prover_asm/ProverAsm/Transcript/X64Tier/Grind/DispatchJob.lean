@@ -308,7 +308,7 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         (∀ p, GrindJ e data p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         (∀ p, scratchRet m (S + drainFrame) p → ¬ GrindJ e data p) ∧
         ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p →
-          ¬ GrindJ e data p ∧ ¬ RtMem σ T lines m.dmem p)
+          ¬ GrindJ e data p ∧ ¬ RtMem σ T lines m.dmem p ∧ ∀ i < 8, p ≠ cell + BitVec.ofNat 64 i)
       (DrainPost S T (grindJob data) 0 (grindEff (windowPred tmpl pos bits w) e.best) Eq
         (fun _ ↦ False) rt σ tbs off lines (fun _ ↦ [])
         (KeepsLiveJob rt S T tbs off (grindJob data) cell (GrindInv data e tmpl pos bits w) (GrindJ e data)
@@ -328,11 +328,12 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     ⟨hpre, hinv, allReady_true _ _ _ _, heapPre_nil, hrt, htls, hoff, hJ, ?_, fun _ _ ↦ trivial⟩
   · rw [get?_grindEff_in _ _ _ _ hq, get?_grindEff_in _ _ _ _ hq,
       wordOf_congr (d' := d') fun i hi ↦ hdd _ (.inr (inRange_add (by decide) hi))]
-  · -- `CounterSep` for the grind job (512 claims): its footprint `best` and reads are the job's bytes,
-    -- which hold no byte of the counter; no block is renamed; its heap is empty; its invariant reads
-    -- only the job's bytes; its readiness is `True`
-    refine ⟨fun p hp ↦ ⟨(hctr p hp).1, (hctr p hp).2, fun b hb ↦ absurd hb List.not_mem_nil,
-      fun _ ↦ ⟨fun hw ↦ (hctr p hp).1 (hbJ _ hw), (hctr p hp).1⟩, fun _ h ↦ h, fun h ↦ h⟩,
+  · -- `CounterSep` for the grind job (512 claims): the counter is off the job's bytes, the runtime's
+    -- changeable memory and `WORKER_ID` (the dispatch's facts); its footprint `best` and reads are the
+    -- job's bytes; no block is renamed; its heap is empty in every memory; its invariant reads only the
+    -- job's bytes; its readiness is `True`
+    refine ⟨fun p hp ↦ ⟨(hctr p hp).1, (hctr p hp).2.1, (hctr p hp).2.2, fun _ _ b hb ↦ absurd hb List.not_mem_nil,
+      fun _ _ ↦ ⟨fun hw ↦ (hctr p hp).1 (hbJ _ hw), (hctr p hp).1⟩, fun _ h ↦ h, fun h ↦ h⟩,
       fun d d' hk hs ↦ ⟨fun hi ↦ grindInv_of_agree hi hk fun r hr i hi' ↦ hs _ fun hc ↦
         (hctr _ hc).1 ⟨r, ?_, ?_⟩, fun _ _ _ ↦ trivial⟩⟩
     · unfold grindJobRegions
