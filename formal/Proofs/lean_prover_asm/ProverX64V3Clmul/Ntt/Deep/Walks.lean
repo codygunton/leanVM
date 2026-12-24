@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.Site
 public meta import ProverX64V3Clmul.Ntt.Deep.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
@@ -106,13 +107,16 @@ def σ146' : List (Nat × Sym) := [(57, .bin .add .W64 (.load 7 16 8) (.bin .shl
 sym_walk wEntry := run code jt cuts entry.i entry.S
 theorem wEntry_0 : exitOk 208 entry.toCut wEntry.S0 (.var 16) [(0, 152, 208)] = true := by
   decide +kernel
-theorem wEntry_1 : callOk2 [(20, .load 1 0 8)] [(.rax, 36)] [] entry c16 3 wEntry.S1 [(0, 48, 208)] [(0, 0, 48)] [] = true := by
+/-- The site leaf (`SCRATCH`'s access, directive `14`): its edge to `c16` as a call's, RSP 8 lower
+(`At2.site`); the site's contract may change the `56` bytes of the frame below RSP (and the stack below). -/
+theorem wEntry_1 : callOk2 [(20, .load 1 0 8)] [(.rax, 36)] [] entry c16 3 wEntry.S1.lowerRsp [(0, 56, 208)] [(0, 0, 56)] [] = true := by
   decide +kernel
-theorem wEntry_1_cov : (entry.dirty ++ [(0, 48, 208)] ++ [(0, 0, 48)]).all (covered [(20, .load 1 0 8)] (exOf [(.rax, 36)] []) entry c16) = true := by
+theorem wEntry_1_wi : writesWithin wEntry.S1 [(0, 56, 208)] = true := by
   decide +kernel
-/-- At `__tls_get_addr`'s call: RSP the frame's offset `48`, RDI `SCRATCH`'s `tls_index`. -/
-theorem wEntry_1_regs : wEntry.S1.reg .rsp = some (.ptr 0 48) ∧
-    wEntry.S1.reg .rdi = some (.label (scratchLbl ++ "@TLSLD")) := by
+theorem wEntry_1_cov : (entry.dirty ++ [(0, 56, 208)] ++ [(0, 0, 56)]).all (covered [(20, .load 1 0 8)] (exOf [(.rax, 36)] []) entry c16) = true := by
+  decide +kernel
+/-- At `SCRATCH`'s access: RSP the frame's offset `56`. -/
+theorem wEntry_1_regs : wEntry.S1.reg .rsp = some (.ptr 0 56) := by
   decide +kernel
 sym_walk w16 := run code jt cuts c16.i c16.S
 theorem w16_0 : edgeOk2 σ17 c16 c17 3 w16.S0 [] = true := by

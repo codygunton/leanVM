@@ -160,6 +160,18 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
         m'.df = false) :=
   Spec.plt hplt (by decide) (htls σ) fun _ h ↦ h.1
 
+/-- `TlsGetAddrSpec.plt` under the name lane A's `ProverAsm.Runtime.TlsAccess` (531032cdf4) uses, where `plt`
+drops the hole (HELD TLS site-map spike: this base's `plt` keeps it). -/
+theorem TlsGetAddrSpec.pltHole [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
+    Spec (Kraken.label! "__tls_get_addr@PLT")
+      (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
+        m.df = false)
+      (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+        reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
+        m'.df = false) :=
+  TlsGetAddrSpec.plt htls hplt σ
+
 /-- **The direction flag along a run**: where every step keeps it, a run's continuation may assume
 the flag as at the run's start. -/
 theorem df_then [Host] (hk : DfKept) {Q R : MachineState → Prop} {s : MachineState}

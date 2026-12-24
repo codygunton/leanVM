@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.Regions
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.TlsSite
 public meta import ProverX64V3Clmul.Ntt.Deep.Walks
 
 /-!
@@ -78,70 +79,141 @@ theorem wi_edge {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState} {li
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
+/-- `SCRATCH`'s access is the function's one site (`tlsSitesOf`), at directive `14`. -/
+theorem code_sites : tlsSitesOf code = [(14, scratchLbl ++ "@TLSLD")] := by
+  decide +kernel
+
+/-- The site's directives (`siteIdx`) are `siteX`. -/
+theorem siteIdx_code : siteIdx code = siteX := by
+  rw [siteIdx, code_sites]
+  rfl
+
+/-- A site map without the access fails the check: `siteMapOk` rejects a map missing a site (the NEGATIVE test). -/
+theorem siteMap_missing : siteMapOk code [] = false := by
+  rw [siteMapOk, code_sites]
+  rfl
+
+theorem siteMap_ok : siteMapOk code [(14, scratchLbl ++ "@TLSLD")] = true := by
+  rw [siteMapOk, code_sites]
+  decide
+
+theorem siteX_noLabel : noLabelIn siteX code = true := by
+  decide +kernel
+
+theorem siteX_cuts : cutsHold siteX cuts = true := by
+  decide
+
+/-- `a - 208 + 56` is `a - 152`. -/
+theorem fb56 (a : BitVec 64) : a - 208#64 + BitVec.ofInt 64 56 = a - BitVec.ofNat 64 152 := by
+  rw [eq_sub_iff_add_eq, add_assoc, show BitVec.ofInt 64 56 + BitVec.ofNat 64 152 = 208#64 from rfl,
+    sub_add_cancel]
+
 namespace DCtx
 
 variable [Host] {k : Nat} {x : DCtx}
+/-- At the site, `152` bytes below the entry's RSP, the access's stack (`S + 8` bytes and its return address)
+is the claim's. -/
+theorem Ok.siteRet_stk (hx : x.Ok) {d : MachineData} (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 152)
+    {p : BitVec 64} (hp : scratchRet d (x.Sc + 8) p) : scratch x.m0 x.S p := by
+  have hS := hx.S_le
+  have hr := hx.rsp_lt
+  have hsc := hx.sc
+  have e1 : (rspOf d).toNat = (rspOf x.m0).toNat - 152 := by
+    rw [hrsp, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have e2 : (rspOf d - BitVec.ofNat 64 (x.Sc + 8)).toNat = (rspOf x.m0).toNat - 152 - (x.Sc + 8) := by
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), e1]
+  unfold scratchRet at hp
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e2] at hp
+  exact hx.scratch_iff.mpr ⟨by omega, by omega⟩
 
-/-- **The call of `__tls_get_addr`**: from the entry walk's call leaf to `c16`. -/
-theorem to_c16 (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb) (hplt : PltJmp "__tls_get_addr")
-    (htb : x.tbs 0 = tb) {st1 : MachineState}
-    (hm : Match (entry.envAt k x.g0 x.m0) wEntry.S1 st1.data)
-    (hpc : Stop.Ok (entry.envAt k x.g0 x.m0) k st1 (.call "__tls_get_addr@PLT" 16)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k x.m0 208 x.Out NoH c16 x.P16
-      (gC [(20, .load 1 0 8)] [(.rax, 36)] [] (entry.envAt k x.g0 x.m0) st2.data) st2) st1 := by
-  have hA := entry_at (k := k) hx
-  let env := entry.envAt k x.g0 x.m0
-  have hk : Kept x.m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hwi : writesWithin wEntry.S1 [(0, 48, 208)] = true := by
-    have := wEntry_1
-    simp only [callOk2, Bool.and_eq_true] at this
-    exact this.1.1.1.1.2
-  have hW := hm.sameOutside_within hA.wf hwi
-  have hfr : ∀ a, InLim env [(0, 48, 208)] a → InRange x.fb 216 a :=
-    fun a h ↦ hx.lim_frame (c := entry) rfl g0_17 (by decide) h
-  have hfb := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr; have hsc := hx.sc
-  have hrsp : rspOf st1.data = rspOf x.m0 - BitVec.ofNat 64 160 :=
-    (hm.regs .rsp _ wEntry_1_regs.1).trans (by
-      show env.base 0 + BitVec.ofInt 64 48 = _
-      rw [Env.base_eq (env := env) (b := x.g0 17) (n := 216) rfl, g0_17]
-      exact fb48 _)
-  have hrdi : reg st1.data .rdi = addrOf scratchTlsIndexLabel :=
-    (hm.regs .rdi _ wEntry_1_regs.2).trans tlsLbl_eq
+/-- **The assembly host's entry condition at the site**: at a state `152` bytes below the entry's RSP that
+differs from the entry only there, `SCRATCH`'s `tls_index` is in place and off the access's stack (the job's
+`tls_index`, `TransformPre`'s `TlsIndexAt`). The relaxed site asks for none of it. -/
+theorem Ok.asm_pre (hx : x.Ok) {d : MachineData} (hk : Kept x.m0.dmem d.dmem)
+    (hW : SameOutside x.m0.dmem d.dmem (InRange (rspOf x.m0 - BitVec.ofNat 64 152) 152))
+    (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 152) :
+    asmSitePre x.Sc (scratchLbl ++ "@TLSLD") d := by
+  have hfb := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr
   have hE0 := (DArgs.inv_iff.mp hx.inv).1
   have htlsAt : TlsIndexAt x.m0.dmem (addrOf scratchTlsIndexLabel) := hE0.2.2.2.2.1
-  -- The walk wrote the frame from its offset `48`: `160` bytes below the entry's RSP.
-  have hpush : SameOutside x.m0.dmem st1.data.dmem (InRange (rspOf x.m0 - BitVec.ofNat 64 160) 160) :=
+  have hrs : ∀ i < 16, InRegions x.rs (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) := fun i hi ↦
+    ⟨(addrOf scratchTlsIndexLabel, 16), by simp [DArgs.rs, tlsIndexRegions], by
+      unfold InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      omega⟩
+  have hfr : ∀ a, InRange (rspOf x.m0 - BitVec.ofNat 64 152) 152 a → InRange x.fb 216 a := fun a h ↦ by
+    have e : (rspOf x.m0 - BitVec.ofNat 64 152).toNat = (rspOf x.m0).toNat - 152 := by
+      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e] at h
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+    omega
+  unfold asmSitePre
+  rw [tlsLbl_eq]
+  refine ⟨⟨fun i hi ↦ hk _ (htlsAt.1 i hi), htlsAt.2.1,
+    htlsAt.2.2.of_sameOutside hW fun i hi _ hin ↦ hx.frs (hfr _ hin) ?_⟩, fun i hi hs ↦
+      hx.rs_stack (hrs i hi) (hx.scratch_ret (hx.siteRet_stk hrsp hs))⟩
+  have := hrs (8 + i) (by omega)
+  rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+
+/-- **`SCRATCH`'s access** (the site, directive `14`), shared by the hosts: from the entry walk's site leaf to
+`c16`, through the site's contract `hsite` in the step relation `R`, its entry condition `Pre` given at the site's
+state (`hPre`). -/
+theorem to_c16 (hx : x.Ok) {R : MachineState → (MachineState → Prop) → Prop} {tb : BitVec 64}
+    {Pre : MachineData → Prop}
+    (hsite : TlsSiteSpec R x.rt x.Sc (fun d ↦ tb + tlsOff d) Pre (Host.addrOf (k + 14)) (Host.addrOf (k + 16)))
+    (hPre : ∀ d : MachineData, Kept x.m0.dmem d.dmem →
+      SameOutside x.m0.dmem d.dmem (InRange (rspOf x.m0 - BitVec.ofNat 64 152) 152) →
+      rspOf d = rspOf x.m0 - BitVec.ofNat 64 152 → Pre d)
+    (htb : x.tbs 0 = tb) {st1 : MachineState}
+    (hm : Match (entry.envAt k x.g0 x.m0) wEntry.S1 st1.data)
+    (hpc : Stop.Ok (entry.envAt k x.g0 x.m0) k st1 (.at 14)) :
+    Eventually R (fun st2 ↦ At2 k x.m0 208 x.Out NoH c16 x.P16
+      (gC [(20, .load 1 0 8)] [(.rax, 36)] [] (entry.envAt k x.g0 x.m0) st2.data) st2) st1 := by
+  obtain ⟨d1, pc1⟩ := st1
+  obtain rfl : pc1 = Host.addrOf (k + 14) := hpc
+  have hA := entry_at (k := k) hx
+  let env := entry.envAt k x.g0 x.m0
+  have hk : Kept x.m0.dmem d1.dmem := hm.kept_ro hA.wf
+  have hW := hm.sameOutside_within hA.wf wEntry_1_wi
+  have hfb := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr; have hsc := hx.sc
+  have hrsp : rspOf d1 = rspOf x.m0 - BitVec.ofNat 64 152 :=
+    (hm.regs .rsp _ wEntry_1_regs).trans (by
+      show env.base 0 + BitVec.ofInt 64 56 = _
+      rw [Env.base_eq (env := env) (b := x.g0 17) (n := 216) rfl, g0_17]
+      exact fb56 _)
+  have hE0 := (DArgs.inv_iff.mp hx.inv).1
+  -- The walk wrote the frame from its offset `56`: `152` bytes below the entry's RSP.
+  have hpush : SameOutside x.m0.dmem d1.dmem (InRange (rspOf x.m0 - BitVec.ofNat 64 152) 152) :=
     hW.mono fun a h ↦ by
       have hb := lim_bounds (c := entry) rfl h
       rw [g0_17] at hb
-      have e : (rspOf x.m0 - BitVec.ofNat 64 160).toNat = (rspOf x.m0).toNat - 160 := by
+      have e : (rspOf x.m0 - BitVec.ofNat 64 152).toNat = (rspOf x.m0).toNat - 152 := by
         rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e]
       omega
-  have hpre : RtPre x.rt x.Sc x.σ0 st1.data :=
-    ProverX64V3Clmul.Runtime.RtPre.of_push (S := x.Sc) (j := 160) (rtPre_mono hx.rtPre (by omega)) hrsp hk hpush
-  have hrun1 := hx.run_stack hx.run_start (fun a h ↦ hx.lim_scratch (c := entry) rfl g0_17 (by decide) h) hW hk (hm.df.trans hx.df)
-  have hstk : ∀ p, scratch st1.data x.Sc p → scratch x.m0 x.S p ∧
-      (rspOf x.m0).toNat - 160 - x.Sc ≤ p.toNat ∧ p.toNat < (rspOf x.m0).toNat - 160 :=
+  have hpre : RtPre x.rt (x.Sc + 8) x.σ0 d1 :=
+    ProverX64V3Clmul.Runtime.RtPre.of_push (S := x.Sc + 8) (j := 152) (rtPre_mono hx.rtPre (by omega)) hrsp hk hpush
+  have hrun1 := hx.run_stack hx.run_start (fun a h ↦ hx.lim_scratch (c := entry) rfl g0_17 (by decide) h) hW hk
+    (hm.df.trans hx.df)
+  have hstk : ∀ p, scratch d1 (x.Sc + 8) p → scratch x.m0 x.S p ∧
+      (rspOf x.m0).toNat - 152 - (x.Sc + 8) ≤ p.toNat ∧ p.toNat < (rspOf x.m0).toNat - 152 :=
     fun p hp ↦ hx.callee_stk hrsp (by omega) hp
-  -- The bytes of the `tls_index` are the job's, unwritten.
-  have htls_rs : ∀ i < 8, InRegions x.rs (addrOf scratchTlsIndexLabel + 8#64 + BitVec.ofNat 64 i) := fun i hi ↦
-    ⟨(addrOf scratchTlsIndexLabel, 16), by simp [DArgs.rs, tlsIndexRegions], by
-      unfold InRange
-      rw [BitVec.add_assoc, BitVec.add_comm (addrOf scratchTlsIndexLabel), BitVec.add_sub_cancel, BitVec.toNat_add,
-        BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-      omega⟩
-  have hoff : wordOf st1.data.dmem (addrOf scratchTlsIndexLabel + 8#64) 8 = 0 :=
-    (htlsAt.2.2.of_sameOutside hW fun i hi _ hin ↦ hx.frs (hfr _ hin) (htls_rs i hi)).2
-  refine At2.call (Rc := fun a ↦ x.σ0.own a ∨ (scratch st1.data x.Sc a ∧ ¬ InLim env [(0, 0, 48)] a) ∨
-      (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone) hA hm hpc (TlsGetAddrSpec.plt htls hplt x.σ0)
-    ⟨hpre, by rw [hrdi]; exact fun i hi ↦ hk _ (htlsAt.1 i hi), by rw [hrdi]; exact htlsAt.2.1,
-      hm.df.trans hx.df⟩ rfl wEntry_1 fun st2 ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ ↦ ?_
-  -- A byte of the frame below `48` is in the callee's range.
-  have hlim : ∀ a, x.fb.toNat ≤ a.toNat → a.toNat < x.fb.toNat + 48 → InLim env [(0, 0, 48)] a :=
-    fun a h1 h2 ↦ ⟨(0, 0, 48), List.mem_singleton_self _, x.g0 17, 216, rfl, by rw [g0_17]; exact h1,
+  refine At2.site (R := R)
+    (Qc := fun d d2 ↦ d2.df = false ∧ (∃ σ', RtPost x.rt (x.Sc + 8) x.σ0 σ' (fun _ ↦ False) d d2 ∧
+      σ'.live = x.σ0.live) ∧ HoleKept d d2 ∧ ∀ l, reg d2 .rax + tlsOff l = tb + tlsOff l)
+    (Rc := fun a ↦ x.σ0.own a ∨ (scratch d1 (x.Sc + 8) a ∧ ¬ InLim env [(0, 0, 56)] a) ∨
+      (fun _ ↦ False) a ∨ (d1.dmem.get? a).isNone)
+    hA hm wEntry_1_regs
+    ((hsite x.σ0 d1 hpre (hm.df.trans hx.df) (hPre d1 hk hpush hrsp)).monoR
+      fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ⟨h1, h2, h3, h4, h5, h6⟩)
+    rfl wEntry_1 fun st2 ⟨hdf2, ⟨σ', hpost, hlive⟩, hhk, hrax⟩ ↦ ?_
+  -- A byte of the frame below `56` is in the site's range.
+  have hlim : ∀ a, x.fb.toNat ≤ a.toNat → a.toNat < x.fb.toNat + 56 → InLim env [(0, 0, 56)] a :=
+    fun a h1 h2 ↦ ⟨(0, 0, 56), List.mem_singleton_self _, x.g0 17, 216, rfl, by rw [g0_17]; exact h1,
       by rw [g0_17]; exact h2⟩
-  have hce := callEff_rt (E := env) (Out := x.Out) (B := c16) (p := 3) (clim := [(0, 0, 48)])
+  have hce := callEff_rt (E := env) (Out := x.Out) (B := c16) (p := 3) (clim := [(0, 0, 56)])
     (g' := gC [(20, .load 1 0 8)] [(.rax, 36)] [] env st2.data) hpost hk
     (fun a h ↦ .inl (hx.own_out hrun1.acc h))
     (fun a h hl ↦ by
@@ -185,17 +257,18 @@ theorem to_c16 (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb)
         exact hE0.1.1)).trans (ofNat_toNat' _)
     have e36 : gC [(20, .load 1 0 8)] [(.rax, 36)] [] env st2.data 36 = x.tbs 0 := by
       show st2.data.regs.get64 .rax = _
-      rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax, hrdi, hoff, htb]
-      exact BitVec.add_zero _
+      rw [htb]
+      exact add_right_cancel (hrax "")
     exact ⟨(((GhN.zero.succ e17 rfl rfl).succ e5 rfl rfl).succ e18 rfl rfl).succ e20 rfl rfl, e36,
       _, _, _, hx.run_rt0 hrun1 hpost hlive hhk (fun p hp ↦ (hstk p hp).1) hdf2⟩
 
+
 /-- **`c16` to `c17`**: the cell's address (ghost `24`), `e` a region. -/
-theorem c16_c17 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
+theorem c16_c17 (hp : PlacedOn siteX code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 208 x.Out NoH c16 x.P16 g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c17 x.P17 g' st') st := by
   obtain ⟨hg, g36, G, σ, l, hrun⟩ := hA.p
-  refine At2.walk hp hA w16 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkOn hp siteX_noLabel siteX_cuts hA (by decide) w16 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c16.envAt k g st.data
   refine .done _ ⟨gOf σ17 env, ?_⟩
   have hk := hm.kept_ro hA.wf
@@ -215,11 +288,11 @@ theorem c16_c17 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
     (hx.run_E hrun') q hq.1 (of_decide_eq_true hq.2)
 
 /-- **`c17` to `c18`**: `clp` and the view (ghosts `21`, `22`). -/
-theorem c17_c18 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
+theorem c17_c18 (hp : PlacedOn siteX code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 208 x.Out NoH c17 x.P17 g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c18 x.P18 g' st') st := by
   obtain ⟨hg, g36, g24, G, σ, l, hrun⟩ := hA.p
-  refine At2.walk hp hA w17 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkOn hp siteX_noLabel siteX_cuts hA (by decide) w17 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c17.envAt k g st.data
   refine .done _ ⟨gOf σ18 env, ?_⟩
   have hk := hm.kept_ro hA.wf
@@ -245,11 +318,11 @@ theorem c17_c18 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
     (hx.run_E hrun') q hq.1 (of_decide_eq_true hq.2)
 
 /-- **`c18` to `c19`**: the captures (ghost `23`), the cell and its `Vec` (ghost `41`) regions. -/
-theorem c18_c19 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
+theorem c18_c19 (hp : PlacedOn siteX code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 208 x.Out NoH c18 x.P18 g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c19 x.P19 g' st') st := by
   obtain ⟨hg, g36, g24, G, σ, l, hrun⟩ := hA.p
-  refine At2.walk hp hA w18 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkOn hp siteX_noLabel siteX_cuts hA (by decide) w18 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c18.envAt k g st.data
   refine .done _ ⟨gOf σ19 env, ?_⟩
   have hk := hm.kept_ro hA.wf
@@ -274,11 +347,11 @@ theorem c18_c19 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
     (hx.run_E hrun') q hq.1 (of_decide_eq_true hq.2)
 
 /-- **`c19` to `c20`**: the captures' targets (ghosts `25` to `34`). -/
-theorem c19_c20 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
+theorem c19_c20 (hp : PlacedOn siteX code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 208 x.Out NoH c19 x.P19 g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c20 x.P20 g' st') st := by
   obtain ⟨hg, g41, G, σ, l, hrun⟩ := hA.p
-  refine At2.walk hp hA w19 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkOn hp siteX_noLabel siteX_cuts hA (by decide) w19 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c19.envAt k g st.data
   refine .done _ ⟨gOf σ20 env, ?_⟩
   have hk := hm.kept_ro hA.wf
@@ -315,11 +388,11 @@ theorem c19_c20 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
     (hx.run_E hrun') q hq.1 (of_decide_eq_true hq.2)
 
 /-- **`c20` to the task loop's head**: the claim's first task (ghost `35`, RSI at the entry). -/
-theorem c20_c29 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
+theorem c20_c29 (hp : PlacedOn siteX code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 208 x.Out NoH c20 x.P20 g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 208 x.Out NoH c29 (x.PH x.c.start) g' st') st := by
   obtain ⟨hg, g41, G, σ, l, hrun⟩ := hA.p
-  refine At2.walk hp hA w20 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkOn hp siteX_noLabel siteX_cuts hA (by decide) w20 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c20.envAt k g st.data
   refine .done _ ⟨gOf [(35, .var 4)] env, ?_⟩
   have hk := hm.kept_ro hA.wf
@@ -335,14 +408,33 @@ theorem c20_c29 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
     (covered_cov (ex := []) (fun _ _ ↦ rfl) w20_0_cov (fun _ h ↦ h))
     ⟨hgh, e35, le_rfl, hx.claim.1, _, _, _, hrun'⟩
 
-/-- **The prologue**: from the entry to the task loop's head at the claim's first task. -/
-theorem pro_c29 (hp : Placed code k) (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb)
-    (hplt : PltJmp "__tls_get_addr") (htb : x.tbs 0 = tb) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k x.m0 208 x.Out NoH c29 (x.PH x.c.start) g st)
+/-- **The prologue, shared by the hosts**: from the entry to the task loop's head at the claim's first task, on a
+host whose steps `R` contain Kraken's (`hR`), where `code` is placed off its site (`PlacedOn siteX`) and the
+site's contract holds from directive `14` to `16` (`hsite`), entered at `Pre` (`hPre`). The assembly host is
+`pro_c29` (`R` Kraken's steps, the site `tlsSite_asm`); a linked host gives its own `R`, its relaxed site's
+contract and `Pre` (no `tls_index`). -/
+theorem pro_c29_tls (hp : PlacedOn siteX code k) (hx : x.Ok) {R : MachineState → (MachineState → Prop) → Prop}
+    (hR : ∀ s P, step1 Host.exe s P → R s P) {tb : BitVec 64} {Pre : MachineData → Prop}
+    (hsite : TlsSiteSpec R x.rt x.Sc (fun d ↦ tb + tlsOff d) Pre (Host.addrOf (k + 14)) (Host.addrOf (k + 16)))
+    (hPre : ∀ d : MachineData, Kept x.m0.dmem d.dmem →
+      SameOutside x.m0.dmem d.dmem (InRange (rspOf x.m0 - BitVec.ofNat 64 152) 152) →
+      rspOf d = rspOf x.m0 - BitVec.ofNat 64 152 → Pre d)
+    (htb : x.tbs 0 = tb) :
+    Eventually R (fun st ↦ ∃ g, At2 k x.m0 208 x.Out NoH c29 (x.PH x.c.start) g st)
       ⟨x.m0, Host.addrOf k⟩ := by
-  refine At2.walk hp (entry_at hx) wEntry ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  · -- No task: a claim has one.
+  -- The walks run Kraken's steps; the site runs `R`'s.
+  have lift : ∀ {P : MachineState → Prop} {s : MachineState}, Eventually (step1 Host.exe) P s → Eventually R P s :=
+    fun h ↦ h.of_imp hR
+  have rest : ∀ st, (∃ g, At2 k x.m0 208 x.Out NoH c16 x.P16 g st) →
+      Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k x.m0 208 x.Out NoH c29 (x.PH x.c.start) g st) st :=
+    fun _ ⟨_, h⟩ ↦ Eventually.bind (c16_c17 hp hx h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c17_c18 hp hx h)
+      fun _ ⟨_, h⟩ ↦ Eventually.bind (c18_c19 hp hx h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c19_c20 hp hx h)
+        fun _ ⟨_, h⟩ ↦ c20_c29 hp hx h
+  -- The entry's walk stops at the site (a cut) or returns, which a claim never does.
+  have hwalk : Eventually (step1 Host.exe) (fun st1 ↦ Match (entry.envAt k x.g0 x.m0) wEntry.S1 st1.data ∧
+      Stop.Ok (entry.envAt k x.g0 x.m0) k st1 (.at 14)) ⟨x.m0, Host.addrOf k⟩ := by
+    refine At2.walkOn hp siteX_noLabel siteX_cuts (entry_at hx) (by decide) wEntry ⟨trivial, trivial, trivial⟩
+      ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨hm, hpc⟩, trivial⟩
     exfalso
     have := hc.1
     simp only [SBool.eval, Sym.eval, Bool.not_eq_true'] at this
@@ -352,10 +444,21 @@ theorem pro_c29 (hp : Placed code k) (hx : x.Ok) {tb : BitVec 64} (htls : TlsGet
       show (entry.envAt k x.g0 x.m0).vars 3 = reg x.m0 .rdx from e .rdx (by decide)] at this
     simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_false_iff_not] at this
     exact this (by rw [hx.pre.1.2.1, hx.pre.1.2.2.1]; exact hx.claim.1)
-  · exact Eventually.bind (to_c16 hx htls hplt htb hm hpc) fun _ h ↦
-      Eventually.bind (c16_c17 hp hx h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c17_c18 hp hx h) fun _ ⟨_, h⟩ ↦
-        Eventually.bind (c18_c19 hp hx h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c19_c20 hp hx h) fun _ ⟨_, h⟩ ↦
-          c20_c29 hp hx h
+  exact eventually_trans _ _ _ _ (lift hwalk) fun st1 ⟨hm, hpc⟩ ↦
+    eventually_trans _ _ _ _ (to_c16 hx hsite hPre htb hm hpc) fun st2 h ↦ lift (rest st2 ⟨_, h⟩)
+
+/-- **The prologue on the assembly host** (the identity placement): from the entry to the task loop's head at
+the claim's first task, `__tls_get_addr`'s contract and PLT entry giving the site's contract (`tlsSite_asm`). -/
+theorem pro_c29 (hp : Placed code k) (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb)
+    (hplt : PltJmp "__tls_get_addr") (htb : x.tbs 0 = tb) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, At2 k x.m0 208 x.Out NoH c29 (x.PH x.c.start) g st)
+      ⟨x.m0, Host.addrOf k⟩ := by
+  have hs : (14, scratchLbl ++ "@TLSLD") ∈ tlsSitesOf code := by rw [code_sites]; exact List.mem_singleton_self _
+  have hon : PlacedOn siteX code k := siteIdx_code ▸ hp.tls.1
+  exact pro_c29_tls hon hx (fun _ _ h ↦ h)
+    (show TlsSiteSpec _ _ _ _ _ (Host.addrOf (k + 14)) (Host.addrOf (k + 16)) from
+      tlsSite_asm htls hplt hp.tls hs)
+    (fun _ hk hW hrsp ↦ hx.asm_pre hk hW hrsp) htb
 
 end DCtx
 

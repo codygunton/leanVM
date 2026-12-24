@@ -61,9 +61,14 @@ def jt : List (Nat × Nat) :=
 `panic_const_div_by_zero`). -/
 def stopCuts : List Nat := [258, 261, 264, 267]
 
-/-- The cuts the walks stop at. -/
+/-- `SCRATCH`'s thread-local access, the function's one (`tlsSitesOf code = [(14, …@TLSLD)]`): directives `14`
+(`leaq …@TLSLD(%rip), %rdi`) and `15` (`callq __tls_get_addr@PLT`). -/
+def siteX : List Nat := [14, 15]
+
+/-- The cuts the walks stop at: the access's two directives first (a walk stops at the access, which a site's
+contract crosses, `At2.site`; HELD TLS site-map spike). -/
 def cuts : List Nat :=
-  [16, 17, 18, 19, 20, 22, 25, 29, 69, 99, 122, 139, 146, 152, 157, 180, 185, 186, 192, 194, 210, 215, 216, 222,
+  siteX ++ [16, 17, 18, 19, 20, 22, 25, 29, 69, 99, 122, 139, 146, 152, 157, 180, 185, 186, 192, 194, 210, 215, 216, 222,
     223, 229, 233, 240] ++
     stopCuts
 
