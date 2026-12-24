@@ -39,7 +39,7 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 /-- The facts at `cL`: both lengths powers of two; ghost 21 the program's length's `log2`, 23 the length, 18 to
 20 the regions' bases as at the start; the runtime after `layout_of` at some `σ'`, keeping every live block, owning
 only what it owned at `m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out,
-distinct and fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs`, which its
+distinct, not empty and fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs`, which its
 drop frees (`LayoutIn`); the hole
 left alone since `m0`; the direction flag clear. -/
 def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
@@ -51,7 +51,7 @@ def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → 
     g 18 = startG m0 18 ∧ g 19 = startG m0 19 ∧ g 20 = startG m0 20 ∧ HoleKept m0 d ∧ d.df = false ∧
     ∃ σ' bs, RtAt rt σ' d.dmem ∧ KeepsLive σ0 σ' ∧
       (∀ p, σ'.own p → σ0.own p ∨ Unm m0 p ∨ InRange (proveLayoutOfLoc.layout m0) 208 p) ∧
-      bs.Nodup ∧ (∀ b ∈ bs, Fresh S σ0 σ' m0 d b.1 b.2) ∧
+      bs.Nodup ∧ (∀ b ∈ bs, 0 < b.2 ∧ Fresh S σ0 σ' m0 d b.1 b.2) ∧
       LayoutIn d.dmem (proveLayoutOfLoc.layout m0) bs (proveLayoutOfLoc.layoutRs m0)
 
 end
@@ -259,8 +259,8 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       · exact .inl ho
       · exact .inr (.inl (unm_of_kept hk1 hu))
       · exact .inr (.inr hg)
-    · obtain ⟨⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
-      refine ⟨⟨hmb, hnw, fun i hi => ⟨?_, (hby i hi).2.1, fun hs => ?_⟩⟩, hlv, hnlv⟩
+    · obtain ⟨hpos, ⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
+      refine ⟨hpos, ⟨hmb, hnw, fun i hi => ⟨?_, (hby i hi).2.1, fun hs => ?_⟩⟩, hlv, hnlv⟩
       · rcases (hby i hi).1 with h1 | h1 | h1
         · exact .inl h1
         · exact .inr (.inl (unm_of_kept hk1 h1))

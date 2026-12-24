@@ -99,7 +99,7 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutO
       · exact hno h1
       · exact hunm h1
       · exact hfr (layout_in_frame hnwF h1).1
-    · obtain ⟨⟨-, hnw, hby⟩, -⟩ := hfresh b hb
+    · obtain ⟨-, ⟨-, hnw, hby⟩, -⟩ := hfresh b hb
       obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnw hin
       rcases (hby i hi).1 with h1 | h1 | h1
       · exact hno h1
@@ -132,8 +132,8 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutO
     · exact ha.1.imp id .inl
     · exact .inr (.inr (.inl ha))
     · exact .inr (.inr (.inr (hW2 a ha)))
-  · obtain ⟨⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
-    exact ⟨⟨fun i hi => hk' _ (hmb i hi), hnw, hby⟩, hlv, hnlv⟩
+  · obtain ⟨hpos, ⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
+    exact ⟨hpos, ⟨fun i hi => hk' _ (hmb i hi), hnw, hby⟩, hlv, hnlv⟩
   · obtain ⟨-, hnl, hnb, -⟩ := hres p hl
     rcases hp with hp | ⟨b, hb, hp⟩
     · exact hnl hp

@@ -202,13 +202,13 @@ def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : P
       ∀ r ∈ LayoutDrop.layoutReads L d' a, ∃ b ∈ bs, LayoutDrop.Within r.1 r.2 b.1 b.2
 
 /-- **The heap blocks `bl` of the `Layout` at `a` holding `L`** in `d`, from `m` with the runtime at `σ` to `m'`
-with it at `σ'`: distinct, each handed out since `m` and live (`Fresh`: none of the runtime's after it, off the
+with it at `σ'`: distinct, not empty, each handed out since `m` and live (`Fresh`: none of the runtime's after it, off the
 stack), the layout in them and its 208 bytes, its drop freeing exactly them, in order, and reading only inside
 them (`LayoutIn`). So the caller may take the layout's bytes as its own, and later drop it
 (`drop_glue::<Layout>`'s contract). -/
 def LayoutBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) (d : DataMem) (a : BitVec 64)
     (L : ProverAsm.Model.Layout.LayoutRs) (bl : List (BitVec 64 × Nat)) : Prop :=
-  bl.Nodup ∧ (∀ b ∈ bl, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn d a bl L
+  bl.Nodup ∧ (∀ b ∈ bl, 0 < b.2 ∧ Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn d a bl L
 
 /-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bl` handed out during the call
 (`LayoutBlocks`); memory changed only in the result, the runtime's memory and the stack; the runtime given nothing
