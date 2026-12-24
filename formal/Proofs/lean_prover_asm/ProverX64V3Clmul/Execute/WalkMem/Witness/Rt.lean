@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostGot
 public import ProverX64V3Clmul.Execute.WalkMem.Witness.Kit
 public import ProverAsm.Runtime.LibcWitness.Heap
 
@@ -9,7 +10,7 @@ public import ProverAsm.Runtime.LibcWitness.Heap
 `wm`: RSP at `0x80000008` (`8` modulo `16`, the stack below it), RDI the result, RSI the plan, RDX
 the `Mem`, RCX the `Run`, R8 the `Vec<Lanes>`, R9 the stop; memory `wmem`.
 
-`wσ`: the witness runtime's state (`LibcWitness.wrt`): it owns the heap but the eleven live blocks
+`wσ`: the witness runtime's state (`LibcWitness.wrt`): it owns the heap but the twelve live blocks
 `wBl`; the bump value is past them (`heapInv`). `rtPre`: the
 runtime's precondition for any stack of at most `0x40000000 - 8` bytes.
 -/
@@ -49,7 +50,7 @@ theorem wm_dmem : wm.dmem = wmem := rfl
 
 /-- A byte of a live block. -/
 def InBlk (p : BitVec 64) : Prop :=
-  ∃ k < 11, blkAddr k ≤ p.toNat ∧ p.toNat < blkAddr k + blkSize k
+  ∃ k < 12, blkAddr k ≤ p.toNat ∧ p.toNat < blkAddr k + blkSize k
 
 /-- **The runtime's state**: the heap but the live blocks; the live blocks `wBl`. -/
 def wσ : RtState :=
@@ -72,11 +73,11 @@ theorem not_inBlk {p : BitVec 64} (h : p.toNat < 0x10000020 ∨ heapTop ≤ p.to
   omega
 
 /-- A byte below a block, its header, is no block's. -/
-theorem not_inBlk_hdr {p : BitVec 64} {k : Nat} (hk : k < 11) (h1 : blkAddr k - 8 ≤ p.toNat)
+theorem not_inBlk_hdr {p : BitVec 64} {k : Nat} (hk : k < 12) (h1 : blkAddr k - 8 ≤ p.toNat)
     (h2 : p.toNat < blkAddr k) : ¬ InBlk p := by
   rintro ⟨k', hk', h3, h4⟩
   rcases Nat.lt_or_ge k' k with hlt | hge
-  · have := blkSize_small (show k' < 10 by omega)
+  · have := blkSize_small (show k' < 11 by omega)
     simp only [blkAddr] at *
     have : 0x200 * k' + 0x200 ≤ 0x200 * k := by omega
     omega
@@ -91,7 +92,7 @@ theorem not_inBlk_hdr {p : BitVec 64} {k : Nat} (hk : k < 11) (h1 : blkAddr k - 
 theorem toNat_rsvAdd {b : BitVec 64} {i : Nat} (hb : b.toNat + i < 2 ^ 64) :
     (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ hb
 
-/-- **The heap with the eleven blocks live.** -/
+/-- **The heap with the twelve blocks live.** -/
 theorem heapInv : HeapInv wσ wmem heapTop := by
   refine ⟨heapWord (o := 0) (by decide) (by decide) (by decide) (by decide), by decide, by decide,
     by decide, fun i hi ↦ ?_, fun p h1 h2 ↦ ?_, fun b hb ↦ ?_⟩
