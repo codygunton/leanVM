@@ -354,7 +354,7 @@ theorem fV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
     rfl
   exact g_bytecode (r0 := rFS) (oV := 280) hbc hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl rfl hA hm
     hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) fV_call (by decide) hr1
-    hr2 hr6 hrsi hrdx hrcx (by decide) (by decide)
+    hr2 hr6 hrsi hrdx hrcx (by simp [col, FormRs.term]) (by decide) (by decide)
 
 end
 

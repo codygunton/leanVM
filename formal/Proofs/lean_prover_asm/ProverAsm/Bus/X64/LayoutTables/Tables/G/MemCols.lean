@@ -156,7 +156,8 @@ theorem g_memCols (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 206
       cs st1.data
     unfold MemoryColsPre
     rw [hrdi1, hrsi1, hrcx1]
-    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hlen.1, hlen.2, hArgs, hCon⟩
+    refine ⟨hE, hSelf, hfA, fun i hi => ⟨0, ?_, le_refl _⟩, hv, hr8, hlen.1, hlen.2, hArgs,
+      hCon.sub fun r hr => List.mem_append_left _ hr⟩
     obtain rfl : i = 0 := by omega
     rw [Term.off_add]
     exact hH
