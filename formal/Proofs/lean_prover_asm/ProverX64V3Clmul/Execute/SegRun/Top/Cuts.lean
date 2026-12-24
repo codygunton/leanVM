@@ -49,7 +49,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan ExecError WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Loops Walk Prediction Arg SegOut RunSegs mergeAll prep bounds
-  segmentCount reach execDriver segMachine LoopsEmits SegsRows)
+  segmentCount reach execDriver segMachine LoopsRows SegsCountRows)
+open ProverAsm.Model.Trace (CountRow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.ExecOnce
@@ -198,23 +199,28 @@ structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
 `es0` and then `es'`. -/
 def Cont [Kraken.Labels] (c : Ctx) (s : WalkState GPow) : Prop := ∀ r, c.Run' s r → c.Run' c.x0 r
 
-/-- **The rows' continuation** (`SegRunPost`'s `LoopsEmits`): the rows of every run with segments
-from `s` follow the rows `es'` pushed since the entry's `x0` to make the rows of a run from `x0`. -/
+/-- **The rows' continuation** (`SegRunPost`'s `LoopsRows`): the steps `es'` pushed since the entry
+are the emits of rows `rs`, and the rows of every run with segments from `s` follow `rs` to make
+the rows of a run from the entry's `x0`. -/
 def ContE [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) :
     Prop :=
-  ∀ y es'', LoopsEmits c.plan c.prog c.threads s y es'' →
-    LoopsEmits c.plan c.prog c.threads c.x0 y (es' ++ es'')
+  ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ y rs'', LoopsRows c.plan c.prog c.threads s y rs'' →
+    LoopsRows c.plan c.prog c.threads c.x0 y (rs ++ rs'')
 
-/-- **A dispatch's rows' continuation**: the dispatch of `p` (stream of `n` entries) from `yp`, with
-the rows `es'` pushed since the entry: a merge into `w` whose segments' rows are `rows`, then a run
-with segments from `w`, makes the rows of a run from `x0`. -/
+/-- **A dispatch's rows' continuation**: the dispatch of `p` (stream of `n` entries) from `yp`, the
+steps `es'` pushed since the entry the emits of rows `rs`: a merge into `w` of the segments' runs
+to `s'` and the outputs `gs`, whose rows made serial are `rows` (`SegsCountRows`), then a run with
+segments from `w`, makes the rows of a run from `x0`. -/
 def PassE [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow)
     (es' : List ProverAsm.Model.Trace.Emit) : Prop :=
-  ∀ w y rows es'', ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
+  ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ w y s' gs rows rs'',
+    ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
       (bounds n (segmentCount n c.threads)) yp (some w) →
-    SegsRows c.plan c.prog p (bounds n (segmentCount n c.threads)) 0 yp rows →
-    LoopsEmits c.plan c.prog c.threads w y es'' →
-    LoopsEmits c.plan c.prog c.threads c.x0 y (es' ++ rows.map (·.emit) ++ es'')
+    RunSegs (segMachine c.plan) p (bounds n (segmentCount n c.threads)) 0 yp (some (s', gs)) →
+    SegsCountRows c.plan c.prog p (bounds n (segmentCount n c.threads)) (segmentCount n c.threads) 0
+      yp s' (fun _ ↦ 0) rows →
+    LoopsRows c.plan c.prog c.threads w y rs'' →
+    LoopsRows c.plan c.prog c.threads c.x0 y (rs ++ rows ++ rs'')
 
 /-! ## The frame's words at the loop's head -/
 
@@ -585,7 +591,9 @@ structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (reg st.data .rbp = 1 ∧ ∃ w es'', ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
       (Pass.bs n c.threads) yp (some w) ∧ ObjsHeld c σ tb st.data.dmem w
         (c.es0 ++ es' ++ es'') bl ∧
-      ∃ rows, SegsRows c.plan c.prog p (Pass.bs n c.threads) 0 yp rows ∧ es'' = rows.map (·.emit))
+      ∃ s' gs rows, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
+        SegsCountRows c.plan c.prog p (Pass.bs n c.threads) (segmentCount n c.threads) 0 yp s'
+          (fun _ ↦ 0) rows ∧ es'' = rows.map (·.emit))
   table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
   /-- The outputs' `Vec`'s capacity (at `192`) and buffer (at `24`), which the tail frees. -/
   outs : ∃ (cap : Nat) (ob : BitVec 64), WordAt st.data.dmem (c.R + 192#64) 8 cap ∧
@@ -599,8 +607,8 @@ structure Ret [Host] (c : Ctx) (σ : RtState) (bl eb : List Region)
   base : Base c 4843 σ (bl ++ eb) tb st
   run : ∃ r, c.Run' c.x0 r ∧
     match r with
-    | .ok (some y) => eb = [] ∧ (∃ es', LoopsEmits c.plan c.prog c.threads c.x0 y es' ∧
-        WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ es') bl) ∧
+    | .ok (some y) => eb = [] ∧ (∃ rows, LoopsRows c.plan c.prog c.threads c.x0 y rows ∧
+        WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ rows.map (·.emit)) bl) ∧
         WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 1
     | .ok none => eb = [] ∧ (∃ y es', WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la y (c.es0 ++ es') bl) ∧
         WordAt st.data.dmem c.res 8 (2 ^ 64 - 1) ∧ WordAt st.data.dmem (c.res + 8#64) 1 0
@@ -616,7 +624,9 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
-open ProverAsm.Model.Segments (LoopsEmits SegsRows segMachine bounds segmentCount Prediction Arg)
+open ProverAsm.Model.Segments (LoopsRows SegsCountRows RunSegs segMachine bounds segmentCount
+  Prediction Arg SegOut)
+open ProverAsm.Model.Trace (CountRow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 
@@ -625,23 +635,29 @@ public section
 variable [Kraken.Labels] {c : Ctx}
 
 /-- At the entry, no row pushed. -/
-theorem ContE.entry (c : Ctx) : ContE c c.x0 [] := fun _ _ h ↦ h
+theorem ContE.entry (c : Ctx) : ContE c c.x0 [] := ⟨[], rfl, fun _ _ h ↦ h⟩
 
-/-- **After a merged dispatch**, whose segments' rows are `rows`: the rows' continuation from the
-merged state. -/
-theorem PassE.contE {p : Prediction Arg} {n : Nat} {yp w : WalkState GPow}
-    {es' : List ProverAsm.Model.Trace.Emit} {rows : List ProverAsm.Model.Execute.PassRow}
-    (h : PassE c p n yp es')
+/-- **After a merged dispatch**, whose segments' rows made serial are `rows`: the rows'
+continuation from the merged state. -/
+theorem PassE.contE {p : Prediction Arg} {n : Nat} {yp w s' : WalkState GPow} {gs : List SegOut}
+    {es' : List ProverAsm.Model.Trace.Emit} {rows : List CountRow} (h : PassE c p n yp es')
     (hd : ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
       (bounds n (segmentCount n c.threads)) yp (some w))
-    (hr : SegsRows c.plan c.prog p (bounds n (segmentCount n c.threads)) 0 yp rows) :
-    ContE c w (es' ++ rows.map (·.emit)) := fun y es'' he ↦ h w y rows es'' hd hr he
+    (hs : RunSegs (segMachine c.plan) p (bounds n (segmentCount n c.threads)) 0 yp (some (s', gs)))
+    (hr : SegsCountRows c.plan c.prog p (bounds n (segmentCount n c.threads))
+      (segmentCount n c.threads) 0 yp s' (fun _ ↦ 0) rows) :
+    ContE c w (es' ++ rows.map (·.emit)) := by
+  obtain ⟨rs, he, hk⟩ := h
+  exact ⟨rs ++ rows, by rw [he, List.map_append], fun y rs'' h' ↦ hk w y s' gs rows rs'' hd hs hr h'⟩
 
 /-- **The run's rows** at its end `y`, from the rows' continuation at `s` and a run with segments
 from `s`. -/
-theorem ContE.run {s y : WalkState GPow} {es' es'' : List ProverAsm.Model.Trace.Emit}
-    (h : ContE c s es') (he : LoopsEmits c.plan c.prog c.threads s y es'') :
-    LoopsEmits c.plan c.prog c.threads c.x0 y (es' ++ es'') := h y es'' he
+theorem ContE.run {s y : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit}
+    {rs'' : List CountRow} (h : ContE c s es') (he : LoopsRows c.plan c.prog c.threads s y rs'') :
+    ∃ rows, LoopsRows c.plan c.prog c.threads c.x0 y rows ∧
+      es' ++ rs''.map (·.emit) = rows.map (·.emit) := by
+  obtain ⟨rs, hes, hk⟩ := h
+  exact ⟨rs ++ rs'', hk y rs'' he, by rw [hes, List.map_append]⟩
 
 end
 
