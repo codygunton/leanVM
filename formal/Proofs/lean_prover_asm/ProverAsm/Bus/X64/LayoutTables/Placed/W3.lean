@@ -58,6 +58,9 @@ theorem tn1_call : callOk2 σKey [(.rax, 51)] [] (cTN1 false) (cTM2 false) 9 wTN
       = true ∧
     callOk2 σKey [(.rax, 51)] [] (cTN1 true) (cTM2 true) 9 wTN1t.S0 [(0, 0, 384), (8, 0, 16)] [] [] = true := by
   decide +kernel
+theorem tn1_un : untouched wTN1f.S0 0 280 24 = true ∧ untouched wTN1t.S0 0 280 24 = true ∧
+    untouched wTN1t.S0 0 72 24 = true := by
+  decide +kernel
 
 sym_walk wTM2f := run code jt cuts (cTM2 false).i (cTM2 false).S
 sym_walk wTM2t := run code jt cuts (cTM2 true).i (cTM2 true).S
@@ -124,6 +127,7 @@ theorem add_un : untouched wAdd.S0 0 280 24 = true := by decide +kernel
 sym_walk wF := run code jt cuts cF.i cF.S
 
 theorem f_edge : edgeOk2 [(22, .bin .add .W64 cV (.lit 1))] cF cL 8 wF.S0 [] = true := by decide +kernel
+theorem f_un : untouched wF.S0 0 40 24 = true := by decide +kernel
 
 end
 
