@@ -52,7 +52,8 @@ def OnceRel (threads : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program)
 
 /-- `execute_once(slot, &program, witness, len, &public, &mut lanes, segments)`'s precondition
 (RDI, RSI, RDX, RCX, R8, R9, the flag in the byte at `8(%rsp)`): `ExecuteWithPre`'s, the `Vec` at
-R9 of length `0` and any capacity, its buffer (`vecBlock 200`) live and off the call's stack;
+R9 of length `0` and any capacity, its buffer (`vecBlock 200`) live, none of the scratches' lines and
+off the call's stack;
 the flag's byte apart from the runtime's memory and the call's stack. -/
 def ExecuteOncePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
@@ -71,7 +72,7 @@ def ExecuteOncePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 2 = 0 ∧ 200 * fieldOf m.dmem v 0 < 2 ^ 63 ∧
-    (∀ b ∈ vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1), b ∈ σ.live ∧
+    (∀ b ∈ vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1), b ∈ σ.live ∧ b ∉ sc.blocks T ∧
       ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     WordAt m.dmem (rspOf m + 8#64) 1 seg.toNat ∧ PW (planOf program) ∧ NP σ m.dmem ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24), (rspOf m + 8#64, 1)]
@@ -84,7 +85,8 @@ scratches' new lines `sc'`); every live block still live but the `Vec`'s buffer 
 block), the error (the niche `-2`, `ResultAt`'s `ProveError::Execution` one word further) or the
 execution `r` with some trace (`execAt`, its first word neither niche, its trace's `bytecode_count`
 one count per instruction) and `ks` its lanes; the slot's blocks `ebl` handed out since the call;
-no block of the slot's or the `Vec`'s holding a byte the environment reads. -/
+no block of the slot's or the `Vec`'s holding a byte the environment reads or one of the scratches'
+lines `sc'`. -/
 def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (x : Input) (NP : RtState → DataMem → Prop) (program : ProverAsm.Model.Shim.Program)
@@ -93,11 +95,12 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
   let kbl0 := vecBlock 200 (fieldOf m.dmem v 0) (fieldOf m.dmem v 1)
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
     HoleKept m m' ∧ NP σ' m'.dmem ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
-    (∃ sc', sc'.tbs = sc.tbs ∧ sc'.off = sc.off ∧ ProveState σ' T pool wp cell tb sc' m') ∧
     EnvGrown σ σ' T pool wp cell tb sc m m'.dmem ∧ (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
+    ∃ sc' : Scratches, sc'.tbs = sc.tbs ∧ sc'.off = sc.off ∧ ProveState σ' T pool wp cell tb sc' m' ∧
     ∃ o, OnceRel T x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
       Owned σ m σ' (ebl ++ kbl.filter (· ∉ kbl0)) ∧ (∀ b ∈ kbl, b ∈ kbl0 → b ∈ σ'.live) ∧
       (∀ q, EnvReads T pool wp cell tb sc m'.dmem q → ¬ InRegions (ebl ++ kbl) q) ∧
+      (∀ b ∈ ebl ++ kbl, b ∉ sc'.blocks T) ∧
       match o with
       | .ok none => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧ ebl = []
       | .ok (some r) => ks = blocksOf r ∧ fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧

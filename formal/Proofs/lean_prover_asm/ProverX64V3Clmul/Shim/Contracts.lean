@@ -115,7 +115,8 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
 live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
-input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots;
+input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots, the
+program's blocks distinct and apart from the slot;
 the environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes
 they read none of the runtime's, off the call's stack and the slot: `EnvApart`), the plan
 `Plan::new` builds well formed (`PW`), the process's environment as the executor takes it (`NP`).
@@ -138,7 +139,8 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
       ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧
+    bl.Nodup ∧ ProverAsm.Statement.Commit.X64.RegionsApart bl [(res, 296)]
 
 /-- The runtime keeps every live heap block that is not empty live. -/
 def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live
