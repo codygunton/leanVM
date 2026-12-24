@@ -19,8 +19,10 @@ those clauses, as the fragments' preconditions state them (`PoolReady`, `TablesA
 union of their table and vtable lists. It is never restated: each fragment's clause follows from
 `ProveEnv` at the fragment's start by picking its sublist.
 
-`ProveExecutionPre` and `ExecuteWithPre` (which dispatches as well) take it; `ExecuteWithPostM` and
-`ProveExecutionPostM` re-establish it at the runtime state they leave. The caller (the end theorem)
+It has two parts: `ProveFrame`, the read-only data and the stack-relative facts (the caller's at each
+call), and `ProveState`, the runtime's (the pool, `IN_TASK`, `TABLES`, ownership, the hole).
+`ProveExecutionPre` and `ExecuteWithPre` (which dispatches as well) take `ProveEnv`;
+`ExecuteWithPostM` and `ProveExecutionPostM` re-establish `ProveState` at the runtime state they leave. The caller (the end theorem)
 discharges it from `EntryPre`'s statics (decision 13).
 
 The per-call apartness of a fragment's regions from these statics (`RegionsApart`, `ScratchPre`, the
@@ -63,27 +65,39 @@ def proveRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
       (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)] ++ ProverAsm.Statement.Bus.X64.busShared ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
 
-/-- **`prove_execution`'s environment** at `m`, the runtime at `σ`, with `S` bytes of stack: RSP `8`
-modulo `16` (a function's entry); the pool ready with `T` workers and the scratches `sc`, worker `0`'s
-block of thread-local storage at `tb`; `IN_TASK` clear and the thread-local indices of `IN_TASK` and
-`WORKER_ID`; the read-only data (`TablesAt`, off the stack), the vtables' call slots, the round
-constants, `g_powers`' constant (16-aligned), `TABLES` built or not; none of it, the panic counter
-and `TABLES` the runtime's or the pool's (`RodataSafe`), the counter off the stack; each of them
-apart from every live block (`StaticsApart`); no byte of the hole data memory (`HoleUnmapped`,
-decision 11). -/
-def ProveEnv [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (m : MachineData) : Prop :=
-  (rspOf m).toNat % 16 = 8 ∧ sc.tbs 0 = tb ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+/-- **The read-only part of `prove_execution`'s environment**, at `m` with `S` bytes of stack below RSP:
+RSP `8` modulo `16` (a function's entry); the thread-local indices of `IN_TASK` and `WORKER_ID`; the
+read-only data (`TablesAt`, off the stack), the vtables' call slots, the round constants, `g_powers`'
+constant (16-aligned); `TABLES` and the panic counter off the stack. Memory no code writes, and the
+stack: the caller's at each call. -/
+def ProveFrame [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+  (rspOf m).toNat % 16 = 8 ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
+    TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     TablesAt m S proveTables ∧ VtablesAt m.dmem proveVtables ∧ TableVtablesAt m.dmem ∧ GPowInitVtableAt m.dmem ∧
     ClaimOnceVtableAt m.dmem ∧
     VtableSlotAt m.dmem (addrOf TranscriptTier.grindVtableLabel) vtableCall
       (Kraken.label! TranscriptTier.grindClaimSym) ∧
     TranscriptTier.RcAt m.dmem ∧ WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧
-    (addrOf gPowersConst).toNat % 16 = 0 ∧ GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
-    OffStack m S TranscriptTier.panicCountAddr 8 ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
+    (addrOf gPowersConst).toNat % 16 = 0 ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
+    OffStack m S TranscriptTier.panicCountAddr 8
+
+/-- **The runtime part of `prove_execution`'s environment**, at `m`, the runtime at `σ`: the pool ready
+with `T` workers and the scratches `sc` (`PoolReady`), worker `0`'s block of thread-local storage at `tb`,
+its `IN_TASK` clear; `TABLES` built or not; the read-only data, the panic counter and `TABLES` none of
+the runtime's or the pool's (`RodataSafe`), each apart from every live block; no byte of the hole data
+memory (`HoleUnmapped`, decision 11). A callee that dispatches re-establishes it at the state it
+leaves, with the scratches' new lines. -/
+def ProveState [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
+    (m : MachineData) : Prop :=
+  sc.tbs 0 = tb ∧ PoolReady σ T pool wp cell sc m.dmem ∧ WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
     (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
+
+/-- **`prove_execution`'s environment** at its entry `m`: `ProveFrame` and `ProveState`. -/
+def ProveEnv [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
+    (m : MachineData) : Prop :=
+  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m
 
 end
 
