@@ -65,7 +65,7 @@ open ProverAsm.Statement.RawVec
 
 /-- **A call of `segments::run`**: what `SegmentsRunSpec` quantifies, the machine `m0` at the
 entry and the code's place `k`. -/
-structure Ctx where
+structure Ctx [Kraken.Labels] where
   K : MemWalkKit
   /-- The segment workers' kit (`WorkerSpec`'s): what an output's blocks hold (`Heap`). -/
   KS : WalkKit GPow
@@ -85,7 +85,7 @@ structure Ctx where
 
 namespace Ctx
 
-variable (c : Ctx)
+variable [Kraken.Labels] (c : Ctx)
 
 /-- RSP in the body: the entry's less the six pushes and the 2392 bytes of locals. -/
 def R : BitVec 64 := rspOf c.m0 - 2440#64
@@ -121,7 +121,7 @@ def savedRegs : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]
 
 /-- **The frame's saved words**: the pushed registers (`savedRegs`, the entry's) and the return
 address, which the epilogue restores. -/
-def Saved (c : Ctx) (d : DataMem) : Prop :=
+def Saved [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
   (∀ i (hi : i < savedRegs.length), WordAt d (c.R + BitVec.ofNat 64 (2392 + 8 * i)) 8
     (reg c.m0 savedRegs[i]).toNat) ∧
   WordAt d (c.R + 2440#64) 8 (wordOf c.m0.dmem (rspOf c.m0) 8)
@@ -160,7 +160,7 @@ structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
 
 /-- **The continuation**: every run of the model from `s` is one from the entry's `x0`, its steps
 `es0` and then `es'`. -/
-def Cont (c : Ctx) (s : WalkState GPow) : Prop := ∀ r, c.Run' s r → c.Run' c.x0 r
+def Cont [Kraken.Labels] (c : Ctx) (s : WalkState GPow) : Prop := ∀ r, c.Run' s r → c.Run' c.x0 r
 
 /-! ## The frame's words at the loop's head -/
 
@@ -270,7 +270,7 @@ structure Again [Host] (c : Ctx) (i : Nat) (s : WalkState GPow)
 /-- **The loop's pass from `Head` at `s` to its dispatch**: `walk` stopped at `t` (`Stop::First`),
 the tests before the dispatch (`prep`) led to the dispatch of `p`, whose stream has `n` entries,
 from `v`, and memory holds `v` prepared (`m.reserve(reach)`, `m.g.grow_to(reach)`): `y`. -/
-structure Pass (c : Ctx) (s t : WalkState GPow) (p : Prediction Arg) (n : Nat)
+structure Pass [Kraken.Labels] (c : Ctx) (s t : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (y : WalkState GPow) : Prop where
   walk : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))
   prep : prep (execDriver c.plan) c.threads t (.ready p n y)
@@ -424,7 +424,7 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
 
 /-- **The dispatch failed** (`Dispatch … none`): a segment's walk did not stop where it should
 (`RunSegs` to `none`), or a merge's check failed (`mergeAll` to `none`). -/
-def Failed (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow) : Prop :=
+def Failed [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkState GPow) : Prop :=
   RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp none ∨
     ∃ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = none
