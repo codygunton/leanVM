@@ -184,7 +184,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   rw [hst]
   refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
   rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
+    hby2, hlive2, hmoved, hvno, -, hhk2, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
@@ -272,6 +272,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         (by simpa using nwB) (hby _ (by rw [hpvb]; exact List.mem_singleton_self _))
       simpa only [Nat.one_mul] using h
   have hMid : Mid c σ' pv st2.data := {
+    hole := (he.stk_hole hso).trans hhk2
     inv := hinv
     liveApart := hla
     got := hgot

@@ -232,11 +232,12 @@ abbrev PsX (c : PsCall) (n : Nat) (p : BitVec 64) : Prop :=
 /-- **The run with room for `nb` bytes**, with `n` bytes of stack: the runtime at `σ'`, the proof's
 `Vec` (capacity and pointer `pv`) holding the proof with `nb` bytes free, the state of `s'`, the
 rest of the `ProverState` as at the entry; the runtime's GOT slots in place, the proof's header
-none of the runtime's, the proof's block apart from the stack. -/
+none of the runtime's, the proof's block apart from the stack; the hole left alone. -/
 structure PushMid (c : PsCall) (n : Nat) (s' : Sponge) (nb : Nat) (σ' : RtState) (pv : VecHdr)
     (d : MachineData) : Prop where
   kept : Kept c.m0.dmem d.dmem
   frame : SameOutside c.m0.dmem d.dmem (PsX c n)
+  hole : HoleKept c.m0 d
   inv : c.rt.Inv σ' d.dmem
   liveApart : LiveApart σ' d.dmem
   got : GotSlots σ' d.dmem
@@ -260,6 +261,7 @@ theorem PushMid.congr [Kraken.Labels] {c : PsCall} {n : Nat} {s' : Sponge} {nb :
     PushMid c n s' nb σ' pv d' where
   kept := by rw [h]; exact hm.kept
   frame := by rw [h]; exact hm.frame
+  hole := fun p hp hn => by rw [h]; exact hm.hole p hp hn
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
   got := by rw [h]; exact hm.got
@@ -322,6 +324,14 @@ theorem PsPre.not_fine (he : PsPre c n extra) {p : BitVec 64} (hp : Fine c n p) 
       not_inRange_off nP (by omega) (by decide) (.inl (by omega)),
       fun b hb => not_inRange_of_apart (he.psBlocks b hb).1 nP (he.psBlocks b hb).2 (by omega)⟩
 
+/-- What `Fine` covers is data memory at the entry. -/
+theorem PsPre.fine_mapped (he : PsPre c n extra) {p : BitVec 64} (hp : Fine c n p) :
+    (c.m0.dmem.get? p).isSome := by
+  rcases hp with hp | hp
+  · exact he.stk_mapped (PsPre.scratch_stk hp)
+  · obtain ⟨j, hj, rfl⟩ := InRange.exists hp
+    exact he.psMap j (by simp only [stateSize, psSize] at hj ⊢; omega)
+
 /-- **Before the proof grows**: where memory changed only where `Fine`, the runtime at the entry's
 state, the proof's `Vec` and the openings as at the entry. -/
 theorem PsPre.fine (he : PsPre c n extra) {d : DataMem} (hk : Kept c.m0.dmem d)
@@ -363,6 +373,7 @@ theorem push_room (he : PsPre c n extra) {d : MachineData} (hk : Kept c.m0.dmem 
     kept := hk
     frame := hso.mono fun p hp => hp.elim (fun h => .inr (.inl h))
       fun h => .inr (.inr (.inl (.inl (InRange.mono h (by decide)))))
+    hole := HoleKept.of_sameOutside hso fun _ => he.fine_mapped
     inv := hinv
     liveApart := hla
     got := hgot
@@ -469,7 +480,7 @@ theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
     fun p h => PsPre.scratch_stk (hsc0 p h)
   obtain ⟨-, -, -, hvec1, hopen1⟩ := he.fine hk hso
   obtain ⟨σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2, hby2, hlive2,
-    hmoved, hvno, -, -⟩ := hpost
+    hmoved, hvno, -, hhk, -⟩ := hpost
   have nP := he.nP
   have nS := he.stk_apart.1
   have hPO : proofOff = 240 := rfl
@@ -564,6 +575,7 @@ theorem push_grow (he : PsPre c n extra) {Sr : Nat} {d1 d2 : MachineData}
       · exact .inr (.inr (.inl (.inl (InRange.of_off h (by decide) nP))))
       · exact .inr (.inr (.inl (.inr (.inl h))))
       · exact .inr (.inr (.inr (none_of_kept hk h)))
+    hole := (HoleKept.of_sameOutside hso fun _ => he.fine_mapped).trans hhk
     inv := hinv
     liveApart := hla
     got := hgot
@@ -756,6 +768,13 @@ theorem PushMid.done (he : PsPre c n extra) {bs : List UInt8} {σ' : RtState} {p
       obtain ⟨i, hi, rfl⟩ := InRange.exists h
       exact nWB hnwq (Apart.symm (he.aSB q (PsCall.oblock_mem hq)))
         (Apart.symm (he.psBlocks q (PsCall.oblock_mem hq)).1) (hoB q hq) i hi hp
+  -- The tail writes data memory only: the hole is left alone.
+  have hhole : HoleKept c.m0 d' := hm.hole.trans (HoleKept.of_sameOutside hso fun p hp => by
+    rcases hW p hp with h | ⟨j, -, hj, rfl⟩ | h
+    · exact hm.kept _ (he.stk_mapped h)
+    · exact hm.kept _ (he.psMap j (by omega))
+    · obtain ⟨i, hi, rfl⟩ := InRange.exists h
+      exact hpvL.2.1 i (by simpa using hi))
   refine ⟨σ', pv, ⟨⟨hreg, hm.kept.trans hk⟩, c.rt.inv_frame σ' _ _ hm.inv fun p hp => hso p (nOwn p hp),
     LibcWitness.LiveApart.kept hm.liveApart hk, (hm.frame.trans hso).mono fun p hp => ?_,
     fun p hp => ?_, LibcWitness.GotSlots.frame hm.got fun l hl i hi => hso _ fun h => ?_⟩,
@@ -769,7 +788,7 @@ theorem PushMid.done (he : PsPre c n extra) {bs : List UInt8} {σ' : RtState} {p
         BytesAt.append (BytesAt.keep hbytes hso fun i hi h => ?_) hbs⟩,
       hopen.1, hopen.2.1, hm.slotsLen, hopen.2.2, hm.disj⟩,
     hm.swap, hm.moved.imp id fun hh b hb => ⟨fun i hi => hk _ ((hh b hb).1 i hi), (hh b hb).2⟩,
-    ?_, ?_, hdf⟩
+    ?_, ?_, hhole, hdf⟩
   · -- what the run wrote
     rcases hp with hp | h | h | h
     · exact hp

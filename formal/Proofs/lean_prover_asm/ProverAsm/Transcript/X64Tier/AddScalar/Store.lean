@@ -252,6 +252,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     rw [hσ22, hσ23, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   case mid =>
     exact {
+      hole := he.stk_hole hso
       inv := c.rt.inv_frame c.σ _ _ he.inv fun p hp => hso p fun h => h.elim
         (fun h => he.stkNO p h hp) fun h => by
           obtain ⟨j, hj, rfl⟩ := InRange.exists h

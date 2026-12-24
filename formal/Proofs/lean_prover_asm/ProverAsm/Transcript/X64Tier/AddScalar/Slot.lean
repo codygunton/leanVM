@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Transcript.X64Tier.AddScalar.Entry
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.NoNew
 public meta import Elf.X64.Sym.Cfg.At
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
@@ -173,7 +174,8 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   refine ⟨hpc', hrsp, σ', pv, ⟨hsaved, ?inv, LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
     ?got⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW, ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh,
     BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
-    mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩
+    mid.swap, ?moved, ?no, ?sdisj, mid.hole.trans fun p _ hn =>
+      Option.isNone_iff_eq_none.mpr (NoNew.of_match (NoNew.refl st.data) hwf rfl hm p hn), hm.df.trans hdf⟩
   case got =>
     refine LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_
     rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
@@ -306,6 +308,7 @@ omit [Host] in
 /-- `Mid` reads the machine state's memory only. -/
 theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
     (h : d'.dmem = d.dmem) (hm : Mid c σ' pv d) : Mid c σ' pv d' where
+  hole := fun p hp hn => by rw [h]; exact hm.hole p hp hn
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
   got := by rw [h]; exact hm.got

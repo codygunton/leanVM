@@ -181,7 +181,7 @@ holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'
 only in the structure, the proof's old block and `G` (`RtPost`), and the proof's block is the old
 one or a new one that replaces it among the live blocks. What a next call on the same state needs
 again holds: the runtime does not own the structure, and the stack is apart from it and its
-blocks. -/
+blocks. The hole is left alone (`HoleKept`). -/
 def ProofGrown [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
     (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
@@ -190,7 +190,8 @@ def ProofGrown [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : Bit
     ProverStateAt σ' m'.dmem ps sponge' proof' openings { h with proof := pv } ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
     NotOwned σ' [(ps, psSize)] ∧
-    Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧ m'.df = false
+    Disjoint (stackRegion m n :: (ps, psSize) :: { h with proof := pv }.blocks) ∧
+    HoleKept m m' ∧ m'.df = false
 
 /-! ### `add_scalar` -/
 

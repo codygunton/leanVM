@@ -205,6 +205,14 @@ theorem stk_mapped {p : BitVec 64} (h : InRange c.stk.1 c.stk.2 p) : (c.m0.dmem.
   obtain ⟨j, hj, rfl⟩ := InRange.exists h
   exact he.stack.2.2 j hj
 
+/-- **The hole left alone** where memory changed only on the stack and in the state: they are data
+memory at the entry. -/
+theorem stk_hole {d : MachineData} (hso : SameOutside c.m0.dmem d.dmem
+    fun a => InRange c.stk.1 c.stk.2 a ∨ InRange c.ps stateSize a) : HoleKept c.m0 d :=
+  HoleKept.of_sameOutside hso fun _ h => h.elim he.stk_mapped fun h => by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists h
+    exact he.psMap j (by simp only [stateSize, psSize] at hj ⊢; omega)
+
 /-- The frame's first `frameSize` bytes are the scratch stack. -/
 theorem frame_scratch {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) {m : Nat}
     (hm : m ≤ frameSize) {a : BitVec 64} (h : InRange (g 17) m a) : scratch c.m0 c.n a := by

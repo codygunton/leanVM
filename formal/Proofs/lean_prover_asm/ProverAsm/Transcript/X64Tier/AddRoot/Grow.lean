@@ -46,6 +46,13 @@ theorem fine_stk {a : BitVec 64} (h : InRange c.base frameSize a ∨ InRange c.p
   h.imp_left fun h => he.frame_in (g := fixedG c.m0 frameSize)
     ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩ (n := frameSize) (by omega) h
 
+/-- **The hole left alone** where memory changed only in the frame and the state: they are data
+memory at the entry. -/
+theorem fine_hole {d : MachineData} (hf : Fine c d) : HoleKept c.m0 d :=
+  HoleKept.of_sameOutside hf fun _ h => (he.fine_stk h).elim he.stk_mapped fun h => by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists h
+    exact he.psMap j (by simp only [stateSize, psSize] at hj ⊢; omega)
+
 /-- **Memory as at the entry** but in the frame and the state: the proof's `Vec`, the openings,
 the root, the runtime's invariant. -/
 theorem fine_facts {d : MachineData} (hk : Kept c.m0.dmem d.dmem) (hf : Fine c d) :
@@ -240,6 +247,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
     rw [hσ24, hσ25, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   case mid =>
     exact {
+      hole := he.fine_hole hso
       inv := hinv'
       liveApart := LibcWitness.LiveApart.kept he.liveApart hk
       got := he.got_keep he.got (hso.mono fun _ h => he.fine_stk h)
@@ -425,7 +433,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   rw [hst]
   refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
   rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
+    hby2, hlive2, hmoved, hvno, -, hhk2, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
@@ -522,6 +530,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         (by simpa using nwB) (hby _ (by rw [hpvb]; exact List.mem_singleton_self _))
       simpa only [Nat.one_mul] using h
   have hMid : Mid c σ' pv st2.data := {
+    hole := (he.fine_hole hfine1).trans hhk2
     inv := hinv
     liveApart := hla
     got := hgot
