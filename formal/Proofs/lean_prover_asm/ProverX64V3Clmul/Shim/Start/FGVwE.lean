@@ -263,4 +263,71 @@ theorem entry5_vwE (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
 
 end
 
+
+section
+variable [Host] {c : SC}
+
+/-- **The entry's `vec_with`'s `ALLOC_FAILED`**: to `dropS`. -/
+theorem vwE_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : AtS c vwE (PVwE c) g s) {s1 : MachineState}
+    (hm : Match (vwE.envAt c.k g s.data) wVwE.S0 s1.data)
+    (hc : (SBool.cmp .eq .W64 (.var 69) (.lit 18446744073709551615)).eval
+      (vwE.envAt c.k g s.data) = true)
+    (hpc : s1.pc = Host.addrOf (c.k + dropS.i)) :
+    AtS c dropS (PDropS c) (gOf σVwE0_dropS (vwE.envAt c.k g s.data)) s1 := by
+  obtain ⟨o, names, prog, byPc, w, k, ke, kv, j, len, lens, es, hLE, hlens, h98, hkvl, h41, h40, h97,
+    hbr⟩ := hA.p
+  have henv : (vwE.envAt c.k g s.data).vars = g := rfl
+  have h69 : g 69 = BitVec.ofNat 64 18446744073709551615 := cond_eqT hc
+  obtain ⟨⟨-, hby⟩, hE⟩ : AllocFailedAt c g s.data 69 ∧
+      EntryCore c g s.data names prog byPc w k ke j es [] := by
+    rcases hbr with hr | ⟨⟨hn, -, -, -, hcap⟩, -⟩
+    · exact hr
+    · have hx : (g 69).toNat = 18446744073709551615 := by rw [h69, BitVec.toNat_ofNat]
+      rw [hx] at hn
+      rw [← hn] at hcap
+      exact absurd hcap (by decide)
+  obtain ⟨-, -, hle, hes, -, -, -, -, hNS, h95, -, -, -, hbody, hG⟩ := hE
+  have hfail : Leads (start c.hd c.ct) (o ++ [false]) (fail allocFailed) :=
+    hLE.2.trans fun r ↦ Leads.bind_error (entriesAt_fail (by
+      show len ≤ (c.ct.values.drop kv).length
+      rw [List.length_drop]
+      show len ≤ (c.A.values.map limbWords).length - kv
+      rw [List.length_map]; omega)) r
+  have h70 : (g 70).toNat = ProverAsm.Runtime.wordOf s.data.dmem (c.base + BitVec.ofNat 64 32) 8 :=
+    (frame_word (A := vwE) rfl hA (X := 24) (j := 70) (by decide)).symm
+  have hst : ProverAsm.Runtime.wordOf s.data.dmem (c.base + BitVec.ofNat 64 32) 8 % 2 ^ 32 = 4 := by
+    refine status_alloc ?_
+    rw [show c.base + BitVec.ofNat 64 32 = c.base + BitVec.ofNat 64 24 + 8#64 by
+      simp only [ProverAsm.Model.End.Repr.addr_add]]
+    exact hby
+  obtain ⟨hok, hlim, hcv⟩ := ckVwE0_dropS
+  refine edge_step h rfl hA hG.base hm hpc (B := dropS) (P' := PDropS c) (σs := σVwE0_dropS)
+    (p := 6) (lim := []) hok hlim hcv (fresh2_none (by decide))
+    (fun _ hq ↦ (List.not_mem_nil hq).elim) (fun _ hq ↦ (List.not_mem_nil hq).elim)
+    fun hb1 hsame ↦ ?_
+  have hdm := dmem_nil hsame
+  have hk' : ∀ i, i ≠ 29 → gOf σVwE0_dropS (vwE.envAt c.k g s.data) i = g i := fun i hi ↦
+    gOf_off henv fun q hq ↦ by
+      simp only [σVwE0_dropS, List.mem_singleton] at hq; subst hq; exact hi
+  have hG' := GCore.congr (g' := gOf σVwE0_dropS (vwE.envAt c.k g s.data))
+    (fun i h1 h2 ↦ hk' i (by omega)) (fun i h1 h2 ↦ hk' i (by omega)) (hG.of_dmem hdm hb1)
+  unfold PDropS
+  rw [hk' 89 (by decide), hk' 90 (by decide), hk' 95 (by decide), hk' 96 (by decide),
+    hk' 97 (by decide)]
+  refine ⟨⟨o ++ [false], allocFailed, w, hfail, ?_, by decide, ?_, ?_, hG'.wit⟩, fun h0 ↦ ?_, ?_⟩
+  · rw [gOf_some rfl]
+    show (Sym.bytesOf (g 70) 0 4).toNat = _
+    rw [bytesOf04, h70, hst]
+    rfl
+  · have e : innerBlocks s1.data.dmem (g 96) 0 (g 97).toNat =
+        innerBlocks s.data.dmem (g 96) 0 (g 97).toNat := by rw [hdm]
+    rw [e, ← List.append_assoc (vecBlock 1 (g 89).toNat (g 90).toNat)]
+    simpa only [List.append_nil] using hG'.base
+  · exact hG'.map.tableOk
+  · have := hNS.2.2.2.1 h0; omega
+  · rw [h97, ← hes]; exact hbody.1
+
+end
+
 end ProverX64V3Clmul.Shim.Start
