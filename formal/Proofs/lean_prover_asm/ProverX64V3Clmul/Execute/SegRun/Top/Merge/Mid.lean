@@ -221,11 +221,13 @@ abbrev lastOf (j L : Nat) : Bool := Nat.beq (j + 1) L
 /-- **`Mid` (2767, `.LSegmentsRun_410`)**: output `j`'s checks passed, its deltas set, memory
 ensured; the links' move next. `MergeEnv` with `end`'s block `ab`; the objects hold (`ObjsHeld`)
 memory `ensured w.1 g` (with the placeholder table), `w`'s run with the segment's steps and `w`'s
-Keccak steps, with the steps `es0 ++ es'`; output `j` holds
+Keccak steps, with the steps `es0 ++ es'`, and the run's rows from there (`PassE`, as at
+`MergeHead`); output `j` holds
 `midSeg`; the model's merge of `j` is `mergeRest` from there. -/
 structure Mid [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   env : MergeEnv c 2767 s t yp p n bl own ab σ tb st
+  passE : PassE c p n yp es'
   aEnd : AEnd c p (bnd n c.threads j) ab st.data.dmem
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut)
       (ob : BitVec 64) (obl : Nat → List Region),
@@ -245,6 +247,7 @@ structure MergeFailed [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : 
     (n j : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own ab xb : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own xb σ tb st
+  passE : PassE c p n yp es'
   aEnd : AEnd c p (bnd n c.threads j) ab st.data.dmem
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g gj : SegOut)
       (ob : BitVec 64) (obl : Nat → List Region),
