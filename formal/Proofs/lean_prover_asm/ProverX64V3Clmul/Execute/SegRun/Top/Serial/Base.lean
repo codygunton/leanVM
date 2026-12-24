@@ -64,8 +64,9 @@ def labs : List (Label × Nat) :=
 /-- The label regions' words: the GOT slots'. -/
 def labWords : List Write := gotWords 5 gotSyms
 
-/-- The read-only regions every cut has. -/
-def baseRo : List Nat := [2, 6, 7, 8, 9, 10, 11, 12]
+/-- The read-only regions every cut has. (`TOPOLOGY`, region 12, is not: its `OnceLock`'s
+initialization, called at 1675, writes it.) -/
+def baseRo : List Nat := [2, 6, 7, 8, 9, 10, 11]
 
 /-- The regions every cut has. -/
 def baseRs : List (Nat × Nat) :=
@@ -96,26 +97,26 @@ def headW : List Write :=
     ⟨0, 72, 8, .var 44⟩, ⟨0, 752, 8, .lit 0⟩, ⟨0, 992, 8, .lit 36028797018963966⟩,
     ⟨0, 440, 8, .label anon331⟩]
 
-/-- The plan's header's words. -/
-def planW : List Write :=
-  [⟨2, 8, 8, .var 40⟩, ⟨2, 16, 8, .var 41⟩, ⟨2, 32, 8, .var 43⟩, ⟨2, 40, 8, .var 42⟩]
+/-- The words every cut keeps. (The plan's header, region 2, has none: the code reads its words
+only at the entry, into the frame, `headW`.) -/
+def baseW : List Write := frameWords ++ headW ++ labWords
 
-/-- The words every cut keeps. -/
-def baseW : List Write := frameWords ++ headW ++ planW ++ labWords
-
-/-- The frame's 16-byte spills (`vmovdqa`): body offsets `128`, `480`, `896`, `912`, `1744` are
-multiples of 16 (the base is `8` modulo `16`). -/
+/-- The 16-byte aligned accesses (`vmovdqa`): the frame's spills at body offsets `128`, `480`,
+`896`, `912`, `1744` (the base is `8` modulo `16`), the constants `.LCPI485_0` and `.LCPI485_1`
+(regions 10, 11, `RunEnv.runRo`). -/
 def spillAligned : List (Sym × Nat) :=
   [alignFactAt 0 136 16, alignFactAt 0 488 16, alignFactAt 0 904 16, alignFactAt 0 920 16,
-    alignFactAt 0 1752 16]
+    alignFactAt 0 1752 16, alignFact 10 16, alignFact 11 16]
 
 /-- The regions that are born at every cut: all but the five writable ones (the frame, the result,
 the objects), whose bytes are the outer memory's complement (`Bridge`). -/
 def baseBorn : List Nat := [2, 6, 7, 8, 9, 10, 11, 12]
 
-/-- The writable regions, whole: every cut's dirty ranges. -/
+/-- The writable regions, whole: every cut's dirty ranges; and `TOPOLOGY`, which the walks never
+write but `TOPOLOGY`'s initialization may (its bytes are outer memory, so the range costs the
+frame nothing). -/
 def writable : List (Nat × Nat × Nat) :=
-  [(0, 0, frameSize + 8), (1, 0, 104), (3, 0, 768), (4, 0, 288), (5, 0, 24)]
+  [(0, 0, frameSize + 8), (1, 0, 104), (3, 0, 768), (4, 0, 288), (5, 0, 24), (12, 0, 20)]
 
 /-- A cut of part (a): directive `i`, RSP in the frame, the registers `regs`, the base's words and
 `words`, the base's regions and `rs` (from 13, all born), aliases `al`, read-only regions of its
@@ -171,7 +172,7 @@ def jt : List (Nat × Nat) :=
     (1802, 1778), (1805, 1799), (1809, 5071), (1814, 1541), (1816, 1799), (1817, 1541),
     (1821, 1826), (1825, 1862), (1836, 1822), (1842, 1847), (1846, 1822), (1849, 1843),
     (1853, 5071), (1858, 1541), (1860, 1843), (1861, 1541), (1866, 1893), (1872, 4359),
-    (1895, 1903), (1902, 1867), (1908, 4991), (1911, 1896), (1914, 1896), (4363, 1873),
+    (1895, 1903), (1902, 1867), (1908, 4991), (1911, 1896), (1914, 1896), (4363, 1873), (4755, 44), (4756, 1591),
     (4805, 4843), (4817, 4821), (4824, 4843), (4827, 4843), (4830, 4833), (4836, 4839),
     (4870, 4875), (4877, 4881), (4883, 4887), (4889, 4843), (4893, 4843), (4896, 4899),
     (4902, 4905), (4907, 4910), (4913, 4837), (4914, 4839), (5026, 4919)]
