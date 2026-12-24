@@ -154,7 +154,7 @@ theorem refOk_head {lv : List Leaf} (h : refOk (some lv) = true) {l : Leaf} (hl 
   rw [List.contains_iff_mem.mpr hn, Bool.not_true, Bool.false_or] at h'
   obtain ⟨q, hq, hq'⟩ := List.any_eq_true.mp h'
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hq'
-    exact ⟨q, hq, hq'.1, hq'.2⟩
+  exact ⟨q, hq, hq'.1, hq'.2⟩
 
 end
 
