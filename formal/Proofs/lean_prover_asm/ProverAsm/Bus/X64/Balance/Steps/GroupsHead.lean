@@ -127,6 +127,13 @@ theorem GCtx.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
       by dsimp only; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
       fun q ⟨x, hx, h1, h2⟩ => hk q ⟨x, by rw [hL]; simp [hx], h1, h2⟩
 
+/-- The groups' context's blocks: at most `201` (`BlkG`). -/
+theorem GCtx.len_le {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)}
+    (h : GCtx L g d w i Ln ns p ks) : ks.length ≤ 201 := by
+  obtain ⟨⟨L0, cap, -, -, -, -, -, -, -, -, -, -, hbg⟩, -⟩ := h
+  exact hbg.2.2.2.2
+
 /-- An edge's ghosts that `σl` leaves as they were. -/
 theorem gctx_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (h : gctxG.all (fun j => sv σl j == .var j) = true) (env : Env) :

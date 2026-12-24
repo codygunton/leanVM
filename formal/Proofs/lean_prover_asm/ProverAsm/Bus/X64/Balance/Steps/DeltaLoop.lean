@@ -223,11 +223,25 @@ theorem e2069_2070 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
   obtain ⟨-, -, -, -, -, -, -, h31, -⟩ := hA.p
   have hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 280 :=
     (hl.1.regs .rdi _ (leafOk_call_arg hok List.mem_cons_self)).trans h31
+  -- no `CapacityOverflow`: the delta holds at most the two blocks' terms, `2 ^ 40` each
+  have hfits : GrowOneFitsB 48 8 ⟨g 1034, g 1035⟩ := by
+    obtain ⟨-, -, -, L, -, -, ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Ld, Lf, L1, j, t, -, hC, -, -, -, -, hpn, -⟩, -,
+      h34⟩ := hA.p
+    have hT := hC.1.1.terms_le
+    have hj1 := hC.1.2.2.2.2.1
+    have ht := hC.2.2.2.1
+    have hd := dts_size_le bs j t
+    have h0 := hT j (by omega)
+    have h1 := hT (j + 1) hj1
+    exact growOneFitsB_of (by show (g 1034).toNat = (dts bs j t).size; rw [h34, hpn, toNat_ofNat_lt (by omega)])
+      (by omega)
   refine grown_stepB (sz := 48) (align := 8) (o := 280) (gc := 1034) (gp := 1035)
-    (Pre := fun σ hd => GrowOnePreFor 48 rt Sr σ hd) (Post := fun σ hd => GrowOnePostFor 48 8 rt Sr σ hd) h hSr hgrow
+    (Pre := fun σ hd => GrowOnePreFor 48 rt Sr σ hd) (Post := fun σ hd => GrowOnePostFor 48 8 rt Sr σ hd)
+    (Fits := fun hd _ => GrowOneFitsB 48 8 hd) h hSr (fun σ hd => SpecOrStop.inB (hgrow σ hd) _)
     hA (List.append_nil _).symm rfl (by decide) (by decide) (by decide) (by decide) (by decide) hok hl hstop rfl rfl
     rfl rfl rfl rfl (List.append_nil _).symm (List.append_nil _).symm rfl
-    (fun σ L hq => ?_) hrdi (fun σ hdf hrt hraw h63 hbl hdis hno hgot => ⟨hdf, hrt, hraw, h63, hbl, hdis, hno, hgot⟩)
+    (fun σ L hq => ?_) hrdi hfits
+    (fun σ hdf hrt hraw h63 hbl hdis hno hgot => ⟨hdf, hrt, hraw, h63, hbl, hdis, hno, hgot⟩)
     (fun σ d2 hq => GrownPost.mono (fun c (hc : c = max (2 * (g 1034).toNat) 4) => by
       rw [hc]
       rcases Nat.lt_or_ge (g 1034).toNat 4 with h4 | h4

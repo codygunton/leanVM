@@ -71,7 +71,7 @@ theorem gbs_of {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks :
     (hb : LBsAt L d p ks) {xs : List Nat} (hx : PtrsIn p ks.length xs) :
     ∃ bs tq, GBs L d xs bs tq := by
   classical
-  obtain ⟨hL, hnw, lbs, tps, hks, hlb⟩ := hb
+  obtain ⟨hL, hnw, lbs, tps, hks, -, hlb⟩ := hb
   have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
   have hJ : ∀ t, ∃ j, t < xs.length → j < ks.length ∧ xs.getD t 0 = (off p (88 * j)).toNat := fun t => by
     by_cases ht : t < xs.length
@@ -139,7 +139,7 @@ theorem key_ptr {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks 
     {lbs : List LeafBlock} (hb : LBsOf L d p ks lbs) {js : List Nat} {key : Nat → Nat}
     (hk : OffKey d (ptrs p js) key) (hjs : ∀ j ∈ js, j < ks.length) :
     ∀ j ∈ js, key (off p (88 * j)).toNat = (lbs.getD j default).offset := fun j hj => by
-  obtain ⟨-, -, hks, tps, hlb⟩ := hb
+  obtain ⟨-, -, hks, -, tps, hlb⟩ := hb
   have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
   have hjl : j < lbs.length := by rw [hn]; exact hjs j hj
   have h1 := hk _ (List.mem_map_of_mem hj)
@@ -155,7 +155,7 @@ theorem offKey_lbs {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {
     {lbs : List LeafBlock} (hb : LBsOf L d p ks lbs) {js : List Nat} (hjs : ∀ j ∈ js, j < ks.length) :
     OffKey d (ptrs p js) (offKey d) := fun q hq => by
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hq
-  obtain ⟨-, -, hks, tps, hlb⟩ := hb
+  obtain ⟨-, -, hks, -, tps, hlb⟩ := hb
   have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
   have hjl : j < lbs.length := by rw [hn]; exact hjs j hj
   have h2 := (hlb j hjl).1.2.2.1
@@ -187,7 +187,7 @@ theorem sorted_ptrs {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} 
 theorem gbs_js {L : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {ks : List (Nat × Nat)}
     {lbs : List LeafBlock} (hb : LBsOf L d p ks lbs) {js : List Nat} (hjs : ∀ j ∈ js, j < ks.length) :
     ∃ tq, GBs L d (ptrs p js) (js.map (lbs.getD · default)) tq := by
-  obtain ⟨hL, hnw, hks, tps, hlb⟩ := hb
+  obtain ⟨hL, hnw, hks, -, tps, hlb⟩ := hb
   have hn : lbs.length = ks.length := by rw [← hks, List.length_map]
   refine ⟨fun t => tps (js.getD t 0), by rw [List.length_map, ptrs_length], fun t ht => ?_⟩
   rw [List.length_map] at ht
@@ -230,6 +230,36 @@ def GS' (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) 
     (xs : List Nat) (bs : List LeafBlock) (tq : Nat → BitVec 64) : Prop :=
   GrpV L g d w i Ln ns p ks (g 1020) cap xs ∧ GBs L d.dmem xs bs tq ∧
     GLink L d.dmem ((g 1020, 8 * cap) :: (Ln ++ [(g 1006, 24 * w)])) ns p ks i bs
+
+/-- The group's blocks: at most `201`, the blocks' bound (`BlkG`). -/
+theorem GS'.bs_le {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (h : GS' L g d w i Ln ns p ks cap xs bs tq) :
+    bs.length ≤ 201 := by
+  obtain ⟨⟨L1, -, hc, -⟩, -, T, lbs, -, hlb, -, hbs⟩ := h
+  have h1 := hc.len_le
+  have h2 : lbs.length = ks.length := by rw [← hlb.2.2.1, List.length_map]
+  have h3 : bs.length ≤ lbs.length := by
+    rw [hbs]
+    unfold sortedOf
+    rw [List.length_mergeSort]
+    exact List.length_filter_le _ _
+  omega
+
+/-- The group's blocks: each of at most `2 ^ 40` terms, the blocks' bound (`LBsOf`). -/
+theorem GS'.terms_le {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} {w i : Nat}
+    {Ln : List (BitVec 64 × Nat)} {ns : List (List LeafBlock)} {p : BitVec 64} {ks : List (Nat × Nat)} {cap : Nat}
+    {xs : List Nat} {bs : List LeafBlock} {tq : Nat → BitVec 64} (h : GS' L g d w i Ln ns p ks cap xs bs tq) :
+    ∀ j < bs.length, (bs.getD j default).terms.size ≤ 2 ^ 40 := fun j hj => by
+  obtain ⟨-, -, T, lbs, -, hlb, -, hbs⟩ := h
+  have hm : bs.getD j default ∈ bs := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+    exact List.getElem_mem hj
+  have hall : ∀ x ∈ bs, x.terms.size ≤ 2 ^ 40 := fun x hx => by
+    rw [hbs] at hx
+    unfold sortedOf at hx
+    exact hlb.2.2.2.1 _ (List.mem_filter.mp (List.mem_mergeSort.mp hx)).1
+  exact hall _ hm
 
 /-- **The group sorted** (from 1884): `GS'`, its capacity at `96(%rsp)` (1012), its length at `608(%rsp)` (1076). -/
 def GS (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) (w i : Nat)

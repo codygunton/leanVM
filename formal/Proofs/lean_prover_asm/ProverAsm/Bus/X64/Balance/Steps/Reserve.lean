@@ -51,6 +51,68 @@ theorem PairsAt.move {d d' : DataMem} {b b' : BitVec 64} {ys : List (Nat × Nat)
   obtain ⟨h1, h2⟩ := h.2 j hj
   exact ⟨UsizeAt.move hby (by omega) h1, UsizeAt.move hby (by omega) h2⟩
 
+/-! ## The growth's contracts in the shape of decision 14 (c)
+
+`do_reserve_and_handle` and `grow_one` reach `raw_vec::handle_error` on two arms: `AllocError` (the allocation failed,
+an environmental failure) and `CapacityOverflow` (the new capacity's bytes overflow `isize`, an internal panic).
+Decision 14 (c) (`docs/ai/prover-fv/drafts/decision14c-atenvstop.diff`) rules out the second by a bound in the
+callee's precondition (`ReserveFits`, `GrowOneFits`) that each grow site supplies, and lets the run stop only in a
+set `Stp` (`SpecOrStopIn`, `SpecOrEnv`). Until that trusted change lands, part B states the callee's contract in that
+shape here (`SpecOrStopInB`, `ReserveFitsB`, `GrowOneFitsB`, copies of the diff's definitions), and every grow site
+proves the diff's bound. The swap is mechanical: `SpecOrStopInB` becomes `SpecOrStopIn`, `ReserveFitsB` and
+`GrowOneFitsB` the trusted `ReserveFits` and `GrowOneFits`, and the sites take the new contracts in place of
+`SpecOrStop.inB`. -/
+
+/-- The diff's `SpecOrStopIn`: from `entry`, in a state with `P`, the machine returns as in `Q` or reaches `Stp`. -/
+def SpecOrStopInB [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
+
+/-- The diff's `minNonZeroCap`: the least capacity a `RawVec` of elements of `size` bytes grows to. -/
+def minNonZeroCapB (size : Nat) : Nat := if size = 1 then 8 else if size ≤ 1024 then 4 else 1
+
+/-- The diff's `ReserveFits`: `len + additional` (RSI, RDX) does not overflow, and the capacity `grow_amortized`
+computes, in bytes, plus the alignment's slack, is at most `isize::MAX`. -/
+def ReserveFitsB (size align : Nat) (h : VecHdr) (m : MachineData) : Prop :=
+  (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 64 ∧
+    size * max (max (2 * h.cap.toNat) ((reg m .rsi).toNat + (reg m .rdx).toNat)) (minNonZeroCapB size) + align ≤
+      2 ^ 63
+
+/-- The diff's `GrowOneFits`: the new capacity (twice the old, at least `4`) in bytes, plus the alignment's slack,
+is at most `isize::MAX`. -/
+def GrowOneFitsB (size align : Nat) (h : VecHdr) : Prop := size * max (2 * h.cap.toNat) 4 + align ≤ 2 ^ 63
+
+/-- Today's contracts (`SpecOrStop`) in the diff's shape: any stop is in `AtStop`, and a bound `F` added to the
+precondition. The swap point of decision 14 (c): once the diff lands, a site takes the trusted contract instead. -/
+theorem SpecOrStop.inB [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : SpecOrStop entry P Q) (F : MachineData → Prop) : SpecOrStopInB AtStop entry (fun m ↦ P m ∧ F m) Q :=
+  fun m hm ↦ h m hm.1
+
+/-- **`do_reserve_and_handle(&vec.buf, len, 1)` on a full `Vec` fits** (`ReserveFitsB`, no `CapacityOverflow`):
+elements of `2` to `1024` bytes, aligned to `8`, the capacity `len`, when `sz (2 len + 4) + 8 ≤ 2^63`. -/
+theorem reserveFitsB_of {sz len : Nat} {hd : VecHdr} {m : MachineData} (hc : hd.cap.toNat = len)
+    (hsi : reg m .rsi = BitVec.ofNat 64 len) (hdx : reg m .rdx = BitVec.ofNat 64 1) (hsz : 1 < sz)
+    (hsz' : sz ≤ 1024) (hb : sz * (2 * len + 4) + 8 ≤ 2 ^ 63) : ReserveFitsB sz 8 hd m := by
+  have hl : len < 2 ^ 63 := by
+    have := Nat.le_mul_of_pos_left (2 * len + 4) (by omega : 0 < sz)
+    omega
+  have hmin : minNonZeroCapB sz = 4 := by
+    unfold minNonZeroCapB
+    split <;> omega
+  unfold ReserveFitsB
+  rw [hsi, hdx, hmin, hc, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega)]
+  refine ⟨by omega, le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left sz ?_) 8) hb⟩
+  omega
+
+/-- **`grow_one` on a `Vec` of capacity `len` fits** (`GrowOneFitsB`, no `CapacityOverflow`), when
+`sz (2 len + 4) + align ≤ 2^63`. -/
+theorem growOneFitsB_of {sz align len : Nat} {hd : VecHdr} (hc : hd.cap.toNat = len)
+    (hb : sz * (2 * len + 4) + align ≤ 2 ^ 63) : GrowOneFitsB sz align hd := by
+  unfold GrowOneFitsB
+  rw [hc]
+  exact le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left sz (by omega)) align) hb
+
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
@@ -270,8 +332,9 @@ for one more and every element kept (`hpost`). At `c.B` with `BaseB c.B Q'`, giv
 one more, the old buffer's elements moved to the new and `Q'`; or a stop. -/
 theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {sz align : Nat}
     {lbl : Label} {Pre : RtState → VecHdr → MachineData → Prop}
-    {Post : RtState → VecHdr → MachineData → MachineData → Prop}
-    (hspec : ∀ σ hd, SpecOrStop (Kraken.label! lbl) (Pre σ hd) (Post σ hd)) {A : Cut2}
+    {Post : RtState → VecHdr → MachineData → MachineData → Prop} {Stp : MachineState → Prop}
+    {Fits : VecHdr → MachineData → Prop}
+    (hspec : ∀ σ hd, SpecOrStopInB Stp (Kraken.label! lbl) (fun m ↦ Pre σ hd m ∧ Fits hd m) (Post σ hd)) {A : Cut2}
     {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st)
     (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) {o gc gp : Nat} (ho8 : 8 ≤ o) (ho : o + 16 ≤ fsz + 8)
@@ -283,7 +346,7 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     (hwsc : c.ws = some [⟨0, 0, 8, .retAddr⟩]) (hrsB : c.B.rs = rsF ++ []) (hbdB : c.B.bounds = alignF ++ [])
     (halB : c.B.aliases = [])
     (hQ : ∀ σ L, Q σ L g st.data → ∀ x ∈ VecHdr.block ⟨g gc, g gp⟩ sz, x ∈ L)
-    (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 o)
+    (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 o) (hfits : Fits ⟨g gc, g gp⟩ st1.data)
     (hpre : ∀ σ, st1.data.df = false → RtPre rt Sr σ st1.data →
       RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨g gc, g gp⟩ → sz * (g gc).toNat < 2 ^ 63 →
       BlocksLive σ st1.data.dmem (VecHdr.block ⟨g gc, g gp⟩ sz) →
@@ -306,7 +369,7 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: (VecHdr.block ⟨g gc, g gp⟩ sz).foldl List.erase L)
         (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
-      (BaseB rt S σ0 m0 a c.B Q') g' st2) ∨ AtStop st2) st1 := by
+      (BaseB rt S σ0 m0 a c.B Q') g' st2) ∨ Stp st2) st1 := by
   have hS : fsz ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hfz : fsz = 2464 := rfl
@@ -433,7 +496,7 @@ theorem grown_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
       exact frame_scr h hS (by omega)
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! lbl) := by
     rw [hstop]; rfl
-  refine (Balance.At2.callStep (Stp := AtStop) hA hok hl he (hspec σ ⟨g gc, g gp⟩) hdr
+  refine (Balance.At2.callStep (Stp := Stp) hA hok hl he (hspec σ ⟨g gc, g gp⟩) ⟨hdr, hfits⟩
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRegions (VecHdr.block ⟨g gc, g gp⟩ sz) q ∨
       (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseB rt S σ0 m0 a c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
@@ -532,7 +595,10 @@ buffer the call's memory results (`grown_stepB`): at `c.B` with `BaseB c.B Q'`, 
 `σ'`, the `Vec`'s new buffer `h'` the newest of the blocks in place of the old, the older blocks' bytes kept, room for
 one more, the old buffer's `sz len` bytes moved to the new and `Q'`; or a stop. -/
 theorem reserve_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S) {sz : Nat}
-    (hres : ReserveSpecFor coreReserveSym sz 8 true rt Sr) {A : Cut2}
+    {Stp : MachineState → Prop}
+    (hres : ∀ σ hd, SpecOrStopInB Stp (Kraken.label! coreReserveSym)
+      (fun m ↦ ReservePreFor sz 8 true rt Sr σ hd m ∧ ReserveFitsB sz 8 hd m) (ReservePostFor sz 8 rt Sr σ hd))
+    {A : Cut2}
     {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st)
     (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) (hw280 : (⟨0, 280, 8, .var 1034⟩ : Write) ∈ A.words)
@@ -546,7 +612,7 @@ theorem reserve_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       0 < len ∧ sz * len < 2 ^ 63)
     (hrdi : reg st1.data .rdi = g 17 + BitVec.ofNat 64 280) (hrsi : reg st1.data .rsi = g 1034)
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 1) (hrcx : reg st1.data .rcx = BitVec.ofNat 64 8)
-    (hr8 : reg st1.data .r8 = BitVec.ofNat 64 sz)
+    (hr8 : reg st1.data .r8 = BitVec.ofNat 64 sz) (hfits : ReserveFitsB sz 8 ⟨g 1034, g 1035⟩ st1.data)
     (hB : ∀ (st2 : MachineState) σ σ' L len L0 (h' : VecHdr), Q σ L g st.data → L = (g 1035, sz * len) :: L0 →
       g 1034 = BitVec.ofNat 64 len → StateB rt σ0 m0 a σ' ((h'.ptr, sz * h'.cap.toNat) :: L0) st2.data →
       (∀ q, InBlk L0 q → st2.data.dmem.get? q = st.data.dmem.get? q) →
@@ -558,7 +624,7 @@ theorem reserve_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       c.ghosts A lf.S (A.envAt k g st.data) st2.data 1035 = h'.ptr →
       Q' σ' ((h'.ptr, sz * h'.cap.toNat) :: L0) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) c.B
-      (BaseB rt S σ0 m0 a c.B Q') g' st2) ∨ AtStop st2) st1 := by
+      (BaseB rt S σ0 m0 a c.B Q') g' st2) ∨ Stp st2) st1 := by
   -- the `Vec`'s block, the one of capacity `len`
   obtain ⟨-, -, σ, L, hs, -, hq⟩ := hA.p
   obtain ⟨len, L0, hL, h1034, hpos, h63⟩ := hQ σ L hq
@@ -578,8 +644,9 @@ theorem reserve_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
   have hsz := (hblk h1034 hpos h63).2.2
   refine grown_stepB (align := 8) (o := 280) (gc := 1034) (gp := 1035)
     (Pre := fun σ hd => ReservePreFor sz 8 true rt Sr σ hd)
-    (Post := fun σ hd => ReservePostFor sz 8 rt Sr σ hd) h hSr hres hA hrsA hlabA (by decide) (by decide) (by decide)
-    hw280 hw288 hok hl hstop hp7 hcp hres0 hresM hclim hwsc hrsB hbdB halB (fun σ L hq => ?_) hrdi
+    (Post := fun σ hd => ReservePostFor sz 8 rt Sr σ hd) (Fits := ReserveFitsB sz 8) h hSr hres hA hrsA hlabA
+    (by decide) (by decide) (by decide)
+    hw280 hw288 hok hl hstop hp7 hcp hres0 hresM hclim hwsc hrsB hbdB halB (fun σ L hq => ?_) hrdi hfits
     (fun σ hdf hrt hraw _ hbl hdis hno hgot => ⟨hdf, hrt, hraw, Nat.le_of_eq (congrArg BitVec.toNat hrsi), hbl,
       fun _ => ⟨by rw [hrcx]; rfl, by rw [hr8, toNat_ofNat_lt hsz]⟩, hdis, hno, hgot⟩)
     (fun σ d2 hq => ?_) fun st2 σ σ' L h' hq hs2 hkeep hkB hroom hcap' hby _ _ hnwN _ g1034 g1035 => ?_
@@ -614,12 +681,21 @@ theorem e1620_1621 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     hbg⟩ := hA.p
   have hregs : ∀ r v, (r, v) ∈ cb1620.args → reg st1.data r = v.eval (c1620.envAt k g st.data) := fun r v hr =>
     hl.1.regs r _ (leafOk_call_arg hok hr)
-  refine reserve_stepB h hSr hres hA rfl rfl (by decide) (by decide) hok hl hstop rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  -- no `CapacityOverflow`: at most `201` blocks, so at most `201` pairs
+  have hlen : (chunk (ks.take i)).length ≤ 201 :=
+    (List.length_filter_le _ _).trans ((List.length_take_le' _ _).trans hbg.2.2.2.2)
+  have hfits : ReserveFitsB 16 8 ⟨g 1034, g 1035⟩ st1.data :=
+    reserveFitsB_of (len := (chunk (ks.take i)).length)
+      (by show (g 1034).toNat = _; rw [h1034, toNat_ofNat_lt (by omega)])
+      (by rw [hregs .rsi (.var 34) (by simp [cb1620])]; exact h34)
+      (by rw [hregs .rdx (.var 33) (by simp [cb1620])]; exact h33) (by decide) (by decide) (by omega)
+  refine reserve_stepB h hSr (fun σ hd => SpecOrStop.inB (hres σ hd) _) hA rfl rfl (by decide) (by decide) hok hl hstop rfl rfl
+    rfl rfl rfl rfl rfl rfl rfl
     (fun σ L hq => ?_) (by rw [hregs .rdi (.var 35) (by simp [cb1620])]; exact h35)
     (by rw [hregs .rsi (.var 34) (by simp [cb1620])]; exact h34.trans h1034.symm)
     (by rw [hregs .rdx (.var 33) (by simp [cb1620])]; exact h33)
     (by rw [hregs .rcx (.var 32) (by simp [cb1620])]; exact h32)
-    (by rw [hregs .r8 (.var 37) (by simp [cb1620])]; exact h37) ?_
+    (by rw [hregs .r8 (.var 37) (by simp [cb1620])]; exact h37) hfits ?_
   · obtain ⟨L0, p, ks, i, ⟨hL, -, hpos0, -, h63, -⟩, -, -, h1034, -⟩ := hq
     exact ⟨_, L0, hL, h1034, hpos0, by omega⟩
   intro st2 σ σ' L len L1 h' hq hLe h1034' hs2 hkeep hkB hroom hcap' hby hnwN g1034 g1035

@@ -714,11 +714,21 @@ theorem e2223_2224 (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     have := congrArg BitVec.toNat (h62.symm.trans h0)
     rw [toNat_ofNat_lt hl64] at this
     exact absurd this (by rw [show (0 : BitVec 64).toNat = 0 from rfl]; omega)
+  -- no `CapacityOverflow`: `filled` holds at most the group's `201` blocks
+  have hfits : GrowOneFitsB 88 8 ⟨g 1260, g 1261⟩ := by
+    obtain ⟨-, -, σ, L, -, -, hq⟩ := hA.p
+    obtain ⟨w, i, Ln, ns, p, ks, cap, xs, bs, tq, Lc, Ld, Lf, L1, j, -, hC, -, -, -, -, -, -, heq, -⟩ := hq
+    have h62 : g 1260 = BitVec.ofNat 64 (j + 1) := heq ▸ hC.2.2.2.1
+    have hb := hC.1.bs_le
+    have hj := hC.2.2.2.2.1
+    exact growOneFitsB_of (by show (g 1260).toNat = j + 1; rw [h62, toNat_ofNat_lt (by omega)]) (by omega)
   refine grown_stepB (sz := 88) (align := 8) (o := 2088) (gc := 1260) (gp := 1261)
-    (Pre := fun σ hd => GrowOnePreFor 88 rt Sr σ hd) (Post := fun σ hd => GrowOnePostFor 88 8 rt Sr σ hd) h hSr hgrow
+    (Pre := fun σ hd => GrowOnePreFor 88 rt Sr σ hd) (Post := fun σ hd => GrowOnePostFor 88 8 rt Sr σ hd)
+    (Fits := fun hd _ => GrowOneFitsB 88 8 hd) h hSr (fun σ hd => SpecOrStop.inB (hgrow σ hd) _)
     hA (List.append_nil _).symm rfl (by decide) (by decide) (by decide) (by decide) (by decide) hok hl hstop rfl rfl
     rfl rfl rfl rfl (List.append_nil _).symm (List.append_nil _).symm rfl
-    (fun σ L hq => ?_) hrdi (fun σ hdf hrt hraw h63 hbl hdis hno hgot => ⟨hdf, hrt, hraw, h63, hbl, hdis, hno, hgot⟩)
+    (fun σ L hq => ?_) hrdi hfits
+    (fun σ hdf hrt hraw h63 hbl hdis hno hgot => ⟨hdf, hrt, hraw, h63, hbl, hdis, hno, hgot⟩)
     (fun σ d2 hq => GrownPost.mono (fun c (hc : c = max (2 * (g 1260).toNat) 4) => by
       rw [hc]
       rcases Nat.lt_or_ge (g 1260).toNat 4 with h4 | h4
