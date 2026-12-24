@@ -40,13 +40,15 @@ def PBin [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **At `RET`'s entry** (`res`), the walk at the state `s`, the transcript at the sponge `sp` after
 the bytes `bytes`: `PR` with the walk done (`fromLayer a 0 s`) and the point's `Vec` (ghosts 150,
-151) holding `s.point` (`PointAt`), its length at `80(%rsp)`, the values at `2944(%rsp)`. -/
+151) holding `s.point` (`PointAt`), its length at `80(%rsp)`, the values at `2944(%rsp)`, three of
+them; the point's pointer nonzero and 8-aligned, as the result's `Vec` asks. -/
 def PRes [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a 0 s) sp bytes sp g d
       (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) ∧
-    UsizeAt d.dmem (off (g 24) 80) s.point.length ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values
+    UsizeAt d.dmem (off (g 24) 80) s.point.length ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values ∧
+    g 151 ≠ 0 ∧ (g 151).toNat % 8 = 0 ∧ s.values.length = 3
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -250,7 +252,8 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     pushedPush2.2.2.1 pushedPush2.2.2.2 ?_ ?_
     (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
-      exact List.not_mem_nil)) fun hpr' _ => ⟨?_, ?_, ?_⟩
+      exact List.not_mem_nil)) fun hpr' _ => ⟨?_, ?_, ?_, by show (8#64 : BitVec 64) ≠ 0; decide,
+        by show (8#64 : BitVec 64).toNat % 8 = 0; rfl, rfl⟩
   · -- the new region: the result, an argument's
     intro r hr25 b n hrb
     change (res.regions g')[r]? = some (b, n) at hrb

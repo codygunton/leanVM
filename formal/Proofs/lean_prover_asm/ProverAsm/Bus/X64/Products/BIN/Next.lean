@@ -36,24 +36,26 @@ set_option Elab.async false
 abbrev binS (a : ProductsArgs) (y : E) : GkrState := ⟨binVals a y, [y]⟩
 
 /-- **At `BIN.mk`**, the challenge `y`, the sponge `sp`, the bytes `bytes`: `PR` with the walk from
-`D - 1` at `binS` left, the block (ghost 181) new (`NewPt`); `BinL`, `y`'s limbs, the values at 2944. -/
+`D - 1` at `binS` left, the block (ghost 181) new (`NewPt`); `BinL`, `y`'s limbs, the values at 2944;
+the block nonzero and 8-aligned. -/
 def PMk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (y : E) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) (binS a y)) sp bytes sp g d
       (fun σ g d => NewPt S σ0 m0 T sc a (g 181) σ g d) ∧
-    BinL a g ∧ XLanes y 178 g ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a y)
+    BinL a g ∧ XLanes y 178 g ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a y) ∧
+    g 181 ≠ 0 ∧ (g 181).toNat % 8 = 0
 
 /-- **At `BIN.nx`**, after the binary layer: `PR` with the walk from `D - 1` at `binS` left and the
 point's `Vec` of capacity `1` at ghost 151 holding `[y]`; the layer below (ghost 152) `D - 1`, `D`
-odd, R12 (ghost 154) `24 D - 8`; the values at 2944. -/
+odd, R12 (ghost 154) `24 D - 8`; the values at 2944; the point's pointer nonzero and 8-aligned. -/
 def PNx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (y : E) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) (binS a y)) sp bytes sp g d
       (fun σ g d => PointAt S σ0 m0 T sc a 1 (g 151) [y] σ g d) ∧
     (g 152).toNat = a.D - 1 ∧ a.D % 2 = 1 ∧ g 154 + 8#64 = (g 152 + 1#64) * 24#64 ∧
-    EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a y)
+    EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a y) ∧ g 151 ≠ 0 ∧ (g 151).toNat % 8 = 0
 
 end
 
@@ -183,7 +185,7 @@ theorem ml_mk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       (fun g d => Base m0 g d ∧ PMk rt S σ0 m0 T pool wp cell dtpoff sc a (sampled sp).1 (sampled sp).2 bytes g d)
       (gOf (srcσ BIN.wkMl.S1 []) (BIN.ml.envAt k g st.data)) st' := by
   have hb := hA.p.1
-  obtain ⟨hpr, hbl, hy, hv⟩ := hA.p.2
+  obtain ⟨hpr, hbl, hy, hv, hal8⟩ := hA.p.2
   have hfx := hA.fixed
   have hAs : Std BIN.ml := cut2_std
   have hBs : Std BIN.mk := cut2_std
@@ -233,7 +235,8 @@ theorem ml_mk (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [BIN.mk, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil))
-    ⟨hpr', BinL.congr (fun j _ _ => hg j) hbl, fun j => (hg _).trans (hy j), hv'⟩
+    ⟨hpr', BinL.congr (fun j _ _ => hg j) hbl, fun j => (hg _).trans (hy j), hv', by rw [hg 181]; exact h181,
+      by rw [hg 181]; exact hal8⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`
     simp only [show BIN.ml.dirty.tail = [(24, 0, 1)] from rfl, lims, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -303,7 +306,7 @@ theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       (fun g d => Base m0 g d ∧ PNx rt S σ0 m0 T pool wp cell dtpoff sc a y sp bytes g d)
       (gOf (srcσ BIN.wkMk.S0 BIN.σNx) (BIN.mk.envAt k g st.data)) st' := by
   have hb := hA.p.1
-  obtain ⟨hpr, hbl, hy, hv⟩ := hA.p.2
+  obtain ⟨hpr, hbl, hy, hv, h181nz, hal8⟩ := hA.p.2
   have hfx := hA.fixed
   have hAs : Std BIN.mk := cut2_std
   have hok := BIN.okMkNx
@@ -390,7 +393,8 @@ theorem mk_nx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil))
     ⟨hpr'', by show (g' 152).toNat = _; rw [h152]; exact h155, hodd,
-      by show g' 154 + 8#64 = (g' 152 + 1#64) * 24#64; rw [hg 154 (by decide), h152, ← h1]; exact h154, hv'⟩
+      by show g' 154 + 8#64 = (g' 152 + 1#64) * 24#64; rw [hg 154 (by decide), h152, ← h1]; exact h154, hv',
+      by show g' 151 ≠ 0; rw [h151]; exact h181nz, by show (g' 151).toNat % 8 = 0; rw [h151]; exact hal8⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`, the block
     simp only [show BIN.mk.dirty.tail = [(24, 0, 1)] from rfl, lims, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -419,7 +423,7 @@ theorem nx_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
       (fun g d => Base m0 g d ∧ PHd rt S σ0 m0 T pool wp cell dtpoff sc a (binS a y) sp bytes g d)
       (gOf (srcσ BIN.wkNx.S0 BIN.σNxHd) (BIN.nx.envAt k g st.data)) st' := by
   have hb := hA.p.1
-  obtain ⟨hpr, h152, hodd, h154, hv⟩ := hA.p.2
+  obtain ⟨hpr, h152, hodd, h154, hv, -⟩ := hA.p.2
   have hfx := hA.fixed
   have hAs : Std BIN.nx := cut2_std
   have hok := BIN.okNxHd
@@ -523,7 +527,7 @@ theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell dtpoff sc a (binS a y) sp bytes g d)
       (gOf (srcσ BIN.wkNx.S0 BIN.σNxRes) (BIN.nx.envAt k g st.data)) st' := by
   have hb := hA.p.1
-  obtain ⟨hpr, h152, hodd, -, hv⟩ := hA.p.2
+  obtain ⟨hpr, h152, hodd, -, hv, hnz, hal8⟩ := hA.p.2
   have hfx := hA.fixed
   have hAs : Std BIN.nx := cut2_std
   have hBs : Std res := cut2_std
@@ -589,7 +593,8 @@ theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   refine pstep hpre hS hAs hBs hA hm hpc hok (by decide) (fun q hq => ?_) ?_ ?_ (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [res, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil))
-    ⟨?_, by show UsizeAt _ (off (g' 24) 80) _; rw [hgg 24 (.inl (by omega))]; exact h80, hv'⟩
+    ⟨?_, by show UsizeAt _ (off (g' 24) 80) _; rw [hgg 24 (.inl (by omega))]; exact h80, hv',
+      by show g' 151 ≠ 0; rw [e151]; exact hnz, by show (g' 151).toNat % 8 = 0; rw [e151]; exact hal8, rfl⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`
     simp only [show BIN.nx.dirty.tail = [(24, 0, 1)] from rfl, lims, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hq
