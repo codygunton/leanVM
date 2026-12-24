@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.SegRun.ErrIs
+public import Bridge.ProverAsm.Statement.Tables
 public import ProverAsm.Model.Segments.Glue
 public import ProverAsm.Model.Segments.Exec
 public import ProverAsm.Model.Segments.SegMachine
@@ -79,13 +80,24 @@ structure DispatchEnv [Kraken.Labels] where
     HoleKept m m' → Ok σ' m' T
   reads_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
     ∀ q, reads m' q ↔ reads m q
+  /-- A block the allocator hands out (each byte the runtime's or not data memory), not empty and
+  not wrapping, is `fresh_ok`. -/
+  fresh_ok_of : ∀ σ m T b, Ok σ m T → 0 < b.2 → NoWrap b.1 b.2 →
+    (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
+    fresh_ok b
+  /-- What `Ok` needs is fixed by the bytes it reads. -/
+  needs_frame : ∀ m m' b, (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) → needs m' b → needs m b
+  /-- A block whose bytes the runtime owns or are not data memory, not empty, is not needed. -/
+  not_needs : ∀ σ m T b, Ok σ m T → 0 < b.2 →
+    (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
+    ¬ needs m b
   /-- `parallel::num_threads()`, which `segments::run` reads inline: `TOPOLOGY` holds `T`, its
   bytes among what `Ok` reads. -/
   topo : ∀ σ m T, Ok σ m T → TopologyAt T m.dmem
   topoReads : ∀ σ m T, Ok σ m T → ∀ i < topoBytes, reads m (addrOf topologyLabel + BitVec.ofNat 64 i)
 
 /-- `segments::run`'s constant pools (`.rodata.cst16`): the GF(2^64) reduction table, the
-`Stop::At` template, a mask; each 16 bytes, 16-aligned. -/
+`Stop::At` template, a mask; each 16 bytes, 16-aligned (`tableAlign`). -/
 def runRoData : List (Label × List UInt8) :=
   [(".LCPI485_0", [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]),
     (".LCPI485_1", [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
@@ -146,10 +158,9 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen x st) = true
   pool : E.Ok σ m threads
   poolReads : ∀ p, E.reads m p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + segRunFrame) p
-  runRo : ∀ q ∈ runRoData, Mapped m.dmem (addrOf q.1) 16 ∧ NoWrap (addrOf q.1) 16 ∧
-    Apart (addrOf q.1) 16 (rspOf m - BitVec.ofNat 64 (S + segRunFrame)) (S + segRunFrame + 8) ∧
-    (∀ i < 16, ¬ σ.own (addrOf q.1 + BitVec.ofNat 64 i)) ∧ BytesAt m.dmem (addrOf q.1) q.2 ∧
-    (addrOf q.1).toNat % 16 = 0 ∧ ∀ p, InRange (addrOf q.1) 16 p → ¬ WalkW m bl p ∧ ¬ TableMem tb p
+  runRo : ProverAsm.Statement.TablesAt m (S + segRunFrame) runRoData ∧
+    NotOwned σ (ProverAsm.Statement.tableRegions runRoData) ∧
+    ∀ p, InRegions (ProverAsm.Statement.tableRegions runRoData) p → ¬ WalkW m bl p ∧ ¬ TableMem tb p
 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemPost`), the pool's writes
 besides, the pool's environment kept, the hole left alone (`HoleKept`); the model `Loops` from `x`
