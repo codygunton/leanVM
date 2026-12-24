@@ -97,7 +97,8 @@ theorem grind_inv_return {S T : Nat} {pred : Nat → Bool} {data : BitVec 64} {e
     have := grindRead_mapped hinv r hr _ hq
     rwa [e'] at this
   have hd := hinv.2.2.2.2.2.2 r hr
-  have hap : Apart e.best 8 r.1 r.2 := List.pairwise_pair.mp hd.2
+  have hap : Apart e.best 8 r.1 r.2 :=
+    (List.pairwise_pair (R := fun a b : BitVec 64 × Nat ↦ Apart a.1 a.2 b.1 b.2)).mp hd.2
   refine ⟨DrainInv.notRtFrame_of_off (hoff p hj)
       (fun hs ↦ hscr p (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)) hj) hm,
     fun hw ↦ ProverAsm.Runtime.not_inRange_both hap
