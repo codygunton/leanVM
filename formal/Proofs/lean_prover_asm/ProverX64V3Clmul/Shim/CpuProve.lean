@@ -957,8 +957,8 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
       (hm.regs .rcx (.var Reg64.rcx.idx) (by decide +kernel)).trans (g0_reg .rcx)
     have hr8 : reg st1.data .r8 = reg m0 .r8 :=
       (hm.regs .r8 (.var Reg64.r8.idx) (by decide +kernel)).trans (g0_reg .r8)
-    obtain ⟨-, -, hfr0, hst0, hea0, hpw, hnp, hprog, hlive, hoffs, -, ⟨wbl, hwit, hwoff⟩, hlen, hpub, -,
-      hobjs, -⟩ := id hpre
+    obtain ⟨-, -, hfr0, hst0, hea0, hpw, hnp, hprog, hlive, hoffs, -, ⟨wbl, hwit, hwoff, hwlive⟩, hlen,
+      hpub, -, hobjs, -⟩ := id hpre
     have hh1 : HoleKept m0 st1.data := hole_walk hpre hS1 hA.kept
       (hso1.mono fun a h ↦ inLim_w0' hpre hS1 hreg (by decide) h)
     have hagree0 : ∀ a, ¬σ0.own a → ¬scratchRet m0 S a → ¬InRegions [(reg m0 .rdi, 296)] a →
@@ -992,8 +992,10 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
     have hPre : ExecuteWithPre PR rt Sc σ0 T pool wp cell tb sc x PW NP program bl st1.data := by
       refine ⟨rtpre_callee hpre.1 hS hrsp hk1 hrt1, hm.df.trans hA.p, hframe1, hstate1, hea1, ?_, hlive,
         fun b hb i hi h ↦ hoffs b hb i hi (scratchRet_callee hpre.1 hS hrsp h), ?_,
-        ⟨wbl, fun d' hd' ↦ ?_, fun b hb i hi h ↦ hwoff b hb i hi (scratchRet_callee hpre.1 hS hrsp h)⟩,
-        by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, hpw, hNPf σ0 _ _ hnp fun a ho ↦ hkeep a fun hs ↦ hpre.1.2.2.2.1 a hs ho, fun q hq ↦ ?_⟩
+        ⟨wbl, fun d' hd' ↦ ?_, fun b hb i hi h ↦ hwoff b hb i hi (scratchRet_callee hpre.1 hS hrsp h),
+          hwlive, ?_⟩,
+        by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, hpw, hNPf σ0 _ _ hnp fun a ho ↦ hkeep a fun hs ↦ hpre.1.2.2.2.1 a hs ho, fun q hq ↦ ?_,
+        ?_, ?_, ?_⟩
       · rw [hrsi]
         exact ProgramRepr.programAt_copy hprog
           (fun i hi ↦ hkeep _ (hoffO _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) i hi)) fun b hb i hi ↦ hkeep _ (hoffs b hb i hi)
@@ -1001,6 +1003,15 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
         exact hwit _ fun b hb i hi ↦ hkeep _ (hwoff b hb i hi)
       · rw [hrdx]
         exact hwit d' fun b hb i hi ↦ (hd' b hb i hi).trans (hkeep _ (hwoff b hb i hi))
+      · -- the witness's blocks, off the stack, apart from the `Vec` in the frame
+        rw [hr9]
+        rintro p ⟨b, hb, hp⟩ ⟨r, hr, hpr⟩
+        simp only [List.mem_singleton] at hr
+        subst hr
+        have hnwb : NoWrap b.1 b.2 := (hpre.1.2.2.1.2.2 b (hwlive b hb)).2.1
+        rw [inRange_iff hnwb] at hp
+        obtain ⟨i, hi, rfl⟩ := addr_of_range hp.1 hp.2
+        exact hwoff b hb i hi (scratchRet_of_frame hpre.1 hS1 (o := 8) (n := 24) (by decide) hpr)
       · rw [hr8, ← hpub j hj]
         unfold fieldOf
         exact wordOf_congr fun t ht ↦ by
@@ -1029,6 +1040,33 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
         · rw [hr9]
           exact frame_obj hpre hS hrsp hk1 (fun _ h ↦ .inl h) (o := 8) (n := 24) (by decide)
             (by decide) (by decide)
+      · rw [hrdi]
+        exact fun l hl i hi h ↦ hpre.1.2.2.2.2.2 l hl i hi
+          (scratchRet_of_frame hpre.1 hS1 (o := 384) (n := 296) (by decide) h)
+      · rw [hr9]
+        exact fun l hl i hi h ↦ hpre.1.2.2.2.2.2 l hl i hi
+          (scratchRet_of_frame hpre.1 hS1 (o := 8) (n := 24) (by decide) h)
+      · -- the `Vec` in the frame, apart from the slot below it and from the objects off the stack
+        rw [hrdi, hrsi, hr8, hr9]
+        rintro p ⟨b, hb, hp⟩ ⟨r, hr, hpr⟩
+        simp only [List.mem_singleton] at hr
+        subst hr
+        have hs := scratchRet_of_frame hpre.1 hS1 (o := 8) (n := 24) (by decide) hpr
+        rcases List.mem_append.mp hb with hb | hb
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+          rcases hb with rfl | rfl | rfl
+          · have hfs : frameSize = 1024 := rfl
+            have hbt := base_toNat (m0 := m0) (by omega)
+            rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
+              toNat_add_ofNat _ _ (by omega)] at hp hpr
+            omega
+          · exact (callerObjs_byte hobjs (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hp).2.2 hs
+          · exact (callerObjs_byte hobjs
+              (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) hp).2.2 hs
+        · have hnwb : NoWrap b.1 b.2 := (hpre.1.2.2.1.2.2 b (hlive b hb)).2.1
+          rw [inRange_iff hnwb] at hp
+          obtain ⟨i, hi, rfl⟩ := addr_of_range hp.1 hp.2
+          exact hoffs b hb i hi hs
     refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
       (Pc := ExecuteWithPre PR rt Sc σ0 T pool wp cell tb sc x PW NP program bl)
       (Qc := ExecuteWithPostM XR rt Sc σ0 T pool wp cell tb sc x program)

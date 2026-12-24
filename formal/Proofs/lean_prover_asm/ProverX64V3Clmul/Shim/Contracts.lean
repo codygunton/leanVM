@@ -117,8 +117,8 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 
 /-- `cpu::prove(res, &program, witness, len, &public, rate)`'s precondition (RDI, RSI, RDX, RCX,
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
-live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
-stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
+live and off the call's stack, the witness slice of `program`'s witness in live blocks off the
+call's stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
 input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots, the
 program's blocks distinct and apart from the slot;
 the environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes
@@ -140,7 +140,7 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+      (∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧ ∀ b ∈ wbl, b ∈ σ.live) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧
