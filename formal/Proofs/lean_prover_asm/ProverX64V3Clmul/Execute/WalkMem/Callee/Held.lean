@@ -254,16 +254,15 @@ omit [Kraken.Labels] in
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by
   cases tb <;> rfl
 
-/-- **A call that leaves the `Mem`**, writing only the `n` bytes at `out` (off the `Mem`'s
-footprint and `TABLE`'s memory, which the runtime does not take) besides its stack, and handing out
-the blocks `eb`: `MemCallPost` with the `Mem` unchanged. -/
-theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 64} {n : Nat}
+/-- **A call that leaves the `Mem`**, writing only the bytes `W` besides its stack (off the
+`Mem`'s footprint and `TABLE`'s memory), none the runtime's after. -/
+theorem MemCallPost.of_keepW (P : MemCallPre rt S σ ma hm x tb m) {W : BitVec 64 → Prop}
     {eb : List Region} {ret : MemHdrs → MachineData → Prop}
-    (hout : ∀ p, InRange out n p → ¬ memFoot ma hm x p ∧ ¬ TableMem tb p)
-    (hF : KeccakGkr.Frame rt σ σ' (scratch m S) (InRange out n) m m') (hsv : Saved m m')
-    (hdf : m'.df = false) (hno : NotOwned σ' [(out, n)]) (hswap : LiveSwap σ σ' [] eb)
+    (hout : ∀ p, W p → ¬ memFoot ma hm x p ∧ ¬ TableMem tb p)
+    (hF : KeccakGkr.Frame rt σ σ' (scratch m S) W m m') (hsv : Saved m m')
+    (hdf : m'.df = false) (hno : ∀ p, W p → ¬ σ'.own p) (hswap : LiveSwap σ σ' [] eb)
     (hhand : ∀ b ∈ eb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) (hret : ret hm m') :
-    MemCallPost rt S σ ma hm x tb x (InRange out n) eb ret m m' := by
+    MemCallPost rt S σ ma hm x tb x W eb ret m m' := by
   have H := P.held
   have hsc : ∀ p, scratch m S p → scratchRet m S p := fun p hp ↦ by
     unfold scratch scratchRet InRange at *
@@ -279,7 +278,7 @@ theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 
     rcases hF.2.2.2.2.1 p ho with h | h | h
     · exact .inl h
     · exact .inr h
-    · exact absurd ho (hno p ⟨_, List.mem_singleton_self _, h⟩)
+    · exact absurd ho (hno p h)
   have hlive : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ (hswap b).2 (.inl ⟨hb, by simp⟩)
   -- A new block was the runtime's or unmapped: none of the `Mem`'s bytes, mapped and not the
   -- runtime's.
@@ -330,6 +329,20 @@ theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 
     · obtain ⟨h1, h2, h3⟩ := hhand b hb
       exact .inr ⟨h1, h2, fun i hi ↦ ⟨(h3 i hi).1.imp_right (Or.imp_right False.elim),
         (h3 i hi).2⟩⟩
+
+
+/-- **A call that leaves the `Mem`**, writing only the `n` bytes at `out` (off the `Mem`'s
+footprint and `TABLE`'s memory, which the runtime does not take) besides its stack, and handing out
+the blocks `eb`: `MemCallPost` with the `Mem` unchanged (`of_keepW` at `InRange out n`). -/
+theorem MemCallPost.of_keep (P : MemCallPre rt S σ ma hm x tb m) {out : BitVec 64} {n : Nat}
+    {eb : List Region} {ret : MemHdrs → MachineData → Prop}
+    (hout : ∀ p, InRange out n p → ¬ memFoot ma hm x p ∧ ¬ TableMem tb p)
+    (hF : KeccakGkr.Frame rt σ σ' (scratch m S) (InRange out n) m m') (hsv : Saved m m')
+    (hdf : m'.df = false) (hno : NotOwned σ' [(out, n)]) (hswap : LiveSwap σ σ' [] eb)
+    (hhand : ∀ b ∈ eb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) (hret : ret hm m') :
+    MemCallPost rt S σ ma hm x tb x (InRange out n) eb ret m m' :=
+  MemCallPost.of_keepW P hout hF hsv hdf (fun p hp ↦ hno p ⟨_, List.mem_singleton_self _, hp⟩)
+    hswap hhand hret
 
 end
 

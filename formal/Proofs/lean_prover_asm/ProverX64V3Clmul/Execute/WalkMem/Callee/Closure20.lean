@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Execute.WalkNext
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemClosure20
+import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemClosure20
 public meta import Elf.X64.Sym.WalkCmd
 
@@ -403,8 +404,6 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
 
 end
 
-/-- info: 'ProverX64V3Clmul.Execute.WalkMem.Closure20.keccakFault_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms keccakFault_spec
+#guard_axioms keccakFault_spec
 
 end ProverX64V3Clmul.Execute.WalkMem.Closure20

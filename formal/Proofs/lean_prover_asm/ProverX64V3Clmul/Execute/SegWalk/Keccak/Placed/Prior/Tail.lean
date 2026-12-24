@@ -192,7 +192,7 @@ theorem pv_run (hp : Placed code k) (hPV : PlaceValueSpec c.rt c.S)
           rw [add_ofNat, pat_R_add M (by omega)]; omega),
       by rw [rr hr81]; show (gE Z 67).toNat = _; rw [e67, toNat_small (by omega)]⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) (fun st h ↦ .done _ (.inr h))
-  obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, hls, hhand⟩ := hpost
+  obtain ⟨hdf2, σ', hv, hrt, hno, hvec, hlimbs2, -, hls, hhand⟩ := hpost
   rw [hrdi] at hrt hno hvec
   have hrsp2' : rspOf st2.data = c.R := by
     rw [hrsp2, hrspE1]; exact BitVec.sub_add_cancel _ _
