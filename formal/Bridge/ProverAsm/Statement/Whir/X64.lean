@@ -21,9 +21,9 @@ claims, against the commitment `commit_keeping` left. Where the verifier's ring 
 stacked opening (`openingProgram`) accepts along the specification's `ringFast` then `openingFast`
 from the sponge and the stack's tree (`Accepts`), its proof is that run's, or `Err` when a
 proof-of-work search finds no nonce. `Accepts` is the protocol's completeness, not an entry
-hypothesis: every entry hypothesis is about the machine's state. Only an allocation failure ends a
-run early (`SpecOrAlloc`): the entry state refutes every assertion of the call (decision 14(c)), and
-the call keeps the hole unmapped (`HoleKept`, decision 11). The call takes the stack and the
+hypothesis: every entry hypothesis is about the machine's state. A run ends early only at an entry of
+`allocFailureEntries` (`SpecOrAlloc`), and the call keeps the hole unmapped (`HoleKept`). The call
+takes the stack and the
 `ProverData` (their heap blocks are freed) and dispatches on the thread pool (`DrainSpec`), writing
 the workers' scratches (`Scratches`, `ScratchPre`) and its `IN_TASK` byte, which it reaches by a
 local-dynamic access (`IN_TASK@TLSLD`, `__tls_get_addr`, `IN_TASK@DTPOFF`) as `grind` does. Its
@@ -310,8 +310,8 @@ def CalleesPre [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
     VtableSlotAt m.dmem (addrOf TranscriptTier.grindVtableLabel) vtableCall
       (Kraken.label! TranscriptTier.grindClaimSym) ∧
     VtablesAt m.dmem (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables) ∧
-    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     ∀ q, TranscriptTier.GrindShared pool wp T tb cell m.dmem q →
       ¬ InRegions (TranscriptTier.stackRegion m S :: tableRegions (ts ++ calleeTables) ++ rs) q ∧ ¬ σ.own q
 
@@ -442,7 +442,7 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧ ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
