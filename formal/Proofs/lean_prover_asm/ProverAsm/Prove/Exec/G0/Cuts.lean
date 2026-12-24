@@ -124,8 +124,11 @@ def c56 : Cut2 := mk 56 [(.r14, .ptr 2 0)] dRes (ret := 60)
 def c60 : Cut2 := mk 60 [] dRes
 
 /-- **`.LBB325_13`** (69): the `layout_of` fragment's start, RDI the run's `unconstrained_reads` (`exec + 32`), R14
-the result, R15 the unconstrained reads' length (ghost 20, `0` here). -/
-def c69 : Cut2 := mk 69 [(.rdi, .ptr 2 32), (.r14, .ptr 1 0), (.r15, .var 20)] dFrame
+the result, R15 the unconstrained reads' length (ghost 20, `0` here); the arguments the fragment reads as at the
+entry: RSI the program, RDX the run, RCX `keccak_blocks`' `Vec`, R8 the public input, R9 the rate. -/
+def c69 : Cut2 :=
+  mk 69 [(.rdi, .ptr 2 32), (.r14, .ptr 1 0), (.r15, .var 20), (.rsi, .var Reg64.rsi.idx), (.rdx, .ptr 2 0),
+    (.rcx, .ptr 3 0), (.r8, .var Reg64.r8.idx), (.r9, .var Reg64.r9.idx)] dFrame
 
 /-- The cuts of G0's walks. -/
 def cuts : List Nat := [25, 28, 36, 40, 48, 56, 60, 69]
