@@ -6,6 +6,7 @@ public import ProverAsm.Commit.X64.Ood.Walks
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Transcript.X64Tier.Common
 public import Bridge.ProverAsm.Statement.TranscriptTier.SampleVec
+public import Bridge.ProverAsm.Statement.Prove
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
@@ -15,8 +16,9 @@ At `c0` the state is the start `m0` (`P0`). The walk `w0` writes the callees' re
 `ProverState::sample_vec(320(%rsp), 960(%rsp), log_n)` (`c0_step`). Its precondition holds there (`sv_pre`): the
 runtime as at the start, the `ProverState` the transcript tier's (`ps_at`, kept across the walk by
 `ProverStateAt.keep`), the round constants, the point's `Vec`, the `ProverState`, its proof's block and the round
-constants apart from each other and from the callee's stack, and none of the runtime's. After it the cut is `cS`
-with `PS` (`sv_call`): the runtime along the fragment and since the start as after a call that dispatches
+constants apart from each other and from the callee's stack, and none of the runtime's. `sample_vec`'s contract is
+taken in the form that stops only on an allocation failure and keeps the hole (`SampleVecAllocSpec`). After it the
+cut is `cS` with `PS` (`sv_call`): the runtime along the fragment and since the start as after a call that dispatches
 (`DispatchRt.of_rtPost`, its pool-read bytes off the callee's footprint by `Fragment.poolReads_off`), the
 `ProverState` holding the sponge after the `log_n` challenges, the challenges in the point's `Vec` and its new block.
 -/
@@ -42,7 +44,8 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 /-- The `log_n` challenges the sponge draws from the start, and the sponge it leaves. -/
 abbrev zOf (sponge : Sponge) (m0 : MachineData) : List E × Sponge := sampledN sponge (proveOodLoc.logN m0)
 
-/-- **The facts at `cS`**: the direction flag clear; the runtime at some `σ`, along the fragment and since the start
+/-- **The facts at `cS`**: the direction flag clear; the hole unmapped where it was at the start; the runtime at
+some `σ`, along the fragment and since the start
 as after a call that dispatches and frees nothing; the `ProverState` holding the sponge after the challenges, its
 proof and heap as at the start (`heap0`, the openings' pointer `p`); the challenges in the point's `Vec` at
 `320(%rsp)`, whose capacity `zcap` and pointer `zp` name the one block live since the start, each byte the
@@ -50,7 +53,7 @@ runtime's at the start or not data memory then. -/
 def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (sponge : Sponge)
     (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ σ p zcap zp, Fragment.RtF rt σ0 T sc m0 σ d ∧
+  d.df = false ∧ HoleKept m0 d ∧ ∃ σ p zcap zp, Fragment.RtF rt σ0 T sc m0 σ d ∧
     DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0) (zOf sponge m0).2 proof [] (heap0 buf cap0 p) ∧
     ProverAsm.Statement.VecEAt (fun _ ↦ True) d.dmem (frameAt m0 320) (zOf sponge m0).1 ∧
@@ -258,16 +261,24 @@ theorem c0_step (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Pro
 variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
+/-- **`sample_vec`'s contract as `ood_spec` takes it**: `SampleVecSpec`'s pre and post, the run stopping only on
+an allocation failure (`SpecOrAlloc`, decision 14(c)) and keeping the hole (`HoleKept`, decision 11). Interim
+form: `SampleVecSpec` becomes a `SpecOrAlloc` on lane B's line (b-provercallees f7d69bbb15), and its post's
+`HoleKept` is owed by `sample_vec`'s proof. -/
+def SampleVecAllocSpec (rt : Runtime) (N : Nat) : Prop :=
+  ∀ σ sp pf os h, ProverAsm.Statement.SpecOrAlloc (Kraken.Labels.label! sampleVecSym) (SampleVecPre rt N σ sp pf os h)
+    (fun m m' ↦ SampleVecPost rt N σ sp pf os h m m' ∧ HoleKept m m')
+
 /-- **`sample_vec`'s call to `cS`**: from `w0`'s leaf at the call, `sample_vec`'s contract (with `Sr + 8 ≤ S` bytes
-of stack) returns at `cS` with `PS`, or the run stops. -/
+of stack) returns at `cS` with `PS`, or the run stops on an allocation failure. -/
 theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hSr : Sr + 8 ≤ S) (hsv : SampleVecSpec rt Sr) {st st1 : MachineState}
+    (hSr : Sr + 8 ≤ S) (hsv : SampleVecAllocSpec rt Sr) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! sampleVecSym) (hret : retOf st1.data = Host.addrOf (k + 3681)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) (gC [] [] [] (c0.envAt k (startG m0) st.data) st2.data)
-        st2 ∨ AtStop st2) st1 := by
+        st2 ∨ ProverAsm.Statement.AtAllocFailure st2) st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -346,8 +357,11 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := [(0, 0, 8)])
     (clim := [(0, 328, 352), (0, 968, 1256)]) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
+    (Stp := ProverAsm.Statement.AtAllocFailure)
+    (Pc := SampleVecPre rt Sr σ0 sponge proof [] (heap0 buf cap0 p))
+    (Qc := fun m m' ↦ SampleVecPost rt Sr σ0 sponge proof [] (heap0 buf cap0 p) m m' ∧ HoleKept m m')
     hA hm ⟨hpc, hret⟩ (hsv σ0 sponge proof [] (heap0 buf cap0 p)) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩ := hq
+  obtain ⟨⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩, hhkC⟩ := hq
   rw [hrdx, hrsi] at hps'
   rw [hrdx, hrdi] at hvec
   rw [hrdi] at hzc hzp
@@ -358,7 +372,8 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cS] at hq,
     fun q hq => by simp [cS] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, σ', p, zcap, zp, Fragment.RtF.post hrt1 hk1 hpost hown' hkl, ?_, hps', hvec, hzc, hzp, hlive',
+    hdf2, holeKept_walk (HoleKept.refl m0) hm hA.wf rfl |>.trans hhkC, σ', p, zcap, zp,
+    Fragment.RtF.post hrt1 hk1 hpost hown' hkl, ?_, hps', hvec, hzc, hzp, hlive',
     fun i hi => (hbytes' _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).imp_right (Fragment.unm_of_kept hk1)⟩
   -- the walk and the call, one call that dispatches with no new lines
   have hD2 : DispatchRt rt σ0 σ' pool wp cell T sc [] sc.lines st1.data st2.data :=

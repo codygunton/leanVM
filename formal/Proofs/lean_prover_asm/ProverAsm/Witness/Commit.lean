@@ -1612,7 +1612,7 @@ theorem ood_pre :
     by rw [hlog]; decide, mapped_at holdF 2360 56 (by rw [length_frameO]; decide), ?_, ?_, ?_, ?_,
     ?_, rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_regions_append
       (mapped_tables ht) mapped_vt_mle) mapped_panicRc) mapped_tls₂), by unfold OffStack NoWrap Apart; decide,
-    tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerTls_m⟩
+    tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerTls_m, by decide⟩
   · rw [hreg]
     exact fragmentFrame_of 2888 _ sO 56 (by decide) rfl rfl
       (show 2888 ≤ (frameO r13O rbpO).length by rw [length_frameO]) (by decide) (by decide)

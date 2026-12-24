@@ -7,7 +7,8 @@ public meta import ProverAsm.Commit.X64.Ood.Walks
 /-!
 # `ood_sample` from `mle_eval_par`'s return to the store's join (`cM` to `cJ`)
 
-The walk `wM` stops at `panic_fmt` (a grind's challenge waiting, `stop_leaf`), jumps to the join with fewer than
+The walk `wM` reaches `panic_fmt` only with a grind's challenge waiting, which `sample_vec` leaves none of
+(`panic_conds`: the leaf is refuted), jumps to the join with fewer than
 four scalars waiting (`PJ`, the count from the state), or calls `duplex` with four (`dup_call`, to `cD`); `wD` goes
 from `cD` to the join, nothing waiting (`cD_step`).
 -/
@@ -48,7 +49,7 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wD ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨s0, ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
+  obtain ⟨s0, ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
   have hb0 : (cD.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
     Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
   have hcount : (cD.envAt k g st.data).load 0 1200 8 = BitVec.ofNat 64 s0.pending.length :=
@@ -67,7 +68,7 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (fun a h => .inl (covered_all (fun _ _ => rfl)
       (by decide +kernel : (cD.dirty ++ []).all (covered [(23, .load 0 1200 8)] [] cD cJ) = true)
       (h.resolve_right id)))
-    ⟨s0, Mid.keep h hS8 ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩
+    ⟨s0, Mid.keep h hS8 ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩
       (ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hs fun _ _ hq => not_inLim_nil hq) hk hs
       (fun _ hq => (not_inLim_nil hq).elim), hlenN.symm,
       by show ((cD.envAt k g st.data).load 0 1200 8).toNat < 4; rw [hlenN, h0]; omega, hobs, hlimbs,
@@ -83,17 +84,23 @@ theorem cM_step (hp : Placed code k)
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
     (hDS : ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S)
-    (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec) {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hrs : cM.rs[0]? = some (17, 2896) := rfl
+  -- the state's tag: no grind's challenge waits after `sample_vec`'s `log_n ≥ 1` challenges
+  have htag : (cM.envAt k g st.data).load 0 968 8 = 0 := by
+    obtain ⟨⟨-, σ, lines, p, zcap, zp, -, -, hps, -⟩, -, -⟩ := hA.p
+    have hb0 : (cM.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
+      Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hL1, -⟩ := id h
+    exact load_tag_at (o := 968)
+      (by rw [hb0, Fragment.fragBase_add m0 (j := 968) (by omega)]; exact hps.1)
+      (sampledN_ground _ _ (by omega))
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun s h => (stop_leaf hp hA hrs h.1 wM_stop_rsp (by decide) h.2.2).mono fun _ h => hR _ h,
-    fun s ⟨hm, hc, hpc⟩ => ?_, fun s hlf => ?_, trivial⟩
+  refine ⟨fun s h => absurd h.2.1 (panic_conds htag), fun s ⟨hm, hc, hpc⟩ => ?_, fun s hlf => ?_, trivial⟩
   · -- fewer than four scalars waiting: the join
-    obtain ⟨⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, hlimbs, hdf⟩ := hA.p
+    obtain ⟨⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, hlimbs, hdf⟩ := hA.p
     have hb0 : (cM.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
       Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
     have hcount : (cM.envAt k g st.data).load 0 1200 8 = BitVec.ofNat 64 (zOf sponge m0).2.pending.length :=
@@ -117,7 +124,7 @@ theorem cM_step (hp : Placed code k)
       (fun a h => .inl (covered_all (fun _ _ => rfl)
         (by decide +kernel : (cM.dirty ++ []).all (covered [(23, .load 0 1200 8)] [] cM cJ) = true)
         (h.resolve_right id)))
-      ⟨(zOf sponge m0).2, Mid.keep h hS8 ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩
+      ⟨(zOf sponge m0).2, Mid.keep h hS8 ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩
         (ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hs fun _ _ hq => not_inLim_nil hq) hk hs
         (fun _ hq => (not_inLim_nil hq).elim), hlenN.symm,
         by show ((cM.envAt k g st.data).load 0 1200 8).toNat < 4; rw [hlenN]; omega, rfl, hlimbs,
@@ -176,11 +183,11 @@ theorem cM_step (hp : Placed code k)
         omega
       rw [inRange_iff (by rw [hfb]; omega), hfb, toNat_add_ofNat _ _ hnw, hfa o (by omega)] at hin
       omega
-    obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩ := hMid
-    have hMid1 := Mid.keep h hS8 ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩
+    obtain ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩ := hMid
+    have hMid1 := Mid.keep h hS8 ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩
       (ProverAsm.Transcript.X64Tier.FsAt.keep hps.1 hs1 fun i hi => hnotRet (o := 960) (n := 240) (by decide) i hi)
       hk1 hs1 fun q hq => .inl (hretS q hq)
-    obtain ⟨σ1, lines1, p1, zcap1, zp1, hrt1, hD1, hps1, hrc1, hz1, hfr1⟩ := hMid1
+    obtain ⟨hhk1, σ1, lines1, p1, zcap1, zp1, hrt1, hD1, hps1, hrc1, hz1, hfr1⟩ := hMid1
     have hcount : (cM.envAt k g st.data).load 0 1200 8 = BitVec.ofNat 64 (zOf sponge m0).2.pending.length :=
       ProverAsm.Transcript.X64Tier.load_count_at (o := 968)
         (by rw [hb0, Fragment.fragBase_add m0 (j := 968) (by omega)]; exact hps.1)
@@ -281,7 +288,7 @@ theorem cM_step (hp : Placed code k)
         exact (Fragment.callee_off hoff0 hstk hDS (σ := σ0) (fun _ h => .inl h) hrsp
           ⟨_, List.mem_singleton_self _, ProverAsm.Transcript.X64Tier.inRange_add _ hi⟩).2 hsc
     · rw [hrsi] at hfs2
-      refine Mid.keep h hS8 ⟨σ1, lines1, p1, zcap1, zp1, hrt1, hD1, hps1, hrc1, hz1, hfr1⟩ hfs2 hsv2.2 hso2
+      refine Mid.keep h hS8 ⟨hhk1, σ1, lines1, p1, zcap1, zp1, hrt1, hD1, hps1, hrc1, hz1, hfr1⟩ hfs2 hsv2.2 hso2
         fun q hq => ?_
       rcases hW q hq with h1 | h1 | h1
       · exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), h1⟩

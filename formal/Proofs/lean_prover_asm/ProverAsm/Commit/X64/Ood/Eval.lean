@@ -327,7 +327,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes)) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
   obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
-    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW⟩ := id h
+    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW, -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hnwZ : NoWrap (BitVec.ofNat 64 zp) (24 * zcap) := (hrt.2.1.2.2 _ hzL).2.1
   have hnwC : NoWrap (BitVec.ofNat 64 zp) (24 * z.length) := by unfold NoWrap at hnwZ ⊢; omega

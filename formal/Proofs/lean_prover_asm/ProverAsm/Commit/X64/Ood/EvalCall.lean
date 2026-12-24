@@ -10,7 +10,8 @@ The walk `wS` writes the callees' return slot and the words at `480` and `512`, 
 (`cS_step`). Its precondition holds there (`Ood.Eval.mle_pre`); it returns at `cM` with `PM` (`me_call`): the value
 at `1344(%rsp)`, its limbs the cut's ghosts 20 to 22, the runtime as after code that dispatches since the start, the
 `ProverState`, the round constants and the point's `Vec` and block as they were (the call writes only its result,
-`IN_TASK`, which it clears again, and what code that dispatches may write).
+`IN_TASK`, which it clears again, and what code that dispatches may write). `mle_eval_par`'s contract is taken in
+the form that stops only on an allocation failure and keeps the hole (`MleEvalParAllocSpec`).
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -164,10 +165,19 @@ theorem limb_addr (m0 : MachineData) {o : Nat} (ho : 1352 ≤ o) (t : Nat) :
   show off (rspOf m0) (o - 8) + _ = off (rspOf m0) 1344 + _
   rw [off_add, off_add, show o - 8 + t = 1344 + (o - 1352 + t) by omega]
 
+/-- **`mle_eval_par`'s contract as `ood_spec` takes it**: `MleEvalParSpec`'s pre and post, the run stopping only on
+an allocation failure (`SpecOrAlloc`, decision 14(c)) and keeping the hole (`HoleKept`, decision 11). Interim form,
+until `mle_eval_par`'s proof states it (lane B). -/
+def MleEvalParAllocSpec (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
+    ProverAsm.Statement.SpecOrAlloc (Kraken.Labels.label! mleEvalParLabel)
+      (MleEvalParPre rt S σ T pool wp cell sc table point)
+      (fun m m' ↦ MleEvalParPost rt S σ T pool wp cell sc table point m m' ∧ HoleKept m m')
+
 /-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call, `mle_eval_par`'s contract (with `Sr + 8 ≤ S`
-bytes of stack) returns at `cM` with `PM`, or the run stops. -/
+bytes of stack) returns at `cM` with `PM`, or the run stops on an allocation failure. -/
 theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpec rt Sr cell (sc.tbs 0) sc.off)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParAllocSpec rt Sr cell (sc.tbs 0) sc.off)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st)
@@ -175,8 +185,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
-        st2 ∨ AtStop st2) st1 := by
-  obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb⟩ := hA.p
+        st2 ∨ ProverAsm.Statement.AtAllocFailure st2) st1 := by
+  obtain ⟨hdf0, hhk0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb⟩ := hA.p
   obtain ⟨-, -, hF, hRt, hready, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
     hslen, -, -, hL1, hL63, -, ⟨hreg, -⟩, -, hapF, hsp, -, hro, -, -, -, -, -⟩ := id h
   have hc63' : cap0 < 2 ^ 63 :=
@@ -352,8 +362,11 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hscm := scratch_mo h
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
+    (Stp := ProverAsm.Statement.AtAllocFailure)
+    (Pc := MleEvalParPre rt Sr σ T pool wp cell sc stack (zOf sponge m0).1)
+    (Qc := fun m m' ↦ MleEvalParPost rt Sr σ T pool wp cell sc stack (zOf sponge m0).1 m m' ∧ HoleKept m m')
     hA hm ⟨hpc, hret⟩ (hmle σ T pool wp sc stack (zOf sponge m0).1 rfl rfl) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩ := hq
+  obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, hhkC⟩ := hq
   rw [hrdi] at hso2 hval
   rw [mleValue_eq] at hval
   have hk2 : Kept st1.data.dmem st2.data.dmem := hsv2.2
@@ -519,7 +532,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     fun q hq => by simp [cM] at hq, fun a ha => .inl (covered_all (gC_gok [] [] resV _ st2.data)
       (by decide +kernel : (cS.dirty ++ limS ++ [(0, 1352, 1376)]).all (covered [] (exOf [] resV) cS cM) = true)
       (ha.resolve_right fun h => h)),
-    ⟨σ', lines', p, cap, ptr, ⟨hD2.1.1, hD2.1.2.1, hD2.1.2.2, fun a ho => ?_,
+    ⟨(holeKept_walk hhk0 hm hA.wf rfl).trans hhkC, σ', lines', p, cap, ptr,
+      ⟨hD2.1.1, hD2.1.2.1, hD2.1.2.2, fun a ho => ?_,
         fun b hb hn => hD2.2.1 b (hrt1.2.2.2.2 b hb hn) hn List.not_mem_nil⟩,
       hD1.trans_live hD2 hk1 fun b hb hn _ => hD2.2.1 b (hD1.2.1 b hb hn List.not_mem_nil) hn List.not_mem_nil,
       hps2, fun i hi => ?_, ⟨st.data.dmem, hvec0, hzc0, hzp0, fun q hq => ?_⟩,

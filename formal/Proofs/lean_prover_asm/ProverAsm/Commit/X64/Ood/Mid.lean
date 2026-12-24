@@ -37,7 +37,7 @@ def Limbs (x : E) (g : Nat → BitVec 64) : Prop :=
     byteOf (g 22) t = x.toBytes.getD (16 + t) 0
 
 /-- **What the fragment carries from `mle_eval_par`'s return to the store**, the `ProverState`'s sponge `s`: the
-runtime at some `σ` along the fragment and since the start as after code that dispatches (the scratches' lines
+hole unmapped where it was at the start; the runtime at some `σ` along the fragment and since the start as after code that dispatches (the scratches' lines
 `lines`), freeing nothing; the `ProverState` holding `s`, its proof and heap as at the start; the round constants
 (`RcAt`); the challenges in the
 point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memory `dz` that agrees with `d` on the
@@ -45,7 +45,7 @@ point's `Vec` at `320(%rsp)`, of capacity `zcap` and pointer `zp`, as in a memor
 def Mid (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (s : Sponge)
     (d : MachineData) : Prop :=
-  ∃ σ lines p zcap zp, Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+  HoleKept m0 d ∧ ∃ σ lines p zcap zp, Fragment.RtF rt (rtL σ0 T sc) T sc m0 σ d ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0) s proof [] (heap0 buf cap0 p) ∧
     ProverAsm.Statement.TranscriptTier.RcAt d.dmem ∧
     (∃ dz : DataMem, ProverAsm.Statement.VecEAt (fun _ ↦ True) dz (frameAt m0 320) (zOf sponge m0).1 ∧
@@ -228,7 +228,7 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     (hfs : FsAt d'.dmem (proveOodLoc.ps m0) s') (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → MidW S m0 q) :
     Mid rt S σ0 T pool wp cell sc sponge proof buf cap0 m0 s' d' := by
-  obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, ⟨dz, hvec, hzc, hzp, hag⟩, hfr⟩ := hM
+  obtain ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, hrc, ⟨dz, hvec, hzc, hzp, hag⟩, hfr⟩ := hM
   have hoff := fun q (hq : W q) => midW_off h hS8 (hW q hq)
   have hno : ∀ q, W q → ¬ σ.own q := fun q hq ho => by
     obtain ⟨hm, hn, -⟩ := hoff q hq
@@ -253,7 +253,7 @@ theorem Mid.keep (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · rw [Option.isNone_iff_eq_none.mp h0] at hm
       cases hm
     · exact h0
-  refine ⟨σ, lines, p, zcap, zp, hrt.frame hk hs fun q hq => ⟨hno q hq, fun l hl i hi he => hgot l hl i hi (he ▸ hq)⟩,
+  refine ⟨holeKept_keep hhk hs fun q hq => (hoff q hq).1, σ, lines, p, zcap, zp, hrt.frame hk hs fun q hq => ⟨hno q hq, fun l hl i hi he => hgot l hl i hi (he ▸ hq)⟩,
     hD.keep hk hs (fun q hq => ⟨hno q hq, fun hr => (hoff q hq).2.2.2.1
       (hr.imp_left fun hp => hp.imp_left fun hp => hD.2.2.2.1 q hp)⟩) hgot,
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep_fs hps hfs hk hs

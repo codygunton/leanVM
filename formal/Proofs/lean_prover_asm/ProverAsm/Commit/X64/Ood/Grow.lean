@@ -10,8 +10,9 @@ public meta import ProverAsm.Commit.X64.Ood.Walks
 With fewer than 24 bytes free, a store's leaf calls `do_reserve_and_handle(&ps.proof.buf, len, 24)`
 (`ResLeaf`). Its precondition holds there: the proof's `RawVecInner` is the frame's `1200(%rsp)`, none of the
 runtime's and off its GOT slots; the stack the call takes is below the frame; the proof's block is apart from both
-(`StackOffLive` at the start, `OffStack`). It returns (`ReserveSpec`) with the proof grown into a block with room
-for the value: the cut `cR` with `PR` (`res_call`). The call writes the proof's `RawVecInner`, which is in the
+(`StackOffLive` at the start, `OffStack`), and the new block passes `Layout::array`'s check (the proof's capacity is
+below its length and the value's 24 bytes, and `OodPre` bounds twice that). It returns (`ReserveAllocSpec`: it stops
+only on an allocation failure, and keeps the hole) with the proof grown into a block with room for the value: the cut `cR` with `PR` (`res_call`). The call writes the proof's `RawVecInner`, which is in the
 frame (the callee's range `1208..1224` of region 0), and may free the proof's old block, which is the fragment's
 outer memory (`CallEff.outO_old`). Its new block is made of what the runtime owned at the start, unmapped memory
 or the old block (`ByteOk`), so it is apart from the frame, the stack, the bytes the pool reads and the runtime's
@@ -23,7 +24,7 @@ namespace ProverAsm.Commit.X64.Ood
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (ProverStateAt FsAt VecHdr)
-open ProverAsm.Statement.RawVec (RawVecAt ReservePreFor)
+open ProverAsm.Statement.RawVec (RawVecAt ReservePreFor ReservePostFor)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
@@ -148,10 +149,20 @@ theorem mem_proofBlock {p : Nat} {b : BitVec 64 × Nat} (hb : b ∈ (heap0 buf c
     (hc : cap0 < 2 ^ 63) : b = (buf, cap0) :=
   mem_heap0_blocks buf hc p (List.mem_append_left _ (List.mem_append_left _ hb))
 
+/-- **`do_reserve_and_handle`'s contract as `ood_spec` takes it**, for the proof's `Vec<u8>`: `ReserveSpec`'s pre
+with `Layout::array`'s bound on the new block (`ReservePreForAlloc 1 1 false`, `minCap 1 = 8`), its post with the
+hole kept, the run stopping only on an allocation failure. Interim form of `ReserveSpecForAlloc reserveSym 1 1 false`
+(a-allocforms 75756f5a7a) with `ReservePostFor`'s `HoleKept` (a-finishgrow-al), until both are on this line. -/
+def ReserveAllocSpec (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h, ProverAsm.Statement.SpecOrAlloc (Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym)
+    (fun m ↦ ReservePreFor 1 1 false rt S σ h m ∧
+      max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * h.cap.toNat) 8) * 1 + 1 ≤ 2 ^ 63)
+    (fun m m' ↦ ReservePostFor 1 1 rt S σ h m m' ∧ HoleKept m m')
+
 /-- **`do_reserve_and_handle`'s call to `cR`**: from a store's leaf at the call (`ResLeaf`), its contract (with
-`Sr + 8 ≤ S` bytes of stack) returns at `cR` with `PR`, or the run stops. -/
+`Sr + 8 ≤ S` bytes of stack) returns at `cR` with `PR`, or the run stops on an allocation failure. -/
 theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hRS : ProverAsm.Statement.TranscriptTier.ReserveSpec rt Sr)
+    (hSr : Sr + 8 ≤ S) (hRS : ReserveAllocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
@@ -161,8 +172,8 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     (hret : retOf st1.data = Host.addrOf (k + 7231)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
       (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
-      (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
-  obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, -⟩ := hlf
+      (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 ∨ ProverAsm.Statement.AtAllocFailure st2) st1 := by
+  obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, hfull⟩ := hlf
   obtain ⟨-, -, hF, hRt, hready, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
     -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   have hcc : cap = cap0 :=
@@ -182,11 +193,11 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   have hnwB : NoWrap buf cap := (hRt.2.2.1.2.2 _ hlive0).2.1
   have hbufF : Apart buf cap (Fragment.fragBase m0) 2896 := hF.stackOffLive _ hlive0
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
-  obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
-  obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, -, hz, hfr⟩ := store_mid h hS8 hA hm hw hst
+  obtain ⟨-, _, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
+  obtain ⟨hhk, σ, lines, p, zcap, zp, hrt, hD, hps, -, hz, hfr⟩ := store_mid h hS8 hA hm hw hst
   have hb0 : (cJ.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
     Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
-  obtain ⟨-, -, hlen⟩ := vec_loads hb0 hps0.2.1.1
+  obtain ⟨hcapL, -, hlen⟩ := vec_loads hb0 hps0.2.1.1
   have hk : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrsp : rspOf st1.data = Fragment.fragBase m0 := by
     have := hm.regs _ _ rsp
@@ -280,6 +291,13 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     · intro l hl i hi hin
       rw [hrdi] at hin
       exact hF.gotApart l hl i hi (hslot _ hin)
+  -- `Layout::array`'s bound on the new block: the proof is full, and `OodPre` bounds twice its length and the value's
+  have hfull' : cap < proof.length + 24 := full_lt (cap := cap) (len := proof.length) hcapL hlen hc63 hle0 hfull
+  have hbnd := oodPre_bound h
+  have hbound : max ((reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat)
+      (max (2 * (heap0 buf cap p).proof.cap.toNat) 8) * 1 + 1 ≤ 2 ^ 63 := by
+    rw [hrsi, hrdx, show (heap0 buf cap p).proof.cap = BitVec.ofNat 64 cap from rfl, hcapN]
+    omega
   have hregs := env_regions rfl hA st.data
   have hreg0 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cJ.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, InRegions (oodRegions m0) (b + BitVec.ofNat 64 i) := by
@@ -293,8 +311,12 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     Fragment.region0 hA (size := 2888) rfl st.data
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := limJ) (clim := [(0, 1208, 1224)]) (cp := [])
     (Rc := fun a => (σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) ∨ InRange buf cap a)
-    hA hm ⟨hpc, hret⟩ (hRS σ (heap0 buf cap p).proof) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, hdf'⟩ := hq
+    (Stp := ProverAsm.Statement.AtAllocFailure)
+    (Pc := fun m ↦ ReservePreFor 1 1 false rt Sr σ (heap0 buf cap p).proof m ∧
+      max ((reg m .rsi).toNat + (reg m .rdx).toNat) (max (2 * (heap0 buf cap p).proof.cap.toNat) 8) * 1 + 1 ≤ 2 ^ 63)
+    (Qc := fun m m' ↦ ReservePostFor 1 1 rt Sr σ (heap0 buf cap p).proof m m' ∧ HoleKept m m')
+    hA hm ⟨hpc, hret⟩ (hRS σ (heap0 buf cap p).proof) ⟨hpre, hbound⟩ rfl hok fun st2 hq => ?_
+  obtain ⟨⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, hdf'⟩, hhkC⟩ := hq
   rw [hrsi, hrdx] at hP
   rw [hrsi] at hby'
   have hso := hpost.2.2.2.1
@@ -472,7 +494,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     fun q hq => by simp [cR] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data)
       (by decide +kernel : (cJ.dirty ++ limJ ++ [(0, 1208, 1224)]).all (covered [] (exOf [] []) cJ cR) = true)
       (ha.resolve_right fun h => h)),
-    σ', lines, p, zcap, zp, h', ⟨hDall, ⟨?_, ?_, ?_, fun b hb => ?_, rfl, fun i hi => absurd hi (Nat.not_lt_zero _),
+    σ', lines, p, zcap, zp, h', ⟨hhk.trans hhkC, hDall, ⟨?_, ?_, ?_, fun b hb => ?_, rfl, fun i hi => absurd hi (Nat.not_lt_zero _),
       ?_⟩, by omega, ⟨?_, fun _ => hnbL.1⟩, fun q hq => ⟨fun hz' => Fragment.not_apart hnbL.2.2
         hfr.1.2.1 hq hz' hzA, ?_⟩, fun q hq hr => ?_, ?_, ?_⟩, hlimbs, hdf'⟩
   · -- the sponge's state
@@ -578,9 +600,9 @@ theorem Room.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {p zcap zp :
     {d d' : MachineData} (h : Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d)
     (hk : Kept d.dmem d'.dmem) (hs : ∀ q, d'.dmem.get? q = d.dmem.get? q) :
     Room rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 σ lines p zcap zp pv d' := by
-  obtain ⟨hD, hps, hroom, ⟨hmv, hlv⟩, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
+  obtain ⟨hhk, hD, hps, hroom, ⟨hmv, hlv⟩, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩ := h
   have hso : SameOutside d.dmem d'.dmem (fun _ => False) := fun q _ => hs q
-  refine ⟨hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
+  refine ⟨fun q hq hn => by rw [hs q]; exact hhk q hq hn, hD.keep hk hso (fun _ h => h.elim) (fun _ _ _ _ h => h),
     ProverAsm.Transcript.X64Tier.ProverStateAt.keep hps hk hso (fun _ h => h.elim) fun b hb => ?_, hroom,
     ⟨hmv.imp id fun hh b hb => Handed.keep (hh b hb) hk, hlv⟩, hbo, hpr,
     ⟨dz, hv, hzc, hzp, fun q hq => (hs q).trans (hag q hq)⟩, ⟨Handed.keep hfr.1 hk, hfr.2⟩⟩
@@ -680,11 +702,11 @@ theorem cR_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hw
   have hroom' := Room.keep hroom hk fun q => hs q fun hq => not_inLim_nil hq
-  obtain ⟨-, hps, hrm, -, hbo, -⟩ := hroom
+  obtain ⟨-, -, hps, hrm, -, hbo, -⟩ := hroom
   obtain ⟨-, hptr, hlen⟩ := vec_loads hb0 hps.2.1.1
   have hpvb : pv.block 1 = [(pv.ptr, 1 * pv.cap.toNat)] :=
     ProverAsm.Transcript.X64Tier.VecHdr.block_of_lt (n := 0) (by omega)
-  have hbl := hroom'.2.1.2.1.2.1 _ (by rw [hpvb]; exact List.mem_singleton_self _)
+  have hbl := hroom'.2.2.1.2.1.2.1 _ (by rw [hpvb]; exact List.mem_singleton_self _)
   rw [Nat.one_mul] at hbl
   have hnwB : NoWrap pv.ptr pv.cap.toNat := hbl.2.2
   have hapB : Apart pv.ptr pv.cap.toNat (Fragment.fragBase m0) 2896 :=
@@ -740,7 +762,7 @@ theorem cR_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       · exact .inr (Option.isNone_iff_eq_none.mp hn)
       · exact .inl ⟨.inr hb, hnf⟩
   have hb0' : (cW.envAt k (gOf σR (cR.envAt k g st.data)) s.data).base 0 = Fragment.fragBase m0 := h17
-  obtain ⟨-, hptr', -⟩ := vec_loads hb0' hroom'.2.1.2.1.1
+  obtain ⟨-, hptr', -⟩ := vec_loads hb0' hroom'.2.2.1.2.1.1
   have hdF : ∀ {o : Nat}, o + 8 ≤ 2888 →
       cR.dirty.all (fun q => q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 16 ≤ q.2.1))) = true →
       (cR.envAt k g st.data).load 0 (o + 8) 8 = BitVec.ofNat 64 (frameWord m0 o) :=

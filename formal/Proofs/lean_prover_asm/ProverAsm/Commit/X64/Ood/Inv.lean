@@ -17,7 +17,7 @@ block handed out `Fragment.FreshF` (`Runtime.FragmentCall`).
 - `outO_not`: the outer memory holds no byte of the cuts' region;
 - `CallEff.outO`: a call into the runtime from the fragment, its gift in the callee's ranges, is a `CallEff` with
   the outer memory `OutO` (`Fragment.call_eff`, whose outer memory `OutF` is in `OutO`).
-- `holeKept_walk`, `holeKept_write`: the hole stays unmapped since the start across a walk, and across writes to
+- `holeKept_walk`, `holeKept_keep`: the hole stays unmapped since the start across a walk, and across writes to
   bytes that were data memory at the start (decision 11).
 -/
 
@@ -29,6 +29,11 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 
 @[expose] public section
 
+/-- **A walk keeps the hole unmapped since the start**: from a cut whose memory kept it, to a leaf. -/
+theorem holeKept_walk [Host] {m0 : MachineData} {env : Env} {S : SState} {d d' : MachineData} (h0 : HoleKept m0 d)
+    (hm : Match env S d') (hwf : env.WFRo) (hd : env.mem0 = d.dmem) : HoleKept m0 d' :=
+  h0.trans (Match.holeKept hm hwf hd)
+
 section
 variable [Kraken.Labels]
 
@@ -38,19 +43,25 @@ def OutO (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratch
     (m0 : MachineData) (a : BitVec 64) : Prop :=
   (DispatchMem S σ0 pool wp T sc m0 a ∨ InRange buf cap0 a) ∧ ¬ InRegions (oodRegions m0) a
 
-omit [Kraken.Labels] in
-/-- **A walk keeps the hole unmapped since the start**: from a cut whose memory kept it, to a leaf. -/
-theorem holeKept_walk {m0 : MachineData} {env : Env} {S : SState} {d d' : MachineData} (h0 : HoleKept m0 d)
-    (hm : Match env S d') (hwf : env.WFRo) (hd : env.mem0 = d.dmem) : HoleKept m0 d' :=
-  h0.trans (hm.holeKept hwf hd)
+/-- `OodPre`'s bound on the proof's length (`Layout::array`'s check for its growth by the value's 24 bytes). -/
+theorem oodPre_bound {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {loc : OodLoc} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat}
+    {stack : List K} {m : MachineData} (h : OodPre rt S σ T pool wp cell sc loc sponge proof buf cap0 stack m) :
+    2 * (proof.length + 24) ≤ 2 ^ 63 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hb⟩ := h
+  exact hb
 
 omit [Kraken.Labels] in
-/-- **Writes to bytes that were data memory at the start keep the hole unmapped since the start**, memory kept
-since the start. -/
-theorem holeKept_write {m0 d d' : MachineData} {W : BitVec 64 → Prop} (h0 : HoleKept m0 d)
-    (hk : Kept m0.dmem d.dmem) (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → (m0.dmem.get? q).isSome) :
-    HoleKept m0 d' :=
-  h0.trans (HoleKept.of_sameOutside hs fun q hq => hk q (hW q hq))
+/-- **Writes to bytes that were data memory at the start keep the hole unmapped since the start.** -/
+theorem holeKept_keep {m0 d d' : MachineData} {W : BitVec 64 → Prop} (h0 : HoleKept m0 d)
+    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ q, W q → (m0.dmem.get? q).isSome) : HoleKept m0 d' :=
+  fun p hp hn => by
+    by_cases hw : W p
+    · have := hW p hw
+      rw [Option.isNone_iff_eq_none.mp hn] at this
+      cases this
+    · rw [hs p hw]
+      exact h0 p hp hn
 
 omit [Kraken.Labels] in
 theorem outO_of_outF {S : Nat} {σ0 : RtState} {pool wp : BitVec 64} {T : Nat} {sc : Scratches} {buf : BitVec 64}

@@ -11,7 +11,8 @@ The walk `wW` stores the value's limbs in the 24 bytes after the proof's (region
 `2192` to `2432`, and stops at 3748 with RSP, RBP and R13 as at the start. There `OodPost` holds (`cW_step`): the
 runtime as after code that dispatches since the start, which may have freed the proof's old block; the sponge that
 observed the value; the proof's bytes and the value's in the block `pv`, grown from the old one (`Regrown`); the
-claim's point the challenges in their fresh block, its value the value's bytes.
+claim's point the challenges in their fresh block, its value the value's bytes; every byte of data memory kept (so
+`KeptOff` of any set), and the hole unmapped where it was (`Room`'s `HoleKept`, then the walk's).
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -58,7 +59,7 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st'.data) st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wW ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨hpc, ?_⟩,
     trivial⟩
-  obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩, h24, h27, h25,
+  obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hhk, hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩, h24, h27, h25,
     h26, hlimbs, -⟩ := hA.p
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
   obtain ⟨hrbp, hr13, hrsp, hwW⟩ := wW_ok
@@ -227,7 +228,8 @@ theorem cW_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hcl0 : UsizeAt s.data.dmem (proveOodLoc.claim m0) cap' := by
     have := hcw (j := 0) (by decide) (hload (o := 0) (by decide) hcapW) (by omega)
     rwa [show 8 * 0 = 0 from rfl, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-  refine ⟨σ, pv.ptr, pv.cap.toNat, BitVec.ofNat 64 ptr', cap', ?_, ?_, ⟨lines, ?_⟩, hA.kept.trans hk, ?_, ?_, ?_, ?_,
+  refine ⟨σ, pv.ptr, pv.cap.toNat, BitVec.ofNat 64 ptr', cap', ?_, ?_, ⟨lines, ?_⟩,
+    fun q _ hq => hA.kept.trans hk q hq, holeKept_walk hhk hm hA.wf rfl, ?_, ?_, ?_, ?_,
     ⟨hrg.1.imp id fun hh b hb => Handed.keep (hh b hb) hk, hrg.2⟩, ?_, ?_, ?_,
     ⟨Handed.keep hfr.1 hk, hfr.2⟩, ?_, ?_⟩
   · -- RSP

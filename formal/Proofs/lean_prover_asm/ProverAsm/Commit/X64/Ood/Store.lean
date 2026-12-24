@@ -6,7 +6,8 @@ public meta import ProverAsm.Commit.X64.Ood.Walks
 /-!
 # `ood_sample`'s store: from the join (`cJ`) to `do_reserve_and_handle`'s call or the append (`cW`)
 
-From `cJ` the walk `wJ` stops at `slice_index_fail` (a lane past the state, `stop_leaf`) or at the store, whose lane
+From `cJ` the walk `wJ` reaches `slice_index_fail` only with a lane past the state, which the count below four
+excludes (`lane_conds`: the leaf is refuted), or stops at the store, whose lane
 `4 c` the executor does not follow (`stuck`). There RDI is `4 c` for the count `c < 4` (ghost 23), so the state is
 `storeS c` (`Match.withReg`), and `wJ0` to `wJ3` go on from it: the value stored at lane `4 c` and the count
 incremented (`StoredAt`, `fsAt_stored_at`): the sponge's state is `observe`'s of the value (`store_mid`). Then
@@ -50,7 +51,8 @@ def BlockOk (σ0 : RtState) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (z
   ∀ q, InRange b.1 b.2 q → ¬ InRange (BitVec.ofNat 64 zp) (24 * zcap) q ∧ ByteOk σ0 buf cap0 m0 q
 
 /-- **The proof with room for the value**, at the runtime state `σ` (the scratches' lines `lines`), the openings'
-pointer `p`, the point's `Vec` of capacity `zcap` and pointer `zp`, the proof's `Vec` `pv`: the runtime as after
+pointer `p`, the point's `Vec` of capacity `zcap` and pointer `zp`, the proof's `Vec` `pv`: the hole unmapped where
+it was at the start; the runtime as after
 code that dispatches from the start and may free the proof's old block; the `ProverState` holding the sponge that
 observed the value, its proof in `pv`'s block with room for the value, the old block or one grown from it
 (`Regrown`, `BlockOk`), none of its bytes one the pool read at the start, the rest of its heap as at the start;
@@ -58,7 +60,7 @@ the challenges in the point's `Vec` (`PointAt`), its block handed out since the 
 def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (p zcap zp : Nat) (pv : VecHdr) (d : MachineData) : Prop :=
-  DispatchRt rt σ0 σ pool wp cell T sc [(buf, cap0)] lines m0 d ∧
+  HoleKept m0 d ∧ DispatchRt rt σ0 σ pool wp cell T sc [(buf, cap0)] lines m0 d ∧
     ProverStateAt σ d.dmem (proveOodLoc.ps m0)
       (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) proof []
       { heap0 buf cap0 p with proof := pv } ∧
@@ -141,7 +143,7 @@ theorem store_mid (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have h0 : (cJ.envAt k g st.data).regions[0]? = some (Fragment.fragBase m0, 2896) :=
     Fragment.region0 hA (size := 2888) rfl st.data
-  obtain ⟨_, _, _, _, _, -, -, hps, -⟩ := id hMid
+  obtain ⟨-, _, _, _, _, _, -, -, hps, -⟩ := id hMid
   have hfs := ProverAsm.Transcript.X64Tier.fsAt_stored_at (o := 968) (x := valOf sponge stack m0) hm hA.wf h0
     (by decide) (by rw [Fragment.fragBase_add m0 (j := 968) (by omega)]; exact hps.1) hc hc4 hst
     (fun t ht => (hlimbs t ht).1) (fun t ht => (hlimbs t ht).2.1) (fun t ht => (hlimbs t ht).2.2)
@@ -182,6 +184,24 @@ abbrev freeS : Sym := .bin .sub .W64 (.load 0 1208 8) (.load 0 1224 8)
 /-- **Fewer than 24 bytes free** (`cmpq $23, %rax; jbe`): the condition of the call of `do_reserve_and_handle`. -/
 abbrev fullC : SBool := (SBool.cmp .ult .W64 freeS (.lit 23)).or (SBool.cmp .eq .W64 freeS (.lit 23))
 
+/-- **Fewer than 24 bytes free**: the proof's capacity `cap` is below its length `len` and the value's 24 bytes. -/
+theorem full_lt {env : Env} {cap len : Nat} (hcap : env.load 0 1208 8 = BitVec.ofNat 64 cap)
+    (hlen : env.load 0 1224 8 = BitVec.ofNat 64 len) (hc : cap < 2 ^ 63) (hle : len ≤ cap)
+    (hf : fullC.eval env = true) : cap < len + 24 := by
+  have hd : (BitVec.ofNat 64 cap - BitVec.ofNat 64 len).toNat = cap - len := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    omega
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcap, hlen, Bool.or_eq_true] at hf
+  rcases hf with hf | hf
+  · have := BitVec.ult_iff_lt.mp (by simpa using hf)
+    rw [BitVec.lt_def, hd] at this
+    simp at this
+    omega
+  · have := congrArg BitVec.toNat (by simpa using hf)
+    rw [hd] at this
+    simp at this
+    omega
+
 /-- The ghosts of the append from a store: RBP and R13 as at the start. -/
 abbrev σJ : List (Nat × Sym) := σW (.var Reg64.rbp.idx) (.var Reg64.r13.idx)
 
@@ -199,9 +219,9 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   obtain ⟨-, -, hF, hRt, hready, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -,
     ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
-  obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
+  obtain ⟨-, _, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
   have hMid := store_mid h hS8 hA hm hw hst
-  obtain ⟨σ, lines, p, zcap, zp, -, hD, hps, -, hz, hfr⟩ := hMid
+  obtain ⟨hhk, σ, lines, p, zcap, zp, -, hD, hps, -, hz, hfr⟩ := hMid
   have hc63 : cap0 < 2 ^ 63 := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -⟩ := id h
     have hcc : cap = cap0 :=
@@ -296,7 +316,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (fun q hq => absurd hq List.not_mem_nil)
     (fun a h => .inl (covered_all (fun _ _ => rfl)
       (by decide +kernel : (cJ.dirty ++ limJ).all (covered σJ [] cJ cW) = true) (h.resolve_right id)))
-    ⟨σ, lines, p, zcap, zp, ⟨BitVec.ofNat 64 cap0, buf⟩, ⟨hD.freed_mono fun _ h => absurd h List.not_mem_nil, hps,
+    ⟨σ, lines, p, zcap, zp, ⟨BitVec.ofNat 64 cap0, buf⟩, ⟨hhk, hD.freed_mono fun _ h => absurd h List.not_mem_nil, hps,
       by rw [hcapN]; exact hroom, ⟨.inl (by rw [hcapN]), fun hne => absurd (by rw [hcapN]) hne⟩, ?_,
       fun q hq hr => (Fragment.poolReads_off hF h.2.2.2.1.1 hready hsp hr).2.2
         ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -332,15 +352,15 @@ def ResLeaf (env : Env) (c : Nat) (S' : SState) : Prop :=
     writesWithin S' limJ = true ∧ S'.reg .rdi = some (.ptr 0 1208) ∧ S'.reg .rsi = some (.load 0 1224 8) ∧
     S'.reg .rdx = some (.lit 24) ∧ S'.reg .rsp = some (.ptr 0 0) ∧ fullC.eval env = true
 
-/-- **From the join to `do_reserve_and_handle`'s call or the append**: with a lane past the state the run stops
-(`slice_index_fail`); else the value is stored at lane `4 c` for the count `c < 4`, then with fewer than 24 bytes
+/-- **From the join to `do_reserve_and_handle`'s call or the append**: a lane past the state (`slice_index_fail`)
+is refuted from the count below four; the value is stored at lane `4 c` for the count `c < 4`, then with fewer than 24 bytes
 free the call of `do_reserve_and_handle` (`hRes`, at a leaf with `ResLeaf`), else the append (`room_step`). -/
 theorem cJ_step (hp : Placed code k)
     (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop}
     (hRes : ∀ (S' : SState) (st1 : MachineState), ResLeaf (cJ.envAt k g st.data) (g 23).toNat S' →
       Match (cJ.envAt k g st.data) S' st1.data →
       st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym →
@@ -348,12 +368,10 @@ theorem cJ_step (hp : Placed code k)
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hrs : cJ.rs[0]? = some (17, 2896) := rfl
   obtain ⟨_, -, -, hc4, -, -, -⟩ := hA.p
   have hsh := ProverAsm.Transcript.X64Tier.shl_two hc4
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wJ ⟨trivial, trivial, trivial⟩
-    ⟨fun s hl => (stop_leaf hp hA hrs hl.1 wJ_regs.1 (by decide) hl.2.2).mono fun _ h => hR _ h,
-      fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
+    ⟨fun s hl => absurd hl.2.1 (lane_conds hsh.1), fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hrdi : s.data.regs.get64 .rdi = (Sym.lit (4 * (g 23).toNat)).eval (cJ.envAt k g st.data) := by
     rw [hm.regs .rdi _ wJ_regs.2]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit .W64 2 (by decide)]
