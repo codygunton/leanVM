@@ -13,7 +13,8 @@ public import ProverX64V3Clmul.Shim.Cuts
 - `Final`: the entry's end: the return with `EntryPost`, the callee-saved registers, memory changed
   only in the output's words and buffer, the stack, the runtime's memory and memory that was not
   data memory; or an allocation failure;
-- `final_of`: `Final` from the return's facts.
+- `FinalX`: `Final` for `cpu::prove`'s callees with `execute_with` the run it made, the walk's end
+  (`cpu::prove`'s contract names that run, `CpuProvePost`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -132,13 +133,25 @@ def Final [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (s
       c.σ₀.own a ∨ Unm c.m0 a)) ∨
     AtAllocFailure st
 
+/-- **The entry's end**, for `cpu::prove`'s callees `C` with `execute_with` replaced by the run it
+made (`Contract.Prove.withRun`; `C`'s own where `cpu::prove` makes none). -/
+def FinalX [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) :
+    Prop :=
+  ∃ f, Final { C with executeWith := f } c x st
+
+/-- `Final` is the end for `C`'s own `execute_with`. -/
+theorem FinalX.of [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
+    {st : MachineState} (h : Final C c x st) : FinalX C c x st :=
+  ⟨C.executeWith, h⟩
+
 /-- **`EntryPost` from a run**: the status, the output's words and the buffer's bytes `W`
 says. -/
 theorem entryPost_of {PR : ProgramRepr} [Kraken.Labels] {C : Callees (EntryTypes Trace Block)}
     {c : Ctx} {x : Input} {r : Run} (hr : RunOk PR c x r) {m : MachineData}
     (hs : status m = (r.W C c x).status)
     (ho : OutputWritten m.dmem c.outp (r.W C c x).length (r.W C c x).faultPc)
-    (hb : ∀ bs, (r.W C c x).bytes = some bs → BytesAt m.dmem c.buf bs) :
+    (hb : ∀ bs, (r.W C c x).bytes = some bs → BytesAt m.dmem c.buf bs)
+    (hrel : RunsExecutor x c.buf c.cap → ExecRelAt C x r.program) :
     EntryPost C x c.outp c.buf c.cap m := by
   obtain ⟨hI, hH, hA, hNB, hNL, hS, hE, hV⟩ := hr.areas
   obtain ⟨q, h, hq⟩ := hr.start
@@ -147,7 +160,7 @@ theorem entryPost_of {PR : ProgramRepr} [Kraken.Labels] {C : Callees (EntryTypes
     fun q' hq' ↦ ?_, hr.encodes, hr.mainFrame, hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
   · rw [h] at hq'
     cases hq'
-    exact hq
+    exact ⟨hq, hrel⟩
   simp only [h]
   exact ⟨hs, ho, hb⟩
 
@@ -169,11 +182,13 @@ theorem entryPost_err {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Inpu
     {m : MachineData} (hst : status m = s) (ho : OutputWritten m.dmem c.outp 0 0) :
     EntryPost C x c.outp c.buf c.cap m := by
   obtain ⟨hI, hH, hA, hNB, hNL, hS, hE, hV⟩ := hareas
-  refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, id, fun q _ ↦ HintPerm.refl q, he, hmf, hI, hH,
-    hA, hNB, hNL, hS, hE, hV, ?_⟩
   have hr : startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .error s := by
     simp [startRun, StateT.run', hs]
+  refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, id, fun q hq ↦ ?_, he, hmf, hI, hH,
+    hA, hNB, hNL, hS, hE, hV, ?_⟩
+  · rw [hr] at hq
+    cases hq
   simp only [hr, entryWrites]
   exact ⟨hst, ho, fun _ h ↦ by cases h⟩
 
