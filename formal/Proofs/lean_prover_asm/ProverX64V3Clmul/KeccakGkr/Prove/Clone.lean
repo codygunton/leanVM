@@ -264,7 +264,7 @@ theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, cW⟩ := w156_ok
   refine At2.walk hp hA w156 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c156.envAt k g st.data
   have hne : g 43 ≠ 0 := by

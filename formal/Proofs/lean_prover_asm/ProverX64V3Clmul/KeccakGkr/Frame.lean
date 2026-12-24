@@ -333,7 +333,7 @@ the callee-saved registers and the direction flag kept, its effect a `Frame` fro
 null with the live blocks unchanged, or a block of RDI's bytes handed out (`Handed`) and live. -/
 theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre rt S σ st.data)
-    (hdf : st.data.df = false)
+    (hdf : st.data.df = false) (hn : 0 < (reg st.data .rdi).toNat)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       Saved st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
@@ -343,8 +343,8 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hdf⟩)
-    fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha⟩, h4⟩⟩ ↦ cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost)
+  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hn, hdf⟩)
+    fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha, _⟩, h4⟩⟩ ↦ cont st' σ' h1 h2 hpost.1 h4 (Frame.of_post hpost)
       (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, c⟩)
 
 /-- **A call of `memset`** on `n` bytes at `a`, none the runtime's, off the GOT slots and the
@@ -452,7 +452,7 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
     (hM : Mapped st.data.dmem (reg st.data .rdi) 8) (hN : NoWrap (reg st.data .rdi) 8)
     (hout : ∀ i < 8, ¬ σ.own (reg st.data .rdi + BitVec.ofNat 64 i) ∧
       ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i))
-    (hgot : GotApart (reg st.data .rdi) 8)
+    (hgot : GotApart (reg st.data .rdi) 8) (hn : 0 < (reg st.data .rdx).toNat)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       Saved st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (fun p ↦ scratch st.data S p ∨ InRange (reg st.data .rdi) 8 p) (fun _ ↦ False)
@@ -465,8 +465,8 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
         ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hpm σ) hpc ⟨hpre, hal, hM, hN, hout, hgot, hdf⟩)
-    fun st' ⟨h1, h2, ⟨σ', ha⟩, h4⟩ ↦ by
+  Eventually.bind (Spec.apply (hpm σ) hpc ⟨hpre, hal, hM, hN, hout, hgot, hn, hdf⟩)
+    fun st' ⟨h1, h2, ⟨σ', ha, _⟩, h4⟩ ↦ by
       rcases ha with ⟨he, q, hpost, hng, hw, hh, hq, hl⟩ | ⟨he, hpost, hl⟩
       · have hf := Frame.of_post hpost
         refine cont st' σ' h1 h2 hpost.1 h4 ⟨hf.1, hf.2.1, hf.2.2.1, fun p hp ↦
@@ -489,7 +489,7 @@ entry; RAX null with the live blocks unchanged, or a block of `RDI · RSI` zero 
 live. -/
 theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "calloc") (hpre : RtPre rt S σ st.data)
-    (hdf : st.data.df = false)
+    (hdf : st.data.df = false) (hn : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       Saved st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
@@ -502,8 +502,8 @@ theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
           σ.live)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hdf⟩)
-    fun st' ⟨h1, h2, ⟨σ', ⟨hpost, ha⟩, hz⟩, h4⟩ ↦ cont st' σ' h1 h2 hpost.1 h4
+  Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hn, hdf⟩)
+    fun st' ⟨h1, h2, ⟨σ', ⟨hpost, ha, _⟩, hz⟩, h4⟩ ↦ cont st' σ' h1 h2 hpost.1 h4
       (Frame.of_post hpost) (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, (hz a).2, c⟩)
 
 /-- **A call of `free` on a live block**: from `free`'s entry with the runtime's precondition and

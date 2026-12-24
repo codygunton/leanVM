@@ -215,7 +215,7 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact proveVt_move hvt (fun i hi ↦ ⟨hvt.2.2 i hi, hvm i hi⟩)
         fun i hi ↦ hrd1 _ (hvt.2.2 i hi) (hvm i hi)
   refine (At2.callS (Stp := AtStop) hA hm hpc (hpl σc lines Rd' c.w cl (lastPb g) (lastWb g)
-    (tbOf g) (pdOf g) sp pf c.os (hT c pv)) hPc rfl
+    (tbOf g) (pdOf g) sp pf c.os (hT c pv)).orStop hPc rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := climPL) (cp := [])
     (Rc := RcOfT c env) e2002 fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨cl', sp', pf', σ2, pb', wb', hdr, hcl', hpw', hcs', hpd', -, htc⟩ := hq

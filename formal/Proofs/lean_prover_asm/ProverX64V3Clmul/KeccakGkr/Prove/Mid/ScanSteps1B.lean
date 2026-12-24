@@ -217,7 +217,7 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the pair's first weight nonzero, room: the push
     exact hpush (o := 0) (by decide) hm hpc wm0 e523_584a e523_584a_cov hc.1 (not_eval_true hc.2.1)
-  · exact (stop_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl h)
+  · exact (alloc_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl (ProverAsm.Statement.atStop_of_atAllocFailure h))
   · exact absurd (hc572 hc.1) (by decide)
   · exact hgrow (o := 0) (by decide) hm hpc hc.2.1 hc.2.2.1 (not_eval_true hc.2.2.2.1)
   · -- the next slot
@@ -248,7 +248,7 @@ theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
     exact .done _ (.inr (.inr (.inl ⟨g', hB, h1, h2⟩)))
   · -- the pair's second weight nonzero, room: the push
     exact hpush (o := 1) (by decide) hm hpc wm9 e523_584b e523_584b_cov hc.1 hc.2.1
-  · exact (stop_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl h)
+  · exact (alloc_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl (ProverAsm.Statement.atStop_of_atAllocFailure h))
   · exact absurd (hc572 hc.1) (by decide)
   · exact hgrow (o := 1) (by decide) hm hpc hc.2.1 hc.2.2.1 hc.2.2.2.1
 

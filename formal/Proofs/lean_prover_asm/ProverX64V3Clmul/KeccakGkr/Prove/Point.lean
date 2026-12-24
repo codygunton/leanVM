@@ -333,7 +333,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (ult_cond hP.g31 rfl (by have := he.nLog59; omega) (by decide)))
       (by simp; omega),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       trivial⟩
   · -- `24 L = 0`: impossible.
     have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (times24 lenS) (times24 lenS)) (.lit 0)).eval
@@ -499,7 +499,7 @@ theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
   have hP := hA.p
   refine At2.walk hp hA w94 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm w94_ok (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm w94_ok (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       trivial⟩
   let env := c94.envAt k g st.data
   have hne : g 38 ≠ 0 := by

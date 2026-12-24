@@ -262,7 +262,7 @@ theorem c564_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
           obtain rfl : j = 0 := by omega
           exact ⟨e 103 (by decide), e 104 (by decide), e 67 (by decide)⟩⟩)
         rfl rfl rfl rfl rfl hm hpc wm0 e564_584 e564_584_cov (zero69 (not_eval_true hc.1)))),
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       trivial⟩
 
 end

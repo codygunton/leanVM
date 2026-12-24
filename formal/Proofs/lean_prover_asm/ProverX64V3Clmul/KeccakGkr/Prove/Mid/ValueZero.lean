@@ -377,8 +377,8 @@ theorem c1309_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     (hP.buf (cond_eax hc)).keepStack he (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw)
       (fun p hp ↦ lim0_stack he hb0 hp) (mu_walk he hA rfl hm hw') (hm.df.trans hP.k.df)
   refine At2.walk hp hA w1309 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
+      fun st1 ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `T = 0`: infeasible
     exfalso

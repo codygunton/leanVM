@@ -494,7 +494,7 @@ theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c)
     split <;> decide
   refine At2.walk hp hA w1272 ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st1 ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       trivial⟩
   · -- `TOPOLOGY` uninitialized
     have h0 := hc.1

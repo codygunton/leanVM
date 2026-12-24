@@ -56,7 +56,7 @@ theorem c398_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
         (by decide) (by decide) (by decide) (by decide)
         (fun _ _ ↦ ⟨rfl, fun j hj ↦ absurd hj (by omega)⟩) rfl rfl rfl rfl rfl hm hpc wm0
         e398_414 e398_414_cov (zero69 (not_eval_true hc.1)))),
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       trivial⟩
 
 /-- **Table `0` without its last slot weighted, into table `1`'s first slot** (`c361` to `c457`). -/
@@ -245,7 +245,7 @@ theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the pair's first weight nonzero, room: the push
     exact hpush (o := 0) (by decide) hm hpc wm0 e361_337a e361_337a_cov hc.1 (not_eval_true hc.2.1)
-  · exact (stop_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl h)
+  · exact (alloc_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl (ProverAsm.Statement.atStop_of_atAllocFailure h))
   · exact absurd (hc401 hc.1) (by decide)
   · exact hgrow (o := 0) (by decide) hm hpc hc.2.1 hc.2.2.1 (not_eval_true hc.2.2.2.1)
   · -- the next slot
@@ -275,7 +275,7 @@ theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
     exact .done _ (.inr (.inr (.inl ⟨g', hB, h1, h2⟩)))
   · -- the pair's second weight nonzero, room: the push
     exact hpush (o := 1) (by decide) hm hpc wm9 e361_337b e361_337b_cov hc.1 hc.2.1
-  · exact (stop_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl h)
+  · exact (alloc_leaf hp hA rfl hm rsp1 (by decide) hpc).mono fun _ h ↦ .inl (.inl (ProverAsm.Statement.atStop_of_atAllocFailure h))
   · exact absurd (hc401 hc.1) (by decide)
   · exact hgrow (o := 1) (by decide) hm hpc hc.2.1 hc.2.2.1 hc.2.2.2.1
 

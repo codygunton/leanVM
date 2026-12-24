@@ -557,7 +557,7 @@ theorem s1735 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec
   obtain ⟨r0, r1, rdi, rsi, rdx, -⟩ := w1735_ok
   refine At2.walk hp hA w1735 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦
-      (stop_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+      (alloc_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c1735.envAt k g st.data
   have hne : g 71 ≠ 0 := by
@@ -644,7 +644,7 @@ theorem s1748 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec
   obtain ⟨r0, r1, rdi, rsi, rdx, -⟩ := w1748_ok
   refine At2.walk hp hA w1748 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦
-      (stop_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+      (alloc_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c1748.envAt k g st.data
   have hne : g 73 ≠ 0 := by

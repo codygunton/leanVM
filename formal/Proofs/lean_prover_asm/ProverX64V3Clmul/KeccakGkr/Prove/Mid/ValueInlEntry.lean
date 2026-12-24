@@ -326,9 +326,29 @@ theorem to1830 (hp : Placed WitnessProve.code k) (hx : x.Ok k) :
     · show st1.data.dmem.get? (_ + BitVec.ofNat 64 (0 + i)) = some (Sym.byteOf (BitVec.ofNat 64 0) i)
       rw [Env.base_eq h10, Nat.zero_add, hs _ id]
       exact ProverX64V3Clmul.BitFold.bytes_of_wordAt (x := BitVec.ofNat 64 0) hx.tag0 i hi
+  -- `T - w0`, the count of the other workers, is not `0`
+  have hTw : ∀ d : MachineData, (!(BinOp.sub.apply .W64 ((c1559w.envAt k x.gI d).vars 127)
+      ((c1559w.envAt k x.gI d).vars 150)).ult 1#64) = true := fun d ↦ by
+    have hw := hx.w0T
+    have hT : x.c.X.T < 2 ^ 64 := by
+      have := hx.bufNw
+      unfold NoWrap at this
+      omega
+    have e127 : (c1559w.envAt k x.gI d).vars 127 = BitVec.ofNat 64 x.c.X.T :=
+      (VI.gI_lt x (by decide)).trans hx.hB.T
+    have e150 : (c1559w.envAt k x.gI d).vars 150 = BitVec.ofNat 64 x.c.X.w0 := h150
+    simp only [BinOp.apply, low_W64, ext_W64, e127, e150, BitVec.ult, Bool.not_eq_true',
+      decide_eq_false_iff_not, Nat.not_lt]
+    rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (Nat.le_of_lt hw)]
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show x.c.X.T - x.c.X.w0 < 2 ^ 64 by omega)]
+    omega
   refine At2.walk hp hC w1559 ⟨trivial, trivial, trivial⟩
-    ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ (stop_leaf hp hC rfl hm2 ok_w1559.2.2 (by decide) hpc2).mono
-      fun _ h ↦ .inl h, fun st2 ⟨hm2, _, hpc2⟩ ↦ .done _ (.inr ⟨_, nextI hx (exA := [(151, 8)]) rfl
+    ⟨fun st2 ⟨_, hc2, _⟩ ↦ by
+      -- the bounds check's stop: `T - w0` is not `0`, as `w0 < T`
+      have h := hc2.1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64] at h
+      simp only [hTw st1.data, ↓reduceIte] at h
+      exact absurd h (by decide), fun st2 ⟨hm2, _, hpc2⟩ ↦ .done _ (.inr ⟨_, nextI hx (exA := [(151, 8)]) rfl
         rfl rfl rfl hC hm2 hpc2 ok_w1559.1 ok_w1559.2.1 (by decide) ⟨?_, ?_⟩⟩), trivial⟩
   · rw [VTramp.gOf_given' (rfl : σClearI.lookup 160 = _)]; rfl
   · unfold VTramp.accOfIx

@@ -257,7 +257,7 @@ theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       ∃ g', At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g' st' ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w317_ok
   refine At2.walk hp hA w317s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c319) he (t := 0) (by decide) hA rfl
         rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e317_319 e317_319_cov hc.1)), trivial⟩
 

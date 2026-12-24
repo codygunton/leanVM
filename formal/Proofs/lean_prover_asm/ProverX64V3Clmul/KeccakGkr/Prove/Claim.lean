@@ -206,7 +206,7 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, c5, cW⟩ := w199_ok
   refine At2.walk hp hA w199 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c199.envAt k g st.data
   have hne : g 47 ≠ 0 := by

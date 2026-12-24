@@ -264,16 +264,40 @@ theorem c1669e_regions_lt {g g' : Nat → BitVec 64} (hg : ∀ j < 93, g' j = g 
   · show some (g' _, _) = some (g _, _)
     rw [hg _ (by decide)]
 
-/-- **The bound check and the operands** (`w1664`): from `c1664`, a stop (`segments - 1` past
-`eq`'s length), or `c1669` with the entry (region `8`) and the reduction table (region `9`). -/
+/-- `segments - 1` is below the segment's `eq` table's length, `2 ^ ⌈log₂ segments⌉`. -/
+theorem segments_lt_eqSeg (he : Entry c) : (shM c).segments - 1 < (eqSegM c).size := by
+  rw [eqSegM, ProverAsm.Mle.eqTable_size, length_sampledN]
+  have hd0 := he.shape.depth_pos
+  have hdvd := he.shape.depth_dvd
+  have hd24 : c.w.shape.depth ≤ 24 := Nat.le_of_dvd (by decide) hdvd
+  unfold segN shM ProverAsm.Model.KeccakGkr.Shape.segLog ProverAsm.Model.KeccakGkr.Shape.segments
+  simp only
+  generalize c.w.shape.depth = d at hd0 hd24 hdvd
+  interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
+
+/-- **The bound check and the operands** (`w1664`): from `c1664`, `c1669` with the entry (region
+`8`) and the reduction table (region `9`); the bound check's stop (`segments - 1` past `eq`'s
+length) is dead (`segments_lt_eqSeg`). -/
 theorem s2_head (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c1664 (P1664 c pl) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1669 (P1669 c pl) g' st') st := by
-  obtain ⟨r0, -, hrax⟩ := w1664_ok
+  obtain ⟨-, -, hrax⟩ := w1664_ok
+  -- The bound holds: `segments - 1` below `eq`'s length.
+  have hult : BitVec.ult ((c1664.envAt k g st.data).vars 67) ((c1664.envAt k g st.data).vars 92) =
+      true := by
+    have hsz32 : (eqSegM c).size ≤ 32 := by
+      rw [eqSegM, ProverAsm.Mle.eqTable_size, length_sampledN]
+      exact (Nat.pow_le_pow_right (by norm_num) (segN_le5 he)).trans (by norm_num)
+    show BitVec.ult (g 67) (g 92) = true
+    rw [BitVec.ult_iff_lt, BitVec.lt_def, hA.p.g67, hA.p.eqLen.1, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega)]
+    exact segments_lt_eqSeg he
   refine At2.walk hp hA w1664 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono
-      fun _ h ↦ .inl h, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h := hc.1
+      simp [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hult] at h,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c1664.envAt k g st.data
   have hP := hA.p
   obtain ⟨hpb, hseg, hlen, hne, h67, hcv, hval⟩ := hP

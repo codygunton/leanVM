@@ -156,7 +156,7 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       exact hpv.midRun
   · -- the overflow: `handle_error`
     rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA rfl hm w883_stop (by decide) hpc).mono fun _ h ↦ .inl h
+    exact (alloc_leaf hp hA rfl hm w883_stop (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h)
 
 omit [Host] in
 theorem c910X0_regions [Kraken.Labels] (g : Nat → BitVec 64) :
@@ -178,7 +178,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hn : nS.eval env = BitVec.ofNat 64 (nM c) := sumsN_eval he hP.p.k.g31
   refine At2.walk hp hA w903 ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h
+    exact (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h)
   · -- `n < 2`: infeasible
     rintro st' ⟨-, hc, -⟩
     have h2 : (SBool.cmp .ult .W64 nS (.lit 2)).eval env = true := hc.1

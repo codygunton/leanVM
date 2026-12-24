@@ -139,7 +139,7 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     · exact .inr ⟨hne, by rw [blk702_congr e]; exact hpv.midRun⟩
   · -- the overflow: `handle_error`
     rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl h
+    exact (alloc_leaf hp hA rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h)
 
 /-- **From the buffer's `malloc`** (`c724`): null stops; otherwise to `c731`, the buffer a block of
 the run. -/
@@ -153,7 +153,7 @@ theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hb0 := region0 hA (A := c724) rfl
   have hn64 : nG c < 2 ^ 64 := lt_of_le_of_lt hP.p.groupsLen.2 (g 100).isLt
   refine At2.walk hp hA w724 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hne : g 108 ≠ 0 := by
     have h0 := hc.1

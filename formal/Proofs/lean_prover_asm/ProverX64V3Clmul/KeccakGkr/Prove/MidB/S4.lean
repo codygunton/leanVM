@@ -917,7 +917,7 @@ theorem s1765 (hp : Placed WitnessProve.code k) (he : Entry c) (hra : RustAllocS
   refine At2.walk hp hA w1765 ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st1 ⟨hm, _, hpc⟩ ↦
-        (stop_leaf hp (at2_ofT hA rfl) rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h, trivial⟩
+        (alloc_leaf hp (at2_ofT hA rfl) rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h), trivial⟩
   · -- the first division, `depth ≤ 12`
     have h12 : c.w.shape.depth ≤ 12 := by
       have h1 : (SBool.or (.cmp .ult .W64 (.var 30) (.lit 12))
@@ -987,7 +987,7 @@ theorem s1781 (hp : Placed WitnessProve.code k) (he : Entry c) (hra : RustAllocS
   refine At2.walk hp hA w1781 ⟨trivial, rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st1 ⟨hm, _, hpc⟩ ↦
-        (stop_leaf hp (at2_ofT hA rfl) rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl h, trivial⟩
+        (alloc_leaf hp (at2_ofT hA rfl) rfl hm r2 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h), trivial⟩
   · exact (tbl_zero_false ht (by omega) (by omega) (shr61 (or_flag hc.2.1)) hc.1).elim
   · have hC1 := hC.walkLeaf he hb0 (lim := [(0, 8, 16)]) (by decide) (hm.kept_ro hA.wf)
       (hm.sameOutside_within hA.wf ww1) hm.df
@@ -1026,7 +1026,7 @@ theorem s1817 (hp : Placed WitnessProve.code k) (he : Entry c)
     le_cond h30 (by omega) (by decide)
   refine At2.walk hp hA w1817 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦
-        (stop_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+        (alloc_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the second division, `depth ≤ 12`
     have h12 : c.w.shape.depth ≤ 12 := by
@@ -1125,7 +1125,7 @@ theorem s1965 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitV
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   refine At2.walk hp hA w1965 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦
-        (stop_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+        (alloc_leaf hp (at2_ofT hA rfl) rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h80 : g 80 ≠ 0 := by
     have h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 80) (.var 80)) (.lit 0)).eval env =

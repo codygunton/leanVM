@@ -265,7 +265,7 @@ theorem c489_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       ∃ g', At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g' st' ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w489_ok
   refine At2.walk hp hA w489s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (alloc_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl (ProverAsm.Statement.atStop_of_atAllocFailure h),
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c491) he (t := 1) (by decide) hA rfl
         rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e489_491 e489_491_cov hc.1)), trivial⟩
 
