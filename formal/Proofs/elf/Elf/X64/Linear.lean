@@ -280,53 +280,6 @@ public theorem mkX64Host_prog_all (spec : X64ElfSpec) (lay : X64ElfLayout) (hst 
 
 /-! ## The addresses of a placed function -/
 
-private theorem length_instrSizeList {I C : Type} :
-    ∀ (p : Program I C) (szs : List Nat), (instrSizeList p szs).length = p.length
-  | [], _ => rfl
-  | d :: ds, s :: ss => by
-    simp only [instrSizeList]
-    split <;> simp [length_instrSizeList]
-  | _ :: ds, [] => by simp [instrSizeList, length_instrSizeList]
-
-/-- Every section of `lay.sortedSections spec` has one size per directive. -/
-private theorem length_dirSizes (spec : X64ElfSpec) (lay : X64ElfLayout) :
-    ∀ s ∈ lay.sortedSections spec, s.dirSizes.length = s.prog.length := by
-  intro s hs
-  rw [X64ElfLayout.sortedSections, mem_sortByVaddr] at hs
-  simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
-  rcases hs with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
-  · exact length_instrSizeList _ _
-  · rfl
-  · rfl
-  · simp [x64RelroFlatSec]
-  · simp [x64RelroFlatSec]
-
-/-- Directive `j` of section `m` is at `flatOffsetOf secs m + j` of `flattenDirSizes`, as of
-`flattenProg` (`flat_isInfixAt`). -/
-private theorem flattenDirSizes_offset {I C : Type} :
-    ∀ (secs : List (FlatSec I C)), (∀ s ∈ secs, s.dirSizes.length = s.prog.length) →
-      ∀ (m : Nat) (hm : m < secs.length) (j : Nat) (hj : j < secs[m].dirSizes.length),
-        (flattenDirSizes secs)[flatOffsetOf secs m + j]? = some secs[m].dirSizes[j]
-  | [], _, _, hm, _, _ => by simp at hm
-  | [s], _, 0, _, j, hj => by
-    simp [flattenDirSizes, flatOffsetOf]
-  | [s], _, _ + 1, hm, _, _ => by simp at hm
-  | s₁ :: s₂ :: rest, _, 0, _, j, hj => by
-    simp only [List.getElem_cons_zero] at hj ⊢
-    simp only [flattenDirSizes, flatOffsetOf, Nat.zero_add, List.append_assoc]
-    rw [List.getElem?_append_left hj, List.getElem?_eq_getElem hj]
-  | s₁ :: s₂ :: rest, hall, m + 1, hm, j, hj => by
-    have hm' : m < (s₂ :: rest).length := by simp at hm; omega
-    have ih := flattenDirSizes_offset (s₂ :: rest) (fun s hs => hall s (List.mem_cons_of_mem _ hs))
-      m hm' j hj
-    have h1 := hall s₁ List.mem_cons_self
-    simp only [flattenDirSizes, flatOffsetOf, List.getElem_cons_succ] at ih ⊢
-    rw [List.getElem?_append_right (by simp; omega)]
-    simp only [List.length_append, List.length_cons, List.length_nil, Nat.zero_add]
-    rw [show s₁.prog.length + 1 + flatOffsetOf (s₂ :: rest) m + j - (s₁.dirSizes.length + 1) =
-      flatOffsetOf (s₂ :: rest) m + j by omega]
-    exact ih
-
 private theorem ofNat_add_ofNat (a b : Nat) : Int64.ofNat a + Int64.ofNat b = Int64.ofNat (a + b) := by
   apply Int64.toBitVec_inj.mp
   change BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b)
@@ -377,7 +330,7 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
   have hds : (lay.sortedSections spec)[m].dirSizes = instrSizeList F szs := by
     rw [hsec_eq]
     rfl
-  have hdsLen : (instrSizeList F szs).length = F.length := length_instrSizeList F szs
+  have hdsLen : (instrSizeList F szs).length = F.length := instrSizeList_length F szs
   intro j hj
   induction j with
   | zero => simpa [codeOffset] using hbase
@@ -387,7 +340,9 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
     have hprog : Host.prog[flatOffsetOf (lay.sortedSections spec) m + j]? = some F[j] := by
       rw [List.getElem?_eq_getElem hkj, hget]
     have hjd : j < (lay.sortedSections spec)[m].dirSizes.length := by rw [hds, hdsLen]; exact hjF
-    have hflat := flattenDirSizes_offset (lay.sortedSections spec) (length_dirSizes spec lay) m hm j hjd
+    have hflat := (flattenDirSizes_getElem? (lay.sortedSections spec)
+      (fun s hs => X64ElfLayout.rawSections_dirSizes spec lay s ((mem_sortByVaddr _ _).mp hs))
+      m j _ (List.getElem?_eq_getElem hm) (by rw [hsec_eq]; exact hjF)).trans (List.getElem?_eq_getElem hjd)
     have hfl : flatOffsetOf (lay.sortedSections spec) m + j < (flattenDirSizes (lay.sortedSections spec)).length := by
       rcases Nat.lt_or_ge (flatOffsetOf (lay.sortedSections spec) m + j)
         (flattenDirSizes (lay.sortedSections spec)).length with h | h
@@ -505,7 +460,7 @@ public theorem X64ElfLayout.structuralOkExt_addrOf (spec : X64ElfSpec) (lay : X6
   have hds : (lay.sortedSectionsExt spec X)[m].dirSizes = instrSizeList F szs := by
     rw [hsec_eq]
     rfl
-  have hdsLen : (instrSizeList F szs).length = F.length := length_instrSizeList F szs
+  have hdsLen : (instrSizeList F szs).length = F.length := instrSizeList_length F szs
   intro j hj
   induction j with
   | zero => simpa [codeOffset] using hbase
@@ -515,8 +470,9 @@ public theorem X64ElfLayout.structuralOkExt_addrOf (spec : X64ElfSpec) (lay : X6
     have hprog : Host.prog[flatOffsetOf (lay.sortedSectionsExt spec X) m + j]? = some F[j] := by
       rw [List.getElem?_eq_getElem hkj, hget]
     have hjd : j < (lay.sortedSectionsExt spec X)[m].dirSizes.length := by rw [hds, hdsLen]; exact hjF
-    have hflat := flattenDirSizes_offset (lay.sortedSectionsExt spec X) (X64ElfLayout.sortedSectionsExt_dirSizes hst)
-      m hm j hjd
+    have hflat := (flattenDirSizes_getElem? (lay.sortedSectionsExt spec X)
+      (X64ElfLayout.sortedSectionsExt_dirSizes hst) m j _ (List.getElem?_eq_getElem hm)
+      (by rw [hsec_eq]; exact hjF)).trans (List.getElem?_eq_getElem hjd)
     have hfl : flatOffsetOf (lay.sortedSectionsExt spec X) m + j <
         (flattenDirSizes (lay.sortedSectionsExt spec X)).length := by
       rcases Nat.lt_or_ge (flatOffsetOf (lay.sortedSectionsExt spec X) m + j)
