@@ -225,6 +225,7 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
   · -- the back edge
     have hrows := step_rows (prog := c.prog) pre.rows hpc32 hrun
     rw [← hes'] at hrows
+    have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     refine .inl ⟨hpc', s', pass, ⟨hw.symm.trans pass.rel.1, ?_⟩, hon', acc.step pre.on hst,
@@ -234,6 +235,7 @@ theorem op_step {K : MemWalkKit} {rt : Runtime} {S : Nat} (hok : ∀ t : Fin 6, 
   · -- the head
     have hrows := step_rows (prog := c.prog) pre.rows hpc32 hrun
     rw [← hes'] at hrows
+    have hcnt : CountsOk s'.mem _ := ⟨hcnt, ProverAsm.Model.Segments.runOp_clean pre.clean hrun⟩
     rw [hks, hm, hr] at hrun
     obtain ⟨hw, he⟩ := walk_pass (prog := c.prog) pass.head pass.notReached hlim hf hop hrun
     have hsr' : s'.r = { r' with steps := s0.r.steps + 1 } := by rw [hsr, hst0]

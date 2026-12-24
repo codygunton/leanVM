@@ -102,7 +102,7 @@ theorem PutSt.memCall (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineSta
   intro st2 hpc2 x'' eb σ' hm' tb' hon hstep ⟨hx', heb⟩ _ hkeep hsv hfrm hs
   subst hx' heb
   obtain ⟨hst2, hreg2⟩ := h.of_call hm1 hk hsub hcs hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩
-    hkeep hsv hfrm (fun _ hp ↦ hp.elim) hs
+    hkeep hsv hfrm (fun _ hp ↦ hp.elim) hs (by decide) (by cases hl <;> rfl)
   exact cont st2 hpc2 _ hst2 rfl hreg2 fun r v hr hv ↦ (hsv.1 r hr).trans (hr1 r v hv)
 
 /-- **`GPow::extend(&mut m.g, K)`** from a hint handler's cut (`j`, the walk to the call, RDI

@@ -235,7 +235,7 @@ theorem input_call (hpl : Placed code k) (H : OpPre c) (P : LanesPre c la hk ks)
       have hb0 : env2.regions[0]? = some (c.R - 8#64, 2808) := reg0 (X := cRes) rfl
       have hload : ∀ l (hl : l < 25), (Sym.load 0 (544 + 8 * l) 8).eval env2 =
           BitVec.ofNat 64 lanes[l].toNat := fun l hl ↦ by
-        have hv := hres.2 l hl
+        have hv := hres.2.1 l hl
         rw [addr_off, show 528 + (8 + 8 * l) = 536 + 8 * l by omega] at hv
         show env2.load 0 (544 + 8 * l) 8 = _
         rw [show 544 + 8 * l = (536 + 8 * l) + 8 by omega]

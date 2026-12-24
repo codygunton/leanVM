@@ -329,7 +329,7 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
     obtain ⟨hfr43, o', hraw, hcap', hOm, hOnw, hOfix, hOC⟩ :=
       hon.grow_ret hsl1 hal hrax (by rw [hsz]; decide) hsl3 hce3 hrdi3 hpost
     have hpost' := hpost
-    obtain ⟨_, _, hrt2, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
+    obtain ⟨_, _, hrt2, -, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
     have hsv : ∀ r : Reg64, calleeSaved r = true → reg st4.data r = reg sA.data r :=
       fun r hr ↦ hrt2.1.1 r hr
     have hk24 : Kept st2.data.dmem st4.data.dmem := fun p hp ↦ hrt2.1.2 p (hmA.kept_ro hwf2 p hp)

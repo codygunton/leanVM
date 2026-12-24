@@ -13,7 +13,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.RowHeld
 - `pageLt_eval`: the bump's page check, of the cell in any register.
 - `On.bumpLeaf`: a bump's leaf (`BumpLeaf`), at a machine with the leaf's memory and RSP `R` (the
   leaf's own, or, at a call leaf, the call's return slot written above), holds the loop with the
-  `Mem` bumped; a step; the locals and the frame above `R` kept.
+  `Mem` bumped; a step; the locals and the frame above `R` kept. `On.bumpLeafW`: the same with
+  frame spills `lim0` besides, the frame kept off them.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail
@@ -144,17 +145,22 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.cell_count (h : On c s L m) {
   rw [cellEx_base6 (c := c) (s := s) m a [5] ret]
   exact (H.mem.mem.pages.cell a hpg).count
 
-/-- **A bump's leaf**: from the loop's state `s` at `m`, the cell `a` covered, its count below
-`2^32 - 1`, a leaf `S` of the cell's environment (`BumpLeaf`), at a machine `m'` with the leaf's
-memory, direction flag and RSP `R`: the loop at `s` with the `Mem` bumped, a step from `m`, the
-locals and the frame above `R` kept. -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
-    (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64} {S : SState} {st : MachineData}
-    (hm1 : Match (c.env m (cellEx s.hm a) [5] ret) S st) (hS : BumpLeaf S) {m' : MachineData}
-    (hd : m'.dmem = st.dmem) (hdf : m'.df = st.df) (hrsp : rspOf m' = c.R) :
+/-- **A bump's leaf with spills**: from the loop's state `s` at `m`, the cell `a` covered, its count
+below `2^32 - 1`, a leaf `S` of the cell's environment writing the bump's words (`BumpLeaf`'s) and
+besides only frame ranges `lim0` (spills, `frameFree`), at a machine `m'` with the leaf's memory,
+direction flag and RSP `R`: the loop at `s` with the `Mem` bumped, a step from `m`, the locals and
+the frame above `R` off `lim0` kept. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeafW (h : On c s L m) {a : Nat}
+    (hlt : a < s.mem.used) (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64}
+    {S : SState} {st : MachineData} (hm1 : Match (c.env m (cellEx s.hm a) [5] ret) S st)
+    {lim0 : List (Nat × Nat × Nat)} (hw : writesWithin S (bumpLim ++ lim0) = true)
+    (h6 : ∀ i < 4, findWrite 6 (24 + i) S.mem = some (E3.Set.cntS, i))
+    (h2 : ∀ i < 4, findWrite 2 (760 + i) S.mem = some (E3.Set.maxS, i))
+    (hl0 : ∀ q ∈ lim0, q.1 = 0 ∧ q.2.2 ≤ frameBytes) (hff : frameFree false [5] lim0 = true)
+    {m' : MachineData} (hd : m'.dmem = st.dmem) (hdf : m'.df = st.df) (hrsp : rspOf m' = c.R) :
     On c { s with mem := (s.mem.bump a).2 } L m' ∧ Step c s { s with mem := (s.mem.bump a).2 } [] m m' ∧
-      KeepsLocals c false m m' ∧ ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p := by
-  obtain ⟨hw, h6, h2⟩ := hS
+      KeepsLocals c false m m' ∧ ∀ p, InRange c.R walkFrame p →
+        ¬ LeafW c m (cellEx s.hm a) [5] ret lim0 p → m'.dmem.get? p = m.dmem.get? p := by
   have H := h.held
   have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le hlt H.mem.mem.usedLe
   have hpgi : a / pageCells < s.mem.pages := by
@@ -173,7 +179,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a 
   have hb6r : (c.env m (cellEx s.hm a) [5] ret).regions[6]? = some (cellAddr s.hm.pg a, 32) := rfl
   have hb2r : (c.env m (cellEx s.hm a) [5] ret).regions[2]? = some (c.ma, memBytes) := rfl
   have hb0r : (c.env m (cellEx s.hm a) [5] ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
-  have hs : SameOutside m.dmem m'.dmem (LeafW c m (cellEx s.hm a) [5] ret bumpLim) := by
+  have hs : SameOutside m.dmem m'.dmem (LeafW c m (cellEx s.hm a) [5] ret (bumpLim ++ lim0)) := by
     rw [hd]; exact hm1.sameOutside_within hwf hw
   -- The two words written.
   have hwc : WordAt m'.dmem (cellAddr s.hm.pg a + 24#64) 4 ((s.mem.cells a).count + 1) := by
@@ -188,13 +194,18 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a 
       rw [maxS_eval hcnt4 hcnt hmax4 hcs32, E1.toNat_ofNat_lt (by omega)]; omega)
     rwa [maxS_eval hcnt4 hcnt hmax4 hcs32, E1.toNat_ofNat_lt (by omega)] at this
   -- A written byte is the return slot's, the count's or the largest count's.
-  have hinW : ∀ p, LeafW c m (cellEx s.hm a) [5] ret bumpLim p →
-      LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p ∨ InRange (c.ma + 760#64) 4 p ∨
-        InRange (cellAddr s.hm.pg a + 24#64) 4 p := by
+  -- The spills: the return slot and `lim0`.
+  let Sp : BitVec 64 → Prop := fun p ↦ LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p ∨
+    LeafW c m (cellEx s.hm a) [5] ret lim0 p
+  have hinW : ∀ p, LeafW c m (cellEx s.hm a) [5] ret (bumpLim ++ lim0) p →
+      Sp p ∨ InRange (c.ma + 760#64) 4 p ∨ InRange (cellAddr s.hm.pg a + 24#64) 4 p := by
     rintro p ⟨q, hq, b, sz, hb, h1, h2'⟩
+    rcases List.mem_append.mp hq with hq | hq
+    swap
+    · exact .inl (.inr ⟨q, hq, b, sz, hb, h1, h2'⟩)
     simp only [bumpLim, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
-    · exact .inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2'⟩
+    · exact .inl (.inl ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2'⟩)
     · rw [hb2r, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       refine .inr (.inl ?_)
@@ -220,16 +231,24 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a 
     fun p hp ↦ Hints.inRange_sub (o := 760) (by decide) hp
   -- The return slot: free frame bytes, off the `Mem`'s footprint.
   have hret := fun p hp ↦ h.range_free (lo := 0) (hi := 8) (by decide) (p := p) hp
-  have retF : ∀ p, LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p →
+  have hok0 := h.spills_ok (ex := cellEx s.hm a) (ret := ret) hff
+  have retF : ∀ p, Sp p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := by
-    rintro p ⟨q, hq, b, sz, hb, h1, h2'⟩
-    simp only [List.mem_singleton] at hq
-    subst hq
-    rw [hb0r, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    exact hret p ⟨by simp only at h1; omega, by simp only at h2'; omega⟩
-  have retNotFoot : ∀ p, LeafW c m (cellEx s.hm a) [5] ret [(0, 0, 8)] p →
-      ¬ memFoot c.ma s.hm s.mem p := fun p hp hf ↦ by
+    rintro p (⟨q, hq, b, sz, hb, h1, h2'⟩ | hp)
+    · simp only [List.mem_singleton] at hq
+      subst hq
+      rw [hb0r, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact hret p ⟨by simp only at h1; omega, by simp only at h2'; omega⟩
+    · refine ⟨?_, (hok0 p hp).1.2⟩
+      obtain ⟨q, hq, b, sz, hb, h1, h2'⟩ := hp
+      obtain ⟨hq0, hqF⟩ := hl0 q hq
+      rw [hq0, hb0r, Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      have hnw' := hnw
+      unfold NoWrap at hnw'
+      rw [Runtime.inRange_iff hnw']; omega
+  have retNotFoot : ∀ p, Sp p → ¬ memFoot c.ma s.hm s.mem p := fun p hp hf ↦ by
     obtain ⟨-, hn, -⟩ := retF p hp
     rcases hf with ⟨x, hx, hpx⟩ | ⟨hm0, hc⟩
     · rcases List.mem_cons.mp hx with rfl | hx
@@ -273,10 +292,12 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a 
   obtain ⟨-, -, hcross⟩ :=
     List.pairwise_append.1 (((regions_perm c s).pairwise_iff hsym).1 H.disj.2)
   have hFo : c.frameReg ∈ others c s := by simp [others]
-  have hframe : ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p :=
-    fun p hp ↦ hs p fun hw' ↦ by
-      rcases hinW p hw' with hr | h1
+  have hframe : ∀ p, InRange c.R walkFrame p → ¬ LeafW c m (cellEx s.hm a) [5] ret lim0 p →
+      m'.dmem.get? p = m.dmem.get? p :=
+    fun p hp hn0 ↦ hs p fun hw' ↦ by
+      rcases hinW p hw' with (hr | hr) | h1
       · exact not_leafW_ret hnw hp hr
+      · exact hn0 hr
       · obtain ⟨r, hr, hpr⟩ := hInM p h1
         have inFr : InRange (c.R - 8#64) frameBytes p := by
           obtain ⟨hS8, hR⟩ := h.stackN
@@ -289,7 +310,23 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a 
           rw [Runtime.inRange_iff hnw']; omega
         exact not_inRange_of_apart (hcross _ hFo _ hr) hnw
           (H.disj.1 r ((regions_perm c s).mem_iff.mpr (List.mem_append_right _ hr))) inFr hpr
-  exact ⟨hon1, hstep1, fun p hp ↦ hframe p (local_above hnw hp), hframe⟩
+  exact ⟨hon1, hstep1, fun p hp ↦ hframe p (local_above hnw hp) fun hw' ↦ (hok0 p hw').2 hp,
+    hframe⟩
+
+/-- **A bump's leaf**: from the loop's state `s` at `m`, the cell `a` covered, its count below
+`2^32 - 1`, a leaf `S` of the cell's environment (`BumpLeaf`), at a machine `m'` with the leaf's
+memory, direction flag and RSP `R`: the loop at `s` with the `Mem` bumped, a step from `m`, the
+locals and the frame above `R` kept (`On.bumpLeafW` without spills). -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.bumpLeaf (h : On c s L m) {a : Nat} (hlt : a < s.mem.used)
+    (hcnt : (s.mem.cells a).count + 1 < 2 ^ 32) {ret : BitVec 64} {S : SState} {st : MachineData}
+    (hm1 : Match (c.env m (cellEx s.hm a) [5] ret) S st) (hS : BumpLeaf S) {m' : MachineData}
+    (hd : m'.dmem = st.dmem) (hdf : m'.df = st.df) (hrsp : rspOf m' = c.R) :
+    On c { s with mem := (s.mem.bump a).2 } L m' ∧ Step c s { s with mem := (s.mem.bump a).2 } [] m m' ∧
+      KeepsLocals c false m m' ∧ ∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m.dmem.get? p := by
+  obtain ⟨hw, h6, h2⟩ := hS
+  obtain ⟨hon, hst, hkl, hfr⟩ := h.bumpLeafW hlt hcnt hm1 (lim0 := []) (by simpa using hw) h6 h2
+    (fun _ h ↦ absurd h List.not_mem_nil) (by decide) hd hdf hrsp
+  exact ⟨hon, hst, hkl, fun p hp ↦ hfr p hp fun ⟨_, hq, _⟩ ↦ absurd hq List.not_mem_nil⟩
 
 end
 

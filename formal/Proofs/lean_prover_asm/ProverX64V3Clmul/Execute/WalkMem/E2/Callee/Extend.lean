@@ -150,7 +150,7 @@ theorem memExtend_spec (hex : ExtendSpec rt S) (hstop : ExtendStopSpec rt S) :
       moved := hmv
       handed := fun b hb ↦ by rw [tableNew_self] at hb; exact absurd hb List.not_mem_nil
       consts := hc
-      disj := hd
+      disj := hd.1
       table := htab
       step := fun _ ↦ rfl
       offTable := hoff

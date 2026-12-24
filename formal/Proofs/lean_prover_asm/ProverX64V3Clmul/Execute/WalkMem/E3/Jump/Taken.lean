@@ -122,7 +122,7 @@ theorem jump_head (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewSpec c.rt c
       (hon.slot (w := (992, 8, c.ph.nLists)) (by simp [slotWords])))
   · exact (hm1.regs .rbp _ (q1keep .rbp (by simp))).trans hrbp
   · exact (hm1.regs .r14 _ h14).trans (ptr3_eval _ _ _ _)
-  · -- `CountsOk`, the step counted.
+  · -- `CountsIn`, the step counted.
     refine ⟨fun i ↦ ?_, ?_, fun i ↦ ?_⟩
     · show (s.mem.cells i).count ≤ s.mem.counts
       rw [hcnt.1, hcnt.2]; exact hle' i

@@ -14,7 +14,8 @@ its frame. The call leaves the `Mem`: `MemCallPost.of_keep` states its postcondi
 state back together. `On.errNewPre`: the call's precondition (`ExecErrorNewSpec`'s), `out` and the
 fault in the frame. `On.of_errNew`: from the loop's state at `m0`, spills and the call, the loop
 holds the state with the runtime's new state and `TABLE`'s, a `Step` handing out the error's
-blocks, and the error at `out`.
+blocks, and the error at `out`; `On.of_frameCallW`, the same for any call that writes only frame
+bytes (`On.of_frameCall`: one range of them).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -116,33 +117,45 @@ theorem On.errNewPre {m0 m : MachineData} (h : On c s L m0)
     rwa [e] at hs
   · exact H1.errConstsAt hrsp
 
-/-- **The loop after `ExecError::new`**: from the loop's state `s` at `m0`, the handler spills
-frame bytes and the hint name (`W0`, off what `Held` reads and the fixed locals) and calls
-`ExecError::new` (RSP `R - 8`) into `out`, frame bytes off what `Held` reads and the fixed locals;
-it returns in `ErrNewPost`, RSP back at `R`. Then the loop holds the state with the callee's
-runtime and `TABLE`, a `Step` from `m0` handing out the error's blocks `eb`, and the error at
-`out` owns them. -/
-theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
+omit [Host] in
+/-- An error's site block is not empty. -/
+theorem NewErrAt.pos {d : DataMem} {out : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
+    {eb : List Region} (h : NewErrAt d out f pc eb) : ∀ b ∈ eb, 0 < b.2 := by
+  intro b hb
+  obtain ⟨cap, ptr, -, -, -, heb, -⟩ := h
+  rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩
+  · cases hb
+  · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc
+
+/-- **The loop after a call that writes only the frame bytes `W`** : from the loop's state `s` at
+`m0`, the handler spills frame bytes (`W0`, off what `Held` reads and the fixed locals) and calls a
+function (RSP `R - 8`) whose `RtPost` writes, beside the runtime's memory and its stack, only the
+frame bytes `W` (off what `Held` reads and the fixed locals), owned by none after, handing out the
+blocks `eb`; it returns with RSP back at `R`. Then the loop holds the state with the callee's runtime
+and `TABLE`, a `Step` from `m0` handing out `eb`, the frame kept off `W`. -/
+theorem On.of_frameCallW {m0 m m' : MachineData} (h : On c s L m0)
     (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
     {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
     (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
       ¬ HeldReads c s p ∧ ¬ slotBytes c p)
-    (hout : ∀ p, InRange (reg m .rdi) errBytes p →
+    {W : BitVec 64 → Prop}
+    (hout : ∀ p, W p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
-    {f : Nat → Option UInt8} (hpost : ErrNewPost c.rt c.S s.σ f m m')
+    {σ' : RtState} (hrp : RtPost c.rt c.S s.σ σ' W m m') (hdf' : m'.df = false)
+    (hno : ∀ p, W p → ¬ σ'.own p) {eb : List Region} (hswap : LiveSwap s.σ σ' [] eb)
+    (hhand : ∀ b ∈ eb, Handed c.S s.σ σ' (fun _ ↦ False) m m' b.1 b.2) (hpos : ∀ b ∈ eb, 0 < b.2)
     (hrsp' : rspOf m' = c.R) (hbaby : BabyBlocksPos) :
-    ∃ (σ' : RtState) (tb' : Option GPowHdr) (eb : List Region),
-      On c { s with σ := σ', tb := tb' } L m' ∧ Step c s { s with σ := σ', tb := tb' } eb m0 m' ∧
-      NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ (∀ b ∈ eb, b ∉ s.blocks) ∧
-      ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange (reg m .rdi) errBytes p →
+    ∃ (σ'' : RtState) (tb' : Option GPowHdr),
+      On c { s with σ := σ'', tb := tb' } L m' ∧ Step c s { s with σ := σ'', tb := tb' } eb m0 m' ∧
+      (∀ b ∈ eb, b ∉ s.blocks) ∧
+      ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ W p →
         m'.dmem.get? p = m.dmem.get? p := by
-  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand⟩ := hpost
   have P := h.memCallPre hrsp hdf hk0 hs0 fun p hp ↦ ⟨(hW0 p hp).1, (hW0 p hp).2.1⟩
   have H1 : Held c s m.dmem := h.held.of_agree hk0 fun p hp ↦ hs0 p fun hw ↦ (hW0 p hw).2.1 hp
   have hnwF : NoWrap (c.R - 8#64) frameBytes := h.frame_noWrap
   have hFr : c.frameReg ∈ s.regions c := by rw [regions_cons]; exact List.mem_cons_self
   -- `out` is in the frame: off the `Mem`'s footprint and `TABLE`'s memory.
-  have hfoot : ∀ p, InRange (reg m .rdi) errBytes p →
+  have hfoot : ∀ p, W p →
       ¬ memFoot c.ma s.hm s.mem p ∧ ¬ TableMem s.tb p := by
     intro p hp
     have hf := (hout p hp).1
@@ -167,24 +180,10 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
         rw [hx] at ht
         exact not_inRange_of_apart ((H1.offTable _ hFr).2 x hx b hb) hnwF
           (ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb)) hf hpb
-  have hmc := MemCallPost.of_keep P (out := reg m .rdi) (n := errBytes) (eb := eb)
-    (ret := fun hm' m' ↦ hm' = s.hm ∧ NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb) hfoot
-    (KeccakGkr.Frame.of_post hrp) hrp.1 hdf' hno hswap hhand ⟨rfl, hnew⟩
-  -- The error's block is new: its bytes were the runtime's or unmapped, none of a block's.
-  have hfresh : ∀ b ∈ eb, b ∉ s.blocks := by
-    intro b hb hbs
-    have hpos : 0 < b.2 := by
-      obtain ⟨cap, ptr, -, -, -, heb, -⟩ := hnew
-      rcases heb with ⟨-, rfl⟩ | ⟨hc, rfl⟩
-      · cases hb
-      · rw [List.mem_singleton.mp hb]; exact Nat.pos_of_ne_zero hc
-    have h0 := Hints.inRange_off0 (b := b.1) hpos
-    rcases ((hhand b hb).2.2 0 hpos).1 with ho | hu | hf
-    · exact H1.notOwned _ ⟨b, List.mem_append_right _ hbs, h0⟩ ho
-    · exact not_isNone_of_isSome ((H1.live b hbs).2.1 0 hpos) hu
-    · exact hf
+  have hmc := MemCallPost.of_keepW P (W := W) (eb := eb)
+    (ret := fun hm' _ ↦ hm' = s.hm) hfoot (KeccakGkr.Frame.of_post hrp) hrp.1 hdf' hno hswap hhand rfl
   -- A frame byte off `out` is kept: not the runtime's, mapped, above the callee's stack.
-  have hkeep : ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange (reg m .rdi) errBytes p →
+  have hkeep : ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ W p →
       m'.dmem.get? p = m.dmem.get? p := by
     intro p hp hno'
     obtain ⟨hmap, hnown⟩ := H1.frame_mapped hp
@@ -203,9 +202,65 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
       omega
     · exact hno' h'
     · exact not_isNone_of_isSome hmap h'
-  obtain ⟨σ'', hm', tb', hon, hstep, ⟨rfl, hE⟩, -⟩ :=
+  -- The error's block is new: its bytes were the runtime's or unmapped, none of a block's.
+  have hfresh : ∀ b ∈ eb, b ∉ s.blocks := by
+    intro b hb hbs
+    have hpos := hpos b hb
+    have h0 := Hints.inRange_off0 (b := b.1) hpos
+    rcases ((hhand b hb).2.2 0 hpos).1 with ho | hu | hf
+    · exact H1.notOwned _ ⟨b, List.mem_append_right _ hbs, h0⟩ ho
+    · exact not_isNone_of_isSome ((H1.live b hbs).2.1 0 hpos) hu
+    · exact hf
+  obtain ⟨σ'', hm', tb', hon, hstep, rfl, -⟩ :=
     h.of_memCall hrsp hk0 hs0 hW0 hmc (fun p hp ↦ hout p hp) hrsp' hbaby
-  exact ⟨σ'', tb', eb, hon, hstep, hE, hfresh, hkeep⟩
+  exact ⟨σ'', tb', hon, hstep, hfresh, hkeep⟩
+
+/-- **The loop after a call that writes only the frame bytes `out`** (`n` of them):
+`On.of_frameCallW` at `InRange out n`. -/
+theorem On.of_frameCall {m0 m m' : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
+    {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
+      ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    {out : BitVec 64} {n : Nat}
+    (hout : ∀ p, InRange out n p →
+      InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    {σ' : RtState} (hrp : RtPost c.rt c.S s.σ σ' (InRange out n) m m') (hdf' : m'.df = false)
+    (hno : NotOwned σ' [(out, n)]) {eb : List Region} (hswap : LiveSwap s.σ σ' [] eb)
+    (hhand : ∀ b ∈ eb, Handed c.S s.σ σ' (fun _ ↦ False) m m' b.1 b.2) (hpos : ∀ b ∈ eb, 0 < b.2)
+    (hrsp' : rspOf m' = c.R) (hbaby : BabyBlocksPos) :
+    ∃ (σ'' : RtState) (tb' : Option GPowHdr),
+      On c { s with σ := σ'', tb := tb' } L m' ∧ Step c s { s with σ := σ'', tb := tb' } eb m0 m' ∧
+      (∀ b ∈ eb, b ∉ s.blocks) ∧
+      ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange out n p →
+        m'.dmem.get? p = m.dmem.get? p :=
+  h.of_frameCallW hrsp hdf hk0 hs0 hW0 hout hrp hdf'
+    (fun p hp ↦ hno p ⟨_, List.mem_singleton_self _, hp⟩) hswap hhand hpos hrsp' hbaby
+
+/-- **The loop after `ExecError::new`**: from the loop's state `s` at `m0`, the handler spills
+frame bytes and the hint name (`W0`, off what `Held` reads and the fixed locals) and calls
+`ExecError::new` (RSP `R - 8`) into `out`, frame bytes off what `Held` reads and the fixed locals;
+it returns in `ErrNewPost`, RSP back at `R`. Then the loop holds the state with the callee's
+runtime and `TABLE`, a `Step` from `m0` handing out the error's blocks `eb`, and the error at
+`out` owns them (`On.of_frameCall`). -/
+theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
+    (hrsp : rspOf m = c.R - 8#64) (hdf : m.df = false) (hk0 : Kept m0.dmem m.dmem)
+    {W0 : BitVec 64 → Prop} (hs0 : SameOutside m0.dmem m.dmem W0)
+    (hW0 : ∀ p, W0 p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
+      ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    (hout : ∀ p, InRange (reg m .rdi) errBytes p →
+      InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
+    {f : Nat → Option UInt8} (hpost : ErrNewPost c.rt c.S s.σ f m m')
+    (hrsp' : rspOf m' = c.R) (hbaby : BabyBlocksPos) :
+    ∃ (σ' : RtState) (tb' : Option GPowHdr) (eb : List Region),
+      On c { s with σ := σ', tb := tb' } L m' ∧ Step c s { s with σ := σ', tb := tb' } eb m0 m' ∧
+      NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ (∀ b ∈ eb, b ∉ s.blocks) ∧
+      ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange (reg m .rdi) errBytes p →
+        m'.dmem.get? p = m.dmem.get? p := by
+  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand⟩ := hpost
+  obtain ⟨σ'', tb', hon, hstep, hfresh, hkeep⟩ :=
+    h.of_frameCall hrsp hdf hk0 hs0 hW0 hout hrp hdf' hno hswap hhand (NewErrAt.pos hnew) hrsp' hbaby
+  exact ⟨σ'', tb', eb, hon, hstep, hnew, hfresh, hkeep⟩
 
 omit [Host] in
 /-- Region `0`'s byte `o + 8` is the slot `o`'s. -/

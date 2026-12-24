@@ -652,7 +652,7 @@ theorem On.malloc_ret {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : 
       Apart (reg m2 .rax) n (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) := by
   have H := h.held
   obtain ⟨hpost, hal'⟩ := hal
-  obtain ⟨-, hhand, -, -⟩ := hal'.resolve_left fun h0 ↦ hrax h0.1
+  obtain ⟨-, hhand, -, -⟩ := hal'.1.resolve_left fun h0 ↦ hrax h0.1
   obtain ⟨W1, F1, hW1⟩ := h.spill_frame
     (KeccakGkr.Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False) h.rt) (fun _ h ↦ h.elim) hsl
   have hk1 := F1.1
@@ -711,7 +711,7 @@ theorem On.grow_ret {L : Nat} {m m1 m2 m3 m5 : MachineData} (h : On c s L m)
   have hOB : o'.block 24 = [(o'.ptr, 24 * o'.cap.toNat)] := VecHdr.block_of_ne hc0
   have hOin : (o'.ptr, 24 * o'.cap.toNat) ∈ o'.block 24 := by rw [hOB]; exact List.mem_singleton_self _
   have hk3 : Kept m.dmem m3.dmem := fun p hp ↦ F3.1 p (F2.1 p (F1.1 p hp))
-  obtain ⟨-, hhand, -, hlive1⟩ := hal.2.resolve_left fun h0 ↦ hrax h0.1
+  obtain ⟨-, hhand, -, hlive1⟩ := hal.2.1.resolve_left fun h0 ↦ hrax h0.1
   have hla1 : LiveApart σ1 m2.dmem := hal.1.2.2.1
   have hpw1 : ((reg m2 .rax, n) :: s.σ.live).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := by
     have := hla1.2.1; unfold LiveDisjoint at this; rwa [hlive1] at this
@@ -813,7 +813,7 @@ theorem newChunkPushOk (rt : Runtime) (S : Nat) : NewChunkPushOk rt S := by
   refine ⟨⟨rtPre_call h.rt F1' (by rw [hce1.1, h.rsp]) (le_refl _) (fun _ h ↦ h.elim), hce1.2⟩, ?_⟩
   intro σ1 m2 hal hrax hrsp2 hdf2
   obtain ⟨hpost1, hal'⟩ := hal
-  obtain ⟨-, hhand, -, hlive1⟩ := hal'.resolve_left fun h0 ↦ hrax h0.1
+  obtain ⟨-, hhand, -, hlive1⟩ := hal'.1.resolve_left fun h0 ↦ hrax h0.1
   have F2 : KeccakGkr.Frame c.rt s.σ σ1 (CallW c s) (fun _ ↦ False) m1 m2 :=
     (KeccakGkr.Frame.of_post hpost1).mono (fun p hp ↦ .inl (scratch_callee' hce1.1 hp)) fun _ h ↦ h
   have F12 := frame_cat F1' F2

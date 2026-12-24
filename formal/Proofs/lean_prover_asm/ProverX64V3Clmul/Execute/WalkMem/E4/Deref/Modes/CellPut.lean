@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.SegRun (CellAt cellAddr pageCells cellBytes stateC
 open ProverX64V3Clmul.Execute.SegWalk (NewErrAt errBytes u32Arg WordE)
 open ProverX64V3Clmul.Execute.WalkMem.E3.Set (state_eval low8_replaceLow stateCode_lt stateCode_eq_two
   stateCode_eq_one word_eq out_free slots_of_out out_not_local not_out KeepsLocals.slots
-  KeepsSlots.trans newErr_pos)
+  KeepsSlots.trans)
 open ProverX64V3Clmul.Hints (GPowHdr inRange_off0)
 open ProverAsm.Model.Execute (maxCells Cell CellState Mem derefMode Fault)
 open ProverAsm.Model.Hints (GPow)
@@ -560,7 +560,7 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
         obtain ⟨x', eb, hpost⟩ := hq
         obtain ⟨σ'', hhd⟩ := hpost.eb_handed
         exact ⟨x', eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, h0', hnot⟩ ↦
-          .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot⟩⟩
+          .inr ⟨⟨e, rfl⟩, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot⟩⟩
     have h13' : reg st2.data .r13 = BitVec.ofNat 64 a2 := (hsv .r13 rfl).trans (k13.trans h13)
     have h15' : reg st2.data .r15 = BitVec.ofNat 64 a3 := (hsv .r15 rfl).trans (k15.trans h15)
     rcases hret with ⟨hx, rfl, hniche⟩ | ⟨⟨e, hx⟩, ⟨f, pc, hnew, h0'⟩, hfresh⟩
@@ -590,7 +590,7 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
       rw [hrsi1, hrdi1] at hpost
       obtain ⟨σ'', hhd⟩ := hpost.eb_handed
       exact ⟨s.mem, eb, hpost.ret_mono fun hm' m3 ⟨f, pc, hnew, _, h0', hnot⟩ ↦
-        ⟨rfl, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (newErr_pos hnew) rfl hhd hnot.1⟩⟩
+        ⟨rfl, ⟨f, pc, hnew, h0'⟩, H1.fresh_of_call (WalkMem.NewErrAt.pos hnew) rfl hhd hnot.1⟩⟩
     obtain ⟨rfl, ⟨f, pc, hnew, h0'⟩, hfresh⟩ := hret
     exact retErr hpl hon2 hwC hkC hpc2 (newErr_ne hnew) hnew (newErr_tag hnew h0') (by decide)
       fun st3 hpc3 hon3 kl3 hlift herr ↦ .done _ (.inr (.inl ⟨KeepsSlots.trans hks2

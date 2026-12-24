@@ -130,6 +130,7 @@ theorem MidL.of_frame (H : OpPre c) (P : LanesPre c la hk ks) (M : MidL c la hk 
         hap, hsep, hoff, hno⟩
       entry := M.entry
       own := M.own
+      ownPaged := M.ownPaged
       rowsEq := M.rowsEq
       align := M.align
       segW := segW }

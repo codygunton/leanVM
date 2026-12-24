@@ -290,7 +290,7 @@ theorem PutSt.logMiss (hpl : Placed ExecuteMem.code k) (hlm : MemLogMissSpec c.r
   intro st2 hpc2 x'' eb σ' hm' tb' hon hstep ⟨hx'', heb, hret⟩ _ hkeep hsv hfrm hs
   subst hx'' heb
   obtain ⟨hst2, hreg2⟩ := h.of_call hm1 hk hsub hcs hon hstep ⟨rfl, rfl, rfl, rfl, rfl⟩
-    hkeep hsv hfrm (fun _ hp ↦ hp.elim) hs
+    hkeep hsv hfrm (fun _ hp ↦ hp.elim) hs (by decide) (by cases hl <;> rfl)
   exact cont st2 hpc2 _ hst2 rfl hret hreg2
 
 /-- The program's word at slot `40`, from the loop's slots. -/

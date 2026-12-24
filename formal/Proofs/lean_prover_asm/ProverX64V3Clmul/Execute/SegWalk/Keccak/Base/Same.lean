@@ -39,6 +39,7 @@ theorem MidL.of_same (M : MidL c la hk ks lanes s m) (hd : m'.dmem = m.dmem)
         by rw [hd]; exact hFr, hlk, hro, by rw [hd]; exact hls, by rw [hd]; exact hbl, rest⟩
       entry := M.entry
       own := M.own
+      ownPaged := M.ownPaged
       rowsEq := M.rowsEq
       align := M.align
       segW := by rw [hd]; exact M.segW }

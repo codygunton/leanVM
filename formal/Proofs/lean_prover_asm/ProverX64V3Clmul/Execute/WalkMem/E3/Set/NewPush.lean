@@ -404,7 +404,7 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
     obtain ⟨hfr43, o', hraw, hcap', hOm, hOnw, hOfix, hOC⟩ :=
       hon.grow_ret hsl1 hal hrax (by decide) hsl3 hce3 hrdi3' hpost
     have hpost' := hpost
-    obtain ⟨_, _, hrt2, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
+    obtain ⟨_, _, hrt2, -, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
     have hsv : ∀ r : Reg64, calleeSaved r = true → reg st4.data r = reg st3.data r :=
       fun r hr ↦ hrt2.1.1 r hr
     have hk34 : Kept st3.data.dmem st4.data.dmem := hrt2.1.2
