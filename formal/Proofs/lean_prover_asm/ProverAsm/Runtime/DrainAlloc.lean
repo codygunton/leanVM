@@ -21,6 +21,12 @@ open ProverAsm.Statement (SpecOrAlloc AtAllocFailure)
 
 @[expose] public section
 
+/-- `SpecOrAlloc` is `SpecOrStopIn` at an allocation failure (by unfolding). -/
+theorem specOrAlloc_iff [Host] {entry : Int64} {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} :
+    SpecOrAlloc entry P Q ↔ SpecOrStopIn AtAllocFailure entry P Q :=
+  Iff.rfl
+
 /-- **The trampoline's contract, stopping only on an allocation failure**: `JobSpecOr` at
 an allocation failure (`AtAllocFailure`). -/
 def JobSpecAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)

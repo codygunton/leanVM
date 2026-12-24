@@ -173,7 +173,9 @@ arm). Every other stop (a panic, an abort, `handle_error`'s `CapacityOverflow` a
 proof refutes it. -/
 def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ProverAsm.Runtime.SpecOrStopIn AtAllocFailure entry P Q
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
+    ⟨m, entry⟩
 
 /-- **A contract that stops only on an allocation failure may stop** (`SpecOrStop`). -/
 theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
