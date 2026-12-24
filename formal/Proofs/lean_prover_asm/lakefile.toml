@@ -88,6 +88,7 @@ defaultTargets = [
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirPcsOpen",
   "ProverAsmWhirRecDrain",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
@@ -496,7 +497,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.DrainAlloc", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",
@@ -816,3 +817,9 @@ globs = ["ProverAsm.Bus.X64.VFold.+"]
 name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
+
+# `lean_vm_core::pcs::open`'s machine code against `PcsOpenSpec` (`ProverAsm/Whir/X64/PcsOpen*`).
+[[lean_lib]]
+name = "ProverAsmWhirPcsOpen"
+roots = []
+globs = ["ProverAsm.Whir.X64.PcsOpen.+"]

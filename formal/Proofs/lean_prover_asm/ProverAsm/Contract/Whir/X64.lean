@@ -53,6 +53,7 @@ namespace ProverAsm.Contract.Whir
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
+open ProverAsm.Statement (SpecOrAlloc)
 open ProverAsm.Model.Whir.StackOpen
 
 /-! ## Labels -/
@@ -183,12 +184,13 @@ def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m
 
 /-- `recursive_prover_with_prepared_basis`'s return: as `OpenPost`, for the model's script beside
-any program `P` that accepts along it from the sponge and the trees `cs`. -/
+any program `P` that accepts along it from the sponge and the trees `cs`; the hole kept
+(`HoleKept`). -/
 def RecPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (chunkOf : Nat → Nat) (a : RecArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    Saved m m' ∧ m'.df = false ∧ HoleKept m m' ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧
@@ -201,10 +203,11 @@ def RecPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
 
 /-- **`recursive_prover_with_prepared_basis`'s contract**, on a pool of `T` threads whose glue
 takes chunks of `chunkOf T n` of a weight of `n` entries, the dispatcher's `WORKER_ID` at `cell`, its
-block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
+block of thread-local storage at `tb` and `SCRATCH` at its `@DTPOFF` `off`. Only an allocation
+failure ends a run early (`SpecOrAlloc`, decision 14(c)). -/
 def RecSpec [Host] (rt : Runtime) (S : Nat)
     (cell tb : BitVec 64) (off : Nat) (chunkOf : Nat → Nat → Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! recursiveLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrAlloc (Kraken.label! recursiveLabel)
     (RecPre rt S σ T pool wp tb cell sc a)
     (RecPost rt S σ T pool wp cell tb sc (chunkOf T) a)
 

@@ -615,7 +615,7 @@ new capacity and block, and the function returns. -/
 theorem post_step (hp : Placed code k)
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
-    {g : Nat → BitVec 64} {st : MachineState}
+    (hmin : minCap size = 4) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
@@ -665,7 +665,7 @@ theorem post_step (hp : Placed code k)
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsG hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
+    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by rw [hmin]; exact hn,
     by show size * (g 20).toNat < 2 ^ 63; omega,
     Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
     hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
@@ -733,7 +733,8 @@ theorem post_step (hp : Placed code k)
 /-- **Every copy of `RawVec<T>::grow_one` meets `GrowOneSpecFor`**, for elements of `size ≥ 2`
 bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), the contract `Pre` of the
 `finish_grow` it calls (`fgL`) with 48 bytes less of stack, for an alignment `al` from `1` to `8`
-(`hfa`), and that the state at the call meets `Pre` (`hbr`). -/
+(`hfa`), and that the state at the call meets `Pre` (`hbr`); its smallest nonzero capacity is `4`
+(`minCap`: elements of `2` to `1024` bytes), the growth `max (2 · cap) 4` the code computes. -/
 theorem grow_one_gen {sym : Label} {al : Nat} (hp : Placed code k)
     (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
@@ -741,12 +742,13 @@ theorem grow_one_gen {sym : Label} {al : Nat} (hp : Placed code k)
     (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ))
     (hbr : ∀ σ h m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
-    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hfa : 0 < al ∧ al ≤ 8 := by decide) :
+    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hmin : minCap size = 4 := by decide +kernel)
+    (hfa : 0 < al ∧ al ≤ 8 := by decide) :
     GrowOneSpecFor sym size align rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! sym = Host.addrOf k from hp.label (j := 0) hsym]
   exact Eventually.bind (entry_step hp hE hfg hfa (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
-    post_step hp hP hpre (by omega) hsz hdvd hA
+    post_step hp hP hpre (by omega) hsz hdvd hmin hA
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**, given
 lane A's contract of the `finish_grow` it calls, for an alignment that divides `8`. -/
@@ -754,12 +756,12 @@ theorem grow_one_fg {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : FgSpec fgL rt Sf size) (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64)
-    (hdvd : align ∣ 8) (h0 : 0 < align) :
+    (hdvd : align ∣ 8) (h0 : 0 < align) (hmin : minCap size = 4 := by decide +kernel) :
     GrowOneSpecFor sym size align rt S := by
   have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd
   refine grow_one_gen (Pre := fun σ m => FgPre rt Sf size σ m ∧ (reg m .r8).toNat = align) hp hsym
     hE hP (fun σ m ⟨hm, hr⟩ => (hfg σ m hm).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, hr ▸ h3⟩) ?_ hS
-    hsz hdvd ⟨h0, ha8⟩
+    hsz hdvd hmin ⟨h0, ha8⟩
   intro σ h m hc h8 h9
   have hr8 : (reg m .r8).toNat = align := by
     rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
