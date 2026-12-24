@@ -85,6 +85,20 @@ theorem get_d0 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
+/-- **A byte the job reads, at a leaf** from such a cut whose writes are in the frame: as in
+`d0`. -/
+theorem get_d0_leaf {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} {d : MachineData} {S : SState} (hA : At2 k x.m0 fsz x.Out x.BufH A P g st)
+    (hA0 : A.rs[0]? = some (17, fsz + 8)) (hdA : A.dirty = dirtyF)
+    (hm : Match (A.envAt k g st.data) S d) (hw : writesWithin S limF = true) {p : BitVec 64}
+    (hR : SumsR x.y p) (hs : (x.d0.get? p).isSome) : d.dmem.get? p = x.d0.get? p := by
+  have h0 := region0 (k := k) hA0 hA.fixed (d := st.data)
+  rw [hm.sameOutside_within hA.wf hw p fun h ↦ ?_]
+  · exact get_d0 hx hA hA0 hdA hR hs
+  have hin := inLim_one (n := fsz + 8) h0 (fun q hq ↦ by
+    simp only [limF, List.mem_singleton] at hq; subst hq; exact ⟨rfl, by decide⟩) h
+  exact hx.J p (frame_scratch' hx hin) (.inl hR)
+
 /-- **A load of a `usize` the job reads**: its value. -/
 theorem load_d0 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out x.BufH A P g st)
