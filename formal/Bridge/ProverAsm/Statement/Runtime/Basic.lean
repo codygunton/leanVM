@@ -177,6 +177,10 @@ theorem HoleKept.of_sameOutside {m m' : MachineData} {R : BitVec 64 → Prop}
     rw [hs p fun hr => by have := hR p hr; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
     exact hn
 
+/-- Every byte of data memory of `d` outside `R` is still data memory in `d'`. -/
+def KeptOff (R : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
+  ∀ p, ¬ R p → (d.get? p).isSome → (d'.get? p).isSome
+
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for

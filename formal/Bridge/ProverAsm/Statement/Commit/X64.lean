@@ -1462,9 +1462,10 @@ appended to the proof, whose buffer stays or is regrown (`Regrown`: `realloc` ma
 `Point { low_point: z, offset: 0, value }`, its point in a fresh heap block. Memory changes only in the
 arguments' regions but the stack, the frame's slots and what code that dispatches may write; the runtime and the
 pool after it as `DispatchRt` states, the proof's old buffer the one block it may free; every byte of data memory
-stays data memory but those of the proof's old buffer when it was regrown elsewhere (`ptr ≠ buf`: the C library
-may give a freed block back to the operating system); RSP is as at the start, the live registers hold their
-values, and the hole is unmapped where it was (`HoleKept`, decision 11). -/
+stays data memory but the runtime's memory at the start and the proof's old buffer when it was regrown elsewhere
+(`KeptOff`, `ptr ≠ buf`: the C library may give a freed block, and its own pages, back to the operating system);
+RSP is as at the start, the live registers hold their values, and the hole is unmapped where it was (`HoleKept`,
+decision 11). -/
 def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches)
     (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
@@ -1473,7 +1474,7 @@ def OodPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (p
   let value := mleK (Array.ofFn (n := 2 ^ loc.logN m) fun i ↦ stack.getD i.val 0) z
   ∃ σ' ptr cap zp zcap, rspOf m' = rspOf m ∧ RegsAt loc.regs m m' ∧
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m m') ∧
-    (∀ p, ¬ (ptr ≠ buf ∧ InRange buf cap0 p) → (m.dmem.get? p).isSome → (m'.dmem.get? p).isSome) ∧
+    KeptOff (fun p ↦ σ.own p ∨ (ptr ≠ buf ∧ InRange buf cap0 p)) m.dmem m'.dmem ∧
     HoleKept m m' ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRegions [(loc.ps m, 288), (buf, cap0), (loc.claim m, stackClaimBytes)] p ∨ InRegions (loc.frame m) p) ∧
