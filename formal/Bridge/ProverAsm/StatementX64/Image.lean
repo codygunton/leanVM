@@ -6,6 +6,7 @@ public import Bridge.ProverAsm.Statement.Hints
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Tables
 public import Bridge.ProverAsm.Statement.Runtime.Tls
+public import Bridge.ProverAsm.Statement.Runtime.Libc
 
 /-!
 # The loaded image and the statics at the entries
@@ -198,7 +199,10 @@ call left it:
 - `bounded_dlog`'s `TABLE` fresh or built (`DlogBuilt`);
 - no thread panicking (`NoPanic`), and `IN_TASK` clear (the dispatcher is not inside a pool task);
 - `RandomState`'s thread-local `KEYS` (24 bytes: the keys and the state byte, any value) data memory
-  that does not wrap around.
+  that does not wrap around;
+- `hashmap_random_keys`' statics valid (`RandomStatics`: `getrandom`'s two flags `0` or `1`, `DEVICE`'s
+  `Once` word `3` or `0`): the image's bytes (both flags `1`, the word `3`) or as an earlier call left them,
+  never mid-initialization. `OS_FUNCTIONS` needs no value: that call overwrites it before reading it.
 
 `M` holds the dispatcher's thread-locals (`IN_TASK`, `WORKER_ID`, `SCRATCH`, `KEYS`), the scratches' lines, the
 pool's memory (`PoolMem`), `TABLES`' buffers (`gPowBlocks`) and `TABLE`'s blocks. Each disjunct is the state
@@ -219,7 +223,7 @@ def StaticsOk [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (
     NoPanic d ∧
     ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     Mapped d (keysCell tb) keysBytes ∧ NoWrap (keysCell tb) keysBytes ∧
-    ∀ p, TlsCells tb cell off p → M p
+    (∀ p, TlsCells tb cell off p → M p) ∧ ProverAsm.Runtime.RandomStatics d
 
 /-- **The memory of the program's statics** that a call may write, the statics holding `M`: the statics
 themselves (`proverData`'s regions: `TOPOLOGY`, `POOL`, `TABLES`, `bounded_dlog`'s `TABLE`, …) and the

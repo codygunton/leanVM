@@ -281,10 +281,10 @@ def hrkDeviceClosure : Label :=
 `OS_FUNCTIONS` needs no value: the read-failure path compares it with `hrkOsTable`, writes `hrkOsTable` if
 it differs, and reads it only after that; it is in `hrkWrites`, as that path can go on to a normal return
 (an `EINTR` retried). -/
-def RandomStatics [Kraken.Labels] (m : MachineData) : Prop :=
-  (∃ b ≤ 1, WordAt m.dmem (Kraken.label! hrkAvail).toBitVec 1 b) ∧
-    (∃ b ≤ 1, WordAt m.dmem (Kraken.label! hrkInsecure).toBitVec 1 b) ∧
-    (WordAt m.dmem (Kraken.label! hrkDevice).toBitVec 4 3 ∨ WordAt m.dmem (Kraken.label! hrkDevice).toBitVec 4 0)
+def RandomStatics [Kraken.Labels] (d : DataMem) : Prop :=
+  (∃ b ≤ 1, WordAt d (Kraken.label! hrkAvail).toBitVec 1 b) ∧
+    (∃ b ≤ 1, WordAt d (Kraken.label! hrkInsecure).toBitVec 1 b) ∧
+    (WordAt d (Kraken.label! hrkDevice).toBitVec 4 3 ∨ WordAt d (Kraken.label! hrkDevice).toBitVec 4 0)
 
 /-- The bytes `hashmap_random_keys` and its callees read or write besides the stack and the runtime's
 memory: what it writes (`hrkWrites`: the three statics, `DEVICE`'s full 8 bytes among them, and
@@ -299,10 +299,11 @@ valid (`RandomStatics`); the `call_mut` word of `hrkDeviceVtable` holding `hrkDe
 `hrkOsTable` at `16` holding `is_interrupted`; the GOT slot of each of `hrkLibcSyms` holding the function
 the loader binds; and the regions `hrkRegions` pairwise apart, none wrapping, none on the stack or the
 runtime's memory. Facts of the initial image, the loader and the earlier calls, not of the kernel. At a
-NEXT call: `RandomStatics` from the last call's `HrkPost`; the read-only words are not in `hrkWrites` and
+NEXT call: `RandomStatics` from the last call's `HrkPost`, carried between calls by `StaticsOk` (the image's
+bytes at the start, `randomStatics_of_fresh`, or as an earlier return left them); the read-only words are not in `hrkWrites` and
 apart from it, so the last call kept them; the stack and ownership clauses are the next caller's. -/
 def RandomInit [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
-  RandomStatics m ∧
+  RandomStatics m.dmem ∧
     WordAt m.dmem ((Kraken.label! hrkDeviceVtable).toBitVec + 32#64) 8
       (Kraken.label! hrkDeviceClosure).toBitVec.toNat ∧
     WordAt m.dmem ((Kraken.label! hrkOsTable).toBitVec + 16#64) 8 (Kraken.label! hrkIsInterrupted).toBitVec.toNat ∧
@@ -329,7 +330,7 @@ def AtHrkStop [Kraken.Labels] (st : MachineState) : Prop :=
 (`HoleKept`), the direction flag clear. RAX and RDX are any two words. -/
 def HrkPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   (∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ hrkWrites, InRange r.1 r.2 p) m m' ∧
-    NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ RandomStatics m') ∧ m'.df = false
+    NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ RandomStatics m'.dmem) ∧ m'.df = false
 
 /-- **`hashmap_random_keys`'s contract** (ASSUMED, a conjunct of `RuntimeOk`): with the runtime's
 precondition, `hrkWrites` mapped, off the call's stack and none of the runtime's memory (`HrkStatics`), and
