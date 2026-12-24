@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.X64.OutFrame
 public meta import ProverAsm.Runtime.X64.OutFrame
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow

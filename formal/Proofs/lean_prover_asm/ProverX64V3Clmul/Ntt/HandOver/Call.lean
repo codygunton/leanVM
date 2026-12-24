@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Ntt.HandOver.Env
 public import ProverX64V3Clmul.Calib.Run
 

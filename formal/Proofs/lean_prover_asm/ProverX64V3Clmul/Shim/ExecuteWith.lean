@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.ExecuteWithCuts
 public meta import ProverX64V3Clmul.Shim.ExecuteWithCuts
 public import ProverX64V3Clmul.Shim.CpuProve

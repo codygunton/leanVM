@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.Callees.ExtendLimbs.Four
 public meta import ProverX64V3Clmul.Shim.Start.Callees.ExtendLimbs.Cuts
 public import ProverAsm.Heavy

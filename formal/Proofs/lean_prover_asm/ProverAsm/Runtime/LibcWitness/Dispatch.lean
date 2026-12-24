@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
 public import ProverAsm.Runtime.Mono

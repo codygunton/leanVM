@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.FinishGrow

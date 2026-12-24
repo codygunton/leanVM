@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Runtime.X64.GrowOneCopies
 public import Bridge.ProverX64V3Clmul.Code.Prove.IsaOp

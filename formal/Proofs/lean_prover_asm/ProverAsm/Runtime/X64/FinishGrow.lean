@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd

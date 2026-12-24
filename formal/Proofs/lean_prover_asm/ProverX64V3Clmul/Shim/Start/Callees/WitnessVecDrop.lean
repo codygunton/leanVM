@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.Callees.WitnessVecExec
 public import ProverX64V3Clmul.Shim.Start.Callees.RHintDrop
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec

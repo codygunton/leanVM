@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Drop.Hints.Elem
 import all Init.Data.Nat.Power2.Basic
 
