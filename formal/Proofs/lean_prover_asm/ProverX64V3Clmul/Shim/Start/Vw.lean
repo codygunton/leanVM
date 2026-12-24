@@ -123,6 +123,8 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
         ¬ InLim (A.envAt c.k g s.data) lim a → d2.dmem.get? a = s.data.dmem.get? a) →
       (∀ b ∈ todo, ∀ j < b.2,
         d2.dmem.get? (b.1 + BitVec.ofNat 64 j) = s.data.dmem.get? (b.1 + BitVec.ofNat 64 j)) →
+      (∀ a, c.Held a → ¬ InFrame c a → ¬ InLim (A.envAt c.k g s.data) lim a →
+        d2.dmem.get? a = s.data.dmem.get? a) →
       VwOut al size (reg s1.data .rsi) d2.dmem (c.base + BitVec.ofNat 64 24) new →
       P' (gC σs res resM (A.envAt c.k g s.data) d2) d2) :
     Eventually (step1 Host.exe)
@@ -165,11 +167,14 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
   · exact (held_inFrame h (hWF _ hwj)).not_fresh ((ht.2 b hbm).2.1 j hj)
   have hbase := base_call h hn ht hlv hin hk1 hrsp hpost hdf2 hW (fun _ h ↦ h.elim) hown hlive hnd hnew
     (hhole1.trans hhole2) hag1
-  refine hP s2.data new hbase (fun a ha hno hnl ↦ ?_) (fun b hbm j hj ↦ ?_) (by rw [← hrdi]; exact hout)
+  refine hP s2.data new hbase (fun a ha hno hnl ↦ ?_) (fun b hbm j hj ↦ ?_)
+    (fun a ha hnf hnl ↦ ?_) (by rw [← hrdi]; exact hout)
   · rw [call_frame h hn hk1 hrsp hpost ha (by rw [hrdi]; exact hno)]
     exact hsame a hnl
   · rw [call_block h hn ht hrsp hpost hW hbm (fun _ _ h ↦ h) j hj]
     exact hsame _ (hlimT b hbm j hj)
+  · rw [call_keep hn hk1 hrsp hpost ha.not_fresh ha.2.2.1 fun hw ↦ hnf (hWF a hw)]
+    exact hsame a hnl
 
 end
 

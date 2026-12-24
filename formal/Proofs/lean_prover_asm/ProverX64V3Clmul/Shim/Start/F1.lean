@@ -243,7 +243,7 @@ theorem tw_vw_leaf (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
     rw [hb6]
     exact rec_held h (by omega) hj
   refine vw_call h (by decide) hvw rfl rfl rfl hA hF.base hheld hm hpc hw (by decide +kernel)
-    hrsp0 hrdi0 rfl hok (by decide) rfl rfl hcv fun d2 new hb2 hfr hblk hout ↦ ?_
+    hrsp0 hrdi0 rfl hok (by decide) rfl rfl hcv fun d2 new hb2 hfr hblk _ hout ↦ ?_
   have hsv : ∀ j, j ≠ 69 → j ≠ 70 → j ≠ 71 →
       gC σs [] vwM (tw.envAt c.k g s.data) d2 j = (sv σs j).eval (tw.envAt c.k g s.data) :=
     fun j h1 h2 h3 ↦ gC_sv rfl (by simp [vwM, h1.symm, h2.symm, h3.symm])
