@@ -40,7 +40,7 @@ theorem w32_ones [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
 /-- An `RHint`'s tag is below `16`. -/
 theorem RHintAt.tag_lt {d : DataMem} {a : BitVec 64} {x : RHint} (h : RHintAt d a x) :
     DecodeOp.u32At d a 0 < 16 := by
-  cases x <;> simp only [RHintAt] at h <;> rw [h.1] <;> decide
+  cases x <;> simp only [RHintAt] at h <;> omega
 
 /-- **What an `RHint`'s drop frees** is its blocks' addresses. -/
 theorem rhintFree_eq (d : DataMem) (e : BitVec 64) :
@@ -55,20 +55,16 @@ theorem rhintFree_eq (d : DataMem) (e : BitVec 64) :
     unfold vecBlock vecFree ptrOf
     rw [ho 0, ho 1, Nat.zero_add, Nat.add_comm 1 k]
     split <;> rfl
-  rw [Drop.Hints.rhintBlocks_eq, ← u32_zero]
+  -- One case per arm of `rhintFree`'s match, by `split` (rule 36: no `rfl` on the match at a
+  -- literal tag).
   unfold rhintFree
-  generalize DecodeOp.u32At d e 0 = w
-  rcases (show w = 4 ∨ w = 6 ∨ w = 7 ∨ w = 15 ∨ (w ≠ 4 ∧ w ≠ 6 ∧ w ≠ 7 ∧ w ≠ 15) by omega) with
-    rfl | rfl | rfl | rfl | ⟨h4, h6, h7, h15⟩
-  · show (vecBlock 4 (fieldOf d e 2) (fieldOf d e 3)).map (·.1) = vecFree d (e + 16#64)
-    exact hv 4 _ 2 h16
-  · show (vecBlock 1 (fieldOf d e 2) (fieldOf d e 3)).map (·.1) = vecFree d (e + 16#64)
-    exact hv 1 _ 2 h16
-  · show (vecBlock 1 (fieldOf d e 2) (fieldOf d e 3)).map (·.1) = vecFree d (e + 16#64)
-    exact hv 1 _ 2 h16
-  · show (vecBlock 1 (fieldOf d e 1) (fieldOf d e 2)).map (·.1) = vecFree d (e + 8#64)
-    exact hv 1 _ 1 h8
-  · simp only [h15, h4, show ¬ (w = 6 ∨ w = 7) by omega, ↓reduceIte, List.map_nil]
+  split
+  · next hx => rw [rhintBlocks_alloc hx]; exact hv 4 _ 2 h16
+  · next hx => rw [rhintBlocks_name (.inl hx)]; exact hv 1 _ 2 h16
+  · next hx => rw [rhintBlocks_name (.inr hx)]; exact hv 1 _ 2 h16
+  · next hx => rw [rhintBlocks_print hx]; exact hv 1 _ 1 h8
+  · rw [Drop.Hints.rhintBlocks_eq, ← u32_zero]
+    split_ifs <;> simp_all
 
 /-- **What a `Vec<RHint>`'s drop frees**: its blocks' addresses (`listBlocks`), at the header's
 words. -/
