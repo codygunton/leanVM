@@ -5,8 +5,9 @@ public import ProverAsm.Layout.X64.Build.WalkFast
 /-!
 # `split_stack` (S2), its placements: the single cuts' walk checks
 
-Each cut's walk ends, its every leaf an edge (`leafOkB`); the windows' loops' and the placement loop's are
-`S2BWalksV`'s.
+Each cut's walk ends, its every leaf an edge (`leafOkB`). This module does not check the walks from `c941` (the
+windows' loops) and `cW` (the placement loop): the kernel's check of either does not fit in 14 GiB.
+`prover-fv/a-buildD3` cuts these loops by turn and checks them by the kernel.
 
 Each walk is its own declaration (`sym_walk`), its leaves checked by the kernel in the fast form (`walkOkB_of_F`).
 -/
