@@ -463,6 +463,22 @@ theorem fullPos_eq {r d : DataMem} (hag : Agrees r d) {ctrl mask : Nat}
     exact List.filter_congr fun i hi ↦ by
       rw [hb i (by simp only [List.mem_range] at hi; omega)]
 
+/-- A sub-range of `k > 0` bytes at offset `o` of `n` bytes that do not wrap does not wrap. -/
+theorem noWrap_sub {a : BitVec 64} {n o k : Nat} (h : NoWrap a n) (hk0 : 0 < k) (hk : o + k ≤ n) :
+    NoWrap (a + BitVec.ofNat 64 o) k := by
+  unfold NoWrap at h ⊢
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+  have hx := a.isLt
+  generalize a.toNat = x at h hx ⊢
+  generalize 2 ^ 64 = N at h hx ⊢
+  have ho : o < N := by omega
+  rw [Nat.mod_eq_of_lt ho, Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- No bytes do not wrap. -/
+theorem noWrap_zero (a : BitVec 64) : NoWrap a 0 := by
+  unfold NoWrap; rw [Nat.add_zero]; exact Nat.le_of_lt a.isLt
+
 /-- The word of `n` bytes at offset `o` of the bytes `bs` at `a`. -/
 theorem slot_word {d : DataMem} {a : BitVec 64} {bs : List UInt8} (hbs : BytesAt d a bs) {o n : Nat}
     (h : o + n ≤ bs.length) : WordAt d (a + BitVec.ofNat 64 o) n (bsWord bs o n) := by
@@ -538,6 +554,36 @@ theorem hintMapIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
 
 /-! ## The program -/
 
+/-- **The program's sites** with no function ranges nor source lines (`fn_ranges`' and
+`src_lines`' lengths `0`, at `40` and `64`): `SitesAt`. -/
+theorem sitesAt_of {d : DataMem} {a : BitVec 64} {bs : List UInt8}
+    (W : ∀ o n, o + n ≤ 216 → WordAt d (a + BitVec.ofNat 64 o) n (bsWord bs o n))
+    (h40 : bsWord bs 40 8 = 0) (h64 : bsWord bs 64 8 = 0) (hnwa : NoWrap a 216) :
+    ProverX64V3Clmul.Execute.SegWalk.SitesAt d a := by
+  have h32 := W 32 8 (by omega)
+  have h40' := W 40 8 (by omega)
+  have h56 := W 56 8 (by omega)
+  have h64' := W 64 8 (by omega)
+  rw [h40] at h40'
+  rw [h64] at h64'
+  refine ⟨bsWord bs 32 8, 0, bsWord bs 56 8, 0, h32, h40', h56, h64', (W 32 40 (by omega)).1,
+    noWrap_sub hnwa (by omega) (by omega), fun i hi ↦ absurd hi (by omega), noWrap_zero _,
+    fun i hi ↦ absurd hi (by omega), noWrap_zero _, fun i hi ↦ absurd hi (by omega)⟩
+
+/-- **The bytes the program's sites occupy**, with no function ranges nor source lines: the 40
+bytes from `32` of the 216 at `a`. -/
+theorem sitesFoot_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} {P : BitVec 64 → Prop}
+    (W : ∀ o n, o + n ≤ 216 → WordAt d (a + BitVec.ofNat 64 o) n (bsWord bs o n))
+    (h40 : bsWord bs 40 8 = 0) (h64 : bsWord bs 64 8 = 0) :
+    ∀ q, ProverX64V3Clmul.Execute.SegWalk.sitesFoot d a q → InRange a 216 q ∨ P q := by
+  rintro q (⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, -, hfl, -, hll, hq⟩)
+  · have := slot_reads (a := a) (P := P) (o := 32) (n := 40) (by omega) j hj
+    rwa [add_ofNat_add] at this ⊢
+  · have hfl0 : fl = 0 := hfl.2.symm.trans ((W 40 8 (by omega)).2.trans h40)
+    have hll0 : ll = 0 := hll.2.symm.trans ((W 64 8 (by omega)).2.trans h64)
+    subst hfl0 hll0
+    rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
+
 /-- **A `Program` as `shimRepr` lays it out** (`ProgLayout` through the restriction to its blocks
 `bl`, its 216 bytes `bs` at `a`), none of them wrapping, **is one `execute_once` reads**
 (`ProgramIn`), on its 216 bytes and its blocks. -/
@@ -563,25 +609,9 @@ theorem programIn_of {d : DataMem} {a : BitVec 64} {bs : List UInt8}
       rw [add_zero'] at this; exact this
     exact vecIn_of_body hR h0 (W 8 8 (by omega)) (hplen ▸ W 16 8 (by omega)) hr0 hvb
       (fun b hb ↦ hsub b (List.mem_append_left _ hb)) fun j hj hmj _ hop ↦ opIn_of hag hmj hop
-  · refine ⟨bsWord bs 32 8, 0, bsWord bs 56 8, 0, W 32 8 (by omega), h40 ▸ W 40 8 (by omega),
-      W 56 8 (by omega), h64 ▸ W 64 8 (by omega), (W 32 40 (by omega)).1, ?_,
-      fun i hi ↦ by omega, ?_, fun i hi ↦ by omega, ?_, fun i hi ↦ by omega⟩
-    · unfold NoWrap at hnwa ⊢
-      rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by simp; omega)]
-      simp
-      omega
-    · unfold NoWrap; simp only [Nat.mul_zero, Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
-    · unfold NoWrap; simp only [Nat.mul_zero, Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
-  · rintro q (⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, -, hfl, -, hll, hq⟩)
-    · left
-      unfold InRange
-      rw [show (32#64 : BitVec 64) = BitVec.ofNat 64 32 from rfl, add_ofNat_add,
-        toNat_add_ofNat_sub a (by omega)]
-      omega
-    · have hfl0 : fl = 0 := hfl.2.symm.trans ((W 40 8 (by omega)).2.trans h40)
-      have hll0 : ll = 0 := hll.2.symm.trans ((W 64 8 (by omega)).2.trans h64)
-      subst hfl0 hll0
-      rcases hq with ⟨j, hj, -⟩ | ⟨j, hj, -⟩ | ⟨i, hi, -⟩ <;> omega
+  · exact sitesAt_of W h40 h64 hnwa
+  · exact sitesFoot_of W h40 h64
+
 
 /-! ## The witness element -/
 
