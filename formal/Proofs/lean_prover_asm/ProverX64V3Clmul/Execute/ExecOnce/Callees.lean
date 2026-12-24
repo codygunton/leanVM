@@ -104,13 +104,14 @@ def strPools : List (Label × List UInt8) := [(".LCPI273_0", List.replicate 16 H
 `(&str, u32)` hashed by `Fold` over the name's bytes, the keys' bytes in a region `R` the copy
 neither writes nor hands back (`strRehashExtra`): it copies each entry's 24 bytes as they are, so
 the keys still name their bytes in `R`; `HashTable.RehashSpecFor`'s pre and post with an
-allocation failure's entry its only stop. -/
+allocation failure's entry its only stop, the hole left alone (`HoleKept`). -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (R : BitVec 64 → Prop) σ ctrl (t : HashTable.RawTable String Nat) mp,
     ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! strRehashLabel)
       (HashTable.TablePre 24 (strEntryIn R) strFoldHash strPools
         (strRehashExtra R σ S ctrl t.mask) rt S σ ctrl t mp)
-      (HashTable.TablePost 24 (strEntryIn R) strFoldHash 1 rt S σ ctrl t mp)
+      (fun m m' ↦ HashTable.TablePost 24 (strEntryIn R) strFoldHash 1 rt S σ ctrl t mp m m' ∧
+        HoleKept m m')
 
 /-! ## `Plan::new::{closure#0}` -/
 
