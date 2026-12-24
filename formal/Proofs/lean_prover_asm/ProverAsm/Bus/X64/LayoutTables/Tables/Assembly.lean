@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Exit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Phase1
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgLoop
+public import ProverAsm.Bus.X64.LayoutTables.Tables.B.SlotLoop
 public import ProverAsm.Bus.X64.LayoutTables.Tables.C.Table
 public import ProverAsm.Bus.X64.LayoutTables.Tables.E.Table
 public import ProverAsm.Bus.X64.LayoutTables.Tables.F.Phase
@@ -29,8 +30,8 @@ public import ProverAsm.Heavy
 /-!
 # `tables` from its entry to the return
 
-`toBEnd` runs phase A (`phaseA`, from the entry to `bA`) and phase B (`phaseB1`, `bBC_step` and `msgLoop`, from `bA`
-to the value slots' loop head `slotH 0`, then `PhaseBRest`, from `slotH 0` to `bEnd`). `fromBEnd` runs phases C to H
+`toBEnd` runs phase A (`phaseA`, from the entry to `bA`) and phase B (`phaseB1`, `bBC_step`, `msgLoop` and
+`slotLoop`, from `bA` to the output loop's head `kH 0`, then `PhaseBRest`, from `kH 0` to `bEnd`). `fromBEnd` runs phases C to H
 in order: from `bEnd` (KECCAK's columns split, its `Flushes` at the frame's 88) to the return with `TablesPost`, or a
 stop entry. `tables_spec` is `TablesSpec` from the two, with `PhaseBRest` as a hypothesis. It builds the contracts
 of the callees with a proof from their code placed: `keccak_f`, `flushes_arith`, `named`, `col`, `state_derived`,
@@ -51,7 +52,7 @@ set_option Elab.async false
 
 section
 variable [Host] {k : Nat} {rt : Runtime}
-  {S Sr Sn Sc Sp Sa Sl Sd Sb Sm Sk Sx Sq Sz Sy Sf Sg So : Nat} {σ0 : RtState} {m0 : MachineData}
+  {S Sr Sn Sc Sp Sa Sl Sd Sb Sm Sk Sx Sq Sz Sy Sf Sg So Sv : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **From phase B's exit to the return**: phases C to H, from `bEnd` to the return or a stop entry. -/
 theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr)
@@ -86,12 +87,12 @@ theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
   exact phaseG hp hnamed hSn hc9 hc5 hSc hmal hfree hset hSr hdrop hSg hprod hSp hadd hSa hcol hSl hsd hSd hbc hSb hmc
     hSm hcl hSk hcc hSx hpair hSq hpre hA
 
-/-- **The rest of phase B**: from the value slots' loop head `slotH 0` (`msgLoop`'s exit, the thirteen message cells
-written), in a state with `TablesPre`, the run reaches phase B's exit `bEnd` (KECCAK's columns split, its `Flushes`
-at the frame's 88) or a stop entry. -/
+/-- **The rest of phase B**: from the output loop's head `kH 0` (`slotLoop`'s exit, the message and value slot
+cells written), in a state with `TablesPre`, the run reaches phase B's exit `bEnd` (KECCAK's columns split, its
+`Flushes` at the frame's 88) or a stop entry. -/
 def PhaseBRest (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ0 m0 (g : Nat → BitVec 64) (st : MachineState), TablesPre rt S σ0 m0 →
-    AtT k S σ0 m0 (slotH 0) (GFacts rt σ0 m0 12 (rBM 13) []) g st →
+    AtT k S σ0 m0 (kH 0) (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g st →
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st
 
@@ -103,7 +104,8 @@ theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec
     (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeSpec rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hlimb : KeccakLimbSpec rt So)
     (hSo : keccakLimbStack So + 2064 ≤ S) (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemorySpec rt Sy)
-    (hSy : memoryStack Sy 1 + 2064 ≤ S) (hB : PhaseBRest k rt S) (hpre : TablesPre rt S σ0 m0) :
+    (hSy : memoryStack Sy 1 + 2064 ≤ S) (hvc : ValueColumnSpec Sv) (hSv : Sv + 2064 ≤ S) (hfree : FreeSpec rt Sr)
+    (hB : PhaseBRest k rt S) (hpre : TablesPre rt S σ0 m0) :
     Eventually (step1 Host.exe)
       (fun st => AtStop st ∨ ∃ g, AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 2064 ≤ S := by omega
@@ -115,6 +117,10 @@ theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec
   · exact .done _ (.inl h)
   refine Eventually.bind (bBC_step hp hpre hS hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (msgLoop hp hlimb hSo hmal hSr hprod hSp hmem hSy hdrop hSg hpre hA) fun st h => ?_
+  obtain h | ⟨g, hA⟩ := h
+  · exact .done _ (.inl h)
+  refine Eventually.bind (slotLoop hp hvc hSv hmal hSr hfree hSr hprod hSp hmem hSy hdrop hSg hpre hA)
+    fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inl h)
   exact hB σ0 m0 g st hpre hA
@@ -141,8 +147,8 @@ theorem tables_stacks {Sr S : Nat} (h : flushesArithStack Sr + 2064 ≤ S) :
 
 /-- **`tables` meets `TablesSpec`**, given the rest of phase B (`PhaseBRest`), the code of `tables` and of its callees
 placed, and the contracts not proved here: the runtime's (`malloc`, `free`, `memset`, `memcpy`, `memmove`, `reserve`
-and `grow_one`), `format_inner`'s, `columns_hint`'s, `layout_limb`'s, and the `cols`, `bytecode`, `memory_cols` and
-`memory` methods'. Every callee with a contract proved here runs within `Sr` bytes of stack plus its own frames;
+and `grow_one`), `format_inner`'s, `columns_hint`'s, `layout_limb`'s, `value_column`'s, and the `cols`, `bytecode`,
+`memory_cols` and `memory` methods'. Every callee with a contract proved here runs within `Sr` bytes of stack plus its own frames;
 `flushes_arith`'s stack for `Sr` is within `S - 2064`. -/
 theorem tables_spec (hp : Placed code k) (hB : PhaseBRest k rt S)
     (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr)
@@ -169,7 +175,7 @@ theorem tables_spec (hp : Placed code k) (hB : PhaseBRest k rt S)
     (hpx : Placed ProverX64V3Clmul.Verifier.LayoutFormSpecExtend.code kx)
     (hSk' : verifierKeccakFStack + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hlimb : KeccakLimbSpec rt So)
-    (hSo : keccakLimbStack So + 2064 ≤ S)
+    (hSo : keccakLimbStack So + 2064 ≤ S) (hvc : ValueColumnSpec Sv) (hSv : Sv + 2064 ≤ S)
     (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hc4 : ColsSpec 4 Sc) (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
     (hScA : Sc + 688 ≤ flushesArithStack Sr) (hbc : BytecodeSpec rt Sr) (hmc : MemoryColsSpec rt Sr)
     (hmem : MemorySpec rt Sr) :
@@ -195,7 +201,7 @@ theorem tables_spec (hp : Placed code k) (hB : PhaseBRest k rt S)
   intro σ0 m0 hpre
   rw [show Kraken.label! tablesLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl, Nat.add_zero]
   refine Eventually.bind (toBEnd hp hmal hcpy hS0 hdrop hS80 hfmt hSf hhint hSh hc4 hSc hcol hS64 hsd hS128 hbc hSb
-    hlimb hSo hprod hS144 hmem hSy1 hB hpre) fun st h => ?_
+    hlimb hSo hprod hS144 hmem hSy1 hvc hSv hfree hB hpre) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   exact fromBEnd hp hmal hfree hset hS0 hdrop hS80 (verifierKeccakF_spec hpk) hSk' hnamed hSn hfa hS hc9 hc5 hc4 hc3
