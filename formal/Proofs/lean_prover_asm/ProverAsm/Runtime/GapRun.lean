@@ -1,0 +1,122 @@
+module
+
+public import Elf.X64.Sym
+public import Elf.X64.Sym.Bytes
+public import ProverX64V3Clmul.KeccakGkr.Frame
+import all Kraken.X64.Semantics
+import all Kraken.X64.OmniSemantics
+
+/-!
+# Runs that never return, for the contract checks (untrusted)
+
+What the countermodels of the runtime's old contracts (`OncePreGap`, …) share. `meet`: two
+inevitable sets meet on every run; `never`: `False` is never inevitable (every step has a
+successor); `eventually_stuck`: at an address where no directive starts the machine stays, so what is
+inevitable there holds already. With a walk to such an address and a return that would have to be
+there too at another RSP, a contract's return is never reached.
+-/
+
+namespace ProverAsm.Runtime.Gap
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
+open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
+
+public section
+
+/-! ## Runs that cannot end -/
+
+theorem all_and {post post' : MachineState → Prop} (e : Kraken.Effects MachineData) :
+    e.All post → e.All post' → e.All (fun x ↦ post x ∧ post' x) := by
+  induction e with
+  | done a => exact fun h h' ↦ ⟨h, h'⟩
+  | @undefined α _ ret ih => exact fun h h' v ↦ ih v (h v) (h' v)
+  | require_read_access _ ok ih => exact fun h h' ↦ ih () h h'
+  | require_write_access _ ok ih => exact fun h h' ↦ ih () h h'
+  | require_exec_access _ ok ih => exact fun h h' ↦ ih () h h'
+  | _ => intro h; exact (h : False).elim
+
+theorem all_exists {post : MachineState → Prop} (e : Kraken.Effects MachineData) :
+    e.All post → ∃ x, post x := by
+  induction e with
+  | done a => exact fun h ↦ ⟨a, h⟩
+  | @undefined α _ ret ih => exact fun h ↦ ih (Kraken.NondetSupportingType.from_hash 0) (h _)
+  | require_read_access _ ok ih => exact fun h ↦ ih () h
+  | require_write_access _ ok ih => exact fun h ↦ ih () h
+  | require_exec_access _ ok ih => exact fun h ↦ ih () h
+  | _ => intro h; exact (h : False).elim
+
+section
+variable [Host]
+
+/-- Two postconditions of one step hold together. -/
+theorem step1_and {s : MachineState} {A B : MachineState → Prop} (h : step1 Host.exe s A)
+    (h' : step1 Host.exe s B) : step1 Host.exe s (fun x ↦ A x ∧ B x) :=
+  all_and _ h h'
+
+/-- A step has a successor. -/
+theorem step1_exists {s : MachineState} {A : MachineState → Prop} (h : step1 Host.exe s A) :
+    ∃ x, A x :=
+  all_exists _ h
+
+/-- **Two inevitable sets meet**: on every run one of them is reached first, the other still
+inevitable from there. -/
+theorem meet {P Q : MachineState → Prop} {s : MachineState}
+    (hP : Eventually (step1 Host.exe) P s) (hQ : Eventually (step1 Host.exe) Q s) :
+    Eventually (step1 Host.exe)
+      (fun t ↦ (P t ∧ Eventually (step1 Host.exe) Q t) ∨ (Q t ∧ Eventually (step1 Host.exe) P t)) s := by
+  induction hP with
+  | done s hs => exact .done _ (.inl ⟨hs, hQ⟩)
+  | step s mid hs hmid ih =>
+    cases hQ with
+    | done _ hq => exact .done _ (.inr ⟨hq, .step s mid hs hmid⟩)
+    | step _ mid' hs' hmid' =>
+      exact .step s _ (step1_and hs hs') fun x hx ↦ ih x hx.1 (hmid' x hx.2)
+
+/-- Nothing is inevitable that never holds: every step has a successor. -/
+theorem never {s : MachineState} (h : Eventually (step1 Host.exe) (fun _ ↦ False) s) : False := by
+  induction h with
+  | done _ h => exact h
+  | step _ mid hs _ ih =>
+    obtain ⟨x, hx⟩ := step1_exists hs
+    exact ih x hx
+
+/-- At an address where no directive starts, a step leaves the state as it is. -/
+theorem step1_stuck {s : MachineState} {A : MachineState → Prop}
+    (hna : Host.exe.directivesAtAddress s.pc = []) (h : step1 Host.exe s A) : A s := by
+  unfold step1 Executable.step at h
+  simp only [hna, Directives.interp] at h
+  exact h
+
+/-- At an address where no directive starts, what is inevitable holds already. -/
+theorem eventually_stuck {X : MachineState → Prop} {s : MachineState}
+    (hna : Host.exe.directivesAtAddress s.pc = []) (h : Eventually (step1 Host.exe) X s) : X s := by
+  induction h with
+  | done _ h => exact h
+  | step s mid hs _ ih => exact ih s (step1_stuck hna hs) hna
+
+end
+
+/-- A store of 8 bytes leaves the bytes outside them. -/
+theorem get?_storeInt_out {d : DataMem} {A p : BitVec 64} {v : Int} (h : ¬ InRange A 8 p) :
+    (Mem.storeInt d A 8 v).get? p = d.get? p := by
+  rw [get?_storeInt _ _ _ 8 _ (by decide)]
+  split
+  · exact absurd ‹_› h
+  · rfl
+
+/-- Two ranges, the first nonempty and the second of 8 bytes, apart when no byte of the second is in
+the first. -/
+theorem apart_of_no_byte {b g : BitVec 64} {n : Nat} (hn : 0 < n) (hb : b.toNat + n ≤ 2 ^ 64)
+    (h : ∀ i < 8, ¬ InRange b n (g + BitVec.ofNat 64 i)) : Apart b n g 8 := by
+  unfold Apart
+  refine Classical.byContradiction fun hc ↦ ?_
+  by_cases hle : b.toNat ≤ g.toNat
+  · refine h 0 (by omega) ?_
+    rw [inRange_iff hb, BitVec.add_zero]; omega
+  · have := b.isLt
+    refine h (b.toNat - g.toNat) (by omega) ?_
+    rw [inRange_iff hb, toNat_add_of_lt (by omega)]; omega
+
+end
+
+end ProverAsm.Runtime.Gap
