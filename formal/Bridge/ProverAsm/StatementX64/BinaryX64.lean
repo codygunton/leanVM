@@ -162,8 +162,8 @@ at the accepted layout `lay`, judged against that same ELF and layout. Each of `
 (every external reference, the stop entries and the labels that appear only in premises included) is
 either CHECKED (defined by `lay`'s sections, at the ELF's address) or an EXTENSION label of `X`, bound by
 its class:
-- the ELF defines it (`x64ExtTargets`, lane A: its one `.symtab` address, link-time coordinates, so the one
-  load bias of the PIE moves it with the checked sections): `X` puts it exactly there, below `2^63` (no
+- the ELF defines it (`x64ExtTargets elfBytes l`, lane A: its one `.symtab` address, link-time coordinates, so
+  the one load bias of the PIE moves it with the checked sections): `X` puts it exactly there, below `2^63` (no
   truncation by `Int64.ofNat`), and the checked edges to it are verified (`x64ExtEdgesOk`: call, jump and
   conditional-jump targets; RIP-relative data operands remain an unverified class);
 - the ELF does not define it: a runtime symbol, a stop entry the ELF imports, or a model-only label. This arm
@@ -186,10 +186,10 @@ def LinkedRuntimeInstance (elfBytes : ByteArray) (lay : X64ElfLayout) (X : List 
   x64GotEvidenceOk proverX64ElfSpec elfBytes lay = true ∧
   (∀ l ∈ proverLinkedExtLabels, l ∈ proverCheckedLabels lay ∨ l ∈ extensionLabels X) ∧
   (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X → ∀ a,
-    x64ExtTargets proverX64ElfSpec elfBytes lay l = some a →
+    x64ExtTargets elfBytes l = some a →
       a < 2 ^ 63 ∧ Kraken.Labels.label? l = some (Int64.ofNat a)) ∧
   (∀ l ∈ proverLinkedExtLabels, l ∈ extensionLabels X →
-    x64ExtTargets proverX64ElfSpec elfBytes lay l = none →
+    x64ExtTargets elfBytes l = none →
       l ∈ ProverAsm.Runtime.runtimeSyms ∨ l ∈ proverImportedStops ∨ l ∈ proverModelOnlyLabels) ∧
   StopsApart (lay.sortedSectionsExt proverX64ElfSpec X)
 
