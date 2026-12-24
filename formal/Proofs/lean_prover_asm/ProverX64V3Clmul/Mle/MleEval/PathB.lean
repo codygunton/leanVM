@@ -233,14 +233,14 @@ theorem pathB (hp : Placed code k)
   have F0c : Frame rt σ σ (scratch m0 S) (fun _ ↦ False) m0 mc :=
     frame_writes (d := 160) (n := 160) ⟨⟨hS0, hR8, hsmap⟩, hinv, hlv, hsown, hgot, hgoff⟩ hkc hsc le_rfl
       (by omega)
-  have hprec : RtPre rt Sc σ mc ∧ mc.df = false :=
+  have hrdic : (reg mc .rdi).toNat = 24 * n := by
+    rw [hregc _ _ hdiB, h24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hprec : RtPre rt Sc σ mc ∧ 0 < (reg mc .rdi).toNat ∧ mc.df = false :=
     ⟨EqTab.RtPre.of_frame_below (d := 160) ⟨⟨hS0, hR8, hsmap⟩, hinv, hlv, hsown, hgot, hgoff⟩ F0c hrspc
-      (by omega) fun _ h ↦ h.elim, hm1.df.trans (H.df.trans hdf0)⟩
+      (by omega) fun _ h ↦ h.elim, by rw [hrdic]; omega, hm1.df.trans (H.df.trans hdf0)⟩
   refine call_leaf hpc1 (hmal σ) hprec fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   obtain ⟨⟨σ1, hal⟩, hdf2⟩ := hpost2
   set m2 := st2.data with hm2def
-  have hrdic : (reg mc .rdi).toNat = 24 * n := by
-    rw [hregc _ _ hdiB, h24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   rw [hrdic] at hal
   have Fmal : Frame rt σ σ1 (scratch mc Sc) (fun _ ↦ False) mc m2 := Frame.of_post hal.1
   have hsvc := hal.1.1
@@ -368,7 +368,7 @@ theorem pathB (hp : Placed code k)
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
       beq_eq_false_iff_ne] at hc
     exact hc
-  obtain ⟨-, hh, -, hlive1⟩ := hal.2.resolve_left fun h ↦ hbuf0 h.1
+  obtain ⟨-, hh, -, hlive1⟩ := hal.2.1.resolve_left fun h ↦ hbuf0 h.1
   set m1 := st3.data with hm1def
   have hd12 : m1.dmem = m2.dmem := hm3.dmem_eq_ro hwf2 hmB2
   have hreg3 : ∀ r v, wB2.S1.reg r = some v → reg m1 r = v.eval env2 := fun r v hv ↦ hm3.regs r v hv

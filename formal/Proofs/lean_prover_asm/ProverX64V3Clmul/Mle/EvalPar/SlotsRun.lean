@@ -243,12 +243,13 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       by rw [hrdi1']; exact fun l hl i hi hin ↦ hb0.rt.2.2.2.2.2 l hl i hi (by
         obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
         rw [he]; exact houtS j hj),
+      by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega,
       hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ2, hpost⟩, hdf2⟩ ↦ ?_
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := by rw [hrsp2, hrsp1']
   -- The walk after it, the frame's base.
   have hfm2 : ∀ {d : DataMem}, Kept st1.data.dmem d → Mapped d (fb m0) 312 := fun hk i hi ↦
     hk _ (hmid1.fb_mapped hb0 i hi)
-  rcases hpost with ⟨heax, q, hrp, hng, hqw, hha, hqal, hlive2⟩ | ⟨heax, hrp, hlive2⟩
+  rcases hpost.1 with ⟨heax, q, hrp, hng, hqw, hha, hqal, hlive2⟩ | ⟨heax, hrp, hlive2⟩
   swap
   · -- Failure: `handle_error`.
     refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0

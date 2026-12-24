@@ -208,14 +208,18 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
         rcases hw' with rfl | rfl <;> simp <;> omega)
   have hdf4 : st4.data.df = false := hm.df.trans h.df
   have hTc : Sc + 304 ≤ S := by omega
-  refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hdf4⟩)
+  have hHN : (BitVec.ofNat 64 (24 * hOf pt)).toNat = 24 * hOf pt := by
+    rw [BitVec.toNat_ofNat]; omega
+  have hHpos : 0 < 24 * hOf pt := by positivity
+  refine Eventually.bind (Spec.apply (hmal σc) hpc
+      ⟨hmid4.rtPre hb0 hrsp4' hTc, by rw [hrdi, hHN]; exact hHpos, hdf4⟩)
     fun st5 ⟨hpc5, hrsp5, ⟨σ2, hal⟩, hdf5⟩ ↦ ?_
   have hla4 : LiveApart σc st4.data.dmem := hmid4.frame.2.2.1
   have hll : ∀ i < X.T, 0 < (linesc i).2 → lineBlock (linesc i) ∈ σ2.live := fun i hi hpos ↦ by
     have := (hmid4.disp.tls i hi).2.1 hpos
-    rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
+    rcases hal.2.1 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
   have hsub2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
+    rcases hal.2.1 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
   have hmid5 : Mid rt S σ X lines m0 σ2 linesc st5.data :=
     hmid4.call hb0 hrsp4' hTc hal.1 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
       (hmid4.live b hb hpos hne)) hll
@@ -246,14 +250,11 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
   obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr14_6, hr15_6, hkeep6, -⟩ := highFacts
   have hhi0 : reg st5.data .rax ≠ 0 := FillTab.ne_zero_of_cond hc6.1
-  rcases hal.2 with ⟨h0, -⟩ | ⟨-, hha, -, hlive2⟩
+  rcases hal.2.1 with ⟨h0, -⟩ | ⟨-, hha, -, hlive2⟩
   · exact absurd h0 hhi0
   set hi := reg st5.data .rax with hhi_def
   rw [hrdi] at hha hlive2
-  have hHN : (BitVec.ofNat 64 (24 * hOf pt)).toNat = 24 * hOf pt := by
-    rw [BitVec.toNat_ofNat]; omega
   rw [hHN] at hha hlive2
-  have hHpos : 0 < 24 * hOf pt := by positivity
   have hhiLive : (hi, 24 * hOf pt) ∈ σ2.live := by rw [hlive2]; exact List.mem_cons_self
   -- `high`'s bytes: the runtime's or unmapped at `malloc`'s call.
   have hhiGf : ∀ i < 24 * hOf pt, Gf σ X lines m0 (hi + BitVec.ofNat 64 i) := fun i hi' ↦ by
