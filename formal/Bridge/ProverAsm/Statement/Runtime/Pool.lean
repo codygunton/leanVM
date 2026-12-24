@@ -68,6 +68,7 @@ files under `/proc` and `/sys` and the environment variables that the setup read
 namespace ProverAsm.Runtime
 
 open NativeRustcX64
+open ProverAsm.Statement (AtAllocFailure AtEnvStop)
 
 @[expose] public section
 
@@ -210,14 +211,23 @@ bytes, the job's heap `H` (`HeapPre`) and the stack off them (`OffRt`) (`JobPre`
 a stop entry (a failed allocation's `handle_error`) or returns keeping them, to some `σ'` and
 `lines'` (`RtStep`), with the job's heap in place there (`JobHeap`), its effect outside
 `RtFrame` of those and the hole left alone (`ClaimPost`). -/
-def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+def JobSpecOr [Host] (Stp : MachineState → Prop) (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) :
+    Prop :=
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStopIn Stp job.entry
     (JobPre rt S T tbs off job cell Inv J Ready H c σ lines)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
+
+/-- **The trampoline's contract** whose run may reach any stop entry: `JobSpecOr` at any stop entry (`AtStop`). -/
+def JobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) :
+    Prop :=
+  JobSpecOr AtStop rt S T tbs off job cell Inv J Ready eff Same H
 
 /-- **The trampoline's contract on claims from runtime states that hand out only `Fresh`**: `JobSpec`
 with a stronger precondition, the memory the runtime could hand out at the claim's entry (`RtMem`
@@ -228,31 +238,48 @@ dispatch starts from a state the dispatch's own `RtStep`s reach from its start (
 `DrainSpecLinearizable`). A job whose claims hand the runtime's blocks to code that places them by
 a model (the Merkle sink's flags' block, `SinkJob.Fresh`) states this contract; any other job's
 `JobSpec` gives it for every `Fresh`, its precondition being the weaker. -/
+def JobSpecInOr [Host] (Stp : MachineState → Prop) (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop) :
+    Prop :=
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStopIn Stp job.entry
+    (fun m ↦ JobPre rt S T tbs off job cell Inv J Ready H c σ lines m ∧
+      ∀ p, RtMem σ T lines m.dmem p → Fresh p)
+    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
+      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
+
+/-- `JobSpecIn` whose run may reach any stop entry: `JobSpecInOr` at any stop entry (`AtStop`). -/
 def JobSpecIn [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop) :
     Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
-    (fun m ↦ JobPre rt S T tbs off job cell Inv J Ready H c σ lines m ∧
-      ∀ p, RtMem σ T lines m.dmem p → Fresh p)
-    (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
-      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem)
+  JobSpecInOr AtStop rt S T tbs off job cell Inv J Ready eff Same H Fresh
 
 /-- **A job whose claims keep the live blocks**: the trampoline's contract (`JobSpec`) with, on
 every claim, the live heap blocks after it those before it (`σ'.live = σ.live`): the claim frees no
 block, and every block it allocates it frees before it returns; and each block live after it that
 was a scratch line before it is a scratch line after it (`NewLiveIn` with no `extra`): the claim
 hands no scratch line to the job. -/
-def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+def KeepsLiveJobOr [Host] (Stp : MachineState → Prop) (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
     (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
-    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) :
+    Prop :=
+  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStopIn Stp job.entry
     (JobPre rt S T tbs off job cell Inv J Ready H c σ lines)
     (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
       σ'.live = σ.live ∧ NewLiveIn σ σ' T lines lines' [])
+
+/-- **A job whose claims keep the live blocks**, whose run may reach any stop entry: `KeepsLiveJobOr` at any stop entry (`AtStop`). -/
+def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
+    (Ready : Claim → DataMem → Prop) (eff : Claim → DataMem → DataMem)
+    (Same : DataMem → DataMem → Prop) (H : DataMem → List (BitVec 64 × Nat)) :
+    Prop :=
+  KeepsLiveJobOr AtStop rt S T tbs off job cell Inv J Ready eff Same H
 
 /-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
 to the claims' footprints `W` that keeps mapped memory mapped. -/
@@ -507,25 +534,26 @@ the claims' other writes depend on, `drain`, entered with memory meeting the inv
 claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
 (`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
 own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
-`DrainPost` or reaches a stop entry (`SpecOrStop`); for a job whose claims keep the live blocks
+`DrainPost` or reaches one of the job's stops `Stp` or an allocation failure of its own
+(`AtAllocFailure`; `drain`'s own code has no other stop, decision 14 (c)); for a job whose claims keep the live blocks
 (`KeepsLiveJob`), `drain` hands out no block of its own and moves no scratch line, so each block
 live after it that was not live before or was a scratch line is a worker's scratch line. With the
 memory the runtime could hand out at `drain`'s entry among `Fresh`, the trampoline's contract need
 hold only on claims from runtime states with the same property (`JobSpecIn`): the claim runs from
 `drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop) (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
     (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop),
-    UpToBlocks eff Same B P → JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh →
+    UpToBlocks eff Same B P → JobSpecInOr Stp rt S T tbs off job cell Inv J Ready eff Same H Fresh →
       HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
       CommuteUpTo Same eff →
-      SpecOrStop (Kraken.label! drainLabel)
+      SpecOrStopIn (fun st ↦ Stp st ∨ AtAllocFailure st) (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -533,7 +561,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
           (∀ p, scratchRet m (S + drainFrame) p → ¬ J p) ∧
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPost S T job c eff Same Free rt σ tbs off lines H
-          (KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H))
+          (KeepsLiveJobOr Stp rt S T tbs off job cell Inv J Ready eff Same H))
 
 /-- `drain`'s postcondition for a linearizable job: for some tiling of `c` to the job's task count
 among `T` workers and some order of its claims, memory is the claims' effects in that order up to
@@ -839,19 +867,19 @@ order, with the pool's own accesses (`formal/Proofs/lean_prover_asm/TCB-runtime.
 whole-claim contract (`JobSpec`) is the sequential view's, which `drain`'s own code meets under
 Kraken's semantics. -/
 def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop) (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat))
     (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
     (Pre Inv : DataMem → Prop) (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop)
     (Free : BitVec 64 → Prop) (σ : RtState) (tbs : Nat → BitVec 64)
     (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat)) (Fresh : BitVec 64 → Prop),
-    UpToBlocks eff Same B P → JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh →
+    UpToBlocks eff Same B P → JobSpecInOr Stp rt S T tbs off job cell Inv J Ready eff Same H Fresh →
       HeapReads J H →
       Confined eff W R cell → InvFrame Inv W → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ d, AlignedWords (L d)) → AlignedWords O → Linearizable Pre Same steps l0 eff T →
-      SpecOrStop (Kraken.label! drainLabel)
+      SpecOrStopIn (fun st ↦ Stp st ∨ AtAllocFailure st) (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -1080,13 +1108,17 @@ worker's thread has its block of thread-local storage with its `SCRATCH` (at `@D
 `.tdata` holds it (`WorkersFresh`:
 the C library copies `.tdata` into a thread's block when it creates the thread).
 
-Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
-goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
+Or it stops at an environmental failure (`AtEnvStop`): one of the pool's allocations fails
+(`Vec::with_capacity` of `T` workers goes to `handle_alloc_error`), or a worker's thread cannot be
+created (`envSites`' E-b: `pthread_create` fails and the setup calls `std::process::abort`). Its other
+stops are not reached: the C library's `pthread_attr_init` and `pthread_attr_destroy` return `0`,
+`pthread_attr_setstacksize` fails only with `EINVAL`, and the pool's sizes fit (`TopologyAt`'s `T` is
+below `2 ^ 32`). Since `TOPOLOGY` and `POOL` are the program's, not the runtime's
 memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
 address, apart from the GOT slots. -/
 def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
+  ∀ σ T, SpecOrStopIn AtEnvStop (Kraken.label! poolInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
       Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
       (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
