@@ -35,6 +35,8 @@ theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Na
      (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
     (hsv : SampleVecSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off) (hDup : DuplexSpec)
     (hRS : ReserveSpec rt Sr)
+    -- TEMPORARY and VACUOUS: false as stated (`OodPre` allows any stack length) until `OodPre` states
+    -- `ParLenOk` (drafts/oodpre-parlen.diff, held); never used by the end theorem.
     (hlen : ∀ {σ0 T pool wp sc sponge proof buf cap0 stack m0},
       OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 →
         ParLenOk stack.length (proveOodLoc.logN m0)) :
