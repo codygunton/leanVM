@@ -92,7 +92,7 @@ def Out (c : SC) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a ∨ c.SM 
 
 /-- The runtime's context (`Shim/Inv.lean`'s `Rt`, `RtNow`, `TodoOk` read its fields `m0`, `rt`,
 `S`, `σ₀`). -/
-def rc (c : SC) : Ctx := ⟨c.k, c.m0, c.rt, c.S, c.σ₀, c.buf, c.cap⟩
+def rc (c : SC) : Ctx := ⟨c.k, c.m0, c.rt, c.S, c.σ₀, c.buf, c.cap, c.SM⟩
 
 /-- The model's header. -/
 def hd (c : SC) : Header := Header.ofInput c.x c.A c.pI c.pH c.pA c.pNB c.pNL c.pS c.pE c.pV
@@ -187,6 +187,14 @@ def HintsDropSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
       (fun m ↦ Drop.Pre Drop.Hints.hF rt S σ (Drop.Hints.objs h) all m ∧ Drop.Hints.HX h all m)
       (fun m m' ↦ Drop.Post Drop.Hints.hF rt S σ all m m' ∧ HoleKept m m')
 
+/-- **`Program::new`'s contract with the hole left alone**: `ProgramNewSpec`'s, and `HoleKept`
+(decision 11). A caller-side wrapper until `ProgramNewSpec` states `HoleKept` itself (owed by
+`Program::new`'s proof). -/
+def ProgramNewSpecH [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ cbs prog hints cbl, SpecOrStop (Kraken.label! ProgramNew.programNewLabel)
+    (ProgramNew.ProgramNewPre rt S σ cbs prog hints cbl)
+    (fun m m' ↦ ProgramNew.ProgramNewPost rt S σ cbs prog cbl m m' ∧ HoleKept m m')
+
 /-- **`start`'s callees' contracts**, with `S` bytes of stack, for the hasher `H`, the statics
 memory `SM`, the thread's block of thread-local storage `tb`. -/
 structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec 64 → Prop)
@@ -204,8 +212,8 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   randomState : RandomStateSpec rt S SM tb
   rehash : HintsRehashSpec H rt S
   insert : HintsInsertSpec H rt S
-  decodeHint : DecodeHintSpecH rt S
-  stringOf : StringOfSpecH rt S
+  decodeHint : DecodeHintSpec rt S
+  stringOf : StringOfSpec rt S
   extend : ExtendLimbsSpec rt S
   pushRHint : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 rt S
   pushCol : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 rt S
@@ -220,7 +228,8 @@ structure StartCallees [Host] (rt : Runtime) (S : Nat) (H : Hasher) (SM : BitVec
   /-- The hint map's drop, the hole left alone (owed: the drop's proof, from `free`'s
   `HoleKept`). -/
   hintsDrop : HintsDropSpecH rt (hintsDropS S)
-  programNew : ProgramNew.ProgramNewSpec rt S
+  /-- `Program::new`, the hole left alone (owed: `ProgramNewSpec`'s `HoleKept`). -/
+  programNew : ProgramNewSpecH rt S
   free : FreeSpec rt S
 
 /-! ## What the cuts hold -/
@@ -233,16 +242,23 @@ block live at the entry or fresh (`Program::new`'s precondition reads the live s
 def LiveFrom (c : SC) (σ : RtState) : Prop :=
   (∀ b ∈ c.σ₀.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∈ c.σ₀.live ∨ ProverX64V3Clmul.Shim.FreshB c.rc b
 
-/-- **Every cut past phase A**: the direction flag clear; the runtime with the blocks `todo` that
-`start` owns, the live set (`LiveFrom`); the input's areas' bytes that were data memory at the
-entry as they were; the hole left alone since the entry (`HoleKept`, decision 11); the statics as at
-the entry (`staticsIn`, `TABLES` and its buffers among them, which the statics memory holds). -/
-def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
+/-- **A cut past phase A, the statics `rs` kept and the runtime's states `L`**: the direction flag
+clear; the runtime at some `σ` with `L σ` and the blocks `todo` that `start` owns; the input's
+areas' bytes that were data memory at the entry as they were; the hole left alone since the entry
+(`HoleKept`, decision 11); the regions `rs` as at the entry. -/
+def SBaseOn (c : SC) (rs : List (BitVec 64 × Nat)) (L : RtState → Prop) (todo : List HeapBlock)
+    (d : MachineData) : Prop :=
   d.df = false ∧
     (∃ σ, ProverX64V3Clmul.Shim.RtNow c.rc σ d.dmem ∧
-      ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ LiveFrom c σ) ∧
+      ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ L σ) ∧
     (∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p) ∧
-    HoleKept c.m0 d ∧ AgreeOn c.m0.dmem d.dmem (staticsIn c.m0.dmem)
+    HoleKept c.m0 d ∧ AgreeOn c.m0.dmem d.dmem rs
+
+/-- **Every cut past phase A up to `Program::new`**: `SBaseOn` with the live set from the entry's
+(`LiveFrom`) and all the statics as at the entry (`staticsIn`, `TABLES` and its buffers among them,
+which the statics memory holds; `Program::new`'s `g_pow` may build `TABLES`). -/
+abbrev SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
+  SBaseOn c (staticsIn c.m0.dmem) (LiveFrom c) todo d
 
 /-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
 each name's bytes in the input's areas and data memory at the entry (`from_utf8` gives slices of

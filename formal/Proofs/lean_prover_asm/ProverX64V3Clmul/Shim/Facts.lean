@@ -123,14 +123,14 @@ def Ctx.Stack (c : Ctx) (a : BitVec 64) : Prop :=
 
 /-- **The entry's end**: the return to the caller, RSP past the return address, the callee-saved
 registers and data memory kept, `EntryPost`, memory changed only in the output's words and
-buffer, the stack, the runtime's memory and memory that was not data memory; or an allocation
-failure. -/
+buffer, the stack, the runtime's memory, memory that was not data memory and the statics memory;
+or an allocation failure. -/
 def Final [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) :
     Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Saved c.m0 st.data ∧
     EntryPost C x c.outp c.buf c.cap st.data ∧
     SameOutside c.m0.dmem st.data.dmem (fun a ↦ OutRegion c.outp c.buf c.cap 1 a ∨ c.Stack a ∨
-      c.σ₀.own a ∨ Unm c.m0 a)) ∨
+      c.σ₀.own a ∨ Unm c.m0 a ∨ c.SM a)) ∨
     AtAllocFailure st
 
 /-- **The entry's end**, for `cpu::prove`'s callees `C` with `execute_with` replaced by the run it

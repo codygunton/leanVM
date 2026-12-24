@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Started
+public import ProverAsm.Contract.Prove.EnvFrame
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
@@ -242,10 +243,11 @@ theorem entry_out (he : EntryHyp c x R) :
     · exact ⟨held_got he (by decide) hi,
         he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "memcpy" (by decide) i hi⟩
     · exact ⟨held_jt he hi, not_inRange_of_apart hjb hnwj hnwb hi⟩
-  rcases hout with h1 | h1 | h1
+  rcases hout with h1 | h1 | h1 | h1
   · exact hheld.1.2.1 h1
-  · exact hheld.1.2.2 h1
+  · exact hheld.1.2.2.1 h1
   · exact hheld.2 h1
+  · exact hheld.1.2.2.2 h1
 
 /-- The GOT slots' words at the entry. -/
 theorem entry_words (he : EntryHyp c x R) :
@@ -358,9 +360,9 @@ theorem entry_final (G : Hyps PR C c x R) :
     have hs := stack_toNat he
     rw [inRange_iff (by omega)] at h ⊢
     omega
-  have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
+  have hpre : StartPre c.rt c.S c.SM c.σ₀ x R c.buf c.cap s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
-      fun _ h ↦ h.elim, fun _ _ _ _ ↦ he.smTables 0 (Nat.succ_pos 55)⟩
+      ?_, ?_⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
@@ -391,16 +393,30 @@ theorem entry_final (G : Hyps PR C c x R) :
       rcases ho' with rfl | rfl
       · exact .inl (hres p hp)
       · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
+    · -- The statics memory: apart from the stack, the slot, the output's struct, the input's areas.
+      rw [hrdi, hrdx]
+      intro p hp
+      obtain ⟨-, hown, hgot, hobj, hro, hR⟩ := he.sm p hp
+      exact ⟨hown, fun h ↦ hobj _ objs_stack (hscr p h), fun h ↦ hobj _ objs_stack (hres p h),
+        hobj (c.outp, 32) (by simp [Ctx.objs]), hR, hgot, hro⟩
+    · -- `TABLES` and its buffers: the statics memory's; the frame's writes miss `TABLES`.
+      have hsm : ∀ q, InRange ProgramNew.tablesRegion.1 56 q → c.SM q := fun q hq ↦ by
+        have h := he.smTables _ List.mem_cons_self (q - ProgramNew.tablesRegion.1).toNat hq
+        simp only [ProgramNew.tablesRegion] at h
+        rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h
+      rw [ProverAsm.Contract.Prove.gPowBlocks_congr fun q hq ↦
+        hframe q fun h ↦ (he.sm q (hsm q hq)).2.2.2.1 _ objs_stack h]
+      exact he.smTables
   -- The call.
   have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
       hA.fixed.base⟩
   refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap)
-    (Qc := StartPostM PR c.rt c.S (fun _ ↦ False) c.σ₀ x)
+    (Pc := StartPre c.rt c.S c.SM c.σ₀ x R c.buf c.cap)
+    (Qc := StartPostM PR c.rt c.S c.SM c.σ₀ x)
     (G.hstart c.σ₀ x R c.buf c.cap) hpre rfl (σ := []) (res := []) (resM := resS) (p := 6)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
-    (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStarted PR c x)
+    (Rc := Rc c c.σ₀ c.SM s1.data) (B := started) (P' := QStarted PR c x)
     (by heavy_decide) ?_) fun s2 h ↦ ?_
   · intro s2 hq
     obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost, -⟩ := hq
@@ -419,8 +435,10 @@ theorem entry_final (G : Hyps PR C c x R) :
           rw [hw.2.1 i (by simp [leBytes]; omega)]
           rfl
         rw [word_eq hmap, natAt_wordOf hw]
-    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
-        (fun a h ↦ .inl ?_) (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
+    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := c.SM)
+        (fun a h ↦ (show (InRange c.res 296 a ∨ InRange (at' c.outp 16) 16 a) ∨ c.SM a from
+          h.elim (.inl ∘ .inl) (·.elim (.inl ∘ .inr) .inr)).imp_left fun h ↦ ?_)
+        (fun _ h ↦ .inr h) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
           show ¬ r' < 6
           omega)),
       fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by decide),
@@ -431,7 +449,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
       hk1, hn2, hpost⟩
     -- The call's writes: the slot and the output's `length` and `fault_pc`.
-    rcases h with h | h | h
+    rcases h with h | h
     · refine ⟨(0, 48, 344), by simp, c.base, frameSize + 8, hb0, ?_⟩
       unfold Ctx.res at h
       rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
@@ -444,7 +462,6 @@ theorem entry_final (G : Hyps PR C c x R) :
         toNat_add_ofNat _ _ (by omega)] at h
       dsimp only
       constructor <;> omega
-    · exact h.elim
   · rcases h with h | h
     · exact started_final G h
     · exact .done _ (FinalX.of (.inr h))

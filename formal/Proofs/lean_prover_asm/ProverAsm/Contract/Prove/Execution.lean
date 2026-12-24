@@ -84,7 +84,7 @@ def proveExecutionLabel : Label :=
 the 296-byte `Execution` at `a` holds `e`, its heap the blocks `bl`; `lanesAt d p n ks`, the `n`
 lanes `[u64; 25]` at `p` are `ks`. Each depends only on the bytes it names. A run moves
 (`execAt_move`: `cpu::prove` moves it from `execute_with`'s slot to `prove_execution`'s
-argument), so an instance's 296 bytes hold no pointer into themselves.
+argument, a range that does not wrap), so an instance's 296 bytes hold no pointer into themselves.
 
 What `build` reads of a run (`execArgs`): its bytes are `build`'s arguments (`ExecAtUr`, lane A's
 `ExecAt` with the unconstrained reads `e.unconstrainedReads`), the memory image's words and length,
@@ -97,7 +97,7 @@ the layout), which kills `build`'s internal panics on `g_powers[count]`; the run
 structure ExecRepr (Trace Block : Type) where
   execAt : DataMem → BitVec 64 → Execution (EntryTypes Trace Block) → List HeapBlock → Prop
   execAt_move : ∀ {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes Trace Block)}
-    {bl : List HeapBlock}, execAt d a e bl →
+    {bl : List HeapBlock}, execAt d a e bl → NoWrap a' 296 →
     (∀ i < 296, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) →
     (∀ b ∈ bl, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     execAt d' a' e bl
@@ -132,7 +132,10 @@ the process's environment as the executor's contract takes it (`NP`: no `DBG_PRO
 `execute_once` runs without a profile, an assumption on the environment the end theorem makes);
 the environment it dispatches in (`ProveFrame`, and `ProveState` with the pool ready or
 `ProveStateUninit` with the pool not yet set up: `execute_with` is the first code that dispatches),
-the bytes it reads off the call's stack, the slot and the `Vec` (`EnvApart`). -/
+the bytes it reads off the call's stack, the slot and the `Vec` (`EnvApart`); the witness's blocks
+live, and the `Vec` apart from them, from the slot, the program, its blocks and the public input,
+the slot and the `Vec` from the GOT slots (`execute_with` reruns `execute_once` on what the first
+run left of them, and writes the `Vec`'s length and the slot itself). -/
 def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (x : Input) (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)
@@ -146,11 +149,13 @@ def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+      (∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧ (∀ b ∈ wbl, b ∈ σ.live) ∧
+      ProverAsm.Statement.Commit.X64.RegionsApart wbl [(v, 24)]) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧
     fieldOf m.dmem v 0 = 0 ∧ fieldOf m.dmem v 2 = 0 ∧ PW (planOf program) ∧ NP σ m.dmem ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)]
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48), (v, 24)] ∧ GotApart res 296 ∧ GotApart v 24 ∧
+    ProverAsm.Statement.Commit.X64.RegionsApart ([(res, 296), (pa, 216), (pi, 48)] ++ bl) [(v, 24)]
 
 /-- `execute_with`'s postcondition: the runtime from `σ` to some `σ'`, every live block still
 live, memory changed in the slot and the `Vec`, the hole left alone (`HoleKept`), the pool ready

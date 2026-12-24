@@ -185,7 +185,8 @@ theorem GPowTablesAt.frame {σ σ' : RtState} {d d' : DataMem} (h : GPowTablesAt
       (ProverAsm.Bus.X64.wordAt_of_usizeAt hu1).2
     have hwc : wordOf d (ProverAsm.Statement.Commit.off (addrOf gPowTablesLabel) (24 * k)) 8 = cap :=
       (ProverAsm.Bus.X64.wordAt_of_usizeAt hu0).2
-    simp only [gPowBlocks, hw0, ↓reduceIte]
+    have htb : TablesBuilt d := hw0
+    simp only [gPowBlocks, htb, ↓reduceIte]
     exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk2, by rw [hwb, hwc, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
   have hlen : ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)).length = 2 ^ 16 := by
     simp
@@ -246,13 +247,16 @@ theorem gPowBlocks_congr {d d' : DataMem}
   have hw : ∀ {o n : Nat}, o + n ≤ 56 → wordOf d' (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n =
       wordOf d (addrOf gPowTablesLabel + BitVec.ofNat 64 o) n := fun hon ↦
     ProverAsm.Runtime.wordOf_congr fun i hi ↦ h _ (inR_off (by omega))
+  have hb : TablesBuilt d' ↔ TablesBuilt d := by
+    unfold TablesBuilt
+    rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, hw (o := 48) (n := 4) (by omega)]
   simp only [gPowBlocks, ProverAsm.Statement.Commit.off]
-  rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, hw (o := 48) (n := 4) (by omega)]
-  split
-  · refine List.map_congr_left fun k hk ↦ ?_
+  by_cases ht : TablesBuilt d
+  · simp only [hb.mpr ht, ht, ↓reduceIte]
+    refine List.map_congr_left fun k hk ↦ ?_
     rw [List.mem_range] at hk
     rw [hw (o := 24 * k + 8) (n := 8) (by omega), hw (o := 24 * k) (n := 8) (by omega)]
-  · rfl
+  · simp only [mt hb.mp ht, ht, ↓reduceIte]
 
 /-- **What `ProveState` reads is fixed by those bytes**: in memory that agrees on them, it reads the
 same bytes. -/

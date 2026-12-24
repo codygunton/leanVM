@@ -31,8 +31,9 @@ namespace Ctx
 def Fresh (c : Ctx) (a : BitVec 64) : Prop := c.σ₀.own a ∨ Unm c.m0 a
 
 /-- The outer memory of the entry's cuts: the runtime's memory at the entry, the callees' stack,
-the output's buffer. -/
-def Out (c : Ctx) (a : BitVec 64) : Prop := c.σ₀.own a ∨ c.Below a ∨ InRange c.buf c.cap a
+the output's buffer, the statics memory. -/
+def Out (c : Ctx) (a : BitVec 64) : Prop :=
+  c.σ₀.own a ∨ c.Below a ∨ InRange c.buf c.cap a ∨ c.SM a
 
 /-- **Bytes no callee claims**: data memory at the entry, not the runtime's, not the callees'
 stack, no GOT slot's. -/

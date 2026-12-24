@@ -117,8 +117,8 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 
 /-- `cpu::prove(res, &program, witness, len, &public, rate)`'s precondition (RDI, RSI, RDX, RCX,
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
-live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
-stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
+live and off the call's stack, the witness slice of `program`'s witness in live blocks off the
+call's stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
 input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots, the
 program's blocks distinct and apart from the slot;
 the environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes
@@ -140,7 +140,7 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
-      ∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+      (∀ b ∈ wbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧ ∀ b ∈ wbl, b ∈ σ.live) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧
@@ -210,7 +210,8 @@ def JumpTableAt [Host] (d : DataMem) (k : Nat) : Prop :=
 abbrev frameSize : Nat := 912
 
 /-- **A call of the entry**: its code at `k`, its entry state `m0`, the runtime `rt` at `σ₀`, the
-callees' stack `S`, the output's buffer `buf` of `cap` bytes. -/
+callees' stack `S`, the output's buffer `buf` of `cap` bytes, the statics memory `SM` its callees
+may write (the end theorem's `StaticsMem M`). -/
 structure Ctx where
   k : Nat
   m0 : MachineData
@@ -219,6 +220,7 @@ structure Ctx where
   σ₀ : RtState
   buf : BitVec 64
   cap : Nat
+  SM : BitVec 64 → Prop
 
 namespace Ctx
 
@@ -275,11 +277,14 @@ structure EntryHyp [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop 
   /-- The read-only data `start`'s callees read, apart from the entry's objects and the stack
   (the frame and the callees' `S` bytes below it). -/
   statics : StartStatics c.σ₀ c.m0.dmem (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8) c.objs
-  /-- **A placeholder** until 13(a) gives `start` its statics memory (`StaticsMem M`): `TABLES` in
-  the statics memory `start` gets here, none (`fun _ ↦ False`). It cannot hold, so `entry_spec` is
-  vacuous until 13(a) replaces this field. -/
-  smTables : ∀ i < ProgramNew.tablesRegion.2,
-    (fun _ : BitVec 64 ↦ False) (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)
+  /-- **The statics memory `SM`** (the end theorem's `StaticsMem M`): data memory at the entry,
+  none of the runtime's, apart from the GOT slots, the entry's objects, the read-only data `start`
+  reads (`startRo`) and the input's areas. -/
+  sm : ∀ p, c.SM p → (c.m0.dmem.get? p).isSome ∧ ¬ c.σ₀.own p ∧ GotApart p 1 ∧
+    (∀ o ∈ c.objs, ¬ InRange o.1 o.2 p) ∧ (∀ r ∈ startRo, ¬ InRange r.1 r.2 p) ∧ ¬ R p
+  /-- `TABLES` and its buffers in the statics memory (`Program::new`'s `g_pow` builds them). -/
+  smTables : ∀ r ∈ ProgramNew.tablesRegion :: Build.X64.gPowBlocks c.m0.dmem, ∀ i < r.2,
+    c.SM (r.1 + BitVec.ofNat 64 i)
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p ∧ ¬ c.σ₀.own p
 
