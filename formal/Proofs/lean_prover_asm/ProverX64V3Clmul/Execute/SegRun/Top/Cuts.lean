@@ -149,6 +149,9 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
     ∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2
   hole : HoleKept c.m0 (c.virt d)
   pool : c.E.Ok σ (c.virt d) c.threads
+  /-- No live block on the call's stack (`SegRunPre.stackLive`): a block handed out since is off
+  it (`Handed`). -/
+  stackLive : StackOffLive σ (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8)
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
