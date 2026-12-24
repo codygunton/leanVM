@@ -158,7 +158,8 @@ live, memory changed in the slot and the `Vec`, the hole left alone (`HoleKept`)
 runtime's (`EnvGrown`); for a run `run` the model allows on the pool's `T`
 threads (`ExecRel`), the `Vec` holds its lanes; the slot holds its
 execution (its first word not the error's niche `-1`, its trace's `bytecode_count` one count per
-instruction) or its error, as `ResultAt` has `ProveError::Execution` one word further. The run's
+instruction, its memory's length a power of two: `cells = mem_used.next_power_of_two()`,
+`execute.rs:923`) or its error, as `ResultAt` has `ProveError::Execution` one word further. The run's
 and the lanes' blocks are handed out, none holding a byte the environment reads or one of the
 scratches' lines `sc'`. -/
 def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace Block)
@@ -176,20 +177,18 @@ def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
     (∀ b ∈ ebl ++ kbl, b ∉ sc'.blocks T) ∧
     match run.1 with
     | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl ∧
-      (XR.traceData e.trace).2.1.size = program.decoded.prog.length
+      (XR.traceData e.trace).2.1.size = program.decoded.prog.length ∧ e.mem.len = 2 ^ Nat.log2 e.mem.len
     | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧
       ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault)
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
-/-- **The process's environment `NP` reads nothing of a call's stack**: memory that agrees with
-`m`'s off the `S` bytes below its RSP and the return address keeps it (`getenv` reads `environ`
-and the strings the kernel put above the initial stack, never a running call's frame). A frame's
-writes keep `NP` (rule 38 kind (c), with `NP` itself: the end theorem's assumption that
-`DBG_PROF` is unset). -/
+/-- **The process's environment `NP` is the runtime's memory**: memory that agrees with `d` on the
+bytes the runtime owns at `σ` keeps it (`getenv` reads `environ` and its strings, libc's). So the
+writes of a call and its caller, none of them the runtime's, keep `NP` (rule 38 kind (c), with `NP`
+itself: the end theorem's assumption that `DBG_PROF` is unset). -/
 def NPFramed (NP : RtState → DataMem → Prop) : Prop :=
-  ∀ σ (m : MachineData) S (d' : DataMem), NP σ m.dmem →
-    (∀ a, ¬ scratchRet m S a → d'.get? a = m.dmem.get? a) → NP σ d'
+  ∀ σ (d d' : DataMem), NP σ d → (∀ a, σ.own a → d'.get? a = d.get? a) → NP σ d'
 
 /-- **`execute_with`'s contract** on the input `x`, worker `0`'s thread-local block `tb`, the
 scratches at offset `off`. -/
@@ -216,7 +215,7 @@ def proveExecBytes {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
 
 /-- `prove_execution(res, &program, exec, blocks, &public, rate)`'s precondition (RDI, RSI, RDX,
 RCX, R8, R9): the runtime's; the program at RSI; the run `e` at RDX (its trace's `bytecode_count`
-one count per instruction) and its lanes `ks` in the `Vec`
+one count per instruction, its memory's length a power of two) and its lanes `ks` in the `Vec`
 at RCX (both moved in), their blocks live and off the call's stack; the public input; the rate `ρ`, in `1..=4`; the slot,
 the program, the run, the `Vec` and the public input apart from the runtime's memory and the
 call's stack; the slot, the run and the `Vec` apart from each other, from the GOT and from the blocks (each
@@ -233,6 +232,7 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
   RtPre rt S σ m ∧ m.df = false ∧ ProveEnv S ([(res, 296), (ea, 296), (v, 24)] ++ ebl ++ kbl) σ T pool wp cell tb sc m ∧
     PR.programAt m.dmem pa program bl ∧
     XR.execAt m.dmem ea e ebl ∧ (XR.traceData e.trace).2.1.size = program.decoded.prog.length ∧
+    e.mem.len = 2 ^ Nat.log2 e.mem.len ∧
     XR.vecAt m.dmem v ks kbl ∧
     (∀ b ∈ bl ++ ebl ++ kbl, b ∈ σ.live) ∧
     (∀ b ∈ bl ++ ebl ++ kbl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧

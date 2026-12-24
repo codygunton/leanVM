@@ -132,7 +132,7 @@ def RunPr [Kraken.Labels] (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (
     kbl = vecBlock 200 (g 20).toNat (g 21).toNat ∧
     match run.1 with
     | .ok e => fieldOf d.dmem a 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt d.dmem a e ebl ∧
-      (XR.traceData e.trace).2.1.size = program.decoded.prog.length
+      (XR.traceData e.trace).2.1.size = program.decoded.prog.length ∧ e.mem.len = 2 ^ Nat.log2 e.mem.len
     | .error e => fieldOf d.dmem a 0 = 2 ^ 64 - 1 ∧
       ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fun k ↦ fieldOf d.dmem a (k + 1))
@@ -993,7 +993,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithSpec PR XR rt Sc cell 
       refine ⟨rtpre_callee hpre.1 hS hrsp hk1 hrt1, hm.df.trans hA.p, hframe1, hstate1, hea1, ?_, hlive,
         fun b hb i hi h ↦ hoffs b hb i hi (scratchRet_callee hpre.1 hS hrsp h), ?_,
         ⟨wbl, fun d' hd' ↦ ?_, fun b hb i hi h ↦ hwoff b hb i hi (scratchRet_callee hpre.1 hS hrsp h)⟩,
-        by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, hpw, hNPf σ0 m0 S _ hnp hkeep, fun q hq ↦ ?_⟩
+        by rw [hrcx]; exact hlen, fun j hj ↦ ?_, ?_, ?_, hpw, hNPf σ0 _ _ hnp fun a ho ↦ hkeep a fun hs ↦ hpre.1.2.2.2.1 a hs ho, fun q hq ↦ ?_⟩
       · rw [hrsi]
         exact ProgramRepr.programAt_copy hprog
           (fun i hi ↦ hkeep _ (hoffO _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) i hi)) fun b hb i hi ↦ hkeep _ (hoffs b hb i hi)
@@ -1697,7 +1697,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
   obtain ⟨run, ⟨hdf, hh, hr1, hr4, hrel, hro, σ1, hrt, hkl, sc1, hsc1, hsc2, hst, hea, ebl, kbl, hO,
     hnr, hsl, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ := hA.p
   rw [he] at hrun
-  obtain ⟨-, hexec, htd⟩ := hrun
+  obtain ⟨-, hexec, htd, hpow⟩ := hrun
   obtain ⟨-, -, hfr0, -, -, -, -, hprog, hlive, hoffs, -, -, -, hpub, -, hobjs, hgap, hblnd, hblres⟩ :=
     id hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOkRun ⟨rfl, trivial⟩ ?_
@@ -1838,7 +1838,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
     exact hnew b hb i hi
   have hPre : ProveExecutionPre PR XR rt Sc σ1 T pool wp cell tb sc1 x program bl e run.2 ebl kbl
       (reg m0 .r9).toNat st1.data := by
-    refine ⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, hm.df.trans hdf, ⟨hframe1, hst1, hEnv⟩, ?_, ?_, htd,
+    refine ⟨rtpre_callee hpre.1 hS hrsp hk01 hrt1, hm.df.trans hdf, ⟨hframe1, hst1, hEnv⟩, ?_, ?_, htd, hpow,
       ?_, fun b hb ↦ ?_, fun b hb i hi h ↦ ?_, fun j hj ↦ ?_, by rw [hr9], hr1, hr4, ?_, ?_, ?_, ?_,
       ?_, hsl⟩
     · rw [hrsi]
@@ -2201,8 +2201,8 @@ end
 
 /-- **`cpu::prove` meets `CpuProveSpec`**, from `execute_with`'s and `prove_execution`'s contracts
 and `memcpy`'s and `free`'s, the callees' stack `Sc` with `Sc + 1024 ≤ S` (the frame: the six
-pushes, the 968 bytes, the callees' return address), the process's environment `NP` off the stack
-(`NPFramed`). -/
+pushes, the 968 bytes, the callees' return address), the process's environment `NP` the runtime's
+memory (`NPFramed`). -/
 theorem cpu_prove_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k)
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {cell tb : BitVec 64} {off : Nat} {x : Input}
