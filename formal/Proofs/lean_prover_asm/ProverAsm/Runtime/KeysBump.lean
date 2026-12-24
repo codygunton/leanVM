@@ -46,7 +46,7 @@ theorem bump_byte0 {d : DataMem} {a : BitVec 64} {k : Nat} (hw : WordAt d a 8 k)
   rw [bump, get?_writeBytes _ _ _ _ 8 (by decide), e, ite_eq_left (by decide), h0]
   intro h
   have := congrArg (fun o ↦ (Option.getD o 0).toNat) h
-  simp only [Option.getD_some, UInt8.toNat_ofNat, Nat.pow_zero, Nat.div_one] at this
+  simp only [Option.getD_some, UInt8.toNat_ofNat', Nat.pow_zero, Nat.div_one] at this
   omega
 
 /-- **The old frame forbids the change**: under `TopoKeys`, byte `0` of `KEYS` is none of the runtime's, off the
