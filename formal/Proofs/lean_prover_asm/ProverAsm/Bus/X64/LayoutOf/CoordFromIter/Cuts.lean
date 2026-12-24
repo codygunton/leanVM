@@ -33,7 +33,7 @@ abbrev F : Nat := 272
 def gots : List Label := ["malloc", "realloc", "posix_memalign"]
 
 /-- The entry: the frame, the result's 24 bytes, the GOT slots. -/
-def entry : Cut2 := Cut2.entryGot F [(5, 24)] gots
+def entry : Cut2 := Cut2.entryGot F [(5, 24)] gots 23
 
 /-- The pushed callee-saved registers and the return address, in the frame. -/
 def pushW : List Write :=
@@ -64,7 +64,7 @@ def mk (i : Nat) (more : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
   rs := rs0 ++ more
   regs := (.rsp, .ptr 0 8) :: regs
   words := pushW ++ gotW ++ ws
-  dirty := [(0, 0, 224)] ++ born.map fun r => (r, 0, ((rs0 ++ more)[r]?.map (·.2)).getD 0)
+  dirty := [(0, 0, 272)] ++ born.map fun r => (r, 0, ((rs0 ++ more)[r]?.map (·.2)).getD 0)
   born := born
   labels := [(gotLabel "malloc", 2), (gotLabel "realloc", 3), (gotLabel "posix_memalign", 4)]
   ro := [2, 3, 4] ++ ro
@@ -76,7 +76,7 @@ def mk (i : Nat) (more : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (ws : L
 
 /-- After the outer buffer's `malloc` (`24 n` bytes, ghost 21): RAX its result (22). -/
 def mo : Cut2 :=
-  mk 23 [] [(.rax, .var 22), (.r14, .var 4), (.rbx, .ptr 1 0), (.r12, .var 21)] []
+  mk 23 [] [(.rax, .var 22), (.r14, .var 4), (.rbx, .ptr 1 0), (.r12, .var 21)] [] (ret := 592)
 
 /-- `realloc`'s ceiling on a capacity, `isize::MAX / 32`, at `160(%rsp)`. -/
 def capW : Write := ⟨0, 168, 8, .lit 288230376151711743⟩
@@ -91,7 +91,7 @@ def ohAl : List (Sym × Nat × Int) := [(at24 (.var 4) (.var 23), 5, 0), (at24 (
 /-- The outer loop's head before tuple `i` (23): the slice (4), the count (28), the outer buffer (22). -/
 def oh : Cut2 :=
   mk 68 ohRs [(.rax, .var 4), (.rcx, .lit 9223372036854775800), (.rdx, .var 28), (.rdi, .ptr 1 0),
-    (.r12, .var 23), (.r13, .var 22)] [capW] (born := [6]) (ro := [5]) (al := ohAl)
+    (.r12, .var 23), (.r13, .var 22)] [capW] (born := [6]) (ro := [5]) (al := ohAl) (ret := 84)
 
 /-- The outer loop's words kept across a tuple: the outer buffer at `8(%rsp)`, the forms at `72`, the
 count at `136`, the slice at `144`, the result at `152`, the tuple's length at `168`. -/
@@ -139,12 +139,12 @@ def idxB (x : Sym) : List (Sym × Nat) := aligned ++ [(three x, 31)]
 RDI the flag (36). -/
 def p1L : Cut2 :=
   mk 159 [] (formR ++ [(.rax, .var 33), (.rbx, .var 34), (.r13, .lit 0), (.r15, .var 35), (.rdi, .var 36)])
-    formW
+    formW (ret := 577)
 
 /-- The head, the front at the leaf edge `idx` (38) of the leaf (region 5, ghost 37). -/
 def p1N : Cut2 :=
   mk 159 [(37, 544)] (formR ++ [(.rax, .lit 0), (.r13, .ptr 5 0), (.rbx, .var 38), (.r15, .var 35),
-    (.rdi, .var 36)]) (formW ++ [flagW]) (ro := [5])
+    (.rdi, .var 36)]) (formW ++ [flagW]) (ro := [5]) (ret := 577)
 
 /-- The lazy root's descent, a step at a time: the node (region 5), the steps done (39), the height's low
 three bits (40), the height (34). -/
@@ -164,7 +164,7 @@ def lf : Cut2 :=
 /-- The climb: the node (region 5), its height (39). -/
 def c1 : Cut2 :=
   mk 220 [(37, 544)] (formR ++ [(.r13, .ptr 5 0), (.rax, .var 39), (.r15, .var 35)]) (formW ++ [flagW])
-    (ro := [5])
+    (ro := [5]) (ret := 558)
 
 /-- The climb at the parent (region 5): the edge's index (41), the parent's height (39). -/
 def c1m : Cut2 :=
@@ -202,7 +202,7 @@ def kv1 (len : Nat) : Cut2 :=
     (formR ++ [(.rcx, .var 47), (.rsi, .var 48), (.rdx, .var 49), (.r8, .var 50), (.r9, .var 51),
       (.r13, .var 37), (.rbx, .var 38), (.r15, .var 35)])
     (formW ++ [flagW, ⟨5, 16, 8, .lit len⟩] ++ if len = 0 then [] else [⟨5, 8, 8, .ptr 6 0⟩])
-    (ro := if len = 0 then [5] else [5, 6]) (al := [(keyAt (.var 47) (.var 48), 5, -8)])
+    (ro := if len = 0 then [5] else [5, 6]) (al := [(keyAt (.var 47) (.var 48), 5, -8)]) (ret := 313)
 
 /-- The coordinate's fields at `48(%rsp)`. -/
 def crdW : List Write := [⟨0, 56, 8, .var 54⟩, ⟨0, 64, 8, .var 55⟩, ⟨0, 72, 8, .var 56⟩]
@@ -210,7 +210,7 @@ def crdW : List Write := [⟨0, 56, 8, .var 54⟩, ⟨0, 64, 8, .var 55⟩, ⟨0
 /-- After the `Vec`'s `malloc(128)`: RAX its result (52), the coordinate's tag in R14 (53) and fields. -/
 def m1 : Cut2 :=
   mk 313 [] (formR.take 3 ++ [(.rax, .var 52), (.r14, .var 53), (.r13, .var 37), (.rbx, .var 38),
-    (.r15, .var 35)]) (formW ++ [flagW] ++ crdW)
+    (.r15, .var 35)]) (formW ++ [flagW] ++ crdW) (ret := 587)
 
 /-- The `Vec`'s buffer `malloc` handed out (region 5, born, 128 bytes). -/
 def mb : Cut2 :=
@@ -231,12 +231,12 @@ def p2W : List Write := formW ++ [flagW] ++ vecW
 6, born). -/
 def p2 : Cut2 :=
   mk 349 [(37, 544), (59, 32)] (formR ++ [(.r13, .ptr 5 0), (.rbx, .var 38), (.r15, .var 35),
-    (.rsi, .var 36)]) p2W (born := [6]) (ro := [5]) (al := [(.var 59, 6, 0)])
+    (.rsi, .var 36)]) p2W (born := [6]) (ro := [5]) (al := [(.var 59, 6, 0)]) (ret := 582)
 
 /-- The climb: the node (region 5), the climbs so far (39), R8 one more in its low byte (60). -/
 def c2 : Cut2 :=
   mk 359 [(37, 544), (59, 32)] (formR ++ [(.r13, .ptr 5 0), (.rsi, .var 39), (.r8, .var 60),
-    (.r15, .var 35)]) p2W (born := [6]) (ro := [5])
+    (.r15, .var 35)]) p2W (born := [6]) (ro := [5]) (ret := 562)
 
 /-- The climb at the parent (region 5): the edge's index (41), the climbs (39), RDI one fewer (61), R9 (62)
 and R8 (60). -/
@@ -271,19 +271,19 @@ def kv2 (len : Nat) : Cut2 :=
     (formR ++ [(.rcx, .var 47), (.rdi, .var 48), (.rdx, .var 49), (.r8, .var 50), (.r9, .var 51),
       (.r13, .var 37), (.rbx, .var 38), (.r15, .var 35)])
     (p2W ++ [⟨5, 16, 8, .lit len⟩] ++ if len = 0 then [] else [⟨5, 8, 8, .ptr 6 0⟩])
-    (ro := if len = 0 then [5] else [5, 6]) (al := [(keyAt (.var 47) (.var 48), 5, -8)])
+    (ro := if len = 0 then [5] else [5, 6]) (al := [(keyAt (.var 47) (.var 48), 5, -8)]) (ret := 554)
 
 /-- The `Vec` full: before `realloc` to the new capacity (66). -/
 def rc : Cut2 :=
   mk 467 [] (formR ++ [(.rcx, .var 66), (.r13, .var 37), (.rbx, .var 38), (.r15, .var 35)])
-    (p2W ++ crdW ++ [⟨0, 128, 8, .var 27⟩])
+    (p2W ++ crdW ++ [⟨0, 128, 8, .var 27⟩]) (ret := 473)
 
 /-- After `realloc`: RAX its result (65), the new capacity (66) at `80(%rsp)`. -/
 def ra : Cut2 :=
   mk 473 [] (formR.take 3 ++ [(.rax, .var 65), (.r14, .var 53), (.r13, .var 37), (.rbx, .var 38),
     (.r15, .var 35)])
     (formW ++ [flagW] ++ crdW ++ [⟨0, 88, 8, .var 66⟩, ⟨0, 96, 8, .var 58⟩, ⟨0, 104, 8, .var 57⟩,
-      ⟨0, 112, 8, .var 59⟩, ⟨0, 120, 8, .var 58⟩, ⟨0, 128, 8, .var 27⟩])
+      ⟨0, 112, 8, .var 59⟩, ⟨0, 120, 8, .var 58⟩, ⟨0, 128, 8, .var 27⟩]) (ret := 538)
 
 /-- The push: the buffer (59) with room, its slot `len` (region 5, born, ghost 67). -/
 def pu : Cut2 :=
@@ -297,7 +297,7 @@ def pu : Cut2 :=
 at `16(%rsp)` with length `0`. -/
 def dc : Cut2 :=
   mk 508 [] [(.rbx, .var 53), (.rbp, .var 27), (.r12, .var 23), (.r14, .var 24)]
-    (formW ++ crdW ++ [⟨0, 24, 8, .var 57⟩, ⟨0, 32, 8, .var 59⟩, ⟨0, 40, 8, .lit 0⟩])
+    (formW ++ crdW ++ [⟨0, 24, 8, .var 57⟩, ⟨0, 32, 8, .var 59⟩, ⟨0, 40, 8, .lit 0⟩]) (ret := 511)
 
 /-- After the drop: the coordinate's tag (53) in RBX. -/
 def dr : Cut2 :=
@@ -311,11 +311,15 @@ def st : Cut2 :=
     (.r11, .var 25), (.r12, .var 23)] (formW ++ crdW) (born := [5, 6])
     (al := [(mkAdd64 (.var 26) (mkBin .shl .W64 (.var 27) (.lit 5)), 5, 0), (at24 (.var 22) (.var 23), 6, 0)])
 
-/-- The cuts' directives. -/
+/-- A failed allocation's `handle_error` (`.LBB462_113`), a stop. -/
+def se : Cut2 := mk 594 [] [] [] (ret := 598)
+
+/-- The cuts' directives: the cuts', and the starts of the unreachable `capacity_overflow` (13),
+`posix_memalign` (43) and the panic of a coefficient outside `K` (539), at which no walk goes on. -/
 def cuts : List Nat :=
   [23, 68, 84, 117, 129, 147, 159, 184] ++ (List.range 8).map (203 + ·) ++ [213, 220, 227, 239] ++
     (List.range 8).map (251 + ·) ++ [272, 313, 315, 338, 349, 359, 369, 381] ++ (List.range 8).map (392 + ·) ++
-    [414, 467, 473, 481, 508, 511]
+    [414, 467, 473, 481, 508, 511, 13, 43, 539, 594]
 
 end
 

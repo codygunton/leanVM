@@ -36,7 +36,7 @@ def node (j : Nat) : Cut2 :=
   else if j < 32 then [k1, kv1 0, kv1 1, kv1 2].getD (j - 28) k1
   else if j < 37 then [m1, mb, c2, c2m, d2].getD (j - 32) m1
   else if j < 45 then d2x (j - 37)
-  else [k2, kv2 0, kv2 1, kv2 2, rc, ra, pu, dc, dr, st].getD (j - 45) k2
+  else [k2, kv2 0, kv2 1, kv2 2, rc, ra, pu, dc, dr, st, se].getD (j - 45) k2
 
 /-- A descent's measure: `16` per step left, then the place in the loop by 8. -/
 def desc (left ph : Nat) : Nat := 16 * left + ph
@@ -91,7 +91,8 @@ def μ (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
   else if j = 51 then treeM g e1 (phB + 2)
   else if j = 52 then formM g 3
   else if j = 53 then formM g 2
-  else formM g 1
+  else if j = 54 then formM g 1
+  else 0
 
 section
 variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (fss : List (List FormRs)) (rows : List FormsShape)
@@ -116,15 +117,15 @@ def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
     [PM1 rt σ0 fss rows m0, PMb rt σ0 fss rows m0, PCl rt σ0 fss rows m0 true,
       PClm rt σ0 fss rows m0 true, PD rt σ0 fss rows m0 true].getD (j - 32) (PM1 rt σ0 fss rows m0)
   else if j < 45 then PDx rt σ0 fss rows m0 true (j - 37)
-  else if j < 55 then
+  else if j < 56 then
     [PK rt σ0 fss rows m0 true, PKv rt σ0 fss rows m0 true 0, PKv rt σ0 fss rows m0 true 1,
       PKv rt σ0 fss rows m0 true 2, PRc rt σ0 fss rows m0, PRa rt σ0 fss rows m0,
       PPu rt σ0 fss rows m0, PDc rt σ0 fss rows m0, PDr rt σ0 fss rows m0,
-      PSt rt σ0 fss rows m0].getD (j - 45) (PK rt σ0 fss rows m0 true)
+      PSt rt σ0 fss rows m0, fun _ _ => True].getD (j - 45) (PK rt σ0 fss rows m0 true)
   else fun _ _ => False
 
 /-- Past the table, no cut holds. -/
-theorem fact_past {j : Nat} (hj : 55 ≤ j) (g : Nat → BitVec 64) (d : MachineData) :
+theorem fact_past {j : Nat} (hj : 56 ≤ j) (g : Nat → BitVec 64) (d : MachineData) :
     ¬fact rt σ0 fss rows m0 j g d := by
   unfold fact
   repeat rw [ite_eq_right (by omega)]
