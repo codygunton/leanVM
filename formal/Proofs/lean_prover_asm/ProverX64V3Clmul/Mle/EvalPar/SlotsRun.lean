@@ -7,7 +7,7 @@ public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
 # `mle_eval_par`'s slots, from `high` to `IN_TASK`'s `tls_index` (x86-64)
 
 `slots_spec`: from `AtSlots` (directive 83), `TOPOLOGY`'s `T` (`TopologyAt`), the closure's words in
-the frame, the layout's overflow check (a stop), `posix_memalign` (a stop on failure), the tags cleared
+the frame, the layout's overflow check (dead: `T < 2^32`), `posix_memalign` (an allocation failure), the tags cleared
 (`zero4_loop`, `zero1_loop`), to `AtTls` (directive 193).
 -/
 
@@ -89,7 +89,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p hi : BitVec 64} {st : MachineState} (h : AtSlots k rt S σ X lines m0 σc linesc pt p hi st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σc linesc sl, AtTls k rt S σ X lines m0 σc linesc pt table.length p hi sl st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -103,6 +103,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   have hdisp := hmid.disp
   have hpub := hdisp.pub
   obtain ⟨perf, eff, hperf, heff, hTT, hT1⟩ := TopologyAt.counts hpub.topo
+  have hT32 := TopologyAt.lt hpub.topo
   have hT64 : X.T < 2 ^ 64 := by
     by_cases hT2 : 2 ≤ X.T
     · have := (ProverX64V3Clmul.Runtime.PoolAt.array (hdisp.pool hT2).pool).2
@@ -118,7 +119,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       show env.base 0 + BitVec.ofInt 64 8 - 8#64 = fb m0
       rw [hb, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
   have hstop : ∀ {i j : Nat} {l : Label} {S' : SState} {st' : MachineState},
-      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ stopEntries →
+      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ allocFailureEntries →
       st'.pc = Host.addrOf (k + i) → reg st'.data .rsp - 8#64 = fb m0 →
       Mapped st'.data.dmem (fb m0) 312 → Eventually (step1 Host.exe) R st' :=
     fun {i j l S' st'} hw hl hpc hr hmap ↦ by
@@ -201,10 +202,31 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     simp only [decide_eq_true_eq] at c1
     omega
   swap
-  · -- The overflow: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h1
-    exact hstop wStop124 (by simp [stopEntries]) hpc (hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl)
-      (fun i hi ↦ (hm.kept_ro hwf) _ (hmid.fb_mapped hb0 i hi))
+  · -- `Layout::array`'s overflow, `handle_error` (a capacity overflow): dead, as `T < 2^32`.
+    exfalso
+    obtain ⟨-, ⟨hc, -⟩, -⟩ := h1
+    have hT57 : X.T < 2 ^ 57 := by omega
+    have hb1 : ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
+        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) = false := by
+      rw [hsz hT57, Trace.ult_apply (by omega) (by decide)]
+      simp only [Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq]
+      exact .inl (by omega)
+    have hb2 : ((!CmpOp.apply .ult .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) &&
+        !CmpOp.apply .eq .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) = false := by
+      rw [htS, Trace.ult_apply hT64 (by decide)]
+      simp only [Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq]
+      exact .inl (by omega)
+    change CmpOp.apply .eq .W8 (BinOp.apply .or .W8
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 9223372036854775680)
+        (if ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
+          !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) then BitVec.ofNat 64 1
+          else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 144115188075855871)
+        (if ((!CmpOp.apply .ult .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) &&
+          !CmpOp.apply .eq .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) then BitVec.ofNat 64 1
+          else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = false at hc
+    rw [hb1, hb2] at hc
+    exact absurd hc (by decide +kernel)
   -- `posix_memalign(F + 120, 128, 128 T)`.
   obtain ⟨hm, hc, hpc, hret1⟩ := h1
   simp only [CondsOk, AllOf, and_true] at hc
@@ -255,10 +277,10 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
       (by simp [AllOf, Stop.RetOk]) ⟨fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, trivial⟩
     · obtain ⟨hm3, -, hpc3⟩ := h3
-      exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
+      exact hstop wStop124 (by simp [allocFailureEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
         (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
     · obtain ⟨hm3, -, hpc3⟩ := h3
-      exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
+      exact hstop wStop124 (by simp [allocFailureEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
         (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
     · obtain ⟨-, hc, -⟩ := h3
       simp only [CondsOk, AllOf, and_true] at hc
@@ -316,10 +338,10 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
     (by simp [AllOf, Stop.RetOk]) ⟨fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 hu3 ↦ ?_, trivial⟩
   · obtain ⟨hm3, -, hpc3⟩ := h3
-    exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
+    exact hstop wStop124 (by simp [allocFailureEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
       (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
   · obtain ⟨hm3, -, hpc3⟩ := h3
-    exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
+    exact hstop wStop124 (by simp [allocFailureEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
       (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
   -- At 153.
   obtain ⟨hm3, hc3, hpc3⟩ := h3

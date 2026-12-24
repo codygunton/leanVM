@@ -64,8 +64,9 @@ variable [Host] {k : Nat}
 /-- **`mle_eval_par`'s contract**, under the callees' contracts (`mle_eval`; `packed_eq` and
 `fill_eq_table` for every dispatch; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc`
 bytes of stack; the trampoline's `__tls_get_addr` with `St`; the pool's `drain` with `Sd`; the futex
-wake with `Sw`), the trampoline and the row evaluation placed, from a runtime state whose live blocks
-have a byte (`LiveMapped`). -/
+wake with `Sw`; `drain` and its claims stopping only on an allocation failure, `DrainStopsAlloc`,
+TEMPORARY until decision 14(c) restates the pool's contracts), the trampoline and the row evaluation
+placed, from a runtime state whose live blocks have a byte (`LiveMapped`): `MleEvalParSpec`. -/
 theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
@@ -76,12 +77,9 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (htls : TlsGetAddrSpec rt Sc tb)
     (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
     {St Sd Sw : Nat} (htlsT : TlsGetAddrSpec rt St tb) (hpltT : PltJmp "__tls_get_addr")
-    (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecRaceFree rt Sd cell off)
+    (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainStopsAlloc rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
-    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
-    ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-      SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
-        (MleEvalParPost rt S σ T pool wp cell sc table point) := by
+    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) : MleEvalParSpec rt S cell tb off := by
   intro σ T pool wp sc table point htb hoff m hpre
   subst htb hoff
   have hpos : ∀ b ∈ σ.live, 0 < b.2 := fun b hb ↦ (hpre.parts.rt.2.2.1.2.2 b hb).2.2.2.2.1

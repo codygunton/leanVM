@@ -248,7 +248,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
       findWrite 0 (24 + t) wC.S0.mem = some (.reg .rdi, t) := by rw [hmC]; decide
   refine call_leafS (l := Field.MultilinearPackedEq.entryLabel) hpc1
     (hPE (S - 160) σ sc.lines (X.W sc.lines mc.dmem) (point.take lv)) hpreP
-    (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
+    (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ (ProverAsm.Statement.atStop_of_atAllocFailure h))
   obtain ⟨hsv2, hdf2, σp, p, Fp, h0, h8, h16, hwts, hpos, hlive, Lp, hD, hnlA, hnlP, harr, hnl⟩ := hpost
   set m2 := st2.data with hm2def
   have hW : 2 ^ (point.take lv).length / 8 = wOf n := by rw [hlen]

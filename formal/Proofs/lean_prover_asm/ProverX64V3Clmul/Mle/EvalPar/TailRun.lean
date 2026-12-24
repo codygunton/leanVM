@@ -24,11 +24,11 @@ open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 @[expose] public section
 
 /-- **The tail's end**: back at the return address with RSP `8` above the entry's and `TailPost`,
-or at a stop. -/
+or at an allocation failure's entry. -/
 def TailGoal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (table : List K) (pt : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TailPost rt S σ X lines table pt m0 st.data) ∨
-    AtStop st
+    ProverAsm.Statement.AtAllocFailure st
 
 end
 

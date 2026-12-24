@@ -324,7 +324,8 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hzL : (BitVec.ofNat 64 zp, 24 * zcap) ∈ σ.live)
     (hzb : ∀ i < 24 * zcap, σ0.own (BitVec.ofNat 64 zp + BitVec.ofNat 64 i) ∨
       Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i))
-    (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes)) :
+    (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes))
+    (hlen : ParLenOk stack.length z.length) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
   obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
     -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW⟩ := id h
@@ -453,7 +454,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   refine ⟨hdf, ?_, Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1, hD.2.2.1, ?_, hrdx,
     by rw [hrcx]; exact hbytes, hr8, hz63, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     fun r hr => (hscOff r hr).callee hstk hSr hrsp, fun i hi => hk _ (htls i hi), ?_, ?_,
-    fun i hi => hk _ (htlsW.1 i hi), htlsW.2.1, ?_⟩
+    ⟨fun i hi => hk _ (htlsW.1 i hi), htlsW.2.1, ?_⟩, hlen⟩
   · show (rspOf d1).toNat % 16 = 8
     rw [hrsp, Fragment.fragBase_toNat hF.1]
     have := hF.1

@@ -13,8 +13,8 @@ at RSI with its length `n` in RDX. It allocates `24 · 2^n` bytes `buf` by `mall
 allocates `192 · W` bytes `p` aligned to `64` by `posix_memalign` (for `W = 0` the dangling pointer
 `64`), packs each eight entries of `buf` into a `Weights8` (`FieldE.Weights8.new`) at
 `p + 192 · c`, writes `(capacity, pointer, length) = (W, p, W)` at `out` and frees `buf` by a tail
-call of `free`. Its panics (`handle_error` when `malloc` or `posix_memalign` fails,
-`fill_eq_table`'s) are stop entries, so the contract is a `SpecOrStop`.
+call of `free`. It stops only on an allocation failure (`SpecOrAlloc`): `handle_error` when `malloc`
+or `posix_memalign` fails, or `fill_eq_table`'s.
 
 `PackedEqPre` is `eq_table`'s precondition (`EqTab.EqTabPre`): the same frame (`64` bytes) and the
 same callee `fill_eq_table`, whose stack covers `posix_memalign`'s and `free`'s.
@@ -67,9 +67,9 @@ def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
       NewLiveIn σ σ' X.T lines lines' [(p, 192 * W)]
 
 /-- **`packed_eq`'s contract** (`PackedEqSpec`): for every runtime state, workers' scratches, bytes
-`D` the dispatch may write, and `r`. -/
+`D` the dispatch may write, and `r`, it returns as `PackedEqPost` or stops on an allocation failure. -/
 def PackedEqSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines D r, SpecOrStop (Kraken.label! Field.MultilinearPackedEq.entryLabel)
+  ∀ S σ lines D r, ProverAsm.Statement.SpecOrAlloc (Kraken.label! Field.MultilinearPackedEq.entryLabel)
     (PackedEqPre rt S Sc σ X lines D r) (PackedEqPost rt S σ X lines D r)
 
 end

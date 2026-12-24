@@ -14,7 +14,7 @@ public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
 
 `pool_path`: from `POOL`'s test (directive 220, `AtGo`) with two rows and two threads, the lock and
 the job's words (`pool_lock`), the wake loop, `drain(pool)` under the pool's contract for race-free
-jobs (`DrainSpecRaceFree`, the trampoline's contract `mle_jobSpec`), then the join: `entry`'s read
+jobs stopping only on an allocation failure (`DrainStopsAlloc`, the trampoline's contract `mle_jobAlloc`), then the join: `entry`'s read
 (262), `CLOSED` set (264), both locks taken and released without a wake and no payload (280), to
 the dispatch's end (340), and the combine and the tail (`claims_done`, `tail_spec`).
 -/
@@ -385,7 +385,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE)
     (htlsT : TlsGetAddrSpec rt St X.tb) (hpltT : PltJmp "__tls_get_addr") (h24 : 24 ≤ St)
-    (hfree : FreeSpec rt Sc) {Sd Sw : Nat} (hd : DrainSpecRaceFree rt Sd X.cell X.off)
+    (hfree : FreeSpec rt Sc) {Sd Sw : Nat} (hd : DrainStopsAlloc rt Sd X.cell X.off)
     (hSd : Sd + drainFrame ≤ Sc) (hSt : St + 152 ≤ Sd) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X lines m0 table pt) (hj : EntJ S σ X lines m0)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
@@ -476,9 +476,9 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       (fun ⟨hsc, _⟩ ↦ hs (hsr hsc)) fun hpo ↦ hns (hPMs hpo.poolMem.2)
   have hkd1 : Kept dz M1 := hM1.kept
   -- `drain`'s precondition.
-  have hjob := ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec (S := Sd) (y := y) (vt := addrOf vtLabel)
+  have hjob := (ProverX64V3Clmul.Pool.MleEvalPar.mle_jobAlloc (S := Sd) (y := y) (vt := addrOf vtLabel)
     (tbs := X.tbs) (off := X.off) hpT htlsT hpltT hj.cellE hj.cellNW (fun i hi' ↦ (hcell i hi').1) hSt hpE h24
-    rfl
+    rfl).jobSpec
   have hev := mleEv_local hok
   have hcm := mle_commute (mleEv y) hev hcell hok
   have hscD : ∀ {q : BitVec 64}, scratchRet m (Sd + drainFrame) q → scratchRet m0 S q := fun hq ↦
@@ -496,7 +496,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       have he' := fb_off hb0 (o := o + i) (by omega)
       exact hfrA _ (FillTab.inRange_add_of_lt (by omega)) (by rw [he']; omega)
   have hP := drain_pre hb0 he hj hT h hSd hrspm hrdi (hm2.df.trans h1'.df) hM1
-  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
+  have hspec := hd.1 X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
     (hjob.in _) (fun _ _ _ ↦ rfl) (mle_confined (mleEv y) hev hcell hok) (mle_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (mle_raceFree hok) (fun _ h ↦ h.elim)
     hcm.upTo m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,

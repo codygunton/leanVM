@@ -117,11 +117,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {table : List K} {pt : List E}
 
 /-- **`high` filled**: from `packed_eq`'s return, `malloc` and `fill_eq_table` under their contracts,
-to the slots (`AtSlots`), or a stop. -/
+to the slots (`AtSlots`), or an allocation failure. -/
 theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTabSpec rt Sc X)
     (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p : BitVec 64} {st : MachineState} (h : AtHigh k rt S σ X lines m0 σc linesc pt p st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σc linesc hi, AtSlots k rt S σ X lines m0 σc linesc pt p hi st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -136,9 +136,9 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hmid := h.mid
   have hlow0 : Blk σ X lines m0 σc linesc p (192 * w8Of pt) := by have := h.low; rwa [hn] at this
   have hfbW : (fb m0).toNat + 312 ≤ 2 ^ 64 := by unfold NoWrap at hFnw; omega
-  -- A stop at the frame's base: its return slot.
+  -- An allocation failure at the frame's base: its return slot.
   have hstop : ∀ {i j : Nat} {l : Label} {S' : SState} {st' : MachineState},
-      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ stopEntries →
+      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ allocFailureEntries →
       st'.pc = Host.addrOf (k + i) → reg st'.data .rsp - 8#64 = fb m0 →
       Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st' :=
     fun {i j l S' st'} hw hl hpc hr hk ↦ by
@@ -157,32 +157,55 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hgap : Apart (fb m0) 312 (gotAddr "malloc") 8 :=
     EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
       hb0.rt.2.2.2.2.2 "malloc" (by simp [runtimeSyms]) j hj (hb0.fb_scratch hin)
-  refine got_then "malloc" hp wHighA h.pc h.rsp (hmid.fb_mapped hb0) hFnw hgw hgnw hgap (fun _ ↦ 0)
-    (Host.addrOf (k + 70)).toBitVec (by simp [AllOf, Stop.RetOk])
-    ⟨fun st4 h4 hk34 _ ↦ ?_, fun st4 h4 hk34 hu34 ↦ ?_, fun st4 h4 hk34 _ ↦ ?_, trivial⟩
-  · -- `n < low_vars`: `slice_index_fail`.
-    obtain ⟨hm, -, hpc⟩ := h4
-    exact hstop wStop486 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.1 rfl) hk34
-  swap
-  · -- The shift above `58`: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h4
-    exact hstop wStop58 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.2 rfl) hk34
-  -- `malloc(24 · 2^(n - low_vars))`.
-  obtain ⟨hm, -, hpc, hret4⟩ := h4
-  obtain ⟨hrdi4, hrbp4, hr13_4, hr14_4, hrsp4, hkeep4, hmem4, -, -⟩ := highAFacts
+  -- The walk's operands: `n` (R14), `low_vars` (at `72`), `n - low_vars` and its shift count.
   set env := { Env.ofMachine st.data [(fb m0, 312), (gotAddr "malloc", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + 70)).toBitVec with roRegions := [1] }
   have hlvle := lvOf_le pt
   have hlvW : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 72) 8 (lvOf pt) := by
     have := h.lv; rwa [hn] at this
   have hlvE : (Sym.load 0 72 8).eval env = BitVec.ofNat 64 (lvOf pt) := Trace.eval_load hlvW
+  have hr8n : reg m0 .r8 = BitVec.ofNat 64 pt.length := by
+    rw [← hn, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hnhi : nHiS.eval env = BitVec.ofNat 64 (pt.length - lvOf pt) := by
     show BinOp.apply .sub .W64 (reg st.data .r14) ((Sym.load 0 72 8).eval env) = _
-    rw [hlvE, h.r14, show reg m0 .r8 = BitVec.ofNat 64 pt.length by
-      rw [← hn, BitVec.ofNat_toNat, BitVec.setWidth_eq], sub_apply hlvle (by omega)]
+    rw [hlvE, h.r14, hr8n, sub_apply hlvle (by omega)]
   have hsh : shS.eval env = BitVec.ofNat 64 (pt.length - lvOf pt) := by
     show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (nHiS.eval env)) (BitVec.ofNat 64 63) = _
     rw [hnhi, FillTab.sh_apply _ (by omega)]
+  -- `n ≥ low_vars`, and the shift count `n - low_vars ≤ 53` is below `58`.
+  have hsmall : ∀ x, x ≤ 63 → x % 2 ^ Width.W64.bits = x := fun x hx ↦
+    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hx (by decide))
+  have hge : CmpOp.apply .ult .W64 (BitVec.ofNat 64 pt.length) (BitVec.ofNat 64 (lvOf pt)) = false := by
+    simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
+    rw [hsmall _ hn63, hsmall _ (hlvle.trans hn63)]
+    exact decide_eq_false (by omega)
+  have hsh58 : CmpOp.apply .ult .W64 (BitVec.ofNat 64 (pt.length - lvOf pt)) (BitVec.ofNat 64 58) = true := by
+    simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
+    rw [hsmall (pt.length - lvOf pt) (by omega), hsmall 58 (by decide)]
+    exact decide_eq_true (by omega)
+  refine got_then "malloc" hp wHighA h.pc h.rsp (hmid.fb_mapped hb0) hFnw hgw hgnw hgap (fun _ ↦ 0)
+    (Host.addrOf (k + 70)).toBitVec (by simp [AllOf, Stop.RetOk])
+    ⟨fun st4 h4 hk34 _ ↦ ?_, fun st4 h4 hk34 hu34 ↦ ?_, fun st4 h4 hk34 _ ↦ ?_, trivial⟩
+  · -- `n < low_vars`'s `slice_index_fail`: dead, as `low_vars = min(n, 10)`.
+    exfalso
+    obtain ⟨-, hc, -⟩ := h4
+    simp only [CondsOk, AllOf, and_true] at hc
+    change CmpOp.apply .ult .W64 (reg st.data .r14) ((Sym.load 0 72 8).eval env) = true at hc
+    rw [hlvE, h.r14, hr8n, hge] at hc
+    exact absurd hc (by decide)
+  swap
+  · -- The shift above `58`'s `handle_error` (a capacity overflow): dead, as `n ≤ 63`.
+    exfalso
+    obtain ⟨-, hc, -⟩ := h4
+    simp only [CondsOk, AllOf, and_true] at hc
+    obtain ⟨c1, -⟩ := hc
+    change (CmpOp.apply .ult .W64 (shS.eval env) (BitVec.ofNat 64 58) ||
+      CmpOp.apply .eq .W64 (shS.eval env) (BitVec.ofNat 64 58)) = false at c1
+    rw [hsh, hsh58, Bool.true_or] at c1
+    exact absurd c1 (by decide)
+  -- `malloc(24 · 2^(n - low_vars))`.
+  obtain ⟨hm, -, hpc, hret4⟩ := h4
+  obtain ⟨hrdi4, hrbp4, hr13_4, hr14_4, hrsp4, hkeep4, hmem4, -, -⟩ := highAFacts
   have hHlt : hOf pt ≤ 2 ^ 53 := Nat.pow_le_pow_right (by decide) (by omega)
   have hrdi : reg st4.data .rdi = BitVec.ofNat 64 (24 * hOf pt) := by
     show st4.data.regs.get64 .rdi = _
@@ -245,7 +268,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
     ⟨fun st6 h6 hk56 _ ↦ ?_, fun st6 h6 hk56 hu56 ↦ ?_, trivial⟩
   · -- `malloc` failed: `handle_error`.
     obtain ⟨hm6, -, hpc6⟩ := h6
-    exact hstop wStop58 (by simp [stopEntries]) hpc6 (hr8 hm6 highFacts.2.2.2.2.2.2.2.2.2 rfl)
+    exact hstop wStop58 (by simp [allocFailureEntries]) hpc6 (hr8 hm6 highFacts.2.2.2.2.2.2.2.2.2 rfl)
       (fun q hq ↦ hk56 _ (hsv5.2 _ (hk34 _ hq)))
   obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
   obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr14_6, hr15_6, hkeep6, -⟩ := highFacts
@@ -373,7 +396,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   refine Eventually.bind (hFill (S - 304) σ2 linesc (pt.drop (lvOf pt)) d6 hpre6) fun st7 h7 ↦ ?_
   rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop7
   swap
-  · exact .done _ (hR _ (ProverAsm.Statement.atStop_of_atAllocFailure hstop7))
+  · exact .done _ (hR _ hstop7)
   obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
   have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 (fun q hq ↦ by
       rcases hq with hq | hq | hq

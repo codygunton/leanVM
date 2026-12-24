@@ -42,11 +42,12 @@ theorem AtPacked.callAt {st : MachineState} (h : AtPacked k m st) (hS : 304 ≤ 
 
 /-- **`mle_eval_par`'s call of `packed_eq`**: from the call (`AtPacked`), under `packed_eq`'s contract
 for the dispatch `mleDisp` of the worker `w0` at `cell`, the machine returns to directive `46` with
-`packed_eq`'s postcondition on the point's first `low_vars` coordinates, or stops. -/
+`packed_eq`'s postcondition on the point's first `low_vars` coordinates, or stops on an allocation
+failure. -/
 theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc)) (hS : stackNeed Sc ≤ S)
     (hSc : 160 ≤ Sc) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     (hw0 : WordAt m.dmem cell 8 w0) (hlt : w0 < T) {st : MachineState} (h : AtPacked k m st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 46) → rspOf st'.data = rspOf st.data + 8#64 →
       PackedEqPost rt (S - 304) σ (mleDisp T pool wp cell w0 sc) sc.lines
         ((mleDisp T pool wp cell w0 sc).W sc.lines st.data.dmem)

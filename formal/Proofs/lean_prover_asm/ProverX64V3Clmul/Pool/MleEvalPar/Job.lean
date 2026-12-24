@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch
 import ProverAsm.Heavy
 import ProverX64V3Clmul.Runtime.Live
+public import ProverX64V3Clmul.Runtime.JoinAlloc
 import ProverAsm.Runtime.Hole
 
 /-!
@@ -31,17 +32,17 @@ variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64}
 `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around and is no slot's byte), its procedure linkage table entry
 a jump through its GOT slot (`PltJmp`), and the row evaluation placed at `kE`, with `S'` bytes of
-stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks (`KeepsLiveJob`:
-`__tls_get_addr` keeps them, and the claim allocates nothing). -/
-theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
+stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks (`__tls_get_addr` keeps
+them, and the claim allocates nothing) and never stops (`KeepsLiveJobAlloc`). -/
+theorem mle_jobAlloc (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr")
     (hcellE : tb + addrOf mleWorkerDtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
     (hTT : T = y.T) :
-    KeepsLiveJob rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
-      (mleEff (mleEv y) y) Eq (fun _ ↦ []) := by
+    ProverX64V3Clmul.Runtime.KeepsLiveJobAlloc rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell)
+      (fun _ _ ↦ True) (mleEff (mleEv y) y) Eq (fun _ ↦ []) := by
   subst hTT
   have hev : EvalSpec S' := Eval.eval_spec hpE hS'
   rintro c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
@@ -161,6 +162,18 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
           rw [← hrel] at this
           simp_all
 
+/-- **The trampoline's contract** (`KeepsLiveJob`). -/
+theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
+    (hplt : PltJmp "__tls_get_addr")
+    (hcellE : tb + addrOf mleWorkerDtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
+    (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
+    (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
+    (hTT : T = y.T) :
+    KeepsLiveJob rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
+      (mleEff (mleEv y) y) Eq (fun _ ↦ []) :=
+  (mle_jobAlloc hp htls hplt hcellE hcellNW hcell hS hpE hS' hTT).orStop
+
 /-- **The trampoline's contract** (`JobSpec`): `mle_jobSpec_live` without its live blocks' clause. -/
 theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
@@ -176,6 +189,6 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
 
 end
 
-#guard_axioms ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live
+#guard_axioms ProverX64V3Clmul.Pool.MleEvalPar.mle_jobAlloc
 
 end ProverX64V3Clmul.Pool.MleEvalPar

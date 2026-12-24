@@ -177,10 +177,6 @@ def pushedAt : Nat → Reg64
 /-- `low_vars`, `min(n, 10)`, as the entry computes it. -/
 def lvS : Sym := .ite (.cmp .ult .W64 (.reg .r8) (.lit 10)) (.reg .r8) (.lit 10)
 
-theorem entry_stops : wEntry.S0.reg .rsp = some (.ptr 0 8) ∧ wEntry.S2.reg .rsp = some (.ptr 0 8) ∧
-    wEntry.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
-
 theorem entry_ret : wEntry.S1.reg .rsp = some (.ptr 0 312) ∧ keeps entryS wEntry.S1 = true ∧
     (∀ w ∈ wEntry.S1.mem, (w.r = 0 ∧ w.off + w.n ≤ 304) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24)) ∧
     ∀ t < 24, findWrite 1 t wEntry.S1.mem = some (.lit 0, t % 8) := by
@@ -585,10 +581,5 @@ public theorem exitFacts : wExit.S0.reg .rbx = some (.load 0 256 8) ∧
 
 sym_walk wStop58 := run code (jumpTable code) [] 58 stopS
 sym_walk wStop124 := run code (jumpTable code) [] 124 stopS
-sym_walk wStop476 := run code (jumpTable code) [] 476 stopS
-sym_walk wStop481 := run code (jumpTable code) [] 481 stopS
-sym_walk wStop486 := run code (jumpTable code) [] 486 stopS
-sym_walk wStop495 := run code (jumpTable code) [] 495 stopS
-sym_walk wStop533 := run code (jumpTable code) [] 533 stopS
 
 end ProverX64V3Clmul.Mle.EvalPar

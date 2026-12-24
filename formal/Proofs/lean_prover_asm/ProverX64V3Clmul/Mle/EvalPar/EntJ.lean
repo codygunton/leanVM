@@ -77,7 +77,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
     (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) {w0 : Nat} :
     EntJ S σ (mleDisp T pool wp cell w0 sc) sc.lines m := by
   have hp := hpre.parts
-  obtain ⟨-, -, -, hpr, -, -, -, -, -, -, htab, hvt, -, hrg, -, -, -, -, -, -, -, hwm, -, hwo⟩ := id hpre
+  obtain ⟨-, -, -, hpr, -, -, -, -, -, -, htab, hvt, -, hrg, -, -, -, -, -, -, -, ⟨hwm, -, hwo⟩, -⟩ := id hpre
   set rsL := mleRegions m table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
     tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
     (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) with hrsL

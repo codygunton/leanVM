@@ -77,19 +77,19 @@ theorem Frame.mono' (h : Frame rt σ σ' W G m m') (hW : ∀ p, W p → W' p ∨
 
 end
 
-/-! ## A call of a stop entry -/
+/-! ## A call that ends the run -/
 
 public section
 
 variable [Host] {k : Nat}
 
-/-- **A walk to a call of a stop entry** ends at the stop. -/
+/-- **A walk to a call of `l`** ends at `l`'s entry. -/
 theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
-    (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, st.pc = Kraken.label! l → R st) : Eventually (step1 Host.exe) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -106,7 +106,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
         rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel], trivial⟩
       trivial trivial trivial
   exact walk_then hp hw hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
-    ⟨fun st' h ↦ .done _ (hR _ (h.2.2.call_stop fun st hpc ↦ ⟨l, hl, hpc⟩)), trivial⟩
+    ⟨fun st' h ↦ .done _ (h.2.2.call_stop hR), trivial⟩
 
 end
 
@@ -126,7 +126,7 @@ theorem shr3_ofNat [Kraken.Labels] {c : Nat} (h : c < 2 ^ 64) :
   omega
 
 set_option maxHeartbeats 3000000 in
-/-- **`packed_eq` meets its contract**, or stops. -/
+/-- **`packed_eq` meets its contract**, or stops on an allocation failure. -/
 theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hfill : FillTabSpec rt Sc X) :
     PackedEqSpec rt Sc X := by
@@ -272,7 +272,8 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   · -- `malloc` failed: `handle_error`.
     obtain ⟨hm3, -, hpc3⟩ := h
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine stop_of_walk hp wErr (by simp [stopEntries]) hpc3 ?_ ?_ fun st h ↦ .inr h
+    refine stop_of_walk hp wErr hpc3 ?_ ?_
+      fun st h ↦ .inr ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) k02)
         (hm3.kept_ro hwf2)
@@ -411,7 +412,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     disp := hdisp3
     stack := fun q hq hs ↦ hpre.stack q (hstk3 q hq) ((hsh3 q).mp hs) }
   refine call_leafS hpc3 (hfill S' σ1 lines r) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
-    fun st h ↦ .done _ (.inr (ProverAsm.Statement.atStop_of_atAllocFailure h))
+    fun st h ↦ .done _ (.inr h)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
   obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4, hnew24⟩ := hpost4
@@ -584,7 +585,7 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → st.data.dmem.get? q = m0.dmem.get? q) →
       NewLiveIn σ σc X.T lines lc [(buf, N), (p, 192 * (2 ^ r.length / 8))] →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        PackedEqPost rt S σ X lines D r m0 st.data) ∨ AtStop st) st := by
+        PackedEqPost rt S σ X lines D r m0 st.data) ∨ ProverAsm.Statement.AtAllocFailure st) st := by
     intro st σc p lc hpcx hspx hr14x hrbxx hraxx hr15x hrbpx hdfx Fx hfrx houtx hblkx hpx hbufx
       hlivex hdispx hshx hnlx hnlpx harrx hnewx
     set m := st.data with hmdef
@@ -1038,13 +1039,14 @@ theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
   have stop6 : ∀ (st : MachineState) {i : Nat}, Match env6 wPost.S0 st.data ∨ Match env6 wPost.S1 st.data →
       st.pc = Host.addrOf (k + 97) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        PackedEqPost rt S σ X lines D r m0 st.data) ∨ AtStop st) st := fun st _ hm hpc ↦ by
+        PackedEqPost rt S σ X lines D r m0 st.data) ∨ ProverAsm.Statement.AtAllocFailure st) st := fun st _ hm hpc ↦ by
     have hsp : reg st.data .rsp = F + 8#64 := by
       rcases hm with hm | hm
       · exact hm.regs _ _ postErr.1
       · exact hm.regs _ _ postErr.2
     have hk : Kept m6.dmem st.data.dmem := by rcases hm with hm | hm <;> exact hm.kept_ro hwf6
-    refine stop_of_walk hp wErr2 (by simp [stopEntries]) hpc ?_ ?_ fun st h ↦ .inr h
+    refine stop_of_walk hp wErr2 hpc ?_ ?_
+      fun st h ↦ .inr ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) k06) hk
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega

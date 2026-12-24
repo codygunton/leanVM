@@ -8,7 +8,7 @@ public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
 # `mle_eval_par`'s inline path (x86-64)
 
 With fewer than two rows or threads (`AtGo 333`), the dispatcher calls the trampoline itself on the
-rows `[0, rows)` (`inline_spec` under `mle_jobSpec_live`), then the combine and the tail
+rows `[0, rows)` (`inline_spec_alloc` under `mle_jobAlloc`), then the combine and the tail
 (`claims_done`, `tail_spec`): `inline_path`.
 -/
 
@@ -202,7 +202,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
     obtain ⟨j, hj', he'⟩ := eq_add_of_inRange hsl
     exact hmid.gf_not_shared hb0 (h.slots.gf j hj') (fun ⟨i', hi'', hl⟩ ↦ h.slots.offLines i' hi'' j hj' hl)
       (he' ▸ .inr (.inl (.inr (.inr (FillTab.inRange_add_of_lt hi')))))
-  have hjob := ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live (S := Sc) (y := y) (vt := addrOf vtLabel)
+  have hjob := ProverX64V3Clmul.Pool.MleEvalPar.mle_jobAlloc (S := Sc) (y := y) (vt := addrOf vtLabel)
     (tbs := X.tbs) (off := X.off) hpT htlsT hpltT hj.cellE hj.cellNW hcellS hSt hpE h24 rfl
   have hpreJ : ClaimPre Sc (mleJob y (addrOf vtLabel)) X.cell (MleInv y) (MleJ y X.cell) (fun _ _ ↦ True)
       ⟨0, (mleJob y (addrOf vtLabel)).tasks, X.w0⟩ st1.data :=
@@ -222,7 +222,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1 hret1 hrsp1 hr14 hrbx hr13
   subst hpc1
-  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc d1
+  refine Eventually.bind (inline_spec_alloc hjob hdisp.pub.w0 hrowsP σc linesc d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1, hoff⟩) fun st2 h2' ↦ ?_
   rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2⟩ | hstop
   swap
