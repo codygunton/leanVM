@@ -83,18 +83,18 @@ theorem mem_free (hpre : DropFormsPre rt S σ0 fs ns m0) (hSr : Sr + 80 ≤ S) {
     {σ σ' : RtState} (hσ : ∃ F σr, (L ++ F).Perm (treeBlocks ns) ∧ RtF rt σ0 m0 F σ d ∧
       σ0.live.Perm (treeBlocks ns ++ σr) ∧ σ.live.Perm (L ++ σr))
     (hpost : RtPost rt Sr σ σ' (InRange x.1 x.2) d d') (hlive : σ'.live = σ.live.erase x)
-    (hdf : d'.df = false) : MemL rt σ0 m0 ns L' d' := by
+    (hdf : d'.df = false) (hhole : HoleKept d d') : MemL rt σ0 m0 ns L' d' := by
   have hC := ctx hpre (by omega)
   obtain ⟨hS0, hS1⟩ := hC.stack
   obtain ⟨F, σr, hp, hrt, h0, h1⟩ := hσ
-  obtain ⟨-, -, -, -, hkeep⟩ := hM
+  obtain ⟨-, -, -, -, hkeep, hhole0⟩ := hM
   have hxT : x ∈ treeBlocks ns := hp.mem_iff.mp (List.mem_append_left _ (hLx.mem_iff.mpr List.mem_cons_self))
   have hp' : (L' ++ (x :: F)).Perm (treeBlocks ns) :=
     (List.perm_middle.trans ((hLx.append_right F).symm)).trans hp
   have hnd : (treeBlocks ns).Nodup := nodup_of_apart (tree_apart hpre).1 (tree_apart hpre).2
   have hnd' := hp'.nodup_iff.mpr hnd
   refine ⟨x :: F, hdf, hp', ⟨σ', σr, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ha => ?_⟩, h0, ?_⟩,
-    fun b hb _ i hi => ?_⟩
+    fun b hb _ i hi => ?_, hhole0.trans hhole⟩
   · rcases hpost.2.2.2.2.1 a ha with h | h | h
     · rcases hrt.2 a h with h | h | ⟨f, hf, hin⟩
       · exact .inl h
@@ -163,7 +163,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S) (hpre : DropFor
     exact BitVec.add_zero _
   have hrdi : reg st1.data .rdi = x.1 := by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdiS, hv]
   have hM1 := memL_leaf hpre hS hA hA0 hm hww (by decide) hM
-  obtain ⟨F, hdf1, hp, ⟨σ, σr, hrt, h0, h1⟩, hkeep1⟩ := hM1
+  obtain ⟨F, hdf1, hp, ⟨σ, σr, hrt, h0, h1⟩, hkeep1, hhole1⟩ := hM1
   have hxL : x ∈ L := hLx.mem_iff.mpr List.mem_cons_self
   have hxT : x ∈ treeBlocks ns := hp.mem_iff.mp (List.mem_append_left _ hxL)
   have hxσ : x ∈ σ.live := h1.mem_iff.mpr (List.mem_append_left _ hxL)
@@ -248,7 +248,8 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S) (hpre : DropFor
     (fun q hq => by rw [hbd] at hq; cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf res []) (fun _ _ => rfl) hcov h))
       (fun h => .inr (.inl h)), ⟨hP' _ (mem_free hpre hSr hLx hrsp hk0
-        ⟨F, hdf1, hp, ⟨σ, σr, hrt, h0, h1⟩, hkeep1⟩ ⟨F, σr, hp, hrt, h0, h1⟩ hrp hlive hdf2), rfl⟩⟩
+        ⟨F, hdf1, hp, ⟨σ, σr, hrt, h0, h1⟩, hkeep1, hhole1⟩ ⟨F, σr, hp, hrt, h0, h1⟩ hrp hlive hdf2 hcase.2),
+      rfl⟩⟩
   rcases rtF_own hp hrt h with h | h | h
   · exact .inl (.inl h)
   · exact .inr h
