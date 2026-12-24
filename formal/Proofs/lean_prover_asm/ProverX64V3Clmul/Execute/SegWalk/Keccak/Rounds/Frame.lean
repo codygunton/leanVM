@@ -143,7 +143,7 @@ theorem LanesW.of_frame (H : OpPre c) {L : List (Nat × Nat)}
 
 /-- The words the rounds keep: the segment's at `0`, `fp` at `64`, the flags' at `1076`, `1080`,
 `1312`, `1320` and `out` at `1800`. -/
-def keptOk (L : List (Nat × Nat)) : Bool :=
+@[expose] def keptOk (L : List (Nat × Nat)) : Bool :=
   avoids L 0 8 && avoids L 64 8 && avoids L 1076 8 && avoids L 1312 16 && avoids L 1800 8
 
 /-- **`Rounds` across frame writes**: as `MidL.of_frame`, the writes off the words `keptOk`
