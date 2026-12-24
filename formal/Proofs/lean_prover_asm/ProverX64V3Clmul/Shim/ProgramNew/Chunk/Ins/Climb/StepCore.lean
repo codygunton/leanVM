@@ -57,7 +57,7 @@ def QI (cj w : Nat) (ex : List HeapBlock) (k : Nat) (D : BitVec 64 → Prop) (xb
   ∃ ns nR nT v d0 X, Ctx rt r cj w ex k D ns nR nT v d0 g d ∧ X ∈ ns ∧ X.a = g xb ∧
     X.vals.length = L ∧ i ≤ L ∧ L < 11 ∧ 0 < X.h ∧ nR.h + 1 = X.h ∧
     (∀ m ∈ ns, m.a ≠ X.a → AgreeOn [(m.a, m.size)] d0 d.dmem) ∧ XMap g d0 d.dmem X.a X.a f ∧
-    E ns X (gLow g)
+    E ns X (gQ g)
 
 end
 
@@ -67,7 +67,7 @@ section
 variable [Kraken.Labels] {rt : Runtime} {r : Run}
 
 theorem pbase_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' : Nat → BitVec 64}
-    {d : MachineData} (hg : ∀ j < 101, g' j = g j) (h : PBase rt r cj w ns ex g d) :
+    {d : MachineData} (hg : ∀ j < 96, g' j = g j) (h : PBase rt r cj w ns ex g d) :
     PBase rt r cj w ns ex g' d := by
   obtain ⟨hb, hcj, h67, h72, hlo, hhi, h74, h71, hvo⟩ := h
   refine ⟨blkG_ghosts (fun j hj => hg j (by
@@ -79,7 +79,7 @@ theorem pbase_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' 
   · rw [hg 71 (by omega)]; exact h71
 
 omit [Kraken.Labels] in
-theorem midOk_ghosts {cj w : Nat} {g g' : Nat → BitVec 64} (hg : ∀ j < 101, g' j = g j)
+theorem midOk_ghosts {cj w : Nat} {g g' : Nat → BitVec 64} (hg : ∀ j < 96, g' j = g j)
     (h : MidOk cj w g) : MidOk cj w g' := by
   unfold MidOk at h ⊢
   rw [hg 91 (by omega), hg 93 (by omega)]
@@ -87,7 +87,7 @@ theorem midOk_ghosts {cj w : Nat} {g g' : Nat → BitVec 64} (hg : ∀ j < 101, 
 
 theorem Ctx.ghosts {cj w : Nat} {ex : List HeapBlock} {k : Nat} {D : BitVec 64 → Prop}
     {ns : List FNode} {nR nT : FNode} {v : Nat × Nat × Nat × Nat} {d0 : DataMem}
-    {g g' : Nat → BitVec 64} {d : MachineData} (hg : ∀ j < 101, g' j = g j)
+    {g g' : Nat → BitVec 64} {d : MachineData} (hg : ∀ j < 96, g' j = g j)
     (h : Ctx rt r cj w ex k D ns nR nT v d0 g d) : Ctx rt r cj w ex k D ns nR nT v d0 g' d where
   base := pbase_ghosts hg h.base
   links := by rw [hg 69 (by omega), hg 70 (by omega)]; exact h.links
@@ -109,12 +109,12 @@ theorem QI.ghosts {cj w : Nat} {ex : List HeapBlock} {k : Nat} {D : BitVec 64 �
     (h : QI rt r cj w ex k D xb L i f E g d) : QI rt r cj w ex k D xb L i f E g' d := by
   obtain ⟨ns, nR, nT, v, d0, X, hc, hX, hXa, rest⟩ := h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := rest
-  have hlow : gLow g' = gLow g := funext fun j => by
-    unfold gLow; split
-    · rename_i hj; exact hg j hj
+  have hlow : gQ g' = gQ g := funext fun j => by
+    unfold gQ; split
+    · rename_i hj; exact hg j (by omega)
     · rfl
-  exact ⟨ns, nR, nT, v, d0, X, hc.ghosts hg, hX, by rw [hg xb hxb]; exact hXa, h1, h2, h3, h4, h5,
-    h6, h7.ghosts hg, by rw [hlow]; exact h8⟩
+  exact ⟨ns, nR, nT, v, d0, X, hc.ghosts fun j hj => hg j (by omega), hX, by rw [hg xb hxb]; exact hXa, h1, h2, h3, h4, h5,
+    h6, h7.ghosts fun j hj => hg j (by omega), by rw [hlow]; exact h8⟩
 
 end
 
@@ -129,7 +129,7 @@ theorem xmap_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (h
     {rX : Nat} {b a : BitVec 64} {g : Nat → BitVec 64} {d0 : DataMem} {f : Nat → Option Src}
     (hb : env.regions[rX]? = some (b, 464)) (hX : XMap g d0 env.mem0 a b f)
     {ws : List (Nat × Sym × Nat)} (hws : storesOk Sy rX ws = true)
-    (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 101 ∧ env.vars j = g j) :
+    (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 96 ∧ env.vars j = g j) :
     XMap g d0 m.dmem a b (stF f ws) := by
   simp only [storesOk, Bool.and_eq_true, List.all_eq_true] at hws
   obtain ⟨hw, hon⟩ := hws
@@ -299,12 +299,12 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     {st : MachineState} (hA : r.At S A (QI rt r cj w ex k D xb L i f E) g st)
     {rX : Nat} (hrX : A.rs[rX]? = some (xb, 464)) (h11 : 11 ≤ rX)
     (hreg : ∀ ns nR nT v d0 X, Ctx rt r cj w ex k D ns nR nT v d0 g st.data → X ∈ ns →
-      X.a = g xb → E ns X (gLow g) → ∀ q b m, 11 ≤ q → (A.regions g)[q]? = some (b, m) →
+      X.a = g xb → 0 < X.h → E ns X (gQ g) → ∀ q b m, 11 ≤ q → (A.regions g)[q]? = some (b, m) →
         ∃ y ∈ ns, y.a = b ∧ m ≤ y.size)
     {lv : List Leaf} {lf : Leaf} (hw : run code jt lcuts A.i A.S = some lv) (hlv : LeavesOf lv lf)
     {p : Nat} {ws : List (Nat × Sym × Nat)} {od os len : Nat}
     (hc : callSt A B l [] p rX ws rX od rX os len lf = true)
-    (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 101) (hws : ∀ q ∈ ws, q.1 + q.2.2 ≤ 464)
+    (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 96) (hws : ∀ q ∈ ws, q.1 + q.2.2 ≤ 464)
     (hod : od + len ≤ 464) (hos : os + len ≤ 464) (hlen : 0 < len) :
     Eventually (step1 Host.exe)
       (r.In S B (QI rt r cj w ex k D xb L i (cpF (stF f ws) (stF f ws) od os len) E)) st := by
@@ -332,7 +332,7 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
   have hext : ∀ q b m, 11 ≤ q → (A.regions g)[q]? = some (b, m) → ∀ i < m,
       InRegions (flatBlocks ns ++ ex) (b + BitVec.ofNat 64 i) := by
     intro q b m hq11 hbq i hi
-    obtain ⟨y, hy, hya, hym⟩ := hreg ns nR nT v d0 X hcx hX hXa hE q b m hq11 hbq
+    obtain ⟨y, hy, hya, hym⟩ := hreg ns nR nT v d0 X hcx hX hXa hXh hE q b m hq11 hbq
     have hyf : (y.a, y.size) ∈ flatBlocks ns := node_mem_flat hy
     refine ⟨(y.a, y.size), List.mem_append_left _ hyf, ?_⟩
     rw [← hya]
@@ -448,14 +448,15 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
     {lv : List Leaf} {lf : Leaf} (hw : run code jt lcuts A.i A.S = some lv) (hlv : LeavesOf lv lf)
     {p rB e0 cnt : Nat}
     {ws : List (Nat × Sym × Nat)} (hc : atSt A B (σch rX e0 cnt) p rX ws lf = true)
-    (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 101) (hws : ∀ q ∈ ws, q.1 + q.2.2 ≤ 368)
+    (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 96) (hws : ∀ q ∈ ws, q.1 + q.2.2 ≤ 368)
     (h11 : 11 ≤ p) (hrB : B.rs[rB]? = some (xb, 464)) (hBal : B.aliases = chAl rB p e0 cnt)
     (hbd : B.bounds = []) (he0 : 368 + 8 * (e0 + cnt) ≤ 464)
     (hbase : ∀ j < 11, (B.regions (gOf (σch rX e0 cnt) (A.envAt r.k g st.data)))[j]? =
       (A.regions g)[j]?)
     (hborn : ∀ q, p ≤ q → q < B.rs.length → q ∈ B.born)
     (hfr : ∀ ns nR nT v d0 X, Ctx rt r cj w ex k D ns nR nT v d0 g st.data → X ∈ ns →
-      X.a = g xb → 0 < X.h → XMap g d0 st.data.dmem X.a X.a f → E ns X (gLow g) →
+      X.a = g xb → 0 < X.h → X.vals.length = L → nR.h + 1 = X.h →
+      XMap g d0 st.data.dmem X.a X.a f → E ns X (gQ g) →
       ∃ blk : Nat → HeapBlock,
         (∀ q b m, 11 ≤ q → (B.regions (gOf (σch rX e0 cnt) (A.envAt r.k g st.data)))[q]? =
           some (b, m) → blk q ∈ flatBlocks ns ∧ (blk q).1 = b ∧ m ≤ (blk q).2) ∧
@@ -487,7 +488,7 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
     rw [← List.getElem?_take_of_lt (show 0 < 11 by decide), hrs]; rfl
   have hbaseA : Coll.BaseOk A = true := by
     simp only [Coll.BaseOk, Bool.and_eq_true, beq_iff_eq]; exact ⟨hrs, hlab⟩
-  obtain ⟨blk, hblk, hinj⟩ := hfr ns nR nT v d0 X hcx hX hXa hXh hmap hE
+  obtain ⟨blk, hblk, hinj⟩ := hfr ns nR nT v d0 X hcx hX hXa hXh hXL hRX hmap hE
   refine walk_one hr.1 hA hw hlv (by rw [hal.stop]; trivial) fun st' ⟨hm, _, hpc⟩ => ?_
   rw [hal.stop] at hpc
   let env := A.envAt r.k g st.data

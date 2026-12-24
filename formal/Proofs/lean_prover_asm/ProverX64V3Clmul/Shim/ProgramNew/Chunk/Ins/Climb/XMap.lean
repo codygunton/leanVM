@@ -33,8 +33,11 @@ inductive Src
   | lt (c k : Nat)
   deriving DecidableEq
 
-/-- The ghosts a map reads: those below `101` (a level's own ghosts lie above). -/
-def gLow (g : Nat → BitVec 64) (j : Nat) : BitVec 64 := if j < 101 then g j else 0
+/-- The ghosts a map reads: those below `96` (a level's own ghosts lie above). -/
+def gLow (g : Nat → BitVec 64) (j : Nat) : BitVec 64 := if j < 96 then g j else 0
+
+/-- The ghosts a level's facts read: those below `101` (its children's lie above). -/
+def gQ (g : Nat → BitVec 64) (j : Nat) : BitVec 64 := if j < 101 then g j else 0
 
 /-- The byte a source gives, the ghosts `g`, the earlier memory `d0`, the source node at `a`. -/
 def Src.get (g : Nat → BitVec 64) (d0 : DataMem) (a : BitVec 64) : Src → Option UInt8
@@ -120,15 +123,15 @@ theorem XMap.win (h : XMap g d0 d1 a b f) {o1 o2 n : Nat} (hn : o2 + n ≤ 464)
   fun t ht => h _ (by omega) _ (hf t ht)
 
 /-- A ghost's `usize` the map gives. -/
-theorem XMap.usize_vr (h : XMap g d0 d1 a b f) {o j : Nat} (hj : j < 101) (ho : o + 8 ≤ 464)
+theorem XMap.usize_vr (h : XMap g d0 d1 a b f) {o j : Nat} (hj : j < 96) (ho : o + 8 ≤ 464)
     (hf : ∀ t < 8, f (o + t) = some (.vr j t)) : UsizeAt d1 (off b o) (g j).toNat :=
   ProverAsm.Bus.X64.usizeAt_of_bytes fun t ht => by
     simp only [off]
     rw [Repr.addr_add, h _ (by omega) _ (hf t ht)]
     simp only [Src.get, gLow, hj, ↓reduceIte]
 
-/-- The map reads the ghosts below `101` only. -/
-theorem XMap.ghosts {g' : Nat → BitVec 64} (h : XMap g d0 d1 a b f) (hg : ∀ j < 101, g' j = g j) :
+/-- The map reads the ghosts below `96` only. -/
+theorem XMap.ghosts {g' : Nat → BitVec 64} (h : XMap g d0 d1 a b f) (hg : ∀ j < 96, g' j = g j) :
     XMap g' d0 d1 a b f := by
   intro t ht s hs
   rw [h t ht s hs]
