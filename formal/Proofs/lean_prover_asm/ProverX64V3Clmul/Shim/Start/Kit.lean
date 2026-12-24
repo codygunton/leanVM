@@ -15,9 +15,9 @@ The facts of `start`'s frame and of its calls into the runtime, over a call `SC`
   empty table's (`held_base`, every base region of a cut);
 - `rtpre_of`: the runtime's precondition at a call, RSP the frame's base;
 - `callerObjs_frame`: ranges of the frame as a callee's objects;
-- `callEff_rt`: a call's `RtPost` as the `CallEff` the cut rule takes;
+- `callEff_rt`, `callEff_rtSM`: a call's `RtPost` as the `CallEff` the cut rule takes (`SM` written);
 - `rtNow_post`, `todo_post`: the runtime's state and the blocks still owned after a call;
-- `leaf_base`: a leaf writing the frame, `res` or the output's words keeps `SBase`;
+- `leaf_base`: a leaf writing the frame, `res` or the output's words keeps `SBaseOn` (`SBase`);
 - `frame_word`, `leaf_ptr0`: a cut's frame words and a leaf's frame pointers.
 -/
 
@@ -345,15 +345,16 @@ theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) (hk : K
 
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's
 base, the runtime's memory fresh, the cut's base regions those of every cut and its others (from
-`6`) clear of the footprint. `W` is the call's ranges `clim` or the fresh blocks `G`. -/
-theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+`6`) clear of the footprint. `W` is the call's ranges `clim` or the bytes `G`, fresh or the statics
+memory's (`Program::new`'s `g_pow` builds `TABLES` there). -/
+theorem callEff_rtSM (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 fsz c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
     {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
     (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
-    (hG : ∀ a, G a → c.rc.Fresh a)
+    (hG : ∀ a, G a → c.rc.Fresh a ∨ c.SM a)
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
@@ -373,7 +374,9 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     rcases ha with ha | ha | ha | ha
     · exact hf a (hown a ha)
     · exact .inl (.inr (.inl ha))
-    · exact hf a (hG a ha)
+    · rcases hG a ha with hg | hg
+      · exact hf a hg
+      · exact .inl (.inr (.inr hg))
     · refine .inr ?_
       unfold Unm
       cases h0 : c.m0.dmem.get? a with
@@ -388,13 +391,30 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
       rintro (ha | ha | ha | ha)
       · exact hh.not_fresh (hown _ ha)
       · exact hh.2.2.1 ha
-      · exact hh.not_fresh (hG _ ha)
+      · rcases hG _ ha with hg | hg
+        · exact hh.not_fresh hg
+        · exact hh.2.2.2 hg
       · have := hk0 _ hh.1
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · exact hborn r b n (by omega) hr i hi
   kept := hpost.1.2
   saved := hpost.1.1
+
+/-- `callEff_rtSM` for a callee whose writes beyond the leaf's are fresh. -/
+theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 fsz c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
+    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
+    (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
+    {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
+    (hG : ∀ a, G a → c.rc.Fresh a)
+    (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
+    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 :=
+  callEff_rtSM h hrs hlab hA hpost hown hk0 hrsp hW (fun a ha ↦ .inl (hG a ha)) hborn
 
 /-- **The runtime after a call** that gives back fresh blocks and writes the call's held ranges `W`,
 its memory fresh before. -/
@@ -656,19 +676,21 @@ theorem writable_lim (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp
   · exact writable_res h hgot.1 hi
   · exact writable_outp h hgot.2 (by omega)
 
-/-- **The statics kept** (`SBase`'s `AgreeOn`) across a step or a call whose changed bytes a leaf
-may write (`Writable`), are fresh, are the callees' stack's, or were not data memory before it. -/
-theorem sBase_agree_step (h : SHyp c) {d1 d2 : DataMem}
-    (h1 : AgreeOn c.m0.dmem d1 (staticsIn c.m0.dmem))
+/-- **The statics `rs` kept** (`SBaseOn`'s `AgreeOn`, `rs` among `staticsIn`, all of them by
+default) across a step or a call whose changed bytes a leaf may write (`Writable`), are fresh, are
+the callees' stack's, or were not data memory before it. -/
+theorem sBase_agree_step (h : SHyp c) {d1 d2 : DataMem} {rs : List (BitVec 64 × Nat)}
+    (h1 : AgreeOn c.m0.dmem d1 rs)
     (hX : ∀ a, d2.get? a ≠ d1.get? a →
-      c.Writable a ∨ c.rc.Fresh a ∨ c.Below a ∨ (d1.get? a).isNone) :
-    AgreeOn c.m0.dmem d2 (staticsIn c.m0.dmem) := by
+      c.Writable a ∨ c.rc.Fresh a ∨ c.Below a ∨ (d1.get? a).isNone)
+    (hrs : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem := by intro _ hr; exact hr) :
+    AgreeOn c.m0.dmem d2 rs := by
   intro r hr i hi
-  obtain ⟨hm, hf, hs, -, -⟩ := static_byte h hr hi
+  obtain ⟨hm, hf, hs, -, -⟩ := static_byte h (hrs r hr) hi
   rw [← h1 r hr i hi]
   refine Classical.byContradiction fun hne ↦ ?_
   rcases hX _ hne with hx | hx | hx | hx
-  · exact hx.2.2.2 ⟨r, hr, i, hi, rfl⟩
+  · exact hx.2.2.2 ⟨r, hrs r hr, i, hi, rfl⟩
   · exact hf hx
   · exact hs ((stack_scratch h).mp (below_stack h hx))
   · rw [h1 r hr i hi] at hx
@@ -679,10 +701,11 @@ theorem sBase_agree_step (h : SHyp c) {d1 d2 : DataMem}
 write or fresh ones. -/
 theorem agree_post (h : SHyp c) {σ σ' : RtState} {W : BitVec 64 → Prop} {d1 d2 : MachineData}
     (hn : RtNow c.rc σ d1.dmem) (hrsp : rspOf d1 = c.base) (hpost : RtPost c.rt c.S σ σ' W d1 d2)
-    (hW : ∀ a, W a → c.Writable a ∨ c.rc.Fresh a)
-    (h1 : AgreeOn c.m0.dmem d1.dmem (staticsIn c.m0.dmem)) :
-    AgreeOn c.m0.dmem d2.dmem (staticsIn c.m0.dmem) := by
-  refine sBase_agree_step h h1 fun a hne ↦ ?_
+    (hW : ∀ a, W a → c.Writable a ∨ c.rc.Fresh a) {rs : List (BitVec 64 × Nat)}
+    (h1 : AgreeOn c.m0.dmem d1.dmem rs)
+    (hrs : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem := by intro _ hr; exact hr) :
+    AgreeOn c.m0.dmem d2.dmem rs := by
+  refine sBase_agree_step h h1 (fun a hne ↦ ?_) hrs
   by_cases hx : σ.own a ∨ scratch d1 c.S a ∨ W a ∨ (d1.dmem.get? a).isNone
   · rcases hx with hx | hx | hx | hx
     · exact .inr (.inl (hn.2.2.2 a hx))
@@ -698,17 +721,18 @@ theorem TodoOk.self {σ : RtState} {todo : List HeapBlock} {dh d : DataMem}
     (ht : TodoOk c.rc σ todo dh d) : TodoOk c.rc σ todo d d :=
   ⟨ht.1, fun b hb ↦ let ⟨hl, hf, _, hp⟩ := ht.2 b hb; ⟨hl, hf, fun _ _ ↦ rfl, hp⟩⟩
 
-/-- **A leaf keeps `SBase`**: writing only bytes that may be written (`limOk`), it keeps the
-runtime, the blocks owned, the input's areas and the entry's data memory; memory outside its
-ranges is as it was. -/
+/-- **A leaf keeps `SBaseOn`** (`SBase`): writing only bytes that may be written (`limOk`), it
+keeps the runtime, the blocks owned, the input's areas, the entry's data memory and the statics
+`rs`; memory outside its ranges is as it was. -/
 theorem leaf_base (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp 32) {A : Cut2}
     (hrs : A.rs.take 6 = baseRs) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 fsz c.Out H A P g st) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt c.k g st.data) S st1.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin S lim = true) (hlim : limOk A lim = true) {todo : List HeapBlock}
-    (hb : SBase c todo st.data) :
-    SBase c todo st1.data ∧ Kept c.m0.dmem st1.data.dmem ∧
+    {rs : List (BitVec 64 × Nat)} {L : RtState → Prop} (hb : SBaseOn c rs L todo st.data)
+    (hrsS : ∀ r ∈ rs, r ∈ staticsIn c.m0.dmem := by intro _ hr; exact hr) :
+    SBaseOn c rs L todo st1.data ∧ Kept c.m0.dmem st1.data.dmem ∧
       ∀ a, ¬ InLim (A.envAt c.k g st.data) lim a → st1.data.dmem.get? a = st.data.dmem.get? a := by
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
@@ -724,7 +748,7 @@ theorem leaf_base (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp 32
     HoleKept.of_sameOutside (R := InLim (A.envAt c.k g st.data) lim) hsame fun a ha ↦
       hA.kept a (writable_lim h hgot hrs hA.fixed hlim ha).1.1
   refine ⟨⟨hm.df.trans hdf, ⟨σ, hn.frame hk hcalm, TodoOk.self (ht.frame hcalm), hlv⟩,
-    fun p hp hm0 ↦ ?_, hhole.trans hhole1, sBase_agree_step h hag fun a hne ↦ .inl (hwr a hne)⟩,
+    fun p hp hm0 ↦ ?_, hhole.trans hhole1, sBase_agree_step h hag (fun a hne ↦ .inl (hwr a hne)) hrsS⟩,
     hA.kept.trans hk, hsame⟩
   rw [← hin p hp hm0]
   exact Classical.byContradiction fun hne ↦ (hwr p hne).2.2.1 hp

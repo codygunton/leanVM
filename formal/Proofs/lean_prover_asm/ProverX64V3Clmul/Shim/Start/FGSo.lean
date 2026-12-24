@@ -13,7 +13,7 @@ names' buffer (region `7`): `ALLOC_FAILED`, or the name's `String`, its buffer a
 - `wordOf8_mod32`: a word's low half;
 - `gC_field`: a call's result word in the frame, as `fieldOf`;
 - `R_not_lim`: an input byte is off a call leaf's writes;
-- `name5_so`: the call, at `StringOfSpecH`.
+- `name5_so`: the call, at `StringOfSpec`.
 -/
 
 namespace ProverX64V3Clmul.Shim.Start
@@ -96,7 +96,7 @@ theorem name5_bases {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat 
   exact ⟨h6.symm, h7.symm⟩
 
 /-- **`string_of`** on the `k`th record's name: `so`. -/
-theorem name5_so (h : SHyp c) (hso : StringOfSpecH c.rt c.S) {g : Nat → BitVec 64}
+theorem name5_so (h : SHyp c) (hso : StringOfSpec c.rt c.S) {g : Nat → BitVec 64}
     {s : MachineState} (hA : AtS c name5 (PName5 c) g s) {s1 : MachineState}
     (hm : Match (name5.envAt c.k g s.data) wName5.S0 s1.data)
     (hpc : Stop.Ok (name5.envAt c.k g s.data) c.k s1

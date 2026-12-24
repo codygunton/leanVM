@@ -84,14 +84,15 @@ wrapping, apart from the stack, not the runtime's and apart from its GOT slots);
 def FgB7Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   OutPre rt S σ m ∧ reg m .rsi = 0
 
-/-- **`finish_growB7_`'s postcondition**: DF clear; the runtime at some `σ'`, memory changed only
+/-- **`finish_growB7_`'s postcondition**: DF clear; the hole left alone (`HoleKept`, decision 11);
+the runtime at some `σ'`, memory changed only
 in `out` and the runtime's memory (`RtPost`), the runtime owning only what it owned or what was not
 data memory; `out` holds the error `1`, the live blocks unchanged (a size with its sign bit set, or
 `malloc` failed), or `0` and the block `q` at `out + 8`: the dangling `1` for size `0`, else a new
 live block of the size, handed out. -/
 def FgB7Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := (reg m .rcx).toNat; let q := word m'.dmem (out + 8#64)
-  m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
+  m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
     ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live) ∨
       (word m'.dmem out = 0#64 ∧ ((n = 0 ∧ q = 1#64 ∧ σ'.live = σ.live) ∨
@@ -102,17 +103,18 @@ def FgB7Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : Mac
 def FgB7Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! fgB7Sym) (FgB7Pre rt S σ) (FgB7Post rt S σ)
 
-/-- At `.LBB43_4`: the size `n` below `2 ^ 63`, the runtime's memory and GOT slots as at the
-entry. -/
+/-- At `.LBB43_4`: the hole as at the entry; the size `n` below `2 ^ 63`, the runtime's memory and
+GOT slots as at the entry. -/
 def MalP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem
+  d.df = false ∧ HoleKept m0 d ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem
 
-/-- After `malloc`: the size `n`, not zero and below `2 ^ 63`; RAX (ghost 20) null, the live
-blocks unchanged, or the new block. -/
+/-- After `malloc`: the hole as at the entry; the size `n`, not zero and below `2 ^ 63`; RAX
+(ghost 20) null, the live blocks unchanged, or the new block. -/
 def PostP [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ (reg m0 .rcx).toNat ≠ 0 ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧ ∃ σ1, OutFrame.RtAt rt σ0 m0 σ1 d ∧
+  d.df = false ∧ HoleKept m0 d ∧ (reg m0 .rcx).toNat ≠ 0 ∧ (reg m0 .rcx).toNat < 2 ^ 63 ∧
+    ∃ σ1, OutFrame.RtAt rt σ0 m0 σ1 d ∧
     ((g 20 = 0 ∧ σ1.live = σ0.live) ∨ (g 20 ≠ 0 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 20) (reg m0 .rcx).toNat ∧
       σ1.live = (g 20, (reg m0 .rcx).toNat) :: σ0.live))
@@ -132,6 +134,14 @@ theorem syms_labs : OutFrame.LabsOk syms := by unfold OutFrame.LabsOk; decide
 public section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
+
+omit [Host] in
+/-- **A walk's writes to the entry's own bytes leave the hole alone**: from a state `d` that keeps
+the entry's data memory, a change only on bytes `Ent` (data memory at the entry) maps no byte. -/
+theorem holeKept_ent {σ0 : RtState} {S fsz : Nat} {m0 d d' : MachineData} {R : BitVec 64 → Prop}
+    (hk : Kept m0.dmem d.dmem) (hs : SameOutside d.dmem d'.dmem R)
+    (hR : ∀ a, R a → Ent σ0 S fsz m0 a) : HoleKept d d' :=
+  HoleKept.of_sameOutside hs fun a h => hk a (hR a h).1
 
 omit [Host] in
 /-- The size's sign bit (`js`): set exactly when the size is at least `2 ^ 63`. -/
@@ -162,11 +172,12 @@ theorem entry_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0
       rw [msb_and_self] at this
       rw [← hg2]
       exact of_decide_eq_true this
-    obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub hpre.1 hS hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt syms_sub hpre.1 hS hA hreg hm hpc
       (lim := [(0, 0, 48), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p (rtAt0 hpre.1.2.1)
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
-    exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
+    exact .done _ (.inl ⟨h1, h2, hdf', holeKept_ent (fun _ h => h) hso fun _ h => h, σ0, hpost,
+      fun a h => .inl h, .inl ⟨hw, rfl⟩⟩)
   · -- no current block: `.LBB43_4`
     intro st' ⟨hm, hc, hpc⟩
     have hn : (reg m0 .rcx).toNat < 2 ^ 63 := by
@@ -183,7 +194,9 @@ theorem entry_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 48)]) (fun _ _ => rfl)
         (by decide +kernel) (h.elim id False.elim)))
-      ⟨hm.df.trans hA.p, hn, hinv, gotSlots_write hpre.1 hS hreg (by decide) hpre.1.2.1.2.2.2.2.1 hso⟩⟩)
+      ⟨hm.df.trans hA.p, holeKept_ent (fun _ h => h) hso fun _ h =>
+        inLim_ent syms_sub hpre.1 hS hreg (by decide) h, hn, hinv,
+        gotSlots_write hpre.1 hS hreg (by decide) hpre.1.2.1.2.2.2.2.1 hso⟩⟩)
   · -- `realloc`: a current block, which the precondition excludes
     intro st' ⟨hm, hc, hpc⟩
     exfalso
@@ -202,20 +215,21 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
   have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
   have hb1 : (mal.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   have hg2 : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
-  obtain ⟨hdf, hn63, hinv0, hgs0⟩ := hA.p
+  obtain ⟨hdf, hhk, hn63, hinv0, hgs0⟩ := hA.p
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wMal ⟨trivial, rfl, trivial⟩ ⟨?_, ?_, trivial⟩
   · -- size `0`: the dangling block
     intro st' ⟨hm, hc, hpc⟩
     have hz : reg m0 .rcx = 0 := by
       have := cZero_spec hc.1
       rw [← hg2]; exact of_decide_eq_true this.symm
-    obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub hpre.1 hS48 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt syms_sub hpre.1 hS48 hA hreg hm hpc
       (lim := [(1, 0, 24)]) (by decide +kernel) (by decide +kernel) hdf
       ⟨hinv0, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.1.2.1.2.2.1 hA.kept, hgs0, fun _ h => .inl h⟩
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) (by decide +kernel)
     have hw8 := word_at hm (r := 1) (off := 8) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
-    refine .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h, .inr ⟨hw0, .inl ⟨?_, hw8, rfl⟩⟩⟩)
+    refine .done _ (.inl ⟨h1, h2, hdf', hhk.trans (holeKept_ent hA.kept hso fun _ h => h), σ0, hpost,
+      fun a h => .inl h, .inr ⟨hw0, .inl ⟨?_, hw8, rfl⟩⟩⟩)
     rw [hz]; rfl
   · -- the call of `malloc`
     intro st1 ⟨hm, hc, hpc⟩
@@ -236,6 +250,8 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hinv0 fun a ha =>
       hso1 a fun h => (inLim_ent syms_sub hpre.1 hS48 hreg (by decide) h).2 (.inl ha)
     have hPc := rtpre_callee hpre.1.2.1 hS hrsp hk1 hinv (gotSlots_write hpre.1 hS48 hreg (by decide) hgs0 hso1)
+    have hhk1 : HoleKept m0 st1.data := hhk.trans (holeKept_ent hA.kept hso1 fun _ h =>
+      inLim_ent syms_sub hpre.1 hS48 hreg (by decide) h)
     have hrdi : reg st1.data .rdi = reg m0 .rcx := (hm.regs .rdi (.var 2) rfl).trans hg2
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0)
       ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl (σ := [])
@@ -255,13 +271,14 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     · have he := (regions_ent syms_sub hpre.1 hS48 hreg hr).2 i hi
       exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
         (fun h => he.2 (scratch_out hpre.1.2.1 hS hrsp h)) fun h => h.elim
-    · refine ⟨hdf2, hnz, hn63, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
+    · refine ⟨hdf2, hhk1.trans hal.2.2, hnz, hn63, σ1,
+        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk1 h)
         · exact h.elim
       · show (reg st2.data .rax = 0 ∧ _) ∨ _
-        rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hlv⟩
+        rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hlv⟩
         · exact .inl ⟨h0, hl⟩
         · rw [hrdi] at hH hlv
           exact .inr ⟨h0, handed_up hpre.1.2.1 hk1 hH, hlv⟩
@@ -273,7 +290,7 @@ theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  obtain ⟨hdf, hnz, hn63, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, hnz, hn63, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` gave a block
@@ -287,7 +304,8 @@ theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0
     rw [BitVec.add_zero] at hw0
     rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hl⟩
     · exact absurd h0 h20
-    refine .done _ ⟨h1, h2, hdf', σ1, hpost, fun a ha => ?_, .inr ⟨hw0, .inr ⟨hnz, hn63, ?_⟩⟩⟩
+    refine .done _ ⟨h1, h2, hdf', hhk.trans (holeKept_ent hA.kept hso fun _ h => h), σ1, hpost,
+      fun a ha => ?_, .inr ⟨hw0, .inr ⟨hnz, hn63, ?_⟩⟩⟩
     · rcases hrt.2.2.2 a ha with h | h
       · exact .inl h
       · exact .inr h
@@ -298,12 +316,13 @@ theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgB7Pre rt S σ0
     have hz : (SBool.not (cZero (.var 20))).eval (postM.envAt k g st.data) = false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
     have h20 : g 20 = 0 := of_decide_eq_true (cZero_spec hz).symm
-    obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub hpre.1 hS hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt syms_sub hpre.1 hS hA hreg hm hpc
       (lim := [(1, 0, 24)]) (by decide +kernel) (by decide +kernel) hdf hrt
     have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw0
     rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
-    · refine .done _ ⟨h1, h2, hdf', σ1, hpost, fun a ha => ?_, .inl ⟨hw0, hl⟩⟩
+    · refine .done _ ⟨h1, h2, hdf', hhk.trans (holeKept_ent hA.kept hso fun _ h => h), σ1, hpost,
+        fun a ha => ?_, .inl ⟨hw0, hl⟩⟩
       rcases hrt.2.2.2 a ha with h | h
       · exact .inl h
       · exact .inr h

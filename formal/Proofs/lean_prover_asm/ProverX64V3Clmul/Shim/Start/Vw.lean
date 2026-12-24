@@ -37,26 +37,6 @@ def VwOut (al size : Nat) (n : BitVec 64) (d : DataMem) (out : BitVec 64) (new :
         (n.toNat ≠ 0 ∧ word d (out + 8#64) ≠ 0 ∧ (word d (out + 8#64)).toNat % al = 0 ∧
           size * n.toNat + al ≤ 2 ^ 63 ∧ new = [(word d (out + 8#64), size * n.toNat)])))
 
-/-- **`vec_with`'s postcondition with the live blocks kept on `ALLOC_FAILED`**: `VwPostAl`, the
-runtime's live blocks unchanged on failure (requested of `VwPostAl` and `finish_grow`'s `FgPost`;
-until then `vw_call` takes the contract in this form), the hole left alone (`HoleKept`, decision
-11). -/
-def VwPostL [Kraken.Labels] (al size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
-    (m m' : MachineData) : Prop :=
-  let out := reg m .rdi; let n := (reg m .rsi).toNat; let q := word m'.dmem (out + 8#64)
-  m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
-    (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧
-    ((word m'.dmem out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0] ∧
-        σ'.live = σ.live) ∨
-      (word m'.dmem out = reg m .rsi ∧ word m'.dmem (out + 16#64) = 0#64 ∧
-        ((n = 0 ∧ q = BitVec.ofNat 64 al ∧ σ'.live = σ.live) ∨
-          (n ≠ 0 ∧ q ≠ 0 ∧ q.toNat % al = 0 ∧ size * n + al ≤ 2 ^ 63 ∧
-            Handed S σ σ' (fun _ ↦ False) m m' q (size * n) ∧ σ'.live = (q, size * n) :: σ.live))))
-
-/-- `vec_with::<T>`'s contract in the form `vw_call` takes. -/
-def VwSpecL [Host] (sym : Label) (al size : Nat) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (Callees.VecWith.VwPre rt S σ) (VwPostL al size rt S σ)
-
 section
 variable [Host] {c : SC}
 
@@ -123,7 +103,7 @@ theorem vw_new {al size : Nat} (hsz : 0 < size) {σ σ' : RtState} {m m' : Machi
 `SBase` with the new block, the frame's bytes past `out` and the leaf's writes, and the blocks
 `start` owned, as at `A`. -/
 theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
-    (hspec : VwSpecL sym al size c.rt c.S) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
+    (hspec : VwSpecAl sym al size c.rt c.S) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) (hA0 : A.rs[0]? = some (17, fsz + 8))
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : AtS c A P g s) {todo : List HeapBlock} (hb : SBase c todo s.data)
@@ -172,7 +152,7 @@ theorem vw_call (h : SHyp c) {sym : Label} {al size : Nat} (hsz : 0 < size)
     subst ho
     rw [hrdi]
     exact obj_frame h hn hk1 hrsp (o := 24) (n := 24) (by decide) (by decide) (by decide)
-  obtain ⟨hdf2, hhole2, σ', hpost, hown, hres⟩ := hq
+  obtain ⟨hdf2, σ', hpost, hown, hhole2, hres⟩ := hq
   have hWF : ∀ a, InRange (reg s1.data .rdi) 24 a → InFrame c a := fun a ha ↦
     inFrame_of h (o := 24) (n := 24) (by decide) (by decide) (by rw [← hrdi]; exact ha)
   obtain ⟨new, hlive, hnd, hnew, hout⟩ := vw_new (c := c) (σ := σ) hsz hres

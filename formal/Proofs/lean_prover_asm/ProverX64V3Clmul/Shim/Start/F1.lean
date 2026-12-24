@@ -181,7 +181,7 @@ theorem vw4_post {o : List Bool} {names : List String} {prog : List Op}
 
 /-- **A leaf of `tw` calling `vec_with::<RHint>`**, its substitution `σs` giving RBX (`60`) and
 RBP (`68`), the count in RSI: the return at `vw4`. -/
-theorem tw_vw_leaf (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S)
+theorem tw_vw_leaf (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c tw (PTw c) g s) {S : SState}
     {s1 : MachineState} (hm : Match (tw.envAt c.k g s.data) S s1.data)
     (hpc : Stop.Ok (tw.envAt c.k g s.data) c.k s1 (.call Callees.VecWith.rhintSym 365))
@@ -284,7 +284,7 @@ theorem tw_vw_leaf (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.r
     exact hout
 
 /-- **The count's two ends** at `vec_with::<RHint>`: `tw_loop`'s continuation, from `vw4`'s. -/
-theorem tw_vw (h : SHyp c) (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S)
+theorem tw_vw (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S)
     {Q : MachineState → Prop} {x : BitVec 64}
     (kVw4 : ∀ g s, AtS c vw4 (PVw4 c) g s → g 61 = x → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c tw (PTw c) g s → g 61 = x → ∀ s1 : MachineState,

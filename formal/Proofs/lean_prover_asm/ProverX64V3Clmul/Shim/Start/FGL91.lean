@@ -24,7 +24,7 @@ section
 variable [Host] {c : SC}
 
 /-- **The witness's `vec_with`** at `l91`, no arm size left: `vwOp`. -/
-theorem l91_vwOp (h : SHyp c) (hvw : VwSpecL Callees.VecWith.opSym 8 48 c.rt c.S)
+theorem l91_vwOp (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c l91 (PL91 c) g s) {s1 : MachineState}
     (hm : Match (l91.envAt c.k g s.data) wL91.S1 s1.data)
     (hc : ((SBool.cmp .eq .W64 (.bin .and .W64 (.var 43) (.var 43)) (.lit 0)).not).eval

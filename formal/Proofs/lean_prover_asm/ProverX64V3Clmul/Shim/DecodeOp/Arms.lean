@@ -62,7 +62,7 @@ set_option hygiene false in
 other cannot be, an error leaf's result. Leaves the success leaf's op. -/
 local macro "arm_leaf" dec:term : tactic => `(tactic| (
   rintro s1 ⟨hm, hc, hpc⟩
-  refine .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide) ?_)
+  refine .done _ (exit_final h rfl rfl hA hnn hm hpc (by heavy_decide) ?_)
   simp (disch := decide) only [CondsOk, AllOf, eval_not, eval_and, eval_eq0, toNat_shr32, eval_or,
     eval_ult _ _ (show 3 < 2 ^ 64 by decide), toNat_rec h rfl rfl hA, or_shr_zero, Nat.reduceDiv,
     Bool.not_eq_true', Bool.not_eq_eq_eq_not, Bool.not_true, Bool.not_false, Bool.and_eq_true, decide_eq_true_eq, decide_eq_false_iff_not,
@@ -102,7 +102,8 @@ theorem offs3 {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {b
 
 /-- **The `XOR` arm**: the record's tag `0`. -/
 theorem xor_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 0)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 14) P g s) : Eventually (step1 Host.exe) (Final m0) s := by
+    (hA : At2 k m0 frameSize NoOut NoH (arm 14) P g s) (hnn : WalkKept m0 s.data) :
+    Eventually (step1 Host.exe) (Final m0) s := by
   refine At2.walk hp hA wXor ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals arm_leaf decodeOp_xor
@@ -115,7 +116,8 @@ theorem xor_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 0)
 
 /-- **The `MUL` arm**: the record's tag `1`. -/
 theorem mul_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 1)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 78) P g s) : Eventually (step1 Host.exe) (Final m0) s := by
+    (hA : At2 k m0 frameSize NoOut NoH (arm 78) P g s) (hnn : WalkKept m0 s.data) :
+    Eventually (step1 Host.exe) (Final m0) s := by
   refine At2.walk hp hA wMul ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals arm_leaf decodeOp_mul
@@ -128,7 +130,8 @@ theorem mul_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 1)
 
 /-- **The `JUMP` arm**: the record's tag `4`. -/
 theorem jump_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 4)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 30) P g s) : Eventually (step1 Host.exe) (Final m0) s := by
+    (hA : At2 k m0 frameSize NoOut NoH (arm 30) P g s) (hnn : WalkKept m0 s.data) :
+    Eventually (step1 Host.exe) (Final m0) s := by
   refine At2.walk hp hA wJump ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals arm_leaf decodeOp_jump
@@ -156,7 +159,8 @@ theorem eOf_c2 (a b c : Nat) (hc : c < 2 ^ 64) : (ProverAsm.Model.Shim.eOf [a, b
 
 /-- **The `SET` arm**: the record's tag `2`; the limbs copied as 64-bit words. -/
 theorem set_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 2)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 44) P g s) : Eventually (step1 Host.exe) (Final m0) s := by
+    (hA : At2 k m0 frameSize NoOut NoH (arm 44) P g s) (hnn : WalkKept m0 s.data) :
+    Eventually (step1 Host.exe) (Final m0) s := by
   refine At2.walk hp hA wSet ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals arm_leaf decodeOp_set
@@ -180,7 +184,8 @@ theorem set_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 2)
 
 /-- **The `DEREF` arm**: the record's tag `3`, the mode word below `3` its byte `1`. -/
 theorem deref_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 3)
-    (hA : At2 k m0 frameSize NoOut NoH (arm 59) P g s) : Eventually (step1 Host.exe) (Final m0) s := by
+    (hA : At2 k m0 frameSize NoOut NoH (arm 59) P g s) (hnn : WalkKept m0 s.data) :
+    Eventually (step1 Host.exe) (Final m0) s := by
   refine At2.walk hp hA wDeref ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
     trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals arm_leaf decodeOp_deref

@@ -194,31 +194,35 @@ theorem errOps_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt 
       fun s2 hb2 _ _ ↦ ⟨o, sv, hlead, h29, hlt, hb2⟩).bind fun s2 h2 ↦ afterOps_final h hp hfree _ s2 h2
 
 
-/-- **`errMap`**: the hint map dropped (`HintsDropSpec`), then `errOps`. -/
-theorem errMap_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
-    Ends c errMap (PErrMap c) := by
-  intro g s hA
-  obtain ⟨o, sv, hlead, h29, hlt, hb, hok⟩ := hA.p
-  have hrs : errMap.rs.take 6 = baseRs := rfl
-  refine At2.walk hp hA wErrMap ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  have hA0 : errMap.rs[0]? = some (17, fsz + 8) := rfl
-  have hrdi : reg s1.data .rdi = c.mapA := leaf_ptr0 hA0 hA.fixed hm (o := 616) (by decide +kernel)
-  have hnd : (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA).Nodup :=
-    let ⟨_, _, ht, _⟩ := hb.2.1; ht.1
+/-- **The hint map's drop's precondition** at a call leaf of a cut `A` past phase A (writing
+`lim`, none of the map's 32 bytes at `608(%rsp)`), RDI the map, its blocks the last of `start`'s
+blocks: the contract's precondition and its `Gives`. -/
+theorem hintsDrop_pc (h : SHyp c) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) {A : Cut2}
+    (hrs : A.rs.take 6 = baseRs) (hdirty : A.dirty = dirty0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : AtS c A P g s) {todo : List HeapBlock}
+    (hG : ∀ b ∈ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA, b ∈ todo)
+    (hndG : (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA).Nodup)
+    (hok : HintsTableOk s.data.dmem c.mapA) {lim : List (Nat × Nat × Nat)}
+    (hlim : limOk A lim = true)
+    (hmap : ∀ i, 616 ≤ i → i < 648 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
+    (hrdi : reg s1.data .rdi = c.mapA) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
+    (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : Kept c.m0.dmem s1.data.dmem)
+    (hrsp : rspOf s1.data = c.base)
+    (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
+    (Drop.Pre Drop.Hints.hF c.rt (hintsDropS c.S) σ (Drop.Hints.objs c.mapA)
+        (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) s1.data ∧
+      Drop.Hints.HX c.mapA (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) s1.data) ∧
+    ∀ m', Drop.Post Drop.Hints.hF c.rt (hintsDropS c.S) σ
+        (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) s1.data m' ∧ HoleKept s1.data m' →
+      m'.df = false ∧ HoleKept s1.data m' ∧
+        ∃ σ', Gives c σ σ' (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) s1.data m' := by
   have hS : hintsDropS c.S + Drop.Hints.hF.P + 8 = c.S := by
     have := C.hintsDropFits; unfold hintsDropS; omega
   have := h.rsp
   have hbt := SC.base_toNat h
   have hfsz : fsz = 976 := rfl
-  refine (give_call h hrs rfl rfl hA hb hm hpc (B := errOps) rfl (lim := [(0, 0, 8)])
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (sg := []) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
-    (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
-    (G := ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) (todo' := nameOpBlocks g)
-    (fun b hb ↦ List.mem_append_right _ hb) (hnd.sublist (List.sublist_append_left _ _))
-    (fun b hb ↦ ⟨List.mem_append_left _ hb, fun hb' ↦ List.disjoint_of_nodup_append hnd hb hb'⟩)
-    (fun σ ↦ C.hintsDrop c.mapA (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) σ) (fun σ hn ht hpre hdf hk hrsp hsame ↦ ?_)
-    fun s2 hb2 _ _ ↦ ⟨o, sv, hlead, h29, hlt, hb2⟩).bind fun s2 h2 ↦ errOps_final h hp C.free _ s2 h2
   -- The map's words and blocks after the leaf.
   have hfr : ∀ k < 4, fieldOf s1.data.dmem c.mapA k = fieldOf s.data.dmem c.mapA k := fun k hk ↦
     ProverAsm.Runtime.wordOf_congr fun i hi ↦ by
@@ -226,15 +230,15 @@ theorem errMap_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : S
         BitVec.ofNat 64 i) = s.data.dmem.get? (c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 (8 * k) +
         BitVec.ofNat 64 i)
       rw [ProverAsm.Model.End.Repr.addr_add, ProverAsm.Model.End.Repr.addr_add]
-      exact hsame _ (frame_not_ret h hrs hA.fixed (by omega) (by omega))
+      exact hsame _ (hmap _ (by omega) (by omega))
   have hfresh : ∀ b ∈ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA, ∀ i < b.2,
       c.rc.Fresh (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
-    (ht.2 b (List.mem_append_right _ hb)).2.1 i hi
+    (ht.2 b (hG b hb)).2.1 i hi
   have hag : ProverAsm.Model.End.Agree s.data.dmem s1.data.dmem
       (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) := fun b hb i hi ↦
-    hsame _ (fresh_not_lim h hrs hA.fixed (lim := [(0, 0, 8)]) (by decide +kernel) (hfresh b hb i hi))
+    hsame _ (fresh_not_lim h hrs hA.fixed hlim (hfresh b hb i hi))
   obtain ⟨hHB, hok1⟩ := ProverAsm.Model.End.hints_congr hag (fun _ hx ↦ hx) hfr hok
-  have hjt := hintsJt_at h hrs rfl hA (lim := [(0, 0, 8)]) (by decide +kernel) hsame
+  have hjt := hintsJt_at h hrs hdirty hA hlim hsame
   have hjf := static_facts h hintsJt_mem
   have hmapF : ∀ i < 32, c.Held (c.mapA + BitVec.ofNat 64 i) := fun i hi ↦ by
     show c.Held (c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 i)
@@ -249,8 +253,8 @@ theorem errMap_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : S
         unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega) hin
       exact ⟨j, hj, ProverAsm.Model.End.Repr.addr_add _ _ _⟩
   refine ⟨⟨⟨Drop.Hints.hF_ok, by rw [hS]; exact hpre, hdf, ?_, ?_,
-      fun b hb ↦ (ht.2 b (List.mem_append_right _ hb)).1,
-      hnd.sublist (List.sublist_append_right _ _), ?_⟩, hrdi, hHB.symm, hok1, hjt⟩,
+      fun b hb ↦ (ht.2 b (hG b hb)).1,
+      hndG, ?_⟩, hrdi, hHB.symm, hok1, hjt⟩,
     fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', by rw [hS] at hrp; exact hrp,
       fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
       fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
@@ -286,16 +290,41 @@ theorem errMap_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : S
       exact hjtNF j hj (he ▸ hf)
 
 
+/-- **`errMap`**: the hint map dropped (`HintsDropSpec`), then `errOps`. -/
+theorem errMap_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
+    Ends c errMap (PErrMap c) := by
+  intro g s hA
+  obtain ⟨o, sv, hlead, h29, hlt, hb, hok⟩ := hA.p
+  have hrs : errMap.rs.take 6 = baseRs := rfl
+  refine At2.walk hp hA wErrMap ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  have hA0 : errMap.rs[0]? = some (17, fsz + 8) := rfl
+  have hrdi : reg s1.data .rdi = c.mapA := leaf_ptr0 hA0 hA.fixed hm (o := 616) (by decide +kernel)
+  have hnd : (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA).Nodup :=
+    let ⟨_, _, ht, _⟩ := hb.2.1; ht.1
+  refine (give_call h hrs rfl rfl hA hb hm hpc (B := errOps) rfl (lim := [(0, 0, 8)])
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (sg := []) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
+    (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
+    (G := ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) (todo' := nameOpBlocks g)
+    (fun b hb ↦ List.mem_append_right _ hb) (hnd.sublist (List.sublist_append_left _ _))
+    (fun b hb ↦ ⟨List.mem_append_left _ hb, fun hb' ↦ List.disjoint_of_nodup_append hnd hb hb'⟩)
+    (fun σ ↦ C.hintsDrop c.mapA (ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA) σ) (fun σ hn ht hpre hdf hk hrsp hsame ↦ ?_)
+    fun s2 hb2 _ _ ↦ ⟨o, sv, hlead, h29, hlt, hb2⟩).bind fun s2 h2 ↦ errOps_final h hp C.free _ s2 h2
+  exact hintsDrop_pc h C hrs rfl hA (fun b hb ↦ List.mem_append_right _ hb)
+    (hnd.sublist (List.sublist_append_right _ _)) hok (by decide +kernel)
+    (fun i h1 h2 ↦ frame_not_ret h hrs hA.fixed (by omega) (Nat.lt_of_lt_of_le h2 (by decide)))
+    hrdi σ hn ht hpre hdf hk hrsp hsame
+
 omit [Host] in
-/-- The map's four words at `608(%rsp)` in memory that agrees on the frame from byte `616`. -/
+/-- The map's four words at `608(%rsp)` in memory that agrees on the frame's bytes `616` to `648`. -/
 theorem map_fields {d d' : DataMem}
-    (hag : ∀ i, 8 ≤ i → i < fsz + 8 → d'.get? (c.base + BitVec.ofNat 64 i) = d.get? (c.base + BitVec.ofNat 64 i))
+    (hag : ∀ i, 616 ≤ i → i < 648 → d'.get? (c.base + BitVec.ofNat 64 i) = d.get? (c.base + BitVec.ofNat 64 i))
     (k : Nat) (hk : k < 4) : fieldOf d' c.mapA k = fieldOf d c.mapA k :=
   ProverAsm.Runtime.wordOf_congr fun i hi ↦ by
     show d'.get? (c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 (8 * k) + BitVec.ofNat 64 i) =
       d.get? (c.base + BitVec.ofNat 64 616 + BitVec.ofNat 64 (8 * k) + BitVec.ofNat 64 i)
     rw [ProverAsm.Model.End.Repr.addr_add, ProverAsm.Model.End.Repr.addr_add]
-    exact hag _ (by omega) (by simp only [fsz]; omega)
+    exact hag _ (by omega) (by omega)
 
 /-- After the witness's drop, to `errMap`. -/
 theorem afterWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
@@ -314,6 +343,98 @@ theorem afterWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C :
     (map_fields (fun _ _ _ ↦ hsame' _)) hok
   exact ⟨o, sv, hlead, h29, hlt, by rw [hHB]; exact hb1, hok1⟩
 
+/-- **The witness's drop's precondition** at a call leaf of a cut `A` past phase A (writing `lim`,
+none of the witness's 24 bytes at frame offset `o`), RDI the witness, its blocks `wbl` the last of
+`start`'s blocks, the ones its drop frees, covering what it reads: the contract's precondition and
+its `Gives`. -/
+theorem witDropAt_pc (h : SHyp c) {wa : BitVec 64} {o : Nat} (hwa : wa = c.base + BitVec.ofNat 64 o)
+    (ho : 8 ≤ o) (ho' : o + 24 ≤ fsz + 8) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : AtS c A P g s) {todo wbl : List HeapBlock} (hG : ∀ b ∈ wbl, b ∈ todo) (hndG : wbl.Nodup)
+    (hwok : WitnessVecOk s.data.dmem wa) (hwfree : wbl.map (·.1) = witnessVecFree s.data.dmem wa)
+    (hwreads : ∀ r ∈ witnessVecReads s.data.dmem wa, ∃ b ∈ wbl, Drop.Within r.1 r.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true)
+    (hwit : ∀ i, o ≤ i → i < o + 24 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
+    (hrdi : reg s1.data .rdi = wa) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
+    (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : Kept c.m0.dmem s1.data.dmem)
+    (hrsp : rspOf s1.data = c.base)
+    (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
+    (WitnessVecOk s1.data.dmem (reg s1.data .rdi) ∧
+      DropGlue.GluePre c.rt c.S σ [(reg s1.data .rdi, 24)] (witnessVecFree s1.data.dmem (reg s1.data .rdi))
+        (witnessVecReads s1.data.dmem (reg s1.data .rdi)) wbl s1.data) ∧
+    ∀ m', DropGlue.GluePost c.rt c.S σ wbl s1.data m' ∧ HoleKept s1.data m' →
+      m'.df = false ∧ HoleKept s1.data m' ∧ ∃ σ', Gives c σ σ' wbl s1.data m' := by
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  have hfsz : fsz = 976 := rfl
+  subst hwa
+  have hwitIn : ∀ {x : BitVec 64}, InRange (c.base + BitVec.ofNat 64 o) 24 x →
+      ∃ j < 24, x = c.base + BitVec.ofNat 64 (o + j) :=
+    fun hin ↦ by
+      obtain ⟨j, hj, rfl⟩ := inRange_exists (show NoWrap (c.base + BitVec.ofNat 64 o) 24 by
+        unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega) hin
+      exact ⟨j, hj, ProverAsm.Model.End.Repr.addr_add _ _ _⟩
+  have hfresh : ∀ b ∈ wbl, ∀ i < b.2, c.rc.Fresh (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
+    (ht.2 b (hG b hb)).2.1 i hi
+  have hag24 : AgreeAt s.data.dmem s1.data.dmem (c.base + BitVec.ofNat 64 o) 24 := fun i hi ↦ by
+    rw [ProverAsm.Model.End.Repr.addr_add]
+    exact hsame _ (hwit (o + i) (by omega) (by omega))
+  have hagR : ∀ r ∈ witnessVecReads s.data.dmem (c.base + BitVec.ofNat 64 o), AgreeAt s.data.dmem s1.data.dmem r.1 r.2 := by
+    intro r hr i hi
+    obtain ⟨b, hb, hw⟩ := hwreads r hr
+    have hlb := (ht.2 b (hG b hb)).1
+    have hnwb := (hn.2.1.2.2 b hlb).2.1
+    have hin : InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i) := by
+      unfold Drop.Within at hw
+      unfold NoWrap at hnwb
+      rw [inRange_iff hnwb, toNat_add_ofNat _ _ (by omega)]
+      omega
+    obtain ⟨j, hj, he⟩ := inRange_exists hnwb hin
+    rw [he]
+    exact hsame _ (fresh_not_lim h hrs hA.fixed hlim (hfresh b hb j hj))
+  obtain ⟨hF, hR, hOk⟩ := witness_congr hag24 hagR hwok
+  rw [hrdi]
+  refine ⟨⟨hOk, hpre, hdf, ?_, ?_, by rw [hF]; exact hwfree, hndG,
+    fun b hb ↦ ⟨(ht.2 b (hG b hb)).1, (ht.2 b (hG b hb)).2.2.2⟩,
+    ?_, by rw [hR]; exact hwreads⟩, fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
+    fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
+    fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
+  · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨o, 24, by
+      simp only [List.mem_singleton] at hq; rw [hq], by omega, by omega, by omega⟩
+  · intro q hq
+    simp only [List.mem_singleton] at hq
+    subst hq
+    exact gotApart_frame h (o := o) (by omega) (by omega)
+  · intro b hb i hi
+    have hf := hfresh b hb i hi
+    refine ⟨fun q hq hin ↦ ?_, fun hs ↦ scratchRet_not_fresh h hrsp hs hf⟩
+    simp only [List.mem_singleton] at hq
+    subst hq
+    obtain ⟨j, hj, he⟩ := hwitIn hin
+    exact (held_frame h (show o + j < fsz + 8 by omega)).not_fresh (he ▸ hf)
+
+/-- `witDropAt_pc` for the witness at `240(%rsp)` (`SC.witA`). -/
+theorem witDrop_pc (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : AtS c A P g s) {todo wbl : List HeapBlock} (hG : ∀ b ∈ wbl, b ∈ todo) (hndG : wbl.Nodup)
+    (hwok : WitnessVecOk s.data.dmem c.witA) (hwfree : wbl.map (·.1) = witnessVecFree s.data.dmem c.witA)
+    (hwreads : ∀ r ∈ witnessVecReads s.data.dmem c.witA, ∃ b ∈ wbl, Drop.Within r.1 r.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limOk A lim = true)
+    (hwit : ∀ i, 248 ≤ i → i < 272 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
+    (hrdi : reg s1.data .rdi = c.witA) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
+    (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : Kept c.m0.dmem s1.data.dmem)
+    (hrsp : rspOf s1.data = c.base)
+    (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
+    (WitnessVecOk s1.data.dmem (reg s1.data .rdi) ∧
+      DropGlue.GluePre c.rt c.S σ [(reg s1.data .rdi, 24)] (witnessVecFree s1.data.dmem (reg s1.data .rdi))
+        (witnessVecReads s1.data.dmem (reg s1.data .rdi)) wbl s1.data) ∧
+    ∀ m', DropGlue.GluePost c.rt c.S σ wbl s1.data m' ∧ HoleKept s1.data m' →
+      m'.df = false ∧ HoleKept s1.data m' ∧ ∃ σ', Gives c σ σ' wbl s1.data m' :=
+  witDropAt_pc h (o := 248) rfl (by decide) (by decide) hrs hA hG hndG hwok hwfree hwreads hlim hwit
+    hrdi σ hn ht hpre hdf hk hrsp hsame
+
 /-- **`errWit`**: the witness dropped (`WitnessVecDropSpec`), then `errMap`. -/
 theorem errWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : StartCallees c.rt c.S c.H c.SM tb) :
     Ends c errWit (PErrWit c) := by
@@ -325,15 +446,6 @@ theorem errWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : S
   have hrdi : reg s1.data .rdi = c.witA := leaf_ptr0 hA0 hA.fixed hm (o := 248) (by decide +kernel)
   have hnd : (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA ++ wbl).Nodup :=
     let ⟨_, _, ht, _⟩ := hb.2.1; ht.1
-  have := h.rsp
-  have hbt := SC.base_toNat h
-  have hfsz : fsz = 976 := rfl
-  have hwitIn : ∀ {x : BitVec 64}, InRange c.witA 24 x → ∃ j < 24, x = c.base + BitVec.ofNat 64 (248 + j) :=
-    fun hin ↦ by
-      obtain ⟨j, hj, rfl⟩ := inRange_exists (show NoWrap c.witA 24 by
-        show NoWrap (c.base + BitVec.ofNat 64 248) 24
-        unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega) hin
-      exact ⟨j, hj, ProverAsm.Model.End.Repr.addr_add _ _ _⟩
   refine (give_call h hrs rfl rfl hA hb hm hpc (B := afterWit) rfl (lim := [(0, 0, 8)])
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (sg := []) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (fun _ _ hq ↦ (List.not_mem_nil hq).elim)
@@ -343,48 +455,10 @@ theorem errWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : S
     (fun b hb ↦ ⟨List.mem_append_left _ hb, fun hb' ↦ List.disjoint_of_nodup_append hnd hb hb'⟩)
     (fun σ ↦ C.witnessVecDrop σ wbl) (fun σ hn ht hpre hdf hk hrsp hsame ↦ ?_)
     fun s2 hb2 hkeep hheld ↦ ?_).bind fun s2 h2 ↦ afterWit_final h hp C _ s2 h2
-  · -- The drop's precondition.
-    have hfresh : ∀ b ∈ wbl, ∀ i < b.2, c.rc.Fresh (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
-      (ht.2 b (List.mem_append_right _ hb)).2.1 i hi
-    have hag24 : AgreeAt s.data.dmem s1.data.dmem c.witA 24 := fun i hi ↦ by
-      show s1.data.dmem.get? (c.base + BitVec.ofNat 64 248 + BitVec.ofNat 64 i) =
-        s.data.dmem.get? (c.base + BitVec.ofNat 64 248 + BitVec.ofNat 64 i)
-      rw [ProverAsm.Model.End.Repr.addr_add]
-      exact hsame _ (frame_not_ret h hrs hA.fixed (i := 248 + i) (by omega) (by omega))
-    have hagR : ∀ r ∈ witnessVecReads s.data.dmem c.witA, AgreeAt s.data.dmem s1.data.dmem r.1 r.2 := by
-      intro r hr i hi
-      obtain ⟨b, hb, hw⟩ := hwreads r hr
-      have hlb := (ht.2 b (List.mem_append_right _ hb)).1
-      have hnwb := (hn.2.1.2.2 b hlb).2.1
-      have hin : InRange b.1 b.2 (r.1 + BitVec.ofNat 64 i) := by
-        unfold Drop.Within at hw
-        unfold NoWrap at hnwb
-        rw [inRange_iff hnwb, toNat_add_ofNat _ _ (by omega)]
-        omega
-      obtain ⟨j, hj, he⟩ := inRange_exists hnwb hin
-      rw [he]
-      exact hsame _ (fresh_not_lim h hrs hA.fixed (lim := [(0, 0, 8)]) (by decide +kernel)
-        (hfresh b hb j hj))
-    obtain ⟨hF, hR, hOk⟩ := witness_congr hag24 hagR hwok
-    rw [hrdi]
-    refine ⟨⟨hOk, hpre, hdf, ?_, ?_, by rw [hF]; exact hwfree, hnd.sublist (List.sublist_append_right _ _),
-      fun b hb ↦ ⟨(ht.2 b (List.mem_append_right _ hb)).1, (ht.2 b (List.mem_append_right _ hb)).2.2.2⟩,
-      ?_, by rw [hR]; exact hwreads⟩, fun m' ⟨⟨σ', hrp, hlive, hdf'⟩, hH⟩ ↦ ⟨hdf', hH, σ', hrp,
-      fun b hb ↦ mem_of_mem_eraseAll (by rw [hlive] at hb; exact hb),
-      fun b hb hn ↦ by rw [hlive]; exact KeccakGkr.mem_eraseAll hb hn⟩⟩
-    · exact callerObjs_frame h hn hk hrsp fun q hq ↦ ⟨248, 24, by
-        simp only [List.mem_singleton] at hq; rw [hq]; rfl, by omega, by omega, by omega⟩
-    · intro q hq
-      simp only [List.mem_singleton] at hq
-      subst hq
-      exact gotApart_frame h (o := 248) (by omega) (by omega)
-    · intro b hb i hi
-      have hf := hfresh b hb i hi
-      refine ⟨fun q hq hin ↦ ?_, fun hs ↦ scratchRet_not_fresh h hrsp hs hf⟩
-      simp only [List.mem_singleton] at hq
-      subst hq
-      obtain ⟨j, hj, he⟩ := hwitIn hin
-      exact (held_frame h (show 248 + j < fsz + 8 by omega)).not_fresh (he ▸ hf)
+  · exact witDrop_pc h hrs hA (fun b hb ↦ List.mem_append_right _ hb)
+      (hnd.sublist (List.sublist_append_right _ _)) hwok hwfree hwreads (by decide +kernel)
+      (fun i h1 h2 ↦ frame_not_ret h hrs hA.fixed (by omega) (Nat.lt_of_lt_of_le h2 (by decide)))
+      hrdi σ hn ht hpre hdf hk hrsp hsame
   · -- `errMap`'s facts after the drop.
     have hagF : ∀ i, 8 ≤ i → i < fsz + 8 →
         s2.data.dmem.get? (c.base + BitVec.ofNat 64 i) = s.data.dmem.get? (c.base + BitVec.ofNat 64 i) :=
@@ -394,7 +468,7 @@ theorem errWit_final (h : SHyp c) (hp : Placed code c.k) {tb : BitVec 64} (C : S
       hkeep b (List.mem_append_left _ (List.mem_append_right _ hb))
         (fun hw ↦ List.disjoint_of_nodup_append hnd (List.mem_append_right _ hb) hw) i hi
     obtain ⟨hHB, hok1⟩ := ProverAsm.Model.End.hints_congr hag (fun _ hx ↦ hx)
-      (map_fields hagF) hok
+      (map_fields fun i h1 h2 ↦ hagF i (by omega) (Nat.lt_of_lt_of_le h2 (by decide))) hok
     exact ⟨o, sv, hlead, h29, hlt, by rw [hHB]; exact hb2, hok1⟩
 
 /-- **The failures**: each failure cut's end. -/

@@ -206,7 +206,7 @@ theorem so_errWit0 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
 
 
 /-- **The stream's `vec_with::<Vec<F192>>`** of its value counts' count: `vwS`. -/
-theorem so_vwS (h : SHyp c) (hvw : VwSpecL Callees.VecWith.f192VecSym 8 24 c.rt c.S)
+theorem so_vwS (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.f192VecSym 8 24 c.rt c.S)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c so (PSo c) g s) {s1 : MachineState}
     (hm : Match (so.envAt c.k g s.data) wSo.S2 s1.data)
     (hc1 : (SBool.cmp .ult .W64 (.var 39) (.var 87)).eval (so.envAt c.k g s.data) = false)

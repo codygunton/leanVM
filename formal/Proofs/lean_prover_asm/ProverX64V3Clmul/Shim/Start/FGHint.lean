@@ -13,7 +13,7 @@ public import ProverX64V3Clmul.Shim.Start.F1
 - `arm_word`, `recWords_eq`: the arm sizes' and a record's words, as the input has them;
 - `rhintAt_of_restrict`: a hint read through the restriction to its bytes and blocks;
 - `FCore.setArms`: `FCore` with other arm sizes;
-- `hint_dh`: `decode_hint` on the run's next record, at `DecodeHintSpecH`.
+- `hint_dh`: `decode_hint` on the run's next record, at `DecodeHintSpec`.
 -/
 
 namespace ProverX64V3Clmul.Shim.Start
@@ -252,9 +252,9 @@ theorem hint_regions (g : Nat → BitVec 64) :
       [(g 17, fsz + 8), (g 5, 296), (g 4, 192), (g 3, 32), (g 18, 8), (g 19, 32), (g 72, 88)] :=
   rfl
 
-/-- **`decode_hint`** on the run's next record, at `DecodeHintSpecH`: its status, and on success the
+/-- **`decode_hint`** on the run's next record, at `DecodeHintSpec`: its status, and on success the
 hint with its blocks and the arm sizes it left, at `dh`. -/
-theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpecH c.rt c.S) {g : Nat → BitVec 64}
+theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpec c.rt c.S) {g : Nat → BitVec 64}
     {s : MachineState} (hA : AtS c hint (PHint c) g s) {s1 : MachineState}
     (hm : Match (hint.envAt c.k g s.data) wHint.S0 s1.data)
     (hpc : Stop.Ok (hint.envAt c.k g s.data) c.k s1
@@ -331,7 +331,7 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpecH c.rt c.S) {g : Nat → BitV
     simp only [areaPtr, h0, ↓reduceIte]
   refine plain_call h hrs rfl hA hF.base hheld hm hpc hw hlim hrsp0
     (Pc := fun σ ↦ DecodeHintPre c.rt c.S σ names arms)
-    (Qc := fun σ m m' ↦ DecodeHintPost c.rt c.S σ names arms m m' ∧ HoleKept m m')
+    (Qc := fun σ m m' ↦ DecodeHintPost c.rt c.S σ names arms m m')
     (fun σ ↦ hdec σ names arms) rfl (res := []) (resM := dhM) hok (by decide) rfl rfl hcv hclim
     (by decide) (T := fun _ ↦ False) (fun _ h ↦ h.elim) (dhNew (c.base + BitVec.ofNat 64 24))
     (fun σ hn ht hpre hdf hkp hrsp hsame hag ↦ ?_) fun σ d2 hb1 hsame hb2 hfr hblk _ hq ↦ ?_
@@ -535,7 +535,7 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpecH c.rt c.S) {g : Nat → BitV
         exact ⟨(static_facts h hst).1, fun t ht ↦ hq4 _ (static_quiet h hst ht).1
           (static_quiet h hst ht).2.1⟩
     · -- The post: `decode_hint` writes `out` and the slice, hands out the hint's blocks.
-      intro m' ⟨⟨hdf', σ', hrp, hng, orc, r, hcons, hres⟩, hH⟩
+      intro m' ⟨hdf', σ', hrp, hng, hH, orc, r, hcons, hres⟩
       refine ⟨hdf', hH, σ', _, hrp, fun a ha ↦ .inl ?_, hng, ?_⟩
       · rcases ha with ha | ha
         · refine ⟨(0, 24, 64), by simp, c.base, fsz + 8, hfr0, ?_⟩
@@ -571,7 +571,7 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpecH c.rt c.S) {g : Nat → BitV
           · exact .inr h'
           · exact h'.elim
   · ------------------------------------------------------------------ `dh`'s facts
-    obtain ⟨⟨hdf', σ', hrp, hng, orc, r, hcons, hres⟩, hH⟩ := hq
+    obtain ⟨hdf', σ', hrp, hng, hH, orc, r, hcons, hres⟩ := hq
     have hkd : Kept c.m0.dmem d2.dmem := hk1.trans hrp.1.2
     have hb0 : (hint.envAt c.k g s.data).base 0 = c.base := Env.base_eq hfr0
     have henv' : ∀ j, (sv σHint0_dh j).eval (hint.envAt c.k g s.data) = g j := fun j ↦ by

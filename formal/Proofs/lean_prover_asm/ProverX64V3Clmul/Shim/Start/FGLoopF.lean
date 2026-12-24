@@ -62,7 +62,7 @@ theorem RecsAt.unique (h : SHyp c) {prog prog' : List Op} {m m' : List (Nat × L
 
 /-- **A run's records**, from `hint` with RBX (ghost `60`) `y`: to `errMap` on `decode_hint`'s
 failure, or `ins` with RBX still `y`. -/
-theorem hint_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpecH c.rt c.S)
+theorem hint_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpec c.rt c.S)
     (hpush : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 c.rt c.S)
     (hins : HintsInsertSpec c.H c.rt c.S) (hdrop : RHintVecDropSpec c.rt c.S)
     {Q : MachineState → Prop} {y : BitVec 64}
@@ -114,11 +114,11 @@ theorem hint_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpecH c.
 /-! ## The lists -/
 
 /-- **The lists**: from `head4`, to `l91` (no record left) or `errMap`. -/
-theorem lists_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpecH c.rt c.S)
+theorem lists_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpec c.rt c.S)
     (hpush : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 c.rt c.S)
     (hins : HintsInsertSpec c.H c.rt c.S) (hdrop : RHintVecDropSpec c.rt c.S)
     (hdropO : OptRHintVecDropSpec c.rt c.S)
-    (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S) {Q : MachineState → Prop}
+    (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S) {Q : MachineState → Prop}
     (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
     (kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (step1 Host.exe) Q s)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c head4 (PHead4 c) g s) :
@@ -167,12 +167,12 @@ theorem lists_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpecH c
 /-! ## Phase F -/
 
 /-- **Phase F**: from `group`, to `vwOp` (the witness's `Vec`) or `errMap`. -/
-theorem phaseF (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpecH c.rt c.S)
+theorem phaseF (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpec c.rt c.S)
     (hpush : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 c.rt c.S)
     (hins : HintsInsertSpec c.H c.rt c.S) (hdrop : RHintVecDropSpec c.rt c.S)
     (hdropO : OptRHintVecDropSpec c.rt c.S)
-    (hvw : VwSpecL Callees.VecWith.rhintSym 8 40 c.rt c.S)
-    (hvwO : VwSpecL Callees.VecWith.opSym 8 48 c.rt c.S) {Q : MachineState → Prop}
+    (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S)
+    (hvwO : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S) {Q : MachineState → Prop}
     (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
     (kVwOp : ∀ g s, AtS c vwOp (PVwOp c) g s → Eventually (step1 Host.exe) Q s) :
     ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s := by

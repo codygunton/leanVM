@@ -31,7 +31,7 @@ open ProverAsm.Runtime.X64.OutFrame (OutPre Out Ent NoH okq entry_at entry_regio
   inLim_frame inLim_not_got gotSlots_write exit_rt stack_ok not_ent not_stack)
 open ProverAsm.Runtime.X64.FinishGrow (word_at rsp_sub inRange_nat cZero cZero_spec unm_of_kept
   toNat_off add_ofNat_sub bytesOf_congr)
-open ProverAsm.Runtime.X64.FinishGrowB7 (FgB7Spec FgB7Pre FgB7Post)
+open ProverAsm.Runtime.X64.FinishGrowB7 (FgB7Spec FgB7Pre FgB7Post holeKept_ent)
 open ProverX64V3Clmul.Shim.Callees (wordAt_leaf handed_kept apart_of_disj inRange_exists')
 open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverAsm.Model.End (fieldOf)
@@ -92,19 +92,21 @@ structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (bs : L
   src : ∀ i < bs.length, ¬σ0.own (reg m0 .rsi + BitVec.ofNat 64 i) ∧
     ¬scratchRet m0 S (reg m0 .rsi + BitVec.ofNat 64 i)
 
-/-- After `finish_grow`: `len ≠ 0`; `tmp`'s first word (ghost 20) the error `1`, the live blocks
-unchanged, or `0` and the new block (ghost 21). -/
+/-- After `finish_grow`: the hole as at the entry; `len ≠ 0`; `tmp`'s first word (ghost 20) the
+error `1`, the live blocks unchanged, or `0` and the new block (ghost 21). -/
 def PostP [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ bs.length ≠ 0 ∧ ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧
-    ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧
+  d.df = false ∧ HoleKept m0 d ∧ bs.length ≠ 0 ∧ ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧
+    ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ bs.length < 2 ^ 63 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) bs.length ∧
       σ1.live = (g 21, bs.length) :: σ0.live))
 
-/-- After `memcpy`: the new block (ghost 21) holds the bytes. -/
+/-- After `memcpy`: the hole as at the entry; the new block (ghost 21) holds the bytes. -/
 def Post2P [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ bs.length ≠ 0 ∧ ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧ g 21 ≠ 0 ∧
+  d.df = false ∧ HoleKept m0 d ∧ bs.length ≠ 0 ∧
+    ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧ g 21 ≠ 0 ∧
+    bs.length < 2 ^ 63 ∧
     Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) bs.length ∧
     σ1.live = (g 21, bs.length) :: σ0.live ∧ BytesAt d.dmem (g 21) bs
 
@@ -112,12 +114,12 @@ def Post2P [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0
 def Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m m' : MachineData) :
     Prop :=
   let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
-  m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
+  m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
     ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧ u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
         σ'.live = σ.live) ∨
       (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
         ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-          (n ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
+          (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
             BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live))))
 
 /-- The function's return, its contract's. -/
@@ -309,7 +311,8 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       (clim := [(0, 32, 56)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sf a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
-    intro st2 ⟨hdf2, σ1, hrp, hown, hres⟩
+    intro st2 ⟨hdf2, hhk2, σ1, hrp, hown, hres⟩
+    have hhk1 : HoleKept m0 st1.data := holeKept_ent (fun _ h => h) hso1 hW1
     have hgift : ∀ a, InRange (reg st1.data .rdi) 24 a →
         InLim (entry.envAt k (g0 m0) m0) [(0, 32, 56)] a := by
       intro a h
@@ -355,13 +358,13 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
         show word _ (_ + BitVec.ofNat 64 40) = _
         rw [he40]
       have hn : (reg st1.data .rcx).toNat = bs.length := by rw [hrcx, F.len]
-      refine ⟨hdf2, hn0, σ1, hrt, ?_⟩
+      refine ⟨hdf2, hhk1.trans hhk2, hn0, σ1, hrt, ?_⟩
       rw [hg20, hg21]
-      rcases hres with ⟨h1, hl⟩ | ⟨h0, ⟨hz, -⟩ | ⟨-, -, hq, hH, hlv⟩⟩
+      rcases hres with ⟨h1, hl⟩ | ⟨h0, ⟨hz, -⟩ | ⟨-, hlt, hq, hH, hlv⟩⟩
       · exact .inl ⟨h1, hl⟩
       · exact absurd (hn.symm.trans hz) hn0
-      · rw [hn] at hH hlv
-        exact .inr ⟨h0, hq, handed_up F.out.2.1 hk1 hH, hlv⟩
+      · rw [hn] at hH hlv hlt
+        exact .inr ⟨h0, hq, hlt, handed_up F.out.2.1 hk1 hH, hlv⟩
   · -- `len = 0`: the empty `String`.
     have hz : (SBool.not (cZero (.var 3))).eval (entry.envAt k (g0 m0) m0) = false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
@@ -371,13 +374,13 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       rw [h3] at this
       rw [F.len, of_decide_eq_true this.symm]
       rfl
-    obtain ⟨h1, h2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
       (lim := [(0, 0, 80), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p (rtAt0 F.out.2.1)
     have hw0 := wordAt_leaf hm hb1 (off := 0) (v := .lit 0) (by decide) (by decide +kernel)
     have hw8 := wordAt_leaf hm hb1 (off := 8) (v := .lit 1) (by decide) (by decide +kernel)
     have hw16 := wordAt_leaf hm hb1 (off := 16) (v := .var 3) (by decide) (by decide +kernel)
-    refine .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
-      .inr ⟨?_, ?_, .inl ⟨hn, ?_, rfl⟩⟩⟩)
+    refine .done _ (.inl ⟨h1, h2, hdf', holeKept_ent (fun _ h => h) hso fun _ h => h, σ0, hpost,
+      fun a h => .inl h, .inr ⟨?_, ?_, .inl ⟨hn, ?_, rfl⟩⟩⟩)
     · show wordOf _ (_ + BitVec.ofNat 64 0) 8 = _
       rw [hw0.2, hn]
       rfl
@@ -402,14 +405,14 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
     rw [hreg]; rfl
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   have hbase0 : (post.envAt k g st.data).base 0 = rspOf m0 - BitVec.ofNat 64 80 := Env.base_eq hb0
-  obtain ⟨hdf, hn0, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, hn0, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨hS0, hS1, -⟩ := F.out.2.1.1
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `finish_grow` succeeded: the call of `memcpy`.
     have hc1 : (!CmpOp.apply .eq .W32 (UnOp.apply (.bytes 0 4) .W64 (g 20)) (BitVec.ofNat 64 1)) =
         true := hc.1
-    obtain ⟨-, hq, hH, hlv⟩ : g 20 = 0#64 ∧ g 21 ≠ 0 ∧
+    obtain ⟨-, hq, hlt, hH, hlv⟩ : g 20 = 0#64 ∧ g 21 ≠ 0 ∧ bs.length < 2 ^ 63 ∧
         Handed S σ0 σ1 (fun _ ↦ False) m0 st.data (g 21) bs.length ∧
         σ1.live = (g 21, bs.length) :: σ0.live := by
       rcases hcase with ⟨h1, -⟩ | h
@@ -441,8 +444,8 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
     have hpos : 0 < bs.length := Nat.pos_of_ne_zero hn0
+    have hsk := stackOk_callee F.out.2.1 hS hrsp hk1
     have hMc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ st1.data.df = false := by
-      have hsk := stackOk_callee F.out.2.1 hS hrsp hk1
       refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hsk (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩, hsk, hm.df.trans hdf⟩ <;>
         simp only [hrdi, hrsi, hrdx]
       · exact hH1.1
@@ -464,6 +467,13 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
     have hfr : SameOutside st1.data.dmem st2.data.dmem
         (fun a => InRange (g 21) bs.length a ∨ scratch st1.data Sm a) := fun a ha ↦
       (hsoS a fun h ↦ ha (.inr h)).trans (hsoq a fun h ↦ ha (.inl h))
+    -- The hole: the walk wrote its frame, `memcpy` the new block and its stack.
+    have hhk2 : HoleKept m0 st2.data :=
+      (hhk.trans (holeKept_ent hA.kept hso1 fun _ h ↦ inLim_ent syms_sub F.out hS80 hreg (by decide) h)).trans
+        (HoleKept.of_sameOutside hfr fun _ h ↦ h.elim
+          (ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hH1.1)
+          fun h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hsk.2.2
+            (show InRange _ (Sm + 8) _ from Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)))
     -- The runtime across the walk and `memcpy`.
     have hown1 : ∀ a, σ1.own a → ¬(InLim (post.envAt k g st.data) [(0, 0, 80)] a ∨
         InRange (g 21) bs.length a ∨ scratch st1.data Sm a) := by
@@ -506,7 +516,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
         rw [he'] at he
         exact not_ent (own_or_unm (hH.2.2 j hj).1) he
       · exact he.2 (scratch_out F.out.2.1 hS hrsp h)
-    · exact ⟨hdf2, hn0, σ1, hrt2, hq, handed_kept hH (hkst.trans hkp), hlv,
+    · exact ⟨hdf2, hhk2, hn0, σ1, hrt2, hq, hlt, handed_kept hH (hkst.trans hkp), hlv,
         fun i hi ↦ (hsoS _ (hqs i hi)).trans (hbyt i hi)⟩
   · -- `finish_grow` failed: `ALLOC_FAILED`.
     have hc1 : (!CmpOp.apply .eq .W32 (UnOp.apply (.bytes 0 4) .W64 (g 20)) (BitVec.ofNat 64 1)) =
@@ -515,12 +525,13 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S
       rcases hcase with h | ⟨h0, -⟩
       · exact h
       · rw [h0] at hc1; exact absurd hc1 (by decide)
-    obtain ⟨e1, e2, hdf', -, hpost, -, -⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
+    obtain ⟨e1, e2, hdf', -, hpost, hso, -⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
       (lim := [(1, 0, 24)]) (by decide +kernel) (by decide +kernel) hdf hrt
     have hw0 := wordAt_leaf hm hb1 (off := 0) (v := .lit 18446744073709551615) (by decide)
       (by decide +kernel)
     have h4 := u32_four hm hb1 (off := 8) (by decide) (by decide +kernel)
-    refine .done _ (.inl ⟨e1, e2, hdf', σ1, hpost, hrt.2.2.2, .inl ⟨?_, h4, hl⟩⟩)
+    refine .done _ (.inl ⟨e1, e2, hdf', hhk.trans (holeKept_ent hA.kept hso fun _ h ↦ h), σ1, hpost,
+      hrt.2.2.2, .inl ⟨?_, h4, hl⟩⟩)
     show wordOf _ (_ + BitVec.ofNat 64 0) 8 = _
     rw [hw0.2]
     rfl
@@ -532,7 +543,7 @@ theorem post2_step (hp : Placed code k) (F : Facts rt S σ0 bs m0) (hS80 : 80 �
     Eventually (step1 Host.exe) (Done rt S σ0 bs m0) st := by
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
   have hb1 : (post2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  obtain ⟨hdf, hn0, σ1, hrt, hq, hH, hlv, hbyt⟩ := hA.p
+  obtain ⟨hdf, hhk, hn0, σ1, hrt, hq, hlt, hH, hlv, hbyt⟩ := hA.p
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost2 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨e1, e2, hdf', -, hpost, hso, hk⟩ := exit_rt syms_sub F.out hS80 hA hreg hm hpc
@@ -549,7 +560,8 @@ theorem post2_step (hp : Placed code k) (F : Facts rt S σ0 bs m0) (hS80 : 80 �
     rw [hw8.2]
     show BitVec.ofNat 64 (g 21).toNat = g 21
     simp
-  refine .done _ ⟨e1, e2, hdf', σ1, hpost, hrt.2.2.2, .inr ⟨?_, ?_, .inr ⟨hn0, ?_, ?_, ?_⟩⟩⟩
+  refine .done _ ⟨e1, e2, hdf', hhk.trans (holeKept_ent hA.kept hso fun _ h ↦ h), σ1, hpost, hrt.2.2.2,
+    .inr ⟨?_, ?_, .inr ⟨hn0, hq1 ▸ hq, hlt, ?_, ?_, ?_⟩⟩⟩
   · show wordOf _ (_ + BitVec.ofNat 64 0) 8 = _
     rw [hw0.2]
     exact hg3

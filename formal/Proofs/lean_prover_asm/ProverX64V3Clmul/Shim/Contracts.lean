@@ -21,8 +21,9 @@ contracts the walk (`Shim/Main.lean`) takes of them:
   (`ProgramRepr.programAt`), the witness slice and the public input returns `CpuProvePost` in the
   slot, every live block that is not empty still live (`KeepsLivePos`), or stops on an allocation
   failure.
-* `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime. It reads the
-  hint map's jump table (`HintsJtAt`, `Shim/Start/Statics.lean`).
+* `ProgramDropSpec`: the drop glue of a `Program` gives its blocks back to the runtime and leaves
+  the hole alone (`HoleKept`). It reads the hint map's jump table (`HintsJtAt`,
+  `Shim/Start/Statics.lean`).
 * `JumpTableAt`: the five `i32` of `.LJTI32_0` hold the offsets of the error variants' blocks from
   the table, as the linker writes them for the code placed at `k`.
 * `EntryHyp`: the entry state: the input spelling `x`, the output, the stack (the 912-byte frame
@@ -162,11 +163,12 @@ def ProgramDropPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .rdi) 216 (b.1 + BitVec.ofNat 64 i) ∧
       ¬ InRange jt 64 (b.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)
 
-/-- **The drop glue's contract**: the runtime takes the program's blocks back. -/
+/-- **The drop glue's contract**: the runtime takes the program's blocks back, the hole left alone
+(`HoleKept`). -/
 def ProgramDropSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ p bl, Spec (Kraken.label! dropProgramLabel) (ProgramDropPre PR rt S σ p bl)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a) m m') ∧
-      m'.df = false)
+      m'.df = false ∧ HoleKept m m')
 
 /-! ## The jump table -/
 
