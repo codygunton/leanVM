@@ -218,11 +218,73 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       ∀ p, scratchRet m (Sd + drainFrame) p → ¬ FillJ y p :=
     ⟨hDP, hinv1, allReady_true _ _ _ _, heapPre_nil, hrt1, htls1,
       fun q hq ↦ h.offRt hpre (hq.imp_right hscD), fun q hq ↦ h.stack_not_J hpre hrspm hTd hq⟩
+  -- The pool's counter, discharged here at its producer: a byte of the `Pool` (`ctrPool`), so a shared byte
+  -- of the dispatch, off the job's bytes (`ctrJ`: the output and the tables are born apart from the shared
+  -- bytes, the words are on the stack, the constant is apart from what the dispatch writes), the runtime's
+  -- memory and the scratch lines (`ctrRt`), and `WORKER_ID`.
+  have ctrPool : ∀ q, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q → PoolMem X.p X.wp X.T dz q := by
+    intro q hq
+    rw [hrdi] at hq
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    rw [FillDbl.addr_ofNat_add]
+    exact .inl (Runtime.inRange_add (by decide) (by unfold poolCounter poolBytes; omega))
+  have ctrJ : ∀ q, PoolMem X.p X.wp X.T dz q → ¬ FillJ y q := by
+    intro q hm hJ
+    have hs : X.Shared linesc dz q := hPMs hm
+    rcases hJ with hout | hrd | ⟨w, hw, hq⟩ | hc
+    · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hout
+      obtain ⟨h1, h2, h3⟩ := hpre.out.off hj
+      exact hmid.not_shared h1 h2 h3 (he ▸ hs)
+    · have htab : ∀ {a : BitVec 64} {rr : List E}, Table σ m0 X σc linesc dz a rr →
+          ¬ InRange a (24 * 2 ^ rr.length) q := fun ht hin ↦ by
+        obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
+        exact hmid.born_not_shared hpre (ht.born j hj) (fun ⟨i', hi', hl⟩ ↦ ht.offLines i' hi' j hj hl)
+          (he ▸ hs)
+      rcases hrd with hrd | hrd
+      · exact htab h.high (by rwa [hdl])
+      · exact htab h.low (by rwa [hlen])
+    · have ⟨_, hsc⟩ := layout_word_byte hpre hw hq
+      exact (hmid.stack hpre hsc).2.2.1 hs
+    · exact (hdisp.apart q (.inl ⟨hT, hm⟩)).2.2.2.2.2 hc
+  have ctrRt : ∀ q, PoolMem X.p X.wp X.T dz q → ¬ RtMem σc X.T linesc m.dmem q := by
+    intro q hm hr
+    rcases hr with ho | hn | ⟨i, hi, hl⟩
+    · exact (hdisp.own q (hPMs hm)).1 ho
+    · have hmp := hkd1 q (hdisp.mapped q (hPMs hm))
+      rw [Option.isNone_iff_eq_none.mp hn] at hmp
+      cases hmp
+    · exact hdisp.linesApart i hi q hl (.inl ⟨hT, hm⟩)
+  have hctr : CounterSep X.T (fillJob y (addrOf vtLabel)).tasks X.cell σc linesc (FillJ y) (fun _ ↦ [])
+      (fillW y) (fun _ ↦ y.Reads) (fun _ _ ↦ False) (fun _ ↦ False) (FillInv y) (fun _ _ ↦ True) m :=
+    DrainCounter.counterSep_of_off_rb
+      ⟨fun q hq ↦ ⟨ctrJ q (ctrPool q hq), ctrRt q (ctrPool q hq),
+          fun i hi e ↦ hpp.cellApart i hi (e ▸ ctrPool q hq),
+          fun _ _ hw ↦ ctrJ q (ctrPool q hq) (.inl (FInTasks.out hw))⟩,
+        fun d d' hi hk hs ↦ FillInv.of_agree hi hk fun q hq ↦ hs q fun hc ↦ ctrJ q (ctrPool q hc)
+          (hq.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr h)))⟩
+      fun q hq ↦ ⟨fun _ _ hr ↦ ctrJ q (ctrPool q hq) (.inr (.inl hr)), fun _ ↦ id⟩
+  -- Room for the counter: `y.tasks ≤ y.n`, the output's `24·n` bytes do not wrap, `T < 2 ^ 32`.
+  have hroom : CounterRoom X.T (fillJob y (addrOf vtLabel)).tasks 0 := by
+    obtain ⟨_, _, _, _, _, _, _, hT32⟩ := hDP.2.2.1
+    have hw1 : 1 ≤ y.width := Nat.mul_pos hok.rows_pos hok.L_pos
+    have hn1 : 1 ≤ y.n := by rw [hy]; exact Nat.one_le_two_pow
+    have h1 : y.n - 1 ≤ y.width * (y.n - 1) := Nat.le_mul_of_pos_left _ hw1
+    have h2 : y.width * y.n = y.width * (y.n - 1) + y.width := by
+      rw [← Nat.mul_succ, Nat.succ_eq_add_one, Nat.sub_add_cancel hn1]
+    have htk : y.tasks ≤ y.n := Nat.div_le_of_le_mul (by omega)
+    have h24 : 24 * y.n ≤ 2 ^ 64 := Nat.le_trans (Nat.le_add_left _ _) hok.base_lt
+    have hTb : (X.T + 1) * claimBatchMax ≤ 2 ^ 32 * 4096 := Nat.mul_le_mul_right _ hT32
+    have hPQ : 24 * (2 ^ 32 * 4096) < 23 * 2 ^ 64 := by decide
+    refine ⟨Nat.zero_le _, ?_⟩
+    show y.tasks + (X.T + 1) * claimBatchMax < 2 ^ 64
+    generalize (2 : Nat) ^ 64 = P at h24 hPQ ⊢
+    generalize (2 : Nat) ^ 32 * 4096 = Q at hTb hPQ
+    omega
   have hspec := hd ProverAsm.Runtime.AtStop (.inl rfl) X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
     (hjob.in _) (fun _ _ _ ↦ rfl) (fill_confined fieldMul hok hcell) (fill_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (fill_raceFree hok) (fun _ h ↦ h.elim)
     he.upTo m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,
-      hP.2.2.2.2.2.2.2, fun _ _ ↦ trivial⟩
+      hP.2.2.2.2.2.2.2, hctr, hroom, fun _ _ ↦ trivial⟩
   obtain ⟨dm, pcm⟩ := st2
   simp only at hpc2 hmd
   subst hpc2
