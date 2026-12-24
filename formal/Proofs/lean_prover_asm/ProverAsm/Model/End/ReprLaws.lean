@@ -268,7 +268,7 @@ theorem strRefIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
   obtain ⟨hm, hl, hb⟩ := hs
   have hlen : s.toUTF8.toList.length = s.utf8ByteSize := by
     rw [ProverAsm.Model.Shim.length_toUTF8_toList]
-    first | exact String.size_toUTF8 s | rfl
+    rfl
   have hp : WordAt d (a + BitVec.ofNat 64 (o + 8)) 8 (BitVec.ofNat 64 (u64At r a (o + 8))).toNat := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (u64At_lt r a _), ← add_ofNat_add]
     exact field_of hag hm (o := 8) (by omega) (by rw [add_ofNat_add]; rfl)
