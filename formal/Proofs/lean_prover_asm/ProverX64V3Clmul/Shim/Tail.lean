@@ -208,7 +208,7 @@ theorem hjt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
     rw [hs] at hap
     omega]
   refine hA.frame _ fun h ↦ ?_
-  rcases h with ⟨q, hq, b', sz, hb', h1, h2⟩ | h | (h | h | h) | h
+  rcases h with ⟨q, hq, b', sz, hb', h1, h2⟩ | h | (h | h | h | h) | h
   · rw [hdirty] at hq
     simp only [dirty0, List.mem_cons, List.mem_nil_iff, or_false] at hq
     have h0 : (A.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
@@ -230,6 +230,9 @@ theorem hjt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fr
     omega
   · rw [inRange_iff (by omega)] at h
     omega
+  · -- The table is read-only data `start` reads, so not the statics memory.
+    exact (he.sm _ h).2.2.2.2.1 (c.hjt, 64) (by unfold Ctx.hjt; simp [Start.startRo])
+      (inRange_of he.hintsJt.2.1 hi)
   · have : (c.m0.dmem.get? (c.hjt + BitVec.ofNat 64 i)).isSome := he.hintsJt.1 i hi
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at this
