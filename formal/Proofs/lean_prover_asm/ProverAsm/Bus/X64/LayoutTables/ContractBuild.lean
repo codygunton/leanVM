@@ -463,7 +463,7 @@ runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the r
 `keccakPlacedRs place base k`, its tree's blocks handed out of the runtime's memory, unmapped memory or `base`'s
 tree, pairwise apart, replacing `base`'s tree's among the live blocks; its height word at most `1` (the result is
 insert-built with at most 25 entries, and an insert-built `BTreeMap` (B = 6, nodes split into halves of at least 5
-keys) with at most 70 entries has height ≤ 1); the result not the runtime's; the direction flag clear. -/
+keys) with at most 70 entries has height ≤ 1); the result and `base` not the runtime's; the direction flag clear. -/
 def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tb
@@ -471,7 +471,7 @@ def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) 
     FormAt m'.dmem (reg m .rdi) (keccakPlacedRs place fb (reg m .rcx).toNat) n ∧
     SwapLive σ σ' gone (formBlocks n) ∧ (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    HeightsAt m'.dmem (reg m .rdi) 1 1 ∧ NotOwned σ' [(reg m .rdi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end
 
