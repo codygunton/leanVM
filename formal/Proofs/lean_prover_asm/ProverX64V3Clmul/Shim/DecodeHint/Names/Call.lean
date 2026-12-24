@@ -10,14 +10,14 @@ The name arms (`WitnessStack` 6, `WitnessHeap` 7, `Print` 15) read the name's `&
 `string_of(out, ptr, len)` with `out` the frame's 24 bytes from `8`. After it (`strRet (i + 4)`,
 `StrP`) the result's three words are the ghosts `42` to `44`: `ALLOC_FAILED` with the live blocks
 unchanged, or the name's bytes in a new block (none for the empty name), handed out (`StrOut`).
-`str_call` takes the call leaf from `nm i` to `strRet (i + 4)` under `StringOfSpecQ`.
+`str_call` takes the call leaf from `nm i` to `strRet (i + 4)` under `StringOfSpec`.
 -/
 
 namespace ProverX64V3Clmul.Shim.DecodeHint
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Shim.Callees (FPre Out Ent objAddrs frameRs NoH RtAt)
-open ProverX64V3Clmul.Shim.Start (DecodeHintPre NamesAt namesRegions)
+open ProverX64V3Clmul.Shim.Start (DecodeHintPre NamesAt namesRegions StringOfSpec)
 open ProverAsm.Model.End (fieldOf)
 open ProverX64V3Clmul.Shim.DecodeOp (u32At u64At)
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat unm_of_kept rtpost_mono)
@@ -25,27 +25,6 @@ open ProverAsm.Runtime.X64.FinishGrow (rsp_sub inRange_nat unm_of_kept rtpost_mo
 set_option Elab.async false
 
 @[expose] public section
-
-/-- **`string_of`'s contract as `decode_hint` takes it**: `Start.StringOfSpec`'s, its new block's
-pointer not null and its length below `2^63`, the hole left alone (`HoleKept`). StartCallees7 adds
-these to `StringOfSpec` (from `finish_grow`'s post); this abbreviation is then `StringOfSpec` and
-goes. -/
-abbrev StringOfSpecQ [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (bs : List UInt8), Spec (Kraken.label! ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel)
-    (fun m ↦ Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) bs ∧
-      bs.length = (reg m .rdx).toNat ∧ NoWrap (reg m .rsi) bs.length ∧
-      ∀ i < bs.length, ¬ σ.own (reg m .rsi + BitVec.ofNat 64 i) ∧
-        ¬ scratchRet m S (reg m .rsi + BitVec.ofNat 64 i))
-    (fun m m' ↦ let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
-      m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
-        ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧
-            ProverX64V3Clmul.Shim.DecodeOp.u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
-            σ'.live = σ.live) ∨
-          (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
-            ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
-              (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧
-                Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
-                BytesAt m'.dmem (BitVec.ofNat 64 q) bs ∧ σ'.live = (BitVec.ofNat 64 q, n) :: σ.live)))))
 
 /-- The name's bytes: name `j`'s UTF-8. -/
 def nameBytes (names : List String) (j : Nat) : List UInt8 := (names.getD j "").toUTF8.toList
@@ -190,7 +169,7 @@ theorem out8_byte (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize 
 /-- **The call of `string_of`** from a name's read (`nm i`): its precondition from `decode_hint`'s
 (the name's `&str` and bytes as the entry had them), and its result at `strRet (i + 4)`. -/
 theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S) {Ss : Nat}
-    (hstr : StringOfSpecQ rt Ss) (hSs : Ss + frameSize ≤ S) {i : Nat}
+    (hstr : StringOfSpec rt Ss) (hSs : Ss + frameSize ≤ S) {i : Nat}
     (hrs : (nm i).rs = stdRs ++ [(41, 16)]) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 frameSize (OutD σ0 S m0) NoH (nm i) (NmP rt σ0 m0 names) g st) {Sy : SState}
     (hm : Match ((nm i).envAt k g st.data) Sy st1.data)
@@ -381,7 +360,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (p := 8) (lim := [(0, 0, 8)]) (clim := [(0, 8, 32)]) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Ss a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h ↦ h
-  intro st2 ⟨hdf2, σ1, hrp, hng, hhole, hres⟩
+  intro st2 ⟨hdf2, hhole, σ1, hrp, hng, hres⟩
   -- `out`'s bytes: region `0` from `8` to `32`
   have hgift : ∀ a, InRange (reg st1.data .rdi) 24 a →
       InLim ((nm i).envAt k g st.data) [(0, 8, 32)] a := by

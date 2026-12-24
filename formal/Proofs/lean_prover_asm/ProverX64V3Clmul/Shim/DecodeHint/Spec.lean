@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 namespace ProverX64V3Clmul.Shim.DecodeHint
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Shim.Start (DecodeHintSpec VwU32Spec)
+open ProverX64V3Clmul.Shim.Start (DecodeHintSpec VwU32Spec StringOfSpec)
 open ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint (code)
 
 public section
@@ -26,7 +26,7 @@ variable [Host] {rt : Runtime} {S : Nat} {k Sf Ss Sv : Nat}
 /-- **`decode_hint`'s contract**, given `free`'s, `string_of`'s and `vec_with::<u32>`'s, each
 callee's stack within `decode_hint`'s less its frame. -/
 theorem decode_hint_spec (hp : Placed code k) (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf)
-    (hSf : Sf + frameSize ≤ S) (hstr : StringOfSpecQ rt Ss) (hSs : Ss + frameSize ≤ S)
+    (hSf : Sf + frameSize ≤ S) (hstr : StringOfSpec rt Ss) (hSs : Ss + frameSize ≤ S)
     (hvw : VwU32Spec rt Sv) (hSv : Sv + frameSize ≤ S) : DecodeHintSpec rt S :=
   decode_hint_spec_of hp hS fun _ _ _ _ hpre ↦
     arms_final hp hpre hS hfree (by omega) (arm4_final hp hpre hS hfree hSf hvw hSv)
