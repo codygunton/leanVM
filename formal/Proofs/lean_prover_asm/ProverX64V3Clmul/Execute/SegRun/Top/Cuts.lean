@@ -546,7 +546,8 @@ structure Fail [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
 
 /-- **`Tail` (4693, `.LBB485_756`)**: the dispatch is over, merged (EBP `1`, the objects holding
-the merged and finished state `w` with the segments' steps `es''` appended, `Again` next) or not
+the merged and finished state `w` with the placeholder table (`ObjsHeld`), the real one at
+`R + 1744` (`table`), with the segments' steps `es''` appended, `Again` next) or not
 (EBP `0`, `Ret` with `Ok(false)` next). -/
 structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
@@ -556,7 +557,7 @@ structure Tail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
   slots : ∃ it, HeadSlots c it st.data.dmem
   out : (reg st.data .rbp = 0 ∧ Failed c p n yp) ∨
     (reg st.data .rbp = 1 ∧ ∃ w es'', ProverAsm.Model.Segments.Dispatch (segMachine c.plan) p
-      (Pass.bs n c.threads) yp (some w) ∧ WalkMem.ObjsAt c.K st.data.dmem c.ma c.ra c.la w
+      (Pass.bs n c.threads) yp (some w) ∧ ObjsHeld c σ tb st.data.dmem w
         (c.es0 ++ es' ++ es'') bl)
   table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
   /-- The outputs' `Vec`'s capacity (at `192`) and buffer (at `24`), which the tail frees. -/

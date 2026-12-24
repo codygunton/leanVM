@@ -96,12 +96,8 @@ def headW : List Write :=
     ⟨0, 72, 8, .var 44⟩, ⟨0, 752, 8, .lit 0⟩, ⟨0, 992, 8, .lit 36028797018963966⟩,
     ⟨0, 440, 8, .label anon331⟩]
 
-/-- The plan's header's words. -/
-def planW : List Write :=
-  [⟨2, 8, 8, .var 40⟩, ⟨2, 16, 8, .var 41⟩, ⟨2, 32, 8, .var 43⟩, ⟨2, 40, 8, .var 42⟩]
-
 /-- The words every cut keeps. -/
-def baseW : List Write := frameWords ++ headW ++ planW ++ labWords
+def baseW : List Write := frameWords ++ headW ++ labWords
 
 /-- The frame's 16-byte spills (`vmovdqa`): body offsets `128`, `480`, `896`, `912`, `1744` are
 multiples of 16 (the base is `8` modulo `16`). -/
