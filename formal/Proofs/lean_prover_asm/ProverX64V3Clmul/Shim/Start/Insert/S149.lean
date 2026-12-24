@@ -31,7 +31,9 @@ variable [Host] {k : Nat} {c : Ctx}
 theorem load1 {env : Env} {b : UInt8} (h : env.mem0.get? (env.base 5) = some b) :
     env.load 5 0 1 = BitVec.ofNat 64 b.toNat := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
-  simp [ProverAsm.Runtime.wordOf, h]
+  unfold ProverAsm.Runtime.wordOf
+  simp only [List.range_one, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+    BitVec.add_zero, h, Option.getD_some, Nat.pow_zero, Nat.mul_one, Nat.add_zero]
 
 /-- The slot's control byte, zero-extended (`movzbl`). -/
 theorem eval_b8 {env : Env} {b : UInt8} (h : env.mem0.get? (env.base 5) = some b) :
@@ -51,7 +53,6 @@ theorem eval_zS {env : Env} {b : UInt8} (h : env.mem0.get? (env.base 5) = some b
   rw [BinOp.apply, low_ext, BitVec.and_self, BitVec.msb_eq_decide, toNat_low, eval_b8 h]
   simp only [Width.bits]
   rw [Nat.mod_eq_of_lt hb]
-  rfl
 
 /-- The slot's byte, read off the frame. -/
 theorem Facts.slotByte (he : Facts c) {env : Env} (hs : SameOutside c.m0.dmem env.mem0 (FrW c))
@@ -82,7 +83,7 @@ theorem alSlot {B : Cut2} (hal : B.aliases = [(slotA, 5, 0)]) (hrs : B.rs[5]? = 
   show BinOp.apply .add .W64 (g' 20) (g' 25) = (B.envAt k g' d).base 5 + BitVec.ofInt 64 0
   rw [envAt_base hrs, h]
   simp only [BinOp.apply, low_W64, ext_W64]
-  rfl
+  rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
 
 /-! ## The steps -/
 
@@ -98,11 +99,11 @@ theorem step149 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   have hb5 : env.base 5 = c.ctrl + g 25 := by rw [baseSlot hA rfl, h20]
   have hbyte := he.slotByte hs hb5 hle
   have hb34 : g 34 = g 20 + g 25 := by
-    rw [← envAt_base (k := k) (d := st.data) (A := c149) (r := 5) (x := 34) (n := 1) rfl]
+    rw [← envAt_base (k := k) (g := g) (d := st.data) (A := c149) (r := 5) (x := 34) (n := 1) rfl]
     exact baseSlot hA rfl
   have hwinA : ∀ r b n, 5 ≤ r → (c149.regions g)[r]? = some (b, n) → InBlk c b n :=
     win_one rfl (by
-      rw [← envAt_base (k := k) (d := st.data) (A := c149) (r := 5) (x := 34) (n := 1) rfl, hb5]
+      rw [← envAt_base (k := k) (g := g) (d := st.data) (A := c149) (r := 5) (x := 34) (n := 1) rfl, hb5]
       exact he.win_slot hle)
   refine At2.walk hp hA w149_eq ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -174,9 +175,10 @@ theorem step198 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   have hs : SameOutside c.m0.dmem env.mem0 (FrW c) := hso
   have hb5 : env.base 5 = c.ctrl + BitVec.ofNat 64 0 := by
     have := hA.m.aliases _ _ _ (show c198.S.aliases.lookup (v 20) = some (5, 0) from rfl)
-    rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at this
     rw [← this]
-    exact (BitVec.add_zero _).symm.trans (by rw [h20]; rfl)
+    show g 20 + BitVec.ofInt 64 0 = c.ctrl + BitVec.ofNat 64 0
+    rw [h20]
+    rfl
   obtain ⟨h16, j0, hfs0, hfis⟩ := he.rep.fixup_full hsl hfull
   obtain ⟨hj0le, -, -⟩ := he.rep.findInsertSlot_spec hfis
   set X := ((movmskB 16 grpL).eval env).toNat with hXd
@@ -190,8 +192,8 @@ theorem step198 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
   have hXne : X ≠ 0 := fun h0 ↦ by
     obtain ⟨hj16, hsp⟩ := firstSpecial_some hfs0
     have := hX j0
-    rw [h0, Nat.zero_testBit] at this
-    simp [hj16, hsp] at this
+    rw [h0, Nat.zero_testBit, decide_eq_true hj16, decide_eq_true hsp] at this
+    exact absurd this (by decide)
   have hctz : (BitVec.ofNat 32 X).ctz.toNat = j0 := by
     have := firstSpecial_of_mask hX hXlt hXne
     rw [hfs0] at this
@@ -239,7 +241,7 @@ theorem step202 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
       Nat.mod_eq_of_lt (Nat.lt_trans (UInt8.toNat_lt _) (by decide))]
   have hsame := same_of_nil hm hA.wf (edgeOk2_writes ok202)
   have hb34 : g 34 = g 20 + g 25 := by
-    rw [← envAt_base (k := k) (d := st.data) (A := c202) (r := 5) (x := 34) (n := 1) rfl]
+    rw [← envAt_base (k := k) (g := g) (d := st.data) (A := c202) (r := 5) (x := 34) (n := 1) rfl]
     exact baseSlot hA rfl
   refine .done _ (.inr ⟨7, g', ?_, by simp only [μ]; omega⟩)
   refine At2.edge' he cutOk202 cutOk153 rfl hA hm hpc ok202 rfl hg'.symm (fun q hq ↦ by cases hq)
