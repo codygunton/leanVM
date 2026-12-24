@@ -382,11 +382,18 @@ structure Frames where
   finish : Nat
 
 /-- **The x86-64 contracts of the Merkle builder**, on any host placing the pinned functions (`placed`) and under
-the runtime's contracts (and, for `new`, `keccak_f`'s), with the tier's batch width `lanes`. -/
+the runtime's contracts (and, for `new`, `keccak_f`'s), with the tier's batch width `lanes`.
+
+`absorb` also takes `Once::call`'s contract at every budget, as the end statements' `RuntimeContracts` gives it.
+`Contracts` at one budget gives it at that budget only, and `absorb` calls `Once::call` with the stack of
+`OnceLock::initialize`'s closure above it (`absorb_spec`: `OnceCallSpec rt (So + 32)` with `calloc`'s budget `So`
+not less than `F.rt`). `OnceCallSpec` does not change with the budget in either direction: its budget is also the
+closure's stack. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (lanes : Nat) : Prop where
   new : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → ProverAsm.Statement.Keccak.KeccakFSpec →
     NewSpec rt F.new lanes
-  absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → AbsorbSpec rt F.absorb lanes
+  absorb : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → (∀ S, OnceCallSpec rt S) →
+    AbsorbSpec rt F.absorb lanes
   complete : ∀ [Host], placed → CompleteSpec F.complete lanes
   finish : ∀ [Host] rt tb cell off, placed → Contracts rt F.rt tb cell off → FinishSpec rt F.finish lanes
 
