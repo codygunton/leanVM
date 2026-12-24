@@ -45,6 +45,7 @@ structure Mid [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ σ1 : RtState) (tb :
   pushed : DPushed m0 st.data.dmem
   lookup : BytesAt st.data.dmem (addrOf lookupL) Field.Inv.spillBytes
   outOff : ∀ p, InRange (reg m0 .rdi) 32 p → ¬ TableMem (some h) p
+  hole : HoleKept m0 st.data
 
 end
 
@@ -232,7 +233,7 @@ theorem to_b1 (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
       DlogTableAt.of_agree htab hk01 fun p hp ↦ hs01 p (hTS p hp), fun _ ↦ rfl,
       fun b ↦ by simp [tableNew], fun b hb ↦ by simp [tableNew] at hb, hpu1,
       BytesAt.of_agree hlk0 fun i hi ↦ hs01 _ fun hin ↦ hcS _ (hlkC i (by
-        simpa [Field.Inv.spillBytes] using hi)) (hW01 _ hin), ?_⟩
+        simpa [Field.Inv.spillBytes] using hi)) (hW01 _ hin), ?_, holeKept_of_writes hrt hs01 hW01⟩
     · rw [inRange_num h40 (by omega)] at hp; rw [hsc]; omega
     · intro p hp ht
       obtain ⟨hTap, hbap⟩ := hofft (out, 32) (List.mem_singleton_self _)
@@ -317,7 +318,7 @@ theorem to_b1 (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     have hlab : Kraken.label! initL = Kraken.label! tableInitLabel := rfl
     rw [hlab] at hpc2
     refine Init.eventually_at hpc2 (Eventually.bind (hinit σ none st2.data hpre2) fun st3 h3 ↦ ?_)
-    rcases h3 with ⟨hpc3, hrsp3, hdf3, σ1, h, hrp, htab3, hstep3, hswap3, hhand3⟩ | hstop3
+    rcases h3 with ⟨hpc3, hrsp3, hdf3, σ1, h, hrp, htab3, hstep3, hswap3, hhand3, hhk23⟩ | hstop3
     swap
     · exact .done _ (hstop _ hstop3)
     have hsv23 := hrp.1
@@ -421,7 +422,8 @@ theorem to_b1 (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
         exact hnew _ (hown i hi) (by rw [hlk0 i (by simp [Field.Inv.spillBytes]; omega)]; rfl) ht
     refine cont st4 σ1 h ⟨by rw [hpc4, hp.label label_2_at, label_2_eq], ?_, ?_, ?_, ?_, ?_,
       hdf4.trans hdf3, hF, hd4 ▸ htab3, fun h ↦ by simp at h, hswap3, HandedAll.kept hhand03 (by rw [hd4]; exact fun _ h ↦ h),
-      hpu4, fun i hi ↦ ?_, ?_⟩
+      hpu4, fun i hi ↦ ?_, ?_, fun p hp hn ↦ by
+        rw [hd4]; exact ((holeKept_of_writes hrt hs02 hW02).trans hhk23) p hp hn⟩
     · show st4.data.regs.get64 .rsp = _
       rw [hm4.regs _ _ hrsp4]
       show stackBelow m0 48 + BitVec.ofInt 64 8 = E - 40#64

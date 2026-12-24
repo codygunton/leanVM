@@ -176,7 +176,8 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hmal : Mall
     (fun q hq ↦ .inl (hW1 q hq)) fun _ h ↦ h
   have cr1 : NCarry c c.σ0 [] st1.data := by
     refine ⟨hfr1, fun x hx ↦ ?_, fun j hj ↦ hso1 _ ?_, fun _ h ↦ absurd h List.not_mem_nil, C.disj0,
-      fun b ↦ by simp, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil⟩
+      fun b ↦ by simp, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil,
+      holeKept_of_writes C.rtpre hso1 fun q hq ↦ ExtendProof.scratchRet_of_scratch (hW1 q hq)⟩
     · have hx' : x.1 + 8 ≤ 1320 := by
         simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl <;> decide
@@ -197,7 +198,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hmal : Mall
   refine call_then hpc1 (hmal c.σ0) ⟨cr1.rtPre C ersp1, by rw [erdi1]; decide, hdf1.trans C.df0⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal
-  obtain ⟨hpost1, hres⟩ := hal
+  obtain ⟨hpost1, hres, hhk1⟩ := hal
   have hsv1 := hpost1.1.1
   have ersp2 : rspOf st2.data = c.base + 8#64 := by rw [hrsp2, ersp1]
   -- `b1`: `malloc`'s result.
@@ -221,7 +222,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hmal : Mall
     have cr3 : NCarry c σ1 [] st3.data := by
       have := cr1.call (P := []) (O := []) (N := []) (Q := []) C ersp1 hpost1 (fun _ h ↦ h.elim) rfl
         (fun _ h ↦ absurd h List.not_mem_nil) (fun b ↦ by rw [h0.2]; simp)
-        (.inl rfl) .nil (fun _ h ↦ absurd h List.not_mem_nil)
+        (.inl rfl) .nil (fun _ h ↦ absurd h List.not_mem_nil) hhk1
       exact this.write C (fun q h ↦ by rw [hd3]; exact h) (fun q _ ↦ by rw [hd3])
     refine run_blk hdk (b32_in_code.trans hp.1 (List.cons_ne_nil _ _)) q32.run (frEnv_wf C cr3 _)
       (fun _ _ ↦ rfl) hpc3 (frEnv_match ((er3 .rsp).trans ersp2) _)
@@ -245,6 +246,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hmal : Mall
         rw [List.mem_singleton] at hb; subst hb
         exact handed_mono hh1 fun _ h ↦ h.elim)
       (List.pairwise_singleton _ _) (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; show 0 < 8; decide)
+      hhk1
     simpa using this
   have cr3 : NCarry c σ1 [(p, 8)] st3.data := cr2.write C (fun q h ↦ by rw [hd3]; exact h)
     (fun q _ ↦ by rw [hd3])

@@ -10,8 +10,7 @@ the strides `g^(64 j)` up to `upto / 64`, each the last times the step `g^64` by
 product, and indexes each in `coarse` by `Index::insert`.
 
 **`extend_spec`**: it meets `ExtendSpec`, from `Index::insert`'s contract (`InsertSpec`) and
-`RawVec<F64>::grow_one`'s (`GrowOneSpecForH`, for now: `GrowOneSpecFor growOneLabel 8 8` with the
-hole left alone).
+`RawVec<F64>::grow_one`'s (`GrowOneSpecFor growOneLabel 8 8`).
 
 The proof (`Extend/`):
 
@@ -40,7 +39,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **The loop**: from its head, the return (or a stop). -/
 theorem loop (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertSpec c.rt c.Si)
-    (hgrow : GrowOneSpecForH c.rt c.S) (hU : c.U < 2 ^ 24) :
+    (hgrow : GrowOneSpecFor growOneLabel 8 8 c.rt c.S) (hU : c.U < 2 ^ 24) :
     ∀ n i st, c.U + 1 - (c.len0 + i) = n → Head k c i st → Eventually (step1 Host.exe) (Fin c) st := by
   intro n
   induction n with
@@ -78,7 +77,7 @@ variable [Host] {k : Nat}
 `insert` takes below the frame. -/
 theorem extend_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Si : Nat}
     (hSi : insertFrame ≤ Si) (hins : InsertSpec rt Si)
-    (hgrow : GrowOneSpecForH rt (Si + insertFrame)) :
+    (hgrow : GrowOneSpecFor growOneLabel 8 8 rt (Si + insertFrame)) :
     ExtendSpec rt (Si + insertFrame) := by
   intro σ h t m hpre
   let c : Call := ⟨rt, Si + insertFrame, Si, σ, h, t, m⟩

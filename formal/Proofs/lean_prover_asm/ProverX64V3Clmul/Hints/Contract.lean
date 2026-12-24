@@ -383,13 +383,6 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
     ConstsOff (h'.blocks t') ∧ Disjoint (h'.blocks t') ∧ HoleKept m m'
 
-/-- `RawVec<F64>::grow_one`'s contract with the hole left alone. TEMPORARY: deleted, and
-`extend_spec` pointed at `ProverAsm.Statement.RawVec.GrowOneSpecFor`, when lane A's
-`GrownPost` gains `HoleKept` (a-finishgrow-al), which discharges it. -/
-def GrowOneSpecForH [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h, SpecOrStop (Kraken.label! growOneLabel) (ProverAsm.Statement.RawVec.GrowOnePreFor 8 rt S σ h)
-    (fun m m' ↦ ProverAsm.Statement.RawVec.GrowOnePostFor 8 8 rt S σ h m m' ∧ HoleKept m m')
-
 /-- `GPow::extend(self, upto)` (RDI, RSI). -/
 def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, SpecOrStop (Kraken.label! gpowExtendLabel) (GPowPre rt (S + extendFrame) σ h t)

@@ -217,11 +217,11 @@ theorem scratch_sub (C : Ctx c) (hr : rspOf d = stackBelow c.m0 extendFrame) {q 
 of twice the capacity, at least 4. -/
 theorem grow (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0 extendFrame)
     (hrdi : reg d .rdi = c.a) {d' : MachineData}
-    (hpost : GrowOnePostFor 8 8 c.rt c.S σ ⟨h.cap, h.strides⟩ d d') (hhk : HoleKept d d') :
+    (hpost : GrowOnePostFor 8 8 c.rt c.S σ ⟨h.cap, h.strides⟩ d d') :
     ∃ σ' h', Carry c σ' h' t d' ∧ h'.cap.toNat = max (2 * h.cap.toNat) 4 ∧
       h'.index = h.index ∧ h'.coarse = h.coarse := by
   unfold GrowOnePostFor GrownPost at hpost
-  obtain ⟨σ', vh', hrt, hraw, hcap, -, -, hlive, hcopy, hl, hmv, hown, -, -⟩ := hpost
+  obtain ⟨σ', vh', hrt, hraw, hcap, -, -, hlive, hcopy, hl, hmv, hown, -, hhk, -⟩ := hpost
   simp only at hcap hcopy
   rw [hrdi] at hrt hraw hown
   have hc' : vh'.cap ≠ 0 := fun h0 ↦ by rw [h0] at hcap; simp at hcap; omega
