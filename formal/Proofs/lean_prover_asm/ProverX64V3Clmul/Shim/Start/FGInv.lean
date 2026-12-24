@@ -206,9 +206,9 @@ def PStreams (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     GCore c g d names prog byPc w []
 
 /-- A `String`'s bytes (`208(%rsp)` the capacity, `64(%rsp)` the buffer, `184(%rsp)` the length):
-`s`'s, capacity and length its byte count, below `2 ^ 63`. -/
+`s`'s, capacity and length its byte count, below `2 ^ 63`, the buffer not null. -/
 def NameStr (d : DataMem) (cap p len : Nat) (s : String) : Prop :=
-  cap = s.toUTF8.size ∧ len = s.toUTF8.size ∧ s.toUTF8.size < 2 ^ 63 ∧ (cap ≠ 0 → p ≠ 0) ∧
+  cap = s.toUTF8.size ∧ len = s.toUTF8.size ∧ s.toUTF8.size < 2 ^ 63 ∧ p ≠ 0 ∧
     BytesAt d (BitVec.ofNat 64 p) s.toUTF8.toList
 
 /-- **At `entry5`** (`.LBB19_111`, the head of a stream's loop): for some oracle prefix `o`, the

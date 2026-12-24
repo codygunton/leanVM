@@ -15,9 +15,10 @@ The walks between the cuts of `Shim/Start/GroupsCuts.lean` from `group` on (but 
 call's (`callOk2`, its arguments' registers), with its ghosts' substitution `σ…` written out. A
 walk's states reduce in the kernel only in the module that runs it, so every check on them is here.
 
-Four edges copy a `vec_with` result's 12 bytes at `28(%rsp)` with a 4-byte and an 8-byte move: the
+Five leaves copy a `vec_with` result's 12 bytes at `28(%rsp)` with a 4-byte and an 8-byte move: the
 `Vec`'s pointer and length then lie across writes no single word check reads. Their checks are at the
 cut without those two words (`dropW`); `Shim/Start/Copy12.lean` gives the words from the bytes.
+`vwE`'s call leaf's copy, read as the column's fields before `extend_trusted`, is `cpVwE1`'s.
 -/
 
 namespace ProverX64V3Clmul.Shim.Start
@@ -41,6 +42,7 @@ sym_walk wStreams := run code jt cutsFG streams.i streams.S
 sym_walk wName5 := run code jt cutsFG name5.i name5.S
 sym_walk wSo := run code jt cutsFG so.i so.S
 sym_walk wVwS := run code jt cutsFG vwS.i vwS.S
+sym_walk wSVec := run code jt cutsFG sVec.i sVec.S
 sym_walk wEntry5 := run code jt cutsFG entry5.i entry5.S
 sym_walk wVwE := run code jt cutsFG vwE.i vwE.S
 sym_walk wExt := run code jt cutsFG ext.i ext.S
@@ -65,15 +67,33 @@ def tailOp : Cut2 := dropW tail [256, 264]
 /-- `streams` without the witness's pointer and length (the copy at `vwOp`). -/
 def streamsOp : Cut2 := dropW streams [256, 264]
 
-/-- `entry5` without the stream's pointer and length (the copy at `vwS`). -/
-def entry5S : Cut2 := dropW entry5 [280, 288]
+/-- `sVec` without the stream's pointer and length (the copy at `vwS`). -/
+def sVecS : Cut2 := dropW sVec [280, 288]
 
 /-! The 12-byte copies' writes (`copyAt`, `Shim/Start/Copy12.lean`). -/
 
 theorem cpVw42 : copyAt wVw4.S2 344 70 71 = true := by decide +kernel
 theorem cpVwOp1 : copyAt wVwOp.S1 256 70 71 = true := by decide +kernel
 theorem cpVwOp2 : copyAt wVwOp.S2 256 70 71 = true := by decide +kernel
-theorem cpVwS2 : copyAt wVwS.S2 280 70 71 = true := by decide +kernel
+theorem cpVwS1 : copyAt wVwS.S1 280 70 71 = true := by decide +kernel
+theorem cpVwE1 : copyAt wVwE.S1 368 70 71 = true := by decide +kernel
+
+/-- `VwE`'s call leaf `S1` writes ghost `69`, the entry's capacity, at `352(%rsp)`. -/
+theorem cpVwE1c : ∀ i < 8, findWrite 0 (360 + i) wVwE.S1.mem = some (.var 69, i) := by
+  decide +kernel
+
+/-- The stream's element `(String, Vec<Vec<F192>>)` as a leaf copies it to `16(%rsp)`: byte `t` of
+the name's words (ghosts `89` to `91`) and the stream's (`95` to `97`), the middle word of the
+stream's moved as two halves. -/
+def elemPiece (t : Nat) : Sym × Nat :=
+  if t / 8 = 4 then
+    (if t % 8 < 4 then (.un (.bytes 0 4) .W64 (.var 96), t % 8)
+      else (.un (.bytes 4 4) .W64 (.var 96), t % 8 - 4))
+  else (.var ([89, 90, 91, 95, 96, 97].getD (t / 8) 0), t % 8)
+
+/-- `PushE`'s call leaf `S1` copies the stream's element to `16(%rsp)`. -/
+theorem cpPushE1 : ∀ t < 48, findWrite 0 (24 + t) wPushE.S1.mem = some (elemPiece t) := by
+  decide +kernel
 
 /-- `Group`'s leaf `S0` at `l91`. -/
 def σGroup0_l91 : List (Nat × Sym) := [(43, .var 43)]
@@ -195,11 +215,18 @@ theorem ckVwS0_err639 : edgeOk2 σVwS0_err639 vwS err639 6 wVwS.S0 [] = true ∧
     limOk vwS [] = true ∧ (vwS.dirty ++ []).all (covered σVwS0_err639 [] vwS err639) = true := by
   decide +kernel
 
-/-- `VwS`'s leaf `S2` at `entry5`. -/
-def σVwS2_entry5 : List (Nat × Sym) := [(87, .var 87), (92, .lit 0), (40, .var 40), (95, .var 69), (96, .var 70), (97, .var 71), (94, .var 38)]
+/-- `VwS`'s leaf `S1` at `sVec`. -/
+def σVwS1_sVec : List (Nat × Sym) := [(87, .var 87), (95, .var 69), (96, .var 70), (97, .var 71)]
 
-theorem ckVwS2_entry5 : edgeOk2 σVwS2_entry5 vwS entry5S 6 wVwS.S2 [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧
-    limOk vwS [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧ (vwS.dirty ++ [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)]).all (covered σVwS2_entry5 [] vwS entry5S) = true := by
+theorem ckVwS1_sVec : edgeOk2 σVwS1_sVec vwS sVecS 6 wVwS.S1 [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧
+    limOk vwS [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧ (vwS.dirty ++ [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)]).all (covered σVwS1_sVec [] vwS sVecS) = true := by
+  decide +kernel
+
+/-- `SVec`'s leaf `S1` at `entry5`. -/
+def σSVec1_entry5 : List (Nat × Sym) := [(87, .var 87), (92, .lit 0), (40, .var 40), (94, .var 38)]
+
+theorem ckSVec1_entry5 : edgeOk2 σSVec1_entry5 sVec entry5 6 wSVec.S1 [] = true ∧
+    limOk sVec [] = true ∧ (sVec.dirty ++ []).all (covered σSVec1_entry5 [] sVec entry5) = true := by
   decide +kernel
 
 /-- `Entry5`'s leaf `S0` at `dropS`. -/
@@ -318,13 +345,17 @@ theorem ckSo2_vwS : callOk2 σSo2_vwS [] [(0, 24, 69), (0, 32, 70), (0, 40, 71)]
     wSo.S2.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ wSo.S2.reg .rdi = some (.ptr 0 (24 : Nat)) ∧ wSo.S2.reg .rsi = some (.var 87) := by
   decide +kernel
 
-/-- `VwS`'s call leaf `S1`, back at `pushW5`. -/
-def σVwS1_pushW5 : List (Nat × Sym) := [(87, .var 87)]
+/-- `SVec`'s call leaf `S0`, back at `pushW5`. -/
+def σSVec0_pushW5 : List (Nat × Sym) := [(87, .var 87)]
 
-theorem ckVwS1_pushW5 : callOk2 σVwS1_pushW5 [] [(0, 248, 52), (0, 256, 53), (0, 264, 54)] vwS pushW5 6 wVwS.S1 [(0, 0, 8), (0, 40, 48), (0, 32, 40), (0, 24, 32), (0, 60, 64), (0, 56, 60), (0, 48, 56), (0, 64, 72), (0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] [(0, 248, 272)] [] = true ∧
-    limOk vwS [(0, 0, 8), (0, 40, 48), (0, 32, 40), (0, 24, 32), (0, 60, 64), (0, 56, 60), (0, 48, 56), (0, 64, 72), (0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧
-    (vwS.dirty ++ [(0, 0, 8), (0, 40, 48), (0, 32, 40), (0, 24, 32), (0, 60, 64), (0, 56, 60), (0, 48, 56), (0, 64, 72), (0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] ++ [(0, 248, 272)]).all (covered σVwS1_pushW5 (exOf [] [(0, 248, 52), (0, 256, 53), (0, 264, 54)]) vwS pushW5) = true ∧
-    wVwS.S1.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ wVwS.S1.reg .rdi = some (.ptr 0 (248 : Nat)) ∧ wVwS.S1.reg .rsi = some (.ptr 0 (24 : Nat)) := by
+theorem ckSVec0_pushW5 : callOk2 σSVec0_pushW5 [] [(0, 248, 52), (0, 256, 53), (0, 264, 54)] sVec pushW5 6 wSVec.S0 [(0, 0, 8), (0, 40, 48), (0, 32, 40), (0, 24, 32), (0, 60, 64), (0, 56, 60), (0, 48, 56), (0, 64, 72)] [(0, 248, 272)] [] = true ∧
+    limOk sVec [(0, 0, 8), (0, 40, 48), (0, 32, 40), (0, 24, 32), (0, 60, 64), (0, 56, 60), (0, 48, 56), (0, 64, 72)] = true ∧
+    (sVec.dirty ++ [(0, 0, 8), (0, 40, 48), (0, 32, 40), (0, 24, 32), (0, 60, 64), (0, 56, 60), (0, 48, 56), (0, 64, 72)] ++ [(0, 248, 272)]).all (covered σSVec0_pushW5 (exOf [] [(0, 248, 52), (0, 256, 53), (0, 264, 54)]) sVec pushW5) = true ∧
+    wSVec.S0.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ wSVec.S0.reg .rdi = some (.ptr 0 (248 : Nat)) ∧ wSVec.S0.reg .rsi = some (.ptr 0 (24 : Nat)) := by
+  decide +kernel
+
+/-- `SVec`'s call leaf `S0` copies the stream's element to `16(%rsp)`. -/
+theorem cpSVec0 : ∀ t < 48, findWrite 0 (24 + t) wSVec.S0.mem = some (elemPiece t) := by
   decide +kernel
 
 /-- `Entry5`'s call leaf `S1`, back at `vwE`. -/

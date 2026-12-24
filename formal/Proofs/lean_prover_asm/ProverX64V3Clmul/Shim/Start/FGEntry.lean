@@ -136,7 +136,7 @@ theorem entry5_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     hG'.wit⟩, fun h0 ↦ ?_, by rw [h97, h95]; omega⟩
   · rw [h97, hin, ← List.append_assoc (vecBlock 1 (g 89).toNat (g 90).toNat)]
     exact hG'.base
-  · have := hNS.2.2.2.1 h0
+  · have := hNS.2.2.2.1
     omega
 
 

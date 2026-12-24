@@ -17,6 +17,8 @@ loops' heads; here the cuts between them and the failures' cuts. A stream record
   name's `String`;
 - `PVwS` (469): the value counts there, the name saved (`208`, `64`, `184(%rsp)`), the stream's
   `vec_with`'s result (`69` to `71`);
+- `PSVec` (480): the stream's `Vec` copied to `264(%rsp)` (`95` to `97`), empty;
+- `SDone`: a stream done, before its `push_mut` (at `pushE` or `sVec`);
 - `PVwE` (492): an entry's value count `len` (R12, ghost `98`), the values there, its `vec_with`'s
   result;
 - `PExt` (509): the entry's values copied into its `Vec<F192>` at `352(%rsp)` (`69`, `70`, `99`);
@@ -133,6 +135,46 @@ def LE (c : SC) (o : List Bool) (names : List String) (prog : List Op)
 /-- The value counts of the `k`th stream from its `j`th. -/
 def lensOf (c : SC) (k ke j : Nat) : List Nat :=
   (c.A.entries.drop ke).take (c.A.streams[k]!).2 |>.drop j
+
+/-- **The stream's `Vec` copied** (480, `sVec`): `vwS`'s facts with its `vec_with` granted, the
+`Vec` at `264(%rsp)` (ghosts `95` to `97`) of capacity `n` and length `0`; `start` leading to the
+stream's loop on all its value counts. -/
+def PSVec (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (byPc : List (Nat × List RHint))
+    (w : List (String × List (List E))) (k ke kv : Nat),
+    LE c o names prog byPc w k ke [] (lensOf c k ke 0) kv ∧ SPos c g k ∧
+    (c.A.streams[k]!).1 < names.length ∧ (g 87).toNat = (c.A.streams[k]!).2 ∧
+    ke + (c.A.streams[k]!).2 ≤ c.A.entries.length ∧
+    (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
+    kv ≤ c.A.values.length ∧ (g 41).toNat = c.A.values.length - kv ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧
+    NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
+    (g 95).toNat = (c.A.streams[k]!).2 ∧ (g 97).toNat = 0 ∧ g 96 ≠ 0#64 ∧ (g 96).toNat % 8 = 0 ∧
+    24 * (c.A.streams[k]!).2 + 8 ≤ 2 ^ 63 ∧
+    GCore c g d names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat ++
+      vecBlock 24 (g 95).toNat (g 96).toNat)
+
+/-- **A stream done** (before its `push_mut`, from `pushE` or `sVec`): its entries `es`, one per
+value count, in its `Vec` at `264(%rsp)` (ghosts `95` to `97`, full); `start` leading to the
+streams' loop with the stream `(name, es)` pushed. -/
+def SDone (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∃ (o : List Bool) (names : List String) (prog : List Op) (byPc : List (Nat × List RHint))
+    (w : List (String × List (List E))) (k ke kv : Nat) (es : List (List E)),
+    LS c o names prog byPc (w ++ [(names[(c.A.streams[k]!).1]!, es)]) (k + 1)
+      (ke + (c.A.streams[k]!).2) kv ∧ w.length = k ∧ SPos c g k ∧
+    (c.A.streams[k]!).1 < names.length ∧ ke + (c.A.streams[k]!).2 ≤ c.A.entries.length ∧
+    es.length = (c.A.streams[k]!).2 ∧ (g 87).toNat = (c.A.streams[k]!).2 ∧
+    (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
+    (g 38).toNat = (areaPtr c.pE c.A.entries.length 8 + 8 * ke) % 2 ^ 64 ∧
+    kv ≤ c.A.values.length ∧ (g 41).toNat = c.A.values.length - kv ∧
+    (g 40).toNat = (areaPtr c.pV c.A.values.length 8 + 24 * kv) % 2 ^ 64 ∧
+    NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
+    (g 95).toNat = (c.A.streams[k]!).2 ∧ (g 97).toNat = (c.A.streams[k]!).2 ∧ g 96 ≠ 0#64 ∧
+    (g 96).toNat % 8 = 0 ∧ 24 * (c.A.streams[k]!).2 + 8 ≤ 2 ^ 63 ∧
+    VecBody d.dmem 24 8 (ColAt d.dmem) (g 95).toNat (g 96).toNat es ∧
+    GCore c g d names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat ++
+      innerBlocks d.dmem (g 96) 0 (g 97).toNat ++ vecBlock 24 (g 95).toNat (g 96).toNat)
 
 /-- **After an entry's `vec_with`** (492): `entry5`'s facts, the entry's value count `len` (R12,
 ghost `98`), the values there (`320(%rsp)`, ghost `41`, less them); `vec_with`'s result:

@@ -75,8 +75,6 @@ theorem streamVec_frame {cap : Nat} {p : BitVec 64} {es : List (List E)}
 
 end
 
-end
-
 
 section
 variable [Host] {c : SC}
@@ -325,8 +323,10 @@ theorem vwE_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     rw [e, ← List.append_assoc (vecBlock 1 (g 89).toNat (g 90).toNat)]
     simpa only [List.append_nil] using hG'.base
   · exact hG'.map.tableOk
-  · have := hNS.2.2.2.1 h0; omega
+  · have := hNS.2.2.2.1; omega
   · rw [h97, ← hes]; exact hbody.1
+
+end
 
 end
 

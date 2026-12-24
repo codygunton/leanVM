@@ -298,10 +298,10 @@ theorem name5_so (h : SHyp c) (hso : StringOfSpec c.rt c.S) {g : Nat → BitVec 
         have e : soNew c d2 = vecBlock 1 ((gC σName50_so [] soM (name5.envAt c.k g s.data) d2) 89).toNat ((gC σName50_so [] soM (name5.envAt c.k g s.data) d2) 90).toNat := by
           unfold soNew; rw [ite_eq_right (by rw [f0]; omega), g89, g90]
         refine .inr ⟨⟨by rw [g89, f0, hbsl, hname], by rw [g91, f2, hbsl, hname],
-          by rw [hname, ← hbsl]; exact hn63, fun hc0 ↦ ?_, ?_⟩,
+          by rw [hname, ← hbsl]; exact hn63, ?_, ?_⟩,
           hcore _ (by rw [← e]; simpa only [List.append_nil] using hb2)⟩
-        · rcases hcase with ⟨hn0, -⟩ | ⟨-, hq0, -⟩
-          · rw [g89, f0, hn0] at hc0; exact absurd rfl hc0
+        · rcases hcase with ⟨-, hq1, -⟩ | ⟨-, hq0, -⟩
+          · rw [g90, hq1]; decide
           · intro h0
             exact hq0 (by rw [← g90, h0]; rfl)
         · rw [hname, g90]

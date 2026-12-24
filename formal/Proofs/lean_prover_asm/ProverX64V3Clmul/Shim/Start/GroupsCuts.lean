@@ -117,6 +117,12 @@ def vwS : Cut2 :=
 /-- The stream's `Vec<Vec<F192>>` at `264(%rsp)`. -/
 def streamW (a b c : Nat) : List Write := [slotW 264 (.var a), slotW 272 (.var b), slotW 280 (.var c)]
 
+/-- **The stream's `Vec` copied** to `264(%rsp)` (480), before the test of its value counts'
+count: on none, the stream's `push_mut` (back at `535`). -/
+def sVec : Cut2 :=
+  mk 480 [(.rbx, .ptr 0 (slot 28)), (.r13, .var 87)] (gW ++ sW ++ nameW ++ streamW 95 96 97)
+    (ret := 535)
+
 /-- **The head of the entries' loop** (`.LBB19_111`, 484): RBP `8 j`, R14 the values left; the
 value count in region 6. -/
 def entry5 : Cut2 :=
@@ -169,7 +175,7 @@ def freeName : Cut2 :=
 
 /-- The cuts of the walks (`Shim/Start/FGChecks.lean` runs them). -/
 def cutsFG : List Nat :=
-  [341, 350, 365, 383, 390, 403, 412, 415, 418, 426, 443, 448, 456, 469, 484, 492, 509, 512, 535,
+  [341, 350, 365, 383, 390, 403, 412, 415, 418, 426, 443, 448, 456, 469, 480, 484, 492, 509, 512, 535,
     543, 568, 570, 636, 639, 642, 645, 744]
 
 

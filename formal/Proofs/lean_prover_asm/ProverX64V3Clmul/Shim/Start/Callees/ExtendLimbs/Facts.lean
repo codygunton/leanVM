@@ -79,17 +79,18 @@ def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8
   let v := reg m .rdi; let cap := fieldOf m.dmem v 0
   let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1); let len := fieldOf m.dmem v 2
   Callees.FPre rt S σ [(.rdi, 24)] m ∧ BytesAt m.dmem (reg m .rsi) vs ∧
-    (reg m .rdx).toNat = (reg m .rsi).toNat + vs.length ∧ vs.length % 24 = 0 ∧
+    reg m .rdx = reg m .rsi + BitVec.ofNat 64 vs.length ∧ vs.length % 24 = 0 ∧
     len + vs.length / 24 ≤ cap ∧ 24 * cap < 2 ^ 63 ∧ (cap ≠ 0 → (ptr, 24 * cap) ∈ σ.live) ∧
-    Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24), stackRegion m S] ∧
-    NotOwned σ [(reg m .rsi, vs.length)] ∧ GotApart (reg m .rsi) vs.length
+    (vs.length ≠ 0 → Disjoint [(reg m .rsi, vs.length), (ptr, 24 * cap), (v, 24),
+      stackRegion m S]) ∧
+    NotOwned σ [(reg m .rsi, vs.length)]
 
 /-- What the precondition gives, in numbers. -/
 structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8)
     (m0 : MachineData) : Prop where
   fpre : FPre rt S σ [(.rdi, 24)] m0
   bytes : BytesAt m0.dmem (srcB m0) vs
-  rdx : (reg m0 .rdx).toNat = (srcB m0).toNat + vs.length
+  rdx : reg m0 .rdx = srcB m0 + BitVec.ofNat 64 vs.length
   mod : vs.length % 24 = 0
   room : lenN m0 + vs.length / 24 ≤ capN m0
   cap : 24 * capN m0 < 2 ^ 63
@@ -102,19 +103,18 @@ structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : Li
   aBV : Apart (ptrB m0) (24 * capN m0) (vecA m0) 24
   aBS : Apart (ptrB m0) (24 * capN m0) (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
   nown : NotOwned σ [(srcB m0, vs.length)]
-  got : GotApart (srcB m0) vs.length
   hS : 48 ≤ S
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {vs : List UInt8} {m0 : MachineData}
 
 theorem facts (h : Pre rt S σ vs m0) (hS : 48 ≤ S) : Facts rt S σ vs m0 := by
-  obtain ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, ⟨hnw, hpw⟩, hno, hgot⟩ := h
+  obtain ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, ⟨hnw, hpw⟩, hno⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     List.pairwise_cons, List.Pairwise.nil, and_true] at hnw hpw
   obtain ⟨⟨hSB, hSV, hSS⟩, ⟨hBV, hBS⟩, -, -⟩ := hpw
   exact ⟨hF, hby, hrdx, hmod, hroom, hcap, hlive, hnw.1, hnw.2.1, hSB, hSV, hSS, hBV, hBS, hno,
-    hgot, hS⟩
+    hS⟩
 
 namespace Facts
 variable (F : Facts rt S σ vs m0)

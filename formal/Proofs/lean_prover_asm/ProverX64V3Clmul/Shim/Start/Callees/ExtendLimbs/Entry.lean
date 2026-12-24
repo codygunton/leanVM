@@ -72,12 +72,8 @@ theorem envE_rsi : (envE k m0).vars 4 = srcB m0 := by
   rw [g0, entryG_low (by decide), fixedG_reg]
 
 /-- The source's end, `src + N`. -/
-theorem rdx_eq (F : Facts rt S σ vs m0) : reg m0 .rdx = srcB m0 + BitVec.ofNat 64 vs.length := by
-  have h := F.rdx
-  have hlt := (reg m0 .rdx).isLt
-  apply BitVec.eq_of_toNat_eq
-  rw [toNat_add_ofNat _ _ (by omega)]
-  exact h
+theorem rdx_eq (F : Facts rt S σ vs m0) : reg m0 .rdx = srcB m0 + BitVec.ofNat 64 vs.length :=
+  F.rdx
 
 /-- The source's length as the entry computes it, `RDX - RSI`. -/
 theorem sub_eval (F : Facts rt S σ vs m0) :
@@ -100,9 +96,17 @@ theorem nS_val (F : Facts rt S σ vs m0) : nS.eval (envE k m0) = BitVec.ofNat 64
 theorem nil_of_eq (F : Facts rt S σ vs m0) (h : (envE k m0).vars 4 = (envE k m0).vars 3) :
     vs.length = 0 := by
   have h3 := F.rdx
+  have hlt : vs.length < 2 ^ 63 := by have := F.room; have := F.cap; have := F.mod; omega
   rw [envE_rdx, envE_rsi] at h
   rw [← h] at h3
-  omega
+  have h0 : BitVec.ofNat 64 vs.length = 0#64 := by
+    have e : BitVec.ofNat 64 vs.length = srcB m0 + BitVec.ofNat 64 vs.length - srcB m0 := by
+      rw [BitVec.add_comm, BitVec.add_sub_cancel]
+    rw [← h3, BitVec.sub_self] at e
+    exact e
+  have := congrArg BitVec.toNat h0
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+  exact this
 
 /-- **`Com` at the entry**: nothing copied. -/
 theorem com0 (F : Facts rt S σ vs m0) : Com rt σ vs m0 0 m0 :=
