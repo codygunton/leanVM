@@ -15,7 +15,7 @@ unknown after the call (`withLanes`). The walks and their leaves' checks in one 
 namespace ProverX64V3Clmul.Shim.DecodeHint
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
-open ProverX64V3Clmul.Shim.Start (DecodeHintPre)
+open ProverX64V3Clmul.Shim.Start (DecodeHintPre StringOfSpec)
 open ProverX64V3Clmul.Shim.Callees (NoH objAddrs)
 open ProverX64V3Clmul.Shim.DecodeOp (toNat_trunc32)
 open ProverAsm.Model.Execute (RHint)
@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {names : List String} {
 
 /-- **`WitnessHeap`**: the name copied, words `3` to `5` below `2^32`. -/
 theorem arm7_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
-    (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hstr : StringOfSpecQ rt Ss)
+    (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hstr : StringOfSpec rt Ss)
     (hSs : Ss + frameSize ≤ S) (hK : w m0 1 = 7)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) NoH (arm 208) (ArmP rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
