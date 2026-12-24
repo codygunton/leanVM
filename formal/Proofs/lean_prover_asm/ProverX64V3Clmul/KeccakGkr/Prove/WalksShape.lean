@@ -52,67 +52,67 @@ end
 
 public section
 
-theorem e32 : edgeOkF 18 σ32 entryC c32 8 wEntry.S2 lim0 = true := by heavy_decide
-theorem e32_cov : (entryC.dirty ++ lim0).all (covered σ32 [] entryC c32) = true := by heavy_decide
+theorem e32 : edgeOkF 18 σ32 entryC c32 8 wEntry.S2 lim0 = true := by decide +kernel
+theorem e32_cov : (entryC.dirty ++ lim0).all (covered σ32 [] entryC c32) = true := by decide +kernel
 /-- The entry walk's leaves: RSP at the stops, the writes in the frame, AX `24` at the first
 division. -/
 theorem wEntry_ok :
     wEntry.S0.reg .rsp = some (.ptr 0 16) ∧ wEntry.S1.reg .rsp = some (.ptr 0 16) ∧
     wEntry.S3.reg .rsp = some (.ptr 0 16) ∧ writesWithin wEntry.S2 lim0 = true ∧
     isZ24 (regOf wEntry.S2 .rax) = true := by
-  heavy_decide
+  decide +kernel
 /-- The first division's edge: RAX its result (ghost `32`). -/
-theorem e33 : edgeOkF 18 [] c32 c33 8 (afterDivb c32.S 32) [] = true := by heavy_decide
-theorem e33_cov : (c32.dirty ++ []).all (covered [] [] c32 c33) = true := by heavy_decide
+theorem e33 : edgeOkF 18 [] c32 c33 8 (afterDivb c32.S 32) [] = true := by decide +kernel
+theorem e33_cov : (c32.dirty ++ []).all (covered [] [] c32 c33) = true := by decide +kernel
 /-- `w33`'s leaves: RSP at the stop, the writes in the frame, AX `24` at the second division. -/
 theorem w33_ok :
     w33.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w33.S1 lim0 = true ∧
     isZ24 (regOf w33.S1 .rax) = true := by
-  heavy_decide
+  decide +kernel
 /-- `w33`'s call of `sample_vec` (`depth` above `12`): RSP, `out`, the transcript, no
 challenge; the writes in the frame. -/
 theorem w33_call :
     w33.S2.reg .rsp = some (.ptr 0 8) ∧ w33.S2.reg .rdi = some (.ptr 0 488) ∧
     w33.S2.reg .rsi = some (.ptr 3 0) ∧ w33.S2.reg .rdx = some (.lit 0) ∧
     writesWithin w33.S2 lim0 = true := by
-  heavy_decide
+  decide +kernel
 /-- `w55`'s call of `sample_vec`: RSP, `out`, the transcript, `seg_log` challenges; the writes
 in the frame. -/
 theorem w55_call :
     w55.S0.reg .rsp = some (.ptr 0 8) ∧ w55.S0.reg .rdi = some (.ptr 0 488) ∧
     w55.S0.reg .rsi = some (.ptr 3 0) ∧ w55.S0.reg .rdx = some segS ∧
     writesWithin w55.S0 lim0 = true := by
-  heavy_decide
+  decide +kernel
 /-- The second division's edge: RAX its result (ghost `34`). -/
-theorem e55 : edgeOkF 18 [] c54 c55 8 (afterDivb c54.S 34) [] = true := by heavy_decide
-theorem e55_cov : (c54.dirty ++ []).all (covered [] [] c54 c55) = true := by heavy_decide
-theorem e54 : edgeOkF 18 σ54 c33 c54 8 w33.S1 lim0 = true := by heavy_decide
-theorem e54_cov : (c33.dirty ++ lim0).all (covered σ54 [] c33 c54) = true := by heavy_decide
-theorem e64a : callOk2 [] [] segRes c33 c64 8 w33.S2 lim0 segClim [] = true := by heavy_decide
+theorem e55 : edgeOkF 18 [] c54 c55 8 (afterDivb c54.S 34) [] = true := by decide +kernel
+theorem e55_cov : (c54.dirty ++ []).all (covered [] [] c54 c55) = true := by decide +kernel
+theorem e54 : edgeOkF 18 σ54 c33 c54 8 w33.S1 lim0 = true := by decide +kernel
+theorem e54_cov : (c33.dirty ++ lim0).all (covered σ54 [] c33 c54) = true := by decide +kernel
+theorem e64a : callOk2 [] [] segRes c33 c64 8 w33.S2 lim0 segClim [] = true := by decide +kernel
 theorem e64a_cov :
     (c33.dirty ++ lim0 ++ segClim).all (covered [] (exOf [] segRes) c33 c64) = true := by
-  heavy_decide
-theorem e64b : callOk2 [] [] segRes c55 c64 8 w55.S0 lim0 segClim [] = true := by heavy_decide
+  decide +kernel
+theorem e64b : callOk2 [] [] segRes c55 c64 8 w55.S0 lim0 segClim [] = true := by decide +kernel
 theorem e64b_cov :
     (c55.dirty ++ lim0 ++ segClim).all (covered [] (exOf [] segRes) c55 c64) = true := by
-  heavy_decide
-theorem e94 : callOk2 σ94 [(.rax, 38)] [] c64 c94 8 w64.S2 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e94 : callOk2 σ94 [(.rax, 38)] [] c64 c94 8 w64.S2 lim0 [cstk] [] = true := by decide +kernel
 theorem e94_cov :
     (c64.dirty ++ lim0 ++ [cstk]).all (covered σ94 (exOf [(.rax, 38)] []) c64 c94) = true := by
-  heavy_decide
+  decide +kernel
 /-- `w64`'s leaves: RSP at the stops, the point's `malloc` of `24 L` bytes. -/
 theorem w64_ok :
     w64.S0.reg .rsp = some (.ptr 0 16) ∧ w64.S3.reg .rsp = some (.ptr 0 16) ∧
     w64.S2.reg .rsp = some (.ptr 0 8) ∧ w64.S2.reg .rdi = some (times24 lenS) ∧
     writesWithin w64.S2 lim0 = true := by
-  heavy_decide
+  decide +kernel
 /-- `w94`'s stop leaf: RSP. -/
-theorem w94_ok : w94.S1.reg .rsp = some (.ptr 0 16) := by heavy_decide
+theorem w94_ok : w94.S1.reg .rsp = some (.ptr 0 16) := by decide +kernel
 /-- `w94`'s leaf at `104`: the writes in the frame. -/
-theorem w94_leaf0 : writesWithin w94.S0 lim0 = true := by heavy_decide
-theorem e104 : edgeOkF 18 [(39, .var 40)] c94 c104 8 w94.S0 lim0 = true := by heavy_decide
+theorem w94_leaf0 : writesWithin w94.S0 lim0 = true := by decide +kernel
+theorem e104 : edgeOkF 18 [(39, .var 40)] c94 c104 8 w94.S0 lim0 = true := by decide +kernel
 theorem e104_cov : (c94.dirty ++ lim0).all (covered [(39, .var 40)] [] c94 c104) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

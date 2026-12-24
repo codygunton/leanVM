@@ -48,19 +48,19 @@ public section
 
 theorem c1153_words : c1153.words.filter (fun w ↦
     !(decide (w ∈ c1018.words) && w.v.ghostOnly && w.v.ghostOff badS)) = nWords := by
-  heavy_decide
+  decide +kernel
 
 theorem c1153_where : c1153.words.all (fun w ↦ (w.r == 0 && decide (16 ≤ w.off) &&
     decide (w.off + w.n ≤ 2016) && (decide (w.off + w.n ≤ 312) || decide (320 ≤ w.off))) ||
     (decide (w.r ∈ [5, 6, 7]) && decide (w.off + w.n ≤ 8))) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem nWords_c1018 : (⟨0, 72, 8, nS⟩ : Write) ∈ c1018.words ∧
     (⟨0, 320, 8, nS⟩ : Write) ∈ c1018.words ∧
     (⟨0, 544, 8, .bin .shr .W64 nS (.lit 32)⟩ : Write) ∈ c1018.words := by
-  heavy_decide
+  decide +kernel
 
-theorem c1018_word16 : (⟨0, 16, 8, .var 105⟩ : Write) ∈ c1018.words := by heavy_decide
+theorem c1018_word16 : (⟨0, 16, 8, .var 105⟩ : Write) ∈ c1018.words := by decide +kernel
 
 end
 

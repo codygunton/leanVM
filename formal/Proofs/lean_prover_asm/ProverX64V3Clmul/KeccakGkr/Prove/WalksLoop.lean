@@ -56,40 +56,40 @@ public section
 /-- The stack arguments' region at `c2032`. -/
 @[expose] def σopen : List (Nat × Sym) := [(75, .ptr 0 (-32))]
 
-theorem e2002 : callOk2 [] [] [] c1992 c2002 8 w1992.S0 lim0 climPL [] = true := by heavy_decide
+theorem e2002 : callOk2 [] [] [] c1992 c2002 8 w1992.S0 lim0 climPL [] = true := by decide +kernel
 theorem e2002_cov : (c1992.dirty ++ lim0 ++ climPL).all
-    (covered [] (exOf [] []) c1992 c2002) = true := by heavy_decide
-theorem e2006a : edgeOkF 18 [] c2002 c2006 8 w2002.S0 [] = true := by heavy_decide
+    (covered [] (exOf [] []) c1992 c2002) = true := by decide +kernel
+theorem e2006a : edgeOkF 18 [] c2002 c2006 8 w2002.S0 [] = true := by decide +kernel
 theorem e2006a_cov : (c2002.dirty ++ []).all (covered [] [] c2002 c2006) = true := by
-  heavy_decide
-theorem e2006b : callOk2 [] [] [] c2002 c2006 8 w2002.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e2006b : callOk2 [] [] [] c2002 c2006 8 w2002.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e2006b_cov : (c2002.dirty ++ lim0 ++ [cstk]).all
-    (covered [] (exOf [] []) c2002 c2006) = true := by heavy_decide
-theorem e1984a : edgeOkF 18 [] c2006 c1984 8 w2006.S0 [] = true := by heavy_decide
+    (covered [] (exOf [] []) c2002 c2006) = true := by decide +kernel
+theorem e1984a : edgeOkF 18 [] c2006 c1984 8 w2006.S0 [] = true := by decide +kernel
 theorem e1984a_cov : (c2006.dirty ++ []).all (covered [] [] c2006 c1984) = true := by
-  heavy_decide
-theorem e2011 : callOk2 [] [] [] c2006 c2011 8 w2006.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e2011 : callOk2 [] [] [] c2006 c2011 8 w2006.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e2011_cov : (c2006.dirty ++ lim0 ++ [cstk]).all
-    (covered [] (exOf [] []) c2006 c2011) = true := by heavy_decide
-theorem e1984b : edgeOkF 18 [] c2011 c1984 8 w2011.S0 [] = true := by heavy_decide
+    (covered [] (exOf [] []) c2006 c2011) = true := by decide +kernel
+theorem e1984b : edgeOkF 18 [] c2011 c1984 8 w2011.S0 [] = true := by decide +kernel
 theorem e1984b_cov : (c2011.dirty ++ []).all (covered [] [] c2011 c1984) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1990 : callOk2 (σstep w1984.S0) [] resMC c1984 c1990 8 w1984.S0 lim0 climMC [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e1990_cov : (c1984.dirty ++ lim0 ++ climMC).all
-    (covered (σstep w1984.S0) (exOf [] resMC) c1984 c1990) = true := by heavy_decide
-theorem e2017b : callOk2 [] [] [] c1990 c2017 8 w1990.S1 lim0 [cstk] [] = true := by heavy_decide
+    (covered (σstep w1984.S0) (exOf [] resMC) c1984 c1990) = true := by decide +kernel
+theorem e2017b : callOk2 [] [] [] c1990 c2017 8 w1990.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e2017b_cov : (c1990.dirty ++ lim0 ++ [cstk]).all
-    (covered [] (exOf [] []) c1990 c2017) = true := by heavy_decide
-theorem e1992 : edgeOkF 18 [] c1990 c1992 8 w1990.S2 lim0 = true := by heavy_decide
+    (covered [] (exOf [] []) c1990 c2017) = true := by decide +kernel
+theorem e1992 : edgeOkF 18 [] c1990 c1992 8 w1990.S2 lim0 = true := by decide +kernel
 theorem e1992_cov : (c1990.dirty ++ lim0).all (covered [] [] c1990 c1992) = true := by
-  heavy_decide
-theorem e2020 : callOk2 [] [] [] c2017 c2020 8 w2017.S0 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e2020 : callOk2 [] [] [] c2017 c2020 8 w2017.S0 lim0 [cstk] [] = true := by decide +kernel
 theorem e2020_cov : (c2017.dirty ++ lim0 ++ [cstk]).all
-    (covered [] (exOf [] []) c2017 c2020) = true := by heavy_decide
-theorem e2032 : edgeOkF 18 σopen c2020 c2032 8 w2020.S0 lim0 = true := by heavy_decide
+    (covered [] (exOf [] []) c2017 c2020) = true := by decide +kernel
+theorem e2032 : edgeOkF 18 σopen c2020 c2032 8 w2020.S0 lim0 = true := by decide +kernel
 theorem e2032_cov : (c2020.dirty ++ lim0).all (covered σopen [] c2020 c2032) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 

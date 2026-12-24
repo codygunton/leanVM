@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
+import all ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailOpenStep
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 
@@ -39,9 +40,9 @@ end
 
 public section
 
-theorem mv_eq : movedOk w2020.S0.mem c2020.S.known 208 512 24 = true := by heavy_decide
-theorem mv_ai : movedOk w2020.S0.mem c2020.S.known 592 360 72 = true := by heavy_decide
-theorem ww2020 : writesWithin w2020.S0 limMove = true := by heavy_decide
+theorem mv_eq : movedOk w2020.S0.mem c2020.S.known 208 512 24 = true := by decide +kernel
+theorem mv_ai : movedOk w2020.S0.mem c2020.S.known 592 360 72 = true := by decide +kernel
+theorem ww2020 : writesWithin w2020.S0 limMove = true := by decide +kernel
 
 variable [Host] {k : Nat} {c : Call}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →

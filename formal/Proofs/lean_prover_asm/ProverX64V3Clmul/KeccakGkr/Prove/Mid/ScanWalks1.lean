@@ -50,7 +50,7 @@ end
 public section
 
 theorem w457_ok : w457s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w457s.S1 limMu = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `malloc(32)` at `S0` and `S5`; cuts at `S1` to `S4`. -/
 theorem w466_ok : w466s.S0.reg .rsp = some (.ptr 0 8) ∧ w466s.S0.reg .rdi = some (.lit 32) ∧
@@ -59,20 +59,20 @@ theorem w466_ok : w466s.S0.reg .rsp = some (.ptr 0 8) ∧ w466s.S0.reg .rdi = so
     writesWithin w466s.S3 limMu = true ∧ writesWithin w466s.S4 limMu = true ∧
     w466s.S5.reg .rsp = some (.ptr 0 8) ∧ w466s.S5.reg .rdi = some (.lit 32) ∧
     writesWithin w466s.S5 lim0 = true ∧ writesWithin w466s.S5 limMu = true := by
-  heavy_decide
+  decide +kernel
 
 theorem w489_ok : w489s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w489s.S1 limMu = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The first slot's push writes the block (region `9`). -/
 theorem w491_ok : writesWithin w491s.S0 (limMu ++ [(9, 0, 32)]) = true ∧
     writesWithin w491s.S1 (limMu ++ [(9, 0, 32)]) = true ∧
     writesWithin w491s.S2 (limMu ++ [(9, 0, 32)]) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem w507_ok : w507s.S0.reg .rsp = some (.ptr 0 16) ∧ w507s.S1.reg .rsp = some (.ptr 0 16) ∧
     writesWithin w507s.S2 limMu = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The leaves `0` to `9` are the states `S0` to `S9`; leaves `10` to `12` are `S1` to `S3`.
 `realloc(105, 8 · growCap 106)` through the GOT at `S3`; stops at `S1`;
@@ -85,16 +85,16 @@ theorem w523_ok : writesWithin w523s.S0 limMu = true ∧ w523s.S1.reg .rsp = som
     writesWithin w523s.S4 limMu = true ∧ writesWithin w523s.S5 limMu = true ∧
     writesWithin w523s.S7 limMu = true ∧ writesWithin w523s.S8 limMu = true ∧
     writesWithin w523s.S9 limMu = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The push writes the entry (region `9`); `S2` contradicts the count's bound. -/
 theorem w584_ok : writesWithin w584s.S0 (limMu ++ [(9, 0, 8)]) = true ∧
     writesWithin w584s.S1 (limMu ++ [(9, 0, 8)]) = true ∧
     writesWithin w584s.S3 (limMu ++ [(9, 0, 8)]) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem w564_ok : writesWithin w564s.S0 limMu = true ∧ w564s.S1.reg .rsp = some (.ptr 0 16) := by
-  heavy_decide
+  decide +kernel
 
 /-- Phase `a`'s leaves' registers: the next slot (R14 `64 + 1`, RDX into it), table `0`'s count
 and buffer (R13, R14) to its groups, the inner loop's next offset (RSI `66 + 48`). -/
@@ -103,21 +103,21 @@ theorem w466_regs :
     w466s.S1.reg .rdx = some (.ptr 9 1576) ∧
     w466s.S2.reg .r13 = some (.var 67) ∧ w466s.S2.reg .r14 = some (.var 103) ∧
     w466s.S4.reg .rsi = some (.bin .add .W64 (.var 66) (.lit 48)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The first push's leaves: table `0`'s count and buffer (R13, R14), the next slot (R12, RCX). -/
 theorem w491_regs :
     w491s.S1.reg .r13 = some (.var 67) ∧ w491s.S1.reg .r14 = some (.var 103) ∧
     w491s.S2.reg .r12 = some (.bin .add .W64 (.var 64) (.lit 1)) ∧
     w491s.S2.reg .rcx = some (slotRcxB 54 64) := by
-  heavy_decide
+  decide +kernel
 
 /-- The first push writes the slot (ghost `64`) into the block (region `9`). -/
 theorem w491_push :
     (∀ t < 8, findWrite 9 (0 + t) w491s.S0.mem = some (.var 64, t)) ∧
     (∀ t < 8, findWrite 9 (0 + t) w491s.S1.mem = some (.var 64, t)) ∧
     (∀ t < 8, findWrite 9 (0 + t) w491s.S2.mem = some (.var 64, t)) := by
-  heavy_decide
+  decide +kernel
 
 /-- Phase `b`'s leaves' registers: the next slot (R12 `64 + 1`, RCX into it), table `0`'s count and
 buffer (R13, R14) to its groups, table `1`'s count and buffer (R15, R13) to its groups, the inner
@@ -128,7 +128,7 @@ theorem w523_regs :
     w523s.S5.reg .r13 = some (.var 67) ∧ w523s.S5.reg .r14 = some (.var 103) ∧
     w523s.S7.reg .r15 = some (.var 70) ∧ w523s.S7.reg .r13 = some (.var 105) ∧
     w523s.S8.reg .rdx = some (.bin .add .W64 (.var 66) (.lit 48)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The push's leaves' registers: the next slot (R12, RCX), the count after the push (R15
 `70 + 1`), table `0`'s count and buffer (R13, R14), table `1`'s buffer (R13). -/
@@ -140,116 +140,116 @@ theorem w584_regs :
     w584s.S1.reg .r15 = some (.bin .add .W64 (.var 70) (.lit 1)) ∧
     w584s.S3.reg .r15 = some (.bin .add .W64 (.var 70) (.lit 1)) ∧
     w584s.S3.reg .r13 = some (.var 105) := by
-  heavy_decide
+  decide +kernel
 
 /-- The push's leaves write the slot (ghost `64`) into the entry (region `9`). -/
 theorem w584_push :
     (∀ t < 8, findWrite 9 (0 + t) w584s.S0.mem = some (.var 64, t)) ∧
     (∀ t < 8, findWrite 9 (0 + t) w584s.S1.mem = some (.var 64, t)) ∧
     (∀ t < 8, findWrite 9 (0 + t) w584s.S3.mem = some (.var 64, t)) := by
-  heavy_decide
+  decide +kernel
 
 end
 
 public section
 
-theorem e457_466 : edgeOkF 18 [(66, .lit 0)] c457 c466 10 w457s.S1 (lim0) = true := by heavy_decide
+theorem e457_466 : edgeOkF 18 [(66, .lit 0)] c457 c466 10 w457s.S1 (lim0) = true := by decide +kernel
 theorem e457_466_cov : (c457.dirty ++ lim0).all (covered [(66, .lit 0)] [] c457 c466) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e466_489a : callOk2 [] [(.rax, 69)] [] c466 c489 9 w466s.S0 lim0 [cstk] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e466_489a_cov : (c466.dirty ++ lim0 ++ [cstk]).all
     (covered [] (exOf [(.rax, 69)] []) c466 c489) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e466_489b : callOk2 [] [(.rax, 69)] [] c466 c489 9 w466s.S5 lim0 [cstk] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e466_489b_cov : (c466.dirty ++ lim0 ++ [cstk]).all
     (covered [] (exOf [(.rax, 69)] []) c466 c489) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e466_457 : edgeOkF 18 (σnext1 w466s.S1) c466 c457 9 w466s.S1 (lim0) = true := by heavy_decide
+theorem e466_457 : edgeOkF 18 (σnext1 w466s.S1) c466 c457 9 w466s.S1 (lim0) = true := by decide +kernel
 theorem e466_457_cov : (c466.dirty ++ lim0).all (covered (σnext1 w466s.S1) [] c466 c457) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e466_616 : edgeOkF 18 (σ616b w466s.S2) c466 c616 8 w466s.S2 (lim0) = true := by heavy_decide
+theorem e466_616 : edgeOkF 18 (σ616b w466s.S2) c466 c616 8 w466s.S2 (lim0) = true := by decide +kernel
 theorem e466_616_cov : (c466.dirty ++ lim0).all (covered (σ616b w466s.S2) [] c466 c616) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e466_702 : edgeOkF 18 σ702b c466 c702 8 w466s.S3 (lim0) = true := by heavy_decide
+theorem e466_702 : edgeOkF 18 σ702b c466 c702 8 w466s.S3 (lim0) = true := by decide +kernel
 theorem e466_702_cov : (c466.dirty ++ lim0).all (covered σ702b [] c466 c702) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e466_466 : edgeOkF 18 (σj w466s.S4 .rsi) c466 c466 10 w466s.S4 (lim0) = true := by heavy_decide
+theorem e466_466 : edgeOkF 18 (σj w466s.S4 .rsi) c466 c466 10 w466s.S4 (lim0) = true := by decide +kernel
 theorem e466_466_cov : (c466.dirty ++ lim0).all (covered (σj w466s.S4 .rsi) [] c466 c466) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e489_491 : edgeOkF 18 [] c489 c491 9 w489s.S1 (lim0) = true := by heavy_decide
+theorem e489_491 : edgeOkF 18 [] c489 c491 9 w489s.S1 (lim0) = true := by decide +kernel
 theorem e489_491_cov : (c489.dirty ++ lim0).all (covered [] [] c489 c491) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e491_684 : edgeOkF 18 σ684a c491 c684 8 w491s.S0 ((lim0 ++ [(9, 0, 32)])) = true := by heavy_decide
+theorem e491_684 : edgeOkF 18 σ684a c491 c684 8 w491s.S0 ((lim0 ++ [(9, 0, 32)])) = true := by decide +kernel
 theorem e491_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered σ684a [] c491 c684) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e491_616 : edgeOkF 18 (σ616c w491s.S1) c491 c616 8 w491s.S1 ((lim0 ++ [(9, 0, 32)])) = true := by heavy_decide
+theorem e491_616 : edgeOkF 18 (σ616c w491s.S1) c491 c616 8 w491s.S1 ((lim0 ++ [(9, 0, 32)])) = true := by decide +kernel
 theorem e491_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616c w491s.S1) [] c491 c616) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e491_507 : edgeOkF 18 (σslot0 w491s.S2 ++ ([(70, .lit 1), (105, .ptr 9 0), (106, .lit 4)] : List (Nat × Sym))) c491 c507 9 w491s.S2 ((lim0 ++ [(9, 0, 32)])) = true := by heavy_decide
+theorem e491_507 : edgeOkF 18 (σslot0 w491s.S2 ++ ([(70, .lit 1), (105, .ptr 9 0), (106, .lit 4)] : List (Nat × Sym))) c491 c507 9 w491s.S2 ((lim0 ++ [(9, 0, 32)])) = true := by decide +kernel
 theorem e491_507_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σslot0 w491s.S2 ++ ([(70, .lit 1), (105, .ptr 9 0), (106, .lit 4)] : List (Nat × Sym))) [] c491 c507) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e507_523 : edgeOkF 18 [(66, .lit 0)] c507 c523 10 w507s.S2 (lim0) = true := by heavy_decide
+theorem e507_523 : edgeOkF 18 [(66, .lit 0)] c507 c523 10 w507s.S2 (lim0) = true := by decide +kernel
 theorem e507_523_cov : (c507.dirty ++ lim0).all (covered [(66, .lit 0)] [] c507 c523) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e523_584a : edgeOkF 18 σpush1 c523 c584 9 w523s.S0 (lim0) = true := by heavy_decide
+theorem e523_584a : edgeOkF 18 σpush1 c523 c584 9 w523s.S0 (lim0) = true := by decide +kernel
 theorem e523_584a_cov : (c523.dirty ++ lim0).all (covered σpush1 [] c523 c584) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e523_584b : edgeOkF 18 σpush1 c523 c584 9 w523s.S9 (lim0) = true := by heavy_decide
+theorem e523_584b : edgeOkF 18 σpush1 c523 c584 9 w523s.S9 (lim0) = true := by decide +kernel
 theorem e523_584b_cov : (c523.dirty ++ lim0).all (covered σpush1 [] c523 c584) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem e523_564 : callOk2 (σcap w523s.S3) [(.rax, 77)] [] c523 c564 9 w523s.S3 lim0 [cstk] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e523_564_cov : (c523.dirty ++ lim0 ++ [cstk]).all
     (covered (σcap w523s.S3) (exOf [(.rax, 77)] []) c523 c564) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e523_507 : edgeOkF 18 (σslot0 w523s.S4) c523 c507 9 w523s.S4 (lim0) = true := by heavy_decide
+theorem e523_507 : edgeOkF 18 (σslot0 w523s.S4) c523 c507 9 w523s.S4 (lim0) = true := by decide +kernel
 theorem e523_507_cov : (c523.dirty ++ lim0).all (covered (σslot0 w523s.S4) [] c523 c507) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e523_616 : edgeOkF 18 (σ616d w523s.S5) c523 c616 8 w523s.S5 (lim0) = true := by heavy_decide
+theorem e523_616 : edgeOkF 18 (σ616d w523s.S5) c523 c616 8 w523s.S5 (lim0) = true := by decide +kernel
 theorem e523_616_cov : (c523.dirty ++ lim0).all (covered (σ616d w523s.S5) [] c523 c616) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e523_684 : edgeOkF 18 (σ684b w523s.S7) c523 c684 8 w523s.S7 (lim0) = true := by heavy_decide
+theorem e523_684 : edgeOkF 18 (σ684b w523s.S7) c523 c684 8 w523s.S7 (lim0) = true := by decide +kernel
 theorem e523_684_cov : (c523.dirty ++ lim0).all (covered (σ684b w523s.S7) [] c523 c684) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e523_523 : edgeOkF 18 (σj w523s.S8 .rdx) c523 c523 10 w523s.S8 (lim0) = true := by heavy_decide
+theorem e523_523 : edgeOkF 18 (σj w523s.S8 .rdx) c523 c523 10 w523s.S8 (lim0) = true := by decide +kernel
 theorem e523_523_cov : (c523.dirty ++ lim0).all (covered (σj w523s.S8 .rdx) [] c523 c523) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e584_507 : edgeOkF 18 (σslot0 w584s.S0 ++ [(70, regOf w584s.S0 .r15)]) c584 c507 9 w584s.S0 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
+theorem e584_507 : edgeOkF 18 (σslot0 w584s.S0 ++ [(70, regOf w584s.S0 .r15)]) c584 c507 9 w584s.S0 ((lim0 ++ [(9, 0, 8)])) = true := by decide +kernel
 theorem e584_507_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σslot0 w584s.S0 ++ [(70, regOf w584s.S0 .r15)]) [] c584 c507) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e584_616 : edgeOkF 18 (σ616d w584s.S1 ++ [(70, regOf w584s.S1 .r15)]) c584 c616 8 w584s.S1 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
+theorem e584_616 : edgeOkF 18 (σ616d w584s.S1 ++ [(70, regOf w584s.S1 .r15)]) c584 c616 8 w584s.S1 ((lim0 ++ [(9, 0, 8)])) = true := by decide +kernel
 theorem e584_616_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ616d w584s.S1 ++ [(70, regOf w584s.S1 .r15)]) [] c584 c616) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e584_684 : edgeOkF 18 (σ684b w584s.S3 ++ [(70, regOf w584s.S3 .r15)]) c584 c684 8 w584s.S3 ((lim0 ++ [(9, 0, 8)])) = true := by heavy_decide
+theorem e584_684 : edgeOkF 18 (σ684b w584s.S3 ++ [(70, regOf w584s.S3 .r15)]) c584 c684 8 w584s.S3 ((lim0 ++ [(9, 0, 8)])) = true := by decide +kernel
 theorem e584_684_cov : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all (covered (σ684b w584s.S3 ++ [(70, regOf w584s.S3 .r15)]) [] c584 c684) = true := by
-  heavy_decide
+  decide +kernel
 
-theorem e564_584 : edgeOkF 18 σ584 c564 c584 9 w564s.S0 (lim0) = true := by heavy_decide
+theorem e564_584 : edgeOkF 18 σ584 c564 c584 9 w564s.S0 (lim0) = true := by decide +kernel
 theorem e564_584_cov : (c564.dirty ++ lim0).all (covered σ584 [] c564 c584) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
