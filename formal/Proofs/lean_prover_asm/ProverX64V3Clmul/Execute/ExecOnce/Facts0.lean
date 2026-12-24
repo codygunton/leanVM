@@ -121,11 +121,11 @@ structure PR (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop where
   rt : ∃ σ' bl e, c.fr.RtNow σ' bl d ∧ P0Err c e ∧ ErrAtRes (c.res + 8#64) e d.dmem bl
 
 /-- **At the return** (`ret`): the runtime at some `σ'` with the function's blocks `bl`, the result
-as `Res` says. -/
-structure PRet (Res : MachineData → List Region → Prop) (c : Call) (_ : Nat → BitVec 64)
+as `Res` says of data memory. -/
+structure PRet (Res : DataMem → List Region → Prop) (c : Call) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop where
   df : d.df = false
-  rt : ∃ σ' bl, c.fr.RtNow σ' bl d ∧ Res d bl
+  rt : ∃ σ' bl, c.fr.RtNow σ' bl d ∧ Res d.dmem bl
 
 end
 

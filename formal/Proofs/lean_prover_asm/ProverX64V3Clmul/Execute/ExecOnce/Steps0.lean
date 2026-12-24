@@ -929,8 +929,8 @@ theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec
   all_goals (have hc := h.2.1; try simp only [CondsOk] at hc; trace_state; sorry)
 
 /-- **`errRet`'s step**: the return's cut, the result holding the error, which `Res` accepts. -/
-theorem errRet_step (hp : Placed code k) (he : Entry c) {Res : MachineData → List Region → Prop}
-    (hres : ∀ d bl e, P0Err c e → ErrOut c e d.dmem bl → Res d bl)
+theorem errRet_step (hp : Placed code k) (he : Entry c) {Res : DataMem → List Region → Prop}
+    (hres : ∀ d bl e, P0Err c e → ErrOut c e d bl → Res d bl)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errRet (PR c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c ret (PRet Res c) g' st') st := by
   refine At2.walk hp hA wErrRet ⟨trivial, trivial⟩
@@ -940,13 +940,36 @@ theorem errRet_step (hp : Placed code k) (he : Entry c) {Res : MachineData → L
 /-- **The return**: `ret` to the caller, RSP 8 above the entry's, the callee-saved registers kept,
 memory changed only in the frame, the result, the `Vec`, the heap and the outer memory, the facts of
 the return. -/
-theorem ret_step (hp : Placed code k) (he : Entry c) {Res : MachineData → List Region → Prop}
+theorem ret_step (hp : Placed code k) (he : Entry c) {Res : DataMem → List Region → Prop}
+    (hstab : ∀ d d' bl, SameOutside d d' (InRange c.fr.base (frameSize + 8)) → Res d bl → Res d' bl)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c ret (PRet Res c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ Saved c.m0 st'.data ∧
       SameOutside c.m0.dmem st'.data.dmem (fun q ↦ InLim (ret.envAt k g st.data) (ret.dirty ++ lim0) q ∨
         c.fr.Heapish q ∨ c.fr.Out q ∨ Unm c.m0 q) ∧ PRet Res c g st'.data) st := by
-  sorry
+  have hR : PRet Res c g st.data := hA.p
+  obtain ⟨σ', bl, hrt, hres⟩ := hR.rt
+  have hW : writesWithin wRet.S0 lim0 = true := by
+    have h := ok_ret
+    simp only [exitOk, Bool.and_eq_true] at h
+    exact h.2
+  refine At2.walk hp hA wRet ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hm : Match (ret.envAt k g st.data) wRet.S0 st'.data := hm
+  obtain ⟨h1, h2, h3, h4⟩ := At2.exit hA hm hpc ok_ret
+  have hfr : ∀ a, InLim (ret.envAt k g st.data) lim0 a → InRange c.fr.base (frameSize + 8) a := by
+    rintro a ⟨q, hq, b, sz, hb, q1, q2⟩
+    rw [lim0, List.mem_singleton] at hq
+    subst hq
+    rw [env_region0 (more := []) (List.append_nil _).symm, Option.some.injEq, Prod.mk.injEq,
+      (hA.fixed.base_eq.trans rfl : g 17 = c.fr.base)] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have hfn : NoWrap c.fr.base (frameSize + 8) := he.ok.frame_clean.1
+    rw [inRange_iff hfn]
+    dsimp only at q1 q2
+    exact ⟨q1, by omega⟩
+  exact .done _ ⟨h1, h2, h3, h4, hm.df.trans hR.df, σ', bl,
+    rtNow_leaf hA hrt hm hW (frame_writes he rfl hA hrt),
+    hstab _ _ bl ((hm.sameOutside_within hA.wf hW).mono hfr) hres⟩
 
 end
 
