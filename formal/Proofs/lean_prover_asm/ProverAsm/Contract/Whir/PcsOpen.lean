@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Contract.Whir.X64
-public import ProverX64V3Clmul.Shim.Contracts
 
 /-!
 # `lean_vm_core::pcs::open`'s contract
@@ -17,20 +16,15 @@ claim last (`[points, &[c.ood]].concat()`), drops `c.ood`, calls `open_batch_mix
 
 Every internal panic is unreachable under `PcsOpenPre` (decision 14(c)): the two assertions by
 `1 ≤ nLanes ≤ 64` with `q.len = nLanes · 2^(μ-6)`, `derive_config`'s error (and the closure
-`pcs::open::{closure#0}` that formats it) by `Whir.Admissible μ ρ` and the pinned table (a `decide
-+kernel` fact on the literal `queriesSlots`, kind (b)), the claims' capacity overflow by the claims'
-count. Only an allocation failure stops the run (`SpecOrAlloc`).
+`pcs::open::{closure#0}` that formats it) by `Whir.Admissible μ ρ` and the pinned table (a
+`decide +kernel` fact on the literal `queriesSlots` and `queriesSlices`, kind (b)), the claims'
+capacity overflow by the claims' count. Only an allocation failure stops the run (`SpecOrAlloc`).
 
 The post is `OpenPost`'s on the claims `rest ++ [.ood z v]`, the `Committed`'s point buffer freed as
 well, and the hole kept (`HoleKept`, decision 11). The model link (lane B, `pcsOpen C`):
 `C.openBatch μ ρ q (points ++ [ood]) ring` is the specification's `openingScript μ ρ q.toArray layout
 point slices (rest ++ [.ood z v])` beside `openingProgram`, with the `StackClaim`s read as
 `pointOf μ` of `rest`.
-
-`OpenSpecDraft` is `open_batch_mixed_whir_stacked`'s contract in the form lane A proposes for
-`OpenSpec` (docs/ai/prover-fv/drafts/whiropen-openspec.diff, pending lane B): `SpecOrAlloc`,
-`OpenPre` with the call's assertions (`OpenAsserts`), `OpenPost` with `HoleKept`. The proofs take it
-as a hypothesis until `OpenSpec` takes that form; then `OpenSpecDraft` is removed.
 -/
 
 @[expose] public section
@@ -40,23 +34,6 @@ namespace ProverAsm.Contract.Whir
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
-open ProverX64V3Clmul.Shim
-
-/-! ## `open_batch_mixed_whir_stacked`'s drafted contract -/
-
-/-- `open_batch_mixed_whir_stacked`'s assertions (`stack_open.rs`, lines 153 to 168) on its
-arguments: every point claim inside the stack, at most `maxStackedClaims` claims with the ring
-claim, the ring claim's block aligned to its size and inside the stack. -/
-def OpenAsserts (a : OpenArgs) : Prop :=
-  (∀ d ∈ a.rest, (pointOf a.μ d).offset + 2 ^ (pointOf a.μ d).lowPoint.length ≤ 2 ^ a.μ) ∧
-    a.rest.length + 1 ≤ maxStackedClaims ∧
-    ringBlock a.μ a.layout % 2 ^ a.point.length = 0 ∧ ringBlock a.μ a.layout + 2 ^ a.point.length ≤ 2 ^ a.μ
-
-/-- **`open_batch_mixed_whir_stacked`'s contract as drafted** (see the module's documentation). -/
-def OpenSpecDraft [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrAlloc (Kraken.label! openLabel)
-    (fun m ↦ OpenPre rt S σ T pool wp tb cell sc a m ∧ OpenAsserts a)
-    (fun m m' ↦ OpenPost rt S σ T pool wp cell tb sc a m m' ∧ HoleKept m m')
 
 /-! ## Labels and read-only data -/
 
@@ -106,41 +83,14 @@ def queriesSlices : List (Label × List Nat) := [
   (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.185", [57, 32, 23, 18, 15, 12]),
   (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.186", [57, 33, 23, 18, 15, 12])]
 
-/-- `WHIR_QUERIES`'s 60 entries in row order: each its array's label (literal, rule 34(b)). The
-lengths are the arrays'. -/
-def queriesSlots : List Label := [
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.152", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.153",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.154", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.154",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.155", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.155",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.156", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.156",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.157", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.157",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.158", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.159",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.160", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.160",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.161",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.162", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.163",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.163", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.163",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.164", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.164",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.165", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.165",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.167", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.168",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.169",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.170", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.171",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.172", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.172",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.173", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.174",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.174", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.174",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.176", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.176",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.177",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.178", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.178",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.179", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.179",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.180", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.180",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.181", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.181",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.182", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.182",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.182", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.183",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.184", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.185",
-  ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.186"]
+/-- `WHIR_QUERIES`'s 60 entries in row order: each the index of its array in `queriesSlices`. -/
+def queriesSlots : List Nat :=
+  [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 8, 9, 10, 11, 11, 11, 12, 12, 13, 13, 14, 14, 14, 14, 15, 16, 17,
+    18, 19, 20, 20, 21, 22, 22, 22, 23, 23, 23, 23, 24, 24, 25, 26, 26, 27, 27, 28, 28, 29, 29, 30, 30, 30,
+    31, 32, 33, 34]
+
+/-- Entry `k`'s array: its label and its counts. -/
+def querySlot (k : Nat) : Label × List Nat := queriesSlices.getD (queriesSlots.getD k 0) ("", [])
 
 /-- The arrays' bytes, as the tables `TablesAt` holds. -/
 def pcsOpenTables : List (Label × List UInt8) := queriesSlices.map fun s ↦ (s.1, wordsLE s.2)
@@ -148,10 +98,9 @@ def pcsOpenTables : List (Label × List UInt8) := queriesSlices.map fun s ↦ (s
 /-- **`WHIR_QUERIES` at its label**: entry `k` the address of its array and the array's length.
 The pointers are the host's relocations, so this is a fact about the image, as `VtablesAt`. -/
 def QueriesAt [Kraken.Labels] (d : DataMem) : Prop :=
-  ∀ k (h : k < queriesSlots.length),
-    WordAt d (off (addrOf queriesTableLabel) (16 * k)) 8 (addrOf queriesSlots[k]).toNat ∧
-      WordAt d (off (addrOf queriesTableLabel) (16 * k + 8)) 8
-        ((queriesSlices.lookup queriesSlots[k]).getD []).length
+  ∀ k < queriesSlots.length,
+    WordAt d (off (addrOf queriesTableLabel) (16 * k)) 8 (addrOf (querySlot k).1).toNat ∧
+      WordAt d (off (addrOf queriesTableLabel) (16 * k + 8)) 8 (querySlot k).2.length
 
 /-! ## The `Committed` -/
 
