@@ -337,6 +337,17 @@ def tlsSymOf (ld : Label) : Label := (ld.dropRight "@TLSLD".length).toString
 /-- The `@DTPOFF` operand of the thread-local of a `…@TLSLD` operand. -/
 def dtpoffLabelOf (ld : Label) : Label := tlsSymOf ld ++ "@DTPOFF"
 
+/-- The NTT's `SCRATCH` thread-local (`pcs`'s `ntt::scratch::with_scratch::SCRATCH`), whose `@DTPOFF`
+operand the code uses with the addends `0`, `8` and `32` (pinned assembly lines 247367-247368 and on). -/
+def scratchTlsSym : Label :=
+  "_RNvNCNKNvNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt7scratch12with_scratch7SCRATCH0023___RUST_STD_INTERNAL_VAL"
+
+/-- `SCRATCH`'s `…@TLSLD` operand, one of `tlsIndexSyms` (`scratchTlsIndexLabel_mem`, proved). -/
+def scratchTlsIndexLabel : Label := scratchTlsSym ++ "@TLSLD"
+
+/-- `SCRATCH`'s `@DTPOFF` operand: `dtpoffLabelOf scratchTlsIndexLabel` (`scratchDtpoffLabel_eq`, proved). -/
+def scratchDtpoffLabel : Label := scratchTlsSym ++ "@DTPOFF"
+
 /-- `n` rounded up to the alignment `a` (`a ≤ 1`: `n` itself), for the TLS segments lane A's check
 accepts. -/
 def tlsAlignUp (n a : Nat) : Nat := if a ≤ 1 then n else (n + a - 1) / a * a
@@ -345,13 +356,16 @@ def tlsAlignUp (n a : Nat) : Nat := if a ≤ 1 then n else (n + a - 1) / a * a
 value is `v`, in the TLS segment of size `memsz` and alignment `al`: negative, an `Int`. -/
 def tlsTpoff (v memsz al : Nat) : Int := (v : Int) - (tlsAlignUp memsz al : Int)
 
-/-- **The linked ELF's thread-local layout**, against the same image: its TLS segment exists, and each
-thread-local the code reaches (`tlsIndexSyms`) has its `@DTPOFF` label at its thread-pointer offset
-there, modulo `2 ^ 64`. -/
+/-- **The linked ELF's thread-local layout**, against the same image: its TLS segment exists, with its
+start aligned (`p_vaddr % p_align = 0`: lane A's check rejects a nonzero residue, for which the offset
+formula differs), and each thread-local the code reaches (`tlsIndexSyms`) has its `@DTPOFF` label
+RESOLVED by the host (`label?`, not `label!`'s default) at its thread-pointer offset there, modulo
+`2 ^ 64`. The addends the code adds to these labels (`+8`, `+32` for `SCRATCH`) are checked site by site
+by lane A against the same value. -/
 def LinkedTlsLayout [Kraken.Labels] (elfBytes : ByteArray) : Prop :=
-  ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧
+  ∃ va memsz al, x64TlsSegment elfBytes = some (va, memsz, al) ∧ (al ≤ 1 ∨ va % al = 0) ∧
     ∀ ld ∈ tlsIndexSyms, ∃ v, x64TlsSymValue elfBytes (tlsSymOf ld) = some v ∧
-      Kraken.label! (dtpoffLabelOf ld) = Int64.ofInt (tlsTpoff v memsz al)
+      Kraken.Labels.label? (dtpoffLabelOf ld) = some (Int64.ofInt (tlsTpoff v memsz al))
 
 /-- `SCRATCH`'s offset from the block's base `tb` on the linked host (`tb` the thread pointer): its
 thread-pointer offset modulo `2 ^ 64`, the `Nat` that `scratchCell tb off = tb + BitVec.ofNat 64 off`
@@ -359,7 +373,7 @@ adds. The end composition takes `RuntimeOk`'s `off` and the X64 fields' `scratch
 (the OFF TIE, owed); every use of `off` in the statements adds it modulo `2 ^ 64` (`scratchCell`). -/
 def linkedScratchOff (elfBytes : ByteArray) : Option Nat := do
   let (_, memsz, al) ← x64TlsSegment elfBytes
-  let v ← x64TlsSymValue elfBytes (tlsSymOf (tlsIndexSyms.getD 2 ""))
+  let v ← x64TlsSymValue elfBytes scratchTlsSym
   pure ((tlsTpoff v memsz al) % (2 ^ 64 : Int)).toNat
 
 

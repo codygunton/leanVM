@@ -45,6 +45,14 @@ theorem loaderBounds_slot {elfBytes : ByteArray} {bias : Nat} {loaded : Label �
   obtain ⟨-, s, hs, -⟩ := h.2 l hl
   simp [hs]
 
+/-- `SCRATCH`'s `…@TLSLD` operand is one of the thread-locals the code reaches. -/
+theorem scratchTlsIndexLabel_mem : scratchTlsIndexLabel ∈ tlsIndexSyms := by
+  simp [scratchTlsIndexLabel, scratchTlsSym, tlsIndexSyms]
+
+/-- `SCRATCH`'s `@DTPOFF` operand is the one `LinkedTlsLayout` binds for its `…@TLSLD` operand. -/
+theorem scratchDtpoffLabel_eq : dtpoffLabelOf scratchTlsIndexLabel = scratchDtpoffLabel := by
+  simp [dtpoffLabelOf, tlsSymOf, scratchTlsIndexLabel, scratchDtpoffLabel]
+
 /-- **Accepted sections are pairwise apart**: `flatSecsOk` checks each sorted section against the next; by
 transitivity every earlier section ends before every later one starts. On the linked host this gives the
 apartness of any two checked sections (GOT slots, statics, relocated tables, code) and of the further
