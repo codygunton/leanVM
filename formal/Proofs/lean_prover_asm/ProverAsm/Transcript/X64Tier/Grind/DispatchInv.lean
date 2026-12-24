@@ -36,7 +36,7 @@ theorem grindRead_mapped {data : BitVec 64} {e : GrindEnv} {tmpl : KeccakState} 
   have W0 : ∀ {a : BitVec 64} {k v i : Nat}, WordAt d a k v → i < k →
       (d.get? (a + BitVec.ofNat 64 i)).isSome := fun hw hi ↦ hw.1 _ hi
   have W8 : ∀ {a : BitVec 64} {o k v i : Nat}, WordAt d (a + BitVec.ofNat 64 o) k v → o ≤ i → i < o + k →
-      (d.get? (a + BitVec.ofNat 64 i)).isSome := fun hw h1 h2 ↦ by
+      (d.get? (a + BitVec.ofNat 64 i)).isSome := fun {a o k v i} hw h1 h2 ↦ by
     have := hw.1 (i - o) (by omega)
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show o + (i - o) = i by omega] at this
   have hl : (lanesBytes tmpl).length = 200 := by simp [lanesBytes, wordBytes]
@@ -97,9 +97,10 @@ theorem grind_inv_return {S T : Nat} {pred : Nat → Bool} {data : BitVec 64} {e
     have := grindRead_mapped hinv r hr _ hq
     rwa [e'] at this
   have hd := hinv.2.2.2.2.2.2 r hr
+  have hap : Apart e.best 8 r.1 r.2 := List.pairwise_pair.mp hd.2
   refine ⟨DrainInv.notRtFrame_of_off (hoff p hj)
       (fun hs ↦ hscr p (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)) hj) hm,
-    fun hw ↦ ProverAsm.Runtime.not_inRange_both (List.pairwise_pair.mp hd.2)
+    fun hw ↦ ProverAsm.Runtime.not_inRange_both hap
       (hd.1 _ (List.mem_cons_self ..)) (hd.1 _ (by simp)) hw hq, fun _ h ↦ h, id⟩
 
 end
