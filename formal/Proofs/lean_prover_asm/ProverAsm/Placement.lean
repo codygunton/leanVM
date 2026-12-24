@@ -862,10 +862,12 @@ theorem placed_of_FinishGrowCore : ∃ k, Placed ProverX64V3Clmul.Runtime.Finish
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 0) (by decide)
 theorem placed_of_FinishGrowFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 1) (by decide)
-theorem placed_of_ReserveCore : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveCore.code k :=
+theorem placed_of_Register : ∃ k, Placed ProverX64V3Clmul.Runtime.Register.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 2) (by decide)
-theorem placed_of_ReserveFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code k :=
+theorem placed_of_ReserveCore : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveCore.code k :=
   placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 3) (by decide)
+theorem placed_of_ReserveFiatShamir : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code k :=
+  placed_of_mem hP (d := runtimeFns) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) (i := 4) (by decide)
 
 end Runtime
 

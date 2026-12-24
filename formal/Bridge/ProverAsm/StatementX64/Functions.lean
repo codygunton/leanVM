@@ -394,6 +394,7 @@ public import Bridge.ProverX64V3Clmul.Code.Prove.VecVec
 public import Bridge.ProverX64V3Clmul.Code.Prove.VecWithU32
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveCore
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal
@@ -658,7 +659,7 @@ public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding5
 /-!
 # The functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 653 ingested functions of the pinned prover
+Written by `rustc_prover/ingest/placement.py`. `proverFunctions`: the 654 ingested functions of the pinned prover
 (`rustc_prover/ingest/prover-names.txt`), each as its entry label and its ingested code
 (`ProverX64V3Clmul.<Dir>.<Fn>.code`, from the assembly `rustc_prover/build.sh` writes), one list per code directory
 (`proverDirs`). `AllPlaced`: each of them is placed somewhere in the host's program (`Placed`: its code at an index,
@@ -1096,6 +1097,7 @@ def proveFns : List (String × Program) := [
 def runtimeFns : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.FinishGrowCore.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowCore.code),
     (ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code),
+    (ProverX64V3Clmul.Runtime.Register.entryLabel, ProverX64V3Clmul.Runtime.Register.code),
     (ProverX64V3Clmul.Runtime.ReserveCore.entryLabel, ProverX64V3Clmul.Runtime.ReserveCore.code),
     (ProverX64V3Clmul.Runtime.ReserveFiatShamir.entryLabel, ProverX64V3Clmul.Runtime.ReserveFiatShamir.code) ]
 
