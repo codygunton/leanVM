@@ -363,7 +363,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rw [hrdi3]
     exact hgotW (by decide) (by decide)
   refine posix_memalign_call hpm hpc3.1 hpre3 (hm3.df.trans hdf2)
-    ⟨5, by decide, by rw [hrsi3]; rfl⟩ hpmM hpmN hpmO hpmG
+    ⟨5, by decide, by rw [hrsi3]; rfl⟩ hpmM hpmN hpmO hpmG (by rw [hrdx3]; decide)
     fun s4 σ1 hpc4 hrsp4 hsv4 hdf4 hF4 hres ↦ ?_
   rw [hpc3.2, Nat.add_assoc, b36_next] at hpc4
   rw [hrsp3, BitVec.sub_add_cancel] at hrsp4
@@ -778,7 +778,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
           hrsp1] at hs
         omega
       · exact h
-  refine calloc_call hca hpc1.1 hpre1 (hm1.df.trans hdf) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
+  refine calloc_call hca hpc1.1 hpre1 (hm1.df.trans hdf) (by rw [hrdi1, hrsi1]; decide) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
   rw [hpc1.2, Nat.add_assoc, b40_next] at hpc2
   rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
   rw [hrdi1, hrsi1, show (3640#64 : BitVec 64).toNat * (1#64 : BitVec 64).toNat = 3640 from rfl]

@@ -273,7 +273,7 @@ abbrev Goal (S : Nat) (w : BitVec 64) (V : WitV) (m0 : MachineData) (st : Machin
       (blocksOf V (reg m0 .rsi).toNat (reg m0 .rdx).toNat i).toNat) ∧
     NoWrap (reg st.data .rax) (8 * Skip.blockWords) ∧
     (∀ i < 8 * Skip.blockWords, WitFp w V (reg st.data .rax + BitVec.ofNat 64 i)) ∧
-    NoEffectPost S m0 st.data ∧ st.data.df = false) ∨ AtStop st
+    NoEffectPost S m0 st.data ∧ Kept m0.dmem st.data.dmem ∧ st.data.df = false) ∨ AtStop st
 
 /-- **After the entry's push**, memory `d1`: RSP 8 below the entry's, the direction flag clear, RSI,
 RDX and the callee-saved registers the entry's. -/
@@ -369,7 +369,8 @@ theorem ret_at {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} {d1 : Dat
         subst he
         exact fun h ↦ h.2.2.2
   obtain ⟨hwords, hnw, hin⟩ := block_at hok hoff
-  refine .inl ⟨hpc, hrsp, fun i hi ↦ ?_, ?_, fun i hi ↦ ?_, ⟨fun p hp ↦ ?_, fun r hr ↦ ?_, ?_⟩, hdf⟩
+  refine .inl ⟨hpc, hrsp, fun i hi ↦ ?_, ?_, fun i hi ↦ ?_, ⟨fun p hp ↦ ?_, fun r hr ↦ ?_, ?_⟩,
+    by rw [hmem]; exact C.kept, hdf⟩
   · rw [hrax, hmem, hblk]
     exact hwords i hi
   · rw [hrax]; exact hnw

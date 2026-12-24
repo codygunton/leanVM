@@ -140,7 +140,7 @@ theorem wordsPoly_combW (acc : ℕ → Ymm) : wordsPoly 6 (combW acc) = accPoly 
   simp only [wordsPoly, accPoly, Finset.sum_range_succ, Finset.sum_range_zero, combW,
     toPoly_ymmSum]
   norm_num
-  simp only [toPoly_xor', toPoly_zero']
+  simp only [toPoly_xor']
   ring
 
 end
