@@ -157,7 +157,7 @@ theorem entry_at (he : Facts c) :
         (by rw [← hR]; exact h')⟩
   have hk : ∀ w ∈ poolW, ∀ i < w.n,
       c.m0.dmem.get? ((entry.envAt k (gE c) c.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
-        some (byteOf (w.v.eval (entry.envAt k (gE c) c.m0)) i) := by
+        some (NativeRustcX64.Sym.byteOf (w.v.eval (entry.envAt k (gE c) c.m0)) i) := by
     intro w hw i hi
     have hp := he.pool.1
     simp only [poolW, List.mem_cons, List.not_mem_nil, or_false] at hw

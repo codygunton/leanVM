@@ -119,7 +119,7 @@ theorem off96 {n : Nat} (hn : n < 2 ^ 32) :
 
 /-- The status `4` at a word's low half. -/
 theorem low32_four {d : DataMem} {a x : BitVec 64}
-    (hx : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i))
+    (hx : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf x i))
     (h4 : BytesAt d a [4, 0, 0, 0]) : x.toNat % 2 ^ 32 = 4 := by
   rw [← word_low32 hx, word_low32 (x := 4#64) fun i hi ↦ by
     rw [h4 i (by simpa using hi)]
@@ -620,7 +620,7 @@ theorem res_bytes {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8))
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 fsz c.Out H A P g s)
     (hw : ∀ k < 6, slotW (16 + 8 * k) (.var (125 + k)) ∈ A.S.known) :
     ∀ i < 48, s.data.dmem.get? (c.base + BitVec.ofNat 64 (24 + i)) =
-      some (byteOf (g (125 + i / 8)) (i % 8)) := by
+      some (NativeRustcX64.Sym.byteOf (g (125 + i / 8)) (i % 8)) := by
   intro i hi
   have hk := hA.m.known _ (hw (i / 8) (by omega)) (i % 8) (by simp only [slotW]; omega)
   have hb : (A.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 hA0 hA.fixed s.data _)
@@ -642,7 +642,7 @@ theorem wordOf_split (d : DataMem) (a : BitVec 64) (n m : Nat) :
 
 /-- The tag byte and the `u32` at `4` of a value of a ghost's bytes. -/
 theorem res_fields {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) :
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf x i)) :
     DecodeOp.byteAt d a 0 = x.toNat % 256 ∧ DecodeOp.u32At d a 4 = x.toNat / 2 ^ 32 := by
   refine ⟨?_, ?_⟩
   · unfold DecodeOp.byteAt
@@ -1003,7 +1003,7 @@ theorem x80_ops (h : SHyp c) {j : Nat} {ps : List Op} {op : Op} {g : Nat → Bit
         some (.bin .add .W64 (.var 35) (.lit 1), t) := by decide +kernel
     unfold memByte
     rw [hw160 i hi]
-    show some (byteOf (BinOp.apply .add .W64 (g 35) (BitVec.ofNat 64 1)) i) = _
+    show some (NativeRustcX64.Sym.byteOf (BinOp.apply .add .W64 (g 35) (BitVec.ofNat 64 1)) i) = _
     rw [h35]
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [← BitVec.ofNat_add]

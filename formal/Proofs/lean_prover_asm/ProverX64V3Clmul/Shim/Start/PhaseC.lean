@@ -246,14 +246,14 @@ def srcB : Sym → Nat → Option (Nat × Nat)
 
 /-- Two values whose low `t + 1` bytes agree have the same byte `t`. -/
 theorem byteOf_of_mod {x y : BitVec 64} {t : Nat}
-    (h : y.toNat % 2 ^ (8 * (t + 1)) = x.toNat % 2 ^ (8 * (t + 1))) : byteOf y t = byteOf x t := by
+    (h : y.toNat % 2 ^ (8 * (t + 1)) = x.toNat % 2 ^ (8 * (t + 1))) : NativeRustcX64.Sym.byteOf y t = NativeRustcX64.Sym.byteOf x t := by
   rw [byteOf_mod, byteOf_mod]
   have e : ∀ n : Nat, n / 2 ^ (8 * t) % 256 = n % 2 ^ (8 * (t + 1)) / 2 ^ (8 * t) := fun n ↦ by
     rw [show 8 * (t + 1) = 8 * t + 8 by omega, Nat.pow_add, Nat.mod_mul_right_div_self]
   rw [e, e, h]
 
 theorem srcB_sound [Kraken.Labels] (env : Env) :
-    ∀ (v : Sym) (t x i : Nat), srcB v t = some (x, i) → byteOf (v.eval env) t = byteOf (env.vars x) i
+    ∀ (v : Sym) (t x i : Nat), srcB v t = some (x, i) → NativeRustcX64.Sym.byteOf (v.eval env) t = NativeRustcX64.Sym.byteOf (env.vars x) i
   | .var y, t, x, i, h => by
     simp only [srcB] at h
     split at h
@@ -271,7 +271,7 @@ theorem srcB_sound [Kraken.Labels] (env : Env) :
     split at h
     · rename_i hc
       rw [← srcB_sound env v _ _ _ h]
-      show byteOf (ext w (low w (v.eval env))) t = _
+      show NativeRustcX64.Sym.byteOf (ext w (low w (v.eval env))) t = _
       refine byteOf_of_mod ?_
       rw [toNat_ext, toNat_low, bits_eq, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by omega))]
     · cases h
@@ -280,7 +280,7 @@ theorem srcB_sound [Kraken.Labels] (env : Env) :
     split at h
     · rename_i hc
       rw [← srcB_sound env v _ _ _ h]
-      show byteOf (ext w ((low w' (v.eval env)).zeroExtend w.bits)) t = _
+      show NativeRustcX64.Sym.byteOf (ext w ((low w' (v.eval env)).zeroExtend w.bits)) t = _
       refine byteOf_of_mod ?_
       have hlt : (v.eval env).toNat % 2 ^ (8 * w'.bytes) < 2 ^ (8 * w.bytes) :=
         Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.pow_le_pow_right (by decide) (by omega))
@@ -304,7 +304,7 @@ def copiedB (S : SState) (r o n x0 : Nat) : Bool :=
 theorem copiedB_spec [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n x0 : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hn : o + n ≤ sz) (h : copiedB S r o n x0 = true) {t : Nat} (ht : t < n) :
-    m.dmem.get? (b + BitVec.ofNat 64 (o + t)) = some (byteOf (env.vars (x0 + t / 8)) (t % 8)) := by
+    m.dmem.get? (b + BitVec.ofNat 64 (o + t)) = some (NativeRustcX64.Sym.byteOf (env.vars (x0 + t / 8)) (t % 8)) := by
   have hc := List.all_eq_true.mp h t (List.mem_range.mpr ht)
   rw [hm.mem r b sz hb (o + t) (by omega)]
   unfold memByte
@@ -386,8 +386,8 @@ def PVR (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- The `Vec<Op>`'s pointer and length (ghosts `34`, `35`) at `152(%rsp)` and `160(%rsp)`, byte by
 byte. -/
 def OpsPL (c : SC) (d : DataMem) (g : Nat → BitVec 64) : Prop :=
-  ∀ i < 8, d.get? (c.base + BitVec.ofNat 64 (slot 152 + i)) = some (byteOf (g 34) i) ∧
-    d.get? (c.base + BitVec.ofNat 64 (slot 160 + i)) = some (byteOf (g 35) i)
+  ∀ i < 8, d.get? (c.base + BitVec.ofNat 64 (slot 152 + i)) = some (NativeRustcX64.Sym.byteOf (g 34) i) ∧
+    d.get? (c.base + BitVec.ofNat 64 (slot 160 + i)) = some (NativeRustcX64.Sym.byteOf (g 35) i)
 
 /-- **The instructions' loop's facts** with the first `j` records decoded to `ps`: the names' and
 the instructions' buffers `start`'s, the names, the areas' ghosts, the `Vec`'s capacity the count

@@ -54,7 +54,7 @@ theorem ones_word : (BitVec.ofNat 64 18446744073709551615).toNat % 256 ^ 8 = 2 ^
 
 /-- A write's byte. -/
 theorem memByte_of [Kraken.Labels] {env : Env} {r j : Nat} {b : BitVec 64} {v : Sym} {t : Nat}
-    (h : findWrite r j memX = some (v, t)) : memByte env memX r b j = some (byteOf (v.eval env) t) := by
+    (h : findWrite r j memX = some (v, t)) : memByte env memX r b j = some (NativeRustcX64.Sym.byteOf (v.eval env) t) := by
   unfold memByte
   rw [h]
 
@@ -160,7 +160,7 @@ theorem left_bucket (he : Facts c) {env : Env} {d d' : DataMem} {i : Nat}
       c.m0.dmem.get? (c.val + BitVec.ofNat 64 o) := fun o ho ↦ by
     obtain ⟨X, t, hf, hXt, ht⟩ := fw6v ho
     rw [hw6 (8 + o) (by omega), memByte_of hf]
-    show some (byteOf (env.load 0 X 8) t) = _
+    show some (NativeRustcX64.Sym.byteOf (env.load 0 X 8) t) = _
     rw [byteOf_load ht le_rfl, hb0, hm0, hXt, hframe o ho]
     unfold valB
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (he.valM o ho)

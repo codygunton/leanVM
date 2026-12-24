@@ -115,7 +115,7 @@ end
 theorem byte_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40)) {o : Nat} (ho : o < 40) {v : Sym}
     {t : Nat} (hf : findWrite 1 o S.mem = some (v, t)) :
-    d.dmem.get? (b + BitVec.ofNat 64 o) = some (byteOf (v.eval env) t) := by
+    d.dmem.get? (b + BitVec.ofNat 64 o) = some (NativeRustcX64.Sym.byteOf (v.eval env) t) := by
   rw [hm.mem 1 b 40 hr o ho]
   unfold memByte
   rw [hf]
@@ -129,7 +129,7 @@ theorem u32_out [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm :
   refine (ProverAsm.Runtime.wordAt_of_digits (Nat.mod_lt _ (by decide)) fun i hi ↦ ?_).2
   rw [addr_add, byte_find hm hr (by omega) (hf i hi)]
   congr 1
-  unfold byteOf
+  unfold NativeRustcX64.Sym.byteOf
   apply UInt8.toNat.inj
   simp only [UInt8.toNat_ofNat']
   exact (digit_eq _ _ _ hi).symm

@@ -34,7 +34,7 @@ variable {c : Ctx}
 /-- **A word of a value's bytes**: the `n ≤ 8` bytes from `a` are `x`'s, so the word is `x`'s low
 `n` bytes. -/
 theorem wordAt_bytes {d : DataMem} {a x : BitVec 64} {n : Nat}
-    (h : ∀ j < n, d.get? (a + BitVec.ofNat 64 j) = some (byteOf x j)) :
+    (h : ∀ j < n, d.get? (a + BitVec.ofNat 64 j) = some (NativeRustcX64.Sym.byteOf x j)) :
     WordAt d a n (x.toNat % 256 ^ n) := by
   refine ⟨fun j hj ↦ by rw [h j hj]; rfl, ?_⟩
   unfold wordOf

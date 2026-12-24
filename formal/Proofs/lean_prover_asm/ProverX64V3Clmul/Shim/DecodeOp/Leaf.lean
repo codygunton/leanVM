@@ -237,7 +237,7 @@ omit [Host] in
 theorem byte_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {o : Nat} (ho : o < 48) {v : Sym}
     {t : Nat} (hf : findWrite 1 o S.mem = some (v, t)) :
-    d.dmem.get? (b + BitVec.ofNat 64 o) = some (byteOf (v.eval env) t) := by
+    d.dmem.get? (b + BitVec.ofNat 64 o) = some (NativeRustcX64.Sym.byteOf (v.eval env) t) := by
   rw [hm.mem 1 b 48 hr o ho]
   unfold memByte
   rw [hf]
@@ -246,7 +246,7 @@ omit [Host] in
 theorem byteAt_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {o : Nat} (ho : o < 48) {v : Sym}
     {t : Nat} (hf : findWrite 1 o S.mem = some (v, t)) :
-    byteAt d.dmem b o = (byteOf (v.eval env) t).toNat := by
+    byteAt d.dmem b o = (NativeRustcX64.Sym.byteOf (v.eval env) t).toNat := by
   unfold byteAt
   rw [byte_find hm hr ho hf]
   rfl
@@ -270,7 +270,7 @@ theorem u32_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm 
   refine (wordAt_of_digits (Nat.mod_lt _ (by decide)) fun i hi ↦ ?_).2
   rw [addr_add, byte_find hm hr (by omega) (hf i hi)]
   congr 1
-  unfold byteOf
+  unfold NativeRustcX64.Sym.byteOf
   apply UInt8.toNat.inj
   simp only [UInt8.toNat_ofNat']
   exact (digit_eq _ _ _ hi).symm
@@ -297,7 +297,7 @@ theorem err_post [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm 
   subst hr'
   refine ⟨?_, ?_⟩
   · rw [byteAt_find hm hr (by decide) hf0]
-    show (byteOf (BitVec.ofNat 64 255) 0).toNat = 255
+    show (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 255) 0).toNat = 255
     decide
   · rw [u32_find hm hr (by decide) hf4]
     show (BitVec.ofNat 64 1).toNat / 2 ^ (8 * 0) % 2 ^ 32 = 1
@@ -381,8 +381,8 @@ theorem toNat_merge8 [Kraken.Labels] (env : Env) (x : Sym) {t : Nat} (ht : t < 2
   show t % 2 ^ 64 % 2 ^ 8 % 2 ^ 64 % 256 = t
   omega
 
-theorem byteOf0 (x : BitVec 64) : (byteOf x 0).toNat = x.toNat % 256 := by
-  simp [byteOf, UInt8.toNat_ofNat']
+theorem byteOf0 (x : BitVec 64) : (NativeRustcX64.Sym.byteOf x 0).toNat = x.toNat % 256 := by
+  simp [NativeRustcX64.Sym.byteOf, UInt8.toNat_ofNat']
 
 /-- A word below `2 ^ 32` has no bit from `32` on. -/
 theorem getLsbD_of_lt32 {x : BitVec 64} (hx : x.toNat < 2 ^ 32) {j : Nat} (hj : 32 ≤ j) :

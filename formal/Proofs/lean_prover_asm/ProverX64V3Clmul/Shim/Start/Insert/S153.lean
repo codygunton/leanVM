@@ -27,11 +27,11 @@ variable [Host] {k : Nat} {c : Ctx}
 
 /-- `h2` of the hash, as the code truncates its top 7 bits to a byte. -/
 theorem byte_h2' {env : Env} (h26 : env.vars 26 = BitVec.ofNat 64 (c.hs / 2 ^ 57)) :
-    byteOf ((Sym.un .trunc .W8 (v 26)).eval env) 0 = h2 c.hs := by
+    NativeRustcX64.Sym.byteOf ((Sym.un .trunc .W8 (v 26)).eval env) 0 = h2 c.hs := by
   have hh := sipU32_lt c.k0 c.k1 c.key
   have h7 : c.hs / 2 ^ 57 < 2 ^ 7 := Nat.div_lt_of_lt_mul
     (Nat.lt_of_lt_of_le hh (by rw [← Nat.pow_add]))
-  show byteOf (UnOp.apply .trunc .W8 (env.vars 26)) 0 = _
+  show NativeRustcX64.Sym.byteOf (UnOp.apply .trunc .W8 (env.vars 26)) 0 = _
   apply UInt8.toNat.inj
   rw [byteOf_mod, UnOp.apply, toNat_ext, toNat_low, h26, h2, UInt8.toNat_ofNat', UInt8.toNat_ofNat',
     BitVec.toNat_ofNat]
@@ -138,7 +138,7 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
       exact this t ht
     unfold memByte
     rw [hf]
-    show some (byteOf (env.load 3 (8 * (t / 8)) 8) (t % 8)) = _
+    show some (NativeRustcX64.Sym.byteOf (env.load 3 (8 * (t / 8)) 8) (t % 8)) = _
     rw [byteOf_load (Nat.mod_lt _ (by decide)) le_rfl, hb3,
       show 8 * (t / 8) + t % 8 = t by omega, he.val_same hs ht]
     unfold valB
@@ -154,7 +154,7 @@ theorem step153 (hp : Placed code k) (he : Facts c) {g : Nat → BitVec 64} {st 
     rw [this]
     unfold memByte
     rw [hmem]
-    show some (byteOf ((Sym.un .trunc .W8 (v 26)).eval env) 0) = _
+    show some (NativeRustcX64.Sym.byteOf ((Sym.un .trunc .W8 (v 26)).eval env) 0) = _
     rw [byte_h2' (by rw [hv]; exact h26)]
   refine .done _ (.inr ⟨8, g', ?_, by simp only [μ]; omega⟩)
   refine At2.edge' he cutOk153 cutOk163 rfl hA hm hpc ok153 rfl hg'.symm ?_ hwinA ?_ ?_ ?_ ?_ ?_

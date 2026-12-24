@@ -43,7 +43,7 @@ theorem ghost_ne0 [Kraken.Labels] {env : Env} {j : Nat}
 
 /-- A word whose eight bytes are a value's. -/
 theorem word_bytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : wordOf d a 8 = x.toNat :=
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf x i)) : wordOf d a 8 = x.toNat :=
   (LibcWitness.wordAt_of_byteOf (d := d) (a := a) (x := x) fun i hi ↦ by
     simp only [List.length_map, List.length_range] at hi
     simp only [List.getElem_map, List.getElem_range]
@@ -51,7 +51,7 @@ theorem word_bytes {d : DataMem} {a x : BitVec 64}
 
 /-- A word whose low four bytes are a value's, modulo `2 ^ 32`. -/
 theorem word_low32 {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) :
+    (h : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf x i)) :
     wordOf d a 8 % 2 ^ 32 = x.toNat % 2 ^ 32 := by
   have h0 := h 0 (by decide); have h1 := h 1 (by decide)
   have h2 := h 2 (by decide); have h3 := h 3 (by decide)
@@ -62,7 +62,7 @@ theorem word_low32 {d : DataMem} {a x : BitVec 64}
   have b5 := UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 5)).getD 0)
   have b6 := UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 6)).getD 0)
   have b7 := UInt8.toNat_lt ((d.get? (a + BitVec.ofNat 64 7)).getD 0)
-  simp only [byteOf, UInt8.toNat_ofNat']
+  simp only [NativeRustcX64.Sym.byteOf, UInt8.toNat_ofNat']
   omega
 
 section

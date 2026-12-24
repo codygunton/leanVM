@@ -190,7 +190,7 @@ theorem eq0 (x : BitVec 64) :
 theorem m_got [Kraken.Labels] (ret : BitVec 64) {m : MachineData} {S0 : SState} {rest : List Blk} {r : Nat} (hm : Match (FE F m0 m rest ret) S0 m)
     (hgr : rest[r]? = some (gotAddr "free", 8))
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (FE F m0 m rest ret) (S0.withKnownBytes (r + 1) 0 8 (.label "free")) m :=
   hm.withKnownBytes fun j hj ↦ by
     simp only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ, hgr,

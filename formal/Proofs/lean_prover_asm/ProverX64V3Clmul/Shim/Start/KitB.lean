@@ -559,8 +559,8 @@ theorem cnd0n [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
 /-! ## A word in two halves -/
 
 theorem byteOf_trunc32 (x : BitVec 64) {t : Nat} (ht : t < 4) :
-    byteOf (BitVec.ofNat 64 (x.toNat % 2 ^ 32)) t = byteOf x t := by
-  unfold byteOf
+    NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 (x.toNat % 2 ^ 32)) t = NativeRustcX64.Sym.byteOf x t := by
+  unfold NativeRustcX64.Sym.byteOf
   have hlt : x.toNat % 2 ^ 32 < 2 ^ 64 := Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide)
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
   apply UInt8.toNat.inj
@@ -568,8 +568,8 @@ theorem byteOf_trunc32 (x : BitVec 64) {t : Nat} (ht : t < 4) :
   interval_cases t <;> simp only [Nat.mul_zero, Nat.mul_one, Nat.reducePow, Nat.reduceMul] <;> omega
 
 theorem byteOf_shr32 (x : BitVec 64) (t : Nat) :
-    byteOf (BitVec.ofNat 64 (x.toNat / 2 ^ 32)) t = byteOf x (t + 4) := by
-  unfold byteOf
+    NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 (x.toNat / 2 ^ 32)) t = NativeRustcX64.Sym.byteOf x (t + 4) := by
+  unfold NativeRustcX64.Sym.byteOf
   have hlt : x.toNat / 2 ^ 32 < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) x.isLt
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.div_div_eq_div_mul, ← Nat.pow_add]
   congr 3
@@ -600,10 +600,10 @@ theorem ev_shrw32 [Kraken.Labels] (env : Env) (v : Sym) :
 half's (the word shifted right by `32`, truncated) are the word's eight. -/
 theorem halves_bytes [Kraken.Labels] (env : Env) {d : DataMem} {a : BitVec 64} {v : Sym}
     (hlo : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) =
-      some (byteOf ((Sym.un .trunc .W32 v).eval env) i))
+      some (NativeRustcX64.Sym.byteOf ((Sym.un .trunc .W32 v).eval env) i))
     (hhi : ∀ i < 4, d.get? (a + BitVec.ofNat 64 (4 + i)) =
-      some (byteOf ((Sym.un .trunc .W32 (.bin .shr .W64 v (.lit 32))).eval env) i)) :
-    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (v.eval env) i) := by
+      some (NativeRustcX64.Sym.byteOf ((Sym.un .trunc .W32 (.bin .shr .W64 v (.lit 32))).eval env) i)) :
+    ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf (v.eval env) i) := by
   intro i hi
   by_cases h4 : i < 4
   · rw [hlo i h4, ev_trunc32, byteOf_trunc32 _ h4]
@@ -614,7 +614,7 @@ theorem halves_bytes [Kraken.Labels] (env : Env) {d : DataMem} {a : BitVec 64} {
 
 
 theorem wordBytes {d : DataMem} {a x : BitVec 64}
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf x i)) : wordOf d a 8 = x.toNat :=
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf x i)) : wordOf d a 8 = x.toNat :=
   (LibcWitness.wordAt_of_byteOf (d := d) (a := a) (x := x) fun i hi ↦ by
     simp only [List.length_map, List.length_range] at hi
     simp only [List.getElem_map, List.getElem_range]

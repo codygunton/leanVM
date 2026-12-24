@@ -440,7 +440,7 @@ theorem stepX43 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
   have hb0 : (x43.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
   have hbytes : ∀ i < 8, (x43.envAt c.k g s.data).mem0.get?
       ((x43.envAt c.k g s.data).base 0 + BitVec.ofNat 64 (slot 104 + i)) =
-        some (byteOf ((Sym.var 31).eval (x43.envAt c.k g s.data)) i) := by
+        some (NativeRustcX64.Sym.byteOf ((Sym.var 31).eval (x43.envAt c.k g s.data)) i) := by
     have hlo := hA.m.known ⟨0, slot 104, 4, .un .trunc .W32 (.var 31)⟩ (by decide +kernel)
     have hhi := hA.m.known ⟨0, slot 108, 4, .un .trunc .W32 (.bin .shr .W64 (.var 31) (.lit 32))⟩
       (by decide +kernel)

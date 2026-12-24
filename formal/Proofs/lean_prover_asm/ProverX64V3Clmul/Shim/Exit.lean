@@ -15,7 +15,7 @@ namespace ProverX64V3Clmul.Shim
 set_option linter.unusedSectionVars false
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
-open ProverAsm.Runtime hiding byteOf
+open ProverAsm.Runtime hiding NativeRustcX64.Sym.byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -88,12 +88,12 @@ end Geo
 
 /-- The 8 bytes of a word. -/
 theorem natAt_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 64)
-    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 v) i)) :
+    (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 v) i)) :
     NatAt (fun _ ↦ True) d a 8 v := by
   refine ⟨by simpa using hv, fun i hi ↦ ?_, fun _ _ ↦ trivial⟩
   simp only [leBytes, List.length_map, List.length_range] at hi
   rw [h i hi]
-  simp only [leBytes, List.getElem_map, List.getElem_range, byteOf, BitVec.toNat_ofNat,
+  simp only [leBytes, List.getElem_map, List.getElem_range, NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt hv]
   congr 1
   apply UInt8.toNat.inj
@@ -156,7 +156,7 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     (hm.sameOutside_within hA.wf hwl) p not_inLim_nil
   have hknown : ∀ w ∈ outW, ∀ i < w.n, st'.data.dmem.get?
       ((A.envAt c.k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
-      some (byteOf (w.v.eval (A.envAt c.k g st.data)) i) := fun w hw' i hi ↦ by
+      some (NativeRustcX64.Sym.byteOf (w.v.eval (A.envAt c.k g st.data)) i) := fun w hw' i hi ↦ by
     rw [hsame]
     exact hA.m.known w (hw w hw') i hi
   have hb2 : (A.envAt c.k g st.data).base 2 = c.outp :=
@@ -166,12 +166,12 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     · have := hknown ⟨2, 16, 8, .var 66⟩ (by simp [outW]) i hi
       rw [hb2, ← addr_add] at this
       rw [this]
-      show some (byteOf (g 66) i) = _
+      show some (NativeRustcX64.Sym.byteOf (g 66) i) = _
       rw [h66]
     · have := hknown ⟨2, 24, 8, .var 67⟩ (by simp [outW]) i hi
       rw [hb2, ← addr_add] at this
       rw [this]
-      show some (byteOf (g 67) i) = _
+      show some (NativeRustcX64.Sym.byteOf (g 67) i) = _
       rw [h67]
   refine .inl ⟨h1, h2, h3, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq

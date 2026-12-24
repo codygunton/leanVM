@@ -24,7 +24,7 @@ namespace ProverX64V3Clmul.Shim
 set_option linter.unusedSectionVars false
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
-open ProverAsm.Runtime hiding byteOf
+open ProverAsm.Runtime hiding NativeRustcX64.Sym.byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -53,7 +53,7 @@ structure GW (r : Run) (L F : Nat) (g : Nat → BitVec 64) : Prop where
   wptr : g 21 = BitVec.ofNat 64 r.wptr
   wlen : g 24 = BitVec.ofNat 64 r.wlen
   wcap : g 25 = BitVec.ofNat 64 r.wcap
-  prog : ∀ i < 216, r.pbytes.getD i 0 = byteOf (g (100 + i / 8)) (i % 8)
+  prog : ∀ i < 216, r.pbytes.getD i 0 = NativeRustcX64.Sym.byteOf (g (100 + i / 8)) (i % 8)
   len : g 66 = BitVec.ofNat 64 L
   fpc : g 67 = BitVec.ofNat 64 F
   lt : L < 2 ^ 64 ∧ F < 2 ^ 64
