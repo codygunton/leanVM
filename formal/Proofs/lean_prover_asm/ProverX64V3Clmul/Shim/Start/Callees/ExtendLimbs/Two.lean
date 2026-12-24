@@ -132,13 +132,8 @@ theorem two_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i0 j : Nat} {g 
     ⟨fun st1 ⟨hm, hc1, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc1, hpc⟩ ↦ ?_, trivial⟩
   · -- more pairs: `two` before pair `j + 1`
     have e := (hlast hc1.1).mp rfl
-    have hok : edgeOk2 [(28, .bin .add .W64 (.lit 48) (.var 28)),
-        (29, .bin .add .W64 (.lit 18446744073709551614) (.var 29)),
-        (22, .bin .add .W64 (.var 22) (.lit 48)), (23, .bin .add .W64 (.var 23) (.lit 48))]
-        two two 2 wTwo.S0 [(3, 0, 48)] = true := by
-      decide +kernel
-    have hx : ∀ t < 48, findWrite 3 t wTwo.S0.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
-      decide +kernel
+    have hok := twoTwoOk
+    have hx := twoTwoW
     refine .done _ (.inl ⟨_, into_two F hA hm hpc hok (fun a h ↦ loop_cov F hr hc (by decide) h)
       ⟨loop_copy F hA hr hc (by decide) hC hm (lim_of hok) hx (by omega), by omega,
         hpar, h21, h24, h25, h26, h27, ?_, ?_, ?_, ?_⟩⟩)
@@ -162,11 +157,8 @@ theorem two_step (F : Facts rt S σ vs m0) (hp : Placed code k) {i0 j : Nat} {g 
     have e : nOf vs = i0 + 2 * j + 2 := by
       by_contra hne
       exact Bool.false_ne_true ((hlast hc1.1).mpr hne)
-    have hok : edgeOk2 [(24, .bin .sub .W64 (.var 24)
-        (.bin .add .W64 (.lit 18446744073709551614) (.var 29)))] two fin 2 wTwo.S1 [(3, 0, 48)] = true := by
-      decide +kernel
-    have hx : ∀ t < 48, findWrite 3 t wTwo.S1.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
-      decide +kernel
+    have hok := twoFinOk
+    have hx := twoFinW
     refine .done _ (.inr ⟨_, into_fin F hA hm hpc hok (fun a h ↦ loop_cov F hr hc (by decide) h)
       ⟨loop_copy F hA hr hc (by decide) hC hm (lim_of hok) hx (by omega), ?_⟩⟩)
     show BinOp.apply .sub .W64 (g 24) ((Sym.bin .add .W64 (.lit 18446744073709551614) (.var 29)).eval _) = _

@@ -92,9 +92,6 @@ theorem entry_cov (F : Facts rt S σ vs m0) {a : BitVec 64} (h : InLim (envE k m
   cov_of (w := 0) F (by rw [envE_regions]; rfl) (fun b n hb ↦ by rw [envE_regions] at hb; cases hb)
     (by decide) h
 
-/-- The four-element loop's count `R` as the code computes it. -/
-abbrev RS : Sym := .bin .and .W64 (.lit mask4) nS
-
 end
 
 end

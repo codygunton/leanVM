@@ -267,9 +267,6 @@ theorem ofNat_neg_lit {k : Nat} (hk : k < 2 ^ 64) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_neg, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk]
 
-/-- The mask `andq $0x0ffffffffffffffc` of the four-element loop's count. -/
-abbrev mask4 : Nat := 1152921504606846972
-
 /-- **The four-element loop's count** `R = n & mask4`, for `8 ≤ n < 2^60`: at most `n`, a multiple
 of `4`, positive. -/
 theorem mask4_props {n : Nat} (h8 : 8 ≤ n) (hlt : n < 2 ^ 60) :

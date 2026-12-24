@@ -7,6 +7,8 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Prove.DecodeClosure7Map
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.DecodeClosure7Map
+public import ProverAsm.Bus.X64.LayoutTables.Extend.Start
+public meta import ProverAsm.Bus.X64.LayoutTables.Extend.Start
 
 /-!
 # `Vec<F192>::extend_trusted` over value triples: its cuts and walks
@@ -34,10 +36,17 @@ namespace ProverX64V3Clmul.Shim.Start.ExtendLimbs
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Shim.Callees
 open ProverX64V3Clmul.Prove.DecodeClosure7Map
+open ProverAsm.Bus.X64.LayoutTables.Extend (nS slotS)
 
 set_option Elab.async false
 
 @[expose] public section
+
+/-- The mask `andq $0x0ffffffffffffffc` of the four-element loop's count. -/
+abbrev mask4 : Nat := 1152921504606846972
+
+/-- The four-element loop's count `R` as the code computes it. -/
+abbrev RS : Sym := .bin .and .W64 (.lit mask4) nS
 
 /-- The cuts' directives. -/
 def cuts : List Nat := [35, 58, 80, 92]
@@ -121,6 +130,12 @@ sym_walk wFour := run code (jumpTable code) cuts four.i four.S
 sym_walk wFin := run code (jumpTable code) [] fin.i fin.S
 
 
+/-! ## The edges' checks
+
+Each leaf's edge (`edgeOk2`, `exitOk`) and the writes the copies read back (`findWrite`), checked here,
+in the walks' own module: their states are not exposed, and a kernel check of a walk's state from
+another module is costly (standing rule 14). The leaves are numbered as the walks list them. -/
+
 public section
 
 theorem l9 : label_9Offset = 35 := by decide +kernel
@@ -128,6 +143,103 @@ theorem l13 : label_13Offset = 58 := by decide +kernel
 theorem l7 : label_7Offset = 80 := by decide +kernel
 theorem l15 : label_15Offset = 92 := by decide +kernel
 theorem l16 : label_16Offset = 101 := by decide +kernel
+
+/-- The entry's leaf 1, no triples: into `fin`. -/
+theorem entryFinOk : edgeOk2 [(24, .load 1 16 8)] entry fin 2 wEntry.S1 [(0, 0, 48)] = true := by
+  decide +kernel
+
+/-- The entry's leaf 2, fewer than eight: into `one`. -/
+theorem entryOneOk : edgeOk2 [(20, .load 1 8 8), (21, nS), (24, .load 1 16 8), (25, .lit 0),
+    (22, elemAt (.var 4) (.lit 0)), (23, elemAt (.load 1 8 8) (.load 1 16 8))] entry one 2 wEntry.S2
+    [(0, 0, 48)] = true := by
+  decide +kernel
+
+/-- The entry's leaf 3, eight or more and the ranges apart: into `four`. -/
+theorem entryFourOk : edgeOk2 [(20, .load 1 8 8), (21, nS), (26, .lit 0), (27, slotS), (28, RS),
+    (25, RS), (24, .bin .add .W64 RS (.load 1 16 8)), (22, .bin .add .W64 (.var 4) (.lit 0)),
+    (23, .bin .add .W64 slotS (.lit 0))] entry four 2 wEntry.S3 [(0, 0, 48)] = true := by
+  decide +kernel
+
+/-- The entry's leaf 4, the ranges overlapping: into `one`. -/
+theorem entryOneOk' : edgeOk2 [(20, .load 1 8 8), (21, nS), (24, .load 1 16 8), (25, .lit 0),
+    (22, elemAt (.var 4) (.lit 0)), (23, elemAt (.load 1 8 8) (.load 1 16 8))] entry one 2 wEntry.S4
+    [(0, 0, 48)] = true := by
+  decide +kernel
+
+/-- `one`'s leaf 1, `n` even with more to come: into `two`, nothing copied. -/
+theorem oneTwoOk : edgeOk2 [(26, elemAt (.var 4) (.var 25)), (27, elemAt (.var 20) (.var 24)),
+    (28, .lit 40), (29, .lit 0), (25, .bin .sub .W64 (.var 25) (.var 21)),
+    (22, elemAt (.var 4) (.var 25)), (23, elemAt (.var 20) (.var 24))] one two 2 wOne.S1 [] = true := by
+  decide +kernel
+
+/-- `one`'s leaf 2, the last element: into `fin`. -/
+theorem oneFinOk : edgeOk2 [(24, .bin .add .W64 (.var 24) (.lit 1))] one fin 2 wOne.S2 [(3, 0, 24)] =
+    true := by
+  decide +kernel
+
+theorem oneFinW : ∀ t < 24, findWrite 3 t wOne.S2.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
+  decide +kernel
+
+/-- `one`'s leaf 3, `n` odd with more to come: element `i` copied, into `two`. -/
+theorem oneTwoOk' : edgeOk2 [(26, elemAt (.var 4) (.bin .add .W64 (.var 25) (.lit 1))),
+    (27, elemAt (.var 20) (.bin .add .W64 (.var 24) (.lit 1))), (28, .lit 40), (29, .lit 0),
+    (25, .bin .sub .W64 (.bin .add .W64 (.var 25) (.lit 1)) (.var 21)),
+    (24, .bin .add .W64 (.var 24) (.lit 1)),
+    (22, elemAt (.var 4) (.bin .add .W64 (.var 25) (.lit 1))),
+    (23, elemAt (.var 20) (.bin .add .W64 (.var 24) (.lit 1)))] one two 2 wOne.S3 [(3, 0, 24)] = true := by
+  decide +kernel
+
+theorem oneTwoW' : ∀ t < 24, findWrite 3 t wOne.S3.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
+  decide +kernel
+
+/-- `two`'s leaf 0, more pairs. -/
+theorem twoTwoOk : edgeOk2 [(28, .bin .add .W64 (.lit 48) (.var 28)),
+    (29, .bin .add .W64 (.lit 18446744073709551614) (.var 29)),
+    (22, .bin .add .W64 (.var 22) (.lit 48)), (23, .bin .add .W64 (.var 23) (.lit 48))]
+    two two 2 wTwo.S0 [(3, 0, 48)] = true := by
+  decide +kernel
+
+theorem twoTwoW : ∀ t < 48, findWrite 3 t wTwo.S0.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
+  decide +kernel
+
+/-- `two`'s leaf 1, the last pair: into `fin`. -/
+theorem twoFinOk : edgeOk2 [(24, .bin .sub .W64 (.var 24)
+    (.bin .add .W64 (.lit 18446744073709551614) (.var 29)))] two fin 2 wTwo.S1 [(3, 0, 48)] = true := by
+  decide +kernel
+
+theorem twoFinW : ∀ t < 48, findWrite 3 t wTwo.S1.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
+  decide +kernel
+
+/-- `four`'s leaf 0, more quadruples. -/
+theorem fourFourOk : edgeOk2 [(26, .bin .add .W64 (.lit 96) (.var 26)),
+    (28, .bin .add .W64 (.lit 18446744073709551612) (.var 28)),
+    (22, .bin .add .W64 (.var 22) (.lit 96)), (23, .bin .add .W64 (.var 23) (.lit 96))]
+    four four 2 wFour.S0 [(3, 0, 96)] = true := by
+  decide +kernel
+
+theorem fourFourW : ∀ t < 96, findWrite 3 t wFour.S0.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
+  decide +kernel
+
+theorem fourW1 : ∀ t < 96, findWrite 3 t wFour.S1.mem = some (.load 2 (t / 8 * 8) 8, t % 8) := by
+  decide +kernel
+
+/-- `four`'s last quadruple, elements left: into `one`. -/
+theorem fourOneOk : edgeOk2 [(22, elemAt (.var 4) (.var 25)), (23, elemAt (.var 20) (.var 24))]
+    four one 2 wFour.S1 [(3, 0, 96)] = true := by
+  decide +kernel
+
+/-- `four`'s last quadruple, none left: into `fin`. -/
+theorem fourFinOk : edgeOk2 [] four fin 2 wFour.S1 [(3, 0, 96)] = true := by
+  decide +kernel
+
+/-- `fin`'s return. -/
+theorem finExitOk : exitOk 48 fin.toCut wFin.S0 (.var 16) [(1, 16, 24)] = true := by decide +kernel
+
+/-- `fin` leaves the `Vec`'s first 16 bytes. -/
+theorem finW1 : ∀ i < 16, findWrite 1 i wFin.S0.mem = none := by decide +kernel
+
+/-- `fin` writes the length. -/
+theorem finWl : ∀ t < 8, findWrite 1 (16 + t) wFin.S0.mem = some (.var 24, t) := by decide +kernel
 
 end
 
