@@ -291,7 +291,7 @@ theorem c44n_eval {env : Env} : c44n.eval env = !decide (u32v (env.vars 44) = 1)
 /-- **From `loopCut j`** (6813, back from the `next` with `j` cells stored): the residual's error
 to `free` of the cells' block (10546), the range done to the prior words' size (7535), or the
 next cell. -/
-theorem loop_run (K : KOk k q) {j : Nat} (hj : j < 3) {S0 S1 : SState}
+theorem loop_run (K : KOk k q) {j : Nat} {S0 S1 : SState}
     (hw : run code jt [7535, 6813, 10546] (loopCut j).i (loopCut j).S = some
       [⟨[(c46n, true), (c44n, true)], S0, .at 10546⟩, ⟨[(c46n, false), (c44n, true)], S0, .at 7535⟩,
         ⟨[(c44n, false)], S1, .call shuntNextLabel 6813⟩])
@@ -370,6 +370,7 @@ theorem loop_run (K : KOk k q) {j : Nat} (hj : j < 3) {S0 S1 : SState}
     · exact absurd e44 n44
     · exact absurd e44 n44
     have hjn : j < placedCells q.cc := hQN.2.2.2.2.2.2.1
+    have hj : j < 3 := by have := placedCells_le q.cc; omega
     exact (step_next K hrs rfl hj (At.withP hA hQN) hm hpc (hln hjn)).bind fun st2 h ↦
       h.elim (hN hjn _ _) fun h ↦ .done _ (.inr (.inr h))
 
