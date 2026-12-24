@@ -494,7 +494,7 @@ theorem post_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 
   refine ⟨?_, ?_, trivial⟩
   · -- `0`: `handle_alloc_error`
     rintro st' ⟨-, -, hpc⟩
-    exact .done _ (.inr ⟨_, by simp [allocFailureEntries], hpc.1⟩)
+    exact .done _ (.inr (.inl ⟨_, by simp [allocFailureEntries], hpc.1⟩))
   · -- the block
     rintro st' ⟨hm, hc, hpc⟩
     have hz : (ProverAsm.Runtime.X64.FinishGrow.cZero (.var 20)).eval (post.envAt k g st.data) =

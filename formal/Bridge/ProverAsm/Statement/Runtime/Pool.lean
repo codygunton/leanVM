@@ -513,7 +513,7 @@ the claims' other writes depend on, `drain`, entered with memory meeting the inv
 claim's readiness, the job's heap `H` in place and off its stack (`HeapPre`), the runtime's state
 (`RtAt`), the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
 own stack and return address apart from the job's bytes, meets `DrainPre` and either returns with
-`DrainPost` or reaches one of the job's stops `Stp` or an allocation failure of its own
+`DrainPost` or reaches one of the job's stops `Stp`, which admit `drain`'s own allocation failures
 (`AtAllocFailure`; `drain`'s own code has no other stop, decision 14 (c)); for a job whose claims keep the live blocks
 (`KeepsLiveJob`), `drain` hands out no block of its own and moves no scratch line, so each block
 live after it that was not live before or was a scratch line is a worker's scratch line. With the
@@ -521,7 +521,7 @@ memory the runtime could hand out at `drain`'s entry among `Fresh`, the trampoli
 hold only on claims from runtime states with the same property (`JobSpecIn`): the claim runs from
 `drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (Stp : MachineState → Prop) (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop), (∀ st, AtAllocFailure st → Stp st) → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
@@ -532,7 +532,7 @@ def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : 
       Confined eff W R cell → InvFrame Inv W → ReadyFrame Ready W → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free → RaceFree W R A → AtomicWords A →
       CommuteUpTo Same eff →
-      SpecOrStopIn (fun st ↦ Stp st ∨ AtAllocFailure st) (Kraken.label! drainLabel)
+      SpecOrStopIn Stp (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -846,7 +846,7 @@ order, with the pool's own accesses (`formal/Proofs/lean_prover_asm/TCB-runtime.
 whole-claim contract (`JobSpec`) is the sequential view's, which `drain`'s own code meets under
 Kraken's semantics. -/
 def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (Stp : MachineState → Prop) (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop), (∀ st, AtAllocFailure st → Stp st) → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
     (W R : Claim → BitVec 64 → Prop) (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat))
     (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
@@ -858,7 +858,7 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
       Confined eff W R cell → InvFrame Inv W → ReadySteps Pre Inv l0 Ready steps job.tasks → InvSame Same Inv →
       ReadySame Same Ready → FreeFrame eff Inv Ready Free →
       (∀ d, AlignedWords (L d)) → AlignedWords O → Linearizable Pre Same steps l0 eff T →
-      SpecOrStopIn (fun st ↦ Stp st ∨ AtAllocFailure st) (Kraken.label! drainLabel)
+      SpecOrStopIn Stp (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Pre m.dmem ∧ Inv m.dmem ∧
           AllReady T job c Ready m.dmem ∧ HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -958,7 +958,7 @@ at its start), so the blocks are fresh and the `∃` is not vacuous; the hole is
 because the allocator hands out distinct blocks, and new, so off the job's bytes), and concurrent
 claims that commute with blocks apart (`CommuteG`). -/
 def DrainSpecAllocating [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (Stp : MachineState → Prop) (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
+  ∀ (Stp : MachineState → Prop), (∀ st, AtAllocFailure st → Stp st) → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
     (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
     (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
@@ -967,7 +967,7 @@ def DrainSpecAllocating [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off 
       ConfinedG eff W R cell → InvFrameG Inv W J → ReadyFrameG Ready W J →
       (∀ bs, FreeFrame (fun c ↦ eff c bs) Inv Ready Free) → RaceFree W R A → AtomicWords A →
       CommuteG eff J →
-      SpecOrStopIn (fun st ↦ Stp st ∨ AtAllocFailure st) (Kraken.label! drainLabel)
+      SpecOrStopIn Stp (Kraken.label! drainLabel)
         (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
           HeapPre (S + drainFrame) σ T tbs off lines H m ∧
           RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧

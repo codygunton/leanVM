@@ -350,7 +350,7 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
   obtain ⟨hlab, hmal⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩),
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ok_wM_err]; simp [Sym.eval]⟩)),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval

@@ -236,7 +236,7 @@ theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hf : LevelsFit y := levelsFit_of hP.2.1
   have hap := fun l hl s hs ↦ (hP.2.1.2.2.2.2.2.2.2.2.2 l hl s hs).2.2.2
   have he := leaves_commute hf ha hap hcell
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl)
+  refine (hd ProverAsm.Runtime.AtStop (fun _ ↦ ProverAsm.Statement.atStop_of_atAllocFailure) T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (upToBlocks_eq _) hjob (fun _ _ _ ↦ rfl)
     (leaves_confined hf hcell) leaves_invFrame (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (leaves_raceFree hf ha hap)

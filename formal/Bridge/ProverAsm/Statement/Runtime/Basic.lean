@@ -309,6 +309,15 @@ def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
   (∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l) ∨
     (st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0)
 
+/-- An allocation failure is at a stop entry. -/
+theorem atStop_of_atAllocFailure [Kraken.Labels] {st : MachineState} (h : AtAllocFailure st) :
+    AtStop st := by
+  rcases h with ⟨l, hl, hpc⟩ | ⟨hpc, -⟩
+  · refine ⟨l, ?_, hpc⟩
+    simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl | rfl <;> simp [stopEntries]
+  · exact ⟨_, by simp [stopEntries, handleErrorLabel], hpc⟩
+
 /-- A call site of a stop entry: the entry `entry`, and the return address the call pushes, `back`
 bytes below the label `ret` (the label of the directive after the call, or of the one after the `ud2`
 that rustc puts after a call that does not return). -/

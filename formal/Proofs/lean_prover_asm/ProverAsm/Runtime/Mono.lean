@@ -144,6 +144,11 @@ theorem SpecOrStop.weaken {e : Int64} {P P' : MachineData → Prop}
     (hQ : ∀ m m', P' m → Q m m' → Q' m m') : SpecOrStop e P' Q' :=
   fun m hm => Eventually.mono (h m (hP m hm)) fun _ hs => hs.imp_left fun ⟨a, b, c⟩ => ⟨a, b, hQ _ _ hm c⟩
 
+theorem SpecOrStopIn.weaken {Stp : MachineState → Prop} {e : Int64} {P P' : MachineData → Prop}
+    {Q Q' : MachineData → MachineData → Prop} (h : SpecOrStopIn Stp e P Q) (hP : ∀ m, P' m → P m)
+    (hQ : ∀ m m', P' m → Q m m' → Q' m m') : SpecOrStopIn Stp e P' Q' :=
+  fun m hm => Eventually.mono (h m (hP m hm)) fun _ hs => hs.imp_left fun ⟨a, b, c⟩ => ⟨a, b, hQ _ _ hm c⟩
+
 theorem MemcpySpec.up (h : MemcpySpec S) (hle : S ≤ S') : MemcpySpec S' :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
@@ -223,7 +228,7 @@ theorem TopologyInitSpec.up (h : TopologyInitSpec rt S) (hle : S ≤ S') :
 
 theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S') :
     PoolInitSpec rt S' off := fun σ T =>
-  SpecOrStop.weaken (h σ T)
+  SpecOrStopIn.weaken (h σ T)
     (fun _ ⟨a, t, u, np, mp, nw, ns, ga⟩ =>
       ⟨RtPre.down hle a, t, u, np, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga⟩)
     fun _ _ hm ⟨σ', p, wp, tbs, a, b, c, d, e, f, g, hk⟩ =>

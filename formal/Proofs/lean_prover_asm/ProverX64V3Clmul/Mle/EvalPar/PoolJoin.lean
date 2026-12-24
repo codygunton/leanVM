@@ -496,7 +496,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       have he' := fb_off hb0 (o := o + i) (by omega)
       exact hfrA _ (FillTab.inRange_add_of_lt (by omega)) (by rw [he']; omega)
   have hP := drain_pre hb0 he hj hT h hSd hrspm hrdi (hm2.df.trans h1'.df) hM1
-  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
+  have hspec := hd ProverAsm.Runtime.AtStop (fun _ ↦ ProverAsm.Statement.atStop_of_atAllocFailure) X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
     (hjob.in _) (fun _ _ _ ↦ rfl) (mle_confined (mleEv y) hev hcell hok) (mle_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (mle_raceFree hok) (fun _ h ↦ h.elim)
     hcm.upTo m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,

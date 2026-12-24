@@ -169,15 +169,6 @@ def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ProverAsm.Runtime.SpecOrStopIn AtAllocFailure entry P Q
 
-/-- An allocation failure is at a stop entry. -/
-theorem atStop_of_atAllocFailure [Kraken.Labels] {st : MachineState} (h : AtAllocFailure st) :
-    ProverAsm.Runtime.AtStop st := by
-  rcases h with ⟨l, hl, hpc⟩ | ⟨hpc, -⟩
-  · refine ⟨l, ?_, hpc⟩
-    simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
-    rcases hl with rfl | rfl | rfl <;> simp [ProverAsm.Runtime.stopEntries]
-  · exact ⟨_, by simp [ProverAsm.Runtime.stopEntries, handleErrorLabel], hpc⟩
-
 /-- **A contract that stops only on an allocation failure may stop** (`SpecOrStop`). -/
 theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : SpecOrAlloc entry P Q) :

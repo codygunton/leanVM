@@ -307,7 +307,7 @@ free:
 
 /-! ## The thread pool -/
 
-/-- `POOL`'s setup: aborts unless `TOPOLOGY` holds one performance worker and no efficiency
+/-- `POOL`'s setup: fails as an allocation failure (`handle_alloc_error`) unless `TOPOLOGY` holds one performance worker and no efficiency
 worker and the heap has room for the pool (the bump word `h` at most `heapEnd - 704`); else it
 allocates as `malloc` does, from the bump word: the `Pool` (`poolBytes`) at `h + 16`, its size in
 the 8 bytes before it, and its one worker's array (`workerBytes`) at `h + 672`, its size at
@@ -329,7 +329,7 @@ _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8para
   orq %rdi, %rsi
   movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
   testq %rsi, %rsi
-  jne abort ⸩
+  jne _RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error ⸩
 
 def pl1 : List Directive := ⸨prog|
   movq $640, 8(%rax)
@@ -406,9 +406,9 @@ def tlsp : List Directive :=
   .label "__tls_get_addr@PLT" :: ⸨prog|
   jmpq *__tls_get_addr@GOTPCREL(%rip) ⸩
 
-/-- `abort`: a stop entry (`stopEntries`), never stepped. -/
+/-- `handle_alloc_error`: an allocation failure's entry (`allocFailureEntries`), never stepped. -/
 def ab : List Directive := ⸨prog|
-abort:
+_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error:
   retq ⸩
 
 /-! ## The program -/
