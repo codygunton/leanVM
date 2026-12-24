@@ -583,9 +583,62 @@ theorem elemIn_of {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (h
     (h : ElemAt (restrict d ((e, 48) :: elemBlocks d e)) e x) :
     ProverAsm.Model.End.ElemIn (fun q ↦ InRange e 48 q ∨ InRegions (elemBlocks d e) q) d e x := by
   have hag := agrees_restrict d ((e, 48) :: elemBlocks d e)
-  generalize restrict d ((e, 48) :: elemBlocks d e) = r at hag h ⊢
-  sorry
+  have hR : ∀ q, ((restrict d ((e, 48) :: elemBlocks d e)).get? q).isSome →
+      InRange e 48 q ∨ InRegions (elemBlocks d e) q := fun q hq ↦ by
+    obtain ⟨b, hb, hin⟩ := inRegions_of_restrict hq
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact .inl hin
+    · exact .inr ⟨b, hb, hin⟩
+  generalize restrict d ((e, 48) :: elemBlocks d e) = r at hag hR h
+  obtain ⟨hm, hs, hv⟩ := h
+  -- the element's words, read through `r`, are `d`'s
+  have hf : ∀ k, k < 6 → u64At r e (8 * k) = fieldOf d e k := fun k hk ↦
+    wordOf_of hag (mapped_sub hm (by omega))
+  have hlen : fieldOf d e 5 = x.2.length := by
+    rw [← hf 5 (by omega)]; exact hv.2.1
+  refine ⟨mapped_of hag hm, hnwe, reads_of hR hm, ?_, ?_⟩
+  · have hblk : ∀ b ∈ vecBlock 1 (u64At r e 0) (u64At r e (0 + 8)), NoWrap b.1 b.2 :=
+      fun b hb ↦ hnw b (by
+        rw [show (0 : Nat) = 8 * 0 from rfl, hf 0 (by omega), show 8 * 0 + 8 = 8 * 1 from rfl,
+          hf 1 (by omega)] at hb
+        exact List.mem_append_left _ (List.mem_append_left _ hb))
+    exact strRefIn_of hag hR hs hblk
+  · have hblk : ∀ b ∈ vecBlock 24 (u64At r e 24) (u64At r e (24 + 8)), NoWrap b.1 b.2 :=
+      fun b hb ↦ hnw b (by
+        rw [show (24 : Nat) = 8 * 3 from rfl, hf 3 (by omega), show 8 * 3 + 8 = 8 * 4 from rfl,
+          hf 4 (by omega)] at hb
+        exact List.mem_append_right _ hb)
+    refine vecIn_of hag hR hv hblk fun j hj hmj hnwj hcol ↦ ?_
+    have hp : u64At r e (24 + 8) = fieldOf d e 4 := hf 4 (by omega)
+    generalize hc : elemAddr (u64At r e (24 + 8)) 24 j = c at hmj hnwj hcol
+    have hcf : ∀ k, k < 2 → u64At r c (8 * k) = fieldOf d c k := fun k hk ↦
+      wordOf_of hag (mapped_sub hmj (by omega))
+    have hblk' : ∀ b ∈ vecBlock 24 (u64At r c 0) (u64At r c (0 + 8)), NoWrap b.1 b.2 :=
+      fun b hb ↦ hnw b (by
+        rw [show (0 : Nat) = 8 * 0 from rfl, hcf 0 (by omega), show 8 * 0 + 8 = 8 * 1 from rfl,
+          hcf 1 (by omega)] at hb
+        refine List.mem_append_left _ (List.mem_append_right _ ?_)
+        unfold innerBlocks
+        refine List.mem_flatMap.mpr ⟨j, List.mem_range'.mpr ⟨j, by rw [hlen]; exact hj, by omega⟩, ?_⟩
+        rw [← hc, elemAddr, hp] at hb
+        simpa using hb)
+    have := vecIn_of hag hR (o := 0) hcol hblk' fun k hk hmk _ hl ↦ by
+      obtain ⟨h0, h8, h16⟩ := hl
+      exact ⟨by have := field_of hag hmk (o := 0) (by omega) h0; rwa [add_zero'] at this,
+        field_of hag hmk (o := 8) (by omega) h8, field_of hag hmk (o := 16) (by omega) h16⟩
+    rwa [add_zero'] at this
+
+/-! ## The laws -/
+
+/-- **The pinned build's representation meets `execute_once`'s laws**: a `Program` it lays out is
+`ProgramIn` on its 216 bytes and its blocks, a witness element `ElemIn` on its 48 bytes and its
+blocks, none of them wrapping. -/
+theorem shimRepr_laws : ProgramLaws shimRepr where
+  program := fun ⟨_, hlen, hbs, hp⟩ hnwa hnw ↦ programIn_of hbs hlen hnwa hnw hp
+  elem := fun h hnwe hnw ↦ elemIn_of hnwe hnw h
 
 end
+
+#guard_axioms shimRepr_laws
 
 end ProverAsm.Model.End.Repr
