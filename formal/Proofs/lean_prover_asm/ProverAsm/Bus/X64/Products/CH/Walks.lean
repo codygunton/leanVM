@@ -320,6 +320,16 @@ theorem callFr3087Fr3093 :
     callOk2 (srcσ wkFR3087.S1 frσ) [] [] (freeRet 3087) (freeRet 3093) 26 wkFR3087.S1 lims [] [] = true := by
   decide +kernel
 
+/-- The edges into `CH.kid t`: RAX the children's pointer, the leaves writing nothing. -/
+theorem srcKids : srcσ wkCh.S1 [(195, .reg .rax)] = [(195, .load 8 1816 8)] ∧
+    srcσ wkAS2714.S1 [(196, .reg .rax)] = [(196, .load 8 1920 8)] ∧
+    srcσ wkAS2738.S1 [(197, .reg .rax)] = [(197, .load 8 2024 8)] := by
+  decide +kernel
+
+theorem stillKids : writesWithin wkCh.S1 [] = true ∧ writesWithin wkAS2714.S1 [] = true ∧
+    writesWithin wkAS2738.S1 [] = true := by
+  decide +kernel
+
 /-- A nonempty round point: `RL`'s `.LBB384_1034`. -/
 theorem okFrRv1034 :
     edgeOk2 (srcσ wkFr.S0 [(281, .reg .rbx), (282, .reg .r14)]) fr RL.rv1034 25 wkFr.S0 lims = true := by

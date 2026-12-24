@@ -53,8 +53,8 @@ def VecWords (d : DataMem) (l : BitVec 64) (o : Nat) (cap p : BitVec 64) (len : 
 /-- **`CH`'s own facts at `ch`**, a layer `n` levels above the leaves, the walk at `s`, the sumcheck
 done at `r`: the layer (ghost 201) and `n - 2` at 2584; the walk's point at 488 and the sumcheck's at
 2184, each a point's `Vec` (`PointAt`), the one at 2184 with a nonzero 8-aligned pointer; each tree's
-state at `1808 + 104 t`: its four children
-(the folded layer's tree `t`) and its other `Vec`s' blocks live. -/
+state at `1808 + 104 t`: its four children (the folded layer's tree `t`) in a live block of at least
+four, and its other `Vec`s' blocks live. -/
 def ChX [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) (sc : Scratches)
     (a : ProductsArgs) (n : Nat) (s : GkrState) (r : List E × GkrFold) (σ : RtState) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
@@ -63,7 +63,7 @@ def ChX [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat) (
     (∃ cap p, VecWords d.dmem (g 24) 2184 cap p r.1.length ∧ PointAt S σ0 m0 T sc a cap p r.1 σ g d ∧
       p ≠ 0 ∧ p.toNat % 8 = 0) ∧
     ∀ t : Fin 3,
-      (∃ cap p, VecWords d.dmem (g 24) (1808 + 104 * t.val) cap p 4 ∧ (foldT r.2 t).size = 4 ∧
+      (∃ cap p, VecWords d.dmem (g 24) (1808 + 104 * t.val) cap p 4 ∧ 4 ≤ cap.toNat ∧ (foldT r.2 t).size = 4 ∧
         EsAt d.dmem p (foldT r.2 t).toList ∧ RL.VecLive (fun b => NewBlk σ0 m0 σ d b.1 b.2 ∨ b ∈ a.taken) σ 24 cap p) ∧
       ∀ q ∈ [(24, 1536), (48, 1536), (72, 16)], ∃ cap p : BitVec 64,
         UsizeAt d.dmem (off (g 24) (1808 + 104 * t.val + q.1)) cap.toNat ∧

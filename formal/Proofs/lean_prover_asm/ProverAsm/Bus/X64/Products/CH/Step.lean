@@ -31,11 +31,11 @@ theorem _root_.ProverAsm.Bus.X64.Products.Q.LayersBut.below {L D : Nat} {P : Arr
 /-- **`Q`'s facts are `R`'s**, the layers' contents below `layer - 2`, the live blocks off the entry's
 stack and `X` the own facts. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Q.PQ.toPR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
-    {m0 : MachineData} {T : Nat} {pool wp cell dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs}
+    {m0 : MachineData} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs}
     {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData}
-    (h : Q.PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d (fun σ g d => X σ g d ∧ Q.LiveOff m0 S σ)
+    (h : Q.PQ rt S σ0 m0 T pool wp cell sc a k sp bytes held X g d) :
+    PR rt S σ0 m0 T pool wp cell sc a k sp bytes held g d (fun σ g d => X σ g d ∧ Q.LiveOff m0 S σ)
       (some ((g 201).toNat - 2)) :=
   let ⟨σ, hrt, hlive, hlo, hpool, hcl, hps, hly, hx⟩ := h.rt
   ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, hrt, hlive, hpool, hcl, hps,
