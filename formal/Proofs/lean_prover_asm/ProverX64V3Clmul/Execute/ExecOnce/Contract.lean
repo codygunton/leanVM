@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import Bridge.ProverAsm.Statement.Tables
 public import ProverAsm.Model.Segments.Glue
-public import ProverAsm.Model.Segments.LoopsEmits
+public import ProverAsm.Model.Segments.LoopsCounts
 public import ProverAsm.Model.Segments.Exec
 public import ProverAsm.Model.Segments.SegMachine
 
@@ -24,9 +24,10 @@ interpreter (`execDriver`) and the segments' machine (`segMachine`), on `threads
 (`parallel::num_threads()`): `ok (some y)` ran to the end in `y` (`Ok(true)`), `ok none` a segment's
 check failed (`Ok(false)`, the caller reruns serially), `error e` the serial run's error from a part
 it ran serially. The Keccak steps are the model's (`WalkState`'s third part); on `Ok(true)` the rows
-the run appends are `es'`, the emits of the run with segments (`LoopsEmits`: each serial piece's, each
-merged dispatch's segments'), which `loopsEmits_eq` shows are the serial run's. On `Ok(false)` the
-caller drops them and reruns serially.
+the run leaves are `rows`, those of the run with segments after `finish` (`LoopsRows`: each serial
+piece's, each merged dispatch's segments' made serial, with their counts), whose emits the objects
+append and which `loopsRows_eq` shows are the serial run's. On `Ok(false)` the caller drops them and
+reruns serially.
 
 The precondition is `walk::<Mem>`'s (`WalkMemPre`) without the stop, with `segRunFrame` bytes of
 stack for the function and its callees, `NoPrint` (no print hint: `execute_once` takes this path
@@ -172,7 +173,7 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
 /-- **`segments::run`'s postcondition**: as `walk::<Mem>`'s (`WalkMemPost`), the pool's writes
 besides, the pool's environment kept, the hole left alone (`HoleKept`); the model `Loops` from `x`
 ends in `r`: `Ok(true)` with the objects holding `y` and the rows of the run with segments
-(`LoopsEmits`), `Ok(false)` with the objects holding some state for the caller's drop, an error `e`
+(`LoopsRows`), `Ok(false)` with the objects holding some state for the caller's drop, an error `e`
 with `ErrIs` (`SegRun.ErrIs`, beside `ErrAt`). -/
 def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat) (x : WalkState GPow)
@@ -190,8 +191,8 @@ def SegRunPost [Kraken.Labels] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime)
         (ProverAsm.Model.Segments.segMachine plan) threads x r ∧
       match r with
       | .ok (some y) => eb = [] ∧
-          (∃ es', ProverAsm.Model.Segments.LoopsEmits plan prog threads x y es' ∧
-            ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y (es ++ es') bl') ∧
+          (∃ rows, ProverAsm.Model.Segments.LoopsRows plan prog threads x y rows ∧
+            ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y (es ++ rows.map (·.emit)) bl') ∧
           WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧ WordAt m'.dmem (reg m .rdi + 8#64) 1 1
       | .ok none => eb = [] ∧ (∃ y es', ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) y
           (es ++ es') bl') ∧
