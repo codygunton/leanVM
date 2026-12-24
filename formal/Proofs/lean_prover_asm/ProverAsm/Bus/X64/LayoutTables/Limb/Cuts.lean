@@ -115,7 +115,7 @@ def mk (pc ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (bl : Li
   rs := rs0 ++ bl
   regs := (.rsp, .ptr 0 sp) :: regs
   words := pushW ++ capW1 ++ labW ++ words
-  dirty := (0, 0, 648) :: bl.zipIdx.map fun (q, j) => (21 + j, 0, q.2)
+  dirty := (0, 0, 640) :: bl.zipIdx.map fun (q, j) => (21 + j, 0, q.2)
   born := bl.zipIdx.map fun (_, j) => 21 + j
   labels := labsAt
   ro := roR

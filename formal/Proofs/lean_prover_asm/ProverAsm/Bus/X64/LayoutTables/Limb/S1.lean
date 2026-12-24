@@ -63,9 +63,9 @@ theorem entry_call (hp : Placed code k) {Sv : Nat} (hvc : ValueColumnSpec Sv) (h
     (hw : run code jt cuts (entry c high).i (entry c high).S = some [⟨[], Sy, .call valueColumnLabel 70⟩])
     (hregs : Sy.reg .rsp = some (.ptr 0 16) ∧ Sy.reg .rdi = some (.lit f) ∧ Sy.reg .rsi = some (.lit t) ∧
       Sy.reg .rdx = some (.lit a))
-    (hok : callOk2 [(41, .lit high.toNat)] [(.rax, 46), (.rdx, 47)] [] (entry c high) cV 21 Sy [(0, 0, 648)]
+    (hok : callOk2 [(41, .lit high.toNat)] [(.rax, 46), (.rdx, 47)] [] (entry c high) cV 21 Sy [(0, 0, 640)]
       [(0, 0, 16)] [] = true)
-    (hcv : ((entry c high).dirty ++ [(0, 0, 648)] ++ [(0, 0, 16)]).all
+    (hcv : ((entry c high).dirty ++ [(0, 0, 640)] ++ [(0, 0, 16)]).all
       (coveredP [(41, .lit high.toNat)] (exOf [(.rax, 46), (.rdx, 47)] []) (entry c high) cV 21) = true)
     (hft : f < 2 ^ 64 ∧ t < 2 ^ 64 ∧ a < 2 ^ 64) (hargs : ValueColumnArgs f t a)
     (hv : valueColumnRs f t a = keccakLimbTermsRs c high) :
@@ -132,7 +132,7 @@ theorem v_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 624 �
     (hA : AtL k S σ0 m0 cV (HQ rt σ0 m0 cp val inOdd fill (fun g => OptIs (g 46) (g 47) T) (rL []) []) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (T = none ∧ ∃ g', AtL k S σ0 m0 (cT false) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL []) []) g' st') ∨
-      (∃ col, T = some col ∧ ∃ g', AtL k S σ0 m0 cM1 (fun g d =>
+      (∃ col, T = some col ∧ col < 2 ^ 64 ∧ ∃ g', AtL k S σ0 m0 cM1 (fun g d =>
         HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ g 47 = BitVec.ofNat 64 col) (rL []) [] 50 16 g d ∧
           True) g' st')) st := by
   have hC := ctx h hS
@@ -173,7 +173,7 @@ theorem v_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 624 �
       (by decide) (by decide) (fun q hq => by simp [GRecs.recs] at hq) (fun _ q hq => by cases hq) (fun _ => rfl)
       (fun _ => rfl) (Q := fun g => GK m0 cp val inOdd fill g ∧ g 47 = BitVec.ofNat 64 col)
       (fun d2 => ⟨hF.2.1.1.keep fun j hj => ?_, by rw [← hcol]; show g 47 = _; simp⟩)
-      (X := fun _ => True) fun _ _ _ _ _ => trivial) fun st2 hx => .inr ⟨col, rfl, hx⟩
+      (X := fun _ => True) fun _ _ _ _ _ => trivial) fun st2 hx => .inr ⟨col, rfl, hcol ▸ (g 47).isLt, hx⟩
     simp only [gkJ, List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 

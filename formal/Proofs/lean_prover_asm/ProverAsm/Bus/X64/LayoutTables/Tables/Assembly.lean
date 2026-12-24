@@ -30,6 +30,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Cols.N3
 public import ProverAsm.Bus.X64.LayoutTables.Cols.N4
 public import ProverAsm.Bus.X64.LayoutTables.Cols.N5
 public import ProverAsm.Bus.X64.LayoutTables.Cols.N9
+public import ProverAsm.Bus.X64.LayoutTables.Limb.Rt
 public import ProverAsm.Heavy
 
 /-!
@@ -154,7 +155,8 @@ theorem tables_stacks {Sr S : Nat} (h : flushesArithStack Sr + 2064 ≤ S) :
 
 /-- **`tables` meets `TablesSpec`**, given the code of `tables` and of its callees placed, and the contracts not
 proved here: the runtime's (`malloc`, `free`, `memset`, `memcpy`, `memmove`, `reserve` and `grow_one`),
-`format_inner`'s, `columns_hint`'s, `limb`'s and `layout_limb`'s (within the same `So`), `value_column`'s, and the
+`format_inner`'s, `columns_hint`'s, `layout_limb`'s (within `So`, `limb`'s stack, `Sr ≤ So + 64`), `value_column`'s
+(within `So + 560`), and the
 `bytecode`, `memory_cols`, `memory` and `memory_if_any` methods'. Every callee with a contract proved here runs
 within `Sr` bytes of stack plus its own frames (`placed` within `Sr + 496`); `flushes_arith`'s stack for `Sr` is
 within `S - 2064`; the four `cols` run within `Sc ≥ 152` (`cols9_spec`'s frame, the largest). -/
@@ -186,10 +188,11 @@ theorem tables_spec (hp : Placed code k)
     (hp4 : Placed ProverX64V3Clmul.Verifier.LayoutColsClosure02.code k4)
     (hp3 : Placed ProverX64V3Clmul.Verifier.LayoutColsClosure0.code k3)
     (hpq : Placed ProverX64V3Clmul.Verifier.FlushesKeccakClosure8.code kq)
+    {kl : Nat} (hpl : Placed ProverX64V3Clmul.Verifier.FlushesKeccakClosure6.code kl)
     (hSk' : verifierKeccakFStack + 2064 ≤ S) (hfmt : FormatSpec rt Sf) (hSf : Sf + 2064 ≤ S)
-    (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hlimb : KeccakLimbSpec rt So)
-    (hSo : keccakLimbStack So + 2064 ≤ S) (hll : LayoutLimbSpec rt So) (hvc : ValueColumnSpec Sv)
-    (hSv : Sv + 2064 ≤ S)
+    (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S)
+    (hSo : keccakLimbStack So + 2064 ≤ S) (hll : LayoutLimbSpec rt So) (hSro : Sr ≤ So + 64)
+    (hvc : ValueColumnSpec Sv) (hSv : Sv + 2064 ≤ S) (hSvo : Sv ≤ So + 560)
     (hSc9 : 152 ≤ Sc) (hSc : Sc + 2064 ≤ S)
     (hScA : Sc + 688 ≤ flushesArithStack Sr) (hbc : BytecodeSpec rt Sr) (hmc : MemoryColsSpec rt Sr)
     (hmem : MemorySpec rt Sr) (hmia : MemoryIfAnySpec rt Sr) :
@@ -217,6 +220,8 @@ theorem tables_spec (hp : Placed code k)
   have hfa : FlushesArithSpec rt Sr :=
     Arith.flushesArith_spec hpa hc9 hc3 hScA hcol hlA hmal hsd hdA hbc hmc hadd hads hfree hmem hdrop hxA
   have hSl : layoutLimbStack So + 2064 ≤ S := by unfold keccakLimbStack at hSo; omega
+  have hlimb : KeccakLimbSpec rt So :=
+    Limb.keccakLimb_spec_rt hpl hps hpfa hpdn hpe hpcm hmal hfree hcpy hmm hR hSro hvc hSvo hll
   have hB : PhaseBRest k rt S := fun _ _ _ _ hpre hA =>
     outLoop hp hll hSl hprod hS144 hpq hps hpfa hpdn hpe hpcm hmal hfree hcpy hmm hR hSq hmem hSy1 hmia hSi hdrop
       hS80 hpre hA

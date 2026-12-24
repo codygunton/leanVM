@@ -41,8 +41,8 @@ theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbSpec rt Sl) (hS
       Sy.reg .r8 = some (.bin .add .W64 (.lit 18) (.var 9)) ∧ Sy.reg .r9 = some (.var 43) ∧
       hasWord (cT t) Sy ⟨0, 8, 8, .lit 1⟩ = true ∧ hasWord (cT t) Sy ⟨0, 16, 8, .var 44⟩ = true ∧
       untouched Sy 0 64 24 = true)
-    (hok : callOk2 [] [] [] (cT t) (cL t) 21 Sy [(0, 0, 648)] [(0, 0, 0), (0, 128, 152)] [] = true)
-    (hcv : ((cT t).dirty ++ [(0, 0, 648)] ++ [(0, 0, 0), (0, 128, 152)]).all
+    (hok : callOk2 [] [] [] (cT t) (cL t) 21 Sy [(0, 0, 640)] [(0, 0, 0), (0, 128, 152)] [] = true)
+    (hcv : ((cT t).dirty ++ [(0, 0, 640)] ++ [(0, 0, 0), (0, 128, 152)]).all
       (coveredP [] (exOf [] []) (cT t) (cL t) 21) = true)
     {fs : List (Nat × FormRs)} (hfs : ∀ q ∈ fs, q.1 = 64) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 (cT t) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL fs) []) g st) :
