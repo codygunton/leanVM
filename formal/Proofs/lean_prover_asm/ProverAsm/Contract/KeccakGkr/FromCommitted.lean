@@ -44,7 +44,8 @@ namespace ProverAsm.Contract.KeccakGkr
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
-open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables RodataSafe)
+open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables RodataSafe tlsIndexRegions)
+open LeanVM.Protocol.KeccakHash (wordBytes)
 open ProverAsm.Model.KeccakGkr.Witness
 
 /-! ## Symbols and read-only data -/
@@ -134,7 +135,7 @@ def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T 
     Regions σ m S rs ∧ ScratchPre T sc rs ∧ PanicFree S (rs ++ sc.regions T) m ∧
     RodataSafe σ pool wp T m.dmem (tableRegions fromCommittedTables ++
       vtableRegions (dispatchVtables fromCommittedVtables) ++
-      [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+      [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     SharedApart σ S pool wp T cell sc rs m
 
