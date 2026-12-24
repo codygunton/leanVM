@@ -271,11 +271,13 @@ theorem finishPre_inhabited :
   have htls : TlsScratch wσ 1 wTbs 0 wLines wmem := by
     intro i hi
     have hcell : scratchCell (wTbs i) 0 = 0x10300#64 := by simp [scratchCell]
-    refine ⟨?_, fun h ↦ absurd h (by simp), fun j hj hij ↦ absurd (by omega) hij, fun p _ h ↦ h⟩
+    refine ⟨?_, fun h ↦ absurd h (by simp), fun j hj hij ↦ absurd (by omega) hij,
+      fun p _ ↦ ⟨fun h ↦ h, by simp [lineBlock, InRange]⟩⟩
     rw [hcell]
     refine ⟨by word0_at, by word0_at, by word0_at, ⟨0, by word0_at, le_rfl⟩, ⟨0, by word0_at, .inl rfl⟩,
       rfl, by unfold NoWrap; simp, fun i hi ↦ absurd hi (by simp),
-      fun i hi ↦ by simp only [scratchCellBytes] at hi; exact m_low (by bv_omega) (by bv_omega)⟩
+      fun i hi ↦ by simp only [scratchCellBytes] at hi; exact m_low (by bv_omega) (by bv_omega),
+      by unfold NoWrap scratchCellBytes; simp⟩
   -- `TOPOLOGY`: one thread.
   have htopo : TopologyAt 1 wmem := by
     refine ⟨1, 0, ?_, ?_, ?_, rfl, le_rfl⟩ <;> rw [a_topo]
@@ -364,7 +366,7 @@ theorem finishPre_inhabited :
       sa := by decide, lowOk := hmStk, got := hfgot, rt := hrt, topo := htopo
       topoNw := hpub.topoNw, poolNw := hpub.poolNw
       panicNw := hpub.panicNw, tlt := by decide, cellW := by word0_at, w0 := by decide
-      itm := fun i hi ↦ m_low (by bv_omega) (by bv_omega), itNw := hpub.itNw
+      itm := fun i hi ↦ m_low (by bv_omega) (by bv_omega), itNw := BitVec.isLt _
       itStatics := hpub.itStatics, itCell := hpub.itCell, itOwn := fun h ↦ h
       itGot := gotApart1 (by decide)
       statLow := fun q hq ↦ (hstat q hq).2.2

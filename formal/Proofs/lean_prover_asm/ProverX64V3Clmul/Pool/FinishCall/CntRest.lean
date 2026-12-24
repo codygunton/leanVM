@@ -140,9 +140,9 @@ theorem counts_rest (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sw Sd 
   have htls2 : TlsScratch σ1 T tbs off lines s2.data.dmem := by
     refine TlsScratch.alloc ha h.tls hkd2 fun i hi q hq ↦ ?_
     obtain ⟨hsc, -, -, hown⟩ := h.tls i hi
-    have hm := hsc.2.2.2.2.2.2.2.2 _ hq
+    have hm := hsc.2.2.2.2.2.2.2.2.1 _ hq
     rw [addr_of_sub'] at hm
-    exact chain_keep hF h.sa hc ho hm (hown q hq) (fun hs ↦ (h.rtOff q (.inl hs)).2.2 i hi (.inl hq))
+    exact chain_keep hF h.sa hc ho hm (hown q hq).1 (fun hs ↦ (h.rtOff q (.inl hs)).2.2 i hi (.inl hq))
       fun hit ↦ (h.rtOff q (.inr (.inl hit))).2.2 i hi (.inl hq)
   -- A count's byte is off the runtime's state.
   have hslotOff : ∀ q, (∃ j < P, slotReg tot seg L j q) → OffRt σ1 T tbs off lines q :=

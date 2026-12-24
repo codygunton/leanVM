@@ -216,7 +216,7 @@ theorem free_or_skip (hp : Placed code k) {T Sf : Nat} (hfree : FreeSpec rt Sf) 
     have hl1 : (reg st1.data .rdi, n) ∈ σx.live := by rw [hrdi]; exact hlive hP
     have hlm := hpre1.2.2.1.2.2 _ hl1
     refine call_leaf (env := env) hpc1 (hfree σx n) ⟨⟨hpre1, .inr ⟨hl1, hlm.1, hlm.2.1⟩⟩, hm1.df.trans hdf⟩ ?_
-    rintro st2 hpc2 hrsp2 ⟨⟨σy, hpost⟩, hdf2⟩
+    rintro st2 hpc2 hrsp2 ⟨⟨σy, hpost, -⟩, hdf2⟩
     rw [hrdi] at hpost
     rcases hpost with ⟨h0', -⟩ | ⟨-, hrp, hl⟩
     · exact absurd h0' (by have := hlm.2.2.1; rwa [hrdi] at this)

@@ -424,7 +424,7 @@ theorem jpre (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL : RtState} {tls :
           have := (h.it.1).1 0 (by decide)
           rw [add_ofNat_zero] at this
           exact hmd ▸ this
-        tlsNw := (hpre.pub tb).pub.itNw
+        tlsNw := BitVec.isLt _
         cpNw := hcpNw
         cpMapped := fun i hi ↦ hmd ▸ (hbuf _ (hcpq _ (inRange_off0 hi (by omega)))).1.mapped h.rt.2.1
         apR1 := hF.apart (by decide) fun i hi hl' ↦

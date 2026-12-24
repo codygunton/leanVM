@@ -628,13 +628,13 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
         ¬ stk R S q ∧ ¬ InRange it 1 q := fun i hi q hq ↦ by
     obtain ⟨hsc, hl0, hdis, hown⟩ := hf.tls i hi
     have hm : (d.get? q).isSome := by
-      have := hsc.2.2.2.2.2.2.2.2 _ hq
+      have := hsc.2.2.2.2.2.2.2.2.1 _ hq
       rwa [addr_of_sub'] at this
     refine ⟨hm, ?_, fun hb ↦ (stepsQ hb).off.2.2 i hi (.inl hq), fun hb ↦ (svQ hb).off.2.2 i hi (.inl hq),
       fun hs' ↦ (hc.rtOff q (.inl hs')).2.2 i hi (.inl hq),
       fun hi' ↦ (hc.rtOff q (.inr (.inl hi'))).2.2 i hi (.inl hq)⟩
     rintro (ho | hu | ⟨j, hj, hline⟩)
-    · exact hown q hq ho
+    · exact (hown q hq).1 ho
     · rw [Option.isNone_iff_eq_none.mp hu] at hm; exact absurd hm (by simp)
     · by_cases e : i = j
       · subst e
@@ -653,7 +653,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
     refine ⟨Trace.Append.ScratchAt.of_agree hsc hk21 (cellM1 i hi), fun hpos ↦ ?_, hdis, fun q hq ↦ ?_⟩
     · exact hs.live _ (hl0 hpos) (lineNotSteps i hi hpos)
     · obtain ⟨hm, hr, hst, -⟩ := cellSt i hi q hq
-      exact notOwn' (nb hm hr hst)
+      exact ⟨notOwn' (nb hm hr hst), (hown q hq).2⟩
   -- `IN_TASK`.
   have itm : (d.get? it).isSome := by have := hc.itm 0 (by decide); rwa [BitVec.add_zero] at this
   have itOff : OffRt σ T tbs off lines it := hc.rtOff _ (.inr (.inl (inRange_self1 _)))
@@ -843,7 +843,7 @@ theorem app_call {rt : Runtime} {S Sw Sd Sa Sr Sm Sap Sf : Nat} {R it cell base 
           wk (fun i hi ↦ rd (.inr (.inr (.inr (.inr (.inl (.inl (inRange_word (by decide) (by omega))))))))) hw
         refine ⟨⟨perf, eff, ?_, statW (o := 8) (by decide) t2, statW (o := 16) (by decide) t3, t4, t5⟩,
           ?_, wk (fun i hi ↦ rd (.inr (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) hi))))))))
-            hp0.cellW, hp0.w0, hp0.topoNw, hp0.poolNw, hp0.panicNw, hp0.itNw, hp0.itStatics, hp0.itCell,
+            hp0.cellW, hp0.w0, hp0.topoNw, hp0.poolNw, hp0.panicNw, hp0.itStatics, hp0.itCell,
           notOwn' (nb itm itSt.1 itSt.2.1), hp0.itGot⟩
         · have := statW (o := 0) (n := 8) (by decide) (by rw [BitVec.add_zero]; exact t1)
           rwa [BitVec.add_zero] at this

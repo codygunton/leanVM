@@ -33,14 +33,14 @@ lines'). -/
 theorem ScratchAt.of_agree_bytes {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64 × Nat}
     (h : ScratchAt d cell line) (hag : ∀ q, InScratch cell line q → d'.get? q = d.get? q) :
     ScratchAt d' cell line := by
-  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs⟩, hal, hnw, hml, hmc⟩ := h
+  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs⟩, hal, hnw, hml, hmc, hcnw⟩ := h
   have hc : ∀ {o n v : Nat}, o + n ≤ scratchCellBytes → WordAt d (cell + BitVec.ofNat 64 o) n v →
       WordAt d' (cell + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
     rw [add_ofNat_add_ofNat]
     exact hag _ (.inl (inRange_self_add (by omega)))
   refine ⟨?_, hc (o := 8) (by decide) h8, hc (o := 16) (by decide) h16,
     ⟨len, hc (o := 24) (by decide) h24, hlen⟩, ⟨s, hc (o := 32) (by decide) h32, hs⟩, hal, hnw,
-    fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+    fun i hi ↦ ?_, fun i hi ↦ ?_, hcnw⟩
   · have := hc (o := 0) (n := 8) (by decide) (by rwa [add_ofNat_zero])
     rwa [add_ofNat_zero] at this
   · rw [hag _ (.inr (inRange_self_add (a := line.1) hi))]; exact hml i hi

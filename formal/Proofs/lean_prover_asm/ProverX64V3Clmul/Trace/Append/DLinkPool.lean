@@ -91,14 +91,14 @@ theorem dpool (tb : Tbl) (hT : 2 ≤ A.T) {σd : RtState} {dE d1 d : DataMem}
     (hK : ∀ q, A.Krd tb q → d1.get? q = dE.get? q ∧ (dE.get? q).isSome ∧ ¬ σd.own q)
     (hk : Kept d1 d) : DPool S A σd d := by
   have hpool := hpre.pool hT
-  refine ⟨fun q hq ↦ ?_, ?_, ?_, hpool.workers, fun q hq ↦ hpool.statics q (.inl hq)⟩
+  refine ⟨fun q hq ↦ ?_, ?_, ?_, hpool.workers, fun q hq ↦ hpool.not_statics (.inl hq)⟩
   · have hkr := hpre.pool_krd tb hT hq
     obtain ⟨h1, h2, h3⟩ := hK q hkr
     exact ⟨h3, hk q (by rw [h1]; exact h2), hpre.krd_not_low tb hkr⟩
   · exact (hpre.thyp tb).frame.apart (by decide) fun i hi hl ↦
       hpre.krd_not_low tb (hpre.pool_krd tb hT (.inl (inRange_off0 hi (by decide)))) hl
   · exact apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-      hpool.statics _ (.inl hin) (.inr (.inr (inRange_off0 hi (by decide))))
+      hpool.not_statics (.inl hin) (.inr (.inr (inRange_off0 hi (by decide))))
 
 /-- **A `Pool` byte is none of the bytes a join's end keeps**, two threads at least, for table
 `tb`'s step context `X` (the frame `A.F`, the `RowSet` `A.sf`, the table's header, `IN_TASK` at `A.it`)
@@ -127,7 +127,7 @@ theorem pool_off_keep (tb : Tbl) (hT : 2 ≤ A.T) {X : BCtx} (hXF : X.F = A.F) (
     exact inRange_off0 (by omega) (by decide)
   refine ⟨?_, fun t ht ↦ hpre.fpPool hT t q ht (.inl hq), fun hu ↦ ?_, hslot 128 (by omega),
     hslot 152 (by omega), fun hw ↦ not_inRange_of_apart hpool.workers (PoolAt.bytes hpool.pool).2
-      (PoolAt.array hpool.pool).2 hw hq, hpool.statics q (.inl hq)⟩
+      (PoolAt.array hpool.pool).2 hw hq, hpool.not_statics (.inl hq)⟩
   · intro h
     unfold BCtx.R at h
     rcases h with ⟨o, ho, h⟩ | h | h | h | h

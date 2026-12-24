@@ -488,7 +488,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
         ¬ DW S A tb σL dS q := by
       intro j hj q hq hw
       obtain ⟨a1, -, a3, a4, a5, -⟩ := hlo0 j hj q (.inl hq)
-      have hm' : (dS.get? q).isSome := mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2 hq
+      have hm' : (dS.get? q).isSome := mapped_of_inRange (hts0 j hj).1.2.2.2.2.2.2.2.2.1 hq
       rcases hw with h | h | h | h | h | h | ⟨-, h⟩
       · exact a1 h
       · exact (hts0 j hj).2.2.2 q hq h
@@ -511,7 +511,7 @@ theorem drows (tb : Tbl) {mE : MachineData} {dS : DataMem} {σL σT σ σd : RtS
             exact absurd hq (Nat.not_lt_zero _)
           exact InLive.not_own laL ⟨_, (hts0 i hi).2.1 hpos, hq⟩
       · rcases hq with hq | hq
-        · exact mapped_of_inRange (hts0 i hi).1.2.2.2.2.2.2.2.2 hq
+        · exact mapped_of_inRange (hts0 i hi).1.2.2.2.2.2.2.2.2.1 hq
         · exact mapped_of_inRange (hts0 i hi).1.2.2.2.2.2.2.2.1 hq
     have hf1 := hfr0 i hi
     have hf2 : lineBlock (l0 i) ∈ A.σ0.live → ¬ A.KeepBlk (lineBlock (l0 i)) := fun hb ↦

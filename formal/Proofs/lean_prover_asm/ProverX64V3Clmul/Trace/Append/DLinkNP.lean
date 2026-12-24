@@ -216,7 +216,7 @@ theorem linkNP_of_move (tb : Tbl) {σL σd : RtState} {dE d : DataMem}
     · intro ho
       obtain ⟨-, -, -, -, a5⟩ := hsc i hi q (.inl hq)
       have hcm : (dE.get? q).isSome := by
-        have := (hts i hi).1.2.2.2.2.2.2.2.2 _ hq
+        have := (hts i hi).1.2.2.2.2.2.2.2.2.1 _ hq
         rwa [addr_of_sub' _ q] at this
       rcases hm.own q ho with h | h | h
       · exact (hts i hi).2.2.2 q hq h

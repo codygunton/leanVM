@@ -67,7 +67,7 @@ reads the parts' end pointer 8 bytes past their array (`PartsFit.ent`), which ne
 theorem allocated_end {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
     {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align) (hp : p ≠ 0) :
     p.toNat + n < 2 ^ 64 := by
-  obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, -, -, hl⟩⟩ := h
+  obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, -, -, hl⟩, -⟩ := h
   · exact absurd h0 hp
   · exact (hpost.2.2.1.2.2 (p, n) (by rw [hl]; exact List.mem_cons_self)).2.2.2.2.2
 
@@ -719,12 +719,12 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
     show rspOf st2.data = C.R
     rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
   have hlive : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hres.2 with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    rcases hres.2.1 with ⟨-, e⟩ | ⟨-, -, -, e⟩
     · rw [e]; exact hb
     · rw [e]; exact List.mem_cons_of_mem _ hb
   have hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i) := by
     intro b hb
-    rcases hres.2 with ⟨-, e⟩ | ⟨-, hhand, -, e⟩
+    rcases hres.2.1 with ⟨-, e⟩ | ⟨-, hhand, -, e⟩
     · rw [e] at hb; exact .inl hb
     · rw [e, List.mem_cons] at hb
       rcases hb with rfl | hb
@@ -763,7 +763,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
   have hpm : pp ≠ 0 → PMem rt C σ' hh pp 0 st2.data.dmem := by
     intro hp0
     have hend := allocated_end hres hp0
-    obtain ⟨-, hhand, hal, hlv⟩ := hres.2.resolve_left fun e ↦ hp0 e.1
+    obtain ⟨-, hhand, hal, hlv⟩ := hres.2.1.resolve_left fun e ↦ hp0 e.1
     have hal8 : pp.toNat % 8 = 0 := by
       have : pp.toNat % (reg st1.data .rsi).toNat = 0 := hal
       rwa [hsi] at this

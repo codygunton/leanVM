@@ -145,9 +145,9 @@ theorem AllocOut.bufOff (ha : AllocOut rt Sa R it σ σ' b L d d1) {T : Nat}
     exact this hq
   · obtain ⟨hsc, hl0, -, hown⟩ := htls i hi
     rcases hs with hs | hs
-    · have hm := hsc.2.2.2.2.2.2.2.2 _ hs
+    · have hm := hsc.2.2.2.2.2.2.2.2.1 _ hs
       rw [addr_of_sub'] at hm
-      exact hno hm (hown q hs)
+      exact hno hm (hown q hs).1
     · have hm : (d.get? ((lineBlock (lines i)).1 +
           BitVec.ofNat 64 (q - (lineBlock (lines i)).1).toNat)).isSome := hsc.2.2.2.2.2.2.2.1 _ hs
       rw [addr_of_sub'] at hm
@@ -169,8 +169,8 @@ theorem TlsScratch.alloc {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   obtain ⟨hsc, hl0, hdis, hown⟩ := h i hi
   refine ⟨hsc.of_sameOutside (R := fun q ↦ ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q) hk
       (fun q hq ↦ hag i hi q (Classical.not_not.mp hq)) fun j hj _ hR ↦ hR (inRange_add (by decide) hj),
-    fun h0 ↦ ha.live _ (hl0 h0), hdis, fun q hq ↦ ha.notOwn ?_ (hown q hq)⟩
-  have hm := hsc.2.2.2.2.2.2.2.2 _ hq
+    fun h0 ↦ ha.live _ (hl0 h0), hdis, fun q hq ↦ ⟨ha.notOwn ?_ (hown q hq).1, (hown q hq).2⟩⟩
+  have hm := hsc.2.2.2.2.2.2.2.2.1 _ hq
   rwa [addr_of_sub'] at hm
 
 end
@@ -344,9 +344,9 @@ theorem cnt_drain (hp : Placed code k) {rt : Runtime} {S Sw Sd Sa : Nat}
   have htls : TlsScratch σ' T tbs off lines m2 := by
     refine TlsScratch.alloc ha h.tls hk02 fun i hi q hq ↦ ?_
     obtain ⟨hsc, -, -, hown⟩ := h.tls i hi
-    have hm := hsc.2.2.2.2.2.2.2.2 _ hq
+    have hm := hsc.2.2.2.2.2.2.2.2.1 _ hq
     rw [addr_of_sub'] at hm
-    refine keep2 q hm (hown q hq) (fun hs ↦ (h.rtOff q (.inl hs)).2.2 i hi (.inl hq))
+    refine keep2 q hm (hown q hq).1 (fun hs ↦ (h.rtOff q (.inl hs)).2.2 i hi (.inl hq))
       (fun hit ↦ (h.rtOff q (.inr (.inl hit))).2.2 i hi (.inl hq))
       fun hpm ↦ (hppOff q hpm).2.2 i hi (.inl hq)
   have hitW : WordAt m2 (R + 64#64) 8 it.toNat := hsh.itW.of_agree fun i hi ↦ by

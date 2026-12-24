@@ -194,13 +194,13 @@ end BCtx
 theorem ScratchAt.of_agree {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64 × Nat}
     (h : ScratchAt d cell line) (hk : Kept d d')
     (hag : ∀ q, InRange cell scratchCellBytes q → d'.get? q = d.get? q) : ScratchAt d' cell line := by
-  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs⟩, hal, hnw, hml, hmc⟩ := h
+  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, ⟨s, h32, hs⟩, hal, hnw, hml, hmc, hcnw⟩ := h
   have hw : ∀ {o n v : Nat}, o + n ≤ scratchCellBytes → WordAt d (cell + BitVec.ofNat 64 o) n v →
       WordAt d' (cell + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
     rw [add_ofNat_add_ofNat]
     exact hag _ (inRange_off0 (by omega) (by unfold scratchCellBytes; omega))
   refine ⟨?_, ?_, ?_, ⟨len, ?_, hlen⟩, ⟨s, ?_, hs⟩, hal, hnw, fun i hi ↦ hk _ (hml i hi),
-    fun i hi ↦ hk _ (hmc i hi)⟩
+    fun i hi ↦ hk _ (hmc i hi), hcnw⟩
   · have := hw (o := 0) (n := 8) (by unfold scratchCellBytes; omega) (by rwa [add_ofNat_zero])
     rwa [add_ofNat_zero] at this
   · exact hw (o := 8) (n := 8) (by unfold scratchCellBytes; omega) h8
@@ -299,14 +299,14 @@ theorem run_step (hpre : AppendPre rt S Sw Sd A m0) {n : Nat} {σ σ' : RtState}
       fun q hq ↦ ⟨fun h ↦ hWs q (.inl ⟨h, (hoff i hi q hq).2.2.2.2.1⟩) h2 lines hts i hi hq,
         fun h ↦ hWs q (.inr h) h2 lines hts i hi hq⟩
     have hcm : ∀ q, InRange (scratchCell (A.tbs i) A.off) scratchCellBytes q → (m.dmem.get? q).isSome :=
-      fun q hq ↦ by rw [addr_of_sub (scratchCell (A.tbs i) A.off) q]; exact hsa.2.2.2.2.2.2.2.2 _ hq
+      fun q hq ↦ by rw [addr_of_sub (scratchCell (A.tbs i) A.off) q]; exact hsa.2.2.2.2.2.2.2.2.1 _ hq
     refine ⟨ScratchAt.of_agree (line := lines i) hsa hfr.1 fun q hq ↦ ?_, fun hpos ↦ ?_, hdis, fun q hq ↦ ?_⟩
-    · exact hsame q (hco q hq) (hnW q (.inl hq)).1 (hnW q (.inl hq)).2
+    · exact hsame q (hco q hq).1 (hnW q (.inl hq)).1 (hnW q (.inl hq)).2
         (fun h ↦ (hoff i hi q (.inl hq)).1 (hscr q h)) (hcm q hq)
     · rw [hlive]
       refine X.mem_liveAfter (hlv hpos) fun hpos' hf ↦ (hnW _ (.inr ?_)).2 hf
       simpa [InRange] using hpos'
-    · exact hown2 q (hco q hq) (hcm q hq) (hnW q (.inl hq)).2
+    · exact ⟨hown2 q (hco q hq).1 (hcm q hq) (hnW q (.inl hq)).2, (hco q hq).2⟩
   · refine (hfr.2.2.2.1 q fun h ↦ ?_).trans (hl.same q hq)
     rcases h with h | h | h | h
     · rcases hl.ownSub q h with (h | h | h) | ⟨t, -, h⟩

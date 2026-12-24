@@ -325,7 +325,7 @@ theorem xpub_head {k : Nat} (hp : Placed Tbl.xor.pseg k) {rt : Runtime} {S Sw Sd
     with roRegions := [2] }
   have hwf2 : env2.WFRo := by
     refine Env.wf_of_ro (env := env2) ⟨⟨fun i hi ↦ (hy'.lowOk _ (hF.frame_low hi)).1, hF.noWrap⟩,
-      ⟨hpub.inTask.1, hpub.itNw⟩, ⟨TopologyAt.mapped hpub.topo, hpub.topoNw⟩, trivial⟩ ?_
+      ⟨hpub.inTask.1, it.isLt⟩, ⟨TopologyAt.mapped hpub.topo, hpub.topoNw⟩, trivial⟩ ?_
     intro r r' b b' m m' hr hne h1 h2
     have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
     have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1

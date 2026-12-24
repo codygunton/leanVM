@@ -752,7 +752,7 @@ theorem append_call_pre {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineD
             ⟨b, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin'⟩
         · obtain ⟨b, hb, hin'⟩ := h.src_blk tb hq
           exact h.fixed_noLive hpF ⟨b, h.blk_live (List.mem_append_right _ hb), hin'⟩
-        · exact (h.pool h2).statics q hp hq
+        · exact (h.pool h2).not_statics hp hq
         · have := (h.pool h2).cellApart ((q - C.cell).toNat) hq
           rw [← addr_of_sub] at this
           exact this hp

@@ -159,7 +159,8 @@ theorem xmal_step {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.f
     hm1.regs r (.reg r) (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
-  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
+  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1,
+    by rw [show reg d1 .rdi = BitVec.ofNat 64 393216 from hm1.regs .rdi (.lit 393216) rfl]; decide, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
   have hsv : Saved d1 st2.data := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   have hrdi : (reg d1 .rdi).toNat = X.cb := by
