@@ -14,7 +14,8 @@ namespace ProverX64V3Clmul.Shim
 
 set_option linter.unusedSectionVars false
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.End
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.End
+open ProverAsm.Runtime hiding byteOf
 open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 @[expose] public section
@@ -185,8 +186,8 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     · exact .inl (.inr (by simpa using hq))
   · exact .inr (.inr (.inr hq))
 
-/-- **The return past `start`'s success**: `exit_with` for the run's writes `W`, given the status
-and the buffer's bytes. -/
+/-- **The return past `start`'s success**: `exit_with` for the run's writes `W`, given the status,
+the buffer's bytes and, where the entry runs the executor, the callees' run one the model allows. -/
 theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
@@ -199,12 +200,13 @@ theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cu
     (h67 : g 67 = BitVec.ofNat 64 (r.W C c x).faultPc)
     (hlt : (r.W C c x).length < 2 ^ 64 ∧ (r.W C c x).faultPc < 2 ^ 64)
     (hst : status st'.data = (r.W C c x).status)
-    (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs) :
+    (hbytes : ∀ bs, (r.W C c x).bytes = some bs → BytesAt st.data.dmem c.buf bs)
+    (hrel : RunsExecutor x c.buf c.cap → ExecRelAt C x r.program) :
     Final C c x st' :=
   exit_with he hA hA0 hA2 hdirty hw hm hpc hok h66 h67 hlt fun hout hsame ↦
-    entryPost_of hr hst hout fun bs hbs i hi ↦ by
+    entryPost_of hr hst hout (fun bs hbs i hi ↦ by
       rw [hsame]
-      exact hbytes bs hbs i hi
+      exact hbytes bs hbs i hi) hrel
 
 end
 

@@ -4,6 +4,7 @@ public import ProverAsm.Model.End.Entry
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Shim.Start.Statics
+public import ProverAsm.Contract.Prove.Env
 
 /-!
 # `leanvm_prover_prove`'s callees and entry, as hypotheses
@@ -114,13 +115,21 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
 live and off the call's stack, the witness slice of `program`'s witness in blocks off the call's
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
-input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
+input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots;
+the environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up), the plan
+`Plan::new` builds well formed (`PW`), the process's environment as the executor takes it (`NP`).
 -/
 def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+    (T : Nat) (pool wp cell tb : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches)
+    (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
-  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+  RtPre rt S σ m ∧ m.df = false ∧ ProverAsm.Contract.Prove.ProveFrame S m ∧
+    (ProverAsm.Contract.Prove.ProveState σ T pool wp cell tb sc m ∨
+      ProverAsm.Contract.Prove.ProveStateUninit S σ T pool wp tb sc m) ∧
+    PW (ProverAsm.Contract.Prove.planOf program) ∧ NP σ m.dmem ∧
+    PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
     (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
@@ -134,20 +143,25 @@ def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b �
 
 /-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, the hole left alone
 (`HoleKept`), every live block that is not empty still live, memory changed in the slot,
-`CpuProvePost`. -/
+`CpuProvePost` for the pool's `T` threads. -/
 def CpuProvePostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
-    (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program)
-    (ρ : Nat) (m m' : MachineData) : Prop :=
+    (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (x : Input)
+    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
   ∃ σ', RtPostW rt S σ σ' (InRange res 296) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     KeepsLivePos σ σ' ∧
-    CpuProvePost C x program ρ res σ m σ' m'.dmem
+    CpuProvePost C x program ρ T res σ m σ' m'.dmem
 
-/-- **`cpu::prove`'s contract** on the input `x`. -/
+/-- **`cpu::prove`'s contract** on the input `x`, worker `0`'s thread-local block `tb`, the
+scratches at offset `off`. -/
 def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
-    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl ρ, SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
-    (CpuProvePostM C rt S σ x program ρ)
+    (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (cell tb : BitVec 64)
+    (off : Nat) (PW : ProverAsm.Model.Execute.Plan → Prop) (NP : RtState → DataMem → Prop)
+    (x : Input) : Prop :=
+  ∀ σ T pool wp (sc : ProverAsm.Statement.Commit.X64.Scratches) program bl ρ, sc.off = off →
+    SpecOrAlloc (Kraken.label! cpuProveLabel)
+      (CpuProvePre PR rt S σ T pool wp cell tb sc PW NP x program bl ρ)
+      (CpuProvePostM C rt S σ T x program ρ)
 
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's
 precondition; the 216 bytes and the hint map's jump table (`HintsJtAt`) apart from its memory, its

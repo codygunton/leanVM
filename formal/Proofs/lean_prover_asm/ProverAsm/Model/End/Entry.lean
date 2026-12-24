@@ -4,6 +4,7 @@ public import ProverAsm.Model.End.Shim
 public import ProverAsm.Model.End.Bytes
 public import ProverAsm.Model.Shim.Output
 public import ProverAsm.Model.End.LayoutFacts
+public import ProverAsm.Contract.Prove.ExecRel
 
 /-!
 # The shim's `leanvm_prover_prove` entry, past its callees
@@ -251,15 +252,34 @@ open ProverAsm.Statement in
 /-- **`cpu::prove`'s post-state** for the call the entry makes: on `ProgramAt` of `program` (the
 entry's copy of it, RSI), the witness slice (RDX, RCX), the public input (R8) and the rate `ρ`
 (R9), the result slot `res` (RDI) in `d'` holds `proveBytes` of that program (the orchestration's
-`Orch.prove` on `program`, its witness and public input, then the transcript's bytes), its blocks
-handed out since the call `m` (the runtime at `σ`) and live at `σ'`. -/
+`Orch.prove` on `program`, its witness and public input, then the transcript's bytes) for the run
+`run` `execute_with` made (`withRun`), one the executor's model allows on the pool's `T` threads
+(`ExecRel`: the run with segments is a relation) at a rate in `1..=4`; its blocks handed out since
+the call `m` (the runtime at `σ`) and live at `σ'`. -/
 def CpuProvePost (C : Callees (EntryTypes Trace Block)) (x : Input)
-    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (res : BitVec 64)
+    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (T : Nat) (res : BitVec 64)
     (σ : ProverAsm.Runtime.RtState) (m : MachineData) (σ' : ProverAsm.Runtime.RtState)
     (d' : DataMem) : Prop :=
-  ∃ bl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
+  ∃ run, (1 ≤ ρ ∧ ρ ≤ 4 → ProverAsm.Contract.Prove.ExecRel T
+      (ProverAsm.Contract.Prove.planOf program) program.decoded.witness
+      (x.input.word0, x.input.word1) run) ∧
+    ∃ bl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf d' res) d'
-      (proveBytes C x.prog x.input program program.decoded.witness ρ) bl ∧ Owned σ m σ' bl
+      (proveBytes (ProverAsm.Contract.Prove.withRun C run) x.prog x.input program
+        program.decoded.witness ρ) bl ∧ Owned σ m σ' bl
+
+/-- **The entry runs the executor**: past `start`, a rate in `1..=4` and a buffer of capacity `0`
+or at a nonzero address (`proveWrites`' check), so that `cpu::prove` calls `execute_with`. -/
+def RunsExecutor (x : ProverAsm.Statement.Input) (buf : BitVec 64) (cap : Nat) : Prop :=
+  1 ≤ x.rho ∧ x.rho ≤ 4 ∧ ¬(cap ≠ 0 ∧ buf.toNat = 0)
+
+/-- **The callees' `execute_with` on `program` is a run the executor's model allows**, on some
+number `T` of the pool's threads (`ExecRel`). -/
+def ExecRelAt (C : Callees (EntryTypes Trace Block)) (x : ProverAsm.Statement.Input)
+    (program : ProverAsm.Model.Shim.Program) : Prop :=
+  ∃ T, ProverAsm.Contract.Prove.ExecRel T (ProverAsm.Contract.Prove.planOf program)
+    program.decoded.witness (x.input.word0, x.input.word1)
+    (C.executeWith program program.decoded.witness (x.input.word0, x.input.word1))
 
 /-! ## The entry -/
 
@@ -287,13 +307,16 @@ on the input `x` and the output at `outp` with the buffer `buf` of `cap` bytes, 
 the return holds the status and the words `entryWrites` gives, for some oracle `o` of `start` on
 the input's areas, `cpu::prove`'s result being `proveBytes` of the program `start` returned with
 its hint map's entries in the order `pf` gives (`HintPerm`: the order in memory), at the rate word
-`x.rho`. -/
+`x.rho`; where the entry runs the executor (`RunsExecutor`), the callees' `execute_with` on that
+program a run the executor's model allows (`ExecRelAt`). The callees are `cpu::prove`'s callees
+with `execute_with` the run it made (`Shim.FinalX`). -/
 def EntryPost (C : Callees (EntryTypes Trace Block)) (x : Input) (outp buf : BitVec 64)
     (cap : Nat) (m' : MachineData) : Prop :=
   ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o : List Bool)
     (pf : ProverAsm.Model.Shim.Program → ProverAsm.Model.Shim.Program),
     (∀ q, startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
-      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok q → HintPerm q (pf q)) ∧
+      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok q → HintPerm q (pf q) ∧
+        (RunsExecutor x buf cap → ExecRelAt C x (pf q))) ∧
     Encodes x A ∧ x.adv.mainFrame < 2 ^ 32 ∧
     ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8 ∧
     ProverAsm.Model.Shim.AreaOk pH A.hints.length 8 ∧
@@ -353,17 +376,20 @@ theorem EntryPost.start {C : Callees (EntryTypes Trace Block)}
 
 open ProverAsm.Statement in
 /-- **The model's account of `cpu::prove`'s bytes** for the program `start` returns on the input's
-areas: `ProveSpec`, the end statement's account of the result's cases. It is
-`ExecOrch.prove_outcome_seg`'s and `End.proveBytes_spec`'s conclusions, on the hypotheses of
-`modelProve_eq_specProve_start` (`hd` the `start` of the areas, `hex` for that program). -/
-def CpuProveFacts (C : Callees (EntryTypes Trace Block)) (x : Input) : Prop :=
+areas, the callees' `execute_with` on it a run the executor's model allows (`ExecRelAt`) where the
+entry runs the executor: `ProveSpec`, the end statement's account of the result's cases. It is
+`ExecOrch.prove_outcome_seg`'s and `End.proveBytes_spec`'s conclusions (their `SegExecutesAs` from
+`ExecRelAt` by `Contract.Prove.segExecutesAs_of`), on the hypotheses of
+`modelProve_eq_specProve_start` (`hd` the `start` of the areas). -/
+def CpuProveFacts (C : Callees (EntryTypes Trace Block)) (x : Input) (buf : BitVec 64)
+    (cap : Nat) : Prop :=
   ∀ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o o' : List Bool)
     (program : ProverAsm.Model.Shim.Program),
     Encodes x A →
     ProverAsm.Model.Shim.start
       (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o') →
-    ∀ p', HintPerm program p' →
+    ∀ p', HintPerm program p' → (RunsExecutor x buf cap → ExecRelAt C x p') →
     ProverAsm.Model.Shim.ProveSpec (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e ↦ e.fault) x (proveBytes C x.prog x.input p' p'.decoded.witness x.rho)
 
@@ -375,7 +401,7 @@ nonzero (`OutputAt`). A failure of `start` is `ALLOC_FAILED` (`ProveOutcome`'s `
 theorem entryPost_outcome {C : Callees (EntryTypes Trace Block)} {x : Input}
     {outp buf : BitVec 64} {cap : Nat} {m' : MachineData} (hv : ValidInput x)
     (hrho : x.rho < 2 ^ 32) (hbuf : cap ≠ 0 → buf ≠ 0) (h : EntryPost C x outp buf cap m')
-    (hf : CpuProveFacts C x) :
+    (hf : CpuProveFacts C x buf cap) :
     ProveOutcome x outp buf cap m'.dmem (status m') := by
   obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, pf, hpf, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV,
     hw⟩ := h
@@ -401,7 +427,8 @@ theorem entryPost_outcome {C : Callees (EntryTypes Trace Block)} {x : Input}
     rw [hr] at hst hout hbytes
     simp only [entryWrites, not_le.mpr hrho] at hst hout hbytes
     obtain ⟨program, o'⟩ := r
-    have hspec := hf A pI pH pA pNB pNL pS pE pV o o' program he hs (pf program) (hpf _ hr)
+    have hspec := hf A pI pH pA pNB pNL pS pE pV o o' program he hs (pf program) (hpf _ hr).1
+      (hpf _ hr).2
     rw [hst]
     exact ProverAsm.Model.Shim.proveWrites_outcome hspec hbuf hout hbytes
 
