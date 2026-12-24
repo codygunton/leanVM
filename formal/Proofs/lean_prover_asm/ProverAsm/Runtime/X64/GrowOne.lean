@@ -19,7 +19,13 @@ of the copy that a copy's module checks:
 - the walk after the call has the leaves `postLeaves n`.
 
 `finish_grow`'s contract is a hypothesis in any shape `Pre` that the state at the call meets
+<<<<<<< HEAD
 (`hbr`, from `FgCore`, the facts that do not depend on the layout's registers).
+=======
+(`hbr`, from `FgCore`, the facts that do not depend on the layout's registers);
+`grow_one_fg` instantiates it with lane A's `FgSpec` (`FinishGrow.lean`), for the copies that pass
+the alignment in R8 and the size in R9.
+>>>>>>> 3e1dd233c3ebed8bb1e3b45f67e06e8c1bee5d47
 
 The proof is ExecOnce2's (`ProverX64V3Clmul/Execute/GrowOneCore.lean`, `prover-fv/b-execonce`)
 for `RawVec<Box<[Cell; PAGE]>>`, over the element's size and alignment: the same cuts (`entry`,
@@ -737,6 +743,35 @@ theorem grow_one_gen {sym : Label} (hp : Placed code k) (hsym : code[0]? = some 
   exact Eventually.bind (entry_step hp hE hfg (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
     post_step hp hP hpre (by omega) hsz hdvd hA
 
+<<<<<<< HEAD
+=======
+/-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**, given
+lane A's contract of the `finish_grow` it calls: the alignment `8`, or a smaller divisor of `8`
+for elements whose size is a multiple of `4` (`FinishGrow.AlignOk`). -/
+theorem grow_one_fg {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+    (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
+    (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
+    (hfg : FgSpec fgL rt Sf size) (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64)
+    (hdvd : align ∣ 8) (h0 : 0 < align) (h4 : align = 8 ∨ 4 ∣ size) :
+    GrowOneSpecFor sym size align rt S := by
+  refine grow_one_gen (Pre := fun σ => FgPre rt Sf size σ) hp hsym hE hP hfg ?_ hS hsz hdvd
+  intro σ h m hc h8 h9
+  have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd
+  have hr8 : (reg m .r8).toNat = align := by
+    rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  have hr9 : (reg m .r9).toNat = size := by
+    rw [h9 size rfl, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hsz64
+  refine ⟨hc.1, hc.2.1, ⟨by omega, by omega, ?_⟩, hr9, hc.2.2.2⟩
+  rw [hr8]
+  rcases h4 with h4 | h4
+  · exact .inl h4
+  · refine .inr ?_
+    unfold nbOf
+    rw [hc.2.2.1]
+    have h2 : 2 ∣ max (2 * h.cap.toNat) 4 := by omega
+    exact Nat.mul_dvd_mul h4 h2
+
+>>>>>>> 3e1dd233c3ebed8bb1e3b45f67e06e8c1bee5d47
 end
 
 end

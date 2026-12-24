@@ -43,11 +43,11 @@ theorem ColsOk_of_witness {κ : Nat} (img : MemoryImage κ) (acc : Rows) (byteco
     (L : Layout) (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)
     (r : Run) (hr : RunAgrees img acc r) (fill : Nat → Nat → Array K)
-    (hfill : ∀ t < 6, ∀ i < tableWidths.getD t 0, fill t i = tableCol acc L.tableLogHeights t i)
+    (hfill : FillsTables acc L.tableLogHeights fill)
     (chunk : Nat) (hchunk : 0 < chunk) :
     ∃ w, build chunk fill r (StackLayout.ofLayout L) = some w ∧
       ColsOk (w.columns (StackLayout.ofLayout L)) L.tableLogHeights := by
-  obtain ⟨w, hw, hcols, -⟩ := build_eq img acc bytecode L hL hmem hbc r hr fill hfill chunk hchunk
+  obtain ⟨w, hw, hcols, -, -⟩ := build_eq img acc bytecode L hL hmem hbc r hr fill hfill chunk hchunk
   exact ⟨w, hw, hcols ▸ ColsOk_colsOf img acc L.tableLogHeights⟩
 
 end ProverAsm.Model.Table
