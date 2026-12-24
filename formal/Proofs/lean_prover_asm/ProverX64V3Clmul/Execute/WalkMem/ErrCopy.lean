@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Handler
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverAsm.Runtime.Bytes
 public import Elf.X64.Sym.Cfg.Frame
+public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 
 /-!
 # `walk::<Mem>`'s handlers: the error copied to the result (x86-64)
@@ -12,13 +13,14 @@ A handler that fails calls `ExecError::new` (or `Mem::conflict`, `Mem::spread`) 
 buffer (`NewErrAt`), then copies its 104 bytes to the walk's result (`.LBB484_1029`,
 `.LBB484_1031`) and jumps to the error exit (`.LBB484_1099`, 7658), where `HintPost`/`OpPost` ask
 `ErrAt` at the result. `ErrAt.of_copy`: the copy of a `NewErrAt` whose fault's tag is not `5` is
-an `ErrAt`.
+an `ErrAt`; `ErrIs.of_copy`: it is the error `e` whose fault's variant is the tag and whose `pc` the
+error's.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverX64V3Clmul.Execute.SegRun (ErrAt)
+open ProverX64V3Clmul.Execute.SegRun (ErrAt ErrIs)
 open ProverX64V3Clmul.Execute.SegWalk (NewErrAt errBytes)
 
 @[expose] public section
@@ -57,6 +59,36 @@ theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option
   rcases heb with ⟨rfl, rfl⟩ | ⟨hc, rfl⟩
   · simp
   · simp [hc]
+
+/-- A word's low four bytes. -/
+theorem wordOf_eight_mod (d : DataMem) (a : BitVec 64) : wordOf d a 8 % 2 ^ 32 = wordOf d a 4 := by
+  have h : wordOf d a (4 + 4) = wordOf d a 4 + 256 ^ 4 * wordOf d (a + BitVec.ofNat 64 4) 4 := by
+    unfold wordOf
+    rw [List.range_add, List.map_append, List.sum_append, List.map_map, ← List.sum_map_mul_left]
+    congr 2
+    refine List.map_congr_left fun i _ ↦ ?_
+    simp only [Function.comp, BitVec.ofNat_add, BitVec.add_assoc, pow_add]
+    ring
+  rw [show (8 : Nat) = 4 + 4 from rfl, h, show (2 : Nat) ^ 32 = 256 ^ 4 from rfl,
+    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (wordOf_lt_pow d a 4)]
+
+/-- **Which error was copied**: memory whose 104 bytes at `res` are those of a `NewErrAt` at `out`
+of the `pc` `e.pc`, its fault's tag `t` the variant of `e`'s fault, holds `e` at `res`. -/
+theorem ErrIs.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb : List Region} (h : NewErrAt d out f pc eb)
+    (ht : WordAt d (out + 24#64) 4 t)
+    (hc : ∀ i < errBytes, d'.get? (res + BitVec.ofNat 64 i) = d.get? (out + BitVec.ofNat 64 i))
+    {e : ProverAsm.Model.Execute.ExecError} (hte : t = SegWalk.faultTag e.fault) (hpe : pc = e.pc) :
+    ErrIs d' res e := by
+  obtain ⟨-, -, -, -, -, -, -, h96⟩ := h
+  have cp : ∀ {o v : Nat}, o + 4 ≤ errBytes → WordAt d (out + BitVec.ofNat 64 o) 4 v →
+      WordAt d' (res + BitVec.ofNat 64 o) 4 v := fun hle hw ↦
+    wordAt_copy (fun i hi ↦ hc _ (by omega)) hw
+  unfold ErrIs
+  rw [show 8 * 3 = 24 from rfl, show 8 * 12 = 96 from rfl]
+  refine ⟨?_, ?_⟩
+  · rw [wordOf_eight_mod, (cp (o := 24) (by decide) ht).2, hte]
+  · rw [wordOf_eight_mod, (cp (o := 96) (by decide) h96).2, hpe]
 
 /-! ## A walk's copy of frame bytes -/
 
