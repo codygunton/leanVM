@@ -27,8 +27,10 @@ contract's hypotheses on the entry state hold at once, so none of them is vacuou
   (`jobHeap`); `sinkCall_clauses`: the sink's call clauses with those bytes and that heap;
 - `rows_pre`: `RowsPre` of a codeword kept as nothing (`CodewordAt`'s `Nothing`) at one position;
 - `commit_pre`: `CommitPre` of a message of one lane of two words, `log_n = 7`, at the rate `1/2`;
-- `ood_pre`: `OodPre` at `proveOodLoc` of a stack of one word, `log_n = 1`, a sponge with nothing waiting and an
+- `ood_pre`: `OodPre` at `proveOodLoc` of a stack of two words, `log_n = 1`, a sponge with nothing waiting and an
   empty proof, RBP and R13 nonzero frame words, the `tls_index` at `0x67000` and `IN_TASK` at `0x37100`;
+  `parLenOk_deployed`: `OodPre`'s `ParLenOk` at the deployed shape, `log_n = 16` and 13 lanes of `2^10` words
+  (`pcs::ood`'s test), a partial stack that takes `mle_eval_par`'s rows' path;
 - `mleEvalPar_pre`: `MleEvalParPre` of a table of two words at a point of one scalar, `IN_TASK`'s `tls_index` at
   `0x67000`, `IN_TASK` at `0x37100` and `WORKER_ID`'s `tls_index` at `0x68000`;
 - `mleEval_pre`: `MleEvalPre` of the same table and point, `2 = 2^1` words, the path through `fold_low_k`;
@@ -400,8 +402,8 @@ def ents : List Ent := [
   -- `commit_keeping`: its stack, message, result's fields.
   (rspC, 8, w 0), (0x50000, 16, ks 2), (0x51000, 32, z 32), (0x52000, 48, z 48), (0x53000, 72, z 72),
   (0x54000, 8, z 8), (0x55000, 40, z 40),
-  -- `ood_sample`: its stack, the `ProverState` (the sponge, the proof's `Vec`), the stack's word, the claim.
-  (rspO, 2888, frameO r13O rbpO), (0x62000, 8, ks 1),
+  -- `ood_sample`: its stack, the `ProverState` (the sponge, the proof's `Vec`), the stack's two words, the claim.
+  (rspO, 2888, frameO r13O rbpO), (0x62000, 16, ks 2),
   -- `twiddle`'s tables.
   (0x80000, 32, w 0 ++ w 1 ++ w 2 ++ w 3), (0x80020, 8, w 4), (0x80028, 8, w 8), (0x80030, 8, w 12),
   (0x80038, 8, w 63), (0x80040, 8, w 16),
@@ -463,7 +465,7 @@ def lay : List (BitVec 64 × Nat) := [
   (rspRo, 16), (0x40000, 24), (0x41000, 8), (off 0x41000 8, 8), (off 0x41000 16, 8), (off 0x41000 24, 8),
   (off 0x41000 32, 8), (off 0x41000 40, 8), (off 0x41000 48, 8), (0x42000, 8), (off 0x43000 (8 * 0), 8),
   (rspC, 8), (0x50000, 16), (0x51000, 32), (0x52000, 48), (0x53000, 72), (0x54000, 8), (0x55000, 40),
-  (rspO, 2888), (0x62000, 8),
+  (rspO, 2888), (0x62000, 16),
   (0x80000, 32), (0x80020, 8), (0x80028, 8), (0x80030, 8), (0x80038, 8), (0x80040, 8), (0, 104),
   (0x80060, 32), (0x80080, 32), (0x800A0, 32), (0x800C0, 32), (0x800E0, 32), (0x80100, 32), (0x80120, 32),
   (0x80140, 32), (0x80160, 32), (0x80180, 32), (0x801A0, 32), (0x801C0, 32), (0x801E0, 32), (0x80200, 8),
@@ -1564,9 +1566,9 @@ theorem inTask_m : WordAt dm (scr.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := by
   exact ⟨mapped_of (hold 107 (by decide)) 1 (by decide), (word0 107 (by decide) 1 (by decide)).trans (by decide)⟩
 
 /-- `ood_sample`'s start at `prove_execution`'s frame (`frameO`, at `rspO`): RBP and R13 the live-ins' values, R14
-the stack's length `1`. -/
+the stack's length `2`. -/
 def sO : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rspO, rbp := UInt64.ofNat rbpO, r13 := UInt64.ofNat r13O, r14 := 1 },
+  { regs := { rsp := UInt64.ofBitVec rspO, rbp := UInt64.ofNat rbpO, r13 := UInt64.ofNat r13O, r14 := 2 },
     dmem := dm }
 
 /-- The frame holds its bytes. -/
@@ -1577,11 +1579,12 @@ theorem holdO (j n : Nat) (hn : j + n ≤ 2888) :
     HoldsAt dm (rspO + BitVec.ofNat 64 j) (((frameO r13O rbpO).drop j).take n) :=
   hold_sub holdF j n (by rw [length_frameO]; exact hn)
 
-/-- **`ood_sample`'s preconditions hold at `prove_execution`'s site** (`proveOodLoc`): a stack of one word,
-`log_n = 1`, a sponge with nothing waiting and an empty proof in the live buffer of 8 bytes at `0x61000`, RBP and
-R13 the frame's words at `1696` and `136` (nonzero), the `tls_index` at `0x67000`, `IN_TASK` at `sc + 0x100`. -/
+/-- **`ood_sample`'s preconditions hold at `prove_execution`'s site** (`proveOodLoc`): a stack of two words,
+`log_n = 1` (`ParLenOk`: `2 = 2^1`), a sponge with nothing waiting and an empty proof in the live buffer of 8
+bytes at `0x61000`, RBP and R13 the frame's words at `1696` and `136` (nonzero), the `tls_index` at `0x67000`,
+`IN_TASK` at `sc + 0x100`. -/
 theorem ood_pre :
-    OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [] 0x61000 8 (zs 1) sO := by
+    OodPre rt 0 σ 1 0x4000 0x5000 0x6000 scr proveOodLoc sponge [] 0x61000 8 (zs 2) sO := by
   have ht : TablesAt sO 0 oodTables := tablesAt_of sO rfl _ _ (by decide)
   have hps : ∀ o, off (proveOodLoc.ps sO) o = rspO + BitVec.ofNat 64 (960 + o) := fun o ↦ by
     show rspO + BitVec.ofNat 64 960 + BitVec.ofNat 64 o = _
@@ -1597,8 +1600,8 @@ theorem ood_pre :
     show BitVec.ofNat 64 (wordOf dm (rspO + BitVec.ofNat 64 160) 8) = _
     rw [wordOf_at holdF 160 8 (by rw [length_frameO]; decide)]
     decide
-  have hreg : proveOodLoc.regions sO 0x61000 8 (zs 1).length =
-      [(rspO + BitVec.ofNat 64 960, 288), (0x61000, 8), (0x62000, 8), (rspO + BitVec.ofNat 64 2360, 56)] := by
+  have hreg : proveOodLoc.regions sO 0x61000 8 (zs 2).length =
+      [(rspO + BitVec.ofNat 64 960, 288), (0x61000, 8), (0x62000, 16), (rspO + BitVec.ofNat 64 2360, 56)] := by
     simp only [OodLoc.regions, hst]
     rfl
   refine ⟨rfl, by decide, ?_,
@@ -1612,7 +1615,7 @@ theorem ood_pre :
     by rw [hlog]; decide, mapped_at holdF 2360 56 (by rw [length_frameO]; decide), ?_, ?_, ?_, ?_,
     ?_, rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_regions_append
       (mapped_tables ht) mapped_vt_mle) mapped_panicRc) mapped_tls₂), by unfold OffStack NoWrap Apart; decide,
-    tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerTls_m⟩
+    tlsIndex_m.1, tlsIndex_m.2, inTask_m, workerTls_m, by rw [hlog]; unfold ParLenOk; decide⟩
   · rw [hreg]
     exact fragmentFrame_of 2888 _ sO 56 (by decide) rfl rfl
       (show 2888 ≤ (frameO r13O rbpO).length by rw [length_frameO]) (by decide) (by decide)
@@ -1643,6 +1646,11 @@ theorem ood_pre :
   · rw [hreg]; exact scratchPre _ (by decide)
   · rw [hreg]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide))
+
+/-- **`OodPre`'s `ParLenOk` holds at the deployed shape**: `log_n = 16` (`MIN_STACKED_LOG`) and 13 lanes of
+`2^(16 - 6) = 2^10` words (`pcs::ood`'s test), a partial stack of 13 rows of `2^min(16, 10)` words. -/
+theorem parLenOk_deployed : ParLenOk (13 * 2 ^ 10) 16 := by
+  unfold ParLenOk; decide +kernel
 
 /-! ## `mle_eval_par` -/
 

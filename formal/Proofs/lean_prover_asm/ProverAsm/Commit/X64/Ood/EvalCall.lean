@@ -168,7 +168,6 @@ theorem limb_addr (m0 : MachineData) {o : Nat} (ho : 1352 ≤ o) (t : Nat) :
 bytes of stack) returns at `cM` with `PM`, or the run stops. -/
 theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpec rt Sr cell (sc.tbs 0) sc.off)
-    (hlen : ParLenOk stack.length (proveOodLoc.logN m0))
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st)
@@ -348,7 +347,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       exact hheapF _ (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega)) (frame_facts h hS8 hfr).1
         (frame_facts h hS8 hfr).2.1
   have hpre := mle_pre h hS8 hSr (z := (zOf sponge m0).1) (by rw [hzl]; exact hL1) (by rw [hzl]; exact hL63)
-    hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1 (by rw [hzl]; exact hlen)
+    hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1 (by rw [hzl]; exact lenOk h)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1, -⟩ := id hpre
   have hscm := scratch_mo h
   -- `mle_eval_par` stops only on an allocation failure, a stop.

@@ -29,17 +29,11 @@ public section
 
 /-- **`ood_sample`'s contract** at `prove_execution`'s site (`proveOodLoc`), from directive 3677 to 3748 of the code
 placed at `k`, under the contracts of its callees `sample_vec`, `mle_eval_par`, `duplex` and
-`do_reserve_and_handle`, each called with `Sr + 8 ≤ S` bytes of stack (`duplex` with its own). `hlen` is temporary:
-the stack's length passes `mle_eval_par`'s asserts (`ParLenOk`) until `OodPre` states it. -/
+`do_reserve_and_handle`, each called with `Sr + 8 ≤ S` bytes of stack (`duplex` with its own). -/
 theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat} {cell tb : BitVec 64} {off : Nat}
      (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
     (hsv : SampleVecSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off) (hDup : DuplexSpec)
-    (hRS : ReserveSpec rt Sr)
-    -- TEMPORARY and VACUOUS: false as stated (`OodPre` allows any stack length) until `OodPre` states
-    -- `ParLenOk` (drafts/oodpre-parlen.diff, held); never used by the end theorem.
-    (hlen : ∀ {σ0 T pool wp sc sponge proof buf cap0 stack m0},
-      OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 →
-        ParLenOk stack.length (proveOodLoc.logN m0)) :
+    (hRS : ReserveSpec rt Sr) :
     OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc := by
   intro σ0 T pool wp sc sponge proof buf cap0 stack htb hoff m0 h
   subst htb hoff
@@ -62,7 +56,7 @@ theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Na
       (cap0 := cap0) hp) rfl
   refine c0_step hp hA0 fun st1 hm hpc hret => (sv_call h hSr hsv hA0 hm hpc hret).bind fun _ h2 => ?_
   rcases h2 with hS | h2
-  · refine cS_step hp hS fun st3 hm3 hpc3 hret3 => (me_call h hS8 hSr hmle (hlen h) hS hm3 hpc3 hret3).bind fun _ h4 => ?_
+  · refine cS_step hp hS fun st3 hm3 hpc3 hret3 => (me_call h hS8 hSr hmle hS hm3 hpc3 hret3).bind fun _ h4 => ?_
     rcases h4 with hM | h4
     · exact cM_step hp h hS8 hM hDS hDup hR hJ
     · exact .done _ (.inr h4)

@@ -1399,6 +1399,16 @@ def oodTables : List (Label × List UInt8) :=
     (".LCPI758_1", reduceShuffleBytes), (".LCPI759_0", layersShuffleBytes), (".LCPI761_0", reduceShuffleBytes),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", wordBytes 1 ++ List.replicate 16 0)]
 
+/-- **`mle_eval_par`'s length assertions pass** (`primitives::multilinear::mle_eval_par`,
+`primitives/src/multilinear.rs`): a table of `len` words at a point of `n` coordinates has at most `2^n` words, and
+it is full (`len = 2^n`), empty, or `n ≥ 3` and a whole number of rows of `2^min(n, 10)` words. Only a SMALL full
+table (`2^n < PAR_THRESHOLD = 2^12`) jumps to `mle_eval` and the empty table returns zero; a LARGE full table
+(`n ≥ 12`) takes the rows' path, whose assertion it passes (`3 ≤ n` and `2^min(n, 10) ∣ 2^n`). This is about those
+length assertions only, not about `mle_eval_par`'s other panics. `mle_eval_par`'s contract (`MleEvalParPre`) and
+`ood_sample`'s (`OodPre`) state it. -/
+def ParLenOk (len n : Nat) : Prop :=
+  len ≤ 2 ^ n ∧ (len = 2 ^ n ∨ len = 0 ∨ (3 ≤ n ∧ 2 ^ min n 10 ∣ len))
+
 /-- `ood_sample`'s entry state, inlined: with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`
 (the inlining function's body, which calls its callees at that RSP, so each enters at `8` modulo `16` as `drain`
 needs); the enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from
@@ -1423,7 +1433,15 @@ which `mle_eval_par`'s dispatch path reaches through `__tls_get_addr`; the `tls_
 `WORKER_ID` (`MleEvalParPre`); the workers' scratches off the stack (the callees write it, and a dispatch reads the
 scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables, the round constants and the `tls_index`es
 are apart, off the stack, none of the runtime's; the `tls_index`es none of the runtime's or the pool's
-(`RodataSafe`). -/
+(`RodataSafe`). The stack's length passes `mle_eval_par`'s length assertions at `logN` coordinates (`ParLenOk`),
+which the caller supplies. The prover's layout gives it: `ood_sample` (`pcs::ood::ood_sample`, `pcs/src/ood.rs`)
+takes the committed lanes of a `2^logN`-word stack, and its caller `lean_vm_core::pcs::commit`
+(`lean_vm_core/src/pcs.rs`) passes the stack of `StackShape::committed_len` words (`lean_vm_core/src/witness.rs`),
+`nLanes` lanes of `2^(logN - LOG_BATCH)` words each (`LOG_BATCH = verifier::whir::INITIAL_FOLDING_FACTOR = 6`),
+with `logN ≥ verifier::layout::MIN_STACKED_LOG = 16` (`commit` asserts it; `verifier::layout::stack`,
+`verifier/src/layout.rs`, floors the stack's logarithm there) and `1 ≤ nLanes ≤ 2^6` (`pcs::whir::commit_keeping`,
+`pcs/src/whir.rs`, asserts it before the sample). So the stack has at most `2^logN` words and is a whole number of
+rows of `2^10 = 2^min(logN, 10)` words, with `logN ≥ 3`. -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
@@ -1449,7 +1467,8 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
       tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
     (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
+    ParLenOk stack.length (loc.logN m)
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table

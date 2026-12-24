@@ -308,6 +308,11 @@ theorem scratch_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
     rw [eq_add_off] at hm ho
     exact ⟨hm, ho⟩
 
+/-- The stack's length passes `mle_eval_par`'s length assertions at `logN` coordinates (`OodPre`'s last conjunct). -/
+theorem lenOk (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
+    ParLenOk stack.length (proveOodLoc.logN m0) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
 /-- **`mle_eval_par`'s precondition at its call** `d1`, entered at the frame's base with `Sr + 8 ≤ S` bytes of stack:
 the result at `1344(%rsp)` (RDI), the stack (RSI, RDX), the point's bytes in the block at `zp` (RCX, R8); the runtime
 at `σ` along the fragment, as after code that dispatches from the start, the point's block live; memory kept, and
@@ -328,7 +333,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hlen : ParLenOk stack.length z.length) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
   obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
-    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW⟩ := id h
+    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW, -⟩ := id h
   have hstk : StackOk m0 S := hRt.1
   have hnwZ : NoWrap (BitVec.ofNat 64 zp) (24 * zcap) := (hrt.2.1.2.2 _ hzL).2.1
   have hnwC : NoWrap (BitVec.ofNat 64 zp) (24 * z.length) := by unfold NoWrap at hnwZ ⊢; omega

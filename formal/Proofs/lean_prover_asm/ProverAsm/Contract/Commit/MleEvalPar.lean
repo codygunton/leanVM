@@ -41,12 +41,6 @@ def mleEvalParLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11mul
 def mleValue (table : List K) (point : List E) : E :=
   mleK (Array.ofFn (n := 2 ^ point.length) fun i ↦ table.getD i.val 0) point
 
-/-- **`mle_eval_par`'s asserts pass** (`multilinear.rs`, `mle_eval_par`): the table has at most `2^n` words, and
-unless it has exactly `2^n` or none (the jump to `mle_eval`, the empty table), `n ≥ 3` and the table is a whole
-number of rows of `2^min(n, 10)` words. -/
-def ParLenOk (len n : Nat) : Prop :=
-  len ≤ 2 ^ n ∧ (len = 2 ^ n ∨ len = 0 ∨ (3 ≤ n ∧ 2 ^ min n 10 ∣ len))
-
 section
 variable [Kraken.Labels]
 
