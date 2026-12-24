@@ -161,9 +161,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, `AtTask`;
-the divisions' panics are dead. `hT32` is TEMPORARY: `TopologyAt`'s `T < 2 ^ 32` (b-topo32
-3e6cc7daff); at that merge it is deleted for `hmid.disp.pub.topo.lt`. -/
-theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb) (hT32 : X.T < 2 ^ 32)
+the divisions' panics are dead (`1 ≤ T < 2^32`, `TopologyAt`). -/
+theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {st : MachineState} (h : AtRows k rt S σ X lines r m0 σc linesc lo hi st)
@@ -180,6 +179,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb) (hT32 
   have hmid := h.mid
   set d := st.data.dmem with hd
   obtain ⟨perf, eff, hperf, heff, hTT, hT1⟩ := TopologyAt.counts hmid.disp.pub.topo
+  have hT32 := TopologyAt.lt hmid.disp.pub.topo
   have hperf64 := Trace.lt_of_wordAt hperf
   have heff64 := Trace.lt_of_wordAt heff
   set H := 2 ^ (r.length - 10) with hH
