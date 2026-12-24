@@ -951,8 +951,18 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
 
 end
 
+/-- **`__rust_alloc_zeroed` meets `RustAllocZeroedSpec`**, from `calloc`'s contract with the same
+stack, and `posix_memalign`'s and `memset`'s with 32 bytes less. -/
+theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
+    (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hms : MemsetSpec Sp)
+    (hS : Sp + 32 ≤ S) : RustAllocZeroedSpec rt S := by
+  rintro σ0 m0 ⟨hpre, hn, ⟨j, hj⟩, h16, hdf⟩
+  rw [show Kraken.label! rustAllocZeroedLabel = Host.addrOf k from hp.label (j := 0) rfl]
+  exact Eventually.mono (entry_step hp hcal hpm hms hS hpre hn hdf hj h16) fun _ h => h
+
 end
 
 #guard_axioms entry_step
+#guard_axioms rust_alloc_zeroed_spec
 
 end ProverAsm.Runtime.X64.RustAllocZeroed
