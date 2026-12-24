@@ -13,7 +13,8 @@ public import ProverX64V3Clmul.Shim.Cuts
 - `Final`: the entry's end: the return with `EntryPost`, the callee-saved registers, memory changed
   only in the output's words and buffer, the stack, the runtime's memory and memory that was not
   data memory; or an allocation failure;
-- `final_of`: `Final` from the return's facts.
+- `FinalX`: `Final` for `cpu::prove`'s callees with `execute_with` the run it made, the walk's end
+  (`cpu::prove`'s contract names that run, `CpuProvePost`).
 -/
 
 namespace ProverX64V3Clmul.Shim
@@ -62,11 +63,15 @@ def elems (r : Run) (i : Nat) : List HeapBlock :=
 
 end Run
 
+/-- `start`'s result slot, `40(%rsp)`: the frame's offset `48`. -/
+def Ctx.res (c : Ctx) : BitVec 64 := c.base + BitVec.ofNat 64 48
+
 section
 variable {Trace Block : Type}
 
 /-- **The run is `start`'s**: the model's preconditions, `start` returning the program, the
-program's bytes and blocks, the witness's elements, their shape, the blocks fresh and distinct. -/
+program's bytes (in the slot) and blocks (its layout's), the witness's elements, their shape, the
+blocks fresh and distinct. -/
 structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Run) : Prop where
   encodes : Encodes x r.A
   mainFrame : x.adv.mainFrame < 2 ^ 32
@@ -78,9 +83,13 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
     ProverAsm.Model.Shim.AreaOk r.pS r.A.streams.length 8 ∧
     ProverAsm.Model.Shim.AreaOk r.pE r.A.entries.length 8 ∧
     ProverAsm.Model.Shim.AreaOk r.pV r.A.values.length 8
-  start : startRun (r.hd x) (ProverAsm.Model.Shim.Contents.ofAreas r.A) r.o = .ok r.program
+  start : ∃ q, startRun (r.hd x) (ProverAsm.Model.Shim.Contents.ofAreas r.A) r.o = .ok q ∧
+    HintPerm q r.program
   pbytes : r.pbytes.length = 216
   prog : PR.progOf r.dh r.pbytes r.program r.bl
+  pslot : BytesAt r.dh c.res r.pbytes
+  pok : ProgramOk r.dh c.res
+  pbl : r.bl = programBlocks r.dh c.res
   witness : SliceAt 48 8 PR.witnessElem r.dh r.wptr r.program.decoded.witness
   wlen : r.wlen = r.program.decoded.witness.length
   wcap : r.wlen ≤ r.wcap ∧ r.wcap < 2 ^ 63
@@ -88,6 +97,17 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
   shape : WitnessShape r.dh r.wptr r.wlen
   fresh : ∀ b ∈ r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap, FreshB c b
   nodup : (r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap).Nodup
+
+/-- **The run's program at `a`**: its 216 bytes there, in memory that agrees with `start`'s on its
+blocks. -/
+theorem RunOk.programAt [Kraken.Labels] {PR : ProgramRepr} {c : Ctx} {x : Input} {r : Run}
+    (hr : RunOk PR c x r) {d : DataMem} {a : BitVec 64} (hb : BytesAt d a r.pbytes)
+    (hag : ∀ b ∈ r.bl, ∀ i < b.2,
+      d.get? (b.1 + BitVec.ofNat 64 i) = r.dh.get? (b.1 + BitVec.ofNat 64 i)) :
+    PR.programAt d a r.program r.bl :=
+  ProgramRepr.programAt_copy (a := c.res) ⟨⟨r.pbytes, hr.pbytes, hr.pslot, hr.prog⟩, hr.pok, hr.pbl⟩
+    (fun i hi ↦ by
+      rw [hb i (by rw [hr.pbytes]; exact hi), hr.pslot i (by rw [hr.pbytes]; exact hi)]) hag
 
 /-- **The writes the entry makes** past `start`'s success: the rate's check, the buffer's,
 `cpu::prove`'s result (`proveBytes` of the program). -/
@@ -113,19 +133,34 @@ def Final [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (s
       c.σ₀.own a ∨ Unm c.m0 a)) ∨
     AtAllocFailure st
 
+/-- **The entry's end**, for `cpu::prove`'s callees `C` with `execute_with` replaced by the run it
+made (`Contract.Prove.withRun`; `C`'s own where `cpu::prove` makes none). -/
+def FinalX [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) :
+    Prop :=
+  ∃ f, Final { C with executeWith := f } c x st
+
+/-- `Final` is the end for `C`'s own `execute_with`. -/
+theorem FinalX.of [Host] {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Input}
+    {st : MachineState} (h : Final C c x st) : FinalX C c x st :=
+  ⟨C.executeWith, h⟩
+
 /-- **`EntryPost` from a run**: the status, the output's words and the buffer's bytes `W`
 says. -/
 theorem entryPost_of {PR : ProgramRepr} [Kraken.Labels] {C : Callees (EntryTypes Trace Block)}
     {c : Ctx} {x : Input} {r : Run} (hr : RunOk PR c x r) {m : MachineData}
     (hs : status m = (r.W C c x).status)
     (ho : OutputWritten m.dmem c.outp (r.W C c x).length (r.W C c x).faultPc)
-    (hb : ∀ bs, (r.W C c x).bytes = some bs → BytesAt m.dmem c.buf bs) :
+    (hb : ∀ bs, (r.W C c x).bytes = some bs → BytesAt m.dmem c.buf bs)
+    (hrel : RunsExecutor x c.buf c.cap → ExecRelAt C x r.program) :
     EntryPost C x c.outp c.buf c.cap m := by
   obtain ⟨hI, hH, hA, hNB, hNL, hS, hE, hV⟩ := hr.areas
-  refine ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o, hr.encodes, hr.mainFrame,
-    hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
-  have h := hr.start
+  obtain ⟨q, h, hq⟩ := hr.start
   simp only [Run.hd] at h
+  refine ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o, fun _ ↦ r.program,
+    fun q' hq' ↦ ?_, hr.encodes, hr.mainFrame, hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
+  · rw [h] at hq'
+    cases hq'
+    exact ⟨hq, hrel⟩
   simp only [h]
   exact ⟨hs, ho, hb⟩
 
@@ -147,10 +182,13 @@ theorem entryPost_err {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Inpu
     {m : MachineData} (hst : status m = s) (ho : OutputWritten m.dmem c.outp 0 0) :
     EntryPost C x c.outp c.buf c.cap m := by
   obtain ⟨hI, hH, hA, hNB, hNL, hS, hE, hV⟩ := hareas
-  refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
   have hr : startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .error s := by
     simp [startRun, StateT.run', hs]
+  refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, id, fun q hq ↦ ?_, he, hmf, hI, hH,
+    hA, hNB, hNL, hS, hE, hV, ?_⟩
+  · rw [hr] at hq
+    cases hq
   simp only [hr, entryWrites]
   exact ⟨hst, ho, fun _ h ↦ by cases h⟩
 

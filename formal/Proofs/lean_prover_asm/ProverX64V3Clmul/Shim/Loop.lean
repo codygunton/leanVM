@@ -137,6 +137,7 @@ theorem LF.mono {st : Bool} {todo todo' : List HeapBlock} {g g' : Nat → BitVec
   lt := h.lt
   status := by rw [hg 29 (by omega)]; exact h.status
   bytes bs hbs := let ⟨hl, hb'⟩ := h.bytes bs hbs; ⟨hl, hb bs hl hb'⟩
+  rel := h.rel
 
 /-- A substitution of the loop's ghosts keeps the others. -/
 theorem gOf_out [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ 40 ≤ q.1 && q.1 < 47))
@@ -158,7 +159,7 @@ theorem Rt.bytes {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {
     (hb : b ∈ todo) {o : Nat} (ho : o < b.2) :
     d.get? (b.1 + BitVec.ofNat 64 o) = dh.get? (b.1 + BitVec.ofNat 64 o) :=
   let ⟨_, _, ht⟩ := h
-  (ht.2 b hb).2.2 o ho
+  (ht.2 b hb).2.2.1 o ho
 
 /-- A block still to give back does not wrap around. -/
 theorem Rt.noWrap {todo : List HeapBlock} {dh d : DataMem} (h : Rt c todo dh d) {b : HeapBlock}

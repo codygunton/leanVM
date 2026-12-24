@@ -25,6 +25,12 @@ requires at a call and a return:
   at the thread's exit. `std`'s `thread_local::destructors::linux_like::register`, which the first
   use of a thread-local with a destructor calls (the NTT's scratch, `ScratchAt`), tail-calls it
   through its GOT slot when the slot is not null, as in the pinned link.
+- `std::sys::random::linux::hashmap_random_keys`: returns two words in RAX and RDX, nothing said of
+  their values. It reads the kernel's randomness (`getrandom`, or `/dev/urandom` through a
+  `OnceLock<File>`), outside Kraken's model, and writes only its frame (the scratch stack) and the
+  three statics of `std::sys::random::linux::getrandom` (`getrandomStatics`); the runtime gives
+  nothing, keeps its live blocks and leaves the hole alone. It assumes that `getrandom` or
+  `/dev/urandom` succeeds: std panics otherwise (`unwrap_failed`, `slice_index_fail`).
 
 None of them says anything about the vector registers beyond what its postcondition states, so a
 call keeps none, and the others say nothing about the direction flag.
@@ -102,13 +108,14 @@ def FutexWakeSpec [Host] (S : Nat) : Prop :=
 points to a `tls_index` (a module id and an offset, 8 bytes each) that does not wrap around; RAX is
 `tb` plus the offset. The call may allocate the block on the thread's first access, in the
 runtime's memory: it becomes the runtime's (`σ'.own`), never a block handed to the program, so the
-live blocks are unchanged. -/
+live blocks are unchanged, and never in the hole (`HoleKept`). -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
       m.df = false)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
-      reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) ∧ m'.df = false)
+      reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
+      HoleKept m m') ∧ m'.df = false)
 
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
 stated. -/
@@ -118,11 +125,39 @@ def Log10Spec [Host] (S : Nat) : Prop :=
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
 stack. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
-blocks are unchanged, as for `__tls_get_addr`. EAX (`0`, or an error that `register` ignores) is
-not stated. -/
+blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX (`0`,
+or an error that `register` ignores) is not stated. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
+      HoleKept m m') ∧ m'.df = false)
+
+/-- `std::sys::random::linux::hashmap_random_keys`'s label in the pinned prover. -/
+def hashmapRandomKeysLabel : Label :=
+  "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux19hashmap_random_keys"
+
+/-- The statics `hashmap_random_keys` writes, in the pinned prover's `.data`: `getrandom::DEVICE`
+(a `OnceLock<File>`, 8 bytes), `GETRANDOM_AVAILABLE` and `GRND_INSECURE_AVAILABLE` (an `AtomicBool`
+each). -/
+def getrandomStatics [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  [((Kraken.label! "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE").toBitVec, 8),
+    ((Kraken.label! "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom19GETRANDOM_AVAILABLE.0").toBitVec, 1),
+    ((Kraken.label! "_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom23GRND_INSECURE_AVAILABLE.0").toBitVec, 1)]
+
+/-- **`hashmap_random_keys`'s contract**: with the runtime's precondition and the statics mapped,
+not wrapping, off the call's stack and none of the runtime's memory, it returns (RAX and RDX any two
+words: nothing is assumed of their values) with memory changed only in the runtime's memory, the
+scratch stack and the statics (`RtPost` with `G` the statics), the runtime given nothing, its live
+blocks unchanged and the hole left alone (`HoleKept`). It assumes that the kernel's randomness
+source does not fail: `getrandom` or `/dev/urandom` succeeds, std panics otherwise
+(`unwrap_failed`, `slice_index_fail`). -/
+def HashmapRandomKeysSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! hashmapRandomKeysLabel)
+    (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ ∀ r ∈ getrandomStatics, Mapped m.dmem r.1 r.2 ∧
+      NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ scratchRet m S (r.1 + BitVec.ofNat 64 i) ∧
+        ¬ σ.own (r.1 + BitVec.ofNat 64 i))
+    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ getrandomStatics, InRange r.1 r.2 p) m m' ∧
+      NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m') ∧ m'.df = false)
 
 end
 

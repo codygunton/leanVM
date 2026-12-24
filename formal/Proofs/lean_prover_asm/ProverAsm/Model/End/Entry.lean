@@ -3,6 +3,8 @@ module
 public import ProverAsm.Model.End.Shim
 public import ProverAsm.Model.End.Bytes
 public import ProverAsm.Model.Shim.Output
+public import ProverAsm.Model.End.LayoutFacts
+public import ProverAsm.Contract.Prove.ExecRel
 
 /-!
 # The shim's `leanvm_prover_prove` entry, past its callees
@@ -21,14 +23,16 @@ callees' contracts as named hypotheses, and what follows from it for the model.
   layout, `Result<Started, u32>` in the program's first word's niche `-1`): on the words of the
   statement's input `x` (the areas `A` of `Encodes x A`, `Header.ofInput`, `Contents.ofAreas`),
   for some allocation oracle `o`, `Shim.start` either fails with `s`, which the slot holds as the
-  error, or returns `program`, which the slot holds (`ProgramAt`), with its witness, `output`
-  and public input.
+  error, or returns `program`, which the slot holds up to the order of its hint map's entries
+  (`ProgramAt` of a `HintPerm` of it: the `HashMap`'s order), with its witness, `output` and public
+  input.
 * `CpuProvePost`: **`cpu::prove`'s contract**: called on `ProgramAt` of `program`, the witness
   slice and the public input `start` returned, at the rate `ρ`, it leaves in its result slot the
   model's `proveBytes` for that `program`.
 * `EntryPost`: **what the entry establishes**: its returned status, the output's written words
   and the buffer's bytes are `entryWrites` for some oracle `o` of `start` on the input's areas,
-  the `cpu::prove` result being `proveBytes` of the program `start` returned.
+  the `cpu::prove` result being `proveBytes` of the program `start` returned, up to the order of
+  its hint map's entries (`HintPerm`).
 * `EntryPost.start`: the program `cpu::prove` is called on is the one `start` returns (`hd` of
   `modelProve_eq_specProve_start`); `entryPost_outcome`: from the model's account of
   `cpu::prove`'s bytes (`CpuProveFacts`, that theorem with `proveBytes_spec`) the entry's status
@@ -54,18 +58,6 @@ abbrev EntryTypes (Trace Block : Type) : Types :=
   ModelTypes ProverAsm.Model.Shim.Program Trace Block
 
 /-! ## The Rust values in memory -/
-
-/-- A heap block the allocator handed out: its address and its byte count. -/
-abbrev HeapBlock := BitVec 64 × Nat
-
-/-- The 8-byte word `k` of the value at `a`, little-endian. -/
-def fieldOf (d : DataMem) (a : BitVec 64) (k : Nat) : Nat :=
-  ProverAsm.Runtime.wordOf d (a + BitVec.ofNat 64 (8 * k)) 8
-
-/-- A `Vec`'s buffer of elements of `size` bytes: a block of `size · cap` bytes at `ptr`, unless
-its capacity `cap` is `0` (then it owns no block). -/
-def vecBlock (size cap ptr : Nat) : List HeapBlock :=
-  if cap = 0 then [] else [(BitVec.ofNat 64 ptr, size * cap)]
 
 /-- The buffers of the `n` `Vec<F192>` from the `i`th of the array at `v` (`(cap, ptr, len)`,
 24 bytes each), in `drop`'s order. -/
@@ -118,10 +110,13 @@ structure ProgramRepr where
       d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     witnessElem d' e x
 
-/-- A `Program` at `a` holding `p`, its heap the blocks `bl`: its 216 bytes and `progOf`. -/
+/-- A `Program` at `a` holding `p`, its heap the blocks `bl`: its 216 bytes and `progOf`, well
+formed (`ProgramOk`), `bl` the blocks it owns in its drop's order (`programBlocks`, its layout
+`ProverAsm/Model/End/Layout.lean`). -/
 def ProgramRepr.programAt (PR : ProgramRepr) (d : DataMem) (a : BitVec 64)
     (p : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) : Prop :=
-  ∃ bs : List UInt8, bs.length = 216 ∧ BytesAt d a bs ∧ PR.progOf d bs p bl
+  (∃ bs : List UInt8, bs.length = 216 ∧ BytesAt d a bs ∧ PR.progOf d bs p bl) ∧
+    ProgramOk d a ∧ bl = programBlocks d a
 
 /-- **A `Program`'s copy**: its 216 bytes copied from `a` to `a'`, its heap's blocks unchanged,
 the copy holds the same program. -/
@@ -131,8 +126,28 @@ theorem ProgramRepr.programAt_copy {PR : ProgramRepr} {d d' : DataMem} {a a' : B
     (hb : ∀ b ∈ bl, ∀ i < b.2,
       d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
     PR.programAt d' a' p bl := by
-  obtain ⟨bs, hlen, hbs, hp⟩ := h
-  exact ⟨bs, hlen, fun i hi ↦ (hc i (hlen ▸ hi)).trans (hbs i hi), PR.progOf_frame hp hb⟩
+  obtain ⟨⟨bs, hlen, hbs, hp⟩, hok, rfl⟩ := h
+  obtain ⟨heq, hok'⟩ := programBlocks_congr hc hok hb
+  exact ⟨⟨bs, hlen, fun i hi ↦ (hc i (hlen ▸ hi)).trans (hbs i hi), PR.progOf_frame hp hb⟩, hok',
+    heq.symm⟩
+
+/-- **`p'` is `p` with its hint map's entries in another order**: the same program but for the order
+of `decoded.hints`' entries (one per pc), each entry's `Vec<RHint>` in its own order. `start`'s
+`Program::new` builds a `HashMap`, whose iteration (the order `cpu::prove` meets the entries in
+memory, `HintsAt`) is the buckets', not the insertion's; the model's results are the same for
+every such order (`ProverAsm.Model.Shim.start_okOr`, `start_executeOnce`). -/
+def HintPerm (p p' : ProverAsm.Model.Shim.Program) : Prop :=
+  ∃ hs, List.Perm hs p.decoded.hints ∧ p' = { p with decoded := { p.decoded with hints := hs } }
+
+/-- A program is a reordering of itself. -/
+theorem HintPerm.refl (p : ProverAsm.Model.Shim.Program) : HintPerm p p :=
+  ⟨p.decoded.hints, List.Perm.refl _, rfl⟩
+
+/-- A reordering of the hints keeps the witness. -/
+theorem HintPerm.witness {p p' : ProverAsm.Model.Shim.Program} (h : HintPerm p p') :
+    p'.decoded.witness = p.decoded.witness := by
+  obtain ⟨hs, -, rfl⟩ := h
+  rfl
 
 /-- The blocks `bl` were handed out since `m`, the runtime at `σ` then (each byte the runtime's or
 not data memory in `m`), each once, none empty, and are live at `σ'`. -/
@@ -171,12 +186,39 @@ def ResultAt {T : Types} (pcOf : T.ExecError → Nat) (faultOf : T.ExecError →
   | .error (.witnessOutOfRange _), bl => f 0 = errTag 3 ∧ bl = []
   | .error .grindFailed, bl => f 0 = errTag 4 ∧ bl = []
 
+/-- `ResultAt` reads the result's first 13 words. -/
+theorem resultAt_congr {T : Types} {pcOf : T.ExecError → Nat}
+    {faultOf : T.ExecError → ProverAsm.Model.Execute.Fault} {f f' : Nat → Nat} {d : DataMem}
+    {res : Except (ProveError T) (List UInt8)} {bl : List HeapBlock} (hf : ∀ k < 13, f' k = f k)
+    (h : ResultAt pcOf faultOf f d res bl) : ResultAt pcOf faultOf f' d res bl := by
+  match res, h with
+  | .ok bs, h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega), hf 3 (by omega)]
+  | .error (.invalidRate _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+  | .error (.execution e), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 3 (by omega), hf 4 (by omega), hf 5 (by omega),
+      hf 12 (by omega)]
+  | .error (.unconstrainedReads _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega), hf 1 (by omega), hf 2 (by omega)]
+  | .error (.witnessOutOfRange _), h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+  | .error .grindFailed, h =>
+    simp only [ResultAt] at h ⊢
+    rwa [hf 0 (by omega)]
+
 /-! ## The contracts -/
 
 open ProverAsm.Statement in
 /-- **`start`'s post-state**: on the input `x`'s areas `A` (the words `start` reads, `Encodes x A`
 with the areas' counts and pointers `pI … pV`) and some allocation oracle `o`, the slot `res` in
-`d'` holds `start`'s failure `s`, or the program it returned with its heap's blocks `bl`, its
+`d'` holds `start`'s failure `s`, or the program it returned, its hint map's entries in the
+`HashMap`'s order (`HintPerm`), with its heap's blocks `bl`, its
 witness, the output's address and the public input; the program's and the witness's blocks were
 handed out since the call `m` (the runtime at `σ`) and are live at `σ'`. -/
 def StartPost (PR : ProgramRepr) (x : Input) (outp res : BitVec 64)
@@ -196,8 +238,8 @@ def StartPost (PR : ProgramRepr) (x : Input) (outp res : BitVec 64)
         (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
         (ProverAsm.Model.Shim.Contents.ofAreas A) o with
     | .error s => fieldOf d' res 0 = 2 ^ 64 - 1 ∧ fieldOf d' res 1 % 2 ^ 32 = s
-    | .ok (program, _) => fieldOf d' res 0 ≠ 2 ^ 64 - 1 ∧ ∃ bl,
-      PR.programAt d' res program bl ∧
+    | .ok (program, _) => fieldOf d' res 0 ≠ 2 ^ 64 - 1 ∧ ∃ p' bl, HintPerm program p' ∧
+      PR.programAt d' res p' bl ∧
         SliceAt 48 8 PR.witnessElem d' (fieldOf d' res 28) program.decoded.witness ∧
         fieldOf d' res 29 = program.decoded.witness.length ∧
         fieldOf d' res 29 ≤ fieldOf d' res 27 ∧ fieldOf d' res 27 < 2 ^ 63 ∧
@@ -210,15 +252,34 @@ open ProverAsm.Statement in
 /-- **`cpu::prove`'s post-state** for the call the entry makes: on `ProgramAt` of `program` (the
 entry's copy of it, RSI), the witness slice (RDX, RCX), the public input (R8) and the rate `ρ`
 (R9), the result slot `res` (RDI) in `d'` holds `proveBytes` of that program (the orchestration's
-`Orch.prove` on `program`, its witness and public input, then the transcript's bytes), its blocks
-handed out since the call `m` (the runtime at `σ`) and live at `σ'`. -/
+`Orch.prove` on `program`, its witness and public input, then the transcript's bytes) for the run
+`run` `execute_with` made (`withRun`), one the executor's model allows on the pool's `T` threads
+(`ExecRel`: the run with segments is a relation) at a rate in `1..=4`; its blocks handed out since
+the call `m` (the runtime at `σ`) and live at `σ'`. -/
 def CpuProvePost (C : Callees (EntryTypes Trace Block)) (x : Input)
-    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (res : BitVec 64)
+    (program : ProverAsm.Model.Shim.Program) (ρ : Nat) (T : Nat) (res : BitVec 64)
     (σ : ProverAsm.Runtime.RtState) (m : MachineData) (σ' : ProverAsm.Runtime.RtState)
     (d' : DataMem) : Prop :=
-  ∃ bl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
+  ∃ run, (1 ≤ ρ ∧ ρ ≤ 4 → ProverAsm.Contract.Prove.ExecRel T
+      (ProverAsm.Contract.Prove.planOf program) program.decoded.witness
+      (x.input.word0, x.input.word1) run) ∧
+    ∃ bl, ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
       (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) (fieldOf d' res) d'
-      (proveBytes C x.prog x.input program program.decoded.witness ρ) bl ∧ Owned σ m σ' bl
+      (proveBytes (ProverAsm.Contract.Prove.withRun C run) x.prog x.input program
+        program.decoded.witness ρ) bl ∧ Owned σ m σ' bl
+
+/-- **The entry runs the executor**: past `start`, a rate in `1..=4` and a buffer of capacity `0`
+or at a nonzero address (`proveWrites`' check), so that `cpu::prove` calls `execute_with`. -/
+def RunsExecutor (x : ProverAsm.Statement.Input) (buf : BitVec 64) (cap : Nat) : Prop :=
+  1 ≤ x.rho ∧ x.rho ≤ 4 ∧ ¬(cap ≠ 0 ∧ buf.toNat = 0)
+
+/-- **The callees' `execute_with` on `program` is a run the executor's model allows**, on some
+number `T` of the pool's threads (`ExecRel`). -/
+def ExecRelAt (C : Callees (EntryTypes Trace Block)) (x : ProverAsm.Statement.Input)
+    (program : ProverAsm.Model.Shim.Program) : Prop :=
+  ∃ T, ProverAsm.Contract.Prove.ExecRel T (ProverAsm.Contract.Prove.planOf program)
+    program.decoded.witness (x.input.word0, x.input.word1)
+    (C.executeWith program program.decoded.witness (x.input.word0, x.input.word1))
 
 /-! ## The entry -/
 
@@ -244,11 +305,18 @@ open ProverAsm.Statement in
 /-- **What the entry establishes** (the walk's conclusion, from `StartPost` and `CpuProvePost`):
 on the input `x` and the output at `outp` with the buffer `buf` of `cap` bytes, the memory `m'` at
 the return holds the status and the words `entryWrites` gives, for some oracle `o` of `start` on
-the input's areas, `cpu::prove`'s result being `proveBytes` of the program `start` returned, at
-the rate word `x.rho`. -/
+the input's areas, `cpu::prove`'s result being `proveBytes` of the program `start` returned with
+its hint map's entries in the order `pf` gives (`HintPerm`: the order in memory), at the rate word
+`x.rho`; where the entry runs the executor (`RunsExecutor`), the callees' `execute_with` on that
+program a run the executor's model allows (`ExecRelAt`). The callees are `cpu::prove`'s callees
+with `execute_with` the run it made (`Shim.FinalX`). -/
 def EntryPost (C : Callees (EntryTypes Trace Block)) (x : Input) (outp buf : BitVec 64)
     (cap : Nat) (m' : MachineData) : Prop :=
-  ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o : List Bool),
+  ∃ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o : List Bool)
+    (pf : ProverAsm.Model.Shim.Program → ProverAsm.Model.Shim.Program),
+    (∀ q, startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
+      (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok q → HintPerm q (pf q) ∧
+        (RunsExecutor x buf cap → ExecRelAt C x (pf q))) ∧
     Encodes x A ∧ x.adv.mainFrame < 2 ^ 32 ∧
     ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8 ∧
     ProverAsm.Model.Shim.AreaOk pH A.hints.length 8 ∧
@@ -262,7 +330,7 @@ def EntryPost (C : Callees (EntryTypes Trace Block)) (x : Input) (outp buf : Bit
         (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault) x.rho buf.toNat cap
       (startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
         (ProverAsm.Model.Shim.Contents.ofAreas A) o)
-      fun program ↦ proveBytes C x.prog x.input program program.decoded.witness x.rho
+      fun program ↦ proveBytes C x.prog x.input (pf program) (pf program).decoded.witness x.rho
     ProverAsm.Statement.status m' = w.status ∧ OutputWritten m'.dmem outp w.length w.faultPc ∧
       ∀ bs, w.bytes = some bs → BytesAt m'.dmem buf bs
 
@@ -287,7 +355,8 @@ theorem EntryPost.start {C : Callees (EntryTypes Trace Block)}
           (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
           (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o')) ∨
         ProverAsm.Statement.status m' = ProverAsm.Model.Shim.allocFailed) := by
-  obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, hw⟩ := h
+  obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, _pf, _hpf, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, hw⟩ :=
+    h
   refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
   cases hs : ProverAsm.Model.Shim.start
       (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
@@ -307,18 +376,22 @@ theorem EntryPost.start {C : Callees (EntryTypes Trace Block)}
 
 open ProverAsm.Statement in
 /-- **The model's account of `cpu::prove`'s bytes** for the program `start` returns on the input's
-areas: `ProveSpec`, the end statement's account of the result's cases. It is
-`ExecOrch.prove_outcome_seg`'s and `End.proveBytes_spec`'s conclusions, on the hypotheses of
-`modelProve_eq_specProve_start` (`hd` the `start` of the areas, `hex` for that program). -/
-def CpuProveFacts (C : Callees (EntryTypes Trace Block)) (x : Input) : Prop :=
+areas, the callees' `execute_with` on it a run the executor's model allows (`ExecRelAt`) where the
+entry runs the executor: `ProveSpec`, the end statement's account of the result's cases. It is
+`ExecOrch.prove_outcome_seg`'s and `End.proveBytes_spec`'s conclusions (their `SegExecutesAs` from
+`ExecRelAt` by `Contract.Prove.segExecutesAs_of`), on the hypotheses of
+`modelProve_eq_specProve_start` (`hd` the `start` of the areas). -/
+def CpuProveFacts (C : Callees (EntryTypes Trace Block)) (x : Input) (buf : BitVec 64)
+    (cap : Nat) : Prop :=
   ∀ (A : Areas) (pI pH pA pNB pNL pS pE pV : Nat) (o o' : List Bool)
     (program : ProverAsm.Model.Shim.Program),
     Encodes x A →
     ProverAsm.Model.Shim.start
       (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .ok (program, o') →
+    ∀ p', HintPerm program p' → (RunsExecutor x buf cap → ExecRelAt C x p') →
     ProverAsm.Model.Shim.ProveSpec (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
-      (fun e ↦ e.fault) x (proveBytes C x.prog x.input program program.decoded.witness x.rho)
+      (fun e ↦ e.fault) x (proveBytes C x.prog x.input p' p'.decoded.witness x.rho)
 
 open ProverAsm.Statement in
 /-- **The entry's status is one the end statement allows** (`ProveOutcome`), from what the walk
@@ -328,9 +401,10 @@ nonzero (`OutputAt`). A failure of `start` is `ALLOC_FAILED` (`ProveOutcome`'s `
 theorem entryPost_outcome {C : Callees (EntryTypes Trace Block)} {x : Input}
     {outp buf : BitVec 64} {cap : Nat} {m' : MachineData} (hv : ValidInput x)
     (hrho : x.rho < 2 ^ 32) (hbuf : cap ≠ 0 → buf ≠ 0) (h : EntryPost C x outp buf cap m')
-    (hf : CpuProveFacts C x) :
+    (hf : CpuProveFacts C x buf cap) :
     ProveOutcome x outp buf cap m'.dmem (status m') := by
-  obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, hw⟩ := h
+  obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, pf, hpf, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV,
+    hw⟩ := h
   dsimp only at hw
   obtain ⟨hst, hout, hbytes⟩ := hw
   cases hs : ProverAsm.Model.Shim.start
@@ -353,7 +427,8 @@ theorem entryPost_outcome {C : Callees (EntryTypes Trace Block)} {x : Input}
     rw [hr] at hst hout hbytes
     simp only [entryWrites, not_le.mpr hrho] at hst hout hbytes
     obtain ⟨program, o'⟩ := r
-    have hspec := hf A pI pH pA pNB pNL pS pE pV o o' program he hs
+    have hspec := hf A pI pH pA pNB pNL pS pE pV o o' program he hs (pf program) (hpf _ hr).1
+      (hpf _ hr).2
     rw [hst]
     exact ProverAsm.Model.Shim.proveWrites_outcome hspec hbuf hout hbytes
 
