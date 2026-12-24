@@ -215,7 +215,7 @@ srcDir = "cli"
 
 [[lean_lib]]
 name = "ProverAsmPlacement"
-roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.Relro", "ProverAsm.EntryChain"]
+roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.LinkedStopsApart", "ProverAsm.LinkedLoader", "ProverAsm.Relro", "ProverAsm.EntryChain"]
 
 # The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
 [[lean_exe]]
