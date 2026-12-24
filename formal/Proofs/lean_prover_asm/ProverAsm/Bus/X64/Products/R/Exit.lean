@@ -40,13 +40,15 @@ def PBin [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
 
 /-- **At `RET`'s entry** (`res`), the walk at the state `s`, the transcript at the sponge `sp` after
 the bytes `bytes`: `PR` with the walk done (`fromLayer a 0 s`) and the point's `Vec` (ghosts 150,
-151) holding `s.point` (`PointAt`), its length at `80(%rsp)`, the values at `2944(%rsp)`. -/
+151) holding `s.point` (`PointAt`), its length at `80(%rsp)`, the values at `2944(%rsp)`, three of
+them; the point's pointer nonzero and 8-aligned, as the result's `Vec` asks. -/
 def PRes [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a 0 s) sp bytes sp g d
-      (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) ∧
-    UsizeAt d.dmem (off (g 24) 80) s.point.length ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values
+      (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) (some 0) ∧
+    UsizeAt d.dmem (off (g 24) 80) s.point.length ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values ∧
+    g 151 ≠ 0 ∧ (g 151).toNat % 8 = 0 ∧ s.values.length = 3
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
@@ -56,9 +58,9 @@ omit [Host] in
 /-- `PR` with other own facts `X`, which hold at every runtime state. -/
 theorem PR.withX {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {d : MachineData} [Kraken.Labels] {X0 : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X0)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X0 L)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : ∀ σ, X σ g d) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X := by
+    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, -⟩ := h.rt
   exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6, hX σ⟩
 
@@ -250,7 +252,8 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     pushedPush2.2.2.1 pushedPush2.2.2.2 ?_ ?_
     (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
-      exact List.not_mem_nil)) fun hpr' _ => ⟨?_, ?_, ?_⟩
+      exact List.not_mem_nil)) fun hpr' _ => ⟨?_, ?_, ?_, by show (8#64 : BitVec 64) ≠ 0; decide,
+        by show (8#64 : BitVec 64).toNat % 8 = 0; rfl, rfl⟩
   · -- the new region: the result, an argument's
     intro r hr25 b n hrb
     change (res.regions g')[r]? = some (b, n) at hrb
@@ -295,7 +298,7 @@ theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     rw [load_usize h8' h2912, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · -- `PR` at the leaves: the walk done, the empty point
     refine (show fromLayer a 0 ⟨[root a 0, root a 0, root a 2], []⟩ = afterRoots a by
-      rw [afterRoots_eq, hD]) ▸ hpr'.withX fun σ => ?_
+      rw [afterRoots_eq, hD]) ▸ (hpr'.withX fun σ => ?_).below 0
     exact PointAt.empty (g' 151) σ g' st'.data
   · show UsizeAt st'.data.dmem (off (g' 24) 80) 0
     rw [show g' 24 = g 24 from hgg 24 (.inl (by omega))]; exact h80
@@ -385,6 +388,7 @@ theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         obtain rfl := List.mem_singleton.mp hq
         exact absurd (regions_lt (B := bin) hrb) (by decide)
   · rw [hDg, ← afterRoots_eq]
+    refine PR.below ?_ a.D
     exact hpr'.withX fun σ => PointAt.empty _ σ g' st'.data
 
 end

@@ -39,14 +39,16 @@ def NewPt [Kraken.Labels] (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
         (p, 24) ∉ ({ a.ps.heap with proof := h } : TranscriptTier.PsHeap).blocks
 
 /-- **At `BIN.ml`**, the challenge `y` drawn from `sp`: `PR` with the walk from `D - 1` at `[y]` left,
-the block (ghost 181) null or new (`NewPt`); `BinL`, `y`'s limbs, the values `binVals a y` at 2944. -/
+the block (ghost 181) null or new (`NewPt`); `BinL`, `y`'s limbs, the values `binVals a y` at 2944;
+the block 8-aligned (`malloc`'s alignment, which the result's `Vec` asks). -/
 def PMl [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
     (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) ⟨binVals a (sampled sp).1, [(sampled sp).1]⟩)
       (sampled sp).2 bytes (sampled sp).2 g d
       (fun σ g d => g 181 = 0 ∨ NewPt S σ0 m0 T sc a (g 181) σ g d) ∧
-    BinL a g ∧ XLanes (sampled sp).1 178 g ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a (sampled sp).1)
+    BinL a g ∧ XLanes (sampled sp).1 178 g ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) (binVals a (sampled sp).1) ∧
+    (g 181).toNat % 8 = 0
 
 end
 
@@ -250,7 +252,7 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       exact hnl (psHeap_live hP _ hin)
   refine ⟨hce, fresh2_none (by decide), ps_alias rfl rfl, fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [BIN.ml, BIN.cutB, cut3, cut2, alignB, constAl, consts_length])]
-      exact List.not_mem_nil), hdf2, ?_, ?_, ?_, ?_⟩
+      exact List.not_mem_nil), hdf2, ?_, ?_, ?_, ?_, ?_⟩
   · exact PR.rtCall (X' := fun σ g d => g 181 = 0 ∨ NewPt S σ0 m0 T sc a (g 181) σ g d) hpre hSr hpr1 hr hb2 (fun j hj => hg2 j (by
       rcases hj with rfl | rfl | ⟨t, rfl⟩ | hj | ⟨hj1, hj2⟩
       · decide
@@ -270,6 +272,15 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     · exact hf (.inr (.inl hx))
     · exact hx
     · exact hf (.inr (.inr hx))
+  · -- the block 8-aligned: `malloc(24)`'s alignment, or null
+    show (g2 181).toNat % 8 = 0
+    rw [e181]
+    rcases hal.2 with ⟨h0, -⟩ | ⟨-, -, hal8, -⟩
+    · rw [h0]; rfl
+    have h24 : (reg st1.data .rdi).toNat = 24 := by
+      rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl
+    rw [h24] at hal8
+    exact hal8 3 (by decide) (by decide)
 
 end
 

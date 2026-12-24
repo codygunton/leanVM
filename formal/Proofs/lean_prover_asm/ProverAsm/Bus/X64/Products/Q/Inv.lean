@@ -15,7 +15,8 @@ public import ProverAsm.Bus.X64.Products.R.Facts
   layers (`LayersAt`, ghosts `120 + 3 t` on);
 - the `Leaves`' ghosts (`OnesG`, 420 to 426), which `RL` reads;
 - the layer (ghost 201), even, from `2` to `D`;
-- the layers' contents but the one `QuaternaryLayerState::new` takes (`LayersBut`: level `layer - 2`
+- the layers' contents below the layer but the one `QuaternaryLayerState::new` takes, and the root
+  (`LayersBut`: the levels from the layer up spent by the layers before, level `layer - 2`
   any, `std::mem::take` leaves it empty);
 - the live blocks off the entry's stack (`LiveOff`);
 - the cut's own facts `X` at the same `σ` (from `mc` on the trees' states, `QTrees`).
@@ -39,15 +40,16 @@ open R (Rest PsAt ProofApart)
 
 @[expose] public section
 
-/-- **A tree's stored layers but level `L`**: `D + 1` of them, each even level and the root but `L` a
-stored prefix of the product tree's level (`LayersOf` without level `L`). -/
+/-- **A tree's stored layers at the layer `L`**: `D + 1` of them, each even level below `L` but
+`L - 2`, and the root, a stored prefix of the product tree's level (`LayersBelow L` without level
+`L - 2`). -/
 def LayersBut (L D : Nat) (P : Array E) (ls : List (Array E)) : Prop :=
-  ls.length = D + 1 ∧ ∀ j ≤ D, j ≠ L → (j % 2 = 0 ∨ j = D) →
+  ls.length = D + 1 ∧ ∀ j ≤ D, j ≠ L - 2 → (j < L ∨ j = D) → (j % 2 = 0 ∨ j = D) →
     StoresLevel (ls.getD j #[]).toList ((treeLayers D P).getD j #[])
 
-theorem LayersOf.but {L D : Nat} {P : Array E} {ls : List (Array E)} (h : LayersOf D P ls) :
+theorem LayersBelow.but {L D : Nat} {P : Array E} {ls : List (Array E)} (h : LayersBelow L D P ls) :
     LayersBut L D P ls :=
-  ⟨h.1, fun j hj _ hk => h.2 j hj hk⟩
+  ⟨h.1, fun j hj _ hl hk => h.2 j hj hl hk⟩
 
 /-- **The live blocks off the entry's stack**: no byte of a block live at `σ` is in the entry's
 scratch stack or its return address (`scratchRet`), so that a call's given bytes in the stack miss
@@ -59,7 +61,7 @@ def LiveOff (m0 : MachineData) (S : Nat) (σ : RtState) : Prop :=
 dispatches (`RtAtM`), the live blocks kept but those the call may take, off the entry's stack
 (`LiveOff`), the pool (`Pl`: ready now, `PoolNow`, or between a publication and the join,
 `PoolMid`), the clones of the `ones`, the `ProverState` (`PsAt`), each tree's layers (ghosts
-`120 + 3 t` on) the stored ones but level `layer - 2` (`LayersBut`), and `X`. -/
+`120 + 3 t` on) the stored ones below the layer but level `layer - 2` (`LayersBut`), and `X`. -/
 abbrev PQRtP [Kraken.Labels] (Pl : RtState → DataMem → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState)
     (m0 : MachineData) (T : Nat) (sc : Scratches) (a : ProductsArgs) (bytes : List UInt8) (held : Sponge)
     (X : RtState → (Nat → BitVec 64) → MachineData → Prop) (σ : RtState) (g : Nat → BitVec 64)
@@ -69,7 +71,7 @@ abbrev PQRtP [Kraken.Labels] (Pl : RtState → DataMem → Prop) (rt : Runtime) 
     (∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones) ∧
     PsAt S σ0 m0 T sc a σ (reg m0 .rdx) held bytes d ∧
     (∀ t : Fin 3, ∃ ls, LayersAt σ0 m0 T sc.lines a σ d (g (120 + 3 * t.val)) (g (121 + 3 * t.val))
-      (g (122 + 3 * t.val)) ls ∧ LayersBut ((g 201).toNat - 2) a.D (a.P t) ls) ∧
+      (g (122 + 3 * t.val)) ls ∧ LayersBut (g 201).toNat a.D (a.P t) ls) ∧
     X σ g d
 
 /-- The pool ready now (`PoolNow`), `PQ`'s pool between two dispatches. -/
@@ -87,7 +89,7 @@ abbrev PQRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Machi
 /-- **At a cut of `Q`**, the transcript the sponge `sp` after `bytes`, `k` left of `productsA`, the
 `ProverState` holding `held`, the pool as `Pl` states it: `R`'s facts (`R.PR`) but the layers'
 contents and the pool, the `Leaves`' ghosts, the layer (ghost 201) even and from `2` to `D`, each
-tree's layers' contents but level `layer - 2` (`LayersBut`), and `X` at the runtime's `σ`
+tree's layers' contents below the layer but level `layer - 2` (`LayersBut`), and `X` at the runtime's `σ`
 (`PQRtP`). -/
 structure PQP [Kraken.Labels] (Pl : RtState → DataMem → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState)
     (m0 : MachineData) (T : Nat) (dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs)
@@ -124,20 +126,20 @@ layer and the `Leaves`'. -/
 def PQG (j : Nat) : Prop :=
   j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ j = 201 ∨ (420 ≤ j ∧ j < 427)
 
-/-- **`Q`'s entry**: `R`'s facts, the `Leaves`' ghosts, the layer even from `2` to `D`, `X` at the
-runtime's `σ`. -/
+/-- **`Q`'s entry**: `R`'s facts with the layers stored below the layer (ghost 201), the `Leaves`'
+ghosts, the layer even from `2` to `D`, `X` at the runtime's `σ`. -/
 theorem PQ.of_PR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {T : Nat}
     {pool wp cell dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {k : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData}
-    (h : R.PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d)
+    (h : R.PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d (fun _ _ _ => True) (some (g 201).toNat))
     (hl : 2 ≤ (g 201).toNat ∧ (g 201).toNat ≤ a.D ∧ (g 201).toNat % 2 = 0)
     (hlo : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → LiveOff m0 S σ)
     (hX : ∀ σ, RtAtM rt σ0 m0 T sc.lines (freedB a) σ d → X σ g d) :
     PQ rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held X g d :=
   let ⟨σ, hrt, hlive, hpool, hcl, hps, hly, _⟩ := h.rt
   ⟨h.base, h.ones, h.D, h.D64, hl, h.task, h.rest, h.proofApart, h.callApart, σ, hrt, hlive, hlo σ hrt, hpool, hcl, hps,
-    fun t => let ⟨ls, hls, hof⟩ := hly t; ⟨ls, hls, LayersOf.but hof⟩, hX σ hrt⟩
+    fun t => let ⟨ls, hls, hof⟩ := hly t; ⟨ls, hls, LayersBelow.but hof⟩, hX σ hrt⟩
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
