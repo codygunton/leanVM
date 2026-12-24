@@ -568,6 +568,9 @@ def FoldRowsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 `SCRATCH`'s offset in the thread's block of thread-local storage. -/
 structure Frames where
   rt : Nat
+  /-- The stack a worker thread gives a job: `drain`'s contract holds at every budget from `rt` up to it
+  (`RuntimeContracts`' `Sw`). -/
+  worker : Nat
   recursive : Nat
   basis : Nat
   ring : Nat
@@ -596,22 +599,33 @@ structure Fragments where
 /-- **The x86-64 contracts of the opening's steps on the model**, on any host placing the pinned
 functions (`placed`) and under the runtime's contracts (the dispatcher's block of thread-local
 storage at `tb`, its `WORKER_ID` at `cell`, its `SCRATCH` at `tb + scratchOff`), the glue's chunk
-size on `T` threads `chunkOf T` (`parallel::recommended_chunk_size`). -/
+size on `T` threads `chunkOf T` (`parallel::recommended_chunk_size`).
+
+`recursive`, `basis`, `project`, `lift`, `rounds` and `induce` dispatch on the thread pool, and each job calls
+the runtime from below its own frame (a `drain_into_slots` trampoline calls `__tls_get_addr`), so they take
+`drain`'s contract at every budget from `F.rt` to the workers' `F.worker`, as the end statements'
+`RuntimeContracts` gives it. `Contracts` at `F.rt` gives `drain`'s contract at `F.rt` only. -/
 structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (G : Fragments) (chunkOf : Nat → Nat → Nat) :
     Prop where
   recursive : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     RecSpec rt F.recursive cell tb F.scratchOff chunkOf
   basis : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     BasisSpec rt F.basis cell tb F.scratchOff G.basisAt.1 G.basisAt.2 G.basis
   ring : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     RingSpec rt F.ring G.ringAt.1 G.ringAt.2 G.ring
   project : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     ProjectContract rt F.project cell tb F.scratchOff G.projectAt.1 G.projectAt.2 G.project
   lift : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     LiftSpec rt F.lift cell tb F.scratchOff G.liftAt.1 G.liftAt.2 G.lift
   rounds : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     RoundsSpec rt F.rounds cell tb F.scratchOff G.roundsAt.1 G.roundsAt.2 G.rounds
   induce : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
+    (∀ S, F.rt ≤ S → S ≤ F.worker → DrainSpec rt S cell F.scratchOff) →
     InduceSpec rt F.induce cell tb F.scratchOff G.induceAt.1 G.induceAt.2 G.induce
   foldRows : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → FoldRowsSpec rt F.foldRows
 
