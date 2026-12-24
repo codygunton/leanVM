@@ -72,6 +72,11 @@ abbrev roR : List (BitVec 64 × Nat) :=
   tableRegions (tableFillTables ++ unwrittenCellTables) ++ vtR ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
     ProverAsm.Statement.TranscriptTier.rcSize), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (gtA, 56)]
 
+/-- The read-only data but the counter: the regions `PanicFree` keeps apart from it. -/
+abbrev rdR : List (BitVec 64 × Nat) :=
+  tableRegions (tableFillTables ++ unwrittenCellTables) ++ vtR ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+    ProverAsm.Statement.TranscriptTier.rcSize), (gtA, 56)]
+
 end
 
 /-- **The entry's facts**, `TableFillPre`'s by name. -/
@@ -119,7 +124,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   gtWs : RegionsApart [(gtA, 56)] c.ws
   gbWs : RegionsApart (gPowBlocks c.m0.dmem) c.ws
   gbOff : ∀ b ∈ gPowBlocks c.m0.dmem, OffStack c.m0 c.S b.1 b.2
-  panic : PanicFree c.S (c.ws ++ c.sc.regions c.T) c.m0
+  panic : PanicFree c.S (c.ws ++ rdR ++ c.sc.regions c.T) c.m0
   rodata : RodataSafe c.σ c.pool c.wp c.T c.m0.dmem roR
   rodOff : ∀ p, InRegions (tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
