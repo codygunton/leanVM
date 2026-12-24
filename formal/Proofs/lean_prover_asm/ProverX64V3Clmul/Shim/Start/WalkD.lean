@@ -77,7 +77,7 @@ variable [Host] {c : SC}
 /-! ## Values at the leaves -/
 
 /-- Ghosts below `n` an edge keeps. -/
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {n : Nat}
+theorem gOf_range [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {n : Nat}
     (hσ : (List.range n).all (fun k ↦ decide (sv σ k = .var k)) = true) {k : Nat} (hk : k < n) :
     gOf σ env k = env.vars k := by
   have := List.all_eq_true.mp hσ k (List.mem_range.mpr hk)
@@ -295,7 +295,7 @@ theorem to_e65 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
   obtain ⟨-, -, -, hb⟩ := prog_len hJ
   exact edge_step h hrs hA hb hm hpc hok hlim hcv (fresh2_none (by decide)) (fun q hq ↦ by cases hq)
     (fun q hq ↦ by cases hq) fun hb1 hsame ↦ ⟨pc63_leaf h hrs hA0 hA hJ hm hlim hfw hsame hb1
-      fun k hk ↦ gOf_low hlow hk, lists, hle, hchk, h140⟩
+      fun k hk ↦ gOf_range hlow hk, lists, hle, hchk, h140⟩
 
 /-- Into `d73` at record `i`. -/
 theorem to_d73 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
@@ -323,13 +323,13 @@ theorem to_d73 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
   refine into_rec h hrs rfl rfl (by decide) ⟨by decide, by decide, by decide⟩ (by decide) rfl hA hb
     hm hpc hok hlim hcv hi (by show some (gOf σs (A.envAt c.k g s.data) 147, 8) = _; rw [h147])
     (fun q hq ↦ ?_) fun hb1 hsame ↦ ⟨pc63_leaf h hrs hA0 hA hJ hm hlim hfw hsame hb1
-      fun k hk ↦ gOf_low hlow hk, hi1, hi, lists, hle, hchk, h140, h141, h142, h143, h147⟩
+      fun k hk ↦ gOf_range hlow hk, hi1, hi, lists, hle, hchk, h140, h141, h142, h143, h147⟩
   simp only [d73, mk, List.mem_singleton] at hq
   subst hq
   show BinOp.apply .add .W64 (gOf σs (A.envAt c.k g s.data) 103) (gOf σs (A.envAt c.k g s.data) 141) =
     (d73.envAt c.k (gOf σs (A.envAt c.k g s.data)) s1.data).base 6 + BitVec.ofInt 64 0
   rw [Env.base_eq (n := 8) (b := gOf σs (A.envAt c.k g s.data) 147) rfl,
-    show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, gOf_low hlow (k := 103) (by decide),
+    show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, gOf_range hlow (k := 103) (by decide),
     h141, h147]
   show BinOp.apply .add .W64 (g 103) _ = _
   rw [g103 hg hne, add_ofNat]
@@ -385,13 +385,13 @@ theorem stepC63 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
       rfl hA hb hm hpc (σs := σC0) (by decide +kernel) (by decide +kernel) (by decide +kernel) hi0
       (by show some (gOf σC0 (c63.envAt c.k g s.data) 147, 8) = _; rw [h147]) (fun q hq ↦ ?_)
       fun hb1 hsame ↦ ⟨pc63_leaf h hrs rfl hA hA.p hm (by decide +kernel) (by decide +kernel) hsame
-        hb1 fun k hk ↦ gOf_low hσ hk, hne, h147⟩)
+        hb1 fun k hk ↦ gOf_range hσ hk, hne, h147⟩)
     simp only [d0, mk, List.mem_singleton] at hq
     subst hq
     show gOf σC0 (c63.envAt c.k g s.data) 103 =
       (d0.envAt c.k (gOf σC0 (c63.envAt c.k g s.data)) s1.data).base 6 + BitVec.ofInt 64 0
     rw [Env.base_eq (n := 8) (b := gOf σC0 (c63.envAt c.k g s.data) 147) rfl,
-      show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, gOf_low hσ (k := 103) (by decide),
+      show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, gOf_range hσ (k := 103) (by decide),
       h147]
     exact g103 hg hne
 
@@ -1151,7 +1151,7 @@ theorem kR_group (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : A
   have hJ1 := pc63_leaf h rfl rfl hA hJ0 hm (by decide +kernel) kG_pl hsame hb1 (g' := g) fun _ _ ↦ rfl
   obtain ⟨prog', hmp', -, hlen', -, hN', -, -, -, hov', -⟩ := hJ1
   obtain rfl : prog = prog' := by rw [hmp] at hmp'; exact Except.ok.inj hmp'
-  have hgl : ∀ k, k < 36 → gOf σKG (kR.envAt c.k g s.data) k = g k := fun k hk ↦ gOf_low hσ hk
+  have hgl : ∀ k, k < 36 → gOf σKG (kR.envAt c.k g s.data) k = g k := fun k hk ↦ gOf_range hσ hk
   have hnb : nameOpBlocks (gOf σKG (kR.envAt c.k g s.data)) = nameOpBlocks g := by
     unfold nameOpBlocks
     rw [hgl 30 (by omega), hgl 31 (by omega), hgl 33 (by omega), hgl 34 (by omega)]
@@ -1233,8 +1233,8 @@ theorem stepKR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
       (fun q hq ↦ by cases hq) fun hb1 hsame ↦ ?_)
     obtain ⟨hJ', lists, hle, hchk, h140⟩ := hA.p
     refine ⟨⟨pc63_leaf h rfl rfl hA hJ' hm (by decide +kernel) (by decide +kernel) hsame hb1
-      fun k hk ↦ gOf_low hσ (by omega), lists, hle, hchk, by rw [gOf_low hσ (by omega)]; exact h140⟩,
-      by rw [gOf_low hσ (by omega)]; exact e⟩
+      fun k hk ↦ gOf_range hσ (by omega), lists, hle, hchk, by rw [gOf_range hσ (by omega)]; exact h140⟩,
+      by rw [gOf_range hσ (by omega)]; exact e⟩
   · -- No list: to `group`.
     have e : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 140) (.var 140)) (.lit 0)).not.eval
         (kR.envAt c.k g s.data) = false := hc.1
@@ -1808,7 +1808,7 @@ theorem stepRR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_iff] at e
     obtain ⟨-, t, hbt, hraw, hrep, hmask, hgrow⟩ := hres.resolve_right fun hr ↦ hr.1 e
     obtain ⟨e44, e36, e37, e38, e39, e40, e41, e42, e43, e50, e51⟩ := rG_sv
-    have hgl : ∀ k, k < 36 → gOf σRG (rR.envAt c.k g s.data) k = g k := fun k hk ↦ gOf_low rG_low hk
+    have hgl : ∀ k, k < 36 → gOf σRG (rR.envAt c.k g s.data) k = g k := fun k hk ↦ gOf_range rG_low hk
     have h44 : gOf σRG (rR.envAt c.k g s.data) 44 = g 44 := gOf_var e44
     refine kG _ s1 (edge_step (A := rR) (B := group) h rfl hA hbt hm hpc (σs := σRG) (p := 6)
       (lim := dirty0) (by decide +kernel) (by decide +kernel) (by decide +kernel)
