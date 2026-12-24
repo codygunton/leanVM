@@ -139,6 +139,107 @@ theorem entry5_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   · have := hNS.2.2.2.1 h0
     omega
 
+
+/-- `pushE`'s ghosts after its edge to `entry5`: all but RBP's and region `6`'s. -/
+theorem pushE_keep {env : Env} {g : Nat → BitVec 64} (henv : env.vars = g) {j : Nat}
+    (h1 : j ≠ 92) (h2 : j ≠ 94) : gOf σPushE0_entry5 env j = g j := by
+  show (sv σPushE0_entry5 j).eval env = g j
+  unfold sv σPushE0_entry5
+  by_cases e87 : j = 87
+  · subst e87; rw [← henv]; rfl
+  by_cases e40 : j = 40
+  · subst e40; rw [← henv]; rfl
+  rw [lookup_none (by simp; omega), ← henv]
+  rfl
+
+/-- **An entry pushed, more counts left**: back at `entry5` at the next count. -/
+theorem pushE_entry5 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : AtS c pushE (PPushE c) g s) {s1 : MachineState}
+    (hm : Match (pushE.envAt c.k g s.data) wPushE.S0 s1.data)
+    (hc : ((SBool.cmp .eq .W64 (.bin .mul .W64 (.var 87) (.lit 8))
+      (.bin .add .W64 (.lit 8) (.var 92))).not).eval (pushE.envAt c.k g s.data) = true)
+    (hpc : s1.pc = Host.addrOf (c.k + entry5.i)) :
+    AtS c entry5 (PEntry5 c) (gOf σPushE0_entry5 (pushE.envAt c.k g s.data)) s1 := by
+  obtain ⟨o, names, prog, byPc, w, k, ke, kv, j, es, hlead, hj, hkv, h41, h40, h97, ⟨hk, h84, h85⟩,
+    hidx, hle, hes, h87, h92, h39, h38, hNS, h95, h96, h96a, hcap, hbody, hG⟩ := hA.p
+  have henv : (pushE.envAt c.k g s.data).vars = g := rfl
+  set n := (c.A.streams[k]!).2 with hnd
+  have hne := condNe hc
+  have h92' : g 92 = BitVec.ofNat 64 (8 * j) := by
+    apply BitVec.eq_of_toNat_eq; rw [h92, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have h8j : BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 92) = BitVec.ofNat 64 (8 * (j + 1)) := by
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [h92', ← BitVec.ofNat_add]
+    congr 1; ring
+  have hj1 : j + 1 < n := by
+    refine Nat.lt_of_le_of_ne hj fun he ↦ hne ?_
+    show BinOp.apply .mul .W64 (g 87) (BitVec.ofNat 64 8) =
+      BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 92)
+    rw [h8j]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_mul, h87, BitVec.toNat_ofNat, BitVec.toNat_ofNat, ← he]
+    congr 1
+    rw [show Width.W64.bits = 64 from rfl, Nat.mod_eq_of_lt (show 8 < 2 ^ 64 by decide)]
+    ring
+  have hi : ke + (j + 1) < c.A.entries.length := by omega
+  have g92 : gOf σPushE0_entry5 (pushE.envAt c.k g s.data) 92 = BitVec.ofNat 64 (8 * (j + 1)) := by
+    rw [gOf_some rfl]; exact h8j
+  have g94 : gOf σPushE0_entry5 (pushE.envAt c.k g s.data) 94 =
+      BitVec.ofNat 64 (c.pE + 8 * (ke + (j + 1))) := by
+    rw [gOf_some rfl]
+    show BinOp.apply .add .W64 (g 38) (BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 92)) = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [show BitVec.ofNat 64 8 + g 92 = BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 92) by
+      simp only [BinOp.apply, low_W64, ext_W64]]
+    exact ent_ptr hi h38 h8j
+  have hk1 : Kept c.m0.dmem s1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hend := (ent_word h hi).2.2
+  obtain ⟨hok, hlim, hcv⟩ := ckPushE0_entry5
+  refine edge_step h rfl hA hG.base hm hpc (B := entry5) (P' := PEntry5 c) (σs := σPushE0_entry5)
+    (p := 6) hok hlim hcv
+    (area_fresh6 h (j := 94) (n := 8) rfl rfl rfl
+      (by rw [pushE_keep henv (by decide) (by decide)]; exact hA.fixed.base_eq)
+      (by rw [pushE_keep henv (by decide) (by decide)]; exact hA.fixed.regs .rdi)
+      (by rw [pushE_keep henv (by decide) (by decide)]; exact hA.fixed.regs .rdx) hk1 (by decide)
+      (by unfold NoWrap; rw [g94, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
+      fun t ht ↦ by rw [g94]; exact (ent_word h hi).1 t ht)
+    (fun q hq ↦ ?_) (fun q hq ↦ by simp [entry5, mk] at hq) fun hb1 hsame ↦ ?_
+  · simp only [entry5, mk, List.mem_singleton] at hq
+    subst hq
+    show BinOp.apply .add .W64 (gOf σPushE0_entry5 (pushE.envAt c.k g s.data) 38)
+        (gOf σPushE0_entry5 (pushE.envAt c.k g s.data) 92) = _ + BitVec.ofInt 64 0
+    rw [Env.base_eq (n := 8) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+    rfl
+  · have hdm := dmem_nil hsame
+    have hG' := GCore.congr (g' := gOf σPushE0_entry5 (pushE.envAt c.k g s.data))
+      (fun i h1 h2 ↦ pushE_keep henv (by omega) (by omega))
+      (fun i h1 h2 ↦ pushE_keep henv (by omega) (by omega)) (hG.of_dmem hdm hb1)
+    have e : ∀ i, i ≠ 92 → i ≠ 94 → gOf σPushE0_entry5 (pushE.envAt c.k g s.data) i = g i :=
+      fun i h1 h2 ↦ pushE_keep henv h1 h2
+    have hlead' := hlead.2
+    rw [← hdm] at hNS hbody
+    refine ⟨o, names, prog, byPc, w, k, ke, kv, j + 1, es, hk, hidx, hle, hj1, hes, hlead', hlead.1,
+      ?_, ?_, ?_, ?_, ?_, ?_, hkv, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hcap, ?_, ?_⟩
+    · rw [e 87 (by decide) (by decide)]; exact h87
+    · rw [g92, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    · rw [e 84 (by decide) (by decide)]; exact h84
+    · rw [e 85 (by decide) (by decide)]; exact h85
+    · rw [e 39 (by decide) (by decide)]; exact h39
+    · rw [e 38 (by decide) (by decide)]; exact h38
+    · rw [e 41 (by decide) (by decide)]; exact h41
+    · rw [e 40 (by decide) (by decide)]; exact h40
+    · rw [e 89 (by decide) (by decide), e 90 (by decide) (by decide), e 91 (by decide) (by decide)]
+      exact hNS
+    · rw [e 95 (by decide) (by decide)]; exact h95
+    · rw [e 97 (by decide) (by decide)]; exact h97
+    · rw [e 96 (by decide) (by decide)]; exact h96
+    · rw [e 96 (by decide) (by decide)]; exact h96a
+    · rw [e 95 (by decide) (by decide), e 96 (by decide) (by decide)]; exact hbody
+    · rw [e 89 (by decide) (by decide), e 90 (by decide) (by decide), e 95 (by decide) (by decide),
+        e 96 (by decide) (by decide), ← h97, hdm]
+      exact hG'
+
 end
 
 end
