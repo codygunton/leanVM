@@ -337,6 +337,67 @@ theorem ProveStateReads.topo {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scrat
     ProveStateReads T pool wp cell tb sc d (addrOf topologyLabel + BitVec.ofNat 64 i) :=
   .inl (.inl (.inr (.inl (inR hi))))
 
+/-- What `ProveStateUninit` reads is fixed by those bytes. -/
+theorem ProveUninitReads.frame {tb : BitVec 64} {d d' : DataMem}
+    (hag : ∀ q, ProveUninitReads tb d q → d'.get? q = d.get? q) (q : BitVec 64) :
+    ProveUninitReads tb d' q ↔ ProveUninitReads tb d q := by
+  have hg := gPowBlocks_congr (d := d) (d' := d') fun q hq ↦ hag q (.inr (.inr (.inr (.inr (.inl hq)))))
+  unfold ProveUninitReads
+  rw [hg]
+
+/-- **What the environment reads is fixed by those bytes** (`EnvReads`). -/
+theorem EnvReads.frame {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {d d' : DataMem}
+    (hag : ∀ q, EnvReads T pool wp cell tb sc d q → d'.get? q = d.get? q) (q : BitVec 64) :
+    EnvReads T pool wp cell tb sc d' q ↔ EnvReads T pool wp cell tb sc d q := by
+  unfold EnvReads
+  rw [ProveStateReads.frame (fun q hq ↦ hag q (.inl hq)) q, ProveUninitReads.frame (fun q hq ↦ hag q (.inr hq)) q]
+
+omit [Kraken.Labels] in
+/-- The environment's reads depend on the scratches only through their blocks of thread-local
+storage and offset, not their lines. -/
+theorem EnvReads.sc_congr [Kraken.Labels] {T : Nat} {pool wp cell tb : BitVec 64} {sc sc' : Scratches}
+    (htbs : sc'.tbs = sc.tbs) (hoff : sc'.off = sc.off) {d : DataMem} {q : BitVec 64} :
+    EnvReads T pool wp cell tb sc' d q ↔ EnvReads T pool wp cell tb sc d q := by
+  unfold EnvReads ProveStateReads
+  rw [htbs, hoff]
+
+/-- `EnvApart` in memory that keeps the bytes the environment reads. -/
+theorem EnvApart.frame {S : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {m : MachineData} {d d' : DataMem}
+    (h : EnvApart S rs σ T pool wp cell tb sc m d)
+    (hag : ∀ q, EnvReads T pool wp cell tb sc d q → d'.get? q = d.get? q) :
+    EnvApart S rs σ T pool wp cell tb sc m d' := fun q hq ↦
+  h q ((EnvReads.frame hag q).mp hq)
+
+/-- **`ProveState` and `EnvApart` across writes off the environment** (a walk's, `memcpy`'s): memory
+that keeps every byte none of the runtime's, off the stack and off the objects `rs`, the mapped
+bytes mapped and the hole alone, keeps both, the runtime unchanged. -/
+theorem ProveState.keep_apart {S : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc sc' : Scratches} {m0 m m' : MachineData}
+    (h : ProveState σ T pool wp cell tb sc' m) (hea : EnvApart S rs σ T pool wp cell tb sc m0 m.dmem)
+    (htbs : sc'.tbs = sc.tbs) (hoff : sc'.off = sc.off) (hk : Kept m.dmem m'.dmem) (hh : HoleKept m m')
+    (hag : ∀ a, ¬ σ.own a → ¬ scratchRet m0 S a → ¬ InRegions rs a → m'.dmem.get? a = m.dmem.get? a) :
+    ProveState σ T pool wp cell tb sc' m' ∧ EnvApart S rs σ T pool wp cell tb sc m0 m'.dmem := by
+  have hr : ∀ q, EnvReads T pool wp cell tb sc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
+    let ⟨h1, h2, h3⟩ := hea q hq; hag q h1 h2 h3
+  refine ⟨ProveState.frame h hk (fun q hq ↦ hr q ((EnvReads.sc_congr htbs hoff).mp (.inl hq)))
+    (fun b hb _ ↦ hb) (fun b hb hb' ↦ absurd hb hb') (fun q _ ho ↦ .inl ho) hh, hea.frame hr⟩
+
+/-- **`ProveStateUninit` across writes off the environment**, as `ProveState.keep_apart`, at a call
+whose stack is the caller's. -/
+theorem ProveStateUninit.keep_apart {S S' S0 : Nat} {rs : List (BitVec 64 × Nat)} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {m0 m m' : MachineData}
+    (h : ProveStateUninit S σ T pool wp tb sc m) (hea : EnvApart S0 rs σ T pool wp cell tb sc m0 m.dmem)
+    (hk : Kept m.dmem m'.dmem) (hh : HoleKept m m')
+    (hag : ∀ a, ¬ σ.own a → ¬ scratchRet m0 S0 a → ¬ InRegions rs a → m'.dmem.get? a = m.dmem.get? a)
+    (hscr : ∀ p, scratchRet m' S' p → scratchRet m S p) :
+    ProveStateUninit S' σ T pool wp tb sc m' := by
+  have hr : ∀ q, EnvReads T pool wp cell tb sc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq ↦
+    let ⟨h1, h2, h3⟩ := hea q hq; hag q h1 h2 h3
+  exact ProveStateUninit.frame h hk (fun q hq ↦ hr q (.inr hq))
+    (fun q hq ↦ hr q (.inl (.inl (.inl (.inl (.inr (.inl hq))))))) hscr (fun b hb _ ↦ hb)
+    (fun b hb hb' ↦ absurd hb hb') (fun q _ ho ↦ .inl ho) hh
+
 /-! ### `EnvApart` across a call and a change of memory -/
 
 /-- **`EnvApart` at a call's return** (`EnvGrown`), for a stack (`m0`'s) and objects that were data
