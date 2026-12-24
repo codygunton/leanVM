@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsTasks
 public import ProverAsm.Runtime.Drain
+public import ProverAsm.Runtime.DrainAlloc
 public import ProverAsm.Model.KeccakGkr.Open.StepSumsGroups
 public import ProverAsm.Model.KeccakGkr.Open.Prove
 public import ProverAsm.Runtime.LibcWitness.Alloc
@@ -10,11 +11,12 @@ public import ProverAsm.Heavy
 /-!
 # `step_sums`' sums dispatch: the site's contracts from the trampoline's (x86-64)
 
-The trampoline's contract (`SumsTrampSpec`: a `JobSpec` from the job's invariant `SumsInv`, with the
+The trampoline's contract (`SumsTrampSpec`: a `JobSpecAlloc`, stopping only on an allocation
+failure, from the job's invariant `SumsInv`, with the
 effect `SumsLayout.eff`, the chunks' tasks on the buffer's entries, `Same` equality, no heap) gives
 the site's two contracts:
 
-- `sumsDrainSpec`: `SumsDrainSpec`, from `drain`'s `DrainSpecRaceFree`: the tasks are on disjoint
+- `sumsDrainSpec`: `SumsDrainSpec`, from `drain`'s `DrainStopsAlloc` (race-free jobs): the tasks are on disjoint
   regions (`SumsLayout.taskRegions`), so the claims are confined, race-free and commute
   (`regions_confined`, `regions_raceFree`, `regions_commute`), and the invariant reads none of their
   bytes (`sumsInv_frame`); the claims of the tiling, in `drain`'s order, run the tasks in order;
@@ -124,11 +126,12 @@ variable [Host]
 
 /-- **The trampoline's contract**: on every sums job, from the invariant `SumsInv`, a stack apart
 from the job's bytes `SumsJ`, the effect `SumsLayout.eff` (chunk `t`'s whole blocks' entries, each
-added its step's folds), exactly: it allocates nothing, keeping no heap. To be proved from the pinned
-assembly (`STrampCuts`, `STrampWalks`). -/
+added its step's folds), exactly: it allocates nothing, keeping no heap, and stops only on an
+allocation failure (`JobSpecAlloc`, decision 14(c)). Proved from the pinned assembly
+(`STrampSpec.sumsTrampSpec`). -/
 def SumsTrampSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
-  ∀ y : SumsLayout, JobSpec rt S T tbs off (sumsJob y) cell (SumsInv y) (SumsJ y)
+  ∀ y : SumsLayout, JobSpecAlloc rt S T tbs off (sumsJob y) cell (SumsInv y) (SumsJ y)
     (fun _ _ ↦ True) y.eff Eq fun _ ↦ []
 
 end
@@ -318,14 +321,14 @@ public section
 variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64}
 
 /-- **`drain` on the published sums job**: `SumsDrainSpec` from `drain`'s contract for race-free
-jobs and the trampoline's. -/
-theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec rt S T tbs off cell) :
+jobs, stopping only on an allocation failure (`DrainStopsAlloc`), and the trampoline's. -/
+theorem sumsDrainSpec (hd : DrainStopsAlloc rt S cell off) (ht : SumsTrampSpec rt S T tbs off cell) :
     SumsDrainSpec rt S T tbs off cell := by
   intro σ lines y w0 m ⟨hdp, ⟨hm, hrt, htls, hoff, hstk, hbuf⟩, hap⟩
   have hT := y.taskRegions hm.buf.2 (fun i hi h ↦ (hap _ h).1 (inRange_of_lt _ hi)) y.tasks
   have he := regions_commute hT
   have hu := upToBlocks_eq y.eff
-  refine (hd T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
+  refine (hd.1 T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
     (fun _ ↦ False) (SumsInv y) (SumsJ y) (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines
     (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in _) (fun _ _ _ ↦ rfl) (regions_confined hT) (sumsInv_frame y)
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
@@ -333,7 +336,7 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
     ⟨hdp, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, allReady_true _ _ _ _, heapPre_nil,
       hrt, htls, hoff, hstk, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', hti, hr, hs, hso, hst, -, -, -⟩, hsv, hdf⟩
+  rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', hti, hr, hs, hso, hst, -, -, hhk⟩, hsv, hdf⟩
   have hd' : d = tasksRun y.task y.tasks m.dmem :=
     hs.trans ((runClaims_reorder_upTo hu.refl hu.trans hu.congr he.upTo hti.pairwise hr
       m.dmem).trans (runClaims_regions (f := y.task) (n := y.tasks) hti m.dmem))
@@ -348,7 +351,7 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
     · exact not_rtMem (hoff p (.inl (.inr hp))) (y.buf_isSome hm hp) h
   refine ⟨hpc, hsp, hsv, hdf, σ', lines', hst,
     y.pairsAt (y.entry_taskRegions hm.buf.2 fun i hi h ↦ (hap _ h).1 (inRange_of_lt _ hi)) hm
-      fun p hp ↦ by rw [hso p (hframe p hp), hd'], fun p hp ↦ ?_⟩
+      fun p hp ↦ by rw [hso p (hframe p hp), hd'], fun p hp ↦ ?_, hhk⟩
   have hb : ¬ InRange y.buf (48 * y.n) p := fun h ↦ hp (.inr (.inr (.inl h)))
   rw [hso p fun h ↦ hp (by
     rcases h with h | h | h | ⟨h, -⟩
@@ -377,7 +380,7 @@ theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
       hsj, hcw, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, trivial, hdf⟩,
       heapPre_nil, hrt, htls, hoff⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hd, hso⟩, hsv, hdf', -⟩, hst, -⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hd, hso⟩, hsv, hdf', hhk⟩, hst, -⟩
   have hd' : d = tasksRun y.task y.tasks m.dmem := hd.trans (regionsEff_whole _ _ _ _)
   have hframe : ∀ p, InRange y.buf (48 * y.n) p → ¬ RtFrame S σ σ' T lines lines' m p :=
     fun p hp ↦ by
@@ -386,7 +389,7 @@ theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
       · exact not_rtMem (hoff p (.inl (.inr hp))) (y.buf_isSome hm hp) h
   refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst,
     y.pairsAt (y.entry_taskRegions hm.buf.2 hcell) hm
-      fun p hp ↦ by rw [hso p (hframe p hp), hd'], fun p hp ↦ ?_⟩
+      fun p hp ↦ by rw [hso p (hframe p hp), hd'], fun p hp ↦ ?_, hhk⟩
   have hb : ¬ InRange y.buf (48 * y.n) p := fun h ↦ hp (.inr (.inr (.inl h)))
   rw [hso p fun h ↦ hp (by
     rcases h with h | ⟨h, -⟩

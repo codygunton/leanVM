@@ -152,12 +152,12 @@ given the buffer's bytes as they were and the callee's post, or at a stop entry.
 theorem call_out {A B : Cut2} {L LB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {S0 : SState} {σ : List (Nat × Sym)}
     {l : Label} {i : Nat} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    {S' : Nat}
+    {S' : Nat} {Stp : MachineState → Prop}
     (hA : At2 k x.m0 fsz x.Out x.BufH A (PL x L) g st) (hA0 : A.rs[0]? = some (17, fsz + 8))
     (hm : Match (A.envAt k g st.data) S0 st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ AtStop st)
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩)
     (hPc : Pc st1.data) (hi : B.i = i)
     (hok : callOk2 σ [] [] A B 11 S0 limF climOut [] = true)
@@ -176,7 +176,7 @@ theorem call_out {A B : Cut2} {L LB : (Nat → BitVec 64) → MachineData → Pr
       LB (gC σ [] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
       At2 k x.m0 fsz x.Out x.BufH B (PL x LB) (gC σ [] [] (A.envAt k g st.data) st2.data) st2 ∨
-        AtStop st2) st1 := by
+        Stp st2) st1 := by
   obtain ⟨⟨hv, hdf, hrt⟩, -⟩ := hA.p
   have h0 := region0 (k := k) hA0 hA.fixed (d := st.data)
   have hnw : x.fb.toNat + (fsz + 8) ≤ 2 ^ 64 := (regsB_ok hx).1.2
@@ -197,7 +197,7 @@ theorem call_out {A B : Cut2} {L LB : (Nat → BitVec 64) → MachineData → Pr
       obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange h
       rw [add_add]
       exact inRange_of_lt _ (by simp only [fsz]; omega)
-  refine At2.callS (Stp := AtStop) (Rc := scratch st1.data S') hA hm hpc hspec hPc hi hok fun st2 hq ↦ ?_
+  refine At2.callS (Stp := Stp) (Rc := scratch st1.data S') hA hm hpc hspec hPc hi hok fun st2 hq ↦ ?_
   obtain ⟨hs2, hsv2, hdf2⟩ := hQ _ hq
   -- Memory from the cut to the return: changed only where a call may write.
   have hs : SameOutside st.data.dmem st2.data.dmem x.CallW := fun p hp ↦
@@ -212,7 +212,10 @@ theorem call_out {A B : Cut2} {L LB : (Nat → BitVec 64) → MachineData → Pr
     fun q hq ↦ (by rw [hbd] at hq; cases hq),
     fun a h ↦ (covered_cov (gC_gok σ [] [] _ st2.data) hcov (H' := x.Buf) (fun a h ↦ h) a h).elim
       .inl fun h ↦ .inr (.inl h),
-    ⟨⟨?_, hdf2, hrt.frame hk hs fun p h ↦ (callW_off hx h).1⟩,
+    ⟨⟨?_, hdf2, rtHole_frame hrt hk hs
+      (fun p h ↦ (callW_off hx h).1) fun p h ↦ h.elim
+        (fun h ↦ isSome_of_mapped (fun i hi ↦ hA.kept _ ((regsB_ok hx).1.1 i hi)) h)
+        fun h ↦ hA.kept _ (isSome_of_mapped hx.st.2.2 h)⟩,
       hL st2 hq fun p hp ↦ hs p fun h ↦ (callW_off hx h).2 hp⟩⟩
   · -- No region of `A` is the callee's stack.
     by_cases hr : r = 0

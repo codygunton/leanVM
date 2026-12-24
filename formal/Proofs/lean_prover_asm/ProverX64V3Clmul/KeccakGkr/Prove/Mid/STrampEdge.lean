@@ -72,6 +72,22 @@ theorem region0 {k : Nat} {A : Cut2} (h0 : A.rs[0]? = some (17, fsz + 8))
   rw [Cut.regions_get, h0]
   simp only [Option.map_some, hf.base_eq]
 
+/-- **The runtime and the hole survive a write of data memory off the runtime.** -/
+theorem rtHole_frame {d d' : MachineData}
+    (h : RtNow x.rt x.T x.tbs x.off x.lines x.σ x.m0 [] d.dmem ∧ HoleKept x.m0 d)
+    (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ p, W p → ¬ x.σ.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ x.T x.tbs x.off x.lines p)
+    (hM : ∀ p, W p → (d.dmem.get? p).isSome) :
+    RtNow x.rt x.T x.tbs x.off x.lines x.σ x.m0 [] d'.dmem ∧ HoleKept x.m0 d' :=
+  ⟨h.1.frame hk hs hW, h.2.trans (HoleKept.of_sameOutside hs hM)⟩
+
+omit [Host] in
+/-- A byte of a range of data memory is data memory. -/
+theorem isSome_of_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n)
+    (hp : InRange a n p) : (d.get? p).isSome := by
+  obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hp
+  exact h j hj
+
 namespace Cx
 
 variable (hx : x.Ok)
@@ -119,7 +135,9 @@ theorem next {A B : Cut2} {L LB : (Nat → BitVec 64) → MachineData → Prop} 
   exact hA.nextF (H' := x.BufH) (P' := PL x LB) hm hpc hok hfr hal
     (fun q hq ↦ by rw [hbd] at hq; cases hq)
     (covered_cov (fun _ _ ↦ rfl) hcov fun a h ↦ h)
-    ⟨⟨vG_gOf hσ hv, hm.df.trans hdf, hrt.frame hk hws fun p h ↦ (frame_off hx (hin p h)).1⟩,
+    ⟨⟨vG_gOf hσ hv, hm.df.trans hdf, rtHole_frame hrt hk hws
+      (fun p h ↦ (frame_off hx (hin p h)).1)
+      fun p h ↦ isSome_of_mapped (fun i hi ↦ hA.kept _ ((regsB_ok hx).1.1 i hi)) (hin p h)⟩,
       hL hbuf⟩
 
 /-- **A leaf at a cut with no new region and no alias**: `next`. -/

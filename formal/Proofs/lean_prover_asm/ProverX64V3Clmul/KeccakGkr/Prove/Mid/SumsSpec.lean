@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Tls
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 
 /-!
@@ -51,7 +52,7 @@ the runtime stepped (`RtStep`).
 
 `Mid/SumsDrain.lean` proves both from the trampoline's `JobSpec` (`SumsTrampSpec`, the machine
 proof of `for_each<for_each_chunks_mut<[F192; 2], chunks_mut<step_sums::{closure}>>>`'s trampoline)
-and, for `drain`, `DrainSpecRaceFree` (claims that do not allocate: `Same` equality; footprints the
+and, for `drain`, `DrainStopsAlloc` (`DrainSpecRaceFree` stopping only on an allocation failure; claims that do not allocate: `Same` equality; footprints the
 chunks' entries, `SumsLayout.taskRegions`; nothing atomic): `sumsInlineSpec`, `sumsDrainSpec`. They
 are no stronger than `DrainPost`'s frame and `ClaimPost`'s.
 -/
@@ -206,7 +207,7 @@ the entry itself may write besides (`drain`'s counter): the callee-saved registe
 kept, the direction flag clear; for some runtime state `σ'` and workers' lines `lines'`, the
 runtime stepped (`RtStep`); the buffer holds `stepSums` (entry `t`'s two `F192`s at `48 t` and
 `48 t + 24`); memory changed only on the scratch stack, in `X`, in the buffer and in the memory the
-runtime may change (`RtMem`). -/
+runtime may change (`RtMem`); the hole left alone (`HoleKept`, decision 11). -/
 def SumsPost (S : Nat) (X : BitVec 64 → Prop) (rt : Runtime) (σ : RtState) (T : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (y : SumsLayout)
     (m m' : MachineData) : Prop :=
@@ -215,7 +216,7 @@ def SumsPost (S : Nat) (X : BitVec 64 → Prop) (rt : Runtime) (σ : RtState) (T
       RtStep rt T tbs off σ lines σ' lines' m m' ∧
       PairsAt (fun _ ↦ True) m'.dmem y.buf.toNat y.sums ∧
       SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ X q ∨ InRange y.buf (48 * y.n) q ∨
-        RtMem σ T lines m.dmem q)
+        RtMem σ T lines m.dmem q) ∧ HoleKept m m'
 
 /-- What both entries take of memory and the runtime, with `S` bytes of stack: the job's memory,
 the runtime's state, the workers' scratches, the job's bytes and the stack off the runtime's state,
@@ -233,10 +234,11 @@ end
 variable [Host]
 
 /-- **The trampoline on `[0, ⌈n / w⌉)`**, called by the dispatching thread (`WORKER_ID` `w0 < T` at
-`cell`), with `S` bytes of stack: open hypothesis (see the module's docstring). -/
+`cell`), with `S` bytes of stack, stopping only on an allocation failure (`SpecOrAlloc`): open
+hypothesis (see the module's docstring). -/
 def SumsInlineSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
-  ∀ σ lines y w0, SpecOrStop (Kraken.label! sumsTramp)
+  ∀ σ lines y w0, ProverAsm.Statement.SpecOrAlloc (Kraken.label! sumsTramp)
     (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧
       StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ WordAt m.dmem cell 8 w0 ∧ w0 < T ∧
       SumsMemPre S rt σ T tbs off lines y m)
@@ -244,11 +246,12 @@ def SumsInlineSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
 
 /-- **`drain(pool)` on the published sums job** (`DrainPre` from the counter `0`), with `S` bytes
 of stack for the claims and `drainFrame` for itself, the buffer apart from `WORKER_ID`'s word at
-`cell` (which the claims must not write) and from the pool's counter (which `drain` writes): open
-hypothesis (see the module's docstring). -/
+`cell` (which the claims must not write) and from the pool's counter (which `drain` writes),
+stopping only on an allocation failure (`SpecOrAlloc`): open hypothesis (see the module's
+docstring). -/
 def SumsDrainSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
-  ∀ σ lines y w0, SpecOrStop (Kraken.label! drainLabel)
+  ∀ σ lines y w0, ProverAsm.Statement.SpecOrAlloc (Kraken.label! drainLabel)
     (fun m ↦ DrainPre S T (sumsJob y) cell 0 w0 m ∧ SumsMemPre (S + drainFrame) rt σ T tbs off lines y m ∧
       ∀ q, InRange y.buf (48 * y.n) q →
         ¬ InRange cell 8 q ∧ ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)

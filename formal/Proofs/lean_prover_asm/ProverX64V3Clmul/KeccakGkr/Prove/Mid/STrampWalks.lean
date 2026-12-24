@@ -201,6 +201,39 @@ theorem out_kept : outKept w133.S0 = true ∧ outKept w142.S0 = true ∧ outKept
 
 end
 
+public section
+
+/-! ## `fold_group`'s arguments at its calls -/
+
+/-- `fold_group::<32>`'s arguments: RDI the `BitFold` (ghost `49`), RSI and RDX `committed`, RCX `n`,
+R8 the slots, R9 the block's first step, `out` (frame offset `144`) at offset `8`. -/
+theorem ok_w127_args : w127.S0.reg .rdi = some (.var 49) ∧ w127.S0.reg .rsi = some (.var 33) ∧
+    w127.S0.reg .rdx = some (.var 34) ∧ w127.S0.reg .rcx = some (.var 32) ∧
+    w127.S0.reg .r8 = some (.var 46) ∧ w127.S0.reg .r9 = some (.var 59) ∧
+    ∀ i < 8, findWrite 0 (8 + i) w127.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+/-- `fold_group::<16>`'s arguments, as `fold_group::<32>`'s. -/
+theorem ok_w135_args : w135.S0.reg .rdi = some (.var 49) ∧ w135.S0.reg .rsi = some (.var 33) ∧
+    w135.S0.reg .rdx = some (.var 34) ∧ w135.S0.reg .rcx = some (.var 32) ∧
+    w135.S0.reg .r8 = some (.var 46) ∧ w135.S0.reg .r9 = some (.var 59) ∧
+    ∀ i < 8, findWrite 0 (8 + i) w135.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+/-- `fold_group::<8>`'s arguments: R8 the one slot (region `11`'s word). -/
+theorem ok_w144_args : w144.S0.reg .rdi = some (.var 49) ∧ w144.S0.reg .rsi = some (.var 33) ∧
+    w144.S0.reg .rdx = some (.var 34) ∧ w144.S0.reg .rcx = some (.var 32) ∧
+    w144.S0.reg .r8 = some (.load 11 0 8) ∧ w144.S0.reg .r9 = some (.var 59) ∧
+    ∀ i < 8, findWrite 0 (8 + i) w144.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+/-- `fold_group::<64>`'s arguments: R8 the slots, R9 their count, the block's first step at offset
+`8` and `out` at `16`. -/
+theorem ok_w155_args : w155.S0.reg .rdi = some (.var 49) ∧ w155.S0.reg .rsi = some (.var 33) ∧
+    w155.S0.reg .rdx = some (.var 34) ∧ w155.S0.reg .rcx = some (.var 32) ∧
+    w155.S0.reg .r8 = some (.var 46) ∧ w155.S0.reg .r9 = some (.var 47) ∧
+    (∀ i < 8, findWrite 0 (8 + i) w155.S0.mem = some (.var 59, i)) ∧
+    ∀ i < 8, findWrite 0 (16 + i) w155.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+end
+
 /-! ## The divisions' edges -/
 
 theorem ok_div34 : edgeOkF 18 [] c34 c35 11 (afterDiv 60 61 c34.S) [] = true ∧

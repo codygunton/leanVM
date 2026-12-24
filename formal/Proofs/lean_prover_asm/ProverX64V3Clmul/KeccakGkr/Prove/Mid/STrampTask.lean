@@ -118,7 +118,8 @@ include hx
 
 /-- The claim's entry state is at the entry cut with `LE`. -/
 theorem at_entryE : At2 k x.m0 fsz x.Out x.BufH entry (PL x (LE x)) x.gE ⟨x.m0, Host.addrOf k⟩ :=
-  at_entry hx ⟨⟨vG_gE, hx.df, ⟨x.σ, hx.rtAt, hx.tls, by simp, fun _ h ↦ .inl h, by simp⟩⟩, rfl⟩
+  at_entry hx ⟨⟨vG_gE, hx.df, ⟨⟨x.σ, hx.rtAt, hx.tls, by simp, fun _ h ↦ .inl h, by simp⟩,
+    HoleKept.refl _⟩⟩, rfl⟩
 
 /-- **From the entry to the first task.** -/
 theorem edgeE (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
@@ -298,7 +299,7 @@ theorem div34 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Machi
         by show setG (setG g 60 q) 61 r 60 = q; exact (setG_ne (by decide)).trans setG_eq,
         by show setG (setG g 60 q) 61 r 61 = r; exact setG_eq⟩
       · exact hms.df.trans hdf
-      · rw [hds]; exact hrt
+      · exact ⟨by rw [hds]; exact hrt.1, fun p hp hn ↦ by rw [hds]; exact hrt.2 p hp hn⟩
 
 /-- **`divl`** (`c40`, `n < 2 ^ 32`): RAX the quotient `n / 512`, RDX `0`, at `c41`. -/
 theorem div40 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
@@ -358,7 +359,7 @@ theorem div40 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : Machi
         by show setG (setG g 60 q) 61 r 60 = q; exact (setG_ne (by decide)).trans setG_eq,
         by show setG (setG g 60 q) 61 r 61 = r; exact setG_eq⟩
       · exact hms.df.trans hdf
-      · rw [hds]; exact hrt
+      · exact ⟨by rw [hds]; exact hrt.1, fun p hp hn ↦ by rw [hds]; exact hrt.2 p hp hn⟩
 
 /-- **After `divq`** (`c35`): the jump to `c41`. -/
 theorem edge35 (hp : Placed code k) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}

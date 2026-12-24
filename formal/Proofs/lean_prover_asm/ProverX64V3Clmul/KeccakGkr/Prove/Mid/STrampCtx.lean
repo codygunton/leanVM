@@ -118,9 +118,11 @@ sizes (`18` to `26`, `30` to `38`), as at the entry. -/
 def VG [Kraken.Labels] (x : Cx) (g : Nat → BitVec 64) : Prop :=
   ∀ j, 18 ≤ j → j ≤ 38 → (j ≤ 26 ∨ 30 ≤ j) → g j = x.gE j
 
-/-- What every cut knows past the entry's: the kept ghosts, the direction flag, the runtime. -/
+/-- What every cut knows past the entry's: the kept ghosts, the direction flag, the runtime, and
+the hole left alone since the entry (`HoleKept`: the claim writes only data memory). -/
 def PB [Kraken.Labels] (x : Cx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  VG x g ∧ d.df = false ∧ RtNow x.rt x.T x.tbs x.off x.lines x.σ x.m0 [] d.dmem
+  VG x g ∧ d.df = false ∧
+    (RtNow x.rt x.T x.tbs x.off x.lines x.σ x.m0 [] d.dmem ∧ HoleKept x.m0 d)
 
 end
 

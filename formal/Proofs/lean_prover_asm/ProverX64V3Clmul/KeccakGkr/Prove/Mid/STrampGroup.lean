@@ -170,11 +170,11 @@ theorem memset_frame {S' : Nat} {m m' : MachineData} (h : UpToScratch S' MemsetP
 
 /-- **`memset(out, 0, 1536)`**: from the division's join (`c41`) to `memset`'s return (`c69`),
 task `t`'s chunk in ghosts `51` and `52`; the leaf past the task count is dead. -/
-theorem edge41 (hp : Placed code k) {Sm : Nat} (hset : MemsetSpec Sm) (hSm : Sm + fsz ≤ x.S)
+theorem edge41 {Stp : MachineState → Prop} (hp : Placed code k) {Sm : Nat} (hset : MemsetSpec Sm) (hSm : Sm + fsz ≤ x.S)
     {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out x.BufH c41 (PL x (L41 x t)) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g',
-      At2 k x.m0 fsz x.Out x.BufH c69 (PL x (L69 x t)) g' st') ∨ AtStop st') st := by
+      At2 k x.m0 fsz x.Out x.BufH c69 (PL x (L69 x t)) g' st') ∨ Stp st') st := by
   obtain ⟨⟨hv, -, -⟩, ⟨⟨hst, htl, h50⟩, hbuf⟩, h60, h61⟩ := hA.p
   have hle := stop_le hx
   have hsl := stop_lt hx
