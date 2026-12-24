@@ -418,7 +418,7 @@ variable [Kraken.Labels]
 nor on the stack; RSI the closure, whose words at 8, 16, 24 and 32 point to the captured `cell` (a message cell,
 below 13), `val`, `in_odd` and `fill`; RDX and RCX `e`, R8 and R9 `o`; the byte past the return address `high`; the
 closure, the captures and `high` not the runtime's and apart from the result; `FlushesConstsAt` apart from the
-result. -/
+result; `keccakInRs` plus each lane below `2^64`, because the code adds `keccakInRs` to a lane with a 64-bit wrap. -/
 def KeccakLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill : Nat) (e o : Option Nat) (high : Bool)
     (m : MachineData) : Prop :=
   let c := reg m .rsi
@@ -430,6 +430,7 @@ def KeccakLimbPre (rt : Runtime) (S : Nat) (σ : RtState) (cell val inOdd fill :
       ∀ q ∈ [(off c 8, 32), (pc, 8), (pv, 8), (pi, 8), (pf, 8), (off (rspOf m) 8, 1)],
         Apart q.1 q.2 r 24 ∧ ∀ i < q.2, ¬ σ.own (off q.1 i)) ∧
     OptIs (reg m .rdx) (reg m .rcx) e ∧ OptIs (reg m .r8) (reg m .r9) o ∧
+    (∀ n ∈ e, keccakInRs + n < 2 ^ 64) ∧ (∀ n ∈ o, keccakInRs + n < 2 ^ 64) ∧
     WordAt m.dmem (off (rspOf m) 8) 1 high.toNat ∧
     Mapped m.dmem r 24 ∧ Regions σ m S [(r, 24)] ∧ FlushesConstsAt σ S [(r, 24)] m
 

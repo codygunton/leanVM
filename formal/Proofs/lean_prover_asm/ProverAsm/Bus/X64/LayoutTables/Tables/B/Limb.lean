@@ -86,7 +86,7 @@ theorem limbPre_of (hpre : TablesPre rt S σ0 m0) (hSr : keccakLimbStack Sr + 20
     (hi : UsizeAt d1.dmem (fr0 m0 + BitVec.ofNat 64 1392) 79)
     (hf : UsizeAt d1.dmem (fr0 m0 + BitVec.ofNat 64 1384) fill)
     {e e' : Option Nat} (he : OptIs (reg d1 .rdx) (reg d1 .rcx) e) (he' : OptIs (reg d1 .r8) (reg d1 .r9) e')
-    {high : Bool} (hh : WordAt d1.dmem (fr0 m0 + BitVec.ofNat 64 8) 1 high.toNat) :
+    (hle : ∀ n ∈ e, keccakInRs + n < 2 ^ 64) (hle' : ∀ n ∈ e', keccakInRs + n < 2 ^ 64) {high : Bool} (hh : WordAt d1.dmem (fr0 m0 + BitVec.ofNat 64 8) 1 high.toNat) :
     KeccakLimbPre rt (keccakLimbStack Sr) σ cell 81 79 fill e e' high d1 := by
   have hS : 2064 ≤ S := by unfold keccakLimbStack layoutLimbStack at hSr; omega
   obtain ⟨h16, hret⟩ := ret_callee hpre hS hrt hrsp
@@ -103,7 +103,7 @@ theorem limbPre_of (hpre : TablesPre rt S σ0 m0) (hSr : keccakLimbStack Sr + 20
   refine ⟨⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret⟩, hcell,
     ⟨fr0 m0 + BitVec.ofNat 64 56, fr0 m0 + BitVec.ofNat 64 1280, fr0 m0 + BitVec.ofNat 64 1392,
       fr0 m0 + BitVec.ofNat 64 1384, by rw [hoff]; exact h1, by rw [hoff]; exact h2, by rw [hoff]; exact h3,
-      by rw [hoff]; exact h4, hc, hv, hi, hf, fun q hq' => ?_⟩, he, he', hh, fun i hi => ?_,
+      by rw [hoff]; exact h4, hc, hv, hi, hf, fun q hq' => ?_⟩, he, he', hle, hle', hh, fun i hi => ?_,
     frame_regions hpre hSr hrt hrsp (by omega) (by omega), fconsts_of hpre hSr hrt hrsp hrod (ws := [(o, 24)])
       fun w hw => by rw [List.mem_singleton.mp hw]; omega⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
@@ -166,7 +166,8 @@ def limbW (cell : Nat) : List Write :=
     ⟨0, 56, 8, .lit cell⟩, ⟨0, 1280, 8, .lit 81⟩, ⟨0, 1392, 8, .lit 79⟩, ⟨0, 1384, 8, .var 34⟩]
 
 /-- **`limb(e, o, high)`**, from a cut `A` of B (no blocks being filled) to `B`: the walk's call, its result the
-frame's 24 bytes at `o`, a record of F's facts, its height word (the ghost `jh`, `B`'s word at `o + 8`) at most `1`. -/
+frame's 24 bytes at `o`, a record of F's facts, its height word (the ghost `jh`, `B`'s word at `o + 8`) at most `1`.
+The lanes' bounds (`keccakInRs` plus a lane below `2^64`) are a literal check on the literal lanes. -/
 theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbSpec rt Sr) (hSr : keccakLimbStack Sr + 2064 ≤ S)
     (hpre : TablesPre rt S σ0 m0) {iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState} {g : Nat → BitVec 64} {st : MachineState}
@@ -194,7 +195,9 @@ theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbSpec rt Sr) (hSr : kecca
     (hA : AtT k S σ0 m0 (cutB iA regsA wA [] retA) (FS rt σ0 m0 r0 fs [] Q 12) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + 12)) →
       gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 j = g j)
-    (hQ : ∀ d2, Q g → Q (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA [] retA).envAt k g st.data) d2)) :
+    (hQ : ∀ d2, Q g → Q (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA [] retA).envAt k g st.data) d2))
+    (hle : ∀ n ∈ e, keccakInRs + n < 2 ^ 64 := by decide +kernel)
+    (hle' : ∀ n ∈ e', keccakInRs + n < 2 ^ 64 := by decide +kernel) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, keccakLimbRs cell 79 81 15 e e' high)]) []
         (fun g => Q g ∧ (g jh).toNat ≤ 1) 12) g' st') st := by
@@ -269,7 +272,7 @@ theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbSpec rt Sr) (hSr : kecca
     (by omega) hok hcv hrsp hrdi hrec hrec2 hg (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp1 hk0 hdf hrdi1 => limbPre_of hpre hSr hrt hrsp1 hk0 hdf hrod ho hrdi1
       (hreg .rsi _ hrsi) hcell u1 u2 u3 u4 u5 u6 u7 u8
-      (optIs_of_laneOk hm he) (optIs_of_laneOk hm he') hh)
+      (optIs_of_laneOk hm he) (optIs_of_laneOk hm he') hle hle' hh)
     (fun σ s d2 ⟨σ', n, hpost, hform, hNB, hht, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
     (Q := fun g' => Q g' ∧ (g' jh).toNat ≤ 1)
     (fun σ d2 ⟨σ', n, hpost, hform, hNB, hht, hno, hdf2⟩ => ⟨hQ d2 hA.p.2, ?_⟩) (hcG := rfl) (hbG := rfl))
