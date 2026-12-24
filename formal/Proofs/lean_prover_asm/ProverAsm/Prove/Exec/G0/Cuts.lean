@@ -245,6 +245,40 @@ theorem w60_exit : exitOk frameSize c60.toCut w60.S0 (.var 16) [] = true := by
   decide +kernel
 
 
+
+/-! ## The tail's writes and what its cuts cover
+
+For the run lemmas (`G0/Run.lean`): each call leaf writes only the callee's return slot, and each leaf's writes and
+its cut's dirty ranges are the next cut's; decided here, in the walks' module. -/
+
+/-- The call leaves write only the return slot. -/
+theorem calls_wl : writesWithin w25.S0 [(0, 0, 8)] = true ∧ writesWithin w28.S1 [(0, 0, 8)] = true ∧
+    writesWithin w36.S0 [(0, 0, 8)] = true ∧ writesWithin w40.S2 [(0, 0, 8)] = true ∧
+    writesWithin w48.S2 [(0, 0, 8)] = true ∧ writesWithin w56.S0 [(0, 0, 8)] = true := by
+  decide +kernel
+
+/-- The call leaves' dirty ranges are the next cut's. -/
+theorem calls_cov :
+    (c25.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c25 c28) = true ∧
+    (c28.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c28 c48) = true ∧
+    (c36.dirty ++ [(0, 0, 8)] ++ []).all
+      (covered [(22, .bin .add .W64 (.var 22) (.lit 1))] (exOf [] []) c36 c40) = true ∧
+    (c40.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c40 c48) = true ∧
+    (c48.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c48 c56) = true ∧
+    (c56.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [] []) c56 c60) = true := by
+  decide +kernel
+
+/-- The edges' dirty ranges are the next cut's. -/
+theorem edges_cov :
+    (c28.dirty ++ []).all (covered [] [] c28 c48) = true ∧
+    (c28.dirty ++ []).all (covered loopIn [] c28 c36) = true ∧
+    (c40.dirty ++ []).all
+      (covered [(24, .bin .add .W64 (.var 21) (.bin .mul .W64 (.var 22) (.lit 8)))] [] c40 c36) = true ∧
+    (c40.dirty ++ []).all (covered [] [] c40 c48) = true ∧
+    (c48.dirty ++ []).all (covered [] [] c48 c56) = true := by
+  decide +kernel
+
+
 end
 
 end ProverAsm.Prove.Exec.G0
