@@ -176,7 +176,7 @@ theorem growOnePre (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelo
   have hstk := C.stk_noWrap
   unfold GrowOnePreFor
   rw [hrdi, cr.strides_blk]
-  refine ⟨hdf, cr.rtPre C hr, ⟨cr.gp.1.1, cr.gp.1.2.1⟩, (cr.fr.2.2.1.2.2 _ hl).2.2.2,
+  refine ⟨hdf, cr.rtPre C hr, ⟨cr.gp.1.1, cr.gp.1.2.1⟩, (cr.fr.2.2.1.2.2 _ hl).2.2.2.1,
     fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact cr.live _ hsb, ⟨?_, ?_⟩,
     fun q ⟨r, hr', hq⟩ ↦ cr.own q ⟨_, List.mem_singleton_self _, by
       rw [List.mem_singleton] at hr'; subst hr'; exact inRange_mono hq (by show 16 ≤ gpowBytes; decide)⟩,
