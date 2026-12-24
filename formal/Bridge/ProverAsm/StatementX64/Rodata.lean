@@ -12,7 +12,7 @@ public import Bridge.ProverAsm.Statement.Build.X64
 
 Written by `rustc_prover/ingest/placement.py` from `rustc_prover/ingest/rodata-contracts.json` and the pinned
 assembly. `proverRodata`: the tables of the lists the contracts state, each label once. `proverRelro`: the 146
-relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1175 labels the
+relocated tables, the vtables the contracts state and the `relocated` labels. `proverExtern`: the 1169 labels the
 ingested code and `proverRelro` name outside the ingested code, `proverRodata` and `proverRelro`, which the linked-ELF
 check (`proverX64ElfSpec`'s `allowExt`) does not resolve.
 -/
@@ -289,22 +289,8 @@ def proverConstants7 : List (Label × List UInt8) := [
     (".Lanon.607ba1a7bd7acfc380732952602b524f.46", [27, 47, 115, 121, 115, 47, 100, 101, 118, 105, 99, 101, 115, 47, 115, 121, 115, 116, 101, 109, 47, 99, 112, 117, 47, 99, 112, 117, 192, 30, 47, 116, 111, 112, 111, 108, 111, 103, 121, 47, 116, 104, 114, 101, 97, 100, 95, 115, 105, 98, 108, 105, 110, 103, 115, 95, 108, 105, 115, 116, 0]),
     (".Lanon.607ba1a7bd7acfc380732952602b524f.50", [102, 97, 116, 97, 108, 32, 114, 117, 110, 116, 105, 109, 101, 32, 101, 114, 114, 111, 114, 58, 32, 116, 104, 114, 101, 97, 100, 32, 114, 101, 115, 117, 108, 116, 32, 112, 97, 110, 105, 99, 107, 101, 100, 32, 111, 110, 32, 100, 114, 111, 112, 44, 32, 97, 98, 111, 114, 116, 105, 110, 103, 10]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.199", [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221", [107, 95, 48]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", [107, 95, 49]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [107, 95, 50]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.260", [118, 51, 95, 48]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.261", [118, 51, 95, 49]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.262", [118, 51, 95, 50]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.263", [99, 110, 116, 95, 112, 116, 114]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.264", [99, 110, 116, 95, 116, 97, 114, 103, 101, 116]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", [99, 110, 116, 95, 108, 111, 99, 97, 108]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.284", [105, 110]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.287", [42, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 0, 0, 0, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.39", [192, 1, 95, 192, 0]),
-    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [99, 110, 116]) ]
-
-/-- Entries 256 to 287 of `proverConstants`. -/
-def proverConstants8 : List (Label × List UInt8) := [
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.69", [4, 111, 117, 116, 95, 192, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.70", [4, 105, 110, 119, 95, 192, 0]),
     (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.71", [4, 99, 110, 116, 95, 192, 0]),
@@ -315,7 +301,10 @@ def proverConstants8 : List (Label × List UInt8) := [
     (".Lanon.d74135bdccc798679365a46b1d65ca28.478", [47, 112, 114, 111, 99, 47, 115, 101, 108, 102, 47, 99, 103, 114, 111, 117, 112]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.480", [99, 112, 117, 46, 99, 102, 115, 95, 113, 117, 111, 116, 97, 95, 117, 115]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.481", [99, 112, 117, 46, 99, 102, 115, 95, 112, 101, 114, 105, 111, 100, 95, 117, 115]),
-    (".Lanon.d74135bdccc798679365a46b1d65ca28.482", [47, 115, 121, 115, 47, 102, 115, 47, 99, 103, 114, 111, 117, 112]),
+    (".Lanon.d74135bdccc798679365a46b1d65ca28.482", [47, 115, 121, 115, 47, 102, 115, 47, 99, 103, 114, 111, 117, 112]) ]
+
+/-- Entries 256 to 287 of `proverConstants`. -/
+def proverConstants8 : List (Label × List UInt8) := [
     (".Lanon.d74135bdccc798679365a46b1d65ca28.483", [99, 103, 114, 111, 117, 112, 46, 99, 111, 110, 116, 114, 111, 108, 108, 101, 114, 115]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.539", [95, 95, 112, 116, 104, 114, 101, 97, 100, 95, 103, 101, 116, 95, 109, 105, 110, 115, 116, 97, 99, 107, 0]),
     (".Lanon.d74135bdccc798679365a46b1d65ca28.90", [99, 112, 117]),
@@ -336,10 +325,7 @@ def proverConstants8 : List (Label × List UInt8) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.140", [72, 101, 97, 112, 66, 117, 102, 32, 115, 105, 122, 101]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.204", [19, 110, 111, 32, 119, 105, 116, 110, 101, 115, 115, 32, 115, 116, 114, 101, 97, 109, 32, 96, 192, 1, 96, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.205", [16, 119, 105, 116, 110, 101, 115, 115, 32, 115, 116, 114, 101, 97, 109, 32, 96, 192, 25, 96, 32, 101, 120, 104, 97, 117, 115, 116, 101, 100, 32, 40, 110, 101, 101, 100, 115, 32, 101, 110, 116, 114, 121, 32, 192, 6, 44, 32, 104, 97, 115, 32, 192, 1, 41, 0]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.326", [9, 119, 105, 116, 110, 101, 115, 115, 32, 96, 192, 8, 96, 32, 101, 110, 116, 114, 121, 32, 192, 7, 32, 104, 111, 108, 100, 115, 32, 192, 25, 32, 118, 97, 108, 117, 101, 115, 44, 32, 116, 104, 101, 32, 100, 101, 115, 116, 105, 110, 97, 116, 105, 111, 110, 32, 192, 0]) ]
-
-/-- Entries 288 to 315 of `proverConstants`. -/
-def proverConstants9 : List (Label × List UInt8) := [
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.326", [9, 119, 105, 116, 110, 101, 115, 115, 32, 96, 192, 8, 96, 32, 101, 110, 116, 114, 121, 32, 192, 7, 32, 104, 111, 108, 100, 115, 32, 192, 25, 32, 118, 97, 108, 117, 101, 115, 44, 32, 116, 104, 101, 32, 100, 101, 115, 116, 105, 110, 97, 116, 105, 111, 110, 32, 192, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.456", [68, 66, 71, 95, 80, 82, 79, 70]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.457", [68, 66, 71, 95, 80, 82, 79, 70, 95, 68, 85, 77, 80]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.458", [8, 35, 32, 115, 116, 101, 112, 115, 32, 192, 1, 10, 0]),
@@ -350,7 +336,10 @@ def proverConstants9 : List (Label × List UInt8) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.465", [33, 61, 61, 32, 68, 66, 71, 95, 80, 82, 79, 70, 58, 32, 99, 121, 99, 108, 101, 115, 32, 98, 121, 32, 102, 117, 110, 99, 116, 105, 111, 110, 32, 40, 192, 11, 32, 116, 111, 116, 97, 108, 41, 32, 61, 61, 10, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.466", [2, 32, 32, 195, 32, 0, 0, 40, 13, 0, 2, 32, 32, 195, 32, 0, 0, 40, 7, 0, 3, 37, 32, 32, 192, 1, 10, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.467", [16, 119, 105, 116, 110, 101, 115, 115, 32, 115, 116, 114, 101, 97, 109, 32, 96, 192, 13, 96, 32, 103, 105, 118, 101, 110, 32, 116, 119, 105, 99, 101, 0]),
-    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.515", [6, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0]),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.515", [6, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0]) ]
+
+/-- Entries 288 to 304 of `proverConstants`. -/
+def proverConstants9 : List (Label × List UInt8) := [
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.517", [11, 0, 0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.518", [8, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0]),
     (".Lanon.fa7bb112913a791c48da4d7d7df50f96.519", [106, 0, 0, 0, 0, 0, 0, 0, 107, 0, 0, 0, 0, 0, 0, 0, 108, 0, 0, 0, 0, 0, 0, 0, 109, 0, 0, 0, 0, 0, 0, 0, 110, 0, 0, 0, 0, 0, 0, 0, 111, 0, 0, 0, 0, 0, 0, 0, 112, 0, 0, 0, 0, 0, 0, 0, 113, 0, 0, 0, 0, 0, 0, 0, 114, 0, 0, 0, 0, 0, 0, 0, 115, 0, 0, 0, 0, 0, 0, 0, 116, 0, 0, 0, 0, 0, 0, 0, 117, 0, 0, 0, 0, 0, 0, 0, 118, 0, 0, 0, 0, 0, 0, 0, 119, 0, 0, 0, 0, 0, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 121, 0, 0, 0, 0, 0, 0, 0, 122, 0, 0, 0, 0, 0, 0, 0, 123, 0, 0, 0, 0, 0, 0, 0, 124, 0, 0, 0, 0, 0, 0, 0, 125, 0, 0, 0, 0, 0, 0, 0, 126, 0, 0, 0, 0, 0, 0, 0, 127, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 129, 0, 0, 0, 0, 0, 0, 0, 130, 0, 0, 0, 0, 0, 0, 0, 131, 0, 0, 0, 0, 0, 0, 0, 132, 0, 0, 0, 0, 0, 0, 0, 133, 0, 0, 0, 0, 0, 0, 0, 134, 0, 0, 0, 0, 0, 0, 0, 135, 0, 0, 0, 0, 0, 0, 0, 136, 0, 0, 0, 0, 0, 0, 0]),
@@ -598,7 +587,7 @@ def proverRelro4 : List (Label × List RelroItem) := [
 def proverRelro : List (Label × List RelroItem) :=
   List.flatten [proverRelro0, proverRelro1, proverRelro2, proverRelro3, proverRelro4]
 
-/-- Entries 0 to 12 of `proverData`. -/
+/-- Entries 0 to 13 of `proverData`. -/
 def proverData0 : List (Label × List RelroItem) := [
     ("_RNvNCNvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_unchecked03MIN.0", [.bytes [0, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY", [.bytes [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]),
@@ -612,7 +601,8 @@ def proverData0 : List (Label × List RelroItem) := [
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom23GRND_INSECURE_AVAILABLE.0", [.bytes [1]]),
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6random5linux9getrandom6DEVICE", [.bytes [3, 0, 0, 0, 0, 0, 0, 0]]),
     ("_RNvNvNtNtNtCs8ZKwes1zzDd_3std3sys6thread4unix14min_stack_size5DLSYM.1", [.bytes [1, 0, 0, 0, 0, 0, 0, 0]]),
-    ("_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS", [.bytes [0, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run"]) ]
+    ("_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS", [.bytes [0, 0, 0, 0, 0, 0, 0, 0], .sym "_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run"]),
+    ("_rust_extern_with_linkage_68c81ae915296b05___dso_handle", [.sym "__dso_handle"]) ]
 
 /-- The writable statics the ingested code names (`.data`, `.bss`), each the bytes it holds when the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's address, the assembly's. -/
 def proverData : List (Label × List RelroItem) :=
@@ -690,7 +680,6 @@ def externCallee : List Label := [
     "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_div_by_zero",
     "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_rem_by_zero",
     "_RNvNtNtNtCskADBYZwJmSU_4core3num3imp9int_log1030panic_for_nonpositive_argument",
-    "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register",
     "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4unix4fail",
     "_RNvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared9smallsort22panic_on_ord_violation",
     "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted",
@@ -1775,12 +1764,6 @@ def externRelro : List Label := [
     ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.184",
     ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.185",
     ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.186",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.254",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.255",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.256",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.257",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.258",
-    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.259",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.232",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.445",
     ".Lanon.d74135bdccc798679365a46b1d65ca28.73",
@@ -1806,7 +1789,8 @@ def externRelro : List Label := [
     "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.295",
     "_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIONS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_",
     "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsd8h9mZOP97a_3isa",
-    "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul" ]
+    "_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul",
+    "__dso_handle" ]
 
 /-- Labels the ingested code reads that no contract states yet: not checked against the binary. -/
 def externUnlisted : List Label := [

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import Elf.X64.Sym.Cfg.Cut2
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.Runtime.Alloc

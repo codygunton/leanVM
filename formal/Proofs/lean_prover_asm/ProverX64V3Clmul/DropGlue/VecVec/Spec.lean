@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.DropGlue.VecVec.Exec
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
 public import ProverX64V3Clmul.DropGlue.Contract

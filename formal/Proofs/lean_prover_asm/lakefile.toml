@@ -192,9 +192,30 @@ name = "check-linked-elf-prover-x64"
 root = "CheckLinkedElfProverX64"
 srcDir = "cli"
 
+# The decoder census (`run/decode20-census.py`): a test harness of `decodeX64Instr` over every ingested
+# function of the linked pin, which reports each instruction the decoder rejects or decodes otherwise.
+[[lean_exe]]
+name = "decode-x64-prover-census"
+root = "DecodeX64Census"
+srcDir = "cli"
+
+# The external edges (`ExtEdgesProverX64`): a test harness of `x64InstrExtEdgeCheck` over every ingested
+# function of the linked pin, which classifies each call and jump and reports each external edge the check rejects.
+[[lean_exe]]
+name = "ext-edges-prover-x64"
+root = "ExtEdgesProverX64"
+srcDir = "cli"
+
+# The GOT evidence (`GotEvidenceProverX64`): a test harness of `x64GotEvidenceCheck` on the GOT slots that the
+# ingested functions of the linked pin read.
+[[lean_exe]]
+name = "got-evidence-prover-x64"
+root = "GotEvidenceProverX64"
+srcDir = "cli"
+
 [[lean_lib]]
 name = "ProverAsmPlacement"
-roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.Relro", "ProverAsm.EntryChain"]
+roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.LinkedStopsApart", "ProverAsm.LinkedLoader", "ProverAsm.LinkedLayout", "ProverAsm.Relro", "ProverAsm.EntryChain"]
 
 # The statement's steps on the known answers of `crates/fiat_shamir_prover` (`scripts/transcript_kat.txt`).
 [[lean_exe]]
@@ -497,7 +518,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.DrainAlloc", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.DrainAlloc", "ProverAsm.Runtime.AllocFailure", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness", "ProverAsm.Runtime.GapRun", "ProverAsm.Runtime.OncePreGap", "ProverAsm.Runtime.TopologyGap", "ProverAsm.Runtime.PoolGap", "ProverAsm.Runtime.OnceErrno", "ProverAsm.Runtime.HashmapGap", "ProverAsm.Runtime.RandomStatics", "ProverAsm.Runtime.DrainCounter", "ProverAsm.Runtime.HeapOldCompose", "ProverAsm.Runtime.DrainInv", "ProverAsm.Runtime.DrainGap",

@@ -20,6 +20,17 @@ fillers):
   segments with exact byte-for-byte contents, RELRO-protected `R_X86_64_RELATIVE` GOT slots for
   every symbol in `spec.gotSyms`, section non-overlap and non-wrap (`flatSecsOk`), and global
   label uniqueness (`allDistinct`).
+- `x64ExtEdgesCheck`: with `X64ElfSpec.checkExtTargets` (off by default), each direct call, jump
+  and conditional jump of the code to a label that `allowExt` leaves external must reach the
+  address of the symbol of that name that `.symtab` defines once (`x64ExtTargets`), and each
+  RIP-relative `lea` of such a label, but an assembler local (`.L…`), must compute it.
+- `x64GotEvidenceCheck`: with a non-empty `X64ElfSpec.extGotSyms`, the slot of each of them is the
+  one `GLOB_DAT` or `JUMP_SLOT` relocation of that undefined symbol, in `PT_GNU_RELRO`, under
+  immediate binding (`File.loaderSlotCheck`), and every GOT slot of the layout is of `gotSyms` or
+  of `extGotSyms`.
+- `x64PltTable`: the label `sym@PLT` of each symbol of `X64ElfSpec.pltSyms` resolves, for the
+  decoded instructions, to the one `jmp *disp32(%rip)` stub through that symbol's loader-filled GOT
+  slot (`File.pltStubCheck`), so each call or jump to it must reach that stub exactly.
 - `verifyX64Elf_layout`: a layout theorem. From the structural part of an accepted layout
   (`X64ElfLayout.structuralOk`) it proves that the `Host` built by `mkX64Host` holds every code
   function at its address in the layout (`Placed`), resolves every `.rodata` label to its address
@@ -62,6 +73,21 @@ structure X64ElfSpec where
   hiddenSyms : List String
   /-- Predicate for dead unreachable panic/message labels allowed to remain external. -/
   allowExt   : Label → Bool := fun _ => false
+  /-- Check each direct call, jump and conditional jump of the code to a label that `allowExt`
+  leaves external, and each RIP-relative `lea` of such a label other than an assembler local,
+  against the ELF (`x64ExtEdgesCheck`): its target or effective address must be the address of a
+  symbol of that name that `.symtab` defines once (`File.definedSymAddr?`). Off by default. -/
+  checkExtTargets : Bool := false
+  /-- Symbols the code reads through GOT slots that the dynamic loader fills: the layout must put
+  the slot of each at the one slot that `File.loaderSlotCheck` finds. When the list is not empty,
+  every GOT slot of the layout must be of a symbol of `gotSyms` or of it (`x64GotEvidenceCheck`).
+  Empty by default. -/
+  extGotSyms : List Label := []
+  /-- Symbols whose procedure linkage table stub the code calls or jumps to (`sym@PLT`,
+  `x64PltLabel`): the label resolves to the stub that `File.pltStubCheck` finds, a checked
+  `jmp *disp32(%rip)` through the slot that the loader fills with `sym`, and each call or jump to
+  it must reach that stub exactly (`x64PltTable`). Empty by default. -/
+  pltSyms : List Label := []
   /-- Read-only tables that hold relocated words, such as vtables `(label, items)`: each item bytes
   the file holds, or an 8-byte word the loader fills with a label's address (`RelroItem`). -/
   relroSecs  : List (Label × List RelroItem) := []
@@ -213,15 +239,305 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
 
+/-! ## The extension host: the checked sections and further sections `X`
+
+A linked ELF's checked code calls functions it does not contain (the C library, the loader's
+`__tls_get_addr`, std's panic and stop functions). `X` is a list of further sections, the code and data
+at those addresses: none of it is checked against `elfBytes`. With `X = []` these are `rawSections`,
+`flatProg`, `flatLayout` and `structuralOk` (`structuralOkExt_nil`). -/
+
+/-- `rawSections` with the further sections `X`. -/
+def X64ElfLayout.rawSectionsExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : List (FlatSec Instr ConstExpr) :=
+  lay.rawSections spec ++ X
+
+/-- The address-sorted sections of `rawSectionsExt`. -/
+def X64ElfLayout.sortedSectionsExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : List (FlatSec Instr ConstExpr) :=
+  sortByVaddr (lay.rawSectionsExt spec X)
+
+/-- The one flattened `Program` of the checked sections and `X`, with `.word` gap fillers. -/
+def X64ElfLayout.flatProgExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : Program :=
+  flattenProg (.int64 0) (lay.sortedSectionsExt spec X)
+
+/-- The sizes of Kraken's layout of `flatProgExt`, as `flatLayout`'s. -/
+def X64ElfLayout.flatLayoutExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : Sizes :=
+  let secs := lay.sortedSectionsExt spec X
+  let tree := NatTree.ofList (flattenDirSizes secs)
+  { start := flatStartAddr secs
+    instrSize := fun i => max 1 (tree.get i)
+    instrSize_pos := fun _ => by omega
+    alignSize := fun i => max 1 (tree.get i) }
+
+/-- `structuralOk` over the checked sections and `X` together: the section lengths, each section of `X` with
+one size per directive (so it shifts no later section's sizes in the `NatTree`, and the per-directive
+addresses of the checked code are determined), the `NatTree` bound, no section overlapping or wrapping (so `X`
+redefines no checked byte), and every label of the union distinct (so `X` redefines no checked label). -/
+def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (X : List (FlatSec Instr ConstExpr)) : Bool :=
+  let secs := lay.sortedSectionsExt spec X
+  let l := lay.flatLayoutExt spec X
+  let prog := lay.flatProgExt spec X
+  decide (lay.codeAddrs.length = spec.codeFns.length) &&
+  decide (lay.instrSizes.length = spec.codeFns.length) &&
+  decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
+  decide (lay.relroAddrs.length = spec.relroSecs.length) &&
+  decide (lay.dataAddrs.length = spec.dataSecs.length) &&
+  X.all (fun s => s.dirSizes.length == s.prog.length) &&
+  decide ((flattenDirSizes secs).length ≤ 1048576) &&
+  flatSecsOk l secs 0 &&
+  allDistinct ((progLabels prog).map labelKey)
+
+/-- `instrSizeList` gives one size per directive. -/
+theorem instrSizeList_length : ∀ (prog : Program) (szs : List Nat),
+    (instrSizeList prog szs).length = prog.length
+  | [], _ => rfl
+  | d :: ds, s :: ss => by
+    unfold instrSizeList
+    split <;> simp [instrSizeList_length]
+  | _ :: ds, [] => by simp [instrSizeList, instrSizeList_length]
+
+/-- Every checked section has one size per directive: a code function's (`instrSizeList`), a table's, a GOT
+slot's, a relocated table's and a static's. -/
+theorem X64ElfLayout.rawSections_dirSizes (spec : X64ElfSpec) (lay : X64ElfLayout) :
+    ∀ s ∈ lay.rawSections spec, s.dirSizes.length = s.prog.length := by
+  intro s hs
+  simp only [X64ElfLayout.rawSections, List.mem_append, List.mem_map] at hs
+  rcases hs with ⟨⟨⟨_, _⟩, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ | ⟨⟨_, _⟩, -, rfl⟩ |
+      ⟨⟨_, _⟩, -, rfl⟩ <;>
+    simp [x64CodeFlatSec, x64RodataFlatSec, x64GotFlatSec, x64RelroFlatSec, instrSizeList_length]
+
+/-- **Acceptance gives one size per directive** in each section of `X` (`structuralOkExt`'s check), so no
+transfer lemma takes it as a hypothesis. -/
+theorem X64ElfLayout.structuralOkExt_dirSizes {spec : X64ElfSpec} {lay : X64ElfLayout}
+    {X : List (FlatSec Instr ConstExpr)} (h : lay.structuralOkExt spec X = true) :
+    ∀ s ∈ X, s.dirSizes.length = s.prog.length := by
+  simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
+  exact h.1.1.1.2
+
+/-- **With no further section, `structuralOkExt` is `structuralOk`** (the length check on `X` is vacuous). -/
+theorem X64ElfLayout.structuralOkExt_nil (spec : X64ElfSpec) (lay : X64ElfLayout) :
+    lay.structuralOkExt spec [] = lay.structuralOk spec := by
+  simp [X64ElfLayout.structuralOkExt, X64ElfLayout.structuralOk, X64ElfLayout.sortedSectionsExt,
+    X64ElfLayout.rawSectionsExt, X64ElfLayout.flatLayoutExt, X64ElfLayout.flatLayout,
+    X64ElfLayout.flatProgExt, X64ElfLayout.flatProg, X64ElfLayout.sortedSections]
+  rfl
+
+/-- Under `structuralOkExt`, every section of the union, checked or of `X`, has one size per directive. -/
+theorem X64ElfLayout.sortedSectionsExt_dirSizes {spec : X64ElfSpec} {lay : X64ElfLayout}
+    {X : List (FlatSec Instr ConstExpr)} (h : lay.structuralOkExt spec X = true) :
+    ∀ s ∈ lay.sortedSectionsExt spec X, s.dirSizes.length = s.prog.length := by
+  intro s hs
+  have hs' : s ∈ lay.rawSectionsExt spec X := (mem_sortByVaddr _ s).mp hs
+  rcases List.mem_append.mp hs' with hc | hx
+  · exact lay.rawSections_dirSizes spec s hc
+  · exact X64ElfLayout.structuralOkExt_dirSizes h s hx
+
+/-- **Labels, alignments and gap fillers shift no section's sizes**: when every section has one size per
+directive, the size of directive `i` of section `t` sits at that directive's own index in the flattened
+program (`flatOffsetOf secs t + i`): a label or an alignment takes its own entry, and each gap filler the
+one entry `flattenDirSizes` inserts for it. -/
+theorem flattenDirSizes_getElem? {Instr Const : Type} :
+    ∀ (secs : List (FlatSec Instr Const)), (∀ s ∈ secs, s.dirSizes.length = s.prog.length) →
+    ∀ (t i : Nat) (sec : FlatSec Instr Const), secs[t]? = some sec → i < sec.prog.length →
+      (flattenDirSizes secs)[flatOffsetOf secs t + i]? = sec.dirSizes[i]?
+  | [], _, _, _, _, ht, _ => by simp at ht
+  | [s], _, t, i, sec, ht, _ => by
+    cases t with
+    | zero => simp_all [flattenDirSizes, flatOffsetOf]
+    | succ t => simp at ht
+  | s₁ :: s₂ :: rest, h, t, i, sec, ht, hi => by
+    have h₁ := h s₁ (by simp)
+    cases t with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at ht
+      subst ht
+      simp only [flattenDirSizes, flatOffsetOf, Nat.zero_add]
+      rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_left (by omega)]
+    | succ t =>
+      have ih := flattenDirSizes_getElem? (s₂ :: rest) (fun s hs => h s (List.mem_cons_of_mem _ hs)) t i
+        sec (by simpa using ht) hi
+      have hlen : (s₁.dirSizes ++ [1]).length = s₁.prog.length + 1 := by simp [h₁]
+      simp only [flattenDirSizes, flatOffsetOf]
+      rw [List.getElem?_append_right (by rw [hlen]; omega), hlen,
+        show s₁.prog.length + 1 + flatOffsetOf (s₂ :: rest) t + i - (s₁.prog.length + 1) =
+          flatOffsetOf (s₂ :: rest) t + i by omega]
+      exact ih
+
 /-- The alignment of every function's entry: rustc's assembly aligns each function's section to it,
 and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive inside a function that
 pads zero bytes from there. -/
 abbrev functionAlign : Nat := 16
 
-/-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
-def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
+/-- The label of the procedure linkage table stub of `sym`, as Kraken reads `callq sym@PLT`. -/
+def x64PltLabel (sym : Label) : Label := sym ++ "@PLT"
+
+/-- The labels of the stubs of `spec.pltSyms` in the ELF `elf`, each at the stub that
+`File.pltStubCheck` finds; fails when one is missing or ambiguous. Empty for an empty list. -/
+def x64PltTable (spec : X64ElfSpec) (elf : File) : Except String (List (Label × Nat)) :=
+  spec.pltSyms.mapM fun sym => do pure (x64PltLabel sym, ← elf.pltStubCheck sym)
+
+/-- The address of the procedure linkage table stub of `sym` in the ELF `elfBytes`
+(`File.pltStubCheck`), in the coordinates of the layout's addresses; `none` when the file does not
+parse or the check fails. The address that the stub jumps to is the loader's binding of `sym`, read
+from `x64LoaderSlot`. -/
+def x64PltStub (elfBytes : ByteArray) (sym : Label) : Option Nat :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => elf.pltStubCheck sym with
+  | .ok stub => some stub
+  | .error _ => none
+
+/-- The link-time address that the ELF `elfBytes` gives the label `l` outside the checked sections:
+the one address of a symbol named `l` that `.symtab` defines (`File.definedSymAddr?`), in the
+coordinates of the layout's code addresses. `none` when the file does not parse, or when `.symtab`
+does not define `l` (a symbol of the C library, for one) or defines it at two addresses. -/
+def x64ExtTargets (elfBytes : ByteArray) (l : Label) : Option Nat :=
+  match NativeRustc.Binary.Elf64.parse elfBytes with
+  | .ok elf => elf.definedSymAddr? l
+  | .error _ => none
+
+/-- The target of a direct call or jump `.rel t`, without Kraken's `- after_current_instruction`
+(as `targetMatches` takes it). -/
+def x64RelInner : ConstExpr → ConstExpr
+  | .sub inner .after_current_instruction => inner
+  | other => other
+
+/-- The labels of a constant expression. -/
+def x64ConstLabels : ConstExpr → List Label
+  | .label l => [l]
+  | .add a b | .sub a b => x64ConstLabels a ++ x64ConstLabels b
+  | _ => []
+
+/-- Check the external edge of the instruction `expected`, at `pc` with its next instruction at
+`nextPc`, whose bytes start at offset `off` of `bytes`. A direct call or jump (`.rel`) or a
+conditional jump whose target the layout's labels (`lookupLabel`) do not resolve must reach, from
+`nextPc`, the address that `extTarget` gives its labels that `allowExt` leaves external (plus the
+target's constant addend), and that address must be below `2 ^ 63`. A RIP-relative `lea` whose
+displacement names such a label must compute, from `nextPc`, that address (plus the addend), below
+`2 ^ 63`, unless every unresolved label it names is an assembler local (`.L…`, which `.symtab`
+never holds: such a `lea` is not checked here). Every other instruction passes: `matchX64Program`
+checks a resolved target or displacement exactly. -/
+def x64InstrExtEdgeCheck (bytes : ByteArray) (off pc nextPc : Nat)
+    (lookupLabel extTarget : Label → Option Nat) (allowExt : Label → Bool) (expected : Instr) :
     Except String Unit := do
-  let elf ← NativeRustc.Binary.Elf64.parse elfBytes
+  let lookupExt (l : Label) : Option Nat :=
+    (lookupLabel l).orElse fun _ => if allowExt l then extTarget l else none
+  match expected with
+  | .regular _ _ (.call (.rel t)) | .regular _ _ (.jmp (.rel t)) =>
+    let inner := x64RelInner t
+    if (evalX64Const pc nextPc lookupLabel inner).isSome then return
+    let (decoded, _) ← decodeX64Instr bytes off pc
+    let target ← match decoded with
+      | .regular _ _ (.call (.rel (.int64 v))) | .regular _ _ (.jmp (.rel (.int64 v))) => pure v
+      | _ => throw s!"the external call or jump at {hexNat pc} does not decode to a direct one"
+    let some v := evalX64Const pc nextPc lookupExt inner
+      | throw s!"the external target of the call or jump at {hexNat pc} names a label that .symtab \
+          does not define at one address"
+    if v != target then
+      throw s!"the call or jump at {hexNat pc} reaches {hexNat target.toBitVec.toNat}, but its \
+        external target is at {hexNat v.toBitVec.toNat}"
+    if v.toBitVec.toNat ≥ 2 ^ 63 then
+      throw s!"the external target of the call or jump at {hexNat pc} is not below 2^63"
+  | .regular _ _ (.jcc _ l) =>
+    if (lookupLabel l).isSome then return
+    let (decoded, _) ← decodeX64Instr bytes off pc
+    let .regular _ _ (.jcc _ hex) := decoded
+      | throw s!"the external conditional jump at {hexNat pc} does not decode to one"
+    let some a := lookupExt l
+      | throw s!"the conditional jump at {hexNat pc} names `{l}`, which .symtab does not define at \
+          one address"
+    if hexNat a != hex then
+      throw s!"the conditional jump at {hexNat pc} reaches {hex}, but `{l}` is at {hexNat a}"
+    if a ≥ 2 ^ 63 then
+      throw s!"`{l}`, the target of the conditional jump at {hexNat pc}, is not below 2^63"
+  | .regular _ _ (.lea _ a) =>
+    if a.base != some .rip || (evalX64Const pc nextPc lookupLabel a.disp).isSome then return
+    if (x64ConstLabels a.disp).all fun l => (lookupLabel l).isSome || l.startsWith ".L" then return
+    let (decoded, _) ← decodeX64Instr bytes off pc
+    let .regular _ _ (.lea _ a2) := decoded
+      | throw s!"the external lea at {hexNat pc} does not decode to a lea"
+    let .int64 d := a2.disp
+      | throw s!"the external lea at {hexNat pc} does not decode to a displacement"
+    if a2.base != some .rip then
+      throw s!"the external lea at {hexNat pc} does not decode to a RIP-relative one"
+    let some v := evalX64Const pc nextPc lookupExt a.disp
+      | throw s!"the external lea at {hexNat pc} names a label that .symtab does not define at one \
+          address"
+    let ea := (Int64.ofNat nextPc + d).toBitVec.toNat
+    if v != d then
+      throw s!"the lea at {hexNat pc} computes {hexNat ea}, but its external operand is at \
+        {hexNat (Int64.ofNat nextPc + v).toBitVec.toNat}"
+    if ea ≥ 2 ^ 63 then
+      throw s!"the external operand of the lea at {hexNat pc} is not below 2^63"
+  | _ => pure ()
+
+/-- Check the external edges (`x64InstrExtEdgeCheck`) of the function `prog` at `vaddr`, whose bytes
+are `bytes` and whose directives take the sizes `szs` (`matchX64Program`'s). -/
+def x64FuncExtEdgesCheck (bytes : ByteArray) (vaddr : Nat) (prog : Program) (szs : List Nat)
+    (lookupLabel extTarget : Label → Option Nat) (allowExt : Label → Bool) : Except String Unit :=
+  let rec go (off : Nat) : Program → List Nat → Except String Unit
+    | [], _ => pure ()
+    | .label _ :: ds, szs => go off ds szs
+    | .align _ _ :: ds, s :: szs => go (off + s) ds szs
+    | .instr e :: ds, s :: szs => do
+      x64InstrExtEdgeCheck bytes off (vaddr + off) (vaddr + off + s) lookupLabel extTarget allowExt e
+      go (off + s) ds szs
+    | _, _ => throw s!"the sizes of the function at {hexNat vaddr} do not follow its directives"
+  go 0 prog szs
+
+/-- Check every external edge of the code of `spec` (`x64FuncExtEdgesCheck`) placed by `lay` in the
+ELF `elf`, against the symbols that `.symtab` defines (`File.definedSymAddr?`). -/
+def x64ExtEdgesCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout) : Except String Unit := do
+  let labels := lay.labelTable spec ++ (← x64PltTable spec elf)
+  let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
+  for (((name, prog), vaddr), szs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
+    let some slice := elf.vaddrToSlice vaddr (szs.foldl (· + ·) 0)
+      | throw s!"code section `{name}` at {hexNat vaddr} not in any PT_LOAD segment"
+    match x64FuncExtEdgesCheck slice vaddr prog szs lookupLabel elf.definedSymAddr? spec.allowExt with
+    | .ok () => pure ()
+    | .error e => throw s!"`{name}`: {e}"
+
+/-- Whether every external edge of the code of `spec` placed by `lay` in the ELF `elfBytes` reaches
+its label's address (`x64ExtEdgesCheck`, `x64ExtTargets`). -/
+def x64ExtEdgesOk (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Bool :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => x64ExtEdgesCheck spec elf lay with
+  | .ok () => true
+  | .error _ => false
+
+/-- The GOT slot that the dynamic loader fills with the address of `sym` in the ELF `elfBytes`
+(`File.loaderSlotCheck`), in the coordinates of the layout's addresses; `none` when the file does
+not parse or the check fails. -/
+def x64LoaderSlot (elfBytes : ByteArray) (sym : Label) : Option Nat :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => elf.loaderSlotCheck sym with
+  | .ok slot => some slot
+  | .error _ => none
+
+/-- Check the GOT slots of `spec.extGotSyms` in the ELF `elf` against `lay`. With an empty list it
+checks nothing. Otherwise every GOT slot of the layout must be of a symbol of `spec.gotSyms` or of
+`spec.extGotSyms`, and the layout's slot of each symbol of `spec.extGotSyms` must be the one that
+the loader fills (`File.loaderSlotCheck`). -/
+def x64GotEvidenceCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout) : Except String Unit := do
+  if spec.extGotSyms.isEmpty then return
+  for (sym, slot) in lay.gotAddrs do
+    if !(spec.gotSyms.contains sym || spec.extGotSyms.contains sym) then
+      throw s!"GOT slot {hexNat slot} of `{sym}` is of no symbol of gotSyms or extGotSyms"
+  for sym in spec.extGotSyms do
+    let some slot := lay.lookupGot sym
+      | throw s!"missing GOT slot address for `{sym}`"
+    let loaded ← elf.loaderSlotCheck sym
+    if slot != loaded then
+      throw s!"the layout puts the GOT slot of `{sym}` at {hexNat slot}, but the loader fills {hexNat loaded}"
+
+/-- Whether the GOT slots of `spec.extGotSyms` in the ELF `elfBytes` pass `x64GotEvidenceCheck`. -/
+def x64GotEvidenceOk (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Bool :=
+  match NativeRustc.Binary.Elf64.parse elfBytes >>= fun elf => x64GotEvidenceCheck spec elf lay with
+  | .ok () => true
+  | .error _ => false
+
+/-- Check the ELF header's machine, the `PT_LOAD` segments, a non-executable stack, and that no
+symbol of `spec.hiddenSyms` is exported. -/
+def x64HeaderCheck (spec : X64ElfSpec) (elf : File) : Except String Unit := do
   if elf.ehdr.eMachine != EM_X86_64 then
     throw s!"expected EM_X86_64 (0x3E), got {hexNat elf.ehdr.eMachine.toNat}"
   if !elf.loadSegmentsDisjoint then
@@ -231,21 +547,43 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
   for sym in spec.hiddenSyms do
     if !elf.notExportedInDynsym sym then
       throw s!"symbol `{sym}` is exported in .dynsym"
-  let labels := lay.labelTable spec
-  let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
+
+/-- Check the code function `name` with program `prog` at `vaddr`: aligned, in a `PF_X && !PF_W`
+segment, untouched by dynamic relocations, and its bytes decoded and matched to `prog`
+(`matchX64Program`, under the labels `lookupLabel`) with exactly the instruction sizes
+`expectedSzs`. -/
+def x64CodeSecCheck (spec : X64ElfSpec) (elf : File) (lookupLabel : Label → Option Nat)
+    (name : String) (prog : Program) (vaddr : Nat) (expectedSzs : List Nat) : Except String Unit := do
+  let totalSize := expectedSzs.foldl (· + ·) 0
+  if vaddr % functionAlign != 0 then
+    throw s!"code section `{name}` at {hexNat vaddr} is not {functionAlign}-byte aligned"
+  if !elf.isExecNonWritable vaddr totalSize then
+    throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) is not PF_X && !PF_W"
+  if !elf.noRelasInRange vaddr totalSize then
+    throw s!"dynamic relocation overlaps verified code section `{name}` at {hexNat vaddr}"
+  let some slice := elf.vaddrToSlice vaddr totalSize
+    | throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) not in any PT_LOAD segment"
+  let decodedSzs ← matchX64Program slice vaddr prog lookupLabel spec.allowExt
+  if decodedSzs != expectedSzs then
+    throw s!"instruction-size mismatch in `{name}` at {hexNat vaddr}"
+
+/-- Check each code function of `spec` at its address in `lay`, with its instruction sizes in `lay`
+(`x64CodeSecCheck`). -/
+def x64CodeSecsCheck (spec : X64ElfSpec) (elf : File) (lay : X64ElfLayout)
+    (lookupLabel : Label → Option Nat) : Except String Unit := do
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
-    let totalSize := expectedSzs.foldl (· + ·) 0
-    if vaddr % functionAlign != 0 then
-      throw s!"code section `{name}` at {hexNat vaddr} is not {functionAlign}-byte aligned"
-    if !elf.isExecNonWritable vaddr totalSize then
-      throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) is not PF_X && !PF_W"
-    if !elf.noRelasInRange vaddr totalSize then
-      throw s!"dynamic relocation overlaps verified code section `{name}` at {hexNat vaddr}"
-    let some slice := elf.vaddrToSlice vaddr totalSize
-      | throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) not in any PT_LOAD segment"
-    let decodedSzs ← matchX64Program slice vaddr prog lookupLabel spec.allowExt
-    if decodedSzs != expectedSzs then
-      throw s!"instruction-size mismatch in `{name}` at {hexNat vaddr}"
+    x64CodeSecCheck spec elf lookupLabel name prog vaddr expectedSzs
+
+/-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
+def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
+    Except String Unit := do
+  let elf ← NativeRustc.Binary.Elf64.parse elfBytes
+  x64HeaderCheck spec elf
+  let labels := lay.labelTable spec ++ (← x64PltTable spec elf)
+  let lookupLabel (l : Label) : Option Nat := (labels.find? (fun p => p.1 == l)).map (·.2)
+  x64CodeSecsCheck spec elf lay lookupLabel
+  if spec.checkExtTargets then
+    x64ExtEdgesCheck spec elf lay
   for ((lbl, expectedBytes), vaddr) in spec.rodataSecs.zip lay.rodataAddrs do
     if !elf.isReadOnly vaddr expectedBytes.length then
       throw s!"rodata section `{lbl}` at {hexNat vaddr} ({expectedBytes.length} B) is not PF_R && !PF_W"
@@ -347,7 +685,7 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
     let resolved ← elf.resolveGotSlot slotVaddr
     if resolved != targetVaddr then
       throw s!"GOT slot {hexNat slotVaddr} for `{sym}` resolves to {hexNat resolved}, expected {hexNat targetVaddr}"
-  pure ()
+  x64GotEvidenceCheck spec elf lay
 
 /-- Complete pure validator for a linked x86-64 ELF binary against `spec` and `lay`. -/
 def verifyX64Elf (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) : Except String Unit :=
@@ -451,7 +789,8 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
       | .regular _ _ (.call (.rel (.label tgt))),
         .regular _ _ (.call (.rel (.int64 addr))) =>
         calls' := (tgt, addr.toBitVec.toNat) :: calls'
-      | .regular _ _ (.call (.mem a1)), .regular _ _ (.call (.mem a2)) =>
+      | .regular _ _ (.call (.mem a1)), .regular _ _ (.call (.mem a2))
+      | .regular _ _ (.jmp (.mem a1)), .regular _ _ (.jmp (.mem a2)) =>
         let (c', g') := recordGot (extractGotAddrRef nextPc a1 a2) calls' gots'
         calls' := c'; gots' := g'
       | .regular _ _ (.lea _ a1), .regular _ _ (.lea _ a2) =>
@@ -471,8 +810,11 @@ def scanX64Func (elf : File) (vaddr : Nat) (prog : Program) :
       | .regular _ _ (.or o1 o2), .regular _ _ (.or d1 d2)
       | .regular _ _ (.and o1 o2), .regular _ _ (.and d1 d2)
       | .regular _ _ (.cmp o1 o2), .regular _ _ (.cmp d1 d2) =>
-        let (_, r1) := extractRmRefs nextPc o1 d1
-        let (_, r2) := extractOpRefs nextPc o2 d2
+        let (g1, r1) := extractRmRefs nextPc o1 d1
+        let (g2, r2) := extractOpRefs nextPc o2 d2
+        let (c1, gs1) := recordGot g1 calls' gots'
+        let (c2, gs2) := recordGot g2 c1 gs1
+        calls' := c2; gots' := gs2
         if let some r := r1 then rodatas' := r :: rodatas'
         if let some r := r2 then rodatas' := r :: rodatas'
       | .regular _ _ (.movzx _ o2), .regular _ _ (.movzx _ d2)
@@ -773,6 +1115,23 @@ def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk s
       simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
         (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
+
+/-- A `Host` from the checked sections of an x86-64 layout and the further sections `X`, certified
+together (`structuralOkExt`). -/
+@[instance_reducible]
+def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr))
+    (hst : lay.structuralOkExt spec X = true) : Host where
+  prog := lay.flatProgExt spec X
+  layout := (lay.flatLayoutExt spec X).toLayout _
+  addr_determines_offset := by
+    rw [Sizes.toLayout_apply]
+    by_cases hne : lay.sortedSectionsExt spec X = []
+    · intro j k _
+      simp [X64ElfLayout.flatProgExt, hne, flattenProg, Sizes.apply, Kraken.Executable.sizeBefore]
+    · have hst' := hst
+      simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hst'
+      exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayoutExt spec X)
+        (.int64 0) (lay.sortedSectionsExt spec X) hne rfl hst'.1.2
 
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :

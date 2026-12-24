@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Shim.Start.Callees.HintsRehash.Facts
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
