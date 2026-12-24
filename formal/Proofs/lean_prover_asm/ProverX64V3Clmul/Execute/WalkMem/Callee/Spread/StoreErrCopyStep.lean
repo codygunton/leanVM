@@ -275,7 +275,7 @@ theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c
     List.mem_append_right _ hbm
   obtain ⟨hbl, hbpos, -⟩ := I5.tmpLive _ hbm
   refine free_call hfree hpcf hpre I5.df (by rw [hrdi]; exact hbl)
-    fun st6 σ' hpc6 hrsp6 hsv6 hdf6 hF hl ↦ ?_
+    fun st6 σ' hpc6 hrsp6 hsv6 hdf6 hF hl _ ↦ ?_
   rw [hrdi] at hF hl
   have I6 := I5.free hP hsub.1 hsub.2 hbm (KeccakGkr.RtPost.of_frame hsv6.1 hF fun _ h ↦ h) hl hdf6
   have hnotT : (mh.ptr, 4 * mh.cap.toNat) ∉ th.block 4 := fun hin ↦ by

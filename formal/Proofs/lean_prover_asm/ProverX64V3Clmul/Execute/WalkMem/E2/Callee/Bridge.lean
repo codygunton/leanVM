@@ -113,7 +113,7 @@ theorem GPowStep.of_post {W : BitVec 64 → Prop}
     (hstep : TableStep tb tb') (hoff : OffTable tb' (gpowReg ma :: h'.blocks t'))
     (hown : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (hm.gh.blocks x.g) p) :
     GPowStep rt n σ σ' ma hm x tb tb' h' t' Wo m m' := by
-  obtain ⟨hdf, hrt, hno, hg, hsw, hmv, hh, hc, hd⟩ := hP
+  obtain ⟨hdf, hrt, hno, hg, hsw, hmv, hh, hc, hd, -⟩ := hP
   exact ⟨hdf, rtPost_mono hrt fun p hp ↦ hp.imp_right (Or.imp_right (hW p)), hno, hg, hinv, hsw,
     hmv, hh, hc, hd, htab, hstep, hoff, hown⟩
 

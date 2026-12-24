@@ -99,7 +99,7 @@ theorem fin_tail (hP : c.Pre) (hfree : FreeSpec c.rt c.S) {st : MachineState}
   have hsub := hP.within (m := st.data) (by rw [hrsp]; omega) (by rw [hrsp])
   have hpre := h.rtPre hP (by rw [hrsp]; omega) (by rw [hrsp]) hsub.1
   obtain ⟨hbl, -, -⟩ := h.tmpLive _ hb
-  refine free_call hfree hpc hpre h.df hbl fun st' σ' hpc' hrsp' hsv' hdf' hF hl ↦ ?_
+  refine free_call hfree hpc hpre h.df hbl fun st' σ' hpc' hrsp' hsv' hdf' hF hl _ ↦ ?_
   have h' := h.free hP hsub.1 hsub.2 hb (KeccakGkr.RtPost.of_frame hsv'.1 hF fun _ h ↦ h) hl hdf'
   refine .done _ ⟨hpc'.trans (retOf_entry hrsp hsaved), by rw [hrsp', hrsp], h'.post
     (fun r hr ↦ (hsv'.1 r hr).trans (hsv r hr)) (hret _ fun q hq ↦ ?_)⟩

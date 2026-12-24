@@ -472,7 +472,7 @@ theorem On.of_dlog {m0 m m' : MachineData} (h : On c s L m0)
       rw [hrdi] at hp; exact ⟨inF p hp, hout p hp⟩) hrsp' hbaby
   refine ⟨σ'', tb', hon, hstep, ⟨?_, fun k hk ↦ ?_⟩, hkeep⟩
   · rw [← hrdi]; exact hw0
-  · rw [← hrdi]; exact hwk k hk
+  · rw [← hrdi]; exact hwk.1 k hk
 
 #guard_axioms On.of_dlog
 

@@ -156,7 +156,7 @@ theorem linked_step (hP : c.Pre) (hp : Placed code k)
     · exact hP.1.rt.2.2.2.2.2 l hl j hj (hF32 _ hin)
   refine call_leafS (env := env) (Stp := AtStop) hpc1 (hgo s.σ th) hpre
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h ↦ .done _ (.inr h)
-  obtain ⟨σ', h', hrp, hraw2, hcap', h63', -, -, hbytes, hlive, hmv, hno, -, hdf2⟩ := hQ
+  obtain ⟨σ', h', hrp, hraw2, hcap', h63', -, -, hbytes, hlive, hmv, hno, -, -, hdf2⟩ := hQ
   rw [hrdi] at hrp hraw2 hno
   have hcap'0 : h'.cap ≠ 0 := fun h0 ↦ by
     have : h'.cap.toNat = 0 := by rw [h0]; rfl

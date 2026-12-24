@@ -268,7 +268,7 @@ theorem free_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) 
     List.mem_append_right _ (by rw [hblk]; exact List.mem_singleton_self _)
   obtain ⟨hbl, hbpos, -⟩ := I1.tmpLive _ hbm
   refine free_call hfree hpcf hpre I1.df (by rw [hrdi]; exact hbl)
-    fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hF hl ↦ ?_
+    fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hF hl _ ↦ ?_
   rw [hrdi] at hF hl
   have I2 := I1.free hP hsub.1 hsub.2 hbm (KeccakGkr.RtPost.of_frame hsv2.1 hF fun _ h ↦ h) hl hdf2
   have hap : ∀ b ∈ th.block 4, Apart b.1 b.2 mh.ptr (4 * mh.cap.toNat) := fun b hb ↦

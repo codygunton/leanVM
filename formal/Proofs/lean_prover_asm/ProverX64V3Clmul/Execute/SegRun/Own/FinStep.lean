@@ -212,7 +212,7 @@ theorem tail_step (he : Entry c) (hfree : FreeSpec c.rt c.S) {j : Nat} {g : Nat 
   have hlive : (reg st'.data .rdi, c.blk) ∈ σ'.live := by
     rw [hrdi, hrt1.live]; exact List.mem_cons_self ..
   refine free_call (hfree) hpc hpre (hm.df.trans hbase.df) hlive
-    fun st2 σ'' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 => .done _ (.inl (.inl ⟨by rw [hpc2, hret],
+    fun st2 σ'' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 _ => .done _ (.inl (.inl ⟨by rw [hpc2, hret],
       by rw [hrsp2, hrsp], ?_⟩))
   rw [hrdi] at hf2 hl2
   have hq : (g 21, c.blk) ∈ [(g 21, c.blk)] := List.mem_singleton_self _

@@ -386,7 +386,7 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
       omega
   have hpcf : st.pc = Kraken.label! "free" := by rw [hpc.1, ht]; simp
   refine free_call (n := b.2) hfree hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
-    fun st' σ'' hpc' hrsp' hsv hdf' hf hl' ↦
+    fun st' σ'' hpc' hrsp' hsv hdf' hf hl' _ ↦
       cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv.1
   · rw [hrsp', hrsp1]
     exact BitVec.sub_add_cancel _ _
