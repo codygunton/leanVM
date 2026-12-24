@@ -62,7 +62,7 @@ theorem notFrame {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (ha : Apart c.lo (
 /-- **`sample_vec`'s precondition before the first call**: memory the entry's off the frame, RSP
 `2000` below the entry's (the call pushed its return address), `out` the segment's `Vec` in the
 frame (code offset `472`), the transcript at RSI, `n` below `2^58`; with the callees' `S` bytes of
-stack. `out`, in the frame, and the transcript hold no GOT slot byte: the entry's stack is off them
+stack. `out`, in the frame, is data memory (the entry's stack is). `out` and the transcript hold no GOT slot byte: the entry's stack is off them
 (`GotOffStack`) and `ProvePre.gotApart`. -/
 theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
     (hs : SameOutside c.m0.dmem m.dmem (InFrame c))
@@ -86,7 +86,9 @@ theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
       rw [add_add_ofNat]
       exact he.frame_stack (by omega)
   refine ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := 2000) he.rt hr hk hs, hdf, ?_, ?_, ?_, hdx,
-    by rw [hdi]; exact hgot, by rw [hsi]; exact he.gotApart.2, ?_, ?_⟩
+    by rw [hdi]; exact hgot, fun i hi ↦ by
+      rw [hdi, add_add_ofNat]; exact hk _ (he.stack_mapped (he.frame_stack (by omega))),
+    by rw [hsi]; exact he.gotApart.2, ?_, ?_⟩
   · have := he.rsp16
     rw [hr, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
       BitVec.toNat_ofNat]
@@ -266,7 +268,7 @@ theorem seg_call (he : Entry c)
     (hsv c.σ c.sp c.pf c.os c.h).orStop hpre rfl (σ := []) (res := []) (resM := segRes) (p := 8)
     (lim := lim0) (clim := segClim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono
     fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩ := hpost
+  obtain ⟨σ', hrp, -, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩ := hpost
   rw [hsi1, hdx] at hps2
   rw [hdi1, hdx] at hvec
   have hlo : rspOf st1.data - BitVec.ofNat 64 c.S = c.lo := by
