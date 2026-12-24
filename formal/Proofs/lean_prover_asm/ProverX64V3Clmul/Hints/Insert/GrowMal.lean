@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Insert.GrowCtx
+public import ProverX64V3Clmul.Hints.Insert.Room
 
 /-!
 # `Index::insert`'s growth: `malloc` (x86-64)
@@ -153,7 +154,8 @@ theorem mal_edge (hmal : MallocSpec rt S) (hpre : BasePre rt S σ hc t m0)
     ⟨(frame_stack G (inRange_off0 hi)).1, (frame_stack G (inRange_off0 hi)).2.1⟩
   have hstkM : ∀ q, scratchRet m0 (S + insertFrame) q → (st1.data.dmem.get? q).isSome := fun q hq ↦
     hk1 _ (mapped_at hrt.1.2.2 hq)
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hpre1, hm.df.trans hdf⟩ rfl (σ := σM)
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ)
+    ⟨hpre1, by rw [hrdi]; have := two_le_size hwf; omega, hm.df.trans hdf⟩ rfl (σ := σM)
     (res := [(.rax, 29)]) (resM := []) (p := 5) (lim := lim0) (clim := []) (cp := [])
     (H' := HI S σ m0 (hc.blocks t.slots.size)) (P' := PM rt S σ hc t m0)
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ False ∨ (st1.data.dmem.get? a).isNone)

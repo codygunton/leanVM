@@ -428,7 +428,7 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs _ _ hrdi1]; rfl
   -- `malloc(256)`.
-  refine call_then hpc1 (hmal σ) ⟨hpre1, hdf1.trans hdf⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
+  refine call_then hpc1 (hmal σ) ⟨hpre1, by rw [erdi1]; decide, hdf1.trans hdf⟩ fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal
   obtain ⟨hpost1, hres⟩ := hal
   have F12 := Frame.of_post hpost1
@@ -601,7 +601,8 @@ theorem index_new_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : N
         cases h
         simp [Sym.eval, byteOf]
   -- `calloc(16, 1)`.
-  refine call_then hpc4 (hcal σ1) ⟨hpre4, hdf4.trans (hdf3.trans hdf2)⟩
+  refine call_then hpc4 (hcal σ1) ⟨hpre4, by rw [erdi4, ersi4]; decide,
+    hdf4.trans (hdf3.trans hdf2)⟩
     fun st5 hpc5 hrsp5 ⟨hcp, hdf5⟩ ↦ ?_
   obtain ⟨σ2, ⟨hpost2, hres2⟩, hzero⟩ := hcp
   rw [erdi4, ersi4] at hres2 hzero

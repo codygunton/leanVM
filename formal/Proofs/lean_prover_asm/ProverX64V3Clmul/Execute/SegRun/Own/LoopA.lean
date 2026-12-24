@@ -225,11 +225,11 @@ theorem mallocB (he : Entry c) (hmal : MallocSpec c.rt c.S) {A0 : Cut2} {w sz j 
     rw [rsp_of hrs hA hm hrsp]; exact BitVec.add_zero _
   have hrt1 : RtNow c σ' [(g 21, c.blk)] st1.data :=
     RtNow.leaf_win he hrs hA hrt hw hq hm (callOk2_within hok)
-  have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false :=
-    ⟨he.rtPre_call hrt1 hb hk1, hm.df.trans hbase.df⟩
   have hrdi' : (reg st1.data .rdi).toNat = c.blk := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdi, eval_n8 hbase.g22 hnn]
+  have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+    ⟨he.rtPre_call hrt1 hb hk1, by rw [hrdi']; simp only [Call.blk]; omega, hm.df.trans hbase.df⟩
   have hE8 : (A0.envAt k g st.data).regions[8]? = some (g (w + 2), sz) :=
     win_get hrs g (i := 2) (by decide)
   have hW := hw.within hrt1 hq

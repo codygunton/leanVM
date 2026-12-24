@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute (unknownFnLabel lineTemplateLabel errConsts errCon
   ErrBytesAt ErrConstsAt)
 open ProverX64V3Clmul.Hints (ConstArea)
 open ProverAsm.Runtime.Witness (store get?_store_in get?_store_out isSome_store_iff
-  wordAt_store_self wordAt_store_other gotLabels got got_get trivialRuntime)
+  wordAt_store_self wordAt_store_other got got_get trivialRuntime)
 
 @[expose] public section
 
@@ -52,7 +52,7 @@ theorem syms_addr : ∀ l ∈ runtimeSyms, wAddr l = 0x3000 := by decide
 
 theorem got_labels : ∀ l ∈ runtimeSyms,
     (wAddr (gotLabel l)).toBitVec = BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) ∧
-      runtimeSyms.idxOf l < 12 := by
+      runtimeSyms.idxOf l < 13 := by
   decide
 
 theorem gotAddr_eq {l : Label} (h : l ∈ runtimeSyms) :
@@ -120,7 +120,7 @@ theorem scr_iff {p : BitVec 64} (h : scratchRet mW 160 p) :
   rw [rspW] at h
   bv_omega
 
-theorem gotByte {k : Nat} (hk : k < 96) :
+theorem gotByte {k : Nat} (hk : k < 104) :
     mem.get? (BitVec.ofNat 64 k) = some (UInt8.ofNat (0x3000 / 256 ^ (k % 8))) := by
   unfold mem
   got_byte

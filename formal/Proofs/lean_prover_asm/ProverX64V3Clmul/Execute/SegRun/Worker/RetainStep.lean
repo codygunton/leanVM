@@ -252,7 +252,7 @@ theorem blk_live {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {cb sb : 
   have hm : cellTableBlock ctrl t0.mask ∈ sb ++ cb := by rw [hsb]; simp
   have hlive := (h.rt.live _).mpr (.inl (List.mem_append_left _ hm))
   have hlm := h.rt.at'.2.1.2.2 _ hlive
-  exact ⟨hsb, hm, hlm.2.1, hlm.2.2.2⟩
+  exact ⟨hsb, hm, hlm.2.1, hlm.2.2.2.1⟩
 
 omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
 /-- The iterator, its ghosts unchanged. -/

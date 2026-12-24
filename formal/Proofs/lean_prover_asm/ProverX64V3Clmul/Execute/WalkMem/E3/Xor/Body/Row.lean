@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.SegRun (cellAddr pageCells cellBytes)
 open ProverAsm.Model.Execute (Mem maxCells emitOf)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Statement.RawVec (GrowOneSpecFor)
-open ProverAsm.Runtime.X64.GrowOneDrowVec (drowVecGrowOneSym)
+open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 open LeanVM.Semantics (LeanIsaInstruction)
 
 @[expose] public section

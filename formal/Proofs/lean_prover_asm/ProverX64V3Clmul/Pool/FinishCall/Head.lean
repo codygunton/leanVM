@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Pool.Fixups (load_eval wordAt_of_write)
 open ProverX64V3Clmul.Pool.FillEq (div32_apply div64_apply shr_or_eq_zero)
-open ProverX64V3Clmul.Runtime (topoBytes)
+open ProverAsm.Runtime (topoBytes)
 open ProverAsm.Runtime (WordAt AtStop FixupsLayout FinishFixupsEnvAt TopologyAt topologyLabel addrOf
   stopEntries)
 

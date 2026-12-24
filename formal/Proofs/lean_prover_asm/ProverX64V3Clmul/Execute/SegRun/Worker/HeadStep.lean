@@ -235,8 +235,6 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
       exact BitVec.add_zero _
     have hmid1 := hmid.leaf he hlo hhi (hk hm) h0
       (hm.sameOutside_within hA.wf hwr4)
-    have hPc : RtPre c.rt c.S σ' st1.data ∧ st1.data.df = false :=
-      ⟨he.ok.rtPre_call hmid1.rt hbase hmid1.kept, hm.df.trans hdf⟩
     have hrdi : (reg st1.data .rdi).toNat = c.blk := by
       show (st1.data.regs.get64 .rdi).toNat = _
       rw [hm.regs .rdi _ hrdi4]
@@ -247,6 +245,9 @@ theorem head_step (hp : Placed code k) (he : c.Entry) (hmal : MallocSpec c.rt c.
       rw [Nat.mod_eq_of_lt hnn64, Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64),
         Nat.mod_eq_of_lt (by omega)]
       omega
+    have hPc : RtPre c.rt c.S σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false :=
+      ⟨he.ok.rtPre_call hmid1.rt hbase hmid1.kept, by rw [hrdi]; simp only [Call.blk]; omega,
+        hm.df.trans hdf⟩
     set σ := σHead ++ σWords alloc1 wHead.S4 with hσ
     have hK : KeepsG σ = true := by rw [hσ, hW4]; rfl
     refine (At2.call hA hm hpc (hmal σ') hPc rfl (σ := σ) (res := [(.rax, 40)]) (resM := [])

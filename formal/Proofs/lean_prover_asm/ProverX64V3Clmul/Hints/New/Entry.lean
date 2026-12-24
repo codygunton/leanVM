@@ -194,7 +194,7 @@ theorem entry_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hmal : Mall
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm1.regs _ _ hrdi1]; rfl
   -- `malloc(8)`.
-  refine call_then hpc1 (hmal c.σ0) ⟨cr1.rtPre C ersp1, hdf1.trans C.df0⟩
+  refine call_then hpc1 (hmal c.σ0) ⟨cr1.rtPre C ersp1, by rw [erdi1]; decide, hdf1.trans C.df0⟩
     fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   rw [erdi1] at hal
   obtain ⟨hpost1, hres⟩ := hal
