@@ -578,7 +578,8 @@ theorem sitesFoot_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} {P : BitVec
     ∀ q, ProverX64V3Clmul.Execute.SegWalk.sitesFoot d a q → InRange a 216 q ∨ P q := by
   rintro q (⟨j, hj, rfl⟩ | ⟨fp, fl, lp, ll, -, hfl, -, hll, hq⟩)
   · have := slot_reads (a := a) (P := P) (o := 32) (n := 40) (by omega) j hj
-    rwa [add_ofNat_add] at this ⊢
+    rw [add_ofNat_add] at this ⊢
+    exact this
   · have hfl0 : fl = 0 := hfl.2.symm.trans ((W 40 8 (by omega)).2.trans h40)
     have hll0 : ll = 0 := hll.2.symm.trans ((W 64 8 (by omega)).2.trans h64)
     subst hfl0 hll0
