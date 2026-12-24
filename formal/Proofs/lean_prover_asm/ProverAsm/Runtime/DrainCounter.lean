@@ -328,7 +328,8 @@ theorem CounterSep.inv (h : CounterSep T n cell σ lines J H W R B P Inv Ready m
     (hi : Inv d) : Inv d' :=
   (h.2 d d' hk hs).1 hi
 
-/-- **An increment keeps a claim's readiness.** -/
+/-- **An increment keeps a claim's readiness**, for an arbitrary `Ready`: `CounterSep`'s generic readiness
+clause, which the caller proves for its own readiness. -/
 theorem CounterSep.ready (h : CounterSep T n cell σ lines J H W R B P Inv Ready m) {d d' : DataMem}
     (hk : Kept d d') (hs : SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8))
     {c : Claim} (hc : ClaimOf T n c) (hr : Ready c d) : Ready c d' :=
@@ -353,7 +354,9 @@ def CounterOff [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (li
     ∀ d d', Inv d → Kept d d' → SameOutside d d' (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) →
       Inv d'
 
-/-- `CounterSep` for a site's job (no heap, no renaming, no reads but `J`, always ready) from `CounterOff`. -/
+/-- `CounterSep` for a site's job (no heap, no renaming, no reads but `J`, always ready) from `CounterOff`.
+Its readiness is `True`, so the readiness clause holds trivially here: this proves nothing for a job with
+another readiness, which owes `CounterSep`'s readiness clause itself. -/
 theorem counterSep_of_off (h : CounterOff T n cell σ lines J W Inv m) :
     CounterSep T n cell σ lines J (fun _ ↦ []) W (fun _ _ ↦ False) (fun _ _ ↦ False) (fun _ ↦ False) Inv
       (fun _ _ ↦ True) m :=

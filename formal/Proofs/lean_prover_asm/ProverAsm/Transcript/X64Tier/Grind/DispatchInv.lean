@@ -14,7 +14,8 @@ the job's bytes off the runtime's state and off the stack), with no `Kept` beyon
 reads only what the closure reads and the tables (`grindInv_of_agree`), which are mapped where it holds
 (`grindRead_mapped`), so off the claim's `RtFrame` (`DrainInv.notRtFrame_of_off`), and apart from `best`, the
 claim's only write (`GrindInv`'s last clause): `DrainInv.frame_reads_return`. The grind job's readiness is
-`True`.
+`True`, so its readiness obligations hold trivially; that proves nothing for a job with another readiness, which
+`frame_reads_return` covers only from its own hypotheses.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind

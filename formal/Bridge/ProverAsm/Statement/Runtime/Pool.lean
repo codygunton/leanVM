@@ -559,7 +559,12 @@ job read: the job's bytes, the claims' footprints, `WORKER_ID` (each claim's `Cl
 and the job's heap. The heap clause is stated at `m` only: a block a claim adds to the heap was not live (so
 the runtime's changeable memory, which holds no byte of the counter) or an old scratch line (the same), as long
 as each claim's heap gains only such blocks. A fact of the dispatch's caller: the `Pool` is a live block of the runtime's heap that the job's
-memory does not reach. -/
+memory does not reach.
+
+The readiness clause is a GENERIC obligation: the contract quantifies over an arbitrary `Ready`, and a caller
+discharges it for its own job's readiness. A job whose readiness is `True` discharges it trivially, which proves
+nothing for another readiness; a job with a nontrivial one (Merkle's reads bytes other claims write) is on the
+linearizable route, where its readiness is kept by `ReadySteps`. -/
 def CounterSep [Kraken.Labels] (T n : Nat) (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (W R : Claim → BitVec 64 → Prop)
     (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (Inv : DataMem → Prop)
@@ -601,7 +606,9 @@ dispatch (`CounterSep`) with room to count past the job's tasks (`CounterRoom`),
 live after it that was not live before or was a scratch line is a worker's scratch line. With the
 memory the runtime could hand out at `drain`'s entry among `Fresh`, the trampoline's contract need
 hold only on claims from runtime states with the same property (`JobSpecIn`): the claim runs from
-`drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. -/
+`drain`'s own state. `off` is the `@DTPOFF` of the NTT's `SCRATCH`. The readiness obligations
+(`ReadyFrame`, `ReadySame`, `FreeFrame`'s, `CounterSep`'s) are generic in `Ready`: the race-free jobs proved so
+far have readiness `True`, which discharges them trivially and proves nothing for another readiness. -/
 def DrainSpecRaceFree [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (Stp : MachineState → Prop), DrainStops Stp → ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop)
