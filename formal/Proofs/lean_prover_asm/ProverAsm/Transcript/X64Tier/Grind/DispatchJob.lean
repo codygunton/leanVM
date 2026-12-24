@@ -341,7 +341,7 @@ theorem grind_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       · exact List.mem_append_left _ (List.mem_cons_of_mem _ hr)
       · exact List.mem_append_right _ hr
     · show (r.1 + BitVec.ofNat 64 i - r.1).toNat < r.2
-      rw [BitVec.add_sub_cancel_left, BitVec.toNat_ofNat]
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
       exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi'
   · -- `CounterRoom` for 512 tasks from `0`: `T < 2 ^ 32` (`TopologyAt`)
     obtain ⟨_, _, _, _, _, _, _, hT⟩ := hpre.2.2.1
