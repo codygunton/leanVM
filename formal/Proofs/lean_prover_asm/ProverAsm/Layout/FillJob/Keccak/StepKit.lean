@@ -560,7 +560,7 @@ theorem table_reads (hJ : Start J) {t : Label × List UInt8}
   exact ⟨.inl hreg, hpre.2.1.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inl hreg)⟩
 
 /-- **A call of `keccak_f`** from cut `A` (region 0 the frame) to the cut `B` after it, with `keccakFStack + 8 ≤ S`
-bytes of stack, on the 200 bytes from `rsp + o` in the frame: they permuted, the rest of memory as at the call but for
+bytes of stack, on the 200 bytes from `rsp + o` in the frame (within the call's ranges `clim`): they permuted, the rest of memory as at the call but for
 `keccak_f`'s stack, given what `B` asks of that. -/
 theorem keccakF_call (hkf : ProverAsm.Statement.Keccak.KeccakFSpec)
     (hSk : ProverAsm.Statement.Keccak.keccakFStack + 8 ≤ J.S) (hJ : Start J) {A B : Cut2} (hcA : KCut A)
@@ -571,10 +571,11 @@ theorem keccakF_call (hkf : ProverAsm.Statement.Keccak.KeccakFSpec)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverAsm.Statement.Keccak.keccakFSym B.i)) {o : Nat}
     (hdi : reg st1.data .rdi = rspOf J.m0 + BitVec.ofNat 64 o) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (ho : o + 200 ≤ frameSize)
-    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat}
-    (hok : callOk2 σ res [] A B p S [(0, 0, frameSize + 8)] [(0, o + 8, o + 208)] [] = true) (hp : B.rs.length ≤ p)
+    {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {lim clim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σ res [] A B p S lim clim [] = true) (hp : B.rs.length ≤ p)
+    (hcl : ∀ q, InRange (rspOf J.m0 + BitVec.ofNat 64 o) 200 q → InLim (A.envAt k g st.data) clim q)
     (hcov : ∀ (d : MachineData) a,
-      InLim (A.envAt k g st.data) (A.dirty ++ [(0, 0, frameSize + 8)] ++ [(0, o + 8, o + 208)]) a →
+      InLim (A.envAt k g st.data) (A.dirty ++ lim ++ clim) a →
       InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d) B.dirty a)
     (hal : ∀ (d : MachineData), ∀ q ∈ B.aliases,
       q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d) =
@@ -607,11 +608,6 @@ theorem keccakF_call (hkf : ProverAsm.Statement.Keccak.KeccakFSpec)
   have hk1 : Kept J.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hdN := frame_off_toNat hJ (o := o) (by omega)
   have hkS : ProverAsm.Statement.Keccak.keccakFStack = 280 := rfl
-  have hin : ∀ q, InRange (rspOf J.m0 + BitVec.ofNat 64 o) 200 q →
-      (rspOf J.m0).toNat + o ≤ q.toNat ∧ q.toNat < (rspOf J.m0).toNat + o + 200 := fun q h => by
-    unfold NoWrap at hnw
-    rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hdN]; simp only [frameSize] at hnw ho; omega), hdN] at h
-    exact h
   have hts : ∀ t ∈ ProverAsm.Statement.Keccak.keccakFTables, t ∈ ProverAsm.Statement.Build.X64.tableFillTables ++
       ProverAsm.Statement.Build.X64.unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables :=
     fun t ht => List.mem_append_right _ ht
@@ -665,11 +661,7 @@ theorem keccakF_call (hkf : ProverAsm.Statement.Keccak.KeccakFSpec)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none hp, hal st2.data, hbd st2.data,
     fun a h => .inl (hcov st2.data a (h.resolve_right id)), hP st2 hsaved.2 hdf2 hbytes hso2⟩
   · rcases h with h | h
-    · refine .inl ⟨(0, o + 8, o + 208), List.mem_singleton_self _, _, _, hr0, ?_⟩
-      obtain ⟨h1, h2⟩ := hin q h
-      simp only
-      rw [hfb]
-      omega
+    · exact .inl (hcl q h)
     · exact .inr (.inl h)
   · refine hA.outer r b n' hr (by rw [hborn]; exact List.not_mem_nil) j hj ?_
     exact scratch_outB hrsp1 hSk hstk.1 hnw h
