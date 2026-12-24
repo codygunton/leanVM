@@ -19,6 +19,7 @@ own templates and ghosts from them. Directives are the ingested code's (`.LBB485
 | `Head` | 44 (`.LBB485_1`, the `'loops` head) | entry, `Again` | `Ready`, `Again`, `Ret` (a) |
 | `Again` | 1589, 4753 (`continue 'loops`) | (a), `Tail` | `Head` (a) |
 | `Ready` | 1873 (`.LBB485_256`) | (a) | `Launch` (b) |
+| (`Checks k`, internal to (a)) | 1123 (`.LBB485_134`) | (a1), (a2) | (a2) |
 | `Launch` | 2006 | (b) | `Ran` (c) |
 | `Ran` | 2131 | (c) | `MergeHead 0`, `Fail` (d) |
 | `MergeHead c` | 2241 (`.LBB485_319`) | (d), (e) | `MergeHead (c+1)`, `AtCut`, `MergeFail` (e) |
@@ -289,6 +290,7 @@ structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
   base : Base c 1873 σ (bl ++ own) tb st
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
   pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads yp (c.es0 ++ es') bl tb
     (c.virt st.data.dmem)
   slots : ∃ it, HeadSlots c it st.data.dmem
@@ -300,7 +302,7 @@ structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
     WordAt st.data.dmem (c.R + 80#64) 8 (segmentCount n c.threads + 1) ∧
     (∀ j < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * j)) 8
       ((Pass.bs n c.threads).getD j 0)) ∧
-    (bp, 8 * (segmentCount n c.threads + 1)) ∈ own
+    (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧ reg st.data .rbx = bp
   segs : WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
   reach : WordAt st.data.dmem (c.R + 256#64) 8 (reach p n)
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
@@ -406,7 +408,8 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
       let g' : SegOut := if i < j then (g.1, mergedSeg ((mergeMems c.plan p (Pass.bs n c.threads)
         ((Pass.bs n c.threads).length - 1) 0 s' gs).getD i s'.1) g
         (Nat.beq (i + 1) gs.length), g.2.2) else g
-      (∃ x : OutHdrs, OutAt st.data.dmem (slot ob i) x g') ∧
+      (∃ x : OutHdrs, OutAt st.data.dmem (slot ob i) x g' ∧ x.seg.seedCtrl.toNat % 16 = 0 ∧
+        x.seg.overCtrl.toNat % 16 = 0 ∧ (j ≤ i → x.seg.linkCtrl.toNat % 16 = 0)) ∧
       c.KS.Heap st.data.dmem (slot ob i) (slot ob i + 288#64) (slot ob i + 560#64) g'.1 g'.2.1
         g'.2.2 (obl i) ∧
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx) ∧
