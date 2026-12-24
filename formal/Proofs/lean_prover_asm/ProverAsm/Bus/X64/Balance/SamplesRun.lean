@@ -19,7 +19,7 @@ open ProverAsm.Model.Bus.Balance
 open ProverAsm.Statement.TranscriptTier (FsAt RcAt rcSize duplexStack duplexed DuplexSpec DuplexPre)
 open ProverAsm.Transcript.X64Tier (LimbsAt sampledN_ground sampledN_duplex getD_sampledN_succ getD_sampledN_last
   sampled_none limbsAt_of)
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 open ProverX64V3Clmul.Bus ProverX64V3Clmul.Bus.LeafProveBalance
 
 local notation "rcAddr" => ProverAsm.Statement.TranscriptTier.rcAddr
@@ -292,7 +292,7 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
       · cases hrA
       · simp only [c432, rsS, rsF_eq, List.length_append, List.length_cons, List.length_nil]; omega
   refine Eventually.mono (At2.call (B := c437) (H' := Hp σ0 m0) (P' := P437 rt σ0 m0 a Q n) hA hm hpc (hmal σ)
-    ⟨hPc, hm.df.trans hL.1⟩ rfl (σ := []) (res := [(.rax, 79)]) (resM := []) (p := 8) (lim := limE) (clim := [])
+    ⟨hPc, by rw [hrdi]; decide, hm.df.trans hL.1⟩ rfl (σ := []) (res := [(.rax, 79)]) (resM := []) (p := 8) (lim := limE) (clim := [])
     (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) e432.1 ?_)
     fun st2 h2 => ⟨_, h2⟩
   rintro st2 ⟨⟨σ1, hal⟩, hdf2⟩
