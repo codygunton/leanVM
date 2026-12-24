@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Whir.X64
+public import Bridge.ProverAsm.Statement.Bus.Layout
 
 /-!
 # `lean_vm_core::pcs::open`'s contract
@@ -93,7 +94,7 @@ def queriesSlots : List Nat :=
 def querySlot (k : Nat) : Label × List Nat := queriesSlices.getD (queriesSlots.getD k 0) ("", [])
 
 /-- The arrays' bytes, as the tables `TablesAt` holds. -/
-def pcsOpenTables : List (Label × List UInt8) := queriesSlices.map fun s ↦ (s.1, wordsLE s.2)
+def pcsOpenTables : List (Label × List UInt8) := queriesSlices.map fun s ↦ (s.1, Bus.wordsLE s.2)
 
 /-- **`WHIR_QUERIES` at its label**: entry `k` the address of its array and the array's length.
 The pointers are the host's relocations, so this is a fact about the image, as `VtablesAt`. -/
