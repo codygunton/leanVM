@@ -49,11 +49,11 @@ theorem walkOk_stops {t : Nat} {A : Cut2} {Bs : List Cut2} {lv : List Leaf}
 
 section
 variable [Host] {k t : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A leaf at a panic**: the leaf of a `walkOk` walk from a standard cut at no cut reaches a
 stop. -/
-theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -67,7 +67,7 @@ theorem leaf_panic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp c
 /-- **A walk of tree `t` from `A`**: its panics reach a stop (`R` holds there, `hR`); a leaf at a cut
 `B` of `tgts t` goes on by `hcut`, a call leaf returning to one by `hcall` (each given the leaf's
 branch, `CondsOk`). -/
-theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -98,7 +98,7 @@ theorem b_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
 /-- **A leaf at a cut**: the leaf of a `walkOk` walk at a cut `B` of `Bs`, `B` under the ghosts the
 leaf gives (`σOf`); its writes on the heap regions in the heap part (`hH`), `B`'s new regions,
 extra aliases and bounds and own facts given. -/
-theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -124,17 +124,17 @@ theorem b_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
 /-- **A leaf of a `walkOk` walk at a cut that writes the stack, `IN_TASK`'s byte and live blocks, `PR`
 carried**: `RL.rl_fresh` with the walk's edge check and ranges (`walkOk_parts`), the dirty ranges on
 the heap regions in the heap part (`hH`). -/
-theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hnew : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st.data → X σr g st.data → ∀ q ∈ limOf l.S,
       StackLim q = false → ∀ x, InLim (A.envAt k g st.data) [q] x →
-        x = sc.tbs 0 + dtpoff ∨ (InRegions σr.live x ∧ ¬PoolFoot T pool wp cell sc x))
+        x = sc.tbs 0 + addrOf inTaskDtpoffLabel ∨ (InRegions σr.live x ∧ ¬PoolFoot T pool wp cell sc x))
     (hkeep : ∀ j, PRG j → (σOf [] A B l.S).lookup j = none)
     (hH : ∀ q ∈ A.dirty.tail ++ limOf l.S, q.1 ∈ heap → ∀ x, InLim (A.envAt k g st.data) [q] x →
       Hp S σ0 T pool wp sc a m0 g x)
@@ -149,7 +149,7 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x) →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X' g d)
       (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' :=
   have hp := walkOk_parts hw
   have hk := limsOk_edge hp.2 hl hs hB
@@ -157,11 +157,11 @@ theorem b_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
 
 /-- **A leaf at a cut that writes only the stack, `PR` carried**: `b_fresh` with the leaf's ranges
 the stack's (`hstk`); `A`'s own dirty ranges on the heap regions in the heap part (`hH`). -/
-theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {n : Nat} (hs : l.stop = .at n) (hB : Bs.find? (·.i == n) = some B)
     (hm : Match (A.envAt k g st.data) l.S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
@@ -180,7 +180,7 @@ theorem b_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
       (∀ x, PoolFoot T pool wp cell sc x → st'.data.dmem.get? x = st.data.dmem.get? x) →
       X' σr (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X' g d)
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X' g d)
       (gOf (σOf [] A B l.S) (A.envAt k g st.data)) st' := by
   refine b_fresh hpre hS hAs hBs hA hw hl hs hB hm hpc
     (fun _ _ _ q hq hf => absurd (hstk q hq) (by rw [hf]; decide)) hkeep (fun q hq hh => ?_) hfr hal hbd hX
@@ -197,7 +197,7 @@ the callee's contract `hspec`, then `B` under the ghosts the leaf gives (`σB`) 
 results (`callee t n`); the leaf's and the callee's writes on the heap regions in the heap part
 (`hH`); the callee's effect, `B`'s new regions, extra aliases and bounds and own facts given after
 the call. -/
-theorem b_call (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem b_call (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -252,11 +252,11 @@ theorem xb_edge {A : Cut2} {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs
 /-- **A leaf's `free`** of the block RDI points to, between two `Plain` cuts (`rl_free`), part b's
 facts carried (`callBlk_free`); the call's leaf's other facts given (`hp`, `hrsp`, `hkeep`, `hex`,
 `hlim`). -/
-theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A B : Cut2} (hAp : Plain A)
     (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) (hBp : Plain B) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
     {Bs : List Cut2} {lv : List Leaf} (hw : walkOk t A Bs (some lv) = true) {l : Leaf} (hl : l ∈ lv)
     {lb : Label} {n : Nat} (hs : l.stop = .call lb n) (hB : Bs.find? (·.i == n) = some B)
@@ -268,7 +268,7 @@ theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (hex : ∀ j, PRG j → (exOf (callee t n).res (callee t n).resM).contains j = false)
     (hlim : ∀ q ∈ limOf l.S, StackLim q = true) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (XB t T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d)
       (gC (σB t n A B l.S) (callee t n).res (callee t n).resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hp' := walkOk_parts hw
@@ -288,26 +288,26 @@ theorem b_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
   · exact hx.free hmem hkc hlv
 
 /-- At tree `t`'s cut `B` with `PR` and part b's facts (`XB`). -/
-abbrev BAt (t k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev BAt (t k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (B : Cut2) (st : MachineState) : Prop :=
   ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
       (XB t T sc (Blk σ0 m0 T pool wp cell sc a) B.i) g d) g st
 
 /-- **A walk of tree `t` between `Plain` cuts writing only the stack** (`plainOk`): from `A` with
 `PR` and part b's facts, at a cut of `tgts t` with index in `outs` with theirs (`b_stack` and
 `xb_edge` at a cut, `b_free` at a `free`), or at a stop. -/
-theorem b_plainWalk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem b_plainWalk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A : Cut2}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (XB t T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
     {lv : List Leaf} (hrun : run code jumpTargets (stops t) A.i A.S = some lv)
     (hw : walkOk t A (tgts t) (some lv) = true) {outs : List Nat}
     (hpl : plainOk t A (tgts t) outs (some lv) = true) :
     Eventually (step1 Host.exe) (fun s => (∃ n ∈ outs, ∃ B, (tgts t).find? (·.i == n) = some B ∧
-      BAt t k rt S σ0 T pool wp cell dtpoff sc a m0 B s) ∨ AtStop s) st := by
+      BAt t k rt S σ0 T pool wp cell sc a m0 B s) ∨ AtStop s) st := by
   obtain ⟨hAp, hAb, hpl⟩ := plainOk_parts hpl
   refine b_walk hp hpre hS hAp.std hA hrun hw (fun _ h => .inr h)
     (fun l hl n B hs hB st' hm hc hpc => ?_) (fun l hl lb n B hs hB st1 hm hc hpc => ?_)

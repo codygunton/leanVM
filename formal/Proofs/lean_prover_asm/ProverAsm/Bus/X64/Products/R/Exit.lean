@@ -33,9 +33,9 @@ set_option Elab.async false
 /-- **At `BIN`'s entry** (`bin`), the transcript at the sponge `sp` after the bytes `bytes`: `PR`
 with `afterRoots` left, `D ≥ 1`, the roots at `2944(%rsp)` (the first two equal). -/
 def PBin [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (afterRoots a) sp bytes sp g d ∧ 0 < a.D ∧
+  PR rt S σ0 m0 T pool wp cell sc a (afterRoots a) sp bytes sp g d ∧ 0 < a.D ∧
     EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) [root a 0, root a 0, root a 2]
 
 /-- **At `RET`'s entry** (`res`), the walk at the state `s`, the transcript at the sponge `sp` after
@@ -43,24 +43,24 @@ the bytes `bytes`: `PR` with the walk done (`fromLayer a 0 s`) and the point's `
 151) holding `s.point` (`PointAt`), its length at `80(%rsp)`, the values at `2944(%rsp)`, three of
 them; the point's pointer nonzero and 8-aligned, as the result's `Vec` asks. -/
 def PRes [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a 0 s) sp bytes sp g d
+  PR rt S σ0 m0 T pool wp cell sc a (fromLayer a 0 s) sp bytes sp g d
       (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) (some 0) ∧
     UsizeAt d.dmem (off (g 24) 80) s.point.length ∧ EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values ∧
     g 151 ≠ 0 ∧ (g 151).toNat % 8 = 0 ∧ s.values.length = 3
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- `PR` with other own facts `X`, which hold at every runtime state. -/
 theorem PR.withX {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {d : MachineData} [Kraken.Labels] {X0 : RtState → (Nat → BitVec 64) → MachineData → Prop}
-    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X0 L)
+    {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell sc a k sp bytes held g d X0 L)
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : ∀ σ, X σ g d) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d X L := by
+    PR rt S σ0 m0 T pool wp cell sc a k sp bytes held g d X L := by
   obtain ⟨σ, h1, h2, h3, h4, h5, h6, -⟩ := h.rt
   exact ⟨h.base, h.D, h.D64, h.task, h.ones, h.rest, h.proofApart, h.callApart, σ, h1, h2, h3, h4, h5, h6, hX σ⟩
 
@@ -122,14 +122,14 @@ theorem log2Ceil_zero {n : Nat} (h : n < 2) : LeanVM.log2Ceil n = 0 := by
 
 /-- **`push2 → bin`**: the root of tree 2 pushed (`push_to`), the roots stored at 2944, at least two
 values (`hcond`, the values' length ghost 423), so `D ≥ 1`: `PBin`. -/
-theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem push2_bin (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
     (hm : Match (push2.envAt k g st.data) wkPush2.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + bin.i))
     (hcond : (SBool.cmp .ult .W64 (.var 423) (.lit 2)).not.eval (push2.envAt k g st.data) = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) bin
-      (fun g d => Base m0 g d ∧ PBin rt S σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PBin rt S σ0 m0 T pool wp cell sc a
         (ProverAsm.Statement.Transcript.observed sp (root a 2)) (bytes ++ (root a 2).toBytes) g d)
       (gOf [] (push2.envAt k g st.data)) st' := by
   have hvals := hA.p.2.1.1.ones.2
@@ -155,7 +155,7 @@ theorem res_mem : (reg m0 .rdi, productsBytes) ∈ a.regions m0 := by
 
 /-- **The result's region** (at the entry's RDI): apart from the `Leaves`, none of the blocks the call
 may free. -/
-theorem res_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
+theorem res_apart (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     Apart (reg m0 .rdi) 96 (reg m0 .rsi) 288 ∧
       ∀ i < 96, ¬InRegions (freedB a) (reg m0 .rdi + BitVec.ofNat 64 i) := by
   have hP := (List.pairwise_append.mp (List.pairwise_append.mp
@@ -202,14 +202,14 @@ theorem usize_unwritten [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineDa
 /-- **`push2 → res`**: the root of tree 2 pushed (`push_to`), the roots stored at 2944, fewer than two
 values (`hcond`), so `D = 0`: `PRes` with the empty point (cap `0`, pointer `8`, length `0` at 80);
 the result the new region (own region 0, the entry's RDI). -/
-theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem push2_res (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) push2
-      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell dtpoff sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PH rt S σ0 m0 T pool wp cell sc a (LanesAt a) (root a 2) (afterRoots a) sp bytes g d) g st)
     (hm : Match (push2.envAt k g st.data) wkPush2.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + res.i))
     (hcond : (SBool.cmp .ult .W64 (.var 423) (.lit 2)).not.eval (push2.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
-      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell dtpoff sc a ⟨[root a 0, root a 0, root a 2], []⟩
+      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell sc a ⟨[root a 0, root a 0, root a 2], []⟩
         (ProverAsm.Statement.Transcript.observed sp (root a 2)) (bytes ++ (root a 2).toBytes) g d)
       (gOf [(150, .lit 0), (151, .lit 8)] (push2.envAt k g st.data)) st' := by
   have hb := hA.p.1
@@ -316,13 +316,13 @@ theorem lpσ_keep [Kraken.Labels] {env : Env} {j : Nat} (hj : j < 150 ∨ 153 < 
 /-- **`bin → lp`**: into the layers' loop at the layer `D` (ghost 152) with the empty point (`PLoop`
 at the walk's state from the roots, `afterRoots_eq`); the leaf writes only the stack, not the values
 at 2944. -/
-theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem bin_lp (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) bin
-      (fun g d => Base m0 g d ∧ PBin rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PBin rt S σ0 m0 T pool wp cell sc a sp bytes g d) g st)
     (hm : Match (bin.envAt k g st.data) BIN.wkBin.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + lp.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) lp
-      (fun g d => Base m0 g d ∧ PLoop rt S σ0 m0 T pool wp cell dtpoff sc a ⟨[root a 0, root a 0, root a 2], []⟩
+      (fun g d => Base m0 g d ∧ PLoop rt S σ0 m0 T pool wp cell sc a ⟨[root a 0, root a 0, root a 2], []⟩
         sp bytes g d)
       (gOf (srcσ BIN.wkBin.S0 BIN.σBinLp) (bin.envAt k g st.data)) st' := by
   have hb := hA.p.1

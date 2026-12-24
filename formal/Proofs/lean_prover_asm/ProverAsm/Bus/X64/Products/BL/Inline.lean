@@ -67,10 +67,10 @@ theorem NextInv.keep [Kraken.Labels] {y : ChunksView} {cp : BitVec 64} {cur : Li
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- A callee's stack and return address, entered from the local area's base `l`, are below `l`. -/
-theorem callee_below (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem callee_below (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l - 8#64)
     {x : BitVec 64} (hx : scratchRet d Sr x) : x.toNat < l.toNat := by
   have hs := pre_stack hpre
@@ -83,9 +83,9 @@ theorem callee_below (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   omega
 
 /-- `IN_TASK`'s byte is off the stack (`Regions`). -/
-theorem task_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
-    ¬scratchRet m0 S (sc.tbs 0 + dtpoff) := by
-  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + dtpoff, 1)
+theorem task_not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    ¬scratchRet m0 S (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
+  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
   obtain ⟨⟨hnw, hst⟩, -, -⟩ := hreg
   have hs := pre_stack hpre
@@ -115,17 +115,17 @@ theorem view_word {l : BitVec 64} (hl : LocOk m0 l) {dst cp : BitVec 64} {len n 
   have := hl.2.1
   simp only [ChunksView.words, dispView, List.cons_append, List.nil_append, List.mem_cons,
     List.not_mem_nil, or_false] at hwd
-  obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
   rcases hwd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;>
     simp only [off_off] <;> (rw [loc_off hl (by omega)]; omega)
 
 /-- **The leaf from `c704` to its call writes** the return slot (on the stack) and `IN_TASK`'s
 byte. -/
-theorem leaf704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem leaf704 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val X g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val X g d) g st)
     {x : BitVec 64} (hx : InLim ((c704 t.val).envAt k g st.data) [(9, 0, 8), (24, 0, 1)] x) :
     scratchRet m0 S x ∨ x = g taskG := by
   have hAs : Std (c704 t.val) := cB_std
@@ -145,10 +145,10 @@ bytes of stack: the dispatch's view of the current level `cur` (`disp_view`), th
 worker `w < T` (`hw0`, `PoolReady`'s `WORKER_ID` word below `T`), and the claim of every task by `w`
 meeting the trampoline's precondition (`ClaimPre`), the job's invariant across the leaf's writes (the
 return slot, `IN_TASK`'s byte). -/
-theorem claim704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem claim704 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c704 t.val).i (c704 t.val).S).getD [])
     (hstop : l.stop = .call tramp5 723) {st1 : MachineState}
     (hm : Match ((c704 t.val).envAt k g st.data) l.S st1.data)
@@ -184,7 +184,7 @@ theorem claim704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     exact hxd.big
   obtain ⟨cur, hlen, hst, hnok, hinv, hheap⟩ := disp_view hpre hS hAs hA (fun σ h => h.xn)
     (fun w hw => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ hw))))))
+      (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hw)))))))
     (by omega) hend (task_not_rodata hpre rfl (R.cut3_task g) hpb.task)
   obtain ⟨w, hw, hwT⟩ := hw0
   have hl := hb.loc
@@ -283,26 +283,18 @@ theorem inRange_mono {b x : BitVec 64} {n m : Nat} (h : InRange b n x) (hle : n 
   unfold InRange at *
   omega
 
-omit [Host] in
-/-- **Two different live blocks share no byte** (`LiveDisjoint`). -/
-theorem apart_live {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : BitVec 64 × Nat} (hb : b ∈ σ.live)
-    (hc : c ∈ σ.live) (hne : b ≠ c) {x : BitVec 64} (h1 : InRange b.1 b.2 x) (h2 : InRange c.1 c.2 x) : False :=
-  haveI : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
-    ⟨fun _ _ h => ProverAsm.Transcript.X64Tier.Apart.symm h⟩
-  not_both (hla.2.2 b hb).2.1 (hla.2.2 c hc).2.1 (hla.2.1.forall hb hc hne) h1 h2
-
 /-- **`IN_TASK`'s byte is off the heap** (`OffHeap`): `Regions` keeps it apart from the arguments,
 the round constants and the GOT slots, `SharedApart` and `ScratchPre` from `PoolReady`'s bytes. -/
-theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
-    OffHeap σ0 m0 T pool wp cell sc a (sc.tbs 0 + dtpoff) := by
-  have hmem : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] :=
+theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    OffHeap σ0 m0 T pool wp cell sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
+  have hmem : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ (List.mem_singleton_self _)
-  have hrs : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+  have hrs : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ hmem)
   have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrs
-  have hin : InRange (sc.tbs 0 + dtpoff) 1 (sc.tbs 0 + dtpoff) := by unfold InRange; simp
+  have hin : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
   have hh := R.task_not_heapy hpre
   refine ⟨fun h => hh (.inl h), fun h => hh (.inr (.inl h)), ?_, fun h => hh (.inr (.inr (.inr h))), ?_,
     fun l hl i hi e => hreg.2.2 l hl i hi (by rw [e]; exact hin)⟩
@@ -316,7 +308,7 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
         (List.mem_append_right _ (List.mem_cons_self ..))
       exact not_both hreg.1.1 hnwr hP hin hxr
   · intro hf
-    have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + dtpoff) → False := fun hd =>
+    have sh : DispatchReads pool wp T cell m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) → False := fun hd =>
       (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 _ hd).2.2.2
         ⟨_, List.mem_append_right _ (List.mem_append_left _ hrs), hin⟩
     rcases hf with h | h | (h | h | h) | h | ⟨i, hi, h⟩
@@ -331,7 +323,7 @@ theorem task_off (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 
 /-- **A heap byte is none of the `Leaves`'** (their 288 bytes, an argument's region apart from the
 blocks the call may free). -/
-theorem heap_not_leaves (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+theorem heap_not_leaves (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) : ¬InRange (reg m0 .rsi) (3 * leavesBytes) x := by
   have hm : (reg m0 .rsi, 3 * leavesBytes) ∈ a.regions m0 := by simp [ProductsArgs.regions]
   intro h
@@ -343,15 +335,15 @@ theorem heap_not_leaves (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
 
 /-- **A byte of a live block** that no worker's current lines are, memory a call may change at the
 entry or a block it may free, is off the runtime's state. -/
-theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {d : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) {L : Nat → BitVec 64 × Nat}
-    (hpr : PoolReady σ T pool wp cell { sc with lines := L } d.dmem) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
+    (hts : TlsScratch σ T sc.tbs sc.off L d.dmem) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     (hne : ∀ i < T, 0 < (L i).2 → b ≠ lineBlock (L i)) {p : BitVec 64} (hin : InRange b.1 b.2 p)
     (hp : RtMem σ0 T sc.lines m0.dmem p ∨ InRegions (freedB a) p) : OffRt σ T sc.tbs sc.off L p := by
   have hla := hrt.2.1.1
   refine ⟨fun ho => ?_, fun l hl i hi h => hrt.2.1.2.2.1 b hb l hl i hi (by rw [inRange_one h]; exact hin),
     fun i hi hs => ?_⟩
-  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hin
+  · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
     exact hla.1 b hb j hj ho
   rcases hs with hc | hl
   · exact R.heap_not_pool hpre hp (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
@@ -359,12 +351,12 @@ theorem offRt_live (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · unfold InRange lineBlock at hl
       simp only [h0, Nat.mul_zero] at hl
       exact Nat.not_lt_zero _ hl
-    · exact apart_live hla hb ((hpr.2.2.2 i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne i hi (Nat.pos_of_ne_zero h0))
+    · exact apart_live hla hb ((hts i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne i hi (Nat.pos_of_ne_zero h0))
         hin hl
 
 /-- **A byte of the stack** is off the runtime's state, the scratches' lines memory a call may
 change (`LinesIn`). -/
-theorem offRt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem offRt_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {d : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) {L : Nat → BitVec 64 × Nat}
     (hLi : LinesIn σ0 m0 T sc (freedB a) L) {p : BitVec 64} (hp : scratchRet m0 S p) :
     OffRt σ T sc.tbs sc.off L p := by
@@ -380,7 +372,7 @@ theorem offRt_stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 
 /-- **A constant's byte** is off the runtime's state, the constants apart from the GOT slots
 (`hgot`). -/
-theorem offRt_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem offRt_rodata (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {d : MachineData} (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d) {L : Nat → BitVec 64 × Nat}
     (hLi : LinesIn σ0 m0 T sc (freedB a) L) (hgot : ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2)
     {p : BitVec 64} (hp : RodataBytes p) : OffRt σ T sc.tbs sc.off L p := by
@@ -411,24 +403,24 @@ abbrev nextB (g : Nat → BitVec 64) : BitVec 64 × Nat :=
 
 /-- **`XN` across a runtime call** (`RtPost`, the caller giving it `G`) entered at `d1` from the
 local area's base, that keeps the live blocks `BL` tracks (`OldBlk`) and `next`'s, `G` missing the
-former. -/
-theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+blocks `BL` reads (`OldRd`). -/
+theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {t : Fin 3} {σ σ' : RtState}
-    {g : Nat → BitVec 64} {d1 d2 : MachineData} (hd : rspOf d1 = l - 8#64)
-    (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d1) (h : XN σ0 m0 T sc.lines a t σ g d1)
+    {g : Nat → BitVec 64} {d1 d2 : MachineData} (hd : rspOf d1 = l - 8#64) {Pl : RtState → DataMem → Prop}
+    (hB : RtBP rt S σ0 m0 T sc a t.val Pl σ g d1) (h : XN σ0 m0 T sc.lines a t σ g d1)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d1 d2)
     (hkl : ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t.val g d1 b → b ∈ σ'.live) (hkn : nextB g ∈ σ'.live)
-    (hG : ∀ x, G x → ∀ b ∈ σ.live, OldBlk σ0 T sc.lines a t.val g d1 b → ¬InRange b.1 b.2 x) :
+    (hG : ∀ x, G x → ∀ b ∈ σ.live, OldRd a t.val g d1 b → ¬InRange b.1 b.2 x) :
     XN σ0 m0 T sc.lines a t σ' g d2 := by
   have hla := hB.rt.2.1.1
   have hla' := hpost.2.2.1
   have hso := hpost.2.2.2.1
   have hk : Kept d1.dmem d2.dmem := hpost.1.2
   have hbl := h.loop.built
-  have hO44 : OldBlk σ0 T sc.lines a t.val g d1 (g 44, 24 * (a.D + 1)) := .inr (.inr (.inr (.inr (.inr (.inl rfl)))))
-  /- a byte of a block `BL` tracks, handed out during the call and live: off the call's frame -/
+  have hO44 : OldRd a t.val g d1 (g 44, 24 * (a.D + 1)) := .inr (.inr (.inr (.inr (.inl rfl))))
+  /- a byte of a block `BL` reads, handed out during the call and live: off the call's frame -/
   have hfr : ∀ {p : BitVec 64} {n : Nat}, (p, n) ∈ σ.live → NewBlkM σ0 m0 T sc.lines a.taken σ d1 p n →
-      OldBlk σ0 T sc.lines a t.val g d1 (p, n) → ∀ i < n,
+      OldRd a t.val g d1 (p, n) → ∀ i < n,
       ¬(σ.own (p + BitVec.ofNat 64 i) ∨ scratch d1 Sr (p + BitVec.ofNat 64 i) ∨ G (p + BitVec.ofNat 64 i) ∨
         (d1.dmem.get? (p + BitVec.ofNat 64 i)).isNone) := fun hlv hnew hO i hi hr => by
     have hf := R.blk_not_foot hpre hSr hl hd hla hlv (hnew.mono fun _ => taken_freed) hi
@@ -441,29 +433,40 @@ theorem XN.rtCallF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     fun {o v} ho hu => R.UsizeAt.keep hu hso fun i hi => by
       rw [off, addr_add, (h.loop.hdr (i := o + i) (by omega)).2]
       exact hfr hbl.1 hbl.2.1 hO44 _ (h.loop.hdr (i := o + i) (by omega)).1
+  /- the headers `BL` reads: off the call's frame -/
+  have hlay : ∀ t' : Fin 3, t'.val < t.val → ∀ j < (g (113 + 3 * t'.val)).toNat, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone)
+        (off (g (112 + 3 * t'.val)) (24 * j) + BitVec.ofNat 64 i) :=
+    fun t' ht j hj i hi hw => by
+      beta_reduce at hw
+      obtain ⟨ls, hL, -⟩ := hB.layers t' ht
+      obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
+      rw [e] at hw
+      exact hfr hL.2.2.1 hL.2.2.2.1 (.inr (.inr (.inr (.inl ⟨t', ht, .inl rfl⟩)))) _ hlt hw
+  have hbl' : ∀ j ≤ a.D, ∀ i < 16,
+      ¬(fun p => σ.own p ∨ scratch d1 Sr p ∨ G p ∨ (d1.dmem.get? p).isNone) (off (g 44) (24 * j) + BitVec.ofNat 64 i) :=
+    fun j hj i hi hw => by
+      beta_reduce at hw
+      rw [off, addr_add] at hw
+      exact hfr hbl.1 hbl.2.1 hO44 _ (by omega) hw
   have hnb := h.next
   simp only [NextBlk] at hnb
-  refine ⟨⟨Built.rtCallF hpre hSr hl hd hbl hla hpost (F := OldBlk σ0 T sc.lines a t.val g d1)
+  refine ⟨⟨Built.rtCallF hpre hSr hl hd hbl hla hpost (F := OldRd a t.val g d1)
       (fun b hb => hb.elim (fun e => by rw [e]; exact hO44)
-        fun ⟨j, hj, c, q, h0, h8, e⟩ => .inr (.inr (.inr (.inr (.inr (.inr ⟨j, hj, c, q, h0, h8, e⟩)))))) hkl hG,
-      h.loop.even, h.loop.next, h.loop.le⟩,
+        fun ⟨j, hj, c, q, h0, h8, e⟩ => .inr (.inr (.inr (.inr (.inr ⟨j, hj, c, q, h0, h8, e⟩)))))
+      (fun b hb hF => hkl b hb (.inr hF)) hG,
+      h.loop.even, h.loop.next, h.loop.le, h.loop.sep.frame (fun _ _ => rfl) hso hlay hbl'⟩,
     ⟨hword (by decide) h.cur.1, hword (by decide) h.cur.2.1, h.cur.2.2⟩, ?_⟩
   simp only [NextBlk]
-  refine ⟨hkn, ⟨fun i hi => hk _ (hnb.2.1.1 i hi), hnb.2.1.2.1, fun i hi => ⟨(hnb.2.1.2.2 i hi).1, hla'.1 _ hkn i hi⟩⟩,
-    hnb.2.2.1, hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frame hso (fun t' ht j hj i hi hw => ?_)
-      (fun j hj i hi hw => ?_) hb)⟩
-  · obtain ⟨ls, hL, -⟩ := hB.layers t' ht
-    obtain ⟨hlt, e⟩ := LayersAt.hdr hL hj hi
-    rw [e] at hw
-    exact hfr hL.2.2.1 hL.2.2.2.1 (.inr (.inr (.inr (.inr (.inl ⟨t', ht, .inl rfl⟩))))) _ hlt hw
-  · rw [off, addr_add] at hw
-    exact hfr hbl.1 hbl.2.1 hO44 _ (by omega) hw
+  exact ⟨hkn, ⟨fun i hi => hk _ (hnb.2.1.1 i hi), hnb.2.1.2.1, fun i hi => ⟨(hnb.2.1.2.2 i hi).1, hla'.1 _ hkn i hi⟩⟩,
+    hnb.2.2.1, hnb.2.2.2.1, fun b hb => hnb.2.2.2.2 b (OldBlk.frame hso hlay hbl' hb)⟩
 
-/-- **At `c723`**, after the inline `next_level`: `XN`, and `next`'s block holding the level's
+/-- **At `c723`**, after the inline `next_level`: `XN`, `next`'s length (ghost 85, `XD.len`), and `next`'s block holding the level's
 products (`mulPairsA` twice) of the current level `cur`, `build_layers`' stored level. -/
 def X723 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64 × Nat) (a : ProductsArgs)
     (t : Fin 3) : RtState → (Nat → BitVec 64) → MachineData → Prop :=
-  fun σ g d => XN σ0 m0 T lines a t σ g d ∧ ∃ cur : List E, cur.length = (g 62).toNat ∧
+  fun σ g d => XN σ0 m0 T lines a t σ g d ∧ (g 85).toNat = (g 62).toNat / 4 + (g 84).toNat ∧
+    ∃ cur : List E, cur.length = (g 62).toNat ∧
     StoresLevel cur ((LeanVM.Prover.treeLayers a.D (a.P t)).getD (g 58).toNat #[]) ∧
     EsAt d.dmem (g 60) (LeanVM.Prover.mulPairsA (LeanVM.Prover.mulPairsA cur.toArray)).toList
 
@@ -471,12 +474,12 @@ def X723 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64
 `next_inline`): `X723`. The runtime keeps every block `BL` tracks and `next`'s, which are no
 worker's current lines (`hln`; `hln0` for an empty line and an empty block, which union 7's
 nonempty live blocks will rule out); the constants are apart from the GOT slots (`hgot`). -/
-theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hjob : NextLevelJobSpec rt Sr sc.off cell)
     (hgot : ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2) (t : Fin 3) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c704 t.val).i (c704 t.val).S).getD [])
     (hstop : l.stop = .call tramp5 723) {st1 : MachineState}
     (hm : Match ((c704 t.val).envAt k g st.data) l.S st1.data)
@@ -490,7 +493,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       WordAt st1.data.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat →
       ¬OldBlk σ0 T sc.lines a t.val g st1.data (lineBlock (q, 0))) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c723 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X723 σ0 m0 T sc.lines a t) g d)
       (gC [] [] [] ((c704 t.val).envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -518,7 +521,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hbig := hxd0.big
   have hrt := hB.rt
   have hla := hrt.2.1.1
-  obtain ⟨⟨L, hpr, hLi⟩, harr⟩ := hB.pool
+  obtain ⟨⟨L, hpr, hLi, -⟩, harr⟩ := hB.pool
   have hnb := hxn.next
   simp only [NextBlk] at hnb
   /- the current level's buffer, a block `BL` tracks -/
@@ -535,7 +538,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   /- the blocks `BL` tracks and `next`'s are no worker's current lines -/
   have hne : ∀ b, (OldBlk σ0 T sc.lines a t.val g st1.data b ∨ b = nextB g) → ∀ i < T, b ≠ lineBlock (L i) := by
     intro b hb' i hi e
-    obtain ⟨-, w8, w16, -⟩ := (hpr.2.2.2 i hi).1
+    obtain ⟨-, w8, w16, -⟩ := (hpr.2.2.2.1 i hi).1
     subst e
     by_cases h0 : (L i).2 = 0
     · have eL : L i = ((L i).1, 0) := Prod.ext rfl h0
@@ -552,7 +555,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hoff : ∀ p, NextJ (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length)
       (InRange (g 61) (24 * cur.length)) p ∨ scratchRet st1.data Sr p → OffRt σ T sc.tbs sc.off L p := by
     rintro p (((hd | ⟨wd, hwd, hin⟩) | hro | hin) | hsr)
-    · exact offRt_live hpre hrt hpr hnb.1 (hne' _ (.inr rfl))
+    · exact offRt_live hpre hrt hpr.2.2.2.1 hnb.1 (hne' _ (.inr rfl))
         (inRange_mono (b := g 60) (n := 24 * (cur.length / 4)) hd (by omega)) (hheap p (.inr hd))
     · exact offRt_stack hpre hrt hLi ((scratchRet_iff (pre_stack hpre)).mpr (by
         have := view_word hlo hwd hin
@@ -561,7 +564,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         have := (pre_stack hpre).1
         omega))
     · exact offRt_rodata hpre hrt hLi hgot hro
-    · exact offRt_live hpre hrt hpr hlvc (hne' _ (.inl hOc))
+    · exact offRt_live hpre hrt hpr.2.2.2.1 hlvc (hne' _ (.inl hOc))
         (inRange_mono (b := g 61) (n := 24 * cur.length) hin (by omega)) (hheap p (.inl hin))
     · exact offRt_stack hpre hrt hLi (callee_stack hpre hSr hlo hr hsr).1
   have e5 : tramp5 = trampoline 5 := rfl
@@ -583,12 +586,12 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     exact next_inline hjob hnok hpos hwT m hm'
   refine pcallS hpre hS hAs hBs hA hm hpc (Stp := AtStop)
     (Qc := fun m d => NextPost (dispView (g 24) (g 60) (cur.length / 4) (g 61) cur.length) cur (InlineFrame Sr σ T L) m d ∧
-      ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m d) hspec ⟨hcp, RtAtM.rtAt hrt, hpr.2.2.2, hoff⟩
+      ∃ σ' lines', RtStep rt T sc.tbs sc.off σ L σ' lines' m d) hspec ⟨hcp, RtAtM.rtAt hrt, hpr.2.2.2.1, hoff⟩
     (σ := []) (res := []) (p := 25) (lim := [(9, 0, 8), (24, 0, 1)]) (clim := []) hok (by decide) (by decide)
     (fun q hq => ?_)
     (Rc := fun x => RtFoot σ Sr st1.data x ∨ ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) ∨
       InRange (g 60) (24 * (cur.length / 4)) x))
-    (Q' := PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t)) fun st2 hq => ?_
+    (Q' := PB rt S σ0 m0 T pool wp cell sc a t.val (X723 σ0 m0 T sc.lines a t)) fun st2 hq => ?_
   · simp only [show (c704 t.val).dirty.tail = [(24, 0, 1)] from rfl, List.cons_append, List.nil_append,
       List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
@@ -636,8 +639,8 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       · unfold InRange lineBlock at hx
         simp only [h0, Nat.mul_zero] at hx
         exact Nat.not_lt_zero _ hx
-      · exact apart_live hla hb' ((hpr.2.2.2 i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne b (.inl hO) i hi) hin hx
-    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+      · exact apart_live hla hb' ((hpr.2.2.2.1 i hi).2.1 (Nat.pos_of_ne_zero h0)) (hne b (.inl hO) i hi) hin hx
+    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
       exact hnb.2.2.2.2 b hO j (by omega) hin
   have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
   have hW2 : ∀ q, (σ.own q ∨ scratch st1.data Sr q ∨ ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 q) ∨
@@ -648,12 +651,14 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inl hq))
     · exact R.heap_not_pool hpre (hE q hq) hf
     · exact foot_not_pool hpre hSr hlo hr hrt hpr hf (.inr (.inr hq))
-  have hpool := PoolNow.dispatch hrt hk0 hpr hLi hk2 hpost.2.2.2.1 hW2 hstep
+  have hpool := PoolNow.dispatch hpre hrt hk0 hpr hLi harr hk2 hpost.2.2.2.1 hW2 hstep
   have hB2 := hB.rtCallF hpre hSr hlo hr hk0 hpost (fun b hb' hO => hkl b hb' (.inl hO))
-    (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx), hG x hx⟩) hrt2
+    (fun x hx => ⟨fun h => R.psRc_not_heap hpre h (hE x hx), heap_not_leaves hpre (hE x hx),
+      fun b hb' hO => hG x hx b hb' (.inr hO)⟩) hrt2
     ⟨hpool, ArrKept.keep harr hpost.2.2.2.1 hW2⟩
     (fun _ _ => rfl)
-  have hxn2 := hxn.rtCallF hpre hSr hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl)) hG
+  have hxn2 := hxn.rtCallF hpre hSr hlo hr hB hpost (fun b hb' hO => hkl b hb' (.inl hO)) (hkl _ hnb.1 (.inr rfl))
+    fun x hx b hb' hO => hG x hx b hb' (.inr hO)
   /- `next`'s block holds the level's products -/
   have hes := NextPost.esAt hnp rfl (by
       have := hnb.2.1.2.1
@@ -676,7 +681,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       · unfold InRange lineBlock at hx
         simp only [h0, Nat.mul_zero] at hx
         exact Nat.not_lt_zero _ hx
-      · exact apart_live hla hnb.1 ((hpr.2.2.2 j hj).2.1 (Nat.pos_of_ne_zero h0)) (hne _ (.inr rfl) j hj)
+      · exact apart_live hla hnb.1 ((hpr.2.2.2.1 j hj).2.1 (Nat.pos_of_ne_zero h0)) (hne _ (.inr rfl) j hj)
           (inRange_add_self hi') hx
   have e : gC [] [] [] ((c704 t.val).envAt k g st.data) st2.data = g := funext fun _ => rfl
   refine ⟨hce, fresh2_none (Nat.le_of_eq (rfl : (c723 t.val).rs.length = 25)), fun q hq => ?_, fun q hq => ?_,
@@ -686,7 +691,7 @@ theorem c704_c723 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       rw [List.drop_eq_nil_of_le (by simp [c723, dispC, cB, cut3, cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil)
   rw [e]
-  exact ⟨Base.next (fun _ _ => rfl) hb hdf2, hpb.ones, hpb.D, hpb.D64, hpb.task, σ', hB2, hxn2, cur, hlen, hst, hes⟩
+  exact ⟨Base.next (fun _ _ => rfl) hb hdf2, hpb.ones, hpb.D, hpb.D64, hpb.task, σ', hB2, hxn2, hxd0.len, cur, hlen, hst, hes⟩
 
 end
 

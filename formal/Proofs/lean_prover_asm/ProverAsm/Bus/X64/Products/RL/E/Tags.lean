@@ -88,7 +88,7 @@ theorem xs_bound {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ
   by_cases h0 : g 1408 = 0
   · rw [← h8, h0]; decide
   · have hb := (ho.live _ (List.mem_append_left _ (by rw [vblk_ne h0]; exact List.mem_singleton_self _))).1
-    have := (hm _ hb).2.2.2
+    have := (hm _ hb).2.2.2.1
     rwa [h8] at this
 
 /-- **The tags' window in the slots' block**: at `z4` (`Z4`, 1160 bytes) or `z1` (`Z1`, 8 bytes), the
@@ -375,35 +375,35 @@ theorem psA_alias [Host] {k : Nat} {c : Cut2} (hrs : ∃ t, c.rs = baseRs ++ con
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- At a cut `i` of part e: `Base` and `PR` with part e's facts there (`xeAt`). -/
-abbrev PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev PE (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a (xeAt T sc (Blk σ0 m0 T pool wp cell sc a) i) g d
+  fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a (xeAt T sc (Blk σ0 m0 T pool wp cell sc a) i) g d
 
 /-- At cut `c` of part e. -/
-abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev AtE (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (c : Cut2) (st : MachineState) : Prop :=
-  ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c (PE rt σ0 m0 T pool wp cell dtpoff sc a c.i) g st
+  ∃ g, At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c (PE rt σ0 m0 T pool wp cell sc a c.i) g st
 
 /-- **An edge of the tags' walks** (`zEdge`): `RL.rl_fresh` with the writes in the tags' window, a
 live `Blk` (`zWinA`), `B`'s window new in the block (`fresh2_win`, by `zWin`), `XS` carried and the
 tags' facts at `B` given (`hz`, the count's bytes below `2 ^ 63`). -/
-theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem z_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} (hA3 : ZCut A) (hB3 : ZTgt B) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 T pool wp cell dtpoff sc a A.i) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 T pool wp cell sc a A.i) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (he : zEdge A B Sy = true)
     (hz : 384 * (g 1403).toNat < 2 ^ 63 → zInv A.i g → zInv B.i (gOf (zσ A B Sy) (A.envAt k g st.data))) :
-    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (PE rt σ0 m0 T pool wp cell dtpoff sc a B.i)
+    At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B (PE rt σ0 m0 T pool wp cell sc a B.i)
       (gOf (zσ A B Sy) (A.envAt k g st.data)) st' := by
   obtain ⟨hok, hkeys, hrl, hek, hL, hlim, hsz⟩ := zEdge_parts he
   have hAi := zc_i hA3
   have hBi := zt_i hB3
   have hrlg : ∀ j, rlKeep j = true → gOf (zσ A B Sy) (A.envAt k g st.data) j = g j := fun j hj => gOf_keep (hrl j hj)
   have hekg : ∀ j, eKeep j = true → gOf (zσ A B Sy) (A.envAt k g st.data) j = g j := fun j hj => gOf_keep (hek j hj)
-  have h41 : g 41 = sc.tbs 0 + dtpoff := hA.p.2.inTask.2
+  have h41 : g 41 = sc.tbs 0 + addrOf inTaskDtpoffLabel := hA.p.2.inTask.2
   have hk1 : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hxA : ∀ {σr : RtState} {d : MachineData}, xeAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i σr g d →
       XS T sc (Blk σ0 m0 T pool wp cell sc a) σr g d ∧ zInv A.i g := fun h => by

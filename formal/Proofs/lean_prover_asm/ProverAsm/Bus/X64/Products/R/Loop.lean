@@ -98,9 +98,9 @@ after the bytes `bytes`: the layer (ghost 152) between `1` and `D`; `PR` with wh
 `2944(%rsp)`; the layer `D` or even (the binary layer only first), the point one coordinate per level
 walked, at the layer `D` the point's `Vec` the empty one of capacity `0` (`bin`'s), three values. -/
 def PLoop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (s : GkrState) (sp : Sponge)
     (bytes : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (g 152).toNat s) sp bytes sp g d
+  PR rt S σ0 m0 T pool wp cell sc a (fromLayer a (g 152).toNat s) sp bytes sp g d
       (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) (some (g 152).toNat) ∧
     0 < (g 152).toNat ∧ (g 152).toNat ≤ a.D ∧ (g 153).toNat = s.point.length ∧
     EsAt d.dmem (g 24 + BitVec.ofNat 64 2944) s.values ∧ ((g 152).toNat = a.D ∨ (g 152).toNat % 2 = 0) ∧

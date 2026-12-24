@@ -39,13 +39,13 @@ public section
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **What a runtime call that keeps the live blocks writes** (`RtPost`'s write set, the runtime at
 `σ`, `G` missing the live blocks, the arguments, the round constants and the pool's bytes) misses
 the proof's header, the layers' words and the workers' `SCRATCH` cells' words: the facts
 `apartFrame` and `CallBlk.frame` take. -/
-theorem rtCall_misses (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem rtCall_misses (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {held : Sponge} {bytes : List UInt8} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d1 : MachineData} (hl : LocOk m0 (g 24)) (hd : rspOf d1 = g 24 - 8#64)
     {G : BitVec 64 → Prop} {σ : RtState} {L : Option Nat}
@@ -101,10 +101,10 @@ theorem rtCall_misses (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
 base (RSP `g 24 - 8`, `Sr` bytes of stack), to `d2` under ghosts `g'` that keep `PR`'s: the runtime
 at `σ` (`PRRt`) to `σ'`, `G` missing the live blocks, the arguments, the round constants and the
 pool's bytes; the blocks the call hands out off the stack; `X'` after it. -/
-theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {k : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d1 d2 : MachineData} {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g d1 X L)
+    {d1 d2 : MachineData} {L : Option Nat} (h : PR rt S σ0 m0 T pool wp cell sc a k sp bytes held g d1 X L)
     (hd : rspOf d1 = g 24 - 8#64) (hb : Base m0 g' d2)
     (hg : ∀ j, (j = 26 ∨ j = taskG ∨ (∃ t, j = E.blkG t) ∨ (120 ≤ j ∧ j < 129) ∨ (420 ≤ j ∧ j < 427)) → g' j = g j)
     {G : BitVec 64 → Prop} {σ σ' : RtState} (hσ : PRRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1 L)
@@ -112,7 +112,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hrt' : RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2) (hx' : X' σ' g' d2)
     (hGa : ∀ x, G x → ¬InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x)
     (hGp : ∀ x, G x → ¬PoolFoot T pool wp cell sc x) :
-    PR rt S σ0 m0 T pool wp cell dtpoff sc a k sp bytes held g' d2 X' L := by
+    PR rt S σ0 m0 T pool wp cell sc a k sp bytes held g' d2 X' L := by
   have hl := h.base.loc
   obtain ⟨hhdr, hlay, hcell⟩ := rtCall_misses hpre hSr hl hd hσ hGl hGa hGp
   obtain ⟨hrt, hlive, hpool, hcl, hpsAt, hly, -⟩ := hσ
@@ -126,7 +126,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     h.ones.keep fun j h1 h2 => hg j (.inr (.inr (.inr (.inr ⟨h1, h2⟩)))), h.rest, hpa, hca, σ', hrt',
     fun b hb0 h1 h2 => hkl b (hlive b hb0 h1 h2),
     PoolNow.rtCall hpre hSr hl hd hrt hpool hpost (F := fun _ => True) (fun b hb _ => hkl b hb)
-      (fun _ _ _ _ _ => trivial) hGp, fun t => ?_,
+      (fun _ _ _ _ _ => trivial) hGp (fun _ _ _ => trivial), fun t => ?_,
     PsAt.rtCall hpre hSr hl hd hpsAt hrt hpost hkl fun x hx => ⟨hGa x hx, hGl x hx⟩, fun t => ?_, hx'⟩
   · rw [hg _ (.inr (.inr (.inl ⟨t, rfl⟩)))]
     refine (hcl t).keepF hpost.1.2 hpost.2.2.2.1 (fun hn hlv i hi hx => ?_)

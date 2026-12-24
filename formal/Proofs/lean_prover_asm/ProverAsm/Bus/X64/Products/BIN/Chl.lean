@@ -33,9 +33,9 @@ set_option Elab.async false
 walk from `D - 1` at the point `[y]` left and the `ProverState` holding the draw's sponge, `BinL`, the
 challenge's limbs ghosts 178 to 180. -/
 def PChl [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (sp : Sponge) (bytes : List UInt8)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a (a.D - 1) ⟨binVals a (sampled sp).1, [(sampled sp).1]⟩)
+  PR rt S σ0 m0 T pool wp cell sc a (fromLayer a (a.D - 1) ⟨binVals a (sampled sp).1, [(sampled sp).1]⟩)
       (sampled sp).2 bytes (sampled sp).2 g d ∧
     BinL a g ∧ XLanes (sampled sp).1 178 g
 
@@ -44,7 +44,7 @@ abbrev chlσ : List (Nat × Sym) := [(178, .load (own 0) 8 8), (179, .load (own 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 theorem chlσ_keep [Kraken.Labels] {env : Env} {j : Nat} (h : j < 178 ∨ 180 < j) : gOf chlσ env j = env.vars j := by
@@ -102,14 +102,14 @@ theorem gC_chl [Kraken.Labels] {env : Env} {d2 : MachineData} (j : Fin 3) :
 
 /-- **`pd5 → chl`**, a challenge grounded: taken (the tag zeroed, its 24 bytes copied to 672), at
 `BIN.chl` with the challenge drawn. -/
-theorem pd5_chl (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pd5_chl (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (BIN.P 5).pdC
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a (afterKids a) sp bytes sp g d ∧ BinL a g) g st)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a (afterKids a) sp bytes sp g d ∧ BinL a g) g st)
     (hm : Match ((BIN.P 5).pdC.envAt k g st.data) BIN.wkPd5.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + BIN.chl.i))
     (htag : (SBool.cmp .eq .W64 (.load (own 0) 0 8) (.lit 1)).not.eval ((BIN.P 5).pdC.envAt k g st.data) = false) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.chl
-      (fun g d => Base m0 g d ∧ PChl rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d)
+      (fun g d => Base m0 g d ∧ PChl rt S σ0 m0 T pool wp cell sc a sp bytes g d)
       (gOf (srcσ BIN.wkPd5.S1 BIN.σChl) ((BIN.P 5).pdC.envAt k g st.data)) st' := by
   obtain ⟨hok, hw, htag1, -⟩ := BIN.chlPd5
   rw [BIN.srcChl] at hok ⊢
@@ -194,16 +194,16 @@ theorem pd5_chl (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
 
 /-- **`pd5 → chl`**, nothing grounded: the tag zeroed, the call of `duplex(672(%rsp), ps)`, back at
 `BIN.chl` with the challenge drawn (`duplex`'s, at 672). -/
-theorem pd5_chl_dx (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pd5_chl_dx (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hSd : duplexStack + 3200 ≤ S) (hD : DuplexSpec)
     {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (BIN.P 5).pdC
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a (afterKids a) sp bytes sp g d ∧ BinL a g) g st)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a (afterKids a) sp bytes sp g d ∧ BinL a g) g st)
     (htag : (SBool.cmp .eq .W64 (.load (own 0) 0 8) (.lit 1)).not.eval ((BIN.P 5).pdC.envAt k g st.data) = true)
     (hm : Match ((BIN.P 5).pdC.envAt k g st.data) BIN.wkPd5.S0 st1.data)
     (hpc : Stop.Ok ((BIN.P 5).pdC.envAt k g st.data) k st1 (.call duplexSym BIN.chl.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) BIN.chl
-      (fun g d => Base m0 g d ∧ PChl rt S σ0 m0 T pool wp cell dtpoff sc a sp bytes g d)
+      (fun g d => Base m0 g d ∧ PChl rt S σ0 m0 T pool wp cell sc a sp bytes g d)
       (gC [] [] BIN.chlM ((BIN.P 5).pdC.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨-, -, -, htag0, hcall, hw0, hrsp, hrdi, hrsi⟩ := BIN.chlPd5
   have hpr := hA.p.2.1

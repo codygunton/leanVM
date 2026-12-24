@@ -289,7 +289,7 @@ theorem cBlocks_step {A B : Cut2} {g g' : Nat → BitVec 64} {cap : Nat → Nat}
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **`dsOk`'s meaning** at the edge's ghosts (`gOf`): the descriptors' runs their states', set
 from part c's entry, else kept. -/
@@ -335,15 +335,15 @@ theorem xc_edge {bk : BitVec 64 × Nat → Prop} {A : Cut2} {Bs Cs : List Cut2} 
 
 /-- **A walk of part c** with no call (`walkR`, `cOk`): from a `Plain` cut with `PR` and its facts
 (`xcAt`), at one of the `Plain` cuts `Bs` with theirs, or at a stop. -/
-theorem xc_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem xc_to (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hok : walkR A Bs [] cdCallee [] cdPanics (some lv) = true) (hck : cOk A Bs [] cdCallee (some lv) = true) :
-    Eventually (step1 Host.exe) (fun s => (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B
+    Eventually (step1 Host.exe) (fun s => (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell sc a m0 B
       (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i) s) ∨ AtStop s) st :=
   rl_walkR hp hpre hS hAp hBs hA hw hok cdPanics_sites
     (X' := fun B => xcAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
@@ -418,21 +418,21 @@ theorem cBlocks_alloc {i i' t : Nat} (ht : t < 3) (hk : ∀ u < 3, u ≠ t → k
 /-- **The `free` of tree `t`'s groups' old block** (`cf<t>` to `fr<t>`, `rl_free`, `t` the trees done
 at `A`): its capacity not `0` there, the block part c holds is live, a `Blk` and no scratch's line;
 after it the tree's groups freed (`kd`), the others alike. -/
-theorem cf_fr (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem cf_fr (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {A C : Cut2}
     (hAp : Plain A) (hCp : Plain C) (hcf : cfCut A.i = true)
     (hk : ∀ u < 3, u ≠ doneIdx A.i → kd C.i u = kd A.i u) (ho : kd A.i (doneIdx A.i) = .old)
     (hf : kd C.i (doneIdx A.i) = .freed) (hdi : doneIdx C.i = doneIdx A.i) (hna : ∀ u < 3, kd C.i u ≠ .alloc)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hok : walkR A [] [C] cdCallee [] cdPanics (some lv) = true) (hck : cOk A [] [C] cdCallee (some lv) = true)
     (hcr : callR A C cdCallee [(.rdi, .var (1700 + 10 * doneIdx A.i + 8))] (some lv) = true)
     (hfr : lbOk C "free" (some lv) = true) (hres : cdCallee C = {}) (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9)
     (hcfC : cfCut C.i = false) :
-    Eventually (step1 Host.exe) (fun s => CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 C
+    Eventually (step1 Host.exe) (fun s => CDAt k rt S σ0 T pool wp cell sc a m0 C
       (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i) s ∨ AtStop s) st := by
   have hlt := cfCut_lt hcf
   have hA0 : A.i ≠ 6253 := fun h => absurd hcf (by rw [h]; decide)
@@ -483,23 +483,23 @@ theorem cf_fr (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
   exact hcap u hu
 
 /-- At one of the cuts `Bs` of part c with its facts, or at a stop. -/
-abbrev XNextC (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev XNextC (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (Bs : List Cut2) (s : MachineState) : Prop :=
-  (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell dtpoff sc a m0 B (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i) s) ∨
+  (∃ B ∈ Bs, CDAt k rt S σ0 T pool wp cell sc a m0 B (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i) s) ∨
     AtStop s
 
 /-- **From after tree `t`'s `free` (`fr<t>`)**: the next trees' cuts (`xc_edge`) or its new groups'
 block, `posix_memalign(672(%rsp), 64, n)` returning to `pm<t>` (`rl_posixMemalign`, RDX its count's
 bytes, `pmOk`): on success the block, its address at 672 (ghost 1231), joins part c's (`Owns.alloc`,
 tree `t` `alloc` there). -/
-theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {A C : Cut2}
     {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B) (hCp : Plain C) (hlt : doneIdx A.i < 3)
     (hk : ∀ u < 3, u ≠ doneIdx A.i → kd C.i u = kd A.i u) (hf : kd A.i (doneIdx A.i) = .freed)
     (ha : kd C.i (doneIdx A.i) = .alloc) (hdi : doneIdx C.i = doneIdx A.i) (hna : ∀ u < 3, kd A.i u ≠ .alloc)
     (hpmC : pmCut C.i = true) (hcfC : cfCut C.i = false) (hA0 : A.i ≠ 6253) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
         (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsCD A.i A.S = some lv)
     (hok : walkR A Bs [C] cdCallee [] cdPanics (some lv) = true) (hck : cOk A Bs [C] cdCallee (some lv) = true)
@@ -507,7 +507,7 @@ theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hlb : lbOk C "posix_memalign" (some lv) = true)
     (hcal : cdCallee C = { res := [(.rax, 1230)], resM := [(8, 672, 1231)], clim := [(8, 672, 680)] })
     (hAb : ∀ r ∈ A.born, r = 8 ∨ r = 9) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 (C :: Bs)) st := by
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 (C :: Bs)) st := by
   refine rl_walkR hp hpre hS hAp hBs hA hw hok cdPanics_sites
     (X' := fun B => xcAt T sc (Blk σ0 m0 T pool wp cell sc a) B.i)
     (fun _ hlf _ hB hst hc _ _ _ hg _ hcl hx => xc_edge hck hlf hB hst hc hg hcl hx) (fun _ _ h => .inr h)
@@ -549,7 +549,7 @@ theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     rfl
   refine Eventually.mono (rl_posixMemalign hpre hS hSr hpm hAp hAb hCp hA hm hrsp hlb' hpc (o := 672) (by decide)
     he' hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj)) (fun j hj => hex j (rlKeep_PRG hj))
-    hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
+    hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi hrdx0
     (X' := xcAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i) fun σ σ' st2 _ hx hc hout => ?_)
     fun s h => .inl ⟨C, List.mem_cons_self .., _, h⟩
   obtain ⟨⟨cap, hcap, ho⟩, -, hrf, hdr⟩ := hx
@@ -591,18 +591,18 @@ theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     exact (ho.keep hc fun b hb => by rw [hlv]; exact hb).perm hperm.symm
 
 /-- The step's facts at a cut of part c. -/
-abbrev XAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+abbrev XAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m0 : MachineData) (A : Cut2) (g : Nat → BitVec 64)
     (st : MachineState) : Prop :=
   At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a
+    (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a
       (xcAt T sc (Blk σ0 m0 T pool wp cell sc a) A.i) g d) g st
 
 /-- **`c0 → h721`**. -/
-theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem c0_h721 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 c0 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [h721]) st :=
+    (hA : XAt k rt S σ0 T pool wp cell sc a m0 c0 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [h721]) st :=
   xc_to hp hpre hS c0_plain (by simp [h721_plain]) hA wc0 (wc0 ▸ okc0) (wc0 ▸ ckc0)
 
 omit [Host] in
@@ -612,19 +612,19 @@ theorem eqA_plain : Plain eqA := cutL_plain
 which hold the trees' and the `SplitEq`'s blocks (`Owns` of `liveBlocks`) with each tree's runs within
 their capacity (`RunsFit`), the walk (`okEqA`) reaches `c0` with part c's facts (`xcAt_c0`), or tree
 0's `leave_groups` call returning to `lgA 6359` (its check `callE lgCallee`), left to `hlg`. -/
-theorem eqA_c0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem eqA_c0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hX : ∀ σr g d, X σr g d →
       Owns (Blk σ0 m0 T pool wp cell sc a) T sc (liveBlocks g) σr d.dmem ∧ RunsFit g)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) eqA
-      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell dtpoff sc a X g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {R : MachineState → Prop}
     (hlg : ∀ lv, run code jumpTargets stopsA2 eqA.i eqA.S = some lv → ∀ lf ∈ lv, ∀ l,
       lf.stop = .call l (lgA 6359).i → callE lgCallee eqA (lgA 6359) lf.S = true →
       ∀ st1, lf.Holds (eqA.envAt k g st.data) k st1 → Eventually (step1 Host.exe) R st1) :
     Eventually (step1 Host.exe)
-      (fun s => (∃ g', XAt k rt S σ0 T pool wp cell dtpoff sc a m0 c0 g' s) ∨ R s) st :=
+      (fun s => (∃ g', XAt k rt S σ0 T pool wp cell sc a m0 c0 g' s) ∨ R s) st :=
   rl_walkR hp hpre hS eqA_plain (by simp [c0_plain]) hA wEqA (wEqA ▸ okEqA)
     (fun _ h => absurd h List.not_mem_nil)
     (X' := fun _ => xcAt T sc (Blk σ0 m0 T pool wp cell sc a) c0.i)
@@ -639,83 +639,83 @@ theorem eqA_c0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
     (fun _ _ _ hn => absurd hn List.not_mem_nil)
 
 /-- **From `h721`: the old blocks' `free`s or the next tree, or part d**. -/
-theorem h721_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem h721_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 h721 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [cf0, fr0, cf1, fr1, cf2, fr2, d0]) st :=
+    (hA : XAt k rt S σ0 T pool wp cell sc a m0 h721 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [cf0, fr0, cf1, fr1, cf2, fr2, d0]) st :=
   xc_to hp hpre hS h721_plain
     (by simp [cf0_plain, fr0_plain, cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain]) hA wh721
     (wh721 ▸ okh721) (wh721 ▸ ckh721)
 
 /-- **From `pm0`: tree 1's old block's `free` or its allocation, tree 2's, or part d**. -/
-theorem pm0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem pm0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 pm0 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [cf1, fr1, cf2, fr2, d0]) st :=
+    (hA : XAt k rt S σ0 T pool wp cell sc a m0 pm0 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [cf1, fr1, cf2, fr2, d0]) st :=
   xc_to hp hpre hS pm0_plain (by simp [cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain]) hA wpm0
     (wpm0 ▸ okpm0) (wpm0 ▸ ckpm0)
 
 /-- **From `pm1`: tree 2's old block's `free` or its allocation, or part d**. -/
-theorem pm1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem pm1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 pm1 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [cf2, fr2, d0]) st :=
+    (hA : XAt k rt S σ0 T pool wp cell sc a m0 pm1 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [cf2, fr2, d0]) st :=
   xc_to hp hpre hS pm1_plain (by simp [cf2_plain, fr2_plain, d0_plain]) hA wpm1 (wpm1 ▸ okpm1) (wpm1 ▸ ckpm1)
 
 /-- **From `pm2`: part d**. -/
-theorem pm2_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem pm2_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 pm2 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [d0]) st :=
+    (hA : XAt k rt S σ0 T pool wp cell sc a m0 pm2 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [d0]) st :=
   xc_to hp hpre hS pm2_plain (by simp [d0_plain]) hA wpm2 (wpm2 ▸ okpm2) (wpm2 ▸ ckpm2)
 
 /-- **The `free` of tree 0's groups' old block** (`cf0 → fr0`). -/
-theorem cf0_fr0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem cf0_fr0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 cf0 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [fr0]) st :=
+    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell sc a m0 cf0 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [fr0]) st :=
   Eventually.mono (cf_fr hp hpre hS hSr hfree cf0_plain fr0_plain rfl (by decide) (by decide) (by decide) rfl
     (by decide) hA wcf0 (wcf0 ▸ okcf0) (wcf0 ▸ ckcf0) (wcf0 ▸ crcf0) (wcf0 ▸ frcf0) rfl (by decide) rfl) fun _ h => h.imp_left fun h => ⟨_, List.mem_singleton_self _, h⟩
 
 /-- **The `free` of tree 1's groups' old block** (`cf1 → fr1`). -/
-theorem cf1_fr1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem cf1_fr1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 cf1 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [fr1]) st :=
+    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell sc a m0 cf1 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [fr1]) st :=
   Eventually.mono (cf_fr hp hpre hS hSr hfree cf1_plain fr1_plain rfl (by decide) (by decide) (by decide) rfl
     (by decide) hA wcf1 (wcf1 ▸ okcf1) (wcf1 ▸ ckcf1) (wcf1 ▸ crcf1) (wcf1 ▸ frcf1) rfl (by decide) rfl) fun _ h => h.imp_left fun h => ⟨_, List.mem_singleton_self _, h⟩
 
 /-- **The `free` of tree 2's groups' old block** (`cf2 → fr2`). -/
-theorem cf2_fr2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem cf2_fr2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 cf2 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 [fr2]) st :=
+    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell sc a m0 cf2 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 [fr2]) st :=
   Eventually.mono (cf_fr hp hpre hS hSr hfree cf2_plain fr2_plain rfl (by decide) (by decide) (by decide) rfl
     (by decide) hA wcf2 (wcf2 ▸ okcf2) (wcf2 ▸ ckcf2) (wcf2 ▸ crcf2) (wcf2 ▸ frcf2) rfl (by decide) rfl) fun _ h => h.imp_left fun h => ⟨_, List.mem_singleton_self _, h⟩
 
 /-- **From `fr0`**: tree 0's new groups' block (`pm0`), the next trees', or part d. -/
-theorem fr0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem fr0_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 fr0 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 (pm0 :: [cf1, fr1, cf2, fr2, d0])) st :=
+    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell sc a m0 fr0 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 (pm0 :: [cf1, fr1, cf2, fr2, d0])) st :=
   fr_next hp hpre hS hSr hpm fr0_plain (by simp [cf1_plain, fr1_plain, cf2_plain, fr2_plain, d0_plain])
     pm0_plain (by decide) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide) hA wfr0
     (wfr0 ▸ okfr0) (wfr0 ▸ ckfr0) (wfr0 ▸ crfr0) (wfr0 ▸ lbfr0) rfl (by decide)
 
 /-- **From `fr1`**: tree 1's new groups' block (`pm1`), the next trees', or part d. -/
-theorem fr1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem fr1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 fr1 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 (pm1 :: [cf2, fr2, d0])) st :=
+    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell sc a m0 fr1 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 (pm1 :: [cf2, fr2, d0])) st :=
   fr_next hp hpre hS hSr hpm fr1_plain (by simp [cf2_plain, fr2_plain, d0_plain])
     pm1_plain (by decide) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide) hA wfr1
     (wfr1 ▸ okfr1) (wfr1 ▸ ckfr1) (wfr1 ▸ crfr1) (wfr1 ▸ lbfr1) rfl (by decide)
 
 /-- **From `fr2`**: tree 2's new groups' block (`pm2`), the next trees', or part d. -/
-theorem fr2_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem fr2_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell dtpoff sc a m0 fr2 g st) :
-    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell dtpoff sc a m0 (pm2 :: [d0])) st :=
+    {st : MachineState} (hA : XAt k rt S σ0 T pool wp cell sc a m0 fr2 g st) :
+    Eventually (step1 Host.exe) (XNextC k rt S σ0 T pool wp cell sc a m0 (pm2 :: [d0])) st :=
   fr_next hp hpre hS hSr hpm fr2_plain (by simp [d0_plain])
     pm2_plain (by decide) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl (by decide) hA wfr2
     (wfr2 ▸ okfr2) (wfr2 ▸ ckfr2) (wfr2 ▸ crfr2) (wfr2 ▸ lbfr2) rfl (by decide)

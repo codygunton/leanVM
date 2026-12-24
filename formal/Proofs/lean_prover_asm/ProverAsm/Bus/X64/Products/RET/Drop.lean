@@ -173,7 +173,7 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- An entry block of the `ProverState`'s among the arguments' regions. -/
@@ -194,7 +194,7 @@ theorem psBlk_cases {h : TranscriptTier.VecHdr} {c : BitVec 64 × Nat}
 
 /-- **An entry block of the `ProverState`'s holds no byte of a `Leaves`' block**: the arguments' regions
 are apart. -/
-theorem psBlk_not_taken (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : BitVec 64 × Nat}
+theorem psBlk_not_taken (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : BitVec 64 × Nat}
     (hc : c ∈ a.ps.heap.blocks) {x : BitVec 64} (hx : InRange c.1 c.2 x) : ¬InRegions a.taken x := by
   rintro ⟨r, hr, hxr⟩
   have hP := (List.pairwise_append.mp (List.pairwise_append.mp
@@ -210,7 +210,7 @@ theorem psBlk_not_taken (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
 at a cut from `res` on: the point's block none of the call's (`PointAt`), the proof's block none of
 them (`ProofApart`), the `ProverState`'s entry blocks arguments' (the clones handed out during the
 call), the call's blocks one per key (`CallApart`). -/
-theorem sep0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {σ : RtState}
+theorem sep0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
     {g : Nat → BitVec 64} {d : MachineData} {xs : List E}
     (hpa : ProofApart m0 T sc a g d) (hca : CallApart T sc a g d)
     (hcl : ∀ t : Fin 3, E.CloneOk σ0 m0 σ d (g (E.blkG t)) (a.leaves t).ones)
@@ -247,7 +247,7 @@ theorem sep0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0
 
 /-- **The result's bytes are none of the `ProverState`'s**: neither its 288 bytes nor its entry
 blocks (the arguments' regions apart) nor a block handed out during the call. -/
-theorem res_not_ps (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : BitVec 64 × Nat}
+theorem res_not_ps (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : BitVec 64 × Nat}
     (hc : c = (reg m0 .rdx, 288) ∨ c ∈ a.ps.heap.blocks) {x : BitVec 64} (hx : InRange c.1 c.2 x) :
     ¬InRange (reg m0 .rdi) 96 x := by
   intro hr
@@ -267,13 +267,13 @@ theorem res_not_ps (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **`res`'s leaf**: the result stored (`ResAt`: the point's `Vec`, its length the word at 80, the
 values from 2944), `PR` across its writes (the stack and the result, an argument's region in no block
 the call may free). -/
-theorem res_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem res_leaf (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
-      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell sc a s sp bytes g d) g st)
     (hm : Match (res.envAt k g st.data) RET.wkRes.S0 st1.data) :
     ResAt m0 s g st1.data ∧
-      PR rt S σ0 m0 T pool wp cell dtpoff sc a (fromLayer a 0 s) sp bytes sp g st1.data
+      PR rt S σ0 m0 T pool wp cell sc a (fromLayer a 0 s) sp bytes sp g st1.data
         (fun σ g d => PointAt S σ0 m0 T sc a (g 150) (g 151) s.point σ g d) (some 0) := by
   have hb := hA.p.1
   obtain ⟨hpr, h80, hv, hnz, hal, hv3⟩ := hA.p.2
@@ -303,11 +303,11 @@ theorem res_leaf (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       exact .inr ((inRange_iff hnwr).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩)
   have hresR : ∀ x, InRange (reg m0 .rdi) 96 x → InRegions (a.regions m0) x ∧ ¬InRegions (freedB a) x := by
     intro x hx
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hx
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     exact ⟨⟨_, res_mem, hx⟩, (res_apart hpre).2 i hi⟩
   have hheap : ∀ x, (RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x) → ¬InRange (reg m0 .rdi) 96 x :=
     fun x hx hr => by
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hr
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hr
       exact (res_not_heap hpre hi).1 hx
   have hhdr : ∀ i < 16, ¬InLim env RET.lims (reg m0 .rdx + BitVec.ofNat 64 (240 + i)) := fun i hi h => by
     have hx : InRange (reg m0 .rdx) 288 (reg m0 .rdx + BitVec.ofNat 64 (240 + i)) := inRange_add_self (by omega)
@@ -421,15 +421,15 @@ theorem mem_block_map {hs : List (BitVec 64 × Nat)} {f : BitVec 64 × Nat → T
 /-- **`res → dg`**: the result stored (`res_leaf`), the layers' drop glue (`DropVecsSpec`) frees the
 layers' blocks (`blocks_eq`, `blkOf_good`): `PRet` with the three clones to free. Every block `RET`
 keeps is another block than those (`CallApart`, `ProofApart`, `PointAt`), so stays live and apart. -/
-theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hdrop : DropVecsSpec dropLayerVecsLabel layerVecsHdrs rt Sr)
     {s : GkrState} {sp : Sponge} {bytes : List UInt8} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) res
-      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes g d) g st)
+      (fun g d => Base m0 g d ∧ PRes rt S σ0 m0 T pool wp cell sc a s sp bytes g d) g st)
     (hm : Match (res.envAt k g st.data) RET.wkRes.S0 st1.data)
     (hpc : Stop.Ok (res.envAt k g st.data) k st1 (.call dropLayerVecsLabel RET.dg.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) RET.dg
-      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell dtpoff sc a s sp bytes 0 g d)
+      (fun g d => Base m0 g d ∧ PRet rt S σ0 m0 T pool wp cell sc a s sp bytes 0 g d)
       (gC [] [] [] (res.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hfx := hA.fixed
@@ -494,7 +494,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     let h := blkOf_good hly' hcapW hptrW hk hb; ⟨h.1, h.2.2.1⟩
   have hheapB : ∀ y, InRegions blocks y → RtMem σ0 T sc.lines m0.dmem y ∨ InRegions (freedB a) y := by
     rintro y ⟨e, he, hy⟩
-    obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hy
     exact ((hgood e he).2.2.2 i hi).imp_right taken_freed
   /- a block of the call's of another key is none of the glue's -/
   have hkey : ∀ c, CallBlk T sc a g st1.data c → (∀ k ∈ dropKeys len, ¬KeyBlk T sc a g st1.data k c) → c ∉ blocks :=
@@ -536,19 +536,19 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
           rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapl]
           rcases hblk with h0 | ⟨hl', -⟩
           · rw [h0]; omega
-          · have := (hla.2.2 _ hl').2.2.2
+          · have := (hla.2.2 _ hl').2.2.2.1
             simp only at this
             exact this
         · unfold NoWrap; have := hlvp.2.1; unfold NoWrap at this; simp only at this
           rw [off, toNat_add_ofNat _ _ (by omega)]; omega
         · refine LayoutTables.apart_of_sep (Q := fun y => ¬scratchRet st1.data Sr y) (by decide) (by omega)
             (fun i hi hy => ?_) fun i hi h => h (inRange_add_self hi)
-          obtain ⟨i', hi', he⟩ := ProverAsm.Transcript.X64Tier.InRange.exists (hin i hi)
+          obtain ⟨i', hi', he⟩ := ProverAsm.Commit.X64.InRange.exists (hin i hi)
           rw [he] at hy
           exact rtMemT_not_stack hpre ((hnew.2.2 i' hi').1.imp_right taken_freed) (hstk _ hy)
         · obtain rfl := List.mem_singleton.mp hr
-          obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
-          obtain ⟨i', hi', he⟩ := ProverAsm.Transcript.X64Tier.InRange.exists (hin i hi)
+          obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hy
+          obtain ⟨i', hi', he⟩ := ProverAsm.Commit.X64.InRange.exists (hin i hi)
           rw [he] at ho
           exact hla.1 _ hlv i' hi' ho
       · rw [hdrOf_eq (hcapW t) (by rw [off_off]; exact hptrW t), BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -570,7 +570,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         refine ⟨⟨wordAt_of_usizeAt (hcapW t), wordAt_of_usizeAt (show UsizeAt _ (off (off L (24 * t.val)) 8) _ by
           rw [off_off]; exact hptrW t)⟩, ?_, hmap24, ⟨?_, ?_⟩, fun y ⟨r, hr, hy⟩ ho => ?_⟩
         · obtain ⟨ls, ⟨-, -, hlv, -⟩, -⟩ := hly t
-          have := (hla.2.2 _ hlv).2.2.2
+          have := (hla.2.2 _ hlv).2.2.2.1
           simp only at this
           exact this
         · have ht := t.isLt
@@ -582,7 +582,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
             (fun i hi hy => by simp only at hy; have := hbelow _ hy; have := (hx i hi).2; omega)
             fun i hi h => h (inRange_add_self hi)
         · obtain rfl := List.mem_singleton.mp hr
-          obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
+          obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hy
           exact rtMemT_not_stack hpre (hrt.2.2 _ ho) (hx i hi).1
     · -- each header is none of the blocks up to its own
       have hbl : vecBlocks (layerVecsHdrs st1.data)
@@ -663,7 +663,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     obtain rfl := List.mem_singleton.mp hq
     rw [hreg0] at hrb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-    exact ProverAsm.Transcript.X64Tier.InRange.exists
+    exact ProverAsm.Commit.X64.InRange.exists
       ((inRange_iff hnwr).mpr ⟨by simp only at h1; omega, by simp only at h2; omega⟩)
   have hb1 : Base m0 g st1.data := hpr1.base
   have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
@@ -756,7 +756,8 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     (sep0 hpre hpr1.proofApart hpr1.callApart hcl hpt).keep (fun j _ => hg2 j) hso2 hhdr hcell,
     σ', hrt2, fun b hb h1 h2 => hkl b (hlive b hb h1 h2) fun hbk => ?_,
     PoolNow.rtCall hpre hSr hl hr hrt hpool hpost (F := fun b => b ∉ blocks)
-      (fun b hb hn => hkl b hb hn) (fun lines hpr j hj hpos' hbk => ?_) (fun x h => heap_not_pool hpre (hheapB x h)),
+      (fun b hb hn => hkl b hb hn) (fun lines hpr j hj hpos' hbk => ?_) (fun x h => heap_not_pool hpre (hheapB x h))
+      (fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hheapB q ⟨b, hin, hq⟩)),
     fun t _ => ?_,
     PsAt.rtCallF hpre hSr hl hr hps hrt hpost (F := fun b => b ∉ blocks) (fun b hb hn => hkl b hb hn)
       (fun pv w0 w8 c hc => ?_)
@@ -782,7 +783,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     · exact .inr (.inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), h⟩)
     · exact .inr (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hx⟩)
   · -- a worker's lines: none of the glue's
-    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2 j hj
+    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2.1 j hj
     obtain ⟨⟨k, hk, hkb⟩, -⟩ := hgood _ hbk
     have := hpr1.callApart (.line j) k _ ⟨hj, _, _, w8, w16, hpos', rfl⟩ hkb (by
       simp only [lineBlock, lineBytes]; omega)

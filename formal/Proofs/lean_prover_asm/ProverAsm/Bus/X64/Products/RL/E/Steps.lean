@@ -27,18 +27,18 @@ set_option Elab.async false
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- A walk of part e that writes only the stack, between cuts both with the slots' block or both
 without (neither `pm`): `rl_walkR` with `xeAt` carried (`xeAt_carry`, the ghosts `eKeep` keeps by
 `glOk`). -/
-theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} {Bs : List Cut2} (hAp : Plain A) (hBs : ∀ B ∈ Bs, Plain B) (hi : A.i ≠ 7714)
     (hsl : ∀ B ∈ Bs, B.i ≠ 7714 ∧ slotCut B.i = slotCut A.i ∧ zFree B.i = true)
-    {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 A st)
+    {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 A st)
     (hok : stackOk A Bs (run code jumpTargets stopsE A.i A.S) = true)
     (hgl : glOk eKeep A Bs [] (fun _ => {}) (run code jumpTargets stopsE A.i A.S) = true) :
-    Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, AtE k rt S σ0 T pool wp cell dtpoff sc a m0 B st')
+    Eventually (step1 Host.exe) (fun st' => ∃ B ∈ Bs, AtE k rt S σ0 T pool wp cell sc a m0 B st')
       st := by
   obtain ⟨g, hA⟩ := hA
   cases hw : run code jumpTargets stopsE A.i A.S with
@@ -56,11 +56,11 @@ theorem e_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
 setup (`XS` with no block: the count and the capacity `0`), else `posix_memalign(672(%rsp), 128,
 384 n)` (`rl_posixMemalign`; `XP`: on success the block its status and its word at 672 name joins
 the blocks part e holds), its overflow a stop. -/
-theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {st : MachineState}
-    (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 tq st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zs st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 pm st' ∨ AtStop st') st := by
+    (hA : AtE k rt S σ0 T pool wp cell sc a m0 tq st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 zs st' ∨
+      AtE k rt S σ0 T pool wp cell sc a m0 pm st' ∨ AtStop st') st := by
   obtain ⟨g, hA⟩ := hA
   cases hw : run code jumpTargets stopsE tq.i tq.S with
   | none => have := weTq; rw [hw] at this; cases this
@@ -115,6 +115,7 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     refine Eventually.mono (rl_posixMemalign hpre hS hSr hpm tq_plain (by decide) pm_plain hA hm hrsp rfl hpc
       (o := 672) (by decide) he hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj))
       (fun j hj => hex j (rlKeep_PRG hj)) hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
+      (by rw [hrdx]; have := cZero_false hz' hm'; omega)
       (X' := xeAt T sc (Blk σ0 m0 T pool wp cell sc a) pm.i) fun σ σ' st2 _ hx hcl hout => ?_)
       fun s h => .inr (.inl ⟨_, h⟩)
     rw [xeAt_E (i := tq.i) (by decide) (by decide)] at hx
@@ -168,9 +169,9 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
 
 /-- **`pm → zs` or a stop**: after `posix_memalign`, its failure `handle_alloc_error`'s stop; on
 success the block (1407) at the tags' setup, its capacity (1408) the count (1403). -/
-theorem pm_zs (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 pm st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zs st' ∨ AtStop st')
+theorem pm_zs (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 pm st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 zs st' ∨ AtStop st')
       st := by
   obtain ⟨g, hA⟩ := hA
   cases hw : run code jumpTargets stopsE pm.i pm.S with
@@ -222,11 +223,11 @@ theorem pm_zs (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
 /-- **`j969` to the teardown, `free` of the slots' block, or the reduction**: `IN_TASK` cleared; with
 no slot the teardown (`XE`: the capacity `0`, no block), else `free` (`rl_free`: the block part e
 holds, `XS`, given back) to it, or the slots' reduction (`rd`), left to `hrd`. -/
-theorem j969_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem j969_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hfree : FreeSpec rt Sr) {st : MachineState}
-    {R : MachineState → Prop} (hR : ∀ s, AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (cutF 8350) s ∨ AtStop s → R s)
+    {R : MachineState → Prop} (hR : ∀ s, AtE k rt S σ0 T pool wp cell sc a m0 (cutF 8350) s ∨ AtStop s → R s)
     {g : Nat → BitVec 64}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j969 (PE rt σ0 m0 T pool wp cell dtpoff sc a j969.i) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) j969 (PE rt σ0 m0 T pool wp cell sc a j969.i) g st)
     (hrd : ∀ lf ∈ (run code jumpTargets stopsE j969.i j969.S).getD [], lf.stop = .at rd.i →
       ∀ st', lf.Holds (j969.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -310,40 +311,40 @@ theorem j969_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
         rwa [List.singleton_append, List.erase_cons_head] at this
 
 /-- **`ti0 → tq`**: after `TOPOLOGY`'s initialization, `TOPOLOGY` ready. -/
-theorem ti0_tq (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 ti0 st) :
-    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 tq) st :=
+theorem ti0_tq (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 ti0 st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell sc a m0 tq) st :=
   Eventually.mono (e_walk hp hpre hS ti0_plain (by simp [tq_plain]) (by decide) (by decide) hA soTi0 glTi0) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`ti 8535 → c944`**: after `TOPOLOGY`'s initialization in the dispatch. -/
-theorem ti8535_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (ti 8535) st) :
-    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944) st :=
+theorem ti8535_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 (ti 8535) st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell sc a m0 c944) st :=
   Eventually.mono (e_walk hp hpre hS (ti_plain 8535) (by simp [c944_plain]) (by decide) (by decide) hA soTi8535 glTi8535) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`ti 8539 → c947`**: after `POOL`'s initialization. -/
-theorem ti8539_c947 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (ti 8539) st) :
-    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947) st :=
+theorem ti8539_c947 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 (ti 8539) st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell sc a m0 c947) st :=
   Eventually.mono (e_walk hp hpre hS (ti_plain 8539) (by simp [c947_plain]) (by decide) (by decide) hA soTi8539 glTi8539) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`zj → c944`**: the tags cleared, `IN_TASK` set; `TOPOLOGY` ready (its setup's call never
 taken). -/
-theorem zj_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st) :
-    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944) st :=
+theorem zj_c944 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 zj st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell sc a m0 c944) st :=
   Eventually.mono (e_walk hp hpre hS zj_plain (by simp [c944_plain]) (by decide) (by decide) hA soZj glZj) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_singleton] at hB; subst hB; exact h
 
 /-- **`c944 → c967` or `c947`**: one chunk or one thread, else `POOL` ready (its setup's call never
 taken). -/
-theorem c944_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c944 st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c967 st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 c947 st') st :=
+theorem c944_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 c944 st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 c967 st' ∨
+      AtE k rt S σ0 T pool wp cell sc a m0 c947 st') st :=
   Eventually.mono (e_walk hp hpre hS c944_plain (by simp [c967_plain, c947_plain]) (by decide) (by decide) hA soC944 glC944)
     fun _ ⟨_, hB, h⟩ => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
@@ -352,10 +353,10 @@ theorem c944_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp ce
       · exact .inr h
 
 /-- **`sf → sl` or the teardown**: after the serial fold's closure, the next chunk or part f. -/
-theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 sf st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 sl st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 (cutF 8350) st') st :=
+theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 sf st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 sl st' ∨
+      AtE k rt S σ0 T pool wp cell sc a m0 (cutF 8350) st') st :=
   Eventually.mono (e_walk hp hpre hS sf_plain (by simp [sl_plain, cutF_plain]) (by decide) (by decide) hA soSf glSf) fun _ ⟨_, hB, h⟩ => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
     rcases hB with rfl | rfl
@@ -367,17 +368,17 @@ theorem sf_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
 /-- **A walk of the tags' loops** (`zOk`): each leaf at a cut of `Bs` (`zj`, `z4` or `z1`) by `z_edge`,
 the tags' facts there given by `hnext` from the leaf's edge and conditions, which also goes on from
 there. -/
-theorem z_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem z_walk (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hA3 : ZCut A) {Bs : List Cut2} (hBs : ∀ B ∈ Bs, ZTgt B) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 T pool wp cell dtpoff sc a A.i) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (PE rt σ0 m0 T pool wp cell sc a A.i) g st)
     {lv : List Leaf} (hw : run code jumpTargets stopsE A.i A.S = some lv)
     (hok : zOk A Bs (some lv) = true) {R : MachineState → Prop}
     (hnext : ∀ lf ∈ lv, ∀ B ∈ Bs, lf.stop = .at B.i → zEdge A B lf.S = true →
       CondsOk (A.envAt k g st.data) lf.conds →
       (384 * (g 1403).toNat < 2 ^ 63 → zInv A.i g → zInv B.i (gOf (zσ A B lf.S) (A.envAt k g st.data))) ∧
       ∀ st', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-        (PE rt σ0 m0 T pool wp cell dtpoff sc a B.i) (gOf (zσ A B lf.S) (A.envAt k g st.data)) st' →
+        (PE rt σ0 m0 T pool wp cell sc a B.i) (gOf (zσ A B lf.S) (A.envAt k g st.data)) st' →
         Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_) (allOf_of_forall fun lf hlf st' ⟨hm, hc, hpc⟩ => ?_)
@@ -401,10 +402,10 @@ theorem zg_keep {A B : Cut2} {S : SState} (he : zEdge A B S = true) {g : Nat →
   ⟨gOf_keep ((zEdge_parts he).2.2.2.1 1403 (by decide)), gOf_keep ((zEdge_parts he).2.2.2.1 1407 (by decide))⟩
 
 /-- **`zs` to `zj`, `z4` or `z1`**: the tags' setup. -/
-theorem zs_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zs st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 z4 st' ∨ AtE k rt S σ0 T pool wp cell dtpoff sc a m0 z1 st') st := by
+theorem zs_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 zs st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 zj st' ∨
+      AtE k rt S σ0 T pool wp cell sc a m0 z4 st' ∨ AtE k rt S σ0 T pool wp cell sc a m0 z1 st') st := by
   obtain ⟨g, hA⟩ := hA
   cases hw : run code jumpTargets stopsE zs.i zs.S with
   | none => have := zoZs; rw [hw] at this; cases this
@@ -439,12 +440,12 @@ theorem zs_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
         fun st' h => .done _ (.inr (.inr ⟨_, h⟩))⟩
 
 /-- **`z4` to `zj`, `z1`, or `z4` with fewer slots to do** (1410 less 1409). -/
-theorem z4_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem z4_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z4 (PE rt σ0 m0 T pool wp cell dtpoff sc a z4.i) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 z1 st' ∨
-      ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z4 (PE rt σ0 m0 T pool wp cell dtpoff sc a z4.i) g' st' ∧
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z4 (PE rt σ0 m0 T pool wp cell sc a z4.i) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 zj st' ∨
+      AtE k rt S σ0 T pool wp cell sc a m0 z1 st' ∨
+      ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z4 (PE rt σ0 m0 T pool wp cell sc a z4.i) g' st' ∧
         (g' 1410).toNat - (g' 1409).toNat < (g 1410).toNat - (g 1409).toNat) st := by
   cases hw : run code jumpTargets stopsE z4.i z4.S with
   | none => have := zoZ4; rw [hw] at this; cases this
@@ -485,11 +486,11 @@ theorem z4_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
         fun st' h => .done _ (.inr (.inl ⟨_, h⟩))⟩
 
 /-- **`z1` to `zj`, or `z1` with fewer bytes to do** (1411 less 1414). -/
-theorem z1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem z1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z1 (PE rt σ0 m0 T pool wp cell dtpoff sc a z1.i) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st' ∨
-      ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z1 (PE rt σ0 m0 T pool wp cell dtpoff sc a z1.i) g' st' ∧
+    (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z1 (PE rt σ0 m0 T pool wp cell sc a z1.i) g st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 zj st' ∨
+      ∃ g', At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) z1 (PE rt σ0 m0 T pool wp cell sc a z1.i) g' st' ∧
         (g' 1411).toNat - (g' 1414).toNat < (g 1411).toNat - (g 1414).toNat) st := by
   cases hw : run code jumpTargets stopsE z1.i z1.S with
   | none => have := zoZ1; rw [hw] at this; cases this
@@ -517,9 +518,9 @@ theorem z1_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
       exact ⟨fun _ _ => zInv_z1.mpr h.1, fun st' hB => .done _ (.inr ⟨_, hB, h.2⟩)⟩
 
 /-- **The `z1` loop to `zj`**: by the bytes left (1411 less 1414). -/
-theorem z1_zj (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 z1 st) :
-    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj) st := by
+theorem z1_zj (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 z1 st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell sc a m0 zj) st := by
   obtain ⟨g, hA⟩ := hA
   induction hn : (g 1411).toNat - (g 1414).toNat using Nat.strong_induction_on generalizing g st with
   | _ n ih =>
@@ -529,10 +530,10 @@ theorem z1_zj (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell t
     · exact ih _ (hn ▸ hlt) _ hB rfl
 
 /-- **The `z4` loop to `zj` or `z1`**: by the slots left (1410 less 1409). -/
-theorem z4_out (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 z4 st) :
-    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj st' ∨
-      AtE k rt S σ0 T pool wp cell dtpoff sc a m0 z1 st') st := by
+theorem z4_out (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 z4 st) :
+    Eventually (step1 Host.exe) (fun st' => AtE k rt S σ0 T pool wp cell sc a m0 zj st' ∨
+      AtE k rt S σ0 T pool wp cell sc a m0 z1 st') st := by
   obtain ⟨g, hA⟩ := hA
   induction hn : (g 1410).toNat - (g 1409).toNat using Nat.strong_induction_on generalizing g st with
   | _ n ih =>
@@ -544,9 +545,9 @@ theorem z4_out (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell 
 
 /-- **The slots' tags cleared** (`zs → zj`): the setup, then the four-at-a-time and the
 one-at-a-time loops. -/
-theorem zs_zj (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
-    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zs st) :
-    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell dtpoff sc a m0 zj) st := by
+theorem zs_zj (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
+    (hS : 3200 ≤ S) {st : MachineState} (hA : AtE k rt S σ0 T pool wp cell sc a m0 zs st) :
+    Eventually (step1 Host.exe) (AtE k rt S σ0 T pool wp cell sc a m0 zj) st := by
   refine (zs_next hp hpre hS hA).bind fun st' h => ?_
   rcases h with h | h | h
   · exact .done _ h
