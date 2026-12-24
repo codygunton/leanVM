@@ -1,6 +1,5 @@
 module
 
-public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.ProductsInto.F
 public import ProverAsm.Bus.X64.ProductsInto.K
 public meta import Elf.X64.Sym.WalkCmd
@@ -19,7 +18,7 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64
 open ProverX64V3Clmul.Bus.GkrProductsInto
 
 set_option Elab.async false
@@ -38,9 +37,9 @@ products' word at local `srcOff (q / 8)`. -/
 def StoreOk (Sy : SState) : Bool :=
   (List.range 384).all fun q => decide (findWrite 5 q Sy.mem = some (.load 3 (srcOff (q / 8)) 8, q % 8))
 
-theorem wK2_S0 : StoreOk wK2.S0 = true := by heavy_decide
-theorem wK2_S1 : StoreOk wK2.S1 = true := by heavy_decide
-theorem wK2_S2 : StoreOk wK2.S2 = true := by heavy_decide
+theorem wK2_S0 : StoreOk wK2.S0 = true := by decide +kernel
+theorem wK2_S1 : StoreOk wK2.S1 = true := by decide +kernel
+theorem wK2_S2 : StoreOk wK2.S2 = true := by decide +kernel
 
 /-- The edge to `o`: the next block. -/
 def σO2 : List (Nat × Sym) :=

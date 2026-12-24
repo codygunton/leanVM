@@ -148,22 +148,22 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A leaf of `Q` at the next cut**, its side conditions decided (`edgeQ`): `PQ` at `B`, `X'` from
 `X`. -/
-theorem q_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_next (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hq : edgeQ σ A B p lim = true)
     (hX : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st'.data → X σr g st.data →
       X' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   simp only [edgeQ, Bool.and_eq_true, decide_eq_true_eq] at hq
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hAs, hBs⟩, hkeys⟩, hpq⟩, hlim⟩, hlen⟩, hal⟩, hbd⟩, hd⟩, hBd⟩, hA24⟩, hB24⟩ := hq
@@ -186,7 +186,7 @@ def StableQ (m0 : MachineData) (S : Nat) (K : Nat → Bool) (X : RtState → (Na
 
 /-- **The cut's own facts across a leaf at the next cut** (`StableQ`), its side conditions decided
 (`edgeQ`), the edge's ghosts none of `K`. -/
-theorem stableQ_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem stableQ_next (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {K : Nat → Bool}
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : StableQ m0 S K X) {g : Nat → BitVec 64}
     {st st' : MachineState}
@@ -205,72 +205,72 @@ theorem stableQ_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
 
 /-- **A leaf of `Q` at the next cut keeping the cut's own facts** (`StableQ`): `q_next`, the edge's
 ghosts none of `K`. -/
-theorem q_nextK (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_nextK (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {K : Nat → Bool} {X : RtState → (Nat → BitVec 64) → MachineData → Prop} (hX : StableQ m0 S K X)
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hq : edgeQ σ A B p lim = true)
     (hK : σ.all (fun q => !K q.1) = true) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d)
       (gOf σ (A.envAt k g st.data)) st' :=
   q_next hpre hS hA hm hpc hok hq fun _ _ hx => stableQ_next hpre hS hX hA hm hok hq hK hx
 
 /-- **At cut `A` of `Q`** under ghosts `g`: `PQ` and the cut's own facts `X`. -/
 abbrev QAt (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (kr : Script (List E × List E))
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (kr : Script (List E × List E))
     (sp : Sponge) (bytes : List UInt8) (held : Sponge) (X : RtState → (Nat → BitVec 64) → MachineData → Prop)
     (A : Cut2) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-    (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st
+    (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st
 
 /-- **Where a walk of `Q` goes**: a stop, or a cut of `Bs` under some ghosts. -/
 def QR (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (kr : Script (List E × List E))
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (kr : Script (List E × List E))
     (sp : Sponge) (bytes : List UInt8) (held : Sponge) (X : RtState → (Nat → BitVec 64) → MachineData → Prop)
     (Bs : List Cut2) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ B ∈ Bs, ∃ g, QAt k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X B g st
+  AtStop st ∨ ∃ B ∈ Bs, ∃ g, QAt k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X B g st
 
 /-- **The leaves `I` of a walk of `Q` from `A`** (stops `cuts`) reach `QR`: what a walk lemma takes for
 the leaves it does not discharge. -/
 def QLeaves (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
-    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (kr : Script (List E × List E))
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : ProductsArgs) (kr : Script (List E × List E))
     (sp : Sponge) (bytes : List UInt8) (held : Sponge) (X : RtState → (Nat → BitVec 64) → MachineData → Prop)
     (Bs : List Cut2) (cuts : List Nat) (A : Cut2) (I : List Nat) (g : Nat → BitVec 64) (st : MachineState) :
     Prop :=
   ∀ i ∈ I, ∀ lf, ((run code jumpTargets cuts A.i A.S).getD [])[i]? = some lf → ∀ st',
     lf.Holds (A.envAt k g st.data) k st' →
-      Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X Bs) st'
+      Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X Bs) st'
 
 /-- **A leaf at a cut of `Bs`**, its side conditions and the cut's own facts' ghosts decided
 (`edgeQK`): `q_nextK`. -/
-theorem q_leafEdge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_leafEdge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A B : Cut2} {Bs : List Cut2} (hB : B ∈ Bs) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hX : StableQ m0 S qK X) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hq : edgeQK σ A B p lim = true) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X Bs) st' :=
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X Bs) st' :=
   have hq' := Bool.and_eq_true _ _ ▸ hq
   .done _ (.inr ⟨B, hB, _, q_nextK hpre hS hX hA hm hpc hok hq'.1 hq'.2⟩)
 
 /-- **A leaf at a panic of `Q`** (`qSites`), RSP the local area's base: a stop. -/
-theorem q_leafPanic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem q_leafPanic (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hS : 3200 ≤ S) {A : Cut2} (hAs : stdB A = true) {Bs : List Cut2} {kr : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 8 0))
     {d : Nat} (hd : d ∈ qSites) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X Bs) st' :=
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X Bs) st' :=
   (q_panic_leaf hp hpre hS (std_of hAs) hA hm hrsp hd hpc).mono fun _ h => .inl h
 
 /-- **A leaf at a block whose only leaf calls a stop entry** (8724, `RawVec`'s capacity overflow,
@@ -280,12 +280,12 @@ theorem q_leafStop (hp : Placed code k) {A : Cut2} {Bs : List Cut2} {kr : Script
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hS : stFree none Sy = true)
     {j r : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
     (hw : run code jumpTargets [] j Sy = some [⟨cs, S', .call l r⟩]) (hl : l ∈ stopEntries)
     (hpc : st'.pc = Host.addrOf (k + j)) :
-    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X Bs) st' :=
+    Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held X Bs) st' :=
   (panic_walk hp hA.wf hS hw hpc hm).mono fun _ h => .inl ⟨l, hl, h⟩
 
 end

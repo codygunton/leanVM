@@ -80,14 +80,14 @@ theorem zeroT_false {A : Cut2} (hA25 : A.rs[25]? = some (69, 640)) {g : Nat → 
   simpa using hne
 
 variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **The publication's refuted leaves** (`c748`'s at 1045, 1052, 8704, 8712): the pool ready
 (`PoolAt`: the dispatch lock free and not poisoned, `T ≥ 1` workers, no thread panicking). -/
 theorem leaf748 (t : Fin 3)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c748 t.val).i (c748 t.val).S).getD [])
     (hc : CondsOk ((c748 t.val).envAt k g st.data) l.conds)
     (hs : l.stop = .at 1045 ∨ l.stop = .at 1052 ∨ l.stop = .at 8704 ∨ l.stop = .at 8712) : False := by
@@ -134,7 +134,7 @@ ready (`PoolAt`: the panic lock free and not poisoned, no payload, no thread pan
 theorem leaf790 (t : Fin 3) {Y : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c790 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c790 t.val).i (c790 t.val).S).getD [])
     (hc : CondsOk ((c790 t.val).envAt k g st.data) l.conds)
     (hs : l.stop = .at 1062 ∨ l.stop = .at 1068 ∨ l.stop = .at 1100 ∨ l.stop = .at 1109 ∨ l.stop = .at 8722 ∨

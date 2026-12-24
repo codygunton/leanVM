@@ -104,7 +104,7 @@ end
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- **`layers[level]`'s header** in `layers`' block (`XL`): byte `i` is the block's `24 level + i`. -/
@@ -117,15 +117,15 @@ theorem XL.hdr {lines : Nat → BitVec 64 × Nat} {t : Fin 3} {σ : RtState} {g 
   exact ⟨by omega, by rw [hdrL, off, addr_add]⟩
 
 /-- **`c670 → c678`**: `next`'s block not null (`nz60`), stored in its slot; `XN`. -/
-theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c670 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X670 σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X670 σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c670 t.val).i (c670 t.val).S).getD [])
     (hstop : l.stop = .at 678) {st' : MachineState} (hm : Match ((c670 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c670 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c678 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c678 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XN σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XN σ0 m0 T sc.lines a t) g d)
       (gOf [] ((c670 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -176,17 +176,17 @@ theorem c670_c678 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 /-- **`c641 → c670`**, `next`'s `malloc(24 cap)` (`cap` the code's capacity off `layers[level]`'s
 length): at `c670` with the current level (`CurW`, ghosts 61, 62, 84 off its header) and `next`'s
 block (ghost 60) null or a live block handed out during the call (`NextBlk`). -/
-theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c641_c670 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) (t : Fin 3) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c641 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XL σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XL σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c641 t.val).i (c641 t.val).S).getD [])
     (hcall : l.stop = .call "malloc" 670) {st1 : MachineState}
     (hm : Match ((c641 t.val).envAt k g st.data) l.S st1.data)
     (hpc : Stop.Ok ((c641 t.val).envAt k g st.data) k st1 (.call "malloc" (c670 t.val).i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c670 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X670 σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X670 σ0 m0 T sc.lines a t) g d)
       (gC σ641 [(.rax, 60)] [] ((c641 t.val).envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hpb := hA.p.2

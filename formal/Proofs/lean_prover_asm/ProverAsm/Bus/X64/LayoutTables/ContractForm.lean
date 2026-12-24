@@ -16,7 +16,7 @@ namespace ProverAsm.Bus.X64.LayoutTables
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Layout.Verifier
-open ProverAsm.Statement.TranscriptTier (BlocksLive LiveSwap NotOwned stackRegion)
+open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 
 /-! ## `&str`s -/
 
@@ -54,37 +54,52 @@ def formAddStack (Sr : Nat) : Nat := Sr + 496
 section
 variable [Kraken.Labels]
 
-/-- `add(self, other)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`; RSI and RDX the forms
-`self` and `other` moved in, holding `f` and `g`, their trees `tf` and `tg`, whose blocks are live; the result, the
-two forms, the stack and the trees' blocks pairwise apart, the first three none of the runtime's and apart from
-its GOT slots; `E::ONE` and `clmul`'s and `E::square`'s constants (which `add_scaled`'s `weight * coefficient`
-reads), apart from the three forms. -/
+/-- `add(self, other)`'s precondition: `EntryOk`, RSP 8 past a multiple of 16 (`add_scaled` stores to its frame with
+`vmovaps`); RDI the 24 bytes of the result `Form`; RSI and RDX the forms `self` and `other` moved in, holding `f`
+and `g`, their trees `tf` and `tg`, whose blocks are live, `f` sorted (`FormRs.Sorted`, as `add_scaled` needs); the
+result, the two forms, the stack and the trees' blocks pairwise apart, the first three none of the runtime's and
+apart from its GOT slots; `E::ONE` and `clmul`'s and `E::square`'s constants (which `add_scaled`'s `weight *
+coefficient` reads), apart from the three forms and the trees' blocks (`add_scaled` writes `self`'s). -/
 def FormAddPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m : MachineData) :
     Prop :=
   let rs := [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)]
   let blocks := formBlocks tf ++ formBlocks tg
-  RtPre rt S σ m ∧ m.df = false ∧ FormAt m.dmem (reg m .rsi) f tf ∧ FormAt m.dmem (reg m .rdx) g tg ∧
+  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ FormAt m.dmem (reg m .rsi) f tf ∧ f.Sorted ∧
+    FormAt m.dmem (reg m .rdx) g tg ∧
     BlocksLive σ m.dmem blocks ∧ (∀ r ∈ rs, Mapped m.dmem r.1 r.2 ∧ GotApart r.1 r.2) ∧ NotOwned σ rs ∧
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: blocks) ∧
-    ConstsAt σ S rs [(oneLabel, eNew 1 0 0)] m ∧
-    ∀ ts ∈ [clmulRodata, squareRodata], Statement.TablesAt m S ts ∧ (∀ b ∈ rs, Statement.ApartTables b.1 b.2 ts) ∧
+    ConstsAt σ S (rs ++ blocks) [(oneLabel, eNew 1 0 0)] m ∧
+    ∀ ts ∈ [clmulRodata, squareRodata], Statement.TablesAt m S ts ∧
+      (∀ b ∈ rs ++ blocks, Statement.ApartTables b.1 b.2 ts) ∧
       ∀ t ∈ ts, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)
+
+/-- **A sum's height kept at `0`**: when the form `self` at `a` (in `d`) is a leaf (height `0`), or its root is null
+and `other` has terms, a result of at most `n ≤ 11` terms at `a'` (in `d'`) is a leaf. The null root, in the pinned
+assembly: `add_scaled`'s first insertion into it (`movq (%r14), %rcx; testq %rcx, %rcx; je .LBB1163_48`, or
+`je .LBB1163_49` for an empty monomial) allocates a leaf at `.LBB1163_49` (`movl $544, %edi; callq
+*malloc@GOTPCREL(%rip)`) and writes `self`'s root and its height word `0` (`movq %rax, (%r14); movq $0, 8(%r14)`);
+it returns at once only when `other`'s root or length is `0` (`testq %rax, %rax` … `jne .LBB1163_122`). Each
+later insertion goes into that leaf, which splits only at a twelfth key: at most eleven distinct monomials
+(`entryAdd` keeps each entry) keep it a leaf. -/
+def HeightKept (d d' : DataMem) (a a' : BitVec 64) (other : FormRs) (n : Nat) : Prop :=
+  HeightsAt d a 1 0 ∨ UsizeAt d a 0 ∧ other.terms ≠ [] → n ≤ 11 → HeightsAt d' a' 1 0
 
 /-- `add`'s postcondition: the runtime goes to some `σ'`, memory changes only in the three forms, the two trees'
 blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the result holds `f.add g`, its tree
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
-memory or the old trees, pairwise apart; a result of at most eleven terms from a leaf `self` a leaf (height `0`);
-the direction flag clear. -/
+memory or the old trees, pairwise apart; its height kept at `0` from `self`'s (`HeightKept`: `add` calls
+`add_scaled(self, other)` and copies `self` into the result, `movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after
+the call); the three forms not the runtime's; the direction flag clear. -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
   ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rsi) 24 p ∨
       InRange (reg m .rdx) 24 p ∨ InRegions gone p) m m' ∧
-    FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ LiveSwap σ σ' gone (formBlocks n) ∧
+    FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    (HeightsAt m.dmem (reg m .rsi) 1 0 → (f.add g).terms.length ≤ 11 → HeightsAt m'.dmem (reg m .rdi) 1 0) ∧
-    m'.df = false
+    HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧
+    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
 
 end
 
@@ -126,10 +141,10 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
 
 /-- `concat`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), the call's new
-live blocks; the direction flag clear. -/
+live blocks; the result not the runtime's; the direction flag clear. -/
 def ConcatFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧
-    NewBlocks S σ σ' m m' sh.blocks ∧ m'.df = false
+    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
 end
 
@@ -160,13 +175,16 @@ variable [Kraken.Labels]
 
 /-- `cols(columns, names)`'s precondition, `n` names: the stack; RDI the `8 · n` bytes of the result, off the
 stack; RSI the `n` names `ns` (`&str`s at `pn`), RDX and RCX the slice `columns` (`cs`, at `pc`), every name one of
-the columns (else `col_index` reads past them: `panic_bounds_check`); the result apart from what it reads. -/
+the columns (else `col_index` reads past them: `panic_bounds_check`); the result apart from what it reads; what it
+reads off the stack (`try_map`'s first directives, `pushq %rbp` to `pushq %rax`, write the 56 bytes below RSP
+before the first compare). -/
 def ColsPre (S : Nat) (cs ns : List String) (pc pn : List (BitVec 64)) (m : MachineData) : Prop :=
   let r := reg m .rdi
   StackOk m S ∧ StrsAt m.dmem (reg m .rsi) ns pn ∧ StrsAt m.dmem (reg m .rdx) cs pc ∧
     (reg m .rcx).toNat = cs.length ∧ (∀ x ∈ ns, x ∈ cs) ∧ Mapped m.dmem r (8 * ns.length) ∧
     OffStack m S r (8 * ns.length) ∧
-    ∀ q ∈ strsRegions (reg m .rsi) ns pn ++ strsRegions (reg m .rdx) cs pc, Apart q.1 q.2 r (8 * ns.length)
+    ∀ q ∈ strsRegions (reg m .rsi) ns pn ++ strsRegions (reg m .rdx) cs pc,
+      Apart q.1 q.2 r (8 * ns.length) ∧ OffStack m S q.1 q.2
 
 /-- `cols`' postcondition: the callee-saved registers kept; the result's words `cols columns names`; memory changed
 only in the result and on the scratch stack; the direction flag kept. -/
@@ -198,19 +216,22 @@ variable [Kraken.Labels]
 
 /-- `named(columns)`'s precondition: `RtPre`, the direction flag clear; RDI the 24 bytes of the result
 `Vec<String>`, neither the runtime's nor on the stack, apart from the GOT slots; RSI and RDX the slice of the names
-`cs` (`&str`s at `pc`), at most `2^63` bytes of headers, each name's bytes read-only and apart from the result. -/
+`cs` (`&str`s at `pc`), at least one (the code calls `malloc(24 · n)` with no test of `n` and tests its copy loop
+at the bottom, `incq %r14; cmpq %r14, 8(%rsp); jne .LBB1190_2`, so it copies a first name whatever `n`), at most
+`2^63` bytes of headers, each name's bytes read-only and apart from the result. -/
 def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : List (BitVec 64)) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ StrsAt m.dmem (reg m .rsi) cs pc ∧ (reg m .rdx).toNat = cs.length ∧
-    24 * cs.length < 2 ^ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
+    0 < cs.length ∧ 24 * cs.length < 2 ^ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ Regions σ m S [(reg m .rdi, 24)] ∧
     ReadOnly σ S (strsRegions (reg m .rsi) cs pc) [(reg m .rdi, 24)] m
 
 /-- `named`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<String>` holding `cs` (buffer `b`, each name's buffer `names[i]`), its blocks the call's
-new live blocks; the direction flag clear. -/
+new live blocks; the result not the runtime's; the direction flag clear. -/
 def NamedPost (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (m m' : MachineData) : Prop :=
   ∃ σ' b names, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ ColumnsAt m'.dmem (reg m .rdi) cs b names ∧
-    NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ m'.df = false
+    NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧
+    m'.df = false
 
 end
 

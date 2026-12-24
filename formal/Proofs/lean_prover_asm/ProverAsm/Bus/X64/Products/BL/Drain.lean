@@ -74,15 +74,15 @@ theorem known_usizeR [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitV
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A dispatch's cut's dirty ranges past the frame** (`IN_TASK`'s byte, region 24; the pool's,
 region 25 at ghost 69): `IN_TASK`'s byte or a `Pool` byte. -/
-theorem dirty_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {A : Cut2}
+theorem dirty_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
     (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
     (hA24 : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) {g : Nat → BitVec 64} (h69 : g 69 = pool)
-    (hgt : g taskG = sc.tbs 0 + dtpoff) {d : MachineData} {x : BitVec 64}
-    (hx : InLim (A.envAt k g d) A.dirty.tail x) : x = sc.tbs 0 + dtpoff ∨ InRange pool poolBytes x := by
+    (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) {d : MachineData} {x : BitVec 64}
+    (hx : InLim (A.envAt k g d) A.dirty.tail x) : x = sc.tbs 0 + addrOf inTaskDtpoffLabel ∨ InRange pool poolBytes x := by
   rw [hAd] at hx
   rcases ProverAsm.Transcript.X64Tier.inLim_cons hx with h | h
   · obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
@@ -97,7 +97,7 @@ theorem dirty_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 stack, none of the runtime's or the pool's, data memory, no argument's or worker's scratch's, and
 in none of the cut's dirty ranges past the frame (`hdt`): at the cut as at the entry
 (`At2.frame`). -/
-theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -131,7 +131,7 @@ theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     · exact hns (show scratchRet m0 S _ from Nat.lt_of_lt_of_le h (by omega))
     · exact hna (freed_regions h)
     · exact hnsc (blocks_regions h)
-    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1 h)
+    · exact hnp (ParkerW.poolMem hpre.2.2.2.1.2.1.pool h)
   · unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hmap
     cases hmap
@@ -139,15 +139,15 @@ theorem entry_keep (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **A byte of `next_level`'s vtable** (`nlVt`): off the entry's stack, none of the runtime's or
 the pool's, data memory, no argument's, worker's scratch's or `IN_TASK`'s (`Regions`, `RodataSafe`,
 `ScratchPre`). -/
-theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {i : Nat}
+theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {i : Nat}
     (hi : i < vtableCall + 8) :
     ¬scratchRet m0 S (nlVt.1 + BitVec.ofNat 64 i) ∧ ¬σ0.own (nlVt.1 + BitVec.ofNat 64 i) ∧
       (m0.dmem.get? (nlVt.1 + BitVec.ofNat 64 i)).isSome ∧ ¬PoolMem pool wp T m0.dmem (nlVt.1 + BitVec.ofNat 64 i) ∧
       ¬InRegions (a.regions m0) (nlVt.1 + BitVec.ofNat 64 i) ∧ ¬InRegions (sc.regions T) (nlVt.1 + BitVec.ofNat 64 i) ∧
-      nlVt.1 + BitVec.ofNat 64 i ≠ sc.tbs 0 + dtpoff := by
+      nlVt.1 + BitVec.ofNat 64 i ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel := by
   have hR : nlVt ∈ (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_cons_of_mem _ nlVt_mem
-  have hrs : nlVt ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+  have hrs : nlVt ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_right _ hR
   have hregs := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -155,7 +155,7 @@ theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
   have hsafe := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1 nlVt
     (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ nlVt_mem)))
   have hin : InRange nlVt.1 nlVt.2 (nlVt.1 + BitVec.ofNat 64 i) := inRange_add_self hi
-  have hap : ∀ r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex],
+  have hap : ∀ r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel],
       ¬InRange r.1 r.2 (nlVt.1 + BitVec.ofNat 64 i) := fun r hr hx =>
     not_both (hregs.1 r (List.mem_append_left _ hr)).1.1 hnw ((List.pairwise_append.mp hregs.2).2.2 r hr _ hR) hx hin
   have hs := pre_stack hpre
@@ -172,12 +172,12 @@ theorem nlVt_not (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 
 /-- **`next_level`'s vtable's `call` slot holds its trampoline** at a dispatch's cut (`VtablesAt` at
 the entry, `entry_keep`: its bytes in none of the cut's dirty ranges, `dirty_pool`). -/
-theorem nlVt_slot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem nlVt_slot (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
     (hA24 : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    (h69 : g 69 = pool) (hgt : g taskG = sc.tbs 0 + dtpoff) :
+    (h69 : g 69 = pool) (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) :
     VtableSlotAt st.data.dmem nlVt.1 vtableCall (Kraken.label! tramp5) := by
   obtain ⟨hw, hnw⟩ := hpre.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ nlVt_gkr)
   refine ⟨WordAt.of_agree hw fun i hi => ?_, hnw⟩
@@ -213,7 +213,7 @@ theorem OldRd.heapy {t : Nat}
     · exact .inl (.inr (taken_freed ⟨_, ht, hx⟩))
 
 /-- **A `Pool` byte is in no block `BL` reads** (`OldRd.heapy`, `pool_free`). -/
-theorem OldRd.not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Nat}
+theorem OldRd.not_pool (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Nat}
     {Pl : RtState → DataMem → Prop} {σ : RtState} {g : Nat → BitVec 64} {d : MachineData}
     (hB : RtBP rt S σ0 m0 T sc a t Pl σ g d) {P : Array LeanVM.Parameters.E} {level : Nat}
     (hbl : Built σ0 m0 T sc.lines a σ d P a.D level (g 44)) {b : BitVec 64 × Nat} (h : OldRd a t g d b)
@@ -224,12 +224,12 @@ theorem OldRd.not_pool (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
   · exact ho.2.2.1 ⟨r, List.mem_append_left _ hr, hxr⟩
 
 /-- `drain`'s call's writes past the stack: the counter (`Pool::counter`, 8 bytes at 128). -/
-theorem counter_inLim (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {A : Cut2}
+theorem counter_inLim (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
     (hA25 : A.rs[25]? = some (69, 640)) {g : Nat → BitVec 64} (h69 : g 69 = pool) {d : MachineData}
     {x : BitVec 64} (hx : InRange (pool + BitVec.ofNat 64 poolCounter) 8 x) :
     InLim (A.envAt k g d) [(o0, 128, 136)] x := by
   obtain ⟨h1, h2⟩ := sub_off (o := 128) (by decide) hx
-  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
   have e := ProverX64V3Clmul.Runtime.addr_of_sub' pool x
   have hx' : x.toNat = pool.toNat + (x - pool).toNat := by
     conv_lhs => rw [← e]
@@ -248,13 +248,13 @@ the blocks `BL` reads). The runtime keeps every block `BL` tracks and `next`'s, 
 worker's current lines (`hln`, `hln0`, as `c704_c723`'s); the dispatcher's `WORKER_ID` below `T`
 (`hw0`); `next`'s block ends below `2^64` (`hend`); the constants apart from the GOT slots
 (`hgot`). -/
-theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + drainFrame + 3200 ≤ S) (hpw : Apart pool poolBytes wp (workerBytes * T))
     (hpk : ParkerApart pool wp T m0.dmem) (hdr : DrainSpecRaceFree rt Sr cell sc.off)
     (hjob : NextLevelJobSpec rt Sr sc.off cell) (hgot : ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c782 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XP σ0 m0 T sc.lines a t pool) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c782 t.val).i (c782 t.val).S).getD [])
     (hstop : l.stop = .call "_RNvCsbEINLP2WzYj_8parallel5drain" 787) {st1 : MachineState}
@@ -270,7 +270,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       WordAt st1.data.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 q.toNat →
       ¬OldBlk σ0 T sc.lines a t.val g st1.data (lineBlock (q, 0))) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c787 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (X787 σ0 m0 T sc.lines a t pool) g d)
       (gC [] [] [] ((c782 t.val).envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hb := hA.p.1
@@ -279,7 +279,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hBs : Std (c787 t.val) := cB_std
   let env := (c782 t.val).envAt k g st.data
   have hlo := hb.loc
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   have hall := okPool t.val t.isLt
   simp only [Bool.and_eq_true] at hall
   have hok' := List.all_eq_true.mp hall.1.1.2 l hl
@@ -304,12 +304,12 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   /- the cut's facts at the call -/
   obtain ⟨σ, hB0, hxp0⟩ := hpb.rt
   have h69 : g 69 = pool := hxp0.2
-  have hpb1 : PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+  have hpb1 : PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
       (XP σ0 m0 T sc.lines a t pool) g st1.data :=
     hpb.frameF hpre hb1 (fun _ _ => rfl) hso1 hk1 (fun x h => .inl (hR1 x h))
       fun σ hB hy => ⟨PoolPub.write hpre hpw hpk hB.pool hk1 hso1 (fun x h => .inl (hR1 x h)),
         XP.frameF hpre hB hy (fun _ _ => rfl) hso1 hk1 (fun x h => .inl (hR1 x h))⟩
-  have hdirty : ∀ x, InLim env (c782 t.val).dirty.tail x → x = sc.tbs 0 + dtpoff ∨ InRange pool poolBytes x :=
+  have hdirty : ∀ x, InLim env (c782 t.val).dirty.tail x → x = sc.tbs 0 + addrOf inTaskDtpoffLabel ∨ InRange pool poolBytes x :=
     fun x h => dirty_pool hpre rfl rfl (fun g => R.cut3_task g) h69 hpb.task h
   /- the dispatch's view of the current level -/
   obtain ⟨cur, hlen, hst, hnok, hinv0, hheap⟩ := disp_view hpre hS hAs hA (fun σ h => h.1.xn)
@@ -461,7 +461,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     refine ⟨callee_stackOk hpre hSd hlo hr hk0, ?_,
       ProverX64V3Clmul.Runtime.TopologyAt.of_agree htop fun _ hi =>
         hstat _ (.inr (.inl (.inl (ProverAsm.Commit.X64.inRange_add _ hi)))),
-      hpre.2.2.2.1.2.1.2.2.2.1, hcnt, ⟨hd0, hdata, hvt, htasks, hslot⟩, hw, hwT, hm.df.trans hb.df⟩
+      hpre.2.2.2.1.2.1.pool.2.2.2.1, hcnt, ⟨hd0, hdata, hvt, htasks, hslot⟩, hw, hwT, hm.df.trans hb.df⟩
     rw [hr, toNat_sub_ofNat (by omega)]
     have := hl.1
     omega
@@ -477,7 +477,7 @@ theorem c782_c787 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (fun q hq => ?_)
     (Rc := fun x => RtFoot σ (Sr + drainFrame) st1.data x ∨ ((∃ i < T, InRange (lineBlock (L i)).1 (lineBlock (L i)).2 x) ∨
       InRange (g 60) (24 * (cur.length / 4)) x))
-    (Q' := PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) (X787 σ0 m0 T sc.lines a t pool))
+    (Q' := PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) (X787 σ0 m0 T sc.lines a t pool))
     fun st2 hq => ?_
   · have hBt : (24, 0, 1) ∈ (c787 t.val).dirty := List.mem_cons_of_mem _ (List.mem_cons_self ..)
     have hBd : (25, 0, 640) ∈ (c787 t.val).dirty := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))

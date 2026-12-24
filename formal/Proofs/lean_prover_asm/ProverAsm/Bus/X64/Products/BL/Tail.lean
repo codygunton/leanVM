@@ -72,11 +72,11 @@ def X992 (σ0 : RtState) (m0 : MachineData) (T : Nat) (lines : Nat → BitVec 64
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **`X723` across writes to the stack and off the heap** (`OffHeap`), under ghosts that keep its
 (`XN`'s, 85). -/
-theorem X723.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3}
+theorem X723.frameT (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3}
     {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
     (h : X723 σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ j = 85 ∨ (∃ t, j = E.blkG t) ∨
@@ -105,15 +105,15 @@ theorem X723.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 /-- **`c853 → c992`**, no tail (`rem0`): `layers[level + 2]`'s header (79, `a992`), a new region in
 `layers`' block (born: the block was handed out during the call, `R.fresh_born`); the only write
 `IN_TASK`'s byte; `X992`. -/
-theorem c853_c992 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c853_c992 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c853 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X723 σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c853 t.val).i (c853 t.val).S).getD [])
     (hstop : l.stop = .at 992) {st' : MachineState} (hm : Match ((c853 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c853 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c992 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c992 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X992 σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X992 σ0 m0 T sc.lines a t) g d)
       (gOf [(79, a992)] ((c853 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2

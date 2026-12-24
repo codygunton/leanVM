@@ -134,11 +134,11 @@ theorem loc_off {m0 : MachineData} {l : BitVec 64} (hl : LocOk m0 l) {o : Nat} (
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A word a standard cut knows in its local area** at `o`, with the value `x`: in place, not
 wrapping around, its bytes on the stack. -/
-theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {c : Cut2} (hcs : Std c) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H c P g st) (hb : Base m0 g st.data) {o : Nat} {v : Sym} {x : Nat}
@@ -169,7 +169,7 @@ theorem loc_word (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 /-- **`XN` across writes to the stack and off the heap but for the pool's** (`HeapFree`), from the
 cut's runtime facts (`RtBP`), under ghosts `g'` that keep its (44, 58, 60, 61, 62, 72, 84, the clones', the earlier trees'
 layers'). -/
-theorem XN.frameF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3}
+theorem XN.frameF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3}
     {Pl : RtState → DataMem → Prop} {σ : RtState}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtBP rt S σ0 m0 T sc a t.val Pl σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
@@ -212,7 +212,7 @@ theorem XN.frameF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     fun b hb => hnb.2.2.2.2 b (OldBlk.frameT hpre hB h.loop.built hs hR ((OldBlk.congr hgo).mp hb))⟩
 
 /-- **`XN` across writes to the stack and off the heap** (`OffHeap`, `XN.frameF`). -/
-theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3} {σ : RtState}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
@@ -223,7 +223,7 @@ theorem XN.frameT (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   h.frameF hpre hB hg hs hk fun x hx => (hR x hx).imp_right OffHeap.free
 
 /-- **`XN` across writes to the stack** (`XN.frameT`). -/
-theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3} {σ : RtState}
+theorem XN.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3} {σ : RtState}
     {g g' : Nat → BitVec 64} {d d' : MachineData} (hB : RtB rt S σ0 m0 T pool wp cell sc a t.val σ g d)
     (h : XN σ0 m0 T sc.lines a t σ g d)
     (hg : ∀ j, (j = 44 ∨ j = 58 ∨ j = 60 ∨ j = 61 ∨ j = 62 ∨ j = 72 ∨ j = 84 ∨ (∃ t, j = E.blkG t) ∨
@@ -261,7 +261,7 @@ theorem nxV_toNat [Kraken.Labels] (env : Env) (hn : (env.vars 62).toNat < 2 ^ 60
     omega
 
 /-- **The level's length** (ghost 62) is below `2^60`: its buffer's `24` bytes a scalar do not wrap. -/
-theorem XN.len60 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3}
+theorem XN.len60 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3}
     {σ : RtState} {g : Nat → BitVec 64} {d : MachineData} (h : XN σ0 m0 T sc.lines a t σ g d) :
     (g 62).toNat < 2 ^ 60 := by
   have hlvD : (g 58).toNat ≤ a.D := by have := h.loop.next; have := h.loop.le; omega
@@ -276,15 +276,15 @@ theorem XN.len60 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 
 /-- **`c678 → c704`**, the dispatch's branch (`|cur| > 8191`): the closure's environment written
 (`envW`), `next`'s length (ghost 85); `XD`. -/
-theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c678 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XN σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XN σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c678 t.val).i (c678 t.val).S).getD [])
     (hstop : l.stop = .at 704) {st' : MachineState} (hm : Match ((c678 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c678 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c704 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XD σ0 m0 T sc.lines a t) g d)
       (gOf (σOf [] (c678 t.val) (c704 t.val) l.S) ((c678 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -337,9 +337,9 @@ theorem c678_c704 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 
 /-- **A cut's dirty `IN_TASK` byte is no constant's** (`rodata_task`): its dirty ranges past the frame
 `IN_TASK`'s byte alone, its region 24. -/
-theorem task_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Cut2}
+theorem task_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Cut2}
     {g : Nat → BitVec 64} {d : MachineData} (hdt : c.dirty.tail = [(24, 0, 1)])
-    (htask : (c.regions g)[24]? = some (g taskG, 1)) (hgt : g taskG = sc.tbs 0 + dtpoff) :
+    (htask : (c.regions g)[24]? = some (g taskG, 1)) (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) :
     ∀ x, InLim (c.envAt k g d) c.dirty.tail x → ¬RodataBytes x := by
   intro x hx
   rw [hdt] at hx
@@ -359,11 +359,11 @@ view (`NextOk`) and the job's invariant (`NextInv`), its inputs the level's scal
 the destination's bytes memory a call may change at the entry or a block it may free. `hend`:
 `next`'s block ends below `2^64` (every live block does, user decision 5); `hdt`: the cut's dirty
 ranges past the frame miss the constants (`E.rodataIn`). -/
-theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem disp_view (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {c : Cut2} (hcs : Std c) {t : Fin 3} {Pl : RtState → DataMem → Prop}
     {X : RtState → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) c
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val Pl X g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val Pl X g d) g st)
     (hX : ∀ σ, X σ g st.data → XN σ0 m0 T sc.lines a t σ g st.data)
     (henv : ∀ w ∈ envW, w ∈ c.words) (hpos : 0 < (g 62).toNat / 4)
     (hend : (g 60).toNat + 24 * ((g 62).toNat / 4) < 2 ^ 64)

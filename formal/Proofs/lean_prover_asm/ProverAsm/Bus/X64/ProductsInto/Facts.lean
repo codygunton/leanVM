@@ -21,7 +21,8 @@ namespace ProverAsm.Bus.X64.ProductsInto
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 LeanVM.Prover
+open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64 LeanVM.Prover
+open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 
 set_option Elab.async false
 
@@ -285,7 +286,7 @@ theorem stack_facts (hpre : ProductsIntoPre S cur m0) :
 
 theorem rsp_sub_toNat (hpre : ProductsIntoPre S cur m0) {n : Nat} (hn : n ≤ S) :
     (rspOf m0 - BitVec.ofNat 64 n).toNat = (rspOf m0).toNat - n :=
-  ProverAsm.Commit.X64.toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)
+  toNat_sub_ofNat (by have := (stack_facts hpre).1; omega)
 
 theorem scratch_iff (hpre : ProductsIntoPre S cur m0) {a : BitVec 64} :
     scratch m0 S a ↔ (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat := by
@@ -420,7 +421,7 @@ theorem stackOk_below (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hk : 
     (h1 : (rspOf m0).toNat - S + n ≤ (rspOf d).toNat) (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) :
     StackOk d n := by
   have := stack_facts hpre
-  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+  have e : (rspOf d - BitVec.ofNat 64 n).toNat = (rspOf d).toNat - n := toNat_sub_ofNat (by omega)
   exact ⟨by omega, by omega, fun i hi => hk _
     (stack_mapped hpre (b := rspOf d - BitVec.ofNat 64 n) (n := n + 8) (by rw [e]; omega)
       (by rw [e]; omega) i hi)⟩
@@ -459,7 +460,7 @@ theorem ktbl_facts (hpre : ProductsIntoPre S cur m0) :
 theorem ktbl_parts (hpre : ProductsIntoPre S cur m0) :
     NoWrap ktblAddr 32 ∧ Apart ktblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Mapped m0.dmem ktblAddr 32 ∧ ktblAddr.toNat % 32 = 0 := by
-  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := ktbl_facts hpre
+  obtain ⟨⟨⟨hb, hal⟩, hm, hnw, hap⟩, -⟩ := ktbl_facts hpre
   simp only [kernelTable, List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
   exact ⟨hnw, hap, hm, by simpa [tableAlign, kernelTable, ktblAddr] using hal⟩
 
@@ -481,15 +482,15 @@ theorem ktbl_not_W (hpre : ProductsIntoPre S cur m0) {i : Nat} (hi : i < 32) :
 theorem ktbl_at (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S cur m0 d)
     (hk : Kept m0.dmem d.dmem) {Sk : Nat} (h1 : (rspOf m0).toNat - S + Sk ≤ (rspOf d).toNat)
     (h2 : (rspOf d).toNat + 8 ≤ (rspOf m0).toNat) : TableAt d Sk kernelTable := by
-  obtain ⟨⟨hb, -, hal⟩, -⟩ := ktbl_facts hpre
+  obtain ⟨⟨⟨hb, hal⟩, -⟩, -⟩ := ktbl_facts hpre
   obtain ⟨htn, hta, htm, -⟩ := ktbl_parts hpre
   have hsf := stack_facts hpre
   have hlen : (kernelTable.2).length = 32 := by simp [kernelTable, reduceNibbles]
-  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+  have e : (stackOf d Sk).toNat = (rspOf d).toNat - Sk := toNat_sub_ofNat (by omega)
   unfold NoWrap at htn
   unfold Apart at hta
   rw [rsp_sub_toNat hpre le_rfl] at hta
-  refine ⟨fun i hi => ?_, ⟨?_, ?_, ?_⟩, hal⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, ?_, ?_, ?_⟩
   · rw [hM _ (ktbl_not_W hpre (by rw [hlen] at hi; exact hi))]
     exact hb i hi
   · rw [hlen]; exact fun i hi => hk _ (htm i hi)
@@ -500,7 +501,7 @@ theorem ktbl_at (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S 
 theorem tbl_apart_out (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length / 4) :
     Apart tblAddr 32 (reg m0 .rdx) (24 * (cur.length / 4)) := by
   have htn : NoWrap tblAddr 32 := by
-    obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
+    obtain ⟨⟨-, -, hnw, -⟩, -⟩ := tbl_facts hpre
     simpa [reduceNibbles] using hnw
   have hnw := (pre_parts hpre).2.2.2.2.2.2.2.2.1.1
   unfold NoWrap at htn hnw
@@ -513,7 +514,7 @@ theorem tbl_apart_out (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length / 4
 theorem tbl_apart_in (hpre : ProductsIntoPre S cur m0) (h0 : 0 < cur.length) :
     Apart tblAddr 32 (reg m0 .rdi) (24 * cur.length) := by
   have htn : NoWrap tblAddr 32 := by
-    obtain ⟨⟨-, ⟨-, hnw, -⟩, -⟩, -⟩ := tbl_facts hpre
+    obtain ⟨⟨-, -, hnw, -⟩, -⟩ := tbl_facts hpre
     simpa [reduceNibbles] using hnw
   have hnw := (pre_parts hpre).2.2.2.2.2.2.2.1.1
   unfold NoWrap at htn hnw
@@ -556,7 +557,7 @@ theorem post_of (hpre : ProductsIntoPre S cur m0) {d : MachineData} (hM : Mem S 
 theorem tbl_parts (hpre : ProductsIntoPre S cur m0) :
     NoWrap tblAddr 32 ∧ Apart tblAddr 32 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) ∧
       Mapped m0.dmem tblAddr 32 ∧ tblAddr.toNat % 32 = 0 := by
-  obtain ⟨⟨hb, ⟨hm, hnw, hap⟩, hal⟩, -⟩ := tbl_facts hpre
+  obtain ⟨⟨⟨hb, hal⟩, hm, hnw, hap⟩, -⟩ := tbl_facts hpre
   simp only [List.length_append, reduceNibbles, List.length_cons, List.length_nil] at hm hnw hap
   exact ⟨hnw, hap, hm, by simpa [tableAlign] using hal⟩
 
@@ -702,7 +703,7 @@ theorem locOk_realign (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) :
   rw [h48] at ha
   have hl : (((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552) -
       BitVec.ofNat 64 3584).toNat = (rspOf m0).toNat - 48 - ((rspOf m0).toNat - 48) % 64 - 3584 := by
-    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [ha]; omega), ha]
+    rw [toNat_sub_ofNat (by rw [ha]; omega), ha]
   unfold LocOk
   rw [hl]
   omega
@@ -722,11 +723,11 @@ theorem below_loc (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {Sm : Nat}
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
   obtain ⟨-, -, hl3⟩ := id hl
   have hsf := stack_facts hpre
-  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   unfold scratch at h
   rw [hrsp] at h
   have e : (l - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = l.toNat - 8 - Sm := by
-    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [l8]; omega), l8]
+    rw [toNat_sub_ofNat (by rw [l8]; omega), l8]
   rw [inRange_iff (by rw [e]; omega), e] at h
   omega
 
@@ -885,7 +886,7 @@ theorem scratch_dirty (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : C
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48 := hf.base_eq
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
-  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+  have l8 : (g 20 - BitVec.ofNat 64 8).toNat = (g 20).toNat - 8 := toNat_sub_ofNat (by omega)
   refine inLim_of (fun q hq b sz hb => ?_) (fun q hq b sz hb => ?_) h
   · simp only [dirtyB, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> dsimp only at hb ⊢

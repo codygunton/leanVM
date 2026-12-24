@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 public import Elf.X64.Sym.Cfg.At
 public import NativeRustcProverX64.Transcript.Proof.ObserveInv
+public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Transcript.X64Tier.Grown
 
@@ -14,7 +15,8 @@ tier, by the cuts of `Elf.X64.Sym.Cfg`, share:
 
 - addresses: a byte of a region apart from another is outside it (`not_inRange_of_apart`), a range
   of a cut's region as `InLim` (`inLim_of_inRange_off`, `inLim_of_mem`, `inLim_cons`);
-- bytes kept where a run does not write (`BytesAt.keep`, `FsAt.keep`);
+- bytes kept where a run does not write (`BytesAt.keep`, `FsAt.keep`), and a `ProverState`, its
+  blocks still live (`ProverStateAt.keepL`);
 - the state's tag and count, as the environment loads them (`load_tag`, `load_count`);
 - the sponge: `observe` with four scalars waiting is `observe` of the `duplexed` sponge
   (`observed_duplexed`), and the state's bytes after the scalar and its tag are stored at lane
@@ -102,12 +104,6 @@ theorem apart_of_bytes {a b : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m) (
     rw [BitVec.toNat_sub, toNat_add_ofNat a _ (by omega)] at this
     omega
 
-/-- Bytes inside a range apart from `b` are apart from it. -/
-theorem Apart.sub {a a' b : BitVec 64} {n n' m : Nat} (h : Apart a n b m) (hin : a.toNat ≤ a'.toNat)
-    (hin' : a'.toNat + n' ≤ a.toNat + n) : Apart a' n' b m := by
-  unfold Apart at *
-  omega
-
 /-- The head of disjoint regions is apart from each of the others. -/
 theorem Disjoint.head_apart {a : Region} {rs : List Region} (h : Disjoint (a :: rs)) :
     ∀ r ∈ rs, Apart a.1 a.2 r.1 r.2 :=
@@ -138,12 +134,6 @@ theorem InRange.of_off {b p : BitVec 64} {o n m : Nat} (h : InRange (b + BitVec.
   rw [BitVec.toNat_sub]
   omega
 
-/-- A byte of a range is one of its offsets. -/
-theorem InRange.exists {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
-    ∃ i < n, p = b + BitVec.ofNat 64 i :=
-  ⟨(p - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
-    BitVec.sub_add_cancel]⟩
-
 /-- The byte at offset `j < n` of `n` bytes is one of them. -/
 theorem inRange_add (b : BitVec 64) {j n : Nat} (h : j < n) : InRange b n (b + BitVec.ofNat 64 j) := by
   show (b + BitVec.ofNat 64 j - b).toNat < n
@@ -158,11 +148,6 @@ theorem not_inRange_off {b : BitVec 64} {o n j m : Nat} (hnw : NoWrap b m) (hj :
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · omega
   rw [BitVec.toNat_sub, toNat_add_ofNat b j (by omega), toNat_add_ofNat b o (by omega)]
-  omega
-
-/-- Apart is symmetric. -/
-theorem Apart.symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
-  unfold Apart at *
   omega
 
 /-! ## Bytes kept -/
@@ -346,7 +331,7 @@ theorem ProverStateAt.keepF {σ σ' : ProverAsm.Runtime.RtState} {d d' : DataMem
     _ (by have := hoh.2.2.2; simp only [vecSize] at hj ⊢; omega)
 
 /-- **A `ProverState` across a step** that keeps the live blocks (`ProverStateAt.keepF`). -/
-theorem ProverStateAt.keep {σ σ' : ProverAsm.Runtime.RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+theorem ProverStateAt.keepL {σ σ' : ProverAsm.Runtime.RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
     {a : BitVec 64} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
     (hP : ProverStateAt σ d a sp proof openings h) (hl : ProverAsm.Runtime.KeepsLive σ σ') (hk : Kept d d')
     (hs : SameOutside d d' R) (hR : ∀ p, InRegions ((a, psSize) :: h.blocks) p → ¬R p) :
@@ -716,6 +701,73 @@ theorem OpenAt.live {c : PsCall} {σ : RtState} {d : DataMem} (h : OpenAt c σ d
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
     exact (h.2.2 i (hlen ▸ hi) hi).2.1 b hb
 
+/-- A `Vec<u8>`, its block still live. -/
+theorem BytesVecAt.relive {σ σ' : RtState} {d : DataMem} {a : BitVec 64} {hv : VecHdr}
+    {bytes : List UInt8} (h : BytesVecAt σ d a hv bytes) (hl : ∀ b ∈ hv.block 1, b ∈ σ'.live) :
+    BytesVecAt σ' d a hv bytes :=
+  ⟨h.1, fun b hb => ⟨hl b hb, (h.2.1 b hb).2⟩, h.2.2⟩
+
+/-- **A `ProverState` whose sponge's state changed**: a state of `s'` at `a`, memory unchanged
+outside the state's `stateSize` bytes and the `ProverState`'s blocks, these still live in the
+runtime's new state. -/
+theorem ProverStateAt.keep_fs {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+    {a : BitVec 64} {s s' : Sponge} {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap}
+    (hps : ProverStateAt σ d a s proof O h) (hfs' : FsAt d' a s') (hk : Kept d d')
+    (hs : SameOutside d d' R)
+    (hR : ∀ p, R p → ¬InRange (a + BitVec.ofNat 64 proofOff) (psSize - proofOff) p ∧
+      ¬InRegions h.blocks p)
+    (hl : ∀ b ∈ h.blocks, b ∈ σ'.live) : ProverStateAt σ' d' a s' proof O h := by
+  obtain ⟨-, hpf, ho, hob, hlen, hsl, hdj⟩ := hps
+  have hblk : ∀ {b : Region} {p}, b ∈ h.blocks → InRange b.1 b.2 p → ¬R p :=
+    fun hb hp hr => (hR _ hr).2 ⟨_, hb, hp⟩
+  have hVS : vecSize = 24 := rfl
+  have hPS : psSize = 288 := rfl
+  have hPO : proofOff = 240 := rfl
+  have hOO : openingsOff = 264 := rfl
+  have hoff : ∀ {i : Nat}, i < vecSize →
+      ¬R (a + BitVec.ofNat 64 openingsOff + BitVec.ofNat 64 i) := fun {i} hi hr => (hR _ hr).1 (by
+    rw [addr_add, show openingsOff + i = proofOff + (24 + i) by omega, ← addr_add]
+    exact inRange_add _ (by omega))
+  have hle := ho.2.2.2
+  refine ⟨hfs',
+    BytesVecAt.keep_proof (BytesVecAt.relive hpf fun b hb => hl b
+      (List.mem_append_left _ (List.mem_append_left _ hb))) hk hs fun p hr =>
+      ⟨fun hp => (hR _ hr).1 (InRange.mono hp (by omega)), fun b hb hp =>
+        hblk (List.mem_append_left _ (List.mem_append_left _ hb)) hp hr⟩,
+    VecHdrAt.keep ho hs fun i hi => hoff hi,
+    fun b hb => ⟨hl b (List.mem_append_left _ (List.mem_append_right _ hb)),
+      fun i hi => hk _ ((hob b hb).2.1 i hi), (hob b hb).2.2⟩, hlen, fun i hi hsi => ?_, hdj⟩
+  have hob' := VecHdr.block_of_lt (size := vecSize) (show i < h.openings.cap.toNat by omega)
+  have hsi' := hsl i hi hsi
+  have hsb : h.slots[i].block 1 ⊆ h.blocks := fun b hb =>
+    List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem _, hb⟩)
+  refine BytesVecAt.keep (BytesVecAt.relive hsi' fun b hb => hl b (hsb hb)) hk hs
+    (fun j hj hr => ?_) (fun j hj hr => ?_)
+  · rw [addr_add] at hr
+    refine hblk (b := (h.openings.ptr, vecSize * h.openings.cap.toNat))
+      (List.mem_append_left _
+        (List.mem_append_right _ (by rw [hob']; exact List.mem_singleton_self _)))
+      (inRange_add h.openings.ptr ?_) hr
+    rw [hVS] at hj ⊢
+    omega
+  · have hle' := hsi'.1.2.2.2
+    have hb := VecHdr.block_of_lt (size := 1) (show j < h.slots[i].cap.toNat by omega)
+    exact hblk (b := (h.slots[i].ptr, 1 * h.slots[i].cap.toNat))
+      (hsb (by rw [hb]; exact List.mem_singleton_self _))
+      (inRange_add h.slots[i].ptr (n := 1 * h.slots[i].cap.toNat) (by omega)) hr
+
+
+/-- **A `ProverState` where memory did not change**: outside its `psSize` bytes and its blocks,
+these still live in the runtime's new state. -/
+theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+    {a : BitVec 64} {s : Sponge} {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap}
+    (hps : ProverStateAt σ d a s proof O h) (hk : Kept d d') (hs : SameOutside d d' R)
+    (hR : ∀ p, R p → ¬InRange a psSize p ∧ ¬InRegions h.blocks p)
+    (hl : ∀ b ∈ h.blocks, b ∈ σ'.live) : ProverStateAt σ' d' a s proof O h := by
+  have hnw : NoWrap a psSize := hps.2.2.2.2.2.2.1 _ List.mem_cons_self
+  exact ProverStateAt.keep_fs hps (FsAt.keep hps.1 hs fun i hi hr => (hR _ hr).1 (inRange_add a (by
+    simp only [stateSize, psSize] at hi ⊢; omega))) hk hs
+    (fun p hr => ⟨fun hp => (hR _ hr).1 (InRange.of_off hp (by decide) hnw), (hR _ hr).2⟩) hl
 end
 
 end

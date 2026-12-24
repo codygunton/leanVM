@@ -16,7 +16,7 @@ namespace ProverAsm.Whir.X64.RecDrain
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
-open ProverAsm.Bus.X64.Coarsen (rsp_sub)
+
 
 set_option Elab.async false
 
@@ -181,7 +181,7 @@ theorem regs0_cases (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < 10) {b : Bi
     (h : (regs0 m0 P c)[i]? = some (b, n)) :
     (i = 0 ∧ b = rspOf m0 - BitVec.ofNat 64 112 ∧ n = 120) ∨
       (0 < i ∧ NoWrap b n ∧ ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j)) := by
-  obtain ⟨-, -, -, -, -, hcw, hinv, -, -, -, -, -, -, hwk⟩ := id hpre
+  obtain ⟨-, -, -, -, -, hcw, hinv, -, -, -, -, -, -, hwk, -⟩ := id hpre
   have henv := inv_env hinv
   have hmap := inv_mapped hinv hcw
   obtain ⟨hnwB, hsl⟩ := inv_slots hinv
@@ -263,7 +263,7 @@ theorem onFS_cases (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 
   · rw [hq0, region_get hpre hA hc hb (by decide)] at hbq
     simp only [regs0, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
     obtain ⟨rfl, rfl⟩ := hbq
-    rw [rsp_sub (by omega)] at h1 h2
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
     exact .inl ⟨by omega, by omega⟩
   · rw [hq9, region_get hpre hA hc hb (by decide)] at hbq
     simp only [regs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
@@ -303,7 +303,7 @@ theorem mine_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     rw [hq0, region_get hpre hA hc hb (by decide)] at hbq
     simp only [regs0, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
     obtain ⟨rfl, rfl⟩ := hbq
-    rw [rsp_sub (by omega)] at h1 h2
+    rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h1 h2
     exact ha.2.2 (frame_stack hpre hS (by omega) (by omega))
   · exact h
   · exact ha.not_out hpre h
@@ -321,18 +321,23 @@ theorem wr_of_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     obtain ⟨-, -, hm⟩ := this
     exact ⟨(hm j hj).1, (hm j hj).2.1⟩
 
-open ProverAsm.Bus.X64.Coarsen in
+open ProverAsm.Bus.X64 (RtAt) in
 /-- **The runtime across a leaf** that writes the frame and the slot only. -/
 theorem rtAt_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
     {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : OnFS lim = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
-  hrt.frame (hm.sameOutside_within hA.wf hw) fun _ ha ho => by
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun _ ha ho => by
     obtain ⟨h1, h2⟩ := wr_of_lim hpre hS hA hc hb hl ha
     rcases hrt.2.2 _ ho with h | h
     · exact h2 h
-    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h1; cases h1
+    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h1; cases h1)
+    fun l hl' i hi ha => by
+      rcases onFS_cases hpre hS hA hc hb hl ha with ⟨h1, h2⟩ | ⟨j, hj, he⟩
+      · exact got_apart hpre (.inr (frame_stack hpre hS h1 h2)) hl' hi rfl
+      · exact got_apart hpre (.inl (.inr (.inr (.inr (.inl
+          (by rw [he]; exact slot_inRange hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hj)))))) hl' hi rfl
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data) :
@@ -378,19 +383,19 @@ theorem apart_frame (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {b : BitVec 64
   refine Classical.byContradiction fun hap => ?_
   obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn (by decide) hap
   obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-  rw [rsp_sub (by omega)] at h3 h4
+  rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)] at h3 h4
   exact (hm i hi).2.2 (frame_stack hpre hS (by omega) (by omega))
 
 /-- **The environment's ranges are apart from the worker's slot.** -/
 theorem env_slot (hpre : Pre rt S P c σ0 m0) {r : BitVec 64 × Nat}
     (hr : r ∈ envRegions P.data P.v P.rc P.mc P.pv P.ev P.cell) :
     Apart r.1 r.2 (P.slot c.worker) 32 :=
-  slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2
+  slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     ((inv_env hpre.2.2.2.2.2.2.1) r hr).2
 
 /-- The table is apart from the worker's slot. -/
 theorem tab_slot (hpre : Pre rt S P c σ0 m0) : Apart tabA 16 (P.slot c.worker) 32 :=
-  slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2
+  slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
     (inv_tab hpre.2.2.2.2.2.2.1).2.2.2
 
 /-- **The regions every cut has, pairwise apart** but for two read-only ones (`1` to `8`). -/

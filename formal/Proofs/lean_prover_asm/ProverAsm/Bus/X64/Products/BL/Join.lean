@@ -48,22 +48,22 @@ theorem joinLim_ok : ∀ q ∈ joinLim, StackLim q = true ∨
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **To the join** (`c787`'s leaf at `c790`): no write; the cut's facts `Y` (giving `XP`) made
 `Y'` (`hY`). -/
-theorem c787_c790 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c787_c790 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {Y Y' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c787 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c787 t.val).i (c787 t.val).S).getD [])
     (hstop : l.stop = .at 790) {st' : MachineState} (hm : Match ((c787 t.val).envAt k g st.data) l.S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (c790 t.val).i))
     (hY : ∀ σr, Y σr g st.data → XP σ0 m0 T sc.lines a t pool σr g st'.data → Y' σr g st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c790 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y' g d)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y' g d)
       (gOf [] ((c787 t.val).envAt k g st.data)) st' := by
   have hall := okPool t.val t.isLt
   simp only [Bool.and_eq_true] at hall
@@ -83,12 +83,12 @@ theorem c787_c790 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 /-- **The join** (`c790`'s leaf at `c853`): `entry` closed, both locks' futex words and the payload's
 first word `0` (`wrote`); the pool ready again (`PoolMid.join`), the array as at the entry; the
 cut's facts `Y` (giving `XP`) made `Y'` (`hY`, given the writes' `HeapFree` frame). -/
-theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {Y Y' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c790 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c790 t.val).i (c790 t.val).S).getD [])
     (hstop : l.stop = .at 853) {st' : MachineState} (hm : Match ((c790 t.val).envAt k g st.data) l.S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (c853 t.val).i))
@@ -97,7 +97,7 @@ theorem c790_c853 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       Kept st.data.dmem st'.data.dmem → (∀ x, W x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x) →
       Y' σr g st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c853 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val Y' g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val Y' g d)
       (gOf [] ((c790 t.val).envAt k g st.data)) st' := by
   have hall := okPool t.val t.isLt
   simp only [Bool.and_eq_true] at hall
@@ -141,15 +141,15 @@ theorem ok723 : ∀ t < 3, ((run code jumpTargets stops (c723 t).i (c723 t).S).g
 
 /-- **The inline path to the end of the dispatch** (`c723`'s leaf at `c853`): no write, no ghost
 set; `X723` kept. -/
-theorem c723_c853 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c723_c853 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c723 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X723 σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c723 t.val).i (c723 t.val).S).getD [])
     (hstop : l.stop = .at 853) {st' : MachineState} (hm : Match ((c723 t.val).envAt k g st.data) l.S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (c853 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c853 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (X723 σ0 m0 T sc.lines a t) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (X723 σ0 m0 T sc.lines a t) g d)
       (gOf [] ((c723 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2

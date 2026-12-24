@@ -63,7 +63,7 @@ theorem baseRs_pos : ∀ p ∈ baseRs ++ constRs, 0 < p.2 := by
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A byte of the `Pool` or of the workers' array** (`PoolReady`'s bytes that are the pool's
 memory, `PoolMem`'s first two parts). -/
@@ -80,7 +80,7 @@ theorem PoolArr.foot {T : Nat} {x : BitVec 64} (h : PoolArr pool wp T x) : PoolF
 
 /-- **A constant's byte is not the pool's memory**: a table's (`RodataBytes`, `rodata_not`), or a
 static a dispatch reads (`SharedApart`). -/
-theorem const_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {c : Label × Nat}
+theorem const_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {c : Label × Nat}
     (hc : c ∈ consts) {i : Nat} (hi : i < c.2) : ¬PoolMem pool wp T m0.dmem (addrOf c.1 + BitVec.ofNat 64 i) := by
   have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   intro hm
@@ -93,7 +93,7 @@ theorem const_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex d
 
 /-- **A base region's byte is not the pool's memory** (`Std.byte`'s cases): the stack's, an
 argument's, a GOT slot's (`GotApart`) or a constant's (`SharedApart`). -/
-theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (h : scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
       (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) : ¬PoolMem pool wp T m0.dmem x := by
   intro hx
@@ -101,7 +101,7 @@ theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
   have hd : DispatchReads pool wp T cell m0.dmem x := .inl hx
   rcases h with h | ⟨r, hr, hxr⟩ | ⟨l, hl, h⟩ | ⟨c, hc, h⟩
   · exact (hsa.2.2.2 x hd).1 h
-  · have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+  · have hrs : r ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
         (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
       List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))
     exact (hsa.2.2.2 x hd).2.2.2 ⟨r, List.mem_append_right _ (List.mem_append_left _ hrs), hxr⟩
@@ -111,7 +111,7 @@ theorem base_not_poolMem (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dt
     exact const_not_poolMem hpre hc hi hx
 
 /-- **A base region's byte is not the pool's nor the array's** (`base_not_poolMem`). -/
-theorem base_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+theorem base_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (h : scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
       (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) : ¬PoolArr pool wp T x :=
   fun hx => base_not_poolMem hpre h hx.poolMem
@@ -119,7 +119,7 @@ theorem base_not_foot (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
 /-- **The pool's and the array's bytes are no outer memory**: none of the runtime's, off the stack,
 in no block the call may free nor entry line (`SharedApart`, `heap_not_pool`), no parker word
 (`hpk`). -/
-theorem foot_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 48 ≤ S)
+theorem foot_not_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 48 ≤ S)
     (hpk : ParkerApart pool wp T m0.dmem) {x : BitVec 64} (hx : PoolArr pool wp T x) : ¬Out σ0 S m0 T sc a x := by
   have hs := pre_stack hpre
   obtain ⟨hst, hown, -, hrs⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl hx.poolMem)
@@ -130,22 +130,22 @@ theorem foot_not_out (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   · exact R.heap_not_pool hpre (.inr h) hx.foot
   · obtain ⟨r, hr, hxr⟩ := blocks_regions h
     exact hrs ⟨r, List.mem_append_left _ hr, hxr⟩
-  · have := hpk.parker hpre.2.2.2.1.2.1 h
+  · have := hpk.parker hpre.2.2.2.1.2.1.pool h
     exact hx.elim this.1 this.2
 
 /-- **A dispatch's cut's last region** `B` (region `r`, its bytes `P`'s), new at the edge from `A`
 (`Fresh2`): data memory now (`hmap`), not wrapping (`hnw`), apart from `B`'s base regions (`A`'s,
 `hbase`), `IN_TASK`'s byte (`htk`) and the regions from 25 (`hmid`); no outer memory if not born
 (`hout`), outer memory or not data memory then if born (`hborn`). -/
-theorem last_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem last_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {P : BitVec 64 → Prop}
     (hbase : ∀ x, (scratchRet m0 S x ∨ InRegions (a.regions m0) x ∨ (∃ l ∈ gots, InRange (gotAddr l) 8 x) ∨
-      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) → ¬P x) (htk : ¬P (sc.tbs 0 + dtpoff))
+      (∃ c ∈ consts, InRange (addrOf c.1) c.2 x)) → ¬P x) (htk : ¬P (sc.tbs 0 + addrOf inTaskDtpoffLabel))
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     (hgg : ∀ j, BaseG j → g' j = g j) (htask : (B.regions g')[24]? = some (g' taskG, 1))
-    (hgt : g' taskG = sc.tbs 0 + dtpoff) {r : Nat} (hlen : B.rs.length = r + 1) {b : BitVec 64}
+    (hgt : g' taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) {r : Nat} (hlen : B.rs.length = r + 1) {b : BitVec 64}
     {n : Nat} (hp : (B.regions g')[r]? = some (b, n)) (hn : 0 < n) {d : MachineData}
     (hmap : Mapped d.dmem b n) (hnw : NoWrap b n) (hin : ∀ i < n, P (b + BitVec.ofNat 64 i))
     (hmid : ∀ r2 b2 n2, 25 ≤ r2 → r2 < r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2)
@@ -181,13 +181,13 @@ theorem last_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- **A region of the pool's bytes at a dispatch's cut** `B` (region `r ≥ 25`, the last, not born),
 new at the edge from `A` (`last_fresh`: `base_not_foot`, `task_off`, `foot_not_out`). -/
-theorem foot_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem foot_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpk : ParkerApart pool wp T m0.dmem)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     (hgg : ∀ j, BaseG j → g' j = g j) (htask : (B.regions g')[24]? = some (g' taskG, 1))
-    (hgt : g' taskG = sc.tbs 0 + dtpoff) {r : Nat} (hlen : B.rs.length = r + 1) {b : BitVec 64}
+    (hgt : g' taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) {r : Nat} (hlen : B.rs.length = r + 1) {b : BitVec 64}
     {n : Nat} (hp : (B.regions g')[r]? = some (b, n)) (hn : 0 < n) (hrb : r ∉ B.born) {d : MachineData}
     (hmap : Mapped d.dmem b n) (hnw : NoWrap b n) (hin : ∀ i < n, PoolArr pool wp T (b + BitVec.ofNat 64 i))
     (hmid : ∀ r2 b2 n2, 25 ≤ r2 → r2 < r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2) :
@@ -198,30 +198,30 @@ theorem foot_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- **The pool's region at a dispatch's cut** `B` (region 25, `pool`, not born; 26 regions), new at
 the edge from `A` (`foot_fresh`). -/
-theorem pool_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pool_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpk : ParkerApart pool wp T m0.dmem)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     (hgg : ∀ j, BaseG j → g' j = g j) (htask : (B.regions g')[24]? = some (g' taskG, 1))
-    (hgt : g' taskG = sc.tbs 0 + dtpoff) (hlen : B.rs.length = 26)
+    (hgt : g' taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) (hlen : B.rs.length = 26)
     (hp : (B.regions g')[25]? = some (pool, poolBytes)) (h25 : 25 ∉ B.born) {d : MachineData}
     (hmap : Mapped d.dmem pool poolBytes) : Fresh2 m0 d (Out σ0 S m0 T sc a) B g' 25 :=
   foot_fresh hpre hS hpk hAs hBs hA hgg htask hgt hlen hp (by decide) h25 hmap
-    hpre.2.2.2.1.2.1.2.2.2.1 (fun _ hi => .inl (inRange_add_self hi)) fun _ _ _ h1 h2 => absurd h2 (by omega)
+    hpre.2.2.2.1.2.1.pool.2.2.2.1 (fun _ hi => .inl (inRange_add_self hi)) fun _ _ _ h1 h2 => absurd h2 (by omega)
 
 /-- **`c704 → c748`**, the branch to the pool: ghost 69 `POOL`'s word, the pool (`PoolAt`); the
 pool's region new (`pool_fresh`); `IN_TASK`'s byte set (off the heap, `task_off`); `XP`. -/
-theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c704_c748 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c704 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XD σ0 m0 T sc.lines a t) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c704 t.val).i (c704 t.val).S).getD [])
     (hstop : l.stop = .at 748) {st' : MachineState} (hm : Match ((c704 t.val).envAt k g st.data) l.S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (c748 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XP σ0 m0 T sc.lines a t pool) g d)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XP σ0 m0 T sc.lines a t pool) g d)
       (gOf (σOf [] (c704 t.val) (c748 t.val) l.S) ((c704 t.val).envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2

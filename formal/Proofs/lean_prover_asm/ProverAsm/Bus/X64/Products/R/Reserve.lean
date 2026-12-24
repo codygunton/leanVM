@@ -67,18 +67,18 @@ theorem disjoint_insert {x : TranscriptTier.Region} {N rest : List TranscriptTie
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A standard cut's base regions and `IN_TASK`'s byte hold no byte of the heap of a call**:
 memory a call may change at the entry or a block it may free (the regions below 24 data memory at
 the entry, none of the runtime's and none of the outer memory's but the stack's, off the heap;
 `IN_TASK`'s byte, `task_not_heapy`). -/
-theorem heap_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem heap_apart (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {A : Cut2} (hAs : Std A) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} (htask : (A.regions g)[24]? = some (g taskG, 1))
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
-    (hgt : g taskG = sc.tbs 0 + dtpoff) {r : Nat} (hr : r < 25) {b : BitVec 64} {n : Nat}
+    (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) {r : Nat} (hr : r < 25) {b : BitVec 64} {n : Nat}
     (hbr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬(RtMem σ0 T sc.lines m0.dmem (b + BitVec.ofNat 64 i) ∨ InRegions (freedB a) (b + BitVec.ofNat 64 i)) := by
   intro hx
@@ -111,7 +111,7 @@ theorem heap_apart (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **A block live at the entry that the call may not take** (none of the blocks it may free, no
 entry line) holds no byte the runtime owned at the entry, that was not data memory then, or that the
 call may free (`ProductsArgs.freed`): those blocks are live at the entry too, and apart from it. -/
-theorem live0_not_freed (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem live0_not_freed (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     {b : BitVec 64 × Nat} (hb : b ∈ σ0.live) (hf : b ∉ freedB a) (hl : b ∉ sc.blocks T) {i : Nat} (hi : i < b.2) :
     ¬(σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) ∨
       a.freed T sc (b.1 + BitVec.ofNat 64 i)) := by
@@ -143,7 +143,7 @@ every byte none of the runtime's, off the stack, outside the proof's header and 
 memory (`hW`): its proof's bytes in the new block (`bytesVecAt_of_grown`), which the old one is or
 the call handed out (`Moved`), apart from the `ProverState` and its other blocks; those kept live
 (`LiveSwap`). -/
-theorem PsAt.grown (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem PsAt.grown (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     {σ σ' : RtState} {d1 d2 : MachineData} {sp : Sponge} {bytes : List UInt8} {pv pv' : TranscriptTier.VecHdr}
     (hP : TranscriptTier.ProverStateAt σ d1.dmem (reg m0 .rdx) sp (a.ps.proof ++ bytes) a.ps.openings
       { a.ps.heap with proof := pv })
@@ -344,7 +344,7 @@ theorem PsAt.grown (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **A lane store's call of `do_reserve_and_handle`** (`ln → rv`), with `c` scalars waiting: the
 root of tree `t` stored at lane `4 c` (`ln_stored`), the call (`ReserveSpec`) stops, or regrows the
 proof's block to at least 24 bytes more than its length and returns to `Rv` with `PV`. -/
-theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hres : TranscriptTier.ReserveSpec rt Sr)
     {A Rv : Cut2} (hAs : Std A) (hRs : Std Rv) (hA0 : A.rs[own 0]? = some (3, 288)) (hAl : A.rs.length = 26)
     (hAd : A.dirty.tail = [(24, 0, 1)]) (hAt : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) (hAb : A.born = [8, 9])
@@ -353,14 +353,14 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
     {t : Fin 3} {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) (.send (root a t) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell sc a (root a t) (.send (root a t) kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym Rv.i))
     (hst : StoredAt Sy (135 + 3 * t.val) c) (hw : writesWithin Sy lnLim = true)
     (hok : callOk2 [] [] [] A Rv 26 Sy lims reserveLim [] = true) (hcall : LnCall Sy) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Rv
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell sc a (root a t) kr sp bytes g d)
       (gC [] [] [] (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hb := hA.p.1
   obtain ⟨hpr, hla0, -, -, -⟩ := hA.p.2
@@ -486,7 +486,7 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
   refine Eventually.mono (pcallS hpre hS hAs hRs hA hm hpc (fun m hm' => hres σ pv m hm') hPc
     (σ := []) (res := []) (p := 26) (lim := lims) (clim := reserveLim) hok (by decide) (by decide) ?_
     (Rc := fun x => RtFoot σ Sr st1.data x ∨ InRegions (pv.block 1) x)
-    (Q' := PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a t) kr sp bytes) ?_) fun _ h => h
+    (Q' := PV rt S σ0 m0 T pool wp cell sc a (root a t) kr sp bytes) ?_) fun _ h => h
   · -- the leaf's and the callee's ranges
     intro q hq
     simp only [hAd, lims, reserveLim, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -682,17 +682,17 @@ theorem ln_rv (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 
 /-- **`ln0 → rv0`**: with `c` scalars waiting (`ln0`'s walk `wkLn0 c`), the root of tree 0 stored,
 `do_reserve_and_handle` stops or returns at `rv0` with room for its push. -/
-theorem ln0_rv0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem ln0_rv0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hres : TranscriptTier.ReserveSpec rt Sr)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln0
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) (.send (root a 0) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell sc a (root a 0) (.send (root a 0) kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln0.envAt k g st.data) (wkLn0 c).1 st1.data)
     (hpc : Stop.Ok (ln0.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym rv0.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv0
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 0) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell sc a (root a 0) kr sp bytes g d)
       (gC [] [] [] (ln0.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
   have hok := okLn0 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)
   ln_rv (t := 0) hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl
@@ -701,17 +701,17 @@ theorem ln0_rv0 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
 
 /-- **`ln2 → rv2`**: with `c` scalars waiting (`ln2`'s walk `wkLn2 c`), the root of tree 2 stored,
 `do_reserve_and_handle` stops or returns at `rv2` with room for its push. -/
-theorem ln2_rv2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem ln2_rv2 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hres : TranscriptTier.ReserveSpec rt Sr)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {h : Sponge}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) ln2
-      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) (.send (root a 2) kr) sp bytes h g d)
+      (fun g d => Base m0 g d ∧ PL rt S σ0 m0 T pool wp cell sc a (root a 2) (.send (root a 2) kr) sp bytes h g d)
       g st)
     {c : Nat} (hc : (g 144).toNat = c) (hm : Match (ln2.envAt k g st.data) (wkLn2 c).1 st1.data)
     (hpc : Stop.Ok (ln2.envAt k g st.data) k st1 (.call TranscriptTier.reserveSym rv2.i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) rv2
-      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell dtpoff sc a (root a 2) kr sp bytes g d)
+      (fun g d => Base m0 g d ∧ PV rt S σ0 m0 T pool wp cell sc a (root a 2) kr sp bytes g d)
       (gC [] [] [] (ln2.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 :=
   have hok := okLn2 c (by have := hA.p.2.2.2.2.1; have := hA.p.2.2.2.2.2; omega)
   ln_rv (t := 2) hpre hS hSr hres ln_std cut2_std rfl rfl rfl ln_task rfl rfl rfl cut3_task (by decide) rfl

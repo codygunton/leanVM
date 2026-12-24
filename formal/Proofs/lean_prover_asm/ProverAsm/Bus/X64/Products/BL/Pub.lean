@@ -49,12 +49,12 @@ def PBG (j : Nat) : Prop :=
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A `Pool` byte is off the heap but for the pool's** (`HeapFree`): `SharedApart` keeps it from
 the runtime, its GOT slots, the arguments, the round constants and the entry's lines; it is data
 memory (`PoolAt`). -/
-theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : InRange pool poolBytes x) : HeapFree σ0 m0 T sc a x := by
   have hd := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl (.inl hx))
   refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
@@ -70,12 +70,12 @@ theorem pool_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 
 /-- **A started worker's parker word is off the heap but for the pool's** (`HeapFree`,
 `parker_shared`): data memory (`PoolAt.parkerMapped`). -/
-theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {x : BitVec 64}
+theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {x : BitVec 64}
     (hx : ParkerW T m0.dmem x) : HeapFree σ0 m0 T sc a x := by
   have hd := parker_shared hpre hx
   refine ⟨hd.2.1, fun hu => ?_, fun ⟨r, hr, hxr⟩ => hd.2.2.2 ⟨r, ?_, hxr⟩, fun hb => ?_,
     fun l hl i hi e => hd.2.2.1 l hl i hi (by rw [e]; unfold InRange; simp)⟩
-  · have := hpre.2.2.2.1.2.1.2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem hpre.2.2.2.1.2.1 hx)
+  · have := hpre.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x (ParkerW.poolMem hpre.2.2.2.1.2.1.pool hx)
     unfold Unm at hu
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
@@ -86,7 +86,7 @@ theorem parker_free (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 
 /-- **`XP` across writes to the stack and off the heap but for the pool's** (`HeapFree`), under
 ghosts that keep its (`XPG`). -/
-theorem XP.frameF (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Fin 3}
+theorem XP.frameF (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Fin 3}
     {Pl : RtState → DataMem → Prop} {σ : RtState} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hB : RtBP rt S σ0 m0 T sc a t.val Pl σ g d) (h : XP σ0 m0 T sc.lines a t pool σ g d)
     (hg : ∀ j, XPG j → g' j = g j) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
@@ -119,7 +119,7 @@ theorem pool_dirty {A B : Cut2} (hA : A.rs[25]? = some (69, 640)) (hB : B.rs[25]
     by rw [hg]; simp only at h2 ⊢; omega⟩
 
 /-- **A byte of the pool's region** (25, `pool`) of a cut's environment: the `Pool`'s. -/
-theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {A : Cut2}
+theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut2}
     (hA : A.rs[25]? = some (69, 640)) {g : Nat → BitVec 64} (h69 : g 69 = pool) {d : MachineData}
     {lo hi : Nat} (hhi : hi ≤ 640) {x : BitVec 64} (h : InLim (A.envAt k g d) [(25, lo, hi)] x) :
     InRange pool poolBytes x ∧ lo ≤ (x - pool).toNat ∧ (x - pool).toNat < hi := by
@@ -128,7 +128,7 @@ theorem pool_inRange (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff
   change (A.regions g)[25]? = some (b, sz) at hrb
   rw [pool_region hA, h69] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+  have hnw : pool.toNat + 640 ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
   simp only at h1 h2
   have e : (x - pool).toNat = x.toNat - pool.toNat := by rw [BitVec.toNat_sub]; omega
   exact ⟨(inRange_iff hnw).mpr ⟨by omega, by show x.toNat < pool.toNat + 640; omega⟩, by omega, by omega⟩
@@ -139,7 +139,7 @@ without the pool, its only own dirty range `IN_TASK`'s byte (the `Pool`'s bytes 
 stack's or the `Pool`'s at offsets `X`; `Base` and `PBP` carried, the pool's state `Pl'` and the
 cut's facts `Y'` after the writes given by `hY` (which gets them as `PoolW`, off the workers' array,
 `SameOutside` and `Kept`); `B`'s new regions, aliases and bounds given. -/
-theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Nat}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
@@ -148,7 +148,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {X : Nat → Prop} {Pl Pl' : RtState → DataMem → Prop} {Y Y' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t Pl Y g d) g st) (h69 : g 69 = pool)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t Pl Y g d) g st) (h69 : g 69 = pool)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
@@ -168,7 +168,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       Kept st.data.dmem st'.data.dmem →
       Pl' σr st'.data.dmem ∧ Y' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t Pl' Y' g d)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t Pl' Y' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpb := hA.p.2
@@ -191,7 +191,7 @@ theorem pool_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
       obtain ⟨hin, hlo, hlt⟩ := pool_inRange hpre hA25 h69 hhi (k := k) (d := st.data)
         ⟨(25, lo, hi), List.mem_singleton_self _, b, sz, hrb, h1, h2⟩
       exact .inr (.inl ⟨hin, by unfold poolBytes; omega, hX _ hlo hlt⟩)
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   have hRF : ∀ x, InLim env lim x → scratchRet m0 S x ∨ HeapFree σ0 m0 T sc a x := fun x hx => by
     rcases hR x hx with h | h | h
     · exact .inl h
@@ -325,16 +325,16 @@ theorem dispC_noBounds {c : Cut2} (h : c.bounds.drop 17 = []) {g : Nat → BitVe
 /-- **The publication** (`c748`'s leaf at `c782`, at most one worker): `Pool::job`, the counter,
 `entry`, `exited` and the dispatch lock written (`pubLim`, `PubOff`); the pool between the
 publication and the join (`PoolMid.of_now`, `PoolMid.write`), the array kept; `XP`. -/
-theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c748_c782 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c748 t.val).i (c748 t.val).S).getD [])
     (hstop : l.stop = .at 782) {st' : MachineState} (hm : Match ((c748 t.val).envAt k g st.data) l.S st'.data)
     (hpc : st'.pc = Host.addrOf (k + (c782 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c782 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XP σ0 m0 T sc.lines a t pool) g d)
       (gOf [] ((c748 t.val).envAt k g st.data)) st' := by
   have hall := okPool t.val t.isLt

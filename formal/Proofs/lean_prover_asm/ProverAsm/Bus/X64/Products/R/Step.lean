@@ -151,11 +151,11 @@ theorem σHd2_keep [Kraken.Labels] {env : Env} {j : Nat} (h : j < 132 ∨ 134 < 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- A byte of a stack region (the frame, the local area, the return slot) of a standard cut
 carrying `Base` is in the entry's stack, so not in the heap. -/
-theorem stack_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem stack_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {B : Cut2} (hBs : Std B) {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) {d : MachineData} (hb : Base m0 g d)
     {r : Nat} (hr : r = 0 ∨ r = 8 ∨ r = 9) {b : BitVec 64} {n : Nat}
     (hrb : (B.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
@@ -197,9 +197,9 @@ theorem stack_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
 
 /-- `IN_TASK`'s byte is not in the heap: none of the runtime's, data memory, apart from the
 arguments. -/
-theorem task_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
-    ¬Heapy σ0 m0 T sc a (sc.tbs 0 + dtpoff) := by
-  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + dtpoff, 1)
+theorem task_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    ¬Heapy σ0 m0 T sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
+  have hreg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
   have hmap := (hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).1 0 (by decide)
   rw [BitVec.add_zero] at hmap
@@ -219,9 +219,9 @@ theorem task_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpo
 /-- **A new region in the heap** of a standard cut whose regions but its read-only ones are the
 stack's and `IN_TASK`'s byte (`hro`): a read-only, born region of data memory whose bytes were the
 memory a call may change at the entry (`RtMem`) or in a block the call may free, is `Fresh2`'s. -/
-theorem fresh_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem fresh_heap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {B : Cut2} (hBs : Std B) {g : Nat → BitVec 64} (hfx : Fixed m0 48 g) {d : MachineData} (hb : Base m0 g d)
-    (htask : (B.regions g)[24]? = some (g taskG, 1)) (hgt : g taskG = sc.tbs 0 + dtpoff)
+    (htask : (B.regions g)[24]? = some (g taskG, 1)) (hgt : g taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel)
     (hro : ∀ r2 < B.rs.length, r2 ∉ B.ro → r2 = 0 ∨ r2 = 8 ∨ r2 = 9 ∨ r2 = 24)
     {r : Nat} (hr : r ∈ B.ro) (hrb : r ∈ B.born) {b : BitVec 64} {n : Nat} (hn : 0 < n)
     (hm : Mapped d.dmem b n) (hnw : NoWrap b n)
@@ -272,14 +272,14 @@ theorem fresh_heap (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-! ## `rt → hd` -/
 
 /-- **`rt → hd`**: the root layers' `Vec`s, at `ptr_t + 24 D` in the layers' block. -/
-theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) Products.rt
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d) g st)
     (hm : Match (Products.rt.envAt k g st.data) wkRt.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + hd.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) hd
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d)
       (gOf σHd (Products.rt.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpr := hA.p.2
@@ -368,14 +368,14 @@ theorem rt_hd (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m
 
 /-- **`hd → hd2`**: the roots, the root layers' single entries, at the layers' pointers, in their
 blocks (handed out during the call, or a `Leaves`'). -/
-theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) hd
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d) g st)
     (hm : Match (hd.envAt k g st.data) wkHd.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + hd2.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) hd2
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ RootsAt a g d)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d ∧ RootsAt a g d)
       (gOf σHd2 (hd.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpr := hA.p.2
@@ -532,7 +532,7 @@ theorem hd_hd2 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
 /-- **An argument's region apart from a standard cut's base regions**: the stack's (none of the
 arguments'), the `Leaves` (`hL`), the GOT slots (`GotApart`), the constants (none of the
 arguments'). `A` the cut before, for the GOT slots' and the constants' bases. -/
-theorem arg_apart_base (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem arg_apart_base (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
@@ -605,14 +605,14 @@ theorem rootsσ_keep [Kraken.Labels] {env : Env} {j : Nat} (h : j < 135 ∨ 143 
 
 /-- **`hd2 → cp`**: the roots copied, their lanes at ghosts `135 + 3 t + j`; the `ProverState` (own
 region 0, at the entry's RDX). -/
-theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem hd2_cp (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) hd2
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ RootsAt a g d) g st)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d ∧ RootsAt a g d) g st)
     (hm : Match (hd2.envAt k g st.data) wkHd2.S4 st'.data) (hpc : st'.pc = Host.addrOf (k + cp.i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) cp
-      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held g d ∧ LaneVals a g)
+      (fun g d => Base m0 g d ∧ PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d ∧ LaneVals a g)
       (gOf rootsσ (hd2.envAt k g st.data)) st' := by
   have hb := hA.p.1
   have hpr := hA.p.2.1

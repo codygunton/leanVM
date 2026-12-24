@@ -44,11 +44,11 @@ abbrev PmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' 
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- **A byte of the local area is off a callee's stack** and return address, the callee entered from
 the local area's base `l`. -/
-theorem loc_not_callee (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem loc_not_callee (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hd : rspOf d = l - 8#64)
     {i : Nat} (hi : i < 3072) : ¬scratchRet d Sr (l + BitVec.ofNat 64 i) := by
   have hs := pre_stack hpre
@@ -82,13 +82,13 @@ theorem clim_loc {A : Cut2} (hAs : Std A) {g : Nat → BitVec 64} {d : MachineDa
 at offset `o` (RDI), in the leaf's call ranges `clim` (the local area's), `align` (RSI) a power of
 two from `8`: the bytes the call writes are `out`'s, which it does not give the runtime (`NoGift`);
 after it (`hpost`, from `PmPost`) `B`'s new regions, aliases and bounds and `X'`. -/
-theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpm : PosixMemalignSpec rt Sr) {A B : Cut2} (hAs : Std A)
     (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "posix_memalign" B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -119,7 +119,7 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hl := hb.loc
@@ -197,14 +197,14 @@ which it does not give the runtime (`NoGift`); the result's block, if any, is of
 (`handed_off`). `CoarsenPost`'s live blocks (`hlv`, `CoarsenLive`) a hypothesis until a-rlcd's
 5919da6e36 is merged; the precondition (`hPc`) and, after the call, `B`'s new regions, aliases and
 bounds and `X'` given. -/
-theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hco : ProverAsm.Contract.Bus.Balance.CoarsenSpec rt Sr)
     {A B : Cut2} (hAs : Std A)
     (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverAsm.Contract.Bus.Balance.coarsenLabel B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -240,7 +240,7 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         ∀ σ', RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hb := hA.p.1
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -291,13 +291,13 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 its destination in the leaf's call ranges `clim`, which are the stack's; `pcall` with the callee's
 scratch stack its footprint, `PQ` after it by `PQ.stack`. The leaf's writes the stack's (`lim`),
 `memcpy`'s precondition (`hPc`) and, after it, `B`'s new regions, aliases and bounds and `X'` given. -/
-theorem q_memcpy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_memcpy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sm : Nat} (hSm : Sm + 3200 ≤ S) (hmc : MemcpySpec Sm) {A B : Cut2} (hAs : Std A)
     (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -324,7 +324,7 @@ theorem q_memcpy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
       ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st2.data → X σr g st.data →
         X' σr (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   let env := A.envAt k g st.data
@@ -362,10 +362,10 @@ theorem q_memcpy (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 `mb`'s bytes. `mb` is live at `PQ`'s `σ`, memory a call may change, another entry than every block of
 the call's and than the proof's (`MovedApart`); the `ProverState` after the call given (`PsAt`, in
 `hcall`). -/
-theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {Sr : Nat}
+theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8} {held : Sponge}
     {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
-    {d1 d2 : MachineData} (h : PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d1)
+    {d1 d2 : MachineData} (h : PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d1)
     (hd : rspOf d1 = g 24 - 8#64) (hb : Base m0 g' d2) (hg : ∀ j, PQG j → g' j = g j)
     {σ : RtState} (hσ : PQRt rt S σ0 m0 T pool wp cell sc a bytes held X σ g d1) {mb : BitVec 64 × Nat}
     (hmb : mb ∈ σ.live) (hmb0 : 0 < mb.2)
@@ -376,7 +376,7 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
       (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, ¬scratchRet m0 S (b.1 + BitVec.ofNat 64 i)) ∧
       RtAtM rt σ0 m0 T sc.lines (freedB a) σ' d2 ∧ R.PsAt S σ0 m0 T sc a σ' (reg m0 .rdx) held bytes d2 ∧
       X' σ' g' d2) :
-    PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g' d2 := by
+    PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g' d2 := by
   have hl := h.base.loc
   obtain ⟨hrt, hlive, hlo, hpool, hcl, hpsAt, hly, -⟩ := hσ
   obtain ⟨σ', hpost, hkl, hnl, hrt', hps', hx'⟩ := hcall
@@ -488,13 +488,13 @@ theorem PQ.rtCallM (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **`malloc(n)` from a cut of `Q`** (`q_rtcall`): the call is given nothing; the block it hands out,
 if any, is off the stack (`handed_off`); after it (`hpost`, from `Allocated`) `B`'s new regions,
 aliases and bounds and `X'`. -/
-theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2} (hAs : Std A)
     (hBs : Std B) (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)}
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -523,7 +523,7 @@ theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -553,13 +553,13 @@ dispatches, the pool ready with `L` (`hPc`); after it (`hQc`) the blocks `PQ` re
 runtime may change and in the leaf's call ranges `clim` (the stack's, `hclimS`), `B`'s new regions,
 aliases and bounds and `X'`. The call's effect by `rt_callEffE` (the old lines memory a call may
 change, `RtMem.entry`), `PQ` after it by `PQ.dispatch`; the rest as `q_rtcallS`. -/
-theorem q_dispatchS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_dispatchS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
@@ -603,7 +603,7 @@ theorem q_dispatchS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   have hb := hA.p.1
   let env := A.envAt k g st.data
@@ -663,14 +663,14 @@ registers kept, memory changed only on the callee's stack, in memory the runtime
 the leaf's call ranges `clim`, each the stack's or a `Pool` byte at `Xo` (`hclimP`: `drain`'s
 counter), `B`'s new regions, aliases and bounds and `X'`. The call's effect by `rt_callEffE`, `PQM`
 after it by `PQM.dispatch`; the rest as `q_dispatchS`. -/
-theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) (hpw : Apart pool poolBytes wp (workerBytes * T)) {Xo : Nat → Prop}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQM Xo rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQM Xo rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
@@ -718,7 +718,7 @@ theorem q_drainS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQM Xo rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQM Xo rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   have hb := hA.p.1
   let env := A.envAt k g st.data

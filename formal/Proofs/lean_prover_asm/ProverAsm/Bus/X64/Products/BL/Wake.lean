@@ -63,11 +63,11 @@ theorem gOf_wake [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, W
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
-  {pool wp cell tlsIndex dtpoff : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
+  {pool wp cell : BitVec 64} {sc : Scratches} {a : ProductsArgs} {m0 : MachineData}
 
 /-- The workers' array's `24 T` bytes fit (`NoWrap`). -/
-theorem t24 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) : 24 * T < 2 ^ 64 := by
-  have := (ProverX64V3Clmul.Runtime.PoolAt.array hpre.2.2.2.1.2.1).2
+theorem t24 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : 24 * T < 2 ^ 64 := by
+  have := (ProverX64V3Clmul.Runtime.PoolAt.array hpre.2.2.2.1.2.1.pool).2
   unfold NoWrap workerBytes at this
   exact mul24_lt (by omega)
 
@@ -121,17 +121,17 @@ theorem σW_eval [Kraken.Labels] {env : Env} {kk : Nat} (h70 : env.vars 70 = wp)
 
 /-- **Worker `j`'s block** (region 26, 17 bytes at ghost 82, not born) of a cut `B` of the loop,
 new at the edge from `A` (`foot_fresh`): the array's bytes, apart from the `Pool` (`hpw`). -/
-theorem blk_fresh (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem blk_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2} (hAs : Std A) (hBs : Std B)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
     (hgg : ∀ j, BaseG j → g' j = g j) (htask : (B.regions g')[24]? = some (g' taskG, 1))
-    (hgt : g' taskG = sc.tbs 0 + dtpoff) (hlen : B.rs.length = 27) (h25 : B.rs[25]? = some (69, 640))
+    (hgt : g' taskG = sc.tbs 0 + addrOf inTaskDtpoffLabel) (hlen : B.rs.length = 27) (h25 : B.rs[25]? = some (69, 640))
     (h26 : B.rs[26]? = some (82, 17)) (hb26 : 26 ∉ B.born) (h69 : g' 69 = pool) {j : Nat} (hj : j < T)
     (h82 : g' 82 = wAddr wp j) {d : MachineData} (hk : Kept m0.dmem d.dmem) :
     Fresh2 m0 d (Out σ0 S m0 T sc a) B g' 26 := by
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   have hin : ∀ i < 17, InRange wp (workerBytes * T) (g' 82 + BitVec.ofNat 64 i) := fun i hi => by
     rw [h82]; exact wAddr_inRange hj (by omega)
   refine foot_fresh hpre hS hpk hAs hBs hA hgg htask hgt hlen (R.regions_some h26) (by decide) hb26
@@ -159,7 +159,7 @@ theorem alias_blk {B : Cut2} (h26 : B.rs[26]? = some (82, 17)) {g : Nat → BitV
 the publication and the join (`PoolPub` at `PubOff`): its writes the stack's or started workers'
 parker words; ghosts `XP`'s, `PBP`'s and the pool's kept; `B`'s new regions, aliases and bounds and
 the cut's facts after it (`hY`, from `XP` after the writes) given. -/
-theorem pub_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem pub_edge (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Fin 3}
     {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hA25 : A.rs[25]? = some (69, 640)) (hB25 : B.rs[25]? = some (69, 640))
@@ -169,7 +169,7 @@ theorem pub_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
@@ -183,7 +183,7 @@ theorem pub_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     (hY : ∀ σr, Y σr g st.data → XP σ0 m0 T sc.lines a t pool σr (gOf σ (A.envAt k g st.data)) st'.data →
       Y' σr (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y' g d)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y' g d)
       (gOf σ (A.envAt k g st.data)) st' := by
   obtain ⟨σ', -, hy⟩ := hA.p.2.rt
   exact pool_edge hpre hS hpw hpk hAs hBs hA25 hAd (.inl ⟨hB25, hBd⟩) hA24 hB24 (X := PubOff) hA (hYp _ _ _ hy).2 hm hpc
@@ -197,16 +197,16 @@ theorem pub_edge (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
 /-- **The publication to the wake loop** (`c748`'s leaf at `c1013`, more than one worker: `twoC`):
 the publication's writes as at `drain` (`c748_c782`), worker 1's turn (`σP`: the array off
 `Pool::workers`, the end off the count `T`, the offset `0`), its block new (`blk_fresh`). -/
-theorem c748_c1013 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c748_c1013 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c748 t.val)
-      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell dtpoff sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
+      (fun g d => Base m0 g d ∧ PB rt S σ0 m0 T pool wp cell sc a t.val (XP σ0 m0 T sc.lines a t pool) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c748 t.val).i (c748 t.val).S).getD [])
     (hstop : l.stop = .at 1013) {st' : MachineState} (hm : Match ((c748 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c748 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c1013 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c1013 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp (wAt wp)) g d)
       (gOf σP ((c748 t.val).envAt k g st.data)) st' := by
   have hall := okPool t.val t.isLt
@@ -283,13 +283,13 @@ theorem c748_c1013 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 /-- **To the next worker's turn** (`σW`, the end test `endC` false) from a cut `A` of the loop
 (`c1013`, `c1021`, `c1032`), the leaf's writes `lim` the stack's or parker words: its block new
 (`blk_fresh`). -/
-theorem wake_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem wake_next (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Fin 3}
     {A : Cut2} (hAs : Std A) (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
     (hA24 : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) {Q : Nat → (Nat → BitVec 64) → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp Q) g d) g st)
     {Sy : SState} {cs : List (SBool × Bool)} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hc : CondsOk (A.envAt k g st.data) cs) (hhd : cs.head? = some (endC, false))
@@ -297,7 +297,7 @@ theorem wake_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (hok : edgeOk2 σW A (c1013 t.val) 26 Sy lim = true)
     (hlim : ∀ q ∈ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x → ParkerW T m0.dmem x) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c1013 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp (wAt wp)) g d)
       (gOf σW (A.envAt k g st.data)) st' := by
   let env := A.envAt k g st.data
@@ -326,19 +326,19 @@ theorem wake_next (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
 
 /-- **To `drain`** (`c782`) from a cut `A` of the loop (no ghost set; the cut's `XP`), the leaf's
 writes `lim` the stack's or parker words. -/
-theorem wake_end (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem wake_end (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {t : Fin 3}
     {A : Cut2} (hAs : Std A) (hA25 : A.rs[25]? = some (69, 640)) (hAd : A.dirty.tail = [(24, 0, 1), (25, 0, 640)])
     (hA24 : ∀ g, (A.regions g)[24]? = some (g taskG, 1)) {Y : RtState → (Nat → BitVec 64) → MachineData → Prop}
     (hYp : ∀ σ g d, Y σ g d → XP σ0 m0 T sc.lines a t pool σ g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff) Y g d) g st)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + (c782 t.val).i)) {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 [] A (c782 t.val) 26 Sy lim = true)
     (hlim : ∀ q ∈ lim, StackLim q = true ∨ ∀ x, InLim (A.envAt k g st.data) [q] x → ParkerW T m0.dmem x) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c782 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XP σ0 m0 T sc.lines a t pool) g d)
       (gOf [] (A.envAt k g st.data)) st' :=
   pub_edge hpre hS hpw hpk hAs cB_std hA25 rfl hAd rfl hA24 (fun g => R.cut3_task g) hYp hA hm hpc hok rfl hlim
@@ -352,10 +352,10 @@ theorem wake_end (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     fun _ _ h => h
 
 /-- **A started worker's parker word** (`pAt`, ghost 83): its bytes `ParkerW`'s. -/
-theorem pAt.parker (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {g : Nat → BitVec 64}
+theorem pAt.parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {g : Nat → BitVec 64}
     {kk : Nat} (hkk : kk + 1 < T) (hp : pAt m0 wp kk g) {i : Nat} (hi : i < 4) :
     ParkerW T m0.dmem (g 83 + BitVec.ofNat 64 i) := by
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   have hin : InRange (parkerOf m0.dmem wp (kk + 1)) 4 (g 83 + BitVec.ofNat 64 i) := by
     rw [hp.2]; exact inRange_add_self hi
   refine ⟨kk + 1, hkk, ?_, ?_⟩
@@ -364,12 +364,12 @@ theorem pAt.parker (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
 
 /-- **`PoolPub` across writes to the stack and parker words** (`PoolMid.write`: none of
 `PoolReady`'s bytes; the array kept). -/
-theorem PoolPub.write (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0)
+theorem PoolPub.write (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {X : Nat → Prop}
     {σ : RtState} {d d' : DataMem} (h : PoolPub σ0 m0 T pool wp cell sc a X σ d) (hk : Kept d d')
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hR : ∀ x, W x → scratchRet m0 S x ∨ ParkerW T m0.dmem x) :
     PoolPub σ0 m0 T pool wp cell sc a X σ d' := by
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   have hW : PoolW X T pool wp cell sc W := fun q hq hf => by
     rcases hR q hq with h | hP
     · exact (PoolFoot.not_stack hpre h hf).elim
@@ -383,7 +383,7 @@ theorem PoolPub.write (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpof
 
 /-- **A parked worker's writes** (`c1021`'s parker word, region 26 at ghost 83): a started worker's
 (`ParkerW`). -/
-theorem parker_lim (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) {t : Nat}
+theorem parker_lim (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {t : Nat}
     {g : Nat → BitVec 64} {kk : Nat} (hkk : kk + 1 < T) (hp : pAt m0 wp kk g) {d : MachineData} {x : BitVec 64}
     (h : InLim ((c1021 t).envAt k g d) [(o0 + 1, 0, 4)] x) : ParkerW T m0.dmem x := by
   obtain ⟨q, hq, b, sz, hrb, h1, h2⟩ := h
@@ -397,10 +397,10 @@ theorem parker_lim (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
   exact hp.parker hpre hkk hi
 
 /-- **`IN_TASK`'s byte is no parker word** (`parker_shared`). -/
-theorem task_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) :
-    ¬ParkerW T m0.dmem (sc.tbs 0 + dtpoff) := fun hP => by
-  have hrs : (sc.tbs 0 + dtpoff, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + dtpoff, 1)] ++
-      ProverAsm.Statement.tlsIndexRegions [tlsIndex] ++
+theorem task_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    ¬ParkerW T m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) := fun hP => by
+  have hrs : (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
       (TranscriptTier.rcAddr, TranscriptTier.rcSize) :: vtableRegions (dispatchVtables gkrVtables) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
   exact (parker_shared hpre hP).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_left _ hrs),
@@ -409,17 +409,17 @@ theorem task_not_parker (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtp
 /-- **A started worker** (`c1013`'s leaf at `c1021`, its `Once` word `0`: `onceC` false): started at
 the entry (the array kept, `once_congr`), its parker word the entry's (`σK`, `parkerOf_congr`), new
 and born (`last_fresh`: a started worker's, outer memory, apart from the `Pool` by `hpk`). -/
-theorem c1013_c1021 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c1013_c1021 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem)
     (t : Fin 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c1013 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp (wAt wp)) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c1013 t.val).i (c1013 t.val).S).getD [])
     (hstop : l.stop = .at 1021) {st' : MachineState} (hm : Match ((c1013 t.val).envAt k g st.data) l.S st'.data)
     (hc : CondsOk ((c1013 t.val).envAt k g st.data) l.conds) (hpc : st'.pc = Host.addrOf (k + (c1021 t.val).i)) :
     At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c1021 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp (pAt m0 wp)) g d)
       (gOf σK ((c1013 t.val).envAt k g st.data)) st' := by
   have hall := okPool t.val t.isLt
@@ -433,7 +433,7 @@ theorem c1013_c1021 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   let env := (c1013 t.val).envAt k g st.data
   obtain ⟨σ, hB, hxp, h70, h71, kk, hkk, h81, h82⟩ := hA.p.2.rt
   have harr : ArrKept m0 wp T st.data.dmem := hB.pool.2
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   have hb26 : env.base 26 = wAddr wp (kk + 1) := by
     rw [Env.base_eq (R.regions_some (rfl : (c1013 t.val).rs[26]? = some (82, 17)))]; exact h82
   have hmw : ∀ i < 24, (st.data.dmem.get? (wAddr wp (kk + 1) + BitVec.ofNat 64 i)).isSome := fun i hi =>
@@ -506,18 +506,18 @@ theorem c1013_c1021 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
 /-- **The futex wake** (`c1021`'s call of `syscall(202, parker, 129, 1)`, its leaf's writes the
 return slot and the parker word): `FutexWakeSpec`, whose callee writes only its scratch stack
 (`NoEffectPost`); to `c1032` with no worker's block. -/
-theorem c1021_c1032 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
+theorem c1021_c1032 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
     (hpw : Apart pool poolBytes wp (workerBytes * T)) (hpk : ParkerApart pool wp T m0.dmem) {Sm : Nat} (hSm : Sm + 3200 ≤ S) (hfw : FutexWakeSpec Sm) (t : Fin 3) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c1021 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp (pAt m0 wp)) g d) g st)
     {l : Leaf} (hl : l ∈ (run code jumpTargets stops (c1021 t.val).i (c1021 t.val).S).getD [])
     (hstop : l.stop = .call "syscall" 1032) {st1 : MachineState}
     (hm : Match ((c1021 t.val).envAt k g st.data) l.S st1.data)
     (hpc : Stop.Ok ((c1021 t.val).envAt k g st.data) k st1 (.call "syscall" (c1032 t.val).i)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) (c1032 t.val)
-      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+      (fun g d => Base m0 g d ∧ PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp fun _ _ => True) g d)
       (gC [] [] [] ((c1021 t.val).envAt k g st.data) st2.data) st2) st1 := by
   have hall := okPool t.val t.isLt
@@ -530,7 +530,7 @@ theorem c1021_c1032 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
   obtain ⟨⟨⟨hok, hrsp⟩, hrdi⟩, hrdx⟩ := hok
   let env := (c1021 t.val).envAt k g st.data
   have hb := hA.p.1
-  have hpa := hpre.2.2.2.1.2.1
+  have hpa := hpre.2.2.2.1.2.1.pool
   obtain ⟨σ, -, hxp, h70, h71, kk, hkk, h81, hp⟩ := hA.p.2.rt
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call cB_std hm hrsp
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -580,7 +580,7 @@ theorem c1021_c1032 (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff 
     exact alias69 rfl _ _
   · have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb hdf1
     have hso2 : SameOutside st1.data.dmem st2.data.dmem (scratch st1.data Sm) := hsoS
-    have h1 : PBP rt S σ0 m0 T dtpoff sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
+    have h1 : PBP rt S σ0 m0 T sc a t.val (PoolPub σ0 m0 T pool wp cell sc a PubOff)
         (XWL σ0 m0 T sc.lines a t pool wp (pAt m0 wp)) g st1.data :=
       hA.p.2.frameF hpre hb1 (fun _ _ => rfl) hso hk1 hRF fun σr hB hy =>
         ⟨hB.pool.write hpre hpw hpk hk1 hso hR, XP.frameF hpre hB hy.1 (fun _ _ => rfl) hso hk1 hRF, hy.2⟩

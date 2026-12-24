@@ -15,6 +15,7 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
   witness never ends a thread);
 - `__tls_get_addr`: RAX is `tlsBase` plus the `tls_index`'s offset; its procedure linkage table
   entry `__tls_get_addr@PLT`, at its own address, jumps through its GOT slot;
+- `Once::call`: the word `0` returns; else the word set to `0` and a tail call of the closure;
 - `TOPOLOGY`'s setup: one performance worker, no efficiency worker, initialized;
 - the allocator, a bump allocator over runtime-owned memory: the bump word at `bumpAddr` holds the
   next free address `h`; a block of `n` bytes is `h + 16`, its size in the 8 bytes before it, and
@@ -306,23 +307,44 @@ free:
 
 /-! ## The thread pool -/
 
-/-- `POOL`'s setup: the pool at `poolArea`, its one worker's array right after it (`poolBytes`),
-the worker's `Once` word not `0` (its thread never started), both locks free, no panic pending;
-then `POOL` holds the pool, initialized. -/
+/-- `POOL`'s setup: aborts unless `TOPOLOGY` holds one performance worker and no efficiency
+worker and the heap has room for the pool (the bump word `h` at most `heapEnd - 704`); else it
+allocates as `malloc` does, from the bump word: the `Pool` (`poolBytes`) at `h + 16`, its size in
+the 8 bytes before it, and its one worker's array (`workerBytes`) at `h + 672`, its size at
+`h + 664`, the bump word moved to `h + 704`. The pool's fields: both locks free, no panic pending,
+the array and its length `1`, the worker's `Once` word not `0` (its thread never started); then
+`POOL` holds the pool, initialized. -/
 def pl : List Directive := ⸨prog|
 _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_:
+  movq $_RNvNtCsbEINLP2WzYj_8parallel8topology8TOPOLOGY, %rdx
+  movq (%rdx), %rsi
+  subq $1, %rsi
+  movq 8(%rdx), %rdi
+  orq %rdi, %rsi
+  movq $0x10000000, %rdx
+  movq (%rdx), %rax
+  movq $0x1ffffd40, %rdi
+  subq %rax, %rdi
+  shrq $63, %rdi
+  orq %rdi, %rsi
   movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
-  movq $0x9000, %rax ⸩
+  testq %rsi, %rsi
+  jne abort ⸩
 
 def pl1 : List Directive := ⸨prog|
-  movq $0, 536(%rax)
-  movq $0, 544(%rax)
+  movq $640, 8(%rax)
+  movq $24, 664(%rax)
   movq $0, 552(%rax)
-  leaq 640(%rax), %rdx
-  movq %rdx, 576(%rax)
-  movq $1, 584(%rax)
-  movl $1, 648(%rax)
-  movq %rax, (%rcx)
+  movq $0, 560(%rax)
+  movq $0, 568(%rax)
+  leaq 672(%rax), %rdi
+  movq %rdi, 592(%rax)
+  movq $1, 600(%rax)
+  movl $1, 680(%rax)
+  leaq 704(%rax), %rdi
+  movq %rdi, (%rdx)
+  leaq 16(%rax), %rdi
+  movq %rdi, (%rcx)
   movl $0, 8(%rcx) ⸩
 
 def plr : List Directive := ⸨prog|
@@ -357,17 +379,44 @@ def cxa : List Directive := ⸨prog|
 __cxa_thread_atexit_impl:
   retq ⸩
 
+/-! ## `Once::call` -/
+
+/-- `Once::call(once, data, vtable)`: the word `0` returns at once; else the word set to `0` and a
+tail call of the closure's `call_mut` (the vtable's word at `32`) with RDI the data. The closure
+returns to `Once::call`'s caller. (`jmpq *%rax` is `dr3`.) -/
+def oc0 : List Directive := ⸨prog|
+_RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call:
+  cmpl $0, (%rdi)
+  je libcw_oc_ret ⸩
+
+def oc1 : List Directive := ⸨prog|
+  movq 32(%rdx), %rax ⸩
+
+def oc2 : List Directive := ⸨prog|
+  movl $0, (%rdi)
+  movq %rsi, %rdi ⸩
+
+def oc4 : List Directive := ⸨prog|
+libcw_oc_ret:
+  retq ⸩
+
 /-- `__tls_get_addr`'s procedure linkage table entry, at a label of its own: a jump through the
 function's GOT slot. -/
 def tlsp : List Directive :=
   .label "__tls_get_addr@PLT" :: ⸨prog|
   jmpq *__tls_get_addr@GOTPCREL(%rip) ⸩
 
+/-- `abort`: a stop entry (`stopEntries`), never stepped. -/
+def ab : List Directive := ⸨prog|
+abort:
+  retq ⸩
+
 /-! ## The program -/
 
 /-- The blocks, in program order. -/
 def blocks : List (List Directive) :=
-  [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, dr3, dr4, cxa, tlsp]
+  [mm0, mm1, mm2, mm3, mm4, mm5, mm6, mm7, mm8, bc0, bc1, bc2, bc3, bc4, bc5, bc6, sysc, lg, tls, tlsr, topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0, re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, dr0, dr1, dr2, dr3, dr4, cxa,
+    oc0, oc1, oc2, dr3, oc4, tlsp, ab]
 
 /-- The witness's C library: every routine but `memcpy` and `memset`. -/
 def libc : List Directive := blocks.flatten
