@@ -61,13 +61,14 @@ theorem notFrame {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (ha : Apart c.lo (
 
 /-- **`sample_vec`'s precondition before the first call**: memory the entry's off the frame, RSP
 `2000` below the entry's (the call pushed its return address), `out` the segment's `Vec` in the
-frame (code offset `472`), the transcript at RSI, `n` below `2^59`; with the callees' `S` bytes of
-stack. -/
+frame (code offset `472`), the transcript at RSI, `n` below `2^58`; with the callees' `S` bytes of
+stack. `out`, in the frame, and the transcript hold no GOT slot byte: the entry's stack is off them
+(`GotOffStack`) and `ProvePre.gotApart`. -/
 theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
     (hs : SameOutside c.m0.dmem m.dmem (InFrame c))
     (hr : rspOf m = rspOf c.m0 - BitVec.ofNat 64 2000)
     (hdi : reg m .rdi = c.base + BitVec.ofNat 64 488) (hsi : reg m .rsi = reg c.m0 .rdx)
-    (hdx : (reg m .rdx).toNat < 2 ^ 59) (hdf : m.df = false) :
+    (hdx : (reg m .rdx).toNat < 2 ^ 58) (hdf : m.df = false) :
     SampleVecPre c.rt c.S c.σ c.sp c.pf c.os c.h m := by
   obtain ⟨hnwL, hstkL, -, hpwL⟩ := he.apartRest
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -79,8 +80,17 @@ theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
     rw [hr, BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm]
   have hb488 : (c.base + BitVec.ofNat 64 488).toNat = c.base.toNat + 488 :=
     toNat_add_ofNat _ _ (by omega)
-  refine ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := 2000) he.rt hr hk hs, hdf, ?_, ?_, hdx,
-    ?_, ?_⟩
+  have hgot : GotApart (c.base + BitVec.ofNat 64 488) 24 :=
+    ProverX64V3Clmul.Runtime.GotOffStack.gotApart he.rt.2.2.2.2.2 fun p hp ↦ by
+      obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
+      rw [add_add_ofNat]
+      exact he.frame_stack (by omega)
+  refine ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := 2000) he.rt hr hk hs, hdf, ?_, ?_, ?_, hdx,
+    by rw [hdi]; exact hgot, by rw [hsi]; exact he.gotApart.2, ?_, ?_⟩
+  · have := he.rsp16
+    rw [hr, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
+      BitVec.toNat_ofNat]
+    omega
   · rw [hsi]
     exact psAt_keep he.ps hk hs (fun p hp ↦
       ⟨fun hin ↦ hnotF _ (.tail _ (.head _)) p hin hp,
@@ -234,7 +244,7 @@ theorem seg_call (he : Entry c)
   let Rc : BitVec 64 → Prop := fun a ↦
     c.σ.own a ∨ InRange c.lo (c.S - 8) a ∨ (st1.data.dmem.get? a).isNone
   refine (At2.callS (Stp := AtStop) (B := c64) (P' := P64 c) (H' := NoH) hA hm hpc
-    (hsv c.σ c.sp c.pf c.os c.h) hpre rfl (σ := []) (res := []) (resM := segRes) (p := 8)
+    (hsv c.σ c.sp c.pf c.os c.h).orStop hpre rfl (σ := []) (res := []) (resM := segRes) (p := 8)
     (lim := lim0) (clim := segClim) (cp := []) (Rc := Rc) hok fun st2 hpost ↦ ?_).mono
     fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
   obtain ⟨σ', hrp, hdf2, hno, hps2, hvec, cap, ptr, hcapW, hptrW, hlive⟩ := hpost
