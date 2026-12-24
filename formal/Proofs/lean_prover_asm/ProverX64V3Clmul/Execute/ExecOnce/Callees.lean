@@ -33,9 +33,10 @@ other module states:
   reaches `raw_vec::handle_error`; its slice index check (`slice_index_fail`) is dead.
 
 `StrRehashSpec` is the contract of the `FastMap<&str, u32>`'s `reserve_rehash` copy
-(`ProverX64V3Clmul.Execute.ExecuteFoldClosure0`), `HashTable.RehashSpecFor` for 24-byte entries
-hashed by `Fold` over the name's bytes (`strFoldHash`); `Plan::new::{closure#0}`'s proof takes it as
-a hypothesis.
+(`ProverX64V3Clmul.Execute.ExecuteFoldClosure0`): `HashTable.RehashSpecFor`'s pre and post for
+24-byte entries hashed by `Fold` over the name's bytes (`strFoldHash`), its only stops allocation
+failures (`Shim.SpecOrAlloc`, as the closure's own contract); `Plan::new::{closure#0}`'s proof takes
+it as a hypothesis.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -89,10 +90,13 @@ def strRehashLabel : Label := ProverX64V3Clmul.Execute.ExecuteFoldClosure0.entry
 def strPools : List (Label × List UInt8) := [(".LCPI273_0", List.replicate 16 HashTable.ctrlDeleted)]
 
 /-- **The names' `reserve_rehash` contract**: one more entry, for the 24-byte entries of
-`(&str, u32)` hashed by `Fold` over the name's bytes. -/
+`(&str, u32)` hashed by `Fold` over the name's bytes; `HashTable.RehashSpecFor` with an allocation
+failure's entry its only stop. -/
 def StrRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  HashTable.RehashSpecFor (K := String) (V := Nat) strRehashLabel 24 1 strEntryAt strFoldHash
-    strPools (fun _ ↦ True) rt S
+  ∀ σ ctrl (t : HashTable.RawTable String Nat) mp, ProverX64V3Clmul.Shim.SpecOrAlloc
+    (Kraken.label! strRehashLabel)
+    (HashTable.TablePre 24 strEntryAt strFoldHash strPools (fun _ ↦ True) rt S σ ctrl t mp)
+    (HashTable.TablePost 24 strEntryAt strFoldHash 1 rt S σ ctrl t mp)
 
 /-! ## `Plan::new::{closure#0}` -/
 
