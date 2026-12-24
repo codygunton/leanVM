@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.MidState
+import all ProverX64V3Clmul.KeccakGkr.Prove.WalksMidP
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Seg
 public import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksMidP
@@ -68,7 +69,7 @@ public section
 /-- **The stored words**: at `w1669`'s leaf, the sum's limbs. -/
 theorem w1669_val : ∀ S ∈ [w1669.S0],
     wOf S 0 1552 = valC 0 (.var 64) ∧ wOf S 0 1560 = valC 1 (.var 65) ∧ wOf S 0 1568 = valC2 := by
-  heavy_decide
+  decide +kernel
 
 end
 

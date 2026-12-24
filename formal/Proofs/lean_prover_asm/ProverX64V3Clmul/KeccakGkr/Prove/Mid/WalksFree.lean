@@ -80,79 +80,79 @@ capacity and length (`87`, `89`). -/
 theorem σ1165_eq : σ1165a = [(122, .bin .add .W64 (.var 108) (.lit 32)), (123, .var 102),
       (124, .var 108)] ∧
     σ1165c = [(122, .bin .add .W64 (.lit 56) (.var 122)), (123, .bin .sub .W64 (.var 123) (.lit 1)),
-      (124, .bin .add .W64 (.lit 56) (.var 124))] := by heavy_decide
+      (124, .bin .add .W64 (.lit 56) (.var 124))] := by decide +kernel
 
-theorem e1178a : edgeOkF 18 [] c1153 c1178 8 w1153.S0 lim0 = true := by heavy_decide
-theorem e1178a_cov : (c1153.dirty ++ lim0).all (covered [] [] c1153 c1178) = true := by heavy_decide
-theorem e1165a : edgeOkF 18 σ1165a c1153 c1165 8 w1153.S1 lim0 = true := by heavy_decide
+theorem e1178a : edgeOkF 18 [] c1153 c1178 8 w1153.S0 lim0 = true := by decide +kernel
+theorem e1178a_cov : (c1153.dirty ++ lim0).all (covered [] [] c1153 c1178) = true := by decide +kernel
+theorem e1165a : edgeOkF 18 σ1165a c1153 c1165 8 w1153.S1 lim0 = true := by decide +kernel
 theorem e1165a_cov : (c1153.dirty ++ lim0).all (covered σ1165a [] c1153 c1165) = true := by
-  heavy_decide
-theorem e1171 : callOk2 [] [] [] c1165 c1171 9 w1165.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1171 : callOk2 [] [] [] c1165 c1171 9 w1165.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1171_cov : (c1165.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1165 c1171) = true := by
-  heavy_decide
-theorem e1177 : callOk2 [] [] [] c1171 c1177 9 w1171.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1177 : callOk2 [] [] [] c1171 c1177 9 w1171.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1177_cov : (c1171.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1171 c1177) = true := by
-  heavy_decide
-theorem e1165c : edgeOkF 18 σ1165c c1177 c1165 8 w1177.S0 lim0 = true := by heavy_decide
+  decide +kernel
+theorem e1165c : edgeOkF 18 σ1165c c1177 c1165 8 w1177.S0 lim0 = true := by decide +kernel
 theorem e1165c_cov : (c1177.dirty ++ lim0).all (covered σ1165c [] c1177 c1165) = true := by
-  heavy_decide
-theorem e1178c : edgeOkF 18 [] c1177 c1178 8 w1177.S0 lim0 = true := by heavy_decide
-theorem e1178c_cov : (c1177.dirty ++ lim0).all (covered [] [] c1177 c1178) = true := by heavy_decide
-theorem e1184a : edgeOkF 18 [] c1178 c1184 8 w1178.S0 lim0 = true := by heavy_decide
-theorem e1184a_cov : (c1178.dirty ++ lim0).all (covered [] [] c1178 c1184) = true := by heavy_decide
-theorem e1184b : callOk2 [] [] [] c1178 c1184 8 w1178.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1178c : edgeOkF 18 [] c1177 c1178 8 w1177.S0 lim0 = true := by decide +kernel
+theorem e1178c_cov : (c1177.dirty ++ lim0).all (covered [] [] c1177 c1178) = true := by decide +kernel
+theorem e1184a : edgeOkF 18 [] c1178 c1184 8 w1178.S0 lim0 = true := by decide +kernel
+theorem e1184a_cov : (c1178.dirty ++ lim0).all (covered [] [] c1178 c1184) = true := by decide +kernel
+theorem e1184b : callOk2 [] [] [] c1178 c1184 8 w1178.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1184b_cov : (c1178.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1178 c1184) = true := by
-  heavy_decide
-theorem e1191a : edgeOkF 18 [] c1184 c1191 8 w1184.S0 lim0 = true := by heavy_decide
-theorem e1191a_cov : (c1184.dirty ++ lim0).all (covered [] [] c1184 c1191) = true := by heavy_decide
-theorem e1191b : callOk2 [] [] [] c1184 c1191 8 w1184.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1191a : edgeOkF 18 [] c1184 c1191 8 w1184.S0 lim0 = true := by decide +kernel
+theorem e1191a_cov : (c1184.dirty ++ lim0).all (covered [] [] c1184 c1191) = true := by decide +kernel
+theorem e1191b : callOk2 [] [] [] c1184 c1191 8 w1184.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1191b_cov : (c1184.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1184 c1191) = true := by
-  heavy_decide
-theorem e1197a : edgeOkF 18 [] c1191 c1197 8 w1191.S0 lim0 = true := by heavy_decide
-theorem e1197a_cov : (c1191.dirty ++ lim0).all (covered [] [] c1191 c1197) = true := by heavy_decide
-theorem e1197b : callOk2 [] [] [] c1191 c1197 8 w1191.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1197a : edgeOkF 18 [] c1191 c1197 8 w1191.S0 lim0 = true := by decide +kernel
+theorem e1197a_cov : (c1191.dirty ++ lim0).all (covered [] [] c1191 c1197) = true := by decide +kernel
+theorem e1197b : callOk2 [] [] [] c1191 c1197 8 w1191.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1197b_cov : (c1191.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1191 c1197) = true := by
-  heavy_decide
-theorem e1203a : edgeOkF 18 [] c1197 c1203 8 w1197.S0 lim0 = true := by heavy_decide
-theorem e1203a_cov : (c1197.dirty ++ lim0).all (covered [] [] c1197 c1203) = true := by heavy_decide
-theorem e1203b : callOk2 [] [] [] c1197 c1203 8 w1197.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1203a : edgeOkF 18 [] c1197 c1203 8 w1197.S0 lim0 = true := by decide +kernel
+theorem e1203a_cov : (c1197.dirty ++ lim0).all (covered [] [] c1197 c1203) = true := by decide +kernel
+theorem e1203b : callOk2 [] [] [] c1197 c1203 8 w1197.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1203b_cov : (c1197.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1197 c1203) = true := by
-  heavy_decide
+  decide +kernel
 theorem e1215 : callOk2 [] [(.rax, 88)] [] c1203 c1215 8 w1203.S1 lim0 [cstk] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e1215_cov :
     (c1203.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 88)] []) c1203 c1215) = true := by
-  heavy_decide
-theorem e1222 : callOk2 [] [] [] c1215 c1222 8 w1215.S1 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e1222 : callOk2 [] [] [] c1215 c1222 8 w1215.S1 lim0 [cstk] [] = true := by decide +kernel
 theorem e1222_cov : (c1215.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c1215 c1222) = true := by
-  heavy_decide
-theorem e1239 : edgeOkF 18 σ1239 c1222 c1239 8 w1222.S0 lim0 = true := by heavy_decide
+  decide +kernel
+theorem e1239 : edgeOkF 18 σ1239 c1222 c1239 8 w1222.S0 lim0 = true := by decide +kernel
 theorem e1239_cov : (c1222.dirty ++ lim0).all (covered σ1239 [] c1222 c1239) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The leaves' writes in the frame, RSP and the calls' arguments. -/
 theorem ww1153 : writesWithin w1153.S0 lim0 = true ∧ writesWithin w1153.S1 lim0 = true := by
-  heavy_decide
+  decide +kernel
 theorem ww1165 : writesWithin w1165.S0 lim0 = true ∧ writesWithin w1165.S1 lim0 = true ∧
-    w1165.S1.reg .rsp = some (.ptr 0 8) ∧ w1165.S1.reg .rdi = some (.load 8 8 8) := by heavy_decide
+    w1165.S1.reg .rsp = some (.ptr 0 8) ∧ w1165.S1.reg .rdi = some (.load 8 8 8) := by decide +kernel
 theorem ww1171 : writesWithin w1171.S0 lim0 = true ∧ writesWithin w1171.S1 lim0 = true ∧ w1171.S1.reg .rsp = some (.ptr 0 8) ∧
-    w1171.S1.reg .rdi = some (.load 8 32 8) := by heavy_decide
-theorem ww1177 : writesWithin w1177.S0 lim0 = true := by heavy_decide
+    w1171.S1.reg .rdi = some (.load 8 32 8) := by decide +kernel
+theorem ww1177 : writesWithin w1177.S0 lim0 = true := by decide +kernel
 theorem ww1178 : writesWithin w1178.S0 lim0 = true ∧ writesWithin w1178.S1 lim0 = true ∧
-    w1178.S1.reg .rsp = some (.ptr 0 8) ∧ w1178.S1.reg .rdi = some (.var 108) := by heavy_decide
+    w1178.S1.reg .rsp = some (.ptr 0 8) ∧ w1178.S1.reg .rdi = some (.var 108) := by decide +kernel
 theorem ww1184 : writesWithin w1184.S0 lim0 = true ∧ writesWithin w1184.S1 lim0 = true ∧
-    w1184.S1.reg .rsp = some (.ptr 0 8) ∧ w1184.S1.reg .rdi = some (.var 103) := by heavy_decide
+    w1184.S1.reg .rsp = some (.ptr 0 8) ∧ w1184.S1.reg .rdi = some (.var 103) := by decide +kernel
 theorem ww1191 : writesWithin w1191.S0 lim0 = true ∧ writesWithin w1191.S1 lim0 = true ∧
-    w1191.S1.reg .rsp = some (.ptr 0 8) ∧ w1191.S1.reg .rdi = some (.var 105) := by heavy_decide
+    w1191.S1.reg .rsp = some (.ptr 0 8) ∧ w1191.S1.reg .rdi = some (.var 105) := by decide +kernel
 theorem ww1197 : writesWithin w1197.S0 lim0 = true ∧ writesWithin w1197.S1 lim0 = true ∧
-    w1197.S1.reg .rsp = some (.ptr 0 8) ∧ w1197.S1.reg .rdi = some (.var 101) := by heavy_decide
+    w1197.S1.reg .rsp = some (.ptr 0 8) ∧ w1197.S1.reg .rdi = some (.var 101) := by decide +kernel
 theorem ww1203 : writesWithin w1203.S1 lim0 = true ∧ w1203.S1.reg .rsp = some (.ptr 0 8) ∧
-    w1203.S1.reg .rdi = some (times24 (.var 55)) := by heavy_decide
+    w1203.S1.reg .rdi = some (times24 (.var 55)) := by decide +kernel
 theorem ww1215 : writesWithin w1215.S1 lim0 = true ∧ w1215.S1.reg .rsp = some (.ptr 0 8) ∧
     w1215.S1.reg .rdi = some (.var 88) ∧ w1215.S1.reg .rsi = some (.var 54) ∧
     w1215.S1.reg .rdx = some (times24 (.var 55)) ∧ w1215.S0.reg .rsp = some (.ptr 0 16) := by
-  heavy_decide
-theorem ww1222 : writesWithin w1222.S0 lim0 = true := by heavy_decide
+  decide +kernel
+theorem ww1222 : writesWithin w1222.S0 lim0 = true := by decide +kernel
 
 
 /-- The leaves that reach a cut write below region `0`'s `1576` (`limMu`), off the first claim's
@@ -161,12 +161,12 @@ theorem wmuF : writesWithin w1153.S0 limMu = true ∧ writesWithin w1153.S1 limM
     writesWithin w1177.S0 limMu = true ∧ writesWithin w1178.S0 limMu = true ∧
     writesWithin w1184.S0 limMu = true ∧ writesWithin w1191.S0 limMu = true ∧
     writesWithin w1197.S0 limMu = true ∧ writesWithin w1203.S1 limMu = true ∧
-    writesWithin w1215.S1 limMu = true ∧ writesWithin w1222.S0 limMu = true := by heavy_decide
+    writesWithin w1215.S1 limMu = true ∧ writesWithin w1222.S0 limMu = true := by decide +kernel
 
 /-- The leaves that call `free` write nothing but the return address (`cretF`). -/
 theorem wcF : writesWithin w1165.S1 cretF = true ∧ writesWithin w1171.S1 cretF = true ∧
     writesWithin w1178.S1 cretF = true ∧ writesWithin w1184.S1 cretF = true ∧
-    writesWithin w1191.S1 cretF = true ∧ writesWithin w1197.S1 cretF = true := by heavy_decide
+    writesWithin w1191.S1 cretF = true ∧ writesWithin w1197.S1 cretF = true := by decide +kernel
 
 end
 

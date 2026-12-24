@@ -87,9 +87,9 @@ def ents : List Ent := [
   (0x2700, 24, z 8 ++ w 0x2800 ++ w 1), (0x2800, 48, z 48), (0x3000, 128, z 128),
   (0x4040, 8, z 8), (0x5000, 40, w 0 ++ w 0 ++ w 0x40 ++ w 0 ++ z 8), (0xFF08, 264, z 264)]
 
-theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
+theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
-theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by heavy_decide
+theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by decide +kernel
 
 /-- The memory, irreducible: unifying the states' memories would otherwise compute it. -/
 @[irreducible] def dm : DataMem := storeAll {} ents
@@ -228,7 +228,7 @@ theorem tramp_pre :
   · have := stack_range hs
     have := vJc_range hj
     omega
-  · exact gotSlots_at (g := 0) (v := 0) gotAddr_w (by heavy_decide)
+  · exact gotSlots_at (g := 0) (v := 0) gotAddr_w (by decide +kernel)
       (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide)
         (by decide)) (by decide) (fun _ h ↦ h) (fun _ h ↦ absurd h List.not_mem_nil)
   · rcases h with h | h

@@ -38,13 +38,13 @@ open ProverAsm.Statement.TranscriptTier (Region psSize)
 
 public section
 
-theorem c883_words : ∀ w ∈ c883.words, WordKind w := by heavy_decide
+theorem c883_words : ∀ w ∈ c883.words, WordKind w := by decide +kernel
 
 /-- `c746`'s regions, dirty ranges and labels as `Away.enter` reads them. -/
 theorem c746_shape : c746.rs[0]? = some (17, 2016) ∧ c746.rs[3]? = some (Reg64.rdx.idx, psSize) ∧
     ((0, 0, 2008) ∈ c746.dirty ∧ (3, 0, psSize) ∈ c746.dirty) ∧
     ∀ p ∈ c746.labels, c746.labels.lookup p.1 = some p.2 := by
-  heavy_decide
+  decide +kernel
 
 end
 

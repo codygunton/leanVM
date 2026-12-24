@@ -60,78 +60,78 @@ end
 public section
 
 /-- `w883`: the overflow's stop, `malloc`'s call. -/
-theorem w883_stop : w883.S2.reg .rsp = some (.ptr 0 16) := by heavy_decide
+theorem w883_stop : w883.S2.reg .rsp = some (.ptr 0 16) := by decide +kernel
 theorem w883_call : w883.S1.reg .rsp = some (.ptr 0 8) ∧ w883.S1.reg .rdi = some n48S ∧
     writesWithin w883.S1 lim0 = true ∧ writesWithin w883.S1 [(0, 8, 1576)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e903 : callOk2 [] [(.rax, 82)] [] c883 c903 8 w883.S1 lim0 [cstk] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e903_cov :
     (c883.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 82)] []) c883 c903) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `w903`: the null buffer's stop, `n < 2`, to `c910X0`. -/
 theorem w903_ok : w903.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w903.S1 lim0 = true ∧
     writesWithin w903.S1 [(0, 8, 1576)] = true := by
-  heavy_decide
-theorem e910 : edgeOkF 18 σ910 c903 c910X0 8 w903.S1 lim0 = true := by heavy_decide
+  decide +kernel
+theorem e910 : edgeOkF 18 σ910 c903 c910X0 8 w903.S1 lim0 = true := by decide +kernel
 theorem e910_cov : (c903.dirty ++ lim0).all (covered σ910 [] c903 c910X0) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `w910`: `memset`'s call. -/
 theorem w910_call : w910.S0.reg .rsp = some (.ptr 0 8) ∧ w910.S0.reg .rdi = some (.var 82) ∧
     w910.S0.reg .rsi = some (.lit 0) ∧
     w910.S0.reg .rdx = some (.bin .add .W64 n48S (.lit 18446744073709551568)) ∧
     writesWithin w910.S0 lim0 = true ∧ writesWithin w910.S0 [(0, 8, 1576)] = true := by
-  heavy_decide
-theorem e919 : callOk2 [] [] [] c910 c919 8 w910.S0 lim0 [cstk] [] = true := by heavy_decide
+  decide +kernel
+theorem e919 : callOk2 [] [] [] c910 c919 8 w910.S0 lim0 [cstk] [] = true := by decide +kernel
 theorem e919_cov :
     (c910.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c910 c919) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `w919`: the registers back, to the last entry's stores. -/
 theorem w919_ok : writesWithin w919.S0 lim0 = true ∧
-    writesWithin w919.S0 [(0, 8, 1576)] = true := by heavy_decide
-theorem e970 : edgeOkF 18 σ970 c919 c970 8 w919.S0 lim0 = true := by heavy_decide
+    writesWithin w919.S0 [(0, 8, 1576)] = true := by decide +kernel
+theorem e970 : edgeOkF 18 σ970 c919 c970 8 w919.S0 lim0 = true := by decide +kernel
 theorem e970_cov : (c919.dirty ++ lim0).all (covered σ970 [] c919 c970) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- `w970`: the last entry's stores, the closure, the slice; to the division. -/
 theorem w970_w : writesWithin w970.S1 limL = true ∧ writesWithin w970.S1 limMuL = true ∧
-    writesWithin w970.S2 limL = true ∧ writesWithin w970.S2 limMuL = true := by heavy_decide
+    writesWithin w970.S2 limL = true ∧ writesWithin w970.S2 limMuL = true := by decide +kernel
 /-- The last entry's `48` bytes: zero. -/
 theorem w970_last :
     (List.range 48).all (fun i ↦ decide (findWrite 8 i w970.S1.mem = some (.lit 0, i % 8))) = true ∧
     (List.range 48).all (fun i ↦ decide (findWrite 8 i w970.S2.mem = some (.lit 0, i % 8))) = true := by
-  heavy_decide
+  decide +kernel
 /-- `n = 0`'s leaf: RAX `n`, the test. -/
-theorem w970_n0 : w970.S0.reg .rsp = some (.ptr 0 16) := by heavy_decide
-theorem e1000 : edgeOkF 18 σDiv2 c970 c1000 8 w970.S2 limL = true := by heavy_decide
+theorem w970_n0 : w970.S0.reg .rsp = some (.ptr 0 16) := by decide +kernel
+theorem e1000 : edgeOkF 18 σDiv2 c970 c1000 8 w970.S2 limL = true := by decide +kernel
 theorem e1000_cov : (c970.dirty ++ lim0).all (covered σDiv2 [] c970 c1000) = true := by
-  heavy_decide
-theorem e1006 : edgeOkF 18 σDiv2 c970 c1006 8 w970.S1 limL = true := by heavy_decide
+  decide +kernel
+theorem e1006 : edgeOkF 18 σDiv2 c970 c1006 8 w970.S1 limL = true := by decide +kernel
 theorem e1006_cov : (c970.dirty ++ lim0).all (covered σDiv2 [] c970 c1006) = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The divisions. -/
-theorem code_1000 : WitnessProve.code[1000]? = some (divDir .W64 .rcx) := by heavy_decide
-theorem code_1006 : WitnessProve.code[1006]? = some (divDir .W32 .rcx) := by heavy_decide
-theorem e1001 : edgeOkF 18 [] c1000 c1001 8 (afterDiv c1000.S) [] = true := by heavy_decide
-theorem e1001_cov : (c1000.dirty ++ []).all (covered [] [] c1000 c1001) = true := by heavy_decide
-theorem e1007 : edgeOkF 18 [] c1006 c1007 8 (afterDiv c1006.S) [] = true := by heavy_decide
-theorem e1007_cov : (c1006.dirty ++ []).all (covered [] [] c1006 c1007) = true := by heavy_decide
+theorem code_1000 : WitnessProve.code[1000]? = some (divDir .W64 .rcx) := by decide +kernel
+theorem code_1006 : WitnessProve.code[1006]? = some (divDir .W32 .rcx) := by decide +kernel
+theorem e1001 : edgeOkF 18 [] c1000 c1001 8 (afterDiv c1000.S) [] = true := by decide +kernel
+theorem e1001_cov : (c1000.dirty ++ []).all (covered [] [] c1000 c1001) = true := by decide +kernel
+theorem e1007 : edgeOkF 18 [] c1006 c1007 8 (afterDiv c1006.S) [] = true := by decide +kernel
+theorem e1007_cov : (c1006.dirty ++ []).all (covered [] [] c1006 c1007) = true := by decide +kernel
 
 /-- `w1001`, `w1007`: the task count, `n`, `pr` and `data`; to the head. -/
 theorem w1001_ok : writesWithin w1001.S0 lim0 = true ∧
-    writesWithin w1001.S0 [(0, 8, 1576)] = true := by heavy_decide
-theorem e1018q : edgeOkF 18 σ1018q c1001 c1018 8 w1001.S0 lim0 = true := by heavy_decide
+    writesWithin w1001.S0 [(0, 8, 1576)] = true := by decide +kernel
+theorem e1018q : edgeOkF 18 σ1018q c1001 c1018 8 w1001.S0 lim0 = true := by decide +kernel
 theorem e1018q_cov : (c1001.dirty ++ lim0).all (covered σ1018q [] c1001 c1018) = true := by
-  heavy_decide
+  decide +kernel
 theorem w1007_ok : writesWithin w1007.S0 lim0 = true ∧
-    writesWithin w1007.S0 [(0, 8, 1576)] = true := by heavy_decide
-theorem e1018l : edgeOkF 18 σ1018l c1007 c1018 8 w1007.S0 lim0 = true := by heavy_decide
+    writesWithin w1007.S0 [(0, 8, 1576)] = true := by decide +kernel
+theorem e1018l : edgeOkF 18 σ1018l c1007 c1018 8 w1007.S0 lim0 = true := by decide +kernel
 theorem e1018l_cov : (c1007.dirty ++ lim0).all (covered σ1018l [] c1007 c1018) = true := by
-  heavy_decide
+  decide +kernel
 
 end
 
