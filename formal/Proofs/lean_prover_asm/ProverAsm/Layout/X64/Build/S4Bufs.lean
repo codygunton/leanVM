@@ -102,23 +102,25 @@ section
 variable [Kraken.Labels]
 
 /-- **`g_powers`' buffer** (ghost 22, its length ghost 26), if nonempty, a block handed out along the fragment
-(`FreshB`) and none of `TABLES`' buffers. -/
+(`FreshB`), none of `TABLES`' buffers and not the windows' block (ghost 173), which S6 frees first. -/
 def GBuf4 (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
-  g 26 = 0 ∨ FreshB σs T sc tk σ m0 (g 22, 8 * (g 26).toNat) d ∧ (g 22, 8 * (g 26).toNat) ∉ gPowBlocks d.dmem
+  g 26 = 0 ∨ FreshB σs T sc tk σ m0 (g 22, 8 * (g 26).toNat) d ∧ (g 22, 8 * (g 26).toNat) ∉ gPowBlocks d.dmem ∧
+    (g 22, 8 * (g 26).toNat) ≠ (g 173, 16 * nCols)
 
 /-- **S4's buffers** at `σ` in `d`: the model's buffers `b` and windows `wins` at the addresses `ba`, each nonempty
 buffer a block handed out along the fragment (`FreshB`, the blocks given back `tk`), each window within its buffer,
 the output and input words' `Vec` buffers (ghosts 98, 99), the windows' block (ghost 173) and the buffers pairwise
-apart (`S2Bufs`'), the windows (`WinsAt`), the written slots (`BufsAt`), and each nonempty buffer none of `TABLES`'
-(`gPowBlocks`), which a walk writing the buffers must leave alone; `g_powers`' buffer (`GBuf4`). -/
+apart (`S2Bufs`'), the windows (`WinsAt`), the written slots (`BufsAt`), each nonempty buffer none of `TABLES`'
+(`gPowBlocks`), which a walk writing the buffers must leave alone, and none `g_powers`' block (ghost 22, `8 n` bytes,
+`n` ghost 26), which the memory image reads; `g_powers`' buffer (`GBuf4`). -/
 def Bufs4 (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (m0 : MachineData) (ba : BufAddrs)
     (b : Bufs) (wins : Array Win) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   (∀ x ∈ ba.blocks b, 0 < x.2 → FreshB σs T sc tk σ m0 x d) ∧
     (∀ c (h : c < wins.size), wins[c].off + wins[c].len ≤ b.len wins[c].buf) ∧
     ((g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b).Pairwise BlockApart ∧
     WinsAt d.dmem (g 173) ba wins ∧ BufsAt d.dmem ba b ∧ (∀ x ∈ ba.blocks b, 0 < x.2 → x ∉ gPowBlocks d.dmem) ∧
-    GBuf4 σs T sc tk m0 g σ d
+    (∀ x ∈ ba.blocks b, 0 < x.2 → x ≠ (g 22, 8 * (g 26).toNat)) ∧ GBuf4 σs T sc tk m0 g σ d
 
 /-- The model's buffers along S4: their addresses `ba`, the buffers `b` and windows `wins` before the tables' fills,
 and the tables' columns `fill`. -/
@@ -304,7 +306,7 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       d'.dmem.get? (x.1 + BitVec.ofNat 64 i) = d.dmem.get? (x.1 + BitVec.ofNat 64 i))
     (hgp : gPowBlocks d'.dmem = gPowBlocks d.dmem) :
     Bufs4 σs T sc tk m0 ba b wins g σ' d' := by
-  obtain ⟨hf, hwl, hpw, ⟨hsz, hwa⟩, ⟨hq, hw, hi⟩, hng, hgw⟩ := h
+  obtain ⟨hf, hwl, hpw, ⟨hsz, hwa⟩, ⟨hq, hw, hi⟩, hng, hgb, hgw⟩ := h
   have win : ∀ o i, o + i < 16 * nCols →
       d'.dmem.get? (off (g 173) o + BitVec.ofNat 64 i) = d.dmem.get? (off (g 173) o + BitVec.ofNat 64 i) :=
     fun o i ho => by
@@ -317,8 +319,8 @@ theorem Bufs4.keep {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hsame (base, n) (.inr ⟨hx, by omega⟩) (hf _ hx (by omega)) _ (by omega)
   refine ⟨fun x hx hp => hfr x (.inr ⟨hx, hp⟩) (hf x hx hp), hwl, hpw, ⟨hsz, fun c hc => ?_⟩, ⟨fun j v h => ?_,
-    fun w j v h => ?_, fun v j u h => ?_⟩, by rw [hgp]; exact hng,
-    Or.imp_right (fun hx => ⟨hfrG hx.1, by rw [hgp]; exact hx.2⟩) hgw⟩
+    fun w j v h => ?_, fun v j u h => ?_⟩, by rw [hgp]; exact hng, hgb,
+    Or.imp_right (fun hx => ⟨hfrG hx.1, by rw [hgp]; exact hx.2.1, hx.2.2⟩) hgw⟩
   · have hc' : c < nCols := hsz ▸ hc
     exact ⟨usizeAt_agree (hwa c hc).1 fun i hi => win _ _ (by omega),
       fun hn => usizeAt_agree ((hwa c hc).2 hn) fun i hi => win _ _ (by omega)⟩
@@ -386,9 +388,9 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
     (hgp : ∀ x, FreshB σs T sc tk σ m0 x d → x ∉ gPowBlocks d.dmem → x ∉ gPowBlocks d'.dmem) :
     Bufs4 σs T sc tk m0 ba (ProverAsm.Model.Witness.Columns.fillTable wins fill t b) wins g σ' d' := by
   have hB0 := h
-  obtain ⟨hf, hwl, hpw, hwa, hba, hng, hgw⟩ := h
+  obtain ⟨hf, hwl, hpw, hwa, hba, hng, hgb, hgw⟩ := h
   obtain ⟨hpw0, hpw1⟩ := List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2
-  refine ⟨?_, fun c hc => ?_, ?_, ?_, ?_, ?_, Or.imp_right (fun hx => ⟨hfr _ hx.1, hgp _ hx.1 hx.2⟩) hgw⟩
+  refine ⟨?_, fun c hc => ?_, ?_, ?_, ?_, ?_, ?_, Or.imp_right (fun hx => ⟨hfr _ hx.1, hgp _ hx.1 hx.2.1, hx.2.2⟩) hgw⟩
   · rw [blocks_fillTable]
     exact fun x hx hp => hfr x (hf x hx hp)
   · rw [(fillTable_sizes b wins fill t).1]
@@ -423,6 +425,8 @@ theorem Bufs4.fill {σs : RtState} {T : Nat} {sc : Scratches} {tk : List (BitVec
       · exact bufs_apart hpw1 hb hpos' hpos hq' (inR _ (by omega))
   · rw [blocks_fillTable]
     exact fun x hx hp => hgp x (hf x hx hp) (hng x hx hp)
+  · rw [blocks_fillTable]
+    exact hgb
 
 end
 
@@ -479,7 +483,7 @@ theorem Bufs4.mono {tk tk' : List (BitVec 64 × Nat)} (ht : ∀ x ∈ tk, x ∈ 
     {wins : Array Win} {σ : RtState} {d : MachineData} (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) :
     Bufs4 σs T sc tk' m0 ba b wins g σ d :=
   ⟨fun x hx hp => (hB.1 x hx hp).mono ht, hB.2.1, hB.2.2.1, hB.2.2.2.1, hB.2.2.2.2.1, hB.2.2.2.2.2.1,
-    Or.imp_right (fun hx => ⟨hx.1.mono ht, hx.2⟩) hB.2.2.2.2.2.2⟩
+    hB.2.2.2.2.2.2.1, Or.imp_right (fun hx => ⟨hx.1.mono ht, hx.2⟩) hB.2.2.2.2.2.2.2⟩
 
 /-- **S4's buffers across a call into the runtime** from the frame's base, from `σ` in `d` to `σ'` in `d'`: memory
 changed only where the runtime owned it, on the callee's stack, in `G` apart from S4's blocks, or where it was
@@ -504,7 +508,7 @@ theorem Bufs4.callRt (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this) hgp
 
-/-- S4's buffers read only ghosts below `200` (98, 99 and 173). -/
+/-- S4's buffers read only ghosts below `200` (22, 26, 98, 99 and 173). -/
 theorem Bufs4.congr {tk : List (BitVec 64 × Nat)} {ba : BufAddrs} {b : Bufs} {wins : Array Win} {σ : RtState}
     {d : MachineData} {g' : Nat → BitVec 64} (he : ∀ j < 200, g' j = g j)
     (hB : Bufs4 σs T sc tk m0 ba b wins g σ d) :

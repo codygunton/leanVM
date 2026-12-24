@@ -9,10 +9,10 @@ S5 runs from `c6` (2382) to the dispatch's start `cT5` (`.LBB325_399`, 2447): th
 the frame (`wJob5`: `296(%rsp)` `&1264(%rsp)` and the trace, `2176(%rsp)`, `2184(%rsp)` the chunk width,
 `848(%rsp)`, `1704(%rsp)`, `1344(%rsp)` window `4`'s buffer, the width and its length), the width
 `max(⌈len / 32 T⌉, 64)` clamped to `[1, len]` by a first `div` (2404 or 2409, to `cW5`, 2431) and the tasks
-`⌈len / w⌉` by a second (2439 or 2445). D5 runs from `cT5` to `c7` (`.LBB325_426`, 2581, S6's start): `IN_TASK`
-checked clear and set, then with fewer than two tasks or one thread the closure inline (`.LBB325_441`, 2678, a
-`div` each task, 2706 or 2715, and a loop over the task's slots), else the job published, the workers woken (the
-wake loop's third copy, 2771 to 2789), `drain` (2507) and the join.
+`⌈len / w⌉` by a second (2439 or 2445). D5 runs from `cT5` to `c7` (2584, S6's start, past `IN_TASK`'s clear at
+`.LBB325_426`): `IN_TASK` checked clear and set, then with fewer than two tasks or one thread the closure inline
+(`.LBB325_441`, 2678, a `div` each task, 2706 or 2715, and a loop over the task's slots), else the job published,
+the workers woken (the wake loop's third copy, 2771 to 2789), `drain` (2507) and the join.
 
 Ghosts from 244: window `4`'s buffer 244 and length 245, the width 246, the tasks 247, `len + w - 1` 248, the task
 252, the slot's index 255, the trace's `pc` count 256, the task's words' address 257, the slot's byte offset 258 and
@@ -138,17 +138,62 @@ def cJ5b : Cut2 :=
     aliases := c3.aliases ++ [(idx8 (.var 22) (.var 261), rN, 0), (add2 (.var 257) (.var 258), rN + 1, 0)]
     born := c3.born ++ [rN, rN + 1], ro := c3.ro ++ [rN] }
 
-/-- **S6's start** (`.LBB325_426`, 2581): RBP the program, R12 the output words' buffer; `IN_TASK` set. -/
+/-- **S6's start** (2584, past `IN_TASK`'s clear at `.LBB325_426`, the dispatch kit's end): RBP the program, R12
+the output words' buffer; `IN_TASK` clear. -/
 def c7 : Cut2 :=
-  { cutD3 2581 [(.rsp, .ptr 0 8), (.rbp, .var Reg64.r12.idx), (.r12, .ptr rOut 0)]
-      (wS5.filter (fun w => w.r != 4) ++ wSet3 ++ wPool) with ret := 2586 }
+  { cutD3 2584 [(.rsp, .ptr 0 8), (.rbp, .var Reg64.r12.idx), (.r12, .ptr rOut 0)] (wS5 ++ wPool) with
+    ret := 2586 }
+
+/-! ## The panics -/
+
+/-- `recommended_chunk_size`'s divisor `num_threads() * 32` zero (`7827`, `panic_const_div_by_zero`, from `c6`). -/
+def pDiv5 : List (SBool × Bool) :=
+  [(.cmp .eq .W64 (.bin .shl .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 5)) (.lit 0), true)]
+
+/-- No worker with at least two threads (`7161`, from `cT5`). -/
+def pThreads5 : List (SBool × Bool) :=
+  [(.cmp .eq .W64 (.bin .and .W64 (.bin .add .W64 (.var 84) (.var 85)) (.bin .add .W64 (.var 84) (.var 85)))
+      (.lit 0), true),
+    (.or (.cmp .ult .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 1))
+      (.cmp .eq .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 1)), false)]
+
+/-- The inline closure's chunk width zero (`7545`, `chunks_mut`'s assertion, from `cI5`). -/
+def pW5 : List (SBool × Bool) := [(.cmp .eq .W64 (.bin .and .W64 (.var 246) (.var 246)) (.lit 0), true)]
+
+/-- The tasks `⌈len / w⌉` after the inline closure's `div` (ghosts 250 and 251). -/
+def tasksI5 : Sym :=
+  .bin .sub .W64 (.bin .sub .W64 (.var 250) (.lit 18446744073709551615))
+    (.ite (.cmp .ult .W64 (.var 251) (.lit 1)) (.lit 1) (.lit 0))
+
+/-- Task `c`'s first slot `w c` past `bytecode_count`'s length (`7494`, `slice_index_fail`, after the inline
+closure's `div`): `c` below the tasks and `w c` not the length. -/
+def pStart5 : List (SBool × Bool) :=
+  [(.not (.cmp .ult .W64 (.bin .mul .W64 (.var 246) (.var 252)) (.load 1 264 8)), true),
+    (.cmp .eq .W64 (.var 245) (.bin .mul .W64 (.var 246) (.var 252)), false),
+    (.not (.cmp .ult .W64 (.var 252) tasksI5), false)]
+
+/-- A slot's counter past `g_powers`' length (ghost 26) (`7494`, from `cJ5a`). -/
+def pIdx5 : List (SBool × Bool) :=
+  [(.or (.cmp .ult .W64 (.var 26) (.load rN 0 4)) (.cmp .eq .W64 (.var 26) (.load rN 0 4)), true)]
+
+/-- The next slot's index past `bytecode_count`'s length (ghost 256) before the chunk's end (`7494`, from
+`cJ5b`). -/
+def pSlot5 : List (SBool × Bool) :=
+  [(.not (.cmp .ult .W64 (.bin .add .W64 (.var 255) (.lit 1)) (.var 256)), true),
+    (.not (.cmp .eq .W64 (.var 259) (.bin .add .W64 (.lit 8) (.var 258))), true)]
+
+/-- **The panics a walk of S5 or D5 from `A` may reach**, each by the conditions its leaf carries, which the proofs
+refute (none is a stop of the run). -/
+def panicsD5 (A : Cut2) : List (List (SBool × Bool)) :=
+  if A.i == 2382 then [pDiv5] else if A.i == 2447 then [pThreads5] else if A.i == 2693 then [pW5, pStart5]
+  else if A.i == 2748 then [pIdx5] else if A.i == 2753 then [pSlot5] else []
 
 /-- S5's and D5's cuts' directives. -/
-def cutsD5 : List Nat := [2431, 2447, 2505, 2508, 2581, 2693, 2748, 2753, 2771, 2779, 2789] ++ stopSites
+def cutsD5 : List Nat := [2431, 2447, 2505, 2508, 2584, 2693, 2748, 2753, 2771, 2779, 2789] ++ stopSites
 
 /-- S5's and D5's cut at directive `i`. -/
 def cutD5 : Nat → Option Cut2
-  | 2431 => some cW5 | 2447 => some cT5 | 2505 => some cS5 | 2508 => some cJ5 | 2581 => some c7
+  | 2431 => some cW5 | 2447 => some cT5 | 2505 => some cS5 | 2508 => some cJ5 | 2584 => some c7
   | 2693 => some cI5 | 2748 => some cJ5a | 2753 => some cJ5b | 2771 => some cWH5 | 2779 => some cWP5
   | 2789 => some cWF5 | _ => none
 
