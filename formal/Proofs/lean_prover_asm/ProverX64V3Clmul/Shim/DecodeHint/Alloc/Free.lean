@@ -65,13 +65,16 @@ theorem e108_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
   have hb0 : E.base 0 = rspOf m0 - BitVec.ofNat 64 frameSize :=
     Env.base_eq (n := frameSize + 8) (by rw [hreg]; rfl)
   have hcap : ((Sym.load 0 32 8).eval E).toNat = fieldOf st.data.dmem (vecA m0) 0 := by
-    rw [load_vec hreg (o := 32) 0 rfl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
+    rw [load_vec hreg (o := 32) 0 rfl, BitVec.toNat_ofNat]
+    unfold fieldOf
+    rw [Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
     rfl
   refine At2.walk hp hA wE108 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the capacity `0`: no block, the return
     have hc0 : fieldOf st.data.dmem (vecA m0) 0 = 0 := by
-      simp only [CondsOk, AllOf, eval_eq0, hcap, decide_eq_true_eq, and_true] at hc
+      simp only [CondsOk, AllOf, eval_eq0, decide_eq_true_eq, and_true] at hc
+      rw [← hE, hcap] at hc
       exact hc
     have hlv : σ1.live = σ0.live := by
       rcases hcase with ⟨-, h⟩ | ⟨h, -⟩
@@ -90,8 +93,9 @@ theorem e108_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
           (BitVec.ofNat 64 (fieldOf st.data.dmem (vecA m0) 1)) (4 * fieldOf st.data.dmem (vecA m0) 0) := by
       rcases hcase with ⟨h, -⟩ | h
       · exfalso
-        simp only [CondsOk, AllOf, eval_eq0, hcap, h, decide_true, and_true] at hc
-        exact absurd hc (by decide)
+        simp only [CondsOk, AllOf, eval_eq0, and_true] at hc
+        rw [← hE, hcap, h] at hc
+        simp at hc
       · exact h
     set p := BitVec.ofNat 64 (fieldOf st.data.dmem (vecA m0) 1) with hpdef
     set n := 4 * fieldOf st.data.dmem (vecA m0) 0 with hndef

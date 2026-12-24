@@ -30,6 +30,10 @@ theorem eval_eqS [Kraken.Labels] (E : Env) (a b : Sym) :
   show (low .W64 (a.eval E) == low .W64 (b.eval E)) = _
   rw [low_W64, low_W64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
 
+/-- The word `x` as `BitVec.ofNat` of its value. -/
+theorem ofNat_toNat_eq {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
+  rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {names : List String} {arms : List Nat}
   {m0 : MachineData} {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -81,7 +85,8 @@ theorem sz_next (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
   have hap89 : Apart (BitVec.ofNat 64 q + BitVec.ofNat 64 (4 * i)) 4
       (BitVec.ofNat 64 (szp m0) + BitVec.ofNat 64 (8 * i)) 8 :=
     blk_apart hH (o := 4 * i) (m := 4) (by omega) (by decide)
-      (y := (BitVec.ofNat 64 (szp m0) + BitVec.ofNat 64 (8 * i), 8)) hnw8 (by decide) hent8
+      (y := (BitVec.ofNat 64 (szp m0) + BitVec.ofNat 64 (8 * i), 8)) hnw8 (by show 0 < 8; decide)
+      hent8
   refine At2.next_out hA hm hpc hok ?_ ?_ (fun q hq ↦ by simp [szLoop, mk] at hq) hcov
     ⟨hdf, ⟨hK, hn, hle, harm⟩, h45, h46, σ1, q, i, hrt, hng, hvec, h47, hin, hq0, hq4, hlt, hH, hlv,
       hel⟩
@@ -136,8 +141,7 @@ theorem sz_next (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
             have := List.mem_of_getElem? hb2
             simp only [regs8, frameRs, objAddrs, ros, List.map_cons, List.map_nil, List.cons_append,
               List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at this
-            rcases this with h | h | h | h | h | h | h | h <;> (simp only [Prod.mk.injEq] at h;
-              obtain ⟨-, rfl⟩ := h; decide)
+            rcases this with h | h | h | h | h | h | h | h <;> (obtain ⟨-, rfl⟩ := h; decide)
           exact blk_apart hH (o := 4 * i) (m := 4) (by omega) (by decide) (y := (b2, n2)) hnwy hy0 hent
         · have hr8 : r2 = 8 := by
             rcases Nat.lt_or_ge r2 10 with h | h
@@ -172,8 +176,7 @@ theorem sz_next (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     · show BinOp.apply .add .W64 (g' 46) (g' 47) = _ + BitVec.ofInt 64 0
       rw [BitVec.ofInt_ofNat, BitVec.add_zero, hb8, h51]
       simp only [BinOp.apply, low_W64, ext_W64]
-      rw [← BitVec.ofNat_toNat (g' 46), ← BitVec.ofNat_toNat (g' 47), h46, h47]
-      rfl
+      rw [ofNat_toNat_eq h46, ofNat_toNat_eq h47]
     · show BinOp.apply .add .W64 ((Sym.load 0 40 8).eval _)
         (BinOp.apply .mul .W64 ((Sym.load 0 48 8).eval _) (BitVec.ofNat 64 4)) = _ + BitVec.ofInt 64 0
       rw [BitVec.ofInt_ofNat, BitVec.add_zero, hb9, h52, load_vec hregE (o := 40) 1 rfl, load_vec hregE (o := 48) 2 rfl]
