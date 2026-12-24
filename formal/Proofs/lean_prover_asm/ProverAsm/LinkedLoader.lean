@@ -46,12 +46,37 @@ theorem loaderBounds_slot {elfBytes : ByteArray} {bias : Nat} {loaded : Label �
   simp [hs]
 
 /-- `SCRATCH`'s `…@TLSLD` operand is one of the thread-locals the code reaches. -/
-theorem scratchTlsIndexLabel_mem : scratchTlsIndexLabel ∈ tlsIndexSyms := by
-  simp [scratchTlsIndexLabel, scratchTlsSym, tlsIndexSyms]
+theorem scratchTlsIndexLabel_mem : ProverAsm.Runtime.scratchTlsIndexLabel ∈ tlsIndexSyms := by
+  simp [ProverAsm.Runtime.scratchTlsIndexLabel, ProverAsm.Runtime.scratchLabel, tlsIndexSyms]
 
 /-- `SCRATCH`'s `@DTPOFF` operand is the one `LinkedTlsLayout` binds for its `…@TLSLD` operand. -/
-theorem scratchDtpoffLabel_eq : dtpoffLabelOf scratchTlsIndexLabel = scratchDtpoffLabel := by
-  simp [dtpoffLabelOf, tlsSymOf, scratchTlsIndexLabel, scratchDtpoffLabel]
+theorem scratchDtpoffLabel_eq : dtpoffLabelOf ProverAsm.Runtime.scratchTlsIndexLabel = ProverAsm.Runtime.scratchDtpoffLabel := by
+  simp [dtpoffLabelOf, tlsSymOf, ProverAsm.Runtime.scratchTlsIndexLabel, ProverAsm.Runtime.scratchDtpoffLabel]
+
+/-- `SCRATCH`'s `…@TLSLD` operand names `SCRATCH`. -/
+theorem tlsSymOf_scratch : tlsSymOf ProverAsm.Runtime.scratchTlsIndexLabel = ProverAsm.Runtime.scratchLabel := by
+  simp [tlsSymOf, ProverAsm.Runtime.scratchTlsIndexLabel, ProverAsm.Runtime.scratchLabel]
+
+/-- **`SCRATCH`'s `@DTPOFF` label on the linked host**, from the ELF's thread-local layout: the host's labels
+RESOLVE it (`label?`, not `label!`'s default) to `SCRATCH`'s thread-pointer offset in the ELF's TLS segment,
+modulo `2^64`. The assembly-level end statements need no resolution premise (`label!` is total, and they take the
+workers' scratches at whatever value the code adds, `hostScratchOff`); on the linked host this is the fact that
+the value is the ELF's own. -/
+theorem scratch_label_of_layout [Kraken.Labels] {elfBytes : ByteArray} (h : LinkedTlsLayout elfBytes) :
+    ∃ va memsz al v, x64TlsSegment elfBytes = some (va, memsz, al) ∧
+      x64TlsSymValue elfBytes ProverAsm.Runtime.scratchLabel = some v ∧
+      Kraken.Labels.label? ProverAsm.Runtime.scratchDtpoffLabel = some (Int64.ofInt (tlsTpoff v memsz al)) := by
+  obtain ⟨va, memsz, al, hseg, -, hall⟩ := h
+  obtain ⟨v, hv, hl⟩ := hall _ scratchTlsIndexLabel_mem
+  rw [scratchDtpoffLabel_eq] at hl
+  rw [tlsSymOf_scratch] at hv
+  exact ⟨va, memsz, al, v, hseg, hv, hl⟩
+
+/-- **The linked host resolves `SCRATCH`'s `@DTPOFF` label.** -/
+theorem scratch_resolved_of_layout [Kraken.Labels] {elfBytes : ByteArray} (h : LinkedTlsLayout elfBytes) :
+    (Kraken.Labels.label? ProverAsm.Runtime.scratchDtpoffLabel).isSome := by
+  obtain ⟨-, -, -, -, -, -, hl⟩ := scratch_label_of_layout h
+  simp [hl]
 
 /-- **Accepted sections are pairwise apart**: `flatSecsOk` checks each sorted section against the next; by
 transitivity every earlier section ends before every later one starts. On the linked host this gives the
