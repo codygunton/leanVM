@@ -77,17 +77,18 @@ theorem hintsLayout_of_table {K V : Type} [DecidableEq K] {E : DataMem → BitVe
       rw [hbyte i (by simp only [List.mem_range] at hi; omega)]
   have hmem : (ctrl - BitVec.ofNat 64 (ctrlOff 32 (t.mask + 1)),
       ctrlOff 32 (t.mask + 1) + t.mask + 1 + 16) ∈ block 32 ctrl t.mask := by
-    unfold block; rw [if_neg hm0]; exact List.mem_singleton_self _
+    simp only [block, hm0, ↓reduceIte]; exact List.mem_singleton_self _
   have key := ctrl_bounds (hl _ hmem).2.2
   rw [ofNat_toNat_eq]
-  refine ⟨hr.pow2, ht.align, key.1, fun j hj ↦ by simp [ht.ctrlBytes j hj], key.2, ?_, ?_, ?_⟩
+  refine ⟨hr.pow2, ht.align, key.1, fun j hj ↦ by rw [ht.ctrlBytes j hj]; rfl, key.2, ?_, ?_, ?_⟩
   · intro j h1 h2
     rw [hbyte j (by omega)]
     have hm := hr.mirror (j - (t.mask + 1)) (by omega)
     rw [show t.mask + 1 + (j - (t.mask + 1)) = j by omega] at hm
     rw [hm]
-    unfold RawTable.trail
-    rw [if_neg (by omega), if_pos (by omega)]
+    have h16 : ¬ 16 ≤ t.mask + 1 := by omega
+    have hlt : t.mask + 1 + (j - (t.mask + 1)) < 16 := by omega
+    simp only [RawTable.trail, h16, hlt, ↓reduceIte]
     rfl
   · rw [hf, hr.items]
     rfl
