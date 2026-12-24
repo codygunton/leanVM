@@ -411,18 +411,18 @@ performance and efficiency workers (offsets 0 and 8) are `T` workers in all, `1 
 `num_threads()` is `T`.
 
 Neither bound is a check in the code: `Topology`'s counts are `usize`
-(`crates/prover/parallel/src/topology.rs:8-13`). Both restrict two states, and both restrictions are premises
+(`crates/prover/parallel/src/topology.rs`). Both restrict two states, and both restrictions are premises
 the end statement shows: the state `TOPOLOGY`'s initialization leaves (`TopologyInitSpec`'s post), and the
 state at a call's entry (`StaticsOk`'s `TopologyAt`, a state an earlier call's initialization left).
 
 What the pinned prover writes there: its only writer of `TOPOLOGY` is `default_topology`
-(`topology.rs:57-66`, through `OnceLock<Topology>::initialize`); `set_num_threads` is not in the pinned
+(`topology.rs`, through `OnceLock<Topology>::initialize`); `set_num_threads` is not in the pinned
 assembly, and the entries (`leanvm_prover_prove`, `leanvm_prover_execute`) take no thread count. On x86-64
-Linux `default_topology` returns `efficiency_cores() = 0` efficiency workers (`topology.rs:123-129`), so no
-reserve (`topology.rs:61`), and `perf_cores()` performance workers (`topology.rs:75-87`):
-`min(logical, cores)`, or `logical` when `allowed_cores()` (`topology.rs:92-109`) finds no core, where
+Linux `default_topology` returns `efficiency_cores() = 0` efficiency workers (`topology.rs`), so no
+reserve (`topology.rs`), and `perf_cores()` performance workers (`topology.rs`):
+`min(logical, cores)`, or `logical` when `allowed_cores()` (`topology.rs`) finds no core, where
 `cores ≥ 1` counts the distinct physical cores of the affinity mask and `logical` is
-`std::thread::available_parallelism()`, or `1` when it fails (`topology.rs:81`). The pinned assembly
+`std::thread::available_parallelism()`, or `1` when it fails (`topology.rs`). The pinned assembly
 (`parallel::topology::perf_cores`, with `available_parallelism` inlined) computes `logical` as follows, with
 `quota` the cgroup's CPU quota (at least `1`; no cap when there is none):
 - the affinity path: `sched_getaffinity(0, 128, set)` into a 128-byte (1024-CPU) mask; when it succeeds and
@@ -1185,11 +1185,11 @@ handle set) are heap blocks the runtime handed out and has not taken back, a thr
 `LiveDisjoint` they share no byte (`poolSep_of_ready`).
 
 `parallel`'s pool (`crates/prover/parallel/src/lib.rs`, `fn pool`): `Box::leak(Box::new(Pool { .. }))`
-(lib.rs:145), whose alignment of `128` takes `posix_memalign(&p, 128, 640)` (the pinned assembly's
+(lib.rs), whose alignment of `128` takes `posix_memalign(&p, 128, 640)` (the pinned assembly's
 `OnceLock<&Pool>::initialize` closure, `rustc_prover/shim/asm/prover-x86v3clmul.s` lines 238752 to 238754); its
-`workers: (0..n).map(..).collect()` (lib.rs:151), a `Vec<Worker>` of exactly `n = num_threads()` workers,
+`workers: (0..n).map(..).collect()` (lib.rs), a `Vec<Worker>` of exactly `n = num_threads()` workers,
 `malloc(24 * n)` (lines 238690 to 238695). Each worker sets its handle once, to `std::thread::current()`
-(lib.rs:181), a clone of the `Thread` its spawn made (`Thread::new`'s `malloc(48)`, `threadBytes`), so the block is
+(lib.rs), a clone of the `Thread` its spawn made (`Thread::new`'s `malloc(48)`, `threadBytes`), so the block is
 the thread's and not the array. None is ever freed: the pool is leaked and the workers never exit
 (`worker_main` loops for good), so each `Arc`'s strong count stays positive. `POOL` (`poolLabel`), the static
 that holds `p`, is the program's `.bss`, not one of these blocks. -/
