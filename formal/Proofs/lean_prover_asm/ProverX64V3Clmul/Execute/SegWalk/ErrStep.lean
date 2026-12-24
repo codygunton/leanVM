@@ -595,7 +595,7 @@ theorem err_callCore (hE : ExecErrorNewSpec c.rt c.S) (H : PieceCore c) {eo fo g
     (Rc := FrameAddress.RcIns (A.envAt k g st.data) c) hm hpc (hE σ1) key hBi hok ?_)
     fun st2 h2 ↦ .done _ h2
   intro st2 hq
-  obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha⟩ := hq
+  obtain ⟨hdf2, σ', eb, hrt, hno', hnew, hls, hha, -⟩ := hq
   rw [hrdi1] at hrt hno' hnew
   -- What the call changes: the error, the callees' outer memory, unmapped bytes.
   have chg : ∀ a, st2.data.dmem.get? a ≠ st1.data.dmem.get? a →

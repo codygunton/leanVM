@@ -457,7 +457,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       exact (hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)).1
   refine call_leafS (env := env2) (Stp := AtStop) hpc2 (he σ) hpre2
     (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
-  obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand⟩ := hQ
+  obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand, -⟩ := hQ
   /- The return. -/
   let env3 : Env := frameEnv m st3.data 80 []
   have hwf3 : env3.WF :=

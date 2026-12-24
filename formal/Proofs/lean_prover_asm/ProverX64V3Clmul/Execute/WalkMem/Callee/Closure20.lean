@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Execute.WalkNext
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemClosure20
+public import ProverAsm.Runtime.Hole
 import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemClosure20
 public meta import Elf.X64.Sym.WalkCmd
@@ -20,7 +21,8 @@ in its frame (the tag `9` at `RSP`, the cell at `RSP + 4`); `ExecError::new(out,
 `keccakFault_spec`: from `ExecError::new`'s contract with `S` bytes of stack, the closure meets
 `SegWalk.KeccakFaultSpec` with `S + 80` (its 72 bytes and the call's return slot). The run: the walk
 `wEnt` from the entry to the call (the panic path, cut at `.LMemClosure20_2`, is refuted by
-`c ≤ 16`), the callee's contract, the walk `wRet` from the return to `ret`.
+`c ≤ 16`), the callee's contract, the walk `wRet` from the return to `ret`. The hole stays as it
+was: the walks write the frame, data memory, and the callee's post keeps it.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Closure20
@@ -291,7 +293,7 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         exact hsites _ fun q hq ↦ hs1 q fun h ↦ hq (hin q h)
     refine call_leafS (env := env) (Stp := AtStop) hpc1 (he σ) hpre1
       (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
-    obtain ⟨hdf2, σ', eb, hpost, hno', hnew, hswap, hhand⟩ := hQ
+    obtain ⟨hdf2, σ', eb, hpost, hno', hnew, hswap, hhand, hhk⟩ := hQ
     have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
     let env2 : Env := frameEnv m st2.data 80 []
     have hwf2 : env2.WF :=
@@ -382,7 +384,7 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     have hsv23 := Word.saved_ro hm2 hm3 hwf2.toWFRo rfl ret_keeps
     have hu : u32Arg st1.data .rdx = u32Arg m .rdx := by unfold u32Arg; rw [hrdx]
     refine ⟨(hm3.df).trans hdf2, σ', eb, fun i ↦ st1.data.dmem.get? (reg st1.data .rcx +
-      BitVec.ofNat 64 i), ?_, by rw [← hrdi]; exact hno', ?_, hbytes, hswap, ?_⟩
+      BitVec.ofNat 64 i), ?_, by rw [← hrdi]; exact hno', ?_, hbytes, hswap, ?_, ?_⟩
     · exact RtPost.of_frame (fun r hr ↦ (hsv23.1 r hr).trans ((hpost.1.1 r hr).trans
         (hsv01.1 r hr))) hF fun _ h ↦ h
     · rw [hd3, ← hrdi, ← hu]
@@ -401,6 +403,9 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
         exact not_isNone_of_isSome this h
       · exact h
+    · have hhk1 : HoleKept m st1.data := HoleKept.of_sameOutside hs1 fun _ h ↦
+        Mapped.isSome_of_inRange (fun i hi ↦ hst.2.2 i (by omega)) h
+      exact fun p hp hn ↦ by rw [hd3]; exact hhk p hp (hhk1 p hp hn)
 
 end
 

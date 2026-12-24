@@ -257,7 +257,7 @@ theorem On.of_errNew {m0 m m' : MachineData} (h : On c s L m0)
       NewErrAt m'.dmem (reg m .rdi) f (u32Arg m .rdx) eb ∧ (∀ b ∈ eb, b ∉ s.blocks) ∧
       ∀ p, InRange (c.R - 8#64) frameBytes p → ¬ InRange (reg m .rdi) errBytes p →
         m'.dmem.get? p = m.dmem.get? p := by
-  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand⟩ := hpost
+  obtain ⟨hdf', σ', eb, hrp, hno, hnew, hswap, hhand, -⟩ := hpost
   obtain ⟨σ'', tb', hon, hstep, hfresh, hkeep⟩ :=
     h.of_frameCall hrsp hdf hk0 hs0 hW0 hout hrp hdf' hno hswap hhand (NewErrAt.pos hnew) hrsp' hbaby
   exact ⟨σ'', tb', eb, hon, hstep, hnew, hfresh, hkeep⟩

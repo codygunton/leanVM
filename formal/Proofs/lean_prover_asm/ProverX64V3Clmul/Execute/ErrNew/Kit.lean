@@ -51,13 +51,13 @@ variable [Kraken.Labels]
 before any call. -/
 @[expose] def LoopP (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  P0 rt σ0 g d ∧ ∃ fp fl i : Nat, Fns m0 fp fl ∧ i < fl ∧ g 22 = BitVec.ofNat 64 (fp + 32 * i) ∧
+  P0 rt σ0 m0 g d ∧ ∃ fp fl i : Nat, Fns m0 fp fl ∧ i < fl ∧ g 22 = BitVec.ofNat 64 (fp + 32 * i) ∧
     (g 23).toNat = 32 * (fl - i)
 
 /-- **The name found** (ghosts 24, 25), before any call. -/
 @[expose] def NameP (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  P0 rt σ0 g d ∧ NameOk m0 (g 24) (g 25)
+  P0 rt σ0 m0 g d ∧ NameOk m0 (g 24) (g 25)
 
 /-- **A `String`'s capacity and pointer** owning `eb`: below `2^63`, `eb` empty for capacity `0`,
 else its block. -/
@@ -386,18 +386,20 @@ theorem mine_rt (hpre : ErrNewPre rt S σ0 m0) {σ1 : RtState} {d : MachineData}
     (h : scratchRet m0 S a ∨ InRange (reg m0 .rdi) errBytes a) :
     ¬σ1.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a := by
   obtain ⟨hm, hno, hg⟩ := mine_ok hpre h
-  exact ⟨fun ho ↦ (hrt.2.2.2 a ho).elim hno (not_unm hm), hg⟩
+  exact ⟨fun ho ↦ (hrt.2.2.2.1 a ho).elim hno (not_unm hm), hg⟩
 
-/-- **`RtAt` across writes** that the runtime does not own, to none of its GOT slots. -/
+/-- **`RtAt` across writes** that the runtime does not own, to none of its GOT slots, each to a
+byte of data memory at the entry or before the write. -/
 theorem RtAt.step {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ1 d)
     {W : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
-    (hW : ∀ a, W a → ¬σ1.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a) :
+    (hW : ∀ a, W a → ¬σ1.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a)
+    (hM : ∀ a, W a → (m0.dmem.get? a).isSome ∨ (d.dmem.get? a).isSome) :
     RtAt rt σ0 m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha ↦ hso a fun hw ↦ (hW a hw).1 ha,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso fun l hl i hi hw ↦
       (hW _ hw).2 l hl i hi rfl,
-    hrt.2.2.2⟩
+    hrt.2.2.2.1, holeKept_step hrt.2.2.2.2 hso hM⟩
 
 omit [Kraken.Labels] in
 theorem handed_kept {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m d d' : MachineData}
@@ -428,7 +430,8 @@ theorem StrP.step (hpre : ErrNewPre rt S σ0 m0) {ic ip ic' ip' : Nat} {g g' : N
     (hW : ∀ a, W a → scratchRet m0 S a ∨ InRange (reg m0 .rdi) errBytes a) (hdf : d'.df = d.df)
     (h1 : g' ic' = g ic) (h2 : g' ip' = g ip) : StrP rt σ0 S m0 ic' ip' g' d' := by
   obtain ⟨hd, σ1, eb, hrt, hok, hls, hha⟩ := hP
-  exact ⟨hdf.trans hd, σ1, eb, hrt.step hso hk fun a h ↦ mine_rt hpre hrt (hW a h),
+  exact ⟨hdf.trans hd, σ1, eb, hrt.step hso hk (fun a h ↦ mine_rt hpre hrt (hW a h))
+      fun a h ↦ .inl (mine_ok hpre (hW a h)).1,
     by rw [h1, h2]; exact hok, hls, fun b hb ↦ handed_kept hk (hha b hb)⟩
 
 /-- **The name's block across writes** to the function's stack. -/
@@ -437,7 +440,8 @@ theorem BlockP.step (hpre : ErrNewPre rt S σ0 m0) {g g' : Nat → BitVec 64} {d
     (hk : Kept d.dmem d'.dmem) (hW : ∀ a, W a → scratchRet m0 S a) (h25 : g' 25 = g 25)
     (h26 : g' 26 = g 26) : BlockP rt σ0 S m0 g' d' := by
   obtain ⟨σ1, hrt, hne, hh, hls⟩ := hP
-  refine ⟨σ1, hrt.step hso hk fun a h ↦ mine_rt hpre hrt (.inl (hW a h)), ?_⟩
+  refine ⟨σ1, hrt.step hso hk (fun a h ↦ mine_rt hpre hrt (.inl (hW a h)))
+    fun a h ↦ .inl (mine_ok hpre (.inl (hW a h))).1, ?_⟩
   rw [h25, h26]
   exact ⟨hne, handed_kept hk hh, hls⟩
 

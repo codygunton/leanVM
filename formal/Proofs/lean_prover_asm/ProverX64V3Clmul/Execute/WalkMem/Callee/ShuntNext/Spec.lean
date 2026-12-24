@@ -917,7 +917,7 @@ theorem err_case (hp : Placed code k) (he : ExecErrorNewSpec rt S)
       omega
   refine call_leafS (env := entEnv k m ep bp) (Stp := AtStop) hpc1 (he σ) hpre1
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
-  obtain ⟨hdf2, σ', eb, hpost, hno', hnew, hswap, hhand⟩ := hQ
+  obtain ⟨hdf2, σ', eb, hpost, hno', hnew, hswap, hhand, -⟩ := hQ
   have hrdx : u32Arg st1.data .rdx = pc :=
     u32Arg_of ((hm1.regs .rdx _ hrdx1).trans hpcl) (hpc.2 ▸ WalkNext.wordOf4_lt m.dmem (ep + 8#64))
   rw [hrdx] at hnew

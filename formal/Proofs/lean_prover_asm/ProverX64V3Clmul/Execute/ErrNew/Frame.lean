@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.FinishGrow
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverX64V3Clmul.Execute.SegWalk.Handler
 public import ProverX64V3Clmul.Execute.LoopEnv
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `ExecError::new`'s memory (x86-64)
@@ -14,7 +15,8 @@ with `S` bytes of stack: the function's outer memory (`Out`: the runtime's at th
 stack below the frame), the regions every cut starts with (`frameRs`: the frame, the fault, the
 GOT slots of `malloc` and `memcpy`), the bytes the function only reads (`RoByte`: data memory,
 none of the runtime's, off the stack), the entry (`entry_at`), a new read-only region at an edge
-(`fresh_ro`) and the runtime across the function (`RtAt`).
+(`fresh_ro`), the runtime across the function (`RtAt`) and the hole across a write
+(`holeKept_step`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ErrNew
@@ -46,10 +48,12 @@ return address), the fault, the GOT slots of `malloc` and `memcpy`. -/
     (gotAddr "memcpy", 8)]
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory and mapped,
-its GOT slots, its memory what it owned at the entry or what was not data memory then. -/
+its GOT slots, its memory what it owned at the entry or what was not data memory then; the hole as
+at the entry (`HoleKept`). -/
 @[expose] def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+    (∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) ∧ HoleKept m0 d
 
 /-- No heap memory is dirty. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
@@ -330,23 +334,40 @@ theorem inLim_frame {env : Env} (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S)
   omega
 
 /-- **Before any call**: the direction flag clear, the runtime's invariant and GOT slots at the
-entry's state. -/
-@[expose] def P0 (rt : Runtime) (σ0 : RtState) (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem
+entry's state, the hole as at the entry `m0` (`HoleKept`). -/
+@[expose] def P0 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)
+    (d : MachineData) : Prop :=
+  d.df = false ∧ rt.Inv σ0 d.dmem ∧ GotSlots σ0 d.dmem ∧ HoleKept m0 d
+
+omit [Kraken.Labels] in
+/-- **The hole across a write** to bytes that were data memory at the entry `m0` or before the
+write. -/
+theorem holeKept_step {m0 d d' : MachineData} {W : BitVec 64 → Prop} (h : HoleKept m0 d)
+    (hso : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ a, W a → (m0.dmem.get? a).isSome ∨ (d.dmem.get? a).isSome) : HoleKept m0 d' :=
+  fun p hp hn ↦ by
+    have hd := h p hp hn
+    rw [hso p fun hw ↦ by
+      rcases hW p hw with h' | h'
+      · rw [Option.isNone_iff_eq_none.mp hn] at h'; cases h'
+      · rw [Option.isNone_iff_eq_none.mp hd] at h'; cases h']
+    exact hd
 
 /-- **`P0` across a walk** that writes only into the frame. -/
 theorem P0.step {env : Env} {S' : SState} {d d' : MachineData} {g g' : Nat → BitVec 64}
-    (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S) (hP : P0 rt σ0 g d)
+    (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S) (hP : P0 rt σ0 m0 g d)
     (hm : Match env S' d') (hwf : env.WFRo) (henv : env.mem0 = d.dmem) (hdf : env.df = d.df)
     (h0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 144, 152))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
-    (hlim : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 152) : P0 rt σ0 g' d' := by
+    (hlim : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 152) : P0 rt σ0 m0 g' d' := by
   have hso := hm.sameOutside_within hwf hw
   rw [henv] at hso
   refine ⟨hm.df.trans (hdf.trans hP.1), rt.inv_frame σ0 _ _ hP.2.1 fun a ha ↦
     hso a fun h ↦ hpre.1.2.2.2.1 a (inLim_frame hpre hS h0 hlim h) ha,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hP.2.2 hso fun l hl i hi h ↦
-      hpre.1.2.2.2.2.2 l hl i hi (inLim_frame hpre hS h0 hlim h)⟩
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hP.2.2.1 hso fun l hl i hi h ↦
+      hpre.1.2.2.2.2.2 l hl i hi (inLim_frame hpre hS h0 hlim h),
+    holeKept_step hP.2.2.2 hso fun a h ↦
+      .inl (hpre.1.1.2.2.isSome_of_inRange (inLim_frame hpre hS h0 hlim h))⟩
 
 end
 

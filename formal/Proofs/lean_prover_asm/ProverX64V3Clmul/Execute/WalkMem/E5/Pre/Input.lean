@@ -316,7 +316,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     ⟨P.rt, hdf1, hout, hflags, by simp [readLimbs, hrl], hlimbs, hap⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) hstop
   -- Back from `keccak_input` (4165).
-  obtain ⟨hdf2, hrp, hres⟩ := hpost
+  obtain ⟨hdf2, hrp, -, hres⟩ := hpost
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
   have hcall : ∀ p, InRange (reg st1.data .rdi) inputBytes p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p := fun p hp ↦ by
@@ -542,7 +542,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
       by rw [hrsi4]; exact hsoff, H4.errConstsAt hrsp4⟩
     (fun st5 hpc5 hrsp5 hQ ↦ ?_) hstop
   -- Back from `{closure#20}` (7923): the loop's state with the runtime's, the error at `1680`.
-  obtain ⟨hdf5, σ5, eb, f, hrp5, hno5, hnew5, hf8, hswap5, hhand5⟩ := hQ
+  obtain ⟨hdf5, σ5, eb, f, hrp5, hno5, hnew5, hf8, hswap5, hhand5, hhk5⟩ := hQ
   have hrsp5' : rspOf st5.data = c.R := by rw [hrsp5, hrsp4]; exact BitVec.sub_add_cancel _ _
   have hout5 : ∀ p, InRange (reg st4.data .rdi) errBytes p →
       InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s2 p ∧ ¬ slotBytes c p := fun p hp ↦ by
@@ -550,7 +550,7 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
     exact hon3.slot_spill (o := 1680) (n := errBytes) (by decide) (by decide) (by decide) hp
   obtain ⟨σ6, tb6, eb6, hon5, hstep5, hnew6, hfresh, hkeep5⟩ :=
     hon3.of_errNew (f := f) hrsp4 hdf4 hk4 hs4 (fun p hp ↦ (hok4 p hp).1) hout5
-      (by unfold SegWalk.ErrNewPost; exact ⟨hdf5, σ5, eb, hrp5, hno5, hnew5, hswap5, hhand5⟩)
+      (by unfold SegWalk.ErrNewPost; exact ⟨hdf5, σ5, eb, hrp5, hno5, hnew5, hswap5, hhand5, hhk5⟩)
       hrsp5' hbaby
   rw [hrdi4] at hnew6
   have htag5 : WordAt st5.data.dmem (c.slot 1680 + 24#64) 4 9 :=

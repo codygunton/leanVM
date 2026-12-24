@@ -97,7 +97,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {k :
 bytes from `32`. -/
 theorem entry_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st ↦ ∃ g, At2 k m0 fsz (Out σ0 S m0) NoH hdr (P0 rt σ0) g st) ⟨m0, Host.addrOf k⟩ := by
+      (fun st ↦ ∃ g, At2 k m0 fsz (Out σ0 S m0) NoH hdr (P0 rt σ0 m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS
   obtain ⟨fp, fl, lp, ll, -, -, -, hnh, hhro, -⟩ := sites_parts hpre
   have he : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
@@ -126,7 +126,7 @@ theorem entry_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144
     (fun q hq ↦ ?_) (fun q hq ↦ by cases hq)
     (fun a h ↦ .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 96, 144)]) (fun _ _ ↦ rfl)
       (by decide +kernel) (h.elim id False.elim)))
-    (P0.step (g := g0 m0) hpre hS ⟨hA.p, hpre.1.2.1, hpre.1.2.2.2.2.1⟩ hm hA.wf rfl rfl h0
+    (P0.step (g := g0 m0) hpre hS ⟨hA.p, hpre.1.2.1, hpre.1.2.2.2.2.1, HoleKept.refl _⟩ hm hA.wf rfl rfl h0
       (lim := [(0, 96, 144)]) (by decide +kernel) (by decide))⟩
   simp only [hdr, mk, List.mem_singleton] at hq
   subst hq
@@ -141,8 +141,8 @@ theorem entry_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144
 
 /-- **`pc < src_lines.len()`?** From `hdr`: the line (`line`) or none (`noLine`). -/
 theorem hdr_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S)
-    (hline : Reach rt S σ0 m0 k line (P0 rt σ0)) (hno : Reach rt S σ0 m0 k noLine (P0 rt σ0)) :
-    Reach rt S σ0 m0 k hdr (P0 rt σ0) := by
+    (hline : Reach rt S σ0 m0 k line (P0 rt σ0 m0)) (hno : Reach rt S σ0 m0 k noLine (P0 rt σ0 m0)) :
+    Reach rt S σ0 m0 k hdr (P0 rt σ0 m0) := by
   intro g st hA
   obtain ⟨fp, fl, lp, ll, hfns, hlp, hll, hnh, hhro, -, -, -, hml, hnl, hlro, -⟩ := sites_parts hpre
   have hb4 : (hdr.envAt k g st.data).base 4 = reg m0 .rsi + 32#64 := hdr_base hA rfl
@@ -224,9 +224,9 @@ theorem hdr_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 �
 /-- **The line's `u32`**: `0` to `noLine`; else `fn_at`'s loop (`loopL`), or `<unknown fn>` for a
 program without functions (`fmt`). -/
 theorem line_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S)
-    (hno : Reach rt S σ0 m0 k noLine (P0 rt σ0)) (hfmt : Reach rt S σ0 m0 k fmt (NameP rt σ0 m0))
+    (hno : Reach rt S σ0 m0 k noLine (P0 rt σ0 m0)) (hfmt : Reach rt S σ0 m0 k fmt (NameP rt σ0 m0))
     (hloop : Reach rt S σ0 m0 k loopL (LoopP rt σ0 m0)) :
-    Reach rt S σ0 m0 k line (P0 rt σ0) := by
+    Reach rt S σ0 m0 k line (P0 rt σ0 m0) := by
   intro g st hA
   obtain ⟨fp, fl, lp, ll, hfns, -, -, -, -, -, -, hfro, -⟩ := sites_parts hpre
   have hb4 : (line.envAt k g st.data).base 4 = reg m0 .rsi + 32#64 := hdr_base hA rfl
@@ -391,7 +391,7 @@ theorem loopL_run (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 
 theorem noLine_step (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144 ≤ S)
     (hmal : Reach rt S σ0 m0 k mal (MalP rt σ0 m0))
     (hloop : Reach rt S σ0 m0 k loopN (LoopP rt σ0 m0)) :
-    Reach rt S σ0 m0 k noLine (P0 rt σ0) := by
+    Reach rt S σ0 m0 k noLine (P0 rt σ0 m0) := by
   intro g st hA
   obtain ⟨fp, fl, lp, ll, hfns, -, -, -, -, -, -, hfro, -⟩ := sites_parts hpre
   have hb4 : (noLine.envAt k g st.data).base 4 = reg m0 .rsi + 32#64 := hdr_base hA rfl
@@ -520,7 +520,7 @@ theorem loopN_succ (hp : Placed code k) (hpre : ErrNewPre rt S σ0 m0) (hS : 144
     refine hstr _ _ (step_to (B := str) hA hm hpc (σ := [(26, .lit 1), (25, .lit 0)]) (p := 4) (lim := [])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) rfl
       (by decide +kernel) ⟨hP.1, σ0, [], ⟨hP.2.1, ProverX64V3Clmul.Runtime.LiveApart.of_kept
-        hpre.1.2.2.1 (hA.kept.trans (hm.kept_ro hA.wf)), hP.2.2, fun a h ↦ .inl h⟩,
+        hpre.1.2.2.1 (hA.kept.trans (hm.kept_ro hA.wf)), hP.2.2.1, fun a h ↦ .inl h, hP.2.2.2⟩,
         ⟨show (BitVec.ofNat 64 0).toNat < 2 ^ 63 by decide, .inl ⟨rfl, rfl⟩⟩, fun b ↦ by simp,
         fun b hb ↦ by cases hb⟩)
   · -- a name: `malloc` of its length
