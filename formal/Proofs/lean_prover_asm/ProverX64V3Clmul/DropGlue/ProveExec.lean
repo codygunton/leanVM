@@ -116,10 +116,13 @@ def layoutReads (L : ProverAsm.Model.Layout.LayoutRs) (d : DataMem) (a : BitVec 
   blocksVecReads d a L.push ++ blocksVecReads d (off a 24) L.pull ++ blocksVecReads d (off a 48) L.count
 
 /-- **`drop_glue::<Layout>`'s contract**, the `Layout` at RDI the model's `L` (`ProverAsm.Contract.Bus.Callees.LayoutAt`),
-its 88 bytes read. -/
+its 88 bytes read: `GlueSpec`'s, the hole left alone (`HoleKept`, its frees'). It always returns (`Spec`: the drop
+only frees). -/
 def LayoutDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ L, GlueSpec ProverX64V3Clmul.Witness.LayoutLayoutLayout.entryLabel 88
-    (fun d a ↦ ProverAsm.Contract.Bus.Callees.LayoutAt d a L) (layoutFree L) (layoutReads L) rt S
+  ∀ L σ bl, Spec (Kraken.label! ProverX64V3Clmul.Witness.LayoutLayoutLayout.entryLabel)
+    (fun m ↦ ProverAsm.Contract.Bus.Callees.LayoutAt m.dmem (reg m .rdi) L ∧
+      GluePre rt S σ [(reg m .rdi, 88)] (layoutFree L m.dmem (reg m .rdi)) (layoutReads L m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ GluePost rt S σ bl m m' ∧ HoleKept m m')
 
 /-! ## `[Vec<BusForm>; 3]` -/
 
@@ -135,12 +138,14 @@ def busFormsReads (d : DataMem) (v : BitVec 64) : List HeapBlock :=
   if fieldOf d v 2 = 0 then [] else [(ptrOf d v 1, 72 * fieldOf d v 2)]
 
 /-- **`drop_glue::<[Vec<BusForm>; 3]>`'s contract**: three `Vec<BusForm>`s 24 bytes apart, 72 bytes read, each
-`Vec` within its capacity. -/
+`Vec` within its capacity; `GlueSpec`'s, the hole left alone (`HoleKept`). -/
 def BusForms3DropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  GlueSpec ProverX64V3Clmul.Bus.LeafBusFormVec3.entryLabel 72
-    (fun d a ↦ ∀ j < 3, VecOk d (off a (24 * j)))
-    (fun d a ↦ (List.range 3).flatMap fun j ↦ busFormsFree d (off a (24 * j)))
-    (fun d a ↦ (List.range 3).flatMap fun j ↦ busFormsReads d (off a (24 * j))) rt S
+  ∀ σ bl, Spec (Kraken.label! ProverX64V3Clmul.Bus.LeafBusFormVec3.entryLabel)
+    (fun m ↦ (∀ j < 3, VecOk m.dmem (off (reg m .rdi) (24 * j))) ∧
+      GluePre rt S σ [(reg m .rdi, 72)]
+        ((List.range 3).flatMap fun j ↦ busFormsFree m.dmem (off (reg m .rdi) (24 * j)))
+        ((List.range 3).flatMap fun j ↦ busFormsReads m.dmem (off (reg m .rdi) (24 * j))) bl m)
+    (fun m m' ↦ GluePost rt S σ bl m m' ∧ HoleKept m m')
 
 /-! ## `Flushes` and `[Table]` -/
 

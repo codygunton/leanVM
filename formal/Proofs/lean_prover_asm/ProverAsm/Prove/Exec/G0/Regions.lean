@@ -140,14 +140,14 @@ theorem entry_regions (m0 : MachineData) : entry.regions (g0 m0) = frameRs m0 :=
 
 /-- **The regions of a cut past the entry** are `frameRs`, then `extra`'s. -/
 theorem mk_regions {i ret : Nat} {regs : List (Reg64 × Sym)} {dirty : List (Nat × Nat × Nat)}
-    {extra : List (Nat × Nat)} {aliases : List (Sym × Nat × Int)} {O : BitVec 64 → Prop}
+    {extra : List (Nat × Nat)} {aliases : List (Sym × Nat × Int)} {born : List Nat} {O : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameSize O H (mk i regs dirty ret extra aliases) P g st) :
-    (mk i regs dirty ret extra aliases).regions g = frameRs m0 ++ extra.map fun q ↦ (g q.1, q.2) := by
+    (hA : At2 k m0 frameSize O H (mk i regs dirty ret extra aliases born) P g st) :
+    (mk i regs dirty ret extra aliases born).regions g = frameRs m0 ++ extra.map fun q ↦ (g q.1, q.2) := by
   have h18 := hA.m.labels (gotLabel "free") 4 rfl
-  have hb4 : ((mk i regs dirty ret extra aliases).envAt k g st.data).base 4 = g 18 :=
-    Env.base_eq (env := (mk i regs dirty ret extra aliases).envAt k g st.data) (b := g 18) (n := 8) rfl
+  have hb4 : ((mk i regs dirty ret extra aliases born).envAt k g st.data).base 4 = g 18 :=
+    Env.base_eq (env := (mk i regs dirty ret extra aliases born).envAt k g st.data) (b := g 18) (n := 8) rfl
   rw [hb4] at h18
   have h17 : g 17 = base m0 := by unfold base; rw [← hA.fixed.base]; bv_omega
   show (g 17, frameSize + 8) :: (g 5, 296) :: (g 3, 296) :: (g 2, 24) :: (g 18, 8) ::
