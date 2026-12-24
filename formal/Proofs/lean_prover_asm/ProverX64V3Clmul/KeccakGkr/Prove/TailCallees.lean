@@ -173,12 +173,6 @@ def TCallPost (rt : Runtime) (N : Nat) (Ïƒ : RtState) (X : Disp) (lines : Nat â†
 
 /-! ## `prove_layer` -/
 
-/-- **`prove_layer`'s stack**, one constant: its own frame, `74552` bytes (the return address, six
-pushes, the 32-byte alignment, `32 + 73728 + 704` bytes of locals, the probe loop `.LBB228_1`
-touching each page), and `32768` for its deepest callee (a dispatch's trampoline on the calling
-thread, `PolyEval::new`, `Round::add`, `eq_table` and the runtime below them). -/
-def proveLayerFrame : Nat := 74552 + 32768
-
 /-- `ROW`: the words of a table row, three per bit position. -/
 def rowWords : Nat := 3 * LeanVM.Protocol.Verifier.keccakBits
 

@@ -7,6 +7,9 @@ public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Model.KeccakGkr.Open.Reduction
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Contract
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.WorkerTls
+public import Bridge.ProverAsm.Statement.KeccakGkr.Layer
+public import Bridge.ProverAsm.Statement.Tables
 
 /-!
 # `Witness::prove`'s contract on x86-64
@@ -103,6 +106,12 @@ def WitnessMAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
 
 /-- `prove`'s frame: six pushes, `1944` bytes of locals, the return address. -/
 def proveFrame : Nat := 2000
+
+/-- **`prove_layer`'s stack**, one constant: its own frame, `74552` bytes (the return address, six
+pushes, the 32-byte alignment, `32 + 73728 + 704` bytes of locals, the probe loop `.LBB228_1`
+touching each page), and `32768` for its deepest callee (a dispatch's trampoline on the calling
+thread, `PolyEval::new`, `Round::add`, `eq_table` and the runtime below them). -/
+def proveLayerFrame : Nat := 74552 + 32768
 
 /-- The runtime's functions `prove` calls through their GOT slots. -/
 def gotSyms : List Label := ["malloc", "realloc", "posix_memalign", "free", "memcpy", "memset", "syscall"]
@@ -242,6 +251,19 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   perm : ConstAt Rd m.dmem permLabel 512 permValue
   /-- `fold_group::<N>`'s nibble masks, the byte `15` each. -/
   masks : ∀ N ∈ FoldGroup.chunkCounts, ConstAt Rd m.dmem (FoldGroup.maskLabel N) 1 15
+  /-- `WORKER_ID`'s `tls_index`, read bytes: `AtInstance::value`'s trampoline calls
+  `__tls_get_addr` on it. -/
+  wtls : WorkerTls Rd m.dmem X
+  /-- `prove_layer`'s constants (`proveLayerTables`), in place apart from the stack, read bytes;
+  its dispatches' vtables (`proveLayerVtables`), read bytes, data memory; its stack within the
+  callees'. -/
+  layerTables : ProverAsm.Statement.TablesAt m (S + proveFrame)
+    ProverAsm.Statement.KeccakGkr.proveLayerTables
+  layerTablesRd : ∀ p, InRegions (ProverAsm.Statement.tableRegions
+    ProverAsm.Statement.KeccakGkr.proveLayerTables) p → Rd p
+  layerVt : ∀ v ∈ ProverAsm.Statement.KeccakGkr.proveLayerVtables,
+    ProveVt Rd m.dmem v.1 v.2 ∧ Mapped m.dmem (ProverAsm.Runtime.addrOf v.1) 48
+  layerStack : proveLayerFrame ≤ S
 
 omit [Kraken.Labels] in
 /-- At the caller's depth `KECCAK_DEPTH = 12`, `slot_log` is `6`: `QKECCAK_SLOTS + QKECCAK_SPARE =

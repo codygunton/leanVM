@@ -296,7 +296,7 @@ theorem mallocT_step (he : Entry c) (hmal : MallocSpec c.rt c.S) (hal : AllocStm
   have hr1 := drop_rsp hAc hA hm hrsp
   obtain ⟨a, lines, pv, σc, sp, pf, haeq, haai, hrun1, hpos, hdisj, hmv, hwh⟩ := hP.run
   have hpre := hrun1.rtPre he hr1
-  refine (At2.call hA hm hpc (hmal σc) ⟨hpre, hP.df⟩ rfl (σ := σ') (res := [(.rax, j)])
+  refine (At2.call hA hm hpc (hmal σc) ⟨hpre, hn, hP.df⟩ rfl (σ := σ') (res := [(.rax, j)])
     (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOfT c env) hok
     fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
   obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq

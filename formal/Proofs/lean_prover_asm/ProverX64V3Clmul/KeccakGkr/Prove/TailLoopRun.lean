@@ -120,7 +120,7 @@ theorem s1990 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
   · -- the table's capacity `0`: none, the scratch's blocks of positive size
     exfalso
     have h0 := cond_and0 hc.1
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsc, -⟩ := hA.p
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsc, -⟩ := hA.p
     have := hsc.2.2.2.2.2.2.1
     simp only [tbOf] at this
     rw [show g 77 = 0 from h0] at this

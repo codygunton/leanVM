@@ -469,10 +469,9 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     fun hn h ↦ areaX_of_fill hSS hn h
   have hpA := hAr (hV1.pos _ hpb) (blockArea he hrun1 hr1 hpb)
   have hwA := hAr (hV1.pos _ hwm) (blockArea he hrun1 hr1 hwm)
-  have hoA := hAr (by decide) (frameArea he hrun1 hr1 (o := 208) (n := 24) (by decide) (by decide)
-    (by decide))
+  have hoA := hAr (by decide) (frameArea he hrun1 hr1 (o := 208) (n := 24) (by decide) (by decide))
   have hcA := hAr (by decide) (frameArea he hrun1 hr1 (o := 1504) (n := 48) (by decide)
-    (by decide) (by decide))
+    (by decide))
   have htA := hAr (by decide) (rdArea he hrun1 hr1 he.table.1.2.1 (constAt_rd he.table.1))
   -- Facts on bytes for the apartness.
   have hfr : ∀ o n, o + n ≤ 2016 → ∀ i < n,

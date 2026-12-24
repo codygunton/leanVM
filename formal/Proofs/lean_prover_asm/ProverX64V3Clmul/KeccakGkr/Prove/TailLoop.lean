@@ -12,8 +12,9 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopCuts
 (`c1990`). `LoopB ob`: `prove_layer`'s result at `576` (`592`), the step below `depth`, the old
 claim's blocks `ob` still to free (`c2002`, `c2006`, `c2011`). Both hold the run with the
 scratch's blocks (`tbOf`, `pdOf`), `open`'s moved blocks and the drops' (`loopRest`), the scratch,
-`eq` at `496` and the `AtInstance` at `344` (`MovedAt`), and the model's script left to run
-(`Whole`).
+`eq` at `496` and the `AtInstance` at `344` (`MovedAt`), the model's script left to run
+(`Whole`), and what `prove_layer` takes of them: the scratch's sizes (`ScratchSized`), its padding
+rows (`PadsOk`, kept by `padsOk_held`) and the claim's shape (`ClaimShape`).
 
 A byte of the frame's pieces or of the run's blocks keeps its value across a call that does not
 write it (`RunT.callKeep`), and the layouts with it (`claimAt_held`, `scratchAt_held`,
@@ -78,6 +79,8 @@ structure LoopA (c : Call)
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
   le : (g 76).toNat ≤ c.w.shape.depth
+  sized : ScratchSized c.w.shape (tbOf g) (pdOf g)
+  pads : PadsOk d.dmem c.w (pdOf g)
   res : ∃ (cl : LeanVM.Protocol.Verifier.KeccakClaim) (a : OpenMoved)
     (lines : Nat → BitVec 64 × Nat) (pv : VecHdr) (σc : RtState) (sp : Sponge) (pf : List UInt8),
     RunT c lines (claimBlocks (lastPb g) (lastWb g) ++ loopRest g a) sp pf pv σc d ∧
@@ -87,7 +90,7 @@ structure LoopA (c : Call)
     ClaimAt (ClaimR (fa c 1048) (lastPb g) (lastWb g)) d.dmem (fa c 1048) (lastPb g) (lastWb g)
       cl ∧
     ScratchAt d.dmem (fa c 256) (tbOf g) (pdOf g) ∧ MovedAt c a 512 360 d.dmem ∧
-    Whole c pl a (g 76).toNat cl sp pf
+    Whole c pl a (g 76).toNat cl sp pf ∧ ClaimShape c.w.shape cl
 
 /-- **`prove_layer`'s result at `576`** (`c2002`, `c2006`, `c2011`), the old claim's blocks `ob g`
 still to free, ghosts `g`. -/
@@ -99,6 +102,8 @@ structure LoopB (c : Call)
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
   lt : (g 76).toNat < c.w.shape.depth
+  sized : ScratchSized c.w.shape (tbOf g) (pdOf g)
+  pads : PadsOk d.dmem c.w (pdOf g)
   res : ∃ (cl : LeanVM.Protocol.Verifier.KeccakClaim) (pb wb : BitVec 64 × Nat) (a : OpenMoved)
     (lines : Nat → BitVec 64 × Nat) (pv : VecHdr) (σc : RtState) (sp : Sponge) (pf : List UInt8),
     RunT c lines (ob g ++ (claimBlocks pb wb ++ loopRest g a)) sp pf pv σc d ∧
@@ -106,7 +111,7 @@ structure LoopB (c : Call)
     (ob g ++ (claimBlocks pb wb ++ loopRest g a)).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
     ClaimAt (ClaimR (fa c 592) pb wb) d.dmem (fa c 592) pb wb cl ∧
     ScratchAt d.dmem (fa c 256) (tbOf g) (pdOf g) ∧ MovedAt c a 512 360 d.dmem ∧
-    Whole c pl a ((g 76).toNat + 1) cl sp pf
+    Whole c pl a ((g 76).toNat + 1) cl sp pf ∧ ClaimShape c.w.shape cl
 
 end
 
@@ -116,6 +121,19 @@ public section
 
 variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState}
+
+omit [Kraken.Labels] in
+/-- The scratch's padding rows' block is a block of the run. -/
+theorem pd_mem_loopRest {g : Nat → BitVec 64} {a : OpenMoved} :
+    ((pdOf g).1, 8 * (pdOf g).2) ∈ loopRest g a := by
+  simp [loopRest, scratchBlocks]
+
+omit [Kraken.Labels] in
+/-- **The padding rows held**: their bytes kept. -/
+theorem padsOk_held {w : ProverAsm.Model.KeccakGkr.Witness.WitnessM} {pb : BitVec 64 × Nat}
+    {d d' : DataMem} (h : PadsOk d w pb)
+    (hm : ∀ p, InRange pb.1 (8 * pb.2) p → d'.get? p = d.get? p) : PadsOk d' w pb :=
+  h.imp id fun h i hi ↦ (hm _ (inRange_of_lt _ hi)).trans (h i hi)
 
 omit [Kraken.Labels] in
 theorem frameP_of {o n : Nat} (ho : 16 ≤ o) (hon : o + n ≤ 2008) {p : BitVec 64}

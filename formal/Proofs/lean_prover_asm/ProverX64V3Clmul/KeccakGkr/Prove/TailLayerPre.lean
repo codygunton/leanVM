@@ -8,7 +8,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
 - `witnessMAt_move`: the witness in a later memory, its read bytes kept;
 - `frame_regions`: pieces of the frame's region and blocks of the run, a transcript call's regions;
 - `claimBlocks_vecBl`: a claim's blocks as its two `Vec`s' (`vecBl`);
-- `prov_outT`: a byte the run may hand out is outer memory or was unmapped at the entry.
+- `prov_outT`: a byte the run may hand out is outer memory or was unmapped at the entry;
+- `proveVt_move`: a dispatch's vtable in a later memory, its bytes kept.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -19,6 +20,16 @@ open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (VecAt NatAt SliceAt ElemsAt at')
 
 public section
+
+/-- **A dispatch's vtable in a later memory**: its `48` bytes kept and read bytes there. -/
+theorem proveVt_move [Kraken.Labels] {Rd Rd' : BitVec 64 → Prop} {d d' : DataMem} {l t : Label}
+    (h : ProveVt Rd d l t) (hR : ∀ i < 48, Rd' (addrOf l + BitVec.ofNat 64 i))
+    (hm : ∀ i < 48, d'.get? (addrOf l + BitVec.ofNat 64 i) = d.get? (addrOf l + BitVec.ofNat 64 i)) :
+    ProveVt Rd' d' l t := by
+  obtain ⟨⟨hw, hnw⟩, hnw48, -⟩ := h
+  refine ⟨⟨hw.of_agree fun j hj ↦ ?_, hnw⟩, hnw48, hR⟩
+  rw [add_add_ofNat, add_add_ofNat]
+  exact hm _ (by omega)
 
 section
 variable {R R' : BitVec 64 → Prop} {d d' : DataMem}

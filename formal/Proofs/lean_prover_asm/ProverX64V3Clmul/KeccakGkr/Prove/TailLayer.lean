@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
+public import ProverAsm.Bus.X64.LayoutTables.Kit
 
 /-!
 # `Witness::prove`'s layer loop: `prove_layer`'s call (x86-64)
@@ -8,7 +9,9 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
 `layer_step`: from the loop's head (`c1992`, `LoopH`) the code calls `prove_layer(out, ps, self,
 scratch, step, claim)` with the result at code offset `576`, the scratch at `240` and the claim at
 `1032`; at its return (`c2002`) the new claim is at `576` and the old claim's blocks are still to
-free (`LoopB`), or the run stops.
+free (`LoopB`), or the run stops. The loop's state gives `prove_layer` the scratch's sizes, its
+padding rows and the claim's shape, and the entry its constants, its vtables and its stack
+(`ProvePre.layerTables`, `layerVt`, `layerStack`), their bytes read bytes kept since the entry.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -44,8 +47,8 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
     Eventually (step1 Host.exe) (fun st' ↦
       At2 k c.m0 2008 (OutT c) NoH c2002
         (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' ∨ AtStop st') st := by
-  obtain ⟨⟨hdf, h30, h31, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
-    hwh⟩, hlt⟩ := hA.p
+  obtain ⟨⟨hdf, h30, h31, -, hsz, hpd, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
+    hmv, hwh, hcs⟩, hlt⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hbase : c.base.toNat + 2016 ≤ 2 ^ 64 := by omega
   refine At2.walk hp hA w1992 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -175,7 +178,25 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
       · exact hnp h
   have hPc : ProveLayerPre c.rt c.S σc c.X lines Rd' c.w cl (lastPb g) (lastWb g) (tbOf g)
       (pdOf g) sp pf c.os (hT c pv) st1.data := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun b hb ↦ (hrun1.blocks b (hL b hb)).1⟩
+    -- `prove_layer`'s constants and vtables: read bytes, kept since the entry.
+    have htabB : ∀ p, InRegions (ProverAsm.Statement.tableRegions
+        ProverAsm.Statement.KeccakGkr.proveLayerTables) p → (c.m0.dmem.get? p).isSome := by
+      rintro p ⟨r, hr, hin⟩
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+      obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+      exact (he.layerTables t ht).2.1 j hj
+    have htab : ProverAsm.Statement.TablesAt st1.data c.S
+        ProverAsm.Statement.KeccakGkr.proveLayerTables :=
+      ProverAsm.Bus.X64.LayoutTables.tablesAt_below he.layerTables h1
+        (n := 2000) (by unfold proveFrame; omega) hr1 fun t ht i hi ↦ by
+          have hin : InRegions (ProverAsm.Statement.tableRegions
+              ProverAsm.Statement.KeccakGkr.proveLayerTables)
+              ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
+            ⟨_, List.mem_map_of_mem ht, inRange_of_lt _ hi⟩
+          exact hrd1 _ (he.layerTablesRd _ hin) (htabB _ hin)
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun b hb ↦ (hrun1.blocks b (hL b hb)).1, he.shape, hsz,
+      padsOk_held hpd (fun p hp ↦ hkB p ⟨_, List.mem_append_right _ pd_mem_loopRest, hp⟩), hcs,
+      htab, fun p hp ↦ ⟨he.layerTablesRd p hp, htabB p hp⟩, fun v hv ↦ ?_, he.layerStack⟩
     · rw [hrdi1, hrcx1, hr91, hrsi1]; exact hpre
     · rw [hrdx1]
       exact witnessMAt_move he.witness fun p hp hmp ↦ ⟨⟨hp, hmp⟩, hrd1 p hp hmp⟩
@@ -187,11 +208,14 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact claimAt_move hcl (fun p hp ↦ ⟨trivial, hp.elim (hkF 1048 456 (by norm_num)
         (by norm_num) p) fun ⟨b, hb, hin⟩ ↦ hkB p ⟨b, List.mem_append_left _ hb, hin⟩⟩)
         fun i hi ↦ hkF 1048 456 (by norm_num) (by norm_num) _ (inRange_of_lt _ (by omega))
+    · obtain ⟨hvt, hvm⟩ := he.layerVt v hv
+      exact proveVt_move hvt (fun i hi ↦ ⟨hvt.2.2 i hi, hvm i hi⟩)
+        fun i hi ↦ hrd1 _ (hvt.2.2 i hi) (hvm i hi)
   refine (At2.callS (Stp := AtStop) hA hm hpc (hpl σc lines Rd' c.w cl (lastPb g) (lastWb g)
     (tbOf g) (pdOf g) sp pf c.os (hT c pv)) hPc rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := climPL) (cp := [])
     (Rc := RcOfT c env) e2002 fun st2 hq ↦ ?_).mono fun _ h ↦ h
-  obtain ⟨cl', sp', pf', σ2, pb', wb', hdr, hcl', hpw', htc⟩ := hq
+  obtain ⟨cl', sp', pf', σ2, pb', wb', hdr, hcl', hpw', hcs', hpd', -, htc⟩ := hq
   rw [hr81] at hdr
   rw [hrdi1] at hcl' htc
   rw [hrsi1] at htc
@@ -285,8 +309,8 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun x h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e2002_cov (H' := NoH _) (fun a h ↦ h) x
       h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, h30, h31, hlt, cl', pb', wb', a, lines', pv', σ2, sp', pf', ?_, ?_, ?_, hcl', hsc2, hmv2,
-    Cont.step hwh hlt hdr⟩
+    hdf2, h30, h31, hlt, hsz, hpd', cl', pb', wb', a, lines', pv', σ2, sp', pf', ?_, ?_, ?_, hcl',
+    hsc2, hmv2, Cont.step hwh hlt hdr, hcs'⟩
   · rcases hq with (hq | ⟨b, hb, hin⟩) | hq | hq | hq | ⟨b, hb, _⟩
     · exact .inl (inLim_of_fa he hb0' (o := 592) (n := 456) (by norm_num) (by simp [climPL]) hq)
     · exact .inr (.inl ⟨b, hL b (List.mem_append_left _ hb), hin⟩)
