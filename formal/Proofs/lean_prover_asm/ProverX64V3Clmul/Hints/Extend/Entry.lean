@@ -85,7 +85,8 @@ theorem carry_entry (C : Ctx c) {d : MachineData} (hk : Kept c.m0.dmem d.dmem)
       own := C.heap.2.2.2.1
       swap := fun b ↦ ⟨fun hb' ↦ by_cases (fun h : b ∈ c.old ↦ .inr h) fun h ↦ .inl ⟨hb', h⟩,
         fun hb' ↦ hb'.elim (·.1) fun h ↦ (C.heap.1 b h).1⟩
-      fresh := fun b hb' i hi ↦ .inr (.inr ⟨b, hb', inRange_off0 hi⟩) }
+      fresh := fun b hb' i hi ↦ .inr (.inr ⟨b, hb', inRange_off0 hi⟩)
+      hole := holeKept_of_writes C.rtpre hso fun q hq ↦ scratchRet_of_scratch (hin q hq) }
 
 /-- **The walk's writes to the frame below `B`**: memory changes only there. -/
 theorem same_of_frame (C : Ctx c) {B : Nat} (hB : B ≤ 120) {env : Env} {S : SState}

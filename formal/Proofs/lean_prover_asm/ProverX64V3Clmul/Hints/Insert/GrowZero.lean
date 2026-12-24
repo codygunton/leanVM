@@ -382,7 +382,7 @@ theorem win_hg {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (how : o + w ≤ N) {env : Env} (hb5 : env.regions[5]? = some (blk + BitVec.ofNat 64 o, w))
     {lim : List (Nat × Nat × Nat)} (hl : limOk w lim = true) (hl5 : lim.all (·.1 == 5) = true)
     {g' : Nat → BitVec 64} {a : BitVec 64} (ha : InLim env lim a) : HG S σ m0 hc t g' a := by
-  obtain ⟨σc, -, -, hbl, -⟩ := gc.run
+  obtain ⟨σc, -, -, hbl, -, -⟩ := gc.run
   have hnw : blk.toNat + N ≤ 2 ^ 64 := (hbl _ hbk).2.2
   obtain ⟨b, n, hb, h1, h2⟩ := lim5 hl hl5 ha
   rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb

@@ -681,7 +681,7 @@ theorem call_step (C : Ctx off rt S σ0 m0) (P : Pushed rt S σ0 m0 mp) (hdk : D
       omega
   have hdf2' : st2.data.df = false := hdf2.trans M.df
   refine free_call (n := v.n) hfree hpc2.1 hpre2 hdf2' (by rw [hrdi2, hlive]; exact hl)
-    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_⟩
+    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_⟩
   · rw [hpc3, hpc2.2]
   · rw [hrsp3, hrsp2, M.rsp]
     bv_omega
@@ -799,7 +799,7 @@ theorem tail_free (C : Ctx off rt S σ0 m0) (hfree : FreeSpec rt S) {G : BitVec 
   have hT := C.T
   have hpre : RtPre rt S σ' st5.data := RtPre.of_frame C.pre hf ersp (by omega) hG
   refine free_call hfree hpc hpre hdf hl
-    fun st6 σ'' hpc6 hrsp6 hsv6 hdf6 hf6 hl6 ↦ .done _ ⟨by rw [hpc6, hret], by rw [hrsp6, ersp], σ'',
+    fun st6 σ'' hpc6 hrsp6 hsv6 hdf6 hf6 hl6 _ ↦ .done _ ⟨by rw [hpc6, hret], by rw [hrsp6, ersp], σ'',
       RtPost.of_frame (fun r hr ↦ (hsv6.1 r hr).trans (hsv r hr))
         ((hf.trans hf6).mono (fun q hq ↦ ?_) fun _ h ↦ h) fun _ h ↦ h, hl6, hdf6⟩
   rcases hq with hq | hq

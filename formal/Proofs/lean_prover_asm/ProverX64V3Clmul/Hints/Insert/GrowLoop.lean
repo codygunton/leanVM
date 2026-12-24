@@ -481,7 +481,7 @@ theorem stepR (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 
     (Rc := fun a ↦ σc.own a ∨ scratch st'.data S a ∨ InRegions [nblk g t, tblk g t] a ∨
       (st'.data.dmem.get? a).isNone)
     ok_wR_J fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr (.inr (.inl ⟨_, h, rfl⟩))) .inl
-  obtain ⟨hdf2, σ', h'', hpost, hno', hidx', hsw, hor, -⟩ := hq
+  obtain ⟨hdf2, σ', h'', hpost, hno', hidx', hsw, hor, -, hhkI⟩ := hq
   have hh : h'' = hN g := hor.resolve_left (by omega)
   subst hh
   rw [hSS, hrdi, hszi, hN_blocks] at hpost
@@ -521,7 +521,7 @@ theorem stepR (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 
     · exact .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) cov_RJ h)
     · exact .inr (.inl h)
   · -- The growth's context after the call.
-    refine gc_after gc1 ha hr1 hpost hdf2 (fun p h ↦ ?_) (fun b ↦ ?_)
+    refine gc_after (hh := hhkI) gc1 ha hr1 hpost hdf2 (fun p h ↦ ?_) (fun b ↦ ?_)
       (gc_live_after ha hpost (fun x hx ↦ hx) fun x hx ↦ ?_) hno' gc1.src gc1.apart hmS
       (fun q hq h ↦ h.elim (fun h ↦ ?_) (hSnew q hq))
     · rcases h with h | ⟨x, hx, hq⟩

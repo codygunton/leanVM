@@ -136,7 +136,7 @@ theorem index_call (C : NCtx c) (hidx : IndexNewSpec c.rt (c.T + 80)) {o : Nat} 
   refine callS_then hpc (hidx σ) hpre (fun st' hpc' hrsp' hpost ↦ ?_) hstop
   unfold IndexNewPost at hpost
   rw [e, hrdi] at hpost
-  obtain ⟨hdf', σ', h, hrt, hown, hix, hswap, hhand⟩ := hpost
+  obtain ⟨hdf', σ', h, hrt, hown, hix, hswap, hhand, hhk⟩ := hpost
   obtain ⟨hlive, hNp, hNpos⟩ := idx_blocks (n := 16) hrt.2.2.1 hswap (by decide)
   have := cr.call (P := B) (O := []) (N := h.blocks 16) (Q := []) C hr hrt
     (fun q hq ↦ .inl ⟨by
@@ -146,7 +146,7 @@ theorem index_call (C : NCtx c) (hidx : IndexNewSpec c.rt (c.T + 80)) {o : Nat} 
       have := C.T; have := c.N_eq; have := C.base_toNat
       simp only [indexBytes] at hi
       omega, hown q ⟨_, List.mem_singleton_self _, hq⟩⟩) (by simp) hlive (by simpa using hswap)
-    (.inr fun b hb ↦ handed_mono (hhand b hb) fun _ h ↦ h.elim) hNp hNpos
+    (.inr fun b hb ↦ handed_mono (hhand b hb) fun _ h ↦ h.elim) hNp hNpos hhk
   exact cont st' σ' h hpc' (by rw [hrsp', hr]) hdf' (by simpa using this) hix hrt.1.1
     fun q hq hq' ↦ cr.agree C hr hrt hq fun hin ↦ by
       obtain ⟨i, hi, rfl⟩ := inRange_elim hin

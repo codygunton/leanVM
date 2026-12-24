@@ -71,7 +71,7 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : Exten
       (frEnv c st.data ret29) = decide (1 ≤ (reg c.m0 .rsi).toNat / 64) := by
     simp only [SBool.eval]
     rw [shr6_eval, hlen, show (frEnv c st.data ret29).regs .r14 = reg st.data .r14 from rfl, hr14,
-      ult_ofNat (by have := (reg c.m0 .rsi).isLt; omega) (by decide)]
+      ExtendProof.ult_ofNat (by have := (reg c.m0 .rsi).isLt; omega) (by decide)]
     by_cases h1 : 1 ≤ (reg c.m0 .rsi).toNat / 64
     · rw [decide_eq_false (by omega : ¬ (reg c.m0 .rsi).toNat / 64 < 1), decide_eq_true h1]; rfl
     · rw [decide_eq_true (by omega : (reg c.m0 .rsi).toNat / 64 < 1), decide_eq_false h1]; rfl
@@ -124,7 +124,7 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : Exten
         exact cr2.constsOff C (o := 128) (n := 648) (by decide) (by decide) fun b h ↦ h
     refine callS_then hpc2 (hext σ h base) hpre (fun st3 hpc3 hrsp3 hpost ↦ ?_)
       fun st' hs ↦ .done _ (.inl hs)
-    obtain ⟨σ', h', hdf3, hrt, hown, hgp3, hswap, hmv, -, -, hdisj⟩ := hpost
+    obtain ⟨σ', h', hdf3, hrt, hown, hgp3, hswap, hmv, -, -, hdisj, hhk3⟩ := hpost
     simp only [erdi2, ersi2] at hrt hown hgp3 hswap hmv hdisj
     have hpos : ∀ b ∈ h'.blocks (base.extend (reg c.m0 .rsi).toNat), 0 < b.2 :=
       fun b hb' ↦ growTo_pos hgp3 hb'
@@ -144,7 +144,7 @@ theorem grow_step (hp : Placed code k) (hdk : DfKept) (C : NCtx c) (hext : Exten
             hown q ⟨_, List.mem_singleton_self _, hq⟩⟩
         · exact .inr hq
         · exact hq.elim) (by simp) hlive hswap' hmv hdisj.2
-      hpos
+      hpos hhk3
     let ret34 := (Host.addrOf (k + b34Offset + b34.length)).toBitVec
     have cr3' : NCarry c σ' (h'.blocks (tNew c)) st3.data := by simpa using cr3
     have ersp3 : rspOf st3.data = c.base + 8#64 := by rw [hrsp3, ersp2]
