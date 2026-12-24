@@ -150,7 +150,7 @@ theorem Cx.loc_word {d d' : DataMem} (hl : ∀ a, Loc hF m0 a → d'.get? a = d.
 /-- `free`'s GOT slot holds `free`'s address, at any state of the run. -/
 theorem Cx.got_byte {d : List Blk} (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp d st) {j : Nat}
     (hj : j < 8) : st.data.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j) := by
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j) := by
   rw [T.get_got C.V C.P hj]
   obtain ⟨hm, hw⟩ := (C.V.pre.2.2.2.2.1.1 "free" (by decide)).1
   rw [get?_of_wordOf hm hj, hw, LibcWitness.byteOf_eq]
@@ -210,7 +210,7 @@ theorem m_k {a : BitVec 64} (h32 : LW m0 m.dmem 32 (a + BitVec.ofNat 64 32).toNa
 
 omit [Host] in
 theorem m_f (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [got] ret) fS m :=
   m_got ret (r := 0) (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg
@@ -218,7 +218,7 @@ theorem m_f (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
 omit [Host] in
 theorem m_t (h8 : LW m0 m.dmem 8 h.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [(h, 32), got] ret) tS m :=
   m_got ret (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(load_frame h8).trans (BitVec.add_zero _).symm, (BitVec.add_zero _).symm, trivial⟩) rfl hg
@@ -227,7 +227,7 @@ omit [Host] in
 theorem m_rh {e : BitVec 64} (h14 : m.regs.get64 .r14 = e + BitVec.ofNat 64 16)
     (h15 : m.regs.get64 .r15 = jtA) (htag : wordOf m.dmem e 4 < 16)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
-      some (byteOf (Kraken.label! "free").toBitVec j)) :
+      some (NativeRustcX64.Sym.byteOf (Kraken.label! "free").toBitVec j)) :
     Match (E m0 m [(e, 40), (jtA, 64), got] ret) rhS m :=
   m_got ret (r := 2) (match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
     ⟨hr.trans frm8.symm, h14, h15.trans (BitVec.add_zero _).symm, trivial⟩ ⟨rfl, trivial⟩

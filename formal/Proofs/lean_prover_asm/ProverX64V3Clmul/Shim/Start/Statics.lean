@@ -126,7 +126,8 @@ def EmptyTableAt [Kraken.Labels] (d : DataMem) : Prop :=
   WordAt d t 8 g.toNat ∧ BytesAt d (t + 8#64) (List.replicate 24 0) ∧
     BytesAt d g (List.replicate 16 0xFF) ∧ g.toNat % 16 = 0
 
-/-- The read-only regions of `StartStatics` besides `Program::new`'s. -/
+/-- The read-only regions of `StartStatics` besides `Program::new`'s; the last, `KEYS`' `tls_index`,
+which `RandomState::new`'s keys read through. -/
 def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [((Kraken.label! hintsJtLabel).toBitVec, 64), ((Kraken.label! ".LJTI18_0").toBitVec, 64),
     ((Kraken.label! ".LJTI18_1").toBitVec, 64),
@@ -135,7 +136,8 @@ def startRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
     ((Kraken.label! utf8WidthLabel).toBitVec, 256), ((Kraken.label! emptyTableLabel).toBitVec, 32),
     ((Kraken.label! emptyGroupLabel).toBitVec, 16)] ++
   ProgramNew.jumpTables.map (fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ++
-  HashTable.poolRegions (rehashPools ++ insertPools ++ decodeHintPools)
+  HashTable.poolRegions (rehashPools ++ insertPools ++ decodeHintPools) ++
+  [(addrOf keysTlsIndexLabel, 16)]
 
 /-- Memory `d'` agrees with `d` on the regions `rs`. -/
 def AgreeOn (d d' : DataMem) (rs : List (BitVec 64 × Nat)) : Prop :=
@@ -161,19 +163,57 @@ def StaticsContent [Host] (σ : RtState) (d : DataMem) : Prop :=
     TableDataAt d (utf8WidthLabel, utf8WidthBytes) ∧
     HashTable.PoolsAt d (rehashPools ++ insertPools ++ decodeHintPools) ∧ EmptyTableAt d
 
+/-- **The statics `start` and its callees read in memory `d`**: `staticRegions` and `TABLES`'
+buffers (`gPowBlocks`, none until `TABLES` is built). -/
+abbrev staticsIn [Kraken.Labels] (d : DataMem) : List (BitVec 64 × Nat) :=
+  staticRegions ++ Build.X64.gPowBlocks d
+
 /-- **The read-only data `start` and its callees read**, the runtime at `σ`, apart from the stack
 `stk` and the caller's objects `objs`: what they hold (`StaticsContent`), in any memory that agrees
-on their regions and on some blocks `gb` (`TABLES`' buffers); no byte of those regions in `stk` or
-an object, each not wrapping around and apart from the GOT slots, the static ones none of the
-runtime's. -/
+on their regions and on `TABLES`' buffers (`staticsIn`); no byte of those in `stk` or an object,
+each not wrapping around and apart from the GOT slots; each data memory and none of the runtime's.
+-/
 def StartStatics [Host] (σ : RtState) (d : DataMem) (stk : BitVec 64 × Nat)
     (objs : List (BitVec 64 × Nat)) : Prop :=
-  StaticsContent σ d ∧ ∃ gb : List (BitVec 64 × Nat),
-    (∀ d', AgreeOn d d' (staticRegions ++ gb) → StaticsContent σ d') ∧
-    (∀ r ∈ staticRegions ++ gb, NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧ ∀ i < r.2,
+  StaticsContent σ d ∧ (∀ d', AgreeOn d d' (staticsIn d) → StaticsContent σ d') ∧
+    (∀ r ∈ staticsIn d, NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧ ∀ i < r.2,
       ¬ InRange stk.1 stk.2 (r.1 + BitVec.ofNat 64 i) ∧
       ∀ o ∈ objs, ¬ InRange o.1 o.2 (r.1 + BitVec.ofNat 64 i)) ∧
-    ∀ r ∈ staticRegions, ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
+    ∀ r ∈ staticsIn d, Mapped d r.1 r.2 ∧ ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
+
+/-- `TABLES`' region is one of `staticRegions`. -/
+theorem tablesRegion_mem [Kraken.Labels] : ProgramNew.tablesRegion ∈ staticRegions := by
+  simp [staticRegions]
+
+/-- **`TABLES`' buffers** in memory that agrees on `TABLES`' 56 bytes: the same. -/
+theorem gPowBlocks_congr [Kraken.Labels] {d d' : DataMem}
+    (h : ∀ i < 56, d'.get? (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i) =
+      d.get? (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 i)) :
+    Build.X64.gPowBlocks d' = Build.X64.gPowBlocks d := by
+  have hw : ∀ o n, o + n ≤ 56 → wordOf d' (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 o) n =
+      wordOf d (ProgramNew.tablesRegion.1 + BitVec.ofNat 64 o) n := by
+    intro o n hon
+    unfold wordOf
+    congr 1
+    refine List.map_congr_left fun i hi ↦ ?_
+    have hi' := List.mem_range.mp hi
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, h _ (by omega)]
+  unfold Build.X64.gPowBlocks
+  have h48 := hw 48 4 (by omega)
+  have hk : ∀ k ∈ List.range 2,
+      (BitVec.ofNat 64 (wordOf d' (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k + 8)) 8),
+        8 * wordOf d' (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k)) 8) =
+      (BitVec.ofNat 64 (wordOf d (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k + 8)) 8),
+        8 * wordOf d (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k)) 8) := fun k hk ↦ by
+    have := List.mem_range.mp hk
+    rw [show Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k + 8) =
+        ProgramNew.tablesRegion.1 + BitVec.ofNat 64 (24 * k + 8) from rfl,
+      show Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k) =
+        ProgramNew.tablesRegion.1 + BitVec.ofNat 64 (24 * k) from rfl,
+      hw _ 8 (by omega), hw _ 8 (by omega)]
+  dsimp only
+  rw [show addrOf Build.X64.gPowTablesLabel + 48#64 = ProgramNew.tablesRegion.1 + BitVec.ofNat 64 48 from rfl,
+    h48, List.map_congr_left hk]
 
 /-- **The data kept across writes elsewhere**: in memory `d'` that agrees with `d` outside the
 stack `stk`, with a smaller stack `stk'` and objects `objs'` each inside `stk` or one of `objs`. -/
@@ -184,15 +224,21 @@ theorem StartStatics.frame [Host] {σ : RtState} {d d' : DataMem} {stk stk' : Bi
     (hobj : ∀ o' ∈ objs', ∀ p, InRange o'.1 o'.2 p →
       InRange stk.1 stk.2 p ∨ ∃ o ∈ objs, InRange o.1 o.2 p) :
     StartStatics σ d' stk' objs' := by
-  obtain ⟨-, gb, hc, hr, hown⟩ := h
-  have hag : AgreeOn d d' (staticRegions ++ gb) := fun r hr' i hi ↦ hd _ ((hr r hr').2.2 i hi).1
-  refine ⟨hc d' hag, gb, fun d'' h'' ↦ hc d'' fun r hr' i hi ↦ (h'' r hr' i hi).trans (hag r hr' i hi),
-    fun r hr' ↦ ?_, hown⟩
-  obtain ⟨hnw, hgot, hi⟩ := hr r hr'
-  refine ⟨hnw, hgot, fun i hlt ↦ ⟨fun hin ↦ (hi i hlt).1 (hstk _ hin), fun o' ho' hin ↦ ?_⟩⟩
-  rcases hobj o' ho' _ hin with hs | ⟨o, ho, hin'⟩
-  · exact (hi i hlt).1 hs
-  · exact (hi i hlt).2 o ho hin'
+  obtain ⟨-, hc, hr, hown⟩ := h
+  have hag : AgreeOn d d' (staticsIn d) := fun r hr' i hi ↦ hd _ ((hr r hr').2.2 i hi).1
+  have hgb : Build.X64.gPowBlocks d' = Build.X64.gPowBlocks d :=
+    gPowBlocks_congr fun i hi ↦ hag _ (List.mem_append_left _ tablesRegion_mem) i hi
+  unfold StartStatics staticsIn
+  rw [hgb]
+  refine ⟨hc d' hag, fun d'' h'' ↦ hc d'' fun r hr' i hi ↦ (h'' r hr' i hi).trans (hag r hr' i hi),
+    fun r hr' ↦ ?_, fun r hr' ↦ ⟨fun i hi ↦ ?_, (hown r hr').2⟩⟩
+  · obtain ⟨hnw, hgot, hi⟩ := hr r hr'
+    refine ⟨hnw, hgot, fun i hlt ↦ ⟨fun hin ↦ (hi i hlt).1 (hstk _ hin), fun o' ho' hin ↦ ?_⟩⟩
+    rcases hobj o' ho' _ hin with hs | ⟨o, ho, hin'⟩
+    · exact (hi i hlt).1 hs
+    · exact (hi i hlt).2 o ho hin'
+  · rw [hag r hr' i hi]
+    exact (hown r hr').1 i hi
 
 end
 

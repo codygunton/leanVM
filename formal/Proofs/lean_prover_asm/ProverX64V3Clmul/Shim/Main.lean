@@ -360,7 +360,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     omega
   have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
-      fun _ h ↦ h.elim⟩
+      fun _ h ↦ h.elim, fun _ _ _ _ ↦ he.smTables 0 (Nat.succ_pos 55)⟩
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
@@ -403,7 +403,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStarted PR c x)
     (by heavy_decide) ?_) fun s2 h ↦ ?_
   · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost⟩ := hq
+    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hout2, hpost, -⟩ := hq
     rw [hrdi, hrdx] at hrp hpost
     rw [hrdx] at hout2
     have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
