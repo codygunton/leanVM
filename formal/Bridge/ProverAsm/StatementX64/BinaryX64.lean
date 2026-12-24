@@ -145,8 +145,11 @@ def proverGotStdSyms : List Label := proverGotSyms.filter fun l ↦ !ProverAsm.R
 /-- The symbols the dynamic loader binds that the linked process reaches: the C library's functions that
 the ingested code reads through a GOT slot (`proverGotSyms`) and the stop entries the ELF imports
 (`proverImportedStops`: `abort`, whose GLOB_DAT slot no checked instruction reads, and `_Unwind_Resume`,
-reached through its procedure linkage table entry). -/
-def proverLoaderSyms : List Label := proverGotSyms ++ proverImportedStops
+reached through its procedure linkage table entry), and `__cxa_thread_atexit_impl`: the `Register` cut's
+prefix of `std`'s `thread_local::destructors::linux_like::register` reads its slot (`cmpq $0` and
+`jmpq *`, `__cxa_thread_atexit_impl@GOTPCREL(%rip)`) on the path `Runtime.Register`'s contract proves, and
+the same checked slot evidence (`x64LoaderSlot`, 0x1a4ec8 on the link c6576248…) validates it. -/
+def proverLoaderSyms : List Label := proverGotSyms ++ ["__cxa_thread_atexit_impl"] ++ proverImportedStops
 
 /-- The MODEL address of the LOADED address `a` in a process loaded at the bias `bias`. The statement's
 addresses are the ELF's link-time ones; the loaded image is the model translated by `bias`, modulo `2 ^ 64`
@@ -248,11 +251,18 @@ its class:
   slot joins them, not a blanket `allowExt`: the direct step from the stub, and with it
   `PltJmp "_Unwind_Resume"`, is DERIVED in untrusted proof (OWED: `pltJmp_of_instance`), not assumed.
 The GOT symbols (26, `proverGotSyms`): the eleven of `runtimeSyms` (contracts trusted, `RuntimeOk`) and
-`proverGotStdSyms` (fifteen, behaviour UNVERIFIED). The other instructions of the ingested code that name
-an `allowExt` label (2455 on the link c6576248…, DecoderExt3's census) are all `lea` address constants, NOT
-verified against the binary: 2265 of panic locations' and messages' assembler locals (`externPanic`), 107 of
-unstated constants' locals (`externUnstated`), and 83 of named functions (function pointers,
-`externFunction`, each defined once in `.symtab`). No load, store, immediate or jump table names one. PRESERVED to the point of use: in the real process by the trust assumption;
+`proverGotStdSyms` (fifteen, behaviour UNVERIFIED). Two counts, kept apart: the INGESTED GOT reads, 2975
+GOT-indirect instructions of the ingested code (DecoderExt3's census of the 653 functions) through the 26
+slots of `proverGotSyms` (the slots checked by `extGotSyms`, their content the loader row), and the `Register`
+cut's two reads of `__cxa_thread_atexit_impl`'s slot; versus the loader slots the CONTRACTS need, those of
+`GotSlots` over the 13 `runtimeSyms` (eleven in `proverGotSyms`, `__cxa_thread_atexit_impl` here, and
+`__tls_get_addr`, model-only). The other instructions of the ingested code that name an `allowExt` label
+(2455 on the link c6576248…) are all `lea` address constants: the 83 of named functions (function pointers,
+`externFunction`) are VERIFIED with their exact effective addresses against `.symtab` (lane A's held check,
+d25dd7a379); the 2372 of assembler locals (2265 `externPanic`, 107 `externUnstated`) stay OPEN and
+UNVERIFIED, classified by use (mostly panic entries' arguments, 68 stack stores), of which 405 uses that live
+past the straight line (at a jump 247, a label 153, a conditional jump 11, an indirect call 1) are NOT
+traced. No load, store, immediate or jump table names one. PRESERVED to the point of use: in the real process by the trust assumption;
 in the model, that no store of either run writes a loader slot is OWED with the proof of consumption.
 The stop entries are apart (`StopsApart` over the union's sorted sections: no non-stop callable at a stop
 address, and every other directive there in the stop's own section). The statement does not take it as a premise: it is what a
@@ -261,9 +271,8 @@ meeting it, with an entry state satisfying `LoaderImage` at either entry, satisf
 premises there). `LoaderImage` alone does NOT give `GotSlots` (over the 13 `runtimeSyms`): it gives the
 eleven slots' words of `runtimeSyms ∩ proverGotSyms` (with `gotAddr l = x64LoaderSlot` from this instance and
 `lay`), their `NoWrap` (from `LoaderBounds`) and their pairwise apartness (one relocation per slot, from the
-check). The REMAINING premises, by name: the words of the two slots outside `proverGotSyms`,
-`__tls_get_addr`'s (model-only: `ProverAsm.Runtime.LoaderTls`) and `__cxa_thread_atexit_impl`'s (no ingested
-reader: neither loader-bound here nor stated, OWED); `GotSlots`' runtime non-ownership of every slot byte
+check; `__cxa_thread_atexit_impl`'s word as well, now loader-bound). The REMAINING premises, by name: the word
+of `__tls_get_addr`'s slot (model-only: `ProverAsm.Runtime.LoaderTls`); `GotSlots`' runtime non-ownership of every slot byte
 (`¬ σ.own`, from the runtime's invariant `rt.Inv` / `RuntimeOk`'s state at entry); its live-block separation
 (`∀ b ∈ σ.live, GotApart b.1 b.2`, with `LiveApart`); and `RtPre`'s `GotOffStack` (the entry stack off the
 slots: `StackOk` with the image's apartness). and the coverage lemma that every label the ingested code references
