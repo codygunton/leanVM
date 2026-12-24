@@ -264,12 +264,13 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
     (hww : writesWithin Sy [(0, 0, 8)] = true) (hrspS : Sy.reg .rsp = some (.ptr 0 0))
     {L L' ys : List (BitVec 64 × Nat)} (hLy : L.Perm (ys ++ L')) (hM : Mem rt σ0 m0 xs L st.data)
     (hreg : RegsIn rs L' A g)
-    {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop} (hspec : Spec (Kraken.label! l) Pc Qc)
+    {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
+    (hspec : ∀ σ, Spec (Kraken.label! l) (Pc σ) (Qc σ))
     (hcall : ∀ σ, (∀ cr : List (BitVec 64 × Nat), (∀ r ∈ cr, 0 < r.2 ∧ (Inside rs r.1 r.2 ∨ Inside L' r.1 r.2)) →
         cr.Pairwise (fun a b => Apart a.1 a.2 b.1 b.2) → DropIn rt Sr σ cr ys st1.data) →
       Agree m0.dmem st1.data.dmem L →
       (∀ a, Mine xs σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a) →
-      Pc st1.data ∧ ∀ d2, Qc st1.data d2 → DropOut rt Sr σ ys st1.data d2)
+      Pc σ st1.data ∧ ∀ d2, Qc σ st1.data d2 → DropOut rt Sr σ ys st1.data d2)
     (hi : B.i = i) {p : Nat} {σ : List (Nat × Sym)}
     (hok : callOk2 σ [] [] A B p Sy [(0, 0, 8)] [] [] = true)
     (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered σ (exOf [] []) A B) = true)
@@ -352,7 +353,7 @@ theorem call_step (h : DropIn rt S σ0 rs xs m0) (hSr : Sr + F ≤ S) (hF : 8 �
             subst he'
             exact (List.nodup_append.mp hnd).2.2 y hy y ho rfl
           exact blk_not_in h (hLx (hyL hy)) (hLx (hL'L ho)) hne hj' hin'
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc hi (σ := σ) (res := []) (resM := []) (p := p)
+  refine Eventually.mono (At2.call hA hm hpc (hspec σm) hPc hi (σ := σ) (res := []) (resM := []) (p := p)
     (lim := [(0, 0, 8)]) (clim := []) (cp := [])
     (Rc := fun a => σm.own a ∨ scratch st1.data Sr a ∨ InRegions ys a ∨ (st1.data.dmem.get? a).isNone)
     (P' := P') hok ?_) fun st2 h' => h'
