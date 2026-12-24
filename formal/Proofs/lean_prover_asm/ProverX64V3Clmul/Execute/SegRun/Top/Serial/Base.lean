@@ -109,9 +109,17 @@ def spillAligned : List (Sym × Nat) :=
   [alignFactAt 0 136 16, alignFactAt 0 488 16, alignFactAt 0 904 16, alignFactAt 0 920 16,
     alignFactAt 0 1752 16]
 
+/-- The regions that are born at every cut: all but the five writable ones (the frame, the result,
+the objects), whose bytes are the outer memory's complement (`Bridge`). -/
+def baseBorn : List Nat := [2, 6, 7, 8, 9, 10, 11, 12]
+
+/-- The writable regions, whole: every cut's dirty ranges. -/
+def writable : List (Nat × Nat × Nat) :=
+  [(0, 0, frameSize + 8), (1, 0, 104), (3, 0, 768), (4, 0, 288), (5, 0, 24)]
+
 /-- A cut of part (a): directive `i`, RSP in the frame, the registers `regs`, the base's words and
-`words`, the base's regions and `rs` (from 13), aliases `al`, read-only and born regions of its
-own, `dirty` the frame's ranges written (all of it by default). -/
+`words`, the base's regions and `rs` (from 13, all born), aliases `al`, read-only regions of its
+own; the writable regions dirty. -/
 def sc (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := [])
     (rs : List (Nat × Nat) := []) (al : List (Sym × Nat × Int) := []) (ro born : List Nat := [])
     (vregs : List (RegMm × List Sym) := []) (ret : Nat := 0) : Cut2 where
@@ -124,8 +132,8 @@ def sc (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write := [])
   aliases := al
   labels := baseLabels
   ro := baseRo ++ ro
-  born := born
-  dirty := [(0, 0, frameSize)]
+  born := baseBorn ++ (List.range rs.length).map (13 + ·) ++ born
+  dirty := writable
   ret := ret
 
 /-- The jumps of part (a)'s code, from `jumpTable code` (a hint the walk checks; the whole

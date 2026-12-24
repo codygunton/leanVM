@@ -149,6 +149,9 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
     ∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2
   hole : HoleKept c.m0 (c.virt d)
   pool : c.E.Ok σ (c.virt d) c.threads
+  /-- No live block on the call's stack (`SegRunPre.stackLive`): a block handed out since is off
+  it (`Handed`). -/
+  stackLive : StackOffLive σ (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)) (c.S + segRunFrame + 8)
 
 /-- **Where the call is**: at directive `i`, RSP `R`, the frame's saved words, `Sofar`. -/
 structure Base [Host] (c : Ctx) (i : Nat) (σ : RtState) (lv : List Region)
@@ -222,6 +225,10 @@ structure RunEnv [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : Data
   table : DlogTableAt σ d tb ∧ TableOffStack (c.virt d) (c.S + segRunFrame) ∧
     TableBlocksOffStack tb (c.virt d) (c.S + segRunFrame)
   errConsts : ErrConstsAt σ (c.virt d) (c.S + segRunFrame) ∧ OffTable tb errConstRegions
+  /-- `segments::run`'s constant pools (`runRoData`, from `SegRunPre.runRo`): in place,
+  16-aligned, off the stack, none of them the runtime's. -/
+  runRo : ∀ q ∈ runRoData, Area c σ d (addrOf q.1) 16 ∧ BytesAt d (addrOf q.1) q.2 ∧
+    (addrOf q.1).toNat % 16 = 0
 
 /-- **What `Prediction::args`' calls need beyond their registers** (`ArgsPre`'s `table`,
 `tableWords`, `consts`, `groupPool`): hashbrown's `RawTable::NEW` and the 16-byte constants, in
@@ -421,6 +428,11 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
     WordAt st.data.dmem (c.R + 176#64) 8 (slot ob j).toNat
   ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
   disj : Disjoint (bl ++ own)
+  /-- The frame (with the return address) and the caller's objects, apart from each other and
+  from every block of `bl` and `own`, mapped. -/
+  objs : Disjoint ([(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
+      (c.la, 24)] ++ bl ++ own) ∧ Mapped st.data.dmem (c.R - 8#64) 2456 ∧
+    Mapped st.data.dmem c.ma memBytes ∧ Mapped st.data.dmem c.ra runBytes
 
 /-- **The dispatch failed** (`Dispatch … none`): a segment's walk did not stop where it should
 (`RunSegs` to `none`), or a merge's check failed (`mergeAll` to `none`). -/

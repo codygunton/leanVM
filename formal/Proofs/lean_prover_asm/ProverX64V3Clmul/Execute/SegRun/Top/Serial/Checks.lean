@@ -59,6 +59,7 @@ structure Checks [Host] (c : Ctx) (k : Nat) (s t u : WalkState GPow) (p : Predic
   qual : ∃ nf0 heap0, qualifies p n nf0 heap0 (segmentCount n c.threads)
     (execDriver (T := GPow) c.plan).maxCells = true
   argsFit : ArgsFit p (Pass.bs n c.threads)
+  curs : min p.at2.cursors.length p.dcur.length < 2 ^ 60
   pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads u (c.es0 ++ es') bl tb
     (c.virt st.data.dmem)
   slots : ∃ it, HeadSlots c it st.data.dmem
