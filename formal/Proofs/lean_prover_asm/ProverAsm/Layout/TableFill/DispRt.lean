@@ -33,7 +33,7 @@ theorem poolReady_reads_mapped {σ : RtState} {T : Nat} {p wp cell : BitVec 64} 
   have hm : ∀ {a : BitVec 64} {n : Nat}, Mapped d a n → InRange a n q → (d.get? q).isSome := fun hm hin => by
     have := hm _ hin
     rwa [eq_add_off] at this
-  rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
+  rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
   · exact hpool.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h
   · exact hm (ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo) h
   · exact hm (ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpool.pool) h
@@ -149,10 +149,10 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
   have statKeep : ∀ q, Statics q ∨ InRange c.X.cell 8 q → st.data.dmem.get? q = d0.dmem.get? q := fun q hq ↦ by
     have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := by
       rcases hq with (h | h | h) | h
-      · exact .inr (.inl h)
-      · exact .inr (.inr (.inl h))
-      · exact .inr (.inr (.inr (.inr (.inl h))))
-      · exact .inr (.inr (.inr (.inl h)))
+      · exact .inl (.inr (.inl h))
+      · exact .inl (.inr (.inr (.inl h)))
+      · exact .inl (.inr (.inr (.inr (.inr h))))
+      · exact .inl (.inr (.inr (.inr (.inl h))))
     have hfx : c.X.Fixed d0.dmem q := .inr (.inr (hq.elim .inl fun h ↦ .inr (.inr h)))
     refine keep q ?_ (hreads q hpr).2 (fixOff q hfx)
     rintro (rfl | h | ⟨h2, h⟩ | h)
@@ -170,7 +170,7 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
   -- the pool's memory with one thread: kept
   have pmKeep : ¬ 2 ≤ c.X.T → ∀ q, PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
       st.data.dmem.get? q = d0.dmem.get? q := fun h2 q hq ↦ by
-    have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := .inl hq
+    have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem q := .inl (.inl hq)
     refine keep q ?_ (hreads q hpr).2 ?_
     · rintro (rfl | h | ⟨h2', -⟩ | h)
       · exact hPP.itApart (hit ▸ hq)
@@ -189,14 +189,14 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
   have ownPM : ∀ q, PoolMem c.X.p c.X.wp c.X.T d0.dmem q → ¬ σ'.own q := fun q hq ho ↦ by
     rcases hown q ho with h | h | ⟨i, hi, hl⟩
     · exact hPP.own q hq h
-    · exact not_isNone_of_isSome (poolReady_reads_mapped h0 (.inl hq)) (isNone_of_kept hE.k1 h)
+    · exact not_isNone_of_isSome (poolReady_reads_mapped h0 (.inl (.inl hq))) (isNone_of_kept hE.k1 h)
     · exact lineOff i hi q hl hq
   -- a `SCRATCH` cell's byte: none the publication or the join writes
   have cellPub : ∀ i < c.X.T, ∀ j < scratchCellBytes,
       ¬ PubSet K c d0 (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) := fun i hi j hj hq ↦ by
     have hin := inRange_of_lt (scratchCell (c.X.tbs i) c.X.off) hj
     have hpr : PoolReads c.X.p c.X.wp c.X.T c.X.cell c.X.tbs c.X.off d0.dmem
-        (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) := .inr (.inr (.inr (.inr (.inr ⟨i, hi, hin⟩))))
+        (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) := .inr ⟨i, hi, hin⟩
     rcases hq with h | h | ⟨-, h⟩ | h
     · exact (hcell i hi _ hin).1 h
     · exact (hreads _ hpr).1 (hf.frame_stk h)
@@ -210,7 +210,7 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
       ⟨w0, hw0.of_agree fun i hi ↦ statKeep _ (.inr (inRange_of_lt _ hi)), hlt⟩,
       fun i hi ↦ ⟨(htls' i hi).1.of_sameOutside hE.k3 hE.s3 fun j hj _ ↦ cellPub i hi j hj,
         (htls' i hi).2.1, (htls' i hi).2.2.1, (htls' i hi).2.2.2⟩,
-      poolOffLive_of_new h0.2.2.2.2 hPP.own (fun q hq ↦ poolReady_reads_mapped h0 (.inl hq))
+      poolOffLive_of_new h0.2.2.2.2 hPP.own (fun q hq ↦ poolReady_reads_mapped h0 (.inl (.inl hq)))
         (fun q hq ↦ (hpmEq q).mp hq) fun b hb hnb q hq hin ↦ ?_⟩,
     fun q hq ↦ (hpmEq q).mp hq, fun i hi q hq ↦ .inl (rtm q (hln i hi q hq)),
     fun b hb hnb q hq ↦ .inl (rtm q (hnew b hb hnb q hq)), fun q hq ↦ ?_⟩

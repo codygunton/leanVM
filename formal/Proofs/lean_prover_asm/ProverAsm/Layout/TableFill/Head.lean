@@ -179,13 +179,8 @@ theorem keep_reg {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {r : BitVe
 omit he in
 /-- A byte the dispatch reads is one the pool reads. -/
 theorem dr_reads {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
-    PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem q := by
-  rcases h with h | h | h | h | h
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inl h)))
-  · exact .inr (.inr (.inr (.inr (.inl h))))
+    PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem q :=
+  .inl h
 
 /-- A byte the dispatch reads is data memory at the entry. -/
 theorem dr_mapped {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
@@ -213,7 +208,7 @@ theorem keep_cell {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {i : Nat}
   have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
   exact hd.2.1 q (fun hs ↦ (sc_off he hsc).1 (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)))
     (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.ready.2.2.2.1 i hi).2.2.2 q h).1
-    (poolReady_reads_mapped he.ready (.inr (.inr (.inr (.inr (.inr ⟨i, hi, h⟩))))))
+    (poolReady_reads_mapped he.ready (.inr ⟨i, hi, h⟩))
 
 /-- `IN_TASK`'s byte is kept at the head. -/
 theorem keep_it {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec 64} (h : InRange c.it 1 q) :
@@ -227,12 +222,8 @@ theorem ready_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
     PoolReady σc c.T c.pool c.wp c.cell c.sc d := by
   refine PoolReady.of_agree he.ready hd.1 (fun q hq _ ↦ ?_) (fun b h ↦ hd.2.2.2.1 ▸ h)
     (fun b h ↦ hd.2.2.2.1 ▸ h) hd.2.2.2.2
-  rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
-  · exact keep_dr he hd (.inl h)
-  · exact keep_dr he hd (.inr (.inl h))
-  · exact keep_dr he hd (.inr (.inr (.inl h)))
-  · exact keep_dr he hd (.inr (.inr (.inr (.inl h))))
-  · exact keep_dr he hd (.inr (.inr (.inr (.inr h))))
+  rcases hq with h | ⟨i, hi, h⟩
+  · exact keep_dr he hd h
   · exact keep_cell he hd hi h
 
 omit he in
@@ -324,13 +315,7 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
       exact he.wsMapped _ it_ws_mem j hj
     · exact ⟨ownc q (line_facts he hi h).1 (line_facts he hi h).2.2.1, (line_facts he hi h).2.1⟩
   · rcases hsh q hs with h | h | ⟨i, hi, h⟩
-    · exact hd.1 _ (ProverAsm.Layout.TableFill.poolReady_reads_mapped he.ready (by
-        rcases h with h | h | h | h | h
-        · exact .inl h
-        · exact .inr (.inl h)
-        · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr (.inl h)))
-        · exact .inr (.inr (.inr (.inr (.inl h))))))
+    · exact hd.1 _ (ProverAsm.Layout.TableFill.poolReady_reads_mapped he.ready (.inl h))
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       exact hd.1 _ (he.wsMapped _ it_ws_mem j hj)
     · exact hd.1 _ (line_facts he hi h).2.2.1
