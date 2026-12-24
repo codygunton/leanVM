@@ -26,6 +26,8 @@ public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192GrowOne
 public meta import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192GrowOne
 public import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow3
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RawVecInnerFinishGrow3
+public import Bridge.ProverX64V3Clmul.Code.Bus.LeafBlockGrowOne
+public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafBlockGrowOne
 
 /-!
 # The prover's copies of `RawVec<T>::grow_one`
@@ -35,7 +37,7 @@ call of `finish_grow` with the layout's immediates; `<copy>WP`, after the call) 
 the `finish_grow` it calls:
 
 - `lean_vm_core`'s (`FinishGrow.fgSym`, `FinishGrow.fg_spec`) for `Event`, `Fixup`, `Vec<Drow>`,
-  `Drow`, `Krow`, `Srow` and `Box<[Cell; PAGE]>`; `Fixup`, `Drow` and `Srow` are aligned to `4`,
+  `Drow`, `Krow`, `Srow`, `Box<[Cell; PAGE]>` and `leaf::Block`; `Fixup`, `Drow` and `Srow` are aligned to `4`,
   their sizes multiples of `4` (`FinishGrow.AlignOk`);
 - `leanvm_prover_pin`'s, `lean_vm_core`'s with its labels renamed (`pin_copy`, `fg_spec_pin`), for
   `Vec<F192>`;
@@ -109,6 +111,11 @@ def srowGrowOneSym : Label :=
 /-- `RawVec<Box<[Cell; PAGE]>>` (`lean_vm_core`)'s `grow_one`. -/
 def cellGrowOneSym : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_5boxed3BoxANtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4Cellj10000_EE8grow_oneB1b_"
+
+/-- `RawVec<leaf::Block>` (`lean_vm_core`)'s `grow_one`, which `layout_of` calls: `Block` is 40 bytes aligned
+to 8. -/
+def blockGrowOneSym : Label :=
+  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf5BlockE8grow_oneBQ_"
 
 /-- `RawVec<F64>` (`pcs`)'s `grow_one`. -/
 def f64GrowOneSym : Label :=
@@ -266,6 +273,23 @@ theorem cell_spec [Host] {k : Nat} (hp : Placed ExecuteCellGrowOne.code k)
     GrowOneSpecFor cellGrowOneSym 8 8 rt S :=
   grow_one_fg hp rfl (cellWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 8) 16]))
     (cellWP.trans rfl) hfg hS
+    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+
+sym_walk blockWE := run ProverX64V3Clmul.Bus.LeafBlockGrowOne.code
+    (jumpTable ProverX64V3Clmul.Bus.LeafBlockGrowOne.code) [] (GrowOne.entry 16).i
+    (GrowOne.entry 16).S
+
+sym_walk blockWP := run ProverX64V3Clmul.Bus.LeafBlockGrowOne.code
+    (jumpTable ProverX64V3Clmul.Bus.LeafBlockGrowOne.code) [] (GrowOne.post 16).i
+    (GrowOne.post 16).S
+
+/-- **`RawVec<leaf::Block>` (`lean_vm_core`)'s `grow_one` meets `GrowOneSpecFor`**, given the contract of the
+`finish_grow` it calls with 48 bytes less of stack. -/
+theorem block_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.code k)
+    {rt : Runtime} {S Sf : Nat} (hfg : FgSpec fgSym rt Sf 40) (hS : Sf + 48 ≤ S) :
+    GrowOneSpecFor blockGrowOneSym 40 8 rt S :=
+  grow_one_fg hp rfl (blockWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 40) 16]))
+    (blockWP.trans rfl) hfg hS
     (by decide) (by decide) (by decide) (by decide) (.inl rfl)
 
 sym_walk f64WE := run Gf264F64GrowOne.code
