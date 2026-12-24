@@ -88,6 +88,7 @@ defaultTargets = [
   "ProverAsmMerkleCompleteX64",
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
+  "ProverAsmWhirPcsOpen",
   "ProverAsmWhirRecDrain",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
@@ -190,6 +191,13 @@ srcDir = "cli"
 [[lean_exe]]
 name = "check-transcript-kat"
 root = "CheckTranscriptKat"
+srcDir = "cli"
+
+# `run_group`'s templates (`ProverX64V3Clmul/KeccakGkr/Skip/RunGroup/Gen/`, which git ignores), written before
+# the build that reads them (`check-all.sh`, `prover-asm-proofs.yml`).
+[[lean_exe]]
+name = "skip-cut-gen"
+root = "SkipCutGen"
 srcDir = "cli"
 
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
@@ -808,3 +816,9 @@ globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm
 name = "ProverAsmModelHashTable"
 roots = []
 globs = ["ProverAsm.Model.HashTable.+", "ProverAsm.Model.SipHash"]
+
+# `lean_vm_core::pcs::open`'s machine code against `PcsOpenSpec` (`ProverAsm/Whir/X64/PcsOpen*`).
+[[lean_lib]]
+name = "ProverAsmWhirPcsOpen"
+roots = []
+globs = ["ProverAsm.Whir.X64.PcsOpen.+"]

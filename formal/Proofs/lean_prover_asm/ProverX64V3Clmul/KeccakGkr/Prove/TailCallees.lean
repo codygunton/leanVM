@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Contract
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.ProverAsm.Statement.KeccakGkr.Layer
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # The contracts `Witness::prove`'s tail takes of its callees (x86-64)
@@ -254,19 +255,16 @@ def ProveLayerPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
 end
 
 /-- **`prove_layer`'s contract**, with `N` bytes of stack, for the model's layer prover `pl`
-(`ProverAsm.Model.End.keccakLayerW` at composition). A `SpecOrStop`: the function's own panics
-(its bounds checks, slice indexing, `unwrap`s, divisions, `PowerField::new`'s `expect`, the
-dispatches' "nested parallel dispatch" assertion and `resume_unwind`) are proved unreachable, and
-it stops only where a callee's contract does: an allocation's failure (`malloc`, `calloc`,
-`posix_memalign` and `raw_vec::handle_error`'s allocation arm), and the stops `eq_table`,
-`ProverState::add_scalar`, `FiatShamirState::duplex`, `RawVec::grow_one`, `PolyEval::new`,
-`Round::add`, `bind`, `mu_at`, `Witness::layer`, `F64::inv`, `E::mul`, `E::square`, `drain` and the
-four dispatched jobs' contracts admit (decision 14(c): those contracts are not yet narrowed to the
-environment's failures). -/
+(`ProverAsm.Model.End.keccakLayerW` at composition). A `SpecOrAlloc` (decision 14(c)): the run
+returns or reaches an allocation failure's entry (`AtAllocFailure`: `handle_alloc_error`, the
+allocation error handler, `rust_oom`, `raw_vec::handle_error`). Every other stop is refuted: the
+function's own panics (its bounds checks, slice indexing, `unwrap`s, divisions, `PowerField::new`'s
+`expect`, `panic_fmt`, `resume_unwind`) and every callee's, so its callees' contracts are taken in
+the same form. -/
 def ProveLayerSpec [Host] (rt : Runtime) (N : Nat) (X : Disp)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
     Prop :=
-  ∀ σ lines Rd w cl pb wb tb pdb sp pf os h, SpecOrStop (Kraken.label! proveLayerSym)
+  ∀ σ lines Rd w cl pb wb tb pdb sp pf os h, SpecOrAlloc (Kraken.label! proveLayerSym)
     (ProveLayerPre rt N σ X lines Rd w cl pb wb tb pdb sp pf os h)
     (ProveLayerPost rt N σ X lines pl w cl tb pdb sp pf os h)
 

@@ -4,11 +4,13 @@ import Bridge.ProverAsm.Statement.Whir.X64
 import Bridge.ProverAsm.Statement.Bus.Layout
 import Bridge.ProverAsm.Statement.Build.X64
 import Bridge.ProverAsm.Statement.KeccakGkr.Layer
+import ProverX64V3Clmul.KeccakGkr.Skip.Tables
+import ProverAsm.Contract.Whir.PcsOpen
 
 /-!
 # `dump-tables`
 
-`lake exe dump-tables` prints every read-only table list the statement states, one line per table: the list's name, the
+`lake exe dump-tables` prints every read-only table list the statement states, and Closure1's (`Skip/Tables.lean`), one line per table: the list's name, the
 label, `tableAlign` of the label, the byte count and the bytes in hex, tab-separated. `Bridge/rustc_prover/ingest/
 rodata-closure.py --tables` compares them with the pinned assembly's data under each Kraken.label! (`rodata.sh`). The lists are
 those `rodata-contracts.json` names; one the config names and this file does not fails the check.
@@ -20,9 +22,12 @@ def hexByte (b : UInt8) : String :=
   let d := Nat.toDigits 16 b.toNat
   String.ofList (if d.length < 2 then '0' :: d else d)
 
-def dump (name : String) (ts : List (Label × List UInt8)) : IO Unit :=
+def dumpAligned (name : String) (ts : List (Label × List UInt8)) (align : Label → Nat) : IO Unit :=
   for t in ts do
-    IO.println s!"{name}\t{t.1}\t{tableAlign t.1}\t{t.2.length}\t{String.join (t.2.map hexByte)}"
+    IO.println s!"{name}\t{t.1}\t{align t.1}\t{t.2.length}\t{String.join (t.2.map hexByte)}"
+
+def dump (name : String) (ts : List (Label × List UInt8)) : IO Unit :=
+  dumpAligned name ts tableAlign
 
 def main : IO UInt32 := do
   dump "keccakFTables" Keccak.keccakFTables
@@ -39,6 +44,7 @@ def main : IO UInt32 := do
   dump "recTables" Whir.X64.recTables
   dump "openTables" Whir.X64.openTables
   dump "calleeTables" Whir.X64.calleeTables
+  dump "pcsOpenTables" ProverAsm.Contract.Whir.pcsOpenTables
   dump "foldRowsTables" Whir.X64.foldRowsTables
   dump "gkrRodata" Bus.gkrRodata
   dump "eqRodata" Bus.eqRodata
@@ -61,4 +67,7 @@ def main : IO UInt32 := do
   dump "keccakPaddingTables" Build.X64.keccakPaddingTables
   dump "keccakWindowsTables" Build.X64.keccakWindowsTables
   dump "proveLayerTables" KeccakGkr.proveLayerTables
+  -- A runtime site's contract outside the statement: its alignments are the contract's own.
+  dumpAligned "skipTables" ProverX64V3Clmul.KeccakGkr.Skip.skipTables
+    ProverX64V3Clmul.KeccakGkr.Skip.skipTableAlign
   return 0

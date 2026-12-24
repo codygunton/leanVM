@@ -55,6 +55,11 @@ then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it 
 label's section and the `.p2align`/`.balign` before it): `--fail-on-missing` fails on an entry whose alignment the
 assembly does not give, and on an entry no contract both reads and states any more. The `lean` directories' `Label`
 and list definitions join the Statement's.
+
+A contract's `vtables` (Lean `def X : List (Label × Label)` lists of `dyn Fn` vtables, each `(vtable, closure)`) states
+its vtables' labels, and `--check` fails when the relocation at a vtable's `call` slot (`vtableCall`,
+`Statement/Runtime/Pool.lean`) is not the closure the list names.
+
 The config's `jump_tables` entries (`label`, `note`, `targets`) are relative jump tables (`.long .LBB<n>_<k>-.LJTI<n>_<m>`) a
 contract states as hypotheses: `--check` fails when the table's entries are not `targets`, the `k` of each in order.
 """
@@ -242,7 +247,14 @@ class Asm:
                 width = {".short": 2, ".value": 2, ".word": 2, ".2byte": 2, ".long": 4, ".int": 4, ".4byte": 4,
                          ".quad": 8, ".8byte": 8}[op]
                 for v in arg.split(","):
-                    b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
+                    try:
+                        b.extend((int(v.strip(), 0) & ((1 << 8 * width) - 1)).to_bytes(width, "little"))
+                    except ValueError:
+                        # a symbol operand: a relocation, recorded by its byte offset; its bytes unknown
+                        d.setdefault("relocs", {})[len(b)] = v.strip()
+                        b.extend(bytes(width))
+                        d["unknown"] = True
+                        d["cls"] = "reloc"
             elif op in (".ascii", ".asciz", ".string"):
                 s = bytes(arg.strip()[1:-1], "utf-8").decode("unicode_escape").encode("latin-1", "replace")
                 # a named object's bytes, and bytes that are not text, are data the compiler printed as a string
@@ -394,6 +406,8 @@ BLOCK_END = re.compile(r"^(?:/--|/-!|-/|def |abbrev |theorem |lemma |structure |
 class Lean:
     def __init__(self, root: str, extra: list[str] = ()) -> None:
         self.consts: dict[str, str] = {}  # `def n : Label := "…"`
+        self.nats: dict[str, int] = {}  # `def n : Nat := 40`
+        self.pairs: dict[str, list[tuple[str, str]]] = {}  # `def n : List (Label × Label) := [("…", "…"), …]`
         self.lists: dict[str, dict] = {}  # name -> labels, other lists, file
         self.align: dict[int, set[str]] = {}
         self.root = root
@@ -432,6 +446,10 @@ class Lean:
                     self.consts[name] = lit.group(1)
             elif "List (Label × List UInt8)" in sig_flat and "(" not in sig_flat.split(name, 1)[1].split(":")[0]:
                 self.lists[name] = dict(rhs=rhs, file=rel)
+            elif re.search(r":\s*List \(Label × Label\)\s*$", sig_flat):
+                self.pairs[name] = re.findall(r'\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', rhs)
+            elif re.search(r":\s*Nat\s*$", sig_flat) and re.fullmatch(r"\s*\d+\s*", rhs):
+                self.nats[name] = int(rhs)
 
     def _table_align(self, path: str) -> None:
         with open(path, encoding="utf-8") as f:
@@ -479,6 +497,11 @@ class Lean:
                 if lab == label:
                     return al
         return next((n for n, ls in self.align.items() if label in ls), 1)
+
+    def vtables(self, name: str) -> list[tuple[str, str]]:
+        if name not in self.pairs:
+            raise SystemExit(f"Lean vtable list {name!r} (`List (Label × Label)`) not found")
+        return self.pairs[name]
 
     def labels(self, name: str, seen: set[str] | None = None) -> set[str]:
         if name in self.dump:
@@ -553,6 +576,8 @@ def check_one(asm: Asm, lean: Lean, c: dict, fnptr: bool, unstated: set[str],
     for name in c["tables"]:
         stated |= lean.labels(name)
     stated |= {lean.consts[name] for name in c.get("labels", [])}
+    for name in c.get("vtables", []):
+        stated |= {vt for vt, _ in lean.vtables(name)}
     missing, addr_only, mism, underalign, gaps, aligned = [], collections.Counter(), [], [], [], []
     for lab, info in sorted(labs.items(), key=lambda kv: asm.data.get(kv[0], {}).get("line", 0)):
         d = asm.data.get(lab)
@@ -639,6 +664,27 @@ def check_bytes(asm: Asm, lean: Lean, names: list[str]) -> tuple[list[str], list
     return lines, bad
 
 
+def check_vtable_slots(asm: Asm, lean: Lean, contracts: list[dict]) -> tuple[list[str], list[str]]:
+    """Each `dyn Fn` vtable of the contracts' `vtables` lists (`(vtable, closure)` pairs): the relocation at its
+    `call` slot (`vtableCall`, `Runtime/Pool.lean`) in the assembly names the closure the Lean list says."""
+    slot = lean.nats["vtableCall"]
+    lines, bad, seen = [], [], set()
+    for c in contracts:
+        for name in c.get("vtables", []):
+            for vt, tramp in lean.vtables(name):
+                if (vt, tramp) in seen:
+                    continue
+                seen.add((vt, tramp))
+                got = asm.data.get(vt, {}).get("relocs", {}).get(slot)
+                if got == tramp:
+                    lines.append(f"- `{name}` `{vt}`: the `call` slot (offset {slot}) holds `{short(tramp)}`")
+                    continue
+                msg = f"`{name}` `{vt}`: Lean `call` slot `{short(tramp)}`, assembly `{short(str(got))}`"
+                lines.append(f"- **MISMATCH** {msg}")
+                bad.append(msg)
+    return lines, bad
+
+
 def check_jump_tables(asm: Asm, tables: list[dict]) -> tuple[list[str], list[str]]:
     """Each jump table's entries in the assembly against the config's `targets`."""
     with open(asm.path, encoding="utf-8") as f:
@@ -710,6 +756,10 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
         elif al > d["align"]:
             bad.append(f"`stated_align` {lab}: stated {al}, the assembly gives {d['align']} "
                        f"(section `{d['section']}`, line {d['line']})")
+    vt_lines, vt_bad = check_vtable_slots(asm, lean, contracts)
+    if vt_lines:
+        bodies += ["## Vtables' `call` slots against the assembly", ""] + vt_lines + [""]
+    bad += vt_bad
     jt_lines, jt_bad = check_jump_tables(asm, cfg.get("jump_tables", []))
     if jt_lines:
         bodies += ["## Jump tables against the assembly", ""] + jt_lines + [""]
