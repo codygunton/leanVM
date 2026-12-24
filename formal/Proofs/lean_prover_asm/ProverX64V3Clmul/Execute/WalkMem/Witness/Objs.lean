@@ -341,6 +341,7 @@ theorem linksAt : LinksAt wmem (A memA + 696#64) (A ctrlA) wLinks wLinksF where
     obtain rfl : k = 1 := by by_contra hk; simp [hk] at h
     exact ⟨0, by decide, 0, by decide, by decide, by decide,
       fun _ hn ↦ absurd hn (Nat.not_lt_zero _)⟩
+  nonempty _ _ _ := List.cons_ne_nil _ _
 
 /-- The links' map, as the generic model has it. -/
 def wLinksM (k : UInt32) : Option (Vector UInt8 28) := if k = 1 then some wLinkVal else none

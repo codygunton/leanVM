@@ -91,7 +91,7 @@ theorem links_mv {a a' ctrl : BitVec 64} {t : ProverAsm.Model.Segments.RawTable 
     {links : Nat → List Nat} (h : LinksAt d a ctrl t links) (hm : MovedAt d d' a a' 32)
     (hc : AgreeAt d d' ctrl (t.mask + 16)) (hb : FullAgree d d' t (linkBucket ctrl) 32)
     (hv : VecsAgree d d' ctrl t) : LinksAt d' a' ctrl t links := by
-  refine ⟨tableHdr_mv h.hdr hm hc, fun i hi hf ↦ ?_, h.rep⟩
+  refine ⟨tableHdr_mv h.hdr hm hc, fun i hi hf ↦ ?_, h.rep, h.nonempty⟩
   obtain ⟨hk, v, hvh, hel⟩ := h.full i hi hf
   refine ⟨wAgree0 hk (hb i hi hf) (by decide), v,
     VecHdrAt.agree hvh ((hb i hi hf).sub (o := 8) (by decide)), fun j hj ↦ ?_⟩

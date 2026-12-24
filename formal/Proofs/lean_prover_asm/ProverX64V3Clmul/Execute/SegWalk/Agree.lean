@@ -145,7 +145,7 @@ theorem LinksAt.agree {a ctrl : BitVec 64} {t : ProverAsm.Model.Segments.RawTabl
     {links : Nat → List Nat} (h : LinksAt d a ctrl t links) (ha : AgreeAt d d' a 32)
     (hc : AgreeAt d d' ctrl (t.mask + 16)) (hb : FullAgree d d' t (linkBucket ctrl) 32)
     (hv : VecsAgree d d' ctrl t) : LinksAt d' a ctrl t links := by
-  refine ⟨TableHdrAt.agree h.hdr ha hc, fun i hi hf ↦ ?_, h.rep⟩
+  refine ⟨TableHdrAt.agree h.hdr ha hc, fun i hi hf ↦ ?_, h.rep, h.nonempty⟩
   obtain ⟨hk, v, hvh, hel⟩ := h.full i hi hf
   refine ⟨wAgree0 hk (hb i hi hf) (by decide), v,
     VecHdrAt.agree hvh ((hb i hi hf).sub (o := 8) (by decide)), fun j hj ↦ ?_⟩

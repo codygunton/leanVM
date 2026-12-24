@@ -298,7 +298,8 @@ theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {
     ⟨hdr _ 152 (by decide) (mem_segW (by simp [segInitWords])) (mem_segW (by simp [segInitWords]))
         (mem_segW (by simp [segInitWords])),
       fun i _ hf ↦ absurd (show HashTable.ctrlEmpty.toNat < 0x80 from hf) notFull,
-      ⟨fun _ ↦ none, emptySeg_rep _, fun _ ↦ rfl⟩⟩
+      ⟨fun _ ↦ none, emptySeg_rep _, fun _ ↦ rfl⟩,
+      fun i _ hf ↦ absurd (show HashTable.ctrlEmpty.toNat < 0x80 from hf) notFull⟩
   have hseeds := seedsAt_of hv hF hO
   have hsd : CellTableAt d.dmem (c.fw 224 + BitVec.ofNat 64 88) (g 61) (t0.retain keepSeed).toSeg
       (seedMap (c.x0 cc).2.2.1.seeds) := by

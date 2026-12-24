@@ -210,7 +210,8 @@ theorem MemFullAt.eraseLinks (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memBy
       exact hget k
   have hlinks : SegRun.LinksAt d' (ma + 696#64) h.ctrl (eraseT h.t I) x'.links :=
     ⟨⟨wAgree0 hM.links.hdr.ptr ag696 (by decide), wAgreeLit 8 hM.links.hdr.mask ag696 (by decide),
-      by rw [e720]; exact hitems, hctrlB⟩, hfull, hrep⟩
+      by rw [e720]; exact hitems, hctrlB⟩, hfull, hrep,
+      fun i hi hfi ↦ hM.links.nonempty i hi (E.full' hi hfi).2⟩
   have hmem : MemAt d' ma h.pt h.pg h.ctrl (eraseT h.t I) x' :=
     ⟨hpages, hlinks, wAgree0 hM.used (agMo 736 8 (.inr ⟨by decide, by decide⟩)) le_rfl,
       hM.usedLe, wAgree0 hM.counts (agMo 760 4 (.inr ⟨by decide, by decide⟩)) le_rfl⟩
