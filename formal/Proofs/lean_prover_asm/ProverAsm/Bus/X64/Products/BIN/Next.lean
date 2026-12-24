@@ -488,7 +488,7 @@ theorem nx_hd (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     (ps_alias rfl rfl) (fun q hq => absurd hq (by
       rw [List.drop_eq_nil_of_le (by simp [cut2, alignB, constAl, consts_length])]
       exact List.not_mem_nil))
-    ⟨⟨by rw [hDg]; exact hpr'', by show 0 < (g' 152).toNat; rw [e152]; exact hpos, by rw [hDg]; omega,
+    ⟨⟨by rw [hDg]; exact hpr''.below _, by show 0 < (g' 152).toNat; rw [e152]; exact hpos, by rw [hDg]; omega,
       by show (g' 153).toNat = _; rw [e153]; rfl, hv',
       .inr (by rw [hDg]; omega), by rw [hDg]; show 1 = _; omega, fun h => absurd (hDg ▸ h) (by omega), rfl⟩, ?_⟩
   · -- the writes: the stack, `IN_TASK`'s byte, the `ProverState`
@@ -659,7 +659,8 @@ theorem nx_res (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         show PointAt S σ0 m0 T sc a (g' 150) (g' 151) [y] σ g' st'.data
         rw [e150]
         exact hx
-    rwa [hD1] at hpr''
+    rw [hD1] at hpr''
+    exact hpr''.below _
 
 end
 

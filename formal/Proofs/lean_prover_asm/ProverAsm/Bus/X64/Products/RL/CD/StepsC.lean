@@ -549,7 +549,7 @@ theorem fr_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     rfl
   refine Eventually.mono (rl_posixMemalign hpre hS hSr hpm hAp hAb hCp hA hm hrsp hlb' hpc (o := 672) (by decide)
     he' hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj)) (fun j hj => hex j (rlKeep_PRG hj))
-    hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
+    hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi hrdx0
     (X' := xcAt T sc (Blk σ0 m0 T pool wp cell sc a) C.i) fun σ σ' st2 _ hx hc hout => ?_)
     fun s h => .inl ⟨C, List.mem_cons_self .., _, h⟩
   obtain ⟨⟨cap, hcap, ho⟩, -, hrf, hdr⟩ := hx

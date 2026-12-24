@@ -98,7 +98,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     (hout : ∀ x, InRange (reg st1.data .rdi) 24 x → scratchRet m0 S x)
     (hclimW : ∀ x, InRange (reg st1.data .rdi) 24 x ∨ (2 ≤ T ∧ InRange pool poolBytes x) →
       InLim (A.envAt k g st.data) clim x)
-    (hak : BL.ArrKept m0 wp T st1.data.dmem)
+    (hak : ArrKept m0 wp T st1.data.dmem)
     (hown : ∀ σr, RtAtM rt σ0 m0 T sc.lines (freedB a) σr st1.data → ∀ r, 25 ≤ r → ∀ b n,
       (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
         ¬RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
@@ -150,8 +150,8 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
   have hl := hb.loc
   obtain ⟨σr, hσ⟩ := hq1.rt
-  obtain ⟨hrt, -, hlo, ⟨L, hpr, hLi⟩, -, -, -, hx1⟩ := id hσ
-  have hPA : PoolAt pool wp T m0.dmem := hpre.2.2.2.1.2.1
+  obtain ⟨hrt, -, hlo, ⟨L, hpr, hLi, -⟩, -, -, -, hx1⟩ := id hσ
+  have hPA : PoolAt pool wp T m0.dmem := hpre.2.2.2.1.2.1.pool
   have hT1 : ∀ x, InRange (g taskG) 1 x → x = g taskG := fun x hx => by
     obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     obtain rfl : j = 0 := by omega
@@ -260,23 +260,9 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     (fun x _ ho => RtMem.entry hrt hLi hk0 (hs.2.2.2.2.1 x ho)) hap
   /- the pool ready after it: `DispAt`'s, with one thread `PoolAt` kept -/
   have hent := RtStep.entry hrt hLi hk0 hs
-  have hPl : PlNow σ0 m0 T pool wp cell sc a σ' st2.data.dmem := by
-    refine ⟨L', ⟨?_, ?_, ⟨Xd.w0, ?_⟩, hent.2.1⟩, hent.2.2⟩
-    · rw [← hXT]; exact hdisp.pub.topo
-    · by_cases h2 : 2 ≤ T
-      · have := (hdisp.pool (hXT ▸ h2)).pool
-        rwa [hXp, hXwp, hXT] at this
-      · refine (PoolReady.keep hpr hsv.2 hso (fun q hq hfp => ?_) (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0)
-          fun _ _ _ _ h => h).2.1
-        rcases hq with hq | hq | hq | ⟨h2', -⟩
-        · exact foot_not_pool hpre hSr hl hr hrt hpr hfp (.inr (.inl hq))
-        · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hfp
-        · exact PoolFoot.not_stack hpre (hout q hq) hfp
-        · exact h2 h2'
-    · rw [← hXcell]; exact hdisp.pub.cellW
   /- the workers' array as at the entry after the call: with two threads `DispAt` keeps it, with one
   the call writes none of `PoolReady`'s bytes -/
-  have hak2 : BL.ArrKept m0 wp T st2.data.dmem := by
+  have hak2 : ArrKept m0 wp T st2.data.dmem := by
     by_cases h2 : 2 ≤ T
     · exact fun q hq => (hwp h2 q hq).trans (hak q hq)
     · refine BL.ArrKept.keep (pool := pool) (cell := cell) (sc := { sc with lines := L }) hak hso
@@ -286,6 +272,25 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hfp
       · exact PoolFoot.not_stack hpre (hout q hq) hfp
       · exact h2 h2'
+  /- the pool's blocks stay live across the dispatch (`dispatch_keeps`) -/
+  have hpl := dispatch_keeps hpre hLi hak hs
+  have hPl : PlNow σ0 m0 T pool wp cell sc a σ' st2.data.dmem := by
+    have hw0 := hdisp.pub.w0
+    rw [hXT] at hw0
+    refine ⟨L', ⟨?_, ?_, ⟨Xd.w0, by rw [← hXcell]; exact hdisp.pub.cellW, hw0⟩, hent.2.1, hpr.2.2.2.2.1,
+      hpr.2.2.2.2.2.1, ProverAsm.Runtime.PoolLive.of_agree hpr.2.2.2.2.2.2 (by omega)
+        (fun q hq => (hak2 q hq).trans (hak q hq).symm) hpl⟩, hent.2.2, hak2⟩
+    · rw [← hXT]; exact hdisp.pub.topo
+    · by_cases h2 : 2 ≤ T
+      · have := hdisp.pool (hXT ▸ h2)
+        rwa [hXp, hXwp, hXT, hXit, hXcell, hA.p.2.task] at this
+      · refine (PoolReady.keepL hpr hsv.2 hso (fun q hq hfp => ?_) hent.2.1 hpl
+          fun q hq => PoolLive.notOwn hpr.2.2.2.2.2.2 hpl hs.1.2.1.1 hq).2.1
+        rcases hq with hq | hq | hq | ⟨h2', -⟩
+        · exact foot_not_pool hpre hSr hl hr hrt hpr hfp (.inr (.inl hq))
+        · exact R.heap_not_pool hpre (RtMem.entry hrt hLi hk0 hq) hfp
+        · exact PoolFoot.not_stack hpre (hout q hq) hfp
+        · exact h2 h2'
   /- `W` misses the `ProverState`, the round constants, the `SCRATCH` cells and the blocks `PQ`
   reads -/
   have hWa : ∀ x, W x → ¬(InRange (reg m0 .rdx) 288 x ∨
@@ -313,7 +318,7 @@ theorem q_eqTableS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       · exact hDq (.inr (ParkerW.poolMem hPA h')) hin
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
   exact PQP.dispatch hpre hSr hq1 hr hk0 (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
-    hpr.2.2.2 hLi hne ⟨σ', L', hs, hsv, hso, ⟨hPl, hak2⟩, hX' σ' hent.1⟩ hWa hWc hWF
+    hpr.2.2.2.1 hLi hne ⟨σ', L', hs, hsv, hso, ⟨hPl, hak2⟩, hX' σ' hent.1⟩ hWa hWc hWF
     fun i hi q hc => foot_not_pool hpre hSr hl hr hrt hpr (.inr (.inr (.inr (.inr ⟨i, hi, hc⟩))))
 
 /-- **`q_eqTableS`'s `hout` and `hclimW` at a call site** from the leaf's call ranges `clim`: `out`
@@ -344,7 +349,7 @@ theorem eqTable_ranges (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS 
     rw [hle]
     refine ⟨qo, hqo, g 24, 3072, h8 ▸ e8, ?_, ?_⟩ <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
   · obtain ⟨r, hr, hrc⟩ := hpl hT
-    have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+    have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
     obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     refine ⟨(r, 0, poolBytes), hrc, pool, poolBytes, hr, ?_, ?_⟩ <;> dsimp only <;>
       rw [toNat_add_ofNat _ _ (by omega)] <;> omega
@@ -358,8 +363,8 @@ theorem arrKept_call (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
     {lim clim : List (Nat × Nat × Nat)} (hok : callOk2 σ res resM A B p Sy lim clim [] = true)
-    (hlimS : ∀ q ∈ lim, StackLim q = true) (h : BL.ArrKept m0 wp T st.data.dmem) :
-    BL.ArrKept m0 wp T st1.data.dmem :=
+    (hlimS : ∀ q ∈ lim, StackLim q = true) (h : ArrKept m0 wp T st.data.dmem) :
+    ArrKept m0 wp T st1.data.dmem :=
   BL.ArrKept.keep (pool := pool) (cell := cell) (sc := sc) h
     (hm.sameOutside_within hA.wf (E.writes_of_call hok)) fun _ hq hf =>
       PoolFoot.not_stack hpre (E.stackLim_scratch hpre hS hAs hA.fixed hA.p.1 hlimS hq) hf
@@ -375,7 +380,7 @@ theorem poolLim_in (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : Cut
   change (A.regions g)[26]? = some (b, sz) at hrb
   rw [R.regions_some hA26, hpool] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
   have e : x = pool + BitVec.ofNat 64 (x.toNat - pool.toNat) :=
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
   rw [e]
@@ -450,7 +455,7 @@ theorem q_eqTableQ (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pool wp cell sc a kr sp bytes held Xc Bs) st1 := by
   obtain ⟨σq, hσq⟩ := hA.p.2.rt
   have hp229 : g 229 = pool := hpool _ _ _ hσq.2.2.2.2.2.2.2
-  have hak0 : BL.ArrKept m0 wp T st.data.dmem := hσq.2.2.2.1.2
+  have hak0 : ArrKept m0 wp T st.data.dmem := hσq.2.2.2.1.2
   have hrdi' : reg st1.data .rdi = g 24 + BitVec.ofNat 64 o := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     show (A.envAt k g st.data).base 8 + BitVec.ofInt 64 (o : Int) = _

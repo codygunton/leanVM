@@ -182,7 +182,10 @@ theorem chl_ml (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
   have hgC : ∀ d2 : MachineData, ∀ j, j ≠ 181 → gC [] [(.rax, 181)] [] env d2 j = g j := fun d2 j hj => by
     simp [gC, sv, show (181 == j) = false from by simpa using Ne.symm hj, Sym.eval]
     rfl
-  refine pcall hpre hS hAs hBs hA hm hpc (hmal σ) ⟨callee_rtPreM hpre hSr hl hr hk0 hrt, hm.df.trans hb.df⟩
+  have h24 : (reg st1.data .rdi).toNat = 24 := by
+    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl
+  refine pcall hpre hS hAs hBs hA hm hpc (hmal σ)
+    ⟨callee_rtPreM hpre hSr hl hr hk0 hrt, by rw [h24]; decide, hm.df.trans hb.df⟩
     (σ := []) (res := [(.rax, 181)]) (resM := []) (p := 26) (lim := lims) (clim := [])
     hok (by decide) (by decide) (fun q hq => ?_) (Rc := fun x => RtFoot σ Sr st1.data x ∨ False)
     fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_

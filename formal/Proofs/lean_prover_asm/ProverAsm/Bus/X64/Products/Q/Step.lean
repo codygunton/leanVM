@@ -296,7 +296,7 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
       (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
-  have hak0 : BL.ArrKept m0 wp T st.data.dmem := let ⟨_, hσ0⟩ := hA.p.2.rt; hσ0.2.2.2.1.2
+  have hak0 : ArrKept m0 wp T st.data.dmem := let ⟨_, hσ0⟩ := hA.p.2.rt; hσ0.2.2.2.1.2
   have hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
       (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell sc a kr sp bytes held X g d) g st :=
     { hA with p := ⟨hA.p.1, hA.p.2.pl fun _ _ h => h.1⟩ }
@@ -308,7 +308,7 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hR : ∀ x, InLim env lim x → scratchRet m0 S x :=
     fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hlimS h
-  have hak1 : BL.ArrKept m0 wp T st1.data.dmem :=
+  have hak1 : ArrKept m0 wp T st1.data.dmem :=
     BL.ArrKept.keep (pool := pool) (cell := cell) (sc := sc) hak0 hso fun _ hq hf =>
       PoolFoot.not_stack hpre (hR _ hq) hf
   have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
@@ -321,7 +321,7 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
   obtain ⟨σ', G, hpost, hkl, hGc, hGo, hnl, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr hrt hx1 st2 hq
   /- the workers' array kept: the call writes the runtime's bytes, its stack and `G`, which are the
   local area's -/
-  have hak2 : BL.ArrKept m0 wp T st2.data.dmem :=
+  have hak2 : ArrKept m0 wp T st2.data.dmem :=
     BL.ArrKept.keep (pool := pool) (cell := cell) (sc := { sc with lines := L }) hak1 hpost.2.2.2.1
       fun q hq hf => by
         rcases hq with h | h | h | h
@@ -448,7 +448,7 @@ theorem poolMem_not_heapy (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
   obtain ⟨-, hno, -, hr⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2 x (.inl hx)
   rintro (h | h | ⟨r, hr', hxr⟩ | h)
   · exact hno h
-  · have hs := hpre.2.2.2.1.2.1.2.2.2.2.2.2.2.2.2.2.2.1 x hx
+  · have hs := hpre.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 x hx
     unfold Unm at h
     rw [Option.isNone_iff_eq_none.mp h] at hs
     cases hs

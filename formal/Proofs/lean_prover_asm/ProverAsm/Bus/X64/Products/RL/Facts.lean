@@ -204,7 +204,9 @@ theorem PR.frame {X X' : RtState → (Nat → BitVec 64) → MachineData → Pro
   obtain ⟨hRo, hRg⟩ := hR σ hrt hx
   have hrt' := hrt.frame hs hk (fun x hx => (hRo x hx).1) hRg
   exact h.at hb hg hrt' hlive ⟨lines, PoolReady.keep hpr hk hs (fun q hr hf => (hRo q hr).2 hf)
-    (fun i hi h0 => (hpr.2.2.2 i hi).2.1 h0) (fun _ _ _ _ h => h), hli⟩ (hX σ hrt' hx)
+    (fun i hi h0 => (hpr.2.2.2.1 i hi).2.1 h0) (fun _ _ _ _ h => h) (fun _ hb _ => hb) hpr.2.1.own,
+    hli.1, fun q hq => (hs q fun hr => (hRo q hr).2 (.inr (.inl hq))).trans (hli.2 q hq)⟩
+    (hX σ hrt' hx)
 
 /-- **`PR` across a leaf that writes the stack, `IN_TASK`'s byte and live blocks** (`R`):
 `PR.frame`, each written byte the entry's scratch stack, `IN_TASK`'s byte, or a byte of a block
@@ -318,7 +320,7 @@ theorem NoLine.ne [Kraken.Labels] {T : Nat} {sc : Scratches} {bs : List (BitVec 
     (h : NoLine T sc bs d) {b : BitVec 64 × Nat} (hb : b ∈ bs) {σ : RtState} {pool wp cell : BitVec 64}
     {lines : Nat → BitVec 64 × Nat} (hp : PoolReady σ T pool wp cell { sc with lines := lines } d) {i : Nat}
     (hi : i < T) (h0 : 0 < (lines i).2) : lineBlock (lines i) ≠ b := by
-  have e : lines i = lineAt d (scratchCell (sc.tbs i) sc.off) := ScratchAt.line_eq (hp.2.2.2 i hi).1
+  have e : lines i = lineAt d (scratchCell (sc.tbs i) sc.off) := ScratchAt.line_eq (hp.2.2.2.1 i hi).1
   rw [e] at h0 ⊢
   exact fun he => h i hi h0 (he ▸ hb)
 
@@ -360,9 +362,9 @@ def LinesLive (T : Nat) (sc : Scratches) (σ : RtState) (d : DataMem) : Prop :=
 theorem PoolReady.linesLive [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (hp : PoolReady σ T pool wp cell { sc with lines := lines } d) : LinesLive T sc σ d := fun i hi => by
-  have e : lines i = lineAt d (scratchCell (sc.tbs i) sc.off) := ScratchAt.line_eq (hp.2.2.2 i hi).1
+  have e : lines i = lineAt d (scratchCell (sc.tbs i) sc.off) := ScratchAt.line_eq (hp.2.2.2.1 i hi).1
   rw [← e]
-  exact (hp.2.2.2 i hi).2.1
+  exact (hp.2.2.2.1 i hi).2.1
 
 /-- `b` is the line of one of the `T` scratches' cells in `d`. -/
 def LinesHas (T : Nat) (sc : Scratches) (d : DataMem) (b : BitVec 64 × Nat) : Prop :=

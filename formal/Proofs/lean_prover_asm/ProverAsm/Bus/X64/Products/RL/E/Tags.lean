@@ -88,7 +88,7 @@ theorem xs_bound {T : Nat} {sc : Scratches} {bk : BitVec 64 × Nat → Prop} {σ
   by_cases h0 : g 1408 = 0
   · rw [← h8, h0]; decide
   · have hb := (ho.live _ (List.mem_append_left _ (by rw [vblk_ne h0]; exact List.mem_singleton_self _))).1
-    have := (hm _ hb).2.2.2
+    have := (hm _ hb).2.2.2.1
     rwa [h8] at this
 
 /-- **The tags' window in the slots' block**: at `z4` (`Z4`, 1160 bytes) or `z1` (`Z1`, 8 bytes), the

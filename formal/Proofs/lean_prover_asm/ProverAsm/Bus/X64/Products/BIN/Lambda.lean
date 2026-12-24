@@ -139,6 +139,17 @@ theorem σLb_eval [Kraken.Labels] {env : Env} (t : Fin 3) (h154 : env.vars 154 +
     show 24 * (env.vars 152).toNat - 8 + 18446744073709551600 % 2 ^ 64 =
       24 * ((env.vars 152).toNat - 1) + 2 ^ 64 by omega, Nat.add_mod_right]
 
+/-- `PR` with the layers below `L = D` (`PLoop`'s at the binary layer) is `PR` with all of them: the
+levels below `D` and the root are every level. -/
+theorem PR.ofTop {kr : Script (List E × List E)} {sp : Sponge} {bytes : List UInt8}
+    {held : Sponge} {g : Nat → BitVec 64} {d : MachineData} {X : RtState → (Nat → BitVec 64) → MachineData → Prop}
+    {L : Nat} (h : PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d X (some L)) (hL : L = a.D) :
+    PR rt S σ0 m0 T pool wp cell sc a kr sp bytes held g d X :=
+  h.relax fun t ls hl => by
+    subst hL
+    have hb : LayersBelow a.D a.D (a.P t) ls := hl
+    exact (⟨hb.1, fun j hj hk => hb.2 j hj (Nat.lt_or_eq_of_le hj) hk⟩ : LayersOf a.D (a.P t) ls)
+
 /-- **A leaf at `BIN.lb`** from a standard cut `A` (the `ProverState` its own region 0, no region
 past it), its writes the stack and the sponge (`lnLim`), the `ProverState` holding `h1` there, with
 `afterLambda` left at the sponge `h1`: `PLb`; the layer below's `Vec` headers (own regions 1 to 3,
@@ -390,7 +401,8 @@ theorem hd_lb (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
   have hsm := NativeProver.Transcript.sampled_ground (sponge := sp) hc
   have hrest := rest_lambda hpre hD' hodd' hs hpr.rest
   rw [hsm] at hrest ⊢
-  exact to_lb hpre hS cut2_std rfl (by decide) rfl cut3_task rfl (hA.mapP fun h => ⟨h.1, h.2.1.1⟩) hrest hbg hodd'
+  exact to_lb hpre hS cut2_std rfl (by decide) rfl cut3_task rfl (hA.mapP fun h => ⟨h.1, PR.ofTop h.2.1.1 hD'⟩)
+    hrest hbg hodd'
     hm hpc (by have := BIN.okHdLb; rwa [BIN.srcLb.1] at this) BIN.hdTag.2.2.2.1 (cut_untag rfl hfx hfs hm BIN.hdTag.2.1)
 
 /-- **At `BIN.dl`**, after the combiner's `duplex`: `PR` with the binary layer's rest from `D`, the
@@ -453,7 +465,8 @@ theorem hd_dl (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     (List.drop_eq_nil_of_le (by simp [BIN.dl, BIN.cutB, cut3, cut2, alignB, constAl, consts_length]))
     (o := 2816) (by decide) rfl (by decide)
     (L := fun g => BinG a g ∧ a.D % 2 = 1 ∧ s.point = [] ∧ sp.ground = none)
-    (hA.mapP fun h => ⟨h.1, by rw [← hD']; exact h.2.1.1.withX fun _ => trivial, hbg, hodd', hs, hg⟩) hm hpc BIN.callHdDl BIN.hdTag.2.2.1
+    (hA.mapP fun h => ⟨h.1, by rw [← hD']; exact (PR.ofTop h.2.1.1 hD').withX fun _ => trivial, hbg, hodd', hs, hg⟩)
+    hm hpc BIN.callHdDl BIN.hdTag.2.2.1
     BIN.hdTag.2.2.2.2.1 BIN.hdTag.2.2.2.2.2.1 BIN.hdTag.2.2.2.2.2.2 hfs1 (fun _ _ _ => rfl) fun _ h _ => h
 
 /-- **`dl → lb`**: after the combiner's `duplex`, at `BIN.lb` with the combiner drawn. -/

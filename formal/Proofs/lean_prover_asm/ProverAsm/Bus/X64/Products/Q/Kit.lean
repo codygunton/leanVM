@@ -190,11 +190,11 @@ theorem PhOff.mono {p q i : Nat} (h : p ≤ q) (hi : PhOff p i) : PhOff q i := b
 
 /-- **The pool at directive `i` of `Q`** by its phase (`qPhase`): ready now (`PlNow`), or between a
 publication and the join (`PoolMid`), written at the phase's offsets (`PhOff`); the workers' array
-as at the entry (`BL.ArrKept`). -/
+as at the entry (`ArrKept`). -/
 def QPl (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : ProductsArgs) (i : Nat) (σ : RtState) (d : DataMem) : Prop :=
   (if qPhase i = 0 then PlNow σ0 m0 T pool wp cell sc a σ d
-    else PoolMid (PhOff (qPhase i)) σ0 m0 σ T pool wp cell sc (freedB a) d) ∧ BL.ArrKept m0 wp T d
+    else PoolMid (PhOff (qPhase i)) σ0 m0 σ T pool wp cell sc (freedB a) d) ∧ ArrKept m0 wp T d
 
 /-- `QPl` between two dispatches is `BL`'s `PoolNowA`. -/
 theorem QPl.now {i : Nat} (h : qPhase i = 0) {σ : RtState} {d : DataMem} :
@@ -327,7 +327,7 @@ theorem poolLim_byte (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {A : C
   change (A.regions g)[26]? = some (b, sz) at hrb
   rw [R.regions_some hA26, hpool] at hrb
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrb)
-  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.2.2.2.1
+  have hnw : pool.toNat + poolBytes ≤ 2 ^ 64 := hpre.2.2.2.1.2.1.pool.2.2.2.1
   refine ⟨x.toNat - pool.toNat, by omega, phOffB_iff.mp (hall _ (List.mem_range'_1.mpr ⟨by omega, by omega⟩)), ?_⟩
   exact BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega)
 
@@ -477,13 +477,13 @@ theorem QPl.statics {i : Nat} {σ : RtState} {d : DataMem} (h : QPl σ0 m0 T poo
     WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧ WordAt d (addrOf poolLabel + 8#64) 4 0 ∧ NoPanic d := by
   obtain ⟨h1, -⟩ := h
   split at h1
-  · obtain ⟨_, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩ := h1
+  · obtain ⟨_, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -⟩ := h1
     exact ⟨ht, hp8, hnp⟩
-  · obtain ⟨d0, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -, -, hst, -⟩ := h1
+  · obtain ⟨d0, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -, -, -, -, -, -, -, -, -, -, hnp⟩, -⟩, -⟩, -, -, hst, -⟩ := h1
     refine ⟨ht.of_agree fun j hj => hst _ (.inr (.inl (.inl (inRange_offQ (by
-        simp only [ProverX64V3Clmul.Runtime.topoBytes]; omega))))),
+        simp only [ProverAsm.Runtime.topoBytes]; omega))))),
       hp8.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inl (inRange_offQ (by
-        simp only [ProverX64V3Clmul.Runtime.poolStaticBytes]; omega)))))),
+        simp only [ProverAsm.Runtime.poolStaticBytes]; omega)))))),
       hnp.of_agree fun j hj => hst _ (.inr (.inl (.inr (.inr ?_))))⟩
     rw [show addrOf globalPanicCountLabel + BitVec.ofNat 64 j =
       addrOf globalPanicCountLabel + BitVec.ofNat 64 0 + BitVec.ofNat 64 j by simp]

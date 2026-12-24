@@ -781,6 +781,28 @@ theorem poolMem_not_rtMem (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
   · exact hl ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, h⟩
   · exact hf h
 
+/-- **A live block that holds a byte of the pool's memory at the entry is an entry block the call
+keeps** (`PoolNow.rtCall`'s `hFp` from a call's `F` that holds for those, `hF0`): the entry's pool
+block holding the byte (`PoolLive.holds`) is in no block the call may free and no scratch line
+(`poolMem_not_rtMem`, `poolMem_not_heap`), so live at `σ` (`hlive`), and two live blocks that
+share a byte are one (`LiveDisjoint`). -/
+theorem poolBlk_of (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState} {d : MachineData}
+    (hrt : RtAtM rt σ0 m0 T sc.lines (freedB a) σ d)
+    (hlive : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → b ∈ σ.live) {F : BitVec 64 × Nat → Prop}
+    (hF0 : ∀ b ∈ σ0.live, b ∉ freedB a → b ∉ sc.blocks T → F b) :
+    ∀ b ∈ σ.live, (∃ q, InRange b.1 b.2 q ∧ PoolMem pool wp T m0.dmem q) → F b := by
+  rintro b hb ⟨q, hqb, hq⟩
+  obtain ⟨b0, hb0, hq0⟩ := PoolLive.holds hpre.2.2.2.1.2.2.2.2.2.2 hq
+  have hnf : b0 ∉ freedB a := fun h => poolMem_not_rtMem hpre hq (.inr ⟨b0, h, hq0⟩)
+  have hns : b0 ∉ sc.blocks T := fun h => (poolMem_not_heap hpre hq).2.2.1 ⟨b0, h, hq0⟩
+  have hb0' := hlive b0 hb0 hnf hns
+  have hla := hrt.2.1.1
+  by_cases e : b = b0
+  · subst e; exact hF0 b hb0 hnf hns
+  · have : Std.Symm fun b b' : BitVec 64 × Nat => Apart b.1 b.2 b'.1 b'.2 :=
+      ⟨fun _ _ h => ProverAsm.Commit.X64.Apart.symm h⟩
+    exact (not_both (hla.2.2 b hb).2.1 (hla.2.2 b0 hb0').2.1 (hla.2.1.forall hb hb0' e) hqb hq0).elim
+
 
 /-- No byte of the stack is one `PoolReady` reads. -/
 theorem PoolFoot.not_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)

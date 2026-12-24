@@ -197,7 +197,7 @@ theorem c853_c992 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 320
         · exact .inr (.inl h)
         · exact .inr (.inr (.inr (line_blocks h)))
         · exact .inr (.inr (.inl (taken_freed h))))
-      fun r2 b2 n2 hne h24 hb2 => absurd (R.regions_lt hb2) (by
+      fun r2 b2 n2 hne h24 _ hb2 => absurd (R.regions_lt hb2) (by
         rw [show (c992 t.val).rs.length = 26 from rfl]
         omega)
   · have e : (c992 t.val).aliases.tail = [(a992, 25, 0)] := rfl

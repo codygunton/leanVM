@@ -520,7 +520,7 @@ theorem duplex_call (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3
     (List.mem_append_right _ (List.mem_cons_self ..))
   have hrcps : Apart (reg m0 .rdx) TranscriptTier.psSize TranscriptTier.rcAddr TranscriptTier.rcSize :=
     (List.pairwise_append.mp hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2).2.2 _
-      (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [tlsIndex] from
+      (show _ ∈ a.regions m0 ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] from
         List.mem_append_left _ (List.mem_append_left _ hps)) _ (List.mem_cons_self ..)
   have hrcS : ∀ i < TranscriptTier.rcSize, ¬scratchRet m0 S (TranscriptTier.rcAddr + BitVec.ofNat 64 i) :=
     fun i hi => regionsRc_not_stack hpre ⟨_, List.mem_append_right _ (List.mem_singleton_self _), inRange_add_self hi⟩

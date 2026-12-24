@@ -31,7 +31,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement ProverAsm.Statement.Bus.X64
 open R BIN
-open ProverAsm.Commit.X64 (toNat_sub_ofNat)
+open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 open ProverX64V3Clmul.Bus.GkrProveProductsWith (code)
 open ProverAsm.Contract.Bus.Balance (CoarsenSpec CoarsenPre CoarsenPost coarsenLabel)
 
@@ -539,7 +539,7 @@ theorem onceOff_dead {A : Cut2} (hAs : Std A)
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) H A (fun g d => Base m0 g d ∧ PR rt σ0 m0 T pool wp cell sc a X g d) g st)
     {cs : List (SBool × Bool)} (hc : onceOff cs = true) : ¬CondsOk (A.envAt k g st.data) cs := by
   intro hok
-  obtain ⟨σ, -, -, ⟨lines, ⟨⟨_, _, -, -, ht, -⟩, ⟨-, hp8, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
+  obtain ⟨σ, -, -, ⟨lines, ⟨⟨_, _, -, -, ht, -⟩, ⟨⟨-, hp8, -⟩, -⟩, -⟩, -⟩, -⟩ := hA.p.2.rt
   have hT := hAs.const_base rfl hA.m 11 (by decide)
   have hP := hAs.const_base rfl hA.m 12 (by decide)
   have e0 : (A.envAt k g st.data).load 21 16 4 = 0 := load4_zero (by
@@ -785,7 +785,7 @@ theorem PR.rtCall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat
     (hGo : ∀ x, G x → σ'.own x → RtMem σ0 T sc.lines m0.dmem x ∨ InRegions (freedB a) x)
     (hb : Base m0 g' d2) (hg : ∀ j, PRG j → g' j = g j) (hX : X' σ' g' d2) :
     PR rt σ0 m0 T pool wp cell sc a X' g' d2 := by
-  have hpool' := PoolNow.rtCall hpre hSr hl hd hrt hpool hpost hkl hFl hGp
+  have hpool' := PoolNow.rtCall hpre hSr hl hd hrt hpool hpost hkl hFl hGp (poolBlk_of hpre hrt hlive hF0)
   obtain ⟨-, hinv, hla, -, hown, hgot⟩ := hpost
   refine h.at hb hg ⟨hinv, ⟨hla, hgot⟩, fun p hp => ?_⟩
     (fun b hb h1 h2 => hkl b (hlive b hb h1 h2) (hF0 b hb h1 h2)) hpool' hX
@@ -1458,6 +1458,7 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
     (hkeep : ∀ j, PRG j → σs.lookup j = none) (hex : ∀ j, PRG j → (exOf res resM).contains j = false)
     (hlim : ∀ q ∈ lim ++ [(8, o, o + 8)], StackLim q = true ∨ q = (24, 0, 1))
     (hrdi : Sy.reg .rdi = some (.ptr 8 (o : Int))) (hrsi : ∃ j, 3 ≤ j ∧ (reg st1.data .rsi).toNat = 2 ^ j)
+    (hn : 0 < (reg st1.data .rdx).toNat)
     (hX : ∀ σ σ' (st2 : MachineState), RtAtM rt σ0 m0 T sc.lines (freedB a) σ st1.data → X σ g st.data →
       CellsKept T sc st.data.dmem st2.data.dmem →
       ((∃ q, (reg st2.data .rax).setWidth 32 = 0 ∧ WordAt st2.data.dmem (reg st1.data .rdi) 8 q.toNat ∧
@@ -1487,7 +1488,7 @@ theorem rl_posixMemalign (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0)
   refine ⟨_, _, hpm σ, ?_, fun st2 hq => ?_⟩
   · dsimp only
     rw [hrdi']
-    exact ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hrsi, hmap, hnw, hown, hgot,
+    exact ⟨callee_rtPreM hpre hSr hA.p.1.loc hr hk0 hrt, hrsi, hmap, hnw, hown, hgot, hn,
       hm.df.trans hA.p.1.df⟩
   dsimp only at hq
   obtain ⟨⟨σ', hσ⟩, hdf⟩ := hq

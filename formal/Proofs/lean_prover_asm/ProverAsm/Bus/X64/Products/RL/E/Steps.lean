@@ -115,6 +115,7 @@ theorem tq_next (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     refine Eventually.mono (rl_posixMemalign hpre hS hSr hpm tq_plain (by decide) pm_plain hA hm hrsp rfl hpc
       (o := 672) (by decide) he hp26 hkeys hres (fun j hj => rlKeep_lookup hkp (rlKeep_PRG hj))
       (fun j hj => hex j (rlKeep_PRG hj)) hlim (hregs (.rdi, .ptr 8 672) (by simp)) hrsi
+      (by rw [hrdx]; have := cZero_false hz' hm'; omega)
       (X' := xeAt T sc (Blk σ0 m0 T pool wp cell sc a) pm.i) fun σ σ' st2 _ hx hcl hout => ?_)
       fun s h => .inr (.inl ⟨_, h⟩)
     rw [xeAt_E (i := tq.i) (by decide) (by decide)] at hx

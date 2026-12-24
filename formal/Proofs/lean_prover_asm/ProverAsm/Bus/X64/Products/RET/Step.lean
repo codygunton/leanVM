@@ -432,7 +432,8 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
     ((hp1.sep.keep (fun j _ => hg2 j) hso2 (fun i hi => ?_) hcell).mono (Nat.le_succ _)),
     σ', hrt2, fun b hb h1 h2 => hkl b (hlive b hb h1 h2) fun e => ?_,
     PoolNow.rtCall hpre hSr hl hr hrt hpool hpost (F := fun b => b ≠ (g (E.blkG t), 16 * (a.leaves t).ones.length))
-      hkl (fun lines hpr j hj hpos' => ?_) (fun x h => heap_not_pool hpre (hE x h)), fun t' ht' => ?_,
+      hkl (fun lines hpr j hj hpos' => ?_) (fun x h => heap_not_pool hpre (hE x h))
+      (fun b _ ⟨q, hq, hm⟩ e => poolMem_not_rtMem hpre hm (hE q (by rw [e] at hq; exact hq))), fun t' ht' => ?_,
     PsAt.rtCallF hpre hSr hl hr hps hrt hpost (F := fun b => b ≠ (g (E.blkG t), 16 * (a.leaves t).ones.length))
       hkl (fun pv w0 w8 b hb => hp1.sep.ps pv w0 w8 b hb t le_rfl hne)
       (fun x hx => ⟨fun h => psRc_not_heap hpre h (hE x hx), fun b hb hne' => live_not_in hla hb hlv hne' hx⟩), ?_⟩
@@ -464,7 +465,7 @@ theorem clone_free (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 32
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- a worker's lines: not the clone (`Sep.line`)
-    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2 j hj
+    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2.1 j hj
     exact hp1.sep.line j hj _ _ w8 w16 hpos' t le_rfl hne
   · -- the clones after `t`: live, apart from `t`'s
     show E.CloneOk σ0 m0 σ' st2.data (gC [] [] [] env st2.data (E.blkG t')) (a.leaves t').ones
@@ -537,7 +538,7 @@ theorem out_dispatch (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 
   · obtain ⟨r, hr, hxr⟩ := h
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
     exact .inl (.inr (.inr (.inr (.inr (.inl ⟨i, List.mem_range.mp hi, .inr hxr⟩)))))
-  · exact .inl (.inr (.inr (.inr (.inl (ParkerW.poolMem hpre.2.2.2.1.2.1 h)))))
+  · exact .inl (.inr (.inr (.inr (.inl (ParkerW.poolMem hpre.2.2.2.1.2.1.pool h)))))
   · exact .inl (.inr (.inr (.inl h)))
 
 /-- **`RET`'s return** (`f3`, all clones freed): `ProductsPost`, the result from `PRet`, the frees'
@@ -576,7 +577,7 @@ theorem ret_exit (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200
     rw [h0, hst']
     exact (hst.trans rfl).symm
   refine ⟨hpc', hrsp, σ, s.point, s.values, sp, bytes, g 151, (g 150).toNat, hp.run, hb'.df,
-    ⟨hrt.1, hrt.2.1.1, hrt.2.1.2, hlive, ⟨lines, hpr.2.2.2⟩, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
+    ⟨hrt.1, hrt.2.1.1, hrt.2.1.2, hlive, ⟨lines, hpr.2.2.2.1⟩, hsv, hA.kept.trans hk, fun x hx => ?_⟩,
     ⟨pv, hP, hprov⟩, hp.res.1, hp.res.2, ?_⟩
   · -- memory: the frame's, `IN_TASK`'s byte restored
     by_cases ht : x = sc.tbs 0 + addrOf inTaskDtpoffLabel

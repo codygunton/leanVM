@@ -524,7 +524,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
           rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapl]
           rcases hblk with h0 | ⟨hl', -⟩
           · rw [h0]; omega
-          · have := (hla.2.2 _ hl').2.2.2
+          · have := (hla.2.2 _ hl').2.2.2.1
             simp only at this
             exact this
         · unfold NoWrap; have := hlvp.2.1; unfold NoWrap at this; simp only at this
@@ -555,7 +555,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         refine ⟨⟨wordAt_of_usizeAt (hcapW t), wordAt_of_usizeAt (show UsizeAt _ (off (off L (24 * t.val)) 8) _ by
           rw [off_off]; exact hptrW t)⟩, ?_, ⟨?_, ?_⟩, fun y ⟨r, hr, hy⟩ ho => ?_⟩
         · obtain ⟨ls, ⟨-, -, hlv, -⟩, -⟩ := hly t
-          have := (hla.2.2 _ hlv).2.2.2
+          have := (hla.2.2 _ hlv).2.2.2.1
           simp only at this
           exact this
         · have ht := t.isLt
@@ -684,7 +684,8 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     (sep0 hpre hpr1.proofApart hpr1.callApart hcl hpt).keep (fun j _ => hg2 j) hso2 hhdr hcell,
     σ', hrt2, fun b hb h1 h2 => hkl b (hlive b hb h1 h2) fun hbk => ?_,
     PoolNow.rtCall hpre hSr hl hr hrt hpool hpost (F := fun b => b ∉ blocks)
-      (fun b hb hn => hkl b hb hn) (fun lines hpr j hj hpos' hbk => ?_) (fun x h => heap_not_pool hpre (hheapB x h)),
+      (fun b hb hn => hkl b hb hn) (fun lines hpr j hj hpos' hbk => ?_) (fun x h => heap_not_pool hpre (hheapB x h))
+      (fun b _ ⟨q, hq, hm⟩ hin => poolMem_not_rtMem hpre hm (hheapB q ⟨b, hin, hq⟩)),
     fun t _ => ?_,
     PsAt.rtCallF hpre hSr hl hr hps hrt hpost (F := fun b => b ∉ blocks) (fun b hb hn => hkl b hb hn)
       (fun pv w0 w8 c hc => ?_)
@@ -710,7 +711,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     · exact .inr (.inr ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), h⟩)
     · exact .inr (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hx⟩)
   · -- a worker's lines: none of the glue's
-    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2 j hj
+    obtain ⟨⟨-, w8, w16, -⟩, -⟩ := hpr.2.2.2.1 j hj
     obtain ⟨⟨k, hk, hkb⟩, -⟩ := hgood _ hbk
     have := hpr1.callApart (.line j) k _ ⟨hj, _, _, w8, w16, hpos', rfl⟩ hkb (by
       simp only [lineBlock, lineBytes]; omega)
