@@ -30,9 +30,8 @@ every exit of the paths it covers, and a call through a register is always an ex
   `OnceReturn` keeps it, the one exit is the return (`back_eq`).
 No exit is the call at 65 (it would be `.callAt _ 66`). The entry walks run from every `OncePre` state
 (`entry_match`, which needs the new clause: the walk's environment takes the slot as a read-only region,
-apart from the writable stack and word). The return walk is checked at the walk's level only: the state
-at 77 is assumed (RSP 8 into the 120-byte frame region, RBP at 104, RBX the word holding `1`), not
-derived from `OnceCallback` and `OnceReturn` here.
+apart from the writable stack and word). The return walk's state at 77 is derived (`back_reaches`) from the
+entry walk's call leaf and the closure's `OnceReturn` (RBP and RBX kept, the word left at `1`).
 
 **Without the mapping the call does not return** (`miss_not_returns`, `not_onceCallSpecNoErrno`): a
 CONDITIONAL negative test. `OncePreNoErrno` is `OncePre` as it was on `b-pool-held` (c9de49076b), before
@@ -181,6 +180,13 @@ theorem entry3_eq : run OnceCall.code OnceCall.jumpTargets [] 0 (sEntry 3) =
 theorem back_eq : run OnceCall.code OnceCall.jumpTargets [] 77 sBack =
     some [⟨[], backW.S0, .ret (.load 0 112 8)⟩] := backW
 
+/-- The state at the closure's call, from the word `3`: RSP the return address's slot, RBP at 104,
+RBX the word; the word holds `1` (the `lock cmpxchgl`'s write). -/
+theorem e3_regs : e3W.S0.reg .rsp = some (.ptr 0 0) ∧ e3W.S0.reg .rbp = some (.ptr 0 104) ∧
+    e3W.S0.reg .rbx = some (.ptr 1 0) := by decide
+
+theorem e3_word : ∀ i < 4, findWrite 1 (0 + i) e3W.S0.mem = some (.lit 1, i) := by decide
+
 /-- **The cut walk**: the prologue reaches the load of directive 15. -/
 theorem cut_eq : run OnceCall.code OnceCall.jumpTargets [15] 0 sCut =
     some [⟨[], cutW.S0, .at 15⟩] := cutW
@@ -314,6 +320,61 @@ theorem entry3_reaches (hp : Placed OnceCall.code k) (hpre : OncePre rt S σ f m
   rw [entry_pc hp]
   exact walk_cases (st := ⟨m, Host.addrOf (k + 0)⟩) hp entry3_eq hwf
     (fun lf hlf ↦ by rw [List.mem_singleton] at hlf; subst hlf; rfl) rfl hm
+    fun lf hlf st h ↦ .done _ ⟨lf, hlf, h⟩
+
+/-- **From the closure's return, the run reaches `Once::call`'s return**, the semantic state at
+directive 77 derived from the walk's call leaf and the closure's `OnceReturn`, not assumed: RSP 8 above
+the call's (the return), RBP and RBX kept (`Saved`), the word as the call left it (`1`: `OnceReturn` keeps
+it), the frame kept. -/
+theorem back_reaches (hp : Placed OnceCall.code k) (hpre : OncePre rt S σ f m)
+    (h3 : WordAt m.dmem (reg m .rdi) 4 3) {t : MachineState}
+    (ht : Leaf.Holds (envE m (Host.addrOf (k + 77)).toBitVec) k ⟨[], e3W.S0, .callAt (.load 4 0 8) 77⟩ t)
+    {m2 : MachineData} (hret : OnceReturn m t.data m2) (hrsp2 : rspOf m2 = rspOf t.data + 8#64) :
+    Eventually (step1 Host.exe)
+      (fun u ↦ ∃ lf ∈ [(⟨[], backW.S0, .ret (.load 0 112 8)⟩ : Leaf)],
+        lf.Holds (Env.ofMachine m2 [(rspOf m - 112#64, 120), (reg m .rdi, 4)] (fun _ ↦ 0) 0) k u)
+      ⟨m2, Host.addrOf (k + 77)⟩ := by
+  obtain ⟨hwf, -⟩ := entry_match hpre h3 rfl (Host.addrOf (k + 77)).toBitVec
+  obtain ⟨⟨⟨hrt, -, -, -, hnwW, hwOff, -, -, -⟩, -⟩, -, -⟩ := oncePre_iff_noErrno.mp hpre
+  obtain ⟨hmt, -, -⟩ := ht
+  obtain ⟨hsv, -, hkeep, -⟩ := hret
+  obtain ⟨hsm, hsn⟩ := stack_region hrt
+  have hkt : Kept m.dmem t.data.dmem := hmt.kept_ro hwf
+  have hk2 : Kept m.dmem m2.dmem := fun p h ↦ hsv.2 _ (hkt p h)
+  have a01 : Apart (rspOf m - 112#64) 120 (reg m .rdi) 4 :=
+    apart_of_no_byte (by decide) hsn fun i hi hin ↦
+      (hwOff _ (inRange_add hi (by omega))).2 (stack_in hrt hin)
+  let E := Env.ofMachine m2 [(rspOf m - 112#64, 120), (reg m .rdi, 4)] (fun _ ↦ 0) 0
+  have hwf2 : E.WF :=
+    Env.wf_of ⟨⟨fun i hi ↦ hk2 _ (hsm i hi), hsn⟩, ⟨fun i hi ↦ hk2 _ (h3.1 i hi), hnwW⟩, trivial⟩
+      (List.pairwise_pair.mpr a01)
+  obtain ⟨er, eb, ex⟩ := e3_regs
+  have hrspt : rspOf t.data = rspOf m - 112#64 := by
+    rw [show rspOf t.data = _ from hmt.regs .rsp _ er]
+    show (rspOf m - 112#64) + BitVec.ofInt 64 0 = _
+    rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+  -- The word's bytes at the call: the walk's write of `1`.
+  have hwt := hmt.bytesAt_write (r := 1) (o := 0) (n := 4) (b := reg m .rdi) (sz := 4) rfl (by decide)
+    (v := .lit 1) e3_word
+  have hm0 : Match E (init [120, 4] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 104), (.rbx, .ptr 1 0)]) m2 := by
+    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ trivial trivial trivial
+    · show rspOf m2 = (rspOf m - 112#64) + BitVec.ofInt 64 8
+      rw [hrsp2, hrspt, show BitVec.ofInt 64 8 = 8#64 by decide]
+    · show m2.regs.get64 .rbp = (rspOf m - 112#64) + BitVec.ofInt 64 104
+      rw [hsv.1 .rbp rfl, hmt.regs .rbp _ eb]
+      rfl
+    · show m2.regs.get64 .rbx = reg m .rdi + BitVec.ofInt 64 0
+      rw [hsv.1 .rbx rfl, hmt.regs .rbx _ ex]
+      rfl
+  have hm2 : Match E sBack m2 := hm0.withKnownBytes fun i hi ↦ by
+    show m2.dmem.get? (reg m .rdi + BitVec.ofNat 64 (0 + i)) = some (byteOf ((Sym.lit 1).eval E) i)
+    rw [hkeep _ (.inr (by rw [Nat.zero_add]; exact inRange_add hi (by omega)))]
+    have := hwt i (by simp; omega)
+    simp only [List.getElem_map, List.getElem_range, BitVec.add_zero] at this
+    rw [Nat.zero_add, this]
+    rfl
+  exact walk_cases (st := ⟨m2, Host.addrOf (k + 77)⟩) hp back_eq hwf2.toWFRo
+    (fun lf hlf ↦ by rw [List.mem_singleton] at hlf; subst hlf; trivial) rfl hm2
     fun lf hlf st h ↦ .done _ ⟨lf, hlf, h⟩
 
 end Reach
@@ -727,6 +788,7 @@ end
 
 #guard_axioms entry0_reaches
 #guard_axioms entry3_reaches
+#guard_axioms back_reaches
 #guard_axioms not_onceCallSpecNoErrno
 #guard_axioms miss_oncePre
 #guard_axioms onceErrnoSlot_of_loader
