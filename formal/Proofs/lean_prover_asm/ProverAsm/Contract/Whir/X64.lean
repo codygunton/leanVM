@@ -285,7 +285,9 @@ def BasisSpec [Host] (rt : Runtime) (S : Nat)
 /-- Where the ring switch's arguments and results are at the fragment's start: the `ProverState`,
 the `RingSwitchOpen`, the prepared states' `Vec<RingSwitchProveState>` and the coordinate weights'
 `[F192; 192]`, the frame's slots it clobbers (at `open_batch_mixed_whir_stacked`'s site `32`,
-`640` (with the 384-byte copy at `9888`) and the weights at `5248(%rsp)`) and the live registers. -/
+`640` (with the 384-byte copy at `9888`) and the weights at `5248(%rsp)`), the live registers, what
+the fragment reads of the state before it beyond its arguments (`liveIn`: registers and frame words
+the enclosing function set) and the enclosing frame's size from RSP (`frameBytes`). -/
 structure RingLoc where
   ps : MachineData → BitVec 64
   ring : MachineData → BitVec 64
@@ -293,36 +295,53 @@ structure RingLoc where
   weights : MachineData → BitVec 64
   frame : MachineData → List (BitVec 64 × Nat)
   regs : LiveRegs
+  liveIn : MachineData → Prop
+  frameBytes : Nat
 
 /-- Bytes of a `RingSwitchProveState`, and of the coordinate weights. -/
 abbrev proveStateBytes : Nat := 1560
 abbrev coordinateWeightsBytes : Nat := 4608
 
-/-- The regions the ring switch reads or writes. -/
-def RingLoc.regions (loc : RingLoc) (b : RingBufs) (point sHat : List E) (m : MachineData) :
+/-- The ring switch's arguments: the `ProverState`, the `RingSwitchOpen`, its claim, the claim's
+point and slices. -/
+def RingLoc.args (loc : RingLoc) (b : RingBufs) (point sHat : List E) (m : MachineData) :
     List (BitVec 64 × Nat) :=
   [(loc.ps m, proverStateBytes), (loc.ring m, ringOpenBytes), (b.claims, ringClaimBytes),
-    (b.point, 24 * point.length), (b.slices, 24 * sHat.length), (loc.states m, 24),
-    (loc.weights m, coordinateWeightsBytes)]
+    (b.point, 24 * point.length), (b.slices, 24 * sHat.length)]
+
+/-- The regions the ring switch reads or writes: its arguments and its results. -/
+def RingLoc.regions (loc : RingLoc) (b : RingBufs) (point sHat : List E) (m : MachineData) :
+    List (BitVec 64 × Nat) :=
+  loc.args b point sHat m ++ [(loc.states m, 24), (loc.weights m, coordinateWeightsBytes)]
+
+/-- The read-only data the ring switch reads: its tables (`openTables`, `.LCPI648_1` among them) and
+`duplex`'s round constants. -/
+def ringRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  Statement.tableRegions openTables ++ [(Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize)]
 
 /-- The ring switch's entry state, with `S` bytes of stack: the runtime at `σ`, RSP `0` mod `16`
 (its aligned moves to the frame), the direction flag clear; the round constants for `duplex`
-(`RcAt`) and the read-only data (`openTables`, `.LCPI648_1` among them) at their labels, both none
-of the runtime's, which the fragment's allocations may write; the
-`ProverState`'s sponge a state of `sponge`; the `RingSwitchOpen` of one claim at the point `point`
-with the 64 slices `sHat`; the results' bytes mapped; the frame's slots mapped and apart from the
-regions. The regions are apart, off the stack, none of the runtime's. -/
-def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : RingLoc) (sponge : Sponge)
-    (b : RingBufs) (offset : Nat) (point sHat : List E) (m : MachineData) : Prop :=
+(`RcAt`) and the tables at their labels, read-only data (`ringRodata`) none of the runtime's and
+off the pool's memory (`RodataSafe`); the `ProverState`'s sponge a state of `sponge`; the `RingSwitchOpen` of one claim at
+the point `point` with the 64 slices `sHat`; the results' bytes mapped. The regions and the
+read-only data are apart, off the stack, none of the runtime's. The enclosing frame
+(`FragmentFrame`, of `loc.frameBytes` bytes, with the pool's memory and the statics a dispatch
+reads apart from it, the regions and the read-only data) is apart from the arguments and the
+read-only data; the live-ins hold; the `tls_index` at `tlsIndex` of the fragment's local-dynamic access
+(`IN_TASK@TLSLD`, which it hands to `__tls_get_addr`) is data memory and does not wrap. -/
+def RingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tlsIndex : BitVec 64)
+    (sc : Scratches) (loc : RingLoc) (sponge : Sponge) (b : RingBufs) (offset : Nat) (point sHat : List E)
+    (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
     Statement.TranscriptTier.RcAt m.dmem ∧ Statement.TablesAt m S openTables ∧
-    (∀ r ∈ Statement.tableRegions openTables ++
-        [(Statement.TranscriptTier.rcAddr, Statement.TranscriptTier.rcSize)],
-      ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)) ∧
+    Statement.RodataSafe σ pool wp T m.dmem ringRodata ∧
     Statement.Transcript.X64.StateAt m.dmem (loc.ps m) sponge ∧
     RingOpenAt m.dmem (loc.ring m) b offset point sHat ∧ sHat.length = 64 ∧
     Mapped m.dmem (loc.states m) 24 ∧ Mapped m.dmem (loc.weights m) coordinateWeightsBytes ∧
-    Regions σ m S (loc.regions b point sHat m) ∧ FramePre (loc.frame m) (loc.regions b point sHat m) m
+    Regions σ m S (loc.regions b point sHat m ++ ringRodata) ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.regions b point sHat m ++ ringRodata) m ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] (loc.args b point sHat m ++ ringRodata) ∧ loc.liveIn m ∧
+    Mapped m.dmem tlsIndex 16 ∧ NoWrap tlsIndex 16
 
 /-- The ring switch's result: the sponge after drawing the map's sixteen challenges `ch`; at
 `states` a `Vec` of one `RingSwitchProveState` in a fresh heap block, holding the claim's point in a
@@ -344,10 +363,36 @@ def RingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : Ring
     EsAt m'.dmem (off sp 24) sHat ∧ EsAt m'.dmem (loc.weights m) (coordinateWeights ch)
 
 /-- **The ring switch's contract**, as a fragment of `open_batch_mixed_whir_stacked`, from `start`
-to `stop`. -/
-def RingSpec [Host] (rt : Runtime) (S : Nat) (start stop : Int64) (loc : RingLoc) : Prop :=
-  ∀ σ sponge b offset point sHat, FragmentOrStop start stop
-    (RingPre rt S σ loc sponge b offset point sHat) (RingPost rt S σ loc sponge point sHat)
+to `stop`, the dispatcher's `WORKER_ID` at `cell` and the local-dynamic access to `IN_TASK` through
+`tlsIndex`. -/
+def RingSpec [Host] (rt : Runtime) (S : Nat) (cell tlsIndex : BitVec 64) (start stop : Int64)
+    (loc : RingLoc) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) sponge b offset point sHat, FragmentOrStop start stop
+    (RingPre rt S σ T pool wp cell tlsIndex sc loc sponge b offset point sHat)
+    (RingPost rt S σ loc sponge point sHat)
+
+/-- **The ring switch inlined into `open_batch_mixed_whir_stacked`**, from the instruction at line 108
+of the function's pinned assembly (`imulq $1560, %rbx, %r12`, `Vec::with_capacity`'s size) to the one at
+line 1674 (`leaq 13400(%rsp), %rdi`, before the coordinate weights are moved out):
+
+- arguments: the `ProverState` at the frame word `280` (the function's RDI); the `RingSwitchOpen` at the
+  frame word `18072` (its second stack argument, above the `18008`-byte frame and the six pushes);
+- results: the states' `Vec` at `232(%rsp)`, the coordinate weights at `5248(%rsp)`;
+- live-ins: the frame word `104` the `RingSwitchOpen`'s claims' buffer, RBX their count;
+- clobbered slots: `24` to `40`, `56` to `72`, `96`, `152` to `176`, `192`, `640` to `664`, the challenges' copy
+  `9888` to `10272` and the slices' copy `10280` to `11816`;
+- no live register. -/
+def openRingLoc : RingLoc where
+  ps m := BitVec.ofNat 64 (frameWord m 280)
+  ring m := BitVec.ofNat 64 (frameWord m 18072)
+  states m := frameAt m 232
+  weights m := frameAt m 5248
+  frame m := [(24, 16), (56, 16), (96, 8), (152, 24), (192, 8), (640, 24), (9888, 384), (10280, 1536)].map
+    fun s ↦ (frameAt m s.1, s.2)
+  regs := []
+  liveIn m := frameWord m 104 = wordOf m.dmem (off (BitVec.ofNat 64 (frameWord m 18072)) 8) 8 ∧
+    (reg m .rbx).toNat = wordOf m.dmem (off (BitVec.ofNat 64 (frameWord m 18072)) 16) 8
+  frameBytes := 18008
 
 /-! ## `Terms::project`, inlined into `recursive_prover_with_prepared_basis` -/
 
@@ -607,7 +652,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (G : Fragments) (chu
   basis : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     BasisSpec rt F.basis cell tb F.scratchOff G.basisAt.1 G.basisAt.2 G.basis
   ring : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    RingSpec rt F.ring G.ringAt.1 G.ringAt.2 G.ring
+    RingSpec rt F.ring cell (addrOf inTaskTlsIndexLabel) G.ringAt.1 G.ringAt.2 G.ring
   project : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     ProjectContract rt F.project cell tb F.scratchOff G.projectAt.1 G.projectAt.2 G.project
   lift : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
