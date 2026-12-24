@@ -30,7 +30,8 @@ the direction flag clear (`m.df = false`), as the System V ABI requires at a cal
 
 Rust's allocation entries have contracts in the shape of Rust's `GlobalAlloc` (`RustAllocSpec`,
 `RustAllocZeroedSpec`, `RustReallocSpec`). They are not assumed: they follow from the C library's
-contracts and the entries' code, and their proofs belong to the prover's proofs.
+contracts and the entries' code, and their proofs belong to the prover's proofs. Like the C
+library's, each takes and leaves the direction flag clear.
 -/
 
 namespace ProverAsm.Runtime
@@ -187,13 +188,13 @@ def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
       Mapped m.dmem (reg m .rdi) (reg m .rsi).toNat ∧ NoWrap (reg m .rdi) (reg m .rsi).toNat ∧
       (∀ i < (reg m .rsi).toNat, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat)
+      0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat ∧ m.df = false)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
       let q := reg m' .rax
-      ∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPost rt S σ σ' (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           q.toNat % (reg m .rdx).toNat = 0 ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
-          σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m')
+          σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
 
 end
 

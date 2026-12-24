@@ -364,6 +364,18 @@ the shim's `…IN_TASK…@DTPOFF` operand, which the code adds to `__tls_get_add
 def inTaskDtpoffLabel : Label :=
   "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
+/-- The label of the `tls_index` (a module id and an offset, 8 bytes each) of the local-dynamic access to the
+thread-local `parallel::WORKER_ID` in the pinned prover: the shim's `…WORKER_ID…@TLSLD` operand, RDI at each
+`callq __tls_get_addr@PLT` that reaches `WORKER_ID` (`worker_main`'s, which sets it, and each `drain_into_slots`
+trampoline's, `mle_eval_par`'s among them, which reads it). -/
+def workerIdTlsIndexLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
+
+/-- The label of `WORKER_ID`'s offset in its module's block of thread-local storage in the pinned prover:
+the shim's `…WORKER_ID…@DTPOFF` operand, which the code adds to `__tls_get_addr`'s result. -/
+def workerIdDtpoffLabel : Label :=
+  "_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL@DTPOFF"
+
 /-- A label's address. -/
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
@@ -621,38 +633,27 @@ def step0In [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64
   step1In exe Rd Wr st post ∨ LeafCallIn rt Rd Wr st post
 
 /-- **A call of std's `Once::call`, taken as one step**, as its contract (`OnceCallSpec`) with the
-runtime at `σ` and `S` bytes of stack for the closure: from its entry, the `Once` word `3` or `0`,
+runtime at `σ` and `S` bytes of stack for the closure: from its entry (`OncePre`, as the contract's),
 the closure at `f` (the vtable's `call_mut` word) running, from every `OnceCallback`, under `step0In`
 with the closure's accesses `Rc` and `Wc` to its return (`OnceReturn`, and `Q`) or a stop entry;
 `Once::call`'s own accesses (the `Once` word, the vtable's word, its stack) and the closure's are
-within `Rd` and `Wr`, and every return `OnceCallSpec` allows, or a stop entry, reaches `post`. The
-closure is the prover's code, whose own steps are confined (`step1In`); that `Once::call`'s own code
-accesses only its region is trusted (`TCB-runtime.md`). -/
+within `Rd` and `Wr`, and every return `OnceCallSpec` allows (`OncePost`, the hole left alone
+included), or a stop entry, reaches `post`. The closure is the prover's code, whose own steps are
+confined (`step1In`); that `Once::call`'s own code accesses only its region and maps and unmaps no
+memory is trusted (`TCB-runtime.md`). -/
 def OnceCallIn [Kraken.Labels] (exe : Executable) (rt : Runtime) (Rd Wr : BitVec 64 → Prop)
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ (S : Nat) (σ : RtState) (f : Int64) (Rc Wc : BitVec 64 → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
-    st.pc = Kraken.label! onceCallLabel ∧ RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧
-    (rspOf m).toNat % 16 = 8 ∧ (WordAt m.dmem (reg m .rdi) 4 3 ∨ WordAt m.dmem (reg m .rdi) 4 0) ∧
-    NoWrap (reg m .rdi) 4 ∧
-    (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
-    GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
-    NoWrap (reg m .rdx + 32#64) 8 ∧
+    st.pc = Kraken.label! onceCallLabel ∧ OncePre rt S σ f m ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ InRange (reg m .rdx + 32#64) 8 q ∨
       scratchRet m (S + onceFrame) q ∨ Rc q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (S + onceFrame) q ∨ Wc q → Wr q) ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∀ m1, OnceCallback rt S σ m m1 →
       Eventually (step0In exe rt Rc Wc)
         (fun st₂ ↦ RetOf (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2) m1 st₂ ∨ AtStop st₂) ⟨m1, f⟩) ∧
-    ∀ st', RetOf (fun m m' ↦ Saved m m' ∧ m'.df = false ∧
-        (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧
-          OnceReturn m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
-          WordAt m'.dmem (reg m .rdi) 4 0 ∧
-          SameOutside m2.dmem m'.dmem
-            (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (S + onceFrame) p)) ∧
-        (WordAt m.dmem (reg m .rdi) 4 0 → Kept m.dmem m'.dmem ∧
-          SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)))) m st' ∨ AtStop st' → post st'
+    ∀ st', RetOf (OncePost rt S σ Q) m st' ∨ AtStop st' → post st'
 
 /-- **One step of a segment, its accesses confined to `Rd` and `Wr`**: an instruction of the
 prover's code (`step1In`: the claim's own code, and the code of every function it calls that has a
@@ -974,6 +975,14 @@ def workerParked : Nat := 16
 /-- The offset of the 4-byte parker word in a thread's handle. -/
 def threadParker : Nat := 40
 
+/-- The byte size of a thread handle's block: `std::thread::Thread` is `Pin<Arc<Inner, System>>`, a pointer to
+the `Arc`'s block of 48 bytes from `malloc` (its strong and weak counts at `0` and `8`, then `Inner`, the parker
+word at `threadParker`). The pinned assembly's `Thread::new`
+(`_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new`, `rustc_prover/shim/asm/prover-x86v3clmul.s`,
+lines 405704 to 405726) calls `malloc(48)` and writes the counts `1` at `0` and `8` and the parker word `0` at
+`40`. -/
+def threadBytes : Nat := 48
+
 /-- The pool's memory: the `Pool` at `p`, its workers' array of `T` workers at `wp`, and the
 parker word of each started worker's thread, which the dispatcher's wake writes. -/
 def PoolMem (p wp : BitVec 64) (T : Nat) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -1072,38 +1081,6 @@ def WorkersFresh (S : Nat) (σ σ' : RtState) (p wp : BitVec 64) (T : Nat) (tbs 
         ¬ PoolMem p wp T m'.dmem q ∧
         ∀ j, 0 < j → j < T → j ≠ i → ¬ InRange (scratchCell (tbs j) off) scratchCellBytes q
 
-/-- The pool's memory at `p`, its `T` workers at `wp`, is in no live heap block of `σ`. The pool and
-its workers' array are allocated once and never freed or reallocated, so the program never hands them
-back to the allocator, and the runtime's ghost state does not count them among the live blocks. -/
-def PoolOffLive [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (σ : RtState) (d : DataMem) : Prop :=
-  ∀ q, PoolMem p wp T d q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
-
-/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
-`num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
-runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
-and the return address and which is in no live heap block (`PoolOffLive`), and writes the 16 bytes
-of `POOL`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`);
-then the pool is at some `p`, between two dispatches, and each worker's thread has its block of
-thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as `.tdata` holds it (`WorkersFresh`:
-the C library copies `.tdata` into a thread's block when it creates the thread).
-
-Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
-goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
-memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
-`POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
-address, apart from the GOT slots. -/
-def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
-  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
-      Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
-      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
-      GotApart (addrOf poolLabel) 16)
-    (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
-      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
-      (∀ q, PoolMem p wp T m'.dmem q →
-        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      PoolOffLive p wp T σ' m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m' ∧ HoleKept m m')
-
 /-! ## The pool at a dispatch -/
 
 section
@@ -1116,6 +1093,30 @@ def onceAddr (wp : BitVec 64) (i : Nat) : BitVec 64 := wp + BitVec.ofNat 64 (wor
 plus `threadParker`. -/
 def parkerOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8) + BitVec.ofNat 64 threadParker
+
+/-- Worker `i`'s thread handle, in memory `d`: the word at worker `i` in the workers' array at `wp`, the address
+of its thread's block (`threadBytes`). `parkerOf d wp i` is this plus `threadParker`. -/
+def threadOf (d : DataMem) (wp : BitVec 64) (i : Nat) : BitVec 64 :=
+  BitVec.ofNat 64 (wordOf d (wp + BitVec.ofNat 64 (workerBytes * i)) 8)
+
+/-- **The pool's heap blocks are live**: the `Pool` at `p` (`poolBytes`), the workers' array of `T` workers at
+`wp` and each started worker's thread block (`threadOf`, `threadBytes`: the `Once` word at `onceAddr` is `0`, its
+handle set) are heap blocks the runtime handed out and has not taken back, a thread's block not the array's. With
+`LiveDisjoint` they share no byte (`poolSep_of_ready`).
+
+`parallel`'s pool (`crates/prover/parallel/src/lib.rs`, `fn pool`): `Box::leak(Box::new(Pool { .. }))`
+(lib.rs:145), whose alignment of `128` takes `posix_memalign(&p, 128, 640)` (the pinned assembly's
+`OnceLock<&Pool>::initialize` closure, `rustc_prover/shim/asm/prover-x86v3clmul.s` lines 238752 to 238754); its
+`workers: (0..n).map(..).collect()` (lib.rs:151), a `Vec<Worker>` of exactly `n = num_threads()` workers,
+`malloc(24 * n)` (lines 238690 to 238695). Each worker sets its handle once, to `std::thread::current()`
+(lib.rs:181), a clone of the `Thread` its spawn made (`Thread::new`'s `malloc(48)`, `threadBytes`), so the block is
+the thread's and not the array. None is ever freed: the pool is leaked and the workers never exit
+(`worker_main` loops for good), so each `Arc`'s strong count stays positive. `POOL` (`poolLabel`), the static
+that holds `p`, is the program's `.bss`, not one of these blocks. -/
+def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
+  (p, poolBytes) ∈ σ.live ∧ (wp, workerBytes * T) ∈ σ.live ∧
+    ∀ i < T, WordAt d (onceAddr wp i) 4 0 →
+      (threadOf d wp i, threadBytes) ∈ σ.live ∧ (threadOf d wp i, threadBytes) ≠ (wp, workerBytes * T)
 
 /-- **The pool at a dispatch with `T ≥ 2` threads**: between two dispatches (`PoolAt`); the `Pool`
 apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and
@@ -1154,6 +1155,33 @@ def PoolReads [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (cell : BitVec 64) (t
     (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads p wp T cell d q ∨ ∃ i < T, InRange (scratchCell (tbs i) off) scratchCellBytes q
 
+/-- **The pool's setup**: called while `POOL` is data memory and not initialized, with
+`num_threads()` `T`, it creates the pool and its `T - 1` worker threads, in memory taken from the
+runtime's or unmapped, which the runtime no longer owns, which is apart from the scratch stack
+and the return address, and writes the 16 bytes of `POOL`, a static it does not take (`NoGift`),
+leaving the hole alone (`HoleKept`);
+then the pool is at some `p`, between two dispatches, its blocks live heap blocks the runtime handed
+out (`PoolLive`: the `Pool`, the workers' array and each started worker's thread block), and each
+worker's thread has its block of thread-local storage with its `SCRATCH` (at `@DTPOFF` `off`) as
+`.tdata` holds it (`WorkersFresh`:
+the C library copies `.tdata` into a thread's block when it creates the thread).
+
+Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
+goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
+memory, nothing bounds `T` or keeps `POOL` from being reset. For the same reason the facts about
+`POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
+address, apart from the GOT slots. -/
+def PoolInitSpec [Host] (rt : Runtime) (S off : Nat) : Prop :=
+  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
+    (fun m ↦ RtPre rt S σ m ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+      Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+      (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧
+      GotApart (addrOf poolLabel) 16)
+    (fun m m' ↦ ∃ σ' p wp tbs, RtPost rt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧
+      NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧
+      (∀ q, PoolMem p wp T m'.dmem q →
+        (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
+      PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T tbs off m m' ∧ HoleKept m m')
 end
 
 end ProverAsm.Runtime

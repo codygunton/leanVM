@@ -252,7 +252,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
     omega
-  refine call_leaf hpc2 (hmal σc) ⟨hrtc, by rw [hrdic]; omega, hm2.df.trans H.df⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
+  refine call_leaf hpc2 (hmal σc) ⟨hrtc, by rw [hrdic]; omega, hm2.df.trans H.df⟩
+    fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σm, hal3⟩, hdf3⟩ := hpost3
   rw [hrdic] at hal3
   set m3 := st3.data with hm3def
@@ -402,7 +403,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
       beq_eq_false_iff_ne] at hc
     exact hc
   set buf := reg m3 .rax with hbufdef
-  obtain ⟨-, hh, -, hl3⟩ := hal3.2.resolve_left fun h ↦ hbuf0 h.1
+  obtain ⟨-, hh, -, hl3⟩ := hal3.2.1.resolve_left fun h ↦ hbuf0 h.1
   have hN : 0 < 24 * rOf n := by omega
   -- The frame's words, from the call of `malloc` on.
   have hstk : ∀ {q : BitVec 64}, Rs - 152 ≤ q.toNat → q.toNat < Rs + 8 → m4.dmem.get? q = mc.dmem.get? q :=

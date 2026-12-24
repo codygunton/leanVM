@@ -3,12 +3,15 @@ module
 public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
 import ProverAsm.Heavy
+public import ProverX64V3Clmul.Shim.Spec
 
 /-!
 # `field::powers` on x86-64
 
 **`powers_spec`**: rustc's `field::powers`, placed anywhere in the program, with `malloc` meeting
-the runtime's contract, meets its contract (`PowersPre`, `PowersPost`) or stops at a panic entry.
+the runtime's contract, meets its contract (`PowersPre`, `PowersPost`) or stops on an allocation
+failure (`SpecOrAlloc`): `capacity_overflow` is dead below `PowersPre.nLt` (`edgeE`), and the
+only other stop is `handle_error` after a null `malloc` (`edgeM`).
 -/
 
 namespace ProverX64V3Clmul.Field.Powers
@@ -342,12 +345,12 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
 
 theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Statement.AtAllocFailure st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st') st := by
   obtain ⟨hlab, hmal⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
+    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval
@@ -372,13 +375,14 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
       (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) ok_wM.2 (h.elim id False.elim)))
       ⟨hlab, hmal.step hk hm.df hso fun a h ↦ .inl (lim0_frame (by rw [hreg]; rfl) hA.fixed.base h), hc2⟩
 
-theorem edgeE (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 160 (Out S σ m0) NoH entryC (PE m0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+theorem edgeE (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) NoH entryC (PE m0) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k m0 160 (Out S σ m0) NoH pC (PP m0) g' st') st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p
+  have hvars : (entryC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wEntry ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, _, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · have hvars : (entryC.envAt k g st.data).vars = g := rfl
     have hc1 : (SBool.cmp .ult .W64 (.var 3) (.lit 384307168202282326)).eval
         (entryC.envAt k g st.data) = true := hc.1
@@ -386,7 +390,7 @@ theorem edgeE (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     have hg : gOf [] (entryC.envAt k g st.data) = g := rfl
     have hreg : (entryC.envAt k g st.data).regions = _ := regions_base (c := entryC.toCut) rfl
     have hso := hm.sameOutside_within hA.wf (edgeOkF_writes ok_wEntry.1)
-    refine .done _ (.inr ⟨gOf [] (entryC.envAt k g st.data), ?_⟩)
+    refine .done _ ⟨gOf [] (entryC.envAt k g st.data), ?_⟩
     refine hA.nextF (H' := NoH) (P' := PP m0) (B := pC) hm hpc ok_wEntry.1
       (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) ok_wEntry.2 (h.elim id False.elim)))
@@ -398,7 +402,15 @@ theorem edgeE (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     · unfold nOf
       rw [show reg m0 .rdx = g 3 from (hA.fixed.regs .rdx).symm]
       simpa using hc1
-  · exact .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩)
+  · -- `capacity_overflow`: dead, as `n < 2^58 < 384307168202282326`.
+    exfalso
+    have hc1 : (SBool.cmp .ult .W64 (.var 3) (.lit 384307168202282326)).eval
+        (entryC.envAt k g st.data) = false := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hvars, BitVec.ult] at hc1
+    have hlt : ¬ (g 3).toNat < 384307168202282326 := by simpa using hc1
+    have hn := hpre.nLt
+    rw [show reg m0 .rdx = g 3 from (hA.fixed.regs .rdx).symm] at hn
+    exact hlt (Nat.lt_trans hn (by decide))
 
 /-- **To the loop's head**: `x`'s limbs loaded, the accumulator `ONE`, the index `0`. -/
 theorem edgeX (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
@@ -626,15 +638,14 @@ theorem at_entry (hpre : PowersPre rt S σ x m0) :
 
 /-! ## The contract -/
 
-/-- **`field::powers` meets its contract** or stops at a panic entry, `malloc` meeting the
-runtime's. -/
+/-- **`field::powers` meets its contract** or stops on an allocation failure, `malloc` meeting
+the runtime's. -/
 theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
-    SpecOrStop (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
+    ProverAsm.Statement.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
       (PowersPost rt S σ x) := by
   intro m0 hpre
   rw [hp.label FieldPowers.entry_at, show FieldPowers.entryOffset = 0 from rfl, Nat.add_zero]
-  refine Eventually.bind (edgeE hp (at_entry hpre)) fun _ h ↦
-    h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ ?_
+  refine Eventually.bind (edgeE hpre hp (at_entry hpre)) fun _ ⟨_, h⟩ ↦ ?_
   refine Eventually.bind (edgeP hpre hp hmal h) fun _ h ↦
     h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
   refine Eventually.bind (edgeM hpre hp h) fun _ h ↦
@@ -643,6 +654,6 @@ theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState)
 
 end
 
-#guard_axioms powers_spec
+#guard_axioms ProverX64V3Clmul.Field.Powers.powers_spec
 
 end ProverX64V3Clmul.Field.Powers

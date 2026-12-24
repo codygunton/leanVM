@@ -34,7 +34,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Na
   {Lc : Nat → BitVec 64 × Nat} {p : BitVec 64}
 
 /-- **From 261**: `free` of `packed_eq`'s block, the epilogue, `ret`: the return. -/
-theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc ≤ S) (hpos : LivePos σ)
+theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc ≤ S) (hpos : ∀ b ∈ σ.live, 0 < b.2)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     (hw0 : WordAt m0.dmem cell 8 w0) (hlt : w0 < T) {st : MachineState}
     (H : AtC261 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc Lc p st)
@@ -157,7 +157,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
     hm2.df.trans H.df⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σf, hfp⟩, hdf3⟩ := hpost3
   rw [hrdic] at hfp
-  obtain ⟨-, hfp⟩ := hfp.resolve_left fun h ↦ hpM.2.2.1 h.1
+  obtain ⟨-, hfp⟩ := hfp.1.resolve_left fun h ↦ hpM.2.2.1 h.1
   set m3 := st3.data with hm3def
   have Ff : Frame rt σc σf (scratch mc Sc) (InRange p (192 * wOf n)) mc m3 := Frame.of_post hfp.1
   have hscm : ∀ {q : BitVec 64}, scratch mc Sc q → scratch m0 S q := fun {q} hq ↦ by
@@ -287,7 +287,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
 or a stop. -/
 theorem pathC (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
-    (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) (hpos : LivePos σ)
+    (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) (hpos : ∀ b ∈ σ.live, 0 < b.2)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     (hw0 : WordAt m0.dmem cell 8 w0) (hlt : w0 < T) {st : MachineState} (H : AtHead k m0 25 st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) :

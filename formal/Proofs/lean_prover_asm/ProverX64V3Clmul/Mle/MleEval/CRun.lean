@@ -269,11 +269,11 @@ theorem live_not_gf (hrt : RtPre rt S σ m0) (hd : DispAt X σ L0 m0.dmem) {b : 
     exact KeccakGkr.not_isNone_of_isSome this hg
 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
-`LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
+`LiveMapped`'s `0 < b.2`): `mle_eval_par`'s (`MleEvalParPost`). -/
 theorem CRun.post {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {w0 : Nat}
     {rs ro : List (BitVec 64 × Nat)} {table : List K} {point : List E}
     (hP : DispParts rt S σ T pool wp cell sc rs ro m0) (hrdi : (reg m0 .rdi, 24) ∈ rs)
-    (C : CRun rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : LivePos σ)
+    (C : CRun rt S σ (mleDisp T pool wp cell w0 sc) sc.lines m0 σc Lc m) (hpos : ∀ b ∈ σ.live, 0 < b.2)
     (hnl : NewLiveIn σ σc T sc.lines Lc []) (hsv : Saved m0 m) (hdf : m.df = false)
     (hval : BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes) :
     MleEvalParPost rt S σ T pool wp cell sc table point m0 m := by

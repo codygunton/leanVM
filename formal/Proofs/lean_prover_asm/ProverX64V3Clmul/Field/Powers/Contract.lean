@@ -12,16 +12,17 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 `Vec<F192>`. On the pinned tier it takes the `Vec`'s 24 bytes `out` (RDI), `&x` (RSI) and `n`
 (RDX); with `n > 0` it allocates the buffer by `malloc(24 n)` through its GOT slot, fills it by
 the inlined `F192` product, and writes `(capacity, pointer, length) = (n, buf, n)` at `out`. With
-`n = 0` the buffer is the dangling pointer `8` and nothing is allocated. Its panics
-(`capacity_overflow` for `24 n` past `isize::MAX`, `handle_error` when `malloc` fails) are stop
-entries, so the contract is a `SpecOrStop`.
+`n = 0` the buffer is the dangling pointer `8` and nothing is allocated. Its internal panic,
+`capacity_overflow` for `24 n` past `isize::MAX` (`n ≥ 384307168202282326`), is dead below
+`PowersPre`'s `n < 2^58`; its one other stop, `handle_error` when `malloc` fails, is an allocation
+failure, so the contract is a `SpecOrAlloc` (`powers_spec`).
 
 It reads two constants RIP-relative: `.LCPI764_2`, the word `1` (the product's start `F192::ONE`),
 and `.LCPI764_1`, `G_SPILL`'s 16 bytes (the reduction's lookup, by `vmovdqa`: 16-aligned).
 
 `PowersPre rt S σ x`: the runtime's precondition with `S` bytes of stack for `malloc` below the
 function's own 160 (`RtPre rt (S + 160) σ`), the direction flag clear, RSP `8` modulo `16`
-(System V), `x`'s limbs at RSI, and `out`, `x` and the constants data memory apart from the stack
+(System V), `n` below `2^58`, `x`'s limbs at RSI, and `out`, `x` and the constants data memory apart from the stack
 and from the runtime's memory, `out` apart from the others and from the runtime's GOT slots.
 
 `PowersPost rt S σ x`: the callee-saved registers and data memory kept, the direction flag clear;
@@ -67,6 +68,8 @@ structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x :
   rt : RtPre rt (S + powersFrame) σ m
   df : m.df = false
   rsp16 : (rspOf m).toNat % 16 = 8
+  /-- `n` below `2^58`, so `24 n` fits `isize` and `capacity_overflow` is not reached. -/
+  nLt : (reg m .rdx).toNat < 2 ^ 58
   out : Area S σ m (reg m .rdi) 24
   outGot : GotApart (reg m .rdi) 24
   xp : Area S σ m (reg m .rsi) 24

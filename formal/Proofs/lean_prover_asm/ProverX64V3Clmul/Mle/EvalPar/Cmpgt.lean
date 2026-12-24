@@ -35,7 +35,7 @@ def cmpgtAt (code : List Directive) (i : Nat) (S : SState) : Option SState :=
 
 end
 
-section
+public section
 variable [Kraken.Labels] {env : Env}
 
 theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
@@ -66,7 +66,7 @@ theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
 
 end
 
-section
+public section
 variable [Host] {env : Env} {code : List Directive} {k : Nat}
 
 /-- **A walk stuck at a `VPCMPGTQ` against zero goes on**: the machine at directive `i`, in a
@@ -103,8 +103,8 @@ theorem cmpgtAt_ok (hp : Placed code k) {i : Nat} {S S' : SState} (h : cmpgtAt c
           (fun x y ↦ if y.slt x then BitVec.allOnes _ else 0) a b hlt)
         (fun la lb r a b hF ha hb ↦ cmpgt0F_ok hF ha hb hlt) hwf hm hv
         ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
-      simp only [Directive.interp, Instr.interp, AvxOperation.interp, Kraken.Effects.All]
-      exact hA
+      simp only [Directive.interp, Instr.interp, AvxOperation.interp]
+      exact hA.all
     · exact cont st hm1 hpc1
   · cases h
 
