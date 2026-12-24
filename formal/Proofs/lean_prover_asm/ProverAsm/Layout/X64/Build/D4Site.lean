@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.LinSound
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.X64.Build.D4Inl
+public meta import ProverAsm.Layout.X64.Build.DispGen
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 
 /-!
