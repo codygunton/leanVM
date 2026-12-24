@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.RET.Step
 public import ProverAsm.Bus.X64.Products.R.Reserve
+public import ProverAsm.Bus.X64.Products.LayerVecs.Facts
 
 /-!
 # `gkr::prove_products_with`: `RET`'s drop of the layers
@@ -408,6 +409,15 @@ theorem dropKeys_mem {len : Fin 3 → Nat} {k : BlkKey} (hk : k ∈ dropKeys len
   · exact .inr ⟨t, j, rfl⟩
   · exact .inl ⟨t, rfl⟩
 
+omit [Host] in
+/-- A block of header `j` of `hs`, its `Vec` header `f` of it. -/
+theorem mem_block_map {hs : List (BitVec 64 × Nat)} {f : BitVec 64 × Nat → TranscriptTier.VecHdr} {j : Nat}
+    (h1 : j < (hs.map f).length) (h2 : j < hs.length) {a : BitVec 64} {n : Nat} (he : hs[j]? = some (a, n))
+    {b : BitVec 64 × Nat} (hb : b ∈ (f (a, n)).block n) : b ∈ ((hs.map f)[j]'h1).block (hs[j]'h2).2 := by
+  have e : hs[j]'h2 = (a, n) := (List.getElem?_eq_some_iff.mp he).2
+  rw [List.getElem_map, e]
+  exact hb
+
 /-- **`res → dg`**: the result stored (`res_leaf`), the layers' drop glue (`DropVecsSpec`) frees the
 layers' blocks (`blocks_eq`, `blkOf_good`): `PRet` with the three clones to free. Every block `RET`
 keeps is another block than those (`CallApart`, `ProofApart`, `PointAt`), so stays live and apart. -/
@@ -499,7 +509,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
     unfold DropVecsPre
     rw [show vecBlocks (layerVecsHdrs st1.data) ((layerVecsHdrs st1.data).map fun p => hdrOf st1.data.dmem p.1) = blocks
       from blocks_eq hL hptrW hlenW]
-    refine ⟨callee_rtPreM hpre hSr hl hr hk0 hrt, hm.df.trans hb.df, (List.length_map _).symm, fun p hp => ?_,
+    refine ⟨callee_rtPreM hpre hSr hl hr hk0 hrt, hm.df.trans hb.df, (List.length_map _).symm, fun p hp => ?_, ?_,
       fun b hb => ⟨(hgood b hb).2.1, (hla.2.2 b (hgood b hb).2.1).1, (hla.2.2 b (hgood b hb).2.1).2.1⟩,
       ⟨fun r hrr => ?_, List.pairwise_cons.mpr ⟨fun e he => ?_, hnd.pairwise_of_forall_ne fun b hb c hc hne =>
         live_apart hla (hgood b hb).2.1 (hgood c hc).2.1 hne⟩⟩⟩
@@ -510,16 +520,18 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
       obtain ⟨t, -, ⟨j, hj, rfl⟩ | rfl⟩ := hx
       · obtain ⟨ls, ⟨hlen, hle, hlv, hnew, hlay⟩, -⟩ := hly t
         have hj' : j < ls.length := by rw [← hlen]; exact hj
-        obtain ⟨cap, q, u0, u8, -, -, -, hblk⟩ := hlay j hj'
+        obtain ⟨cap, q, u0, u8, u16, -, -, hblk⟩ := hlay j hj'
+        have hmap24 : Mapped st1.data.dmem (off (g (121 + 3 * t.val)) (24 * j)) 24 :=
+          Mapped.append (Mapped.append (UsizeAt.mapped u0) (UsizeAt.mapped u8)) (UsizeAt.mapped u16)
         rw [hdrOf_eq u0 (by rw [off_off] at u8 ⊢; exact u8)]
         have hcapl : cap < 2 ^ 64 := u0.1
-        have hin : ∀ i < 16, InRange (g (121 + 3 * t.val)) (24 * (g (120 + 3 * t.val)).toNat)
+        have hin : ∀ i < 24, InRange (g (121 + 3 * t.val)) (24 * (g (120 + 3 * t.val)).toNat)
             (off (g (121 + 3 * t.val)) (24 * j) + BitVec.ofNat 64 i) := fun i hi => by
           rw [off, addr_add]; exact inRange_add_self (by omega)
         have hlvp := hla.2.2 _ hlv
         refine ⟨⟨wordAt_of_usizeAt (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapl]; exact u0),
           wordAt_of_usizeAt (show UsizeAt _ (off (off _ (24 * j)) 8) _ by rw [off_off] at u8 ⊢; exact u8)⟩,
-          ?_, ⟨?_, ?_⟩, fun y ⟨r, hr, hy⟩ ho => ?_⟩
+          ?_, hmap24, ⟨?_, ?_⟩, fun y ⟨r, hr, hy⟩ ho => ?_⟩
         · show 24 * (BitVec.ofNat 64 cap).toNat < 2 ^ 63
           rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapl]
           rcases hblk with h0 | ⟨hl', -⟩
@@ -540,7 +552,10 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
           rw [he] at ho
           exact hla.1 _ hlv i' hi' ho
       · rw [hdrOf_eq (hcapW t) (by rw [off_off]; exact hptrW t), BitVec.ofNat_toNat, BitVec.setWidth_eq]
-        have hx : ∀ i < 16, scratchRet m0 S (off L (24 * t.val) + BitVec.ofNat 64 i) ∧
+        have hmap24 : Mapped st1.data.dmem (off L (24 * t.val)) 24 :=
+          Mapped.append (Mapped.append (UsizeAt.mapped (hcapW t)) (by rw [off_off]; exact UsizeAt.mapped (hptrW t)))
+            (by rw [off_off]; exact UsizeAt.mapped (hlenW t))
+        have hx : ∀ i < 24, scratchRet m0 S (off L (24 * t.val) + BitVec.ofNat 64 i) ∧
             (g 24).toNat ≤ (off L (24 * t.val) + BitVec.ofNat 64 i).toNat := fun i hi => by
           have he : off L (24 * t.val) + BitVec.ofNat 64 i = g 24 + BitVec.ofNat 64 (2624 + 24 * t.val + i) := by
             show g 24 + BitVec.ofNat 64 2624 + BitVec.ofNat 64 (24 * t.val) + BitVec.ofNat 64 i = _
@@ -553,7 +568,7 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
             ⟨_, List.mem_singleton_self _, g 24, 3072, h8, show (g 24).toNat + 0 ≤ _ by rw [hy]; omega,
               show _ < (g 24).toNat + 3072 by rw [hy]; omega⟩, by rw [hy]; omega⟩
         refine ⟨⟨wordAt_of_usizeAt (hcapW t), wordAt_of_usizeAt (show UsizeAt _ (off (off L (24 * t.val)) 8) _ by
-          rw [off_off]; exact hptrW t)⟩, ?_, ⟨?_, ?_⟩, fun y ⟨r, hr, hy⟩ ho => ?_⟩
+          rw [off_off]; exact hptrW t)⟩, ?_, hmap24, ⟨?_, ?_⟩, fun y ⟨r, hr, hy⟩ ho => ?_⟩
         · obtain ⟨ls, ⟨-, -, hlv, -⟩, -⟩ := hly t
           have := (hla.2.2 _ hlv).2.2.2
           simp only at this
@@ -569,6 +584,63 @@ theorem res_dg (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a 
         · obtain rfl := List.mem_singleton.mp hr
           obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hy
           exact rtMemT_not_stack hpre (hrt.2.2 _ ho) (hx i hi).1
+    · -- each header is none of the blocks up to its own
+      have hbl : vecBlocks (layerVecsHdrs st1.data)
+          ((layerVecsHdrs st1.data).map fun p => hdrOf st1.data.dmem p.1) = blocks := blocks_eq hL hptrW hlenW
+      refine LayerVecs.ordered_of (List.length_map _).symm ⟨fun r hr => ?_, ?_⟩ fun j hj i hi => ?_
+      · rw [hbl] at hr; exact (hla.2.2 r (hgood r hr).2.1).2.1
+      · rw [hbl]
+        exact hnd.pairwise_of_forall_ne fun b hb c hc hne => live_apart hla (hgood b hb).2.1 (hgood c hc).2.1 hne
+      obtain ⟨t, ht, i0, hi0, rfl⟩ := LayerVecs.hdr_index st1.data hj
+      have hnT : LayerVecs.nT st1.data t = (g (122 + 3 * t)).toNat := by
+        unfold LayerVecs.nT; rw [hL]; exact (wordAt_of_usizeAt (hlenW ⟨t, ht⟩)).2
+      have hpT : LayerVecs.pT st1.data t = g (121 + 3 * t) := by
+        unfold LayerVecs.pT; rw [hL, (wordAt_of_usizeAt (hptrW ⟨t, ht⟩)).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      rcases Nat.lt_or_ge i0 (LayerVecs.nT st1.data t) with hlt | hge
+      · -- an inner header: in its tree's outer block, a later header's
+        have hh := LayerVecs.hdr_inner st1.data ht hlt
+        have ho := LayerVecs.hdr_outer st1.data ht
+        obtain ⟨hj2, he⟩ := List.getElem?_eq_some_iff.mp hh
+        obtain ⟨hj', he'⟩ := List.getElem?_eq_some_iff.mp ho
+        obtain ⟨ls, ⟨hlen, hle, -, -, -⟩, -⟩ := hly ⟨t, ht⟩
+        have hcap0 : i0 < (g (120 + 3 * t)).toNat := by rw [hnT] at hlt; simp only at hlen hle; omega
+        have hhv : hdrOf st1.data.dmem (off (reg st1.data .rdi) (24 * t)) = ⟨g (120 + 3 * t), g (121 + 3 * t)⟩ := by
+          rw [hL, hdrOf_eq (hcapW ⟨t, ht⟩) (by rw [off_off]; exact hptrW ⟨t, ht⟩), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        have hbm : (g (121 + 3 * t), 24 * (g (120 + 3 * t)).toNat) ∈
+            (⟨g (120 + 3 * t), g (121 + 3 * t)⟩ : TranscriptTier.VecHdr).block 24 := by
+          unfold TranscriptTier.VecHdr.block
+          split
+          · next h0 =>
+            have h0' : g (120 + 3 * t) = 0 := h0
+            rw [h0'] at hcap0
+            exact absurd hcap0 (Nat.not_lt_zero _)
+          · exact List.mem_singleton_self _
+        refine .inr ⟨_, hj', by omega, (g (121 + 3 * t), 24 * (g (120 + 3 * t)).toNat),
+          mem_block_map _ hj' ho (by rw [hhv]; exact hbm), ?_⟩
+        · rw [he, hpT, off, off, addr_add]
+          exact inRange_add_self (by omega)
+      · -- an outer header: on the stack, none of the blocks
+        have hi0' : i0 = LayerVecs.nT st1.data t := by omega
+        subst hi0'
+        have ho := LayerVecs.hdr_outer st1.data ht
+        obtain ⟨hj', he'⟩ := List.getElem?_eq_some_iff.mp ho
+        refine .inl ?_
+        rw [hbl, he', hL]
+        rintro ⟨e, he, hye⟩
+        have hy : scratchRet m0 S (off L (24 * t) + BitVec.ofNat 64 i) := by
+          have hee : off L (24 * t) + BitVec.ofNat 64 i = g 24 + BitVec.ofNat 64 (2624 + 24 * t + i) := by
+            show g 24 + BitVec.ofNat 64 2624 + BitVec.ofNat 64 (24 * t) + BitVec.ofNat 64 i = _
+            rw [addr_add, addr_add, Nat.add_assoc]
+          have hy : (g 24 + BitVec.ofNat 64 (2624 + 24 * t + i)).toNat = (g 24).toNat + (2624 + 24 * t + i) :=
+            toNat_add_ofNat _ _ (by omega)
+          rw [hee]
+          exact E.stackLim_scratch hpre hS hAs hfx hb (lim := [(8, 0, 3072)]) (by decide)
+            ⟨_, List.mem_singleton_self _, g 24, 3072, h8, show (g 24).toNat + 0 ≤ _ by rw [hy]; omega,
+              show _ < (g 24).toNat + 3072 by rw [hy]; omega⟩
+        obtain ⟨i', hi', hie⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hye
+        have := (hgood e he).2.2.2 i' hi'
+        rw [← hie] at this
+        exact rtMemT_not_stack hpre (this.imp_right taken_freed) hy
     · -- the regions do not wrap around
       rcases List.mem_cons.mp hrr with rfl | hr'
       · unfold NoWrap TranscriptTier.stackRegion
