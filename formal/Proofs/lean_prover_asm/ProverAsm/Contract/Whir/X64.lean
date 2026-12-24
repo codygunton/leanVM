@@ -652,7 +652,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (G : Fragments) (chu
   basis : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     BasisSpec rt F.basis cell tb F.scratchOff G.basisAt.1 G.basisAt.2 G.basis
   ring : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
-    RingSpec rt F.ring cell F.tlsIndex G.ringAt.1 G.ringAt.2 G.ring
+    RingSpec rt F.ring cell (addrOf inTaskTlsIndexLabel) G.ringAt.1 G.ringAt.2 G.ring
   project : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     ProjectContract rt F.project cell tb F.scratchOff G.projectAt.1 G.projectAt.2 G.project
   lift : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
