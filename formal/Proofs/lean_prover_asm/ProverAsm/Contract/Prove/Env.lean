@@ -22,8 +22,10 @@ union of their table and vtable lists. It is never restated: each fragment's cla
 It has two parts: `ProveFrame`, the read-only data and the stack-relative facts (the caller's at each
 call), and `ProveState`, the runtime's (the pool, `IN_TASK`, `TABLES`, ownership, the hole).
 `ProveExecutionPre` and `ExecuteWithPre` (which dispatches as well) take `ProveEnv`;
-`ExecuteWithPostM` and `ProveExecutionPostM` re-establish `ProveState` at the runtime state they leave. The caller (the end theorem)
-discharges it from `EntryPre`'s statics (decision 13).
+`ExecuteWithPostM` and `ProveExecutionPostM` re-establish `ProveState` at the runtime state they leave. The bytes both
+read (`EnvReads`) are off the call's stack and its written objects (`EnvApart`), and a call's post reads only what was
+read or the runtime's at its entry (`EnvGrown`), so the caller's own writes keep the environment
+(`Contract/Prove/EnvFrame.lean`). The caller (the end theorem) discharges it from `EntryPre`'s statics (decision 13).
 
 The per-call apartness of a fragment's regions from these statics (`RegionsApart`, `ScratchPre`, the
 second half of `PanicFree`) is not here: it follows from `StaticsApart` and the fragment's regions
@@ -121,13 +123,35 @@ def ProveUninitReads [Kraken.Labels] (tb : BitVec 64) (d : DataMem) (q : BitVec 
     InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
     InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q ∨ InRegions proveRo q
 
-/-- **`prove_execution`'s environment** at its entry `m`: `ProveFrame` and `ProveState`, the bytes `ProveState` reads
-off the `S` bytes of stack below RSP and the return address (so the callees' and the function's own stack writes keep
-them). -/
-def ProveEnv [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (m : MachineData) : Prop :=
-  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m ∧
-    ∀ q, ProveStateReads T pool wp cell tb sc m.dmem q → ¬ scratchRet m S q
+/-- **The bytes the environment reads** in `d`, with the pool ready or not: `ProveStateReads` and
+`ProveUninitReads` (the read-only data `ProveFrame` reads, `proveRo`, among them). -/
+def EnvReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  ProveStateReads T pool wp cell tb sc d q ∨ ProveUninitReads tb d q
+
+/-- **The environment apart from a call's writes**: every byte it reads in `d` (`EnvReads`) is off
+the `S` bytes of stack below `m`'s RSP and the return address, and off the call's written objects
+`rs`, so the call's and its callees' stack writes and its writes to `rs` keep it. -/
+def EnvApart [Kraken.Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (m : MachineData) (d : DataMem) : Prop :=
+  ∀ q, EnvReads T pool wp cell tb sc d q → ¬ scratchRet m S q ∧ ¬ InRegions rs q
+
+/-- **The environment a call leaves reads only what it read or what was the runtime's**: a byte
+the environment reads at the return `d'` (`EnvReads`, the pool and `TABLES` perhaps set up since)
+was read at the entry `m`, the runtime's at `σ`, or not data memory. A post that states it
+re-establishes `EnvApart` for any stack and objects that were data memory and not the runtime's at
+the entry (`EnvApart.of_grown`). -/
+def EnvGrown [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
+    (m : MachineData) (d' : DataMem) : Prop :=
+  ∀ q, EnvReads T pool wp cell tb sc d' q →
+    EnvReads T pool wp cell tb sc m.dmem q ∨ σ.own q ∨ (m.dmem.get? q).isNone
+
+/-- **`prove_execution`'s environment** at its entry `m`, the call writing the objects `rs`:
+`ProveFrame` and `ProveState`, the bytes they read off the `S` bytes of stack below RSP, the
+return address and `rs` (`EnvApart`). -/
+def ProveEnv [Kraken.Labels] (S : Nat) (rs : List (BitVec 64 × Nat)) (σ : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (m : MachineData) : Prop :=
+  ProveFrame S m ∧ ProveState σ T pool wp cell tb sc m ∧ EnvApart S rs T pool wp cell tb sc m m.dmem
 
 end
 

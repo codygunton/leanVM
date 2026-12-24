@@ -92,7 +92,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
     rw [eval_not, hrate] at h
     have hr32 : ¬ x.rho < 2 ^ 32 := by simpa using h
     exact toBad hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
-      (W_rate hr32) fun hR ↦ hr32 (by have := hR.2.1; omega)
+      (W_rate (Nat.le_of_not_lt hr32)) fun hR ↦ hr32 (by have := hR.2.1; omega)
   · -- No buffer.
     have h1 := hc.1
     have h2 := hc.2.1

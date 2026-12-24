@@ -14,9 +14,11 @@ again without segments, whose `None` would be `expect`'s panic. This module stat
 the serial run `Execute.executeOnce`, which is never `None`.
 
 * `ExecuteOncePre`: `ExecuteWithPre`'s, the `Vec` of lanes empty with any capacity (the rerun gets
-  the first run's buffer), the segments flag in the byte above the return address.
+  the first run's buffer), the segments flag in the byte above the return address (written by
+  none, apart from the environment's reads with the slot and the `Vec`, `EnvApart`).
 * `ExecuteOncePostM`: the runtime from `σ` to some `σ'`, memory changed in the slot and the `Vec`,
-  the hole left alone, the environment `NP` kept, the pool ready; every live block still live but
+  the hole left alone, the environment `NP` kept, the pool ready, the environment reading only
+  what it read or the runtime's (`EnvGrown`); every live block still live but
   the `Vec`'s buffer at the call, which the run may have grown; for a result `o` the model allows,
   the slot (`Option<Result<Execution, ExecError>>`) holds `None` (the niche `-1`), the error (the
   niche `-2`, `ExecError` at word `1`) or the execution, with some trace, and the `Vec` its lanes.
@@ -27,6 +29,7 @@ namespace ProverAsm.Contract.Prove
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement ProverX64V3Clmul.Shim
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.ExecOrch (toOrch blocksOf)
+open ProverAsm.Statement.Commit.X64 (Scratches)
 
 @[expose] public section
 
@@ -59,6 +62,7 @@ def ExecuteOncePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8; let v := reg m .r9
   RtPre rt S σ m ∧ m.df = false ∧ ProveFrame S m ∧
     (ProveState σ T pool wp cell tb sc m ∨ ProveStateUninit S σ T pool wp tb sc m) ∧
+    EnvApart S [(res, 296), (v, 24), (rspOf m + 8#64, 1)] T pool wp cell tb sc m m.dmem ∧
     PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
     (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
@@ -89,7 +93,7 @@ def ExecuteOncePostM [Kraken.Labels] {Trace Block : Type} (XR : ExecRepr Trace B
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
     HoleKept m m' ∧ NP σ' m'.dmem ∧ SlotsKept σ' [(res, 296), (v, 24)] ∧
     (∃ sc', sc'.tbs = sc.tbs ∧ sc'.off = sc.off ∧ ProveState σ' T pool wp cell tb sc' m') ∧
-    (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
+    EnvGrown σ T pool wp cell tb sc m m'.dmem ∧ (∀ b ∈ σ.live, b ∉ kbl0 → b ∈ σ'.live) ∧
     ∃ o, OnceRel T x program seg o ∧ ∃ ks ebl kbl, XR.vecAt m'.dmem v ks kbl ∧
       Owned σ m σ' (ebl ++ kbl.filter (· ∉ kbl0)) ∧ (∀ b ∈ kbl, b ∈ kbl0 → b ∈ σ'.live) ∧
       match o with

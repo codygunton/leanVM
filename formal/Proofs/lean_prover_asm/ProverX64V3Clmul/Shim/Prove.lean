@@ -192,10 +192,11 @@ theorem frame_held (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize 
 /-- **`cpu::prove`'s call from the entry**: its contract (`CpuProveSpec`, worker `0`'s thread-local
 block `tb`, the scratches at offset `off`), the plan of `start`'s program well formed (`PW`), and,
 at the call (RSP the frame's base, the entry's data memory kept, the runtime at `σ`), the
-environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up) and the
-process's environment as the executor takes it (`NP`). The last three are the entry's statics'
+environment its callees dispatch in (`ProveFrame`, the pool ready or not yet set up, the bytes they
+read off the call's stack and the result slot at `48(%rsp)`: `EnvApart`) and the process's
+environment as the executor takes it (`NP`). The last four are the entry's statics'
 (decision 13 (a)), named here for the end theorem to discharge. -/
-def CpuCall [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) :
+def CpuCall (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) :
     Prop :=
   ∃ (cell tb : BitVec 64) (off : Nat) (PW : ProverAsm.Model.Execute.Plan → Prop)
     (NP : RtState → DataMem → Prop),
@@ -204,7 +205,9 @@ def CpuCall [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (c 
     ∀ σ (d : MachineData), RtNow c σ d.dmem → rspOf d = c.base → Kept c.m0.dmem d.dmem →
       ∃ T pool wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, sc.off = off ∧ ProverAsm.Contract.Prove.ProveFrame c.S d ∧
         (ProverAsm.Contract.Prove.ProveState σ T pool wp cell tb sc d ∨
-          ProverAsm.Contract.Prove.ProveStateUninit c.S σ T pool wp tb sc d) ∧ NP σ d.dmem
+          ProverAsm.Contract.Prove.ProveStateUninit c.S σ T pool wp tb sc d) ∧
+        ProverAsm.Contract.Prove.EnvApart c.S [(c.base + BitVec.ofNat 64 48, 296)] T pool wp cell tb sc d
+          d.dmem ∧ NP σ d.dmem
 
 /-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuCall`), to `afterProve`
 with `PF` in the memory the call leaves (or an allocation failure), then the entry's end, for the
@@ -253,7 +256,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuCall PR C c x)
       omega
   have hlive : ∀ b ∈ r.bl, b ∈ σ.live := fun b hb ↦ (ht1.2 b (by simp [hb])).1
   have hwlt : r.wlen < 2 ^ 63 := by have := hr.wcap; omega
-  obtain ⟨T, pool, wp, sc, hoff, hframe, hstate, hnp⟩ := henv σ s1.data hn1 hrsp1 hk1
+  obtain ⟨T, pool, wp, sc, hoff, hframe, hstate, hapart, hnp⟩ := henv σ s1.data hn1 hrsp1 hk1
   have hpre : CpuProvePre PR c.rt c.S σ T pool wp cell tb sc PW NP x r.program r.bl x.rho
       s1.data := by
     have hfresh : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
@@ -268,7 +271,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuCall PR C c x)
       rw [hj'] at hf
       obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
       exact Ctx.not_fresh h1 h2 hf
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, hframe, hstate, hpw r hr, hnp, ?_, hlive,
+    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, hframe, hstate, by rw [hrdi]; exact hapart, hpw r hr, hnp, ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, fun d' hd' ↦ ?_, fun b hb ↦ hfresh b (List.mem_append_left _ hb)⟩, ?_,
       fun j hj ↦ ?_, ?_, ?_, ?_⟩
