@@ -612,7 +612,7 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
         | none => false
   targetLen > 0 && go off targetLen targetLen
 
-/-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`.
+/-- The decoder of `decodeX64Instr`, before its check of a `ud2`'s form.
 Returns `(decodedInstr, byteLen)`. Rejects EVEX, legacy SSE, x87, `addr32` (`0x67`), unknown opcodes
 and the VEX forms `decodeVexBmi` and `decodeVexAvx` do not decode.
 The legacy prefixes it accepts are `0xF3` (the string moves, `pause`, `tzcnt`, `lzcnt`, `popcnt`),
@@ -620,7 +620,7 @@ The legacy prefixes it accepts are `0xF3` (the string moves, `pause`, `tzcnt`, `
 forms). `F3 0F BC/BD/B8` decode as TZCNT/LZCNT/POPCNT. On a CPU without BMI1/LZCNT, the bytes
 `F3 0F BC` and `F3 0F BD` execute as BSF and BSR, with other results. The decoding is the
 instruction's meaning only on a CPU with those features. -/
-def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
+def decodeX64InstrCore (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"x86-64 decode error at {hexNat pc} (off {off}): {msg}"
   if readU8 bs off == none then err "unexpected EOF"
@@ -730,8 +730,11 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let op2 := op2Byte.toNat
     let pos2 := pos1 + 1
 
-    -- UD2 (0x0F 0x0B)
+    -- UD2 (0x0F 0x0B), bare: no legacy prefix and no REX (`pos0 = off`), so its length is 2, which a
+    -- return address 2 bytes below the label after it relies on (`envSites`,
+    -- `Statement/Runtime/Basic.lean`). rustc's `ud2` is always bare.
     if op2 == 0x0B then
+      if pos0 != off then err "prefixed ud2"
       return (.regular .W64 .W64 .ud2, pos2 - off)
 
     -- SFENCE (0x0F 0xAE 0xF8)
@@ -1055,6 +1058,22 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     | sel => err s!"unsupported grp5 sel={sel}"
 
   err s!"unsupported x86-64 opcode {hexNat op}"
+
+/-- Whether `i` is a `ud2`, of any widths. -/
+def isUd2Instr : Instr → Bool
+  | .regular _ _ .ud2 => true
+  | _ => false
+
+/-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`
+(`decodeX64InstrCore`), returning `(decodedInstr, byteLen)`. A `ud2` must be the bare `0F 0B`:
+of widths 64 and length 2 (`decodeX64Instr_ud2`), as the core decodes it (no legacy prefix and no
+REX). A return address 2 bytes below the label after a `ud2` relies on this length (`envSites`,
+`Statement/Runtime/Basic.lean`). -/
+def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
+  let r ← decodeX64InstrCore bs off pc
+  if isUd2Instr r.1 && r != (.regular .W64 .W64 .ud2, 2) then
+    throw s!"x86-64 decode error at {hexNat pc} (off {off}): ud2 of length {r.2}"
+  pure r
 
 /-- Evaluate a Kraken x86-64 `ConstExpr` using label addresses (a GOT slot's among them) and instruction span. -/
 def evalX64Const (pc nextPc : Nat) (lookupLabel : Label → Option Nat) : ConstExpr → Option Int64
