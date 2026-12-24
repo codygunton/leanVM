@@ -650,14 +650,17 @@ def vecBlocks (hs : List (BitVec 64 × Nat)) (vs : List VecHdr) : List (BitVec 6
   (hs.zip vs).flatMap fun p ↦ p.2.block p.1.2
 
 /-- A drop glue's entry state: the runtime at `σ`, the direction flag clear; at each of the
-addresses `hs m` the glue reads a `Vec` header `vs` (capacity, pointer), its buffer of the
-header's element size live; the buffers apart from each other and the stack; the headers none of
-the runtime's and off the stack. -/
+addresses `hs m` a `Vec` header of 24 bytes, data memory, whose capacity and pointer are `vs`, its
+buffer of the header's element size live; the buffers apart from each other and the stack; the
+headers none of the runtime's and off the stack. The glue frees the buffers in the order of `hs`,
+so header `j` is none of the buffers of headers `0` to `j`. -/
 def DropVecsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
     (hs : MachineData → List (BitVec 64 × Nat)) (vs : List VecHdr) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (hs m).length = vs.length ∧
     (∀ p ∈ (hs m).zip vs, RawVecAt m.dmem p.1.1 p.2 ∧ p.1.2 * p.2.cap.toNat < 2 ^ 63 ∧
-      OffStack m S p.1.1 16 ∧ NotOwned σ [(p.1.1, 16)]) ∧
+      Mapped m.dmem p.1.1 24 ∧ OffStack m S p.1.1 24 ∧ NotOwned σ [(p.1.1, 24)]) ∧
+    (∀ j (h : j < (hs m).length), ∀ i < 24,
+      ¬ InRegions (vecBlocks ((hs m).take (j + 1)) (vs.take (j + 1))) (off (hs m)[j].1 i)) ∧
     BlocksLive σ m.dmem (vecBlocks (hs m) vs) ∧ TranscriptTier.Disjoint (stackRegion m S :: vecBlocks (hs m) vs)
 
 /-- A drop glue's return: the runtime took the buffers back, memory changed only in them, its
