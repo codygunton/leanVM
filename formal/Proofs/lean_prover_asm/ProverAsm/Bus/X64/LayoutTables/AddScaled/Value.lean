@@ -20,7 +20,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.AddScaled
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame ProverAsm.Model.Layout.Verifier
-open ProverAsm.Bus.X64.LayoutTables.Clone (blocks_mk not_apart_of usizeAt_congr wordAt_congr usizesAt_congr
+open ProverAsm.Bus.X64.LayoutTables.Clone (blocks_mk usizeAt_congr wordAt_congr usizesAt_congr
   esAt_congr nodeAt_congr BlocksOk)
 open ProverX64V3Clmul.Verifier.FormAddScaled
 
@@ -220,7 +220,7 @@ theorem tree_byte (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) (
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   · obtain ⟨r, -, hσ⟩ := hW.2.2.2.2.1
     have hl' : b ∈ σ.live := hσ.mem_iff.mpr (List.mem_append_left _ hb')
-    exact hW.1.1.2.2.2 b hl' l hl j hj (by rw [← he]; exact Clone.inRange_add hi)
+    exact hW.1.1.2.2.2.1 b hl' l hl j hj (by rw [← he]; exact Clone.inRange_add hi)
 
 /-- **A frame byte**: none of the runtime's, not `self`'s, of no block of the world, no GOT slot's. -/
 theorem frame_free (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {fc : FormRs} {n : Option Node}

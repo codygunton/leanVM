@@ -49,7 +49,7 @@ theorem world_addr {σ : RtState} {fc : FormRs} {T : Node} {xs : List (BitVec 64
   obtain ⟨a, ks, es⟩ := T
   have hb : (a, Node.size es) ∈ σ.live :=
     hl.symm.mem_iff.mp (List.mem_append_left _ (List.mem_append_left _ node_blocks.1))
-  exact (hmap _ hb).2.2
+  exact (hmap _ hb).2.2.1
 
 /-- **The search's start** at a tree's root, from a cut of the clone whose leaf writes nothing and finds
 `self`'s root word nonzero. -/

@@ -309,7 +309,7 @@ theorem kr_off (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {hl 
   have hxI : x ∈ (insP p i l kup r).blocks := hin x (List.mem_append_right _ hx)
   rintro (h | h | h)
   · exact (worldM_byte hpre hS hk0 hWM (.inr ⟨x, hbl x (List.mem_append_left _ hxI), hxr⟩)).2.2 h
-  · exact Clone.not_apart_of hxr h (hbo.2 x (List.mem_append_left _ hxI))
+  · exact not_apart_of hxr h (hbo.2 x (List.mem_append_left _ hxI))
       (hbo.2 _ (List.mem_append_right _ (List.mem_singleton_self _)))
       ((List.pairwise_append.mp hbo.1).2.2 x hxI (b, 640) (List.mem_singleton_self _))
   · exact apart_bytes hpw (fun y hy => hbo.2 y (List.mem_append_left _ (hin y hy))) (ownKids_in hsz h) ⟨x, hx, hxr⟩

@@ -119,7 +119,7 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
       · exact ⟨hnot_own a hx, (hGx a hx).2.1, (hGx a hx).2.2⟩
     · rcases hr with hs | hx
       · exact hC.pre.2.2.2.2.2 l hl i hi (callee_out hC hSr hrsp hs).2.2
-      · exact hW1.1.1.2.2.2 x hxl l hl i hi hx
+      · exact hW1.1.1.2.2.2.1 x hxl l hl i hi hx
   -- the ghosts: the clone (28) `malloc`'s block, the others kept
   set g'' := gC [(28, .var 39)] [] [] (kc2.envAt k g' st.data) st2.data
   have g28 : g'' 28 = g' 39 := rfl

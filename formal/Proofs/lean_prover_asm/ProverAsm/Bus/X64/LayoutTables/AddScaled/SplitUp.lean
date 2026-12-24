@@ -120,7 +120,7 @@ theorem split_up (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {b
       have hap : Apart y.1 y.2 x.1 x.2 :=
         (List.pairwise_append.mp (List.pairwise_append.mp hpw).1).2.2 y
           (List.mem_append_left _ hy) x hx
-      exact Clone.not_apart_of hr' hr (worldM_nowrap hpre hWM hyw) (worldM_nowrap hpre hWM hxw) hap
+      exact not_apart_of hr' hr (worldM_nowrap hpre hWM hyw) (worldM_nowrap hpre hWM hxw) hap
   -- `o`'s blocks: `p` with `o`'s
   have ho : ∀ q, InRegions o.blocks q → InRegions (p.setEdge i o).blocks q := by
     obtain ⟨a, ks, es⟩ := p

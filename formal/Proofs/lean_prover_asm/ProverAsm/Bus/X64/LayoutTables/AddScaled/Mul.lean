@@ -157,7 +157,7 @@ theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack S
         (fun j hj hx => by
           obtain ⟨r, hr, hin⟩ := hx
           have hnw0 := hoffO.1
-          exact Clone.not_apart_of (Clone.inRange_add hj) hin hnw0 (xs0_nowrap hpre hr) (hapO r hr)) hi24
+          exact not_apart_of (Clone.inRange_add hj) hin hnw0 (xs0_nowrap hpre hr) (hapO r hr)) hi24
     rw [mine_leaf hC hA (std0_dirty hc) hm1 (lim := [(0, 0, 8)]) (by decide +kernel) (by decide) hmine]
     exact hone.2 i hi
   -- the coefficient at `288(%rsp)`
@@ -185,7 +185,7 @@ theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack S
       refine mine_leaf hC hA (std0_dirty hc) hm1 (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
         (mine_of_region hC hmap ⟨hnw, hap⟩ (hto t ht) (fun j hj hx => ?_) hi)
       obtain ⟨r, hr, hin⟩ := hx
-      exact Clone.not_apart_of hin (Clone.inRange_add hj) (xs0_nowrap hpre hr) hnw (htx r hr t ht)
+      exact not_apart_of hin (Clone.inRange_add hj) (xs0_nowrap hpre hr) hnw (htx r hr t ht)
   -- the callee's operands
   have hoff : ∀ o, 8 ≤ o → o + 24 ≤ 376 → OffStack st1.data Sr (rspOf m0 - BitVec.ofNat 64 368 + BitVec.ofNat 64 o) 24 :=
     fun o h1 h2 => by

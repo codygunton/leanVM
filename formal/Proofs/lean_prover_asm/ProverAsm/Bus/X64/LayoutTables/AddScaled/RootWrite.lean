@@ -57,7 +57,7 @@ theorem inW_link {a p : BitVec 64} (hnw : NoWrap a 544)
 /-- No byte of blocks apart from a range is in it. -/
 theorem not_in_apart {X : List (BitVec 64 × Nat)} {b p : BitVec 64} {n : Nat} (hnw : NoWrap b n)
     (hX : ∀ y ∈ X, NoWrap y.1 y.2 ∧ Apart y.1 y.2 b n) (hp : InRange b n p) : ¬InRegions X p :=
-  fun ⟨y, hy, hr⟩ => Clone.not_apart_of hr hp (hX y hy).1 hnw (hX y hy).2
+  fun ⟨y, hy, hr⟩ => not_apart_of hr hp (hX y hy).1 hnw (hX y hy).2
 
 theorem inRegions_of {bl : List (BitVec 64 × Nat)} {b p : BitVec 64} {n : Nat} (hb : (b, n) ∈ bl)
     (h : InRange b n p) : InRegions bl p := ⟨(b, n), hb, h⟩
