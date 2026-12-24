@@ -260,8 +260,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     Regions σ m S rs ∧ ScratchPre T sc rs ∧
     SharedApart σ S pool wp T cell sc (rs ++ tableRegions productsRodata) m ∧
     NoWrap (addrOf topologyLabel) 20 ∧ NoWrap (addrOf poolLabel) 12 ∧
-    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    Runtime.WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
@@ -380,8 +380,8 @@ def TablePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     Regions σ m S rs ∧ ScratchPre T sc rs ∧
     SharedApart σ S pool wp T cell sc (rs ++ tableRegions tableRodata) m ∧
-    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    Runtime.WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
 /-- **The sumcheck's variables are within `maxTableTau`** when every table's are: `n` is the tallest table's
 log-height, so the bus point's `eq` table (`24 · 2^(n - 1)` bytes) stays below `isize::MAX` under `TablePre`. -/
@@ -412,7 +412,7 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     FreesPost rt S σ σ' pool wp T sc (InRegions (a.written m)) a.ps.proofBlock m m' ∧
     PsPost S σ σ' (a.freed T sc) (reg m .r8) a.ps sp' bytes m m' ∧
     evals = a.ts.flatMap (fun t ↦ (tableClaim chi t).2) ∧
-    VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧
+    Commit.VecAt m'.dmem (reg m .rdi) vp 6 ∧ UsizeAt m'.dmem (reg m .rdi) vcap ∧
     Owned S σ σ' (a.freed T sc) m m' vp (claimsBytes * vcap) ∧
     ∀ i < 6, ∃ cp ccap ep ecap,
       ClaimsAt m'.dmem (off vp (claimsBytes * i)) cp ep (tableClaim chi (a.ts.getD i default)).1
