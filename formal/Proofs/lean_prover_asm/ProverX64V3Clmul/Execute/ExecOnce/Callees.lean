@@ -136,11 +136,13 @@ def HintNameAt (d : DataMem) (a : BitVec 64) (h : RHint) : Prop :=
 
 /-- **The lists at `e.lists` are `ls`**, list `i`'s hints at `hp i`: each list's 32 bytes, its hints'
 pointer at `0` and length at `8`; each hint's tag (`u32` at `0`) and stream name; the hints'
-bytes not wrapping around. -/
+bytes not wrapping around; the lists' pointer and each list's hints' pointer not null (a `Vec`'s
+never is; the code's `FlatMap` takes a null one for an exhausted iterator). -/
 def ListsAt (d : DataMem) (e : PlanEnv) (ls : List (List RHint × Nat)) (hp : Nat → BitVec 64) :
     Prop :=
-  e.n = ls.length ∧ NoWrap e.lists (32 * e.n) ∧
+  e.n = ls.length ∧ NoWrap e.lists (32 * e.n) ∧ e.lists ≠ 0#64 ∧
     ∀ i (hi : i < ls.length), WordAt d (e.lists + BitVec.ofNat 64 (32 * i)) 8 (hp i).toNat ∧
+      hp i ≠ 0#64 ∧
       WordAt d (e.lists + BitVec.ofNat 64 (32 * i) + 8#64) 8 ls[i].1.length ∧
       NoWrap (hp i) (40 * ls[i].1.length) ∧
       ∀ j (hj : j < ls[i].1.length),
@@ -189,18 +191,20 @@ def nextPoolLabel : Label := ".LCPI557_0"
 
 /-- **The closure's read-only constants**: the empty `FastMap` (`emptyTableLabel`, 32 bytes: the
 static group's address, then zeros) it starts from, the static group of sixteen `EMPTY` bytes
-(`emptyGroupLabel`), and `next`'s constant (16-aligned, `HashTable.PoolsAt`). -/
+(`emptyGroupLabel`), `next`'s constant and the names' `reserve_rehash` pool (`strPools`), each
+16-aligned (`HashTable.PoolsAt`). -/
 def PlanConsts [Kraken.Labels] (d : DataMem) : Prop :=
   let tb := (Kraken.label! SegRun.Args.emptyTableLabel).toBitVec
   let gp := (Kraken.label! SegRun.Args.emptyGroupLabel).toBitVec
   WordAt d tb 8 gp.toNat ∧ BytesAt d (tb + 8#64) (List.replicate 24 0) ∧
     BytesAt d gp (List.replicate 16 HashTable.ctrlEmpty) ∧ gp.toNat % 16 = 0 ∧
-    HashTable.PoolsAt d [(nextPoolLabel, List.replicate 8 0 ++ List.replicate 8 0xff)]
+    HashTable.PoolsAt d ((nextPoolLabel, List.replicate 8 0 ++ List.replicate 8 0xff) :: strPools)
 
 /-- The constants' regions. -/
 def planConstRegions [Kraken.Labels] : List Region :=
   [((Kraken.label! SegRun.Args.emptyTableLabel).toBitVec, 32),
-    ((Kraken.label! SegRun.Args.emptyGroupLabel).toBitVec, 16), ((Kraken.label! nextPoolLabel).toBitVec, 16)]
+    ((Kraken.label! SegRun.Args.emptyGroupLabel).toBitVec, 16), ((Kraken.label! nextPoolLabel).toBitVec, 16),
+    ((Kraken.label! ".LCPI273_0").toBitVec, 16)]
 
 /-- **The closure's precondition** on the tasks `[start, stop)` (RSI, RDX), `stop` at most the
 tasks, with `S` bytes of stack: the runtime's; RDI the environment holding the captures' address;
