@@ -163,7 +163,8 @@ theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         (fun l hl i hi hp => world_not_got hpre hW (hRw _ hp) hl hi rfl),
       by rw [df_leaf hm]; exact hW.2.1, hfa, List.pairwise_singleton _ _, by rw [hbl]; exact hW.2.2.2.2.1,
       fun b hb => (hW.2.2.2.2.2.1 b (by rw [← hbl]; exact hb)).imp id fun h => h.kept hk,
-      by rw [hbl]; exact hW.2.2.2.2.2.2.1, fun _ => .inl hHk, fun _ => .inl hHk⟩
+      by rw [hbl]; exact hW.2.2.2.2.2.2.1, fun _ => .inl hHk, fun _ => .inl hHk,
+      fun _ => occupied_some_mk.mpr ⟨fun h => absurd rfl h, fun _ h => absurd h List.not_mem_nil⟩⟩
     intro i hi
     obtain rfl : i = 0 := by omega
     exact ⟨0, hu 5 _ 24 8 (.lit 0) 0 hb5 (by omega) (by decide +kernel) rfl, le_rfl⟩

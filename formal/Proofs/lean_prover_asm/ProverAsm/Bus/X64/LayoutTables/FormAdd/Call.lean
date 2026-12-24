@@ -204,13 +204,13 @@ theorem post_mem (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S' 
     (hQ : AddScaledPost rt S' σ0 f g tf d1 d2) :
     d2.df = false ∧ ∃ σ, MemAt rt S σ0 f g tf tg m0 σ (reg m0 .rsi) (formBlocks tg) d2 := by
   have hC := ctx hpre (by omega)
-  obtain ⟨σ', n, hpost, hF, ⟨rest', h1', h2'⟩, hH, hpw, hht, hno', hdf⟩ := hQ
+  obtain ⟨σ', n, hpost, hF, ⟨rest', h1', h2'⟩, hH, hpw, hht, hocc, hno', hdf⟩ := hQ
   rw [hrdi] at hpost hF hht hno'
   obtain ⟨rest, hrest⟩ := live_split hpre
   have hsi : (reg m0 .rsi, 24) ∈ [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (reg m0 .rdx, 24)] := by simp
   refine ⟨hdf, σ', n, rest, [], ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_⟩, hrest, ?_,
     by simp, fun b hb i hi => ?_, hF, ⟨fun b hb => ⟨(hH b hb).1, (hH b hb).2.1, fun i hi => ?_⟩, hpw⟩,
-    fun h1 h2 => hht (h1.imp (fun h1 i hi => ?_) fun h => ⟨UsizeAt.move h.1 fun j hj => ?_, h.2⟩) h2⟩
+    fun h1 h2 => hht (h1.imp (fun h1 i hi => ?_) fun h => ⟨UsizeAt.move h.1 fun j hj => ?_, h.2⟩) h2, hocc⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h | h
     · exact .inl (.inl h)
     · exact .inr (unm_of_kept hk h)

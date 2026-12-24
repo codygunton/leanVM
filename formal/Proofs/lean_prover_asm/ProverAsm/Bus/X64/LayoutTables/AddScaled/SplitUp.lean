@@ -62,7 +62,7 @@ theorem split_up (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {b
   obtain ⟨hie, hel, -⟩ := up_head hU
   have hsb := split_blocks hel hie hk11 l kup r b
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE, hEl,
-    -, hbl, -, -, -, hWM, hk1, hs1, hlen, -, -, -, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+    -, hbl, -, -, -, hWM, hk1, hs1, hlen, -, -, -, hocc, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   have hkd : Kept m0.dmem d1.dmem := hk0.trans hk1
   have hok := hPS.ok
   have hok' : PathOk cx := fun q hq => hok q (List.mem_cons_of_mem _ hq)
@@ -144,7 +144,10 @@ theorem split_up (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {b
     by rw [split_entries hel hie hk11 l kup r b]; exact hE, hEl, fun h0 => absurd h0 (by omega), ?_, ?_,
     shape_of_nodeAt hL, shape_of_nodeAt hR, worldM_perm hWMd hperm, hk1.trans hk, ?_,
     usizeAt_congr hs hlen fun u hu => hself _ (by rw [off, addr_add]; exact Clone.inRange_add (by omega)), hL, hR,
-    ⟨k1, k2, k3, k4, fun j hj => usizeAt_congr hs (k5 j hj) fun u hu hr => ?_⟩, hpl',
+    ⟨k1, k2, k3, k4, fun j hj => usizeAt_congr hs (k5 j hj) fun u hu hr => ?_⟩,
+    fun ho => ⟨full_splitLeft hel hie hk11 kup (edges_full hok (by rw [hT]; exact world_occ hW0 ho)) (hocc ho).1
+      (hocc ho).2, full_splitRight b hel hie hk11 kup (edges_full hok (by rw [hT]; exact world_occ hW0 ho))
+      (hocc ho).1 (hocc ho).2⟩, hpl',
     pathShape_append pH _ hPH ⟨by rw [hpl, Nat.zero_add]; exact hshp, hj, trivial⟩, by simp [hpl], hne, hnk,
     by rw [hg 73 (by unfold UpG; omega)]; exact h73, by
       rw [hg 62 (by unfold UpG; omega), hg 28 (by unfold UpG; omega)]; exact hkey⟩

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.ParentRelink
+public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Occupancy
 
 /-!
 # `Form::add_scaled`: a full parent's halves
@@ -112,6 +113,36 @@ theorem split_blocks {p : Node} {i : Nat} (hel : p.edges.length = p.keys.length 
   simp only [Clone.blocks_mk, size_ne hne, size_ne hne1, size_ne hne2, eK, eE]
   exact List.perm_iff_count.mpr fun x => by
     simp only [List.count_cons, List.count_append, List.count_nil]; omega
+
+theorem splitIdx_ge (i : Nat) : 5 ≤ splitIdx i := by unfold splitIdx; split <;> omega
+
+/-- **A full parent's left half is full.** -/
+theorem full_splitLeft {p : Node} {i : Nat} (hel : p.edges.length = p.keys.length + 1) (hi : i < p.edges.length)
+    (hk : p.keys.length = 11)
+    {o l r : Node} (kup : KV) (hes : ∀ c ∈ p.edges.set i o, c.Full) (hl : l.Full) (hr : r.Full) :
+    (splitLeft p i l kup r).Full := by
+  have he := insP_edges_full hi kup hes hl hr
+  have hs := splitIdx_ge i
+  have hs7 := splitIdx_lt i
+  have hik : i ≤ p.keys.length := by omega
+  refine Node.full_mk.mpr ⟨?_, fun c hc => he c (List.mem_of_mem_take hc)⟩
+  rw [List.length_take, show (insP p i l kup r).keys = p.keys.insertIdx i kup from rfl,
+    List.length_insertIdx_of_le_length hik]
+  omega
+
+/-- **A full parent's right half is full.** -/
+theorem full_splitRight (b : BitVec 64) {p : Node} {i : Nat} (hel : p.edges.length = p.keys.length + 1)
+    (hi : i < p.edges.length) (hk : p.keys.length = 11)
+    {o l r : Node} (kup : KV) (hes : ∀ c ∈ p.edges.set i o, c.Full) (hl : l.Full) (hr : r.Full) :
+    (splitRight b p i l kup r).Full := by
+  have he := insP_edges_full hi kup hes hl hr
+  have hs7 := splitIdx_lt i
+  have hik : i ≤ p.keys.length := by omega
+  refine Node.full_mk.mpr ⟨?_, fun c hc => he c (List.mem_of_mem_drop hc)⟩
+  rw [List.length_drop, show (insP p i l kup r).keys = p.keys.insertIdx i kup from rfl,
+    List.length_insertIdx_of_le_length hik]
+  omega
+
 
 section
 variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {tf : Option Node}

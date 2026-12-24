@@ -167,7 +167,7 @@ theorem a_formAdd (hadd : FormAddSpec rt Sr) (hSr : formAddStack Sr + 688 ≤ S)
       blkIn_mono hbl (fun x hx => nomatch hx), fun σ d2 hq => ?_⟩
     beta_reduce at hq
     rw [e0, e1] at hq
-    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, hno, hdf2⟩ := hq
+    obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, -, hno, hdf2⟩ := hq
     refine ⟨σ', formBlocks n', _, hpost, fun a h => ?_, fun a h hg => ?_,
       ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩,
       fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩

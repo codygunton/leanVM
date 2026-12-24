@@ -45,14 +45,15 @@ def ResBlk (σ0 : RtState) (S : Nat) (tf : Option Node) (m0 : MachineData) (σ :
       ¬σ.own (byteAt b i) ∧ ¬scratchRet m0 S (byteAt b i)) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
 
-/-- **The memory at `σ`**, the result at `a`, `other`'s live blocks `L`. -/
+/-- **The memory at `σ`**, the result at `a`, `other`'s live blocks `L`; the result's tree occupied when `self`'s
+was. -/
 def MemAt (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node) (m0 : MachineData)
     (σ : RtState) (a : BitVec 64) (L : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   ∃ n rest Fd, RtOk rt (σX σ0 (gone tf tg)) m0 σ d ∧ σ0.live.Perm (gone tf tg ++ rest) ∧
     σ.live.Perm (formBlocks n ++ L ++ rest) ∧ (L ++ Fd).Perm (formBlocks tg) ∧
     (∀ b ∈ L, ∀ i < b.2, d.dmem.get? (byteAt b i) = m0.dmem.get? (byteAt b i)) ∧
     FormAt d.dmem a (f.add g) n ∧ ResBlk σ0 S tf m0 σ n d ∧
-    HeightKept m0.dmem d.dmem (reg m0 .rsi) a g (f.add g).terms.length
+    HeightKept m0.dmem d.dmem (reg m0 .rsi) a g (f.add g).terms.length ∧ (Occupied tf → Occupied n)
 
 end
 
@@ -178,7 +179,7 @@ theorem MemAt.frame (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {
     (hcp : ∀ i < 24, d'.dmem.get? (a' + BitVec.ofNat 64 i) = d.dmem.get? (a + BitVec.ofNat 64 i)) :
     MemAt rt S σ0 f g tf tg m0 σ a' L d' := by
   have hC := ctx hpre hS
-  obtain ⟨n, rest, Fd, hrt, h0, h1, hp, hkeep, hF, ⟨hres, hpw⟩, hH⟩ := h
+  obtain ⟨n, rest, Fd, hrt, h0, h1, hp, hkeep, hF, ⟨hres, hpw⟩, hH, hocc⟩ := h
   have hf' := a_forms (m0 := m0) ha'
   have hnw' := (objs_offStack hpre (a_objs (tf := tf) (tg := tg) ha')).1
   have hnR : ∀ x, R x → ¬σ.own x := fun x hx ho => by
@@ -191,7 +192,7 @@ theorem MemAt.frame (hpre : FormAddPre rt S σ0 f g tf tg m0) (hS : 128 ≤ S) {
       exact a_not_own hpre hrt ha' hi ho
   refine ⟨n, rest, Fd, hrt.frame hs hk hnR fun l hl t ht hx => ?_, h0, h1, hp, fun b hb i hi => ?_,
     (res_move hF hH hcp fun p hp' => hs p fun hx => ?_).1, ⟨fun b hb => ?_, hpw⟩,
-    (res_move hF hH hcp fun p hp' => hs p fun hx => ?_).2⟩
+    (res_move hF hH hcp fun p hp' => hs p fun hx => ?_).2, hocc⟩
   · rcases hR _ hx with h | h
     · exact hC.got l hl t ht h
     · exact ((pre_parts hpre).2.2.2.2.2.2.1 _ hf').2 l hl t ht h
@@ -222,7 +223,7 @@ theorem MemAt.call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S
     (hk0 : Kept m0.dmem d1.dmem) :
     MemAt rt S σ0 f g tf tg m0 σ' a L' d2 := by
   have hC := ctx hpre (by omega)
-  obtain ⟨n, rest, Fd, hrt, h0, h1, hp, hkeep, hF, ⟨hres, hpw⟩, hH⟩ := h
+  obtain ⟨n, rest, Fd, hrt, h0, h1, hp, hkeep, hF, ⟨hres, hpw⟩, hH, hocc⟩ := h
   have hf := a_forms (m0 := m0) ha
   have hao := (objs_offStack hpre (a_objs (tf := tf) (tg := tg) ha))
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
@@ -268,7 +269,7 @@ theorem MemAt.call (hpre : FormAddPre rt S σ0 f g tf tg m0) {S' : Nat} (hSr : S
   obtain ⟨hF', hH'⟩ := res_move (a' := a) hF hH haK hbK
   refine ⟨n, rest, D ++ Fd, ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p ho => ?_⟩, h0, ?_, ?_,
     fun b hb i hi => ?_, hF', ⟨fun b hb => ⟨fun i hi => hk2 _ ((hres b hb).1 i hi), (hres b hb).2.1,
-      fun i hi => ⟨((hres b hb).2.2 i hi).1, fun ho => ?_, ((hres b hb).2.2 i hi).2.2⟩⟩, hpw⟩, hH'⟩
+      fun i hi => ⟨((hres b hb).2.2 i hi).1, fun ho => ?_, ((hres b hb).2.2 i hi).2.2⟩⟩, hpw⟩, hH', hocc⟩
   · rcases hpost.2.2.2.2.1 p ho with h | h | h
     · exact hrt.2 p h
     · exact .inr (unm_of_kept hk0 h)

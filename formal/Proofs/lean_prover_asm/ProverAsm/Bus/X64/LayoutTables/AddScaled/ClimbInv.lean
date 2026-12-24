@@ -61,6 +61,8 @@ def Up (hl : Nat) (ctx : Path) (l : Node) (kup : KV) (r : Node) (ws : List (BitV
       LenByte m0 p ∨ ¬(InRange (reg m0 .rdi) 24 p ∨ InRegions (formBlocks (some T)) p)) ∧
     UsizeAt d.dmem (off (reg m0 .rdi) 16) (fk f g k).terms.length ∧
     NodeAt d.dmem hl (parOf ctx) l ∧ NodeAt d.dmem hl none r ∧ KeyBuf d.dmem kup ∧
+    -- the halves full when `tf` is occupied
+    (Occupied tf → l.Full ∧ r.Full) ∧
     -- the key's leaf
     (if side then l else r) = plug pH nd ∧ PathShape 0 pH ∧ pH.length = hl ∧ nd.edges = [] ∧
     nd.keys.length ≤ 11 ∧ g' 73 = nd.addr ∧
@@ -362,7 +364,7 @@ theorem up_ws (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hR : ∀ p, R p → InRegions ws p ∨ scratchRet m0 S p) {g'' : Nat → BitVec 64}
     (hg : ∀ j, UpG j → g'' j = g' j) : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g'' d' := by
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE,
-    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+    hEl, h11, hbl, hla, hSl, hSr, hWM, hk1, hs1, hlen, hnl, hnr, hkb, hocc, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   have hkd := hk0.trans hk1
   have hsub := halves_mem hT hPS.ok hbl
   have hws : ∀ p, InRegions ws p → InRegions (formBlocks (some T) ++ ys ++ xs ++ ws) p :=
@@ -384,7 +386,7 @@ theorem up_ws (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     usizeAt_congr hs hlen fun i hi hr => ?_,
     Clone.nodeAt_congr _ hnl fun p hp => hs p fun hr => hoff p (hin (fun b hb => by simp [hb]) (not_not.mp hp)) hr,
     Clone.nodeAt_congr _ hnr fun p hp => hs p fun hr => hoff p (hin (fun b hb => by simp [hb]) (not_not.mp hp)) hr,
-    ⟨hkb1, hkb2, hkb3, hkb4, fun i hi => usizeAt_congr hs (hkb5 i hi) fun t ht hr => ?_⟩, hpH, hPH, hpl, hne,
+    ⟨hkb1, hkb2, hkb3, hkb4, fun i hi => usizeAt_congr hs (hkb5 i hi) fun t ht hr => ?_⟩, hocc, hpH, hPH, hpl, hne,
     hnk, by rw [hg 73 (by unfold UpG; omega)]; exact h73, by
       rw [hg 62 (by unfold UpG; omega), hg 28 (by unfold UpG; omega)]; exact hkey⟩
   · have hsr : InRange (reg m0 .rdi) 24 (off (reg m0 .rdi) 16 + BitVec.ofNat 64 i) := by
@@ -406,7 +408,7 @@ theorem up_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : 
         p = 0 ∨ p ≠ 0 ∧ al p ∧ Up rt S σ0 m0 f g tf tg hl ctx l kup r (ws ++ [(p, sz)]) g'' d' := by
   have hS : 368 ≤ S := by omega
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE,
-    hEl, h11, hbl, hla, hSl, hSr', hWM, hk1, hs1, hlen, hnl, hnr, hkb, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
+    hEl, h11, hbl, hla, hSl, hSr', hWM, hk1, hs1, hlen, hnl, hnr, hkb, hocc, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU
   have hkd := hk0.trans hk1
   refine ⟨σ, _, hWM, fun q hq => ?_, fun b hb => ?_, ?_⟩
   · refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_))
@@ -436,7 +438,7 @@ theorem up_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : 
     usizeAt_congr hs hlen fun i hi hr => hr (.inl (by rw [off, addr_add]; exact Clone.inRange_add (by omega))),
     Clone.nodeAt_congr _ hnl fun q hq => hs q (hoff q (hin (fun b hb => by simp [hb]) (not_not.mp hq))),
     Clone.nodeAt_congr _ hnr fun q hq => hs q (hoff q (hin (fun b hb => by simp [hb]) (not_not.mp hq))),
-    ⟨hkb1, hkb2, hkb3, hkb4, fun i hi => usizeAt_congr hs (hkb5 i hi) fun t ht => ?_⟩, hpH, hPH, hpl, hne,
+    ⟨hkb1, hkb2, hkb3, hkb4, fun i hi => usizeAt_congr hs (hkb5 i hi) fun t ht => ?_⟩, hocc, hpH, hPH, hpl, hne,
     hnk, by rw [hg 73 (by unfold UpG; omega)]; exact h73, by
       rw [hg 62 (by unfold UpG; omega), hg 28 (by unfold UpG; omega)]; exact hkey⟩
   rw [off, addr_add]

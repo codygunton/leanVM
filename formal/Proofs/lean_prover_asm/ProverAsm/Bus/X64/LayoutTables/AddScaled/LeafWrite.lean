@@ -301,6 +301,8 @@ theorem lw_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     hn' rfl hbl (fc' := ⟨(plug cx (newLeaf a ks i kv)).entries⟩) rfl
     (show TermsSorted _ by rw [hent0]; exact entryAdd_sorted _ _ _ hT) (by rw [hlenT]; exact hlenN)
     (by show _ ≤ (plug cx (newLeaf a ks i kv)).entries.length; omega)
+    (occupied_plug_congr hPS.ok (n := .mk a ks []) (n' := newLeaf a ks i kv) (by rw [newLeaf]; rfl)
+      (by rw [newLeaf]; simp only [Node.keys]; rw [List.length_insertIdx_of_le_length hil]; omega))
   -- the key's entry, at the edge
   have hlt : i < (ks.insertIdx i kv).length := by rw [List.length_insertIdx_of_le_length hil]; omega
   have hx : (ks.insertIdx i kv)[i] = kv := List.getElem_insertIdx_self hlt
