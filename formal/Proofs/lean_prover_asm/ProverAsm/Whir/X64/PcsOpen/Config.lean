@@ -76,10 +76,9 @@ theorem ladder_eq {μ ρ : Nat} (h : Whir.Admissible μ ρ) :
       (slotQueries (slotIdx μ ρ))) := by
   have hl := slot_length h
   rw [slot_queries h] at hl ⊢
+  unfold specQueries at hl ⊢
   unfold Whir.ladder
-  rw [if_pos h]
-  simp only [specQueries] at hl ⊢
-  rw [if_pos hl]
+  simp only [h, hl, ↓reduceIte]
 
 end
 
