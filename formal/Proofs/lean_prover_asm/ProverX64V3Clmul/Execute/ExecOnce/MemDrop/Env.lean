@@ -92,6 +92,19 @@ theorem lit_add {k : Nat} (hk : 0 < k) (hk' : k ≤ 2 ^ 64) (x : BitVec 64) :
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {hm : MemHdrs} {y : Mem GPow}
   {m0 mp : MachineData} {d : List Blk} {st : MachineState}
 
+
+/-- **A word of the locals**, the same in two memories that agree on the locals. -/
+theorem loc_word {F : Fr} {objs all : List Blk} (V : Pre F rt S σ objs all m0) {d d' : DataMem}
+    (hl : ∀ a, Loc F m0 a → d'.get? a = d.get? a) {off : Nat} (h8 : 8 ≤ off) (hle : off + 8 ≤ 8 + F.L) :
+    wordOf d' (stackBelow m0 (F.P + 8) + BitVec.ofNat 64 off) 8 =
+      wordOf d (stackBelow m0 (F.P + 8) + BitVec.ofNat 64 off) 8 :=
+  Shim.Drop.wordOf_eq_of fun i hi ↦ hl _ (by
+    have := V.T; have := V.top; have hb := V.base; have := V.ok.loc
+    unfold Loc
+    rw [Shim.Drop.add_add_ofNat, inRange_num (KeccakGkr.toNat_sub_of_le (by omega)) (by omega),
+      toNat_add_of_lt (by rw [hb]; omega), hb]
+    omega)
+
 /-! ## The areas at a state of the run -/
 
 section

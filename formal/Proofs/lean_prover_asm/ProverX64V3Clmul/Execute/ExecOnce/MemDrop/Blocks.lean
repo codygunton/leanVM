@@ -82,12 +82,16 @@ def bcS : SState :=
 /-- Registers only. -/
 def nS : SState := init []
 
+/-- At `b1`: region 0 the frame, region 1 `free`'s GOT slot. -/
+def b1S : SState :=
+  (init [72, 8] [(.rsp, .ptr 0 8)] [] [] [(.label "free@GOTPCREL", 1, 0)]).withKnownBytes 1 0 8 (.label "free")
+
 end
 
 set_option Elab.async false
 
 sym_part q0 := exec b0 eS
-sym_part q1 := exec b1 q0.out
+sym_part q1 := exec b1 b1S
 sym_part q2 := exec b2 pS
 sym_part q3 := exec b3 nS
 sym_part q4 := exec b4 tS
@@ -123,6 +127,7 @@ public section
 abbrev savedAt : List (Reg64 × Nat) :=
   [(.rbx, 16), (.r12, 24), (.r13, 32), (.r14, 40), (.r15, 48), (.rbp, 56)]
 
+theorem eS_regs : eS.reg .rsp = some (.ptr 0 64) ∧ eS.reg .rdi = some (.ptr 1 0) := by decide
 theorem q0_exit : q0.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.load 1 16 8) (.load 1 16 8)) (.lit 0))
     label_3 := by decide +kernel
 theorem q0_find : ∀ x ∈ savedAt, ∀ j < 8, findWrite 0 (x.2 + j) q0.out.mem = some (.reg x.1, j) := by
@@ -132,10 +137,11 @@ theorem q0_regs : q0.out.reg .rsp = some (.ptr 0 8) ∧ q0.out.reg .rbx = some (
     q0.out.reg .r14 = some (.load 1 8 8) ∧ q0.out.reg .r15 = some (.load 1 16 8) := by decide +kernel
 
 theorem q1_exit : q1.exit = .fall := by decide +kernel
-theorem q1_mem : q1.out.mem = q0.out.mem := by decide +kernel
-theorem q1_regs : q1.out.reg .rsp = some (.ptr 0 8) ∧ q1.out.reg .rbx = some (.ptr 1 0) ∧
-    q1.out.reg .r14 = some (.load 1 8 8) ∧ q1.out.reg .r15 = some (.load 1 16 8) ∧
-    q1.out.reg .r12 = some (.lit 0) ∧ q1.out.reg .r13 = some (.label "free") := by decide +kernel
+theorem q1_mem : q1.out.mem = [] := by decide +kernel
+theorem q1_regs : q1.out.reg .rsp = some (.ptr 0 8) ∧ q1.out.reg .r12 = some (.lit 0) ∧
+    q1.out.reg .r13 = some (.label "free") ∧
+    ∀ r ∈ [Reg64.rbx, .r14, .r15], q1.out.reg r = some (.reg r) := by decide +kernel
+theorem b1S_rsp : b1S.reg .rsp = some (.ptr 0 8) := by decide
 
 theorem q2_exit : q2.exit = .call "free" := by decide +kernel
 theorem q2_mem : q2.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
@@ -156,6 +162,7 @@ theorem q3_regs : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15], q3.out.re
 theorem q4_exit : q4.exit = .cond (.cmp .eq .W64 (.load 1 0 8) (.lit 0)) label_5 := by decide +kernel
 theorem q4_mem : q4.out.mem = [] := by decide +kernel
 theorem q4_rsp : q4.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem q4_keep : ∀ r ∈ [Reg64.rbx, .r14], q4.out.reg r = (tS.reg r) := by decide +kernel
 
 theorem q5_exit : q5.exit = .call "free" := by decide +kernel
 theorem q5_mem : q5.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
@@ -245,6 +252,9 @@ theorem q25_exit : q25.exit = .cond (.cmp .eq .W64 (.load 1 128 8) (.lit 0)) lab
 theorem q27_exit : q27.exit = .cond (.cmp .eq .W64 (.load 1 152 8) (.lit 0)) label_26 := by decide +kernel
 theorem qt_mem : q17.out.mem = [] ∧ q19.out.mem = [] ∧ q21.out.mem = [] ∧ q23.out.mem = [] ∧
     q25.out.mem = [] ∧ q27.out.mem = [] := by decide +kernel
+theorem qt_rbx : q17.out.reg .rbx = some (.ptr 1 0) ∧ q19.out.reg .rbx = some (.ptr 1 0) ∧
+    q21.out.reg .rbx = some (.ptr 1 0) ∧ q23.out.reg .rbx = some (.ptr 1 0) ∧
+    q25.out.reg .rbx = some (.ptr 1 0) ∧ q27.out.reg .rbx = some (.ptr 1 0) := by decide
 theorem qt_rsp : q17.out.reg .rsp = some (.ptr 0 8) ∧ q19.out.reg .rsp = some (.ptr 0 8) ∧
     q21.out.reg .rsp = some (.ptr 0 8) ∧ q23.out.reg .rsp = some (.ptr 0 8) ∧
     q25.out.reg .rsp = some (.ptr 0 8) ∧ q27.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
@@ -276,6 +286,18 @@ theorem q29_exit : q29.exit = .ret (.load 0 (56 + 8) 8) := by decide +kernel
 theorem q29_mem : q29.out.mem = [] := by decide +kernel
 theorem q29_regs : q29.out.reg .rsp = some (.ptr 0 ((56 + 8 + 8 : Nat) : Int)) ∧
     ∀ x ∈ savedAt, q29.out.reg x.1 = some (.load 0 x.2 8) := by decide +kernel
+
+theorem bucketKey_eq :
+    bucketKey = .bin .sub .W64 (.reg .r12) (.bin .shl .W32 (.un .ctz .W32 (.reg .r14)) (.lit 5)) := by
+  decide
+theorem tS_rsp : tS.reg .rsp = some (.ptr 0 8) := by decide
+theorem q7_find : ∀ j < 8, findWrite 0 (8 + j) q7.out.mem = some (.reg .rax, j) := by
+  rw [q7_mem]; decide
+theorem q7_rbx : q7.out.reg .rbx = some (.ptr 1 0) := by decide
+theorem tS_rbx : tS.reg .rbx = some (.ptr 1 0) := by decide
+theorem q8_keep : q8.out.reg .rbx = some (.ptr 1 0) := by decide
+theorem q6_rbx : q6.out.reg .rbx = some (.ptr 1 0) := by decide
+theorem q15_rbx : q15.out.reg .rbx = some (.ptr 1 0) := by decide
 
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_2_eq : label_2Offset = b2Offset := by decide +kernel
