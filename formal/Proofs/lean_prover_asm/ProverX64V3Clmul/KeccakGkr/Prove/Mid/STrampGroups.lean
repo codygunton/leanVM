@@ -1,12 +1,11 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.STrampGroup
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsGroups
 
 /-!
 # `step_sums`' sums trampoline: the group loop's head (x86-64)
 
-- `splitGroups_len`, `gs_len`: every group has `1`, `2`, `4` or `8` slots (`fold_group::<N>`'s
-  instances);
 - `entryAt`: group `G`'s entry `gp + 24 G`, region `11` at `c98`; `fresh98`, `at98`: a leaf to
   `c98` with ghost `40` the entry and `45` the group is at `c98`;
 - `L98`: at group `G`'s start;
@@ -20,41 +19,6 @@ open ProverAsm.Witness.X64.Tramp (RtNow)
 open ProverX64V3Clmul.KeccakGkr.OpenStepSumsClosure04 (code)
 open ProverX64V3Clmul.KeccakGkr.Prove.VTramp (gOf_keep' gOf_given' eval_add eval_sub eval_mul
   eval_var eval_lit cond_ult cond_eq cond_not toNat_ofNat_lt ofNat_inj)
-
-/-! ## The groups' sizes -/
-
-public section
-
-theorem min8_pow (n : Nat) : min 8 (2 ^ n) = 1 ∨ min 8 (2 ^ n) = 2 ∨ min 8 (2 ^ n) = 4 ∨
-    min 8 (2 ^ n) = 8 := by
-  by_cases h : n < 3
-  · rcases (by omega : n = 0 ∨ n = 1 ∨ n = 2) with rfl | rfl | rfl <;> decide
-  · exact .inr (.inr (.inr (Nat.min_eq_left
-      (Nat.le_trans (by decide : 8 ≤ 2 ^ 3) (Nat.pow_le_pow_right (by decide) (by omega))))))
-
-/-- **`splitGroups`' groups have `1`, `2`, `4` or `8` slots.** -/
-theorem splitGroups_len : ∀ fuel (xs : List Nat), ∀ g ∈ ProverAsm.Model.KeccakGkr.splitGroups fuel xs,
-    g.length = 1 ∨ g.length = 2 ∨ g.length = 4 ∨ g.length = 8
-  | 0, _, g, h => by simp [ProverAsm.Model.KeccakGkr.splitGroups] at h
-  | _ + 1, [], g, h => by simp [ProverAsm.Model.KeccakGkr.splitGroups] at h
-  | fuel + 1, a :: rest, g, h => by
-    simp only [ProverAsm.Model.KeccakGkr.splitGroups, List.mem_cons] at h
-    rcases h with rfl | h
-    · have hle : 2 ^ Nat.log2 (a :: rest).length ≤ (a :: rest).length :=
-        Nat.log2_self_le (by simp)
-      rw [List.length_take, Nat.min_eq_left (Nat.le_trans (Nat.min_le_right _ _) hle)]
-      exact min8_pow _
-    · exact splitGroups_len fuel _ g h
-
-/-- **`step_sums`' groups have `1`, `2`, `4` or `8` slots.** -/
-theorem stepGroups_len {ws : List (Array LeanVM.Parameters.E)} {g : Nat × List Nat}
-    (h : g ∈ ProverAsm.Model.KeccakGkr.stepGroups ws) :
-    g.2.length = 1 ∨ g.2.length = 2 ∨ g.2.length = 4 ∨ g.2.length = 8 := by
-  simp only [ProverAsm.Model.KeccakGkr.stepGroups, List.mem_flatMap, List.mem_map] at h
-  obtain ⟨_, _, grp, hgrp, rfl⟩ := h
-  exact splitGroups_len _ _ _ hgrp
-
-end
 
 /-! ## Group `G`'s entry -/
 

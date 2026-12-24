@@ -98,7 +98,16 @@ theorem foldBls_nw {d0 : DataMem}
 theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g st)
     (hf : FoldsT c g tns st.data)
     (hr : RunAt c lines (sumsBl c g :: blkF c g tns) (sp1 c) σc st.data)
-    (hk : PubKeep K2 c sl st.data m) : SumsMem (y2 c g tns st.data.dmem) m := by
+    (hk : PubKeep K2 c sl st.data m)
+    (hsa : ∀ i < (y2 c g tns st.data.dmem).gs.length, ∀ p,
+      InRange ((y2 c g tns st.data.dmem).sps.getD i 0)
+        (8 * ((y2 c g tns st.data.dmem).gs.getD i (0, [])).2.length) p →
+      ¬ FoldGroup.DataFp
+        (ProverAsm.Model.KeccakGkr.groupChunks ((y2 c g tns st.data.dmem).gs.getD i (0, [])).2.length)
+        ((y2 c g tns st.data.dmem).fp + BitVec.ofNat 64 (56 * i))
+        ((y2 c g tns st.data.dmem).tns.getD i (0, 0)).2 (y2 c g tns st.data.dmem).cp
+        (y2 c g tns st.data.dmem).committed.size p) :
+    SumsMem (y2 c g tns st.data.dmem) m := by
   have hP := hA.p
   have hp883 := hP.p.1.p
   have hlt := nM_lt he
@@ -268,7 +277,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     have := fw (o := 272) (v := .var 102) (by simp [c1018, base, wordsHead, wordsDiv, words919,
       foldsWords2]) (by decide) (by decide)
     rwa [show (Sym.var 102).eval (c1018.envAt k g st.data) = g 102 from rfl, h102] at this
-  case spsApart => sorry
+  case spsApart => exact hsa
   case tns => exact hfl
   case folds =>
     refine ⟨hfbuf, fun i (hi : i < (groupsM c).length) ↦ ?_⟩
