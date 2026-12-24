@@ -88,6 +88,7 @@ defaultTargets = [
   "ProverAsmContractSort",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
+  "ProverAsmContractKeccakGkr",
 ]
 
 [leanOptions]
@@ -770,6 +771,12 @@ globs = ["ProverAsm.Bus.X64.Sort.+"]
 name = "ProverAsmContractSort"
 roots = []
 globs = ["ProverAsm.Contract.Sort.+"]
+
+# The Keccak reduction's contracts (`ProverAsm/Contract/KeccakGkr`): `verifier::keccak::weights_of`'s.
+[[lean_lib]]
+name = "ProverAsmContractKeccakGkr"
+roots = []
+globs = ["ProverAsm.Contract.KeccakGkr.+"]
 
 # `vertical::fold`'s task closure (`folds2_0`) against `VFoldSpec` (`ProverAsm/Bus/X64/VFold*`), through the
 # symbolic executor's cuts.
