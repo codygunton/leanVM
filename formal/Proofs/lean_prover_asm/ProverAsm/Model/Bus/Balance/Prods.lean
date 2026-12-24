@@ -84,6 +84,31 @@ theorem coordProds_offset (base : Nat) (c : Coord) : coordProds (offsetCoord bas
   | sum cs => simp only [offsetCoord, coordProds, List.map_map, Function.comp_def, atomProds_offset]
   | _ => rfl
 
+theorem atomProds_le_one (c : Coord) : atomProds c ≤ 1 := by
+  cases c <;> simp [atomProds]
+
+theorem sum_atomProds_le (cs : List Coord) : (cs.map atomProds).sum ≤ cs.length := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih =>
+    simp only [List.map_cons, List.sum_cons, List.length_cons]
+    have := atomProds_le_one c
+    omega
+
+/-- **`tables::coord`'s coordinate has at most one `Prod` a term.** -/
+theorem coordProds_coordOfForm_le (f : Form) : coordProds (coordOfForm f) ≤ f.terms.length := by
+  unfold coordOfForm
+  dsimp only
+  split
+  · rename_i t ht
+    have hm : t ∈ [t] := List.mem_singleton_self t
+    rw [← ht] at hm
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hm
+    have h1 : 1 ≤ f.terms.length := List.length_pos_of_mem (List.mem_filter.mp hx).1
+    refine Nat.le_trans ?_ h1
+    split <;> (try split) <;> simp [coordProds, atomProds]
+  · exact (sum_atomProds_le _).trans (by rw [List.length_map]; exact List.length_filter_le _ _)
+
 theorem accumulateAtom_prods (base : Nat) (c : Coord) (w : E) (f : BusForm) :
     (accumulateAtom base c w f).prods.length = f.prods.length + atomProds c := by
   cases c <;> simp [accumulateAtom, atomProds]

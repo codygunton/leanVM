@@ -143,9 +143,38 @@ def schemaProds (t : LeanVM.Protocol.Verifier.Table) : Nat :=
   ((t.flushes.push ++ t.flushes.pull).map formsProds).sum +
     (t.countColumns.map fun l ↦ formsProds [LeanVM.Protocol.Verifier.Form.col l]).sum
 
-/-- **The schema's `Prod` coordinates are few**, checked by the kernel. -/
-theorem schema_prods_le : (LeanVM.Protocol.Verifier.tables.map schemaProds).sum ≤ 2 ^ 20 := by
+theorem sum_map_le {α : Type} {f g : α → Nat} : ∀ {l : List α}, (∀ x ∈ l, f x ≤ g x) →
+    (l.map f).sum ≤ (l.map g).sum
+  | [], _ => Nat.le_refl _
+  | x :: l, h => by
+    simp only [List.map_cons, List.sum_cons]
+    have := h x List.mem_cons_self
+    have := sum_map_le (l := l) fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
+    omega
+
+/-- A tuple's terms. -/
+def formsTerms (c : List LeanVM.Protocol.Verifier.Form) : Nat := (c.map fun f ↦ f.terms.length).sum
+
+/-- **A tuple has at most one `Prod` coordinate a term**: `table_block` keeps each form's terms (`FormRs.ofForm`, a
+permutation) and `tables::coord` makes at most one `Prod` of each. -/
+theorem formsProds_le (c : List LeanVM.Protocol.Verifier.Form) : formsProds c ≤ formsTerms c := by
+  simp only [formsProds, formsTerms, blockProds, tableBlock, List.map_map, Function.comp_def, coordProds_offset]
+  refine sum_map_le fun f _ ↦ (coordProds_coordOfForm_le _).trans (Nat.le_of_eq ?_)
+  exact (ProverAsm.Model.Layout.Verifier.FormRs.ofForm_perm f).length_eq
+
+/-- A table's terms: of its pushes, its pulls and its count blocks. -/
+def schemaTerms (t : LeanVM.Protocol.Verifier.Table) : Nat :=
+  ((t.flushes.push ++ t.flushes.pull).map formsTerms).sum +
+    (t.countColumns.map fun l ↦ formsTerms [LeanVM.Protocol.Verifier.Form.col l]).sum
+
+/-- **The schema's terms are few**, checked by the kernel. -/
+theorem schema_terms_le : (LeanVM.Protocol.Verifier.tables.map schemaTerms).sum ≤ 2 ^ 20 := by
   decide +kernel
+
+/-- **The schema's `Prod` coordinates are few.** -/
+theorem schema_prods_le : (LeanVM.Protocol.Verifier.tables.map schemaProds).sum ≤ 2 ^ 20 :=
+  (sum_map_le fun _ _ ↦ Nat.add_le_add (sum_map_le fun c _ ↦ formsProds_le c)
+    (sum_map_le fun _ _ ↦ formsProds_le _)).trans schema_terms_le
 
 theorem map_tableBlock_prods {α : Type} (h n op : Nat) (mk : α → List LeanVM.Protocol.Verifier.Form) (cs : List α) :
     ((cs.map fun c ↦ (⟨h, n, mk c, op⟩ : LeanVM.Protocol.Verifier.BusBlock)).map fun b ↦
