@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.DWalk
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.DFacts
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.Memmove
+public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.Entry
 
 /-!
 # A level of the descent (`DStep`)
@@ -107,11 +108,26 @@ theorem retOk_of {L : Nat} {lf : Leaf} (h : leafOk L lf = true) {k : Nat} {g : N
 end
 
 /-- The height left is `0`: the walk's condition. -/
-theorem hcond_eval [Kraken.Labels] {c : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
+theorem hcond_eval [Host] {c : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
     {b : Bool} (h : hcond.eval (c.envAt k g d) = b) : decide ((g 83).toNat < 1) = b := by
   have : hcond.eval (c.envAt k g d) = CmpOp.apply .ult .W64 (g 83) (BitVec.ofNat 64 1) := rfl
   rw [this, Chunk.ult64] at h
   exact h
+
+/-- A substitution whose keys `K` miss the loop's ghosts keeps them. -/
+theorem lookup_none_of {σ : List (Nat × Sym)} {K : List Nat} (hK : σ.map Prod.fst = K)
+    (hd : ∀ j ∈ loopGhosts, j ∉ K) : ∀ j ∈ loopGhosts, σ.lookup j = none := by
+  subst hK
+  intro j hj
+  have h := hd j hj
+  clear hd hj
+  induction σ with
+  | nil => rfl
+  | cons q σ ih =>
+    obtain ⟨k, v⟩ := q
+    simp only [List.map_cons, List.mem_cons, not_or] at h
+    simp only [List.lookup, beq_false_of_ne h.1]
+    exact ih h.2
 
 /-! ## The child's load -/
 
@@ -158,7 +174,7 @@ theorem dn_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11)
     rw [load_usize hb11 hu, BitVec.ofNat_toNat, BitVec.setWidth_eq, hca]
   refine walk_cases hr.1 hw hA.wf (fun lf hlf => by
       rw [(dnOk_spec (List.all_eq_true.mp hok lf hlf)).1]; trivial) hA.pc hA.m
-    fun lf hlf st' ⟨hm, -, hpc⟩ => ?_
+    fun lf hlf st' ⟨hm, _, hpc⟩ => ?_
   obtain ⟨hstop, hok0, hok11, hww, hcov0, hcov11⟩ := dnOk_spec (List.all_eq_true.mp hok lf hlf)
   rw [hstop] at hpc
   let g' := gOf (σDN i) env
@@ -171,7 +187,7 @@ theorem dn_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11)
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl <;> rfl)
   have hP : PD rt r cj w c.vals.length g' st'.data ∧ (g' 83).toNat = (g 83).toNat := by
-    refine ⟨⟨ns, c, pbase_ghosts hgl hB', ?_, ?_, hat', hc, e80.symm, ?_, rfl⟩, rfl⟩
+    refine ⟨⟨ns, c, pbase_of_ghosts hgl hB', ?_, ?_, hat', hc, e80.symm, ?_, rfl⟩, rfl⟩
     · rw [hgl 69 (by decide), hgl 70 (by decide)]; exact hl
     · rw [hgl 71 (by decide)]; exact he
     · show c.h = (g 83).toNat
@@ -224,13 +240,35 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
   have hxN := node_nb (r := r) (cj := cj) (ex := []) (g := g) (d := st.data) hn
   have hk0 : ∀ {st' : MachineState} {Sy : SState}, Match env Sy st'.data →
       Kept st.data.dmem st'.data.dmem := fun hm => hm.kept_ro hA.wf
+  -- the calls' regions past the base: the node's bytes
+  have hextD : ∀ q b m, 11 ≤ q → ((DC L).regions g)[q]? = some (b, m) → ∀ i < m,
+      InRegions (flatBlocks ns ++ []) (b + BitVec.ofNat 64 i) := by
+    intro q b m hq hb t ht
+    have hq12 : q < 12 := regions_lt (B := (DC L).toCut) hb
+    obtain rfl : q = 11 := by omega
+    have hb' : some (g 80, 368) = some (b, m) := hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
+    have hsz2 : n.size ≤ 464 := by unfold FNode.size; split <;> omega
+    exact ⟨(n.a, n.size), List.mem_append_left _ (node_mem_flat hn), by
+      rw [← hna]; exact ProverAsm.Bus.X64.BTree.inRange_off
+        (by show t < n.size; have := size_ge n; omega) (by show n.size < 2 ^ 64; omega)⟩
   refine walk_cases hr.1 hw hA.wf (fun lf hlf => retOk_of (List.all_eq_true.mp hok lf hlf)) hA.pc
     hmS fun lf hlf st' ⟨hm, hc, hpc⟩ => ?_
   have hgl : ∀ σ : List (Nat × Sym), (∀ j ∈ loopGhosts, σ.lookup j = none) →
       ∀ j ∈ loopGhosts, gOf σ env j = g j := fun σ h j hj => Coll.gOf_none (h j hj)
   rcases leafOk_cases (List.all_eq_true.mp hok lf hlf) with hI | ⟨i, hi12, hF | hN | hM | hS'⟩
   · -- a leaf's insert at its end
-    sorry
+    obtain ⟨hstop, hcnd, hL11', hedge, hww, hwr, hcov⟩ := okI_spec hI
+    rw [hstop] at hpc
+    have hh0 : n.h = 0 := by
+      have hc0 := hcond_eval (mem_of_allOf hc hcnd)
+      rw [hnh]; simpa using hc0
+    have hins : n.AtIns st.data.dmem L true true := by
+      rw [← hL]; exact atIns_of_at hnat hh0 (by omega) true true
+    exact .done _ (.inl (.inr (entry_step (A := DC L) (i := L) (len := .lit (L + 1)) hr hS hA
+      (baseOk_DC L) (rs_DC L) rfl (fun j hj => by interval_cases j <;> rfl) hB hl he
+      (fun m hmn _ => hat m hmn) hn hna (by omega) (by omega) hins hm hpc hedge hww hwr
+      (congrArg (fun k => BitVec.ofNat 64 (k + 1)) hL.symm) hcov)))
   · -- the key found at `i`
     obtain ⟨hstop, hiL, hedge, hww, hcov⟩ := okF_spec hF
     rw [hstop] at hpc
@@ -243,15 +281,20 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
     have e79 : g' 79 = BitVec.ofNat 64 i := rfl
     have hi11 : i ≤ 10 := by omega
     obtain ⟨hB', hat'⟩ := pbase_leaf hr hS hA rfl hm (.inl rfl) hww hB hat
-    have hg : ∀ j ∈ loopGhosts, g' j = g j := hgl (σF i) (by decide)
+    have hg : ∀ j ∈ loopGhosts, g' j = g j :=
+      hgl (σF i) (lookup_none_of (K := [79, 80, 85]) rfl (by decide))
     obtain ⟨hP, hlo, hvo⟩ := ploop_of hB' hl he hat'
     have hil : i < n.vals.length := by omega
+    have h79 : (g' 79).toNat = i := (congrArg BitVec.toNat e79).trans (toNat_small (by omega))
+    have hPG : PPG rt r cj w g' st'.data :=
+      ⟨ns, n, n.vals[i], Chunk.ploop_ghosts hg hP, hlo, hvo, hn, hna.trans e80.symm,
+        (congrArg (fun k => n.vals[k]?) h79).trans (List.getElem?_eq_getElem hil),
+        e85.trans (congrArg₂ (· + ·) e80.symm
+          (congrArg (fun k => BitVec.ofNat 64 (96 + 24 * k)) h79.symm))⟩
     refine .done _ (.inl (.inr ⟨g', hA.next (B := PG) hm hpc (σ := σF i) (p := 11)
       (lim := [(0, 0, fsz)]) hedge ?_ (fun q hq => ?_) nofun
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
-      ⟨ns, n, n.vals[i], Chunk.ploop_ghosts hg hP, hlo, hvo, hn, by rw [e80, hna],
-        by rw [e79, toNat_small (by omega)]; exact List.getElem?_eq_getElem hil,
-        by rw [e85, e80]⟩⟩))
+      hPG⟩))
     · refine Coll.fresh_blk hr.2 hS hA (baseOk_DC L) (B := PG) rfl (by decide)
         (fun j hj => by interval_cases j <;> rfl) hrt hxN (o := 96 + 24 * i) (n := 24)
         (by have := size_ge n; simp only; omega) (by decide) ?_ (hk0 hm)
@@ -269,7 +312,7 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
     obtain ⟨hstop, hcnd, hiL, hedge, hww, hcov⟩ := okN_spec hN
     rw [hstop] at hpc
     have hc0 := hcond_eval (mem_of_allOf hc hcnd)
-    have hh : 1 ≤ (g 83).toNat := by simpa using hc0
+    have hh : 1 ≤ (g 83).toNat := Nat.one_le_iff_ne_zero.mpr (by simpa using hc0)
     obtain ⟨hel, -⟩ := hnat.2.2.2.2.2.2 (by omega)
     have hsz : n.size = 464 := by unfold FNode.size; simp only [show n.h ≠ 0 by omega, ↓reduceIte]
     let g' := gOf σN env
@@ -287,13 +330,66 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
         nofun nofun
         (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov
           (by rwa [List.append_nil] at h))) .inr)
-        ⟨ns, n, pbase_ghosts hg hB', by rw [hg 69 (by decide), hg 70 (by decide)]; exact hl,
-          by rw [hg 71 (by decide)]; exact he, hat', hn, hna, by rw [e83]; omega,
-          by rw [hel]; omega⟩
+        ⟨ns, n, pbase_of_ghosts hg hB', hl, he, hat', hn, hna,
+          (show n.h = (g' 83).toNat + 1 by rw [e83]; omega), by rw [hel]; omega⟩
     refine Eventually.mono (dn_step hr hS (by omega) hAN) fun st2 ⟨L', g2, hA2⟩ =>
       .inr (.inl ⟨L', g2, { hA2 with p := ⟨hA2.p.1, by rw [hA2.p.2, e83]; omega⟩ }⟩)
   · -- a non-full leaf's insert at `i`: the keys' `memmove`
-    sorry
+    obtain ⟨hstop, hcnd, hiL, hL11', hokc, hww, hrdi, hrsi, hrdx, hrsp, hcov⟩ := okM_spec hM
+    rw [hstop] at hpc
+    have hh0 : n.h = 0 := by
+      have hc0 := hcond_eval (mem_of_allOf hc hcnd)
+      rw [hnh]; simpa using hc0
+    have hsz : n.size = 368 := by unfold FNode.size; simp [hh0]
+    obtain ⟨-, -, -, -, hlt, -, -⟩ := nb_block hrt hxN
+    have hlt' : (g 80).toNat + 368 < 2 ^ 64 := by rw [← hna, ← hsz]; exact hlt
+    have hx : ((n.a, n.size) : HeapBlock) ∈ flatBlocks ns ++ [] :=
+      List.mem_append_left _ (node_mem_flat hn)
+    refine Eventually.mono (memmove_call (A := DC L) (B := LM1 i) (σc := σM L i) (p := 12)
+      (P' := PLM1 rt r cj w i) hr hS hSc hmm hA (ex := flatBlocks ns ++ []) hB.1 (rs_DC L)
+      (labels_DC L) hextD hm hpc hx (o1 := 16 + 8 * i) (o2 := 8 + 8 * i)
+      (n := 8 * (n.vals.length - i)) (by omega) (by show _ ≤ n.size; omega)
+      (by show _ ≤ n.size; omega)
+      ((hm.regs .rdi _ hrdi).trans (by rw [eval_ptr hb11, hna]))
+      ((hm.regs .rsi _ hrsi).trans (by rw [eval_ptr hb11, hna]))
+      (by
+        rw [show reg st'.data .rdx = _ from hm.regs .rdx _ hrdx]
+        show (BitVec.ofNat 64 (8 * (L - i))).toNat = _
+        rw [toNat_small (i := 8 * (L - i)) (by omega), hL])
+      hrsp hww hokc
+      (fun t ht => by
+        show InLim env [(11, 16 + 8 * i, 16 + 8 * L)] (n.a + BitVec.ofNat 64 (16 + 8 * i + t))
+        rw [hna]
+        exact inLim_one_of hb11 hlt' (by omega) (by omega) (by omega))
+      (fun a ha => by
+        obtain ⟨t, -, ht, rfl⟩ := inLim_one (lo := 16 + 8 * i) (hi := 16 + 8 * L) hb11 hlt'
+          (by omega) ha
+        exact ⟨(n.a, n.size), hx, by
+          rw [← hna]; exact ProverAsm.Bus.X64.BTree.inRange_off (by show t < n.size; omega)
+            (by show n.size < 2 ^ 64; omega)⟩)
+      hcov (Nat.le_of_eq rfl) rfl rfl fun d2 hb2 hdst hoth hxk => ?_)
+      fun st2 hA2 => .inr (.inr (.inl ⟨i, _, hA2⟩))
+    have hg : ∀ j ∈ loopGhosts, gC (σM L i) [] [] env d2 j = g j := by
+      intro j hj
+      simp only [loopGhosts, blkGhosts, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hj
+      rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+        rfl | rfl | rfl | rfl <;> rfl
+    have hins : n.AtIns d2.dmem i true false :=
+      atIns_keys (atIns_ff hnat hh0 (by omega) i) (by omega) (fun t ht => hdst t ht)
+        fun t ht hno => hxk t (by show t < n.size; omega) (by omega)
+    refine ⟨ns, n, pbase_of_ghosts hg ⟨hb2, hB.2⟩,
+      (by rw [hg 69 (by decide), hg 70 (by decide)]; exact hl),
+      (by rw [hg 71 (by decide)]; exact he),
+      fun m hmn hma => (hat m hmn).congr fun b hb => ?_, hn, hna.trans rfl, by omega, hins, ?_, ?_⟩
+    · rw [List.mem_singleton] at hb
+      subst hb
+      exact hoth _ (List.mem_append_left _ (node_mem_flat hmn))
+        fun he' => hma (congrArg Prod.fst he')
+    · show (BitVec.ofNat 64 L).toNat = _
+      rw [toNat_small (i := L) (by omega), hL]
+    · show (BitVec.ofNat 64 (8 * (L - i))).toNat = _
+      rw [toNat_small (i := 8 * (L - i)) (by omega), hL]
   · -- a full leaf: `malloc(368)` for its split
     obtain ⟨hstop, hcnd, rfl, hi11, hokc, hww, hrdi, hrsp, hcov⟩ := okS_spec hS'
     rw [hstop] at hpc
@@ -301,17 +397,9 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
     have hh : (g 83).toNat = 0 := by simpa using hc0
     refine Eventually.mono (malloc_call (A := DC 11) (B := SA i) (σc := []) (j := 81) (p := 12)
       (n := 368) (P' := PSA rt r cj w i) hr hS hSc hmal hA (ex := flatBlocks ns ++ []) hB.1
-      (rs_DC 11) (labels_DC 11) ?_ hm hpc (by decide) (by decide) hrdi hrsp hww hokc hcov
+      (rs_DC 11) (labels_DC 11) hextD hm hpc (by decide) (by decide) hrdi hrsp hww hokc hcov
       (Nat.le_of_eq (show (SA i).rs.length = 12 from rfl)) rfl rfl fun d2 hb2 hag2 => ?_)
       fun st2 hA2 => .inr (.inr (.inr ⟨i, _, hA2⟩))
-    · intro q b m hq hb t ht
-      have hq12 : q < 12 := regions_lt (B := (DC 11).toCut) hb
-      obtain rfl : q = 11 := by omega
-      have hb' : some (g 80, 368) = some (b, m) := hb
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-      exact ⟨(n.a, n.size), List.mem_append_left _ (node_mem_flat hn), by
-        rw [← hna]; exact ProverAsm.Bus.X64.BTree.inRange_off (by have := size_ge n; omega)
-          (by have := hrt; omega)⟩
     · let g' := gC [] [(.rax, 81)] [] env d2
       have hg : ∀ j ∈ loopGhosts, g' j = g j := by
         intro j hj
@@ -323,8 +411,7 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
         refine ⟨?_, hB.2⟩
         rw [List.append_nil] at hb2
         exact hb2
-      refine ⟨ns, n, pbase_ghosts hg hB2, by rw [hg 69 (by decide), hg 70 (by decide)]; exact hl,
-        by rw [hg 71 (by decide)]; exact he, fun m hm => (hat m hm).congr fun b hb => ?_, hn,
+      refine ⟨ns, n, pbase_of_ghosts hg hB2, hl, he, fun m hm => (hat m hm).congr fun b hb => ?_, hn,
         hna.trans rfl, by rw [hnh]; exact (show (g 83).toNat = 0 from hh), hL, hi11⟩
       rw [List.mem_singleton] at hb
       subst hb
@@ -333,5 +420,7 @@ theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocS
 end
 
 end
+
+#guard_axioms dStep
 
 end ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins

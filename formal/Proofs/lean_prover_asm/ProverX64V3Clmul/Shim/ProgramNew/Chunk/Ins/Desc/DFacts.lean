@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Malloc
 # The descent's facts across a step
 
 `PBase` and the nodes' memory across a leaf that writes the frame alone (`pbase_leaf`) and for
-ghosts that agree on the loop's (`pbase_ghosts`); the loop's facts `PLoop` from the descent's
+ghosts that agree on the loop's (`pbase_of_ghosts`); the loop's facts `PLoop` from the descent's
 (`ploop_of`); the key's entry's address (`ent_alias`).
 -/
 
@@ -26,7 +26,7 @@ section
 variable [Kraken.Labels] {rt : Runtime} {r : Run}
 
 /-- `PBase` for ghosts that agree on the loop's. -/
-theorem pbase_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' : Nat → BitVec 64}
+theorem pbase_of_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' : Nat → BitVec 64}
     {d : MachineData} (hg : ∀ j ∈ loopGhosts, g' j = g j) (h : PBase rt r cj w ns ex g d) :
     PBase rt r cj w ns ex g' d := by
   have e : ∀ j, j ∈ loopGhosts → g' j = g j := hg

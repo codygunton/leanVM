@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Malloc
 `memmove_call`: at a leaf of a walk from a cut `A` of the blocks loop, the function holding the
 extra blocks `ex` (`BlkG`), a call of `memmove(x + o1, x + o2, n)` (`MemmoveSpec`) within a block
 `x` of `ex` returns to the cut `B`. After it, the `n` bytes at `x + o1` are those that were at
-`x + o2`, and every other byte of `ex`'s blocks is as it was.
+`x + o2`, the other blocks of `ex` are as they were, and so are `x`'s bytes outside the destination.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
@@ -29,8 +29,8 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 /-- **A call of `memmove(x + o1, x + o2, n)` from the blocks loop**, `x` a block of the extra
 blocks `ex`: from cut `A` (the base regions, then regions inside `ex`), the call at a walk's leaf
-returns to `B` (no new region); the `n` bytes at `x + o1` hold those that were at `x + o2`, the
-other bytes of `ex` are kept. -/
+returns to `B` (no new region); the `n` bytes at `x + o1` hold those that were at `x + o2`; the
+other blocks of `ex` and `x`'s bytes outside the destination are kept. -/
 theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hmm : MemmoveSpec Sc) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {cj : Nat} {ex : List HeapBlock} {g : Nat → BitVec 64} {st : MachineState}
@@ -53,8 +53,10 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
     (hP : ∀ d2 : MachineData, BlkG rt r cj ex g d2 →
       (∀ t < n, d2.dmem.get? (x.1 + BitVec.ofNat 64 (o1 + t)) =
         st.data.dmem.get? (x.1 + BitVec.ofNat 64 (o2 + t))) →
-      (∀ y ∈ ex, ∀ t < y.2, ¬InRange (x.1 + BitVec.ofNat 64 o1) n (y.1 + BitVec.ofNat 64 t) →
+      (∀ y ∈ ex, y ≠ x → ∀ t < y.2,
         d2.dmem.get? (y.1 + BitVec.ofNat 64 t) = st.data.dmem.get? (y.1 + BitVec.ofNat 64 t)) →
+      (∀ t < x.2, ¬(o1 ≤ t ∧ t < o1 + n) →
+        d2.dmem.get? (x.1 + BitVec.ofNat 64 t) = st.data.dmem.get? (x.1 + BitVec.ofNat 64 t)) →
       P' (gC σc [] [] (A.envAt r.k g st.data) d2) d2) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ r.At S B P' (gC σc [] [] (A.envAt r.k g st.data) st2.data) st2) st1 := by
@@ -163,18 +165,29 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
     · obtain ⟨t, ht, rfl⟩ := hdstB a h
       exact .inr ⟨x, hxN, ProverAsm.Bus.X64.BTree.inRange_off ht (by omega)⟩
   have hrt2 := Coll.RtIn.write hpre hrt1 hfr hkept (hdf2.trans hdfσ.symm) hRw
-  have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
-      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
-      st2.data.dmem := by
-    intro y hy t ht
-    refine hkeep y (List.mem_append_left _ hy) t ht fun hin => ?_
+  -- another held block: apart from `x`, so off the destination
+  have hap : ∀ y ∈ nb, y ≠ x → ∀ t < y.2,
+      ¬InRange (x.1 + BitVec.ofNat 64 o1) n (y.1 + BitVec.ofNat 64 t) := by
+    intro y hy hne t ht hin
     obtain ⟨u, hu, he⟩ := hdstB _ hin
-    have hyl := (how y (List.mem_append_left _ hy)).2.1
-    have hne : y ≠ x := fun he' => (List.nodup_append.mp hnd).2.2 y hy x hx he'
+    have hyl := (how y hy).2.1
     obtain ⟨-, hyW, -⟩ := hrtσ.2.1.1.2.2 y hyl
     exact not_inRange_of_apart hyW hxW
       (ProverAsm.Bus.X64.BTree.apart_of_mem hrtσ.2.1.1.2.1 hyl hxl hne) ht
       (by rw [he]; exact ProverAsm.Bus.X64.BTree.inRange_off hu (by omega))
+  have hagB : AgreeOn ((g 31, 128 * r.prog.length) ::
+      bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj) st.data.dmem
+      st2.data.dmem := fun y hy t ht =>
+    hkeep y (List.mem_append_left _ hy) t ht (hap y (List.mem_append_left _ hy)
+      (fun he' => (List.nodup_append.mp hnd).2.2 y hy x hx he') t ht)
+  -- `x`'s bytes outside the destination
+  have hxkeep : ∀ t < x.2, ¬(o1 ≤ t ∧ t < o1 + n) →
+      st2.data.dmem.get? (x.1 + BitVec.ofNat 64 t) = st.data.dmem.get? (x.1 + BitVec.ofNat 64 t) := by
+    intro t ht hno
+    refine hkeep x hxN t ht fun hin => hno ?_
+    have hxt : (x.1 + BitVec.ofNat 64 t).toNat = x.1.toNat + t := toNat_add_ofNat _ _ (by omega)
+    rw [inRange_iff (by rw [ho1]; omega), ho1, hxt] at hin
+    omega
   have hb2 : BlkG rt r cj ex g st2.data := blkG_of hb hagB hrt2
   have scratchOut : ∀ a, scratch st1.data Sc a → Out r.σ0 S r.m0 a ∨ Unm r.m0 a := by
     intro a h
@@ -189,7 +202,8 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
         obtain ⟨t, ht, rfl⟩ := Coll.off_of_inRange hnw1 h; rw [Repr.addr_add]; exact hclim t ht),
       fun a h => scratchOut a h, fun q b m hq i hi h => ?_, hkept, hsv.1⟩,
     nofun, fresh2_none hp, by rw [hal]; nofun, by rw [hbd]; nofun, fun a h => ?_,
-    hP st2.data hb2 hdst fun y hy t ht hd => hkeep y (List.mem_append_right _ hy) t ht hd⟩
+    hP st2.data hb2 hdst (fun y hy hne t ht => hkeep y (List.mem_append_right _ hy) t ht
+      (hap y (List.mem_append_right _ hy) hne t ht)) hxkeep⟩
   · -- a region's byte: off the scratch stack
     rcases Nat.lt_or_ge q 11 with hlt | hge
     · obtain ⟨-, -, -, hsc'⟩ := Err.base_byte hpre hS hA hrs hlab hlt hq hi
