@@ -107,7 +107,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **A stride without room for it**: `b7`, `b8`, `b9`, `grow_one`, `b10`, `b5`, then `insert` and
 `b6`. -/
 theorem full_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertSpec c.rt c.Si)
-    (hgrow : GrowOneSpecFor growOneLabel 8 8 c.rt c.S)
+    (hgrow : GrowOneSpecForH c.rt c.S)
     (hU : c.U < 2 ^ 24) {i : Nat} {st : MachineState} (H : Head k c i st) {σ : RtState}
     {h : GPowHdr} (cr : Carry c σ h (c.ext i) st.data) (hfull : c.len0 + i = h.cap.toNat) :
     Eventually (step1 Host.exe) (fun st' ↦ Fin c st' ∨ Head k c (i + 1) st') st := by
@@ -213,12 +213,12 @@ theorem full_step (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : Insert
     exact (hm3.regs _ _ h1).trans (by simp [Sym.eval, Env.base_ofMachine_eq])
   have erbp : reg st3.data .rbp = BitVec.ofNat 64 (c.len0 + i) := (hm3.regs _ _ hrbp3).trans e_len
   refine callS_then hpc3 (hgrow σ ⟨h.cap, h.strides⟩) (cr3.growOnePre C hr3 ha3 hdf3')
-    (fun st4 hpc4 hrsp4 hpost ↦ ?_) fun st' hs ↦ .done _ (.inl (.inr hs))
+    (fun st4 hpc4 hrsp4 ⟨hpost, hhk4⟩ ↦ ?_) fun st' hs ↦ .done _ (.inl (.inr hs))
   have hpost' := hpost
   unfold GrowOnePostFor GrownPost at hpost'
   obtain ⟨σ'', vh, hrt, -, -, -, -, -, -, -, -, -, -, hdf4⟩ := hpost'
   rw [ha3, cr3.strides_blk] at hrt
-  obtain ⟨σ', h', cr4, hcap', -, -⟩ := cr3.grow C hr3 ha3 hpost
+  obtain ⟨σ', h', cr4, hcap', -, -⟩ := cr3.grow C hr3 ha3 hpost hhk4
   have hroom' : c.len0 + i < h'.cap.toNat := by rw [hcap']; omega
   have hkeep : ∀ q, scratchRet c.m0 c.N q → (stackBelow c.m0 extendFrame).toNat ≤ q.toNat →
       st4.data.dmem.get? q = st3.data.dmem.get? q := fun q hq hq' ↦

@@ -217,7 +217,7 @@ theorem scratch_sub (C : Ctx c) (hr : rspOf d = stackBelow c.m0 extendFrame) {q 
 of twice the capacity, at least 4. -/
 theorem grow (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0 extendFrame)
     (hrdi : reg d .rdi = c.a) {d' : MachineData}
-    (hpost : GrowOnePostFor 8 8 c.rt c.S σ ⟨h.cap, h.strides⟩ d d') :
+    (hpost : GrowOnePostFor 8 8 c.rt c.S σ ⟨h.cap, h.strides⟩ d d') (hhk : HoleKept d d') :
     ∃ σ' h', Carry c σ' h' t d' ∧ h'.cap.toNat = max (2 * h.cap.toNat) 4 ∧
       h'.index = h.index ∧ h'.coarse = h.coarse := by
   unfold GrowOnePostFor GrownPost at hpost
@@ -252,7 +252,7 @@ theorem grow (C : Ctx c) (cr : Carry c σ h t d) (hr : rspOf d = stackBelow c.m0
         rw [List.mem_singleton] at hb; subst hb
         exact not_inRange_of_apart hanw hsnw has ha hq)
     (by rw [blocks_eq]; rfl) (by rw [blocks_eq]; rfl) ?_ cr.inv hlive ?_ hmv
-    (List.pairwise_singleton _ _), hcap, rfl, rfl⟩
+    (List.pairwise_singleton _ _) hhk, hcap, rfl, rfl⟩
   · refine GPowAt.regrow cr.gp hda hraw (by rw [hcap]; omega) hc' hcopy fun q h16 hq ↦
       hrt.2.2.2.1 q fun h' ↦ ?_
     have hstk : ¬ InRange (stackRegion c.m0 c.N).1 (stackRegion c.m0 c.N).2 q := fun hs ↦ by

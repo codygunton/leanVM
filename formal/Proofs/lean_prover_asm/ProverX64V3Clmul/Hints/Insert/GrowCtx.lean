@@ -130,16 +130,16 @@ blocks, none in the old slots. -/
 theorem GC.step (h : GC rt S σ hc t m0 Q bs d) {d' : MachineData} (hk : Kept d.dmem d'.dmem)
     {X : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem X)
     (hX : ∀ q, X q → WrI S m0 q ∨ InRange (aOf m0) indexBytes q ∨ InRegions bs q)
-    (hXo : ∀ q, X q → ¬ InRange hc.slots (16 * t.slots.size) q) (hdf : d'.df = false) :
-    GC rt S σ hc t m0 Q bs d' :=
+    (hXo : ∀ q, X q → ¬ InRange hc.slots (16 * t.slots.size) q) (hdf : d'.df = false)
+    (hh : HoleKept d d') : GC rt S σ hc t m0 Q bs d' :=
   ⟨h.pre, h.grow, hdf, RtI.step h.pre.1 h.run h.pre.2.2.2.2.1.2.2.2.2 h.src (fun _ hp ↦ h.wrGI hp)
-    hk hso hX, h.src, h.apart, slots_of_agree h.oldS fun q hq ↦ hso q fun hx ↦ hXo q hx hq⟩
+    hk hso hX hh, h.src, h.apart, slots_of_agree h.oldS fun q hq ↦ hso q fun hx ↦ hXo q hx hq⟩
 
 /-- The `Index` and the tracked blocks, data memory the runtime does not own. -/
 theorem GC.mine (h : GC rt S σ hc t m0 Q bs d) {p : BitVec 64}
     (hp : InRange (aOf m0) indexBytes p ∨ InRegions bs p) :
     ∃ σc, Q σc ∧ ¬ σc.own p ∧ (d.dmem.get? p).isSome := by
-  obtain ⟨σc, hQ, hF, hbl, hno⟩ := h.run
+  obtain ⟨σc, hQ, hF, hbl, hno, -⟩ := h.run
   refine ⟨σc, hQ, ?_⟩
   rcases hp with hp | ⟨b, hb, hp⟩
   · exact ⟨hno p ⟨_, List.mem_singleton_self _, hp⟩,

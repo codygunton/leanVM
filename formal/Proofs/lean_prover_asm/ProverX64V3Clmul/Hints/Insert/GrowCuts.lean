@@ -132,7 +132,7 @@ theorem GC.walk {c : Cut2} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) �
     GC rt S σ hc t m0 Q bs st'.data :=
   gc.step (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw)
     (fun _ hq ↦ (lim_mine hrs hB gc.geo h5 hl hq).1) (fun _ hq ↦ (lim_mine hrs hB gc.geo h5 hl hq).2)
-    (hm.df.trans gc.df)
+    (hm.df.trans gc.df) (holeKept_of_match hA.wf rfl hm)
 
 omit [Host] in
 /-- A byte of a range inside a tracked block. -/
@@ -152,7 +152,7 @@ theorem win_fresh {B : Cut2} {g' : Nat → BitVec 64} {d' : MachineData}
     (hw : 0 < w) (how : o + w ≤ N)
     (h5 : (B.regions g')[5]? = some (blk + BitVec.ofNat 64 o, w)) :
     Fresh2 m0 d' (OutI S σ m0 (hc.blocks t.slots.size)) B g' 5 := by
-  obtain ⟨σc, -, hF, hbl, -⟩ := gc.run
+  obtain ⟨σc, -, hF, hbl, -, -⟩ := gc.run
   obtain ⟨hlive, hmap, hnw0⟩ := hbl _ hbk
   have hnw : blk.toNat + N ≤ 2 ^ 64 := hnw0
   have G := gc.geo

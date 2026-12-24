@@ -34,11 +34,12 @@ structure At (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
   f : Frame rt σ σc (WrI S m0) (GI m0 (hc.blocks t.slots.size)) m0 d
   live : BlocksLive σc d.dmem bs
   no : NotOwned σc [(aOf m0, indexBytes)]
+  hole : HoleKept m0 d
 
 theorem GC.at {d : MachineData} (gc : GC rt S σ hc t m0 Q bs d) :
     ∃ σc, At rt S σ hc t m0 Q bs σc d := by
-  obtain ⟨σc, a, b, c, e⟩ := gc.run
-  exact ⟨σc, a, b, c, e⟩
+  obtain ⟨σc, a, b, c, e, f⟩ := gc.run
+  exact ⟨σc, a, b, c, e, f⟩
 
 /-- **The runtime's precondition at a call** of the growth. -/
 theorem gc_pre {d : MachineData} (gc : GC rt S σ hc t m0 Q bs d) (ha : At rt S σ hc t m0 Q bs σc d)
@@ -216,9 +217,10 @@ theorem gc_after {d1 d2 : MachineData} {Gc : BitVec 64 → Prop} {Q' : RtState �
     (hsrc : ∀ p, InRegions bs' p → σ.own p ∨ Unm m0 p ∨ InRegions (hc.blocks t.slots.size) p)
     (hap : Disjoint (stackRegion m0 (S + insertFrame) :: (aOf m0, indexBytes) :: bs'))
     (hsl : (hc.slots, 16 * t.slots.size) ∈ bs)
-    (hGs : ∀ q, InRange hc.slots (16 * t.slots.size) q → ¬ Gc q) :
+    (hGs : ∀ q, InRange hc.slots (16 * t.slots.size) q → ¬ Gc q) (hh : HoleKept d1 d2) :
     GC rt S σ hc t m0 Q' bs' d2 :=
-  ⟨gc.pre, gc.grow, hdf, ⟨σ', hQ, Frame.after_call ha.f hr gc.pre.1.1.1 hpost hG, hbl, hno⟩, hsrc,
+  ⟨gc.pre, gc.grow, hdf, ⟨σ', hQ, Frame.after_call ha.f hr gc.pre.1.1.1 hpost hG, hbl, hno,
+    ha.hole.trans hh⟩, hsrc,
     hap, slots_of_agree gc.oldS fun q hq ↦ post_keeps hpost (mapped_at (ha.live _ hsl).2.1 hq)
       (not_own_of_live ha.f.2.2.1 (ha.live _ hsl).1 hq)
       (fun hs ↦ (gc.stk_apart (callee_scratch hr gc.pre.1.1.1 gc.pre.1.1.2.1 hs).2).2 ⟨_, hsl, hq⟩)

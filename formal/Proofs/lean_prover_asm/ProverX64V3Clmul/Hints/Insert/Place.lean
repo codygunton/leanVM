@@ -130,9 +130,9 @@ theorem Ctx.home_lt (h : Ctx rt S σ m0 old Q hc tc g d) : hhOf tc m0 < tc.slots
 theorem Ctx.run_step (hctx : Ctx rt S σ m0 old Q hc tc g d) (hgot : GotApart (aOf m0) indexBytes)
     {d' : MachineData} (hk : Kept d.dmem d'.dmem) {X : BitVec 64 → Prop}
     (hso : SameOutside d.dmem d'.dmem X)
-    (hX : ∀ q, X q → InRange (aOf m0) indexBytes q ∨ InRegions (hc.blocks tc.slots.size) q) :
-    RtI rt S σ m0 old Q (hc.blocks tc.slots.size) d' := by
-  obtain ⟨σc, hQ, hF, hbl, hno⟩ := hctx.run
+    (hX : ∀ q, X q → InRange (aOf m0) indexBytes q ∨ InRegions (hc.blocks tc.slots.size) q)
+    (hh : HoleKept d d') : RtI rt S σ m0 old Q (hc.blocks tc.slots.size) d' := by
+  obtain ⟨σc, hQ, hF, hbl, hno, hhk⟩ := hctx.run
   have hla : LiveApart σc d.dmem := hF.2.2.1
   have hgs : GotSlots σc d.dmem := hF.2.2.2.2.2
   -- A byte of the blocks: the runtime's at the entry, unmapped or old; not the runtime's now.
@@ -157,7 +157,7 @@ theorem Ctx.run_step (hctx : Ctx rt S σ m0 old Q hc tc g d) (hgot : GotApart (a
       · exact hgot l hl i hi hq
       · exact (hblk _ hq).2.2 l hl i hi rfl
   exact ⟨σc, hQ, hF', fun b hb ↦ ⟨(hbl b hb).1, fun i hi ↦ hk _ ((hbl b hb).2.1 i hi),
-    (hbl b hb).2.2⟩, hno⟩
+    (hbl b hb).2.2⟩, hno, hhk.trans hh⟩
 
 /-- **The store and the return**: from a state `d` of the probe (`Ctx`, the table `t0` in memory,
 `tc` or `tc` with the tag bit), memory changed only at the length, at the slot `p` the probe found
@@ -176,7 +176,7 @@ theorem done_store (hctx : Ctx rt S σ m0 old Q hc tc g d) (hgot : GotApart (aOf
     (htag : st'.data.dmem.get? (hc.tags + BitVec.ofNat 64 (hhOf tc m0)) =
       some ((tagged tc (xOf m0)).tags[hhOf tc m0]!))
     (hexit : st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Saved m0 st'.data ∧
-      st'.data.df = false) :
+      st'.data.df = false) (hh : HoleKept d st'.data) :
     DoneI rt S σ m0 old Q hc tc st' := by
   obtain ⟨hA, hS, hT, hAS, hAT, hST⟩ := hctx.geo
   have hhn : hhOf tc m0 < tc.slots.size := hctx.home_lt
@@ -185,7 +185,7 @@ theorem done_store (hctx : Ctx rt S σ m0 old Q hc tc g d) (hgot : GotApart (aOf
     IndexAt.store hd hs0 htag0 hts hp hpn hhn hA hS hT hAS hAT hST
       (fun q h1 h2 h3 ↦ hso q fun h ↦ h.elim h1 fun h ↦ h.elim h2 h3) hlen hslot htag
   refine .inr ⟨hexit.1, hexit.2.1, hexit.2.2.1, hexit.2.2.2, hidx,
-    hctx.run_step hgot hk hso fun q hq ↦ ?_⟩
+    hctx.run_step hgot hk hso (fun q hq ↦ ?_) hh⟩
   rcases hq with hq | hq | hq
   · exact .inl (inRange_sub (o := 48) (N := 8) (by decide) hq)
   · refine .inr ⟨_, List.mem_cons_self .., ?_⟩
@@ -360,7 +360,7 @@ theorem pC_fresh (hctx : Ctx rt S σ m0 old Q hc tc g d) {d' : MachineData}
   have hb : hc.slots.toNat + 16 * i + 16 ≤ 2 ^ 64 := by omega
   have hbn : (hc.slots + BitVec.ofNat 64 (16 * i)).toNat = hc.slots.toNat + 16 * i :=
     toNat_off (by omega)
-  obtain ⟨σc, -, -, hbl, -⟩ := hctx.run
+  obtain ⟨σc, -, -, hbl, -, -⟩ := hctx.run
   have hmap : Mapped d.dmem hc.slots (16 * tc.slots.size) := (hbl _ (List.mem_cons_self ..)).2.1
   refine fresh2_new (p := 2) rfl (by decide) (by rw [← h25]; rfl)
     ((hmap.of_kept hk).shift (by omega)) (by unfold NoWrap; omega) (fun r2 b2 n2 hne hr2 _ ↦ ?_)
@@ -603,7 +603,8 @@ theorem stepT (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {st : M
       (by have := hctx.wf.load; omega) hF.x hctx.k
     refine .done _ (.inl (done_store hctx hgot hidx rfl (fun _ _ ↦ rfl) hvac.symm hhn
       (hm.kept_ro hA.wf) (hso.mono fun q ⟨pr, hpr, b, sz, hb, hlo, hhi⟩ ↦ ?_) hlen hslot
-      (tag_store hA hm (by rw [wT_S2_mem]; decide)) ⟨h1, h2, h3, hm.df.trans hctx.df⟩))
+      (tag_store hA hm (by rw [wT_S2_mem]; decide)) ⟨h1, h2, h3, hm.df.trans hctx.df⟩
+      (holeKept_of_match hA.wf rfl hm)))
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hpr
     rcases hpr with rfl | rfl | rfl <;> dsimp only at hb hlo hhi
     · rw [hr1, Option.some.injEq, Prod.mk.injEq] at hb
@@ -638,7 +639,8 @@ theorem stepT (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {st : M
     have hctx' : Ctx rt S σ m0 old Q hc tc (gOf σTP (tC.envAt k g st.data)) st'.data :=
       hctx.next rfl rfl (hm.df.trans hctx.df) (hctx.run_step hgot hk
         (X := fun q ↦ q = hc.tags + BitVec.ofNat 64 (hhOf tc m0))
-        (fun q hq ↦ hso q fun h ↦ hq (htagIn q h)) fun q hq ↦ .inr (hq ▸ htagB))
+        (fun q hq ↦ hso q fun h ↦ hq (htagIn q h)) (fun q hq ↦ .inr (hq ▸ htagB))
+        (holeKept_of_match hA.wf rfl hm))
     have h26 : gOf σTP (tC.envAt k g st.data) 26 =
         BitVec.ofNat 64 ((hhOf tc m0 + 0) % tc.slots.size) := by rw [hh0]; exact hF.home
     have h25 : gOf σTP (tC.envAt k g st.data) 25 =
@@ -731,7 +733,7 @@ theorem stepP (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {j D : 
       IndexAt.of_agree hidx fun q _ ↦ hso q (hnil q)
     have hctx' : Ctx rt S σ m0 old Q hc tc (gOf σPP E) st'.data :=
       hctx.next rfl rfl (hm.df.trans hctx.df) (hctx.run_step hgot hk (X := InLim E [])
-        (fun q hq ↦ hso q hq) fun q hq ↦ absurd hq (hnil q))
+        (fun q hq ↦ hso q hq) (fun q hq ↦ absurd hq (hnil q)) (holeKept_of_match hA.wf rfl hm))
     have h26' : gOf σPP E 26 = BitVec.ofNat 64 ((hhOf tc m0 + (j + 1)) % tc.slots.size) := hnext
     have h25 : gOf σPP E 25 =
         hc.slots + BitVec.ofNat 64 (16 * ((hhOf tc m0 + (j + 1 + 1)) % tc.slots.size)) := by
@@ -809,7 +811,7 @@ theorem stepP (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {j D : 
     refine .done _ (.inl (done_store hctx hgot hidx (tagged_slots tc (xOf m0))
       (fun i hi ↦ tagged_get? tc (xOf m0) hi) hvac.symm hi1n (hm.kept_ro hA.wf)
       (hso.mono fun q h ↦ (hin q h).elim .inl fun h ↦ .inr (.inl h)) hlen hslot htag
-      ⟨h1, h2, h3, hm.df.trans hctx.df⟩))
+      ⟨h1, h2, h3, hm.df.trans hctx.df⟩ (holeKept_of_match hA.wf rfl hm)))
 
 /-- **The probe's loop** from slot `j < D`: the return with the key placed, or a stop. -/
 theorem loopP (hp : Placed code k) (hgot : GotApart (aOf m0) indexBytes) {D : Nat} :
