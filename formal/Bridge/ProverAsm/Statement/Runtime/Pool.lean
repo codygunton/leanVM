@@ -1038,52 +1038,68 @@ def TopoReady [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop 
 /-- **`KEYS` and `hashmap_random_keys` at `TOPOLOGY`'s setup**, for the calling thread, whose block of
 thread-local storage is at `tb`, with `S` bytes of stack and the runtime at `σ`. On one of its paths the
 setup's `default_topology` runs `parallel::topology::perf_cores`, which builds a `HashSet` with a
-`RandomState`: it takes the thread's `RandomState` `KEYS` (24 bytes at `keysCell tb`: `__tls_get_addr` on
-`KEYS`' `tls_index`, plus its `@DTPOFF`, as `TlsAccessSpec` binds it), and if its state byte (at `16`) is
-not `1` calls `hashmap_random_keys`, stores the second key at `8` and the state byte `1`; on both branches
-it then adds `1` to the first key at `0`. So:
+`RandomState`: it takes the thread's `RandomState` `KEYS` (24 bytes at `keysCell tb`, the address the
+thread-local access gives: `__tls_get_addr` on `KEYS`' `tls_index` returns the calling thread's block, `tb`
+when the thread's accesses meet `TlsAccesses rt S (fun d ↦ tb + tlsOff d)` as `Contracts` states them for the
+dispatcher, plus `KEYS`' `@DTPOFF`), and if its state byte (at `16`) is not `1` calls
+`hashmap_random_keys`, stores the second key at `8` and the state byte `1`; on both branches it then adds
+`1` to the first key at `0`. So:
 - `KEYS` data memory that does not wrap around, off the stack and the return address, none of the
-  runtime's, apart from `TOPOLOGY` and from each region `hashmap_random_keys` reads or writes
-  (`hrkRegions`);
-- either `KEYS` drawn (its state byte `1`: the fast path, no call of `hashmap_random_keys`), or that
-  function's entry facts (`HrkStatics`, `RandomInit`) at the setup's entry, which hold at the inner call:
-  the stack clauses cover the setup's whole `S` bytes, the inner frames among them. -/
+  runtime's, apart from `TOPOLOGY`, from the setup's `Once` vtable slot (the closure `Once::call` reads) and
+  from each region `hashmap_random_keys` reads or writes (`hrkRegions`);
+- either `KEYS` drawn (its state byte `1`: no call of `hashmap_random_keys`), or that function's entry
+  facts (`HrkStatics`, `RandomInit`) at the setup's entry, which hold at the inner call: the stack clauses
+  cover the setup's whole `S` bytes, the inner frames among them. -/
 def TopoKeys [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   Mapped m.dmem (keysCell tb) keysBytes ∧ NoWrap (keysCell tb) keysBytes ∧
     (∀ p, InRange (keysCell tb) keysBytes p → ¬ scratchRet m S p ∧ ¬ σ.own p ∧
-      ¬ InRange (addrOf topologyLabel) 24 p ∧ ∀ r ∈ hrkRegions, ¬ InRange r.1 r.2 p) ∧
+      ¬ InRange (addrOf topologyLabel) 24 p ∧ ¬ InRange (addrOf topoOnceVtableLabel + 32#64) 8 p ∧
+      ∀ r ∈ hrkRegions, ¬ InRange r.1 r.2 p) ∧
     (WordAt m.dmem (keysCell tb + 16#64) 1 1 ∨ (HrkStatics S σ m ∧ RandomInit S σ m))
 
-/-- **What `TOPOLOGY`'s setup may write** besides the runtime's memory and the stack: `TOPOLOGY`'s 24
-bytes, the calling thread's `KEYS` (at `keysCell tb`) and what `hashmap_random_keys` writes
-(`hrkWrites`). -/
-def TopoWrites [Kraken.Labels] (tb : BitVec 64) (p : BitVec 64) : Prop :=
-  InRange (addrOf topologyLabel) 24 p ∨ InRange (keysCell tb) keysBytes p ∨
-    ∃ r ∈ hrkWrites, InRange r.1 r.2 p
+/-- **What `TOPOLOGY`'s setup may write**, from its entry `m`, besides the runtime's memory and the stack,
+by path: `TOPOLOGY`'s 24 bytes; unless `TOPOLOGY` is complete at `m` (its `Once` word `0`: `Once::call`
+returns at once and the setup writes nothing more), the first key of the calling thread's `KEYS` (8 bytes at
+`keysCell tb`); and unless `KEYS` is also drawn at `m` (state byte `1`), all of `KEYS` and what
+`hashmap_random_keys` writes (`hrkWrites`). -/
+def TopoWrites [Kraken.Labels] (tb : BitVec 64) (m : MachineData) (p : BitVec 64) : Prop :=
+  InRange (addrOf topologyLabel) 24 p ∨
+    (¬ WordAt m.dmem (addrOf topologyLabel + 16#64) 4 0 ∧
+      (InRange (keysCell tb) 8 p ∨
+        (¬ WordAt m.dmem (keysCell tb + 16#64) 1 1 ∧
+          (InRange (keysCell tb) keysBytes p ∨ ∃ r ∈ hrkWrites, InRange r.1 r.2 p))))
 
-/-- **`TOPOLOGY`'s setup**, on the thread whose block of thread-local storage is at `tb` (the
-dispatcher's, as every contract of `Contracts` takes it: a setup on another thread is outside the
-sequential view): called with `TOPOLOGY` data memory that does not wrap around, off the scratch stack and
-the return address and apart from the runtime's GOT slots and from `hrkRegions`, fresh or complete
-(`TopoReady`), the direction flag clear and RSP `8` modulo `16` (System V; the setup calls `Once::call`,
-whose contract asks both), and, unless `TOPOLOGY` is complete (the fast path, which runs no setup code past
-the `Once` word), `KEYS` and `hashmap_random_keys` ready (`TopoKeys`), it reads the C library, the files
-and the environment (all in the runtime's memory) and either returns or stops at an allocation failure
-(`AtAllocFailure`) or at one of `hashmap_random_keys`' own two sites (`AtHrkStop`), which the setup reaches
-through `Once::call`'s closure (a stop inside the closure is the run's stop). On a return: memory changed
-only in `TopoWrites`, the runtime's memory and the scratch stack (`RtPost`), a static it does not take
-(`NoGift`), leaving the hole alone (`HoleKept`), the direction flag clear, `hashmap_random_keys`' statics
-still valid if they were (`RandomStatics`); then `num_threads()` is some `T` with `1 ≤ T < 2 ^ 32`
+/-- **`TOPOLOGY`'s setup**, on the thread whose block of thread-local storage is at `tb` (`TopoKeys`: the
+base the calling thread's thread-local accesses give; `Contracts` states it for the dispatcher, and a setup on
+another thread, a worker after the pool exists, is outside the sequential view): called with `TOPOLOGY`
+data memory that does not wrap around, off the scratch stack and the return address and apart from the
+runtime's GOT slots and from `hrkRegions`, fresh or complete (`TopoReady`), the direction flag clear and RSP
+`8` modulo `16` (System V; the setup calls `Once::call`, whose contract asks both), and, unless `TOPOLOGY`
+is complete (the fast path, which runs no setup code past the `Once` word), `KEYS` and
+`hashmap_random_keys` ready (`TopoKeys`), it reads the C library, the files and the environment (all in the
+runtime's memory) and either returns or stops in one of:
+- an allocation failure (`AtAllocFailure`): `perf_cores`' and its callees' `Vec`, `String` and hash-set
+  growths (`raw_vec::handle_error` with the layout's alignment in RDI, `handle_alloc_error`), reached inside
+  the `Once` closure that `Once::call` runs: the machine stops there, so the setup's run (and the pool's
+  setup's around it, `PoolInitSpec`, whose `AtEnvStop` contains both kinds) stops;
+- `hashmap_random_keys`' own two sites (`AtHrkStop`, under `HashmapRandomKeysSpec`).
+On a return: memory changed only in `TopoWrites tb m` (by path), the runtime's memory and the scratch stack
+(`RtPost`), a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`), the direction flag
+clear, `hashmap_random_keys`' statics still valid if they were (`RandomStatics`; its read-only words are
+outside `TopoWrites` and kept by the frame); then `num_threads()` is some `T` with `1 ≤ T < 2 ^ 32`
 (`TopologyAt`, whose docstring says what `default_topology` computes on each path; `T < 2 ^ 32` is
 environmental only on `available_parallelism`'s `sysconf` fallback). These facts about `TOPOLOGY` are
 hypotheses: it is the program's `.bss`, not the runtime's memory, so the runtime's invariant cannot state
 them.
 
-ASSUMED, not traced in the pinned code (held draft): the setup reaches no other stop, in particular
-`perf_cores`' `panic_fmt` (`.LBB584_627`), its `slice_index_fail` (`.LBB584_635`), a `handle_error` with
-RDI zero (a capacity overflow), and the stops of its callees (`read_to_string`, `File::open_c`, the cgroup
-quota readers); `hashmap_random_keys`' own assumptions (A1)-(A3) (`HashmapRandomKeysSpec`) on the inner
-call; and the setup's frames, `hashmap_random_keys`' included, within `S`. -/
+ASSUMED, not traced in the pinned code (held draft):
+- EXCLUDED STOPS: no other stop is reached: `perf_cores`' `panic_fmt` (`.LBB584_627`) and
+  `slice_index_fail` (`.LBB584_635`), a `handle_error` with RDI zero (a capacity overflow), and the stops
+  of its callees (`read_to_string`, `File::open_c`, the cgroup quota readers, `available_parallelism`);
+- PROGRESS: each C library call the setup makes (`sched_getaffinity`, `sysconf`, `open`, `read`, `close`,
+  the allocator's) returns, and the retry loops of `read_to_string` and of `hashmap_random_keys`
+  ((A1)-(A3), `HashmapRandomKeysSpec`) end;
+- the setup's frames, `hashmap_random_keys`' included, within `S`. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, SpecOrStopIn (fun st ↦ AtAllocFailure st ∨ AtHrkStop st) (Kraken.label! topologyInitLabel)
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (addrOf topologyLabel) 24 ∧
@@ -1091,7 +1107,7 @@ def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
       (∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m S p ∧ ∀ r ∈ hrkRegions, ¬ InRange r.1 r.2 p) ∧
       GotApart (addrOf topologyLabel) 24 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ TopoReady S σ m ∧
       ((∃ T, TopologyAt T m.dmem) ∨ TopoKeys S σ tb m))
-    (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (TopoWrites tb) m m' ∧
+    (fun m m' ↦ ∃ σ' T, RtPost rt S σ σ' (TopoWrites tb m) m m' ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ TopologyAt T m'.dmem ∧ HoleKept m m' ∧ m'.df = false ∧
       (RandomStatics m.dmem → RandomStatics m'.dmem))
 
