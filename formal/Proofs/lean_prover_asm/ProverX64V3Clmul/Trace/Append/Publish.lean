@@ -1251,7 +1251,8 @@ theorem pub_spec {k kw : Nat} (hp : Placed pubSeg k) (hpw : Placed wakeSeg kw) {
     {d0 : DataMem} (hy : PHyp rt S Sw Sd F it cell T w0 σ d0)
     (hpool : 2 ≤ T → ∃ p wp, PPool S F it cell p wp T σ d0) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : PStart k F it n C dp d0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ p wp, PCall k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦
+      (∃ p wp, PPool S F it cell p wp T σ d0 ∧ PCall k Sd rt σ F it cell n C dp p wp T w0 Sw d0 st') ∨
       PInline F it n C dp T d0 st') st := by
   refine Eventually.bind (pub_head hp hy h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
@@ -1272,7 +1273,7 @@ theorem pub_spec {k kw : Nat} (hp : Placed pubSeg k) (hpw : Placed wakeSeg kw) {
       ⟨fun i hi ↦ hpa.2.2.2.2.1 _ ((PoolAt.bytes hpp.pre.pool).1 i hi), (PoolAt.bytes hpp.pre.pool).2⟩
     refine Eventually.bind (wake0 hpw h2 hc hpm ⟨hgotW, hgot.2.1⟩) fun st3 h3 ↦ ?_
     refine Eventually.bind (wake_loop hpw hc hwake _ 0 rfl st3 h3) fun st4 h4 ↦ ?_
-    exact Eventually.mono (pub_call hp hy hpp hpa h2.2.2.2.2.2.1 h4) fun st5 h5 ↦ .inl ⟨p, wp, h5⟩
+    exact Eventually.mono (pub_call hp hy hpp hpa h2.2.2.2.2.2.1 h4) fun st5 h5 ↦ .inl ⟨p, wp, hpp, h5⟩
   · exact .done _ (.inr h1)
 
 end
@@ -1335,7 +1336,8 @@ theorem set_publish {k kp kw : Nat} (hps : Placed setTab.seg k) (hpp : Placed pu
     (he : PubEntry S Sw Sd X.F X.tls cell T w0 X.σ0 K m0.dmem) (hn : WordAt X.d0 (slot X.F 72) 8 n)
     (hwake : FutexWakeSpec Sw) {p : BitVec 64} {st : MachineState} (h : CDone k rt S m0 K X p st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ hc cp, CState rt S m0 K X σ hc cp p (chunksOf X.E) st.data.dmem ∧
-      ((∃ p' wp, PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
+      ((∃ p' wp, PPool S X.F X.tls cell p' wp T σ st.data.dmem ∧
+          PCall kp Sd rt σ X.F X.tls cell n (chunksOf X.E) p p' wp T w0 Sw st.data.dmem st') ∨
         PInline X.F X.tls n (chunksOf X.E) p T st.data.dmem st')) st := by
   obtain ⟨hpc, σ, hc, cp, hcs, hrsp, hdf, hrax, hr13, -, hr12, -⟩ := h
   obtain ⟨hy', hpool⟩ := he.phyp hy hcs.ast.rs
@@ -1351,13 +1353,78 @@ end
 section
 variable [Host]
 
+omit [Host] in
+/-- The pool's counter is a byte of the `Pool`. -/
+theorem ctr_inPool {p q : BitVec 64} (hnw : NoWrap p poolBytes)
+    (hq : InRange (p + BitVec.ofNat 64 poolCounter) 8 q) : InRange p poolBytes q := by
+  unfold NoWrap at hnw
+  have e : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + poolCounter :=
+    toNat_add_ofNat _ _ (by unfold poolBytes at hnw; unfold poolCounter; omega)
+  rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; unfold poolBytes at hnw; unfold poolCounter; omega),
+    e] at hq
+  rw [ProverX64V3Clmul.Runtime.inRange_iff hnw]
+  unfold poolBytes poolCounter at *
+  omega
+
+/-- **The counter facts at `drain`'s call, from the publication** (the producer of `append_site_env`'s
+`CounterOwed`): `drain`'s call (`PCall`) has the counter `0` in the `Pool` at `p`, a live block of the
+publication's pool (`PPool`: none of the runtime's, data memory, apart from `WORKER_ID`), kept to the call.
+The rest are the PRIMITIVE facts the publication's caller owes (one ledger row, OUTER CALLER GAP): the
+`Pool` apart from the job's bytes (`hpJ`: the environment, the source rows and offsets, the destination
+rows) and from the workers' scratch lines (`hpL`), and the tasks' buffer of `32·n` bytes not wrapping
+(`htasks`). The thread count's bound is `drain`'s (`TopologyAt` in `DrainPre`: `T < 2 ^ 32`). -/
+theorem set_counterOwed {kp Sd S : Nat} {rt : Runtime} {σ : RtState} {F it cell : BitVec 64} {n C : Nat}
+    {dp p wp : BitVec 64} {T w0 Sw : Nat} {d0 : DataMem} {L : AppendLayout}
+    {lines : Nat → BitVec 64 × Nat} {st : MachineState}
+    (h : PCall kp Sd rt σ F it cell n C dp p wp T w0 Sw d0 st) (hpp : PPool S F it cell p wp T σ d0)
+    (hc : Consecutive L.pos L.len)
+    (hpJ : ∀ q, InRange p poolBytes q → ¬ L.J .srow q)
+    (hpL : ∀ i < T, ∀ q, InRange p poolBytes q → ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q)
+    (htasks : NoWrap L.tp (32 * L.n)) :
+    DrainCounter.CounterOwed T L.n cell σ lines (L.J .srow) (appendW .srow L.chunkPtr L.pos L.len L.n)
+      (AppendInv .srow L) st.data := by
+  obtain ⟨-, -, -, hrdi, hpre, -, -, -, hkept, -⟩ := h
+  have hnw : NoWrap p poolBytes := hrdi ▸ hpre.2.2.2.1
+  have hP : ∀ q, InRange (reg st.data .rdi + BitVec.ofNat 64 poolCounter) 8 q → InRange p poolBytes q :=
+    fun q hq ↦ ctr_inPool hnw (hrdi ▸ hq)
+  refine ⟨⟨fun q hq ↦ ?_, fun d d' hi hk hs ↦ ?_⟩, Nat.zero_le _, ?_⟩
+  · have hq' := hP q hq
+    have hm : PoolMem p wp T d0 q := .inl hq'
+    refine ⟨hpJ q hq', ?_, fun i hi e ↦ hpp.pre.cellApart i hi (e ▸ hm), fun c _ hw ↦ hpJ q hq' ?_⟩
+    · rintro (ho | hn | ⟨i, hi, hl⟩)
+      · exact hpp.pre.own q hm ho
+      · have e : p + BitVec.ofNat 64 (q - p).toNat = q := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        have hmp := hkept _ ((PoolAt.bytes hpp.pre.pool).1 _ hq')
+        rw [e, Option.isNone_iff_eq_none.mp hn] at hmp
+        cases hmp
+      · exact hpL i hi q hq' hl
+    · -- a claim writes rows `pos 0` to `pos n`, the job's bytes
+      obtain ⟨t, -, -, -, e, he1, -, hen, hr⟩ := hw
+      exact .inr ⟨e, Nat.le_trans (hc.pos_zero_le t) he1, hen, hr⟩
+  · -- the invariant reads only what the trampoline reads, off the counter
+    exact ⟨hi.env.of_agree hi.srcFit hi.offsFit fun q hq ↦ hs q fun hct ↦ hpJ q (hP q hct) (.inl hq),
+      fun i h0 hi' j hj ↦ hk _ (hi.mapped i h0 hi' j hj),
+      fun t ht j hj ↦ hk _ (hi.srcMapped t ht j hj), hi.srcFit, hi.offsFit, hi.fits, hi.apart⟩
+  · -- `32·n ≤ 2 ^ 64` and `T < 2 ^ 32`
+    obtain ⟨_, _, _, _, _, _, _, hT32⟩ := hpre.2.2.1
+    have hn : 32 * L.n ≤ 2 ^ 64 := by unfold NoWrap at htasks; omega
+    have hTb : (T + 1) * claimBatchMax ≤ 2 ^ 32 * 4096 := Nat.mul_le_mul_right _ hT32
+    have hPQ : 32 * (2 ^ 32 * 4096) < 31 * 2 ^ 64 := by decide
+    show L.n + (T + 1) * claimBatchMax < 2 ^ 64
+    generalize (2 : Nat) ^ 64 = P at hn hPQ ⊢
+    generalize (2 : Nat) ^ 32 * 4096 = Q at hTb hPQ
+    omega
+
 /-- **`drain`'s call for the `SET` job** (`append_site_env`): under the pool's contract and the
 trampoline's, from `drain`'s call (`PCall`) with the job's layout `L` (its environment at `F + 96`,
 its `n` tasks) and its invariant in memory, the machine returns to directive 68 with the table's
-rows written (`AppendPost`), or stops. -/
+rows written (`AppendPost`), or stops. The counter facts come from the publication's pool
+(`set_counterOwed`), with the primitive separations `hpJ`, `hpL` and the task bound `htasks` owed by the
+caller. -/
 theorem set_drain {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64}
     (hd : DrainSpecRaceFree rt Sd cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat} {F it : BitVec 64} {n C : Nat} {dp p wp : BitVec 64} {T w0 Sw : Nat}
+    {lines : Nat → BitVec 64 × Nat} {F it : BitVec 64} {n C : Nat} {dp p wp : BitVec 64} {T w0 Sw S : Nat}
     {d0 : DataMem} {L : AppendLayout} (hc : Consecutive L.pos L.len)
     (hr : RowsApart .srow L.chunkPtr (L.pos L.n) cell)
     (hjob : JobSpec rt Sd T tbs off (appendJob .srow L.data setVt L.n) cell (AppendInv .srow L) (L.J .srow)
@@ -1366,13 +1433,18 @@ theorem set_drain {kp : Nat} {rt : Runtime} {Sd off : Nat} {cell : BitVec 64}
     (h : PCall kp Sd rt σ F it cell n C dp p wp T w0 Sw d0 st) (hinv : AppendInv .srow L st.data.dmem)
     (htls : TlsScratch σ T tbs off lines st.data.dmem)
     (hoff : ∀ q, L.J .srow q ∨ scratchRet st.data (Sd + drainFrame) q → OffRt σ T tbs off lines q)
-    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J .srow q) :
+    (hJ : ∀ q, scratchRet st.data (Sd + drainFrame) q → ¬ L.J .srow q)
+    (hpp : PPool S F it cell p wp T σ d0)
+    (hpJ : ∀ q, InRange p poolBytes q → ¬ L.J .srow q)
+    (hpL : ∀ i < T, ∀ q, InRange p poolBytes q → ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q)
+    (htasks : NoWrap L.tp (32 * L.n)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (kp + 68) ∧ reg st'.data .rsp = F ∧
       AppendPost .srow L.chunkPtr L.bytes L.pos L.n Sd σ T lines st.data st'.data) ∨ AtStop st') st := by
+  have hctr := set_counterOwed (lines := lines) h hpp hc hpJ hpL htasks
   obtain ⟨hpc, hret, hrsp, -, hpre, hrt, -⟩ := h
   rw [← hL, ← hLn] at hpre
   have hs := append_site_env hd (σ := σ) (lines := lines) (w0 := w0) hc hr hjob st.data
-    ⟨hpre, hinv, hrt, htls, hoff, hJ⟩
+    ⟨hpre, hinv, hrt, htls, hoff, hJ, hctr⟩
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
