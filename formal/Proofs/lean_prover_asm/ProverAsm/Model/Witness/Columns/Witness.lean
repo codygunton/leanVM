@@ -35,7 +35,8 @@ theorem rowsOf_sizes (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryI
       (rowsOf memIdx img logSize steps).bc.size = 2 ^ logSize := by
   unfold rowsOf
   rw [← Array.foldl_toList]
-  suffices ∀ (l : List Step) (acc : Rows), (l.foldl (stepRows memIdx img) acc).mem.size = acc.mem.size ∧
+  suffices ∀ (l : List Step) (acc : Rows),
+      (l.foldl (stepRows memIdx img) acc).mem.size = acc.mem.size ∧
       (l.foldl (stepRows memIdx img) acc).bc.size = acc.bc.size by
     obtain ⟨h1, h2⟩ := this steps.toList _
     exact ⟨h1.trans (Array.size_replicate ..), h2.trans (Array.size_replicate ..)⟩
@@ -82,14 +83,16 @@ theorem logBytecode_eq {prog : LeanIsaProgram} {κ : Nat} {rows : List Nat} {L :
   rfl
 
 /-- **The witness build gives `witness?`'s columns and stack**: for the prover's data `W` of an
-execution, at `W`'s layout, with every table's column of `W`'s rows that has a window (`fill`, the tables'
-fill, `FillsTables`) and the run's data agreeing with the rows, `build` succeeds at every chunk size, its columns are
-`W.cols` and `W.stack` is its committed words zero-padded, `W.layout.stackLanes` whole lanes of
-`2^(stackLog - 6)` words. -/
-theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {W : Witness}
-    (h : witness? prog input t = some W) :
+execution, whose steps are `steps` and whose rows are their rows `acc`, at `W`'s layout, with
+every table's column of `acc` that has a window (`fill`, the tables' fill, `FillsTables`) and the
+run's data agreeing with `acc`, `build` succeeds at every chunk size, its columns are `W.cols`,
+`W.stack` is its committed words zero-padded, and those are the layout's lanes. -/
+theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
+    {W : Witness} (h : witness? prog input t = some W) :
     ∃ steps : Array Step,
+      runSteps (powIndex t.logMemorySize) (powIndex prog.logSize) prog t = some steps ∧
       let acc := rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps
+      W.rows = acc.tabs.toList.map (·.size) ∧
       ∀ (r : Run), RunAgrees t.memory acc r → ∀ (fill : Nat → Nat → Array K),
         FillsTables acc W.layout.tableLogHeights fill →
         ∀ chunk, 0 < chunk →
@@ -104,7 +107,7 @@ theorem build_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Executi
   simp only [hrs] at h
   split_ifs at h
   obtain ⟨L, hL, rfl⟩ := Option.map_eq_some_iff.mp h
-  refine ⟨steps, fun r hr fill hfill chunk hchunk ↦ ?_⟩
+  refine ⟨steps, rfl, rfl, fun r hr fill hfill chunk hchunk ↦ ?_⟩
   obtain ⟨hmem, hbc⟩ := rowsOf_sizes (powIndex t.logMemorySize) t.memory prog.logSize steps
   have hbc' : (rowsOf (powIndex t.logMemorySize) t.memory prog.logSize steps).bc.size =
       2 ^ L.logBytecode := by rw [logBytecode_eq hL]; exact hbc
