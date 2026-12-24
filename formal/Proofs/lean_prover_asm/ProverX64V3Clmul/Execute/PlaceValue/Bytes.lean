@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Model.Keccak.Sponge.Bytes
 public import ProverAsm.Runtime.Bytes
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `place_value`'s bytes

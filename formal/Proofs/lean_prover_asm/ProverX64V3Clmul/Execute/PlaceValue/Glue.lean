@@ -35,6 +35,20 @@ public section
 
 theorem baseRs_len : baseRs.length = 12 := rfl
 
+/-- An edge's leaf writes within its ranges. -/
+theorem edgeOk2_within {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SState}
+    {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p S lim = true) : writesWithin S lim = true := by
+  simp only [edgeOk2, Bool.and_eq_true] at h
+  exact h.1.1.2
+
+/-- A call leaf writes within its ranges. -/
+theorem callOk2_within {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+    {resM : List (Nat × Nat × Nat)} {A B : Cut2} {p : Nat} {S : SState}
+    {lim clim cp : List (Nat × Nat × Nat)} (h : callOk2 σ res resM A B p S lim clim cp = true) :
+    writesWithin S lim = true := by
+  simp only [callOk2, Bool.and_eq_true] at h
+  exact h.1.1.1.1.2
+
 section
 variable [Kraken.Labels]
 
@@ -188,10 +202,13 @@ theorem RtNow.leaf {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     (hs : ∀ q ∈ lim, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
       q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i)) : RtNow c σ' bl d' := by
   refine hrt.keep (hm.sameOutside_within hA.wf hW) (hm.kept_ro hA.wf)
-    fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
-  obtain ⟨hle, hsafe⟩ := hs q hq b sz hb
-  obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
-  exact hsafe i hi
+    (fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_) fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
+  · obtain ⟨hle, hsafe⟩ := hs q hq b sz hb
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+    exact hsafe i hi
+  · obtain ⟨hle, -⟩ := hs q hq b sz hb
+    obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
+    exact hA.wf.mapped _ b sz hb i hi
 
 /-- The writable regions' bytes are safe: the frame, the result, a block. -/
 theorem writes_safe (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
@@ -243,6 +260,124 @@ theorem regsOk_base (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : 
   by_cases hr : r < 12
   · exact .inl (base_clean he hrs hlab hA hr hb)
   · exact .inr (hmore r (by omega) b n hb)
+
+/-- The frame's range of a leaf (`lim0`) is in a region whose bytes are safe. -/
+theorem frame_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
+    (hrs : B.rs = baseRs ++ more) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz (Out c) H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
+    {d : MachineData} (hrt : RtNow c σ' bl d) :
+    ∀ q ∈ lim0, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
+      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
+  simp only [lim0, List.mem_singleton] at hq
+  subst hq
+  have h0 := hb
+  rw [region0 hrs hA, Option.some.injEq, Prod.mk.injEq] at h0
+  obtain ⟨-, rfl⟩ := h0
+  exact ⟨by simp [fsz], writes_safe he hrs hA hrt (.inl rfl) hb⟩
+
+/-- A base region is not empty. -/
+theorem base_pos {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {g : Nat → BitVec 64} {d : MachineData} {r : Nat} (hr : r < 12) {b : BitVec 64} {n : Nat}
+    (h : (B.envAt k g d).regions[r]? = some (b, n)) : 0 < n := by
+  have hpos : ∀ r < 12, 0 < ((baseRs[r]?).map (·.2)).getD 0 := by decide
+  rw [region_base hrs hr] at h
+  cases hp : baseRs[r]? with
+  | none => rw [hp] at h; cases h
+  | some p =>
+    rw [hp] at h
+    cases h
+    have := hpos r hr
+    rw [hp] at this
+    exact this
+
+/-- A cut whose regions are the base regions has no region from `12` on. -/
+theorem lt12 {B : Cut2} (hrs : B.rs = baseRs ++ []) {g : Nat → BitVec 64} {d : MachineData}
+    {r : Nat} {b : BitVec 64} {n : Nat} (h : (B.envAt k g d).regions[r]? = some (b, n)) : r < 12 := by
+  refine Classical.byContradiction fun hr => ?_
+  change (B.regions g)[r]? = _ at h
+  rw [Cut.regions_get, hrs, List.append_nil, List.getElem?_eq_none (by rw [baseRs_len]; omega)] at h
+  cases h
+
+/-- **The frame's range of a leaf is in the frame.** -/
+theorem inLim_frame {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz (Out c) H B P g st)
+    {a : BitVec 64} (h : InLim (B.envAt k g st.data) lim0 a) : InRange c.base (fsz + 8) a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  simp only [lim0, List.mem_singleton] at hq
+  subst hq
+  rw [region0 hrs hA, Option.some.injEq, Prod.mk.injEq] at hb
+  obtain ⟨rfl, rfl⟩ := hb
+  have hnw := hA.wf.noWrap 0 _ _ (region0 hrs hA)
+  rw [inRange_iff hnw]
+  simp only [fsz] at h1 h2 ⊢
+  omega
+
+/-- **A clean range apart from the frame keeps its bytes** across a cut whose dirty range is the
+frame's and a leaf from it that writes the frame. -/
+theorem clean_kept (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
+    (hrs : B.rs = baseRs ++ more) (hdirty : B.dirty = lim0)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz (Out c) noH B P g st) {S : SState} {d' : MachineData}
+    (hm : Match (B.envAt k g st.data) S d') (hW : writesWithin S lim0 = true) {b : BitVec 64}
+    {n : Nat} (hc : Clean c b n) (hfr : Apart c.base (fsz + 8) b n) {i : Nat} (hi : i < n) :
+    d'.dmem.get? (b + BitVec.ofNat 64 i) = c.m0.dmem.get? (b + BitVec.ofNat 64 i) := by
+  have hs := hA.frame.trans (hm.sameOutside_within hA.wf hW)
+  have hnf : ¬InRange c.base (fsz + 8) (b + BitVec.ofNat 64 i) :=
+    Apart.not_inRange (Apart.symm' hfr) hc.1 he.frame_clean.1 hi
+  refine hs _ fun h => ?_
+  rcases h with (h | h | h | h) | h
+  · rw [hdirty] at h
+    exact hnf (inLim_frame hrs hA h)
+  · exact h
+  · exact hc.2.2 i hi h
+  · have := hc.2.1 i hi
+    unfold Unm at h
+    rw [Option.isNone_iff_eq_none.mp h] at this
+    exact absurd this (by decide)
+  · exact hnf (inLim_frame hrs hA h)
+
+omit [Host] in
+/-- Two cuts over the base regions agree on them where their ghosts do. -/
+theorem regions_base_eq {B B' : Cut2} {more more' : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    (hrs' : B'.rs = baseRs ++ more') {g g' : Nat → BitVec 64} (hg : ∀ j, g' j = g j) {r : Nat}
+    (hr : r < 12) : (B'.regions g')[r]? = (B.regions g)[r]? := by
+  rw [Cut.regions_get, Cut.regions_get, hrs, hrs',
+    List.getElem?_append_left (by rw [baseRs_len]; omega),
+    List.getElem?_append_left (by rw [baseRs_len]; omega)]
+  simp only [hg]
+
+/-- A heapish byte is not written by a leaf's frame range. -/
+theorem not_inLim_frame (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
+    (hrs : B.rs = baseRs ++ more) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz (Out c) H B P g st) {a : BitVec 64} (hh : Heapish c a) :
+    ¬InLim (B.envAt k g st.data) lim0 a := fun h => by
+  have hin := inLim_frame hrs hA h
+  have hnw := he.frame_clean.1
+  unfold NoWrap at hnw
+  rw [inRange_iff hnw] at hin
+  obtain ⟨j, hj, rfl⟩ := addr_of_range hin.1 hin.2
+  exact heapish_not_clean hh he.frame_clean hj rfl
+
+omit [Host] in
+/-- A byte of a leaf's range `q` inside its region, which does not wrap, is in the region. -/
+theorem inRange_of_lim [Kraken.Labels] {E : Env} {q : Nat × Nat × Nat} {b : BitVec 64} {n : Nat}
+    {a : BitVec 64} (hb : E.regions[q.1]? = some (b, n)) (hle : q.2.2 ≤ n) (hnw : NoWrap b n)
+    (h : ∃ b' sz, E.regions[q.1]? = some (b', sz) ∧ b'.toNat + q.2.1 ≤ a.toNat ∧
+      a.toNat < b'.toNat + q.2.2) : InRange b n a := by
+  obtain ⟨b', sz, hb', h1, h2⟩ := h
+  rw [hb] at hb'
+  cases hb'
+  unfold NoWrap at hnw
+  rw [inRange_iff hnw]
+  omega
+
+/-- Region 6 of a cut: `.LCPI195_0`, at ghost 21. -/
+theorem base6 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {g : Nat → BitVec 64} {d : MachineData} : (B.envAt k g d).base 6 = g 21 := by
+  rw [Env.base_eq (n := 32) (by rw [region_base hrs (by decide)]; rfl)]
 
 /-- **A clean range's bytes at a cut are the entry's**: it lies apart from the cut's dirty ranges,
 which are in the frame, the result and the blocks `bl`. -/

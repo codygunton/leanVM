@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.PlaceValue.WalkSet
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
-public import ProverAsm.Runtime.Ranges
+public import ProverAsm.Runtime.WriteSafe
 
 /-!
 # `place_value` (x86-64): the call and its entry facts
@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (NotOwned InRegions Region)
 open ProverX64V3Clmul.Execute.SegWalk (LimbsAt OutOk ReadOk placeValueReads
   placeValueTables)
-open ProverAsm.Statement.Keccak (TablesAt)
+open ProverAsm.Statement (TablesAt)
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
@@ -101,6 +101,7 @@ structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVe
   own : ∀ p, σ'.own p → Heapish c p
   live : σ'.live = blocks ++ c.σ.live
   handed : ∀ b ∈ blocks, Handed c.T c.σ σ' (fun _ ↦ False) c.m0 d b.1 b.2
+  hole : HoleKept c.m0 d
 
 end
 
@@ -381,12 +382,14 @@ variable [Kraken.Labels] {c : Call}
 slot's. -/
 theorem RtNow.keep {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : RtNow c σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
-    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a) : RtNow c σ' bl d' := by
-  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand⟩ := h
+    (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a)
+    (hRm : ∀ a, R a → (d.dmem.get? a).isSome) : RtNow c σ' bl d' := by
+  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand, hhole⟩ := h
   refine ⟨⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
     ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hlive,
-    fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩⟩
+    fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩,
+    hhole.trans (HoleKept.of_sameOutside hs hRm)⟩
   rw [← (hg1 l hl).1.2]
   unfold wordOf
   congr 1
@@ -421,11 +424,21 @@ theorem RtNow.heapish_in {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Mac
   obtain ⟨i, hi, rfl⟩ := addr_of_range h.1 h.2
   exact hrt.heapish hq i hi
 
+/-- A byte in a range of a function's block is safe. -/
+theorem RtNow.safe_in {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
+    (hrt : RtNow c σ' bl d) {q : BitVec 64 × Nat} (hq : q ∈ bl) {a : BitVec 64}
+    (h : InRange q.1 q.2 a) : Safe σ' a := by
+  have hnw := (hrt.handed q hq).2.1
+  unfold NoWrap at hnw
+  rw [inRange_iff hnw] at h
+  obtain ⟨i, hi, rfl⟩ := addr_of_range h.1 h.2
+  exact hrt.safe hq hi
+
 /-- **The runtime after no new block**: the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : Kept c.m0.dmem d1.dmem)
     {S : Nat} {G : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a)
-    (hpost : RtPost c.rt S σ' σ'' G d1 d2) (hlive : σ''.live = σ'.live) :
+    (hpost : RtPost c.rt S σ' σ'' G d1 d2) (hlive : σ''.live = σ'.live) (hhk : HoleKept d1 d2) :
     RtNow c σ'' bl d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → Heapish c q := fun q hq => by
@@ -433,7 +446,8 @@ theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     · exact hrt.own q h
     · exact .inr (unm_of_kept hk h)
     · exact hG q h
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live], fun b hb => ?_⟩
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live], fun b hb => ?_,
+    hrt.hole.trans hhk⟩
   obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
   refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
   have hbl : b ∈ σ''.live := by rw [hlive, hrt.live]; exact List.mem_append_left _ hb
@@ -445,7 +459,8 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1)
     (hk : Kept c.m0.dmem d1.dmem) (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2)
     {p : BitVec 64} {n : Nat} (hH : Handed c.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
-    (hlive : σ''.live = (p, n) :: σ'.live) : RtNow c σ'' ((p, n) :: bl) d2 := by
+    (hlive : σ''.live = (p, n) :: σ'.live) (hhk : HoleKept d1 d2) :
+    RtNow c σ'' ((p, n) :: bl) d2 := by
   have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → Heapish c q := fun q hq => by
     rcases hpost.2.2.2.2.1 q hq with h | h | h
@@ -453,7 +468,7 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
     · exact .inr (unm_of_kept hk h)
     · exact h.elim
   refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live]; rfl,
-    fun b hb => ?_⟩
+    fun b hb => ?_, hrt.hole.trans hhk⟩
   simp only [List.mem_cons] at hb
   rcases hb with rfl | hb
   · refine ⟨hH.1, hH.2.1, fun i hi => ?_⟩
@@ -473,11 +488,12 @@ theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
 /-- **The runtime after `free`** of the function's block `q`. -/
 theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} {S : Nat} (hrt : RtNow c σ' (q :: bl) d1) (hk : Kept c.m0.dmem d1.dmem)
-    (hpost : RtPost c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q) :
-    RtNow c σ'' bl d2 := by
+    (hpost : RtPost c.rt S σ' σ'' (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
+    (hhk : HoleKept d1 d2) : RtNow c σ'' bl d2 := by
   have hl : σ''.live = bl ++ c.σ.live := by
     rw [hlive, hrt.live, List.cons_append, List.erase_cons_head]
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_⟩
+  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp => ?_, hl, fun b hb => ?_,
+    hrt.hole.trans hhk⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h
     · exact .inr (unm_of_kept hk h)

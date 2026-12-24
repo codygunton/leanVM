@@ -26,8 +26,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (VecHdr VecHdrAt NotOwned LiveSwap)
 open ProverX64V3Clmul.Execute.SegWalk (placedBytes LimbsAt)
 open ProverX64V3Clmul.Hints (HandedAll)
-open ProverAsm.Model.Execute (placeValue placeFillsOf)
+open ProverAsm.Model.Execute (placeValue placeFillsOf byteMask)
 open LeanVM LeanVM.Parameters LeanVM.Semantics
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 
 @[expose] public section
 
@@ -41,16 +42,16 @@ def limbsOf (prior : List (K × K)) : List UInt64 := prior.flatMap fun (a, b) �
 limbs `L`. -/
 def fillsV (c n : Nat) (L : Nat → UInt64) : Vector UInt64 4 :=
   #v[if 8 ≤ 2 * c then L (2 * c / 8 - 1) else 0,
-    if 2 * c % 8 = 0 then 0 else L (2 * c / 8) &&& UInt64.ofNat (maskN 0 (2 * c % 8)),
+    if 2 * c % 8 = 0 then 0 else L (2 * c / 8) &&& byteMask 0 (2 * c % 8),
     if (2 * c + 20) % 8 = 0 then 0
-    else L ((2 * c + 20) / 8) &&& UInt64.ofNat (maskN ((2 * c + 20) % 8) 8),
+    else L ((2 * c + 20) / 8) &&& byteMask ((2 * c + 20) % 8) 8,
     if 2 * c + 20 ≤ 8 * (2 * n - 1) then L (2 * n - 1) else 0]
 
 theorem fillsV_get (c n : Nat) (L : Nat → UInt64) :
     (fillsV c n L)[0] = (if 8 ≤ 2 * c then L (2 * c / 8 - 1) else 0) ∧
-    (fillsV c n L)[1] = (if 2 * c % 8 = 0 then 0 else L (2 * c / 8) &&& UInt64.ofNat (maskN 0 (2 * c % 8))) ∧
+    (fillsV c n L)[1] = (if 2 * c % 8 = 0 then 0 else L (2 * c / 8) &&& byteMask 0 (2 * c % 8)) ∧
     (fillsV c n L)[2] = (if (2 * c + 20) % 8 = 0 then 0
-      else L ((2 * c + 20) / 8) &&& UInt64.ofNat (maskN ((2 * c + 20) % 8) 8)) ∧
+      else L ((2 * c + 20) / 8) &&& byteMask ((2 * c + 20) % 8) 8) ∧
     (fillsV c n L)[3] = (if 2 * c + 20 ≤ 8 * (2 * n - 1) then L (2 * n - 1) else 0) :=
   ⟨rfl, rfl, rfl, rfl⟩
 
@@ -70,11 +71,12 @@ def Post [Kraken.Labels] (c : Call) (m' : MachineData) : Prop :=
     LimbsAt m'.dmem hv.ptr ws ∧
     (∀ i (hi : i < 4), WordAt m'.dmem (reg c.m0 .rdi + BitVec.ofNat 64 (24 + 8 * i)) 8
       (placeFillsOf c.prior (2 * c.cc.val))[i].toNat) ∧
-    LiveSwap c.σ σ' [] (hv.block 16) ∧ HandedAll c.T c.σ σ' c.m0 m' (hv.block 16)
+    LiveSwap c.σ σ' [] (hv.block 16) ∧ HandedAll c.T c.σ σ' c.m0 m' (hv.block 16) ∧
+    HoleKept c.m0 m'
 
-/-- The return `PlaceValueSpec` asks for, or a stop. -/
+/-- The return `PlaceValueSpec` asks for, or an allocation failure. -/
 def Q [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Post c st.data) ∨ AtStop st
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Post c st.data) ∨ AtAllocFailure st
 
 /-- At the entry: the entry's state. -/
 def Pe (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
@@ -175,24 +177,21 @@ theorem limbsOf_getD (prior : List (K × K)) {j : Nat} (hj : j < prior.length) :
 /-- **Byte `8 k + t` of `priorBytes`**: byte `t` of limb `k`. -/
 theorem priorBytes_limb (prior : List (K × K)) {k t : Nat} (hk : k < 2 * prior.length) (ht : t < 8) :
     (priorBytes prior)[8 * k + t]? = some (Sym.byteOf ((limbsOf prior).getD k 0).toBitVec t) := by
-  have hj : k / 2 < prior.length := by omega
-  have h := priorBytes_getElem? prior hj (t := 8 * (k % 2) + t) (by omega)
-  rw [show 16 * (k / 2) + (8 * (k % 2) + t) = 8 * k + t by omega] at h
+  obtain ⟨j, o, ho, rfl⟩ : ∃ j o, o < 2 ∧ k = 2 * j + o := ⟨k / 2, k % 2, by omega, by omega⟩
+  have hj : j < prior.length := by omega
+  have h := priorBytes_getElem? prior hj (t := 8 * o + t) (by omega)
+  rw [show 16 * j + (8 * o + t) = 8 * (2 * j + o) + t by omega] at h
   rw [h]
   obtain ⟨h0, h1⟩ := limbsOf_getD prior hj
-  rcases Nat.mod_two_eq_zero_or_one k with hk2 | hk2
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega)), show k = 2 * (k / 2) by omega, h0,
-      show 2 * (k / 2) / 2 = k / 2 by omega]
-    congr 2
-    omega
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), show k = 2 * (k / 2) + 1 by omega, h1,
-      show (2 * (k / 2) + 1) / 2 = k / 2 by omega]
-    congr 2
-    omega
+  obtain rfl | rfl : o = 0 ∨ o = 1 := by omega
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.add_zero, h0,
+      show 8 * 0 + t = t by omega]
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), h1, show 8 * 1 + t - 8 = t by omega]
 
 section
 variable [Kraken.Labels]
 
+omit [Kraken.Labels] in
 /-- **The executor's load** of the 8 bytes whose bytes are `x`'s. -/
 theorem load_of_bytes {env : Env} {r o : Nat} {x : BitVec 64}
     (h : ∀ t < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (o + t)) = some (Sym.byteOf x t)) :
@@ -209,6 +208,7 @@ theorem load_of_bytes {env : Env} {r o : Nat} {x : BitVec 64}
   have := x.isLt
   omega
 
+omit [Kraken.Labels] in
 /-- **A limb of the copy**: where region `r` holds `prior`'s bytes, its word `k` is limb `k`. -/
 theorem load_limb {c : Call} {env : Env} {r : Nat}
     (h : ∀ i < c.blk, env.mem0.get? (env.base r + BitVec.ofNat 64 i) = (priorBytes c.prior)[i]?)
@@ -225,6 +225,7 @@ end
 theorem placeFillsOf_eq (prior : List (K × K)) (c : Fin 8) (h : prior.length = nOf c.val) :
     placeFillsOf prior (2 * c.val) = fillsV c.val (nOf c.val) fun k ↦ (limbsOf prior).getD k 0 := by
   obtain ⟨c, hc⟩ := c
+  dsimp only at h ⊢
   rcases prior with _ | ⟨⟨a0, b0⟩, _ | ⟨⟨a1, b1⟩, _ | ⟨⟨a2, b2⟩, _ | ⟨p3, rest⟩⟩⟩⟩ <;>
     simp only [List.length_cons, List.length_nil] at h <;>
     interval_cases c <;> first | rfl | (simp only [nOf] at h; omega)
@@ -232,10 +233,21 @@ theorem placeFillsOf_eq (prior : List (K × K)) (c : Fin 8) (h : prior.length = 
 section
 variable [Kraken.Labels]
 
+omit [Kraken.Labels] in
 theorem toBitVec_and_ofNat (x : UInt64) (m : Nat) :
     (x &&& UInt64.ofNat m).toBitVec = BitVec.ofNat 64 m &&& x.toBitVec := by
   rw [UInt64.toBitVec_and, BitVec.and_comm]
   rfl
+
+omit [Kraken.Labels] in
+/-- `byteMask lo hi` is the mask of the bytes `[lo, hi)` (`maskN`). -/
+theorem byteMask_eq : ∀ lo < 9, ∀ hi < 9, lo ≤ hi → byteMask lo hi = UInt64.ofNat (maskN lo hi) := by
+  decide
+
+omit [Kraken.Labels] in
+theorem and_byteMask (x : UInt64) {lo hi : Nat} (hlo : lo ≤ hi) (hhi : hi ≤ 8) :
+    (x &&& byteMask lo hi).toBitVec = BitVec.ofNat 64 (maskN lo hi) &&& x.toBitVec := by
+  rw [byteMask_eq lo (by omega) hi (by omega) hlo, toBitVec_and_ofNat]
 
 /-- **The fills' ghosts' values**: where region 12 holds `prior`'s bytes, the terms of `fillσ` are
 `placeFillsOf`'s fills. -/
@@ -247,7 +259,8 @@ theorem fills_eval {c : Call} {env : Env}
   have hF : c.F = fillsV c.cc.val c.n fun k ↦ (limbsOf c.prior).getD k 0 :=
     placeFillsOf_eq c.prior c.cc hl
   have hc := c.cc.isLt
-  have hn : c.n = (2 * c.cc.val + 35) / 16 := rfl
+  have hn : nOf c.cc.val = (2 * c.cc.val + 35) / 16 := rfl
+  have hn' : c.n = nOf c.cc.val := rfl
   have ld : ∀ k < 2 * c.n, env.load 12 (8 * k) 8 = ((limbsOf c.prior).getD k 0).toBitVec :=
     fun k hk ↦ load_limb h hl hk
   obtain ⟨e0, e1, e2, e3⟩ := fillsV_get c.cc.val c.n fun k ↦ (limbsOf c.prior).getD k 0
@@ -265,14 +278,14 @@ theorem fills_eval {c : Call} {env : Env}
       rfl
     · simp only [h8, ↓reduceIte]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [ld _ (by omega), toBitVec_and_ofNat]
+      rw [ld _ (by omega), and_byteMask _ (by omega) (by omega)]
   · simp only [partA]
     by_cases h8 : (2 * c.cc.val + 20) % 8 = 0
     · simp only [h8, ↓reduceIte]
       rfl
     · simp only [h8, ↓reduceIte]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [ld _ (by omega), toBitVec_and_ofNat]
+      rw [ld _ (by omega), and_byteMask _ (by omega) (by omega)]
   · simp only [fillA]
     by_cases h8 : 2 * c.cc.val + 20 ≤ 8 * (2 * c.n - 1)
     · simp only [h8, ↓reduceIte]
@@ -281,6 +294,38 @@ theorem fills_eval {c : Call} {env : Env}
       rfl
 
 end
+
+end
+
+/-! ## The steps' common facts -/
+
+public section
+
+section
+variable [Kraken.Labels]
+
+/-- The runtime at the entry. -/
+theorem Entry.rtNow {c : Call} (he : Entry c) : RtNow c c.σ [] c.m0 :=
+  ⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, fun _ h => .inl h, rfl, (fun _ h => nomatch h),
+    HoleKept.refl _⟩
+
+/-- A pointer tested against null (`nz`). -/
+theorem cond_nz {E : Env} {j : Nat} {b : Bool} (h : (nz j).eval E = b) :
+    E.vars j = 0 ↔ b = true := by
+  simp only [nz, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+    BitVec.and_self] at h
+  subst h
+  simp only [beq_iff_eq]
+  exact ⟨fun h => by rw [h]; rfl, fun h => by simpa using h⟩
+
+end
+
+variable [Host]
+
+/-- **A call of `handle_error`**: an allocation failure. -/
+theorem handle_alloc {E : Env} {k : Nat} {st' : MachineState} {i : Nat}
+    (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) : AtAllocFailure st' :=
+  ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩
 
 end
 
