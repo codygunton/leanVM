@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.WalkFast
 public import ProverAsm.Heavy
+public meta import ProverAsm.Layout.X64.Build.WalkFast
 public meta import ProverAsm.Layout.X64.Build.S2BCuts
 
 /-!
