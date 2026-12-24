@@ -355,7 +355,7 @@ theorem drain_pre (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w s
             rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.ofNat_toNat, BitVec.setWidth_eq,
               BitVec.add_comm, BitVec.sub_add_cancel]
           refine h.vtPool (vtableCall + (q - (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall)).toNat)
-            (by unfold vtableCall; omega) ?_
+            (by unfold vtableCall at hj ⊢; omega) ?_
           rw [← e]
           refine .inl ?_
           have e2 : (p + BitVec.ofNat 64 poolCounter).toNat = p.toNat + poolCounter :=
