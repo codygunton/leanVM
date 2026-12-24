@@ -166,7 +166,7 @@ theorem entry_at (hx : Ok x) :
     simp only [Nat.zero_add, gotLabs, List.getElem_map]
     have hl := syms_mem (List.getElem_mem hj)
     rw [byteOf_eq]
-    exact ProverAsm.Witness.X64.Tramp.WordAt.byte (hx.rtAt.2.2.1 _ hl).1 (by simpa using hi)
+    exact ProverAsm.Runtime.WordAt.byte (hx.rtAt.2.2.1 _ hl).1 (by simpa using hi)
   · simp only [List.mem_singleton] at hw
     subst hw
     have hb : (entry.envAt k (g0 x) x.m0).base 2 = x.slot := by

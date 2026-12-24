@@ -74,7 +74,7 @@ theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d 
   have hi8 : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
   have e := (List.getElem?_eq_getElem hi).symm.trans
     (ProverAsm.Witness.X64.Tramp.Round.wordBytes_getElem? n.toUInt64 hi8)
-  rw [ProverAsm.Witness.X64.Tramp.WordAt.byte h hi8, e,
+  rw [ProverAsm.Runtime.WordAt.byte h hi8, e,
     ProverAsm.Witness.X64.Tramp.Run.byteOf_eq]
   congr 2
   exact (congrArg (· / 256 ^ i) (Nat.mod_eq_of_lt hlt)).symm
@@ -105,7 +105,7 @@ theorem post_of (hx : Ok x) {m' : MachineData} {buf : BitVec 64}
     ⟨x.len, usizeAt_of_wordAt hcap, usizeAt_of_wordAt hptr, by
       rw [hlenW]; exact usizeAt_of_wordAt hlen, hlenW.le, hlen63, hbuf0, hal⟩,
     usizeAt_of_wordAt hcap, ⟨⟨hbM, hbW, fun i hi ↦ ?_⟩, hmem, fun h0 ↦ ?_⟩, ?_,
-    fun _ h ↦ Option.noConfusion h⟩
+    fun _ h ↦ by cases h⟩
   · rcases h with h | h | h | h
     · exact .inr (.inl h)
     · exact .inl h
