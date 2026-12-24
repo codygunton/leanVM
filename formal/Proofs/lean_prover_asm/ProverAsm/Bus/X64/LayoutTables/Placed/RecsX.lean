@@ -330,7 +330,8 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2))
     {X : MachineData → Prop}
     (hX : ∀ s (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s →
-      GAt r d2.dmem (rspOf m0 - BitVec.ofNat 64 F) s → X d2) :
+      (∀ q ∈ r.recs, Same st1.data.dmem d2.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
+        (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => (HMal rt σ0 m0 F Q r (padF g') j sz g' d ∧ X d)) g' st2) st1 := by
@@ -365,8 +366,8 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hb
       exact absurd hb.2.2.2 (by simp)
-  have hat2 : GAt r st2.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s :=
-    hat.move (hag.mono fun x hx => List.mem_append_right _ hx) fun q hq i hi => hpost.2.2.2.1 _ fun h => by
+  have hrs : ∀ q ∈ r.recs, Same st1.data.dmem st2.data.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
+      (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2 := fun q hq i hi => hpost.2.2.2.1 _ fun h => by
       have hj' : q.1 + i < F + 8 := by have := hrec2 q hq; omega
       have ha : off ((rspOf m0 - BitVec.ofNat 64 F)) q.1 + BitVec.ofNat 64 i = (rspOf m0 - BitVec.ofNat 64 F) + BitVec.ofNat 64 (q.1 + i) := by
         rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -379,12 +380,14 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
       · have := hk0 _ hfb.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
+  have hat2 : GAt r st2.data.dmem ((rspOf m0 - BitVec.ofNat 64 F)) s :=
+    hat.move (hag.mono fun x hx => List.mem_append_right _ hx) hrs
   obtain ⟨hce, hfr, hal', hbd', hcov⟩ := held_after hC hSr hBl hBal hA hstd hk1 hrsp1 hrt hpost
     (L := pad ++ s.blocks r) hnb (hbl s hat)
     (X := fun _ => False) (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h) (clim := []) (fun a h => h.elim) hcv
     (hbd st2.data)
   refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd', hcov, ?_⟩
-  refine ⟨?_, hX s _ hat hat2⟩
+  refine ⟨?_, hX s _ hat hrs (hag.mono fun x hx => List.mem_append_right _ hx)⟩
   show HMal rt σ0 m0 F Q r (padF _) j sz _ st2.data
   unfold HMal
   rw [hj st2.data, hpad st2.data]
@@ -428,7 +431,8 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
     (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n))
     {X : MachineData → Prop}
     (hX : ∀ s (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s →
-      GAt r d2.dmem (rspOf m0 - BitVec.ofNat 64 F) s → X d2) :
+      (∀ q ∈ r.recs, Same st1.data.dmem d2.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
+        (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r (padF g') g' d ∧ X d) g' st2) st1 := by
@@ -492,8 +496,8 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
     · exact hother h ⟨x, hx, hxa⟩
     · rw [Option.isNone_iff_eq_none.mp h] at hxb
       exact absurd hxb.2.2.2 (by simp)
-  have hat2 : GAt r st2.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s :=
-    hat.move (hag.mono fun x hx => List.mem_append_right _ hx) fun q hq i hi => hpost.2.2.2.1 _ fun h => by
+  have hrs : ∀ q ∈ r.recs, Same st1.data.dmem st2.data.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
+      (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2 := fun q hq i hi => hpost.2.2.2.1 _ fun h => by
       have hj' : q.1 + i < F + 8 := by have := hrec2 q hq; omega
       have ha : off (rspOf m0 - BitVec.ofNat 64 F) q.1 + BitVec.ofNat 64 i =
           rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 (q.1 + i) := by
@@ -509,6 +513,8 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
       · have := hk0 _ hfb.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
+  have hat2 : GAt r st2.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s :=
+    hat.move (hag.mono fun x hx => List.mem_append_right _ hx) hrs
   have hb' : (A.envAt k g st.data).regions[rb]? = some (b, n) := hrb
   have hGc : ∀ a, InRange b n a → InLim (A.envAt k g st.data) [(rb, 0, n)] a := fun a h => by
     have hin : b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n := (inRange_iff hnbB.2.1).mp h
@@ -517,7 +523,7 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
     (L := pad ++ s.blocks r) hnb (hbl s hat) (X := fun _ => False) (fun _ h => h.elim)
     (fun _ _ _ _ _ _ h => h) (fun a h => .inl (hGc a h)) hcv (hbd st2.data)
   refine ⟨hce, (fun c hc => by cases hc), hfr, hal', hbd', hcov, ?_⟩
-  refine ⟨?_, hX s _ hat hat2⟩
+  refine ⟨?_, hX s _ hat hrs (hag.mono fun x hx => List.mem_append_right _ hx)⟩
   show Held rt σ0 m0 F Q r (padF _) _ st2.data
   rw [hpadF st2.data]
   refine ⟨hdf2, hQ st2.data, fun x hx => hpk x (List.mem_of_mem_erase hx), σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩

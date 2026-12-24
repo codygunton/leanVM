@@ -167,7 +167,9 @@ theorem RecOK.heights {d : DataMem} {a : BitVec 64} (hr : RecOK d a) {f : FormRs
     | some n, hf => exact heights_of_occupied hf (hr.elim fun _ ⟨_, h1, h2⟩ => occ_transfer h1 hf h2) hl
     | none, hf =>
       obtain ⟨f0, n0, h0, ho0⟩ := hr
-      have hl0 : f0.terms = [] := List.length_eq_zero_iff.mp (usize_eq h0.2.2.2.1 hf.2.1)
+      have hl0 : f0.terms = [] := by
+        obtain ⟨-, -, -, h16, -, -⟩ := h0
+        exact List.length_eq_zero_iff.mp (usize_eq h16 hf.2.1)
       exact fun i hi => by
         obtain ⟨x, hx, hle⟩ := height0_of_empty h0 ho0 hl0 i hi
         exact ⟨x, hx, by omega⟩
