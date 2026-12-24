@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Prove
+public import ProverAsm.Heavy
 
 /-!
 # Allocation failures are stops
@@ -31,5 +32,8 @@ theorem SpecOrAlloc.orStop [Host] {entry : Int64} {P : MachineData → Prop}
   fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right atStop_of_atAllocFailure
 
 end
+
+#guard_axioms atStop_of_atAllocFailure
+#guard_axioms SpecOrAlloc.orStop
 
 end ProverAsm.Statement
