@@ -181,7 +181,7 @@ theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack S
   obtain ⟨htc, htx, hto⟩ := hts clmulRodata (List.mem_cons_self ..)
   have htab : Statement.TablesAt st1.data Sr clmulRodata :=
     tablesAt_below htc hS0 (by omega) hrsp fun t ht i hi => by
-      obtain ⟨hby, ⟨hmap, hnw, hap⟩, -⟩ := htc t ht
+      obtain ⟨-, hmap, hnw, hap⟩ := htc t ht
       refine mine_leaf hC hA (std0_dirty hc) hm1 (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
         (mine_of_region hC hmap ⟨hnw, hap⟩ (hto t ht) (fun j hj hx => ?_) hi)
       obtain ⟨r, hr, hin⟩ := hx
