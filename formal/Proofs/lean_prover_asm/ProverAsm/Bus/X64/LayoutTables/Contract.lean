@@ -129,6 +129,18 @@ def FormAt (d : DataMem) (a : BitVec 64) (f : FormRs) : Option Node → Prop
   | some n => ∃ h, UsizeAt d a n.addr.toNat ∧ UsizeAt d (off a 8) h ∧ UsizeAt d (off a 16) f.terms.length ∧
       NodeAt d h none n ∧ n.entries = f.terms
 
+/-- A subtree whose every node has at least five keys, as every node below a `BTreeMap`'s root has (`MIN_LEN`:
+an insertion splits a full node of eleven keys and the key going in into halves of five and six keys). -/
+inductive Node.Full : Node → Prop
+  | mk (a : BitVec 64) (keys : List (Buf × List Nat × E)) (edges : List Node) :
+      5 ≤ keys.length → (∀ c ∈ edges, Node.Full c) → Node.Full (.mk a keys edges)
+
+/-- **A tree's occupancy**: an internal root has a key, and every node below the root at least five
+(`Node.Full`). A tree of height `2` so has at least `71` entries (`heights_of_occupied`). -/
+def Occupied : Option Node → Prop
+  | none => True
+  | some (.mk _ keys edges) => (edges ≠ [] → keys ≠ []) ∧ ∀ c ∈ edges, c.Full
+
 /-- The blocks a form owns. -/
 def formBlocks : Option Node → List (BitVec 64 × Nat)
   | none => []
@@ -553,10 +565,10 @@ def DropFormsPre (rt : Runtime) (S : Nat) (σ : RtState) (fs : List FormRs) (ns 
 
 /-- `drop_glue::<[Form]>`'s postcondition: the runtime goes to some `σ'` and takes back the trees' blocks, the
 only memory besides its own, the stack and what was unmapped that changes; the live blocks the old ones less
-those; the direction flag clear. -/
+those; the direction flag clear; the hole left alone (`HoleKept`). -/
 def DropFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (ns : List (Option Node)) (m m' : MachineData) : Prop :=
   ∃ σ', RtPost rt S σ σ' (InRegions (ns.flatMap formBlocks)) m m' ∧
-    σ.live.Perm (ns.flatMap formBlocks ++ σ'.live) ∧ m'.df = false
+    σ.live.Perm (ns.flatMap formBlocks ++ σ'.live) ∧ m'.df = false ∧ HoleKept m m'
 
 end
 

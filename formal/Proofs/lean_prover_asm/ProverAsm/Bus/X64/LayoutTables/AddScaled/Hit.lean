@@ -170,7 +170,7 @@ theorem fd_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : 
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h, mu_rank rfl (by simp [Pos.Ok]) (by decide)⟩
     intro st2 ⟨⟨σ', hcase⟩, hdf2⟩
     rw [hrdi] at hcase
-    obtain ⟨-, hpost, hlive⟩ := hcase.resolve_left fun h0 => hx0 h0.1
+    obtain ⟨-, hpost, hlive⟩ := hcase.1.resolve_left fun h0 => hx0 h0.1
     have hk12 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
     have hW2 : World rt σ0 m0 tf σ' (fk f g kk) (some T) [] st2.data :=
       world_post hpre hSr hk01 hW1 hrsp hpost hk12 hdf2 hGx
