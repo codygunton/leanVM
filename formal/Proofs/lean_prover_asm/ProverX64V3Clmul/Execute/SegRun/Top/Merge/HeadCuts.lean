@@ -42,6 +42,22 @@ def outR : Nat × Nat := (45, 584)
 /-- Output `j`'s alias: region `13` at the frame's word `176`. -/
 def outAl : Sym × Nat × Int := (fl 176 8, 13, 0)
 
+/-- Output `j`'s words the first half reads (region `13`): the streams' pointer and count, the
+run's `fp`, the overlay's control bytes and mask (ghosts `51` to `55`). -/
+def outW : List Write :=
+  [⟨13, 8, 8, .var 51⟩, ⟨13, 16, 8, .var 52⟩, ⟨13, 276, 4, .var 53⟩, ⟨13, 408, 8, .var 54⟩,
+    ⟨13, 416, 8, .var 55⟩]
+
+/-- The `Mem`'s words the first half reads (region `3`): the pages' pointer and count, `used`
+(ghosts `65`, `66`, `64`). -/
+def memW : List Write := [⟨3, 8, 8, .var 65⟩, ⟨3, 16, 8, .var 66⟩, ⟨3, 736, 8, .var 64⟩]
+
+/-- The merge cuts' words: output `j`'s and the `Mem`'s. -/
+def mw : List Write := outW ++ memW
+
+/-- Also `b = bounds[j + 1]`, the frame's word `168` (ghost `50`), from `2259` to `2528`. -/
+def hw : List Write := mw ++ [⟨0, 176, 8, .var 50⟩]
+
 /-- `j + 1`, the frame's word at `240` plus one. -/
 def j1 : Sym := .bin .add .W64 (fl 240 8) (.lit 1)
 
@@ -50,17 +66,17 @@ def boundAddr : Sym := .bin .add .W64 (fl 112 8) (.bin .mul .W64 j1 (.lit 8))
 
 /-- `2241`: output `j` and `bounds[j + 1]`'s window (region 14, read-only). -/
 def cHead : Cut2 :=
-  sc 2241 [] (rs := [outR, (46, 8)]) (al := [outAl, (boundAddr, 14, 0)]) (ro := [14]) (ret := 2259)
+  sc 2241 [] (words := mw) (rs := [outR, (46, 8)]) (al := [outAl, (boundAddr, 14, 0)]) (ro := [14]) (ret := 2259)
 
-/-- `b - 2`, R15 past `2241` (`b` stored at `168`). -/
-def b2 : Sym := .bin .add .W64 (fl 168 8) (.lit 18446744073709551614)
+/-- `b - 2`, R15 past `2241` (`b`, ghost `50`, stored at `168`). -/
+def b2 : Sym := .bin .add .W64 (.var 50) (.lit 18446744073709551614)
 
 /-- The head's registers past `2241`. -/
 def headRegs : List (Reg64 × Sym) := [(.r15, b2)]
 
 /-- `2259`, after `__rust_alloc(8 n, 8)`: RAX `A` (ghost 70) or null. -/
 def cAllocA : Cut2 :=
-  sc 2259 ((.rax, .var 70) :: (.r14, .lit 8) :: headRegs) (rs := [outR]) (al := [outAl])
+  sc 2259 ((.rax, .var 70) :: (.r14, .lit 8) :: headRegs) (words := hw) (rs := [outR]) (al := [outAl])
 
 /-- `b - 2`'s high half. -/
 def b2hi : Sym := .bin .shr .W64 b2 (.lit 32)
@@ -72,7 +88,7 @@ def winAt (o : Nat) (x : Sym) : Sym := .bin .add .W64 (fl o 8) x
 (region 14, its pointer at `256`), `at2.cursors` (region 15, at `480`) and `A` (region 16, at
 `128`), 64 bytes each. -/
 def cVecA : Cut2 :=
-  sc 2275 ((.rax, .var 71) :: headRegs) (rs := [outR, (46, 64), (47, 64), (48, 64)])
+  sc 2275 ((.rax, .var 71) :: headRegs) (words := hw) (rs := [outR, (46, 64), (47, 64), (48, 64)])
     (al := [outAl, (winAt 256 (.var 71), 14, 0), (winAt 480 (.var 71), 15, 0),
       (winAt 128 (.var 71), 16, 0)]) (ro := [14, 15])
     (vregs := [(.mm0, [b2, b2, b2, b2]), (.mm1, [b2hi, b2hi, b2hi, b2hi])])
@@ -82,27 +98,27 @@ def x8 (i : Sym) : Sym := .bin .mul .W64 i (.lit 8)
 
 /-- `2306`: `A`'s entry `i` (ghost 72); 8-byte windows. -/
 def cOneA : Cut2 :=
-  sc 2306 ((.rax, .var 72) :: headRegs) (rs := [outR, (46, 8), (47, 8), (48, 8)])
+  sc 2306 ((.rax, .var 72) :: headRegs) (words := hw) (rs := [outR, (46, 8), (47, 8), (48, 8)])
     (al := [outAl, (winAt 256 (x8 (.var 72)), 14, 0), (winAt 480 (x8 (.var 72)), 15, 0),
       (winAt 128 (x8 (.var 72)), 16, 0)]) (ro := [14, 15])
 
 /-- `2317`: `end.cursors` in `A` (or none), `run.steps` next. -/
-def cSteps : Cut2 := sc 2317 headRegs (rs := [outR]) (al := [outAl]) (ret := 2339)
+def cSteps : Cut2 := sc 2317 headRegs (words := hw) (rs := [outR]) (al := [outAl]) (ret := 2339)
 
 /-- The run's streams' count, `r.streams.len()`. -/
-def lenS : Sym := .load 13 16 8
+def lenS : Sym := .var 52
 
 /-- The run's streams' pointer. -/
-def strS : Sym := .load 13 8 8
+def strS : Sym := .var 51
 
 /-- The registers past `start_of(r)`'s allocation: the streams' count (R14) and pointer (RBX),
 `8 len` (RBP), the run's `fp` (R13). -/
 def startRegs : List (Reg64 × Sym) :=
-  [(.r14, lenS), (.rbx, strS), (.rbp, .bin .mul .W64 lenS (.lit 8)), (.r13, .load 13 276 4)] ++
+  [(.r14, lenS), (.rbx, strS), (.rbp, .bin .mul .W64 lenS (.lit 8)), (.r13, .un (.bytes 0 4) .W64 (.var 53))] ++
     headRegs
 
 /-- `2339`, after `__rust_alloc(8 len, 8)`: RAX `B` (ghost 73) or null. -/
-def cAllocB : Cut2 := sc 2339 ((.rax, .var 73) :: startRegs) (rs := [outR]) (al := [outAl])
+def cAllocB : Cut2 := sc 2339 ((.rax, .var 73) :: startRegs) (words := hw) (rs := [outR]) (al := [outAl])
 
 /-- `B`'s pointer, R12 past `2339`. -/
 def bS : Sym := .var 73
@@ -112,28 +128,36 @@ streams' window (region 14, 640 bytes), `B`'s window (region 15, 128 bytes) at `
 loop's end (76), RCX the rest (77). -/
 def cVecB16 : Cut2 :=
   sc 2363 ((.r12, bS) :: (.rsi, .var 74) :: (.rdx, .var 75) :: (.rax, .var 76) :: (.rcx, .var 77) ::
-      startRegs) (rs := [outR, (46, 640), (47, 128)])
+      startRegs) (words := hw) (rs := [outR, (46, 640), (47, 128)])
     (al := [outAl, (.var 75, 14, 632), (.bin .add .W64 bS (x8 (.var 74)), 15, 0)]) (ro := [14])
 
 /-- `2413`: four at a time from `i` (ghost 74, RCX): RDX (ghost 75) `152` past the streams' window
 (160 bytes), `B`'s window (32 bytes); RAX the loop's end (76). -/
 def cVecB4 : Cut2 :=
   sc 2413 ((.r12, bS) :: (.rcx, .var 74) :: (.rdx, .var 75) :: (.rax, .var 76) :: startRegs)
-    (rs := [outR, (46, 160), (47, 32)])
+    (words := hw) (rs := [outR, (46, 160), (47, 32)])
     (al := [outAl, (.var 75, 14, 152), (.bin .add .W64 bS (x8 (.var 74)), 15, 0)]) (ro := [14])
 
 /-- `2430`: one at a time from `i` (ghost 74, RAX): RCX (ghost 75) `32` past stream `i` (40
 bytes), `B`'s entry (8 bytes). -/
 def cOneB : Cut2 :=
   sc 2430 ((.r12, bS) :: (.rax, .var 74) :: (.rcx, .var 75) :: startRegs)
-    (rs := [outR, (46, 40), (47, 8)])
+    (words := hw) (rs := [outR, (46, 40), (47, 8)])
     (al := [outAl, (.var 75, 14, 32), (.bin .add .W64 bS (x8 (.var 74)), 15, 0)]) (ro := [14])
 
-/-- `2437`: `start_of(r)`'s cursors in `B` (ghost 73, or `8` with no streams); `bcmp` next. -/
-def cCmp : Cut2 := sc 2437 ((.r12, bS) :: startRegs) (rs := [outR]) (al := [outAl]) (ret := 2456)
+/-- `2437`: `start_of(r)`'s cursors in `B` (ghost 73, or `8` with no streams); `bcmp` next. RBX (the
+streams' pointer) is not loaded without streams. -/
+def cCmp : Cut2 := sc 2437 ((.r12, bS) :: startRegs.filter (·.1 != .rbx)) (words := hw) (rs := [outR]) (al := [outAl]) (ret := 2456)
 
-/-- `2456`, after `bcmp(B, A, 8 n)`: `free(B)` next. -/
-def cBcmp : Cut2 := sc 2456 ((.r12, bS) :: startRegs) (rs := [outR]) (al := [outAl]) (ret := 2462)
+/-- `2456`, after `bcmp(B, A, 8 n)`: `free(B)` next. R15 is `bcmp`'s. -/
+def cBcmp : Cut2 := sc 2456 ((.r12, bS) :: startRegs.filter fun q ↦ q.1 != .rbx && q.1 != .r15) (words := hw) (rs := [outR]) (al := [outAl]) (ret := 2462)
+
+/-- `4339` (`.LBB485_692`, `Merge.FailA`): a failed check, `end`'s block still live. -/
+def cFailA : Cut2 := sc 4339 [] (words := mw) (rs := [outR]) (al := [outAl])
+
+/-- `4332` (`.LBB485_689`, `Merge.FailB`): a failed check, `start_of(r)`'s block (R12, its length
+in R14) and `end`'s still live. -/
+def cFailB : Cut2 := sc 4332 [(.r12, bS), (.r14, lenS)] (words := hw) (rs := [outR]) (al := [outAl])
 
 /-! ### Legacy: the `initRo` templates' pieces, for the merge's second half until it moves to `sc`
 

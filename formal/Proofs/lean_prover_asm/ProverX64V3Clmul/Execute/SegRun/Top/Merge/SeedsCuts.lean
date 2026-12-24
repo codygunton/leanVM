@@ -22,7 +22,7 @@ The `Mem` is `sc`'s region `3`. The scan's cuts (own ghosts from `80`):
 - `2499`: the cell below `used`, its page's slot (region 15, 8 bytes; the page index, ghost 84);
 - `2502`: the page's pointer (ghost 85) and the cell's offset (ghost 86): the cell (region 15).
 
-`2519` (`vmovmskpd`) is a cut until the symbolic executor steps it (lane A's `a-symops2`).
+`vmovmskpd` (`2519`) is stepped by the executor (lane A's `a-symops2`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -38,19 +38,21 @@ def aligned14 (c : Cut2) : Cut2 := { c with bounds := spillAligned ++ [alignFact
 /-- The seeds' control bytes' pointer. -/
 def seedCtrl : Sym := .load 13 376 8
 
-/-- `2462`: the seeds' first group (region 14, 16 bytes, read-only). -/
+/-- `2462`: the seeds' first group (region 14, 16 bytes; writable and dirty, as a region new after
+`free`'s call must be). -/
 def cSeeds0 : Cut2 :=
-  aligned14 (sc 2462 headRegs (rs := [outR, (46, 16)]) (al := [outAl, (seedCtrl, 14, 0)]) (ro := [14]))
+  let c := aligned14 (sc 2462 [] (words := hw) (rs := [outR, (46, 16)]) (al := [outAl, (seedCtrl, 14, 0)]))
+  { c with dirty := c.dirty ++ [(14, 0, 16)] }
 
 /-- The scan's registers: `used`, the pages' pointer and count, the items left, the mask, the
 buckets' end. -/
 def scanRegs : List (Reg64 × Sym) :=
-  [(.r8, .load 3 736 8), (.r9, .load 3 8 8), (.rsi, .load 3 16 8), (.rcx, .var 80),
-    (.r10, .var 81), (.rax, .var 82)] ++ headRegs
+  [(.r8, .var 64), (.r9, .var 65), (.rsi, .var 66), (.rcx, .var 80),
+    (.r10, .var 81), (.rax, .var 82)]
 
 /-- `2476`: the next group's control bytes (region 14, read-only). -/
 def cScan : Cut2 :=
-  aligned14 (sc 2476 ((.rdx, .var 83) :: scanRegs) (rs := [outR, (46, 16)])
+  aligned14 (sc 2476 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 16)])
     (al := [outAl, (.var 83, 14, 0)]) (ro := [14]))
 
 /-- `2481`: the same template, at the group's test. -/
@@ -67,26 +69,26 @@ def bucketEnd : Sym := .bin .add .W64 (.var 82) (.bin .mul .W64 r11S (.lit 8))
 
 /-- `2488`: bucket `tzcnt(mask)`'s 40 bytes (region 14, read-only), 40 below `bucketEnd`. -/
 def cBucket : Cut2 :=
-  sc 2488 ((.rdx, .var 83) :: scanRegs) (rs := [outR, (46, 40)]) (al := [outAl, (bucketEnd, 14, 40)])
+  sc 2488 ((.rdx, .var 83) :: scanRegs) (words := hw) (rs := [outR, (46, 40)]) (al := [outAl, (bucketEnd, 14, 40)])
     (ro := [14])
 
 /-- `2499`: the cell's page slot (region 15, read-only), page index ghost 84. -/
 def cPage : Cut2 :=
   sc 2499 ((.rdi, .var 84) :: (.r11, r11S) :: (.rdx, .var 83) :: scanRegs)
-    (rs := [outR, (46, 40), (47, 8)])
-    (al := [outAl, (bucketEnd, 14, 40), (.bin .add .W64 (.load 3 8 8) (x8 (.var 84)), 15, 0)])
+    (words := hw) (rs := [outR, (46, 40), (47, 8)])
+    (al := [outAl, (bucketEnd, 14, 40), (.bin .add .W64 (.var 65) (x8 (.var 84)), 15, 0)])
     (ro := [14, 15])
 
 /-- `2502`: the cell (region 15, read-only) at the page (ghost 85) plus `32 ·` its index (ghost
 86). -/
 def cCell : Cut2 :=
   sc 2502 ((.rdi, .var 85) :: (.r14, .var 86) :: (.r11, r11S) :: (.rdx, .var 83) :: scanRegs)
-    (rs := [outR, (46, 40), (47, 32)])
+    (words := hw) (rs := [outR, (46, 40), (47, 32)])
     (al := [outAl, (bucketEnd, 14, 40), (.bin .add .W64 (.var 85) (.var 86), 15, 0)])
     (ro := [14, 15])
 
-/-- The seeds' check's cuts; `2519` (`vmovmskpd`) is one until the executor steps it. -/
-def seedCuts : List Nat := [2476, 2481, 2488, 2499, 2502, 2519, 2528, 4339, 5094]
+/-- The seeds' check's cuts. -/
+def seedCuts : List Nat := [2476, 2481, 2488, 2499, 2502, 2528, 4339, 5094]
 
 end
 
