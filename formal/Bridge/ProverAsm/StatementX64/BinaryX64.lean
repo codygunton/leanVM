@@ -13,7 +13,9 @@ ingested functions' jump tables among them (`proverRelro`), the writable statics
 names (`proverData`), no GOT slot checked against a symbol (the runtime's slots are `RuntimeOk`'s
 hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
 unresolved
-(`proverExtern`). `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against
+(`proverExtern`), each direct call, jump and conditional jump of the ingested code to one of these
+labels checked to reach the address of the symbol of that name that the ELF's `.symtab` defines
+(`checkExtTargets`). `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against
 it, the `Host` that `mkX64Host` builds puts each table's label at its address in the layout, and the
 end statements hold there with their placement hypothesis discharged.
 -/
@@ -31,6 +33,7 @@ def proverX64ElfSpec : X64ElfSpec where
   gotSyms := []
   hiddenSyms := []
   allowExt := fun l ↦ proverExtern.contains l
+  checkExtTargets := true
   relroSecs := proverRelro
   dataSecs := proverData
 

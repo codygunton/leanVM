@@ -96,7 +96,9 @@ def DF_1_PIE    : UInt64 := 0x08000000
 
 -- Symbol constants
 def SHN_UNDEF : UInt16 := 0
+def SHN_LORESERVE : UInt16 := 0xFF00
 def STB_LOCAL : UInt8  := 0
+def STT_TLS   : UInt8  := 6
 
 -- Relocation types
 def R_X86_64_NONE      : UInt32 := 0
@@ -784,6 +786,20 @@ def File.notExportedInDynsym (f : File) (name : String) : Bool :=
 def File.findSym (f : File) (name : String) : Option Sym :=
   let target := name.toUTF8.data.toList
   f.symtab.find? fun s => s.nameBytes == target && s.shndx != SHN_UNDEF && s.size > 0
+
+/-- The link-time address of the symbol `name` in `.symtab`: the one value of its entries that are
+defined in a section (`0 < st_shndx < SHN_LORESERVE`: not undefined, absolute or common) and are not
+thread-local (`STT_TLS`, whose value is an offset in the TLS block). Such an address moves with the
+one load bias of the file, as its code does. `none` when no such entry exists, or when two of them
+have different values (an ambiguous name). Several entries with one value, or several names at
+one address, are not ambiguous. -/
+def File.definedSymAddr? (f : File) (name : String) : Option Nat :=
+  let target := name.toUTF8.data.toList
+  let vals := (f.symtab.filter fun s => s.nameBytes == target && s.shndx != SHN_UNDEF &&
+    s.shndx < SHN_LORESERVE && (s.info &&& 0xF) != STT_TLS).map (·.value)
+  match vals with
+  | [] => none
+  | v :: vs => if vs.all (· == v) then some v else none
 
 /-- Find a defined symbol at a given virtual address `vaddr` in `.symtab` (if any). -/
 def File.findSymAt (f : File) (vaddr : Nat) : Option Sym :=

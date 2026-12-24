@@ -196,6 +196,13 @@ name = "decode-x64-prover-census"
 root = "DecodeX64Census"
 srcDir = "cli"
 
+# The external edges (`ExtEdgesProverX64`): a test harness of `x64InstrExtEdgeCheck` over every ingested
+# function of the linked pin, which classifies each call and jump and reports each external edge the check rejects.
+[[lean_exe]]
+name = "ext-edges-prover-x64"
+root = "ExtEdgesProverX64"
+srcDir = "cli"
+
 [[lean_lib]]
 name = "ProverAsmPlacement"
 roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.Relro"]
