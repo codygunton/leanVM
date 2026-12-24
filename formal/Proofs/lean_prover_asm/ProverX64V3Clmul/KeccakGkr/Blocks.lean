@@ -172,7 +172,7 @@ theorem block_call_free (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env} {S0 S
       rw [scratchRet_iff h1 h2]
       omega
   refine free_call (n := n) hfree hpc2.1 hpre2 (hdf2.trans hdf) (by rw [hrdi2]; exact hl)
-    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3 σ' (by rw [hpc3, hpc2.2])
+    fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ cont st3 σ' (by rw [hpc3, hpc2.2])
       (by rw [hrsp3, hrsp2]; exact BitVec.sub_add_cancel _ _) (hsv.trans hsv3) hdf3
       ((hf1.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (by rw [hl3, hrdi2])
   · have e2 : (rspOf st2.data).toNat = (rspOf st.data).toNat - 8 := by
