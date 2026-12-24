@@ -202,13 +202,16 @@ section
 variable [Kraken.Labels]
 
 /-- `Flushes::memory_cols(&mut self, address, count, columns)`'s precondition: as `MemoryPre`, with RSI the address,
-RDX `count`, RCX and R8 the slice `columns` (`cs`). -/
+RDX `count`, RCX and R8 the slice `columns` (`cs`), one to three of them. The pinned assembly reads `columns[0]`
+with no test of the length (`movq (%r12), %r14`), builds limb 1 only when the length is at least 2
+(`cmpq $2, %r13; jb .LBB1194_25`) and limb 2 only when it is 3 (`cmpq $3, %r13; jne .LBB1194_35`). -/
 def MemoryColsPre (rt : Runtime) (S H : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fA : FormRs)
     (tA : Option Node) (cs : List Nat) (m : MachineData) : Prop :=
   let a := reg m .rdi
   let rs := [(a, 48), (reg m .rsi, 24), (reg m .rcx, 8 * cs.length)]
   EntryOk rt S σ m ∧ SelfAt σ m.dmem a bP bL lP lL ∧ FormAt m.dmem (reg m .rsi) fA tA ∧
     HeightsAt m.dmem (reg m .rsi) 1 H ∧ NatsAt m.dmem (reg m .rcx) cs ∧ (reg m .r8).toNat = cs.length ∧
+    0 < cs.length ∧ cs.length ≤ 3 ∧
     ArgsOk σ S bP bL rs (formBlocks tA) m ∧ FlushesConstsAt σ S (rs ++ bP.block 24 ++ bL.block 24) m
 
 /-- `memory_cols`' postcondition: `RowsPost` with the row `memory_cols` appends, the address's tree freed. -/

@@ -1,216 +1,224 @@
 module
 
-public import ProverAsm.Bus.X64.LayoutTables.Cols.Kit
-public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Kit
+public import ProverAsm.Bus.X64.LayoutTables.Cols.Step
 
 /-!
-# `cols`' `try_map`: the searches' invariants
+# `cols`: the invariants across the edges
 
-The function writes only its frame until the return, so memory is the entry's outside the frame's `F` bytes (`Com`).
-The ghosts of the names (`nameP`, `nameL`) are the names', those of the columns found (`40 + s'`) the model's
-`col_index`. Search `s` at column `i` (ghost 50) has passed the columns before `i`, none the name (`Srch`). At the
-head the column's record is region 2 (`PH`); in the byte loop the first `j` bytes of the column and the name agree
-(`PB`); at the test the common prefix is the name's length and the column's exactly when they are equal (`PT`).
-
-What the precondition gives (`pre_rec`, `pre_col`, `pre_name`): each record, column and name is bytes the search
-reads (`Rd`), and their words and bytes.
+Each edge's ghosts (`σOI`, `σII`, `σLoop`, `σFound j`, `σDone j`) give the next cut's invariant from the cut's and
+what the leaf's tests say: into the inner loop (`pi_OI`), round it (`pi_II`), on to column `i + 1` after a miss
+(`po_loop`), on to the next name after a match (`po_found`), to the stores after the last name (`pd_done`). The
+compare's result (`Res`) after no byte (`res_O`), a byte that differs (`res_k`) or the shorter length matched
+(`res_m`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Cols
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Layout.Verifier
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Layout.Verifier ProverAsm.Runtime
+open ProverAsm.Bus.X64.LayoutTables
+
+set_option Elab.async false
 
 @[expose] public section
 
-/-- No outer memory. -/
-abbrev NoOut : BitVec 64 → Prop := fun _ => False
-
-/-- No heap. -/
-abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
-
-/-- Search's column. -/
-def colOf (cs : List String) (g : Nat → BitVec 64) : String := cs.getD (g 50).toNat ""
-
-/-- What every cut has: the direction flag, memory as at the entry outside the frame, the names' ghosts, the columns
-found before search `s`. -/
-def Com (F : Nat) (cs ns : List String) (pn : List (BitVec 64)) (m0 : MachineData) (s : Nat)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = m0.df ∧ SameOutside m0.dmem d.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F) ∧
-    (∀ s' < ns.length, g (nameP s') = pn.getD s' 0 ∧
-      g (nameL s') = BitVec.ofNat 64 (ns.getD s' "").utf8ByteSize) ∧
-    ∀ s' < s, g (40 + s') = BitVec.ofNat 64 (colIndex cs (ns.getD s' ""))
-
-/-- Search `s` at column `i` (ghost 50): none of the columns before is the name. -/
-def Srch (cs ns : List String) (s : Nat) (g : Nat → BitVec 64) : Prop :=
-  s < ns.length ∧ (g 50).toNat < cs.length ∧ ∀ i' < (g 50).toNat, cs.getD i' "" ≠ ns.getD s ""
-
-/-- The head: the column's record is region 2. -/
-def PH (F : Nat) (cs ns : List String) (pn : List (BitVec 64)) (m0 : MachineData) (s : Nat) :
-    (Nat → BitVec 64) → MachineData → Prop := fun g d =>
-  Com F cs ns pn m0 s g d ∧ Srch cs ns s g ∧ g 51 = g 3 + BitVec.ofNat 64 (16 * (g 50).toNat)
-
-/-- The byte loop at byte `j` (ghost 55): the column's bytes and length, the shorter length; the first `j` bytes
-agree; regions 2 and 3 the bytes `j`. -/
-def PB (F : Nat) (cs ns : List String) (pc pn : List (BitVec 64)) (m0 : MachineData) (s : Nat) :
-    (Nat → BitVec 64) → MachineData → Prop := fun g d =>
-  Com F cs ns pn m0 s g d ∧ Srch cs ns s g ∧ g 52 = pc.getD (g 50).toNat 0 ∧
-    g 53 = BitVec.ofNat 64 (colOf cs g).utf8ByteSize ∧
-    g 54 = BitVec.ofNat 64 (min (colOf cs g).utf8ByteSize (ns.getD s "").utf8ByteSize) ∧
-    (g 55).toNat < min (colOf cs g).utf8ByteSize (ns.getD s "").utf8ByteSize ∧
-    (∀ j < (g 55).toNat, (colOf cs g).toUTF8.toList[j]? = (ns.getD s "").toUTF8.toList[j]?) ∧
-    g 56 = g 52 + g 55 ∧ g 57 = g (nameP s) + g 55
-
-/-- The test: the common prefix (ghost 58) is the name's length and the column's exactly when they are equal. -/
-def PT (F : Nat) (cs ns : List String) (pn : List (BitVec 64)) (m0 : MachineData) (s : Nat) :
-    (Nat → BitVec 64) → MachineData → Prop := fun g d =>
-  Com F cs ns pn m0 s g d ∧ Srch cs ns s g ∧ g 53 = BitVec.ofNat 64 (colOf cs g).utf8ByteSize ∧
-    ((g 58 = g (nameL s) ∧ g 53 = g 58) ↔ colOf cs g = ns.getD s "")
-
 /-! ## Ghosts an edge keeps -/
 
+theorem sv_none {σ : List (Nat × Sym)} {x : Nat} (h : ∀ q ∈ σ, q.1 ≠ x) : sv σ x = .var x := by
+  unfold sv
+  cases hl : σ.lookup x with
+  | none => rfl
+  | some v => exact absurd rfl (h _ (mem_of_lookup hl))
+
+theorem sv_cons (a : Nat) (v : Sym) (σ : List (Nat × Sym)) (x : Nat) :
+    sv ((a, v) :: σ) x = if x = a then v else sv σ x := by
+  unfold sv
+  simp only [List.lookup_cons]
+  by_cases h : x = a
+  · subst h; simp
+  · rw [show (x == a) = false from beq_false_of_ne h]; simp [h]
+
+theorem sv_nil (x : Nat) : sv [] x = .var x := rfl
+
+theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} (h : ∀ q ∈ σ, q.1 ≠ x) :
+    gOf σ env x = env.vars x := by
+  unfold gOf
+  rw [sv_none h]
+  rfl
+
+/-- An edge whose ghosts are all below 28 keeps the names', the current name's and the indices' ghosts. -/
+theorem keep_hi [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, q.1 < 28) {env : Env}
+    {cs ns : List String} {pn : List (BitVec 64)} {j : Nat} (hN : Names ns pn env.vars) (hC : Cur ns pn j env.vars)
+    (hF : Found cs ns j env.vars) :
+    Names ns pn (gOf σ env) ∧ Cur ns pn j (gOf σ env) ∧ Found cs ns j (gOf σ env) := by
+  have e : ∀ x, 28 ≤ x → gOf σ env x = env.vars x := fun x hx =>
+    gOf_none fun q hq he => by have := hσ q hq; omega
+  refine ⟨fun j' hj' => ?_, ?_, fun j' hj' => ?_⟩
+  · rw [e _ (by omega), e _ (by omega)]
+    exact hN j' hj'
+  · rw [Cur, e _ (by omega), e _ (by omega)]
+    exact hC
+  · rw [e _ (by omega)]
+    exact hF j' hj'
+
+/-! ## The compare's result -/
+
+/-- No byte compared, the shorter length `0`. -/
+theorem res_O {a b : List UInt8} (h : min a.length b.length = 0) : Res a b 0 := res_zero h
+
+/-- Bytes below `k` equal, byte `k` differs. -/
+theorem res_k {a b : List UInt8} {k : Nat} (hk : k < min a.length b.length) (heq : ∀ t < k, a[t]? = b[t]?)
+    (hne : a[k]? ≠ b[k]?) : Res a b k :=
+  ⟨by omega, heq, fun _ => hne⟩
+
+/-- Bytes below `k + 1`, the shorter length, equal. -/
+theorem res_m {a b : List UInt8} {k : Nat} (hk : k + 1 = min a.length b.length) (heq : ∀ t < k, a[t]? = b[t]?)
+    (hk' : a[k]? = b[k]?) : Res a b (k + 1) :=
+  ⟨by omega, fun t ht => by
+    rcases Nat.lt_or_ge t k with h | h
+    · exact heq t h
+    · rw [show t = k by omega]; exact hk', fun h => by omega⟩
+
+/-- **The strings from the test after the compare.** -/
+theorem str_iff {s t : String} {r : Nat} (hres : Res (bytes s) (bytes t) r) :
+    (r = s.utf8ByteSize ∧ r = t.utf8ByteSize) ↔ s = t := by
+  rw [← bytes_length, ← bytes_length, res_iff hres]
+  exact ⟨bytes_inj, fun h => h ▸ rfl⟩
+
+/-! ## The invariants -/
+
 section
-variable [Kraken.Labels]
+variable [Host] {k S : Nat} {m0 : MachineData} {cs ns : List String} {pc pn : List (BitVec 64)} {A : Cut2}
+  {g : Nat → BitVec 64} {d d' : MachineData} {j i : Nat}
 
-theorem gOf_eq {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
-    gOf σ env j = env.vars j := by
-  unfold gOf sv
-  rw [show σ.lookup j = none from ?_]
-  · rfl
-  induction σ with
-  | nil => rfl
-  | cons q σ ih =>
-    rw [List.lookup_cons]
-    rw [show (j == q.1) = false from beq_eq_false_iff_ne.mpr (h q List.mem_cons_self).symm]
-    exact ih fun q' hq' => h q' (List.mem_cons_of_mem _ hq')
+omit [Host] in
+/-- The lengths are `usize`s. -/
+theorem lens_lt (hpre : ColsPre S cs ns pc pn m0) (hi : i < cs.length) (hj : j < ns.length) :
+    (colAt cs i).utf8ByteSize < 2 ^ 64 ∧ (nameAt ns j).utf8ByteSize < 2 ^ 64 ∧ cs.length < 2 ^ 64 :=
+  ⟨(strs_at hpre.2.2.1 hi).2.1.1, (strs_at hpre.2.1 hj).2.1.1, by rw [← hpre.2.2.2.1]; exact (reg m0 .rcx).isLt⟩
 
-end
+/-- **Into the inner loop** at byte `0`, the shorter length not `0`. -/
+theorem pi_OI (hpre : ColsPre S cs ns pc pn m0) (hP : PO S cs ns pn m0 j i g d) (hdf : d'.df = d.df)
+    (hS' : SameOutside m0.dmem d'.dmem (scratch m0 S))
+    (hl0 : (A.envAt k g d).load 2 0 8 = pc.getD i 0)
+    (hl8 : (A.envAt k g d).load 2 8 8 = BitVec.ofNat 64 (colAt cs i).utf8ByteSize)
+    (hmin : min (colAt cs i).utf8ByteSize (nameAt ns j).utf8ByteSize ≠ 0) :
+    PI S cs ns pc pn m0 j i 0 (gOf σOI (A.envAt k g d)) d' := by
+  obtain ⟨hdf0, hj, hi, h20, h25, hmiss, hN, hC, hF, -⟩ := hP
+  obtain ⟨hlc, hln, -⟩ := lens_lt hpre hi hj
+  obtain ⟨hN', hC', hF'⟩ := keep_hi (σ := σOI) (env := A.envAt k g d) (by decide) hN hC hF
+  have e : ∀ x, x ∉ [21, 22, 23, 24, 26, 27] → gOf σOI (A.envAt k g d) x = g x := fun x hx =>
+    gOf_none fun q hq he => hx (by simp only [σOI, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with
+      rfl | rfl | rfl | rfl | rfl | rfl <;> simp [← he])
+  refine ⟨⟨hdf.trans hdf0, hj, hi, by rw [e 20 (by decide)]; exact h20, by rw [e 25 (by decide)]; exact h25, hmiss,
+    hN', hC', hF', hS'⟩, hl8, hl0, rfl, minO_eval hl8 hC.2 hlc hln, ?_, ?_, by omega,
+    fun t ht => absurd ht (Nat.not_lt_zero _)⟩
+  · show (A.envAt k g d).load 2 0 8 = (A.envAt k g d).load 2 0 8 + BitVec.ofNat 64 0
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  · show g 28 = gOf σOI (A.envAt k g d) 28 + BitVec.ofNat 64 0
+    rw [e 28 (by decide), show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-/-- `Com` across a leaf that writes only the frame, its ghosts below 50 kept. -/
-theorem Com.leaf {F : Nat} {cs ns : List String} {pn : List (BitVec 64)} {m0 : MachineData} {s : Nat}
-    {g g' : Nat → BitVec 64} {d d' : MachineData} (h : Com F cs ns pn m0 s g d) (hn9 : ns.length ≤ 9) (hs : s ≤ 9)
-    (hdf : d'.df = d.df) (hso : SameOutside d.dmem d'.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F))
-    (hg : ∀ j < 50, g' j = g j) : Com F cs ns pn m0 s g' d' := by
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  refine ⟨hdf.trans h1, (h2.trans hso).mono fun a h => h.elim id id, fun s' hs' => ?_, fun s' hs' => ?_⟩
-  · rw [hg _ (by unfold nameP; omega), hg _ (by unfold nameL; omega)]; exact h3 s' hs'
-  · rw [hg _ (by omega)]; exact h4 s' hs'
+/-- **Round the inner loop**: byte `k` equal, `k + 1` not the shorter length. -/
+theorem pi_II {kk : Nat} (hP : PI S cs ns pc pn m0 j i kk g d)
+    (hdf : d'.df = d.df) (hS' : SameOutside m0.dmem d'.dmem (scratch m0 S))
+    (heq : (bytes (colAt cs i))[kk]? = (bytes (nameAt ns j))[kk]?)
+    (hc : min (colAt cs i).utf8ByteSize (nameAt ns j).utf8ByteSize ≠ kk + 1) :
+    PI S cs ns pc pn m0 j i (kk + 1) (gOf σII (A.envAt k g d)) d' := by
+  obtain ⟨⟨hdf0, hj, hi, h20, h25, hmiss, hN, hC, hF, -⟩, h21, h22, h23, h24, h26, h27, hk, hb⟩ := hP
+  obtain ⟨hN', hC', hF'⟩ := keep_hi (σ := σII) (env := A.envAt k g d) (by decide) hN hC hF
+  have e : ∀ x, x ∉ [23, 26, 27] → gOf σII (A.envAt k g d) x = g x := fun x hx =>
+    gOf_none fun q hq he => hx (by simp only [σII, List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with
+      rfl | rfl | rfl <;> simp [← he])
+  have e23 : gOf σII (A.envAt k g d) 23 = BitVec.ofNat 64 (kk + 1) := by
+    show BinOp.apply .add .W64 (g 23) (BitVec.ofNat 64 1) = _
+    rw [addW, h23, add_one]
+  refine ⟨⟨hdf.trans hdf0, hj, hi, by rw [e 20 (by decide)]; exact h20, by rw [e 25 (by decide)]; exact h25, hmiss,
+    hN', hC', hF', hS'⟩, by rw [e 21 (by decide)]; exact h21, by rw [e 22 (by decide)]; exact h22, e23,
+    by rw [e 24 (by decide)]; exact h24, ?_, ?_, by omega, fun t ht => ?_⟩
+  · show BinOp.apply .add .W64 (g 22) (BinOp.apply .add .W64 (g 23) (BitVec.ofNat 64 1)) = _
+    rw [addW, e 22 (by decide)]
+    rfl
+  · show BinOp.apply .add .W64 (g 28) (BinOp.apply .add .W64 (g 23) (BitVec.ofNat 64 1)) = _
+    rw [addW, e 28 (by decide)]
+    rfl
+  · rcases Nat.lt_or_ge t kk with h | h
+    · exact hb t h
+    · rw [show t = kk by omega]; exact heq
 
-/-! ## What the precondition gives -/
+/-- **On to column `i + 1`** after a miss. -/
+theorem po_loop (hP : PO S cs ns pn m0 j i g d) (hdf : d'.df = d.df)
+    (hS' : SameOutside m0.dmem d'.dmem (scratch m0 S)) (hne : colAt cs i ≠ nameAt ns j)
+    (hlt : i + 1 < cs.length) (h3 : g 3 = reg m0 .rdx) :
+    PO S cs ns pn m0 j (i + 1) (gOf σLoop (A.envAt k g d)) d' := by
+  obtain ⟨hdf0, hj, -, h20, -, hmiss, hN, hC, hF, -⟩ := hP
+  obtain ⟨hN', hC', hF'⟩ := keep_hi (σ := σLoop) (env := A.envAt k g d) (by decide) hN hC hF
+  refine ⟨hdf.trans hdf0, hj, hlt, ?_, ?_, fun i' hi' => ?_, hN', hC', hF', hS'⟩
+  · show BinOp.apply .add .W64 (g 20) (BitVec.ofNat 64 1) = _
+    rw [addW, h20, add_one]
+  · show BinOp.apply .add .W64 (g 3) (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (g 20) (BitVec.ofNat 64 1))
+      (BitVec.ofNat 64 4)) = _
+    rw [addW, addW, h20, add_one, shl4, h3]
+  · rcases Nat.lt_or_ge i' i with h | h
+    · exact hmiss i' h
+    · rw [show i' = i by omega]; exact hne
 
-section
-variable {S : Nat} {cs ns : List String} {pc pn : List (BitVec 64)} {m0 : MachineData}
+/-- **On to name `j + 1`** after column `i` matched name `j`. -/
+theorem po_found (hP : PO S cs ns pn m0 j i g d) (hdf : d'.df = d.df)
+    (hS' : SameOutside m0.dmem d'.dmem (scratch m0 S)) (heq : colAt cs i = nameAt ns j)
+    (hj1 : j + 1 < ns.length) (hn : ns.length ≤ 10) (h3 : g 3 = reg m0 .rdx) :
+    PO S cs ns pn m0 (j + 1) 0 (gOf (σFound j) (A.envAt k g d)) d' := by
+  obtain ⟨hdf0, -, hi, h20, -, hmiss, hN, -, hF, -⟩ := hP
+  have e : ∀ x, x ≠ 20 → x ≠ 25 → x ≠ 30 + j → x ≠ 28 → x ≠ 29 → gOf (σFound j) (A.envAt k g d) x = g x :=
+    fun x h1 h2 h3 h4 h5 => by
+      unfold gOf
+      simp only [σFound, sv_cons, sv_nil, h1, h2, h3, h4, h5, ite_false]
+      rfl
+  have hidx : colIndex cs (nameAt ns j) = i := colIndex_eq hi heq hmiss
+  refine ⟨hdf.trans hdf0, hj1, by omega, rfl, ?_, fun i' h => absurd h (Nat.not_lt_zero _), fun j' hj' => ?_, ?_,
+    fun j' hj' => ?_, hS'⟩
+  · show g 3 = _
+    rw [h3, Nat.mul_zero, off, BitVec.add_zero]
+  · rw [e _ (by omega) (by omega) (by omega) (by omega) (by omega), e _ (by omega) (by omega) (by omega) (by omega)
+      (by omega)]
+    exact hN j' hj'
+  · have e28 : sv (σFound j) 28 = .var (42 + 2 * j) := by simp [σFound, sv_cons]; omega
+    have e29 : sv (σFound j) 29 = .var (43 + 2 * j) := by simp [σFound, sv_cons]; omega
+    show (sv (σFound j) 28).eval (A.envAt k g d) = _ ∧ (sv (σFound j) 29).eval (A.envAt k g d) = _
+    rw [e28, e29]
+    show g (42 + 2 * j) = _ ∧ g (43 + 2 * j) = _
+    obtain ⟨a, b⟩ := hN (j + 1) hj1
+    rw [show 42 + 2 * j = 40 + 2 * (j + 1) by omega, show 43 + 2 * j = 41 + 2 * (j + 1) by omega]
+    exact ⟨a, b⟩
+  · rcases Nat.lt_or_ge j' j with h | h
+    · rw [e _ (by omega) (by omega) (by omega) (by omega) (by omega)]
+      exact hF j' h
+    · obtain rfl : j' = j := by omega
+      have : gOf (σFound j') (A.envAt k g d) (30 + j') = g 20 := by
+        unfold gOf
+        rw [show sv (σFound j') (30 + j') = .var 20 by
+          simp [σFound, sv_cons, show 30 + j' ≠ 20 by omega, show 30 + j' ≠ 25 by omega]]
+        rfl
+      rw [this, h20, hidx]
 
-theorem mapped_of_usize {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) : Mapped d a 8 :=
-  fun i hi => by rw [bytes_of_usizeAt h i hi]; rfl
-
-theorem mapped_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
-    Mapped d a bs.length :=
-  fun i hi => by rw [h i hi]; rfl
-
-/-- The `i`th string of a table: its pointer's and length's words, its bytes, its region one the table reads. -/
-theorem strs_at {d : DataMem} {a : BitVec 64} {xs : List String} {ps : List (BitVec 64)} (h : StrsAt d a xs ps)
-    {i : Nat} (hi : i < xs.length) :
-    UsizeAt d (a + BitVec.ofNat 64 (16 * i)) (ps.getD i 0).toNat ∧
-      UsizeAt d (a + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 8) (xs.getD i "").utf8ByteSize ∧
-      BytesAt d (ps.getD i 0) (xs.getD i "").toUTF8.toList ∧
-      ((ps.getD i 0), (xs.getD i "").utf8ByteSize) ∈ strsRegions a xs ps := by
-  obtain ⟨hl, hall⟩ := h
-  have hi' : i < ps.length := hl ▸ hi
-  obtain ⟨h1, h2, h3⟩ := hall i hi hi'
-  rw [getD_lt hi, getD_lt hi']
-  refine ⟨h1, by rw [addr_add]; exact h2, h3, List.mem_cons_of_mem _ (List.mem_map.mpr ⟨(ps[i], xs[i]), ?_, rfl⟩)⟩
-  have hz : i < (ps.zip xs).length := by rw [List.length_zip]; omega
-  have := List.getElem_mem hz
-  rwa [List.getElem_zip] at this
-
-/-- A table of strings is data memory. -/
-theorem strs_mapped {d : DataMem} {a : BitVec 64} {xs : List String} {ps : List (BitVec 64)} (h : StrsAt d a xs ps) :
-    Mapped d a (16 * xs.length) := fun j hj => by
-  obtain ⟨q, r, hq, hr, rfl⟩ : ∃ q r, q < xs.length ∧ r < 16 ∧ j = 16 * q + r :=
-    ⟨j / 16, j % 16, by omega, by omega, by omega⟩
-  obtain ⟨w1, w2, -⟩ := strs_at h hq
-  rw [← addr_add]
-  by_cases hr8 : r < 8
-  · exact mapped_of_usize w1 r hr8
-  · have := mapped_of_usize w2 (r - 8) (by omega)
-    rwa [addr_add, addr_add, show 16 * q + (8 + (r - 8)) = 16 * q + r by omega, ← addr_add] at this
-
-/-- The precondition's parts. -/
-theorem pre_parts (h : ColsPre S cs ns pc pn m0) :
-    StackOk m0 S ∧ StrsAt m0.dmem (reg m0 .rsi) ns pn ∧ StrsAt m0.dmem (reg m0 .rdx) cs pc ∧
-      (reg m0 .rcx).toNat = cs.length ∧ (∀ x ∈ ns, x ∈ cs) ∧ Mapped m0.dmem (reg m0 .rdi) (8 * ns.length) ∧
-      OffStack m0 S (reg m0 .rdi) (8 * ns.length) ∧
-      ∀ q ∈ strsRegions (reg m0 .rsi) ns pn ++ strsRegions (reg m0 .rdx) cs pc,
-        Apart q.1 q.2 (reg m0 .rdi) (8 * ns.length) ∧ OffStack m0 S q.1 q.2 := h
-
-/-- A region the search reads, by the precondition. -/
-theorem pre_rd (h : ColsPre S cs ns pc pn m0) {a : BitVec 64} {l : Nat}
-    (hq : (a, l) ∈ strsRegions (reg m0 .rsi) ns pn ++ strsRegions (reg m0 .rdx) cs pc) (hm : Mapped m0.dmem a l) :
-    Rd m0 S (reg m0 .rdi) (8 * ns.length) a l := by
-  obtain ⟨h1, h2⟩ := (pre_parts h).2.2.2.2.2.2.2 _ hq
-  exact ⟨hm, h2.1, h2.2, h1⟩
-
-/-- **Column `i`'s record.** -/
-theorem pre_rec (h : ColsPre S cs ns pc pn m0) {i : Nat} (hi : i < cs.length) :
-    Rd m0 S (reg m0 .rdi) (8 * ns.length) (reg m0 .rdx + BitVec.ofNat 64 (16 * i)) 16 ∧
-      UsizeAt m0.dmem (reg m0 .rdx + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 0) (pc.getD i 0).toNat ∧
-      UsizeAt m0.dmem (reg m0 .rdx + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 8) (cs.getD i "").utf8ByteSize := by
-  obtain ⟨-, -, hs, -⟩ := pre_parts h
-  obtain ⟨u1, u2, -⟩ := strs_at hs hi
-  have hall : Rd m0 S (reg m0 .rdi) (8 * ns.length) (reg m0 .rdx) (16 * cs.length) := by
-    obtain ⟨h1, h2⟩ := (pre_parts h).2.2.2.2.2.2.2 (reg m0 .rdx, 16 * cs.length)
-      (List.mem_append_right _ List.mem_cons_self)
-    exact ⟨strs_mapped hs, h2.1, h2.2, h1⟩
-  refine ⟨hall.sub (by decide) (by omega), ?_, u2⟩
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
-  exact u1
-
-/-- **Column `i`'s bytes.** -/
-theorem pre_col (h : ColsPre S cs ns pc pn m0) {i : Nat} (hi : i < cs.length) :
-    Rd m0 S (reg m0 .rdi) (8 * ns.length) (pc.getD i 0) (cs.getD i "").utf8ByteSize ∧
-      BytesAt m0.dmem (pc.getD i 0) (cs.getD i "").toUTF8.toList := by
-  obtain ⟨-, -, hs, -⟩ := pre_parts h
-  obtain ⟨-, -, hb, hq⟩ := strs_at hs hi
-  exact ⟨pre_rd h (List.mem_append_right _ hq) (str_len _ ▸ mapped_of_bytes hb), hb⟩
-
-/-- **Name `s`'s bytes.** -/
-theorem pre_name (h : ColsPre S cs ns pc pn m0) {s : Nat} (hs : s < ns.length) :
-    Rd m0 S (reg m0 .rdi) (8 * ns.length) (pn.getD s 0) (ns.getD s "").utf8ByteSize ∧
-      BytesAt m0.dmem (pn.getD s 0) (ns.getD s "").toUTF8.toList := by
-  obtain ⟨-, hn, -⟩ := pre_parts h
-  obtain ⟨-, -, hb, hq⟩ := strs_at hn hs
-  exact ⟨pre_rd h (List.mem_append_left _ hq) (str_len _ ▸ mapped_of_bytes hb), hb⟩
-
-/-- The `j`th byte of a string, at the entry. -/
-theorem byte_at {d : DataMem} {a : BitVec 64} {x : String} (h : BytesAt d a x.toUTF8.toList) {j : Nat}
-    (hj : j < x.utf8ByteSize) : ∃ v, x.toUTF8.toList[j]? = some v ∧ d.get? (a + BitVec.ofNat 64 j) = some v :=
-  have hj' : j < x.toUTF8.toList.length := by rw [str_len]; exact hj
-  ⟨_, List.getElem?_eq_getElem hj', h j hj'⟩
-
-/-! ## Reading at a cut -/
-
-/-- **The frame is on the stack**: bytes apart from the stack are apart from the frame. -/
-theorem apart_frame' {a : BitVec 64} {l F : Nat} (hst : Apart a l (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
-    (hF : F ≤ S) (hS : S ≤ (rspOf m0).toNat) : Apart a l (rspOf m0 - BitVec.ofNat 64 F) (F + 8) := by
-  unfold Apart at hst ⊢
-  rw [rsp_sub hS] at hst
-  rw [rsp_sub (by omega)]
-  omega
-
-/-- **Bytes the search reads are the entry's** at a cut. -/
-theorem rd_same {F : Nat} {d : MachineData} {r a : BitVec 64} {N l : Nat}
-    (hso : SameOutside m0.dmem d.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F)) (hrd : Rd m0 S r N a l)
-    (hF : F ≤ S) (hS : S ≤ (rspOf m0).toNat) {i : Nat} (hi : i < l) :
-    d.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
-  obtain ⟨-, hnw, hst, -⟩ := hrd
-  have hfr := apart_frame' hst hF hS
-  unfold NoWrap at hnw
-  unfold Apart at hfr
-  refine hso _ fun hin => ?_
-  rw [inRange_iff (by rw [rsp_sub (by omega)]; omega), toNat_add_ofNat _ _ (by omega), rsp_sub (by omega)] at hin
-  rw [rsp_sub (by omega)] at hfr
-  omega
+/-- **To the stores** after the last name, `j`, matched column `i`. -/
+theorem pd_done (hP : PO S cs ns pn m0 j i g d) (hdf : d'.df = d.df)
+    (hS' : SameOutside m0.dmem d'.dmem (scratch m0 S)) (heq : colAt cs i = nameAt ns j)
+    (hj1 : j + 1 = ns.length) : PD S cs ns m0 (gOf (σDone j) (A.envAt k g d)) d' := by
+  obtain ⟨hdf0, -, hi, h20, -, hmiss, -, -, hF, -⟩ := hP
+  have hidx : colIndex cs (nameAt ns j) = i := colIndex_eq hi heq hmiss
+  refine ⟨hdf.trans hdf0, fun j' hj' => ?_, hS'⟩
+  rcases Nat.lt_or_ge j' j with h | h
+  · rw [gOf_none fun q hq he => by
+      simp only [σDone, List.mem_singleton] at hq
+      subst hq
+      simp only at he
+      omega]
+    exact hF j' h
+  · obtain rfl : j' = j := by omega
+    show (sv (σDone j') (30 + j')).eval (A.envAt k g d) = _
+    rw [show sv (σDone j') (30 + j') = .var 20 by simp [σDone, sv_cons]]
+    show g 20 = _
+    rw [h20, hidx]
 
 end
 

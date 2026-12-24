@@ -309,7 +309,18 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
     LibcWitness.LiveApart.kept hrtA.2.1 hkd, hframe.mono fun a ha => ?_, fun a ho => ?_,
     LibcWitness.GotSlots.frame hrtA.2.2 fun _ _ _ _ => hdd _⟩,
     hres.move (fun i _ => hdd _) (fun a _ => hdd a), hsw, fun b hb => handed_of hC (hnb b hb) hkd, hpw,
-    (df_leaf hm).trans hdf⟩)
+    fun a ha ho => ?_, (df_leaf hm).trans hdf⟩)
+  · -- the result: data memory at the entry, none of the runtime's then, apart from the counter's tree
+    obtain ⟨r, hr, hin⟩ := ha
+    rw [List.mem_singleton] at hr
+    subst hr
+    rw [inRange_iff hnw] at hin
+    obtain ⟨i, hi, rfl⟩ := addr_of_range hin.1 hin.2
+    have hmine := (rsA_mine h hC (by simp [rsA] : (reg m0 .rdi, 24) ∈ rsA m0) (j := i) hi).2
+    rcases hown _ ho with h' | h' | h'
+    · exact hmine.2.1 h'
+    · exact hmine.not_unm h'
+    · exact hmine.2.2.2 h'
   · rcases ha with ha | ha | ha | ha | ha
     · exact .inl ha
     · exact .inr (.inl ha)
