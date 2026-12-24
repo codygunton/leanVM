@@ -393,7 +393,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
     exact hc3
   have hN1 : (reg m1 .rdi).toNat = N := by
     rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hal2 := hal.2
+  have hal2 := hal.2.1
   rw [hN1] at hal2
   obtain ⟨-, hh, halign, hlive'⟩ := hal2.resolve_left fun h ↦ hbuf0 h.1
   have apartBuf : ∀ (X : BitVec 64) (n : Nat), 0 < n →
@@ -478,7 +478,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
       rw [hrdx3, hrdi3]
       exact apartBuf _ _ (by omega) fun j hj ↦
         ⟨hpre.rA.1 j hj, hpre.rA.2.2.2 j hj⟩
-    apFR := hrdi3 ▸ subApart hpre.rA.2.2.1
+    apFR := fun _ ↦ hrdi3 ▸ subApart hpre.rA.2.2.1
     apOOne := by
       rw [hrdx3]
       exact apartBuf _ _ (by omega) fun j hj ↦

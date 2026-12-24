@@ -77,8 +77,8 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧
         At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2) st1 := by
-  obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
-    hmv, hwh⟩ := hA.p
+  obtain ⟨hdf, h30, h31, hlt, hsz, hpd, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj,
+    hcl, hsc, hmv, hwh, hcs⟩ := hA.p
   rw [hob, List.nil_append] at hrun hpos hdisj
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hbase : c.base.toNat + 2016 ≤ 2 ^ 64 := by omega
@@ -220,8 +220,9 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok (σstep S) [] resMC env st2.data) hcov (H' := NoH _)
       (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, h30, h31, by rw [h76n]; omega, cl, a, lines, pv, σc, sp, pf, ?_, ?_, ?_, ?_, hsc2, hmv2,
-    by rw [h76n]; exact hwh⟩
+    hdf2, h30, h31, by rw [h76n]; omega, hsz,
+    padsOk_held hpd fun p hp ↦ hkeepF p (.inr ⟨_, List.mem_append_right _ pd_mem_loopRest, hp⟩),
+    cl, a, lines, pv, σc, sp, pf, ?_, ?_, ?_, ?_, hsc2, hmv2, by rw [h76n]; exact hwh, hcs⟩
   · rw [hBc.bounds, List.mem_singleton] at hq
     subst hq
     exact align0 he (drop_region0 hBc (hg17.trans hA.fixed.base_eq) st2.data)

@@ -26,12 +26,12 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 variable [Host]
 
-/-- **The callees' contracts `883 → 1153` takes**: `malloc`, `memset`; the closure's vtable; for
-some stack sizes within the call's, the futex wake's, `drain`'s for race-free jobs and the
-trampoline's (`SumsTrampSpec`), which give `drain`'s on the published sums job and the inline
-call's (`sumsDrainSpec`, `sumsInlineSpec`). -/
+/-- **The callees' contracts `883 → 1153` takes**: `malloc`, `memset`; for some stack sizes
+within the call's, the futex wake's, `drain`'s for race-free jobs and the trampoline's
+(`SumsTrampSpec`), which give `drain`'s on the published sums job and the inline call's
+(`sumsDrainSpec`, `sumsInlineSpec`). The closure's vtable is the entry's (`ProvePre.vtS`). -/
 def Sums1153H (c : Call) : Prop :=
-  MallocSpec c.rt c.S ∧ MemsetSpec c.S ∧ ProveVt c.Rd c.m0.dmem sumsVt sumsTramp ∧
+  MallocSpec c.rt c.S ∧ MemsetSpec c.S ∧
     ∃ St Sw : Nat, St + drainFrame + 8 ≤ c.S ∧ Sw + 8 ≤ c.S ∧
       FutexWakeSpec Sw ∧ DrainSpecRaceFree c.rt St c.X.cell c.X.off ∧
       SumsTrampSpec c.rt St c.X.T c.X.tbs c.X.off c.X.cell
@@ -82,10 +82,10 @@ theorem seg_883 (hp : Placed WitnessProve.code k) (he : Entry c) (hH : Sums1153H
     (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g' st') st := by
-  obtain ⟨hmal, hset, hvt, St, Sw, hSt, hSw, hwake, hdr, htr⟩ := hH
+  obtain ⟨hmal, hset, St, Sw, hSt, hSw, hwake, hdr, htr⟩ := hH
   exact (to1018 hp he hmal hset hA).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h))
     fun ⟨_, h⟩ ↦ disp_1153 hp he hSt (by omega) hSw hwake (sumsDrainSpec hdr htr)
-      (sumsInlineSpec htr) hvt h
+      (sumsInlineSpec htr) he.vtS h
 
 end
 

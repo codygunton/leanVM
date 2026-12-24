@@ -66,8 +66,8 @@ variable [Kraken.Labels] {c : Call}
 /-- **Out of the loop**: the step `depth`, the claim the last; the scratch's two blocks to free. -/
 theorem LoopA.exit {g : Nat → BitVec 64} {d : MachineData} (h : LoopA c pl g d)
     (hd : (g 76).toNat = c.w.shape.depth) : LoopX c pl (fun g ↦ [tbBl g, pdBl g]) g d := by
-  obtain ⟨hdf, h30, h31, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, -, hmv,
-    hwh⟩ := h
+  obtain ⟨hdf, h30, h31, -, -, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, -, hmv,
+    hwh, -⟩ := h
   have hp : (claimBlocks (lastPb g) (lastWb g) ++ loopRest g a).Perm
       ([tbBl g, pdBl g] ++ (a.taken ++ dropBl g)) := by
     rw [← claim_dropBl]
@@ -182,8 +182,8 @@ theorem loop_back (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hpc : st1.pc = Host.addrOf (k + c1992.i)) (hne : g 30 ≠ g 76) :
     At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st1 := by
   have hBc : DropCut c1992 := dropCut_tbase _ _ _ _
-  obtain ⟨hdf, h30, h31, hle, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
-    hwh⟩ := hA.p
+  obtain ⟨hdf, h30, h31, hle, hsz, hpd, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
+    hmv, hwh, hcs⟩ := hA.p
   have hag1 : ∀ p, st1.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
     hm.sameOutside_within hA.wf wa1990 p fun ⟨_, hq, _⟩ ↦ absurd hq List.not_mem_nil
   have hk1 := hm.kept_ro hA.wf
@@ -196,12 +196,13 @@ theorem loop_back (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState}
     (fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _))
     (fun q hq ↦ by rw [hBc.aliases] at hq; cases hq) (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) e1992_cov fun a h ↦ h)
-    ⟨⟨hm.df.trans hdf, h30, h31, hle, cl, a, lines, pv, σc, sp, pf, hrun.same hk1 hag1, hpos,
+    ⟨⟨hm.df.trans hdf, h30, h31, hle, hsz, padsOk_held hpd fun p _ ↦ hag1 p, cl, a, lines, pv, σc,
+      sp, pf, hrun.same hk1 hag1, hpos,
       hdisj, claimAt_held (F := fun _ ↦ True) hcl (fun _ _ ↦ trivial) (fun _ h ↦ h)
         (bl := claimBlocks (lastPb g) (lastWb g)) fun p _ ↦ hag1 p,
       scratchAt_held hsc fun p _ ↦ hag1 p,
       movedAt_held (F := fun _ ↦ True) hmv (fun _ _ ↦ trivial) (fun _ _ ↦ trivial)
-        (bl := a.taken) (fun _ h ↦ h) fun p _ ↦ hag1 p, hwh⟩, hlt⟩
+        (bl := a.taken) (fun _ h ↦ h) fun p _ ↦ hag1 p, hwh, hcs⟩, hlt⟩
   · exact this
   · rw [hBc.bounds, List.mem_singleton] at hq
     subst hq

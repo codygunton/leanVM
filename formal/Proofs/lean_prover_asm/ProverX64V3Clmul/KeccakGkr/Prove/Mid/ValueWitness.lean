@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueJob
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValuePre
 public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -17,7 +18,10 @@ One memory `dm` and one entry state `mW` of the trampoline on which the hypothes
   claim's `ClaimPre`, no heap, the runtime, the worker's scratch, the job's bytes and the stack
   off the runtime), with `WORKER_ID`'s cell apart from the job's bytes;
 - `worker_dm`: `WorkerIdCell` and `WorkerTls` of the dispatch `wX` whose block of thread-local
-  storage is at `0x4000`, `WORKER_ID` at its `@DTPOFF` `0x40`.
+  storage is at `0x4000`, `WORKER_ID` at its `@DTPOFF` `0x40`;
+- `dispData_wX`: `ValueDispH`'s data facts at once on `wX` and `dm` (`WorkerTls`, `CellOffScratch`,
+  `WorkerIdCell`, `WORKER_ID`'s cell not wrapping around) and stack sizes meeting its inequalities;
+- `value_witness`: those and `tramp_pre` in one instance.
 
 The labels put `WORKER_ID`'s `tls_index` at `0x1000`, its `@DTPOFF` at `0x40`, the runtime's GOT
 slots at `8 j` and every other label at `0`; the runtime's invariant always holds, it owns nothing
@@ -48,7 +52,7 @@ theorem addr_dtpoff : addrOf workerIdDtpoff = (0x40 : BitVec 64) := by decide
 
 /-- The slot of the `j`-th of `runtimeSyms` is at `8 j`. -/
 theorem gotAddr_w : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) :=
-  by heavy_decide
+  by decide +kernel
 
 /-! ## The job -/
 
@@ -200,8 +204,9 @@ theorem tlsScratch_dm : TlsScratch σ0 1 wX.tbs 0 lines dm := by
       le_refl _⟩, ⟨0, ⟨mapped_at (hold 13 (by decide)) 32 1 (by decide),
         (wordOf_at (hold 13 (by decide)) 32 1 (by decide)).trans (by decide)⟩, .inl rfl⟩,
     by decide, noWrap_of (by decide), fun _ h ↦ absurd h (Nat.not_lt_zero _),
-    mapped_of (hold 13 (by decide)) 40 (by decide)⟩,
-    fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij, fun _ _ h ↦ h⟩
+    mapped_of (hold 13 (by decide)) 40 (by decide), noWrap_of (by decide)⟩,
+    fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ by simp [InRange, lineBlock] at h⟩⟩
 
 /-- **`ValueTrampSpec`'s precondition holds** on the claim of the one task: `WORKER_ID`'s cell
 apart from the job's bytes, a claim the dispatch makes, `JobSpec`'s precondition (`ClaimPre` with no
@@ -244,10 +249,41 @@ theorem worker_dm : WorkerIdCell wX ∧ WorkerTls (VJ wE wM) dm wX ∧ WordAt dm
   rw [addr_dtpoff]
   decide
 
+/-- **`WORKER_ID`'s cell is off the worker's `SCRATCH` cell** (`CellOffScratch`, a hypothesis of
+the dispatch's pool path): `0x4040` is not among `0x5000`'s `40` bytes. -/
+theorem cellOff_wX : CellOffScratch wX := by
+  intro i hi j hj h
+  simp only [wX, scratchCell, scratchCellBytes, InRange] at h
+  bv_omega
+
+/-- **`ValueDispH`'s data facts hold together** on `wX` and `dm`: `WORKER_ID`'s `tls_index`, its
+cell off the `SCRATCH` cell, at the block plus `@DTPOFF`, not wrapping around; and a call's stack `S`
+with the stacks of `drain`, the futex wake and `__tls_get_addr` within it. -/
+theorem dispData_wX : WorkerTls (VJ wE wM) dm wX ∧ CellOffScratch wX ∧ WorkerIdCell wX ∧
+    NoWrap wX.cell 8 ∧ ∃ S Sd Sw St : Nat, Sd + drainFrame + 8 ≤ S ∧ Sw + 8 ≤ S ∧ St + 88 ≤ Sd :=
+  ⟨worker_dm.2.1, cellOff_wX, worker_dm.1, by unfold NoWrap; decide,
+    88 + drainFrame + 8, 88, 0, 0, le_refl _, by omega, le_refl _⟩
+
+/-- **`ValueDispH`'s data facts and the trampoline's precondition hold together** on `wX`, `wE`,
+`wM` and `dm` (the entry state `mW` over `dm`). -/
+theorem value_witness :
+    (WorkerTls (VJ wE wM) dm wX ∧ CellOffScratch wX ∧ WorkerIdCell wX ∧ NoWrap wX.cell 8 ∧
+      ∃ S Sd Sw St : Nat, Sd + drainFrame + 8 ≤ S ∧ Sw + 8 ≤ S ∧ St + 88 ≤ Sd) ∧
+    (∀ i < 8, ¬ VJ wE wM (wX.cell + BitVec.ofNat 64 i)) ∧ ClaimOf wM.T wM.tasks wc ∧
+      ClaimPre wS (vJob wE wM) wX.cell (VInv wX.dtp wE wM) (VJc wE wM wX.cell) (fun _ _ ↦ True) wc
+        mW ∧
+      HeapPre wS σ0 wM.T wX.tbs 0 lines (fun _ ↦ []) mW ∧ RtAt ProverAsm.Witness.Commit.rt σ0 mW.dmem ∧
+      TlsScratch σ0 wM.T wX.tbs 0 lines mW.dmem ∧
+      ∀ p, VJc wE wM wX.cell p ∨ scratchRet mW wS p → OffRt σ0 wM.T wX.tbs 0 lines p :=
+  ⟨dispData_wX, tramp_pre⟩
+
 end
 
+#guard_axioms cellOff_wX
 #guard_axioms vInv_dm
 #guard_axioms tramp_pre
 #guard_axioms worker_dm
+#guard_axioms dispData_wX
+#guard_axioms value_witness
 
 end ProverX64V3Clmul.KeccakGkr.Prove.ValueWitness
