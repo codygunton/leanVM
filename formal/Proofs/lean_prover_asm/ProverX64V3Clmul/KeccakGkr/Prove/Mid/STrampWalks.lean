@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.STrampCuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Div
+public import Elf.X64.Sym.Div
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.STrampCuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
@@ -89,6 +91,10 @@ theorem ok_w41 : callOk2 σChunk [] [] c41 c69 11 w41.S1 limF climOut [] = true 
     (c41.dirty ++ limF ++ climOut).all (covered σChunk [] c41 c69) = true ∧
     w41.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
+/-- `memset`'s arguments: `out` (frame offset `144`), `0`, `1536`. -/
+theorem ok_w41_args : w41.S1.reg .rdi = some (.ptr 0 144) ∧ w41.S1.reg .rsi = some (.lit 0) ∧
+    w41.S1.reg .rdx = some (.lit 1536) := by decide +kernel
+
 theorem ok_w69_none : edgeOkF 18 [] c69 c15 11 w69.S0 limF = true ∧
     (c69.dirty ++ limF).all (covered [] [] c69 c15) = true := by decide +kernel
 
@@ -151,6 +157,92 @@ theorem ok_w170_task : edgeOkF 18 [] c170 c15 11 w170.S1 limX = true ∧
     (c170.dirty ++ limF).all (covered [] [] c170 c15) = true := by decide +kernel
 
 theorem ok_w192 : exitOk fsz c192.toCut w192.S0 (.var 16) [] = true := by decide +kernel
+
+end
+
+/-! ## The block's XORs, written down -/
+
+@[expose] public section
+
+/-- Word `j` of entry `stepOf q`'s half XORed with word `j` of row `q`: region `11`'s word at
+`48 stepOf q + 8 j` and `out`'s at frame offset `144 + 24 q + 8 j`. -/
+def xorV (q j : Nat) : Sym :=
+  .bin .xor .W64 (.load 11 (48 * ProverAsm.Model.KeccakGkr.stepOf q + 8 * j) 8)
+    (.load 0 (144 + 24 * q + 8 * j) 8)
+
+/-- **The block's XORs in a leaf's writes**: each of the `64` entries' half (`48 stepOf q`, its
+three words) the XOR of its words and row `q`'s, and the other bytes of region `11` unwritten. -/
+def xorOk (S : SState) : Bool :=
+  ((List.range 64).all fun q ↦ (List.range 3).all fun j ↦ (List.range 8).all fun i ↦
+    decide (findWrite 11 (48 * ProverAsm.Model.KeccakGkr.stepOf q + 8 * j + i) S.mem =
+      some (xorV q j, i))) &&
+  (List.range 3048).all fun o ↦ decide (o % 48 < 24) || (findWrite 11 o S.mem).isNone
+
+end
+
+public section
+
+theorem xor_w170 : xorOk w170.S0 = true ∧ xorOk w170.S1 = true := by decide +kernel
+
+/-! ## `out` across the calls' joins -/
+
+@[expose] public section
+
+/-- **A leaf leaves `out` alone**: no byte of `out` (frame offsets `144` to `1680`) is written. -/
+def outKept (S : SState) : Bool :=
+  (List.range 1536).all fun o ↦ (findWrite 0 (144 + o) S.mem).isNone
+
+end
+
+public section
+
+theorem out_kept : outKept w133.S0 = true ∧ outKept w142.S0 = true ∧ outKept w153.S0 = true ∧
+    outKept w164.S0 = true := by decide +kernel
+
+end
+
+public section
+
+/-! ## `fold_group`'s arguments at its calls -/
+
+/-- `fold_group::<32>`'s arguments: RDI the `BitFold` (ghost `49`), RSI and RDX `committed`, RCX `n`,
+R8 the slots, R9 the block's first step, `out` (frame offset `144`) at offset `8`. -/
+theorem ok_w127_args : w127.S0.reg .rdi = some (.var 49) ∧ w127.S0.reg .rsi = some (.var 33) ∧
+    w127.S0.reg .rdx = some (.var 34) ∧ w127.S0.reg .rcx = some (.var 32) ∧
+    w127.S0.reg .r8 = some (.var 46) ∧ w127.S0.reg .r9 = some (.var 59) ∧
+    ∀ i < 8, findWrite 0 (8 + i) w127.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+/-- `fold_group::<16>`'s arguments, as `fold_group::<32>`'s. -/
+theorem ok_w135_args : w135.S0.reg .rdi = some (.var 49) ∧ w135.S0.reg .rsi = some (.var 33) ∧
+    w135.S0.reg .rdx = some (.var 34) ∧ w135.S0.reg .rcx = some (.var 32) ∧
+    w135.S0.reg .r8 = some (.var 46) ∧ w135.S0.reg .r9 = some (.var 59) ∧
+    ∀ i < 8, findWrite 0 (8 + i) w135.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+/-- `fold_group::<8>`'s arguments: R8 the one slot (region `11`'s word). -/
+theorem ok_w144_args : w144.S0.reg .rdi = some (.var 49) ∧ w144.S0.reg .rsi = some (.var 33) ∧
+    w144.S0.reg .rdx = some (.var 34) ∧ w144.S0.reg .rcx = some (.var 32) ∧
+    w144.S0.reg .r8 = some (.load 11 0 8) ∧ w144.S0.reg .r9 = some (.var 59) ∧
+    ∀ i < 8, findWrite 0 (8 + i) w144.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+/-- `fold_group::<64>`'s arguments: R8 the slots, R9 their count, the block's first step at offset
+`8` and `out` at `16`. -/
+theorem ok_w155_args : w155.S0.reg .rdi = some (.var 49) ∧ w155.S0.reg .rsi = some (.var 33) ∧
+    w155.S0.reg .rdx = some (.var 34) ∧ w155.S0.reg .rcx = some (.var 32) ∧
+    w155.S0.reg .r8 = some (.var 46) ∧ w155.S0.reg .r9 = some (.var 47) ∧
+    (∀ i < 8, findWrite 0 (8 + i) w155.S0.mem = some (.var 59, i)) ∧
+    ∀ i < 8, findWrite 0 (16 + i) w155.S0.mem = some (.ptr 0 144, i) := by decide +kernel
+
+end
+
+/-! ## The divisions' edges -/
+
+theorem ok_div34 : edgeOkF 18 [] c34 c35 11 (afterDiv 60 61 c34.S) [] = true ∧
+    (c34.dirty ++ []).all (covered [] [] c34 c35) = true ∧
+    stFree (some 60) c34.S = true ∧ stFree (some 61) c34.S = true := by decide +kernel
+
+theorem ok_div40 : edgeOkF 18 [] c40 c41 11 (afterDiv 60 61 c40.S) [] = true ∧
+    (c40.dirty ++ []).all (covered [] [] c40 c41) = true ∧
+    stFree (some 60) c40.S = true ∧ stFree (some 61) c40.S = true := by decide +kernel
 
 end
 

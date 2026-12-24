@@ -113,8 +113,9 @@ theorem drain_conv2 (he : Entry c) {Sd : Nat}
         (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8) (Bf2 c g) c.rt σ c.X.T c.X.tbs
         c.X.off lines (Val2 c g) m m') := fun m ⟨hdp, hpre, hap⟩ ↦
   (hdr σ lines (y2 c g tns d0) c.X.w0 m ⟨by rw [sumsJob_y2 he]; exact hdp, hpre, hap⟩).mono
-    fun _ h ↦ h.imp_left fun ⟨h1, h2, hsv, hdf, σ', lines', hst, hpa, hso⟩ ↦
-      ⟨h1, h2, hsv, hdf, σ', lines', hst, hso, hpa⟩
+    fun _ h ↦ (h.imp_left fun ⟨h1, h2, hsv, hdf, σ', lines', hst, hpa, hso, _⟩ ↦
+      ⟨h1, h2, hsv, hdf, σ', lines', hst, hso, hpa⟩).imp_right
+        ProverAsm.Statement.atStop_of_atAllocFailure
 
 /-- **The trampoline's contract for the kit** from `SumsInlineSpec`. -/
 theorem tramp_conv2 (he : Entry c) {Si : Nat}
@@ -129,8 +130,9 @@ theorem tramp_conv2 (he : Entry c) {Si : Nat}
   fun m ⟨h1, h2, h3, _, h5, h6, h7, h8, h9, hpre⟩ ↦
   (hin σ lines (y2 c g tns d0) c.X.w0 m
     ⟨h1, h2, by rw [y2_tasks he]; exact h3, h5, h6, h7, h8, h9, hpre⟩).mono
-    fun _ h ↦ h.imp_left fun ⟨e1, e2, hsv, hdf, σ', lines', hst, hpa, hso⟩ ↦
-      ⟨e1, e2, hsv, hdf, σ', lines', hst, hso, hpa⟩
+    fun _ h ↦ (h.imp_left fun ⟨e1, e2, hsv, hdf, σ', lines', hst, hpa, hso, _⟩ ↦
+      ⟨e1, e2, hsv, hdf, σ', lines', hst, hso, hpa⟩).imp_right
+        ProverAsm.Statement.atStop_of_atAllocFailure
 
 omit [Host] in
 /-- At least one task: `n ≥ 512`. -/

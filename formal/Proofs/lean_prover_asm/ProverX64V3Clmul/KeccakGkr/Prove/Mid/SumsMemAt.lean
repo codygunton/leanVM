@@ -98,7 +98,16 @@ theorem foldBls_nw {d0 : DataMem}
 theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g st)
     (hf : FoldsT c g tns st.data)
     (hr : RunAt c lines (sumsBl c g :: blkF c g tns) (sp1 c) σc st.data)
-    (hk : PubKeep K2 c sl st.data m) : SumsMem (y2 c g tns st.data.dmem) m := by
+    (hk : PubKeep K2 c sl st.data m)
+    (hsa : ∀ i < (y2 c g tns st.data.dmem).gs.length, ∀ p,
+      InRange ((y2 c g tns st.data.dmem).sps.getD i 0)
+        (8 * ((y2 c g tns st.data.dmem).gs.getD i (0, [])).2.length) p →
+      ¬ FoldGroup.DataFp
+        (ProverAsm.Model.KeccakGkr.groupChunks ((y2 c g tns st.data.dmem).gs.getD i (0, [])).2.length)
+        ((y2 c g tns st.data.dmem).fp + BitVec.ofNat 64 (56 * i))
+        ((y2 c g tns st.data.dmem).tns.getD i (0, 0)).2 (y2 c g tns st.data.dmem).cp
+        (y2 c g tns st.data.dmem).committed.size p) :
+    SumsMem (y2 c g tns st.data.dmem) m := by
   have hP := hA.p
   have hp883 := hP.p.1.p
   have hlt := nM_lt he
@@ -139,8 +148,24 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
   have hgrM := groupsAt_keep hp883.groups hp883.groupsLen.2 hg fun i hi ↦
     slotsAgree h0 h1 hp883.slots0.2 hp883.slots1.2 _
   obtain ⟨hfl, h107, hfbuf, hfold⟩ := hf.keep (d' := { st.data with dmem := m }) hblF
+  -- The environment's words are the frame's: they do not wrap around.
+  have hbnw : c.base.toNat + 2016 ≤ 2 ^ 64 := hA.wf.noWrap 0 _ _ hb0
+  have fnw : ∀ {o n : Nat}, o + n ≤ 2016 → 0 < n → NoWrap (c.base + BitVec.ofNat 64 o) n :=
+      fun {o n} h hn ↦ by
+    unfold NoWrap
+    rw [toNat_add_ofNat _ _ (by omega)]
+    omega
+  have fmap : ∀ {o n : Nat}, o + n ≤ 2016 → Mapped m (c.base + BitVec.ofNat 64 o) n :=
+      fun {o n} h i hi ↦ by
+    rw [add_add_ofNat]
+    exact hk.kept _ (hA.wf.mapped 0 _ _ hb0 (o + i) (by omega))
   refine ⟨?e, ⟨?pr1, ?pr2⟩, ?fr, ⟨?f1, ?f2, ?f3, ?f4, ?f5⟩, ⟨?v1, ?v2, ?v3⟩, ?np, ?npos,
-    ⟨?gv1, ?gv2⟩, rfl, ?sps, ?groups, ⟨?fv1, ?fv2⟩, ?tns, ?folds, ?committed, ?buf, wtsM_length,
+    ⟨?gv1, ?gv2⟩, rfl, ?sps, ?groups, ⟨?fv1, ?fv2⟩, ?tns, ?folds, ?committed, ?buf,
+    ⟨fnw (by decide) (by decide), fnw (by decide) (by decide), fnw (by decide) (by decide),
+      fnw (by decide) (by decide), fnw (by decide) (by decide), fnw (by decide) (by decide),
+      fnw (by decide) (by decide), fnw (by decide) (by decide), fmap (by decide),
+      fmap (by decide)⟩,
+    ?spsApart, wtsM_length,
     foldBls_nw hr, fun _ hg _ hs ↦ slots_in he hg hs, (nM_facts he).2.1,
     constAt_at he hr hk he.perm, fun N hN ↦ constAt_at he hr hk (he.masks N hN)⟩
   case e =>
@@ -252,6 +277,7 @@ theorem sumsMem_at (he : Entry c) (hA : At2 k c.m0 2008 (Out c) NoH c1018 (P1018
     have := fw (o := 272) (v := .var 102) (by simp [c1018, base, wordsHead, wordsDiv, words919,
       foldsWords2]) (by decide) (by decide)
     rwa [show (Sym.var 102).eval (c1018.envAt k g st.data) = g 102 from rfl, h102] at this
+  case spsApart => exact hsa
   case tns => exact hfl
   case folds =>
     refine ⟨hfbuf, fun i (hi : i < (groupsM c).length) ↦ ?_⟩
