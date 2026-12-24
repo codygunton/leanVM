@@ -218,7 +218,8 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
     (hW : ∀ p, W p → InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p ∨ OpScratch c s p ∨
       InRange c.rows 192 p ∨ InRegions N p)
     (hrsp : rspOf m' = c.R) (hdf : m'.df = false) {rh' : List RowsHdr}
-    {e : ProverAsm.Model.Trace.Emit} (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' e)
+    {e : ProverAsm.Model.Trace.Emit}
+    (hrp : RowsPushed m.dmem m'.dmem c.rows s.rh rh' (esCnt s.es) (esBc s.es) e)
     (hB : s.blocks.Perm (Ob ++ KB))
     (hB' : ({ s with σ := σ', es := s.es ++ [e], rh := rh' } : LS).blocks.Perm (N ++ KB))
     (hObR : ∀ b ∈ Ob, b ∈ rowSetBlocks s.rh) (hls : LiveSwap s.σ σ' Ob N)
@@ -366,7 +367,7 @@ theorem On.of_rowBlocks {L : Nat} {m m' : MachineData} (h : On c s L m) {σ' : R
     exact (keep p hm ho (fun ⟨b, hb, hpb⟩ ↦ H.frame_not_block hf ⟨b, hObb hb, hpb⟩) hst
       (fun hop ↦ hop.2.2 (hp.elim .inl (fun h ↦ .inr h))) hrw).1
   -- **The objects.**
-  obtain ⟨cs, br, -, n, -, hrs', -⟩ := id hrp
+  obtain ⟨n, -, hrs', -⟩ := id hrp
   have hlanes : LanesPushed m.dmem m'.dmem c.la s.hk s.hk s.ks s.ks :=
     .inl ⟨rfl, rfl, fun p hp ↦ by
       rcases hp with hp | ⟨y, hy, hpy⟩

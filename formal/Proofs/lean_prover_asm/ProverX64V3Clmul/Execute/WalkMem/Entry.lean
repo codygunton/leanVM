@@ -618,7 +618,7 @@ theorem leaf_inv (hbaby : BabyBlocksPos) (hsh : K.Shared m.dmem (reg m .rsi) pla
     · intro hb htb b hbm
       rw [hrsp']; exact P.apart_callee (P.table.2.2 hb htb b hbm)
   refine ⟨hon, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨⟨P.rt.2.2.1, P.live, P.rt.1, P.table.1⟩, ?_, fun _ ↦ rfl, ?_, ?_⟩,
-    ⟨rfl, rfl⟩, limitOk_stepLimit _, hpc.2, hfp.2, P.planWF, P.ins, P.counts⟩
+    ⟨rfl, rfl⟩, limitOk_stepLimit _, hpc.2, hfp.2, P.planWF, P.ins, P.counts, P.cnts⟩
   · rw [rg rdi, load_eq (Env.base_eq h3) rfl hR.pc]
   · rw [rg rdx, hend]; rfl
   · rw [rg rcx, load_eq (Env.base_eq h3) rfl hR.steps]

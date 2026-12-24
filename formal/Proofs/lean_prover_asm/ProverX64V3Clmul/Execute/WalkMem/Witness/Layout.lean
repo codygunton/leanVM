@@ -122,9 +122,9 @@ buckets' from byte `16`. -/
 def ctrlByte (j : Nat) : UInt8 := if j = 1 ∨ j = 17 then 0x4F else 0xFF
 
 /-- The page's two used cells' words, by offset: cell `0` written (the limbs `5`, `7`, `11`, count
-`1`, state byte `2` at `28`), cell `1` linked (state byte `1` at `60`). -/
+`0`, state byte `2` at `28`), cell `1` linked (state byte `1` at `60`). -/
 def pageWords : List (Nat × Nat) :=
-  [(0, 5), (8, 7), (16, 11), (24, 1 + 2 * 2 ^ 32), (56, 2 ^ 32)]
+  [(0, 5), (8, 7), (16, 11), (24, 2 * 2 ^ 32), (56, 2 ^ 32)]
 
 /-- The page's byte `q`: its first two cells; `0` past them. -/
 def pageByte (q : Nat) : UInt8 := if q < 64 then wordsByte pageWords q else 0

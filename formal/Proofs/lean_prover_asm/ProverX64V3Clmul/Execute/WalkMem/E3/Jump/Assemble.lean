@@ -60,7 +60,7 @@ theorem readsOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hT : TakenOk K rt S)
   rw [state_eta hpc2]
   refine read_f hpl hg hgo hS hbaby h0 hF fun st3 s3 hpc3 hA ↦ ?_
   rw [state_eta hpc3]
-  refine (row_push hpl hmal hdg h0 hA).bind fun st4 h4 ↦ ?_
+  refine (row_push hpl hmal hdg hpre hA).bind fun st4 h4 ↦ ?_
   rcases h4 with hP | hstop
   · exact branch hpl hpre hA hP fun st5 hpc5 hJ ↦ hT k hpl c s0 L oc od of m0 st5 hK rfl rfl hpre hpc5 hJ
   · exact .done _ (.inr hstop)

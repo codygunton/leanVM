@@ -259,7 +259,8 @@ def PutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 /-- **The row**: from the result's bump, the back edge with the step's row pushed, or a stop. -/
 def RowOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 x1 s m,
-    c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtBump c s0 L m0 isXor a b cc x1 s m →
+    c.K = K → c.rt = rt → c.S = S → OpPre c s0 L (arithOp isXor a b cc) m0 →
+    AtBump c s0 L m0 isXor a b cc x1 s m →
     Eventually (step1 Host.exe) (fun st' ↦
       RowPost c k s0 L m0 isXor a b cc s.mem st' ∨ AtStop st') ⟨m, Host.addrOf (k + 5590)⟩
 

@@ -350,7 +350,7 @@ theorem head_E (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
         o + 8 + n ≤ frameBytes → 0 < n → WordAt st.data.dmem (c.slot o) n v →
         WordAt st'.data.dmem (c.slot o) n v := fun hmiss ho hn hv ↦ hon.slot_keep hwf hm' w1 hmiss ho hn hv
     exact head_F hpl hpc' ⟨H', ⟨H.rel, A.head, A.notReached, ⟨by omega, hlim.2.2 (by omega)⟩, A.pcLt,
-        H.fpLt, H.wf, H.ins, H.cnt⟩,
+        H.fpLt, H.wf, H.ins, H.cnt, H.rows⟩,
       by rw [rg hm' c1]; show env.load 0 (432 + 8) 8 = _; exact load_slot' A.w432,
       kp (by decide) (by decide) (by decide) A.w20,
       slot_write' (c := c) hm' hr0 (o := 80) (n := 4) (v := .load 0 28 4)
@@ -374,7 +374,7 @@ theorem head_step (hS : ExecErrorNewSpec c.rt c.S) (hbaby : BabyBlocksPos)
     Eventually (step1 Host.exe) (HeadGoal k c a L n) st := by
   obtain ⟨hpc, s, hI, rfl⟩ := h
   have H : HeadCore c a L s st.data := ⟨hI.on, hI.acc, hI.rel, hI.lim, hI.pcLt, hI.fpLt, hI.wf,
-    hI.ins, hI.cnt, hI.regs.2.2.2.2.1, hI.regs.2.2.2.2.2⟩
+    hI.ins, hI.cnt, hI.rows, hI.regs.2.2.2.2.1, hI.regs.2.2.2.2.2⟩
   have kE : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
       Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st' :=
     fun st' hp A ↦ head_E hS hbaby hpl hp A

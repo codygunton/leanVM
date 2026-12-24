@@ -35,10 +35,11 @@ open ProverX64V3Clmul.Execute.WalkMem.E4.Deref (s5309 s5322 s5335 s5340)
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail (PushCode RowWalksAt NewChunkWalksAt)
 
 /-- `Jump`'s copy of the push: the `Jrow` table (`4`, `1616(%rsp)`), from `4002` and `4023` to the
-branch `4051`; R14 the chunks' pointer, R13 `3 n`, RBP kept. -/
+branch `4051`; R14 the chunks' pointer, R13 `3 n`, RBP kept; the row's counts `c`'s at `48(%rsp)`,
+`d`'s at `448(%rsp)`, `f`'s in R12. -/
 @[expose] public def jumpPush : PushCode :=
   { j := 4, iM := 4002, iR := 4007, iH := 4015, i0 := 4023, i1 := 4028, i2 := 4033, iE := 4051,
-    rP := .r14, rN := .r13, rK := .rbp }
+    rP := .r14, rN := .r13, rK := .rbp, c0 := 48, c1 := some 448 }
 
 set_option Elab.async false
 
@@ -55,16 +56,7 @@ sym_walk wBr := run code jt [5720, 4053] 4051 sNone
 
 /-- `Jump`'s push into the last chunk of its table. -/
 public theorem rowWalks_jump : RowWalksAt jumpPush :=
-  ⟨⟨_, jp0, by decide +kernel⟩, ⟨_, _, _, jp1, by decide +kernel⟩,
-    ⟨_, jp2, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by
-        intro o ho
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl | rfl | rfl
-        · exact ⟨.load 0 56 8, by decide +kernel⟩
-        · exact ⟨.load 0 456 8, by decide +kernel⟩
-        · exact ⟨.reg .r12, by decide +kernel⟩
-        · exact ⟨.load 0 1272 8, by decide +kernel⟩⟩⟩
+  ⟨⟨_, jp0, by decide +kernel⟩, ⟨_, _, _, jp1, by decide +kernel⟩, ⟨_, jp2, by decide +kernel⟩⟩
 
 /-- `Jump`'s push into a new chunk of its table. -/
 public theorem newChunkWalks_jump : NewChunkWalksAt jumpPush :=

@@ -69,7 +69,7 @@ theorem bodyOk_of_segs {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
   · exact ofStop _ hstop
   dsimp only at hpc4
   subst hpc4
-  refine (hW k hp c s0 L isXor a b cc m0 s1.mem s4 d4 hK hrt hS hpre.on hBump).mono ?_
+  refine (hW k hp c s0 L isXor a b cc m0 s1.mem s4 d4 hK hrt hS hpre hBump).mono ?_
   rintro st' (⟨hpc', hkeep, s', hon, hstep, hmem, hr, hks, hes, hrdi, h1232⟩ | hstop)
   swap
   · exact .inr hstop

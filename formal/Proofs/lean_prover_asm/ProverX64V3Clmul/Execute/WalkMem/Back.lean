@@ -67,7 +67,7 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
     (h : BackSt k c a L s0 st) :
     Eventually (step1 Host.exe)
       (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ AtStop st) st := by
-  obtain ⟨hpc, s, pass, rel, hon, acc, hrdi, hpc1, hfp, h1232, hcnt⟩ := h
+  obtain ⟨hpc, s, pass, rel, hon, acc, hrdi, hpc1, hfp, h1232, hcnt, hrows⟩ := h
   have hwf : (c.env st.data [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm : Match (c.env st.data [] [] 0) (handlerS [] [] [] []) st.data :=
     hon.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
@@ -85,7 +85,7 @@ theorem back_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {st : MachineState}
     have := eval_ptr (c.env_base_fixed st.data [] [] 0 hj) 0
     simpa using this
   refine .done _ (.inl ⟨hpc', { s with r := { s.r with steps := s0.r.steps + 1 } },
-    ⟨hon'.withSteps _, ?_, (acc.congr hd).withSteps _, rel, ?_, ?_, hfp, pass.wf, pass.ins, hcnt⟩, rfl⟩)
+    ⟨hon'.withSteps _, ?_, (acc.congr hd).withSteps _, rel, ?_, ?_, hfp, pass.wf, pass.ins, hcnt, hrows⟩, rfl⟩)
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · refine (hm'.regs .rdi _ hrdi').trans ?_
       show BinOp.apply .add .W32 (st.data.regs.get64 .rdi) (BitVec.ofNat 64 1) = _
