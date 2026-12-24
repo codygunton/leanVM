@@ -178,7 +178,7 @@ def LeftAt (c : SC) (g : Nat → BitVec 64) (ke kv : Nat) : Prop :=
 
 /-- **Phase G's shared facts**: `SBase` with the names', the instructions', the hint map's, the
 witness's blocks and `more`; the names `names`, the instructions `prog`, the hint map holding `byPc`,
-the witness `w`. -/
+the witness `w`; the empty singleton's control bytes the static group. -/
 structure GCore (c : SC) (g : Nat → BitVec 64) (d : MachineData) (names : List String)
     (prog : List Op) (byPc : List (Nat × List RHint)) (w : List (String × List (List E)))
     (more : List HeapBlock) : Prop where
@@ -188,6 +188,8 @@ structure GCore (c : SC) (g : Nat → BitVec 64) (d : MachineData) (names : List
   ops : OpsVec d.dmem g prog
   map : MapHolds c d.dmem c.mapA byPc
   wit : WitVec d.dmem g w
+  /-- The empty singleton's control bytes the static group. -/
+  stat : CtrlStatic d.dmem c.mapA
 
 /-- **At `streams`** (`.LBB19_95`, the head of the streams' loop): for some oracle prefix `o`, the
 stream records from the `k`th (`120(%rsp)`, ghost `84`, its address; `128(%rsp)`, `85`, their end),

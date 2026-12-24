@@ -79,7 +79,7 @@ def PSo (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (w : List (String × List (List E))) (k ke kv : Nat),
     LS c o names prog byPc w k ke kv ∧ SPos c g k ∧ LeftAt c g ke kv ∧
     (c.A.streams[k]!).1 < names.length ∧ (g 87).toNat = (c.A.streams[k]!).2 ∧
-    ((AllocFailedAt c g d 89 ∧ GCore c g d names prog byPc w []) ∨
+    (((g 89).toNat = 2 ^ 64 - 1 ∧ (g 90).toNat % 2 ^ 32 = allocFailed ∧ GCore c g d names prog byPc w []) ∨
       (NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat names[(c.A.streams[k]!).1]! ∧
         GCore c g d names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat)))
 

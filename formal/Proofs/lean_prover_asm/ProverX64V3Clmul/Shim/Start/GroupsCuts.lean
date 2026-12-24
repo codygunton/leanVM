@@ -92,12 +92,13 @@ its name's index and entry count read there. -/
 def streams : Cut2 :=
   mk 443 [(.rbx, .ptr 0 (slot 28))] (gW ++ sW) [(84, 16)] (aliases := [(.var 84, 6, 0)]) (ro := [6])
 
-/-- **The name's index in range** (448): RAX the index; the name's `&str` in region 7. -/
+/-- **The name's index in range** (448): RAX the index; the name's `&str` in region 7, in the
+names' buffer (born: a block `start` owns). -/
 def name5 : Cut2 :=
   mk 448 [(.rbx, .ptr 0 (slot 28)), (.rax, .var 86)]
     (gW ++ sW) [(84, 16), (88, 16)]
     (aliases := [(.var 84, 6, 0), (.bin .add .W64 (.var 31) (.bin .shl .W64 (.var 86) (.lit 4)), 7, 0)])
-    (ro := [6, 7]) (ret := 456)
+    (ro := [6, 7]) (born := [7]) (ret := 456)
 
 /-- After `string_of` (456): R13 the entry count. -/
 def so : Cut2 :=

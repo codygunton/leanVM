@@ -160,9 +160,10 @@ theorem ckStreams0_errWit : edgeOk2 σStreams0_errWit streams errWit 6 wStreams.
   decide +kernel
 
 /-- `Streams`'s leaf `S1` at `name5`. -/
-def σStreams1_name5 : List (Nat × Sym) := [(86, .load 6 0 8)]
+def σStreams1_name5 : List (Nat × Sym) :=
+  [(86, .load 6 0 8), (88, .bin .add .W64 (.var 31) (.bin .shl .W64 (.load 6 0 8) (.lit 4)))]
 
-theorem ckStreams1_name5 : edgeOk2 σStreams1_name5 streams name5 6 wStreams.S1 [] = true ∧
+theorem ckStreams1_name5 : edgeOk2 σStreams1_name5 streams name5 7 wStreams.S1 [] = true ∧
     limOk streams [] = true ∧ (streams.dirty ++ []).all (covered σStreams1_name5 [] streams name5) = true := by
   decide +kernel
 
@@ -195,7 +196,7 @@ theorem ckVwS0_err639 : edgeOk2 σVwS0_err639 vwS err639 6 wVwS.S0 [] = true ∧
   decide +kernel
 
 /-- `VwS`'s leaf `S2` at `entry5`. -/
-def σVwS2_entry5 : List (Nat × Sym) := [(87, .var 87), (92, .lit 0), (40, .var 40), (95, .var 69), (96, .var 70), (97, .var 71)]
+def σVwS2_entry5 : List (Nat × Sym) := [(87, .var 87), (92, .lit 0), (40, .var 40), (95, .var 69), (96, .var 70), (97, .var 71), (94, .var 38)]
 
 theorem ckVwS2_entry5 : edgeOk2 σVwS2_entry5 vwS entry5S 6 wVwS.S2 [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧
     limOk vwS [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)] = true ∧ (vwS.dirty ++ [(0, 280, 284), (0, 272, 280), (0, 284, 292), (0, 292, 296)]).all (covered σVwS2_entry5 [] vwS entry5S) = true := by
@@ -216,7 +217,7 @@ theorem ckVwE0_dropS : edgeOk2 σVwE0_dropS vwE dropS 6 wVwE.S0 [] = true ∧
   decide +kernel
 
 /-- `PushE`'s leaf `S0` at `entry5`. -/
-def σPushE0_entry5 : List (Nat × Sym) := [(87, .var 87), (92, .bin .add .W64 (.lit 8) (.var 92)), (40, .var 40)]
+def σPushE0_entry5 : List (Nat × Sym) := [(87, .var 87), (92, .bin .add .W64 (.lit 8) (.var 92)), (40, .var 40), (94, .bin .add .W64 (.var 38) (.bin .add .W64 (.lit 8) (.var 92)))]
 
 theorem ckPushE0_entry5 : edgeOk2 σPushE0_entry5 pushE entry5 6 wPushE.S0 [] = true ∧
     limOk pushE [] = true ∧ (pushE.dirty ++ []).all (covered σPushE0_entry5 [] pushE entry5) = true := by
