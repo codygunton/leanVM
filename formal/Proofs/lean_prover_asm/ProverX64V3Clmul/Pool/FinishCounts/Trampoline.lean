@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Pool.FinishCounts.Ends
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
+import ProverAsm.Runtime.Hole
+import ProverX64V3Clmul.Pool.Hole
 
 /-!
 # `finish`'s count pass's trampoline (x86-64)
@@ -327,7 +329,14 @@ theorem finishCountsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime
   intro c ⟨hcs, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   refine (trampoline_run hp hc hnw hS hcs hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
-      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The claim writes only the counts and its stack, both mapped: the hole stays unmapped.
+  · refine holeKept_of_eff hst hso (R := fun p ↦ ∃ j < C.P, slotReg C.tot C.seg C.K j p)
+      (fun p hp ↦ ?_) fun p ⟨j, hj, q, _, hq, hq', hr⟩ ↦
+        NativeRustcX64.Mapped.isSome_of_inRange (hinv.mapped j hj q hq') hr
+    simp only [regionsEff, ProverAsm.Runtime.loopEff]
+    exact (tasks_regions hc).foldl_writes c.start _ m.dmem p fun ⟨_, _, _, _, e, _, _, he, hr⟩ ↦
+      hp ⟨e, he, hr⟩
   -- Memory changed only in the counts and the stack.
   have hW : SameOutside m.dmem st.data.dmem (fun p ↦ C.J p ∨ scratchRet m S p) := fun p hp ↦ by
     rw [hso p fun h ↦ hp (Or.inr (by

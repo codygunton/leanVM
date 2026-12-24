@@ -125,7 +125,46 @@ def MleEvalPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell :
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
 
+/-- The read-only data `mle_eval` and its callees on its path without a dispatch read (`packed_eq`, `fill_eq_table`,
+`fill_eq_doubling`, `fold_ladder`): `.LCPI751_0` (`mle_eval`), `.LCPI758_0`, `.LCPI758_1` and
+`.Lanon.94652743c5a109e45c8ff487e7f2c5e1.51` (`fill_eq_doubling`), `.LCPI761_0` (`fold_ladder`); the tables of
+`oodTables` that these read, with the same bytes. -/
+def mleEvalTables : List (Label × List UInt8) :=
+  [(".LCPI751_0", reduceShuffleBytes), (".LCPI758_0", layersShuffleBytes), (".LCPI758_1", reduceShuffleBytes),
+    (".LCPI761_0", reduceShuffleBytes),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0)]
+
+/-- `mle_eval`'s entry state on any thread, a pool's worker or the dispatcher, inside a dispatch or not: with `S`
+bytes of stack, the direction flag clear and RSP `8` modulo `16`; the runtime at `σ`; the table's words `table` at
+RSI, its length in RDX, `2^|point|` of them (else `mle_eval`'s `assert_eq!` panics); the point's scalars `point` at
+RCX, its length in R8, at most `63`; the result's 24 bytes at RDI mapped; the read-only data it reads
+(`mleEvalTables`). The arguments and the tables are apart, off the stack and none of the runtime's (`Regions`). No pool,
+`IN_TASK` or vtable: `mle_eval` never dispatches, since its `eq` table has `2^min(|point|, 10)` entries, below
+`fill_eq_table`'s `EQ_PAR_LEN = 2^16`, so `fill_eq_table` fills it on the calling thread. -/
+def MleEvalTaskPre (rt : Runtime) (S : Nat) (σ : RtState) (table : List K) (point : List E)
+    (m : MachineData) : Prop :=
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧
+    KsAt m.dmem (reg m .rsi) table ∧ (reg m .rdx).toNat = table.length ∧ table.length = 2 ^ point.length ∧
+    BytesAt m.dmem (reg m .rcx) (point.flatMap E.toBytes) ∧ (reg m .r8).toNat = point.length ∧
+    point.length ≤ 63 ∧ Mapped m.dmem (reg m .rdi) 24 ∧ TablesAt m S mleEvalTables ∧
+    Regions σ m S (mleRegions m table.length point.length ++ tableRegions mleEvalTables)
+
+/-- `mle_eval`'s return on any thread: the table's multilinear at the point (`mleValue`) at the result; memory
+changed only in the result, the runtime's memory, the stack and where it was unmapped (`RtPost`); the runtime given
+nothing (`NoGift`); the live blocks as they were (its `packed_eq` and row buffers freed); the hole left alone
+(`HoleKept`). -/
+def MleEvalTaskPost (rt : Runtime) (S : Nat) (σ : RtState) (table : List K) (point : List E)
+    (m m' : MachineData) : Prop :=
+  ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
+    m'.df = false ∧ HoleKept m m' ∧ BytesAt m'.dmem (reg m .rdi) (mleValue table point).toBytes
+
 end
+
+/-- **`mle_eval`'s contract** on any thread (`MleEvalTaskPre`, `MleEvalTaskPost`): the table's multilinear at the
+point, or a stop (an allocation's failure). -/
+def MleEvalTaskSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ table point, SpecOrStop (Kraken.label! mleEvalLabel) (MleEvalTaskPre rt S σ table point)
+    (MleEvalTaskPost rt S σ table point)
 
 /-- **`mle_eval`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
 thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`: from `MleEvalPre`, it returns as `mle_eval_par`

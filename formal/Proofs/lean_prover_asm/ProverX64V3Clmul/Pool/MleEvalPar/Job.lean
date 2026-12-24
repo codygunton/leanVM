@@ -3,6 +3,9 @@ module
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch
+import ProverAsm.Heavy
+import ProverX64V3Clmul.Runtime.Live
+import ProverAsm.Runtime.Hole
 
 /-!
 # The trampoline's contract (x86-64)
@@ -28,15 +31,16 @@ variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64}
 `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around and is no slot's byte), its procedure linkage table entry
 a jump through its GOT slot (`PltJmp`), and the row evaluation placed at `kE`, with `S'` bytes of
-stack, `24 ≤ S'` and `S' + 152 ≤ S`. -/
-theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
+stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks (`KeepsLiveJob`:
+`__tls_get_addr` keeps them, and the claim allocates nothing). -/
+theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr")
     (hcellE : tb + addrOf mleWorkerDtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
     (hTT : T = y.T) :
-    JobSpec rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
+    KeepsLiveJob rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
       (mleEff (mleEv y) y) Eq (fun _ ↦ []) := by
   subst hTT
   have hev : EvalSpec S' := Eval.eval_spec hpE hS'
@@ -53,7 +57,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
     (fun p hp ↦ ⟨(hoff p (.inr hp)).1, (hoff p (.inr hp)).2.1⟩)
     (fun p hp ↦ ⟨fun h ↦ hJ p hp (by rw [hrel (a := y.data) (p := p)]; exact words_inJ hwd h),
       fun h ↦ hJ p hp (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩) hrt hdf)
-    fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, σ', hinv', hlive', hgot', hkl,
+    fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, hhk1, σ', hinv', hlive', hgot', hkl,
       hown'⟩ ↦ ?_
   let dT := st1.data.dmem
   -- To the epilogue: the first row by the slot's tag bit, then the loop.
@@ -74,7 +78,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       exact Eventually.bind (head_clear hp hev hx hT hdf1 hbx1 hr151 (Nat.mod_two_ne_one.mp htag) hm3 hpc3) hafter
   refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx hT hp h2).mono
     fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ .inl ⟨hpc', hsp', σ', lines,
-      ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf'⟩, ?_⟩
+      ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf', ?_⟩, ?_⟩
   all_goals
     have hmidE := h2.mid
     have hscRet : ∀ p, scratch m S p → scratchRet m S p := fun p h ↦ by
@@ -101,6 +105,12 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       refine hout p hs (fun h ↦ hp (.inl h)) (fun h ↦ hp (.inr ⟨.inl h, hnoNew p⟩))
         (hsome p fun hn ↦ hp (.inr ⟨.inr (.inl hn), hnoNew p⟩))
   · exact fun p hp ↦ hk' p (hmidE.2 p (hT.kept p hp))
+  · -- After `__tls_get_addr`, the claim writes only its stack and its slot, both mapped.
+    refine hhk1.trans (HoleKept.of_sameOutside (m := st1.data)
+      (R := fun p ↦ Low m S p ∨ InRange (y.slot c.worker) 32 p)
+      (fun p h ↦ (hso' p fun hs ↦ h (.inr hs)).trans (hmidE.1 p h)) fun p h ↦ hT.kept p ?_)
+    exact h.elim (fun hl ↦ hst.isSome_of_scratch le_rfl (hlowS p hl))
+      fun hs ↦ J_mapped hx (hslJ p hs)
   · -- The runtime's state: `σ'` after `__tls_get_addr`, the scratches' lines unchanged.
     have hlowM : ∀ p, Low m S p → ¬ σ.own p ∧ (m.dmem.get? p).isSome := fun p h ↦ by
       refine ⟨(hoff p (.inr (hscRet p (hlowS p h)))).1, ?_⟩
@@ -121,7 +131,8 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hlive' hkT,
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot' hRdT fun l hl i hi h ↦ ?_⟩,
       fun i hi ↦ ?_, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hkl]; exact hb,
-      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn⟩, fun _ h ↦ (nomatch h)⟩
+      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn⟩,
+      fun _ h ↦ (nomatch h), hkl, .of_live_eq hkl⟩
     · have hq : InRange (gotAddr l + BitVec.ofNat 64 i) 1 (gotAddr l + BitVec.ofNat 64 i) := by
         simp [InRange]
       rcases h with h | h
@@ -150,6 +161,21 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
           rw [← hrel] at this
           simp_all
 
+/-- **The trampoline's contract** (`JobSpec`): `mle_jobSpec_live` without its live blocks' clause. -/
+theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
+    (hplt : PltJmp "__tls_get_addr")
+    (hcellE : tb + addrOf mleWorkerDtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64)
+    (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
+    (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
+    (hTT : T = y.T) :
+    JobSpec rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
+      (mleEff (mleEv y) y) Eq (fun _ ↦ []) := fun c hc σ lines m hm ↦
+  (mle_jobSpec_live hp htls hplt hcellE hcellNW hcell hS hpE hS' hTT c hc σ lines m hm).mono
+    fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
+
 end
+
+#guard_axioms ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live
 
 end ProverX64V3Clmul.Pool.MleEvalPar

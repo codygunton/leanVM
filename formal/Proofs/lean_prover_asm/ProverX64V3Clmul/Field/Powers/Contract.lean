@@ -12,23 +12,25 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 `Vec<F192>`. On the pinned tier it takes the `Vec`'s 24 bytes `out` (RDI), `&x` (RSI) and `n`
 (RDX); with `n > 0` it allocates the buffer by `malloc(24 n)` through its GOT slot, fills it by
 the inlined `F192` product, and writes `(capacity, pointer, length) = (n, buf, n)` at `out`. With
-`n = 0` the buffer is the dangling pointer `8` and nothing is allocated. Its panics
-(`capacity_overflow` for `24 n` past `isize::MAX`, `handle_error` when `malloc` fails) are stop
-entries, so the contract is a `SpecOrStop`.
+`n = 0` the buffer is the dangling pointer `8` and nothing is allocated. Its internal panic,
+`capacity_overflow` for `24 n` past `isize::MAX` (`n ≥ 384307168202282326`), is dead below
+`PowersPre`'s `n < 2^58`; its one other stop, `handle_error` when `malloc` fails, is an allocation
+failure, so the contract is a `SpecOrAlloc` (`powers_spec`).
 
 It reads two constants RIP-relative: `.LCPI764_2`, the word `1` (the product's start `F192::ONE`),
 and `.LCPI764_1`, `G_SPILL`'s 16 bytes (the reduction's lookup, by `vmovdqa`: 16-aligned).
 
 `PowersPre rt S σ x`: the runtime's precondition with `S` bytes of stack for `malloc` below the
 function's own 160 (`RtPre rt (S + 160) σ`), the direction flag clear, RSP `8` modulo `16`
-(System V), `x`'s limbs at RSI, and `out`, `x` and the constants data memory apart from the stack
+(System V), `n` below `2^58`, `x`'s limbs at RSI, and `out`, `x` and the constants data memory apart from the stack
 and from the runtime's memory, `out` apart from the others and from the runtime's GOT slots.
 
-`PowersPost rt S σ x`: the callee-saved registers and data memory kept; `out` holds `(n, buf, n)`,
-the `n` elements at `buf` are `x^j` in `E`; for `n = 0`, `buf = 8` and memory changed only on the
-stack and at `out`; for `n > 0`, `malloc(24 n)` was called from `m1` (RSP `160` below the entry's,
-memory changed only there) and returned `buf` in `m2` (`Allocated`: live, handed out), and memory
-changed since only on the stack, at `out` and in the buffer.
+`PowersPost rt S σ x`: the callee-saved registers and data memory kept, the direction flag clear;
+`out` holds `(n, buf, n)`, the `n` elements at `buf` are `x^j` in `E`; for `n = 0`, `buf = 8` and
+memory changed only on the stack and at `out`; for `n > 0`, `malloc(24 n)` was called from `m1`
+(RSP `160` below the entry's, memory changed only there, mapped memory kept) and returned `buf` in
+`m2` (`Allocated`: live, handed out), and memory changed since only on the stack, at `out` and in
+the buffer, mapped memory kept.
 -/
 
 namespace ProverX64V3Clmul.Field.Powers
@@ -66,6 +68,8 @@ structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x :
   rt : RtPre rt (S + powersFrame) σ m
   df : m.df = false
   rsp16 : (rspOf m).toNat % 16 = 8
+  /-- `n` below `2^58`, so `24 n` fits `isize` and `capacity_overflow` is not reached. -/
+  nLt : (reg m .rdx).toNat < 2 ^ 58
   out : Area S σ m (reg m .rdi) 24
   outGot : GotApart (reg m .rdi) 24
   xp : Area S σ m (reg m .rsi) 24
@@ -84,16 +88,16 @@ def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
   let frame := InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame
-  Saved m m' ∧ ∃ buf : BitVec 64,
+  Saved m m' ∧ m'.df = false ∧ ∃ buf : BitVec 64,
     KeccakF.WordAt m'.dmem out (reg m .rdx) ∧ KeccakF.WordAt m'.dmem (out + 8#64) buf ∧
     KeccakF.WordAt m'.dmem (out + 16#64) (reg m .rdx) ∧
     (∀ j < n, ∃ e : F192, F192At m'.dmem (buf + BitVec.ofNat 64 (24 * j)) e ∧ e.toE = x.toE ^ j) ∧
     ((n = 0 ∧ buf = 8#64 ∧ SameOutside m.dmem m'.dmem (fun a ↦ frame a ∨ InRange out 24 a)) ∨
       (0 < n ∧ buf ≠ 0 ∧ ∃ (m1 m2 : MachineData) (σ' : RtState),
         reg m1 .rdi = BitVec.ofNat 64 (24 * n) ∧ rspOf m1 = rspOf m - BitVec.ofNat 64 powersFrame ∧
-        SameOutside m.dmem m1.dmem frame ∧
+        SameOutside m.dmem m1.dmem frame ∧ Kept m.dmem m1.dmem ∧
         Allocated rt S σ σ' m1 m2 buf (24 * n) (MallocAligned (24 * n)) ∧
-        SameOutside m2.dmem m'.dmem
+        Kept m2.dmem m'.dmem ∧ SameOutside m2.dmem m'.dmem
           (fun a ↦ frame a ∨ InRange out 24 a ∨ InRange buf (24 * n) a)))
 
 end

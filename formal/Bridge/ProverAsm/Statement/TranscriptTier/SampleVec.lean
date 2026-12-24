@@ -10,7 +10,8 @@ public import Bridge.ProverAsm.Statement.Stages
 `ProverState::sample_vec(out, ps, n)` (RDI, RSI, RDX): `n` challenges drawn one after the other
 (`Commit.X64.sampledN`), in a `Vec<F192>` at `out` in a new block (none for `n = 0`), the only live
 block it adds; the proof and the openings unchanged (`SampleVecSpec`). It calls `duplex` and
-`malloc`, so it may stop. Apart from `Contracts.lean`, whose importers open `ProverAsm.Runtime`
+`malloc`; it stops only when `malloc` fails (`SpecOrAlloc`: its `capacity_overflow` is unreachable
+below the precondition's bound). Apart from `Contracts.lean`, whose importers open `ProverAsm.Runtime`
 inside `ProverAsm.Statement`, so that `Stages`' `WordAt` (this module's `VecEAt`'s) would clash
 with the runtime's there.
 -/
@@ -30,13 +31,17 @@ def sampleVecSym : Label :=
 section
 variable [Kraken.Labels]
 
-/-- `sample_vec(out, ps, n)`'s precondition, with `N` bytes of stack: the runtime's, the
-transcript at RSI, the round constants, `out`'s 24 bytes apart from the stack, the transcript and
-its blocks and not the runtime's, `n` below `2^59`. -/
+/-- `sample_vec(out, ps, n)`'s precondition, with `N` bytes of stack: the runtime's, the direction flag
+clear, RSP `8` modulo `16` (the System V entry; the loop moves each challenge through its frame with
+`vmovaps`), the transcript at RSI, the round constants, `out`'s 24 bytes apart from the stack, the transcript and
+its blocks and not the runtime's, `out`'s 24 bytes and the transcript apart from the runtime's GOT slots (the
+call writes both, and `RtPost` keeps the slots), `n` below `2^58`, so that `24 n` fits an `isize` and the
+function's `capacity_overflow` (taken for `n ≥ 384307168202282326`) is not reached. -/
 def SampleVecPre (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
-  RtPre rt N σ m ∧ m.df = false ∧ TranscriptTier.ProverStateAt σ m.dmem (reg m .rsi) sp pf os h ∧ RcAt m.dmem ∧
-    (reg m .rdx).toNat < 2 ^ 59 ∧
+  RtPre rt N σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    TranscriptTier.ProverStateAt σ m.dmem (reg m .rsi) sp pf os h ∧ RcAt m.dmem ∧
+    (reg m .rdx).toNat < 2 ^ 58 ∧ GotApart (reg m .rdi) 24 ∧ GotApart (reg m .rsi) psSize ∧
     Disjoint (stackRegion m N :: (reg m .rdi, 24) :: (rcAddr, rcSize) :: (reg m .rsi, psSize) ::
       h.blocks) ∧
     NotOwned σ [(reg m .rdi, 24), (reg m .rsi, psSize), (rcAddr, rcSize)]
@@ -61,9 +66,10 @@ def SampleVecPost (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : Li
 
 end
 
-/-- **`sample_vec`'s contract**, with `N` bytes of stack. -/
+/-- **`sample_vec`'s contract**, with `N` bytes of stack: it returns as `SampleVecPost`, or stops on
+an allocation failure. -/
 def SampleVecSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
-  ∀ σ sp pf os h, SpecOrStop (Kraken.label! sampleVecSym) (SampleVecPre rt N σ sp pf os h)
+  ∀ σ sp pf os h, SpecOrAlloc (Kraken.label! sampleVecSym) (SampleVecPre rt N σ sp pf os h)
     (SampleVecPost rt N σ sp pf os h)
 
 end
