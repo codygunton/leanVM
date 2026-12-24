@@ -54,14 +54,16 @@ has a missing label or an alignment mismatch) and `note`. The config's `unstated
 the `str` and `reloc` labels the contracts read, address only and not as a panic's operand, and do not state yet:
 `--fail-on-missing` also fails when one is no longer such a label of any contract.
 
+The config's `jump_tables` entries (`label`, `note`, `targets`) are relative jump tables
+(`.long .LBB<n>_<k>-.LJTI<n>_<m>`) a contract states as hypotheses: `--check` fails when the table's entries are not
+`targets`, the `k` of each in order.
+
 A contract that states a label's alignment itself (a `(addrOf l).toNat % 16 = 0` beside its bytes, outside `tableAlign`)
 has it in the config's `stated_align` entries (`label`, `align`, `note`), one per label. A stated label's alignment is
 then the larger of its `tableAlign` and its entry's, and like `tableAlign`'s it is checked against the assembly (the
 label's section and the `.p2align`/`.balign` before it): `--fail-on-missing` fails on an entry whose alignment the
 assembly does not give, and on an entry no contract both reads and states any more. The `lean` directories' `Label`
 and list definitions join the Statement's.
-The config's `jump_tables` entries (`label`, `note`, `targets`) are relative jump tables (`.long .LBB<n>_<k>-.LJTI<n>_<m>`) a
-contract states as hypotheses: `--check` fails when the table's entries are not `targets`, the `k` of each in order.
 """
 
 import argparse
