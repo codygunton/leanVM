@@ -74,17 +74,9 @@ def sTailEnd : SState := tailT [] []
 def tailCuts : List Nat :=
   [2241, 3496, 3500, 3511, 3526, 3536, 3539, 3550, 3551, 3584, 3607, 3614, 3620, 3625, 5091]
 
-/-! ## The failures' cleanup -/
+/-! ## The failures' cleanup
 
-/-- `4364` (`.LSegmentsRun_519`): a conflict's or a spread's error (its block at `496`, if any;
-the variant at `284`, a string at `504`, `512`) freed, then `A` (`4339`). -/
-def sErrFree : SState := gotAt (initRo [] [2456] [(.rsp, .ptr 0 8)] [] []) 1 ["free"]
-
-/-- `4370` (`.LSegmentsRun_521`): the error's block freed, its string next. -/
-def sErrStr : SState := sErrFree
-
-/-- `4794`, after the error's drop: `A` next. -/
-def sErrDropped : SState := sErrFree
+The frees at `4332`, `4339`, `4364`, `4370` and `4794` are `Merge.FailWalks`'. -/
 
 /-- `4781` (`.LSegmentsRun_526`): a conflict's error dropped (`drop_glue`), then `A`. -/
 def sErrDrop : SState :=

@@ -29,9 +29,6 @@ sym_walk wCurs4 := run code jumpTargets tailCuts 3584 sCurs4
 sym_walk wCurs1 := run code jumpTargets tailCuts 3607 sCurs1
 sym_walk wTailFree := run code jumpTargets tailCuts 3614 sTailEnd
 sym_walk wTailEnd := run code jumpTargets tailCuts 3620 sTailEnd
-sym_walk wErrFree := run code jumpTargets [4339, 4370] 4364 sErrFree
-sym_walk wErrStr := run code jumpTargets [4339] 4370 sErrStr
-sym_walk wErrDropped := run code jumpTargets [4339] 4794 sErrDropped
 sym_walk wErrDrop := run code jumpTargets [4339] 4781 sErrDrop
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Merge
