@@ -262,6 +262,14 @@ theorem Call.hoRun_inl (h : Pre c) (hnf : c.plan.fusesRows = false) (hcomp : c.j
     exact hq (.inl (.inl (show hoK.Stk (c.kctx w0) q from (hI.fr.out_stack h2).1)))
   · exact hq (.inr (.inr h2))
 
+omit [Host] in
+/-- **Blocks of a window that holds one block or more are not none.** -/
+theorem Blocks.ne_nil {first rows k : Nat} {bs : List Nat} (hb : Blocks first rows k bs) (hpos : 0 < rows / 2 ^ k) :
+    bs ≠ [] := fun h0 ↦ by
+  have hl := hb.1.length_eq
+  rw [h0, List.length_nil, List.length_map, List.length_range] at hl
+  omega
+
 /-- **`hDone`**: across the hand-over's dispatch whose call is `drain`'s (`JobValLin`), the
 dispatches' facts with the window's blocks handed to the sink (`Call.DoneAt.sink`), the model's memory from
 `Call.ho_model`, from the call's run in the common form `Call.HoRun` (`hpath`: `Call.hoRun_inl` on the inline path,
@@ -291,7 +299,7 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
     show c.a.windowRows / 2 ^ c.hoArgs.lr = _
     rw [c.lr_kL hnf]
   rw [hn] at ht
-  obtain ⟨e, G, hSe, hGm, hGJ, hSOe, hBlk⟩ := c.ho_model hx hseq hst hSame0
+  obtain ⟨e, G, hSe, hGm, hGJ, hSOe, hBlk⟩ := c.ho_model hx hseq hst hSame0.1
     (c.ho_mJH h hH hD0 hSO0 hJH.1 hI hStk hE.s1) hready hfit hdvd hrows hpos ht hp hdd
   -- the kit's stack is `transform`'s stack and return address
   have kst : ∀ {q}, hoK.Stk (c.kctx 0) q ↔ scratchRet c.m0 c.S q := (Pre.kstk_iff hS rfl 0)
@@ -409,7 +417,7 @@ theorem Call.ho_doneDrain (h : Pre c) (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff) (
   have hJH' : JobHeap σ' c.T c.sc.tbs c.sc.off lines' c.H st.data.dmem := fun b hb ↦
     hjh' b (by rw [eqS]; exact hb)
   obtain ⟨hDn, hHp⟩ : c.DoneAt (c.hoBs π) σ' lines' st.data ∧ c.HeapAt σ' lines' st.data := by
-    refine Call.DoneAt.sink h hd hD2 hA.same.1 hSe (fun q hit hw hdm hs hpm hc hrt ↦ ?_) hJH' ?_
+    refine Call.DoneAt.sink h hd hD2 hA.same.1 hSe (Blocks.ne_nil hBlk hpos) (fun q hit hw hdm hs hpm hc hrt ↦ ?_) hJH' ?_
     · -- a byte the facts state: `e`'s
       have hc' : ¬ c.cellsF q := fun ⟨i, hi, h1⟩ ↦ hc i hi h1
       have rtm : RtMem σc c.T lines m.dmem q → RtMem σc c.T lines d0.dmem q := by

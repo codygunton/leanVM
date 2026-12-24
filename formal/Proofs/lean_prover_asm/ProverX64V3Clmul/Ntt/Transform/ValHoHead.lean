@@ -7,17 +7,19 @@ public import ProverX64V3Clmul.Ntt.Transform.ValHoGuard
 # The hand-over's head facts (`Call.HoHead`)
 
 `Call.ho_head`: `Call.HoHead` at the hand-over's head (`c1231`), from the fact there and the heap's place at the head
-(`Call.HoHeapHd`, named). No sink call is made before the head, so the head's memory is the entry's up to the sink's
-`Same` (some `e`) but for what the dispatches and `transform` wrote (`Call.DoneAt` with no block). The sink's bytes
+(`Call.HoHeapHd`). No sink call is made before the head, so the head's memory is the entry's but for what the
+dispatches and `transform` wrote (`Call.DoneAt` with no block, `Call.DoneAt.same_nil`). The sink's bytes
 and the heap's blocks are off those writes (`Call.ho_agreeE`), so the head agrees with `e` on them (`AgreeJH`). The
 sink's invariant, the window's rows not done, the blocks' fit and `Pre` hold at the entry (`TransformPre`), `Same`
 keeps them and they read only the sink's bytes and the heap's blocks (`SinkJob.Composes`): so they hold at the head,
 and at the hand-over's call, whose memory agrees with the head's off the kit's stack and the dispatch's shared bytes.
 
+`Call.ho_heapHd`: `Call.HoHeapHd` at the head. The head agrees with the entry on the sink's bytes and the entry
+heap's blocks (`Call.ho_midAgree`), so its heap is the entry's, placed by `TransformPre` and the held separations.
+
 Named:
-- `Call.HoHeapHd`: the heap's blocks at the head off `transform`'s stack, `IN_TASK`, the bytes a dispatch reads,
-  the cuts' argument regions and the job's regions. `TransformPre` places the heap's blocks at the entry off the stack,
-  the window and the pool's memory only, and `Same` may rename the heap, so the head's heap is not the entry's;
+- `Call.HoEntryHeapOff` (held, fix (A)'s entry clause without what `TransformPre` gives): the heap's blocks at the
+  entry off `IN_TASK`, the four statics a dispatch reads, the cuts' argument regions and the sink's `call` slot;
 - `hsW`: the sink's `call` slot apart from `transform`'s writes (the held draft R1'(a) rev 4: the slot among
   `TransformPre`'s regions, which are apart);
 - `hx` (`HoLinOk`, rev 6) for `Same`'s frame on the slot, and `hslot`, `hs4`, `hFrs` as `Call.ho_hin`'s.
@@ -69,6 +71,108 @@ theorem Call.ho_agreeE (h : Pre c) {σc : RtState} {lines : Nat → BitVec 64 ×
       · exact hh.arg q hq (.inr (.inr (.inr (.inl (by rw [h.r8]; exact h2)))))
     · exact n2 h2
 
+/-! ## The head's heap is the entry's -/
+
+/-- **The entry separations `TransformPre` does not give** (fix (A)'s entry clause, the part held, a named
+hypothesis): the blocks of the job's heap at the entry hold no byte of `IN_TASK`, of the statics a dispatch reads
+(`TOPOLOGY`'s `20` bytes, `POOL`'s `12`, the worker's cell, `GLOBAL_PANIC_COUNT`), of the stack argument, the
+window's header, the table's header, the source or the result (`Call.ArgR`), or of the sink's `call` slot.
+`TransformPre` gives the others: the stack and the return address (`HeapOffStack`), the pool's memory and the
+window's words (`Call.entryHeap_off`). -/
+def Call.HoEntryHeapOff (c : Call) : Prop :=
+  ∀ q, ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q →
+    q ≠ c.itA ∧ ¬ (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange c.cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) ∧ ¬ c.ArgR q ∧ ¬ InRange c.slotA 8 q
+
+/-- **The heap's blocks at the entry, placed**: off `transform`'s stack, `IN_TASK`, the bytes a dispatch reads, the
+cuts' argument regions and the job's regions; from `TransformPre` (the stack, the pool's memory, the window's
+words; the job's regions in `transform`'s frame are its stack) and the held separations (`Call.HoEntryHeapOff`). -/
+theorem Call.entryHeap_off (h : Pre c) (hE : c.HoEntryHeapOff) {q : BitVec 64}
+    (hq : ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q) :
+    ¬ scratchRet c.m0 c.S q ∧ q ≠ c.itA ∧ ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∧ ¬ c.ArgR q ∧
+      ¬ InRegions c.hoArgs.rs q := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHP, -, -, -, hWin, -⟩ := h.pre
+  obtain ⟨b, hb, hin⟩ := hq
+  obtain ⟨hit, hst, harg, hslot⟩ := hE q ⟨b, hb, hin⟩
+  have hstk : ¬ scratchRet c.m0 c.S q := hHP.2 b hb q hin
+  refine ⟨hstk, hit, fun hr ↦ ?_, harg, ?_⟩
+  · rcases hr with hr | hr
+    · exact h.heap_pool b hb q hin hr
+    · exact hst hr
+  · rintro ⟨r, hr, hrq⟩
+    have frm : ∀ {o n : Nat}, o + n ≤ 624 → InRange (c.tpB + BitVec.ofNat 64 o) n q → False := fun hon hq' ↦ by
+      obtain ⟨o', -, h2, rfl⟩ := h.frameByte (by omega) hq'
+      exact hstk (scratch_ret (h.frame_scratch (ProverAsm.Commit.X64.inRange_add _ (by omega))))
+    simp only [HandOver.HoArgs.rs, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact frm (o := 176) (n := 8) (by decide) hrq
+    · exact frm (o := 88) (n := 16) (by decide) hrq
+    · exact frm (o := 296) (n := 8) (by decide) hrq
+    · exact frm (o := 216) (n := 24) (by decide) hrq
+    · exact frm (o := 328) (n := 32) (by decide) hrq
+    · exact frm (o := 128) (n := 8) (by decide) hrq
+    · exact frm (o := 152) (n := 1) (by decide) hrq
+    · exact hslot hrq
+    · obtain ⟨i, hi, rfl⟩ := inRange_off hrq
+      exact hWin i hi b hb hin
+
+/-- **Before the sink's first call the memory is the entry's but for the dispatches' and `transform`'s writes**: a
+direct `SameOutside` from the entry (`Call.DoneAt` with no block). -/
+theorem Call.DoneAt.same_nil {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hd : c.DoneAt [] σc lines d) :
+    SameOutside c.m0.dmem d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
+      ¬ NewLive c.σ σc c.T c.sc.lines lines p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) := by
+  obtain ⟨e, -, ⟨-, he⟩, hSO, -⟩ := hd
+  rw [← he rfl]
+  exact hSO
+
+/-- **The memory before the sink's first call agrees with the entry's on the sink's bytes and on the entry heap's
+blocks**, and so has the entry's heap: the sink's bytes are off the dispatches' and `transform`'s writes
+(`Call.J_offZ`), and so are the entry heap's blocks, placed by `Call.entryHeap_off`; a block live at the entry and
+none of its lines is none of what the dispatches may write (`Call.heapHead_offZ`). -/
+theorem Call.ho_midAgree (h : Pre c) (hE : c.HoEntryHeapOff) {σc : RtState} {lines : Nat → BitVec 64 × Nat}
+    {d : MachineData} (hd : c.DoneAt [] σc lines d) :
+    (∀ q, c.J q ∨ ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q → d.dmem.get? q = c.m0.dmem.get? q) ∧
+      c.H d.dmem = c.H c.m0.dmem := by
+  have hSO := hd.same_nil
+  obtain ⟨-, -, -, -, -, -, hW, -⟩ := h.pre
+  have hag : ∀ q, c.J q ∨ ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q →
+      d.dmem.get? q = c.m0.dmem.get? q := by
+    rintro q (hJ | hq)
+    · exact hSO q fun h1 ↦ h1.elim (fun h2 ↦ (c.J_offZ h hJ).1 h2.1) fun h2 ↦ h2.elim (c.J_offZ h hJ).2 fun he ↦
+        hW q ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
+          by rw [he]; exact ProverX64V3Clmul.DispKit.inRange_self _⟩ hJ
+    · obtain ⟨n1, n2, n3, n4, n5⟩ := c.entryHeap_off h hE hq
+      refine hSO q fun h1 ↦ ?_
+      rcases h1 with ⟨h2, -⟩ | h2 | h2
+      · rcases c.heapHead_offZ h h.heap_start.1 hq n1 n3 with h4 | ⟨b, hb, hnew, hnl, -⟩
+        · exact h4 h2
+        · rcases hnew with hn | ⟨i, hi, he⟩
+          · exact hn hb
+          · exact hnl i hi he
+      · rcases h2 with h2 | h2 | h2
+        · exact n4 (.inr (.inr (.inr (.inr h2))))
+        · exact n5 ⟨_, Call.win_rs, h2⟩
+        · exact n4 (.inr (.inr (.inr (.inl (by rw [h.r8]; exact h2)))))
+      · exact n2 h2
+  exact ⟨hag, (h.heapReads _ _ fun p hp ↦ (hag p hp).symm).symm⟩
+
+/-- **The heap's place at the hand-over's head** (`Call.HoHeapHd`), from the fact at `c1231` (no sink call before
+it: `Call.Mid`) and the held entry separations (`Call.HoEntryHeapOff`): the head's heap is the entry's
+(`Call.ho_midAgree`), placed by `Call.entryHeap_off`. -/
+theorem Call.ho_heapHd (h : Pre c) (hE : c.HoEntryHeapOff) {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) : c.HoHeapHd st.data := by
+  obtain ⟨⟨-, hb⟩, -, -, -, hmem⟩ := hA.p
+  have hnf : c.plan.fusesRows = false := (hb.seg.2.2.2.1 rfl : c.HoAt g).2.2.2.2.2.2.2.1
+  rw [c.memAt_eq (i := 1231) (by decide)] at hmem
+  obtain ⟨pool, f, z, -, σ', l', hdn, -⟩ := hmem.2 hnf
+  have hH := (c.ho_midAgree h hE hdn).2
+  have hq : ∀ {q}, ProverAsm.Statement.Commit.X64.HeapAt c.H st.data.dmem q →
+      ProverAsm.Statement.Commit.X64.HeapAt c.H c.m0.dmem q := fun ⟨b, hb, hin⟩ ↦ ⟨b, hH ▸ hb, hin⟩
+  exact ⟨fun q h1 ↦ let e := c.entryHeap_off h hE (hq h1); ⟨e.1, e.2.1, e.2.2.1⟩,
+    fun q h1 ↦ (c.entryHeap_off h hE (hq h1)).2.2.2.1, fun q h1 ↦ (c.entryHeap_off h hE (hq h1)).2.2.2.2⟩
+
 omit [Host] in
 /-- **A word of the window where its bytes hold the codeword's.** -/
 theorem Call.winCode_of (hnf : c.plan.fusesRows = false) {d : DataMem} (hw : c.WinAt c.final d) : c.WinCode d :=
@@ -111,7 +215,7 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
   have hHe : c.H st.data.dmem = c.H e := h.heapReads _ _ hag
   have agE : AgreeJH c.J c.H e st.data.dmem := fun p hp ↦
     (hag p (hp.imp_right fun ⟨b, hb, hin⟩ ↦ ⟨b, by rw [hHe]; exact hb, hin⟩)).symm
-  have hs0 : c.j.Same c.m0.dmem e := hcomp.symm _ _ hSame
+  have hs0 : c.j.Same c.m0.dmem e := hcomp.symm _ _ hSame.1
   -- the sink's facts at the head
   have hInv : c.j.Inv st.data.dmem := hcomp.inv _ _ agE (hcomp.invSame _ _ hs0 hRdy.1)
   have hND : ∀ f, c.a.firstRow ≤ f → f < c.a.firstRow + c.a.windowRows → ¬ c.j.Done st.data.dmem f :=
@@ -151,7 +255,7 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
       · exact hsW q hq h2
       · exact hsa.it h2
     rw [h1]
-    exact hx.hu.agree _ _ hSame q (fun hb ↦ hFrs q hrs (hx.hB _ q hb)) (fun hb ↦ hFrs q hrs (hx.hB _ q hb))
+    exact hx.hu.agree _ _ hSame.1 q (fun hb ↦ hFrs q hrs (hx.hB _ q hb)) (fun hb ↦ hFrs q hrs (hx.hB _ q hb))
       fun hP ↦ (hx.hP q hP).elim (hslot q hq) fun h' ↦ h'.elim (hFrs q hrs) hcl
   have hvtD : VtableSlotAt st.data.dmem c.a.sink.vtable vtableCall c.a.sink.entry :=
     ⟨WordAt.of_agree hvt.1 fun i hi ↦ hslotE _ (ProverAsm.Commit.X64.inRange_add _ hi), hvt.2⟩
@@ -224,9 +328,9 @@ theorem Call.ho_head (h : Pre c) (hS : fsz + 8 ≤ c.S) (hcomp : c.j.Composes c.
       omega
     exact ⟨hcomp.notDone _ _ agD _ (hND' _ (fun _ _ ↦ rfl) i hi), hFt' i hi, hPr' i hi⟩
 
-/-- **The hand-over's segment with its head facts discharged** (`Call.seg_hoD` with `hHead` from `Call.ho_head`).
-Remaining: `Call.seg_hoD`'s other named hypotheses, the heap's place at the head (`hHh`, `Call.HoHeapHd`) and the
-slot apart from `transform`'s writes (`hsW`, rev 4). -/
+/-- **The hand-over's segment with its head facts discharged** (`Call.seg_hoD` with `hHead` from `Call.ho_head`,
+the heap's place at the head from `Call.ho_heapHd`). Remaining: `Call.seg_hoD`'s other named hypotheses, the held
+entry separations (`hE`, `Call.HoEntryHeapOff`) and the slot apart from `transform`'s writes (`hsW`, rev 4). -/
 theorem Call.seg_hoH {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
     (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
@@ -238,7 +342,7 @@ theorem Call.seg_hoH {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hJA : ∀ q, c.J q → ¬ InRange (off (rspOf c.m0) 8) 8 q ∧ ¬ InRange (reg c.m0 .rdx) 33 q ∧
       ¬ InRange (reg c.m0 .rsi) 48 q)
     (hFA : ∀ q, c.ArgR q → (c.m0.dmem.get? q).isSome → ¬ c.j.Fresh q)
-    (hHh : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHeapHd st.data)
+    (hE : c.HoEntryHeapOff)
     (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
       StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
@@ -249,7 +353,7 @@ theorem Call.seg_hoH {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
   exact c.seg_hoD hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA
-    (fun g st hA ↦ c.ho_head h hS hc.composes.1 hx hslot hs4 hsW hFrs hA (hHh g st hA)) hSR hOld
+    (fun g st hA ↦ c.ho_head h hS hc.composes.1 hx hslot hs4 hsW hFrs hA (c.ho_heapHd h hE hA)) hSR hOld
 
 end
 

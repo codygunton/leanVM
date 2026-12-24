@@ -79,7 +79,7 @@ theorem Call.seg_hoS {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
     (hJA : ∀ q, c.J q → ¬ InRange (off (rspOf c.m0) 8) 8 q ∧ ¬ InRange (reg c.m0 .rdx) 33 q ∧
       ¬ InRange (reg c.m0 .rsi) 48 q)
     (hFA : ∀ q, c.ArgR q → (c.m0.dmem.get? q).isSome → ¬ c.j.Fresh q)
-    (hHh : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHeapHd st.data)
+    (hE : c.HoEntryHeapOff)
     (hT : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
       c.HoTramp Sd x (c.hoRt st.data).1 (c.hoRt st.data).2 st'.data)
@@ -87,7 +87,7 @@ theorem Call.seg_hoS {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
       (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
       c.sc.off c.H σc lines σ' lines' m m' → HeapOld c.H σc c.T lines lines' m m') :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 :=
-  c.seg_hoH hk h hc hdl hho hw hSd hSw hSs hslot hs4 hsW hx hg hFrs hF hJA hFA hHh
+  c.seg_hoH hk h hc hdl hho hw hSd hSw hSs hslot hs4 hsW hx hg hFrs hF hJA hFA hE
     (fun g st w0 st' hA hA' ↦ by
       obtain ⟨⟨-, hb⟩, -⟩ := hA.p
       have hnf : c.plan.fusesRows = false := (hb.seg.2.2.2.1 rfl : c.HoAt g).2.2.2.2.2.2.2.1
