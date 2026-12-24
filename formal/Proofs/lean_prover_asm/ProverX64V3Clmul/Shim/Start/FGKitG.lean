@@ -191,9 +191,9 @@ theorem GCore.congr {g g' : Nat → BitVec 64} {d : MachineData} {names : List S
     {more : List HeapBlock} (h1 : ∀ j, 30 ≤ j → j < 36 → g' j = g j)
     (h2 : ∀ j, 52 ≤ j → j < 55 → g' j = g j) (hG : GCore c g d names prog byPc w more) :
     GCore c g' d names prog byPc w more := by
-  obtain ⟨hb, hn, ho, hm, hw, hs⟩ := hG
+  obtain ⟨hb, hn, ho, hm, hw, hs, hc⟩ := hG
   have e : ∀ j, 30 ≤ j → j < 36 → g' j = g j := h1
-  refine ⟨?_, ?_, ?_, hm, ?_, hs⟩
+  refine ⟨?_, ?_, ?_, hm, ?_, hs, by rw [h2 52 (by decide) (by decide)]; exact hc⟩
   · rw [nameOpBlocks_eq (e 30 (by decide) (by decide)) (e 31 (by decide) (by decide))
       (e 33 (by decide) (by decide)) (e 34 (by decide) (by decide)),
       h2 52 (by decide) (by decide), h2 53 (by decide) (by decide), h2 54 (by decide) (by decide)]
@@ -257,14 +257,14 @@ theorem GCore.frame {g : Nat → BitVec 64} {d d' : MachineData} {names : List S
       hintsBlocks d'.dmem c.mapA = hintsBlocks d.dmem c.mapA ∧
       wBlocks d'.dmem (g 53).toNat (g 54).toNat (g 52).toNat =
         wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat := by
-  obtain ⟨hb0, hN, hO, hM, hW, hcs⟩ := hG
+  obtain ⟨hb0, hN, hO, hM, hW, hcs, hwc⟩ := hG
   have hstat := ctrl_agree hb0.2.2.2.2 hb.2.2.2.2 hcs
   obtain ⟨hM', hbeq⟩ := MapHolds.frame hM hhdr hstat
     (fun b hb i hi ↦ hblk b (List.mem_append_left _ (List.mem_append_right _ hb)) i hi)
   obtain ⟨hW', hweq⟩ := WitVec.frame hW fun b hb i hi ↦ hblk b (List.mem_append_right _ hb) i hi
   obtain ⟨hN', hO'⟩ := namesOps_frame hb0 hb hN hO fun b hb i hi ↦
     hblk b (List.mem_append_left _ (List.mem_append_left _ hb)) i hi
-  refine ⟨⟨by rw [hbeq, hweq]; exact hb, hN', hO', hM', hW', fun h0 ↦ ?_⟩, hbeq, hweq⟩
+  refine ⟨⟨by rw [hbeq, hweq]; exact hb, hN', hO', hM', hW', fun h0 ↦ ?_, hwc⟩, hbeq, hweq⟩
   rw [hhdr.field (k := 0) (by omega)]
   exact hcs (by rw [← hhdr.field (k := 1) (by omega)]; exact h0)
 

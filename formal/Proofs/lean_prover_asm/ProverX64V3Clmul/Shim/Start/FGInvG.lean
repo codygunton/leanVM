@@ -40,11 +40,12 @@ section
 variable [Kraken.Labels]
 
 /-- **`start` leading to the streams' loop** from the `k`th stream record, the value counts from
-the `ke`th and the values from the `kv`th, the witness `w` so far. -/
+the `ke`th and the values from the `kv`th, the witness `w` so far, one stream per record before
+the `k`th. -/
 def LS (c : SC) (o : List Bool) (names : List String) (prog : List Op)
     (byPc : List (Nat × List RHint)) (w : List (String × List (List E))) (k ke kv : Nat) : Prop :=
-  Leads (start c.hd c.ct) o (streamsAt names w (c.A.streams.drop k) (c.A.entries.drop ke)
-    (c.ct.values.drop kv) >>= restH c.hd prog byPc)
+  w.length = k ∧ Leads (start c.hd c.ct) o (streamsAt names w (c.A.streams.drop k)
+    (c.A.entries.drop ke) (c.ct.values.drop kv) >>= restH c.hd prog byPc)
 
 /-- **The `k`th stream record** at `120(%rsp)` (ghost `84`), the records' end at `128(%rsp)`
 (`85`). -/
@@ -125,7 +126,7 @@ the values from the `kv`th left. -/
 def LE (c : SC) (o : List Bool) (names : List String) (prog : List Op)
     (byPc : List (Nat × List RHint)) (w : List (String × List (List E))) (k ke : Nat)
     (es : List (List E)) (lens : List Nat) (kv : Nat) : Prop :=
-  Leads (start c.hd c.ct) o (entriesAt names w names[(c.A.streams[k]!).1]! es lens
+  w.length = k ∧ Leads (start c.hd c.ct) o (entriesAt names w names[(c.A.streams[k]!).1]! es lens
     (c.ct.values.drop kv) (c.A.streams.drop (k + 1))
     (c.A.entries.drop (ke + (c.A.streams[k]!).2)) >>= restH c.hd prog byPc)
 

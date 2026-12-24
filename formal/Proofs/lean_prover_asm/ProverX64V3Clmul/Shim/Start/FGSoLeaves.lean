@@ -103,7 +103,7 @@ theorem so_errWit (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
       have : (18446744073709551615 : Nat) < 2 ^ 63 := by rw [← hx, hcap]; exact hlt
       exact absurd this (by decide)
   have hfail : Leads (start c.hd c.ct) (o ++ [false]) (fail allocFailed) :=
-    hlead.trans fun r ↦ by
+    hlead.2.trans fun r ↦ by
       rw [streams_drop hk]
       exact Leads.bind_error (streamsAt_name_fail hidx) r
   obtain ⟨hok, hlim, hcv⟩ := ckSo0_errWit
@@ -127,7 +127,7 @@ theorem so_bad {o : List Bool} {names : List String} {prog : List Op}
     (hidx : (c.A.streams[k]!).1 < names.length)
     (hn : c.A.entries.length - ke < (c.A.streams[k]!).2) :
     Leads (start c.hd c.ct) (o ++ [true]) (fail badInput) :=
-  hlead.trans fun r ↦ by
+  hlead.2.trans fun r ↦ by
     rw [streams_drop hk]
     exact Leads.bind_error (streamsAt_entries_bad hidx (by rw [List.length_drop]; exact hn)) r
 
@@ -203,6 +203,120 @@ theorem so_errWit0 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     (fun j h1 h2 ↦ so_keep henv (by decide) (.inr ⟨h1, h2⟩)) hG1
   exact ⟨o ++ [true], badInput, w, hfail, by rw [gOf_some rfl]; rfl, by decide, hG'.base,
     hG'.map.tableOk, hG'.wit⟩
+
+
+/-- **The stream's `vec_with::<Vec<F192>>`** of its value counts' count: `vwS`. -/
+theorem so_vwS (h : SHyp c) (hvw : VwSpecL Callees.VecWith.f192VecSym 8 24 c.rt c.S)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c so (PSo c) g s) {s1 : MachineState}
+    (hm : Match (so.envAt c.k g s.data) wSo.S2 s1.data)
+    (hc1 : (SBool.cmp .ult .W64 (.var 39) (.var 87)).eval (so.envAt c.k g s.data) = false)
+    (hc2 : (SBool.cmp .eq .W64 (.var 89) (.lit 18446744073709551615)).eval
+      (so.envAt c.k g s.data) = false)
+    (hpc : Stop.Ok (so.envAt c.k g s.data) c.k s1 (.call Callees.VecWith.f192VecSym 469)) :
+    Eventually (step1 Host.exe)
+      (fun s2 ↦ AtS c vwS (PVwS c) (gC σSo2_vwS [] vwM (so.envAt c.k g s.data) s2.data) s2) s1 := by
+  obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, ⟨hk, h84, h85⟩, ⟨l1, l2, l3, l4, l5, l6⟩, hidx,
+    h87, hbr⟩ := hA.p
+  have henv : (so.envAt c.k g s.data).vars = g := rfl
+  obtain ⟨hNS, hG⟩ := so_name hbr (cond_neF hc2)
+  have hge : (g 87).toNat ≤ (g 39).toNat := by
+    have h1 := hc1
+    simp only [SBool.eval, CmpOp.apply, low_W64] at h1
+    have h2 : ¬ (BitVec.ult (g 39) (g 87) = true) := fun h' ↦ by
+      have h3 : BitVec.ult ((Sym.var 39).eval (so.envAt c.k g s.data))
+          ((Sym.var 87).eval (so.envAt c.k g s.data)) = true := h'
+      rw [h3] at h1; cases h1
+    simp only [BitVec.ult, decide_eq_true_eq, Nat.not_lt] at h2
+    exact h2
+  obtain ⟨hok, hlim, hcv, hrsp0, hrdi0, hrsi0⟩ := ckSo2_vwS
+  have hw : writesWithin wSo.S2 _ = true := callOk2_ww hok
+  have hrsi : reg s1.data .rsi = g 87 := hm.regs .rsi (.var 87) hrsi0
+  have hb0 : (so.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 rfl hA.fixed s.data _)
+  have := h.rsp
+  have hbt := SC.base_toNat h
+  refine vw_call h (by decide) hvw rfl rfl rfl hA hG.base
+    (fun r _ _ h6 hr ↦ absurd (regions_lt hr) (by show ¬ r < 6; omega)) hm hpc hw hlim hrsp0 hrdi0
+    rfl (resM := vwM) hok (by decide) rfl rfl hcv fun d2 new hb2 hfr hblk _ hout ↦ ?_
+  set G := gC σSo2_vwS [] vwM (so.envAt c.k g s.data) d2 with hGd
+  have hsv : ∀ j, j ≠ 69 → j ≠ 70 → j ≠ 71 → j ≠ 39 → G j = g j := fun j h1 h2 h3 h4 ↦ by
+    rw [hGd, gC_sv rfl (by simp [vwM, h1.symm, h2.symm, h3.symm])]
+    unfold sv σSo2_vwS
+    by_cases e87 : j = 87
+    · subst e87; rfl
+    by_cases e89 : j = 89
+    · subst e89; rfl
+    by_cases e90 : j = 90
+    · subst e90; rfl
+    by_cases e91 : j = 91
+    · subst e91; rfl
+    rw [lookup_none (by simp; omega)]
+    rfl
+  have hmem : ∀ j o, (0, o, j) ∈ vwM → G j = word d2.dmem (c.base + BitVec.ofNat 64 o) := fun j o hj ↦ by
+    simp only [vwM, List.mem_cons, List.mem_nil_iff, or_false, Prod.mk.injEq] at hj
+    rcases hj with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ <;> rw [hGd, gC_mem rfl rfl, hb0]
+  have h8 : c.base + BitVec.ofNat 64 24 + 8#64 = c.base + BitVec.ofNat 64 32 := by
+    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Model.End.Repr.addr_add]
+  have h16 : c.base + BitVec.ofNat 64 24 + 16#64 = c.base + BitVec.ofNat 64 40 := by
+    rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, ProverAsm.Model.End.Repr.addr_add]
+  have g69 := hmem 69 24 (by simp [vwM])
+  have g70 : G 70 = word d2.dmem (c.base + BitVec.ofNat 64 24 + 8#64) := by
+    rw [h8]; exact hmem 70 32 (by simp [vwM])
+  have g71 : G 71 = word d2.dmem (c.base + BitVec.ofNat 64 24 + 16#64) := by
+    rw [h16]; exact hmem 71 40 (by simp [vwM])
+  have g39 : (G 39).toNat = (g 39).toNat - (g 87).toNat := by
+    rw [hGd, gC_sv rfl (by simp [vwM])]
+    show (BinOp.apply .sub .W64 (g 39) (g 87)).toNat = _
+    simp only [BinOp.apply, low_W64, ext_W64]
+    exact BitVec.toNat_sub_of_le (by simpa [BitVec.le_def] using hge)
+  -- Phase G's facts after the call.
+  have hhdr : AgreeAt s.data.dmem d2.dmem c.mapA 48 := fun i hi ↦ by
+    show d2.dmem.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i) =
+      s.data.dmem.get? (c.base + BitVec.ofNat 64 (slot 608) + BitVec.ofNat 64 i)
+    rw [ProverAsm.Model.End.Repr.addr_add]
+    have hfsz : fsz = 976 := rfl
+    exact vw_frame_keep h rfl hA.fixed (by decide) hfr (by simp only [slot]; omega)
+      (by simp only [slot]; omega) (by
+        intro q hq
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
+        rcases hq with rfl | rfl | rfl | rfl | rfl <;> simp only [slot] <;> omega)
+  set X := nameOpBlocks g ++ hintsBlocks s.data.dmem c.mapA ++
+    wBlocks s.data.dmem (g 53).toNat (g 54).toNat (g 52).toNat with hXd
+  set V := vecBlock 1 (g 89).toNat (g 90).toNat with hVd
+  have hcore : ∀ more', SBase c (X ++ more') d2 → GCore c G d2 names prog byPc w more' :=
+    fun more' hb' ↦ GCore.congr (fun j h1 h2 ↦ hsv j (by omega) (by omega) (by omega) (by omega))
+      (fun j h1 h2 ↦ hsv j (by omega) (by omega) (by omega) (by omega))
+      (GCore.frame hG (fun b hb i hi ↦ hblk b (List.mem_append_left _ hb) i hi) hhdr hb').1
+  -- The name's bytes, in its buffer, kept.
+  have hNS' : NameStr d2.dmem (G 89).toNat (G 90).toNat (G 91).toNat names[(c.A.streams[k]!).1]! := by
+    rw [hsv 89 (by decide) (by decide) (by decide) (by decide),
+      hsv 90 (by decide) (by decide) (by decide) (by decide),
+      hsv 91 (by decide) (by decide) (by decide) (by decide)]
+    refine hNS.frame fun t ht ↦ ?_
+    have hcap : (g 89).toNat ≠ 0 := by have := hNS.1; omega
+    have hmemV : (BitVec.ofNat 64 (g 90).toNat, 1 * (g 89).toNat) ∈ X ++ V := by
+      refine List.mem_append_right _ ?_
+      rw [hVd]; unfold vecBlock; simp [hcap]
+    exact hblk _ hmemV t (by have := hNS.1; omega)
+  have hn : (g 87).toNat = (c.A.streams[k]!).2 := h87
+  refine ⟨o, names, prog, byPc, w, k, ke, kv, hlead, ⟨hk, ?_, ?_⟩, hidx, ?_, ?_, ?_, ?_, l2, ?_, ?_,
+    hNS', ?_⟩
+  · rw [hsv 84 (by decide) (by decide) (by decide) (by decide)]; exact h84
+  · rw [hsv 85 (by decide) (by decide) (by decide) (by decide)]; exact h85
+  · rw [hsv 87 (by decide) (by decide) (by decide) (by decide)]; exact h87
+  · omega
+  · rw [g39]; omega
+  · rw [hsv 38 (by decide) (by decide) (by decide) (by decide)]; exact l4
+  · rw [hsv 41 (by decide) (by decide) (by decide) (by decide)]; exact l5
+  · rw [hsv 40 (by decide) (by decide) (by decide) (by decide)]; exact l6
+  · rw [hrsi] at hout
+    rw [hsv 89 (by decide) (by decide) (by decide) (by decide),
+      hsv 90 (by decide) (by decide) (by decide) (by decide)]
+    rcases vwOut8 hout with ⟨hw0, hby, rfl⟩ | ⟨hw0, hw16, hq0, hq8, hcap, rfl⟩
+    · exact .inl ⟨⟨by rw [g69, hw0], hby⟩, hcore _ (by simpa only [List.append_nil] using hb2)⟩
+    · refine .inr ⟨⟨by rw [g69, hw0, hn], by rw [g71, hw16], by rw [g70]; exact hq0,
+        by rw [g70]; exact hq8, by rw [← hn]; omega⟩, hcore _ ?_⟩
+      rw [g69, g70, hw0, ← List.append_assoc]
+      exact hb2
 
 end
 

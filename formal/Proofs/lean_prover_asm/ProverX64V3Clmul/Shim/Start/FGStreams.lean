@@ -34,9 +34,9 @@ theorem GCore.of_dmem [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : M
     (hb : SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++
       wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat ++ more) d') :
     GCore c g d' names prog byPc w more := by
-  obtain ⟨-, hn, ho, hm, hw, hs⟩ := hG
+  obtain ⟨-, hn, ho, hm, hw, hs, hc⟩ := hG
   rw [← he] at hn ho hm hw hs hb
-  exact ⟨hb, hn, ho, hm, hw, hs⟩
+  exact ⟨hb, hn, ho, hm, hw, hs, hc⟩
 
 /-- **A ghost an edge leaves**: not one its substitution names. -/
 theorem gOf_off [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
@@ -128,7 +128,7 @@ theorem streams_errWit (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
       (streams.envAt c.k g s.data) = true)
     (hpc : s1.pc = Host.addrOf (c.k + errWit.i)) :
     AtS c errWit (PErrWit c) (gOf σStreams0_errWit (streams.envAt c.k g s.data)) s1 := by
-  obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, hk, h84, -, -, hG⟩ := hA.p
+  obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, -, hk, h84, -, -, hG⟩ := hA.p
   have henv : (streams.envAt c.k g s.data).vars = g := rfl
   have hld := srec_load h hG.base hk (by rw [streams_base6 hA, h84]) (t := 0) (by decide)
   simp only [Nat.mul_zero, ↓reduceIte] at hld
@@ -183,7 +183,7 @@ theorem streams_name5 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
       (streams.envAt c.k g s.data) = false)
     (hpc : s1.pc = Host.addrOf (c.k + name5.i)) :
     AtS c name5 (PName5 c) (gOf σStreams1_name5 (streams.envAt c.k g s.data)) s1 := by
-  obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, hk, h84, h85, hL, hG⟩ := hA.p
+  obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, hwk, hk, h84, h85, hL, hG⟩ := hA.p
   have henv : (streams.envAt c.k g s.data).vars = g := rfl
   have hk' : ∀ j, j ≠ 86 → j ≠ 88 → (gOf σStreams1_name5 (streams.envAt c.k g s.data)) j = g j := fun j h1 h2 ↦ gOf_off henv fun q hq ↦ by
     simp only [σStreams1_name5, List.mem_cons, List.mem_nil_iff, or_false] at hq
@@ -256,7 +256,7 @@ theorem streams_name5 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     have hG' := GCore.congr (g' := gOf σStreams1_name5 (streams.envAt c.k g s.data)) (fun j h1 h2 ↦ hk' j (by omega) (by omega))
       (fun j h1 h2 ↦ hk' j (by omega) (by omega)) (hG.of_dmem hdm hb2)
     obtain ⟨l1, l2, l3, l4, l5, l6⟩ := hL
-    refine ⟨o, names, prog, byPc, w, k, ke, kv, hlead, ⟨hk, ?_, ?_⟩, ⟨l1, l2, ?_, ?_, ?_, ?_⟩, ?_,
+    refine ⟨o, names, prog, byPc, w, k, ke, kv, ⟨hwk, hlead⟩, ⟨hk, ?_, ?_⟩, ⟨l1, l2, ?_, ?_, ?_, ?_⟩, ?_,
       hidx, hG'⟩
     · rw [hk' 84 (by decide) (by decide)]; exact h84
     · rw [hk' 85 (by decide) (by decide)]; exact h85

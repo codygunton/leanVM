@@ -101,14 +101,14 @@ theorem gcore_of_vwOp [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : M
     (hF : FCore c g d names prog m lists [] (vecBlock 48 (g 69).toNat (g 70).toNat))
     (h1 : ∀ j, 30 ≤ j → j < 36 → g' j = g j) (h52 : g' 52 = g 69) (h53 : g' 53 = g 70)
     (h54 : g' 54 = g 71) (h71 : g 71 = 0#64) (h70 : g 70 ≠ 0#64) (h70a : (g 70).toNat % 8 = 0)
-    (hcap : 48 * (g 69).toNat < 2 ^ 63) :
+    (hcap : 48 * (g 69).toNat < 2 ^ 63) (h69 : (g 69).toNat = c.A.streams.length) :
     GCore c g' d names prog m [] [] := by
-  obtain ⟨hb, hN, hO, -, ⟨hM, -, hcs⟩, -⟩ := hF
+  obtain ⟨hb, hN, hO, hS, ⟨hM, -, hcs⟩, -⟩ := hF
   have hw : wBlocks d.dmem (g' 53).toNat (g' 54).toNat (g' 52).toNat =
       vecBlock 48 (g 69).toNat (g 70).toNat := by
     rw [h52, h53, h54, h71]
     exact wBlocks_zero _ _ _
-  refine ⟨?_, ?_, ?_, hM, ?_, hcs⟩
+  refine ⟨?_, ?_, ?_, hM, ?_, hcs, ?_⟩
   · rw [nameOpBlocks_eq (h1 30 (by decide) (by decide)) (h1 31 (by decide) (by decide))
       (h1 33 (by decide) (by decide)) (h1 34 (by decide) (by decide)), hw, List.append_nil]
     exact hb
@@ -131,6 +131,7 @@ theorem gcore_of_vwOp [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : M
       omega
     · rw [h54, h71] at hi
       exact absurd hi (Nat.not_lt_zero _)
+  · rw [h52]; exact h69
 
 section
 variable [Host] {c : SC}
@@ -233,7 +234,7 @@ theorem vwOp_tail (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   · -- `tail`'s facts.
     obtain ⟨hF1, -⟩ := FCore.edge0 h rfl hA.fixed hlim (by decide) (by decide) hF hsame hb1
     have hG := gcore_of_vwOp (g := g) (FCore.congr (fun j _ hj ↦ (lo_lt (show j < 60 by omega)).symm) hF1)
-      (fun j _ hj ↦ hlow j (by omega)) h52 h53 h54 h71 h70 h70a hcap
+      (fun j _ hj ↦ hlow j (by omega)) h52 h53 h54 h71 h70 h70a hcap (by rw [he69]; exact a37)
     refine ⟨o, prog, m, [], c.A.entries, c.ct.values, hlead, by
       simpa only [List.append_nil] using hG.base, hG.names.2.1, hG.names.2.2.2.1, hG.ops, hG.map,
       hG.wit, ?_, ?_⟩
@@ -323,8 +324,8 @@ theorem vwOp_streams (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   · -- `streams`' facts.
     obtain ⟨hF1, -⟩ := FCore.edge0 h rfl hA.fixed hlim (by decide) (by decide) hF hsame hb1
     have hG := gcore_of_vwOp (g := g) (FCore.congr (fun j _ hj ↦ (lo_lt (show j < 60 by omega)).symm) hF1)
-      (fun j _ hj ↦ hlow j (by omega)) h52 h53 h54 h71 h70 h70a hcap
-    refine ⟨o, names, prog, m, [], 0, 0, 0, by simpa only [List.drop_zero] using hlead, hpos, h84,
+      (fun j _ hj ↦ hlow j (by omega)) h52 h53 h54 h71 h70 h70a hcap (by rw [he69]; exact a37)
+    refine ⟨o, names, prog, m, [], 0, 0, 0, by simpa only [List.drop_zero] using hlead, rfl, hpos, h84,
       h85, ⟨Nat.zero_le _, Nat.zero_le _, ?_, ?_, ?_, ?_⟩, hG⟩
     · rw [hlow 39 (by decide), a39]; rfl
     · rw [hlow 38 (by decide), a38]; rfl

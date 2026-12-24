@@ -190,6 +190,8 @@ structure GCore (c : SC) (g : Nat → BitVec 64) (d : MachineData) (names : List
   wit : WitVec d.dmem g w
   /-- The empty singleton's control bytes the static group. -/
   stat : CtrlStatic d.dmem c.mapA
+  /-- The witness's capacity the stream records' count. -/
+  wcap : (g 52).toNat = c.A.streams.length
 
 /-- **At `streams`** (`.LBB19_95`, the head of the streams' loop): for some oracle prefix `o`, the
 stream records from the `k`th (`120(%rsp)`, ghost `84`, its address; `128(%rsp)`, `85`, their end),
@@ -198,7 +200,7 @@ def PStreams (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ (o : List Bool) (names : List String) (prog : List Op) (byPc : List (Nat × List RHint))
     (w : List (String × List (List E))) (k ke kv : Nat),
     Leads (start c.hd c.ct) o (streamsAt names w (c.A.streams.drop k) (c.A.entries.drop ke)
-      (c.ct.values.drop kv) >>= restH c.hd prog byPc) ∧
+      (c.ct.values.drop kv) >>= restH c.hd prog byPc) ∧ w.length = k ∧
     k < c.A.streams.length ∧ g 84 = BitVec.ofNat 64 (c.pS + 16 * k) ∧
     g 85 = BitVec.ofNat 64 (c.pS + 16 * c.A.streams.length) ∧ LeftAt c g ke kv ∧
     GCore c g d names prog byPc w []
@@ -222,7 +224,7 @@ def PEntry5 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     Leads (start c.hd c.ct) o (entriesAt names w names[(c.A.streams[k]!).1]! es
       ((c.A.entries.drop ke).take (c.A.streams[k]!).2 |>.drop j) (c.ct.values.drop kv)
       (c.A.streams.drop (k + 1)) (c.A.entries.drop (ke + (c.A.streams[k]!).2)) >>=
-        restH c.hd prog byPc) ∧
+        restH c.hd prog byPc) ∧ w.length = k ∧
     (g 87).toNat = (c.A.streams[k]!).2 ∧ (g 92).toNat = 8 * j ∧
     g 84 = BitVec.ofNat 64 (c.pS + 16 * k) ∧ g 85 = BitVec.ofNat 64 (c.pS + 16 * c.A.streams.length) ∧
     (g 39).toNat = c.A.entries.length - (ke + (c.A.streams[k]!).2) ∧
