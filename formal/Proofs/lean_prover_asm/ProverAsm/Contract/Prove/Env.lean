@@ -84,31 +84,6 @@ def ProveFrame [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
     (addrOf gPowersConst).toNat % 16 = 0 ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
     OffStack m S TranscriptTier.panicCountAddr 8
 
-/-- **The runtime part of `prove_execution`'s environment**, at `m`, the runtime at `σ`: the pool ready
-with `T` workers and the scratches `sc` (`PoolReady`), worker `0`'s block of thread-local storage at `tb`,
-its `IN_TASK` clear; `TABLES` built or not; the read-only data, the panic counter and `TABLES` none of
-the runtime's or the pool's (`RodataSafe`), each apart from every live block; no byte of the hole data
-memory (`HoleUnmapped`, decision 11). A callee that dispatches re-establishes it at the state it
-leaves, with the scratches' new lines. -/
-def ProveState [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (m : MachineData) : Prop :=
-  sc.tbs 0 = tb ∧ PoolReady σ T pool wp cell sc m.dmem ∧ WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
-    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
-    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
-
-/-- **`ProveState` before the pool's setup**: `POOL` not initialized, with what `PoolInitSpec` asks
-beyond `RtPre` (`TOPOLOGY` with `T` threads, no thread panicked, `POOL`'s 16 bytes data memory, not
-wrapping, off the scratch stack and the return address, apart from the GOT slots), in place of
-`PoolReady`. `cpu::prove`'s first call that dispatches (`execute_with`) leaves `ProveState`. -/
-def ProveStateUninit [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb : BitVec 64)
-    (sc : Scratches) (m : MachineData) : Prop :=
-  sc.tbs 0 = tb ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
-    Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
-    (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧ GotApart (addrOf poolLabel) 16 ∧
-    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
-    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
-    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
-
 /-- **The bytes `ProveState` reads**: the pool's (`PoolReads`: its memory, `TOPOLOGY`, `POOL`, `WORKER_ID`, the panic
 counter, the workers' `SCRATCH` cells), `IN_TASK`, `TABLES`' 56 bytes and its buffers, the read-only data. -/
 def ProveStateReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (d : DataMem)
@@ -128,6 +103,33 @@ def ProveUninitReads [Kraken.Labels] (tb : BitVec 64) (d : DataMem) (q : BitVec 
 def EnvReads [Kraken.Labels] (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (d : DataMem)
     (q : BitVec 64) : Prop :=
   ProveStateReads T pool wp cell tb sc d q ∨ ProveUninitReads tb d q
+
+/-- **The runtime part of `prove_execution`'s environment**, at `m`, the runtime at `σ`: the pool ready
+with `T` workers and the scratches `sc` (`PoolReady`), worker `0`'s block of thread-local storage at `tb`,
+its `IN_TASK` clear; `TABLES` built or not; the read-only data, the panic counter and `TABLES` none of
+the runtime's or the pool's (`RodataSafe`), each apart from every live block; no byte of the hole data
+memory (`HoleUnmapped`, decision 11); every byte the environment reads data memory (`EnvReads`, `POOL`'s
+16 bytes among them). A callee that dispatches re-establishes it at the state it leaves, with the
+scratches' new lines. -/
+def ProveState [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
+    (m : MachineData) : Prop :=
+  sc.tbs 0 = tb ∧ PoolReady σ T pool wp cell sc m.dmem ∧ WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
+    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem ∧
+    ∀ q, EnvReads T pool wp cell tb sc m.dmem q → (m.dmem.get? q).isSome
+
+/-- **`ProveState` before the pool's setup**: `POOL` not initialized, with what `PoolInitSpec` asks
+beyond `RtPre` (`TOPOLOGY` with `T` threads, no thread panicked, `POOL`'s 16 bytes data memory, not
+wrapping, off the scratch stack and the return address, apart from the GOT slots), in place of
+`PoolReady`. `cpu::prove`'s first call that dispatches (`execute_with`) leaves `ProveState`. -/
+def ProveStateUninit [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb : BitVec 64)
+    (sc : Scratches) (m : MachineData) : Prop :=
+  sc.tbs 0 = tb ∧ TopologyAt T m.dmem ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧
+    Mapped m.dmem (addrOf poolLabel) 16 ∧ NoWrap (addrOf poolLabel) 16 ∧
+    (∀ p, InRange (addrOf poolLabel) 16 p → ¬ scratchRet m S p) ∧ GotApart (addrOf poolLabel) 16 ∧
+    WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    GPowTablesAt σ m.dmem ∧ RodataSafe σ pool wp T m.dmem proveRo ∧
+    (∀ r ∈ proveRo, ∀ b ∈ σ.live, Apart r.1 r.2 b.1 b.2) ∧ HoleUnmapped m.dmem
 
 /-- **The environment apart from a call's writes**: every byte it reads in `d` (`EnvReads`) is none
 of the runtime's at `σ`, off the `S` bytes of stack below `m`'s RSP and the return address, and off
