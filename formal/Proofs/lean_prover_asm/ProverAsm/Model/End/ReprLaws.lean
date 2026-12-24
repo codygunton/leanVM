@@ -267,8 +267,8 @@ theorem strRefIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
     ProverAsm.Model.End.StrRefIn R d (a + BitVec.ofNat 64 (o + 8)) s := by
   obtain ⟨hm, hl, hb⟩ := hs
   have hlen : s.toUTF8.toList.length = s.utf8ByteSize := by
-    rw [ByteArray.toList_eq, Array.length_toList]
-    first | exact String.size_toUTF8 s | rfl | simp [String.utf8ByteSize]
+    rw [ProverAsm.Model.Shim.length_toUTF8_toList]
+    first | exact String.size_toUTF8 s | rfl
   have hp : WordAt d (a + BitVec.ofNat 64 (o + 8)) 8 (BitVec.ofNat 64 (u64At r a (o + 8))).toNat := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (u64At_lt r a _), ← add_ofNat_add]
     exact field_of hag hm (o := 8) (by omega) (by rw [add_ofNat_add]; rfl)
@@ -556,9 +556,12 @@ theorem programIn_of {d : DataMem} {a : BitVec 64} {bs : List UInt8}
     fun o n h ↦ slot_word hbs (by omega)
   refine ⟨?_, hintMapIn_of hag hR hbs hlen hhints fun b hb ↦
       hsub b (List.mem_append_right _ hb), hmf ▸ W 120 4 (by omega), slot_reads (by omega), ?_, ?_⟩
-  · refine vecIn_of_body hR (by have := W 0 8 (by omega); rwa [add_zero'] at this) (W 8 8 (by omega))
-      (hplen ▸ W 16 8 (by omega)) (by have := slot_reads (a := a) (P := InRegions bl) (o := 0)
-        (n := 24) (by omega); rwa [add_zero'] at this) hvb
+  · have h0 : WordAt d a 8 (bsWord bs 0 8) := by
+      have := W 0 8 (by omega); rw [add_zero'] at this; exact this
+    have hr0 : ReadsIn (fun q ↦ InRange a 216 q ∨ InRegions bl q) a 24 := by
+      have := slot_reads (a := a) (P := InRegions bl) (o := 0) (n := 24) (by omega)
+      rw [add_zero'] at this; exact this
+    exact vecIn_of_body hR h0 (W 8 8 (by omega)) (hplen ▸ W 16 8 (by omega)) hr0 hvb
       (fun b hb ↦ hsub b (List.mem_append_left _ hb)) fun j hj hmj _ hop ↦ opIn_of hag hmj hop
   · refine ⟨bsWord bs 32 8, 0, bsWord bs 56 8, 0, W 32 8 (by omega), h40 ▸ W 40 8 (by omega),
       W 56 8 (by omega), h64 ▸ W 64 8 (by omega), (W 32 40 (by omega)).1, ?_,
@@ -628,7 +631,7 @@ theorem elemIn_of {d : DataMem} {e : BitVec 64} {x : String × List (List E)} (h
         refine List.mem_flatMap.mpr ⟨j, List.mem_range'.mpr ⟨j, by rw [hlen]; exact hj, by omega⟩, ?_⟩
         rw [← hc, elemAddr, hp] at hb
         simpa using hb)
-    have := vecIn_of hag hR (o := 0) hcol hblk' fun k hk hmk _ hl ↦ by
+    have := vecIn_of hag hR (o := 0) (elem' := LanesAt d) hcol hblk' fun k hk hmk _ hl ↦ by
       obtain ⟨h0, h8, h16⟩ := hl
       exact ⟨by have := field_of hag hmk (o := 0) (by omega) h0; rwa [add_zero'] at this,
         field_of hag hmk (o := 8) (by omega) h8, field_of hag hmk (o := 16) (by omega) h16⟩
