@@ -178,19 +178,29 @@ def Scratches.blocks (sc : Scratches) (T : Nat) : List (BitVec 64 × Nat) :=
 /-- The pool is set up, with `num_threads()` `T`, at `pool` and its workers at `wp`, no thread panicking, its
 memory apart from the statics, the dispatcher's `IN_TASK` (at its `@DTPOFF`, `inTaskDtpoffLabel`, in its block
 `sc.tbs 0`) and `WORKER_ID` (at `cell`), none of the runtime's and of its GOT slots, the started workers' parker
-words apart from it (`PoolPre`), and in no live heap block (`PoolOffLive`, which the pool's setup gives); the dispatcher's `WORKER_ID` holds its worker index, one of the `T` workers
-(`drain`'s `w0 < T`); and the `T` workers' scratches hold their lines (`TlsScratch`).
+words apart from it (`PoolPre`); the dispatcher's `WORKER_ID` holds its worker index, one of the `T` workers
+(`drain`'s `w0 < T`); the `T` workers' scratches hold their lines (`TlsScratch`); and `cell` is `sc.tbs 0` plus
+`WORKER_ID`'s `@DTPOFF` (`workerIdDtpoffLabel`), where the code reads `WORKER_ID`: `__tls_get_addr`'s result
+(`TlsGetAddrSpec`: the block plus the `tls_index`'s offset, `0` for a local-dynamic `…@TLSLD`) plus `@DTPOFF`;
+its 8 bytes do not wrap around. `cell` is `WORKER_ID`'s 8-byte `.tbss` word
+(`_RNvNCNKNvCsbEINLP2WzYj_8parallel9WORKER_ID0s_023___RUST_STD_INTERNAL_VAL`, `.zero 8`: pinned asm
+`rustc_prover/shim/asm/prover-x86v3clmul.s`, lines 456849 to 456854), not the `SCRATCH` cell (`scratchCell`).
+The `Pool`, the workers' array and each started worker's thread block are live heap blocks of `σ` (`PoolLive`), so
+the runtime's `LiveDisjoint` keeps them apart (`poolSep_of_ready`), and no other live block holds a byte of the
+pool's memory. The pool's setup gives `PoolLive` (`PoolInitSpec`).
 
 `WORKER_ID` is `parallel`'s `thread_local!` `Cell<usize>` with the const initializer `0`
-(`crates/prover/parallel/src/lib.rs`), so every thread starts with `0` from the static TLS image, and only a
-pool worker's entry, `worker_main`, sets it, to the worker's index `1 ≤ id < num_threads()`. A dispatcher is
-never a pool worker: `worker_main` sets `IN_TASK` for good and `for_each_chunk` asserts `IN_TASK` clear, so the
-dispatcher (the main thread or another thread outside the pool) holds `0`, below `T ≥ 1` (`TopologyAt`). -/
+(`crates/prover/parallel/src/lib.rs:50`, `const { Cell::new(0) }`; the `.tbss` word above), so every thread
+starts with `0` from the static TLS image, and only a pool worker's entry, `worker_main`, sets it
+(lib.rs:178), to the worker's index `1 ≤ id < num_threads()`. A dispatcher is never a pool worker:
+`worker_main` sets `IN_TASK` for good and `for_each_chunk` asserts `IN_TASK` clear, so the dispatcher (the
+main thread or another thread outside the pool) holds `0`, below `T ≥ 1` (`TopologyAt`); after the pool's
+setup this is `ProverAsm.Runtime.workerId_of_poolInit`. -/
 def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
   TopologyAt T d ∧ PoolPre pool wp T (sc.tbs 0 + addrOf inTaskDtpoffLabel) cell σ d ∧
     (∃ w0, ProverAsm.Runtime.WordAt d cell 8 w0 ∧ w0 < T) ∧ TlsScratch σ T sc.tbs sc.off sc.lines d ∧
-    PoolOffLive pool wp T σ d
+    cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ PoolLive σ pool wp T d
 
 /-- **The memory a dispatch reads, safe from the call's other writes** (`DispatchReads`): the pool's memory
 (`PoolMem`), `TOPOLOGY`'s first 20 bytes (`topoBytes`), `POOL`'s first 12 (`poolStaticBytes`), the
@@ -508,12 +518,13 @@ memory changed only in the result, the runtime's memory, what was unmapped and t
 runtime nothing (`NoGift`: `RtPost` alone would let it own the result, which `standard` only writes, and an
 inlining fragment's frame holds the result, which must stay none of the runtime's); the direction flag clear (the
 caller's next callee, `malloc` in `commit_keeping`, asks it); every block live after the call that was not
-before it is fresh (`Fresh`: a caller that tracks where the live blocks come from, `DispatchRt`, needs it). -/
+before it is fresh (`Fresh`: a caller that tracks where the live blocks come from, `DispatchRt`, needs it); the
+hole left alone (`HoleKept`: `standard` writes only mapped bytes, and its runtime calls map none of the hole). -/
 def StandardPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (dim : Nat) (m m' : MachineData) : Prop :=
   ∃ σ' ev tb, RtPost rt S σ σ' (InRange (reg m .rdi) nttBytes) m m' ∧ NoGift σ σ' m ∧ m'.df = false ∧
     KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧
     NttAt m'.dmem (reg m .rdi) ev tb dim ∧ Fresh S σ σ' m m' ev (8 * (nttEvals dim).length) ∧
-    Fresh S σ σ' m m' tb (tableBytes * dim)
+    Fresh S σ σ' m m' tb (tableBytes * dim) ∧ HoleKept m m'
 
 /-- **`standard`'s contract.** -/
 def StandardSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -747,7 +758,9 @@ after the call was in the heap before it or was not live before it: one the tram
 the runtime's state, or one the call allocated (as `JobHeap`'s `OffRt` after the claim needs). The call
 writes only the job's bytes `J`, the blocks of the job's heap before or after it (the Merkle builder's flags'
 block, allocated by an earlier call, gets each later flag) and its frame (`RtFrame`): the claim that calls
-the sink several times in a row keeps every other byte. -/
+the sink several times in a row keeps every other byte. The hole is left alone (`HoleKept`: the sink's code
+writes only mapped bytes, and its runtime calls map none of the hole), as the trampoline's post (`ClaimPost`)
+asks of the claim that calls it. -/
 def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -767,7 +780,7 @@ def SinkSpec [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : Bi
       (∀ b ∈ H m'.dmem, b ∈ H m.dmem ∨ b ∉ σ.live) ∧ (∀ b ∈ σ'.live, b ∉ σ.live → b ∈ H m'.dmem) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ (∃ b ∈ H m.dmem, InRange b.1 b.2 p) ∨
         (∃ b ∈ H m'.dmem, InRange b.1 b.2 p) ∨ RtFrame S σ σ' 0 noLines noLines m p)) ∧
-        Saved m m' ∧ m'.df = false)
+        Saved m m' ∧ m'.df = false ∧ HoleKept m m')
 
 /-! ### Admissible over blocks -/
 
@@ -1394,17 +1407,19 @@ sponge's `keccak_f` reads (`RcAt`); no thread has panicked (`PanicFree`), the ta
 read by `mle_eval_par` after `sample_vec` allocates), the round constants and the counter none of the runtime's or
 the pool's (`RodataSafe`); the thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its
 `IN_TASK` at `tb + addrOf inTaskDtpoffLabel` clear (`tb` the dispatcher's block of thread-local storage, `sc.tbs 0`),
-which `mle_eval_par`'s dispatch path reaches through `__tls_get_addr`; the workers' scratches off the stack (the
-callees write it, and a dispatch reads the scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables,
-the round constants and the `tls_index` are apart, off the stack, none of the runtime's; the `tls_index` none of
-the runtime's or the pool's (`RodataSafe`). -/
+which `mle_eval_par`'s dispatch path reaches through `__tls_get_addr`; the `tls_index` at `workerIdTlsIndexLabel`
+(`TlsIndexAt`: offset `0`, local-dynamic, not wrapping around), through which `mle_eval_par`'s trampolines read
+`WORKER_ID` (`MleEvalParPre`); the workers' scratches off the stack (the callees write it, and a dispatch reads the
+scratches). The arguments, `IN_TASK`'s byte, the tables, the vtables, the round constants and the `tls_index`es
+are apart, off the stack, none of the runtime's; the `tls_index`es none of the runtime's or the pool's
+(`RodataSafe`). -/
 def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64)
     (cap0 : Nat) (stack : List K) (m : MachineData) : Prop :=
   let rs := loc.regions m buf cap0 stack.length ++ tableRegions oodTables ++
     vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧ FragmentFrame σ pool wp cell T sc S loc.frameBytes (rs ++ loc.frame m) m ∧
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧ TablesAt m S oodTables ∧
     VtablesAt m.dmem (mleEvalVtables ++ fillEqVtables) ∧ TranscriptTier.RcAt m.dmem ∧
@@ -1420,10 +1435,10 @@ def OodPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (po
     RodataSafe σ pool wp T m.dmem (tableRegions oodTables ++
       vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
       [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
-      tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+      tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) ∧
     (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
 
 /-- `ood_sample`'s result: `z`, the `logN` challenges the sponge draws, and the value `oodFast` sends, the
 multilinear at `z` of the stack padded with zeros to `2^logN` words (`mleK` folds pairs, so an unpadded table
