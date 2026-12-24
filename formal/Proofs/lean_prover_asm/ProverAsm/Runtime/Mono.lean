@@ -222,10 +222,8 @@ theorem FreeSpec.up (h : FreeSpec rt S) (hle : S ≤ S') : FreeSpec rt S' := fun
 theorem TopologyInitSpec.up (h : TopologyInitSpec rt S) (hle : S ≤ S') :
     TopologyInitSpec rt S' := fun σ =>
   Spec.weaken (h σ)
-    (fun _ ⟨a, mp, nw, ns, ga, df, al, rd⟩ =>
-      ⟨RtPre.down hle a, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga, df, al,
-        rd.imp_left fun ⟨w, v, nv, hv⟩ =>
-          ⟨w, v, nv, fun p hp => ⟨fun hs => (hv p hp).1 (scratch_mono a.1 hle hs), (hv p hp).2⟩⟩⟩)
+    (fun _ ⟨a, mp, nw, ns, ga, rest⟩ =>
+      ⟨RtPre.down hle a, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga, rest⟩)
     fun _ _ hm ⟨σ', T, a, b⟩ => ⟨σ', T, RtPost.up hm.1.1 hle a, b⟩
 
 theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S') :

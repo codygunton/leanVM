@@ -183,7 +183,7 @@ theorem topo_not_at (T : Nat) : ¬ TopologyAt T (topoState m₀ a).dmem := by
 
 /-- **The new clause excludes the countermodel**: the word is `0`, not `3`, and the counts are not
 valid. -/
-theorem topo_blocked : ¬ TopoReady S (topoState m₀ a) := by
+theorem topo_blocked : ¬ TopoReady σ (topoState m₀ a) := by
   rintro (⟨hw, -⟩ | ⟨T, hT⟩)
   · have z : WordAt (topoState m₀ a).dmem (addrOf topologyLabel + 16#64) 4 0 :=
       wordAt_of_digits (by decide) fun i hi ↦ by rw [add_ofNat_add, topo_byte h0 ht (by omega)]; simp
