@@ -179,6 +179,16 @@ def allocFailureEntries : List Label := [
 def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
   ∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l
 
+/-- **A contract whose run may stop on an allocation failure**: from `entry`, in any state `m`
+satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure's
+entry (`AtAllocFailure`). Every other stop (a panic, an abort) is excluded: the proof refutes it
+(decision 14(c)). -/
+def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AtAllocFailure st)
+    ⟨m, entry⟩
+
 /-- The `prove` entry's label. -/
 def proveLabel : Label := "leanvm_prover_prove"
 
