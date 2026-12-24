@@ -200,7 +200,9 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
-RSP, RSP `8` modulo `16` (the System V ABI at a call); the runtime `rt`'s contracts hold at the
+RSP, RSP `8` modulo `16` and the direction flag clear (the System V ABI at a call: the runtime's
+contracts the entries call require the flag clear, and nothing in the entries sets it); the runtime
+`rt`'s contracts hold at the
 stack budgets `S` and `Sw` with the dispatcher's `tb`, `cell` and `off`, the runtime owning `own`, and
 `Img` holds (`RuntimeOk`); the input, the output's struct, the buffer, the stack and `own` are apart;
 and no byte of the hole `[2^62, 2^63)` is data memory (`HoleUnmapped`: the prover's
@@ -213,7 +215,7 @@ def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime)
   let outp := reg initState .rsi
   let stack := fun p ↦ InRange (rspOf initState - BitVec.ofNat 64 stackSize) (stackSize + 8) p
   InputAt R initState.dmem inp x ∧ OutputAt initState.dmem outp buf cap unit ∧
-    StackOk initState stackSize ∧ (rspOf initState).toNat % 16 = 8 ∧
+    StackOk initState stackSize ∧ (rspOf initState).toNat % 16 = 8 ∧ initState.df = false ∧
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
     RuntimeOk S Sw rt tb cell off Img initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
@@ -223,7 +225,9 @@ def EntryPre [Host] (S Sw stackSize unit : Nat) (rt : ProverAsm.Runtime.Runtime)
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped
-memory kept, and memory changed only in the output's written words and buffer, the stack, the
+memory kept, the direction flag clear at that return (every return, whatever its status: the callee
+leaves the flag as the System V ABI asks at a return; that a caller later re-establishes the ABI's
+state is not claimed), and memory changed only in the output's written words and buffer, the stack, the
 runtime's memory, the program's statics `W` (their bytes and the memory they hold:
 `ProverAsm.Statement.X64.StaticsMem`) and memory unmapped at entry (the heap it allocates); or it
 stops at an environmental failure (`AtEnvStop`: an allocation failure, a thread the pool cannot
@@ -235,7 +239,7 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own W : BitVec 64 →
   Eventually (step1 Host.exe)
     (fun st ↦
       (st.pc = retAddr ∧ rspOf st.data = rspOf initState + 8#64 ∧ post st.data ∧
-        Saved initState st.data ∧
+        Saved initState st.data ∧ st.data.df = false ∧
         SameOutside initState.dmem st.data.dmem (fun p ↦
           OutRegion (reg initState .rsi) buf cap unit p ∨
             InRange (rspOf initState - BitVec.ofNat 64 stackSize) stackSize p ∨ own p ∨ W p ∨

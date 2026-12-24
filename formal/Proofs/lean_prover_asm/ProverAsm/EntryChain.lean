@@ -335,7 +335,7 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
     (hk : Kept d m.dmem) (hag : ∀ p, Held own M Lv m0 p → m.dmem.get? p = d.get? p)
     (hobj : ∀ p, CallObjects m stackSize unit R buf cap p → ¬ Held own M Lv m0 p) (hS : S ≤ stackSize)
     (hin : InputAt R m.dmem (reg m .rdi) x) (hout : OutputAt m.dmem (reg m .rsi) buf cap unit)
-    (hst : StackOk m stackSize) (halign : (rspOf m).toNat % 16 = 8)
+    (hst : StackOk m stackSize) (halign : (rspOf m).toNat % 16 = 8) (hdf : m.df = false)
     (hret : BytesAt m.dmem (rspOf m)
       (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (hR : ∀ p, R p → ¬ InRange (reg m .rsi) 32 p ∧ ¬ InRange buf (unit * cap) p ∧
@@ -362,7 +362,7 @@ theorem entryPre_of_left [Host] {S Sw stackSize unit : Nat} {rt : Runtime} {tb c
   refine ⟨σ'.own, M', fun p ↦ ∃ b ∈ σ'.live, InRange b.1 b.2 p, ?_, hown, hM,
     fun p ⟨b, hb, hp⟩ ↦ hlive b hb p hp⟩
   unfold EntryPre
-  exact ⟨hin, hout, hst, halign, hret, ⟨hc, σ', ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, hrt'.1, hrt'.2.1,
+  exact ⟨hin, hout, hst, halign, hdf, hret, ⟨hc, σ', ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hS, hrt'.1, hrt'.2.1,
       fun p hp ↦ hnown p (hstk p hp), hrt'.2.2, fun l hl' i hi hp ↦ hobj _ (hstk _ hp)
         (.inr (.inr (.inr (.inr (.inl ⟨l, hl', ProverAsm.Runtime.inRange_add hi⟩)))))⟩, rfl,
       ⟨⟨fun r hr ↦ ⟨fun i hi ↦ hk _ ((hsafe.1 r hr).1 i hi), (hsafe.1 r hr).2⟩, hsafe.2⟩,
