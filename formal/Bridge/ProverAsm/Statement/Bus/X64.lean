@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Bus.Spec
+public import Bridge.ProverAsm.Statement.Prove
 
 /-!
 # The machine-code contracts of the bus's GKR and table sumcheck, x86-64 `x86v3clmul`
@@ -9,7 +10,9 @@ Statement-only module: the contract of each entry symbol of `lean_vm_core::{gkr,
 tier (`formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s`) whose arguments and result the specification's terms
 describe, with its System V arguments, the layout of what they point to (`Bus/Layout.lean`), its footprint, the
 runtime's contracts it calls (`ProverAsm.Runtime.Contracts`), and the transcript's moves and result as the
-specification's scripts (`Bus/Spec.lean`). A run may end at a panic or abort entry (`SpecOrStop`).
+specification's scripts (`Bus/Spec.lean`). A run of `prove_products_with` or `products_into` may end at a panic or
+abort entry (`SpecOrStop`); a run of `table_sumcheck::prove` only at an allocation failure (`SpecOrAlloc`, decision
+14(c): its proof refutes every internal panic from `TablePre`'s bounds).
 
 - `gkr::prove_products_with(leaves: [Leaves; 3], ps) -> Products` (RDI the result's 96 bytes; RSI the three
   `Leaves`, moved; RDX the `ProverState`): the batched GKR `gkrA` over the three trees whose leaves the `Leaves`
@@ -418,9 +421,10 @@ def TablePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
       UsizeAt m'.dmem (off vp (claimsBytes * i + 24)) ecap ∧ Owned S σ σ' (a.freed T sc) m m' ep (24 * ecap)
 
 /-- **`table_sumcheck::prove`'s contract**, on a pool of `T` threads, the dispatcher's block of thread-local storage
-at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
+at `tb`, `SCRATCH` at its `@DTPOFF` `off`: it returns as `TablePost` says or stops at an allocation failure
+(`SpecOrAlloc`); every other stop, a panic among them, is excluded (decision 14(c)). -/
 def TableSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! tableProveLabel)
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrAlloc (Kraken.label! tableProveLabel)
     (TablePre rt S σ T pool wp cell sc a) (TablePost rt S σ T pool wp sc a)
 
 /-! ## The theorems -/
