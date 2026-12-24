@@ -56,6 +56,23 @@ def LinkedElfTheorems (S Sw frames : Nat) : Prop :=
       Kraken.label! proverData[j].1 = Int64.ofNat (lay.dataAddrs.getD j 0)) ∧
     ProveCorrectOn S Sw (S + frames) ∧ ExecuteCorrectOn S Sw (S + frames)
 
+/-- **The pinned prover's functions are apart on a linked ELF**: two ingested functions (`proverFunctions`)
+that begin with labels `l ≠ l'` and each hold an instruction are at different addresses on the `Host`
+that `mkX64Host` builds from any layout `verifyX64Elf` accepts (`verifyX64Elf_codeHeads_ne`). Decision
+14 (c)'s stop entries are such functions (`process::abort` and `panic_fmt` ingested for their labels),
+so a linked ELF tells `raw_vec::handle_error` from every other stop entry. -/
+theorem distinctEntries_of_verify {elfBytes : ByteArray} {lay : X64ElfLayout}
+    (hok : verifyX64Elf proverX64ElfSpec elfBytes lay = .ok ()) {i j : Nat}
+    (hi : i < proverFunctions.length) (hj : j < proverFunctions.length) {l l' : Label}
+    {rest rest' : Program} (hp : proverFunctions[i].2 = .label l :: rest)
+    (hp' : proverFunctions[j].2 = .label l' :: rest') {x x' : Instr}
+    (hx : (Kraken.Directive.instr x : Kraken.Directive Instr ConstExpr) ∈ proverFunctions[i].2)
+    (hx' : (Kraken.Directive.instr x' : Kraken.Directive Instr ConstExpr) ∈ proverFunctions[j].2)
+    (hne : l ≠ l') :
+    letI : Host := mkX64Host proverX64ElfSpec lay (verifyX64Elf_structuralOk hok)
+    Kraken.label! l ≠ Kraken.label! l' :=
+  verifyX64Elf_codeHeads_ne proverX64ElfSpec elfBytes lay hok hi hj hp hp' hx hx' hne
+
 end ProverAsm.Statement.X64
 
 end

@@ -522,6 +522,72 @@ theorem findIdx?_label_of_nodup {Instr Const : Type} [DecidableEq Instr] [Decida
   have hdisj := List.nodup_append.mp (List.nodup_append.mp hnodup').1
   exact hdisj.2.2 l hl_in_take l List.mem_cons_self rfl
 
+private theorem sumIdx_ge {α : Type _} (g : Nat → α → Nat) :
+    ∀ (as : List α) (i acc : Nat), acc ≤ sumIdx g as i acc
+  | [], _, _ => Nat.le_refl _
+  | a :: as, i, acc => Nat.le_trans (Nat.le_add_right _ _) (sumIdx_ge g as (i + 1) (acc + g i a))
+
+private theorem sumIdx_pos_of_instr {Instr Const : Type} (l : Sizes) :
+    ∀ (p : Program Instr Const) (i acc : Nat) {x : Instr}, Directive.instr x ∈ p →
+      0 < sumIdx (fun j d => l.size d j) p i acc
+  | [], _, _, _, h => by simp at h
+  | d :: ds, i, acc, x, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · have h1 := l.instrSize_pos i
+      have h2 := sumIdx_ge (fun j (d : Directive Instr Const) => l.size d j) ds (i + 1)
+        (acc + l.size (.instr x : Directive Instr Const) i)
+      simp only [Sizes.size] at h2
+      simp only [sumIdx, Sizes.size]
+      omega
+    · exact sumIdx_pos_of_instr l ds (i + 1) _ h
+
+/-- A section that holds an instruction takes at least a byte: every instruction's size is
+positive (`Sizes.instrSize_pos`). -/
+theorem progByteSize_pos {Instr Const : Type} (l : Sizes) {p : Program Instr Const} (k : Nat)
+    {x : Instr} (h : Directive.instr x ∈ p) : 0 < progByteSize l p k :=
+  sumIdx_pos_of_instr l p k 0 h
+
+/-- **The sections `flatSecsOk` accepts, in order**: each takes the bytes `progByteSize` gives its
+program at some directive index, ends below `2^64`, and ends at or before every later section's
+start. -/
+theorem flatSecsOk_chain {Instr Const : Type} (l : Sizes) :
+    ∀ (secs : List (FlatSec Instr Const)) (k : Nat), flatSecsOk l secs k = true →
+      ∀ m (hm : m < secs.length), (∃ k', progByteSize l secs[m].prog k' = secs[m].byteLen) ∧
+        secs[m].vaddr + secs[m].byteLen < 2 ^ 64 ∧
+        ∀ m' (hm' : m' < secs.length), m < m' → secs[m].vaddr + secs[m].byteLen ≤ secs[m'].vaddr
+  | [], _, _, m, hm => by simp at hm
+  | [s], k, hok, m, hm => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+    have hm0 : m = 0 := by simp at hm; omega
+    subst hm0
+    exact ⟨⟨k, hok.1⟩, hok.2, fun m' hm' h => by simp at hm'; omega⟩
+  | s₁ :: s₂ :: rest, k, hok, m, hm => by
+    simp only [flatSecsOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+    obtain ⟨⟨hsz1, hle⟩, hrest⟩ := hok
+    have ih := flatSecsOk_chain l (s₂ :: rest) (k + s₁.prog.length + 1) hrest
+    cases m with
+    | zero =>
+      obtain ⟨-, hlt2, hb2⟩ := ih 0 (by simp)
+      simp only [List.getElem_cons_zero] at hlt2 hb2 ⊢
+      refine ⟨⟨k, hsz1⟩, by omega, fun m' hm' h => ?_⟩
+      cases m' with
+      | zero => omega
+      | succ m' =>
+        simp only [List.getElem_cons_succ]
+        cases m' with
+        | zero => simpa using hle
+        | succ m'' =>
+          have := hb2 (m'' + 1) (by simp at hm' ⊢; omega) (by omega)
+          simp only [List.getElem_cons_succ] at this ⊢
+          omega
+    | succ m =>
+      have hm1 : m < (s₂ :: rest).length := by simp at hm ⊢; omega
+      obtain ⟨hk, hlt, hb⟩ := ih m hm1
+      refine ⟨hk, hlt, fun m' hm' h => ?_⟩
+      cases m' with
+      | zero => omega
+      | succ m' => exact hb m' (by simp at hm' ⊢; omega) (by omega)
+
 end
 
 end NativeRustc.ElfWitness

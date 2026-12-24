@@ -885,6 +885,66 @@ private theorem label_of_headSec (spec : X64ElfSpec) (lay : X64ElfLayout)
   change Int64.ofNat (lay.sortedSections spec)[m].vaddr = _
   rw [hsec_eq]
 
+/-- **Two entries of a structurally checked layout are apart**: labels `l ≠ l'` that head two
+sections of `lay.sortedSections spec`, each section holding an instruction, are at different
+addresses: the sections do not overlap (`flatSecsOk_chain`) and each takes a byte
+(`progByteSize_pos`). -/
+theorem X64ElfLayout.structuralOk_heads_ne (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) {s s' : FlatSec Instr ConstExpr}
+    (hs : s ∈ lay.sortedSections spec) (hs' : s' ∈ lay.sortedSections spec) {l l' : Label}
+    {rest rest' : Program} (hp : s.prog = .label l :: rest) (hp' : s'.prog = .label l' :: rest')
+    {x x' : Instr} (hx : (Kraken.Directive.instr x : Kraken.Directive Instr ConstExpr) ∈ s.prog)
+    (hx' : (Kraken.Directive.instr x' : Kraken.Directive Instr ConstExpr) ∈ s'.prog) (hne : l ≠ l') :
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l ≠
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l' := by
+  rw [label_of_headSec spec lay hst hs hp, label_of_headSec spec lay hst hs' hp']
+  have hst' := hst
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
+  obtain ⟨⟨_, hflatOk⟩, _⟩ := hst'
+  have hch := flatSecsOk_chain _ _ 0 hflatOk
+  have hpos : ∀ n (hn : n < (lay.sortedSections spec).length) {y : Instr},
+      (Kraken.Directive.instr y : Kraken.Directive Instr ConstExpr) ∈ (lay.sortedSections spec)[n].prog →
+        0 < (lay.sortedSections spec)[n].byteLen := fun n hn y hy ↦ by
+    obtain ⟨k, hk⟩ := (hch n hn).1
+    rw [← hk]
+    exact progByteSize_pos _ k hy
+  have hofNat : ∀ {a b : Nat}, a < b → b < 2 ^ 64 → Int64.ofNat a ≠ Int64.ofNat b := fun hab hb h ↦ by
+    have h' := congrArg (fun v : Int64 ↦ v.toBitVec.toNat) h
+    have e (n : Nat) : (Int64.ofNat n).toBitVec.toNat = n % 2 ^ 64 := rfl
+    simp only [e, Nat.mod_eq_of_lt hb, Nat.mod_eq_of_lt (Nat.lt_trans hab hb)] at h'
+    omega
+  obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hs
+  obtain ⟨m', hm', rfl⟩ := List.mem_iff_getElem.mp hs'
+  rcases Nat.lt_trichotomy m m' with h | rfl | h
+  · have h1 := (hch m hm).2.2 m' hm' h
+    have h2 := (hch m' hm').2.1
+    have h3 := hpos m hm hx
+    exact hofNat (by omega) (by omega)
+  · exact absurd (Kraken.Directive.label.inj (List.cons.inj (hp.symm.trans hp')).1) hne
+  · have h1 := (hch m' hm').2.2 m hm h
+    have h2 := (hch m hm).2.1
+    have h3 := hpos m' hm' hx'
+    exact fun heq ↦ hofNat (by omega) (by omega) heq.symm
+
+/-- **Two functions of a structurally checked layout are apart**: functions `i` and `j` of
+`spec.codeFns` that begin with labels `l ≠ l'` and each hold an instruction put them at different
+addresses (`X64ElfLayout.structuralOk_heads_ne`). -/
+theorem X64ElfLayout.structuralOk_codeHeads_ne (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) {i j : Nat} (hi : i < spec.codeFns.length)
+    (hj : j < spec.codeFns.length) {l l' : Label} {rest rest' : Program}
+    (hp : spec.codeFns[i].2 = .label l :: rest) (hp' : spec.codeFns[j].2 = .label l' :: rest')
+    {x x' : Instr} (hx : (Kraken.Directive.instr x : Kraken.Directive Instr ConstExpr) ∈ spec.codeFns[i].2)
+    (hx' : (Kraken.Directive.instr x' : Kraken.Directive Instr ConstExpr) ∈ spec.codeFns[j].2)
+    (hne : l ≠ l') :
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l ≠
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l' := by
+  have hst' := hst
+  simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
+  obtain ⟨⟨⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hst'
+  exact X64ElfLayout.structuralOk_heads_ne spec lay hst
+    ((mem_sortByVaddr _ _).mpr (mem_rawSections_code spec lay hlenC hlenS hi))
+    ((mem_sortByVaddr _ _).mpr (mem_rawSections_code spec lay hlenC hlenS hj)) hp hp' hx hx' hne
+
 /-- **Layout theorem for a structurally checked layout.** If `lay.structuralOk spec`, the `Host`
 that `mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns`
 (`Placed`), resolves every `.rodata` label to its address in `lay.rodataAddrs`, and resolves the
@@ -970,6 +1030,18 @@ theorem X64ElfLayout.structuralOk_data (spec : X64ElfSpec) (lay : X64ElfLayout)
   rw [hgetD]
   exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_data spec lay hlenD hj))
     (rest := _) rfl
+
+/-- **Two functions of an accepted layout are apart** (`X64ElfLayout.structuralOk_codeHeads_ne`). -/
+theorem verifyX64Elf_codeHeads_ne (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) {i j : Nat} (hi : i < spec.codeFns.length)
+    (hj : j < spec.codeFns.length) {l l' : Label} {rest rest' : Program}
+    (hp : spec.codeFns[i].2 = .label l :: rest) (hp' : spec.codeFns[j].2 = .label l' :: rest')
+    {x x' : Instr} (hx : (Kraken.Directive.instr x : Kraken.Directive Instr ConstExpr) ∈ spec.codeFns[i].2)
+    (hx' : (Kraken.Directive.instr x' : Kraken.Directive Instr ConstExpr) ∈ spec.codeFns[j].2)
+    (hne : l ≠ l') :
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay (verifyX64Elf_structuralOk hok))) l ≠
+      @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay (verifyX64Elf_structuralOk hok))) l' :=
+  X64ElfLayout.structuralOk_codeHeads_ne spec lay _ hi hj hp hp' hx hx' hne
 
 /-- **The statics of an accepted layout** (`X64ElfLayout.structuralOk_data`). Their bytes when the
 program starts are `verifyX64ElfBytes`' executable check, which no theorem reads. -/
