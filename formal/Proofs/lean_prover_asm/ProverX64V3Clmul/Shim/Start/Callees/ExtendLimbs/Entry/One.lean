@@ -53,7 +53,9 @@ theorem entry_one (F : Facts rt S σ vs m0) {st1 : MachineState} {Sy : SState}
     rw [elemAt_eval]
     show (envE k m0).load 1 (8 * 1) 8 + (envE k m0).load 1 (8 * 2) 8 * _ = _
     rw [envE_load, envE_load]
-    exact dst_elem m0 0
+    have h := dst_elem m0 0
+    rw [Nat.add_zero] at h
+    exact h
 
 end
 
