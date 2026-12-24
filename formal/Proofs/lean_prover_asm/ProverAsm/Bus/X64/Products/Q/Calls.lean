@@ -89,7 +89,7 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "posix_memalign" B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -120,7 +120,7 @@ theorem q_memalign (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff s
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hl := hb.loc
@@ -197,7 +197,7 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call ProverAsm.Contract.Bus.Balance.coarsenLabel B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -230,7 +230,7 @@ theorem q_coarsen (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         ∀ σ', RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
   have hb := hA.p.1
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -517,7 +517,7 @@ theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {sp : Sponge} {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
@@ -546,7 +546,7 @@ theorem q_malloc (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hb := hA.p.1
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)

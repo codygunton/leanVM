@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Q.Kit
+public import ProverAsm.Bus.X64.Products.Q.CallLeaves
 public import ProverAsm.Bus.X64.Products.Q.Walks.C
 
 /-!
@@ -39,14 +40,17 @@ theorem qwC0 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsI
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c0.jnC, c0.b1C]) st :=
   hA.walk hp wkC0 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC0_0 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 1 (by decide) _ (by rw [wkC0]; rfl) _ h, trivial⟩
 
-/-- The walk from `c0.b1C` (`wkC1`): 2 leaves, 1 given. -/
+/-- The walk from `c0.b1C` (`wkC1`): 2 leaves, `malloc`'s call by `q_mallocQ` (`hR`). -/
 theorem qwC1 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc c0.b1C.i) (Xc c0.b1C))
     (hsub : ∀ B ∈ [c0.a1C], ∀ σr g d, Xc c0.b1C σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc c0.b1C) c0.b1C g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c0.a1C, c0.pmC] stops c0.b1C [1] g st) :
+    (hR : ∀ st1, MallocRest k rt S σ0 m0 T scr a Xc c0.b1C c0.pmC (srcσ wkC1.S1 [(236, (.reg .r14)), (237, (.reg .r12)), (238, (.reg .rcx))]) [(.rax, 235)] []
+      26 g st st1) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c0.a1C, c0.pmC]) st :=
-  hA.walk hp wkC1 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC1_0 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 1 (by decide) _ (by rw [wkC1]; rfl) _ h, trivial⟩
+  hA.walk hp wkC1 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC1_0 (by decide +kernel) (by decide +kernel) (by decide), fun st1 ⟨hm, _, hpc⟩ => q_mallocQ hpre hS (.tail _ (.head _)) (std_of mlC1_cut.1) (std_of mlC1_cut.2.1) mlC1_cut.2.2.1 mlC1_cut.2.2.2.1
+      mlC1_cut.2.2.2.2.1 mlC1_cut.2.2.2.2.2.1 mlC1_cut.2.2.2.2.2.2.1 mlC1_cut.2.2.2.2.2.2.2 hA hm mlC1_leaf.1 hpc okCC1_1 mlC1_leaf.2.1 mlC1_leaf.2.2.1
+      mlC1_leaf.2.2.2.1 mlC1_leaf.2.2.2.2 (hR st1), trivial⟩
 
 /-- The walk from `c0.pmC` (`wkC2`): 2 leaves, 1 given. -/
 theorem qwC2 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
@@ -140,14 +144,17 @@ theorem qwC10 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tls
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c1.jnC, c1.b1C]) st :=
   hA.walk hp wkC10 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC10_0 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 1 (by decide) _ (by rw [wkC10]; rfl) _ h, trivial⟩
 
-/-- The walk from `c1.b1C` (`wkC11`): 2 leaves, 1 given. -/
+/-- The walk from `c1.b1C` (`wkC11`): 2 leaves, `malloc`'s call by `q_mallocQ` (`hR`). -/
 theorem qwC11 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc c1.b1C.i) (Xc c1.b1C))
     (hsub : ∀ B ∈ [c1.a1C], ∀ σr g d, Xc c1.b1C σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc c1.b1C) c1.b1C g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c1.a1C, c1.pmC] stops c1.b1C [1] g st) :
+    (hR : ∀ st1, MallocRest k rt S σ0 m0 T scr a Xc c1.b1C c1.pmC (srcσ wkC11.S1 [(236, (.reg .r15)), (237, (.reg .r12)), (238, (.reg .rcx))]) [(.rax, 235)] []
+      26 g st st1) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c1.a1C, c1.pmC]) st :=
-  hA.walk hp wkC11 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC11_0 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 1 (by decide) _ (by rw [wkC11]; rfl) _ h, trivial⟩
+  hA.walk hp wkC11 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC11_0 (by decide +kernel) (by decide +kernel) (by decide), fun st1 ⟨hm, _, hpc⟩ => q_mallocQ hpre hS (.tail _ (.head _)) (std_of mlC11_cut.1) (std_of mlC11_cut.2.1) mlC11_cut.2.2.1 mlC11_cut.2.2.2.1
+      mlC11_cut.2.2.2.2.1 mlC11_cut.2.2.2.2.2.1 mlC11_cut.2.2.2.2.2.2.1 mlC11_cut.2.2.2.2.2.2.2 hA hm mlC11_leaf.1 hpc okCC11_1 mlC11_leaf.2.1 mlC11_leaf.2.2.1
+      mlC11_leaf.2.2.2.1 mlC11_leaf.2.2.2.2 (hR st1), trivial⟩
 
 /-- The walk from `c1.pmC` (`wkC12`): 2 leaves, 1 given. -/
 theorem qwC12 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
@@ -241,14 +248,17 @@ theorem qwC20 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tls
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c2.jnC, c2.b1C]) st :=
   hA.walk hp wkC20 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC20_0 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 1 (by decide) _ (by rw [wkC20]; rfl) _ h, trivial⟩
 
-/-- The walk from `c2.b1C` (`wkC21`): 2 leaves, 1 given. -/
+/-- The walk from `c2.b1C` (`wkC21`): 2 leaves, `malloc`'s call by `q_mallocQ` (`hR`). -/
 theorem qwC21 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc c2.b1C.i) (Xc c2.b1C))
     (hsub : ∀ B ∈ [c2.a1C], ∀ σr g d, Xc c2.b1C σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc c2.b1C) c2.b1C g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c2.a1C, c2.pmC] stops c2.b1C [1] g st) :
+    (hR : ∀ st1, MallocRest k rt S σ0 m0 T scr a Xc c2.b1C c2.pmC (srcσ wkC21.S1 [(236, (.reg .r15)), (237, (.reg .r12)), (238, (.reg .rcx))]) [(.rax, 235)] []
+      26 g st st1) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c2.a1C, c2.pmC]) st :=
-  hA.walk hp wkC21 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC21_0 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 1 (by decide) _ (by rw [wkC21]; rfl) _ h, trivial⟩
+  hA.walk hp wkC21 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.head _) hX.stableQ (hsub _ (.head _)) hA hm hpc okC21_0 (by decide +kernel) (by decide +kernel) (by decide), fun st1 ⟨hm, _, hpc⟩ => q_mallocQ hpre hS (.tail _ (.head _)) (std_of mlC21_cut.1) (std_of mlC21_cut.2.1) mlC21_cut.2.2.1 mlC21_cut.2.2.2.1
+      mlC21_cut.2.2.2.2.1 mlC21_cut.2.2.2.2.2.1 mlC21_cut.2.2.2.2.2.2.1 mlC21_cut.2.2.2.2.2.2.2 hA hm mlC21_leaf.1 hpc okCC21_1 mlC21_leaf.2.1 mlC21_leaf.2.2.1
+      mlC21_leaf.2.2.2.1 mlC21_leaf.2.2.2.2 (hR st1), trivial⟩
 
 /-- The walk from `c2.pmC` (`wkC22`): 2 leaves, 1 given. -/
 theorem qwC22 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
@@ -325,14 +335,18 @@ theorem qwC28 (hp : Placed code k)
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [c2.a2C]) st :=
   hA.walk hp wkC28 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ h => hman 0 (by decide) _ (by rw [wkC28]; rfl) _ h, trivial⟩
 
-/-- The walk from `c2.jnC` (`wkC29`): 4 leaves, 2 given. -/
+/-- The walk from `c2.jnC` (`wkC29`): 4 leaves, 1 given; `malloc`'s call (leaf 3) by `q_mallocQ` (`hR`). -/
 theorem qwC29 (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pl wp cell tlsIndex dtpoff scr a m0) (hS : 3200 ≤ S)
     (hX : StableW m0 S σ0 T pl wp cell scr a (qKc c2.jnC.i) (Xc c2.jnC))
     (hsub : ∀ B ∈ [ch], ∀ σr g d, Xc c2.jnC σr g d → Xc B σr g d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : QAt k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held (Xc c2.jnC) c2.jnC g st)
-    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [se, ch, rp] stops c2.jnC [1, 3] g st) :
+    (hman : QLeaves k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [se, ch, rp] stops c2.jnC [1] g st)
+    (hR : ∀ st1, MallocRest k rt S σ0 m0 T scr a Xc c2.jnC rp (srcσ wkC29.S2 [(686, (.reg .r8)), (687, (.lit (.var 239))), (688, (.lit (.var 241)))]) [(.rax, 247)] []
+      26 g st st1) :
     Eventually (step1 Host.exe) (QR k rt S σ0 m0 T pl wp cell dtpoff scr a kr spg bytes held Xc [se, ch, rp]) st :=
-  hA.walk hp wkC29 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspC29_S0 (by decide) hpc, fun _ h => hman 1 (by decide) _ (by rw [wkC29]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX.stableQ (hsub _ (.head _)) hA hm hpc okC29_2 (by decide +kernel) (by decide +kernel) (by decide), fun _ h => hman 3 (by decide) _ (by rw [wkC29]; rfl) _ h, trivial⟩
+  hA.walk hp wkC29 (BL.retsOk_retOk (by decide +kernel)) ⟨fun _ ⟨hm, _, hpc⟩ => q_leafPanic hp hpre hS (by decide +kernel) hA hm rspC29_S0 (by decide) hpc, fun _ h => hman 1 (by decide) _ (by rw [wkC29]; rfl) _ h, fun _ ⟨hm, _, hpc⟩ => q_leafEdge hpre hS (.tail _ (.head _)) hX.stableQ (hsub _ (.head _)) hA hm hpc okC29_2 (by decide +kernel) (by decide +kernel) (by decide), fun st1 ⟨hm, _, hpc⟩ => q_mallocQ hpre hS (.tail _ (.tail _ (.head _))) (std_of mlC29_cut.1) (std_of mlC29_cut.2.1) mlC29_cut.2.2.1 mlC29_cut.2.2.2.1
+      mlC29_cut.2.2.2.2.1 mlC29_cut.2.2.2.2.2.1 mlC29_cut.2.2.2.2.2.2.1 mlC29_cut.2.2.2.2.2.2.2 hA hm mlC29_leaf.1 hpc okCC29_3 mlC29_leaf.2.1 mlC29_leaf.2.2.1
+      mlC29_leaf.2.2.2.1 mlC29_leaf.2.2.2.2 (hR st1), trivial⟩
 
 end
 

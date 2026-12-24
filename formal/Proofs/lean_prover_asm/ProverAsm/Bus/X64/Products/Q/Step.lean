@@ -233,6 +233,14 @@ theorem q_edgeW (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a
   exact pstep hpre hS hAs hBs hA hm hpc hok hkeys hlim hfr hal hbd
     (PQP.frameT hpre hA.p.2 hb' hg hso (hm.kept_ro hA.wf) hW (fun σr h => hPl σr h hso) hX)
 
+/-- **At a cut of `Q` between two dispatches, the workers' array as at the entry**: `PQP` with the pool
+ready now and the array kept (`BL.PoolNowA`, `QPl` at phase `0`). -/
+abbrev PQA [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (T : Nat)
+    (pool wp cell dtpoff : BitVec 64) (sc : Scratches) (a : ProductsArgs) (k : Script (List E × List E))
+    (sp : Sponge) (bytes : List UInt8) (held : Sponge) (X : RtState → (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PQP (BL.PoolNowA σ0 m0 T pool wp cell sc a) rt S σ0 m0 T dtpoff sc a k sp bytes held X g d
+
 /-- **A call of the runtime** from a cut of `Q` (`l`, its contract at the runtime's state `σ`, which
 may stop at `Stp`, as `SpecOrStop`), entered from the local area's base, the leaf's writes the stack's (`lim`): the call's
 precondition from the runtime at `σ` along the dispatches (`hPc`); after it (`hQc`) the runtime at
@@ -240,14 +248,16 @@ precondition from the runtime at `σ` along the dispatches (`hPc`); after it (`h
 which are the stack's (`hclimS`), none of them the runtime's after it, the blocks it hands out off
 the stack, `B`'s new regions, aliases and bounds and `X'`. `A`'s regions from 25 on are off the
 call's footprint and the stack (`hown`); its own dirty ranges and the leaf's and the callee's ranges
-as `pcall` has them (`hlim`); the ghosts `PQG` kept (`hg`). -/
+as `pcall` has them (`hlim`); the ghosts `PQG` kept (`hg`). The pool ready with the workers' array as
+at the entry (`BL.PoolNowA`) before and after: the leaf writes the stack, the call the runtime's
+bytes, its stack and `G` (`RtPost`), none of the array's (`foot_not_pool`). -/
 theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
     {Sr : Nat} (hSr : Sr + 3200 ≤ S) {A B : Cut2} (hAs : Std A) (hBs : Std B)
     (hAborn : ∀ r ∈ A.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) {kr : Script (List E × List E)} {sp : Sponge}
     {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
@@ -284,8 +294,12 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
+  have hak0 : BL.ArrKept m0 wp T st.data.dmem := let ⟨_, hσ0⟩ := hA.p.2.rt; hσ0.2.2.2.1.2
+  have hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
+      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st :=
+    { hA with p := ⟨hA.p.1, hA.p.2.pl fun _ _ h => h.1⟩ }
   have hb := hA.p.1
   let env := A.envAt k g st.data
   /- the leaf: writes to the stack only -/
@@ -294,14 +308,27 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hR : ∀ x, InLim env lim x → scratchRet m0 S x :=
     fun x h => E.stackLim_scratch hpre hS hAs hA.fixed hb hlimS h
+  have hak1 : BL.ArrKept m0 wp T st1.data.dmem :=
+    BL.ArrKept.keep (pool := pool) (cell := cell) (sc := sc) hak0 hso fun _ hq hf =>
+      PoolFoot.not_stack hpre (hR _ hq) hf
   have hb1 : Base m0 g st1.data := Base.next (fun _ _ => rfl) hb (hm.df.trans hb.df)
   have hq1 := hA.p.2.stack hpre hb1 (fun _ _ => rfl) hso hk1 hR fun σr _ h => hXl σr h
   have hr : rspOf st1.data = g 24 - 8#64 := E.rsp_call hAs hm hrsp
   obtain ⟨σr, hσ⟩ := hq1.rt
-  obtain ⟨hrt, -, hlo, -, -, -, -, hx1⟩ := id hσ
+  obtain ⟨hrt, -, hlo, ⟨L, hpr, -⟩, -, -, -, hx1⟩ := id hσ
   refine pcallS hpre hS hAs hBs hA hm hpc (hspec σr) (hPc σr hrt hx1) hok hkeys hres hlim
     (Rc := fun x => RtFoot σr Sr st1.data x ∨ False) fun st2 hq => ?_
   obtain ⟨σ', G, hpost, hkl, hGc, hGo, hnl, hdf2, hfr, hal, hbd, hX'⟩ := hQc σr hrt hx1 st2 hq
+  /- the workers' array kept: the call writes the runtime's bytes, its stack and `G`, which are the
+  local area's -/
+  have hak2 : BL.ArrKept m0 wp T st2.data.dmem :=
+    BL.ArrKept.keep (pool := pool) (cell := cell) (sc := { sc with lines := L }) hak1 hpost.2.2.2.1
+      fun q hq hf => by
+        rcases hq with h | h | h | h
+        · exact foot_not_pool hpre hSr hb1.loc hr hrt hpr hf (.inl h)
+        · exact foot_not_pool hpre hSr hb1.loc hr hrt hpr hf (.inr (.inl h))
+        · exact PoolFoot.not_stack hpre (hclimS q (hGc q h)) hf
+        · exact foot_not_pool hpre hSr hb1.loc hr hrt hpr hf (.inr (.inr h))
   have hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
       ∀ i < n, ¬(RtFoot σr Sr st1.data (b + BitVec.ofNat 64 i) ∨ False) := fun r b n hbr i hi h =>
     BL.rt_apart hpre hS hSr hAs hAborn hAt hA hA.p.2.task hk1 hr hrt (hown σr hrt) r b n hbr i hi
@@ -311,11 +338,12 @@ theorem q_rtcallS (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc
     (fun x h ho => (hGo x h ho).elim) hap
   have hGs : ∀ x, G x → scratchRet m0 S x := fun x h => hclimS x (hGc x h)
   refine ⟨hce, hfr, hal, hbd, hdf2, ?_⟩
-  exact hq1.rtCall hpre hSr hr (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
+  exact (hq1.rtCall hpre hSr hr (Base.next (fun j hj => gC_base hkeys hres hj) hb hdf2) (hg st2) hσ
     ⟨σ', hpost, hkl, fun x h ⟨c, hc, hxc⟩ => by
       obtain ⟨i, hi, rfl⟩ := ProverAsm.Transcript.X64Tier.InRange.exists hxc
       exact hlo c hc i hi (hGs _ h), hnl, hrt2, hX' hrt2⟩
-    (fun x h hx => regionsRc_not_stack hpre hx (hGs x h)) (fun x h hf => PoolFoot.not_stack hpre (hGs x h) hf)
+    (fun x h hx => regionsRc_not_stack hpre hx (hGs x h))
+    (fun x h hf => PoolFoot.not_stack hpre (hGs x h) hf)).pl fun _ _ h => ⟨h, hak2⟩
 
 /-- **A call of the runtime** whose contract is a `Spec` (`q_rtcallS`, nothing to stop at). -/
 theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc a m0) (hS : 3200 ≤ S)
@@ -324,7 +352,7 @@ theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
     {bytes : List UInt8} {held : Sponge} {X X' : RtState → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} (hAt : (A.regions g)[24]? = some (g taskG, 1)) {st st1 : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) A
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) (hrsp : Sy.reg .rsp = some (.ptr 8 (-8)))
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
@@ -358,7 +386,7 @@ theorem q_rtcall (hpre : ProductsPre rt S σ0 T pool wp cell tlsIndex dtpoff sc 
         (RtAtM rt σ0 m0 T sc.lines (freedB a) σ' st2.data →
           X' σ' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 T sc a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ PQ rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
+      (fun g d => Base m0 g d ∧ PQA rt S σ0 m0 T pool wp cell dtpoff sc a kr sp bytes held X' g d)
       (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 :=
   (q_rtcallS hpre hS hSr hAs hBs hAborn hAt hA hm hrsp hpc (Stp := fun _ => False)
     (fun σr m h => (hspec σr m h).mono fun _ h => .inl h) hok hkeys hres hlimS hlim hclimS hown hXl hPc hg

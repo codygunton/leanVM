@@ -408,4 +408,42 @@ theorem qkC25_4 : edgeQK (snapσ c2.b2C wkC25.S4) c2.b2C snC25_4 27 [(8, 40, 104
 
 end
 
+/-! ## `malloc`'s call sites: `q_mallocQ`'s side conditions
+
+`coarsen`'s block in each tree's first loop (`c*.b1C` to `c*.pmC`) and the round point's
+(`c2.jnC` to `rp`), decided on the walks' own states. -/
+
+public section
+
+theorem mlC1_cut : stdB c0.b1C = true ∧ stdB c0.pmC = true ∧ (∀ r ∈ c0.b1C.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) ∧
+    qPhase c0.b1C.i = 0 ∧ qPhase c0.pmC.i = 0 ∧ c0.b1C.rs[24]? = some (taskG, 1) ∧ c0.pmC.rs[24]? = some (taskG, 1) ∧
+    c0.pmC.dirty.contains (24, 0, 1) = true := by decide +kernel
+theorem mlC1_leaf : wkC1.S1.reg .rsp = some (.ptr 8 (-8)) ∧ KeepsBase (srcσ wkC1.S1 [(236, (.reg .r14)), (237, (.reg .r12)), (238, (.reg .rcx))]) = true ∧
+    (exOf [(.rax, 235)] []).all keyOk = true ∧ (∀ q ∈ ([(9, 0, 8)] : List (Nat × Nat × Nat)), StackLim q = true) ∧
+    (c0.b1C.dirty.tail ++ ([(9, 0, 8)] ++ [])).all (fun q => StackLim q || q == (24, 0, 1)) = true := by
+  decide +kernel
+theorem mlC11_cut : stdB c1.b1C = true ∧ stdB c1.pmC = true ∧ (∀ r ∈ c1.b1C.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) ∧
+    qPhase c1.b1C.i = 0 ∧ qPhase c1.pmC.i = 0 ∧ c1.b1C.rs[24]? = some (taskG, 1) ∧ c1.pmC.rs[24]? = some (taskG, 1) ∧
+    c1.pmC.dirty.contains (24, 0, 1) = true := by decide +kernel
+theorem mlC11_leaf : wkC11.S1.reg .rsp = some (.ptr 8 (-8)) ∧ KeepsBase (srcσ wkC11.S1 [(236, (.reg .r15)), (237, (.reg .r12)), (238, (.reg .rcx))]) = true ∧
+    (exOf [(.rax, 235)] []).all keyOk = true ∧ (∀ q ∈ ([(9, 0, 8)] : List (Nat × Nat × Nat)), StackLim q = true) ∧
+    (c1.b1C.dirty.tail ++ ([(9, 0, 8)] ++ [])).all (fun q => StackLim q || q == (24, 0, 1)) = true := by
+  decide +kernel
+theorem mlC21_cut : stdB c2.b1C = true ∧ stdB c2.pmC = true ∧ (∀ r ∈ c2.b1C.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) ∧
+    qPhase c2.b1C.i = 0 ∧ qPhase c2.pmC.i = 0 ∧ c2.b1C.rs[24]? = some (taskG, 1) ∧ c2.pmC.rs[24]? = some (taskG, 1) ∧
+    c2.pmC.dirty.contains (24, 0, 1) = true := by decide +kernel
+theorem mlC21_leaf : wkC21.S1.reg .rsp = some (.ptr 8 (-8)) ∧ KeepsBase (srcσ wkC21.S1 [(236, (.reg .r15)), (237, (.reg .r12)), (238, (.reg .rcx))]) = true ∧
+    (exOf [(.rax, 235)] []).all keyOk = true ∧ (∀ q ∈ ([(9, 0, 8)] : List (Nat × Nat × Nat)), StackLim q = true) ∧
+    (c2.b1C.dirty.tail ++ ([(9, 0, 8)] ++ [])).all (fun q => StackLim q || q == (24, 0, 1)) = true := by
+  decide +kernel
+theorem mlC29_cut : stdB c2.jnC = true ∧ stdB rp = true ∧ (∀ r ∈ c2.jnC.born, r = 8 ∨ r = 9 ∨ 25 ≤ r) ∧
+    qPhase c2.jnC.i = 0 ∧ qPhase rp.i = 0 ∧ c2.jnC.rs[24]? = some (taskG, 1) ∧ rp.rs[24]? = some (taskG, 1) ∧
+    rp.dirty.contains (24, 0, 1) = true := by decide +kernel
+theorem mlC29_leaf : wkC29.S2.reg .rsp = some (.ptr 8 (-8)) ∧ KeepsBase (srcσ wkC29.S2 [(686, (.reg .r8)), (687, (.lit (.var 239))), (688, (.lit (.var 241)))]) = true ∧
+    (exOf [(.rax, 247)] []).all keyOk = true ∧ (∀ q ∈ ([(9, 0, 8), (8, 2088, 2112)] : List (Nat × Nat × Nat)), StackLim q = true) ∧
+    (c2.jnC.dirty.tail ++ ([(9, 0, 8), (8, 2088, 2112)] ++ [])).all (fun q => StackLim q || q == (24, 0, 1)) = true := by
+  decide +kernel
+
+end
+
 end ProverAsm.Bus.X64.Products.Q
