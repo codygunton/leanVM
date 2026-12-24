@@ -75,7 +75,6 @@ theorem nil_of_eq (F : Facts rt S σ vs m0) (h : (envE k m0).vars 4 = (envE k m0
   rw [envE_rdx, envE_rsi, rdx_eq F] at h
   have h0 : BitVec.ofNat 64 vs.length = 0#64 := by
     have e := congrArg (fun x ↦ x - srcB m0) h
-    simp only at e
     rw [BitVec.sub_self, BitVec.add_comm, BitVec.add_sub_cancel] at e
     exact e.symm
   have := congrArg BitVec.toNat h0
