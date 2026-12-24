@@ -369,12 +369,20 @@ def workerIdDtpoffLabel : Label :=
 def addrOf [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
 /-- `TOPOLOGY` is initialized (its `Once` word, at offset 16, is `0`, complete), and its
-performance and efficiency workers (offsets 0 and 8) are `T ≥ 1` workers in all: `num_threads()`
-is `T`. -/
+performance and efficiency workers (offsets 0 and 8) are `T` workers in all, `1 ≤ T < 2 ^ 32`:
+`num_threads()` is `T`.
+
+The bound `T < 2 ^ 32` is an assumption on the host, not a check in the code: `parallel::topology`
+counts the workers in a `usize` (`default_topology`: the Linux `available_parallelism`, from
+`sched_getaffinity` and the cgroup quota, capped at the physical cores of the affinity mask; no
+efficiency cores on Linux), and nothing in the Rust bounds it below `2 ^ 32`. It holds on every
+Linux machine (the kernel's CPU masks have at most `NR_CPUS` bits, `8192` on x86-64), and it keeps
+the dispatches' slot and worker counts, which the pinned code computes in 32-bit registers, from
+overflowing. `TopologyInitSpec`'s post states it (`TCB-runtime.md`). -/
 def TopologyAt [Kraken.Labels] (T : Nat) (d : DataMem) : Prop :=
   ∃ perf eff, WordAt d (addrOf topologyLabel) 8 perf ∧
     WordAt d (addrOf topologyLabel + 8#64) 8 eff ∧ WordAt d (addrOf topologyLabel + 16#64) 4 0 ∧
-    T = perf + eff ∧ 1 ≤ T
+    T = perf + eff ∧ 1 ≤ T ∧ T < 2 ^ 32
 
 /-- The offset of `Pool::counter`, the next task to claim. -/
 def poolCounter : Nat := 128
@@ -932,7 +940,8 @@ def poolInitLabel : Label :=
 scratch stack and the return address and apart from the runtime's GOT slots, it reads the C
 library, the files and the environment (all in the runtime's memory) and writes the 24 bytes of
 `TOPOLOGY`, a static it does not take (`NoGift`), leaving the hole alone (`HoleKept`); then
-`num_threads()` is some `T ≥ 1`. These facts about `TOPOLOGY` are hypotheses: it is the program's
+`num_threads()` is some `T` with `1 ≤ T < 2 ^ 32` (`TopologyAt`; the bound is the host's: fewer
+than `2 ^ 32` cores). These facts about `TOPOLOGY` are hypotheses: it is the program's
 `.bss`, not the runtime's memory, so the runtime's invariant cannot state them. -/
 def TopologyInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! topologyInitLabel)

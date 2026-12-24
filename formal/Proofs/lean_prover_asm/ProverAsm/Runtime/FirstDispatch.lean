@@ -135,7 +135,7 @@ theorem workerId_of_poolInit [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' 
     (hapart : ∀ i < 8, ¬ σ.own (cell + BitVec.ofNat 64 i) ∧ ¬ scratch m S (cell + BitVec.ofNat 64 i) ∧
       ¬ InRange (addrOf poolLabel) 16 (cell + BitVec.ofNat 64 i)) :
     ∃ w0, WordAt m'.dmem cell 8 w0 ∧ w0 < T := by
-  obtain ⟨-, -, -, -, -, -, hT1⟩ := hT
+  obtain ⟨-, -, -, -, -, -, hT1, -⟩ := hT
   refine ⟨0, hw.of_sameOutside hpost.2.2.2.1 fun i hi hm ↦ ?_, hT1⟩
   obtain ⟨hown, hsc, hpl⟩ := hapart i hi
   rintro (h | h | h | h)

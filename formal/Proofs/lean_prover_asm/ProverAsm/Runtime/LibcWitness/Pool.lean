@@ -179,7 +179,7 @@ theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = t
     exact hout p fun hr => hp' (.inr (.inr (.inl (by rw [htopo]; exact hr))))
   · unfold TopologyAt
     rw [htopo]
-    refine ⟨1, 0, ?_, ?_, ?_, rfl, Nat.le_refl _⟩ <;> rw [h3]
+    refine ⟨1, 0, ?_, ?_, ?_, rfl, Nat.le_refl _, by decide⟩ <;> rw [h3]
     · exact w1
     · exact w2
     · exact w3
