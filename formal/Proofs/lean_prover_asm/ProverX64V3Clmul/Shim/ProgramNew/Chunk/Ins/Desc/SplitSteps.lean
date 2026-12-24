@@ -157,7 +157,7 @@ theorem sctx_ne [Host] {rt : Runtime} {r : Run} {cj w : Nat} {ns : List FNode} {
   have hW := sctx_W h
   obtain ⟨hP, -, -, -, hn, hna, hh0, -⟩ := h
   have hrt := hP.1.2.2.2.2.2.2.2.2.2.2.2
-  have hnd := (List.nodup_append.mp (List.nodup_append.mp hrt.2.2.2.2.2.2.1.1).2.1).2.2
+  have hnd := (List.nodup_append.mp (List.nodup_append.mp (RtIn.nodup hrt)).2.1).2.2
   exact hnd (g 81, 368) (by
     have := node_mem_flat hn
     rwa [show n.size = 368 by simp [FNode.size, hh0], hna, he'] at this)

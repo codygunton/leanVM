@@ -102,6 +102,12 @@ abbrev sNb (r : Run) (cj : Nat) (ns : List FNode) (g : Nat → BitVec 64) (d : M
 /-- The leaf's and the new node's blocks. -/
 abbrev sW (g : Nat → BitVec 64) : List HeapBlock := [(g 80, 368), (g 81, 368)]
 
+/-- The blocks the function holds are distinct. -/
+theorem RtIn.nodup {σ0 : RtState} {m0 : MachineData} {nb : List HeapBlock}
+    {d : MachineData} (h : RtIn rt σ0 m0 nb d) : nb.Nodup := by
+  obtain ⟨-, σ, -, -, -, -, how, -⟩ := h
+  exact how.1
+
 theorem sctx_W {cj w : Nat} {ns : List FNode} {n : FNode} {g : Nat → BitVec 64}
     {d : MachineData} (h : SCtx rt r cj w ns n g d) :
     ∀ x ∈ sW g, x ∈ flatBlocks ns ++ [(g 81, 368)] := by
@@ -127,7 +133,7 @@ theorem SCtx.frame (hr : r.Ok rt S) {cj w : Nat} {ns : List FNode} {n : FNode}
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   have hnd : (((g 31, 128 * r.prog.length) ::
       bytecodeBlocks d.dmem (nBlk r.prog.length) (g 65).toNat cj) ++
-      (flatBlocks ns ++ [(g 81, 368)])).Nodup := hrt.2.2.2.2.2.2.1.1
+      (flatBlocks ns ++ [(g 81, 368)])).Nodup := RtIn.nodup hrt
   have hsplit := List.nodup_append.mp hnd
   have hW : ∀ x ∈ sW g, x ∈ sNb r cj ns g d := fun x hx =>
     List.mem_cons_of_mem _ (List.mem_append_right _ (hWF x hx))

@@ -178,7 +178,7 @@ theorem split_done {cj w i : Nat} (hi : i ≤ 11) {ns : List FNode} {n : FNode} 
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   -- the new node's address is none of the nodes'
-  have hnd := (List.nodup_append.mp hb.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1).2.1
+  have hnd := (List.nodup_append.mp (RtIn.nodup hb.2.2.2.2.2.2.2.2.2.2.2)).2.1
   have hR81 : (g 81, 368) ∈ flatBlocks ns ++ [(g 81, 368)] := by simp
   have hfresh : ∀ m ∈ ns, m.a ≠ g 81 := by
     intro m hm' he'
