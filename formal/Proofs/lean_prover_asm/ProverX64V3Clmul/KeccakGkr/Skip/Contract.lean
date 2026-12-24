@@ -363,6 +363,6 @@ public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.c
       JobHeap σ' M.T tbs off lines' (skipHeap E M) m'.dmem
     SpecOrStop (Kraken.label! SkipClmulSkipBlockShim.entryLabel) (Shim.ShimPre k P Q w0 w1)
       (Shim.ShimPost k Q w0 w1) :=
-  Shim.shim_spec hp hdk (hc c hcl σ lines) w0 w1
+  Shim.shim_spec hp hdk (hc c hcl σ lines : SpecOrStop _ _ _) w0 w1
 
 end ProverX64V3Clmul.KeccakGkr.Skip
