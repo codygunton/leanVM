@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym
 public import Elf.X64.Sym.Bytes
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.Bytes
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
@@ -116,6 +117,22 @@ theorem apart_of_no_byte {b g : BitVec 64} {n : Nat} (hn : 0 < n) (hb : b.toNat 
   · have := b.isLt
     refine h (b.toNat - g.toNat) (by omega) ?_
     rw [inRange_iff hb, toNat_add_of_lt (by omega)]; omega
+
+/-- **The runtime's precondition after writes** to bytes `W` it does not own, none a GOT slot's, RSP
+and the mapped bytes kept. -/
+theorem rtPre_of_writes [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+    {W : BitVec 64 → Prop} (h : RtPre rt S σ m) (hr : rspOf m' = rspOf m) (hk : Kept m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem W) (hown : ∀ p, W p → ¬ σ.own p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : RtPre rt S σ m' := by
+  obtain ⟨⟨hR, htop, hmap⟩, hinv, ⟨hlo, hld, hlm⟩, hsc, ⟨hgw, hgl, hgp⟩, hgo⟩ := h
+  have hs : ∀ p, scratchRet m' S p → scratchRet m S p := fun p hp ↦ by
+    unfold scratchRet at hp ⊢; rwa [hr] at hp
+  exact ⟨⟨by rw [hr]; exact hR, by rw [hr]; exact htop, fun i hi ↦ by rw [hr]; exact hk _ (hmap i hi)⟩,
+    rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun hW ↦ hown p hW hp,
+    ⟨hlo, hld, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hlm b hb).1 i hi), (hlm b hb).2⟩⟩,
+    fun p hp ↦ hsc p (hs p hp),
+    ⟨fun l hl ↦ ⟨(hgw l hl).1.of_agree fun i hi ↦ hw _ (hgot l hl i hi), (hgw l hl).2⟩, hgl, hgp⟩,
+    fun l hl i hi hs' ↦ hgo l hl i hi (hs _ hs')⟩
 
 end
 
