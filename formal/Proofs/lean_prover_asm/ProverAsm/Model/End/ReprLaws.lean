@@ -48,7 +48,7 @@ theorem inRegions_of_restrict {d : DataMem} {bl : List HeapBlock} {q : BitVec 64
   | false => rw [hin] at h; simp at h
   | true =>
     obtain ⟨b, hb, hlt⟩ := List.any_eq_true.mp hin
-    exact ⟨b, hb, of_decide_eq_true hlt⟩
+    exact ⟨b, hb, (of_decide_eq_true hlt : (q - b.1).toNat < b.2)⟩
 
 section
 variable {r d : DataMem} (hag : Agrees r d)
@@ -101,21 +101,23 @@ theorem mapped_array {r : DataMem} {ptr size n : Nat}
   have hs : 0 < size := Nat.pos_of_ne_zero fun h0 ↦ by simp [h0] at hi
   have hj : i / size < n := (Nat.div_lt_iff_lt_mul hs).mpr (by rw [Nat.mul_comm]; exact hi)
   have := h (i / size) hj (i % size) (Nat.mod_lt _ hs)
-  rwa [elemAddr, add_ofNat_add, add_ofNat_add, Nat.div_add_mod] at this
+  simp only [elemAddr, add_ofNat_add, Nat.div_add_mod] at this
+  exact this
 
 /-- A block not wrapping holds its sub-range: the `size` bytes of element `j < cap` of a buffer of
 `cap` elements at `ptr` do not wrap. -/
-theorem noWrap_elem {ptr size cap j : Nat} (hp : ptr < 2 ^ 64)
+theorem noWrap_elemAddr {ptr size cap j : Nat} (hp : ptr < 2 ^ 64)
     (h : NoWrap (BitVec.ofNat 64 ptr) (size * cap)) (hj : j < cap) :
     NoWrap (elemAddr ptr size j) size := by
   unfold NoWrap at h ⊢
+  rcases Nat.eq_zero_or_pos size with rfl | hs
+  · rw [Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp] at h
   have h1 : size * j + size ≤ size * cap := by
     rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hj
-  rw [elemAddr, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp,
-    Nat.mod_eq_of_lt (by omega : size * j % 2 ^ 64 < 2 ^ 64)]
   have h2 : size * j < 2 ^ 64 := by omega
-  rw [Nat.mod_eq_of_lt h2, Nat.mod_eq_of_lt (by omega)]
+  rw [elemAddr, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp,
+    Nat.mod_eq_of_lt h2, Nat.mod_eq_of_lt (by omega)]
   omega
 
 /-! ## `Vec`s -/
@@ -140,7 +142,7 @@ theorem VecBody.noWrap {α : Type} {r : DataMem} {size align cap ptr : Nat}
   rcases Nat.eq_zero_or_pos xs.length with h0 | hpos
   · unfold NoWrap; rw [h0, Nat.mul_zero, Nat.add_zero]; exact Nat.le_of_lt (BitVec.isLt _)
   · have hc : cap ≠ 0 := by have := hb.1; omega
-    have := hnw _ (by simp [vecBlock, hc])
+    have := hnw (BitVec.ofNat 64 ptr, size * cap) (by simp [vecBlock, hc])
     unfold NoWrap at this ⊢
     have : size * xs.length ≤ size * cap := Nat.mul_le_mul_left _ hb.1
     simp only at *
@@ -152,14 +154,15 @@ theorem VecBody.noWrap_elem {α : Type} {r : DataMem} {size align cap ptr : Nat}
     (hnw : ∀ b ∈ vecBlock size cap ptr, NoWrap b.1 b.2) (hp : ptr < 2 ^ 64) {j : Nat}
     (hj : j < xs.length) : NoWrap (elemAddr ptr size j) size := by
   have hc : cap ≠ 0 := by have := hb.1; omega
-  exact noWrap_elem hp (hnw _ (by simp [vecBlock, hc])) (by have := hb.1; omega)
+  exact noWrap_elemAddr hp (hnw (BitVec.ofNat 64 ptr, size * cap) (by simp [vecBlock, hc]))
+    (by have := hb.1; omega)
 
 
 /-- **A `Vec` as `Repr.lean` states it is one as `ProgramLaws.lean` does**: its header at `a` in
 `d` (capacity `cap`, pointer `ptr`, its length), its 24 bytes among `R`; its body (`VecBody`, read
 through `r`) whose buffer's block does not wrap; each element as `elem'` says, from `elem`, its
 bytes mapped in `r` and not wrapping. -/
-theorem vecIn_of_body {α : Type} {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
+theorem vecIn_of_body {α : Type} {r : DataMem} {d : DataMem} {R : BitVec 64 → Prop}
     (hR : ∀ q, (r.get? q).isSome → R q) {a : BitVec 64} {size align cap ptr : Nat}
     {elem elem' : BitVec 64 → α → Prop} {xs : List α}
     (hcap : WordAt d a 8 cap) (hptr : WordAt d (a + 8#64) 8 ptr)
@@ -191,15 +194,12 @@ theorem vecIn_of {α : Type} {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 �
       elem' (elemAddr (u64At r a (o + 8)) size j) xs[j]) :
     ProverAsm.Model.End.VecIn R d (a + BitVec.ofNat 64 o) size elem' xs := by
   obtain ⟨hm, hlen, hb⟩ := h
-  refine vecIn_of_body hag hR (cap := u64At r a o) (ptr := u64At r a (o + 8))
-    (field_of hag hm (o := 0) (by omega) ?_) ?_ ?_ (reads_of hR hm) hb hnw hel
-  · rw [add_zero']; rfl
-  · have := field_of hag hm (o := 8) (k := 8) (by omega) (v := u64At r a (o + 8))
-      (by rw [add_ofNat_add]; rfl)
-    rwa [add_ofNat_add] at this ⊢
-  · have := field_of hag hm (o := 16) (k := 8) (by omega) (v := xs.length)
-      (by rw [add_ofNat_add]; exact hlen)
-    rwa [add_ofNat_add] at this ⊢
+  have hm8 : ∀ k, k + 8 ≤ 24 →
+      WordAt d (a + BitVec.ofNat 64 o + BitVec.ofNat 64 k) 8 (u64At r a (o + k)) := fun k hk ↦
+    field_of hag hm hk (by rw [add_ofNat_add]; rfl)
+  have h0 : WordAt d (a + BitVec.ofNat 64 o) 8 (u64At r a o) := by
+    have := hm8 0 (by omega); rw [add_zero', Nat.add_zero] at this; exact this
+  exact vecIn_of_body hR h0 (hm8 8 (by omega)) (hlen ▸ hm8 16 (by omega)) (reads_of hR hm) hb hnw hel
 
 /-! ## Ops -/
 
@@ -266,7 +266,9 @@ theorem strRefIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
     (hs : StrIn r a o s) (hblk : ∀ b ∈ vecBlock 1 (u64At r a o) (u64At r a (o + 8)), NoWrap b.1 b.2) :
     ProverAsm.Model.End.StrRefIn R d (a + BitVec.ofNat 64 (o + 8)) s := by
   obtain ⟨hm, hl, hb⟩ := hs
-  have hlen : s.toUTF8.toList.length = s.utf8ByteSize := by simp
+  have hlen : s.toUTF8.toList.length = s.utf8ByteSize := by
+    rw [ByteArray.toList_eq, Array.length_toList]
+    first | exact String.size_toUTF8 s | rfl | simp [String.utf8ByteSize]
   have hp : WordAt d (a + BitVec.ofNat 64 (o + 8)) 8 (BitVec.ofNat 64 (u64At r a (o + 8))).toNat := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (u64At_lt r a _), ← add_ofNat_add]
     exact field_of hag hm (o := 8) (by omega) (by rw [add_ofNat_add]; rfl)
@@ -312,7 +314,7 @@ theorem hintIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
   have str : ∀ s, StrIn r a 16 s → (u32At r a 0 = 6 ∨ u32At r a 0 = 7) →
       ProverAsm.Model.End.StrRefIn R d (a + 24#64) s := fun s hs htag ↦
     strRefIn_of hag hR hs fun b hb' ↦ hnw b (by
-      rcases htag with h6 | h7 <;> simp only [rhintBlocks, h6, h7] <;> exact hb')
+      rcases htag with h67 | h67 <;> simp only [rhintBlocks, h67] <;> exact hb')
   cases h with
   | frameAddress off =>
     obtain ⟨h0, h4⟩ := hh
@@ -516,8 +518,12 @@ theorem hintMapIn_of {r d : DataMem} (hag : Agrees r d) {R : BitVec 64 → Prop}
   have hbk : ∀ b ∈ bucketBlocks r (bucketAt ctrl ((fullIdx r ctrl mask).getD t 0)), NoWrap b.1 b.2 :=
     fun b hb' ↦ hnw b (by
       unfold hintsBlocks
-      rw [if_neg hm0, List.take_of_length_le (by omega)]
+      simp only [hm0, ↓reduceIte]
+      rw [List.take_of_length_le (by omega)]
       exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hjmem, hb'⟩))
+  have hbo : bucketOf (BitVec.ofNat 64 ctrl) ((fullIdx r ctrl mask).getD t 0) =
+      bucketAt ctrl ((fullIdx r ctrl mask).getD t 0) := rfl
+  rw [hbo]
   generalize bucketAt ctrl ((fullIdx r ctrl mask).getD t 0) = bk at hmb hkey hvec hbk
   refine ⟨by rw [hctrl]; have := Nat.mul_le_mul_left 32 (Nat.succ_le_succ hjle); omega,
     mapped_of hag hmb, reads_of hR hmb, ?_, ?_⟩
@@ -550,7 +556,7 @@ theorem programIn_of {d : DataMem} {a : BitVec 64} {bs : List UInt8}
     fun o n h ↦ slot_word hbs (by omega)
   refine ⟨?_, hintMapIn_of hag hR hbs hlen hhints fun b hb ↦
       hsub b (List.mem_append_right _ hb), hmf ▸ W 120 4 (by omega), slot_reads (by omega), ?_, ?_⟩
-  · refine vecIn_of_body hag hR (by have := W 0 8 (by omega); rwa [add_zero'] at this) (W 8 8 (by omega))
+  · refine vecIn_of_body hR (by have := W 0 8 (by omega); rwa [add_zero'] at this) (W 8 8 (by omega))
       (hplen ▸ W 16 8 (by omega)) (by have := slot_reads (a := a) (P := InRegions bl) (o := 0)
         (n := 24) (by omega); rwa [add_zero'] at this) hvb
       (fun b hb ↦ hsub b (List.mem_append_left _ hb)) fun j hj hmj _ hop ↦ opIn_of hag hmj hop
