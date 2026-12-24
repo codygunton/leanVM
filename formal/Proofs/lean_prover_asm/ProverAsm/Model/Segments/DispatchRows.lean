@@ -216,6 +216,20 @@ inductive SegsCountRows (plan : Plan) (prog : LeanIsaProgram) (p : Prediction Ar
           m.2.1.bytecodeCount i + acc i) ++ rest)
 
 omit [LawfulGPowTable T] [LawfulSharedGPowTable T] in
+/-- A dispatch's rows made serial are its rows, with the same emits. -/
+theorem SegsCountRows.segsRows {prog : LeanIsaProgram} {p : Prediction Arg} {bs : List Nat}
+    {segs c : Nat} {s m : WalkState T} {acc : Nat → Nat} {rows : List Trace.CountRow}
+    (h : SegsCountRows plan prog p bs segs c s m acc rows) :
+    ∃ prs, SegsRows plan prog p bs c s prs ∧ rows.map (·.emit) = prs.map (·.emit) := by
+  induction h with
+  | done hle => exact ⟨[], .done hle, rfl⟩
+  | ran hlt hw ho hrs _ _ ih =>
+    obtain ⟨prs, h1, h2⟩ := ih
+    refine ⟨_, .ran hlt hw ho hrs h1, ?_⟩
+    simp only [List.map_append, List.map_map, h2]
+    rfl
+
+omit [LawfulGPowTable T] [LawfulSharedGPowTable T] in
 theorem sum_take_succ (gs : List SegOut) {c : Nat} {g : SegOut} (hg : gs[c]? = some g) (i : Nat) :
     ((gs.take (c + 1)).map (·.1.bytecodeCount i)).sum =
       ((gs.take c).map (·.1.bytecodeCount i)).sum + g.1.bytecodeCount i := by

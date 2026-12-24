@@ -159,7 +159,7 @@ theorem executeOnceSeg_rows {prog : LeanIsaProgram} {pi : PublicInput} (hlog : p
       (fun _ ↦ 0) ∧
     y.2.1.bytecodeCount = Trace.esBc (walkEmits plan prog .never #[] m (run0 plan)) := by
   obtain ⟨hsz, hpos, σ0, hst, hc2, hok, hcnt⟩ := executeOnceSeg_start hlog hC hP hstr hmf hex hm
-  obtain ⟨h1, h2⟩ :=
+  obtain ⟨h1, h2, -⟩ :=
     loopsRows_eq Execute.gInj (Execute.arms T) hP hsz hpos prog h hst hc2 hok (Nat.zero_le _)
   refine ⟨by rw [h1, hcnt]; rfl, ?_⟩
   rw [h2]
