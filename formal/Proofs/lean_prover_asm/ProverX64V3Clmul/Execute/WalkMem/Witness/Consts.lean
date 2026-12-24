@@ -1,0 +1,282 @@
+module
+
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.HostJt
+public import ProverX64V3Clmul.Execute.WalkMem.Witness.Rt
+
+/-!
+# The witness's read-only data
+
+Each read-only object of `walk::<Mem>`'s precondition in its section (`roByte`): the jump tables
+(`jtAt`), the walk's lookups and the Keccak handler's tables (`walkConsts`), the hints' callees'
+lookups and `FROBENIUS` (`hintsConsts`), the closure's vtable (`vtableAt`), `TABLE` not yet built
+(`dlogTableAt`). The regions (`roData`, `constRegs`, `TABLE`) lie each in its section (`InSec`),
+so every apartness the precondition asks is arithmetic on the sections' addresses.
+-/
+
+@[expose] public section
+
+namespace ProverX64V3Clmul.Execute.WalkMem.Witness
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
+open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Hints
+open ProverAsm.Model.Execute (keccakCells)
+
+/-! ## The sections' bytes -/
+
+theorem roByte_jt {t o : Nat} (ht : t < 3) (ho : o < 4 * jtSize t) :
+    roByte t o = wb (jtVal t (o / 4)).toNat (o % 4) := by
+  unfold roByte
+  rw [ite_eq_left ht, ite_eq_left ho]
+
+theorem roByte_spill {j o : Nat} (hj : j = 6 ∨ (10 ≤ j ∧ j < 17)) :
+    roByte j o = Field.Inv.spillBytes.getD o 0 := by
+  unfold roByte
+  rcases hj with rfl | hj
+  · rfl
+  · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hj]
+
+theorem roByte_frob (o : Nat) : roByte 17 o = wb (frobW (o / 2048) (o % 2048 / 8)).toNat (o % 8) :=
+  rfl
+
+theorem getD_of_lt {α : Type} {l : List α} {i : Nat} (d : α) (h : i < l.length) :
+    l.getD i d = l[i] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
+
+theorem roByte_vt {o : Nat} (h : 32 ≤ o) :
+    roByte 18 o = wb (Kraken.label! tableClosureLabel).toBitVec.toNat (o - 32) := by
+  simp [roByte, h]
+
+theorem roByte_tbl {o : Nat} (h : 656 ≤ o) : roByte 19 o = wb 3 (o - 656) := by
+  simp [roByte, h]
+
+/-- A section's bytes from `bs`. -/
+theorem bytesAt_sec {j : Nat} (hj : j < 37) {bs : List UInt8} (hb : bs.length ≤ 0x2000)
+    (h : ∀ i < bs.length, roByte j i = bs.getD i 0) : BytesAt wmem (A (roAddr j)) bs :=
+  bytesAt_wmem (by addr) fun i hi ↦ by
+    rw [toNat_A (by simp only [roAddr, roBase]; omega), byteAt_ro hj (by omega), h i hi,
+      getD_of_lt _ hi]
+
+/-! ## The jump tables -/
+
+/-- **The jump tables**, the code placed at `k`. -/
+theorem jtAt {k : Nat} (hpl : Placed ExecuteMem.code k) : JtAt wmem k := by
+  intro t ht
+  have hs : jtSize t ≤ 16 := by
+    match t, ht with
+    | 0, _ | 1, _ | 2, _ => decide
+  rw [addr_jt ht]
+  refine ⟨wmem_mapped _ _, by unfold NoWrap; addr, fun j hj ↦ ⟨jtVal t j, ?_, ?_⟩⟩
+  · refine roWord (o := 4 * j) (j := t) (by addr) (by omega) (by omega) (jtVal t j).isLt
+      fun i hi ↦ ?_
+    rw [roByte_jt ht (by omega), show (4 * j + i) / 4 = j by omega,
+      show (4 * j + i) % 4 = i by omega]
+  · rw [jt_val t ht j hj, hpl.label (jt_label t ht j hj)]
+
+/-! ## The walk's constants -/
+
+theorem cells_lt : ∀ c < 17, (keccakCells.getD c (0, 0)).1 < 256 ^ 8 ∧
+    (keccakCells.getD c (0, 0)).2 < 256 ^ 8 := by decide
+
+/-- **The walk's own read-only data.** -/
+theorem walkConsts : WalkConsts wmem := by
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun c hc ↦ ?_, ?_, fun i hi ↦ ?_⟩⟩
+  · rw [addr_lcpi1]
+    exact bytesAt_sec (by decide) (by decide) fun i _ ↦ roByte_spill (.inl rfl)
+  · rw [addr_lcpi1]; decide
+  · rw [addr_lcpi0]
+    exact bytesAt_sec (by decide) (by decide) fun i _ ↦ rfl
+  · rw [addr_lcpi0]; decide
+  · have hc' : c < 17 := hc
+    have e : keccakCells.getD c (0, 0) = keccakCells[c] := getD_of_lt _ hc
+    rw [addr_cellParts]
+    refine ⟨roWord (o := 16 * c) (j := 7) (by addr) (by decide) (by omega)
+        (e ▸ (cells_lt c hc').1) fun i hi ↦ ?_, roWord (o := 16 * c + 8) (j := 7) (by addr)
+        (by decide) (by omega) (e ▸ (cells_lt c hc').2) fun i hi ↦ ?_⟩
+    · show wb _ _ = _
+      rw [ite_eq_left (show (16 * c + i) % 16 < 8 by omega), show (16 * c + i) / 16 = c by omega,
+        show (16 * c + i) % 8 = i by omega, e]
+      exact rfl
+    · show wb _ _ = _
+      rw [ite_eq_right (show ¬ (16 * c + 8 + i) % 16 < 8 by omega),
+        show (16 * c + 8 + i) / 16 = c by omega, show (16 * c + 8 + i) % 8 = i by omega, e]
+      exact rfl
+  · show BytesAt wmem (addrOf ProverAsm.Statement.Keccak.rcLabel) ProverAsm.Statement.Keccak.rcBytes
+    rw [addr_rc]
+    exact bytesAt_sec (by decide) (by rw [rcBytes_length]; decide) fun i _ ↦ rfl
+  · rw [addr_zeroWord]
+    exact roWord (o := 8 * i) (j := 9) (by addr) (by decide) (by omega) (by decide)
+      fun k _ ↦ by simp [roByte, wb]
+
+/-! ## The hints' callees' constants -/
+
+theorem frobAt : Field.Inv.FrobeniusAt wmem (addrOf Field.Inv.frobLabel) := by
+  intro j hj i hi
+  rw [addr_frob]
+  intro b hb
+  simp only [List.length_map, List.length_range] at hb
+  rw [List.getElem_map, List.getElem_range, byteOf_eq, wmem_get,
+    show (A (roAddr 17) + BitVec.ofNat 64 (2048 * j) + BitVec.ofNat 64 (8 * i) +
+      BitVec.ofNat 64 b).toNat = roAddr 17 + (2048 * j + 8 * i + b) by addr,
+    byteAt_ro (by decide) (by omega), roByte_frob, show (2048 * j + 8 * i + b) / 2048 = j by omega,
+    show (2048 * j + 8 * i + b) % 2048 / 8 = i by omega, show (2048 * j + 8 * i + b) % 8 = b by omega]
+  simp [Field.Frobenius.tableVec, frobW, wb]
+
+/-- `n` bytes from section `j`'s start plus `o` are read-only data: not the runtime's, off any
+stack of at most `0x40000000 - 8` bytes. -/
+theorem constArea {S : Nat} (hS : S + 8 ≤ 0x40000000) {a : BitVec 64} {n : Nat}
+    (ha : roBase ≤ a.toNat) (hn : a.toNat + n ≤ roAddr 37) : ConstArea wσ wm S a n := by
+  refine ⟨by unfold NoWrap; simp only [roAddr, roBase] at hn; omega, ?_, fun i hi ho ↦ ?_⟩
+  · unfold Apart
+    rw [wm_rsp]
+    left
+    have e : (A rspA - BitVec.ofNat 64 S).toNat = rspA - S :=
+      toNat_A_sub (by decide) (by simp only [rspA]; omega)
+    rw [e]
+    simp only [rspA, roAddr, roBase] at *
+    omega
+  · rcases own_toNat ho with h | ⟨h, -⟩ <;>
+    · rw [toNat_add_ofNat _ _ (by simp only [roAddr, roBase] at hn; omega)] at h
+      simp only [roAddr, roBase] at *
+      omega
+
+/-- **The hints' callees' constants.** -/
+theorem hintsConsts {S : Nat} (hS : S + 8 ≤ 0x40000000) : HintsConsts wσ wm S := by
+  refine ⟨fun l hl ↦ ?_, frobAt, ?_⟩
+  · obtain ⟨i, hi, he⟩ := addr_lookup hl
+    rw [he]
+    refine ⟨bytesAt_sec (by omega) (by decide) fun o _ ↦ roByte_spill (.inr (by omega)),
+      by simp only [roAddr, roBase, BitVec.toNat_ofNat]; omega,
+      constArea hS (by addr) (by addr)⟩
+  · rw [addr_frob]
+    exact constArea hS (by addr) (by addr)
+
+/-- **The closure's vtable.** -/
+theorem vtableAt : VtableAt wmem := by
+  rw [VtableAt, addr_vtable]
+  refine ⟨roWord (o := 32) (j := 18) (by addr) (by decide) (by decide) (BitVec.isLt _)
+    fun i hi ↦ ?_, by unfold NoWrap; addr⟩
+  rw [roByte_vt (by omega), Nat.add_sub_cancel_left]
+
+theorem vtableOffStack {S : Nat} (hS : S + 8 ≤ 0x40000000) : VtableOffStack wσ wm S := by
+  unfold VtableOffStack
+  rw [addr_vtable]
+  exact constArea hS (by addr) (by addr)
+
+/-! ## `TABLE` -/
+
+theorem table_toNat : (addrOf tableLabel).toNat = roAddr 19 := by
+  rw [addr_table]; addr
+
+/-- **`TABLE`, not built.** -/
+theorem dlogTableAt : DlogTableAt wσ wmem none := by
+  refine ⟨wmem_mapped _ _, by unfold NoWrap; rw [table_toNat]; decide, fun p hp ho ↦ ?_,
+    fun l hl i hi hin ↦ ?_, ?_⟩
+  · obtain ⟨r, hr, hin⟩ := hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    subst hr
+    have := toNat_of_inRange (by rw [table_toNat]; decide) hin
+    rw [table_toNat] at this
+    simp only [tableBytes] at this
+    rcases own_toNat ho with h | ⟨h, -⟩ <;> simp only [roAddr, roBase] at * <;> omega
+  · have := toNat_of_inRange (by rw [table_toNat]; decide) hin
+    rw [table_toNat] at this
+    simp only [tableBytes] at this
+    have := gotAddr_toNat hl hi
+    have := (runtimeSyms_idx l hl).1
+    simp only [roAddr, roBase] at *
+    omega
+  · rw [addr_table]
+    exact roWord (o := 656) (j := 19) (by addr) (by decide) (by decide) (by decide) fun i hi ↦ by
+      rw [roByte_tbl (by omega), Nat.add_sub_cancel_left]
+
+/-! ## The regions in their sections -/
+
+/-- The region `r` lies in section `j`. -/
+def InSec (j : Nat) (r : Region) : Prop :=
+  roAddr j ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ roAddr j + 0x2000
+
+theorem inSec_at {j n : Nat} (hj : j < 37) (hn : n ≤ 0x2000) : InSec j (A (roAddr j), n) := by
+  unfold InSec
+  simp only [A, roAddr, roBase, BitVec.toNat_ofNat]
+  omega
+
+/-- The walk's read-only data in sections `0` to `9`. -/
+theorem roData_sec : ∀ r ∈ roData, ∃ j < 10, InSec j r := by
+  intro r hr
+  simp only [roData, keccakRoLabels, List.mem_append, List.mem_map, List.mem_range, List.mem_cons,
+    List.not_mem_nil, or_false] at hr
+  rcases hr with ((⟨t, ht, rfl⟩ | rfl | rfl | rfl | rfl) | ⟨q, hq, rfl⟩)
+  · have : jtSize t ≤ 16 := by match t, ht with | 0, _ | 1, _ | 2, _ => decide
+    exact ⟨t, by omega, by rw [addr_jt ht]; exact inSec_at (by omega) (by omega)⟩
+  · exact ⟨3, by decide, by rw [addr_names]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨4, by decide, by rw [addr_namesRel]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨5, by decide, by rw [addr_lcpi0]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨6, by decide, by rw [addr_lcpi1]; exact inSec_at (by decide) (by decide)⟩
+  · rcases hq with rfl | rfl | rfl
+    · exact ⟨7, by decide, by rw [addr_cellParts]; exact inSec_at (by decide) (by decide)⟩
+    · exact ⟨8, by decide, by rw [addr_rc]; exact inSec_at (by decide) (by decide)⟩
+    · exact ⟨9, by decide, by rw [addr_zeroWord]; exact inSec_at (by decide) (by decide)⟩
+
+/-- The hints' callees' constants in sections `10` to `18`. -/
+theorem constRegs_sec : ∀ r ∈ constRegs, ∃ j, 10 ≤ j ∧ j < 19 ∧ InSec j r := by
+  intro r hr
+  simp only [constRegs, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil,
+    or_false] at hr
+  rcases hr with ⟨l, hl, rfl⟩ | rfl | rfl
+  · obtain ⟨i, hi, he⟩ := addr_lookup hl
+    exact ⟨10 + i, by omega, by omega, by rw [he]; exact inSec_at (by omega) (by decide)⟩
+  · exact ⟨17, by decide, by decide, by rw [addr_frob]; exact inSec_at (by decide) (by decide)⟩
+  · refine ⟨18, by decide, by decide, ?_⟩
+    rw [addr_vtable]
+    unfold InSec
+    simp only [roAddr, roBase, BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+
+theorem inSec_toNat {j : Nat} {r : Region} (h : InSec j r) (hj : j < 37) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : roAddr j ≤ p.toNat ∧ p.toNat < roAddr j + 0x2000 := by
+  have := toNat_of_inRange (by unfold InSec at h; simp only [roAddr, roBase] at *; omega) hp
+  unfold InSec at h
+  omega
+
+/-- Regions in sections other than `TABLE`'s are apart from it. -/
+theorem offTable_of {rs : List Region} (h : ∀ r ∈ rs, ∃ j < 37, j ≠ 19 ∧ InSec j r) :
+    OffTable none rs :=
+  fun r hr ↦ ⟨by
+    obtain ⟨j, hj, hj', hs⟩ := h r hr
+    unfold Apart InSec at *
+    rw [table_toNat]
+    simp only [roAddr, roBase, tableBytes] at *
+    omega, fun _ h ↦ nomatch h⟩
+
+/-! ## The strings `ExecError::new` reads -/
+
+open ProverX64V3Clmul.Execute (errConsts errConstRegions unknownFnLabel lineTemplateLabel
+  ErrConstsAt)
+
+/-- The strings are sections `20` and `21`. -/
+theorem errConstRegions_sec : ∀ r ∈ errConstRegions, ∃ j, 20 ≤ j ∧ j < 22 ∧ InSec j r := by
+  intro r hr
+  simp only [errConstRegions, errConsts, List.map_cons, List.map_nil, List.mem_cons,
+    List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact ⟨20, by decide, by decide, by rw [addr_unknownFn]; exact inSec_at (by decide) (by decide)⟩
+  · exact ⟨21, by decide, by decide, by rw [addr_lineTemplate]; exact inSec_at (by decide) (by decide)⟩
+
+/-- **The strings, for a call with `S` bytes of stack.** -/
+theorem errConstsAt {S : Nat} (hS : S + 8 ≤ 0x40000000) : ErrConstsAt wσ wm S := by
+  refine ⟨fun p hp ↦ ?_, fun r hr ↦ ?_⟩
+  · simp only [errConsts, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · rw [addr_unknownFn]
+      exact bytesAt_sec (by decide) (by decide) fun i _ ↦ rfl
+    · rw [addr_lineTemplate]
+      exact bytesAt_sec (by decide) (by decide) fun i _ ↦ rfl
+  · obtain ⟨j, hj1, hj2, hs⟩ := errConstRegions_sec r hr
+    unfold InSec at hs
+    exact constArea hS (by simp only [roAddr, roBase] at *; omega)
+      (by simp only [roAddr, roBase] at *; omega)
+
+end ProverX64V3Clmul.Execute.WalkMem.Witness
+
+end

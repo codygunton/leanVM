@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.LibcWitness.Dispatch
 public import ProverAsm.Heavy
 public import Bridge.Elf.X64.BinaryBridge
 public import NativeRustcX64.Callees
+public import Elf.X64.Linear
 public meta import Bridge.Elf.X64.BinaryBridge
 public meta import Elf.X64.Frame
 public meta import ProverAsm.Runtime.LibcWitness.Code
@@ -19,6 +20,9 @@ public meta import ProverAsm.Runtime.LibcWitness.Heap
 `host`: the `Host` that `mkX64Host` builds from `spec`, the witness's C library (`libc`), rustc's
 `memcpy` and `memset`, and `TOPOLOGY` and `POOL` as read-only sections, at `lay`. No instruction
 of it writes the vector registers or the direction flag (`host_dfKept`).
+
+The kernel checks the layout through `structuralOk_of_linear` and `host_all` over the code
+functions of `spec` (`mkX64Host_prog_all`), never evaluating `mkX64Host`'s program.
 -/
 
 public section
@@ -56,17 +60,6 @@ theorem dfKept_of_all [h : Host] (hall : h.prog.all noZmmsDf = true) : DfKept :=
     exact mk hp (hl _ hp)
   exact e ▸ dfKept_stripZmmsDf h
 
-/-- The sizes of a function's directives that the layout sizes, from `addr`: every instruction 4
-bytes, an alignment to `n` the padding to the next multiple of `n` (`n` bytes where `addr` is one
-already, since a layout size is positive). -/
-def witnessSizes (addr : Nat) : List Directive → List Nat
-  | [] => []
-  | .instr _ :: ds => 4 :: witnessSizes (addr + 4) ds
-  | .align n _ :: ds =>
-    let p := if (n - addr % n) % n = 0 then n else (n - addr % n) % n
-    p :: witnessSizes (addr + p) ds
-  | _ :: ds => witnessSizes addr ds
-
 /-- The witness's functions and sections. -/
 def spec : X64ElfSpec where
   codeFns := [("libc", libc), (Common.Memcpy.entryLabel, Common.Memcpy.code),
@@ -76,22 +69,28 @@ def spec : X64ElfSpec where
   gotSyms := []
   hiddenSyms := []
 
-/-- A layout of `spec`: every instruction 4 bytes (`witnessSizes`), the functions at multiples of
-`0x100000`, `TOPOLOGY` at `topoW`, `POOL` at `poolW` and `GLOBAL_PANIC_COUNT` at `panicW`; the GOT
-slots of `runtimeSyms`, in their order, 8 bytes apart from `gotW`. -/
+/-- A layout of `spec`: every instruction, alignment and no-op 4 bytes, the functions at multiples
+of `0x100000`, `TOPOLOGY` at `topoW`, `POOL` at `poolW` and `GLOBAL_PANIC_COUNT` at `panicW`; the
+GOT slots of `runtimeSyms`, in their order, 8 bytes apart from `gotW`. -/
 def lay : X64ElfLayout where
   codeAddrs := [0x100000, 0x200000, 0x300000]
-  instrSizes := (spec.codeFns.zip [0x100000, 0x200000, 0x300000]).map fun (f, a) ↦
-    witnessSizes a f.2
+  instrSizes := spec.codeFns.map fun f ↦ (f.2.filter NativeRustc.ElfWitness.sizedByLayout).map fun _ ↦ 4
   rodataAddrs := [0x8000, 0x8800, 0x9800]
   gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, gotW.toNat + 8 * j)
 
-theorem lay_structuralOk : lay.structuralOk spec = true := by heavy_decide
+/-- The layout passes `mkX64Host`'s checks, by the kernel through `structuralOk_of_linear` (each
+section walked once, no radix tree). -/
+theorem lay_structuralOk : lay.structuralOk spec = true := by
+  apply structuralOk_of_linear <;> decide +kernel
 
 /-- **The witness host.** -/
 instance host : Host := mkX64Host spec lay lay_structuralOk
 
-theorem host_all : host.prog.all noZmmsDf = true := by heavy_decide
+/-- No directive of the host writes the vector registers or the direction flag: none of the code
+functions' does (`noZmmsDf` holds of every label, data word and byte array). -/
+theorem host_all : host.prog.all noZmmsDf = true :=
+  mkX64Host_prog_all spec lay lay_structuralOk noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl)
 
 theorem host_dfKept : DfKept := dfKept_of_all host_all
 
@@ -124,8 +123,8 @@ theorem host_got : ∀ l ∈ runtimeSyms,
     gotAddr l = gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
   have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2
   have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec =
-      gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by heavy_decide
-  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by heavy_decide
+      gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
+  have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by decide +kernel
   intro l hl
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
   unfold gotAddr

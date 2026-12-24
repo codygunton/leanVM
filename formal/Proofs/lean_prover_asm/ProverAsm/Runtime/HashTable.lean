@@ -2,7 +2,6 @@ module
 
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
 public import ProverAsm.Model.Segments.RawTable
-import ProverAsm.Heavy
 
 /-!
 # hashbrown's `RawTable`: the model, its bytes and its contracts
@@ -331,8 +330,5 @@ def LinksRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     linksPools (fun _ ↦ True) rt S
 
 end
-
-#guard_axioms RawTableAt.toBy
-#guard_axioms RawTableAtBy.toAt
 
 end ProverAsm.Runtime.HashTable

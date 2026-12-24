@@ -1,0 +1,109 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegWalk.Deref.Pieces
+import ProverAsm.Heavy
+
+/-!
+# `walk::<Segment>`'s `Deref` handler (x86-64): the pieces composed
+
+`deref_of_pieces`: the five pieces' contracts (`ReadSpec`, `A2Spec`, `A3Spec`, `WriteSpec`,
+`BumpsSpec`, `Pieces.lean`) give the handler's `Spec`, along the model's `deref_read` (`readE`,
+`a2Res` of the first `g_log_below`, then `tailM_seg`: `cellAt fp o3`, `writeOf`, `bumpsRow`). The
+run `r` is the walk's (`r.pc`, `r.fp` the frame's).
+
+The kernel trap: the composition chains the model on `SegMem GPow`, where a definitional check that
+reaches a `match` on `g_log_below`'s result makes the kernel evaluate `SegMem.gLogBelow` (out of
+memory: this module's first version, a `simp` reducing `fun x ↦ …` at the read's triple beside
+`a2Res (….gLogBelow …)`, died at 6 GB). The rule here and in every later module that chains pieces
+on `SegMem`: only `rw` with named lemmas proved over `[Machine M]` and instantiated through the
+instance's field lemmas (`deref_read`, `contM_seg`, `tailM_seg`, `ok_bind'`, `error_bind'`); no
+`simp`, no `rfl` and no definitional step across `SegMem` terms.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Deref
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
+open LeanVM LeanVM.Parameters LeanVM.Semantics
+open ProverAsm.Model.Execute (Run Plan runOpS maxCells)
+open ProverAsm.Model.Execute.Except (ok_bind' error_bind')
+open ProverAsm.Model.Segments (SegMem)
+open ProverAsm.Model.Hints (GPow)
+
+public section
+
+variable [Host] {k : Nat} {c : OpCtx} {plan : Plan} {ks : Array KeccakState} {r : Run}
+  {o1 o2 o3 : Nat} {mode : DerefMode}
+
+/-- **The handler's contract from its pieces'.** -/
+theorem deref_of_pieces (hR : ReadSpec k c o1 o2 o3 mode) (hA : A2Spec k c) (h3 : A3Spec k c)
+    (hW : WriteSpec k c) (hB : BumpsSpec k c) (hpre : OpPre c) (hfr : DerefFrame c)
+    (hat : DerefAt c o1 o2 o3 mode) (hfit : CountsFit 3 c.s)
+    (hpcLt2 : c.pc + 2 < 2 ^ 32)
+    (hrows : c.s.seg.rows 3 < 2 ^ 32) (hpc : r.pc = c.pc) (hfp : r.fp = c.fp) :
+    Spec k c plan ks r o1 o2 o3 mode := by
+  have hstep := deref_read plan ks r o1 o2 o3 mode c.s
+  rw [hfp] at hstep
+  refine Eventually.bind (hR hpre hfr hat hfit) fun st h ↦ ?_
+  obtain ⟨d1, pc1⟩ := st
+  rcases h with ⟨hpc1, pAddr, p, s1, hrd, hA2⟩ | ⟨e, he, hpc1, f, hrd, hE⟩ | hs
+  · -- the read done: `a2`
+    dsimp only at hpc1 hA2
+    subst hpc1
+    -- the model after the read
+    have hrun : runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) c.s =
+        (a2Res (s1.gLogBelow pAddr maxCells) pAddr o2 p).bind (tailM ks r o3 mode) := by
+      rw [hstep, hrd, ok_bind', contM_seg]
+    refine Eventually.bind (hA _ _ _ _ _ _ d1 hA2) fun st h ↦ ?_
+    obtain ⟨d2, pc2⟩ := st
+    rcases h with ⟨hpc2, a2, s2, ha2, hA3⟩ | ⟨hpc2, f, ha2, hE⟩ | hs
+    · -- `a2` done: `a3`
+      dsimp only at hpc2 hA3
+      subst hpc2
+      have hrun2 : runOpS (M := SegMem GPow) plan ks r (.deref o1 o2 o3 mode) c.s =
+          (ProverAsm.Model.Execute.cellAt c.fp o3).bind fun a3 ↦
+            .ok (({ r with pc := r.pc + 1 }, ks),
+              bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3) := by
+        rw [hrun, ha2, ok_bind', tailM_seg, hfp, hpc]
+      refine Eventually.bind (h3 _ _ _ _ d2 hA3) fun st h ↦ ?_
+      obtain ⟨d3, pc3⟩ := st
+      rcases h with ⟨hpc3, a3, ha3, hWP⟩ | ⟨hpc3, ha3, hE⟩ | hs
+      · -- `a3` below `MAX_CELLS`: the write, then the bumps
+        dsimp only at hpc3 hWP
+        subst hpc3
+        refine Eventually.bind (hW hpcLt2 _ _ _ _ d3 hWP) fun st h ↦ ?_
+        rcases h with ⟨hpc4, hBP⟩ | hs
+        · obtain ⟨d4, pc4⟩ := st
+          dsimp only at hpc4 hBP
+          subst hpc4
+          refine (hB hpre (Nat.lt_of_succ_lt hpcLt2) hrows _ _ _ d4 hBP).mono fun st h ↦ ?_
+          rcases h with ⟨hpc5, hN⟩ | hs
+          · refine .inl ⟨hpc5, { r with pc := r.pc + 1 },
+              bumpsRow (writeOf mode c.pc c.fp s2 a2 a3) a2 a3, by rw [hrun2, ha3, ok_bind'], ?_⟩
+            -- the run's projections (`Run`, not the machine)
+            show OpNext c (fw c) _ (r.pc + 1) r.fp st.data
+            rw [hpc, hfp]
+            exact hN
+          · exact .inr (.inr hs)
+        · exact .done _ (.inr (.inr hs))
+      · -- `a3` past `MAX_CELLS`
+        exact .done _ (.inr (.inl ⟨9884, by decide, hpc3, .outOfMemory, by
+          rw [hrun2, ha3, error_bind'], hE⟩))
+      · exact .done _ (.inr (.inr hs))
+    · -- `a2`'s `WildPointer`
+      exact .done _ (.inr (.inl ⟨9580, by decide, hpc2, f, by
+        rw [hrun, ha2, error_bind'], hE⟩))
+    · exact .done _ (.inr (.inr hs))
+  · -- the read's fault
+    have he' : e ∈ errExits := by
+      simp only [readErrExits, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl <;> decide
+    exact .done _ (.inr (.inl ⟨e, he', hpc1, f, by
+      rw [hstep, hrd, error_bind'], hE⟩))
+  · exact .done _ (.inr (.inr hs))
+
+end
+
+#guard_axioms deref_of_pieces
+
+end ProverX64V3Clmul.Execute.SegWalk.Deref
