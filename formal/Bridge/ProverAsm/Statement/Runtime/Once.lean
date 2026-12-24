@@ -79,8 +79,10 @@ after a futex wait fails, and it waits only from the word `1`, which no call sta
 sequential view (module doc); from `3` or `0` the run never reaches the call. A load from bytes that
 are not data memory stops the machine, so the slot must be mapped all the same. It is `Once::call`'s
 own fact, not one of `runtimeSyms`' (`GotSlots`), whose contracts state what their functions do: no
-contract states what `__errno_location` does. The dynamic loader fills the slot before the program runs
-(`__errno_location` is one of the ELF's GOT symbols) and the image keeps it read-only (`PT_GNU_RELRO`). -/
+contract states what `__errno_location` does. That the dynamic loader fills the slot before the program
+runs and that it keeps it afterwards is the loader trust assumption (`LoaderImage`, `__errno_location`
+one of the ELF's GOT symbols), not a verified fact; a program header (`PT_GNU_RELRO`) alone does not
+establish it. -/
 def OnceErrnoSlot [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   Mapped m.dmem (gotAddr "__errno_location") 8 ∧ NoWrap (gotAddr "__errno_location") 8 ∧
     ∀ i < 8, ¬ σ.own (gotAddr "__errno_location" + BitVec.ofNat 64 i) ∧
