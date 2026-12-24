@@ -16,7 +16,9 @@ the run, are as many as the specification's `KECCAK` table has rows.
   (`ExecOrch.segExecutesAs_ok`, through the segments from `Execute.executeOnce_keccaks`:
   `execKeccaks`, the `KECCAK` steps of the statement's loop) and
   the replay's count against the loop's (`ReplayKeccaks`, proved in `Proofs/lean_vm`);
-* `keccakBuildEnds_of`: `KeccakBuildEnds` from lane A's part (`KeccakBuildA`) and the count.
+* `keccakBuildEnds_of`: `KeccakBuildEnds` at `W`'s `KECCAK` rows from the column `write_committed`
+  writes (`KeccakBuildA`), the witness build's reduction and `q_keccak` window (`OrchA.build_of`),
+  and the count.
 -/
 
 namespace ProverAsm.Model.End
@@ -101,14 +103,13 @@ theorem rows_keccak_of_witness {prog : LeanIsaProgram} {input : PublicInput}
 
 /-! ## The open work -/
 
-/-- **`cpu::build`'s Keccak data, lane A's part** (owner: lane A, `cpu::build`): `KeccakBuildEnds`
-but the lanes' count. -/
+/-- **`cpu::build`'s Keccak column** (owner: lane A, `cpu::build`): `q_keccak`'s window of the
+witness is the column `Blocks::place` writes for the run's lanes at `W`'s `KECCAK` rows. The rest
+of `KeccakBuildEnds` follows from the witness build's model (`OrchA.build_of`) and the lanes'
+count (`lanes_length_of`). -/
 structure KeccakBuildA {T : Types} (C : Callees T) (w : Orch.Witness T) (blocks : Blocks)
-    (W : LeanVM.Prover.Witness) (steps : Nat) : Prop where
-  steps_eq : steps = W.rows.getD opKeccak 0
-  reduction : w.keccakReduction = ⟨shape steps, steps⟩
-  column : qKeccakOf w = (Blocks.place C blocks steps).1
-  qKeccak : qKeccakOf w = W.cols.getD qkeccak #[]
+    (W : LeanVM.Prover.Witness) : Prop where
+  column : qKeccakOf w = (Blocks.place C blocks (W.rows.getD opKeccak 0)).1
 
 /-! ## The lanes -/
 
@@ -137,11 +138,15 @@ theorem lanes_length_of (C : Callees (ExecTypes Program Trace Block KeccakWitnes
   rw [htr, hr, hkec steps hs, ← hk]
   simp [blocksOf]
 
-/-- **`cpu::build`'s Keccak data**, from lane A's part and the lanes' count. -/
+/-- **`cpu::build`'s Keccak data** at `W`'s `KECCAK` rows, from its column, its reduction, its
+`q_keccak` window and the lanes' count. -/
 theorem keccakBuildEnds_of {T : Types} {C : Callees T} {w : Orch.Witness T} {blocks : Blocks}
-    {W : LeanVM.Prover.Witness} {steps : Nat} (h : KeccakBuildA C w blocks W steps)
-    (hsize : blocks.lanes.length = W.rows.getD opKeccak 0) : KeccakBuildEnds C w blocks W steps :=
-  ⟨h.steps_eq, h.steps_eq ▸ hsize, h.reduction, h.column, h.qKeccak⟩
+    {W : LeanVM.Prover.Witness} (h : KeccakBuildA C w blocks W)
+    (hred : w.keccakReduction = ⟨shape (W.rows.getD opKeccak 0), W.rows.getD opKeccak 0⟩)
+    (hq : qKeccakOf w = W.cols.getD qkeccak #[])
+    (hsize : blocks.lanes.length = W.rows.getD opKeccak 0) :
+    KeccakBuildEnds C w blocks W (W.rows.getD opKeccak 0) :=
+  ⟨rfl, hsize, hred, h.column, hq⟩
 
 end
 

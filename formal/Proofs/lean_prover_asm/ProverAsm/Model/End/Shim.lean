@@ -11,8 +11,9 @@ public import ProverAsm.Model.Bus.Balance.Bytecode
 program is the shim's (`Shim.Program`, what `start` returns), the stacked bytecode is the program's
 (`Program::stacked`, as `K` words) and `logBytecode` is `log2_strict(program.prog.len())`. The two
 facts of `RunA` that these fix, `logBytecode` and `bytecode`, follow from `start`'s
-(`Shim.start_inputAt`: `stackBytecode_map`, `log2Strict_eq`) and the layout of the witness
-(`Bus.Balance.witness_layout`): `RunARest` is `RunA` without them.
+(`Shim.start_inputAt`: `stackBytecode_map`, `log2Strict_eq`): `RunARest` is `RunA` without them.
+
+`RunARest.rows` follows from the serial run's trace: `OrchA.rowCounts_eq_rows`.
 -/
 
 namespace ProverAsm.Model.End
@@ -30,38 +31,31 @@ variable {Trace Block : Type}
 def shimStacked (p : ProverAsm.Model.Shim.Program) : Array K :=
   p.stacked.map ProverAsm.Model.Shim.kOf
 
-/-- `RunA` without `logBytecode` and `bytecode`, which the shim's `start` gives. -/
-structure RunARest {T : Types} (C : Callees T) (leaves : Leaves) (threads : Nat)
+/-- `RunA` without `logBytecode` and `bytecode`, which the shim's `start` gives: the memory's
+log-size, the run's rows (`OrchA.rowCounts_eq_rows`, from the serial run's trace) and the run's
+data and the tables' fill (`BuildRunA`). -/
+structure RunARest {T : Types} (C : Callees T)
+    (run : T.Program → Orch.Execution T → Blocks → Witness.Columns.Run)
+    (fill : T.Program → Orch.Execution T → Nat → Nat → Array K)
     (prog : LeanIsaProgram) (t : LeanVM.Semantics.Execution prog) (W : LeanVM.Prover.Witness)
-    (exec : Orch.Execution T) (w : Orch.Witness T) (ρ : Nat) : Prop where
+    (program : T.Program) (exec : Orch.Execution T) (blocks : Blocks) : Prop where
   logMem : C.logMemLen exec.mem = t.logMemorySize
   rows : C.rowCounts exec.trace = W.rows
-  cols : (C.columns w).toArray = W.cols
-  stack : StackCut w.q W.stack W.layout.stackLog
-  ladder : ∃ config, Whir.ladder W.layout.stackLog ρ = some config
-  aligned : LayoutAligned W.layout
-  leaves : LeavesSpec leaves W.layout W.cols
-  busFollows : BusFollowsSpec W
-  deg : BusFormsDeg2 W
-  tableFollows : TableFollowsSpec W
-  project : ∀ point descs B, Whir.StackOpen.BasisOf w.q W.layout.stackLog W.layout point descs B →
-    Whir.StackOpen.ProjectSpec B.terms threads w.q
+  build : BuildRunA run fill program exec blocks prog t W
 
-/-- **`RunA` from the shim's `start` and the witness's layout**: the program `p` that `start`
-returns for the input whose statement program is `prog` (`Shim.start_inputAt`) has the bytecode's
-`K` words and log-size, and the witness `W` of `prog` has the layout's bytecode and log-size. -/
-theorem RunARest.toRunA {T : Types} {C : Callees T} {leaves : Leaves} {threads : Nat}
-    {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog}
-    {W : LeanVM.Prover.Witness} {exec : Orch.Execution T} {w : Orch.Witness T} {ρ : Nat}
+/-- **`RunA` from the shim's `start`**: the program `p` that `start` returns for the input whose
+statement program is `prog` (`Shim.start_inputAt`) has the bytecode's `K` words and log-size. -/
+theorem RunARest.toRunA {T : Types} {C : Callees T}
+    {run : T.Program → Orch.Execution T → Blocks → Witness.Columns.Run}
+    {fill : T.Program → Orch.Execution T → Nat → Nat → Array K} {threads : Nat}
+    {prog : LeanIsaProgram} {t : LeanVM.Semantics.Execution prog}
+    {W : LeanVM.Prover.Witness} {exec : Orch.Execution T} {blocks : Blocks}
     {stacked : T.Program → Array K} {program : T.Program}
-    (hW : witness? prog input t = some W)
     (hlog : C.logBytecode program = prog.logSize)
     (hstack : stacked program = (bytecodeWords prog).toArray)
-    (r : RunARest C leaves threads prog t W exec w ρ) :
-    RunA C stacked leaves threads prog t W program exec w ρ :=
-  ⟨hlog, r.logMem, r.rows, r.cols, r.stack,
-    by rw [hstack, (ProverAsm.Model.Bus.Balance.witness_layout hW).1], r.ladder, r.aligned,
-    r.leaves, r.busFollows, r.deg, r.tableFollows, r.project⟩
+    (r : RunARest C run fill prog t W program exec blocks) :
+    RunA C stacked threads run fill prog t W program exec blocks :=
+  ⟨hlog, r.logMem, r.rows, r.build, hstack⟩
 
 /-- **The end theorem on the shim's program**: `modelProve_eq_specProve_all` with the program the
 shim's, the stacked bytecode `Program::stacked` and `logBytecode` `log2_strict(prog.len())`. The
@@ -72,10 +66,14 @@ theorem modelProve_eq_specProve_shim
     {committed : ProverAsm.Model.KeccakGkr.Witness.Buf} {len : Nat}
     {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
     {blk : Layout.Block → Block} {toBal : Block → Bus.Balance.Block}
-    {leaves : Leaves} {mle : Array K → List E → E}
-    {threads nLanes : Nat} {chunkOf : Nat → Nat}
-    (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked leaves
-      mle threads nLanes chunkOf)
+    {mle : Array K → List E → E} {threads nLanes : Nat} {chunkOf : Nat → Nat} {chunk : Nat}
+    {run : ProverAsm.Model.Shim.Program →
+      Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block) → Blocks →
+        Witness.Columns.Run}
+    {fill : ProverAsm.Model.Shim.Program →
+      Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block) → Nat → Nat → Array K}
+    (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked
+      mle threads nLanes chunkOf chunk run fill)
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
     [Segments.LawfulSharedGPowTable G]
@@ -94,15 +92,12 @@ theorem modelProve_eq_specProve_shim
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
     {exec : Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block)}
     (hrun : (C₀.executeWith program hints (input.word0, input.word1)).1 = .ok exec)
-    (hfit : LayoutFits (withKeccakModels C₀ committed len freshW freshR) program exec)
-    (hR : RunARest (withKeccakModels C₀ committed len freshW freshR) leaves threads prog t W exec
-      (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program hints
-        (input.word0, input.word1) exec) ρ)
-    {steps : Nat}
+    (hR : RunARest (withKeccakModels C₀ committed len freshW freshR) run fill prog t W program
+      exec (C₀.executeWith program hints (input.word0, input.word1)).2)
     (hB : KeccakBuildA (withKeccakModels C₀ committed len freshW freshR)
       (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program hints
         (input.word0, input.word1) exec)
-      (C₀.executeWith program hints (input.word0, input.word1)).2 W steps)
+      (C₀.executeWith program hints (input.word0, input.word1)).2 W)
     (hkec : ReplayKeccaks prog input adv t) :
     let C := withKeccakModels C₀ committed len freshW freshR
     let w := witnessOfRun C program hints (input.word0, input.word1) exec
@@ -113,8 +108,8 @@ theorem modelProve_eq_specProve_shim
           runScript F
             (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
             S s :=
-  modelProve_eq_specProve_all C₀ hM F hlog hC hP hstr hmf hw hex he hW hρ hrun hfit
-    (hR.toRunA hW (by exact (hlogB program).trans hlogP) hstack) hB hkec
+  modelProve_eq_specProve_all C₀ hM F hlog hC hP hstr hmf hw hex he hW hρ hrun
+    (hR.toRunA (by exact (hlogB program).trans hlogP) hstack) hB hkec
 
 /-- **The end theorem for the program `start` returns.** The input `x`'s words (`Encodes x A`, the
 areas' counts and pointers) are valid (`ValidInput`), `start` on them returns `program` (some
@@ -136,10 +131,14 @@ theorem modelProve_eq_specProve_start
     {committed : ProverAsm.Model.KeccakGkr.Witness.Buf} {len : Nat}
     {freshW freshR : ProverAsm.Model.KeccakGkr.Witness.Buf}
     {blk : Layout.Block → Block} {toBal : Block → Bus.Balance.Block}
-    {leaves : Leaves} {mle : Array K → List E → E}
-    {threads nLanes : Nat} {chunkOf : Nat → Nat}
-    (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked leaves
-      mle threads nLanes chunkOf)
+    {mle : Array K → List E → E} {threads nLanes : Nat} {chunkOf : Nat → Nat} {chunk : Nat}
+    {run : ProverAsm.Model.Shim.Program →
+      Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block) → Blocks →
+        Witness.Columns.Run}
+    {fill : ProverAsm.Model.Shim.Program →
+      Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block) → Nat → Nat → Array K}
+    (hM : ModelsA (withKeccakModels C₀ committed len freshW freshR) blk toBal shimStacked
+      mle threads nLanes chunkOf chunk run fill)
     {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     {G : Type} [Execute.GPowTable G] [Execute.LawfulGPowTable G] [Segments.SharedGPowTable G]
     [Segments.LawfulSharedGPowTable G]
@@ -169,15 +168,12 @@ theorem modelProve_eq_specProve_start
     {exec : Orch.Execution (ModelTypes ProverAsm.Model.Shim.Program Trace Block)}
     (hrun : (C₀.executeWith program program.decoded.witness
       (x.input.word0, x.input.word1)).1 = .ok exec)
-    (hfit : LayoutFits (withKeccakModels C₀ committed len freshW freshR) program exec)
-    (hR : RunARest (withKeccakModels C₀ committed len freshW freshR) leaves threads x.prog t W exec
-      (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program
-        program.decoded.witness (x.input.word0, x.input.word1) exec) ρ)
-    {steps : Nat}
+    (hR : RunARest (withKeccakModels C₀ committed len freshW freshR) run fill x.prog t W program
+      exec (C₀.executeWith program program.decoded.witness (x.input.word0, x.input.word1)).2)
     (hB : KeccakBuildA (withKeccakModels C₀ committed len freshW freshR)
       (witnessOfRun (withKeccakModels C₀ committed len freshW freshR) program
         program.decoded.witness (x.input.word0, x.input.word1) exec)
-      (C₀.executeWith program program.decoded.witness (x.input.word0, x.input.word1)).2 W steps)
+      (C₀.executeWith program program.decoded.witness (x.input.word0, x.input.word1)).2 W)
     (hkec : ReplayKeccaks x.prog x.input
       ((program.decoded.compiled σ).advice program.decoded.witness) t) :
     let C := withKeccakModels C₀ committed len freshW freshR
@@ -203,7 +199,7 @@ theorem modelProve_eq_specProve_start
   obtain ⟨hP, hS', hmf⟩ := Execute.planNew_rel Execute.gInj hgood hencp hw hC
   rw [← hexe] at he
   exact modelProve_eq_specProve_shim C₀ hlogB hM F hv.1 hC hP hS' hmf hw hb hl hex he hW
-    hρ hrun hfit hR hB hkec
+    hρ hrun hR hB hkec
 
 
 end
