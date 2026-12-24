@@ -518,6 +518,10 @@ lean_prover_asm() {
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
   cache_get Proofs/lean_prover_asm
+  step "lean_prover_asm: run_group's templates (lake exe skip-cut-gen)"
+  python3 -I lake-build.py Proofs/lean_prover_asm skip-cut-gen &&
+    (cd Proofs/lean_prover_asm && .lake/build/bin/skip-cut-gen) ||
+    fail "lean_prover_asm: run_group's templates (skip-cut-gen)"
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
   python3 -I lake-build.py Bridge ProverX64V3ClmulCode || fail "lean_prover_asm: the ingested prover functions do not build"
