@@ -53,7 +53,7 @@ theorem cell4_count {a : BuildArgs} (hc : CountsBelowSpan a) {i : Nat} (hi : i <
   exact e ▸ hc i hi
 
 /-- The memory's window `c` in S4's model. -/
-abbrev win4 (M : Model4) (c : Nat) : Win := M.wins.getD c Win.empty
+abbrev memWin (M : Model4) (c : Nat) : Win := M.wins.getD c Win.empty
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
@@ -120,17 +120,17 @@ theorem slot4_in {base : BitVec 64} {L s : Nat} (hnw : NoWrap base (8 * L)) (hs 
 the buffers handed out along the fragment, none of `g_powers`'. -/
 theorem Bufs4.slot [Kraken.Labels] {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {M : Model4} {b : Bufs}
     {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (h : Bufs4 σs T sc [] m0 M.ba b M.wins g σ d) {c : Nat}
-    (hc : c < 4) {j : Nat} (hj : j < (win4 M c).len) :
-    (win4 M c).off + j < b.len (win4 M c).buf ∧
-      FreshB σs T sc [] σ m0 (M.ba.at (win4 M c).buf, 8 * b.len (win4 M c).buf) d ∧
-      (M.ba.at (win4 M c).buf, 8 * b.len (win4 M c).buf) ≠ (g 22, 8 * (g 26).toNat) ∧
-      (M.ba.at (win4 M c).buf, 8 * b.len (win4 M c).buf) ∈ M.ba.blocks b := by
+    (hc : c < 4) {j : Nat} (hj : j < (memWin M c).len) :
+    (memWin M c).off + j < b.len (memWin M c).buf ∧
+      FreshB σs T sc [] σ m0 (M.ba.at (memWin M c).buf, 8 * b.len (memWin M c).buf) d ∧
+      (M.ba.at (memWin M c).buf, 8 * b.len (memWin M c).buf) ≠ (g 22, 8 * (g 26).toNat) ∧
+      (M.ba.at (memWin M c).buf, 8 * b.len (memWin M c).buf) ∈ M.ba.blocks b := by
   obtain ⟨hf, hwl, -, ⟨hsz, -⟩, -, -, hgb⟩ := h
   have hc' : c < M.wins.size := by rw [hsz]; unfold nCols; omega
-  have e : win4 M c = M.wins[c] := by simp [win4, Array.getD, hc']
+  have e : memWin M c = M.wins[c] := by simp [memWin, Array.getD, hc']
   have hle := hwl c hc'
   rw [← e] at hle
-  have hpos : 0 < b.len (win4 M c).buf := by omega
+  have hpos : 0 < b.len (memWin M c).buf := by omega
   have hmem := List.mem_of_getElem? (blocks_get M.ba hpos)
   exact ⟨by omega, hf _ hmem (Nat.mul_pos (by decide) hpos), hgb _ hmem (Nat.mul_pos (by decide) hpos), hmem⟩
 
@@ -157,17 +157,17 @@ windows are (`Win.Apart`). -/
 theorem Bufs4.slots_disjoint [Kraken.Labels] {σs : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData}
     {M : Model4} {b : Bufs} {g : Nat → BitVec 64} {σ : RtState} {d : MachineData}
     (h : Bufs4 σs T sc [] m0 M.ba b M.wins g σ d) {c c' : Nat} (hc : c < 4) (hc' : c' < 4)
-    (hap : (win4 M c).Apart (win4 M c')) {j : Nat} (hj : j < (win4 M c).len) (hj' : j < (win4 M c').len)
-    {q : BitVec 64} (h1 : InRange (M.ba.at (win4 M c).buf + BitVec.ofNat 64 (8 * ((win4 M c).off + j))) 8 q)
-    (h2 : InRange (M.ba.at (win4 M c').buf + BitVec.ofNat 64 (8 * ((win4 M c').off + j))) 8 q) : False := by
+    (hap : (memWin M c).Apart (memWin M c')) {j : Nat} (hj : j < (memWin M c).len) (hj' : j < (memWin M c').len)
+    {q : BitVec 64} (h1 : InRange (M.ba.at (memWin M c).buf + BitVec.ofNat 64 (8 * ((memWin M c).off + j))) 8 q)
+    (h2 : InRange (M.ba.at (memWin M c').buf + BitVec.ofNat 64 (8 * ((memWin M c').off + j))) 8 q) : False := by
   obtain ⟨hs, hf, -, -⟩ := h.slot hc hj
   obtain ⟨hs', hf', -, -⟩ := h.slot hc' hj'
   have hnw := hf.1.2.2.2.1
   have hnw' := hf'.1.2.2.2.1
   obtain ⟨i1, hi1, rfl⟩ := inRange_eq h1
   obtain ⟨i2, hi2, he2⟩ := inRange_eq h2
-  by_cases hb : (win4 M c).buf = (win4 M c').buf
-  · have hsne : (win4 M c).off + j ≠ (win4 M c').off + j := by
+  by_cases hb : (memWin M c).buf = (memWin M c').buf
+  · have hsne : (memWin M c).off + j ≠ (memWin M c').off + j := by
       rcases hap with hb' | ho | ho
       · exact absurd hb hb'
       · omega
@@ -354,9 +354,9 @@ theorem cC4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     · exact .inl ho
     · exact .inr (.inl hu)
   have hGne := gpow_ne3 hK4.1 hbuf.2.2.2.1 h5
-  have hlen : ∀ c < 4, (g 233).toNat < (win4 M c).len := fun c hc => by rw [(h5 c hc).1]; exact hi
+  have hlen : ∀ c < 4, (g 233).toNat < (memWin M c).len := fun c hc => by rw [(h5 c hc).1]; exact hi
   have hWa : ∀ c < 4, g (227 + c) + BitVec.ofNat 64 (8 * (g 233).toNat) =
-      M.ba.at (win4 M c).buf + BitVec.ofNat 64 (8 * ((win4 M c).off + (g 233).toNat)) := fun c hc => by
+      M.ba.at (memWin M c).buf + BitVec.ofNat 64 (8 * ((memWin M c).off + (g 233).toNat)) := fun c hc => by
     rw [(h5 c hc).2 (Nat.pos_iff_ne_zero.mp (Nat.lt_of_le_of_lt (Nat.zero_le _) hi)), BitVec.add_assoc,
       ← BitVec.ofNat_add, Nat.mul_add]
   -- the edge's regions below `rN` are the cell's cut's
@@ -388,7 +388,7 @@ theorem cC4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   -- the new regions: the entry's (in `g_powers`' buffer) and the slots (in the windows' buffers)
   have hGin := slot4_in hGnw hGs
   have hWin : ∀ c < 4, NoWrap (g (227 + c) + BitVec.ofNat 64 (8 * (g 233).toNat)) 8 ∧
-      ∀ j < 8, InRange (M.ba.at (win4 M c).buf) (8 * (memBuf4 M a (g 233).toNat).len (win4 M c).buf)
+      ∀ j < 8, InRange (M.ba.at (memWin M c).buf) (8 * (memBuf4 M a (g 233).toNat).len (memWin M c).buf)
         (g (227 + c) + BitVec.ofNat 64 (8 * (g 233).toNat) + BitVec.ofNat 64 j) := fun c hc => by
     obtain ⟨hs, hf, -, -⟩ := hbuf.slot hc (hlen c hc)
     rw [hWa c hc]

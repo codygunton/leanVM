@@ -124,7 +124,7 @@ theorem cG4_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   obtain ⟨⟨h26, hks⟩, -, -, -⟩ := hK4.1
   have hcnt := cell4_count h.counts hi hi16
   -- the windows' slots `i`, in bounds, in their buffers' blocks
-  have hlen : ∀ c < 4, i < (win4 M c).len := fun c hc => by rw [(h5 c hc).1]; exact hi
+  have hlen : ∀ c < 4, i < (memWin M c).len := fun c hc => by rw [(h5 c hc).1]; exact hi
   have hslot : ∀ c < 4, g (240 + c) = slot4At M.ba M.wins c i := fun c hc => by
     rw [h240 c hc, (h5 c hc).2 (Nat.pos_iff_ne_zero.mp (Nat.lt_of_le_of_lt (Nat.zero_le _) hi)), BitVec.add_assoc,
       ← BitVec.ofNat_add, ← Nat.mul_add]

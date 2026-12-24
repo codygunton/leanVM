@@ -136,7 +136,7 @@ theorem c5_small (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   have hA0 : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c5
       (P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (b6 M)) g st := { hA with p := hP }
   have hK : ∀ q, ArgBytes a m0 q → st.data.dmem.get? q = m0.dmem.get? q := fun q hq =>
-    args_kept h hS8 hAr rfl rfl hAo (fun _ h => absurd h List.not_mem_nil) hA0 hq
+    argBytes_kept h hS8 hAr rfl rfl hAo (fun _ h => absurd h List.not_mem_nil) hA0 hq
   have hA' : At2 k m0 8 (Out4 S σs pool wp T sc tb m0 a) (fun _ _ => False) c5
       (fun g d => P4B R₂ (fun _ _ _ => True) σs T sc pool wp k tb m0 M (b6 M) g d ∧ Keep4 a M m0 g d) g st :=
     { hA with p := ⟨hP, hX, hT, hK⟩ }

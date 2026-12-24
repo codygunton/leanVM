@@ -9,7 +9,7 @@ D4 reads the memory image from the start's bytes: the execution's 296 (the memor
 the pages' buffer and the pages (`ArgBytes`). None is outer memory past S4 (`OutF`): a block of `a.taken` is off
 the stack, none of the runtime's, data memory, apart from the pool, the scratches and `TABLES` (`taken_notOutF`),
 and the memory's blocks are not the `Blocks`' buffer (`mem_notTkB`). At a cut of S3's regions with S4's buffers
-(`P4B`) none is one of the cut's dirty bytes either, so each is as at the start (`args_kept`).
+(`P4B`) none is one of the cut's dirty bytes either, so each is as at the start (`argBytes_kept`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -197,7 +197,7 @@ theorem args_notRanges3 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
 
 /-- **The bytes D4 reads of the arguments are the start's** at a cut of S3's regions and dirty ranges with S4's
 buffers (`P4B`), its outer memory `OutF`. -/
-theorem args_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem argBytes_kept (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {ex : List (Nat × Nat)} (hAr : A.rs = rs3 ++ ex) (hAl : A.labels = labs1) (hAd : A.dirty = dirty3)
     {rex : List Nat} (hAo : A.ro = c3.ro ++ rex) (hrex : ∀ r ∈ rex, rs3.length ≤ r)
     {R : RtState → MachineData → Prop} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {M : Model4}

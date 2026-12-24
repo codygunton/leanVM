@@ -129,7 +129,7 @@ theorem Bufs4.cell {ba : BufAddrs} {b : Bufs} {wins : Array Win} {gpow : Array K
       (∀ c < 4, (wins.getD c Win.empty).off + i < b.len (wins.getD c Win.empty).buf →
         ¬ InRange (slot4At ba wins c i) 8 (x.1 + BitVec.ofNat 64 j)) →
       d'.dmem.get? (x.1 + BitVec.ofNat 64 j) = d.dmem.get? (x.1 + BitVec.ofNat 64 j))
-    (hgp : ∀ x ∈ σ.live, x ∉ gPowBlocks d.dmem → x ∉ gPowBlocks d'.dmem) :
+    (hgp : ∀ x, FreshB σs T sc tk σ m0 x d → x ∉ gPowBlocks d.dmem → x ∉ gPowBlocks d'.dmem) :
     Bufs4 σs T sc tk m0 ba (writeCell b wins gpow page i) wins g σ' d' := by
   obtain ⟨hf, hwl, hpw, hwa, hba, hng, hgb⟩ := h
   obtain ⟨hpw0, hpw1⟩ := List.pairwise_cons.mp (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2
@@ -182,7 +182,7 @@ theorem Bufs4.cell {ba : BufAddrs} {b : Bufs} {wins : Array Win} {gpow : Array K
       omega
     · exact bufs_apart hpw1 hb (by omega) hpos hin (inR _ (by omega))
   · rw [blocks_writeCell]
-    exact fun x hx hp => hgp x (hf x hx hp).1.1 (hng x hx hp)
+    exact fun x hx hp => hgp x (hf x hx hp) (hng x hx hp)
   · rw [blocks_writeCell]
     exact hgb
 

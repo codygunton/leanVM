@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.WalkGen
 public import ProverAsm.Layout.X64.Build.S4Free
-public import ProverAsm.Layout.X64.Build.Link4
+public import ProverAsm.Layout.X64.Build.RunG
 
 /-!
 # D4 to S6's leaves: what `leafGen` gives
@@ -492,11 +492,6 @@ theorem X4.keep {a : BuildArgs} {M : Model4} {g g' : Nat → BitVec 64} {d d' : 
   · have h27 : LeanVM.Protocol.Verifier.keccakInputWords = 27 := by decide
     rw [he 99 (by omega)]
     exact vecAt_keepIn (hv v hv') (by omega) fun q hq => hs q (.inr (.inr hq))
-
-/-- **`TabKeep` kept** where memory agrees on `TABLES`' 56 bytes. -/
-theorem TabKeep.keep {m0 d d' : MachineData} (h : TabKeep m0 d)
-    (hs : ∀ q, InRange (addrOf gPowTablesLabel) 56 q → d'.dmem.get? q = d.dmem.get? q) : TabKeep m0 d' :=
-  fun hT i hi => (hs _ (inR _ hi)).trans (h hT i hi)
 
 end
 
