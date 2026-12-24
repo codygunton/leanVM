@@ -369,6 +369,18 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {l : Labe
     dsimp only at *
     omega
 
+/-- `TOPOLOGY`'s first 20 bytes do not wrap: `ProductsPre`'s `SharedApart` (its `NoWrap … topoBytes`), which
+replaces the conjunct union 9a dropped from `ProductsPre`. -/
+theorem ProductsPre.topology_noWrap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    NoWrap (addrOf topologyLabel) 20 :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
+
+/-- `POOL`'s first 12 bytes do not wrap: `ProductsPre`'s `SharedApart` (its `NoWrap … poolStaticBytes`), which
+replaces the conjunct union 9a dropped from `ProductsPre`. -/
+theorem ProductsPre.pool_noWrap (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
+    NoWrap (addrOf poolLabel) 12 :=
+  hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.1
+
 /-- **The constants' regions at the entry.** -/
 theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c ∈ consts, ConstOk σ0 S m0 a c := by
   have hs := pre_stack hpre
