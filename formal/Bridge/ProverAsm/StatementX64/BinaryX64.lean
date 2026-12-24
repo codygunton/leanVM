@@ -10,9 +10,12 @@ public import Bridge.Elf.X64.BinaryBridge
 `proverX64ElfSpec`: the pinned prover's ingested functions (`proverFunctions`), the read-only tables
 the contracts state (`proverRodata`), the relocated read-only tables, the contracts' vtables and the
 ingested functions' jump tables among them (`proverRelro`), the writable statics the ingested code
-names (`proverData`), no GOT slot checked against a symbol (the runtime's slots are `RuntimeOk`'s
-hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
-unresolved (`proverExtern`).
+names (`proverData`), no GOT slot of `lay` checked against a symbol's address (the slots' contents are
+`RuntimeOk`'s hypotheses), the labels the ingested code, the relocated tables and the statics name outside them
+unresolved (`proverExtern`), each direct call, jump and conditional jump of the ingested code to one of these
+labels checked to reach the address of the symbol of that name that the ELF's `.symtab` defines
+(`checkExtTargets`), and each GOT slot the ingested code reads tied to the dynamic loader's binding of its
+symbol in the same image (`extGotSyms`).
 
 `LinkedElfTheorems`: for every raw ELF64 file that `verifyX64Elf` accepts against it and every runtime `X`
 beside its checked sections, the `Host` that `mkX64HostExt` builds puts each table's label at its address in
@@ -29,6 +32,17 @@ namespace ProverAsm.Statement.X64
 
 open NativeRustc NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement
 
+/-- The C library's functions that the ingested code reads through a GOT slot (`sym@GOTPCREL`), each
+bound by the dynamic loader: the runtime's (`runtimeSyms` but `__cxa_thread_atexit_impl`, which no
+ingested instruction reads, and `__tls_get_addr`, whose relaxed calls read no slot), then those that
+the standard library's ingested functions call. -/
+def proverGotSyms : List Label :=
+  ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset", "bcmp",
+    "syscall", "log10",
+    "__errno_location", "close", "dlsym", "getpid", "getrandom", "pthread_attr_destroy",
+    "pthread_attr_init", "pthread_attr_setstacksize", "pthread_create", "pthread_detach",
+    "pthread_setspecific", "read", "sched_getaffinity", "sysconf", "write"]
+
 /-- Binary ELF64 specification of the x86-64 prover pin. -/
 def proverX64ElfSpec : X64ElfSpec where
   codeFns := proverFunctions
@@ -36,6 +50,8 @@ def proverX64ElfSpec : X64ElfSpec where
   gotSyms := []
   hiddenSyms := []
   allowExt := fun l ↦ proverExtern.contains l
+  checkExtTargets := true
+  extGotSyms := proverGotSyms
   relroSecs := proverRelro
   dataSecs := proverData
 

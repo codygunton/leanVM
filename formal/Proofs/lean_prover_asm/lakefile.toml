@@ -192,6 +192,27 @@ name = "check-linked-elf-prover-x64"
 root = "CheckLinkedElfProverX64"
 srcDir = "cli"
 
+# The decoder census (`run/decode20-census.py`): a test harness of `decodeX64Instr` over every ingested
+# function of the linked pin, which reports each instruction the decoder rejects or decodes otherwise.
+[[lean_exe]]
+name = "decode-x64-prover-census"
+root = "DecodeX64Census"
+srcDir = "cli"
+
+# The external edges (`ExtEdgesProverX64`): a test harness of `x64InstrExtEdgeCheck` over every ingested
+# function of the linked pin, which classifies each call and jump and reports each external edge the check rejects.
+[[lean_exe]]
+name = "ext-edges-prover-x64"
+root = "ExtEdgesProverX64"
+srcDir = "cli"
+
+# The GOT evidence (`GotEvidenceProverX64`): a test harness of `x64GotEvidenceCheck` on the GOT slots that the
+# ingested functions of the linked pin read.
+[[lean_exe]]
+name = "got-evidence-prover-x64"
+root = "GotEvidenceProverX64"
+srcDir = "cli"
+
 [[lean_lib]]
 name = "ProverAsmPlacement"
 roots = ["ProverAsm.Placement", "ProverAsm.LinkedX64", "ProverAsm.Relro", "ProverAsm.EntryChain"]
