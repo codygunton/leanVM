@@ -208,6 +208,32 @@ theorem wPs_out : wPs.S4.reg .rsp = some (.ptr 0 784) ∧
     wPs.S4.reg .r9 = some (.lit 0) ∧ writesWithin wPs.S4 [(0, 0, F)] = true := by
   decide +kernel
 
+/-- The merges' walks keep the run stack. -/
+theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ StackKept wMh2.S0 = true ∧
+    StackKept wMh2.S1 = true ∧ StackKept wMh2.S2 = true ∧ StackKept wMh2.S3 = true ∧
+    StackKept wMh2.S4 = true ∧ StackKept wMh2.S5 = true ∧ StackKept wMh2.S6 = true ∧
+    StackKept wMh2.S7 = true ∧ StackKept wMh2.S8 = true ∧ StackKept wMh2.S9 = true ∧
+    StackKept wQl.S0 = true ∧ StackKept wQl.S1 = true ∧ StackKept wQl.S2 = true ∧ StackKept wQl.S3 = true ∧
+    StackKept wQr.S0 = true ∧ StackKept wQr.S1 = true ∧ StackKept wQr.S2 = true ∧
+    StackKept wCp.S0 = true ∧ StackKept wCp.S1 = true ∧ StackKept wCp.S2 = true ∧
+    StackKept wMc.S0 = true ∧ StackKept wMc.S1 = true ∧
+    StackKept wMd.S0 = true ∧ StackKept wMd.S1 = true ∧ StackKept wMd.S2 = true ∧ StackKept wMd.S3 = true ∧
+    StackKept wMd.S4 = true ∧ StackKept wMd.S5 = true ∧
+    StackKept wMu.S0 = true ∧ StackKept wMu.S1 = true ∧ StackKept wMu.S2 = true ∧ StackKept wMu.S3 = true ∧
+    StackKept wMu.S4 = true ∧ StackKept wMu.S5 = true ∧ StackKept wMf.S0 = true ∧ StackKept wMf.S1 = true := by
+  decide +kernel
+
+/-- `mh2`'s calls of `quicksort`: the left run (`S0`) at the merge's start, the right one (`S1`) after
+it; the whole scratch, the limit of the run's length, no ancestor. -/
+theorem wMh2_call : wMh2.S0.reg .rsp = some (.ptr 0 0) ∧ wMh2.S0.reg .rdi = some startS ∧
+    wMh2.S0.reg .rsi = some (shr1 topS) ∧ wMh2.S0.reg .rdx = some (.var 3) ∧ wMh2.S0.reg .rcx = some (.var 2) ∧
+    wMh2.S0.reg .r8 = some (limOf (shr1 topS) (.reg .r8)) ∧ wMh2.S0.reg .r9 = some (.lit 0) ∧
+    wMh2.S1.reg .rsp = some (.ptr 0 0) ∧ wMh2.S1.reg .rdi = some (add64 startS (shl5 (shr1 topS))) ∧
+    wMh2.S1.reg .rsi = some (shr1 (.var 25)) ∧ wMh2.S1.reg .rdx = some (.var 3) ∧
+    wMh2.S1.reg .rcx = some (.var 2) ∧ wMh2.S1.reg .r8 = some (limOf (shr1 (.var 25)) (.reg .r8)) ∧
+    wMh2.S1.reg .r9 = some (.lit 0) := by
+  decide +kernel
+
 /-- The depth keeps the run stack. -/
 theorem wDp_stack : StackKept wDp.S0 = true ∧ StackKept wDp.S1 = true := by
   decide +kernel
