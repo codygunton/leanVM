@@ -92,6 +92,8 @@ structure DispatchEnv [Kraken.Labels] where
   not_needs : ∀ σ m T b, Ok σ m T → LiveApart σ m.dmem → 0 < b.2 →
     (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
     ¬ needs m b
+  /-- What `Ok` reads is data memory and never the runtime's. -/
+  reads_own : ∀ σ m T q, Ok σ m T → reads m q → ¬ σ.own q ∧ (m.dmem.get? q).isSome
   /-- `parallel::num_threads()`, which `segments::run` reads inline: `TOPOLOGY` holds `T`, its
   bytes among what `Ok` reads. -/
   topo : ∀ σ m T, Ok σ m T → TopologyAt T m.dmem
