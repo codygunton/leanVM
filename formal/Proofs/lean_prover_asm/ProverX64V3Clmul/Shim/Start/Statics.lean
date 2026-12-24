@@ -198,8 +198,10 @@ theorem gPowBlocks_congr [Kraken.Labels] {d d' : DataMem}
     refine List.map_congr_left fun i hi ↦ ?_
     have hi' := List.mem_range.mp hi
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, h _ (by omega)]
-  unfold Build.X64.gPowBlocks Build.X64.TablesBuilt
-  have h48 := hw 48 4 (by omega)
+  have hb : Build.X64.TablesBuilt d' ↔ Build.X64.TablesBuilt d := by
+    unfold Build.X64.TablesBuilt
+    rw [show addrOf Build.X64.gPowTablesLabel + 48#64 =
+        ProgramNew.tablesRegion.1 + BitVec.ofNat 64 48 from rfl, hw 48 4 (by omega)]
   have hk : ∀ k ∈ List.range 2,
       (BitVec.ofNat 64 (wordOf d' (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k + 8)) 8),
         8 * wordOf d' (Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k)) 8) =
@@ -211,9 +213,11 @@ theorem gPowBlocks_congr [Kraken.Labels] {d d' : DataMem}
       show Commit.off (addrOf Build.X64.gPowTablesLabel) (24 * k) =
         ProgramNew.tablesRegion.1 + BitVec.ofNat 64 (24 * k) from rfl,
       hw _ 8 (by omega), hw _ 8 (by omega)]
-  dsimp only
-  rw [show addrOf Build.X64.gPowTablesLabel + 48#64 = ProgramNew.tablesRegion.1 + BitVec.ofNat 64 48 from rfl,
-    h48, List.map_congr_left hk]
+  unfold Build.X64.gPowBlocks
+  by_cases ht : Build.X64.TablesBuilt d
+  · simp only [hb.mpr ht, ht, ↓reduceIte]
+    exact List.map_congr_left hk
+  · simp only [mt hb.mp ht, ht, ↓reduceIte]
 
 /-- **The data kept across writes elsewhere**: in memory `d'` that agrees with `d` outside the
 stack `stk`, with a smaller stack `stk'` and objects `objs'` each inside `stk` or one of `objs`. -/
