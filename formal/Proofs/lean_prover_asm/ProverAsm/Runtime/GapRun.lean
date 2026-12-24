@@ -105,10 +105,9 @@ theorem get?_storeInt_out {d : DataMem} {A p : BitVec 64} {v : Int} (h : ¬ InRa
   · exact absurd ‹_› h
   · rfl
 
-/-- Two ranges, the first nonempty and the second of 8 bytes, apart when no byte of the second is in
-the first. -/
-theorem apart_of_no_byte {b g : BitVec 64} {n : Nat} (hn : 0 < n) (hb : b.toNat + n ≤ 2 ^ 64)
-    (h : ∀ i < 8, ¬ InRange b n (g + BitVec.ofNat 64 i)) : Apart b n g 8 := by
+/-- Two nonempty ranges, apart when no byte of the second is in the first. -/
+theorem apart_of_no_byte {b g : BitVec 64} {n n' : Nat} (hn : 0 < n) (hb : b.toNat + n ≤ 2 ^ 64)
+    (h : ∀ i < n', ¬ InRange b n (g + BitVec.ofNat 64 i)) (hn' : 0 < n' := by decide) : Apart b n g n' := by
   unfold Apart
   refine Classical.byContradiction fun hc ↦ ?_
   by_cases hle : b.toNat ≤ g.toNat
@@ -117,6 +116,42 @@ theorem apart_of_no_byte {b g : BitVec 64} {n : Nat} (hn : 0 < n) (hb : b.toNat 
   · have := b.isLt
     refine h (b.toNat - g.toNat) (by omega) ?_
     rw [inRange_iff hb, toNat_add_of_lt (by omega)]; omega
+
+/-- A stack of `S` bytes holds one of `S' ≤ S`. -/
+theorem stackOk_down {m : MachineData} {S S' : Nat} (h : StackOk m S) (hle : S' ≤ S) : StackOk m S' := by
+  obtain ⟨hR, htop, hmap⟩ := h
+  refine ⟨by omega, htop, fun i hi ↦ ?_⟩
+  have e1 : (rspOf m - BitVec.ofNat 64 S).toNat = (rspOf m).toNat - S :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le hR
+  have e2 : (rspOf m - BitVec.ofNat 64 S').toNat = (rspOf m).toNat - S' :=
+    ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)
+  have heq : rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - S' + i) =
+      rspOf m - BitVec.ofNat 64 S' + BitVec.ofNat 64 i :=
+    BitVec.eq_of_toNat_eq (by
+      rw [toNat_add_of_lt (by rw [e1]; omega), toNat_add_of_lt (by rw [e2]; omega), e1, e2]; omega)
+  rw [← heq]
+  exact hmap _ (by omega)
+
+theorem natOfBytes_range (f : Nat → UInt8) : ∀ n,
+    Nat.ofBytes ((List.range n).map f) = ((List.range n).map fun i => (f i).toNat * 256 ^ i).sum
+  | 0 => rfl
+  | n + 1 => by
+    rw [List.range_succ, List.map_append, List.map_append, List.map_singleton, List.map_singleton,
+      natOfBytes_append_single, natOfBytes_range f n, List.sum_append, List.length_map,
+      List.length_range]
+    simp [Nat.mul_comm]
+
+/-- **A word the environment loads** is the `WordAt` at its address. -/
+theorem load_wordAt [Kraken.Labels] {env : Env} {r o v : Nat}
+    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 v) :
+    env.load r o 8 = BitVec.ofNat 64 v := by
+  unfold Env.load
+  rw [ofBytes_natCast, BitVec.ofInt_natCast, natOfBytes_range, ← h.2]
+  unfold ProverAsm.Runtime.wordOf
+  congr 2
+  apply List.map_congr_left
+  intro i _
+  rw [addr_add]
 
 /-- **The runtime's precondition after writes** to bytes `W` it does not own, none a GOT slot's, RSP
 and the mapped bytes kept. -/
