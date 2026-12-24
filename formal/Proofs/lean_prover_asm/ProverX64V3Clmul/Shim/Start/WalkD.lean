@@ -818,61 +818,6 @@ theorem keysPre_at (h : SHyp c) {tb : BitVec 64} (hke : KeysEntry c tb) {σ : Rt
 
 /-! ## A call that writes the statics memory -/
 
-/-- `callEff_rt` for a callee whose blocks `G` may be fresh or statics memory. -/
-theorem callEff_rtSM (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
-    (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 fsz c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
-    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
-    (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
-    {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
-    (hG : ∀ a, G a → c.rc.Fresh a ∨ c.SM a)
-    (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
-      ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
-    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a ha ↦ by
-    rcases ha with ha | ha | ha | ha
-    · exact .inr (.inl (.inl ha))
-    · refine .inr (.inl (.inr (.inl ?_)))
-      unfold scratch at ha
-      rwa [hrsp] at ha
-    · rcases hW a ha with ha | ha
-      · exact .inl ha
-      · exact .inr (.inl (.inr (.inr (.inl ha))))
-    · exact .inr (.inl (.inr (.inr (.inr ha))))
-  rc a ha := by
-    have hf : ∀ a, c.rc.Fresh a → c.Out a ∨ Unm c.m0 a := fun a h ↦ h.imp .inl id
-    rcases ha with ha | ha | ha | ha
-    · exact hf a (hown a ha)
-    · exact .inl (.inr (.inl ha))
-    · rcases hG a ha with hg | hg
-      · exact hf a hg
-      · exact .inl (.inr (.inr hg))
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : c.m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := hk0 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp ha] at this
-        cases this
-  apart r b n hr i hi := by
-    by_cases h6 : r < 6
-    · have hh := held_base h hrs hlab hA h6 hr hi
-      rintro (ha | ha | ha | ha)
-      · exact hh.not_fresh (hown _ ha)
-      · exact hh.2.2.1 ha
-      · rcases hG _ ha with hg | hg
-        · exact hh.not_fresh hg
-        · exact hh.2.2.2 hg
-      · have := hk0 _ hh.1
-        rw [Option.isNone_iff_eq_none.mp ha] at this
-        cases this
-    · exact hborn r b n (by omega) hr i hi
-  kept := hpost.1.2
-  saved := hpost.1.1
-
 /-- **`call_step` for a callee that also writes the statics memory** (`G` fresh or `SM`). -/
 theorem call_stepSM (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {P P' : (Nat → BitVec 64) → MachineData → Prop}

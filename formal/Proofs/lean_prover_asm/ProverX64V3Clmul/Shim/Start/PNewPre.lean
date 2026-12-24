@@ -291,8 +291,8 @@ theorem programNew_pre (h : SHyp c) (hD : (rspOf c.m0).toNat % 16 = 8)
   · -- `JumpTablesOk`.
     intro t ht
     have hrj : (((Kraken.label! t.1).toBitVec, 4 * t.2.length) : BitVec 64 × Nat) ∈ staticsIn c.m0.dmem :=
-      hro _ (List.mem_append_left _ (List.mem_append_right _
-        (List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ht)))
+      hro _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_map_of_mem (f := fun t ↦ ((Kraken.label! t.1).toBitVec, 4 * t.2.length)) ht))))
     have hjpos : 0 < 4 * t.2.length := of_decide_eq_true (List.all_eq_true.mp jumpTables_pos t ht)
     obtain ⟨-, -, hent⟩ := hcont.2.2.2.2.2.2.2.2.1 t ht
     refine ⟨static_offStack h hrsp hrj hjpos, hstat _ hrj, fun p ⟨r, hr, hin⟩ hin' ↦ ?_,
