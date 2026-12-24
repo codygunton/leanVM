@@ -41,11 +41,16 @@ RUNTIME = [
     ("_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul",
      "FinishGrowFiatShamir"),
     ("_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "StdioEprint"),
+    ("_RNvNtCs8ZKwes1zzDd_3std7process5abort", "ProcessAbort"),
+    ("_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", "PanickingPanicFmt"),
 ]
 # Functions ingested only for their labels: `_eprint`, whose contract is trusted (decision 17 (a): a content-free
 # contract on stderr) and names its own labels (the return of its call of `panic_fmt`). `callees.txt` lists such a
 # function as a callee, as if not ingested, and not the functions it calls, which no proof calls.
-LABELS_ONLY = frozenset({"_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint"})
+# `std::process::abort` and `core::panicking::panic_fmt`, stop entries decision 14 (c)'s `AtEnvStop` names, are
+# ingested for their labels only too: a linked ELF then gives each its own address (`DistinctEntries`).
+LABELS_ONLY = frozenset({"_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
+                         "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt"})
 
 
 def camel(word: str) -> str:
