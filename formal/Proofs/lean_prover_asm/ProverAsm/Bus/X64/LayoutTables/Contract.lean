@@ -663,7 +663,9 @@ runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns
 `named` reads, directives 1550 and 1606) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
 `flushes_arith` (directives 1554 and 1610, XOR's and MUL's `Flushes`); the result's 24 bytes apart from
 `tablesRodata`'s tables and from `KECCAK_HEAD`'s table, which ends strictly below `2 ^ 64` (the chain over it that
-`keccak_columns` builds holds its end address). The runtime's GOT slots are `RtPre`'s. -/
+`keccak_columns` builds holds its end address); the round constants of `verifier::hash::keccak_f` (`keccakFTables`),
+which KECCAK's padding row calls (directive 1336), as `VerifierKeccakFPre` has them, none of them the runtime's. The
+runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -683,7 +685,9 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
     RefTableAt σ S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m ∧
     Statement.ApartTables (reg m .rdi) 24 tablesRodata ∧
     Apart (reg m .rdi) 24 (Kraken.label! keccakHeadLabel).toBitVec (16 * (strRefs keccakHeadNames).length) ∧
-    (Kraken.label! keccakHeadLabel).toBitVec.toNat + 16 * (strRefs keccakHeadNames).length < 2 ^ 64
+    (Kraken.label! keccakHeadLabel).toBitVec.toNat + 16 * (strRefs keccakHeadNames).length < 2 ^ 64 ∧
+    Statement.TablesAt m S Statement.Keccak.keccakFTables ∧
+    (∀ t ∈ Statement.Keccak.keccakFTables, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i))
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

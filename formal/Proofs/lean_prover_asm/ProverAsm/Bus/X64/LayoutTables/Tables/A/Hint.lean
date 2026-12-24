@@ -83,7 +83,7 @@ theorem a_hint (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (
   have hfr : (fr0 m0).toNat = (rspOf m0).toNat - 2064 := rsp_sub (by omega)
   -- the chain's words
   have hq288 : (Kraken.label! keccakHeadLabel).toBitVec.toNat + 288 < 2 ^ 64 :=
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hiter : ColumnsIterAt st1.data.dmem (reg st1.data .rsi) (Kraken.label! inL).toBitVec
       (Kraken.label! keccakHeadLabel).toBitVec := by
     intro i hi

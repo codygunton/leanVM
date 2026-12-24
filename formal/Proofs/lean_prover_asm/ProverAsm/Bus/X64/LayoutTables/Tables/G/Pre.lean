@@ -77,10 +77,10 @@ theorem tables_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
     (hown : ∀ t ∈ ts, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i)) :
     Statement.TablesAt d1 Sr ts ∧ ∀ t ∈ ts, ∀ i < t.2.length, ¬σ.own (off (Kraken.label! t.1).toBitVec i) :=
   ⟨tablesAt_below hts (stack_facts hpre).1 hSr hrsp fun t ht i hi =>
-      hrod _ (rod_of_buf hpre (hts t ht).2.1 (hown t ht) hi),
+      hrod _ (rod_of_buf hpre (hts t ht).2 (hown t ht) hi),
     fun t ht i hi => by
       rw [off]
-      exact not_own_of hrt ((hts t ht).2.1.1 i hi) (by rw [← off]; exact hown t ht i hi)⟩
+      exact not_own_of hrt ((hts t ht).2.1 i hi) (by rw [← off]; exact hown t ht i hi)⟩
 
 /-- The callee's stack alignment and return address, entered at the frame's base. -/
 theorem ret_callee (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
@@ -243,7 +243,7 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
       · exact List.mem_append_left _ ht
       · exact List.mem_append_right _ ht
     refine ⟨fun t ht => hT t (hsub t ht), fun b hb t ht => ?_, fun t ht => hTo t (hsub t ht)⟩
-    obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT0 t (hsub t ht)
+    obtain ⟨-, hmap, hnw, hap⟩ := hT0 t (hsub t ht)
     rcases List.mem_append.mp hb with hb | hb
     · obtain ⟨o, h8, ho, rfl⟩ := harea b hb
       exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))

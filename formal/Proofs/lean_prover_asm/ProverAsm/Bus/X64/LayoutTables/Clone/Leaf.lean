@@ -209,7 +209,7 @@ theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     change UsizeAt _ _ 0 at hp0
     refine ⟨hrt', nodeAt_start ⟨fun _ => rfl, fun h => absurd h (by decide)⟩ hp0 hl0
       (fun c hc => by cases hc), [(g 20, 544)], by rw [blocks_mk]; simp [Node.size],
-      by rw [hl]; rfl, fun b hb => ?_⟩
+      by rw [hl]; exact List.Perm.refl _, fun b hb => ?_⟩
     simp only [List.mem_singleton] at hb
     subst hb
     exact hnb.kept hk

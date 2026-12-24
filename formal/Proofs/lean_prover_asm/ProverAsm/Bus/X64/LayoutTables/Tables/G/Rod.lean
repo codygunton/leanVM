@@ -228,7 +228,7 @@ theorem strs_of (hpre : TablesPre rt S σ0 m0) {l : Label} {tn : List (Label × 
       exact htab _ (by omega)⟩
   refine ⟨hw _ (by omega) h1, hw _ (by omega) h2, BytesAt.rod hd h3 fun j hj => ?_⟩
   have hm : tn[i]'hit ∈ namesRod := hsub _ (List.getElem_mem _)
-  have hT' := (hT _ hm).2.1
+  have hT' := (hT _ hm).2
   have hlenb : rs[i].toUTF8.toList.length = (tn[i]'hit).2.length := by
     have := congrArg (fun L => L[i]?) hb
     simp only [List.getElem?_map] at this
