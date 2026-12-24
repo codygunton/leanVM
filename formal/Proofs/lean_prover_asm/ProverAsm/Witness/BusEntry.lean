@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
+import ProverAsm.Model.End.WitnessFits
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -963,6 +964,16 @@ theorem jumpTableE : ProverAsm.Contract.Bus.JumpTableAt dmE ProverAsm.Contract.B
     interval_cases j <;> simp only [ProverAsm.Contract.Bus.pushTermsArms, List.getElem_cons_zero,
       List.getElem_cons_succ] <;> decide
 
+/-- The layout `Lb` is within the protocol's bounds; its push and pull sides' `μ` agree, its count side's (no blocks)
+is below them; it has no table blocks, so the owners' and the coordinates' bounds hold trivially. `layout`'s `μ` is read through `stackOffsets_snd` (the log-size of the blocks' total), as `decide`
+does not unfold `layout`'s sort. -/
+theorem lb_bounded : LayoutBounded Lb := by
+  have hmu : ∀ bs : List Block, (layout bs).mu = LeanVM.log2Ceil ((bs.map (·.kappa)).map (2 ^ ·)).sum :=
+    fun _ => ProverAsm.Model.End.stackOffsets_snd _
+  unfold LayoutBounded
+  rw [hmu, hmu, hmu]
+  decide +kernel
+
 /-- **`prove_balance`'s precondition holds**, on the layout `Lb` (a memory of one row, a bytecode of one tuple,
 no tables), five empty columns, and one thread. -/
 theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
@@ -972,7 +983,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
   dsimp only
   rw [hps, hrdi]
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkB, poolReadyE, mapped_of holdRes 120 (by decide),
-    by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, by unfold LayoutBounded; decide, by decide, ?_, by decide,
+    by decide, mapped_at holdStack 8 64 (by decide +kernel), inputsAt_of (fun i h ↦ holdIn i h), ?_, lb_bounded, by decide, ?_, by decide,
     psPreE, ⟨tablesAtE _ rfl _ (by unfold Apart; decide), regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_balance, regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
     sharedApartE _ _ rfl (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)),
