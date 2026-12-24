@@ -8,14 +8,33 @@ public import Bridge.ProverAsm.StatementX64.BinaryX64
 `loaderBounds_slot`: `LoaderBounds` requires the loader slot of EVERY loader-bound symbol, `abort`
 included, so an image without one fails it rather than passing vacuously. The negative case: an image
 without `abort`'s slot (here the empty file, which `x64LoaderSlot` cannot parse) does not meet
-`LoaderBounds`. OWED here: `pltJmp_of_instance`, the direct step from `pltStubSec` at `x64PltStub`
-(Kraken's `jmp (.mem rip-relative)` through `gotLabel "_Unwind_Resume"` at `x64LoaderSlot`) and from it
-`PltJmp "_Unwind_Resume"` on the host of a `LinkedRuntimeInstance`.
+`LoaderBounds`. `placed_of_mem_X`: each section of `X` is placed on the extension host, from its
+address. `pltJmp_of_instance`: on the host of a `LinkedRuntimeInstance`, the stub `pltStubSec` that it
+places at `x64PltStub` (Kraken's `jmpq *_Unwind_Resume@GOTPCREL(%rip)`) jumps through the slot: from the
+stub's label, with the slot holding `_Unwind_Resume`'s address, the machine reaches it in the same state
+(`PltJmp "_Unwind_Resume"`, derived, not assumed). Its proof follows the witness's
+`LibcWitness.tlsGetAddr_plt`.
 -/
 
 namespace ProverAsm.Statement.X64
 
-open NativeRustcX64 NativeRustcX64.BinaryBridge
+open NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.BinaryBridge
+open Kraken.X64 (Operation)
+
+private theorem isInfixAt_getElem {α : Type _} {f p : List α} {k j : Nat}
+    (hinf : f.IsInfixAt p k) (hj : j < f.length) :
+    ∃ (hkj : k + j < p.length), p[k + j] = f[j] := by
+  obtain ⟨t, ht⟩ := hinf
+  have hlen : (p.drop k).length = f.length + t.length := by rw [← ht, List.length_append]
+  rw [List.length_drop] at hlen
+  have hkj : k + j < p.length := by omega
+  refine ⟨hkj, ?_⟩
+  have h1 : (p.drop k)[j]'(by rw [List.length_drop]; omega) = p[k + j] := List.getElem_drop
+  rw [← h1]
+  have h2 : (p.drop k)[j]'(by rw [List.length_drop]; omega) = (f ++ t)[j]'(by rw [List.length_append]; omega) := by
+    grind
+  rw [h2, List.getElem_append_left hj]
+
 
 public section
 
@@ -25,6 +44,86 @@ theorem loaderBounds_slot {elfBytes : ByteArray} {bias : Nat} {loaded : Label �
     (x64LoaderSlot elfBytes l).isSome := by
   obtain ⟨-, s, hs, -⟩ := h.2 l hl
   simp [hs]
+
+/-- **A section of `X` is placed** on the extension host: its directives from some `k`, each label the
+first of its name, `k` at the section's address. -/
+theorem placed_of_mem_X {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
+    (hst : lay.structuralOkExt spec X = true) {sec : FlatSec Instr ConstExpr} (hs : sec ∈ X) :
+    letI : Host := mkX64HostExt spec lay X hst
+    ∃ k, Placed sec.prog k ∧ Host.addrOf k = Int64.ofNat sec.vaddr := by
+  have hst' := hst
+  simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hst'
+  have hnodup : (progLabels (lay.flatProgExt spec X)).Nodup :=
+    nodup_of_labelKeys (allDistinct_sound hst'.2)
+  letI host : Host := mkX64HostExt spec lay X hst
+  have hmem : sec ∈ lay.sortedSectionsExt spec X := by
+    rw [X64ElfLayout.sortedSectionsExt, mem_sortByVaddr, X64ElfLayout.rawSectionsExt]
+    exact List.mem_append_right _ hs
+  obtain ⟨m, hm, hsec⟩ := List.mem_iff_getElem.mp hmem
+  have hinf : sec.prog.IsInfixAt Host.prog (flatOffsetOf (lay.sortedSectionsExt spec X) m) := by
+    have h := flat_isInfixAt (.int64 0) (lay.sortedSectionsExt spec X) m hm
+    rw [hsec] at h
+    exact h
+  refine ⟨_, ⟨hinf, fun j hj => ?_⟩, ?_⟩
+  · cases hd : sec.prog[j] with
+    | label l =>
+      obtain ⟨hkj, hget⟩ := isInfixAt_getElem hinf hj
+      exact findIdx?_label_of_nodup Host.prog hnodup hkj (hget.trans hd)
+    | instr _ | byteArray _ | word _ _ | align _ _ | nop _ | nops _ => trivial
+  · have h := flatSecsOk_addrOf (lay.flatLayoutExt spec X) (.int64 0) (lay.sortedSectionsExt spec X) rfl
+      hst'.1.2 hm
+    rw [← Sizes.toLayout_apply] at h
+    refine h.trans ?_
+    rw [hsec]
+    rfl
+
+/-- **The placed stub jumps through `_Unwind_Resume`'s slot** (`PltJmp`), on the host of a
+`LinkedRuntimeInstance`: from the stub's label `_Unwind_Resume@PLT`, one zero-size step past the label,
+then `jmpq *_Unwind_Resume@GOTPCREL(%rip)`, whose effective address is the slot (`gotAddr`) and whose
+target is the word read there. -/
+theorem pltJmp_of_instance {elfBytes : ByteArray} {lay : X64ElfLayout}
+    {X : List (FlatSec Instr ConstExpr)} {hX : lay.structuralOkExt proverX64ElfSpec X = true}
+    {bias : Nat} {loaded : Label → Nat} (h : LinkedRuntimeInstance elfBytes lay X hX bias loaded) :
+    letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+    ProverAsm.Runtime.PltJmp "_Unwind_Resume" := by
+  letI : Host := mkX64HostExt proverX64ElfSpec lay X hX
+  obtain ⟨-, -, -, -, -, -, -, -, ⟨p, -, -, -, hmem, -, -⟩, -⟩ := h
+  obtain ⟨k, hp, -⟩ := placed_of_mem_X hX hmem
+  intro m hw
+  have hl : Kraken.label! ("_Unwind_Resume" ++ "@PLT") = Host.addrOf k :=
+    label_eq_addrOf (by simpa [pltStubSec, x64CodeFlatSec, labelFirst] using hp.2 0 (by
+      simp [pltStubSec, x64CodeFlatSec]))
+  have hk : [Directive.label ("_Unwind_Resume" ++ "@PLT"), .instr (pltStubInstr "_Unwind_Resume")].IsInfixAt
+      Host.prog k := by
+    simpa [pltStubSec, x64CodeFlatSec] using hp.1
+  rw [hl]
+  refine (Host.eventually_of_interp (p := [.instr (pltStubInstr "_Unwind_Resume")]) hk
+    (post := fun st ↦ st = ⟨m, Host.addrOf (k + 1)⟩) ?_).bind fun st e ↦ ?_
+  · simp [Directive.interp, Kraken.Effects.All]
+  · subst e
+    refine Host.eventually_of_interp (p := []) hk.cons.2 ?_
+    have hld : Mem.loadInt m.dmem (gotAddr "_Unwind_Resume") 8 =
+        some ((Kraken.label! "_Unwind_Resume").toBitVec.toNat : Int) := by
+      rw [loadInt_of_get? m.dmem _ 8 (fun i ↦ (m.dmem.get? (gotAddr "_Unwind_Resume" +
+        BitVec.ofNat 64 i)).getD 0) fun i hi ↦ ?_, ofBytes_natCast, ← wordOf_eq_ofBytes, hw.2]
+      have := hw.1 i hi
+      revert this
+      cases m.dmem.get? (gotAddr "_Unwind_Resume" + BitVec.ofNat 64 i) <;> simp
+    have ha : ∀ u : Int64, BitVec.zeroExtend 64 (BitVec.ofInt Width.W64.bits
+        (u.toInt + 0 + (Kraken.label! "_Unwind_Resume@GOTPCREL" - u).toInt)) =
+        gotAddr "_Unwind_Resume" := fun u ↦ by
+      rw [gotAddr, gotLabel, show "_Unwind_Resume" ++ "@GOTPCREL" = "_Unwind_Resume@GOTPCREL" from rfl]
+      generalize Kraken.label! "_Unwind_Resume@GOTPCREL" = L
+      simp only [Int.add_zero, Int64.toInt, Int64.toBitVec_sub, Width.bits]
+      rw [BitVec.ofInt_add, BitVec.ofInt_toInt, BitVec.ofInt_toInt, BitVec.add_comm,
+        BitVec.sub_add_cancel]
+      rfl
+    simp only [pltStubInstr, gotLabel, Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp,
+      AddrExpr.interp, MachineData.load, ConstExpr.interp!]
+    rw [ha, show Width.W64.bytes = 8 from rfl, hld]
+    unfold Kraken.require_access
+    dsimp only
+    split <;> simp [Kraken.Effects.All, BitVec.ofInt_natCast]
 
 end
 

@@ -290,23 +290,6 @@ def X64ElfLayout.structuralOkExt (spec : X64ElfSpec) (lay : X64ElfLayout)
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
 
-/-- `insertByVaddr` adds exactly its section. -/
-theorem insertByVaddr_mem {Instr Const : Type} (s : FlatSec Instr Const) :
-    ∀ (l : List (FlatSec Instr Const)) (x : FlatSec Instr Const), x ∈ insertByVaddr s l ↔ x = s ∨ x ∈ l
-  | [], x => by simp [insertByVaddr]
-  | y :: ys, x => by
-    unfold insertByVaddr
-    split
-    · simp
-    · simp only [List.mem_cons, insertByVaddr_mem s ys x]
-      exact or_left_comm
-
-/-- `sortByVaddr` keeps exactly its sections. -/
-theorem sortByVaddr_mem {Instr Const : Type} :
-    ∀ (l : List (FlatSec Instr Const)) (x : FlatSec Instr Const), x ∈ sortByVaddr l ↔ x ∈ l
-  | [], _ => by simp [sortByVaddr]
-  | s :: ss, x => by simp [sortByVaddr, insertByVaddr_mem, sortByVaddr_mem ss x]
-
 /-- `instrSizeList` gives one size per directive. -/
 theorem instrSizeList_length : ∀ (prog : Program) (szs : List Nat),
     (instrSizeList prog szs).length = prog.length
@@ -347,7 +330,7 @@ theorem X64ElfLayout.sortedSectionsExt_dirSizes {spec : X64ElfSpec} {lay : X64El
     {X : List (FlatSec Instr ConstExpr)} (h : lay.structuralOkExt spec X = true) :
     ∀ s ∈ lay.sortedSectionsExt spec X, s.dirSizes.length = s.prog.length := by
   intro s hs
-  have hs' : s ∈ lay.rawSectionsExt spec X := (sortByVaddr_mem _ s).mp hs
+  have hs' : s ∈ lay.rawSectionsExt spec X := (mem_sortByVaddr _ s).mp hs
   rcases List.mem_append.mp hs' with hc | hx
   · exact lay.rawSections_dirSizes spec s hc
   · exact X64ElfLayout.structuralOkExt_dirSizes h s hx
