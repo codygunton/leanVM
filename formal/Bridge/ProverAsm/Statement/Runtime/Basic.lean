@@ -22,10 +22,9 @@ callee's label (`Runtime/Libc.lean`, `Runtime/Alloc.lean`, `Runtime/Pool.lean`, 
   `RtPost` frame a call that may write the runtime's memory.
 - The stop entries: `stopEntries` lists the panic and abort entries, from which control never comes
   back to the caller, and `SpecOrStop` is a contract whose run may end at one of them.
-- The environmental failures (namespace `ProverAsm.Statement`, user decision 14 (c)):
-  `AtAllocFailure`, an allocation failure's entry (`allocFailureEntries`) or `raw_vec::handle_error`
-  on its `AllocError` arm; `envSites`, the stop entries past allocation with their one call site
-  each; `AtEnvStop`, either. `SpecOrStopIn` is a contract whose run may end in a given set of states.
+- The environmental failures (namespace `ProverAsm.Statement`): `AtAllocFailure`, the PC at an
+  allocation failure's entry (`allocFailureEntries`) or at `raw_vec::handle_error` with RDI not zero;
+  `envSites`, stop entries with the return address of one call site each; `AtEnvStop`, either. `SpecOrStopIn` is a contract whose run may end in a given set of states.
 -/
 
 namespace ProverAsm.Runtime
@@ -154,7 +153,7 @@ def RtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineDa
 
 /-- **The hole**: the bytes from `2 ^ 62` to `2 ^ 63`, which the runtime (the allocator, the
 thread-local storage loader, the pool) never maps (`HoleKept`, `TCB-runtime.md`). The
-prover's Merkle sink keeps its model's flags there (user decision 11). -/
+prover's Merkle sink keeps its model's flags there. -/
 def InHole (p : BitVec 64) : Prop := 2 ^ 62 ≤ p.toNat ∧ p.toNat < 2 ^ 63
 
 /-- No byte of the hole is data memory in `d`. -/
@@ -278,16 +277,18 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-/-! ## The environmental failures (user decision 14 (c))
+/-! ## The environmental failures
 
-A run of an entry may end in a failure of its environment, and only in one of those listed here: the
-operating system or the C library refusing a resource the program asks for, for a reason that is not
-the program's input. A stop entry does not tell such a failure from a panic of the program (a failed
-`pthread_create` and a program bug reach the same `abort` or `panic_fmt`), so each member past the
-allocation failures is a stop entry together with the call site that reaches it, named by the return
-address on the stack. Every other stop is an internal panic, which the proofs show unreachable.
-The stop entries named here are labels of the pinned prover (ingested, or ingested by name only), so
-that a linked ELF gives each its own address (`ProverAsm.Statement.X64.distinctEntries_of_verify`). -/
+The states at which an entry's run may stop. What `AtEnvStop` observes is the machine state only: the
+PC at one of the listed entries' addresses, with RDI not zero at `raw_vec::handle_error`, and for the
+listed sites the return address on the stack. It does not observe that the operating system or the C
+library refused a request: that the code reaches these states only after such a refusal is a reading
+of the pinned code, stated with each site below (`TCB-runtime.md`). A stop entry alone does not tell
+such a failure from a panic of the program (a failed `pthread_create` and a program bug reach the same
+`abort` or `panic_fmt`), so each site past the allocation failures is a stop entry together with the
+return address its one call pushes. The entries are labels of functions of the pinned prover
+(ingested, some for their labels only); the guard on `handle_error` is meaningful only where that
+label's address is no other listed entry's, which a linked ELF gives (`TCB-runtime.md`). -/
 
 /-- The entries that an allocation failure reaches: `handle_alloc_error`, which every `malloc`,
 `calloc`, `realloc` or `posix_memalign` that returns null leads to, and the allocation error handler
@@ -303,8 +304,8 @@ and RSI. On the `AllocError` arm RDI is the layout's alignment, never zero, and 
 internal panic (`raw_vec/mod.rs`, the pinned assembly's `testq %rdi, %rdi`). -/
 def handleErrorLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 
-/-- **E-a, an allocation failure**: the machine at an allocation failure's entry, or at
-`raw_vec::handle_error` on its `AllocError` arm (RDI not zero). -/
+/-- **An allocation failure**: the PC at an allocation failure's entry, or at
+`raw_vec::handle_error` with RDI not zero (its `AllocError` arm). -/
 def AtAllocFailure [Kraken.Labels] (st : MachineState) : Prop :=
   (∃ l ∈ allocFailureEntries, st.pc = Kraken.label! l) ∨
     (st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0)
@@ -329,14 +330,14 @@ structure EnvSite where
 /-- **The environmental failures past allocation**, each a stop entry called at one site of the
 pinned prover's code (`formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s`):
 
-- E-b, a thread the pool cannot create: `parallel::pool`'s setup (the `Once` closure of
+- A thread the pool cannot create: `parallel::pool`'s setup (the `Once` closure of
   `OnceLock<&Pool>::initialize`) calls `std::process::abort` after printing the error when
   `pthread_create` fails (`EAGAIN`: the thread limits, or no memory for the thread's stack), or when
   `pthread_attr_setstacksize` refuses the stack size rounded to pages.
-- E-c, no entropy: `hashmap_random_keys` (`std::sys::random::linux`) panics when the `getrandom` system
+- No entropy: `hashmap_random_keys` (`std::sys::random::linux`) panics when the `getrandom` system
   call fails with an error other than the ones it retries or falls back on (`panic_fmt`), or when
   opening or reading `/dev/urandom` fails (`Result::unwrap_failed`, "failed to generate random data").
-- E-f, a write to stderr fails: `std::io::stdio::_eprint` panics with "failed printing to stderr"
+- A write to stderr fails: `std::io::stdio::_eprint` panics with "failed printing to stderr"
   (`panic_fmt`) when the write returns an error other than `EBADF`. The prover prints to stderr only
   on its error paths (the executor's diagnostics, the pool's spawn failure). -/
 def envSites : List EnvSite := [
@@ -350,12 +351,11 @@ def AtEnvSite [Kraken.Labels] (st : MachineState) (s : EnvSite) : Prop :=
   st.pc = Kraken.label! s.entry ∧ retOf st.data = Kraken.label! s.ret - Int64.ofNat s.back
 
 /-- The stop entries `AtEnvStop` names: `raw_vec::handle_error`, the allocation failures' entries
-and the listed sites' entries. A linked ELF puts `handle_error` apart from the others
-(`ProverAsm.Statement.X64.distinctEntries_of_verify`), and so do the witnesses. -/
+and the listed sites' entries. -/
 def envStopEntries : List Label := handleErrorLabel :: allocFailureEntries ++ envSites.map (·.entry)
 
-/-- **The machine at an environmental failure**: an allocation failure (`AtAllocFailure`, E-a) or a
-listed site (`envSites`, E-b, E-c and E-f). -/
+/-- **The machine at an environmental failure**: an allocation failure (`AtAllocFailure`) or a
+listed site (`envSites`). -/
 def AtEnvStop [Kraken.Labels] (st : MachineState) : Prop :=
   AtAllocFailure st ∨ ∃ s ∈ envSites, AtEnvSite st s
 

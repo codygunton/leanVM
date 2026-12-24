@@ -164,7 +164,7 @@ def RuntimeOk [Host] (S Sw : Nat) (m : MachineData) (own : BitVec 64 → Prop) :
 satisfying `P`, the machine inevitably returns as in `Spec` or reaches an allocation failure
 (`AtAllocFailure`: an allocation failure's entry, or `raw_vec::handle_error` on its `AllocError`
 arm). Every other stop (a panic, an abort, `handle_error`'s `CapacityOverflow` arm) is excluded: the
-proof refutes it (decision 14(c)). -/
+proof refutes it. -/
 def SpecOrAlloc [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ProverAsm.Runtime.SpecOrStopIn AtAllocFailure entry P Q
@@ -194,7 +194,7 @@ output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
 RSP; the runtime's contracts hold at the stack budgets `S` and `Sw`, the runtime owning `own`; the
 input, the output's struct, the buffer, the stack and `own` are apart; and no byte of the hole
-`[2^62, 2^63)` is data memory (`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its
+`[2^62, 2^63)` is data memory (`HoleUnmapped`: the prover's Merkle sink keeps its
 model's flags there; true of every x86-64 process, as these addresses are non-canonical with four-
 and five-level paging). -/
 def EntryPre [Host] (S Sw stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
@@ -216,8 +216,8 @@ return address popped, in a state `m` with `post m`, the callee-saved registers 
 memory kept, and memory changed only in the output's written words and buffer, the stack, the
 runtime's memory and memory unmapped at entry (the heap it allocates); or it stops at an
 environmental failure (`AtEnvStop`: an allocation failure, a thread the pool cannot
-create, no entropy for a hash map's keys, or a failed write to stderr; user decision 14 (c)), never at
-an internal panic. -/
+create, no entropy for a hash map's keys, or a failed write to stderr), never at an internal panic.
+`AtEnvStop` observes the PC and, at some entries, RDI or the return address. -/
 def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64)
     (post : MachineData → Prop) : Prop :=

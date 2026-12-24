@@ -302,7 +302,7 @@ theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
   have h := vRaceFree (cell := cell) dtp hnw hap hcell
   -- The job's claims take nothing of what the runtime may hand out: `Fresh` is every byte.
   fun m ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ ↦
-    hd ProverAsm.Runtime.AtStop (fun _ ↦ ProverAsm.Statement.atStop_of_atAllocFailure) M.T (vJob E M) c w0 (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
+    hd ProverAsm.Runtime.AtStop (.inl rfl) M.T (vJob E M) c w0 (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
       (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True) h.1
       ((ht E M _ hcell).in _) h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1
       h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2 m

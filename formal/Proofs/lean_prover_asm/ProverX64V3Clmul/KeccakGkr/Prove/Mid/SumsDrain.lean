@@ -325,7 +325,7 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
   have hT := y.taskRegions hm.buf.2 (fun i hi h ↦ (hap _ h).1 (inRange_of_lt _ hi)) y.tasks
   have he := regions_commute hT
   have hu := upToBlocks_eq y.eff
-  refine (hd ProverAsm.Runtime.AtStop (fun _ ↦ ProverAsm.Statement.atStop_of_atAllocFailure) T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
+  refine (hd ProverAsm.Runtime.AtStop (.inl rfl) T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
     (fun _ ↦ False) (SumsInv y) (SumsJ y) (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines
     (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in _) (fun _ _ _ ↦ rfl) (regions_confined hT) (sumsInv_frame y)
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
