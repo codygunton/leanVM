@@ -41,12 +41,6 @@ open ProverX64V3Clmul.Shim.Callees.PushGrow (KrowPushMutSpec)
 
 @[expose] public section
 
-/-- `RawVec<Krow>::grow_one`, `lean_vm_core`'s (`Krow` 176 bytes aligned to `8`): a `Krow` chunk
-full (directive 8230). The call is dead: after `push_mut` the last chunk has room (`RowKit`'s
-`rowRoomC`, `PushE4.lean`), so it needs no contract. -/
-def krowGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4KrowE8grow_oneBS_"
-
 /-- **The `KECCAK` handler's callees' contracts**, with `S` bytes of stack below a call from the
 loop. -/
 structure SegKeccakCallees [Host] (rt : Runtime) (S : Nat) : Prop where

@@ -433,10 +433,6 @@ the tables share it, rustc emits one copy. -/
 def drowChunksSym : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowEE8grow_oneB18_"
 
-/-- `RawVec<Drow>::grow_one`, a full `Drow` chunk's (never called). -/
-def drowGrowOneSym : Label :=
-  "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace4DrowE8grow_oneBS_"
-
 end
 
 /-! ## The cuts' shapes -/

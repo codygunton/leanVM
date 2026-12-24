@@ -36,6 +36,8 @@ row's bytes at `528(%rsp)` (`limDrK`). A null chunk goes to `.LBB520_1708` (1070
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Keccak.Row
 
+open ProverAsm.Runtime.X64.GrowOneCopies (krowGrowOneSym)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegWalk.RowKit
 

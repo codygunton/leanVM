@@ -43,9 +43,11 @@ Then `row(3)` and the row's push (`derefT`) to the back edge 9534 (`_1545`). The
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Deref.Bumps
 
+open ProverAsm.Runtime.X64.GrowOneCopies (drowGrowOneSym)
+
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Execute.SegWalk.RowKit (DT entryOf pageOf cellOf overOf pendOf pendSOf
-  tagOf drowGrowOneSym)
+  tagOf)
 
 @[expose] public section
 
